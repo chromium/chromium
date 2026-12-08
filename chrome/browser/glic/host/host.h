@@ -126,8 +126,18 @@ class Host : public GlicSharingManagerProvider {
         glic::mojom::ConversationInfoPtr info,
         mojom::WebClientHandler::RegisterConversationCallback callback) = 0;
 
+    // Identifies whether a conversation status update came explicitly from
+    // `WebClientHandler::UpdateConversationStatus()` or was temporarily
+    // synthesized from legacy metrics callbacks before the client emits
+    // explicit status updates.
+    enum class ConversationStatusSource {
+      kExplicit,
+      kSynthesized,
+    };
+
     virtual void OnConversationStatusChanged(
-        mojom::ConversationStatusPtr status) = 0;
+        mojom::ConversationStatusPtr status,
+        ConversationStatusSource source) = 0;
 
     virtual void OnWebClientCleared() = 0;
     virtual void PrepareForOpen() = 0;
@@ -447,6 +457,7 @@ class Host : public GlicSharingManagerProvider {
 
   void NotifyInstanceActivationChanged(bool is_active);
   void OnActuatingChanged(bool actuating);
+  void OnAwaitingResponseChanged(bool awaiting_response);
   void OnTaskTabsVisibilityChanged(bool has_visible_tab);
 
   // Notifies observers that the user directly interacted with the Glic panel

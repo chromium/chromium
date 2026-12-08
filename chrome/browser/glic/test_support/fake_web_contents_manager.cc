@@ -42,6 +42,10 @@ void FakeWebContentsManager::OnActuatingChanged(bool actuating) {
   is_actuating_ = actuating;
 }
 
+void FakeWebContentsManager::OnAwaitingResponseChanged(bool awaiting_response) {
+  is_awaiting_response_ = awaiting_response;
+}
+
 void FakeWebContentsManager::OnTaskTabsVisibilityChanged(bool has_visible_tab) {
   has_visible_task_tabs_ = has_visible_tab;
 }

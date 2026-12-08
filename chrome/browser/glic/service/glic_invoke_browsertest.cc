@@ -6,6 +6,7 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <variant>
 
 #include "base/functional/bind.h"
 #include "base/functional/function_ref.h"
@@ -34,6 +35,7 @@
 #include "chrome/browser/glic/host/glic.mojom.h"
 #include "chrome/browser/glic/host/glic_web_contents_manager.h"
 #include "chrome/browser/glic/host/glic_web_contents_manager_impl.h"
+#include "chrome/browser/glic/host/host.h"
 #include "chrome/browser/glic/public/features.h"
 #include "chrome/browser/glic/public/glic_cui_tracker.h"
 #include "chrome/browser/glic/public/glic_enabling.h"
@@ -936,6 +938,47 @@ IN_PROC_BROWSER_TEST_F(GlicInvokeOffscreenRenderingBrowserTest,
       [&]() { return instance->is_offscreen_rendering_active_for_testing(); },
       true));
   ExpectHibernateThenShowStopsOffscreenRendering(*instance, *tab);
+}
+
+IN_PROC_BROWSER_TEST_F(
+    GlicInvokeOffscreenRenderingBrowserTest,
+    AwaitingResponseKeepsOffscreenRenderingActiveUntilStopped) {
+  tabs::TabInterface* tab = GetTabListInterface()->GetActiveTab();
+  ASSERT_OK_AND_ASSIGN(GlicInstanceImpl * instance, OpenGlicForActiveTab());
+
+  // Panel is visible, so offscreen rendering is inactive.
+  EXPECT_FALSE(instance->is_offscreen_rendering_active_for_testing());
+
+  // Closing the panel while awaiting a response only attaches offscreen
+  // rendering once Chrome is in the background. Mark the instance non-blank
+  // first so closing does not arm the 1-second blank-instance deletion timer.
+  PreventDeletionOnClose(instance);
+  instance->OnConversationStatusChanged(
+      mojom::ConversationStatus::NewResponding(std::monostate{}),
+      Host::InstanceDelegate::ConversationStatusSource::kExplicit);
+  instance->CloseAllEmbedders({});
+  ASSERT_OK(WaitForGlicClose(instance));
+  EXPECT_FALSE(instance->is_offscreen_rendering_active_for_testing());
+
+  NotifyAndFlushApplicationState(
+      base::android::APPLICATION_STATE_HAS_STOPPED_ACTIVITIES);
+  EXPECT_TRUE(base::test::RunUntil(
+      [&]() { return instance->is_offscreen_rendering_active_for_testing(); }));
+
+  // Completing the response detaches offscreen rendering.
+  instance->OnConversationStatusChanged(
+      mojom::ConversationStatus::NewResponseReady(std::monostate{}),
+      Host::InstanceDelegate::ConversationStatusSource::kExplicit);
+  EXPECT_FALSE(instance->is_offscreen_rendering_active_for_testing());
+
+  // Re-entering kResponding while hidden re-attaches offscreen rendering, and
+  // showing the panel detaches it.
+  instance->OnConversationStatusChanged(
+      mojom::ConversationStatus::NewResponding(std::monostate{}),
+      Host::InstanceDelegate::ConversationStatusSource::kExplicit);
+  EXPECT_TRUE(instance->is_offscreen_rendering_active_for_testing());
+  instance->Show(ShowOptions::ForSidePanel(*tab));
+  EXPECT_FALSE(instance->is_offscreen_rendering_active_for_testing());
 }
 #endif
 

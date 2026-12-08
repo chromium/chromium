@@ -42,6 +42,9 @@ class GlicOffscreenRenderingController {
     // Returns true while an actor task is actuating.
     virtual bool IsActuating() const = 0;
 
+    // Returns true while the instance is waiting for or streaming a response.
+    virtual bool IsAwaitingResponse() const = 0;
+
     // Returns true while an experimental triggering session is actively running
     // on this instance.
     virtual bool HasActiveExperimentalTriggeringSession() const = 0;

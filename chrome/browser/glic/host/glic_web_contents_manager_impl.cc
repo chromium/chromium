@@ -60,6 +60,7 @@
 #include "third_party/blink/public/common/input/web_input_event.h"
 #include "ui/base/mojom/window_open_disposition.mojom.h"
 #include "ui/base/page_transition_types.h"
+#include "ui/gfx/geometry/size.h"
 
 #if !BUILDFLAG(IS_ANDROID)
 #include "chrome/browser/glic/widget/scoped_modal_dialog_manager_delegate.h"
@@ -1480,6 +1481,20 @@ void GlicWebContentsManagerImpl::OnActuatingChanged(bool actuating) {
   }
 
   UpdateActuationTracker();
+}
+
+void GlicWebContentsManagerImpl::OnAwaitingResponseChanged(
+    bool awaiting_response) {
+  if (!awaiting_response || !guest_contents()) {
+    awaiting_response_capture_runner_.RunAndReset();
+    return;
+  }
+  if (!awaiting_response_capture_runner_) {
+    awaiting_response_capture_runner_ =
+        guest_contents()->IncrementCapturerCount(
+            gfx::Size(), /*stay_hidden=*/true, /*stay_awake=*/false,
+            /*is_activity=*/true);
+  }
 }
 
 void GlicWebContentsManagerImpl::OnTaskTabsVisibilityChanged(

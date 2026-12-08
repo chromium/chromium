@@ -19,6 +19,7 @@
 #include "base/strings/string_split.h"
 #include "base/task/sequenced_task_runner.h"
 #include "base/task/single_thread_task_runner.h"
+#include "base/time/time.h"
 #include "base/trace_event/named_trigger.h"
 #include "base/trace_event/trace_event.h"
 #include "chrome/browser/actor/actor_keyed_service_factory.h"
@@ -138,6 +139,10 @@ BASE_FEATURE(kGlicRemoveDaisyChainingWhenFreShowing,
              base::FEATURE_ENABLED_BY_DEFAULT);
 
 namespace {
+
+// Safety cap on how long a hidden guest WebContents is held awake while
+// awaiting a response (e.g. if the web client never sends OnResponseStopped).
+constexpr base::TimeDelta kAwaitingResponseTimeout = base::Minutes(2);
 
 // Invocation sources for which ZSS warming should be disabled.
 constexpr auto kZssWarmingBlocklist = std::to_array<mojom::InvocationSource>({
@@ -535,6 +540,10 @@ bool GlicInstanceImpl::IsActuating() const {
   return actor_task_manager_ && actor_task_manager_->IsActuating();
 }
 
+bool GlicInstanceImpl::IsAwaitingResponse() const {
+  return awaiting_response_;
+}
+
 bool GlicInstanceImpl::HasLiveSurface() const {
   return GetLastActiveSurface().has_value();
 }
@@ -793,6 +802,8 @@ void GlicInstanceImpl::CloseInstanceAndShutdown() {
   web_tabs_.clear();
   will_be_destroyed_callbacks_.Notify(this);
 
+  SetAwaitingResponse(false);
+
   if (actor_task_manager_) {
     // We have to do this here before the ActorKeyedService is shutdown.
     actor_task_manager_->CancelTask();
@@ -942,12 +953,17 @@ void GlicInstanceImpl::OnUserInputSubmitted(mojom::WebClientMode mode,
 }
 
 void GlicInstanceImpl::OnConversationStatusChanged(
-    mojom::ConversationStatusPtr status) {
+    mojom::ConversationStatusPtr status,
+    Host::InstanceDelegate::ConversationStatusSource source) {
   if (!status) {
     return;
   }
-  observers_.Notify(&GlicInstanceObserver::OnInstanceConversationStatusChanged,
-                    *this, *status);
+  SetAwaitingResponse(status->is_responding());
+  if (source == Host::InstanceDelegate::ConversationStatusSource::kExplicit) {
+    observers_.Notify(
+        &GlicInstanceObserver::OnInstanceConversationStatusChanged, *this,
+        *status);
+  }
 }
 
 void GlicInstanceImpl::OnResponseStarted() {
@@ -1265,7 +1281,32 @@ void GlicInstanceImpl::SetHiddenInitializing(bool initializing) {
 
 void GlicInstanceImpl::OnActuatingChanged(bool actuating) {
   host_.OnActuatingChanged(actuating);
+  UpdateAwaitingResponseTimeoutTimer();
   offscreen_rendering_controller_.UpdateState();
+}
+
+void GlicInstanceImpl::SetAwaitingResponse(bool awaiting_response) {
+  const bool changed = awaiting_response_ != awaiting_response;
+  awaiting_response_ = awaiting_response;
+  // Always refresh the safety window on repeated `kResponding` updates so a
+  // multi-step turn does not expire early.
+  UpdateAwaitingResponseTimeoutTimer();
+  if (!changed) {
+    return;
+  }
+  host_.OnAwaitingResponseChanged(awaiting_response_);
+  offscreen_rendering_controller_.UpdateState();
+}
+
+void GlicInstanceImpl::UpdateAwaitingResponseTimeoutTimer() {
+  if (awaiting_response_ && !IsActuating()) {
+    awaiting_response_timeout_timer_.Start(
+        FROM_HERE, kAwaitingResponseTimeout,
+        base::BindOnce(&GlicInstanceImpl::SetAwaitingResponse,
+                       base::Unretained(this), false));
+  } else {
+    awaiting_response_timeout_timer_.Stop();
+  }
 }
 
 void GlicInstanceImpl::OnExperimentalTriggeringSessionChanged(bool active) {
@@ -2246,7 +2287,7 @@ bool GlicInstanceImpl::IsHibernated() const {
 }
 
 bool GlicInstanceImpl::IsEligibleForHibernation() const {
-  return !IsHibernated() && !IsActuating() &&
+  return !IsHibernated() && !IsActuating() && !IsAwaitingResponse() &&
          !HasActiveExperimentalTriggeringSession() && !IsShowing() &&
          !IsInvoking();
 }
@@ -2274,6 +2315,7 @@ void GlicInstanceImpl::Hibernate() {
     coordinator_delegate_->CancelInvoke(this,
                                         GlicInvokeError::kInstanceHibernated);
   }
+  SetAwaitingResponse(false);
   const bool was_awake = host_.IsAwake();
   host_.Hibernate();
   if (was_awake) {
@@ -2294,6 +2336,7 @@ void GlicInstanceImpl::Shutdown() {
     UpdateActivationState();
     NotifyWebTabVisibilityChanged();
   }
+  SetAwaitingResponse(false);
   host_.Hibernate();
 }
 
@@ -2365,6 +2408,7 @@ void GlicInstanceImpl::NotifyPanelWillOpen(
 }
 
 void GlicInstanceImpl::OnWebClientCleared() {
+  SetAwaitingResponse(false);
   instance_metrics_.OnWebClientCleared();
   observers_.Notify(&GlicInstanceObserver::OnInstanceWebClientCleared, *this);
   NotifyPanelWillOpen(mojom::InvocationSource::kDefaultValue, std::nullopt);

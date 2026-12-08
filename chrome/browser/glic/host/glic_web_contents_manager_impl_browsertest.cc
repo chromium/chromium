@@ -3075,4 +3075,29 @@ IN_PROC_BROWSER_TEST_F(GlicNoWebviewWebUiLoaderOverlayBrowserTest,
   send_key(ui::VKEY_V, kPasteModifier);
   EXPECT_EQ(observer.panel_interaction_count(), 3);
 }
+
+IN_PROC_BROWSER_TEST_F(GlicWebContentsManagerImplBrowserTest,
+                       GuestCaptureHoldPersistsWhileAwaitingResponse) {
+  ASSERT_OK_AND_ASSIGN(GlicInstanceImpl * instance, OpenGlicForActiveTab());
+  auto* manager = GetContentsManager(instance);
+  ASSERT_NE(manager, nullptr);
+  content::WebContents* guest = manager->guest_contents();
+  ASSERT_NE(guest, nullptr);
+
+  EXPECT_FALSE(guest->IsBeingCaptured());
+
+  // Prompt submitted and actuation starts: guest is held awake.
+  manager->OnAwaitingResponseChanged(true);
+  manager->OnActuatingChanged(true);
+  EXPECT_TRUE(guest->IsBeingCaptured());
+
+  // Actuation stops while trailing final response is still in flight: hold
+  // must stay active so hidden guest WebContents does not freeze.
+  manager->OnActuatingChanged(false);
+  EXPECT_TRUE(guest->IsBeingCaptured());
+
+  // Response completes: hold is released.
+  manager->OnAwaitingResponseChanged(false);
+  EXPECT_FALSE(guest->IsBeingCaptured());
+}
 }  // namespace glic

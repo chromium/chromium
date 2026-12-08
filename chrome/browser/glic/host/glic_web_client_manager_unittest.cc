@@ -10,6 +10,7 @@
 #include <string>
 #include <string_view>
 #include <utility>
+#include <variant>
 
 #include "base/check.h"
 #include "base/check_deref.h"
@@ -37,6 +38,8 @@
 #include "chrome/browser/glic/gemini_enterprise/geic_guest_url.h"
 #include "chrome/browser/glic/glic_enums.h"
 #include "chrome/browser/glic/glic_profile_manager.h"
+#include "chrome/browser/glic/host/context/glic_delegating_sharing_manager.h"
+#include "chrome/browser/glic/host/context/glic_sharing_manager_provider.h"
 #include "chrome/browser/glic/host/glic.mojom.h"
 #include "chrome/browser/glic/host/glic_skills_manager.h"
 #include "chrome/browser/glic/host/glic_web_client_access.h"
@@ -335,7 +338,12 @@ class FakeHostInstanceDelegate : public Host::InstanceDelegate {
       mojom::WebClientHandler::RegisterConversationCallback callback) override {
   }
   void OnConversationStatusChanged(
-      mojom::ConversationStatusPtr status) override {}
+      mojom::ConversationStatusPtr status,
+      Host::InstanceDelegate::ConversationStatusSource source) override {
+    if (status) {
+      conversation_status_events_.push_back({status->which(), source});
+    }
+  }
   void OnWebClientCleared() override {}
   void PrepareForOpen() override {}
   void OnUserInputSubmitted(mojom::WebClientMode mode,
@@ -367,11 +375,36 @@ class FakeHostInstanceDelegate : public Host::InstanceDelegate {
   }
   bool HibernateIfEligible() override { return false; }
 
+  struct ConversationStatusEvent {
+    mojom::ConversationStatus::Tag tag;
+    Host::InstanceDelegate::ConversationStatusSource source;
+    bool operator==(const ConversationStatusEvent&) const = default;
+  };
+
+  const std::vector<ConversationStatusEvent>& conversation_status_events()
+      const {
+    return conversation_status_events_;
+  }
+  void ClearConversationStatusEvents() { conversation_status_events_.clear(); }
+
  private:
   raw_ptr<content::WebContents> guest_contents_ = nullptr;
   metrics::ProfileMetricsService profile_metrics_service_;
   GlicInstanceMetrics instance_metrics_;
   FakeGlicSkillsManager skills_manager_;
+  std::vector<ConversationStatusEvent> conversation_status_events_;
+};
+
+class FakeSharingManagerProvider : public GlicSharingManagerProvider {
+ public:
+  // GlicSharingManagerProvider:
+  GlicSharingManagerInternal& GetSharingManagerInternal() override {
+    return sharing_manager_;
+  }
+  GlicPinCandidateProvider& pin_candidate_provider() override { NOTREACHED(); }
+
+ private:
+  GlicDelegatingSharingManager sharing_manager_;
 };
 
 class TestGlicHost {
@@ -379,11 +412,12 @@ class TestGlicHost {
   explicit TestGlicHost(Profile* profile)
       : instance_delegate_(profile),
         host_(profile,
-              /*sharing_manager_provider=*/nullptr,
+              &sharing_manager_provider_,
               &instance_,
               &instance_delegate_) {}
 
   Host* host() { return &host_; }
+  FakeHostInstanceDelegate& instance_delegate() { return instance_delegate_; }
 
   mojo::PendingReceiver<mojom::WebClientHandler> NewReceiver() {
     mojo::PendingRemote<mojom::WebClientHandler> remote;
@@ -409,6 +443,7 @@ class TestGlicHost {
 
  private:
   testing::NiceMock<MockGlicInstance> instance_;
+  FakeSharingManagerProvider sharing_manager_provider_;
   FakeHostInstanceDelegate instance_delegate_;
   Host host_;
   std::vector<mojo::PendingRemote<mojom::WebClientHandler>> remotes_;
@@ -1664,6 +1699,60 @@ TEST_F(GlicWebClientManagerConsumerNavigationTest,
   EXPECT_THAT(setup.delegate.states(),
               testing::ElementsAre(mojom::WebClientState::kResponsive,
                                    mojom::WebClientState::kUninitialized));
+}
+
+TEST_F(GlicWebClientManagerConsumerNavigationTest,
+       SynthesizesConversationStatusUntilExplicitUpdate) {
+  using Source = Host::InstanceDelegate::ConversationStatusSource;
+  using Tag = mojom::ConversationStatus::Tag;
+  using Event = FakeHostInstanceDelegate::ConversationStatusEvent;
+
+  InitializedDisconnectSetup setup(profile(), web_contents());
+  FakeHostInstanceDelegate& delegate = setup.test_host.instance_delegate();
+
+  // Audio-mode user input must not synthesize kResponding.
+  setup.handler_remote->OnUserInputSubmitted(mojom::WebClientMode::kAudio,
+                                             mojom::PromptType::kUnspecified);
+  setup.handler_remote.FlushForTesting();
+  EXPECT_TRUE(delegate.conversation_status_events().empty());
+
+  // Legacy metrics callbacks synthesize conversation status until the first
+  // explicit UpdateConversationStatus() arrives.
+  setup.handler_remote->OnUserInputSubmitted(mojom::WebClientMode::kText,
+                                             mojom::PromptType::kUnspecified);
+  setup.handler_remote->OnResponseStopped(
+      mojom::OnResponseStoppedDetails::New(mojom::ResponseStopCause::kUser));
+  setup.handler_remote->OnResponseStarted();
+  setup.handler_remote->OnResponseStopped(
+      mojom::OnResponseStoppedDetails::New(mojom::ResponseStopCause::kOther));
+  setup.handler_remote->OnActionSubmitted(/*is_retry=*/false);
+  setup.handler_remote->OnResponseStopped(
+      mojom::OnResponseStoppedDetails::New(mojom::ResponseStopCause::kUnknown));
+  setup.handler_remote.FlushForTesting();
+
+  EXPECT_THAT(
+      delegate.conversation_status_events(),
+      testing::ElementsAre(Event{Tag::kResponding, Source::kSynthesized},
+                           Event{Tag::kIdle, Source::kSynthesized},
+                           Event{Tag::kResponding, Source::kSynthesized},
+                           Event{Tag::kError, Source::kSynthesized},
+                           Event{Tag::kResponding, Source::kSynthesized},
+                           Event{Tag::kResponseReady, Source::kSynthesized}));
+
+  // First explicit status latches the handler and suppresses further synthesis.
+  delegate.ClearConversationStatusEvents();
+  setup.handler_remote->UpdateConversationStatus(
+      mojom::ConversationStatus::NewResponding(std::monostate{}));
+  setup.handler_remote->OnUserInputSubmitted(mojom::WebClientMode::kText,
+                                             mojom::PromptType::kUnspecified);
+  setup.handler_remote->OnResponseStarted();
+  setup.handler_remote->OnActionSubmitted(/*is_retry=*/false);
+  setup.handler_remote->OnResponseStopped(
+      mojom::OnResponseStoppedDetails::New(mojom::ResponseStopCause::kUnknown));
+  setup.handler_remote.FlushForTesting();
+
+  EXPECT_THAT(delegate.conversation_status_events(),
+              testing::ElementsAre(Event{Tag::kResponding, Source::kExplicit}));
 }
 
 }  // namespace glic

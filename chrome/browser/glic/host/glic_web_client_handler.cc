@@ -5,6 +5,7 @@
 #include "chrome/browser/glic/host/glic_web_client_handler.h"
 
 #include <utility>
+#include <variant>
 
 #include "base/auto_reset.h"
 #include "base/callback_list.h"
@@ -491,7 +492,10 @@ class GlicWebClientHandler
 
   void UpdateConversationStatus(mojom::ConversationStatusPtr status) override {
     LogApiRequest(GlicHostApiRequestId::kUpdateConversationStatus);
-    host().instance_delegate().OnConversationStatusChanged(std::move(status));
+    has_explicit_conversation_status_ = true;
+    host().instance_delegate().OnConversationStatusChanged(
+        std::move(status),
+        Host::InstanceDelegate::ConversationStatusSource::kExplicit);
   }
 
   void OpenLinkInPopup(const ::GURL& url,
@@ -1733,6 +1737,10 @@ class GlicWebClientHandler
     // TODO(crbug.com/462769104): move this to a non-metrics API.
     GetSharingManagerInternal().OnConversationTurnSubmitted();
     host().instance_delegate().OnUserInputSubmitted(mode, prompt_type);
+    if (mode != mojom::WebClientMode::kAudio) {
+      MaybeSynthesizeConversationStatus(
+          mojom::ConversationStatus::NewResponding(std::monostate{}));
+    }
   }
 
   void OnContextUploadStarted() override {
@@ -1756,6 +1764,8 @@ class GlicWebClientHandler
     host().instance_metrics().RecordAttachedContextTabCount(
         GetSharingManagerInternal().GetNumPinnedTabs());
     host().instance_delegate().OnResponseStarted();
+    MaybeSynthesizeConversationStatus(
+        mojom::ConversationStatus::NewResponding(std::monostate{}));
   }
 
   void OnResponseStopped(mojom::OnResponseStoppedDetailsPtr details) override {
@@ -1766,6 +1776,20 @@ class GlicWebClientHandler
     }
     host().instance_metrics().OnResponseStopped(cause);
     host().instance_delegate().OnResponseStopped(cause);
+    switch (cause) {
+      case mojom::ResponseStopCause::kUser:
+        MaybeSynthesizeConversationStatus(
+            mojom::ConversationStatus::NewIdle(std::monostate{}));
+        break;
+      case mojom::ResponseStopCause::kOther:
+        MaybeSynthesizeConversationStatus(
+            mojom::ConversationStatus::NewError(std::monostate{}));
+        break;
+      case mojom::ResponseStopCause::kUnknown:
+        MaybeSynthesizeConversationStatus(
+            mojom::ConversationStatus::NewResponseReady(std::monostate{}));
+        break;
+    }
   }
 
   void OnSessionTerminated() override {
@@ -1792,6 +1816,8 @@ class GlicWebClientHandler
   void OnActionSubmitted(bool is_retry) override {
     LogApiRequest(GlicHostApiRequestId::kOnActionSubmitted);
     host().instance_metrics().OnActionSubmitted(is_retry);
+    MaybeSynthesizeConversationStatus(
+        mojom::ConversationStatus::NewResponding(std::monostate{}));
   }
 
   void OnTooltipImpression(mojom::TooltipImpressionType impression) override {
@@ -2109,6 +2135,15 @@ class GlicWebClientHandler
   }
 
  private:
+  void MaybeSynthesizeConversationStatus(mojom::ConversationStatusPtr status) {
+    if (has_explicit_conversation_status_) {
+      return;
+    }
+    host().instance_delegate().OnConversationStatusChanged(
+        std::move(status),
+        Host::InstanceDelegate::ConversationStatusSource::kSynthesized);
+  }
+
   bool ComputeCanAttach() const { return floating_panel_can_attach_; }
 
   void NotifyCanAttachChanged() {
@@ -2321,6 +2356,7 @@ class GlicWebClientHandler
   std::unique_ptr<PageMetadataManager> page_metadata_manager_;
   bool floating_panel_can_attach_ = false;
   bool ignore_client_storage_pref_change_ = false;
+  bool has_explicit_conversation_status_ = false;
 #if !BUILDFLAG(IS_ANDROID)
   std::unique_ptr<GlicToolsHolder> ai_overlay_tools_;
   const base::UnguessableToken drive_picker_owner_token_ =

@@ -365,7 +365,8 @@ class GlicInstanceImpl : public GlicInstance,
       glic::mojom::ConversationInfoPtr info,
       mojom::WebClientHandler::RegisterConversationCallback callback) override;
   void OnConversationStatusChanged(
-      mojom::ConversationStatusPtr status) override;
+      mojom::ConversationStatusPtr status,
+      Host::InstanceDelegate::ConversationStatusSource source) override;
 
   void OnWebClientCleared() override;
   void PrepareForOpen() override;
@@ -550,8 +551,11 @@ class GlicInstanceImpl : public GlicInstance,
   mojom::PanelState ComputePanelState();
 
   void OnActuatingChanged(bool actuating);
+  void SetAwaitingResponse(bool awaiting_response);
+  void UpdateAwaitingResponseTimeoutTimer();
   void OnExperimentalTriggeringSessionChanged(bool active);
   // GlicOffscreenRenderingController::Delegate:
+  bool IsAwaitingResponse() const override;
   content::WebContents* GetOffscreenRenderingContents() const override;
   content::Visibility GetExpectedVisibility() const override;
 
@@ -633,6 +637,7 @@ class GlicInstanceImpl : public GlicInstance,
 
   base::OneShotTimer remove_blank_instance_timer_;
   base::OneShotTimer maybe_activate_foreground_embedder_timer_;
+  bool awaiting_response_ = false;
 
   // True during the synchronous execution of `CreateTab()`, which is called
   // when the user clicks a link inside the Glic panel.
@@ -655,6 +660,8 @@ class GlicInstanceImpl : public GlicInstance,
   base::flat_map<WebHostId, WebTabEntry> web_tabs_;
 
   GlicOffscreenRenderingController offscreen_rendering_controller_{*this};
+
+  base::OneShotTimer awaiting_response_timeout_timer_;
 
   base::WeakPtrFactory<GlicInstanceImpl> weak_ptr_factory_{this};
 };

@@ -82,6 +82,10 @@ class GlicWebContentsManager {
   // Notifies the manager when actuation state changes.
   virtual void OnActuatingChanged(bool actuating) = 0;
 
+  // Notifies the manager when the instance is waiting for or streaming a
+  // response from the web client.
+  virtual void OnAwaitingResponseChanged(bool awaiting_response) = 0;
+
   // Notifies the manager when task tabs visibility changes.
   virtual void OnTaskTabsVisibilityChanged(bool has_visible_tab) = 0;
 

@@ -57,6 +57,7 @@ void GlicOffscreenRenderingController::UpdateState() {
   const bool should_render_offscreen =
       is_app_in_background_ && !delegate_->HasActiveEmbedder() &&
       (is_hidden_initializing_ || delegate_->IsActuating() ||
+       delegate_->IsAwaitingResponse() ||
        delegate_->HasActiveExperimentalTriggeringSession());
   if (!should_render_offscreen) {
     Stop();

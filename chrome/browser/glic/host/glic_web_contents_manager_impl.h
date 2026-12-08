@@ -170,6 +170,7 @@ class GlicWebContentsManagerImpl : public GlicWebContentsManager,
   content::WebContents* guest_contents() const override;
   std::optional<GuestState> GetGuestState() const override;
   void OnActuatingChanged(bool actuating) override;
+  void OnAwaitingResponseChanged(bool awaiting_response) override;
   void OnTaskTabsVisibilityChanged(bool has_visible_tab) override;
   base::CallbackListSubscription RegisterWebContentsChangedCallback(
       WebContentsChangedCallback callback) override;
@@ -410,6 +411,9 @@ class GlicWebContentsManagerImpl : public GlicWebContentsManager,
   bool is_actuating_ = false;
   bool is_actuating_on_visible_tab_ = false;
   base::ScopedClosureRunner guest_capture_runner_;
+  // Keeps the hidden guest in kHiddenButPainting while awaiting a response
+  // without holding a display wake lock.
+  base::ScopedClosureRunner awaiting_response_capture_runner_;
 
   // Cached viewport size from the overlay used to size the guest before swap.
   gfx::Size cached_overlay_size_;

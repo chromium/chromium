@@ -742,6 +742,12 @@ void Host::OnActuatingChanged(bool actuating) {
   }
 }
 
+void Host::OnAwaitingResponseChanged(bool awaiting_response) {
+  if (contents_) {
+    contents_->OnAwaitingResponseChanged(awaiting_response);
+  }
+}
+
 void Host::OnTaskTabsVisibilityChanged(bool has_visible_tab) {
   if (contents_) {
     contents_->OnTaskTabsVisibilityChanged(has_visible_tab);
