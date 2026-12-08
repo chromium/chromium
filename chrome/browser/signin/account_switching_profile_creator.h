@@ -48,11 +48,12 @@ struct AccountSwitchingProfileCreationResult {
 using AccountSwitchingProfileCreationCallback =
     base::OnceCallback<void(AccountSwitchingProfileCreationResult)>;
 
-// Creates a new Chrome profile signed into `target_account_id`, opens a browser
-// window with its web session cookies, and shows Profile Customization unless
-// the account already has a synced custom theme (History Sync opt-in is
-// skipped). Invokes `callback` asynchronously with the resulting profile and
-// browser window, or null pointers on failure/abort.
+// Creates a new Chrome profile signed into `target_account_id`, places it first
+// in the Profile Picker order when `switches::kProfilesReordering` is enabled,
+// opens a browser window with its web session cookies, and shows Profile
+// Customization unless the account already has a synced custom theme (History
+// Sync opt-in is skipped). Invokes `callback` asynchronously with the resulting
+// profile and browser window, or null pointers on failure/abort.
 void StartAccountSwitchingProfileCreation(
     Profile* source_profile,
     const CoreAccountId& target_account_id,

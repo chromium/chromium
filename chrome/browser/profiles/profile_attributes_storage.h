@@ -50,7 +50,8 @@ class PrefRegistrySimple;
 enum class ProfileOrderUpdateType {
   kDragAndDrop = 0,
   kContextMenuButton = 1,
-  kMaxValue = kContextMenuButton,
+  kAccountSwitching = 2,
+  kMaxValue = kAccountSwitching,
 };
 // LINT.ThenChange(//tools/metrics/histograms/metadata/profile/enums.xml:ProfileOrderUpdateType)
 

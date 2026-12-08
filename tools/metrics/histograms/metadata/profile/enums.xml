@@ -536,6 +536,7 @@ chromium-metrics-reviews@google.com.
 <enum name="ProfileOrderUpdateType">
   <int value="0" label="Drag and drop"/>
   <int value="1" label="Context menu button"/>
+  <int value="2" label="Smart Account Switching"/>
 </enum>
 
 <!-- LINT.ThenChange(//chrome/browser/profiles/profile_attributes_storage.h:ProfileOrderUpdateType) -->

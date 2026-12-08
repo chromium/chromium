@@ -4,6 +4,8 @@
 
 #include "chrome/browser/signin/account_switching_profile_creator.h"
 
+#include <algorithm>
+#include <iterator>
 #include <memory>
 #include <string>
 #include <utility>
@@ -11,6 +13,8 @@
 
 #include "base/check.h"
 #include "base/check_deref.h"
+#include "base/feature_list.h"
+#include "base/files/file_path.h"
 #include "base/functional/bind.h"
 #include "base/memory/weak_ptr.h"
 #include "base/scoped_observation.h"
@@ -19,6 +23,7 @@
 #include "chrome/browser/metrics/profile_metrics_service_factory.h"
 #include "chrome/browser/new_tab_page/chrome_colors/generated_colors_info.h"
 #include "chrome/browser/profiles/profile.h"
+#include "chrome/browser/profiles/profile_attributes_entry.h"
 #include "chrome/browser/profiles/profile_attributes_storage.h"
 #include "chrome/browser/profiles/profile_avatar_icon_util.h"
 #include "chrome/browser/profiles/profile_manager.h"
@@ -42,6 +47,7 @@
 #include "components/signin/public/base/signin_metrics.h"
 #include "components/signin/public/base/signin_pref_names.h"
 #include "components/signin/public/base/signin_prefs.h"
+#include "components/signin/public/base/signin_switches.h"
 #include "components/signin/public/identity_manager/account_info.h"
 #include "components/signin/public/identity_manager/account_managed_status_finder.h"
 #include "components/signin/public/identity_manager/identity_manager.h"
@@ -72,6 +78,27 @@ bool IsBrowserUsable(BrowserWindowInterface* browser) {
     return false;
   }
   return SigninViewController::From(browser) != nullptr;
+}
+
+void MaybeMoveNewProfileFirstInProfileList(const base::FilePath& profile_path) {
+  if (!base::FeatureList::IsEnabled(switches::kProfilesReordering)) {
+    return;
+  }
+
+  ProfileAttributesStorage& storage =
+      g_browser_process->profile_manager()->GetProfileAttributesStorage();
+  const std::vector<ProfileAttributesEntry*> ordered_entries =
+      storage.GetAllProfilesAttributesSortedForDisplay();
+  auto it = std::ranges::find(ordered_entries, profile_path,
+                              &ProfileAttributesEntry::GetPath);
+  if (it == ordered_entries.end()) {
+    return;
+  }
+
+  const size_t from_index =
+      static_cast<size_t>(std::distance(ordered_entries.begin(), it));
+  storage.UpdateProfilesOrderPref(from_index, /*to_index=*/0,
+                                  ProfileOrderUpdateType::kAccountSwitching);
 }
 
 // Self-deleting coordinator that drives asynchronous new-profile account
@@ -154,6 +181,8 @@ class AccountSwitchingProfileCreationFlow : public ProfileObserver,
         ProfileMetrics::ProfileAdd::kAccountSwitching);
     new_profile_ = new_profile->GetWeakPtr();
     profile_observation_.Observe(new_profile);
+
+    MaybeMoveNewProfileFirstInProfileList(new_profile->GetPath());
 
     session_startup_helper_ =
         std::make_unique<DiceInterceptedSessionStartupHelper>(

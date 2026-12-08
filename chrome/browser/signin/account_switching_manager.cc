@@ -542,9 +542,8 @@ bool AccountSwitchingManager::StartSwitching(AccountPair pair) {
 
 void AccountSwitchingManager::OnNewProfileCreated(
     AccountSwitchingProfileCreationResult result) {
-  // TODO(crbug.com/590788681, crbug.com/585132158): Show the post-creation
-  // confirmation UI when `result.new_browser` is non-null and reorder
-  // `result.new_profile` in the Profile Picker on success.
+  // TODO(crbug.com/590788681): Show the post-creation confirmation UI when
+  // `result.new_browser` is non-null.
   // Count the switch as completed once the new profile was created (even if
   // `result.new_browser` is null, e.g. window closed mid-FRE) so cooldown and
   // pair suppression still apply.

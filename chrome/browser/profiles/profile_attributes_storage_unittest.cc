@@ -2422,6 +2422,21 @@ TEST_F(ProfileAttributesStorageTest, UpdateProfilesOrderPref) {
         ProfileOrderUpdateType::kContextMenuButton, 1u);
     histogram_tester.ExpectTotalCount("Profile.ProfilesOrderChanged", 2u);
   }
+
+  {
+    EXPECT_CALL(observer(), OnProfilesOrderChanged()).Times(1);
+    storage()->UpdateProfilesOrderPref(
+        2, 0, ProfileOrderUpdateType::kAccountSwitching);
+    VerifyAndResetCallExpectations();
+    std::vector<std::string> expected_keys{"A", "D", "B", "C"};
+    EXPECT_EQ(
+        EntriesToKeys(storage()->GetAllProfilesAttributesSortedForDisplay()),
+        expected_keys);
+    histogram_tester.ExpectBucketCount(
+        "Profile.ProfilesOrderChanged",
+        ProfileOrderUpdateType::kAccountSwitching, 1u);
+    histogram_tester.ExpectTotalCount("Profile.ProfilesOrderChanged", 3u);
+  }
 }
 
 // This test makes sure that performing the inverse of an action will result in
