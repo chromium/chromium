@@ -4270,15 +4270,24 @@ class ColorSchemeTestContentBrowserClient : public TestContentBrowserClient {
       WebContents* web_contents,
       SiteInstance& main_frame_site,
       blink::web_pref::WebPreferences* web_prefs) override {
+    ++override_count_;
     web_prefs->preferred_color_scheme = GetPreferredColorScheme(web_contents);
   }
 
   bool WebPreferencesNeedUpdateForColorRelatedStateChanges(
       WebContents& web_contents,
       const SiteInstance& main_frame_site) const override {
+    ++color_change_check_count_;
     return GetPreferredColorScheme(&web_contents) !=
            web_contents.GetOrCreateWebPreferences().preferred_color_scheme;
   }
+
+  int override_count() const { return override_count_; }
+  int color_change_check_count() const { return color_change_check_count_; }
+
+ private:
+  int override_count_ = 0;
+  mutable int color_change_check_count_ = 0;
 };
 
 }  // namespace
@@ -4371,6 +4380,30 @@ TEST_F(WebContentsImplTest,
                    .preferred_color_scheme ==
                blink::mojom::PreferredColorScheme::kLight;
   }));
+}
+
+TEST_F(WebContentsImplTest,
+       SetColorProviderSourceDoesNotEagerlyComputeWebPreferences) {
+  ColorSchemeTestContentBrowserClient browser_client;
+  ScopedContentBrowserClientSetting setting(&browser_client);
+
+  std::unique_ptr<WebContents> web_contents =
+      WebContentsTester::CreateTestWebContents(browser_context(), nullptr);
+
+  // Attaching a ColorProviderSource before WebPreferences have been computed
+  // must not eagerly compute them or query color-related change checks.
+  TestColorProviderSource dark_source;
+  dark_source.SetColorMode(ui::ColorProviderKey::ColorMode::kDark);
+  web_contents->SetColorProviderSource(&dark_source);
+  EXPECT_EQ(0, browser_client.override_count());
+  EXPECT_EQ(0, browser_client.color_change_check_count());
+
+  // The first GetOrCreateWebPreferences() computes them once with the attached
+  // source.
+  EXPECT_EQ(web_contents->GetOrCreateWebPreferences().preferred_color_scheme,
+            blink::mojom::PreferredColorScheme::kDark);
+  EXPECT_EQ(1, browser_client.override_count());
+  EXPECT_EQ(0, browser_client.color_change_check_count());
 }
 
 // Regression test: a re-entrant OnColorProviderChanged() during teardown must

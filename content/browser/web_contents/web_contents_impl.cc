@@ -13191,14 +13191,20 @@ void WebContentsImpl::HandleColorRelatedStateChanges() {
     return;
   }
 
-  if (const auto* const theme = ui::NativeTheme::GetInstanceForWeb();
-      prefers_reduced_transparency_ != theme->prefers_reduced_transparency() ||
-      inverted_colors_ != theme->inverted_colors() ||
-      GetContentClient()
-          ->browser()
-          ->WebPreferencesNeedUpdateForColorRelatedStateChanges(
-              *this, *GetPrimaryMainFrame()->GetSiteInstance())) {
-    NotifyPreferencesChanged();
+  // If `web_preferences_` has not been computed yet, no cached preferences can
+  // be stale; the first GetOrCreateWebPreferences() call will compute them
+  // lazily with the current color state.
+  if (web_preferences_) {
+    if (const auto* const theme = ui::NativeTheme::GetInstanceForWeb();
+        prefers_reduced_transparency_ !=
+            theme->prefers_reduced_transparency() ||
+        inverted_colors_ != theme->inverted_colors() ||
+        GetContentClient()
+            ->browser()
+            ->WebPreferencesNeedUpdateForColorRelatedStateChanges(
+                *this, *GetPrimaryMainFrame()->GetSiteInstance())) {
+      NotifyPreferencesChanged();
+    }
   }
 
   // Update color providers after applying any pending WebPreferences changes.
