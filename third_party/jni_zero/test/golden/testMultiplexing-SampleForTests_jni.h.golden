@@ -743,7 +743,6 @@ inline jfieldID org_jni_1zero_SampleForTests_fieldId_sJavaStringField(JNIEnv* en
     int32_t bar) {
   static std::atomic<jmethodID> cached_method_id(nullptr);
   jclass clazz = org_jni_1zero_SampleForTests_clazz(env);
-  CHECK_CLAZZ(env, clazz, clazz, nullptr);
   ::jni_zero::internal::JniJavaCallContext<true> call_context;
   call_context.Init<::jni_zero::MethodID::TYPE_INSTANCE>(
       env,
@@ -761,7 +760,6 @@ inline jfieldID org_jni_1zero_SampleForTests_fieldId_sJavaStringField(JNIEnv* en
     jobject b) {
   static std::atomic<jmethodID> cached_method_id(nullptr);
   jclass clazz = org_jni_1zero_SampleForTests_clazz(env);
-  CHECK_CLAZZ(env, obj, clazz, nullptr);
   ::jni_zero::internal::JniJavaCallContext<true> call_context;
   call_context.Init<::jni_zero::MethodID::TYPE_INSTANCE>(
       env,
@@ -778,7 +776,6 @@ inline jfieldID org_jni_1zero_SampleForTests_fieldId_sJavaStringField(JNIEnv* en
     jobject arg0) {
   static std::atomic<jmethodID> cached_method_id(nullptr);
   jclass clazz = org_jni_1zero_SampleForTests_clazz(env);
-  CHECK_CLAZZ(env, obj, clazz, nullptr);
   ::jni_zero::internal::JniJavaCallContext<true> call_context;
   call_context.Init<::jni_zero::MethodID::TYPE_INSTANCE>(
       env,
@@ -796,7 +793,6 @@ inline jfieldID org_jni_1zero_SampleForTests_fieldId_sJavaStringField(JNIEnv* en
     jobject finalArg) {
   static std::atomic<jmethodID> cached_method_id(nullptr);
   jclass clazz = org_jni_1zero_SampleForTests_clazz(env);
-  CHECK_CLAZZ(env, obj, clazz, nullptr);
   ::jni_zero::internal::JniJavaCallContext<true> call_context;
   call_context.Init<::jni_zero::MethodID::TYPE_INSTANCE>(
       env,
@@ -813,7 +809,6 @@ inline jfieldID org_jni_1zero_SampleForTests_fieldId_sJavaStringField(JNIEnv* en
     jobject arg0) {
   static std::atomic<jmethodID> cached_method_id(nullptr);
   jclass clazz = org_jni_1zero_SampleForTests_clazz(env);
-  CHECK_CLAZZ(env, obj, clazz, nullptr);
   ::jni_zero::internal::JniJavaCallContext<true> call_context;
   call_context.Init<::jni_zero::MethodID::TYPE_INSTANCE>(
       env,
@@ -829,7 +824,6 @@ inline jfieldID org_jni_1zero_SampleForTests_fieldId_sJavaStringField(JNIEnv* en
     jobject obj) {
   static std::atomic<jmethodID> cached_method_id(nullptr);
   jclass clazz = org_jni_1zero_SampleForTests_clazz(env);
-  CHECK_CLAZZ(env, obj, clazz);
   ::jni_zero::internal::JniJavaCallContext<true> call_context;
   call_context.Init<::jni_zero::MethodID::TYPE_INSTANCE>(
       env,
@@ -847,7 +841,6 @@ inline jfieldID org_jni_1zero_SampleForTests_fieldId_sJavaStringField(JNIEnv* en
     int32_t ret) {
   static std::atomic<jmethodID> cached_method_id(nullptr);
   jclass clazz = org_jni_1zero_SampleForTests_clazz(env);
-  CHECK_CLAZZ(env, obj, clazz, 0);
   ::jni_zero::internal::JniJavaCallContext<true> call_context;
   call_context.Init<::jni_zero::MethodID::TYPE_INSTANCE>(
       env,
@@ -867,7 +860,6 @@ inline jfieldID org_jni_1zero_SampleForTests_fieldId_sJavaStringField(JNIEnv* en
     int64_t bat) {
   static std::atomic<jmethodID> cached_method_id(nullptr);
   jclass clazz = org_jni_1zero_SampleForTests_clazz(env);
-  CHECK_CLAZZ(env, obj, clazz, nullptr);
   ::jni_zero::internal::JniJavaCallContext<true> call_context;
   call_context.Init<::jni_zero::MethodID::TYPE_INSTANCE>(
       env,
@@ -883,7 +875,6 @@ inline jfieldID org_jni_1zero_SampleForTests_fieldId_sJavaStringField(JNIEnv* en
     jobject obj) {
   static std::atomic<jmethodID> cached_method_id(nullptr);
   jclass clazz = org_jni_1zero_SampleForTests_clazz(env);
-  CHECK_CLAZZ(env, obj, clazz);
   ::jni_zero::internal::JniJavaCallContext<false> call_context;
   call_context.Init<::jni_zero::MethodID::TYPE_INSTANCE>(
       env,
@@ -899,7 +890,6 @@ inline jfieldID org_jni_1zero_SampleForTests_fieldId_sJavaStringField(JNIEnv* en
     jobject obj) {
   static std::atomic<jmethodID> cached_method_id(nullptr);
   jclass clazz = org_jni_1zero_SampleForTests_clazz(env);
-  CHECK_CLAZZ(env, obj, clazz, false);
   ::jni_zero::internal::JniJavaCallContext<true> call_context;
   call_context.Init<::jni_zero::MethodID::TYPE_INSTANCE>(
       env,
@@ -917,7 +907,6 @@ inline jfieldID org_jni_1zero_SampleForTests_fieldId_sJavaStringField(JNIEnv* en
     jobject bar) {
   static std::atomic<jmethodID> cached_method_id(nullptr);
   jclass clazz = org_jni_1zero_SampleForTests_clazz(env);
-  CHECK_CLAZZ(env, obj, clazz);
   ::jni_zero::internal::JniJavaCallContext<true> call_context;
   call_context.Init<::jni_zero::MethodID::TYPE_INSTANCE>(
       env,
@@ -933,7 +922,6 @@ inline jfieldID org_jni_1zero_SampleForTests_fieldId_sJavaStringField(JNIEnv* en
     jobject obj) {
   static std::atomic<jmethodID> cached_method_id(nullptr);
   jclass clazz = org_jni_1zero_SampleForTests_clazz(env);
-  CHECK_CLAZZ(env, obj, clazz);
   ::jni_zero::internal::JniJavaCallContext<true> call_context;
   call_context.Init<::jni_zero::MethodID::TYPE_INSTANCE>(
       env,
@@ -947,7 +935,6 @@ inline jfieldID org_jni_1zero_SampleForTests_fieldId_sJavaStringField(JNIEnv* en
 [[gnu::weak]] inline jobject JniWeak_org_jni_1zero_SampleForTests_getInnerEnum(JNIEnv* env) {
   static std::atomic<jmethodID> cached_method_id(nullptr);
   jclass clazz = org_jni_1zero_SampleForTests_clazz(env);
-  CHECK_CLAZZ(env, clazz, clazz, nullptr);
   ::jni_zero::internal::JniJavaCallContext<true> call_context;
   call_context.Init<::jni_zero::MethodID::TYPE_STATIC>(
       env,
@@ -963,7 +950,6 @@ inline jfieldID org_jni_1zero_SampleForTests_fieldId_sJavaStringField(JNIEnv* en
     int32_t a) {
   static std::atomic<jmethodID> cached_method_id(nullptr);
   jclass clazz = org_jni_1zero_SampleForTests_clazz(env);
-  CHECK_CLAZZ(env, clazz, clazz, nullptr);
   ::jni_zero::internal::JniJavaCallContext<true> call_context;
   call_context.Init<::jni_zero::MethodID::TYPE_STATIC>(
       env,
@@ -977,7 +963,6 @@ inline jfieldID org_jni_1zero_SampleForTests_fieldId_sJavaStringField(JNIEnv* en
 [[gnu::weak]] inline jobject JniWeak_org_jni_1zero_SampleForTests_getInnerInterface(JNIEnv* env) {
   static std::atomic<jmethodID> cached_method_id(nullptr);
   jclass clazz = org_jni_1zero_SampleForTests_clazz(env);
-  CHECK_CLAZZ(env, clazz, clazz, nullptr);
   ::jni_zero::internal::JniJavaCallContext<true> call_context;
   call_context.Init<::jni_zero::MethodID::TYPE_STATIC>(
       env,
@@ -993,7 +978,6 @@ inline jfieldID org_jni_1zero_SampleForTests_fieldId_sJavaStringField(JNIEnv* en
     jobject items) {
   static std::atomic<jmethodID> cached_method_id(nullptr);
   jclass clazz = org_jni_1zero_SampleForTests_clazz(env);
-  CHECK_CLAZZ(env, clazz, clazz, nullptr);
   ::jni_zero::internal::JniJavaCallContext<true> call_context;
   call_context.Init<::jni_zero::MethodID::TYPE_STATIC>(
       env,
@@ -1009,7 +993,6 @@ inline jfieldID org_jni_1zero_SampleForTests_fieldId_sJavaStringField(JNIEnv* en
     jobject arg0) {
   static std::atomic<jmethodID> cached_method_id(nullptr);
   jclass clazz = org_jni_1zero_SampleForTests_clazz(env);
-  CHECK_CLAZZ(env, clazz, clazz, nullptr);
   ::jni_zero::internal::JniJavaCallContext<true> call_context;
   call_context.Init<::jni_zero::MethodID::TYPE_STATIC>(
       env,
@@ -1031,7 +1014,6 @@ inline jfieldID org_jni_1zero_SampleForTests_fieldId_sJavaStringField(JNIEnv* en
     jobject d) {
   static std::atomic<jmethodID> cached_method_id(nullptr);
   jclass clazz = org_jni_1zero_SampleForTests_clazz(env);
-  CHECK_CLAZZ(env, clazz, clazz, nullptr);
   ::jni_zero::internal::JniJavaCallContext<true> call_context;
   call_context.Init<::jni_zero::MethodID::TYPE_STATIC>(
       env,
@@ -1045,7 +1027,6 @@ inline jfieldID org_jni_1zero_SampleForTests_fieldId_sJavaStringField(JNIEnv* en
 [[gnu::weak]] inline bool JniWeak_org_jni_1zero_SampleForTests_staticJavaMethod(JNIEnv* env) {
   static std::atomic<jmethodID> cached_method_id(nullptr);
   jclass clazz = org_jni_1zero_SampleForTests_clazz(env);
-  CHECK_CLAZZ(env, clazz, clazz, false);
   ::jni_zero::internal::JniJavaCallContext<true> call_context;
   call_context.Init<::jni_zero::MethodID::TYPE_STATIC>(
       env,
@@ -1063,7 +1044,6 @@ inline jfieldID org_jni_1zero_SampleForTests_fieldId_sJavaStringField(JNIEnv* en
     jobject s) {
   static std::atomic<jmethodID> cached_method_id(nullptr);
   jclass clazz = org_jni_1zero_SampleForTests_00024InnerStructA_clazz(env);
-  CHECK_CLAZZ(env, clazz, clazz, nullptr);
   ::jni_zero::internal::JniJavaCallContext<true> call_context;
   call_context.Init<::jni_zero::MethodID::TYPE_STATIC>(
       env,
@@ -1079,7 +1059,6 @@ inline jfieldID org_jni_1zero_SampleForTests_fieldId_sJavaStringField(JNIEnv* en
     jobject obj) {
   static std::atomic<jmethodID> cached_method_id(nullptr);
   jclass clazz = org_jni_1zero_SampleForTests_00024InnerStructB_clazz(env);
-  CHECK_CLAZZ(env, obj, clazz, 0);
   ::jni_zero::internal::JniJavaCallContext<true> call_context;
   call_context.Init<::jni_zero::MethodID::TYPE_INSTANCE>(
       env,
@@ -1095,7 +1074,6 @@ inline jfieldID org_jni_1zero_SampleForTests_fieldId_sJavaStringField(JNIEnv* en
     jobject obj) {
   static std::atomic<jmethodID> cached_method_id(nullptr);
   jclass clazz = org_jni_1zero_SampleForTests_00024InnerStructB_clazz(env);
-  CHECK_CLAZZ(env, obj, clazz, nullptr);
   ::jni_zero::internal::JniJavaCallContext<true> call_context;
   call_context.Init<::jni_zero::MethodID::TYPE_INSTANCE>(
       env,

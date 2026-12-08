@@ -60,19 +60,7 @@ _PRIMITIVE_TYPE_BY_DESCRIPTOR_CHAR = {
     for k, v in _DESCRIPTOR_CHAR_BY_PRIMITIVE_TYPE.items()
 }
 
-_DEFAULT_VALUE_BY_PRIMITIVE_TYPE = {
-    'boolean': 'false',
-    'byte': '0',
-    'char': '0',
-    'double': '0',
-    'float': '0',
-    'int': '0',
-    'long': '0',
-    'short': '0',
-    'void': '',
-}
-
-PRIMITIVES = frozenset(_DEFAULT_VALUE_BY_PRIMITIVE_TYPE)
+PRIMITIVES = frozenset(_DESCRIPTOR_CHAR_BY_PRIMITIVE_TYPE)
 
 # The inverse of kotlin_parse's type maps, used to render Kotlin source.
 _KOTLIN_NAME_BY_PRIMITIVE_TYPE = {
@@ -451,12 +439,6 @@ class JavaType:
       ret = CPP_UNDERLYING_TYPE_BY_JAVA_TYPE.get(
           self.non_array_full_name_with_slashes, 'jobject')
     return ('JArray<' * dim) + ret + ('>' * dim)
-
-  def to_cpp_default_value(self):
-    """Returns a valid C return value for the given java type."""
-    if self.is_primitive():
-      return _DEFAULT_VALUE_BY_PRIMITIVE_TYPE[self.primitive_name]
-    return 'nullptr'
 
   def to_proxy(self):
     """Converts to types used over JNI boundary."""

@@ -119,7 +119,6 @@ static ::jni_zero::ScopedJavaLocalRef<jobject> Java_SampleGenerics_Constructor__
     JniIntWrapper noMethodGenerics) {
   static std::atomic<jmethodID> cached_method_id(nullptr);
   jclass clazz = org_jni_1zero_SampleGenerics_clazz(env);
-  CHECK_CLAZZ(env, clazz, clazz, nullptr);
   ::jni_zero::internal::JniJavaCallContext<true> call_context;
   call_context.Init<::jni_zero::MethodID::TYPE_INSTANCE>(
       env,
@@ -136,7 +135,6 @@ static ::jni_zero::ScopedJavaLocalRef<jobject> Java_SampleGenerics_Constructor__
     ::jni_zero::JavaRef<jobject> mustMergeGenerics) {
   static std::atomic<jmethodID> cached_method_id(nullptr);
   jclass clazz = org_jni_1zero_SampleGenerics_clazz(env);
-  CHECK_CLAZZ(env, clazz, clazz, nullptr);
   ::jni_zero::internal::JniJavaCallContext<true> call_context;
   call_context.Init<::jni_zero::MethodID::TYPE_INSTANCE>(
       env,
@@ -154,7 +152,6 @@ static ::jni_zero::ScopedJavaLocalRef<jobject> Java_SampleGenerics_someMethod(
     ::jni_zero::JavaRef<jobject> someArg) {
   static std::atomic<jmethodID> cached_method_id(nullptr);
   jclass clazz = org_jni_1zero_SampleGenerics_clazz(env);
-  CHECK_CLAZZ(env, obj.obj(), clazz, nullptr);
   ::jni_zero::internal::JniJavaCallContext<true> call_context;
   call_context.Init<::jni_zero::MethodID::TYPE_INSTANCE>(
       env,

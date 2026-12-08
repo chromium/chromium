@@ -71,7 +71,6 @@ namespace JNI_JavapClass {
     JNIEnv* env) {
   static std::atomic<jmethodID> cached_method_id(nullptr);
   jclass clazz = org_jni_1zero_JavapClass_clazz(env);
-  CHECK_CLAZZ(env, clazz, clazz, nullptr);
   ::jni_zero::internal::JniJavaCallContext<true> call_context;
   call_context.Init<::jni_zero::MethodID::TYPE_INSTANCE>(
       env,
@@ -88,7 +87,6 @@ namespace JNI_JavapClass {
     bool p0) {
   static std::atomic<jmethodID> cached_method_id(nullptr);
   jclass clazz = org_jni_1zero_JavapClass_clazz(env);
-  CHECK_CLAZZ(env, clazz, clazz, nullptr);
   ::jni_zero::internal::JniJavaCallContext<true> call_context;
   call_context.Init<::jni_zero::MethodID::TYPE_INSTANCE>(
       env,
@@ -105,7 +103,6 @@ namespace JNI_JavapClass {
     JniIntWrapper p0) {
   static std::atomic<jmethodID> cached_method_id(nullptr);
   jclass clazz = org_jni_1zero_JavapClass_clazz(env);
-  CHECK_CLAZZ(env, clazz, clazz, nullptr);
   ::jni_zero::internal::JniJavaCallContext<true> call_context;
   call_context.Init<::jni_zero::MethodID::TYPE_INSTANCE>(
       env,
@@ -123,7 +120,6 @@ namespace JNI_JavapClass {
     ::jni_zero::JavaRef<jstring> p0) {
   static std::atomic<jmethodID> cached_method_id(nullptr);
   jclass clazz = org_jni_1zero_JavapClass_clazz(env);
-  CHECK_CLAZZ(env, obj.obj(), clazz, 0);
   ::jni_zero::internal::JniJavaCallContext<true> call_context;
   call_context.Init<::jni_zero::MethodID::TYPE_INSTANCE>(
       env,
@@ -142,7 +138,6 @@ namespace JNI_JavapClass {
     ::jni_zero::JavaRef<jstring> p1) {
   static std::atomic<jmethodID> cached_method_id(nullptr);
   jclass clazz = org_jni_1zero_JavapClass_clazz(env);
-  CHECK_CLAZZ(env, obj.obj(), clazz, false);
   ::jni_zero::internal::JniJavaCallContext<true> call_context;
   call_context.Init<::jni_zero::MethodID::TYPE_INSTANCE>(
       env,
@@ -161,7 +156,6 @@ namespace JNI_JavapClass {
     ::jni_zero::JavaRef<jobjectArray> p1) {
   static std::atomic<jmethodID> cached_method_id(nullptr);
   jclass clazz = org_jni_1zero_JavapClass_clazz(env);
-  CHECK_CLAZZ(env, obj.obj(), clazz, nullptr);
   ::jni_zero::internal::JniJavaCallContext<true> call_context;
   call_context.Init<::jni_zero::MethodID::TYPE_INSTANCE>(
       env,
@@ -177,7 +171,6 @@ namespace JNI_JavapClass {
 [[maybe_unused]] static void Java_JavapClass_needsMangling__int(JNIEnv* env, JniIntWrapper p0) {
   static std::atomic<jmethodID> cached_method_id(nullptr);
   jclass clazz = org_jni_1zero_JavapClass_clazz(env);
-  CHECK_CLAZZ(env, clazz, clazz);
   ::jni_zero::internal::JniJavaCallContext<true> call_context;
   call_context.Init<::jni_zero::MethodID::TYPE_STATIC>(
       env,
@@ -193,7 +186,6 @@ namespace JNI_JavapClass {
     ::jni_zero::JavaRef<jstring> p0) {
   static std::atomic<jmethodID> cached_method_id(nullptr);
   jclass clazz = org_jni_1zero_JavapClass_clazz(env);
-  CHECK_CLAZZ(env, clazz, clazz);
   ::jni_zero::internal::JniJavaCallContext<true> call_context;
   call_context.Init<::jni_zero::MethodID::TYPE_STATIC>(
       env,
@@ -209,7 +201,6 @@ namespace JNI_JavapClass {
     ::jni_zero::JavaRef<jobject> p0) {
   static std::atomic<jmethodID> cached_method_id(nullptr);
   jclass clazz = org_jni_1zero_JavapClass_clazz(env);
-  CHECK_CLAZZ(env, clazz, clazz);
   ::jni_zero::internal::JniJavaCallContext<true> call_context;
   call_context.Init<::jni_zero::MethodID::TYPE_STATIC>(
       env,
@@ -226,7 +217,6 @@ namespace JNI_JavapClass {
     ::jni_zero::JavaRef<jobject> p1) {
   static std::atomic<jmethodID> cached_method_id(nullptr);
   jclass clazz = org_jni_1zero_JavapClass_clazz(env);
-  CHECK_CLAZZ(env, clazz, clazz, 0);
   ::jni_zero::internal::JniJavaCallContext<true> call_context;
   call_context.Init<::jni_zero::MethodID::TYPE_STATIC>(
       env,
@@ -243,7 +233,6 @@ namespace JNI_JavapClass {
     ::jni_zero::JavaRef<jstring> p0) {
   static std::atomic<jmethodID> cached_method_id(nullptr);
   jclass clazz = org_jni_1zero_JavapClass_clazz(env);
-  CHECK_CLAZZ(env, clazz, clazz, nullptr);
   ::jni_zero::internal::JniJavaCallContext<true> call_context;
   call_context.Init<::jni_zero::MethodID::TYPE_STATIC>(
       env,

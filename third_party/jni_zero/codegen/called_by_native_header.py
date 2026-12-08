@@ -321,7 +321,6 @@ def _muxed_call_expr(cbn, receiver_obj, param_args):
 
 def _call_context(sb, cbn, receiver_obj):
   java_class = cbn.java_class
-  return_type = cbn.return_type
   checked_str = 'false' if cbn.unchecked else 'true'
   if cbn.static and not cbn.is_constructor:
     method_id_type = 'TYPE_STATIC'
@@ -333,12 +332,6 @@ def _call_context(sb, cbn, receiver_obj):
   receiver_arg = 'clazz' if cbn.static else receiver_obj
 
   sb(f'jclass clazz = {class_accessor};\n')
-  if return_type.is_void():
-    sb(f'CHECK_CLAZZ(env, {receiver_arg}, clazz);\n')
-  else:
-    default_value = return_type.to_cpp_default_value()
-    sb(f'CHECK_CLAZZ(env, {receiver_arg}, clazz, {default_value});\n')
-
   sb(f'::jni_zero::internal::JniJavaCallContext<{checked_str}> '
      f'call_context;\n')
   with sb.statement():
