@@ -35,6 +35,7 @@ NSString* const kShowActionSymbol = @"eye";
 NSString* const kHideActionSymbol = @"eye.slash";
 
 using ::chrome_test_util::ButtonStackSecondaryButton;
+using ::chrome_test_util::NavigationBarCancelButton;
 using ::chrome_test_util::NavigationBarDoneButton;
 using ::chrome_test_util::StaticTextWithAccessibilityLabelId;
 
@@ -203,8 +204,20 @@ id<GREYMatcher> ImportButton() {
     if ([ChromeEarlGrey isIPadIdiom]) {
       EARL_GREY_TEST_SKIPPED(@"Inapplicable on iPad.");
     }
-    /// Verify that NTP logo is visible before rotation.
-    [[EarlGrey selectElementWithMatcher:chrome_test_util::NTPLogo()]
+    // On folded iPhone Duo's shorter cover display, the portrait bottom sheet
+    // already overlaps the NTP logo.
+    if (![ChromeEarlGrey isDuoSimulator]) {
+      // Verify that the NTP logo is visible before rotation.
+      [[EarlGrey selectElementWithMatcher:chrome_test_util::NTPLogo()]
+          assertWithMatcher:grey_sufficientlyVisible()];
+    }
+    // Verify that the portrait illustration is visible before rotation.
+    id<GREYMatcher> entryPointImage = grey_allOf(
+        grey_kindOfClass([UIImageView class]),
+        grey_ancestor(
+            grey_accessibilityID(kSafariDataEntryPointAccessibilityIdentifier)),
+        chrome_test_util::ImageViewWithImageNamed(@"safari_data_import"), nil);
+    [[EarlGrey selectElementWithMatcher:entryPointImage]
         assertWithMatcher:grey_sufficientlyVisible()];
     /// Rotate.
     [EarlGrey rotateInterfaceToOrientation:UIInterfaceOrientationLandscapeLeft
@@ -212,6 +225,9 @@ id<GREYMatcher> ImportButton() {
     /// Verify that NTP logo is mostly hidden after rotation.
     [[EarlGrey selectElementWithMatcher:chrome_test_util::NTPLogo()]
         assertWithMatcher:grey_not(grey_sufficientlyVisible())];
+    // Verify that the entry point hides its illustration in compact height.
+    [[EarlGrey selectElementWithMatcher:entryPointImage]
+        assertWithMatcher:grey_notVisible()];
     /// Verify that the user is still able to proceed in landscape mode.
     StartImportOnSafariDataImportEntryPoint();
     [[EarlGrey
@@ -239,10 +255,7 @@ id<GREYMatcher> ImportButton() {
                 kSafariDataExportInstructionsViewAccessibilityIdentifier)]
         assertWithMatcher:grey_minimumVisiblePercent(0.5f)];
     /// Dismiss by tapping the "Cancel" button on the top right.
-    id<GREYMatcher> buttonInNavBar = grey_allOf(
-        grey_kindOfClass([UIButton class]),
-        grey_ancestor(grey_kindOfClass([UINavigationBar class])), nil);
-    [[EarlGrey selectElementWithMatcher:buttonInNavBar]
+    [[EarlGrey selectElementWithMatcher:NavigationBarCancelButton()]
         performAction:grey_tap()];
     /// Verify that NTP logo is interactable, which means that the entry point
     /// is dismissed.
