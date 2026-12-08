@@ -3110,6 +3110,9 @@ StyleResolver::CacheSuccess StyleResolver::ApplyMatchedCache(
   inherited_hash ^= state.ParentStyle()->HashInheritedBitFields();
   inherited_hash ^=
       state.ParentStyle()->IndependentInheritedAnimatedSources().GetHash();
+  inherited_hash ^= state.ParentStyle()->InheritedAnimatedSources().GetHash();
+  inherited_hash ^=
+      state.ParentStyle()->NonInheritedAnimatedSources().GetHash();
   inherited_hash ^= HashFloat(
       state.ParentStyle()->GetFont()->GetFontDescription().ComputedSize());
   // Used by the StyleAdjuster.

@@ -372,6 +372,106 @@ TEST_F(MatchedPropertiesCacheTest,
                                 1, 4);
 }
 
+TEST_F(MatchedPropertiesCacheTest,
+       NonInheritedAnimatedSourcesAvoidSingleBucketGrowth) {
+  ScopedTrackAnimatedSourcesForTest enable_sources(true);
+  base::MetricsSubSampler::ScopedAlwaysSampleForTesting always_sample;
+
+  InsertStyleElement(R"CSS(
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .item { animation: spin 10s linear paused; }
+    .label { box-sizing: inherit; }
+  )CSS");
+  UpdateAllLifecyclePhasesForTest();
+
+  // Each `.item` records its own `DOMNodeId` as the `transform` source, so
+  // `.label` children must hash into separate single-entry buckets.
+  base::HistogramTester histograms;
+  SetBodyInnerHTML(R"HTML(
+    <div class="item">
+      <span class="label"></span>
+    </div>
+    <div class="item">
+      <span class="label"></span>
+    </div>
+    <div class="item">
+      <span class="label"></span>
+    </div>
+    <div class="item">
+      <span class="label"></span>
+    </div>
+  )HTML");
+
+  histograms.ExpectUniqueSample("Blink.Style.MatchedPropertiesCache.BucketSize",
+                                1, 4);
+}
+
+TEST_F(MatchedPropertiesCacheTest,
+       InheritedAnimatedSourcesAvoidSingleBucketGrowth) {
+  base::MetricsSubSampler::ScopedAlwaysSampleForTesting always_sample;
+
+  SetBodyInnerHTML(R"HTML(
+    <style>.label { padding: 1px; }</style>
+    <div id="a"></div>
+    <div id="b"></div>
+    <div id="c"></div>
+    <div id="d"></div>
+    <span id="label" class="label"></span>
+  )HTML");
+
+  // Each parent records its own `DOMNodeId` in `InheritedAnimatedSources` (no
+  // tracked property uses it yet), so `#label` must hash into separate
+  // single-entry buckets.
+  base::HistogramTester histograms;
+  Element* label = GetElementById("label");
+  for (const char* id : {"a", "b", "c", "d"}) {
+    StyleAnimatedSources sources;
+    sources.Set(AnimatedSourceProperty::kColor,
+                AnimatedSource::ForElement(GetElementById(id)));
+    ComputedStyleBuilder parent_builder(
+        GetDocument().body()->ComputedStyleRef());
+    parent_builder.SetInheritedAnimatedSources(sources);
+    GetDocument().GetStyleResolver().ResolveStyle(
+        label, StyleRecalcContext(), StyleRequest(parent_builder.TakeStyle()));
+  }
+
+  histograms.ExpectUniqueSample("Blink.Style.MatchedPropertiesCache.BucketSize",
+                                1, 4);
+}
+
+TEST_F(MatchedPropertiesCacheTest,
+       HighlightNonInheritedAnimatedSourcesAvoidSingleBucketGrowth) {
+  ScopedTrackAnimatedSourcesForTest enable_sources(true);
+  base::MetricsSubSampler::ScopedAlwaysSampleForTesting always_sample;
+
+  SetBodyInnerHTML(R"HTML(
+    <style>#text::selection { text-decoration-line: underline; }</style>
+    <div id="a"></div>
+    <div id="b"></div>
+    <div id="c"></div>
+    <div id="d"></div>
+    <span id="text">text</span>
+  )HTML");
+
+  // Each parent highlight records its own `DOMNodeId` as the `background-color`
+  // source, so `#text::selection` must hash into separate single-entry buckets.
+  base::HistogramTester histograms;
+  Element* text = GetElementById("text");
+  for (const char* id : {"a", "b", "c", "d"}) {
+    ComputedStyleBuilder parent_builder = CreateStyleBuilder();
+    parent_builder.SetStyleType(kPseudoIdSelection);
+    parent_builder.SetAnimatedSource(CSSPropertyID::kBackgroundColor,
+                                     *GetElementById(id));
+    GetDocument().GetStyleResolver().ResolveStyle(
+        text, StyleRecalcContext(),
+        StyleRequest(kPseudoIdSelection, parent_builder.TakeStyle(),
+                     text->GetComputedStyle()));
+  }
+
+  histograms.ExpectUniqueSample("Blink.Style.MatchedPropertiesCache.BucketSize",
+                                1, 4);
+}
+
 TEST_F(MatchedPropertiesCacheTest, CalcSignedZeroNotEquated) {
   TestCache cache(GetDocument());
 
