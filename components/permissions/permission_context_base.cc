@@ -813,13 +813,14 @@ void PermissionContextBase::NotifyPermissionSet(
                       PermissionDecision::kAllowThisTime);
   }
 
-  // Note that rfh may be null, see crbug.com/426909787.
-  auto* rfh = content::RenderFrameHost::FromID(
-      request_data.id.global_render_frame_host_id());
-
   if (decision.is_final) {
     UpdateTabContext(request_data, new_permission_result.status ==
                                        blink::mojom::PermissionStatus::GRANTED);
+    // Fetch `rfh` after `UpdateSetting()` and `UpdateTabContext()` because UI
+    // updates can synchronously destroy or swap the requesting RenderFrameHost.
+    // Note that `rfh` may also be null initially; see crbug.com/426909787.
+    auto* rfh = content::RenderFrameHost::FromID(
+        request_data.id.global_render_frame_host_id());
     if (rfh && decision.overall_decision == PermissionDecision::kAllow) {
       PermissionUmaUtil::RecordPermissionsUsageSourceAndPolicyConfiguration(
           content_settings_type_, rfh);
@@ -830,7 +831,9 @@ void PermissionContextBase::NotifyPermissionSet(
   if (request != pending_requests_.end() &&
       request_data.IsEmbeddedPermissionElementInitiated()) {
     content::WebContents* web_contents =
-        content::WebContents::FromRenderFrameHost(rfh);
+        content::WebContents::FromRenderFrameHost(
+            content::RenderFrameHost::FromID(
+                request_data.id.global_render_frame_host_id()));
     request->second.first->set_request_finished_callback(base::BindOnce(
         &PermissionContextBase::CleanUpRequestEmbeddedPermissionElement,
         weak_factory_.GetWeakPtr(), web_contents, request_data.id,
