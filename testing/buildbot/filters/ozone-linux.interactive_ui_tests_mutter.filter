@@ -39,3 +39,7 @@
 # being launched when it is an accelerated bubble and so the subsequent click
 # to unselect it can fail.
 -*/DragAndDropBrowserTest.DropUrlIntoOmnibox/*
+
+# TODO(crbug.com/593703052): This test is flaky on Wayland due to
+# inconsistencies in window activation.
+-BrowserUserEducationContextUiTest.TracksViewInActiveBrowser
