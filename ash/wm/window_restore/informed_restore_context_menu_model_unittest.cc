@@ -18,6 +18,7 @@
 #include "ash/wm/window_restore/informed_restore_test_base.h"
 #include "ash/wm/window_restore/window_restore_util.h"
 #include "components/app_constants/constants.h"
+#include "ui/views/controls/button/image_button.h"
 #include "ui/views/view_utils.h"
 
 namespace ash {

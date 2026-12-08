@@ -11,7 +11,6 @@
 #include "ash/public/cpp/desk_template.h"
 #include "ash/public/cpp/wallpaper/wallpaper_controller_observer.h"
 #include "ash/rotator/screen_rotation_animator_observer.h"
-#include "ash/wm/desks/desk_bar_view_base.h"
 #include "ash/wm/desks/templates/saved_desk_util.h"
 #include "ash/wm/overview/birch/birch_bar_view.h"
 #include "ash/wm/overview/overview_controller.h"
