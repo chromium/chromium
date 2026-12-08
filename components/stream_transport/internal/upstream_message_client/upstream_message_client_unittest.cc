@@ -893,5 +893,122 @@ TEST_F(BrowserActuatorUpstreamMessageClientTest,
   EXPECT_TRUE(requests_.empty());
 }
 
+TEST_F(BrowserActuatorUpstreamMessageClientTest,
+       ResendUpstreamMessagePreservesEnvelopeAndUsesFreshRequestId) {
+  UpstreamMessageClient client(test_shared_loader_factory_,
+                               identity_test_env_.identity_manager(),
+                               GURL(kEndpoint), TRAFFIC_ANNOTATION_FOR_TESTS);
+  test_url_loader_factory_.AddResponse(kEndpoint, "OK", net::HTTP_OK);
+
+  browser_actuator::ActuatorUpstreamMessage envelope;
+  envelope.set_session_id("session_resend");
+  envelope.set_client_sequence_number(42);
+  envelope.set_responding_to_sequence_number(7);
+  envelope.set_resend_attempt(1);
+  envelope.mutable_capabilities()->set_chrome_major_version_number(123);
+  envelope.mutable_capabilities()->set_chrome_version("123.0.0.0");
+  browser_actuator::ActuatorUpstreamTypedPayload* typed =
+      envelope.add_typed_payloads();
+  typed->set_payload_type(
+      browser_actuator::ACTUATOR_UPSTREAM_PAYLOAD_TYPE_PROBE);
+  typed->mutable_proto_payload()->set_type_url(
+      "type.googleapis.com/browser_actuator.TransportProbe");
+  typed->mutable_proto_payload()->set_value("raw-bytes");
+
+  base::test::TestFuture<int> first_future;
+  client.ResendUpstreamMessage(envelope, first_future.GetCallback());
+  EXPECT_EQ(first_future.Get(), net::HTTP_OK);
+
+  envelope.set_resend_attempt(2);
+  base::test::TestFuture<int> second_future;
+  client.ResendUpstreamMessage(envelope, second_future.GetCallback());
+  EXPECT_EQ(second_future.Get(), net::HTTP_OK);
+
+  ASSERT_EQ(requests_.size(), 2u);
+  browser_actuator::SendSessionMessageRequest req1;
+  browser_actuator::SendSessionMessageRequest req2;
+  ASSERT_TRUE(req1.ParseFromString(network::GetUploadData(requests_[0])));
+  ASSERT_TRUE(req2.ParseFromString(network::GetUploadData(requests_[1])));
+
+  EXPECT_FALSE(req1.request_id().empty());
+  EXPECT_FALSE(req2.request_id().empty());
+  EXPECT_NE(req1.request_id(), req2.request_id());
+
+  // Capabilities must NOT be rebuilt to the live Chrome version.
+  const browser_actuator::ActuatorUpstreamMessage& sent1 =
+      req1.actuator_upstream_message();
+  EXPECT_EQ(sent1.session_id(), "session_resend");
+  EXPECT_EQ(sent1.client_sequence_number(), 42);
+  EXPECT_EQ(sent1.responding_to_sequence_number(), 7);
+  EXPECT_EQ(sent1.resend_attempt(), 1);
+  EXPECT_EQ(sent1.capabilities().chrome_major_version_number(), 123);
+  EXPECT_EQ(sent1.capabilities().chrome_version(), "123.0.0.0");
+  ASSERT_EQ(sent1.typed_payloads_size(), 1);
+  EXPECT_EQ(sent1.typed_payloads(0).proto_payload().value(), "raw-bytes");
+
+  EXPECT_EQ(req2.actuator_upstream_message().resend_attempt(), 2);
+}
+
+TEST_F(BrowserActuatorUpstreamMessageClientTest,
+       ResendUpstreamMessagePostsTombstoneAndSharesPendingLimit) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitWithFeaturesAndParameters(
+      {{kBrowserActuatorProtoStreamTransport,
+        {{kMaxPendingUpstreamRequests.name, "1"}}}},
+      {});
+
+  UpstreamMessageClient client(test_shared_loader_factory_,
+                               identity_test_env_.identity_manager(),
+                               GURL(kEndpoint), TRAFFIC_ANNOTATION_FOR_TESTS);
+
+  browser_actuator::ControlCommand unavailable_cmd;
+  unavailable_cmd.mutable_upstream_unavailable()->set_reason(
+      browser_actuator::ControlCommand::UpstreamUnavailable::REASON_EVICTED);
+
+  browser_actuator::ActuatorUpstreamMessage tombstone;
+  tombstone.set_session_id("session_tombstone");
+  tombstone.set_client_sequence_number(5);
+  tombstone.set_resend_attempt(1);
+  browser_actuator::ActuatorUpstreamTypedPayload* typed =
+      tombstone.add_typed_payloads();
+  typed->set_payload_type(
+      browser_actuator::ACTUATOR_UPSTREAM_PAYLOAD_TYPE_CONTROL_COMMAND);
+  typed->mutable_proto_payload()->set_type_url(
+      "type.googleapis.com/browser_actuator.ControlCommand");
+  typed->mutable_proto_payload()->set_value(
+      unavailable_cmd.SerializeAsString());
+
+  base::test::TestFuture<int> first_future;
+  client.ResendUpstreamMessage(tombstone, first_future.GetCallback());
+  EXPECT_EQ(client.GetPendingRequestsCountForTesting(), 1u);
+
+  // A second request while at the pending limit fails locally with -1.
+  base::test::TestFuture<int> second_future;
+  client.ResendUpstreamMessage(tombstone, second_future.GetCallback());
+  EXPECT_EQ(second_future.Get(), -1);
+
+  test_url_loader_factory_.SimulateResponseForPendingRequest(kEndpoint, "OK",
+                                                             net::HTTP_OK);
+  EXPECT_EQ(first_future.Get(), net::HTTP_OK);
+
+  ASSERT_EQ(requests_.size(), 1u);
+  browser_actuator::SendSessionMessageRequest req;
+  ASSERT_TRUE(req.ParseFromString(network::GetUploadData(requests_[0])));
+  EXPECT_EQ(req.actuator_upstream_message().client_sequence_number(), 5);
+  EXPECT_EQ(req.actuator_upstream_message().resend_attempt(), 1);
+  ASSERT_EQ(req.actuator_upstream_message().typed_payloads_size(), 1);
+  EXPECT_EQ(req.actuator_upstream_message().typed_payloads(0).payload_type(),
+            browser_actuator::ACTUATOR_UPSTREAM_PAYLOAD_TYPE_CONTROL_COMMAND);
+  browser_actuator::ControlCommand parsed_cmd;
+  ASSERT_TRUE(parsed_cmd.ParseFromString(req.actuator_upstream_message()
+                                             .typed_payloads(0)
+                                             .proto_payload()
+                                             .value()));
+  ASSERT_TRUE(parsed_cmd.has_upstream_unavailable());
+  EXPECT_EQ(
+      parsed_cmd.upstream_unavailable().reason(),
+      browser_actuator::ControlCommand::UpstreamUnavailable::REASON_EVICTED);
+}
+
 }  // namespace
 }  // namespace stream_transport

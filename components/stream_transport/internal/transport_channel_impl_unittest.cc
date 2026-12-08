@@ -57,6 +57,17 @@
 #include "url/gurl.h"
 
 namespace stream_transport {
+
+class TransportChannelImplTestPeer {
+ public:
+  static void DispatchResendUpstreamMessage(
+      TransportChannelImpl& channel,
+      const browser_actuator::ActuatorUpstreamMessage& envelope,
+      TransportChannelImpl::SendCompleteCallback callback) {
+    channel.DispatchResendUpstreamMessage(envelope, std::move(callback));
+  }
+};
+
 namespace {
 
 constexpr char kTestSendSessionMessageEndpoint[] =
@@ -1534,12 +1545,11 @@ TEST_F(TransportChannelImplTest,
   EXPECT_EQ(observer.buffered_at_dispatch_time(), 1u);
   EXPECT_EQ(observer.newest_seq_at_dispatch_time(), 1);
 
-  const UpstreamReplayBuffer::Stats stats =
-      session->replay_buffer_for_testing().GetStats();
-  EXPECT_EQ(stats.buffered_entries, 1u);
-  EXPECT_EQ(stats.oldest_sequence_number, 1);
-  EXPECT_EQ(stats.newest_sequence_number, 1);
-  EXPECT_GT(stats.buffered_bytes, 0u);
+  const browser_actuator::ActuatorUpstreamMessage* found =
+      session->replay_buffer_for_testing().Find(/*sequence_number=*/1);
+  ASSERT_NE(found, nullptr);
+  EXPECT_EQ(found->session_id(), "s1");
+  EXPECT_EQ(found->client_sequence_number(), 1);
 }
 
 TEST_F(TransportChannelImplNoAuthTest,
@@ -1562,12 +1572,10 @@ TEST_F(TransportChannelImplNoAuthTest,
   EXPECT_THAT(observer.received_http_response_codes,
               testing::ElementsAre(0, -1));
 
-  const UpstreamReplayBuffer::Stats stats =
-      session->replay_buffer_for_testing().GetStats();
-  EXPECT_EQ(stats.buffered_entries, 1u);
-  EXPECT_EQ(stats.oldest_sequence_number, 1);
-  EXPECT_EQ(stats.newest_sequence_number, 1);
-  EXPECT_GT(stats.buffered_bytes, 0u);
+  const browser_actuator::ActuatorUpstreamMessage* found =
+      session->replay_buffer_for_testing().Find(/*sequence_number=*/1);
+  ASSERT_NE(found, nullptr);
+  EXPECT_EQ(found->client_sequence_number(), 1);
 }
 
 TEST_F(TransportChannelImplTest, SendUnregisteredUpstreamMessageIsNotBuffered) {
@@ -1607,6 +1615,71 @@ TEST_F(TransportChannelImplUpstreamReplayDisabledTest,
 
   EXPECT_EQ(session->replay_buffer_for_testing().GetStats().buffered_entries,
             0u);
+}
+
+TEST_F(TransportChannelImplTest,
+       DispatchResendUpstreamMessageForwardsWithoutRebuffering) {
+  TransportSessionImpl* session = GetSessionRegistryImpl()->CreateSession(
+      "s1", InitIngressSource::kUnspecified);
+  ASSERT_NE(session, nullptr);
+
+  RecordingMessageObserver observer;
+  base::ScopedObservation<TransportChannelImpl, TransportMessageObserver>
+      observation(&observer);
+  observation.Observe(channel_.get());
+
+  test_url_loader_factory_.AddResponse(kTestSendSessionMessageEndpoint, "",
+                                       net::HTTP_OK);
+
+  browser_actuator::ActuatorUpstreamMessage envelope;
+  envelope.set_session_id("s1");
+  envelope.set_client_sequence_number(7);
+  envelope.set_resend_attempt(1);
+
+  base::test::TestFuture<int> status_future;
+  TransportChannelImplTestPeer::DispatchResendUpstreamMessage(
+      *channel_, envelope, status_future.GetCallback());
+
+  EXPECT_EQ(status_future.Take(), net::HTTP_OK);
+  EXPECT_EQ(session->replay_buffer_for_testing().GetStats().buffered_entries,
+            0u);
+  EXPECT_THAT(observer.received_http_response_codes,
+              testing::ElementsAre(0, net::HTTP_OK));
+  ASSERT_EQ(observer.received.size(), 2u);
+  EXPECT_EQ(observer.received[0].second.client_sequence_number(), 7);
+  EXPECT_EQ(observer.received[0].second.resend_attempt(), 1);
+  EXPECT_EQ(observer.received[1].second.client_sequence_number(), 7);
+  EXPECT_EQ(observer.received[1].second.resend_attempt(), 1);
+}
+
+TEST_F(TransportChannelImplNoAuthTest,
+       DispatchResendUpstreamMessageHandlesSynchronousLocalFailure) {
+  TransportSessionImpl* session = GetSessionRegistryImpl()->CreateSession(
+      "s1", InitIngressSource::kUnspecified);
+  ASSERT_NE(session, nullptr);
+
+  RecordingMessageObserver observer;
+  base::ScopedObservation<TransportChannelImpl, TransportMessageObserver>
+      observation(&observer);
+  observation.Observe(channel_.get());
+
+  browser_actuator::ActuatorUpstreamMessage envelope;
+  envelope.set_session_id("s1");
+  envelope.set_client_sequence_number(9);
+  envelope.set_resend_attempt(2);
+
+  base::test::TestFuture<int> status_future;
+  TransportChannelImplTestPeer::DispatchResendUpstreamMessage(
+      *channel_, envelope, status_future.GetCallback());
+
+  EXPECT_EQ(status_future.Take(), -1);
+  EXPECT_EQ(session->replay_buffer_for_testing().GetStats().buffered_entries,
+            0u);
+  EXPECT_THAT(observer.received_http_response_codes,
+              testing::ElementsAre(0, -1));
+  ASSERT_EQ(observer.received.size(), 2u);
+  EXPECT_EQ(observer.received[0].second.resend_attempt(), 2);
+  EXPECT_EQ(observer.received[1].second.resend_attempt(), 2);
 }
 
 }  // namespace

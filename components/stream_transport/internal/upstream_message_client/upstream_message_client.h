@@ -17,7 +17,6 @@
 #include "base/memory/scoped_refptr.h"
 #include "base/memory/weak_ptr.h"
 #include "base/sequence_checker.h"
-#include "components/stream_transport/internal/metrics_utils.h"
 #include "components/stream_transport/public/common.h"
 #include "net/traffic_annotation/network_traffic_annotation.h"
 #include "third_party/protobuf/src/google/protobuf/message_lite.h"
@@ -75,6 +74,15 @@ class UpstreamMessageClient {
       const google::protobuf::MessageLite& message,
       SendCompleteCallback callback);
 
+  // Resends a prebuilt `ActuatorUpstreamMessage` envelope (either a buffered
+  // envelope with incremented `resend_attempt` or a
+  // `ControlCommand.upstream_unavailable` tombstone) using a fresh `request_id`
+  // without rebuilding `capabilities`. Shares the pending-request limit and
+  // OAuth path with `SendUpstreamMessage()`.
+  virtual void ResendUpstreamMessage(
+      const browser_actuator::ActuatorUpstreamMessage& envelope,
+      SendCompleteCallback callback);
+
   // Cancels all in-flight upstream requests without invoking their completion
   // callbacks. Used when the primary account signs out or changes.
   void CancelPendingRequests();
@@ -83,7 +91,12 @@ class UpstreamMessageClient {
 
  private:
   struct PendingRequest;
+  struct RequestMetrics;
 
+  void EnqueueRequest(
+      const browser_actuator::ActuatorUpstreamMessage& upstream_message,
+      std::optional<RequestMetrics> metrics,
+      SendCompleteCallback callback);
   void StartAccessTokenFetch(PendingRequest* pending);
   void OnAccessTokenFetched(PendingRequest* pending,
                             GoogleServiceAuthError error,

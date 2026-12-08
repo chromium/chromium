@@ -74,9 +74,14 @@ browser_actuator::ActuatorUpstreamPayloadType ToProtoPayloadType(
 
 }  // namespace
 
+struct UpstreamMessageClient::RequestMetrics {
+  UpstreamRequestLog log;
+  size_t payload_size_bytes = 0;
+};
+
 struct UpstreamMessageClient::PendingRequest {
   PendingRequest(std::string serialized_request,
-                 UpstreamRequestLog metrics_log,
+                 std::optional<UpstreamRequestLog> metrics_log,
                  SendCompleteCallback callback)
       : serialized_request(std::move(serialized_request)),
         metrics_log(std::move(metrics_log)),
@@ -84,7 +89,7 @@ struct UpstreamMessageClient::PendingRequest {
   ~PendingRequest() = default;
 
   std::string serialized_request;
-  UpstreamRequestLog metrics_log;
+  std::optional<UpstreamRequestLog> metrics_log;
   SendCompleteCallback callback;
   CoreAccountId access_token_account_id;
   std::string access_token;
@@ -160,6 +165,25 @@ UpstreamMessageClient::SendUpstreamMessage(
   // is rejected so `TransportChannelImpl` observers (e.g.
   // `SessionStreamRecorder`) still record the outgoing envelope under
   // `session_id`.
+  EnqueueRequest(
+      upstream_message,
+      RequestMetrics{UpstreamRequestLog(payload_type), message.ByteSizeLong()},
+      std::move(callback));
+  return upstream_message;
+}
+
+void UpstreamMessageClient::ResendUpstreamMessage(
+    const browser_actuator::ActuatorUpstreamMessage& envelope,
+    SendCompleteCallback callback) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  EnqueueRequest(envelope, /*metrics=*/std::nullopt, std::move(callback));
+}
+
+void UpstreamMessageClient::EnqueueRequest(
+    const browser_actuator::ActuatorUpstreamMessage& upstream_message,
+    std::optional<RequestMetrics> metrics,
+    SendCompleteCallback callback) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   const size_t max_pending_requests =
       static_cast<size_t>(std::max(1, kMaxPendingUpstreamRequests.Get()));
   if (!url_loader_factory_ || !endpoint_.is_valid() ||
@@ -169,15 +193,18 @@ UpstreamMessageClient::SendUpstreamMessage(
     base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
         FROM_HERE,
         base::BindOnce(std::move(callback), /*http_status_code=*/-1));
-    return upstream_message;
+    return;
   }
 
   browser_actuator::SendSessionMessageRequest request;
   request.set_request_id(base::Uuid::GenerateRandomV4().AsLowercaseString());
   *request.mutable_actuator_upstream_message() = upstream_message;
 
-  UpstreamRequestLog metrics_log(payload_type);
-  metrics_log.RecordPayloadSize(message.ByteSizeLong());
+  std::optional<UpstreamRequestLog> metrics_log;
+  if (metrics.has_value()) {
+    metrics->log.RecordPayloadSize(metrics->payload_size_bytes);
+    metrics_log = std::move(metrics->log);
+  }
 
   auto pending = std::make_unique<PendingRequest>(
       request.SerializeAsString(), std::move(metrics_log), std::move(callback));
@@ -185,7 +212,6 @@ UpstreamMessageClient::SendUpstreamMessage(
   pending_requests_.emplace(pending_ptr, std::move(pending));
 
   StartAccessTokenFetch(pending_ptr);
-  return upstream_message;
 }
 
 void UpstreamMessageClient::StartAccessTokenFetch(PendingRequest* pending) {
@@ -287,7 +313,9 @@ void UpstreamMessageClient::CompleteRequest(
 
   int response_code = http_status_code.value_or(-1);
 
-  pending->metrics_log.RecordResponse(http_status_code);
+  if (pending->metrics_log.has_value()) {
+    pending->metrics_log->RecordResponse(http_status_code);
+  }
 
   auto it = pending_requests_.find(pending);
   CHECK(it != pending_requests_.end());

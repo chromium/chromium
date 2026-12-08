@@ -6,9 +6,14 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <limits>
+#include <optional>
 #include <string>
 #include <string_view>
+#include <tuple>
+#include <vector>
 
+#include "base/numerics/safe_conversions.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/simple_test_tick_clock.h"
@@ -16,10 +21,14 @@
 #include "components/stream_transport/internal/features.h"
 #include "components/stream_transport/internal/metrics_utils.h"
 #include "components/stream_transport/internal/proto/transport_messages.pb.h"
+#include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 
 namespace stream_transport {
 namespace {
+
+using ::testing::ElementsAreArray;
+using Unavailable = browser_actuator::ControlCommand::UpstreamUnavailable;
 
 constexpr char kEvictionReasonHistogram[] =
     "StreamTransport.UpstreamReplay.EvictionReason";
@@ -51,6 +60,25 @@ void ExpectStats(const UpstreamReplayBuffer& buffer,
   EXPECT_EQ(stats.oldest_sequence_number, oldest);
   EXPECT_EQ(stats.newest_sequence_number, newest);
   EXPECT_EQ(stats.evicted_entries, evicted);
+}
+
+void ExpectBufferedSequences(UpstreamReplayBuffer& buffer,
+                             int64_t from,
+                             int64_t to,
+                             const std::vector<int64_t>& expected_present) {
+  buffer.PruneExpired();
+  std::vector<int64_t> present;
+  for (int64_t seq = from; seq <= to; ++seq) {
+    if (buffer.Contains(seq)) {
+      const browser_actuator::ActuatorUpstreamMessage* found = buffer.Find(seq);
+      ASSERT_NE(found, nullptr);
+      EXPECT_EQ(found->client_sequence_number(), seq);
+      present.push_back(seq);
+    } else {
+      EXPECT_EQ(buffer.Find(seq), nullptr);
+    }
+  }
+  EXPECT_THAT(present, ElementsAreArray(expected_present));
 }
 
 class UpstreamReplayBufferTest : public testing::Test {
@@ -98,6 +126,7 @@ TEST_F(UpstreamReplayBufferTest, EntryCountCapEvictsOldest) {
   ExpectStats(buffer, /*entries=*/3,
               env2.ByteSizeLong() + env3.ByteSizeLong() + env4.ByteSizeLong(),
               /*oldest=*/2, /*newest=*/4, /*evicted=*/1);
+  ExpectBufferedSequences(buffer, /*from=*/1, /*to=*/4, {2, 3, 4});
   histograms_.ExpectUniqueSample(kEvictionReasonHistogram,
                                  UpstreamReplayEvictionReason::kCountCap, 1);
   histograms_.ExpectTotalCount("StreamTransport.UpstreamReplay.BufferEntries",
@@ -142,6 +171,7 @@ TEST_F(UpstreamReplayBufferTest, OversizedSingleEnvelopeIsNotKept) {
   // Existing valid entry must remain buffered intact.
   ExpectStats(buffer, /*entries=*/1, small.ByteSizeLong(), /*oldest=*/1,
               /*newest=*/1, /*evicted=*/1);
+  ExpectBufferedSequences(buffer, /*from=*/1, /*to=*/2, {1});
   histograms_.ExpectUniqueSample(kEvictionReasonHistogram,
                                  UpstreamReplayEvictionReason::kOversized, 1);
 }
@@ -150,39 +180,68 @@ TEST_F(UpstreamReplayBufferTest, AgeEvictionWithClock) {
   UpstreamReplayBuffer buffer = MakeBuffer({.max_age = base::Minutes(10)});
 
   buffer.Add(MakeEnvelope(1));
-
   clock_.Advance(base::Minutes(5));
   const browser_actuator::ActuatorUpstreamMessage env2 = MakeEnvelope(2);
   buffer.Add(env2);
 
-  // Just before env1 expires, adding env3 keeps all three entries.
+  // Just before env1 expires, both are still present.
   clock_.Advance(base::Minutes(5) - base::Seconds(1));
-  const browser_actuator::ActuatorUpstreamMessage env3 = MakeEnvelope(3);
-  buffer.Add(env3);
-  ExpectStats(buffer, /*entries=*/3,
-              MakeEnvelope(1).ByteSizeLong() + env2.ByteSizeLong() +
-                  env3.ByteSizeLong(),
-              /*oldest=*/1, /*newest=*/3, /*evicted=*/0);
+  ExpectBufferedSequences(buffer, /*from=*/1, /*to=*/2, {1, 2});
 
-  // At exact `max_age` (10m since env1), adding env4 lazily evicts env1 only.
+  // At exact `max_age` (10m since env1), `PruneExpired()` lazily evicts env1
+  // only.
   clock_.Advance(base::Seconds(1));
-  const browser_actuator::ActuatorUpstreamMessage env4 = MakeEnvelope(4);
-  buffer.Add(env4);
-  ExpectStats(buffer, /*entries=*/3,
-              env2.ByteSizeLong() + env3.ByteSizeLong() + env4.ByteSizeLong(),
-              /*oldest=*/2, /*newest=*/4, /*evicted=*/1);
+  buffer.PruneExpired();
+  EXPECT_EQ(buffer.Find(1), nullptr);
+  EXPECT_NE(buffer.Find(2), nullptr);
+  ExpectStats(buffer, /*entries=*/1, env2.ByteSizeLong(), /*oldest=*/2,
+              /*newest=*/2, /*evicted=*/1);
   histograms_.ExpectUniqueSample(kEvictionReasonHistogram,
                                  UpstreamReplayEvictionReason::kAge, 1);
 
   // Advancing another 5 minutes expires env2 on the next `Add()`.
   clock_.Advance(base::Minutes(5));
-  const browser_actuator::ActuatorUpstreamMessage env5 = MakeEnvelope(5);
-  buffer.Add(env5);
-  ExpectStats(buffer, /*entries=*/3,
-              env3.ByteSizeLong() + env4.ByteSizeLong() + env5.ByteSizeLong(),
-              /*oldest=*/3, /*newest=*/5, /*evicted=*/2);
+  const browser_actuator::ActuatorUpstreamMessage env3 = MakeEnvelope(3);
+  buffer.Add(env3);
+  ExpectStats(buffer, /*entries=*/1, env3.ByteSizeLong(), /*oldest=*/3,
+              /*newest=*/3, /*evicted=*/2);
   histograms_.ExpectUniqueSample(kEvictionReasonHistogram,
                                  UpstreamReplayEvictionReason::kAge, 2);
+}
+
+TEST_F(UpstreamReplayBufferTest, ContainsAndFindHandleNonPositiveAndMissing) {
+  UpstreamReplayBuffer buffer = MakeBuffer();
+  buffer.Add(MakeEnvelope(1));
+  buffer.Add(MakeEnvelope(3));
+
+  constexpr int64_t kMin = std::numeric_limits<int64_t>::min();
+  for (int64_t seq : {kMin, int64_t{-1}, int64_t{0}, int64_t{2}, int64_t{4}}) {
+    EXPECT_FALSE(buffer.Contains(seq));
+    EXPECT_EQ(buffer.Find(seq), nullptr);
+  }
+  EXPECT_TRUE(buffer.Contains(1));
+  EXPECT_TRUE(buffer.Contains(3));
+  const browser_actuator::ActuatorUpstreamMessage* found3 = buffer.Find(3);
+  ASSERT_NE(found3, nullptr);
+  EXPECT_EQ(found3->client_sequence_number(), 3);
+}
+
+TEST_F(UpstreamReplayBufferTest, PruneExpiredEvictsBeforeContainsChecks) {
+  UpstreamReplayBuffer buffer = MakeBuffer({.max_age = base::Minutes(10)});
+  buffer.Add(MakeEnvelope(1));
+  clock_.Advance(base::Minutes(6));
+  buffer.Add(MakeEnvelope(2));
+
+  // Neither `Contains()` nor `Find()` mutates; `PruneExpired()` lazily evicts
+  // expired rows.
+  clock_.Advance(base::Minutes(5));
+  EXPECT_TRUE(buffer.Contains(1));
+  EXPECT_NE(buffer.Find(1), nullptr);
+  buffer.PruneExpired();
+  EXPECT_FALSE(buffer.Contains(1));
+  EXPECT_EQ(buffer.Find(1), nullptr);
+  EXPECT_TRUE(buffer.Contains(2));
+  EXPECT_NE(buffer.Find(2), nullptr);
 }
 
 TEST_F(UpstreamReplayBufferTest, IgnoresNonPositiveSequenceAndMaintainsOrder) {
@@ -201,10 +260,7 @@ TEST_F(UpstreamReplayBufferTest, IgnoresNonPositiveSequenceAndMaintainsOrder) {
   buffer.Add(env3);
   buffer.Add(env1);
   buffer.Add(env2);
-
-  ExpectStats(buffer, /*entries=*/3,
-              env1.ByteSizeLong() + env2.ByteSizeLong() + env3.ByteSizeLong(),
-              /*oldest=*/1, /*newest=*/3, /*evicted=*/0);
+  ExpectBufferedSequences(buffer, /*from=*/1, /*to=*/3, {1, 2, 3});
 
   // Non-positive sequences remain pure no-ops even after existing entries age
   // out, without triggering lazy expiration or eviction histograms.
@@ -245,10 +301,8 @@ TEST_F(UpstreamReplayBufferTest,
   const browser_actuator::ActuatorUpstreamMessage env2_small =
       MakeEnvelope(2, /*payload_bytes=*/50);
   const browser_actuator::ActuatorUpstreamMessage env2_large =
-      MakeEnvelope(2, /*payload_bytes=*/100);
-  const browser_actuator::ActuatorUpstreamMessage env3 =
-      MakeEnvelope(3, /*payload_bytes=*/1);
-  const size_t cap = env2_large.ByteSizeLong() + env3.ByteSizeLong();
+      MakeEnvelope(2, /*payload_bytes=*/120);
+  const size_t cap = env1.ByteSizeLong() + env2_small.ByteSizeLong() + 10;
 
   UpstreamReplayBuffer buffer =
       MakeBuffer({.max_bytes = cap, .max_age = base::Minutes(10)});
@@ -267,9 +321,10 @@ TEST_F(UpstreamReplayBufferTest,
   // Advancing 5 more minutes (11m total since initial add, 5m since replace)
   // keeps seq 2 alive because replacement refreshed its timestamp.
   clock_.Advance(base::Minutes(5));
-  buffer.Add(env3);
-  ExpectStats(buffer, /*entries=*/2, cap, /*oldest=*/2, /*newest=*/3,
-              /*evicted=*/1);
+  buffer.PruneExpired();
+  const browser_actuator::ActuatorUpstreamMessage* found = buffer.Find(2);
+  ASSERT_NE(found, nullptr);
+  EXPECT_EQ(found->ByteSizeLong(), env2_large.ByteSizeLong());
 }
 
 TEST_F(UpstreamReplayBufferTest, OutOfOrderAddEvictsOldestAtCountAndByteCaps) {
@@ -329,6 +384,126 @@ TEST_F(UpstreamReplayBufferTest,
               /*evicted=*/4);
   histograms_.ExpectBucketCount(kEvictionReasonHistogram,
                                 UpstreamReplayEvictionReason::kOversized, 1);
+}
+
+TEST_F(UpstreamReplayBufferTest,
+       RequestedWindowHandlesBoundariesInt64MaxAndZeroLimit) {
+  EXPECT_EQ(UpstreamReplayBuffer::SequenceWindow{}.Size(), 0u);
+
+  constexpr int64_t kMax = std::numeric_limits<int64_t>::max();
+  constexpr int64_t kMin = std::numeric_limits<int64_t>::min();
+  constexpr size_t kDefaultLimit = UpstreamReplayBuffer::kMaxSequencesPerLookup;
+
+  for (const auto& [from, max_sent, limit] :
+       std::vector<std::tuple<int64_t, int64_t, size_t>>{{0, 5, 10},
+                                                         {-1, 5, 10},
+                                                         {kMin, 5, 10},
+                                                         {6, 5, 10},
+                                                         {1, 0, 10},
+                                                         {1, -5, 10},
+                                                         {0, 5, 0},
+                                                         {6, 5, 0}}) {
+    EXPECT_FALSE(UpstreamReplayBuffer::RequestedWindow(from, max_sent, limit)
+                     .has_value());
+  }
+
+  struct ValidCase {
+    int64_t from;
+    int64_t max_sent;
+    size_t limit;
+    int64_t expected_first;
+    int64_t expected_last;
+    size_t expected_size;
+    bool expected_truncated;
+  };
+  static constexpr ValidCase kValidCases[] = {
+      {3, 7, 5, 3, 7, 5u, false},
+      {3, 10, 4, 3, 6, 4u, true},
+      {1, 5, 0, 1, 0, 0u, true},
+      {kMax, kMax, 10, kMax, kMax, 1u, false},
+      {kMax - 2, kMax, 2, kMax - 2, kMax - 1, 2u, true},
+      {1, kMax, kDefaultLimit, 1, base::checked_cast<int64_t>(kDefaultLimit),
+       kDefaultLimit, true},
+  };
+  for (const ValidCase& tc : kValidCases) {
+    const std::optional<UpstreamReplayBuffer::SequenceWindow> window =
+        UpstreamReplayBuffer::RequestedWindow(tc.from, tc.max_sent, tc.limit);
+    ASSERT_TRUE(window.has_value());
+    EXPECT_EQ(window->first, tc.expected_first);
+    EXPECT_EQ(window->last, tc.expected_last);
+    EXPECT_EQ(window->Size(), tc.expected_size);
+    EXPECT_EQ(window->truncated, tc.expected_truncated);
+  }
+}
+
+TEST_F(UpstreamReplayBufferTest, FindAndContainsHandleInt64MaxBounds) {
+  constexpr int64_t kMax = std::numeric_limits<int64_t>::max();
+  UpstreamReplayBuffer buffer = MakeBuffer();
+  buffer.Add(MakeEnvelope(kMax - 1));
+  buffer.Add(MakeEnvelope(kMax));
+
+  EXPECT_FALSE(buffer.Contains(kMax - 2));
+  EXPECT_TRUE(buffer.Contains(kMax - 1));
+  EXPECT_TRUE(buffer.Contains(kMax));
+  const browser_actuator::ActuatorUpstreamMessage* found = buffer.Find(kMax);
+  ASSERT_NE(found, nullptr);
+  EXPECT_EQ(found->client_sequence_number(), kMax);
+}
+
+TEST_F(UpstreamReplayBufferTest,
+       ClassifyMissingDistinguishesOversizedEvictedAndNotBuffered) {
+  const browser_actuator::ActuatorUpstreamMessage small =
+      MakeEnvelope(1, /*payload_bytes=*/16);
+  const browser_actuator::ActuatorUpstreamMessage huge =
+      MakeEnvelope(2, /*payload_bytes=*/512);
+  UpstreamReplayBuffer buffer =
+      MakeBuffer({.max_entries = 2,
+                  .max_bytes = small.ByteSizeLong() * 3,
+                  .max_age = base::Minutes(10)});
+
+  EXPECT_EQ(buffer.ClassifyMissing(1), Unavailable::REASON_NOT_BUFFERED);
+
+  // Seq 1 buffered, seq 2 oversized, seqs 3..4 buffered (evicting seq 1).
+  buffer.Add(small);
+  buffer.Add(huge);
+  buffer.Add(MakeEnvelope(3));
+  buffer.Add(MakeEnvelope(4));
+
+  EXPECT_EQ(buffer.ClassifyMissing(1), Unavailable::REASON_EVICTED);
+  EXPECT_EQ(buffer.ClassifyMissing(2), Unavailable::REASON_OVERSIZED);
+  EXPECT_EQ(buffer.ClassifyMissing(5), Unavailable::REASON_NOT_BUFFERED);
+
+  // Age-evicting seqs 3..4 advances max_evicted to 4; seq 2 stays oversized.
+  clock_.Advance(base::Minutes(10));
+  buffer.PruneExpired();
+  EXPECT_EQ(buffer.GetStats().buffered_entries, 0u);
+  EXPECT_EQ(buffer.ClassifyMissing(2), Unavailable::REASON_OVERSIZED);
+  EXPECT_EQ(buffer.ClassifyMissing(3), Unavailable::REASON_EVICTED);
+  EXPECT_EQ(buffer.ClassifyMissing(4), Unavailable::REASON_EVICTED);
+  EXPECT_EQ(buffer.ClassifyMissing(5), Unavailable::REASON_NOT_BUFFERED);
+}
+
+TEST_F(UpstreamReplayBufferTest, OversizedTrackingIsBounded) {
+  UpstreamReplayBuffer buffer = MakeBuffer({.max_bytes = 8});
+
+  constexpr int64_t kTotal =
+      base::checked_cast<int64_t>(
+          UpstreamReplayBuffer::kMaxTrackedOversizedSequences) +
+      5;
+  for (int64_t seq = 1; seq <= kTotal; ++seq) {
+    buffer.Add(MakeEnvelope(seq, /*payload_bytes=*/64));
+  }
+  ExpectStats(buffer, /*entries=*/0, /*bytes=*/0, /*oldest=*/0, /*newest=*/0,
+              /*evicted=*/base::checked_cast<size_t>(kTotal));
+  histograms_.ExpectUniqueSample(kEvictionReasonHistogram,
+                                 UpstreamReplayEvictionReason::kOversized,
+                                 base::checked_cast<int>(kTotal));
+
+  // Oldest 5 fell off the bounded tracking set; newest 64 remain tracked.
+  EXPECT_EQ(buffer.ClassifyMissing(1), Unavailable::REASON_NOT_BUFFERED);
+  EXPECT_EQ(buffer.ClassifyMissing(5), Unavailable::REASON_NOT_BUFFERED);
+  EXPECT_EQ(buffer.ClassifyMissing(6), Unavailable::REASON_OVERSIZED);
+  EXPECT_EQ(buffer.ClassifyMissing(kTotal), Unavailable::REASON_OVERSIZED);
 }
 
 }  // namespace

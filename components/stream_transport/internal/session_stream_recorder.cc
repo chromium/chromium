@@ -572,7 +572,8 @@ void SessionStreamRecorder::RecordDownstreamMessage(
 
 bool SessionStreamRecorder::UpdateUpstreamResponseCode(
     int64_t client_sequence_number,
-    int http_response_code) {
+    int http_response_code,
+    int32_t resend_attempt) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   for (Entry& entry : base::Reversed(entries_)) {
     if (std::holds_alternative<browser_actuator::ActuatorUpstreamMessage>(
@@ -580,6 +581,7 @@ bool SessionStreamRecorder::UpdateUpstreamResponseCode(
       const auto& upstream =
           std::get<browser_actuator::ActuatorUpstreamMessage>(entry.message);
       if (upstream.client_sequence_number() == client_sequence_number &&
+          upstream.resend_attempt() == resend_attempt &&
           entry.http_response_code == 0) {
         entry.http_response_code = http_response_code;
         for (auto& observer : observers_) {
@@ -708,14 +710,16 @@ void SessionStreamRecorderFactory::OnUpstreamMessage(
   if (http_response_code != 0) {
     if (SessionStreamRecorder* recorder = FindActiveRecorder(session_id)) {
       recorder->UpdateUpstreamResponseCode(message.client_sequence_number(),
-                                           http_response_code);
+                                           http_response_code,
+                                           message.resend_attempt());
       return;
     }
     auto it = std::ranges::find(retained_recorders_, session_id,
                                 &SessionStreamRecorder::session_id);
     if (it != retained_recorders_.end()) {
       (*it)->UpdateUpstreamResponseCode(message.client_sequence_number(),
-                                        http_response_code);
+                                        http_response_code,
+                                        message.resend_attempt());
     }
     return;
   }

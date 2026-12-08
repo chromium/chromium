@@ -7,6 +7,7 @@
 #include <memory>
 #include <string>
 #include <string_view>
+#include <vector>
 
 #include "base/check_deref.h"
 #include "base/memory/raw_ref.h"
@@ -33,6 +34,7 @@
 #include "net/traffic_annotation/network_traffic_annotation_test_helper.h"
 #include "services/network/public/cpp/weak_wrapper_shared_url_loader_factory.h"
 #include "services/network/test/test_url_loader_factory.h"
+#include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "url/gurl.h"
 
@@ -41,6 +43,8 @@ namespace {
 
 constexpr char kTestSendSessionMessageEndpoint[] =
     "https://transport.test/v1:sendSessionMessage";
+
+using ::testing::ElementsAre;
 
 browser_actuator::TransportProbe MakeProbe(std::string_view probe_id) {
   browser_actuator::TransportProbe probe;
@@ -169,13 +173,20 @@ TEST_F(ClientSessionStarterTest, SeedsSequenceOneInReplayBufferBeforeFlush) {
   EXPECT_EQ(observer.stats_at_seq2_dispatch().oldest_sequence_number, 1);
   EXPECT_EQ(observer.stats_at_seq2_dispatch().newest_sequence_number, 2);
 
-  // Verify seqs 1..3 are retained in ascending order.
-  const UpstreamReplayBuffer::Stats stats =
-      session->replay_buffer_for_testing().GetStats();
-  EXPECT_EQ(stats.buffered_entries, 3u);
-  EXPECT_EQ(stats.oldest_sequence_number, 1);
-  EXPECT_EQ(stats.newest_sequence_number, 3);
-  EXPECT_GT(stats.buffered_bytes, 0u);
+  // Verify seqs 1..3 are retained with intact payloads in ascending order.
+  std::vector<std::string> probe_ids;
+  for (int64_t seq = 1; seq <= session->client_sequence_number(); ++seq) {
+    const browser_actuator::ActuatorUpstreamMessage* envelope =
+        session->replay_buffer_for_testing().Find(seq);
+    ASSERT_NE(envelope, nullptr);
+    EXPECT_EQ(envelope->client_sequence_number(), seq);
+    ASSERT_EQ(envelope->typed_payloads_size(), 1);
+    browser_actuator::TransportProbe parsed;
+    ASSERT_TRUE(parsed.ParseFromString(
+        envelope->typed_payloads(0).proto_payload().value()));
+    probe_ids.push_back(parsed.response().probe_id());
+  }
+  EXPECT_THAT(probe_ids, ElementsAre("seq1", "seq2", "seq3"));
 }
 
 TEST_F(ClientSessionStarterUpstreamReplayDisabledTest,

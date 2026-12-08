@@ -2111,5 +2111,58 @@ TEST(SessionStreamRecorderFactoryTest,
               testing::Not(testing::HasSubstr("\"payload_size\":1048577")));
 }
 
+TEST(SessionStreamRecorderFactoryTest, RecordsResendsAndTombstones) {
+  SessionStreamRecorderFactory factory;
+  FakeTransportSession session("session_replay");
+  factory.OnSessionRegistered(&session);
+
+  // Dispatch original seq 1 (kept pending with status 0) while resend attempt 1
+  // for seq 1 and tombstone for seq 2 are also dispatched.
+  browser_actuator::ActuatorUpstreamMessage original;
+  original.set_session_id("session_replay");
+  original.set_client_sequence_number(1);
+  factory.OnUpstreamMessage("session_replay", original, 0);
+
+  browser_actuator::ActuatorUpstreamMessage resend = original;
+  resend.set_resend_attempt(1);
+  factory.OnUpstreamMessage("session_replay", resend, 0);
+
+  browser_actuator::ControlCommand unavailable_cmd;
+  unavailable_cmd.mutable_upstream_unavailable()->set_reason(
+      browser_actuator::ControlCommand::UpstreamUnavailable::REASON_EVICTED);
+  browser_actuator::ActuatorUpstreamMessage tombstone;
+  tombstone.set_session_id("session_replay");
+  tombstone.set_client_sequence_number(2);
+  tombstone.set_resend_attempt(1);
+  browser_actuator::ActuatorUpstreamTypedPayload* tombstone_payload =
+      tombstone.add_typed_payloads();
+  tombstone_payload->set_payload_type(
+      browser_actuator::ACTUATOR_UPSTREAM_PAYLOAD_TYPE_CONTROL_COMMAND);
+  tombstone_payload->mutable_proto_payload()->set_type_url(
+      std::string(ExpectedTypeUrl(PayloadType::kControl)));
+  tombstone_payload->mutable_proto_payload()->set_value(
+      unavailable_cmd.SerializeAsString());
+  factory.OnUpstreamMessage("session_replay", tombstone, 0);
+
+  // Complete resend attempt 1 (204) before original attempt 0 (500) to prove
+  // response correlation matches `(client_sequence_number, resend_attempt)`.
+  factory.OnUpstreamMessage("session_replay", resend, 204);
+  factory.OnUpstreamMessage("session_replay", original, 500);
+  factory.OnUpstreamMessage("session_replay", tombstone, 200);
+
+  std::vector<SessionSnapshot> sessions =
+      factory.GetAllSessions(/*max_events=*/10, /*max_message_bytes=*/8192);
+  ASSERT_EQ(sessions.size(), 1u);
+  EXPECT_EQ(sessions[0].total_upstream_messages, 3u);
+  ASSERT_EQ(sessions[0].events.size(), 3u);
+  EXPECT_EQ(sessions[0].events[0].http_response_code, 500);
+  EXPECT_EQ(sessions[0].events[1].http_response_code, 204);
+  EXPECT_THAT(sessions[0].events[1].message,
+              testing::HasSubstr("\"resend_attempt\":1"));
+  EXPECT_EQ(sessions[0].events[2].http_response_code, 200);
+  EXPECT_THAT(sessions[0].events[2].message,
+              testing::HasSubstr("\"upstream_unavailable\""));
+}
+
 }  // namespace
 }  // namespace stream_transport

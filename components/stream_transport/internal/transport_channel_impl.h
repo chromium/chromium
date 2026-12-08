@@ -12,6 +12,8 @@
 #include <string_view>
 
 #include "base/functional/callback.h"
+#include "base/memory/ref_counted.h"
+#include "base/memory/scoped_refptr.h"
 #include "base/memory/weak_ptr.h"
 #include "base/observer_list.h"
 #include "base/sequence_checker.h"
@@ -72,8 +74,7 @@ class TransportChannelImpl : public TransportChannel,
   using StreamClientFactory =
       base::OnceCallback<std::unique_ptr<MessageStreamClient>(
           std::unique_ptr<StreamConnectionDelegate> resume_delegate)>;
-  using InitialSendCompleteCallback =
-      base::OnceCallback<void(int http_status_code)>;
+  using SendCompleteCallback = base::OnceCallback<void(int http_status_code)>;
 
   explicit TransportChannelImpl(
       std::unique_ptr<UpstreamMessageClient> upstream_message_client,
@@ -111,7 +112,7 @@ class TransportChannelImpl : public TransportChannel,
       std::string_view session_id,
       PayloadType payload_type,
       const google::protobuf::MessageLite& message,
-      InitialSendCompleteCallback callback);
+      SendCompleteCallback callback);
 
   // Sends a fire-and-forget upstream message for an unregistered session
   // (e.g. a `CloseSession` cleanup command after a cancelled or rejected
@@ -159,6 +160,24 @@ class TransportChannelImpl : public TransportChannel,
   std::string BuildWatchSessionsRequestBodyForTesting();
 
  private:
+  friend class TransportChannelImplTestPeer;
+
+  struct SyncSendState;
+
+  // Builds the `UpstreamMessageClient` completion callback shared by initial,
+  // normal, and resend upstream dispatches.
+  SendCompleteCallback MakeUpstreamSendCallback(
+      scoped_refptr<base::RefCountedData<SyncSendState>> sync_state,
+      std::string_view session_id,
+      int64_t client_sequence_number,
+      int32_t resend_attempt);
+
+  // Completes observer notification and deferred synchronous-error delivery
+  // after an upstream dispatch returns from `UpstreamMessageClient`.
+  void FinishUpstreamDispatch(
+      scoped_refptr<base::RefCountedData<SyncSendState>> sync_state,
+      const browser_actuator::ActuatorUpstreamMessage& envelope);
+
   // Dispatches an upstream message, optionally buffers the assembled envelope
   // in the session's replay buffer before notifying observers, and returns the
   // assembled envelope. Invokes `callback` asynchronously with the result.
@@ -168,8 +187,15 @@ class TransportChannelImpl : public TransportChannel,
       std::optional<int64_t> responding_to_sequence_number,
       PayloadType payload_type,
       const google::protobuf::MessageLite& message,
-      InitialSendCompleteCallback callback,
+      SendCompleteCallback callback,
       bool buffer_for_replay);
+
+  // Dispatches a prebuilt resend or tombstone envelope via
+  // `UpstreamMessageClient::ResendUpstreamMessage()`, notifying observers like
+  // a normal upstream send without re-buffering it.
+  void DispatchResendUpstreamMessage(
+      const browser_actuator::ActuatorUpstreamMessage& envelope,
+      SendCompleteCallback callback);
 
   // Closes the underlying stream connection.
   void Disconnect();
@@ -195,6 +221,7 @@ class TransportChannelImpl : public TransportChannel,
   // TransportMessageObserver.
   void NotifyUpstreamResponse(std::string_view session_id,
                               int64_t client_sequence_number,
+                              int32_t resend_attempt,
                               int response_code);
 
   // Serializes a WatchSessionsRequest describing every session with a known

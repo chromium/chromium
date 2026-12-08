@@ -318,7 +318,7 @@ TransportChannelImpl::SendInitialUpstreamMessage(
     std::string_view session_id,
     PayloadType payload_type,
     const google::protobuf::MessageLite& message,
-    InitialSendCompleteCallback callback) {
+    SendCompleteCallback callback) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   CHECK(!session_id.empty());
   CHECK_LE(session_id.size(),
@@ -340,8 +340,74 @@ void TransportChannelImpl::SendUnregisteredUpstreamMessage(
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   DispatchUpstreamMessage(session_id, client_sequence_number,
                           /*responding_to_sequence_number=*/std::nullopt,
-                          payload_type, message, InitialSendCompleteCallback(),
+                          payload_type, message, SendCompleteCallback(),
                           /*buffer_for_replay=*/false);
+}
+
+// Buffers an immediate synchronous send completion until `http_response_code
+// = 0` has been notified to observers.
+struct TransportChannelImpl::SyncSendState {
+  bool in_sync_call = true;
+  std::optional<int> response_code;
+  SendCompleteCallback callback;
+};
+
+TransportChannelImpl::SendCompleteCallback
+TransportChannelImpl::MakeUpstreamSendCallback(
+    scoped_refptr<base::RefCountedData<SyncSendState>> sync_state,
+    std::string_view session_id,
+    int64_t client_sequence_number,
+    int32_t resend_attempt) {
+  return base::BindOnce(
+      [](base::WeakPtr<TransportChannelImpl> self,
+         scoped_refptr<base::RefCountedData<SyncSendState>> sync_state,
+         std::string session_id, int64_t client_sequence_number,
+         int32_t resend_attempt, int response_code) {
+        if (response_code < 200 || response_code >= 300) {
+          VLOG(1) << "Failed to send upstream message for session "
+                  << session_id << " (seq: " << client_sequence_number
+                  << ", resend_attempt: " << resend_attempt
+                  << ", response code: " << response_code << ")";
+        }
+        if (sync_state->data.in_sync_call) {
+          sync_state->data.response_code = response_code;
+          return;
+        }
+        if (self) {
+          self->NotifyUpstreamResponse(session_id, client_sequence_number,
+                                       resend_attempt, response_code);
+        }
+        if (sync_state->data.callback) {
+          std::move(sync_state->data.callback).Run(response_code);
+        }
+      },
+      weak_ptr_factory_.GetWeakPtr(), std::move(sync_state),
+      std::string(session_id), client_sequence_number, resend_attempt);
+}
+
+void TransportChannelImpl::FinishUpstreamDispatch(
+    scoped_refptr<base::RefCountedData<SyncSendState>> sync_state,
+    const browser_actuator::ActuatorUpstreamMessage& envelope) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  sync_state->data.in_sync_call = false;
+  base::WeakPtr<TransportChannelImpl> weak_this =
+      weak_ptr_factory_.GetWeakPtr();
+  observers_.Notify(&TransportMessageObserver::OnUpstreamMessage,
+                    std::string_view(envelope.session_id()), envelope,
+                    /*http_response_code=*/0);
+  if (sync_state->data.response_code.has_value()) {
+    const int response_code = *sync_state->data.response_code;
+    if (weak_this) {
+      NotifyUpstreamResponse(envelope.session_id(),
+                             envelope.client_sequence_number(),
+                             envelope.resend_attempt(), response_code);
+    }
+    if (sync_state->data.callback) {
+      base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+          FROM_HERE,
+          base::BindOnce(std::move(sync_state->data.callback), response_code));
+    }
+  }
 }
 
 browser_actuator::ActuatorUpstreamMessage
@@ -351,18 +417,13 @@ TransportChannelImpl::DispatchUpstreamMessage(
     std::optional<int64_t> responding_to_sequence_number,
     PayloadType payload_type,
     const google::protobuf::MessageLite& message,
-    InitialSendCompleteCallback callback,
+    SendCompleteCallback callback,
     bool buffer_for_replay) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   // `SendUpstreamMessage()` can invoke its callback synchronously on immediate
   // OAuth failure before returning `upstream`, so `SyncSendState` buffers the
   // response code and retains `callback` to guarantee `http_response_code = 0`
   // is notified first.
-  struct SyncSendState {
-    bool in_sync_call = true;
-    std::optional<int> response_code;
-    UpstreamMessageClient::SendCompleteCallback callback;
-  };
   auto sync_state = base::MakeRefCounted<base::RefCountedData<SyncSendState>>();
   sync_state->data.callback = std::move(callback);
 
@@ -370,32 +431,10 @@ TransportChannelImpl::DispatchUpstreamMessage(
       upstream_message_client_->SendUpstreamMessage(
           session_id, client_sequence_number, responding_to_sequence_number,
           payload_type, message,
-          base::BindOnce(
-              [](base::WeakPtr<TransportChannelImpl> self,
-                 scoped_refptr<base::RefCountedData<SyncSendState>> sync_state,
-                 std::string session_id, int64_t client_sequence_number,
-                 int response_code) {
-                if (response_code < 200 || response_code >= 300) {
-                  VLOG(1) << "Failed to send upstream message for session "
-                          << session_id << " (response code: " << response_code
-                          << ")";
-                }
-                if (sync_state->data.in_sync_call) {
-                  sync_state->data.response_code = response_code;
-                  return;
-                }
-                if (self) {
-                  self->NotifyUpstreamResponse(
-                      session_id, client_sequence_number, response_code);
-                }
-                if (sync_state->data.callback) {
-                  std::move(sync_state->data.callback).Run(response_code);
-                }
-              },
-              weak_ptr_factory_.GetWeakPtr(), sync_state,
-              std::string(session_id), client_sequence_number));
+          MakeUpstreamSendCallback(sync_state, session_id,
+                                   client_sequence_number,
+                                   /*resend_attempt=*/0));
 
-  sync_state->data.in_sync_call = false;
   if (buffer_for_replay &&
       base::FeatureList::IsEnabled(kBrowserActuatorUpstreamReplay)) {
     if (TransportSessionImpl* session =
@@ -403,20 +442,24 @@ TransportChannelImpl::DispatchUpstreamMessage(
       session->BufferUpstreamMessage(upstream);
     }
   }
-  observers_.Notify(&TransportMessageObserver::OnUpstreamMessage,
-                    std::string_view(upstream.session_id()), upstream,
-                    /*http_response_code=*/0);
-  if (sync_state->data.response_code.has_value()) {
-    const int response_code = *sync_state->data.response_code;
-    NotifyUpstreamResponse(upstream.session_id(), client_sequence_number,
-                           response_code);
-    if (sync_state->data.callback) {
-      base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
-          FROM_HERE,
-          base::BindOnce(std::move(sync_state->data.callback), response_code));
-    }
-  }
+  FinishUpstreamDispatch(std::move(sync_state), upstream);
   return upstream;
+}
+
+void TransportChannelImpl::DispatchResendUpstreamMessage(
+    const browser_actuator::ActuatorUpstreamMessage& envelope,
+    SendCompleteCallback callback) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  CHECK_GT(envelope.resend_attempt(), 0);
+  auto sync_state = base::MakeRefCounted<base::RefCountedData<SyncSendState>>();
+  sync_state->data.callback = std::move(callback);
+
+  upstream_message_client_->ResendUpstreamMessage(
+      envelope, MakeUpstreamSendCallback(sync_state, envelope.session_id(),
+                                         envelope.client_sequence_number(),
+                                         envelope.resend_attempt()));
+
+  FinishUpstreamDispatch(std::move(sync_state), envelope);
 }
 
 void TransportChannelImpl::NotifyDownstreamMessage(
@@ -431,14 +474,19 @@ void TransportChannelImpl::NotifyDownstreamMessage(
 void TransportChannelImpl::NotifyUpstreamResponse(
     std::string_view session_id,
     int64_t client_sequence_number,
+    int32_t resend_attempt,
     int response_code) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  CHECK_GE(resend_attempt, 0);
   if (observers_.empty()) {
     return;
   }
   browser_actuator::ActuatorUpstreamMessage response_msg;
   response_msg.set_session_id(std::string(session_id));
   response_msg.set_client_sequence_number(client_sequence_number);
+  if (resend_attempt > 0) {
+    response_msg.set_resend_attempt(resend_attempt);
+  }
   observers_.Notify(&TransportMessageObserver::OnUpstreamMessage, session_id,
                     response_msg, response_code);
 }

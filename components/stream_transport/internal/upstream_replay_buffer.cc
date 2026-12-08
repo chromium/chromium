@@ -13,6 +13,7 @@
 #include "base/check.h"
 #include "base/check_deref.h"
 #include "base/check_op.h"
+#include "base/numerics/checked_math.h"
 #include "base/numerics/safe_conversions.h"
 #include "base/sequence_checker.h"
 #include "base/time/tick_clock.h"
@@ -32,6 +33,14 @@ UpstreamReplayBuffer::Config UpstreamReplayBuffer::Config::FromFeatureParams() {
           base::saturated_cast<size_t>(kUpstreamReplayBufferMaxBytes.Get()),
       .max_age = std::max(base::TimeDelta(), kUpstreamReplayBufferMaxAge.Get()),
   };
+}
+
+size_t UpstreamReplayBuffer::SequenceWindow::Size() const {
+  if (last < first) {
+    return 0u;
+  }
+  return base::CheckAdd(base::CheckSub(last, first).Cast<size_t>(), size_t{1})
+      .ValueOrDie();
 }
 
 UpstreamReplayBuffer::Entry::Entry(
@@ -67,10 +76,16 @@ void UpstreamReplayBuffer::Add(
   const size_t entry_bytes = envelope.ByteSizeLong();
   std::optional<UpstreamReplayEvictionReason> reject_reason;
   if (entry_bytes > config_.max_bytes) {
+    oversized_sequences_.insert(seq);
+    if (oversized_sequences_.size() > kMaxTrackedOversizedSequences) {
+      oversized_sequences_.erase(oversized_sequences_.begin());
+    }
     reject_reason = UpstreamReplayEvictionReason::kOversized;
   } else if (config_.max_entries == 0) {
+    max_evicted_sequence_number_ = std::max(max_evicted_sequence_number_, seq);
     reject_reason = UpstreamReplayEvictionReason::kCountCap;
   } else if (!config_.max_age.is_positive()) {
+    max_evicted_sequence_number_ = std::max(max_evicted_sequence_number_, seq);
     reject_reason = UpstreamReplayEvictionReason::kAge;
   }
   if (reject_reason.has_value()) {
@@ -111,6 +126,92 @@ void UpstreamReplayBuffer::Add(
   CHECK_LE(entries_.size(), config_.max_entries);
   CHECK_LE(total_bytes_, config_.max_bytes);
   RecordUpstreamReplayBufferSize(entries_.size(), total_bytes_);
+
+  oversized_sequences_.erase(seq);
+}
+
+// static
+std::optional<UpstreamReplayBuffer::SequenceWindow>
+UpstreamReplayBuffer::RequestedWindow(int64_t from_sequence_number,
+                                      int64_t max_sent_sequence_number,
+                                      size_t max_sequences) {
+  if (from_sequence_number <= 0 ||
+      from_sequence_number > max_sent_sequence_number) {
+    return std::nullopt;
+  }
+
+  // `1 <= from_sequence_number <= max_sent_sequence_number <= INT64_MAX`, so
+  // `max_sent_sequence_number - from_sequence_number` is in `[0, INT64_MAX -
+  // 1]` and cannot overflow.
+  const uint64_t available =
+      base::CheckAdd(
+          base::CheckSub(max_sent_sequence_number, from_sequence_number)
+              .Cast<uint64_t>(),
+          uint64_t{1})
+          .ValueOrDie();
+  const bool truncated = available > max_sequences;
+  const uint64_t count = truncated ? uint64_t{max_sequences} : available;
+  if (count == 0) {
+    return SequenceWindow{
+        .first = from_sequence_number,
+        .last = from_sequence_number - 1,
+        .truncated = true,
+    };
+  }
+  return SequenceWindow{
+      .first = from_sequence_number,
+      .last = base::CheckAdd(from_sequence_number,
+                             base::checked_cast<int64_t>(count - 1))
+                  .ValueOrDie(),
+      .truncated = truncated,
+  };
+}
+
+void UpstreamReplayBuffer::PruneExpired() {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  EvictExpired(clock_->NowTicks());
+}
+
+bool UpstreamReplayBuffer::Contains(int64_t sequence_number) const {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  return FindEntry(sequence_number) != nullptr;
+}
+
+const browser_actuator::ActuatorUpstreamMessage* UpstreamReplayBuffer::Find(
+    int64_t sequence_number) const {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  const Entry* entry = FindEntry(sequence_number);
+  return entry ? &entry->envelope : nullptr;
+}
+
+const UpstreamReplayBuffer::Entry* UpstreamReplayBuffer::FindEntry(
+    int64_t sequence_number) const {
+  if (sequence_number <= 0) {
+    return nullptr;
+  }
+  auto it = std::lower_bound(entries_.begin(), entries_.end(), sequence_number,
+                             [](const Entry& entry, int64_t target_seq) {
+                               return entry.envelope.client_sequence_number() <
+                                      target_seq;
+                             });
+  if (it != entries_.end() &&
+      it->envelope.client_sequence_number() == sequence_number) {
+    return &*it;
+  }
+  return nullptr;
+}
+
+browser_actuator::ControlCommand::UpstreamUnavailable::Reason
+UpstreamReplayBuffer::ClassifyMissing(int64_t sequence_number) const {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  using Unavailable = browser_actuator::ControlCommand::UpstreamUnavailable;
+  if (oversized_sequences_.contains(sequence_number)) {
+    return Unavailable::REASON_OVERSIZED;
+  }
+  if (sequence_number > 0 && sequence_number <= max_evicted_sequence_number_) {
+    return Unavailable::REASON_EVICTED;
+  }
+  return Unavailable::REASON_NOT_BUFFERED;
 }
 
 UpstreamReplayBuffer::Stats UpstreamReplayBuffer::GetStats() const {
@@ -131,6 +232,9 @@ UpstreamReplayBuffer::Stats UpstreamReplayBuffer::GetStats() const {
 void UpstreamReplayBuffer::EvictFront(UpstreamReplayEvictionReason reason) {
   CHECK(!entries_.empty());
   CHECK_GE(total_bytes_, entries_.front().byte_size);
+  max_evicted_sequence_number_ =
+      std::max(max_evicted_sequence_number_,
+               entries_.front().envelope.client_sequence_number());
   total_bytes_ -= entries_.front().byte_size;
   entries_.pop_front();
   ++evicted_entries_;
@@ -143,6 +247,8 @@ void UpstreamReplayBuffer::EvictExpired(base::TimeTicks now) {
     if (!config_.max_age.is_positive() ||
         now - it->added_at >= config_.max_age) {
       CHECK_GE(total_bytes_, it->byte_size);
+      max_evicted_sequence_number_ = std::max(
+          max_evicted_sequence_number_, it->envelope.client_sequence_number());
       total_bytes_ -= it->byte_size;
       ++evicted_entries_;
       RecordUpstreamReplayEviction(UpstreamReplayEvictionReason::kAge);

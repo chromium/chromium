@@ -173,10 +173,11 @@ class SessionStreamRecorder {
       const TransportHandlerFactoryRegistry* handler_registry = nullptr);
 
   // Updates the HTTP response code of a previously recorded pending upstream
-  // entry matching `client_sequence_number`. Returns true if a matching
-  // pending entry was found and updated.
+  // entry matching `client_sequence_number` and `resend_attempt`. Returns true
+  // if a matching pending entry was found and updated.
   bool UpdateUpstreamResponseCode(int64_t client_sequence_number,
-                                  int http_response_code);
+                                  int http_response_code,
+                                  int32_t resend_attempt = 0);
 
   // Observer management:
   void AddObserver(Observer* observer);

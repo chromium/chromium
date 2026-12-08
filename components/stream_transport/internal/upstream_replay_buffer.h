@@ -7,8 +7,10 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <optional>
 
 #include "base/containers/circular_deque.h"
+#include "base/containers/flat_set.h"
 #include "base/memory/raw_ref.h"
 #include "base/sequence_checker.h"
 #include "base/thread_annotations.h"
@@ -49,6 +51,27 @@ class UpstreamReplayBuffer {
     size_t evicted_entries = 0;
   };
 
+  static constexpr size_t kMaxTrackedOversizedSequences = 64;
+  static constexpr size_t kMaxSequencesPerLookup = 256;
+
+  // Bounded inclusive window resolved by `RequestedWindow()`.
+  // Default-constructs empty (`first > last`, `Size() == 0`). When
+  // `max_sequences == 0`, `first > last`, `Size() == 0`, and `truncated`.
+  struct SequenceWindow {
+    int64_t first = 1;
+    int64_t last = 0;
+    bool truncated = false;
+
+    size_t Size() const;
+  };
+
+  // Computes `[from, min(max_sent, from + max_sequences - 1)]`, or `nullopt`
+  // when `from <= 0` or `from > max_sent`.
+  static std::optional<SequenceWindow> RequestedWindow(
+      int64_t from_sequence_number,
+      int64_t max_sent_sequence_number,
+      size_t max_sequences = kMaxSequencesPerLookup);
+
   // `clock` must be non-null and must outlive this `UpstreamReplayBuffer`.
   explicit UpstreamReplayBuffer(
       Config config = Config::FromFeatureParams(),
@@ -61,6 +84,27 @@ class UpstreamReplayBuffer {
   // Prunes expired entries and inserts or replaces `envelope`, evicting the
   // oldest entries to hold the count and byte caps. Ignores non-positive seqs.
   void Add(const browser_actuator::ActuatorUpstreamMessage& envelope);
+
+  // Prunes expired entries from the buffer using the current clock reading.
+  void PruneExpired();
+
+  // Returns true if `sequence_number` is currently present in the buffer
+  // without pruning expired entries or copying the envelope. Call
+  // `PruneExpired()` first when checking a window against `config_.max_age`.
+  bool Contains(int64_t sequence_number) const;
+
+  // Returns a non-owning pointer to the buffered envelope for
+  // `sequence_number`, or `nullptr` if absent, without pruning expired entries.
+  // Call `PruneExpired()` first when enforcing `config_.max_age`. The returned
+  // pointer is invalidated by any subsequent mutating call on the buffer.
+  const browser_actuator::ActuatorUpstreamMessage* Find(
+      int64_t sequence_number) const;
+
+  // Best-effort reason a missing `sequence_number` is absent:
+  // `REASON_OVERSIZED` if tracked as oversized, `REASON_EVICTED` if `<=
+  // max_evicted_sequence_number_`, otherwise `REASON_NOT_BUFFERED`.
+  browser_actuator::ControlCommand::UpstreamUnavailable::Reason ClassifyMissing(
+      int64_t sequence_number) const;
 
   // TODO(crbug.com/592777510): Show these stats per session in
   // chrome://browser-actuator-internals.
@@ -80,6 +124,9 @@ class UpstreamReplayBuffer {
     base::TimeTicks added_at;
   };
 
+  const Entry* FindEntry(int64_t sequence_number) const
+      VALID_CONTEXT_REQUIRED(sequence_checker_);
+
   void EvictFront(UpstreamReplayEvictionReason reason)
       VALID_CONTEXT_REQUIRED(sequence_checker_);
 
@@ -93,6 +140,14 @@ class UpstreamReplayBuffer {
   base::circular_deque<Entry> entries_ GUARDED_BY_CONTEXT(sequence_checker_);
   size_t total_bytes_ GUARDED_BY_CONTEXT(sequence_checker_) = 0;
   size_t evicted_entries_ GUARDED_BY_CONTEXT(sequence_checker_) = 0;
+  // Highest `client_sequence_number` evicted due to count/byte/age caps, or 0
+  // if none have been evicted yet.
+  int64_t max_evicted_sequence_number_ GUARDED_BY_CONTEXT(sequence_checker_) =
+      0;
+  // Bounded set of sequence numbers skipped on `Add()` because their
+  // serialized size exceeded `config_.max_bytes`.
+  base::flat_set<int64_t> oversized_sequences_
+      GUARDED_BY_CONTEXT(sequence_checker_);
 };
 
 }  // namespace stream_transport
