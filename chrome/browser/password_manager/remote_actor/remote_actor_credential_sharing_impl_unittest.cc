@@ -4,9 +4,11 @@
 
 #include "chrome/browser/password_manager/remote_actor/remote_actor_credential_sharing_impl.h"
 
+#include <initializer_list>
 #include <memory>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -129,6 +131,7 @@ class RemoteActorCredentialSharingImplTest
     feature_list_.InitWithFeatures(
         /*enabled_features=*/
         {features::kRemoteActorCredentialSharing,
+         features::kRemoteActorCredentialSharingAlreadyConsented,
          features::kRemoteActorCredentialSharingRequireUserActivation},
         /*disabled_features=*/
         {features::kRemoteActorCredentialSharingSearch});
@@ -221,6 +224,7 @@ class RemoteActorCredentialSharingImplTest
       std::vector<std::unique_ptr<PasswordForm>> credentials,
       const std::string& credential_domain,
       base::OnceCallback<void(std::optional<PasswordForm>)> callback) {
+    ++dialog_shown_count_;
     last_dialog_credentials_ = std::move(credentials);
     last_dialog_callback_ = std::move(callback);
 
@@ -310,12 +314,13 @@ class RemoteActorCredentialSharingImplTest
     return BindForFrame(main_rfh());
   }
 
-  void AddProfileLogin() {
+  void AddProfileLogin(std::u16string_view username = u"user",
+                       std::u16string_view password = u"pass") {
     PasswordForm form;
     form.url = GURL("https://example.com");
     form.signon_realm = form.url.spec();
-    form.username_value = u"user";
-    form.password_value = PasswordString(u"pass");
+    form.username_value = std::u16string(username);
+    form.password_value = PasswordString(std::u16string(password));
     form.in_store = PasswordForm::Store::kProfileStore;
     profile_store_->AddLogin(FromPasswordForm(form));
   }
@@ -325,15 +330,16 @@ class RemoteActorCredentialSharingImplTest
                    const std::string& gaia_id = "123456789",
                    const std::string& domain = "example.com",
                    const std::string& task_id = "actor_id",
-                   bool simulate_user_activation = true) {
+                   bool simulate_user_activation = true,
+                   bool user_has_already_consented = false) {
     if (simulate_user_activation) {
       content::RenderFrameHostTester::For(main_rfh())->SimulateUserActivation();
     }
     base::test::TestFuture<bool> result;
+    auto options = chrome::mojom::RequestAgentAuthenticationOptions::New();
+    options->user_has_already_consented = user_has_already_consented;
     remote->RequestAgentAuthentication(
-        gaia_id, domain, task_id,
-        chrome::mojom::RequestAgentAuthenticationOptions::New(),
-        result.GetCallback());
+        gaia_id, domain, task_id, std::move(options), result.GetCallback());
     return result.Get();
   }
 
@@ -341,17 +347,19 @@ class RemoteActorCredentialSharingImplTest
       mojo::AssociatedRemote<chrome::mojom::RemoteActorCredentialSharing>&
           remote,
       const std::string& task_id = "actor_id",
-      bool simulate_user_activation = true) {
+      bool simulate_user_activation = true,
+      bool user_has_already_consented = false) {
     if (simulate_user_activation) {
       content::RenderFrameHostTester::For(main_rfh())->SimulateUserActivation();
     }
     base::test::TestFuture<bool> result;
     base::test::TestFuture<void> dialog_shown_future;
     dialog_shown_quit_closure_ = dialog_shown_future.GetCallback();
+    auto options = chrome::mojom::RequestAgentAuthenticationOptions::New();
+    options->user_has_already_consented = user_has_already_consented;
     remote->RequestAgentAuthentication(
         account_info_.GetGaiaId().ToString(), "example.com", task_id,
-        chrome::mojom::RequestAgentAuthenticationOptions::New(),
-        result.GetCallback());
+        std::move(options), result.GetCallback());
     dialog_shown_future.Get();
     return result;
   }
@@ -381,6 +389,7 @@ class RemoteActorCredentialSharingImplTest
   AccountInfo account_info_;
 
   // Dialog tracking.
+  int dialog_shown_count_ = 0;
   std::vector<std::unique_ptr<PasswordForm>> last_dialog_credentials_;
   base::OnceCallback<void(std::optional<PasswordForm>)> last_dialog_callback_;
   base::OnceClosure dialog_shown_quit_closure_;
@@ -1183,6 +1192,167 @@ TEST_F(RemoteActorCredentialSharingImplTest,
       bad_message_future.Get(),
       testing::HasSubstr(
           "RemoteActorCredentialSharing: Argument length limit exceeded"));
+}
+
+// Defense in depth: even if a compromised renderer sets
+// `options->user_has_already_consented` to true while
+// `kRemoteActorCredentialSharingAlreadyConsented` is disabled, the browser must
+// ignore it and show the selection dialog.
+TEST_F(
+    RemoteActorCredentialSharingImplTest,
+    UserHasAlreadyConsented_FeatureDisabled_IgnoresMojoOptionAndShowsDialog) {
+  base::test::ScopedFeatureList disable_already_consented;
+  disable_already_consented.InitAndDisableFeature(
+      features::kRemoteActorCredentialSharingAlreadyConsented);
+  mojo::AssociatedRemote<chrome::mojom::RemoteActorCredentialSharing> remote =
+      SetUpAndBindFlow();
+  AddProfileLogin();
+
+  base::test::TestFuture<bool> result =
+      StartAuthAndWaitForDialog(remote, "actor_id",
+                                /*simulate_user_activation=*/true,
+                                /*user_has_already_consented=*/true);
+  EXPECT_EQ(dialog_shown_count_, 1);
+  ASSERT_EQ(last_dialog_credentials_.size(), 1u);
+
+  EXPECT_CALL(*mock_sharing_service_, SharePassword)
+      .WillOnce(base::test::RunOnceCallback<1>(true));
+  SimulateDialogSelection(*last_dialog_credentials_[0]);
+  EXPECT_TRUE(result.Get());
+}
+
+TEST_F(RemoteActorCredentialSharingImplTest,
+       UserHasAlreadyConsented_FeatureEnabled_SingleCredentialSkipsDialog) {
+  base::test::ScopedFeatureList search_feature_list(
+      features::kRemoteActorCredentialSharingSearch);
+
+  SignIn("user@gmail.com");
+  AddProfileLogin();
+  for (const auto& [origin, actor_histogram] :
+       std::initializer_list<std::pair<const char*, const char*>>{
+           {kGeminiOrigin, kGeminiResultHistogram},
+           {kSearchOrigin, kSearchResultHistogram}}) {
+    SCOPED_TRACE(origin);
+    base::HistogramTester histograms;
+    dialog_shown_count_ = 0;
+    mojo::AssociatedRemote<chrome::mojom::RemoteActorCredentialSharing> remote =
+        SetUpAndBindFlow(GURL(origin), /*sign_in=*/false);
+
+    EXPECT_CALL(*mock_sharing_service_, SharePassword)
+        .WillOnce(base::test::RunOnceCallback<1>(true));
+    EXPECT_TRUE(RequestAuth(remote, account_info_.GetGaiaId().ToString(),
+                            "example.com", "actor_id",
+                            /*simulate_user_activation=*/true,
+                            /*user_has_already_consented=*/true));
+    EXPECT_EQ(dialog_shown_count_, 0);
+    histograms.ExpectUniqueSample(
+        kResultHistogram, RemoteActorCredentialSharingResult::kSuccess, 1);
+    histograms.ExpectUniqueSample(
+        actor_histogram, RemoteActorCredentialSharingResult::kSuccess, 1);
+  }
+}
+
+TEST_F(RemoteActorCredentialSharingImplTest,
+       UserHasAlreadyConsented_FeatureEnabled_MultipleCredentialsShowsDialog) {
+  mojo::AssociatedRemote<chrome::mojom::RemoteActorCredentialSharing> remote =
+      SetUpAndBindFlow();
+  AddProfileLogin(u"user_one", u"pass_one");
+  AddProfileLogin(u"user_two", u"pass_two");
+
+  base::test::TestFuture<bool> result =
+      StartAuthAndWaitForDialog(remote, "actor_id",
+                                /*simulate_user_activation=*/true,
+                                /*user_has_already_consented=*/true);
+  EXPECT_EQ(dialog_shown_count_, 1);
+  ASSERT_EQ(last_dialog_credentials_.size(), 2u);
+
+  EXPECT_CALL(*mock_sharing_service_, SharePassword)
+      .WillOnce(base::test::RunOnceCallback<1>(true));
+  SimulateDialogSelection(*last_dialog_credentials_[0]);
+  EXPECT_TRUE(result.Get());
+}
+
+TEST_F(RemoteActorCredentialSharingImplTest,
+       UserHasAlreadyConsented_FeatureEnabled_StillRequiresUserActivation) {
+  base::HistogramTester histograms;
+  mojo::AssociatedRemote<chrome::mojom::RemoteActorCredentialSharing> remote =
+      SetUpAndBindFlow();
+  AddProfileLogin();
+  EXPECT_CALL(*mock_sharing_service_, SharePassword).Times(0);
+
+  EXPECT_FALSE(RequestAuth(remote, account_info_.GetGaiaId().ToString(),
+                           "example.com", "actor_id",
+                           /*simulate_user_activation=*/false,
+                           /*user_has_already_consented=*/true));
+  EXPECT_EQ(dialog_shown_count_, 0);
+  histograms.ExpectTotalCount(kResultHistogram, 0);
+}
+
+TEST_F(RemoteActorCredentialSharingImplTest,
+       UserHasAlreadyConsented_FeatureEnabled_StillEnforcesEnterprisePolicy) {
+  base::HistogramTester histograms;
+  mojo::AssociatedRemote<chrome::mojom::RemoteActorCredentialSharing> remote =
+      SetUpAndBindFlow();
+  AddProfileLogin();
+  profile()->GetTestingPrefService()->SetManagedPref(
+      glic::prefs::kGlicSparkPolicySettings,
+      base::Value(
+          std::to_underlying(glic::prefs::GlicSparkPolicyState::kDisabled)));
+  EXPECT_CALL(*mock_sharing_service_, SharePassword).Times(0);
+
+  EXPECT_FALSE(RequestAuth(remote, account_info_.GetGaiaId().ToString(),
+                           "example.com", "actor_id",
+                           /*simulate_user_activation=*/true,
+                           /*user_has_already_consented=*/true));
+  EXPECT_EQ(dialog_shown_count_, 0);
+  histograms.ExpectUniqueSample(
+      kResultHistogram, RemoteActorCredentialSharingResult::kBlockedByPolicy,
+      1);
+}
+
+TEST_F(RemoteActorCredentialSharingImplTest,
+       UserHasAlreadyConsented_FeatureEnabled_FalseOptionShowsDialog) {
+  mojo::AssociatedRemote<chrome::mojom::RemoteActorCredentialSharing> remote =
+      SetUpAndBindFlow();
+  AddProfileLogin();
+
+  base::test::TestFuture<bool> result =
+      StartAuthAndWaitForDialog(remote, "actor_id",
+                                /*simulate_user_activation=*/true,
+                                /*user_has_already_consented=*/false);
+  EXPECT_TRUE(main_rfh()->HasTransientUserActivation());
+  EXPECT_EQ(dialog_shown_count_, 1);
+  ASSERT_EQ(last_dialog_credentials_.size(), 1u);
+
+  EXPECT_CALL(*mock_sharing_service_, SharePassword)
+      .WillOnce(base::test::RunOnceCallback<1>(true));
+  SimulateDialogSelection(*last_dialog_credentials_[0]);
+  EXPECT_TRUE(result.Get());
+}
+
+TEST_F(RemoteActorCredentialSharingImplTest,
+       UserHasAlreadyConsented_RequireUserActivationDisabled_SkipsDialog) {
+  base::test::ScopedFeatureList disable_user_activation;
+  disable_user_activation.InitAndDisableFeature(
+      features::kRemoteActorCredentialSharingRequireUserActivation);
+
+  base::HistogramTester histograms;
+  mojo::AssociatedRemote<chrome::mojom::RemoteActorCredentialSharing> remote =
+      SetUpAndBindFlow();
+  AddProfileLogin();
+
+  // When `RequireUserActivation` is disabled and `AlreadyConsented` is enabled
+  // (and OS re-auth is off), a gestureless `{userHasAlreadyConsented: true}`
+  // call skips the chooser dialog and shares directly.
+  EXPECT_CALL(*mock_sharing_service_, SharePassword)
+      .WillOnce(base::test::RunOnceCallback<1>(true));
+  EXPECT_TRUE(RequestAuth(remote, account_info_.GetGaiaId().ToString(),
+                          "example.com", "actor_id",
+                          /*simulate_user_activation=*/false,
+                          /*user_has_already_consented=*/true));
+  EXPECT_EQ(dialog_shown_count_, 0);
+  histograms.ExpectUniqueSample(
+      kResultHistogram, RemoteActorCredentialSharingResult::kSuccess, 1);
 }
 
 }  // namespace
