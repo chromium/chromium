@@ -453,6 +453,7 @@ android_library("chrome_java_integration_test_support") {
     "//chrome/android:chrome_java",
     "//chrome/android/features/tab_ui:java_resources",
     "//chrome/browser/android/browserservices/intents:java",
+    "//chrome/browser/android/intents:java",
     "//chrome/browser/bookmarks/android:java",
     "//chrome/browser/feature_engagement:java",
     "//chrome/browser/first_run/android:java",

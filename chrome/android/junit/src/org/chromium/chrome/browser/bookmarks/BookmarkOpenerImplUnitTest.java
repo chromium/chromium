@@ -34,6 +34,7 @@ import org.robolectric.Robolectric;
 
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.chrome.browser.IntentHandler;
+import org.chromium.chrome.browser.intents.BrowserIntentUtils;
 import org.chromium.chrome.browser.multiwindow.MultiInstanceManager;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.tab.Tab;
@@ -213,8 +214,9 @@ public class BookmarkOpenerImplUnitTest {
                 IntentHandler.getTabLaunchType(startedIntent));
         assertTrue(
                 startedIntent.getBooleanExtra(
-                        IntentHandler.EXTRA_OPEN_ADDITIONAL_URLS_IN_TAB_GROUP, false));
-        assertEquals(testTitle, startedIntent.getStringExtra(IntentHandler.EXTRA_TAB_GROUP_TITLE));
+                        BrowserIntentUtils.EXTRA_OPEN_ADDITIONAL_URLS_IN_TAB_GROUP, false));
+        assertEquals(
+                testTitle, startedIntent.getStringExtra(BrowserIntentUtils.EXTRA_TAB_GROUP_TITLE));
     }
 
     @Test
@@ -232,15 +234,15 @@ public class BookmarkOpenerImplUnitTest {
                 IntentHandler.getTabLaunchType(startedIntent));
         assertTrue(
                 startedIntent.getBooleanExtra(
-                        IntentHandler.EXTRA_OPEN_ADDITIONAL_URLS_IN_TAB_GROUP, false));
-        assertTrue(!startedIntent.hasExtra(IntentHandler.EXTRA_TAB_GROUP_TITLE));
+                        BrowserIntentUtils.EXTRA_OPEN_ADDITIONAL_URLS_IN_TAB_GROUP, false));
+        assertTrue(!startedIntent.hasExtra(BrowserIntentUtils.EXTRA_TAB_GROUP_TITLE));
     }
 
     @Test
     public void testOpenBookmarksInNewTabs_WithTitleButNonGroupLaunchType() {
         String testTitle = "Custom Folder Title";
         Bundle extras = new Bundle();
-        extras.putString(IntentHandler.EXTRA_TAB_GROUP_TITLE, testTitle);
+        extras.putString(BrowserIntentUtils.EXTRA_TAB_GROUP_TITLE, testTitle);
         assertTrue(
                 mOpener.openBookmarksInNewTabs(
                         Collections.singletonList(mBookmarkId1),
@@ -254,8 +256,9 @@ public class BookmarkOpenerImplUnitTest {
                 (Integer) TabLaunchType.FROM_LINK, IntentHandler.getTabLaunchType(startedIntent));
         assertFalse(
                 startedIntent.getBooleanExtra(
-                        IntentHandler.EXTRA_OPEN_ADDITIONAL_URLS_IN_TAB_GROUP, false));
-        assertEquals(testTitle, startedIntent.getStringExtra(IntentHandler.EXTRA_TAB_GROUP_TITLE));
+                        BrowserIntentUtils.EXTRA_OPEN_ADDITIONAL_URLS_IN_TAB_GROUP, false));
+        assertEquals(
+                testTitle, startedIntent.getStringExtra(BrowserIntentUtils.EXTRA_TAB_GROUP_TITLE));
     }
 
     @Test
@@ -268,9 +271,11 @@ public class BookmarkOpenerImplUnitTest {
         assertNotNull(startedIntent);
         assertTrue(startedIntent.getBooleanExtra(Browser.EXTRA_CREATE_NEW_TAB, false));
         assertFalse(
-                startedIntent.getBooleanExtra(IntentHandler.EXTRA_OPEN_NEW_INCOGNITO_WINDOW, true));
+                startedIntent.getBooleanExtra(
+                        BrowserIntentUtils.EXTRA_OPEN_NEW_INCOGNITO_WINDOW, true));
         assertFalse(
-                startedIntent.getBooleanExtra(IntentHandler.EXTRA_OPEN_NEW_INCOGNITO_TAB, true));
+                startedIntent.getBooleanExtra(
+                        BrowserIntentUtils.EXTRA_OPEN_NEW_INCOGNITO_TAB, true));
 
         assertTrue(
                 mOpener.openBookmarksInNewWindow(
@@ -281,9 +286,10 @@ public class BookmarkOpenerImplUnitTest {
         assertTrue(startedIntent.getBooleanExtra(Browser.EXTRA_CREATE_NEW_TAB, false));
         assertTrue(
                 startedIntent.getBooleanExtra(
-                        IntentHandler.EXTRA_OPEN_NEW_INCOGNITO_WINDOW, false));
+                        BrowserIntentUtils.EXTRA_OPEN_NEW_INCOGNITO_WINDOW, false));
         assertTrue(
-                startedIntent.getBooleanExtra(IntentHandler.EXTRA_OPEN_NEW_INCOGNITO_TAB, false));
+                startedIntent.getBooleanExtra(
+                        BrowserIntentUtils.EXTRA_OPEN_NEW_INCOGNITO_TAB, false));
     }
 
     @Test
@@ -303,7 +309,7 @@ public class BookmarkOpenerImplUnitTest {
         // Folder has [A, B, C]. Forward launch -> [A, B, C].
         assertEquals(mBookmarkItem1.getUrl().getSpec(), startedIntent.getDataString());
         List<String> additionalUrls =
-                startedIntent.getStringArrayListExtra(IntentHandler.EXTRA_ADDITIONAL_URLS);
+                startedIntent.getStringArrayListExtra(BrowserIntentUtils.EXTRA_ADDITIONAL_URLS);
         assertNotNull(additionalUrls);
         assertEquals(2, additionalUrls.size());
         assertEquals(mBookmarkItem2.getUrl().getSpec(), additionalUrls.get(0));
@@ -321,7 +327,7 @@ public class BookmarkOpenerImplUnitTest {
         assertNotNull(startedIntent);
         assertEquals(mBookmarkItem1.getUrl().getSpec(), startedIntent.getDataString());
         List<String> additionalUrls =
-                startedIntent.getStringArrayListExtra(IntentHandler.EXTRA_ADDITIONAL_URLS);
+                startedIntent.getStringArrayListExtra(BrowserIntentUtils.EXTRA_ADDITIONAL_URLS);
         assertNotNull(additionalUrls);
         assertEquals(2, additionalUrls.size());
         assertEquals(mBookmarkItem2.getUrl().getSpec(), additionalUrls.get(0));
@@ -338,16 +344,17 @@ public class BookmarkOpenerImplUnitTest {
         assertNotNull(startedIntent);
         assertEquals(mBookmarkItem1.getUrl().getSpec(), startedIntent.getDataString());
         List<String> additionalUrls =
-                startedIntent.getStringArrayListExtra(IntentHandler.EXTRA_ADDITIONAL_URLS);
+                startedIntent.getStringArrayListExtra(BrowserIntentUtils.EXTRA_ADDITIONAL_URLS);
         assertNotNull(additionalUrls);
         assertEquals(2, additionalUrls.size());
         assertEquals(mBookmarkItem2.getUrl().getSpec(), additionalUrls.get(0));
         assertEquals(mBookmarkItem3.getUrl().getSpec(), additionalUrls.get(1));
         assertTrue(
                 startedIntent.getBooleanExtra(
-                        IntentHandler.EXTRA_OPEN_ADDITIONAL_URLS_IN_TAB_GROUP, false));
+                        BrowserIntentUtils.EXTRA_OPEN_ADDITIONAL_URLS_IN_TAB_GROUP, false));
         assertEquals(
-                "Test Group", startedIntent.getStringExtra(IntentHandler.EXTRA_TAB_GROUP_TITLE));
+                "Test Group",
+                startedIntent.getStringExtra(BrowserIntentUtils.EXTRA_TAB_GROUP_TITLE));
     }
 
     @Test
@@ -361,7 +368,7 @@ public class BookmarkOpenerImplUnitTest {
         assertNotNull(startedIntent);
         assertEquals(mBookmarkItem1.getUrl().getSpec(), startedIntent.getDataString());
         List<String> additionalUrls =
-                startedIntent.getStringArrayListExtra(IntentHandler.EXTRA_ADDITIONAL_URLS);
+                startedIntent.getStringArrayListExtra(BrowserIntentUtils.EXTRA_ADDITIONAL_URLS);
         assertNotNull(additionalUrls);
         assertEquals(2, additionalUrls.size());
         assertEquals(mBookmarkItem2.getUrl().getSpec(), additionalUrls.get(0));
@@ -376,7 +383,7 @@ public class BookmarkOpenerImplUnitTest {
         assertNotNull(startedIntent);
         assertEquals(mBookmarkItem1.getUrl().getSpec(), startedIntent.getDataString());
         List<String> additionalUrls =
-                startedIntent.getStringArrayListExtra(IntentHandler.EXTRA_ADDITIONAL_URLS);
+                startedIntent.getStringArrayListExtra(BrowserIntentUtils.EXTRA_ADDITIONAL_URLS);
         assertNotNull(additionalUrls);
         assertEquals(2, additionalUrls.size());
         assertEquals(mBookmarkItem2.getUrl().getSpec(), additionalUrls.get(0));
@@ -445,7 +452,7 @@ public class BookmarkOpenerImplUnitTest {
         assertNotNull(startedIntent);
         assertEquals(mBookmarkItem1.getUrl().getSpec(), startedIntent.getDataString());
         List<String> additionalUrls =
-                startedIntent.getStringArrayListExtra(IntentHandler.EXTRA_ADDITIONAL_URLS);
+                startedIntent.getStringArrayListExtra(BrowserIntentUtils.EXTRA_ADDITIONAL_URLS);
         assertEquals(Collections.singletonList(mBookmarkItem2.getUrl().getSpec()), additionalUrls);
     }
 

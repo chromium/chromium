@@ -42,6 +42,7 @@ include_rules = [
   "+chrome/android/java/src/org/chromium/chrome/browser/tabmodel/document/ChromeAsyncTabLauncher.java",
   "+chrome/browser/android/crypto/java/src/org/chromium/chrome/browser/crypto/CipherFactory.java",
   "+chrome/browser/android/content",
+  "+chrome/browser/android/intents",
   "+chrome/browser/android/lifecycle",
   "+chrome/browser/browser_controls/android/java",
   "+chrome/browser/commerce/price_tracking/android/java/src/org/chromium/chrome/browser/price_tracking/PriceDropNotificationManagerFactory.java",

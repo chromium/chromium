@@ -19,7 +19,6 @@ import org.chromium.base.IntentUtils;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.R;
-import org.chromium.chrome.browser.IntentHandler;
 import org.chromium.chrome.browser.SnackbarActivity;
 import org.chromium.chrome.browser.back_press.BackPressHelper;
 import org.chromium.chrome.browser.back_press.BackPressHelper.OnKeyDownHandler;
@@ -32,6 +31,7 @@ import org.chromium.chrome.browser.bookmarks.BookmarkUiPrefs;
 import org.chromium.chrome.browser.bookmarks.BookmarkUtils;
 import org.chromium.chrome.browser.device_lock.DeviceLockActivityLauncherImpl;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
+import org.chromium.chrome.browser.intents.BrowserIntentUtils;
 import org.chromium.chrome.browser.preferences.ChromeSharedPreferences;
 import org.chromium.chrome.browser.price_tracking.PriceDropNotificationManagerFactory;
 import org.chromium.chrome.browser.profiles.Profile;
@@ -86,7 +86,7 @@ public class BookmarkActivity extends SnackbarActivity {
 
         @Nullable ComponentName parentComponent =
                 IntentUtils.safeGetParcelableExtra(
-                        getIntent(), IntentHandler.EXTRA_PARENT_COMPONENT);
+                        getIntent(), BrowserIntentUtils.EXTRA_PARENT_COMPONENT);
         // Eagerly resolve the original profile: `profile` may be an OTR profile that gets
         // destroyed while this activity is still showing (e.g. last incognito tab closed),
         // zeroing its native pointer before the supplier is read.
@@ -197,10 +197,10 @@ public class BookmarkActivity extends SnackbarActivity {
         mPendingSwapToTab = false;
         int parentTabId =
                 IntentUtils.safeGetIntExtra(
-                        getIntent(), IntentHandler.EXTRA_PARENT_TAB_ID, Tab.INVALID_TAB_ID);
+                        getIntent(), BrowserIntentUtils.EXTRA_PARENT_TAB_ID, Tab.INVALID_TAB_ID);
         @Nullable ComponentName parentComponent =
                 IntentUtils.safeGetParcelableExtra(
-                        getIntent(), IntentHandler.EXTRA_PARENT_COMPONENT);
+                        getIntent(), BrowserIntentUtils.EXTRA_PARENT_COMPONENT);
         Profile profile =
                 mIsIncognito && mOriginalProfile.hasPrimaryOtrProfile()
                         ? assumeNonNull(

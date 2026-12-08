@@ -10,6 +10,7 @@ import android.content.Intent;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.IntentHandler;
+import org.chromium.chrome.browser.intents.BrowserIntentUtils;
 import org.chromium.chrome.browser.multiwindow.MultiInstanceOrchestrator;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.tab.TabId;
@@ -90,12 +91,7 @@ public class ChromeAsyncTabLauncher implements AsyncTabLauncher {
     private void startActivityForTrustedIntent(Intent intent) {
         // Start from the originating Activity when available. Starting from the ApplicationContext
         // can pick up a stale launchDisplayId for a removed secondary display (b/576289739).
-        Activity activity = mActivityRef.get();
-        if (activity != null) {
-            IntentHandler.startActivityForTrustedIntent(activity, intent);
-        } else {
-            IntentHandler.startActivityForTrustedIntent(intent);
-        }
+        BrowserIntentUtils.startActivityForTrustedIntent(mActivityRef.get(), intent);
     }
 
     WeakReference<@Nullable Activity> getActivityRefForTesting() {

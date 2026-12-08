@@ -59,6 +59,7 @@ import org.chromium.chrome.browser.IntentHandler;
 import org.chromium.chrome.browser.app.tab_activity_glue.ReparentingTabsTask;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.incognito.IncognitoUtils;
+import org.chromium.chrome.browser.intents.BrowserIntentUtils;
 import org.chromium.chrome.browser.multiwindow.MultiInstanceManager.NewWindowAppSource;
 import org.chromium.chrome.browser.multiwindow.MultiInstanceManager.PersistedInstanceType;
 import org.chromium.chrome.browser.multiwindow.MultiInstanceManager.SessionStartupPolicy;
@@ -297,7 +298,8 @@ public class MultiInstanceOrchestratorImplUnitTest {
                         NewWindowAppSource.ACCOUNT_MENU));
         Intent intent = Shadows.shadowOf(mActivity).getNextStartedActivity();
         assertNotNull(intent);
-        assertFalse(intent.getBooleanExtra(IntentHandler.EXTRA_OPEN_NEW_INCOGNITO_WINDOW, true));
+        assertFalse(
+                intent.getBooleanExtra(BrowserIntentUtils.EXTRA_OPEN_NEW_INCOGNITO_WINDOW, true));
         assertTrue(ProfileTokenUtils.hasProfileToken(intent));
         assertEquals(
                 "profile-token",
@@ -329,7 +331,8 @@ public class MultiInstanceOrchestratorImplUnitTest {
                         NewWindowAppSource.ACCOUNT_MENU));
         Intent intent = Shadows.shadowOf(mActivity).getNextStartedActivity();
         assertNotNull(intent);
-        assertTrue(intent.getBooleanExtra(IntentHandler.EXTRA_OPEN_NEW_INCOGNITO_WINDOW, false));
+        assertTrue(
+                intent.getBooleanExtra(BrowserIntentUtils.EXTRA_OPEN_NEW_INCOGNITO_WINDOW, false));
         assertTrue(ProfileTokenUtils.hasProfileToken(intent));
         assertEquals(
                 "profile-token",
@@ -392,7 +395,8 @@ public class MultiInstanceOrchestratorImplUnitTest {
                         NewWindowAppSource.ACCOUNT_MENU));
         Intent intent = Shadows.shadowOf(mActivity).getNextStartedActivity();
         assertNotNull(intent);
-        assertTrue(intent.getBooleanExtra(IntentHandler.EXTRA_OPEN_NEW_INCOGNITO_WINDOW, false));
+        assertTrue(
+                intent.getBooleanExtra(BrowserIntentUtils.EXTRA_OPEN_NEW_INCOGNITO_WINDOW, false));
         assertFalse(ProfileTokenUtils.hasProfileToken(intent));
     }
 
@@ -1195,7 +1199,8 @@ public class MultiInstanceOrchestratorImplUnitTest {
         assertNotNull(intent);
         assertEquals("Uri data is incorrect.", mUrlParams.getUrl(), intent.getData().toString());
         List<String> extraUrls =
-                IntentUtils.safeGetSerializableExtra(intent, IntentHandler.EXTRA_ADDITIONAL_URLS);
+                IntentUtils.safeGetSerializableExtra(
+                        intent, BrowserIntentUtils.EXTRA_ADDITIONAL_URLS);
         assertNotNull("Additional URLs extra should not be null", extraUrls);
         assertEquals(2, extraUrls.size());
         assertEquals("https://url1.com", extraUrls.get(0));
@@ -1203,7 +1208,7 @@ public class MultiInstanceOrchestratorImplUnitTest {
         assertTrue(
                 "Tab group extra should be true",
                 IntentUtils.safeGetBooleanExtra(
-                        intent, IntentHandler.EXTRA_OPEN_ADDITIONAL_URLS_IN_TAB_GROUP, false));
+                        intent, BrowserIntentUtils.EXTRA_OPEN_ADDITIONAL_URLS_IN_TAB_GROUP, false));
     }
 
     @Test
@@ -1232,13 +1237,14 @@ public class MultiInstanceOrchestratorImplUnitTest {
         assertNotNull(intent);
         assertEquals("Uri data is incorrect.", mUrlParams.getUrl(), intent.getData().toString());
         List<String> extraUrls =
-                IntentUtils.safeGetSerializableExtra(intent, IntentHandler.EXTRA_ADDITIONAL_URLS);
+                IntentUtils.safeGetSerializableExtra(
+                        intent, BrowserIntentUtils.EXTRA_ADDITIONAL_URLS);
         assertNotNull("Additional URLs extra should not be null", extraUrls);
         assertEquals(2, extraUrls.size());
         assertFalse(
                 "Tab group extra should be false",
                 IntentUtils.safeGetBooleanExtra(
-                        intent, IntentHandler.EXTRA_OPEN_ADDITIONAL_URLS_IN_TAB_GROUP, false));
+                        intent, BrowserIntentUtils.EXTRA_OPEN_ADDITIONAL_URLS_IN_TAB_GROUP, false));
     }
 
     @Test
@@ -1270,11 +1276,11 @@ public class MultiInstanceOrchestratorImplUnitTest {
         assertTrue(
                 "Incognito extra should be true",
                 IntentUtils.safeGetBooleanExtra(
-                        intent, IntentHandler.EXTRA_OPEN_NEW_INCOGNITO_TAB, false));
+                        intent, BrowserIntentUtils.EXTRA_OPEN_NEW_INCOGNITO_TAB, false));
         assertFalse(
                 "Tab group extra should be false",
                 IntentUtils.safeGetBooleanExtra(
-                        intent, IntentHandler.EXTRA_OPEN_ADDITIONAL_URLS_IN_TAB_GROUP, false));
+                        intent, BrowserIntentUtils.EXTRA_OPEN_ADDITIONAL_URLS_IN_TAB_GROUP, false));
     }
 
     @Test
@@ -1307,7 +1313,7 @@ public class MultiInstanceOrchestratorImplUnitTest {
         assertEquals(
                 "Window id intent extra is not set.",
                 DEST_WINDOW_ID,
-                startedIntent.getIntExtra(IntentHandler.EXTRA_WINDOW_ID, INVALID_WINDOW_ID));
+                startedIntent.getIntExtra(BrowserIntentUtils.EXTRA_WINDOW_ID, INVALID_WINDOW_ID));
     }
 
     @Test
@@ -1842,7 +1848,7 @@ public class MultiInstanceOrchestratorImplUnitTest {
         assertEquals(
                 "Target window profile type is incorrect.",
                 isIncognitoWindow,
-                intent.getBooleanExtra(IntentHandler.EXTRA_OPEN_NEW_INCOGNITO_WINDOW, false));
+                intent.getBooleanExtra(BrowserIntentUtils.EXTRA_OPEN_NEW_INCOGNITO_WINDOW, false));
         assertTrue(
                 "FLAG_ACTIVITY_NEW_TASK is not set.",
                 (intent.getFlags() & Intent.FLAG_ACTIVITY_NEW_TASK) != 0);

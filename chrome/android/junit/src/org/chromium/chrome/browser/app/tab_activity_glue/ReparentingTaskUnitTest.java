@@ -51,6 +51,7 @@ import org.chromium.chrome.browser.app.tabwindow.TabWindowManagerSingleton;
 import org.chromium.chrome.browser.compositor.CompositorViewHolder;
 import org.chromium.chrome.browser.customtabs.PopupCreatorFactory;
 import org.chromium.chrome.browser.document.ChromeLauncherActivity;
+import org.chromium.chrome.browser.intents.BrowserIntentUtils;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.tab.TabDelegateFactory;
@@ -198,11 +199,11 @@ public class ReparentingTaskUnitTest {
         assertTrue(
                 "#begin(...) should set the EXTRA_OPEN_NEW_INCOGNITO_TAB extra of the Intent if"
                         + " the Tab is incognito",
-                sentIntent.hasExtra(IntentHandler.EXTRA_OPEN_NEW_INCOGNITO_TAB));
+                sentIntent.hasExtra(BrowserIntentUtils.EXTRA_OPEN_NEW_INCOGNITO_TAB));
         assertTrue(
                 "#begin(...) should set the EXTRA_OPEN_NEW_INCOGNITO_TAB extra of the Intent if"
                         + " the Tab is incognito",
-                sentIntent.getBooleanExtra(IntentHandler.EXTRA_OPEN_NEW_INCOGNITO_TAB, false));
+                sentIntent.getBooleanExtra(BrowserIntentUtils.EXTRA_OPEN_NEW_INCOGNITO_TAB, false));
     }
 
     @Test
@@ -225,7 +226,7 @@ public class ReparentingTaskUnitTest {
         assertFalse(
                 "#begin(...) should not set EXTRA_OPEN_NEW_INCOGNITO_TAB extra for"
                         + " non-incognito-branded OTR Tab",
-                sentIntent.hasExtra(IntentHandler.EXTRA_OPEN_NEW_INCOGNITO_TAB));
+                sentIntent.hasExtra(BrowserIntentUtils.EXTRA_OPEN_NEW_INCOGNITO_TAB));
     }
 
     @Test
@@ -244,7 +245,8 @@ public class ReparentingTaskUnitTest {
         verify(mContext).startActivity(captor.capture(), any());
         Intent sentIntent = captor.getValue();
 
-        assertTrue(sentIntent.getBooleanExtra(IntentHandler.EXTRA_OPEN_NEW_INCOGNITO_TAB, false));
+        assertTrue(
+                sentIntent.getBooleanExtra(BrowserIntentUtils.EXTRA_OPEN_NEW_INCOGNITO_TAB, false));
     }
 
     @Test

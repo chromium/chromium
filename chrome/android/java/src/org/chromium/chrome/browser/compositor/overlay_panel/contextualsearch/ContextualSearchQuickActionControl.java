@@ -25,9 +25,9 @@ import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.R;
 import org.chromium.chrome.browser.ChromeTabbedActivity;
 import org.chromium.chrome.browser.ChromeTabbedActivity2;
-import org.chromium.chrome.browser.IntentHandler;
 import org.chromium.chrome.browser.contextualsearch.ContextualSearchUma;
 import org.chromium.chrome.browser.contextualsearch.QuickActionCategory;
+import org.chromium.chrome.browser.intents.BrowserIntentUtils;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.theme.ThemeUtils;
 import org.chromium.content_public.browser.LoadUrlParams;
@@ -188,7 +188,7 @@ public class ContextualSearchQuickActionControl extends ViewResourceInflater {
 
         if (context instanceof ChromeTabbedActivity2) {
             // Set the window ID so the new tab opens in the correct window.
-            mIntent.putExtra(IntentHandler.EXTRA_WINDOW_ID, 2);
+            mIntent.putExtra(BrowserIntentUtils.EXTRA_WINDOW_ID, 2);
         }
 
         IntentUtils.safeStartActivity(mContext, mIntent);

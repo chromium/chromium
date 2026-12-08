@@ -57,6 +57,7 @@ import org.chromium.chrome.browser.IntentHandler;
 import org.chromium.chrome.browser.app.tabwindow.TabWindowManagerSingleton;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.incognito.IncognitoUtils;
+import org.chromium.chrome.browser.intents.BrowserIntentUtils;
 import org.chromium.chrome.browser.multiwindow.MultiInstanceManager.CloseWindowAppSource;
 import org.chromium.chrome.browser.multiwindow.MultiInstanceManager.NewWindowAppSource;
 import org.chromium.chrome.browser.multiwindow.MultiInstanceManager.PersistedInstanceType;
@@ -473,9 +474,9 @@ public class MultiWindowUtils implements ActivityStateListener {
         intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         intent.addFlags(Intent.FLAG_ACTIVITY_MULTIPLE_TASK);
         if (windowId != INVALID_WINDOW_ID) {
-            intent.putExtra(IntentHandler.EXTRA_WINDOW_ID, windowId);
+            intent.putExtra(BrowserIntentUtils.EXTRA_WINDOW_ID, windowId);
         }
-        if (preferNew) intent.putExtra(IntentHandler.EXTRA_PREFER_NEW, true);
+        if (preferNew) intent.putExtra(BrowserIntentUtils.EXTRA_PREFER_NEW, true);
         if (openAdjacently) intent.addFlags(Intent.FLAG_ACTIVITY_LAUNCH_ADJACENT);
         intent.putExtra(Browser.EXTRA_APPLICATION_ID, context.getPackageName());
         intent.putExtra(Browser.EXTRA_CREATE_NEW_TAB, true);
@@ -502,7 +503,7 @@ public class MultiWindowUtils implements ActivityStateListener {
                             /* preferNew= */ true,
                             openAdjacently,
                             source);
-            intent.putExtra(IntentHandler.EXTRA_OPEN_NEW_INCOGNITO_WINDOW, isIncognito);
+            intent.putExtra(BrowserIntentUtils.EXTRA_OPEN_NEW_INCOGNITO_WINDOW, isIncognito);
             return intent;
         }
 
@@ -547,7 +548,8 @@ public class MultiWindowUtils implements ActivityStateListener {
                             && (flags & Intent.FLAG_ACTIVITY_MULTIPLE_TASK) != 0
                             && (flags & Intent.FLAG_ACTIVITY_NEW_TASK) != 0;
         }
-        return IntentUtils.safeGetBooleanExtra(intent, IntentHandler.EXTRA_PREFER_NEW, preferNew);
+        return IntentUtils.safeGetBooleanExtra(
+                intent, BrowserIntentUtils.EXTRA_PREFER_NEW, preferNew);
     }
 
     /**
@@ -663,7 +665,7 @@ public class MultiWindowUtils implements ActivityStateListener {
         // Contrary to the documentation taskInfo.baseActivity for the .LauncherMain
         // activity alias is the alias itself, and not the implementation. Filed b/66729258;
         // for now translate the alias manually.
-        if (TextUtils.equals(baseActivity, ChromeTabbedActivity.MAIN_LAUNCHER_ACTIVITY_NAME)) {
+        if (TextUtils.equals(baseActivity, BrowserIntentUtils.MAIN_LAUNCHER_ACTIVITY_NAME)) {
             baseActivity = ChromeTabbedActivity.class.getName();
         }
         return baseActivity;
@@ -922,8 +924,10 @@ public class MultiWindowUtils implements ActivityStateListener {
         }
 
         // 2. If the intent has a window id set, use that.
-        if (intent != null && IntentUtils.safeHasExtra(intent, IntentHandler.EXTRA_WINDOW_ID)) {
-            int windowId = IntentUtils.safeGetIntExtra(intent, IntentHandler.EXTRA_WINDOW_ID, 0);
+        if (intent != null
+                && IntentUtils.safeHasExtra(intent, BrowserIntentUtils.EXTRA_WINDOW_ID)) {
+            int windowId =
+                    IntentUtils.safeGetIntExtra(intent, BrowserIntentUtils.EXTRA_WINDOW_ID, 0);
             if (windowId == 1) return ChromeTabbedActivity.class;
             if (windowId == 2) return ChromeTabbedActivity2.class;
         }
@@ -1494,7 +1498,7 @@ public class MultiWindowUtils implements ActivityStateListener {
         intent.putExtra(Browser.EXTRA_APPLICATION_ID, context.getPackageName());
         intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         intent.addFlags(Intent.FLAG_ACTIVITY_MULTIPLE_TASK);
-        intent.putExtra(IntentHandler.EXTRA_WINDOW_ID, windowId);
+        intent.putExtra(BrowserIntentUtils.EXTRA_WINDOW_ID, windowId);
         IntentUtils.safeStartActivity(context, intent);
     }
 

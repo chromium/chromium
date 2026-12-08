@@ -71,6 +71,7 @@ import org.chromium.chrome.browser.document.ChromeLauncherActivity;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.flags.ChromeSwitches;
 import org.chromium.chrome.browser.incognito.IncognitoWindowNightModeStateProvider;
+import org.chromium.chrome.browser.intents.BrowserIntentUtils;
 import org.chromium.chrome.browser.multiwindow.MultiInstanceManager.PersistedInstanceType;
 import org.chromium.chrome.browser.multiwindow.MultiInstanceOrchestratorFactory;
 import org.chromium.chrome.browser.multiwindow.MultiWindowUtils;
@@ -258,14 +259,15 @@ public class ChromeTabbedActivityTest {
         viewIntent.putExtra(
                 Browser.EXTRA_APPLICATION_ID, mActivity.getApplicationContext().getPackageName());
         viewIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-        viewIntent.putExtra(IntentHandler.EXTRA_PAGE_TRANSITION_TYPE, PageTransition.AUTO_BOOKMARK);
+        viewIntent.putExtra(
+                BrowserIntentUtils.EXTRA_PAGE_TRANSITION_TYPE, PageTransition.AUTO_BOOKMARK);
         viewIntent.putExtra(Browser.EXTRA_CREATE_NEW_TAB, true);
         viewIntent.setClass(mActivity, ChromeLauncherActivity.class);
         ArrayList<String> extraUrls =
                 Lists.newArrayList(
                         mActivityTestRule.getTestServer().getURL("/second"),
                         mActivityTestRule.getTestServer().getURL("/third"));
-        viewIntent.putExtra(IntentHandler.EXTRA_ADDITIONAL_URLS, extraUrls);
+        viewIntent.putExtra(BrowserIntentUtils.EXTRA_ADDITIONAL_URLS, extraUrls);
         IntentUtils.addTrustedIntentExtras(viewIntent);
 
         mActivity.getApplicationContext().startActivity(viewIntent);
@@ -290,7 +292,7 @@ public class ChromeTabbedActivityTest {
                                         TabClosureParams.closeAllTabs().build(),
                                         /* allowDialog= */ false));
 
-        viewIntent.putExtra(IntentHandler.EXTRA_OPEN_ADDITIONAL_URLS_IN_TAB_GROUP, true);
+        viewIntent.putExtra(BrowserIntentUtils.EXTRA_OPEN_ADDITIONAL_URLS_IN_TAB_GROUP, true);
         mActivity.getApplicationContext().startActivity(viewIntent);
     }
 
@@ -314,15 +316,15 @@ public class ChromeTabbedActivityTest {
         intent.setClass(mActivity, ChromeTabbedActivity.class);
         IntentHandler.setTabLaunchType(intent, TabLaunchType.FROM_BOOKMARK_BAR_BACKGROUND);
         if (expectedTitle != null) {
-            intent.putExtra(IntentHandler.EXTRA_TAB_GROUP_TITLE, expectedTitle);
+            intent.putExtra(BrowserIntentUtils.EXTRA_TAB_GROUP_TITLE, expectedTitle);
         }
-        intent.putExtra(IntentHandler.EXTRA_OPEN_ADDITIONAL_URLS_IN_TAB_GROUP, true);
+        intent.putExtra(BrowserIntentUtils.EXTRA_OPEN_ADDITIONAL_URLS_IN_TAB_GROUP, true);
 
         if (!isSingleTab) {
             ArrayList<String> extraUrls =
                     Lists.newArrayList(
                             JUnitTestGURLs.URL_2.getSpec(), JUnitTestGURLs.URL_3.getSpec());
-            intent.putExtra(IntentHandler.EXTRA_ADDITIONAL_URLS, extraUrls);
+            intent.putExtra(BrowserIntentUtils.EXTRA_ADDITIONAL_URLS, extraUrls);
         }
         IntentUtils.setForceIsTrustedIntentForTesting(true);
 
@@ -1104,7 +1106,7 @@ public class ChromeTabbedActivityTest {
         intent.setClass(mActivity, ChromeTabbedActivity.class);
         intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         intent.addFlags(Intent.FLAG_ACTIVITY_MULTIPLE_TASK);
-        intent.putExtra(IntentHandler.EXTRA_OPEN_NEW_INCOGNITO_TAB, true);
+        intent.putExtra(BrowserIntentUtils.EXTRA_OPEN_NEW_INCOGNITO_TAB, true);
         IntentUtils.addTrustedIntentExtras(intent);
 
         final ChromeTabbedActivity incognitoWindowActivity =

@@ -41,6 +41,7 @@ import org.chromium.base.test.util.Features;
 import org.chromium.chrome.browser.IntentHandler;
 import org.chromium.chrome.browser.app.tabwindow.TabWindowManagerSingleton;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
+import org.chromium.chrome.browser.intents.BrowserIntentUtils;
 import org.chromium.chrome.browser.multiwindow.MultiWindowTestUtils;
 import org.chromium.chrome.browser.price_tracking.PriceTrackingFeatures;
 import org.chromium.chrome.browser.profiles.Profile;
@@ -160,7 +161,7 @@ public class ChromeDragAndDropBrowserDelegateUnitTest {
                 intent.getCategories().contains(Intent.CATEGORY_BROWSABLE));
         assertTrue(
                 "preferNew extra should be true.",
-                intent.getBooleanExtra(IntentHandler.EXTRA_PREFER_NEW, false));
+                intent.getBooleanExtra(BrowserIntentUtils.EXTRA_PREFER_NEW, false));
         assertEquals(
                 "The intent should contain Uri data.",
                 Uri.parse(JUnitTestGURLs.EXAMPLE_URL.getSpec()),

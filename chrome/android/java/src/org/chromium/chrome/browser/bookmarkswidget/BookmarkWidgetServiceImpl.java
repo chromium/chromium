@@ -41,7 +41,6 @@ import org.chromium.build.annotations.Initializer;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.R;
-import org.chromium.chrome.browser.IntentHandler;
 import org.chromium.chrome.browser.base.SplitCompatRemoteViewsService;
 import org.chromium.chrome.browser.bookmarks.BookmarkListEntry;
 import org.chromium.chrome.browser.bookmarks.BookmarkModel;
@@ -50,6 +49,7 @@ import org.chromium.chrome.browser.bookmarks.BookmarkNodeMaskBit;
 import org.chromium.chrome.browser.bookmarks.BookmarkUiPrefs;
 import org.chromium.chrome.browser.bookmarks.ImprovedBookmarkQueryHandler;
 import org.chromium.chrome.browser.init.ChromeBrowserInitializer;
+import org.chromium.chrome.browser.intents.BrowserIntentUtils;
 import org.chromium.chrome.browser.night_mode.SystemNightModeMonitor;
 import org.chromium.chrome.browser.preferences.ChromeSharedPreferences;
 import org.chromium.chrome.browser.profiles.ProfileManager;
@@ -571,7 +571,8 @@ public class BookmarkWidgetServiceImpl extends SplitCompatRemoteViewsService.Imp
 
                 fillIn = new Intent(Intent.ACTION_VIEW);
                 fillIn.putExtra(
-                        IntentHandler.EXTRA_PAGE_TRANSITION_BOOKMARK_ID, item.getId().toString());
+                        BrowserIntentUtils.EXTRA_PAGE_TRANSITION_BOOKMARK_ID,
+                        item.getId().toString());
                 if (!item.getUrl().isEmpty()) {
                     fillIn.addCategory(Intent.CATEGORY_BROWSABLE)
                             .setData(Uri.parse(item.getUrl().getSpec()));

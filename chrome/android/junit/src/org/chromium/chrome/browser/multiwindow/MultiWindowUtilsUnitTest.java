@@ -69,10 +69,10 @@ import org.chromium.base.test.util.Features.DisableFeatures;
 import org.chromium.base.test.util.Features.EnableFeatures;
 import org.chromium.base.test.util.HistogramWatcher;
 import org.chromium.chrome.browser.ChromeTabbedActivity;
-import org.chromium.chrome.browser.IntentHandler;
 import org.chromium.chrome.browser.app.tabwindow.TabWindowManagerSingleton;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.incognito.IncognitoUtils;
+import org.chromium.chrome.browser.intents.BrowserIntentUtils;
 import org.chromium.chrome.browser.multiwindow.MultiInstanceManager.NewWindowAppSource;
 import org.chromium.chrome.browser.multiwindow.MultiInstanceManager.PersistedInstanceType;
 import org.chromium.chrome.browser.multiwindow.MultiWindowUtils.PersistentStateIdVerification;
@@ -237,7 +237,8 @@ public class MultiWindowUtilsUnitTest {
         assertNotNull(intent);
         assertTrue(
                 intent.getBooleanExtra(
-                        IntentHandler.EXTRA_OPEN_NEW_INCOGNITO_WINDOW, /* defaultValue= */ false));
+                        BrowserIntentUtils.EXTRA_OPEN_NEW_INCOGNITO_WINDOW,
+                        /* defaultValue= */ false));
     }
 
     @Test
@@ -252,7 +253,8 @@ public class MultiWindowUtilsUnitTest {
         assertNotNull(intent);
         assertFalse(
                 intent.getBooleanExtra(
-                        IntentHandler.EXTRA_OPEN_NEW_INCOGNITO_WINDOW, /* defaultValue= */ true));
+                        BrowserIntentUtils.EXTRA_OPEN_NEW_INCOGNITO_WINDOW,
+                        /* defaultValue= */ true));
     }
 
     @Test
@@ -333,13 +335,13 @@ public class MultiWindowUtilsUnitTest {
     public void testGetExtraPreferNewFromIntent_IntentExtraValue() {
         // EXTRA_PREFER_NEW is present and true.
         Intent intent = new Intent();
-        intent.putExtra(IntentHandler.EXTRA_PREFER_NEW, true);
+        intent.putExtra(BrowserIntentUtils.EXTRA_PREFER_NEW, true);
         assertTrue(
                 "Should be true when EXTRA_PREFER_NEW is true.",
                 MultiWindowUtils.getExtraPreferNewFromIntent(intent));
 
         // EXTRA_PREFER_NEW is present and false.
-        intent.putExtra(IntentHandler.EXTRA_PREFER_NEW, false);
+        intent.putExtra(BrowserIntentUtils.EXTRA_PREFER_NEW, false);
         assertFalse(
                 "Should be false when EXTRA_PREFER_NEW is false.",
                 MultiWindowUtils.getExtraPreferNewFromIntent(intent));
@@ -908,7 +910,7 @@ public class MultiWindowUtilsUnitTest {
         assertEquals(intent, Shadows.shadowOf(activity).getNextStartedActivity());
         assertEquals(
                 INSTANCE_ID_0,
-                intent.getIntExtra(IntentHandler.EXTRA_WINDOW_ID, INVALID_WINDOW_ID));
+                intent.getIntExtra(BrowserIntentUtils.EXTRA_WINDOW_ID, INVALID_WINDOW_ID));
     }
 
     @Test

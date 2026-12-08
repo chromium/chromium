@@ -90,6 +90,7 @@ import org.chromium.chrome.browser.app.tabmodel.TabModelOrchestrator;
 import org.chromium.chrome.browser.app.tabwindow.TabWindowManagerSingleton;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.incognito.IncognitoUtils;
+import org.chromium.chrome.browser.intents.BrowserIntentUtils;
 import org.chromium.chrome.browser.lifecycle.ActivityLifecycleDispatcher;
 import org.chromium.chrome.browser.multiwindow.MultiInstanceDataProto.InstanceData;
 import org.chromium.chrome.browser.multiwindow.MultiInstanceDataProto.MultiInstanceData;
@@ -2549,7 +2550,8 @@ public class MultiInstanceManagerApi31UnitTest {
         assertNull(started.options);
         Intent intent = started.intent;
         assertNotNull(intent.getComponent());
-        assertFalse(intent.getBooleanExtra(IntentHandler.EXTRA_OPEN_NEW_INCOGNITO_WINDOW, true));
+        assertFalse(
+                intent.getBooleanExtra(BrowserIntentUtils.EXTRA_OPEN_NEW_INCOGNITO_WINDOW, true));
         assertEquals(
                 "New window source extra is incorrect.",
                 NewWindowAppSource.WINDOW_MANAGER,
@@ -2576,7 +2578,8 @@ public class MultiInstanceManagerApi31UnitTest {
         assertNull(started.options);
         Intent intent = started.intent;
         assertNotNull(intent.getComponent());
-        assertTrue(intent.getBooleanExtra(IntentHandler.EXTRA_OPEN_NEW_INCOGNITO_WINDOW, false));
+        assertTrue(
+                intent.getBooleanExtra(BrowserIntentUtils.EXTRA_OPEN_NEW_INCOGNITO_WINDOW, false));
         assertEquals(
                 "New window source extra is incorrect.",
                 NewWindowAppSource.WINDOW_MANAGER,
@@ -2603,7 +2606,8 @@ public class MultiInstanceManagerApi31UnitTest {
         assertNull(started.options);
         Intent intent = started.intent;
         assertNotNull(intent.getComponent());
-        assertFalse(intent.getBooleanExtra(IntentHandler.EXTRA_OPEN_NEW_INCOGNITO_WINDOW, true));
+        assertFalse(
+                intent.getBooleanExtra(BrowserIntentUtils.EXTRA_OPEN_NEW_INCOGNITO_WINDOW, true));
         assertEquals(
                 "New window source extra is incorrect.",
                 NewWindowAppSource.WINDOW_MANAGER,

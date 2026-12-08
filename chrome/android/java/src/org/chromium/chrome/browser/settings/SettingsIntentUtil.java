@@ -18,10 +18,10 @@ import org.chromium.base.IntentUtils;
 import org.chromium.base.ResettersForTesting;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
-import org.chromium.chrome.browser.IntentHandler;
 import org.chromium.chrome.browser.app.tabwindow.TabWindowManagerSingleton;
 import org.chromium.chrome.browser.document.ChromeLauncherActivity;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
+import org.chromium.chrome.browser.intents.BrowserIntentUtils;
 import org.chromium.chrome.browser.tabwindow.TabWindowManager;
 import org.chromium.chrome.browser.tabwindow.WindowId;
 import org.chromium.components.browser_ui.settings.EmbeddableSettingsPage;
@@ -177,11 +177,11 @@ public class SettingsIntentUtil {
                     activity instanceof SettingsActivity
                             ? IntentUtils.safeGetIntExtra(
                                     activity.getIntent(),
-                                    IntentHandler.EXTRA_WINDOW_ID,
+                                    BrowserIntentUtils.EXTRA_WINDOW_ID,
                                     TabWindowManager.INVALID_WINDOW_ID)
                             : TabWindowManagerSingleton.getInstance().getIdForWindow(activity);
             if (windowId != TabWindowManager.INVALID_WINDOW_ID) {
-                intent.putExtra(IntentHandler.EXTRA_WINDOW_ID, windowId);
+                intent.putExtra(BrowserIntentUtils.EXTRA_WINDOW_ID, windowId);
             }
         }
         if (fragmentName != null) {

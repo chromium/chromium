@@ -33,8 +33,8 @@ import org.chromium.base.test.util.MaxAndroidSdkLevel;
 import org.chromium.chrome.R;
 import org.chromium.chrome.browser.ChromeTabbedActivity;
 import org.chromium.chrome.browser.ChromeTabbedActivity2;
-import org.chromium.chrome.browser.IntentHandler;
 import org.chromium.chrome.browser.flags.ChromeSwitches;
+import org.chromium.chrome.browser.intents.BrowserIntentUtils;
 import org.chromium.chrome.test.ChromeJUnit4ClassRunner;
 import org.chromium.chrome.test.transit.ChromeTransitTestRules;
 import org.chromium.chrome.test.transit.FreshCtaTransitTestRule;
@@ -85,7 +85,7 @@ public class MultiWindowUtilsTest {
         createSecondChromeTabbedActivity(activity1);
 
         Intent intent = activity1.getIntent();
-        intent.putExtra(IntentHandler.EXTRA_WINDOW_ID, 2);
+        intent.putExtra(BrowserIntentUtils.EXTRA_WINDOW_ID, 2);
 
         Assert.assertEquals(
                 "ChromeTabbedActivity2 should be used when EXTRA_WINDOW_ID is set to 2.",
