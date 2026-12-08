@@ -265,6 +265,15 @@ class PageHandler : public DevToolsDomainHandler,
       std::optional<bool> optimize_for_speed,
       std::unique_ptr<CaptureScreenshotCallback> callback,
       const gfx::Size& full_page_size);
+  void CaptureScreenshotImpl(
+      std::optional<std::string> format,
+      std::optional<int> quality,
+      std::unique_ptr<Page::Viewport> clip,
+      std::optional<bool> from_surface,
+      std::optional<bool> capture_beyond_viewport,
+      std::optional<bool> optimize_for_speed,
+      std::unique_ptr<CaptureScreenshotCallback> callback,
+      bool is_full_page);
   bool EnoughScreencastFramesInFlight();
   void NotifyScreencastVisibility(bool visible);
   void OnFrameFromVideoConsumer(scoped_refptr<media::VideoFrame> frame);

@@ -1,5 +1,5 @@
 This is a wdspec test.
 [FAIL] test_capture_huge_document_origin
-  webdriver.bidi.error.UnknownErrorException: unknown error (Unable to capture screenshot)
+  webdriver.bidi.error.UnknownErrorException: unknown error (Screenshot clip dimensions are too large)
 Harness: the test ran to completion.
 

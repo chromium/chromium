@@ -1,0 +1,52 @@
+Tests that Page.captureScreenshot rejects invalid clip and oversized dimensions.
+Clip case: zero width
+{
+    code : -32000
+    message : Cannot take screenshot with 0 width.
+}
+Clip case: zero height
+{
+    code : -32000
+    message : Cannot take screenshot with 0 height.
+}
+Clip case: negative width
+{
+    code : -32602
+    message : Clip width, height, and scale must be positive
+}
+Clip case: non-positive scale
+{
+    code : -32602
+    message : Clip width, height, and scale must be positive
+}
+Clip case: oversized scaled clip
+{
+    code : -32602
+    message : Screenshot clip dimensions are too large
+}
+Clip case: float-overflow x
+{
+    code : -32602
+    message : Clip parameters must be finite
+}
+Clip case: float-overflow y
+{
+    code : -32602
+    message : Clip parameters must be finite
+}
+Clip case: float-overflow scale
+{
+    code : -32602
+    message : Clip parameters must be finite
+}
+Tiny emulation scale overflow:
+{
+    code : -32000
+    message : Page is too large.
+}
+HiDPI full-page screenshot exceeding max pixel area:
+{
+    code : -32000
+    message : Page is too large.
+}
+

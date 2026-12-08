@@ -1,0 +1,22 @@
+Tests Page.startScreenRecording clamps downscaled odd dimensions to at least 2x2.
+wide viewport downscaled to maxWidth=2
+{
+    id : <number>
+    result : {
+        stream : <string 0>
+    }
+    sessionId : <string>
+}
+stream handle successfully created
+stream data is mp4
+tall viewport downscaled to maxHeight=2
+{
+    id : <number>
+    result : {
+        stream : <string 1>
+    }
+    sessionId : <string>
+}
+stream handle successfully created
+stream data is mp4
+
