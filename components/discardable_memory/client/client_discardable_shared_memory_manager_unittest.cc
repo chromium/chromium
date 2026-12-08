@@ -52,11 +52,12 @@ class TestClientDiscardableSharedMemoryManager
             base::MakeRefCounted<TestSingleThreadTaskRunner>()) {}
 
   std::unique_ptr<base::DiscardableSharedMemory>
-  AllocateLockedDiscardableSharedMemory(size_t size, int32_t id) override {
+  AllocateLockedDiscardableSharedMemory(base::ByteSize size,
+                                        int32_t id) override {
     // Like the real IPC, only sizes that fit in a uint32_t can be requested.
-    EXPECT_TRUE(base::IsValueInRangeForNumericType<uint32_t>(size));
+    EXPECT_TRUE(base::IsValueInRangeForNumericType<uint32_t>(size.InBytes()));
     auto shared_memory = std::make_unique<base::DiscardableSharedMemory>();
-    if (!shared_memory->CreateAndMap(base::ByteSize(size))) {
+    if (!shared_memory->CreateAndMap(size)) {
       return nullptr;
     }
     return shared_memory;
@@ -64,7 +65,7 @@ class TestClientDiscardableSharedMemoryManager
 
   void DeletedDiscardableSharedMemory(int32_t id) override {}
 
-  size_t GetFreelistSize() const {
+  base::ByteSize GetFreelistSize() const {
     base::AutoLock lock(lock_);
     return heap_->GetFreelistSize();
   }
@@ -103,7 +104,7 @@ TEST_F(ClientDiscardableSharedMemoryManagerTest, Simple) {
       base::MakeRefCounted<TestClientDiscardableSharedMemoryManager>();
   // Initially, we should have no memory allocated
   ASSERT_EQ(client->GetAllocatedSize(), base::ByteSize(0));
-  ASSERT_EQ(client->GetFreelistSize(), 0u);
+  ASSERT_EQ(client->GetFreelistSize(), base::ByteSize());
 
   auto mem = client->AllocateLockedDiscardableMemory(page_size_);
 
@@ -135,7 +136,7 @@ TEST_F(ClientDiscardableSharedMemoryManagerTest, MultipleOneByOne) {
   auto client =
       base::MakeRefCounted<TestClientDiscardableSharedMemoryManager>();
   ASSERT_EQ(client->GetAllocatedSize(), base::ByteSize(0));
-  ASSERT_EQ(client->GetFreelistSize(), 0u);
+  ASSERT_EQ(client->GetFreelistSize(), base::ByteSize());
 
   auto mem1 = client->AllocateLockedDiscardableMemory(page_size_ * 22 / 10);
   auto mem2 = client->AllocateLockedDiscardableMemory(page_size_ * 11 / 10);
@@ -187,7 +188,7 @@ TEST_F(ClientDiscardableSharedMemoryManagerTest, MultipleAtOnce) {
   auto client =
       base::MakeRefCounted<TestClientDiscardableSharedMemoryManager>();
   ASSERT_EQ(client->GetAllocatedSize(), base::ByteSize(0));
-  ASSERT_EQ(client->GetFreelistSize(), 0u);
+  ASSERT_EQ(client->GetFreelistSize(), base::ByteSize());
 
   auto mem1 = client->AllocateLockedDiscardableMemory(page_size_ * 22 / 10);
   auto mem2 = client->AllocateLockedDiscardableMemory(page_size_ * 11 / 10);
@@ -216,41 +217,38 @@ TEST_F(ClientDiscardableSharedMemoryManagerTest, Release) {
   auto client =
       base::MakeRefCounted<TestClientDiscardableSharedMemoryManager>();
   ASSERT_EQ(client->GetAllocatedSize(), base::ByteSize(0));
-  ASSERT_EQ(client->GetFreelistSize(), 0u);
+  ASSERT_EQ(client->GetFreelistSize(), base::ByteSize());
 
   auto mem1 = client->AllocateLockedDiscardableMemory(page_size_ * 3);
   auto mem2 = client->AllocateLockedDiscardableMemory(page_size_ * 2);
 
-  size_t freelist_size = client->GetFreelistSize();
+  const base::ByteSize freelist_size = client->GetFreelistSize();
   EXPECT_EQ(client->GetAllocatedSize(), 5 * page_size_);
 
   mem1 = nullptr;
 
   // Less memory is now allocated, but freelists are grown.
   EXPECT_EQ(client->GetAllocatedSize(), page_size_ * 2);
-  EXPECT_EQ(client->GetFreelistSize(),
-            freelist_size + page_size_.InBytes() * 3);
+  EXPECT_EQ(client->GetFreelistSize(), freelist_size + page_size_ * 3);
 
   client->BackgroundPurge();
 
   // Purging doesn't remove any memory since none is unlocked, also doesn't
   // remove freelists since we still have some.
   EXPECT_EQ(client->GetAllocatedSize(), page_size_ * 2);
-  EXPECT_EQ(client->GetFreelistSize(),
-            freelist_size + page_size_.InBytes() * 3);
+  EXPECT_EQ(client->GetFreelistSize(), freelist_size + page_size_ * 3);
 
   mem2 = nullptr;
 
   // No memory is allocated, but freelists are grown.
   EXPECT_EQ(client->GetAllocatedSize(), base::ByteSize(0));
-  EXPECT_EQ(client->GetFreelistSize(),
-            freelist_size + page_size_.InBytes() * 5);
+  EXPECT_EQ(client->GetFreelistSize(), freelist_size + page_size_ * 5);
 
   client->BackgroundPurge();
 
   // Purging now shrinks freelists as well.
   EXPECT_EQ(client->GetAllocatedSize(), base::ByteSize(0));
-  EXPECT_EQ(client->GetFreelistSize(), 0u);
+  EXPECT_EQ(client->GetFreelistSize(), base::ByteSize());
 }
 
 // Similar to previous test, but makes sure that freelist still shrinks when
@@ -259,41 +257,38 @@ TEST_F(ClientDiscardableSharedMemoryManagerTest, ReleaseUnlocked) {
   auto client =
       base::MakeRefCounted<TestClientDiscardableSharedMemoryManager>();
   ASSERT_EQ(client->GetAllocatedSize(), base::ByteSize(0));
-  ASSERT_EQ(client->GetFreelistSize(), 0u);
+  ASSERT_EQ(client->GetFreelistSize(), base::ByteSize());
 
   auto mem1 = client->AllocateLockedDiscardableMemory(page_size_ * 3);
   auto mem2 = client->AllocateLockedDiscardableMemory(page_size_ * 2);
 
-  size_t freelist_size = client->GetFreelistSize();
+  const base::ByteSize freelist_size = client->GetFreelistSize();
   EXPECT_EQ(client->GetAllocatedSize(), 5 * page_size_);
 
   mem1 = nullptr;
 
   // Less memory is now allocated, but freelists are grown.
   EXPECT_EQ(client->GetAllocatedSize(), page_size_ * 2);
-  EXPECT_EQ(client->GetFreelistSize(),
-            freelist_size + page_size_.InBytes() * 3);
+  EXPECT_EQ(client->GetFreelistSize(), freelist_size + page_size_ * 3);
 
   client->BackgroundPurge();
 
   // Purging doesn't remove any memory since none is unlocked, also doesn't
   // remove freelists since we still have some.
   EXPECT_EQ(client->GetAllocatedSize(), page_size_ * 2);
-  EXPECT_EQ(client->GetFreelistSize(),
-            freelist_size + page_size_.InBytes() * 3);
+  EXPECT_EQ(client->GetFreelistSize(), freelist_size + page_size_ * 3);
 
   mem2->Unlock();
 
   // No change in memory usage, since memory was only unlocked not released.
   EXPECT_EQ(client->GetAllocatedSize(), page_size_ * 2);
-  EXPECT_EQ(client->GetFreelistSize(),
-            freelist_size + page_size_.InBytes() * 3);
+  EXPECT_EQ(client->GetFreelistSize(), freelist_size + page_size_ * 3);
 
   client->BackgroundPurge();
 
   // Purging now shrinks freelists as well.
   EXPECT_EQ(client->GetAllocatedSize(), base::ByteSize(0));
-  EXPECT_EQ(client->GetFreelistSize(), 0u);
+  EXPECT_EQ(client->GetFreelistSize(), base::ByteSize());
 }
 
 // This tests that memory is actually removed by the periodic purging. We mock a
@@ -303,7 +298,7 @@ TEST_F(ClientDiscardableSharedMemoryManagerTest, ScheduledReleaseUnlocked) {
   auto client =
       base::MakeRefCounted<TestClientDiscardableSharedMemoryManager>();
   ASSERT_EQ(client->GetAllocatedSize(), base::ByteSize(0));
-  ASSERT_EQ(client->GetFreelistSize(), 0u);
+  ASSERT_EQ(client->GetFreelistSize(), base::ByteSize());
 
   auto mem1 = client->AllocateLockedDiscardableMemory(page_size_ * 3);
 
@@ -327,7 +322,7 @@ TEST_F(ClientDiscardableSharedMemoryManagerTest,
   auto client =
       base::MakeRefCounted<TestClientDiscardableSharedMemoryManager>();
   ASSERT_EQ(client->GetAllocatedSize(), base::ByteSize(0));
-  ASSERT_EQ(client->GetFreelistSize(), 0u);
+  ASSERT_EQ(client->GetFreelistSize(), base::ByteSize());
 
   auto mem1 = client->AllocateLockedDiscardableMemory(page_size_ * 3);
   auto mem2 = client->AllocateLockedDiscardableMemory(page_size_ * 2);
@@ -363,7 +358,7 @@ TEST_F(ClientDiscardableSharedMemoryManagerTest,
       ClientDiscardableSharedMemoryManager::kMinAgeForScheduledPurge * 2);
 
   EXPECT_EQ(client->GetAllocatedSize(), base::ByteSize(0));
-  EXPECT_EQ(client->GetFreelistSize(), 0u);
+  EXPECT_EQ(client->GetFreelistSize(), base::ByteSize());
 }
 
 // Test that a repeating timer for background purging is created when we
@@ -432,7 +427,7 @@ TEST_F(ClientDiscardableSharedMemoryManagerTest, OnReleaseMemory) {
       base::MakeRefCounted<TestClientDiscardableSharedMemoryManager>();
 
   ASSERT_EQ(client->GetAllocatedSize(), base::ByteSize(0));
-  ASSERT_EQ(client->GetFreelistSize(), 0u);
+  ASSERT_EQ(client->GetFreelistSize(), base::ByteSize());
 
   auto mem1 = client->AllocateLockedDiscardableMemory(page_size_ * 3);
   mem1 = nullptr;
@@ -440,8 +435,8 @@ TEST_F(ClientDiscardableSharedMemoryManagerTest, OnReleaseMemory) {
   // Because the manager allocates memory in larger chunks (e.g. 4MB) and carves
   // out pages, the freelist already contains the rest of the chunk. We capture
   // the exact size to assert that Moderate pressure frees absolutely nothing.
-  const size_t expected_freelist_size = client->GetFreelistSize();
-  EXPECT_GT(expected_freelist_size, 0u);
+  const base::ByteSize expected_freelist_size = client->GetFreelistSize();
+  EXPECT_TRUE(expected_freelist_size.is_positive());
 
   // At moderate pressure, memory should NOT be released.
   NotifyUpdateMemoryLimitAndReleaseAndRun(
@@ -451,7 +446,7 @@ TEST_F(ClientDiscardableSharedMemoryManagerTest, OnReleaseMemory) {
   // At critical pressure, memory SHOULD be released.
   NotifyUpdateMemoryLimitAndReleaseAndRun(
       base::MemoryLimit::CriticalPressureThreshold());
-  EXPECT_EQ(client->GetFreelistSize(), 0u);
+  EXPECT_EQ(client->GetFreelistSize(), base::ByteSize());
 }
 
 // Verifies that sizes near ByteSize::Max() do not wrap around when rounded up

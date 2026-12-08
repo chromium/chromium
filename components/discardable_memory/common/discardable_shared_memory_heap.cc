@@ -113,19 +113,18 @@ DiscardableSharedMemoryHeap::~DiscardableSharedMemoryHeap() {
 std::unique_ptr<DiscardableSharedMemoryHeap::Span>
 DiscardableSharedMemoryHeap::Grow(
     std::unique_ptr<base::DiscardableSharedMemory> shared_memory,
-    size_t size,
+    base::ByteSize size,
     int32_t id,
     base::OnceClosure deleted_callback) {
   // Memory must be aligned to block size.
   DCHECK(base::IsAligned(shared_memory->memory().data(), block_size_));
-  DCHECK(base::IsAligned(size, block_size_));
+  DCHECK(base::IsAligned(size.InBytes(), block_size_));
 
   auto* raw_shared_memory = shared_memory.get();
   auto scoped_memory_segment = std::make_unique<ScopedMemorySegment>(
-      this, std::move(shared_memory), base::ByteSize(size), id,
-      std::move(deleted_callback));
+      this, std::move(shared_memory), size, id, std::move(deleted_callback));
   std::unique_ptr<Span> span(
-      new Span(raw_shared_memory, 0u, size / block_size_));
+      new Span(raw_shared_memory, 0u, SizeToBlocks(size)));
   CHECK(spans_.find(SpanBeginKey(*span)) == spans_.end());
   CHECK(spans_.find(SpanEndKey(*span)) == spans_.end());
   RegisterSpan(span.get());
@@ -254,12 +253,12 @@ void DiscardableSharedMemoryHeap::ReleasePurgedMemory() {
       memory_segments_.end());
 }
 
-size_t DiscardableSharedMemoryHeap::GetSize() const {
-  return num_blocks_ * block_size_;
+base::ByteSize DiscardableSharedMemoryHeap::GetSize() const {
+  return BlocksToSize(num_blocks_);
 }
 
-size_t DiscardableSharedMemoryHeap::GetFreelistSize() const {
-  return num_free_blocks_ * block_size_;
+base::ByteSize DiscardableSharedMemoryHeap::GetFreelistSize() const {
+  return BlocksToSize(num_free_blocks_);
 }
 
 std::optional<base::ByteSize> DiscardableSharedMemoryHeap::GetResidentSize()

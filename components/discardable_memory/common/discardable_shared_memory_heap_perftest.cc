@@ -35,13 +35,14 @@ TEST(DiscardableSharedMemoryHeapTest, SearchFreeLists) {
 
   const size_t kBlocks = 4096;
   const size_t kSegments = 16;
-  size_t segment_size = base::GetPageSize() * kBlocks;
+  const base::ByteSize segment_size =
+      base::ByteSize(base::GetPageSize()) * kBlocks;
   int next_discardable_shared_memory_id = 0;
 
   for (size_t i = 0; i < kSegments; ++i) {
     std::unique_ptr<base::DiscardableSharedMemory> memory(
         new base::DiscardableSharedMemory);
-    ASSERT_TRUE(memory->CreateAndMap(base::ByteSize(segment_size)));
+    ASSERT_TRUE(memory->CreateAndMap(segment_size));
     heap.MergeIntoFreeLists(heap.Grow(std::move(memory), segment_size,
                                       next_discardable_shared_memory_id++,
                                       base::BindOnce(NullTask)));

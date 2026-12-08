@@ -73,7 +73,7 @@ class DISCARDABLE_MEMORY_EXPORT ClientDiscardableSharedMemoryManager
   void BackgroundPurge();
 
   void SetBytesAllocatedLimitForTesting(base::ByteSize limit) {
-    bytes_allocated_limit_for_testing_ = static_cast<size_t>(limit.InBytes());
+    bytes_allocated_limit_for_testing_ = limit;
   }
 
   // base::MemoryConsumer:
@@ -158,8 +158,8 @@ class DISCARDABLE_MEMORY_EXPORT ClientDiscardableSharedMemoryManager
 
   // This is only virtual for testing.
   virtual std::unique_ptr<base::DiscardableSharedMemory>
-  AllocateLockedDiscardableSharedMemory(size_t size, int32_t id);
-  void AllocateOnIO(size_t size,
+  AllocateLockedDiscardableSharedMemory(base::ByteSize size, int32_t id);
+  void AllocateOnIO(base::ByteSize size,
                     int32_t id,
                     base::UnsafeSharedMemoryRegion* region,
                     base::ScopedClosureRunner closure_runner);
@@ -169,8 +169,8 @@ class DISCARDABLE_MEMORY_EXPORT ClientDiscardableSharedMemoryManager
 
   // This is only virtual for testing.
   virtual void DeletedDiscardableSharedMemory(int32_t id);
-  void MemoryUsageChanged(size_t new_bytes_allocated,
-                          size_t new_bytes_free) const;
+  void MemoryUsageChanged(base::ByteSize new_bytes_allocated,
+                          base::ByteSize new_bytes_free) const;
 
   // Releases all unlocked memory that was last locked at least |min_age| ago.
   void PurgeUnlockedMemory(base::TimeDelta min_age) LOCKS_EXCLUDED(lock_);
@@ -186,7 +186,8 @@ class DISCARDABLE_MEMORY_EXPORT ClientDiscardableSharedMemoryManager
   void ReleaseSpan(std::unique_ptr<DiscardableSharedMemoryHeap::Span> span)
       EXCLUSIVE_LOCKS_REQUIRED(lock_);
 
-  size_t GetBytesAllocatedLocked() const EXCLUSIVE_LOCKS_REQUIRED(lock_);
+  base::ByteSize GetBytesAllocatedLocked() const
+      EXCLUSIVE_LOCKS_REQUIRED(lock_);
 
   scoped_refptr<base::SingleThreadTaskRunner> io_task_runner_;
   // TODO(penghuang): Switch to SharedRemote when it starts supporting
@@ -196,7 +197,7 @@ class DISCARDABLE_MEMORY_EXPORT ClientDiscardableSharedMemoryManager
 
   // Holds all locked and unlocked instances which have not yet been purged.
   std::set<raw_ptr<DiscardableMemoryImpl>> allocated_memory_ GUARDED_BY(lock_);
-  size_t bytes_allocated_limit_for_testing_ = 0;
+  base::ByteSize bytes_allocated_limit_for_testing_;
 
   base::AsyncMemoryConsumerRegistration memory_consumer_registration_;
 

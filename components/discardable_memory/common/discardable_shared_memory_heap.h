@@ -75,7 +75,7 @@ class DISCARDABLE_MEMORY_EXPORT DiscardableSharedMemoryHeap {
   // |shared_memory| has been deleted.
   std::unique_ptr<Span> Grow(
       std::unique_ptr<base::DiscardableSharedMemory> shared_memory,
-      size_t size,
+      base::ByteSize size,
       int32_t id,
       base::OnceClosure deleted_callback);
 
@@ -102,10 +102,10 @@ class DISCARDABLE_MEMORY_EXPORT DiscardableSharedMemoryHeap {
   void ReleasePurgedMemory();
 
   // Returns total bytes of memory in heap.
-  size_t GetSize() const;
+  base::ByteSize GetSize() const;
 
   // Returns bytes of memory currently in the free lists.
-  size_t GetFreelistSize() const;
+  base::ByteSize GetFreelistSize() const;
 
   // Dumps memory statistics for chrome://tracing.
   bool OnMemoryDump(const base::trace_event::MemoryDumpArgs& args,

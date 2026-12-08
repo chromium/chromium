@@ -36,17 +36,15 @@ namespace {
 // Global atomic to generate unique discardable shared memory IDs.
 base::AtomicSequenceNumber g_next_discardable_shared_memory_id;
 
-size_t GetDefaultAllocationSize() {
-  const size_t kOneMegabyteInBytes = 1024 * 1024;
-
+base::ByteSize GetDefaultAllocationSize() {
   // There is a trade-off between round-trip cost to the browser process and
   // memory usage overhead. 4MB is measured as the ideal size according to the
   // usage statistics. For low-end devices, we care about lowering the memory
   // usage and 1MB is good for the most basic cases.
-  [[maybe_unused]] const size_t kDefaultAllocationSize =
-      4 * kOneMegabyteInBytes;
-  [[maybe_unused]] const size_t kDefaultLowEndDeviceAllocationSize =
-      kOneMegabyteInBytes;
+  [[maybe_unused]] constexpr base::ByteSize kDefaultAllocationSize =
+      base::MiB(4);
+  [[maybe_unused]] constexpr base::ByteSize kDefaultLowEndDeviceAllocationSize =
+      base::MiB(1);
 
 #if defined(ARCH_CPU_32_BITS) && !BUILDFLAG(IS_ANDROID)
   // On 32 bit architectures, use a smaller chunk, as address space
@@ -225,8 +223,9 @@ ClientDiscardableSharedMemoryManager::~ClientDiscardableSharedMemoryManager() {
   // check ensures that we stop before that can happen, instead of continuing
   // with dangling pointers.
   CHECK_EQ(heap_->GetSize(), heap_->GetFreelistSize());
-  if (heap_->GetSize())
-    MemoryUsageChanged(0, 0);
+  if (!heap_->GetSize().is_zero()) {
+    MemoryUsageChanged(base::ByteSize(), base::ByteSize());
+  }
 
   // Releasing the |heap_| before posting a task for deleting |manager_mojo_|.
   // It is because releasing |heap_| will invoke DeletedDiscardableSharedMemory
@@ -281,7 +280,8 @@ ClientDiscardableSharedMemoryManager::AllocateLockedDiscardableMemory(
   }
   const size_t pages = std::max<size_t>(pages_checked.ValueOrDie(), 1);
 
-  static const size_t allocation_size = GetDefaultAllocationSize();
+  static const size_t allocation_size =
+      base::checked_cast<size_t>(GetDefaultAllocationSize().InBytes());
   DCHECK_EQ(allocation_size % base::GetPageSize(), 0u);
   // Default allocation size in pages.
   const size_t allocation_pages = allocation_size / base::GetPageSize();
@@ -292,6 +292,7 @@ ClientDiscardableSharedMemoryManager::AllocateLockedDiscardableMemory(
   if (!base::IsValueInRangeForNumericType<uint32_t>(allocation_size_in_bytes)) {
     return nullptr;
   }
+  const base::ByteSize segment_size(allocation_size_in_bytes);
 
   size_t slack = 0;
   // When searching the free lists, allow a slack between required size and
@@ -302,7 +303,8 @@ ClientDiscardableSharedMemoryManager::AllocateLockedDiscardableMemory(
   if (pages < allocation_pages)
     slack = allocation_pages - pages;
 
-  size_t heap_size_prior_to_releasing_purged_memory = heap_->GetSize();
+  const base::ByteSize heap_size_prior_to_releasing_purged_memory =
+      heap_->GetSize();
   for (;;) {
     // Search free lists for suitable span.
     std::unique_ptr<DiscardableSharedMemoryHeap::Span> free_span =
@@ -345,14 +347,14 @@ ClientDiscardableSharedMemoryManager::AllocateLockedDiscardableMemory(
 
   int32_t new_id = g_next_discardable_shared_memory_id.GetNext();
 
-  if (bytes_allocated_limit_for_testing_ &&
+  if (!bytes_allocated_limit_for_testing_.is_zero() &&
       heap_->GetSize() >= bytes_allocated_limit_for_testing_) {
     return nullptr;
   }
 
   // Ask parent process to allocate a new discardable shared memory segment.
   std::unique_ptr<base::DiscardableSharedMemory> shared_memory =
-      AllocateLockedDiscardableSharedMemory(allocation_size_in_bytes, new_id);
+      AllocateLockedDiscardableSharedMemory(segment_size, new_id);
 
   if (!shared_memory)
     return nullptr;
@@ -362,7 +364,7 @@ ClientDiscardableSharedMemoryManager::AllocateLockedDiscardableMemory(
   // the ClientDiscardableSharedMemoryManager), so it is safe to use
   // base::Unretained(this) here.
   std::unique_ptr<DiscardableSharedMemoryHeap::Span> new_span(heap_->Grow(
-      std::move(shared_memory), allocation_size_in_bytes, new_id,
+      std::move(shared_memory), segment_size, new_id,
       base::BindOnce(
           &ClientDiscardableSharedMemoryManager::DeletedDiscardableSharedMemory,
           base::Unretained(this), new_id)));
@@ -397,11 +399,12 @@ bool ClientDiscardableSharedMemoryManager::OnMemoryDump(
 
 base::ByteSize ClientDiscardableSharedMemoryManager::GetAllocatedSize() const {
   base::AutoLock lock(lock_);
-  return base::ByteSize(GetBytesAllocatedLocked());
+  return GetBytesAllocatedLocked();
 }
 
-size_t ClientDiscardableSharedMemoryManager::GetBytesAllocatedLocked() const {
-  return heap_->GetSize() - heap_->GetFreelistSize();
+base::ByteSize ClientDiscardableSharedMemoryManager::GetBytesAllocatedLocked()
+    const {
+  return (heap_->GetSize() - heap_->GetFreelistSize()).AsByteSize();
 }
 
 void ClientDiscardableSharedMemoryManager::BackgroundPurge() {
@@ -424,7 +427,7 @@ void ClientDiscardableSharedMemoryManager::ScheduledPurge(
   bool should_schedule = false;
   {
     base::AutoLock lock(lock_);
-    should_schedule = GetBytesAllocatedLocked() != 0;
+    should_schedule = !GetBytesAllocatedLocked().is_zero();
     is_purge_scheduled_ = should_schedule;
   }
 
@@ -472,7 +475,7 @@ void ClientDiscardableSharedMemoryManager::ReleaseFreeMemory() {
   TRACE_EVENT0("blink",
                "ClientDiscardableSharedMemoryManager::ReleaseFreeMemory()");
   base::AutoLock lock(lock_);
-  size_t heap_size_prior_to_releasing_memory = heap_->GetSize();
+  const base::ByteSize heap_size_prior_to_releasing_memory = heap_->GetSize();
 
   // Release both purged and free memory.
   heap_->ReleasePurgedMemory();
@@ -553,12 +556,12 @@ ClientDiscardableSharedMemoryManager::CreateMemoryAllocatorDump(
 
 std::unique_ptr<base::DiscardableSharedMemory>
 ClientDiscardableSharedMemoryManager::AllocateLockedDiscardableSharedMemory(
-    size_t size,
+    base::ByteSize size,
     int32_t id) {
   TRACE_EVENT2("renderer",
                "ClientDiscardableSharedMemoryManager::"
                "AllocateLockedDiscardableSharedMemory",
-               "size", size, "id", id);
+               "size", size.InBytes(), "id", id);
   static crash_reporter::CrashKeyString<24>
       discardable_memory_ipc_requested_size(
           "discardable-memory-ipc-requested-size");
@@ -584,15 +587,17 @@ ClientDiscardableSharedMemoryManager::AllocateLockedDiscardableSharedMemory(
   // is here, and not there.
   if (!region.IsValid()) {
     discardable_memory_ipc_error_cause.Set("browser side");
-    discardable_memory_ipc_requested_size.Set(base::NumberToString(size));
+    discardable_memory_ipc_requested_size.Set(
+        base::NumberToString(size.InBytes()));
     return nullptr;
   }
 
   auto memory =
       std::make_unique<base::DiscardableSharedMemory>(std::move(region));
-  if (!memory->Map(base::ByteSize(size))) {
+  if (!memory->Map(size)) {
     discardable_memory_ipc_error_cause.Set("client side");
-    discardable_memory_ipc_requested_size.Set(base::NumberToString(size));
+    discardable_memory_ipc_requested_size.Set(
+        base::NumberToString(size.InBytes()));
     return nullptr;
   }
 
@@ -602,13 +607,13 @@ ClientDiscardableSharedMemoryManager::AllocateLockedDiscardableSharedMemory(
 }
 
 void ClientDiscardableSharedMemoryManager::AllocateOnIO(
-    size_t size,
+    base::ByteSize size,
     int32_t id,
     base::UnsafeSharedMemoryRegion* region,
     base::ScopedClosureRunner closure_runner) {
   (*manager_mojo_)
       ->AllocateLockedDiscardableSharedMemory(
-          base::checked_cast<uint32_t>(size), id,
+          base::checked_cast<uint32_t>(size.InBytes()), id,
           base::BindOnce(
               &ClientDiscardableSharedMemoryManager::AllocateCompletedOnIO,
               base::Unretained(this), region, std::move(closure_runner)));
@@ -629,15 +634,16 @@ void ClientDiscardableSharedMemoryManager::DeletedDiscardableSharedMemory(
 }
 
 void ClientDiscardableSharedMemoryManager::MemoryUsageChanged(
-    size_t new_bytes_total,
-    size_t new_bytes_free) const {
+    base::ByteSize new_bytes_total,
+    base::ByteSize new_bytes_free) const {
   static crash_reporter::CrashKeyString<24> discardable_memory_allocated(
       "discardable-memory-allocated");
-  discardable_memory_allocated.Set(base::NumberToString(new_bytes_total));
+  discardable_memory_allocated.Set(
+      base::NumberToString(new_bytes_total.InBytes()));
 
   static crash_reporter::CrashKeyString<24> discardable_memory_free(
       "discardable-memory-free");
-  discardable_memory_free.Set(base::NumberToString(new_bytes_free));
+  discardable_memory_free.Set(base::NumberToString(new_bytes_free.InBytes()));
 }
 
 }  // namespace discardable_memory
