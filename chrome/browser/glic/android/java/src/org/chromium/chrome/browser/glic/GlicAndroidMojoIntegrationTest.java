@@ -25,13 +25,12 @@ import org.chromium.base.test.util.DoNotBatch;
 import org.chromium.base.test.util.Features.DisableFeatures;
 import org.chromium.base.test.util.Features.EnableFeatures;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
-import org.chromium.chrome.browser.flags.ChromeSwitches;
 import org.chromium.chrome.browser.glic.GlicKeyedService.GlicInvocationSource;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.tabbed_mode.TabbedRootUiCoordinator;
 import org.chromium.chrome.test.ChromeJUnit4ClassRunner;
-import org.chromium.chrome.test.ChromeTabbedActivityTestRule;
-import org.chromium.chrome.test.util.ChromeTabUtils;
+import org.chromium.chrome.test.transit.ChromeTransitTestRules;
+import org.chromium.chrome.test.transit.FreshCtaTransitTestRule;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetController;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetControllerProvider;
 import org.chromium.content_public.browser.WebContents;
@@ -47,7 +46,6 @@ import java.util.List;
 @DoNotBatch(reason = "Runs full C++ environment.")
 @RunWith(ChromeJUnit4ClassRunner.class)
 @CommandLineFlags.Add({
-    ChromeSwitches.DISABLE_FIRST_RUN_EXPERIENCE,
     // Glic guest page runs in an isolated storage partition which blocks cleartext
     // HTTP traffic by default on Android (ERR_CLEARTEXT_NOT_PERMITTED). The test
     // environment runs an HTTPS server instead; ignore cert errors for this local
@@ -70,7 +68,8 @@ public class GlicAndroidMojoIntegrationTest {
     private static final long MOJO_BINDING_POLLING_INTERVAL_MS = 100L;
 
     @Rule
-    public ChromeTabbedActivityTestRule mActivityTestRule = new ChromeTabbedActivityTestRule();
+    public FreshCtaTransitTestRule mActivityTestRule =
+            ChromeTransitTestRules.freshChromeTabbedActivityRule();
 
     private GlicTestEnvironmentAndroid mTestEnv;
     private Tab mTab;
@@ -83,9 +82,7 @@ public class GlicAndroidMojoIntegrationTest {
                     mTestEnv = new GlicTestEnvironmentAndroid();
                 });
 
-        mActivityTestRule.startMainActivityOnBlankPage();
-        mTab = mActivityTestRule.getActivityTab();
-        ChromeTabUtils.waitForTabPageLoaded(mTab, (String) null);
+        mTab = mActivityTestRule.startOnBlankPage().getTab();
     }
 
     @After
