@@ -92,6 +92,7 @@ import org.chromium.base.test.util.Feature;
 import org.chromium.base.test.util.Features.DisableFeatures;
 import org.chromium.base.test.util.Features.EnableFeatures;
 import org.chromium.base.test.util.HistogramWatcher;
+import org.chromium.base.test.util.UserActionTester;
 import org.chromium.chrome.R;
 import org.chromium.chrome.browser.bookmarks.TabBookmarker;
 import org.chromium.chrome.browser.collaboration.CollaborationServiceFactory;
@@ -281,6 +282,7 @@ public class StripLayoutHelperTest {
     private final TestTabModel mModel = spy(new TestTabModel());
     private final TestTabRemover mTabRemover = spy(new TestTabRemover());
     private StripLayoutHelper mStripLayoutHelper;
+    private UserActionTester mUserActionTester;
     private boolean mIncognito;
     private static final String[] TEST_TAB_TITLES = {"Tab 1", "Tab 2", "Tab 3", "", null};
     private static final String EXPECTED_TAB = "The view should be a tab.";
@@ -362,6 +364,10 @@ public class StripLayoutHelperTest {
             mStripLayoutHelper.destroyTabContextMenuForTesting();
         }
         mTabStripDragHandler = null;
+        if (mUserActionTester != null) {
+            mUserActionTester.tearDown();
+            mUserActionTester = null;
+        }
         DeviceInfo.resetIsDesktopForTesting();
     }
 
@@ -2642,6 +2648,19 @@ public class StripLayoutHelperTest {
 
         // Verify it is reset.
         verify(tabs[1]).setClosePressed(eq(false), eq(MotionEventUtils.MOTION_EVENT_BUTTON_NONE));
+    }
+
+    @Test
+    public void testOnUpOrCancel_OnNewTabButton_RecordsUserAction() {
+        mUserActionTester = new UserActionTester();
+        initializeTest(/* tabIndex= */ 0);
+        mStripLayoutHelper.getNewTabButton().setPressed(true, /* fromMousePrimaryButton= */ false);
+
+        mStripLayoutHelper.onUpOrCancel(TIMESTAMP);
+
+        assertFalse(mStripLayoutHelper.getNewTabButton().isPressed());
+        verify(mTabCreator).launchNtp(anyInt());
+        assertEquals(1, mUserActionTester.getActionCount("MobileToolbarNewTab"));
     }
 
     @Test

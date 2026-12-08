@@ -3602,12 +3602,8 @@ public class StripLayoutHelper
 
         // 2. Reset state
         resetTabCloseButtonPressedState();
-        if (mNewTabButton.onUpOrCancel() && mModel != null) {
-            if (!mModel.isIncognito()) mModel.commitAllTabClosures();
-            if (mTabCreator != null) {
-                mLastNtbInteractionTimeMs = eventTimeMs > 0 ? eventTimeMs : null;
-                TabCreatorUtil.launchNtp(mTabCreator);
-            }
+        if (mNewTabButton.onUpOrCancel()) {
+            handleNewTabClick(NewTabSource.BUTTON, eventTimeMs);
         }
         if (mTabSearchButton.onUpOrCancel()) {
             handleTabSearchClick();
