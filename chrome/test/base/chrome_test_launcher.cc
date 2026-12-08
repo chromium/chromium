@@ -60,12 +60,6 @@
 #include "chrome/browser/chrome_browser_application_mac.h"
 #endif  // BUILDFLAG(IS_MAC)
 
-#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS)
-#include "base/debug/stack_trace.h"
-#include "v8/include/v8-initialization.h"
-#include "v8/include/v8-wasm-trap-handler-posix.h"
-#endif
-
 #if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS) || BUILDFLAG(IS_ANDROID)
 #include "chrome/app/chrome_crash_reporter_client.h"
 #endif
@@ -203,25 +197,6 @@ class BrowserTestChromeContentRendererClient
       new InternalsObjectFrameInjector(render_frame);
     }
   }
-
-#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS)
-  void SetUpWebAssemblyTrapHandler() override {
-    const base::CommandLine* command_line =
-        base::CommandLine::ForCurrentProcess();
-    if (!command_line->HasSwitch(switches::kDisableCrashpadForTesting)) {
-      ChromeContentRendererClient::SetUpWebAssemblyTrapHandler();
-      return;
-    }
-    if (command_line->HasSwitch(switches::kDisableInProcessStackTraces)) {
-      v8::V8::EnableWebAssemblyTrapHandler(/*use_v8_signal_handler=*/true);
-      return;
-    }
-    if (base::debug::SetStackDumpFirstChanceCallback(
-            v8::TryHandleWebAssemblyTrapPosix)) {
-      v8::V8::EnableWebAssemblyTrapHandler(/*use_v8_signal_handler=*/false);
-    }
-  }
-#endif
 };
 
 }  // namespace
