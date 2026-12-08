@@ -31,6 +31,7 @@ source_set("glic") {
       "//ui/gfx",
     ]
     deps = [
+      "//cc/paint",
       "//chrome/app:command_ids",
       "//chrome/browser/background/glic",
       "//chrome/browser/glic",
@@ -41,9 +42,27 @@ source_set("glic") {
       "//chrome/browser/ui/views",
       "//chrome/browser/ui/views/frame:browser_view_header",
       "//chrome/browser/ui/views/tabs:tab_strip_button",
+      "//skia",
       "//ui/base/metadata",
       "//ui/compositor",
       "//ui/gfx/geometry",
+      "//ui/views",
+    ]
+  }
+}
+
+if (!is_android) {
+  source_set("unit_tests") {
+    testonly = true
+    sources = [ "wayfinding_cue_unittest.cc" ]
+    deps = [
+      ":glic",
+      "//base",
+      "//base/test:test_support",
+      "//skia",
+      "//testing/gtest",
+      "//ui/gfx",
+      "//ui/gfx:test_support",
       "//ui/views",
     ]
   }

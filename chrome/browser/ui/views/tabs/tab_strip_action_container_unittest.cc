@@ -4,6 +4,7 @@
 
 #include "chrome/browser/ui/views/tabs/tab_strip_action_container.h"
 
+#include <algorithm>
 #include <memory>
 #include <optional>
 #include <string>
@@ -22,6 +23,7 @@
 #include "base/test/run_until.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/time/time.h"
+#include "cc/paint/display_item_list.h"
 #include "chrome/app/vector_icons/vector_icons.h"
 #include "chrome/browser/glic/browser_ui/glic_nudge_controller.h"
 #include "chrome/browser/glic/browser_ui/glic_split_button_controller.h"
@@ -58,12 +60,16 @@
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/skia/include/core/SkBitmap.h"
+#include "third_party/skia/include/core/SkCanvas.h"
 #include "third_party/skia/include/core/SkColor.h"
+#include "third_party/skia/include/core/SkPath.h"
+#include "third_party/skia/include/core/SkRRect.h"
 #include "ui/base/l10n/l10n_util.h"
 #include "ui/base/models/image_model.h"
 #include "ui/base/mojom/menu_source_type.mojom.h"
 #include "ui/base/ui_base_features.h"
 #include "ui/compositor/layer.h"
+#include "ui/compositor/paint_context.h"
 #include "ui/events/test/event_generator.h"
 #include "ui/gfx/animation/animation_container.h"
 #include "ui/gfx/animation/animation_test_api.h"
@@ -71,6 +77,7 @@
 #include "ui/gfx/animation/slide_animation.h"
 #include "ui/gfx/geometry/insets.h"
 #include "ui/gfx/geometry/rect.h"
+#include "ui/gfx/geometry/skia_conversions.h"
 #include "ui/gfx/geometry/transform.h"
 #include "ui/gfx/image/image.h"
 #include "ui/gfx/scoped_animation_duration_scale_mode.h"
@@ -82,7 +89,9 @@
 #include "ui/views/animation/test/ink_drop_impl_test_api.h"
 #include "ui/views/controls/button/button.h"
 #include "ui/views/controls/button/label_button.h"
+#include "ui/views/controls/highlight_path_generator.h"
 #include "ui/views/controls/image_view.h"
+#include "ui/views/paint_info.h"
 #include "ui/views/test/views_test_utils.h"
 #include "ui/views/view.h"
 #include "ui/views/view_utils.h"
@@ -1726,6 +1735,92 @@ TEST_F(TabStripActionContainerWayfindingTest, MAYBE(ContextMenuStopsCue)) {
   EXPECT_FALSE(GetCueAnimation(button).is_animating());
   EXPECT_EQ(button->GetOpenHighlightOpacityForTesting(), 1.0f);
   EXPECT_TRUE(IsHighlighted(button));
+}
+
+namespace {
+
+// Highlight path generator that returns an empty path, as before layout.
+class EmptyHighlightPathGenerator : public views::HighlightPathGenerator {
+ public:
+  SkPath GetHighlightPath(const views::View* view) override { return SkPath(); }
+};
+
+// The glow's pixels, the only saturated ones on the button, inside and
+// outside `shape`. Antialiased edge pixels count as inside.
+struct GlowPixels {
+  int inside = 0;
+  int outside = 0;
+};
+
+GlowPixels CountGlowPixels(glic::TabStripGlicButton* button, SkRRect shape) {
+  auto list = base::MakeRefCounted<cc::DisplayItemList>();
+  button->Paint(views::PaintInfo::CreateRootPaintInfo(
+      ui::PaintContext(list.get(), 1.0f, button->GetLocalBounds(),
+                       /*is_pixel_canvas=*/false),
+      button->size()));
+  list->Finalize();
+  SkBitmap bitmap;
+  bitmap.allocN32Pixels(button->width(), button->height());
+  bitmap.eraseColor(SK_ColorTRANSPARENT);
+  SkCanvas canvas(bitmap);
+  list->Raster(&canvas);
+
+  shape.outset(1, 1);
+  GlowPixels pixels;
+  for (int y = 0; y < bitmap.height(); ++y) {
+    for (int x = 0; x < bitmap.width(); ++x) {
+      const SkColor color = bitmap.getColor(x, y);
+      const int r = SkColorGetR(color);
+      const int g = SkColorGetG(color);
+      const int b = SkColorGetB(color);
+      if (SkColorGetA(color) == 0 ||
+          std::max({r, g, b}) - std::min({r, g, b}) < 64) {
+        continue;
+      }
+      if (shape.contains(SkRect::MakeXYWH(x + 0.4f, y + 0.4f, 0.2f, 0.2f))) {
+        ++pixels.inside;
+      } else {
+        ++pixels.outside;
+      }
+    }
+  }
+  return pixels;
+}
+
+}  // namespace
+
+TEST_F(TabStripActionContainerWayfindingTest,
+       MAYBE(GlowPaintsInsideHighlightShape)) {
+  glic::TabStripGlicButton* button = ShowGlicButton();
+  views::test::RunScheduledLayout(widget_.get());
+  SkRRect shape;
+  ASSERT_TRUE(button->GetProperty(views::kHighlightPathGeneratorKey)
+                  ->GetHighlightPath(button)
+                  .isRRect(&shape));
+  // The tab strip's highlight is inset from the button's bounds.
+  ASSERT_LT(shape.rect().width(), button->width());
+
+  container_->SetGlicPanelIsOpen(true);
+  CloseGlicAndCue(button);
+  StepCueTo(button, base::Milliseconds(400));
+  const GlowPixels pixels = CountGlowPixels(button, shape);
+  EXPECT_GT(pixels.inside, 0);
+  EXPECT_EQ(pixels.outside, 0);
+}
+
+TEST_F(TabStripActionContainerWayfindingTest,
+       MAYBE(NoGlowWithEmptyHighlightPath)) {
+  glic::TabStripGlicButton* button = ShowGlicButton();
+  views::test::RunScheduledLayout(widget_.get());
+  views::HighlightPathGenerator::Install(
+      button, std::make_unique<EmptyHighlightPathGenerator>());
+
+  container_->SetGlicPanelIsOpen(true);
+  CloseGlicAndCue(button);
+  StepCueTo(button, base::Milliseconds(400));
+  const GlowPixels pixels = CountGlowPixels(
+      button, SkRRect::MakeRect(gfx::RectToSkRect(button->GetLocalBounds())));
+  EXPECT_EQ(pixels.inside + pixels.outside, 0);
 }
 
 #if !BUILDFLAG(IS_MAC)

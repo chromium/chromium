@@ -11,6 +11,12 @@
 #include "ui/gfx/animation/animation_delegate.h"
 #include "ui/gfx/animation/linear_animation.h"
 
+class SkRRect;
+
+namespace gfx {
+class Canvas;
+}  // namespace gfx
+
 namespace views {
 class View;
 }  // namespace views
@@ -18,8 +24,10 @@ class View;
 namespace glic {
 
 // The Ask Gemini button's Wayfinding cue: the button's Gemini-open highlight
-// fades out while its icon turns from the open icon to the normal one. Under
-// reduced motion the icons don't turn.
+// fades out while its icon turns from the open icon to the normal one, and a
+// glow in the four Gemini spark colors traces the button's inside edge
+// counterclockwise. Under reduced motion the icons don't turn and the glow
+// fades in and out without moving.
 class WayfindingCue : public gfx::AnimationDelegate {
  public:
   // `host` is the button the cue plays on. The cue turns the button's icon
@@ -40,12 +48,17 @@ class WayfindingCue : public gfx::AnimationDelegate {
 
   void Play();
 
+  bool is_animating() const { return animation_.is_animating(); }
+
   // Stops the cue where it is, without finishing it.
   void Stop();
 
   gfx::LinearAnimation& animation_for_testing() { return animation_; }
   views::View& spark_for_testing() { return *spark_; }
   views::View& open_spark_for_testing() { return *open_spark_; }
+
+  // Paints the glow inside `shape`, the host's rounded outline.
+  void Paint(gfx::Canvas& canvas, const SkRRect& shape) const;
 
  private:
   // gfx::AnimationDelegate:

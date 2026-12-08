@@ -50,12 +50,16 @@
 #include "components/vector_icons/vector_icons.h"
 #include "third_party/skia/include/core/SkBitmap.h"
 #include "third_party/skia/include/core/SkColor.h"
+#include "third_party/skia/include/core/SkPath.h"
+#include "third_party/skia/include/core/SkRRect.h"
+#include "third_party/skia/include/core/SkRect.h"
 #include "ui/base/l10n/l10n_util.h"
 #include "ui/base/metadata/metadata_header_macros.h"
 #include "ui/base/resource/resource_bundle.h"
 #include "ui/base/ui_base_features.h"
 #include "ui/color/color_variant.h"
 #include "ui/compositor/layer.h"
+#include "ui/gfx/geometry/skia_conversions.h"
 #include "ui/gfx/image/image_skia.h"
 #include "ui/gfx/vector_icon_types.h"
 #include "ui/menus/simple_menu_model.h"
@@ -64,6 +68,7 @@
 #include "ui/views/background.h"
 #include "ui/views/controls/button/button.h"
 #include "ui/views/controls/button/label_button.h"
+#include "ui/views/controls/highlight_path_generator.h"
 #include "ui/views/controls/image_view.h"
 #include "ui/views/controls/menu/menu_item_view.h"
 #include "ui/views/controls/menu/menu_model_adapter.h"
@@ -76,6 +81,10 @@
 class BrowserWindowInterface;
 class Profile;
 class TabStripNudgeButton;
+
+namespace gfx {
+class Canvas;
+}  // namespace gfx
 
 namespace views {
 class MenuModelAdapter;
@@ -831,6 +840,40 @@ class GlicButton : public GlicBaseShim<T>,
     if (ShouldApplyCustomThemeFallback()) {
       UpdateColors();
     }
+  }
+
+  void PaintButtonContents(gfx::Canvas* canvas) override {
+    T::PaintButtonContents(canvas);
+    if (wayfinding_cue_ && wayfinding_cue_->is_animating()) {
+      wayfinding_cue_->Paint(*canvas, GetHighlightShape());
+    }
+  }
+
+  // The shape of the button's highlight. In the tab strip it's inset from the
+  // button's bounds and has smaller corners than a pill.
+  SkRRect GetHighlightShape() const {
+    if (views::HighlightPathGenerator* generator =
+            this->GetProperty(views::kHighlightPathGeneratorKey)) {
+      const SkPath path = generator->GetHighlightPath(this);
+      // Empty before layout, or when the insets fill the button.
+      if (path.isEmpty()) {
+        return SkRRect::MakeEmpty();
+      }
+      SkRRect shape;
+      SkRect rect;
+      if (path.isRRect(&shape)) {
+        return shape;
+      }
+      if (path.isOval(&rect)) {
+        return SkRRect::MakeOval(rect);
+      }
+      if (path.isRect(&rect)) {
+        return SkRRect::MakeRect(rect);
+      }
+    }
+    const SkRect bounds = gfx::RectToSkRect(this->GetLocalBounds());
+    return SkRRect::MakeRectXY(bounds, bounds.height() / 2,
+                               bounds.height() / 2);
   }
 
   // Shows `icon` at `bounds` on `spark`, an icon the Wayfinding cue turns,
