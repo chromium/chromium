@@ -20,6 +20,7 @@ import static org.mockito.Mockito.clearInvocations;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -69,6 +70,7 @@ import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.base.test.RobolectricUtil;
 import org.chromium.base.test.util.Features.DisableFeatures;
 import org.chromium.base.test.util.Features.EnableFeatures;
+import org.chromium.base.test.util.UserActionTester;
 import org.chromium.cc.input.BrowserControlsState;
 import org.chromium.chrome.R;
 import org.chromium.chrome.browser.ActivityTabProvider;
@@ -175,6 +177,7 @@ import org.chromium.chrome.browser.toolbar.top.TopToolbarCoordinator;
 import org.chromium.chrome.browser.toolbar.top.TopToolbarSceneLayer;
 import org.chromium.chrome.browser.toolbar.top.TopToolbarSceneLayerJni;
 import org.chromium.chrome.browser.ui.actions.ActionId;
+import org.chromium.chrome.browser.ui.actions.ActionProperties;
 import org.chromium.chrome.browser.ui.actions.ActionRegistry;
 import org.chromium.chrome.browser.ui.appmenu.AppMenuCoordinator;
 import org.chromium.chrome.browser.ui.appmenu.AppMenuDelegate;
@@ -350,6 +353,7 @@ public class ToolbarManagerUnitTest {
     private SettableMonotonicObservableSupplier<TabModel> mCurrentTabModelSupplier;
     private OneshotSupplierImpl<LayoutStateProvider> mLayoutStateProviderSupplier;
     private OneshotSupplierImpl<HubManager> mHubManagerSupplier;
+    private UserActionTester mUserActionTester;
 
     @Before
     @SuppressWarnings("unchecked") // Raw CompositorModelChangeProcessor mock.
@@ -472,6 +476,9 @@ public class ToolbarManagerUnitTest {
 
     @After
     public void tearDown() {
+        if (mUserActionTester != null) {
+            mUserActionTester.tearDown();
+        }
         DeviceInfo.resetIsDesktopForTesting();
         mToolbarManager.destroy();
         mActivityController.close();
@@ -2081,5 +2088,27 @@ public class ToolbarManagerUnitTest {
         assertEquals(View.VISIBLE, progressBar.getDesiredAndroidVisibility());
         progressBar.setAlpha(1.0f);
         assertEquals(View.VISIBLE, progressBar.getVisibility());
+    }
+
+    @Test
+    public void testBottomBarTabSwitcherAction_recordsUserAction() {
+        mUserActionTester = new UserActionTester();
+        ArgumentCaptor<PropertyModel> modelCaptor = ArgumentCaptor.forClass(PropertyModel.class);
+        verify(mActionRegistry).register(eq(ActionId.TAB_SWITCHER), modelCaptor.capture());
+
+        modelCaptor
+                .getValue()
+                .get(ActionProperties.ON_PRESS_CALLBACK)
+                .onResult(new View(mActivityController.get()));
+
+        assertEquals(1, mUserActionTester.getActionCount("Android.BottomBar.TabSwitcher"));
+        verify(mOpenGridTabSwitcherHandler).run();
+
+        View tabSwitcherButton = mActivityController.get().findViewById(R.id.tab_switcher_button);
+        assertNotNull(tabSwitcherButton);
+        tabSwitcherButton.performClick();
+
+        verify(mOpenGridTabSwitcherHandler, times(2)).run();
+        assertEquals(1, mUserActionTester.getActionCount("Android.BottomBar.TabSwitcher"));
     }
 }

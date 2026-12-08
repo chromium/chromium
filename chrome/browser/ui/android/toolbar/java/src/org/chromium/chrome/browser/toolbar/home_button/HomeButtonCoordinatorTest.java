@@ -9,11 +9,13 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
+import static org.mockito.Mockito.verify;
 
 import android.content.Context;
 import android.content.res.ColorStateList;
 import android.view.ContextThemeWrapper;
 
+import org.junit.After;
 import org.junit.Before;
 import org.junit.Rule;
 import org.junit.Test;
@@ -25,6 +27,7 @@ import org.mockito.junit.MockitoRule;
 import org.chromium.base.Callback;
 import org.chromium.base.ContextUtils;
 import org.chromium.base.test.BaseRobolectricTestRunner;
+import org.chromium.base.test.util.UserActionTester;
 import org.chromium.chrome.browser.tabmodel.IncognitoStateProvider;
 import org.chromium.chrome.browser.theme.ThemeColorProvider;
 import org.chromium.chrome.browser.toolbar.R;
@@ -52,9 +55,11 @@ public class HomeButtonCoordinatorTest {
     private HomeButtonCoordinator mHomeButtonCoordinator;
     private ActionRegistry mActionRegistry;
     private PropertyModel mPropertyModel;
+    private UserActionTester mUserActionTester;
 
     @Before
     public void setUp() {
+        mUserActionTester = new UserActionTester();
         mContext =
                 new ContextThemeWrapper(
                         ContextUtils.getApplicationContext(), R.style.Theme_BrowserUI_DayNight);
@@ -76,6 +81,11 @@ public class HomeButtonCoordinatorTest {
                         mThemeColorProvider,
                         mIncognitoStateProvider,
                         mActionRegistry);
+    }
+
+    @After
+    public void tearDown() {
+        mUserActionTester.tearDown();
     }
 
     @Test
@@ -110,8 +120,17 @@ public class HomeButtonCoordinatorTest {
 
     @Test
     public void testModelUpdates() {
-        assertEquals(
-                mClickCallback, mPropertyModel.get(HomeActionProperties.CLICK_WITH_META_CALLBACK));
+        ClickWithMetaStateCallback callback =
+                mPropertyModel.get(HomeActionProperties.CLICK_WITH_META_CALLBACK);
+        assertNotNull(callback);
         assertNotNull(mPropertyModel.get(HomeActionProperties.LONG_PRESS_MENU_DELEGATE));
+
+        callback.onClickWithMeta(/* metaState= */ 1, /* buttonState= */ 2);
+        verify(mClickCallback).onClickWithMeta(1, 2);
+        assertEquals(1, mUserActionTester.getActionCount("Android.BottomBar.Home"));
+
+        mHomeButton.performClick();
+        verify(mClickCallback).onClickWithMeta(0, 0);
+        assertEquals(1, mUserActionTester.getActionCount("Android.BottomBar.Home"));
     }
 }

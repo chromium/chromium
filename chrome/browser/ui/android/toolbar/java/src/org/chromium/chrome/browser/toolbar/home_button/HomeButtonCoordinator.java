@@ -12,6 +12,7 @@ import androidx.annotation.VisibleForTesting;
 import androidx.core.widget.ImageViewCompat;
 
 import org.chromium.base.Callback;
+import org.chromium.base.metrics.RecordUserAction;
 import org.chromium.base.supplier.NullableObservableSupplier;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
@@ -133,7 +134,14 @@ public class HomeButtonCoordinator extends ToolbarChildButton implements TintObs
 
     private void onModelChanged(@Nullable PropertyModel model) {
         if (model == null) return;
-        model.set(HomeActionProperties.CLICK_WITH_META_CALLBACK, mClickCallback);
+        model.set(
+                HomeActionProperties.CLICK_WITH_META_CALLBACK,
+                (metaState, buttonState) -> {
+                    // TODO(crbug.com/493273525): ActionRegistry is bottom-bar-only; gate if top
+                    // toolbar migrates.
+                    RecordUserAction.record("Android.BottomBar.Home");
+                    mClickCallback.onClickWithMeta(metaState, buttonState);
+                });
         model.set(HomeActionProperties.LONG_PRESS_MENU_DELEGATE, mListMenuDelegate);
     }
 

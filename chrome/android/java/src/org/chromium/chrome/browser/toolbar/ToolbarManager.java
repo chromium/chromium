@@ -2886,7 +2886,13 @@ public class ToolbarManager
                             mPromoShownOneshotSupplier,
                             archivedTabCountSupplier,
                             mLayoutStateProviderSupplier,
-                            () -> openGridTabSwitcherHandler.run(),
+                            () -> {
+                                // TODO(crbug.com/493273525): ActionRegistry is bottom-bar-only;
+                                // gate if top toolbar migrates.
+                                RecordUserAction.record("Android.BottomBar.TabSwitcher");
+                                assumeNonNull(openGridTabSwitcherHandler);
+                                openGridTabSwitcherHandler.run();
+                            },
                             v -> {
                                 if (tabSwitcherLongClickListener != null) {
                                     tabSwitcherLongClickListener.onLongClick(v);

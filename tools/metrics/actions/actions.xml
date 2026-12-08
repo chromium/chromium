@@ -3756,11 +3756,28 @@ should be able to be added at any place in this file.
   </description>
 </action>
 
+<action name="Android.BottomBar.Home">
+  <owner>ckitagawa@chromium.org</owner>
+  <owner>madhavpruthi@google.com</owner>
+  <description>
+    Recorded when the user taps the Home button in the Android bottom bar.
+  </description>
+</action>
+
 <action name="Android.BottomBar.NewTab">
   <owner>ckitagawa@chromium.org</owner>
   <owner>madhavpruthi@google.com</owner>
   <description>
     Recorded when the user taps the New Tab button in the Android bottom bar.
+  </description>
+</action>
+
+<action name="Android.BottomBar.TabSwitcher">
+  <owner>ckitagawa@chromium.org</owner>
+  <owner>madhavpruthi@google.com</owner>
+  <description>
+    Recorded when the user taps the Tab Switcher button in the Android bottom
+    bar.
   </description>
 </action>
 
