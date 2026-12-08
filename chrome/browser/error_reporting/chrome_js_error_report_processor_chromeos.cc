@@ -195,7 +195,6 @@ void ChromeJsErrorReportProcessor::SendReportViaCrashReporter(
 void ChromeJsErrorReportProcessor::SendReport(
     ParameterMap params,
     std::optional<std::string> stack_trace,
-    bool send_to_production_servers,
     base::ScopedClosureRunner callback_runner,
     base::Time report_time,
     scoped_refptr<network::SharedURLLoaderFactory> loader_factory) {

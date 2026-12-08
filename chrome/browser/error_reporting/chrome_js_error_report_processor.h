@@ -98,11 +98,6 @@ class ChromeJsErrorReportProcessor : public JsErrorReportProcessor {
   // default, returns the real endpoint.
   virtual std::string GetCrashEndpoint();
 
-  // Testing hook -- returns the URL we will send the error reports to if
-  // JavaScriptErrorReport::send_to_production_servers is false. By
-  // default, returns the real staging endpoint.
-  virtual std::string GetCrashEndpointStaging();
-
   // Update the uploads.log file with a record of this error report. This
   // ensures that the error appears on chrome://crashes and is listed in the
   // feedback reports.
@@ -146,7 +141,6 @@ class ChromeJsErrorReportProcessor : public JsErrorReportProcessor {
   void SendReport(
       ParameterMap params,
       std::optional<std::string> stack_trace,
-      bool send_to_production_servers,
       base::ScopedClosureRunner callback_runner,
       base::Time report_time,
       scoped_refptr<network::SharedURLLoaderFactory> loader_factory);

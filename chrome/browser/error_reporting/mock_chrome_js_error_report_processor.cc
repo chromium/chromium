@@ -58,11 +58,6 @@ void MockChromeJsErrorReportProcessor::SetCrashEndpoint(
   crash_endpoint_ = crash_endpoint;
 }
 
-void MockChromeJsErrorReportProcessor::SetCrashEndpointStaging(
-    std::string crash_endpoint) {
-  crash_endpoint_staging_ = crash_endpoint;
-}
-
 variations::ExperimentListInfo
 MockChromeJsErrorReportProcessor::GetExperimentListInfo() const {
   if (use_real_experiment_list_) {
@@ -96,10 +91,6 @@ std::string MockChromeJsErrorReportProcessor::GetCrashEndpoint() {
   return crash_endpoint_;
 }
 
-std::string MockChromeJsErrorReportProcessor::GetCrashEndpointStaging() {
-  return crash_endpoint_staging_;
-}
-
 void MockChromeJsErrorReportProcessor::UpdateReportDatabase(
     std::string remote_report_id,
     base::Time report_time) {
@@ -115,7 +106,6 @@ ScopedMockChromeJsErrorReportProcessor::ScopedMockChromeJsErrorReportProcessor(
     : processor_(base::MakeRefCounted<MockChromeJsErrorReportProcessor>()),
       previous_(JsErrorReportProcessor::Get()) {
   processor_->SetCrashEndpoint(endpoint.GetCrashEndpointURL());
-  processor_->SetCrashEndpointStaging(endpoint.GetCrashEndpointURL());
   processor_->SetAsDefault();
 }
 

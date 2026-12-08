@@ -34,8 +34,6 @@ class MockChromeJsErrorReportProcessor : public ChromeJsErrorReportProcessor {
 
   // Controls what is returned from GetCrashEndpoint() override.
   void SetCrashEndpoint(std::string crash_endpoint);
-  // Controls what is returned from GetCrashEndpointStaging() override.
-  void SetCrashEndpointStaging(std::string crash_endpoint);
 
   // The "list of experiments" string that will appear in the query string
   // (under the "variations" key). Can be overridden by calling
@@ -75,7 +73,6 @@ class MockChromeJsErrorReportProcessor : public ChromeJsErrorReportProcessor {
   // Always returns "7.20.1" (arbitrary).
   std::string GetOsVersion() override;
   std::string GetCrashEndpoint() override;
-  std::string GetCrashEndpointStaging() override;
   void UpdateReportDatabase(std::string remote_report_id,
                             base::Time report_time) override;
 #endif
@@ -86,7 +83,6 @@ class MockChromeJsErrorReportProcessor : public ChromeJsErrorReportProcessor {
   // Number of times SendErrorReport has been called.
   int send_count_ = 0;
   std::string crash_endpoint_;
-  std::string crash_endpoint_staging_;
   bool use_real_experiment_list_ = false;
 #if !BUILDFLAG(IS_CHROMEOS)
   bool update_report_database_ = false;

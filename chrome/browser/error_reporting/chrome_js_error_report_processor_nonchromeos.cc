@@ -30,8 +30,6 @@
 namespace {
 
 constexpr char kCrashEndpointUrl[] = "https://clients2.google.com/cr/report";
-constexpr char kCrashEndpointStagingUrl[] =
-    "https://clients2.google.com/cr/staging_report";
 
 }  // namespace
 
@@ -85,23 +83,14 @@ std::string ChromeJsErrorReportProcessor::GetCrashEndpoint() {
   return kCrashEndpointUrl;
 }
 
-std::string ChromeJsErrorReportProcessor::GetCrashEndpointStaging() {
-  return kCrashEndpointStagingUrl;
-}
-
 // On non-Chrome OS platforms, send the report directly.
 void ChromeJsErrorReportProcessor::SendReport(
     ParameterMap params,
     std::optional<std::string> stack_trace,
-    bool send_to_production_servers,
     base::ScopedClosureRunner callback_runner,
     base::Time report_time,
     scoped_refptr<network::SharedURLLoaderFactory> loader_factory) {
-  std::string crash_endpoint_string = send_to_production_servers
-                                          ? GetCrashEndpoint()
-                                          : GetCrashEndpointStaging();
-
-  GURL url(crash_endpoint_string);
+  GURL url(GetCrashEndpoint());
   for (const auto& [key, value] : params) {
     url = net::AppendQueryParameter(url, key, value);
   }

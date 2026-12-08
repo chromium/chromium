@@ -263,7 +263,6 @@ void ChromeJsErrorReportProcessor::OnConsentCheckCompleted(
   AddExperimentIds(params);
 
   SendReport(std::move(params), std::move(error_report->stack_trace),
-             error_report->send_to_production_servers,
              std::move(callback_runner), report_time, loader_factory);
 }
 

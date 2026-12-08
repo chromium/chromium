@@ -199,7 +199,6 @@ TEST_F(WebUIMainFrameObserverTest, ErrorReported) {
   EXPECT_EQ(*processor_->last_error_report().line_number, 5);
   EXPECT_FALSE(processor_->last_error_report().column_number);
   EXPECT_FALSE(processor_->last_error_report().app_locale);
-  EXPECT_TRUE(processor_->last_error_report().send_to_production_servers);
 }
 
 TEST_F(WebUIMainFrameObserverTest, NoStackTrace) {
