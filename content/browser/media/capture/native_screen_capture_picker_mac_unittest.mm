@@ -9,6 +9,7 @@
 #import <ScreenCaptureKit/ScreenCaptureKit.h>
 
 #include <map>
+#include <memory>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -2024,6 +2025,261 @@ TEST_F(NativeScreenCapturePickerMacTest,
         "Media.ScreenCaptureKit.SCContentSharingPicker.TimeToOutcome.Window."
         "DestroyedBeforeResponse",
         base::Seconds(45), 1);
+  }
+}
+
+TEST_F(NativeScreenCapturePickerMacTest,
+       RetainSessionForScreenshotsRejectsInfiniteIdleTimeout) {
+  if (@available(macOS 14.0, *)) {
+    const DesktopMediaID::Id session_id =
+        OpenPickerAndSelect(DesktopMediaID::TYPE_SCREEN);
+    NativeScreenCapturePickerMac* picker_mac =
+        NativeScreenCapturePickerMac::GetInstance();
+
+    EXPECT_FALSE(picker_mac->RetainSessionForScreenshots(
+        session_id, base::TimeDelta::Max()));
+
+    // The rejected call leaves the session as it was, so it can still be
+    // retained with a finite timeout.
+    EXPECT_TRUE(
+        picker_mac->RetainSessionForScreenshots(session_id, kTestIdleTimeout));
+  }
+}
+
+TEST_F(NativeScreenCapturePickerMacTest,
+       RetainSessionForScreenshotsRejectsAlreadyRetainedSession) {
+  if (@available(macOS 14.0, *)) {
+    const DesktopMediaID::Id session_id =
+        OpenPickerAndSelect(DesktopMediaID::TYPE_SCREEN);
+    NativeScreenCapturePickerMac* picker_mac =
+        NativeScreenCapturePickerMac::GetInstance();
+    ASSERT_TRUE(
+        picker_mac->RetainSessionForScreenshots(session_id, kTestIdleTimeout));
+
+    // Advance partway through `kTestIdleTimeout`, then attempt a duplicate
+    // retain with a longer timeout. It must fail without extending the timer.
+    task_environment_.FastForwardBy(kTestIdleTimeout / 2);
+    EXPECT_FALSE(picker_mac->RetainSessionForScreenshots(session_id,
+                                                         kTestIdleTimeout * 2));
+
+    task_environment_.FastForwardBy(kTestIdleTimeout - (kTestIdleTimeout / 2) -
+                                    base::Seconds(1));
+    EXPECT_TRUE(HasSession(session_id));
+
+    task_environment_.FastForwardBy(base::Seconds(1));
+    EXPECT_FALSE(HasSession(session_id));
+  }
+}
+
+class MacRetainedNativeScreenCaptureSessionDisabledTest
+    : public NativeScreenCapturePickerMacTest {
+ public:
+  MacRetainedNativeScreenCaptureSessionDisabledTest()
+      : NativeScreenCapturePickerMacTest(base::test::ScopedFeatureList(
+            /*enabled_features=*/{},
+            /*disabled_features=*/{
+                media::kMacNativeScreenCapturePickerSessionCache})) {}
+};
+
+TEST_F(MacRetainedNativeScreenCaptureSessionDisabledTest,
+       ReturnsNullWhenFeatureDisabled) {
+  if (@available(macOS 14.0, *)) {
+    const DesktopMediaID::Id session_id =
+        OpenPickerAndSelect(DesktopMediaID::TYPE_SCREEN);
+    DesktopMediaID source(DesktopMediaID::TYPE_SCREEN, session_id);
+    source.id_type = DesktopMediaID::IdType::kNativePickerSession;
+
+    // `RetainNativeScreenCaptureSession()` returns nullptr when
+    // `kMacNativeScreenCapturePickerSessionCache` is disabled, even when a
+    // valid screen session with a filter exists.
+    EXPECT_FALSE(desktop_capture::RetainNativeScreenCaptureSession(
+        source, kTestIdleTimeout));
+  }
+}
+
+class MacRetainedNativeScreenCaptureSessionTest
+    : public NativeScreenCapturePickerMacTest {
+ public:
+  MacRetainedNativeScreenCaptureSessionTest()
+      : NativeScreenCapturePickerMacTest(base::test::ScopedFeatureList(
+            media::kMacNativeScreenCapturePickerSessionCache)) {}
+
+ protected:
+  static DesktopMediaID MakeNativePickerSource(DesktopMediaID::Type type,
+                                               DesktopMediaID::Id session_id) {
+    DesktopMediaID source(type, session_id);
+    source.id_type = DesktopMediaID::IdType::kNativePickerSession;
+    return source;
+  }
+
+  SkBitmap CaptureFromRetainedSessionAndWait(
+      desktop_capture::RetainedNativeScreenCaptureSession& session) {
+    base::test::TestFuture<const SkBitmap&> future;
+    std::unique_ptr<desktop_capture::ScreenshotCaptureRequest> request =
+        session.CaptureScreenshot(future.GetCallback());
+    EXPECT_TRUE(request);
+    if (!request) {
+      return SkBitmap();
+    }
+    // `CaptureScreenshot()` must never invoke its callback synchronously before
+    // returning.
+    EXPECT_FALSE(future.IsReady());
+    task_environment_.FastForwardBy(kScreenshotFadeOutDelay);
+    EXPECT_TRUE(future.IsReady());
+    if (!future.IsReady()) {
+      return SkBitmap();
+    }
+    return future.Get();
+  }
+};
+
+TEST_F(MacRetainedNativeScreenCaptureSessionTest,
+       WindowSessionReturnsNullEvenWithValidFilter) {
+  if (@available(macOS 14.0, *)) {
+    const DesktopMediaID::Id session_id =
+        OpenPickerAndSelect(DesktopMediaID::TYPE_WINDOW, /*window_id=*/101);
+    const DesktopMediaID window_source =
+        MakeNativePickerSource(DesktopMediaID::TYPE_WINDOW, session_id);
+
+    // Window sessions are never cached, even when the picker session holds a
+    // valid content filter.
+    EXPECT_FALSE(desktop_capture::RetainNativeScreenCaptureSession(
+        window_source, kTestIdleTimeout));
+  }
+}
+
+TEST_F(MacRetainedNativeScreenCaptureSessionTest,
+       RetainsScreenSessionCapturesRepeatedlyAndReleasesOnDestruction) {
+  if (@available(macOS 14.0, *)) {
+    const DesktopMediaID::Id session_id =
+        OpenPickerAndSelect(DesktopMediaID::TYPE_SCREEN);
+    const DesktopMediaID source =
+        MakeNativePickerSource(DesktopMediaID::TYPE_SCREEN, session_id);
+    ASSERT_NO_FATAL_FAILURE(SetUpFakeFrame());
+
+    std::unique_ptr<desktop_capture::RetainedNativeScreenCaptureSession>
+        session = desktop_capture::RetainNativeScreenCaptureSession(
+            source, kTestIdleTimeout);
+    ASSERT_TRUE(session);
+
+    // Retaining an already-retained session returns nullptr without disturbing
+    // the existing handle.
+    EXPECT_FALSE(desktop_capture::RetainNativeScreenCaptureSession(
+        source, kTestIdleTimeout));
+
+    for (int i = 0; i < 2; ++i) {
+      SCOPED_TRACE(i);
+      const SkBitmap bitmap = CaptureFromRetainedSessionAndWait(*session);
+      EXPECT_FALSE(bitmap.drawsNothing());
+      EXPECT_EQ(bitmap.width(), kTestFrameWidth);
+      EXPECT_EQ(bitmap.height(), kTestFrameHeight);
+      EXPECT_TRUE(HasSession(session_id));
+      EXPECT_FALSE(g_fake_picker.active);
+    }
+
+    // Destroying the handle immediately releases the session on the picker.
+    session.reset();
+    EXPECT_FALSE(HasSession(session_id));
+    EXPECT_FALSE(g_fake_picker.active);
+  }
+}
+
+TEST_F(MacRetainedNativeScreenCaptureSessionTest,
+       DestroyingCaptureRequestDropsCallback) {
+  if (@available(macOS 14.0, *)) {
+    const DesktopMediaID::Id session_id =
+        OpenPickerAndSelect(DesktopMediaID::TYPE_SCREEN);
+    const DesktopMediaID source =
+        MakeNativePickerSource(DesktopMediaID::TYPE_SCREEN, session_id);
+    ASSERT_NO_FATAL_FAILURE(SetUpFakeFrame());
+
+    std::unique_ptr<desktop_capture::RetainedNativeScreenCaptureSession>
+        session = desktop_capture::RetainNativeScreenCaptureSession(
+            source, kTestIdleTimeout);
+    ASSERT_TRUE(session);
+
+    bool callback_run = false;
+    std::unique_ptr<desktop_capture::ScreenshotCaptureRequest> request =
+        session->CaptureScreenshot(base::BindLambdaForTesting(
+            [&](const SkBitmap&) { callback_run = true; }));
+    ASSERT_TRUE(request);
+    request.reset();
+
+    task_environment_.FastForwardBy(kScreenshotFadeOutDelay);
+    EXPECT_FALSE(callback_run);
+
+    // Cancelling one capture request leaves the retained session usable.
+    EXPECT_TRUE(HasSession(session_id));
+    EXPECT_FALSE(CaptureFromRetainedSessionAndWait(*session).drawsNothing());
+  }
+}
+
+TEST_F(MacRetainedNativeScreenCaptureSessionTest,
+       EvictedSessionDeliversEmptyBitmapAsynchronously) {
+  if (@available(macOS 14.0, *)) {
+    const DesktopMediaID::Id session_id =
+        OpenPickerAndSelect(DesktopMediaID::TYPE_SCREEN);
+    const DesktopMediaID source =
+        MakeNativePickerSource(DesktopMediaID::TYPE_SCREEN, session_id);
+
+    std::unique_ptr<desktop_capture::RetainedNativeScreenCaptureSession>
+        session = desktop_capture::RetainNativeScreenCaptureSession(
+            source, kTestIdleTimeout);
+    ASSERT_TRUE(session);
+
+    // Let the session expire so its content filter is gone while the caller
+    // still holds `session`.
+    task_environment_.FastForwardBy(kTestIdleTimeout);
+    ASSERT_FALSE(HasSession(session_id));
+
+    base::test::TestFuture<const SkBitmap&> future;
+    std::unique_ptr<desktop_capture::ScreenshotCaptureRequest> request =
+        session->CaptureScreenshot(future.GetCallback());
+    ASSERT_TRUE(request);
+    // Even when the underlying filter is already missing, `callback` must be
+    // invoked asynchronously rather than before `CaptureScreenshot()` returns,
+    // without waiting for `kScreenshotFadeOutDelay`.
+    EXPECT_FALSE(future.IsReady());
+
+    task_environment_.FastForwardBy(base::TimeDelta());
+    ASSERT_TRUE(future.IsReady());
+    EXPECT_TRUE(future.Get().drawsNothing());
+
+    // Destroying an already-evicted handle is a no-op and does not deactivate
+    // the system picker for another session.
+    g_fake_picker.active = true;
+    session.reset();
+    EXPECT_TRUE(g_fake_picker.active);
+  }
+}
+
+TEST_F(MacRetainedNativeScreenCaptureSessionTest,
+       InFlightRequestOutlivesSessionHandle) {
+  if (@available(macOS 14.0, *)) {
+    const DesktopMediaID::Id session_id =
+        OpenPickerAndSelect(DesktopMediaID::TYPE_SCREEN);
+    const DesktopMediaID source =
+        MakeNativePickerSource(DesktopMediaID::TYPE_SCREEN, session_id);
+    ASSERT_NO_FATAL_FAILURE(SetUpFakeFrame());
+
+    std::unique_ptr<desktop_capture::RetainedNativeScreenCaptureSession>
+        session = desktop_capture::RetainNativeScreenCaptureSession(
+            source, kTestIdleTimeout);
+    ASSERT_TRUE(session);
+
+    base::test::TestFuture<const SkBitmap&> future;
+    std::unique_ptr<desktop_capture::ScreenshotCaptureRequest> request =
+        session->CaptureScreenshot(future.GetCallback());
+    ASSERT_TRUE(request);
+
+    // Destroying `session` releases the underlying picker session, while the
+    // outliving `request` still resolves cleanly with an empty bitmap.
+    session.reset();
+    EXPECT_FALSE(HasSession(session_id));
+
+    task_environment_.FastForwardBy(kScreenshotFadeOutDelay);
+    ASSERT_TRUE(future.IsReady());
+    EXPECT_TRUE(future.Get().drawsNothing());
   }
 }
 
