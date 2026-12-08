@@ -21,7 +21,11 @@ namespace {
 constexpr int kPacketSize = 1500;
 
 base::TimeDelta CalculateTickLength(double throughput) {
-  return throughput ? base::Seconds(kPacketSize / throughput)
+  // A zero tick length means that the direction is not throttled, so a
+  // throughput that sends a packet in less than the timer resolution must
+  // still result in a positive tick length.
+  return throughput ? std::max(base::Seconds(kPacketSize / throughput),
+                               base::Microseconds(1))
                     : base::Microseconds(1);
 }
 

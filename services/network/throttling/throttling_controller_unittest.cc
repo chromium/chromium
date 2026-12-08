@@ -338,6 +338,27 @@ TEST(ThrottlingControllerTest, DownloadOnly) {
   EXPECT_GE(callback->value(), net::OK);
 }
 
+// A throughput so high that a packet takes less than a microsecond must still
+// throttle (and eventually complete) the transaction.
+TEST(ThrottlingControllerTest, HugeDownloadThroughput) {
+  ThrottlingControllerTestHelper helper;
+  TestCallback* callback = helper.callback();
+
+  helper.SetNetworkState(false, 2147483647, -1);
+  int rv = helper.Start(false);
+  EXPECT_EQ(rv, net::ERR_IO_PENDING);
+  helper.FastForwardUntilNoTasksRemain();
+  EXPECT_EQ(callback->run_count(), 1);
+  EXPECT_GE(callback->value(), net::OK);
+
+  rv = helper.Read();
+  EXPECT_EQ(rv, net::ERR_IO_PENDING);
+  EXPECT_EQ(callback->run_count(), 1);
+  helper.FastForwardUntilNoTasksRemain();
+  EXPECT_EQ(callback->run_count(), 2);
+  EXPECT_GE(callback->value(), net::OK);
+}
+
 TEST(ThrottlingControllerTest, UploadOnly) {
   ThrottlingControllerTestHelper helper;
   TestCallback* callback = helper.callback();
