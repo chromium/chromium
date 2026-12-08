@@ -2645,9 +2645,10 @@ void LocalFrame::UpdateExtensionScriptTracking() {
   }
   bool should_track =
       Loader().GetDocumentLoader() &&
-      Loader().GetDocumentLoader()->GetScriptInjectionPolicy() !=
-          mojom::blink::ScriptInjectionPolicy::kNone &&
-      RuntimeEnabledFeatures::ExtensionScriptTaggingEnabled();
+      RuntimeEnabledFeatures::ExtensionScriptTaggingEnabled() &&
+      (Loader().GetDocumentLoader()->GetScriptInjectionPolicy() !=
+           mojom::blink::ScriptInjectionPolicy::kNone ||
+       RuntimeEnabledFeatures::ExtensionDynamicScriptMonitoringEnabled());
   if (should_track) {
     if (!extension_script_tracker_) {
       extension_script_tracker_ = MakeGarbageCollected<ExtensionScriptTracker>(

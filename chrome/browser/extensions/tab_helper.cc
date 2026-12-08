@@ -20,8 +20,10 @@
 #include "components/sessions/content/session_tab_helper.h"
 #include "components/sessions/core/session_id.h"
 #include "content/public/browser/back_forward_cache.h"
+#include "content/public/browser/document_service.h"
 #include "content/public/browser/navigation_controller.h"
 #include "content/public/browser/navigation_handle.h"
+#include "content/public/browser/page.h"
 #include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/render_view_host.h"
 #include "content/public/browser/web_contents.h"
@@ -35,14 +37,17 @@
 #include "extensions/browser/permissions/active_tab_permission_granter.h"
 #include "extensions/browser/permissions/site_permissions_helper.h"
 #include "extensions/browser/permissions_manager.h"
+#include "extensions/browser/script_injection_tracker.h"
 #include "extensions/buildflags/buildflags.h"
 #include "extensions/common/extension.h"
 #include "extensions/common/extension_resource.h"
 #include "extensions/common/manifest.h"
 #include "extensions/common/permissions/api_permission.h"
+#include "extensions/common/permissions/permissions_data.h"
 #include "net/base/schemeful_site.h"
 #include "services/metrics/public/cpp/ukm_builders.h"
 #include "services/metrics/public/cpp/ukm_recorder.h"
+#include "third_party/blink/public/mojom/frame/frame.mojom.h"
 
 #if !BUILDFLAG(IS_ANDROID)
 #include "chrome/browser/extensions/api/bookmark_manager_private/bookmark_manager_private_api.h"
@@ -242,7 +247,108 @@ void TabHelper::DidFinishNavigation(
   reload_required_ = false;
   reload_extensions_.clear();
 
+  if (!navigation_handle->IsSameDocument()) {
+    recorded_unbundled_script_extensions_.clear();
+  }
+
   MaybeRecordSearchRedirectMetrics(navigation_handle);
+}
+
+class TabHelper::InjectedScriptHostImpl
+    : public content::DocumentService<blink::mojom::InjectedScriptHost> {
+ public:
+  static void Create(
+      content::RenderFrameHost* rfh,
+      mojo::PendingReceiver<blink::mojom::InjectedScriptHost> receiver) {
+    CHECK(rfh);
+    base::MakeSelfDeleting<InjectedScriptHostImpl>(*rfh, std::move(receiver));
+  }
+
+  InjectedScriptHostImpl(
+      content::RenderFrameHost& rfh,
+      mojo::PendingReceiver<blink::mojom::InjectedScriptHost> receiver,
+      base::SelfDeletingPassKey key)
+      : DocumentService(rfh, std::move(receiver), key) {
+    if (auto* web_contents =
+            WebContents::FromRenderFrameHost(&render_frame_host())) {
+      if (auto* tab_helper = TabHelper::FromWebContents(web_contents)) {
+        ++tab_helper->active_injected_script_host_count_;
+        counted_ = true;
+      }
+    }
+  }
+
+ private:
+  ~InjectedScriptHostImpl() override {
+    if (!counted_) {
+      return;
+    }
+    if (auto* web_contents =
+            WebContents::FromRenderFrameHost(&render_frame_host())) {
+      if (auto* tab_helper = TabHelper::FromWebContents(web_contents)) {
+        --tab_helper->active_injected_script_host_count_;
+      }
+    }
+  }
+
+  // blink::mojom::InjectedScriptHost:
+  void DidExecuteUnbundledScriptFromInjectedScript(
+      const std::string& script_injector_id) override {
+    if (!crx_file::id_util::IdIsValid(script_injector_id)) {
+      ReportBadMessageAndDeleteThis("Invalid extension ID");
+      return;
+    }
+
+    if (!render_frame_host().IsActive() ||
+        !render_frame_host().GetPage().IsPrimary()) {
+      return;
+    }
+
+    if (!ScriptInjectionTracker::DidProcessRunContentScriptFromExtension(
+            *render_frame_host().GetProcess(), script_injector_id)) {
+      return;
+    }
+
+    if (auto* web_contents =
+            WebContents::FromRenderFrameHost(&render_frame_host())) {
+      if (auto* tab_helper = TabHelper::FromWebContents(web_contents)) {
+        tab_helper->RecordUnbundledScriptExecution(script_injector_id);
+      }
+    }
+  }
+
+  bool counted_ = false;
+};
+
+// static
+void TabHelper::BindInjectedScriptHost(
+    content::RenderFrameHost* rfh,
+    mojo::PendingReceiver<blink::mojom::InjectedScriptHost> receiver) {
+  InjectedScriptHostImpl::Create(rfh, std::move(receiver));
+}
+
+void TabHelper::RecordUnbundledScriptExecution(
+    const std::string& script_injector_id) {
+  const Extension* extension =
+      ExtensionRegistry::Get(profile_)->enabled_extensions().GetByID(
+          script_injector_id);
+  if (!extension || extension->manifest_version() < 3 ||
+      Manifest::IsComponentLocation(extension->location()) ||
+      extension->permissions_data()->HasAPIPermission(
+          mojom::APIPermissionID::kUserScripts)) {
+    return;
+  }
+
+  if (!recorded_unbundled_script_extensions_.insert(script_injector_id)
+           .second) {
+    return;
+  }
+
+  ukm::builders::Extensions_ContentScript_UnbundledScriptExecution(
+      ukm::UkmRecorder::GetSourceIdForExtensionUrl(base::PassKey<TabHelper>(),
+                                                   extension->url()))
+      .SetSeen(true)
+      .Record(ukm::UkmRecorder::Get());
 }
 
 void TabHelper::MaybeRecordSearchRedirectMetrics(

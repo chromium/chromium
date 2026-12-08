@@ -3196,6 +3196,11 @@
       status: "stable",
     },
     {
+      name: "ExtensionDynamicScriptMonitoring",
+      public: true,
+      base_feature: "ExtensionDynamicScriptMonitoring",
+    },
+    {
       name: "ExtensionScriptTagging",
       public: true,
       status: "stable",

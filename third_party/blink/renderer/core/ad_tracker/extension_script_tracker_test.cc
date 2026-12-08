@@ -8,8 +8,12 @@
 #include <optional>
 
 #include "base/run_loop.h"
+#include "mojo/public/cpp/bindings/pending_receiver.h"
+#include "mojo/public/cpp/bindings/receiver_set.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/blink/public/common/scheme_registry.h"
+#include "third_party/blink/public/mojom/frame/frame.mojom-blink.h"
+#include "third_party/blink/public/platform/browser_interface_broker_proxy.h"
 #include "third_party/blink/public/web/web_navigation_params.h"
 #include "third_party/blink/public/web/web_script_source.h"
 #include "third_party/blink/renderer/bindings/core/v8/v8_binding_for_core.h"
@@ -25,6 +29,7 @@
 #include "third_party/blink/renderer/platform/heap/garbage_collected.h"
 #include "third_party/blink/renderer/platform/testing/runtime_enabled_features_test_helpers.h"
 #include "third_party/blink/renderer/platform/testing/unit_test_helpers.h"
+#include "third_party/blink/renderer/platform/wtf/functional.h"
 #include "third_party/blink/renderer/platform/wtf/hash_map.h"
 #include "third_party/blink/renderer/platform/wtf/text/wtf_string.h"
 
@@ -66,6 +71,30 @@ class TestExtensionScriptTracker final : public ExtensionScriptTracker {
   HashMap<V8ScriptId, String> registered_urls_;
 };
 
+class DynamicScriptTrackingFrameHost : public mojom::blink::InjectedScriptHost {
+ public:
+  void Bind(mojo::ScopedMessagePipeHandle handle) {
+    receivers_.Add(this,
+                   mojo::PendingReceiver<mojom::blink::InjectedScriptHost>(
+                       std::move(handle)));
+  }
+
+  void DidExecuteUnbundledScriptFromInjectedScript(
+      const String& script_injector_id) override {
+    dynamic_scripts_.push_back(script_injector_id);
+  }
+
+  const Vector<String>& dynamic_scripts() const { return dynamic_scripts_; }
+
+  void ClearDynamicScripts() { dynamic_scripts_.clear(); }
+
+  void ClearReceivers() { receivers_.Clear(); }
+
+ private:
+  mojo::ReceiverSet<mojom::blink::InjectedScriptHost> receivers_;
+  Vector<String> dynamic_scripts_;
+};
+
 class ExtensionTrackingWebFrameClient
     : public frame_test_helpers::TestWebFrameClient {
  public:
@@ -93,12 +122,18 @@ class ExtensionScriptTrackerTest : public SimTest {
         "https://example.com/test.html", "text/html");
 
     LoadURL("https://example.com/test.html");
+    GetDocument().GetFrame()->GetBrowserInterfaceBroker().SetBinderForTesting(
+        mojom::blink::InjectedScriptHost::Name_,
+        BindRepeating(&DynamicScriptTrackingFrameHost::Bind,
+                      Unretained(&frame_host_)));
     tracker_ = MakeGarbageCollected<TestExtensionScriptTracker>(
         GetDocument().GetFrame(),
         GetDocument().GetFrame()->GetOrCreateScriptInitiationMonitor());
   }
 
   void TearDown() override {
+    GetDocument().GetFrame()->GetBrowserInterfaceBroker().SetBinderForTesting(
+        mojom::blink::InjectedScriptHost::Name_, {});
     CommonSchemeRegistry::RemoveURLSchemeAsExtensionForTest("chrome-extension");
     if (tracker_) {
       tracker_->Shutdown();
@@ -150,6 +185,7 @@ class ExtensionScriptTrackerTest : public SimTest {
   std::unique_ptr<SimRequest> main_resource_;
   Persistent<TestExtensionScriptTracker> tracker_;
   raw_ptr<ExtensionTrackingWebFrameClient> web_frame_client_ = nullptr;
+  DynamicScriptTrackingFrameHost frame_host_;
 };
 
 TEST_F(ExtensionScriptTrackerTest, ExtensionScriptDetectedBySchema) {
@@ -520,14 +556,17 @@ TEST_F(ExtensionScriptTrackerTest,
 }
 
 TEST_F(ExtensionScriptTrackerTest, ScriptInjectionPolicyLifecycle) {
+  ScopedExtensionDynamicScriptMonitoringForTest disable_monitoring(false);
+  LocalFrame* frame = GetDocument().GetFrame();
+  ASSERT_TRUE(frame);
+  frame->UpdateExtensionScriptTracking();
+
   SimRequest child_resource("https://example.com/child.html", "text/html");
   main_resource_->Complete(R"(
     <iframe id="child" src="https://example.com/child.html"></iframe>
   )");
   child_resource.Complete("");
 
-  LocalFrame* frame = GetDocument().GetFrame();
-  ASSERT_TRUE(frame);
   auto* child_element = To<HTMLIFrameElement>(GetElementById("child"));
   ASSERT_TRUE(child_element);
   LocalFrame* child_frame = To<LocalFrame>(child_element->ContentFrame());
@@ -644,6 +683,299 @@ TEST_F(ExtensionScriptTrackerTest,
 
   EXPECT_TRUE(last_script_injector_host().empty());
   dest_resource.Complete("<body></body>");
+}
+
+TEST_F(ExtensionScriptTrackerTest, DynamicScriptMonitoring_AllScriptTypes) {
+  ScopedExtensionDynamicScriptMonitoringForTest enable_monitoring(true);
+  main_resource_->Complete("");
+  ExecutionContext* execution_context = GetDocument().GetExecutionContext();
+  ASSERT_TRUE(execution_context);
+
+  const String kExtId1 = "abcdefghijklmnopabcdefghijklmnop";
+  V8ScriptId root_id1(300);
+
+  // Root extension script should not be reported.
+  tracker_->OnScriptRegistered(*execution_context, root_id1,
+                               "chrome-extension://" + kExtId1 + "/root.js",
+                               std::nullopt);
+  base::RunLoop().RunUntilIdle();
+  EXPECT_TRUE(frame_host_.dynamic_scripts().empty());
+
+  // Non-cross-site-HTTP child scripts (WAR, same-site HTTP, inline, blob, data)
+  // should NOT be reported.
+  const char* kIgnoredUrls[] = {
+      "chrome-extension://abcdefghijklmnopabcdefghijklmnop/war.js",
+      "https://sub.example.com/same.js",
+      "{{ id 305 }}",
+      "blob:https://example.com/1234-5678",
+      "data:text/javascript,console.log(1)",
+  };
+  int next_script_id = 310;
+  for (const char* url : kIgnoredUrls) {
+    tracker_->OnScriptRegistered(*execution_context,
+                                 V8ScriptId(next_script_id++), url, root_id1);
+  }
+  base::RunLoop().RunUntilIdle();
+  EXPECT_TRUE(frame_host_.dynamic_scripts().empty());
+
+  // Cross-site external HTTP(S) child script SHOULD be reported, and a second
+  // one from the same extension in the same ExecutionContext should be
+  // deduplicated on the renderer side.
+  tracker_->OnScriptRegistered(*execution_context, V8ScriptId(next_script_id++),
+                               "https://other.org/cross.js", root_id1);
+  tracker_->OnScriptRegistered(*execution_context, V8ScriptId(next_script_id++),
+                               "https://other.com/cross2.js", root_id1);
+  base::RunLoop().RunUntilIdle();
+  ASSERT_EQ(frame_host_.dynamic_scripts().size(), 1u);
+  EXPECT_EQ(frame_host_.dynamic_scripts()[0], kExtId1);
+}
+
+TEST_F(ExtensionScriptTrackerTest, DynamicScriptMonitoring_RealExecution) {
+  ScopedExtensionDynamicScriptMonitoringForTest enable_monitoring(true);
+  main_resource_->Complete("<body></body>");
+  EnableNavigationProtection();
+
+  const String kExtId = "abcdefghijklmnopabcdefghijklmnop";
+
+  // 1. Root script, inline <script>, onclick handler, setTimeout(eval), and
+  // same-site external HTTP script should NOT report.
+  SimSubresourceRequest same_site_script("https://example.com/ext_same.js",
+                                         "text/javascript");
+  ExecuteContentScriptInMainWorld(kExtId, R"SCRIPT({
+    window.rootOnlyRan = true;
+
+    const inlineScript = document.createElement('script');
+    inlineScript.textContent = 'window.inlineRan = true;';
+    document.body.appendChild(inlineScript);
+
+    const btn = document.createElement('button');
+    btn.setAttribute('onclick', 'window.handlerRan = true;');
+    document.body.appendChild(btn);
+    btn.click();
+
+    setTimeout(window.eval, 0, 'window.evalRan = true;');
+
+    const s = document.createElement('script');
+    s.src = 'https://example.com/ext_same.js';
+    document.body.appendChild(s);
+  })SCRIPT");
+  base::RunLoop().RunUntilIdle();
+  same_site_script.Complete("window.sameSiteRan = true;");
+  test::RunPendingTasks();
+  base::RunLoop().RunUntilIdle();
+  EXPECT_TRUE(frame_host_.dynamic_scripts().empty());
+
+  // 2. Cross-site external HTTP script loaded by extension script SHOULD
+  // report.
+  SimSubresourceRequest cross_site_script("https://other.org/ext_cross.js",
+                                          "text/javascript");
+  ExecuteContentScriptInMainWorld(kExtId, R"SCRIPT({
+    const s = document.createElement('script');
+    s.src = 'https://other.org/ext_cross.js';
+    document.body.appendChild(s);
+  })SCRIPT");
+  base::RunLoop().RunUntilIdle();
+  cross_site_script.Complete("window.crossSiteRan = true;");
+  test::RunPendingTasks();
+  base::RunLoop().RunUntilIdle();
+  ASSERT_EQ(frame_host_.dynamic_scripts().size(), 1u);
+  EXPECT_EQ(frame_host_.dynamic_scripts()[0], kExtId);
+
+  // 3. Cross-site external HTTP script inside an extension-created
+  // non-sandboxed srcdoc iframe SHOULD report.
+  frame_host_.ClearDynamicScripts();
+  SimSubresourceRequest srcdoc_cross_script("https://other.org/srcdoc_cross.js",
+                                            "text/javascript");
+  ExecuteContentScriptInMainWorld(kExtId, R"SCRIPT({
+    const iframe = document.createElement('iframe');
+    iframe.srcdoc = '<script src="https://other.org/srcdoc_cross.js"></script>';
+    document.body.appendChild(iframe);
+  })SCRIPT");
+  base::RunLoop().RunUntilIdle();
+  srcdoc_cross_script.Complete("window.srcdocCrossRan = true;");
+  test::RunPendingTasks();
+  base::RunLoop().RunUntilIdle();
+  ASSERT_EQ(frame_host_.dynamic_scripts().size(), 1u);
+  EXPECT_EQ(frame_host_.dynamic_scripts()[0], kExtId);
+
+  // 4. Cross-site external HTTP script inside an extension-created sandboxed
+  // (opaque-origin) iframe should NOT report.
+  frame_host_.ClearDynamicScripts();
+  SimSubresourceRequest sandboxed_cross_script(
+      "https://other.org/sandboxed_cross.js", "text/javascript");
+  ExecuteContentScriptInMainWorld(kExtId, R"SCRIPT({
+    const iframe = document.createElement('iframe');
+    iframe.sandbox = 'allow-scripts';
+    iframe.srcdoc = '<script src="https://other.org/sandboxed_cross.js"></script>';
+    document.body.appendChild(iframe);
+  })SCRIPT");
+  base::RunLoop().RunUntilIdle();
+  sandboxed_cross_script.Complete("window.sandboxedCrossRan = true;");
+  test::RunPendingTasks();
+  base::RunLoop().RunUntilIdle();
+  EXPECT_TRUE(frame_host_.dynamic_scripts().empty());
+
+  // 5. Cross-site external HTTP script inside a same-origin framed webpage
+  // (<iframe src="https://example.com/...">) should NOT report.
+  frame_host_.ClearDynamicScripts();
+  SimRequest framed_page("https://example.com/framed.html", "text/html");
+  SimSubresourceRequest framed_cross_script("https://other.org/framed_cross.js",
+                                            "text/javascript");
+  ExecuteContentScriptInMainWorld(kExtId, R"SCRIPT({
+    const iframe = document.createElement('iframe');
+    iframe.src = 'https://example.com/framed.html';
+    document.body.appendChild(iframe);
+  })SCRIPT");
+  base::RunLoop().RunUntilIdle();
+  framed_page.Complete(
+      "<script src='https://other.org/framed_cross.js'></script>");
+  base::RunLoop().RunUntilIdle();
+  framed_cross_script.Complete("window.framedCrossRan = true;");
+  test::RunPendingTasks();
+  base::RunLoop().RunUntilIdle();
+  EXPECT_TRUE(frame_host_.dynamic_scripts().empty());
+}
+
+TEST_F(ExtensionScriptTrackerTest,
+       DynamicScriptMonitoring_EnablesTrackerWhenPolicyIsNone) {
+  main_resource_->Complete("<body></body>");
+  // Detach the test-created tracker so we can test LocalFrame's own tracker
+  // management via UpdateExtensionScriptTracking().
+  tracker_->Shutdown();
+  tracker_ = nullptr;
+  GetDocument().GetFrame()->SetExtensionScriptTrackerForTesting(nullptr);
+  GetDocument()
+      .GetFrame()
+      ->Loader()
+      .GetDocumentLoader()
+      ->SetScriptInjectionPolicyForTesting(
+          mojom::blink::ScriptInjectionPolicy::kNone);
+
+  {
+    ScopedExtensionDynamicScriptMonitoringForTest disable_monitoring(false);
+    GetDocument().GetFrame()->UpdateExtensionScriptTracking();
+    EXPECT_EQ(nullptr, GetDocument().GetFrame()->GetExtensionScriptTracker());
+  }
+
+  {
+    ScopedExtensionDynamicScriptMonitoringForTest enable_monitoring(true);
+    GetDocument().GetFrame()->UpdateExtensionScriptTracking();
+    EXPECT_NE(nullptr, GetDocument().GetFrame()->GetExtensionScriptTracker());
+
+    const String kExtId = "abcdefghijklmnopabcdefghijklmnop";
+    SimSubresourceRequest cross_script("https://other.org/cross_none.js",
+                                       "text/javascript");
+    ExecuteContentScriptInMainWorld(kExtId, R"SCRIPT(
+      const s = document.createElement('script');
+      s.src = 'https://other.org/cross_none.js';
+      document.body.appendChild(s);
+    )SCRIPT");
+    base::RunLoop().RunUntilIdle();
+    cross_script.Complete("window.crossNoneRan = true;");
+    test::RunPendingTasks();
+    base::RunLoop().RunUntilIdle();
+    ASSERT_EQ(frame_host_.dynamic_scripts().size(), 1u);
+    EXPECT_EQ(frame_host_.dynamic_scripts()[0], kExtId);
+  }
+}
+
+TEST_F(ExtensionScriptTrackerTest,
+       DynamicScriptMonitoring_AboutBlankIframeDocumentWrite) {
+  ScopedExtensionDynamicScriptMonitoringForTest enable_monitoring(true);
+  main_resource_->Complete("<body></body>");
+  EnableNavigationProtection();
+
+  const String kExtId = "abcdefghijklmnopabcdefghijklmnop";
+  SimSubresourceRequest docwrite_script("https://other.org/docwrite_cross.js",
+                                        "text/javascript");
+  ExecuteContentScriptInMainWorld(kExtId, R"SCRIPT({
+    const iframe = document.createElement('iframe');
+    document.body.appendChild(iframe);
+    iframe.contentDocument.write(
+        '<script src="https://other.org/docwrite_cross.js"><\/script>');
+    iframe.contentDocument.close();
+  })SCRIPT");
+  base::RunLoop().RunUntilIdle();
+  docwrite_script.Complete("window.docwriteCrossRan = true;");
+  test::RunPendingTasks();
+  base::RunLoop().RunUntilIdle();
+
+  EXPECT_NE(V8ScriptId(), tracker_->FindScriptIdByUrl("docwrite_cross.js"));
+  ASSERT_EQ(frame_host_.dynamic_scripts().size(), 1u);
+  EXPECT_EQ(frame_host_.dynamic_scripts()[0], kExtId);
+}
+
+TEST_F(ExtensionScriptTrackerTest,
+       DynamicScriptMonitoring_NestedSrcdocInFramedHttpPageExempt) {
+  ScopedExtensionDynamicScriptMonitoringForTest enable_monitoring(true);
+  main_resource_->Complete("<body></body>");
+  EnableNavigationProtection();
+
+  const String kExtId = "abcdefghijklmnopabcdefghijklmnop";
+  SimRequest framed_page("https://example.com/framed.html", "text/html");
+  SimSubresourceRequest nested_script("https://other.org/nested_srcdoc.js",
+                                      "text/javascript");
+  ExecuteContentScriptInMainWorld(kExtId, R"SCRIPT({
+    const iframe = document.createElement('iframe');
+    iframe.src = 'https://example.com/framed.html';
+    document.body.appendChild(iframe);
+  })SCRIPT");
+  base::RunLoop().RunUntilIdle();
+  framed_page.Complete(
+      "<iframe srcdoc=\"<script "
+      "src='https://other.org/nested_srcdoc.js'></script>\"></iframe>");
+  base::RunLoop().RunUntilIdle();
+  nested_script.Complete("window.nestedSrcdocRan = true;");
+  test::RunPendingTasks();
+  base::RunLoop().RunUntilIdle();
+
+  EXPECT_NE(V8ScriptId(), tracker_->FindScriptIdByUrl("nested_srcdoc.js"));
+  EXPECT_TRUE(frame_host_.dynamic_scripts().empty());
+}
+
+TEST_F(ExtensionScriptTrackerTest,
+       DynamicScriptMonitoring_RebindsAfterCrossDocumentNavigation) {
+  ScopedExtensionDynamicScriptMonitoringForTest enable_monitoring(true);
+  main_resource_->Complete("<body></body>");
+
+  const String kExtId = "abcdefghijklmnopabcdefghijklmnop";
+  ExecutionContext* context1 = GetDocument().GetExecutionContext();
+  ASSERT_TRUE(context1);
+
+  V8ScriptId root_id1(400);
+  tracker_->OnScriptRegistered(*context1, root_id1,
+                               "chrome-extension://" + kExtId + "/root.js",
+                               std::nullopt);
+  tracker_->OnScriptRegistered(*context1, V8ScriptId(401),
+                               "https://other.org/cross1.js", root_id1);
+  base::RunLoop().RunUntilIdle();
+  ASSERT_EQ(frame_host_.dynamic_scripts().size(), 1u);
+  EXPECT_EQ(frame_host_.dynamic_scripts()[0], kExtId);
+
+  // Simulate DocumentService tearing down its Mojo receiver on a same-process
+  // cross-document navigation that reuses LocalFrame and
+  // ExtensionScriptTracker.
+  frame_host_.ClearDynamicScripts();
+  frame_host_.ClearReceivers();
+
+  SimRequest second_page("https://example.com/page2.html", "text/html");
+  LoadURL("https://example.com/page2.html");
+  second_page.Complete("<body></body>");
+  base::RunLoop().RunUntilIdle();
+
+  ExecutionContext* context2 = GetDocument().GetExecutionContext();
+  ASSERT_TRUE(context2);
+  ASSERT_NE(context1, context2);
+
+  V8ScriptId root_id2(410);
+  tracker_->OnScriptRegistered(*context2, root_id2,
+                               "chrome-extension://" + kExtId + "/root.js",
+                               std::nullopt);
+  tracker_->OnScriptRegistered(*context2, V8ScriptId(411),
+                               "https://other.org/cross2.js", root_id2);
+  base::RunLoop().RunUntilIdle();
+  ASSERT_EQ(frame_host_.dynamic_scripts().size(), 1u);
+  EXPECT_EQ(frame_host_.dynamic_scripts()[0], kExtId);
 }
 
 }  // namespace blink

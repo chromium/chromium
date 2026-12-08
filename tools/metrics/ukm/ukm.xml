@@ -8660,6 +8660,24 @@ be describing additional metrics about the same event.
   </metric>
 </event>
 
+<event name="Extensions.ContentScript.UnbundledScriptExecution">
+  <owner>jkarlin@chromium.org</owner>
+  <owner>yaoxia@chromium.org</owner>
+  <owner>extensions-core@chromium.org</owner>
+  <summary>
+    Recorded when a Manifest V3 extension's injected script executes a
+    cross-site external HTTP(S) child script in a web page (excluding component
+    extensions, userScripts extensions, sandboxed/opaque-origin frames, and
+    scripts inside extension-created HTTP(S) iframes). Recorded at most once per
+    extension per primary main frame navigation.
+  </summary>
+  <metric name="Seen" enum="Boolean">
+    <summary>
+      Dummy Boolean as UKM does not support events with no metrics.
+    </summary>
+  </metric>
+</event>
+
 <event name="Extensions.DeclarativeNetRequest.DSERedirect">
   <owner>quarz@chromium.org</owner>
   <owner>extensions-core@chromium.org</owner>

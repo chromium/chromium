@@ -3,9 +3,11 @@
 // found in the LICENSE file.
 
 #include "base/strings/stringprintf.h"
+#include "base/test/run_until.h"
 #include "base/test/scoped_feature_list.h"
 #include "chrome/browser/extensions/extension_browsertest.h"
 #include "chrome/browser/extensions/extension_tab_util.h"
+#include "chrome/browser/extensions/tab_helper.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/search_engines/template_url_service_factory.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
@@ -14,6 +16,7 @@
 #include "components/search_engines/template_url.h"
 #include "components/search_engines/template_url_service.h"
 #include "components/ukm/test_ukm_recorder.h"
+#include "content/public/browser/back_forward_cache.h"
 #include "content/public/common/content_switches.h"
 #include "content/public/test/browser_test.h"
 #include "content/public/test/browser_test_utils.h"
@@ -36,11 +39,14 @@ namespace extensions {
 class ExtensionScriptTrackerBrowserTest : public ExtensionBrowserTest {
  public:
   ExtensionScriptTrackerBrowserTest()
-      : feature_list_({blink::features::kExtensionScriptTagging,
-                       blink::features::kExtensionScriptTaggingTestingAPI}),
-        prerender_helper_(base::BindRepeating(
+      : prerender_helper_(base::BindRepeating(
             &ExtensionScriptTrackerBrowserTest::GetWebContents,
-            base::Unretained(this))) {}
+            base::Unretained(this))) {
+    feature_list_.InitWithFeatures(
+        {blink::features::kExtensionScriptTagging,
+         blink::features::kExtensionScriptTaggingTestingAPI},
+        {blink::features::kExtensionDynamicScriptMonitoring});
+  }
 
  protected:
   void SetUpCommandLine(base::CommandLine* command_line) override {
@@ -185,6 +191,60 @@ class ExtensionScriptTrackerBrowserTest : public ExtensionBrowserTest {
     EXPECT_TRUE(content::ExecJs(rfh.render_frame_host(), script));
   }
 
+  // Loads an extension with a content script that injects `web_accessible.js`
+  // as a web-accessible resource and forwards a `message_name` CustomEvent as
+  // `chrome.test.sendMessage(message_name)`.
+  const Extension* LoadWebAccessibleScriptExtension(
+      TestExtensionDir& dir,
+      const std::string& name,
+      const std::string& message_name,
+      const std::string& web_accessible_js) {
+    dir.WriteManifest(base::StringPrintf(R"({
+      "name": "%s",
+      "version": "1.0",
+      "manifest_version": 3,
+      "content_scripts": [{
+        "matches": ["*://example.com/*"],
+        "js": ["content_script.js"],
+        "run_at": "document_end"
+      }],
+      "web_accessible_resources": [{
+        "resources": ["web_accessible.js"],
+        "matches": ["*://example.com/*"]
+      }]
+    })",
+                                         name.c_str()));
+    dir.WriteFile(
+        FILE_PATH_LITERAL("content_script.js"),
+        base::StringPrintf(R"(
+      window.addEventListener('%s', () => {
+        chrome.test.sendMessage('%s');
+      });
+      const s = document.createElement('script');
+      s.src = chrome.runtime.getURL('web_accessible.js');
+      document.body.appendChild(s);
+    )",
+                           message_name.c_str(), message_name.c_str()));
+    dir.WriteFile(FILE_PATH_LITERAL("web_accessible.js"), web_accessible_js);
+    const Extension* extension = LoadExtension(dir.UnpackedPath());
+    EXPECT_TRUE(extension);
+    return extension;
+  }
+
+  auto WaitForUnbundledScriptUkmEntries(
+      ukm::TestAutoSetUkmRecorder& ukm_recorder,
+      size_t expected_count) {
+    using UkmEntry =
+        ukm::builders::Extensions_ContentScript_UnbundledScriptExecution;
+    EXPECT_TRUE(base::test::RunUntil([&]() {
+      return ukm_recorder.GetEntriesByName(UkmEntry::kEntryName).size() >=
+             expected_count;
+    }));
+    auto entries = ukm_recorder.GetEntriesByName(UkmEntry::kEntryName);
+    EXPECT_EQ(expected_count, entries.size());
+    return entries;
+  }
+
   // Returns whether a given extension script relative path is marked.
   bool IsExtensionScriptUrlMarked(const content::ToRenderFrameHost& rfh,
                                   const Extension* extension,
@@ -217,13 +277,14 @@ class ExtensionScriptTrackerBrowserTest : public ExtensionBrowserTest {
     return response;
   }
 
-  // Feature list used to enable extension script tagging and its testing API.
-  base::test::ScopedFeatureList feature_list_;
-
   // Map of URL path to content for mock HTTP script responses.
   std::map<std::string, std::string> script_responses_;
 
   content::test::PrerenderTestHelper prerender_helper_;
+
+  // Feature list used to enable extension script tagging and its testing API.
+  // Declared after `prerender_helper_` so it is destroyed before it (LIFO).
+  base::test::ScopedFeatureList feature_list_;
 };
 
 IN_PROC_BROWSER_TEST_F(ExtensionScriptTrackerBrowserTest,
@@ -1605,6 +1666,269 @@ IN_PROC_BROWSER_TEST_F(ExtensionScriptTrackerBrowserTest,
                   .GetEntriesByName(
                       ukm::builders::Extensions_SearchRedirect::kEntryName)
                   .empty());
+}
+
+class ExtensionDynamicScriptMonitoringBrowserTest
+    : public ExtensionScriptTrackerBrowserTest {
+ protected:
+  // Navigates away to a cross-site page (with BFCache disabled so the old
+  // LocalFrame tears down) and waits for TabHelper's InjectedScriptHost
+  // receiver to disconnect. Mojo FIFO guarantees all prior messages sent on
+  // that pipe were dispatched before the disconnect.
+  void FlushInjectedScriptHost() {
+    web_contents()->GetController().GetBackForwardCache().DisableForTesting(
+        content::BackForwardCache::TEST_REQUIRES_NO_CACHING);
+    ASSERT_TRUE(ui_test_utils::NavigateToURL(
+        browser(), embedded_test_server()->GetURL("other.com", "/empty.html")));
+    ASSERT_TRUE(base::test::RunUntil([&]() {
+      return !TabHelper::FromWebContents(web_contents())
+                  ->HasInjectedScriptHostReceiversForTesting();
+    }));
+  }
+
+ private:
+  base::test::ScopedFeatureList dynamic_monitoring_feature_list_{
+      blink::features::kExtensionDynamicScriptMonitoring};
+};
+
+IN_PROC_BROWSER_TEST_F(ExtensionDynamicScriptMonitoringBrowserTest,
+                       UnbundledScriptExecution_RecordedAndDeduplicated) {
+  ukm::TestAutoSetUkmRecorder ukm_recorder;
+  ukm_recorder.SetIsWebstoreExtensionCallback(
+      base::BindRepeating([](std::string_view) { return true; }));
+
+  GURL same_site_url = RegisterScriptResponse("example.com", "/same1.js",
+                                              "window.same1Executed = true;");
+  GURL cross_site_url1 = RegisterScriptResponse(
+      "other.com", "/cross1.js", "window.cross1Executed = true;");
+  GURL cross_site_url2 = RegisterScriptResponse(
+      "other.org", "/cross2.js", "window.cross2Executed = true;");
+
+  // Extension 1: Only runs a content script and a web-accessible resource
+  // (should NOT record UnbundledScriptExecution).
+  TestExtensionDir web_accessible_only_dir;
+  ASSERT_TRUE(LoadWebAccessibleScriptExtension(
+      web_accessible_only_dir, "Web Accessible Only Extension",
+      "web_accessible_only_done",
+      "window.dispatchEvent(new CustomEvent('web_accessible_only_done'));"));
+
+  // Extension 2: MV3 extension with userScripts permission (exempt by policy,
+  // should NOT record UnbundledScriptExecution).
+  TestExtensionDir user_scripts_dir;
+  user_scripts_dir.WriteManifest(R"({
+    "name": "UserScripts Exempt Extension",
+    "version": "1.0",
+    "manifest_version": 3,
+    "permissions": ["userScripts"],
+    "content_scripts": [{
+      "matches": ["*://example.com/*"],
+      "js": ["content_script.js"],
+      "world": "MAIN",
+      "run_at": "document_end"
+    }]
+  })");
+  user_scripts_dir.WriteFile(
+      FILE_PATH_LITERAL("content_script.js"),
+      base::StringPrintf(R"(
+    const s = document.createElement('script');
+    s.src = '%s';
+    s.onload = () => { window.userScriptsExtDone = true; };
+    document.body.appendChild(s);
+  )",
+                         cross_site_url1.spec().c_str()));
+  ASSERT_TRUE(LoadExtension(user_scripts_dir.UnpackedPath()));
+
+  // Extension 3: Executes non-cross-site-HTTP scripts (same-site HTTP, inline,
+  // onclick, blob, data URL, eval/Function) plus two cross-site external HTTP
+  // scripts — should record UnbundledScriptExecution exactly once (deduplicated
+  // per extension per navigation).
+  TestExtensionDir dynamic_dir;
+  const Extension* dynamic_extension = LoadWebAccessibleScriptExtension(
+      dynamic_dir, "Dynamic Script Monitor Test", "dynamic_done",
+      base::StringPrintf(
+          R"(
+    function loadScript(src) {
+      return new Promise(resolve => {
+        const s = document.createElement('script');
+        s.src = src;
+        s.onload = resolve;
+        document.body.appendChild(s);
+      });
+    }
+
+    (async () => {
+      await loadScript('%s');
+      await loadScript('%s');
+      await loadScript('%s');
+
+      const inline1 = document.createElement('script');
+      inline1.textContent = 'window.inline1Executed = true;';
+      document.body.appendChild(inline1);
+
+      const btn = document.createElement('button');
+      btn.setAttribute('onclick', 'window.inlineHandlerExecuted = true;');
+      document.body.appendChild(btn);
+      btn.click();
+
+      const blob = new Blob(['window.blobExecuted = true;'],
+                            {type: 'text/javascript'});
+      await loadScript(URL.createObjectURL(blob));
+
+      await loadScript('data:text/javascript,window.dataExecuted = true;');
+
+      await new Promise(resolve => {
+        setTimeout(window.eval, 0, 'window.evalExecuted = true;');
+        setTimeout(window.Function, 0, 'window.funcExecuted = true;');
+        setTimeout(resolve, 0);
+      });
+
+      window.dispatchEvent(new CustomEvent('dynamic_done'));
+    })();
+  )",
+          same_site_url.spec().c_str(), cross_site_url1.spec().c_str(),
+          cross_site_url2.spec().c_str()));
+  ASSERT_TRUE(dynamic_extension);
+
+  ExtensionTestMessageListener web_accessible_only_listener(
+      "web_accessible_only_done");
+  ExtensionTestMessageListener dynamic_listener("dynamic_done");
+  ASSERT_TRUE(
+      ui_test_utils::NavigateToURL(browser(), GetDefaultSearchResultUrl()));
+  ASSERT_TRUE(web_accessible_only_listener.WaitUntilSatisfied());
+  ASSERT_TRUE(dynamic_listener.WaitUntilSatisfied());
+  WaitForJsCondition(web_contents(), "window.userScriptsExtDone === true");
+
+  WaitForUnbundledScriptUkmEntries(ukm_recorder, 1u);
+  FlushInjectedScriptHost();
+
+  using UkmEntry =
+      ukm::builders::Extensions_ContentScript_UnbundledScriptExecution;
+  auto entries = ukm_recorder.GetEntriesByName(UkmEntry::kEntryName);
+  ASSERT_EQ(entries.size(), 1u);
+  EXPECT_EQ(ukm::GetSourceIdType(entries[0]->source_id),
+            ukm::SourceIdType::EXTENSION_ID);
+  const ukm::UkmSource* source =
+      ukm_recorder.GetSourceForSourceId(entries[0]->source_id);
+  ASSERT_TRUE(source);
+  EXPECT_EQ(source->url(),
+            Extension::GetBaseURLFromExtensionId(dynamic_extension->id()));
+  ukm_recorder.ExpectEntryMetric(entries[0], UkmEntry::kSeenName, true);
+}
+
+IN_PROC_BROWSER_TEST_F(
+    ExtensionDynamicScriptMonitoringBrowserTest,
+    UnbundledScriptExecution_ResetOnCrossDocumentNavigationNotSameDocument) {
+  ukm::TestAutoSetUkmRecorder ukm_recorder;
+  ukm_recorder.SetIsWebstoreExtensionCallback(
+      base::BindRepeating([](std::string_view) { return true; }));
+
+  GURL cross_site_url = RegisterScriptResponse(
+      "other.org", "/nav_cross.js",
+      "window.crossCount = (window.crossCount || 0) + 1;");
+
+  TestExtensionDir test_dir;
+  test_dir.WriteManifest(R"({
+    "name": "Dynamic Script Navigation Reset Test",
+    "version": "1.0",
+    "manifest_version": 3,
+    "content_scripts": [{
+      "matches": ["*://example.com/*"],
+      "js": ["content_script.js"],
+      "world": "MAIN",
+      "run_at": "document_end"
+    }]
+  })");
+  test_dir.WriteFile(FILE_PATH_LITERAL("content_script.js"),
+                     base::StringPrintf(R"(
+    function injectCrossSite() {
+      const s = document.createElement('script');
+      s.src = '%s';
+      document.body.appendChild(s);
+    }
+    injectCrossSite();
+    window.addEventListener('hashchange', injectCrossSite);
+  )",
+                                        cross_site_url.spec().c_str()));
+
+  const Extension* extension = LoadExtension(test_dir.UnpackedPath());
+  ASSERT_TRUE(extension);
+
+  GURL search_url = GetDefaultSearchResultUrl();
+
+  ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), search_url));
+  WaitForJsCondition(web_contents(), "window.crossCount === 1");
+  WaitForUnbundledScriptUkmEntries(ukm_recorder, 1u);
+
+  // Same-document navigation should NOT reset deduplication.
+  ASSERT_TRUE(
+      ui_test_utils::NavigateToURL(browser(), search_url.Resolve("#section1")));
+  WaitForJsCondition(web_contents(), "window.crossCount === 2");
+
+  // Cross-document navigation SHOULD reset deduplication and record again.
+  // Flushing afterwards guarantees both the same-document and cross-document
+  // IPCs have been processed (a missed dedup would yield 3 entries instead of
+  // 2).
+  ASSERT_TRUE(ui_test_utils::NavigateToURL(
+      browser(),
+      embedded_test_server()->GetURL("example.com", "/empty.html?q=test2")));
+  WaitForJsCondition(web_contents(), "window.crossCount === 1");
+  WaitForUnbundledScriptUkmEntries(ukm_recorder, 2u);
+  FlushInjectedScriptHost();
+  EXPECT_EQ(
+      2u,
+      ukm_recorder
+          .GetEntriesByName(
+              ukm::builders::Extensions_ContentScript_UnbundledScriptExecution::
+                  kEntryName)
+          .size());
+}
+
+IN_PROC_BROWSER_TEST_F(ExtensionDynamicScriptMonitoringBrowserTest,
+                       UnbundledScriptExecution_RecordedOnNonDsePage) {
+  ukm::TestAutoSetUkmRecorder ukm_recorder;
+
+  GURL cross_site_script_url = RegisterScriptResponse(
+      "other.org", "/dynamic_cross.js", "window.crossRan = true;");
+
+  TestExtensionDir test_dir;
+  test_dir.WriteManifest(R"({
+    "name": "Dynamic Script Non-DSE Page Test",
+    "version": "1.0",
+    "manifest_version": 3,
+    "content_scripts": [{
+      "matches": ["*://non-search.com/*"],
+      "js": ["content_script.js"],
+      "world": "MAIN",
+      "run_at": "document_end"
+    }]
+  })");
+  test_dir.WriteFile(FILE_PATH_LITERAL("content_script.js"),
+                     base::StringPrintf(R"(
+    const inlineScript = document.createElement('script');
+    inlineScript.textContent = 'window.inlineRan = true;';
+    document.body.appendChild(inlineScript);
+
+    const extScript = document.createElement('script');
+    extScript.src = '%s';
+    extScript.onload = () => { window.done = true; };
+    document.body.appendChild(extScript);
+  )",
+                                        cross_site_script_url.spec().c_str()));
+
+  const Extension* extension = LoadExtension(test_dir.UnpackedPath());
+  ASSERT_TRUE(extension);
+
+  GURL non_search_url =
+      embedded_test_server()->GetURL("non-search.com", "/empty.html");
+  ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), non_search_url));
+  WaitForJsCondition(web_contents(), "window.done === true");
+
+  using UkmEntry =
+      ukm::builders::Extensions_ContentScript_UnbundledScriptExecution;
+  auto entries = WaitForUnbundledScriptUkmEntries(ukm_recorder, 1u);
+  ukm_recorder.ExpectEntryMetric(entries[0], UkmEntry::kSeenName, true);
+  EXPECT_EQ(ukm::GetSourceIdType(entries[0]->source_id),
+            ukm::SourceIdType::EXTENSION_ID);
 }
 
 }  // namespace extensions

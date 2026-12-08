@@ -7,10 +7,13 @@
 
 #include <optional>
 
+#include "third_party/blink/public/mojom/frame/frame.mojom-blink.h"
 #include "third_party/blink/renderer/core/ad_tracker/monkey_patchable_api.h"
 #include "third_party/blink/renderer/core/ad_tracker/script_ancestry_tracker.h"
 #include "third_party/blink/renderer/core/core_export.h"
+#include "third_party/blink/renderer/platform/heap/collection_support/heap_hash_map.h"
 #include "third_party/blink/renderer/platform/heap/garbage_collected.h"
+#include "third_party/blink/renderer/platform/mojo/heap_mojo_remote.h"
 #include "third_party/blink/renderer/platform/wtf/hash_map.h"
 #include "third_party/blink/renderer/platform/wtf/hash_set.h"
 #include "third_party/blink/renderer/platform/wtf/text/string_hash.h"
@@ -20,6 +23,7 @@
 namespace blink {
 
 class ExecutionContext;
+class LocalDOMWindow;
 class LocalFrame;
 class ScriptInitiationMonitor;
 
@@ -59,11 +63,23 @@ class CORE_EXPORT ExtensionScriptTracker : public ScriptAncestryTracker {
   friend class ExtensionScriptTrackerTest;
 
   String GetExtensionIdForScript(std::optional<V8ScriptId> script_id) const;
+  bool IsInExemptMarkedFrame(const LocalFrame* frame) const;
 
   HashMap<V8ScriptId, String> extension_scripts_;
   // Test-only set of extension script URLs, populated when
   // ExtensionScriptTaggingTestingAPI is enabled.
   HashSet<String> extension_script_urls_;
+
+  // Tracks extension IDs already reported via `injected_script_host_` per
+  // ExecutionContext to avoid redundant IPCs.
+  HeapHashMap<WeakMember<ExecutionContext>, HashSet<String>>
+      reported_unbundled_script_extensions_;
+
+  HeapMojoRemote<mojom::blink::InjectedScriptHost> injected_script_host_{
+      nullptr};
+  // The local root's LocalDOMWindow that `injected_script_host_` was bound
+  // against; used to rebind when a reused LocalFrame commits a new document.
+  WeakMember<LocalDOMWindow> injected_script_host_window_;
 };
 
 }  // namespace blink

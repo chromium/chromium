@@ -877,6 +877,18 @@ struct SnapshotAccessibilityTreeParams {
   mojo_base.mojom.TimeDelta timeout;
 };
 
+// Implemented in the browser process (extensions::TabHelper) and bound per
+// RenderFrameHost via BrowserInterfaceBroker from Blink renderer local roots
+// (ExtensionScriptTracker). Notifies the browser when an injected script
+// executes a cross-site external HTTP(S) child script.
+interface InjectedScriptHost {
+  // Notifies the browser that an injected script executed a cross-site
+  // external HTTP(S) child script. `script_injector_id` is an untrusted
+  // extension ID string from the renderer and is validated against the
+  // browser's enabled extension registry before recording metrics.
+  DidExecuteUnbundledScriptFromInjectedScript(string script_injector_id);
+};
+
 // Implemented in Blink, this interface defines frame-specific methods that will
 // be invoked from the browser process (e.g. content::RenderFrameHostImpl).
 //

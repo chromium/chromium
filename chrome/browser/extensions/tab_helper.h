@@ -23,6 +23,8 @@
 #include "extensions/buildflags/buildflags.h"
 #include "extensions/common/extension_id.h"
 #include "extensions/common/stack_frame.h"
+#include "mojo/public/cpp/bindings/pending_receiver.h"
+#include "third_party/blink/public/mojom/frame/frame.mojom-forward.h"
 #include "third_party/skia/include/core/SkBitmap.h"
 
 static_assert(BUILDFLAG(ENABLE_EXTENSIONS_CORE));
@@ -46,6 +48,14 @@ class TabHelper : public content::WebContentsObserver,
   TabHelper& operator=(const TabHelper&) = delete;
 
   ~TabHelper() override;
+
+  static void BindInjectedScriptHost(
+      content::RenderFrameHost* rfh,
+      mojo::PendingReceiver<blink::mojom::InjectedScriptHost> receiver);
+
+  bool HasInjectedScriptHostReceiversForTesting() const {
+    return active_injected_script_host_count_ > 0;
+  }
 
   // Sets whether the tab will require a page reload for applying
   // `site_setting`.
@@ -91,6 +101,10 @@ class TabHelper : public content::WebContentsObserver,
   void OnVisibilityChanged(content::Visibility visibility) override;
   void WebContentsDestroyed() override;
 
+  class InjectedScriptHostImpl;
+
+  void RecordUnbundledScriptExecution(const std::string& script_injector_id);
+
   // ExtensionFunctionDispatcher::Delegate overrides.
   WindowController* GetExtensionWindowController() override;
 
@@ -126,6 +140,14 @@ class TabHelper : public content::WebContentsObserver,
 
   // Extensions that require a page reload to apply changes.
   std::vector<scoped_refptr<const Extension>> reload_extensions_;
+
+  // Tracks extension IDs whose unbundled script execution has already been
+  // recorded to UKM for the current primary main frame navigation.
+  std::set<ExtensionId> recorded_unbundled_script_extensions_;
+
+  // Number of active DocumentService-backed InjectedScriptHost receivers
+  // associated with this tab (for test synchronization).
+  size_t active_injected_script_host_count_ = 0;
 
   base::ScopedObservation<ExtensionRegistry, ExtensionRegistryObserver>
       registry_observation_{this};
