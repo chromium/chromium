@@ -16,6 +16,7 @@
 #include "base/containers/to_vector.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
+#include "base/functional/function_ref.h"
 #include "base/memory/ptr_util.h"
 #include "base/numerics/angle_conversions.h"
 #include "base/run_loop.h"
@@ -17240,12 +17241,18 @@ class UnboundedElementTest : public LayerTreeHostImplTest {
   };
 
   // Adds a layer under `parent` that draws a quad into its own render surface.
-  LayerImpl* AddSurfaceLayer(LayerImpl* parent, RenderSurfaceReason reason) {
+  LayerImpl* AddSurfaceLayer(LayerImpl* parent,
+                             RenderSurfaceReason reason,
+                             gfx::Vector2dF translation = {}) {
     auto* layer = AddLayer<SolidColorLayerImpl>(host_impl_->active_tree());
     layer->SetBounds(gfx::Size(10, 10));
     layer->SetDrawsContent(true);
     layer->SetBackgroundColor(SkColors::kRed);
     CopyProperties(parent, layer);
+    if (!translation.IsZero()) {
+      CreateTransformNode(layer).local.Translate(translation.x(),
+                                                 translation.y());
+    }
     CreateEffectNode(layer).render_surface_reason = reason;
     return layer;
   }
@@ -17254,23 +17261,34 @@ class UnboundedElementTest : public LayerTreeHostImplTest {
     return GetRenderSurface(layer)->render_pass_id();
   }
 
-  // Draws a frame and returns the render pass ids of the main and unbounded
-  // frames, in draw order.
-  FramePassIds DrawFrameAndGetPassIds() {
+  // Updates draw properties, prepares and draws a frame, and invokes `inspect`
+  // with the populated `TestFrameData` between `PrepareToDraw()` and
+  // `DrawLayers()`.
+  void DrawAndInspectFrame(
+      base::FunctionRef<void(const TestFrameData&)> inspect) {
     UpdateDrawProperties(host_impl_->active_tree());
     auto args = viz::CreateBeginFrameArgsForTesting(
         BEGINFRAME_FROM_HERE, viz::BeginFrameArgs::kManualSourceId, 1,
         base::TimeTicks() + base::Milliseconds(1));
     host_impl_->WillBeginImplFrame(args);
     TestFrameData frame;
-    EXPECT_EQ(DrawResult::kSuccess, host_impl_->PrepareToDraw(&frame));
-    FramePassIds ids{
-        base::ToVector(frame.render_passes, &viz::CompositorRenderPass::id),
-        base::ToVector(frame.unbounded_render_passes,
-                       &viz::CompositorRenderPass::id)};
+    ASSERT_EQ(DrawResult::kSuccess, host_impl_->PrepareToDraw(&frame));
+    inspect(frame);
     host_impl_->DrawLayers(&frame);
     host_impl_->DidDrawAllLayers(frame);
     host_impl_->DidFinishImplFrame(args);
+  }
+
+  // Draws a frame and returns the render pass ids of the main and unbounded
+  // frames, in draw order.
+  FramePassIds DrawFrameAndGetPassIds() {
+    FramePassIds ids;
+    DrawAndInspectFrame([&](const TestFrameData& frame) {
+      ids.main =
+          base::ToVector(frame.render_passes, &viz::CompositorRenderPass::id);
+      ids.unbounded = base::ToVector(frame.unbounded_render_passes,
+                                     &viz::CompositorRenderPass::id);
+    });
     return ids;
   }
 };
@@ -17700,6 +17718,203 @@ TEST_P(UnboundedElementTest,
   FramePassIds ids = DrawFrameAndGetPassIds();
   EXPECT_THAT(ids.unbounded, IsEmpty());
   EXPECT_THAT(ids.main, ElementsAre(PassId(child), PassId(root)));
+}
+
+// Render passes extracted into the unbounded `CompositorFrame` must express
+// `transform_to_root_target` relative to the unbounded element's root pass.
+TEST_P(UnboundedElementTest, UnboundedRenderPassesRebaseTransformToRootTarget) {
+  auto* root = SetupDefaultRootLayer(gfx::Size(100, 100));
+
+  auto* unbounded =
+      AddSurfaceLayer(root, RenderSurfaceReason::kUnboundedElement,
+                      gfx::Vector2dF(-320.0f, 40.0f));
+  auto* child = AddSurfaceLayer(unbounded, RenderSurfaceReason::kTest,
+                                gfx::Vector2dF(12.0f, 34.0f));
+  auto* grandchild = AddSurfaceLayer(child, RenderSurfaceReason::kTest,
+                                     gfx::Vector2dF(5.0f, 7.0f));
+  auto* sibling = AddSurfaceLayer(root, RenderSurfaceReason::kTest,
+                                  gfx::Vector2dF(20.0f, 30.0f));
+
+  DrawAndInspectFrame([&](const TestFrameData& frame) {
+    ASSERT_EQ(3u, frame.unbounded_render_passes.size());
+    EXPECT_EQ(PassId(grandchild), frame.unbounded_render_passes[0]->id);
+    EXPECT_EQ(gfx::Transform::MakeTranslation(17.0f, 41.0f),
+              frame.unbounded_render_passes[0]->transform_to_root_target);
+    EXPECT_EQ(PassId(child), frame.unbounded_render_passes[1]->id);
+    EXPECT_EQ(gfx::Transform::MakeTranslation(12.0f, 34.0f),
+              frame.unbounded_render_passes[1]->transform_to_root_target);
+    EXPECT_EQ(PassId(unbounded), frame.unbounded_render_passes[2]->id);
+    EXPECT_TRUE(frame.unbounded_render_passes[2]
+                    ->transform_to_root_target.IsIdentity());
+
+    ASSERT_EQ(2u, frame.render_passes.size());
+    EXPECT_EQ(PassId(sibling), frame.render_passes[0]->id);
+    EXPECT_EQ(gfx::Transform::MakeTranslation(20.0f, 30.0f),
+              frame.render_passes[0]->transform_to_root_target);
+  });
+}
+
+TEST_P(UnboundedElementTest,
+       UnboundedRenderPassesRebaseTransformWithDeviceScale) {
+  host_impl_->active_tree()->SetDeviceScaleFactor(1.5f);
+  auto* root = SetupDefaultRootLayer(gfx::Size(100, 100));
+
+  auto* unbounded =
+      AddSurfaceLayer(root, RenderSurfaceReason::kUnboundedElement,
+                      gfx::Vector2dF(281.0f, -21.0f));
+  auto* child = AddSurfaceLayer(unbounded, RenderSurfaceReason::kTest,
+                                gfx::Vector2dF(13.0f, 35.0f));
+
+  DrawAndInspectFrame([&](const TestFrameData& frame) {
+    ASSERT_EQ(gfx::Vector2dF(0.5f, 0.5f),
+              GetRenderSurface(unbounded)->pixel_alignment_offset());
+    ASSERT_EQ(gfx::Vector2dF(0.0f, 0.0f),
+              GetRenderSurface(child)->pixel_alignment_offset());
+
+    ASSERT_EQ(2u, frame.unbounded_render_passes.size());
+    EXPECT_EQ(PassId(child), frame.unbounded_render_passes[0]->id);
+    EXPECT_EQ(gfx::Transform::MakeTranslation(20.0f, 53.0f),
+              frame.unbounded_render_passes[0]->transform_to_root_target);
+    EXPECT_EQ(PassId(unbounded), frame.unbounded_render_passes[1]->id);
+    EXPECT_TRUE(frame.unbounded_render_passes[1]
+                    ->transform_to_root_target.IsIdentity());
+  });
+}
+
+TEST_P(UnboundedElementTest,
+       UnboundedRenderPassesRebaseNonCommutingTransforms) {
+  auto* root = SetupDefaultRootLayer(gfx::Size(100, 100));
+
+  auto* unbounded =
+      AddSurfaceLayer(root, RenderSurfaceReason::kUnboundedElement,
+                      gfx::Vector2dF(-320.0f, 40.0f));
+  GetTransformNode(unbounded)->local.Rotate(90.0);
+
+  auto* child = AddSurfaceLayer(unbounded, RenderSurfaceReason::kTest,
+                                gfx::Vector2dF(10.0f, 0.0f));
+  GetTransformNode(child)->local.Rotate(90.0);
+
+  auto* grandchild = AddSurfaceLayer(child, RenderSurfaceReason::kTest,
+                                     gfx::Vector2dF(5.0f, 0.0f));
+
+  DrawAndInspectFrame([&](const TestFrameData& frame) {
+    gfx::Transform expected_child;
+    expected_child.Translate(10.0f, 0.0f);
+    expected_child.Rotate(90.0);
+
+    gfx::Transform expected_grandchild = expected_child;
+    expected_grandchild.Translate(5.0f, 0.0f);
+
+    ASSERT_EQ(3u, frame.unbounded_render_passes.size());
+    EXPECT_EQ(PassId(grandchild), frame.unbounded_render_passes[0]->id);
+    EXPECT_TRANSFORM_EQ(
+        expected_grandchild,
+        frame.unbounded_render_passes[0]->transform_to_root_target);
+    EXPECT_EQ(PassId(child), frame.unbounded_render_passes[1]->id);
+    EXPECT_TRANSFORM_EQ(
+        expected_child,
+        frame.unbounded_render_passes[1]->transform_to_root_target);
+    EXPECT_EQ(PassId(unbounded), frame.unbounded_render_passes[2]->id);
+    EXPECT_TRUE(frame.unbounded_render_passes[2]
+                    ->transform_to_root_target.IsIdentity());
+  });
+}
+
+TEST_P(UnboundedElementTest,
+       UnboundedRenderPassesRebaseWith3DTransformOnUnboundedRoot) {
+  auto* root = SetupDefaultRootLayer(gfx::Size(100, 100));
+
+  auto* unbounded =
+      AddSurfaceLayer(root, RenderSurfaceReason::kUnboundedElement,
+                      gfx::Vector2dF(-320.0f, 40.0f));
+  GetTransformNode(unbounded)->local.RotateAboutXAxis(45.0);
+
+  // `child` inherits the default `flattens_inherited_transform = true`.
+  auto* child = AddSurfaceLayer(unbounded, RenderSurfaceReason::kTest,
+                                gfx::Vector2dF(12.0f, 34.0f));
+  auto* grandchild = AddSurfaceLayer(child, RenderSurfaceReason::kTest,
+                                     gfx::Vector2dF(5.0f, 7.0f));
+
+  DrawAndInspectFrame([&](const TestFrameData& frame) {
+    const gfx::Transform expected_child =
+        GetRenderSurface(child)->draw_transform();
+    const gfx::Transform expected_grandchild =
+        expected_child * GetRenderSurface(grandchild)->draw_transform();
+
+    ASSERT_EQ(3u, frame.unbounded_render_passes.size());
+    EXPECT_EQ(PassId(grandchild), frame.unbounded_render_passes[0]->id);
+    EXPECT_TRUE(
+        frame.unbounded_render_passes[0]->transform_to_root_target.IsFlat());
+    EXPECT_TRANSFORM_EQ(
+        expected_grandchild,
+        frame.unbounded_render_passes[0]->transform_to_root_target);
+    EXPECT_EQ(
+        gfx::PointF(17.0f, 41.0f),
+        frame.unbounded_render_passes[0]->transform_to_root_target.MapPoint(
+            gfx::PointF()));
+    EXPECT_EQ(PassId(child), frame.unbounded_render_passes[1]->id);
+    EXPECT_TRUE(
+        frame.unbounded_render_passes[1]->transform_to_root_target.IsFlat());
+    EXPECT_TRANSFORM_EQ(
+        expected_child,
+        frame.unbounded_render_passes[1]->transform_to_root_target);
+    EXPECT_EQ(
+        gfx::PointF(12.0f, 34.0f),
+        frame.unbounded_render_passes[1]->transform_to_root_target.MapPoint(
+            gfx::PointF()));
+    EXPECT_EQ(PassId(unbounded), frame.unbounded_render_passes[2]->id);
+    EXPECT_TRUE(frame.unbounded_render_passes[2]
+                    ->transform_to_root_target.IsIdentity());
+  });
+}
+
+TEST_P(UnboundedElementTest, UnboundedRenderPassesFlattenNested3DTransforms) {
+  auto* root = SetupDefaultRootLayer(gfx::Size(100, 100));
+
+  auto* unbounded =
+      AddSurfaceLayer(root, RenderSurfaceReason::kUnboundedElement,
+                      gfx::Vector2dF(-320.0f, 40.0f));
+  auto* child = AddSurfaceLayer(unbounded, RenderSurfaceReason::kTest,
+                                gfx::Vector2dF(10.0f, 0.0f));
+  GetTransformNode(child)->local.RotateAboutXAxis(45.0);
+
+  auto* grandchild = AddSurfaceLayer(child, RenderSurfaceReason::kTest,
+                                     gfx::Vector2dF(5.0f, 0.0f));
+  GetTransformNode(grandchild)->local.RotateAboutXAxis(-45.0);
+
+  DrawAndInspectFrame([&](const TestFrameData& frame) {
+    const gfx::Transform expected_child =
+        GetRenderSurface(child)->draw_transform();
+    gfx::Transform expected_grandchild =
+        GetRenderSurface(grandchild)->draw_transform();
+    expected_grandchild.Flatten();
+    expected_grandchild.PostConcat(expected_child);
+
+    ASSERT_EQ(3u, frame.unbounded_render_passes.size());
+    EXPECT_EQ(PassId(grandchild), frame.unbounded_render_passes[0]->id);
+    EXPECT_TRANSFORM_EQ(
+        expected_grandchild,
+        frame.unbounded_render_passes[0]->transform_to_root_target);
+    // A layer-space point (0, 10) in `grandchild` lives at
+    // (0, 10 * surface_contents_scale.y()) in `grandchild`'s render pass space
+    // and undergoes two independent 45-degree foreshortenings (cos^2(45) = 0.5)
+    // across the flattened intermediate `child` pass.
+    const gfx::Vector2dF grandchild_scale =
+        GetEffectNode(grandchild)->surface_contents_scale;
+    const gfx::PointF mapped =
+        frame.unbounded_render_passes[0]->transform_to_root_target.MapPoint(
+            gfx::PointF(0.0f, 10.0f * grandchild_scale.y()));
+    EXPECT_NEAR(15.0f, mapped.x(), 0.0001f);
+    EXPECT_NEAR(5.0f, mapped.y(), 0.0001f);
+
+    EXPECT_EQ(PassId(child), frame.unbounded_render_passes[1]->id);
+    EXPECT_TRANSFORM_EQ(
+        expected_child,
+        frame.unbounded_render_passes[1]->transform_to_root_target);
+    EXPECT_EQ(PassId(unbounded), frame.unbounded_render_passes[2]->id);
+    EXPECT_TRUE(frame.unbounded_render_passes[2]
+                    ->transform_to_root_target.IsIdentity());
+  });
 }
 
 TEST_P(LayerTreeHostImplTest, CollectTrackedElementRects) {

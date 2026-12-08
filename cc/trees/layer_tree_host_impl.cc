@@ -532,6 +532,27 @@ const RenderSurfaceImpl* FindDrawnUnboundedRenderTarget(
   return surface;
 }
 
+// Rebases `pass`'s `transform_to_root_target` into `unbounded_target`'s
+// coordinate space by composing each surface's `draw_transform()` up the
+// `render_target()` chain to `unbounded_target`, flattening at each
+// intermediate render pass boundary to match how Viz draws nested
+// `RenderPassDrawQuad`s from the unbounded root pass.
+void RebaseTransformToUnboundedRoot(viz::CompositorRenderPass& pass,
+                                    const RenderSurfaceImpl& render_surface,
+                                    const RenderSurfaceImpl& unbounded_target) {
+  gfx::Transform transform_to_unbounded_root;
+  for (const RenderSurfaceImpl* surface = &render_surface;
+       surface != &unbounded_target;) {
+    transform_to_unbounded_root.Flatten();
+    transform_to_unbounded_root.PostConcat(surface->draw_transform());
+    const RenderSurfaceImpl* target = surface->render_target();
+    CHECK(target);
+    CHECK_NE(target, surface);
+    surface = target;
+  }
+  pass.transform_to_root_target = transform_to_unbounded_root;
+}
+
 // Kill-swtich to remove RGBA4444 which is only used on low-end <=512 MiB
 // devices. Remove once M160 reaches stable.
 BASE_FEATURE(kUseRGBA4444, base::FEATURE_DISABLED_BY_DEFAULT);
@@ -1386,21 +1407,31 @@ DrawResult LayerTreeHostImpl::CalculateRenderPasses(FrameData* frame,
       // A render surface whose render target chain reaches an unbounded
       // element's surface draws into the unbounded frame, so its render pass
       // goes there with its RenderPassDrawQuad.
-      auto& target_list =
-          FindDrawnUnboundedRenderTarget(*render_surface, settings_)
-              ? frame->unbounded_render_passes
-              : frame->render_passes;
+      const RenderSurfaceImpl* unbounded_target =
+          FindDrawnUnboundedRenderTarget(*render_surface, settings_);
+      auto& target_list = unbounded_target ? frame->unbounded_render_passes
+                                           : frame->render_passes;
 
       // Create a capture render pass if we're in the capture phase for this
       // render surface.
       if (render_surface->has_view_transition_capture_contributions()) {
-        target_list.push_back(
+        auto capture_pass =
             render_surface->CreateViewTransitionCaptureRenderPass(
-                capture_view_transition_tokens));
+                capture_view_transition_tokens);
+        if (unbounded_target) {
+          RebaseTransformToUnboundedRoot(*capture_pass, *render_surface,
+                                         *unbounded_target);
+        }
+        target_list.push_back(std::move(capture_pass));
       }
 
-      target_list.push_back(
-          render_surface->CreateRenderPass(capture_view_transition_tokens));
+      auto render_pass =
+          render_surface->CreateRenderPass(capture_view_transition_tokens);
+      if (unbounded_target) {
+        RebaseTransformToUnboundedRoot(*render_pass, *render_surface,
+                                       *unbounded_target);
+      }
+      target_list.push_back(std::move(render_pass));
     }
     if (view_transition_element_resource_id.IsValid()) {
       known_resource_ids.insert(view_transition_element_resource_id);
