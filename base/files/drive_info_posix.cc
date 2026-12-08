@@ -18,8 +18,8 @@
 #include "build/build_config.h"
 
 #if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS)
-#include <linux/kdev_t.h>
 #include <linux/magic.h>
+#include <sys/sysmacros.h>
 #include <sys/vfs.h>
 #endif
 
@@ -31,11 +31,10 @@ std::optional<DriveInfo> GetFileDriveInfo(const FilePath& file_path) {
   drive_info.has_seek_penalty = false;
   return drive_info;
 #elif BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS)
-  constexpr char kRotationalFormat[] =
-      "/sys/dev/block/%lu:%lu/queue/rotational";
-  constexpr char kRemovableFormat[] = "/sys/dev/block/%lu:%lu/removable";
-  constexpr char kDeviceFormat[] = "/sys/dev/block/%lu:%lu";
-  constexpr char kSizeFormat[] = "/sys/dev/block/%lu:%lu/size";
+  constexpr char kRotationalFormat[] = "/sys/dev/block/%u:%u/queue/rotational";
+  constexpr char kRemovableFormat[] = "/sys/dev/block/%u:%u/removable";
+  constexpr char kDeviceFormat[] = "/sys/dev/block/%u:%u";
+  constexpr char kSizeFormat[] = "/sys/dev/block/%u:%u/size";
   File file(file_path, File::FLAG_OPEN | File::FLAG_READ);
   if (!file.IsValid()) {
     return std::nullopt;
@@ -66,12 +65,14 @@ std::optional<DriveInfo> GetFileDriveInfo(const FilePath& file_path) {
     return drive_info;
   }
 
-  std::string rotational_path = StringPrintf(
-      kRotationalFormat, MAJOR(path_stat.st_dev), MINOR(path_stat.st_dev));
-  std::string removable_path = StringPrintf(
-      kRemovableFormat, MAJOR(path_stat.st_dev), MINOR(path_stat.st_dev));
-  std::string size_path = StringPrintf(kSizeFormat, MAJOR(path_stat.st_dev),
-                                       MINOR(path_stat.st_dev));
+  const unsigned int dev_major = major(path_stat.st_dev);
+  const unsigned int dev_minor = minor(path_stat.st_dev);
+
+  std::string rotational_path =
+      StringPrintf(kRotationalFormat, dev_major, dev_minor);
+  std::string removable_path =
+      StringPrintf(kRemovableFormat, dev_major, dev_minor);
+  std::string size_path = StringPrintf(kSizeFormat, dev_major, dev_minor);
 
   // Depending on the device, partitions may not expose the desired info. In the
   // case when reading the device returned by Fstat() fails in both the
@@ -86,14 +87,19 @@ std::optional<DriveInfo> GetFileDriveInfo(const FilePath& file_path) {
   bool removable_read = ReadFileToString(FilePath(removable_path), &removable);
 
   if (!rotates_read && !removable_read) {
-    std::string device_path = StringPrintf(
-        kDeviceFormat, MAJOR(path_stat.st_dev), MINOR(path_stat.st_dev));
-    FilePath parent_device_path =
-        MakeAbsoluteFilePath(FilePath(device_path)).DirName();
-    rotates_read = ReadFileToString(
-        parent_device_path.Append("queue/rotational"), &rotates);
-    removable_read =
-        ReadFileToString(parent_device_path.Append("removable"), &removable);
+    std::string device_path = StringPrintf(kDeviceFormat, dev_major, dev_minor);
+    FilePath absolute_device_path = MakeAbsoluteFilePath(FilePath(device_path));
+    // Only read from the parent if the device path resolved and its parent is
+    // still inside sysfs.
+    if (!absolute_device_path.empty()) {
+      FilePath parent_device_path = absolute_device_path.DirName();
+      if (FilePath("/sys").IsParent(parent_device_path)) {
+        rotates_read = ReadFileToString(
+            parent_device_path.Append("queue/rotational"), &rotates);
+        removable_read = ReadFileToString(
+            parent_device_path.Append("removable"), &removable);
+      }
+    }
   }
 
   if (rotates_read) {

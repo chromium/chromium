@@ -15,6 +15,9 @@ namespace base {
 
 std::optional<DriveInfo> GetFileDriveInfo(const FilePath& path) {
   std::vector<FilePath::StringType> components = path.GetComponents();
+  if (components.empty()) {
+    return std::nullopt;
+  }
 
   File volume(FilePath(L"\\\\.\\" + components[0]), File::FLAG_OPEN);
   if (!volume.IsValid()) {

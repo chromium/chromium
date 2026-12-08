@@ -67,4 +67,12 @@ TEST(DriveInfoTest, GetFileDriveInfo) {
   TestForReasonableDriveInfo(info);
 }
 
+// Android, Fuchsia and iOS ignore the path and always return a value.
+#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX) || \
+    BUILDFLAG(IS_CHROMEOS)
+TEST(DriveInfoTest, EmptyPathReturnsNullopt) {
+  EXPECT_FALSE(GetFileDriveInfo(FilePath()).has_value());
+}
+#endif
+
 }  // namespace base
