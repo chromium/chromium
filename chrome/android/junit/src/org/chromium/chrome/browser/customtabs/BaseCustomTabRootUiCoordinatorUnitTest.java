@@ -85,8 +85,7 @@ import org.chromium.chrome.browser.incognito.reauth.IncognitoReauthManager;
 import org.chromium.chrome.browser.lifecycle.ActivityLifecycleDispatcher;
 import org.chromium.chrome.browser.multiwindow.MultiWindowModeStateDispatcher;
 import org.chromium.chrome.browser.multiwindow.MultiWindowUtils;
-import org.chromium.chrome.browser.preferences.ChromePreferenceKeys;
-import org.chromium.chrome.browser.preferences.ChromeSharedPreferences;
+import org.chromium.chrome.browser.preferences.Pref;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.share.ShareDelegate;
 import org.chromium.chrome.browser.signin.SigninAndHistorySyncActivityLauncherImpl;
@@ -121,8 +120,10 @@ import org.chromium.components.content_settings.ContentSettingsType;
 import org.chromium.components.feature_engagement.FeatureConstants;
 import org.chromium.components.feature_engagement.Tracker;
 import org.chromium.components.messages.ManagedMessageDispatcher;
+import org.chromium.components.prefs.PrefService;
 import org.chromium.components.signin.SigninFeatures;
 import org.chromium.components.signin.identitymanager.IdentityManager;
+import org.chromium.components.user_prefs.UserPrefs;
 import org.chromium.ui.base.ActivityResultTracker;
 import org.chromium.ui.base.ActivityWindowAndroid;
 import org.chromium.ui.base.IntentRequestTracker;
@@ -196,6 +197,7 @@ public final class BaseCustomTabRootUiCoordinatorUnitTest {
     @Mock private CustomTabsConnection mCustomTabsConnection;
     @Mock private Profile mOtrProfile;
 
+    private final PrefService mPrefService = PrefService.createForTesting();
     private final View mMenuButtonView = new View(ContextUtils.getApplicationContext());
     private final SettableMonotonicObservableSupplier<EphemeralTabCoordinator>
             mEphemeralTabCoordinatorSupplier = ObservableSuppliers.createMonotonic();
@@ -251,6 +253,7 @@ public final class BaseCustomTabRootUiCoordinatorUnitTest {
         when(mAppMenuCoordinator.getAppMenuHandler()).thenReturn(mAppMenuHandler);
         when(mToolbarManager.getMenuButtonView()).thenReturn(mMenuButtonView);
         WebsitePreferenceBridgeJni.setInstanceForTesting(mWebsitePreferenceBridgeJniMock);
+        UserPrefs.setPrefServiceForTesting(mProfile, mPrefService);
         TrackerFactory.setTrackerForTests(mTracker);
 
         mProfileSupplier = ObservableSuppliers.createMonotonic();
@@ -396,8 +399,6 @@ public final class BaseCustomTabRootUiCoordinatorUnitTest {
 
     @After
     public void tearDown() {
-        ChromeSharedPreferences.getInstance()
-                .removeKey(ChromePreferenceKeys.DEFAULT_ENABLED_DESKTOP_SITE_GLOBAL_SETTING);
         mFakeTimeTestRule.resetTimes();
     }
 
@@ -595,9 +596,7 @@ public final class BaseCustomTabRootUiCoordinatorUnitTest {
 
     @Test
     public void testOnDeferredStartup_DesktopSiteSettingsSkippedForWebApps() {
-        ChromeSharedPreferences.getInstance()
-                .writeBoolean(
-                        ChromePreferenceKeys.DEFAULT_ENABLED_DESKTOP_SITE_GLOBAL_SETTING, true);
+        mPrefService.setBoolean(Pref.DESKTOP_SITE_GLOBAL_SETTING_DEFAULT_ENABLED, true);
         when(mWebsitePreferenceBridgeJniMock.isContentSettingEnabled(
                         mProfile, ContentSettingsType.REQUEST_DESKTOP_SITE))
                 .thenReturn(true);
