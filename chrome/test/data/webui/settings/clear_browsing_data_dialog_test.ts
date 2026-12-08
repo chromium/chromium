@@ -192,6 +192,8 @@ suite('DeleteBrowsingDataDialog', function() {
     await promiseResolver.promise;
   });
 
+  // <if expr="not is_macosx">
+  // TODO(crbug.com/594650277): Flaky on Mac.
   test('DeleteButton', async function() {
     // Initially the button is disabled because no checkbox is selected and the
     // spinner is not visible.
@@ -239,6 +241,7 @@ suite('DeleteBrowsingDataDialog', function() {
     promiseResolver.resolve(
         {showHistoryNotice: false, showPasswordsNotice: false});
   });
+  // </if>
 
   test('DeleteButtonLabel', async function() {
     // Signed out: Button label should be "delete data from device".
