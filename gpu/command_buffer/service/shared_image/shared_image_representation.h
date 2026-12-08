@@ -24,6 +24,7 @@
 #include "skia/buildflags.h"
 #include "third_party/skia/include/core/SkImage.h"
 #include "third_party/skia/include/core/SkSurface.h"
+#include "third_party/skia/include/gpu/ganesh/GrBackendSurface.h"
 #include "third_party/skia/include/gpu/ganesh/GrDirectContext.h"
 #include "third_party/skia/include/gpu/ganesh/SkImageGanesh.h"
 #include "third_party/skia/include/gpu/graphite/BackendTexture.h"
@@ -322,6 +323,22 @@ class GPU_GLES2_EXPORT GLTexturePassthroughImageRepresentation
 class GPU_GLES2_EXPORT SkiaImageRepresentation
     : public SharedImageRepresentation {
  public:
+  // Object that holds GrBackendTexture and keeps it alive while referenced by
+  // Skia (e.g. via SkImage/SkSurface release procs).
+  class GPU_GLES2_EXPORT GaneshTextureHolder
+      : public base::RefCountedThreadSafe<GaneshTextureHolder> {
+   public:
+    explicit GaneshTextureHolder(GrBackendTexture texture);
+
+    const GrBackendTexture& texture() const { return texture_; }
+
+   protected:
+    friend class base::RefCountedThreadSafe<GaneshTextureHolder>;
+    virtual ~GaneshTextureHolder();
+
+    GrBackendTexture texture_;
+  };
+
   // Object that holds skgpu::graphite::BackendTexture.
   class GPU_GLES2_EXPORT GraphiteTextureHolder
       : public base::RefCountedThreadSafe<GraphiteTextureHolder> {
@@ -358,6 +375,13 @@ class GPU_GLES2_EXPORT SkiaImageRepresentation
       return promise_image_textures_[plane_index].get();
     }
 
+    scoped_refptr<GaneshTextureHolder> ganesh_texture_holder(
+        size_t plane_index) const {
+      return ganesh_texture_holders_.empty()
+                 ? nullptr
+                 : ganesh_texture_holders_[plane_index];
+    }
+
     skgpu::graphite::BackendTexture graphite_texture(size_t plane_index) const {
       return graphite_texture_holder(plane_index)->texture();
     }
@@ -382,7 +406,8 @@ class GPU_GLES2_EXPORT SkiaImageRepresentation
                       std::vector<sk_sp<SkSurface>> surfaces);
     ScopedWriteAccess(
         SkiaImageRepresentation* representation,
-        std::vector<sk_sp<GrPromiseImageTexture>> promise_image_textures);
+        std::vector<sk_sp<GrPromiseImageTexture>> promise_image_textures,
+        std::vector<scoped_refptr<GaneshTextureHolder>> ganesh_textures);
     ScopedWriteAccess(
         SkiaImageRepresentation* representation,
         std::vector<scoped_refptr<GraphiteTextureHolder>> graphite_textures);
@@ -392,6 +417,7 @@ class GPU_GLES2_EXPORT SkiaImageRepresentation
     std::vector<sk_sp<SkSurface>> surfaces_;
     // NOTE: Used only for Ganesh.
     std::vector<sk_sp<GrPromiseImageTexture>> promise_image_textures_;
+    std::vector<scoped_refptr<GaneshTextureHolder>> ganesh_texture_holders_;
     // NOTE: Used only for Graphite.
     std::vector<scoped_refptr<GraphiteTextureHolder>> graphite_texture_holders_;
   };
@@ -407,6 +433,13 @@ class GPU_GLES2_EXPORT SkiaImageRepresentation
     }
     GrPromiseImageTexture* promise_image_texture(size_t plane_index) const {
       return promise_image_textures_[plane_index].get();
+    }
+
+    scoped_refptr<GaneshTextureHolder> ganesh_texture_holder(
+        size_t plane_index) const {
+      return ganesh_texture_holders_.empty()
+                 ? nullptr
+                 : ganesh_texture_holders_[plane_index];
     }
 
     skgpu::graphite::BackendTexture graphite_texture() const {
@@ -450,7 +483,8 @@ class GPU_GLES2_EXPORT SkiaImageRepresentation
    protected:
     ScopedReadAccess(
         SkiaImageRepresentation* representation,
-        std::vector<sk_sp<GrPromiseImageTexture>> promise_image_textures);
+        std::vector<sk_sp<GrPromiseImageTexture>> promise_image_textures,
+        std::vector<scoped_refptr<GaneshTextureHolder>> ganesh_textures);
     ScopedReadAccess(
         SkiaImageRepresentation* representation,
         std::vector<scoped_refptr<GraphiteTextureHolder>> graphite_textures);
@@ -458,6 +492,7 @@ class GPU_GLES2_EXPORT SkiaImageRepresentation
     // A vector of promise textures and graphite backend textures corresponding
     // to the number of planes in SharedImageFormat. NOTE: Used only for Ganesh.
     std::vector<sk_sp<GrPromiseImageTexture>> promise_image_textures_;
+    std::vector<scoped_refptr<GaneshTextureHolder>> ganesh_texture_holders_;
     // NOTE: Used only for Graphite.
     std::vector<scoped_refptr<GraphiteTextureHolder>> graphite_texture_holders_;
   };
@@ -531,6 +566,7 @@ class GPU_GLES2_EXPORT SkiaGaneshImageRepresentation
         base::PassKey<SkiaGaneshImageRepresentation> pass_key,
         SkiaImageRepresentation* representation,
         std::vector<sk_sp<GrPromiseImageTexture>> promise_image_textures,
+        std::vector<scoped_refptr<GaneshTextureHolder>> ganesh_textures,
         std::unique_ptr<skgpu::MutableTextureState> end_state);
     ~ScopedGaneshWriteAccess() override;
 
@@ -554,6 +590,7 @@ class GPU_GLES2_EXPORT SkiaGaneshImageRepresentation
         base::PassKey<SkiaGaneshImageRepresentation> pass_key,
         SkiaImageRepresentation* representation,
         std::vector<sk_sp<GrPromiseImageTexture>> promise_image_textures,
+        std::vector<scoped_refptr<GaneshTextureHolder>> ganesh_textures,
         std::unique_ptr<skgpu::MutableTextureState> end_state);
     ~ScopedGaneshReadAccess() override;
 
@@ -671,6 +708,12 @@ class GPU_GLES2_EXPORT SkiaGaneshImageRepresentation
       std::vector<GrBackendSemaphore>* begin_semaphores,
       std::vector<GrBackendSemaphore>* end_semaphores,
       std::unique_ptr<skgpu::MutableTextureState>* end_state) = 0;
+
+  // Returns optional ref-counted holders that keep the underlying backend
+  // textures alive until Skia invokes their release callbacks. Implementations
+  // that return non-empty must return one holder per plane.
+  virtual std::vector<scoped_refptr<GaneshTextureHolder>>
+  GetGaneshTextureHolders();
 
  private:
   raw_ptr<GrDirectContext> gr_context_ = nullptr;

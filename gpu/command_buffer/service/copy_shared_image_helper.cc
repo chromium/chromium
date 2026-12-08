@@ -1167,10 +1167,20 @@ base::expected<void, GLError> CopySharedImageHelper::WritePixelsYUV(
   for (int plane = 0; plane < dest_format.NumberOfPlanes(); plane++) {
     bool written = false;
     if (gr_context) {
+      GrGpuFinishedProc finished_proc = nullptr;
+      GrGpuFinishedContext finished_context = nullptr;
+      if (auto ganesh_texture_ref =
+              dest_scoped_access->ganesh_texture_holder(plane)) {
+        finished_context = ganesh_texture_ref.release();
+        finished_proc = [](void* context) {
+          static_cast<SkiaImageRepresentation::GaneshTextureHolder*>(context)
+              ->Release();
+        };
+      }
       written = gr_context->updateBackendTexture(
           dest_scoped_access->promise_image_texture(plane)->backendTexture(),
           &pixmaps[plane], /*numLevels=*/1, dest_shared_image->surface_origin(),
-          /*finishedProc=*/nullptr, /*finishedContext=*/nullptr);
+          finished_proc, finished_context);
     } else {
       CHECK(shared_context_state_->graphite_shared_context());
       auto graphite_texture_ref =

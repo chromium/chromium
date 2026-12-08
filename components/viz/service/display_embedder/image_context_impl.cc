@@ -152,6 +152,7 @@ ImageContextImpl::~ImageContextImpl() {
 void ImageContextImpl::OnContextLost() {
   if (representation_) {
     representation_->OnContextLost();
+    ganesh_texture_holders_.clear();
     representation_scoped_read_access_.reset();
     representation_.reset();
   }
@@ -433,6 +434,11 @@ bool ImageContextImpl::BeginAccessIfNecessaryInternal(
       promise_image_textures_.push_back(
           representation_scoped_read_access_->promise_image_texture(
               plane_index));
+      if (auto holder =
+              representation_scoped_read_access_->ganesh_texture_holder(
+                  plane_index)) {
+        ganesh_texture_holders_.push_back(std::move(holder));
+      }
     }
   }
 
@@ -491,6 +497,7 @@ void ImageContextImpl::EndAccessIfNecessary() {
 
   representation_scoped_read_access_.reset();
   promise_image_textures_.clear();
+  ganesh_texture_holders_.clear();
   graphite_textures_.clear();
 }
 

@@ -721,7 +721,8 @@ class CpuScopedReadAccess : public SkiaImageRepresentation::ScopedReadAccess {
       sk_sp<SkImage> image)
       : SkiaImageRepresentation::ScopedReadAccess(
             representation,
-            std::move(promise_image_textures)),
+            std::move(promise_image_textures),
+            /*ganesh_textures=*/{}),
         image_(std::move(image)) {}
 
   sk_sp<SkImage> CreateSkImage(
