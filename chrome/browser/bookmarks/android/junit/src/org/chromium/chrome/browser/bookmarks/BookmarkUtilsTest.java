@@ -26,6 +26,7 @@ import static org.mockito.Mockito.when;
 import android.app.Activity;
 import android.content.res.Resources;
 import android.os.Build;
+import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.FrameLayout;
@@ -49,6 +50,7 @@ import org.robolectric.Robolectric;
 import org.robolectric.RuntimeEnvironment;
 import org.robolectric.Shadows;
 import org.robolectric.annotation.Config;
+import org.robolectric.shadows.ShadowLooper;
 
 import org.chromium.base.Callback;
 import org.chromium.base.supplier.ObservableSuppliers;
@@ -596,6 +598,59 @@ public class BookmarkUtilsTest {
                         /* callback= */ any(),
                         /* bookmarkCreatedForPriceTracking= */ anyBoolean());
         assertPopupAnchoredTo(anchorView, bookmarkButton);
+    }
+
+    @Test
+    @Config(qualifiers = "w1280dp-h800dp")
+    @EnableFeatures(ChromeFeatureList.ANDROID_DESKTOP_BOOKMARK_POPUP)
+    public void testShowSaveFlow_desktopPopup_alignsWithLocationBar() {
+        setUpDesktopPopup();
+        View locationBar = addLocationBar();
+        View anchorView = addToolbarAnchor();
+        ShadowLooper.shadowMainLooper().idle();
+
+        addOrEditBookmarkWithAnchor(anchorView);
+
+        int pillOffset =
+                mActivity
+                        .getResources()
+                        .getDimensionPixelSize(R.dimen.modern_toolbar_background_vertical_offset);
+        assertEquals(
+                getTopOnScreen(locationBar) + locationBar.getHeight() - pillOffset,
+                getTopOnScreen(getShownPopup().getContentView()));
+    }
+
+    @Test
+    @Config(qualifiers = "w1280dp-h800dp")
+    @EnableFeatures(ChromeFeatureList.ANDROID_DESKTOP_BOOKMARK_POPUP)
+    public void testShowSaveFlow_desktopPopup_hiddenLocationBarPositionsBelowAnchor() {
+        setUpDesktopPopup();
+        addLocationBar().setVisibility(View.GONE);
+        View anchorView = addToolbarAnchor();
+        ShadowLooper.shadowMainLooper().idle();
+
+        addOrEditBookmarkWithAnchor(anchorView);
+
+        assertEquals(
+                getTopOnScreen(anchorView) + anchorView.getHeight(),
+                getTopOnScreen(getShownPopup().getContentView().getRootView()));
+    }
+
+    @Test
+    @Config(qualifiers = "w1280dp-h800dp")
+    @EnableFeatures(ChromeFeatureList.ANDROID_DESKTOP_BOOKMARK_POPUP)
+    public void testShowSaveFlow_desktopPopup_contentFallbackDoesNotAlignWithLocationBar() {
+        setUpDesktopPopup();
+        addLocationBar();
+        ShadowLooper.shadowMainLooper().idle();
+
+        addOrEditBookmarkWithAnchor(/* anchorView= */ null);
+        ShadowLooper.shadowMainLooper().idle();
+
+        // Default positioning against full-window android.R.id.content does not align to
+        // location_bar (whereas removing the content guard shrinks the anchor to location_bar's
+        // bottom and opens the popup there).
+        assertNull(Shadows.shadowOf(RuntimeEnvironment.getApplication()).getLatestPopupWindow());
     }
 
     @Test
@@ -1262,6 +1317,47 @@ public class BookmarkUtilsTest {
         ViewGroup content = mActivity.findViewById(android.R.id.content);
         content.addView(view);
         return view;
+    }
+
+    private View addLocationBar() {
+        return addViewToContent(
+                R.id.location_bar,
+                /* left= */ 100,
+                /* top= */ 10,
+                /* width= */ 800,
+                /* height= */ 48);
+    }
+
+    private View addToolbarAnchor() {
+        return addViewToContent(
+                View.NO_ID, /* left= */ 1000, /* top= */ 4, /* width= */ 48, /* height= */ 60);
+    }
+
+    private View addViewToContent(@IdRes int id, int left, int top, int width, int height) {
+        View view = new View(mActivity);
+        view.setId(id);
+        FrameLayout.LayoutParams params =
+                new FrameLayout.LayoutParams(width, height, Gravity.TOP | Gravity.LEFT);
+        params.leftMargin = left;
+        params.topMargin = top;
+        ViewGroup content = mActivity.findViewById(android.R.id.content);
+        content.addView(view, params);
+        return view;
+    }
+
+    private PopupWindow getShownPopup() {
+        ShadowLooper.shadowMainLooper().idle();
+        PopupWindow popup =
+                Shadows.shadowOf(RuntimeEnvironment.getApplication()).getLatestPopupWindow();
+        assertNotNull(popup);
+        assertTrue(popup.isShowing());
+        return popup;
+    }
+
+    private static int getTopOnScreen(View view) {
+        int[] location = new int[2];
+        view.getLocationOnScreen(location);
+        return location[1];
     }
 
     private void addOrEditBookmarkWithAnchor(@Nullable View anchorView) {

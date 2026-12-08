@@ -383,11 +383,13 @@ public class BookmarkUtils {
             BookmarkManagerOpener bookmarkManagerOpener,
             PriceDropNotificationManager priceDropNotificationManager,
             @Nullable View anchorView) {
+        View anchor = resolvePopupAnchorView(activity, anchorView);
         BookmarkPopupCoordinator popupCoordinator =
                 new BookmarkPopupCoordinator(
                         activity,
                         profile,
-                        resolvePopupAnchorView(activity, anchorView),
+                        anchor,
+                        resolveOmniboxView(activity, anchor),
                         bookmarkManagerOpener,
                         ShoppingServiceFactory.getForProfile(profile),
                         priceDropNotificationManager);
@@ -1149,10 +1151,7 @@ public class BookmarkUtils {
             return anchorView;
         }
 
-        View decorView =
-                activity.getWindow() != null
-                        ? activity.getWindow().getDecorView()
-                        : activity.findViewById(android.R.id.content);
+        View decorView = getDecorView(activity);
         View anchor = findFirstShownView(decorView, R.id.bookmark_button);
 
         // When the bookmark button isn't visible, fallback to the 3-dot menu.
@@ -1166,6 +1165,27 @@ public class BookmarkUtils {
         }
         assert anchor != null && anchor.isShown() : "Unable to find anchor for bookmark popup.";
         return anchor;
+    }
+
+    /**
+     * Returns the omnibox to align the popup with, or null when {@code anchor} is the content view
+     * fallback or belongs to a different window, which keeps default positioning.
+     */
+    private static @Nullable View resolveOmniboxView(Activity activity, View anchor) {
+        if (anchor.getId() == android.R.id.content) {
+            return null;
+        }
+        View omnibox = findFirstShownView(getDecorView(activity), R.id.location_bar);
+        if (omnibox == null || anchor.getRootView() != omnibox.getRootView()) {
+            return null;
+        }
+        return omnibox;
+    }
+
+    private static @Nullable View getDecorView(Activity activity) {
+        return activity.getWindow() != null
+                ? activity.getWindow().getDecorView()
+                : activity.findViewById(android.R.id.content);
     }
 
     /**

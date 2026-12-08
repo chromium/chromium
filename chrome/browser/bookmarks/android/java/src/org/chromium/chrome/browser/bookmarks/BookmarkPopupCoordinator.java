@@ -4,11 +4,17 @@
 
 package org.chromium.chrome.browser.bookmarks;
 
+import static org.chromium.build.NullUtil.assertNonNull;
+
 import android.app.Activity;
+import android.graphics.Rect;
+import android.graphics.drawable.Drawable;
 import android.view.LayoutInflater;
 import android.view.View;
+import android.view.ViewParent;
 
 import androidx.annotation.IntDef;
+import androidx.annotation.VisibleForTesting;
 import androidx.appcompat.content.res.AppCompatResources;
 
 import org.chromium.build.annotations.NullMarked;
@@ -62,6 +68,10 @@ public class BookmarkPopupCoordinator {
      * @param activity The Android activity.
      * @param profile The current Profile.
      * @param anchor The anchor view for the popup window.
+     * @param omniboxView When non-null, the popup's visible end edge is aligned with the omnibox's
+     *     end edge (when {@code anchor} is inside it) or {@code anchor}'s padded end edge
+     *     (otherwise), and its top edge with this view's visible bottom edge; when null, default
+     *     anchored positioning is used.
      * @param bookmarkManagerOpener Interface to open the bookmark manager.
      * @param shoppingService Shopping service to fetch price tracking info if available.
      * @param priceDropNotificationManager Manager to handle price drop notifications.
@@ -70,6 +80,7 @@ public class BookmarkPopupCoordinator {
             Activity activity,
             Profile profile,
             View anchor,
+            @Nullable View omniboxView,
             BookmarkManagerOpener bookmarkManagerOpener,
             @Nullable ShoppingService shoppingService,
             PriceDropNotificationManager priceDropNotificationManager) {
@@ -92,24 +103,43 @@ public class BookmarkPopupCoordinator {
             mPropertyModel.set(BookmarkPopupProperties.IMAGE_VISIBLE, true);
         }
 
-        ViewRectProvider rectProvider = new ViewRectProvider(anchor);
-        rectProvider.setIncludePadding(true);
-
-        mPopupWindow =
+        Drawable background =
+                assertNonNull(AppCompatResources.getDrawable(activity, R.drawable.menu_bg_tinted));
+        ViewRectProvider rectProvider;
+        if (omniboxView != null) {
+            Rect bgPadding = new Rect();
+            background.getPadding(bgPadding);
+            int omniboxVerticalOffset =
+                    activity.getResources()
+                            .getDimensionPixelSize(
+                                    R.dimen.modern_toolbar_background_vertical_offset);
+            rectProvider =
+                    createOmniboxAlignedRectProvider(
+                            anchor, omniboxView, bgPadding, omniboxVerticalOffset, popupWidth);
+        } else {
+            rectProvider = new ViewRectProvider(anchor);
+            rectProvider.setIncludePadding(true);
+        }
+        AnchoredPopupWindow.Builder popupBuilder =
                 new AnchoredPopupWindow.Builder(
-                                activity,
-                                anchor,
-                                AppCompatResources.getDrawable(activity, R.drawable.menu_bg_tinted),
-                                () -> mView,
-                                rectProvider)
+                                activity, anchor, background, () -> mView, rectProvider)
                         .setOutsideTouchable(true)
                         .setFocusable(true)
                         .setTouchModal(true)
                         .setMaxWidth(popupWidth)
                         .setDesiredContentWidth(popupWidth)
                         .setDismissOnScreenSizeChange(true)
-                        .setHorizontalOverlapAnchor(true)
-                        .build();
+                        .setHorizontalOverlapAnchor(true);
+        if (omniboxView != null) {
+            popupBuilder
+                    .setPreferredHorizontalOrientation(
+                            AnchoredPopupWindow.HorizontalOrientation.CENTER)
+                    // In vertical tabs the toolbar sits in the caption bar; allow the popup's top
+                    // shadow inset to overlap it so the visible top edge stays flush with the
+                    // omnibox.
+                    .setAllowOverlapCaptionBar(true);
+        }
+        mPopupWindow = popupBuilder.build();
 
         BookmarkModel bookmarkModel = BookmarkModel.getForProfile(profile);
 
@@ -155,6 +185,109 @@ public class BookmarkPopupCoordinator {
     /** Destroys the coordinator, dismissing the popup. */
     public void destroy() {
         mPopupWindow.dismiss();
+    }
+
+    /**
+     * Creates a {@link ViewRectProvider} that tracks both {@code anchor} and {@code omniboxView} so
+     * the popup rect updates dynamically when either view lays out or resizes (e.g. omnibox
+     * collapsing on focus loss).
+     */
+    private static ViewRectProvider createOmniboxAlignedRectProvider(
+            View anchor,
+            View omniboxView,
+            Rect bgPadding,
+            int omniboxVerticalOffset,
+            int popupWidth) {
+        int[] location = new int[2];
+        Rect anchorBounds = new Rect();
+        Rect omniboxBounds = new Rect();
+        Rect nextRect = new Rect();
+        return new ViewRectProvider(
+                anchor,
+                (view, rect, onRectChanged) ->
+                        forceRefresh -> {
+                            getWindowBounds(view, location, anchorBounds);
+                            if (view.isLaidOut()
+                                    && omniboxView.isLaidOut()
+                                    && omniboxView.isShown()) {
+                                getWindowBounds(omniboxView, location, omniboxBounds);
+                                computeOmniboxAlignedRect(
+                                        view,
+                                        omniboxView,
+                                        anchorBounds,
+                                        omniboxBounds,
+                                        bgPadding,
+                                        omniboxVerticalOffset,
+                                        popupWidth,
+                                        nextRect);
+                            } else {
+                                nextRect.set(anchorBounds);
+                            }
+                            if (!forceRefresh && nextRect.equals(rect)) return;
+                            rect.set(nextRect);
+                            onRectChanged.run();
+                        });
+    }
+
+    private static void getWindowBounds(View view, int[] location, Rect outRect) {
+        view.getLocationInWindow(location);
+        outRect.set(
+                location[0],
+                location[1],
+                location[0] + view.getWidth(),
+                location[1] + view.getHeight());
+    }
+
+    /**
+     * Populates {@code outRect} with an anchor rect spanning {@code popupWidth} (for {@link
+     * AnchoredPopupWindow.HorizontalOrientation#CENTER}) so the popup's visible end edge is flush
+     * with the omnibox's end edge (when {@code anchor} is inside it) or {@code anchor}'s padded end
+     * edge (otherwise), and its visible top edge sits on the omnibox's visible bottom edge.
+     */
+    @VisibleForTesting
+    static void computeOmniboxAlignedRect(
+            View anchor,
+            View omniboxView,
+            Rect anchorBounds,
+            Rect omniboxBounds,
+            Rect bgPadding,
+            int omniboxVerticalOffset,
+            int popupWidth,
+            Rect outRect) {
+        boolean isRtl = anchor.getLayoutDirection() == View.LAYOUT_DIRECTION_RTL;
+        // Align the visible card end edge with the omnibox end edge when anchored inside the
+        // omnibox (e.g. the bookmark star), or with the anchor's padded end edge otherwise (e.g.
+        // the price tracking toolbar button).
+        int targetEndX;
+        if (isDescendantOf(anchor, omniboxView)) {
+            targetEndX = isRtl ? omniboxBounds.left : omniboxBounds.right;
+        } else {
+            targetEndX =
+                    isRtl
+                            ? anchorBounds.left + anchor.getPaddingLeft()
+                            : anchorBounds.right - anchor.getPaddingRight();
+        }
+
+        // popupWidth includes the background padding because it is also the window's max width.
+        int popupLeft =
+                isRtl ? targetEndX - bgPadding.left : targetEndX + bgPadding.right - popupWidth;
+
+        // Matches the vertical inset LocationBarTablet applies to its background
+        // (LocationBarBackgroundDrawable#setInsets).
+        int targetBottom = omniboxBounds.bottom - omniboxVerticalOffset - bgPadding.top;
+        outRect.set(
+                popupLeft,
+                Math.min(anchorBounds.top, targetBottom),
+                popupLeft + popupWidth,
+                targetBottom);
+    }
+
+    private static boolean isDescendantOf(View view, View ancestor) {
+        if (view == ancestor) return true;
+        for (ViewParent parent = view.getParent(); parent != null; parent = parent.getParent()) {
+            if (parent == ancestor) return true;
+        }
+        return false;
     }
 
     /** Returns the popup window for testing. */
