@@ -106,9 +106,9 @@ std::unique_ptr<syncer::DataBatch>
 IncomingPasswordSharingInvitationSyncBridge::GetAllDataForDebugging() {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
 
-  // There is no data stored locally, return an empty result.
-  // TODO(crbug.com/40268334): return at least sync metadata if available. This
-  // requires a storage key list.
+  // There is no data stored locally, return an empty result. Sync metadata is
+  // only kept transiently for tombstones of already processed invitations
+  // until their deletion is committed, so it is not exposed here either.
   return std::make_unique<syncer::MutableDataBatch>();
 }
 
