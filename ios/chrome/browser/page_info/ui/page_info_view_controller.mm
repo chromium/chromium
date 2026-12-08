@@ -5,6 +5,7 @@
 #import "ios/chrome/browser/page_info/ui/page_info_view_controller.h"
 
 #import "base/apple/foundation_util.h"
+#import "base/i18n/rtl.h"
 #import "base/metrics/user_metrics.h"
 #import "base/metrics/user_metrics_action.h"
 #import "base/strings/sys_string_conversions.h"
@@ -87,6 +88,29 @@ NSString* PermissionSettingTitle(SitePermissionSetting setting) {
     case SitePermissionSetting::kNeverAllow:
       return l10n_util::GetNSString(IDS_IOS_PERMISSIONS_SETTING_NOT_ALLOWED);
   }
+}
+
+// Returns the formatted attributed string for a permission footer with
+// `message_id` and LTR-wrapped `site`.
+NSAttributedString* PermissionFooterAttributedString(int message_id,
+                                                     NSString* site) {
+  std::u16string wrapped_site = base::SysNSStringToUTF16(site);
+  base::i18n::WrapStringWithLTRFormatting(&wrapped_site);
+  NSString* description = l10n_util::GetNSStringF(message_id, wrapped_site);
+  NSMutableAttributedString* attributed_string =
+      [[NSMutableAttributedString alloc]
+          initWithAttributedString:PutBoldPartInString(
+                                       description, UIFontTextStyleFootnote)];
+  NSMutableParagraphStyle* style = [[NSMutableParagraphStyle alloc] init];
+  style.baseWritingDirection = base::i18n::IsRTL()
+                                   ? NSWritingDirectionRightToLeft
+                                   : NSWritingDirectionLeftToRight;
+  [attributed_string addAttributes:@{
+    NSForegroundColorAttributeName : [UIColor colorNamed:kTextSecondaryColor],
+    NSParagraphStyleAttributeName : style,
+  }
+                             range:NSMakeRange(0, attributed_string.length)];
+  return attributed_string;
 }
 
 // Returns the ID of the disclaimer message describing `setting` for
@@ -204,7 +228,9 @@ SectionIdentifier PermissionSectionForItem(ItemIdentifier item_identifier) {
   self.navigationItem.largeTitleDisplayMode =
       UINavigationItemLargeTitleDisplayModeNever;
   self.navigationItem.titleView = CreatePageInfoNavigationItemTitleView(
-      self.title, self.pageInfoSecurityDescription.siteURL);
+      self.title, self.pageInfoSecurityDescription.siteURL,
+      self.pageInfoSecurityDescription.isEmpty ? NSWritingDirectionNatural
+                                               : NSWritingDirectionLeftToRight);
 
   self.tableView.accessibilityIdentifier = kPageInfoViewAccessibilityIdentifier;
   self.navigationController.navigationBar.accessibilityIdentifier =
@@ -235,7 +261,10 @@ SectionIdentifier PermissionSectionForItem(ItemIdentifier item_identifier) {
     _pageInfoSecurityDescription =
         [self.pageInfoPresentationHandler updatedSiteSecurityDescription];
     self.navigationItem.titleView = CreatePageInfoNavigationItemTitleView(
-        self.title, self.pageInfoSecurityDescription.siteURL);
+        self.title, self.pageInfoSecurityDescription.siteURL,
+        self.pageInfoSecurityDescription.isEmpty
+            ? NSWritingDirectionNatural
+            : NSWritingDirectionLeftToRight);
   }
 
   [self loadModel];
@@ -352,7 +381,9 @@ SectionIdentifier PermissionSectionForItem(ItemIdentifier item_identifier) {
       TableViewAttributedStringHeaderFooterView* footer =
           DequeueTableViewHeaderFooter<
               TableViewAttributedStringHeaderFooterView>(self.tableView);
-      footer.attributedString = [self permissionFooterAttributedString];
+      footer.attributedString = PermissionFooterAttributedString(
+          IDS_IOS_PERMISSIONS_INFOBAR_MODAL_DESCRIPTION,
+          self.pageInfoSecurityDescription.siteURL);
       return footer;
     }
     case SectionIdentifierPermissionsCamera: {
@@ -570,44 +601,14 @@ SectionIdentifier PermissionSectionForItem(ItemIdentifier item_identifier) {
   return cell;
 }
 
-// Returns the attributed string for the permission footer.
-- (NSAttributedString*)permissionFooterAttributedString {
-  NSString* description = l10n_util::GetNSStringF(
-      IDS_IOS_PERMISSIONS_INFOBAR_MODAL_DESCRIPTION,
-      base::SysNSStringToUTF16(self.pageInfoSecurityDescription.siteURL));
-  NSMutableAttributedString* descriptionAttributedString =
-      [[NSMutableAttributedString alloc]
-          initWithAttributedString:PutBoldPartInString(
-                                       description, UIFontTextStyleFootnote)];
-  [descriptionAttributedString
-      addAttributes:@{
-        NSForegroundColorAttributeName :
-            [UIColor colorNamed:kTextSecondaryColor]
-      }
-              range:NSMakeRange(0, descriptionAttributedString.length)];
-  return descriptionAttributedString;
-}
-
 // Returns the attributed string for the domain-level permission footer for
 // `permission`.
 - (NSAttributedString*)permissionFooterAttributedStringForPermission:
     (web::Permission)permission {
   SitePermissionSetting setting = [self currentSettingForPermission:permission];
   int messageID = PermissionDisclaimerMessageID(permission, setting);
-  NSString* description = l10n_util::GetNSStringF(
-      messageID,
-      base::SysNSStringToUTF16(self.pageInfoSecurityDescription.siteDomain));
-  NSMutableAttributedString* descriptionAttributedString =
-      [[NSMutableAttributedString alloc]
-          initWithAttributedString:PutBoldPartInString(
-                                       description, UIFontTextStyleFootnote)];
-  [descriptionAttributedString
-      addAttributes:@{
-        NSForegroundColorAttributeName :
-            [UIColor colorNamed:kTextSecondaryColor]
-      }
-              range:NSMakeRange(0, descriptionAttributedString.length)];
-  return descriptionAttributedString;
+  return PermissionFooterAttributedString(
+      messageID, self.pageInfoSecurityDescription.siteDomain);
 }
 
 // Returns the current `SitePermissionSetting` for `permission`.

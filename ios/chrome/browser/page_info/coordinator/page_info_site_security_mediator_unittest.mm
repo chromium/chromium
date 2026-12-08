@@ -6,6 +6,7 @@
 
 #import <vector>
 
+#import "base/apple/foundation_util.h"
 #import "base/memory/raw_ptr.h"
 #import "base/strings/sys_string_conversions.h"
 #import "components/strings/grit/components_branded_strings.h"
@@ -197,4 +198,58 @@ TEST_F(PageInfoSiteSecurityMediatorTest,
        TestNavigationItemTitleViewWithEmptyTitleAndURL) {
   UIView* titleView = CreatePageInfoNavigationItemTitleView(@"", @"");
   EXPECT_EQ(nil, titleView);
+}
+
+// Tests that the navigation item title view enforces LTR writing direction on
+// the URL prompt label so hosts starting with RTL characters are not reordered.
+TEST_F(PageInfoSiteSecurityMediatorTest,
+       TestNavigationItemTitleViewEnforcesLTRWritingDirection) {
+  NSString* title = l10n_util::GetNSString(IDS_IOS_PAGE_INFO_SITE_INFORMATION);
+  NSString* site_url = @"ب.google.com.ب.sv.uy";
+
+  UIView* title_view = CreatePageInfoNavigationItemTitleView(title, site_url);
+  UIStackView* stack_view = base::apple::ObjCCast<UIStackView>(title_view);
+  ASSERT_TRUE(stack_view);
+  ASSERT_EQ(2u, stack_view.arrangedSubviews.count);
+
+  UILabel* prompt_label =
+      base::apple::ObjCCastStrict<UILabel>(stack_view.arrangedSubviews[0]);
+  EXPECT_NSEQ(site_url, prompt_label.text);
+  ASSERT_EQ(site_url.length, prompt_label.attributedText.length);
+
+  NSParagraphStyle* paragraph_style =
+      [prompt_label.attributedText attribute:NSParagraphStyleAttributeName
+                                     atIndex:0
+                              effectiveRange:nil];
+  ASSERT_NE(nil, paragraph_style);
+  EXPECT_EQ(NSWritingDirectionLeftToRight,
+            paragraph_style.baseWritingDirection);
+  EXPECT_EQ(NSLineBreakByTruncatingHead, paragraph_style.lineBreakMode);
+  EXPECT_EQ(NSTextAlignmentCenter, paragraph_style.alignment);
+}
+
+// Tests that the navigation item title view preserves natural writing direction
+// when the prompt is a localized non-URL label (such as on chrome:// pages).
+TEST_F(PageInfoSiteSecurityMediatorTest,
+       TestNavigationItemTitleViewUsesNaturalDirectionForNonURL) {
+  NSString* title = l10n_util::GetNSString(IDS_IOS_PAGE_INFO_SITE_INFORMATION);
+  NSString* label = l10n_util::GetNSString(IDS_IOS_PAGE_INFO_CHROME_PAGE_LABEL);
+
+  UIView* title_view = CreatePageInfoNavigationItemTitleView(
+      title, label, NSWritingDirectionNatural);
+  UIStackView* stack_view = base::apple::ObjCCast<UIStackView>(title_view);
+  ASSERT_TRUE(stack_view);
+  ASSERT_EQ(2u, stack_view.arrangedSubviews.count);
+
+  UILabel* prompt_label =
+      base::apple::ObjCCastStrict<UILabel>(stack_view.arrangedSubviews[0]);
+  EXPECT_NSEQ(label, prompt_label.text);
+  ASSERT_EQ(label.length, prompt_label.attributedText.length);
+
+  NSParagraphStyle* paragraph_style =
+      [prompt_label.attributedText attribute:NSParagraphStyleAttributeName
+                                     atIndex:0
+                              effectiveRange:nil];
+  ASSERT_NE(nil, paragraph_style);
+  EXPECT_EQ(NSWritingDirectionNatural, paragraph_style.baseWritingDirection);
 }

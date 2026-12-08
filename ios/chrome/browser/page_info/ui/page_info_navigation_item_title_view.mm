@@ -14,15 +14,24 @@ constexpr CGFloat kTitleLabelMinimumScaleFactor = 0.8f;
 // The vertical spacing between the prompt and the title in the stack view.
 constexpr CGFloat kTitleViewVerticalSpacing = 2.0f;
 
-// Creates the prompt label displaying `siteURL`.
-UILabel* CreatePromptLabel(NSString* siteURL) {
+// Creates the prompt label displaying `site_url`.
+UILabel* CreatePromptLabel(NSString* site_url,
+                           NSWritingDirection writing_direction) {
   UILabel* promptLabel = [[UILabel alloc] init];
   promptLabel.font = [UIFont preferredFontForTextStyle:UIFontTextStyleFootnote];
   promptLabel.textColor = [UIColor colorNamed:kTextSecondaryColor];
-  promptLabel.textAlignment = NSTextAlignmentCenter;
-  promptLabel.lineBreakMode = NSLineBreakByTruncatingHead;
   promptLabel.adjustsFontForContentSizeCategory = YES;
-  promptLabel.text = siteURL;
+
+  // Use attributed text to apply `writing_direction` (LTR by default for URLs),
+  // preventing RTL characters from visually reordering labels.
+  NSMutableParagraphStyle* style = [[NSMutableParagraphStyle alloc] init];
+  style.baseWritingDirection = writing_direction;
+  style.alignment = NSTextAlignmentCenter;
+  style.lineBreakMode = NSLineBreakByTruncatingHead;
+  promptLabel.attributedText = [[NSAttributedString alloc]
+      initWithString:site_url
+          attributes:@{NSParagraphStyleAttributeName : style}];
+
   [promptLabel
       setContentCompressionResistancePriority:UILayoutPriorityDefaultLow
                                       forAxis:UILayoutConstraintAxisHorizontal];
@@ -54,10 +63,12 @@ UILabel* CreateTitleLabel(NSString* title) {
 
 }  // namespace
 
-UIView* CreatePageInfoNavigationItemTitleView(NSString* title,
-                                              NSString* siteURL) {
+UIView* CreatePageInfoNavigationItemTitleView(
+    NSString* title,
+    NSString* site_url,
+    NSWritingDirection writing_direction) {
   const BOOL hasTitle = title.length > 0;
-  const BOOL hasSiteURL = siteURL.length > 0;
+  const BOOL hasSiteURL = site_url.length > 0;
 
   if (!hasTitle && !hasSiteURL) {
     return nil;
@@ -66,11 +77,11 @@ UIView* CreatePageInfoNavigationItemTitleView(NSString* title,
     return CreateTitleLabel(title);
   }
   if (!hasTitle) {
-    return CreatePromptLabel(siteURL);
+    return CreatePromptLabel(site_url, writing_direction);
   }
 
   UIStackView* stackView = [[UIStackView alloc] initWithArrangedSubviews:@[
-    CreatePromptLabel(siteURL), CreateTitleLabel(title)
+    CreatePromptLabel(site_url, writing_direction), CreateTitleLabel(title)
   ]];
   stackView.axis = UILayoutConstraintAxisVertical;
   stackView.alignment = UIStackViewAlignmentFill;
