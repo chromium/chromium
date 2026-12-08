@@ -204,7 +204,6 @@
           <ph name="LIST_ITEM" />интернет провајдера
         <ph name="END_LIST" /></translation>
 <translation id="133753543318803399">Земља издавања</translation>
-<translation id="1337692097987160377">Дели ову картицу</translation>
 <translation id="1339601241726513588">Домен уписнице:</translation>
 <translation id="1340482604681802745">Адреса преузимања</translation>
 <translation id="1343830902827845050">Пријавите се у Chrome</translation>
@@ -547,7 +546,6 @@
 <translation id="1919367280705858090">Потражите помоћ у вези са одређеном поруком о грешци</translation>
 <translation id="1919526244108283799">400×600 mm</translation>
 <translation id="192020519938775529">{COUNT,plural, =0{None}=1{1 сајт}one{# сајт}few{# сајта}other{# сајтова}}</translation>
-<translation id="192095259937375524">Дугме Дели ову картицу, активирајте га да бисте делили ову картицу дељењем линка, прављењем QR кода, пребацивањем и на друге начине</translation>
 <translation id="1924727005275031552">Ново</translation>
 <translation id="1927930548546198515">Chrome евидентира како користите ту функцију, на пример, захтеве и понашање када прихватате или игноришете предлоге</translation>
 <translation id="1932098463447129402">Не пре</translation>
@@ -3829,7 +3827,6 @@
 <translation id="7399616692258236448">Захтеви за локацију се аутоматски блокирају за све сајтове осим за оне које омогућите</translation>
 <translation id="7400418766976504921">URL адреса</translation>
 <translation id="7402375256128852434">Додајте недавне картице</translation>
-<translation id="7403392780200267761">Делите ову картицу дељењем линка, прављењем QR кода, пребацивањем и на друге начине</translation>
 <translation id="7403591733719184120"><ph name="DEVICE_NAME" />-ом се управља</translation>
 <translation id="7404785524901232736">{NUM_SOURCES,plural, =1{Предлог је уклоњен. Оригинални извор неће бити избрисан.}one{Предлог је уклоњен. Оригинални извори неће бити избрисани.}few{Предлог је уклоњен. Оригинални извори неће бити избрисани.}other{Предлог је уклоњен. Оригинални извори неће бити избрисани.}}</translation>
 <translation id="7405878640835614059"><ph name="ENROLLMENT_DOMAIN" /> је инсталирао апликације за додатне функције. Апликације имају приступ неким од података.</translation>
@@ -4783,7 +4780,6 @@
 <translation id="901834265349196618">имејл</translation>
 <translation id="90196294733273307">Приказан је дијалог са подацима о кредитној картици</translation>
 <translation id="9020742383383852663">A8</translation>
-<translation id="9021429684248523859"><ph name="SHARE_THIS_PAGE_FOCUSED_FRIENDLY_MATCH_TEXT" />, притисните Tab, па Enter да бисте делили ову картицу дељењем линка, прављењем QR кода, пребацивањем и на друге начине</translation>
 <translation id="902590795160480390">PDF се учитава</translation>
 <translation id="9026253329950610248">Google сајтови</translation>
 <translation id="9027020981272345766">Пробај Chrome Enterprise Core</translation>

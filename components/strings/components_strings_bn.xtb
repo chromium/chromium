@@ -204,7 +204,6 @@
           <ph name="LIST_ITEM" />আপনার ইন্টারনেট পরিষেবা প্রদানকারী
         <ph name="END_LIST" /></translation>
 <translation id="133753543318803399">ইস্যুকারী দেশ</translation>
-<translation id="1337692097987160377">এই ট্যাব শেয়ার করুন</translation>
 <translation id="1339601241726513588">ডোমেন নথিভুক্ত করুন:</translation>
 <translation id="1340482604681802745">যে ঠিকানা থেকে নিতে হবে</translation>
 <translation id="1343830902827845050">Chrome-এ সাইন-ইন করুন</translation>
@@ -548,7 +547,6 @@
 <translation id="1919367280705858090">কোনও নির্দিষ্ট এরর মেসেজের বিষয়ে সাহায্য পান</translation>
 <translation id="1919526244108283799">৪০০ x ৬০০ মিমি</translation>
 <translation id="192020519938775529">{COUNT,plural, =0{কিছুই নয়}=1{১টি সাইট}one{#টি সাইট}other{#টি সাইট}}</translation>
-<translation id="192095259937375524">'এই ট্যাব শেয়ার করুন' বোতাম, শেয়ার করার লিঙ্ক দিয়ে এই লিঙ্ক শেয়ার, QR কোড তৈরি, কাস্টিং ও আরও অনেক কিছু করতে এটি চালু করুন</translation>
 <translation id="1924727005275031552">নতুন</translation>
 <translation id="1927930548546198515">আপনি এই ফিচার কীভাবে ব্যবহার করছেন Chrome তা লগ করে রাখে; যেমন আপনার করা অনুরোধ এবং সাজেশন গ্রহণ বা উপেক্ষা করার ক্ষেত্রে আপনার আচরণ সংক্রান্ত তথ্য</translation>
 <translation id="1932098463447129402">আগে কখনও নয়</translation>
@@ -3830,7 +3828,6 @@
 <translation id="7399616692258236448">শুধুমাত্র আপনি অনুমতি দেওয়া সাইট ছাড়া সব সাইটের জন্য লোকেশনের অনুরোধ অটোমেটিক ব্লক করা হয়</translation>
 <translation id="7400418766976504921">URL</translation>
 <translation id="7402375256128852434">সাম্প্রতিক ট্যাব যোগ করুন</translation>
-<translation id="7403392780200267761">লিঙ্ক শেয়ার করে, QR কোড তৈরি করে, কাস্টিং করে বা আরও অন্য বিকল্পের সাহায্যে এই ট্যাব শেয়ার করুন</translation>
 <translation id="7403591733719184120">আপনার <ph name="DEVICE_NAME" /> ম্যানেজ করা হচ্ছে</translation>
 <translation id="7404785524901232736">{NUM_SOURCES,plural, =1{সাজেশন সরিয়ে ফেলা হয়েছে। আপনার আসল সোর্স মুছে ফেলা হবে না।}one{সাজেশন সরিয়ে ফেলা হয়েছে। আপনার আসল সোর্স মুছে ফেলা হবে না।}other{সাজেশন সরিয়ে ফেলা হয়েছে। আপনার আসল সোর্স মুছে ফেলা হবে না।}}</translation>
 <translation id="7405878640835614059"><ph name="ENROLLMENT_DOMAIN" /> অতিরিক্ত ফাংশনের জন্য অ্যাপ্লিকেশন ইনস্টল করেছে। এক্সটেনশন আপনার কিছু ডেটা অ্যাক্সেস করেছে।</translation>
@@ -4783,7 +4780,6 @@
 <translation id="901834265349196618">ইমেল আইডি</translation>
 <translation id="90196294733273307">ক্রেডিট কার্ডের বিবরণ আছে এমন ডায়ালগ দেখানো হয়েছে</translation>
 <translation id="9020742383383852663">A8</translation>
-<translation id="9021429684248523859"><ph name="SHARE_THIS_PAGE_FOCUSED_FRIENDLY_MATCH_TEXT" />, লিঙ্ক শেয়ার করে, QR কোড তৈরি করে, কাস্ট করে এবং আরও অন্যান্য বিকল্পের সাহায্যে এই ট্যাব শেয়ার করতে Tab প্রেস করুন তারপর Enter প্রেস করুন</translation>
 <translation id="902590795160480390">PDF লোড হচ্ছে</translation>
 <translation id="9026253329950610248">Google Sites</translation>
 <translation id="9027020981272345766">Chrome Enterprise Core ব্যবহার করে দেখুন</translation>

@@ -204,7 +204,6 @@ This will otherwise be blocked by your privacy settings. This will allow the con
           <ph name="LIST_ITEM" />Your Internet service provider
         <ph name="END_LIST" /></translation>
 <translation id="133753543318803399">Issuing country</translation>
-<translation id="1337692097987160377">Share this tab</translation>
 <translation id="1339601241726513588">Enrolment domain:</translation>
 <translation id="1340482604681802745">Pickup address</translation>
 <translation id="1343830902827845050">Sign in to Chrome</translation>
@@ -547,7 +546,6 @@ This will otherwise be blocked by your privacy settings. This will allow the con
 <translation id="1919367280705858090">Get help with a specific error message</translation>
 <translation id="1919526244108283799">400 mm x 600 mm</translation>
 <translation id="192020519938775529">{COUNT,plural, =0{None}=1{1 site}other{# sites}}</translation>
-<translation id="192095259937375524">Share this tab button, activate to share this tab by sharing the link, creating a QR code, casting and more</translation>
 <translation id="1924727005275031552">New</translation>
 <translation id="1927930548546198515">Chrome logs how you use the feature, such as your requests and behaviour when you accept or ignore suggestions</translation>
 <translation id="1932098463447129402">Not Before</translation>
@@ -3832,7 +3830,6 @@ Additional details:
 <translation id="7399616692258236448">Location requests are automatically blocked for all sites except ones that you allow</translation>
 <translation id="7400418766976504921">URL</translation>
 <translation id="7402375256128852434">Add recent tabs</translation>
-<translation id="7403392780200267761">Share this tab by sharing the link, creating a QR code, casting and more</translation>
 <translation id="7403591733719184120">Your <ph name="DEVICE_NAME" /> is managed</translation>
 <translation id="7404785524901232736">{NUM_SOURCES,plural, =1{Suggestion removed. Your original source won't be deleted.}other{Suggestion removed. Your original sources won't be deleted.}}</translation>
 <translation id="7405878640835614059"><ph name="ENROLLMENT_DOMAIN" /> has installed applications for additional functions. Applications have access to some of your data.</translation>
@@ -4786,7 +4783,6 @@ Additional details:
 <translation id="901834265349196618">email</translation>
 <translation id="90196294733273307">Dialogue with credit card details was shown</translation>
 <translation id="9020742383383852663">A8</translation>
-<translation id="9021429684248523859"><ph name="SHARE_THIS_PAGE_FOCUSED_FRIENDLY_MATCH_TEXT" />; press tab and then Enter to share this tab by sharing the link, creating a QR code, casting and more</translation>
 <translation id="902590795160480390">Loading PDF</translation>
 <translation id="9026253329950610248">Google Sites</translation>
 <translation id="9027020981272345766">Try Chrome Enterprise Core</translation>

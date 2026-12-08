@@ -204,7 +204,6 @@ V nasprotnem primeru bodo to blokirale nastavitve zasebnosti. S tem bo vsebina, 
           <ph name="LIST_ITEM" />ponudniku internetnih storitev.
         <ph name="END_LIST" /></translation>
 <translation id="133753543318803399">Država izdajateljica</translation>
-<translation id="1337692097987160377">Deli ta zavihek z drugimi</translation>
 <translation id="1339601241726513588">Domena za prijavo:</translation>
 <translation id="1340482604681802745">Naslov za prevzem</translation>
 <translation id="1343830902827845050">Prijava v Chrome</translation>
@@ -547,7 +546,6 @@ V nasprotnem primeru bodo to blokirale nastavitve zasebnosti. S tem bo vsebina, 
 <translation id="1919367280705858090">Pomoč pri določenem sporočilu o napaki</translation>
 <translation id="1919526244108283799">400 x 600 mm</translation>
 <translation id="192020519938775529">{COUNT,plural, =0{Brez}=1{1 spletno mesto}one{# spletno mesto}two{# spletni mesti}few{# spletna mesta}other{# spletnih mest}}</translation>
-<translation id="192095259937375524">Gumb za deljenje zavihka, aktivirajte, če želite ta zavihek deliti z drugimi tako, da delite povezavo, ustvarite kodo QR, ga predvajate oziroma na kak drug način</translation>
 <translation id="1924727005275031552">Novo</translation>
 <translation id="1927930548546198515">Chrome beleži, kako uporabljate to funkcijo, na primer vaše zahteve in vedenje, ko sprejmete ali prezrete predloge</translation>
 <translation id="1932098463447129402">Ne pred</translation>
@@ -3830,7 +3828,6 @@ Dodatne podrobnosti:
 <translation id="7399616692258236448">Zahteve za lokacijo so samodejno blokirane za vsa spletna mesta, razen tiste z vašim dovoljenjem</translation>
 <translation id="7400418766976504921">URL</translation>
 <translation id="7402375256128852434">Dodajte nedavne zavihke</translation>
-<translation id="7403392780200267761">Delite ta zavihek z drugimi tako, da delite povezavo, ustvarite kodo QR, ga predvajate oziroma na kak drug način.</translation>
 <translation id="7403591733719184120">Naprava <ph name="DEVICE_NAME" /> je upravljana</translation>
 <translation id="7404785524901232736">{NUM_SOURCES,plural, =1{Predlog je odstranjen. Izvirni vir ne bo izbrisan.}one{Predlog je odstranjen. Izvirni viri ne bodo izbrisani.}two{Predlog je odstranjen. Izvirni viri ne bodo izbrisani.}few{Predlog je odstranjen. Izvirni viri ne bodo izbrisani.}other{Predlog je odstranjen. Izvirni viri ne bodo izbrisani.}}</translation>
 <translation id="7405878640835614059">Skrbnik <ph name="ENROLLMENT_DOMAIN" /> je namestil aplikacije zaradi dodatnih funkcij. Aplikacije imajo dostop do nekaterih vaših podatkov.</translation>
@@ -4783,7 +4780,6 @@ Dodatne podrobnosti:
 <translation id="901834265349196618">e-pošta</translation>
 <translation id="90196294733273307">Prikazano je bilo pogovorno okno s podatki o kreditni kartici</translation>
 <translation id="9020742383383852663">A8</translation>
-<translation id="9021429684248523859"><ph name="SHARE_THIS_PAGE_FOCUSED_FRIENDLY_MATCH_TEXT" />, pritisnite tabulatorko, nato Enter, če želite ta zavihek deliti z drugimi tako, da delite povezavo, ustvarite kodo QR, ga predvajate oziroma na kak drug način.</translation>
 <translation id="902590795160480390">Nalaganje PDF-ja</translation>
 <translation id="9026253329950610248">Google Spletna mesta</translation>
 <translation id="9027020981272345766">Preizkusite Chrome Enterprise Core</translation>

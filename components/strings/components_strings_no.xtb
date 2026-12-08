@@ -204,7 +204,6 @@ I motsatt fall blir dette blokkert av personverninnstillingene. Dette gjør at i
           <ph name="LIST_ITEM" />Internett-leverandøren din
         <ph name="END_LIST" /></translation>
 <translation id="133753543318803399">Utstedelsesland</translation>
-<translation id="1337692097987160377">Del denne fanen</translation>
 <translation id="1339601241726513588">Registreringsdomene:</translation>
 <translation id="1340482604681802745">Henteadresse</translation>
 <translation id="1343830902827845050">Logg på Chrome</translation>
@@ -547,7 +546,6 @@ I motsatt fall blir dette blokkert av personverninnstillingene. Dette gjør at i
 <translation id="1919367280705858090">Få hjelp med spesifikke feilmeldinger</translation>
 <translation id="1919526244108283799">400 x 600 mm</translation>
 <translation id="192020519938775529">{COUNT,plural, =0{Ingen}=1{1 nettsted}other{# nettsteder}}</translation>
-<translation id="192095259937375524">Knappen «Del denne fanen» – aktiver for å dele denne fanen via en link, en QR-kode, casting eller annet</translation>
 <translation id="1924727005275031552">Ny</translation>
 <translation id="1927930548546198515">Chrome logger hvordan du bruker funksjonen, for eksempel forespørslene dine og atferden din når du godtar eller ignorerer forslag</translation>
 <translation id="1932098463447129402">Ikke før</translation>
@@ -3829,7 +3827,6 @@ Gå til <ph name="BEGIN_LINK" />betalingsinnstillingene<ph name="END_LINK" /> fo
 <translation id="7399616692258236448">Posisjonsforespørsler blokkeres automatisk for alle nettsteder unntatt dem du tillater</translation>
 <translation id="7400418766976504921">Nettadresse</translation>
 <translation id="7402375256128852434">Legg til nylige faner</translation>
-<translation id="7403392780200267761">Del denne fanen via en link, en QR-kode, casting eller annet</translation>
 <translation id="7403591733719184120"><ph name="DEVICE_NAME" /> administreres</translation>
 <translation id="7404785524901232736">{NUM_SOURCES,plural, =1{Forslaget er fjernet. Den opprinnelige kilden blir ikke slettet.}other{Forslaget er fjernet. De opprinnelige kildene blir ikke slettet.}}</translation>
 <translation id="7405878640835614059"><ph name="ENROLLMENT_DOMAIN" /> har installert programmer for tilleggsfunksjoner. Programmene har tilgang til noen av dataene dine.</translation>
@@ -4782,7 +4779,6 @@ Mer informasjon:
 <translation id="901834265349196618">e-post</translation>
 <translation id="90196294733273307">En dialogboks med kredittkortinformasjon ble vist</translation>
 <translation id="9020742383383852663">A8</translation>
-<translation id="9021429684248523859"><ph name="SHARE_THIS_PAGE_FOCUSED_FRIENDLY_MATCH_TEXT" /> – trykk på Tab og deretter på Enter for å dele denne fanen via en link, en QR-kode, casting eller annet</translation>
 <translation id="902590795160480390">Laster inn PDF</translation>
 <translation id="9026253329950610248">Google Nettsteder</translation>
 <translation id="9027020981272345766">Prøv Chrome Enterprise Core</translation>

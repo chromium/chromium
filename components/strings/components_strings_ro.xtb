@@ -204,7 +204,6 @@
           <ph name="LIST_ITEM" />furnizorul de servicii de internet.
         <ph name="END_LIST" /></translation>
 <translation id="133753543318803399">Țara emitentă</translation>
-<translation id="1337692097987160377">Distribuie această filă</translation>
 <translation id="1339601241726513588">Domeniu de înregistrare:</translation>
 <translation id="1340482604681802745">Adresa de preluare</translation>
 <translation id="1343830902827845050">Conectează-te la Chrome</translation>
@@ -547,7 +546,6 @@
 <translation id="1919367280705858090">Obține ajutor în privința unui anumit mesaj de eroare</translation>
 <translation id="1919526244108283799">400 x 600 mm</translation>
 <translation id="192020519938775529">{COUNT,plural, =0{Niciunul}=1{1 site}few{# site-uri}other{# de site-uri}}</translation>
-<translation id="192095259937375524">Butonul Distribuie fila, activează pentru a trimite fila prin distribuirea linkului, crearea unui cod QR, proiectare și altele</translation>
 <translation id="1924727005275031552">Nou</translation>
 <translation id="1927930548546198515">Chrome înregistrează modul în care folosești funcția, de exemplu, solicitările și comportamentul tău când accepți sau ignori sugestii</translation>
 <translation id="1932098463447129402">Nu înainte de</translation>
@@ -3830,7 +3828,6 @@ Detalii suplimentare:
 <translation id="7399616692258236448">Solicitările de localizare sunt blocate automat pentru toate site-urile, cu excepția celor pe care le permiți</translation>
 <translation id="7400418766976504921">Adresă URL</translation>
 <translation id="7402375256128852434">Adaugă file recente</translation>
-<translation id="7403392780200267761">Distribuie fila trimițând un link, creând un cod QR, proiectând și multe altele.</translation>
 <translation id="7403591733719184120">Dispozitivul <ph name="DEVICE_NAME" /> este gestionat</translation>
 <translation id="7404785524901232736">{NUM_SOURCES,plural, =1{Sugestia a fost eliminată. Sursa inițială nu va fi ștearsă.}few{Sugestia a fost eliminată. Sursele inițiale nu vor fi șterse.}other{Sugestia a fost eliminată. Sursele inițiale nu vor fi șterse.}}</translation>
 <translation id="7405878640835614059"><ph name="ENROLLMENT_DOMAIN" /> a instalat aplicații pentru funcții suplimentare. Aplicațiile au acces la unele dintre datele tale.</translation>
@@ -4784,7 +4781,6 @@ Detalii suplimentare:
 <translation id="901834265349196618">e-mail</translation>
 <translation id="90196294733273307">S-a afișat caseta de dialog cu detaliile cardului de credit</translation>
 <translation id="9020742383383852663">A8</translation>
-<translation id="9021429684248523859"><ph name="SHARE_THIS_PAGE_FOCUSED_FRIENDLY_MATCH_TEXT" />, apasă pe Tab, apoi pe Enter pentru a trimite fila prin distribuirea linkului, crearea unui cod QR, proiectare și altele</translation>
 <translation id="902590795160480390">Se încarcă fișierul PDF</translation>
 <translation id="9026253329950610248">Site-uri Google</translation>
 <translation id="9027020981272345766">Încearcă Chrome Enterprise Core</translation>

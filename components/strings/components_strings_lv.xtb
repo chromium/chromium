@@ -204,7 +204,6 @@ Pretējā gadījumā šī iespēja būtu liegta saskaņā ar jūsu konfidenciali
           <ph name="LIST_ITEM" />jūsu interneta pakalpojumu sniedzējam.
         <ph name="END_LIST" /></translation>
 <translation id="133753543318803399">Izsniedzējvalsts</translation>
-<translation id="1337692097987160377">Koplietot šo cilni</translation>
 <translation id="1339601241726513588">Reģistrācijas domēns:</translation>
 <translation id="1340482604681802745">Saņemšanas adrese</translation>
 <translation id="1343830902827845050">Pierakstīšanās pārlūkā Chrome</translation>
@@ -547,7 +546,6 @@ Pretējā gadījumā šī iespēja būtu liegta saskaņā ar jūsu konfidenciali
 <translation id="1919367280705858090">Palīdzība par konkrētu kļūdas ziņojumu</translation>
 <translation id="1919526244108283799">400 x 600 mm</translation>
 <translation id="192020519938775529">{COUNT,plural, =0{Nav}=1{1 vietne}zero{# vietnes}one{# vietne}other{# vietnes}}</translation>
-<translation id="192095259937375524">Poga “Koplietot šo cilni”. Aktivizējiet, lai koplietotu šo cilni, piemēram, kopīgojot saiti, izveidojot kvadrātkodu, sākot apraidi vai citā veidā.</translation>
 <translation id="1924727005275031552">Jaunā</translation>
 <translation id="1927930548546198515">Chrome reģistrē, kā izmantojat šo funkciju, piemēram, jūsu pieprasījumus un rīcību, kad pieņemat vai ignorējat ieteikumus.</translation>
 <translation id="1932098463447129402">Nevis pirms</translation>
@@ -3828,7 +3826,6 @@ Papildu informācija:
 <translation id="7399616692258236448">Atrašanās vietu pieprasījumi tiek automātiski bloķēti visās vietnēs, izņemot tās, kurās atļāvāt to rādīšanu.</translation>
 <translation id="7400418766976504921">URL</translation>
 <translation id="7402375256128852434">Pievienojiet nesen atvērtās cilnes</translation>
-<translation id="7403392780200267761">Kopīgojiet šo cilni, piemēram, kopīgojot saiti, izveidojot kvadrātkodu, sākot apraidi vai citā veidā.</translation>
 <translation id="7403591733719184120">Jūsu <ph name="DEVICE_NAME" /> ierīce tiek pārvaldīta</translation>
 <translation id="7404785524901232736">{NUM_SOURCES,plural, =1{Ieteikums ir noņemts. Sākotnējais avots netiks dzēsts.}zero{Ieteikums ir noņemts. Sākotnējie avoti netiks dzēsti.}one{Ieteikums ir noņemts. Sākotnējie avoti netiks dzēsti.}other{Ieteikums ir noņemts. Sākotnējie avoti netiks dzēsti.}}</translation>
 <translation id="7405878640835614059"><ph name="ENROLLMENT_DOMAIN" /> instalēja lietojumprogrammas papildu funkcijām. Lietojumprogrammām ir piekļuve dažiem jūsu datiem.</translation>
@@ -4782,7 +4779,6 @@ Papildu informācija:
 <translation id="901834265349196618">e-pasts</translation>
 <translation id="90196294733273307">Tika parādīts dialoglodziņš ar kredītkartes informāciju</translation>
 <translation id="9020742383383852663">A8</translation>
-<translation id="9021429684248523859"><ph name="SHARE_THIS_PAGE_FOCUSED_FRIENDLY_MATCH_TEXT" />. Lai kopīgotu šo cilni, piemēram, kopīgojot saiti, izveidojot kvadrātkodu, sākot apraidi vai citā veidā, nospiediet tabulēšanas taustiņu un pēc tam — taustiņu Enter.</translation>
 <translation id="902590795160480390">Notiek PDF faila ielāde</translation>
 <translation id="9026253329950610248">Google vietnes</translation>
 <translation id="9027020981272345766">Izmēģināt Chrome Enterprise Core</translation>

@@ -204,7 +204,6 @@
           <ph name="LIST_ITEM" />인터넷 서비스 제공업체
         <ph name="END_LIST" /></translation>
 <translation id="133753543318803399">발급 국가</translation>
-<translation id="1337692097987160377">이 탭 공유</translation>
 <translation id="1339601241726513588">등록 도메인:</translation>
 <translation id="1340482604681802745">수령 주소</translation>
 <translation id="1343830902827845050">Chrome에 로그인하세요</translation>
@@ -547,7 +546,6 @@
 <translation id="1919367280705858090">특정 오류 메시지에 관한 도움말 보기</translation>
 <translation id="1919526244108283799">400x600mm</translation>
 <translation id="192020519938775529">{COUNT,plural, =0{없음}=1{사이트 1개}other{사이트 #개}}</translation>
-<translation id="192095259937375524">이 탭 공유 버튼, 링크 공유, QR 코드 생성, 전송 등의 옵션으로 이 탭을 공유하려면 활성화하세요.</translation>
 <translation id="1924727005275031552">새로운 주소</translation>
 <translation id="1927930548546198515">Chrome에서 사용자가 기능을 사용하는 방식(예: 사용자의 요청 및 추천을 수락하거나 무시할 때의 동작)을 기록합니다.</translation>
 <translation id="1932098463447129402">시작:</translation>
@@ -3830,7 +3828,6 @@
 <translation id="7399616692258236448">허용한 사이트를 제외한 모든 사이트의 위치 요청이 자동으로 차단됩니다.</translation>
 <translation id="7400418766976504921">URL</translation>
 <translation id="7402375256128852434">최근 탭 추가</translation>
-<translation id="7403392780200267761">링크 공유, QR 코드 생성, 전송 등의 옵션으로 탭 공유</translation>
 <translation id="7403591733719184120"><ph name="DEVICE_NAME" /> 기기는 관리 대상 기기입니다</translation>
 <translation id="7404785524901232736">{NUM_SOURCES,plural, =1{추천이 삭제되었습니다. 원본 소스는 삭제되지 않습니다.}other{추천이 삭제되었습니다. 원본 소스는 삭제되지 않습니다.}}</translation>
 <translation id="7405878640835614059"><ph name="ENROLLMENT_DOMAIN" />에서 추가 기능을 위한 애플리케이션을 설치했습니다. 애플리케이션에는 내 데이터 중 일부에 액세스할 권한이 있습니다.</translation>
@@ -4782,7 +4779,6 @@
 <translation id="901834265349196618">이메일</translation>
 <translation id="90196294733273307">신용카드 세부정보가 포함된 대화상자가 표시됨</translation>
 <translation id="9020742383383852663">A8</translation>
-<translation id="9021429684248523859"><ph name="SHARE_THIS_PAGE_FOCUSED_FRIENDLY_MATCH_TEXT" />, 링크 공유, QR 코드 생성, 전송 등의 옵션으로 탭을 공유하려면 Tab과 Enter를 차례로 누르세요</translation>
 <translation id="902590795160480390">PDF 로드 중</translation>
 <translation id="9026253329950610248">Google Sites</translation>
 <translation id="9027020981272345766">Chrome Enterprise Core 사용해 보기</translation>

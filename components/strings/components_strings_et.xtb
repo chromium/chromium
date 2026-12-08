@@ -204,7 +204,6 @@ Vastasel korral blokeeritakse see teie privaatsusseadetes. See võimaldab teie k
           <ph name="LIST_ITEM" />teie Interneti-teenusepakkujale.
         <ph name="END_LIST" /></translation>
 <translation id="133753543318803399">Väljastajariik</translation>
-<translation id="1337692097987160377">Jaga seda vahekaarti</translation>
 <translation id="1339601241726513588">Registreerimisdomeen:</translation>
 <translation id="1340482604681802745">Kättesaamise aadress</translation>
 <translation id="1343830902827845050">Chrome'i sisselogimine</translation>
@@ -547,7 +546,6 @@ Vastasel korral blokeeritakse see teie privaatsusseadetes. See võimaldab teie k
 <translation id="1919367280705858090">Konkreetse veateate puhul abi hankimine</translation>
 <translation id="1919526244108283799">400 × 600 mm</translation>
 <translation id="192020519938775529">{COUNT,plural, =0{Ühtegi}=1{1 sait}other{# saiti}}</translation>
-<translation id="192095259937375524">Nupp Jaga seda vahelehte, aktiveerige nupp vahelehe jagamiseks (lingi jagamise, QR-koodi loomise, ülekandmise ja muu kaudu)</translation>
 <translation id="1924727005275031552">Uus</translation>
 <translation id="1927930548546198515">Chrome logib, kuidas te funktsiooni kasutate, näiteks teie taotlused ja teie käitumine, kui nõustute soovitustega või eirate neid.</translation>
 <translation id="1932098463447129402">Mitte enne</translation>
@@ -3830,7 +3828,6 @@ Lisateave:
 <translation id="7399616692258236448">Asukohapäringud blokeeritakse automaatselt kõigi saitide, välja arvatud lubatud saitide puhul</translation>
 <translation id="7400418766976504921">URL</translation>
 <translation id="7402375256128852434">Hiljutiste vahelehtede lisamine</translation>
-<translation id="7403392780200267761">Selle vahelehe jagamine lingi jagamise, QR-koodi loomise, ülekandmise ja muu abil</translation>
 <translation id="7403591733719184120">Teie seadet <ph name="DEVICE_NAME" /> hallatakse</translation>
 <translation id="7404785524901232736">{NUM_SOURCES,plural, =1{Soovitus on eemaldatud. Teie algset allikat ei kustutata.}other{Soovitus on eemaldatud. Teie algseid allikaid ei kustutata.}}</translation>
 <translation id="7405878640835614059"><ph name="ENROLLMENT_DOMAIN" /> on installinud rakendused, et pakkuda lisafunktsioone. Rakendustel on juurdepääs teie mõningatele andmetele.</translation>
@@ -4783,7 +4780,6 @@ Lisateave:
 <translation id="901834265349196618">meil:</translation>
 <translation id="90196294733273307">Kuvati krediitkaardi andmete dialoog</translation>
 <translation id="9020742383383852663">A8</translation>
-<translation id="9021429684248523859"><ph name="SHARE_THIS_PAGE_FOCUSED_FRIENDLY_MATCH_TEXT" />, lingi jagamiseks (lingi jagamise, QR-koodi loomise, ülekandmise ja muu kaudu) vajutage tabulaatorit ja siis sisestusklahvi</translation>
 <translation id="902590795160480390">PDF-i laadimine</translation>
 <translation id="9026253329950610248">Google Sites</translation>
 <translation id="9027020981272345766">Proovi Chrome Enterprise Core'i</translation>

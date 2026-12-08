@@ -204,7 +204,6 @@
           <ph name="LIST_ITEM" />നിങ്ങളുടെ ഇന്റർനെറ്റ് സേവന ദാതാവിന്
         <ph name="END_LIST" /></translation>
 <translation id="133753543318803399">ഇഷ്യൂ ചെയ്യുന്ന രാജ്യം</translation>
-<translation id="1337692097987160377">ഈ ടാബ് പങ്കിടുക</translation>
 <translation id="1339601241726513588">എൻറോൾമെന്റ് ഡൊമെയ്ൻ:</translation>
 <translation id="1340482604681802745">പിക്കപ്പ് വിലാസം</translation>
 <translation id="1343830902827845050">Chrome-ൽ സൈൻ ഇൻ ചെയ്യുക</translation>
@@ -547,7 +546,6 @@
 <translation id="1919367280705858090">നിർദ്ദിഷ്ട പിശക് സന്ദേശവുമായി ബന്ധപ്പെട്ട് സഹായം നേടുക</translation>
 <translation id="1919526244108283799">400 x 600 മി.മീ</translation>
 <translation id="192020519938775529">{COUNT,plural, =0{ഒന്നുമില്ല}=1{ഒരു സൈറ്റ്}other{# സൈറ്റുകൾ}}</translation>
-<translation id="192095259937375524">'ഈ ടാബ് പങ്കിടുക' ബട്ടൺ, ലിങ്ക് പങ്കിട്ടും QR കോഡ് സൃഷ്ടിച്ചും കാസ്റ്റ് ചെയ്തും മറ്റും ഈ ടാബ് പങ്കിടാൻ സജീവമാക്കുക</translation>
 <translation id="1924727005275031552">പുതിയവ</translation>
 <translation id="1927930548546198515">നിങ്ങളുടെ അഭ്യർത്ഥനകളും നിർദ്ദേശങ്ങൾ സ്വീകരിക്കുമ്പോഴോ അവഗണിക്കുമ്പോഴോ ഉള്ള പ്രവർത്തനരീതിയും പോലുള്ള, നിങ്ങൾ ഫീച്ചർ ഉപയോഗിക്കുന്ന രീതി Chrome ലോഗ് ചെയ്യുന്നു</translation>
 <translation id="1932098463447129402">മുമ്പല്ല</translation>
@@ -3829,7 +3827,6 @@
 <translation id="7399616692258236448">നിങ്ങൾ അനുവദിക്കുന്ന സൈറ്റുകൾക്ക് ഒഴികെ മറ്റ് എല്ലാ സൈറ്റുകൾക്കും ലൊക്കേഷൻ അഭ്യർത്ഥനകൾ സ്വയമേവ ബ്ലോക്ക് ചെയ്‌തിരിക്കുന്നു</translation>
 <translation id="7400418766976504921">URL</translation>
 <translation id="7402375256128852434">അടുത്തിടെയുള്ള ടാബുകൾ ചേർക്കുക</translation>
-<translation id="7403392780200267761">ലിങ്ക് പങ്കിട്ടും QR കോഡ് സൃഷ്ടിച്ചും കാസ്റ്റ് ചെയ്തും മറ്റും ഈ ടാബ് പങ്കിടുക</translation>
 <translation id="7403591733719184120">നിങ്ങളുടെ <ph name="DEVICE_NAME" /> മാനേജ് ചെയ്യപ്പെട്ടിരിക്കുന്നു</translation>
 <translation id="7404785524901232736">{NUM_SOURCES,plural, =1{നിർദ്ദേശം നീക്കം ചെയ്‌തു. നിങ്ങളുടെ ഒറിജിനൽ ഉറവിടം ഇല്ലാതാക്കില്ല.}other{നിർദ്ദേശം നീക്കം ചെയ്‌തു. നിങ്ങളുടെ ഒറിജിനൽ ഉറവിടങ്ങൾ ഇല്ലാതാക്കില്ല.}}</translation>
 <translation id="7405878640835614059"><ph name="ENROLLMENT_DOMAIN" /> അധിക ഫംഗ്ഷനുകൾക്കുള്ള ആപ്പുകൾ ഇൻസ്‌റ്റാൾ ചെയ്‌തിരിക്കുന്നു. ആപ്പുകൾക്ക് നിങ്ങളുടെ ചില ഡാറ്റയിലേക്ക് ആക്‌സസ് ഉണ്ട്.</translation>
@@ -4780,7 +4777,6 @@
 <translation id="901834265349196618">ഇമെയില്‍</translation>
 <translation id="90196294733273307">ക്രെഡിറ്റ് കാർഡ് വിശദാംശങ്ങൾ കാണിച്ചിരിക്കുന്ന ഡയലോഗ്</translation>
 <translation id="9020742383383852663">A8</translation>
-<translation id="9021429684248523859"><ph name="SHARE_THIS_PAGE_FOCUSED_FRIENDLY_MATCH_TEXT" />, ലിങ്ക് പങ്കിട്ടും QR കോഡ് സൃഷ്ടിച്ചും കാസ്റ്റ് ചെയ്തും മറ്റും ഈ ടാബ് പങ്കിടാൻ Tab അമർത്തുക, തുടർന്ന് Enter അമർത്തുക</translation>
 <translation id="902590795160480390">PDF ലോഡ് ചെയ്യുന്നു</translation>
 <translation id="9026253329950610248">Google Sites</translation>
 <translation id="9027020981272345766">Chrome Enterprise Core പരീക്ഷിക്കൂ</translation>

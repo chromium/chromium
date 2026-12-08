@@ -204,7 +204,6 @@
           <ph name="LIST_ITEM" />您的互聯網服務供應商
         <ph name="END_LIST" /></translation>
 <translation id="133753543318803399">簽發國家/地區</translation>
-<translation id="1337692097987160377">共用此分頁</translation>
 <translation id="1339601241726513588">註冊網域：</translation>
 <translation id="1340482604681802745">取貨地址</translation>
 <translation id="1343830902827845050">登入 Chrome</translation>
@@ -547,7 +546,6 @@
 <translation id="1919367280705858090">瞭解如何修正特定錯誤訊息指出的錯誤</translation>
 <translation id="1919526244108283799">400 x 600 毫米</translation>
 <translation id="192020519938775529">{COUNT,plural, =0{無}=1{1 個網站}other{# 個網站}}</translation>
-<translation id="192095259937375524">分享呢個分頁按鈕，啟動之後就可以利用分享連結、建立 QR 碼、投放之類嘅功能，分享呢個分頁</translation>
 <translation id="1924727005275031552">新地址</translation>
 <translation id="1927930548546198515">Chrome 會記錄你使用此功能的方式，例如你的要求以及接受或忽略建議時的行為</translation>
 <translation id="1932098463447129402">此日期之後</translation>
@@ -3829,7 +3827,6 @@
 <translation id="7399616692258236448">系統會自動封鎖所有網站的位置要求 (你允許的網站除外)</translation>
 <translation id="7400418766976504921">網址</translation>
 <translation id="7402375256128852434">新增最近開啟的分頁</translation>
-<translation id="7403392780200267761">透過分享連結、建立 QR 碼、投放及其他功能來分享這個分頁</translation>
 <translation id="7403591733719184120">您的 <ph name="DEVICE_NAME" /> 已受管理</translation>
 <translation id="7404785524901232736">{NUM_SOURCES,plural, =1{已移除建議。系統不會刪除原始來源。}other{已移除建議。系統不會刪除原始來源。}}</translation>
 <translation id="7405878640835614059"><ph name="ENROLLMENT_DOMAIN" /> 已安裝支援額外功能的應用程式，這些應用程式可存取你的部分資料。</translation>
@@ -4782,7 +4779,6 @@
 <translation id="901834265349196618">電郵</translation>
 <translation id="90196294733273307">顯示緊有信用卡詳情嘅對話框</translation>
 <translation id="9020742383383852663">A8</translation>
-<translation id="9021429684248523859"><ph name="SHARE_THIS_PAGE_FOCUSED_FRIENDLY_MATCH_TEXT" />，㩒一下 Tab 鍵，然後㩒一下 Enter 鍵就可以透過分享連結、建立 QR 碼、投放之類嘅功能分享呢個分頁</translation>
 <translation id="902590795160480390">正在載入 PDF</translation>
 <translation id="9026253329950610248">Google 協作平台</translation>
 <translation id="9027020981272345766">試用 Chrome Enterprise Core</translation>

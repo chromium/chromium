@@ -204,7 +204,6 @@ In caso contrario l'uso sarà bloccato dalle impostazioni sulla privacy. I conte
           <ph name="LIST_ITEM" />Al tuo provider di servizi internet
         <ph name="END_LIST" /></translation>
 <translation id="133753543318803399">Paese emittente</translation>
-<translation id="1337692097987160377">Condividi questa scheda</translation>
 <translation id="1339601241726513588">Dominio registrazione:</translation>
 <translation id="1340482604681802745">Indirizzo di ritiro</translation>
 <translation id="1343830902827845050">Accedi a Chrome</translation>
@@ -547,7 +546,6 @@ In caso contrario l'uso sarà bloccato dalle impostazioni sulla privacy. I conte
 <translation id="1919367280705858090">Assistenza per un messaggio di errore specifico</translation>
 <translation id="1919526244108283799">400 x 600 mm</translation>
 <translation id="192020519938775529">{COUNT,plural, =0{Nessun sito}=1{1 sito}other{# siti}}</translation>
-<translation id="192095259937375524">Pulsante Condividi questa scheda, attiva per condividere questa scheda tramite link, creando un codice QR, mediante trasmissione e altro ancora</translation>
 <translation id="1924727005275031552">Nuovo</translation>
 <translation id="1927930548546198515">Chrome registra il modo in cui utilizzi la funzionalità, ad esempio le richieste e il comportamento quando accetti o ignori i suggerimenti</translation>
 <translation id="1932098463447129402">Non prima</translation>
@@ -3826,7 +3824,6 @@ Ulteriori dettagli:
 <translation id="7399616692258236448">Le richieste di posizione vengono bloccate automaticamente per tutti i siti, tranne per quelli autorizzati da te</translation>
 <translation id="7400418766976504921">URL</translation>
 <translation id="7402375256128852434">Aggiungi schede recenti</translation>
-<translation id="7403392780200267761">Condividi questa scheda condividendo il link, creando un codice QR, mediante trasmissione e altro ancora</translation>
 <translation id="7403591733719184120">Il tuo dispositivo <ph name="DEVICE_NAME" /> è gestito</translation>
 <translation id="7404785524901232736">{NUM_SOURCES,plural, =1{Suggerimento rimosso. La fonte originale non verrà eliminata.}other{Suggerimento rimosso. Le fonti originali non verranno eliminate.}}</translation>
 <translation id="7405878640835614059"><ph name="ENROLLMENT_DOMAIN" /> ha installato applicazioni per funzioni aggiuntive. Le applicazioni hanno accesso ad alcuni tuoi dati.</translation>
@@ -4779,7 +4776,6 @@ Ulteriori dettagli:
 <translation id="901834265349196618">email</translation>
 <translation id="90196294733273307">È stata mostrata la finestra di dialogo con i dettagli della carta di credito</translation>
 <translation id="9020742383383852663">A8</translation>
-<translation id="9021429684248523859"><ph name="SHARE_THIS_PAGE_FOCUSED_FRIENDLY_MATCH_TEXT" />, premi Tab e poi Invio per condividere questa scheda condividendo il link, creando un codice QR, mediante trasmissione e altro ancora</translation>
 <translation id="902590795160480390">Caricamento PDF in corso…</translation>
 <translation id="9026253329950610248">Google Sites</translation>
 <translation id="9027020981272345766">Prova Chrome Enterprise Core</translation>

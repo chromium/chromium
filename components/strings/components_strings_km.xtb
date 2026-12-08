@@ -205,7 +205,6 @@
           <ph name="LIST_ITEM" />ក្រុមហ៊ុនផ្តល់សេវាអ៊ីនធឺណិតរបស់អ្នក
         <ph name="END_LIST" /></translation>
 <translation id="133753543318803399">ប្រទេសដែលចេញឯកសារ</translation>
-<translation id="1337692097987160377">ចែករំលែក​ផ្ទាំងនេះ</translation>
 <translation id="1339601241726513588">ដែនចុះឈ្មោះ៖</translation>
 <translation id="1340482604681802745">អាសយដ្ឋានទទួល</translation>
 <translation id="1343830902827845050">ចូលគណនី Chrome</translation>
@@ -549,7 +548,6 @@
 <translation id="1919367280705858090">ទទួល​បានជំនួយដោយ​ប្រើ​​សារ​បញ្ហា​ជាក់លាក់មួយ</translation>
 <translation id="1919526244108283799">400 x 600 mm</translation>
 <translation id="192020519938775529">{COUNT,plural, =0{គ្មាន}=1{ទំព័រ 1}other{ទំព័រ #}}</translation>
-<translation id="192095259937375524">ប៊ូតុង "ចែករំលែកផ្ទាំងនេះ", បើកដំណើរការ ដើម្បីចែករំលែកផ្ទាំងនេះតាមរយៈការចែករំលែកតំណ, ការបង្កើតកូដ QR, ការភ្ជាប់ និងសកម្មភាពជាច្រើនទៀត</translation>
 <translation id="1924727005275031552">ថ្មី</translation>
 <translation id="1927930548546198515">Chrome កត់ត្រាអំពីរបៀបដែលអ្នកប្រើមុខងារនេះ ដូចជាសំណើ និងសកម្មភាពរបស់អ្នក នៅពេលអ្នកទទួលយក ឬមិនអើពើការណែនាំ</translation>
 <translation id="1932098463447129402">មិនមែនមុនពេល</translation>
@@ -3833,7 +3831,6 @@
 <translation id="7399616692258236448">សំណើសុំ​ទីតាំង​ត្រូវបានទប់ស្កាត់​ដោយស្វ័យប្រវត្តិ​សម្រាប់គេហទំព័រ​ទាំងអស់ លើកលែងតែ​គេហទំព័រ​ដែលអ្នក​អនុញ្ញាត​ប៉ុណ្ណោះ</translation>
 <translation id="7400418766976504921">URL</translation>
 <translation id="7402375256128852434">បញ្ចូល​ផ្ទាំងថ្មីៗ</translation>
-<translation id="7403392780200267761">ចែករំលែកផ្ទាំងនេះដោយចែករំលែកតំណ, បង្កើតកូដ QR, បញ្ជូន និងអ្វីៗជាច្រើនទៀត</translation>
 <translation id="7403591733719184120"><ph name="DEVICE_NAME" /> របស់អ្នកត្រូវ​បានគ្រប់គ្រង</translation>
 <translation id="7404785524901232736">{NUM_SOURCES,plural, =1{បានដក​ការណែនាំ​ចេញ។ ប្រភព​ដើម​របស់អ្នក​នឹងមិន​ត្រូវបាន​លុបទេ។}other{បានដក​ការណែនាំ​ចេញ។ ប្រភព​ដើម​របស់អ្នក​នឹងមិន​ត្រូវបាន​លុបទេ។}}</translation>
 <translation id="7405878640835614059"><ph name="ENROLLMENT_DOMAIN" /> បានដំឡើងកម្មវិធីសម្រាប់មុខងារបន្ថែម។ កម្មវិធី​មានសិទ្ធិចូលប្រើ​ទិន្នន័យមួយចំនួន​របស់អ្នក។</translation>
@@ -4788,7 +4785,6 @@
 <translation id="901834265349196618">អ៊ីម៉ែល</translation>
 <translation id="90196294733273307">ប្រអប់ដែលមានព័ត៌មានលម្អិតអំពីកាតឥណទានត្រូវបានបង្ហាញ</translation>
 <translation id="9020742383383852663">A8</translation>
-<translation id="9021429684248523859"><ph name="SHARE_THIS_PAGE_FOCUSED_FRIENDLY_MATCH_TEXT" /> ចុច tab រួចចុច Enter ដើម្បីចែករំលែកផ្ទាំងនេះដោយចែករំលែកតំណ, បង្កើតកូដ QR, បញ្ជូន និងអ្វីៗជាច្រើនទៀត</translation>
 <translation id="902590795160480390">កំពុងផ្ទុក PDF</translation>
 <translation id="9026253329950610248">Google Sites</translation>
 <translation id="9027020981272345766">សាកល្បងប្រើ Chrome Enterprise Core</translation>

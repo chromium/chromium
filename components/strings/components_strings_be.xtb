@@ -204,7 +204,6 @@
           <ph name="LIST_ITEM" />інтэрнэт-правайдару.
         <ph name="END_LIST" /></translation>
 <translation id="133753543318803399">Краіна выдачы</translation>
-<translation id="1337692097987160377">Абагуліць гэту ўкладку</translation>
 <translation id="1339601241726513588">Дамен рэгістрацыі:</translation>
 <translation id="1340482604681802745">Адрас прыняцця</translation>
 <translation id="1343830902827845050">Увайдзіце ў Chrome</translation>
@@ -547,7 +546,6 @@
 <translation id="1919367280705858090">Дапамога пры асобных паведамленнях аб памылцы</translation>
 <translation id="1919526244108283799">400 x 600 мм</translation>
 <translation id="192020519938775529">{COUNT,plural, =0{Няма}=1{1 сайт}one{# сайт}few{# сайты}many{# сайтаў}other{# сайта}}</translation>
-<translation id="192095259937375524">Кнопка "Абагуліць гэту ўкладку". Каб абагуліць гэту ўкладку (абагуліць спасылку, стварыць QR-код, трансліраваць яе і г. д.), націсніце яе.</translation>
 <translation id="1924727005275031552">Новая форма</translation>
 <translation id="1927930548546198515">Chrome рэгіструе, як вы выкарыстоўваеце гэту функцыю, у прыватнасці вашы запыты і дзеянні, калі вы прымаеце або ігнаруеце прапановы</translation>
 <translation id="1932098463447129402">Не раней</translation>
@@ -3828,7 +3826,6 @@
 <translation id="7399616692258236448">Запыты геаданых аўтаматычна блакіруюцца для ўсіх сайтаў, акрамя тых, якім вы далі дазвол</translation>
 <translation id="7400418766976504921">URL-адрас</translation>
 <translation id="7402375256128852434">Дадаць нядаўнія ўкладкі</translation>
-<translation id="7403392780200267761">Абагуліць гэту ўкладку (абагуліць спасылку, стварыць QR-код, трансліраваць яе і г. д.)</translation>
 <translation id="7403591733719184120">Прылада "<ph name="DEVICE_NAME" />" знаходзіцца пад кіраваннем</translation>
 <translation id="7404785524901232736">{NUM_SOURCES,plural, =1{Прапанова выдалена. Зыходная крыніца не будзе выдалена.}one{Прапанова выдалена. Зыходныя крыніцы не будуць выдалены.}few{Прапанова выдалена. Зыходныя крыніцы не будуць выдалены.}many{Прапанова выдалена. Зыходныя крыніцы не будуць выдалены.}other{Прапанова выдалена. Зыходныя крыніцы не будуць выдалены.}}</translation>
 <translation id="7405878640835614059">Даменам <ph name="ENROLLMENT_DOMAIN" /> былі ўсталяваны праграмы для дадатковых функцый. Праграмы маюць доступ да некаторых вашых даных.</translation>
@@ -4782,7 +4779,6 @@
 <translation id="901834265349196618">электронная пошта</translation>
 <translation id="90196294733273307">Паказана дыялогавае акно з рэквізітамі крэдытнай карткі</translation>
 <translation id="9020742383383852663">A8</translation>
-<translation id="9021429684248523859"><ph name="SHARE_THIS_PAGE_FOCUSED_FRIENDLY_MATCH_TEXT" />. Каб абагуліць гэту ўкладку (абагуліць спасылку, стварыць QR-код, трансліраваць яе і г. д.), націсніце Tab, затым Enter</translation>
 <translation id="902590795160480390">Ідзе загрузка PDF</translation>
 <translation id="9026253329950610248">Сайты Google</translation>
 <translation id="9027020981272345766">Паспрабуйце Chrome Enterprise Core</translation>

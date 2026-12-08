@@ -204,7 +204,6 @@ Ndryshe kjo do të bllokohet nga cilësimet e tua të privatësisë. Kjo do ta l
           <ph name="LIST_ITEM" />Ofruesin tënd të shërbimit të internetit
         <ph name="END_LIST" /></translation>
 <translation id="133753543318803399">Shteti lëshues</translation>
-<translation id="1337692097987160377">Ndaje këtë skedë</translation>
 <translation id="1339601241726513588">Domeni i regjistrimit:</translation>
 <translation id="1340482604681802745">Adresa e marrjes</translation>
 <translation id="1343830902827845050">Identifikohu në Chrome</translation>
@@ -547,7 +546,6 @@ Ndryshe kjo do të bllokohet nga cilësimet e tua të privatësisë. Kjo do ta l
 <translation id="1919367280705858090">Merr ndihmë për një mesazh specifik gabimi</translation>
 <translation id="1919526244108283799">400 x 600 mm</translation>
 <translation id="192020519938775529">{COUNT,plural, =0{Asnjë}=1{1 sajt}other{# sajte}}</translation>
-<translation id="192095259937375524">Butoni "Ndaj këtë skedë". Aktivizoje për ta ndarë këtë skedë duke ndarë lidhjen, duke krijuar një kod QR, duke transmetuar etj.</translation>
 <translation id="1924727005275031552">I ri</translation>
 <translation id="1927930548546198515">Chrome regjistron se si e përdor veçorinë, si p.sh. kërkesat dhe sjelljen tënde kur pranon ose shpërfill sugjerimet</translation>
 <translation id="1932098463447129402">Jo më parë</translation>
@@ -3828,7 +3826,6 @@ Detaje shtesë:
 <translation id="7399616692258236448">Kërkesat për vendndodhjen bllokohen automatikisht për të gjitha sajtet, përveçse për ato që lejon ti</translation>
 <translation id="7400418766976504921">URL-ja</translation>
 <translation id="7402375256128852434">Shto skedat e fundit</translation>
-<translation id="7403392780200267761">Ndaje këtë skedë duke ndarë lidhjen, duke krijuar një kod QR, duke transmetuar etj.</translation>
 <translation id="7403591733719184120">Pajisja jote <ph name="DEVICE_NAME" /> është e menaxhuar</translation>
 <translation id="7404785524901232736">{NUM_SOURCES,plural, =1{Sugjerimi u hoq. Burimi yt origjinal nuk do të fshihet.}other{Sugjerimi u hoq. Burimet e tua origjinale nuk do të fshihen.}}</translation>
 <translation id="7405878640835614059"><ph name="ENROLLMENT_DOMAIN" /> ka instaluar aplikacione për funksionet shtesë. Aplikacionet kanë qasje te disa prej të dhënave të tua.</translation>
@@ -4781,7 +4778,6 @@ Detaje shtesë:
 <translation id="901834265349196618">mail</translation>
 <translation id="90196294733273307">Është shfaqur dialogu me detajet e kartës së kreditit</translation>
 <translation id="9020742383383852663">A8</translation>
-<translation id="9021429684248523859"><ph name="SHARE_THIS_PAGE_FOCUSED_FRIENDLY_MATCH_TEXT" />, Shtyp "Tab" dhe më pas "Enter" për ta ndarë këtë skedë duke ndarë lidhjen, duke krijuar një kod QR, duke transmetuar etj.</translation>
 <translation id="902590795160480390">PDF-ja po ngarkohet</translation>
 <translation id="9026253329950610248">Google Sites</translation>
 <translation id="9027020981272345766">Provo Chrome Enterprise Core</translation>

@@ -204,7 +204,6 @@
 <ph name="LIST_ITEM" />доставчика ви на интернет услуги.
 <ph name="END_LIST" /></translation>
 <translation id="133753543318803399">Държава на издаване</translation>
-<translation id="1337692097987160377">Споделяне на този раздел</translation>
 <translation id="1339601241726513588">Домейн за записване:</translation>
 <translation id="1340482604681802745">Адрес за вземане</translation>
 <translation id="1343830902827845050">Вход в Chrome</translation>
@@ -547,7 +546,6 @@
 <translation id="1919367280705858090">Получаване на помощ за конкретно съобщение за грешка</translation>
 <translation id="1919526244108283799">400 x 600 мм</translation>
 <translation id="192020519938775529">{COUNT,plural, =0{Няма}=1{1 сайт}other{# сайта}}</translation>
-<translation id="192095259937375524">Бутон за споделяне на раздела. Активирайте, за да споделите този раздел чрез изпращане на връзка, създаване на QR код, предаване и др.</translation>
 <translation id="1924727005275031552">Нов</translation>
 <translation id="1927930548546198515">Chrome записва как използвате функцията, например заявките и поведението ви, когато приемате или пренебрегвате предложения</translation>
 <translation id="1932098463447129402">Не преди</translation>
@@ -3830,7 +3828,6 @@
 <translation id="7399616692258236448">Заявките за местоположение се блокират автоматично за всички сайтове освен за онези, за които ги разрешите</translation>
 <translation id="7400418766976504921">URL адрес</translation>
 <translation id="7402375256128852434">Добавяне на скорошни раздели</translation>
-<translation id="7403392780200267761">Споделяне на този раздел чрез изпращане на връзката, създаване на QR код, предаване и др.</translation>
 <translation id="7403591733719184120">Устройството ви <ph name="DEVICE_NAME" /> е управлявано</translation>
 <translation id="7404785524901232736">{NUM_SOURCES,plural, =1{Предложението бе премахнато. Оригиналният източник няма да бъде изтрит.}other{Предложението бе премахнато. Оригиналните източници няма да бъдат изтрити.}}</translation>
 <translation id="7405878640835614059">От <ph name="ENROLLMENT_DOMAIN" /> са инсталирали приложения за допълнителни функции. Приложенията имат достъп до част от данните ви.</translation>
@@ -4783,7 +4780,6 @@
 <translation id="901834265349196618">имейл</translation>
 <translation id="90196294733273307">Показан бе диалогов прозорец с данни за кредитна карта</translation>
 <translation id="9020742383383852663">A8</translation>
-<translation id="9021429684248523859"><ph name="SHARE_THIS_PAGE_FOCUSED_FRIENDLY_MATCH_TEXT" />. Натиснете Tab и след това Enter, за да споделите този раздел чрез изпращане на връзката, създаване на QR код, предаване и др.</translation>
 <translation id="902590795160480390">PDF файлът се зарежда</translation>
 <translation id="9026253329950610248">Google Сайтове</translation>
 <translation id="9027020981272345766">Изпробване на Chrome Enterprise Core</translation>

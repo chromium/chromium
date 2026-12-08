@@ -204,7 +204,6 @@
           <ph name="LIST_ITEM" />Таны интернэт үйлчилгээ нийлүүлэгч
         <ph name="END_LIST" /></translation>
 <translation id="133753543318803399">Олгосон улс</translation>
-<translation id="1337692097987160377">Энэ табыг хуваалцах</translation>
 <translation id="1339601241726513588">Бүртгэлийн домэйн:</translation>
 <translation id="1340482604681802745">Авах хаяг</translation>
 <translation id="1343830902827845050">Chrome-д нэвтрэх</translation>
@@ -547,7 +546,6 @@
 <translation id="1919367280705858090">Тодорхой алдаатай мессежээр тусламж авах</translation>
 <translation id="1919526244108283799">400 x 600 мм</translation>
 <translation id="192020519938775529">{COUNT,plural, =0{Байхгүй}=1{1 сайт}other{# сайт}}</translation>
-<translation id="192095259937375524">Энэ табыг хуваалцах товчлуур, холбоос хуваалцаж, QR код үүсгэж, дамжуулж мөн бусад зүйлийг хийж энэ табыг хуваалцахын тулд идэвхжүүлнэ үү</translation>
 <translation id="1924727005275031552">Шинэ</translation>
 <translation id="1927930548546198515">Chrome таны хүсэлт болон зөвлөмж зөвшөөрөх, үл хэрэгсэх үеийн таны зан үйл зэрэг онцлогийг хэрхэн ашиглаж байгааг бүртгэдэг</translation>
 <translation id="1932098463447129402">Өмнө нь биш</translation>
@@ -3831,7 +3829,6 @@
 <translation id="7399616692258236448">Байршлын хүсэлтүүдийг таны зөвшөөрснөөс бусад бүх сайтад автоматаар блоклодог</translation>
 <translation id="7400418766976504921">URL</translation>
 <translation id="7402375256128852434">Саяхны табуудыг нэмэх</translation>
-<translation id="7403392780200267761">Энэ табыг холбоос хуваалцаж, QR код үүсгэж, дамжуулж мөн бусад зүйлийг хийснээр хуваалцаарай</translation>
 <translation id="7403591733719184120">Таны <ph name="DEVICE_NAME" />-г удирдаж байна</translation>
 <translation id="7404785524901232736">{NUM_SOURCES,plural, =1{Зөвлөмжийг хассан. Таны эх сурвалжийг устгахгүй.}other{Зөвлөмжийг хассан. Таны эх сурвалжуудыг устгахгүй.}}</translation>
 <translation id="7405878640835614059"><ph name="ENROLLMENT_DOMAIN" /> нэмэлт функцэд зориулж аппликэйшнүүд суулгасан. Аппликэйшнүүд таны зарим өгөгдөлд хандах эрхтэй.</translation>
@@ -4785,7 +4782,6 @@
 <translation id="901834265349196618">и-мэйл</translation>
 <translation id="90196294733273307">Кредит картын дэлгэрэнгүй мэдээлэлтэй харилцах цонхыг харуулж байна</translation>
 <translation id="9020742383383852663">A8</translation>
-<translation id="9021429684248523859"><ph name="SHARE_THIS_PAGE_FOCUSED_FRIENDLY_MATCH_TEXT" />, Энэ табыг холбоос хуваалцаж, QR код үүсгэж, дамжуулж мөн бусад зүйлийг хийснээр хуваалцахын тулд tab, дараа нь Enter дээр дарна уу</translation>
 <translation id="902590795160480390">PDF-г ачаалж байна</translation>
 <translation id="9026253329950610248">Google Sites</translation>
 <translation id="9027020981272345766">Chrome Enterprise Core-г туршиж үзэх</translation>

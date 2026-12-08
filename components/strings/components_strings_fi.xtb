@@ -204,7 +204,6 @@ Muussa tapauksessa tämä estetään tietosuoja-asetuksilla. Jos sallit tämän,
           <ph name="LIST_ITEM" />internetpalveluntarjoajallesi.
         <ph name="END_LIST" /></translation>
 <translation id="133753543318803399">Myöntämismaa</translation>
-<translation id="1337692097987160377">Jaa tämä välilehti</translation>
 <translation id="1339601241726513588">Käyttöönoton verkkotunnus:</translation>
 <translation id="1340482604681802745">Nouto-osoite</translation>
 <translation id="1343830902827845050">Chromeen kirjautuminen</translation>
@@ -547,7 +546,6 @@ Muussa tapauksessa tämä estetään tietosuoja-asetuksilla. Jos sallit tämän,
 <translation id="1919367280705858090">Tiettyjen virheiden korjaaminen</translation>
 <translation id="1919526244108283799">400 x 600 mm</translation>
 <translation id="192020519938775529">{COUNT,plural, =0{Ei mitään}=1{1 sivusto}other{# sivustoa}}</translation>
-<translation id="192095259937375524">Jaa tämä välilehti ‑painike, aktivoi jakaaksesi tämä välilehti esimerkiksi linkin kautta, luomalla QR-koodin tai striimaamalla</translation>
 <translation id="1924727005275031552">Uusi</translation>
 <translation id="1927930548546198515">Chrome kirjaa ominaisuuden käyttötavan, esimerkiksi pyyntösi ja toimintasi, kun hyväksyt tai ohitat ehdotuksia</translation>
 <translation id="1932098463447129402">Ei aiemmin kuin</translation>
@@ -3831,7 +3829,6 @@ Lisätietoja:
 <translation id="7399616692258236448">Sijaintipyynnöt estetään automaattisesti kaikilla muilla paitsi sallituilla sivustoilla</translation>
 <translation id="7400418766976504921">URL-osoite</translation>
 <translation id="7402375256128852434">Lisää äskettäisiä välilehtiä</translation>
-<translation id="7403392780200267761">Jaa välilehti esimerkiksi jakamalla linkki, luomalla QR-koodi tai striimaamalla</translation>
 <translation id="7403591733719184120"><ph name="DEVICE_NAME" /> on ylläpidetty</translation>
 <translation id="7404785524901232736">{NUM_SOURCES,plural, =1{Ehdotus poistettu. Alkuperäistä lähdettä ei poisteta.}other{Ehdotus poistettu. Alkuperäisiä lähteitä ei poisteta.}}</translation>
 <translation id="7405878640835614059"><ph name="ENROLLMENT_DOMAIN" /> on asentanut lisätoimintosovelluksia. Sovelluksilla on pääsy osaan datastasi.</translation>
@@ -4785,7 +4782,6 @@ Lisätietoja:
 <translation id="901834265349196618">sähköposti</translation>
 <translation id="90196294733273307">Credit-kortin tiedot sisältävä valintaikkuna näytettiin</translation>
 <translation id="9020742383383852663">A8</translation>
-<translation id="9021429684248523859"><ph name="SHARE_THIS_PAGE_FOCUSED_FRIENDLY_MATCH_TEXT" />, jaa tämä välilehti esimerkiksi linkin kautta, luomalla QR-koodi tai striimaamalla painamalla sarkainta ja sitten Enter</translation>
 <translation id="902590795160480390">Ladataan PDF-tiedostoa</translation>
 <translation id="9026253329950610248">Google Sites</translation>
 <translation id="9027020981272345766">Kokeile Chrome Enterprise Corea</translation>

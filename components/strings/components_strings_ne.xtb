@@ -204,7 +204,6 @@
           <ph name="LIST_ITEM" />तपाईंको इन्टरनेट सेवा प्रदायक
         <ph name="END_LIST" /></translation>
 <translation id="133753543318803399">जारी गर्ने देश</translation>
-<translation id="1337692097987160377">यो ट्याब सेयर गर्नुहोस्</translation>
 <translation id="1339601241726513588">भर्ती डोमेन:</translation>
 <translation id="1340482604681802745">पिकअपको ठेगाना</translation>
 <translation id="1343830902827845050">Chrome मा साइन इन गर्नुहोस्</translation>
@@ -547,7 +546,6 @@
 <translation id="1919367280705858090">निर्दिष्ट त्रुटिसम्बन्धी सन्देशमार्फत मद्दत प्राप्त गर्नुहोस्।</translation>
 <translation id="1919526244108283799">४०० x ६०० मिलिमिटर</translation>
 <translation id="192020519938775529">{COUNT,plural, =0{कुनै पनि होइन}=1{१ साइट}other{# साइटहरू}}</translation>
-<translation id="192095259937375524">ट्याब सेयर गर्ने बटन, लिंक सेयर गरेर, QR कोड बनाएर, कास्ट गरेर वा अन्य तरिकाले यो ट्याब सेयर गर्न यो बटन थिच्नुहोस्</translation>
 <translation id="1924727005275031552">नयाँ</translation>
 <translation id="1927930548546198515">Chrome ले तपाईंले सुझावहरू स्वीकार वा बेवास्ता गर्दा तपाईंले गर्ने अनुरोध र तपाईंको व्यवहार जस्ता यो सुविधा प्रयोग गर्ने तरिकाको रेकर्ड राख्छ</translation>
 <translation id="1932098463447129402">यसभन्दा अघि होइन</translation>
@@ -3827,7 +3825,6 @@
 <translation id="7399616692258236448">तपाईंले लोकेसन प्रयोग गर्ने अनुमति दिएका साइटबाहेक अन्य सबै साइटहरूका लागि लोकेसन प्रयोग गर्ने अनुरोध स्वतः ब्लक गरिन्छ</translation>
 <translation id="7400418766976504921">URL</translation>
 <translation id="7402375256128852434">हालसालै खोलिएका ट्याबहरू हाल्नुहोस्</translation>
-<translation id="7403392780200267761">लिंक सेयर गरेर, QR कोड बनाएर, कास्ट गरेर वा अन्य तरिकाले यो ट्याब सेयर गर्नुहोस्</translation>
 <translation id="7403591733719184120">तपाईंको <ph name="DEVICE_NAME" /> व्यवस्थित छ</translation>
 <translation id="7404785524901232736">{NUM_SOURCES,plural, =1{सुझाव हटाइएको छ। तपाईंको मूल स्रोत मेटाइने छैन।}other{सुझाव हटाइएको छ। तपाईंका मूल स्रोतहरू मेटाइने छैनन्।}}</translation>
 <translation id="7405878640835614059"><ph name="ENROLLMENT_DOMAIN" /> ले थप सुविधाहरू प्राप्त गर्न विभिन्न एप इन्स्टल गरेको छ। ती एपले तपाईंका केही जानकारी प्रयोग गर्न सक्छन्।</translation>
@@ -4780,7 +4777,6 @@
 <translation id="901834265349196618">इमेल</translation>
 <translation id="90196294733273307">क्रेडिट कार्डसम्बन्धी विवरणहरू समावेश गरिएको डायलग देखाइएको थियो</translation>
 <translation id="9020742383383852663">A8</translation>
-<translation id="9021429684248523859"><ph name="SHARE_THIS_PAGE_FOCUSED_FRIENDLY_MATCH_TEXT" />, तपाईं लिंक सेयर गरेर, QR कोड बनाएर, कास्ट गरेर वा अन्य तरिकाले यो ट्याब सेयर गर्न चाहनुहुन्छ भने Tab थिच्नुहोस् अनि Enter थिच्नुहोस्</translation>
 <translation id="902590795160480390">PDF लोड गरिँदै छ</translation>
 <translation id="9026253329950610248">Google Sites</translation>
 <translation id="9027020981272345766">Chrome Enterprise Core प्रयोग गरी हेर्नुहोस्</translation>

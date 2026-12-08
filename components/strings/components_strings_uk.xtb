@@ -204,7 +204,6 @@
           <ph name="LIST_ITEM" />постачальник послуг Інтернету
         <ph name="END_LIST" /></translation>
 <translation id="133753543318803399">Країна видачі</translation>
-<translation id="1337692097987160377">Поділитися цією вкладкою</translation>
 <translation id="1339601241726513588">Домен реєстрації:</translation>
 <translation id="1340482604681802745">Адреса отримання</translation>
 <translation id="1343830902827845050">Увійдіть у Chrome</translation>
@@ -547,7 +546,6 @@
 <translation id="1919367280705858090">Як виправити конкретну помилку</translation>
 <translation id="1919526244108283799">400 x 600 мм</translation>
 <translation id="192020519938775529">{COUNT,plural, =0{Немає}=1{1 сайт}one{# сайт}few{# сайти}many{# сайтів}other{# сайту}}</translation>
-<translation id="192095259937375524">Кнопка "Поділитися цією вкладкою"; активуйте, щоб поділитися цією вкладкою (надіслати посилання, створити QR-код, транслювати її тощо)</translation>
 <translation id="1924727005275031552">Нові дані</translation>
 <translation id="1927930548546198515">Chrome реєструє, як ви використовуєте цю функцію, наприклад ваші запити й поведінку, коли ви приймаєте або ігноруєте пропозиції</translation>
 <translation id="1932098463447129402">Не раніше</translation>
@@ -3830,7 +3828,6 @@
 <translation id="7399616692258236448">Запити на доступ до геоданих автоматично заблоковано для всіх сайтів, крім тих, які ви дозволили</translation>
 <translation id="7400418766976504921">URL-адреса</translation>
 <translation id="7402375256128852434">Додати нещодавні вкладки</translation>
-<translation id="7403392780200267761">Поділитися цією вкладкою (надіслати посилання, створити QR-код, транслювати її тощо)</translation>
 <translation id="7403591733719184120">Пристроєм <ph name="DEVICE_NAME" /> керує адміністратор</translation>
 <translation id="7404785524901232736">{NUM_SOURCES,plural, =1{Пропозицію вилучено. Джерело не буде видалено.}one{Пропозицію вилучено. Джерела не буде видалено.}few{Пропозицію вилучено. Джерела не буде видалено.}many{Пропозицію вилучено. Джерела не буде видалено.}other{Пропозицію вилучено. Джерела не буде видалено.}}</translation>
 <translation id="7405878640835614059">Адміністратор домену <ph name="ENROLLMENT_DOMAIN" /> установив додатки для розширених функцій. Ці додатки мають доступ до деяких ваших даних.</translation>
@@ -4784,7 +4781,6 @@
 <translation id="901834265349196618">електронна адреса</translation>
 <translation id="90196294733273307">Показано вікно з даними кредитної картки</translation>
 <translation id="9020742383383852663">A8</translation>
-<translation id="9021429684248523859"><ph name="SHARE_THIS_PAGE_FOCUSED_FRIENDLY_MATCH_TEXT" />; натисніть Tab, а потім – Enter, щоб поділитися цією вкладкою (надіслати посилання, створити QR-код, транслювати її тощо)</translation>
 <translation id="902590795160480390">Завантаження файлу PDF</translation>
 <translation id="9026253329950610248">Google Сайти</translation>
 <translation id="9027020981272345766">Спробувати Chrome Enterprise Core</translation>
