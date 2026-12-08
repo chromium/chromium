@@ -184,20 +184,6 @@ public class NotificationConstants {
     static final String NOTIFICATION_TAG_SEPARATOR = "#";
     static final String PERSISTENT_NOTIFICATION_TAG_PREFIX = "p";
 
-    // Prefixes for device connection indicator tags; keep in sync with
-    // DevicePinnedNotificationRenderer callers (e.g. hid_pinned_notification.cc,
-    // usb_pinned_notification.cc).
-    public static final String DEVICE_INDICATOR_NOTIFICATION_TAG_PREFIX =
-            "chrome://device_indicator/";
-    public static final String HID_INDICATOR_NOTIFICATION_TAG_PREFIX =
-            DEVICE_INDICATOR_NOTIFICATION_TAG_PREFIX + "hid/";
-    public static final String USB_INDICATOR_NOTIFICATION_TAG_PREFIX =
-            DEVICE_INDICATOR_NOTIFICATION_TAG_PREFIX + "usb/";
-    public static final String SERIAL_INDICATOR_NOTIFICATION_TAG_PREFIX =
-            DEVICE_INDICATOR_NOTIFICATION_TAG_PREFIX + "serial/";
-    public static final String BLUETOOTH_INDICATOR_NOTIFICATION_TAG_PREFIX =
-            DEVICE_INDICATOR_NOTIFICATION_TAG_PREFIX + "bluetooth/";
-
     /** Key for retrieving the results of user input from notification text action intents. */
     static final String KEY_TEXT_REPLY = "key_text_reply";
 

@@ -40,8 +40,6 @@ import org.chromium.base.Promise;
 import org.chromium.base.library_loader.LibraryLoader;
 import org.chromium.base.metrics.RecordHistogram;
 import org.chromium.base.metrics.RecordUserAction;
-import org.chromium.base.task.PostTask;
-import org.chromium.base.task.TaskTraits;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.R;
@@ -51,7 +49,6 @@ import org.chromium.chrome.browser.init.ChromeBrowserInitializer;
 import org.chromium.chrome.browser.notifications.NotificationContentDetectionManager.SuspiciousNotificationWarningInteractions;
 import org.chromium.chrome.browser.notifications.NotificationUmaTracker.SystemNotificationLifecycleEvent;
 import org.chromium.chrome.browser.notifications.NotificationUmaTracker.SystemNotificationType;
-import org.chromium.chrome.browser.notifications.channels.ChromeChannelDefinitions;
 import org.chromium.chrome.browser.notifications.channels.SiteChannelsManager;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.settings.SettingsNavigationFactory;
@@ -80,10 +77,8 @@ import org.chromium.webapk.lib.client.WebApkIdentityServiceClient;
 import java.net.URISyntaxException;
 import java.util.Collections;
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 
 /**
@@ -120,13 +115,6 @@ public class NotificationPlatformBridge {
     private final BaseNotificationManagerProxy mNotificationManager;
 
     private final NotificationContentDetectionManager mNotificationContentDetectionManager;
-
-    // Tracks device connection notification tags posted during this process lifetime so async
-    // startup cleanup (`getActiveNotifications`) never cancels a notification from the active
-    // session.
-    private final Set<String> mActiveDeviceNotificationIds = new HashSet<>();
-
-    private boolean mDestroyed;
 
     private long mLastNotificationClickMs;
 
@@ -222,8 +210,7 @@ public class NotificationPlatformBridge {
      *     class.
      */
     @CalledByNative
-    @VisibleForTesting
-    static NotificationPlatformBridge create(long nativeNotificationPlatformBridge) {
+    private static NotificationPlatformBridge create(long nativeNotificationPlatformBridge) {
         if (sInstance != null) {
             throw new IllegalStateException(
                     "There must only be a single NotificationPlatformBridge.");
@@ -247,25 +234,6 @@ public class NotificationPlatformBridge {
         mNotificationManager = BaseNotificationManagerProxyFactory.create();
         mNotificationContentDetectionManager =
                 NotificationContentDetectionManager.create(mNotificationManager);
-        cleanupStaleDeviceNotifications();
-    }
-
-    private void cleanupStaleDeviceNotifications() {
-        mNotificationManager.getActiveNotifications(
-                (activeNotifications) -> {
-                    if (mDestroyed) return;
-                    for (StatusBarNotificationProxy proxy : activeNotifications) {
-                        String tag = proxy.getTag();
-                        if (proxy.getId() == PLATFORM_ID
-                                && tag != null
-                                && tag.startsWith(
-                                        NotificationConstants
-                                                .DEVICE_INDICATOR_NOTIFICATION_TAG_PREFIX)
-                                && !mActiveDeviceNotificationIds.contains(tag)) {
-                            mNotificationManager.cancel(tag, PLATFORM_ID);
-                        }
-                    }
-                });
     }
 
     /**
@@ -273,10 +241,8 @@ public class NotificationPlatformBridge {
      * object to be initialized.
      */
     @CalledByNative
-    @VisibleForTesting
-    void destroy() {
+    private void destroy() {
         assert sInstance == this;
-        mDestroyed = true;
         sInstance = null;
     }
 
@@ -756,8 +722,7 @@ public class NotificationPlatformBridge {
      *     Notification API</a>
      */
     @CalledByNative
-    @VisibleForTesting
-    void displayNotification(
+    private void displayNotification(
             @JniType("std::string") final String notificationId,
             @NotificationType final int notificationType,
             @JniType("std::string") final String origin,
@@ -780,24 +745,14 @@ public class NotificationPlatformBridge {
                 UserPrefs.get(profile.getOriginalProfile())
                         .getBoolean(NOTIFICATIONS_VIBRATE_ENABLED);
         final boolean incognito = profile.isOffTheRecord();
-
-        if (notificationType == NotificationType.DEVICE_CONNECTION) {
-            mActiveDeviceNotificationIds.add(notificationId);
-        }
-
         // TODO(peter): by-pass this check for non-Web Notification types.
+
         CompletableFuture<String> webApkPackage = getWebApkPackage(scopeUrl);
-        CompletableFuture<String> channelId =
-                getChannelIdForOrigin(origin, notificationType, notificationId);
+        CompletableFuture<String> channelId = getChannelIdForOrigin(origin);
 
         CompletableFuture.allOf(webApkPackage, channelId)
                 .thenRun(
                         () -> {
-                            if (mDestroyed) return;
-                            if (notificationType == NotificationType.DEVICE_CONNECTION
-                                    && !mActiveDeviceNotificationIds.contains(notificationId)) {
-                                return;
-                            }
                             try {
                                 displayNotificationInternal(
                                         new NotificationIdentifyingAttributes(
@@ -858,16 +813,8 @@ public class NotificationPlatformBridge {
         return future;
     }
 
-    private CompletableFuture<String> getChannelIdForOrigin(
-            String origin, @NotificationType int notificationType, String notificationId) {
+    private CompletableFuture<String> getChannelIdForOrigin(String origin) {
         CompletableFuture<String> future = new CompletableFuture<>();
-        // For DEVICE_CONNECTION notifications, `origin` is expected to be empty; route them to
-        // the matching device channel instead of querying SiteChannelsManager.
-        if (notificationType == NotificationType.DEVICE_CONNECTION) {
-            String deviceChannelId = getDeviceConnectionChannelId(notificationId);
-            PostTask.postTask(TaskTraits.UI_DEFAULT, () -> future.complete(deviceChannelId));
-            return future;
-        }
         SiteChannelsManager.getInstance()
                 .getChannelIdForOriginAsync(
                         origin,
@@ -879,29 +826,6 @@ public class NotificationPlatformBridge {
                             }
                         });
         return future;
-    }
-
-    @VisibleForTesting
-    @ChromeChannelDefinitions.ChannelId
-    static String getDeviceConnectionChannelId(String notificationId) {
-        if (notificationId.startsWith(
-                NotificationConstants.HID_INDICATOR_NOTIFICATION_TAG_PREFIX)) {
-            return ChromeChannelDefinitions.ChannelId.HID;
-        }
-        if (notificationId.startsWith(
-                NotificationConstants.USB_INDICATOR_NOTIFICATION_TAG_PREFIX)) {
-            return ChromeChannelDefinitions.ChannelId.USB;
-        }
-        if (notificationId.startsWith(
-                NotificationConstants.SERIAL_INDICATOR_NOTIFICATION_TAG_PREFIX)) {
-            return ChromeChannelDefinitions.ChannelId.SERIAL;
-        }
-        if (notificationId.startsWith(
-                NotificationConstants.BLUETOOTH_INDICATOR_NOTIFICATION_TAG_PREFIX)) {
-            return ChromeChannelDefinitions.ChannelId.BLUETOOTH;
-        }
-        assert false : "Unknown device connection notification ID: " + notificationId;
-        return ChromeChannelDefinitions.ChannelId.BROWSER;
     }
 
     /** Called after querying whether the browser backs the given WebAPK. */
@@ -1024,10 +948,7 @@ public class NotificationPlatformBridge {
         }
 
         NotificationWrapper notification =
-                buildNotificationWrapper(
-                        notificationBuilder,
-                        identifyingAttributes.notificationType,
-                        identifyingAttributes.notificationId);
+                buildNotificationWrapper(notificationBuilder, identifyingAttributes.notificationId);
 
         // Either display the notification right away; or, if this kind of notification is currently
         // under suspension, store the notification's resources back into the NotificationDatabase.
@@ -1035,13 +956,6 @@ public class NotificationPlatformBridge {
         storeNotificationResourcesIfSuspended(identifyingAttributes, profile, notification)
                 .then(
                         (suspended) -> {
-                            if (mDestroyed) return;
-                            if (identifyingAttributes.notificationType
-                                            == NotificationType.DEVICE_CONNECTION
-                                    && !mActiveDeviceNotificationIds.contains(
-                                            identifyingAttributes.notificationId)) {
-                                return;
-                            }
                             // If the origin's notifications are suspended and the notification is
                             // not a confirmation notification from Chrome, return without sending
                             // the notification. Note Chrome confirmation notifications have
@@ -1087,13 +1001,10 @@ public class NotificationPlatformBridge {
                                 } else {
                                     mNotificationManager.notify(notification);
                                 }
-                                if (identifyingAttributes.notificationType
-                                        != NotificationType.DEVICE_CONNECTION) {
-                                    NotificationUmaTracker.getInstance()
-                                            .onNotificationShown(
-                                                    SystemNotificationType.SITES,
-                                                    notification.getNotification());
-                                }
+                                NotificationUmaTracker.getInstance()
+                                        .onNotificationShown(
+                                                SystemNotificationType.SITES,
+                                                notification.getNotification());
                             } catch (RuntimeException e) {
                                 Log.e(
                                         TAG,
@@ -1164,14 +1075,9 @@ public class NotificationPlatformBridge {
                         .setTicker(createTickerText(title, body))
                         .setTimestamp(timestamp)
                         .setRenotify(renotify)
-                        // For DEVICE_CONNECTION notifications, `origin` is expected to be empty;
-                        // pass null rather than "" so NotificationBuilderBase omits subtext and
-                        // web-origin grouping.
                         .setOrigin(
-                                origin.isEmpty()
-                                        ? null
-                                        : UrlFormatter.formatUrlForSecurityDisplay(
-                                                origin, SchemeDisplay.OMIT_HTTP_AND_HTTPS));
+                                UrlFormatter.formatUrlForSecurityDisplay(
+                                        origin, SchemeDisplay.OMIT_HTTP_AND_HTTPS));
 
         if (shouldSetChannelId(forWebApk)) {
             notificationBuilder.setChannelId(identifyingAttributes.channelId);
@@ -1312,10 +1218,7 @@ public class NotificationPlatformBridge {
         }
 
         NotificationWrapper notification =
-                buildNotificationWrapper(
-                        notificationBuilder,
-                        identifyingAttributes.notificationType,
-                        identifyingAttributes.notificationId);
+                buildNotificationWrapper(notificationBuilder, identifyingAttributes.notificationId);
 
         BaseNotificationManagerProxy notificationManager =
                 BaseNotificationManagerProxyFactory.create();
@@ -1436,19 +1339,10 @@ public class NotificationPlatformBridge {
     }
 
     private static NotificationWrapper buildNotificationWrapper(
-            NotificationBuilderBase notificationBuilder,
-            @NotificationType int notificationType,
-            String notificationId) {
-        // TODO(crbug.com/571950293): Add a new SystemNotificationType logging enum for device
-        // connection notifications instead of skipping logging for DEVICE_CONNECTION.
-        @SystemNotificationType
-        int systemNotificationType =
-                notificationType == NotificationType.DEVICE_CONNECTION
-                        ? SystemNotificationType.UNKNOWN
-                        : SystemNotificationType.SITES;
+            NotificationBuilderBase notificationBuilder, String notificationId) {
         return notificationBuilder.build(
                 new NotificationMetadata(
-                        systemNotificationType,
+                        NotificationUmaTracker.SystemNotificationType.SITES,
                         /* notificationTag= */ notificationId,
                         /* notificationId= */ PLATFORM_ID));
     }
@@ -1505,8 +1399,7 @@ public class NotificationPlatformBridge {
      *     notification is not associated with a WebAPK.
      */
     @CalledByNative
-    @VisibleForTesting
-    void closeNotification(
+    private void closeNotification(
             final @JniType("std::string") String notificationId,
             @JniType("std::string") String scopeUrl,
             boolean hasQueriedWebApkPackage,
@@ -1532,7 +1425,6 @@ public class NotificationPlatformBridge {
     /** Called after querying whether the browser backs the given WebAPK. */
     private void closeNotificationInternal(
             String notificationId, @Nullable String webApkPackage, String scopeUrl) {
-        mActiveDeviceNotificationIds.remove(notificationId);
         if (!TextUtils.isEmpty(webApkPackage)) {
             WebApkServiceClient.getInstance()
                     .cancelNotification(webApkPackage, notificationId, PLATFORM_ID);
@@ -1613,7 +1505,6 @@ public class NotificationPlatformBridge {
      */
     private void onNotificationClosed(
             NotificationIdentifyingAttributes identifyingAttributes, boolean byUser) {
-        mActiveDeviceNotificationIds.remove(identifyingAttributes.notificationId);
         NotificationPlatformBridgeJni.get()
                 .onNotificationClosed(
                         mNativeNotificationPlatformBridge,

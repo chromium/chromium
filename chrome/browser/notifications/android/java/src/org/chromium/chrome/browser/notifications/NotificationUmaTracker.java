@@ -1058,8 +1058,6 @@ public class NotificationUmaTracker {
                 return "Usb";
             case ChannelId.SERIAL:
                 return "Serial";
-            case ChannelId.HID:
-                return "Hid";
             case ChannelId.TIPS:
                 return "Tips";
             case ChannelId.TIPS_V2:

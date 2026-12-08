@@ -70,7 +70,6 @@ chromium-metrics-reviews@google.com.
   <variant name="CompletedDownloads"/>
   <variant name="ContentSuggestions"/>
   <variant name="Downloads"/>
-  <variant name="Hid"/>
   <variant name="Incognito"/>
   <variant name="Media"/>
   <variant name="PermissionRequests"/>

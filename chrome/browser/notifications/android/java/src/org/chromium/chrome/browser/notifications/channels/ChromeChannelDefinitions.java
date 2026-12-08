@@ -110,7 +110,6 @@ public class ChromeChannelDefinitions extends ChannelDefinitions {
         ChannelId.BLUETOOTH,
         ChannelId.USB,
         ChannelId.SERIAL,
-        ChannelId.HID,
         ChannelId.TIPS, // Deprecated, use TIPS_V2.
         ChannelId.TIPS_V2,
         ChannelId.CHROME_FINDS,
@@ -149,7 +148,6 @@ public class ChromeChannelDefinitions extends ChannelDefinitions {
         String BLUETOOTH = "bluetooth";
         String USB = "usb";
         String SERIAL = "serial";
-        String HID = "hid";
         String TIPS = "tips";
         String TIPS_V2 = "tips_v2";
         String CHROME_FINDS = "chrome_finds";
@@ -401,16 +399,6 @@ public class ChromeChannelDefinitions extends ChannelDefinitions {
                     PredefinedChannel.create(
                             ChannelId.SERIAL,
                             R.string.notification_category_serial,
-                            NotificationManager.IMPORTANCE_LOW,
-                            ChannelGroupId.GENERAL));
-
-            // The hid notification channel will only appear for users
-            // who are targeted for this feature.
-            map.put(
-                    ChannelId.HID,
-                    PredefinedChannel.create(
-                            ChannelId.HID,
-                            R.string.notification_category_hid,
                             NotificationManager.IMPORTANCE_LOW,
                             ChannelGroupId.GENERAL));
 

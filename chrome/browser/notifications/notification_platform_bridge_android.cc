@@ -364,11 +364,10 @@ void NotificationPlatformBridgeAndroid::Display(
   bool skip_ua_buttons = persistent_notification_metadata
                              ? persistent_notification_metadata->skip_ua_buttons
                              : false;
-  // Extension and device connection notifications never show UA buttons like
-  // "Unsubscribe" or "Site Settings".
+  // Extension notifications never show UA buttons like "Unsubscribe" or
+  // "Site Settings".
   if (notification_type == NotificationHandler::Type::EXTENSION ||
-      notification_type == NotificationHandler::Type::EXTENSION_REQUEST ||
-      notification_type == NotificationHandler::Type::DEVICE_CONNECTION) {
+      notification_type == NotificationHandler::Type::EXTENSION_REQUEST) {
     skip_ua_buttons = true;
   }
 

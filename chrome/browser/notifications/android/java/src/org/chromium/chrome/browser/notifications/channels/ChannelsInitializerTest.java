@@ -528,21 +528,6 @@ public class ChannelsInitializerTest {
 
     @Test
     @Feature({"Browser", "Notifications"})
-    public void testEnsureInitialized_hidChannel() {
-        mChannelsInitializer.ensureInitialized(ChromeChannelDefinitions.ChannelId.HID);
-
-        assertThat(getChannelsIgnoringDefault(), hasSize(1));
-        NotificationChannel channel = getChannelsIgnoringDefault().get(0);
-        assertThat(channel.getId(), is(ChromeChannelDefinitions.ChannelId.HID));
-        assertThat(
-                channel.getName().toString(),
-                is(mContext.getString(R.string.notification_category_hid)));
-        assertThat(channel.getImportance(), is(NotificationManager.IMPORTANCE_LOW));
-        assertThat(channel.getGroup(), is(ChromeChannelDefinitions.ChannelGroupId.GENERAL));
-    }
-
-    @Test
-    @Feature({"Browser", "Notifications"})
     public void testEnsureInitialized_recreatesChannelAndGroupAfterCleared() {
         mChannelsInitializer.ensureInitialized(ChromeChannelDefinitions.ChannelId.MEDIA_PLAYBACK);
         assertThat(findChannel(ChromeChannelDefinitions.ChannelId.MEDIA_PLAYBACK), notNullValue());
