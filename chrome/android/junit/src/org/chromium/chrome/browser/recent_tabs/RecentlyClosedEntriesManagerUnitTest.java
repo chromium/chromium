@@ -10,6 +10,8 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
@@ -48,6 +50,7 @@ import org.chromium.chrome.browser.multiwindow.MultiInstanceManager;
 import org.chromium.chrome.browser.multiwindow.MultiInstanceManager.CloseWindowAppSource;
 import org.chromium.chrome.browser.multiwindow.MultiInstanceManager.NewWindowAppSource;
 import org.chromium.chrome.browser.multiwindow.MultiWindowUtils;
+import org.chromium.chrome.browser.preferences.Pref;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.profiles.ProfileProvider;
 import org.chromium.chrome.browser.tabmodel.NextTabPolicy.NextTabPolicySupplier;
@@ -62,7 +65,10 @@ import org.chromium.chrome.browser.tabpersistence.TabStateDirectory;
 import org.chromium.chrome.browser.tabwindow.TabModelSelectorFactory;
 import org.chromium.chrome.browser.tabwindow.TabWindowManager;
 import org.chromium.chrome.browser.tabwindow.WindowId;
+import org.chromium.components.prefs.PrefService;
+import org.chromium.components.user_prefs.UserPrefs;
 import org.chromium.ui.modaldialog.ModalDialogManager;
+import org.chromium.ui.mojom.WindowOpenDisposition;
 import org.chromium.url.JUnitTestGURLs;
 
 import java.io.File;
@@ -86,12 +92,14 @@ public class RecentlyClosedEntriesManagerUnitTest {
     @Mock TabWindowManager mTabWindowManager;
     @Mock TabModel mTabModel;
     @Mock Profile mProfile;
+    @Mock PrefService mPrefService;
 
     private RecentlyClosedEntriesManager mRecentlyClosedEntriesManager;
     private final CallbackHelper mEntriesUpdatedCallbackHelper = new CallbackHelper();
 
     @Before
     public void setup() {
+        UserPrefs.setPrefServiceForTesting(mProfile, mPrefService);
         RecentlyClosedEntriesManager.setRecentlyClosedTabManagerForTests(mRecentlyClosedTabManager);
         when(mTabModelSelector.getModel(/* incognito= */ false)).thenReturn(mTabModel);
         when(mTabModel.getProfile()).thenReturn(mProfile);
@@ -476,6 +484,7 @@ public class RecentlyClosedEntriesManagerUnitTest {
                 NewWindowAppSource.KEYBOARD_SHORTCUT);
         verify(mTabModel).openMostRecentlyClosedEntry();
         verify(mMultiInstanceManager, never()).openWindow(anyInt(), anyInt());
+        verify(mPrefService, never()).setLong(anyString(), anyLong());
     }
 
     @Test
@@ -502,6 +511,7 @@ public class RecentlyClosedEntriesManagerUnitTest {
 
         verify(mTabModel, never()).openMostRecentlyClosedEntry();
         verify(mMultiInstanceManager).openWindow(2, NewWindowAppSource.KEYBOARD_SHORTCUT);
+        verify(mPrefService, never()).setLong(anyString(), anyLong());
     }
 
     @Test
@@ -528,6 +538,7 @@ public class RecentlyClosedEntriesManagerUnitTest {
                 NewWindowAppSource.KEYBOARD_SHORTCUT);
         verify(mTabModel).openMostRecentlyClosedEntry();
         verify(mMultiInstanceManager, never()).openWindow(anyInt(), anyInt());
+        verify(mPrefService, never()).setLong(anyString(), anyLong());
     }
 
     @Test
@@ -558,6 +569,7 @@ public class RecentlyClosedEntriesManagerUnitTest {
         verify(mMultiInstanceManager)
                 .openWindow(2, MultiInstanceManager.NewWindowAppSource.KEYBOARD_SHORTCUT);
         verify(mTabModel, never()).openMostRecentlyClosedEntry();
+        verify(mPrefService, never()).setLong(anyString(), anyLong());
     }
 
     @Test
@@ -587,6 +599,7 @@ public class RecentlyClosedEntriesManagerUnitTest {
                 NewWindowAppSource.KEYBOARD_SHORTCUT);
         verify(mTabModel).openMostRecentlyClosedEntry();
         verify(mMultiInstanceManager, never()).openWindow(anyInt(), anyInt());
+        verify(mPrefService, never()).setLong(anyString(), anyLong());
     }
 
     @Test
@@ -639,6 +652,55 @@ public class RecentlyClosedEntriesManagerUnitTest {
         // Verify window is not opened and the instance creation limit message is shown
         verify(mMultiInstanceManager, never()).openWindow(anyInt(), anyInt());
         verify(mMultiInstanceManager).showInstanceCreationLimitMessage();
+        verifyReopenRecorded();
+    }
+
+    @Test
+    public void testOpenRecentlyClosedTab_RecordsReopen() {
+        RecentlyClosedTab tab =
+                new RecentlyClosedTab(
+                        /* sessionId= */ 1,
+                        /* timestamp= */ 0,
+                        "Title",
+                        JUnitTestGURLs.URL_1,
+                        /* tabGroupId= */ null);
+
+        mRecentlyClosedEntriesManager.openRecentlyClosedTab(
+                tab, WindowOpenDisposition.NEW_FOREGROUND_TAB);
+
+        verify(mRecentlyClosedTabManager)
+                .openRecentlyClosedTab(mTabModel, tab, WindowOpenDisposition.NEW_FOREGROUND_TAB);
+        verifyReopenRecorded();
+    }
+
+    @Test
+    public void testOpenRecentlyClosedEntry_SessionEntry_RecordsReopen() {
+        RecentlyClosedEntry entry =
+                new SessionRecentlyClosedEntry(/* sessionId= */ 1, /* timestamp= */ 0);
+
+        mRecentlyClosedEntriesManager.openRecentlyClosedEntry(entry);
+
+        verify(mRecentlyClosedTabManager).openRecentlyClosedEntry(mTabModel, entry);
+        verifyReopenRecorded();
+    }
+
+    @Test
+    public void testOpenRecentlyClosedEntry_Window_RecordsReopen() {
+        MultiWindowUtils.setInstanceCountForTesting(2);
+        MultiWindowUtils.setMaxInstancesForTesting(3);
+        RecentlyClosedWindow window =
+                new RecentlyClosedWindow(
+                        /* timestamp= */ 10,
+                        /* instanceId= */ 4,
+                        /* url= */ "url",
+                        /* title= */ "title",
+                        /* activeTabTitle= */ "tab title",
+                        /* tabCount= */ 1);
+
+        mRecentlyClosedEntriesManager.openRecentlyClosedEntry(window);
+
+        verify(mMultiInstanceManager).openWindow(4, NewWindowAppSource.RECENT_TABS);
+        verifyReopenRecorded();
     }
 
     @Test
@@ -1192,6 +1254,20 @@ public class RecentlyClosedEntriesManagerUnitTest {
         assertEquals(window.getTitle(), resultWindow.getTitle());
         assertEquals(window.getActiveTabTitle(), resultWindow.getActiveTabTitle());
         assertEquals(window.getUrl(), resultWindow.getUrl());
+    }
+
+    @Test
+    public void testRecordReopen_WritesCurrentTime() {
+        RecentlyClosedEntriesManager.recordReopen(mProfile);
+
+        verifyReopenRecorded();
+    }
+
+    private void verifyReopenRecorded() {
+        verify(mPrefService)
+                .setLong(
+                        Pref.RECENTLY_CLOSED_LAST_REOPEN_TIME_UNIX_EPOCH_MILLIS,
+                        TimeUtils.currentTimeMillis());
     }
 
     @Test

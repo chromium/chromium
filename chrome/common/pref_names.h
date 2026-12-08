@@ -1566,6 +1566,11 @@ inline constexpr char kNtpCollapsedSnapshotDocument[] =
 
 // Keeps track of sync promo collapsed state in the Other Devices menu.
 inline constexpr char kNtpCollapsedSyncPromo[] = "ntp.collapsed_sync_promo";
+
+// Int64 time in ms since the Unix epoch when the user last reopened an entry
+// picked from a recently closed list.
+inline constexpr char kRecentlyClosedLastReopenTimeUnixEpochMillis[] =
+    "recently_closed.last_reopen_time_unix_epoch_millis";
 #endif  // BUILDFLAG(IS_ANDROID)
 
 // Number of times the user has opened the side panel with the customize chrome

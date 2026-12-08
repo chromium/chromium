@@ -8,6 +8,7 @@ import static org.junit.Assert.assertNotNull;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -16,6 +17,7 @@ import android.content.res.Configuration;
 import android.graphics.fonts.FontStyle;
 import android.net.Uri;
 import android.os.Build.VERSION_CODES;
+import android.os.Bundle;
 import android.os.SystemClock;
 import android.provider.Browser;
 
@@ -59,7 +61,9 @@ import org.chromium.base.test.util.Features.EnableFeatures;
 import org.chromium.base.test.util.MinAndroidSdkLevel;
 import org.chromium.base.test.util.RequiresRestart;
 import org.chromium.base.test.util.Restriction;
+import org.chromium.chrome.R;
 import org.chromium.chrome.browser.actor.foreground_service.ActorForegroundServiceController;
+import org.chromium.chrome.browser.app.appmenu.AppMenuPropertiesDelegateImpl;
 import org.chromium.chrome.browser.app.tabwindow.TabWindowManagerSingleton;
 import org.chromium.chrome.browser.back_press.BackPressManager;
 import org.chromium.chrome.browser.device.DeviceClassManager;
@@ -73,6 +77,7 @@ import org.chromium.chrome.browser.multiwindow.MultiWindowUtils;
 import org.chromium.chrome.browser.night_mode.NightModeStateProvider;
 import org.chromium.chrome.browser.preferences.ChromePreferenceKeys;
 import org.chromium.chrome.browser.preferences.ChromeSharedPreferences;
+import org.chromium.chrome.browser.preferences.Pref;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.tab.TabLaunchType;
 import org.chromium.chrome.browser.tab_group_sync.TabGroupSyncServiceFactory;
@@ -96,11 +101,13 @@ import org.chromium.chrome.test.transit.ChromeTransitTestRules;
 import org.chromium.chrome.test.transit.page.CtaPageStation;
 import org.chromium.chrome.test.transit.page.WebPageStation;
 import org.chromium.components.browser_ui.widget.gesture.BackPressHandler;
+import org.chromium.components.prefs.PrefService;
 import org.chromium.components.tab_group_sync.LocalTabGroupId;
 import org.chromium.components.tab_group_sync.SavedTabGroup;
 import org.chromium.components.tab_group_sync.SavedTabGroupTab;
 import org.chromium.components.tab_group_sync.TabGroupSyncService;
 import org.chromium.components.tab_groups.TabGroupId;
+import org.chromium.components.user_prefs.UserPrefs;
 import org.chromium.content_public.browser.LoadUrlParams;
 import org.chromium.ui.base.DeviceFormFactor;
 import org.chromium.ui.base.PageTransition;
@@ -1553,6 +1560,70 @@ public class ChromeTabbedActivityTest {
 
         Assert.assertTrue("Restoration should succeed", success);
         verify(mMockHeadlessSelector).moveTabToWindow(mMockTab, mActivity, -1);
+    }
+
+    @Test
+    @MediumTest
+    @RequiresRestart(
+            "TabWindowManagerSingleton.setTabWindowManagerForTesting() resets the singleton to null"
+                    + " on teardown, orphaning the shared ChromeTabbedActivity from the"
+                    + " TabWindowManager that created its TabModelSelector")
+    public void testRecentEntryWindowTabMenuItem_recordsReopen() {
+        triggerRecentEntryWindowTabMenuItem();
+
+        verify(mMockHeadlessSelector).moveTabToWindow(mMockTab, mActivity, -1);
+        assertReopenRecorded();
+
+        // Also verify reopen is recorded when restoration fails.
+        PrefService prefs = getRegularProfilePrefs();
+        ThreadUtils.runOnUiThreadBlocking(
+                () -> prefs.setLong(Pref.RECENTLY_CLOSED_LAST_REOPEN_TIME_UNIX_EPOCH_MILLIS, 0L));
+        Mockito.clearInvocations(mMockHeadlessSelector);
+        when(mMockNormalModel.getTabById(TEST_SESSION_ID)).thenReturn(null);
+
+        triggerRecentEntryWindowTabMenuItem();
+
+        verify(mMockHeadlessSelector, never()).moveTabToWindow(any(), any(), anyInt());
+        assertReopenRecorded();
+    }
+
+    private PrefService getRegularProfilePrefs() {
+        return ThreadUtils.runOnUiThreadBlocking(
+                () ->
+                        UserPrefs.get(
+                                mActivity
+                                        .getTabModelSelector()
+                                        .getModel(/* incognito= */ false)
+                                        .getProfile()));
+    }
+
+    private void triggerRecentEntryWindowTabMenuItem() {
+        ThreadUtils.runOnUiThreadBlocking(
+                () ->
+                        TabWindowManagerSingleton.setTabWindowManagerForTesting(
+                                mMockTabWindowManager));
+        Bundle menuItemData = new Bundle();
+        menuItemData.putInt(
+                AppMenuPropertiesDelegateImpl.RECENT_ENTRY_SESSION_ID_BUNDLE_KEY, TEST_SESSION_ID);
+        menuItemData.putInt(AppMenuPropertiesDelegateImpl.RECENT_ENTRY_INSTANCE_ID_BUNDLE_KEY, 2);
+
+        ThreadUtils.runOnUiThreadBlocking(
+                () ->
+                        mActivity.onMenuOrKeyboardAction(
+                                R.id.recent_entry_window_tab_menu_item,
+                                /* fromMenu= */ true,
+                                menuItemData,
+                                /* triggeringMotion= */ null));
+    }
+
+    private void assertReopenRecorded() {
+        PrefService prefs = getRegularProfilePrefs();
+        long lastReopenTime =
+                ThreadUtils.runOnUiThreadBlocking(
+                        () ->
+                                prefs.getLong(
+                                        Pref.RECENTLY_CLOSED_LAST_REOPEN_TIME_UNIX_EPOCH_MILLIS));
+        Assert.assertTrue(lastReopenTime > 0);
     }
 
     @Test

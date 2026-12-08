@@ -94,6 +94,8 @@ void RecentTabsPagePrefs::RegisterProfilePrefs(
   registry->RegisterBooleanPref(prefs::kNtpCollapsedRecentlyClosedTabs, false);
   registry->RegisterBooleanPref(prefs::kNtpCollapsedSyncPromo, false);
   registry->RegisterDictionaryPref(prefs::kNtpCollapsedForeignSessions);
+  registry->RegisterInt64Pref(
+      prefs::kRecentlyClosedLastReopenTimeUnixEpochMillis, 0);
 }
 
 DEFINE_JNI(RecentTabsPagePrefs)

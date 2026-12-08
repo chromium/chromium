@@ -4875,6 +4875,7 @@ public class ChromeTabbedActivity extends ChromeActivity implements PreAttachInt
             int windowId =
                     menuItemData.getInt(
                             AppMenuPropertiesDelegateImpl.RECENT_ENTRY_INSTANCE_ID_BUNDLE_KEY);
+            RecentlyClosedEntriesManager.recordReopen(getOriginalProfile());
             if (restoreTabFromClosedWindow(windowId, sessionId)) {
                 RecordUserAction.record("MobileMenuRecentEntry");
             }
