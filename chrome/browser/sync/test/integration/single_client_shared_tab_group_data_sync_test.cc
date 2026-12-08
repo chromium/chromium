@@ -7,6 +7,7 @@
 #include <vector>
 
 #include "base/test/scoped_feature_list.h"
+#include "base/test/test_future.h"
 #include "base/uuid.h"
 #include "chrome/browser/signin/identity_manager_factory.h"
 #include "chrome/browser/sync/test/integration/saved_tab_groups_helper.h"
@@ -256,10 +257,11 @@ class SingleClientSharedTabGroupDataSyncTest
 
   void MakeTabGroupShared(const LocalTabGroupID& local_group_id,
                           const syncer::CollaborationId& collaboration_id) {
-    // TODO(crbug.com/382557489): use the proper callback.
+    base::test::TestFuture<TabGroupSyncService::TabGroupSharingResult> future;
     GetTabGroupSyncService()->MakeTabGroupShared(
-        local_group_id, collaboration_id,
-        TabGroupSyncService::TabGroupSharingCallback());
+        local_group_id, collaboration_id, future.GetCallback());
+    EXPECT_EQ(future.Get(),
+              TabGroupSyncService::TabGroupSharingResult::kSuccess);
   }
 
   void InjectTombstoneToFakeServer(
@@ -393,6 +395,7 @@ IN_PROC_BROWSER_TEST_P(SingleClientSharedTabGroupDataSyncTest,
   // Add the user to the collaboration before making any changes (to prevent
   // filtration of local entities on GetUpdates before Commit).
   GetFakeServer()->AddCollaboration(kCollaborationId);
+  RegisterCollaboration(kCollaborationId);
 
   // Transition the saved tab group to shared tab group.
   MakeTabGroupShared(local_group_id, kCollaborationId);
