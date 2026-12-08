@@ -13,7 +13,10 @@
 #include <variant>
 #include <vector>
 
+#include "base/files/file_path.h"
+#include "base/functional/callback.h"
 #include "base/memory/raw_ptr.h"
+#include "base/memory/scoped_refptr.h"
 #include "base/memory/weak_ptr.h"
 #include "base/scoped_observation.h"
 #include "base/types/expected.h"
@@ -33,6 +36,7 @@
 #include "content/public/browser/render_widget_host_observer.h"
 #include "content/public/common/javascript_dialog_type.h"
 #include "third_party/blink/public/mojom/manifest/manifest.mojom-forward.h"
+#include "ui/shell_dialogs/select_file_dialog.h"
 #include "url/gurl.h"
 #include "url/origin.h"
 
@@ -61,6 +65,7 @@ namespace protocol {
 class BrowserHandler;
 class EmulationHandler;
 class MediaRecorder;
+class PendingFileChooser;
 
 class PageHandler : public DevToolsDomainHandler,
                     public Page::Backend,
@@ -187,6 +192,28 @@ class PageHandler : public DevToolsDomainHandler,
   Response HandleJavaScriptDialog(
       bool accept,
       std::optional<std::string> prompt_text) override;
+
+  Response SetInterceptFileChooserDialog(
+      bool enabled,
+      std::optional<bool> cancel,
+      std::optional<std::string> mode) override;
+  Response HandleFileChooser(
+      const std::string& request_id,
+      const std::string& action,
+      std::unique_ptr<protocol::Array<std::string>> paths) override;
+
+  using FileChooserCallback =
+      base::OnceCallback<void(std::optional<std::vector<base::FilePath>>)>;
+  bool IsInterceptingFileChooserInBrowser() const;
+  // Intercepts a file chooser dialog across all `handlers` on a target that
+  // have `IsInterceptingFileChooserInBrowser()` enabled. Returns a closure the
+  // caller can invoke if the chooser is canceled externally (e.g. on tab close
+  // or navigation) before `Page.handleFileChooser` arrives.
+  static base::OnceClosure InterceptFileChooser(
+      const std::vector<PageHandler*>& handlers,
+      RenderFrameHostImpl* render_frame_host,
+      ui::SelectFileDialog::Type type,
+      FileChooserCallback callback);
 
   Response BringToFront() override;
 
@@ -317,6 +344,13 @@ class PageHandler : public DevToolsDomainHandler,
       std::unique_ptr<ReloadCallback> callback,
       bool proceed);
 
+  enum class FileChooserInterceptionMode {
+    kDisabled,
+    kLegacy,
+    kWaitForResponse,
+    kCancel,
+  };
+
   const bool allow_unsafe_operations_;
   const bool is_trusted_;
   const std::optional<url::Origin> navigation_initiator_origin_;
@@ -357,6 +391,9 @@ class PageHandler : public DevToolsDomainHandler,
   base::ScopedObservation<RenderWidgetHost, RenderWidgetHostObserver>
       observation_{this};
   JavaScriptDialogCallback pending_dialog_;
+  FileChooserInterceptionMode file_chooser_interception_mode_ =
+      FileChooserInterceptionMode::kDisabled;
+  scoped_refptr<PendingFileChooser> pending_file_chooser_;
   // Maps DevTools navigation tokens to pending NavigateCallbacks.
   base::flat_map<base::UnguessableToken, std::unique_ptr<NavigateCallback>>
       navigate_callbacks_;

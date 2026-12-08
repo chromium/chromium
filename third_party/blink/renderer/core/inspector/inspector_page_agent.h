@@ -213,7 +213,8 @@ class CORE_EXPORT InspectorPageAgent final
   protocol::Response waitForDebugger() override;
   protocol::Response setInterceptFileChooserDialog(
       bool enabled,
-      std::optional<bool> cancel) override;
+      std::optional<bool> cancel,
+      std::optional<String> mode) override;
 
   // InspectorInstrumentation API
   void DidCreateMainWorldContext(LocalFrame*);
@@ -343,6 +344,7 @@ class CORE_EXPORT InspectorPageAgent final
   int resource_content_loader_client_id_;
   InspectorAgentState::Boolean suppress_file_chooser_;
   InspectorAgentState::Boolean cancel_file_chooser_;
+  InspectorAgentState::Boolean handle_file_chooser_in_browser_;
   InspectorAgentState::Boolean enabled_;
   InspectorAgentState::Boolean enable_file_chooser_opened_event_;
   InspectorAgentState::Boolean lifecycle_events_enabled_;

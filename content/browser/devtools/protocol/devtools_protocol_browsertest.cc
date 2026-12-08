@@ -18,6 +18,7 @@
 #include "base/command_line.h"
 #include "base/compiler_specific.h"
 #include "base/containers/span.h"
+#include "base/files/file_path.h"
 #include "base/files/file_util.h"
 #include "base/files/scoped_temp_dir.h"
 #include "base/functional/bind.h"
@@ -30,6 +31,7 @@
 #include "base/no_destructor.h"
 #include "base/run_loop.h"
 #include "base/strings/safe_sprintf.h"
+#include "base/strings/strcat.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/strings/string_view_util.h"
 #include "base/strings/stringprintf.h"
@@ -40,6 +42,7 @@
 #include "base/test/bind.h"
 #include "base/test/run_until.h"
 #include "base/test/scoped_feature_list.h"
+#include "base/test/test_file_util.h"
 #include "base/test/test_future.h"
 #include "base/test/values_test_util.h"
 #include "base/thread_annotations.h"
@@ -101,6 +104,7 @@
 #include "content/public/test/download_test_observer.h"
 #include "content/public/test/no_renderer_crashes_assertion.h"
 #include "content/public/test/prerender_test_util.h"
+#include "content/public/test/render_frame_host_test_support.h"
 #include "content/public/test/slow_download_http_response.h"
 #include "content/public/test/test_navigation_observer.h"
 #include "content/public/test/test_navigation_throttle.h"
@@ -6396,6 +6400,546 @@ IN_PROC_BROWSER_TEST_F(DevToolsDownloadContentTest,
   Attach();
   SendCommandSync("Page.setDownloadBehavior", std::move(params));
   EXPECT_FALSE(error());
+}
+
+class DevToolsProtocolFileChooserTest : public DevToolsProtocolTest {
+ public:
+  void SetUpCommandLine(base::CommandLine* command_line) override {
+    DevToolsProtocolTest::SetUpCommandLine(command_line);
+    // `content_shell` has no `FileSystemAccessPermissionContext`, so write
+    // grants for `showSaveFilePicker()` require this switch.
+    command_line->AppendSwitch(
+        switches::kEnableExperimentalWebPlatformFeatures);
+  }
+
+ protected:
+  class FileChooserTestClient : public TestDevToolsProtocolClient {
+   public:
+    using TestDevToolsProtocolClient::error;
+    using TestDevToolsProtocolClient::WaitForNotification;
+  };
+
+  static const base::DictValue* SetInterceptFileChooserForClient(
+      TestDevToolsProtocolClient& client,
+      bool enabled,
+      std::optional<std::string_view> mode = std::nullopt,
+      std::optional<bool> cancel = std::nullopt) {
+    base::DictValue params;
+    params.Set("enabled", enabled);
+    if (mode.has_value()) {
+      params.Set("mode", *mode);
+    }
+    if (cancel.has_value()) {
+      params.Set("cancel", *cancel);
+    }
+    return client.SendCommandSync("Page.setInterceptFileChooserDialog",
+                                  std::move(params));
+  }
+
+  const base::DictValue* SetInterceptFileChooser(
+      bool enabled,
+      std::optional<std::string_view> mode = std::nullopt,
+      std::optional<bool> cancel = std::nullopt) {
+    return SetInterceptFileChooserForClient(*this, enabled, mode, cancel);
+  }
+
+  static void TriggerFileInput(Shell* shell, std::string_view result_var) {
+    ExecuteScriptAsync(
+        shell, base::StrCat({"window.", result_var, R"JS( = new Promise(r => {
+          const input = document.createElement('input');
+          input.type = 'file';
+          input.addEventListener('change', () => {
+            r('change:' + Array.from(input.files, f => f.name).join(','));
+          });
+          input.addEventListener('cancel', () => r('cancel'));
+          document.body.appendChild(input);
+          input.click();
+        });)JS"}));
+  }
+
+  void AcceptNextFileChooser(const base::FilePath& path,
+                             std::string_view expected_type) {
+    base::DictValue notification =
+        WaitForNotification("Page.fileChooserOpened");
+    EXPECT_THAT(notification.FindStr("type"),
+                testing::Optional(testing::Eq(expected_type)));
+    const std::optional<std::string_view> request_id =
+        notification.FindStr("requestId");
+    ASSERT_TRUE(request_id);
+
+    base::DictValue params;
+    params.Set("requestId", *request_id);
+    params.Set("action", "accept");
+    base::ListValue paths;
+    paths.Append(path.AsUTF8Unsafe());
+    params.Set("paths", std::move(paths));
+    ASSERT_TRUE(SendCommandSync("Page.handleFileChooser", std::move(params)));
+  }
+};
+
+IN_PROC_BROWSER_TEST_F(DevToolsProtocolFileChooserTest,
+                       SetInterceptFileChooserDialogInBrowserAccessChecks) {
+  NavigateToURLBlockUntilNavigationsComplete(shell(), GURL("about:blank"), 1);
+
+  for (const auto [may_read, may_write] :
+       {std::pair{false, false}, std::pair{false, true}, std::pair{true, false},
+        std::pair{true, true}}) {
+    const bool expect_allowed = may_read && may_write;
+    SetMayReadLocalFiles(may_read);
+    SetMayWriteLocalFiles(may_write);
+    Attach();
+
+    SetInterceptFileChooser(/*enabled=*/true, "handle");
+    if (expect_allowed) {
+      EXPECT_FALSE(error());
+    } else {
+      ASSERT_TRUE(error());
+      EXPECT_THAT(error()->FindStr("message"),
+                  testing::Optional(testing::Eq("Not allowed")));
+    }
+
+    // `mode: "cancel"` never accesses local files and stays allowed regardless
+    // of permissions so clients such as `chrome.debugger` can migrate off
+    // deprecated `cancel`.
+    EXPECT_TRUE(SetInterceptFileChooser(/*enabled=*/true, "cancel"));
+
+    // Specifying both `cancel` and `mode`, or an unknown `mode`, is rejected.
+    EXPECT_FALSE(
+        SetInterceptFileChooser(/*enabled=*/true, "handle", /*cancel=*/true));
+    ASSERT_TRUE(error());
+    EXPECT_THAT(error()->FindStr("message"),
+                testing::Optional(
+                    testing::Eq("Cannot specify both 'cancel' and 'mode'")));
+    EXPECT_FALSE(SetInterceptFileChooser(/*enabled=*/true, "bogus"));
+    ASSERT_TRUE(error());
+    EXPECT_THAT(error()->FindStr("message"),
+                testing::Optional(
+                    testing::Eq("Invalid mode: must be 'handle' or 'cancel'")));
+
+    base::DictValue handle_params;
+    handle_params.Set("requestId", "unknown");
+    handle_params.Set("action", "cancel");
+    SendCommandSync("Page.handleFileChooser", std::move(handle_params));
+    ASSERT_TRUE(error());
+    EXPECT_THAT(error()->FindStr("message"),
+                testing::Optional(testing::Eq(
+                    expect_allowed ? "No file chooser dialog is open"
+                                   : "Not allowed")));
+
+    // Legacy Blink-side interception remains allowed regardless of permissions.
+    EXPECT_TRUE(SetInterceptFileChooser(/*enabled=*/true));
+    Detach();
+  }
+}
+
+#if !BUILDFLAG(IS_ANDROID)
+IN_PROC_BROWSER_TEST_F(DevToolsProtocolFileChooserTest,
+                       HandleFileChooserAcceptsSaveFilePicker) {
+  ASSERT_TRUE(embedded_test_server()->Start());
+  NavigateToURLBlockUntilNavigationsComplete(
+      shell(), embedded_test_server()->GetURL("/title1.html"), 1);
+
+  base::ScopedAllowBlockingForTesting allow_blocking;
+  base::ScopedTempDir temp_dir;
+  ASSERT_TRUE(
+      temp_dir.CreateUniqueTempDirUnderPath(base::GetTempDirForTesting()));
+  const base::FilePath save_path = temp_dir.GetPath().AppendASCII("saved.txt");
+  ASSERT_TRUE(base::WriteFile(save_path, "Long initial content"));
+
+  Attach();
+  ASSERT_TRUE(SetInterceptFileChooser(/*enabled=*/true, "handle"));
+  ExecuteScriptAsync(shell(),
+                     "window.saveHandle = window.showSaveFilePicker();");
+  AcceptNextFileChooser(save_path, "saveFile");
+
+  EXPECT_EQ("saved.txt", EvalJs(shell(), R"JS(
+    (async () => {
+      const handle = await window.saveHandle;
+      const writable = await handle.createWritable();
+      await writable.write('saved');
+      await writable.close();
+      return handle.name;
+    })()
+  )JS"));
+  std::string contents;
+  ASSERT_TRUE(base::ReadFileToString(save_path, &contents));
+  EXPECT_EQ("saved", contents);
+}
+#endif  // !BUILDFLAG(IS_ANDROID)
+
+#if BUILDFLAG(IS_POSIX) && !BUILDFLAG(IS_ANDROID)
+IN_PROC_BROWSER_TEST_F(DevToolsProtocolFileChooserTest,
+                       HandleFileChooserWebkitDirectoryRemovesSymlinks) {
+  ASSERT_TRUE(embedded_test_server()->Start());
+  NavigateToURLBlockUntilNavigationsComplete(
+      shell(), embedded_test_server()->GetURL("/title1.html"), 1);
+
+  base::ScopedAllowBlockingForTesting allow_blocking;
+  base::ScopedTempDir temp_dir;
+  ASSERT_TRUE(temp_dir.CreateUniqueTempDir());
+  const base::FilePath outside_file =
+      temp_dir.GetPath().AppendASCII("outside.txt");
+  const base::FilePath upload_dir = temp_dir.GetPath().AppendASCII("upload");
+  ASSERT_TRUE(base::WriteFile(outside_file, "secret"));
+  ASSERT_TRUE(base::CreateDirectory(upload_dir));
+  ASSERT_TRUE(base::WriteFile(upload_dir.AppendASCII("real.txt"), "real"));
+  ASSERT_TRUE(base::CreateSymbolicLink(outside_file,
+                                       upload_dir.AppendASCII("link.txt")));
+
+  Attach();
+  ASSERT_TRUE(SetInterceptFileChooser(/*enabled=*/true, "handle"));
+  ExecuteScriptAsync(shell(), R"JS(
+    window.dirResult = new Promise(resolve => {
+      const input = document.createElement('input');
+      input.type = 'file';
+      input.webkitdirectory = true;
+      input.addEventListener('change', () => {
+        resolve(Array.from(input.files, f => f.name).sort().join(','));
+      });
+      document.body.appendChild(input);
+      input.click();
+    });
+  )JS");
+  AcceptNextFileChooser(upload_dir, "directory");
+
+  EXPECT_EQ("real.txt", EvalJs(shell(), "window.dirResult"));
+}
+#endif  // BUILDFLAG(IS_POSIX) && !BUILDFLAG(IS_ANDROID)
+
+IN_PROC_BROWSER_TEST_F(DevToolsProtocolFileChooserTest,
+                       SetInterceptFileChooserDialogMultiSessionModeConflict) {
+  NavigateToURLBlockUntilNavigationsComplete(shell(), GURL("about:blank"), 1);
+
+  FileChooserTestClient client1;
+  FileChooserTestClient client2;
+  client1.AttachToWebContents(shell()->web_contents());
+  client2.AttachToWebContents(shell()->web_contents());
+  base::ScopedClosureRunner detach_clients(base::BindLambdaForTesting([&] {
+    client1.DetachProtocolClient();
+    client2.DetachProtocolClient();
+  }));
+
+  // Legacy + legacy across sessions remains allowed.
+  EXPECT_TRUE(SetInterceptFileChooserForClient(client1, /*enabled=*/true));
+  EXPECT_TRUE(SetInterceptFileChooserForClient(client2, /*enabled=*/true));
+
+  // Switching client1 to mode="handle" fails while client2 is in legacy mode.
+  EXPECT_FALSE(
+      SetInterceptFileChooserForClient(client1, /*enabled=*/true, "handle"));
+  ASSERT_TRUE(client1.error());
+
+  // Once client2 disables legacy mode, client1 can switch in-place.
+  EXPECT_TRUE(SetInterceptFileChooserForClient(client2, /*enabled=*/false));
+  EXPECT_TRUE(
+      SetInterceptFileChooserForClient(client1, /*enabled=*/true, "handle"));
+
+  // Legacy mode on client2 fails while client1 has mode enabled.
+  EXPECT_FALSE(SetInterceptFileChooserForClient(client2, /*enabled=*/true));
+  ASSERT_TRUE(client2.error());
+
+  // Browser mode across multiple sessions is allowed.
+  EXPECT_TRUE(
+      SetInterceptFileChooserForClient(client2, /*enabled=*/true, "handle"));
+
+  // Once client1 disables, client2 can switch back to legacy mode in-place.
+  EXPECT_TRUE(SetInterceptFileChooserForClient(client1, /*enabled=*/false));
+  EXPECT_TRUE(SetInterceptFileChooserForClient(client2, /*enabled=*/true));
+}
+
+IN_PROC_BROWSER_TEST_F(DevToolsProtocolFileChooserTest,
+                       HandleFileChooserBroadcastsAcrossSessions) {
+  ASSERT_TRUE(embedded_test_server()->Start());
+  NavigateToURLBlockUntilNavigationsComplete(
+      shell(), embedded_test_server()->GetURL("/title1.html"), 1);
+
+  base::ScopedAllowBlockingForTesting allow_blocking;
+  base::ScopedTempDir temp_dir;
+  ASSERT_TRUE(
+      temp_dir.CreateUniqueTempDirUnderPath(base::GetTempDirForTesting()));
+  const base::FilePath file_path = temp_dir.GetPath().AppendASCII("hello.txt");
+  ASSERT_TRUE(base::WriteFile(file_path, "hello"));
+
+  FileChooserTestClient client1;
+  FileChooserTestClient client2;
+  client1.AttachToWebContents(shell()->web_contents());
+  client2.AttachToWebContents(shell()->web_contents());
+  bool client1_attached = true;
+  base::ScopedClosureRunner detach_clients(base::BindLambdaForTesting([&] {
+    if (client1_attached) {
+      client1.DetachProtocolClient();
+    }
+    client2.DetachProtocolClient();
+  }));
+
+  ASSERT_TRUE(
+      SetInterceptFileChooserForClient(client1, /*enabled=*/true, "handle"));
+  ASSERT_TRUE(
+      SetInterceptFileChooserForClient(client2, /*enabled=*/true, "handle"));
+
+  // 1. Both sessions receive the event; the first response wins.
+  TriggerFileInput(shell(), "res1");
+  base::DictValue notif1 =
+      client1.WaitForNotification("Page.fileChooserOpened", true);
+  base::DictValue notif2 =
+      client2.WaitForNotification("Page.fileChooserOpened", true);
+  const std::optional<std::string_view> req1 = notif1.FindStr("requestId");
+  const std::optional<std::string_view> req2 = notif2.FindStr("requestId");
+  ASSERT_TRUE(req1 && req2);
+  EXPECT_EQ(*req1, *req2);
+
+  base::DictValue accept_params;
+  accept_params.Set("requestId", *req1);
+  accept_params.Set("action", "accept");
+  base::ListValue paths;
+  paths.Append(file_path.AsUTF8Unsafe());
+  accept_params.Set("paths", std::move(paths));
+  ASSERT_TRUE(
+      client1.SendCommandSync("Page.handleFileChooser", accept_params.Clone()));
+  EXPECT_EQ("change:hello.txt", EvalJs(shell(), "window.res1"));
+
+  base::DictValue cancel_params;
+  cancel_params.Set("requestId", *req2);
+  cancel_params.Set("action", "cancel");
+  EXPECT_FALSE(client2.SendCommandSync("Page.handleFileChooser",
+                                       std::move(cancel_params)));
+  ASSERT_TRUE(client2.error());
+  EXPECT_THAT(client2.error()->FindStr("message"),
+              testing::Optional(testing::Eq("No file chooser dialog is open")));
+
+  // 2. Disconnecting one session leaves the chooser open for the remaining one.
+  TriggerFileInput(shell(), "res2");
+  base::DictValue notif1_b =
+      client1.WaitForNotification("Page.fileChooserOpened", true);
+  base::DictValue notif2_b =
+      client2.WaitForNotification("Page.fileChooserOpened", true);
+  const std::optional<std::string_view> req2_b = notif2_b.FindStr("requestId");
+  ASSERT_TRUE(req2_b);
+
+  client1.DetachProtocolClient();
+  client1_attached = false;
+
+  accept_params.Set("requestId", *req2_b);
+  ASSERT_TRUE(client2.SendCommandSync("Page.handleFileChooser",
+                                      std::move(accept_params)));
+  EXPECT_EQ("change:hello.txt", EvalJs(shell(), "window.res2"));
+
+  // 3. If any session uses mode="cancel", the chooser is canceled immediately
+  // and both sessions receive Page.fileChooserOpened without requestId.
+  client1.AttachToWebContents(shell()->web_contents());
+  client1_attached = true;
+  ASSERT_TRUE(
+      SetInterceptFileChooserForClient(client1, /*enabled=*/true, "cancel"));
+  TriggerFileInput(shell(), "res3");
+  base::DictValue notif1_c =
+      client1.WaitForNotification("Page.fileChooserOpened", true);
+  base::DictValue notif2_c =
+      client2.WaitForNotification("Page.fileChooserOpened", true);
+  EXPECT_FALSE(notif1_c.FindStr("requestId"));
+  EXPECT_FALSE(notif2_c.FindStr("requestId"));
+  EXPECT_EQ("cancel", EvalJs(shell(), "window.res3"));
+}
+
+#if !BUILDFLAG(IS_ANDROID)
+IN_PROC_BROWSER_TEST_F(DevToolsProtocolFileChooserTest,
+                       HandleFileChooserSecondPickerCancelsEarlierPending) {
+  ASSERT_TRUE(embedded_test_server()->Start());
+  NavigateToURLBlockUntilNavigationsComplete(
+      shell(), embedded_test_server()->GetURL("/title1.html"), 1);
+
+  base::ScopedAllowBlockingForTesting allow_blocking;
+  base::ScopedTempDir temp_dir;
+  ASSERT_TRUE(
+      temp_dir.CreateUniqueTempDirUnderPath(base::GetTempDirForTesting()));
+  const base::FilePath file_path = temp_dir.GetPath().AppendASCII("second.txt");
+  ASSERT_TRUE(base::WriteFile(file_path, "second"));
+
+  FileChooserTestClient client1;
+  FileChooserTestClient client2;
+  client1.AttachToWebContents(shell()->web_contents());
+  client2.AttachToWebContents(shell()->web_contents());
+  base::ScopedClosureRunner detach_clients(base::BindLambdaForTesting([&] {
+    client1.DetachProtocolClient();
+    client2.DetachProtocolClient();
+  }));
+
+  auto start_open_picker = [&](std::string_view result_var) {
+    ExecuteScriptAsync(
+        shell(), base::StrCat({"window.", result_var, R"JS( = (async () => {
+          try {
+            const [h] = await window.showOpenFilePicker();
+            return 'ok:' + h.name;
+          } catch (e) {
+            return 'err:' + e.name;
+          }
+        })();)JS"}));
+  };
+
+  // 1. Opening an <input type="file"> chooser while an FSA picker is pending
+  // cancels the earlier FSA picker and transfers control to the new chooser.
+  ASSERT_TRUE(
+      SetInterceptFileChooserForClient(client1, /*enabled=*/true, "handle"));
+  start_open_picker("picker1");
+  base::DictValue notif1 =
+      client1.WaitForNotification("Page.fileChooserOpened", true);
+  const std::optional<std::string_view> req1 = notif1.FindStr("requestId");
+  ASSERT_TRUE(req1);
+
+  TriggerFileInput(shell(), "input1");
+  base::DictValue notif2 =
+      client1.WaitForNotification("Page.fileChooserOpened", true);
+  const std::optional<std::string_view> req2 = notif2.FindStr("requestId");
+  ASSERT_TRUE(req2);
+  EXPECT_NE(*req1, *req2);
+  EXPECT_EQ("err:AbortError", EvalJs(shell(), "window.picker1"));
+
+  base::DictValue accept_params;
+  accept_params.Set("requestId", *req2);
+  accept_params.Set("action", "accept");
+  base::ListValue paths;
+  paths.Append(file_path.AsUTF8Unsafe());
+  accept_params.Set("paths", std::move(paths));
+  ASSERT_TRUE(client1.SendCommandSync("Page.handleFileChooser",
+                                      std::move(accept_params)));
+  EXPECT_EQ("change:second.txt", EvalJs(shell(), "window.input1"));
+
+  // 2. When a peer session has mode="cancel" and a second chooser opens, both
+  // the earlier pending chooser on client1 and the new chooser are canceled,
+  // and client1's pending chooser is cleared.
+  start_open_picker("picker2");
+  base::DictValue notif3 =
+      client1.WaitForNotification("Page.fileChooserOpened", true);
+  const std::optional<std::string_view> req3 = notif3.FindStr("requestId");
+  ASSERT_TRUE(req3);
+
+  ASSERT_TRUE(
+      SetInterceptFileChooserForClient(client2, /*enabled=*/true, "cancel"));
+  TriggerFileInput(shell(), "input2");
+  base::DictValue notif4_c1 =
+      client1.WaitForNotification("Page.fileChooserOpened", true);
+  base::DictValue notif4_c2 =
+      client2.WaitForNotification("Page.fileChooserOpened", true);
+  EXPECT_FALSE(notif4_c1.FindStr("requestId"));
+  EXPECT_FALSE(notif4_c2.FindStr("requestId"));
+  EXPECT_EQ("err:AbortError", EvalJs(shell(), "window.picker2"));
+  EXPECT_EQ("cancel", EvalJs(shell(), "window.input2"));
+
+  base::DictValue stale_params;
+  stale_params.Set("requestId", *req3);
+  stale_params.Set("action", "cancel");
+  EXPECT_FALSE(client1.SendCommandSync("Page.handleFileChooser",
+                                       std::move(stale_params)));
+  ASSERT_TRUE(client1.error());
+  EXPECT_THAT(client1.error()->FindStr("message"),
+              testing::Optional(testing::Eq("No file chooser dialog is open")));
+}
+#endif  // !BUILDFLAG(IS_ANDROID)
+
+IN_PROC_BROWSER_TEST_F(DevToolsProtocolFileChooserTest,
+                       HandleFileChooserInHiddenWebContents) {
+  ASSERT_TRUE(embedded_test_server()->Start());
+  NavigateToURLBlockUntilNavigationsComplete(
+      shell(), embedded_test_server()->GetURL("/title1.html"), 1);
+
+  base::ScopedAllowBlockingForTesting allow_blocking;
+  base::ScopedTempDir temp_dir;
+  ASSERT_TRUE(
+      temp_dir.CreateUniqueTempDirUnderPath(base::GetTempDirForTesting()));
+  const base::FilePath file_path = temp_dir.GetPath().AppendASCII("hidden.txt");
+  ASSERT_TRUE(base::WriteFile(file_path, "hidden content"));
+
+  shell()->web_contents()->UpdateWebContentsVisibility(Visibility::HIDDEN);
+
+  Attach();
+  ASSERT_TRUE(SetInterceptFileChooser(/*enabled=*/true, "handle"));
+
+  TriggerFileInput(shell(), "hiddenInputResult");
+  AcceptNextFileChooser(file_path, "openFile");
+  EXPECT_EQ("change:hidden.txt", EvalJs(shell(), "window.hiddenInputResult"));
+
+#if !BUILDFLAG(IS_ANDROID)
+  ExecuteScriptAsync(shell(),
+                     "window.hiddenFsaHandle = window.showOpenFilePicker();");
+  AcceptNextFileChooser(file_path, "openFile");
+  EXPECT_EQ("hidden.txt", EvalJs(shell(), R"JS(
+    (async () => {
+      const [handle] = await window.hiddenFsaHandle;
+      return handle.name;
+    })()
+  )JS"));
+#endif  // !BUILDFLAG(IS_ANDROID)
+}
+
+IN_PROC_BROWSER_TEST_F(
+    DevToolsProtocolFileChooserTest,
+    HandleFileChooserCancelsWhenSubframeEntersPendingDeletion) {
+  ASSERT_TRUE(embedded_test_server()->Start());
+  const GURL main_url = embedded_test_server()->GetURL("/title1.html");
+  const GURL parent_url = embedded_test_server()->GetURL("/title2.html");
+  const GURL child_url = embedded_test_server()->GetURL("/title3.html");
+  const GURL next_url = embedded_test_server()->GetURL("/empty.html");
+  NavigateToURLBlockUntilNavigationsComplete(shell(), main_url, 1);
+
+  ASSERT_TRUE(ExecJs(shell(), JsReplace(R"JS(
+    new Promise(resolve => {
+      const parent = document.createElement('iframe');
+      parent.id = 'parent';
+      parent.src = $1;
+      parent.onload = () => {
+        const child = parent.contentDocument.createElement('iframe');
+        child.src = $2;
+        child.onload = () => resolve(true);
+        parent.contentDocument.body.appendChild(child);
+      };
+      document.body.appendChild(parent);
+    });
+  )JS",
+                                        parent_url, child_url)));
+
+  RenderFrameHost* parent_rfh =
+      ChildFrameAt(shell()->web_contents()->GetPrimaryMainFrame(), 0);
+  ASSERT_TRUE(parent_rfh);
+  RenderFrameHostWrapper child_rfh(ChildFrameAt(parent_rfh, 0));
+  ASSERT_TRUE(child_rfh.get());
+  // Also leave `parent_rfh` in pending deletion so its unload timeout does not
+  // tear down the subtree (including `child_rfh`) on slow bots.
+  LeaveInPendingDeletionState(parent_rfh);
+  LeaveInPendingDeletionState(child_rfh.get());
+
+  Attach();
+  ASSERT_TRUE(SetInterceptFileChooser(/*enabled=*/true, "handle"));
+
+  ExecuteScriptAsync(child_rfh.get(), R"JS(
+    const input = document.createElement('input');
+    input.type = 'file';
+    document.body.appendChild(input);
+    input.click();
+  )JS");
+
+  base::DictValue notification = WaitForNotification("Page.fileChooserOpened");
+  const std::optional<std::string_view> request_id =
+      notification.FindStr("requestId");
+  ASSERT_TRUE(request_id);
+
+  // Navigating the ancestor iframe puts `child_rfh` into `kPendingDeletion`
+  // without destroying it immediately (due to `LeaveInPendingDeletionState`).
+  TestNavigationObserver nav_observer(shell()->web_contents());
+  ASSERT_TRUE(ExecJs(
+      shell(),
+      JsReplace("document.getElementById('parent').src = $1;", next_url)));
+  nav_observer.Wait();
+
+  ASSERT_FALSE(child_rfh.IsDestroyed());
+  EXPECT_EQ(child_rfh->GetLifecycleState(),
+            RenderFrameHost::LifecycleState::kPendingDeletion);
+
+  base::DictValue cancel_params;
+  cancel_params.Set("requestId", *request_id);
+  cancel_params.Set("action", "cancel");
+  EXPECT_FALSE(
+      SendCommandSync("Page.handleFileChooser", std::move(cancel_params)));
+  ASSERT_TRUE(error());
+  EXPECT_THAT(error()->FindStr("message"),
+              testing::Optional(testing::Eq("No file chooser dialog is open")));
 }
 
 // Flaky on ChromeOS https://crbug.com/860312

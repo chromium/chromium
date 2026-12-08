@@ -1,0 +1,78 @@
+Tests Page.setInterceptFileChooserDialog({mode}) and Page.handleFileChooser
+
+Running test: testAcceptOpenFilePicker
+open picker event mode=selectSingle type=openFile hasBackendNodeId=false hasRequestId=true
+open picker result: [{"name":"handle-file-chooser.js","kind":"file"}]
+
+Running test: testAcceptMultipleOpenFilePicker
+multi picker event mode=selectMultiple type=openFile
+multi picker result: [{"name":"handle-file-chooser.js","kind":"file"},{"name":"handle-file-chooser-expected.txt","kind":"file"}]
+
+Running test: testAcceptDirectoryPicker
+dir picker event mode=selectSingle type=directory
+dir picker result: {"name":"page","kind":"directory"}
+dir picker trailing separator result: {"name":"page","kind":"directory"}
+
+Running test: testAcceptPathWithOtherSeparators
+path with other separators result: [{"name":"handle-file-chooser.js","kind":"file"}]
+
+Running test: testSaveFilePickerType
+save picker event mode=selectSingle type=saveFile
+save picker result: {"error":"AbortError"}
+
+Running test: testPathAndDialogTypeValidation
+multiple paths on single picker: {"error":"AbortError"}
+missing file on open picker: {"error":"AbortError"}
+directory path on open picker: {"error":"AbortError"}
+file path on directory picker: {"error":"AbortError"}
+missing parent on save picker: {"error":"AbortError"}
+trailing separator on save picker: {"error":"AbortError"}
+
+Running test: testCancelOpenFilePicker
+cancel picker result: {"error":"AbortError"}
+
+Running test: testInputFileSingleMultipleCancelAndDirectory
+input single event mode=selectSingle type=openFile hasBackendNodeId=false
+input single result: {"event":"change","files":["handle-file-chooser.js"]}
+input multiple event mode=selectMultiple type=openFile
+input multiple result: {"event":"change","files":["handle-file-chooser-expected.txt","handle-file-chooser.js"]}
+input cancel result: {"event":"cancel"}
+input webkitdirectory mode=selectSingle type=directory
+input webkitdirectory event=change hasSelf=true
+
+Running test: testLegacyAndInBrowserSwitchingAndNoDuplicateEvent
+after legacy->inBrowser eventCount=1 result={"event":"change","files":["handle-file-chooser.js"]}
+switched back to legacy hasBackendNodeId=true hasType=false hasRequestId=false result={"event":"cancel"}
+disabled fallback result: [{"name":"blank.html","kind":"file"}]
+
+Running test: testPerTargetIsolation
+unconfigured target2 result: [{"name":"blank.html","kind":"file"}] target1Events=0
+target1 result: [{"name":"handle-file-chooser.js","kind":"file"}]
+target2 result: [{"name":"handle-file-chooser-expected.txt","kind":"file"}]
+
+Running test: testCancelMode
+auto cancel picker hasRequestId=false result={"error":"AbortError"}
+auto cancel input hasRequestId=false result={"event":"cancel"}
+
+Running test: testLifecycleCancellations
+cancel on disable interception: {"event":"cancel"}
+cancel on Page.disable: {"event":"cancel"}
+cancel on session disconnect: {"error":"AbortError"}
+after navigation error: No file chooser dialog is open
+after navigation next input: {"event":"change","files":["handle-file-chooser.js"]}
+
+Running test: testIframeRemovalAndStaleRequestId
+after iframe removal error: No file chooser dialog is open
+stale requestId error: Invalid file chooser requestId
+after iframe removal next input: {"event":"change","files":["handle-file-chooser.js"]}
+
+Running test: testErrors
+no dialog error: No file chooser dialog is open
+empty paths error: Paths must be provided and non-empty when action is 'accept'
+missing paths error: Paths must be provided and non-empty when action is 'accept'
+relative path error: Paths must be absolute
+parent component error: Paths must not contain '.' or '..' components
+current component error: Paths must not contain '.' or '..' components
+null character error: Paths must not contain null characters
+bad action error: Invalid action: must be 'accept' or 'cancel'
+

@@ -26,6 +26,7 @@
 #include "content/browser/devtools/protocol/audits_handler.h"
 #include "content/browser/devtools/protocol/browser_handler.h"
 #include "content/browser/devtools/protocol/device_access_handler.h"
+#include "content/browser/devtools/protocol/devtools_file_chooser_helper.h"
 #include "content/browser/devtools/protocol/emulation_handler.h"
 #include "content/browser/devtools/protocol/fedcm_handler.h"
 #include "content/browser/devtools/protocol/fetch_handler.h"
@@ -73,6 +74,7 @@
 #include "services/network/public/mojom/devtools_observer.mojom.h"
 #include "services/network/public/mojom/fetch_api.mojom-shared.h"
 #include "services/network/public/mojom/network_context.mojom.h"
+#include "third_party/blink/public/mojom/choosers/file_chooser.mojom.h"
 #include "third_party/blink/public/mojom/devtools/inspector_issue.mojom.h"
 #include "third_party/blink/public/mojom/navigation/navigation_params.mojom.h"
 
@@ -3047,19 +3049,59 @@ void CleanUpDeviceRequestPrompt(RenderFrameHost* render_frame_host,
                    prompt_info);
 }
 
+namespace {
+
+std::vector<protocol::PageHandler*> FindFileChooserInterceptingHandlers(
+    RenderFrameHost& render_frame_host) {
+  auto& rfh_impl = static_cast<RenderFrameHostImpl&>(render_frame_host);
+  FrameTreeNode* ftn = rfh_impl.frame_tree_node();
+  if (!ftn) {
+    return {};
+  }
+  DevToolsAgentHostImpl* agent_host = RenderFrameDevToolsAgentHost::GetFor(ftn);
+  if (!agent_host) {
+    return {};
+  }
+  std::vector<protocol::PageHandler*> handlers;
+  for (auto* handler : protocol::PageHandler::ForAgentHost(agent_host)) {
+    if (handler->IsInterceptingFileChooserInBrowser()) {
+      handlers.push_back(handler);
+    }
+  }
+  return handlers;
+}
+
+}  // namespace
+
 std::optional<base::OnceClosure> MaybeInterceptFileChooser(
     RenderFrameHost& render_frame_host,
     ui::SelectFileDialog::Type type,
     base::OnceCallback<void(std::optional<std::vector<base::FilePath>>)>
         callback) {
-  return std::nullopt;
+  std::vector<protocol::PageHandler*> handlers =
+      FindFileChooserInterceptingHandlers(render_frame_host);
+  if (handlers.empty()) {
+    return std::nullopt;
+  }
+  return protocol::PageHandler::InterceptFileChooser(
+      handlers, static_cast<RenderFrameHostImpl*>(&render_frame_host), type,
+      std::move(callback));
 }
 
 std::optional<base::OnceClosure> MaybeInterceptFileChooser(
     RenderFrameHost& render_frame_host,
     const blink::mojom::FileChooserParams& params,
     scoped_refptr<FileSelectListener> listener) {
-  return std::nullopt;
+  std::vector<protocol::PageHandler*> handlers =
+      FindFileChooserInterceptingHandlers(render_frame_host);
+  if (handlers.empty()) {
+    return std::nullopt;
+  }
+  return protocol::PageHandler::InterceptFileChooser(
+      handlers, static_cast<RenderFrameHostImpl*>(&render_frame_host),
+      protocol::ToSelectFileDialogType(params.mode),
+      base::BindOnce(&protocol::OnDevToolsFileChooserResultForListener,
+                     std::move(listener), params.mode));
 }
 
 void WillSendFedCmRequest(RenderFrameHost& render_frame_host,

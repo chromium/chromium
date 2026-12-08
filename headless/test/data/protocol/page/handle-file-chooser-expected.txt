@@ -1,0 +1,6 @@
+Tests Page.handleFileChooser in chrome-headless-shell.
+input: {"type":"openFile","result":["sample.txt"]}
+webkitdirectory: {"type":"directory","result":["nested.txt"]}
+showOpenFilePicker: {"type":"openFile","result":["sample.txt"]}
+showSaveFilePicker: {"type":"saveFile","result":"saved.txt"}
+showDirectoryPicker: {"type":"directory","result":"upload"}

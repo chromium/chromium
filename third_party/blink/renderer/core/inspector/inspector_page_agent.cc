@@ -510,6 +510,7 @@ InspectorPageAgent::InspectorPageAgent(
           resource_content_loader->CreateClientId()),
       suppress_file_chooser_(&agent_state_, false),
       cancel_file_chooser_(&agent_state_, false),
+      handle_file_chooser_in_browser_(&agent_state_, false),
       enabled_(&agent_state_, /*default_value=*/false),
       enable_file_chooser_opened_event_(&agent_state_,
                                         /*default_value=*/false),
@@ -1961,6 +1962,9 @@ void InspectorPageAgent::FileChooserOpened(LocalFrame* frame,
                                            bool multiple,
                                            bool* suppressed,
                                            bool* canceled) {
+  if (handle_file_chooser_in_browser_.Get()) {
+    return;
+  }
   *suppressed |= suppress_file_chooser_.Get();
   *canceled |= cancel_file_chooser_.Get();
   if (suppress_file_chooser_.Get() || enable_file_chooser_opened_event_.Get()) {
@@ -1968,7 +1972,8 @@ void InspectorPageAgent::FileChooserOpened(LocalFrame* frame,
         IdentifiersFactory::FrameId(frame),
         multiple ? protocol::Page::FileChooserOpened::ModeEnum::SelectMultiple
                  : protocol::Page::FileChooserOpened::ModeEnum::SelectSingle,
-        element ? std::optional<int>(element->GetDomNodeId()) : std::nullopt);
+        element ? std::optional<int>(element->GetDomNodeId()) : std::nullopt,
+        std::nullopt, std::nullopt);
   }
 }
 
@@ -2008,7 +2013,15 @@ protocol::Response InspectorPageAgent::waitForDebugger() {
 
 protocol::Response InspectorPageAgent::setInterceptFileChooserDialog(
     bool enabled,
-    std::optional<bool> cancel) {
+    std::optional<bool> cancel,
+    std::optional<String> mode) {
+  if (enabled && mode.has_value()) {
+    suppress_file_chooser_.Set(false);
+    cancel_file_chooser_.Set(false);
+    handle_file_chooser_in_browser_.Set(true);
+    return protocol::Response::Success();
+  }
+  handle_file_chooser_in_browser_.Set(false);
   suppress_file_chooser_.Set(enabled);
   // Cancel file chooser only if interception is enabled.
   cancel_file_chooser_.Set(enabled && cancel.value_or(false));
