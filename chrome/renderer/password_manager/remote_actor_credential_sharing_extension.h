@@ -18,6 +18,10 @@ namespace content {
 class RenderFrame;
 }  // namespace content
 
+namespace gin {
+class Arguments;
+}  // namespace gin
+
 // Exposes the `chrome.requestAgentAuthentication` JavaScript API to
 // authorized main frame origins.
 class RemoteActorCredentialSharingExtension
@@ -49,10 +53,7 @@ class RemoteActorCredentialSharingExtension
   void Install(v8::Local<v8::Context> context);
 
   // Handles the Javascript call to requestAgentAuthentication.
-  void RequestAgentAuthentication(const std::string& gaia_id,
-                                  const std::string& domain,
-                                  const std::string& task_id,
-                                  v8::Local<v8::Function> callback_function);
+  void RequestAgentAuthentication(gin::Arguments* args);
 
   // Runs the Javascript callback on completion.
   void RunCompletionCallback(std::unique_ptr<v8::Global<v8::Function>> callback,
