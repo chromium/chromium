@@ -9,6 +9,7 @@
 #include <cstddef>
 #include <utility>
 
+#include "base/check_op.h"
 #include "base/compiler_specific.h"
 #include "base/containers/span.h"
 #include "base/functional/bind.h"
@@ -946,11 +947,21 @@ std::unique_ptr<NintendoController> NintendoController::Create(
     int source_id,
     mojom::HidDeviceInfoPtr device_info,
     mojom::HidManager* hid_manager) {
+  // Minimum `max_output_report_size` accepted for Nintendo Switch devices.
+  // `ReadSpi()` caps its requested length using
+  // `output_report_size_bytes_ - kSpiDataOffset`, so any device reporting fewer
+  // than `kSpiDataOffset + kSpiImuCalibrationSize` (44) bytes cannot complete
+  // initialization. Real Switch controllers advertise 48 bytes over Bluetooth
+  // and 63 bytes over USB.
+  static constexpr size_t kMinOutputReportSizeBytes =
+      kSpiDataOffset + kSpiImuCalibrationSize;
+
   // Ignore if BusTypeFromDeviceInfo could not determine the bus type.
   GamepadBusType bus_type = device_info
                                 ? BusTypeFromDeviceInfo(device_info.get())
                                 : GAMEPAD_BUS_UNKNOWN;
-  if (bus_type == GAMEPAD_BUS_UNKNOWN) {
+  if (bus_type == GAMEPAD_BUS_UNKNOWN ||
+      device_info->max_output_report_size < kMinOutputReportSizeBytes) {
     return nullptr;
   }
 
@@ -1678,6 +1689,7 @@ void NintendoController::MakeInitSequenceRequests(InitializationState state) {
 
 void NintendoController::SubCommand(uint8_t sub_command,
                                     const std::vector<uint8_t>& bytes) {
+  CHECK_GE(output_report_size_bytes_, kSubCommandDataOffset);
   std::vector<uint8_t> report_bytes(output_report_size_bytes_ - 1);
   // Serial subcommands also carry vibration data. Configure the vibration
   // portion of the report for a neutral vibration effect (zero amplitude).
@@ -1692,8 +1704,9 @@ void NintendoController::SubCommand(uint8_t sub_command,
   report_bytes[7] = 0x40;
   report_bytes[8] = 0x40;
   report_bytes[9] = sub_command;
-  DCHECK_LT(bytes.size() + kSubCommandDataOffset, output_report_size_bytes_);
-  std::ranges::copy(bytes, &report_bytes[kSubCommandDataOffset - 1]);
+  base::span(report_bytes)
+      .subspan(kSubCommandDataOffset - 1)
+      .copy_prefix_from(bytes);
   WriteOutputReport(kReportIdOutput01, report_bytes, true);
 }
 
