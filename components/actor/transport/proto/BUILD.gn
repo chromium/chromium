@@ -35,3 +35,9 @@ if (enable_stream_transport_payload_decoding) {
     omit_equality = true
   }
 }
+
+proto_library("credential_selection_picker_proto") {
+  sources = [ "credential_selection_picker.proto" ]
+  deps = [ "//third_party/protobuf:timestamp_proto" ]
+  proto_in_dir = "//"
+}
