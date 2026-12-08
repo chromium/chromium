@@ -2,7 +2,7 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#include "chrome/browser/glic/host/glic_no_webview_contents_manager.h"
+#include "chrome/browser/glic/host/glic_web_contents_manager_impl.h"
 
 #include <algorithm>
 #include <atomic>
@@ -120,12 +120,11 @@ std::unique_ptr<net::test_server::HttpResponse> SorryPageRequestHandler(
   result->set_content("<html><body>Sorry CAPTCHA</body></html>");
   return result;
 }
-GlicNoWebviewContentsManager* GetNoWebviewContentsManager(
-    GlicInstanceImpl* instance) {
+GlicWebContentsManagerImpl* GetContentsManager(GlicInstanceImpl* instance) {
   if (!instance) {
     return nullptr;
   }
-  return static_cast<GlicNoWebviewContentsManager*>(
+  return static_cast<GlicWebContentsManagerImpl*>(
       instance->host().contents_manager());
 }
 
@@ -224,9 +223,9 @@ class TestHostObserver : public Host::Observer {
 };
 }  // namespace
 
-class GlicNoWebviewContentsManagerBrowserTest : public GlicBrowserTest {
+class GlicWebContentsManagerImplBrowserTest : public GlicBrowserTest {
  public:
-  GlicNoWebviewContentsManagerBrowserTest() {
+  GlicWebContentsManagerImplBrowserTest() {
     // Must be configured before `GlicBrowserTest::SetUpCommandLine()` binds the
     // HTTPS test server.
     embedded_https_test_server().SetCertHostnames(
@@ -314,7 +313,7 @@ class GlicNoWebviewContentsManagerBrowserTest : public GlicBrowserTest {
 // scripts so the guest does not bootstrap into a client and trigger premature
 // overlay deletion while the test interacts with the overlay.
 class GlicNoWebviewOverlayBrowserTest
-    : public GlicNoWebviewContentsManagerBrowserTest {
+    : public GlicWebContentsManagerImplBrowserTest {
  public:
   GlicNoWebviewOverlayBrowserTest() {
     // Disable kGlicSsr so the static page's onload does not dismiss the
@@ -358,11 +357,10 @@ class WithNativePlaceholderParam : public Base,
 
  protected:
   // The display state of a visible panel while the guest is loading.
-  static GlicNoWebviewContentsManager::DisplayState LoadingDisplayState() {
+  static GlicWebContentsManagerImpl::DisplayState LoadingDisplayState() {
     return GetParam()
-               ? GlicNoWebviewContentsManager::DisplayState::
-                     kShowingNativeLoading
-               : GlicNoWebviewContentsManager::DisplayState::kShowingOverlay;
+               ? GlicWebContentsManagerImpl::DisplayState::kShowingNativeLoading
+               : GlicWebContentsManagerImpl::DisplayState::kShowingOverlay;
   }
 
  private:
@@ -376,10 +374,10 @@ std::string NativePlaceholderParamName(
 }
 }  // namespace
 
-using GlicNoWebviewContentsManagerParamBrowserTest =
-    WithNativePlaceholderParam<GlicNoWebviewContentsManagerBrowserTest>;
+using GlicWebContentsManagerImplParamBrowserTest =
+    WithNativePlaceholderParam<GlicWebContentsManagerImplBrowserTest>;
 INSTANTIATE_TEST_SUITE_P(,
-                         GlicNoWebviewContentsManagerParamBrowserTest,
+                         GlicWebContentsManagerImplParamBrowserTest,
                          testing::Bool(),
                          &NativePlaceholderParamName);
 
@@ -390,10 +388,10 @@ INSTANTIATE_TEST_SUITE_P(,
                          testing::Bool(),
                          &NativePlaceholderParamName);
 
-IN_PROC_BROWSER_TEST_F(GlicNoWebviewContentsManagerBrowserTest,
+IN_PROC_BROWSER_TEST_F(GlicWebContentsManagerImplBrowserTest,
                        IneligibleAccountHelpOpensTab) {
-  GlicNoWebviewContentsManager manager(GetProfile(), &service()->enabling(),
-                                       /*initially_hidden=*/false);
+  GlicWebContentsManagerImpl manager(GetProfile(), &service()->enabling(),
+                                     /*initially_hidden=*/false);
   GlicTestTabAddedWaiter waiter(GetProfile());
   manager.GetOverlayPageHandlerForTesting()->OnIneligibleAccountHelpClicked();
 
@@ -403,10 +401,10 @@ IN_PROC_BROWSER_TEST_F(GlicNoWebviewContentsManagerBrowserTest,
             GURL(features::kGlicIneligibleAccountHelpUrl.Get()));
 }
 
-IN_PROC_BROWSER_TEST_F(GlicNoWebviewContentsManagerBrowserTest,
+IN_PROC_BROWSER_TEST_F(GlicWebContentsManagerImplBrowserTest,
                        LocationMismatchHelpOpensTab) {
-  GlicNoWebviewContentsManager manager(GetProfile(), &service()->enabling(),
-                                       /*initially_hidden=*/false);
+  GlicWebContentsManagerImpl manager(GetProfile(), &service()->enabling(),
+                                     /*initially_hidden=*/false);
   GlicTestTabAddedWaiter waiter(GetProfile());
   manager.GetOverlayPageHandlerForTesting()->OnLocationMismatchHelpClicked();
 
@@ -416,10 +414,10 @@ IN_PROC_BROWSER_TEST_F(GlicNoWebviewContentsManagerBrowserTest,
             GURL(features::kGlicLocationMismatchHelpUrl.Get()));
 }
 
-IN_PROC_BROWSER_TEST_F(GlicNoWebviewContentsManagerBrowserTest,
+IN_PROC_BROWSER_TEST_F(GlicWebContentsManagerImplBrowserTest,
                        DisabledByAdminLinkOpensTabAndRecordsMetric) {
-  GlicNoWebviewContentsManager manager(GetProfile(), &service()->enabling(),
-                                       /*initially_hidden=*/false);
+  GlicWebContentsManagerImpl manager(GetProfile(), &service()->enabling(),
+                                     /*initially_hidden=*/false);
   base::UserActionTester user_action_tester;
   GlicTestTabAddedWaiter waiter(GetProfile());
   manager.GetOverlayPageHandlerForTesting()->OnDisabledByAdminLinkClicked();
@@ -442,16 +440,16 @@ IN_PROC_BROWSER_TEST_F(GlicNoWebviewOverlayBrowserTest,
   recorder.Initialize();
 
   ASSERT_OK_AND_ASSIGN(GlicInstanceImpl * instance, OpenGlicForActiveTab());
-  auto* manager = GetNoWebviewContentsManager(instance);
+  auto* manager = GetContentsManager(instance);
   ASSERT_TRUE(manager);
   ASSERT_THAT(GetRecordedClientLoadErrors(recorder), testing::IsEmpty());
 
   // An error occurring while warming (before AttachToHost) is stashed and
   // logged once attached.
   {
-    GlicNoWebviewContentsManager warming_manager(GetProfile(),
-                                                 &service()->enabling(),
-                                                 /*initially_hidden=*/true);
+    GlicWebContentsManagerImpl warming_manager(GetProfile(),
+                                               &service()->enabling(),
+                                               /*initially_hidden=*/true);
     warming_manager.OnGuestNavigated(GURL("https://example.com/"),
                                      /*is_api_allowed=*/true,
                                      mojom::GuestPageType::kLoadError);
@@ -523,7 +521,7 @@ IN_PROC_BROWSER_TEST_F(GlicNoWebviewOverlayBrowserTest,
   recorder.Initialize();
 
   ASSERT_OK_AND_ASSIGN(GlicInstanceImpl * instance, OpenGlicForActiveTab());
-  auto* manager = GetNoWebviewContentsManager(instance);
+  auto* manager = GetContentsManager(instance);
   ASSERT_TRUE(manager);
   ASSERT_TRUE(content::WaitForLoadStop(manager->guest_contents()));
 
@@ -674,7 +672,7 @@ IN_PROC_BROWSER_TEST_F(GlicNoWebviewOverlayBrowserTest,
   recorder.Initialize();
 
   ASSERT_OK_AND_ASSIGN(GlicInstanceImpl * instance, OpenGlicForActiveTab());
-  auto* manager = GetNoWebviewContentsManager(instance);
+  auto* manager = GetContentsManager(instance);
   ASSERT_TRUE(manager);
   ASSERT_TRUE(content::WaitForLoadStop(manager->guest_contents()));
 
@@ -794,9 +792,9 @@ IN_PROC_BROWSER_TEST_F(GlicNoWebviewOverlayBrowserTest,
   InvalidateAccount(GetProfile());
   ASSERT_EQ(GlicEnabling::GetProfileReadyState(GetProfile()),
             mojom::ProfileReadyState::kSignInRequired);
-  GlicNoWebviewContentsManager warming_manager(GetProfile(),
-                                               &service()->enabling(),
-                                               /*initially_hidden=*/true);
+  GlicWebContentsManagerImpl warming_manager(GetProfile(),
+                                             &service()->enabling(),
+                                             /*initially_hidden=*/true);
   ASSERT_EQ(warming_manager.error_type(), mojom::ErrorPanelType::kSignIn);
 
   ReauthAccount(GetProfile());
@@ -809,27 +807,27 @@ IN_PROC_BROWSER_TEST_F(GlicNoWebviewOverlayBrowserTest,
   EXPECT_EQ(observer.error_count(), 0);
 }
 
-IN_PROC_BROWSER_TEST_F(GlicNoWebviewContentsManagerBrowserTest,
+IN_PROC_BROWSER_TEST_F(GlicWebContentsManagerImplBrowserTest,
                        OverlayNotCreatedOnWarming) {
-  GlicNoWebviewContentsManager manager(GetProfile(), &service()->enabling(),
-                                       /*initially_hidden=*/true);
+  GlicWebContentsManagerImpl manager(GetProfile(), &service()->enabling(),
+                                     /*initially_hidden=*/true);
   EXPECT_NE(manager.guest_contents(), nullptr);
   EXPECT_EQ(manager.overlay_contents(), nullptr);
 }
 
-IN_PROC_BROWSER_TEST_F(GlicNoWebviewContentsManagerBrowserTest,
+IN_PROC_BROWSER_TEST_F(GlicWebContentsManagerImplBrowserTest,
                        OverlayNotCreatedOnErrorDuringWarming) {
-  GlicNoWebviewContentsManager manager(GetProfile(), &service()->enabling(),
-                                       /*initially_hidden=*/true);
+  GlicWebContentsManagerImpl manager(GetProfile(), &service()->enabling(),
+                                     /*initially_hidden=*/true);
   EXPECT_EQ(manager.state(),
-            GlicNoWebviewContentsManager::DisplayState::kWarming);
+            GlicWebContentsManagerImpl::DisplayState::kWarming);
   EXPECT_FALSE(manager.ShouldReloadOnShow());
   manager.SetErrorState(mojom::ErrorPanelType::kError,
                         ClientLoadErrorReason::kClientError);
   EXPECT_TRUE(manager.ShouldReloadOnShow());
   EXPECT_EQ(manager.overlay_contents(), nullptr);
   EXPECT_EQ(manager.state(),
-            GlicNoWebviewContentsManager::DisplayState::kWarming);
+            GlicWebContentsManagerImpl::DisplayState::kWarming);
 
   // Deterministic error panels (like sign-in) should not trigger a reload.
   manager.SetErrorState(mojom::ErrorPanelType::kSignIn,
@@ -839,17 +837,17 @@ IN_PROC_BROWSER_TEST_F(GlicNoWebviewContentsManagerBrowserTest,
   // Becoming visible transitions to kShowingOverlay and creates overlay.
   manager.SetVisibility(content::Visibility::VISIBLE);
   EXPECT_EQ(manager.state(),
-            GlicNoWebviewContentsManager::DisplayState::kShowingOverlay);
+            GlicWebContentsManagerImpl::DisplayState::kShowingOverlay);
   EXPECT_NE(manager.overlay_contents(), nullptr);
   EXPECT_EQ(manager.active_web_contents(), manager.overlay_contents());
 }
 
 IN_PROC_BROWSER_TEST_F(GlicNoWebviewWebUiLoaderOverlayBrowserTest,
                        OverlayCreatedOnlyWhenShown) {
-  GlicNoWebviewContentsManager manager(GetProfile(), &service()->enabling(),
-                                       /*initially_hidden=*/true);
+  GlicWebContentsManagerImpl manager(GetProfile(), &service()->enabling(),
+                                     /*initially_hidden=*/true);
   EXPECT_EQ(manager.state(),
-            GlicNoWebviewContentsManager::DisplayState::kWarming);
+            GlicWebContentsManagerImpl::DisplayState::kWarming);
   EXPECT_EQ(manager.overlay_contents(), nullptr);
   EXPECT_EQ(manager.active_web_contents(), nullptr);
 
@@ -861,14 +859,14 @@ IN_PROC_BROWSER_TEST_F(GlicNoWebviewWebUiLoaderOverlayBrowserTest,
   // Visible visibility creates the overlay and transitions to kShowingOverlay.
   manager.SetVisibility(content::Visibility::VISIBLE);
   EXPECT_EQ(manager.state(),
-            GlicNoWebviewContentsManager::DisplayState::kShowingOverlay);
+            GlicWebContentsManagerImpl::DisplayState::kShowingOverlay);
   EXPECT_NE(manager.overlay_contents(), nullptr);
   EXPECT_EQ(manager.active_web_contents(), manager.overlay_contents());
 
   // Transitioning back to hidden starts the 100ms deletion timer.
   manager.SetVisibility(content::Visibility::HIDDEN);
   EXPECT_EQ(manager.state(),
-            GlicNoWebviewContentsManager::DisplayState::kWarming);
+            GlicWebContentsManagerImpl::DisplayState::kWarming);
   EXPECT_EQ(manager.active_web_contents(), nullptr);
   EXPECT_TRUE(manager.overlay_deletion_timer_for_testing().IsRunning());
   EXPECT_NE(manager.overlay_contents(), nullptr);
@@ -881,15 +879,15 @@ IN_PROC_BROWSER_TEST_F(GlicNoWebviewWebUiLoaderOverlayBrowserTest,
   EXPECT_EQ(manager.active_web_contents(), manager.overlay_contents());
 }
 
-IN_PROC_BROWSER_TEST_F(GlicNoWebviewContentsManagerBrowserTest,
+IN_PROC_BROWSER_TEST_F(GlicWebContentsManagerImplBrowserTest,
                        GuestRespectsInitiallyHidden) {
-  GlicNoWebviewContentsManager hidden_manager(
+  GlicWebContentsManagerImpl hidden_manager(
       GetProfile(), &service()->enabling(), /*initially_hidden=*/true);
   ASSERT_TRUE(hidden_manager.guest_contents());
   EXPECT_EQ(hidden_manager.guest_contents()->GetVisibility(),
             content::Visibility::HIDDEN);
 
-  GlicNoWebviewContentsManager visible_manager(
+  GlicWebContentsManagerImpl visible_manager(
       GetProfile(), &service()->enabling(), /*initially_hidden=*/false);
   ASSERT_TRUE(visible_manager.guest_contents());
   EXPECT_EQ(visible_manager.guest_contents()->GetVisibility(),
@@ -906,12 +904,12 @@ IN_PROC_BROWSER_TEST_P(GlicNoWebviewOverlayParamBrowserTest,
   // visibility update.
   ASSERT_TRUE(base::test::RunUntil(
       [&]() { return !instance->host().instance().GetPanelSize().IsEmpty(); }));
-  GlicNoWebviewContentsManager manager(GetProfile(), &service()->enabling(),
-                                       /*initially_hidden=*/true);
+  GlicWebContentsManagerImpl manager(GetProfile(), &service()->enabling(),
+                                     /*initially_hidden=*/true);
   ASSERT_TRUE(content::WaitForLoadStop(manager.guest_contents()));
   manager.AttachToHost(&instance->host());
   ASSERT_EQ(manager.state(),
-            GlicNoWebviewContentsManager::DisplayState::kAttachedHidden);
+            GlicWebContentsManagerImpl::DisplayState::kAttachedHidden);
 
   manager.OnGuestNavigated(manager.guest_contents()->GetLastCommittedURL(),
                            /*is_api_allowed=*/true,
@@ -932,10 +930,10 @@ IN_PROC_BROWSER_TEST_P(GlicNoWebviewOverlayParamBrowserTest,
   }
 }
 
-IN_PROC_BROWSER_TEST_P(GlicNoWebviewContentsManagerParamBrowserTest,
+IN_PROC_BROWSER_TEST_P(GlicWebContentsManagerImplParamBrowserTest,
                        GuestErrorShowsGuestAndReloadsOnShow) {
-  GlicNoWebviewContentsManager manager(GetProfile(), &service()->enabling(),
-                                       /*initially_hidden=*/false);
+  GlicWebContentsManagerImpl manager(GetProfile(), &service()->enabling(),
+                                     /*initially_hidden=*/false);
   manager.SetVisibility(content::Visibility::VISIBLE);
   EXPECT_EQ(manager.state(), LoadingDisplayState());
 
@@ -946,27 +944,27 @@ IN_PROC_BROWSER_TEST_P(GlicNoWebviewContentsManagerParamBrowserTest,
 
   // Guest contents should be shown so user can view/solve the CAPTCHA.
   EXPECT_EQ(manager.state(),
-            GlicNoWebviewContentsManager::DisplayState::kShowingGuest);
+            GlicWebContentsManagerImpl::DisplayState::kShowingGuest);
   EXPECT_EQ(manager.active_web_contents(), manager.guest_contents());
   EXPECT_EQ(manager.guest_state().get(),
-            GlicNoWebviewContentsManager::GuestState::kGuestError);
+            GlicWebContentsManagerImpl::GuestState::kGuestError);
   EXPECT_FALSE(manager.loading_timer_for_testing().IsRunning());
   // Should reload on next show to recover from error state.
   EXPECT_TRUE(manager.ShouldReloadOnShow());
 }
 
-IN_PROC_BROWSER_TEST_F(GlicNoWebviewContentsManagerBrowserTest,
+IN_PROC_BROWSER_TEST_F(GlicWebContentsManagerImplBrowserTest,
                        GuestLoginShowsGuestAndRecoversOnRegularNavigation) {
   ASSERT_OK_AND_ASSIGN(GlicInstanceImpl * instance, OpenGlicForActiveTab());
   ASSERT_OK(WaitForGlicClient(instance));
   PreventDeletionOnClose(instance);
 
-  auto* manager = GetNoWebviewContentsManager(instance);
+  auto* manager = GetContentsManager(instance);
   ASSERT_TRUE(manager);
   EXPECT_EQ(manager->state(),
-            GlicNoWebviewContentsManager::DisplayState::kShowingGuest);
+            GlicWebContentsManagerImpl::DisplayState::kShowingGuest);
   EXPECT_EQ(manager->guest_state().get(),
-            GlicNoWebviewContentsManager::GuestState::kReady);
+            GlicWebContentsManagerImpl::GuestState::kReady);
 
   // Navigating the guest to a web login or proxy interstitial page swaps to
   // the guest WebContents in kLogin state instead of latching
@@ -977,10 +975,10 @@ IN_PROC_BROWSER_TEST_F(GlicNoWebviewContentsManagerBrowserTest,
 
   EXPECT_EQ(manager->error_type(), std::nullopt);
   EXPECT_EQ(manager->state(),
-            GlicNoWebviewContentsManager::DisplayState::kShowingGuest);
+            GlicWebContentsManagerImpl::DisplayState::kShowingGuest);
   EXPECT_EQ(manager->active_web_contents(), manager->guest_contents());
   EXPECT_EQ(manager->guest_state().get(),
-            GlicNoWebviewContentsManager::GuestState::kLogin);
+            GlicWebContentsManagerImpl::GuestState::kLogin);
   EXPECT_FALSE(manager->loading_timer_for_testing().IsRunning());
   // Switching tabs/windows during login should not destroy the login session.
   EXPECT_FALSE(manager->ShouldReloadOnShow());
@@ -993,10 +991,10 @@ IN_PROC_BROWSER_TEST_F(GlicNoWebviewContentsManagerBrowserTest,
 
   EXPECT_EQ(manager->error_type(), std::nullopt);
   EXPECT_EQ(manager->state(),
-            GlicNoWebviewContentsManager::DisplayState::kShowingGuest);
+            GlicWebContentsManagerImpl::DisplayState::kShowingGuest);
   EXPECT_EQ(manager->active_web_contents(), manager->guest_contents());
   EXPECT_EQ(manager->guest_state().get(),
-            GlicNoWebviewContentsManager::GuestState::kReady);
+            GlicWebContentsManagerImpl::GuestState::kReady);
   EXPECT_FALSE(manager->ShouldReloadOnShow());
 
   // Invalidate account credentials to transition GlicEnabling to
@@ -1008,7 +1006,7 @@ IN_PROC_BROWSER_TEST_F(GlicNoWebviewContentsManagerBrowserTest,
   ASSERT_TRUE(content::NavigateToURL(manager->guest_contents(), login_url));
   EXPECT_EQ(manager->error_type(), mojom::ErrorPanelType::kSignIn);
   EXPECT_EQ(manager->state(),
-            GlicNoWebviewContentsManager::DisplayState::kShowingOverlay);
+            GlicWebContentsManagerImpl::DisplayState::kShowingOverlay);
   EXPECT_FALSE(manager->ShouldReloadOnShow());
 
   // Re-authenticating clears the profile sign-in requirement, which reloads
@@ -1017,13 +1015,13 @@ IN_PROC_BROWSER_TEST_F(GlicNoWebviewContentsManagerBrowserTest,
   ASSERT_OK(WaitForGlicClient(instance));
   EXPECT_EQ(manager->error_type(), std::nullopt);
   EXPECT_EQ(manager->state(),
-            GlicNoWebviewContentsManager::DisplayState::kShowingGuest);
+            GlicWebContentsManagerImpl::DisplayState::kShowingGuest);
   EXPECT_EQ(manager->guest_state().get(),
-            GlicNoWebviewContentsManager::GuestState::kReady);
+            GlicWebContentsManagerImpl::GuestState::kReady);
   EXPECT_FALSE(manager->ShouldReloadOnShow());
 }
 
-IN_PROC_BROWSER_TEST_F(GlicNoWebviewContentsManagerBrowserTest,
+IN_PROC_BROWSER_TEST_F(GlicWebContentsManagerImplBrowserTest,
                        PanelOpenRetriesLoadingWhenInErrorState) {
   ASSERT_OK_AND_ASSIGN(GlicInstanceImpl * instance, OpenGlicForActiveTab());
   ASSERT_OK(WaitForGlicClient(instance));
@@ -1031,7 +1029,7 @@ IN_PROC_BROWSER_TEST_F(GlicNoWebviewContentsManagerBrowserTest,
   content::WebContents* initial_guest = instance->host().web_client_contents();
   ASSERT_TRUE(initial_guest);
 
-  auto* manager = GetNoWebviewContentsManager(instance);
+  auto* manager = GetContentsManager(instance);
   ASSERT_TRUE(manager);
   EXPECT_FALSE(manager->ShouldReloadOnShow());
 
@@ -1043,7 +1041,7 @@ IN_PROC_BROWSER_TEST_F(GlicNoWebviewContentsManagerBrowserTest,
   EXPECT_EQ(initial_guest, instance->host().web_client_contents());
 
   // Put the manager into a transient error state that requires reload on show.
-  manager = GetNoWebviewContentsManager(instance);
+  manager = GetContentsManager(instance);
   ASSERT_TRUE(manager);
   manager->SetErrorState(mojom::ErrorPanelType::kOffline,
                          ClientLoadErrorReason::kOffline);
@@ -1063,13 +1061,13 @@ IN_PROC_BROWSER_TEST_F(GlicNoWebviewContentsManagerBrowserTest,
   EXPECT_TRUE(new_guest);
   EXPECT_NE(initial_guest, new_guest);
 
-  auto* new_manager = GetNoWebviewContentsManager(instance);
+  auto* new_manager = GetContentsManager(instance);
   ASSERT_TRUE(new_manager);
   EXPECT_FALSE(new_manager->ShouldReloadOnShow());
 }
 
 IN_PROC_BROWSER_TEST_F(
-    GlicNoWebviewContentsManagerBrowserTest,
+    GlicWebContentsManagerImplBrowserTest,
     ReactivatingWindowAfterBackgroundRendererKillReloadsHost) {
   ASSERT_OK_AND_ASSIGN(GlicInstanceImpl * instance, OpenGlicForActiveTab());
   ASSERT_OK(WaitForGlicClient(instance));
@@ -1092,14 +1090,14 @@ IN_PROC_BROWSER_TEST_F(
     content::ScopedAllowRendererCrashes scoped_allow_renderer_crashes;
     content::CrashTab(initial_guest.get());
   }
-  auto* manager = GetNoWebviewContentsManager(instance);
+  auto* manager = GetContentsManager(instance);
   ASSERT_TRUE(manager);
   ASSERT_OK(
       RunUntilEqual([&]() { return instance->host().client_load_state(); },
                     ClientLoadState::kError));
   EXPECT_TRUE(manager->ShouldReloadOnShow());
   EXPECT_EQ(manager->state(),
-            GlicNoWebviewContentsManager::DisplayState::kShowingOverlay);
+            GlicWebContentsManagerImpl::DisplayState::kShowingOverlay);
 
   // Returning to the window/app must reload the host and restore the
   // conversation.
@@ -1112,16 +1110,16 @@ IN_PROC_BROWSER_TEST_F(
   EXPECT_TRUE(instance->host().web_client_contents());
   EXPECT_EQ(instance->conversation_id(), "test_conversation");
 
-  auto* new_manager = GetNoWebviewContentsManager(instance);
+  auto* new_manager = GetContentsManager(instance);
   ASSERT_TRUE(new_manager);
   EXPECT_FALSE(new_manager->ShouldReloadOnShow());
 }
 
-IN_PROC_BROWSER_TEST_F(GlicNoWebviewContentsManagerBrowserTest,
+IN_PROC_BROWSER_TEST_F(GlicWebContentsManagerImplBrowserTest,
                        ReactivatingWindowDoesNotReloadForNonTransientError) {
   ASSERT_OK_AND_ASSIGN(GlicInstanceImpl * instance, OpenGlicForActiveTab());
   ASSERT_OK(WaitForGlicClient(instance));
-  auto* manager = GetNoWebviewContentsManager(instance);
+  auto* manager = GetContentsManager(instance);
   ASSERT_TRUE(manager);
   content::WebContents* initial_guest = manager->guest_contents();
   ASSERT_TRUE(initial_guest);
@@ -1133,14 +1131,14 @@ IN_PROC_BROWSER_TEST_F(GlicNoWebviewContentsManagerBrowserTest,
   EXPECT_FALSE(manager->ShouldReloadOnShow());
 
   instance->OnEmbedderWindowActivationChanged(true);
-  EXPECT_EQ(GetNoWebviewContentsManager(instance), manager);
+  EXPECT_EQ(GetContentsManager(instance), manager);
   EXPECT_EQ(manager->guest_contents(), initial_guest);
   EXPECT_EQ(manager->error_type(), mojom::ErrorPanelType::kSignIn);
 }
 
 #if !BUILDFLAG(IS_ANDROID)
 IN_PROC_BROWSER_TEST_F(
-    GlicNoWebviewContentsManagerBrowserTest,
+    GlicWebContentsManagerImplBrowserTest,
     ReactivatingFloatingWindowAfterBackgroundRendererKillReloadsHost) {
   ASSERT_OK_AND_ASSIGN(GlicInstanceImpl * instance,
                        OpenGlicForActiveTabAndDetach());
@@ -1171,13 +1169,13 @@ IN_PROC_BROWSER_TEST_F(
 IN_PROC_BROWSER_TEST_P(GlicNoWebviewOverlayParamBrowserTest,
                        IneligibleAccountHelpClickOpensTab) {
   ASSERT_OK_AND_ASSIGN(GlicInstanceImpl * instance, OpenGlicForActiveTab());
-  auto* manager = GetNoWebviewContentsManager(instance);
+  auto* manager = GetContentsManager(instance);
   ASSERT_TRUE(manager);
 
   manager->SetErrorState(mojom::ErrorPanelType::kIneligibleAccount,
                          ClientLoadErrorReason::kIneligibleAccount);
   ASSERT_OK(WaitForDisplayState(
-      GlicNoWebviewContentsManager::DisplayState::kShowingOverlay, instance));
+      GlicWebContentsManagerImpl::DisplayState::kShowingOverlay, instance));
 
   GlicTestTabAddedWaiter waiter(GetProfile());
   ClickOverlayElement(manager->overlay_contents(),
@@ -1193,13 +1191,13 @@ IN_PROC_BROWSER_TEST_P(GlicNoWebviewOverlayParamBrowserTest,
 IN_PROC_BROWSER_TEST_P(GlicNoWebviewOverlayParamBrowserTest,
                        LocationMismatchHelpClickOpensTab) {
   ASSERT_OK_AND_ASSIGN(GlicInstanceImpl * instance, OpenGlicForActiveTab());
-  auto* manager = GetNoWebviewContentsManager(instance);
+  auto* manager = GetContentsManager(instance);
   ASSERT_TRUE(manager);
 
   manager->SetErrorState(mojom::ErrorPanelType::kLocationMismatch,
                          ClientLoadErrorReason::kLocationMismatch);
   ASSERT_OK(WaitForDisplayState(
-      GlicNoWebviewContentsManager::DisplayState::kShowingOverlay, instance));
+      GlicWebContentsManagerImpl::DisplayState::kShowingOverlay, instance));
 
   GlicTestTabAddedWaiter waiter(GetProfile());
   ClickOverlayElement(manager->overlay_contents(),
@@ -1215,13 +1213,13 @@ IN_PROC_BROWSER_TEST_P(GlicNoWebviewOverlayParamBrowserTest,
 IN_PROC_BROWSER_TEST_P(GlicNoWebviewOverlayParamBrowserTest,
                        DisabledByAdminLinkClickOpensTabAndRecordsMetric) {
   ASSERT_OK_AND_ASSIGN(GlicInstanceImpl * instance, OpenGlicForActiveTab());
-  auto* manager = GetNoWebviewContentsManager(instance);
+  auto* manager = GetContentsManager(instance);
   ASSERT_TRUE(manager);
 
   manager->SetErrorState(mojom::ErrorPanelType::kDisabledByAdminWithLink,
                          ClientLoadErrorReason::kDisabledByAdmin);
   ASSERT_OK(WaitForDisplayState(
-      GlicNoWebviewContentsManager::DisplayState::kShowingOverlay, instance));
+      GlicWebContentsManagerImpl::DisplayState::kShowingOverlay, instance));
 
   base::UserActionTester user_action_tester;
   GlicTestTabAddedWaiter waiter(GetProfile());
@@ -1241,7 +1239,7 @@ IN_PROC_BROWSER_TEST_P(GlicNoWebviewOverlayParamBrowserTest,
 IN_PROC_BROWSER_TEST_F(GlicNoWebviewWebUiLoaderOverlayBrowserTest,
                        CloseButtonClickClosesPanel) {
   ASSERT_OK_AND_ASSIGN(GlicInstanceImpl * instance, OpenGlicForActiveTab());
-  auto* manager = GetNoWebviewContentsManager(instance);
+  auto* manager = GetContentsManager(instance);
   ASSERT_TRUE(manager);
   ASSERT_TRUE(manager->overlay_contents());
 
@@ -1253,13 +1251,13 @@ IN_PROC_BROWSER_TEST_F(GlicNoWebviewWebUiLoaderOverlayBrowserTest,
 IN_PROC_BROWSER_TEST_P(GlicNoWebviewOverlayParamBrowserTest,
                        DisabledByAdminCloseButtonClickClosesPanel) {
   ASSERT_OK_AND_ASSIGN(GlicInstanceImpl * instance, OpenGlicForActiveTab());
-  auto* manager = GetNoWebviewContentsManager(instance);
+  auto* manager = GetContentsManager(instance);
   ASSERT_TRUE(manager);
 
   manager->SetErrorState(mojom::ErrorPanelType::kDisabledByAdmin,
                          ClientLoadErrorReason::kDisabledByAdmin);
   ASSERT_OK(WaitForDisplayState(
-      GlicNoWebviewContentsManager::DisplayState::kShowingOverlay, instance));
+      GlicWebContentsManagerImpl::DisplayState::kShowingOverlay, instance));
 
   ClickOverlayElement(manager->overlay_contents(),
                       "#disabledByAdminCloseButton");
@@ -1269,7 +1267,7 @@ IN_PROC_BROWSER_TEST_P(GlicNoWebviewOverlayParamBrowserTest,
 IN_PROC_BROWSER_TEST_P(GlicNoWebviewOverlayParamBrowserTest,
                        RetryButtonClickTriggersReload) {
   ASSERT_OK_AND_ASSIGN(GlicInstanceImpl * instance, OpenGlicForActiveTab());
-  auto* manager = GetNoWebviewContentsManager(instance);
+  auto* manager = GetContentsManager(instance);
   ASSERT_TRUE(manager);
   ASSERT_TRUE(content::WaitForLoadStop(manager->guest_contents()));
 
@@ -1277,7 +1275,7 @@ IN_PROC_BROWSER_TEST_P(GlicNoWebviewOverlayParamBrowserTest,
                          ClientLoadErrorReason::kOffline);
   ASSERT_OK(WaitForErrorPanelType(mojom::ErrorPanelType::kOffline));
   ASSERT_OK(WaitForDisplayState(
-      GlicNoWebviewContentsManager::DisplayState::kShowingOverlay, instance));
+      GlicWebContentsManagerImpl::DisplayState::kShowingOverlay, instance));
 
   ClickOverlayElement(manager->overlay_contents(), "#retry");
   ASSERT_OK(WaitForErrorPanelType(std::nullopt));
@@ -1287,7 +1285,7 @@ IN_PROC_BROWSER_TEST_P(GlicNoWebviewOverlayParamBrowserTest,
                        ShowErrorButtonClickSwapsToGuest) {
   GetProfile()->GetPrefs()->SetBoolean(prefs::kGlicShowErrorAllowed, true);
   ASSERT_OK_AND_ASSIGN(GlicInstanceImpl * instance, OpenGlicForActiveTab());
-  auto* manager = GetNoWebviewContentsManager(instance);
+  auto* manager = GetContentsManager(instance);
   ASSERT_TRUE(manager);
   ASSERT_TRUE(content::WaitForLoadStop(manager->guest_contents()));
 
@@ -1295,7 +1293,7 @@ IN_PROC_BROWSER_TEST_P(GlicNoWebviewOverlayParamBrowserTest,
                          ClientLoadErrorReason::kClientError);
   ASSERT_OK(WaitForErrorPanelType(mojom::ErrorPanelType::kError));
   ASSERT_OK(WaitForDisplayState(
-      GlicNoWebviewContentsManager::DisplayState::kShowingOverlay, instance));
+      GlicWebContentsManagerImpl::DisplayState::kShowingOverlay, instance));
   ASSERT_TRUE(content::WaitForLoadStop(manager->overlay_contents()));
 
   base::test::TestFuture<content::WebContents*> web_contents_future;
@@ -1307,10 +1305,10 @@ IN_PROC_BROWSER_TEST_P(GlicNoWebviewOverlayParamBrowserTest,
 
   EXPECT_EQ(manager->error_type(), std::nullopt);
   EXPECT_EQ(manager->state(),
-            GlicNoWebviewContentsManager::DisplayState::kShowingGuest);
+            GlicWebContentsManagerImpl::DisplayState::kShowingGuest);
   EXPECT_EQ(manager->active_web_contents(), manager->guest_contents());
   EXPECT_EQ(manager->guest_state().get(),
-            GlicNoWebviewContentsManager::GuestState::kGuestError);
+            GlicWebContentsManagerImpl::GuestState::kGuestError);
   EXPECT_TRUE(manager->ShouldReloadOnShow());
 }
 
@@ -1318,7 +1316,7 @@ IN_PROC_BROWSER_TEST_P(GlicNoWebviewOverlayParamBrowserTest,
                        ShowErrorDisallowedWhenDisabledByAdmin) {
   GetProfile()->GetPrefs()->SetBoolean(prefs::kGlicShowErrorAllowed, true);
   ASSERT_OK_AND_ASSIGN(GlicInstanceImpl * instance, OpenGlicForActiveTab());
-  auto* manager = GetNoWebviewContentsManager(instance);
+  auto* manager = GetContentsManager(instance);
   ASSERT_TRUE(manager);
 
   SetDisabledByAdmin(GetProfile(), /*disabled=*/true);
@@ -1326,21 +1324,21 @@ IN_PROC_BROWSER_TEST_P(GlicNoWebviewOverlayParamBrowserTest,
             mojom::ProfileReadyState::kDisabledByAdmin);
   ASSERT_OK(WaitForErrorPanelType(mojom::ErrorPanelType::kDisabledByAdmin));
   ASSERT_OK(WaitForDisplayState(
-      GlicNoWebviewContentsManager::DisplayState::kShowingOverlay, instance));
+      GlicWebContentsManagerImpl::DisplayState::kShowingOverlay, instance));
 
   // Browser-side guard: OnShowErrorClicked must not dismiss non-kError panels
   // such as kDisabledByAdmin.
   manager->GetOverlayPageHandlerForTesting()->OnShowErrorClicked();
   EXPECT_EQ(manager->error_type(), mojom::ErrorPanelType::kDisabledByAdmin);
   EXPECT_EQ(manager->state(),
-            GlicNoWebviewContentsManager::DisplayState::kShowingOverlay);
+            GlicWebContentsManagerImpl::DisplayState::kShowingOverlay);
 }
 
 IN_PROC_BROWSER_TEST_P(GlicNoWebviewOverlayParamBrowserTest,
                        ShowErrorIgnoredWhenDisallowed) {
   GetProfile()->GetPrefs()->SetBoolean(prefs::kGlicShowErrorAllowed, false);
   ASSERT_OK_AND_ASSIGN(GlicInstanceImpl * instance, OpenGlicForActiveTab());
-  auto* manager = GetNoWebviewContentsManager(instance);
+  auto* manager = GetContentsManager(instance);
   ASSERT_TRUE(manager);
   // The guest's commit clears transient errors, so let it finish first.
   ASSERT_TRUE(content::WaitForLoadStop(manager->guest_contents()));
@@ -1349,13 +1347,13 @@ IN_PROC_BROWSER_TEST_P(GlicNoWebviewOverlayParamBrowserTest,
                          ClientLoadErrorReason::kClientError);
   ASSERT_OK(WaitForErrorPanelType(mojom::ErrorPanelType::kError));
   ASSERT_OK(WaitForDisplayState(
-      GlicNoWebviewContentsManager::DisplayState::kShowingOverlay, instance));
+      GlicWebContentsManagerImpl::DisplayState::kShowingOverlay, instance));
 
   // Browser-side guard: OnShowErrorClicked is a no-op when disallowed.
   manager->GetOverlayPageHandlerForTesting()->OnShowErrorClicked();
   EXPECT_EQ(manager->error_type(), mojom::ErrorPanelType::kError);
   EXPECT_EQ(manager->state(),
-            GlicNoWebviewContentsManager::DisplayState::kShowingOverlay);
+            GlicWebContentsManagerImpl::DisplayState::kShowingOverlay);
 }
 
 IN_PROC_BROWSER_TEST_F(GlicNoWebviewOverlayBrowserTest,
@@ -1366,7 +1364,7 @@ IN_PROC_BROWSER_TEST_F(GlicNoWebviewOverlayBrowserTest,
             mojom::ProfileReadyState::kSignInRequired);
 
   ASSERT_OK_AND_ASSIGN(GlicInstanceImpl * instance, OpenGlicForActiveTab());
-  auto* manager = GetNoWebviewContentsManager(instance);
+  auto* manager = GetContentsManager(instance);
   ASSERT_TRUE(manager);
   ASSERT_TRUE(manager->overlay_contents());
 
@@ -1406,7 +1404,7 @@ IN_PROC_BROWSER_TEST_P(
     GlicNoWebviewOverlayParamBrowserTest,
     DisabledByAdminShowsDisabledByAdminPanelAndRecoversOnEnable) {
   ASSERT_OK_AND_ASSIGN(GlicInstanceImpl * instance, OpenGlicForActiveTab());
-  auto* manager = GetNoWebviewContentsManager(instance);
+  auto* manager = GetContentsManager(instance);
   ASSERT_TRUE(manager);
 
   // Disable Glic policy while open.
@@ -1417,7 +1415,7 @@ IN_PROC_BROWSER_TEST_P(
   // Manager must display the kDisabledByAdmin error panel.
   ASSERT_OK(WaitForErrorPanelType(mojom::ErrorPanelType::kDisabledByAdmin));
   ASSERT_OK(WaitForDisplayState(
-      GlicNoWebviewContentsManager::DisplayState::kShowingOverlay, instance));
+      GlicWebContentsManagerImpl::DisplayState::kShowingOverlay, instance));
 
   // Re-enable Glic policy.
   SetDisabledByAdmin(GetProfile(), /*disabled=*/false);
@@ -1428,11 +1426,11 @@ IN_PROC_BROWSER_TEST_P(
   ASSERT_OK(WaitForErrorPanelType(std::nullopt));
 }
 
-IN_PROC_BROWSER_TEST_F(GlicNoWebviewContentsManagerBrowserTest,
+IN_PROC_BROWSER_TEST_F(GlicWebContentsManagerImplBrowserTest,
                        DetermineOverlayStateInputs) {
   using OverlayContentsManager =
-      GlicNoWebviewContentsManager::OverlayContentsManager;
-  using GuestState = GlicNoWebviewContentsManager::GuestState;
+      GlicWebContentsManagerImpl::OverlayContentsManager;
+  using GuestState = GlicWebContentsManagerImpl::GuestState;
   // Input 1: Active error state takes precedence over loading/guest readiness.
   auto error_state = OverlayContentsManager::DetermineOverlayState(
       mojom::ErrorPanelType::kSignIn, GuestState::kLoading,
@@ -1498,8 +1496,8 @@ IN_PROC_BROWSER_TEST_F(GlicNoWebviewOverlayBrowserTest,
                        LoadingStyleMatchesPanelState) {
   {
     // Unattached manager defaults to kSidePanel loading style.
-    GlicNoWebviewContentsManager manager(GetProfile(), &service()->enabling(),
-                                         /*initially_hidden=*/false);
+    GlicWebContentsManagerImpl manager(GetProfile(), &service()->enabling(),
+                                       /*initially_hidden=*/false);
     auto overlay_state = manager.GetOverlayStateForTesting();
     ASSERT_TRUE(overlay_state && overlay_state->is_loading());
     EXPECT_EQ(overlay_state->get_loading(), mojom::LoadingStyle::kSidePanel);
@@ -1509,7 +1507,7 @@ IN_PROC_BROWSER_TEST_F(GlicNoWebviewOverlayBrowserTest,
 
   // Attached to an active side panel instance.
   ASSERT_OK_AND_ASSIGN(GlicInstanceImpl * instance, OpenGlicForActiveTab());
-  auto* attached_manager = GetNoWebviewContentsManager(instance);
+  auto* attached_manager = GetContentsManager(instance);
   ASSERT_TRUE(attached_manager);
   auto attached_overlay_state = attached_manager->GetOverlayStateForTesting();
   ASSERT_TRUE(attached_overlay_state && attached_overlay_state->is_loading());
@@ -1522,7 +1520,7 @@ IN_PROC_BROWSER_TEST_F(GlicNoWebviewOverlayBrowserTest,
   // Attached to an active detached instance.
   ASSERT_OK_AND_ASSIGN(GlicInstanceImpl * detached_instance,
                        OpenGlicForActiveTabAndDetach());
-  auto* detached_manager = GetNoWebviewContentsManager(detached_instance);
+  auto* detached_manager = GetContentsManager(detached_instance);
   ASSERT_TRUE(detached_manager);
   auto detached_overlay_state = detached_manager->GetOverlayStateForTesting();
   ASSERT_TRUE(detached_overlay_state && detached_overlay_state->is_loading());
@@ -1533,10 +1531,10 @@ IN_PROC_BROWSER_TEST_F(GlicNoWebviewOverlayBrowserTest,
 #endif
 }
 
-IN_PROC_BROWSER_TEST_P(GlicNoWebviewContentsManagerParamBrowserTest,
+IN_PROC_BROWSER_TEST_P(GlicWebContentsManagerImplParamBrowserTest,
                        TransientErrorClearedWhenGuestBecomesResponsive) {
-  GlicNoWebviewContentsManager manager(GetProfile(), &service()->enabling(),
-                                       /*initially_hidden=*/false);
+  GlicWebContentsManagerImpl manager(GetProfile(), &service()->enabling(),
+                                     /*initially_hidden=*/false);
   manager.SetVisibility(content::Visibility::VISIBLE);
   EXPECT_EQ(manager.state(), LoadingDisplayState());
 
@@ -1545,23 +1543,23 @@ IN_PROC_BROWSER_TEST_P(GlicNoWebviewContentsManagerParamBrowserTest,
                         ClientLoadErrorReason::kGuestLoadFailed);
   EXPECT_EQ(manager.error_type(), mojom::ErrorPanelType::kError);
   EXPECT_EQ(manager.state(),
-            GlicNoWebviewContentsManager::DisplayState::kShowingOverlay);
+            GlicWebContentsManagerImpl::DisplayState::kShowingOverlay);
 
   // When guest becomes responsive, stale transient error must be cleared and
   // the container swaps to the guest.
   manager.OnWebClientStateChanged(mojom::WebClientState::kResponsive);
   EXPECT_EQ(manager.error_type(), std::nullopt);
   EXPECT_EQ(manager.guest_state().get(),
-            GlicNoWebviewContentsManager::GuestState::kReady);
+            GlicWebContentsManagerImpl::GuestState::kReady);
   EXPECT_EQ(manager.state(),
-            GlicNoWebviewContentsManager::DisplayState::kShowingGuest);
+            GlicWebContentsManagerImpl::DisplayState::kShowingGuest);
   EXPECT_EQ(manager.active_web_contents(), manager.guest_contents());
 }
 
-IN_PROC_BROWSER_TEST_F(GlicNoWebviewContentsManagerBrowserTest,
+IN_PROC_BROWSER_TEST_F(GlicWebContentsManagerImplBrowserTest,
                        PolicyErrorNotClearedWhenGuestBecomesResponsive) {
-  GlicNoWebviewContentsManager manager(GetProfile(), &service()->enabling(),
-                                       /*initially_hidden=*/false);
+  GlicWebContentsManagerImpl manager(GetProfile(), &service()->enabling(),
+                                     /*initially_hidden=*/false);
   manager.SetVisibility(content::Visibility::VISIBLE);
 
   // Set a policy error (e.g. sign-in required).
@@ -1573,14 +1571,14 @@ IN_PROC_BROWSER_TEST_F(GlicNoWebviewContentsManagerBrowserTest,
   manager.OnWebClientStateChanged(mojom::WebClientState::kResponsive);
   EXPECT_EQ(manager.error_type(), mojom::ErrorPanelType::kSignIn);
   EXPECT_EQ(manager.state(),
-            GlicNoWebviewContentsManager::DisplayState::kShowingOverlay);
+            GlicWebContentsManagerImpl::DisplayState::kShowingOverlay);
   EXPECT_EQ(manager.active_web_contents(), manager.overlay_contents());
 }
 
-IN_PROC_BROWSER_TEST_F(GlicNoWebviewContentsManagerBrowserTest,
+IN_PROC_BROWSER_TEST_F(GlicWebContentsManagerImplBrowserTest,
                        TransientErrorClearedOnGuestNavigation) {
-  GlicNoWebviewContentsManager manager(GetProfile(), &service()->enabling(),
-                                       /*initially_hidden=*/false);
+  GlicWebContentsManagerImpl manager(GetProfile(), &service()->enabling(),
+                                     /*initially_hidden=*/false);
   manager.SetVisibility(content::Visibility::VISIBLE);
 
   manager.SetErrorState(mojom::ErrorPanelType::kOffline,
@@ -1595,10 +1593,10 @@ IN_PROC_BROWSER_TEST_F(GlicNoWebviewContentsManagerBrowserTest,
   ASSERT_TRUE(overlay_state && overlay_state->is_loading());
 }
 
-IN_PROC_BROWSER_TEST_F(GlicNoWebviewContentsManagerBrowserTest,
+IN_PROC_BROWSER_TEST_F(GlicWebContentsManagerImplBrowserTest,
                        TransientErrorClearedOnGuestErrorPage) {
-  GlicNoWebviewContentsManager manager(GetProfile(), &service()->enabling(),
-                                       /*initially_hidden=*/false);
+  GlicWebContentsManagerImpl manager(GetProfile(), &service()->enabling(),
+                                     /*initially_hidden=*/false);
   manager.SetVisibility(content::Visibility::VISIBLE);
 
   manager.SetErrorState(mojom::ErrorPanelType::kError,
@@ -1612,14 +1610,14 @@ IN_PROC_BROWSER_TEST_F(GlicNoWebviewContentsManagerBrowserTest,
       embedded_https_test_server().GetURL("/sorry/index")));
   EXPECT_EQ(manager.error_type(), std::nullopt);
   EXPECT_EQ(manager.state(),
-            GlicNoWebviewContentsManager::DisplayState::kShowingGuest);
+            GlicWebContentsManagerImpl::DisplayState::kShowingGuest);
   EXPECT_EQ(manager.active_web_contents(), manager.guest_contents());
 }
 
 IN_PROC_BROWSER_TEST_P(GlicNoWebviewOverlayParamBrowserTest,
                        LoadingTimesOutWhenGuestDoesNotConnect) {
-  GlicNoWebviewContentsManager manager(GetProfile(), &service()->enabling(),
-                                       /*initially_hidden=*/false);
+  GlicWebContentsManagerImpl manager(GetProfile(), &service()->enabling(),
+                                     /*initially_hidden=*/false);
   manager.SetVisibility(content::Visibility::VISIBLE);
   EXPECT_EQ(manager.state(), LoadingDisplayState());
   EXPECT_TRUE(manager.loading_timer_for_testing().IsRunning());
@@ -1629,7 +1627,7 @@ IN_PROC_BROWSER_TEST_P(GlicNoWebviewOverlayParamBrowserTest,
 
   EXPECT_EQ(manager.error_type(), mojom::ErrorPanelType::kError);
   EXPECT_EQ(manager.state(),
-            GlicNoWebviewContentsManager::DisplayState::kShowingOverlay);
+            GlicWebContentsManagerImpl::DisplayState::kShowingOverlay);
   auto overlay_state = manager.GetOverlayStateForTesting();
   ASSERT_TRUE(overlay_state && overlay_state->is_error());
   EXPECT_EQ(overlay_state->get_error(), mojom::ErrorPanelType::kError);
@@ -1637,10 +1635,10 @@ IN_PROC_BROWSER_TEST_P(GlicNoWebviewOverlayParamBrowserTest,
   EXPECT_TRUE(manager.ShouldReloadOnShow());
 }
 
-IN_PROC_BROWSER_TEST_F(GlicNoWebviewContentsManagerBrowserTest,
+IN_PROC_BROWSER_TEST_F(GlicWebContentsManagerImplBrowserTest,
                        HttpStatusErrorsTreatedAsLoadError) {
-  GlicNoWebviewContentsManager manager(GetProfile(), &service()->enabling(),
-                                       /*initially_hidden=*/false);
+  GlicWebContentsManagerImpl manager(GetProfile(), &service()->enabling(),
+                                     /*initially_hidden=*/false);
   manager.SetVisibility(content::Visibility::VISIBLE);
 
   // Navigate to a 404 URL. Should be treated as a load error immediately.
@@ -1666,9 +1664,9 @@ IN_PROC_BROWSER_TEST_F(GlicNoWebviewContentsManagerBrowserTest,
       embedded_https_test_server().GetURL("/sorry/index")));
   EXPECT_EQ(manager.error_type(), std::nullopt);
   EXPECT_EQ(manager.guest_state().get(),
-            GlicNoWebviewContentsManager::GuestState::kGuestError);
+            GlicWebContentsManagerImpl::GuestState::kGuestError);
   EXPECT_EQ(manager.state(),
-            GlicNoWebviewContentsManager::DisplayState::kShowingGuest);
+            GlicWebContentsManagerImpl::DisplayState::kShowingGuest);
 
   // A bodiless 429 on /sorry/ commits as an error page with nothing to solve,
   // so it is still a load error.
@@ -1677,7 +1675,7 @@ IN_PROC_BROWSER_TEST_F(GlicNoWebviewContentsManagerBrowserTest,
       embedded_https_test_server().GetURL("/sorry/empty")));
   EXPECT_EQ(manager.error_type(), mojom::ErrorPanelType::kError);
   EXPECT_EQ(manager.guest_state().get(),
-            GlicNoWebviewContentsManager::GuestState::kLoading);
+            GlicWebContentsManagerImpl::GuestState::kLoading);
 
   manager.ClearErrorState();
 
@@ -1688,7 +1686,7 @@ IN_PROC_BROWSER_TEST_F(GlicNoWebviewContentsManagerBrowserTest,
       embedded_https_test_server().GetURL("/sorry/forbidden")));
   EXPECT_EQ(manager.error_type(), mojom::ErrorPanelType::kError);
   EXPECT_EQ(manager.guest_state().get(),
-            GlicNoWebviewContentsManager::GuestState::kLoading);
+            GlicWebContentsManagerImpl::GuestState::kLoading);
 
   manager.ClearErrorState();
 
@@ -1700,24 +1698,24 @@ IN_PROC_BROWSER_TEST_F(GlicNoWebviewContentsManagerBrowserTest,
   EXPECT_EQ(manager.error_type(), std::nullopt);
 }
 
-IN_PROC_BROWSER_TEST_F(GlicNoWebviewContentsManagerBrowserTest,
+IN_PROC_BROWSER_TEST_F(GlicWebContentsManagerImplBrowserTest,
                        LoadingTimerCancelledWhenGuestBecomesReady) {
-  GlicNoWebviewContentsManager manager(GetProfile(), &service()->enabling(),
-                                       /*initially_hidden=*/false);
+  GlicWebContentsManagerImpl manager(GetProfile(), &service()->enabling(),
+                                     /*initially_hidden=*/false);
   manager.SetVisibility(content::Visibility::VISIBLE);
   EXPECT_TRUE(manager.loading_timer_for_testing().IsRunning());
 
   // Wait for guest client to connect and dismiss loading timer.
   ASSERT_OK(
       RunUntilEqual([&]() { return manager.state(); },
-                    GlicNoWebviewContentsManager::DisplayState::kShowingGuest));
+                    GlicWebContentsManagerImpl::DisplayState::kShowingGuest));
   EXPECT_FALSE(manager.loading_timer_for_testing().IsRunning());
 }
 
 IN_PROC_BROWSER_TEST_F(GlicNoWebviewOverlayBrowserTest,
                        LoadingTimerContinuesWhenPanelHidden) {
-  GlicNoWebviewContentsManager manager(GetProfile(), &service()->enabling(),
-                                       /*initially_hidden=*/false);
+  GlicWebContentsManagerImpl manager(GetProfile(), &service()->enabling(),
+                                     /*initially_hidden=*/false);
   manager.SetVisibility(content::Visibility::VISIBLE);
   EXPECT_TRUE(manager.loading_timer_for_testing().IsRunning());
 
@@ -1735,7 +1733,7 @@ IN_PROC_BROWSER_TEST_F(GlicNoWebviewOverlayBrowserTest,
 IN_PROC_BROWSER_TEST_P(GlicNoWebviewOverlayParamBrowserTest,
                        LoadingTimeoutShowsErrorPanelAndNotifiesHost) {
   ASSERT_OK_AND_ASSIGN(GlicInstanceImpl * instance, OpenGlicForActiveTab());
-  auto* manager = GetNoWebviewContentsManager(instance);
+  auto* manager = GetContentsManager(instance);
   ASSERT_TRUE(manager);
   // The guest's commit clears transient errors, so let it finish first.
   ASSERT_TRUE(content::WaitForLoadStop(manager->guest_contents()));
@@ -1752,13 +1750,13 @@ IN_PROC_BROWSER_TEST_P(GlicNoWebviewOverlayParamBrowserTest,
   EXPECT_EQ(manager->error_type(), mojom::ErrorPanelType::kError);
   ASSERT_OK(WaitForErrorPanelType(mojom::ErrorPanelType::kError));
   ASSERT_OK(WaitForDisplayState(
-      GlicNoWebviewContentsManager::DisplayState::kShowingOverlay, instance));
+      GlicWebContentsManagerImpl::DisplayState::kShowingOverlay, instance));
 }
 
 IN_PROC_BROWSER_TEST_P(GlicNoWebviewOverlayParamBrowserTest,
                        ProxyAuthPathShowsGuestDirectly) {
   ASSERT_OK_AND_ASSIGN(GlicInstanceImpl * instance, OpenGlicForActiveTab());
-  auto* manager = GetNoWebviewContentsManager(instance);
+  auto* manager = GetContentsManager(instance);
   ASSERT_TRUE(manager);
   ASSERT_TRUE(content::WaitForLoadStop(manager->guest_contents()));
 
@@ -1772,20 +1770,20 @@ IN_PROC_BROWSER_TEST_P(GlicNoWebviewOverlayParamBrowserTest,
 
   EXPECT_EQ(manager->error_type(), std::nullopt);
   EXPECT_EQ(manager->state(),
-            GlicNoWebviewContentsManager::DisplayState::kShowingGuest);
+            GlicWebContentsManagerImpl::DisplayState::kShowingGuest);
   EXPECT_EQ(manager->active_web_contents(), manager->guest_contents());
   EXPECT_EQ(manager->guest_state().get(),
-            GlicNoWebviewContentsManager::GuestState::kLogin);
+            GlicWebContentsManagerImpl::GuestState::kLogin);
   EXPECT_FALSE(manager->loading_timer_for_testing().IsRunning());
   EXPECT_FALSE(manager->ShouldReloadOnShow());
 }
 
 IN_PROC_BROWSER_TEST_F(GlicNoWebviewOverlayBrowserTest,
                        WarmingContentsTimesOutAndReloadsOnShow) {
-  GlicNoWebviewContentsManager manager(GetProfile(), &service()->enabling(),
-                                       /*initially_hidden=*/true);
+  GlicWebContentsManagerImpl manager(GetProfile(), &service()->enabling(),
+                                     /*initially_hidden=*/true);
   EXPECT_EQ(manager.state(),
-            GlicNoWebviewContentsManager::DisplayState::kWarming);
+            GlicWebContentsManagerImpl::DisplayState::kWarming);
   EXPECT_TRUE(manager.loading_timer_for_testing().IsRunning());
   EXPECT_FALSE(manager.ShouldReloadOnShow());
 
@@ -1804,7 +1802,7 @@ IN_PROC_BROWSER_TEST_F(GlicNoWebviewOverlayBrowserTest,
   ASSERT_TRUE(warming_pool.MaybeStartWarming(GlicWarmingTrigger::kStartup));
   ASSERT_TRUE(warming_pool.HasWarmedContainerForTesting());
 
-  auto* manager = static_cast<GlicNoWebviewContentsManager*>(
+  auto* manager = static_cast<GlicWebContentsManagerImpl*>(
       warming_pool.GetWarmedContainerForTesting());
   ASSERT_TRUE(manager);
   EXPECT_TRUE(manager->loading_timer_for_testing().IsRunning());
@@ -1835,7 +1833,7 @@ IN_PROC_BROWSER_TEST_F(GlicNoWebviewOverlayBrowserTest,
       GlicWebContentsWarmingPool::WarmingPoolStatus::kLoadError, 1);
 }
 
-IN_PROC_BROWSER_TEST_F(GlicNoWebviewContentsManagerBrowserTest,
+IN_PROC_BROWSER_TEST_F(GlicWebContentsManagerImplBrowserTest,
                        RecordsOverlayDisplayDuration) {
   base::HistogramTester histogram_tester;
   ASSERT_OK_AND_ASSIGN(GlicInstanceImpl * instance, OpenGlicForActiveTab());
@@ -1848,11 +1846,11 @@ IN_PROC_BROWSER_TEST_F(GlicNoWebviewContentsManagerBrowserTest,
   histogram_tester.ExpectTotalCount("Glic.Overlay.DisplayDuration.Loading", 0);
 }
 
-IN_PROC_BROWSER_TEST_F(GlicNoWebviewContentsManagerBrowserTest,
+IN_PROC_BROWSER_TEST_F(GlicWebContentsManagerImplBrowserTest,
                        RecordsOverlayDisplayDurationForIncompleteLoading) {
   base::HistogramTester histogram_tester;
   ASSERT_OK_AND_ASSIGN(GlicInstanceImpl * instance, OpenGlicForActiveTab());
-  auto* manager = GetNoWebviewContentsManager(instance);
+  auto* manager = GetContentsManager(instance);
   ASSERT_TRUE(manager);
 
   // Close the panel before the guest finishes loading.
@@ -1864,7 +1862,7 @@ IN_PROC_BROWSER_TEST_F(GlicNoWebviewContentsManagerBrowserTest,
       "Glic.Overlay.DisplayDuration.LoadingAndCompleted", 0);
 }
 
-IN_PROC_BROWSER_TEST_F(GlicNoWebviewContentsManagerBrowserTest,
+IN_PROC_BROWSER_TEST_F(GlicWebContentsManagerImplBrowserTest,
                        RecordsOverlayDisplayDurationForErrorPanels) {
   base::HistogramTester histogram_tester;
   ASSERT_OK_AND_ASSIGN(GlicInstanceImpl * instance, OpenGlicForActiveTab());
@@ -1877,11 +1875,11 @@ IN_PROC_BROWSER_TEST_F(GlicNoWebviewContentsManagerBrowserTest,
 
   // Reauth clears the sign-in error panel and starts loading the guest again.
   ReauthAccount(GetProfile());
-  auto* manager = GetNoWebviewContentsManager(instance);
+  auto* manager = GetContentsManager(instance);
   ASSERT_TRUE(manager);
   ASSERT_TRUE(base::test::RunUntil([&]() {
     return manager->state() ==
-           GlicNoWebviewContentsManager::DisplayState::kShowingGuest;
+           GlicWebContentsManagerImpl::DisplayState::kShowingGuest;
   }));
 
   histogram_tester.ExpectTotalCount("Glic.Overlay.DisplayDuration.SignIn", 1);
@@ -1894,7 +1892,7 @@ IN_PROC_BROWSER_TEST_P(GlicNoWebviewOverlayParamBrowserTest,
   GetProfile()->GetPrefs()->SetBoolean(prefs::kGlicShowErrorAllowed, true);
   base::HistogramTester histogram_tester;
   ASSERT_OK_AND_ASSIGN(GlicInstanceImpl * instance, OpenGlicForActiveTab());
-  auto* manager = GetNoWebviewContentsManager(instance);
+  auto* manager = GetContentsManager(instance);
   ASSERT_TRUE(manager);
   ASSERT_TRUE(content::WaitForLoadStop(manager->guest_contents()));
   // The native placeholder records the same loading duration as the WebUI
@@ -1913,7 +1911,7 @@ IN_PROC_BROWSER_TEST_P(GlicNoWebviewOverlayParamBrowserTest,
   // synthetic LoadingAndCompleted sample.
   manager->GetOverlayPageHandlerForTesting()->OnShowErrorClicked();
   EXPECT_EQ(manager->state(),
-            GlicNoWebviewContentsManager::DisplayState::kShowingGuest);
+            GlicWebContentsManagerImpl::DisplayState::kShowingGuest);
 
   histogram_tester.ExpectTotalCount("Glic.Overlay.DisplayDuration", 1);
   histogram_tester.ExpectTotalCount("Glic.Overlay.DisplayDuration.Loading", 1);
@@ -1922,10 +1920,10 @@ IN_PROC_BROWSER_TEST_P(GlicNoWebviewOverlayParamBrowserTest,
       "Glic.Overlay.DisplayDuration.LoadingAndCompleted", 0);
 }
 
-IN_PROC_BROWSER_TEST_F(GlicNoWebviewContentsManagerBrowserTest,
+IN_PROC_BROWSER_TEST_F(GlicWebContentsManagerImplBrowserTest,
                        RecordsOverlayUserActions) {
-  GlicNoWebviewContentsManager manager(GetProfile(), &service()->enabling(),
-                                       /*initially_hidden=*/false);
+  GlicWebContentsManagerImpl manager(GetProfile(), &service()->enabling(),
+                                     /*initially_hidden=*/false);
   base::UserActionTester user_action_tester;
   auto* page_handler = manager.GetOverlayPageHandlerForTesting();
 
@@ -1951,7 +1949,7 @@ IN_PROC_BROWSER_TEST_F(GlicNoWebviewContentsManagerBrowserTest,
             1);
 }
 
-IN_PROC_BROWSER_TEST_F(GlicNoWebviewContentsManagerBrowserTest,
+IN_PROC_BROWSER_TEST_F(GlicWebContentsManagerImplBrowserTest,
                        NotifiesClientLoadErrorOccurredOnHost) {
   ASSERT_OK_AND_ASSIGN(GlicInstanceImpl * instance, OpenGlicForActiveTab());
 
@@ -1966,7 +1964,7 @@ IN_PROC_BROWSER_TEST_F(GlicNoWebviewContentsManagerBrowserTest,
   ASSERT_OK(WaitForErrorPanelType(std::nullopt));
   ASSERT_OK(WaitForGlicClient(instance));
 
-  auto* manager = GetNoWebviewContentsManager(instance);
+  auto* manager = GetContentsManager(instance);
   ASSERT_TRUE(manager);
 
   // Verify that while disconnect is deferred before process-gone arrives, the
@@ -2028,13 +2026,13 @@ IN_PROC_BROWSER_TEST_F(GlicNoWebviewContentsManagerBrowserTest,
       manager->guest_contents(),
       embedded_https_test_server().GetURL("/sorry/index")));
   EXPECT_EQ(manager->guest_state().get(),
-            GlicNoWebviewContentsManager::GuestState::kGuestError);
+            GlicWebContentsManagerImpl::GuestState::kGuestError);
   EXPECT_EQ(instance->host().client_load_state(), ClientLoadState::kError);
   EXPECT_EQ(instance->host().client_load_error_reason(),
             ClientLoadErrorReason::kUnknown);
   EXPECT_EQ(observer.error_count(), error_count_before_guest_error);
 }
-IN_PROC_BROWSER_TEST_F(GlicNoWebviewContentsManagerBrowserTest,
+IN_PROC_BROWSER_TEST_F(GlicWebContentsManagerImplBrowserTest,
                        RecordsNavigationCommitAndLoadCompleteMetricsOnce) {
   base::HistogramTester histogram_tester;
 
@@ -2051,7 +2049,7 @@ IN_PROC_BROWSER_TEST_F(GlicNoWebviewContentsManagerBrowserTest,
   histogram_tester.ExpectTotalCount("Glic.Contents.LoadCompleteTime", 1);
 
   // Trigger a second navigation on the guest WebContents.
-  auto* manager = GetNoWebviewContentsManager(instance);
+  auto* manager = GetContentsManager(instance);
   ASSERT_TRUE(manager);
   content::WebContents* guest_contents = manager->guest_contents();
   ASSERT_TRUE(guest_contents);
@@ -2078,16 +2076,16 @@ class GlicNoWebviewSsrOverlayBrowserTest
 IN_PROC_BROWSER_TEST_F(GlicNoWebviewSsrOverlayBrowserTest,
                        BypassesLoadingOverlayButShowsErrorPanels) {
   ASSERT_OK_AND_ASSIGN(GlicInstanceImpl * instance, OpenGlicForActiveTab());
-  auto* manager = GetNoWebviewContentsManager(instance);
+  auto* manager = GetContentsManager(instance);
   ASSERT_TRUE(manager);
 
   // Even while the guest is still loading (/title1.html does not bootstrap the
   // Glic client), kGlicSsr mounts the guest WebContents directly without
   // showing the loading overlay.
   EXPECT_EQ(manager->guest_state().get(),
-            GlicNoWebviewContentsManager::GuestState::kLoading);
+            GlicWebContentsManagerImpl::GuestState::kLoading);
   EXPECT_EQ(manager->state(),
-            GlicNoWebviewContentsManager::DisplayState::kShowingGuest);
+            GlicWebContentsManagerImpl::DisplayState::kShowingGuest);
   EXPECT_EQ(manager->active_web_contents(), manager->guest_contents());
   EXPECT_FALSE(manager->GetOverlayStateForTesting());
 
@@ -2095,7 +2093,7 @@ IN_PROC_BROWSER_TEST_F(GlicNoWebviewSsrOverlayBrowserTest,
   InvalidateAccount(GetProfile());
   ASSERT_OK(WaitForErrorPanelType(mojom::ErrorPanelType::kSignIn));
   EXPECT_EQ(manager->state(),
-            GlicNoWebviewContentsManager::DisplayState::kShowingOverlay);
+            GlicWebContentsManagerImpl::DisplayState::kShowingOverlay);
   EXPECT_EQ(manager->active_web_contents(), manager->overlay_contents());
 }
 
@@ -2132,13 +2130,13 @@ IN_PROC_BROWSER_TEST_F(GlicNoWebviewGeicSsrOverlayBrowserTest,
             GlicProvider::kGeminiEnterprise);
 
   ASSERT_OK_AND_ASSIGN(GlicInstanceImpl * instance, OpenGlicForActiveTab());
-  auto* manager = GetNoWebviewContentsManager(instance);
+  auto* manager = GetContentsManager(instance);
   ASSERT_TRUE(manager);
 
   EXPECT_EQ(manager->guest_state().get(),
-            GlicNoWebviewContentsManager::GuestState::kLoading);
+            GlicWebContentsManagerImpl::GuestState::kLoading);
   EXPECT_EQ(manager->state(),
-            GlicNoWebviewContentsManager::DisplayState::kShowingOverlay);
+            GlicWebContentsManagerImpl::DisplayState::kShowingOverlay);
   EXPECT_EQ(manager->active_web_contents(), manager->overlay_contents());
   mojom::OverlayStatePtr overlay_state = manager->GetOverlayStateForTesting();
   ASSERT_TRUE(overlay_state && overlay_state->is_loading());
@@ -2166,17 +2164,17 @@ IN_PROC_BROWSER_TEST_F(GlicNoWebviewShowLoaderUntilMainPageOnloadBrowserTest,
                        ShowsLoadingOverlayUntilMainPageOnloadThenShowsGuest) {
   // Before the guest main page completes its onload event, the loading overlay
   // must be shown even though kGlicSsr is enabled.
-  GlicNoWebviewContentsManager direct_manager(
+  GlicWebContentsManagerImpl direct_manager(
       GetProfile(), &service()->enabling(), /*initially_hidden=*/false);
   direct_manager.SetVisibility(content::Visibility::VISIBLE);
   direct_manager.OnGuestNavigationStarted();
   EXPECT_EQ(direct_manager.state(),
-            GlicNoWebviewContentsManager::DisplayState::kShowingOverlay);
+            GlicWebContentsManagerImpl::DisplayState::kShowingOverlay);
   auto initial_overlay_state = direct_manager.GetOverlayStateForTesting();
   ASSERT_TRUE(initial_overlay_state && initial_overlay_state->is_loading());
 
   ASSERT_OK_AND_ASSIGN(GlicInstanceImpl * instance, OpenGlicForActiveTab());
-  auto* manager = GetNoWebviewContentsManager(instance);
+  auto* manager = GetContentsManager(instance);
   ASSERT_TRUE(manager);
 
   // Wait for the static /title1.html guest page to finish loading and fire
@@ -2184,16 +2182,16 @@ IN_PROC_BROWSER_TEST_F(GlicNoWebviewShowLoaderUntilMainPageOnloadBrowserTest,
   ASSERT_TRUE(content::WaitForLoadStop(manager->guest_contents()));
   ASSERT_TRUE(base::test::RunUntil([&]() {
     return manager->state() ==
-           GlicNoWebviewContentsManager::DisplayState::kShowingGuest;
+           GlicWebContentsManagerImpl::DisplayState::kShowingGuest;
   }));
 
   // Once the regular guest page onload event completes, the loading overlay is
   // dismissed and the guest WebContents is shown, while guest_state remains
   // kLoading and the loading timeout timer stays active until client ready.
   EXPECT_EQ(manager->guest_state().get(),
-            GlicNoWebviewContentsManager::GuestState::kLoading);
+            GlicWebContentsManagerImpl::GuestState::kLoading);
   EXPECT_EQ(manager->state(),
-            GlicNoWebviewContentsManager::DisplayState::kShowingGuest);
+            GlicWebContentsManagerImpl::DisplayState::kShowingGuest);
   EXPECT_EQ(manager->active_web_contents(), manager->guest_contents());
   EXPECT_FALSE(manager->GetOverlayStateForTesting());
   EXPECT_TRUE(manager->loading_timer_for_testing().IsRunning());
@@ -2202,19 +2200,19 @@ IN_PROC_BROWSER_TEST_F(GlicNoWebviewShowLoaderUntilMainPageOnloadBrowserTest,
   // the loading overlay until the new navigation completes its onload event.
   manager->OnGuestNavigationStarted();
   EXPECT_EQ(manager->state(),
-            GlicNoWebviewContentsManager::DisplayState::kShowingOverlay);
+            GlicWebContentsManagerImpl::DisplayState::kShowingOverlay);
   auto overlay_state = manager->GetOverlayStateForTesting();
   ASSERT_TRUE(overlay_state && overlay_state->is_loading());
 
   manager->OnGuestMainPageLoaded();
   EXPECT_EQ(manager->state(),
-            GlicNoWebviewContentsManager::DisplayState::kShowingGuest);
+            GlicWebContentsManagerImpl::DisplayState::kShowingGuest);
   EXPECT_EQ(manager->active_web_contents(), manager->guest_contents());
   EXPECT_FALSE(manager->GetOverlayStateForTesting());
 }
 
 class GlicNoWebviewGuestInitialSizeBrowserTest
-    : public GlicNoWebviewContentsManagerBrowserTest {
+    : public GlicWebContentsManagerImplBrowserTest {
  public:
   GlicNoWebviewGuestInitialSizeBrowserTest() {
     initial_size_feature_list_.InitAndEnableFeature(
@@ -2301,7 +2299,7 @@ IN_PROC_BROWSER_TEST_F(GlicNoWebviewGuestInitialSizeBrowserTest,
   ASSERT_TRUE(base::test::RunUntil(
       [&]() { return !instance->GetPanelSize().IsEmpty(); }));
 
-  auto* manager = GetNoWebviewContentsManager(instance);
+  auto* manager = GetContentsManager(instance);
   ASSERT_TRUE(manager);
   ASSERT_TRUE(manager->guest_contents());
   ASSERT_TRUE(manager->guest_contents()->GetRenderWidgetHostView());
@@ -2329,7 +2327,7 @@ IN_PROC_BROWSER_TEST_F(GlicNoWebviewGuestInitialSizeBrowserTest,
 IN_PROC_BROWSER_TEST_F(GlicNoWebviewOverlayBrowserTest,
                        UnconnectedHiddenManagerHibernatesAfterTimeout) {
   ASSERT_OK_AND_ASSIGN(GlicInstanceImpl * instance, OpenGlicForActiveTab());
-  auto* manager = GetNoWebviewContentsManager(instance);
+  auto* manager = GetContentsManager(instance);
   ASSERT_TRUE(manager);
 
   tabs::TabInterface* tab = GetTabListInterface()->GetActiveTab();
@@ -2346,13 +2344,13 @@ IN_PROC_BROWSER_TEST_F(GlicNoWebviewOverlayBrowserTest,
   EXPECT_TRUE(instance->IsHibernated());
 }
 
-IN_PROC_BROWSER_TEST_F(GlicNoWebviewContentsManagerBrowserTest,
+IN_PROC_BROWSER_TEST_F(GlicWebContentsManagerImplBrowserTest,
                        ConnectedHiddenManagerDoesNotHibernate) {
   ASSERT_OK_AND_ASSIGN(GlicInstanceImpl * instance, OpenGlicForActiveTab());
   ASSERT_OK(WaitForGlicClient(instance));
   EXPECT_TRUE(instance->host().IsWebClientConnected());
 
-  auto* manager = GetNoWebviewContentsManager(instance);
+  auto* manager = GetContentsManager(instance);
   ASSERT_TRUE(manager);
 
   tabs::TabInterface* tab = GetTabListInterface()->GetActiveTab();
@@ -2371,7 +2369,7 @@ IN_PROC_BROWSER_TEST_F(GlicNoWebviewContentsManagerBrowserTest,
 IN_PROC_BROWSER_TEST_F(GlicNoWebviewOverlayBrowserTest,
                        ReshownManagerDoesNotHibernateOnTimerExpiry) {
   ASSERT_OK_AND_ASSIGN(GlicInstanceImpl * instance, OpenGlicForActiveTab());
-  auto* manager = GetNoWebviewContentsManager(instance);
+  auto* manager = GetContentsManager(instance);
   ASSERT_TRUE(manager);
 
   tabs::TabInterface* tab = GetTabListInterface()->GetActiveTab();
@@ -2405,11 +2403,11 @@ IN_PROC_BROWSER_TEST_F(
   base::HistogramTester histogram_tester;
 
   ASSERT_OK_AND_ASSIGN(GlicInstanceImpl * instance, OpenGlicForActiveTab());
-  auto* manager = GetNoWebviewContentsManager(instance);
+  auto* manager = GetContentsManager(instance);
   ASSERT_TRUE(manager);
 
   EXPECT_EQ(manager->state(),
-            GlicNoWebviewContentsManager::DisplayState::kShowingNativeLoading);
+            GlicWebContentsManagerImpl::DisplayState::kShowingNativeLoading);
   EXPECT_TRUE(manager->IsShowingNativeLoading());
   EXPECT_TRUE(instance->host().IsShowingNativeLoading());
   EXPECT_EQ(manager->overlay_contents(), nullptr);
@@ -2419,7 +2417,7 @@ IN_PROC_BROWSER_TEST_F(
   // dismisses the native loading placeholder.
   manager->OnWebClientStateChanged(mojom::WebClientState::kError);
   EXPECT_EQ(manager->state(),
-            GlicNoWebviewContentsManager::DisplayState::kShowingOverlay);
+            GlicWebContentsManagerImpl::DisplayState::kShowingOverlay);
   EXPECT_FALSE(manager->IsShowingNativeLoading());
   EXPECT_FALSE(instance->host().IsShowingNativeLoading());
   ASSERT_NE(manager->overlay_contents(), nullptr);
@@ -2430,14 +2428,14 @@ IN_PROC_BROWSER_TEST_F(
   // of the previously allocated error overlay WebContents.
   manager->ClearErrorState();
   EXPECT_EQ(manager->state(),
-            GlicNoWebviewContentsManager::DisplayState::kShowingNativeLoading);
+            GlicWebContentsManagerImpl::DisplayState::kShowingNativeLoading);
   EXPECT_TRUE(instance->host().IsShowingNativeLoading());
   EXPECT_EQ(manager->active_web_contents(), nullptr);
   ASSERT_OK(RunUntilNull([&]() { return manager->overlay_contents(); }));
 }
 
 class GlicNoWebviewNativeLoadingPlaceholderBrowserTest
-    : public GlicNoWebviewContentsManagerBrowserTest {
+    : public GlicWebContentsManagerImplBrowserTest {
  public:
   GlicNoWebviewNativeLoadingPlaceholderBrowserTest() {
     native_loading_feature_list_.InitAndEnableFeature(
@@ -2453,13 +2451,13 @@ IN_PROC_BROWSER_TEST_F(GlicNoWebviewNativeLoadingPlaceholderBrowserTest,
   base::HistogramTester histogram_tester;
 
   ASSERT_OK_AND_ASSIGN(GlicInstanceImpl * instance, OpenGlicForActiveTab());
-  auto* manager = GetNoWebviewContentsManager(instance);
+  auto* manager = GetContentsManager(instance);
   ASSERT_TRUE(manager);
   EXPECT_EQ(manager->overlay_contents(), nullptr);
 
   ASSERT_OK(WaitForGlicClient(instance));
   EXPECT_EQ(manager->state(),
-            GlicNoWebviewContentsManager::DisplayState::kShowingGuest);
+            GlicWebContentsManagerImpl::DisplayState::kShowingGuest);
   EXPECT_FALSE(manager->IsShowingNativeLoading());
   EXPECT_FALSE(instance->host().IsShowingNativeLoading());
   EXPECT_EQ(manager->overlay_contents(), nullptr);
@@ -2470,7 +2468,7 @@ IN_PROC_BROWSER_TEST_F(GlicNoWebviewNativeLoadingPlaceholderBrowserTest,
 }
 
 class GlicNoWebviewNativeLoadingWithoutGuestInitialSizeBrowserTest
-    : public GlicNoWebviewContentsManagerBrowserTest {
+    : public GlicWebContentsManagerImplBrowserTest {
  public:
   GlicNoWebviewNativeLoadingWithoutGuestInitialSizeBrowserTest() {
     feature_list_.InitWithFeatures({features::kGlicNativeLoadingPlaceholder},
@@ -2485,13 +2483,13 @@ IN_PROC_BROWSER_TEST_F(
     GlicNoWebviewNativeLoadingWithoutGuestInitialSizeBrowserTest,
     SizesAndShowsGuestWhenGuestInitialSizeFeatureDisabled) {
   ASSERT_OK_AND_ASSIGN(GlicInstanceImpl * instance, OpenGlicForActiveTab());
-  auto* manager = GetNoWebviewContentsManager(instance);
+  auto* manager = GetContentsManager(instance);
   ASSERT_TRUE(manager);
   EXPECT_EQ(manager->overlay_contents(), nullptr);
 
   ASSERT_OK(WaitForGlicClient(instance));
   EXPECT_EQ(manager->state(),
-            GlicNoWebviewContentsManager::DisplayState::kShowingGuest);
+            GlicWebContentsManagerImpl::DisplayState::kShowingGuest);
   EXPECT_FALSE(instance->host().IsShowingNativeLoading());
   EXPECT_EQ(manager->overlay_contents(), nullptr);
   EXPECT_EQ(manager->active_web_contents(), manager->guest_contents());
@@ -2516,10 +2514,10 @@ IN_PROC_BROWSER_TEST_F(
   EXPECT_FALSE(features::IsGlicNativeLoadingPlaceholderEnabled());
 
   ASSERT_OK_AND_ASSIGN(GlicInstanceImpl * instance, OpenGlicForActiveTab());
-  auto* manager = GetNoWebviewContentsManager(instance);
+  auto* manager = GetContentsManager(instance);
   ASSERT_TRUE(manager);
   EXPECT_EQ(manager->state(),
-            GlicNoWebviewContentsManager::DisplayState::kShowingOverlay);
+            GlicWebContentsManagerImpl::DisplayState::kShowingOverlay);
   EXPECT_FALSE(manager->IsShowingNativeLoading());
   EXPECT_FALSE(instance->host().IsShowingNativeLoading());
   ASSERT_NE(manager->overlay_contents(), nullptr);
@@ -2541,7 +2539,7 @@ struct ReloadFromErrorParams {
 
 // Reloads the panel from its error state while the guest's response is slow.
 class GlicNoWebviewReloadFromErrorBrowserTest
-    : public GlicNoWebviewContentsManagerBrowserTest,
+    : public GlicWebContentsManagerImplBrowserTest,
       public testing::WithParamInterface<ReloadFromErrorParams> {
  public:
   GlicNoWebviewReloadFromErrorBrowserTest() {
@@ -2576,7 +2574,7 @@ class GlicNoWebviewReloadFromErrorBrowserTest
   }
 
   void SetUpCommandLine(base::CommandLine* command_line) override {
-    GlicNoWebviewContentsManagerBrowserTest::SetUpCommandLine(command_line);
+    GlicWebContentsManagerImplBrowserTest::SetUpCommandLine(command_line);
     if (GetParam().geic) {
       command_line->AppendSwitchASCII(geic::kGeicGuestURLSwitch,
                                       GetGuestURL().spec());
@@ -2587,20 +2585,20 @@ class GlicNoWebviewReloadFromErrorBrowserTest
 
   void SetUpOnMainThread() override {
     guest_path_ = GetGuestURL().path();
-    GlicNoWebviewContentsManagerBrowserTest::SetUpOnMainThread();
+    GlicWebContentsManagerImplBrowserTest::SetUpOnMainThread();
   }
 
  protected:
   // Checks that `instance` shows a loading indicator, and not a blank guest,
   // while its web client isn't connected.
   void ExpectLoadingIndicator(GlicInstanceImpl* instance) {
-    auto* manager = GetNoWebviewContentsManager(instance);
+    auto* manager = GetContentsManager(instance);
     ASSERT_TRUE(manager);
     ASSERT_FALSE(instance->host().IsWebClientConnected());
     EXPECT_EQ(manager->guest_state().get(),
-              GlicNoWebviewContentsManager::GuestState::kLoading);
+              GlicWebContentsManagerImpl::GuestState::kLoading);
     switch (manager->state()) {
-      case GlicNoWebviewContentsManager::DisplayState::kShowingOverlay: {
+      case GlicWebContentsManagerImpl::DisplayState::kShowingOverlay: {
         EXPECT_EQ(manager->active_web_contents(), manager->overlay_contents());
         mojom::OverlayStatePtr overlay_state =
             manager->GetOverlayStateForTesting();
@@ -2608,15 +2606,15 @@ class GlicNoWebviewReloadFromErrorBrowserTest
         EXPECT_TRUE(overlay_state->is_loading());
         break;
       }
-      case GlicNoWebviewContentsManager::DisplayState::kShowingNativeLoading:
+      case GlicWebContentsManagerImpl::DisplayState::kShowingNativeLoading:
         EXPECT_TRUE(instance->host().IsShowingNativeLoading());
         break;
-      case GlicNoWebviewContentsManager::DisplayState::kShowingGuest:
+      case GlicWebContentsManagerImpl::DisplayState::kShowingGuest:
         ADD_FAILURE() << "The guest is shown before its client connected, so "
                          "the panel is blank until the response arrives.";
         break;
-      case GlicNoWebviewContentsManager::DisplayState::kWarming:
-      case GlicNoWebviewContentsManager::DisplayState::kAttachedHidden:
+      case GlicWebContentsManagerImpl::DisplayState::kWarming:
+      case GlicWebContentsManagerImpl::DisplayState::kAttachedHidden:
         ADD_FAILURE() << "The panel is not visible.";
         break;
     }
@@ -2652,7 +2650,7 @@ IN_PROC_BROWSER_TEST_P(GlicNoWebviewReloadFromErrorBrowserTest,
   ASSERT_OK_AND_ASSIGN(GlicInstanceImpl * instance, OpenGlicForActiveTab());
   ASSERT_OK(WaitForGlicClient(instance));
   {
-    auto* manager = GetNoWebviewContentsManager(instance);
+    auto* manager = GetContentsManager(instance);
     ASSERT_TRUE(manager);
 
     // Enter the error state.
@@ -2797,7 +2795,7 @@ IN_PROC_BROWSER_TEST_F(
   ASSERT_TRUE(initial_tab);
 
   ASSERT_OK_AND_ASSIGN(GlicInstanceImpl * instance, OpenGlicForActiveTab());
-  auto* manager = GetNoWebviewContentsManager(instance);
+  auto* manager = GetContentsManager(instance);
   ASSERT_TRUE(manager);
 
   // Opening Glic navigates to `/side-panel`, which redirects to
@@ -2860,7 +2858,7 @@ IN_PROC_BROWSER_TEST_F(
   EXPECT_EQ(tab_list->GetActiveTab(), initial_tab);
   EXPECT_EQ(manager->error_type(), std::nullopt);
   EXPECT_EQ(manager->guest_state().get(),
-            GlicNoWebviewContentsManager::GuestState::kReady);
+            GlicWebContentsManagerImpl::GuestState::kReady);
   if (auto* side_panel = GlicSidePanelCoordinator::GetForTab(initial_tab);
       side_panel && side_panel->SupportsPeek()) {
     // On non-desktop Android (`SupportsPeek()`), switching away to the sign-in
@@ -2869,7 +2867,7 @@ IN_PROC_BROWSER_TEST_F(
     instance->Show(ShowOptions::ForSidePanel(*initial_tab));
   }
   EXPECT_EQ(manager->state(),
-            GlicNoWebviewContentsManager::DisplayState::kShowingGuest);
+            GlicWebContentsManagerImpl::DisplayState::kShowingGuest);
   EXPECT_NE(manager->guest_contents()->GetLastCommittedURL().query().find(
                 "csesidx=7"),
             std::string::npos);
@@ -2884,7 +2882,7 @@ IN_PROC_BROWSER_TEST_F(
   ASSERT_TRUE(initial_tab);
 
   ASSERT_OK_AND_ASSIGN(GlicInstanceImpl * instance, OpenGlicForActiveTab());
-  auto* manager = GetNoWebviewContentsManager(instance);
+  auto* manager = GetContentsManager(instance);
   ASSERT_TRUE(manager);
 
   ASSERT_OK(WaitForOverlayErrorPanel(mojom::ErrorPanelType::kSignIn, instance));
@@ -2925,7 +2923,7 @@ IN_PROC_BROWSER_TEST_F(
   EXPECT_TRUE(instance->host().IsAwake());
   EXPECT_EQ(tab_list->GetTabCount(), 1);
   EXPECT_EQ(tab_list->GetActiveTab(), initial_tab);
-  auto* awakened_manager = GetNoWebviewContentsManager(instance);
+  auto* awakened_manager = GetContentsManager(instance);
   ASSERT_TRUE(awakened_manager);
   EXPECT_NE(
       awakened_manager->guest_contents()->GetLastCommittedURL().query().find(
@@ -2944,7 +2942,7 @@ IN_PROC_BROWSER_TEST_F(
     GlicNoWebviewGeicCustomProductNameSignInOverlayBrowserTest,
     InterpolatesConfiguredGeicProductNameInSignInOverlay) {
   ASSERT_OK_AND_ASSIGN(GlicInstanceImpl * instance, OpenGlicForActiveTab());
-  auto* manager = GetNoWebviewContentsManager(instance);
+  auto* manager = GetContentsManager(instance);
   ASSERT_TRUE(manager);
 
   ASSERT_OK(WaitForOverlayErrorPanel(mojom::ErrorPanelType::kSignIn, instance));
@@ -2958,7 +2956,7 @@ IN_PROC_BROWSER_TEST_F(
           "trim()"));
 }
 
-IN_PROC_BROWSER_TEST_F(GlicNoWebviewContentsManagerBrowserTest,
+IN_PROC_BROWSER_TEST_F(GlicWebContentsManagerImplBrowserTest,
                        NavigatingToUntrustedOriginRevokesApi) {
   // Allow b.com to load in the guest, but do not grant it Glic API access.
   base::CommandLine::ForCurrentProcess()->AppendSwitchASCII(
@@ -2987,7 +2985,7 @@ IN_PROC_BROWSER_TEST_F(GlicNoWebviewContentsManagerBrowserTest,
 IN_PROC_BROWSER_TEST_F(GlicNoWebviewWebUiLoaderOverlayBrowserTest,
                        OverlayUserInteractionNotifiesHostObservers) {
   ASSERT_OK_AND_ASSIGN(GlicInstanceImpl * instance, OpenGlicForActiveTab());
-  auto* manager = GetNoWebviewContentsManager(instance);
+  auto* manager = GetContentsManager(instance);
   ASSERT_TRUE(manager);
   content::WebContents* overlay = manager->overlay_contents();
   ASSERT_NE(nullptr, overlay);

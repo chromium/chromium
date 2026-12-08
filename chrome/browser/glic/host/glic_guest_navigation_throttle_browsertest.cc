@@ -20,7 +20,7 @@
 #include "base/synchronization/lock.h"
 #include "base/test/scoped_feature_list.h"
 #include "chrome/browser/glic/glic_enums.h"
-#include "chrome/browser/glic/host/glic_no_webview_contents_manager.h"
+#include "chrome/browser/glic/host/glic_web_contents_manager_impl.h"
 #include "chrome/browser/glic/host/guest_util.h"
 #include "chrome/browser/glic/host/host.h"
 #include "chrome/browser/glic/public/features.h"
@@ -373,7 +373,7 @@ IN_PROC_BROWSER_TEST_F(
   ASSERT_OK_AND_ASSIGN(GlicInstanceImpl * instance, OpenGlicForActiveTab());
   ASSERT_OK(WaitForErrorPanelType(mojom::ErrorPanelType::kSignIn, instance));
   ASSERT_OK(WaitForDisplayState(
-      GlicNoWebviewContentsManager::DisplayState::kShowingOverlay, instance));
+      GlicWebContentsManagerImpl::DisplayState::kShowingOverlay, instance));
 
   // Verify no document from `auth.cloud.google` ever committed in the guest.
   content::WebContents* guest_contents = instance->host().web_client_contents();
@@ -401,7 +401,7 @@ IN_PROC_BROWSER_TEST_F(GlicGeicGuestNavigationThrottleBrowserTest,
   ASSERT_OK_AND_ASSIGN(GlicInstanceImpl * instance, OpenGlicForActiveTab());
   ASSERT_OK(WaitForErrorPanelType(mojom::ErrorPanelType::kSignIn, instance));
   ASSERT_OK(WaitForDisplayState(
-      GlicNoWebviewContentsManager::DisplayState::kShowingOverlay, instance));
+      GlicWebContentsManagerImpl::DisplayState::kShowingOverlay, instance));
 }
 
 // Verifies Case 3b: A `302` redirect from `auth.cloud.google` to an external
@@ -445,7 +445,7 @@ IN_PROC_BROWSER_TEST_F(
   // without visiting `auth.cloud.google`: must transition to `kError`
   // (`kOriginBlocked`).
   SetRequestHandler(make_handler(/*redirect_via_auth_portal=*/false));
-  auto* manager = static_cast<GlicNoWebviewContentsManager*>(
+  auto* manager = static_cast<GlicWebContentsManagerImpl*>(
       instance->host().contents_manager());
   ASSERT_TRUE(manager);
   manager->guest_contents()->GetController().LoadURLWithParams(
@@ -486,7 +486,7 @@ IN_PROC_BROWSER_TEST_F(
   ASSERT_OK_AND_ASSIGN(GlicInstanceImpl * instance, OpenGlicForActiveTab());
   ASSERT_OK(WaitForErrorPanelType(mojom::ErrorPanelType::kSignIn, instance));
   ASSERT_OK(WaitForDisplayState(
-      GlicNoWebviewContentsManager::DisplayState::kShowingOverlay, instance));
+      GlicWebContentsManagerImpl::DisplayState::kShowingOverlay, instance));
 }
 
 class GlicGeicBareUrlRedirectBrowserTest
@@ -524,7 +524,7 @@ IN_PROC_BROWSER_TEST_F(
   ASSERT_OK_AND_ASSIGN(GlicInstanceImpl * instance, OpenGlicForActiveTab());
   ASSERT_OK(WaitForGlicClient(instance));
 
-  auto* manager = static_cast<GlicNoWebviewContentsManager*>(
+  auto* manager = static_cast<GlicWebContentsManagerImpl*>(
       instance->host().contents_manager());
   ASSERT_TRUE(manager);
   EXPECT_EQ(manager->error_type(), std::nullopt);
@@ -638,12 +638,12 @@ IN_PROC_BROWSER_TEST_F(GlicGeicBareUrlRedirectBrowserTest,
   ASSERT_TRUE(initial_tab);
 
   ASSERT_OK_AND_ASSIGN(GlicInstanceImpl * instance, OpenGlicForActiveTab());
-  auto* manager = static_cast<GlicNoWebviewContentsManager*>(
+  auto* manager = static_cast<GlicWebContentsManagerImpl*>(
       instance->host().contents_manager());
   ASSERT_TRUE(manager);
   ASSERT_OK(WaitForErrorPanelType(mojom::ErrorPanelType::kSignIn, instance));
   ASSERT_OK(WaitForDisplayState(
-      GlicNoWebviewContentsManager::DisplayState::kShowingOverlay, instance));
+      GlicWebContentsManagerImpl::DisplayState::kShowingOverlay, instance));
 
   tabs::TabInterface* signin_tab = nullptr;
   {

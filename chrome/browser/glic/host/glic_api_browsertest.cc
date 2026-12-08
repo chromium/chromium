@@ -48,9 +48,9 @@
 #include "chrome/browser/glic/host/glic.mojom.h"
 #include "chrome/browser/glic/host/glic_client_data_storage.h"
 #include "chrome/browser/glic/host/glic_features.mojom-features.h"
-#include "chrome/browser/glic/host/glic_no_webview_contents_manager.h"
 #include "chrome/browser/glic/host/glic_web_client_manager.h"
 #include "chrome/browser/glic/host/glic_web_contents_manager.h"
+#include "chrome/browser/glic/host/glic_web_contents_manager_impl.h"
 #include "chrome/browser/glic/host/glic_web_contents_warming_pool.h"
 #include "chrome/browser/glic/host/guest_util.h"
 #include "chrome/browser/glic/host/host.h"
@@ -2431,7 +2431,7 @@ IN_PROC_BROWSER_TEST_P(GlicApiTestWithWebContentsWarming,
   ASSERT_TRUE(container);
 
   auto* no_webview_manager =
-      static_cast<GlicNoWebviewContentsManager*>(container.get());
+      static_cast<GlicWebContentsManagerImpl*>(container.get());
   ASSERT_TRUE(no_webview_manager->guest_contents());
   ASSERT_TRUE(base::test::RunUntil([&]() {
     return no_webview_manager->web_client_manager()
@@ -3159,7 +3159,7 @@ IN_PROC_BROWSER_TEST_P(GlicApiTest, MAYBE_testSorryPageBeforeInitialize) {
           "failWith", "navigateToSorryPageBeforeInitialize")),
   });
   ASSERT_OK(
-      WaitForGuestState(GlicNoWebviewContentsManager::GuestState::kGuestError));
+      WaitForGuestState(GlicWebContentsManagerImpl::GuestState::kGuestError));
   ASSERT_TRUE(instance->IsShowing());
 
   auto* old_frame = FindGlicGuestMainFrame();
@@ -3177,8 +3177,8 @@ IN_PROC_BROWSER_TEST_P(GlicApiTest, MAYBE_testSorryPageBeforeInitialize) {
   }));
   ASSERT_OK(WaitForDisplayState(
       features::IsGlicNativeLoadingPlaceholderEnabled()
-          ? GlicNoWebviewContentsManager::DisplayState::kShowingNativeLoading
-          : GlicNoWebviewContentsManager::DisplayState::kShowingOverlay));
+          ? GlicWebContentsManagerImpl::DisplayState::kShowingNativeLoading
+          : GlicWebContentsManagerImpl::DisplayState::kShowingOverlay));
   ExecuteJsTest({
       .params = base::Value(base::DictValue().Set("failWith", "none")),
   });
@@ -3198,7 +3198,7 @@ IN_PROC_BROWSER_TEST_P(GlicApiTest, MAYBE_testSorryPageAfterInitialize) {
           "failWith", "navigateToSorryPageAfterInitialize")),
   });
   ASSERT_OK(
-      WaitForGuestState(GlicNoWebviewContentsManager::GuestState::kGuestError));
+      WaitForGuestState(GlicWebContentsManagerImpl::GuestState::kGuestError));
   ASSERT_TRUE(instance->IsShowing());
 
   auto* old_frame = FindGlicGuestMainFrame();
@@ -3216,8 +3216,8 @@ IN_PROC_BROWSER_TEST_P(GlicApiTest, MAYBE_testSorryPageAfterInitialize) {
   })) << "Glic guest frame never changed.";
   ASSERT_OK(WaitForDisplayState(
       features::IsGlicNativeLoadingPlaceholderEnabled()
-          ? GlicNoWebviewContentsManager::DisplayState::kShowingNativeLoading
-          : GlicNoWebviewContentsManager::DisplayState::kShowingOverlay));
+          ? GlicWebContentsManagerImpl::DisplayState::kShowingNativeLoading
+          : GlicWebContentsManagerImpl::DisplayState::kShowingOverlay));
   ExecuteJsTest({
       .params = base::Value(base::DictValue().Set("failWith", "none")),
   });
@@ -3244,7 +3244,7 @@ IN_PROC_BROWSER_TEST_P(GlicApiTest, testNoClientCreated) {
   ASSERT_FALSE(instance->host().IsWebClientConnected());
   ASSERT_FALSE(instance->host().client_load_error_reason().has_value());
 
-  auto* manager = static_cast<GlicNoWebviewContentsManager*>(
+  auto* manager = static_cast<GlicWebContentsManagerImpl*>(
       instance->host().contents_manager());
   ASSERT_TRUE(manager);
   ASSERT_TRUE(content::WaitForLoadStop(instance->host().web_client_contents()));

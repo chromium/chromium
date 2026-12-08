@@ -2,7 +2,7 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#include "chrome/browser/glic/host/glic_no_webview_contents_manager.h"
+#include "chrome/browser/glic/host/glic_web_contents_manager_impl.h"
 
 #include <utility>
 
@@ -261,7 +261,7 @@ bool ShouldDisableLoadingOverlay(Profile* profile,
 
 }  // namespace
 
-class GlicNoWebviewContentsManager::Metrics {
+class GlicWebContentsManagerImpl::Metrics {
  public:
   explicit Metrics(Profile* profile) : metric_reporter_(profile) {}
 
@@ -330,11 +330,11 @@ class GlicNoWebviewContentsManager::Metrics {
 };
 
 ///////////////////////////////////////////////////////////////////////////////
-// GlicNoWebviewContentsManager::OverlayContentsManager:
+// GlicWebContentsManagerImpl::OverlayContentsManager:
 
-GlicNoWebviewContentsManager::OverlayContentsManager::OverlayContentsManager(
+GlicWebContentsManagerImpl::OverlayContentsManager::OverlayContentsManager(
     Profile* profile,
-    GlicNoWebviewContentsManager* owner,
+    GlicWebContentsManagerImpl* owner,
     ObservableValueView<std::optional<mojom::ErrorPanelType>>& error_type,
     ObservableValueView<GuestState>& guest_state,
     ObservableValueView<bool>& guest_main_page_loaded)
@@ -350,13 +350,12 @@ GlicNoWebviewContentsManager::OverlayContentsManager::OverlayContentsManager(
           this,
           &OverlayContentsManager::UpdateOverlayState)) {}
 
-GlicNoWebviewContentsManager::OverlayContentsManager::
-    ~OverlayContentsManager() {
+GlicWebContentsManagerImpl::OverlayContentsManager::~OverlayContentsManager() {
   Observe(nullptr);
 }
 
 content::WebContents*
-GlicNoWebviewContentsManager::OverlayContentsManager::EnsureWebContents() {
+GlicWebContentsManagerImpl::OverlayContentsManager::EnsureWebContents() {
   if (web_contents_) {
     return web_contents_.get();
   }
@@ -389,8 +388,7 @@ GlicNoWebviewContentsManager::OverlayContentsManager::EnsureWebContents() {
   return web_contents_.get();
 }
 
-void GlicNoWebviewContentsManager::OverlayContentsManager::
-    DestroyWebContents() {
+void GlicWebContentsManagerImpl::OverlayContentsManager::DestroyWebContents() {
   if (web_contents_) {
     Observe(nullptr);
     web_contents_.reset();
@@ -398,16 +396,16 @@ void GlicNoWebviewContentsManager::OverlayContentsManager::
 }
 
 content::WebContents*
-GlicNoWebviewContentsManager::OverlayContentsManager::web_contents() const {
+GlicWebContentsManagerImpl::OverlayContentsManager::web_contents() const {
   return web_contents_.get();
 }
 
-bool GlicNoWebviewContentsManager::OverlayContentsManager::IsCrashed() const {
+bool GlicWebContentsManagerImpl::OverlayContentsManager::IsCrashed() const {
   return web_contents_ && web_contents_->IsCrashed();
 }
 
 GlicOverlayUI*
-GlicNoWebviewContentsManager::OverlayContentsManager::GetOverlayUI() const {
+GlicWebContentsManagerImpl::OverlayContentsManager::GetOverlayUI() const {
   if (!web_contents_) {
     return nullptr;
   }
@@ -417,7 +415,7 @@ GlicNoWebviewContentsManager::OverlayContentsManager::GetOverlayUI() const {
              : nullptr;
 }
 
-void GlicNoWebviewContentsManager::OverlayContentsManager::ObservePanelState(
+void GlicWebContentsManagerImpl::OverlayContentsManager::ObservePanelState(
     ObservableValueView<mojom::PanelState>& panel_state) {
   panel_state_.emplace(
       panel_state.Observe(this, &OverlayContentsManager::UpdateOverlayState));
@@ -425,7 +423,7 @@ void GlicNoWebviewContentsManager::OverlayContentsManager::ObservePanelState(
 }
 
 mojom::OverlayStatePtr
-GlicNoWebviewContentsManager::OverlayContentsManager::DetermineOverlayState(
+GlicWebContentsManagerImpl::OverlayContentsManager::DetermineOverlayState(
     std::optional<mojom::ErrorPanelType> error_type,
     GuestState guest_state,
     std::optional<mojom::PanelStateKind> panel_state_kind,
@@ -456,7 +454,7 @@ GlicNoWebviewContentsManager::OverlayContentsManager::DetermineOverlayState(
 }
 
 mojom::OverlayStatePtr
-GlicNoWebviewContentsManager::OverlayContentsManager::DetermineOverlayState() {
+GlicWebContentsManagerImpl::OverlayContentsManager::DetermineOverlayState() {
   std::optional<mojom::PanelStateKind> panel_state_kind;
   if (panel_state_) {
     panel_state_kind = (*panel_state_)->kind;
@@ -465,8 +463,7 @@ GlicNoWebviewContentsManager::OverlayContentsManager::DetermineOverlayState() {
                                profile_, *guest_main_page_loaded_);
 }
 
-void GlicNoWebviewContentsManager::OverlayContentsManager::
-    UpdateOverlayState() {
+void GlicWebContentsManagerImpl::OverlayContentsManager::UpdateOverlayState() {
   auto* overlay_ui = GetOverlayUI();
   if (!overlay_ui) {
     return;
@@ -477,7 +474,7 @@ void GlicNoWebviewContentsManager::OverlayContentsManager::
   }
 }
 
-void GlicNoWebviewContentsManager::OverlayContentsManager::SetVisibility(
+void GlicWebContentsManagerImpl::OverlayContentsManager::SetVisibility(
     content::Visibility visibility) {
   // The overlay WebContents is created on demand when needed and destroyed when
   // not in use. Visibility is applied once created.
@@ -486,7 +483,7 @@ void GlicNoWebviewContentsManager::OverlayContentsManager::SetVisibility(
   }
 }
 
-bool GlicNoWebviewContentsManager::OverlayContentsManager::ShouldReloadOnShow()
+bool GlicWebContentsManagerImpl::OverlayContentsManager::ShouldReloadOnShow()
     const {
   if (IsCrashed()) {
     return true;
@@ -494,7 +491,7 @@ bool GlicNoWebviewContentsManager::OverlayContentsManager::ShouldReloadOnShow()
   return error_type_->has_value() && IsTransientError(error_type_->value());
 }
 
-void GlicNoWebviewContentsManager::OverlayContentsManager::RenderFrameCreated(
+void GlicWebContentsManagerImpl::OverlayContentsManager::RenderFrameCreated(
     content::RenderFrameHost* render_frame_host) {
   if (render_frame_host->GetParentOrOuterDocument() ||
       !render_frame_host->GetView() || !web_contents_) {
@@ -504,7 +501,7 @@ void GlicNoWebviewContentsManager::OverlayContentsManager::RenderFrameCreated(
       GetGlicBackgroundColor(profile_, web_contents_->GetColorProvider()));
 }
 
-void GlicNoWebviewContentsManager::OverlayContentsManager::DidFinishNavigation(
+void GlicWebContentsManagerImpl::OverlayContentsManager::DidFinishNavigation(
     content::NavigationHandle* navigation_handle) {
   if (!navigation_handle->IsInPrimaryMainFrame() ||
       !navigation_handle->HasCommitted()) {
@@ -518,7 +515,7 @@ void GlicNoWebviewContentsManager::OverlayContentsManager::DidFinishNavigation(
   UpdateOverlayState();
 }
 
-void GlicNoWebviewContentsManager::OverlayContentsManager::
+void GlicWebContentsManagerImpl::OverlayContentsManager::
     PrimaryMainFrameWasResized(bool width_changed) {
   if (guest_state_ != GuestState::kLoading || !web_contents_ ||
       !web_contents_->GetRenderWidgetHostView()) {
@@ -533,14 +530,14 @@ void GlicNoWebviewContentsManager::OverlayContentsManager::
   owner_->ApplySizeToGuest();
 }
 
-void GlicNoWebviewContentsManager::OverlayContentsManager::
-    DidGetUserInteraction(const blink::WebInputEvent& event) {
+void GlicWebContentsManagerImpl::OverlayContentsManager::DidGetUserInteraction(
+    const blink::WebInputEvent& event) {
   if (owner_->host_ && IsDirectPanelInteractionEvent(event)) {
     owner_->host_->OnPanelUserInteraction();
   }
 }
 
-void GlicNoWebviewContentsManager::OverlayContentsManager::OnRetryClicked() {
+void GlicWebContentsManagerImpl::OverlayContentsManager::OnRetryClicked() {
   base::RecordAction(base::UserMetricsAction("Glic.Overlay.RetryClicked"));
   if (owner_->host_) {
     // Asynchronously request reload on the host so that Mojo message dispatch
@@ -550,12 +547,12 @@ void GlicNoWebviewContentsManager::OverlayContentsManager::OnRetryClicked() {
   }
 }
 
-void GlicNoWebviewContentsManager::OverlayContentsManager::OnSignInClicked() {
+void GlicWebContentsManagerImpl::OverlayContentsManager::OnSignInClicked() {
   base::RecordAction(base::UserMetricsAction("Glic.Overlay.SignInClicked"));
   StartGlicSignIn(
       profile_, web_contents_ ? web_contents_.get() : owner_->guest_contents(),
       base::BindOnce(
-          [](base::WeakPtr<GlicNoWebviewContentsManager> self,
+          [](base::WeakPtr<GlicWebContentsManagerImpl> self,
              base::WeakPtr<Host> host) {
             if (self) {
               if (self->error_type_.get() == mojom::ErrorPanelType::kSignIn) {
@@ -575,14 +572,14 @@ void GlicNoWebviewContentsManager::OverlayContentsManager::OnSignInClicked() {
           owner_->host_ ? owner_->host_->GetWeakPtr() : nullptr));
 }
 
-void GlicNoWebviewContentsManager::OverlayContentsManager::
+void GlicWebContentsManagerImpl::OverlayContentsManager::
     OnProfilePickerClicked() {
   base::RecordAction(
       base::UserMetricsAction("Glic.Overlay.ProfilePickerClicked"));
   GlicProfileManager::GetInstance()->ShowProfilePicker();
 }
 
-void GlicNoWebviewContentsManager::OverlayContentsManager::OpenUrlAndClosePanel(
+void GlicWebContentsManagerImpl::OverlayContentsManager::OpenUrlAndClosePanel(
     const GURL& url) {
   auto params = std::make_unique<NavigateParams>(
       profile_, url, ui::PAGE_TRANSITION_AUTO_TOPLEVEL);
@@ -591,41 +588,39 @@ void GlicNoWebviewContentsManager::OverlayContentsManager::OpenUrlAndClosePanel(
   OnClosePanelClicked();
 }
 
-void GlicNoWebviewContentsManager::OverlayContentsManager::
+void GlicWebContentsManagerImpl::OverlayContentsManager::
     OnIneligibleAccountHelpClicked() {
   base::RecordAction(
       base::UserMetricsAction("Glic.Overlay.IneligibleAccountHelpClicked"));
   OpenUrlAndClosePanel(GURL(features::kGlicIneligibleAccountHelpUrl.Get()));
 }
 
-void GlicNoWebviewContentsManager::OverlayContentsManager::
+void GlicWebContentsManagerImpl::OverlayContentsManager::
     OnLocationMismatchHelpClicked() {
   base::RecordAction(
       base::UserMetricsAction("Glic.Overlay.LocationMismatchHelpClicked"));
   OpenUrlAndClosePanel(GURL(features::kGlicLocationMismatchHelpUrl.Get()));
 }
 
-void GlicNoWebviewContentsManager::OverlayContentsManager::
+void GlicWebContentsManagerImpl::OverlayContentsManager::
     OnDisabledByAdminCloseClicked() {
   OnClosePanelClicked();
 }
 
-void GlicNoWebviewContentsManager::OverlayContentsManager::
+void GlicWebContentsManagerImpl::OverlayContentsManager::
     OnDisabledByAdminLinkClicked() {
   OpenUrlAndClosePanel(GURL(features::kGlicCaaLinkUrl.Get()));
   base::RecordAction(
       base::UserMetricsAction("Glic.DisabledByAdminPanelLinkClicked"));
 }
 
-void GlicNoWebviewContentsManager::OverlayContentsManager::
-    OnClosePanelClicked() {
+void GlicWebContentsManagerImpl::OverlayContentsManager::OnClosePanelClicked() {
   if (owner_->host_) {
     owner_->host_->ClosePanel();
   }
 }
 
-void GlicNoWebviewContentsManager::OverlayContentsManager::
-    OnShowErrorClicked() {
+void GlicWebContentsManagerImpl::OverlayContentsManager::OnShowErrorClicked() {
   if (error_type_ != mojom::ErrorPanelType::kError ||
       !GlicOverlayUI::IsShowErrorAllowed(profile_) ||
       !owner_->guest_contents() || owner_->guest_contents()->IsCrashed()) {
@@ -635,11 +630,11 @@ void GlicNoWebviewContentsManager::OverlayContentsManager::
   owner_->ShowGuestDirectly(GuestState::kGuestError);
 }
 
-void GlicNoWebviewContentsManager::OverlayContentsManager::OnRelaunchClicked() {
+void GlicWebContentsManagerImpl::OverlayContentsManager::OnRelaunchClicked() {
   MaybeRelaunchForProviderChange(profile_);
 }
 
-void GlicNoWebviewContentsManager::OverlayContentsManager::
+void GlicWebContentsManagerImpl::OverlayContentsManager::
     OnProviderSwitchNoticeContinueClicked() {
   if (!owner_->host_ ||
       owner_->host_->provider_switch_notice() == GlicProviderChange::kNone) {
@@ -651,17 +646,16 @@ void GlicNoWebviewContentsManager::OverlayContentsManager::
   owner_->UpdateForProfileReadyState(/*is_initial=*/true);
 }
 
-GlicNoWebviewContentsManager::GlicNoWebviewContentsManager(
-    Profile* profile,
-    GlicEnabling* enabling,
-    bool initially_hidden)
+GlicWebContentsManagerImpl::GlicWebContentsManagerImpl(Profile* profile,
+                                                       GlicEnabling* enabling,
+                                                       bool initially_hidden)
     : profile_(profile),
       enabling_(enabling),
       metrics_(std::make_unique<Metrics>(profile)),
       guest_state_{GuestState::kLoading},
       error_type_subscription_(error_type_.AddObserver(
           this,
-          &GlicNoWebviewContentsManager::UpdateDisplayState)),
+          &GlicWebContentsManagerImpl::UpdateDisplayState)),
       overlay_manager_(profile,
                        this,
                        error_type_,
@@ -675,7 +669,7 @@ GlicNoWebviewContentsManager::GlicNoWebviewContentsManager(
       zoom_controller_(
           privileged_guest_contents_.get(),
           profile ? profile->GetPrefs() : nullptr,
-          base::BindRepeating(&GlicNoWebviewContentsManager::OnZoomLevelChange,
+          base::BindRepeating(&GlicWebContentsManagerImpl::OnZoomLevelChange,
                               base::Unretained(this))) {
   CHECK(enabling_);
   CHECK(privileged_guest_contents_);
@@ -701,7 +695,7 @@ GlicNoWebviewContentsManager::GlicNoWebviewContentsManager(
 
   profile_ready_subscription_ =
       enabling_->RegisterProfileReadyStateChanged(base::BindRepeating(
-          &GlicNoWebviewContentsManager::OnProfileReadyStateChanged,
+          &GlicWebContentsManagerImpl::OnProfileReadyStateChanged,
           base::Unretained(this)));
   // Reload after GEiC sign-in completes if this instance is on the sign-in
   // panel, or is still loading (with no non-transient panel such as a
@@ -709,7 +703,7 @@ GlicNoWebviewContentsManager::GlicNoWebviewContentsManager(
   sign_in_completed_subscription_ = RegisterGlicSignInCompletedCallback(
       profile_,
       base::BindRepeating(
-          [](GlicNoWebviewContentsManager* self) {
+          [](GlicWebContentsManagerImpl* self) {
             if (self->error_type_.get() == mojom::ErrorPanelType::kSignIn ||
                 (!self->HasNonTransientError() &&
                  self->guest_state_.get() == GuestState::kLoading &&
@@ -725,7 +719,7 @@ GlicNoWebviewContentsManager::GlicNoWebviewContentsManager(
   UpdateForProfileReadyState(/*is_initial=*/true);
 }
 
-GlicNoWebviewContentsManager::~GlicNoWebviewContentsManager() {
+GlicWebContentsManagerImpl::~GlicWebContentsManagerImpl() {
 #if BUILDFLAG(IS_ANDROID)
   if (guest_contents() &&
       base::FeatureList::IsEnabled(features::kGlicAndroidOffscreenRendering)) {
@@ -734,46 +728,46 @@ GlicNoWebviewContentsManager::~GlicNoWebviewContentsManager() {
 #endif
 }
 
-content::WebContents* GlicNoWebviewContentsManager::guest_contents() const {
+content::WebContents* GlicWebContentsManagerImpl::guest_contents() const {
   return privileged_guest_contents_ ? privileged_guest_contents_->web_contents()
                                     : nullptr;
 }
 
-content::WebContents* GlicNoWebviewContentsManager::overlay_contents() const {
+content::WebContents* GlicWebContentsManagerImpl::overlay_contents() const {
   return overlay_manager_.web_contents();
 }
 
 mojom::GlicOverlayPageHandler*
-GlicNoWebviewContentsManager::GetOverlayPageHandlerForTesting() const {
+GlicWebContentsManagerImpl::GetOverlayPageHandlerForTesting() const {
   return const_cast<OverlayContentsManager&>(overlay_manager_)
       .GetPageHandlerForTesting();
 }
 
-content::WebContents* GlicNoWebviewContentsManager::EnsureOverlayContents() {
+content::WebContents* GlicWebContentsManagerImpl::EnsureOverlayContents() {
   return overlay_manager_.EnsureWebContents();
 }
 
-void GlicNoWebviewContentsManager::DestroyOverlayContents() {
+void GlicWebContentsManagerImpl::DestroyOverlayContents() {
   CancelOverlayDeletion();
   overlay_manager_.DestroyWebContents();
 }
 
-void GlicNoWebviewContentsManager::ScheduleOverlayDeletion(
+void GlicWebContentsManagerImpl::ScheduleOverlayDeletion(
     base::TimeDelta delay) {
   if (!overlay_contents()) {
     return;
   }
   overlay_deletion_timer_.Start(
       FROM_HERE, delay,
-      base::BindOnce(&GlicNoWebviewContentsManager::DestroyOverlayContents,
+      base::BindOnce(&GlicWebContentsManagerImpl::DestroyOverlayContents,
                      weak_ptr_factory_.GetWeakPtr()));
 }
 
-void GlicNoWebviewContentsManager::CancelOverlayDeletion() {
+void GlicWebContentsManagerImpl::CancelOverlayDeletion() {
   overlay_deletion_timer_.Stop();
 }
 
-void GlicNoWebviewContentsManager::AttachToHost(Host* host) {
+void GlicWebContentsManagerImpl::AttachToHost(Host* host) {
   CHECK(!host_);
   host_ = host;
 
@@ -794,7 +788,7 @@ void GlicNoWebviewContentsManager::AttachToHost(Host* host) {
   UpdateDisplayState();
 }
 
-void GlicNoWebviewContentsManager::AttachModalDialogManagerDelegate(
+void GlicWebContentsManagerImpl::AttachModalDialogManagerDelegate(
     ScopedModalDialogManagerDelegate& delegate) {
 #if !BUILDFLAG(IS_ANDROID)
   if (auto* overlay = overlay_manager_.web_contents()) {
@@ -807,30 +801,30 @@ void GlicNoWebviewContentsManager::AttachModalDialogManagerDelegate(
 }
 
 base::CallbackListSubscription
-GlicNoWebviewContentsManager::RegisterWebContentsChangedCallback(
+GlicWebContentsManagerImpl::RegisterWebContentsChangedCallback(
     WebContentsChangedCallback callback) {
   return web_contents_changed_callbacks_.Add(std::move(callback));
 }
 
-bool GlicNoWebviewContentsManager::IsShowingNativeLoading() const {
+bool GlicWebContentsManagerImpl::IsShowingNativeLoading() const {
   return state_ == DisplayState::kShowingNativeLoading;
 }
 
 base::CallbackListSubscription
-GlicNoWebviewContentsManager::RegisterNativeLoadingChangedCallback(
+GlicWebContentsManagerImpl::RegisterNativeLoadingChangedCallback(
     NativeLoadingChangedCallback callback) {
   return native_loading_changed_callbacks_.Add(std::move(callback));
 }
 
-std::optional<GuestState> GlicNoWebviewContentsManager::GetGuestState() const {
+std::optional<GuestState> GlicWebContentsManagerImpl::GetGuestState() const {
   return guest_state_.get();
 }
 
-GlicWebClientManager& GlicNoWebviewContentsManager::web_client_manager() {
+GlicWebClientManager& GlicWebContentsManagerImpl::web_client_manager() {
   return web_client_manager_;
 }
 
-bool GlicNoWebviewContentsManager::ShouldReloadOnShow() const {
+bool GlicWebContentsManagerImpl::ShouldReloadOnShow() const {
   if ((guest_contents() && guest_contents()->IsCrashed()) ||
       guest_state_.get() == GuestState::kGuestError) {
     return true;
@@ -838,17 +832,17 @@ bool GlicNoWebviewContentsManager::ShouldReloadOnShow() const {
   return overlay_manager_.ShouldReloadOnShow();
 }
 
-bool GlicNoWebviewContentsManager::IsCrashed() const {
+bool GlicWebContentsManagerImpl::IsCrashed() const {
   return (guest_contents() && guest_contents()->IsCrashed()) ||
          overlay_manager_.IsCrashed();
 }
 
-void GlicNoWebviewContentsManager::Zoom(mojom::ZoomAction zoom_action,
-                                        ZoomSource source) {
+void GlicWebContentsManagerImpl::Zoom(mojom::ZoomAction zoom_action,
+                                      ZoomSource source) {
   zoom_controller_.Zoom(zoom_action, source);
 }
 
-void GlicNoWebviewContentsManager::SetErrorCallback(
+void GlicWebContentsManagerImpl::SetErrorCallback(
     base::RepeatingClosure callback) {
   error_callback_ = std::move(callback);
   // `GlicWebContentsWarmingPool::TakeContainer()` passes a null `callback` to
@@ -860,7 +854,7 @@ void GlicNoWebviewContentsManager::SetErrorCallback(
   }
 }
 
-void GlicNoWebviewContentsManager::WaitForLoad(
+void GlicWebContentsManagerImpl::WaitForLoad(
     base::OnceCallback<void(bool failed)> callback) {
   const mojom::WebClientState state = web_client_manager_.web_client_state();
   if (state == mojom::WebClientState::kResponsive ||
@@ -875,7 +869,7 @@ void GlicNoWebviewContentsManager::WaitForLoad(
   pending_wait_for_load_callbacks_.push_back(std::move(callback));
 }
 
-void GlicNoWebviewContentsManager::ResolvePendingWaitForLoadCallbacks() {
+void GlicWebContentsManagerImpl::ResolvePendingWaitForLoadCallbacks() {
   if (pending_wait_for_load_callbacks_.empty()) {
     return;
   }
@@ -892,17 +886,17 @@ void GlicNoWebviewContentsManager::ResolvePendingWaitForLoadCallbacks() {
   }
 }
 
-void GlicNoWebviewContentsManager::OnZoomLevelChange() {
+void GlicWebContentsManagerImpl::OnZoomLevelChange() {
   if (host_) {
     host_->instance_metrics().OnZoomLevelChange();
   }
 }
 
-void GlicNoWebviewContentsManager::NotifyWebContentsChanged() {
+void GlicWebContentsManagerImpl::NotifyWebContentsChanged() {
   web_contents_changed_callbacks_.Notify(active_web_contents());
 }
 
-void GlicNoWebviewContentsManager::ApplySizeToGuest() {
+void GlicWebContentsManagerImpl::ApplySizeToGuest() {
   if (!guest_contents()) {
     return;
   }
@@ -960,7 +954,7 @@ void GlicNoWebviewContentsManager::ApplySizeToGuest() {
   }
 }
 
-void GlicNoWebviewContentsManager::ShowGuestDirectly(GuestState state) {
+void GlicWebContentsManagerImpl::ShowGuestDirectly(GuestState state) {
   CHECK_NE(state, GuestState::kLoading);
   if (!HasNonTransientError()) {
     guest_state_.Set(state);
@@ -972,8 +966,8 @@ void GlicNoWebviewContentsManager::ShowGuestDirectly(GuestState state) {
   }
 }
 
-GlicNoWebviewContentsManager::DisplayState
-GlicNoWebviewContentsManager::CalculateDesiredState() const {
+GlicWebContentsManagerImpl::DisplayState
+GlicWebContentsManagerImpl::CalculateDesiredState() const {
   if (!is_visible_) {
     return host_ ? DisplayState::kAttachedHidden : DisplayState::kWarming;
   }
@@ -992,12 +986,12 @@ GlicNoWebviewContentsManager::CalculateDesiredState() const {
   return DisplayState::kShowingOverlay;
 }
 
-bool GlicNoWebviewContentsManager::HasClientLoadFailed() const {
+bool GlicWebContentsManagerImpl::HasClientLoadFailed() const {
   return CurrentClientLoadErrorReason().has_value();
 }
 
 std::optional<ClientLoadErrorReason>
-GlicNoWebviewContentsManager::CurrentClientLoadErrorReason() const {
+GlicWebContentsManagerImpl::CurrentClientLoadErrorReason() const {
   // Unresponsiveness is deliberately not included: the client is still
   // connected and can become responsive again without being reloaded.
   if (error_type_->has_value()) {
@@ -1012,7 +1006,7 @@ GlicNoWebviewContentsManager::CurrentClientLoadErrorReason() const {
   return std::nullopt;
 }
 
-void GlicNoWebviewContentsManager::UpdateClientLoadFailed() {
+void GlicWebContentsManagerImpl::UpdateClientLoadFailed() {
   if (host_) {
     if (std::optional<ClientLoadErrorReason> reason =
             CurrentClientLoadErrorReason()) {
@@ -1024,7 +1018,7 @@ void GlicNoWebviewContentsManager::UpdateClientLoadFailed() {
   ResolvePendingWaitForLoadCallbacks();
 }
 
-void GlicNoWebviewContentsManager::UpdateDisplayState() {
+void GlicWebContentsManagerImpl::UpdateDisplayState() {
   UpdateClientLoadFailed();
   DisplayState desired = CalculateDesiredState();
   if (state_ != desired) {
@@ -1034,7 +1028,7 @@ void GlicNoWebviewContentsManager::UpdateDisplayState() {
   UpdateLoadingTimer();
 }
 
-void GlicNoWebviewContentsManager::OnGuestNavigationStarted() {
+void GlicWebContentsManagerImpl::OnGuestNavigationStarted() {
   StopGuestBootstrap();
   guest_main_page_loaded_.Set(false);
   guest_state_.Set(GuestState::kLoading);
@@ -1054,12 +1048,12 @@ void GlicNoWebviewContentsManager::OnGuestNavigationStarted() {
   UpdateDisplayState();
 }
 
-void GlicNoWebviewContentsManager::OnGuestMainPageLoaded() {
+void GlicWebContentsManagerImpl::OnGuestMainPageLoaded() {
   guest_main_page_loaded_.Set(true);
   UpdateDisplayState();
 }
 
-void GlicNoWebviewContentsManager::OnGuestNavigated(
+void GlicWebContentsManagerImpl::OnGuestNavigated(
     const GURL& url,
     bool is_api_allowed,
     mojom::GuestPageType page_type) {
@@ -1143,7 +1137,7 @@ void GlicNoWebviewContentsManager::OnGuestNavigated(
   UpdateClientLoadFailed();
 }
 
-void GlicNoWebviewContentsManager::StartGuestBootstrap() {
+void GlicWebContentsManagerImpl::StartGuestBootstrap() {
   if (GetGlicProviderSpec(profile_).SupportsApiBundleResource()) {
     return;
   }
@@ -1155,7 +1149,7 @@ void GlicNoWebviewContentsManager::StartGuestBootstrap() {
       ISOLATED_WORLD_ID_CHROME_INTERNAL);
 }
 
-void GlicNoWebviewContentsManager::StopGuestBootstrap() {
+void GlicWebContentsManagerImpl::StopGuestBootstrap() {
   if (GetGlicProviderSpec(profile_).SupportsApiBundleResource()) {
     return;
   }
@@ -1168,7 +1162,7 @@ void GlicNoWebviewContentsManager::StopGuestBootstrap() {
       kStopScript, base::NullCallback(), ISOLATED_WORLD_ID_CHROME_INTERNAL);
 }
 
-void GlicNoWebviewContentsManager::OnGuestProcessGone(
+void GlicWebContentsManagerImpl::OnGuestProcessGone(
     base::TerminationStatus status) {
   StopGuestBootstrap();
   guest_main_page_loaded_.Set(false);
@@ -1177,7 +1171,7 @@ void GlicNoWebviewContentsManager::OnGuestProcessGone(
                 GlicWebClientManager::ReasonForGuestProcessGone(status));
 }
 
-void GlicNoWebviewContentsManager::OnWebClientCreated() {
+void GlicWebContentsManagerImpl::OnWebClientCreated() {
   StopGuestBootstrap();
   guest_state_.Set(GuestState::kReady);
   ClearTransientErrorState();
@@ -1185,7 +1179,7 @@ void GlicNoWebviewContentsManager::OnWebClientCreated() {
   UpdateDisplayState();
 }
 
-void GlicNoWebviewContentsManager::OnWebClientStateChanged(
+void GlicWebContentsManagerImpl::OnWebClientStateChanged(
     mojom::WebClientState state) {
   switch (state) {
     case mojom::WebClientState::kWarmed:
@@ -1209,7 +1203,7 @@ void GlicNoWebviewContentsManager::OnWebClientStateChanged(
   }
 }
 
-void GlicNoWebviewContentsManager::LoadGuest() {
+void GlicWebContentsManagerImpl::LoadGuest() {
   guest_main_page_loaded_.Set(false);
   guest_state_.Set(GuestState::kLoading);
   UpdateClientLoadFailed();
@@ -1220,7 +1214,7 @@ void GlicNoWebviewContentsManager::LoadGuest() {
       content::NavigationController::LoadURLParams(guest_url));
 }
 
-void GlicNoWebviewContentsManager::TransitionTo(DisplayState next_state) {
+void GlicWebContentsManagerImpl::TransitionTo(DisplayState next_state) {
   if (state_ == next_state) {
     return;
   }
@@ -1288,9 +1282,8 @@ void GlicNoWebviewContentsManager::TransitionTo(DisplayState next_state) {
   web_client_manager_.SetGuestMounted(state_ == DisplayState::kShowingGuest);
 }
 
-void GlicNoWebviewContentsManager::SetErrorState(
-    mojom::ErrorPanelType error_type,
-    ClientLoadErrorReason reason) {
+void GlicWebContentsManagerImpl::SetErrorState(mojom::ErrorPanelType error_type,
+                                               ClientLoadErrorReason reason) {
   // If we already have a deterministic / policy error state (like sign-in
   // required, ineligible account, disabled by admin, location mismatch), do not
   // overwrite it with a generic transient error (e.g. kError or kOffline).
@@ -1314,19 +1307,19 @@ void GlicNoWebviewContentsManager::SetErrorState(
   }
 }
 
-void GlicNoWebviewContentsManager::ClearErrorState() {
+void GlicWebContentsManagerImpl::ClearErrorState() {
   error_reason_.reset();
   error_type_.Set(std::nullopt);
   UpdateDisplayState();
 }
 
-void GlicNoWebviewContentsManager::ClearTransientErrorState() {
+void GlicWebContentsManagerImpl::ClearTransientErrorState() {
   if (error_type_->has_value() && IsTransientError(error_type_->value())) {
     ClearErrorState();
   }
 }
 
-void GlicNoWebviewContentsManager::UpdateForProfileReadyState(bool is_initial) {
+void GlicWebContentsManagerImpl::UpdateForProfileReadyState(bool is_initial) {
   // A pending provider change takes priority over profile errors, since a
   // relaunch replaces the provider they describe. The provider switch notice is
   // shown before them too, until the user continues.
@@ -1347,7 +1340,7 @@ void GlicNoWebviewContentsManager::UpdateForProfileReadyState(bool is_initial) {
   }
 }
 
-bool GlicNoWebviewContentsManager::MaybeSetPendingProviderChangeError() {
+bool GlicWebContentsManagerImpl::MaybeSetPendingProviderChangeError() {
   // Decided once per instance, when its host is created. Contents that aren't
   // attached to a host yet (e.g. warmed) load normally until they attach.
   GlicProviderChange pending_change =
@@ -1364,7 +1357,7 @@ bool GlicNoWebviewContentsManager::MaybeSetPendingProviderChangeError() {
   return true;
 }
 
-bool GlicNoWebviewContentsManager::MaybeSetProviderSwitchNotice() {
+bool GlicWebContentsManagerImpl::MaybeSetProviderSwitchNotice() {
   const std::optional<mojom::ErrorPanelType> error =
       host_ ? ErrorForProviderSwitchNotice(host_->provider_switch_notice())
             : std::nullopt;
@@ -1378,11 +1371,11 @@ bool GlicNoWebviewContentsManager::MaybeSetProviderSwitchNotice() {
   return true;
 }
 
-bool GlicNoWebviewContentsManager::MaybeShowProviderChangePanel() {
+bool GlicWebContentsManagerImpl::MaybeShowProviderChangePanel() {
   return MaybeSetPendingProviderChangeError() || MaybeSetProviderSwitchNotice();
 }
 
-void GlicNoWebviewContentsManager::SetGuestNavigationErrorState(
+void GlicWebContentsManagerImpl::SetGuestNavigationErrorState(
     mojom::ErrorPanelType error_type,
     ClientLoadErrorReason reason) {
   // Warmed contents can finish loading the guest after their host is attached,
@@ -1395,22 +1388,21 @@ void GlicNoWebviewContentsManager::SetGuestNavigationErrorState(
   SetErrorState(error_type, reason);
 }
 
-bool GlicNoWebviewContentsManager::HasNonTransientError() const {
+bool GlicWebContentsManagerImpl::HasNonTransientError() const {
   return error_type_->has_value() && !IsTransientError(error_type_->value());
 }
 
-void GlicNoWebviewContentsManager::OnProfileReadyStateChanged() {
+void GlicWebContentsManagerImpl::OnProfileReadyStateChanged() {
   UpdateForProfileReadyState(/*is_initial=*/false);
 }
 
-void GlicNoWebviewContentsManager::OnProviderSwitchNoticeCleared() {
+void GlicWebContentsManagerImpl::OnProviderSwitchNoticeCleared() {
   if (error_reason_ == ClientLoadErrorReason::kProviderSwitchNotice) {
     UpdateForProfileReadyState(/*is_initial=*/true);
   }
 }
 
-void GlicNoWebviewContentsManager::SetVisibility(
-    content::Visibility visibility) {
+void GlicWebContentsManagerImpl::SetVisibility(content::Visibility visibility) {
   is_visible_ = (visibility == content::Visibility::VISIBLE);
   // Don't keep hidden guest contents, if they're not in a good state. Check on
   // delay after hide.
@@ -1420,7 +1412,7 @@ void GlicNoWebviewContentsManager::SetVisibility(
     unconnected_hibernation_timer_.Start(
         FROM_HERE,
         std::max(kHibernateDisconnectedClientDelay, GetMaxLoadingTime()), this,
-        &GlicNoWebviewContentsManager::OnHibernationTimerExpired);
+        &GlicWebContentsManagerImpl::OnHibernationTimerExpired);
   }
 
   // Update the guest WebContents visibility before `UpdateDisplayState()` so
@@ -1446,8 +1438,7 @@ void GlicNoWebviewContentsManager::SetVisibility(
   }
 }
 
-content::WebContents* GlicNoWebviewContentsManager::active_web_contents()
-    const {
+content::WebContents* GlicWebContentsManagerImpl::active_web_contents() const {
   switch (state_) {
     case DisplayState::kShowingGuest:
       return guest_contents();
@@ -1460,7 +1451,7 @@ content::WebContents* GlicNoWebviewContentsManager::active_web_contents()
   }
 }
 
-void GlicNoWebviewContentsManager::OnActuatingChanged(bool actuating) {
+void GlicWebContentsManagerImpl::OnActuatingChanged(bool actuating) {
   if (!actuating) {
     is_actuating_ = false;
     guest_capture_runner_.RunAndReset();
@@ -1478,13 +1469,13 @@ void GlicNoWebviewContentsManager::OnActuatingChanged(bool actuating) {
   UpdateActuationTracker();
 }
 
-void GlicNoWebviewContentsManager::OnTaskTabsVisibilityChanged(
+void GlicWebContentsManagerImpl::OnTaskTabsVisibilityChanged(
     bool has_visible_tab) {
   is_actuating_on_visible_tab_ = has_visible_tab;
   UpdateActuationTracker();
 }
 
-void GlicNoWebviewContentsManager::UpdateActuationTracker() {
+void GlicWebContentsManagerImpl::UpdateActuationTracker() {
   if (!guest_contents()) {
     return;
   }
@@ -1498,14 +1489,14 @@ void GlicNoWebviewContentsManager::UpdateActuationTracker() {
       guest_contents(), state);
 }
 
-void GlicNoWebviewContentsManager::UpdateLoadingTimer() {
+void GlicWebContentsManagerImpl::UpdateLoadingTimer() {
   bool should_run_timer =
       guest_state_ == GuestState::kLoading && !error_type_->has_value();
   if (should_run_timer) {
     if (!loading_timer_.IsRunning()) {
       loading_timer_.Start(
           FROM_HERE, GetMaxLoadingTime(),
-          base::BindOnce(&GlicNoWebviewContentsManager::OnLoadingTimeout,
+          base::BindOnce(&GlicWebContentsManagerImpl::OnLoadingTimeout,
                          weak_ptr_factory_.GetWeakPtr()));
     }
   } else {
@@ -1513,7 +1504,7 @@ void GlicNoWebviewContentsManager::UpdateLoadingTimer() {
   }
 }
 
-void GlicNoWebviewContentsManager::OnLoadingTimeout() {
+void GlicWebContentsManagerImpl::OnLoadingTimeout() {
   const ClientLoadErrorReason reason =
       web_client_manager_.ReasonForClientLoadTimeout();
   if (!is_visible_ && guest_contents()) {
@@ -1522,7 +1513,7 @@ void GlicNoWebviewContentsManager::OnLoadingTimeout() {
   SetErrorState(mojom::ErrorPanelType::kError, reason);
 }
 
-void GlicNoWebviewContentsManager::OnHibernationTimerExpired() {
+void GlicWebContentsManagerImpl::OnHibernationTimerExpired() {
   if (!host_ || host_->IsWebClientConnected()) {
     return;
   }
@@ -1533,7 +1524,7 @@ void GlicNoWebviewContentsManager::OnHibernationTimerExpired() {
     unconnected_hibernation_timer_.Start(
         FROM_HERE,
         std::max(kHibernateDisconnectedClientDelay, GetMaxLoadingTime()), this,
-        &GlicNoWebviewContentsManager::OnHibernationTimerExpired);
+        &GlicWebContentsManagerImpl::OnHibernationTimerExpired);
   }
 }
 

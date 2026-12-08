@@ -287,7 +287,7 @@ TEST_F(GlicZoomControllerTest,
   std::unique_ptr<pwc::PrivilegedWebContents> new_pwc = CreatePwc();
 
   // Create controller BEFORE the first navigation (matching production
-  // GlicNoWebviewContentsManager construction order).
+  // GlicWebContentsManagerImpl construction order).
   GlicZoomController new_controller(new_pwc.get(), prefs());
   EXPECT_DOUBLE_EQ(new_controller.GetCurrentZoomFactor(), 1.5);
 

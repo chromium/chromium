@@ -2,8 +2,8 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#ifndef CHROME_BROWSER_GLIC_HOST_GLIC_NO_WEBVIEW_CONTENTS_MANAGER_H_
-#define CHROME_BROWSER_GLIC_HOST_GLIC_NO_WEBVIEW_CONTENTS_MANAGER_H_
+#ifndef CHROME_BROWSER_GLIC_HOST_GLIC_WEB_CONTENTS_MANAGER_IMPL_H_
+#define CHROME_BROWSER_GLIC_HOST_GLIC_WEB_CONTENTS_MANAGER_IMPL_H_
 
 #include <memory>
 #include <optional>
@@ -61,11 +61,8 @@ class Host;
 // Implements `GlicWebContentsManager` to provide the active WebContents to the
 // host UI, swapping from the overlay WebContents to the guest WebContents once
 // the guest is connected and responsive.
-//
-// TODO(b/555365681): Rename to GlicWebContentsManagerImpl once
-// GlicWebUIContentsManager is removed.
-class GlicNoWebviewContentsManager : public GlicWebContentsManager,
-                                     public GlicWebClientManager::Delegate {
+class GlicWebContentsManagerImpl : public GlicWebContentsManager,
+                                   public GlicWebClientManager::Delegate {
  public:
   using GuestState = glic::GuestState;
 
@@ -76,7 +73,7 @@ class GlicNoWebviewContentsManager : public GlicWebContentsManager,
    public:
     OverlayContentsManager(
         Profile* profile,
-        GlicNoWebviewContentsManager* owner,
+        GlicWebContentsManagerImpl* owner,
         ObservableValueView<std::optional<mojom::ErrorPanelType>>& error_type,
         ObservableValueView<GuestState>& guest_state,
         ObservableValueView<bool>& guest_main_page_loaded);
@@ -142,7 +139,7 @@ class GlicNoWebviewContentsManager : public GlicWebContentsManager,
     void OpenUrlAndClosePanel(const GURL& url);
 
     raw_ptr<Profile> profile_;
-    raw_ptr<GlicNoWebviewContentsManager> owner_;
+    raw_ptr<GlicWebContentsManagerImpl> owner_;
     std::unique_ptr<content::WebContents> web_contents_;
     ObservedValue<std::optional<mojom::ErrorPanelType>> error_type_;
     ObservedValue<GuestState> guest_state_;
@@ -150,12 +147,12 @@ class GlicNoWebviewContentsManager : public GlicWebContentsManager,
     std::optional<ObservedValue<mojom::PanelState>> panel_state_;
   };
 
-  GlicNoWebviewContentsManager(Profile* profile,
-                               GlicEnabling* enabling,
-                               bool initially_hidden);
-  ~GlicNoWebviewContentsManager() override;
-  GlicNoWebviewContentsManager(const GlicNoWebviewContentsManager&) = delete;
-  GlicNoWebviewContentsManager& operator=(const GlicNoWebviewContentsManager&) =
+  GlicWebContentsManagerImpl(Profile* profile,
+                             GlicEnabling* enabling,
+                             bool initially_hidden);
+  ~GlicWebContentsManagerImpl() override;
+  GlicWebContentsManagerImpl(const GlicWebContentsManagerImpl&) = delete;
+  GlicWebContentsManagerImpl& operator=(const GlicWebContentsManagerImpl&) =
       delete;
 
   // GlicWebContentsManager implementation:
@@ -422,26 +419,26 @@ class GlicNoWebviewContentsManager : public GlicWebContentsManager,
   base::RepeatingClosure error_callback_;
   std::vector<base::OnceCallback<void(bool)>> pending_wait_for_load_callbacks_;
 
-  base::WeakPtrFactory<GlicNoWebviewContentsManager> weak_ptr_factory_{this};
+  base::WeakPtrFactory<GlicWebContentsManagerImpl> weak_ptr_factory_{this};
 };
 
 inline std::ostream& operator<<(
     std::ostream& os,
-    GlicNoWebviewContentsManager::DisplayState state) {
+    GlicWebContentsManagerImpl::DisplayState state) {
   switch (state) {
-    case GlicNoWebviewContentsManager::DisplayState::kWarming:
+    case GlicWebContentsManagerImpl::DisplayState::kWarming:
       return os << "kWarming";
-    case GlicNoWebviewContentsManager::DisplayState::kAttachedHidden:
+    case GlicWebContentsManagerImpl::DisplayState::kAttachedHidden:
       return os << "kAttachedHidden";
-    case GlicNoWebviewContentsManager::DisplayState::kShowingNativeLoading:
+    case GlicWebContentsManagerImpl::DisplayState::kShowingNativeLoading:
       return os << "kShowingNativeLoading";
-    case GlicNoWebviewContentsManager::DisplayState::kShowingOverlay:
+    case GlicWebContentsManagerImpl::DisplayState::kShowingOverlay:
       return os << "kShowingOverlay";
-    case GlicNoWebviewContentsManager::DisplayState::kShowingGuest:
+    case GlicWebContentsManagerImpl::DisplayState::kShowingGuest:
       return os << "kShowingGuest";
   }
 }
 
 }  // namespace glic
 
-#endif  // CHROME_BROWSER_GLIC_HOST_GLIC_NO_WEBVIEW_CONTENTS_MANAGER_H_
+#endif  // CHROME_BROWSER_GLIC_HOST_GLIC_WEB_CONTENTS_MANAGER_IMPL_H_

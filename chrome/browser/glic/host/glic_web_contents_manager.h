@@ -23,15 +23,9 @@ class GlicWebClientManager;
 class ScopedModalDialogManagerDelegate;
 
 // Abstract interface managing the lifecycle, presentation, and client routing
-// of the WebContents backing a Glic panel instance.
-//
-// There are two concrete implementations:
-// 1. `GlicWebUIContentsManager`: Hosts the guest client inside a nested
-//    `<webview>` tag within a single WebUI WebContents (`chrome://glic`).
-// 2. `GlicNoWebviewContentsManager`: Uses a standalone PrivilegedWebContents
-//    (PWC) for the guest and an independent WebUI WebContents
-//    (`chrome://glic/overlay`) for loading/error overlays that are swapped as
-//    needed.
+// of the WebContents backing a Glic panel instance. Implemented by
+// `GlicWebContentsManagerImpl` in production (and `FakeWebContentsManager` in
+// unit tests).
 class GlicWebContentsManager {
  public:
   using WebContentsChangedCallback =

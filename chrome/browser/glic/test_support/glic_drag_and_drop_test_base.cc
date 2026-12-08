@@ -107,7 +107,7 @@ void GlicDragAndDropTestBase::PrepareGuestForDrag(Host& glic_host) {
   EXPECT_TRUE(content::WaitForLoadStop(guest_contents));
   ExecuteJsTest();
 
-  // Wait for `GlicNoWebviewContentsManager` to swap `active_web_contents()` to
+  // Wait for `GlicWebContentsManagerImpl` to swap `active_web_contents()` to
   // `guest_contents`.
   ASSERT_TRUE(base::test::RunUntil(
       [&]() { return glic_host.active_web_contents() == guest_contents; }));

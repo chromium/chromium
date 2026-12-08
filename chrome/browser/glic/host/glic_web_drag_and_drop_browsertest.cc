@@ -370,7 +370,7 @@ IN_PROC_BROWSER_TEST_F(GlicDragEligibilityBrowserTest,
 
   // `GlicDragEligibilityMonitor::TakeDragSourceInfo` consumes the entry on the
   // first lookup, so replaying the same `drag_id` must fail closed. Re-query
-  // `active_web_contents()` in case `GlicNoWebviewContentsManager` swapped out
+  // `active_web_contents()` in case `GlicWebContentsManagerImpl` swapped out
   // the loading overlay during `RunUntil`.
   glic_webui = glic_instance->host().active_web_contents();
   ASSERT_TRUE(glic_webui);

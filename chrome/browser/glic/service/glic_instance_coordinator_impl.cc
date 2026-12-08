@@ -333,7 +333,7 @@ void GlicInstanceCoordinatorImpl::OnProfileReadyStateChanged() {
   if (std::exchange(had_primary_account_, has_primary_account) &&
       !has_primary_account) {
     // Close all instances before any instance's
-    // GlicNoWebviewContentsManager::OnProfileReadyStateChanged() runs. Because
+    // GlicWebContentsManagerImpl::OnProfileReadyStateChanged() runs. Because
     // this coordinator registers on GlicEnabling before any instance is
     // created, removing instances here covers both sign-out paths:
     // ClearPrimaryAccount() revoking tokens (firing

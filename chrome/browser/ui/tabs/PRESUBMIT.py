@@ -106,7 +106,7 @@ _ALLOWED_CREATE_FOR_CALLS = (
   'permissions::PermissionRequestManager::CreateForWebContents',
   # PrefsTabHelper is also attached to non-tab WebContents in DevToolsWindow,
   # ChromeExtensionHostDelegate::OnExtensionHostCreated,
-  # GlicNoWebviewContentsManager, GlicWebUIContentsManager,
+  # GlicWebContentsManagerImpl,
   # glic::OnGuestAdded, WebUIContentsPreloadManager, and WebUIContentsWrapper,
   # so WebContents must own it.
   'PrefsTabHelper::CreateForWebContents',

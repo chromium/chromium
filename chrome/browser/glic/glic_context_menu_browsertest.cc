@@ -10,7 +10,7 @@
 #include "chrome/browser/devtools/devtools_window_testing.h"
 #include "chrome/browser/extensions/chrome_test_extension_loader.h"
 #include "chrome/browser/glic/glic_selection_observer.h"
-#include "chrome/browser/glic/host/glic_no_webview_contents_manager.h"
+#include "chrome/browser/glic/host/glic_web_contents_manager_impl.h"
 #include "chrome/browser/glic/public/features.h"
 #include "chrome/browser/glic/public/glic_enabling.h"
 #include "chrome/browser/glic/public/glic_keyed_service.h"
@@ -1316,8 +1316,8 @@ INSTANTIATE_TEST_SUITE_P(,
 
 IN_PROC_BROWSER_TEST_P(GlicNoWebviewOverlayContextMenuBrowserTest,
                        OverlayContextMenuShowsReloadAndSuppressesPageItems) {
-  GlicNoWebviewContentsManager manager(GetProfile(), &service()->enabling(),
-                                       /*initially_hidden=*/false);
+  GlicWebContentsManagerImpl manager(GetProfile(), &service()->enabling(),
+                                     /*initially_hidden=*/false);
   manager.SetVisibility(content::Visibility::VISIBLE);
   if (GetParam()) {
     // The native placeholder replaces the loading overlay, so show an error.
@@ -1325,7 +1325,7 @@ IN_PROC_BROWSER_TEST_P(GlicNoWebviewOverlayContextMenuBrowserTest,
                           ClientLoadErrorReason::kClientError);
   }
   ASSERT_EQ(manager.state(),
-            GlicNoWebviewContentsManager::DisplayState::kShowingOverlay);
+            GlicWebContentsManagerImpl::DisplayState::kShowingOverlay);
   content::WebContents* overlay = manager.overlay_contents();
   ASSERT_TRUE(overlay);
 

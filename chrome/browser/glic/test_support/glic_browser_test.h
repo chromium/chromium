@@ -35,9 +35,9 @@
 #include "chrome/browser/glic/common/local_hotkey_manager.h"
 #include "chrome/browser/glic/glic_enums.h"
 #include "chrome/browser/glic/host/glic.mojom-shared.h"
-#include "chrome/browser/glic/host/glic_no_webview_contents_manager.h"
 #include "chrome/browser/glic/host/glic_overlay.mojom.h"
 #include "chrome/browser/glic/host/glic_overlay_ui.h"
+#include "chrome/browser/glic/host/glic_web_contents_manager_impl.h"
 #include "chrome/browser/glic/host/glic_web_contents_warming_pool.h"
 #include "chrome/browser/glic/public/features.h"
 #include "chrome/browser/glic/public/glic_enabling.h"
@@ -1065,7 +1065,7 @@ class GlicBrowserTestMixin : public T {
           if (!target) {
             return "no instance";
           }
-          auto* manager = static_cast<GlicNoWebviewContentsManager*>(
+          auto* manager = static_cast<GlicWebContentsManagerImpl*>(
               target->host().contents_manager());
           if (!manager) {
             return "no contents manager";
@@ -1081,7 +1081,7 @@ class GlicBrowserTestMixin : public T {
     RETURN_IF_ERROR(WaitForErrorPanelType(error_panel_type, instance));
     GlicInstanceImpl* target = GetInstanceImpl(instance);
     if (target) {
-      auto* manager = static_cast<GlicNoWebviewContentsManager*>(
+      auto* manager = static_cast<GlicWebContentsManagerImpl*>(
           target->host().contents_manager());
       if (manager && manager->overlay_contents()) {
         if (!content::WaitForLoadStop(manager->overlay_contents())) {
@@ -1093,10 +1093,10 @@ class GlicBrowserTestMixin : public T {
   }
 
   [[nodiscard]] TestResult<> WaitForDisplayState(
-      GlicNoWebviewContentsManager::DisplayState display_state,
+      GlicWebContentsManagerImpl::DisplayState display_state,
       GlicInstance* instance = nullptr) {
     auto to_string =
-        [](GlicNoWebviewContentsManager::DisplayState state) -> std::string {
+        [](GlicWebContentsManagerImpl::DisplayState state) -> std::string {
       std::stringstream ss;
       ss << state;
       return ss.str();
@@ -1107,7 +1107,7 @@ class GlicBrowserTestMixin : public T {
           if (!target) {
             return "no instance";
           }
-          auto* manager = static_cast<GlicNoWebviewContentsManager*>(
+          auto* manager = static_cast<GlicWebContentsManagerImpl*>(
               target->host().contents_manager());
           if (!manager) {
             return "no contents manager";
@@ -1122,24 +1122,24 @@ class GlicBrowserTestMixin : public T {
   [[nodiscard]] TestResult<> WaitUntilGuestIsShowing(
       GlicInstance* instance = nullptr) {
     return WaitForDisplayState(
-        GlicNoWebviewContentsManager::DisplayState::kShowingGuest, instance);
+        GlicWebContentsManagerImpl::DisplayState::kShowingGuest, instance);
   }
 
   [[nodiscard]] TestResult<> WaitForGuestState(
-      GlicNoWebviewContentsManager::GuestState guest_state,
+      GlicWebContentsManagerImpl::GuestState guest_state,
       GlicInstance* instance = nullptr) {
     auto to_string =
-        [](GlicNoWebviewContentsManager::GuestState state) -> std::string {
+        [](GlicWebContentsManagerImpl::GuestState state) -> std::string {
       switch (state) {
-        case GlicNoWebviewContentsManager::GuestState::kLoading:
+        case GlicWebContentsManagerImpl::GuestState::kLoading:
           return "kLoading";
-        case GlicNoWebviewContentsManager::GuestState::kReady:
+        case GlicWebContentsManagerImpl::GuestState::kReady:
           return "kReady";
-        case GlicNoWebviewContentsManager::GuestState::kLogin:
+        case GlicWebContentsManagerImpl::GuestState::kLogin:
           return "kLogin";
-        case GlicNoWebviewContentsManager::GuestState::kGuestError:
+        case GlicWebContentsManagerImpl::GuestState::kGuestError:
           return "kGuestError";
-        case GlicNoWebviewContentsManager::GuestState::kSecurityInterstitial:
+        case GlicWebContentsManagerImpl::GuestState::kSecurityInterstitial:
           return "kSecurityInterstitial";
       }
     };
@@ -1149,7 +1149,7 @@ class GlicBrowserTestMixin : public T {
           if (!target) {
             return "no instance";
           }
-          auto* manager = static_cast<GlicNoWebviewContentsManager*>(
+          auto* manager = static_cast<GlicWebContentsManagerImpl*>(
               target->host().contents_manager());
           if (!manager) {
             return "no contents manager";

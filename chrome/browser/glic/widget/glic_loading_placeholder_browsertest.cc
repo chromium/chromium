@@ -11,7 +11,7 @@
 #include "base/time/time.h"
 #include "chrome/browser/glic/common/local_hotkey_manager.h"
 #include "chrome/browser/glic/host/glic.mojom-shared.h"
-#include "chrome/browser/glic/host/glic_no_webview_contents_manager.h"
+#include "chrome/browser/glic/host/glic_web_contents_manager_impl.h"
 #include "chrome/browser/glic/host/host.h"
 #include "chrome/browser/glic/public/features.h"
 #include "chrome/browser/glic/service/glic_instance_impl.h"
@@ -41,12 +41,11 @@
 namespace glic {
 namespace {
 
-GlicNoWebviewContentsManager* GetNoWebviewContentsManager(
-    GlicInstanceImpl* instance) {
+GlicWebContentsManagerImpl* GetContentsManager(GlicInstanceImpl* instance) {
   if (!instance) {
     return nullptr;
   }
-  return static_cast<GlicNoWebviewContentsManager*>(
+  return static_cast<GlicWebContentsManagerImpl*>(
       instance->host().contents_manager());
 }
 
@@ -75,7 +74,7 @@ class GlicNoWebviewNativeLoadingPlaceholderDesktopBrowserTest
 IN_PROC_BROWSER_TEST_F(GlicNoWebviewNativeLoadingPlaceholderDesktopBrowserTest,
                        SidePanelShowsPlaceholderAndSwitchesToOverlayOnError) {
   ASSERT_OK_AND_ASSIGN(GlicInstanceImpl * instance, OpenGlicForActiveTab());
-  auto* manager = GetNoWebviewContentsManager(instance);
+  auto* manager = GetContentsManager(instance);
   ASSERT_NE(manager, nullptr);
 
   GlicView* glic_view = GetGlicViewForInstance(instance);
@@ -169,7 +168,7 @@ IN_PROC_BROWSER_TEST_F(GlicNoWebviewNativeLoadingPlaceholderDesktopBrowserTest,
   ASSERT_OK_AND_ASSIGN(GlicInstanceImpl * detached_instance,
                        OpenGlicForActiveTabAndDetach());
   EXPECT_TRUE(detached_instance->host().IsShowingNativeLoading());
-  auto* detached_manager = GetNoWebviewContentsManager(detached_instance);
+  auto* detached_manager = GetContentsManager(detached_instance);
   ASSERT_NE(detached_manager, nullptr);
   EXPECT_EQ(detached_manager->overlay_contents(), nullptr);
 
@@ -188,7 +187,7 @@ IN_PROC_BROWSER_TEST_F(
     GlicNoWebviewNativeLoadingPlaceholderDesktopBrowserTest,
     DelayedColdLoadPreservesFocusWithoutCloseRingAndTransfersToGuest) {
   ASSERT_OK_AND_ASSIGN(GlicInstanceImpl * instance, OpenGlicForActiveTab());
-  auto* manager = GetNoWebviewContentsManager(instance);
+  auto* manager = GetContentsManager(instance);
   ASSERT_NE(manager, nullptr);
 
   ASSERT_OK(FocusGlic(instance));

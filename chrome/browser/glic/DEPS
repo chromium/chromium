@@ -41,7 +41,7 @@ specific_include_rules = {
   "glic_transport_session_util_unittest\\.cc": [
     "+components/stream_transport/test_support",
   ],
-  "glic_no_webview_contents_manager_browsertest\\.cc": [
+  "glic_web_contents_manager_impl_browsertest\\.cc": [
     "+chrome/browser/glic/gemini_enterprise/geic_enabling.h",
   ],
   "glic_actor_attempt_otp_filling_.*": [

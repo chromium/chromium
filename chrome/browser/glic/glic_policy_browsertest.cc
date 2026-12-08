@@ -17,7 +17,7 @@
 #include "chrome/browser/browser_process.h"
 #include "chrome/browser/glic/glic_pref_names.h"
 #include "chrome/browser/glic/host/glic.mojom.h"
-#include "chrome/browser/glic/host/glic_no_webview_contents_manager.h"
+#include "chrome/browser/glic/host/glic_web_contents_manager_impl.h"
 #include "chrome/browser/glic/public/features.h"
 #include "chrome/browser/glic/public/glic_instance.h"
 #include "chrome/browser/glic/public/glic_keyed_service.h"
@@ -221,7 +221,7 @@ class GlicPolicyTest : public PolicyTest {
 
   static std::optional<mojom::ErrorPanelType> GetErrorPanelType(Host* host) {
     auto* manager =
-        static_cast<GlicNoWebviewContentsManager*>(host->contents_manager());
+        static_cast<GlicWebContentsManagerImpl*>(host->contents_manager());
     return manager ? manager->error_type() : std::nullopt;
   }
 

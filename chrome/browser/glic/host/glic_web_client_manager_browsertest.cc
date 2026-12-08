@@ -218,10 +218,10 @@ class GlicWebClientManagerBrowserTest
     }));
 
     ASSERT_OK(WaitForGuestState(
-        GlicNoWebviewContentsManager::GuestState::kSecurityInterstitial,
+        GlicWebContentsManagerImpl::GuestState::kSecurityInterstitial,
         instance));
     ASSERT_OK(WaitForDisplayState(
-        GlicNoWebviewContentsManager::DisplayState::kShowingGuest, instance));
+        GlicWebContentsManagerImpl::DisplayState::kShowingGuest, instance));
   }
 
   void SendInterstitialCommand(
@@ -439,7 +439,7 @@ IN_PROC_BROWSER_TEST_F(GlicWebClientManagerBrowserTest,
 
   ASSERT_OK(WaitForErrorPanelType(mojom::ErrorPanelType::kError, instance));
   ASSERT_OK(WaitForDisplayState(
-      GlicNoWebviewContentsManager::DisplayState::kShowingOverlay, instance));
+      GlicWebContentsManagerImpl::DisplayState::kShowingOverlay, instance));
 }
 
 IN_PROC_BROWSER_TEST_F(GlicWebClientManagerBrowserTest,
@@ -547,7 +547,7 @@ IN_PROC_BROWSER_TEST_F(
 
   ASSERT_OK(WaitForErrorPanelType(mojom::ErrorPanelType::kError, instance));
   ASSERT_OK(WaitForDisplayState(
-      GlicNoWebviewContentsManager::DisplayState::kShowingOverlay, instance));
+      GlicWebContentsManagerImpl::DisplayState::kShowingOverlay, instance));
 }
 
 IN_PROC_BROWSER_TEST_F(GlicWebClientManagerBrowserTest, TimeToSubmittable) {

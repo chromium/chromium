@@ -260,7 +260,7 @@ enum class ClientLoadErrorReason {
 
   // Timeouts when waiting for the web client to connect or become ready.
   // In the webview world, these are owned by the chrome://glic host page.
-  // In the no-webview world, GlicNoWebviewContentsManager owns the load
+  // In the no-webview world, GlicWebContentsManagerImpl owns the load
   // timeout.
 
   // The host page or manager gave up waiting for the web client to connect

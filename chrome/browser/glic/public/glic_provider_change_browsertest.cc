@@ -25,9 +25,9 @@
 #include "chrome/browser/glic/glic_pref_names.h"
 #include "chrome/browser/glic/host/glic.mojom.h"
 #include "chrome/browser/glic/host/glic_assistant_switcher.h"
-#include "chrome/browser/glic/host/glic_no_webview_contents_manager.h"
 #include "chrome/browser/glic/host/glic_overlay.mojom.h"
 #include "chrome/browser/glic/host/glic_web_client_manager.h"
+#include "chrome/browser/glic/host/glic_web_contents_manager_impl.h"
 #include "chrome/browser/glic/host/glic_web_contents_warming_pool.h"
 #include "chrome/browser/glic/host/guest_util.h"
 #include "chrome/browser/glic/host/host.h"
@@ -145,8 +145,8 @@ class GlicProviderChangeBrowserTestBase : public GlicBrowserTest {
     return GlicEnabling::GetProfileReadyState(profile());
   }
 
-  GlicNoWebviewContentsManager* GetContentsManager(GlicInstanceImpl* instance) {
-    return static_cast<GlicNoWebviewContentsManager*>(
+  GlicWebContentsManagerImpl* GetContentsManager(GlicInstanceImpl* instance) {
+    return static_cast<GlicWebContentsManagerImpl*>(
         instance->host().contents_manager());
   }
 
@@ -248,7 +248,7 @@ IN_PROC_BROWSER_TEST_F(GlicProviderChangeFromGeminiBrowserTest,
   ASSERT_OK_AND_ASSIGN(GlicInstanceImpl * instance, OpenGlicForActiveTab());
   ASSERT_OK(WaitForGlicClient(instance));
   PreventDeletionOnClose(instance);
-  GlicNoWebviewContentsManager* manager = GetContentsManager(instance);
+  GlicWebContentsManagerImpl* manager = GetContentsManager(instance);
   ASSERT_TRUE(manager);
 
   UpdateGeminiEnterpriseUrlPolicy(kPolicyUrl);
@@ -303,7 +303,7 @@ IN_PROC_BROWSER_TEST_F(GlicProviderChangeFromGeminiBrowserTest,
 
   UpdateGeminiEnterpriseUrlPolicy(kPolicyUrl);
   EXPECT_EQ(std::nullopt,
-            static_cast<GlicNoWebviewContentsManager*>(warmed)->error_type());
+            static_cast<GlicWebContentsManagerImpl*>(warmed)->error_type());
 
   // A new instance on another tab adopts the warmed contents.
   ASSERT_TRUE(CreateUserInitiatedTab(GURL(url::kAboutBlankURL)));
@@ -418,7 +418,7 @@ IN_PROC_BROWSER_TEST_F(GlicProviderChangeFromGeminiBrowserTest,
       mojom::ErrorPanelType::kPendingProviderChangeGeminiToGeicPriorUser,
       instance));
   ClientLoadErrorCounter errors(instance->host());
-  GlicNoWebviewContentsManager* manager = GetContentsManager(instance);
+  GlicWebContentsManagerImpl* manager = GetContentsManager(instance);
 
   manager->OnGuestNavigated(GURL("https://example.com/"),
                             /*is_api_allowed=*/true,
@@ -705,8 +705,8 @@ IN_PROC_BROWSER_TEST_F(GlicProviderChangeFromGeicBrowserTest,
   ASSERT_OK(WaitForOverlayErrorPanel(
       mojom::ErrorPanelType::kPendingProviderChangeGeicToGemini, instance));
   ClientLoadErrorCounter errors(instance->host());
-  GlicNoWebviewContentsManager* manager = GetContentsManager(instance);
-  ASSERT_EQ(GlicNoWebviewContentsManager::GuestState::kLoading,
+  GlicWebContentsManagerImpl* manager = GetContentsManager(instance);
+  ASSERT_EQ(GlicWebContentsManagerImpl::GuestState::kLoading,
             manager->guest_state().get());
   const GURL guest_url_before_sign_in =
       manager->guest_contents()->GetVisibleURL();

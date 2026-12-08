@@ -29,8 +29,8 @@
 #include "chrome/browser/glic/glic_pref_names.h"
 #include "chrome/browser/glic/host/glic.mojom.h"
 #include "chrome/browser/glic/host/glic_assistant_switcher.h"
-#include "chrome/browser/glic/host/glic_no_webview_contents_manager.h"
 #include "chrome/browser/glic/host/glic_overlay.mojom.h"
+#include "chrome/browser/glic/host/glic_web_contents_manager_impl.h"
 #include "chrome/browser/glic/host/host.h"
 #include "chrome/browser/glic/public/features.h"
 #include "chrome/browser/glic/public/glic_enabling.h"
@@ -483,8 +483,8 @@ class GlicProviderSwitchNoticePanelBrowserTest : public GlicBrowserTest {
         prefs.GetString(prefs::kGlicProviderSwitchNoticeKnownProviderKey));
   }
 
-  GlicNoWebviewContentsManager* GetContentsManager(GlicInstanceImpl* instance) {
-    return static_cast<GlicNoWebviewContentsManager*>(
+  GlicWebContentsManagerImpl* GetContentsManager(GlicInstanceImpl* instance) {
+    return static_cast<GlicWebContentsManagerImpl*>(
         instance->host().contents_manager());
   }
 
@@ -560,7 +560,7 @@ IN_PROC_BROWSER_TEST_F(GlicProviderSwitchNoticePanelBrowserTest,
   ASSERT_OK(WaitForOverlayErrorPanel(
       mojom::ErrorPanelType::kProviderSwitchNoticeGeicToGemini, instance));
   ClientLoadErrorCounter errors(instance->host());
-  GlicNoWebviewContentsManager* manager = GetContentsManager(instance);
+  GlicWebContentsManagerImpl* manager = GetContentsManager(instance);
 
   manager->OnGuestNavigated(GURL("https://example.com/"),
                             /*is_api_allowed=*/true,

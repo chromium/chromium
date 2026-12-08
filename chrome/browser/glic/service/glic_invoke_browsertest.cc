@@ -32,8 +32,8 @@
 #include "chrome/browser/glic/glic_pref_names.h"
 #include "chrome/browser/glic/host/glic.mojom-shared.h"
 #include "chrome/browser/glic/host/glic.mojom.h"
-#include "chrome/browser/glic/host/glic_no_webview_contents_manager.h"
 #include "chrome/browser/glic/host/glic_web_contents_manager.h"
+#include "chrome/browser/glic/host/glic_web_contents_manager_impl.h"
 #include "chrome/browser/glic/public/features.h"
 #include "chrome/browser/glic/public/glic_cui_tracker.h"
 #include "chrome/browser/glic/public/glic_enabling.h"
@@ -1647,7 +1647,7 @@ IN_PROC_BROWSER_TEST_F(GlicInvokeNeverReadyClientBrowserTest,
 #if !BUILDFLAG(IS_CHROMEOS)
 // Signing out while the client is still loading must remove the instance and
 // end the invocation with `kInstanceDestroyedSignedOut` rather than letting
-// `GlicNoWebviewContentsManager::OnProfileReadyStateChanged()` fail it first
+// `GlicWebContentsManagerImpl::OnProfileReadyStateChanged()` fail it first
 // with `kClientLoadError` (`UNAVAILABLE`).
 IN_PROC_BROWSER_TEST_F(GlicInvokeNeverReadyClientBrowserTest,
                        SignOutWhileLoadingEndsWithInstanceDestroyedSignedOut) {
@@ -1775,7 +1775,7 @@ IN_PROC_BROWSER_TEST_F(GlicInvokeNeverReadyClientBrowserTest,
   CreateAndActivateTab(GURL("about:blank"));
   ASSERT_OK(WaitForGlicClose(instance));
 
-  auto* manager = static_cast<GlicNoWebviewContentsManager*>(
+  auto* manager = static_cast<GlicWebContentsManagerImpl*>(
       instance->host().contents_manager());
   ASSERT_TRUE(manager);
   ASSERT_TRUE(base::test::RunUntil([&]() {
@@ -1815,7 +1815,7 @@ IN_PROC_BROWSER_TEST_F(GlicInvokeNeverReadyClientBrowserTest,
   EXPECT_FALSE(instance->IsHibernated());
   EXPECT_TRUE(instance->IsInvoking());
 
-  auto* manager = static_cast<GlicNoWebviewContentsManager*>(
+  auto* manager = static_cast<GlicWebContentsManagerImpl*>(
       instance->host().contents_manager());
   ASSERT_TRUE(manager);
   ASSERT_TRUE(base::test::RunUntil([&]() {

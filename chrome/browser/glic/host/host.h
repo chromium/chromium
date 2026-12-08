@@ -431,9 +431,8 @@ class Host : public GlicSharingManagerProvider {
     return client_load_error_reason_;
   }
 
-  // Called by whatever is hosting the client (the glic WebUI, or
-  // `GlicNoWebviewContentsManager`) when the client enters or leaves a state
-  // it cannot recover from without being reloaded.
+  // Called by `GlicWebContentsManagerImpl` when the client enters or leaves a
+  // state it cannot recover from without being reloaded.
   //
   // Hosts report failure only. Readiness is derived here from the web client
   // state machine, so a host cannot claim a client is usable when it is not,

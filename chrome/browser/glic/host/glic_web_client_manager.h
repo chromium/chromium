@@ -109,7 +109,7 @@ class PrimaryMainFrameNavigationTracker : public content::WebContentsObserver {
 };
 
 // Manages the Glic web client and observes the guest frame (WebContents).
-// Owned by GlicNoWebviewContentsManager.
+// Owned by GlicWebContentsManagerImpl.
 class GlicWebClientManager : public PrimaryMainFrameNavigationTracker {
  public:
   // Interface to the owner of GlicWebClientManager.

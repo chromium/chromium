@@ -30,7 +30,7 @@
 #include "chrome/browser/glic/glic_pref_names.h"
 #include "chrome/browser/glic/host/glic.mojom.h"
 #include "chrome/browser/glic/host/glic_cookie_synchronizer.h"
-#include "chrome/browser/glic/host/glic_no_webview_contents_manager.h"
+#include "chrome/browser/glic/host/glic_web_contents_manager_impl.h"
 #include "chrome/browser/glic/host/host.h"
 #include "chrome/browser/glic/public/features.h"
 #include "chrome/browser/glic/public/glic_enabling.h"
@@ -784,11 +784,10 @@ class InteractiveGlicTestMixin : public T {
           if (!instance) {
             return "No glic instance";
           }
-          auto* manager = static_cast<GlicNoWebviewContentsManager*>(
+          auto* manager = static_cast<GlicWebContentsManagerImpl*>(
               instance->host().contents_manager());
-          if (!manager ||
-              manager->guest_state().get() !=
-                  GlicNoWebviewContentsManager::GuestState::kReady) {
+          if (!manager || manager->guest_state().get() !=
+                              GlicWebContentsManagerImpl::GuestState::kReady) {
             return "Glic guest not ready";
           }
           if (!instance->host().IsWebClientConnected()) {
@@ -816,7 +815,7 @@ class InteractiveGlicTestMixin : public T {
           if (!instance) {
             return "no instance";
           }
-          auto* manager = static_cast<GlicNoWebviewContentsManager*>(
+          auto* manager = static_cast<GlicWebContentsManagerImpl*>(
               instance->host().contents_manager());
           if (!manager) {
             return "no contents manager";
