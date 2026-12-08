@@ -5,7 +5,6 @@
 package org.chromium.chrome.browser.offlinepages;
 
 import org.chromium.base.UserData;
-import org.chromium.base.metrics.RecordHistogram;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.tab.Tab;
@@ -17,7 +16,6 @@ import org.chromium.chrome.browser.tab.Tab;
 @NullMarked
 public class OfflinePageTabData implements UserData {
     private static final Class<OfflinePageTabData> USER_DATA_KEY = OfflinePageTabData.class;
-    private static final double SAMPLE_PROBABILITY = 0.01;
 
     /**
      * Returns whether the given tab is showing an offline page. Returns {@code false} for a {@code
@@ -26,17 +24,7 @@ public class OfflinePageTabData implements UserData {
     public static boolean isShowingOfflinePage(Tab tab) {
         if (tab == null || !tab.isInitialized()) return false;
         OfflinePageTabData offlinePageTabData = get(tab);
-        if (offlinePageTabData == null) return false;
-        boolean result = offlinePageTabData.isTabShowingOfflinePage();
-        // Check to see if the cached result is correct, but only once every 100 calls.
-        if (Math.random() < SAMPLE_PROBABILITY) {
-            boolean freshResult = OfflinePageUtils.isOfflinePage(tab);
-            RecordHistogram.recordBooleanHistogram(
-                    "OfflinePages.CachedOfflineStatusValid", freshResult == result);
-            result = freshResult;
-        }
-
-        return result;
+        return offlinePageTabData != null && offlinePageTabData.isTabShowingOfflinePage();
     }
 
     /**
