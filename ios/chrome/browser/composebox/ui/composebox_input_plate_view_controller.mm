@@ -429,7 +429,7 @@ UIImage* SendButtonImage(BOOL highlighted,
   __weak __typeof(self) weakSelf = self;
   [UIView animateKeyframesWithDuration:kTabAttachmentAnimationDuration
       delay:0.0
-      options:0
+      options:UIViewKeyframeAnimationOptionAllowUserInteraction
       animations:^{
         // Fades out the favicons.
         [UIView addKeyframeWithRelativeStartTime:0.0
@@ -707,7 +707,8 @@ UIImage* SendButtonImage(BOOL highlighted,
 - (void)animateReveal:(void (^)(void))animations {
   [UIView animateWithDuration:0.6 * kCompactModeAnimationDuration
                         delay:0.4 * kCompactModeAnimationDuration
-                      options:UIViewAnimationCurveEaseInOut
+                      options:UIViewAnimationOptionCurveEaseInOut |
+                              UIViewAnimationOptionAllowUserInteraction
                    animations:animations
                    completion:nil];
 }
@@ -1880,7 +1881,8 @@ UIImage* SendButtonImage(BOOL highlighted,
   __weak __typeof(self) weakSelf = self;
   [UIView animateWithDuration:kCompactModeAnimationDuration
       delay:0
-      options:UIViewAnimationCurveEaseInOut
+      options:UIViewAnimationOptionCurveEaseInOut |
+              UIViewAnimationOptionAllowUserInteraction
       animations:^{
         [weakSelf updateInputPlateStackViewLayout];
       }
