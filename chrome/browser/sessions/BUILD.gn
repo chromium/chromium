@@ -11,6 +11,7 @@ source_set("sessions") {
   public = [
     "chrome_serialized_navigation_driver.h",
     "chrome_tab_restore_service_client.h",
+    "restore_on_startup_policy_handler.h",
     "session_common_utils.h",
     "session_restore.h",
     "session_restore_observer.h",
@@ -23,14 +24,10 @@ source_set("sessions") {
     "//base",
     "//chrome/browser:defaults",
     "//chrome/browser/profiles:profile",
+    "//components/policy/core/browser",
     "//components/sessions",
     "//ui/base:types",
   ]
-
-  if (!is_android) {
-    public += [ "restore_on_startup_policy_handler.h" ]
-    public_deps += [ "//components/policy/core/browser" ]
-  }
 
   if (enable_session_service) {
     public += [
@@ -72,6 +69,7 @@ source_set("impl") {
   sources = [
     "chrome_serialized_navigation_driver.cc",
     "chrome_tab_restore_service_client.cc",
+    "restore_on_startup_policy_handler.cc",
     "session_common_utils.cc",
     "session_tab_helper_factory.cc",
     "tab_restore_service_factory.cc",
@@ -86,6 +84,7 @@ source_set("impl") {
     "//chrome/browser:buildflags",
     "//chrome/browser/glic",
     "//chrome/browser/lifetime",
+    "//chrome/browser/prefs:util",
     "//chrome/browser/search",
   ]
 
@@ -104,17 +103,14 @@ source_set("impl") {
     sources += [ "session_restore_android.cc" ]
     deps += [
       "//chrome/browser/android:tabs_public",
+      "//chrome/browser/flags:flags_android",
       "//chrome/browser/ui/android/tab_model",
       "//chrome/browser/ui/browser_window:create_browser_window",
     ]
   }
 
   if (!is_android) {
-    sources += [ "restore_on_startup_policy_handler.cc" ]
-    deps += [
-      "//chrome/browser/prefs:util",
-      "//chrome/browser/ui:browser_window_header",
-    ]
+    deps += [ "//chrome/browser/ui:browser_window_header" ]
   }
 
   if (enable_session_service) {
@@ -238,6 +234,7 @@ source_set("unit_tests") {
 
   sources = [
     "chrome_serialized_navigation_driver_unittest.cc",
+    "restore_on_startup_policy_handler_unittest.cc",
     "session_common_utils_unittest.cc",
   ]
 
@@ -250,6 +247,8 @@ source_set("unit_tests") {
     "//chrome/test:test_support",
     "//chrome/test/base:chrome_render_view_host_test_harness",
     "//chrome/test/base:testing_browser_process",
+    "//components/policy/core/browser",
+    "//components/policy/core/common:common_constants",
     "//components/sessions",
     "//components/sessions:test_support",
     "//content/test:test_support",
@@ -291,15 +290,8 @@ source_set("unit_tests") {
   }
 
   if (!is_android) {
-    sources += [
-      "restore_on_startup_policy_handler_unittest.cc",
-      "tab_restore_service_unittest.cc",
-    ]
-    deps += [
-      "//chrome/test/base:chrome_render_view_test",
-      "//components/policy/core/browser",
-      "//components/policy/core/common:common_constants",
-    ]
+    sources += [ "tab_restore_service_unittest.cc" ]
+    deps += [ "//chrome/test/base:chrome_render_view_test" ]
   }
 }
 

@@ -1398,8 +1398,13 @@ if (is_android) {
       "//base/test:test_support",
       "//chrome/browser:browser_process",
       "//chrome/browser/flags:flags_android",
+      "//chrome/browser/prefs:util",
       "//chrome/test:test_support",
+      "//components/policy:generated",
+      "//components/policy/core/browser",
+      "//components/policy/core/common:test_support",
       "//content/test:test_support",
+      "//testing/gmock",
       "//testing/gtest",
     ]
   }

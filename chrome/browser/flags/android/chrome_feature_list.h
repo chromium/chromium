@@ -73,6 +73,7 @@ BASE_DECLARE_FEATURE(kAndroidPageInfoAsAppMenuItem);
 BASE_DECLARE_FEATURE(kAndroidPrewarmPluralRules);
 BASE_DECLARE_FEATURE(kAndroidProgressBarCancelOnWindowInvisible);
 BASE_DECLARE_FEATURE(kAndroidProgressBarVisualUpdate);
+BASE_DECLARE_FEATURE(kAndroidRestoreOnStartupPolicy);
 BASE_DECLARE_FEATURE(kAndroidSaveCardNonBlockingDialog);
 BASE_DECLARE_FEATURE(kAndroidSetGoogleAccountInHelp);
 BASE_DECLARE_FEATURE(kAndroidSettingsUrl);

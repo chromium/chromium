@@ -13,6 +13,7 @@
 #include "base/strings/string_number_conversions.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/values.h"
+#include "build/build_config.h"
 #include "chrome/browser/prefs/session_startup_pref.h"
 #include "chrome/common/pref_names.h"
 #include "components/policy/core/browser/configuration_policy_handler.h"
@@ -25,10 +26,21 @@
 #include "testing/gtest/include/gtest/gtest.h"
 #include "ui/base/l10n/l10n_util.h"
 
+#if BUILDFLAG(IS_ANDROID)
+#include "base/test/scoped_feature_list.h"
+#include "chrome/browser/flags/android/chrome_feature_list.h"
+#endif
+
 namespace policy {
 
 class RestoreOnStartupPolicyHandlerTest : public testing::Test {
  protected:
+#if BUILDFLAG(IS_ANDROID)
+  RestoreOnStartupPolicyHandlerTest() {
+    feature_list_.InitAndEnableFeature(
+        chrome::android::kAndroidRestoreOnStartupPolicy);
+  }
+#endif
   void SetPolicyValue(const std::string& policy, base::Value value) {
     policies_.Set(policy, POLICY_LEVEL_MANDATORY, POLICY_SCOPE_USER,
                   POLICY_SOURCE_CLOUD, std::move(value), nullptr);
@@ -43,6 +55,9 @@ class RestoreOnStartupPolicyHandlerTest : public testing::Test {
   PrefValueMap& prefs() { return prefs_; }
 
  private:
+#if BUILDFLAG(IS_ANDROID)
+  base::test::ScopedFeatureList feature_list_;
+#endif
   PolicyMap policies_;
   PolicyErrorMap errors_;
   PrefValueMap prefs_;
@@ -176,5 +191,90 @@ TEST_F(RestoreOnStartupPolicyHandlerTest, ApplyPolicySettings_WrongType) {
   // The resulting prefs should be empty.
   EXPECT_TRUE(prefs().empty());
 }
+
+#if BUILDFLAG(IS_ANDROID)
+TEST_F(RestoreOnStartupPolicyHandlerTest,
+       FeatureFlagDisabledSkipsCheckAndApply) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndDisableFeature(
+      chrome::android::kAndroidRestoreOnStartupPolicy);
+
+  SetPolicyValue(key::kRestoreOnStartup,
+                 base::Value(SessionStartupPref::kPrefValueLast));
+  base::ListValue cookie_urls;
+  cookie_urls.Append("http://foo.com");
+  SetPolicyValue(key::kCookiesSessionOnlyForUrls,
+                 base::Value(std::move(cookie_urls)));
+
+  EXPECT_FALSE(CheckPolicySettings());
+  EXPECT_TRUE(errors().empty());
+  ApplyPolicySettings();
+  EXPECT_TRUE(prefs().empty());
+}
+
+TEST_F(RestoreOnStartupPolicyHandlerTest, FeatureFlagEnabledAppliesPolicy) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndEnableFeature(
+      chrome::android::kAndroidRestoreOnStartupPolicy);
+
+  SetPolicyValue(key::kRestoreOnStartup,
+                 base::Value(SessionStartupPref::kPrefValueURLs));
+
+  EXPECT_TRUE(CheckPolicySettings());
+  EXPECT_TRUE(errors().empty());
+  ApplyPolicySettings();
+
+  int result = 0;
+  ASSERT_TRUE(prefs().GetInteger(prefs::kRestoreOnStartup, &result));
+  EXPECT_EQ(result, SessionStartupPref::kPrefValueURLs);
+}
+
+TEST(RestoreOnStartupUrlsPolicyHandlerTest,
+     FeatureFlagDisabledSkipsCheckAndApply) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndDisableFeature(
+      chrome::android::kAndroidRestoreOnStartupPolicy);
+
+  PolicyMap policies;
+  base::ListValue urls;
+  urls.Append("https://example.com");
+  policies.Set(key::kRestoreOnStartupURLs, POLICY_LEVEL_MANDATORY,
+               POLICY_SCOPE_USER, POLICY_SOURCE_CLOUD,
+               base::Value(std::move(urls)), nullptr);
+
+  PolicyErrorMap errors;
+  PrefValueMap prefs;
+  RestoreOnStartupUrlsPolicyHandler handler;
+  EXPECT_FALSE(handler.CheckPolicySettings(policies, &errors));
+  EXPECT_TRUE(errors.empty());
+  handler.ApplyPolicySettings(policies, &prefs);
+  EXPECT_TRUE(prefs.empty());
+}
+
+TEST(RestoreOnStartupUrlsPolicyHandlerTest, FeatureFlagEnabledAppliesPolicy) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndEnableFeature(
+      chrome::android::kAndroidRestoreOnStartupPolicy);
+
+  PolicyMap policies;
+  base::ListValue urls;
+  urls.Append("https://example.com");
+  policies.Set(key::kRestoreOnStartupURLs, POLICY_LEVEL_MANDATORY,
+               POLICY_SCOPE_USER, POLICY_SOURCE_CLOUD,
+               base::Value(urls.Clone()), nullptr);
+
+  PolicyErrorMap errors;
+  PrefValueMap prefs;
+  RestoreOnStartupUrlsPolicyHandler handler;
+  EXPECT_TRUE(handler.CheckPolicySettings(policies, &errors));
+  EXPECT_TRUE(errors.empty());
+  handler.ApplyPolicySettings(policies, &prefs);
+
+  const base::Value* result = nullptr;
+  ASSERT_TRUE(prefs.GetValue(prefs::kURLsToRestoreOnStartup, &result));
+  ASSERT_TRUE(result->is_list());
+  EXPECT_EQ(result->GetList(), urls);
+}
+#endif  // BUILDFLAG(IS_ANDROID)
 
 }  // namespace policy

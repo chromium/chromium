@@ -351,6 +351,7 @@ public abstract class ChromeFeatureList {
             "AndroidProgressBarCancelOnWindowInvisible";
     public static final String ANDROID_PROGRESS_BAR_VISUAL_UPDATE =
             "AndroidProgressBarVisualUpdate";
+    public static final String ANDROID_RESTORE_ON_STARTUP_POLICY = "AndroidRestoreOnStartupPolicy";
     public static final String ANDROID_SAVE_CARD_NON_BLOCKING_DIALOG =
             "AndroidSaveCardNonBlockingDialog";
     public static final String ANDROID_SETTINGS_URL = "AndroidSettingsUrl";
@@ -1061,6 +1062,8 @@ public abstract class ChromeFeatureList {
                     ANDROID_PROGRESS_BAR_VISUAL_UPDATE,
                     /* defaultValue= */ false,
                     /* defaultValueInTests= */ false);
+    public static final CachedFlag sAndroidRestoreOnStartupPolicy =
+            newCachedFlag(ANDROID_RESTORE_ON_STARTUP_POLICY, /* defaultValue= */ false);
     public static final CachedFlag sAndroidStartupImprovements =
             newCachedFlag(ANDROID_STARTUP_IMPROVEMENTS, /* defaultValue= */ true);
     public static final CachedFlag sAndroidTabDeclutterDedupeTabIdsKillSwitch =
@@ -1579,6 +1582,7 @@ public abstract class ChromeFeatureList {
                     sAndroidPrewarmPluralRules,
                     sAndroidProgressBarCancelOnWindowInvisible,
                     sAndroidProgressBarVisualUpdate,
+                    sAndroidRestoreOnStartupPolicy,
                     sAndroidStartupImprovements,
                     sAndroidTabDeclutterDedupeTabIdsKillSwitch,
                     sAndroidTabPersistentStoreActiveTabPrefs,

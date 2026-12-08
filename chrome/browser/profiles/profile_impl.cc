@@ -14,6 +14,7 @@
 #include "base/command_line.h"
 #include "base/compiler_specific.h"
 #include "base/environment.h"
+#include "base/feature_list.h"
 #include "base/files/file.h"
 #include "base/files/file_path.h"
 #include "base/files/file_util.h"
@@ -76,6 +77,7 @@
 #include "chrome/browser/prefs/chrome_pref_service_factory.h"
 #include "chrome/browser/prefs/pref_service_syncable_util.h"
 #include "chrome/browser/prefs/profile_pref_store_manager.h"
+#include "chrome/browser/prefs/session_startup_pref.h"
 #include "chrome/browser/privacy/privacy_metrics_service_factory.h"
 #include "chrome/browser/privacy_sandbox/privacy_sandbox_service_factory.h"
 #include "chrome/browser/profiles/bookmark_model_loaded_observer.h"
@@ -223,6 +225,7 @@
 
 #if BUILDFLAG(IS_ANDROID)
 #include "chrome/browser/android/profile_key_startup_accessor.h"
+#include "chrome/browser/flags/android/chrome_feature_list.h"
 #include "chrome/browser/password_manager/factories/password_manager_settings_service_factory.h"
 #include "components/leveldb_proto/public/proto_database_provider.h"
 #include "components/password_manager/core/common/password_manager_features.h"
@@ -1295,6 +1298,19 @@ bool ProfileImpl::WasCreatedByVersionOrLater(const std::string& version) {
 
 bool ProfileImpl::ShouldRestoreOldSessionCookies() {
 #if BUILDFLAG(IS_ANDROID)
+  // Honor RestoreOnStartup when its value comes from policy, so session-only
+  // cookies follow the policy-configured startup behavior as on other
+  // platforms.
+  if (base::FeatureList::IsEnabled(
+          chrome::android::kAndroidRestoreOnStartupPolicy)) {
+    const PrefService::Preference* restore_on_startup =
+        GetPrefs()->FindPreference(prefs::kRestoreOnStartup);
+    if (restore_on_startup && (restore_on_startup->IsManaged() ||
+                               restore_on_startup->IsRecommended())) {
+      return SessionStartupPref::GetStartupPref(this)
+          .ShouldRestoreLastSession();
+    }
+  }
   SessionStartupPref startup_pref(SessionStartupPref::GetDefaultStartupType());
   return startup_pref.ShouldRestoreLastSession();
 #else

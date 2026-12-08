@@ -70,5 +70,11 @@
         }
       }
     ]
+  },
+  {
+    "os": [
+      "android"
+    ],
+    "reason_for_missing_test": "AndroidRestoreOnStartupPolicy is disabled by default until the remaining StartupPolicy CLs land."
   }
 ]
