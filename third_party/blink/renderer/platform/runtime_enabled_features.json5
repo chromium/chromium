@@ -7113,7 +7113,7 @@
     },
     {
       name: "SvgNaturalSizeOnlyAbsoluteNumeric",
-      status: "stable",
+      status: "experimental",
     },
     {
       name: "SvgNewZoom",
