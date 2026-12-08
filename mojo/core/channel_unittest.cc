@@ -2204,6 +2204,86 @@ INSTANTIATE_TEST_SUITE_P(
                     OfferMode::kSecondSideRacesWithReciprocal,
                     OfferMode::kOneSideOnly));
 
+TEST(ChannelLinuxAndroidUpgradeTest, SharedMemSizeUsesFixed4KBUnit) {
+  if (!Channel::SupportsMultipleNotifiers() ||
+      !ChannelLinux::KernelSupportsUpgradeRequirements()) {
+    GTEST_SKIP() << "Channel upgrades are not supported.";
+  }
+
+  base::test::ScopedFeatureList feature_list(kMojoUseEventFd);
+  absl::Cleanup restore_params = [] {
+    ChannelLinux::SetSharedMemParameters(/*enabled=*/true, /*num_pages=*/4);
+  };
+
+  struct TestCase {
+    uint32_t num_units;
+    size_t expected_size;
+  };
+  constexpr std::array<TestCase, 3> kTestCases = {{
+      {1u, 16 * 1024},
+      {4u, 16 * 1024},
+      {5u, 32 * 1024},
+  }};
+  for (const auto& test_case : kTestCases) {
+    SCOPED_TRACE(test_case.num_units);
+    ChannelLinux::SetSharedMemParameters(/*enabled=*/true, test_case.num_units);
+    ASSERT_TRUE(Channel::SupportsChannelUpgrade());
+
+    // Delegates and their callbacks must outlive `task_environment` and the
+    // channels, which notify their delegate on destruction.
+    base::OnceClosure on_message_b;
+    bool has_error = false;
+    auto on_error = base::BindLambdaForTesting([&](Channel::Error) {
+      has_error = true;
+      if (on_message_b) {
+        std::move(on_message_b).Run();
+      }
+    });
+    MockChannelDelegate delegate_a({}, on_error);
+    MockChannelDelegate delegate_b(base::BindLambdaForTesting([&] {
+                                     if (on_message_b) {
+                                       std::move(on_message_b).Run();
+                                     }
+                                   }),
+                                   on_error);
+    base::test::SingleThreadTaskEnvironment task_environment(
+        base::test::TaskEnvironment::MainThreadType::IO);
+
+    PlatformChannel platform_channel;
+    auto task_runner = base::SingleThreadTaskRunner::GetCurrentDefault();
+    scoped_refptr<Channel> channel_a = Channel::Create(
+        &delegate_a, platform_channel.TakeLocalEndpoint(), task_runner);
+    scoped_refptr<Channel> channel_b = Channel::Create(
+        &delegate_b, platform_channel.TakeRemoteEndpoint(), task_runner);
+    channel_a->Start();
+    channel_b->Start();
+
+    absl::Cleanup shutdown = [&] {
+      channel_a->ShutDown();
+      channel_b->ShutDown();
+      task_environment.RunUntilIdle();
+    };
+
+    // Issue a single upgrade offer from A and follow it with an ordered message
+    // so B processes UPGRADE_OFFER before the message quits the loop.
+    static constexpr std::array<uint8_t, 16> kPayload = {};
+    base::RunLoop loop;
+    on_message_b = loop.QuitClosure();
+    channel_a->OfferChannelUpgrade();
+    channel_a->WriteNextIpczMessage(kPayload, {});
+    loop.Run();
+    ASSERT_FALSE(has_error);
+
+    auto* linux_a = static_cast<ChannelLinux*>(channel_a.get());
+    auto* linux_b = static_cast<ChannelLinux*>(channel_b.get());
+    ASSERT_TRUE(linux_b->HasSharedMemReaderForTesting());
+    ASSERT_EQ(test_case.expected_size,
+              linux_a->SharedMemWriteBufferSizeForTesting());
+    ASSERT_EQ(test_case.expected_size,
+              linux_b->SharedMemReadBufferSizeForTesting());
+  }
+}
+
 #endif  // BUILDFLAG(IS_ANDROID)
 
 #if BUILDFLAG(MOJO_USE_APPLE_CHANNEL)

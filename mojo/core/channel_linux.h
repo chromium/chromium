@@ -6,6 +6,7 @@
 #define MOJO_CORE_CHANNEL_LINUX_H_
 
 #include <atomic>
+#include <cstddef>
 #include <memory>
 #include <optional>
 
@@ -67,9 +68,11 @@ class MOJO_SYSTEM_IMPL_EXPORT ChannelLinux : public ChannelPosix {
 
   // Can be called from any thread.
   bool IsSharedMemWriterForTesting();
+  size_t SharedMemWriteBufferSizeForTesting();
 
   // Must be called from the IO thread.
   bool HasSharedMemReaderForTesting() const;
+  size_t SharedMemReadBufferSizeForTesting() const;
 
  private:
   ~ChannelLinux() override;

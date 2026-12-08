@@ -95,18 +95,35 @@ struct UpgradeOfferMessage {
   // constexpr static int kEventFdZeroWakeNotifier = 2;
 
   constexpr static int kDefaultVersion = kEventFdNotifier;
-  constexpr static int kDefaultPages = 4;
+  constexpr static int kDefaultUnits = 4;
 
   static bool IsValidVersion(int version) {
     return version == kEventFdNotifier;
   }
 
   int version = kDefaultVersion;
-  int num_pages = kDefaultPages;
+  // Legacy parameter specifying the shared memory size. On Android, this sets
+  // the number of 4 KB units (instead of memory pages), and the region size is
+  // rounded up to a multiple of 16 KB. On other platforms, this is the number
+  // of system memory pages.
+  int num_pages = kDefaultUnits;
 };
 
 constexpr size_t RoundUpToWordBoundary(size_t size) {
   return base::bits::AlignUp(size, sizeof(void*));
+}
+
+size_t SharedMemSize(uint32_t num_units) {
+#if BUILDFLAG(IS_ANDROID)
+  // WebView renderers run with 16 KB pages on newer Android, while
+  // compatibility processes run with 4 KB pages and need to agree on the same
+  // region size.
+  constexpr size_t kUnitSize = 4 * 1024;
+  constexpr size_t kRoundingSize = 16 * 1024;
+  return base::bits::AlignUp(size_t{num_units} * kUnitSize, kRoundingSize);
+#else
+  return size_t{num_units} * base::GetPageSize();
+#endif
 }
 
 base::ScopedFD CreateSealedMemFD(size_t size) {
@@ -318,6 +335,7 @@ class ChannelLinux::SharedBuffer {
   uint8_t* usable_region_ptr() {
     return UNSAFE_TODO(base_ptr_ + kReservedSpace);
   }
+  size_t len() const { return len_; }
   size_t usable_len() const { return len_ - kReservedSpace; }
   bool is_valid() const { return base_ptr_ != nullptr && len_ > 0; }
 
@@ -699,7 +717,7 @@ bool ChannelLinux::OnControlMessage(Message::MessageType message_type,
       }
 
       std::unique_ptr<SharedBuffer> read_sb = SharedBuffer::Create(
-          std::move(memfd), msg->num_pages * base::GetPageSize());
+          memfd, SharedMemSize(base::saturated_cast<uint32_t>(msg->num_pages)));
       if (!read_sb || !read_sb->is_valid()) {
         RejectUpgradeOffer();
         return true;
@@ -854,7 +872,7 @@ std::optional<std::vector<PlatformHandle>> ChannelLinux::SetupMemFdForWrite() {
     return std::nullopt;
   }
 
-  const size_t kSize = num_pages_ * base::GetPageSize();
+  const size_t kSize = SharedMemSize(num_pages_);
   base::ScopedFD memfd = CreateSealedMemFD(kSize);
   if (!memfd.is_valid()) {
     PLOG(ERROR) << "Unable to create memfd";
@@ -973,9 +991,19 @@ bool ChannelLinux::IsSharedMemWriterForTesting() {
   return shared_mem_writer_;
 }
 
+size_t ChannelLinux::SharedMemWriteBufferSizeForTesting() {
+  base::AutoLock lock(memfd_write_lock_);
+  return write_buffer_ ? write_buffer_->len() : 0;
+}
+
 bool ChannelLinux::HasSharedMemReaderForTesting() const {
   DCHECK(io_task_runner_->RunsTasksInCurrentSequence());
   return shared_read_buffer_ && read_notifier_;
+}
+
+size_t ChannelLinux::SharedMemReadBufferSizeForTesting() const {
+  CHECK(io_task_runner_->RunsTasksInCurrentSequence());
+  return shared_read_buffer_ ? shared_read_buffer_->len() : 0;
 }
 
 }  // namespace mojo::core
