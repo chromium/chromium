@@ -1,0 +1,7 @@
+This is a testharness.js-based test.
+[FAIL] A shared worker keeps its classic dedicated worker when the first window closes
+  assert_false: Worker is unavailable in SharedWorkerGlobalScope expected false got true
+[FAIL] A shared worker keeps its module dedicated worker when the first window closes
+  assert_false: Worker is unavailable in SharedWorkerGlobalScope expected false got true
+Harness: the test ran to completion.
+
