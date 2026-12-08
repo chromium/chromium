@@ -10,9 +10,13 @@ export const MAX_WIDGET_COL_SPAN = 4;
 export const MAX_WIDGET_ROW_SPAN = 3;
 
 const DEFAULT_GRID_GAP_PX = 12;
-// Fraction of a grid cell the pointer must cross before snapping to the next
-// span size (both when growing and when shrinking).
-const RESIZE_SNAP_THRESHOLD = 0.3;
+// Fraction of a grid cell the pointer must cross into the next cell before
+// snapping to a larger span size.
+const RESIZE_GROW_THRESHOLD = 0.3;
+// Fraction of the previous cell boundary at which a span shrinks back
+// (`units <= cur - 1 + RESIZE_SHRINK_THRESHOLD`), leaving a hysteresis band
+// between growing (`cur + 0.3`) and shrinking (`cur - 0.85`).
+const RESIZE_SHRINK_THRESHOLD = 0.15;
 // Distance from the scroll container edge that triggers auto-scroll on resize.
 const AUTO_SCROLL_EDGE_PX = 40;
 // Minimum and maximum scroll steps per animation frame during edge auto-scroll.
@@ -39,30 +43,62 @@ export function clampWidgetRowSpan(rowSpan: number): number {
   return Math.max(1, Math.min(rowSpan, MAX_WIDGET_ROW_SPAN));
 }
 
-function snapSpanUnits(units: number, delta: number): number {
-  return Math.floor(
-      units + (delta >= 0 ? 1 - RESIZE_SNAP_THRESHOLD : RESIZE_SNAP_THRESHOLD));
+function snapSpanUnits(
+    units: number, currentSpan: number, maxSpan: number): number {
+  let span = Math.max(1, Math.min(currentSpan, maxSpan));
+  while (span < maxSpan && units >= span + RESIZE_GROW_THRESHOLD) {
+    span++;
+  }
+  while (span > 1 && units <= span - 1 + RESIZE_SHRINK_THRESHOLD) {
+    span--;
+  }
+  return span;
 }
 
-export function calculateSnappedSpan(params: {
-  startWidth: number,
-  startHeight: number,
-  deltaX: number,
-  deltaY: number,
-  stepX: number,
-  stepY: number,
-  gap: number,
-  maxColSpan: number,
-}): WidgetSpan {
-  const targetWidth = params.startWidth + params.deltaX;
-  const targetHeight = params.startHeight + params.deltaY;
-  const colUnits = (targetWidth + params.gap) / params.stepX;
-  const rowUnits = (targetHeight + params.gap) / params.stepY;
+export interface SnappedSpanParams {
+  startWidth: number;
+  startHeight: number;
+  deltaX: number;
+  deltaY: number;
+  stepX: number;
+  stepY: number;
+  gap: number;
+  maxColSpan: number;
+  currentColSpan: number;
+  currentRowSpan: number;
+}
+
+function getSpanUnits(params: SnappedSpanParams):
+    {colUnits: number, rowUnits: number} {
+  return {
+    colUnits: (params.startWidth + params.deltaX + params.gap) / params.stepX,
+    rowUnits: (params.startHeight + params.deltaY + params.gap) / params.stepY,
+  };
+}
+
+export function calculateSnappedSpan(params: SnappedSpanParams): WidgetSpan {
+  const {colUnits, rowUnits} = getSpanUnits(params);
+  const effectiveMaxCols =
+      clampWidgetColSpan(params.maxColSpan, MAX_WIDGET_COL_SPAN);
   return {
     colSpan: clampWidgetColSpan(
-        snapSpanUnits(colUnits, params.deltaX), params.maxColSpan),
-    rowSpan: clampWidgetRowSpan(snapSpanUnits(rowUnits, params.deltaY)),
+        snapSpanUnits(colUnits, params.currentColSpan, effectiveMaxCols),
+        params.maxColSpan),
+    rowSpan: clampWidgetRowSpan(
+        snapSpanUnits(rowUnits, params.currentRowSpan, MAX_WIDGET_ROW_SPAN)),
   };
+}
+
+// Whether the pointer is pulling `span` past its column or row ceiling by more
+// than the grow threshold.
+function isResizeAtMax(params: SnappedSpanParams, span: WidgetSpan): boolean {
+  const {colUnits, rowUnits} = getSpanUnits(params);
+  const effectiveMaxCols =
+      clampWidgetColSpan(params.maxColSpan, MAX_WIDGET_COL_SPAN);
+  return (span.colSpan >= effectiveMaxCols &&
+          colUnits >= effectiveMaxCols + RESIZE_GROW_THRESHOLD) ||
+      (span.rowSpan >= MAX_WIDGET_ROW_SPAN &&
+       rowUnits >= MAX_WIDGET_ROW_SPAN + RESIZE_GROW_THRESHOLD);
 }
 
 export interface WidgetResizeHost {
@@ -72,6 +108,7 @@ export interface WidgetResizeHost {
   getMaxColSpan(): number;
   onResizingChanged(resizing: boolean): void;
   onSpanChanged(span: WidgetSpan): void;
+  onAtMaxChanged(atMax: boolean): void;
 }
 
 interface ResizeDragState {
@@ -97,6 +134,9 @@ interface ResizeDragState {
 export class WidgetResizeController {
   private host_: WidgetResizeHost;
   private dragState_: ResizeDragState|null = null;
+  private atMax_: boolean = false;
+  private savedBodyCursor_: string|null = null;
+  private savedBodyUserSelect_: string|null = null;
   private eventTracker_: EventTracker = new EventTracker();
   private autoScroller_: WidgetAutoScroller = new WidgetAutoScroller(
       {
@@ -159,6 +199,7 @@ export class WidgetResizeController {
       startScrollTop: scrollContainer ? scrollContainer.scrollTop : 0,
     };
     this.autoScroller_.start(scrollContainer, e.clientY);
+    this.setBodyResizing_(true);
     this.host_.onResizingChanged(true);
     this.eventTracker_.add(window, 'blur', () => this.endResize());
   }
@@ -198,6 +239,8 @@ export class WidgetResizeController {
       drag.handle.releasePointerCapture(drag.pointerId);
     }
     this.dragState_ = null;
+    this.setBodyResizing_(false);
+    this.setAtMax_(false);
     this.host_.onResizingChanged(false);
   }
 
@@ -215,7 +258,7 @@ export class WidgetResizeController {
     const scrollDeltaY = drag.scrollContainer ?
         drag.scrollContainer.scrollTop - drag.startScrollTop :
         0;
-    const span = calculateSnappedSpan({
+    const params: SnappedSpanParams = {
       startWidth: drag.startWidth,
       startHeight: drag.startHeight,
       deltaX: (clientX - drag.startX) * rtlFactor,
@@ -224,7 +267,47 @@ export class WidgetResizeController {
       stepY: drag.stepY,
       gap: drag.gap,
       maxColSpan: this.host_.getMaxColSpan(),
-    });
+      currentColSpan: this.host_.getColSpan(),
+      currentRowSpan: this.host_.getRowSpan(),
+    };
+    const span = calculateSnappedSpan(params);
     this.host_.onSpanChanged(span);
+    this.setAtMax_(isResizeAtMax(params, span));
+  }
+
+  private setAtMax_(atMax: boolean) {
+    if (atMax === this.atMax_) {
+      return;
+    }
+    this.atMax_ = atMax;
+    if (this.savedBodyCursor_ !== null) {
+      this.updateBodyCursor_();
+    }
+    this.host_.onAtMaxChanged(atMax);
+  }
+
+  private updateBodyCursor_() {
+    if (this.atMax_) {
+      document.body.style.cursor = 'not-allowed';
+      return;
+    }
+    const isRtl = getComputedStyle(this.host_.element).direction === 'rtl';
+    document.body.style.cursor = isRtl ? 'nesw-resize' : 'nwse-resize';
+  }
+
+  private setBodyResizing_(resizing: boolean) {
+    if (resizing) {
+      if (this.savedBodyCursor_ === null) {
+        this.savedBodyCursor_ = document.body.style.cursor;
+        this.savedBodyUserSelect_ = document.body.style.userSelect;
+      }
+      this.updateBodyCursor_();
+      document.body.style.userSelect = 'none';
+    } else if (this.savedBodyCursor_ !== null) {
+      document.body.style.cursor = this.savedBodyCursor_;
+      document.body.style.userSelect = this.savedBodyUserSelect_ ?? '';
+      this.savedBodyCursor_ = null;
+      this.savedBodyUserSelect_ = null;
+    }
   }
 }

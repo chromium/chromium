@@ -3,17 +3,23 @@
   <slot id="slot"></slot>
 </div>
 ${this.widgetPlatformEnabled ? html`
-  <div id="resizeHandle"
+  <div id="dragGrip" aria-hidden="true"></div>
+  <button id="resizeHandle" type="button"
+      aria-label="${this.getResizeTitle_()}"
+      aria-description="${this.getResizeDescription_()}"
+      aria-keyshortcuts="ArrowUp ArrowDown ArrowLeft ArrowRight Home"
       title="${this.getResizeTitle_()}"
+      @dblclick="${this.onResizeHandleDblclick_}"
+      @keydown="${this.onResizeHandleKeydown_}"
       @pointerdown="${this.onResizeHandlePointerdown_}"
       @pointermove="${this.onResizeHandlePointermove_}"
       @pointerup="${this.onResizeHandlePointerup_}"
       @pointercancel="${this.onResizeHandlePointercancel_}"
       @lostpointercapture="${this.onResizeHandleLostpointercapture_}">
-  </div>
+  </button>
   ${this.resizing_ ? html`
-    <div id="resizeBadge">
-      ${this.getEffectiveColSpan_()} × ${this.getEffectiveRowSpan_()}
+    <div id="resizeBadge" ?at-max="${this.atMax_}">
+      ${this.getResizeBadgeText_()}
     </div>
   ` : ''}
 ` : ''}

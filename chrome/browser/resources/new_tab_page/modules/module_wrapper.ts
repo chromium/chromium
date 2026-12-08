@@ -2,6 +2,7 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
+import {getInstance as getAnnouncerInstance} from 'chrome://resources/cr_elements/cr_a11y_announcer/cr_a11y_announcer.js';
 import {assert} from 'chrome://resources/js/assert.js';
 import {EventTracker} from 'chrome://resources/js/event_tracker.js';
 import type {PropertyValues} from 'chrome://resources/lit/v3_0/lit.rollup.js';
@@ -73,6 +74,11 @@ export class ModuleWrapperElement extends CrLitElement {
         reflect: true,
         attribute: 'resizing',
       },
+      atMax_: {
+        type: Boolean,
+        reflect: true,
+        attribute: 'resize-at-max',
+      },
     };
   }
 
@@ -82,7 +88,9 @@ export class ModuleWrapperElement extends CrLitElement {
   accessor rowSpan: number = 1;
   accessor maxColSpan: number = 5;
   protected accessor resizing_: boolean = false;
+  protected accessor atMax_: boolean = false;
   private eventTracker_: EventTracker = new EventTracker();
+  private resizeStartSpan_: WidgetSpan|null = null;
   private resizeController_: WidgetResizeController =
       new WidgetResizeController({
         element: this,
@@ -92,13 +100,17 @@ export class ModuleWrapperElement extends CrLitElement {
         onResizingChanged: (resizing: boolean) =>
             this.onResizingChanged_(resizing),
         onSpanChanged: (span: WidgetSpan) => this.applySpan_(span),
+        onAtMaxChanged:
+            (atMax: boolean) => {
+              this.atMax_ = atMax;
+            },
       });
 
-  protected getEffectiveColSpan_(): number {
+  private getEffectiveColSpan_(): number {
     return clampWidgetColSpan(this.colSpan, this.maxColSpan);
   }
 
-  protected getEffectiveRowSpan_(): number {
+  private getEffectiveRowSpan_(): number {
     return clampWidgetRowSpan(this.rowSpan);
   }
 
@@ -106,6 +118,17 @@ export class ModuleWrapperElement extends CrLitElement {
   protected getResizeTitle_(): string {
     return `Drag corner to resize (${this.getEffectiveColSpan_()} × ${
         this.getEffectiveRowSpan_()})`;
+  }
+
+  // TODO(crbug.com/584875883): Localize before launch.
+  protected getResizeDescription_(): string {
+    return 'Use arrow keys to resize, or Home to reset';
+  }
+
+  // TODO(crbug.com/584875883): Localize before launch.
+  protected getResizeBadgeText_(): string {
+    return `${this.getEffectiveColSpan_()} × ${this.getEffectiveRowSpan_()}${
+        this.atMax_ ? ' · Max' : ''}`;
   }
 
   override disconnectedCallback() {
@@ -147,11 +170,92 @@ export class ModuleWrapperElement extends CrLitElement {
     this.resizeController_.onPointerEnd(e);
   }
 
+  protected onResizeHandleDblclick_(e: MouseEvent) {
+    e.stopPropagation();
+    this.resetSpan_();
+  }
+
+  private resetSpan_() {
+    if (this.getEffectiveColSpan_() !== 1 ||
+        this.getEffectiveRowSpan_() !== 1) {
+      this.applySpan_({colSpan: 1, rowSpan: 1});
+      // TODO(crbug.com/584875883): Localize before launch.
+      getAnnouncerInstance().announce('Widget resized to 1 by 1');
+    }
+  }
+
+  protected onResizeHandleKeydown_(e: KeyboardEvent) {
+    if (this.resizing_ || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) {
+      return;
+    }
+    if (e.key === 'Home') {
+      e.preventDefault();
+      e.stopPropagation();
+      this.resetSpan_();
+      return;
+    }
+    const isRtl = getComputedStyle(this).direction === 'rtl';
+    let colDelta = 0;
+    let rowDelta = 0;
+    switch (e.key) {
+      case 'ArrowRight':
+        colDelta = isRtl ? -1 : 1;
+        break;
+      case 'ArrowLeft':
+        colDelta = isRtl ? 1 : -1;
+        break;
+      case 'ArrowDown':
+        rowDelta = 1;
+        break;
+      case 'ArrowUp':
+        rowDelta = -1;
+        break;
+      default:
+        return;
+    }
+    e.preventDefault();
+    e.stopPropagation();
+
+    const currentColSpan = this.getEffectiveColSpan_();
+    const currentRowSpan = this.getEffectiveRowSpan_();
+    const colSpan =
+        clampWidgetColSpan(currentColSpan + colDelta, this.maxColSpan);
+    const rowSpan = clampWidgetRowSpan(currentRowSpan + rowDelta);
+    if (colSpan === currentColSpan && rowSpan === currentRowSpan) {
+      // TODO(crbug.com/584875883): Localize before launch.
+      getAnnouncerInstance().announce(
+          colDelta > 0 || rowDelta > 0 ? 'Maximum size' : 'Minimum size');
+      return;
+    }
+    this.applySpan_({colSpan, rowSpan});
+    // TODO(crbug.com/584875883): Localize before launch.
+    getAnnouncerInstance().announce(
+        `Widget resized to ${colSpan} by ${rowSpan}`);
+  }
+
   private onResizingChanged_(resizing: boolean) {
     if (resizing === this.resizing_) {
       return;
     }
     this.resizing_ = resizing;
+    if (resizing) {
+      this.resizeStartSpan_ = {
+        colSpan: this.getEffectiveColSpan_(),
+        rowSpan: this.getEffectiveRowSpan_(),
+      };
+      return;
+    }
+    const startSpan = this.resizeStartSpan_;
+    this.resizeStartSpan_ = null;
+    const endColSpan = this.getEffectiveColSpan_();
+    const endRowSpan = this.getEffectiveRowSpan_();
+    if (startSpan &&
+        (startSpan.colSpan !== endColSpan ||
+         startSpan.rowSpan !== endRowSpan)) {
+      // TODO(crbug.com/584875883): Localize before launch.
+      getAnnouncerInstance().announce(
+          `Widget resized to ${endColSpan} by ${endRowSpan}`);
+    }
   }
 
   private applySpan_(span: WidgetSpan) {

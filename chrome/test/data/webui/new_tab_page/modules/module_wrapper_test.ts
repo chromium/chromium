@@ -4,7 +4,7 @@
 
 import {calculateSnappedSpan, ModuleDescriptor} from 'chrome://new-tab-page/lazy_load.js';
 import type {ModuleInstance, ModuleWrapperElement, WidgetSpanChangedEvent} from 'chrome://new-tab-page/lazy_load.js';
-import {newTabPageProxyFactory, PageHandlerRemote, WindowProxy} from 'chrome://new-tab-page/new_tab_page.js';
+import {getAnnouncerInstance, newTabPageProxyFactory, PageHandlerRemote, WindowProxy} from 'chrome://new-tab-page/new_tab_page.js';
 import {assertDeepEquals, assertEquals, assertFalse, assertTrue} from 'chrome://webui-test/chai_assert.js';
 import type {MetricsTracker} from 'chrome://webui-test/metrics_test_support.js';
 import {fakeMetricsPrivate} from 'chrome://webui-test/metrics_test_support.js';
@@ -26,6 +26,9 @@ suite('NewTabPageModulesModuleWrapperTest', () => {
             newTabPageProxyFactory.createForTest(mock).instance));
     metrics = fakeMetricsPrivate();
     windowProxy = installMock(WindowProxy);
+    // TODO(crbug.com/592754522): Stub ariaNotify() so force-accessibility
+    // test runs do not crash on announcements.
+    getAnnouncerInstance().$.messages.ariaNotify = () => {};
   });
 
   function createModuleWrapper(module: ModuleInstance): ModuleWrapperElement {
@@ -146,6 +149,38 @@ suite('NewTabPageModulesModuleWrapperTest', () => {
               null, moduleWrapper.shadowRoot.querySelector('#resizeBadge'));
         });
 
+    test('renders an accessible resize button and drag grip', async () => {
+      const moduleWrapper = createModuleWrapper({
+        descriptor: new ModuleDescriptor('foo', initNullModule),
+        element: createElement(),
+        initialized: false,
+        impressed: false,
+      });
+      document.body.appendChild(moduleWrapper);
+      await microtasksFinished();
+
+      assertEquals(null, moduleWrapper.shadowRoot.querySelector('#dragGrip'));
+
+      moduleWrapper.widgetPlatformEnabled = true;
+      moduleWrapper.colSpan = 2;
+      await microtasksFinished();
+
+      const handle = moduleWrapper.shadowRoot.querySelector('#resizeHandle');
+      assertTrue(handle instanceof HTMLButtonElement);
+      assertEquals('button', handle.type);
+      assertEquals(
+          'Drag corner to resize (2 × 1)', handle.getAttribute('aria-label'));
+      assertEquals(
+          'Use arrow keys to resize, or Home to reset',
+          handle.getAttribute('aria-description'));
+      assertEquals(
+          'ArrowUp ArrowDown ArrowLeft ArrowRight Home',
+          handle.getAttribute('aria-keyshortcuts'));
+      const grip = moduleWrapper.shadowRoot.querySelector('#dragGrip');
+      assertTrue(!!grip);
+      assertEquals('true', grip.getAttribute('aria-hidden'));
+    });
+
     test(
         'updates span CSS vars, format attribute, and clamps colSpan',
         async () => {
@@ -234,6 +269,128 @@ suite('NewTabPageModulesModuleWrapperTest', () => {
           assertEquals(
               null, moduleWrapper.shadowRoot.querySelector('#resizeBadge'));
         });
+
+    test('arrow keys resize the widget and announce it', async () => {
+      const moduleWrapper = createModuleWrapper({
+        descriptor: new ModuleDescriptor('foo', initNullModule),
+        element: createElement(),
+        initialized: false,
+        impressed: false,
+      });
+      moduleWrapper.widgetPlatformEnabled = true;
+      moduleWrapper.maxColSpan = 2;
+      document.body.appendChild(moduleWrapper);
+      await microtasksFinished();
+
+      const announcements: string[] = [];
+      getAnnouncerInstance().announce = (message: string) => {
+        announcements.push(message);
+      };
+      const spanChanges: Array<{colSpan: number, rowSpan: number}> = [];
+      moduleWrapper.addEventListener(
+          'widget-span-changed',
+          (e: WidgetSpanChangedEvent) => spanChanges.push(e.detail));
+
+      const handle =
+          moduleWrapper.shadowRoot.querySelector<HTMLElement>('#resizeHandle')!;
+      function pressKey(key: string): KeyboardEvent {
+        const event = new KeyboardEvent(
+            'keydown', {key, bubbles: true, composed: true, cancelable: true});
+        handle.dispatchEvent(event);
+        return event;
+      }
+
+      assertTrue(pressKey('ArrowRight').defaultPrevented);
+      assertEquals(2, moduleWrapper.colSpan);
+      assertEquals(1, moduleWrapper.rowSpan);
+
+      // Clamped to `maxColSpan`; nothing fires.
+      assertTrue(pressKey('ArrowRight').defaultPrevented);
+      assertEquals(2, moduleWrapper.colSpan);
+
+      pressKey('ArrowDown');
+      assertEquals(2, moduleWrapper.rowSpan);
+      pressKey('ArrowUp');
+      pressKey('ArrowUp');
+      assertEquals(1, moduleWrapper.rowSpan);
+      pressKey('ArrowLeft');
+      assertEquals(1, moduleWrapper.colSpan);
+
+      // Other keys are ignored.
+      assertFalse(pressKey('Enter').defaultPrevented);
+
+      // Horizontal arrows are mirrored in RTL, and Home resets to 1x1.
+      moduleWrapper.dir = 'rtl';
+      pressKey('ArrowLeft');
+      assertEquals(2, moduleWrapper.colSpan);
+      assertTrue(pressKey('Home').defaultPrevented);
+      assertEquals(1, moduleWrapper.colSpan);
+
+      const expectedSpans = [
+        {colSpan: 2, rowSpan: 1},
+        {colSpan: 2, rowSpan: 2},
+        {colSpan: 2, rowSpan: 1},
+        {colSpan: 1, rowSpan: 1},
+        {colSpan: 2, rowSpan: 1},
+        {colSpan: 1, rowSpan: 1},
+      ];
+      assertDeepEquals(expectedSpans, spanChanges);
+      assertDeepEquals(
+          [
+            'Widget resized to 2 by 1',
+            'Maximum size',
+            'Widget resized to 2 by 2',
+            'Widget resized to 2 by 1',
+            'Minimum size',
+            'Widget resized to 1 by 1',
+            'Widget resized to 2 by 1',
+            'Widget resized to 1 by 1',
+          ],
+          announcements);
+    });
+
+    test('double-clicking the resize handle resets to 1x1', async () => {
+      const moduleWrapper = createModuleWrapper({
+        descriptor: new ModuleDescriptor('foo', initNullModule),
+        element: createElement(),
+        initialized: false,
+        impressed: false,
+      });
+      moduleWrapper.widgetPlatformEnabled = true;
+      moduleWrapper.maxColSpan = 4;
+      moduleWrapper.colSpan = 3;
+      moduleWrapper.rowSpan = 2;
+      document.body.appendChild(moduleWrapper);
+      await microtasksFinished();
+
+      const announcements: string[] = [];
+      getAnnouncerInstance().announce = (message: string) => {
+        announcements.push(message);
+      };
+      const spanChanges: Array<{colSpan: number, rowSpan: number}> = [];
+      moduleWrapper.addEventListener(
+          'widget-span-changed',
+          (e: WidgetSpanChangedEvent) => spanChanges.push(e.detail));
+
+      const handle =
+          moduleWrapper.shadowRoot.querySelector<HTMLElement>('#resizeHandle')!;
+      handle.dispatchEvent(
+          new MouseEvent('dblclick', {bubbles: true, composed: true}));
+      await microtasksFinished();
+
+      assertEquals(1, moduleWrapper.colSpan);
+      assertEquals(1, moduleWrapper.rowSpan);
+      assertEquals(
+          '1', moduleWrapper.style.getPropertyValue('--widget-col-span'));
+      assertDeepEquals([{colSpan: 1, rowSpan: 1}], spanChanges);
+      assertDeepEquals(['Widget resized to 1 by 1'], announcements);
+
+      // Already 1x1: nothing fires.
+      handle.dispatchEvent(
+          new MouseEvent('dblclick', {bubbles: true, composed: true}));
+      assertEquals(1, spanChanges.length);
+      assertEquals(1, announcements.length);
+    });
 
     test(
         'pointer resize fires widget-span-changed only when span changes',
@@ -410,7 +567,109 @@ suite('NewTabPageModulesModuleWrapperTest', () => {
         });
 
     test(
-        'calculateSnappedSpan snaps at 30% threshold and clamps bounds', () => {
+        'pulling past the ceiling shows Max feedback and restores body styles',
+        async () => {
+          const moduleWrapper = createModuleWrapper({
+            descriptor: new ModuleDescriptor('foo', initNullModule),
+            element: createElement(),
+            initialized: false,
+            impressed: false,
+          });
+          moduleWrapper.widgetPlatformEnabled = true;
+          moduleWrapper.maxColSpan = 2;
+          moduleWrapper.style.width = '220px';
+          moduleWrapper.style.height = '276px';
+          document.body.appendChild(moduleWrapper);
+          await microtasksFinished();
+
+          const announcements: string[] = [];
+          getAnnouncerInstance().announce = (message: string) => {
+            announcements.push(message);
+          };
+          document.body.style.cursor = 'text';
+          document.body.style.userSelect = 'text';
+          try {
+            const handle = moduleWrapper.shadowRoot.querySelector<HTMLElement>(
+                '#resizeHandle')!;
+            function movePointer(clientX: number, clientY: number) {
+              handle.dispatchEvent(new PointerEvent('pointermove', {
+                buttons: 1,
+                pointerId: 1,
+                clientX,
+                clientY,
+              }));
+            }
+
+            handle.dispatchEvent(new PointerEvent('pointerdown', {
+              button: 0,
+              buttons: 1,
+              pointerId: 1,
+              clientX: 220,
+              clientY: 276,
+            }));
+            await microtasksFinished();
+            assertEquals('nwse-resize', document.body.style.cursor);
+            assertEquals('none', document.body.style.userSelect);
+
+            // Pull well past the 2-column ceiling (stepX 232).
+            movePointer(820, 276);
+            await microtasksFinished();
+            assertEquals(2, moduleWrapper.colSpan);
+            let badge = moduleWrapper.shadowRoot.querySelector('#resizeBadge')!;
+            assertTrue(badge.hasAttribute('at-max'));
+            assertEquals('2 × 1 · Max', badge.textContent.trim());
+            assertTrue(moduleWrapper.hasAttribute('resize-at-max'));
+            assertEquals('not-allowed', document.body.style.cursor);
+
+            // Back within the grow threshold of the ceiling.
+            movePointer(470, 276);
+            await microtasksFinished();
+            badge = moduleWrapper.shadowRoot.querySelector('#resizeBadge')!;
+            assertFalse(badge.hasAttribute('at-max'));
+            assertEquals('2 × 1', badge.textContent.trim());
+            assertFalse(moduleWrapper.hasAttribute('resize-at-max'));
+            assertEquals('nwse-resize', document.body.style.cursor);
+
+            // Pull well past the 3-row ceiling (stepY 288).
+            movePointer(470, 1176);
+            await microtasksFinished();
+            assertEquals(3, moduleWrapper.rowSpan);
+            assertEquals('2 × 3 · Max', badge.textContent.trim());
+            assertEquals('not-allowed', document.body.style.cursor);
+            assertDeepEquals([], announcements);
+
+            handle.dispatchEvent(new PointerEvent('pointerup', {pointerId: 1}));
+            await microtasksFinished();
+
+            assertFalse(moduleWrapper.hasAttribute('resizing'));
+            assertFalse(moduleWrapper.hasAttribute('resize-at-max'));
+            assertEquals('text', document.body.style.cursor);
+            assertEquals('text', document.body.style.userSelect);
+            assertDeepEquals(['Widget resized to 2 by 3'], announcements);
+
+            // RTL uses the mirrored diagonal resize cursor.
+            moduleWrapper.style.direction = 'rtl';
+            handle.dispatchEvent(new PointerEvent('pointerdown', {
+              button: 0,
+              buttons: 1,
+              pointerId: 2,
+              clientX: 220,
+              clientY: 276,
+            }));
+            await microtasksFinished();
+            assertEquals('nesw-resize', document.body.style.cursor);
+            handle.dispatchEvent(new PointerEvent('pointerup', {pointerId: 2}));
+            await microtasksFinished();
+            assertEquals('text', document.body.style.cursor);
+          } finally {
+            document.body.style.cursor = '';
+            document.body.style.userSelect = '';
+          }
+        });
+
+    test(
+        'calculateSnappedSpan snaps with grow/shrink hysteresis and clamps',
+        () => {
           // Growing from 1x1 (stepX=232, stepY=288 => 30% is ~70px / ~86px).
           // Below 30% stays 1x1; past 30% snaps to 2x2.
           assertDeepEquals({colSpan: 1, rowSpan: 1}, calculateSnappedSpan({
@@ -422,6 +681,8 @@ suite('NewTabPageModulesModuleWrapperTest', () => {
                              stepY: 288,
                              gap: 12,
                              maxColSpan: 4,
+                             currentColSpan: 1,
+                             currentRowSpan: 1,
                            }));
           assertDeepEquals({colSpan: 2, rowSpan: 2}, calculateSnappedSpan({
                              startWidth: 220,
@@ -432,29 +693,64 @@ suite('NewTabPageModulesModuleWrapperTest', () => {
                              stepY: 288,
                              gap: 12,
                              maxColSpan: 4,
+                             currentColSpan: 1,
+                             currentRowSpan: 1,
                            }));
 
-          // Shrinking from 2x2 (452x564): pulling back <30% stays 2x2; >30%
+          // Shrinking from 2x2 (452x564): pulling back <85% of a cell
+          // (>1.15 units, ~197px / ~245px) stays 2x2; >=85% (<=1.15 units)
           // snaps down to 1x1.
           assertDeepEquals({colSpan: 2, rowSpan: 2}, calculateSnappedSpan({
                              startWidth: 452,
                              startHeight: 564,
-                             deltaX: -65,
-                             deltaY: -80,
+                             deltaX: -190,
+                             deltaY: -240,
                              stepX: 232,
                              stepY: 288,
                              gap: 12,
                              maxColSpan: 4,
+                             currentColSpan: 2,
+                             currentRowSpan: 2,
                            }));
           assertDeepEquals({colSpan: 1, rowSpan: 1}, calculateSnappedSpan({
                              startWidth: 452,
                              startHeight: 564,
-                             deltaX: -72,
-                             deltaY: -90,
+                             deltaX: -200,
+                             deltaY: -248,
                              stepX: 232,
                              stepY: 288,
                              gap: 12,
                              maxColSpan: 4,
+                             currentColSpan: 2,
+                             currentRowSpan: 2,
+                           }));
+
+          // True hysteresis deadband when `currentColSpan`/`currentRowSpan` are
+          // supplied: after growing to 2x2 at +30%, wobbling back to +25% stays
+          // 2x2 and only shrinks back to 1x1 at <= 1.15 units (+15%).
+          assertDeepEquals({colSpan: 2, rowSpan: 2}, calculateSnappedSpan({
+                             startWidth: 220,
+                             startHeight: 276,
+                             deltaX: 58,
+                             deltaY: 72,
+                             stepX: 232,
+                             stepY: 288,
+                             gap: 12,
+                             maxColSpan: 4,
+                             currentColSpan: 2,
+                             currentRowSpan: 2,
+                           }));
+          assertDeepEquals({colSpan: 1, rowSpan: 1}, calculateSnappedSpan({
+                             startWidth: 220,
+                             startHeight: 276,
+                             deltaX: 30,
+                             deltaY: 40,
+                             stepX: 232,
+                             stepY: 288,
+                             gap: 12,
+                             maxColSpan: 4,
+                             currentColSpan: 2,
+                             currentRowSpan: 2,
                            }));
 
           // Clamping to upper and lower bounds.
@@ -467,6 +763,8 @@ suite('NewTabPageModulesModuleWrapperTest', () => {
                              stepY: 288,
                              gap: 12,
                              maxColSpan: 3,
+                             currentColSpan: 1,
+                             currentRowSpan: 1,
                            }));
           assertDeepEquals({colSpan: 1, rowSpan: 1}, calculateSnappedSpan({
                              startWidth: 220,
@@ -477,6 +775,8 @@ suite('NewTabPageModulesModuleWrapperTest', () => {
                              stepY: 288,
                              gap: 12,
                              maxColSpan: 4,
+                             currentColSpan: 2,
+                             currentRowSpan: 2,
                            }));
         });
   });
