@@ -787,6 +787,7 @@ if (is_android) {
       "//chrome/browser/mandatory_reauth/android:mandatory_reauth",
       "//chrome/browser/media",
       "//chrome/browser/media/webrtc",
+      "//chrome/browser/new_tab_page/prefs",
       "//chrome/browser/notifications:jni_headers",
       "//chrome/browser/notifications/chime/android",
       "//chrome/browser/ntp_customization",

@@ -1052,7 +1052,7 @@ public class NewTabPage
     private void recordNtpShown() {
         mLastShownTimeNs = System.nanoTime();
         RecordUserAction.record("MobileNTPShown");
-        SuggestionsMetrics.recordSurfaceVisible();
+        SuggestionsMetrics.recordSurfaceVisible(mTab.getProfile());
         GlicHelper.maybeShowGlicTaskInProgressSnackbar(
                 this, mTab.getProfile(), mActivity, GlicHelper.Caller.NEW_TAB_PAGE);
         mNewTabPageCoordinator.recordNtpShown();

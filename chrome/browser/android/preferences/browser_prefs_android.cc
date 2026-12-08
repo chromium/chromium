@@ -11,6 +11,7 @@
 #include "chrome/browser/android/preferences/shared_preferences_migrator_android.h"
 #include "chrome/browser/android/search_permissions/search_permissions_service.h"
 #include "chrome/browser/glic/glic_pref_names.h"
+#include "chrome/browser/new_tab_page/prefs/ntp_pref_names.h"
 #include "chrome/browser/notifications/notification_platform_bridge_android.h"
 #include "chrome/browser/readaloud/android/prefs.h"
 #include "chrome/browser/webauthn/android/cable_module_android.h"
@@ -32,6 +33,7 @@ void RegisterUserProfilePrefs(user_prefs::PrefRegistrySyncable* registry) {
   registry->RegisterBooleanPref(glic::prefs::kBottomBarGlicButtonEnabled, true);
   registry->RegisterBooleanPref(
       prefs::kClearBrowsingDataOtherFormsOfHistoryDialogShown, false);
+  registry->RegisterBooleanPref(ntp_prefs::kContentSuggestionsShown, false);
   registry->RegisterBooleanPref(prefs::kCrossDeviceImportFinishedAllSettings,
                                 true);
   registry->RegisterBooleanPref(prefs::kCrossDeviceImportFinishedNonNtpSettings,
@@ -95,6 +97,9 @@ base::span<const MigratedPref> GetMigratedPrefs() {
       // Added 12/2026.
       {"Chrome.Sharing.LastSharedComponentName",
        prefs::kSharingLastSharedComponentName, kString},
+      // Added 12/2026.
+      {"content_suggestions_shown", ntp_prefs::kContentSuggestionsShown,
+       kBoolean},
       // Added 12/2026.
       {"history_home_show_info", prefs::kHistoryHomeShowInfo, kBoolean},
       // Added 12/2026.

@@ -143,9 +143,6 @@ public final class ChromePreferenceKeys {
     public static final String COMMERCE_SUBSCRIPTIONS_CHROME_MANAGED_TIMESTAMP =
             "Chrome.CommerceSubscriptions.ChromeManagedTimestamp";
 
-    /** Marks that the content suggestions surface has been shown. Default value is false. */
-    public static final String CONTENT_SUGGESTIONS_SHOWN = "content_suggestions_shown";
-
     public static final String CONTEXTUAL_SEARCH_TAP_TRIGGERED_PROMO_COUNT =
             "contextual_search_tap_triggered_promo_count";
 
@@ -1212,7 +1209,8 @@ public final class ChromePreferenceKeys {
                 BOOKMARKS_LAST_USED_URL,
                 BOOKMARKS_LAST_USED_PARENT,
                 CHROME_DEFAULT_BROWSER,
-                CONTENT_SUGGESTIONS_SHOWN,
+                // Migrated 12/2026 to ntp_prefs::kContentSuggestionsShown.
+                "content_suggestions_shown",
                 CONTEXTUAL_SEARCH_TAP_TRIGGERED_PROMO_COUNT,
                 CRASH_UPLOAD_FAILURE_BROWSER,
                 CRASH_UPLOAD_FAILURE_GPU,
