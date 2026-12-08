@@ -4,11 +4,15 @@
 
 package org.chromium.chrome.test.transit;
 
+import static org.hamcrest.Matchers.is;
+
 import static org.chromium.build.NullUtil.assertNonNull;
 import static org.chromium.build.NullUtil.assumeNonNull;
 
 import org.chromium.base.Log;
 import org.chromium.base.ThreadUtils;
+import org.chromium.base.TriState;
+import org.chromium.base.test.transit.Triggers;
 import org.chromium.base.ui.KeyboardUtils;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
@@ -23,12 +27,14 @@ import org.chromium.chrome.browser.tabmodel.TabClosureParams;
 import org.chromium.chrome.browser.tabmodel.TabModel;
 import org.chromium.chrome.test.ChromeActivityTestRule;
 import org.chromium.chrome.test.ChromeTabbedActivityTestRule;
-import org.chromium.chrome.test.util.ChromeTabUtils;
+import org.chromium.chrome.test.transit.page.PageLoadedCondition;
+import org.chromium.chrome.test.transit.page.PageUrlCondition;
 import org.chromium.ui.modaldialog.DialogDismissalCause;
 import org.chromium.ui.modaldialog.ModalDialogManager;
 import org.chromium.ui.widget.ChromePopupWindow;
 
 import java.util.Collections;
+import java.util.concurrent.atomic.AtomicReference;
 
 /**
  * Stateless helper that scrubs a live {@link ChromeTabbedActivity} back to a single blank tab in
@@ -37,6 +43,8 @@ import java.util.Collections;
 @NullMarked
 final class CtaStateResetter {
     private static final String TAG = "Transit";
+    // Matches BasePageStation#loadUrlTo().
+    private static final long TAB_LOAD_TIMEOUT_MS = 10000L;
 
     private CtaStateResetter() {}
 
@@ -69,9 +77,11 @@ final class CtaStateResetter {
     // Thoroughly resets tab state by closing all tabs before restoring the primary tab to
     // about:blank state.
     private static void resetTabStateThorough(ChromeTabbedActivity activity) {
-        Tab createdTab =
-                ThreadUtils.runOnUiThreadBlocking(() -> resetTabStateThoroughOnUiThread(activity));
-        ChromeTabUtils.waitForTabPageLoaded(createdTab, "about:blank");
+        AtomicReference<@Nullable Tab> createdTab = new AtomicReference<>();
+        PageLoadedCondition pageLoaded = new PageLoadedCondition(createdTab::get, TriState.FALSE);
+        Triggers.runOnUiThreadTo(() -> createdTab.set(resetTabStateThoroughOnUiThread(activity)))
+                .withTimeout(TAB_LOAD_TIMEOUT_MS)
+                .waitFor(pageLoaded, new PageUrlCondition(is("about:blank"), pageLoaded));
         LayoutTestUtils.waitForLayout(activity.getLayoutManager(), LayoutType.BROWSING);
     }
 
