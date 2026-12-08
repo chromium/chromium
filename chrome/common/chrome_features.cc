@@ -1237,6 +1237,14 @@ BASE_FEATURE(kHttpsFirstModeV2ForTypicallySecureUsers,
 
 // Enables automatically upgrading main frame navigations to HTTPS.
 BASE_FEATURE(kHttpsUpgrades, base::FEATURE_ENABLED_BY_DEFAULT);
+
+#if BUILDFLAG(IS_ANDROID)
+// When enabled, explicit http:// URLs typed in the Android omnibox opt out of
+// HTTPS-Upgrades (outside Strict mode), matching Desktop behavior.
+BASE_FEATURE(kHttpsUpgradesExplicitHttpOptOut,
+             base::FEATURE_DISABLED_BY_DEFAULT);
+#endif  // BUILDFLAG(IS_ANDROID)
+
 // When enabled, typed schemeless navigations (e.g., typed "example.com" in the
 // Omnibox) that are upgraded to HTTPS will not fallback to HTTP if the HTTPS
 // navigation fails due to a timeout.

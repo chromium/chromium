@@ -709,6 +709,8 @@ public abstract class ChromeFeatureList {
     public static final String HOME_BUTTON_REMOVAL = "HomeButtonRemoval";
     public static final String HTTPS_FIRST_BALANCED_MODE = "HttpsFirstBalancedMode";
     public static final String HTTPS_FIRST_DIALOG_UI = "HttpsFirstDialogUi";
+    public static final String HTTPS_UPGRADES_EXPLICIT_HTTP_OPT_OUT =
+            "HttpsUpgradesExplicitHttpOptOut";
     public static final String IGNORE_NEW_INTENTS_DURING_STARTUP = "IgnoreNewIntentsDuringStartup";
     public static final String INCOGNITO_AS_WINDOW_FULL_SCREEN = "IncognitoAsWindowFullScreen";
     public static final String INCOGNITO_MODE_FORCED_ANDROID = "IncognitoModeForcedAndroid";

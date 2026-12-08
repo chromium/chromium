@@ -16,12 +16,14 @@ import org.chromium.base.metrics.TimingMetric;
 import org.chromium.base.supplier.MonotonicObservableSupplier;
 import org.chromium.base.supplier.OneshotSupplier;
 import org.chromium.build.annotations.NullMarked;
+import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.locale.LocaleManager;
 import org.chromium.chrome.browser.multiwindow.MultiInstanceOrchestratorFactory;
 import org.chromium.chrome.browser.omnibox.LocationBarMediator.OmniboxUma;
 import org.chromium.chrome.browser.omnibox.geo.GeolocationHeader;
 import org.chromium.chrome.browser.omnibox.suggestions.OmniboxLoadUrlParams;
 import org.chromium.chrome.browser.profiles.Profile;
+import org.chromium.chrome.browser.renderer_host.ChromeNavigationUiData;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.tab.Tab.LoadUrlResult;
 import org.chromium.chrome.browser.tab.TabLaunchType;
@@ -175,6 +177,12 @@ class LocationBarNavigator {
         if (omniboxLoadUrlParams.postData != null && omniboxLoadUrlParams.postData.length != 0) {
             loadUrlParams.setPostData(
                     ResourceRequestBody.createFromBytes(omniboxLoadUrlParams.postData));
+        }
+
+        if (omniboxLoadUrlParams.urlTypedWithHttpScheme
+                && ChromeFeatureList.isEnabled(
+                        ChromeFeatureList.HTTPS_UPGRADES_EXPLICIT_HTTP_OPT_OUT)) {
+            ChromeNavigationUiData.getOrCreate(loadUrlParams).setForceNoHttpsUpgrade(true);
         }
 
         return loadUrlParams;

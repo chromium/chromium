@@ -6,6 +6,7 @@ package org.chromium.chrome.browser.omnibox;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
@@ -37,6 +38,7 @@ import org.chromium.base.supplier.SettableMonotonicObservableSupplier;
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.base.test.util.Features.DisableFeatures;
 import org.chromium.base.test.util.Features.EnableFeatures;
+import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.locale.LocaleManager;
 import org.chromium.chrome.browser.multiwindow.MultiInstanceOrchestrator;
 import org.chromium.chrome.browser.multiwindow.MultiInstanceOrchestratorFactory;
@@ -44,6 +46,7 @@ import org.chromium.chrome.browser.omnibox.LocationBarMediator.OmniboxUma;
 import org.chromium.chrome.browser.omnibox.suggestions.AutocompleteDelegate.AutocompleteLoadCallback;
 import org.chromium.chrome.browser.omnibox.suggestions.OmniboxLoadUrlParams;
 import org.chromium.chrome.browser.profiles.Profile;
+import org.chromium.chrome.browser.renderer_host.ChromeNavigationUiData;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.tab.Tab.LoadUrlResult;
 import org.chromium.chrome.browser.tab.TabLaunchType;
@@ -441,5 +444,47 @@ public class LocationBarNavigatorUnitTest {
 
         verify(mTab).loadUrl(mLoadUrlParamsCaptor.capture());
         assertEquals(JUnitTestGURLs.NTP_URL.getSpec(), mLoadUrlParamsCaptor.getValue().getUrl());
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.HTTPS_UPGRADES_EXPLICIT_HTTP_OPT_OUT)
+    public void testLoadUrl_urlTypedWithHttpScheme_setsNavigationUiData() {
+        doReturn(mTab).when(mLocationBarDataProvider).getTab();
+
+        mNavigator.loadUrl(
+                new OmniboxLoadUrlParams.Builder(TEST_URL, PageTransition.TYPED)
+                        .setUrlTypedWithHttpScheme(true)
+                        .build());
+
+        verify(mTab).loadUrl(mLoadUrlParamsCaptor.capture());
+        LoadUrlParams params = mLoadUrlParamsCaptor.getValue();
+        assertNotNull(params.getNavigationUIDataSupplier());
+        assertTrue(ChromeNavigationUiData.getOrCreate(params).getForceNoHttpsUpgradeForTesting());
+    }
+
+    @Test
+    @DisableFeatures(ChromeFeatureList.HTTPS_UPGRADES_EXPLICIT_HTTP_OPT_OUT)
+    public void testLoadUrl_urlTypedWithHttpScheme_flagDisabled_doesNotSetNavigationUiData() {
+        doReturn(mTab).when(mLocationBarDataProvider).getTab();
+
+        mNavigator.loadUrl(
+                new OmniboxLoadUrlParams.Builder(TEST_URL, PageTransition.TYPED)
+                        .setUrlTypedWithHttpScheme(true)
+                        .build());
+
+        verify(mTab).loadUrl(mLoadUrlParamsCaptor.capture());
+        assertNull(mLoadUrlParamsCaptor.getValue().getNavigationUIDataSupplier());
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.HTTPS_UPGRADES_EXPLICIT_HTTP_OPT_OUT)
+    public void testLoadUrl_urlNotTypedWithHttpScheme_doesNotSetNavigationUiData() {
+        doReturn(mTab).when(mLocationBarDataProvider).getTab();
+
+        mNavigator.loadUrl(
+                new OmniboxLoadUrlParams.Builder(TEST_URL, PageTransition.TYPED).build());
+
+        verify(mTab).loadUrl(mLoadUrlParamsCaptor.capture());
+        assertNull(mLoadUrlParamsCaptor.getValue().getNavigationUIDataSupplier());
     }
 }
