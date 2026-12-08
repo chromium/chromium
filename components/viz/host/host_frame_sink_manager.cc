@@ -68,6 +68,8 @@ void HostFrameSinkManager::BindAndSetManager(
     RegisterAfterConnectionLoss();
     connection_was_lost_ = false;
   }
+
+  RestoreThrottling();
 }
 
 void HostFrameSinkManager::SetConnectionLostCallback(
@@ -477,16 +479,37 @@ void HostFrameSinkManager::InvalidateCopyOutputReadyCallback(
 
 void HostFrameSinkManager::Throttle(const std::vector<FrameSinkId>& ids,
                                     base::TimeDelta interval) {
-  frame_sink_manager_->Throttle(ids, interval);
+  throttled_frame_sink_ids_ = ids;
+  throttle_interval_ = interval;
+  if (frame_sink_manager_) {
+    frame_sink_manager_->Throttle(ids, interval);
+  }
 }
 
 void HostFrameSinkManager::StartThrottlingAllFrameSinks(
     base::TimeDelta interval) {
-  frame_sink_manager_->StartThrottlingAllFrameSinks(interval);
+  global_throttle_interval_ = interval;
+  if (frame_sink_manager_) {
+    frame_sink_manager_->StartThrottlingAllFrameSinks(interval);
+  }
 }
 
 void HostFrameSinkManager::StopThrottlingAllFrameSinks() {
-  frame_sink_manager_->StopThrottlingAllFrameSinks();
+  global_throttle_interval_.reset();
+  if (frame_sink_manager_) {
+    frame_sink_manager_->StopThrottlingAllFrameSinks();
+  }
+}
+
+void HostFrameSinkManager::RestoreThrottling() {
+  if (global_throttle_interval_) {
+    frame_sink_manager_->StartThrottlingAllFrameSinks(
+        *global_throttle_interval_);
+  }
+  if (!throttled_frame_sink_ids_.empty()) {
+    frame_sink_manager_->Throttle(throttled_frame_sink_ids_,
+                                  throttle_interval_);
+  }
 }
 
 void HostFrameSinkManager::AddHitTestRegionObserver(

@@ -432,6 +432,10 @@ class VIZ_HOST_EXPORT HostFrameSinkManager
   // Registers FrameSinkId and FrameSink hierarchy again after connection loss.
   void RegisterAfterConnectionLoss();
 
+  // Sends the requested throttling to Viz. A new Viz instance starts with
+  // none.
+  void RestoreThrottling();
+
   void InvalidateFrameSinkCallback(const FrameSinkId& frame_sink_id);
 
   // mojom::FrameSinkManagerClient:
@@ -489,6 +493,12 @@ class VIZ_HOST_EXPORT HostFrameSinkManager
 
   // If |frame_sink_manager_remote_| connection was lost.
   bool connection_was_lost_ = false;
+
+  // The throttling last requested, kept so that it can be sent again when the
+  // connection to Viz is re-established.
+  std::vector<FrameSinkId> throttled_frame_sink_ids_;
+  base::TimeDelta throttle_interval_;
+  std::optional<base::TimeDelta> global_throttle_interval_;
 
   base::RepeatingClosure connection_lost_callback_;
 

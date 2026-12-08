@@ -118,6 +118,10 @@ class MockFrameSinkManagerImpl : public TestFrameSinkManagerImpl {
               Throttle,
               (const std::vector<FrameSinkId>& ids, base::TimeDelta interval),
               (override));
+  MOCK_METHOD(void,
+              StartThrottlingAllFrameSinks,
+              (base::TimeDelta interval),
+              (override));
 
   void set_run_invalidate_frame_sink_callback(bool run) {
     run_invalidate_frame_sink_callback_ = run;
@@ -850,6 +854,57 @@ TEST_F(HostFrameSinkManagerTest, NonEmptyFrameNotificationSurvivesGpuRestart) {
 
   GetFrameSinkManagerClient()->OnFirstNonEmptyFrame(kFrameSinkChild1);
   EXPECT_TRUE(callback_called);
+}
+
+TEST_F(HostFrameSinkManagerTest, ThrottlingSurvivesGpuRestart) {
+  const std::vector<FrameSinkId> ids = {kFrameSinkChild1};
+  const base::TimeDelta interval = base::Hertz(20);
+  const base::TimeDelta global_interval = base::Hertz(30);
+
+  EXPECT_CALL(impl(), Throttle(ids, interval));
+  EXPECT_CALL(impl(), StartThrottlingAllFrameSinks(global_interval));
+  host().Throttle(ids, interval);
+  host().StartThrottlingAllFrameSinks(global_interval);
+  FlushHostAndVerifyExpectations();
+
+  KillGpu();
+  {
+    base::RunLoop connection_lost_run_loop;
+    host().SetConnectionLostCallback(connection_lost_run_loop.QuitClosure());
+    connection_lost_run_loop.Run();
+  }
+
+  // The new Viz instance has no throttling until the host sends it again.
+  ConnectToGpu();
+  EXPECT_CALL(impl(), Throttle(ids, interval));
+  EXPECT_CALL(impl(), StartThrottlingAllFrameSinks(global_interval));
+  FlushHostAndVerifyExpectations();
+}
+
+TEST_F(HostFrameSinkManagerTest, ThrottlingChangedWhileGpuIsDown) {
+  const std::vector<FrameSinkId> ids = {kFrameSinkChild1};
+  const base::TimeDelta interval = base::Hertz(20);
+  const base::TimeDelta global_interval = base::Hertz(30);
+
+  EXPECT_CALL(impl(), StartThrottlingAllFrameSinks(global_interval));
+  host().StartThrottlingAllFrameSinks(global_interval);
+  FlushHostAndVerifyExpectations();
+
+  KillGpu();
+  {
+    base::RunLoop connection_lost_run_loop;
+    host().SetConnectionLostCallback(connection_lost_run_loop.QuitClosure());
+    connection_lost_run_loop.Run();
+  }
+
+  host().StopThrottlingAllFrameSinks();
+  host().Throttle(ids, interval);
+
+  // Only what is requested at reconnect is sent: the global throttle that was
+  // stopped is not restored. The mock is strict, so that would fail here.
+  ConnectToGpu();
+  EXPECT_CALL(impl(), Throttle(ids, interval));
+  FlushHostAndVerifyExpectations();
 }
 
 }  // namespace viz
