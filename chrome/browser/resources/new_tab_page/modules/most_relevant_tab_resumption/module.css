@@ -29,12 +29,21 @@ a:focus-visible {
 #urlVisits {
   background-color: var(--color-new-tab-page-module-item-background);
   border-radius: var(--ntp-module-item-border-radius);
+  display: flex;
+  flex: 0 1 auto;
+  flex-direction: column;
+  min-height: 0;
   overflow: hidden;
   margin: 8px;
 }
 
 :host-context([widget-platform-enabled]) #urlVisits {
   margin: 0;
+}
+
+#urlVisitsList {
+  flex: 1 1 auto;
+  min-height: 0;
 }
 
 .url-visit {
@@ -129,6 +138,7 @@ cr-icon-button {
 }
 
 #seeMoreButtonContainer {
+  flex-shrink: 0;
   padding: 4px 0 8px 0;
 }
 
@@ -153,4 +163,11 @@ cr-icon-button {
 
 #seeMoreButtonContainer #hoverContainer {
   display: none;
+}
+
+/* In a height-constrained widget, only the visits list is clipped so that the
+ * rounded frame and the see more link stay visible. */
+:host-context([widget-platform-enabled]) #urlVisits,
+:host-context([widget-platform-enabled]) #urlVisitsList {
+  overflow: clip;
 }

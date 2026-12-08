@@ -75,6 +75,7 @@ ntp-module-header {
 #greeting {
   color: var(--color-new-tab-page-primary-foreground);
   font-size: 18px;
+  flex-shrink: 0;
   font-weight: 450;
   line-height: 24px;
   margin: 0 20px 12px;
@@ -252,7 +253,11 @@ ntp-module-header {
 }
 
 #taskList {
+  display: flex;
+  flex: 0 1 auto;
+  flex-direction: column;
   margin: 0 8px 8px;
+  min-height: 0;
 }
 
 /* 1-column widget widths (< 460px, e.g. NTP narrow 312px and medium 360px):
@@ -296,4 +301,10 @@ ntp-module-header {
 
 :host-context([widget-platform-enabled]) #greeting {
   margin-inline: 0;
+}
+
+/* In a height-constrained widget, only the task list is clipped so that its
+ * see more link and the bottom frame stay visible. */
+:host-context([widget-platform-enabled]) #taskList {
+  overflow: clip;
 }

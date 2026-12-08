@@ -35,8 +35,10 @@ cr-button:focus-visible {
   border-radius: var(--ntp-module-item-border-radius);
   container-type: inline-size;
   display: flex;
+  flex: 0 1 auto;
   flex-direction: column;
   margin: 8px;
+  min-height: 0;
 }
 
 :host-context([widget-platform-enabled]) #tabGroups {
@@ -44,7 +46,16 @@ cr-button:focus-visible {
 }
 
 #tabGroupsContainer {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
   width: 100%;
+}
+
+#tabGroupsList {
+  flex: 1 1 auto;
+  min-height: 0;
 }
 
 .tab-group {
@@ -74,6 +85,7 @@ cr-button:focus-visible {
   flex-direction: column;
   gap: 24px;
   justify-content: center;
+  min-height: 0;
   padding: 32px 40px;
   position: relative;
 }
@@ -232,6 +244,7 @@ cr-icon {
 #footer {
   display: flex;
   flex-direction: column;
+  flex-shrink: 0;
 }
 
 #divider {
@@ -268,4 +281,17 @@ cr-icon {
 #createNewTabGroupIcon,
 #sharedTabGroupIcon {
   color: var(--color-new-tab-page-secondary-foreground);
+}
+
+/* In a height-constrained widget, only the tab groups list is clipped so that
+ * the rounded frame and the footer stay visible. */
+:host-context([widget-platform-enabled]) #tabGroups,
+:host-context([widget-platform-enabled]) #tabGroupsContainer,
+:host-context([widget-platform-enabled]) #tabGroupsList,
+:host-context([widget-platform-enabled]) #zeroTabGroupsContainer {
+  overflow: clip;
+}
+
+:host-context([widget-platform-enabled]) #zeroTabGroupsContainer {
+  justify-content: safe center;
 }

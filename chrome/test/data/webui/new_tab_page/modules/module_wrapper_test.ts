@@ -4,7 +4,9 @@
 
 import {calculateSnappedSpan, ModuleDescriptor} from 'chrome://new-tab-page/lazy_load.js';
 import type {ModuleInstance, ModuleWrapperElement, WidgetSpanChangedEvent} from 'chrome://new-tab-page/lazy_load.js';
+import type {File} from 'chrome://new-tab-page/new_tab_page.js';
 import {getAnnouncerInstance, newTabPageProxyFactory, PageHandlerRemote, WindowProxy} from 'chrome://new-tab-page/new_tab_page.js';
+import {loadTimeData} from 'chrome://resources/js/load_time_data.js';
 import {assertDeepEquals, assertEquals, assertFalse, assertTrue} from 'chrome://webui-test/chai_assert.js';
 import type {MetricsTracker} from 'chrome://webui-test/metrics_test_support.js';
 import {fakeMetricsPrivate} from 'chrome://webui-test/metrics_test_support.js';
@@ -126,6 +128,12 @@ suite('NewTabPageModulesModuleWrapperTest', () => {
   });
 
   suite('WidgetPlatform', () => {
+    function assertNearPx(expected: number, actual: number) {
+      assertTrue(
+          Math.abs(actual - expected) <= 1,
+          `Expected ${actual} to be within 1px of ${expected}`);
+    }
+
     test(
         'renders resize handle only when widgetPlatformEnabled is true',
         async () => {
@@ -778,6 +786,74 @@ suite('NewTabPageModulesModuleWrapperTest', () => {
                              currentColSpan: 2,
                              currentRowSpan: 2,
                            }));
+        });
+
+    test(
+        'clips only the items list of a height-constrained module',
+        async () => {
+          const prevWidgetPlatformEnabled =
+              loadTimeData.valueExists('widgetPlatformEnabled') ?
+              loadTimeData.getBoolean('widgetPlatformEnabled') :
+              false;
+          loadTimeData.overrideValues({widgetPlatformEnabled: true});
+          try {
+            const fileSuggestion =
+                document.createElement('ntp-file-suggestion');
+            const files: File[] = [];
+            for (let i = 0; i < 8; i++) {
+              files.push({
+                justificationText: `Edited ${i} days ago`,
+                title: `${i} title`,
+                id: `${i} id`,
+                iconUrl: `https://example.com/${i}.png`,
+                itemUrl: `https://${i}.com`,
+                recommendationType: null,
+              });
+            }
+            fileSuggestion.files = files;
+            fileSuggestion.seeMoreUrl = 'https://drive.google.com';
+            fileSuggestion.seeMoreText = 'See more';
+            const moduleElement = createElement();
+            moduleElement.appendChild(fileSuggestion);
+            const moduleWrapper = createModuleWrapper({
+              descriptor: new ModuleDescriptor('foo', initNullModule),
+              element: moduleElement,
+              initialized: false,
+              impressed: false,
+            });
+            moduleWrapper.widgetPlatformEnabled = true;
+            moduleWrapper.style.setProperty(
+                '--ntp-module-padding', '16px 16px 10px 16px');
+            moduleWrapper.style.width = '312px';
+            moduleWrapper.style.height = '276px';
+            document.body.appendChild(moduleWrapper);
+            await microtasksFinished();
+
+            const moduleStyle = getComputedStyle(moduleElement);
+            assertEquals('flex', moduleStyle.display);
+            assertEquals('column', moduleStyle.flexDirection);
+
+            // The items list overflows and is clipped.
+            const root = fileSuggestion.shadowRoot;
+            const filesList = root.querySelector<HTMLElement>('#filesList')!;
+            assertTrue(filesList.scrollHeight > filesList.clientHeight);
+
+            // The rounded frame stays inside the wrapper's bottom padding, and
+            // the see more link stays fully visible below the list.
+            const wrapperRect = moduleWrapper.getBoundingClientRect();
+            const frameRect =
+                root.querySelector('#files')!.getBoundingClientRect();
+            const seeMoreRect =
+                root.querySelector(
+                        '#seeMoreButtonContainer')!.getBoundingClientRect();
+            assertNearPx(wrapperRect.bottom - 10, frameRect.bottom);
+            assertNearPx(frameRect.bottom, seeMoreRect.bottom);
+            assertNearPx(
+                filesList.getBoundingClientRect().bottom, seeMoreRect.top);
+          } finally {
+            loadTimeData.overrideValues(
+                {widgetPlatformEnabled: prevWidgetPlatformEnabled});
+          }
         });
   });
 });

@@ -14,7 +14,8 @@
       var(--ntp-module-item-border-radius, 12px);
   --launchpad-task-list-bottom-border-radius: 4px;
   box-sizing: border-box;
-  display: block;
+  display: flex;
+  flex-direction: column;
 }
 
 #container,
@@ -22,13 +23,23 @@
   display: flex;
   flex-direction: column;
   gap: 2px;
+  min-height: 0;
   width: 100%;
+}
+
+#container {
+  flex: 0 1 auto;
+}
+
+#taskList {
+  flex: 1 1 auto;
 }
 
 #seeMore {
   background-color: var(--color-new-tab-page-module-item-background);
   border-radius: 4px 4px var(--launchpad-task-list-border-radius)
       var(--launchpad-task-list-border-radius);
+  flex-shrink: 0;
 }
 
 #seeMoreLink {
@@ -74,4 +85,11 @@
   #seeMoreLink:focus-visible {
     outline: var(--cr-focus-outline-hcm);
   }
+}
+
+/* In a height-constrained widget, only the task items are clipped so that the
+ * see more link stays visible. */
+:host-context([widget-platform-enabled]) #container,
+:host-context([widget-platform-enabled]) #taskList {
+  overflow: clip;
 }

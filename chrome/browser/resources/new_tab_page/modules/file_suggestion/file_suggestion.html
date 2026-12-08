@@ -1,37 +1,41 @@
 <div id="files">
-  ${this.files.map((item, index) => html`
-    <a class="file" href="${item.itemUrl}" data-index="${index}"
-        @click="${this.onFileClick_}" title="${item.title}">
-      <div id="hover-layer"></div>
-      <div class="icon-container">
-        <img is="cr-auto-img"
-            class="file-icon"
-            draggable="false"
-            .autoSrc="${item.iconUrl}">
-      </div>
-      <div class="file-info">
-        <div class="file-title">${item.title}</div>
-        <div class="file-description">${item.justificationText}</div>
-      </div>
-    </a>
-  `)}
-  ${this.widgetPlatformEnabled_ && this.files.length === 0 ? html`
-    <div id="zeroState" class="file">
-      <div class="icon-container">
-        <img is="cr-auto-img"
-            class="file-icon"
-            draggable="false"
-            alt=""
-            .autoSrc="${this.zeroStateIconUrl}">
-      </div>
-      <div class="file-info">
-        <div class="file-title">${this.i18n('modulesFilesZeroStateTitle')}</div>
-        <div class="file-description">
-          ${this.i18n('modulesFilesZeroStateText')}
+  <div id="filesList">
+    ${this.files.map((item, index) => html`
+      <a class="file" href="${item.itemUrl}" data-index="${index}"
+          @click="${this.onFileClick_}" title="${item.title}">
+        <div id="hover-layer"></div>
+        <div class="icon-container">
+          <img is="cr-auto-img"
+              class="file-icon"
+              draggable="false"
+              .autoSrc="${item.iconUrl}">
+        </div>
+        <div class="file-info">
+          <div class="file-title">${item.title}</div>
+          <div class="file-description">${item.justificationText}</div>
+        </div>
+      </a>
+    `)}
+    ${this.widgetPlatformEnabled_ && this.files.length === 0 ? html`
+      <div id="zeroState" class="file">
+        <div class="icon-container">
+          <img is="cr-auto-img"
+              class="file-icon"
+              draggable="false"
+              alt=""
+              .autoSrc="${this.zeroStateIconUrl}">
+        </div>
+        <div class="file-info">
+          <div class="file-title">
+            ${this.i18n('modulesFilesZeroStateTitle')}
+          </div>
+          <div class="file-description">
+            ${this.i18n('modulesFilesZeroStateText')}
+          </div>
         </div>
       </div>
-    </div>
-  ` : ''}
+    ` : ''}
+  </div>
   ${this.seeMoreUrl ? html`
     <div id="seeMoreButtonContainer">
       <a href="${this.seeMoreUrl}"

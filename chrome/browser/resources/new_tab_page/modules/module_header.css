@@ -12,6 +12,7 @@
   --menu-item-margin: 12px;
   display: flex;
   flex-direction: column;
+  flex-shrink: 0;
   margin: 8px;
 }
 

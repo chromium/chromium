@@ -12,7 +12,14 @@
   padding: 0 8px;
 }
 
+/* In a height-constrained widget, only the events list is clipped so that the
+ * see more link stays visible. */
 :host-context([widget-platform-enabled]) {
+  display: flex;
+  flex: 0 1 auto;
+  flex-direction: column;
+  min-height: 0;
+  overflow: clip;
   padding: 0;
 }
 
@@ -35,16 +42,21 @@
 .row:first-child,
 .row[expanded] + .row:not([double-booked]),
 .row[double-booked] + .row:not([double-booked]),
-.row[expanded] {
+.row[expanded],
+#eventsList:not(:has(> .row)) + #seeMore,
+#eventsList:has(> .row[expanded]:last-child) + #seeMore,
+#eventsList:has(> .row[double-booked]:last-child) + #seeMore {
   border-top-left-radius: 12px;
   border-top-right-radius: 12px;
   margin-top: 8px;
   padding-top: var(--calendar-event-group-gutter-size);
 }
 
-.row:last-child,
+#seeMore,
 .row[double-booked]:has(+ .row:not([double-booked])),
+#eventsList > .row[double-booked]:last-child,
 .row[expanded]:has(+ .row),
+#eventsList > .row[expanded]:last-child,
 .row:has(+ .row[expanded]) {
   border-bottom-left-radius: 12px;
   border-bottom-right-radius: 12px;
@@ -125,14 +137,32 @@ a:focus-visible {
     border-style: solid solid none;
   }
 
-  .row:last-child,
+  #seeMore,
   .row:has(+ .row[double-booked]),
   .row:has(+ .row[expanded]) {
     border-style: none solid solid;
   }
 
   .row[double-booked],
-  .row[expanded] {
+  .row[expanded],
+  #eventsList:has(> .row[double-booked]:last-child) + #seeMore,
+  #eventsList:has(> .row[expanded]:last-child) + #seeMore {
     border-style: solid;
   }
+}
+
+:host-context([widget-platform-enabled]) #eventsList {
+  flex: 0 1 auto;
+  min-height: 0;
+  overflow: clip;
+}
+
+:host-context([widget-platform-enabled])
+    #eventsList:not(:has(> .row)) + #seeMore {
+  margin-top: 0;
+}
+
+:host-context([widget-platform-enabled]) #seeMore {
+  flex-shrink: 0;
+  margin-bottom: 0;
 }

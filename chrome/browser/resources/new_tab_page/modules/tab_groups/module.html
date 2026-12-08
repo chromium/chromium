@@ -39,34 +39,40 @@
     </div>
   `: html`
     <div id="tabGroupsContainer">
-      ${this.getTabGroups_().map((item, index) => html`
-        <cr-button class="tab-group"
-            data-index="${index}" data-id="${item.id}"
-            @click="${this.onTabGroupClick_}"
-            aria-label="${this.ariaLabels.get(item.id)}">
-          <div class="row-content">
-            <ntp-icon-container class="icon-container"
-                .style="background-color: var(${this.computeTabGroupColor_(item.color)})"
-                .faviconUrls="${item.faviconUrls}"
-                .totalTabCount="${item.totalTabCount}">
-            </ntp-icon-container>
-            <div class="tab-group-info">
-              <div class="tab-group-title-row">
-                <div class="color-dot"
-                    style="background-color: var(${this.computeTabGroupDotColor_(item.color)})">
+      <div id="tabGroupsList">
+        ${this.getTabGroups_().map((item, index) => html`
+          <cr-button class="tab-group"
+              data-index="${index}" data-id="${item.id}"
+              @click="${this.onTabGroupClick_}"
+              aria-label="${this.ariaLabels.get(item.id)}">
+            <div class="row-content">
+              <ntp-icon-container class="icon-container"
+                  .style="background-color: var(${
+                      this.computeTabGroupColor_(item.color)})"
+                  .faviconUrls="${item.faviconUrls}"
+                  .totalTabCount="${item.totalTabCount}">
+              </ntp-icon-container>
+              <div class="tab-group-info">
+                <div class="tab-group-title-row">
+                  <div class="color-dot"
+                      style="background-color: var(${
+                          this.computeTabGroupDotColor_(item.color)})">
+                  </div>
+                  <div class="tab-group-title">${item.title}</div>
                 </div>
-                <div class="tab-group-title">${item.title}</div>
+                <div class="tab-group-description">${
+                    this.computeDescription_(
+                        item.updateTime, item.deviceName)}</div>
               </div>
-              <div class="tab-group-description">${this.computeDescription_(item.updateTime, item.deviceName)}</div>
+              ${item.isSharedTabGroup ? html`
+                <cr-icon id="sharedTabGroupIcon"
+                    icon="${this.getGroupIcon_()}" slot="icon">
+                </cr-icon>
+              ` : ''}
             </div>
-            ${item.isSharedTabGroup ? html`
-              <cr-icon id="sharedTabGroupIcon"
-                  icon="${this.getGroupIcon_()}" slot="icon">
-              </cr-icon>
-            ` : ''}
-          </div>
-        </cr-button>
-      `)}
+          </cr-button>
+        `)}
+      </div>
       <div id="footer">
         <div id="divider"></div>
         <cr-button id="createNewTabGroupFooterButton"
