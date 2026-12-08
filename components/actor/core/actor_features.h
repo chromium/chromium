@@ -169,6 +169,10 @@ BASE_DECLARE_FEATURE(kActorExecuteJsTool);
 // on the action result.
 BASE_DECLARE_FEATURE(kActorInterceptJavaScriptDialogs);
 
+// When enabled, the isolated world that `ExecuteJsTool` runs scripts in gets a
+// restrictive Content Security Policy. Checked in the renderer.
+BASE_DECLARE_FEATURE(kActorExecuteJsIsolatedWorldCsp);
+
 // Guards the new Actor Task invocation source completion metrics.
 BASE_DECLARE_FEATURE(kActorRecordInvocationSourceCompletionMetrics);
 

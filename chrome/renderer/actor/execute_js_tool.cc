@@ -15,6 +15,7 @@
 #include <utility>
 
 #include "base/containers/flat_map.h"
+#include "base/feature_list.h"
 #include "base/functional/bind.h"
 #include "base/location.h"
 #include "base/memory/scoped_refptr.h"
@@ -29,6 +30,7 @@
 #include "chrome/common/chrome_isolated_world_ids.h"
 #include "chrome/renderer/actor/execute_js_console_capture.h"
 #include "chrome/renderer/actor/execute_js_v8_utils.h"
+#include "components/actor/core/actor_features.h"
 #include "components/actor/public/mojom/actor_types.mojom.h"
 #include "content/public/renderer/render_frame.h"
 #include "content/public/renderer/render_thread.h"
@@ -36,7 +38,11 @@
 #include "mojo/public/cpp/bindings/self_owned_receiver.h"
 #include "third_party/abseil-cpp/absl/strings/str_format.h"
 #include "third_party/blink/public/platform/scheduler/web_agent_group_scheduler.h"
+#include "third_party/blink/public/platform/web_isolated_world_info.h"
+#include "third_party/blink/public/platform/web_security_origin.h"
+#include "third_party/blink/public/platform/web_string.h"
 #include "third_party/blink/public/web/web_local_frame.h"
+#include "url/origin.h"
 #include "v8/include/v8-context.h"
 #include "v8/include/v8-exception.h"
 #include "v8/include/v8-function-callback.h"
@@ -453,6 +459,43 @@ void BindCanceller(mojo::PendingReceiver<mojom::ExecuteJsCanceller> receiver,
       std::move(receiver));
 }
 
+// The Content Security Policy of the actor's isolated world. It applies to what
+// script in the world does directly: the script can't evaluate strings as code,
+// add scripts, load other resources or make network requests. It doesn't apply
+// to what runs or loads outside the world later, e.g. workers, navigations of
+// the page or URLs in styles. It only has directives that isolated worlds at
+// least partially enforce; add more as isolated worlds support them.
+constexpr char kActorIsolatedWorldCsp[] =
+    "default-src 'none'; script-src 'none'; connect-src 'none';";
+
+// The human-readable name of the actor's isolated world, e.g. in DevTools.
+constexpr char kActorIsolatedWorldName[] = "Chrome Actor";
+
+// Sets up the actor's isolated world if `kActorExecuteJsIsolatedWorldCsp` is
+// enabled and this renderer process hasn't set it up yet. This must run before
+// the world's first context is created, since parts of its Content Security
+// Policy (e.g. whether eval is allowed) are applied then.
+void MaybeSetUpActorIsolatedWorld() {
+  // Only accessed on the render main thread.
+  static bool is_set_up = false;
+  if (!base::FeatureList::IsEnabled(kActorExecuteJsIsolatedWorldCsp) ||
+      is_set_up) {
+    return;
+  }
+  is_set_up = true;
+
+  blink::WebIsolatedWorldInfo info;
+  // Isolated worlds with a policy need a security origin. This world runs in
+  // whatever page the actor acts on and has no origin of its own, so it gets
+  // an opaque one. 'self' in its policy matches nothing.
+  info.security_origin = blink::WebSecurityOrigin(url::Origin());
+  info.content_security_policy =
+      blink::WebString::FromUtf8(kActorIsolatedWorldCsp);
+  info.human_readable_name =
+      blink::WebString::FromUtf8(kActorIsolatedWorldName);
+  blink::SetIsolatedWorldInfo(ISOLATED_WORLD_ID_ACTOR, info);
+}
+
 }  // namespace
 
 ExecuteJsTool::ExecuteJsTool(content::RenderFrame& frame,
@@ -506,6 +549,7 @@ void ExecuteJsTool::Execute(ToolFinishedCallback callback) {
 
   v8::Isolate* isolate = web_frame->GetAgentGroupScheduler()->Isolate();
   v8::HandleScope handle_scope(isolate);
+  MaybeSetUpActorIsolatedWorld();
   v8::Local<v8::Context> context =
       web_frame->GetScriptContextFromWorldId(isolate, ISOLATED_WORLD_ID_ACTOR);
   if (context.IsEmpty()) {
