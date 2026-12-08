@@ -870,10 +870,6 @@ public final class ChromePreferenceKeys {
 
     public static final String SNAPSHOT_DATABASE_REMOVED = "snapshot_database_removed";
 
-    // The UI used to be an infobar in the past.
-    public static final String SYNC_ERROR_MESSAGE_SHOWN_AT_TIME =
-            "sync_error_infobar_shown_shown_at_time";
-
     public static final String TABBED_ACTIVITY_LAST_BACKGROUNDED_TIME_MS_PREF =
             "ChromeTabbedActivity.BackgroundTimeMs";
 
@@ -1290,7 +1286,8 @@ public final class ChromePreferenceKeys {
                 SIGNIN_PROMO_BOOKMARKS_DECLINED,
                 SIGNIN_LEGACY_PRIMARY_ACCOUNT_EMAIL,
                 SNAPSHOT_DATABASE_REMOVED,
-                SYNC_ERROR_MESSAGE_SHOWN_AT_TIME,
+                // Migrated 12/2026 to prefs::kSyncErrorMessageShownAtTime.
+                "sync_error_infobar_shown_shown_at_time",
                 TABBED_ACTIVITY_LAST_BACKGROUNDED_TIME_MS_PREF,
                 TABMODEL_ACTIVE_TAB_ID,
                 TABMODEL_HAS_COMPUTED_MAX_ID,

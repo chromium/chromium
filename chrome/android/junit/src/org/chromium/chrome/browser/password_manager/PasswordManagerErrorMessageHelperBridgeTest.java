@@ -46,7 +46,6 @@ import org.chromium.base.Callback;
 import org.chromium.base.FakeTimeTestRule;
 import org.chromium.base.Promise;
 import org.chromium.base.TimeUtils;
-import org.chromium.base.shared_preferences.SharedPreferencesManager;
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.base.test.RobolectricUtil;
 import org.chromium.base.test.util.Features.DisableFeatures;
@@ -54,8 +53,6 @@ import org.chromium.base.test.util.Features.EnableFeatures;
 import org.chromium.chrome.R;
 import org.chromium.chrome.browser.ChromeBaseAppCompatActivity;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
-import org.chromium.chrome.browser.preferences.ChromePreferenceKeys;
-import org.chromium.chrome.browser.preferences.ChromeSharedPreferences;
 import org.chromium.chrome.browser.preferences.Pref;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.signin.services.IdentityServicesProvider;
@@ -71,7 +68,6 @@ import org.chromium.components.trusted_vault.SecurityDomainId;
 import org.chromium.components.trusted_vault.TrustedVaultClient;
 import org.chromium.components.trusted_vault.TrustedVaultUserActionTriggerForUMA;
 import org.chromium.components.user_prefs.UserPrefs;
-import org.chromium.components.user_prefs.UserPrefsJni;
 import org.chromium.google_apis.gaia.CoreAccountId;
 import org.chromium.ui.base.ActivityResultTracker;
 import org.chromium.ui.base.WindowAndroid;
@@ -107,9 +103,7 @@ public class PasswordManagerErrorMessageHelperBridgeTest {
 
     @Mock private Profile mProfile;
 
-    @Mock private PrefService mPrefService;
-
-    @Mock private UserPrefs.Natives mUserPrefsJniMock;
+    private final PrefService mPrefService = PrefService.createForTesting();
 
     @Mock private IdentityServicesProvider mIdentityServicesProviderMock;
 
@@ -135,13 +129,10 @@ public class PasswordManagerErrorMessageHelperBridgeTest {
 
     @Captor private ArgumentCaptor<Intent> mProxyIntentCaptor;
 
-    private SharedPreferencesManager mSharedPrefsManager;
-
     @Before
     public void setUp() {
-        UserPrefsJni.setInstanceForTesting(mUserPrefsJniMock);
-        when(mUserPrefsJniMock.get(mProfile)).thenReturn(mPrefService);
-        mSharedPrefsManager = ChromeSharedPreferences.getInstance();
+        UserPrefs.setPrefServiceForTesting(mProfile, mPrefService);
+        when(mProfile.getOriginalProfile()).thenReturn(mProfile);
         mAccountManagerTestRule.addAccount(TestAccounts.ACCOUNT1);
         when(mIdentityServicesProviderMock.getIdentityManager(mProfile))
                 .thenReturn(mIdentityManagerMock);
@@ -156,7 +147,6 @@ public class PasswordManagerErrorMessageHelperBridgeTest {
 
     @After
     public void tearDown() {
-        mSharedPrefsManager.removeKey(ChromePreferenceKeys.SYNC_ERROR_MESSAGE_SHOWN_AT_TIME);
         mFakeTimeTestRule.resetTimes();
     }
 
@@ -166,10 +156,9 @@ public class PasswordManagerErrorMessageHelperBridgeTest {
         final long timeOfSyncPrompt =
                 timeOfFirstUpmPrompt
                         + PasswordManagerErrorMessageHelperBridge.MINIMAL_INTERVAL_TO_SYNC_ERROR_MS;
-        when(mPrefService.getString(Pref.UPM_ERROR_UI_SHOWN_TIMESTAMP))
-                .thenReturn(Long.toString(timeOfFirstUpmPrompt));
-        mSharedPrefsManager.writeLong(
-                ChromePreferenceKeys.SYNC_ERROR_MESSAGE_SHOWN_AT_TIME, timeOfSyncPrompt);
+        mPrefService.setString(
+                Pref.UPM_ERROR_UI_SHOWN_TIMESTAMP, Long.toString(timeOfFirstUpmPrompt));
+        mPrefService.setLong(Pref.SYNC_ERROR_MESSAGE_SHOWN_AT_TIME, timeOfSyncPrompt);
         mFakeTimeTestRule.advanceMillis(
                 PasswordManagerErrorMessageHelperBridge.MINIMAL_INTERVAL_BETWEEN_PROMPTS_MS);
         assertFalse(PasswordManagerErrorMessageHelperBridge.shouldShowSignInErrorUi(mProfile));
@@ -183,10 +172,9 @@ public class PasswordManagerErrorMessageHelperBridgeTest {
         final long timeOfSyncPrompt =
                 TimeUtils.currentTimeMillis()
                         - PasswordManagerErrorMessageHelperBridge.MINIMAL_INTERVAL_TO_SYNC_ERROR_MS;
-        when(mPrefService.getString(Pref.UPM_ERROR_UI_SHOWN_TIMESTAMP))
-                .thenReturn(Long.toString(timeOfFirstUpmPrompt));
-        mSharedPrefsManager.writeLong(
-                ChromePreferenceKeys.SYNC_ERROR_MESSAGE_SHOWN_AT_TIME, timeOfSyncPrompt);
+        mPrefService.setString(
+                Pref.UPM_ERROR_UI_SHOWN_TIMESTAMP, Long.toString(timeOfFirstUpmPrompt));
+        mPrefService.setLong(Pref.SYNC_ERROR_MESSAGE_SHOWN_AT_TIME, timeOfSyncPrompt);
         assertFalse(PasswordManagerErrorMessageHelperBridge.shouldShowSignInErrorUi(mProfile));
     }
 
@@ -197,10 +185,9 @@ public class PasswordManagerErrorMessageHelperBridgeTest {
                 timeOfFirstUpmPrompt
                         + PasswordManagerErrorMessageHelperBridge.MINIMAL_INTERVAL_TO_SYNC_ERROR_MS;
 
-        when(mPrefService.getString(Pref.UPM_ERROR_UI_SHOWN_TIMESTAMP))
-                .thenReturn(Long.toString(timeOfFirstUpmPrompt));
-        mSharedPrefsManager.writeLong(
-                ChromePreferenceKeys.SYNC_ERROR_MESSAGE_SHOWN_AT_TIME, timeOfSyncPrompt);
+        mPrefService.setString(
+                Pref.UPM_ERROR_UI_SHOWN_TIMESTAMP, Long.toString(timeOfFirstUpmPrompt));
+        mPrefService.setLong(Pref.SYNC_ERROR_MESSAGE_SHOWN_AT_TIME, timeOfSyncPrompt);
         mFakeTimeTestRule.advanceMillis(
                 PasswordManagerErrorMessageHelperBridge.MINIMAL_INTERVAL_BETWEEN_PROMPTS_MS + 1);
         assertTrue(PasswordManagerErrorMessageHelperBridge.shouldShowSignInErrorUi(mProfile));
@@ -212,10 +199,9 @@ public class PasswordManagerErrorMessageHelperBridgeTest {
         final long timeIncrementMs = 30;
         mFakeTimeTestRule.advanceMillis(timeIncrementMs);
         PasswordManagerErrorMessageHelperBridge.saveErrorUiShownTimestamp(mProfile);
-        verify(mPrefService)
-                .setString(
-                        Pref.UPM_ERROR_UI_SHOWN_TIMESTAMP,
-                        Long.toString(currentTimeMs + timeIncrementMs));
+        assertEquals(
+                Long.toString(currentTimeMs + timeIncrementMs),
+                mPrefService.getString(Pref.UPM_ERROR_UI_SHOWN_TIMESTAMP));
     }
 
     @Test
@@ -237,10 +223,9 @@ public class PasswordManagerErrorMessageHelperBridgeTest {
         final long timeOfSyncPrompt =
                 timeOfFirstUpmPrompt
                         + PasswordManagerErrorMessageHelperBridge.MINIMAL_INTERVAL_TO_SYNC_ERROR_MS;
-        when(mPrefService.getString(Pref.UPM_ERROR_UI_SHOWN_TIMESTAMP))
-                .thenReturn(Long.toString(timeOfFirstUpmPrompt));
-        mSharedPrefsManager.writeLong(
-                ChromePreferenceKeys.SYNC_ERROR_MESSAGE_SHOWN_AT_TIME, timeOfSyncPrompt);
+        mPrefService.setString(
+                Pref.UPM_ERROR_UI_SHOWN_TIMESTAMP, Long.toString(timeOfFirstUpmPrompt));
+        mPrefService.setLong(Pref.SYNC_ERROR_MESSAGE_SHOWN_AT_TIME, timeOfSyncPrompt);
         mFakeTimeTestRule.advanceMillis(
                 PasswordManagerErrorMessageHelperBridge.MINIMAL_INTERVAL_BETWEEN_PROMPTS_MS + 1);
 

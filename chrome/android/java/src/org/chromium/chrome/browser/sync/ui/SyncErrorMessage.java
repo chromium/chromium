@@ -47,7 +47,6 @@ import org.chromium.components.sync.BookmarksLimitExceededHelpClickedSource;
 import org.chromium.components.sync.SyncService;
 import org.chromium.components.sync.UserActionableError;
 import org.chromium.components.trusted_vault.TrustedVaultUserActionTriggerForUMA;
-import org.chromium.components.user_prefs.UserPrefs;
 import org.chromium.ui.base.WindowAndroid;
 import org.chromium.ui.modelutil.PropertyModel;
 
@@ -100,7 +99,7 @@ public class SyncErrorMessage implements SyncService.SyncStateChangedListener {
                 return;
             }
 
-            if (!SyncErrorMessageImpressionTracker.canShowNow(UserPrefs.get(profile))) {
+            if (!SyncErrorMessageImpressionTracker.canShowNow(profile)) {
                 return;
             }
 
@@ -164,7 +163,7 @@ public class SyncErrorMessage implements SyncService.SyncStateChangedListener {
         mMessageDispatcher =
                 sMessageDispatcherForTesting == null ? dispatcher : sMessageDispatcherForTesting;
         mMessageDispatcher.enqueueWindowScopedMessage(mModel, false);
-        SyncErrorMessageImpressionTracker.updateLastShownTime();
+        SyncErrorMessageImpressionTracker.updateLastShownTime(mProfile);
         recordHistogram(ErrorUiAction.SHOWN);
     }
 
@@ -231,7 +230,7 @@ public class SyncErrorMessage implements SyncService.SyncStateChangedListener {
 
     private void onDismissed(@DismissReason int reason) {
         if (allowAnotherMessage(reason)) {
-            SyncErrorMessageImpressionTracker.resetLastShownTime();
+            SyncErrorMessageImpressionTracker.resetLastShownTime(mProfile);
         }
         mSyncService.removeSyncStateChangedListener(this);
         SYNC_ERROR_MESSAGE_KEY.detachFromAllHosts(this);

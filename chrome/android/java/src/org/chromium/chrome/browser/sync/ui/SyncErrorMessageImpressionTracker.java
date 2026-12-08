@@ -4,15 +4,14 @@
 
 package org.chromium.chrome.browser.sync.ui;
 
-import static org.chromium.chrome.browser.preferences.ChromePreferenceKeys.SYNC_ERROR_MESSAGE_SHOWN_AT_TIME;
-
 import androidx.annotation.VisibleForTesting;
 
 import org.chromium.base.TimeUtils;
 import org.chromium.build.annotations.NullMarked;
-import org.chromium.chrome.browser.preferences.ChromeSharedPreferences;
 import org.chromium.chrome.browser.preferences.Pref;
+import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.components.prefs.PrefService;
+import org.chromium.components.user_prefs.UserPrefs;
 
 import java.util.concurrent.TimeUnit;
 
@@ -30,9 +29,9 @@ public class SyncErrorMessageImpressionTracker {
     public static final long MINIMAL_DURATION_TO_PWM_ERROR_UI_MS =
             TimeUnit.MILLISECONDS.convert(30, TimeUnit.MINUTES);
 
-    public static boolean canShowNow(PrefService prefService) {
-        long lastShownTime =
-                ChromeSharedPreferences.getInstance().readLong(SYNC_ERROR_MESSAGE_SHOWN_AT_TIME, 0);
+    public static boolean canShowNow(Profile profile) {
+        PrefService prefService = UserPrefs.get(profile);
+        long lastShownTime = prefService.getLong(Pref.SYNC_ERROR_MESSAGE_SHOWN_AT_TIME);
 
         // Since the password manager error and the sync error can be related,
         // the sync error should be shown only if at least MINIMAL_DURATION_TO_PWM_ERROR_UI_MS
@@ -45,12 +44,12 @@ public class SyncErrorMessageImpressionTracker {
                 && currentTime - upmErrorShownTime > MINIMAL_DURATION_TO_PWM_ERROR_UI_MS;
     }
 
-    public static void updateLastShownTime() {
-        ChromeSharedPreferences.getInstance()
-                .writeLong(SYNC_ERROR_MESSAGE_SHOWN_AT_TIME, TimeUtils.currentTimeMillis());
+    public static void updateLastShownTime(Profile profile) {
+        UserPrefs.get(profile)
+                .setLong(Pref.SYNC_ERROR_MESSAGE_SHOWN_AT_TIME, TimeUtils.currentTimeMillis());
     }
 
-    public static void resetLastShownTime() {
-        ChromeSharedPreferences.getInstance().removeKey(SYNC_ERROR_MESSAGE_SHOWN_AT_TIME);
+    public static void resetLastShownTime(Profile profile) {
+        UserPrefs.get(profile).clearPref(Pref.SYNC_ERROR_MESSAGE_SHOWN_AT_TIME);
     }
 }

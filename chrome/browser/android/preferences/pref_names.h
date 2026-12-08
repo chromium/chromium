@@ -76,6 +76,13 @@ inline constexpr char kReaderModeActionSuppressionEndTimestamp[] =
 inline constexpr char kSharingLastSharedComponentName[] =
     "last_shared_component_name";
 
+// Int64 timestamp (milliseconds since the Unix epoch) of when the sync error
+// message was last shown. 0 if it has not been shown since the last reset.
+// Migrated from the Android SharedPreferences key
+// "sync_error_infobar_shown_shown_at_time".
+inline constexpr char kSyncErrorMessageShownAtTime[] =
+    "sync.error_message_shown_at_time";
+
 }  // namespace prefs
 
 #endif  // CHROME_BROWSER_ANDROID_PREFERENCES_PREF_NAMES_H_

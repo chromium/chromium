@@ -44,6 +44,7 @@ void RegisterUserProfilePrefs(user_prefs::PrefRegistrySyncable* registry) {
                               -1);
   registry->RegisterStringPref(prefs::kSharingLastSharedComponentName,
                                std::string());
+  registry->RegisterInt64Pref(prefs::kSyncErrorMessageShownAtTime, 0);
 }
 
 base::span<const MigratedPref> GetMigratedPrefs() {
@@ -86,6 +87,9 @@ base::span<const MigratedPref> GetMigratedPrefs() {
       {"org.chromium.chrome.browser.settings.privacy."
        "PREF_OTHER_FORMS_OF_HISTORY_DIALOG_SHOWN",
        prefs::kClearBrowsingDataOtherFormsOfHistoryDialogShown, kBoolean},
+      // Added 12/2026.
+      {"sync_error_infobar_shown_shown_at_time",
+       prefs::kSyncErrorMessageShownAtTime, kLong},
   };
   return kMigratedPrefs;
 }

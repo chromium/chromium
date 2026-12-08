@@ -77,7 +77,6 @@ import org.chromium.components.messages.MessageBannerProperties;
 import org.chromium.components.messages.MessageDispatcher;
 import org.chromium.components.sync.BookmarksLimitExceededHelpClickedSource;
 import org.chromium.components.sync.UserActionableError;
-import org.chromium.components.user_prefs.UserPrefs;
 import org.chromium.google_apis.gaia.DeviceManagementErrorDetails;
 import org.chromium.google_apis.gaia.GoogleServiceAuthError;
 import org.chromium.google_apis.gaia.GoogleServiceAuthErrorState;
@@ -127,7 +126,10 @@ public class SyncErrorMessageTest {
     public void setUp() {
         mCtaTestRule.startOnBlankPage();
         PasswordManagerUtilBridgeJni.setInstanceForTesting(mPasswordManagerUtilBridgeJniMock);
-        SyncErrorMessageImpressionTracker.resetLastShownTime();
+        ThreadUtils.runOnUiThreadBlocking(
+                () ->
+                        SyncErrorMessageImpressionTracker.resetLastShownTime(
+                                mCtaTestRule.getProfile(false)));
         mFakeSyncServiceImpl = (FakeSyncServiceImpl) mSyncTestRule.getSyncService();
         SyncErrorMessage.setMessageDispatcherForTesting(mMessageDispatcher);
         doAnswer(
@@ -290,7 +292,7 @@ public class SyncErrorMessageTest {
                 ThreadUtils.runOnUiThreadBlocking(
                         () -> {
                             return SyncErrorMessageImpressionTracker.canShowNow(
-                                    UserPrefs.get(mCtaTestRule.getProfile(false)));
+                                    mCtaTestRule.getProfile(false));
                         }));
     }
 
@@ -334,7 +336,7 @@ public class SyncErrorMessageTest {
                 ThreadUtils.runOnUiThreadBlocking(
                         () -> {
                             return SyncErrorMessageImpressionTracker.canShowNow(
-                                    UserPrefs.get(mCtaTestRule.getProfile(false)));
+                                    mCtaTestRule.getProfile(false));
                         }));
     }
 
