@@ -23,11 +23,10 @@ import org.chromium.build.annotations.Nullable;
 
 import java.lang.annotation.Retention;
 import java.lang.annotation.RetentionPolicy;
-import java.util.SortedSet;
 
 /** Data class representing an item in the text selection menu. */
 @NullMarked
-public final class SelectionMenuItem implements Comparable<SelectionMenuItem> {
+public final class SelectionMenuItem {
     /**
      * ItemGroupOffset refers to the first order value for which an item will belong to that
      * section. For example, menu items with an order greater than or equal to DEFAULT_ITEMS and
@@ -124,12 +123,6 @@ public final class SelectionMenuItem implements Comparable<SelectionMenuItem> {
             }
         }
         return mIcon;
-    }
-
-    /** For comparison. Mainly to be enable {@link SortedSet} sorting by order. */
-    @Override
-    public int compareTo(SelectionMenuItem otherItem) {
-        return order - otherItem.order;
     }
 
     /** The builder class for {@link SelectionMenuItem}. */
