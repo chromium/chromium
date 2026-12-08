@@ -545,6 +545,7 @@ struct NSEdgeAndCornerThicknesses {
       continue;
     }
     if (NSMinY(other_screen.frame) >= NSMaxY(target_screen.frame) - 1.0 &&
+        NSMinY(other_screen.frame) <= NSMaxY(target_screen.frame) + 1.0 &&
         NSMinX(other_screen.frame) < NSMaxX(frameRect) &&
         NSMaxX(other_screen.frame) > NSMinX(frameRect)) {
       has_screen_above = YES;

@@ -27,6 +27,12 @@ BASE_FEATURE(kImmersiveFullscreenOverlayWindowDebug,
 // in and out with the menu bar.
 BASE_FEATURE(kMacImmersiveFullscreenV2, base::FEATURE_DISABLED_BY_DEFAULT);
 
+// Kill switch for macOS cross-display tab-dragging / move-loop handling:
+// suppresses AppKit frame adjustment callbacks during an active move loop,
+// uses custom top-edge-only menu bar constraining, resizes and re-anchors
+// dragged windows across display boundaries, and places detached windows via
+// SetBounds instead of SetBoundsConstrained. Does not gate unrelated headless
+// or live-resize frame adjustment suppression.
 BASE_FEATURE(kSuppressAppKitFrameAdjustmentsDuringMoveLoop,
              base::FEATURE_ENABLED_BY_DEFAULT);
 

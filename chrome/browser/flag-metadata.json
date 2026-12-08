@@ -9193,7 +9193,7 @@
   {
     "name": "suppress-appkit-frame-adjustments-during-move-loop",
     "owners": [ "dpenning@chromium.org" ],
-    "expiry_milestone": 160
+    "expiry_milestone": 165
   },
   {
     "name": "suspicious-site-warnings",

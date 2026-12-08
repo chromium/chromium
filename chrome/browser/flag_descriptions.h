@@ -7231,9 +7231,10 @@ inline constexpr char kSuppressAppKitFrameAdjustmentsDuringMoveLoopName[] =
     "Suppress AppKit Frame Adjustments During Move Loop";
 inline constexpr char
     kSuppressAppKitFrameAdjustmentsDuringMoveLoopDescription[] =
-        "Suppresses AppKit system frame adjustment and move events on macOS "
-        "while a window move loop is active (e.g. during tab dragging across "
-        "display boundaries).";
+        "Guards macOS cross-display window move-loop handling during tab "
+        "dragging, including suppressing AppKit system frame adjustment and "
+        "move events, resizing and re-anchoring dragged windows across display "
+        "boundaries, and placing detached windows without work-area clamping.";
 
 // Windows and Mac -------------------------------------------------------------
 

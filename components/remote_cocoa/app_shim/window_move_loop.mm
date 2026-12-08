@@ -10,8 +10,10 @@
 #include <vector>
 
 #include "base/auto_reset.h"
+#include "base/feature_list.h"
 #include "base/run_loop.h"
 #include "base/strings/stringprintf.h"
+#include "components/remote_cocoa/app_shim/features.h"
 #import "components/remote_cocoa/app_shim/native_widget_ns_window_bridge.h"
 #include "ui/display/screen.h"
 #import "ui/gfx/mac/coordinate_conversion.h"
@@ -164,16 +166,20 @@ bool CocoaWindowMoveLoop::Run() {
 
     if ([event type] == NSEventTypeLeftMouseDragged) {
       const NSPoint mouse_in_screen = [NSEvent mouseLocation];
-      NSRect current_frame = [window frame];
-      if (!NSEqualSizes(current_frame.size, strong->last_set_frame_.size)) {
-        // If the window frame has been modified programmatically (e.g. resized
-        // by TabDragController to fit display boundaries), re-baseline our move
-        // loop coordinate calculations so future drag events don't revert it.
-        // On Mac, coordinates are bottom-left relative, so resizing the window
-        // height shifts its bottom-left origin. Re-baselining here prevents
-        // the window from jumping vertically on the next drag event.
-        strong->base_frame_ = current_frame;
-        strong->base_mouse_in_screen_ = mouse_in_screen;
+      if (base::FeatureList::IsEnabled(
+              features::kSuppressAppKitFrameAdjustmentsDuringMoveLoop)) {
+        NSRect current_frame = [window frame];
+        if (!NSEqualSizes(current_frame.size, strong->last_set_frame_.size)) {
+          // If the window frame has been modified programmatically (e.g.
+          // resized by TabDragController to fit display boundaries),
+          // re-baseline our move loop coordinate calculations so future drag
+          // events don't revert it. On Mac, coordinates are bottom-left
+          // relative, so resizing the window height shifts its bottom-left
+          // origin. Re-baselining here prevents the window from jumping
+          // vertically on the next drag event.
+          strong->base_frame_ = current_frame;
+          strong->base_mouse_in_screen_ = mouse_in_screen;
+        }
       }
       gfx::Vector2d mouse_offset(
           mouse_in_screen.x - strong->base_mouse_in_screen_.x,
@@ -181,10 +187,11 @@ bool CocoaWindowMoveLoop::Run() {
       NSRect ns_frame =
           NSOffsetRect(strong->base_frame_, mouse_offset.x(), mouse_offset.y());
       [window setFrame:ns_frame display:NO animate:NO];
-      child_window_mover.MoveByOriginOffset();
-      // `setFrame:...` may have destroyed `this`, so do the weak check again.
+      // `setFrame:...` may have destroyed `this`, so do the weak check before
+      // touching `strong` or repositioning child windows.
       bool is_valid = [weak_cocoa_window_move_loop weak].get() == strong;
       if (is_valid) {
+        child_window_mover.MoveByOriginOffset();
         // Read `[window frame]` rather than using `ns_frame` because
         // `setFrame:` can trigger synchronous geometry callbacks (e.g.
         // TabDragController resizing across display boundaries via SetBounds).

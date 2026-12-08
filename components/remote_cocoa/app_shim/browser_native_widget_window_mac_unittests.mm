@@ -10,9 +10,12 @@
 #include <algorithm>
 #include <memory>
 #include <string>
+#include <utility>
 #include <vector>
 
 #import "base/apple/scoped_objc_class_swizzler.h"
+#include "base/functional/callback.h"
+#include "base/test/bind.h"
 #include "base/test/scoped_feature_list.h"
 #import "components/remote_cocoa/app_shim/features.h"
 #import "components/remote_cocoa/app_shim/native_widget_mac_nswindow.h"
@@ -86,6 +89,41 @@ const char kAdjustmentCallsKey = 0;
   [self setFrame:frameRect display:NO];
 }
 
+@end
+
+namespace {
+NSArray* g_fake_screens = nil;
+NSPoint g_fake_mouse_location = {};
+}  // namespace
+
+@interface FakeMoveLoopScreen : NSObject
+@property(nonatomic) NSRect frame;
+@property(nonatomic) NSRect visibleFrame;
+@end
+
+@implementation FakeMoveLoopScreen
+@synthesize frame = _frame;
+@synthesize visibleFrame = _visibleFrame;
+@end
+
+@interface FakeScreensDonor : NSObject
++ (NSArray<NSScreen*>*)screens;
+@end
+
+@implementation FakeScreensDonor
++ (NSArray<NSScreen*>*)screens {
+  return g_fake_screens;
+}
+@end
+
+@interface FakeMouseLocationDonor : NSObject
++ (NSPoint)mouseLocation;
+@end
+
+@implementation FakeMouseLocationDonor
++ (NSPoint)mouseLocation {
+  return g_fake_mouse_location;
+}
 @end
 
 @interface NSThemeFrame (PrivateTrafficLightsAPI)
@@ -189,6 +227,12 @@ class DummyNativeWidgetNSWindowHost
   const gfx::Rect& last_window_bounds_in_screen_dips() const {
     return last_window_bounds_in_screen_dips_;
   }
+  void set_on_window_geometry_changed(base::RepeatingClosure callback) {
+    on_window_geometry_changed_ = std::move(callback);
+  }
+  void set_on_window_has_closed(base::OnceClosure callback) {
+    on_window_has_closed_ = std::move(callback);
+  }
 
  private:
   void OnVisibilityChanged(bool visible) override {}
@@ -206,6 +250,9 @@ class DummyNativeWidgetNSWindowHost
       const gfx::Rect& window_bounds_in_screen_dips,
       const gfx::Rect& content_bounds_in_screen_dips) override {
     last_window_bounds_in_screen_dips_ = window_bounds_in_screen_dips;
+    if (on_window_geometry_changed_) {
+      on_window_geometry_changed_.Run();
+    }
   }
   void OnWindowWillMove() override {}
   void OnWindowDidEndMove() override {}
@@ -218,7 +265,11 @@ class DummyNativeWidgetNSWindowHost
   void OnWindowZoomedChanged(bool zoomed) override {}
   void OnWindowDisplayChanged(const display::Display& display) override {}
   void OnWindowWillClose() override {}
-  void OnWindowHasClosed() override {}
+  void OnWindowHasClosed() override {
+    if (on_window_has_closed_) {
+      std::move(on_window_has_closed_).Run();
+    }
+  }
   void OnWindowKeyStatusChanged(bool is_key,
                                 bool is_content_first_responder,
                                 bool full_keyboard_access_enabled) override {}
@@ -297,6 +348,10 @@ class DummyNativeWidgetNSWindowHost
       GetAlwaysRenderWindowAsKeyCallback callback) override {
     std::move(callback).Run(false);
   }
+  bool GetAlwaysRenderWindowAsKey(bool* always_render_as_key) override {
+    *always_render_as_key = false;
+    return true;
+  }
   void OnWindowCloseRequested(
       OnWindowCloseRequestedCallback callback) override {
     std::move(callback).Run(false);
@@ -335,6 +390,8 @@ class DummyNativeWidgetNSWindowHost
   }
 
   gfx::Rect last_window_bounds_in_screen_dips_;
+  base::RepeatingClosure on_window_geometry_changed_;
+  base::OnceClosure on_window_has_closed_;
 };
 
 class DummyNativeWidgetNSWindowHostHelper
@@ -376,6 +433,20 @@ class DummyNativeWidgetNSWindowHostHelper
 
 - (NSWindowLiveResizeEdges)liveResizeEdges {
   return _mockLiveResizeEdges;
+}
+@end
+
+// Subclass that runs -constrainFrameRect:toScreen: during
+// -setFrame:display:animate: even when the test window is not ordered on
+// screen, matching AppKit's behavior for visible dragged windows.
+@interface TestConstrainingNSWindow : NativeWidgetMacNSWindow
+@end
+
+@implementation TestConstrainingNSWindow
+- (void)setFrame:(NSRect)frameRect display:(BOOL)flag animate:(BOOL)animate {
+  NSRect constrained = [self constrainFrameRect:frameRect
+                                       toScreen:[NSScreen mainScreen]];
+  [super setFrame:constrained display:flag animate:animate];
 }
 @end
 
@@ -432,8 +503,9 @@ TEST(NativeWidgetMacNSWindowTest,
   }
 }
 
-// Tests that when the feature flag is disabled, default AppKit frame
-// constraining is performed even when a move loop is active.
+// Tests that when the feature flag is disabled, AppKit frame adjustment
+// delegation and SetBounds() do not suppress or re-baseline an active move
+// loop.
 TEST(NativeWidgetMacNSWindowTest,
      SuppressAppKitFrameAdjustmentsDuringMoveLoop_Disabled) {
   base::test::ScopedFeatureList feature_list;
@@ -453,6 +525,9 @@ TEST(NativeWidgetMacNSWindowTest,
     auto bridge = std::make_unique<remote_cocoa::NativeWidgetNSWindowBridge>(
         2, &dummy_host, &dummy_helper, nullptr);
     bridge->SetWindow(window);
+    bridge->SetWindowMoveLoopForTesting(
+        std::make_unique<remote_cocoa::CocoaWindowMoveLoop>(bridge.get(),
+                                                            NSZeroPoint));
 
     NSRect new_frame = NSMakeRect(200, 200, 400, 400);
     [window _setFrameAfterMove:new_frame];
@@ -463,6 +538,15 @@ TEST(NativeWidgetMacNSWindowTest,
       EXPECT_TRUE(NSEqualRects([window frame], new_frame));
     }
 
+    // With the feature disabled, SetBounds() must not re-baseline the active
+    // move loop.
+    gfx::Rect updated_bounds(300, 250, 500, 350);
+    bridge->SetBounds(updated_bounds.origin(), updated_bounds.size(),
+                      gfx::Size(100, 100), std::nullopt);
+    EXPECT_TRUE(NSEqualRects(
+        bridge->window_move_loop()->base_frame_for_testing(), NSZeroRect));
+
+    bridge->EndMoveLoop();
     [window close];
   }
 }
@@ -793,6 +877,172 @@ TEST(NativeWidgetMacNSWindowTest,
           [objc_getAssociatedObject(window, &kAdjustmentCallsKey) intValue], 1);
     }
     [window close];
+  }
+}
+
+// Regression test for crbug.com/578189406: verifies that SetBounds() preserves
+// the requested unclamped origin in the move loop's base frame when the window
+// is clamped below the menu bar during a drag.
+TEST(NativeWidgetMacNSWindowTest,
+     SetBoundsPreservesUnclampedMoveLoopBaseFrame) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndEnableFeature(
+      remote_cocoa::features::kSuppressAppKitFrameAdjustmentsDuringMoveLoop);
+
+  display::ScopedNativeScreen screen;
+  @autoreleasepool {
+    TestConstrainingNSWindow* window = [[TestConstrainingNSWindow alloc]
+        initWithContentRect:ui::kWindowSizeDeterminedLater
+                  styleMask:NSWindowStyleMaskTitled | NSWindowStyleMaskResizable
+                    backing:NSBackingStoreBuffered
+                      defer:NO];
+
+    DummyNativeWidgetNSWindowHost dummy_host;
+    DummyNativeWidgetNSWindowHostHelper dummy_helper;
+    auto bridge = std::make_unique<remote_cocoa::NativeWidgetNSWindowBridge>(
+        6, &dummy_host, &dummy_helper, nullptr);
+    bridge->SetWindow(window);
+
+    bridge->SetWindowMoveLoopForTesting(
+        std::make_unique<remote_cocoa::CocoaWindowMoveLoop>(
+            bridge.get(), NSMakePoint(100, 100)));
+
+    NSScreen* main_screen = [NSScreen mainScreen];
+    CGFloat visible_top = NSMaxY(main_screen.visibleFrame);
+    NSRect above_menu_bar_ns_frame =
+        NSMakeRect(100, visible_top - 300 + 100, 500, 300);
+    gfx::Rect above_menu_bar_bounds =
+        gfx::ScreenRectFromNSRect(above_menu_bar_ns_frame);
+    NSRect expected_base_frame = gfx::ScreenRectToNSRect(above_menu_bar_bounds);
+    ASSERT_GT(NSMaxY(expected_base_frame), visible_top);
+
+    bridge->SetBounds(above_menu_bar_bounds.origin(),
+                      above_menu_bar_bounds.size(), gfx::Size(100, 100),
+                      std::nullopt);
+
+    EXPECT_LE(NSMaxY([window frame]), visible_top);
+    EXPECT_TRUE(
+        NSEqualRects(bridge->window_move_loop()->base_frame_for_testing(),
+                     expected_base_frame));
+
+    bridge->EndMoveLoop();
+    [window close];
+  }
+}
+
+// Tests that constrainFrameRectForMoveLoop: only skips menu-bar clamping when
+// another display is directly adjacent above the target screen, not when a
+// non-adjacent display sits higher up in a multi-display layout.
+TEST(NativeWidgetMacNSWindowTest,
+     ConstrainFrameRectForMoveLoopIgnoresNonAdjacentScreenAbove) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndEnableFeature(
+      remote_cocoa::features::kSuppressAppKitFrameAdjustmentsDuringMoveLoop);
+
+  display::ScopedNativeScreen screen;
+  @autoreleasepool {
+    NativeWidgetMacNSWindow* window = [[NativeWidgetMacNSWindow alloc]
+        initWithContentRect:ui::kWindowSizeDeterminedLater
+                  styleMask:NSWindowStyleMaskBorderless
+                    backing:NSBackingStoreBuffered
+                      defer:NO];
+
+    DummyNativeWidgetNSWindowHost dummy_host;
+    DummyNativeWidgetNSWindowHostHelper dummy_helper;
+    auto bridge = std::make_unique<remote_cocoa::NativeWidgetNSWindowBridge>(
+        7, &dummy_host, &dummy_helper, nullptr);
+    bridge->SetWindow(window);
+    bridge->SetWindowMoveLoopForTesting(
+        std::make_unique<remote_cocoa::CocoaWindowMoveLoop>(bridge.get(),
+                                                            NSZeroPoint));
+
+    NSScreen* main_screen = [NSScreen mainScreen];
+
+    FakeMoveLoopScreen* bottom_screen = [[FakeMoveLoopScreen alloc] init];
+    bottom_screen.frame = NSMakeRect(0, 0, 1440, 600);
+    bottom_screen.visibleFrame = NSMakeRect(0, 0, 1440, 575);
+
+    FakeMoveLoopScreen* non_adjacent_upper = [[FakeMoveLoopScreen alloc] init];
+    non_adjacent_upper.frame = NSMakeRect(0, 1200, 1440, 800);
+    non_adjacent_upper.visibleFrame = NSMakeRect(0, 1200, 1440, 775);
+
+    FakeMoveLoopScreen* adjacent_upper = [[FakeMoveLoopScreen alloc] init];
+    adjacent_upper.frame = NSMakeRect(0, 600, 1440, 800);
+    adjacent_upper.visibleFrame = NSMakeRect(0, 600, 1440, 775);
+
+    NSArray* non_adjacent_screens = @[ bottom_screen, non_adjacent_upper ];
+    NSArray* adjacent_screens = @[ bottom_screen, adjacent_upper ];
+    NSRect above_menu_bar = NSMakeRect(100, 350, 500, 300);
+
+    {
+      g_fake_mouse_location = NSMakePoint(500, 300);
+      g_fake_screens = non_adjacent_screens;
+      base::apple::ScopedObjCClassSwizzler screens_swizzler(
+          [NSScreen class], [FakeScreensDonor class], @selector(screens));
+      base::apple::ScopedObjCClassSwizzler mouse_swizzler(
+          [NSEvent class], [FakeMouseLocationDonor class],
+          @selector(mouseLocation));
+
+      NSRect clamped = [window constrainFrameRect:above_menu_bar
+                                         toScreen:main_screen];
+      EXPECT_EQ(NSMaxY(clamped), 575);
+      EXPECT_EQ(clamped.origin.y, 275);
+      EXPECT_EQ(clamped.origin.x, 100);
+
+      g_fake_screens = adjacent_screens;
+      NSRect unclamped = [window constrainFrameRect:above_menu_bar
+                                           toScreen:main_screen];
+      EXPECT_TRUE(NSEqualRects(unclamped, above_menu_bar));
+    }
+    g_fake_screens = nil;
+    g_fake_mouse_location = NSZeroPoint;
+
+    bridge->EndMoveLoop();
+    [window close];
+  }
+}
+
+// Tests that NativeWidgetNSWindowBridge::SetBounds() returns safely if the
+// bridge is destroyed synchronously during -[NSWindow
+// setFrame:display:animate:] while a move loop is active.
+TEST(NativeWidgetMacNSWindowTest,
+     SetBoundsHandlesBridgeDestroyedDuringSetFrame) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndEnableFeature(
+      remote_cocoa::features::kSuppressAppKitFrameAdjustmentsDuringMoveLoop);
+
+  display::ScopedNativeScreen screen;
+  @autoreleasepool {
+    NativeWidgetMacNSWindow* window = [[NativeWidgetMacNSWindow alloc]
+        initWithContentRect:ui::kWindowSizeDeterminedLater
+                  styleMask:NSWindowStyleMaskBorderless
+                    backing:NSBackingStoreBuffered
+                      defer:NO];
+
+    DummyNativeWidgetNSWindowHost dummy_host;
+    DummyNativeWidgetNSWindowHostHelper dummy_helper;
+    auto bridge = std::make_unique<remote_cocoa::NativeWidgetNSWindowBridge>(
+        8, &dummy_host, &dummy_helper, nullptr);
+    bridge->SetWindow(window);
+    bridge->SetWindowMoveLoopForTesting(
+        std::make_unique<remote_cocoa::CocoaWindowMoveLoop>(
+            bridge.get(), NSMakePoint(100, 100)));
+
+    bool closing = false;
+    dummy_host.set_on_window_geometry_changed(base::BindLambdaForTesting([&]() {
+      if (!closing) {
+        closing = true;
+        [window close];
+      }
+    }));
+    dummy_host.set_on_window_has_closed(
+        base::BindLambdaForTesting([&]() { bridge.reset(); }));
+
+    gfx::Rect new_bounds(200, 200, 500, 400);
+    bridge->SetBounds(new_bounds.origin(), new_bounds.size(),
+                      gfx::Size(100, 100), std::nullopt);
+
+    EXPECT_EQ(bridge, nullptr);
   }
 }
 

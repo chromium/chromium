@@ -129,6 +129,7 @@
 #include "base/mac/mac_util.h"
 #include "chrome/browser/ui/location_bar/location_bar.h"
 #include "chrome/browser/ui/view_ids.h"
+#include "components/remote_cocoa/app_shim/features.h"
 #include "ui/base/test/scoped_fake_nswindow_fullscreen.h"
 #endif
 
@@ -7648,6 +7649,132 @@ IN_PROC_BROWSER_TEST_P(
 INSTANTIATE_TEST_SUITE_P(
     TabDragging,
     DetachToBrowserInSeparateDisplayTabDragControllerTestDesktop,
+    ::testing::Combine(
+        /*kTearOffWebAppTabOpensWebAppWindow=*/::testing::Values(false),
+        /*input_source=*/::testing::Values("mouse")));
+
+class DetachToBrowserInSeparateDisplayFlagDisabledTabDragControllerTestDesktop
+    : public DetachToBrowserInSeparateDisplayTabDragControllerTestDesktop {
+ public:
+  DetachToBrowserInSeparateDisplayFlagDisabledTabDragControllerTestDesktop() {
+    disable_move_loop_feature_list_.InitAndDisableFeature(
+        remote_cocoa::features::kSuppressAppKitFrameAdjustmentsDuringMoveLoop);
+  }
+  ~DetachToBrowserInSeparateDisplayFlagDisabledTabDragControllerTestDesktop()
+      override = default;
+
+  void DragWindowWithoutResizeStep2(const gfx::Point& target_point,
+                                    BrowserWindowInterface* source_browser) {
+    TabStrip* const source_tab_strip = GetTabStripForBrowser(source_browser);
+    mock_screen_.set_cursor_position(target_point);
+    ASSERT_TRUE(DragInputTo(target_point, GetWindowHint(source_tab_strip)));
+
+    gfx::Point target_point2 = target_point + gfx::Vector2d(10, 10);
+    mock_screen_.set_cursor_position(target_point2);
+    ASSERT_TRUE(DragInputTo(target_point2, GetWindowHint(source_tab_strip)));
+
+    base::SingleThreadTaskRunner::GetCurrentDefault()->PostTask(
+        FROM_HERE,
+        base::BindOnce(
+            &DetachToBrowserInSeparateDisplayTabDragControllerTestDesktop::
+                DragWindowToSmallerSecondaryDisplayStep3,
+            base::Unretained(this)));
+  }
+
+  void DragTabWithoutResizeStep2(const gfx::Point& target_point,
+                                 gfx::Size* detached_size_out,
+                                 BrowserWindowInterface* source_browser,
+                                 BrowserWindowInterface* detached_browser) {
+    *detached_size_out = detached_browser->GetWindow()->GetBounds().size();
+    TabStrip* const source_tab_strip = GetTabStripForBrowser(source_browser);
+    mock_screen_.set_cursor_position(target_point);
+    ASSERT_TRUE(DragInputTo(target_point, GetWindowHint(source_tab_strip)));
+
+    gfx::Point target_point2 = target_point + gfx::Vector2d(10, 10);
+    mock_screen_.set_cursor_position(target_point2);
+    ASSERT_TRUE(DragInputTo(target_point2, GetWindowHint(source_tab_strip)));
+
+    base::SingleThreadTaskRunner::GetCurrentDefault()->PostTask(
+        FROM_HERE,
+        base::BindOnce(
+            &DetachToBrowserInSeparateDisplayTabDragControllerTestDesktop::
+                DragTabToSmallerSecondaryDisplayStep3,
+            base::Unretained(this)));
+  }
+
+ private:
+  base::test::ScopedFeatureList disable_move_loop_feature_list_;
+};
+
+// Verifies that disabling kSuppressAppKitFrameAdjustmentsDuringMoveLoop also
+// disables Mac cross-display window resizing during a whole-window drag.
+IN_PROC_BROWSER_TEST_P(
+    DetachToBrowserInSeparateDisplayFlagDisabledTabDragControllerTestDesktop,
+    DragWindowToSmallerSecondaryDisplayDoesNotResize) {
+  ASSERT_EQ(1, browser()->GetTabStripModel()->count());
+  TabStrip* tab_strip = GetTabStripForBrowser(browser());
+
+  browser()->GetWindow()->SetBounds(gfx::Rect(0, 0, 1600, 1000));
+  const gfx::Size initial_size = browser()->GetWindow()->GetBounds().size();
+
+  display::Screen* const screen = display::Screen::Get();
+  display::Display second_display = ui_test_utils::GetSecondaryDisplay(screen);
+  ASSERT_EQ(second_display.id(), 2);
+
+  mock_screen_.set_cursor_position(
+      GetCenterInScreenCoordinates(tab_strip->tab_at(0)));
+
+  const gfx::Point target(second_display.bounds().x() + 200,
+                          second_display.bounds().y() + 200);
+  ASSERT_TRUE(second_display.bounds().Contains(target));
+
+  DragTabAndNotify(
+      tab_strip,
+      base::BindOnce(
+          &DetachToBrowserInSeparateDisplayFlagDisabledTabDragControllerTestDesktop::
+              DragWindowWithoutResizeStep2,
+          base::Unretained(this), target, browser()),
+      0);
+
+  EXPECT_EQ(browser()->GetWindow()->GetBounds().size(), initial_size);
+}
+
+// Verifies that disabling kSuppressAppKitFrameAdjustmentsDuringMoveLoop keeps
+// detached tabs on the legacy SetBoundsConstrained path without cross-display
+// resizing.
+IN_PROC_BROWSER_TEST_P(
+    DetachToBrowserInSeparateDisplayFlagDisabledTabDragControllerTestDesktop,
+    DragTabToSmallerSecondaryDisplayDoesNotResize) {
+  AddTabsAndResetBrowser(browser(), 1);
+  browser()->GetWindow()->SetBounds(gfx::Rect(0, 0, 1600, 1000));
+
+  display::Screen* const screen = display::Screen::Get();
+  display::Display second_display = ui_test_utils::GetSecondaryDisplay(screen);
+  ASSERT_EQ(second_display.id(), 2);
+
+  mock_screen_.set_cursor_position(GetCenterInScreenCoordinates(
+      GetTabStripForBrowser(browser())->tab_at(1)));
+
+  const gfx::Point target(second_display.bounds().x() + 200,
+                          second_display.bounds().y() + 200);
+  ASSERT_TRUE(second_display.bounds().Contains(target));
+
+  gfx::Size detached_size;
+  BrowserWindowInterface* const new_browser = DragTabForDetachAndNotify(
+      browser(),
+      base::BindOnce(
+          &DetachToBrowserInSeparateDisplayFlagDisabledTabDragControllerTestDesktop::
+              DragTabWithoutResizeStep2,
+          base::Unretained(this), target, base::Unretained(&detached_size)),
+      1);
+
+  ASSERT_TRUE(new_browser);
+  EXPECT_EQ(new_browser->GetWindow()->GetBounds().size(), detached_size);
+}
+
+INSTANTIATE_TEST_SUITE_P(
+    TabDragging,
+    DetachToBrowserInSeparateDisplayFlagDisabledTabDragControllerTestDesktop,
     ::testing::Combine(
         /*kTearOffWebAppTabOpensWebAppWindow=*/::testing::Values(false),
         /*input_source=*/::testing::Values("mouse")));

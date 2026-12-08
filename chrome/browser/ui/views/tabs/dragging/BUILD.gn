@@ -115,7 +115,10 @@ source_set("impl") {
   }
 
   if (is_mac) {
-    deps += [ "//components/remote_cocoa/browser" ]
+    deps += [
+      "//components/remote_cocoa/app_shim:features",
+      "//components/remote_cocoa/browser",
+    ]
   }
 }
 
@@ -257,6 +260,7 @@ if (!is_chromeos_device) {
       deps += [
         "//chrome/browser/ui:view_ids",
         "//chrome/browser/ui/location_bar",
+        "//components/remote_cocoa/app_shim:features",
       ]
     }
 

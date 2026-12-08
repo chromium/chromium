@@ -20,6 +20,7 @@
 #import "base/apple/foundation_util.h"
 #include "base/apple/scoped_cftyperef.h"
 #include "base/command_line.h"
+#include "base/feature_list.h"
 #include "base/functional/bind.h"
 #include "base/logging.h"
 #include "base/mac/mac_util.h"
@@ -728,17 +729,35 @@ void NativeWidgetNSWindowBridge::SetBounds(
       GetWindowSizeForClientSize(window_, clamped_content_size));
 
   NSScreen* previous_screen = [window_ screen];
+  const NSRect actual_ns_frame = gfx::ScreenRectToNSRect(actual_new_bounds);
 
-  [window_ setFrame:gfx::ScreenRectToNSRect(actual_new_bounds)
-            display:YES
-            animate:NO];
+  // `setFrame:display:animate:` can synchronously dispatch geometry callbacks
+  // that close or destroy `this`.
+  auto weak_ptr = factory_.GetWeakPtr();
+  [window_ setFrame:actual_ns_frame display:YES animate:NO];
+  if (!weak_ptr) {
+    return;
+  }
 
-  if (window_move_loop_) {
+  if (window_move_loop_ &&
+      base::FeatureList::IsEnabled(
+          remote_cocoa::features::
+              kSuppressAppKitFrameAdjustmentsDuringMoveLoop)) {
     // If the window bounds are updated programmatically during an active move
     // loop (e.g. by TabDragController when crossing display boundaries),
     // update the move loop baseline so subsequent mouse drag events calculate
     // deltas against the new frame rather than the stale initial frame.
-    window_move_loop_->SetBaseFrame([window_ frame], [NSEvent mouseLocation]);
+    // Preserve the requested unclamped origin (anchored at the top edge if
+    // AppKit changed the size) so a menu-bar clamp does not get baked into the
+    // drag offset (crbug.com/578189406).
+    NSRect base_frame = actual_ns_frame;
+    const NSSize applied_size = [window_ frame].size;
+    if (!NSEqualSizes(applied_size, actual_ns_frame.size)) {
+      base_frame = NSMakeRect(actual_ns_frame.origin.x,
+                              NSMaxY(actual_ns_frame) - applied_size.height,
+                              applied_size.width, applied_size.height);
+    }
+    window_move_loop_->SetBaseFrame(base_frame, [NSEvent mouseLocation]);
   }
 
   // If the window has focus but is not on the active space and the window was
@@ -1517,7 +1536,11 @@ void NativeWidgetNSWindowBridge::OnWindowWillClose() {
 }
 
 void NativeWidgetNSWindowBridge::OnSizeChanged() {
+  auto weak_ptr = factory_.GetWeakPtr();
   UpdateWindowGeometry();
+  if (!weak_ptr) {
+    return;
+  }
   // The capture exclusion shape is expressed in window coordinates, so it has
   // to be re-applied to match the new window size.
   if (!ShouldAllowScreenshots()) {
@@ -2355,7 +2378,11 @@ void NativeWidgetNSWindowBridge::UpdateWindowGeometry() {
   if (live_resize_.pending_window_frame.has_value()) {
     return;
   }
+  auto weak_ptr = factory_.GetWeakPtr();
   bool content_resized = SendWindowFrameChangeToHost();
+  if (!weak_ptr) {
+    return;
+  }
 
   CheckAndNotifyZoomedStateChanged();
   CheckAndNotifyAllWorkspacesStateChanged();

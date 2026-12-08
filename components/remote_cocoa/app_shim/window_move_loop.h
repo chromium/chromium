@@ -64,12 +64,12 @@ class REMOTE_COCOA_APP_SHIM_EXPORT CocoaWindowMoveLoop {
 
   // Baseline window frame before dragging, or updated baseline frame if the
   // window size changed programmatically during the drag.
-  NSRect base_frame_;
+  NSRect base_frame_ = NSZeroRect;
 
   // The last window frame that was explicitly set by this move loop. Used to
   // detect if the window frame was changed programmatically from outside of
   // the move loop (e.g. by TabDragController to fit a new display work area).
-  NSRect last_set_frame_;
+  NSRect last_set_frame_ = NSZeroRect;
 
   // Pointer to a stack variable holding the exit reason.
   raw_ptr<LoopExitReason> exit_reason_ref_ = nullptr;

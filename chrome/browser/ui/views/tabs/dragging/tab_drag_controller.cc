@@ -103,6 +103,7 @@
 #include "base/debug/dump_without_crashing.h"
 #include "base/strings/string_number_conversions.h"
 #include "components/crash/core/common/crash_key.h"
+#include "components/remote_cocoa/app_shim/features.h"
 #include "components/remote_cocoa/browser/window.h"
 #endif
 
@@ -1136,20 +1137,30 @@ TabDragController::Liveness TabDragController::ContinueDragging(
     // the target display's work area. This is not enabled or tested on other
     // desktop platforms because their interactive UI test environments do not
     // support mocking multi-display layouts.
-    display::Display current_display =
-        display::Screen::Get()->GetDisplayNearestPoint(point_in_screen);
-    if (current_display.id() != last_sized_display_id_) {
-      last_sized_display_id_ = current_display.id();
-      gfx::Size new_size = CalculateDraggedWindowSize(attached_context_);
-      views::Widget* browser_widget = GetAttachedBrowserWidget();
-      gfx::Rect bounds = browser_widget->GetWindowBoundsInScreen();
-      if (bounds.size() != new_size) {
-        browser_widget->GetRootView()->SetSize(new_size);
-        browser_widget->LayoutRootViewIfNecessary();
-        const gfx::Vector2d drag_offset = CalculateWindowDragOffset();
-        bounds.set_origin(point_in_screen - drag_offset);
-        bounds.set_size(new_size);
-        browser_widget->SetBounds(bounds);
+    if (base::FeatureList::IsEnabled(
+            remote_cocoa::features::
+                kSuppressAppKitFrameAdjustmentsDuringMoveLoop)) {
+      display::Display current_display =
+          display::Screen::Get()->GetDisplayNearestPoint(point_in_screen);
+      if (current_display.id() != last_sized_display_id_) {
+        last_sized_display_id_ = current_display.id();
+        gfx::Size new_size = CalculateDraggedWindowSize(attached_context_);
+        views::Widget* browser_widget = GetAttachedBrowserWidget();
+        gfx::Rect bounds = browser_widget->GetWindowBoundsInScreen();
+        if (bounds.size() != new_size) {
+          browser_widget->GetRootView()->SetSize(new_size);
+          browser_widget->LayoutRootViewIfNecessary();
+          const gfx::Vector2d drag_offset = CalculateWindowDragOffset();
+          bounds.set_origin(point_in_screen - drag_offset);
+          bounds.set_size(new_size);
+          base::WeakPtr<TabDragController> ref = weak_factory_.GetWeakPtr();
+          // `SetBounds()` synchronously dispatches AppKit geometry callbacks
+          // that can reentrantly end the drag and destroy `this`.
+          browser_widget->SetBounds(bounds);
+          if (!ref) {
+            return Liveness::kDeleted;
+          }
+        }
       }
     }
 #endif
@@ -2008,10 +2019,21 @@ TabDragController::DetachIntoNewBrowserAndRunMoveLoop(
   // as the find bar) being misplaced on Mac. See https://crbug.com/403129048
   dragged_widget->LayoutRootViewIfNecessary();
   const gfx::Vector2d drag_offset = CalculateWindowDragOffset();
-  dragged_widget->SetBounds(
-      gfx::Rect(point_in_screen - drag_offset, widget_size));
-  last_sized_display_id_ =
-      display::Screen::Get()->GetDisplayNearestPoint(point_in_screen).id();
+  const gfx::Rect detached_bounds(point_in_screen - drag_offset, widget_size);
+  if (base::FeatureList::IsEnabled(
+          remote_cocoa::features::
+              kSuppressAppKitFrameAdjustmentsDuringMoveLoop)) {
+    last_sized_display_id_ =
+        display::Screen::Get()->GetDisplayNearestPoint(point_in_screen).id();
+    dragged_widget->SetBounds(detached_bounds);
+  } else {
+    dragged_widget->SetBoundsConstrained(detached_bounds);
+  }
+  // `SetBounds()` / `SetBoundsConstrained()` may synchronously dispatch
+  // AppKit geometry callbacks that end the drag and destroy `this`.
+  if (!ref) {
+    return Liveness::kDeleted;
+  }
 #endif
 
   // Activate() may trigger a focus loss or window event that ends the drag,
