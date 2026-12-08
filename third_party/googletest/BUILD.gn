@@ -69,6 +69,8 @@ source_set("gtest") {
     "custom/gtest/internal/custom/gtest.h",
     "custom/gtest/internal/custom/stack_trace_getter.cc",
     "custom/gtest/internal/custom/stack_trace_getter.h",
+    "custom/gtest/internal/custom/stack_trace_suppression.cc",
+    "custom/gtest/internal/custom/stack_trace_suppression.h",
 
     # TODO(crbug.com/1009553): Remove this wrapper and custom temp dir
     # after plumbing a workable temporary path into googletest on Android.

@@ -21,6 +21,8 @@
           ::testing::ScopedFakeTestPartResultReporter::                  \
               INTERCEPT_ONLY_CURRENT_THREAD,                             \
           &gtest_failure_array);                                         \
+      ::testing::internal::ScopedSuppressGTestStackTraces                \
+          gtest_mock_suppress_stack_traces(/*all_threads=*/false);       \
       GTestExpectMockFailureHelper::Execute();                           \
     }                                                                    \
     EXPECT_GT(gtest_failure_array.size(), 0);                            \

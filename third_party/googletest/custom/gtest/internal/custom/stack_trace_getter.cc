@@ -9,8 +9,19 @@
 #include <ranges>
 
 #include "base/containers/span.h"
+#include "third_party/googletest/custom/gtest/internal/custom/stack_trace_suppression.h"
 
 std::string StackTraceGetter::CurrentStackTrace(int max_depth, int skip_count) {
+  // Skip collecting and symbolizing a stack trace when zero frames were
+  // requested or when stack traces are suppressed (e.g., inside
+  // EXPECT_NONFATAL_FAILURE / EXPECT_FATAL_FAILURE / EXPECT_MOCK_FAILURE).
+  // Symbolizing large PDBs on Windows can take tens of seconds even though
+  // expected failures discard the trace.
+  if (max_depth <= 0 ||
+      ::testing::internal::IsGTestStackTraceSuppressedForCurrentThread()) {
+    return {};
+  }
+
   base::debug::StackTrace stack_trace;
 
   base::span<const void* const> departure;
