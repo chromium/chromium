@@ -781,10 +781,11 @@ PointerId PointerEventFactory::GetNextAvailablePointerid() {
 
 void PointerEventFactory::SetPointerDownTarget(PointerId pointer_id,
                                                PointerTarget* pointer_target) {
-  PointerAttributes* attributes =
-      pointer_id_to_attributes_
-          .insert(pointer_id, MakeGarbageCollected<PointerAttributes>())
-          .stored_value->value;
+  auto add_result = pointer_id_to_attributes_.insert(pointer_id, nullptr);
+  if (add_result.is_new_entry) {
+    add_result.stored_value->value = MakeGarbageCollected<PointerAttributes>();
+  }
+  PointerAttributes* attributes = add_result.stored_value->value;
   attributes->pointer_down_target = pointer_target;
   // Clear pointer_up_target to prevent the pointerup target from a previous
   // click from being erroneously saved and used for the next light dismiss.
@@ -793,10 +794,11 @@ void PointerEventFactory::SetPointerDownTarget(PointerId pointer_id,
 
 void PointerEventFactory::SetPointerUpTarget(PointerId pointer_id,
                                              PointerTarget* pointer_target) {
-  PointerAttributes* attributes =
-      pointer_id_to_attributes_
-          .insert(pointer_id, MakeGarbageCollected<PointerAttributes>())
-          .stored_value->value;
+  auto add_result = pointer_id_to_attributes_.insert(pointer_id, nullptr);
+  if (add_result.is_new_entry) {
+    add_result.stored_value->value = MakeGarbageCollected<PointerAttributes>();
+  }
+  PointerAttributes* attributes = add_result.stored_value->value;
   attributes->pointer_up_target = pointer_target;
 }
 
