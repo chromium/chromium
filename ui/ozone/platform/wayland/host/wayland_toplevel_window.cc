@@ -198,6 +198,7 @@ void WaylandToplevelWindow::Show(bool inactive) {
 }
 
 void WaylandToplevelWindow::Hide() {
+  minimize_on_map_ = false;
   if (!IsVisible()) {
     return;
   }
@@ -256,6 +257,11 @@ void WaylandToplevelWindow::HideNow() {
   // makes sense only if the xdg_toplevel object is going to be reused, which is
   // not the case here.
   xdg_toplevel_.reset();
+  minimize_on_map_ = false;
+  pending_minimize_ = false;
+  // The root surface keeps its buffer state while hidden, so track the mapping
+  // of the next toplevel separately.
+  root_buffer_committed_ = false;
   if (fullscreen_state_ == FullscreenState::kCompositor) {
     fullscreen_state_ = FullscreenState::kNone;
   }
@@ -338,6 +344,9 @@ void WaylandToplevelWindow::SetFullscreen(bool fullscreen,
   // The `target_display_id` must be invalid if not going into fullscreen.
   CHECK(fullscreen || target_display_id == display::kInvalidDisplayId,
         base::NotFatalUntil::M163);
+  if (fullscreen) {
+    minimize_on_map_ = false;
+  }
 
   if (base::FeatureList::IsEnabled(features::kAsyncFullscreenWindowState)) {
     if (!xdg_toplevel_) {
@@ -384,6 +393,7 @@ void WaylandToplevelWindow::SetFullscreen(bool fullscreen,
 }
 
 void WaylandToplevelWindow::Maximize() {
+  minimize_on_map_ = false;
   if (base::FeatureList::IsEnabled(features::kAsyncFullscreenWindowState)) {
     if (!xdg_toplevel_) {
       fullscreen_state_ = FullscreenState::kNone;
@@ -407,6 +417,9 @@ void WaylandToplevelWindow::Minimize() {
   }
 
   if (IsSurfaceConfigured()) {
+    // Without a buffer, the toplevel is not mapped yet, and set_minimized must
+    // be sent again once it is.
+    minimize_on_map_ = !root_buffer_committed_;
     ClearPendingBoundsSync();
     if (base::FeatureList::IsEnabled(features::kAsyncFullscreenWindowState)) {
       SendSetMinimized();
@@ -421,11 +434,16 @@ void WaylandToplevelWindow::Minimize() {
       delegate()->OnWindowStateChanged(previous_state,
                                        PlatformWindowState::kMinimized);
     }
+  } else {
+    // Not mapped yet. Do not let a launch token activate the window either.
+    minimize_on_map_ = true;
+    pending_configure_activation_token_.reset();
   }
 }
 
 void WaylandToplevelWindow::Restore() {
   CHECK(xdg_toplevel_, base::NotFatalUntil::M163);
+  minimize_on_map_ = false;
 
   // Differently from other platforms, under Wayland, unmaximizing the dragged
   // window before starting the drag loop is not needed as it is assumed to be
@@ -485,6 +503,7 @@ void WaylandToplevelWindow::ActivateWithToken(std::string token) {
 }
 
 void WaylandToplevelWindow::Activate() {
+  minimize_on_map_ = false;
   if (connection()->xdg_activation()) {
     // While a session-restored toplevel is not yet configured, leave any
     // launch token in `base::nix` for a window opened for the launch itself
@@ -1101,6 +1120,33 @@ void WaylandToplevelWindow::OnFrameCommitted(int64_t seq) {
       (seq == -1 || seq >= *pending_bounds_viz_seq_)) {
     pending_bounds_viz_seq_.reset();
     SendBoundsSync();
+  }
+  if (root_surface()->has_buffer()) {
+    root_buffer_committed_ = true;
+  }
+  if (minimize_on_map_ && root_buffer_committed_) {
+    // The toplevel is now mapped. Minimize asynchronously, as Minimize() may
+    // call into the delegate, which must not happen during frame playback.
+    base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+        FROM_HERE, base::BindOnce(&WaylandToplevelWindow::MaybeMinimizeOnMap,
+                                  weak_ptr_factory_.GetWeakPtr()));
+  }
+}
+
+void WaylandToplevelWindow::MaybeMinimizeOnMap() {
+  // The window may have been hidden, or hidden and shown again, since the task
+  // was posted.
+  if (!minimize_on_map_ || !IsVisible() || !IsSurfaceConfigured() ||
+      !root_buffer_committed_) {
+    return;
+  }
+  minimize_on_map_ = false;
+  if (GetPlatformWindowState() == PlatformWindowState::kMinimized ||
+      pending_minimize_) {
+    // Already minimized locally; only the request needs to be resent.
+    SendSetMinimized();
+  } else {
+    Minimize();
   }
 }
 

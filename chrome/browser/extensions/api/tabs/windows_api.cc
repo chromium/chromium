@@ -53,7 +53,6 @@
 #include "base/strings/stringprintf.h"
 #include "chrome/browser/platform_util.h"
 #include "chrome/browser/ui/browser_commands.h"
-#include "chrome/browser/ui/browser_init_state.h"
 #include "chrome/browser/ui/waap/window_creation.h"
 #include "chrome/browser/ui/web_applications/app_browser_controller.h"
 #include "chrome/browser/ui/window_sizer/window_sizer.h"
@@ -933,21 +932,6 @@ ExtensionFunction::ResponseValue WindowsCreateFunction::OnBrowserWindowCreated(
   if (!weak_window) {
     return Error(ExtensionTabUtil::kNoCurrentWindowError);
   }
-
-// Despite creating the window with initial_show_state() ==
-// ui::mojom::WindowShowState::kMinimized above, on Linux the window is not
-// created as minimized.
-// TODO(crbug.com/40254339): Remove this workaround when linux is fixed.
-// TODO(crbug.com/40254339): Find a fix for wayland as well.
-#if BUILDFLAG(IS_LINUX) && BUILDFLAG(SUPPORTS_OZONE_X11)
-  if (BrowserInitState::From(new_window)->initial_show_state() ==
-      ui::mojom::WindowShowState::kMinimized) {
-    new_window->GetWindow()->Minimize();
-    if (!weak_window) {
-      return Error(ExtensionTabUtil::kNoCurrentWindowError);
-    }
-  }
-#endif  // BUILDFLAG(IS_LINUX) && BUILDFLAG(SUPPORTS_OZONE_X11)
 
   // Lock the window fullscreen only after the new tab has been created
   // (otherwise the tabstrip is empty), and window()->show() has been called

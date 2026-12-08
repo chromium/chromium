@@ -276,6 +276,10 @@ class WaylandToplevelWindow : public WaylandWindow,
   // completed.
   void OnDeferredHide();
 
+  // Runs or resends a Minimize() that was requested before the toplevel was
+  // mapped.
+  void MaybeMinimizeOnMap();
+
   // Whether this toplevel restores a toplevel of a session.
   bool IsRestoredFromSession() const;
 
@@ -334,6 +338,15 @@ class WaylandToplevelWindow : public WaylandWindow,
   FullscreenState fullscreen_state_ = FullscreenState::kNone;
 
   bool pending_minimize_ = false;
+
+  // Set when Minimize() is called before the toplevel is mapped. Some
+  // compositors (e.g. Weston) ignore set_minimized for unmapped toplevels, so
+  // it is sent (again) once the first buffer has been committed.
+  bool minimize_on_map_ = false;
+
+  // Whether a frame with a root surface buffer has been committed since the
+  // toplevel was created, i.e. whether it is mapped.
+  bool root_buffer_committed_ = false;
 
   // Set while the compositor has not yet processed the last set_minimized
   // request. Configures received in the meantime were sent before the

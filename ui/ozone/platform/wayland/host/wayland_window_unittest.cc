@@ -11,6 +11,7 @@
 
 #include <algorithm>
 #include <array>
+#include <atomic>
 #include <cstddef>
 #include <memory>
 #include <utility>
@@ -468,6 +469,14 @@ class WaylandWindowTest : public WaylandTest {
     configs.push_back(std::move(root_config));
     window->CommitOverlays(frame_id, gfx::FrameData(delegate.viz_seq()),
                            configs);
+  }
+
+  // Maps `window` by committing its first buffer.
+  void MapWindow(WaylandWindow* window,
+                 const MockWaylandPlatformWindowDelegate& delegate) {
+    CreateBufferAndPresentAsNewFrame(window, delegate, {800, 600}, 1.f);
+    ASSERT_TRUE(base::test::RunUntil(
+        [&]() { return window->root_surface()->has_buffer(); }));
   }
 
   // Surface id of |window|'s the root surface. Stored for convenience.
@@ -6374,6 +6383,81 @@ TEST_P(WaylandWindowTest, StartWithMinimizedAsync) {
   base::test::ScopedFeatureList feature_list;
   feature_list.InitAndEnableFeature(features::kAsyncFullscreenWindowState);
   DoStartWithMinimizedTest(/*async_state=*/true);
+}
+
+// Some compositors (e.g. Weston) ignore set_minimized for unmapped toplevels,
+// so a Minimize() before the window is mapped must be sent once its first
+// buffer is committed.
+TEST_P(WaylandWindowTest, MinimizeBeforeMap) {
+  // Re-show `window_` so that it is not configured.
+  window_->Hide();
+  window_->Show(/*inactive=*/true);
+  WaylandTestBase::SyncDisplay();
+
+  PostToServerAndWait([id = surface_id_](wl::TestWaylandServerThread* server) {
+    auto* xdg_surface = server->GetObject<wl::MockSurface>(id)->xdg_surface();
+    EXPECT_CALL(*xdg_surface->xdg_toplevel(), SetMinimized()).Times(0);
+  });
+  window_->Minimize();
+  SendConfigureEvent(surface_id_, gfx::Size(800, 600),
+                     InitializeWlArrayWithActivatedState());
+  AdvanceFrameToCurrent(window_.get(), delegate_);
+  VerifyAndClearExpectations();
+  EXPECT_EQ(PlatformWindowState::kNormal, window_->GetPlatformWindowState());
+
+  PostToServerAndWait([id = surface_id_](wl::TestWaylandServerThread* server) {
+    auto* xdg_surface = server->GetObject<wl::MockSurface>(id)->xdg_surface();
+    EXPECT_CALL(*xdg_surface->xdg_toplevel(), SetMinimized());
+  });
+  EXPECT_CALL(delegate_,
+              OnWindowStateChanged(_, PlatformWindowState::kMinimized));
+  CreateBufferAndPresentAsNewFrame(window_.get(), delegate_,
+                                   /*buffer_size=*/gfx::Size(800, 600),
+                                   /*buffer_scale=*/1.f);
+  ASSERT_TRUE(base::test::RunUntil([&]() {
+    return window_->GetPlatformWindowState() == PlatformWindowState::kMinimized;
+  }));
+  VerifyAndClearExpectations();
+}
+
+// A Minimize() after the first configure but before the first buffer is sent
+// right away, and set_minimized is sent again once the toplevel is mapped. The
+// buffer of a previous mapping does not count.
+TEST_P(WaylandWindowTest, MinimizeBeforeFirstBuffer) {
+  MapWindow(window_.get(), delegate_);
+  PostToServerAndWait([id = surface_id_](wl::TestWaylandServerThread* server) {
+    server->GetObject<wl::MockSurface>(id)->SendFrameCallback();
+  });
+  window_->Hide();
+  window_->Show(/*inactive=*/true);
+  WaylandTestBase::SyncDisplay();
+  SendConfigureEvent(surface_id_, gfx::Size(800, 600),
+                     InitializeWlArrayWithActivatedState());
+  WaylandTestBase::SyncDisplay();
+
+  PostToServerAndWait([id = surface_id_](wl::TestWaylandServerThread* server) {
+    auto* xdg_surface = server->GetObject<wl::MockSurface>(id)->xdg_surface();
+    EXPECT_CALL(*xdg_surface->xdg_toplevel(), SetMinimized());
+  });
+  window_->Minimize();
+  WaylandTestBase::SyncDisplay();
+  VerifyAndClearExpectations();
+
+  std::atomic<bool> resent = false;
+  PostToServerAndWait([id = surface_id_,
+                       &resent](wl::TestWaylandServerThread* server) {
+    auto* xdg_surface = server->GetObject<wl::MockSurface>(id)->xdg_surface();
+    EXPECT_CALL(*xdg_surface->xdg_toplevel(), SetMinimized())
+        .WillOnce([&resent]() { resent = true; });
+  });
+  CreateBufferAndPresentAsNewFrame(window_.get(), delegate_,
+                                   /*buffer_size=*/gfx::Size(800, 600),
+                                   /*buffer_scale=*/1.f);
+  EXPECT_TRUE(base::test::RunUntil([&]() {
+    WaylandTestBase::SyncDisplay();
+    return resent.load();
+  }));
+  VerifyAndClearExpectations();
 }
 
 class BlockableWaylandToplevelWindow : public WaylandToplevelWindow {

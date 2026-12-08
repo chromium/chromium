@@ -1835,6 +1835,12 @@ class VIEWS_EXPORT Widget : public internal::NativeWidgetDelegate,
   ui::mojom::WindowShowState saved_show_state_ =
       ui::mojom::WindowShowState::kDefault;
 
+#if BUILDFLAG(IS_WIN)
+  // The show state last seen in OnNativeWidgetSizeChanged().
+  ui::mojom::WindowShowState last_show_state_ =
+      ui::mojom::WindowShowState::kDefault;
+#endif
+
   // The restored bounds used for the initial show. This is only used if
   // |saved_show_state_| is maximized. initial_restored_bounds_ is in DIP units
   // and is converted to pixels in DesktopWindowTreeHostWin::Show.

@@ -75,13 +75,16 @@ bool DetermineInactivity(ui::mojom::WindowShowState show_state) {
   if (show_state != ui::mojom::WindowShowState::kDefault &&
       show_state != ui::mojom::WindowShowState::kNormal &&
       show_state != ui::mojom::WindowShowState::kInactive &&
-      show_state != ui::mojom::WindowShowState::kMaximized) {
+      show_state != ui::mojom::WindowShowState::kMaximized &&
+      show_state != ui::mojom::WindowShowState::kMinimized) {
     // It will behave like SHOW_STATE_NORMAL.
     NOTIMPLEMENTED_LOG_ONCE();
   }
 
-  // See comment in PlatformWindow::Show().
-  return show_state == ui::mojom::WindowShowState::kInactive;
+  // See comment in PlatformWindow::Show(). A window shown minimized must not
+  // be activated.
+  return show_state == ui::mojom::WindowShowState::kInactive ||
+         show_state == ui::mojom::WindowShowState::kMinimized;
 }
 
 ui::PlatformWindowOpacity GetPlatformWindowOpacity(

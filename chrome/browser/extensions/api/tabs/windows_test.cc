@@ -18,6 +18,7 @@
 #include "base/strings/pattern.h"
 #include "base/strings/stringprintf.h"
 #include "base/strings/to_string.h"
+#include "base/test/bind.h"
 #include "base/test/test_timeouts.h"
 #include "base/values.h"
 #include "build/build_config.h"
@@ -54,7 +55,6 @@
 #include "net/dns/mock_host_resolver.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "ui/base/base_window.h"
-#include "ui/base/ozone_buildflags.h"
 #include "ui/display/display.h"
 #include "ui/display/screen.h"
 #include "ui/gfx/geometry/rect.h"
@@ -66,10 +66,6 @@
 #if !BUILDFLAG(IS_ANDROID)
 #include "chrome/browser/ui/browser_window.h"
 #include "chrome/test/base/ui_test_utils.h"
-#endif
-
-#if BUILDFLAG(IS_OZONE)
-#include "ui/ozone/public/ozone_platform.h"
 #endif
 
 #if BUILDFLAG(ENABLE_PLATFORM_APPS)
@@ -1017,59 +1013,58 @@ IN_PROC_BROWSER_TEST_F(ExtensionWindowsTest,
 #define MAYBE_AcceptState AcceptState
 #endif
 IN_PROC_BROWSER_TEST_F(ExtensionWindowCreateTest, MAYBE_AcceptState) {
-  auto function = base::MakeRefCounted<WindowsCreateFunction>();
   scoped_refptr<const Extension> extension(ExtensionBuilder("Test").Build());
+
+  // A minimized window is shown with Show() by default, and with
+  // ShowInactive() when unfocused.
+  for (const char* args : {R"([{"state": "minimized"}])",
+                           R"([{"state": "minimized", "focused": false}])"}) {
+    SCOPED_TRACE(args);
+    auto function = base::MakeRefCounted<WindowsCreateFunction>();
+    function->set_extension(extension.get());
+    function->SetBrowserContextForTesting(profile());
+    base::DictValue result =
+        utils::ToDict(utils::RunFunctionAndReturnSingleResult(
+            function.get(), args, profile(),
+            api_test_utils::FunctionMode::kIncognito));
+    int window_id = GetWindowId(result);
+
+    std::string error;
+    WindowController* new_controller =
+        ExtensionTabUtil::GetControllerFromWindowID(
+            ChromeExtensionFunctionDetails(function.get()), window_id, &error);
+    ASSERT_TRUE(new_controller);
+    EXPECT_TRUE(error.empty());
+    BrowserWindowInterface* new_browser = new_controller->GetBrowser();
+    ASSERT_TRUE(new_browser);
+
+#if BUILDFLAG(IS_LINUX)
+    // On X11 and Wayland, the minimized state is applied asynchronously by the
+    // display server.
+    views::test::PropertyWaiter minimize_waiter(
+        base::BindLambdaForTesting([new_browser]() {
+          return BrowserWindow::FromBrowser(new_browser)->IsMinimized();
+        }),
+        true, TestTimeouts::action_timeout());
+    EXPECT_TRUE(minimize_waiter.Wait());
+#else
+    EXPECT_TRUE(new_controller->window()->IsMinimized());  // nocheck
+#endif  // BUILDFLAG(IS_LINUX)
+  }
+
+  auto function = base::MakeRefCounted<WindowsCreateFunction>();
   function->set_extension(extension.get());
   function->SetBrowserContextForTesting(profile());
-
   base::DictValue result =
       utils::ToDict(utils::RunFunctionAndReturnSingleResult(
-          function.get(), "[{\"state\": \"minimized\"}]", profile(),
+          function.get(), "[{\"state\": \"fullscreen\"}]", profile(),
           api_test_utils::FunctionMode::kIncognito));
   int window_id = GetWindowId(result);
-  std::string error;
 
+  std::string error;
   WindowController* new_controller =
       ExtensionTabUtil::GetControllerFromWindowID(
           ChromeExtensionFunctionDetails(function.get()), window_id, &error);
-  ASSERT_TRUE(new_controller);
-  EXPECT_TRUE(error.empty());
-  BrowserWindowInterface* new_browser = new_controller->GetBrowser();
-  ASSERT_TRUE(new_browser);
-
-// TODO(crbug.com/40254339): Remove this workaround if this wait is no longer
-// needed.
-// These builds flags are limiting the check for IsMinimized() for Linux.
-// For Linux, we only check X11 window manager and not Wayland since our
-// current fix only applies to X11.
-#if BUILDFLAG(IS_LINUX)
-  // Must be checked inside IS_LINUX to compile on windows/mac.
-  // TODO(crbug.com/40252593): Find a fix/workaround for wayland and add
-  // verification of IsMinimized() for as well.
-  if (::ui::OzonePlatform::RunningOnX11ForTest()) {
-    // DesktopWindowTreeHostX11::IsMinimized() relies on an asynchronous update
-    // from the window server
-    views::test::PropertyWaiter minimize_waiter(
-        base::BindRepeating(
-            &BrowserWindow::IsMinimized,
-            base::Unretained(BrowserWindow::FromBrowser(new_browser))),
-        true, TestTimeouts::action_timeout());
-    EXPECT_TRUE(minimize_waiter.Wait());
-  }
-#else
-  EXPECT_TRUE(new_controller->window()->IsMinimized());  // nocheck
-#endif  // BUILDFLAG(IS_LINUX)
-
-  function = base::MakeRefCounted<WindowsCreateFunction>();
-  function->set_extension(extension.get());
-  function->SetBrowserContextForTesting(profile());
-  result = utils::ToDict(utils::RunFunctionAndReturnSingleResult(
-      function.get(), "[{\"state\": \"fullscreen\"}]", profile(),
-      api_test_utils::FunctionMode::kIncognito));
-  window_id = GetWindowId(result);
-
-  new_controller = ExtensionTabUtil::GetControllerFromWindowID(
-      ChromeExtensionFunctionDetails(function.get()), window_id, &error);
   ASSERT_TRUE(new_controller);
   EXPECT_TRUE(error.empty());
   ui_test_utils::WaitForBrowserSetLastActive(new_controller->GetBrowser());

@@ -1227,8 +1227,17 @@ void Widget::ShowInactive() {
     CHECK(weak_this);
     saved_show_state_ = ui::mojom::WindowShowState::kNormal;
   }
-  native_widget_->Show(ui::mojom::WindowShowState::kInactive, gfx::Rect());
+  // Honor the initial minimized state. Some platforms activate the window
+  // when showing it minimized, as Show() does.
+  const bool minimized =
+      saved_show_state_ == ui::mojom::WindowShowState::kMinimized;
+  native_widget_->Show(minimized ? ui::mojom::WindowShowState::kMinimized
+                                 : ui::mojom::WindowShowState::kInactive,
+                       gfx::Rect());
   CHECK(weak_this);
+  if (minimized) {
+    saved_show_state_ = ui::mojom::WindowShowState::kNormal;
+  }
 
   HandleShowRequested();
 }
@@ -2413,9 +2422,9 @@ void Widget::OnNativeWidgetSizeChanged(const gfx::Size& new_size) {
 
 #if BUILDFLAG(IS_WIN)
   ui::mojom::WindowShowState show_state = GetShowState(this);
-  if (saved_show_state_ != show_state) {
+  if (last_show_state_ != show_state) {
     OnNativeWidgetWindowShowStateChanged();
-    saved_show_state_ = show_state;
+    last_show_state_ = show_state;
   }
 #endif
 }
