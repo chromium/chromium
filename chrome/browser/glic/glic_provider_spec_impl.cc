@@ -396,10 +396,7 @@ class GeminiGlicProviderSpec final : public GlicProviderSpec {
   int GetWebActuationStringId(WebActuationStringId key) const override {
     switch (key) {
       case WebActuationStringId::kSublabel:
-        return base::FeatureList::IsEnabled(
-                   features::kGlicSettingsA11yContextFix)
-                   ? IDS_SETTINGS_GLIC_PERMISSIONS_CHROME_WEB_ACTUATION_TOGGLE_SUBLABEL_V2
-                   : IDS_SETTINGS_GLIC_PERMISSIONS_CHROME_WEB_ACTUATION_TOGGLE_SUBLABEL;
+        return IDS_SETTINGS_GLIC_PERMISSIONS_CHROME_WEB_ACTUATION_TOGGLE_SUBLABEL_V2;
       case WebActuationStringId::kSublabelLearnMoreAriaLabel:
         return IDS_SETTINGS_GLIC_PERMISSIONS_CHROME_WEB_ACTUATION_TOGGLE_LEARN_MORE_ARIA_LABEL;
       case WebActuationStringId::kWhenOn1:
@@ -409,10 +406,7 @@ class GeminiGlicProviderSpec final : public GlicProviderSpec {
       case WebActuationStringId::kConsider1:
         return IDS_SETTINGS_GLIC_PERMISSIONS_WEB_ACTUATION_TOGGLE_CONSIDER_1;
       case WebActuationStringId::kConsider2:
-        return base::FeatureList::IsEnabled(
-                   features::kGlicSettingsA11yContextFix)
-                   ? IDS_SETTINGS_GLIC_PERMISSIONS_WEB_ACTUATION_TOGGLE_CONSIDER_2_V2
-                   : IDS_SETTINGS_GLIC_PERMISSIONS_WEB_ACTUATION_TOGGLE_CONSIDER_2;
+        return IDS_SETTINGS_GLIC_PERMISSIONS_WEB_ACTUATION_TOGGLE_CONSIDER_2_V2;
     }
 
     NOTREACHED();
@@ -420,28 +414,22 @@ class GeminiGlicProviderSpec final : public GlicProviderSpec {
 
   GlicWebActuationOptionalSettings GetWebActuationOptionalSettings()
       const override {
-    const bool use_a11y_fix =
-        base::FeatureList::IsEnabled(features::kGlicSettingsA11yContextFix);
-    GlicWebActuationOptionalSettings::Consider2Links consider_2_links{
-        .safely_url = features::kGlicWebActuationToggleConsiderSafelyURL.Get(),
-        .unexpected_results_url =
-            features::kGlicWebActuationToggleConsiderUnexpectedResultsURL.Get(),
-    };
-    if (use_a11y_fix) {
-      consider_2_links.aria_labels = {
-          .safely_id =
-              IDS_SETTINGS_GLIC_PERMISSIONS_WEB_ACTUATION_TOGGLE_CONSIDER_SAFELY_ARIA_LABEL,
-          .unexpected_results_id =
-              IDS_SETTINGS_GLIC_PERMISSIONS_WEB_ACTUATION_TOGGLE_CONSIDER_UNEXPECTED_RESULTS_ARIA_LABEL,
-      };
-    }
     return {
-        .sublabel_has_aria_placeholders = use_a11y_fix,
         .consider_2_country_variant_id =
-            use_a11y_fix
-                ? IDS_SETTINGS_GLIC_PERMISSIONS_WEB_ACTUATION_TOGGLE_CONSIDER_2_V2_COUNTRY_VARIANT
-                : IDS_SETTINGS_GLIC_PERMISSIONS_WEB_ACTUATION_TOGGLE_CONSIDER_2_COUNTRY_VARIANT,
-        .consider_2_links = std::move(consider_2_links),
+            IDS_SETTINGS_GLIC_PERMISSIONS_WEB_ACTUATION_TOGGLE_CONSIDER_2_V2_COUNTRY_VARIANT,
+        .consider_2_links =
+            GlicWebActuationOptionalSettings::Consider2Links{
+                .safely_url =
+                    features::kGlicWebActuationToggleConsiderSafelyURL.Get(),
+                .unexpected_results_url =
+                    features::
+                        kGlicWebActuationToggleConsiderUnexpectedResultsURL
+                            .Get(),
+                .safely_aria_label_id =
+                    IDS_SETTINGS_GLIC_PERMISSIONS_WEB_ACTUATION_TOGGLE_CONSIDER_SAFELY_ARIA_LABEL,
+                .unexpected_results_aria_label_id =
+                    IDS_SETTINGS_GLIC_PERMISSIONS_WEB_ACTUATION_TOGGLE_CONSIDER_UNEXPECTED_RESULTS_ARIA_LABEL,
+            },
     };
   }
 
@@ -714,9 +702,7 @@ class GeminiEnterpriseGlicProviderSpec final : public GlicProviderSpec,
 
   GlicWebActuationOptionalSettings GetWebActuationOptionalSettings()
       const override {
-    return {
-        .sublabel_has_aria_placeholders = true,
-    };
+    return {};
   }
 
   GURL GetWebActuationLearnMoreUrl() const override {

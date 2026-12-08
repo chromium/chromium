@@ -139,24 +139,17 @@ enum class WebActuationAction {
 
 struct GlicWebActuationOptionalSettings {
   struct Consider2Links {
-    struct AriaLabels {
-      int safely_id = 0;
-      int unexpected_results_id = 0;
-    };
-
     std::string safely_url;
     std::string unexpected_results_url;
-    std::optional<AriaLabels> aria_labels;
+    int safely_aria_label_id = 0;
+    int unexpected_results_aria_label_id = 0;
   };
 
-  // Whether `WebActuationStringId::kSublabel` expects placeholders ($1:
-  // `kSublabelLearnMoreAriaLabel`, $2: `IDS_SETTINGS_OPENS_IN_NEW_TAB`).
-  bool sublabel_has_aria_placeholders = false;
   // Optional country-variant resource ID for
   // `WebActuationStringId::kConsider2`.
   std::optional<int> consider_2_country_variant_id;
   // Present when `WebActuationStringId::kConsider2` expects link placeholders
-  // ($1/$2, and optionally $3/$4/$5 for accessible labels).
+  // ($1/$2 for URLs and $3/$4/$5 for accessible labels).
   std::optional<Consider2Links> consider_2_links;
 };
 

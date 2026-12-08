@@ -682,17 +682,15 @@ TEST(GlicProviderSpecImplTest, CanonicalizeGuestNavigationUrl) {
 
 TEST(GlicProviderSpecImplTest, WebActuationSettingsParamsConsumer) {
   base::test::ScopedFeatureList feature_list;
-  feature_list.InitWithFeaturesAndParameters(
-      {{features::kGlicSettingsA11yContextFix, {}},
-       {features::kGlicLearnMoreURLConfig,
-        {{"glic-actuation-on-web-toggle-learn-more-url",
-          "https://support.google.com/gemini?p=custom_agent"},
-         {"glic-actuation-on-web-toggle-things-to-consider-safely-url",
-          "https://example.com/safely"},
-         {"glic-actuation-on-web-toggle-things-to-consider-unexpected-results-"
-          "url",
-          "https://example.com/unexpected"}}}},
-      {});
+  feature_list.InitAndEnableFeatureWithParameters(
+      features::kGlicLearnMoreURLConfig,
+      {{"glic-actuation-on-web-toggle-learn-more-url",
+        "https://support.google.com/gemini?p=custom_agent"},
+       {"glic-actuation-on-web-toggle-things-to-consider-safely-url",
+        "https://example.com/safely"},
+       {"glic-actuation-on-web-toggle-things-to-consider-unexpected-results-"
+        "url",
+        "https://example.com/unexpected"}});
 
   auto spec = CreateGlicProviderSpec(GlicProvider::kGemini, {});
   EXPECT_EQ(
@@ -712,7 +710,6 @@ TEST(GlicProviderSpecImplTest, WebActuationSettingsParamsConsumer) {
             IDS_SETTINGS_GLIC_PERMISSIONS_WEB_ACTUATION_TOGGLE_CONSIDER_2_V2);
   GlicWebActuationOptionalSettings optional_settings =
       spec->GetWebActuationOptionalSettings();
-  EXPECT_TRUE(optional_settings.sublabel_has_aria_placeholders);
   EXPECT_EQ(
       optional_settings.consider_2_country_variant_id,
       IDS_SETTINGS_GLIC_PERMISSIONS_WEB_ACTUATION_TOGGLE_CONSIDER_2_V2_COUNTRY_VARIANT);
@@ -721,12 +718,11 @@ TEST(GlicProviderSpecImplTest, WebActuationSettingsParamsConsumer) {
             "https://example.com/safely");
   EXPECT_EQ(optional_settings.consider_2_links->unexpected_results_url,
             "https://example.com/unexpected");
-  ASSERT_TRUE(optional_settings.consider_2_links->aria_labels.has_value());
   EXPECT_EQ(
-      optional_settings.consider_2_links->aria_labels->safely_id,
+      optional_settings.consider_2_links->safely_aria_label_id,
       IDS_SETTINGS_GLIC_PERMISSIONS_WEB_ACTUATION_TOGGLE_CONSIDER_SAFELY_ARIA_LABEL);
   EXPECT_EQ(
-      optional_settings.consider_2_links->aria_labels->unexpected_results_id,
+      optional_settings.consider_2_links->unexpected_results_aria_label_id,
       IDS_SETTINGS_GLIC_PERMISSIONS_WEB_ACTUATION_TOGGLE_CONSIDER_UNEXPECTED_RESULTS_ARIA_LABEL);
   EXPECT_EQ(
       spec->GetWebActuationLearnMoreUrl(),
@@ -737,32 +733,6 @@ TEST(GlicProviderSpecImplTest, WebActuationSettingsParamsConsumer) {
             "Glic.Settings.WebActuation.Disabled");
   EXPECT_EQ(spec->GetWebActuationAction(WebActuationAction::kLearnMore),
             "Settings.AiPage.GlicShortcuts.WebActuationToggleLearnMoreClicked");
-
-  base::test::ScopedFeatureList no_a11y_fix;
-  no_a11y_fix.InitWithFeaturesAndParameters(
-      {{features::kGlicLearnMoreURLConfig,
-        {{"glic-actuation-on-web-toggle-things-to-consider-safely-url", ""}}}},
-      {features::kGlicSettingsA11yContextFix});
-  auto legacy_spec = CreateGlicProviderSpec(GlicProvider::kGemini, {});
-  EXPECT_EQ(
-      legacy_spec->GetWebActuationStringId(WebActuationStringId::kSublabel),
-      IDS_SETTINGS_GLIC_PERMISSIONS_CHROME_WEB_ACTUATION_TOGGLE_SUBLABEL);
-  EXPECT_EQ(
-      legacy_spec->GetWebActuationStringId(
-          WebActuationStringId::kSublabelLearnMoreAriaLabel),
-      IDS_SETTINGS_GLIC_PERMISSIONS_CHROME_WEB_ACTUATION_TOGGLE_LEARN_MORE_ARIA_LABEL);
-  EXPECT_EQ(
-      legacy_spec->GetWebActuationStringId(WebActuationStringId::kConsider2),
-      IDS_SETTINGS_GLIC_PERMISSIONS_WEB_ACTUATION_TOGGLE_CONSIDER_2);
-  GlicWebActuationOptionalSettings legacy_optional =
-      legacy_spec->GetWebActuationOptionalSettings();
-  EXPECT_FALSE(legacy_optional.sublabel_has_aria_placeholders);
-  EXPECT_EQ(
-      legacy_optional.consider_2_country_variant_id,
-      IDS_SETTINGS_GLIC_PERMISSIONS_WEB_ACTUATION_TOGGLE_CONSIDER_2_COUNTRY_VARIANT);
-  ASSERT_TRUE(legacy_optional.consider_2_links.has_value());
-  EXPECT_TRUE(legacy_optional.consider_2_links->safely_url.empty());
-  EXPECT_FALSE(legacy_optional.consider_2_links->aria_labels.has_value());
 }
 
 TEST(GlicProviderSpecImplTest, WebActuationSettingsParamsEnterprise) {
@@ -783,7 +753,6 @@ TEST(GlicProviderSpecImplTest, WebActuationSettingsParamsEnterprise) {
               IDS_SETTINGS_GEIC_WEB_ACTUATION_TOGGLE_CONSIDER_2);
     GlicWebActuationOptionalSettings optional_settings =
         spec->GetWebActuationOptionalSettings();
-    EXPECT_TRUE(optional_settings.sublabel_has_aria_placeholders);
     EXPECT_FALSE(optional_settings.consider_2_country_variant_id.has_value());
     EXPECT_FALSE(optional_settings.consider_2_links.has_value());
     EXPECT_EQ(spec->GetWebActuationLearnMoreUrl(),

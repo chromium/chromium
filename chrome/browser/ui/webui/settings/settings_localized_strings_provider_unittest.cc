@@ -330,9 +330,6 @@ TEST(SettingsLocalizedStringsProviderTest,
 }
 
 TEST(SettingsLocalizedStringsProviderTest, GlicWebActuationStringsForConsumer) {
-  base::test::ScopedFeatureList feature_list;
-  feature_list.InitAndEnableFeature(features::kGlicSettingsA11yContextFix);
-
   content::BrowserTaskEnvironment task_environment;
   glic::ScopedGlicProviderOverride provider_override(
       glic::GlicProvider::kGemini);
@@ -413,15 +410,14 @@ TEST(SettingsLocalizedStringsProviderTest, GlicWebActuationStringsForConsumer) {
 }
 
 TEST(SettingsLocalizedStringsProviderTest,
-     GlicWebActuationStringsForConsumerWithoutA11yFixAndEmptySafelyUrl) {
+     GlicWebActuationStringsForConsumerWithEmptySafelyUrl) {
   base::test::ScopedFeatureList feature_list;
-  feature_list.InitWithFeaturesAndParameters(
-      {{features::kGlicLearnMoreURLConfig,
-        {{"glic-actuation-on-web-toggle-things-to-consider-safely-url", ""},
-         {"glic-actuation-on-web-toggle-things-to-consider-unexpected-results-"
-          "url",
-          "https://example.com/unexpected"}}}},
-      {features::kGlicSettingsA11yContextFix});
+  feature_list.InitAndEnableFeatureWithParameters(
+      features::kGlicLearnMoreURLConfig,
+      {{"glic-actuation-on-web-toggle-things-to-consider-safely-url", ""},
+       {"glic-actuation-on-web-toggle-things-to-consider-unexpected-results-"
+        "url",
+        "https://example.com/unexpected"}});
 
   content::BrowserTaskEnvironment task_environment;
   glic::ScopedGlicProviderOverride provider_override(
@@ -433,15 +429,13 @@ TEST(SettingsLocalizedStringsProviderTest,
 
   const base::DictValue& strings = html_source->GetLocalizedStrings();
   EXPECT_THAT(
-      strings.FindStr("webActuationToggleSublabel"),
-      Optional(Eq(l10n_util::GetStringUTF8(
-          IDS_SETTINGS_GLIC_PERMISSIONS_CHROME_WEB_ACTUATION_TOGGLE_SUBLABEL))));
-  EXPECT_THAT(
       strings.FindStr("webActuationToggleConsider2"),
       Optional(AllOf(HasSubstr("href=\"\""),
                      HasSubstr("href=\"https://example.com/unexpected\""),
+                     HasSubstr("aria-label="), HasSubstr("aria-description="),
                      Not(HasSubstr("$1")), Not(HasSubstr("$2")),
-                     Not(HasSubstr("aria-label=")))));
+                     Not(HasSubstr("$3")), Not(HasSubstr("$4")),
+                     Not(HasSubstr("$5")))));
 }
 
 class ScopedPermanentCountryOverride {
@@ -474,11 +468,8 @@ class ScopedPermanentCountryOverride {
 
 TEST(SettingsLocalizedStringsProviderTest,
      GlicWebActuationStringsForConsumerCountryVariant) {
-  base::test::ScopedFeatureList feature_list;
-  feature_list.InitWithFeatures(
-      {features::kGlicSettingsA11yContextFix,
-       features::kGlicWebActuationDisclosureCountryVariant},
-      {});
+  base::test::ScopedFeatureList feature_list(
+      features::kGlicWebActuationDisclosureCountryVariant);
 
   content::BrowserTaskEnvironment task_environment;
   ScopedPermanentCountryOverride country_override("gb");

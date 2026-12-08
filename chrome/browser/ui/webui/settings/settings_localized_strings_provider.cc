@@ -984,21 +984,15 @@ void AddGlicWebActuationStrings(content::WebUIDataSource* html_source,
                                     spec.GetWebActuationStringId(entry.key));
   }
 
-  const int sublabel_id =
-      spec.GetWebActuationStringId(glic::WebActuationStringId::kSublabel);
-  if (optional_settings.sublabel_has_aria_placeholders) {
-    html_source->AddString(
-        "webActuationToggleSublabel",
-        l10n_util::GetStringFUTF16(
-            sublabel_id,
-            base::EscapeForHTML(
-                l10n_util::GetStringUTF16(spec.GetWebActuationStringId(
-                    glic::WebActuationStringId::kSublabelLearnMoreAriaLabel))),
-            base::EscapeForHTML(
-                l10n_util::GetStringUTF16(IDS_SETTINGS_OPENS_IN_NEW_TAB))));
-  } else {
-    html_source->AddLocalizedString("webActuationToggleSublabel", sublabel_id);
-  }
+  html_source->AddString(
+      "webActuationToggleSublabel",
+      l10n_util::GetStringFUTF16(
+          spec.GetWebActuationStringId(glic::WebActuationStringId::kSublabel),
+          base::EscapeForHTML(
+              l10n_util::GetStringUTF16(spec.GetWebActuationStringId(
+                  glic::WebActuationStringId::kSublabelLearnMoreAriaLabel))),
+          base::EscapeForHTML(
+              l10n_util::GetStringUTF16(IDS_SETTINGS_OPENS_IN_NEW_TAB))));
   const int consider_2_id =
       (optional_settings.consider_2_country_variant_id.has_value() &&
        glic::GlicEnabling::ShouldUseWebActuationDisclosureCountryVariant())
@@ -1007,29 +1001,19 @@ void AddGlicWebActuationStrings(content::WebUIDataSource* html_source,
                 glic::WebActuationStringId::kConsider2);
   if (optional_settings.consider_2_links.has_value()) {
     const auto& links = *optional_settings.consider_2_links;
-    if (links.aria_labels.has_value()) {
-      html_source->AddString(
-          "webActuationToggleConsider2",
-          l10n_util::GetStringFUTF16(
-              consider_2_id,
-              base::EscapeForHTML(base::UTF8ToUTF16(links.safely_url)),
-              base::EscapeForHTML(
-                  base::UTF8ToUTF16(links.unexpected_results_url)),
-              base::EscapeForHTML(
-                  l10n_util::GetStringUTF16(links.aria_labels->safely_id)),
-              base::EscapeForHTML(l10n_util::GetStringUTF16(
-                  links.aria_labels->unexpected_results_id)),
-              base::EscapeForHTML(
-                  l10n_util::GetStringUTF16(IDS_SETTINGS_OPENS_IN_NEW_TAB))));
-    } else {
-      html_source->AddString(
-          "webActuationToggleConsider2",
-          l10n_util::GetStringFUTF16(
-              consider_2_id,
-              base::EscapeForHTML(base::UTF8ToUTF16(links.safely_url)),
-              base::EscapeForHTML(
-                  base::UTF8ToUTF16(links.unexpected_results_url))));
-    }
+    html_source->AddString(
+        "webActuationToggleConsider2",
+        l10n_util::GetStringFUTF16(
+            consider_2_id,
+            base::EscapeForHTML(base::UTF8ToUTF16(links.safely_url)),
+            base::EscapeForHTML(
+                base::UTF8ToUTF16(links.unexpected_results_url)),
+            base::EscapeForHTML(
+                l10n_util::GetStringUTF16(links.safely_aria_label_id)),
+            base::EscapeForHTML(l10n_util::GetStringUTF16(
+                links.unexpected_results_aria_label_id)),
+            base::EscapeForHTML(
+                l10n_util::GetStringUTF16(IDS_SETTINGS_OPENS_IN_NEW_TAB))));
   } else {
     html_source->AddLocalizedString("webActuationToggleConsider2",
                                     consider_2_id);
