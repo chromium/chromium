@@ -6,6 +6,7 @@
 #define COMPONENTS_SYNC_SESSIONS_TEST_SYNCED_WINDOW_DELEGATES_GETTER_H_
 
 #include <memory>
+#include <optional>
 #include <string>
 #include <utility>
 #include <vector>
@@ -13,6 +14,7 @@
 #include "base/functional/callback.h"
 #include "base/memory/raw_ptr.h"
 #include "base/time/time.h"
+#include "base/uuid.h"
 #include "components/sync/protocol/session_specifics.pb.h"
 #include "components/sync/protocol/sync_enums.pb.h"
 #include "components/sync_sessions/local_session_event_router.h"
@@ -44,6 +46,7 @@ class TestSyncedTabDelegate : public SyncedTabDelegate {
   void set_blocked_navigations(
       const std::vector<std::unique_ptr<sessions::SerializedNavigationEntry>>&
           navs);
+  void set_saved_tab_guid(std::optional<base::Uuid> saved_tab_guid);
 
   // SyncedTabDelegate overrides.
   bool IsInitialBlankNavigation() const override;
@@ -58,6 +61,7 @@ class TestSyncedTabDelegate : public SyncedTabDelegate {
   bool IsBeingDestroyed() const override;
   base::Time GetLastActiveTime() override;
   std::string GetExtensionAppId() const override;
+  std::optional<base::Uuid> GetSavedTabGuid() const override;
   bool ProfileHasChildAccount() const override;
   void set_has_child_account(bool has_child_account);
   const std::vector<std::unique_ptr<const sessions::SerializedNavigationEntry>>*
@@ -77,6 +81,7 @@ class TestSyncedTabDelegate : public SyncedTabDelegate {
 
   int current_entry_index_ = -1;
   bool has_child_account_ = false;
+  std::optional<base::Uuid> saved_tab_guid_;
   std::vector<std::unique_ptr<const sessions::SerializedNavigationEntry>>
       blocked_navigations_;
   std::vector<std::unique_ptr<const sessions::SerializedNavigationEntry>>
@@ -109,6 +114,7 @@ class PlaceholderTabDelegate : public SyncedTabDelegate {
   bool IsBeingDestroyed() const override;
   base::Time GetLastActiveTime() override;
   std::string GetExtensionAppId() const override;
+  std::optional<base::Uuid> GetSavedTabGuid() const override;
   bool IsInitialBlankNavigation() const override;
   int GetCurrentEntryIndex() const override;
   int GetEntryCount() const override;

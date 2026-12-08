@@ -6,17 +6,21 @@
 
 #include <algorithm>
 #include <map>
+#include <optional>
 #include <utility>
 #include <vector>
 
+#include "base/feature_list.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback.h"
 #include "base/logging.h"
 #include "base/metrics/histogram_functions.h"
 #include "base/timer/elapsed_timer.h"
+#include "base/uuid.h"
 #include "components/sync/base/time.h"
 #include "components/sync/protocol/session_specifics.pb.h"
 #include "components/sync/protocol/sync_enums.pb.h"
+#include "components/sync_sessions/features.h"
 #include "components/sync_sessions/session_store.h"
 #include "components/sync_sessions/sync_sessions_client.h"
 #include "components/sync_sessions/synced_session_tracker.h"
@@ -413,8 +417,13 @@ sync_pb::SessionTab LocalSessionEventHandlerImpl::GetTabSpecificsFromDelegate(
           tab_delegate.GetWindowId());
   specifics.set_pinned(
       window_delegate ? window_delegate->IsTabPinned(&tab_delegate) : false);
-  // TODO(crbug.com/586582305): Populate `saved_tab_guid` from `tab_delegate`
-  // when `kWriteSavedTabGuidToSessionTab` is enabled.
+  if (base::FeatureList::IsEnabled(kWriteSavedTabGuidToSessionTab)) {
+    if (const std::optional<base::Uuid> saved_tab_guid =
+            tab_delegate.GetSavedTabGuid();
+        saved_tab_guid.has_value() && saved_tab_guid->is_valid()) {
+      specifics.set_saved_tab_guid(saved_tab_guid->AsLowercaseString());
+    }
+  }
   specifics.set_extension_app_id(tab_delegate.GetExtensionAppId());
   specifics.set_last_active_time_unix_epoch_millis(
       (tab_delegate.GetLastActiveTime() - base::Time::UnixEpoch())

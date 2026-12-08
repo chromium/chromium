@@ -5,18 +5,21 @@
 #include "components/sync_sessions/local_session_event_handler_impl.h"
 
 #include <map>
+#include <optional>
 #include <utility>
 #include <vector>
 
 #include "base/functional/callback_helpers.h"
 #include "base/strings/stringprintf.h"
 #include "base/test/scoped_feature_list.h"
+#include "base/uuid.h"
 #include "components/sessions/core/serialized_navigation_entry.h"
 #include "components/sessions/core/serialized_navigation_entry_test_helper.h"
 #include "components/sync/base/features.h"
 #include "components/sync/base/time.h"
 #include "components/sync/protocol/session_specifics.pb.h"
 #include "components/sync/protocol/sync_enums.pb.h"
+#include "components/sync_sessions/features.h"
 #include "components/sync_sessions/mock_sync_sessions_client.h"
 #include "components/sync_sessions/synced_session_tracker.h"
 #include "components/sync_sessions/test_matchers.h"
@@ -30,10 +33,12 @@ namespace {
 using sessions::SerializedNavigationEntry;
 using sessions::SerializedNavigationEntryTestHelper;
 using testing::_;
+using testing::AllOf;
 using testing::ByMove;
 using testing::IsEmpty;
 using testing::NiceMock;
 using testing::Pointee;
+using testing::Property;
 using testing::Return;
 using testing::StrictMock;
 
@@ -863,6 +868,225 @@ TEST_F(LocalSessionEventHandlerImplTest, LoadPlaceholderTabFromDisk) {
       .WillOnce(Return(ByMove(std::move(mock_batch))));
 
   InitHandler();
+}
+#endif  // BUILDFLAG(IS_ANDROID)
+
+std::unique_ptr<StrictMock<MockWriteBatch>> ExpectSingleTabBatchWithSavedGuid(
+    std::optional<base::Uuid> expected_saved_tab_guid) {
+  auto mock_batch = std::make_unique<StrictMock<MockWriteBatch>>();
+  EXPECT_CALL(
+      *mock_batch,
+      Put(Pointee(MatchesHeader(kSessionTag, {kWindowId1}, {kTabId1}))));
+  if (expected_saved_tab_guid.has_value()) {
+    EXPECT_CALL(
+        *mock_batch,
+        Put(Pointee(AllOf(
+            MatchesTab(kSessionTag, kWindowId1, kTabId1, /*tab_node_id=*/_,
+                       /*urls=*/{kFoo1}),
+            Property(
+                &sync_pb::SessionSpecifics::tab,
+                Property(&sync_pb::SessionTab::saved_tab_guid,
+                         expected_saved_tab_guid->AsLowercaseString()))))));
+  } else {
+    EXPECT_CALL(
+        *mock_batch,
+        Put(Pointee(AllOf(
+            MatchesTab(kSessionTag, kWindowId1, kTabId1, /*tab_node_id=*/_,
+                       /*urls=*/{kFoo1}),
+            Property(
+                &sync_pb::SessionSpecifics::tab,
+                Property(&sync_pb::SessionTab::has_saved_tab_guid, false))))));
+  }
+  EXPECT_CALL(*mock_batch, Commit());
+  return mock_batch;
+}
+
+// Verify that a valid saved tab GUID is written to the session tab specifics
+// and tracker when the write feature flag is enabled.
+TEST_F(LocalSessionEventHandlerImplTest, ShouldWriteSavedTabGuidWhenEnabled) {
+  base::test::ScopedFeatureList feature_list(kWriteSavedTabGuidToSessionTab);
+  const base::Uuid saved_tab_guid =
+      base::Uuid::ParseLowercase("00000000-0000-0000-0000-000000000001");
+
+  AddWindow(kWindowId1);
+  TestSyncedTabDelegate* tab = AddTab(kWindowId1, kFoo1, kTabId1);
+  tab->set_saved_tab_guid(saved_tab_guid);
+
+  EXPECT_CALL(mock_delegate_, CreateLocalSessionWriteBatch())
+      .WillOnce(
+          Return(ByMove(ExpectSingleTabBatchWithSavedGuid(saved_tab_guid))));
+
+  InitHandler();
+
+  const sessions::SessionTab* tracked_tab = session_tracker_.LookupSessionTab(
+      kSessionTag, SessionID::FromSerializedValue(kTabId1));
+  ASSERT_NE(nullptr, tracked_tab);
+  EXPECT_EQ(saved_tab_guid, tracked_tab->saved_tab_guid);
+}
+
+// Verify that GetSavedTabGuid() is not called and saved_tab_guid is omitted
+// when the write feature flag is disabled.
+TEST_F(LocalSessionEventHandlerImplTest,
+       ShouldNotWriteSavedTabGuidWhenDisabled) {
+  class MockSavedTabGuidDelegate : public TestSyncedTabDelegate {
+   public:
+    using TestSyncedTabDelegate::TestSyncedTabDelegate;
+    MOCK_METHOD(std::optional<base::Uuid>,
+                GetSavedTabGuid,
+                (),
+                (const, override));
+  };
+
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndDisableFeature(kWriteSavedTabGuidToSessionTab);
+
+  TestSyncedWindowDelegate* window = AddWindow(kWindowId1);
+  MockSavedTabGuidDelegate tab(SessionID::FromSerializedValue(kWindowId1),
+                               SessionID::FromSerializedValue(kTabId1),
+                               base::DoNothing());
+  tab.Navigate(kFoo1);
+  window->OverrideTabAt(0, &tab);
+  EXPECT_CALL(tab, GetSavedTabGuid()).Times(0);
+
+  EXPECT_CALL(mock_delegate_, CreateLocalSessionWriteBatch())
+      .WillOnce(
+          Return(ByMove(ExpectSingleTabBatchWithSavedGuid(std::nullopt))));
+
+  InitHandler();
+
+  const sessions::SessionTab* tracked_tab = session_tracker_.LookupSessionTab(
+      kSessionTag, SessionID::FromSerializedValue(kTabId1));
+  ASSERT_NE(nullptr, tracked_tab);
+  EXPECT_EQ(std::nullopt, tracked_tab->saved_tab_guid);
+}
+
+// Verify that absent and invalid saved tab GUIDs are omitted from session tab
+// specifics and clear any previously tracked value.
+TEST_F(LocalSessionEventHandlerImplTest,
+       ShouldOmitSavedTabGuidWhenAbsentOrInvalid) {
+  base::test::ScopedFeatureList feature_list(kWriteSavedTabGuidToSessionTab);
+  const base::Uuid saved_tab_guid =
+      base::Uuid::ParseLowercase("00000000-0000-0000-0000-000000000002");
+
+  AddWindow(kWindowId1);
+  TestSyncedTabDelegate* tab = AddTab(kWindowId1, kFoo1, kTabId1);
+
+  EXPECT_CALL(mock_delegate_, CreateLocalSessionWriteBatch())
+      .WillOnce(
+          Return(ByMove(ExpectSingleTabBatchWithSavedGuid(std::nullopt))));
+
+  InitHandler();
+
+  const sessions::SessionTab* tracked_tab = session_tracker_.LookupSessionTab(
+      kSessionTag, SessionID::FromSerializedValue(kTabId1));
+  ASSERT_NE(nullptr, tracked_tab);
+  EXPECT_EQ(std::nullopt, tracked_tab->saved_tab_guid);
+
+  EXPECT_CALL(mock_delegate_, CreateLocalSessionWriteBatch())
+      .WillOnce(
+          Return(ByMove(ExpectSingleTabBatchWithSavedGuid(saved_tab_guid))))
+      .WillOnce(
+          Return(ByMove(ExpectSingleTabBatchWithSavedGuid(std::nullopt))));
+
+  tab->set_saved_tab_guid(saved_tab_guid);
+  handler_->OnLocalTabModified(tab);
+  ASSERT_EQ(saved_tab_guid, tracked_tab->saved_tab_guid);
+
+  tab->set_saved_tab_guid(base::Uuid());
+  handler_->OnLocalTabModified(tab);
+  EXPECT_EQ(std::nullopt, tracked_tab->saved_tab_guid);
+}
+
+// Verify that changing a tab's saved tab GUID updates both the write batch and
+// session tracker without a navigation.
+TEST_F(LocalSessionEventHandlerImplTest,
+       ShouldUpdateSavedTabGuidWhenTabGuidChanges) {
+  base::test::ScopedFeatureList feature_list(kWriteSavedTabGuidToSessionTab);
+  const base::Uuid initial_guid =
+      base::Uuid::ParseLowercase("00000000-0000-0000-0000-000000000003");
+  const base::Uuid updated_guid =
+      base::Uuid::ParseLowercase("00000000-0000-0000-0000-000000000004");
+
+  AddWindow(kWindowId1);
+  TestSyncedTabDelegate* tab = AddTab(kWindowId1, kFoo1, kTabId1);
+  tab->set_saved_tab_guid(initial_guid);
+
+  InitHandler();
+
+  const sessions::SessionTab* tracked_tab = session_tracker_.LookupSessionTab(
+      kSessionTag, SessionID::FromSerializedValue(kTabId1));
+  ASSERT_NE(nullptr, tracked_tab);
+  ASSERT_EQ(initial_guid, tracked_tab->saved_tab_guid);
+
+  EXPECT_CALL(mock_delegate_, CreateLocalSessionWriteBatch())
+      .WillOnce(
+          Return(ByMove(ExpectSingleTabBatchWithSavedGuid(updated_guid))));
+
+  tab->set_saved_tab_guid(updated_guid);
+  handler_->OnLocalTabModified(tab);
+
+  EXPECT_EQ(updated_guid, tracked_tab->saved_tab_guid);
+}
+
+// Verify that ungrouping a tab clears saved_tab_guid from both the write batch
+// and session tracker without a navigation.
+TEST_F(LocalSessionEventHandlerImplTest,
+       ShouldClearSavedTabGuidWhenTabUngrouped) {
+  base::test::ScopedFeatureList feature_list(kWriteSavedTabGuidToSessionTab);
+  const base::Uuid saved_tab_guid =
+      base::Uuid::ParseLowercase("00000000-0000-0000-0000-000000000005");
+
+  AddWindow(kWindowId1);
+  TestSyncedTabDelegate* tab = AddTab(kWindowId1, kFoo1, kTabId1);
+  tab->set_saved_tab_guid(saved_tab_guid);
+
+  InitHandler();
+
+  const sessions::SessionTab* tracked_tab = session_tracker_.LookupSessionTab(
+      kSessionTag, SessionID::FromSerializedValue(kTabId1));
+  ASSERT_NE(nullptr, tracked_tab);
+  ASSERT_EQ(saved_tab_guid, tracked_tab->saved_tab_guid);
+
+  EXPECT_CALL(mock_delegate_, CreateLocalSessionWriteBatch())
+      .WillOnce(
+          Return(ByMove(ExpectSingleTabBatchWithSavedGuid(std::nullopt))));
+
+  tab->set_saved_tab_guid(std::nullopt);
+  handler_->OnLocalTabModified(tab);
+
+  EXPECT_EQ(std::nullopt, tracked_tab->saved_tab_guid);
+}
+
+#if BUILDFLAG(IS_ANDROID)
+// Verify that resyncing an Android placeholder tab writes saved_tab_guid from
+// the snapshot delegate without calling GetSavedTabGuid() on the placeholder.
+TEST_F(LocalSessionEventHandlerImplTest,
+       LoadPlaceholderTabFromDiskWritesSavedTabGuid) {
+  base::test::ScopedFeatureList feature_list(kWriteSavedTabGuidToSessionTab);
+  const base::Uuid saved_tab_guid =
+      base::Uuid::ParseLowercase("00000000-0000-0000-0000-000000000006");
+
+  TestSyncedWindowDelegate* window = AddWindow(kWindowId1);
+  PlaceholderTabDelegate placeholder_tab(
+      SessionID::FromSerializedValue(kTabId1));
+  auto snapshot = std::make_unique<TestSyncedTabDelegate>(
+      SessionID::FromSerializedValue(kWindowId1),
+      SessionID::FromSerializedValue(kTabId1), base::DoNothing());
+  snapshot->Navigate(kFoo1);
+  snapshot->set_saved_tab_guid(saved_tab_guid);
+  placeholder_tab.SetPlaceholderTabSyncedTabDelegate(std::move(snapshot));
+  window->OverrideTabAt(0, &placeholder_tab);
+
+  EXPECT_CALL(mock_delegate_, CreateLocalSessionWriteBatch())
+      .WillOnce(
+          Return(ByMove(ExpectSingleTabBatchWithSavedGuid(saved_tab_guid))));
+
+  InitHandler();
+
+  const sessions::SessionTab* tracked_tab = session_tracker_.LookupSessionTab(
+      kSessionTag, SessionID::FromSerializedValue(kTabId1));
+  ASSERT_NE(nullptr, tracked_tab);
+  EXPECT_EQ(saved_tab_guid, tracked_tab->saved_tab_guid);
 }
 #endif  // BUILDFLAG(IS_ANDROID)
 

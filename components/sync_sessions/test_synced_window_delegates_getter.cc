@@ -4,9 +4,12 @@
 
 #include "components/sync_sessions/test_synced_window_delegates_getter.h"
 
+#include <optional>
+#include <utility>
 #include <vector>
 
 #include "base/functional/bind.h"
+#include "base/uuid.h"
 #include "components/sessions/core/serialized_navigation_entry_test_helper.h"
 #include "components/sync_sessions/synced_session.h"
 #include "components/sync_sessions/tab_node_pool.h"
@@ -111,6 +114,15 @@ std::string TestSyncedTabDelegate::GetExtensionAppId() const {
   return std::string();
 }
 
+std::optional<base::Uuid> TestSyncedTabDelegate::GetSavedTabGuid() const {
+  return saved_tab_guid_;
+}
+
+void TestSyncedTabDelegate::set_saved_tab_guid(
+    std::optional<base::Uuid> saved_tab_guid) {
+  saved_tab_guid_ = std::move(saved_tab_guid);
+}
+
 bool TestSyncedTabDelegate::ProfileHasChildAccount() const {
   return has_child_account_;
 }
@@ -208,6 +220,10 @@ base::Time PlaceholderTabDelegate::GetLastActiveTime() {
 }
 
 std::string PlaceholderTabDelegate::GetExtensionAppId() const {
+  NOTREACHED();
+}
+
+std::optional<base::Uuid> PlaceholderTabDelegate::GetSavedTabGuid() const {
   NOTREACHED();
 }
 

@@ -4,9 +4,17 @@
 
 #include "components/sync_sessions/synced_tab_delegate.h"
 
+#include <optional>
+
+#include "base/uuid.h"
+
 namespace sync_sessions {
 
 SyncedTabDelegate::SyncedTabDelegate() = default;
 SyncedTabDelegate::~SyncedTabDelegate() = default;
+
+std::optional<base::Uuid> SyncedTabDelegate::GetSavedTabGuid() const {
+  return std::nullopt;
+}
 
 }  // namespace sync_sessions

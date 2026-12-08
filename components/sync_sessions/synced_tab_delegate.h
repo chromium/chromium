@@ -6,10 +6,12 @@
 #define COMPONENTS_SYNC_SESSIONS_SYNCED_TAB_DELEGATE_H__
 
 #include <memory>
+#include <optional>
 #include <string>
 #include <vector>
 
 #include "base/functional/callback_forward.h"
+#include "base/uuid.h"
 #include "components/sessions/core/serialized_navigation_entry.h"
 #include "components/sessions/core/session_id.h"
 #include "url/gurl.h"
@@ -39,6 +41,14 @@ class SyncedTabDelegate {
 
   // Method derived from extensions TabHelper.
   virtual std::string GetExtensionAppId() const = 0;
+
+  // Returns the `SavedTabGroupTab` entity's GUID
+  // (`sync_pb::SavedTabGroupSpecifics::guid`) when this tab belongs to a
+  // non-shared saved tab group, or `std::nullopt` otherwise. Any returned
+  // `base::Uuid` must satisfy `is_valid()`.
+  // TODO(crbug.com/586582305): Make this pure virtual once all platform
+  // overrides land.
+  virtual std::optional<base::Uuid> GetSavedTabGuid() const;
 
   // Methods from NavigationController.
   virtual bool IsInitialBlankNavigation() const = 0;
