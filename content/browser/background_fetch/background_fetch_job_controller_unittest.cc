@@ -6,16 +6,19 @@
 
 #include <map>
 #include <memory>
+#include <optional>
 #include <set>
 #include <string>
 #include <unordered_map>
 #include <utility>
 #include <vector>
 
+#include "base/files/file_path.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
 #include "base/memory/raw_ptr.h"
 #include "base/run_loop.h"
+#include "base/time/time.h"
 #include "base/uuid.h"
 #include "components/download/public/common/download_item.h"
 #include "content/browser/background_fetch/background_fetch_constants.h"
@@ -27,10 +30,12 @@
 #include "content/browser/service_worker/service_worker_context_wrapper.h"
 #include "content/browser/storage_partition_impl.h"
 #include "content/public/browser/background_fetch_delegate.h"
+#include "content/public/browser/background_fetch_response.h"
 #include "content/public/browser/browser_thread.h"
 #include "content/public/test/fake_download_item.h"
 #include "content/public/test/mock_download_manager.h"
 #include "content/public/test/test_utils.h"
+#include "net/http/http_response_headers.h"
 #include "services/network/public/mojom/fetch_api.mojom.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "third_party/blink/public/common/storage_key/storage_key.h"
@@ -468,6 +473,53 @@ TEST_F(BackgroundFetchJobControllerTest, AbortDownloadExceededCrossOrigin) {
 
   EXPECT_EQ(JobCompletionStatus::kAborted,
             GetCompletionStatus(registration_id));
+  EXPECT_EQ(finished_requests_[registration_id],
+            blink::mojom::BackgroundFetchFailureReason::FETCH_ERROR);
+}
+
+TEST_F(BackgroundFetchJobControllerTest,
+       DidCompleteRequestReevaluatesCorsAndHidesDownloadedSize) {
+  BackgroundFetchRegistrationId registration_id;
+  const GURL kCrossOriginUrl("https://example2.com/funny_cat.png");
+
+  auto requests = CreateRegistrationForRequests(
+      &registration_id, {{kCrossOriginUrl, "GET"}},
+      /*auto_complete_requests=*/false);
+
+  std::unique_ptr<BackgroundFetchJobController> controller =
+      CreateJobController(registration_id, requests.size());
+  controller->StartRequest(requests[0], base::DoNothing());
+
+  // Attempt 1 carries Access-Control-Allow-Origin: *, so DidStartRequest()
+  // initially marks the request as readable.
+  auto initial_headers = base::MakeRefCounted<net::HttpResponseHeaders>(
+      "HTTP/1.1 405 Method Not Allowed");
+  initial_headers->SetHeader("Access-Control-Allow-Origin", "*");
+  controller->DidStartRequest(
+      requests[0]->download_guid(),
+      std::make_unique<BackgroundFetchResponse>(
+          std::vector<GURL>{kCrossOriginUrl}, initial_headers));
+  EXPECT_TRUE(requests[0]->can_populate_body());
+
+  // Final retry response lacks CORS headers; DidCompleteRequest() must
+  // re-evaluate CORS, hide the downloaded byte count, and mark a failed CORS
+  // request so DOWNLOAD_TOTAL_EXCEEDED is masked.
+  auto final_headers =
+      base::MakeRefCounted<net::HttpResponseHeaders>("HTTP/1.1 200 OK");
+  auto final_response = std::make_unique<BackgroundFetchResponse>(
+      std::vector<GURL>{kCrossOriginUrl}, final_headers);
+  controller->DidCompleteRequest(
+      requests[0]->download_guid(),
+      std::make_unique<BackgroundFetchResult>(
+          std::move(final_response), base::Time::Now(), base::FilePath(),
+          /*blob_handle=*/std::nullopt, /*file_size=*/1234));
+
+  EXPECT_FALSE(requests[0]->can_populate_body());
+  EXPECT_EQ(0u, controller->NewRegistrationData()->downloaded);
+
+  controller->AbortFromDelegate(
+      blink::mojom::BackgroundFetchFailureReason::DOWNLOAD_TOTAL_EXCEEDED);
+  base::RunLoop().RunUntilIdle();
   EXPECT_EQ(finished_requests_[registration_id],
             blink::mojom::BackgroundFetchFailureReason::FETCH_ERROR);
 }

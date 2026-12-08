@@ -14,6 +14,7 @@
 #include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
 #include "base/logging.h"
+#include "base/strings/string_util.h"
 #include "base/strings/stringprintf.h"
 #include "base/task/single_thread_task_runner.h"
 #include "base/time/time.h"
@@ -95,6 +96,13 @@ bool CanActivateMoreDownloads(Configuration* config,
     return false;
   }
   return true;
+}
+
+// Only GET requests without upload data can safely be resumed or retried by
+// DownloadItemImpl::Resume(), which always issues a GET request.
+bool CanResumeOrRetryEntry(const Entry& entry) {
+  return !entry.has_upload_data &&
+         base::EqualsCaseInsensitiveASCII(entry.request_params.method, "GET");
 }
 
 Model::EntryList GetRunnableEntries(const Model::EntryList& list) {
@@ -501,7 +509,7 @@ void ControllerImpl::OnDownloadFailed(const DriverEntry& download,
   }
 
   if (!download.done && failure_type == FailureType::RECOVERABLE &&
-      !entry->has_upload_data) {
+      CanResumeOrRetryEntry(*entry)) {
     // Because the network offline signal comes later than actual download
     // failure, retry the download after a delay to avoid the retry to fail
     // immediately again.
@@ -889,8 +897,8 @@ void ControllerImpl::ResolveInitialRequestStates() {
           case DriverEntry::State::INTERRUPTED:
             // The DriverEntry isn't done, so we need to set the Entry to the
             // 'active' state.
-            new_state =
-                entry->has_upload_data ? Entry::State::COMPLETE : active;
+            new_state = !CanResumeOrRetryEntry(*entry) ? Entry::State::COMPLETE
+                                                       : active;
             break;
           case DriverEntry::State::COMPLETE:  // Intentional fallthrough.
           // TODO(dtrainor, xingliu) Revisit this CANCELLED state to make sure
@@ -932,14 +940,13 @@ void ControllerImpl::ResolveInitialRequestStates() {
           // We are changing states to COMPLETE.  Handle this like a normal
           // completed download.
 
-          // Treat CANCELLED and INTERRUPTED as failures.  We have to assume the
-          // DriverEntry might not have persisted in time.
+          // Treat any non-COMPLETE driver state as a failure.  We have to
+          // assume the DriverEntry might not have persisted in time.
           CompletionType completion_type =
-              (!driver_entry.has_value() ||
-               driver_entry->state == DriverEntry::State::CANCELLED ||
-               driver_entry->state == DriverEntry::State::INTERRUPTED)
-                  ? CompletionType::UNKNOWN
-                  : CompletionType::SUCCEED;
+              (driver_entry.has_value() &&
+               driver_entry->state == DriverEntry::State::COMPLETE)
+                  ? CompletionType::SUCCEED
+                  : CompletionType::UNKNOWN;
           // TODO(shaktisahu) : May be set a completion type for upload.
           HandleCompleteDownload(completion_type, entry->guid);
         } else {
@@ -1038,19 +1045,23 @@ void ControllerImpl::UpdateDriverState(Entry* entry) {
     }
 
     download::Client* client = clients_->GetClient(entry->client);
+    const bool can_resume_or_retry = CanResumeOrRetryEntry(*entry);
     bool requires_custom_params =
-        (entry->has_upload_data ||
-         (client && client->RequiresCustomRequestParameters())) &&
+        (client && client->RequiresCustomRequestParameters()) &&
         !guids_with_custom_request_params_.contains(entry->guid);
 
-    if (driver_entry.has_value() && !requires_custom_params) {
+    if (active && !driver_entry->paused) {
+      // Download is already running and unblocked; avoid disrupting or
+      // replaying in-flight non-GET/upload requests.
+    } else if (driver_entry.has_value() && can_resume_or_retry &&
+               !requires_custom_params) {
       driver_->ResumeWithFactory(entry->guid,
                                  entry->request_params.url_loader_factory,
                                  entry->request_params.initiator,
                                  entry->request_params.isolation_info);
     } else {
-      if (driver_entry.has_value() && entry->has_upload_data) {
-        // HTTP POST requests cannot be resumed, they must be restarted.
+      if (driver_entry.has_value() && !can_resume_or_retry) {
+        // Non-GET or upload requests cannot be resumed, they must be restarted.
         driver_->Remove(entry->guid, /*remove_file=*/false);
       }
       stats::LogEntryEvent(stats::DownloadEvent::START);
@@ -1121,6 +1132,14 @@ void ControllerImpl::OnDownloadReadyToStart(const std::string& guid,
 
   auto driver_entry = driver_->Find(guid);
   if (driver_entry.has_value()) {
+    if (!CanResumeOrRetryEntry(*entry)) {
+      if (driver_entry->state == DriverEntry::State::IN_PROGRESS &&
+          !driver_entry->paused) {
+        return;
+      }
+      HandleCompleteDownload(CompletionType::FAIL, guid);
+      return;
+    }
     DVLOG(1) << "Download already exists. Resuming.";
     driver_->ResumeWithFactory(
         entry->guid, entry->request_params.url_loader_factory,
@@ -1232,6 +1251,15 @@ void ControllerImpl::HandleCompleteDownload(CompletionType type,
            << static_cast<int>(entry->client)
            << ", completion type: " << static_cast<int>(type)
            << ", file size:" << file_size;
+
+  if (driver_entry.has_value()) {
+    if (!driver_entry->url_chain.empty()) {
+      entry->url_chain = driver_entry->url_chain;
+    }
+    if (driver_entry->response_headers) {
+      entry->response_headers = driver_entry->response_headers;
+    }
+  }
 
   if (type == CompletionType::SUCCEED) {
     DCHECK(driver_entry.has_value());

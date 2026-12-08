@@ -41,10 +41,12 @@
 #include "components/download/public/background_service/test/empty_client.h"
 #include "components/download/public/background_service/test/empty_logger.h"
 #include "components/download/public/background_service/test/mock_client.h"
+#include "net/http/http_response_headers.h"
 #include "net/traffic_annotation/network_traffic_annotation_test_helper.h"
 #include "services/network/public/cpp/resource_request_body.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "url/gurl.h"
 
 using testing::_;
 using testing::NiceMock;
@@ -2272,6 +2274,193 @@ TEST_F(DownloadServiceControllerImplTest,
   EXPECT_FALSE(driver_->Find(ui_priority_entry.guid)->paused);
   ASSERT_TRUE(driver_->Find(non_resumable_entry.guid).has_value());
   EXPECT_FALSE(driver_->Find(non_resumable_entry.guid)->paused);
+}
+
+TEST_F(DownloadServiceControllerImplTest,
+       BodylessPostFailsImmediatelyWithoutRetry) {
+  Entry entry = test::BuildBasicEntry(Entry::State::ACTIVE);
+  entry.request_params.method = "POST";
+  entry.has_upload_data = false;
+
+  device_status_listener_->SetDeviceStatus(
+      DeviceStatus(BatteryStatus::CHARGING, NetworkStatus::UNMETERED));
+
+  EXPECT_CALL(*client_, OnServiceInitialized(false, _)).Times(1);
+  InitializeController();
+  store_->TriggerInit(
+      true, std::make_unique<std::vector<Entry>>(std::vector<Entry>{entry}));
+  file_monitor_->TriggerInit(true);
+  store_->AutomaticallyTriggerAllFutureCallbacks(true);
+  driver_->MakeReady();
+  task_runner_->RunUntilIdle();
+
+  std::optional<DriverEntry> dentry = driver_->Find(entry.guid);
+  ASSERT_TRUE(dentry.has_value());
+  EXPECT_EQ(DriverEntry::State::IN_PROGRESS, dentry->state);
+  dentry->done = false;
+
+  // Recoverable failures on non-GET requests without upload bodies must fail
+  // immediately rather than retrying as GET via DownloadItemImpl::Resume().
+  EXPECT_CALL(*client_,
+              OnDownloadFailed(entry.guid, _, Client::FailureReason::NETWORK))
+      .Times(1);
+  driver_->NotifyDownloadFailed(*dentry, FailureType::RECOVERABLE);
+  task_runner_->RunUntilIdle();
+  EXPECT_EQ(nullptr, model_->Get(entry.guid));
+}
+
+TEST_F(DownloadServiceControllerImplTest,
+       CompletionRefreshesUrlChainAndResponseHeadersFromDriver) {
+  Entry entry = test::BuildBasicEntry(Entry::State::ACTIVE);
+  entry.url_chain = {GURL("https://example.com/initial")};
+  auto initial_headers = base::MakeRefCounted<net::HttpResponseHeaders>(
+      "HTTP/1.1 405 Method Not Allowed");
+  initial_headers->SetHeader("Access-Control-Allow-Origin", "*");
+  entry.response_headers = initial_headers;
+
+  DriverEntry dentry = BuildDriverEntry(entry, DriverEntry::State::IN_PROGRESS);
+  EXPECT_CALL(*client_, OnServiceInitialized(false, _)).Times(1);
+  InitializeController();
+  driver_->AddTestData({dentry});
+  store_->TriggerInit(
+      true, std::make_unique<std::vector<Entry>>(std::vector<Entry>{entry}));
+  file_monitor_->TriggerInit(true);
+  store_->AutomaticallyTriggerAllFutureCallbacks(true);
+  driver_->MakeReady();
+  task_runner_->RunUntilIdle();
+
+  auto final_headers =
+      base::MakeRefCounted<net::HttpResponseHeaders>("HTTP/1.1 200 OK");
+  dentry.state = DriverEntry::State::COMPLETE;
+  dentry.done = true;
+  dentry.url_chain = {GURL("https://example.com/final")};
+  dentry.response_headers = final_headers;
+
+  CompletionInfo captured_info;
+  EXPECT_CALL(*client_, OnDownloadSucceeded(entry.guid, _))
+      .WillOnce(SaveArg<1>(&captured_info));
+  driver_->NotifyDownloadSucceeded(dentry);
+  task_runner_->RunUntilIdle();
+
+  ASSERT_EQ(1u, captured_info.url_chain.size());
+  EXPECT_EQ(GURL("https://example.com/final"), captured_info.url_chain[0]);
+  ASSERT_NE(nullptr, captured_info.response_headers);
+  EXPECT_EQ(200, captured_info.response_headers->response_code());
+  EXPECT_FALSE(
+      captured_info.response_headers->HasHeader("Access-Control-Allow-Origin"));
+}
+
+TEST_F(DownloadServiceControllerImplTest,
+       ActiveBodylessPostIsNotCancelledOrReplayedOnUpdateDriverStates) {
+  base::HistogramTester histogram_tester;
+  Entry entry = test::BuildBasicEntry(Entry::State::ACTIVE);
+  entry.request_params.method = "POST";
+  entry.has_upload_data = false;
+
+  device_status_listener_->SetDeviceStatus(
+      DeviceStatus(BatteryStatus::CHARGING, NetworkStatus::UNMETERED));
+
+  EXPECT_CALL(*client_, OnServiceInitialized(false, _)).Times(1);
+  EXPECT_CALL(*client_, OnDownloadFailed(_, _, _)).Times(0);
+  InitializeController();
+  store_->TriggerInit(
+      true, std::make_unique<std::vector<Entry>>(std::vector<Entry>{entry}));
+  file_monitor_->TriggerInit(true);
+  store_->AutomaticallyTriggerAllFutureCallbacks(true);
+  driver_->MakeReady();
+  task_runner_->RunUntilIdle();
+
+  std::optional<DriverEntry> dentry = driver_->Find(entry.guid);
+  ASSERT_TRUE(dentry.has_value());
+  EXPECT_EQ(DriverEntry::State::IN_PROGRESS, dentry->state);
+  EXPECT_FALSE(dentry->paused);
+  histogram_tester.ExpectBucketCount("Download.Service.Entry.Event",
+                                     stats::DownloadEvent::START, 1);
+
+  // Trigger UpdateDriverStates() while the bodyless POST is actively running.
+  // It must not be cancelled or restarted.
+  device_status_listener_->NotifyObserver(
+      DeviceStatus(BatteryStatus::CHARGING, NetworkStatus::UNMETERED));
+  task_runner_->RunUntilIdle();
+
+  dentry = driver_->Find(entry.guid);
+  ASSERT_TRUE(dentry.has_value());
+  EXPECT_EQ(DriverEntry::State::IN_PROGRESS, dentry->state);
+  EXPECT_FALSE(dentry->paused);
+  histogram_tester.ExpectBucketCount("Download.Service.Entry.Event",
+                                     stats::DownloadEvent::START, 1);
+}
+
+TEST_F(DownloadServiceControllerImplTest,
+       ResolveInitialRequestStatesRemovesInProgressBodylessPostDriverEntry) {
+  Entry entry = test::BuildBasicEntry(Entry::State::ACTIVE);
+  entry.request_params.method = "POST";
+  entry.has_upload_data = false;
+
+  DriverEntry dentry = BuildDriverEntry(entry, DriverEntry::State::IN_PROGRESS);
+  EXPECT_CALL(*client_, OnServiceInitialized(false, _)).Times(1);
+  EXPECT_CALL(*client_, OnDownloadSucceeded(_, _)).Times(0);
+
+  device_status_listener_->SetDeviceStatus(
+      DeviceStatus(BatteryStatus::CHARGING, NetworkStatus::UNMETERED));
+  InitializeController();
+  driver_->AddTestData({dentry});
+  driver_->MakeReady();
+  store_->AutomaticallyTriggerAllFutureCallbacks(true);
+  store_->TriggerInit(
+      true, std::make_unique<std::vector<Entry>>(std::vector<Entry>{entry}));
+  file_monitor_->TriggerInit(true);
+  task_runner_->RunUntilIdle();
+
+  // Like upload entries in StartupRecoveryForUploadEntries, an in-progress
+  // bodyless POST transitions to COMPLETE and removes its driver entry so
+  // startup never resumes it as GET.
+  ASSERT_NE(nullptr, model_->Get(entry.guid));
+  EXPECT_EQ(Entry::State::COMPLETE, model_->Get(entry.guid)->state);
+  EXPECT_FALSE(driver_->Find(entry.guid).has_value());
+}
+
+TEST_F(DownloadServiceControllerImplTest,
+       FailureRefreshesUrlChainAndResponseHeadersFromDriver) {
+  Entry entry = test::BuildBasicEntry(Entry::State::ACTIVE);
+  entry.url_chain = {GURL("https://example.com/initial")};
+  auto initial_headers = base::MakeRefCounted<net::HttpResponseHeaders>(
+      "HTTP/1.1 405 Method Not Allowed");
+  initial_headers->SetHeader("Access-Control-Allow-Origin", "*");
+  entry.response_headers = initial_headers;
+
+  DriverEntry dentry = BuildDriverEntry(entry, DriverEntry::State::IN_PROGRESS);
+  EXPECT_CALL(*client_, OnServiceInitialized(false, _)).Times(1);
+  InitializeController();
+  driver_->AddTestData({dentry});
+  store_->TriggerInit(
+      true, std::make_unique<std::vector<Entry>>(std::vector<Entry>{entry}));
+  file_monitor_->TriggerInit(true);
+  store_->AutomaticallyTriggerAllFutureCallbacks(true);
+  driver_->MakeReady();
+  task_runner_->RunUntilIdle();
+
+  auto final_headers =
+      base::MakeRefCounted<net::HttpResponseHeaders>("HTTP/1.1 500 Error");
+  dentry.state = DriverEntry::State::INTERRUPTED;
+  dentry.done = true;
+  dentry.url_chain = {GURL("https://example.com/final_error")};
+  dentry.response_headers = final_headers;
+
+  CompletionInfo captured_info;
+  EXPECT_CALL(*client_,
+              OnDownloadFailed(entry.guid, _, Client::FailureReason::NETWORK))
+      .WillOnce(SaveArg<1>(&captured_info));
+  driver_->NotifyDownloadFailed(dentry, FailureType::NOT_RECOVERABLE);
+  task_runner_->RunUntilIdle();
+
+  ASSERT_EQ(1u, captured_info.url_chain.size());
+  EXPECT_EQ(GURL("https://example.com/final_error"),
+            captured_info.url_chain[0]);
+  ASSERT_NE(nullptr, captured_info.response_headers);
+  EXPECT_EQ(500, captured_info.response_headers->response_code());
+  EXPECT_FALSE(
+      captured_info.response_headers->HasHeader("Access-Control-Allow-Origin"));
 }
 
 }  // namespace download

@@ -2931,5 +2931,29 @@ TEST_F(DownloadItemTest,
   EXPECT_TRUE(isolation_info.IsEqualForTesting(*captured_isolation_info));
 }
 
+TEST_F(DownloadItemTest, NonGetDownloadDoesNotAutoResumeAsGet) {
+  create_info()->method = "POST";
+  DownloadItemImpl* item = CreateDownloadItem();
+  MockDownloadFile* download_file =
+      DoIntermediateRename(item, DOWNLOAD_DANGER_TYPE_NOT_DANGEROUS);
+  ASSERT_EQ(DownloadItem::IN_PROGRESS, item->GetState());
+
+  EXPECT_CALL(*mock_delegate(), MockResumeInterruptedDownload(_)).Times(0);
+  EXPECT_CALL(*download_file, Cancel()).Times(AnyNumber());
+  EXPECT_CALL(*download_file, Detach()).Times(AnyNumber());
+  EXPECT_CALL(*download_file, FullPath())
+      .WillRepeatedly(ReturnRefOfCopy(base::FilePath()));
+
+  item->DestinationObserverAsWeakPtr()->DestinationError(
+      DOWNLOAD_INTERRUPT_REASON_SERVER_CONTENT_LENGTH_MISMATCH, 100,
+      std::nullopt);
+  EXPECT_EQ(DownloadItem::INTERRUPTED, item->GetState());
+  EXPECT_FALSE(item->CanResume());
+
+  // Manual Resume() must also refuse to downgrade a non-GET download to GET.
+  item->Resume(/*user_resume=*/true);
+  EXPECT_EQ(DownloadItem::INTERRUPTED, item->GetState());
+}
+
 }  // namespace
 }  // namespace download

@@ -1731,3 +1731,41 @@ IN_PROC_BROWSER_TEST_F(
                                   "{mode: 'cors', credentials: 'include'}"));
   EXPECT_TRUE(credentialed_endpoint_saw_cookie_.load());
 }
+
+IN_PROC_BROWSER_TEST_F(BackgroundFetchCorsBrowserTest,
+                       BodylessPostDoesNotRetryAsGet) {
+  SetPermission(ContentSettingsType::AUTOMATIC_DOWNLOADS,
+                CONTENT_SETTING_ALLOW);
+
+  std::atomic<int> post_count{0};
+  std::atomic<int> get_count{0};
+  net::EmbeddedTestServer method_server(net::EmbeddedTestServer::TYPE_HTTPS);
+  method_server.RegisterRequestHandler(base::BindLambdaForTesting(
+      [&post_count, &get_count](const net::test_server::HttpRequest& request)
+          -> std::unique_ptr<net::test_server::HttpResponse> {
+        if (request.relative_url != "/post_405") {
+          return nullptr;
+        }
+        auto response = std::make_unique<net::test_server::BasicHttpResponse>();
+        if (request.method == net::test_server::METHOD_POST) {
+          post_count.fetch_add(1);
+          response->set_code(net::HTTP_METHOD_NOT_ALLOWED);
+          response->AddCustomHeader("Access-Control-Allow-Origin", "*");
+          return response;
+        }
+        get_count.fetch_add(1);
+        response->set_code(net::HTTP_OK);
+        response->set_content("sensitive cross-origin GET body");
+        return response;
+      }));
+  ASSERT_TRUE(method_server.Start());
+
+  GURL url = method_server.GetURL("/post_405");
+  std::string script =
+      "StartFetchFromWindowWithOptions('" + url.spec() + "', {method: 'POST'})";
+  offline_content_provider_observer_->ResumeOnNextUpdate();
+  ASSERT_NO_FATAL_FAILURE(
+      RunScriptAndCheckResultingMessage(script, "backgroundfetchfail"));
+  EXPECT_EQ(1, post_count.load());
+  EXPECT_EQ(0, get_count.load());
+}
