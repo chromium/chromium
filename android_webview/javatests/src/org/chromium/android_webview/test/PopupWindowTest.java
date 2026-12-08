@@ -698,6 +698,58 @@ public class PopupWindowTest extends AwParameterizedTest {
         crossOriginWebServer.shutdown();
     }
 
+    @Test
+    @SmallTest
+    @Feature({"AndroidWebView"})
+    public void testPendingPopupBlocksWebSocketBeforeAttach() throws Throwable {
+        String wsHttpUrl = mWebServer.setResponseForWebSocket("/ws", null);
+        String wsUrl = wsHttpUrl.replaceFirst("^http://", "ws://");
+        String openerHtml =
+                CommonResources.makeHtmlPageFrom(
+                        "",
+                        "<script>"
+                                + "window.wsErrored = false;"
+                                + "window.tryPendingPopup = function() {"
+                                + "  window.w = window.open('');"
+                                + "  var ws = new window.w.WebSocket('"
+                                + wsUrl
+                                + "');"
+                                + "  ws.onerror = function() { window.wsErrored = true; };"
+                                + "};"
+                                + "</script>");
+        String openerUrl = mWebServer.setResponse("/ws_opener.html", openerHtml, null);
+
+        ThreadUtils.runOnUiThreadBlocking(
+                () -> {
+                    mParentContents.getSettings().setJavaScriptEnabled(true);
+                    mParentContents.getSettings().setSupportMultipleWindows(true);
+                    mParentContents.getSettings().setJavaScriptCanOpenWindowsAutomatically(true);
+                    mParentContents.getSettings().setBlockNetworkLoads(false);
+                });
+        mParentContentsClient.getOnCreateWindowHelper().setReturnValue(true);
+        mActivityTestRule.loadUrlSync(
+                mParentContents, mParentContentsClient.getOnPageFinishedHelper(), openerUrl);
+
+        TestAwContentsClient.OnCreateWindowHelper helper =
+                mParentContentsClient.getOnCreateWindowHelper();
+        int callCount = helper.getCallCount();
+        mActivityTestRule.executeJavaScriptAndWaitForResult(
+                mParentContents, mParentContentsClient, "tryPendingPopup()");
+        helper.waitForCallback(
+                callCount, 1, AwActivityTestRule.WAIT_TIMEOUT_MS, TimeUnit.MILLISECONDS);
+
+        AwActivityTestRule.pollInstrumentationThread(
+                () ->
+                        "true"
+                                .equals(
+                                        mActivityTestRule.executeJavaScriptAndWaitForResult(
+                                                mParentContents,
+                                                mParentContentsClient,
+                                                "window.wsErrored")));
+
+        Assert.assertEquals(0, mWebServer.getRequestCount("/ws"));
+    }
+
     // Copied from imeTest.java.
     private void assertWaitForSelectActionBarStatus(
             boolean show, final SelectionPopupController controller) {

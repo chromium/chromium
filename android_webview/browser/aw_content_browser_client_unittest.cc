@@ -8,11 +8,13 @@
 #include <vector>
 
 #include "android_webview/browser/aw_feature_list_creator.h"
+#include "android_webview/browser/aw_settings.h"
 #include "android_webview/common/aw_features.h"
 #include "base/android/yield_to_looper_checker.h"
 #include "base/functional/callback_helpers.h"
 #include "base/location.h"
 #include "base/memory/scoped_refptr.h"
+#include "base/run_loop.h"
 #include "base/task/sequenced_task_runner.h"
 #include "base/task/thread_pool.h"
 #include "base/test/bind.h"
@@ -20,12 +22,24 @@
 #include "base/test/mock_callback.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/unguessable_token.h"
+#include "content/public/browser/network_service_instance.h"
+#include "content/public/browser/storage_partition.h"
+#include "content/public/browser/web_contents.h"
+#include "content/public/browser/web_contents_delegate.h"
+#include "content/public/common/referrer.h"
+#include "content/public/common/window_container_type.mojom-shared.h"
 #include "content/public/test/browser_task_environment.h"
+#include "content/public/test/test_browser_context.h"
+#include "content/public/test/test_content_client_initializer.h"
+#include "content/public/test/test_renderer_host.h"
+#include "content/public/test/web_contents_tester.h"
 #include "net/base/features.h"
 #include "net/dns/public/insecure_dns_mode.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/blink/public/common/storage_key/storage_key.h"
+#include "third_party/blink/public/mojom/window_features/window_features.mojom.h"
+#include "ui/base/mojom/window_open_disposition.mojom-shared.h"
 #include "url/gurl.h"
 #include "url/origin.h"
 
@@ -238,6 +252,114 @@ TEST_F(AwContentBrowserClientTest,
 
 TEST_F(AwContentBrowserClientTest, IsClipboardPasteAllowedNullHost) {
   EXPECT_FALSE(client_.IsClipboardPasteAllowed(nullptr));
+}
+
+class AwContentBrowserClientUnattachedWebContentsTest : public testing::Test {
+ protected:
+  static void FlushNetworkTaskRunner() {
+    if (content::GetNetworkTaskRunner()) {
+      base::RunLoop run_loop;
+      content::GetNetworkTaskRunner()->PostTaskAndReply(
+          FROM_HERE, base::DoNothing(), run_loop.QuitClosure());
+      run_loop.Run();
+    }
+  }
+
+  void TearDown() override {
+    if (browser_context_) {
+      // Drain deferred WebContents / ThreadPool tasks (e.g.
+      // CalculateAndSetSharedDictionaryCacheMaxSize) before flushing.
+      task_environment_.RunUntilIdle();
+      // WebContentsTester::CreateTestWebContents() eagerly initializes a
+      // NetworkContext on the persistent dedicated NetworkService thread.
+      // Wait for CreateNetworkContext() to bind NetworkContext's receiver
+      // before closing the client pipe.
+      browser_context_->ForEachLoadedStoragePartition(
+          [](content::StoragePartition* partition) {
+            if (partition->IsNetworkContextInitialized()) {
+              partition->FlushNetworkInterfaceForTesting();
+            }
+          });
+      browser_context_.reset();
+      // First barrier covers any in-flight Connector::ArmOrNotify() running
+      // concurrently with pipe closure; second barrier guarantees the queued
+      // OnConnectionError() -> ~NetworkContext() runs (and posts UI cleanup
+      // such as ~AsyncMemoryConsumerRegistration and SimpleWatcher::Notify)
+      // before RunUntilIdle().
+      FlushNetworkTaskRunner();
+      FlushNetworkTaskRunner();
+      task_environment_.RunUntilIdle();
+    }
+    content_client_initializer_.reset();
+  }
+
+  std::unique_ptr<content::WebContents> CreateTestWebContents() {
+    if (!content_client_initializer_) {
+      content_client_initializer_ =
+          std::make_unique<content::TestContentClientInitializer>();
+    }
+    if (!browser_context_) {
+      browser_context_ = std::make_unique<content::TestBrowserContext>();
+      // Keep storage partitions in memory so `NetworkContext` uses
+      // `SharedDictionaryManagerInMemory` instead of posting `BLOCK_SHUTDOWN`
+      // SQLite cleanup tasks from the persistent `NetworkService` thread.
+      browser_context_->set_is_off_the_record(true);
+    }
+    return content::WebContentsTester::CreateTestWebContents(
+        browser_context_.get(), nullptr);
+  }
+
+  base::test::ScopedFeatureList feature_list_;
+  content::BrowserTaskEnvironment task_environment_;
+  content::RenderViewHostTestEnabler rvh_test_enabler_;
+  std::unique_ptr<content::TestContentClientInitializer>
+      content_client_initializer_;
+  std::unique_ptr<content::TestBrowserContext> browser_context_;
+  AwFeatureListCreator feature_list_creator_;
+  AwContentBrowserClient client_{&feature_list_creator_};
+};
+
+TEST_F(AwContentBrowserClientUnattachedWebContentsTest,
+       WillInterceptWebSocketBlocksWithoutAwSettings) {
+  std::unique_ptr<content::WebContents> web_contents = CreateTestWebContents();
+  ASSERT_EQ(nullptr, AwSettings::FromWebContents(web_contents.get()));
+  EXPECT_TRUE(client_.WillInterceptWebSocket(
+      web_contents->GetPrimaryMainFrame(), browser_context_.get()));
+}
+
+TEST_F(AwContentBrowserClientUnattachedWebContentsTest,
+       WillInterceptWebSocketRespectsKillSwitchWithoutAwSettings) {
+  feature_list_.InitAndDisableFeature(
+      features::kWebViewBlockNetworkLoadsForWebSockets);
+  std::unique_ptr<content::WebContents> web_contents = CreateTestWebContents();
+  ASSERT_EQ(nullptr, AwSettings::FromWebContents(web_contents.get()));
+  EXPECT_FALSE(client_.WillInterceptWebSocket(
+      web_contents->GetPrimaryMainFrame(), browser_context_.get()));
+}
+
+TEST_F(AwContentBrowserClientUnattachedWebContentsTest,
+       CanCreateWindowRequiresDelegate) {
+  class TestWebContentsDelegate : public content::WebContentsDelegate {};
+  TestWebContentsDelegate delegate;
+  std::unique_ptr<content::WebContents> web_contents = CreateTestWebContents();
+  const GURL origin_url("https://example.com/");
+  auto can_create = [&]() {
+    bool no_javascript_access = true;
+    return client_.CanCreateWindow(
+        web_contents->GetPrimaryMainFrame(), origin_url, origin_url,
+        url::Origin::Create(origin_url),
+        content::mojom::WindowContainerType::NORMAL, GURL("about:blank"),
+        content::Referrer(), /*frame_name=*/"",
+        ui::mojom::WindowOpenDisposition::kNewPopup,
+        blink::mojom::WindowFeatures(), /*user_gesture=*/true,
+        /*opener_suppressed=*/false, &no_javascript_access);
+  };
+
+  EXPECT_FALSE(can_create());
+
+  web_contents->SetDelegate(&delegate);
+  EXPECT_TRUE(can_create());
+  web_contents->SetDelegate(nullptr);
 }
 
 }  // namespace

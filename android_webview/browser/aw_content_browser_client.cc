@@ -637,19 +637,23 @@ bool AwContentBrowserClient::CanCreateWindow(
     bool user_gesture,
     bool opener_suppressed,
     bool* no_javascript_access) {
-  // We unconditionally allow popup windows at this stage and will give
-  // the embedder the opporunity to handle displaying of the popup in
-  // WebContentsDelegate::AddContents (via the
+  // We allow popup windows at this stage when the opener has a delegate and
+  // either AwSettings allows it or there is a user gesture, and will give
+  // the embedder the opportunity to handle displaying of the popup in
+  // WebContentsDelegate::AddNewContents (via the
   // AwContentsClient.onCreateWindow callback).
-  // Note that if the embedder has blocked support for creating popup
-  // windows through AwSettings, then we won't get to this point as
-  // the popup creation will have been blocked at the WebKit level.
+  // Note that if the embedder has disabled support for multiple windows
+  // through AwSettings, content will reuse the existing window after this
+  // check instead of calling AddNewContents.
   if (no_javascript_access) {
     *no_javascript_access = false;
   }
 
   content::WebContents* web_contents =
       content::WebContents::FromRenderFrameHost(opener);
+  if (!web_contents || !web_contents->GetDelegate()) {
+    return false;
+  }
   AwSettings* settings = AwSettings::FromWebContents(web_contents);
 
   return (settings && settings->GetJavaScriptCanOpenWindowsAutomatically()) ||
@@ -1388,7 +1392,8 @@ bool AwContentBrowserClient::WillInterceptWebSocket(
     content::RenderFrameHost* frame,
     content::BrowserContext* browser_context) {
   // WebView only intercepts WebSocket connections to refuse them, so this
-  // returns true only when the BlockNetworkLoads setting applies.
+  // returns true when `BlockNetworkLoads` applies or the `WebContents` has no
+  // `AwSettings` attached yet (e.g. a pending popup).
   if (!base::FeatureList::IsEnabled(
           features::kWebViewBlockNetworkLoadsForWebSockets)) {
     return false;
@@ -1401,7 +1406,7 @@ bool AwContentBrowserClient::WillInterceptWebSocket(
   }
   AwSettings* aw_settings = AwSettings::FromWebContents(
       content::WebContents::FromRenderFrameHost(frame));
-  return aw_settings && aw_settings->GetBlockNetworkLoads();
+  return !aw_settings || aw_settings->GetBlockNetworkLoads();
 }
 
 void AwContentBrowserClient::CreateWebSocket(
