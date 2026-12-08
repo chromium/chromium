@@ -519,5 +519,93 @@ TEST(SuggestTemplateInfoMojoUtilsTest, UsesServerStyle) {
   }
 }
 
+TEST(SuggestTemplateInfoMojoUtilsTest, ConvertsProtoDirectly) {
+  // Missing `primary_text` falls back to an empty `FormattedString`, and empty
+  // `secondary_text` stays null.
+  {
+    omnibox::SuggestTemplateInfo proto;
+    proto.mutable_secondary_text()->set_text("");
+    mojom::SuggestTemplateInfoPtr result = CreateSuggestTemplateInfo(proto);
+    ASSERT_TRUE(result->primary_text);
+    EXPECT_TRUE(result->primary_text->text.empty());
+    EXPECT_FALSE(result->primary_text->a11y_text.has_value());
+    EXPECT_FALSE(result->secondary_text);
+    EXPECT_EQ(result->type_icon, mojom::IconType::kIconTypeUnspecified);
+  }
+  // Primary text, secondary text (including `a11y_text`-only), `type_icon`, and
+  // `fusebox_action` are converted directly from the proto.
+  {
+    omnibox::SuggestTemplateInfo proto;
+    proto.set_type_icon(omnibox::SuggestTemplateInfo::GLOBE_WITH_SEARCH_LOOP);
+    proto.mutable_primary_text()->set_text("Deep Search");
+    proto.mutable_primary_text()->set_a11y_text("Deep Search a11y");
+    proto.mutable_secondary_text()->set_a11y_text("Secondary a11y only");
+    proto.mutable_fusebox_action()->set_preselected_tool(
+        omnibox::TOOL_MODE_DEEP_SEARCH);
+
+    mojom::SuggestTemplateInfoPtr result = CreateSuggestTemplateInfo(proto);
+    ASSERT_TRUE(result->primary_text);
+    EXPECT_EQ(result->primary_text->text, u"Deep Search");
+    EXPECT_EQ(result->primary_text->a11y_text, u"Deep Search a11y");
+    ASSERT_TRUE(result->secondary_text);
+    EXPECT_TRUE(result->secondary_text->text.empty());
+    EXPECT_EQ(result->secondary_text->a11y_text, u"Secondary a11y only");
+    EXPECT_EQ(result->type_icon, mojom::IconType::kGlobeWithSearchLoop);
+    ASSERT_TRUE(result->fusebox_action);
+    EXPECT_EQ(result->fusebox_action->preselected_tool,
+              omnibox::TOOL_MODE_DEEP_SEARCH);
+  }
+}
+
+TEST(SuggestTemplateInfoMojoUtilsTest, FiltersInvalidProtoFragments) {
+  omnibox::SuggestTemplateInfo proto;
+  omnibox::FormattedString* primary_text = proto.mutable_primary_text();
+  primary_text->set_text("Deep Search query");
+
+  // Missing `start_index` at the start is skipped.
+  auto* missing_initial = primary_text->add_fragments();
+  missing_initial->set_color(
+      omnibox::FormattedString::COLOR_SUGGEST_ACTION_HIGH);
+  missing_initial->set_is_bolded(true);
+
+  // Strictly increasing fragments are kept.
+  AddFragment(primary_text, 0,
+              omnibox::FormattedString::COLOR_SUGGEST_QUERY_TEXT);
+  AddFragment(primary_text, 5,
+              omnibox::FormattedString::COLOR_SUGGEST_ACTION_HIGH,
+              /*is_bolded=*/true);
+
+  // Duplicate, out-of-order, and missing `start_index` fragments are skipped.
+  AddFragment(primary_text, 5,
+              omnibox::FormattedString::COLOR_SUGGEST_HINT_TEXT);
+  AddFragment(primary_text, 2,
+              omnibox::FormattedString::COLOR_SUGGEST_HINT_TEXT);
+  auto* missing_later = primary_text->add_fragments();
+  missing_later->set_color(omnibox::FormattedString::COLOR_SUGGEST_HINT_TEXT);
+
+  // A subsequent strictly increasing fragment is still kept.
+  AddFragment(primary_text, 12,
+              omnibox::FormattedString::COLOR_SUGGEST_HINT_TEXT);
+
+  mojom::SuggestTemplateInfoPtr result = CreateSuggestTemplateInfo(proto);
+  ASSERT_TRUE(result->primary_text);
+  ASSERT_EQ(result->primary_text->fragments.size(), 3u);
+
+  EXPECT_EQ(result->primary_text->fragments[0]->start_index, 0u);
+  EXPECT_EQ(result->primary_text->fragments[0]->color,
+            mojom::ColorType::kSuggestQueryText);
+  EXPECT_FALSE(result->primary_text->fragments[0]->is_bolded);
+
+  EXPECT_EQ(result->primary_text->fragments[1]->start_index, 5u);
+  EXPECT_EQ(result->primary_text->fragments[1]->color,
+            mojom::ColorType::kSuggestActionHigh);
+  EXPECT_TRUE(result->primary_text->fragments[1]->is_bolded);
+
+  EXPECT_EQ(result->primary_text->fragments[2]->start_index, 12u);
+  EXPECT_EQ(result->primary_text->fragments[2]->color,
+            mojom::ColorType::kSuggestHintText);
+  EXPECT_FALSE(result->primary_text->fragments[2]->is_bolded);
+}
+
 }  // namespace
 }  // namespace suggest_template_info

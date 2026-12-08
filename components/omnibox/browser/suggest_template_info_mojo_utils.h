@@ -9,9 +9,21 @@
 
 struct AutocompleteMatch;
 
+namespace omnibox {
+class SuggestTemplateInfo;
+}  // namespace omnibox
+
 namespace suggest_template_info {
 
-// Creates the SuggestTemplateInfo Mojom object to render `match` with.
+// Creates a `SuggestTemplateInfo` Mojom object directly from a server-provided
+// `proto` without match-level normalization (such as resolving
+// `swap_contents_and_description` or filtering images). Callers that have an
+// `AutocompleteMatch` should use the `AutocompleteMatch` overload below.
+mojom::SuggestTemplateInfoPtr CreateSuggestTemplateInfo(
+    const omnibox::SuggestTemplateInfo& proto);
+
+// Creates the `SuggestTemplateInfo` Mojom object to render `match` with,
+// normalizing text, placement, and image fields from `match`.
 mojom::SuggestTemplateInfoPtr CreateSuggestTemplateInfo(
     const AutocompleteMatch& match);
 

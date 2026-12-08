@@ -5,7 +5,6 @@
 #include "chrome/browser/ui/webui/new_tab_page/action_chips/action_chips_generator.h"
 
 #include <algorithm>
-#include <cstdint>
 #include <memory>
 #include <optional>
 #include <string>
@@ -39,10 +38,10 @@
 #include "components/omnibox/browser/autocomplete_provider.h"
 #include "components/omnibox/browser/autocomplete_provider_client.h"
 #include "components/omnibox/browser/fusebox_action.mojom.h"
-#include "components/omnibox/browser/fusebox_action_mojo_utils.h"
 #include "components/omnibox/browser/remote_suggestions_service.h"
 #include "components/omnibox/browser/search_suggestion_parser.h"
 #include "components/omnibox/browser/suggest_template_info.mojom.h"
+#include "components/omnibox/browser/suggest_template_info_mojo_utils.h"
 #include "components/search/ntp_features.h"
 #include "components/strings/grit/components_strings.h"
 #include "components/url_formatter/url_formatter.h"
@@ -66,7 +65,6 @@ using ::action_chips::mojom::ActionChipPtr;
 using ::action_chips::mojom::TabInfo;
 using ::action_chips::mojom::TabInfoPtr;
 using ::suggest_template_info::mojom::FormattedString;
-using ::suggest_template_info::mojom::FormattedStringPtr;
 using ::suggest_template_info::mojom::IconType;
 using ::suggest_template_info::mojom::SuggestTemplateInfo;
 using ::suggest_template_info::mojom::SuggestTemplateInfoPtr;
@@ -84,92 +82,6 @@ size_t GetMaxNumChips() {
 bool IsScaledChipsEnabled() {
   return base::FeatureList::IsEnabled(ntp_features::kNtpScaledActionChips) ||
          base::FeatureList::IsEnabled(ntp_features::kNtpScaledActionChipsSmall);
-}
-
-template <typename T>
-void AssignMojoField(const T& source, T& dest) {
-  dest = source;
-}
-
-template <typename T>
-void AssignMojoField(const T& source, std::optional<T>& dest) {
-  dest = source;
-}
-
-template <typename ProtoEnum, typename MojoEnum>
-  requires std::is_enum_v<ProtoEnum> && std::is_enum_v<MojoEnum>
-void AssignMojoField(const ProtoEnum& source, MojoEnum& dest) {
-  dest = static_cast<MojoEnum>(source);
-}
-
-template <typename ProtoEnum, typename MojoEnum>
-  requires std::is_enum_v<ProtoEnum> && std::is_enum_v<MojoEnum>
-void AssignMojoField(const ProtoEnum& source, std::optional<MojoEnum>& dest) {
-  dest = static_cast<MojoEnum>(source);
-}
-
-template <typename Proto, typename MojoPtr>
-void SyncProtoToMojo(const Proto& a, MojoPtr& b);
-
-template <typename ProtoChild, typename MojoChildPtr>
-void AssignMojoField(const ProtoChild& source, MojoChildPtr& dest) {
-  if (!dest) {
-    dest = MojoChildPtr::element_type::New();
-  }
-  SyncProtoToMojo(source, dest);
-}
-
-// Specializations for known mappings.
-
-// Helper to make static_assert dependent on template parameters.
-// This is necessary because static_assert(false, ...) would be evaluated at
-// definition time, causing compilation failure even if the function is never
-// instantiated. By making it dependent on T, evaluation is deferred to
-// instantiation time.
-template <typename... T>
-struct AlwaysFalse : std::false_type {};
-
-template <typename ProtoA, typename MojoBPtr>
-void SyncProtoToMojo(const ProtoA& a, MojoBPtr& b) {
-  static_assert(AlwaysFalse<ProtoA, MojoBPtr>::value,
-                "SyncProtoToMojo is not implemented to convert from the given "
-                "Proto type to the given Mojo type. Please add a "
-                "specialization.");
-}
-
-template <>
-void SyncProtoToMojo<omnibox::FormattedString, FormattedStringPtr>(
-    const omnibox::FormattedString& a,
-    FormattedStringPtr& b) {
-  // The fragments are not converted, since the chips don't style their text.
-  if (a.has_text()) {
-    b->text = base::UTF8ToUTF16(a.text());
-  }
-  if (a.has_a11y_text()) {
-    b->a11y_text = base::UTF8ToUTF16(a.a11y_text());
-  }
-}
-
-template <>
-void SyncProtoToMojo<omnibox::SuggestTemplateInfo, SuggestTemplateInfoPtr>(
-    const omnibox::SuggestTemplateInfo& a,
-    SuggestTemplateInfoPtr& b) {
-  if (a.has_type_icon()) {
-    AssignMojoField(a.type_icon(), b->type_icon);
-  }
-
-  if (a.has_primary_text()) {
-    AssignMojoField(a.primary_text(), b->primary_text);
-  }
-  // A secondary text with no text and no a11y text stays null.
-  if (a.has_secondary_text() && (!a.secondary_text().text().empty() ||
-                                 !a.secondary_text().a11y_text().empty())) {
-    AssignMojoField(a.secondary_text(), b->secondary_text);
-  }
-  if (a.has_fusebox_action()) {
-    b->fusebox_action =
-        fusebox_action::SyncFuseboxActionProtoToMojo(a.fusebox_action());
-  }
 }
 
 // Creates a SuggestTemplateInfoPtr with the given icon and unstyled text. The
@@ -194,10 +106,6 @@ SuggestTemplateInfoPtr CreateSuggestTemplateInfo(
 // available on our side).
 SuggestTemplateInfoPtr CreateSuggestTemplateInfo(
     const omnibox::SuggestTemplateInfo& suggest_template_info) {
-  static_assert(
-      static_cast<int32_t>(omnibox::SuggestTemplateInfo::IconType_MAX) ==
-          static_cast<int32_t>(IconType::kMaxValue),
-      "IconType enum values must match between the proto and the mojom.");
   // The remote endpoint may send the icon type unknown to us.
   // When this occurs, we get the following:
   // - the default value of the enum (when the closed enum is used as in
@@ -211,14 +119,8 @@ SuggestTemplateInfoPtr CreateSuggestTemplateInfo(
     return nullptr;
   }
 
-  // Start from an empty primary text, which the Mojo struct requires even if
-  // the proto has none.
-  SuggestTemplateInfoPtr mojom_suggest_template_info =
-      CreateSuggestTemplateInfo(IconType::kIconTypeUnspecified,
-                                /*primary_text=*/std::u16string());
-  SyncProtoToMojo(suggest_template_info, mojom_suggest_template_info);
-
-  return mojom_suggest_template_info;
+  return suggest_template_info::CreateSuggestTemplateInfo(
+      suggest_template_info);
 }
 
 // Locally generated chips explicitly request the current click behavior:
