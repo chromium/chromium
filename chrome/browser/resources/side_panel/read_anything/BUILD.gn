@@ -125,6 +125,7 @@ build_webui("build") {
     "read_aloud/accent_menu.css",
     "read_aloud/ai_feedback_dialog.css",
     "read_aloud/ai_playback_header.css",
+    "read_aloud/dialog_shared.css",
     "read_aloud/language_menu.css",
     "read_aloud/language_toast.css",
     "read_aloud/voice_selection_dialog.css",
