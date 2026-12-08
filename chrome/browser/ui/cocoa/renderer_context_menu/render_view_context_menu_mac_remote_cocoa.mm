@@ -30,16 +30,26 @@ RenderViewContextMenuMacRemoteCocoa::~RenderViewContextMenuMacRemoteCocoa() {
 }
 
 void RenderViewContextMenuMacRemoteCocoa::Show() {
+  content::WebContents* web_contents = ResolveWebContents();
+  if (!web_contents) {
+    return;
+  }
   views::Widget* widget = views::Widget::GetTopLevelWidgetForNativeView(
-      source_web_contents_->GetNativeView());
+      web_contents->GetNativeView());
 
   if (!widget || headless::IsHeadlessMode()) {
+    return;
+  }
+
+  if (HasActivePermissionPrompt()) {
+    web_contents->NotifyContextMenuClosed(params_.link_followed);
     return;
   }
 
   if (runner_) {
     runner_.ExtractAsDangling()->Release();
   }
+  StartObservingPermissionPrompts();
   runner_ =
       new views::MenuRunnerImplRemoteCocoa(&menu_model_, base::DoNothing());
   runner_->RunMenu(
@@ -49,7 +59,9 @@ void RenderViewContextMenuMacRemoteCocoa::Show() {
 }
 
 void RenderViewContextMenuMacRemoteCocoa::CancelToolkitMenu() {
-  runner_->Cancel();
+  if (runner_ && runner_->IsRunning()) {
+    runner_->Cancel();
+  }
 }
 
 void RenderViewContextMenuMacRemoteCocoa::UpdateToolkitMenuItem(

@@ -7,6 +7,10 @@
 
 #import <Cocoa/Cocoa.h>
 
+#include <memory>
+
+#include "base/functional/callback_helpers.h"
+#include "base/memory/weak_ptr.h"
 #include "chrome/browser/renderer_context_menu/render_view_context_menu.h"
 #include "ui/menus/cocoa/text_services_context_menu.h"
 
@@ -31,6 +35,7 @@ class RenderViewContextMenuMac : public RenderViewContextMenu,
   // SimpleMenuModel::Delegate:
   bool IsCommandIdChecked(int command_id) const override;
   bool IsCommandIdEnabled(int command_id) const override;
+  void MenuClosed(ui::SimpleMenuModel* source) override;
 
   // TextServicesContextMenu::Delegate:
   std::u16string_view GetSelectedText() const override;
@@ -58,7 +63,25 @@ class RenderViewContextMenuMac : public RenderViewContextMenu,
   bool ExecPlatformCommand(int command_id, int event_flags) override;
   void AppendPlatformEditableItems() override;
 
+  // Returns true if an active permission prompt is present, or if the
+  // WebContents cannot be resolved.
+  bool HasActivePermissionPrompt() const;
+  // Returns the WebContents associated with this menu, or nullptr if it has
+  // been destroyed.
+  content::WebContents* ResolveWebContents();
+  // Starts observing PermissionRequestManager to cancel the menu if a
+  // permission prompt is added or the tab becomes inactive.
+  void StartObservingPermissionPrompts();
+  // Starts observing PermissionRequestManager and returns a runner that stops
+  // observation when it goes out of scope.
+  [[nodiscard]] base::ScopedClosureRunner
+  StartObservingPermissionPromptsScoped();
+  // Stops observing PermissionRequestManager.
+  void StopObservingPermissionPrompts();
+
  private:
+  class PermissionPromptObserver;
+
   // Handler for the "Look Up" menu item.
   void LookUpInDictionary();
 
@@ -74,6 +97,11 @@ class RenderViewContextMenuMac : public RenderViewContextMenu,
   // The word under the cursor that the user has manually added to their
   // dictionary. This will be empty if the word is not in the user dictionary.
   std::u16string user_added_word_;
+
+  base::WeakPtr<content::WebContents> web_contents_;
+  std::unique_ptr<PermissionPromptObserver> permission_prompt_observer_;
+
+  base::WeakPtrFactory<RenderViewContextMenuMac> weak_ptr_factory_{this};
 };
 
 #endif  // CHROME_BROWSER_UI_COCOA_RENDERER_CONTEXT_MENU_RENDER_VIEW_CONTEXT_MENU_MAC_H_

@@ -6,20 +6,30 @@
 
 #include <utility>
 
+#include "base/check_deref.h"
+#include "base/functional/bind.h"
 #include "base/mac/mac_util.h"
+#include "base/memory/raw_ptr.h"
+#include "base/memory/raw_ref.h"
+#include "base/scoped_observation.h"
 #include "base/strings/sys_string_conversions.h"
 #include "base/strings/utf_string_conversions.h"
 #include "chrome/app/chrome_command_ids.h"
 #include "chrome/browser/spellchecker/spellcheck_factory.h"
 #include "chrome/browser/spellchecker/spellcheck_service.h"
 #include "chrome/grit/generated_resources.h"
+#include "components/permissions/permission_request_manager.h"
+#include "content/public/browser/browser_context.h"
+#include "content/public/browser/permission_controller_delegate.h"
 #include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/render_view_host.h"
 #include "content/public/browser/render_widget_host.h"
 #include "content/public/browser/render_widget_host_view.h"
+#include "content/public/browser/web_contents.h"
 #include "third_party/blink/public/common/context_menu_data/context_menu_data.h"
 #include "ui/base/l10n/l10n_util.h"
 #include "ui/base/resource/resource_bundle.h"
+#include "ui/gfx/geometry/rect.h"
 #include "ui/resources/grit/ui_resources.h"
 #include "ui/strings/grit/ui_strings.h"
 
@@ -52,6 +62,49 @@ std::u16string GetUserAddedWord(content::BrowserContext* browser_context,
 }
 
 }  // namespace
+
+class RenderViewContextMenuMac::PermissionPromptObserver
+    : public permissions::PermissionRequestManager::Observer {
+ public:
+  // `parent` must be non-null and outlive this observer.
+  PermissionPromptObserver(RenderViewContextMenuMac* parent,
+                           content::WebContents* web_contents)
+      : parent_(CHECK_DEREF(parent)) {
+    if (web_contents) {
+      if (auto* permission_request_manager =
+              permissions::PermissionRequestManager::FromWebContents(
+                  web_contents->GetOutermostWebContents())) {
+        observation_.Observe(permission_request_manager);
+      }
+    }
+  }
+
+  PermissionPromptObserver(const PermissionPromptObserver&) = delete;
+  PermissionPromptObserver& operator=(const PermissionPromptObserver&) = delete;
+
+  ~PermissionPromptObserver() override = default;
+
+  // permissions::PermissionRequestManager::Observer:
+  void OnTabActiveChanged(bool is_active) override {
+    if (!is_active) {
+      // NOTE: Cancel() may synchronously destroy `this`.
+      parent_->Cancel();
+    }
+  }
+
+  void OnPromptAdded() override {
+    // NOTE: Cancel() may synchronously destroy `this`.
+    parent_->Cancel();
+  }
+
+  void OnPermissionRequestManagerDestructed() override { observation_.Reset(); }
+
+ private:
+  const raw_ref<RenderViewContextMenuMac> parent_;
+  base::ScopedObservation<permissions::PermissionRequestManager,
+                          permissions::PermissionRequestManager::Observer>
+      observation_{this};
+};
 
 // macOS implementation of the ToolkitDelegate.
 // This simply (re)delegates calls to RVContextMenuMac.
@@ -92,13 +145,69 @@ RenderViewContextMenuMac::RenderViewContextMenuMac(
                             params,
                             is_paste_enabled,
                             is_paste_and_match_style_enabled),
-      text_services_context_menu_(this) {
+      text_services_context_menu_(this),
+      web_contents_(source_web_contents_ ? source_web_contents_->GetWeakPtr()
+                                         : nullptr) {
   user_added_word_ = GetUserAddedWord(browser_context_, params_.selection_text);
   auto delegate = std::make_unique<ToolkitDelegateMacCocoa>(this);
   set_toolkit_delegate(std::move(delegate));
 }
 
 RenderViewContextMenuMac::~RenderViewContextMenuMac() = default;
+
+void RenderViewContextMenuMac::MenuClosed(ui::SimpleMenuModel* source) {
+  if (source == &menu_model_) {
+    StopObservingPermissionPrompts();
+  }
+  RenderViewContextMenu::MenuClosed(source);
+}
+
+content::WebContents* RenderViewContextMenuMac::ResolveWebContents() {
+  if (content::WebContents* web_contents =
+          content::WebContents::FromRenderFrameHost(GetRenderFrameHost())) {
+    return web_contents;
+  }
+  return web_contents_.get();
+}
+
+bool RenderViewContextMenuMac::HasActivePermissionPrompt() const {
+  content::WebContents* web_contents =
+      content::WebContents::FromRenderFrameHost(GetRenderFrameHost());
+  if (!web_contents) {
+    web_contents = web_contents_.get();
+  }
+  if (!web_contents) {
+    // Fail closed if the WebContents can no longer be resolved.
+    return true;
+  }
+  content::WebContents* outermost_web_contents =
+      web_contents->GetOutermostWebContents();
+  content::PermissionControllerDelegate* delegate =
+      outermost_web_contents->GetBrowserContext()
+          ->GetPermissionControllerDelegate();
+  if (!delegate) {
+    return false;
+  }
+  return delegate->GetExclusionAreaBoundsInScreen(outermost_web_contents)
+      .has_value();
+}
+
+void RenderViewContextMenuMac::StartObservingPermissionPrompts() {
+  permission_prompt_observer_ =
+      std::make_unique<PermissionPromptObserver>(this, ResolveWebContents());
+}
+
+base::ScopedClosureRunner
+RenderViewContextMenuMac::StartObservingPermissionPromptsScoped() {
+  StartObservingPermissionPrompts();
+  return base::ScopedClosureRunner(
+      base::BindOnce(&RenderViewContextMenuMac::StopObservingPermissionPrompts,
+                     weak_ptr_factory_.GetWeakPtr()));
+}
+
+void RenderViewContextMenuMac::StopObservingPermissionPrompts() {
+  permission_prompt_observer_.reset();
+}
 
 bool RenderViewContextMenuMac::ExecPlatformCommand(int command_id,
                                                    int event_flags) {
