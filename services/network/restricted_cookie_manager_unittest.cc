@@ -989,6 +989,47 @@ TEST_P(RestrictedCookieManagerTest,
   EXPECT_TRUE(cookies_enabled);
 }
 
+TEST_P(RestrictedCookieManagerTest, StripsStorageAccessGrantEligibleOverride) {
+  SetSessionCookie("cookie-name", "cookie-value", "example.com", "/");
+  cookie_settings_.set_block_third_party_cookies(true);
+  cookie_settings_.set_content_settings(
+      ContentSettingsType::STORAGE_ACCESS,
+      {ContentSettingPatternSource(
+          ContentSettingsPattern::FromURL(kDefaultUrl),
+          ContentSettingsPattern::FromURL(kOtherUrl),
+          base::Value(ContentSetting::CONTENT_SETTING_ALLOW),
+          content_settings::ProviderType::kNone,
+          /*incognito=*/false)});
+
+  auto local_service = std::make_unique<RestrictedCookieManager>(
+      RestrictedCookieManagerRole(), &cookie_monster_, cookie_settings_,
+      kDefaultOrigin, kThirdPartyIsolationInfo,
+      net::CookieSettingOverrides{
+          net::CookieSettingOverride::kStorageAccessGrantEligible},
+      DevtoolsCookieSettingOverrides(),
+      /*prefer_bound_cookie_context=*/false,
+      /*is_storage_access_potentially_allowed=*/true,
+      recording_client_.GetRemote());
+  mojo::Remote<mojom::RestrictedCookieManager> local_service_remote;
+  mojo::Receiver<mojom::RestrictedCookieManager> local_receiver(
+      local_service.get(), local_service_remote.BindNewPipeAndPassReceiver());
+  RestrictedCookieManagerSync local_sync_service(local_service_remote.get());
+
+  // The constructor must strip `kStorageAccessGrantEligible`, so a call with
+  // `kNone` still cannot use the Storage Access grant.
+  EXPECT_THAT(local_sync_service.GetAllForUrl(
+                  kDefaultUrlWithPath, net::SiteForCookies(), kOtherOrigin,
+                  net::StorageAccessApiStatus::kNone, GetAllCookiesOptions()),
+              IsEmpty());
+
+  // Per-call `kAccessViaAPI` still activates the grant as normal.
+  EXPECT_THAT(
+      local_sync_service.GetAllForUrl(
+          kDefaultUrlWithPath, net::SiteForCookies(), kOtherOrigin,
+          net::StorageAccessApiStatus::kAccessViaAPI, GetAllCookiesOptions()),
+      ElementsAre(net::MatchesCookieNameValue("cookie-name", "cookie-value")));
+}
+
 TEST_P(RestrictedCookieManagerTest, GetAllForUrlStartsWithMatch) {
   SetSessionCookie("cookie-name", "cookie-value", "example.com", "/");
   SetSessionCookie("cookie-name-2", "cookie-value-2", "example.com", "/");

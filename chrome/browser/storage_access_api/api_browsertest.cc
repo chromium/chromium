@@ -1017,6 +1017,30 @@ IN_PROC_BROWSER_TEST_F(StorageAccessAPIBrowserTest,
   EXPECT_EQ(ReadCookies(GetFrame(), kHostB), CookieBundle("cross-site=b.test"));
 }
 
+// Regression test verifying that lazily binding RestrictedCookieManager (e.g.
+// via `window.cookieStore`) after a frame has obtained Storage Access does not
+// crash.
+IN_PROC_BROWSER_TEST_F(StorageAccessAPIBrowserTest,
+                       CookieStoreAfterRequestStorageAccess) {
+  SetBlockThirdPartyCookies(true);
+
+  NavigateToPageWithFrame(kHostA);
+  NavigateFrameTo(EchoCookiesURL(kHostB));
+  ASSERT_EQ(ReadCookiesAndContent(GetFrame(), kHostB), kNoCookiesWithContent);
+
+  prompt_factory()->set_response_type(
+      permissions::PermissionRequestManager::ACCEPT_ALL);
+  ASSERT_TRUE(storage::test::RequestAndCheckStorageAccessForFrame(GetFrame()));
+
+  EXPECT_EQ(content::EvalJs(GetFrame(), R"(
+              (async () => {
+                const cookies = await cookieStore.getAll();
+                return cookies.map(c => `${c.name}=${c.value}`).join('; ');
+              })()
+            )"),
+            "cross-site=b.test");
+}
+
 // Validate that a cross-partition iframe can bypass blob URL partitioning via
 // the Storage Access API. For an equivalent content browser test see
 // BlobUrlBrowserTest.BlobUrlPartitioningNotAlwaysBypassedWithThirdPartyCookieEnabled.

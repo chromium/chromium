@@ -12,6 +12,7 @@
 
 #include "base/check.h"
 #include "base/compiler_specific.h"  // for [[fallthrough]];
+#include "base/containers/enum_set.h"
 #include "base/feature_list.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
@@ -384,7 +385,10 @@ RestrictedCookieManager::RestrictedCookieManager(
     : role_(role),
       cookie_store_(cookie_store),
       cookie_settings_(cookie_settings),
-      cookie_setting_overrides_(cookie_setting_overrides),
+      cookie_setting_overrides_(base::Difference(
+          cookie_setting_overrides,
+          net::CookieSettingOverrides{
+              net::CookieSettingOverride::kStorageAccessGrantEligible})),
       devtools_cookie_setting_overrides_(devtools_cookie_setting_overrides),
       origin_(origin),
       isolation_info_(isolation_info),
@@ -411,8 +415,6 @@ RestrictedCookieManager::RestrictedCookieManager(
           base::BindRepeating(&RestrictedCookieManager::CallCookiesAccessed,
                               base::Unretained(this))) {
   DCHECK(cookie_store);
-  DCHECK(!cookie_setting_overrides_.Has(
-      net::CookieSettingOverride::kStorageAccessGrantEligible));
   // Make sure there are not any disallowed devtool cookie setting overrides.
   CHECK(kAllowedDevToolsCookieSettingOverrides.HasAll(
       devtools_cookie_setting_overrides_));

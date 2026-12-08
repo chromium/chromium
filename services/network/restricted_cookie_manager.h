@@ -89,6 +89,11 @@ class COMPONENT_EXPORT(NETWORK_SERVICE) RestrictedCookieManager
   // not be used for cookie access decisions, but should be the same as `origin`
   // if the `role` is mojom::RestrictedCookieManagerRole::SCRIPT.
   //
+  // `cookie_setting_overrides` holds the base overrides applied to all cookie
+  // accesses via this instance. `kStorageAccessGrantEligible` is stripped at
+  // construction time because Storage Access API eligibility is supplied per
+  // call via `storage_access_api_status`.
+  //
   // When `prefer_bound_cookie_context` is true, cookie access decisions use
   // `isolation_info`'s site_for_cookies and top_frame_origin instead of the
   // renderer-provided per-call values. Set when the browser holds an
