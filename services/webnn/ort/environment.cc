@@ -6,11 +6,14 @@
 
 #include <algorithm>
 #include <ranges>
+#include <string_view>
 #include <utility>
+#include <vector>
 
 #include "base/command_line.h"
 #include "base/compiler_specific.h"
 #include "base/containers/fixed_flat_map.h"
+#include "base/feature_list.h"
 #include "base/files/file_path.h"
 #include "base/memory/raw_span.h"
 #include "base/metrics/histogram_macros.h"
@@ -18,6 +21,7 @@
 #include "base/strings/strcat.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/strings/string_split_win.h"
+#include "base/strings/string_util.h"
 #include "base/strings/stringprintf.h"
 #include "base/task/task_traits.h"
 #include "base/task/thread_pool.h"
@@ -29,6 +33,7 @@
 #include "services/webnn/ort/platform_functions_ort.h"
 #include "services/webnn/ort/trivial_model.h"
 #include "services/webnn/public/cpp/webnn_device_util.h"
+#include "services/webnn/public/mojom/features.mojom.h"
 #include "services/webnn/public/mojom/webnn_service_introspection.mojom-forward.h"
 #include "services/webnn/webnn_switches.h"
 #include "third_party/windows_app_sdk_headers/src/inc/abi/winml/winml/onnxruntime_ep_device_ep_metadata_keys.h"
@@ -704,6 +709,17 @@ bool EpSupportsGenericVirtualDevice(std::string_view ep_name,
   return support_it != offline_support.end() && support_it->device_ids.empty();
 }
 
+// Returns true if the testing switches that disable the compiler-device
+// restrictions are set, i.e. testing online compilation on real hardware
+// (`kWebNNOrtDisableVirtualDevices`) or explicitly allowing all compiler
+// devices (`kWebNNOrtAllowAllCompilerDevices`).
+bool AllowAllCompilerDevices() {
+  const base::CommandLine* command_line =
+      base::CommandLine::ForCurrentProcess();
+  return command_line->HasSwitch(switches::kWebNNOrtDisableVirtualDevices) ||
+         command_line->HasSwitch(switches::kWebNNOrtAllowAllCompilerDevices);
+}
+
 // Returns true if `ep_device` is backed by a virtual (non-hardware) device,
 // as indicated by the ORT `is_virtual` hardware device metadata.
 bool IsVirtualDevice(const OrtEpDevice* ep_device) {
@@ -763,10 +779,51 @@ base::expected<scoped_refptr<Environment>, std::string> Environment::Create(
   OrtLoggingLevel ort_logging_level = GetOrtLoggingLevel();
 
   const OrtApi* ort_api = platform_functions->ort_api();
+
+  // Left null unless the compiler process is enabled and no allow-all testing
+  // switch is set, which keeps the default configuration identical to a plain
+  // `CreateEnvWithCustomLogger()` call.
+  ScopedOrtKeyValuePairs config_entries;
+  const bool allow_all_compiler_devices = AllowAllCompilerDevices();
+  if (base::FeatureList::IsEnabled(mojom::features::kWebNNCompilerProcess) &&
+      !allow_all_compiler_devices) {
+    ort_api->CreateKeyValuePairs(
+        ScopedOrtKeyValuePairs::Receiver(config_entries).get());
+
+    // Restrict the OpenVINO EP to the device types that support offline
+    // compilation. Only the EP devices of the listed types are registered; the
+    // others (e.g. OV CPU and OV GPU when only NPU is listed) are not
+    // enumerated and their libraries are not loaded, so `SelectEpDevices()`
+    // never selects them. Requires OpenVINO EP 1.8.0 or later, which
+    // `min_package_version` guarantees.
+    std::vector<std::string_view> ov_device_types;
+    const auto ov_it = kKnownEPs.find(kOpenVINOExecutionProvider);
+    if (ov_it != kKnownEPs.end()) {
+      for (const auto& support : ov_it->second.offline_compilation_support) {
+        ov_device_types.push_back(DeviceTypeToString(support.device_type));
+      }
+    }
+    if (!ov_device_types.empty()) {
+      ort_api->AddKeyValuePair(
+          config_entries.get(),
+          "ep.openvinoexecutionprovider.hardware_device_type",
+          base::JoinString(ov_device_types, ";").c_str());
+    }
+  }
+
+  OrtEnvCreationOptions env_options = {
+      .version = ORT_API_VERSION,
+      .logging_severity_level = static_cast<int32_t>(ort_logging_level),
+      .log_id = "WebNN",
+      .custom_logging_function = OrtCustomLoggingFunction,
+      .custom_logging_param = nullptr,
+      .threading_options = nullptr,
+      .config_entries = config_entries.get(),
+  };
+
   ScopedOrtEnv env;
-  if (ORT_CALL_FAILED(ort_api->CreateEnvWithCustomLogger(
-          OrtCustomLoggingFunction, /*logger_param=*/nullptr, ort_logging_level,
-          /*logid=*/"WebNN", ScopedOrtEnv::Receiver(env).get()))) {
+  if (ORT_CALL_FAILED(ort_api->CreateEnvWithOptions(
+          &env_options, ScopedOrtEnv::Receiver(env).get()))) {
     return base::unexpected("Failed to create the ONNX Runtime environment.");
   }
 
@@ -1057,11 +1114,7 @@ std::optional<EpDeviceInfo> Environment::SelectEpDeviceForCompiler(
   // EP selection, so selection only considers compiler-eligible devices.
   // Skipped when testing online compilation on real hardware or when all
   // compiler devices are explicitly allowed.
-  const bool allow_all_compiler_devices =
-      base::CommandLine::ForCurrentProcess()->HasSwitch(
-          switches::kWebNNOrtDisableVirtualDevices) ||
-      base::CommandLine::ForCurrentProcess()->HasSwitch(
-          switches::kWebNNOrtAllowAllCompilerDevices);
+  const bool allow_all_compiler_devices = AllowAllCompilerDevices();
   std::vector<const OrtEpDevice*> candidate_devices;
   for (const OrtEpDevice* ep_device : registered_ep_devices) {
     if (allow_all_compiler_devices ||
