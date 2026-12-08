@@ -1175,7 +1175,7 @@ public class ImeAdapterImpl
         if (DEBUG_LOGS) Log.i(TAG, "onWindowFocusChanged: gainFocus [%b]", gainFocus);
 
         if (ContentFeatureMap.isEnabled(
-                ContentFeatureList.ANDROID_FORCE_TEXT_INPUT_STATE_UPDATE_UPON_FOCUS)) {
+                ContentFeatures.ANDROID_FORCE_TEXT_INPUT_STATE_UPDATE_UPON_WINDOW_FOCUS)) {
             if (gainFocus) {
                 if (isValid()) {
                     requestTextInputStateUpdate();

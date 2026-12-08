@@ -269,6 +269,11 @@ public final class ProductionSupportedFlagList {
                 ContentFeatureList.ANDROID_FORCE_TEXT_INPUT_STATE_UPDATE_UPON_FOCUS,
                 "When enabled, forces pushing active text input state update calculation "
                         + "whenever focus is gained on an editable text field."),
+        Flag.baseFeature(
+                ContentFeatures.ANDROID_FORCE_TEXT_INPUT_STATE_UPDATE_UPON_WINDOW_FOCUS,
+                "When enabled, forces pushing active text input state update calculation "
+                        + "whenever window focus is gained and resets input state when window "
+                        + "focus is lost."),
         Flag.baseFeature(UiAndroidFeatures.ANDROID_HDR, "Enables HDR support"),
         Flag.baseFeature(
                 ContentFeatures.ANDROID_MEDIA_INSERTION,

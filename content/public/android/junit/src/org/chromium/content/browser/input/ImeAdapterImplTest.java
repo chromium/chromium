@@ -755,7 +755,10 @@ public class ImeAdapterImplTest {
     }
 
     @Test
-    @EnableFeatures(ContentFeatureList.ANDROID_FORCE_TEXT_INPUT_STATE_UPDATE_UPON_FOCUS)
+    @EnableFeatures({
+        ContentFeatureList.ANDROID_FORCE_TEXT_INPUT_STATE_UPDATE_UPON_FOCUS,
+        ContentFeatures.ANDROID_FORCE_TEXT_INPUT_STATE_UPDATE_UPON_WINDOW_FOCUS
+    })
     public void testOnWindowFocusChangedGainedCallsRequestTextInputStateUpdate() {
         ImeAdapterImpl adapter = new ImeAdapterImpl(mWebContentsImpl);
         adapter.onConnectedToRenderProcess();
@@ -786,7 +789,10 @@ public class ImeAdapterImplTest {
     }
 
     @Test
-    @EnableFeatures(ContentFeatureList.ANDROID_FORCE_TEXT_INPUT_STATE_UPDATE_UPON_FOCUS)
+    @EnableFeatures({
+        ContentFeatureList.ANDROID_FORCE_TEXT_INPUT_STATE_UPDATE_UPON_FOCUS,
+        ContentFeatures.ANDROID_FORCE_TEXT_INPUT_STATE_UPDATE_UPON_WINDOW_FOCUS
+    })
     public void testOnWindowFocusChangedLostResetsWithoutHidingKeyboard() {
         ImeAdapterImpl adapter = new ImeAdapterImpl(mWebContentsImpl);
         adapter.setInputMethodManagerWrapper(mInputMethodManagerWrapper);
@@ -806,7 +812,10 @@ public class ImeAdapterImplTest {
     }
 
     @Test
-    @EnableFeatures(ContentFeatureList.ANDROID_FORCE_TEXT_INPUT_STATE_UPDATE_UPON_FOCUS)
+    @EnableFeatures({
+        ContentFeatureList.ANDROID_FORCE_TEXT_INPUT_STATE_UPDATE_UPON_FOCUS,
+        ContentFeatures.ANDROID_FORCE_TEXT_INPUT_STATE_UPDATE_UPON_WINDOW_FOCUS
+    })
     public void testOnWindowFocusChangedGainedRestartsInputOnNextStateUpdateWhenTextInputActive() {
         ImeAdapterImpl adapter = new ImeAdapterImpl(mWebContentsImpl);
         adapter.setInputMethodManagerWrapper(mInputMethodManagerWrapper);
@@ -831,7 +840,10 @@ public class ImeAdapterImplTest {
     }
 
     @Test
-    @EnableFeatures(ContentFeatureList.ANDROID_FORCE_TEXT_INPUT_STATE_UPDATE_UPON_FOCUS)
+    @EnableFeatures({
+        ContentFeatureList.ANDROID_FORCE_TEXT_INPUT_STATE_UPDATE_UPON_FOCUS,
+        ContentFeatures.ANDROID_FORCE_TEXT_INPUT_STATE_UPDATE_UPON_WINDOW_FOCUS
+    })
     public void testOnWindowFocusChangedGainedDoesNotRestartInputWhenNoActiveTextInput() {
         ImeAdapterImpl adapter = new ImeAdapterImpl(mWebContentsImpl);
         adapter.setInputMethodManagerWrapper(mInputMethodManagerWrapper);
