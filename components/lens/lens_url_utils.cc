@@ -67,7 +67,6 @@ inline constexpr char kInvocationSourceNtpActionChips[] = "ntpac";
 inline constexpr char kInvocationSourceAppBarAimButton[] = "abab";
 inline constexpr char kInvocationSourceOmniboxEverywhereComposebox[] = "oecb";
 inline constexpr char kInvocationSourceOmniboxPopupButton[] = "obpb";
-inline constexpr char kInvocationSourceContextualCue[] = "ccue";
 inline constexpr char kInvocationSourceSelectionSuggestion[] = "ssug";
 
 void AppendQueryParam(std::string* query_string,
@@ -351,9 +350,6 @@ GURL AppendInvocationSourceParamToURL(
       break;
     case lens::LensOverlayInvocationSource::kOmniboxPopupButton:
       param_value += kInvocationSourceOmniboxPopupButton;
-      break;
-    case lens::LensOverlayInvocationSource::kContextualCue:
-      param_value += kInvocationSourceContextualCue;
       break;
     case lens::LensOverlayInvocationSource::kSelectionSuggestion:
       param_value += kInvocationSourceSelectionSuggestion;

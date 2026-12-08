@@ -75,8 +75,6 @@ std::string InvocationSourceToString(
       return "OmniboxEverywhereComposebox";
     case LensOverlayInvocationSource::kOmniboxPopupButton:
       return "OmniboxPopupButton";
-    case LensOverlayInvocationSource::kContextualCue:
-      return "ContextualCue";
     case LensOverlayInvocationSource::kSelectionSuggestion:
       return "SelectionSuggestion";
   }
@@ -523,7 +521,6 @@ void RecordTimeToFirstInteraction(
     case lens::LensOverlayInvocationSource::kCobrowseToolbarButton:
     case lens::LensOverlayInvocationSource::kCobrowsePinnedToolbarButton:
     case lens::LensOverlayInvocationSource::kAppBarAimButton:
-    case lens::LensOverlayInvocationSource::kContextualCue:
     case lens::LensOverlayInvocationSource::kAppMenuAskGoogle:
     case lens::LensOverlayInvocationSource::
         kContentAreaContextMenuPageAskGoogle:

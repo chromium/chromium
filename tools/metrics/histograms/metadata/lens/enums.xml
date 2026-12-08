@@ -249,7 +249,7 @@ chromium-metrics-reviews@google.com.
   <int value="22" label="App Bar AIM Button"/>
   <int value="23" label="Omnibox Everywhere Composebox"/>
   <int value="24" label="Omnibox Popup Button"/>
-  <int value="25" label="Contextual Cue"/>
+  <int value="25" label="(Obsolete) Contextual Cue. Removed in 2026/12."/>
   <int value="26" label="Selection Suggestion"/>
   <int value="27" label="App menu (Ask Google)"/>
   <int value="28" label="Content area page context menu (Ask Google)"/>

@@ -337,8 +337,6 @@ std::string InvocationSourceToString(
       return "kOmniboxEverywhereComposebox";
     case Source::kOmniboxPopupButton:
       return "kOmniboxPopupButton";
-    case Source::kContextualCue:
-      return "kContextualCue";
     case Source::kSelectionSuggestion:
       return "kSelectionSuggestion";
   }

@@ -249,7 +249,6 @@ LenOverlayEntryPointFromInvocationSource(
     case lens::LensOverlayInvocationSource::kCobrowseToolbarButton:
     case lens::LensOverlayInvocationSource::kCobrowsePinnedToolbarButton:
     case lens::LensOverlayInvocationSource::kOmniboxPopupButton:
-    case lens::LensOverlayInvocationSource::kContextualCue:
     case lens::LensOverlayInvocationSource::kAppMenuAskGoogle:
     case lens::LensOverlayInvocationSource::
         kContentAreaContextMenuPageAskGoogle:

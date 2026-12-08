@@ -99,8 +99,7 @@ enum class LensOverlayInvocationSource {
   // The popup button in the omnibox.
   kOmniboxPopupButton = 24,
 
-  // The contextual cue in top chrome.
-  kContextualCue = 25,
+  // kContextualCue = 25 (obsolete)
 
   // The selection suggestion chip.
   kSelectionSuggestion = 26,
