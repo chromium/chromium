@@ -5,14 +5,25 @@
 #import "ios/chrome/browser/intelligence/bwg/coordinator/gemini_entry_flow_coordinator.h"
 
 #import <memory>
+#import <utility>
+#import <vector>
 
 #import "base/strings/sys_string_conversions.h"
 #import "base/test/ios/wait_util.h"
 #import "base/test/metrics/histogram_tester.h"
 #import "base/test/scoped_feature_list.h"
+#import "base/types/expected.h"
 #import "components/feature_engagement/test/mock_tracker.h"
 #import "components/signin/public/base/consent_level.h"
+#import "components/signin/public/base/signin_metrics.h"
 #import "components/signin/public/identity_manager/identity_test_utils.h"
+#import "ios/chrome/browser/authentication/account_menu/coordinator/account_menu_coordinator.h"
+#import "ios/chrome/browser/authentication/account_menu/coordinator/account_menu_coordinator_delegate.h"
+#import "ios/chrome/browser/authentication/account_menu/public/account_menu_constants.h"
+#import "ios/chrome/browser/authentication/ui_bundled/continuation.h"
+#import "ios/chrome/browser/authentication/ui_bundled/signin/signin_constants.h"
+#import "ios/chrome/browser/authentication/ui_bundled/signin/signin_context_style.h"
+#import "ios/chrome/browser/authentication/ui_bundled/signin/signin_coordinator.h"
 #import "ios/chrome/browser/feature_engagement/model/tracker_factory.h"
 #import "ios/chrome/browser/fullscreen/model/fullscreen_browser_agent.h"
 #import "ios/chrome/browser/fullscreen/ui_bundled/test/test_fullscreen_controller.h"
@@ -38,6 +49,7 @@
 #import "ios/chrome/browser/shared/public/commands/help_commands.h"
 #import "ios/chrome/browser/shared/public/commands/scene_commands.h"
 #import "ios/chrome/browser/shared/public/commands/snackbar_commands.h"
+#import "ios/chrome/browser/shared/public/snackbar/snackbar_message.h"
 #import "ios/chrome/browser/signin/model/authentication_service.h"
 #import "ios/chrome/browser/signin/model/authentication_service_factory.h"
 #import "ios/chrome/browser/signin/model/fake_system_identity.h"
@@ -46,6 +58,7 @@
 #import "ios/chrome/browser/signin/model/identity_test_environment_browser_state_adaptor.h"
 #import "ios/chrome/browser/sync/model/sync_service_factory.h"
 #import "ios/chrome/browser/sync/model/test_sync_service_utils.h"
+#import "ios/chrome/grit/ios_strings.h"
 #import "ios/chrome/test/ios_chrome_scoped_testing_local_state.h"
 #import "ios/chrome/test/ios_chrome_scoped_testing_variations_service.h"
 #import "ios/chrome/test/scoped_key_window.h"
@@ -54,6 +67,8 @@
 #import "testing/platform_test.h"
 #import "third_party/ocmock/OCMock/OCMock.h"
 #import "third_party/ocmock/gtest_support.h"
+#import "ui/base/l10n/l10n_util.h"
+#import "url/gurl.h"
 
 namespace {
 
@@ -134,6 +149,10 @@ class GeminiEntryFlowCoordinatorTest : public PlatformTest {
   ~GeminiEntryFlowCoordinatorTest() override {
     [coordinator_ stop];
     coordinator_ = nil;
+    for (auto it = class_mocks_.rbegin(); it != class_mocks_.rend(); ++it) {
+      [*it stopMocking];
+    }
+    class_mocks_.clear();
     web_state_ = nullptr;
     BrowserListFactory::GetForProfile(profile_)->RemoveBrowser(browser_.get());
     browser_.reset();
@@ -142,11 +161,31 @@ class GeminiEntryFlowCoordinatorTest : public PlatformTest {
     profile_ = nullptr;
   }
 
+  // Adds `identity` to the device and IdentityManager without signing in.
+  void AddAccountOnDevice(id<SystemIdentity> identity) {
+    FakeSystemIdentityManager* system_identity_manager =
+        FakeSystemIdentityManager::FromSystemIdentityManager(
+            GetApplicationContext()->GetSystemIdentityManager());
+    if (!system_identity_manager->ContainsIdentity(identity)) {
+      system_identity_manager->AddIdentity(identity);
+    }
+
+    signin::IdentityManager* identity_manager =
+        IdentityManagerFactory::GetForProfile(profile_);
+    signin::AccountAvailabilityOptionsBuilder builder;
+    builder.WithGaiaId(identity.gaiaId);
+    signin::MakeAccountAvailable(
+        identity_manager,
+        builder.Build(base::SysNSStringToUTF8(identity.userEmail)));
+  }
+
   void SignIn(id<SystemIdentity> identity) {
     FakeSystemIdentityManager* system_identity_manager =
         FakeSystemIdentityManager::FromSystemIdentityManager(
             GetApplicationContext()->GetSystemIdentityManager());
-    system_identity_manager->AddIdentity(identity);
+    if (!system_identity_manager->ContainsIdentity(identity)) {
+      system_identity_manager->AddIdentity(identity);
+    }
 
     signin::IdentityManager* identity_manager =
         IdentityManagerFactory::GetForProfile(profile_);
@@ -170,6 +209,153 @@ class GeminiEntryFlowCoordinatorTest : public PlatformTest {
     auth_service_->SignIn(identity, signin_metrics::AccessPoint::kStartPage);
   }
 
+  // Creates and starts `coordinator_` for `startup_state`.
+  void StartCoordinator(GeminiStartupState* startup_state) {
+    coordinator_ = [[GeminiEntryFlowCoordinator alloc]
+        initWithBaseViewController:root_view_controller_
+                           browser:browser_.get()
+                      startupState:startup_state
+          showSnackbarOnCompletion:YES
+                        completion:^(GeminiEntryFlowResult result) {
+                          flow_result_ = result;
+                          flow_completed_ = true;
+                        }];
+    [coordinator_ start];
+  }
+
+  // Expects `mock_snackbar_handler_` to display a snackbar with `message_id`.
+  void ExpectSnackbarWithMessageID(int message_id) {
+    NSString* expected_title = l10n_util::GetNSString(message_id);
+    OCMExpect([mock_snackbar_handler_
+        showSnackbarMessage:[OCMArg checkWithBlock:^BOOL(
+                                        SnackbarMessage* message) {
+          return [message.title isEqualToString:expected_title];
+        }]]);
+  }
+
+  // Tracks an `OCMClassMock` so `stopMocking` always runs during fixture
+  // teardown even if a fatal `ASSERT_*` aborts a test early.
+  id TrackClassMock(id mock) {
+    class_mocks_.push_back(mock);
+    return mock;
+  }
+
+  // Sets up a `SigninCoordinator` class mock expecting the consistency promo
+  // sign-in coordinator with `kGeminiMagicStackTip`, capturing its completion
+  // callback into `*out_completion`. Automatically stopped in fixture teardown.
+  SigninCoordinator* ExpectConsistencyPromoSignIn(
+      __strong SigninCoordinatorCompletionCallback* out_completion) {
+    id signin_coordinator_class_mock =
+        TrackClassMock(OCMClassMock([SigninCoordinator class]));
+    OCMExpect(
+        [signin_coordinator_class_mock
+            consistencyPromoSigninCoordinatorWithBaseViewController:
+                root_view_controller_
+                                                            browser:browser_
+                                                                        .get()
+                                                       contextStyle:
+                                                           SigninContextStyle::
+                                                               kDefault
+                                                        accessPoint:
+                                                            signin_metrics::
+                                                                AccessPoint::
+                                                                    kGeminiMagicStackTip
+                                                     prefilledEmail:nil
+                                               confirmChangeProfile:nil
+                                               prepareChangeProfile:nil
+                                               continuationProvider:
+                                                   DoNothingContinuationProvider()])
+        .ignoringNonObjectArgs()
+        .andDo(^(NSInvocation* invocation) {
+          signin_metrics::AccessPoint access_point;
+          [invocation getArgument:&access_point atIndex:5];
+          EXPECT_EQ(signin_metrics::AccessPoint::kGeminiMagicStackTip,
+                    access_point);
+        })
+        .andReturn(signin_coordinator_class_mock);
+
+    SigninCoordinator* signin_coordinator = signin_coordinator_class_mock;
+    OCMExpect([signin_coordinator
+        setSigninCompletion:[OCMArg checkWithBlock:^BOOL(
+                                        SigninCoordinatorCompletionCallback
+                                            completion) {
+          *out_completion = [completion copy];
+          return YES;
+        }]]);
+    OCMExpect([signin_coordinator start]);
+    return signin_coordinator;
+  }
+
+  // Sets up a `SigninCoordinator` class mock expecting the instant sign-in
+  // coordinator with `kGeminiMagicStackTip`, capturing its completion callback
+  // into `*out_completion`. Automatically stopped in fixture teardown.
+  SigninCoordinator* ExpectInstantSignIn(
+      __strong SigninCoordinatorCompletionCallback* out_completion) {
+    id signin_coordinator_class_mock =
+        TrackClassMock(OCMClassMock([SigninCoordinator class]));
+    OCMExpect(
+        [signin_coordinator_class_mock
+            instantSigninCoordinatorWithBaseViewController:root_view_controller_
+                                                   browser:browser_.get()
+                                                  identity:nil
+                                              contextStyle:SigninContextStyle::
+                                                               kDefault
+                                               accessPoint:
+                                                   signin_metrics::AccessPoint::
+                                                       kGeminiMagicStackTip
+                                               promoAction:
+                                                   signin_metrics::PromoAction::
+                                                       PROMO_ACTION_NO_SIGNIN_PROMO
+                                      continuationProvider:
+                                          DoNothingContinuationProvider()])
+        .ignoringNonObjectArgs()
+        .andDo(^(NSInvocation* invocation) {
+          signin_metrics::AccessPoint access_point;
+          [invocation getArgument:&access_point atIndex:6];
+          EXPECT_EQ(signin_metrics::AccessPoint::kGeminiMagicStackTip,
+                    access_point);
+        })
+        .andReturn(signin_coordinator_class_mock);
+
+    SigninCoordinator* signin_coordinator = signin_coordinator_class_mock;
+    OCMExpect([signin_coordinator
+        setSigninCompletion:[OCMArg checkWithBlock:^BOOL(
+                                        SigninCoordinatorCompletionCallback
+                                            completion) {
+          *out_completion = [completion copy];
+          return YES;
+        }]]);
+    OCMExpect([signin_coordinator start]);
+    return signin_coordinator;
+  }
+
+  // Sets up an `AccountMenuCoordinator` class mock expecting presentation and
+  // captures its delegate into `*out_delegate`. Automatically stopped in
+  // fixture teardown.
+  AccountMenuCoordinator* ExpectAccountMenuPresentation(
+      __strong id<AccountMenuCoordinatorDelegate>* out_delegate) {
+    AccountMenuCoordinator* account_menu_mock =
+        TrackClassMock(OCMClassMock([AccountMenuCoordinator class]));
+    OCMExpect([((id)account_menu_mock) alloc]).andReturn(account_menu_mock);
+    OCMExpect(
+        [account_menu_mock
+            initWithBaseViewController:root_view_controller_
+                               browser:browser_.get()
+                            anchorView:[OCMArg any]
+                           accessPoint:AccountMenuAccessPoint::kGeminiEntryFlow
+                                   URL:GURL()])
+        .ignoringNonObjectArgs()
+        .andReturn(account_menu_mock);
+    OCMExpect([account_menu_mock
+        setDelegate:[OCMArg checkWithBlock:^BOOL(
+                                id<AccountMenuCoordinatorDelegate> delegate) {
+          *out_delegate = delegate;
+          return YES;
+        }]]);
+    OCMExpect([account_menu_mock start]);
+    return account_menu_mock;
+  }
+
  protected:
   web::WebTaskEnvironment task_environment_;
   IOSChromeScopedTestingLocalState scoped_testing_local_state_;
@@ -185,6 +371,7 @@ class GeminiEntryFlowCoordinatorTest : public PlatformTest {
   ScopedKeyWindow scoped_key_window_;
   id mock_snackbar_handler_;
   GeminiEntryFlowCoordinator* coordinator_;
+  std::vector<id> class_mocks_;
   GeminiEntryFlowResult flow_result_ = kGeminiEntryFlowResultUnknown;
   bool flow_completed_ = false;
 };
@@ -388,8 +575,8 @@ TEST_F(GeminiEntryFlowCoordinatorTest, ColdStartAccountIneligibleEnterprise) {
   EXPECT_EQ(kGeminiEntryFlowResultAccountIneligibleByEnterprise, flow_result_);
 }
 
-// Tests that an account ineligible due to general capability capability
-// completes with kGeminiEntryFlowResultUnknown.
+// Tests that an account ineligible due to account capability restriction
+// completes with `kGeminiEntryFlowResultAccountCapabilityRestricted`.
 TEST_F(GeminiEntryFlowCoordinatorTest, ColdStartAccountIneligibleNormal) {
   SignIn([FakeSystemIdentity fakeIdentity1]);
   fake_gemini_service_->SetWorkspacePolicyCheckPending(false);
@@ -401,20 +588,177 @@ TEST_F(GeminiEntryFlowCoordinatorTest, ColdStartAccountIneligibleNormal) {
   GeminiStartupState* startup_state = [[GeminiStartupState alloc]
       initWithEntryPoint:gemini::EntryPoint::ExternalAppStoreEvent];
 
-  coordinator_ = [[GeminiEntryFlowCoordinator alloc]
-      initWithBaseViewController:root_view_controller_
-                         browser:browser_.get()
-                    startupState:startup_state
-        showSnackbarOnCompletion:YES
-                      completion:^(GeminiEntryFlowResult result) {
-                        flow_result_ = result;
-                        flow_completed_ = true;
-                      }];
-
-  [coordinator_ start];
+  StartCoordinator(startup_state);
 
   EXPECT_TRUE(flow_completed_);
-  EXPECT_EQ(kGeminiEntryFlowResultUnknown, flow_result_);
+  EXPECT_EQ(kGeminiEntryFlowResultAccountCapabilityRestricted, flow_result_);
+}
+
+// Tests that a signed-out `MagicStackTip` flow with accounts on device presents
+// the consistency promo sign-in bottom sheet and completes with
+// `kGeminiEntryFlowResultCancelled` if cancelled.
+TEST_F(GeminiEntryFlowCoordinatorTest,
+       MagicStackTipSignedOutUsesConsistencyPromoSignIn) {
+  AddAccountOnDevice([FakeSystemIdentity fakeIdentity1]);
+
+  SigninCoordinatorCompletionCallback signin_completion = nil;
+  SigninCoordinator* signin_coordinator =
+      ExpectConsistencyPromoSignIn(&signin_completion);
+
+  GeminiStartupState* startup_state = [[GeminiStartupState alloc]
+      initWithEntryPoint:gemini::EntryPoint::MagicStackTip];
+
+  StartCoordinator(startup_state);
+
+  EXPECT_FALSE(flow_completed_);
+  ASSERT_TRUE(signin_completion);
+
+  OCMExpect([signin_coordinator stop]);
+  signin_completion(signin_coordinator,
+                    base::unexpected(SigninCoordinatorResultCanceledByUser));
+
+  EXPECT_TRUE(flow_completed_);
+  EXPECT_EQ(kGeminiEntryFlowResultCancelled, flow_result_);
+  EXPECT_OCMOCK_VERIFY((id)signin_coordinator);
+}
+
+// Tests that a signed-out `MagicStackTip` flow with no accounts on device falls
+// back to the instant sign-in coordinator without History Sync.
+TEST_F(GeminiEntryFlowCoordinatorTest,
+       MagicStackTipSignedOutWithoutAccountsUsesInstantSignIn) {
+  SigninCoordinatorCompletionCallback signin_completion = nil;
+  SigninCoordinator* signin_coordinator =
+      ExpectInstantSignIn(&signin_completion);
+
+  GeminiStartupState* startup_state = [[GeminiStartupState alloc]
+      initWithEntryPoint:gemini::EntryPoint::MagicStackTip];
+
+  StartCoordinator(startup_state);
+
+  ASSERT_TRUE(signin_completion);
+  OCMExpect([signin_coordinator stop]);
+  signin_completion(signin_coordinator,
+                    base::unexpected(SigninCoordinatorResultCanceledByUser));
+
+  EXPECT_TRUE(flow_completed_);
+  EXPECT_EQ(kGeminiEntryFlowResultCancelled, flow_result_);
+  EXPECT_OCMOCK_VERIFY((id)signin_coordinator);
+}
+
+// Tests that signing into an account with `can_use_gemini_in_chrome = false`
+// from `MagicStackTip` shows the ineligible account snackbar, presents the
+// account menu, and returns
+// `kGeminiEntryFlowResultAccountCapabilityRestricted` after dismissal.
+TEST_F(
+    GeminiEntryFlowCoordinatorTest,
+    MagicStackTipSignsIntoCapabilityRestrictedAccountShowsSnackbarAndReturnsRestricted) {
+  id<SystemIdentity> identity = [FakeSystemIdentity fakeIdentity1];
+  AddAccountOnDevice(identity);
+
+  SigninCoordinatorCompletionCallback signin_completion = nil;
+  SigninCoordinator* signin_coordinator =
+      ExpectConsistencyPromoSignIn(&signin_completion);
+
+  GeminiStartupState* startup_state = [[GeminiStartupState alloc]
+      initWithEntryPoint:gemini::EntryPoint::MagicStackTip];
+
+  StartCoordinator(startup_state);
+  ASSERT_TRUE(signin_completion);
+
+  id<AccountMenuCoordinatorDelegate> account_menu_delegate = nil;
+  AccountMenuCoordinator* account_menu_mock =
+      ExpectAccountMenuPresentation(&account_menu_delegate);
+  ExpectSnackbarWithMessageID(IDS_IOS_AI_HUB_INELIGIBLE_ACCOUNT_SNACKBAR);
+  OCMExpect([signin_coordinator stop]);
+
+  // Simulate signing into a capability-restricted account.
+  SignIn(identity);
+  fake_gemini_service_->SetWorkspacePolicyCheckPending(false);
+  gemini::IneligibilityReasons reasons;
+  reasons.account_capability = true;
+  fake_gemini_service_->SetIneligibilityReasons(reasons);
+  signin_completion(signin_coordinator, identity);
+
+  EXPECT_FALSE(flow_completed_);
+  ASSERT_TRUE(account_menu_delegate);
+  EXPECT_OCMOCK_VERIFY(mock_snackbar_handler_);
+  EXPECT_OCMOCK_VERIFY((id)signin_coordinator);
+  EXPECT_OCMOCK_VERIFY((id)account_menu_mock);
+
+  // Dismiss the account menu while still on the restricted account.
+  OCMExpect([account_menu_mock stop]);
+  [account_menu_delegate
+      accountMenuCoordinatorWantsToBeStopped:account_menu_mock];
+
+  EXPECT_TRUE(flow_completed_);
+  EXPECT_EQ(kGeminiEntryFlowResultAccountCapabilityRestricted, flow_result_);
+  EXPECT_OCMOCK_VERIFY((id)account_menu_mock);
+}
+
+// Tests that switching accounts via `AccountMenuCoordinator` from a capability-
+// restricted account to an eligible account continues and completes the entry
+// flow.
+TEST_F(GeminiEntryFlowCoordinatorTest,
+       MagicStackTipAccountSwitchFromRestrictedToEligibleCompletesFlow) {
+  SignIn([FakeSystemIdentity fakeIdentity1]);
+  fake_gemini_service_->SetWorkspacePolicyCheckPending(false);
+  gemini::IneligibilityReasons reasons;
+  reasons.account_capability = true;
+  fake_gemini_service_->SetIneligibilityReasons(reasons);
+
+  id<AccountMenuCoordinatorDelegate> account_menu_delegate = nil;
+  AccountMenuCoordinator* account_menu_mock =
+      ExpectAccountMenuPresentation(&account_menu_delegate);
+  ExpectSnackbarWithMessageID(IDS_IOS_AI_HUB_INELIGIBLE_ACCOUNT_SNACKBAR);
+
+  GeminiStartupState* startup_state = [[GeminiStartupState alloc]
+      initWithEntryPoint:gemini::EntryPoint::MagicStackTip];
+
+  StartCoordinator(startup_state);
+
+  EXPECT_FALSE(flow_completed_);
+  ASSERT_TRUE(account_menu_delegate);
+  EXPECT_OCMOCK_VERIFY(mock_snackbar_handler_);
+  EXPECT_OCMOCK_VERIFY((id)account_menu_mock);
+
+  // Simulate switching to an eligible account before dismissing account menu.
+  fake_gemini_service_->SetIsEligible(true);
+  OCMExpect([account_menu_mock stop]);
+  [account_menu_delegate
+      accountMenuCoordinatorWantsToBeStopped:account_menu_mock];
+
+  EXPECT_TRUE(flow_completed_);
+  EXPECT_EQ(kGeminiEntryFlowResultSuccess, flow_result_);
+  EXPECT_OCMOCK_VERIFY((id)account_menu_mock);
+}
+
+// Tests that dismissing `AccountMenuCoordinator` while still workspace-
+// ineligible finishes with `kGeminiEntryFlowResultAccountIneligibleByGemini`.
+TEST_F(GeminiEntryFlowCoordinatorTest,
+       MagicStackTipWorkspaceIneligibleDismissalReturnsIneligibleByGemini) {
+  SignIn([FakeSystemIdentity fakeIdentity1]);
+  fake_gemini_service_->SetWorkspacePolicyCheckPending(false);
+  gemini::IneligibilityReasons reasons;
+  reasons.workspace = true;
+  fake_gemini_service_->SetIneligibilityReasons(reasons);
+
+  id<AccountMenuCoordinatorDelegate> account_menu_delegate = nil;
+  AccountMenuCoordinator* account_menu_mock =
+      ExpectAccountMenuPresentation(&account_menu_delegate);
+
+  GeminiStartupState* startup_state = [[GeminiStartupState alloc]
+      initWithEntryPoint:gemini::EntryPoint::MagicStackTip];
+
+  StartCoordinator(startup_state);
+  ASSERT_TRUE(account_menu_delegate);
+
+  OCMExpect([account_menu_mock stop]);
+  [account_menu_delegate
+      accountMenuCoordinatorWantsToBeStopped:account_menu_mock];
+
+  EXPECT_TRUE(flow_completed_);
+  EXPECT_EQ(kGeminiEntryFlowResultAccountIneligibleByGemini, flow_result_);
+  EXPECT_OCMOCK_VERIFY((id)account_menu_mock);
 }
 
 // Tests that stopping the flow while the policy check is pending reports a

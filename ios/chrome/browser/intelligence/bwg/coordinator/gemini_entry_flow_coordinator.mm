@@ -75,6 +75,21 @@ signin_metrics::AccessPoint AccessPointFromGeminiEntryPoint(
   }
 }
 
+// Maps profile ineligibility reasons to the corresponding entry flow result.
+GeminiEntryFlowResult EntryFlowResultForIneligibilityReasons(
+    const gemini::IneligibilityReasons& reasons) {
+  if (reasons.chrome_enterprise) {
+    return kGeminiEntryFlowResultAccountIneligibleByEnterprise;
+  }
+  if (reasons.workspace) {
+    return kGeminiEntryFlowResultAccountIneligibleByGemini;
+  }
+  if (reasons.account_capability) {
+    return kGeminiEntryFlowResultAccountCapabilityRestricted;
+  }
+  return kGeminiEntryFlowResultUnknown;
+}
+
 }  // namespace
 
 @interface GeminiEntryFlowCoordinator () <GeminiServiceObserving>
@@ -90,8 +105,11 @@ signin_metrics::AccessPoint AccessPointFromGeminiEntryPoint(
   // Called with the final result of the flow.
   GeminiEntryFlowCompletion _completion;
   // The account menu coordinator for switching accounts when the current
-  // account is ineligible due to Gemini policy restriction.
+  // account is ineligible due to Gemini policy or capability restriction.
   AccountMenuCoordinator* _accountMenuCoordinator;
+  // Fallback completion result if the account menu is dismissed while the user
+  // remains ineligible.
+  GeminiEntryFlowResult _accountMenuIneligibilityResult;
   // Bridge to observe GeminiService for enterprise policy updates.
   std::unique_ptr<GeminiServiceObserverBridge> _geminiServiceObserverBridge;
   // Whether the pending policy check timed out.
@@ -194,6 +212,7 @@ signin_metrics::AccessPoint AccessPointFromGeminiEntryPoint(
 
 - (void)accountMenuCoordinatorWantsToBeStopped:
     (AccountMenuCoordinator*)coordinator {
+  GeminiEntryFlowResult fallbackResult = _accountMenuIneligibilityResult;
   [self stopAccountMenu];
 
   // Re-check eligibility after the account switch.
@@ -206,7 +225,13 @@ signin_metrics::AccessPoint AccessPointFromGeminiEntryPoint(
     return;
   }
 
-  [self finishWithResult:kGeminiEntryFlowResultAccountIneligibleByGemini];
+  GeminiEntryFlowResult result = EntryFlowResultForIneligibilityReasons(
+      *availability.ineligibility_reasons);
+  if (result == kGeminiEntryFlowResultUnknown &&
+      fallbackResult != kGeminiEntryFlowResultUnknown) {
+    result = fallbackResult;
+  }
+  [self finishWithResult:result];
 }
 
 #pragma mark - GeminiServiceObserving
@@ -232,18 +257,17 @@ signin_metrics::AccessPoint AccessPointFromGeminiEntryPoint(
 
 #pragma mark - Private
 
-// Presents the sign-in sheet.
-- (void)presentSignIn {
-  signin_metrics::AccessPoint accessPoint =
-      AccessPointFromGeminiEntryPoint(_startupState.entryPoint);
-
+// Creates the appropriate `SigninCoordinator` for the current auth state and
+// entry point.
+- (SigninCoordinator*)createSigninCoordinatorWithAccessPoint:
+    (signin_metrics::AccessPoint)accessPoint {
   AuthenticationService* authService =
       AuthenticationServiceFactory::GetForProfile(self.browser->GetProfile());
-
   signin_metrics::PromoAction promoAction =
       signin_metrics::PromoAction::PROMO_ACTION_NO_SIGNIN_PROMO;
+
   if (authService && authService->HasPrimaryIdentity()) {
-    _signinCoordinator = [SigninCoordinator
+    return [SigninCoordinator
         primaryAccountReauthCoordinatorWithBaseViewController:
             self.baseViewController
                                                       browser:self.browser
@@ -254,21 +278,60 @@ signin_metrics::AccessPoint AccessPointFromGeminiEntryPoint(
                                                   promoAction:promoAction
                                          continuationProvider:
                                              DoNothingContinuationProvider()];
-  } else {
-    _signinCoordinator = [SigninCoordinator
-        signinAndHistorySyncCoordinatorWithBaseViewController:
-            self.baseViewController
-                                                      browser:self.browser
-                                                 contextStyle:
-                                                     SigninContextStyle::
-                                                         kDefault
-                                                  accessPoint:accessPoint
-                                                  promoAction:promoAction
-                                          optionalHistorySync:YES
-                                              fullscreenPromo:NO
-                                         continuationProvider:
-                                             DoNothingContinuationProvider()];
   }
+
+  if (_startupState.entryPoint == gemini::EntryPoint::MagicStackTip) {
+    // Use a streamlined sign-in flow without an intermediate History Sync
+    // screen for the Magic Stack tip.
+    signin::IdentityManager* identityManager =
+        IdentityManagerFactory::GetForProfile(self.browser->GetProfile());
+    if (identityManager && !identityManager->GetAccountsOnDevice().empty()) {
+      return [SigninCoordinator
+          consistencyPromoSigninCoordinatorWithBaseViewController:
+              self.baseViewController
+                                                          browser:self.browser
+                                                     contextStyle:
+                                                         SigninContextStyle::
+                                                             kDefault
+                                                      accessPoint:accessPoint
+                                                   prefilledEmail:nil
+                                             confirmChangeProfile:nil
+                                             prepareChangeProfile:nil
+                                             continuationProvider:
+                                                 DoNothingContinuationProvider()];
+    }
+    return [SigninCoordinator
+        instantSigninCoordinatorWithBaseViewController:self.baseViewController
+                                               browser:self.browser
+                                              identity:nil
+                                          contextStyle:SigninContextStyle::
+                                                           kDefault
+                                           accessPoint:accessPoint
+                                           promoAction:promoAction
+                                  continuationProvider:
+                                      DoNothingContinuationProvider()];
+  }
+
+  return [SigninCoordinator
+      signinAndHistorySyncCoordinatorWithBaseViewController:
+          self.baseViewController
+                                                    browser:self.browser
+                                               contextStyle:SigninContextStyle::
+                                                                kDefault
+                                                accessPoint:accessPoint
+                                                promoAction:promoAction
+                                        optionalHistorySync:YES
+                                            fullscreenPromo:NO
+                                       continuationProvider:
+                                           DoNothingContinuationProvider()];
+}
+
+// Presents the sign-in sheet.
+- (void)presentSignIn {
+  signin_metrics::AccessPoint accessPoint =
+      AccessPointFromGeminiEntryPoint(_startupState.entryPoint);
+  _signinCoordinator =
+      [self createSigninCoordinatorWithAccessPoint:accessPoint];
   __weak __typeof(self) weakSelf = self;
   _signinCoordinator.signinCompletion =
       ^(SigninCoordinator* coordinator,
@@ -350,30 +413,39 @@ signin_metrics::AccessPoint AccessPointFromGeminiEntryPoint(
   // Ineligible — show snackbar if enabled.
   [self showSnackbarForIneligibilityType:kIneligibilitySnackbarTypeAccount];
 
+  const gemini::IneligibilityReasons& reasons =
+      *availability.ineligibility_reasons;
+
   // Enterprise policy restriction.
-  if (availability.ineligibility_reasons->chrome_enterprise) {
+  if (reasons.chrome_enterprise) {
     [self finishWithResult:kGeminiEntryFlowResultAccountIneligibleByEnterprise];
     return;
   }
 
-  // Gemini policy restriction (workspace) — present account menu
-  // for switching accounts.
-  if (availability.ineligibility_reasons->workspace) {
+  // Gemini policy restriction (workspace), or account capability restriction
+  // for `MagicStackTip` — present account menu for switching accounts.
+  const bool shouldPresentAccountMenu =
+      reasons.workspace ||
+      (_startupState.entryPoint == gemini::EntryPoint::MagicStackTip &&
+       reasons.account_capability);
+  if (shouldPresentAccountMenu) {
     // Policy checks are performed asynchronously, so sign-in state could have
     // changed since the flow was triggered.
     AuthenticationService* authService =
         AuthenticationServiceFactory::GetForProfile(self.browser->GetProfile());
     if (authService && authService->SigninEnabled() &&
         authService->HasPrimaryIdentity()) {
+      _accountMenuIneligibilityResult =
+          EntryFlowResultForIneligibilityReasons(reasons);
       [self presentAccountMenu];
       return;
-    } else {
-      [self finishWithResult:kGeminiEntryFlowResultCancelled];
     }
+    [self finishWithResult:kGeminiEntryFlowResultCancelled];
+    return;
   }
 
   // Remaining ineligibility (account capability or other).
-  [self finishWithResult:kGeminiEntryFlowResultUnknown];
+  [self finishWithResult:EntryFlowResultForIneligibilityReasons(reasons)];
 }
 
 // Presents the account menu for switching to a different account. Assumes
@@ -393,6 +465,7 @@ signin_metrics::AccessPoint AccessPointFromGeminiEntryPoint(
 - (void)stopAccountMenu {
   [_accountMenuCoordinator stop];
   _accountMenuCoordinator = nil;
+  _accountMenuIneligibilityResult = kGeminiEntryFlowResultUnknown;
 }
 
 // Evaluates page eligibility and proceeds to the consent check if eligible.
