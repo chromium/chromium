@@ -12,6 +12,7 @@
 #include <utility>
 #include <vector>
 
+#include "base/auto_reset.h"
 #include "base/files/scoped_temp_dir.h"
 #include "base/no_destructor.h"
 #include "base/run_loop.h"
@@ -3441,7 +3442,7 @@ class ExecutionEngineUrlGatingTest : public ChromeRenderViewHostTestHarness {
 
     task_policy_checker_.set_reason(enterprise_reason);
 
-    WaitTool::SetNoDelayForTesting();
+    base::AutoReset<bool> no_delay = WaitTool::SetNoDelayForTesting();
     std::unique_ptr<ToolRequest> tool_request = MakeWaitRequest(&tab_state.tab);
     ASSERT_TRUE(tool_request->RequiresUrlCheckInCurrentTab());
     ActResultFuture result;

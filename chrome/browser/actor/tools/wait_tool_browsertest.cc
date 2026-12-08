@@ -4,6 +4,7 @@
 
 #include "chrome/browser/actor/tools/wait_tool.h"
 
+#include "base/auto_reset.h"
 #include "base/test/test_future.h"
 #include "chrome/browser/actor/actor_keyed_service.h"
 #include "chrome/browser/actor/actor_test_util.h"
@@ -34,7 +35,7 @@ class ActorWaitToolBrowserTest : public ActorToolsTest {
 };
 
 IN_PROC_BROWSER_TEST_F(ActorWaitToolBrowserTest, WaitTool) {
-  WaitTool::SetNoDelayForTesting();
+  base::AutoReset<bool> no_delay = WaitTool::SetNoDelayForTesting();
 
   const GURL url =
       embedded_https_test_server().GetURL("example.com", "/actor/blank.html");
@@ -49,7 +50,7 @@ IN_PROC_BROWSER_TEST_F(ActorWaitToolBrowserTest, WaitTool) {
 // Ensure the wait tool doesn't cause the current tab to be recorded as being
 // acted on.
 IN_PROC_BROWSER_TEST_F(ActorWaitToolBrowserTest, WaitTool_DontRecordActOnTask) {
-  WaitTool::SetNoDelayForTesting();
+  base::AutoReset<bool> no_delay = WaitTool::SetNoDelayForTesting();
 
   const GURL url =
       embedded_https_test_server().GetURL("example.com", "/actor/blank.html");
@@ -67,7 +68,7 @@ IN_PROC_BROWSER_TEST_F(ActorWaitToolBrowserTest, WaitTool_DontRecordActOnTask) {
 }
 
 IN_PROC_BROWSER_TEST_F(ActorWaitToolBrowserTest, WaitTool_BlockedByScheme) {
-  WaitTool::SetNoDelayForTesting();
+  base::AutoReset<bool> no_delay = WaitTool::SetNoDelayForTesting();
 
   // The embedded test server serves over HTTP. For a non-localhost domain like
   // "example.com", the resulting URL is "http://example.com". Tab-gating safety

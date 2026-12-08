@@ -8,6 +8,7 @@
 #include <string_view>
 #include <utility>
 
+#include "base/auto_reset.h"
 #include "base/strings/strcat.h"
 #include "base/task/current_thread.h"
 #include "base/test/bind.h"
@@ -3260,7 +3261,7 @@ IN_PROC_BROWSER_TEST_P(ExecutionEngineLocalhostUrlGatingBrowserTest,
   RunTestSequence(CreateMockWebClientRequest(
       content::JsReplace(kHandleUserConfirmationDialogTempl, true)));
 
-  WaitTool::SetNoDelayForTesting();
+  base::AutoReset<bool> no_delay = WaitTool::SetNoDelayForTesting();
   std::unique_ptr<ToolRequest> tool_request = MakeWaitRequest(active_tab());
   ASSERT_TRUE(tool_request->RequiresUrlCheckInCurrentTab());
 
@@ -3291,7 +3292,7 @@ IN_PROC_BROWSER_TEST_P(ExecutionEngineLocalhostUrlGatingBrowserTest,
   RunTestSequence(CreateMockWebClientRequest(
       content::JsReplace(kHandleUserConfirmationDialogTempl, false)));
 
-  WaitTool::SetNoDelayForTesting();
+  base::AutoReset<bool> no_delay = WaitTool::SetNoDelayForTesting();
   std::unique_ptr<ToolRequest> tool_request = MakeWaitRequest(active_tab());
   ASSERT_TRUE(tool_request->RequiresUrlCheckInCurrentTab());
 
@@ -3385,7 +3386,7 @@ IN_PROC_BROWSER_TEST_F(ExecutionEngineHardcodedSensitiveSiteBrowserTest,
   RunTestSequence(CreateMockWebClientRequest(
       content::JsReplace(kHandleUserConfirmationDialogTempl, true)));
 
-  WaitTool::SetNoDelayForTesting();
+  base::AutoReset<bool> no_delay = WaitTool::SetNoDelayForTesting();
   std::unique_ptr<ToolRequest> tool_request = MakeWaitRequest(active_tab());
   ASSERT_TRUE(tool_request->RequiresUrlCheckInCurrentTab());
 
@@ -3525,7 +3526,7 @@ IN_PROC_BROWSER_TEST_F(ExecutionEngineHardcodedSensitiveSiteBrowserTest,
   RunTestSequence(CreateMockWebClientRequest(
       content::JsReplace(kHandleUserConfirmationDialogTempl, false)));
 
-  WaitTool::SetNoDelayForTesting();
+  base::AutoReset<bool> no_delay = WaitTool::SetNoDelayForTesting();
   std::unique_ptr<ToolRequest> tool_request = MakeWaitRequest(active_tab());
   ASSERT_TRUE(tool_request->RequiresUrlCheckInCurrentTab());
 

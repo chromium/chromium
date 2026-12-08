@@ -6,6 +6,7 @@
 
 #include <array>
 
+#include "base/auto_reset.h"
 #include "base/callback_list.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/test/bind.h"
@@ -1665,7 +1666,7 @@ IN_PROC_BROWSER_TEST_F(ActorAttemptLoginToolFederatedTest,
 
 IN_PROC_BROWSER_TEST_F(ActorAttemptLoginToolFederatedTest,
                        FederatedLoginFailedButtonClick) {
-  WaitTool::SetNoDelayForTesting();
+  base::AutoReset<bool> no_delay = WaitTool::SetNoDelayForTesting();
 
   const GURL idp_url = GURL("https://accounts.google.com");
   const GURL url = embedded_https_test_server().GetURL(

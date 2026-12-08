@@ -5,6 +5,7 @@
 #ifndef CHROME_BROWSER_ACTOR_TOOLS_WAIT_TOOL_H_
 #define CHROME_BROWSER_ACTOR_TOOLS_WAIT_TOOL_H_
 
+#include "base/auto_reset.h"
 #include "base/memory/weak_ptr.h"
 #include "chrome/browser/actor/tools/observation_delay_controller.h"
 #include "chrome/browser/actor/tools/tool.h"
@@ -36,7 +37,7 @@ class WaitTool : public Tool {
                               DeprecatedToolCallback callback) const override;
   ActorSurfaceHandle GetTargetActorSurface() const override;
 
-  static void SetNoDelayForTesting();
+  [[nodiscard]] static base::AutoReset<bool> SetNoDelayForTesting();
 
  private:
   void OnDelayFinished(ToolResultCallback callback);

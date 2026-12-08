@@ -8,6 +8,7 @@
 #include <string_view>
 #include <tuple>
 
+#include "base/auto_reset.h"
 #include "base/command_line.h"
 #include "base/files/file_util.h"
 #include "base/files/scoped_temp_dir.h"
@@ -1280,7 +1281,7 @@ class ExecutionEngineUrlGatingBrowserTest : public InProcessBrowserTest {
         actor_service->CreateTask(TestTaskSourceInfo(), &policy_checker_);
     ActorTask* task = actor_service->GetTask(task_id);
     ASSERT_TRUE(task);
-    WaitTool::SetNoDelayForTesting();
+    base::AutoReset<bool> no_delay = WaitTool::SetNoDelayForTesting();
     std::unique_ptr<ToolRequest> tool_request =
         MakeWaitRequest(browser()->tab_strip_model()->GetActiveTab());
     ASSERT_TRUE(tool_request->RequiresUrlCheckInCurrentTab());
@@ -1374,7 +1375,7 @@ IN_PROC_BROWSER_TEST_F(ExecutionEngineUrlGatingMissingBlocklistBrowserTest,
       actor_service->CreateTask(TestTaskSourceInfo(), &policy_checker_);
   ActorTask* task = actor_service->GetTask(task_id);
   ASSERT_TRUE(task);
-  WaitTool::SetNoDelayForTesting();
+  base::AutoReset<bool> no_delay = WaitTool::SetNoDelayForTesting();
   std::unique_ptr<ToolRequest> tool_request =
       MakeWaitRequest(browser()->tab_strip_model()->GetActiveTab());
   ASSERT_TRUE(tool_request->RequiresUrlCheckInCurrentTab());
