@@ -22,13 +22,18 @@ import "components/sharing_message/proto/actuator_downstream_message.proto";
 
 // Payload for a control command that is processed internally by the channel
 // (when the PayloadType is `..._CONTROL_COMMAND` typed).
-// Next ID: 5
+// Next ID: 7
 message ControlCommand {
   oneof command {
     CloseChannel close_channel = 1;
     CloseSession close_session = 2;
     StartSession start_session = 3;
     StartSessionAck start_session_ack = 4;
+    // Server-to-client request asking Chrome to resend upstream envelopes.
+    ResendUpstream resend_upstream = 5;
+    // Client-to-server notification that a requested upstream envelope is no
+    // longer available in Chrome's replay buffer.
+    UpstreamUnavailable upstream_unavailable = 6;
   }
   // Closes the channel between the client and the server.
   message CloseChannel {}
@@ -44,6 +49,28 @@ message ControlCommand {
 
   // Confirmation sent from Chrome to server that a session was started.
   message StartSessionAck {}
+
+  // Next ID: 2
+  message ResendUpstream {
+    // Resend every upstream envelope with client_sequence_number >= this value.
+    // Chrome tombstones the ones it no longer has.
+    int64 from_sequence_number = 1;
+  }
+
+  // Chrome -> libchrome, sent at the original `client_sequence_number` with
+  // `resend_attempt > 0`, as the only typed payload. Chrome no longer has that
+  // envelope; the receiver skips the sequence number.
+  // Next ID: 2
+  message UpstreamUnavailable {
+    enum Reason {
+      REASON_UNSPECIFIED = 0;
+      REASON_EVICTED = 1;
+      REASON_OVERSIZED = 2;
+      REASON_NOT_BUFFERED = 3;
+      REASON_REPLAY_DISABLED = 4;
+    }
+    Reason reason = 1;
+  }
 }
 
 // Synthetic end-to-end transport probe payload (when the PayloadType is
@@ -121,6 +148,7 @@ message ActuatorUpstreamTypedPayload {
 
 // Information from the Chrome client that is stored and received by the
 // server-side transport library.
+// Next ID: 7
 message ActuatorUpstreamMessage {
   // Unique identifier for the active agent session or task.
   string session_id = 1;
@@ -149,6 +177,10 @@ message ActuatorUpstreamMessage {
 
   // Typed payloads with the intended endpoint feature on the server.
   repeated ActuatorUpstreamTypedPayload typed_payloads = 5;
+
+  // 0 for the original send. Incremented on each resend of the same
+  // `client_sequence_number`.
+  int32 resend_attempt = 6;
 }
 
 // Body uploaded with the (re)connection request that opens the downstream

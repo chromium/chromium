@@ -68,6 +68,17 @@ void ControlTransportHandler::OnMessage(PayloadType payload_type,
       RecordDownstreamControlCommand(
           DownstreamControlCommand::kStartSessionAck);
       break;
+    case browser_actuator::ControlCommand::kResendUpstream:
+      // TODO(crbug.com/588523089): Wire ResendUpstream handling to the owning
+      // session.
+      RecordDownstreamControlCommand(DownstreamControlCommand::kUnspecified);
+      break;
+    case browser_actuator::ControlCommand::kUpstreamUnavailable:
+      // `UpstreamUnavailable` is Chrome -> server only; ignore if received
+      // downstream.
+      RecordDownstreamControlCommand(DownstreamControlCommand::kUnspecified);
+      DLOG(WARNING) << "Ignoring unexpected downstream UpstreamUnavailable";
+      break;
     case browser_actuator::ControlCommand::COMMAND_NOT_SET:
       RecordDownstreamControlCommand(DownstreamControlCommand::kUnspecified);
       DLOG(WARNING) << "Received unexpected command case, skipping: "

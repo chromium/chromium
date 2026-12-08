@@ -289,5 +289,58 @@ TEST(ControlTransportHandlerTest, OnMessageStartSessionAckIsSilentNoop) {
       DownstreamControlCommand::kStartSessionAck, 1);
 }
 
+TEST(ControlTransportHandlerTest, OnMessageResendUpstreamIsNoop) {
+  base::HistogramTester histogram_tester;
+  MockTransportSession session("session_1");
+  bool close_channel_called = false;
+  bool close_session_called = false;
+
+  ControlTransportHandler handler(
+      &session,
+      base::BindLambdaForTesting([&]() { close_channel_called = true; }),
+      base::BindLambdaForTesting(
+          [&](std::string_view) { close_session_called = true; }));
+
+  EXPECT_CALL(session, SendUpstreamMessage(testing::_, testing::_)).Times(0);
+
+  browser_actuator::ControlCommand command;
+  command.mutable_resend_upstream()->set_from_sequence_number(1);
+
+  handler.OnMessage(PayloadType::kControl, command.SerializeAsString());
+
+  EXPECT_FALSE(close_channel_called);
+  EXPECT_FALSE(close_session_called);
+  histogram_tester.ExpectUniqueSample(
+      "StreamTransport.Downstream.ControlCommand",
+      DownstreamControlCommand::kUnspecified, 1);
+}
+
+TEST(ControlTransportHandlerTest, OnMessageUpstreamUnavailableIsIgnored) {
+  base::HistogramTester histogram_tester;
+  MockTransportSession session("session_1");
+  bool close_channel_called = false;
+  bool close_session_called = false;
+
+  ControlTransportHandler handler(
+      &session,
+      base::BindLambdaForTesting([&]() { close_channel_called = true; }),
+      base::BindLambdaForTesting(
+          [&](std::string_view) { close_session_called = true; }));
+
+  EXPECT_CALL(session, SendUpstreamMessage(testing::_, testing::_)).Times(0);
+
+  browser_actuator::ControlCommand command;
+  command.mutable_upstream_unavailable()->set_reason(
+      browser_actuator::ControlCommand::UpstreamUnavailable::REASON_EVICTED);
+
+  handler.OnMessage(PayloadType::kControl, command.SerializeAsString());
+
+  EXPECT_FALSE(close_channel_called);
+  EXPECT_FALSE(close_session_called);
+  histogram_tester.ExpectUniqueSample(
+      "StreamTransport.Downstream.ControlCommand",
+      DownstreamControlCommand::kUnspecified, 1);
+}
+
 }  // namespace
 }  // namespace stream_transport
