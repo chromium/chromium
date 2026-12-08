@@ -507,6 +507,8 @@ source_set("test_lib") {
     "src/TestLib/EarlGreyImpl/GREYElementInteractionErrorHandler.m",
     "src/TestLib/EarlGreyImpl/GREYElementInteractionProxy.h",
     "src/TestLib/EarlGreyImpl/GREYElementInteractionProxy.m",
+    "src/TestLib/EarlGreyImpl/GREYOrientationCompensation.h",
+    "src/TestLib/EarlGreyImpl/GREYOrientationCompensation.m",
     "src/TestLib/EarlGreyImpl/XCUIApplication+GREYTest.h",
     "src/TestLib/EarlGreyImpl/XCUIApplication+GREYTest.m",
     "src/TestLib/Exception/GREYFailureHandlerHelpers.h",
