@@ -3458,6 +3458,19 @@
       "features": [
         "disable_direct_composition_video_overlays"
       ]
+    },
+    {
+      "id": 517,
+      "cr_bugs": [587969381],
+      "description": "Disable MSAA for GPU tile rasterization on Mali-G720 in Ganesh, where repeatedly rasterizing MSAA tiles with large display lists can trigger RESOURCE_EVICTION_TIMEOUT in the driver.",
+      "os": {
+        "type": "android"
+      },
+      "gl_vendor": ".*ARM.*",
+      "gl_renderer": ".*Mali-G720.*",
+      "features": [
+        "disable_ganesh_msaa"
+      ]
     }
   ]
 }

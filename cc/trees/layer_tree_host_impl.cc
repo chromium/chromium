@@ -148,6 +148,7 @@
 #include "gpu/command_buffer/client/shared_image_interface.h"
 #include "gpu/command_buffer/common/shared_image_capabilities.h"
 #include "gpu/command_buffer/common/shared_image_usage.h"
+#include "gpu/config/gpu_driver_bug_workaround_type.h"
 #include "gpu/config/gpu_feature_info.h"
 #include "gpu/ipc/client/client_shared_image_interface.h"
 #include "third_party/perfetto/include/perfetto/tracing/track.h"
@@ -3689,8 +3690,14 @@ void LayerTreeHostImpl::UpdateRasterCapabilities() {
   // GPU compositing + rasterization is enabled if we get this far.
   raster_caps_.use_gpu_rasterization = true;
 
-  raster_caps_.can_use_msaa =
-      !context_caps.msaa_is_slow && !context_caps.avoid_stencil_buffers;
+  // The Mali-G720 MSAA driver bug reproduces with both of Ganesh's backends
+  // (GLES and Vulkan), so only exempt Graphite.
+  const bool ganesh_msaa_disabled =
+      !is_graphite_enabled &&
+      gpu_feature_info.IsWorkaroundEnabled(gpu::DISABLE_GANESH_MSAA);
+  raster_caps_.can_use_msaa = !ganesh_msaa_disabled &&
+                              !context_caps.msaa_is_slow &&
+                              !context_caps.avoid_stencil_buffers;
 
   raster_caps_.tile_format =
       use_rgba_4444
