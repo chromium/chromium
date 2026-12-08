@@ -9976,6 +9976,13 @@ const FeatureEntry kFeatureEntries[] = {
      FEATURE_VALUE_TYPE(multistep_filter::kMultistepFilter)},
 
 #if BUILDFLAG(IS_ANDROID)
+    {"defer-pix-account-linking-token-fetch",
+     flag_descriptions::kDeferPixAccountLinkingTokenFetchName,
+     flag_descriptions::kDeferPixAccountLinkingTokenFetchDescription,
+     kOsAndroid,
+     FEATURE_VALUE_TYPE(
+         payments::facilitated::kDeferPixAccountLinkingTokenFetch)},
+
     {"enable-pix-account-linking-native",
      flag_descriptions::kEnablePixAccountLinkingNativeName,
      flag_descriptions::kEnablePixAccountLinkingNativeDescription, kOsAndroid,

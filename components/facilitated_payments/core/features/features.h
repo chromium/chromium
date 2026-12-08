@@ -11,6 +11,7 @@
 
 namespace payments::facilitated {
 
+BASE_DECLARE_FEATURE(kDeferPixAccountLinkingTokenFetch);
 BASE_DECLARE_FEATURE(kDisableFacilitatedPaymentsMerchantAllowlist);
 BASE_DECLARE_FEATURE(kEnableDesktopQrCodeDetection);
 // Comma-separated keywords matched against the URL, the document title and the

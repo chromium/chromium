@@ -554,6 +554,13 @@ inline constexpr char kDefaultSearchEnginePrewarmDescription[] =
     "Performance optimization to prewarm the default search engine used in the "
     "Omnibox";
 
+inline constexpr char kDeferPixAccountLinkingTokenFetchName[] =
+    "Defer Pix account linking token fetch";
+inline constexpr char kDeferPixAccountLinkingTokenFetchDescription[] =
+    "When enabled, Chrome defers fetching the GMSCore client token and "
+    "checking Pix account linking eligibility until the user returns to "
+    "Chrome.";
+
 inline constexpr char kDictationName[] = "Dictation";
 inline constexpr char kDictationDescription[] =
     "Enables the Dictation feature.";

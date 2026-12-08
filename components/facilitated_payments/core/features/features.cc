@@ -9,6 +9,13 @@
 
 namespace payments::facilitated {
 
+// When enabled, Chrome defers fetching the GMSCore client token and checking
+// Pix account linking eligibility until the user returns to Chrome, avoiding
+// Android background network restrictions and unnecessary requests if the user
+// never returns.
+BASE_FEATURE(kDeferPixAccountLinkingTokenFetch,
+             base::FEATURE_DISABLED_BY_DEFAULT);
+
 // When enabled, the check for matching the main frame domain with the
 // allowlisted domains will be disabled.
 BASE_FEATURE(kDisableFacilitatedPaymentsMerchantAllowlist,

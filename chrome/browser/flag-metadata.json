@@ -2916,6 +2916,11 @@
     "expiry_milestone": 170
   },
   {
+    "name": "defer-pix-account-linking-token-fetch",
+    "owners": [ "longsheng@google.com", "payments-autofill-team@google.com" ],
+    "expiry_milestone": 166
+  },
+  {
     "name": "demo-mode-test-tag",
     "owners": [ "llin@google.com", "cros-demo-mode-eng@google.com" ],
     "expiry_milestone": 160
