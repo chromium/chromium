@@ -20,8 +20,7 @@
 
 namespace views::examples {
 
-SliderExample::SliderExample()
-    : ExampleBase(l10n_util::GetStringUTF8(IDS_SLIDER_SELECT_LABEL).c_str()) {}
+SliderExample::SliderExample() = default;
 
 SliderExample::~SliderExample() = default;
 

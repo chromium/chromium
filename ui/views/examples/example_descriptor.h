@@ -51,8 +51,8 @@ struct VIEWS_EXAMPLES_EXPORT ExampleDescriptor {
   ExampleDescriptor& operator=(ExampleDescriptor&&) noexcept;
   ~ExampleDescriptor();
 
-  // Title of the example. Must match ExampleBase::example_title() of the
-  // created instance.
+  // Title of the example, e.g. shown as its tab title. This is the only place
+  // that defines the title of the example.
   ExampleTitle title;
 
   // Creates a new instance of the example. May be run more than once (e.g. to
@@ -71,8 +71,7 @@ std::unique_ptr<ExampleBase> MakeExample() {
 }
 
 // Creates a descriptor for example class `T` whose title is the message with
-// ID `title_id`. The title must match the title the example passes to
-// ExampleBase. By default the example is created with std::make_unique<T>();
+// ID `title_id`. By default the example is created with std::make_unique<T>();
 // pass `create_fn` for examples whose constructor takes arguments.
 template <typename T>
 ExampleDescriptor MakeExampleDescriptor(

@@ -77,8 +77,7 @@ std::vector<std::unique_ptr<MdTextButton>> MakeButtonsInState(
 
 }  // namespace
 
-ButtonStickerSheet::ButtonStickerSheet()
-    : ExampleBase("Button (Sticker Sheet)") {}
+ButtonStickerSheet::ButtonStickerSheet() = default;
 
 ButtonStickerSheet::~ButtonStickerSheet() = default;
 

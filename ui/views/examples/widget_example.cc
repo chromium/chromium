@@ -24,12 +24,10 @@
 #include "ui/views/window/dialog_delegate.h"
 
 using l10n_util::GetStringUTF16;
-using l10n_util::GetStringUTF8;
 
 namespace views::examples {
 
-WidgetExample::WidgetExample()
-    : ExampleBase(GetStringUTF8(IDS_WIDGET_SELECT_LABEL).c_str()) {}
+WidgetExample::WidgetExample() = default;
 
 WidgetExample::~WidgetExample() = default;
 

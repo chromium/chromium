@@ -10,6 +10,6 @@ namespace views::examples {
 
 ExampleBase::~ExampleBase() = default;
 
-ExampleBase::ExampleBase(const char* title) : example_title_(title) {}
+ExampleBase::ExampleBase() = default;
 
 }  // namespace views::examples

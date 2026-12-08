@@ -41,9 +41,7 @@ class ComboboxModelExample : public ui::ComboboxModel {
 
 }  // namespace
 
-ComboboxExample::ComboboxExample()
-    : ExampleBase(l10n_util::GetStringUTF8(IDS_COMBOBOX_SELECT_LABEL).c_str()) {
-}
+ComboboxExample::ComboboxExample() {}
 
 ComboboxExample::~ComboboxExample() = default;
 

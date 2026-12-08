@@ -46,7 +46,7 @@ ui::TableColumn TestTableColumn(
 
 }  // namespace
 
-TableExample::TableExample() : ExampleBase("Table") {}
+TableExample::TableExample() = default;
 
 TableExample::~TableExample() {
   observer_.Reset();

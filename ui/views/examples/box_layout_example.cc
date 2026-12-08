@@ -27,7 +27,7 @@
 
 namespace views::examples {
 
-BoxLayoutExample::BoxLayoutExample() : LayoutExampleBase("Box Layout") {}
+BoxLayoutExample::BoxLayoutExample() = default;
 
 BoxLayoutExample::~BoxLayoutExample() {
   if (between_child_spacing_) {

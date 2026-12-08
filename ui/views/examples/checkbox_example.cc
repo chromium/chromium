@@ -12,7 +12,7 @@
 
 namespace views::examples {
 
-CheckboxExample::CheckboxExample() : ExampleBase("Checkbox") {}
+CheckboxExample::CheckboxExample() = default;
 
 CheckboxExample::~CheckboxExample() = default;
 

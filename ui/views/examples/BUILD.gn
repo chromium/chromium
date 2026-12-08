@@ -557,6 +557,7 @@ executable("vector_icon_viewer") {
   testonly = true
   sources = [ "vector_icon_viewer.cc" ]
   deps = [
+    ":views_examples_resources_grd",
     "//base",
     "//base/test:test_support",
     "//ui/gfx",
@@ -572,6 +573,7 @@ executable("lottie_viewer") {
   deps = [
     ":views_examples_lib",
     ":views_examples_proc",
+    ":views_examples_resources_grd",
     "//base",
     "//base/test:test_support",
     "//cc/paint",

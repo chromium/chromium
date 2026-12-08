@@ -17,9 +17,7 @@
 
 namespace views::examples {
 
-TextareaExample::TextareaExample()
-    : ExampleBase(l10n_util::GetStringUTF8(IDS_TEXTAREA_SELECT_LABEL).c_str()) {
-}
+TextareaExample::TextareaExample() {}
 
 void TextareaExample::CreateExampleView(View* container) {
   constexpr char16_t kLongText[] =

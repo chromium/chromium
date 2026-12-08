@@ -29,12 +29,10 @@
 #include "ui/views/view.h"
 
 using l10n_util::GetStringUTF16;
-using l10n_util::GetStringUTF8;
 
 namespace views::examples {
 
-TextfieldExample::TextfieldExample()
-    : ExampleBase(GetStringUTF8(IDS_TEXTFIELD_SELECT_LABEL).c_str()) {}
+TextfieldExample::TextfieldExample() = default;
 
 TextfieldExample::~TextfieldExample() {
   if (name_) {

@@ -30,7 +30,6 @@
 #include "ui/views/view.h"
 
 using l10n_util::GetStringUTF16;
-using l10n_util::GetStringUTF8;
 
 namespace views::examples {
 
@@ -165,8 +164,7 @@ class MultilineExample::RenderTextView : public View {
 BEGIN_METADATA(MultilineExample, RenderTextView)
 END_METADATA
 
-MultilineExample::MultilineExample()
-    : ExampleBase(GetStringUTF8(IDS_MULTILINE_SELECT_LABEL).c_str()) {}
+MultilineExample::MultilineExample() = default;
 
 MultilineExample::~MultilineExample() {
   if (textfield_) {

@@ -15,8 +15,7 @@
 
 namespace views::examples {
 
-SquareInkDropExample::SquareInkDropExample()
-    : InkDropExample("Square Ink Drop") {}
+SquareInkDropExample::SquareInkDropExample() = default;
 
 SquareInkDropExample::~SquareInkDropExample() = default;
 

@@ -42,7 +42,7 @@
 
 namespace views::examples {
 
-AnimationExample::AnimationExample() : ExampleBase("Animation") {}
+AnimationExample::AnimationExample() = default;
 
 AnimationExample::~AnimationExample() = default;
 

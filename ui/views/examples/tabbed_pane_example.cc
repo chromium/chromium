@@ -20,12 +20,10 @@
 #include "ui/views/view_class_properties.h"
 
 using l10n_util::GetStringUTF16;
-using l10n_util::GetStringUTF8;
 
 namespace views::examples {
 
-TabbedPaneExample::TabbedPaneExample()
-    : ExampleBase(GetStringUTF8(IDS_TABBED_PANE_SELECT_LABEL).c_str()) {}
+TabbedPaneExample::TabbedPaneExample() = default;
 
 TabbedPaneExample::~TabbedPaneExample() {
   if (tabbed_pane_) {

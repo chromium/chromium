@@ -21,9 +21,7 @@ namespace views::examples {
 
 constexpr int kLayoutInset = 8;
 
-ToggleButtonExample::ToggleButtonExample()
-    : ExampleBase(
-          l10n_util::GetStringUTF8(IDS_TOGGLE_BUTTON_SELECT_LABEL).c_str()) {}
+ToggleButtonExample::ToggleButtonExample() = default;
 
 ToggleButtonExample::~ToggleButtonExample() = default;
 

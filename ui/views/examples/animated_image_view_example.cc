@@ -142,8 +142,7 @@ END_METADATA
 
 }  // namespace
 
-AnimatedImageViewExample::AnimatedImageViewExample()
-    : ExampleBase("Animated Image View") {}
+AnimatedImageViewExample::AnimatedImageViewExample() = default;
 
 AnimatedImageViewExample::~AnimatedImageViewExample() = default;
 

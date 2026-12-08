@@ -27,7 +27,6 @@
 #include "ui/views/view_class_properties.h"
 
 using l10n_util::GetStringUTF16;
-using l10n_util::GetStringUTF8;
 
 namespace views::examples {
 
@@ -87,8 +86,7 @@ class ScrollViewExample::ScrollableView : public BoxLayoutView {
   ui::ColorId to_color_id_;
 };
 
-ScrollViewExample::ScrollViewExample()
-    : ExampleBase(GetStringUTF8(IDS_SCROLL_VIEW_SELECT_LABEL).c_str()) {}
+ScrollViewExample::ScrollViewExample() = default;
 
 ScrollViewExample::~ScrollViewExample() = default;
 

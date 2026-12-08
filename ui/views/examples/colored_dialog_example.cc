@@ -189,7 +189,7 @@ void ColoredDialogChooser::OnFeedbackSubmit(std::u16string_view text) {
 BEGIN_METADATA(ColoredDialogChooser)
 END_METADATA
 
-ColoredDialogExample::ColoredDialogExample() : ExampleBase("Colored Dialog") {}
+ColoredDialogExample::ColoredDialogExample() = default;
 
 ColoredDialogExample::~ColoredDialogExample() = default;
 

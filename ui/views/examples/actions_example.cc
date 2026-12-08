@@ -208,7 +208,7 @@ std::u16string ControlTypeComboboxModel::GetItemAt(size_t index) const {
 
 }  // namespace
 
-ActionsExample::ActionsExample() : ExampleBase("Actions") {
+ActionsExample::ActionsExample() {
   subscriptions_.push_back(
       actions::ActionManager::Get().AppendActionItemInitializer(
           base::BindRepeating(&ActionsExample::CreateActions,

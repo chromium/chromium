@@ -27,7 +27,7 @@
 
 namespace views::examples {
 
-FlexLayoutExample::FlexLayoutExample() : LayoutExampleBase("Flex Layout") {}
+FlexLayoutExample::FlexLayoutExample() = default;
 
 FlexLayoutExample::~FlexLayoutExample() {
   interior_margin_.ResetControllers();

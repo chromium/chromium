@@ -21,8 +21,7 @@ using l10n_util::GetStringUTF8;
 
 namespace views::examples {
 
-LinkExample::LinkExample()
-    : ExampleBase(GetStringUTF8(IDS_LINK_SELECT_LABEL).c_str()) {}
+LinkExample::LinkExample() = default;
 
 LinkExample::~LinkExample() = default;
 

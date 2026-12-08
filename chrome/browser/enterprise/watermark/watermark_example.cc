@@ -58,8 +58,7 @@ END_METADATA
 }  // namespace
 
 WatermarkExample::WatermarkExample()
-    : ExampleBase("Watermark"),
-      rotation_sliders_(4),
+    : rotation_sliders_(4),
       rotation_slider_labels_(4),
       translate_sliders_(2),
       translate_slider_labels_(2) {}

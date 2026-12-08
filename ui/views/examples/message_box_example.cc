@@ -22,8 +22,7 @@ using l10n_util::GetStringUTF8;
 
 namespace views::examples {
 
-MessageBoxExample::MessageBoxExample()
-    : ExampleBase(GetStringUTF8(IDS_MESSAGE_SELECT_LABEL).c_str()) {}
+MessageBoxExample::MessageBoxExample() = default;
 
 MessageBoxExample::~MessageBoxExample() = default;
 

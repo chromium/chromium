@@ -13,7 +13,6 @@
 #include <utility>
 #include <vector>
 
-#include "base/check_op.h"
 #include "base/command_line.h"
 #include "base/memory/raw_ptr.h"
 #include "base/numerics/safe_conversions.h"
@@ -215,7 +214,6 @@ class ExamplesWindowContentsView : public View, public TabbedPaneListener {
       return;
     }
     slot.instance = slot.example.descriptor.create_fn.Run();
-    CHECK_EQ(slot.instance->example_title(), slot.example.name);
     // Set the container first, so that it's available to the example while
     // its views are created and attached. Build the example's view tree before
     // attaching it to the host, so that the views are added to the widget in

@@ -62,8 +62,7 @@ void FlexLayoutMultipleOrderExample::UpdateChildrenOnLayoutView::Layout(
 BEGIN_METADATA(FlexLayoutMultipleOrderExample, UpdateChildrenOnLayoutView)
 END_METADATA
 
-FlexLayoutMultipleOrderExample::FlexLayoutMultipleOrderExample()
-    : ExampleBase("Flex Layout Multiple Order") {}
+FlexLayoutMultipleOrderExample::FlexLayoutMultipleOrderExample() = default;
 
 FlexLayoutMultipleOrderExample::~FlexLayoutMultipleOrderExample() = default;
 

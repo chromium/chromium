@@ -20,7 +20,6 @@
 #include "ui/views/view.h"
 
 using l10n_util::GetStringUTF16;
-using l10n_util::GetStringUTF8;
 
 namespace views::examples {
 
@@ -32,8 +31,7 @@ const char* BoolToOnOff(bool value) {
 
 }  // namespace
 
-RadioButtonExample::RadioButtonExample()
-    : ExampleBase(GetStringUTF8(IDS_RADIO_BUTTON_SELECT_LABEL).c_str()) {}
+RadioButtonExample::RadioButtonExample() = default;
 
 RadioButtonExample::~RadioButtonExample() = default;
 

@@ -83,7 +83,7 @@ class VIEWS_EXAMPLES_EXPORT LayoutExampleBase : public ExampleBase,
     gfx::Size preferred_size_;
   };
 
-  explicit LayoutExampleBase(const char* title);
+  LayoutExampleBase();
   LayoutExampleBase(const LayoutExampleBase&) = delete;
   LayoutExampleBase& operator=(const LayoutExampleBase&) = delete;
   ~LayoutExampleBase() override;

@@ -14,7 +14,6 @@
 #include "base/logging.h"
 #include "base/strings/strcat.h"
 #include "base/strings/utf_string_conversions.h"
-#include "ui/base/l10n/l10n_util.h"
 #include "ui/base/models/combobox_model.h"
 #include "ui/base/models/dialog_model.h"
 #include "ui/views/bubble/bubble_dialog_model_host.h"
@@ -141,7 +140,7 @@ class DialogModelExampleDelegate : public ui::DialogModelDelegate {
 
 }  // namespace
 
-DialogModelExample::DialogModelExample() : ExampleBase("Dialog Model") {}
+DialogModelExample::DialogModelExample() = default;
 
 DialogModelExample::~DialogModelExample() = default;
 

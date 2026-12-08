@@ -60,9 +60,7 @@ DEFINE_VIEW_BUILDER(, views::examples::InkDropView)
 
 namespace views::examples {
 
-InkDropExample::InkDropExample() : ExampleBase("FloodFill Ink Drop") {}
-
-InkDropExample::InkDropExample(const char* title) : ExampleBase(title) {}
+InkDropExample::InkDropExample() = default;
 
 InkDropExample::~InkDropExample() = default;
 

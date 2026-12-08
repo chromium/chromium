@@ -9,7 +9,6 @@
 
 #include "base/memory/ptr_util.h"
 #include "base/strings/utf_string_conversions.h"
-#include "ui/base/l10n/l10n_util.h"
 #include "ui/base/metadata/metadata_header_macros.h"
 #include "ui/base/metadata/metadata_impl_macros.h"
 #include "ui/gfx/geometry/insets.h"
@@ -23,7 +22,6 @@
 #include "ui/views/controls/textfield/textfield.h"
 #include "ui/views/examples/example_combobox_model.h"
 #include "ui/views/examples/examples_color_id.h"
-#include "ui/views/examples/grit/views_examples_resources.h"
 #include "ui/views/layout/box_layout.h"
 #include "ui/views/layout/box_layout_view.h"
 #include "ui/views/layout/table_layout.h"
@@ -71,8 +69,7 @@ constexpr auto kElideBehaviors = std::to_array<const char* const>(
 
 }  // namespace
 
-LabelExample::LabelExample()
-    : ExampleBase(l10n_util::GetStringUTF8(IDS_LABEL_SELECT_LABEL).c_str()) {}
+LabelExample::LabelExample() = default;
 
 LabelExample::~LabelExample() {
   if (textfield_) {

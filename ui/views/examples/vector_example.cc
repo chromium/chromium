@@ -40,7 +40,6 @@
 #include "ui/views/view.h"
 
 using l10n_util::GetStringUTF16;
-using l10n_util::GetStringUTF8;
 
 namespace views::examples {
 
@@ -312,8 +311,7 @@ std::string CleanUpContents(const std::string& file_content,
   return result;
 }
 
-VectorExample::VectorExample()
-    : ExampleBase(GetStringUTF8(IDS_VECTOR_SELECT_LABEL).c_str()) {}
+VectorExample::VectorExample() = default;
 
 VectorExample::~VectorExample() = default;
 

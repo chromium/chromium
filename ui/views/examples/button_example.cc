@@ -187,7 +187,7 @@ END_VIEW_BUILDER
 DEFINE_VIEW_BUILDER(, ::views::examples::FabButton)
 
 namespace views::examples {
-ButtonExample::ButtonExample() : ExampleBase("Button") {
+ButtonExample::ButtonExample() {
   ui::ResourceBundle& rb = ui::ResourceBundle::GetSharedInstance();
   icon_ = rb.GetImageNamed(IDR_CLOSE_H).ToImageSkia();
 }

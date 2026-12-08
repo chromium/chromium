@@ -21,7 +21,6 @@
 #include "ui/views/view_class_properties.h"
 
 using l10n_util::GetStringUTF16;
-using l10n_util::GetStringUTF8;
 
 namespace {
 
@@ -50,8 +49,7 @@ class ExampleTreeViewDrawingProvider : public views::TreeViewDrawingProvider {
 namespace views::examples {
 
 TreeViewExample::TreeViewExample()
-    : ExampleBase(GetStringUTF8(IDS_TREE_VIEW_SELECT_LABEL).c_str()),
-      model_(std::make_unique<ui::TreeModelNode>(
+    : model_(std::make_unique<ui::TreeModelNode>(
           GetStringUTF16(IDS_TREE_VIEW_ROOT_NODE_LABEL))) {}
 
 TreeViewExample::~TreeViewExample() {

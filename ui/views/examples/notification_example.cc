@@ -55,9 +55,7 @@ gfx::Image CreateTestImage(const gfx::Size& size,
 
 namespace views::examples {
 
-NotificationExample::NotificationExample()
-    : ExampleBase(
-          l10n_util::GetStringUTF8(IDS_NOTIFICATION_SELECT_LABEL).c_str()) {
+NotificationExample::NotificationExample() {
   message_center::MessageCenter::Initialize();
 }
 

@@ -111,26 +111,20 @@ using ExampleDescriptorsTest = ExamplesTestBase;
 // A minimal example for tests.
 class TestExample : public ExampleBase {
  public:
-  TestExample() : ExampleBase("Test Example") {}
+  TestExample() = default;
 
   // ExampleBase:
   void CreateExampleView(View* container) override {}
 };
 
-// The name of each descriptor must match the title of the example it creates,
-// and must be unique.
-TEST_F(ExampleDescriptorsTest, NamesMatchExampleTitles) {
-  std::set<std::string> names;
+// Every example has a non-empty, unique title.
+TEST_F(ExampleDescriptorsTest, TitlesAreUnique) {
+  std::set<std::string> titles;
   for (const ExampleDescriptor& descriptor : CreateExampleDescriptors()) {
-    const std::string name = descriptor.title.Get();
-    EXPECT_FALSE(name.empty());
-    EXPECT_TRUE(names.insert(name).second)
-        << "Duplicate example name: " << name;
-    // Destroy each example before creating the next one; some examples (e.g.
-    // NotificationExample) don't support multiple instances.
-    std::unique_ptr<ExampleBase> example = descriptor.create_fn.Run();
-    ASSERT_TRUE(example) << name;
-    EXPECT_EQ(example->example_title(), name);
+    const std::string title = descriptor.title.Get();
+    EXPECT_FALSE(title.empty());
+    EXPECT_TRUE(titles.insert(title).second)
+        << "Duplicate example title: " << title;
   }
 }
 
@@ -140,9 +134,6 @@ TEST_F(ExampleDescriptorsTest, MakeExampleDescriptorUsesMessageId) {
       MakeExampleDescriptor<LabelExample>(IDS_LABEL_SELECT_LABEL);
   EXPECT_EQ(l10n_util::GetStringUTF8(IDS_LABEL_SELECT_LABEL),
             descriptor.title.Get());
-  std::unique_ptr<ExampleBase> example = descriptor.create_fn.Run();
-  ASSERT_TRUE(example);
-  EXPECT_EQ(example->example_title(), descriptor.title.Get());
 }
 
 // MakeExampleDescriptor() accepts the title itself.
@@ -150,9 +141,6 @@ TEST_F(ExampleDescriptorsTest, MakeExampleDescriptorUsesString) {
   const ExampleDescriptor descriptor =
       MakeExampleDescriptor<TestExample>("Test Example");
   EXPECT_EQ("Test Example", descriptor.title.Get());
-  std::unique_ptr<ExampleBase> example = descriptor.create_fn.Run();
-  ASSERT_TRUE(example);
-  EXPECT_EQ(example->example_title(), descriptor.title.Get());
 }
 
 // MakeExampleDescriptor() uses the given factory instead of the default one.

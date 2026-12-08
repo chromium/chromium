@@ -27,6 +27,7 @@
 #include "ui/views/examples/example_base.h"
 #include "ui/views/examples/example_descriptor.h"
 #include "ui/views/examples/examples_main_proc.h"
+#include "ui/views/examples/grit/views_examples_resources.h"
 #include "ui/views/layout/box_layout.h"
 #include "ui/views/view.h"
 
@@ -54,11 +55,10 @@ class LottieImageSource : public gfx::CanvasImageSource {
 
 class LottieExample : public views::examples::ExampleBase {
  public:
-  explicit LottieExample(const gfx::ImageSkia& image)
-      : ExampleBase("Lottie Example"), image_(image) {}
+  explicit LottieExample(const gfx::ImageSkia& image) : image_(image) {}
 
   explicit LottieExample(std::unique_ptr<lottie::Animation> animation)
-      : ExampleBase("Lottie Example"), animation_(std::move(animation)) {}
+      : animation_(std::move(animation)) {}
 
   LottieExample(const LottieExample&) = delete;
   LottieExample& operator=(const LottieExample&) = delete;
@@ -147,7 +147,7 @@ int main(int argc, char** argv) {
   views::examples::ExampleVector examples;
   if (use_animated_mode) {
     examples.push_back(views::examples::MakeExampleDescriptor<LottieExample>(
-        "Lottie Example",
+        IDS_LOTTIE_SELECT_LABEL,
         base::BindRepeating(&CreateAnimatedLottieExample, skottie)));
   } else {
     int frame = 0;
@@ -172,7 +172,7 @@ int main(int argc, char** argv) {
     }
     // `image_skia` draws from `animation`, which outlives the examples window.
     examples.push_back(views::examples::MakeExampleDescriptor<LottieExample>(
-        "Lottie Example",
+        IDS_LOTTIE_SELECT_LABEL,
         base::BindRepeating(&CreateStaticLottieExample, image_skia)));
   }
 

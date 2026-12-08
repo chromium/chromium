@@ -19,9 +19,7 @@
 
 namespace views::examples {
 
-TypographyExample::TypographyExample()
-    : ExampleBase(
-          l10n_util::GetStringUTF8(IDS_TYPOGRAPHY_SELECT_LABEL).c_str()) {}
+TypographyExample::TypographyExample() = default;
 
 TypographyExample::~TypographyExample() = default;
 

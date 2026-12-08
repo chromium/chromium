@@ -101,7 +101,7 @@ class ExampleBubble : public BubbleDialogDelegateView {
 BEGIN_METADATA(ExampleBubble)
 END_METADATA
 
-BubbleExample::BubbleExample() : ExampleBase("Bubble") {}
+BubbleExample::BubbleExample() = default;
 
 BubbleExample::~BubbleExample() = default;
 

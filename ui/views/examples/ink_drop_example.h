@@ -23,8 +23,6 @@ class VIEWS_EXAMPLES_EXPORT InkDropExample : public ExampleBase {
   void CreateExampleView(View* container) override;
 
  protected:
-  explicit InkDropExample(const char* title);
-
   virtual void CreateInkDrop();
 
   View* ink_drop_view() { return ink_drop_view_; }

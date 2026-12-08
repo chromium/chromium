@@ -22,7 +22,6 @@
 #include "ui/views/layout/table_layout.h"
 
 using l10n_util::GetStringUTF16;
-using l10n_util::GetStringUTF8;
 
 namespace views::examples {
 
@@ -113,8 +112,7 @@ LoginBubbleDialogView::LoginBubbleDialogView(
   password_->SetTextInputType(ui::TEXT_INPUT_TYPE_PASSWORD);
 }
 
-LoginBubbleDialogExample::LoginBubbleDialogExample()
-    : ExampleBase(GetStringUTF8(IDS_LOGIN_SELECT_LABEL).c_str()) {}
+LoginBubbleDialogExample::LoginBubbleDialogExample() = default;
 
 LoginBubbleDialogExample::~LoginBubbleDialogExample() = default;
 

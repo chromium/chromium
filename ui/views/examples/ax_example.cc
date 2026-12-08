@@ -15,7 +15,7 @@
 
 namespace views::examples {
 
-AxExample::AxExample() : ExampleBase("Accessibility Features") {}
+AxExample::AxExample() = default;
 
 AxExample::~AxExample() = default;
 

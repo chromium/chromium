@@ -144,7 +144,7 @@ ProposedLayout CenteringLayoutManager::CalculateProposedLayout(
   return layout;
 }
 
-FadeAnimationExample::FadeAnimationExample() : ExampleBase("Fade Animation") {}
+FadeAnimationExample::FadeAnimationExample() = default;
 
 FadeAnimationExample::~FadeAnimationExample() = default;
 

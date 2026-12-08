@@ -9,6 +9,7 @@
 #include "ui/views/examples/example_descriptor.h"
 #include "ui/views/examples/examples_exit_code.h"
 #include "ui/views/examples/examples_main_proc.h"
+#include "ui/views/examples/grit/views_examples_resources.h"
 
 namespace views::examples {
 
@@ -22,7 +23,7 @@ TEST(ExamplesTest, TestViewsExamplesLaunches) {
 TEST(ExamplesTest, TestViewsExamplesLaunchesWithArgs) {
   ExampleVector examples;
   examples.push_back(
-      MakeExampleDescriptor<AxExample>("Accessibility Features"));
+      MakeExampleDescriptor<AxExample>(IDS_ACCESSIBILITY_SELECT_LABEL));
   const ExamplesExitCode exit_code =
       ExamplesMainProc(/*under_test=*/true, std::move(examples));
   // Check the status of the Skia Gold comparison.

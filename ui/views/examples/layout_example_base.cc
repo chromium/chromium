@@ -206,7 +206,7 @@ Textfield* LayoutExampleBase::ChildPanel::CreateTextfield(
 BEGIN_METADATA(LayoutExampleBase, ChildPanel)
 END_METADATA
 
-LayoutExampleBase::LayoutExampleBase(const char* title) : ExampleBase(title) {}
+LayoutExampleBase::LayoutExampleBase() = default;
 
 LayoutExampleBase::~LayoutExampleBase() {
   if (layout_panel_) {

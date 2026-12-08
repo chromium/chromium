@@ -23,12 +23,10 @@
 #include "ui/views/widget/widget.h"
 
 using l10n_util::GetStringUTF16;
-using l10n_util::GetStringUTF8;
 
 namespace views::examples {
 
-BadgeExample::BadgeExample()
-    : ExampleBase(GetStringUTF8(IDS_BADGE_SELECT_LABEL).c_str()) {}
+BadgeExample::BadgeExample() = default;
 
 BadgeExample::~BadgeExample() = default;
 

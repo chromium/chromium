@@ -44,7 +44,6 @@
 #include "ui/views/widget/widget.h"
 
 using l10n_util::GetStringUTF16;
-using l10n_util::GetStringUTF8;
 
 namespace views::examples {
 
@@ -642,8 +641,7 @@ DraggableMenuRunnerFactory::MenuItemClipboardFormatType() {
   return *type;
 }
 
-MenuExample::MenuExample()
-    : ExampleBase(GetStringUTF8(IDS_MENU_SELECT_LABEL).c_str()) {}
+MenuExample::MenuExample() = default;
 
 MenuExample::~MenuExample() = default;
 

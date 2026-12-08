@@ -9,7 +9,21 @@
   </outputs>
   <release seq="1">
     <messages fallback_to_english="true">
+      <!-- accessibility example -->
+      <message translateable="false" name="IDS_ACCESSIBILITY_SELECT_LABEL">
+        Accessibility Features
+      </message>
+
+      <!-- animated image view example -->
+      <message translateable="false" name="IDS_ANIMATED_IMAGE_VIEW_SELECT_LABEL">
+        Animated Image View
+      </message>
+
       <!-- animation example -->
+      <message translateable="false" name="IDS_ANIMATION_SELECT_LABEL">
+        Animation
+      </message>
+
       <message translateable="false" name="IDS_ABORT_ANIMATION_BUTTON">
         Abort Animation
       </message>
@@ -19,6 +33,10 @@
       </message>
 
       <!-- actions example -->
+      <message translateable="false" name="IDS_ACTIONS_SELECT_LABEL">
+        Actions
+      </message>
+
       <message translateable="false" name="IDS_ASSIGN_ACTION_TO_CONTROL">
         Assign
       </message>
@@ -92,12 +110,40 @@
         Try this out!
       </message>
 
+      <!-- box layout example -->
+      <message translateable="false" name="IDS_BOX_LAYOUT_SELECT_LABEL">
+        Box Layout
+      </message>
+
+      <!-- bubble example -->
+      <message translateable="false" name="IDS_BUBBLE_SELECT_LABEL">
+        Bubble
+      </message>
+
       <!-- button example -->
+      <message translateable="false" name="IDS_BUTTON_SELECT_LABEL">
+        Button
+      </message>
+
       <message translateable="false" name="IDS_BUTTON_IMAGE_BUTTON_AX_LABEL">
         Close Button
       </message>
 
+      <!-- button sticker sheet example -->
+      <message translateable="false" name="IDS_BUTTON_STICKER_SHEET_SELECT_LABEL">
+        Button (Sticker Sheet)
+      </message>
+
+      <!-- checkbox example -->
+      <message translateable="false" name="IDS_CHECKBOX_SELECT_LABEL">
+        Checkbox
+      </message>
+
       <!-- colored dialog example -->
+      <message translateable="false" name="IDS_COLORED_DIALOG_SELECT_LABEL">
+        Colored Dialog
+      </message>
+
       <message translateable="false" name="IDS_COLORED_DIALOG_CHOOSER_CHECKBOX">
         Use Dark Theme
       </message>
@@ -137,6 +183,10 @@
       </message>
 
       <!-- designer example -->
+      <message translateable="false" name="IDS_DESIGNER_SELECT_LABEL">
+        Designer
+      </message>
+
       <message translateable="false" name="IDS_DESIGNER_COMBOBOX_NAME">
         Combo Box
       </message>
@@ -197,6 +247,35 @@
         Show
       </message>
 
+      <!-- dialog model example -->
+      <message translateable="false" name="IDS_DIALOG_MODEL_SELECT_LABEL">
+        Dialog Model
+      </message>
+
+      <!-- fade animation example -->
+      <message translateable="false" name="IDS_FADE_ANIMATION_SELECT_LABEL">
+        Fade Animation
+      </message>
+
+      <!-- flex layout example -->
+      <message translateable="false" name="IDS_FLEX_LAYOUT_SELECT_LABEL">
+        Flex Layout
+      </message>
+
+      <!-- flex layout multiple order example -->
+      <message translateable="false" name="IDS_FLEX_LAYOUT_MULTIPLE_ORDER_SELECT_LABEL">
+        Flex Layout Multiple Order
+      </message>
+
+      <!-- ink drop examples -->
+      <message translateable="false" name="IDS_INK_DROP_SELECT_LABEL">
+        FloodFill Ink Drop
+      </message>
+
+      <message translateable="false" name="IDS_SQUARE_INK_DROP_SELECT_LABEL">
+        Square Ink Drop
+      </message>
+
       <!-- label example -->
       <message translateable="false" name="IDS_LABEL_SELECT_LABEL">
         Label
@@ -254,6 +333,11 @@
       </message>
       <message translateable="false" name="IDS_LOGIN_OK_BUTTON_LABEL">
         LOGIN
+      </message>
+
+      <!-- lottie viewer -->
+      <message translateable="false" name="IDS_LOTTIE_SELECT_LABEL">
+        Lottie Example
       </message>
 
       <!-- menu example -->
@@ -455,6 +539,11 @@
         Added at 1
       </message>
 
+      <!-- table example -->
+      <message translateable="false" name="IDS_TABLE_SELECT_LABEL">
+        Table
+      </message>
+
       <!-- textarea example -->
       <message translateable="false" name="IDS_TEXTAREA_SELECT_LABEL">
          Textarea
@@ -620,6 +709,11 @@
       </message>
       <message translateable="false" name="IDS_VECTOR_SELECT_LABEL">
         Vector Icon
+      </message>
+
+      <!-- vector icon viewer -->
+      <message translateable="false" name="IDS_VECTOR_ICON_VIEWER_SELECT_LABEL">
+        Vector Icon Viewer
       </message>
 
       <!-- webview example -->

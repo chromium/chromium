@@ -119,8 +119,7 @@ class DialogExampleDialog : public DialogExampleDelegate<DialogDelegateView> {
 };
 
 DialogExample::DialogExample()
-    : ExampleBase("Dialog"),
-      mode_model_({
+    : mode_model_({
           ui::SimpleComboboxModel::Item(u"Modeless"),
           ui::SimpleComboboxModel::Item(u"Window Modal"),
           ui::SimpleComboboxModel::Item(u"Child Modal"),
