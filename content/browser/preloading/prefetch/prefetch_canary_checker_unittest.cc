@@ -24,10 +24,6 @@
 #include "services/network/test/test_network_context.h"
 #include "testing/gtest/include/gtest/gtest.h"
 
-#if BUILDFLAG(IS_MAC)
-#include "base/mac/mac_util.h"
-#endif
-
 namespace content {
 namespace {
 
@@ -461,36 +457,6 @@ TEST_F(PrefetchCanaryCheckerTest, Timeout) {
 
   histogram_tester.ExpectUniqueSample(
       "PrefetchProxy.CanaryChecker.FinalState.DNS", true, 1);
-}
-
-TEST_F(PrefetchCanaryCheckerTest, CacheEntryAge) {
-#if BUILDFLAG(IS_MAC)
-  // TODO(crbug.com/434660312): Re-enable on macOS 26 once issues with
-  // unexpected test timeout failures are resolved.
-  if (base::mac::MacOSMajorVersion() == 26) {
-    GTEST_SKIP() << "Disabled on macOS Tahoe.";
-  }
-#endif
-
-  base::HistogramTester histogram_tester;
-  GURL probe_url("https://probe-url.com");
-
-  std::unique_ptr<PrefetchCanaryChecker> checker = MakeChecker(probe_url);
-  checker->RunChecksIfNeeded();
-  RunUntilIdle();
-  NetworkContext()->MakeDNSResolveSuccess(probe_url);
-  RunUntilIdle();
-  EXPECT_TRUE(checker->CanaryCheckSuccessful().value());
-
-  task_environment()->FastForwardBy(base::Hours(24));
-  EXPECT_TRUE(checker->CanaryCheckSuccessful().value());
-
-  histogram_tester.ExpectBucketCount(
-      "PrefetchProxy.CanaryChecker.CacheEntryAge.DNS", 0, 1);
-  histogram_tester.ExpectBucketCount(
-      "PrefetchProxy.CanaryChecker.CacheEntryAge.DNS", 24, 1);
-  histogram_tester.ExpectTotalCount(
-      "PrefetchProxy.CanaryChecker.CacheEntryAge.DNS", 2);
 }
 
 }  // namespace

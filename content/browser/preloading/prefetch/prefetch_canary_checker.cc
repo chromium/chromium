@@ -43,8 +43,6 @@ const char kFinalResultHistogram[] = "PrefetchProxy.CanaryChecker.FinalState";
 const char kTimeUntilSuccess[] = "PrefetchProxy.CanaryChecker.TimeUntilSuccess";
 const char kTimeUntilFailure[] = "PrefetchProxy.CanaryChecker.TimeUntilFailure";
 const char kNetErrorHistogram[] = "PrefetchProxy.CanaryChecker.NetError";
-const char kCacheEntryAgeHistogram[] =
-    "PrefetchProxy.CanaryChecker.CacheEntryAge";
 const char kCacheLookupResult[] =
     "PrefetchProxy.CanaryChecker.CacheLookupResult";
 
@@ -346,12 +344,6 @@ std::optional<bool> PrefetchCanaryChecker::LookupAndRunChecksIfNeeded() {
 
   const PrefetchCanaryChecker::CacheEntry& entry = it->second;
   base::TimeDelta cache_entry_age = base::Time::Now() - entry.last_modified;
-
-  base::LinearHistogram::FactoryTimeGet(
-      AppendNameToHistogram(kCacheEntryAgeHistogram),
-      base::Hours(0) /* minimum */, base::Hours(72) /* maximum */,
-      50 /* bucket_count */, base::HistogramBase::kUmaTargetedHistogramFlag)
-      ->Add(cache_entry_age.InHours());
 
   // Check if the cache entry should be revalidated because it has expired or
   // cache_entry_age is negative because the clock was moved back.
