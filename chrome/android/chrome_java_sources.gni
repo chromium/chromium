@@ -672,7 +672,6 @@ chrome_java_sources = [
   "java/src/org/chromium/chrome/browser/download/service/DownloadBackgroundTaskCallback.java",
   "java/src/org/chromium/chrome/browser/download/service/DownloadTaskScheduler.java",
   "java/src/org/chromium/chrome/browser/dragdrop/ChromeDragAndDropBrowserDelegate.java",
-  "java/src/org/chromium/chrome/browser/dragdrop/ChromeDragDropUtils.java",
   "java/src/org/chromium/chrome/browser/dragdrop/ChromeTabbedOnDragListener.java",
   "java/src/org/chromium/chrome/browser/dragdrop/DragAndDropLauncherActivity.java",
   "java/src/org/chromium/chrome/browser/enterprise/PlatformAuthEntraTokensReader.java",

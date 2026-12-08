@@ -893,7 +893,6 @@ if (is_android) {
       "chrome_junit_tests_org.chromium.chrome.browser.dragdrop") {
     sources = [
       "src/org/chromium/chrome/browser/dragdrop/ChromeDragAndDropBrowserDelegateUnitTest.java",
-      "src/org/chromium/chrome/browser/dragdrop/ChromeDragDropUtilsUnitTest.java",
       "src/org/chromium/chrome/browser/dragdrop/ChromeTabbedOnDragListenerUnitTest.java",
       "src/org/chromium/chrome/browser/dragdrop/DragAndDropLauncherActivityUnitTest.java",
     ]

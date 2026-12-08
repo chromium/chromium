@@ -52,6 +52,7 @@ import org.chromium.chrome.browser.customtabs.CustomTabIntentDataProvider;
 import org.chromium.chrome.browser.customtabs.CustomTabsConnection;
 import org.chromium.chrome.browser.customtabs.IncognitoCustomTabIntentDataProvider;
 import org.chromium.chrome.browser.document.ChromeLauncherActivity;
+import org.chromium.chrome.browser.dragdrop.ChromeDragDropUtils;
 import org.chromium.chrome.browser.externalnav.IntentWithRequestMetadataHandler;
 import org.chromium.chrome.browser.externalnav.IntentWithRequestMetadataHandler.RequestMetadata;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
@@ -322,8 +323,7 @@ public class IntentHandler {
             "org.chromium.chrome.browser.launched_via_chrome_launcher_activity";
 
     /** An enum to indicate whether the intent is created by link or tab. */
-    public static final String EXTRA_URL_DRAG_SOURCE =
-            "org.chromium.chrome.browser.url_drag_source";
+    public static final String EXTRA_URL_DRAG_SOURCE = ChromeDragDropUtils.EXTRA_URL_DRAG_SOURCE;
 
     /** The id of a dragged tab that attempts to launch the intent. */
     public static final String EXTRA_DRAGGED_TAB_ID = "org.chromium.chrome.browser.dragdrop.tab_id";

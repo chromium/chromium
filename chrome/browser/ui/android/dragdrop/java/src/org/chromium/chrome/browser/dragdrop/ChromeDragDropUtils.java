@@ -13,8 +13,6 @@ import android.text.format.DateUtils;
 import org.chromium.base.metrics.RecordHistogram;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
-import org.chromium.chrome.R;
-import org.chromium.chrome.browser.IntentHandler;
 import org.chromium.chrome.browser.preferences.ChromePreferenceKeys;
 import org.chromium.chrome.browser.preferences.ChromeSharedPreferences;
 import org.chromium.chrome.browser.tab.Tab;
@@ -30,6 +28,10 @@ import java.util.List;
 /** Utility class for Chrome drag and drop implementations. */
 @NullMarked
 public class ChromeDragDropUtils {
+    /** An enum to indicate whether the intent is created by link or tab. */
+    public static final String EXTRA_URL_DRAG_SOURCE =
+            "org.chromium.chrome.browser.url_drag_source";
+
     private static final int MAX_TAB_OR_GROUP_TEARING_FAILURE_COUNT_PER_DAY = 10;
 
     /**
@@ -77,12 +79,12 @@ public class ChromeDragDropUtils {
      * @return The {@link DragDropType} of the dragged data.
      */
     public static @DragDropType int getDragDropTypeFromIntent(Intent intent) {
-        return switch (intent.getIntExtra(
-                IntentHandler.EXTRA_URL_DRAG_SOURCE, UrlIntentSource.UNKNOWN)) {
+        return switch (intent.getIntExtra(EXTRA_URL_DRAG_SOURCE, UrlIntentSource.UNKNOWN)) {
             case UrlIntentSource.LINK -> DragDropType.LINK_TO_NEW_INSTANCE;
             case UrlIntentSource.TAB_IN_STRIP,
                     UrlIntentSource.TAB_GROUP_IN_STRIP,
-                    UrlIntentSource.MULTI_TAB_IN_STRIP -> DragDropType.TAB_STRIP_TO_NEW_INSTANCE;
+                    UrlIntentSource.MULTI_TAB_IN_STRIP ->
+                    DragDropType.TAB_STRIP_TO_NEW_INSTANCE;
             default -> DragDropType.UNKNOWN_TO_NEW_INSTANCE;
         };
     }

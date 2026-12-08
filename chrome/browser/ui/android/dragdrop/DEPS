@@ -1,6 +1,7 @@
 include_rules = [
   "-chrome/android",
   "-chrome/browser",
+  "+chrome/browser/preferences",
   "+chrome/browser/tab",
   "+chrome/browser/tabmodel",
 ]

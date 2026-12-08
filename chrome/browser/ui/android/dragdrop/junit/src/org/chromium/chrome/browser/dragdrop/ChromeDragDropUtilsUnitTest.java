@@ -13,7 +13,6 @@ import org.junit.Test;
 import org.junit.runner.RunWith;
 
 import org.chromium.base.test.BaseRobolectricTestRunner;
-import org.chromium.chrome.browser.IntentHandler;
 import org.chromium.ui.dragdrop.DragDropMetricUtils.DragDropType;
 import org.chromium.ui.dragdrop.DragDropMetricUtils.UrlIntentSource;
 
@@ -40,7 +39,7 @@ public class ChromeDragDropUtilsUnitTest {
     private void testGetDragDropTypeFromIntent(
             @UrlIntentSource int intentSrc, @DragDropType int dragDropType) {
         Intent intent = new Intent();
-        intent.putExtra(IntentHandler.EXTRA_URL_DRAG_SOURCE, intentSrc);
+        intent.putExtra(ChromeDragDropUtils.EXTRA_URL_DRAG_SOURCE, intentSrc);
         assertEquals(
                 "The DragDropType should match.",
                 dragDropType,
