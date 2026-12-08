@@ -119,4 +119,13 @@ public final class JniZeroSampleTest {
         raw2.release();
         Assert.assertThrows(IllegalStateException.class, () -> Sample.isNullPtr(raw1));
     }
+
+    @Test
+    public void testThrowingCalledByNativesChecksExceptionBeforePostCallWork() {
+        Sample.sLastReceivedPtr = null;
+        Assert.assertTrue(Sample.testThrowingCalledByNatives());
+        Assert.assertNotNull(Sample.sLastReceivedPtr);
+        Assert.assertThrows(
+                IllegalStateException.class, () -> Sample.getValue(Sample.sLastReceivedPtr));
+    }
 }

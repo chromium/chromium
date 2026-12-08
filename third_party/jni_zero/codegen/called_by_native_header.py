@@ -421,35 +421,42 @@ def method_definition(sb,
                  for p in cbn.params)
 
   with sb.block(after='\n'):
-    if not is_muxing:
-      receiver_arg = _call_context(sb, cbn, 'obj.obj()')
-
     param_args = [_prep_param(sb, java_class, cbn, p) for p in cbn.params]
-    if use_weak_called_by_natives:
-      callee = f'::JniWeak_{cbn.muxed_name}'
-      call_args = ['env']
-      if not cbn.static:
-        call_args.append('obj.obj()')
-      call_args.extend(param_args)
-    elif is_muxing:
-      callee, call_args = _muxed_call_expr(cbn, 'obj.obj()', param_args)
+    return_rvalue = '_ret'
+
+    if is_muxing:
+      if use_weak_called_by_natives:
+        callee = f'::JniWeak_{cbn.muxed_name}'
+        call_args = ['env']
+        if not cbn.static:
+          call_args.append('obj.obj()')
+        call_args.extend(param_args)
+      else:
+        callee, call_args = _muxed_call_expr(cbn, 'obj.obj()', param_args)
+      if not is_void:
+        sb('auto _ret = ')
+      with sb.statement():
+        sb(callee)
+        sb.param_list(call_args)
     else:
-      callee = f'env->{_jni_function_name(cbn)}'
-      call_args = [receiver_arg, 'call_context.method_id()'] + param_args
-
-    if not is_void:
-      return_rvalue = '_ret'
-      sb('auto _ret = ')
-
-    with sb.statement():
-      sb(callee)
-      sb.param_list(call_args)
+      if not is_void:
+        raw_ret_type = (f'j{return_type.primitive_name}'
+                        if return_type.is_primitive() else 'jobject')
+        sb(f'{raw_ret_type} _ret;\n')
+      with sb.block():
+        receiver_arg = _call_context(sb, cbn, 'obj.obj()')
+        call_args = [receiver_arg, 'call_context.method_id()'] + param_args
+        if not is_void:
+          sb('_ret = ')
+        with sb.statement():
+          sb(f'env->{_jni_function_name(cbn)}')
+          sb.param_list(call_args)
 
     for p in cbn.params:
       if (p.java_type.is_safe_pointer()
           and p.java_type.class_without_prefix == java_types.JNI_PTR_CLASS):
-        converted_name = f'converted_{p.name}'
-        sb(f'::jni_zero::internal::ReleaseJavaJniPtr(env, {converted_name});\n')
+        sb(f'::jni_zero::internal::ReleaseJavaJniPtr(env, converted_{p.name});\n'
+           )
 
     if is_void:
       return

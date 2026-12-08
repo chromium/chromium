@@ -149,6 +149,27 @@ public class Sample {
         Log.i(TAG, "Array of enum worked.");
     }
 
+    @CalledByNative
+    static void acceptSafePtrAndThrow(JniPtr<NativeObjectToken> ptr) {
+        sLastReceivedPtr = ptr;
+        throw new RuntimeException("expected");
+    }
+
+    @CalledByNative
+    static int getLastReceivedPtrValue() {
+        return getValue(sLastReceivedPtr);
+    }
+
+    @CalledByNative
+    static @JniType("::jni_zero::sample::ExceptionCheckProbe") Sample
+            throwBeforeReturnConversion() {
+        throw new RuntimeException("expected");
+    }
+
+    public static boolean testThrowingCalledByNatives() {
+        return SampleJni.get().testThrowingCalledByNatives();
+    }
+
     @NativeMethods
     interface Natives {
         void doSomething();
@@ -177,5 +198,7 @@ public class Sample {
         int getDeletedCount();
 
         int updateAccessedFields(Sample sample, int delta);
+
+        boolean testThrowingCalledByNatives();
     }
 }

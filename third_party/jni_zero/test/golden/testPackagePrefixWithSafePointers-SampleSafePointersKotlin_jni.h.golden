@@ -189,22 +189,24 @@ static void Java_SampleSafePointersKotlin_onPtr(
     ::jni_zero::JavaRef<jobject> obj,
     ::jni_zero::tests::KotlinNativeObj* ptr,
     ::jni_zero::tests::KotlinNativeObj* nullablePtr) {
-  static std::atomic<jmethodID> cached_method_id(nullptr);
-  jclass clazz = org_jni_1zero_SampleSafePointersKotlin_clazz(env);
-  ::jni_zero::internal::JniJavaCallContext<true> call_context;
-  call_context.Init<::jni_zero::MethodID::TYPE_INSTANCE>(
-      env,
-      clazz,
-      "onPtr",
-      "(Linternal/org/jni_zero/JniPtr;Linternal/org/jni_zero/JniPtr;)V",
-      &cached_method_id);
   ::jni_zero::ScopedJavaLocalRef<jobject> converted_ptr = ::jni_zero::internal::CreateJavaJniPtr(env, reinterpret_cast<jlong>(ptr));
   ::jni_zero::ScopedJavaLocalRef<jobject> converted_nullablePtr = ::jni_zero::internal::CreateJavaJniPtr(env, reinterpret_cast<jlong>(nullablePtr));
-  env->CallVoidMethod(
-      obj.obj(),
-      call_context.method_id(),
-      converted_ptr.obj(),
-      converted_nullablePtr.obj());
+  {
+    static std::atomic<jmethodID> cached_method_id(nullptr);
+    jclass clazz = org_jni_1zero_SampleSafePointersKotlin_clazz(env);
+    ::jni_zero::internal::JniJavaCallContext<true> call_context;
+    call_context.Init<::jni_zero::MethodID::TYPE_INSTANCE>(
+        env,
+        clazz,
+        "onPtr",
+        "(Linternal/org/jni_zero/JniPtr;Linternal/org/jni_zero/JniPtr;)V",
+        &cached_method_id);
+    env->CallVoidMethod(
+        obj.obj(),
+        call_context.method_id(),
+        converted_ptr.obj(),
+        converted_nullablePtr.obj());
+  }
   ::jni_zero::internal::ReleaseJavaJniPtr(env, converted_ptr);
   ::jni_zero::internal::ReleaseJavaJniPtr(env, converted_nullablePtr);
 }
@@ -213,18 +215,20 @@ static void Java_SampleSafePointersKotlin_onUniquePtr(
     JNIEnv* env,
     ::jni_zero::JavaRef<jobject> obj,
     ::jni_zero::JniUniquePtr<::jni_zero::tests::KotlinNativeObj>&& ptr) {
-  static std::atomic<jmethodID> cached_method_id(nullptr);
-  jclass clazz = org_jni_1zero_SampleSafePointersKotlin_clazz(env);
-  ::jni_zero::internal::JniJavaCallContext<true> call_context;
-  call_context.Init<::jni_zero::MethodID::TYPE_INSTANCE>(
-      env,
-      clazz,
-      "onUniquePtr",
-      "(Linternal/org/jni_zero/JniUniquePtr;)V",
-      &cached_method_id);
   jlong converted_ptr_deleter = ptr.deleter_address();
   ::jni_zero::ScopedJavaLocalRef<jobject> converted_ptr = ::jni_zero::internal::CreateJavaJniUniquePtr(env, reinterpret_cast<jlong>(ptr.release()), converted_ptr_deleter, JNI_ZERO_SAFE_PTR_CONTEXT("passed to org.jni_zero.SampleSafePointersKotlin#onUniquePtr parameter ptr"));
-  env->CallVoidMethod(obj.obj(), call_context.method_id(), converted_ptr.obj());
+  {
+    static std::atomic<jmethodID> cached_method_id(nullptr);
+    jclass clazz = org_jni_1zero_SampleSafePointersKotlin_clazz(env);
+    ::jni_zero::internal::JniJavaCallContext<true> call_context;
+    call_context.Init<::jni_zero::MethodID::TYPE_INSTANCE>(
+        env,
+        clazz,
+        "onUniquePtr",
+        "(Linternal/org/jni_zero/JniUniquePtr;)V",
+        &cached_method_id);
+    env->CallVoidMethod(obj.obj(), call_context.method_id(), converted_ptr.obj());
+  }
 }
 
 

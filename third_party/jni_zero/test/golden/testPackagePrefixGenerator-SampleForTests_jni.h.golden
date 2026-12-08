@@ -763,16 +763,19 @@ static ::jni_zero::ScopedJavaLocalRef<jobject> Java_SampleForTests_Constructor(
     JNIEnv* env,
     JniIntWrapper foo,
     JniIntWrapper bar) {
-  static std::atomic<jmethodID> cached_method_id(nullptr);
-  jclass clazz = org_jni_1zero_SampleForTests_clazz(env);
-  ::jni_zero::internal::JniJavaCallContext<true> call_context;
-  call_context.Init<::jni_zero::MethodID::TYPE_INSTANCE>(
-      env,
-      clazz,
-      "<init>",
-      "(II)V",
-      &cached_method_id);
-  auto _ret = env->NewObject(clazz, call_context.method_id(), as_jint(foo), as_jint(bar));
+  jobject _ret;
+  {
+    static std::atomic<jmethodID> cached_method_id(nullptr);
+    jclass clazz = org_jni_1zero_SampleForTests_clazz(env);
+    ::jni_zero::internal::JniJavaCallContext<true> call_context;
+    call_context.Init<::jni_zero::MethodID::TYPE_INSTANCE>(
+        env,
+        clazz,
+        "<init>",
+        "(II)V",
+        &cached_method_id);
+    _ret = env->NewObject(clazz, call_context.method_id(), as_jint(foo), as_jint(bar));
+  }
   return ::jni_zero::ScopedJavaLocalRef<jobject>::Adopt(env, _ret);
 }
 
@@ -781,16 +784,19 @@ static ::jni_zero::ScopedJavaLocalRef<jobject> Java_SampleForTests_addStructA(
     ::jni_zero::JavaRef<jobject> obj,
     ::jni_zero::JavaRef<jobject> a,
     ::jni_zero::JavaRef<jobject> b) {
-  static std::atomic<jmethodID> cached_method_id(nullptr);
-  jclass clazz = org_jni_1zero_SampleForTests_clazz(env);
-  ::jni_zero::internal::JniJavaCallContext<true> call_context;
-  call_context.Init<::jni_zero::MethodID::TYPE_INSTANCE>(
-      env,
-      clazz,
-      "addStructA",
-      "(Lthis/is/a/package/prefix/org/jni_zero/SampleForTests$InnerStructA;Lthis/is/a/package/prefix/org/jni_zero/extrapackage/ImportsTinySample;)Lthis/is/a/package/prefix/org/jni_zero/SampleForTests$InnerStructA;",
-      &cached_method_id);
-  auto _ret = env->CallObjectMethod(obj.obj(), call_context.method_id(), a.obj(), b.obj());
+  jobject _ret;
+  {
+    static std::atomic<jmethodID> cached_method_id(nullptr);
+    jclass clazz = org_jni_1zero_SampleForTests_clazz(env);
+    ::jni_zero::internal::JniJavaCallContext<true> call_context;
+    call_context.Init<::jni_zero::MethodID::TYPE_INSTANCE>(
+        env,
+        clazz,
+        "addStructA",
+        "(Lthis/is/a/package/prefix/org/jni_zero/SampleForTests$InnerStructA;Lthis/is/a/package/prefix/org/jni_zero/extrapackage/ImportsTinySample;)Lthis/is/a/package/prefix/org/jni_zero/SampleForTests$InnerStructA;",
+        &cached_method_id);
+    _ret = env->CallObjectMethod(obj.obj(), call_context.method_id(), a.obj(), b.obj());
+  }
   return ::jni_zero::ScopedJavaLocalRef<jobject>::Adopt(env, _ret);
 }
 
@@ -798,16 +804,19 @@ static ::jni_zero::ScopedJavaLocalRef<jclass> Java_SampleForTests_getClass(
     JNIEnv* env,
     ::jni_zero::JavaRef<jobject> obj,
     ::jni_zero::JavaRef<jclass> arg0) {
-  static std::atomic<jmethodID> cached_method_id(nullptr);
-  jclass clazz = org_jni_1zero_SampleForTests_clazz(env);
-  ::jni_zero::internal::JniJavaCallContext<true> call_context;
-  call_context.Init<::jni_zero::MethodID::TYPE_INSTANCE>(
-      env,
-      clazz,
-      "getClass",
-      "(Ljava/lang/Class;)Ljava/lang/Class;",
-      &cached_method_id);
-  auto _ret = env->CallObjectMethod(obj.obj(), call_context.method_id(), arg0.obj());
+  jobject _ret;
+  {
+    static std::atomic<jmethodID> cached_method_id(nullptr);
+    jclass clazz = org_jni_1zero_SampleForTests_clazz(env);
+    ::jni_zero::internal::JniJavaCallContext<true> call_context;
+    call_context.Init<::jni_zero::MethodID::TYPE_INSTANCE>(
+        env,
+        clazz,
+        "getClass",
+        "(Ljava/lang/Class;)Ljava/lang/Class;",
+        &cached_method_id);
+    _ret = env->CallObjectMethod(obj.obj(), call_context.method_id(), arg0.obj());
+  }
   jclass _ret2 = static_cast<jclass>(_ret);
   return ::jni_zero::ScopedJavaLocalRef<jclass>::Adopt(env, _ret2);
 }
@@ -817,15 +826,6 @@ static std::string Java_SampleForTests_getFirstString(
     ::jni_zero::JavaRef<jobject> obj,
     std::vector<const char*> const& array,
     const char* const& finalArg) {
-  static std::atomic<jmethodID> cached_method_id(nullptr);
-  jclass clazz = org_jni_1zero_SampleForTests_clazz(env);
-  ::jni_zero::internal::JniJavaCallContext<true> call_context;
-  call_context.Init<::jni_zero::MethodID::TYPE_INSTANCE>(
-      env,
-      clazz,
-      "getFirstString",
-      "([Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;",
-      &cached_method_id);
   jni_zero::ScopedJavaLocalRef<jobject> converted_array = jni_zero::ToJniArray(
       env,
       std::move(array),
@@ -833,11 +833,23 @@ static std::string Java_SampleForTests_getFirstString(
   jni_zero::ScopedJavaLocalRef<jobject> converted_finalArg = jni_zero::ToJniType(
       env,
       std::move(finalArg));
-  auto _ret = env->CallObjectMethod(
-      obj.obj(),
-      call_context.method_id(),
-      converted_array.obj(),
-      converted_finalArg.obj());
+  jobject _ret;
+  {
+    static std::atomic<jmethodID> cached_method_id(nullptr);
+    jclass clazz = org_jni_1zero_SampleForTests_clazz(env);
+    ::jni_zero::internal::JniJavaCallContext<true> call_context;
+    call_context.Init<::jni_zero::MethodID::TYPE_INSTANCE>(
+        env,
+        clazz,
+        "getFirstString",
+        "([Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;",
+        &cached_method_id);
+    _ret = env->CallObjectMethod(
+        obj.obj(),
+        call_context.method_id(),
+        converted_array.obj(),
+        converted_finalArg.obj());
+  }
   return jni_zero::FromJniType<std::string>(
       env,
       jni_zero::ScopedJavaLocalRef<jobject>::Adopt(env, _ret));
@@ -847,16 +859,19 @@ static ::jni_zero::ScopedJavaLocalRef<jthrowable> Java_SampleForTests_getThrowab
     JNIEnv* env,
     ::jni_zero::JavaRef<jobject> obj,
     ::jni_zero::JavaRef<jthrowable> arg0) {
-  static std::atomic<jmethodID> cached_method_id(nullptr);
-  jclass clazz = org_jni_1zero_SampleForTests_clazz(env);
-  ::jni_zero::internal::JniJavaCallContext<true> call_context;
-  call_context.Init<::jni_zero::MethodID::TYPE_INSTANCE>(
-      env,
-      clazz,
-      "getThrowable",
-      "(Ljava/lang/Throwable;)Ljava/lang/Throwable;",
-      &cached_method_id);
-  auto _ret = env->CallObjectMethod(obj.obj(), call_context.method_id(), arg0.obj());
+  jobject _ret;
+  {
+    static std::atomic<jmethodID> cached_method_id(nullptr);
+    jclass clazz = org_jni_1zero_SampleForTests_clazz(env);
+    ::jni_zero::internal::JniJavaCallContext<true> call_context;
+    call_context.Init<::jni_zero::MethodID::TYPE_INSTANCE>(
+        env,
+        clazz,
+        "getThrowable",
+        "(Ljava/lang/Throwable;)Ljava/lang/Throwable;",
+        &cached_method_id);
+    _ret = env->CallObjectMethod(obj.obj(), call_context.method_id(), arg0.obj());
+  }
   jthrowable _ret2 = static_cast<jthrowable>(_ret);
   return ::jni_zero::ScopedJavaLocalRef<jthrowable>::Adopt(env, _ret2);
 }
@@ -864,16 +879,18 @@ static ::jni_zero::ScopedJavaLocalRef<jthrowable> Java_SampleForTests_getThrowab
 static void Java_SampleForTests_iterateAndDoSomething(
     JNIEnv* env,
     ::jni_zero::JavaRef<jobject> obj) {
-  static std::atomic<jmethodID> cached_method_id(nullptr);
-  jclass clazz = org_jni_1zero_SampleForTests_clazz(env);
-  ::jni_zero::internal::JniJavaCallContext<true> call_context;
-  call_context.Init<::jni_zero::MethodID::TYPE_INSTANCE>(
-      env,
-      clazz,
-      "iterateAndDoSomething",
-      "()V",
-      &cached_method_id);
-  env->CallVoidMethod(obj.obj(), call_context.method_id());
+  {
+    static std::atomic<jmethodID> cached_method_id(nullptr);
+    jclass clazz = org_jni_1zero_SampleForTests_clazz(env);
+    ::jni_zero::internal::JniJavaCallContext<true> call_context;
+    call_context.Init<::jni_zero::MethodID::TYPE_INSTANCE>(
+        env,
+        clazz,
+        "iterateAndDoSomething",
+        "()V",
+        &cached_method_id);
+    env->CallVoidMethod(obj.obj(), call_context.method_id());
+  }
 }
 
 static int32_t Java_SampleForTests_javaMethod(
@@ -881,20 +898,23 @@ static int32_t Java_SampleForTests_javaMethod(
     ::jni_zero::JavaRef<jobject> obj,
     JniIntWrapper _jcaller,
     JniIntWrapper ret) {
-  static std::atomic<jmethodID> cached_method_id(nullptr);
-  jclass clazz = org_jni_1zero_SampleForTests_clazz(env);
-  ::jni_zero::internal::JniJavaCallContext<true> call_context;
-  call_context.Init<::jni_zero::MethodID::TYPE_INSTANCE>(
-      env,
-      clazz,
-      "javaMethod",
-      "(II)I",
-      &cached_method_id);
-  auto _ret = env->CallIntMethod(
-      obj.obj(),
-      call_context.method_id(),
-      as_jint(_jcaller),
-      as_jint(ret));
+  jint _ret;
+  {
+    static std::atomic<jmethodID> cached_method_id(nullptr);
+    jclass clazz = org_jni_1zero_SampleForTests_clazz(env);
+    ::jni_zero::internal::JniJavaCallContext<true> call_context;
+    call_context.Init<::jni_zero::MethodID::TYPE_INSTANCE>(
+        env,
+        clazz,
+        "javaMethod",
+        "(II)I",
+        &cached_method_id);
+    _ret = env->CallIntMethod(
+        obj.obj(),
+        call_context.method_id(),
+        as_jint(_jcaller),
+        as_jint(ret));
+  }
   return _ret;
 }
 
@@ -905,27 +925,30 @@ static std::vector<int32_t> Java_SampleForTests_jniTypesAndAnnotations(
     std::vector<int32_t> const& bar,
     JniIntWrapper baz,
     long bat) {
-  static std::atomic<jmethodID> cached_method_id(nullptr);
-  jclass clazz = org_jni_1zero_SampleForTests_clazz(env);
-  ::jni_zero::internal::JniJavaCallContext<true> call_context;
-  call_context.Init<::jni_zero::MethodID::TYPE_INSTANCE>(
-      env,
-      clazz,
-      "jniTypesAndAnnotations",
-      "(I[IIJ)[I",
-      &cached_method_id);
   int32_t converted_foo = jni_zero::internal::PrimitiveConvert<MyEnum, int32_t>::ToJniType(
       env,
       foo);
   jni_zero::ScopedJavaLocalRef<jobject> converted_bar = jni_zero::ToJniArray(env, std::move(bar));
   int64_t converted_bat = jni_zero::internal::PrimitiveConvert<long, int64_t>::ToJniType(env, bat);
-  auto _ret = env->CallObjectMethod(
-      obj.obj(),
-      call_context.method_id(),
-      converted_foo,
-      converted_bar.obj(),
-      as_jint(baz),
-      converted_bat);
+  jobject _ret;
+  {
+    static std::atomic<jmethodID> cached_method_id(nullptr);
+    jclass clazz = org_jni_1zero_SampleForTests_clazz(env);
+    ::jni_zero::internal::JniJavaCallContext<true> call_context;
+    call_context.Init<::jni_zero::MethodID::TYPE_INSTANCE>(
+        env,
+        clazz,
+        "jniTypesAndAnnotations",
+        "(I[IIJ)[I",
+        &cached_method_id);
+    _ret = env->CallObjectMethod(
+        obj.obj(),
+        call_context.method_id(),
+        converted_foo,
+        converted_bar.obj(),
+        as_jint(baz),
+        converted_bat);
+  }
   return jni_zero::FromJniArray<std::vector<int32_t>>(
       env,
       jni_zero::ScopedJavaLocalRef<jintArray>::Adopt(env, static_cast<jintArray>(_ret)));
@@ -934,31 +957,36 @@ static std::vector<int32_t> Java_SampleForTests_jniTypesAndAnnotations(
 static void Java_SampleForTests_methodThatThrowsException(
     JNIEnv* env,
     ::jni_zero::JavaRef<jobject> obj) {
-  static std::atomic<jmethodID> cached_method_id(nullptr);
-  jclass clazz = org_jni_1zero_SampleForTests_clazz(env);
-  ::jni_zero::internal::JniJavaCallContext<false> call_context;
-  call_context.Init<::jni_zero::MethodID::TYPE_INSTANCE>(
-      env,
-      clazz,
-      "methodThatThrowsException",
-      "()V",
-      &cached_method_id);
-  env->CallVoidMethod(obj.obj(), call_context.method_id());
+  {
+    static std::atomic<jmethodID> cached_method_id(nullptr);
+    jclass clazz = org_jni_1zero_SampleForTests_clazz(env);
+    ::jni_zero::internal::JniJavaCallContext<false> call_context;
+    call_context.Init<::jni_zero::MethodID::TYPE_INSTANCE>(
+        env,
+        clazz,
+        "methodThatThrowsException",
+        "()V",
+        &cached_method_id);
+    env->CallVoidMethod(obj.obj(), call_context.method_id());
+  }
 }
 
 static bool Java_SampleForTests_methodWithAnnotationParamAssignment(
     JNIEnv* env,
     ::jni_zero::JavaRef<jobject> obj) {
-  static std::atomic<jmethodID> cached_method_id(nullptr);
-  jclass clazz = org_jni_1zero_SampleForTests_clazz(env);
-  ::jni_zero::internal::JniJavaCallContext<true> call_context;
-  call_context.Init<::jni_zero::MethodID::TYPE_INSTANCE>(
-      env,
-      clazz,
-      "methodWithAnnotationParamAssignment",
-      "()Z",
-      &cached_method_id);
-  auto _ret = env->CallBooleanMethod(obj.obj(), call_context.method_id());
+  jboolean _ret;
+  {
+    static std::atomic<jmethodID> cached_method_id(nullptr);
+    jclass clazz = org_jni_1zero_SampleForTests_clazz(env);
+    ::jni_zero::internal::JniJavaCallContext<true> call_context;
+    call_context.Init<::jni_zero::MethodID::TYPE_INSTANCE>(
+        env,
+        clazz,
+        "methodWithAnnotationParamAssignment",
+        "()Z",
+        &cached_method_id);
+    _ret = env->CallBooleanMethod(obj.obj(), call_context.method_id());
+  }
   return _ret;
 }
 
@@ -967,93 +995,109 @@ static void Java_SampleForTests_methodWithGenericParams(
     ::jni_zero::JavaRef<jobject> obj,
     ::jni_zero::JavaRef<jobject> _env,
     ::jni_zero::JavaRef<jobject> bar) {
-  static std::atomic<jmethodID> cached_method_id(nullptr);
-  jclass clazz = org_jni_1zero_SampleForTests_clazz(env);
-  ::jni_zero::internal::JniJavaCallContext<true> call_context;
-  call_context.Init<::jni_zero::MethodID::TYPE_INSTANCE>(
-      env,
-      clazz,
-      "methodWithGenericParams",
-      "(Ljava/util/Map;Ljava/util/LinkedList;)V",
-      &cached_method_id);
-  env->CallVoidMethod(obj.obj(), call_context.method_id(), _env.obj(), bar.obj());
+  {
+    static std::atomic<jmethodID> cached_method_id(nullptr);
+    jclass clazz = org_jni_1zero_SampleForTests_clazz(env);
+    ::jni_zero::internal::JniJavaCallContext<true> call_context;
+    call_context.Init<::jni_zero::MethodID::TYPE_INSTANCE>(
+        env,
+        clazz,
+        "methodWithGenericParams",
+        "(Ljava/util/Map;Ljava/util/LinkedList;)V",
+        &cached_method_id);
+    env->CallVoidMethod(obj.obj(), call_context.method_id(), _env.obj(), bar.obj());
+  }
 }
 
 static void Java_SampleForTests_packagePrivateJavaMethod(
     JNIEnv* env,
     ::jni_zero::JavaRef<jobject> obj) {
-  static std::atomic<jmethodID> cached_method_id(nullptr);
-  jclass clazz = org_jni_1zero_SampleForTests_clazz(env);
-  ::jni_zero::internal::JniJavaCallContext<true> call_context;
-  call_context.Init<::jni_zero::MethodID::TYPE_INSTANCE>(
-      env,
-      clazz,
-      "packagePrivateJavaMethod",
-      "()V",
-      &cached_method_id);
-  env->CallVoidMethod(obj.obj(), call_context.method_id());
+  {
+    static std::atomic<jmethodID> cached_method_id(nullptr);
+    jclass clazz = org_jni_1zero_SampleForTests_clazz(env);
+    ::jni_zero::internal::JniJavaCallContext<true> call_context;
+    call_context.Init<::jni_zero::MethodID::TYPE_INSTANCE>(
+        env,
+        clazz,
+        "packagePrivateJavaMethod",
+        "()V",
+        &cached_method_id);
+    env->CallVoidMethod(obj.obj(), call_context.method_id());
+  }
 }
 
 static ::jni_zero::ScopedJavaLocalRef<jobject> Java_SampleForTests_getInnerEnum(JNIEnv* env) {
-  static std::atomic<jmethodID> cached_method_id(nullptr);
-  jclass clazz = org_jni_1zero_SampleForTests_clazz(env);
-  ::jni_zero::internal::JniJavaCallContext<true> call_context;
-  call_context.Init<::jni_zero::MethodID::TYPE_STATIC>(
-      env,
-      clazz,
-      "getInnerEnum",
-      "()Lthis/is/a/package/prefix/org/jni_zero/SampleForTests$InnerEnum;",
-      &cached_method_id);
-  auto _ret = env->CallStaticObjectMethod(clazz, call_context.method_id());
+  jobject _ret;
+  {
+    static std::atomic<jmethodID> cached_method_id(nullptr);
+    jclass clazz = org_jni_1zero_SampleForTests_clazz(env);
+    ::jni_zero::internal::JniJavaCallContext<true> call_context;
+    call_context.Init<::jni_zero::MethodID::TYPE_STATIC>(
+        env,
+        clazz,
+        "getInnerEnum",
+        "()Lthis/is/a/package/prefix/org/jni_zero/SampleForTests$InnerEnum;",
+        &cached_method_id);
+    _ret = env->CallStaticObjectMethod(clazz, call_context.method_id());
+  }
   return ::jni_zero::ScopedJavaLocalRef<jobject>::Adopt(env, _ret);
 }
 
 static ::jni_zero::ScopedJavaLocalRef<jobject> Java_SampleForTests_getInnerEnum(
     JNIEnv* env,
     JniIntWrapper a) {
-  static std::atomic<jmethodID> cached_method_id(nullptr);
-  jclass clazz = org_jni_1zero_SampleForTests_clazz(env);
-  ::jni_zero::internal::JniJavaCallContext<true> call_context;
-  call_context.Init<::jni_zero::MethodID::TYPE_STATIC>(
-      env,
-      clazz,
-      "getInnerEnum",
-      "(I)Lthis/is/a/package/prefix/org/jni_zero/extrapackage/ImportsTinySample;",
-      &cached_method_id);
-  auto _ret = env->CallStaticObjectMethod(clazz, call_context.method_id(), as_jint(a));
+  jobject _ret;
+  {
+    static std::atomic<jmethodID> cached_method_id(nullptr);
+    jclass clazz = org_jni_1zero_SampleForTests_clazz(env);
+    ::jni_zero::internal::JniJavaCallContext<true> call_context;
+    call_context.Init<::jni_zero::MethodID::TYPE_STATIC>(
+        env,
+        clazz,
+        "getInnerEnum",
+        "(I)Lthis/is/a/package/prefix/org/jni_zero/extrapackage/ImportsTinySample;",
+        &cached_method_id);
+    _ret = env->CallStaticObjectMethod(clazz, call_context.method_id(), as_jint(a));
+  }
   return ::jni_zero::ScopedJavaLocalRef<jobject>::Adopt(env, _ret);
 }
 
 static ::jni_zero::ScopedJavaLocalRef<jobject> Java_SampleForTests_getInnerInterface(JNIEnv* env) {
-  static std::atomic<jmethodID> cached_method_id(nullptr);
-  jclass clazz = org_jni_1zero_SampleForTests_clazz(env);
-  ::jni_zero::internal::JniJavaCallContext<true> call_context;
-  call_context.Init<::jni_zero::MethodID::TYPE_STATIC>(
-      env,
-      clazz,
-      "getInnerInterface",
-      "()Lthis/is/a/package/prefix/org/jni_zero/SampleForTests$InnerInterface;",
-      &cached_method_id);
-  auto _ret = env->CallStaticObjectMethod(clazz, call_context.method_id());
+  jobject _ret;
+  {
+    static std::atomic<jmethodID> cached_method_id(nullptr);
+    jclass clazz = org_jni_1zero_SampleForTests_clazz(env);
+    ::jni_zero::internal::JniJavaCallContext<true> call_context;
+    call_context.Init<::jni_zero::MethodID::TYPE_STATIC>(
+        env,
+        clazz,
+        "getInnerInterface",
+        "()Lthis/is/a/package/prefix/org/jni_zero/SampleForTests$InnerInterface;",
+        &cached_method_id);
+    _ret = env->CallStaticObjectMethod(clazz, call_context.method_id());
+  }
   return ::jni_zero::ScopedJavaLocalRef<jobject>::Adopt(env, _ret);
 }
 
 static std::vector<jni_zero::ScopedJavaLocalRef<jobject>> Java_SampleForTests_listTest1(
     JNIEnv* env,
     std::vector<std::string> const& items) {
-  static std::atomic<jmethodID> cached_method_id(nullptr);
-  jclass clazz = org_jni_1zero_SampleForTests_clazz(env);
-  ::jni_zero::internal::JniJavaCallContext<true> call_context;
-  call_context.Init<::jni_zero::MethodID::TYPE_STATIC>(
-      env,
-      clazz,
-      "listTest1",
-      "(Ljava/util/List;)Ljava/util/Collection;",
-      &cached_method_id);
   jni_zero::ScopedJavaLocalRef<jobject> converted_items = jni_zero::ToJniList(
       env,
       std::move(items));
-  auto _ret = env->CallStaticObjectMethod(clazz, call_context.method_id(), converted_items.obj());
+  jobject _ret;
+  {
+    static std::atomic<jmethodID> cached_method_id(nullptr);
+    jclass clazz = org_jni_1zero_SampleForTests_clazz(env);
+    ::jni_zero::internal::JniJavaCallContext<true> call_context;
+    call_context.Init<::jni_zero::MethodID::TYPE_STATIC>(
+        env,
+        clazz,
+        "listTest1",
+        "(Ljava/util/List;)Ljava/util/Collection;",
+        &cached_method_id);
+    _ret = env->CallStaticObjectMethod(clazz, call_context.method_id(), converted_items.obj());
+  }
   return jni_zero::FromJniCollection<std::vector<jni_zero::ScopedJavaLocalRef<jobject>>>(
       env,
       jni_zero::ScopedJavaLocalRef<jobject>::Adopt(env, _ret));
@@ -1062,17 +1106,20 @@ static std::vector<jni_zero::ScopedJavaLocalRef<jobject>> Java_SampleForTests_li
 static std::map<std::string, std::string> Java_SampleForTests_mapTest1(
     JNIEnv* env,
     std::map<std::string, std::string> const& arg0) {
-  static std::atomic<jmethodID> cached_method_id(nullptr);
-  jclass clazz = org_jni_1zero_SampleForTests_clazz(env);
-  ::jni_zero::internal::JniJavaCallContext<true> call_context;
-  call_context.Init<::jni_zero::MethodID::TYPE_STATIC>(
-      env,
-      clazz,
-      "mapTest1",
-      "(Ljava/util/Map;)Ljava/util/Map;",
-      &cached_method_id);
   jni_zero::ScopedJavaLocalRef<jobject> converted_arg0 = jni_zero::ToJniType(env, std::move(arg0));
-  auto _ret = env->CallStaticObjectMethod(clazz, call_context.method_id(), converted_arg0.obj());
+  jobject _ret;
+  {
+    static std::atomic<jmethodID> cached_method_id(nullptr);
+    jclass clazz = org_jni_1zero_SampleForTests_clazz(env);
+    ::jni_zero::internal::JniJavaCallContext<true> call_context;
+    call_context.Init<::jni_zero::MethodID::TYPE_STATIC>(
+        env,
+        clazz,
+        "mapTest1",
+        "(Ljava/util/Map;)Ljava/util/Map;",
+        &cached_method_id);
+    _ret = env->CallStaticObjectMethod(clazz, call_context.method_id(), converted_arg0.obj());
+  }
   return jni_zero::FromJniType<std::map<std::string, std::string>>(
       env,
       jni_zero::ScopedJavaLocalRef<jobject>::Adopt(env, _ret));
@@ -1087,15 +1134,6 @@ static std::vector<bool> Java_SampleForTests_primitiveArrays(
     std::vector<int64_t> const& l,
     std::vector<float> const& f,
     std::vector<double> const& d) {
-  static std::atomic<jmethodID> cached_method_id(nullptr);
-  jclass clazz = org_jni_1zero_SampleForTests_clazz(env);
-  ::jni_zero::internal::JniJavaCallContext<true> call_context;
-  call_context.Init<::jni_zero::MethodID::TYPE_STATIC>(
-      env,
-      clazz,
-      "primitiveArrays",
-      "([B[C[S[I[J[F[D)[Z",
-      &cached_method_id);
   jni_zero::ScopedJavaLocalRef<jobject> converted_b = jni_zero::ToJniArray(env, std::move(b));
   jni_zero::ScopedJavaLocalRef<jobject> converted_c = jni_zero::ToJniArray(env, std::move(c));
   jni_zero::ScopedJavaLocalRef<jobject> converted_s = jni_zero::ToJniArray(env, std::move(s));
@@ -1103,32 +1141,47 @@ static std::vector<bool> Java_SampleForTests_primitiveArrays(
   jni_zero::ScopedJavaLocalRef<jobject> converted_l = jni_zero::ToJniArray(env, std::move(l));
   jni_zero::ScopedJavaLocalRef<jobject> converted_f = jni_zero::ToJniArray(env, std::move(f));
   jni_zero::ScopedJavaLocalRef<jobject> converted_d = jni_zero::ToJniArray(env, std::move(d));
-  auto _ret = env->CallStaticObjectMethod(
-      clazz,
-      call_context.method_id(),
-      converted_b.obj(),
-      converted_c.obj(),
-      converted_s.obj(),
-      converted_i.obj(),
-      converted_l.obj(),
-      converted_f.obj(),
-      converted_d.obj());
+  jobject _ret;
+  {
+    static std::atomic<jmethodID> cached_method_id(nullptr);
+    jclass clazz = org_jni_1zero_SampleForTests_clazz(env);
+    ::jni_zero::internal::JniJavaCallContext<true> call_context;
+    call_context.Init<::jni_zero::MethodID::TYPE_STATIC>(
+        env,
+        clazz,
+        "primitiveArrays",
+        "([B[C[S[I[J[F[D)[Z",
+        &cached_method_id);
+    _ret = env->CallStaticObjectMethod(
+        clazz,
+        call_context.method_id(),
+        converted_b.obj(),
+        converted_c.obj(),
+        converted_s.obj(),
+        converted_i.obj(),
+        converted_l.obj(),
+        converted_f.obj(),
+        converted_d.obj());
+  }
   return jni_zero::FromJniArray<std::vector<bool>>(
       env,
       jni_zero::ScopedJavaLocalRef<jbooleanArray>::Adopt(env, static_cast<jbooleanArray>(_ret)));
 }
 
 static bool Java_SampleForTests_staticJavaMethod(JNIEnv* env) {
-  static std::atomic<jmethodID> cached_method_id(nullptr);
-  jclass clazz = org_jni_1zero_SampleForTests_clazz(env);
-  ::jni_zero::internal::JniJavaCallContext<true> call_context;
-  call_context.Init<::jni_zero::MethodID::TYPE_STATIC>(
-      env,
-      clazz,
-      "staticJavaMethod",
-      "()Z",
-      &cached_method_id);
-  auto _ret = env->CallStaticBooleanMethod(clazz, call_context.method_id());
+  jboolean _ret;
+  {
+    static std::atomic<jmethodID> cached_method_id(nullptr);
+    jclass clazz = org_jni_1zero_SampleForTests_clazz(env);
+    ::jni_zero::internal::JniJavaCallContext<true> call_context;
+    call_context.Init<::jni_zero::MethodID::TYPE_STATIC>(
+        env,
+        clazz,
+        "staticJavaMethod",
+        "()Z",
+        &cached_method_id);
+    _ret = env->CallStaticBooleanMethod(clazz, call_context.method_id());
+  }
   return _ret;
 }
 
@@ -1137,46 +1190,55 @@ static ::jni_zero::ScopedJavaLocalRef<jobject> Java_InnerStructA_create(
     int64_t l,
     JniIntWrapper i,
     ::jni_zero::JavaRef<jstring> s) {
-  static std::atomic<jmethodID> cached_method_id(nullptr);
-  jclass clazz = org_jni_1zero_SampleForTests_00024InnerStructA_clazz(env);
-  ::jni_zero::internal::JniJavaCallContext<true> call_context;
-  call_context.Init<::jni_zero::MethodID::TYPE_STATIC>(
-      env,
-      clazz,
-      "create",
-      "(JILjava/lang/String;)Lthis/is/a/package/prefix/org/jni_zero/SampleForTests$InnerStructA;",
-      &cached_method_id);
-  auto _ret = env->CallStaticObjectMethod(clazz, call_context.method_id(), l, as_jint(i), s.obj());
+  jobject _ret;
+  {
+    static std::atomic<jmethodID> cached_method_id(nullptr);
+    jclass clazz = org_jni_1zero_SampleForTests_00024InnerStructA_clazz(env);
+    ::jni_zero::internal::JniJavaCallContext<true> call_context;
+    call_context.Init<::jni_zero::MethodID::TYPE_STATIC>(
+        env,
+        clazz,
+        "create",
+        "(JILjava/lang/String;)Lthis/is/a/package/prefix/org/jni_zero/SampleForTests$InnerStructA;",
+        &cached_method_id);
+    _ret = env->CallStaticObjectMethod(clazz, call_context.method_id(), l, as_jint(i), s.obj());
+  }
   return ::jni_zero::ScopedJavaLocalRef<jobject>::Adopt(env, _ret);
 }
 
 static int64_t Java_InnerStructB_getKey(JNIEnv* env, ::jni_zero::JavaRef<jobject> obj) {
-  static std::atomic<jmethodID> cached_method_id(nullptr);
-  jclass clazz = org_jni_1zero_SampleForTests_00024InnerStructB_clazz(env);
-  ::jni_zero::internal::JniJavaCallContext<true> call_context;
-  call_context.Init<::jni_zero::MethodID::TYPE_INSTANCE>(
-      env,
-      clazz,
-      "getKey",
-      "()J",
-      &cached_method_id);
-  auto _ret = env->CallLongMethod(obj.obj(), call_context.method_id());
+  jlong _ret;
+  {
+    static std::atomic<jmethodID> cached_method_id(nullptr);
+    jclass clazz = org_jni_1zero_SampleForTests_00024InnerStructB_clazz(env);
+    ::jni_zero::internal::JniJavaCallContext<true> call_context;
+    call_context.Init<::jni_zero::MethodID::TYPE_INSTANCE>(
+        env,
+        clazz,
+        "getKey",
+        "()J",
+        &cached_method_id);
+    _ret = env->CallLongMethod(obj.obj(), call_context.method_id());
+  }
   return _ret;
 }
 
 static ::jni_zero::ScopedJavaLocalRef<jstring> Java_InnerStructB_getValue(
     JNIEnv* env,
     ::jni_zero::JavaRef<jobject> obj) {
-  static std::atomic<jmethodID> cached_method_id(nullptr);
-  jclass clazz = org_jni_1zero_SampleForTests_00024InnerStructB_clazz(env);
-  ::jni_zero::internal::JniJavaCallContext<true> call_context;
-  call_context.Init<::jni_zero::MethodID::TYPE_INSTANCE>(
-      env,
-      clazz,
-      "getValue",
-      "()Ljava/lang/String;",
-      &cached_method_id);
-  auto _ret = env->CallObjectMethod(obj.obj(), call_context.method_id());
+  jobject _ret;
+  {
+    static std::atomic<jmethodID> cached_method_id(nullptr);
+    jclass clazz = org_jni_1zero_SampleForTests_00024InnerStructB_clazz(env);
+    ::jni_zero::internal::JniJavaCallContext<true> call_context;
+    call_context.Init<::jni_zero::MethodID::TYPE_INSTANCE>(
+        env,
+        clazz,
+        "getValue",
+        "()Ljava/lang/String;",
+        &cached_method_id);
+    _ret = env->CallObjectMethod(obj.obj(), call_context.method_id());
+  }
   jstring _ret2 = static_cast<jstring>(_ret);
   return ::jni_zero::ScopedJavaLocalRef<jstring>::Adopt(env, _ret2);
 }

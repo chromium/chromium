@@ -69,48 +69,57 @@ namespace JNI_JavapClass {
 // Native to Java functions
 [[maybe_unused]] static ::jni_zero::ScopedJavaLocalRef<jobject> Java_JavapClass_Constructor(
     JNIEnv* env) {
-  static std::atomic<jmethodID> cached_method_id(nullptr);
-  jclass clazz = org_jni_1zero_JavapClass_clazz(env);
-  ::jni_zero::internal::JniJavaCallContext<true> call_context;
-  call_context.Init<::jni_zero::MethodID::TYPE_INSTANCE>(
-      env,
-      clazz,
-      "<init>",
-      "()V",
-      &cached_method_id);
-  auto _ret = env->NewObject(clazz, call_context.method_id());
+  jobject _ret;
+  {
+    static std::atomic<jmethodID> cached_method_id(nullptr);
+    jclass clazz = org_jni_1zero_JavapClass_clazz(env);
+    ::jni_zero::internal::JniJavaCallContext<true> call_context;
+    call_context.Init<::jni_zero::MethodID::TYPE_INSTANCE>(
+        env,
+        clazz,
+        "<init>",
+        "()V",
+        &cached_method_id);
+    _ret = env->NewObject(clazz, call_context.method_id());
+  }
   return ::jni_zero::ScopedJavaLocalRef<jobject>::Adopt(env, _ret);
 }
 
 [[maybe_unused]] static ::jni_zero::ScopedJavaLocalRef<jobject> Java_JavapClass_Constructor__boolean(
     JNIEnv* env,
     bool p0) {
-  static std::atomic<jmethodID> cached_method_id(nullptr);
-  jclass clazz = org_jni_1zero_JavapClass_clazz(env);
-  ::jni_zero::internal::JniJavaCallContext<true> call_context;
-  call_context.Init<::jni_zero::MethodID::TYPE_INSTANCE>(
-      env,
-      clazz,
-      "<init>",
-      "(Z)V",
-      &cached_method_id);
-  auto _ret = env->NewObject(clazz, call_context.method_id(), p0);
+  jobject _ret;
+  {
+    static std::atomic<jmethodID> cached_method_id(nullptr);
+    jclass clazz = org_jni_1zero_JavapClass_clazz(env);
+    ::jni_zero::internal::JniJavaCallContext<true> call_context;
+    call_context.Init<::jni_zero::MethodID::TYPE_INSTANCE>(
+        env,
+        clazz,
+        "<init>",
+        "(Z)V",
+        &cached_method_id);
+    _ret = env->NewObject(clazz, call_context.method_id(), p0);
+  }
   return ::jni_zero::ScopedJavaLocalRef<jobject>::Adopt(env, _ret);
 }
 
 [[maybe_unused]] static ::jni_zero::ScopedJavaLocalRef<jobject> Java_JavapClass_Constructor__int(
     JNIEnv* env,
     JniIntWrapper p0) {
-  static std::atomic<jmethodID> cached_method_id(nullptr);
-  jclass clazz = org_jni_1zero_JavapClass_clazz(env);
-  ::jni_zero::internal::JniJavaCallContext<true> call_context;
-  call_context.Init<::jni_zero::MethodID::TYPE_INSTANCE>(
-      env,
-      clazz,
-      "<init>",
-      "(I)V",
-      &cached_method_id);
-  auto _ret = env->NewObject(clazz, call_context.method_id(), as_jint(p0));
+  jobject _ret;
+  {
+    static std::atomic<jmethodID> cached_method_id(nullptr);
+    jclass clazz = org_jni_1zero_JavapClass_clazz(env);
+    ::jni_zero::internal::JniJavaCallContext<true> call_context;
+    call_context.Init<::jni_zero::MethodID::TYPE_INSTANCE>(
+        env,
+        clazz,
+        "<init>",
+        "(I)V",
+        &cached_method_id);
+    _ret = env->NewObject(clazz, call_context.method_id(), as_jint(p0));
+  }
   return ::jni_zero::ScopedJavaLocalRef<jobject>::Adopt(env, _ret);
 }
 
@@ -118,16 +127,19 @@ namespace JNI_JavapClass {
     JNIEnv* env,
     ::jni_zero::JavaRef<jobject> obj,
     ::jni_zero::JavaRef<jstring> p0) {
-  static std::atomic<jmethodID> cached_method_id(nullptr);
-  jclass clazz = org_jni_1zero_JavapClass_clazz(env);
-  ::jni_zero::internal::JniJavaCallContext<true> call_context;
-  call_context.Init<::jni_zero::MethodID::TYPE_INSTANCE>(
-      env,
-      clazz,
-      "intMethod",
-      "(Ljava/lang/String;)I",
-      &cached_method_id);
-  auto _ret = env->CallIntMethod(obj.obj(), call_context.method_id(), p0.obj());
+  jint _ret;
+  {
+    static std::atomic<jmethodID> cached_method_id(nullptr);
+    jclass clazz = org_jni_1zero_JavapClass_clazz(env);
+    ::jni_zero::internal::JniJavaCallContext<true> call_context;
+    call_context.Init<::jni_zero::MethodID::TYPE_INSTANCE>(
+        env,
+        clazz,
+        "intMethod",
+        "(Ljava/lang/String;)I",
+        &cached_method_id);
+    _ret = env->CallIntMethod(obj.obj(), call_context.method_id(), p0.obj());
+  }
   return _ret;
 }
 
@@ -136,16 +148,19 @@ namespace JNI_JavapClass {
     ::jni_zero::JavaRef<jobject> obj,
     JniIntWrapper p0,
     ::jni_zero::JavaRef<jstring> p1) {
-  static std::atomic<jmethodID> cached_method_id(nullptr);
-  jclass clazz = org_jni_1zero_JavapClass_clazz(env);
-  ::jni_zero::internal::JniJavaCallContext<true> call_context;
-  call_context.Init<::jni_zero::MethodID::TYPE_INSTANCE>(
-      env,
-      clazz,
-      "nativeMethod",
-      "(ILjava/lang/String;)Z",
-      &cached_method_id);
-  auto _ret = env->CallBooleanMethod(obj.obj(), call_context.method_id(), as_jint(p0), p1.obj());
+  jboolean _ret;
+  {
+    static std::atomic<jmethodID> cached_method_id(nullptr);
+    jclass clazz = org_jni_1zero_JavapClass_clazz(env);
+    ::jni_zero::internal::JniJavaCallContext<true> call_context;
+    call_context.Init<::jni_zero::MethodID::TYPE_INSTANCE>(
+        env,
+        clazz,
+        "nativeMethod",
+        "(ILjava/lang/String;)Z",
+        &cached_method_id);
+    _ret = env->CallBooleanMethod(obj.obj(), call_context.method_id(), as_jint(p0), p1.obj());
+  }
   return _ret;
 }
 
@@ -154,93 +169,108 @@ namespace JNI_JavapClass {
     ::jni_zero::JavaRef<jobject> obj,
     ::jni_zero::JavaRef<jobject> p0,
     ::jni_zero::JavaRef<jobjectArray> p1) {
-  static std::atomic<jmethodID> cached_method_id(nullptr);
-  jclass clazz = org_jni_1zero_JavapClass_clazz(env);
-  ::jni_zero::internal::JniJavaCallContext<true> call_context;
-  call_context.Init<::jni_zero::MethodID::TYPE_INSTANCE>(
-      env,
-      clazz,
-      "objTest",
-      "(Ljava/lang/Object;[Ljava/lang/Runnable;)Ljava/lang/Class;",
-      &cached_method_id);
-  auto _ret = env->CallObjectMethod(obj.obj(), call_context.method_id(), p0.obj(), p1.obj());
+  jobject _ret;
+  {
+    static std::atomic<jmethodID> cached_method_id(nullptr);
+    jclass clazz = org_jni_1zero_JavapClass_clazz(env);
+    ::jni_zero::internal::JniJavaCallContext<true> call_context;
+    call_context.Init<::jni_zero::MethodID::TYPE_INSTANCE>(
+        env,
+        clazz,
+        "objTest",
+        "(Ljava/lang/Object;[Ljava/lang/Runnable;)Ljava/lang/Class;",
+        &cached_method_id);
+    _ret = env->CallObjectMethod(obj.obj(), call_context.method_id(), p0.obj(), p1.obj());
+  }
   jclass _ret2 = static_cast<jclass>(_ret);
   return ::jni_zero::ScopedJavaLocalRef<jclass>::Adopt(env, _ret2);
 }
 
 [[maybe_unused]] static void Java_JavapClass_needsMangling__int(JNIEnv* env, JniIntWrapper p0) {
-  static std::atomic<jmethodID> cached_method_id(nullptr);
-  jclass clazz = org_jni_1zero_JavapClass_clazz(env);
-  ::jni_zero::internal::JniJavaCallContext<true> call_context;
-  call_context.Init<::jni_zero::MethodID::TYPE_STATIC>(
-      env,
-      clazz,
-      "needsMangling",
-      "(I)V",
-      &cached_method_id);
-  env->CallStaticVoidMethod(clazz, call_context.method_id(), as_jint(p0));
+  {
+    static std::atomic<jmethodID> cached_method_id(nullptr);
+    jclass clazz = org_jni_1zero_JavapClass_clazz(env);
+    ::jni_zero::internal::JniJavaCallContext<true> call_context;
+    call_context.Init<::jni_zero::MethodID::TYPE_STATIC>(
+        env,
+        clazz,
+        "needsMangling",
+        "(I)V",
+        &cached_method_id);
+    env->CallStaticVoidMethod(clazz, call_context.method_id(), as_jint(p0));
+  }
 }
 
 [[maybe_unused]] static void Java_JavapClass_needsMangling__String(
     JNIEnv* env,
     ::jni_zero::JavaRef<jstring> p0) {
-  static std::atomic<jmethodID> cached_method_id(nullptr);
-  jclass clazz = org_jni_1zero_JavapClass_clazz(env);
-  ::jni_zero::internal::JniJavaCallContext<true> call_context;
-  call_context.Init<::jni_zero::MethodID::TYPE_STATIC>(
-      env,
-      clazz,
-      "needsMangling",
-      "(Ljava/lang/String;)V",
-      &cached_method_id);
-  env->CallStaticVoidMethod(clazz, call_context.method_id(), p0.obj());
+  {
+    static std::atomic<jmethodID> cached_method_id(nullptr);
+    jclass clazz = org_jni_1zero_JavapClass_clazz(env);
+    ::jni_zero::internal::JniJavaCallContext<true> call_context;
+    call_context.Init<::jni_zero::MethodID::TYPE_STATIC>(
+        env,
+        clazz,
+        "needsMangling",
+        "(Ljava/lang/String;)V",
+        &cached_method_id);
+    env->CallStaticVoidMethod(clazz, call_context.method_id(), p0.obj());
+  }
 }
 
 [[maybe_unused]] static void Java_JavapClass_needsMangling__java_util_ArrayList(
     JNIEnv* env,
     ::jni_zero::JavaRef<jobject> p0) {
-  static std::atomic<jmethodID> cached_method_id(nullptr);
-  jclass clazz = org_jni_1zero_JavapClass_clazz(env);
-  ::jni_zero::internal::JniJavaCallContext<true> call_context;
-  call_context.Init<::jni_zero::MethodID::TYPE_STATIC>(
-      env,
-      clazz,
-      "needsMangling",
-      "(Ljava/util/ArrayList;)V",
-      &cached_method_id);
-  env->CallStaticVoidMethod(clazz, call_context.method_id(), p0.obj());
+  {
+    static std::atomic<jmethodID> cached_method_id(nullptr);
+    jclass clazz = org_jni_1zero_JavapClass_clazz(env);
+    ::jni_zero::internal::JniJavaCallContext<true> call_context;
+    call_context.Init<::jni_zero::MethodID::TYPE_STATIC>(
+        env,
+        clazz,
+        "needsMangling",
+        "(Ljava/util/ArrayList;)V",
+        &cached_method_id);
+    env->CallStaticVoidMethod(clazz, call_context.method_id(), p0.obj());
+  }
 }
 
 [[maybe_unused]] static int32_t Java_JavapClass_staticIntMethod(
     JNIEnv* env,
     ::jni_zero::JavaRef<jstring> p0,
     ::jni_zero::JavaRef<jobject> p1) {
-  static std::atomic<jmethodID> cached_method_id(nullptr);
-  jclass clazz = org_jni_1zero_JavapClass_clazz(env);
-  ::jni_zero::internal::JniJavaCallContext<true> call_context;
-  call_context.Init<::jni_zero::MethodID::TYPE_STATIC>(
-      env,
-      clazz,
-      "staticIntMethod",
-      "(Ljava/lang/String;Lorg/jni_zero/JavapClass;)I",
-      &cached_method_id);
-  auto _ret = env->CallStaticIntMethod(clazz, call_context.method_id(), p0.obj(), p1.obj());
+  jint _ret;
+  {
+    static std::atomic<jmethodID> cached_method_id(nullptr);
+    jclass clazz = org_jni_1zero_JavapClass_clazz(env);
+    ::jni_zero::internal::JniJavaCallContext<true> call_context;
+    call_context.Init<::jni_zero::MethodID::TYPE_STATIC>(
+        env,
+        clazz,
+        "staticIntMethod",
+        "(Ljava/lang/String;Lorg/jni_zero/JavapClass;)I",
+        &cached_method_id);
+    _ret = env->CallStaticIntMethod(clazz, call_context.method_id(), p0.obj(), p1.obj());
+  }
   return _ret;
 }
 
 [[maybe_unused]] static ::jni_zero::ScopedJavaLocalRef<jobjectArray> Java_JavapClass_staticIntMethod(
     JNIEnv* env,
     ::jni_zero::JavaRef<jstring> p0) {
-  static std::atomic<jmethodID> cached_method_id(nullptr);
-  jclass clazz = org_jni_1zero_JavapClass_clazz(env);
-  ::jni_zero::internal::JniJavaCallContext<true> call_context;
-  call_context.Init<::jni_zero::MethodID::TYPE_STATIC>(
-      env,
-      clazz,
-      "staticIntMethod",
-      "(Ljava/lang/String;)[[I",
-      &cached_method_id);
-  auto _ret = env->CallStaticObjectMethod(clazz, call_context.method_id(), p0.obj());
+  jobject _ret;
+  {
+    static std::atomic<jmethodID> cached_method_id(nullptr);
+    jclass clazz = org_jni_1zero_JavapClass_clazz(env);
+    ::jni_zero::internal::JniJavaCallContext<true> call_context;
+    call_context.Init<::jni_zero::MethodID::TYPE_STATIC>(
+        env,
+        clazz,
+        "staticIntMethod",
+        "(Ljava/lang/String;)[[I",
+        &cached_method_id);
+    _ret = env->CallStaticObjectMethod(clazz, call_context.method_id(), p0.obj());
+  }
   jobjectArray _ret2 = static_cast<jobjectArray>(_ret);
   return ::jni_zero::ScopedJavaLocalRef<jobjectArray>::Adopt(env, _ret2);
 }

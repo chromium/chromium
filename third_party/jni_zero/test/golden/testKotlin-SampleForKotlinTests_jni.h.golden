@@ -292,30 +292,36 @@ namespace jni_zero::tests {
 static ::jni_zero::ScopedJavaLocalRef<jobject> Java_SampleForKotlinTests_Constructor(
     JNIEnv* env,
     int64_t id) {
-  static std::atomic<jmethodID> cached_method_id(nullptr);
-  jclass clazz = org_jni_1zero_SampleForKotlinTests_clazz(env);
-  ::jni_zero::internal::JniJavaCallContext<true> call_context;
-  call_context.Init<::jni_zero::MethodID::TYPE_INSTANCE>(
-      env,
-      clazz,
-      "<init>",
-      "(J)V",
-      &cached_method_id);
-  auto _ret = env->NewObject(clazz, call_context.method_id(), id);
+  jobject _ret;
+  {
+    static std::atomic<jmethodID> cached_method_id(nullptr);
+    jclass clazz = org_jni_1zero_SampleForKotlinTests_clazz(env);
+    ::jni_zero::internal::JniJavaCallContext<true> call_context;
+    call_context.Init<::jni_zero::MethodID::TYPE_INSTANCE>(
+        env,
+        clazz,
+        "<init>",
+        "(J)V",
+        &cached_method_id);
+    _ret = env->NewObject(clazz, call_context.method_id(), id);
+  }
   return ::jni_zero::ScopedJavaLocalRef<jobject>::Adopt(env, _ret);
 }
 
 static int32_t Java_SampleForKotlinTests_getCount(JNIEnv* env, ::jni_zero::JavaRef<jobject> obj) {
-  static std::atomic<jmethodID> cached_method_id(nullptr);
-  jclass clazz = org_jni_1zero_SampleForKotlinTests_clazz(env);
-  ::jni_zero::internal::JniJavaCallContext<true> call_context;
-  call_context.Init<::jni_zero::MethodID::TYPE_INSTANCE>(
-      env,
-      clazz,
-      "getCount",
-      "()I",
-      &cached_method_id);
-  auto _ret = env->CallIntMethod(obj.obj(), call_context.method_id());
+  jint _ret;
+  {
+    static std::atomic<jmethodID> cached_method_id(nullptr);
+    jclass clazz = org_jni_1zero_SampleForKotlinTests_clazz(env);
+    ::jni_zero::internal::JniJavaCallContext<true> call_context;
+    call_context.Init<::jni_zero::MethodID::TYPE_INSTANCE>(
+        env,
+        clazz,
+        "getCount",
+        "()I",
+        &cached_method_id);
+    _ret = env->CallIntMethod(obj.obj(), call_context.method_id());
+  }
   return _ret;
 }
 
@@ -324,36 +330,42 @@ static bool Java_SampleForKotlinTests_onEvent(
     ::jni_zero::JavaRef<jobject> obj,
     JniIntWrapper code,
     ::jni_zero::JavaRef<jstring> message) {
-  static std::atomic<jmethodID> cached_method_id(nullptr);
-  jclass clazz = org_jni_1zero_SampleForKotlinTests_clazz(env);
-  ::jni_zero::internal::JniJavaCallContext<true> call_context;
-  call_context.Init<::jni_zero::MethodID::TYPE_INSTANCE>(
-      env,
-      clazz,
-      "onEvent",
-      "(ILjava/lang/String;)Z",
-      &cached_method_id);
-  auto _ret = env->CallBooleanMethod(
-      obj.obj(),
-      call_context.method_id(),
-      as_jint(code),
-      message.obj());
+  jboolean _ret;
+  {
+    static std::atomic<jmethodID> cached_method_id(nullptr);
+    jclass clazz = org_jni_1zero_SampleForKotlinTests_clazz(env);
+    ::jni_zero::internal::JniJavaCallContext<true> call_context;
+    call_context.Init<::jni_zero::MethodID::TYPE_INSTANCE>(
+        env,
+        clazz,
+        "onEvent",
+        "(ILjava/lang/String;)Z",
+        &cached_method_id);
+    _ret = env->CallBooleanMethod(
+        obj.obj(),
+        call_context.method_id(),
+        as_jint(code),
+        message.obj());
+  }
   return _ret;
 }
 
 static ::jni_zero::ScopedJavaLocalRef<jobject> Java_SampleForKotlinTests_create(
     JNIEnv* env,
     int64_t id) {
-  static std::atomic<jmethodID> cached_method_id(nullptr);
-  jclass clazz = org_jni_1zero_SampleForKotlinTests_clazz(env);
-  ::jni_zero::internal::JniJavaCallContext<true> call_context;
-  call_context.Init<::jni_zero::MethodID::TYPE_STATIC>(
-      env,
-      clazz,
-      "create",
-      "(J)Lorg/jni_zero/SampleForKotlinTests;",
-      &cached_method_id);
-  auto _ret = env->CallStaticObjectMethod(clazz, call_context.method_id(), id);
+  jobject _ret;
+  {
+    static std::atomic<jmethodID> cached_method_id(nullptr);
+    jclass clazz = org_jni_1zero_SampleForKotlinTests_clazz(env);
+    ::jni_zero::internal::JniJavaCallContext<true> call_context;
+    call_context.Init<::jni_zero::MethodID::TYPE_STATIC>(
+        env,
+        clazz,
+        "create",
+        "(J)Lorg/jni_zero/SampleForKotlinTests;",
+        &cached_method_id);
+    _ret = env->CallStaticObjectMethod(clazz, call_context.method_id(), id);
+  }
   return ::jni_zero::ScopedJavaLocalRef<jobject>::Adopt(env, _ret);
 }
 

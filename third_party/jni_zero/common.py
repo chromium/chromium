@@ -155,7 +155,7 @@ class StringBuilder:
 
   @contextlib.contextmanager
   def block(self, *, indent=2, after=None, no_trailing_newline=False):
-    self(' {\n')
+    self('{\n' if self._cur_line_len == 0 else ' {\n')
     with self.indent(indent):
       yield
     self('}')

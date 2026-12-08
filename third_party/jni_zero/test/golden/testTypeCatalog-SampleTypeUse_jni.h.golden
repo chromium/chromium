@@ -152,76 +152,87 @@ inline jclass org_jni_1zero_SampleTypeUse_clazz(JNIEnv* env) {
 
 // Native to Java functions
 static void Java_SampleTypeUse_bar(JNIEnv* env, ::jni_zero::JniRawPtr<::my::cpp::Define> ptr) {
-  static std::atomic<jmethodID> cached_method_id(nullptr);
-  jclass clazz = org_jni_1zero_SampleTypeUse_clazz(env);
-  ::jni_zero::internal::JniJavaCallContext<true> call_context;
-  call_context.Init<::jni_zero::MethodID::TYPE_STATIC>(
-      env,
-      clazz,
-      "bar",
-      "(Lorg/jni_zero/JniRawPtr;)V",
-      &cached_method_id);
   ::jni_zero::ScopedJavaLocalRef<jobject> converted_ptr = ::jni_zero::internal::CreateJavaJniRawPtr(env, reinterpret_cast<jlong>(ptr.get()), JNI_ZERO_SAFE_PTR_CONTEXT("passed to org.jni_zero.SampleTypeUse#bar parameter ptr"));
-  env->CallStaticVoidMethod(clazz, call_context.method_id(), converted_ptr.obj());
+  {
+    static std::atomic<jmethodID> cached_method_id(nullptr);
+    jclass clazz = org_jni_1zero_SampleTypeUse_clazz(env);
+    ::jni_zero::internal::JniJavaCallContext<true> call_context;
+    call_context.Init<::jni_zero::MethodID::TYPE_STATIC>(
+        env,
+        clazz,
+        "bar",
+        "(Lorg/jni_zero/JniRawPtr;)V",
+        &cached_method_id);
+    env->CallStaticVoidMethod(clazz, call_context.method_id(), converted_ptr.obj());
+  }
 }
 
 static void Java_SampleTypeUse_baz(JNIEnv* env, ::my::cpp::Nested* ptr) {
-  static std::atomic<jmethodID> cached_method_id(nullptr);
-  jclass clazz = org_jni_1zero_SampleTypeUse_clazz(env);
-  ::jni_zero::internal::JniJavaCallContext<true> call_context;
-  call_context.Init<::jni_zero::MethodID::TYPE_STATIC>(
-      env,
-      clazz,
-      "baz",
-      "(Lorg/jni_zero/JniPtr;)V",
-      &cached_method_id);
   ::jni_zero::ScopedJavaLocalRef<jobject> converted_ptr = ::jni_zero::internal::CreateJavaJniPtr(env, reinterpret_cast<jlong>(ptr));
-  env->CallStaticVoidMethod(clazz, call_context.method_id(), converted_ptr.obj());
+  {
+    static std::atomic<jmethodID> cached_method_id(nullptr);
+    jclass clazz = org_jni_1zero_SampleTypeUse_clazz(env);
+    ::jni_zero::internal::JniJavaCallContext<true> call_context;
+    call_context.Init<::jni_zero::MethodID::TYPE_STATIC>(
+        env,
+        clazz,
+        "baz",
+        "(Lorg/jni_zero/JniPtr;)V",
+        &cached_method_id);
+    env->CallStaticVoidMethod(clazz, call_context.method_id(), converted_ptr.obj());
+  }
   ::jni_zero::internal::ReleaseJavaJniPtr(env, converted_ptr);
 }
 
 static void Java_SampleTypeUse_foo(JNIEnv* env, ::my::cpp::Define* ptr) {
-  static std::atomic<jmethodID> cached_method_id(nullptr);
-  jclass clazz = org_jni_1zero_SampleTypeUse_clazz(env);
-  ::jni_zero::internal::JniJavaCallContext<true> call_context;
-  call_context.Init<::jni_zero::MethodID::TYPE_STATIC>(
-      env,
-      clazz,
-      "foo",
-      "(Lorg/jni_zero/JniPtr;)V",
-      &cached_method_id);
   ::jni_zero::ScopedJavaLocalRef<jobject> converted_ptr = ::jni_zero::internal::CreateJavaJniPtr(env, reinterpret_cast<jlong>(ptr));
-  env->CallStaticVoidMethod(clazz, call_context.method_id(), converted_ptr.obj());
+  {
+    static std::atomic<jmethodID> cached_method_id(nullptr);
+    jclass clazz = org_jni_1zero_SampleTypeUse_clazz(env);
+    ::jni_zero::internal::JniJavaCallContext<true> call_context;
+    call_context.Init<::jni_zero::MethodID::TYPE_STATIC>(
+        env,
+        clazz,
+        "foo",
+        "(Lorg/jni_zero/JniPtr;)V",
+        &cached_method_id);
+    env->CallStaticVoidMethod(clazz, call_context.method_id(), converted_ptr.obj());
+  }
   ::jni_zero::internal::ReleaseJavaJniPtr(env, converted_ptr);
 }
 
 static ::my::cpp::Define* Java_SampleTypeUse_lendIt(JNIEnv* env) {
-  static std::atomic<jmethodID> cached_method_id(nullptr);
-  jclass clazz = org_jni_1zero_SampleTypeUse_clazz(env);
-  ::jni_zero::internal::JniJavaCallContext<true> call_context;
-  call_context.Init<::jni_zero::MethodID::TYPE_STATIC>(
-      env,
-      clazz,
-      "lendIt",
-      "()Lorg/jni_zero/JniPtr;",
-      &cached_method_id);
-  auto _ret = env->CallStaticObjectMethod(clazz, call_context.method_id());
+  jobject _ret;
+  {
+    static std::atomic<jmethodID> cached_method_id(nullptr);
+    jclass clazz = org_jni_1zero_SampleTypeUse_clazz(env);
+    ::jni_zero::internal::JniJavaCallContext<true> call_context;
+    call_context.Init<::jni_zero::MethodID::TYPE_STATIC>(
+        env,
+        clazz,
+        "lendIt",
+        "()Lorg/jni_zero/JniPtr;",
+        &cached_method_id);
+    _ret = env->CallStaticObjectMethod(clazz, call_context.method_id());
+  }
   return reinterpret_cast<::my::cpp::Define*>(::jni_zero::internal::GetJavaJniPtrRawValue(env, ::jni_zero::AdoptRef(env, _ret)));
 }
 
 static void Java_SampleTypeUse_qux(JNIEnv* env, ::jni_zero::JniUniquePtr<::my::cpp::Define>&& ptr) {
-  static std::atomic<jmethodID> cached_method_id(nullptr);
-  jclass clazz = org_jni_1zero_SampleTypeUse_clazz(env);
-  ::jni_zero::internal::JniJavaCallContext<true> call_context;
-  call_context.Init<::jni_zero::MethodID::TYPE_STATIC>(
-      env,
-      clazz,
-      "qux",
-      "(Lorg/jni_zero/JniUniquePtr;)V",
-      &cached_method_id);
   jlong converted_ptr_deleter = ptr.deleter_address();
   ::jni_zero::ScopedJavaLocalRef<jobject> converted_ptr = ::jni_zero::internal::CreateJavaJniUniquePtr(env, reinterpret_cast<jlong>(ptr.release()), converted_ptr_deleter, JNI_ZERO_SAFE_PTR_CONTEXT("passed to org.jni_zero.SampleTypeUse#qux parameter ptr"));
-  env->CallStaticVoidMethod(clazz, call_context.method_id(), converted_ptr.obj());
+  {
+    static std::atomic<jmethodID> cached_method_id(nullptr);
+    jclass clazz = org_jni_1zero_SampleTypeUse_clazz(env);
+    ::jni_zero::internal::JniJavaCallContext<true> call_context;
+    call_context.Init<::jni_zero::MethodID::TYPE_STATIC>(
+        env,
+        clazz,
+        "qux",
+        "(Lorg/jni_zero/JniUniquePtr;)V",
+        &cached_method_id);
+    env->CallStaticVoidMethod(clazz, call_context.method_id(), converted_ptr.obj());
+  }
 }
 
 

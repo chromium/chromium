@@ -36,16 +36,19 @@ namespace JNI_List {
     JNIEnv* env,
     ::jni_zero::JavaRef<jobject> obj,
     ::jni_zero::JavaRef<jobject> p0) {
-  static std::atomic<jmethodID> cached_method_id(nullptr);
-  jclass clazz = java_util_List_clazz(env);
-  ::jni_zero::internal::JniJavaCallContext<true> call_context;
-  call_context.Init<::jni_zero::MethodID::TYPE_INSTANCE>(
-      env,
-      clazz,
-      "add",
-      "(Ljava/lang/Object;)Z",
-      &cached_method_id);
-  auto _ret = env->CallBooleanMethod(obj.obj(), call_context.method_id(), p0.obj());
+  jboolean _ret;
+  {
+    static std::atomic<jmethodID> cached_method_id(nullptr);
+    jclass clazz = java_util_List_clazz(env);
+    ::jni_zero::internal::JniJavaCallContext<true> call_context;
+    call_context.Init<::jni_zero::MethodID::TYPE_INSTANCE>(
+        env,
+        clazz,
+        "add",
+        "(Ljava/lang/Object;)Z",
+        &cached_method_id);
+    _ret = env->CallBooleanMethod(obj.obj(), call_context.method_id(), p0.obj());
+  }
   return _ret;
 }
 
@@ -54,16 +57,18 @@ namespace JNI_List {
     ::jni_zero::JavaRef<jobject> obj,
     JniIntWrapper p0,
     ::jni_zero::JavaRef<jobject> p1) {
-  static std::atomic<jmethodID> cached_method_id(nullptr);
-  jclass clazz = java_util_List_clazz(env);
-  ::jni_zero::internal::JniJavaCallContext<true> call_context;
-  call_context.Init<::jni_zero::MethodID::TYPE_INSTANCE>(
-      env,
-      clazz,
-      "add",
-      "(ILjava/lang/Object;)V",
-      &cached_method_id);
-  env->CallVoidMethod(obj.obj(), call_context.method_id(), as_jint(p0), p1.obj());
+  {
+    static std::atomic<jmethodID> cached_method_id(nullptr);
+    jclass clazz = java_util_List_clazz(env);
+    ::jni_zero::internal::JniJavaCallContext<true> call_context;
+    call_context.Init<::jni_zero::MethodID::TYPE_INSTANCE>(
+        env,
+        clazz,
+        "add",
+        "(ILjava/lang/Object;)V",
+        &cached_method_id);
+    env->CallVoidMethod(obj.obj(), call_context.method_id(), as_jint(p0), p1.obj());
+  }
 }
 
 [[maybe_unused]] static bool Java_List_addAll(
@@ -71,16 +76,19 @@ namespace JNI_List {
     ::jni_zero::JavaRef<jobject> obj,
     JniIntWrapper p0,
     ::jni_zero::JavaRef<jobject> p1) {
-  static std::atomic<jmethodID> cached_method_id(nullptr);
-  jclass clazz = java_util_List_clazz(env);
-  ::jni_zero::internal::JniJavaCallContext<true> call_context;
-  call_context.Init<::jni_zero::MethodID::TYPE_INSTANCE>(
-      env,
-      clazz,
-      "addAll",
-      "(ILjava/util/Collection;)Z",
-      &cached_method_id);
-  auto _ret = env->CallBooleanMethod(obj.obj(), call_context.method_id(), as_jint(p0), p1.obj());
+  jboolean _ret;
+  {
+    static std::atomic<jmethodID> cached_method_id(nullptr);
+    jclass clazz = java_util_List_clazz(env);
+    ::jni_zero::internal::JniJavaCallContext<true> call_context;
+    call_context.Init<::jni_zero::MethodID::TYPE_INSTANCE>(
+        env,
+        clazz,
+        "addAll",
+        "(ILjava/util/Collection;)Z",
+        &cached_method_id);
+    _ret = env->CallBooleanMethod(obj.obj(), call_context.method_id(), as_jint(p0), p1.obj());
+  }
   return _ret;
 }
 
@@ -88,16 +96,19 @@ namespace JNI_List {
     JNIEnv* env,
     ::jni_zero::JavaRef<jobject> obj,
     ::jni_zero::JavaRef<jobject> p0) {
-  static std::atomic<jmethodID> cached_method_id(nullptr);
-  jclass clazz = java_util_List_clazz(env);
-  ::jni_zero::internal::JniJavaCallContext<true> call_context;
-  call_context.Init<::jni_zero::MethodID::TYPE_INSTANCE>(
-      env,
-      clazz,
-      "addAll",
-      "(Ljava/util/Collection;)Z",
-      &cached_method_id);
-  auto _ret = env->CallBooleanMethod(obj.obj(), call_context.method_id(), p0.obj());
+  jboolean _ret;
+  {
+    static std::atomic<jmethodID> cached_method_id(nullptr);
+    jclass clazz = java_util_List_clazz(env);
+    ::jni_zero::internal::JniJavaCallContext<true> call_context;
+    call_context.Init<::jni_zero::MethodID::TYPE_INSTANCE>(
+        env,
+        clazz,
+        "addAll",
+        "(Ljava/util/Collection;)Z",
+        &cached_method_id);
+    _ret = env->CallBooleanMethod(obj.obj(), call_context.method_id(), p0.obj());
+  }
   return _ret;
 }
 
@@ -105,61 +116,70 @@ namespace JNI_List {
     JNIEnv* env,
     ::jni_zero::JavaRef<jobject> obj,
     ::jni_zero::JavaRef<jobject> p0) {
-  static std::atomic<jmethodID> cached_method_id(nullptr);
-  jclass clazz = java_util_List_clazz(env);
-  ::jni_zero::internal::JniJavaCallContext<true> call_context;
-  call_context.Init<::jni_zero::MethodID::TYPE_INSTANCE>(
-      env,
-      clazz,
-      "addFirst",
-      "(Ljava/lang/Object;)V",
-      &cached_method_id);
-  env->CallVoidMethod(obj.obj(), call_context.method_id(), p0.obj());
+  {
+    static std::atomic<jmethodID> cached_method_id(nullptr);
+    jclass clazz = java_util_List_clazz(env);
+    ::jni_zero::internal::JniJavaCallContext<true> call_context;
+    call_context.Init<::jni_zero::MethodID::TYPE_INSTANCE>(
+        env,
+        clazz,
+        "addFirst",
+        "(Ljava/lang/Object;)V",
+        &cached_method_id);
+    env->CallVoidMethod(obj.obj(), call_context.method_id(), p0.obj());
+  }
 }
 
 [[maybe_unused]] static void Java_List_addLast(
     JNIEnv* env,
     ::jni_zero::JavaRef<jobject> obj,
     ::jni_zero::JavaRef<jobject> p0) {
-  static std::atomic<jmethodID> cached_method_id(nullptr);
-  jclass clazz = java_util_List_clazz(env);
-  ::jni_zero::internal::JniJavaCallContext<true> call_context;
-  call_context.Init<::jni_zero::MethodID::TYPE_INSTANCE>(
-      env,
-      clazz,
-      "addLast",
-      "(Ljava/lang/Object;)V",
-      &cached_method_id);
-  env->CallVoidMethod(obj.obj(), call_context.method_id(), p0.obj());
+  {
+    static std::atomic<jmethodID> cached_method_id(nullptr);
+    jclass clazz = java_util_List_clazz(env);
+    ::jni_zero::internal::JniJavaCallContext<true> call_context;
+    call_context.Init<::jni_zero::MethodID::TYPE_INSTANCE>(
+        env,
+        clazz,
+        "addLast",
+        "(Ljava/lang/Object;)V",
+        &cached_method_id);
+    env->CallVoidMethod(obj.obj(), call_context.method_id(), p0.obj());
+  }
 }
 
 [[maybe_unused]] static void Java_List_clear(JNIEnv* env, ::jni_zero::JavaRef<jobject> obj) {
-  static std::atomic<jmethodID> cached_method_id(nullptr);
-  jclass clazz = java_util_List_clazz(env);
-  ::jni_zero::internal::JniJavaCallContext<true> call_context;
-  call_context.Init<::jni_zero::MethodID::TYPE_INSTANCE>(
-      env,
-      clazz,
-      "clear",
-      "()V",
-      &cached_method_id);
-  env->CallVoidMethod(obj.obj(), call_context.method_id());
+  {
+    static std::atomic<jmethodID> cached_method_id(nullptr);
+    jclass clazz = java_util_List_clazz(env);
+    ::jni_zero::internal::JniJavaCallContext<true> call_context;
+    call_context.Init<::jni_zero::MethodID::TYPE_INSTANCE>(
+        env,
+        clazz,
+        "clear",
+        "()V",
+        &cached_method_id);
+    env->CallVoidMethod(obj.obj(), call_context.method_id());
+  }
 }
 
 [[maybe_unused]] static bool Java_List_contains(
     JNIEnv* env,
     ::jni_zero::JavaRef<jobject> obj,
     ::jni_zero::JavaRef<jobject> p0) {
-  static std::atomic<jmethodID> cached_method_id(nullptr);
-  jclass clazz = java_util_List_clazz(env);
-  ::jni_zero::internal::JniJavaCallContext<true> call_context;
-  call_context.Init<::jni_zero::MethodID::TYPE_INSTANCE>(
-      env,
-      clazz,
-      "contains",
-      "(Ljava/lang/Object;)Z",
-      &cached_method_id);
-  auto _ret = env->CallBooleanMethod(obj.obj(), call_context.method_id(), p0.obj());
+  jboolean _ret;
+  {
+    static std::atomic<jmethodID> cached_method_id(nullptr);
+    jclass clazz = java_util_List_clazz(env);
+    ::jni_zero::internal::JniJavaCallContext<true> call_context;
+    call_context.Init<::jni_zero::MethodID::TYPE_INSTANCE>(
+        env,
+        clazz,
+        "contains",
+        "(Ljava/lang/Object;)Z",
+        &cached_method_id);
+    _ret = env->CallBooleanMethod(obj.obj(), call_context.method_id(), p0.obj());
+  }
   return _ret;
 }
 
@@ -167,16 +187,19 @@ namespace JNI_List {
     JNIEnv* env,
     ::jni_zero::JavaRef<jobject> obj,
     ::jni_zero::JavaRef<jobject> p0) {
-  static std::atomic<jmethodID> cached_method_id(nullptr);
-  jclass clazz = java_util_List_clazz(env);
-  ::jni_zero::internal::JniJavaCallContext<true> call_context;
-  call_context.Init<::jni_zero::MethodID::TYPE_INSTANCE>(
-      env,
-      clazz,
-      "containsAll",
-      "(Ljava/util/Collection;)Z",
-      &cached_method_id);
-  auto _ret = env->CallBooleanMethod(obj.obj(), call_context.method_id(), p0.obj());
+  jboolean _ret;
+  {
+    static std::atomic<jmethodID> cached_method_id(nullptr);
+    jclass clazz = java_util_List_clazz(env);
+    ::jni_zero::internal::JniJavaCallContext<true> call_context;
+    call_context.Init<::jni_zero::MethodID::TYPE_INSTANCE>(
+        env,
+        clazz,
+        "containsAll",
+        "(Ljava/util/Collection;)Z",
+        &cached_method_id);
+    _ret = env->CallBooleanMethod(obj.obj(), call_context.method_id(), p0.obj());
+  }
   return _ret;
 }
 
@@ -184,16 +207,19 @@ namespace JNI_List {
     JNIEnv* env,
     ::jni_zero::JavaRef<jobject> obj,
     ::jni_zero::JavaRef<jobject> p0) {
-  static std::atomic<jmethodID> cached_method_id(nullptr);
-  jclass clazz = java_util_List_clazz(env);
-  ::jni_zero::internal::JniJavaCallContext<true> call_context;
-  call_context.Init<::jni_zero::MethodID::TYPE_INSTANCE>(
-      env,
-      clazz,
-      "equals",
-      "(Ljava/lang/Object;)Z",
-      &cached_method_id);
-  auto _ret = env->CallBooleanMethod(obj.obj(), call_context.method_id(), p0.obj());
+  jboolean _ret;
+  {
+    static std::atomic<jmethodID> cached_method_id(nullptr);
+    jclass clazz = java_util_List_clazz(env);
+    ::jni_zero::internal::JniJavaCallContext<true> call_context;
+    call_context.Init<::jni_zero::MethodID::TYPE_INSTANCE>(
+        env,
+        clazz,
+        "equals",
+        "(Ljava/lang/Object;)Z",
+        &cached_method_id);
+    _ret = env->CallBooleanMethod(obj.obj(), call_context.method_id(), p0.obj());
+  }
   return _ret;
 }
 
@@ -201,62 +227,74 @@ namespace JNI_List {
     JNIEnv* env,
     ::jni_zero::JavaRef<jobject> obj,
     JniIntWrapper p0) {
-  static std::atomic<jmethodID> cached_method_id(nullptr);
-  jclass clazz = java_util_List_clazz(env);
-  ::jni_zero::internal::JniJavaCallContext<true> call_context;
-  call_context.Init<::jni_zero::MethodID::TYPE_INSTANCE>(
-      env,
-      clazz,
-      "get",
-      "(I)Ljava/lang/Object;",
-      &cached_method_id);
-  auto _ret = env->CallObjectMethod(obj.obj(), call_context.method_id(), as_jint(p0));
+  jobject _ret;
+  {
+    static std::atomic<jmethodID> cached_method_id(nullptr);
+    jclass clazz = java_util_List_clazz(env);
+    ::jni_zero::internal::JniJavaCallContext<true> call_context;
+    call_context.Init<::jni_zero::MethodID::TYPE_INSTANCE>(
+        env,
+        clazz,
+        "get",
+        "(I)Ljava/lang/Object;",
+        &cached_method_id);
+    _ret = env->CallObjectMethod(obj.obj(), call_context.method_id(), as_jint(p0));
+  }
   return ::jni_zero::ScopedJavaLocalRef<jobject>::Adopt(env, _ret);
 }
 
 [[maybe_unused]] static ::jni_zero::ScopedJavaLocalRef<jobject> Java_List_getFirst(
     JNIEnv* env,
     ::jni_zero::JavaRef<jobject> obj) {
-  static std::atomic<jmethodID> cached_method_id(nullptr);
-  jclass clazz = java_util_List_clazz(env);
-  ::jni_zero::internal::JniJavaCallContext<true> call_context;
-  call_context.Init<::jni_zero::MethodID::TYPE_INSTANCE>(
-      env,
-      clazz,
-      "getFirst",
-      "()Ljava/lang/Object;",
-      &cached_method_id);
-  auto _ret = env->CallObjectMethod(obj.obj(), call_context.method_id());
+  jobject _ret;
+  {
+    static std::atomic<jmethodID> cached_method_id(nullptr);
+    jclass clazz = java_util_List_clazz(env);
+    ::jni_zero::internal::JniJavaCallContext<true> call_context;
+    call_context.Init<::jni_zero::MethodID::TYPE_INSTANCE>(
+        env,
+        clazz,
+        "getFirst",
+        "()Ljava/lang/Object;",
+        &cached_method_id);
+    _ret = env->CallObjectMethod(obj.obj(), call_context.method_id());
+  }
   return ::jni_zero::ScopedJavaLocalRef<jobject>::Adopt(env, _ret);
 }
 
 [[maybe_unused]] static ::jni_zero::ScopedJavaLocalRef<jobject> Java_List_getLast(
     JNIEnv* env,
     ::jni_zero::JavaRef<jobject> obj) {
-  static std::atomic<jmethodID> cached_method_id(nullptr);
-  jclass clazz = java_util_List_clazz(env);
-  ::jni_zero::internal::JniJavaCallContext<true> call_context;
-  call_context.Init<::jni_zero::MethodID::TYPE_INSTANCE>(
-      env,
-      clazz,
-      "getLast",
-      "()Ljava/lang/Object;",
-      &cached_method_id);
-  auto _ret = env->CallObjectMethod(obj.obj(), call_context.method_id());
+  jobject _ret;
+  {
+    static std::atomic<jmethodID> cached_method_id(nullptr);
+    jclass clazz = java_util_List_clazz(env);
+    ::jni_zero::internal::JniJavaCallContext<true> call_context;
+    call_context.Init<::jni_zero::MethodID::TYPE_INSTANCE>(
+        env,
+        clazz,
+        "getLast",
+        "()Ljava/lang/Object;",
+        &cached_method_id);
+    _ret = env->CallObjectMethod(obj.obj(), call_context.method_id());
+  }
   return ::jni_zero::ScopedJavaLocalRef<jobject>::Adopt(env, _ret);
 }
 
 [[maybe_unused]] static int32_t Java_List_hashCode(JNIEnv* env, ::jni_zero::JavaRef<jobject> obj) {
-  static std::atomic<jmethodID> cached_method_id(nullptr);
-  jclass clazz = java_util_List_clazz(env);
-  ::jni_zero::internal::JniJavaCallContext<true> call_context;
-  call_context.Init<::jni_zero::MethodID::TYPE_INSTANCE>(
-      env,
-      clazz,
-      "hashCode",
-      "()I",
-      &cached_method_id);
-  auto _ret = env->CallIntMethod(obj.obj(), call_context.method_id());
+  jint _ret;
+  {
+    static std::atomic<jmethodID> cached_method_id(nullptr);
+    jclass clazz = java_util_List_clazz(env);
+    ::jni_zero::internal::JniJavaCallContext<true> call_context;
+    call_context.Init<::jni_zero::MethodID::TYPE_INSTANCE>(
+        env,
+        clazz,
+        "hashCode",
+        "()I",
+        &cached_method_id);
+    _ret = env->CallIntMethod(obj.obj(), call_context.method_id());
+  }
   return _ret;
 }
 
@@ -264,46 +302,55 @@ namespace JNI_List {
     JNIEnv* env,
     ::jni_zero::JavaRef<jobject> obj,
     ::jni_zero::JavaRef<jobject> p0) {
-  static std::atomic<jmethodID> cached_method_id(nullptr);
-  jclass clazz = java_util_List_clazz(env);
-  ::jni_zero::internal::JniJavaCallContext<true> call_context;
-  call_context.Init<::jni_zero::MethodID::TYPE_INSTANCE>(
-      env,
-      clazz,
-      "indexOf",
-      "(Ljava/lang/Object;)I",
-      &cached_method_id);
-  auto _ret = env->CallIntMethod(obj.obj(), call_context.method_id(), p0.obj());
+  jint _ret;
+  {
+    static std::atomic<jmethodID> cached_method_id(nullptr);
+    jclass clazz = java_util_List_clazz(env);
+    ::jni_zero::internal::JniJavaCallContext<true> call_context;
+    call_context.Init<::jni_zero::MethodID::TYPE_INSTANCE>(
+        env,
+        clazz,
+        "indexOf",
+        "(Ljava/lang/Object;)I",
+        &cached_method_id);
+    _ret = env->CallIntMethod(obj.obj(), call_context.method_id(), p0.obj());
+  }
   return _ret;
 }
 
 [[maybe_unused]] static bool Java_List_isEmpty(JNIEnv* env, ::jni_zero::JavaRef<jobject> obj) {
-  static std::atomic<jmethodID> cached_method_id(nullptr);
-  jclass clazz = java_util_List_clazz(env);
-  ::jni_zero::internal::JniJavaCallContext<true> call_context;
-  call_context.Init<::jni_zero::MethodID::TYPE_INSTANCE>(
-      env,
-      clazz,
-      "isEmpty",
-      "()Z",
-      &cached_method_id);
-  auto _ret = env->CallBooleanMethod(obj.obj(), call_context.method_id());
+  jboolean _ret;
+  {
+    static std::atomic<jmethodID> cached_method_id(nullptr);
+    jclass clazz = java_util_List_clazz(env);
+    ::jni_zero::internal::JniJavaCallContext<true> call_context;
+    call_context.Init<::jni_zero::MethodID::TYPE_INSTANCE>(
+        env,
+        clazz,
+        "isEmpty",
+        "()Z",
+        &cached_method_id);
+    _ret = env->CallBooleanMethod(obj.obj(), call_context.method_id());
+  }
   return _ret;
 }
 
 [[maybe_unused]] static ::jni_zero::ScopedJavaLocalRef<jobject> Java_List_iterator(
     JNIEnv* env,
     ::jni_zero::JavaRef<jobject> obj) {
-  static std::atomic<jmethodID> cached_method_id(nullptr);
-  jclass clazz = java_util_List_clazz(env);
-  ::jni_zero::internal::JniJavaCallContext<true> call_context;
-  call_context.Init<::jni_zero::MethodID::TYPE_INSTANCE>(
-      env,
-      clazz,
-      "iterator",
-      "()Ljava/util/Iterator;",
-      &cached_method_id);
-  auto _ret = env->CallObjectMethod(obj.obj(), call_context.method_id());
+  jobject _ret;
+  {
+    static std::atomic<jmethodID> cached_method_id(nullptr);
+    jclass clazz = java_util_List_clazz(env);
+    ::jni_zero::internal::JniJavaCallContext<true> call_context;
+    call_context.Init<::jni_zero::MethodID::TYPE_INSTANCE>(
+        env,
+        clazz,
+        "iterator",
+        "()Ljava/util/Iterator;",
+        &cached_method_id);
+    _ret = env->CallObjectMethod(obj.obj(), call_context.method_id());
+  }
   return ::jni_zero::ScopedJavaLocalRef<jobject>::Adopt(env, _ret);
 }
 
@@ -311,32 +358,38 @@ namespace JNI_List {
     JNIEnv* env,
     ::jni_zero::JavaRef<jobject> obj,
     ::jni_zero::JavaRef<jobject> p0) {
-  static std::atomic<jmethodID> cached_method_id(nullptr);
-  jclass clazz = java_util_List_clazz(env);
-  ::jni_zero::internal::JniJavaCallContext<true> call_context;
-  call_context.Init<::jni_zero::MethodID::TYPE_INSTANCE>(
-      env,
-      clazz,
-      "lastIndexOf",
-      "(Ljava/lang/Object;)I",
-      &cached_method_id);
-  auto _ret = env->CallIntMethod(obj.obj(), call_context.method_id(), p0.obj());
+  jint _ret;
+  {
+    static std::atomic<jmethodID> cached_method_id(nullptr);
+    jclass clazz = java_util_List_clazz(env);
+    ::jni_zero::internal::JniJavaCallContext<true> call_context;
+    call_context.Init<::jni_zero::MethodID::TYPE_INSTANCE>(
+        env,
+        clazz,
+        "lastIndexOf",
+        "(Ljava/lang/Object;)I",
+        &cached_method_id);
+    _ret = env->CallIntMethod(obj.obj(), call_context.method_id(), p0.obj());
+  }
   return _ret;
 }
 
 [[maybe_unused]] static ::jni_zero::ScopedJavaLocalRef<jobject> Java_List_listIterator(
     JNIEnv* env,
     ::jni_zero::JavaRef<jobject> obj) {
-  static std::atomic<jmethodID> cached_method_id(nullptr);
-  jclass clazz = java_util_List_clazz(env);
-  ::jni_zero::internal::JniJavaCallContext<true> call_context;
-  call_context.Init<::jni_zero::MethodID::TYPE_INSTANCE>(
-      env,
-      clazz,
-      "listIterator",
-      "()Ljava/util/ListIterator;",
-      &cached_method_id);
-  auto _ret = env->CallObjectMethod(obj.obj(), call_context.method_id());
+  jobject _ret;
+  {
+    static std::atomic<jmethodID> cached_method_id(nullptr);
+    jclass clazz = java_util_List_clazz(env);
+    ::jni_zero::internal::JniJavaCallContext<true> call_context;
+    call_context.Init<::jni_zero::MethodID::TYPE_INSTANCE>(
+        env,
+        clazz,
+        "listIterator",
+        "()Ljava/util/ListIterator;",
+        &cached_method_id);
+    _ret = env->CallObjectMethod(obj.obj(), call_context.method_id());
+  }
   return ::jni_zero::ScopedJavaLocalRef<jobject>::Adopt(env, _ret);
 }
 
@@ -344,16 +397,19 @@ namespace JNI_List {
     JNIEnv* env,
     ::jni_zero::JavaRef<jobject> obj,
     JniIntWrapper p0) {
-  static std::atomic<jmethodID> cached_method_id(nullptr);
-  jclass clazz = java_util_List_clazz(env);
-  ::jni_zero::internal::JniJavaCallContext<true> call_context;
-  call_context.Init<::jni_zero::MethodID::TYPE_INSTANCE>(
-      env,
-      clazz,
-      "listIterator",
-      "(I)Ljava/util/ListIterator;",
-      &cached_method_id);
-  auto _ret = env->CallObjectMethod(obj.obj(), call_context.method_id(), as_jint(p0));
+  jobject _ret;
+  {
+    static std::atomic<jmethodID> cached_method_id(nullptr);
+    jclass clazz = java_util_List_clazz(env);
+    ::jni_zero::internal::JniJavaCallContext<true> call_context;
+    call_context.Init<::jni_zero::MethodID::TYPE_INSTANCE>(
+        env,
+        clazz,
+        "listIterator",
+        "(I)Ljava/util/ListIterator;",
+        &cached_method_id);
+    _ret = env->CallObjectMethod(obj.obj(), call_context.method_id(), as_jint(p0));
+  }
   return ::jni_zero::ScopedJavaLocalRef<jobject>::Adopt(env, _ret);
 }
 
@@ -361,16 +417,19 @@ namespace JNI_List {
     JNIEnv* env,
     ::jni_zero::JavaRef<jobject> obj,
     ::jni_zero::JavaRef<jobject> p0) {
-  static std::atomic<jmethodID> cached_method_id(nullptr);
-  jclass clazz = java_util_List_clazz(env);
-  ::jni_zero::internal::JniJavaCallContext<true> call_context;
-  call_context.Init<::jni_zero::MethodID::TYPE_INSTANCE>(
-      env,
-      clazz,
-      "remove",
-      "(Ljava/lang/Object;)Z",
-      &cached_method_id);
-  auto _ret = env->CallBooleanMethod(obj.obj(), call_context.method_id(), p0.obj());
+  jboolean _ret;
+  {
+    static std::atomic<jmethodID> cached_method_id(nullptr);
+    jclass clazz = java_util_List_clazz(env);
+    ::jni_zero::internal::JniJavaCallContext<true> call_context;
+    call_context.Init<::jni_zero::MethodID::TYPE_INSTANCE>(
+        env,
+        clazz,
+        "remove",
+        "(Ljava/lang/Object;)Z",
+        &cached_method_id);
+    _ret = env->CallBooleanMethod(obj.obj(), call_context.method_id(), p0.obj());
+  }
   return _ret;
 }
 
@@ -378,16 +437,19 @@ namespace JNI_List {
     JNIEnv* env,
     ::jni_zero::JavaRef<jobject> obj,
     JniIntWrapper p0) {
-  static std::atomic<jmethodID> cached_method_id(nullptr);
-  jclass clazz = java_util_List_clazz(env);
-  ::jni_zero::internal::JniJavaCallContext<true> call_context;
-  call_context.Init<::jni_zero::MethodID::TYPE_INSTANCE>(
-      env,
-      clazz,
-      "remove",
-      "(I)Ljava/lang/Object;",
-      &cached_method_id);
-  auto _ret = env->CallObjectMethod(obj.obj(), call_context.method_id(), as_jint(p0));
+  jobject _ret;
+  {
+    static std::atomic<jmethodID> cached_method_id(nullptr);
+    jclass clazz = java_util_List_clazz(env);
+    ::jni_zero::internal::JniJavaCallContext<true> call_context;
+    call_context.Init<::jni_zero::MethodID::TYPE_INSTANCE>(
+        env,
+        clazz,
+        "remove",
+        "(I)Ljava/lang/Object;",
+        &cached_method_id);
+    _ret = env->CallObjectMethod(obj.obj(), call_context.method_id(), as_jint(p0));
+  }
   return ::jni_zero::ScopedJavaLocalRef<jobject>::Adopt(env, _ret);
 }
 
@@ -395,48 +457,57 @@ namespace JNI_List {
     JNIEnv* env,
     ::jni_zero::JavaRef<jobject> obj,
     ::jni_zero::JavaRef<jobject> p0) {
-  static std::atomic<jmethodID> cached_method_id(nullptr);
-  jclass clazz = java_util_List_clazz(env);
-  ::jni_zero::internal::JniJavaCallContext<true> call_context;
-  call_context.Init<::jni_zero::MethodID::TYPE_INSTANCE>(
-      env,
-      clazz,
-      "removeAll",
-      "(Ljava/util/Collection;)Z",
-      &cached_method_id);
-  auto _ret = env->CallBooleanMethod(obj.obj(), call_context.method_id(), p0.obj());
+  jboolean _ret;
+  {
+    static std::atomic<jmethodID> cached_method_id(nullptr);
+    jclass clazz = java_util_List_clazz(env);
+    ::jni_zero::internal::JniJavaCallContext<true> call_context;
+    call_context.Init<::jni_zero::MethodID::TYPE_INSTANCE>(
+        env,
+        clazz,
+        "removeAll",
+        "(Ljava/util/Collection;)Z",
+        &cached_method_id);
+    _ret = env->CallBooleanMethod(obj.obj(), call_context.method_id(), p0.obj());
+  }
   return _ret;
 }
 
 [[maybe_unused]] static ::jni_zero::ScopedJavaLocalRef<jobject> Java_List_removeFirst(
     JNIEnv* env,
     ::jni_zero::JavaRef<jobject> obj) {
-  static std::atomic<jmethodID> cached_method_id(nullptr);
-  jclass clazz = java_util_List_clazz(env);
-  ::jni_zero::internal::JniJavaCallContext<true> call_context;
-  call_context.Init<::jni_zero::MethodID::TYPE_INSTANCE>(
-      env,
-      clazz,
-      "removeFirst",
-      "()Ljava/lang/Object;",
-      &cached_method_id);
-  auto _ret = env->CallObjectMethod(obj.obj(), call_context.method_id());
+  jobject _ret;
+  {
+    static std::atomic<jmethodID> cached_method_id(nullptr);
+    jclass clazz = java_util_List_clazz(env);
+    ::jni_zero::internal::JniJavaCallContext<true> call_context;
+    call_context.Init<::jni_zero::MethodID::TYPE_INSTANCE>(
+        env,
+        clazz,
+        "removeFirst",
+        "()Ljava/lang/Object;",
+        &cached_method_id);
+    _ret = env->CallObjectMethod(obj.obj(), call_context.method_id());
+  }
   return ::jni_zero::ScopedJavaLocalRef<jobject>::Adopt(env, _ret);
 }
 
 [[maybe_unused]] static ::jni_zero::ScopedJavaLocalRef<jobject> Java_List_removeLast(
     JNIEnv* env,
     ::jni_zero::JavaRef<jobject> obj) {
-  static std::atomic<jmethodID> cached_method_id(nullptr);
-  jclass clazz = java_util_List_clazz(env);
-  ::jni_zero::internal::JniJavaCallContext<true> call_context;
-  call_context.Init<::jni_zero::MethodID::TYPE_INSTANCE>(
-      env,
-      clazz,
-      "removeLast",
-      "()Ljava/lang/Object;",
-      &cached_method_id);
-  auto _ret = env->CallObjectMethod(obj.obj(), call_context.method_id());
+  jobject _ret;
+  {
+    static std::atomic<jmethodID> cached_method_id(nullptr);
+    jclass clazz = java_util_List_clazz(env);
+    ::jni_zero::internal::JniJavaCallContext<true> call_context;
+    call_context.Init<::jni_zero::MethodID::TYPE_INSTANCE>(
+        env,
+        clazz,
+        "removeLast",
+        "()Ljava/lang/Object;",
+        &cached_method_id);
+    _ret = env->CallObjectMethod(obj.obj(), call_context.method_id());
+  }
   return ::jni_zero::ScopedJavaLocalRef<jobject>::Adopt(env, _ret);
 }
 
@@ -444,48 +515,56 @@ namespace JNI_List {
     JNIEnv* env,
     ::jni_zero::JavaRef<jobject> obj,
     ::jni_zero::JavaRef<jobject> p0) {
-  static std::atomic<jmethodID> cached_method_id(nullptr);
-  jclass clazz = java_util_List_clazz(env);
-  ::jni_zero::internal::JniJavaCallContext<true> call_context;
-  call_context.Init<::jni_zero::MethodID::TYPE_INSTANCE>(
-      env,
-      clazz,
-      "replaceAll",
-      "(Ljava/util/function/UnaryOperator;)V",
-      &cached_method_id);
-  env->CallVoidMethod(obj.obj(), call_context.method_id(), p0.obj());
+  {
+    static std::atomic<jmethodID> cached_method_id(nullptr);
+    jclass clazz = java_util_List_clazz(env);
+    ::jni_zero::internal::JniJavaCallContext<true> call_context;
+    call_context.Init<::jni_zero::MethodID::TYPE_INSTANCE>(
+        env,
+        clazz,
+        "replaceAll",
+        "(Ljava/util/function/UnaryOperator;)V",
+        &cached_method_id);
+    env->CallVoidMethod(obj.obj(), call_context.method_id(), p0.obj());
+  }
 }
 
 [[maybe_unused]] static bool Java_List_retainAll(
     JNIEnv* env,
     ::jni_zero::JavaRef<jobject> obj,
     ::jni_zero::JavaRef<jobject> p0) {
-  static std::atomic<jmethodID> cached_method_id(nullptr);
-  jclass clazz = java_util_List_clazz(env);
-  ::jni_zero::internal::JniJavaCallContext<true> call_context;
-  call_context.Init<::jni_zero::MethodID::TYPE_INSTANCE>(
-      env,
-      clazz,
-      "retainAll",
-      "(Ljava/util/Collection;)Z",
-      &cached_method_id);
-  auto _ret = env->CallBooleanMethod(obj.obj(), call_context.method_id(), p0.obj());
+  jboolean _ret;
+  {
+    static std::atomic<jmethodID> cached_method_id(nullptr);
+    jclass clazz = java_util_List_clazz(env);
+    ::jni_zero::internal::JniJavaCallContext<true> call_context;
+    call_context.Init<::jni_zero::MethodID::TYPE_INSTANCE>(
+        env,
+        clazz,
+        "retainAll",
+        "(Ljava/util/Collection;)Z",
+        &cached_method_id);
+    _ret = env->CallBooleanMethod(obj.obj(), call_context.method_id(), p0.obj());
+  }
   return _ret;
 }
 
 [[maybe_unused]] static ::jni_zero::ScopedJavaLocalRef<jobject> Java_List_reversed(
     JNIEnv* env,
     ::jni_zero::JavaRef<jobject> obj) {
-  static std::atomic<jmethodID> cached_method_id(nullptr);
-  jclass clazz = java_util_List_clazz(env);
-  ::jni_zero::internal::JniJavaCallContext<true> call_context;
-  call_context.Init<::jni_zero::MethodID::TYPE_INSTANCE>(
-      env,
-      clazz,
-      "reversed",
-      "()Ljava/util/List;",
-      &cached_method_id);
-  auto _ret = env->CallObjectMethod(obj.obj(), call_context.method_id());
+  jobject _ret;
+  {
+    static std::atomic<jmethodID> cached_method_id(nullptr);
+    jclass clazz = java_util_List_clazz(env);
+    ::jni_zero::internal::JniJavaCallContext<true> call_context;
+    call_context.Init<::jni_zero::MethodID::TYPE_INSTANCE>(
+        env,
+        clazz,
+        "reversed",
+        "()Ljava/util/List;",
+        &cached_method_id);
+    _ret = env->CallObjectMethod(obj.obj(), call_context.method_id());
+  }
   return ::jni_zero::ScopedJavaLocalRef<jobject>::Adopt(env, _ret);
 }
 
@@ -494,30 +573,36 @@ namespace JNI_List {
     ::jni_zero::JavaRef<jobject> obj,
     JniIntWrapper p0,
     ::jni_zero::JavaRef<jobject> p1) {
-  static std::atomic<jmethodID> cached_method_id(nullptr);
-  jclass clazz = java_util_List_clazz(env);
-  ::jni_zero::internal::JniJavaCallContext<true> call_context;
-  call_context.Init<::jni_zero::MethodID::TYPE_INSTANCE>(
-      env,
-      clazz,
-      "set",
-      "(ILjava/lang/Object;)Ljava/lang/Object;",
-      &cached_method_id);
-  auto _ret = env->CallObjectMethod(obj.obj(), call_context.method_id(), as_jint(p0), p1.obj());
+  jobject _ret;
+  {
+    static std::atomic<jmethodID> cached_method_id(nullptr);
+    jclass clazz = java_util_List_clazz(env);
+    ::jni_zero::internal::JniJavaCallContext<true> call_context;
+    call_context.Init<::jni_zero::MethodID::TYPE_INSTANCE>(
+        env,
+        clazz,
+        "set",
+        "(ILjava/lang/Object;)Ljava/lang/Object;",
+        &cached_method_id);
+    _ret = env->CallObjectMethod(obj.obj(), call_context.method_id(), as_jint(p0), p1.obj());
+  }
   return ::jni_zero::ScopedJavaLocalRef<jobject>::Adopt(env, _ret);
 }
 
 [[maybe_unused]] static int32_t Java_List_size(JNIEnv* env, ::jni_zero::JavaRef<jobject> obj) {
-  static std::atomic<jmethodID> cached_method_id(nullptr);
-  jclass clazz = java_util_List_clazz(env);
-  ::jni_zero::internal::JniJavaCallContext<true> call_context;
-  call_context.Init<::jni_zero::MethodID::TYPE_INSTANCE>(
-      env,
-      clazz,
-      "size",
-      "()I",
-      &cached_method_id);
-  auto _ret = env->CallIntMethod(obj.obj(), call_context.method_id());
+  jint _ret;
+  {
+    static std::atomic<jmethodID> cached_method_id(nullptr);
+    jclass clazz = java_util_List_clazz(env);
+    ::jni_zero::internal::JniJavaCallContext<true> call_context;
+    call_context.Init<::jni_zero::MethodID::TYPE_INSTANCE>(
+        env,
+        clazz,
+        "size",
+        "()I",
+        &cached_method_id);
+    _ret = env->CallIntMethod(obj.obj(), call_context.method_id());
+  }
   return _ret;
 }
 
@@ -525,31 +610,36 @@ namespace JNI_List {
     JNIEnv* env,
     ::jni_zero::JavaRef<jobject> obj,
     ::jni_zero::JavaRef<jobject> p0) {
-  static std::atomic<jmethodID> cached_method_id(nullptr);
-  jclass clazz = java_util_List_clazz(env);
-  ::jni_zero::internal::JniJavaCallContext<true> call_context;
-  call_context.Init<::jni_zero::MethodID::TYPE_INSTANCE>(
-      env,
-      clazz,
-      "sort",
-      "(Ljava/util/Comparator;)V",
-      &cached_method_id);
-  env->CallVoidMethod(obj.obj(), call_context.method_id(), p0.obj());
+  {
+    static std::atomic<jmethodID> cached_method_id(nullptr);
+    jclass clazz = java_util_List_clazz(env);
+    ::jni_zero::internal::JniJavaCallContext<true> call_context;
+    call_context.Init<::jni_zero::MethodID::TYPE_INSTANCE>(
+        env,
+        clazz,
+        "sort",
+        "(Ljava/util/Comparator;)V",
+        &cached_method_id);
+    env->CallVoidMethod(obj.obj(), call_context.method_id(), p0.obj());
+  }
 }
 
 [[maybe_unused]] static ::jni_zero::ScopedJavaLocalRef<jobject> Java_List_spliterator(
     JNIEnv* env,
     ::jni_zero::JavaRef<jobject> obj) {
-  static std::atomic<jmethodID> cached_method_id(nullptr);
-  jclass clazz = java_util_List_clazz(env);
-  ::jni_zero::internal::JniJavaCallContext<true> call_context;
-  call_context.Init<::jni_zero::MethodID::TYPE_INSTANCE>(
-      env,
-      clazz,
-      "spliterator",
-      "()Ljava/util/Spliterator;",
-      &cached_method_id);
-  auto _ret = env->CallObjectMethod(obj.obj(), call_context.method_id());
+  jobject _ret;
+  {
+    static std::atomic<jmethodID> cached_method_id(nullptr);
+    jclass clazz = java_util_List_clazz(env);
+    ::jni_zero::internal::JniJavaCallContext<true> call_context;
+    call_context.Init<::jni_zero::MethodID::TYPE_INSTANCE>(
+        env,
+        clazz,
+        "spliterator",
+        "()Ljava/util/Spliterator;",
+        &cached_method_id);
+    _ret = env->CallObjectMethod(obj.obj(), call_context.method_id());
+  }
   return ::jni_zero::ScopedJavaLocalRef<jobject>::Adopt(env, _ret);
 }
 
@@ -558,16 +648,19 @@ namespace JNI_List {
     ::jni_zero::JavaRef<jobject> obj,
     JniIntWrapper p0,
     JniIntWrapper p1) {
-  static std::atomic<jmethodID> cached_method_id(nullptr);
-  jclass clazz = java_util_List_clazz(env);
-  ::jni_zero::internal::JniJavaCallContext<true> call_context;
-  call_context.Init<::jni_zero::MethodID::TYPE_INSTANCE>(
-      env,
-      clazz,
-      "subList",
-      "(II)Ljava/util/List;",
-      &cached_method_id);
-  auto _ret = env->CallObjectMethod(obj.obj(), call_context.method_id(), as_jint(p0), as_jint(p1));
+  jobject _ret;
+  {
+    static std::atomic<jmethodID> cached_method_id(nullptr);
+    jclass clazz = java_util_List_clazz(env);
+    ::jni_zero::internal::JniJavaCallContext<true> call_context;
+    call_context.Init<::jni_zero::MethodID::TYPE_INSTANCE>(
+        env,
+        clazz,
+        "subList",
+        "(II)Ljava/util/List;",
+        &cached_method_id);
+    _ret = env->CallObjectMethod(obj.obj(), call_context.method_id(), as_jint(p0), as_jint(p1));
+  }
   return ::jni_zero::ScopedJavaLocalRef<jobject>::Adopt(env, _ret);
 }
 
@@ -575,16 +668,19 @@ namespace JNI_List {
     JNIEnv* env,
     ::jni_zero::JavaRef<jobject> obj,
     ::jni_zero::JavaRef<jobjectArray> p0) {
-  static std::atomic<jmethodID> cached_method_id(nullptr);
-  jclass clazz = java_util_List_clazz(env);
-  ::jni_zero::internal::JniJavaCallContext<true> call_context;
-  call_context.Init<::jni_zero::MethodID::TYPE_INSTANCE>(
-      env,
-      clazz,
-      "toArray",
-      "([Ljava/lang/Object;)[Ljava/lang/Object;",
-      &cached_method_id);
-  auto _ret = env->CallObjectMethod(obj.obj(), call_context.method_id(), p0.obj());
+  jobject _ret;
+  {
+    static std::atomic<jmethodID> cached_method_id(nullptr);
+    jclass clazz = java_util_List_clazz(env);
+    ::jni_zero::internal::JniJavaCallContext<true> call_context;
+    call_context.Init<::jni_zero::MethodID::TYPE_INSTANCE>(
+        env,
+        clazz,
+        "toArray",
+        "([Ljava/lang/Object;)[Ljava/lang/Object;",
+        &cached_method_id);
+    _ret = env->CallObjectMethod(obj.obj(), call_context.method_id(), p0.obj());
+  }
   jobjectArray _ret2 = static_cast<jobjectArray>(_ret);
   return ::jni_zero::ScopedJavaLocalRef<jobjectArray>::Adopt(env, _ret2);
 }
@@ -592,16 +688,19 @@ namespace JNI_List {
 [[maybe_unused]] static ::jni_zero::ScopedJavaLocalRef<jobjectArray> Java_List_toArray(
     JNIEnv* env,
     ::jni_zero::JavaRef<jobject> obj) {
-  static std::atomic<jmethodID> cached_method_id(nullptr);
-  jclass clazz = java_util_List_clazz(env);
-  ::jni_zero::internal::JniJavaCallContext<true> call_context;
-  call_context.Init<::jni_zero::MethodID::TYPE_INSTANCE>(
-      env,
-      clazz,
-      "toArray",
-      "()[Ljava/lang/Object;",
-      &cached_method_id);
-  auto _ret = env->CallObjectMethod(obj.obj(), call_context.method_id());
+  jobject _ret;
+  {
+    static std::atomic<jmethodID> cached_method_id(nullptr);
+    jclass clazz = java_util_List_clazz(env);
+    ::jni_zero::internal::JniJavaCallContext<true> call_context;
+    call_context.Init<::jni_zero::MethodID::TYPE_INSTANCE>(
+        env,
+        clazz,
+        "toArray",
+        "()[Ljava/lang/Object;",
+        &cached_method_id);
+    _ret = env->CallObjectMethod(obj.obj(), call_context.method_id());
+  }
   jobjectArray _ret2 = static_cast<jobjectArray>(_ret);
   return ::jni_zero::ScopedJavaLocalRef<jobjectArray>::Adopt(env, _ret2);
 }
@@ -609,46 +708,55 @@ namespace JNI_List {
 [[maybe_unused]] static ::jni_zero::ScopedJavaLocalRef<jobject> Java_List_copyOf(
     JNIEnv* env,
     ::jni_zero::JavaRef<jobject> p0) {
-  static std::atomic<jmethodID> cached_method_id(nullptr);
-  jclass clazz = java_util_List_clazz(env);
-  ::jni_zero::internal::JniJavaCallContext<true> call_context;
-  call_context.Init<::jni_zero::MethodID::TYPE_STATIC>(
-      env,
-      clazz,
-      "copyOf",
-      "(Ljava/util/Collection;)Ljava/util/List;",
-      &cached_method_id);
-  auto _ret = env->CallStaticObjectMethod(clazz, call_context.method_id(), p0.obj());
+  jobject _ret;
+  {
+    static std::atomic<jmethodID> cached_method_id(nullptr);
+    jclass clazz = java_util_List_clazz(env);
+    ::jni_zero::internal::JniJavaCallContext<true> call_context;
+    call_context.Init<::jni_zero::MethodID::TYPE_STATIC>(
+        env,
+        clazz,
+        "copyOf",
+        "(Ljava/util/Collection;)Ljava/util/List;",
+        &cached_method_id);
+    _ret = env->CallStaticObjectMethod(clazz, call_context.method_id(), p0.obj());
+  }
   return ::jni_zero::ScopedJavaLocalRef<jobject>::Adopt(env, _ret);
 }
 
 [[maybe_unused]] static ::jni_zero::ScopedJavaLocalRef<jobject> Java_List_of(JNIEnv* env) {
-  static std::atomic<jmethodID> cached_method_id(nullptr);
-  jclass clazz = java_util_List_clazz(env);
-  ::jni_zero::internal::JniJavaCallContext<true> call_context;
-  call_context.Init<::jni_zero::MethodID::TYPE_STATIC>(
-      env,
-      clazz,
-      "of",
-      "()Ljava/util/List;",
-      &cached_method_id);
-  auto _ret = env->CallStaticObjectMethod(clazz, call_context.method_id());
+  jobject _ret;
+  {
+    static std::atomic<jmethodID> cached_method_id(nullptr);
+    jclass clazz = java_util_List_clazz(env);
+    ::jni_zero::internal::JniJavaCallContext<true> call_context;
+    call_context.Init<::jni_zero::MethodID::TYPE_STATIC>(
+        env,
+        clazz,
+        "of",
+        "()Ljava/util/List;",
+        &cached_method_id);
+    _ret = env->CallStaticObjectMethod(clazz, call_context.method_id());
+  }
   return ::jni_zero::ScopedJavaLocalRef<jobject>::Adopt(env, _ret);
 }
 
 [[maybe_unused]] static ::jni_zero::ScopedJavaLocalRef<jobject> Java_List_of__E(
     JNIEnv* env,
     ::jni_zero::JavaRef<jobject> p0) {
-  static std::atomic<jmethodID> cached_method_id(nullptr);
-  jclass clazz = java_util_List_clazz(env);
-  ::jni_zero::internal::JniJavaCallContext<true> call_context;
-  call_context.Init<::jni_zero::MethodID::TYPE_STATIC>(
-      env,
-      clazz,
-      "of",
-      "(Ljava/lang/Object;)Ljava/util/List;",
-      &cached_method_id);
-  auto _ret = env->CallStaticObjectMethod(clazz, call_context.method_id(), p0.obj());
+  jobject _ret;
+  {
+    static std::atomic<jmethodID> cached_method_id(nullptr);
+    jclass clazz = java_util_List_clazz(env);
+    ::jni_zero::internal::JniJavaCallContext<true> call_context;
+    call_context.Init<::jni_zero::MethodID::TYPE_STATIC>(
+        env,
+        clazz,
+        "of",
+        "(Ljava/lang/Object;)Ljava/util/List;",
+        &cached_method_id);
+    _ret = env->CallStaticObjectMethod(clazz, call_context.method_id(), p0.obj());
+  }
   return ::jni_zero::ScopedJavaLocalRef<jobject>::Adopt(env, _ret);
 }
 
@@ -656,16 +764,19 @@ namespace JNI_List {
     JNIEnv* env,
     ::jni_zero::JavaRef<jobject> p0,
     ::jni_zero::JavaRef<jobject> p1) {
-  static std::atomic<jmethodID> cached_method_id(nullptr);
-  jclass clazz = java_util_List_clazz(env);
-  ::jni_zero::internal::JniJavaCallContext<true> call_context;
-  call_context.Init<::jni_zero::MethodID::TYPE_STATIC>(
-      env,
-      clazz,
-      "of",
-      "(Ljava/lang/Object;Ljava/lang/Object;)Ljava/util/List;",
-      &cached_method_id);
-  auto _ret = env->CallStaticObjectMethod(clazz, call_context.method_id(), p0.obj(), p1.obj());
+  jobject _ret;
+  {
+    static std::atomic<jmethodID> cached_method_id(nullptr);
+    jclass clazz = java_util_List_clazz(env);
+    ::jni_zero::internal::JniJavaCallContext<true> call_context;
+    call_context.Init<::jni_zero::MethodID::TYPE_STATIC>(
+        env,
+        clazz,
+        "of",
+        "(Ljava/lang/Object;Ljava/lang/Object;)Ljava/util/List;",
+        &cached_method_id);
+    _ret = env->CallStaticObjectMethod(clazz, call_context.method_id(), p0.obj(), p1.obj());
+  }
   return ::jni_zero::ScopedJavaLocalRef<jobject>::Adopt(env, _ret);
 }
 
@@ -674,21 +785,24 @@ namespace JNI_List {
     ::jni_zero::JavaRef<jobject> p0,
     ::jni_zero::JavaRef<jobject> p1,
     ::jni_zero::JavaRef<jobject> p2) {
-  static std::atomic<jmethodID> cached_method_id(nullptr);
-  jclass clazz = java_util_List_clazz(env);
-  ::jni_zero::internal::JniJavaCallContext<true> call_context;
-  call_context.Init<::jni_zero::MethodID::TYPE_STATIC>(
-      env,
-      clazz,
-      "of",
-      "(Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;)Ljava/util/List;",
-      &cached_method_id);
-  auto _ret = env->CallStaticObjectMethod(
-      clazz,
-      call_context.method_id(),
-      p0.obj(),
-      p1.obj(),
-      p2.obj());
+  jobject _ret;
+  {
+    static std::atomic<jmethodID> cached_method_id(nullptr);
+    jclass clazz = java_util_List_clazz(env);
+    ::jni_zero::internal::JniJavaCallContext<true> call_context;
+    call_context.Init<::jni_zero::MethodID::TYPE_STATIC>(
+        env,
+        clazz,
+        "of",
+        "(Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;)Ljava/util/List;",
+        &cached_method_id);
+    _ret = env->CallStaticObjectMethod(
+        clazz,
+        call_context.method_id(),
+        p0.obj(),
+        p1.obj(),
+        p2.obj());
+  }
   return ::jni_zero::ScopedJavaLocalRef<jobject>::Adopt(env, _ret);
 }
 
@@ -698,22 +812,25 @@ namespace JNI_List {
     ::jni_zero::JavaRef<jobject> p1,
     ::jni_zero::JavaRef<jobject> p2,
     ::jni_zero::JavaRef<jobject> p3) {
-  static std::atomic<jmethodID> cached_method_id(nullptr);
-  jclass clazz = java_util_List_clazz(env);
-  ::jni_zero::internal::JniJavaCallContext<true> call_context;
-  call_context.Init<::jni_zero::MethodID::TYPE_STATIC>(
-      env,
-      clazz,
-      "of",
-      "(Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;)Ljava/util/List;",
-      &cached_method_id);
-  auto _ret = env->CallStaticObjectMethod(
-      clazz,
-      call_context.method_id(),
-      p0.obj(),
-      p1.obj(),
-      p2.obj(),
-      p3.obj());
+  jobject _ret;
+  {
+    static std::atomic<jmethodID> cached_method_id(nullptr);
+    jclass clazz = java_util_List_clazz(env);
+    ::jni_zero::internal::JniJavaCallContext<true> call_context;
+    call_context.Init<::jni_zero::MethodID::TYPE_STATIC>(
+        env,
+        clazz,
+        "of",
+        "(Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;)Ljava/util/List;",
+        &cached_method_id);
+    _ret = env->CallStaticObjectMethod(
+        clazz,
+        call_context.method_id(),
+        p0.obj(),
+        p1.obj(),
+        p2.obj(),
+        p3.obj());
+  }
   return ::jni_zero::ScopedJavaLocalRef<jobject>::Adopt(env, _ret);
 }
 
@@ -724,23 +841,26 @@ namespace JNI_List {
     ::jni_zero::JavaRef<jobject> p2,
     ::jni_zero::JavaRef<jobject> p3,
     ::jni_zero::JavaRef<jobject> p4) {
-  static std::atomic<jmethodID> cached_method_id(nullptr);
-  jclass clazz = java_util_List_clazz(env);
-  ::jni_zero::internal::JniJavaCallContext<true> call_context;
-  call_context.Init<::jni_zero::MethodID::TYPE_STATIC>(
-      env,
-      clazz,
-      "of",
-      "(Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;)Ljava/util/List;",
-      &cached_method_id);
-  auto _ret = env->CallStaticObjectMethod(
-      clazz,
-      call_context.method_id(),
-      p0.obj(),
-      p1.obj(),
-      p2.obj(),
-      p3.obj(),
-      p4.obj());
+  jobject _ret;
+  {
+    static std::atomic<jmethodID> cached_method_id(nullptr);
+    jclass clazz = java_util_List_clazz(env);
+    ::jni_zero::internal::JniJavaCallContext<true> call_context;
+    call_context.Init<::jni_zero::MethodID::TYPE_STATIC>(
+        env,
+        clazz,
+        "of",
+        "(Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;)Ljava/util/List;",
+        &cached_method_id);
+    _ret = env->CallStaticObjectMethod(
+        clazz,
+        call_context.method_id(),
+        p0.obj(),
+        p1.obj(),
+        p2.obj(),
+        p3.obj(),
+        p4.obj());
+  }
   return ::jni_zero::ScopedJavaLocalRef<jobject>::Adopt(env, _ret);
 }
 
@@ -752,24 +872,27 @@ namespace JNI_List {
     ::jni_zero::JavaRef<jobject> p3,
     ::jni_zero::JavaRef<jobject> p4,
     ::jni_zero::JavaRef<jobject> p5) {
-  static std::atomic<jmethodID> cached_method_id(nullptr);
-  jclass clazz = java_util_List_clazz(env);
-  ::jni_zero::internal::JniJavaCallContext<true> call_context;
-  call_context.Init<::jni_zero::MethodID::TYPE_STATIC>(
-      env,
-      clazz,
-      "of",
-      "(Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;)Ljava/util/List;",
-      &cached_method_id);
-  auto _ret = env->CallStaticObjectMethod(
-      clazz,
-      call_context.method_id(),
-      p0.obj(),
-      p1.obj(),
-      p2.obj(),
-      p3.obj(),
-      p4.obj(),
-      p5.obj());
+  jobject _ret;
+  {
+    static std::atomic<jmethodID> cached_method_id(nullptr);
+    jclass clazz = java_util_List_clazz(env);
+    ::jni_zero::internal::JniJavaCallContext<true> call_context;
+    call_context.Init<::jni_zero::MethodID::TYPE_STATIC>(
+        env,
+        clazz,
+        "of",
+        "(Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;)Ljava/util/List;",
+        &cached_method_id);
+    _ret = env->CallStaticObjectMethod(
+        clazz,
+        call_context.method_id(),
+        p0.obj(),
+        p1.obj(),
+        p2.obj(),
+        p3.obj(),
+        p4.obj(),
+        p5.obj());
+  }
   return ::jni_zero::ScopedJavaLocalRef<jobject>::Adopt(env, _ret);
 }
 
@@ -782,25 +905,28 @@ namespace JNI_List {
     ::jni_zero::JavaRef<jobject> p4,
     ::jni_zero::JavaRef<jobject> p5,
     ::jni_zero::JavaRef<jobject> p6) {
-  static std::atomic<jmethodID> cached_method_id(nullptr);
-  jclass clazz = java_util_List_clazz(env);
-  ::jni_zero::internal::JniJavaCallContext<true> call_context;
-  call_context.Init<::jni_zero::MethodID::TYPE_STATIC>(
-      env,
-      clazz,
-      "of",
-      "(Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;)Ljava/util/List;",
-      &cached_method_id);
-  auto _ret = env->CallStaticObjectMethod(
-      clazz,
-      call_context.method_id(),
-      p0.obj(),
-      p1.obj(),
-      p2.obj(),
-      p3.obj(),
-      p4.obj(),
-      p5.obj(),
-      p6.obj());
+  jobject _ret;
+  {
+    static std::atomic<jmethodID> cached_method_id(nullptr);
+    jclass clazz = java_util_List_clazz(env);
+    ::jni_zero::internal::JniJavaCallContext<true> call_context;
+    call_context.Init<::jni_zero::MethodID::TYPE_STATIC>(
+        env,
+        clazz,
+        "of",
+        "(Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;)Ljava/util/List;",
+        &cached_method_id);
+    _ret = env->CallStaticObjectMethod(
+        clazz,
+        call_context.method_id(),
+        p0.obj(),
+        p1.obj(),
+        p2.obj(),
+        p3.obj(),
+        p4.obj(),
+        p5.obj(),
+        p6.obj());
+  }
   return ::jni_zero::ScopedJavaLocalRef<jobject>::Adopt(env, _ret);
 }
 
@@ -814,26 +940,29 @@ namespace JNI_List {
     ::jni_zero::JavaRef<jobject> p5,
     ::jni_zero::JavaRef<jobject> p6,
     ::jni_zero::JavaRef<jobject> p7) {
-  static std::atomic<jmethodID> cached_method_id(nullptr);
-  jclass clazz = java_util_List_clazz(env);
-  ::jni_zero::internal::JniJavaCallContext<true> call_context;
-  call_context.Init<::jni_zero::MethodID::TYPE_STATIC>(
-      env,
-      clazz,
-      "of",
-      "(Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;)Ljava/util/List;",
-      &cached_method_id);
-  auto _ret = env->CallStaticObjectMethod(
-      clazz,
-      call_context.method_id(),
-      p0.obj(),
-      p1.obj(),
-      p2.obj(),
-      p3.obj(),
-      p4.obj(),
-      p5.obj(),
-      p6.obj(),
-      p7.obj());
+  jobject _ret;
+  {
+    static std::atomic<jmethodID> cached_method_id(nullptr);
+    jclass clazz = java_util_List_clazz(env);
+    ::jni_zero::internal::JniJavaCallContext<true> call_context;
+    call_context.Init<::jni_zero::MethodID::TYPE_STATIC>(
+        env,
+        clazz,
+        "of",
+        "(Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;)Ljava/util/List;",
+        &cached_method_id);
+    _ret = env->CallStaticObjectMethod(
+        clazz,
+        call_context.method_id(),
+        p0.obj(),
+        p1.obj(),
+        p2.obj(),
+        p3.obj(),
+        p4.obj(),
+        p5.obj(),
+        p6.obj(),
+        p7.obj());
+  }
   return ::jni_zero::ScopedJavaLocalRef<jobject>::Adopt(env, _ret);
 }
 
@@ -848,27 +977,30 @@ namespace JNI_List {
     ::jni_zero::JavaRef<jobject> p6,
     ::jni_zero::JavaRef<jobject> p7,
     ::jni_zero::JavaRef<jobject> p8) {
-  static std::atomic<jmethodID> cached_method_id(nullptr);
-  jclass clazz = java_util_List_clazz(env);
-  ::jni_zero::internal::JniJavaCallContext<true> call_context;
-  call_context.Init<::jni_zero::MethodID::TYPE_STATIC>(
-      env,
-      clazz,
-      "of",
-      "(Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;)Ljava/util/List;",
-      &cached_method_id);
-  auto _ret = env->CallStaticObjectMethod(
-      clazz,
-      call_context.method_id(),
-      p0.obj(),
-      p1.obj(),
-      p2.obj(),
-      p3.obj(),
-      p4.obj(),
-      p5.obj(),
-      p6.obj(),
-      p7.obj(),
-      p8.obj());
+  jobject _ret;
+  {
+    static std::atomic<jmethodID> cached_method_id(nullptr);
+    jclass clazz = java_util_List_clazz(env);
+    ::jni_zero::internal::JniJavaCallContext<true> call_context;
+    call_context.Init<::jni_zero::MethodID::TYPE_STATIC>(
+        env,
+        clazz,
+        "of",
+        "(Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;)Ljava/util/List;",
+        &cached_method_id);
+    _ret = env->CallStaticObjectMethod(
+        clazz,
+        call_context.method_id(),
+        p0.obj(),
+        p1.obj(),
+        p2.obj(),
+        p3.obj(),
+        p4.obj(),
+        p5.obj(),
+        p6.obj(),
+        p7.obj(),
+        p8.obj());
+  }
   return ::jni_zero::ScopedJavaLocalRef<jobject>::Adopt(env, _ret);
 }
 
@@ -884,44 +1016,50 @@ namespace JNI_List {
     ::jni_zero::JavaRef<jobject> p7,
     ::jni_zero::JavaRef<jobject> p8,
     ::jni_zero::JavaRef<jobject> p9) {
-  static std::atomic<jmethodID> cached_method_id(nullptr);
-  jclass clazz = java_util_List_clazz(env);
-  ::jni_zero::internal::JniJavaCallContext<true> call_context;
-  call_context.Init<::jni_zero::MethodID::TYPE_STATIC>(
-      env,
-      clazz,
-      "of",
-      "(Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;)Ljava/util/List;",
-      &cached_method_id);
-  auto _ret = env->CallStaticObjectMethod(
-      clazz,
-      call_context.method_id(),
-      p0.obj(),
-      p1.obj(),
-      p2.obj(),
-      p3.obj(),
-      p4.obj(),
-      p5.obj(),
-      p6.obj(),
-      p7.obj(),
-      p8.obj(),
-      p9.obj());
+  jobject _ret;
+  {
+    static std::atomic<jmethodID> cached_method_id(nullptr);
+    jclass clazz = java_util_List_clazz(env);
+    ::jni_zero::internal::JniJavaCallContext<true> call_context;
+    call_context.Init<::jni_zero::MethodID::TYPE_STATIC>(
+        env,
+        clazz,
+        "of",
+        "(Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;)Ljava/util/List;",
+        &cached_method_id);
+    _ret = env->CallStaticObjectMethod(
+        clazz,
+        call_context.method_id(),
+        p0.obj(),
+        p1.obj(),
+        p2.obj(),
+        p3.obj(),
+        p4.obj(),
+        p5.obj(),
+        p6.obj(),
+        p7.obj(),
+        p8.obj(),
+        p9.obj());
+  }
   return ::jni_zero::ScopedJavaLocalRef<jobject>::Adopt(env, _ret);
 }
 
 [[maybe_unused]] static ::jni_zero::ScopedJavaLocalRef<jobject> Java_List_of__EArray(
     JNIEnv* env,
     ::jni_zero::JavaRef<jobjectArray> p0) {
-  static std::atomic<jmethodID> cached_method_id(nullptr);
-  jclass clazz = java_util_List_clazz(env);
-  ::jni_zero::internal::JniJavaCallContext<true> call_context;
-  call_context.Init<::jni_zero::MethodID::TYPE_STATIC>(
-      env,
-      clazz,
-      "of",
-      "([Ljava/lang/Object;)Ljava/util/List;",
-      &cached_method_id);
-  auto _ret = env->CallStaticObjectMethod(clazz, call_context.method_id(), p0.obj());
+  jobject _ret;
+  {
+    static std::atomic<jmethodID> cached_method_id(nullptr);
+    jclass clazz = java_util_List_clazz(env);
+    ::jni_zero::internal::JniJavaCallContext<true> call_context;
+    call_context.Init<::jni_zero::MethodID::TYPE_STATIC>(
+        env,
+        clazz,
+        "of",
+        "([Ljava/lang/Object;)Ljava/util/List;",
+        &cached_method_id);
+    _ret = env->CallStaticObjectMethod(clazz, call_context.method_id(), p0.obj());
+  }
   return ::jni_zero::ScopedJavaLocalRef<jobject>::Adopt(env, _ret);
 }
 

@@ -5,13 +5,33 @@
 // Generated file for JNI bindings from C++ to Java @CalledByNative methods.
 // Only to be included in one .cc file.
 // Name is based on the java file name: *.java -> jni/*_jni.h
+#include <cstdint>
+
+#include "third_party/jni_zero/jni_zero.h"
+
 namespace jni_zero::sample {
 enum class MyEnum { A, B, C };
 struct NativeObject;
+struct ExceptionCheckProbe {
+  bool ok = false;
+};
+
+namespace {
+int32_t g_caught_exceptions = 0;
+bool g_ptr_valid_during_exception_handler = false;
+}  // namespace
+}  // namespace jni_zero::sample
+
+namespace jni_zero {
+template <>
+inline sample::ExceptionCheckProbe FromJniType<sample::ExceptionCheckProbe>(
+    JNIEnv* env,
+    const JavaRef<jobject>& obj) {
+  return {.ok = sample::g_caught_exceptions == 2 && !HasException(env)};
 }
+}  // namespace jni_zero
 
-#include <cstdint>
-
+// Must come after headers that provide symbols used by @JniType.
 #include "third_party/jni_zero/sample/sample_jni/Sample_jni.h"
 
 using jni_zero::JavaRef;
@@ -104,6 +124,37 @@ static int32_t JNI_Sample_UpdateAccessedFields(JNIEnv* env,
       sample->Get_mAccessedValue(env) + sample->Get_mFinalBoxed(env) + delta;
   sample->Set_mAccessedValue(env, next);
   return SampleJni::Get_sAccessedInt(env);
+}
+
+namespace {
+
+void ClearCaughtException(JNIEnv* env) {
+  if (jni_zero::ClearException(env)) {
+    ++g_caught_exceptions;
+    if (g_caught_exceptions == 1) {
+      g_ptr_valid_during_exception_handler =
+          SampleJni::getLastReceivedPtrValue(env) == 7;
+    }
+  }
+}
+
+}  // namespace
+
+static bool JNI_Sample_TestThrowingCalledByNatives(JNIEnv* env) {
+  g_caught_exceptions = 0;
+  g_ptr_valid_during_exception_handler = false;
+  jni_zero::SetExceptionHandler(&ClearCaughtException);
+
+  NativeObject obj(7);
+  SampleJni::acceptSafePtrAndThrow(env, &obj);
+  bool safe_ptr_ok = g_caught_exceptions == 1 &&
+                     g_ptr_valid_during_exception_handler &&
+                     !jni_zero::HasException(env);
+
+  ExceptionCheckProbe probe = SampleJni::throwBeforeReturnConversion(env);
+  jni_zero::SetExceptionHandler(nullptr);
+
+  return safe_ptr_ok && probe.ok;
 }
 
 }  // namespace jni_zero::sample
