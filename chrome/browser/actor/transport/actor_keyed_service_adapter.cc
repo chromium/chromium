@@ -4,6 +4,8 @@
 
 #include "chrome/browser/actor/transport/actor_keyed_service_adapter.h"
 
+#include <stdint.h>
+
 #include <optional>
 #include <string>
 #include <utility>
@@ -14,13 +16,16 @@
 #include "base/functional/bind.h"
 #include "base/functional/callback.h"
 #include "base/location.h"
+#include "base/memory/weak_ptr.h"
 #include "base/task/sequenced_task_runner.h"
+#include "base/types/expected.h"
 #include "base/types/optional_util.h"
 #include "chrome/browser/actor/actor_keyed_service.h"
 #include "chrome/browser/actor/actor_surface_registry.h"
 #include "chrome/browser/actor/actor_task.h"
 #include "chrome/browser/actor/actor_task_options.h"
 #include "chrome/browser/actor/execution_engine.h"
+#include "chrome/browser/actor/transport/actuation_yield_coordinator.h"
 #include "chrome/browser/actor/ui/actor_ui_state_manager.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/common/actor/action_result.h"
@@ -293,6 +298,10 @@ ActorKeyedServiceAdapter::ActorKeyedServiceAdapter(
       enterprise_policy_checker_(enterprise_policy_checker),
       flow_delegate_(*actor_service_) {
   CHECK(enterprise_policy_checker_);
+  task_state_changed_subscription_ =
+      actor_service_->AddTaskStateChangedCallback(
+          base::BindRepeating(&ActorKeyedServiceAdapter::OnTaskStateChanged,
+                              base::Unretained(this)));
 }
 
 ActorKeyedServiceAdapter::~ActorKeyedServiceAdapter() = default;
@@ -435,34 +444,67 @@ void ActorKeyedServiceAdapter::ResumeTask(
 void ActorKeyedServiceAdapter::Act(TaskId task_id,
                                    const proto::PerformActionsRequest& request,
                                    ActCallback callback) {
-  optimization_guide::proto::Actions actions =
-      BuildActionsProto(task_id, request);
-  std::optional<proto::ObservationConfig> observation_config;
-  if (request.has_observation_config()) {
-    observation_config = request.observation_config();
+  const proto::ObservationConfig* observation_config =
+      request.has_observation_config() ? &request.observation_config()
+                                       : nullptr;
+  base::expected<ActuationYieldCoordinator::StartedAct, ActCallback> started =
+      yield_coordinator_.TryStartAct(task_id, observation_config,
+                                     std::move(callback));
+  if (!started.has_value()) {
+    proto::PerformActionsResponse response;
+    response.set_status(proto::PerformActionsResponse::STATUS_ACTION_FAILED);
+    response.set_action_status_code(
+        static_cast<int32_t>(mojom::ActionResultCode::kInvalidTaskStateForAct));
+    std::move(started.error()).Run(std::move(response));
+    return;
   }
+
+  const uint64_t generation = started->generation();
+  auto post_action_observation_mode_callback = base::BindOnce(
+      [](base::WeakPtr<ActorKeyedServiceAdapter> self, TaskId id, uint64_t gen)
+          -> ActorKeyedServiceProtoWrapper::PostActionObservationMode {
+        using Mode = ActorKeyedServiceProtoWrapper::PostActionObservationMode;
+        if (!self) {
+          return Mode::kSkipAll;
+        }
+        ActuationYieldCoordinator::ObservationPolicy policy =
+            self->yield_coordinator_.GetObservationPolicyForAct(id, gen);
+        if (policy.skip_observations) {
+          return Mode::kSkipAll;
+        }
+        if (policy.config.has_value() &&
+            ShouldSkipAsyncObservationCollection(policy.config->level())) {
+          return Mode::kSkipAsync;
+        }
+        return Mode::kCollectAll;
+      },
+      weak_ptr_factory_.GetWeakPtr(), task_id, generation);
+
   actor_keyed_service_proto_wrapper_.PerformActions(
-      actions,
+      BuildActionsProto(task_id, request),
+      /*on_actions_accepted=*/base::OnceClosure(),
+      std::move(post_action_observation_mode_callback),
       base::BindOnce(
-          [](std::optional<proto::ObservationConfig> observation_config,
-             ActCallback callback,
+          [](base::WeakPtr<ActorKeyedServiceAdapter> self,
+             ActuationYieldCoordinator::StartedAct started_act,
              optimization_guide::proto::ActionsResult result) {
-            std::move(callback).Run(BuildPerformActionsResponse(
-                std::move(result), base::OptionalToPtr(observation_config)));
+            if (!self) {
+              return;
+            }
+            self->yield_coordinator_.CompleteAct(
+                std::move(started_act),
+                base::BindOnce(
+                    &ActorKeyedServiceAdapter::BuildPerformActionsResponse,
+                    std::move(result)));
           },
-          std::move(observation_config), std::move(callback)));
+          weak_ptr_factory_.GetWeakPtr(), std::move(*started)));
 }
 
 void ActorKeyedServiceAdapter::ResolveYield(
     TaskId task_id,
     const proto::ResolveYieldRequest& request,
     ResolveYieldCallback callback) {
-  // TODO(crbug.com/584863288): Match `request.yield_id()` against a pending
-  // yield for `task_id` and resume the paused action.
-  proto::ResolveYieldResponse response;
-  response.set_status(
-      proto::ResolveYieldResponse::STATUS_YIELD_NOT_FOUND_OR_EXPIRED);
-  std::move(callback).Run(std::move(response));
+  yield_coordinator_.ResolveYield(task_id, request, std::move(callback));
 }
 
 // static
@@ -472,11 +514,6 @@ optimization_guide::proto::Actions ActorKeyedServiceAdapter::BuildActionsProto(
   optimization_guide::proto::Actions actions;
   actions.set_task_id(task_id.value());
   *actions.mutable_actions() = request.actions();
-  if (request.has_observation_config() &&
-      ShouldSkipAsyncObservationCollection(
-          request.observation_config().level())) {
-    actions.set_skip_async_observation_collection(true);
-  }
   if (request.has_agent_container_config()) {
     *actions.mutable_task_metadata()
          ->mutable_security()
@@ -637,6 +674,14 @@ void ActorKeyedServiceAdapter::RespondAndStopTask(TaskId task_id,
                                                   base::OnceClosure respond) {
   std::move(respond).Run();
   actor_service_->StopTask(task_id, ActorTask::StoppedReason::kChromeFailure);
+}
+
+void ActorKeyedServiceAdapter::OnTaskStateChanged(ActorTask& task) {
+  if (task.IsCompleted() ||
+      task.GetState() == ActorTask::State::kPausedByActor ||
+      task.GetState() == ActorTask::State::kPausedByUser) {
+    yield_coordinator_.InvalidatePendingYield(task.id());
+  }
 }
 
 void ActorKeyedServiceAdapter::DidToolValidation(
