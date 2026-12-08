@@ -41,7 +41,9 @@ JavaRef<jstring> ReturnJavaRefAs(JavaRef<jobject> param) {
 
 JavaRef<jobject> ReturnFromJniTypeNonOwning(JNIEnv* env, jobject raw) {
   return FromJniType<JavaRef<jobject>>(
-      env, ScopedJavaLocalRef<jobject>::Adopt(env, raw));  // expected-error {{returning address of local temporary object}}
+      // expected-error@+2 {{returning address of local temporary object}}
+      // expected-error@+1 0-1 {{stack memory associated with temporary object is returned}}
+      env, ScopedJavaLocalRef<jobject>::Adopt(env, raw));
 }
 
 void BindDanglingLocalJavaRef(JNIEnv* env, jobject raw) {
