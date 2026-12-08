@@ -98,6 +98,7 @@
 #include "third_party/blink/public/mojom/input/touch_event.mojom.h"
 #include "ui/aura/client/aura_constants.h"
 #include "ui/aura/client/drag_drop_client.h"
+#include "ui/aura/client/screen_position_client.h"
 #include "ui/aura/client/window_parenting_client.h"
 #include "ui/aura/env.h"
 #include "ui/aura/layout_manager.h"
@@ -222,6 +223,32 @@ CreateStylusWritingFocusResultForTesting() {
 }
 }  // namespace
 #endif  // BUILDFLAG(IS_WIN)
+
+namespace {
+
+// `wm::DefaultScreenPositionClient` derives the root window's screen origin
+// from `WindowTreeHost::GetBoundsInPixels()`, which on Windows
+// (`ui::WinWindow`) queries `GetClientRect()` and always returns (0, 0).
+// Override `GetRootWindowOriginInScreen()` to place the test root at a known
+// non-zero screen origin across all platforms.
+class OffsetScreenPositionClient : public wm::DefaultScreenPositionClient {
+ public:
+  OffsetScreenPositionClient(aura::Window* root_window,
+                             const gfx::Point& origin_in_screen)
+      : wm::DefaultScreenPositionClient(root_window),
+        origin_in_screen_(origin_in_screen) {}
+
+ protected:
+  gfx::Point GetRootWindowOriginInScreen(
+      const aura::Window* root_window) override {
+    return origin_in_screen_;
+  }
+
+ private:
+  const gfx::Point origin_in_screen_;
+};
+
+}  // namespace
 
 void ParentHostView(RenderWidgetHostView* host_view,
                     RenderWidgetHostView* parent_host_view,
@@ -1654,6 +1681,89 @@ TEST_F(RenderWidgetHostViewAuraTest, PopupForwardsOpeningDragToParent) {
   EXPECT_TRUE(modifiers & blink::WebInputEvent::kLeftButtonDown);
   EXPECT_FALSE(modifiers & blink::WebInputEvent::kRightButtonDown);
   EXPECT_TRUE(view_->GetNativeView()->HasCapture());
+}
+
+// While a popup holds mouse capture, every press is dispatched to the popup
+// window, wherever it happens. Check that a press outside the popup still
+// destroys it.
+TEST_F(RenderWidgetHostViewAuraTest, DestroyPopupWithCaptureClickOutsidePopup) {
+  parent_view_->SetBounds(gfx::Rect(10, 10, 400, 400));
+  parent_view_->Focus();
+  EXPECT_TRUE(parent_view_->HasFocus());
+
+  InitViewForPopup(parent_view_, gfx::Rect(10, 10, 100, 100));
+  ASSERT_TRUE(view_->NeedsMouseCapture());
+  aura::Window* window = view_->GetNativeView();
+  ASSERT_TRUE(window);
+  EXPECT_TRUE(window->HasCapture());
+
+  // Inside the parent view, outside the popup.
+  gfx::Point click_point(200, 200);
+  EXPECT_FALSE(window->GetBoundsInScreen().Contains(click_point));
+  EXPECT_TRUE(
+      parent_view_->GetNativeView()->GetBoundsInScreen().Contains(click_point));
+
+  TestWindowObserver observer(window);
+  ui::test::EventGenerator generator(window->GetRootWindow(), click_point);
+  widget_host_ = nullptr;  // Owned by `view_`.
+  view_ = nullptr;         // Self destroying during `ClickLeftButton()`.
+  generator.ClickLeftButton();
+  EXPECT_TRUE(parent_view_->HasFocus());
+  EXPECT_TRUE(observer.destroyed());
+}
+
+// Same as above, for a tap outside the popup.
+TEST_F(RenderWidgetHostViewAuraTest, DestroyPopupWithCaptureTapOutsidePopup) {
+  parent_view_->SetBounds(gfx::Rect(10, 10, 400, 400));
+  parent_view_->Focus();
+  EXPECT_TRUE(parent_view_->HasFocus());
+
+  InitViewForPopup(parent_view_, gfx::Rect(10, 10, 100, 100));
+  aura::Window* window = view_->GetNativeView();
+  ASSERT_TRUE(window);
+  EXPECT_TRUE(window->HasCapture());
+
+  gfx::Point tap_point(200, 200);
+  EXPECT_FALSE(window->GetBoundsInScreen().Contains(tap_point));
+
+  TestWindowObserver observer(window);
+  ui::test::EventGenerator generator(window->GetRootWindow(), tap_point);
+  widget_host_ = nullptr;  // Owned by `view_`.
+  view_ = nullptr;         // Self destroying during `GestureTapAt()`.
+  generator.GestureTapAt(tap_point);
+  EXPECT_TRUE(parent_view_->HasFocus());
+  EXPECT_TRUE(observer.destroyed());
+}
+
+// A press inside a popup that holds capture keeps it open and keeps capture,
+// with the root window at a non-zero screen origin.
+TEST_F(RenderWidgetHostViewAuraTest, PopupWithCaptureClickInsideStaysOpen) {
+  parent_view_->SetBounds(gfx::Rect(10, 10, 400, 400));
+  parent_view_->Focus();
+
+  InitViewForPopup(parent_view_, gfx::Rect(10, 10, 100, 100));
+  aura::Window* window = view_->GetNativeView();
+  ASSERT_TRUE(window);
+  EXPECT_TRUE(window->HasCapture());
+
+  aura::Window* root_window = window->GetRootWindow();
+  aura::client::ScreenPositionClient* original_screen_position_client =
+      aura::client::GetScreenPositionClient(root_window);
+  {
+    OffsetScreenPositionClient screen_position_client(root_window,
+                                                      gfx::Point(300, 200));
+    ASSERT_EQ(gfx::Rect(310, 210, 100, 100), window->GetBoundsInScreen());
+
+    gfx::Point click_point(360, 260);
+    TestWindowObserver observer(window);
+    ui::test::EventGenerator generator(root_window);
+    generator.MoveMouseTo(click_point);
+    generator.ClickLeftButton();
+    EXPECT_FALSE(observer.destroyed());
+    EXPECT_TRUE(window->HasCapture());
+  }
+  aura::client::SetScreenPositionClient(root_window,
+                                        original_screen_position_client);
 }
 #endif
 
@@ -4365,32 +4475,6 @@ TEST_F(RenderWidgetHostViewAuraTest, UpdateCursorOverUnboundedSurface) {
   view_->DisplayCursor(ui::Cursor(ui::mojom::CursorType::kHand));
   EXPECT_EQ(0, cursor_client.calls_to_set_cursor());
 }
-
-namespace {
-
-// `wm::DefaultScreenPositionClient` derives the root window's screen origin
-// from `WindowTreeHost::GetBoundsInPixels()`, which on Windows
-// (`ui::WinWindow`) queries `GetClientRect()` and always returns (0, 0).
-// Override `GetRootWindowOriginInScreen()` to place the test root at a known
-// non-zero screen origin across all platforms.
-class OffsetScreenPositionClient : public wm::DefaultScreenPositionClient {
- public:
-  OffsetScreenPositionClient(aura::Window* root_window,
-                             const gfx::Point& origin_in_screen)
-      : wm::DefaultScreenPositionClient(root_window),
-        origin_in_screen_(origin_in_screen) {}
-
- protected:
-  gfx::Point GetRootWindowOriginInScreen(
-      const aura::Window* root_window) override {
-    return origin_in_screen_;
-  }
-
- private:
-  const gfx::Point origin_in_screen_;
-};
-
-}  // namespace
 
 // Same as above with the surface in its own root window, as on desktop Aura
 // where the surface is a top-level window: the pointer is hit-tested in the

@@ -112,6 +112,7 @@
 #include "ui/gfx/canvas.h"
 #include "ui/gfx/color_palette.h"
 #include "ui/gfx/geometry/dip_util.h"
+#include "ui/gfx/geometry/point_conversions.h"
 #include "ui/gfx/geometry/rect_conversions.h"
 #include "ui/gfx/geometry/size_conversions.h"
 #include "ui/gfx/geometry/skia_conversions.h"
@@ -311,6 +312,18 @@ void RenderWidgetHostViewAura::ApplyEventObserverForPopupExit(
 
   // |target| may be null.
   aura::Window* target = static_cast<aura::Window*>(event.target());
+  if (window_ && target == window_ && window_->HasCapture()) {
+    // While the popup holds capture (see `NeedsMouseCapture()`), every press
+    // targets `window_` wherever it happens, so use the location instead.
+    // `aura::Env`'s event observers get the root location converted to screen
+    // coordinates. Closing here doesn't depend on the renderer asking to close
+    // the popup.
+    if (!window_->GetBoundsInScreen().Contains(
+            gfx::ToFlooredPoint(event.root_location_f()))) {
+      Shutdown();
+    }
+    return;
+  }
   if (target != window_ &&
       (!popup_parent_host_view_ ||
        target != popup_parent_host_view_->window_)) {
