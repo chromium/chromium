@@ -153,7 +153,7 @@ TEST_F(DefaultBrowserGenericPromoCoordinatorTest, TestImpression) {
   EXPECT_EQ(1, user_action_tester.GetActionCount(
                    "IOS.DefaultBrowserVideoPromo.Fullscreen.Impression"));
   histogram_tester.ExpectUniqueSample("IOS.DefaultBrowserPromo.Shown",
-                                      DefaultPromoTypeForUMA::kGeneral, 1);
+                                      IOSDefaultBrowserPromoType::kGeneral, 1);
 }
 
 // Tests that the primary action opens the default browser settings flow and

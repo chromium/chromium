@@ -12,6 +12,8 @@
 #import "ios/chrome/browser/default_browser/model/utils.h"
 #import "ios/chrome/browser/default_browser/model/utils_test_support.h"
 #import "ios/chrome/browser/default_browser/promo/tailored/ui/all_tabs_default_browser_promo_view_provider.h"
+#import "ios/chrome/browser/default_browser/promo/tailored/ui/made_for_ios_default_browser_promo_view_provider.h"
+#import "ios/chrome/browser/default_browser/promo/tailored/ui/stay_safe_default_browser_promo_view_provider.h"
 #import "ios/chrome/test/ios_chrome_scoped_testing_local_state.h"
 #import "testing/gtest_mac.h"
 #import "testing/platform_test.h"
@@ -22,20 +24,9 @@
 
 @interface TestDefaultBrowserPromoViewProvider
     : BaseDefaultBrowserPromoViewProvider
-
-// The promo type returned by `-defaultBrowserPromoType`.
-@property(nonatomic, assign) DefaultPromoType promoType;
-
 @end
 
 @implementation TestDefaultBrowserPromoViewProvider
-
-- (instancetype)init {
-  if ((self = [super init])) {
-    _promoType = DefaultPromoTypeAllTabs;
-  }
-  return self;
-}
 
 - (UIImage*)promoImage {
   return [UIImage imageNamed:@"all_your_tabs"];
@@ -57,8 +48,8 @@
   return feature_engagement::kIPHiOSPromoAllTabsFeature;
 }
 
-- (DefaultPromoType)defaultBrowserPromoType {
-  return self.promoType;
+- (IOSDefaultBrowserPromoType)defaultBrowserPromoType {
+  return IOSDefaultBrowserPromoType::kAllTabs;
 }
 
 @end
@@ -108,24 +99,26 @@ TEST_F(BaseDefaultBrowserPromoViewProviderTest, TestRecordMetricsOnDisplay) {
 TEST_F(BaseDefaultBrowserPromoViewProviderTest,
        TestRecordShownMetricForStaySafe) {
   base::HistogramTester histogram_tester;
-  test_provider_.promoType = DefaultPromoTypeStaySafe;
+  StaySafeDefaultBrowserPromoViewProvider* provider =
+      [[StaySafeDefaultBrowserPromoViewProvider alloc] init];
 
-  [test_provider_ promoWasDisplayed];
+  [provider promoWasDisplayed];
 
-  histogram_tester.ExpectUniqueSample("IOS.DefaultBrowserPromo.Shown",
-                                      DefaultPromoTypeForUMA::kStaySafe, 1);
+  // Stay Safe is bucket 2 of the persisted `IOSDefaultBrowserPromoType`.
+  histogram_tester.ExpectUniqueSample("IOS.DefaultBrowserPromo.Shown", 2, 1);
 }
 
 // Tests that the Made for iOS promo is recorded in its own `Shown` bucket.
 TEST_F(BaseDefaultBrowserPromoViewProviderTest,
        TestRecordShownMetricForMadeForIOS) {
   base::HistogramTester histogram_tester;
-  test_provider_.promoType = DefaultPromoTypeMadeForIOS;
+  MadeForIOSDefaultBrowserPromoViewProvider* provider =
+      [[MadeForIOSDefaultBrowserPromoViewProvider alloc] init];
 
-  [test_provider_ promoWasDisplayed];
+  [provider promoWasDisplayed];
 
-  histogram_tester.ExpectUniqueSample("IOS.DefaultBrowserPromo.Shown",
-                                      DefaultPromoTypeForUMA::kMadeForIOS, 1);
+  // Made for iOS is bucket 1 of the persisted `IOSDefaultBrowserPromoType`.
+  histogram_tester.ExpectUniqueSample("IOS.DefaultBrowserPromo.Shown", 1, 1);
 }
 
 // Tests that all expected metrics and logs are recorded on primary action.

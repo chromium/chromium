@@ -179,7 +179,7 @@ using base::UserMetricsAction;
 - (void)recordVideoDefaultBrowserPromoShown {
   RecordAction(UserMetricsAction("IOS.DefaultBrowserVideoPromo.Appear"));
   base::UmaHistogramEnumeration("IOS.DefaultBrowserPromo.Shown",
-                                DefaultPromoTypeForUMA::kGeneral);
+                                IOSDefaultBrowserPromoType::kGeneral);
 }
 
 @end

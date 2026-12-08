@@ -20,15 +20,6 @@ class TimeDelta;
 
 enum class DefaultBrowserPromoOverflowMenuType;
 
-// Enum for the different types of default browser modal promo. These are stored
-// as values, if adding a new one, make sure to add it at the end.
-typedef NS_ENUM(NSUInteger, DefaultPromoType) {
-  DefaultPromoTypeGeneral = 0,
-  DefaultPromoTypeStaySafe = 1,
-  DefaultPromoTypeMadeForIOS = 2,
-  DefaultPromoTypeAllTabs = 3,
-};
-
 // Enum actions for default browser promo UMA metrics. Entries should not be
 // renumbered and numeric values should never be reused.
 enum class IOSDefaultBrowserPromoAction {
@@ -57,16 +48,19 @@ enum class IOSDefaultBrowserPromoSurface {
 };
 // LINT.ThenChange(//tools/metrics/histograms/metadata/ios/enums.xml:IOSDefaultBrowserPromoSurface)
 
-// Enum for the default browser promo UMA histograms. These values are persisted
-// to logs. Entries should not be renumbered and numeric values should never be
+// The types of fullscreen default browser promo. Recorded by the
+// `IOS.DefaultBrowserPromo.Shown` histogram, so these values are persisted to
+// logs. Entries should not be renumbered and numeric values should never be
 // reused.
-enum class DefaultPromoTypeForUMA {
+// LINT.IfChange(IOSDefaultBrowserPromoType)
+enum class IOSDefaultBrowserPromoType {
   kGeneral = 0,
   kMadeForIOS = 1,
   kStaySafe = 2,
   kAllTabs = 3,
   kMaxValue = kAllTabs,
 };
+// LINT.ThenChange(//tools/metrics/histograms/metadata/ios/enums.xml:IOSDefaultBrowserPromoType)
 
 // Enum actions for the IOS.DefaultBrowserVideoPromo.(Fullscreen || Halfscreen)*
 // UMA metrics.
@@ -234,10 +228,10 @@ const NSArray<NSString*>* DefaultBrowserUtilsLegacyKeysForTesting();
 // post restore default browser promo.
 bool IsPostRestoreDefaultBrowserEligibleUser();
 
-// Log given default browser promo action to the UMA histogram coorespnding to
+// Log given default browser promo action to the UMA histogram corresponding to
 // the given promo type.
 void LogDefaultBrowserPromoHistogramForAction(
-    DefaultPromoType type,
+    IOSDefaultBrowserPromoType type,
     IOSDefaultBrowserPromoAction action);
 
 // Logs opportunity bucket and continuous score telemetry for the fullscreen

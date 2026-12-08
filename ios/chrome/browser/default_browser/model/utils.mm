@@ -451,22 +451,22 @@ bool IsPostRestoreDefaultBrowserEligibleUser() {
 }
 
 void LogDefaultBrowserPromoHistogramForAction(
-    DefaultPromoType type,
+    IOSDefaultBrowserPromoType type,
     IOSDefaultBrowserPromoAction action) {
   switch (type) {
-    case DefaultPromoTypeAllTabs:
+    case IOSDefaultBrowserPromoType::kAllTabs:
       base::UmaHistogramEnumeration(
           "IOS.DefaultBrowserFullscreenTailoredPromoAllTabs", action);
       break;
-    case DefaultPromoTypeMadeForIOS:
+    case IOSDefaultBrowserPromoType::kMadeForIOS:
       base::UmaHistogramEnumeration(
           "IOS.DefaultBrowserFullscreenTailoredPromoMadeForIOS", action);
       break;
-    case DefaultPromoTypeStaySafe:
+    case IOSDefaultBrowserPromoType::kStaySafe:
       base::UmaHistogramEnumeration(
           "IOS.DefaultBrowserFullscreenTailoredPromoStaySafe", action);
       break;
-    default:
+    case IOSDefaultBrowserPromoType::kGeneral:
       NOTREACHED();
   }
 }

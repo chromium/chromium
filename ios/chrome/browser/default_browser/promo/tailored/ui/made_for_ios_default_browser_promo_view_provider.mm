@@ -47,7 +47,7 @@ using l10n_util::GetNSString;
   return feature_engagement::kIPHiOSPromoMadeForIOSFeature;
 }
 
-- (DefaultPromoType)defaultBrowserPromoType {
-  return DefaultPromoTypeMadeForIOS;
+- (IOSDefaultBrowserPromoType)defaultBrowserPromoType {
+  return IOSDefaultBrowserPromoType::kMadeForIOS;
 }
 @end
