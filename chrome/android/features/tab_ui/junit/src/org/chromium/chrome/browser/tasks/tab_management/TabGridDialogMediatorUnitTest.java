@@ -130,6 +130,7 @@ import org.chromium.chrome.browser.tasks.tab_management.TabSwitcherMessageManage
 import org.chromium.chrome.browser.ui.messages.snackbar.Snackbar;
 import org.chromium.chrome.browser.ui.messages.snackbar.SnackbarManager;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetController;
+import org.chromium.components.browser_ui.bottomsheet.BottomSheetController.ShowContentResult;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetController.StateChangeReason;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetObserver;
 import org.chromium.components.browser_ui.desktop_windowing.AppHeaderState;
@@ -2658,8 +2659,12 @@ public class TabGridDialogMediatorUnitTest {
 
     @Test
     public void testBottomSheetTriggered() {
+        when(mTracker.wouldTriggerHelpUi(FeatureConstants.TAB_GROUP_SHARE_NOTICE_FEATURE))
+                .thenReturn(true);
         when(mTracker.shouldTriggerHelpUi(FeatureConstants.TAB_GROUP_SHARE_NOTICE_FEATURE))
                 .thenReturn(true);
+        when(mBottomSheetController.requestShowContentWithResult(any(), eq(true)))
+                .thenReturn(ShowContentResult.SHOWN);
         resetForDataSharing(/* isShared= */ true, GROUP_MEMBER1);
         List<Tab> tabGroup = new ArrayList<>(Arrays.asList(mTab1, mTab2));
         createTabGroup(tabGroup, TAB_GROUP_ID);
@@ -2675,9 +2680,6 @@ public class TabGridDialogMediatorUnitTest {
 
     @Test
     public void testBottomSheetNotTriggered() {
-        when(mTracker.shouldTriggerHelpUi(FeatureConstants.TAB_GROUP_SHARE_NOTICE_FEATURE))
-                .thenReturn(false);
-
         resetForDataSharing(/* isShared= */ false, GROUP_MEMBER1);
         List<Tab> tabGroup = new ArrayList<>(Arrays.asList(mTab1, mTab2));
         createTabGroup(tabGroup, TAB_GROUP_ID);
@@ -2686,6 +2688,7 @@ public class TabGridDialogMediatorUnitTest {
         RobolectricUtil.runAllBackgroundAndUi();
 
         verify(mBottomSheetController, never()).requestShowContentWithResult(any(), anyBoolean());
+        verify(mTracker, never()).wouldTriggerHelpUi(anyString());
         verify(mTracker, never()).shouldTriggerHelpUi(anyString());
     }
 
