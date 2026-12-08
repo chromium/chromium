@@ -145,6 +145,52 @@ public class VariationsSeedHolder {
         }
     }
 
+    // A Runnable which removes a legacy limited entropy randomization source from the service's
+    // seed file. Older Android WebView versions wrote the value into this file, which
+    // SafeModeVariationsSeedContentProvider serves to apps as-is. Must run on mSeedThread.
+    //
+    // TODO(crbug.com/592248356): Remove this once legacy values are unlikely to remain on devices.
+    private class LegacySeedFileUpdater implements Runnable {
+        @Override
+        public void run() {
+            assert Thread.currentThread() == mSeedThread;
+            File seedFile = VariationsUtils.getSeedFile();
+            if (!VariationsUtils.seedFileHasLegacyLimitedEntropyRandomizationSource(seedFile)) {
+                return;
+            }
+
+            SeedInfo seed = VariationsUtils.readSeedFile(seedFile);
+            if (seed == null) {
+                // The file contains the legacy value but isn't otherwise a usable seed. Delete it;
+                // a new seed will be fetched.
+                if (!seedFile.delete()) {
+                    Log.e(TAG, "Failed to delete seed file " + seedFile);
+                }
+                return;
+            }
+
+            // Preserve the modification time, since isSeedFileFresh() relies on it; updating must
+            // not make a stale seed look fresh.
+            long lastModified = seedFile.lastModified();
+            File newSeedFile = VariationsUtils.getNewSeedFile();
+            FileOutputStream out;
+            try {
+                out = new FileOutputStream(newSeedFile);
+            } catch (FileNotFoundException e) {
+                Log.e(TAG, "Failed to open seed file " + newSeedFile + " for legacy update");
+                return;
+            }
+            if (!VariationsUtils.writeSeed(out, seed, AwEntropyState.getLowEntropySource())) {
+                Log.e(TAG, "Failed to write seed file " + newSeedFile + " for legacy update");
+                return;
+            }
+            if (lastModified > 0 && !newSeedFile.setLastModified(lastModified)) {
+                Log.e(TAG, "Failed to set modification time of " + newSeedFile);
+            }
+            VariationsUtils.replaceOldWithNewSeed();
+        }
+    }
+
     @VisibleForTesting
     protected VariationsSeedHolder() {
         AwEntropyState.ensureLowEntropySourceInitialized();
@@ -152,6 +198,8 @@ public class VariationsSeedHolder {
         mSeedThread = new HandlerThread(/* name= */ "seed_holder");
         mSeedThread.start();
         mSeedHandler = new Handler(mSeedThread.getLooper());
+        // Posted first so that it runs before any SeedWriter or SeedUpdater.
+        mSeedHandler.post(new LegacySeedFileUpdater());
     }
 
     public static VariationsSeedHolder getInstance() {

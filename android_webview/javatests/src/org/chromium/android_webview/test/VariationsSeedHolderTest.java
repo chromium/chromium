@@ -14,6 +14,8 @@ import android.os.ParcelFileDescriptor;
 import androidx.test.filters.MediumTest;
 import androidx.test.filters.SmallTest;
 
+import com.google.protobuf.ByteString;
+
 import org.junit.After;
 import org.junit.Assert;
 import org.junit.Before;
@@ -32,6 +34,7 @@ import org.chromium.components.variations.firstrun.VariationsSeedFetcher.SeedInf
 
 import java.io.File;
 import java.io.FileNotFoundException;
+import java.io.FileOutputStream;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -432,5 +435,55 @@ public class VariationsSeedHolderTest {
         } finally {
             if (appSeedFile != null) appSeedFile.delete();
         }
+    }
+
+    // Test that, on construction, the holder rewrites an internal seed file that has a
+    // legacy limited entropy randomization source (the file is served to apps as-is by
+    // SafeModeVariationsSeedContentProvider) without it, keeping the seed itself intact.
+    @Test
+    @MediumTest
+    @SuppressWarnings("deprecation") // Writes a legacy limited entropy randomization source.
+    public void testConstructorRemovesLegacyLimitedEntropyRandomizationSource()
+            throws IOException, TimeoutException {
+        SeedInfo mockSeed = VariationsTestUtils.createMockSeed();
+        File internalSeedFile = VariationsUtils.getSeedFile();
+        try (FileOutputStream out = new FileOutputStream(internalSeedFile)) {
+            AwVariationsSeed.newBuilder()
+                    .setSignature(mockSeed.signature)
+                    .setCountry(mockSeed.country)
+                    .setDate(mockSeed.date)
+                    .setIsGzipCompressed(mockSeed.isGzipCompressed)
+                    .setSeedData(ByteString.copyFrom(mockSeed.seedData))
+                    .setLimitedEntropyRandomizationSource("0123456789ABCDEF0123456789ABCDEF")
+                    .build()
+                    .writeTo(out);
+        }
+        Assert.assertTrue(
+                VariationsUtils.seedFileHasLegacyLimitedEntropyRandomizationSource(
+                        internalSeedFile));
+        long originalLastModified = TimeUnit.DAYS.toMillis(1);
+        Assert.assertTrue(internalSeedFile.setLastModified(originalLastModified));
+
+        TestHolder holder = new TestHolder();
+        // LegacySeedFileUpdater is posted to the seed thread before any other task, so once a
+        // write request finishes, the update has finished too.
+        File appSeedFile = null;
+        try {
+            appSeedFile = File.createTempFile("seed", null, null);
+            holder.writeSeedIfNewerBlocking(appSeedFile, Long.MIN_VALUE);
+        } finally {
+            if (appSeedFile != null) appSeedFile.delete();
+        }
+
+        Assert.assertFalse(
+                "Internal seed file should no longer contain limited entropy source",
+                VariationsUtils.seedFileHasLegacyLimitedEntropyRandomizationSource(
+                        internalSeedFile));
+        VariationsTestUtils.assertSeedsEqual(
+                mockSeed, VariationsUtils.readSeedFile(internalSeedFile));
+        Assert.assertEquals(
+                "Updating should not change the seed file's modification time",
+                originalLastModified,
+                internalSeedFile.lastModified());
     }
 }

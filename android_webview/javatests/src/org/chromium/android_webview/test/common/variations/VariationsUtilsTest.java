@@ -70,6 +70,8 @@ public class VariationsUtilsTest {
             Assert.assertFalse(
                     "Seed should not have limited entropy source",
                     readProto.hasLimitedEntropyRandomizationSource());
+            Assert.assertFalse(
+                    VariationsUtils.seedFileHasLegacyLimitedEntropyRandomizationSource(file));
         } finally {
             if (file != null) file.delete();
         }
@@ -97,6 +99,39 @@ public class VariationsUtilsTest {
             Assert.assertFalse(
                     "Seed should not have limited entropy source",
                     readProto.hasLimitedEntropyRandomizationSource());
+        } finally {
+            if (file != null) file.delete();
+        }
+    }
+
+    // Test detecting a legacy limited entropy randomization source in a seed file.
+    @Test
+    @MediumTest
+    @SuppressWarnings("deprecation") // Writes a legacy limited entropy randomization source.
+    public void testSeedFileHasLegacyLimitedEntropyRandomizationSource() throws IOException {
+        File file = null;
+        try {
+            file = File.createTempFile("seed", null, null);
+            Assert.assertFalse(
+                    "Missing file should not report a legacy value",
+                    VariationsUtils.seedFileHasLegacyLimitedEntropyRandomizationSource(
+                            new File(file.getPath() + "_missing")));
+
+            SeedInfo info = VariationsTestUtils.createMockSeed();
+            try (FileOutputStream stream = new FileOutputStream(file)) {
+                AwVariationsSeed.newBuilder()
+                        .setSignature(info.signature)
+                        .setCountry(info.country)
+                        .setDate(info.date)
+                        .setIsGzipCompressed(info.isGzipCompressed)
+                        .setSeedData(ByteString.copyFrom(info.seedData))
+                        .setLimitedEntropyRandomizationSource("0123456789ABCDEF0123456789ABCDEF")
+                        .build()
+                        .writeTo(stream);
+            }
+            Assert.assertTrue(
+                    "Seed file with a legacy value should report a legacy value",
+                    VariationsUtils.seedFileHasLegacyLimitedEntropyRandomizationSource(file));
         } finally {
             if (file != null) file.delete();
         }

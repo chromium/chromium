@@ -139,6 +139,26 @@ public class VariationsUtils {
     }
 
     /**
+     * Returns whether the seed file at {@code inFile} contains a legacy limited entropy
+     * randomization source. Seed files written by older Android WebView versions included this
+     * value, which is no longer written.
+     */
+    @SuppressWarnings("deprecation") // Detects a legacy limited entropy randomization source.
+    public static boolean seedFileHasLegacyLimitedEntropyRandomizationSource(File inFile) {
+        if (!inFile.exists()) return false;
+        FileInputStream in = null;
+        try {
+            in = new FileInputStream(inFile);
+            return AwVariationsSeed.parseFrom(in).hasLimitedEntropyRandomizationSource();
+        } catch (Exception e) {
+            // Could be IOException, InvalidProtocolBufferException or InvalidStateException.
+            return false;
+        } finally {
+            closeSafely(in);
+        }
+    }
+
+    /**
      * Returns true on success. {@code out} will always be closed, regardless of success.
      *
      * @param out The stream to write the seed to.
