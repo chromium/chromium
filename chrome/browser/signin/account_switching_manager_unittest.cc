@@ -263,16 +263,18 @@ class AccountSwitchingManagerTest : public testing::Test {
     preview_service_->SetPreferredAccountForSwitching(std::nullopt);
   }
 
-  void SwitchPrimaryAccountInProfile(const AccountInfo& new_primary,
-                                     bool stamp_past_grace_period = true) {
+  void SwitchPrimaryAccountInProfile(
+      const AccountInfo& new_primary,
+      bool stamp_past_grace_period = true,
+      signin_metrics::AccessPoint access_point =
+          signin_metrics::AccessPoint::kStartPage) {
     PrimaryAccountMutator* mutator =
         identity_test_env()->identity_manager()->GetPrimaryAccountMutator();
     ASSERT_NE(mutator, nullptr);
     ASSERT_TRUE(mutator->RemovePrimaryAccountButKeepTokens(
         signin_metrics::ProfileSignout::kSignoutForAccountSwitching));
-    ASSERT_EQ(mutator->SetPrimaryAccount(
-                  new_primary.GetAccountId(), ConsentLevel::kSignin,
-                  signin_metrics::AccessPoint::kStartPage),
+    ASSERT_EQ(mutator->SetPrimaryAccount(new_primary.GetAccountId(),
+                                         ConsentLevel::kSignin, access_point),
               PrimaryAccountMutator::PrimaryAccountError::kNoError);
     ProfileAttributesEntry* profile_entry = GetProfileEntry(profile_);
     ASSERT_NE(profile_entry, nullptr);
@@ -2100,6 +2102,48 @@ TEST_F(AccountSwitchingManagerTest,
   EXPECT_EQ(signin_prefs.FindAccountSwitchedFrom(
                 GaiaIdHash::FromGaiaId(primary_account_.GetGaiaId())),
             secondary_account_.GetGaiaId());
+}
+
+TEST_F(AccountSwitchingManagerTest,
+       OnPrimaryAccountChangedForwardsSwitchBackAccessPoint) {
+  base::HistogramTester histogram_tester;
+  SigninPrefs signin_prefs(*profile_->GetPrefs());
+
+  // Switch-back via the Profile Menu switch-back button records the
+  // ProfileMenu histogram.
+  SwitchPrimaryAccountInProfile(secondary_account_);
+  MarkInProfileAccountSwitch(
+      *profile_->GetPrefs(), primary_account_.GetGaiaId(),
+      secondary_account_.GetGaiaId(),
+      base::Time::Now() - base::Days(4) - base::Hours(1));
+  SwitchPrimaryAccountInProfile(
+      primary_account_, /*stamp_past_grace_period=*/true,
+      signin_metrics::AccessPoint::kProfileMenuSwitchAccount);
+
+  EXPECT_EQ(signin_prefs.GetAccountSwitchingTag(primary_account_.GetGaiaId()),
+            SigninPrefs::AccountSwitchingTag::kSwitchedBack);
+  histogram_tester.ExpectUniqueSample(
+      "Signin.AccountSwitching.DaysBeforeSwitchBack.ProfileMenu", 4, 1);
+  histogram_tester.ExpectTotalCount(
+      "Signin.AccountSwitching.DaysBeforeSwitchBack.Manual", 0);
+
+  // Switch-back via a non-switch-back access point records the Manual
+  // histogram.
+  SwitchPrimaryAccountInProfile(third_account_);
+  MarkInProfileAccountSwitch(
+      *profile_->GetPrefs(), secondary_account_.GetGaiaId(),
+      third_account_.GetGaiaId(),
+      base::Time::Now() - base::Days(6) - base::Hours(2));
+  SwitchPrimaryAccountInProfile(secondary_account_,
+                                /*stamp_past_grace_period=*/true,
+                                signin_metrics::AccessPoint::kStartPage);
+
+  EXPECT_EQ(signin_prefs.GetAccountSwitchingTag(secondary_account_.GetGaiaId()),
+            SigninPrefs::AccountSwitchingTag::kSwitchedBack);
+  histogram_tester.ExpectUniqueSample(
+      "Signin.AccountSwitching.DaysBeforeSwitchBack.Manual", 6, 1);
+  histogram_tester.ExpectTotalCount(
+      "Signin.AccountSwitching.DaysBeforeSwitchBack.ProfileMenu", 1);
 }
 
 class AccountSwitchingManagerNewProfileArmTest

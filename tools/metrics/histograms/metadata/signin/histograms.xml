@@ -57,6 +57,17 @@ chromium-metrics-reviews@google.com.
   <variant name="_Periodic" summary="Emitted once per 24 hours."/>
 </variants>
 
+<!-- LINT.IfChange(AccountSwitchingSwitchBackSource) -->
+
+<variants name="AccountSwitchingSwitchBackSource">
+  <variant name=".Manual"
+      summary="Manual sign-in back to the original account."/>
+  <variant name=".ProfileMenu"
+      summary="Switch back via the Profile Menu switch-back button."/>
+</variants>
+
+<!-- LINT.ThenChange(//chrome/browser/signin/account_switching_metrics.cc:AccountSwitchingSwitchBackSource) -->
+
 <!--LINT.IfChange(BoundSessionOrigin) -->
 
 <variants name="BoundSessionOrigin">
@@ -966,6 +977,24 @@ to monitor/debug fetching OAuth2 Token issues. -->
     response. The data in the &quot;Inactive&quot; bucket might be incorrect
     prior to M111.
   </summary>
+</histogram>
+
+<histogram
+    name="Signin.AccountSwitching.DaysBeforeSwitchBack{AccountSwitchingSwitchBackSource}"
+    units="days" expires_after="2027-12-01">
+  <owner>pmeuleman@chromium.org</owner>
+  <owner>rsult@google.com</owner>
+  <owner>chrome-signin-desktop-team@google.com</owner>
+  <summary>
+    Days elapsed from the initial Smart Account Switching switch until the first
+    switch-back per switch cycle (Desktop only). Recorded once on the initial
+    switch-back; overflow bucket is 9+ days for ProfileMenu and 29+ days for
+    Manual.
+
+    Source: {AccountSwitchingSwitchBackSource}
+  </summary>
+  <token key="AccountSwitchingSwitchBackSource"
+      variants="AccountSwitchingSwitchBackSource"/>
 </histogram>
 
 <histogram name="Signin.AccountSwitching.DaysSinceSwitch{AccountSwitchingTag}"

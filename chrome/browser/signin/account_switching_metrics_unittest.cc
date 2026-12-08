@@ -19,6 +19,7 @@
 #include "components/prefs/scoped_user_pref_update.h"
 #include "components/signin/public/base/consent_level.h"
 #include "components/signin/public/base/gaia_id_hash.h"
+#include "components/signin/public/base/signin_metrics.h"
 #include "components/signin/public/base/signin_prefs.h"
 #include "components/signin/public/identity_manager/identity_test_environment.h"
 #include "components/signin/public/identity_manager/identity_test_utils.h"
@@ -29,6 +30,8 @@
 namespace signin {
 namespace {
 
+constexpr char kDaysBeforeSwitchBack[] =
+    "Signin.AccountSwitching.DaysBeforeSwitchBack";
 constexpr char kDaysSinceSwitch[] = "Signin.AccountSwitching.DaysSinceSwitch";
 constexpr char kSessionDuration[] = "Profile.SessionDuration.AccountSwitching";
 
@@ -36,12 +39,15 @@ class AccountSwitchingMetricsTest : public testing::Test {
  protected:
   // Makes `email` the primary account and returns its Gaia ID. Notifies the
   // tags like `GAIAInfoUpdateService`, which is not created in this test.
-  GaiaId SignIn(std::string_view email) {
+  GaiaId SignIn(
+      std::string_view email,
+      std::optional<signin_metrics::AccessPoint> access_point = std::nullopt) {
     const GaiaId gaia_id =
         adaptor_.identity_test_env()
             ->MakePrimaryAccountAvailable(email, ConsentLevel::kSignin)
             .GetGaiaId();
-    OnAccountSwitchingPrimaryAccountSet(*profile_->GetPrefs(), gaia_id);
+    OnAccountSwitchingPrimaryAccountSet(*profile_->GetPrefs(), gaia_id,
+                                        access_point);
     return gaia_id;
   }
 
@@ -64,7 +70,8 @@ class AccountSwitchingMetricsTest : public testing::Test {
     if (suffix) {
       expected[base::StrCat({kDaysSinceSwitch, *suffix})] = 1;
     }
-    EXPECT_EQ(histogram_tester.GetTotalCountsForPrefix(kDaysSinceSwitch),
+    EXPECT_EQ(histogram_tester.GetTotalCountsForPrefix(
+                  base::StrCat({kDaysSinceSwitch, "."})),
               expected);
   }
 
@@ -307,7 +314,8 @@ TEST_F(AccountSwitchingMetricsTest, SignInToSourceAccountInNewProfile) {
   task_environment_.AdvanceClock(base::Days(5));
 
   // An empty Gaia ID is a no-op and does not clear tags.
-  OnAccountSwitchingPrimaryAccountSet(*profile_->GetPrefs(), GaiaId());
+  OnAccountSwitchingPrimaryAccountSet(*profile_->GetPrefs(), GaiaId(),
+                                      std::nullopt);
   EXPECT_EQ(new_prefs.GetAccountSwitchingTag(target_gaia_id),
             SigninPrefs::AccountSwitchingTag::kSwitchedTo);
 
@@ -347,7 +355,8 @@ TEST_F(AccountSwitchingMetricsTest,
     ASSERT_NE(target_dict, nullptr);
     target_dict->Remove("AccountSwitchingTime");
   }
-  OnAccountSwitchingPrimaryAccountSet(*profile_->GetPrefs(), original_gaia_id);
+  OnAccountSwitchingPrimaryAccountSet(*profile_->GetPrefs(), original_gaia_id,
+                                      std::nullopt);
   EXPECT_EQ(prefs.GetAccountSwitchingTag(original_gaia_id),
             SigninPrefs::AccountSwitchingTag::kNone);
   EXPECT_EQ(prefs.GetAccountSwitchingTag(target_gaia_id),
@@ -361,7 +370,8 @@ TEST_F(AccountSwitchingMetricsTest,
     ASSERT_NE(target_dict, nullptr);
     target_dict->Set("AccountSwitchingTime", base::TimeToValue(base::Time()));
   }
-  OnAccountSwitchingPrimaryAccountSet(*profile_->GetPrefs(), original_gaia_id);
+  OnAccountSwitchingPrimaryAccountSet(*profile_->GetPrefs(), original_gaia_id,
+                                      std::nullopt);
   EXPECT_EQ(prefs.GetAccountSwitchingTag(original_gaia_id),
             SigninPrefs::AccountSwitchingTag::kNone);
   EXPECT_EQ(prefs.GetAccountSwitchingTag(target_gaia_id),
@@ -394,6 +404,135 @@ TEST_F(AccountSwitchingMetricsTest, RecordsPickedAndDeletedWithTagBucket) {
       "Signin.AccountSwitching.ProfilePickerSelection", 3);
   histogram_tester.ExpectTotalCount("Signin.AccountSwitching.ProfileDeleted",
                                     3);
+}
+
+TEST_F(AccountSwitchingMetricsTest, DaysBeforeSwitchBackPerSourceAndOverflow) {
+  static constexpr struct {
+    std::optional<signin_metrics::AccessPoint> access_point;
+    std::string_view suffix;
+    std::string_view other_suffix;
+    int days;
+    int expected_bucket;
+  } kCases[] = {
+      {signin_metrics::AccessPoint::kProfileMenuSwitchAccount, ".ProfileMenu",
+       ".Manual", 0, 0},
+      {signin_metrics::AccessPoint::kProfileMenuSwitchAccount, ".ProfileMenu",
+       ".Manual", 8, 8},
+      {signin_metrics::AccessPoint::kProfileMenuSwitchAccount, ".ProfileMenu",
+       ".Manual", 9, 9},
+      {signin_metrics::AccessPoint::kProfileMenuSwitchAccount, ".ProfileMenu",
+       ".Manual", 20, 9},
+      {signin_metrics::AccessPoint::kSettings, ".Manual", ".ProfileMenu", 0, 0},
+      {signin_metrics::AccessPoint::kSettings, ".Manual", ".ProfileMenu", 28,
+       28},
+      {signin_metrics::AccessPoint::kSettings, ".Manual", ".ProfileMenu", 29,
+       29},
+      {signin_metrics::AccessPoint::kSettings, ".Manual", ".ProfileMenu", 100,
+       29},
+      {std::nullopt, ".Manual", ".ProfileMenu", 5, 5},
+  };
+
+  for (const auto& test_case : kCases) {
+    SignOut();
+    const GaiaId original_gaia_id = SignIn("original@gmail.com");
+    const GaiaId target_gaia_id = SignIn("target@gmail.com");
+    MarkInProfileAccountSwitch(*profile_->GetPrefs(), original_gaia_id,
+                               target_gaia_id, base::Time::Now());
+    task_environment_.AdvanceClock(base::Days(test_case.days));
+
+    base::HistogramTester histogram_tester;
+    SignIn("original@gmail.com", test_case.access_point);
+    histogram_tester.ExpectUniqueSample(
+        base::StrCat({kDaysBeforeSwitchBack, test_case.suffix}),
+        test_case.expected_bucket, 1);
+    histogram_tester.ExpectTotalCount(
+        base::StrCat({kDaysBeforeSwitchBack, test_case.other_suffix}), 0);
+  }
+}
+
+TEST_F(AccountSwitchingMetricsTest, SwitchBackNegativeClockSkewIgnored) {
+  static constexpr signin_metrics::AccessPoint kAccessPoints[] = {
+      signin_metrics::AccessPoint::kProfileMenuSwitchAccount,
+      signin_metrics::AccessPoint::kSettings,
+  };
+
+  for (signin_metrics::AccessPoint access_point : kAccessPoints) {
+    SignOut();
+    const GaiaId original_gaia_id = SignIn("original@gmail.com");
+    const GaiaId target_gaia_id = SignIn("target@gmail.com");
+    SigninPrefs prefs(*profile_->GetPrefs());
+    // Clock moved backwards before switch-back: `switch_time` is in the future.
+    MarkInProfileAccountSwitch(*profile_->GetPrefs(), original_gaia_id,
+                               target_gaia_id,
+                               base::Time::Now() + base::Days(1));
+    base::HistogramTester histogram_tester;
+    SignIn("original@gmail.com", access_point);
+    EXPECT_EQ(prefs.GetAccountSwitchingTag(original_gaia_id),
+              SigninPrefs::AccountSwitchingTag::kSwitchedBack);
+    EXPECT_TRUE(histogram_tester.GetTotalCountsForPrefix(kDaysBeforeSwitchBack)
+                    .empty());
+  }
+}
+
+TEST_F(AccountSwitchingMetricsTest,
+       SwitchBackRecordedOnceOnFirstSwitchBackOnly) {
+  const GaiaId original_gaia_id = SignIn("original@gmail.com");
+  const GaiaId target_gaia_id = SignIn("target@gmail.com");
+  MarkInProfileAccountSwitch(*profile_->GetPrefs(), original_gaia_id,
+                             target_gaia_id, base::Time::Now());
+
+  // First switch-back via Profile Menu on day 2 emits ProfileMenu only.
+  task_environment_.AdvanceClock(base::Days(2));
+  {
+    base::HistogramTester histogram_tester;
+    SignIn("original@gmail.com",
+           signin_metrics::AccessPoint::kProfileMenuSwitchAccount);
+    histogram_tester.ExpectUniqueSample(
+        base::StrCat({kDaysBeforeSwitchBack, ".ProfileMenu"}), 2, 1);
+    histogram_tester.ExpectTotalCount(
+        base::StrCat({kDaysBeforeSwitchBack, ".Manual"}), 0);
+  }
+
+  // Signing out of the original account and manually signing back into it on
+  // day 10 does not emit a spurious Manual sample because it is already tagged
+  // `kSwitchedBack`.
+  task_environment_.AdvanceClock(base::Days(8));
+  SignOut();
+  {
+    base::HistogramTester histogram_tester;
+    SignIn("original@gmail.com", signin_metrics::AccessPoint::kSettings);
+    EXPECT_TRUE(histogram_tester.GetTotalCountsForPrefix(kDaysBeforeSwitchBack)
+                    .empty());
+  }
+
+  // Switching back to the target account and returning to the original account
+  // again (via Profile Menu or manual) also emits nothing.
+  SignIn("target@gmail.com");
+  {
+    base::HistogramTester histogram_tester;
+    SignIn("original@gmail.com",
+           signin_metrics::AccessPoint::kProfileMenuSwitchAccount);
+    EXPECT_TRUE(histogram_tester.GetTotalCountsForPrefix(kDaysBeforeSwitchBack)
+                    .empty());
+  }
+  SignIn("target@gmail.com");
+  {
+    base::HistogramTester histogram_tester;
+    SignIn("original@gmail.com", std::nullopt);
+    EXPECT_TRUE(histogram_tester.GetTotalCountsForPrefix(kDaysBeforeSwitchBack)
+                    .empty());
+  }
+
+  // A third account clears tags and source account hash so subsequent sign-in
+  // to the original account emits nothing.
+  SignIn("other@gmail.com");
+  {
+    base::HistogramTester histogram_tester;
+    SignIn("original@gmail.com",
+           signin_metrics::AccessPoint::kProfileMenuSwitchAccount);
+    EXPECT_TRUE(histogram_tester.GetTotalCountsForPrefix(kDaysBeforeSwitchBack)
+                    .empty());
+  }
 }
 
 }  // namespace

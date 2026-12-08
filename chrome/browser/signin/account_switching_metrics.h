@@ -5,11 +5,17 @@
 #ifndef CHROME_BROWSER_SIGNIN_ACCOUNT_SWITCHING_METRICS_H_
 #define CHROME_BROWSER_SIGNIN_ACCOUNT_SWITCHING_METRICS_H_
 
+#include <optional>
+
 #include "base/time/time.h"
 
 class GaiaId;
 class PrefService;
 class Profile;
+
+namespace signin_metrics {
+enum class AccessPoint;
+}  // namespace signin_metrics
 
 // Smart Account Switching metrics, sliced by the
 // `SigninPrefs::AccountSwitchingTag` carried by the primary account of a
@@ -65,10 +71,14 @@ void MarkNewProfileAccountSwitch(PrefService& original_prefs,
 // Updates the tags in `prefs` when `primary_gaia_id` becomes the primary
 // account of a regular profile: tagged accounts keep their tag, returning to
 // the original account of an in-profile or new-profile switch tags it
-// `kSwitchedBack` (preserving `switch_time`), and any other untagged account
-// clears all tags in `prefs`, leaving an untagged profile.
-void OnAccountSwitchingPrimaryAccountSet(PrefService& prefs,
-                                         const GaiaId& primary_gaia_id);
+// `kSwitchedBack` (preserving `switch_time`) and records
+// days-before-switch-back for the source implied by `access_point`, and any
+// other untagged account clears all tags in `prefs`, leaving an untagged
+// profile.
+void OnAccountSwitchingPrimaryAccountSet(
+    PrefService& prefs,
+    const GaiaId& primary_gaia_id,
+    std::optional<signin_metrics::AccessPoint> access_point);
 
 }  // namespace signin
 

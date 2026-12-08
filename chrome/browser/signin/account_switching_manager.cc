@@ -204,7 +204,8 @@ void AccountSwitchingManager::OnPrimaryAccountChanged(
     return;
   }
   OnAccountSwitchingPrimaryAccountSet(
-      *prefs_, event.GetCurrentState().primary_account.gaia);
+      *prefs_, event.GetCurrentState().primary_account.gaia,
+      event.GetSetPrimaryAccountAccessPoint());
 }
 
 bool AccountSwitchingManager::CanShowPromoForTesting() const {

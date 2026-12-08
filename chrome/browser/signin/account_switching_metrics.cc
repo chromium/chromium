@@ -19,6 +19,7 @@
 #include "chrome/browser/signin/identity_manager_factory.h"
 #include "components/signin/public/base/consent_level.h"
 #include "components/signin/public/base/gaia_id_hash.h"
+#include "components/signin/public/base/signin_metrics.h"
 #include "components/signin/public/base/signin_prefs.h"
 #include "components/signin/public/identity_manager/identity_manager.h"
 #include "google_apis/gaia/gaia_id.h"
@@ -70,6 +71,40 @@ std::string_view GetTagSuffix(SigninPrefs::AccountSwitchingTag tag) {
   }
 }
 // LINT.ThenChange(//tools/metrics/histograms/variants.xml:AccountSwitchingTag)
+
+enum class SwitchBackSource {
+  kManual,
+  kProfileMenu,
+};
+
+SwitchBackSource GetSwitchBackSource(
+    std::optional<signin_metrics::AccessPoint> access_point) {
+  return access_point == signin_metrics::AccessPoint::kProfileMenuSwitchAccount
+             ? SwitchBackSource::kProfileMenu
+             : SwitchBackSource::kManual;
+}
+
+// LINT.IfChange(AccountSwitchingSwitchBackSource)
+std::string_view GetSwitchBackSourceSuffix(SwitchBackSource source) {
+  switch (source) {
+    case SwitchBackSource::kManual:
+      return ".Manual";
+    case SwitchBackSource::kProfileMenu:
+      return ".ProfileMenu";
+  }
+}
+// LINT.ThenChange(//tools/metrics/histograms/metadata/signin/histograms.xml:AccountSwitchingSwitchBackSource)
+
+int GetSwitchBackSourceExclusiveMax(SwitchBackSource source) {
+  switch (source) {
+    case SwitchBackSource::kManual:
+      // 0..28 days + overflow bucket at 29+.
+      return 29;
+    case SwitchBackSource::kProfileMenu:
+      // 0..8 days + overflow bucket at 9+.
+      return 9;
+  }
+}
 
 bool IsValidSwitch(const GaiaId& original_gaia_id,
                    const GaiaId& target_gaia_id,
@@ -185,8 +220,10 @@ void MarkNewProfileAccountSwitch(PrefService& original_prefs,
 #endif  // BUILDFLAG(ENABLE_DICE_SUPPORT)
 }
 
-void OnAccountSwitchingPrimaryAccountSet(PrefService& prefs,
-                                         const GaiaId& primary_gaia_id) {
+void OnAccountSwitchingPrimaryAccountSet(
+    PrefService& prefs,
+    const GaiaId& primary_gaia_id,
+    std::optional<signin_metrics::AccessPoint> access_point) {
 #if BUILDFLAG(ENABLE_DICE_SUPPORT)
   if (primary_gaia_id.empty()) {
     return;
@@ -205,10 +242,22 @@ void OnAccountSwitchingPrimaryAccountSet(PrefService& prefs,
       return;
     }
     // Preserve the initial switch time so `DaysSinceSwitch.SwitchedBack`
-    // shares the same Day-0 origin with `SwitchedFrom`/`SwitchedTo`.
+    // shares the same Day-0 origin with `SwitchedFrom`/`SwitchedTo`. Because
+    // `primary_gaia_id` now carries `kSwitchedBack`, subsequently signing back
+    // into `kSwitchedTo` and returning to `primary_gaia_id` again hits the
+    // early `tag != kNone` return above and does not re-emit
+    // `DaysBeforeSwitchBack`.
     signin_prefs.SetAccountSwitchingTag(
         primary_gaia_id, SigninPrefs::AccountSwitchingTag::kSwitchedBack,
         *switch_time);
+    const base::TimeDelta elapsed = base::Time::Now() - *switch_time;
+    if (!elapsed.is_negative()) {
+      const SwitchBackSource source = GetSwitchBackSource(access_point);
+      base::UmaHistogramExactLinear(
+          base::StrCat({"Signin.AccountSwitching.DaysBeforeSwitchBack",
+                        GetSwitchBackSourceSuffix(source)}),
+          elapsed.InDays(), GetSwitchBackSourceExclusiveMax(source));
+    }
     return;
   }
   signin_prefs.ClearAllAccountSwitchingTags();
