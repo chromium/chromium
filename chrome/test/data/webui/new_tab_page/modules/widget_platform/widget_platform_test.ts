@@ -2,7 +2,7 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-import type {ModuleInstance, WidgetOrderChangedEvent, WidgetPlatformElement} from 'chrome://new-tab-page/lazy_load.js';
+import type {ModuleInstance, ModuleWrapperElement, WidgetOrderChangedEvent, WidgetPlatformElement} from 'chrome://new-tab-page/lazy_load.js';
 import {ModuleDescriptor} from 'chrome://new-tab-page/lazy_load.js';
 import {newTabPageProxyFactory, PageHandlerRemote, WindowProxy} from 'chrome://new-tab-page/new_tab_page.js';
 import {assertDeepEquals, assertEquals, assertFalse, assertNotEquals, assertTrue} from 'chrome://webui-test/chai_assert.js';
@@ -42,30 +42,34 @@ suite('NewTabPageModulesWidgetPlatformTest', () => {
     WindowProxy.setInstance(new WindowProxy());
   });
 
-  function createInstance(id: string, heightPx: number = 200): ModuleInstance {
-    const element = createElement();
-    element.style.height = `${heightPx}px`;
+  function createInstance(id: string): ModuleInstance {
     return {
       descriptor: new ModuleDescriptor(id, initNullModule),
-      element,
+      element: createElement(),
       initialized: true,
       impressed: true,
     };
   }
 
+  // Creates a grid of modules `ids`, each spanning 1x1 cells unless `spans`
+  // provides another span for it.
   async function createGrid(
-      ids: string[], width: number = 1280): Promise<WidgetPlatformElement> {
+      ids: string[], width: number = 1280,
+      spans: {[id: string]: {colSpan: number, rowSpan: number}} = {}):
+      Promise<WidgetPlatformElement> {
     const grid = document.createElement('ntp-widget-platform');
     grid.containerWidth = width;
     grid.disabledModules = {all: false, ids: []};
-    grid.moduleInstances = ids.map(id => createInstance(id));
+    grid.moduleInstances =
+        ids.map(id => ({...createInstance(id), ...spans[id]}));
     document.body.appendChild(grid);
     await microtasksFinished();
     return grid;
   }
 
-  function getCard(grid: WidgetPlatformElement, id: string): HTMLElement {
-    const card = grid.shadowRoot.querySelector<HTMLElement>(
+  function getCard(
+      grid: WidgetPlatformElement, id: string): ModuleWrapperElement {
+    const card = grid.shadowRoot.querySelector<ModuleWrapperElement>(
         `.grid-item[data-module-id="${id}"]`);
     assertTrue(!!card, `Expected card for ${id}`);
     return card;
@@ -170,66 +174,195 @@ suite('NewTabPageModulesWidgetPlatformTest', () => {
     return {x, y};
   }
 
+  function assertNearPx(expected: number, actual: number) {
+    assertTrue(
+        Math.abs(actual - expected) <= 1,
+        `Expected ${actual} to be within 1px of ${expected}`);
+  }
+
   test('expands and shrinks columns with the available width', async () => {
     const grid = await createGrid(['a', 'b', 'c', 'd', 'e'], 1720);
 
+    function assertColumns(count: number) {
+      assertEquals(count, grid.breakpointCols);
+      // All column tracks share the same cell width (tolerating fractional
+      // device-pixel-ratio rounding on platforms like Android).
+      const tracks =
+          getComputedStyle(grid.$.grid).gridTemplateColumns.split(' ');
+      assertEquals(count, tracks.length);
+      for (const track of tracks) {
+        assertNearPx(312, parseFloat(track));
+      }
+      const wrappers = grid.shadowRoot.querySelectorAll('ntp-module-wrapper');
+      assertEquals(5, wrappers.length);
+      for (const wrapper of wrappers) {
+        assertTrue(wrapper.widgetPlatformEnabled);
+        assertEquals(grid.breakpointCols, wrapper.maxColSpan);
+        // The wrapper sizes the module and sets its format from its span.
+        assertEquals('narrow', wrapper.module!.element.getAttribute('format'));
+        assertEquals('', wrapper.module!.element.style.width);
+      }
+    }
+
     // 1720px - 96px margins = 1624px -> floor(1632 / 320) = 5 columns.
-    assertEquals(5, grid.breakpointCols);
+    assertColumns(5);
     assertDeepEquals([['a'], ['b'], ['c'], ['d'], ['e']], grid.renderedColumns);
-    assertEquals(
-        '312px', grid.style.getPropertyValue('--ntp-grid-column-width'));
-    assertEquals(
-        'narrow', grid.moduleInstances[0]!.element.getAttribute('format'));
-    assertEquals('100%', grid.moduleInstances[0]!.element.style.width);
 
     // 1400px -> 1304px -> 4 columns.
     grid.containerWidth = 1400;
     await microtasksFinished();
-    assertEquals(4, grid.breakpointCols);
+    assertColumns(4);
     assertDeepEquals([['a', 'e'], ['b'], ['c'], ['d']], grid.renderedColumns);
 
     // 1280px -> 1184px -> 3 columns.
     grid.containerWidth = 1280;
     await microtasksFinished();
-    assertEquals(3, grid.breakpointCols);
+    assertColumns(3);
     assertDeepEquals([['a', 'd'], ['b', 'e'], ['c']], grid.renderedColumns);
-    assertEquals(
-        'narrow', grid.moduleInstances[0]!.element.getAttribute('format'));
 
-    // 880px -> 784px -> 2 medium columns (2 * 360 + 8 = 728px fits).
-    grid.containerWidth = 880;
-    await microtasksFinished();
-    assertEquals(2, grid.breakpointCols);
-    assertEquals(2, grid.renderedColumns.length);
-    assertEquals(
-        '360px', grid.style.getPropertyValue('--ntp-grid-column-width'));
-    assertEquals(
-        'medium', grid.moduleInstances[0]!.element.getAttribute('format'));
-
-    // 740px -> 644px -> 2 narrow columns (2 medium columns would overflow).
+    // 740px -> 644px -> 2 columns.
     grid.containerWidth = 740;
     await microtasksFinished();
-    assertEquals(2, grid.breakpointCols);
-    assertEquals(2, grid.renderedColumns.length);
-    assertEquals(
-        '312px', grid.style.getPropertyValue('--ntp-grid-column-width'));
-    assertEquals(
-        'narrow', grid.moduleInstances[0]!.element.getAttribute('format'));
+    assertColumns(2);
+    assertDeepEquals([['a', 'c', 'e'], ['b', 'd']], grid.renderedColumns);
 
     // 700px -> 604px -> 1 column.
     grid.containerWidth = 700;
     await microtasksFinished();
-    assertEquals(1, grid.breakpointCols);
+    assertColumns(1);
     assertDeepEquals([['a', 'b', 'c', 'd', 'e']], grid.renderedColumns);
-    assertEquals(
-        'wide', grid.moduleInstances[0]!.element.getAttribute('format'));
   });
 
-  test('widens 2 modules to fill 3-column total width', async () => {
-    const grid = await createGrid(['a', 'b'], 1280);
-    // floor((952 - 8) / 2) = 472px.
-    assertEquals(
-        '472px', grid.style.getPropertyValue('--ntp-grid-column-width'));
+  test('resizes module wrappers without starting a drag', async () => {
+    const grid = await createGrid(['a', 'b', 'c'], 1280);
+    const emitted = trackOrderChanges(grid);
+    const cardA = getCard(grid, 'a');
+    assertTrue(cardA.hasAttribute('widget-platform-enabled'));
+    assertEquals(1, cardA.colSpan);
+    assertEquals(1, cardA.rowSpan);
+    assertEquals(3, cardA.maxColSpan);
+    const handle = cardA.shadowRoot.querySelector<HTMLElement>('#resizeHandle');
+    assertTrue(!!handle);
+
+    // Drag the resize handle 2 columns right and 1/3 of a row down (cells are
+    // 312x276px with 8px gaps).
+    const rect = cardA.getBoundingClientRect();
+    const startX = rect.right - 4;
+    const startY = rect.bottom - 4;
+    handle.dispatchEvent(new PointerEvent('pointerdown', {
+      isPrimary: true,
+      button: 0,
+      buttons: 1,
+      bubbles: true,
+      composed: true,
+      clientX: startX,
+      clientY: startY,
+      pointerId: 1,
+    }));
+    await microtasksFinished();
+    assertTrue(cardA.hasAttribute('resizing'));
+
+    handle.dispatchEvent(new PointerEvent('pointermove', {
+      buttons: 1,
+      bubbles: true,
+      composed: true,
+      clientX: startX + 640,
+      clientY: startY + 100,
+      pointerId: 1,
+    }));
+    await flushAnimationFrame();
+
+    assertEquals(3, cardA.colSpan);
+    assertEquals(2, cardA.rowSpan);
+    assertEquals(3, grid.moduleInstances[0]!.colSpan);
+    assertEquals(2, grid.moduleInstances[0]!.rowSpan);
+    assertNearPx(3 * 312 + 2 * 8, cardA.getBoundingClientRect().width);
+    assertNearPx(2 * 276 + 8, cardA.getBoundingClientRect().height);
+    assertFalse(cardA.hasAttribute('drag-floating'));
+    assertFalse(!!grid.shadowRoot.querySelector('.drag-placeholder'));
+
+    handle.dispatchEvent(new PointerEvent('pointerup', {
+      button: 0,
+      bubbles: true,
+      composed: true,
+      clientX: startX + 640,
+      clientY: startY + 100,
+      pointerId: 1,
+    }));
+    await waitForDrop(grid);
+
+    assertFalse(cardA.hasAttribute('resizing'));
+    assertDeepEquals([], emitted);
+    assertDeepEquals(['a', 'b', 'c'], getVisualOrder(grid));
+
+    // Fewer available columns clamp the rendered span, not the stored one.
+    grid.containerWidth = 740;
+    await microtasksFinished();
+    assertEquals(2, cardA.maxColSpan);
+    assertEquals(3, cardA.colSpan);
+    assertEquals('2', cardA.style.getPropertyValue('--widget-col-span'));
+    assertNearPx(2 * 312 + 8, cardA.getBoundingClientRect().width);
+  });
+
+  test('drags a multi-column module into a matching slot', async () => {
+    const grid =
+        await createGrid(['a', 'b', 'c'], 1280, {a: {colSpan: 2, rowSpan: 1}});
+    const emitted = trackOrderChanges(grid);
+    const cardA = getCard(grid, 'a');
+    const rectA = cardA.getBoundingClientRect();
+    assertNearPx(2 * 312 + 8, rectA.width);
+    assertNearPx(276, rectA.height);
+    // `a` and `b` fill the first row, so `c` wraps onto a second one.
+    assertDeepEquals([['a', 'c'], [], ['b']], grid.renderedColumns);
+    assertEquals(2, getDistinctRowTops(grid).length);
+
+    // Move `a` one column over, behind `b`.
+    const x = rectA.left + rectA.width / 2;
+    const y = rectA.top + rectA.height / 2;
+    cardA.dispatchEvent(new PointerEvent('pointerdown', {
+      isPrimary: true,
+      button: 0,
+      bubbles: true,
+      composed: true,
+      clientX: x,
+      clientY: y,
+    }));
+    window.dispatchEvent(new PointerEvent('pointermove', {
+      button: 0,
+      clientX: x + 320,
+      clientY: y,
+    }));
+    await flushAnimationFrame();
+
+    // The lifted card keeps its full 2x1 size while floating, and the
+    // placeholder spans the same cells.
+    assertTrue(cardA.hasAttribute('drag-floating'));
+    assertTrue(cardA.style.width.endsWith('px'));
+    assertTrue(cardA.style.height.endsWith('px'));
+    assertNearPx(rectA.width, parseFloat(cardA.style.width));
+    assertNearPx(rectA.height, parseFloat(cardA.style.height));
+    const placeholder =
+        grid.shadowRoot.querySelector<HTMLElement>('.drag-placeholder');
+    assertTrue(!!placeholder);
+    assertEquals('span 2', placeholder.style.gridColumnStart);
+    assertEquals('span 1', placeholder.style.gridRowStart);
+    const placeholderRect = placeholder.getBoundingClientRect();
+    assertNearPx(rectA.width, placeholderRect.width);
+    assertNearPx(rectA.height, placeholderRect.height);
+    assertNearPx(rectA.left + 320, placeholderRect.left);
+    assertDeepEquals(['b', 'a', 'c'], getVisualOrder(grid));
+    assertDeepEquals([['b', 'c'], ['a'], []], grid.renderedColumns);
+
+    await finishPointerDrag(grid, x + 320, y);
+
+    assertFalse(cardA.hasAttribute('drag-floating'));
+    assertEquals('', cardA.style.width);
+    assertEquals('', cardA.style.height);
+    assertDeepEquals([['b', 'a', 'c']], emitted);
+    assertDeepEquals(['b', 'a', 'c'], getVisualOrder(grid));
+    const droppedRect = cardA.getBoundingClientRect();
+    assertNearPx(rectA.left + 320, droppedRect.left);
+    assertNearPx(rectA.width, droppedRect.width);
   });
 
   test(
@@ -545,7 +678,7 @@ suite('NewTabPageModulesWidgetPlatformTest', () => {
         await finishPointerDrag(twoModuleGrid, belowYX, belowYY);
 
         assertDeepEquals(['y', 'x'], getVisualOrder(twoModuleGrid));
-        assertDeepEquals([['y'], ['x']], twoModuleGrid.renderedColumns);
+        assertDeepEquals([['y'], ['x'], []], twoModuleGrid.renderedColumns);
         assertEquals(1, getDistinctRowTops(twoModuleGrid).length);
       });
 

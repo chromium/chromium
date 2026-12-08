@@ -4,16 +4,19 @@ import {repeat} from 'chrome://resources/lit/v3_0/lit.rollup.js';
 <div id="frame">
   <div id="grid">
     ${repeat(this.getRenderEntries_(), item => item.key, item => html`
-      <div class="grid-item"
+      <ntp-module-wrapper class="grid-item"
           data-module-id="${item.key}"
+          widget-platform-enabled
+          .module="${item.instance}"
+          .colSpan="${item.instance.colSpan ?? 1}"
+          .rowSpan="${item.instance.rowSpan ?? 1}"
+          .maxColSpan="${this.getMaxColSpan_()}"
           ?drag-floating="${this.draggedKey_ === item.key}"
           ?lifted="${this.isCardLifted_(item.key)}"
           ?dropping="${this.isCardDropping_(item.key)}"
           @pointerdown="${this.onCardPointerdown_}"
           @dragstart="${this.onCardDragstart_}">
-        <div class="grip"></div>
-        <ntp-module-wrapper .module="${item.instance}"></ntp-module-wrapper>
-      </div>
+      </ntp-module-wrapper>
     `)}
     ${this.draggedKey_ !== null ? html`
       <div class="drag-placeholder"

@@ -3,7 +3,7 @@
 // found in the LICENSE file.
 
 import type {DragState, WidgetDragHost} from 'chrome://new-tab-page/lazy_load.js';
-import {findBestOrder, isSameOrder, reconcileOrder, simulateSlotDistance, WidgetDragController} from 'chrome://new-tab-page/lazy_load.js';
+import {findBestOrder, isSameOrder, placeGridItems, reconcileOrder, simulateSlotDistance, WidgetDragController} from 'chrome://new-tab-page/lazy_load.js';
 import {WindowProxy} from 'chrome://new-tab-page/new_tab_page.js';
 import {assertDeepEquals, assertEquals, assertFalse, assertTrue} from 'chrome://webui-test/chai_assert.js';
 import {FakeMediaQueryList} from 'chrome://webui-test/fake_media_query_list.js';
@@ -14,56 +14,109 @@ import {installMock} from '../../test_support.js';
 
 const COLUMN_WIDTH = 300;
 const GAP_WIDTH = 8;
-const CARD_HEIGHT = 200;
+const ROW_HEIGHT = 200;
 
 suite('NewTabPageModulesWidgetDragControllerTest', () => {
   suite('SlotMath', () => {
-    const heights = new Map([['a', 50], ['b', 50]]);
+    // 100px columns, 50px rows and 10px gaps. Keys missing from `spans` are
+    // 1x1.
+    const noSpans = new Map<string, {colSpan: number, rowSpan: number}>();
+
+    function distance(
+        order: string[], dragKey: string, cols: number, gx: number, gy: number,
+        spans = noSpans, isRtl = false): number {
+      return simulateSlotDistance(
+          order, dragKey, cols, gx, gy, spans, 50, 100, isRtl, 10);
+    }
+
+    function bestOrder(
+        order: string[], dragKey: string, gx: number, gy: number,
+        isRtl = false): string[]|null {
+      return findBestOrder(
+          order, dragKey, 2, gx, gy, noSpans, 50, 100, isRtl, 10);
+    }
+
+    test('placeGridItems packs 1x1 cards row by row', () => {
+      assertDeepEquals(
+          [
+            ['a', {row: 0, col: 0, colSpan: 1, rowSpan: 1}],
+            ['b', {row: 0, col: 1, colSpan: 1, rowSpan: 1}],
+            ['c', {row: 1, col: 0, colSpan: 1, rowSpan: 1}],
+          ],
+          [...placeGridItems(['a', 'b', 'c'], 2, noSpans)]);
+    });
+
+    test('placeGridItems mirrors sparse auto-placement of spans', () => {
+      // `b` does not fit next to `a` and wraps; `c` does not backfill the
+      // hole left in the first row.
+      const spans = new Map([['b', {colSpan: 3, rowSpan: 1}]]);
+      assertDeepEquals(
+          [
+            ['a', {row: 0, col: 0, colSpan: 1, rowSpan: 1}],
+            ['b', {row: 1, col: 0, colSpan: 3, rowSpan: 1}],
+            ['c', {row: 2, col: 0, colSpan: 1, rowSpan: 1}],
+          ],
+          [...placeGridItems(['a', 'b', 'c'], 3, spans)]);
+
+      // A 1x2 card blocks its column in the next row too, and column spans
+      // are clamped to the column count.
+      const tall = new Map([
+        ['a', {colSpan: 1, rowSpan: 2}],
+        ['d', {colSpan: 4, rowSpan: 1}],
+      ]);
+      assertDeepEquals(
+          [
+            ['a', {row: 0, col: 0, colSpan: 1, rowSpan: 2}],
+            ['b', {row: 0, col: 1, colSpan: 1, rowSpan: 1}],
+            ['c', {row: 1, col: 1, colSpan: 1, rowSpan: 1}],
+            ['d', {row: 2, col: 0, colSpan: 2, rowSpan: 1}],
+          ],
+          [...placeGridItems(['a', 'b', 'c', 'd'], 2, tall)]);
+    });
 
     test('simulateSlotDistance places columns for LTR and RTL', () => {
       // `b` occupies the second column: x = 110 + 50 in LTR, x = 50 in RTL.
+      assertEquals(0, distance(['a', 'b'], 'b', 2, 160, 25));
+      assertEquals(0, distance(['a', 'b'], 'b', 2, 50, 25, noSpans, true));
       assertEquals(
-          0,
-          simulateSlotDistance(
-              ['a', 'b'], 'b', 2, 160, 25, heights, 100, false, 10));
+          Number.POSITIVE_INFINITY, distance(['a', 'b'], 'x', 2, 0, 0));
       assertEquals(
-          0,
-          simulateSlotDistance(
-              ['a', 'b'], 'b', 2, 50, 25, heights, 100, true, 10));
-      assertEquals(
-          Number.POSITIVE_INFINITY,
-          simulateSlotDistance(
-              ['a', 'b'], 'x', 2, 0, 0, heights, 100, false, 10));
+          Number.POSITIVE_INFINITY, distance(['a', 'b'], 'a', 0, 0, 0));
     });
 
-    test('simulateSlotDistance offsets rows by the tallest card', () => {
-      const mixed = new Map([['a', 100], ['b', 200], ['c', 60]]);
-      // Row 0 is 200px tall plus a 10px gap; `c` is centered 30px below that.
-      assertEquals(
-          0,
-          simulateSlotDistance(
-              ['a', 'b', 'c'], 'c', 2, 50, 240, mixed, 100, false, 10));
+    test('simulateSlotDistance centers multi-span areas', () => {
+      // A 2x1 `a` fills the first row, pushing `b` to the second row.
+      const wide = new Map([['a', {colSpan: 2, rowSpan: 1}]]);
+      assertEquals(0, distance(['a', 'b'], 'a', 2, 105, 25, wide));
+      assertEquals(0, distance(['a', 'b'], 'b', 2, 50, 85, wide));
+      // In RTL a 2x1 card starting in logical column 0 of 3 covers the two
+      // rightmost visual columns.
+      assertEquals(0, distance(['a', 'b'], 'a', 3, 215, 25, wide, true));
+
+      // A 1x2 card is centered across both rows and the gap between them.
+      const tall = new Map([['a', {colSpan: 1, rowSpan: 2}]]);
+      assertEquals(0, distance(['a', 'b'], 'a', 2, 50, 55, tall));
     });
 
     test('findBestOrder applies hysteresis before switching slots', () => {
       // Slot centers are at x = 50 and x = 160. At x = 110 the second slot is
       // only 10px closer, below the 28px switch threshold.
-      assertEquals(
-          null,
-          findBestOrder(['a', 'b'], 'a', 2, 110, 25, heights, 100, false, 10));
-      assertDeepEquals(
-          ['b', 'a'],
-          findBestOrder(['a', 'b'], 'a', 2, 150, 25, heights, 100, false, 10));
+      assertEquals(null, bestOrder(['a', 'b'], 'a', 110, 25));
+      assertDeepEquals(['b', 'a'], bestOrder(['a', 'b'], 'a', 150, 25));
       // RTL mirrors the visual columns.
-      assertDeepEquals(
-          ['b', 'a'],
-          findBestOrder(['a', 'b'], 'a', 2, 50, 25, heights, 100, true, 10));
+      assertDeepEquals(['b', 'a'], bestOrder(['a', 'b'], 'a', 50, 25, true));
     });
 
     test('findBestOrder returns null when already optimal', () => {
-      assertEquals(
-          null,
-          findBestOrder(['a', 'b'], 'a', 2, 50, 25, heights, 100, false, 10));
+      assertEquals(null, bestOrder(['a', 'b'], 'a', 50, 25));
+    });
+
+    test('findBestOrder accounts for multi-span neighbors', () => {
+      // With a 2x1 `b`, moving `a` after it lands `a` in the second row.
+      const wide = new Map([['b', {colSpan: 2, rowSpan: 1}]]);
+      assertDeepEquals(
+          ['b', 'a'],
+          findBestOrder(['a', 'b'], 'a', 2, 50, 85, wide, 50, 100, false, 10));
     });
 
     test('isSameOrder and reconcileOrder', () => {
@@ -84,6 +137,7 @@ suite('NewTabPageModulesWidgetDragControllerTest', () => {
     let keys: string[];
     let states: DragState[];
     let commits: string[][];
+    let spans: Map<string, {colSpan: number, rowSpan: number}>;
     let controller: WidgetDragController;
 
     setup(() => {
@@ -114,13 +168,13 @@ suite('NewTabPageModulesWidgetDragControllerTest', () => {
       grid.style.top = '0';
       grid.style.display = 'grid';
       grid.style.gridTemplateColumns = `repeat(2, ${COLUMN_WIDTH}px)`;
+      grid.style.gridAutoRows = `${ROW_HEIGHT}px`;
       grid.style.gap = `${GAP_WIDTH}px`;
       keys = ['a', 'b', 'c', 'd'];
       for (const key of keys) {
         const card = document.createElement('div');
         card.className = 'grid-item';
         card.dataset['moduleId'] = key;
-        card.style.height = `${CARD_HEIGHT}px`;
         card.appendChild(document.createElement('button'));
         card.addEventListener(
             'pointerdown', e => controller.onCardPointerdown(e));
@@ -132,6 +186,7 @@ suite('NewTabPageModulesWidgetDragControllerTest', () => {
 
       states = [];
       commits = [];
+      spans = new Map();
       const host: WidgetDragHost = {
         getGrid: () => grid,
         getCards: () => grid.querySelectorAll<HTMLElement>('.grid-item'),
@@ -140,6 +195,9 @@ suite('NewTabPageModulesWidgetDragControllerTest', () => {
         getActiveColumnCount: () => 2,
         getColumnWidth: () => COLUMN_WIDTH,
         getGapWidth: () => GAP_WIDTH,
+        getCardSpans: () => new Map(
+            keys.map(key => [key, spans.get(key) ?? {colSpan: 1, rowSpan: 1}])),
+        getRowHeight: () => ROW_HEIGHT,
         getUpdateComplete: () => Promise.resolve(true),
         onDragStateChanged: (state: DragState) => {
           states.push(state);
@@ -163,6 +221,12 @@ suite('NewTabPageModulesWidgetDragControllerTest', () => {
       const card = grid.querySelector<HTMLElement>(`[data-module-id="${key}"]`);
       assertTrue(!!card);
       return card;
+    }
+
+    function assertNearPx(expected: number, actual: number) {
+      assertTrue(
+          Math.abs(actual - expected) <= 1,
+          `Expected ${actual} to be within 1px of ${expected}`);
     }
 
     function pointer(
@@ -209,6 +273,25 @@ suite('NewTabPageModulesWidgetDragControllerTest', () => {
       assertEquals('', document.body.style.cursor);
     });
 
+    test('leaves resizing to the module wrapper', async () => {
+      const handle = document.createElement('div');
+      handle.id = 'resizeHandle';
+      getCard('a').appendChild(handle);
+      pointer(handle, 'pointerdown', 150, 100);
+      pointer(window, 'pointermove', 250, 100);
+      pointer(window, 'pointerup', 250, 100);
+
+      getCard('b').setAttribute('resizing', '');
+      pointer(getCard('b'), 'pointerdown', 458, 100);
+      pointer(window, 'pointermove', 558, 100);
+      pointer(window, 'pointerup', 558, 100);
+      await flushAnimationFrame();
+
+      assertEquals(null, controller.activeKey);
+      assertEquals(0, states.length);
+      assertEquals('', document.body.style.cursor);
+    });
+
     test('ignores secondary pointers mid-drag', async () => {
       await liftA(10, 0);
       assertEquals('a', controller.activeKey);
@@ -223,14 +306,20 @@ suite('NewTabPageModulesWidgetDragControllerTest', () => {
       await liftA(COLUMN_WIDTH + GAP_WIDTH, 0);
       assertEquals('a', controller.activeKey);
       assertEquals('lifted', states.at(-1)!.dragPhase);
-      assertEquals(CARD_HEIGHT, states.at(-1)!.draggedCardHeight);
+      assertEquals(1, states.at(-1)!.draggedColSpan);
+      assertEquals(1, states.at(-1)!.draggedRowSpan);
       assertEquals('grabbing', document.body.style.cursor);
+      // The floating card keeps the size of its grid area.
+      assertTrue(getCard('a').style.width.endsWith('px'));
+      assertTrue(getCard('a').style.height.endsWith('px'));
+      assertNearPx(COLUMN_WIDTH, parseFloat(getCard('a').style.width));
+      assertNearPx(ROW_HEIGHT, parseFloat(getCard('a').style.height));
       assertTrue(getCard('a').style.transform.startsWith('translate3d'));
       assertDeepEquals(['b', 'a', 'c', 'd'], controller.previewOrder);
 
       // Moving one row down lands `a` in the first column of the second row.
-      pointer(window, 'pointermove', 150, 100 + CARD_HEIGHT + GAP_WIDTH);
-      pointer(window, 'pointerup', 150, 100 + CARD_HEIGHT + GAP_WIDTH);
+      pointer(window, 'pointermove', 150, 100 + ROW_HEIGHT + GAP_WIDTH);
+      pointer(window, 'pointerup', 150, 100 + ROW_HEIGHT + GAP_WIDTH);
       await microtasksFinished();
 
       assertDeepEquals([['b', 'c', 'a', 'd']], commits);
@@ -239,12 +328,38 @@ suite('NewTabPageModulesWidgetDragControllerTest', () => {
           {
             draggedKey: null,
             dragPhase: 'idle',
-            draggedCardHeight: 0,
+            draggedColSpan: 1,
+            draggedRowSpan: 1,
             previewOrder: null,
           },
           states.at(-1));
       assertEquals('', getCard('a').style.transform);
+      assertEquals('', getCard('a').style.width);
+      assertEquals('', getCard('a').style.height);
       assertEquals('', document.body.style.cursor);
+    });
+
+    test('lifts a multi-span card with its spans', async () => {
+      spans.set('a', {colSpan: 2, rowSpan: 1});
+      getCard('a').style.gridColumn = 'span 2';
+      await liftA(10, 0);
+
+      assertEquals('a', controller.activeKey);
+      assertEquals(2, states.at(-1)!.draggedColSpan);
+      assertEquals(1, states.at(-1)!.draggedRowSpan);
+      assertTrue(getCard('a').style.width.endsWith('px'));
+      assertTrue(getCard('a').style.height.endsWith('px'));
+      assertNearPx(
+          2 * COLUMN_WIDTH + GAP_WIDTH, parseFloat(getCard('a').style.width));
+      assertNearPx(ROW_HEIGHT, parseFloat(getCard('a').style.height));
+
+      // `a` fills a whole row, so the 1x1 cards only fill the first two rows
+      // once it is dropped two rows down, after all of them.
+      const y = 100 + 2 * (ROW_HEIGHT + GAP_WIDTH);
+      pointer(window, 'pointermove', 160, y);
+      pointer(window, 'pointerup', 160, y);
+      await microtasksFinished();
+      assertDeepEquals([['b', 'c', 'd', 'a']], commits);
     });
 
     ['pointercancel', 'blur', 'resize'].forEach(type => {
@@ -317,6 +432,7 @@ suite('NewTabPageModulesWidgetDragControllerTest', () => {
       assertEquals('', card.style.transform);
       assertEquals('', card.style.left);
       assertEquals('', card.style.width);
+      assertEquals('', card.style.height);
       assertEquals('', document.body.style.cursor);
       assertEquals('', document.body.style.userSelect);
       await microtasksFinished();
