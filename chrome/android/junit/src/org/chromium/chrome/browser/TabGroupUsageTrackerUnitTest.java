@@ -10,7 +10,6 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import org.junit.After;
-import org.junit.Before;
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -19,6 +18,7 @@ import org.mockito.Captor;
 import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
+import org.mockito.quality.Strictness;
 
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.base.test.util.HistogramWatcher;
@@ -31,7 +31,8 @@ import org.chromium.ui.test.util.MockitoHelper;
 /** Unit tests for {@link TabGroupUsageTracker}. */
 @RunWith(BaseRobolectricTestRunner.class)
 public class TabGroupUsageTrackerUnitTest {
-    @Rule public MockitoRule mMockitoRule = MockitoJUnit.rule();
+    @Rule
+    public final MockitoRule mMockitoRule = MockitoJUnit.rule().strictness(Strictness.STRICT_STUBS);
 
     @Captor private ArgumentCaptor<TabModelSelectorObserver> mTabModelSelectorObserverCaptor;
 
@@ -43,12 +44,6 @@ public class TabGroupUsageTrackerUnitTest {
     private TabGroupUsageTracker mUsageTracker;
     private boolean mIsWarmOnResume;
 
-    @Before
-    public void setUp() {
-        when(mTabModelSelector.getModel(false)).thenReturn(mRegularTabModel);
-        when(mTabModelSelector.getModel(true)).thenReturn(mIncognitoTabModel);
-    }
-
     @After
     public void tearDown() {
         if (mUsageTracker != null) {
@@ -57,7 +52,7 @@ public class TabGroupUsageTrackerUnitTest {
         }
     }
 
-    private void init(int regularGroups, int incognitoGroups) {
+    private void init() {
         MockitoHelper.doCallback(
                         0,
                         (usageTracker) -> {
@@ -65,10 +60,16 @@ public class TabGroupUsageTrackerUnitTest {
                         })
                 .when(mActivityLifecycleDispatcher)
                 .register(any());
-        when(mRegularTabModel.getTabGroupCount()).thenReturn(regularGroups);
-        when(mIncognitoTabModel.getTabGroupCount()).thenReturn(incognitoGroups);
         TabGroupUsageTracker.initialize(
                 mActivityLifecycleDispatcher, mTabModelSelector, () -> mIsWarmOnResume);
+    }
+
+    private void init(int regularGroups, int incognitoGroups) {
+        when(mTabModelSelector.getModel(false)).thenReturn(mRegularTabModel);
+        when(mTabModelSelector.getModel(true)).thenReturn(mIncognitoTabModel);
+        when(mRegularTabModel.getTabGroupCount()).thenReturn(regularGroups);
+        when(mIncognitoTabModel.getTabGroupCount()).thenReturn(incognitoGroups);
+        init();
     }
 
     @Test
@@ -126,9 +127,7 @@ public class TabGroupUsageTrackerUnitTest {
         mIsWarmOnResume = false;
         when(mTabModelSelector.isTabStateInitialized()).thenReturn(false);
 
-        int regularGroups = 0;
-        int incognitoGroups = 0;
-        init(regularGroups, incognitoGroups);
+        init();
 
         var watcher =
                 HistogramWatcher.newBuilder().expectNoRecords("TabGroups.UserGroupCount").build();

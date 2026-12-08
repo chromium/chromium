@@ -14,16 +14,18 @@ import org.junit.runner.RunWith;
 import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
+import org.mockito.quality.Strictness;
 
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.tasks.HomeSurfaceTracker;
-import org.chromium.url.JUnitTestGURLs;
 
 /** Unit tests for {@link HomeSurfaceTracker}. */
 @RunWith(BaseRobolectricTestRunner.class)
 public class HomeSurfaceTrackerUnitTest {
-    @Rule public final MockitoRule mMockitoRule = MockitoJUnit.rule();
+    @Rule
+    public final MockitoRule mMockitoRule = MockitoJUnit.rule().strictness(Strictness.STRICT_STUBS);
+
     @Mock private Tab mNtpTab;
     @Mock private Tab mLastActiveTab;
 
@@ -32,9 +34,6 @@ public class HomeSurfaceTrackerUnitTest {
     @Before
     public void setUp() {
         mHomeSurfaceTracker = new HomeSurfaceTracker();
-
-        doReturn(JUnitTestGURLs.URL_1).when(mLastActiveTab).getUrl();
-        doReturn(true).when(mNtpTab).isNativePage();
     }
 
     @Test
@@ -57,7 +56,7 @@ public class HomeSurfaceTrackerUnitTest {
         doReturn(true).when(mLastActiveTab).isClosing();
         Assert.assertNull(mHomeSurfaceTracker.getLastActiveTabToTrack());
 
-        doReturn(false).when(mLastActiveTab).isClosing();
+        mHomeSurfaceTracker.updateHomeSurfaceAndTrackingTabs(mNtpTab, mLastActiveTab);
         doReturn(true).when(mLastActiveTab).isDestroyed();
         Assert.assertNull(mHomeSurfaceTracker.getLastActiveTabToTrack());
     }
@@ -84,7 +83,7 @@ public class HomeSurfaceTrackerUnitTest {
         doReturn(true).when(mLastActiveTab).isClosing();
         Assert.assertFalse(mHomeSurfaceTracker.canShowHomeSurface(mNtpTab));
 
-        doReturn(false).when(mLastActiveTab).isClosing();
+        mHomeSurfaceTracker.updateHomeSurfaceAndTrackingTabs(mNtpTab, mLastActiveTab);
         doReturn(true).when(mLastActiveTab).isDestroyed();
         Assert.assertFalse(mHomeSurfaceTracker.canShowHomeSurface(mNtpTab));
     }
