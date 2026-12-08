@@ -22,7 +22,8 @@ import org.chromium.chrome.R;
 import org.chromium.chrome.browser.app.ChromeActivity;
 import org.chromium.chrome.browser.permissions.PermissionTestRule.PermissionUpdateWaiter;
 import org.chromium.chrome.browser.tab.Tab;
-import org.chromium.chrome.test.util.ChromeTabUtils;
+import org.chromium.chrome.test.transit.page.CtaPageStation;
+import org.chromium.chrome.test.transit.page.WebPageStation;
 import org.chromium.chrome.test.util.browser.LocationSettingsTestUtil;
 import org.chromium.content_public.browser.test.util.JavaScriptUtils;
 import org.chromium.device.geolocation.LocationProviderOverrider;
@@ -145,7 +146,7 @@ public class RuntimePermissionTestUtils {
     /**
      * Run a test related to the runtime permission prompt, based on the specified parameters.
      *
-     * @param activity The ChromeActivity instance to use for this test.
+     * @param page The current page Station to navigate from.
      * @param permissionTestRule The PermissionTestRule of the calling test.
      * @param testAndroidPermissionDelegate The TestAndroidPermissionDelegate to be used for this
      *     test.
@@ -162,9 +163,10 @@ public class RuntimePermissionTestUtils {
      *     skip).
      * @param missingPermissionPromptTextId The resource string id that matches the text of the
      *     missing permission prompt dialog (0 if not applicable).
+     * @return The destination {@link WebPageStation} after loading {@code testUrl}.
      */
-    public static void runTest(
-            final ChromeActivity activity,
+    public static WebPageStation runTest(
+            final CtaPageStation page,
             final PermissionTestRule permissionTestRule,
             final TestAndroidPermissionDelegate testAndroidPermissionDelegate,
             final String testUrl,
@@ -175,8 +177,8 @@ public class RuntimePermissionTestUtils {
             final String javascriptToExecute,
             final @StringRes int missingPermissionPromptTextId)
             throws Exception {
-        runTestInternal(
-                activity,
+        return runTestInternal(
+                page,
                 permissionTestRule,
                 testAndroidPermissionDelegate,
                 testUrl,
@@ -189,8 +191,8 @@ public class RuntimePermissionTestUtils {
                 /* useForgivingClick= */ false);
     }
 
-    private static void runTestInternal(
-            final ChromeActivity activity,
+    private static WebPageStation runTestInternal(
+            final CtaPageStation page,
             final PermissionTestRule permissionTestRule,
             final TestAndroidPermissionDelegate testAndroidPermissionDelegate,
             final String testUrl,
@@ -202,26 +204,21 @@ public class RuntimePermissionTestUtils {
             final @StringRes int missingPermissionPromptTextId,
             final boolean useForgivingClick)
             throws Exception {
+        final ChromeActivity activity = page.getActivity();
         activity.getWindowAndroid().setAndroidPermissionDelegate(testAndroidPermissionDelegate);
 
-        final Tab tab = ThreadUtils.runOnUiThreadBlocking(() -> activity.getActivityTab());
+        final Tab tab = page.getTab();
         final PermissionUpdateWaiter permissionUpdateWaiter =
                 new PermissionUpdateWaiter(
                         expectPermissionAllowed ? "Granted" : "Denied", activity);
         ThreadUtils.runOnUiThreadBlocking(() -> tab.addObserver(permissionUpdateWaiter));
 
         final String url = permissionTestRule.getURL(testUrl);
-        ChromeTabUtils.waitForTabPageLoaded(
-                tab,
-                url,
-                () -> {
-                    ChromeTabUtils.loadUrlOnUiThread(tab, url);
-                });
+        final WebPageStation webPage = page.loadWebPageProgrammatically(url);
 
         if (javascriptToExecute != null && !javascriptToExecute.isEmpty()) {
             JavaScriptUtils.executeJavaScriptWithUserGestureAndWaitForResult(
-                    ThreadUtils.runOnUiThreadBlocking(() -> tab.getWebContents()),
-                    javascriptToExecute);
+                    webPage.webContentsElement.value(), javascriptToExecute);
         }
 
         PropertyModel askPermissionDialogModel = null;
@@ -283,14 +280,15 @@ public class RuntimePermissionTestUtils {
         }
 
         ThreadUtils.runOnUiThreadBlocking(() -> tab.removeObserver(permissionUpdateWaiter));
+        return webPage;
     }
 
     /**
      * Identical to {@link #runTest} but uses {@link PermissionTestRule#replyToDialogForgiving} to
      * bypass Espresso's default 90% visibility requirement for clicks.
      */
-    public static void runTestForgiving(
-            final ChromeActivity activity,
+    public static WebPageStation runTestForgiving(
+            final CtaPageStation page,
             final PermissionTestRule permissionTestRule,
             final TestAndroidPermissionDelegate testAndroidPermissionDelegate,
             final String testUrl,
@@ -301,8 +299,8 @@ public class RuntimePermissionTestUtils {
             final String javascriptToExecute,
             final @StringRes int missingPermissionPromptTextId)
             throws Exception {
-        runTestInternal(
-                activity,
+        return runTestInternal(
+                page,
                 permissionTestRule,
                 testAndroidPermissionDelegate,
                 testUrl,

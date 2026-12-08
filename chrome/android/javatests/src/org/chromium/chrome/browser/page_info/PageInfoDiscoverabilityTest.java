@@ -52,6 +52,7 @@ import org.chromium.chrome.browser.ui.theme.BrandedColorScheme;
 import org.chromium.chrome.test.ChromeJUnit4RunnerDelegate;
 import org.chromium.chrome.test.transit.AutoResetCtaTransitTestRule;
 import org.chromium.chrome.test.transit.ChromeTransitTestRules;
+import org.chromium.chrome.test.transit.page.WebPageStation;
 import org.chromium.components.content_settings.ContentSetting;
 import org.chromium.components.content_settings.ContentSettingsType;
 import org.chromium.components.location.LocationUtils;
@@ -226,10 +227,11 @@ public class PageInfoDiscoverabilityTest {
     StatusMediator mMediator;
     PermissionStatusHandler mPermissionStatusHandler;
     OneshotSupplierImpl<TemplateUrlService> mTemplateUrlServiceSupplier;
+    private WebPageStation mPage;
 
     @Before
     public void setUp() throws Exception {
-        mActivityTestRule.startOnBlankPage();
+        mPage = mActivityTestRule.startOnBlankPage();
         mContext = mActivityTestRule.getActivity();
         mPermissionDialogController = PermissionDialogController.getInstance();
 
@@ -307,17 +309,18 @@ public class PageInfoDiscoverabilityTest {
                 new RuntimePermissionTestUtils.TestAndroidPermissionDelegate(
                         requestablePermission,
                         RuntimePermissionTestUtils.RuntimePromptResponse.GRANT);
-        RuntimePermissionTestUtils.runTestForgiving(
-                mActivityTestRule.getActivity(),
-                mPermissionTestRule,
-                testAndroidPermissionDelegate,
-                GEOLOCATION_TEST,
-                /* expectPermissionAllowed= */ true,
-                /* promptDecision= */ PermissionTestRule.PromptDecision.ALLOW,
-                /* waitForMissingPermissionPrompt= */ false,
-                /* waitForUpdater= */ true,
-                "initiate_geolocation()",
-                /* missingPermissionPromptTextId= */ 0);
+        mPage =
+                RuntimePermissionTestUtils.runTestForgiving(
+                        mPage,
+                        mPermissionTestRule,
+                        testAndroidPermissionDelegate,
+                        GEOLOCATION_TEST,
+                        /* expectPermissionAllowed= */ true,
+                        /* promptDecision= */ PermissionTestRule.PromptDecision.ALLOW,
+                        /* waitForMissingPermissionPrompt= */ false,
+                        /* waitForUpdater= */ true,
+                        "initiate_geolocation()",
+                        /* missingPermissionPromptTextId= */ 0);
 
         Assert.assertEquals(
                 getGeolocationType(), mPermissionStatusHandler.getLastPermissionForTest());
@@ -343,17 +346,18 @@ public class PageInfoDiscoverabilityTest {
                 new RuntimePermissionTestUtils.TestAndroidPermissionDelegate(
                         requestablePermission,
                         RuntimePermissionTestUtils.RuntimePromptResponse.DENY);
-        RuntimePermissionTestUtils.runTestForgiving(
-                mActivityTestRule.getActivity(),
-                mPermissionTestRule,
-                testAndroidPermissionDelegate,
-                GEOLOCATION_TEST,
-                /* expectPermissionAllowed= */ false,
-                /* promptDecision= */ PermissionTestRule.PromptDecision.DENY,
-                /* waitForMissingPermissionPrompt= */ false,
-                /* waitForUpdater= */ true,
-                "initiate_geolocation()",
-                /* missingPermissionPromptTextId= */ 0);
+        mPage =
+                RuntimePermissionTestUtils.runTestForgiving(
+                        mPage,
+                        mPermissionTestRule,
+                        testAndroidPermissionDelegate,
+                        GEOLOCATION_TEST,
+                        /* expectPermissionAllowed= */ false,
+                        /* promptDecision= */ PermissionTestRule.PromptDecision.DENY,
+                        /* waitForMissingPermissionPrompt= */ false,
+                        /* waitForUpdater= */ true,
+                        "initiate_geolocation()",
+                        /* missingPermissionPromptTextId= */ 0);
 
         Assert.assertEquals(
                 getGeolocationType(), mPermissionStatusHandler.getLastPermissionForTest());
