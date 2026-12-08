@@ -2,6 +2,7 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
+#import "ios/chrome/browser/shared/model/prefs/browser_prefs.h"
 
 #import <utility>
 
@@ -139,6 +140,7 @@
 #import "ios/chrome/browser/reader_mode/model/constants.h"
 #import "ios/chrome/browser/safety_check/model/ios_chrome_safety_check_manager_constants.h"
 #import "ios/chrome/browser/shared/model/application_context/application_context.h"
+#import "ios/chrome/browser/shared/model/prefs/deprecated_preference.h"
 #import "ios/chrome/browser/shared/model/prefs/pref_names.h"
 #import "ios/chrome/browser/shared/model/profile/profile_attributes_storage_ios.h"
 #import "ios/chrome/browser/shared/public/features/features.h"
@@ -157,111 +159,193 @@
 
 namespace {
 
-// Deprecated 01/2026.
-inline constexpr char kMagicStackSafetyCheckNotificationsShown[] =
-    "ios.home_customization.magic_stack.safety_check.notifications_shown";
-inline constexpr char kBottomOmniboxByDefault[] =
-    "ios.bottom_omnibox_by_default";
+// Deprecated profile prefs. Year+ old items should be pruned periodically.
+constexpr auto kDeprecatedProfilePrefs = std::to_array<DeprecatedPreference>({
+    // Deprecated 04/2026.
+    {
+        .kind = PreferenceKind::kString,
+        .name = "google.services.last_gaia_id",
+    },
+    {
+        .kind = PreferenceKind::kString,
+        .name = "google.services.last_username",
+    },
+    {
+        .kind = PreferenceKind::kInteger,
+        .name = "plus_addresses.preallocation.version",
+    },
+    {
+        .kind = PreferenceKind::kList,
+        .name = "plus_addresses.preallocation.addresses",
+    },
+    {
+        .kind = PreferenceKind::kInteger,
+        .name = "plus_addresses.preallocation.next",
+    },
+    {
+        .kind = PreferenceKind::kTime,
+        .name = "plus_addresses.creation.first.time",
+    },
+    {
+        .kind = PreferenceKind::kTime,
+        .name = "plus_addresses.last.filling.time",
+    },
 
-// Deprecated 02/2026.
-inline constexpr char kIosParcelTrackingPolicyEnabled[] =
-    "ios.parcel_tracking.policy_enabled";
+    // Deprecated 07/2026.
+    {
+        .kind = PreferenceKind::kTime,
+        .name = "management.profile.last_log_time",
+    },
 
-// Deprecated 04/2026.
-constexpr char kDeprecatedGoogleServicesLastSyncingGaiaId[] =
-    "google.services.last_gaia_id";
-constexpr char kDeprecatedGoogleServicesLastSyncingUsername[] =
-    "google.services.last_username";
+    // Deprecated 08/2026.
+    {
+        .kind = PreferenceKind::kBoolean,
+        .name = "autofill.wallet_import_enabled",
+    },
+    {
+        .kind = PreferenceKind::kBoolean,
+        .name = "sync.autofill_wallet_import_enabled_migrated",
+    },
 
-// Deprecated 04/2026.
-inline constexpr char kPreallocatedAddressesVersion[] =
-    "plus_addresses.preallocation.version";
-inline constexpr char kPreallocatedAddresses[] =
-    "plus_addresses.preallocation.addresses";
-inline constexpr char kPreallocatedAddressesNext[] =
-    "plus_addresses.preallocation.next";
-inline constexpr char kFirstPlusAddressCreationTime[] =
-    "plus_addresses.creation.first.time";
-inline constexpr char kLastPlusAddressFillingTime[] =
-    "plus_addresses.last.filling.time";
+    // Deprecated 09/2026.
+    {
+        .kind = PreferenceKind::kDict,
+        .name = "invalidation.per_sender_registered_for_invalidation",
+    },
+    {
+        .kind = PreferenceKind::kDict,
+        .name = "invalidation.per_sender_active_registration_tokens",
+    },
+    {
+        .kind = PreferenceKind::kBoolean,
+        .name = "browser.migrated_to_quick_delete_pref_values",
+    },
+    {
+        .kind = PreferenceKind::kBoolean,
+        .name = "ios.home_customization.magic_stack.set_up_list.enabled",
+    },
+    {
+        .kind = PreferenceKind::kInteger,
+        .name = "ios.ntp.following_feed.sort_type",
+    },
+    {
+        .kind = PreferenceKind::kDict,
+        .name = "ios.signin.has_accepted_management_dialog",
+    },
+    {
+        .kind = PreferenceKind::kBoolean,
+        .name = "tracking_protection.fingerprinting_protection_enabled",
+    },
 
-// Deprecated 05/2026.
-inline constexpr char kNextSSORecallTime[] = "ios.next_sso_recall_time";
+    // Deprecated 10/2026.
+    {
+        .kind = PreferenceKind::kString,
+        .name = "sync.encryption_bootstrap_token",
+    },
+    {
+        .kind = PreferenceKind::kBoolean,
+        .name = "sync.encryption_bootstrap_token_per_account_migration_done",
+    },
+    {
+        .kind = PreferenceKind::kTime,
+        .name = "safebrowsing.aesb_sync_flow_start_timestamp",
+    },
+    {
+        .kind = PreferenceKind::kInteger,
+        .name = "safebrowsing.aesb_sync_flow_last_user_interaction_state",
+    },
+    {
+        .kind = PreferenceKind::kTime,
+        .name = "safebrowsing.aesb_sync_flow_observed_outcome_unset_timestamp",
+    },
+    {
+        .kind = PreferenceKind::kInteger,
+        .name = "custom_links.ai_mode_tile_index",
+        .rename_to = prefs::kIosMostVisitedAiModeTileIndex,
+    },
+    {
+        .kind = PreferenceKind::kInteger,
+        .name = "optimization_guide.history_search_setting_state",
+    },
 
-// Deprecated 07/2026.
-inline constexpr char kObsoleteMetricsReportingLevel[] =
-    "user_experience_metrics.reporting_level";
-inline constexpr char kObsoleteManagementPlatformLastLogTime[] =
-    "management.platform.last_log_time";
-inline constexpr char kObsoleteManagementProfileLastLogTime[] =
-    "management.profile.last_log_time";
+    // Deprecated 11/2026.
+    {
+        .kind = PreferenceKind::kBoolean,
+        .name = "safebrowsing.bundled_settings"
+                ".checked_migrate_user_to_enhanced_bundle",
+    },
+    {
+        .kind = PreferenceKind::kBoolean,
+        .name = "signin.prefs_themes_search_engines_account_storage_enabled",
+    },
+    {
+        .kind = PreferenceKind::kBoolean,
+        .name = "ios.image_fetcher_should_clear_cache",
+    },
+});
 
-// Deprecated 07/2026.
-constexpr char kMetricsReportingMigrationDone[] =
-    "user_experience_metrics.consent_migration_done";
-constexpr char kMetricsConsentRestructureFeatureState[] =
-    "user_experience_metrics.consent_restructure_feature_state";
+// Deprecated local state prefs. Year+ old items should be pruned periodically.
+constexpr auto kDeprecatedLocalStatePrefs =
+    std::to_array<DeprecatedPreference>({
+        // Deprecated 01/2026.
+        {
+            .kind = PreferenceKind::kList,
+            .name = "ios.home_customization.magic_stack"
+                    ".safety_check.notifications_shown",
+        },
+        {
+            .kind = PreferenceKind::kList,
+            .name = "ios.bottom_omnibox_by_default",
+        },
 
-// Deprecated 08/2026.
-inline constexpr char kWaitingForMultiProfileForcedMigrationTimestamp[] =
-    "ios.waiting_for_multi_profile_forced_migration_timestamp";
+        // Deprecated 02/2026.
+        {
+            .kind = PreferenceKind::kBoolean,
+            .name = "ios.parcel_tracking.policy_enabled",
+        },
 
-// Deprecated 09/2026.
-constexpr char kInvalidationPerSenderRegisteredForInvalidation[] =
-    "invalidation.per_sender_registered_for_invalidation";
-constexpr char kInvalidationPerSenderActiveRegistrationTokens[] =
-    "invalidation.per_sender_active_registration_tokens";
+        // Deprecated 05/2026.
+        {
+            .kind = PreferenceKind::kTime,
+            .name = "ios.next_sso_recall_time",
+        },
 
-// Deprecated 09/2026.
-inline constexpr char kMigratedToQuickDeletePrefValues[] =
-    "browser.migrated_to_quick_delete_pref_values";
-inline constexpr char kHomeCustomizationMagicStackSetUpListEnabled[] =
-    "ios.home_customization.magic_stack.set_up_list.enabled";
-inline constexpr char kNTPFollowingFeedSortType[] =
-    "ios.ntp.following_feed.sort_type";
-inline constexpr char kFingerprintingProtectionEnabled[] =
-    "tracking_protection.fingerprinting_protection_enabled";
+        // Deprecated 07/2026.
+        {
+            .kind = PreferenceKind::kInteger,
+            .name = "user_experience_metrics.reporting_level",
+        },
+        {
+            .kind = PreferenceKind::kBoolean,
+            .name = "user_experience_metrics.consent_migration_done",
+        },
+        {
+            .kind = PreferenceKind::kBoolean,
+            .name = "user_experience_metrics.consent_restructure_feature_state",
+        },
+        {
+            .kind = PreferenceKind::kTime,
+            .name = "management.platform.last_log_time",
+        },
 
-// Deprecated 09/2026.
-inline constexpr char kSigninHasAcceptedManagementDialog[] =
-    "ios.signin.has_accepted_management_dialog";
+        // Deprecated 08/2026.
+        {
+            .kind = PreferenceKind::kTime,
+            .name = "ios.waiting_for_multi_profile_forced_migration_timestamp",
+        },
 
-// Deprecated 10/2026.
-inline constexpr char kSyncEncryptionBootstrapToken[] =
-    "sync.encryption_bootstrap_token";
-inline constexpr char kSyncEncryptionBootstrapTokenPerAccountMigrationDone[] =
-    "sync.encryption_bootstrap_token_per_account_migration_done";
-inline constexpr char kCustomLinksAiModeTileIndex[] =
-    "custom_links.ai_mode_tile_index";
+        // Deprecated 10/2026.
+        {
+            .kind = PreferenceKind::kList,
+            .name = "ios.welcomeback.eligible_items",
+        },
 
-// Deprecated 10/2026.
-inline constexpr char kTailoredSecuritySyncFlowLastRunTime[] =
-    "safebrowsing.aesb_sync_flow_start_timestamp";
-inline constexpr char kTailoredSecuritySyncFlowLastUserInteractionState[] =
-    "safebrowsing.aesb_sync_flow_last_user_interaction_state";
-inline constexpr char kTailoredSecuritySyncFlowObservedOutcomeUnsetTimestamp[] =
-    "safebrowsing.aesb_sync_flow_observed_outcome_unset_timestamp";
-
-// Deprecated 10/2026.
-inline constexpr char kWelcomeBackEligibleItems[] =
-    "ios.welcomeback.eligible_items";
-
-// Deprecated 10/2026.
-inline constexpr char kHistorySearchSettingState[] =
-    "optimization_guide.history_search_setting_state";
-
-// Deprecated 11/2026.
-inline constexpr char kBundledSettingsCheckedMigrateUserToEnhancedBundle[] =
-    "safebrowsing.bundled_settings.checked_migrate_user_to_enhanced_bundle";
-
-// Deprecated 11/2026.
-inline constexpr char kPumaRcClientId[] = "private_metrics.puma.client_id.rc";
-
-// Deprecated 11/2026.
-inline constexpr char kPrefsThemesSearchEnginesAccountStorageEnabled[] =
-    "signin.prefs_themes_search_engines_account_storage_enabled";
-inline constexpr char kIosImageFetcherShouldClearCache[] =
-    "ios.image_fetcher_should_clear_cache";
+        // Deprecated 11/2026.
+        {
+            .kind = PreferenceKind::kUint64,
+            .name = "private_metrics.puma.client_id.rc",
+        },
+    });
 
 }  // namespace
 
@@ -345,7 +429,6 @@ void RegisterLocalStatePrefs(PrefRegistrySimple* registry) {
                                 static_cast<int>(BrowserSigninMode::kEnabled));
   registry->RegisterBooleanPref(prefs::kSigninAllowedOnDevice, true);
   registry->RegisterBooleanPref(prefs::kAppStoreRatingPolicyEnabled, true);
-  registry->RegisterBooleanPref(kIosParcelTrackingPolicyEnabled, false);
 
   registry->RegisterBooleanPref(prefs::kLensCameraAssistedSearchPolicyAllowed,
                                 true);
@@ -455,8 +538,6 @@ void RegisterLocalStatePrefs(PrefRegistrySimple* registry) {
   // Pref used to force multi-profile migration.
   registry->RegisterBooleanPref(prefs::kMultiProfileForcedMigrationDone, false);
 
-  // Deprecated 05/2026.
-  registry->RegisterTimePref(kNextSSORecallTime, base::Time());
   registry->RegisterTimePref(
       prefs::kSigninStartupPromoLastShownTimeWithRandomOffset, base::Time());
 
@@ -486,26 +567,8 @@ void RegisterLocalStatePrefs(PrefRegistrySimple* registry) {
 
   registry->RegisterListPref(prefs::kFirstRunDeferredScreens);
 
-  // Deprecated 01/2026.
-  registry->RegisterListPref(kMagicStackSafetyCheckNotificationsShown);
-  registry->RegisterListPref(kBottomOmniboxByDefault);
-
-  // Deprecated 07/2026.
-  registry->RegisterIntegerPref(kObsoleteMetricsReportingLevel, 0);
-  registry->RegisterBooleanPref(kMetricsReportingMigrationDone, false);
-  registry->RegisterBooleanPref(kMetricsConsentRestructureFeatureState, false);
-  registry->RegisterTimePref(kObsoleteManagementPlatformLastLogTime,
-                             base::Time());
-
-  // Deprecated 08/2026.
-  registry->RegisterTimePref(kWaitingForMultiProfileForcedMigrationTimestamp,
-                             base::Time());
-
-  // Deprecated 10/2026.
-  registry->RegisterListPref(kWelcomeBackEligibleItems);
-
-  // Deprecated 11/2026.
-  registry->RegisterUint64Pref(kPumaRcClientId, 0u);
+  // Register deprecated prefs.
+  RegisterDeprecatedPreferences(registry, kDeprecatedLocalStatePrefs);
 }
 
 void RegisterProfilePrefs(user_prefs::PrefRegistrySyncable* registry) {
@@ -888,169 +951,23 @@ void RegisterProfilePrefs(user_prefs::PrefRegistrySyncable* registry) {
 
   signin::RegisterAccountSwitchingPromoProfilePrefs(registry);
 
-  // Deprecated 04/2026.
-  registry->RegisterStringPref(kDeprecatedGoogleServicesLastSyncingGaiaId,
-                               std::string());
-  registry->RegisterStringPref(kDeprecatedGoogleServicesLastSyncingUsername,
-                               std::string());
-
-  // Deprecated 04/2026.
-  registry->RegisterIntegerPref(kPreallocatedAddressesVersion, 1);
-  registry->RegisterListPref(kPreallocatedAddresses);
-  registry->RegisterIntegerPref(kPreallocatedAddressesNext, 0);
-  registry->RegisterTimePref(kFirstPlusAddressCreationTime, base::Time());
-  registry->RegisterTimePref(kLastPlusAddressFillingTime, base::Time());
-
-  // Deprecated 07/2026.
-  registry->RegisterTimePref(kObsoleteManagementProfileLastLogTime,
-                             base::Time());
-
-  // Deprecated 08/2026.
-  registry->RegisterBooleanPref("autofill.wallet_import_enabled", true);
-  registry->RegisterBooleanPref("sync.autofill_wallet_import_enabled_migrated",
-                                false);
-
-  // Deprecated 09/2026.
-  registry->RegisterDictionaryPref(
-      kInvalidationPerSenderRegisteredForInvalidation);
-  registry->RegisterDictionaryPref(
-      kInvalidationPerSenderActiveRegistrationTokens);
-
-  // Deprecated 09/2026.
-  registry->RegisterBooleanPref(kMigratedToQuickDeletePrefValues, false);
-
-  // Deprecated 09/2026
-  registry->RegisterBooleanPref(kHomeCustomizationMagicStackSetUpListEnabled,
-                                false);
-  registry->RegisterIntegerPref(kNTPFollowingFeedSortType, 0);
-  // Deprecated 09/2026.
-  registry->RegisterDictionaryPref(kSigninHasAcceptedManagementDialog);
-  registry->RegisterBooleanPref(kFingerprintingProtectionEnabled, false);
-
-  // Deprecated 10/2026.
-  registry->RegisterStringPref(kSyncEncryptionBootstrapToken, std::string());
-  registry->RegisterBooleanPref(
-      kSyncEncryptionBootstrapTokenPerAccountMigrationDone, false);
-
-  // Deprecated 10/2026.
-  registry->RegisterTimePref(kTailoredSecuritySyncFlowLastRunTime,
-                             base::Time());
-  registry->RegisterIntegerPref(
-      kTailoredSecuritySyncFlowLastUserInteractionState, 0);
-  registry->RegisterTimePref(
-      kTailoredSecuritySyncFlowObservedOutcomeUnsetTimestamp, base::Time());
-  // Deprecated 10/2026.
-  registry->RegisterIntegerPref(kCustomLinksAiModeTileIndex, 0);
-  registry->RegisterIntegerPref(kHistorySearchSettingState, 0);
-
-  // Deprecated 11/2026.
-  registry->RegisterBooleanPref(
-      kBundledSettingsCheckedMigrateUserToEnhancedBundle, false);
-
-  // Deprecated 11/2026.
-  registry->RegisterBooleanPref(kPrefsThemesSearchEnginesAccountStorageEnabled,
-                                false);
-  registry->RegisterBooleanPref(kIosImageFetcherShouldClearCache, false);
+  // Register deprecated prefs.
+  RegisterDeprecatedPreferences(registry, kDeprecatedProfilePrefs);
 }
 
-// This method should be periodically pruned of year+ old migrations.
 void MigrateObsoleteLocalStatePrefs(PrefService* prefs) {
-  // This function is not allowed to block.
-  base::ScopedDisallowBlocking disallow_blocking;
-
-  // Added 01/2026.
-  prefs->ClearPref(kMagicStackSafetyCheckNotificationsShown);
-  prefs->ClearPref(kBottomOmniboxByDefault);
-
-  // Added 02/2026.
-  prefs->ClearPref(kIosParcelTrackingPolicyEnabled);
-
-  // Added 05/2026.
-  prefs->ClearPref(kNextSSORecallTime);
-
-  // Added 07/2026.
-  prefs->ClearPref(kObsoleteMetricsReportingLevel);
-  prefs->ClearPref(kMetricsReportingMigrationDone);
-  prefs->ClearPref(kMetricsConsentRestructureFeatureState);
-
-  // Added 07/2026.
-  prefs->ClearPref(kObsoleteManagementPlatformLastLogTime);
-
-  // Added 08/2026.
-  prefs->ClearPref(kWaitingForMultiProfileForcedMigrationTimestamp);
-
-  // Added 10/2026.
-  prefs->ClearPref(kWelcomeBackEligibleItems);
-
-  // Added 11/2026.
-  prefs->ClearPref(kPumaRcClientId);
+  MigrateAndClearDeprecatedPreferences(prefs, kDeprecatedLocalStatePrefs);
 }
 
-// This method should be periodically pruned of year+ old migrations.
 void MigrateObsoleteProfilePrefs(PrefService* prefs) {
-  // This function is not allowed to block.
-  base::ScopedDisallowBlocking disallow_blocking;
+  MigrateAndClearDeprecatedPreferences(prefs, kDeprecatedProfilePrefs);
 
   // Check MigrateDeprecatedAutofillPrefs() to see if this is safe to remove.
   autofill::prefs::MigrateDeprecatedAutofillPrefs(prefs);
 
-  // Added 04/2026.
-  prefs->ClearPref(kDeprecatedGoogleServicesLastSyncingGaiaId);
-  prefs->ClearPref(kDeprecatedGoogleServicesLastSyncingUsername);
-
-  // Added 04/2026.
-  prefs->ClearPref(kPreallocatedAddressesVersion);
-  prefs->ClearPref(kPreallocatedAddresses);
-  prefs->ClearPref(kPreallocatedAddressesNext);
-  prefs->ClearPref(kFirstPlusAddressCreationTime);
-  prefs->ClearPref(kLastPlusAddressFillingTime);
-
   // Added 06/2026.
   syncer::ClearAccountKeyedPrefValue(
       prefs, autofill::prefs::kAutofillAiOptInStatus, {});
-
-  // Added 07/2026.
-  prefs->ClearPref(kObsoleteManagementProfileLastLogTime);
-
-  // Added 08/2026.
-  prefs->ClearPref("autofill.wallet_import_enabled");
-  prefs->ClearPref("sync.autofill_wallet_import_enabled_migrated");
-
-  // Added 09/2026.
-  prefs->ClearPref(kInvalidationPerSenderRegisteredForInvalidation);
-  prefs->ClearPref(kInvalidationPerSenderActiveRegistrationTokens);
-
-  // Added 09/2026.
-  prefs->ClearPref(kMigratedToQuickDeletePrefValues);
-  prefs->ClearPref(kHomeCustomizationMagicStackSetUpListEnabled);
-  prefs->ClearPref(kNTPFollowingFeedSortType);
-  // Added 09/2026.
-  prefs->ClearPref(kSigninHasAcceptedManagementDialog);
-  prefs->ClearPref(kFingerprintingProtectionEnabled);
-
-  // Added 10/2026.
-  prefs->ClearPref(kSyncEncryptionBootstrapToken);
-  prefs->ClearPref(kSyncEncryptionBootstrapTokenPerAccountMigrationDone);
-
-  // Added 10/2026.
-  prefs->ClearPref(kTailoredSecuritySyncFlowLastRunTime);
-  prefs->ClearPref(kTailoredSecuritySyncFlowLastUserInteractionState);
-  prefs->ClearPref(kTailoredSecuritySyncFlowObservedOutcomeUnsetTimestamp);
-  if (prefs->FindPreference(prefs::kIosMostVisitedAiModeTileIndex)
-          ->IsDefaultValue() &&
-      !prefs->FindPreference(kCustomLinksAiModeTileIndex)->IsDefaultValue()) {
-    prefs->SetInteger(prefs::kIosMostVisitedAiModeTileIndex,
-                      prefs->GetInteger(kCustomLinksAiModeTileIndex));
-  }
-  prefs->ClearPref(kCustomLinksAiModeTileIndex);
-  prefs->ClearPref(kHistorySearchSettingState);
-
-  // Added 11/2026.
-  prefs->ClearPref(kBundledSettingsCheckedMigrateUserToEnhancedBundle);
-
-  // Added 11/2026.
-  prefs->ClearPref(kPrefsThemesSearchEnginesAccountStorageEnabled);
-  prefs->ClearPref(kIosImageFetcherShouldClearCache);
 }
 
 void MigrateObsoleteUserDefault() {
@@ -1075,7 +992,7 @@ void MigrateObsoleteUserDefault() {
   [defaults removeObjectForKey:@"lastTimeUserInteractedWithFullscreenPromo"];
 
   // Added 06/2026.
-  NSUserDefaults* shared_defaults = app_group::GetGroupUserDefaults();
-  [shared_defaults removeObjectForKey:@"SuggestedItems"];
-  [shared_defaults removeObjectForKey:@"SuggestedItemsLastModificationDate"];
+  NSUserDefaults* app_group_defaults = app_group::GetGroupUserDefaults();
+  [app_group_defaults removeObjectForKey:@"SuggestedItems"];
+  [app_group_defaults removeObjectForKey:@"SuggestedItemsLastModificationDate"];
 }

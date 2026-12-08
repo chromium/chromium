@@ -29,6 +29,7 @@ source_set("browser_prefs") {
     "browser_prefs.mm",
   ]
   deps = [
+    ":deprecated_preference",
     ":pref_names",
     "//components/autofill/core/browser",
     "//components/breadcrumbs/core:status",
@@ -172,7 +173,10 @@ source_set("browser_prefs") {
 }
 
 source_set("deprecated_preference") {
-  visibility = [ ":unit_tests" ]
+  visibility = [
+    ":browser_prefs",
+    ":unit_tests",
+  ]
   sources = [
     "deprecated_preference.cc",
     "deprecated_preference.h",
