@@ -1081,6 +1081,13 @@ std::vector<std::string> AwBrowserContext::ConfigureIsolatedSites(
       invalid_sites.push_back(site_str);
       continue;
     }
+    // A trailing dot is equivalent to the same site without it for the
+    // purposes of site isolation (see SiteInfo::GetShardForUrlInfo()), so only
+    // the form without the trailing dot is accepted.
+    if (gurl.host().ends_with('.')) {
+      invalid_sites.push_back(site_str);
+      continue;
+    }
     schemeful_sites.push_back(std::move(site));
   }
   if (invalid_sites.empty()) {

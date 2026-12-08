@@ -3061,6 +3061,20 @@ TEST_F(SiteInstanceShardTest, ComputeShard) {
             GetShard(GURL("https://a.b.isolated2.com/")));
   EXPECT_EQ(SiteShard::kDefault, GetShard(GURL("https://notisolated.com/")));
 
+  // A trailing dot doesn't move a site out of its shard.
+  EXPECT_EQ(SiteShard::kEmbedderSites,
+            GetShard(GURL("https://isolated.com./")));
+  EXPECT_EQ(SiteShard::kEmbedderSites,
+            GetShard(GURL("http://foo.isolated.com.:8080/bar")));
+  EXPECT_EQ(SiteShard::kEmbedderSites,
+            GetShard(GURL("blob:https://isolated.com./1234")));
+  EXPECT_EQ(SiteShard::kEmbedderSites,
+            GetShard(UrlInfo(UrlInfoInit(GURL("data:text/html,foo"))
+                                 .WithOrigin(url::Origin::Create(
+                                                 GURL("https://isolated.com."))
+                                                 .DeriveNewOpaqueOrigin()))));
+  EXPECT_EQ(SiteShard::kDefault, GetShard(GURL("https://unisolated.com./")));
+
   // Blob URLs use the shard of the origin that created them.
   EXPECT_EQ(SiteShard::kEmbedderSites,
             GetShard(GURL("blob:https://isolated.com/1234")));
