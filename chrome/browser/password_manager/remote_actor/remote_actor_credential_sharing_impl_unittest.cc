@@ -137,7 +137,8 @@ class RemoteActorCredentialSharingImplTest
         {features::kRemoteActorCredentialSharing,
          features::kRemoteActorCredentialSharingAlreadyConsented,
          features::kRemoteActorCredentialSharingRequireUserActivation,
-         features::kRemoteActorCredentialSharingSaveNewCredential},
+         features::kRemoteActorCredentialSharingSaveNewCredential,
+         features::kRemoteActorCredentialSharingUploadNewCredential},
         /*disabled_features=*/
         {features::kRemoteActorCredentialSharingSearch});
   }

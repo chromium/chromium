@@ -948,6 +948,8 @@ TEST_F(RemoteActorCredentialSharingControllerTest,
 #if BUILDFLAG(IS_IOS)
 TEST_F(RemoteActorCredentialSharingControllerTest,
        AutoShareWithConsent_SingleCredential_SucceedsWithoutReauth) {
+  base::test::ScopedFeatureList scoped_feature_list(
+      features::kRemoteActorCredentialSharingAlreadyConsented);
   using ShareParams = RemoteActorCredentialSharingService::ShareParameters;
   base::HistogramTester histograms;
   AddAccountLogin("https://example.com", u"user", u"pass");
@@ -988,6 +990,8 @@ TEST_F(RemoteActorCredentialSharingControllerTest,
 #else
 TEST_F(RemoteActorCredentialSharingControllerTest,
        AutoShareWithConsent_SingleCredential_RequiresReauthWhenEnabled) {
+  base::test::ScopedFeatureList scoped_feature_list(
+      features::kRemoteActorCredentialSharingAlreadyConsented);
   using ShareParams = RemoteActorCredentialSharingService::ShareParameters;
   base::HistogramTester histograms;
   AddAccountLogin("https://example.com", u"user", u"pass");
@@ -1034,6 +1038,8 @@ TEST_F(RemoteActorCredentialSharingControllerTest,
 
 TEST_F(RemoteActorCredentialSharingControllerTest,
        AutoShareWithConsent_SingleCredential_ReauthFailed) {
+  base::test::ScopedFeatureList scoped_feature_list(
+      features::kRemoteActorCredentialSharingAlreadyConsented);
   base::HistogramTester histograms;
   AddAccountLogin("https://example.com", u"user", u"pass");
 
@@ -1067,6 +1073,8 @@ TEST_F(RemoteActorCredentialSharingControllerTest,
 
 TEST_F(RemoteActorCredentialSharingControllerTest,
        AutoShareWithConsent_SingleCredential_SharingFailed) {
+  base::test::ScopedFeatureList scoped_feature_list(
+      features::kRemoteActorCredentialSharingAlreadyConsented);
   base::HistogramTester histograms;
   AddAccountLogin();
 
@@ -1087,6 +1095,8 @@ TEST_F(RemoteActorCredentialSharingControllerTest,
 
 TEST_F(RemoteActorCredentialSharingControllerTest,
        AutoShareWithConsent_SingleCredential_SharingServiceUnavailable) {
+  base::test::ScopedFeatureList scoped_feature_list(
+      features::kRemoteActorCredentialSharingAlreadyConsented);
   base::HistogramTester histograms;
   AddAccountLogin();
 
@@ -1107,6 +1117,8 @@ TEST_F(RemoteActorCredentialSharingControllerTest,
 
 TEST_F(RemoteActorCredentialSharingControllerTest,
        AutoShareWithConsent_SingleCredential_DelegateDestroysController) {
+  base::test::ScopedFeatureList scoped_feature_list(
+      features::kRemoteActorCredentialSharingAlreadyConsented);
   AddAccountLogin();
 
   base::test::TestFuture<RemoteActorCredentialSharingResult> result;
@@ -1133,6 +1145,8 @@ TEST_F(RemoteActorCredentialSharingControllerTest,
 
 TEST_F(RemoteActorCredentialSharingControllerTest,
        AutoShareWithConsent_MultipleCredentials_FallsBackToSelectionAndReauth) {
+  base::test::ScopedFeatureList scoped_feature_list(
+      features::kRemoteActorCredentialSharingAlreadyConsented);
   base::HistogramTester histograms;
   AddAccountLogin("https://example.com", u"user1", u"pass1");
   AddAccountLogin("https://example.com", u"user2", u"pass2");
@@ -1169,6 +1183,8 @@ TEST_F(RemoteActorCredentialSharingControllerTest,
 
 TEST_F(RemoteActorCredentialSharingControllerTest,
        AutoShareWithConsent_NoCredentials_ReportsNoPasswordsFound) {
+  base::test::ScopedFeatureList scoped_feature_list(
+      features::kRemoteActorCredentialSharingAlreadyConsented);
   base::HistogramTester histograms;
   EXPECT_CALL(sharing_service_, SharePassword).Times(0);
 
@@ -1230,6 +1246,8 @@ TEST_F(RemoteActorCredentialSharingControllerTest,
 
 TEST_F(RemoteActorCredentialSharingControllerTest,
        AutoShareWithConsent_PSLMatch_ShowsSelectionAndReauthenticates) {
+  base::test::ScopedFeatureList scoped_feature_list(
+      features::kRemoteActorCredentialSharingAlreadyConsented);
   base::HistogramTester histograms;
   AddAccountLogin("https://admin.example.com", u"psl_user", u"psl_pass");
   mock_match_helper_.ExpectCallToGetAffiliatedAndGrouped(
@@ -1277,6 +1295,8 @@ TEST_F(RemoteActorCredentialSharingControllerTest,
 
 TEST_F(RemoteActorCredentialSharingControllerTest,
        AutoShareWithConsent_AffiliatedMatch_AutoShares) {
+  base::test::ScopedFeatureList scoped_feature_list(
+      features::kRemoteActorCredentialSharingAlreadyConsented);
   base::HistogramTester histograms;
   AddAccountLogin("https://affiliated.com", u"affiliated_user", u"pass");
   mock_match_helper_.ExpectCallToGetAffiliatedAndGrouped(
