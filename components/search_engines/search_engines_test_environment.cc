@@ -151,7 +151,7 @@ SearchEnginesTestEnvironment::prepopulate_data_resolver() {
   if (!prepopulate_data_resolver_) {
     prepopulate_data_resolver_ =
         std::make_unique<TemplateURLPrepopulateData::Resolver>(
-            pref_service(), regional_capabilities_service());
+            regional_capabilities_service());
   }
   return *prepopulate_data_resolver_;
 }

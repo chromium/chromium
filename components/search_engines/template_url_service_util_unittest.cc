@@ -525,7 +525,6 @@ class TemplateURLServiceUtilLoadTest : public testing::Test {
 
       GetSearchProvidersUsingLoadedEngines(
           keyword_web_data.get(),
-          &search_engines_test_environment_.pref_service(),
           search_engines_test_environment_.prepopulate_data_resolver(),
           template_urls,
           /*default_search_provider=*/nullptr, search_terms_data,
@@ -770,8 +769,7 @@ TEST_F(TemplateURLServiceUtilLoadTest, PrepopulatedDecryptionRecovery) {
       WDKeywordsResult::Metadata updated_metadata;
       std::set<std::string> removed_guids;
       GetSearchProvidersUsingKeywordResult(
-          result, /*service=*/nullptr,
-          &search_engines_test_environment_.pref_service(), resolver, &urls,
+          result, /*service=*/nullptr, resolver, &urls,
           &default_search_provider, SearchTermsData(), updated_metadata,
           &removed_guids);
 
@@ -843,8 +841,7 @@ TEST_F(TemplateURLServiceUtilLoadTest, StarterPackDecryptionRecovery) {
       WDKeywordsResult::Metadata updated_metadata;
       std::set<std::string> removed_guids;
       GetSearchProvidersUsingKeywordResult(
-          result, /*service=*/nullptr,
-          &search_engines_test_environment_.pref_service(), resolver, &urls,
+          result, /*service=*/nullptr, resolver, &urls,
           &default_search_provider, SearchTermsData(), updated_metadata,
           &removed_guids);
 

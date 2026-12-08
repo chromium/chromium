@@ -1838,7 +1838,7 @@ void TemplateURLService::OnWebDataServiceRequestDone(
     initial_keywords_database_country_ =
         keyword_result.metadata.builtin_keyword_country;
     GetSearchProvidersUsingKeywordResult(
-        keyword_result, web_data_service_.get(), &prefs_.get(),
+        keyword_result, web_data_service_.get(),
         prepopulate_data_resolver_.get(), template_urls.get(),
         (default_search_provider_source_ == DefaultSearchManager::FROM_USER)
             ? pre_loading_providers_->default_search_provider()

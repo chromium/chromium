@@ -23,7 +23,6 @@
 #include "third_party/omnibox_proto/model_mode.pb.h"
 
 class KeywordWebDataService;
-class PrefService;
 class TemplateURL;
 
 namespace lens {
@@ -191,7 +190,6 @@ void ApplyActionsFromCurrentData(
 void GetSearchProvidersUsingKeywordResult(
     const WDKeywordsResult& result,
     KeywordWebDataService* service,
-    PrefService* prefs,
     const TemplateURLPrepopulateData::Resolver& template_url_data_resolver,
     TemplateURLService::OwnedTemplateURLVector* template_urls,
     TemplateURL* default_search_provider,
@@ -211,7 +209,6 @@ void GetSearchProvidersUsingKeywordResult(
 // reconciliation independently of the regional set.
 void GetSearchProvidersUsingLoadedEngines(
     KeywordWebDataService* service,
-    PrefService* prefs,
     const TemplateURLPrepopulateData::Resolver& template_url_data_resolver,
     TemplateURLService::OwnedTemplateURLVector* template_urls,
     TemplateURL* default_search_provider,

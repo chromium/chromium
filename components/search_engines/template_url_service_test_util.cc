@@ -96,7 +96,7 @@ void TemplateURLServiceUnitTestBase::SetUp() {
 
   prepopulate_data_resolver_ =
       std::make_unique<TemplateURLPrepopulateData::Resolver>(
-          pref_service_, *regional_capabilities_service_.get());
+          *regional_capabilities_service_.get());
 
   management_service_ = std::make_unique<policy::ManagementService>(
       std::vector<std::unique_ptr<policy::ManagementStatusProvider>>{});

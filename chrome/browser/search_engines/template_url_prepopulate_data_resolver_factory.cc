@@ -49,7 +49,6 @@ ResolverFactory::BuildServiceInstanceForBrowserContext(
   Profile* profile = Profile::FromBrowserContext(context);
   CHECK(profile);
   return std::make_unique<Resolver>(
-      CHECK_DEREF(profile->GetPrefs()),
       CHECK_DEREF(regional_capabilities::RegionalCapabilitiesServiceFactory::
                       GetForProfile(profile)));
 }

@@ -34,13 +34,11 @@
 #include "components/lens/lens_overlay_invocation_source.h"
 #include "components/lens/lens_overlay_mime_type.h"
 #include "components/lens/lens_url_utils.h"
-#include "components/prefs/pref_service.h"
 #include "components/regional_capabilities/regional_capabilities_switches.h"
 #include "components/regional_capabilities/regional_capabilities_utils.h"
 #include "components/search_engines/keyword_web_data_service.h"
 #include "components/search_engines/search_engine_choice/search_engine_choice_service.h"
 #include "components/search_engines/search_engine_choice/search_engine_choice_utils.h"
-#include "components/search_engines/search_engines_pref_names.h"
 #include "components/search_engines/search_engines_switches.h"
 #include "components/search_engines/template_url.h"
 #include "components/search_engines/template_url_data_util.h"
@@ -1075,7 +1073,6 @@ void ApplyActionsFromCurrentData(
 void GetSearchProvidersUsingKeywordResult(
     const WDKeywordsResult& keyword_result,
     KeywordWebDataService* service,
-    PrefService* prefs,
     const TemplateURLPrepopulateData::Resolver& template_url_data_resolver,
     TemplateURLService::OwnedTemplateURLVector* template_urls,
     TemplateURL* default_search_provider,
@@ -1103,7 +1100,7 @@ void GetSearchProvidersUsingKeywordResult(
 
   out_updated_keywords_metadata = keyword_result.metadata;
   GetSearchProvidersUsingLoadedEngines(
-      service, prefs, template_url_data_resolver, template_urls,
+      service, template_url_data_resolver, template_urls,
       default_search_provider, search_terms_data, out_updated_keywords_metadata,
       keyword_result.had_prepopulated_decryption_failure,
       keyword_result.had_starter_pack_decryption_failure,
@@ -1119,7 +1116,6 @@ void GetSearchProvidersUsingKeywordResult(
 
 void GetSearchProvidersUsingLoadedEngines(
     KeywordWebDataService* service,
-    PrefService* prefs,
     const TemplateURLPrepopulateData::Resolver& template_url_data_resolver,
     TemplateURLService::OwnedTemplateURLVector* template_urls,
     TemplateURL* default_search_provider,

@@ -52,12 +52,11 @@ void RecordSearchProviderOverrideStatus(const PrefService& prefs);
 
 // Returns the current version of the prepopulate data, so callers can know when
 // they need to re-merge.
-int GetDataVersion(PrefService* prefs);
+int GetDataVersion();
 
 // Returns the prepopulated search engine with the given `prepopulated_id`
 // from `regional_prepopulated_engines`, or `nullptr` if it's not known there.
 std::unique_ptr<TemplateURLData> GetPrepopulatedEngine(
-    PrefService& prefs,
     const std::vector<raw_ptr<const PrepopulatedEngine>>&
         regional_prepopulated_engines,
     int prepopulated_id);
@@ -69,7 +68,6 @@ std::unique_ptr<TemplateURLData> GetPrepopulatedEngine(
 // engine relevant for the given country, for cases where the `prepopulated_id`
 // could be associated with multiple country-specific variants.
 std::unique_ptr<TemplateURLData> GetPrepopulatedEngineFromFullList(
-    PrefService& prefs,
     const std::vector<raw_ptr<const PrepopulatedEngine>>&
         regional_prepopulated_engines,
     const std::vector<raw_ptr<const PrepopulatedEngine>>& regional_variants,
@@ -82,7 +80,6 @@ std::unique_ptr<TemplateURLData> GetPrepopulatedEngineFromFullList(
 // engine relevant for the given country, for cases where the `keyword`
 // could be associated with multiple country-specific variants.
 std::unique_ptr<TemplateURLData> GetPrepopulatedEngineFromFullList(
-    PrefService& prefs,
     const std::vector<raw_ptr<const PrepopulatedEngine>>&
         regional_prepopulated_engines,
     const std::vector<raw_ptr<const PrepopulatedEngine>>& regional_variants,
@@ -151,7 +148,6 @@ std::vector<std::unique_ptr<TemplateURLData>> GetLocalPrepopulatedEngines(
 // May return `nullptr` if for some reason there are no prepopulated search
 // engines available.
 std::unique_ptr<TemplateURLData> GetPrepopulatedFallbackSearch(
-    PrefService& prefs,
     const std::vector<raw_ptr<const PrepopulatedEngine>>&
         regional_prepopulated_engines);
 

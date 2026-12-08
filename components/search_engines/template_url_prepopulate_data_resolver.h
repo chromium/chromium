@@ -18,7 +18,6 @@
 #include "components/search_engines/search_engine_type.h"
 
 struct TemplateURLData;
-class PrefService;
 
 namespace regional_capabilities {
 class RegionalCapabilitiesService;
@@ -46,15 +45,14 @@ struct BuiltinKeywordsMetadata {
       prepopulated_engines_migration_state;
 };
 
-// Resolves prepopulated engines using on various information from the browser
-// context, like country, state of some prefs, etc.
-// Use this service instead directly calling functions from
+// Resolves prepopulated engines using regional capabilities information from
+// the browser context, like country and program settings.
+// Use this service instead of directly calling functions from
 // `TemplateURLPrepopulateData`.
 class Resolver : public KeyedService {
  public:
-  Resolver(PrefService& prefs,
-           regional_capabilities::RegionalCapabilitiesService&
-               regional_capabilities);
+  explicit Resolver(regional_capabilities::RegionalCapabilitiesService&
+                        regional_capabilities);
 
   // Returns the prepopulated engines for the profile country.
   PrepopulatedEngineVector GetPrepopulatedEngines() const;
@@ -145,7 +143,6 @@ class Resolver : public KeyedService {
       const TemplateURLData& pre_migration_engine) const;
 
  private:
-  raw_ref<PrefService> profile_prefs_;
   raw_ref<regional_capabilities::RegionalCapabilitiesService>
       regional_capabilities_;
 };

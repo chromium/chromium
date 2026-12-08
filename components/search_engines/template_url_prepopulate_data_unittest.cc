@@ -804,24 +804,22 @@ TEST_F(TemplateURLPrepopulateDataTest, GetPrepopulatedEngineWithVariants) {
 
   // `GetPrepopulatedEngine()` operates ONLY on the current regional set.
   // Neither variant is in `regional_engines`, so it returns `nullptr`.
-  EXPECT_EQ(TemplateURLPrepopulateData::GetPrepopulatedEngine(
-                *pref_service(), regional_engines, kTestEngineId),
+  EXPECT_EQ(TemplateURLPrepopulateData::GetPrepopulatedEngine(regional_engines,
+                                                              kTestEngineId),
             nullptr);
 
   // Without variants, `GetPrepopulatedEngineFromFullList()` falls back to
   // `all_engines` and picks the first matching definition (`test_variant_a`).
   std::unique_ptr<TemplateURLData> resolved_without_variants =
       TemplateURLPrepopulateData::GetPrepopulatedEngineFromFullList(
-          *pref_service(), regional_engines, /*regional_variants=*/{},
-          kTestEngineId);
+          regional_engines, /*regional_variants=*/{}, kTestEngineId);
   ASSERT_TRUE(resolved_without_variants);
   EXPECT_EQ(resolved_without_variants->prepopulate_id, kTestEngineId);
   EXPECT_EQ(resolved_without_variants->url(), test_variant_a.search_url);
 
   std::unique_ptr<TemplateURLData> resolved_by_keyword_without_variants =
       TemplateURLPrepopulateData::GetPrepopulatedEngineFromFullList(
-          *pref_service(), regional_engines, /*regional_variants=*/{},
-          test_variant_a.keyword);
+          regional_engines, /*regional_variants=*/{}, test_variant_a.keyword);
   ASSERT_TRUE(resolved_by_keyword_without_variants);
   EXPECT_EQ(resolved_by_keyword_without_variants->prepopulate_id,
             kTestEngineId);
@@ -833,14 +831,14 @@ TEST_F(TemplateURLPrepopulateDataTest, GetPrepopulatedEngineWithVariants) {
   // the first definition from `all_engines`.
   std::unique_ptr<TemplateURLData> resolved_with_variants =
       TemplateURLPrepopulateData::GetPrepopulatedEngineFromFullList(
-          *pref_service(), regional_engines, variants, kTestEngineId);
+          regional_engines, variants, kTestEngineId);
   ASSERT_TRUE(resolved_with_variants);
   EXPECT_EQ(resolved_with_variants->prepopulate_id, kTestEngineId);
   EXPECT_EQ(resolved_with_variants->url(), test_variant_b.search_url);
 
   std::unique_ptr<TemplateURLData> resolved_by_keyword_with_variants =
       TemplateURLPrepopulateData::GetPrepopulatedEngineFromFullList(
-          *pref_service(), regional_engines, variants, test_variant_b.keyword);
+          regional_engines, variants, test_variant_b.keyword);
   ASSERT_TRUE(resolved_by_keyword_with_variants);
   EXPECT_EQ(resolved_by_keyword_with_variants->prepopulate_id, kTestEngineId);
   EXPECT_EQ(resolved_by_keyword_with_variants->url(),
@@ -852,15 +850,14 @@ TEST_F(TemplateURLPrepopulateDataTest, GetPrepopulatedEngineWithVariants) {
                                  &test_variant_a};
   std::unique_ptr<TemplateURLData> resolved_from_regional =
       TemplateURLPrepopulateData::GetPrepopulatedEngineFromFullList(
-          *pref_service(), regional_engines_with_a, variants, kTestEngineId);
+          regional_engines_with_a, variants, kTestEngineId);
   ASSERT_TRUE(resolved_from_regional);
   EXPECT_EQ(resolved_from_regional->prepopulate_id, kTestEngineId);
   EXPECT_EQ(resolved_from_regional->url(), test_variant_a.search_url);
 
   std::unique_ptr<TemplateURLData> resolved_by_keyword_from_regional =
       TemplateURLPrepopulateData::GetPrepopulatedEngineFromFullList(
-          *pref_service(), regional_engines_with_a, variants,
-          test_variant_a.keyword);
+          regional_engines_with_a, variants, test_variant_a.keyword);
   ASSERT_TRUE(resolved_by_keyword_from_regional);
   EXPECT_EQ(resolved_by_keyword_from_regional->prepopulate_id, kTestEngineId);
   EXPECT_EQ(resolved_by_keyword_from_regional->url(),
