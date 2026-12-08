@@ -124,6 +124,38 @@ public class SuggestionListViewBinderUnitTest {
     }
 
     @Test
+    public void containerAlwaysVisible_containerPersistsAcrossWindowFocusChanges() {
+        mListModel.set(SuggestionListProperties.CONTAINER_ALWAYS_VISIBLE, true);
+        mListModel.set(SuggestionListProperties.OMNIBOX_SESSION_ACTIVE, true);
+
+        // Empty list: the container stays visible regardless of focus, the dropdown stays hidden.
+        mListModel.set(SuggestionListProperties.ACTIVITY_WINDOW_FOCUSED, true);
+        assertVisibility(View.VISIBLE, View.GONE);
+        mListModel.set(SuggestionListProperties.ACTIVITY_WINDOW_FOCUSED, false);
+        assertVisibility(View.VISIBLE, View.GONE);
+
+        // Populated list: only the dropdown follows window focus.
+        populateSuggestionModels();
+        assertVisibility(View.VISIBLE, View.GONE);
+        mListModel.set(SuggestionListProperties.ACTIVITY_WINDOW_FOCUSED, true);
+        assertVisibility(View.VISIBLE, View.VISIBLE);
+        mListModel.set(SuggestionListProperties.ACTIVITY_WINDOW_FOCUSED, false);
+        assertVisibility(View.VISIBLE, View.GONE);
+    }
+
+    @Test
+    public void containerAlwaysVisible_hiddenWhenOmniboxSessionEnds() {
+        populateSuggestionModels();
+        mListModel.set(SuggestionListProperties.CONTAINER_ALWAYS_VISIBLE, true);
+        mListModel.set(SuggestionListProperties.ACTIVITY_WINDOW_FOCUSED, true);
+        mListModel.set(SuggestionListProperties.OMNIBOX_SESSION_ACTIVE, true);
+        assertVisibility(View.VISIBLE, View.VISIBLE);
+
+        mListModel.set(SuggestionListProperties.OMNIBOX_SESSION_ACTIVE, false);
+        assertVisibility(View.GONE, View.GONE);
+    }
+
+    @Test
     public void suggestionsDropdownVisible_onTopResumedPosition() {
         assertEquals(0, mSuggestionModels.size());
         assertEquals(View.GONE, mContainer.getVisibility());
@@ -285,5 +317,16 @@ public class SuggestionListViewBinderUnitTest {
         mListModel.set(SuggestionListProperties.APPLY_VERTICAL_PADDING, true);
         assertEquals(mResourceProvider.getDropdownTopPadding(), mDropdown.getPaddingTop());
         assertEquals(mResourceProvider.getDropdownBottomPadding(), mDropdown.getPaddingBottom());
+    }
+
+    private void populateSuggestionModels() {
+        List<ListItem> suggestionsList = new ArrayList<>();
+        suggestionsList.add(mDropdownItem);
+        mSuggestionModels.set(suggestionsList);
+    }
+
+    private void assertVisibility(int containerVisibility, int dropdownVisibility) {
+        assertEquals(containerVisibility, mContainer.getVisibility());
+        assertEquals(dropdownVisibility, mDropdown.getVisibility());
     }
 }

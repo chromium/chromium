@@ -3025,6 +3025,25 @@ public class AutocompleteMediatorUnitTest {
     }
 
     @Test
+    public void onTopResumedActivityChanged_outsideInputSession_onlyUpdatesFocusProperty() {
+        assertFalse(mMediator.isInInputSession());
+
+        mMediator.onTopResumedActivityChanged(/* isTopResumedActivity= */ false);
+        assertFalse(mListModel.get(SuggestionListProperties.ACTIVITY_WINDOW_FOCUSED));
+
+        mMediator.onTopResumedActivityChanged(/* isTopResumedActivity= */ true);
+        assertTrue(mListModel.get(SuggestionListProperties.ACTIVITY_WINDOW_FOCUSED));
+
+        // Flush posted tasks so a delayed autocomplete request would be caught below.
+        RobolectricUtil.runAllBackgroundAndUiIncludingDelayed();
+        verify(mAutocompleteController, never()).stop(anyInt());
+        verify(mAutocompleteController, never()).start(any(), any(), anyInt(), anyBoolean());
+        verify(mAutocompleteController, never()).startZeroSuggest(any(), any());
+        verify(mAutocompleteController, never()).addOnSuggestionsReceivedListener(any());
+        verify(mAutocompleteController, never()).removeOnSuggestionsReceivedListener(any());
+    }
+
+    @Test
     public void confirmDeleteMatch_positiveClickDeletesMatch() {
         var session = createEmptySession();
         mMediator.beginInput(session);
