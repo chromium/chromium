@@ -11,7 +11,6 @@
 #include <utility>
 
 #include "base/containers/span.h"
-#include "base/no_destructor.h"
 #include "build/build_config.h"
 #include "chrome/app/chrome_command_ids.h"
 #include "chrome/browser/app_mode/app_mode_utils.h"
@@ -28,6 +27,7 @@
 #include "extensions/browser/app_window/app_delegate.h"
 #include "extensions/browser/extension_util.h"
 #include "third_party/skia/include/core/SkRegion.h"
+#include "ui/base/accelerators/accelerator.h"
 #include "ui/base/hit_test.h"
 #include "ui/base/models/image_model.h"
 #include "ui/base/mojom/window_show_state.mojom.h"
@@ -73,34 +73,50 @@ constexpr auto kAppWindowKioskAppModeAcceleratorMap =
          {ui::VKEY_C, ui::EF_SHIFT_DOWN | ui::EF_CONTROL_DOWN,
           IDC_DEV_TOOLS_INSPECT}});
 
-std::map<ui::Accelerator, int> AcceleratorsFromMapping(
-    base::span<const AcceleratorMapping> mapping_span) {
-  std::map<ui::Accelerator, int> mappings;
-  for (const AcceleratorMapping& mapping : mapping_span) {
-    ui::Accelerator accelerator(mapping.keycode, mapping.modifiers);
-    mappings.insert(std::make_pair(accelerator, mapping.command_id));
+std::optional<int> FindCommandIdInMappings(
+    base::span<const AcceleratorMapping> mappings,
+    const ui::Accelerator& accelerator) {
+  if (accelerator.key_state() != ui::Accelerator::KeyState::PRESSED) {
+    return std::nullopt;
   }
-
-  return mappings;
+  const int modifiers =
+      ui::Accelerator::MaskOutKeyEventFlags(accelerator.modifiers());
+  for (const AcceleratorMapping& mapping : mappings) {
+    if (mapping.keycode == accelerator.key_code() &&
+        ui::Accelerator::MaskOutKeyEventFlags(mapping.modifiers) == modifiers) {
+      return mapping.command_id;
+    }
+  }
+  return std::nullopt;
 }
 
-const std::map<ui::Accelerator, int>& GetAcceleratorTable() {
-  if (!IsRunningInForcedAppMode()) {
-    static base::NoDestructor<std::map<ui::Accelerator, int>> accelerators(
-        AcceleratorsFromMapping(kAppWindowAcceleratorMap));
-    return *accelerators;
+std::optional<int> FindCommandIdForAccelerator(
+    const ui::Accelerator& accelerator) {
+  if (std::optional<int> command_id =
+          FindCommandIdInMappings(kAppWindowAcceleratorMap, accelerator)) {
+    return command_id;
   }
+  if (IsRunningInForcedAppMode()) {
+    return FindCommandIdInMappings(kAppWindowKioskAppModeAcceleratorMap,
+                                   accelerator);
+  }
+  return std::nullopt;
+}
 
-  static base::NoDestructor<std::map<ui::Accelerator, int>>
-      app_mode_accelerators([]() {
-        std::map<ui::Accelerator, int> mapping =
-            AcceleratorsFromMapping(kAppWindowAcceleratorMap);
-        std::map<ui::Accelerator, int> kiosk_mapping =
-            AcceleratorsFromMapping(kAppWindowKioskAppModeAcceleratorMap);
-        mapping.insert(std::begin(kiosk_mapping), std::end(kiosk_mapping));
-        return mapping;
-      }());
-  return *app_mode_accelerators;
+void RegisterAccelerators(views::FocusManager* focus_manager,
+                          ui::AcceleratorTarget* target,
+                          base::span<const AcceleratorMapping> mappings,
+                          bool is_kiosk_app_mode) {
+  for (const AcceleratorMapping& mapping : mappings) {
+    if (is_kiosk_app_mode &&
+        !IsCommandAllowedInAppMode(mapping.command_id, /*is_popup=*/false)) {
+      continue;
+    }
+
+    focus_manager->RegisterAccelerator(
+        ui::Accelerator(mapping.keycode, mapping.modifiers),
+        ui::AcceleratorManager::kNormalPriority, target);
+  }
 }
 
 }  // namespace
@@ -180,21 +196,9 @@ void ChromeNativeAppWindowViews::InitializeDefaultWindow(
   }
 #endif
 
-  // Register accelarators supported by app windows.
+  // Register accelerators supported by app windows.
   views::FocusManager* focus_manager = GetFocusManager();
-  const std::map<ui::Accelerator, int>& accelerator_table =
-      GetAcceleratorTable();
   const bool is_kiosk_app_mode = IsRunningInForcedAppMode();
-
-  // Ensures that kiosk mode accelerators are enabled when in kiosk mode (to be
-  // future proof). This is needed because GetAcceleratorTable() uses a static
-  // to store data and only checks kiosk mode once. If a platform app is
-  // launched before kiosk mode starts, the kiosk accelerators will not be
-  // registered. This CHECK catches the case.
-  CHECK(!is_kiosk_app_mode ||
-        accelerator_table.size() ==
-            std::size(kAppWindowAcceleratorMap) +
-                std::size(kAppWindowKioskAppModeAcceleratorMap));
 
   // Ensure there is a ZoomController in kiosk mode, otherwise the processing
   // of the accelerators will cause a crash. Note CHECK here because DCHECK
@@ -202,14 +206,12 @@ void ChromeNativeAppWindowViews::InitializeDefaultWindow(
   CHECK(!is_kiosk_app_mode ||
         zoom::ZoomController::FromWebContents(web_view()->GetWebContents()));
 
-  for (const auto& iter : accelerator_table) {
-    if (is_kiosk_app_mode &&
-        !IsCommandAllowedInAppMode(iter.second, /* is_popup */ false)) {
-      continue;
-    }
-
-    focus_manager->RegisterAccelerator(
-        iter.first, ui::AcceleratorManager::kNormalPriority, this);
+  RegisterAccelerators(focus_manager, this, kAppWindowAcceleratorMap,
+                       is_kiosk_app_mode);
+  if (is_kiosk_app_mode) {
+    RegisterAccelerators(focus_manager, this,
+                         kAppWindowKioskAppModeAcceleratorMap,
+                         is_kiosk_app_mode);
   }
 }
 
@@ -320,12 +322,9 @@ void ChromeNativeAppWindowViews::GetWidgetHitTestMask(SkPath* mask) const {
 
 bool ChromeNativeAppWindowViews::AcceleratorPressed(
     const ui::Accelerator& accelerator) {
-  const std::map<ui::Accelerator, int>& accelerator_table =
-      GetAcceleratorTable();
-  auto iter = accelerator_table.find(accelerator);
-  CHECK(iter != accelerator_table.end());
-  int command_id = iter->second;
-  switch (command_id) {
+  std::optional<int> command_id = FindCommandIdForAccelerator(accelerator);
+  CHECK(command_id.has_value());
+  switch (*command_id) {
     case IDC_CLOSE_WINDOW:
       Close();
       return true;
