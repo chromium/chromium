@@ -1,0 +1,5 @@
+Tests that a negative quota override is rejected.
+
+Error: quotaSize must be non-negative
+overrideActive: false
+

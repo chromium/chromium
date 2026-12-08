@@ -1,0 +1,3 @@
+Tests that an empty list of display features is rejected.
+Error: At least one display feature is required
+

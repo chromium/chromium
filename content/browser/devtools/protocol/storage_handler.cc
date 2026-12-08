@@ -710,6 +710,12 @@ void StorageHandler::OverrideQuotaForOrigin(
     return;
   }
 
+  if (quota_size.value_or(0) < 0) {
+    callback->sendFailure(
+        Response::InvalidParams("quotaSize must be non-negative"));
+    return;
+  }
+
   auto origin = GetOriginIfAccessible(origin_string);
   if (!origin.has_value()) {
     callback->sendFailure(std::move(origin.error()));

@@ -1292,6 +1292,9 @@ Response EmulationHandler::SetDisplayFeaturesOverride(
   if (features->size() > 1) {
     return Response::InvalidParams("Only one display feature is supported");
   }
+  if (features->empty()) {
+    return Response::InvalidParams("At least one display feature is required");
+  }
   protocol::Emulation::DisplayFeature& emu_display_feature =
       CHECK_DEREF(features->front().get());
   std::optional<content::DisplayFeature::Orientation> disp_orientation =
