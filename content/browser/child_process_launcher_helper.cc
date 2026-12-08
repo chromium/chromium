@@ -414,11 +414,13 @@ void ChildProcessLauncherHelper::PostLaunchOnLauncherThread(
     mojo_channel_->RemoteProcessLaunchAttempted();
 
   // The launch (synchronous or asynchronous) has finished, so the child holds
-  // its own handle to the security state. Elevated Windows processes instead
-  // duplicate the handle from this process after launch, so keep it for them.
+  // its own handle to the security state and histogram shared memory. Elevated
+  // Windows processes instead duplicate the handles from this process after
+  // launch, so keep them open in that case.
   if (!launch_elevated) {
     renderer_process_security_state_region_ =
         base::ReadOnlySharedMemoryRegion();
+    histogram_memory_region_.reset();
   }
 
   if (process.process.IsValid()) {

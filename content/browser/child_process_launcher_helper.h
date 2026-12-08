@@ -403,6 +403,9 @@ class ChildProcessLauncherHelper
 
   // Histogram shared memory region. Ownership of the memory region object is
   // shared with the process host which runs, and is destroyed, asynchronously.
+  // Released once the child has its own handle (except for elevated Windows
+  // launches, where the child duplicates the handle from this process after
+  // launch).
   scoped_refptr<base::RefCountedData<base::UnsafeSharedMemoryRegion>>
       histogram_memory_region_;
 

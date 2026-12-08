@@ -4,6 +4,8 @@
 
 #include "base/metrics/persistent_memory_allocator.h"
 
+#include <atomic>
+#include <limits>
 #include <memory>
 #include <optional>
 
@@ -111,6 +113,8 @@ class PersistentMemoryAllocatorTest : public testing::Test {
   static uint32_t GetAllocAlignment() {
     return PersistentMemoryAllocator::kAllocAlignment;
   }
+
+  HistogramBase* GetUsedHistogram() { return allocator_->used_histogram_; }
 
  protected:
   base::HeapArray<char> mem_segment_;
@@ -805,6 +809,153 @@ TEST_F(PersistentMemoryAllocatorTest, AtomicLoadHelpers) {
   EXPECT_EQ(
       0x0123456789ABCDEFull,
       PersistentMemoryAllocator::AtomicLoadPossiblyTearing64(const_values.u64));
+}
+
+TEST_F(PersistentMemoryAllocatorTest, GetAsArrayOverflow) {
+  Reference block = allocator_->Allocate(sizeof(uint32_t) * 4, 1);
+  ASSERT_NE(0U, block);
+
+  const PersistentMemoryAllocator* const_allocator = allocator_.get();
+
+  // Valid request succeeds.
+  EXPECT_NE(nullptr, allocator_->GetAsArray<uint32_t>(block, 1, 4));
+  EXPECT_NE(nullptr, const_allocator->GetAsArray<uint32_t>(block, 1, 4));
+
+  // Multiplication overflow in `count * sizeof(T)` must fail rather than wrap
+  // to zero or a small byte count that fits within the block.
+  constexpr size_t kOverflowToZeroUint32Count =
+      std::numeric_limits<size_t>::max() / sizeof(uint32_t) + 1;
+  EXPECT_EQ(nullptr, allocator_->GetAsArray<uint32_t>(
+                         block, 1, kOverflowToZeroUint32Count));
+  EXPECT_EQ(nullptr, const_allocator->GetAsArray<uint32_t>(
+                         block, 1, kOverflowToZeroUint32Count));
+
+  constexpr size_t kOverflowUint32Count =
+      std::numeric_limits<size_t>::max() / sizeof(uint32_t) + 2;
+  EXPECT_EQ(nullptr,
+            allocator_->GetAsArray<uint32_t>(block, 1, kOverflowUint32Count));
+  EXPECT_EQ(nullptr, const_allocator->GetAsArray<uint32_t>(
+                         block, 1, kOverflowUint32Count));
+
+  constexpr size_t kOverflowUint64Count =
+      std::numeric_limits<size_t>::max() / sizeof(uint64_t) + 2;
+  EXPECT_EQ(nullptr,
+            allocator_->GetAsArray<uint64_t>(block, 1, kOverflowUint64Count));
+  EXPECT_EQ(nullptr, const_allocator->GetAsArray<uint64_t>(
+                         block, 1, kOverflowUint64Count));
+
+  // Addition overflow in `size + sizeof(BlockHeader)` inside GetBlock must fail
+  // even when `count * sizeof(T)` itself does not overflow.
+  constexpr size_t kNearMaxBytes = std::numeric_limits<size_t>::max() - 8;
+  EXPECT_EQ(nullptr, allocator_->GetAsArray<char>(block, 1, kNearMaxBytes));
+  EXPECT_EQ(nullptr,
+            const_allocator->GetAsArray<char>(block, 1, kNearMaxBytes));
+  EXPECT_EQ(nullptr, allocator_->GetAsArray<char>(
+                         block, 1, std::numeric_limits<size_t>::max()));
+  EXPECT_EQ(nullptr, const_allocator->GetAsArray<char>(
+                         block, 1, std::numeric_limits<size_t>::max()));
+
+  constexpr size_t kMaxExactUint64Count =
+      std::numeric_limits<size_t>::max() / sizeof(uint64_t);
+  EXPECT_EQ(nullptr,
+            allocator_->GetAsArray<uint64_t>(block, 1, kMaxExactUint64Count));
+  EXPECT_EQ(nullptr, const_allocator->GetAsArray<uint64_t>(
+                         block, 1, kMaxExactUint64Count));
+
+  EXPECT_FALSE(allocator_->IsCorrupt());
+}
+
+TEST_F(PersistentMemoryAllocatorTest, GetMemoryInfoClampsCorruptFreeptr) {
+  Reference block = allocator_->Allocate(sizeof(TestObject1), 1);
+  ASSERT_NE(0U, block);
+
+  // `freeptr` sits at byte offset 40 in SharedMetadata.
+  auto* freeptr = reinterpret_cast<volatile std::atomic<uint32_t>*>(
+      mem_segment_.subspan(40, sizeof(uint32_t)).data());
+  const uint32_t original_freeptr = freeptr->load(std::memory_order_relaxed);
+  ASSERT_EQ(allocator_->used(), original_freeptr);
+
+  for (uint32_t test_freeptr :
+       {TEST_MEMORY_SIZE - 8, TEST_MEMORY_SIZE, TEST_MEMORY_SIZE + 8,
+        TEST_MEMORY_SIZE * 2, std::numeric_limits<uint32_t>::max()}) {
+    SCOPED_TRACE(StringPrintf("freeptr=%u", test_freeptr));
+    freeptr->store(test_freeptr, std::memory_order_relaxed);
+    PersistentMemoryAllocator::MemoryInfo meminfo;
+    allocator_->GetMemoryInfo(&meminfo);
+    EXPECT_EQ(TEST_MEMORY_SIZE, meminfo.total);
+    EXPECT_EQ(0U, meminfo.free);
+  }
+
+  // Verify UpdateTrackingHistograms() does not underflow when freeptr exceeds
+  // mem_size_ on either 32-bit or 64-bit builds. Use a dedicated histogram name
+  // so this test does not affect AllocateAndIterate under --gtest_shuffle.
+  allocator_->CreateTrackingHistograms("CorruptFreeptrTest");
+  ASSERT_TRUE(GetUsedHistogram());
+  const HistogramBase::Count32 count_before =
+      GetUsedHistogram()->SnapshotSamples()->GetCount(100);
+  for (uint32_t corrupt_freeptr :
+       {TEST_MEMORY_SIZE * 2, std::numeric_limits<uint32_t>::max()}) {
+    freeptr->store(corrupt_freeptr, std::memory_order_relaxed);
+    allocator_->UpdateTrackingHistograms();
+  }
+  std::unique_ptr<HistogramSamples> used_samples =
+      GetUsedHistogram()->SnapshotSamples();
+  ASSERT_TRUE(used_samples);
+  EXPECT_EQ(count_before + 2, used_samples->GetCount(100));
+
+  freeptr->store(original_freeptr, std::memory_order_relaxed);
+}
+
+TEST_F(PersistentMemoryAllocatorTest, CorruptMetadataOnAttachAndAllocate) {
+  // Corrupt SharedMetadata::size (byte offset 4) to 0 and verify attaching in
+  // read-write mode marks the allocator corrupt without clobbering `mem_size_`
+  // to 0 or dividing by zero in UpdateTrackingHistograms().
+  auto* meta_size = reinterpret_cast<volatile std::atomic<uint32_t>*>(
+      mem_segment_.subspan(4, sizeof(uint32_t)).data());
+  const uint32_t original_size = meta_size->load(std::memory_order_relaxed);
+  ASSERT_EQ(TEST_MEMORY_SIZE, original_size);
+  meta_size->store(0, std::memory_order_relaxed);
+  {
+    PersistentMemoryAllocator attached(
+        mem_segment_.data(), TEST_MEMORY_SIZE, TEST_MEMORY_PAGE, 0, "",
+        PersistentMemoryAllocator::kReadWriteExisting);
+    EXPECT_TRUE(attached.IsCorrupt());
+    EXPECT_EQ(TEST_MEMORY_SIZE, attached.size());
+    EXPECT_EQ(0U, attached.Allocate(sizeof(TestObject1), 1));
+    attached.CreateTrackingHistograms("CorruptAttachSizeTest");
+    attached.UpdateTrackingHistograms();
+  }
+  meta_size->store(original_size, std::memory_order_relaxed);
+
+  // Corrupt SharedMetadata::page_size (byte offset 8) to 0 and verify attaching
+  // marks the allocator corrupt without clobbering `mem_page_` to 0.
+  auto* meta_page_size = reinterpret_cast<volatile std::atomic<uint32_t>*>(
+      mem_segment_.subspan(8, sizeof(uint32_t)).data());
+  const uint32_t original_page_size =
+      meta_page_size->load(std::memory_order_relaxed);
+  ASSERT_EQ(TEST_MEMORY_PAGE, original_page_size);
+  meta_page_size->store(0, std::memory_order_relaxed);
+  {
+    PersistentMemoryAllocator attached(
+        mem_segment_.data(), TEST_MEMORY_SIZE, TEST_MEMORY_PAGE, 0, "",
+        PersistentMemoryAllocator::kReadWriteExisting);
+    EXPECT_TRUE(attached.IsCorrupt());
+    EXPECT_EQ(TEST_MEMORY_PAGE, attached.page_size());
+    EXPECT_EQ(0U, attached.Allocate(sizeof(TestObject1), 1));
+  }
+  meta_page_size->store(original_page_size, std::memory_order_relaxed);
+
+  // Corrupt SharedMetadata::freeptr (byte offset 40) near UINT32_MAX and verify
+  // Allocate() rejects it as corrupt without wrapping `freeptr + size` on
+  // 32-bit platforms.
+  auto* freeptr = reinterpret_cast<volatile std::atomic<uint32_t>*>(
+      mem_segment_.subspan(40, sizeof(uint32_t)).data());
+  const uint32_t original_freeptr = freeptr->load(std::memory_order_relaxed);
+  freeptr->store(std::numeric_limits<uint32_t>::max() - 16,
+                 std::memory_order_relaxed);
+  EXPECT_EQ(0U, allocator_->Allocate(24, 1));
+  EXPECT_TRUE(allocator_->IsCorrupt());
+  freeptr->store(original_freeptr, std::memory_order_relaxed);
 }
 
 //----- LocalPersistentMemoryAllocator -----------------------------------------

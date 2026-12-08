@@ -5863,6 +5863,8 @@ void RenderProcessHostImpl::ProcessDied(
 
   child_process_launcher_.reset();
   renderer_process_security_state_.reset();
+  metrics_memory_region_.reset();
+  metrics_allocator_.reset();
   is_dead_ = true;
   // Make sure no IPCs or mojo calls from the old process get dispatched after
   // it has died.

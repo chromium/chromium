@@ -23,6 +23,7 @@
 #include "base/memory/raw_ptr.h"
 #include "base/memory/raw_ptr_exclusion.h"
 #include "base/memory/shared_memory_mapping.h"
+#include "base/numerics/checked_math.h"
 #include "build/build_config.h"
 
 #if !defined(ARCH_CPU_64_BITS)
@@ -532,8 +533,12 @@ class BASE_EXPORT PersistentMemoryAllocator {
                 size_t count,
                 size_t* alloc_size = nullptr) {
     static_assert(std::is_fundamental_v<T>, "use GetAsObject<>()");
+    size_t byte_size;
+    if (!base::CheckMul(count, sizeof(T)).AssignIfValid(&byte_size)) {
+      return nullptr;
+    }
     return const_cast<T*>(reinterpret_cast<volatile T*>(
-        GetBlockData(ref, type_id, count * sizeof(T), alloc_size)));
+        GetBlockData(ref, type_id, byte_size, alloc_size)));
   }
   template <typename T>
   const T* GetAsArray(Reference ref,
@@ -541,8 +546,12 @@ class BASE_EXPORT PersistentMemoryAllocator {
                       size_t count,
                       size_t* alloc_size = nullptr) const {
     static_assert(std::is_fundamental_v<T>, "use GetAsObject<>()");
+    size_t byte_size;
+    if (!base::CheckMul(count, sizeof(T)).AssignIfValid(&byte_size)) {
+      return nullptr;
+    }
     return const_cast<const T*>(reinterpret_cast<const volatile T*>(
-        GetBlockData(ref, type_id, count * sizeof(T), alloc_size)));
+        GetBlockData(ref, type_id, byte_size, alloc_size)));
   }
 
   // Gets the corresponding reference for an object held in persistent memory.
