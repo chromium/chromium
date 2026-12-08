@@ -12,6 +12,7 @@
 #include "media/base/audio_buffer.h"
 #include "media/base/audio_decoder.h"
 #include "media/base/audio_decoder_config.h"
+#include "media/base/timestamp_constants.h"
 #include "media/base/video_decoder.h"
 #include "media/base/video_frame.h"
 
@@ -243,14 +244,14 @@ void DecoderStreamTraits<DemuxerStream::VIDEO>::OnDecoderInitialized(
 void DecoderStreamTraits<DemuxerStream::VIDEO>::OnStreamReset(
     DemuxerStream* stream) {
   DCHECK(stream);
-  last_keyframe_timestamp_ = base::TimeDelta();
+  last_keyframe_timestamp_ = kNoTimestamp;
   frame_metadata_.clear();
 }
 
 void DecoderStreamTraits<DemuxerStream::VIDEO>::OnDecode(
     const DecoderBuffer& buffer) {
   if (buffer.end_of_stream()) {
-    last_keyframe_timestamp_ = base::TimeDelta();
+    last_keyframe_timestamp_ = kNoTimestamp;
     return;
   }
 
@@ -265,7 +266,7 @@ void DecoderStreamTraits<DemuxerStream::VIDEO>::OnDecode(
     return;
 
   base::TimeDelta current_frame_timestamp = buffer.timestamp();
-  if (last_keyframe_timestamp_.is_zero()) {
+  if (last_keyframe_timestamp_ == kNoTimestamp) {
     last_keyframe_timestamp_ = current_frame_timestamp;
     return;
   }
@@ -273,6 +274,14 @@ void DecoderStreamTraits<DemuxerStream::VIDEO>::OnDecode(
   const base::TimeDelta frame_distance =
       current_frame_timestamp - last_keyframe_timestamp_;
   last_keyframe_timestamp_ = current_frame_timestamp;
+
+  // After a decoder fallback, `DecoderStream` decodes the buffers it sent to
+  // the previous decoder again. Going back to a keyframe that was already seen
+  // is not a keyframe distance.
+  if (frame_distance <= base::TimeDelta()) {
+    return;
+  }
+
   keyframe_distance_average_.AddSample(frame_distance);
 }
 

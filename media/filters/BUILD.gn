@@ -398,6 +398,7 @@ source_set("unit_tests") {
     "audio_timestamp_validator_unittest.cc",
     "chunk_demuxer_unittest.cc",
     "decoder_selector_unittest.cc",
+    "decoder_stream_traits_unittest.cc",
     "decrypting_audio_decoder_unittest.cc",
     "decrypting_demuxer_stream_unittest.cc",
     "decrypting_media_resource_unittest.cc",

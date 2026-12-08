@@ -19,6 +19,7 @@
 #include "media/base/media_log_properties.h"
 #include "media/base/pipeline_status.h"
 #include "media/base/sample_format.h"
+#include "media/base/timestamp_constants.h"
 #include "media/base/video_decoder.h"
 #include "media/filters/audio_timestamp_validator.h"
 
@@ -143,7 +144,7 @@ class MEDIA_EXPORT DecoderStreamTraits<DemuxerStream::VIDEO> {
   void OnOutputReady(OutputType* output);
 
  private:
-  base::TimeDelta last_keyframe_timestamp_;
+  base::TimeDelta last_keyframe_timestamp_ = kNoTimestamp;
   base::MovingAverage<base::TimeDelta, base::TimeDelta>
       keyframe_distance_average_;
 
