@@ -28,8 +28,6 @@ import java.util.Map;
 public class UserPrefs {
 
     private static @Nullable Map<BrowserContextHandle, PrefService> sPrefServicesForTesting;
-    // TODO(crbug.com/565218038): Remove once clank uses the per-profile version.
-    private static @Nullable PrefService sPrefServiceForTesting;
 
     /**
      * Returns the {@link PrefService} associated with the given {@link BrowserContextHandle}.
@@ -52,15 +50,6 @@ public class UserPrefs {
     }
 
     /**
-     * @deprecated Use {@link #setPrefServiceForTesting(BrowserContextHandle, PrefService)}.
-     */
-    @Deprecated
-    public static void setPrefServiceForTesting(PrefService prefService) {
-        sPrefServiceForTesting = prefService;
-        ResettersForTesting.register(() -> sPrefServiceForTesting = null);
-    }
-
-    /**
      * Makes {@link #get} return {@code prefService} for {@code browserContextHandle}. Other handles
      * are unaffected, so a test fails if the code under test uses a profile it didn't expect, such
      * as an off-the-record profile instead of its original profile.
@@ -75,13 +64,9 @@ public class UserPrefs {
     }
 
     private static @Nullable PrefService getForTesting(BrowserContextHandle browserContextHandle) {
-        if (sPrefServicesForTesting != null) {
-            PrefService prefService = sPrefServicesForTesting.get(browserContextHandle);
-            if (prefService != null) {
-                return prefService;
-            }
-        }
-        return sPrefServiceForTesting;
+        return sPrefServicesForTesting == null
+                ? null
+                : sPrefServicesForTesting.get(browserContextHandle);
     }
 
     @VisibleForTesting(otherwise = VisibleForTesting.PACKAGE_PRIVATE)
