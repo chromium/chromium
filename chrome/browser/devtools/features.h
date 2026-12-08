@@ -159,6 +159,8 @@ BASE_DECLARE_FEATURE(kDevToolsExtensionStorageInspectionCheck);
 
 BASE_DECLARE_FEATURE(kDevToolsAiAssistanceFirstPromptConsent);
 
+BASE_DECLARE_FEATURE(kDevToolsAiAssistanceWebMcp);
+
 #if BUILDFLAG(IS_ANDROID)
 BASE_DECLARE_FEATURE(kAndroidDevToolsInspect);
 #endif  // BUILDFLAG(IS_ANDROID)

@@ -281,6 +281,9 @@ BASE_FEATURE(kDevToolsExtensionStorageInspectionCheck,
 BASE_FEATURE(kDevToolsAiAssistanceFirstPromptConsent,
              base::FEATURE_DISABLED_BY_DEFAULT);
 
+// Whether WebMCP debugging support in DevTools AI Assistance is enabled.
+BASE_FEATURE(kDevToolsAiAssistanceWebMcp, base::FEATURE_DISABLED_BY_DEFAULT);
+
 #if BUILDFLAG(IS_ANDROID)
 // Enables chrome://inspect and its DevTools target discovery/debugging
 // backends on Android.

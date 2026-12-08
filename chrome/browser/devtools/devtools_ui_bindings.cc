@@ -2432,6 +2432,12 @@ base::DictValue DevToolsUIBindings::GetHostConfigDictionary(Profile* profile) {
           "enabled", base::FeatureList::IsEnabled(
                          ::features::kDevToolsAiAssistanceFirstPromptConsent)));
 
+  response_dict.Set(
+      "devToolsAiAssistanceWebMcp",
+      base::DictValue().Set("enabled",
+                            base::FeatureList::IsEnabled(
+                                ::features::kDevToolsAiAssistanceWebMcp)));
+
   return response_dict;
 }
 

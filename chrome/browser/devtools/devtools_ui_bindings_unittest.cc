@@ -1987,6 +1987,11 @@ TEST_F(DevToolsUIBindingsHostConfigTest, GetHostConfigWithFeatures) {
   EXPECT_FALSE(
       initial_first_prompt_consent->FindBool("enabled").value_or(true));
 
+  const base::DictValue* initial_web_mcp =
+      initial_config.FindDict("devToolsAiAssistanceWebMcp");
+  ASSERT_TRUE(initial_web_mcp);
+  EXPECT_FALSE(initial_web_mcp->FindBool("enabled").value_or(true));
+
   // Enable features.
   base::test::ScopedFeatureList scoped_feature_list;
   scoped_feature_list.InitWithFeatures(
@@ -1995,7 +2000,8 @@ TEST_F(DevToolsUIBindingsHostConfigTest, GetHostConfigWithFeatures) {
        ::features::kDevToolsInstrumentationBreakpoints,
        ::features::kDevToolsSourceMapScopesInSourcesPanel,
        ::features::kDevToolsAiNaturalLanguageInterface,
-       ::features::kDevToolsAiAssistanceFirstPromptConsent},
+       ::features::kDevToolsAiAssistanceFirstPromptConsent,
+       ::features::kDevToolsAiAssistanceWebMcp},
       {});
 
   // Verify state of features after enabling them.
@@ -2037,6 +2043,11 @@ TEST_F(DevToolsUIBindingsHostConfigTest, GetHostConfigWithFeatures) {
       result.FindDict("devToolsAiAssistanceFirstPromptConsent");
   ASSERT_TRUE(first_prompt_consent);
   EXPECT_TRUE(first_prompt_consent->FindBool("enabled").value_or(false));
+
+  const base::DictValue* web_mcp =
+      result.FindDict("devToolsAiAssistanceWebMcp");
+  ASSERT_TRUE(web_mcp);
+  EXPECT_TRUE(web_mcp->FindBool("enabled").value_or(false));
 }
 
 TEST_F(DevToolsUIBindingsHostConfigTest, GetHostConfigGdpProfiles) {
