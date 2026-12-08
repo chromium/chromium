@@ -189,7 +189,7 @@ std::optional<WebDXFeature> MapWebFeatureToWebDXFeature(WebFeature feature) {
        WebDXFeature::kClipboardSupports},
       {WebFeature::kV8AbortController_Constructor, WebDXFeature::kAborting},
       {WebFeature::kV8AbortSignal_Abort_Method, WebDXFeature::kAborting},
-      {WebFeature::kAbortSignalTimeout, WebDXFeature::kAborting},
+      {WebFeature::kAbortSignalTimeout, WebDXFeature::kAbortsignalTimeout},
       {WebFeature::kEditContext, WebDXFeature::kEditContext},
       {WebFeature::kInertAttribute, WebDXFeature::kInert},
       {WebFeature::kSegmenter, WebDXFeature::kIntlSegmenter},
