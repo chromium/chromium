@@ -11,6 +11,7 @@
 
 #include "base/memory/raw_ptr.h"
 #include "base/metrics/field_trial.h"
+#include "base/strings/strcat.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/metrics/user_action_tester.h"
@@ -146,6 +147,10 @@ using testing::ReturnRef;
 namespace contextual_tasks {
 
 namespace {
+
+// The AI Mode URL that the side panel shows in zero state. Thread URLs append
+// query parameters to it.
+constexpr char kAimZeroStateUrl[] = "https://www.google.com/search?udm=50";
 
 class MockContextualTasksUiService : public ContextualTasksUiService {
  public:
@@ -1047,8 +1052,7 @@ TEST_F(
 
   ContextualTask zero_state_task(base::Uuid::GenerateRandomV4());
   CreateCachedWebContentsWithUrlForTesting(
-      zero_state_task.GetTaskId(), /*is_open=*/true,
-      GURL("https://www.google.com/search?udm=50"));
+      zero_state_task.GetTaskId(), /*is_open=*/true, GURL(kAimZeroStateUrl));
   content::WebContents* zero_state_wc =
       GetWebContentsForTaskForTesting(zero_state_task.GetTaskId());
   mock_panel_host_->SetWebContents(zero_state_wc);
@@ -1485,7 +1489,7 @@ TEST_F(ContextualTasksSidePanelCoordinatorTest,
       .WillByDefault(Return(std::vector<SessionID>{tab_a_id}));
   ON_CALL(*mock_controller_, GetTabsAssociatedWithTask(new_task.GetTaskId()))
       .WillByDefault(Return(std::vector<SessionID>{tab_b_id}));
-  const GURL thread_url("https://www.google.com/search?udm=50&mtid=thread1");
+  const GURL thread_url(base::StrCat({kAimZeroStateUrl, "&mtid=thread1"}));
   ON_CALL(*mock_controller_,
           GetThreadUrlFromTaskId(old_task.GetTaskId(), _, _, _))
       .WillByDefault([thread_url](const base::Uuid&, const std::string&,
@@ -1926,8 +1930,7 @@ TEST_F(ContextualTasksSidePanelCoordinatorTest,
 
   ContextualTask zero_state_task(base::Uuid::GenerateRandomV4());
   CreateCachedWebContentsWithUrlForTesting(
-      zero_state_task.GetTaskId(), /*is_open=*/true,
-      GURL("https://www.google.com/search?udm=50"));
+      zero_state_task.GetTaskId(), /*is_open=*/true, GURL(kAimZeroStateUrl));
   content::WebContents* zero_state_wc =
       GetWebContentsForTaskForTesting(zero_state_task.GetTaskId());
   mock_panel_host_->SetWebContents(zero_state_wc);
@@ -1969,8 +1972,7 @@ TEST_F(
 
   ContextualTask zero_state_task(base::Uuid::GenerateRandomV4());
   CreateCachedWebContentsWithUrlForTesting(
-      zero_state_task.GetTaskId(), /*is_open=*/true,
-      GURL("https://www.google.com/search?udm=50"));
+      zero_state_task.GetTaskId(), /*is_open=*/true, GURL(kAimZeroStateUrl));
   content::WebContents* zero_state_wc =
       GetWebContentsForTaskForTesting(zero_state_task.GetTaskId());
   mock_panel_host_->SetWebContents(zero_state_wc);
@@ -2871,7 +2873,7 @@ TEST_F(ContextualTasksSidePanelCoordinatorTest,
   ON_CALL(*mock_controller_, GetContextualTaskForTab(_))
       .WillByDefault(Return(expected_task));
 
-  GURL initial_url("https://www.google.com/search?udm=50&q=test");
+  GURL initial_url(base::StrCat({kAimZeroStateUrl, "&q=test"}));
   ON_CALL(*mock_ui_service, GetInitialUrlForTask(expected_task.GetTaskId()))
       .WillByDefault(Return(initial_url));
 
@@ -2886,7 +2888,7 @@ TEST_F(ContextualTasksSidePanelCoordinatorTest,
       GetWebContentsForTaskForTesting(expected_task.GetTaskId());
   ASSERT_TRUE(cached_wc);
   GURL expected_url(
-      "https://www.google.com/search?udm=50&q=test&cs=0&gsc=2&hl=en");
+      base::StrCat({kAimZeroStateUrl, "&q=test&cs=0&gsc=2&hl=en"}));
   EXPECT_EQ(cached_wc->GetVisibleURL(), expected_url);
 }
 
@@ -2957,7 +2959,7 @@ TEST_F(ContextualTasksSidePanelCoordinatorTest,
       .WillRepeatedly(Return(new_task));
   EXPECT_CALL(*mock_controller_, CreateTask()).WillOnce(Return(new_task));
 
-  GURL default_ai_url("https://www.google.com/search?udm=50&aep=46");
+  GURL default_ai_url(base::StrCat({kAimZeroStateUrl, "&aep=46"}));
   ON_CALL(*mock_ui_service, GetInitialUrlForTask(new_task.GetTaskId()))
       .WillByDefault(Return(std::nullopt));
   ON_CALL(*mock_ui_service, GetDefaultAiPageUrlForTask(new_task.GetTaskId()))
@@ -2977,7 +2979,7 @@ TEST_F(ContextualTasksSidePanelCoordinatorTest,
       GetWebContentsForTaskForTesting(new_task.GetTaskId());
   ASSERT_TRUE(cached_wc);
   GURL expected_url(
-      "https://www.google.com/search?udm=50&aep=46&cs=0&gsc=2&hl=en");
+      base::StrCat({kAimZeroStateUrl, "&aep=46&cs=0&gsc=2&hl=en"}));
   EXPECT_EQ(cached_wc->GetVisibleURL(), expected_url);
 }
 
@@ -2993,8 +2995,7 @@ TEST_F(ContextualTasksSidePanelCoordinatorTest,
   ON_CALL(*mock_controller_, GetContextualTaskForTab(_))
       .WillByDefault(Return(task));
   ON_CALL(*mock_ui_service, GetInitialUrlForTask(task.GetTaskId()))
-      .WillByDefault(
-          Return(GURL("https://www.google.com/search?udm=50&q=test")));
+      .WillByDefault(Return(GURL(base::StrCat({kAimZeroStateUrl, "&q=test"}))));
 
   coordinator_->Show(
       /*transition_from_tab=*/false,
@@ -3310,9 +3311,8 @@ TEST_F(
 
   base::Uuid existing_task_id = base::Uuid::GenerateRandomV4();
   ContextualTask existing_task(existing_task_id);
-  CreateCachedWebContentsWithUrlForTesting(
-      existing_task_id, /*is_open=*/true,
-      GURL("https://www.google.com/search?udm=50"));
+  CreateCachedWebContentsWithUrlForTesting(existing_task_id, /*is_open=*/true,
+                                           GURL(kAimZeroStateUrl));
   mock_panel_host_->SetWebContents(
       GetWebContentsForTaskForTesting(existing_task_id));
   ON_CALL(*tab_list_, GetActiveTab()).WillByDefault(Return(active_tab));
@@ -3357,7 +3357,7 @@ TEST_F(ContextualTasksSidePanelCoordinatorTest,
   ContextualTask existing_task(existing_task_id);
   CreateCachedWebContentsWithUrlForTesting(
       existing_task_id, /*is_open=*/true,
-      GURL("https://www.google.com/search?udm=50&mtid=1&q=Active+Thread"));
+      GURL(base::StrCat({kAimZeroStateUrl, "&mtid=1&q=Active+Thread"})));
   mock_panel_host_->SetWebContents(
       GetWebContentsForTaskForTesting(existing_task_id));
   ON_CALL(*tab_list_, GetActiveTab()).WillByDefault(Return(active_tab));
@@ -3444,7 +3444,7 @@ TEST_F(ContextualTasksSidePanelCoordinatorTest,
   ContextualTask existing_task(existing_task_id);
   CreateCachedWebContentsWithUrlForTesting(
       existing_task_id, /*is_open=*/false,
-      GURL("https://www.google.com/search?udm=50&mtid=1&q=Existing+Thread"));
+      GURL(base::StrCat({kAimZeroStateUrl, "&mtid=1&q=Existing+Thread"})));
   EXPECT_CALL(*mock_controller_, GetContextualTaskForTab(_))
       .WillOnce(Return(previous_task))
       .WillOnce(Return(previous_task))
@@ -3516,7 +3516,7 @@ TEST_F(
   ContextualTask existing_task(existing_task_id);
   CreateCachedWebContentsWithUrlForTesting(
       existing_task_id, /*is_open=*/true,
-      GURL("https://www.google.com/search?udm=50&mtid=1&q=Existing+Thread"));
+      GURL(base::StrCat({kAimZeroStateUrl, "&mtid=1&q=Existing+Thread"})));
   ON_CALL(*mock_controller_, GetContextualTaskForTab(_))
       .WillByDefault(Return(existing_task));
 
@@ -3605,13 +3605,12 @@ TEST_F(ContextualTasksSidePanelCoordinatorTest,
 
   content::NavigationSimulator::NavigateAndCommitFromBrowser(
       active_wc, ContextualTasksUiService::AddRequiredSidePanelUrlChanges(
-                     GURL("https://www.google.com/search?udm=50&q=hello"
-                          "&mstk=turn1&mtid=thread1"),
+                     GURL(base::StrCat({kAimZeroStateUrl,
+                                        "&q=hello&mstk=turn1&mtid=thread1"})),
                      active_wc));
   content::NavigationSimulator::NavigateAndCommitFromBrowser(
-      zero_state_wc,
-      ContextualTasksUiService::AddRequiredSidePanelUrlChanges(
-          GURL("https://www.google.com/search?udm=50"), zero_state_wc));
+      zero_state_wc, ContextualTasksUiService::AddRequiredSidePanelUrlChanges(
+                         GURL(kAimZeroStateUrl), zero_state_wc));
   content::NavigationSimulator::NavigateAndCommitFromBrowser(
       background_wc,
       ContextualTasksUiService::AddRequiredSidePanelUrlChanges(
@@ -3837,8 +3836,8 @@ TEST_F(
     thread_ids.push_back(id);
     CreateCachedWebContentsWithUrlForTesting(
         id, /*is_open=*/false,
-        GURL("https://www.google.com/search?udm=50&mtid=" +
-             base::NumberToString(i) + "&q=Thread+" + base::NumberToString(i)));
+        GURL(base::StrCat({kAimZeroStateUrl, "&mtid=", base::NumberToString(i),
+                           "&q=Thread+", base::NumberToString(i)})));
     SetCacheItemLastActiveTimeForTesting(id, base_ticks + base::Seconds(i));
   }
 
@@ -3846,7 +3845,7 @@ TEST_F(
   base::Uuid active_id = base::Uuid::GenerateRandomV4();
   CreateCachedWebContentsWithUrlForTesting(
       active_id, /*is_open=*/true,
-      GURL("https://www.google.com/search?udm=50&mtid=99&q=Active+Thread"));
+      GURL(base::StrCat({kAimZeroStateUrl, "&mtid=99&q=Active+Thread"})));
   content::WebContents* active_wc = GetWebContentsForTaskForTesting(active_id);
   SetCacheItemLastActiveTimeForTesting(active_id,
                                        base_ticks - base::Seconds(10));
@@ -3887,7 +3886,7 @@ TEST_F(ContextualTasksSidePanelCoordinatorTest,
   base::Uuid thread_struct_id = base::Uuid::GenerateRandomV4();
   CreateCachedWebContentsWithUrlForTesting(
       thread_struct_id, /*is_open=*/false,
-      GURL("https://www.google.com/search?udm=50&mtid=1"));
+      GURL(base::StrCat({kAimZeroStateUrl, "&mtid=1"})));
   SetCacheItemLastActiveTimeForTesting(thread_struct_id,
                                        base_ticks + base::Seconds(3));
   SessionID tab_session_1 = SessionID::FromSerializedValue(101);
@@ -3905,7 +3904,7 @@ TEST_F(ContextualTasksSidePanelCoordinatorTest,
   base::Uuid task_title_id = base::Uuid::GenerateRandomV4();
   CreateCachedWebContentsWithUrlForTesting(
       task_title_id, /*is_open=*/false,
-      GURL("https://www.google.com/search?udm=50&mtid=2"));
+      GURL(base::StrCat({kAimZeroStateUrl, "&mtid=2"})));
   SetCacheItemLastActiveTimeForTesting(task_title_id,
                                        base_ticks + base::Seconds(2));
   SessionID tab_session_2 = SessionID::FromSerializedValue(102);
@@ -3921,8 +3920,7 @@ TEST_F(ContextualTasksSidePanelCoordinatorTest,
   // page title.
   base::Uuid zero_state_titled_id = base::Uuid::GenerateRandomV4();
   CreateCachedWebContentsWithUrlForTesting(
-      zero_state_titled_id, /*is_open=*/false,
-      GURL("https://www.google.com/search?udm=50"));
+      zero_state_titled_id, /*is_open=*/false, GURL(kAimZeroStateUrl));
   content::WebContentsTester::For(
       GetWebContentsForTaskForTesting(zero_state_titled_id))
       ->SetTitle(u"Google Search");
@@ -3935,7 +3933,7 @@ TEST_F(ContextualTasksSidePanelCoordinatorTest,
   base::Uuid untitled_id = base::Uuid::GenerateRandomV4();
   CreateCachedWebContentsWithUrlForTesting(
       untitled_id, /*is_open=*/false,
-      GURL("https://www.google.com/search?udm=50&mtid=4"));
+      GURL(base::StrCat({kAimZeroStateUrl, "&mtid=4"})));
   content::WebContentsTester::For(GetWebContentsForTaskForTesting(untitled_id))
       ->SetTitle(u"WebContents Page Title");
   SetCacheItemLastActiveTimeForTesting(untitled_id,
@@ -3949,7 +3947,7 @@ TEST_F(ContextualTasksSidePanelCoordinatorTest,
   base::Uuid whitespace_title_id = base::Uuid::GenerateRandomV4();
   CreateCachedWebContentsWithUrlForTesting(
       whitespace_title_id, /*is_open=*/false,
-      GURL("https://www.google.com/search?udm=50&mtid=5&q=+"));
+      GURL(base::StrCat({kAimZeroStateUrl, "&mtid=5&q=+"})));
   SetCacheItemLastActiveTimeForTesting(whitespace_title_id,
                                        base_ticks + base::Seconds(12));
   SessionID tab_session_5 = SessionID::FromSerializedValue(105);
@@ -4314,9 +4312,8 @@ TEST_F(ContextualTasksSidePanelCoordinatorTest, IsShowingResults) {
 
   // 1. Open panel in AIM zero state -> false.
   base::Uuid zero_state_id = base::Uuid::GenerateRandomV4();
-  CreateCachedWebContentsWithUrlForTesting(
-      zero_state_id, /*is_open=*/true,
-      GURL("https://www.google.com/search?udm=50"));
+  CreateCachedWebContentsWithUrlForTesting(zero_state_id, /*is_open=*/true,
+                                           GURL(kAimZeroStateUrl));
   content::WebContents* zero_state_wc =
       GetWebContentsForTaskForTesting(zero_state_id);
   mock_panel_host_->SetWebContents(zero_state_wc);
@@ -4365,8 +4362,7 @@ TEST_F(ContextualTasksSidePanelCoordinatorTest, IsShowingResults) {
   // 1b. While a navigation to AIM results is still in progress (before commit),
   // HasResults() and IsShowingResults() are already true.
   auto pending_aim_nav = content::NavigationSimulator::CreateBrowserInitiated(
-      GURL("https://www.google.com/search?udm=50&mtid=1&q=hello"),
-      zero_state_wc);
+      GURL(base::StrCat({kAimZeroStateUrl, "&mtid=1&q=hello"})), zero_state_wc);
   pending_aim_nav->Start();
   EXPECT_TRUE(coordinator_->IsShowingResults());
   EXPECT_TRUE(coordinator_->HasResults());
@@ -4377,7 +4373,7 @@ TEST_F(ContextualTasksSidePanelCoordinatorTest, IsShowingResults) {
   base::Uuid active_thread_id = base::Uuid::GenerateRandomV4();
   CreateCachedWebContentsWithUrlForTesting(
       active_thread_id, /*is_open=*/true,
-      GURL("https://www.google.com/search?udm=50&mtid=1&q=hello"));
+      GURL(base::StrCat({kAimZeroStateUrl, "&mtid=1&q=hello"})));
   ON_CALL(*mock_controller_, GetContextualTaskForTab(_))
       .WillByDefault(Return(ContextualTask(active_thread_id)));
   mock_panel_host_->SetWebContents(
@@ -4491,7 +4487,7 @@ TEST_F(ContextualTasksSidePanelCoordinatorTest,
       .WillByDefault(Return(ContextualTask(task_id)));
   CreateCachedWebContentsWithUrlForTesting(
       task_id, /*is_open=*/true,
-      GURL("https://www.google.com/search?udm=50&mtid=1&q=Thread"));
+      GURL(base::StrCat({kAimZeroStateUrl, "&mtid=1&q=Thread"})));
   content::WebContents* panel_wc = GetWebContentsForTaskForTesting(task_id);
   ASSERT_NE(panel_wc, nullptr);
   webui::SetBrowserWindowInterface(panel_wc, browser_window_.get());
@@ -4750,10 +4746,10 @@ TEST_F(ContextualTasksSidePanelCoordinatorTest,
   base::Uuid task_b = base::Uuid::GenerateRandomV4();
   CreateCachedWebContentsWithUrlForTesting(
       task_a, /*is_open=*/true,
-      GURL("https://www.google.com/search?udm=50&mtid=1&q=Thread+A"));
+      GURL(base::StrCat({kAimZeroStateUrl, "&mtid=1&q=Thread+A"})));
   CreateCachedWebContentsWithUrlForTesting(
       task_b, /*is_open=*/false,
-      GURL("https://www.google.com/search?udm=50&mtid=2&q=Thread+B"));
+      GURL(base::StrCat({kAimZeroStateUrl, "&mtid=2&q=Thread+B"})));
 
   NiceMock<contextual_search::MockContextualSearchContextController>
       mock_context_controller;
@@ -4854,7 +4850,7 @@ TEST_F(ContextualTasksSidePanelCoordinatorTest,
   tabs::TabInterface* tab2 = CreateMockTab();
   content::WebContentsTester::For(ai_tab->GetContents())
       ->NavigateAndCommit(
-          GURL("https://www.google.com/search?udm=50&mtid=9&q=Full+Tab+AI"));
+          GURL(base::StrCat({kAimZeroStateUrl, "&mtid=9&q=Full+Tab+AI"})));
   content::WebContentsTester::For(tab1->GetContents())
       ->NavigateAndCommit(GURL("https://example.com/1"));
   content::WebContentsTester::For(tab2->GetContents())
@@ -5000,7 +4996,7 @@ TEST_F(ContextualTasksSidePanelCoordinatorTest,
   tabs::TabInterface* ai_tab = CreateMockTab();
   tabs::TabInterface* tab1 = CreateMockTab();
   content::WebContentsTester::For(ai_tab->GetContents())
-      ->NavigateAndCommit(GURL("https://www.google.com/search?udm=50&aep=11"));
+      ->NavigateAndCommit(GURL(base::StrCat({kAimZeroStateUrl, "&aep=11"})));
   content::WebContentsTester::For(tab1->GetContents())
       ->NavigateAndCommit(GURL("https://example.com/1"));
   ON_CALL(*static_cast<tabs::MockTabInterface*>(tab1), GetTitle())
@@ -5263,7 +5259,7 @@ class ContextualTasksSidePanelCoordinatorWebSignOutTest
         ContextualTasksUiServiceFactory::GetForBrowserContext(profile_.get()));
   }
 
-  const GURL kThreadUrl = GURL("https://www.google.com/search?udm=50&q=hello");
+  const GURL kThreadUrl = GURL(base::StrCat({kAimZeroStateUrl, "&q=hello"}));
   const ContextualTask task_{base::Uuid::GenerateRandomV4()};
   base::test::ScopedFeatureList feature_list_{
       kContextualTasksSidePanelRearchitecture};
@@ -5283,8 +5279,7 @@ TEST_F(ContextualTasksSidePanelCoordinatorWebSignOutTest,
   ContextualTask new_task(base::Uuid::GenerateRandomV4());
   EXPECT_CALL(*mock_controller_, CreateTask()).WillOnce(Return(new_task));
   ON_CALL(*mock_ui_service(), GetDefaultAiPageUrlForTask(new_task.GetTaskId()))
-      .WillByDefault(
-          Return(GURL("https://www.google.com/search?udm=50&aep=46")));
+      .WillByDefault(Return(GURL(base::StrCat({kAimZeroStateUrl, "&aep=46"}))));
   coordinator_->OnAccountsInCookieUpdated(
       MakeAccountsInCookieJarInfo(/*signed_in=*/false),
       GoogleServiceAuthError::AuthErrorNone());
@@ -5295,7 +5290,7 @@ TEST_F(ContextualTasksSidePanelCoordinatorWebSignOutTest,
   EXPECT_EQ(
       panel_contents->GetController().GetPendingEntry()->GetURL(),
       ContextualTasksUiService::AddRequiredSidePanelUrlChanges(
-          GURL("https://www.google.com/search?udm=50&aep=46"), panel_contents));
+          GURL(base::StrCat({kAimZeroStateUrl, "&aep=46"})), panel_contents));
 }
 
 TEST_F(ContextualTasksSidePanelCoordinatorWebSignOutTest,
@@ -5415,7 +5410,7 @@ TEST_F(ContextualTasksSidePanelCoordinatorWebSignOutTest,
   ASSERT_TRUE(panel_contents);
   content::NavigationSimulator::NavigateAndCommitFromBrowser(
       panel_contents,
-      GURL("https://www.google.com/search?udm=50&mtid=thread1&q=hello"));
+      GURL(base::StrCat({kAimZeroStateUrl, "&mtid=thread1&q=hello"})));
 
   coordinator_->OnAccountsInCookieUpdated(
       MakeAccountsInCookieJarInfo(/*signed_in=*/true),
@@ -5425,8 +5420,7 @@ TEST_F(ContextualTasksSidePanelCoordinatorWebSignOutTest,
   existing_tasks_.insert(new_task.GetTaskId());
   EXPECT_CALL(*mock_controller_, CreateTask()).WillOnce(Return(new_task));
   ON_CALL(*mock_ui_service(), GetDefaultAiPageUrlForTask(new_task.GetTaskId()))
-      .WillByDefault(
-          Return(GURL("https://www.google.com/search?udm=50&aep=46")));
+      .WillByDefault(Return(GURL(base::StrCat({kAimZeroStateUrl, "&aep=46"}))));
   coordinator_->OnAccountsInCookieUpdated(
       MakeAccountsInCookieJarInfo(/*signed_in=*/false),
       GoogleServiceAuthError::AuthErrorNone());
@@ -5478,8 +5472,7 @@ TEST_F(ContextualTasksSidePanelCoordinatorWebSignOutTest,
   ContextualTask new_task(base::Uuid::GenerateRandomV4());
   EXPECT_CALL(*mock_controller_, CreateTask()).WillOnce(Return(new_task));
   ON_CALL(*mock_ui_service(), GetDefaultAiPageUrlForTask(new_task.GetTaskId()))
-      .WillByDefault(
-          Return(GURL("https://www.google.com/search?udm=50&aep=46")));
+      .WillByDefault(Return(GURL(base::StrCat({kAimZeroStateUrl, "&aep=46"}))));
 
   network::mojom::CookieDeletionFilterPtr filter =
       network::mojom::CookieDeletionFilter::New();
@@ -5954,7 +5947,7 @@ TEST_F(ContextualTasksSidePanelCoordinatorTest,
           });
   CreateCachedWebContentsWithUrlForTesting(
       task_id, /*is_open=*/true,
-      GURL("https://www.google.com/search?udm=50&mtid=1&q=Thread"));
+      GURL(base::StrCat({kAimZeroStateUrl, "&mtid=1&q=Thread"})));
   content::WebContents* panel_wc = GetWebContentsForTaskForTesting(task_id);
   ASSERT_NE(panel_wc, nullptr);
   webui::SetBrowserWindowInterface(panel_wc, browser_window_.get());
@@ -6047,7 +6040,7 @@ TEST_F(ContextualTasksSidePanelCoordinatorTest,
 
   CreateCachedWebContentsWithUrlForTesting(
       task_id, /*is_open=*/false,
-      GURL("https://www.google.com/search?udm=50&mtid=1&q=Thread"));
+      GURL(base::StrCat({kAimZeroStateUrl, "&mtid=1&q=Thread"})));
   content::WebContents* panel_wc = GetWebContentsForTaskForTesting(task_id);
   ASSERT_NE(panel_wc, nullptr);
 
@@ -6136,7 +6129,7 @@ TEST_F(ContextualTasksSidePanelCoordinatorTest,
 
   CreateCachedWebContentsWithUrlForTesting(
       task_id, /*is_open=*/false,
-      GURL("https://www.google.com/search?udm=50&mtid=1&q=Thread"));
+      GURL(base::StrCat({kAimZeroStateUrl, "&mtid=1&q=Thread"})));
   content::WebContents* panel_wc = GetWebContentsForTaskForTesting(task_id);
   ASSERT_NE(panel_wc, nullptr);
 
@@ -6629,7 +6622,7 @@ TEST_F(
       .WillByDefault(Return(std::vector<SessionID>{tab_a_id}));
   ON_CALL(*mock_controller_, GetTabsAssociatedWithTask(new_task.GetTaskId()))
       .WillByDefault(Return(std::vector<SessionID>{tab_b_id}));
-  const GURL thread_url("https://www.google.com/search?udm=50&mtid=thread1");
+  const GURL thread_url(base::StrCat({kAimZeroStateUrl, "&mtid=thread1"}));
   ON_CALL(*mock_controller_,
           GetThreadUrlFromTaskId(old_task.GetTaskId(), _, _, _))
       .WillByDefault([thread_url](const base::Uuid&, const std::string&,
