@@ -83,6 +83,11 @@ class ComposeboxQueryControllerBridge
       contextual_search::InputStateModel& model,
       const omnibox::AimEligibilityResponse& response);
   void RemoveAttachment(const std::string& token);
+  // Deletes `token` from `session_handle`, removing any orphaned entry from the
+  // uploaded context token list when no controller `FileInfo` exists.
+  static void RemoveAttachmentFromSession(
+      contextual_search::ContextualSearchSessionHandle& session_handle,
+      const base::UnguessableToken& token);
   bool IsFuseboxEligible();
   void SetActiveTool(omnibox::ToolKey tool_mode);
   void SetActiveModel(omnibox::ModelKey model_mode);

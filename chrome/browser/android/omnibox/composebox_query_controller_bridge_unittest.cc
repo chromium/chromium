@@ -8,16 +8,19 @@
 #include <vector>
 
 #include "base/memory/raw_ptr.h"
+#include "base/unguessable_token.h"
 #include "components/contextual_search/contextual_search_context_controller.h"
 #include "components/contextual_search/contextual_search_types.h"
 #include "components/contextual_search/input_state_model.h"
 #include "components/contextual_search/input_state_model_routing.h"
 #include "components/contextual_search/mock_contextual_search_context_controller.h"
 #include "components/contextual_search/mock_contextual_search_session_handle.h"
+#include "components/lens/contextual_input.h"
 #include "components/lens/lens_overlay_mime_type.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/omnibox_proto/aim_eligibility_response.pb.h"
+#include "third_party/omnibox_proto/input_type.pb.h"
 #include "third_party/omnibox_proto/searchbox_config.pb.h"
 #include "url/gurl.h"
 
@@ -157,6 +160,122 @@ TEST_F(ComposeboxQueryControllerBridgeTest,
   EXPECT_TRUE(model_->dynamic_aim_fulfillment_enabled());
   EXPECT_EQ(model_->server_srp_input_mode(), std::nullopt);
   EXPECT_FALSE(model_->GetInputState().will_fulfill_in_aim);
+}
+
+// Exercises the real `ContextualSearchSessionHandle::DeleteFile()`,
+// `RemoveUploadedContextToken()`, `GetUploadedContextFileInfos()`, and
+// `StartTabContextUploadFlow()` implementations inherited by
+// `MockContextualSearchSessionHandle`.
+TEST(ComposeboxQueryControllerBridgeRemoveTest,
+     DeleteFalseAndNoFileInfoRemovesOrphanedToken) {
+  testing::NiceMock<contextual_search::MockContextualSearchSessionHandle>
+      session_handle;
+  testing::NiceMock<contextual_search::MockContextualSearchContextController>
+      controller;
+  base::UnguessableToken token = base::UnguessableToken::Create();
+
+  ON_CALL(session_handle, GetController())
+      .WillByDefault(testing::Return(&controller));
+  ON_CALL(session_handle, GetUploadedContextFileInfos())
+      .WillByDefault([&session_handle] {
+        return session_handle
+            .ContextualSearchSessionHandle::GetUploadedContextFileInfos();
+      });
+  ON_CALL(controller, GetFileInfo(token))
+      .WillByDefault(testing::Return(nullptr));
+
+  session_handle.GetUploadedContextTokensForTesting().push_back(token);
+  ASSERT_EQ(session_handle.GetUploadedContextTokens().size(), 1u);
+  ASSERT_THAT(
+      contextual_search::InputStateModel::GetCurrentInputTypes(&session_handle),
+      testing::ElementsAre(omnibox::InputType::INPUT_TYPE_BROWSER_TAB));
+
+  ComposeboxQueryControllerBridge::RemoveAttachmentFromSession(session_handle,
+                                                               token);
+
+  EXPECT_TRUE(session_handle.GetUploadedContextTokens().empty());
+  EXPECT_TRUE(
+      contextual_search::InputStateModel::GetCurrentInputTypes(&session_handle)
+          .empty());
+
+  // A canceled in-flight tab capture that finishes later must abort instead of
+  // uploading the removed tab.
+  EXPECT_CALL(controller, StartFileUploadFlow(token, testing::_, testing::_))
+      .Times(0);
+  session_handle.ContextualSearchSessionHandle::StartTabContextUploadFlow(
+      token, std::make_unique<lens::ContextualInputData>(), std::nullopt);
+}
+
+TEST(ComposeboxQueryControllerBridgeRemoveTest,
+     DeleteFalseAndNullControllerRemovesOrphanedToken) {
+  testing::NiceMock<contextual_search::MockContextualSearchSessionHandle>
+      session_handle;
+  base::UnguessableToken token = base::UnguessableToken::Create();
+
+  ON_CALL(session_handle, GetController())
+      .WillByDefault(testing::Return(nullptr));
+  session_handle.GetUploadedContextTokensForTesting().push_back(token);
+  ASSERT_EQ(session_handle.GetUploadedContextTokens().size(), 1u);
+
+  ComposeboxQueryControllerBridge::RemoveAttachmentFromSession(session_handle,
+                                                               token);
+
+  EXPECT_TRUE(session_handle.GetUploadedContextTokens().empty());
+}
+
+TEST(ComposeboxQueryControllerBridgeRemoveTest,
+     DeleteFalseAndFileInfoPresentPreservesSubmittedToken) {
+  testing::NiceMock<contextual_search::MockContextualSearchSessionHandle>
+      session_handle;
+  testing::NiceMock<contextual_search::MockContextualSearchContextController>
+      controller;
+  base::UnguessableToken token = base::UnguessableToken::Create();
+  contextual_search::FileInfo file_info;
+  file_info.file_token = token;
+  file_info.mime_type = lens::MimeType::kImage;
+
+  ON_CALL(session_handle, GetController())
+      .WillByDefault(testing::Return(&controller));
+  ON_CALL(controller, GetFileInfo(token))
+      .WillByDefault(testing::Return(&file_info));
+  EXPECT_CALL(controller, DeleteFile(token)).Times(0);
+
+  session_handle.GetUploadedContextTokensForTesting().push_back(token);
+  session_handle.SetSubmittedContextTokens({token});
+
+  ComposeboxQueryControllerBridge::RemoveAttachmentFromSession(session_handle,
+                                                               token);
+
+  EXPECT_THAT(session_handle.GetUploadedContextTokens(),
+              testing::ElementsAre(token));
+  EXPECT_THAT(session_handle.GetSubmittedContextTokens(),
+              testing::ElementsAre(token));
+}
+
+TEST(ComposeboxQueryControllerBridgeRemoveTest,
+     DeleteTrueDeletesActiveFileWithoutFallback) {
+  testing::NiceMock<contextual_search::MockContextualSearchSessionHandle>
+      session_handle;
+  testing::NiceMock<contextual_search::MockContextualSearchContextController>
+      controller;
+  base::UnguessableToken token = base::UnguessableToken::Create();
+  contextual_search::FileInfo file_info;
+  file_info.file_token = token;
+  file_info.mime_type = lens::MimeType::kImage;
+
+  ON_CALL(session_handle, GetController())
+      .WillByDefault(testing::Return(&controller));
+  ON_CALL(controller, GetFileInfo(token))
+      .WillByDefault(testing::Return(&file_info));
+  EXPECT_CALL(controller, DeleteFile(token)).WillOnce(testing::Return(true));
+
+  session_handle.GetUploadedContextTokensForTesting().push_back(token);
+  ASSERT_EQ(session_handle.GetUploadedContextTokens().size(), 1u);
+
+  ComposeboxQueryControllerBridge::RemoveAttachmentFromSession(session_handle,
+                                                               token);
+
+  EXPECT_TRUE(session_handle.GetUploadedContextTokens().empty());
 }
 
 }  // namespace

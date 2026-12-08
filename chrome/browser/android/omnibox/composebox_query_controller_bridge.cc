@@ -34,6 +34,7 @@
 #include "chrome/browser/ui/contextual_search/tab_contextualization_controller.h"
 #include "chrome/browser/ui/tabs/public/tab_features.h"
 #include "chrome/common/channel_info.h"
+#include "components/contextual_search/contextual_search_context_controller.h"
 #include "components/contextual_search/contextual_search_metrics_recorder.h"
 #include "components/contextual_search/contextual_search_service.h"
 #include "components/contextual_search/contextual_search_types.h"
@@ -279,8 +280,6 @@ std::string ComposeboxQueryControllerBridge::AddFile(
     const std::string& file_name,
     const std::string& file_type,
     const jni_zero::JavaRef<jbyteArray>& file_data) {
-  base::UnguessableToken file_token = session_handle_->CreateContextToken();
-
   std::optional<lens::ImageEncodingOptions> image_options;
   if (file_type.find("image") != std::string::npos) {
     image_options = lens::ImageEncodingOptions{
@@ -292,7 +291,7 @@ std::string ComposeboxQueryControllerBridge::AddFile(
              lens::features::IsLensSendRawFileMediaTypesEnabled()) {
     AimEligibilityService* aim_service =
         AimEligibilityServiceFactory::GetForProfile(profile_);
-    if (!aim_service->IsPdfUploadEligible()) {
+    if (!aim_service || !aim_service->IsPdfUploadEligible()) {
       return {};
     }
   } else {
@@ -304,6 +303,7 @@ std::string ComposeboxQueryControllerBridge::AddFile(
   mojo_base::BigBuffer file_buffer(file_data.GetSize(env));
   base::android::JavaByteArrayToByteSpan(env, file_data,
                                          base::span(file_buffer));
+  base::UnguessableToken file_token = session_handle_->CreateContextToken();
   session_handle_->StartFileContextUploadFlow(file_token, file_name, file_type,
                                               std::move(file_buffer),
                                               std::move(image_options));
@@ -510,12 +510,26 @@ void ComposeboxQueryControllerBridge::EnableDynamicAimFulfillment(
       contextual_search::ServerSrpInputModeFromResponse(response));
 }
 
+// static
+void ComposeboxQueryControllerBridge::RemoveAttachmentFromSession(
+    contextual_search::ContextualSearchSessionHandle& session_handle,
+    const base::UnguessableToken& token) {
+  if (session_handle.DeleteFile(token)) {
+    return;
+  }
+  contextual_search::ContextualSearchContextController* controller =
+      session_handle.GetController();
+  if (!controller || !controller->GetFileInfo(token)) {
+    session_handle.RemoveUploadedContextToken(token);
+  }
+}
+
 void ComposeboxQueryControllerBridge::RemoveAttachment(
     const std::string& token) {
   std::optional<base::UnguessableToken> unguessable_token =
       base::UnguessableToken::DeserializeFromString(token);
   if (unguessable_token.has_value()) {
-    session_handle_->DeleteFile(unguessable_token.value());
+    RemoveAttachmentFromSession(*session_handle_, unguessable_token.value());
     if (input_state_model_) {
       input_state_model_->OnContextChanged();
     }
