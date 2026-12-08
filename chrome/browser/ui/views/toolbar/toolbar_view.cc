@@ -788,9 +788,8 @@ ToolbarView::CreateGlicSecondaryButton() {
 
 void ToolbarView::OnGlicSecondaryButtonClicked() {
   if (base::FeatureList::IsEnabled(features::kGlicActivityHub)) {
-    if (glic_split_button_controller_ && glic_secondary_button_view_) {
-      glic_secondary_button_view_->ToggleActivityBubble(
-          *glic_split_button_controller_);
+    if (glic_split_button_controller_) {
+      glic_split_button_controller_->OnSecondaryButtonClicked();
     }
     return;
   }

@@ -85,6 +85,7 @@ source_set("browser_ui") {
       "glic_iph_controller.h",
       "glic_selection_widget.h",
       "glic_selection_widget_controller.h",
+      "glic_split_button_ui_helpers.h",
       "glic_vector_icon_manager.h",
     ]
 
@@ -114,6 +115,7 @@ source_set("impl") {
       "glic_iph_controller.cc",
       "glic_selection_widget.cc",
       "glic_selection_widget_controller.cc",
+      "glic_split_button_ui_helpers.cc",
       "glic_toast_impl.cc",
       "glic_vector_icon_manager.cc",
     ]
@@ -140,6 +142,7 @@ source_set("impl") {
 
   if (!is_android) {
     deps += [
+      "//chrome/app:generated_resources",
       "//chrome/app/vector_icons",
       "//chrome/browser:primitives",
       "//chrome/browser/actor",
@@ -168,6 +171,7 @@ source_set("impl") {
       "//components/content_settings/core/common",
       "//components/prefs",
       "//components/signin/public/identity_manager",
+      "//components/vector_icons",
       "//content/public/browser",
       "//ui/base",
       "//ui/strings",
@@ -318,6 +322,7 @@ source_set("unit_tests") {
       "//chrome/browser/contextual_tasks",
       "//chrome/browser/dictation",
       "//chrome/browser/dictation:test_support",
+      "//chrome/browser/glic/browser_ui/activity_list_bubble:controller",
       "//chrome/browser/glic/public:provider_features",
       "//chrome/browser/glic/suggestions",
       "//chrome/browser/tab_list:test_support",

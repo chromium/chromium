@@ -10,21 +10,15 @@
 #include <string>
 
 #include "base/callback_list.h"
-#include "base/feature_list.h"
-#include "chrome/app/vector_icons/vector_icons.h"
-#include "chrome/browser/glic/browser_ui/glic_split_button_controller.h"
 #include "chrome/browser/glic/browser_ui/glic_split_button_delegate.h"
+#include "chrome/browser/glic/browser_ui/glic_split_button_ui_helpers.h"
 #include "chrome/browser/glic/browser_ui/glic_split_button_ui_state.h"
-#include "chrome/browser/glic/public/features.h"
 #include "chrome/browser/ui/browser_element_identifiers.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/views/glic/glic_base_shim.h"
 #include "chrome/browser/ui/views/glic/glic_button_interface.h"
 #include "chrome/browser/ui/views/tabs/tab_strip_nudge_button.h"
-#include "chrome/grit/generated_resources.h"
-#include "components/vector_icons/vector_icons.h"
 #include "ui/base/l10n/l10n_util.h"
-#include "ui/base/ui_base_features.h"
 #include "ui/color/color_id.h"
 #include "ui/color/color_variant.h"
 #include "ui/compositor/layer.h"
@@ -191,9 +185,7 @@ class GlicActorTaskIcon : public GlicBaseShim<T> {
   virtual void SetTaskIconToDefault() {
     SetText(std::u16string());
     this->SetTooltipText(l10n_util::GetStringUTF16(
-        base::FeatureList::IsEnabled(features::kGlicActivityHub)
-            ? IDS_GLIC_ACTIVITY_INDICATOR_TOOLTIP
-            : IDS_ACTOR_TASK_INDICATOR_TOOLTIP));
+        GetGlicSecondaryButtonDefaultTooltipMessageId()));
     SetDefaultColors();
   }
 
@@ -206,44 +198,10 @@ class GlicActorTaskIcon : public GlicBaseShim<T> {
   // hide, or trigger/update its nudge label.
   void UpdateSplitButtonUi(const GlicSplitButtonUiState& state,
                            GlicSplitButtonDelegate& delegate) {
-    switch (state.secondary_action) {
-      case GlicSplitButtonUiState::SecondaryAction::kChevron:
-        SetSecondaryIcon(vector_icons::kKeyboardArrowDownIcon);
-        SetTaskIconToDefault();
-        delegate.ShowGlicSecondaryButton();
-        break;
-      case GlicSplitButtonUiState::SecondaryAction::kText:
-        SetSecondaryIcon(GetSecondaryVectorIcon(state.secondary_icon));
-        if (state.secondary_label.empty()) {
-          SetTaskIconToDefault();
-          delegate.ShowGlicSecondaryButton();
-        } else if (delegate.GetIsShowingGlicSecondaryNudge()) {
-          delegate.SetGlicSecondaryNudgeLabel(state.secondary_label);
-        } else {
-          delegate.TriggerGlicSecondaryNudge(state.secondary_label);
-        }
-        break;
-      case GlicSplitButtonUiState::SecondaryAction::kNone:
-        delegate.HideGlicSecondaryButton();
-        break;
-    }
-  }
-
-  // Toggles the activity bubble for `controller` when this secondary button is
-  // activated.
-  void ToggleActivityBubble(GlicSplitButtonController& controller) {
-    // Mouse re-clicks on the anchor button already start closing the bubble
-    // via window deactivation (`IsBubbleShowing()` becomes false while
-    // `pressed_lock_` stays held until widget destruction), whereas keyboard
-    // and accessibility activations leave the bubble open. Call `CloseBubble()`
-    // when pressed so both paths close without reopening.
-    // TODO(b/582740458): Release `pressed_lock_` on widget hide so
-    // `MenuButtonController` suppresses mouse re-clicks directly.
-    if (GetIsPressed()) {
-      controller.CloseBubble();
-    } else {
-      controller.OnSecondaryButtonClicked();
-    }
+    ApplyGlicSplitButtonUiState(
+        state, delegate,
+        [this](const gfx::VectorIcon& icon) { SetSecondaryIcon(icon); },
+        [this]() { SetTaskIconToDefault(); });
   }
 
   // Updates the background painter to match the current border insets.
@@ -301,20 +259,6 @@ class GlicActorTaskIcon : public GlicBaseShim<T> {
   }
 
  private:
-  static const gfx::VectorIcon& GetSecondaryVectorIcon(
-      GlicSplitButtonUiState::SecondaryIcon icon) {
-    switch (icon) {
-      case GlicSplitButtonUiState::SecondaryIcon::kNone:
-      case GlicSplitButtonUiState::SecondaryIcon::kCursorSpark:
-        return kCursorSparkIcon;
-      case GlicSplitButtonUiState::SecondaryIcon::kTaskSpark:
-        return features::IsRoundedIconsEnabled() ? kTaskSparkIcon
-                                                 : kTaskSparkOldIcon;
-      case GlicSplitButtonUiState::SecondaryIcon::kChatSpark:
-        return vector_icons::kChatSparkIcon;
-    }
-  }
-
   void OnBrowserWindowDidBecomeActive(BrowserWindowInterface* bwi) {
     UpdateInkdropHoverColor(true);
   }

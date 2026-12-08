@@ -213,8 +213,16 @@ void GlicSplitButtonController::CloseBubble() {
 }
 
 void GlicSplitButtonController::OnSecondaryButtonClicked() {
-  if (activity_list_bubble_controller_ &&
-      activity_list_bubble_controller_->IsBubbleShowing()) {
+  // `is_bubble_open_` stays true until the bubble is destroyed, whereas
+  // `IsBubbleShowing()` turns false as soon as the bubble is hidden. A mouse
+  // click on the anchor button deactivates the bubble's window first, so the
+  // bubble is already hidden when the click arrives. Checking both keeps that
+  // click from reopening the bubble.
+  // TODO(b/582740458): Release the Views anchor button's pressed lock on
+  // widget hide so `MenuButtonController` suppresses mouse re-clicks directly.
+  if (is_bubble_open_ ||
+      (activity_list_bubble_controller_ &&
+       activity_list_bubble_controller_->IsBubbleShowing())) {
     CloseBubble();
     return;
   }
@@ -342,6 +350,7 @@ void GlicSplitButtonController::OnActivityNudgeStateChanged(
 }
 
 void GlicSplitButtonController::OnBubbleVisibilityChange(bool is_bubble_open) {
+  is_bubble_open_ = is_bubble_open;
   CallOnBoth(base::BindRepeating(
       [](bool is_bubble_open, GlicSplitButtonDelegate& delegate) {
         delegate.SetGlicSecondaryButtonPressedState(is_bubble_open);

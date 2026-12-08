@@ -14,6 +14,7 @@
 #include "chrome/browser/actor/actor_keyed_service_factory.h"
 #include "chrome/browser/actor/actor_keyed_service_fake.h"
 #include "chrome/browser/actor/ui/actor_ui_state_manager.h"
+#include "chrome/browser/glic/browser_ui/activity_list_bubble/glic_activity_list_bubble_controller.h"
 #include "chrome/browser/glic/browser_ui/glic_actor_nudge_controller.h"
 #include "chrome/browser/glic/browser_ui/glic_nudge_controller.h"
 #include "chrome/browser/glic/browser_ui/glic_split_button_delegate.h"
@@ -516,6 +517,31 @@ TEST_F(GlicSplitButtonControllerTest, SecondaryButtonClickTogglesBubble) {
   EXPECT_EQ(tab_strip_controller_delegate()->last_ui_state()->secondary_action,
             GlicSplitButtonUiState::SecondaryAction::kNone);
   EXPECT_FALSE(tab_strip_controller_delegate()->is_bubble_showing());
+}
+
+TEST_F(GlicSplitButtonControllerTest,
+       SecondaryButtonClickDoesNotReopenBubbleBeforeItIsDestroyed) {
+  auto& activity_manager = glic_keyed_service()->activity_manager_impl();
+  activity_manager.OnConversationActivityStateChanged(
+      "conv-1", {.state = GlicActivityState::kInProgress});
+  ASSERT_FALSE(tab_strip_controller_delegate()->is_bubble_showing());
+
+  controller()->OnSecondaryButtonClicked();
+  controller()->activity_list_bubble_controller()->OnBubbleShown();
+  EXPECT_TRUE(tab_strip_controller_delegate()->is_bubble_showing());
+  EXPECT_EQ(tab_strip_controller_delegate()->show_bubble_count(), 1);
+
+  // A mouse click on the anchor button arrives after window deactivation has
+  // already hidden the bubble and before the bubble is destroyed.
+  tab_strip_controller_delegate()->CloseActivityListBubble();
+  controller()->OnSecondaryButtonClicked();
+  EXPECT_FALSE(tab_strip_controller_delegate()->is_bubble_showing());
+  EXPECT_EQ(tab_strip_controller_delegate()->show_bubble_count(), 1);
+
+  controller()->activity_list_bubble_controller()->OnBubbleDestroyed();
+  controller()->OnSecondaryButtonClicked();
+  EXPECT_TRUE(tab_strip_controller_delegate()->is_bubble_showing());
+  EXPECT_EQ(tab_strip_controller_delegate()->show_bubble_count(), 2);
 }
 
 TEST_F(GlicSplitButtonControllerTest,

@@ -110,6 +110,9 @@ class GlicSplitButtonController : public TabListInterfaceObserver {
 
   GlicSplitButtonUiState current_ui_state_;
 
+  // True from when the activity bubble is shown until it is destroyed.
+  bool is_bubble_open_ = false;
+
   base::ScopedObservation<TabListInterface, TabListInterfaceObserver>
       tab_list_observation_{this};
   base::CallbackListSubscription activity_subscription_;
