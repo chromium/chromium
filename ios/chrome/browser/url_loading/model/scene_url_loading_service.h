@@ -13,6 +13,7 @@
 #import <unordered_map>
 
 #import "base/ios/block_types.h"
+#import "base/memory/weak_ptr.h"
 #import "ios/chrome/app/application_delegate/tab_opening.h"
 #import "ios/chrome/app/application_mode.h"
 #import "ios/chrome/browser/url_loading/model/url_interceptor.h"
@@ -91,10 +92,16 @@ class SceneUrlLoadingService {
   bool OnIntercept(const UrlLoadParams& params);
 
  private:
+  // Completes loading `params` in a new tab after modal dialogs have been
+  // dismissed.
+  void LoadUrlInNewTabAfterDismissal(const UrlLoadParams& params);
+
   __weak id<SceneURLLoadingServiceDelegate> delegate_;
 
   std::unordered_map<std::string, std::unique_ptr<URLInterceptor>>
       interceptors_;
+
+  base::WeakPtrFactory<SceneUrlLoadingService> weak_ptr_factory_{this};
 };
 
 #endif  // IOS_CHROME_BROWSER_URL_LOADING_MODEL_SCENE_URL_LOADING_SERVICE_H_

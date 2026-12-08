@@ -5,7 +5,10 @@
 #import "ios/chrome/browser/url_loading/model/scene_url_loading_service.h"
 
 #import <algorithm>
+#import <utility>
 
+#import "base/functional/bind.h"
+#import "base/functional/callback_helpers.h"
 #import "ios/chrome/browser/policy/model/policy_util.h"
 #import "ios/chrome/browser/shared/model/browser/browser.h"
 #import "ios/chrome/browser/shared/model/profile/profile_ios.h"
@@ -50,32 +53,13 @@ void SceneUrlLoadingService::LoadUrlInNewTab(const UrlLoadParams& params) {
   DCHECK(delegate_);
 
   Browser* browser = delegate_.currentBrowserForURLLoading;
+  if (!browser) {
+    return;
+  }
   ProfileIOS* profile = browser->GetProfile();
 
   if (params.web_params.url.is_valid()) {
-    UrlLoadParams saved_params = params;
-    saved_params.web_params.transition_type = ui::PAGE_TRANSITION_TYPED;
-
-    id<SceneCommands> sceneHandler =
-        HandlerForProtocol(browser->GetCommandDispatcher(), SceneCommands);
-
-    if (params.from_chrome) {
-      auto dismiss_completion = ^{
-        ApplicationModeForTabOpening mode =
-            ((IsIncognitoModeForced(profile->GetPrefs()) ||
-              saved_params.in_incognito) &&
-             !IsIncognitoModeDisabled(profile->GetPrefs()))
-                ? ApplicationModeForTabOpening::INCOGNITO
-                : ApplicationModeForTabOpening::NORMAL;
-        [delegate_ openSelectedTabInMode:mode
-                       withUrlLoadParams:saved_params
-                              completion:nil];
-      };
-      [sceneHandler dismissModalDialogsWithCompletion:dismiss_completion];
-    } else {
-      ApplicationMode mode = params.in_incognito ? ApplicationMode::INCOGNITO
-                                                 : ApplicationMode::NORMAL;
-
+    if (!params.from_chrome) {
       PrefService* prefs = profile->GetPrefs();
       // Don't open the url in below situations:
       // 1. When the url is supposed to be opened in an incognito tab, but the
@@ -86,13 +70,17 @@ void SceneUrlLoadingService::LoadUrlInNewTab(const UrlLoadParams& params) {
           (!params.in_incognito && IsIncognitoModeForced(prefs))) {
         return;
       }
-
-      auto dismiss_completion = ^{
-        [delegate_ setCurrentInterfaceForMode:mode];
-        UrlLoadingBrowserAgent::FromBrowser(browser)->Load(saved_params);
-      };
-      [sceneHandler dismissModalDialogsWithCompletion:dismiss_completion];
     }
+
+    UrlLoadParams saved_params = params;
+    saved_params.web_params.transition_type = ui::PAGE_TRANSITION_TYPED;
+
+    id<SceneCommands> sceneHandler =
+        HandlerForProtocol(browser->GetCommandDispatcher(), SceneCommands);
+    ProceduralBlock dismiss_completion = base::CallbackToBlock(base::BindOnce(
+        &SceneUrlLoadingService::LoadUrlInNewTabAfterDismissal,
+        weak_ptr_factory_.GetWeakPtr(), std::move(saved_params)));
+    [sceneHandler dismissModalDialogsWithCompletion:dismiss_completion];
   } else {
     if (profile->IsOffTheRecord() != params.in_incognito) {
       // Must take a snapshot of the tab before we switch the incognito mode
@@ -166,4 +154,39 @@ bool SceneUrlLoadingService::OnIntercept(const UrlLoadParams& params) {
   }
 
   return false;
+}
+
+void SceneUrlLoadingService::LoadUrlInNewTabAfterDismissal(
+    const UrlLoadParams& params) {
+  id<SceneURLLoadingServiceDelegate> delegate = delegate_;
+  Browser* current_browser = delegate.currentBrowserForURLLoading;
+  if (!current_browser) {
+    return;
+  }
+
+  if (params.from_chrome) {
+    PrefService* prefs = current_browser->GetProfile()->GetPrefs();
+    ApplicationModeForTabOpening mode =
+        ((IsIncognitoModeForced(prefs) || params.in_incognito) &&
+         !IsIncognitoModeDisabled(prefs))
+            ? ApplicationModeForTabOpening::INCOGNITO
+            : ApplicationModeForTabOpening::NORMAL;
+    [delegate openSelectedTabInMode:mode
+                  withUrlLoadParams:params
+                         completion:nil];
+    return;
+  }
+
+  ApplicationMode mode = params.in_incognito ? ApplicationMode::INCOGNITO
+                                             : ApplicationMode::NORMAL;
+  [delegate setCurrentInterfaceForMode:mode];
+  current_browser = delegate.currentBrowserForURLLoading;
+  if (!current_browser) {
+    return;
+  }
+
+  if (UrlLoadingBrowserAgent* url_loading_browser_agent =
+          UrlLoadingBrowserAgent::FromBrowser(current_browser)) {
+    url_loading_browser_agent->Load(params);
+  }
 }
