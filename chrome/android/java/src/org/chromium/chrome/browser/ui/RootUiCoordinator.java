@@ -7,8 +7,6 @@ package org.chromium.chrome.browser.ui;
 import static org.chromium.build.NullUtil.assertNonNull;
 import static org.chromium.build.NullUtil.assumeNonNull;
 import static org.chromium.chrome.browser.handoff.HandoffUtils.HANDOFF_SDK_VERSION;
-import static org.chromium.chrome.browser.ui.activity_recreation.ActivityRecreationController.IS_TAB_SWITCHER_SHOWN;
-import static org.chromium.chrome.browser.ui.activity_recreation.ActivityRecreationController.URL_BAR_EDIT_TEXT;
 
 import android.app.Activity;
 import android.app.Fragment;
@@ -3061,14 +3059,7 @@ public class RootUiCoordinator
      *     information.
      */
     public void onSavePersistentState(PersistableBundle outPersistentState) {
-        if (mToolbarManager != null && mToolbarManager.isUrlBarFocused()) {
-            outPersistentState.putString(
-                    URL_BAR_EDIT_TEXT, mToolbarManager.getUrlBarTextWithoutAutocomplete());
-        }
-        if (mLayoutManager != null) {
-            outPersistentState.putBoolean(
-                    IS_TAB_SWITCHER_SHOWN, mLayoutManager.isLayoutVisible(LayoutType.HUB));
-        }
+        mActivityRecreationController.savePersistentState(outPersistentState);
     }
 
     /**

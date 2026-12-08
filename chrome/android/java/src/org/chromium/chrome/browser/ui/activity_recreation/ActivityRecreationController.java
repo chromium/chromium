@@ -43,10 +43,11 @@ import java.util.function.Supplier;
 @NullMarked
 public class ActivityRecreationController {
     public static final String TAG_PERSIST_ACROSS_REBOOTS = "PersistAcrossReboots";
-    public static final String URL_BAR_EDIT_TEXT = "URL_BAR_EDIT_TEXT";
-    public static final String IS_TAB_SWITCHER_SHOWN = "IS_TAB_SWITCHER_SHOWN";
 
+    static final String URL_BAR_EDIT_TEXT = "URL_BAR_EDIT_TEXT";
+    static final String IS_TAB_SWITCHER_SHOWN = "IS_TAB_SWITCHER_SHOWN";
     static final String ACTIVITY_RECREATION_UI_STATE = "activity_recreation_ui_state";
+
     private final OneshotSupplier<ToolbarManager> mToolbarManagerSupplier;
     private final MonotonicObservableSupplier<LayoutManager> mLayoutManagerSupplier;
     private final ActivityTabProvider mActivityTabProvider;
@@ -100,10 +101,8 @@ public class ActivityRecreationController {
         }
 
         var layoutManager = mLayoutManagerSupplier.get();
-        if (layoutManager != null) {
-            if (layoutManager.isLayoutVisible(LayoutType.HUB)) {
-                mRetainedUiState.mIsTabSwitcherShown = true;
-            }
+        if (layoutManager != null && layoutManager.isLayoutVisible(LayoutType.HUB)) {
+            mRetainedUiState.mIsTabSwitcherShown = true;
         }
 
         if (mExclusiveAccessManager != null) {
@@ -128,6 +127,49 @@ public class ActivityRecreationController {
 
         if (mRetainedUiState == null || !mRetainedUiState.shouldRetainState()) return;
         savedInstanceState.putParcelable(ACTIVITY_RECREATION_UI_STATE, mRetainedUiState);
+    }
+
+    /**
+     * Saves the relevant UI state to {@link PersistableBundle} when the activity state is persisted
+     * across reboots or app updates. Expected to be invoked during {@code
+     * Activity#onSaveInstanceState(Bundle, PersistableBundle)}.
+     *
+     * @param outPersistentState The {@link PersistableBundle} where the UI state will be saved.
+     */
+    public void savePersistentState(PersistableBundle outPersistentState) {
+        var toolbarManager = mToolbarManagerSupplier.get();
+        if (toolbarManager != null && toolbarManager.isUrlBarFocused()) {
+            outPersistentState.putString(
+                    URL_BAR_EDIT_TEXT, toolbarManager.getUrlBarTextWithoutAutocomplete());
+        }
+        var layoutManager = mLayoutManagerSupplier.get();
+        if (layoutManager != null) {
+            outPersistentState.putBoolean(
+                    IS_TAB_SWITCHER_SHOWN, layoutManager.isLayoutVisible(LayoutType.HUB));
+        }
+    }
+
+    /**
+     * Clears any saved tab switcher state from the recreation bundles so the Hub is not restored
+     * over a newly created initial tab.
+     *
+     * @param savedInstanceState The {@link Bundle} used for activity recreation, or {@code null}.
+     * @param persistentState The {@link PersistableBundle} persisted across reboots/updates, or
+     *     {@code null}.
+     */
+    public static void clearSavedTabSwitcherState(
+            @Nullable Bundle savedInstanceState, @Nullable PersistableBundle persistentState) {
+        if (savedInstanceState != null) {
+            ActivityRecreationUiState uiState =
+                    IntentUtils.safeGetParcelable(savedInstanceState, ACTIVITY_RECREATION_UI_STATE);
+            if (uiState != null) {
+                uiState.mIsTabSwitcherShown = false;
+                savedInstanceState.putParcelable(ACTIVITY_RECREATION_UI_STATE, uiState);
+            }
+        }
+        if (persistentState != null) {
+            persistentState.remove(IS_TAB_SWITCHER_SHOWN);
+        }
     }
 
     /**

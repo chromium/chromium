@@ -6,6 +6,7 @@ package org.chromium.chrome.browser.ui.activity_recreation;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNotSame;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
@@ -207,6 +208,72 @@ public class ActivityRecreationControllerUnitTest {
         ActivityRecreationUiState uiState = bundle.getParcelable(ACTIVITY_RECREATION_UI_STATE);
         Assert.assertNotNull("UI state should be saved", uiState);
         assertTrue("Tab switcher should be shown", uiState.mIsTabSwitcherShown);
+    }
+
+    @Test
+    public void testSavePersistentState_tabSwitcherVisible() {
+        PersistableBundle visibleBundle = new PersistableBundle();
+        doReturn(true).when(mLayoutManager).isLayoutVisible(LayoutType.HUB);
+        mActivityRecreationController.savePersistentState(visibleBundle);
+        assertTrue(visibleBundle.getBoolean(IS_TAB_SWITCHER_SHOWN));
+
+        PersistableBundle hiddenBundle = new PersistableBundle();
+        doReturn(false).when(mLayoutManager).isLayoutVisible(LayoutType.HUB);
+        mActivityRecreationController.savePersistentState(hiddenBundle);
+        assertTrue(hiddenBundle.containsKey(IS_TAB_SWITCHER_SHOWN));
+        assertFalse(hiddenBundle.getBoolean(IS_TAB_SWITCHER_SHOWN));
+    }
+
+    @Test
+    public void testClearSavedTabSwitcherState() {
+        ActivityRecreationController.clearSavedTabSwitcherState(null, null);
+
+        String urlText = "https://example.com";
+        Bundle savedInstanceState = new Bundle();
+        PersistableBundle persistentState = new PersistableBundle();
+        doReturn(true).when(mLayoutManager).isLayoutVisible(LayoutType.HUB);
+        doReturn(true).when(mToolbarManager).isUrlBarFocused();
+        doReturn(urlText).when(mToolbarManager).getUrlBarTextWithoutAutocomplete();
+        mActivityRecreationController.prepareUiState();
+        mActivityRecreationController.saveUiState(savedInstanceState);
+        mActivityRecreationController.savePersistentState(persistentState);
+
+        ActivityRecreationController.clearSavedTabSwitcherState(
+                savedInstanceState, persistentState);
+
+        ActivityRecreationUiState uiState =
+                savedInstanceState.getParcelable(ACTIVITY_RECREATION_UI_STATE);
+        assertNotNull(uiState);
+        assertFalse(uiState.mIsTabSwitcherShown);
+        assertTrue(uiState.mIsUrlBarFocused);
+        assertEquals(urlText, uiState.mUrlBarEditText);
+        assertFalse(persistentState.containsKey(IS_TAB_SWITCHER_SHOWN));
+        assertEquals(urlText, persistentState.getString(URL_BAR_EDIT_TEXT));
+
+        doReturn(true).when(mLayoutManager).isLayoutVisible(LayoutType.BROWSING);
+        doReturn(false).when(mLayoutManager).isLayoutStartingToShow(LayoutType.BROWSING);
+        mActivityRecreationController.restoreUiState(savedInstanceState);
+        mActivityRecreationController.restorePersistentState(persistentState);
+
+        verify(mLayoutManager, never()).showLayout(eq(LayoutType.HUB), anyBoolean());
+        verify(mToolbarManager, times(2)).beginFuseboxInput(mAutocompleteInputCaptor.capture());
+        assertEquals(urlText, mAutocompleteInputCaptor.getAllValues().get(0).getUserText());
+        assertEquals(urlText, mAutocompleteInputCaptor.getAllValues().get(1).getUserText());
+    }
+
+    @Test
+    public void testSavePersistentState_urlBarFocused() {
+        String text = "https://example.com";
+        PersistableBundle focusedBundle = new PersistableBundle();
+        doReturn(true).when(mToolbarManager).isUrlBarFocused();
+        doReturn(text).when(mToolbarManager).getUrlBarTextWithoutAutocomplete();
+        mActivityRecreationController.savePersistentState(focusedBundle);
+        assertEquals(text, focusedBundle.getString(URL_BAR_EDIT_TEXT));
+
+        PersistableBundle unfocusedBundle = new PersistableBundle();
+        doReturn(false).when(mToolbarManager).isUrlBarFocused();
+        mActivityRecreationController.savePersistentState(unfocusedBundle);
+        assertFalse(unfocusedBundle.containsKey(URL_BAR_EDIT_TEXT));
     }
 
     @Test

@@ -362,6 +362,7 @@ import org.chromium.chrome.browser.toolbar.top.ToolbarControlContainer;
 import org.chromium.chrome.browser.ui.AppLaunchDrawBlocker;
 import org.chromium.chrome.browser.ui.IncognitoRestoreAppLaunchDrawBlockerFactory;
 import org.chromium.chrome.browser.ui.RootUiCoordinator;
+import org.chromium.chrome.browser.ui.activity_recreation.ActivityRecreationController;
 import org.chromium.chrome.browser.ui.appmenu.AppMenuPropertiesDelegate;
 import org.chromium.chrome.browser.ui.bottombar.BottomBarConfigUtils;
 import org.chromium.chrome.browser.ui.bottombar.BottomBarEnabledChangeObserver;
@@ -2849,6 +2850,10 @@ public class ChromeTabbedActivity extends ChromeActivity implements PreAttachInt
                     || (!hasTabWaitingForReparenting
                             && activeTabBeingRestored
                             && getTabModelSelector().getTotalTabCount() == 0)) {
+                // Do not restore the Hub over the newly created initial tab before it has drawn a
+                // thumbnail.
+                ActivityRecreationController.clearSavedTabSwitcherState(
+                        getSavedInstanceState(), getPersistentInstanceState());
                 // If homepage URI is not determined, due to PartnerBrowserCustomizations provider
                 // async reading, then create a tab at the async reading finished. If it takes
                 // too long, just create NTP.

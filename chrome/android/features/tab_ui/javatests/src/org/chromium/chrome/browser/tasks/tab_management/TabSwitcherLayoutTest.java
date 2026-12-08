@@ -57,6 +57,7 @@ import androidx.test.espresso.matcher.BoundedMatcher;
 import androidx.test.filters.LargeTest;
 import androidx.test.filters.MediumTest;
 import androidx.test.platform.app.InstrumentationRegistry;
+import androidx.test.runner.lifecycle.Stage;
 
 import org.hamcrest.Description;
 import org.hamcrest.Matcher;
@@ -69,6 +70,7 @@ import org.junit.runner.RunWith;
 
 import org.chromium.base.ThreadUtils;
 import org.chromium.base.supplier.NonNullObservableSupplier;
+import org.chromium.base.test.util.ApplicationTestUtils;
 import org.chromium.base.test.util.Criteria;
 import org.chromium.base.test.util.CriteriaHelper;
 import org.chromium.base.test.util.DisabledTest;
@@ -76,7 +78,9 @@ import org.chromium.base.test.util.HistogramWatcher;
 import org.chromium.base.test.util.Restriction;
 import org.chromium.chrome.R;
 import org.chromium.chrome.browser.ChromeTabbedActivity;
+import org.chromium.chrome.browser.layouts.LayoutType;
 import org.chromium.chrome.browser.night_mode.ChromeNightModeTestUtils;
+import org.chromium.chrome.browser.night_mode.GlobalNightModeStateProviderHolder;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.tab.TabLaunchType;
 import org.chromium.chrome.browser.tab_ui.TabCardThemeUtil;
@@ -96,6 +100,7 @@ import org.chromium.chrome.test.transit.FreshCtaTransitTestRule;
 import org.chromium.chrome.test.transit.ntp.RegularNewTabPageStation;
 import org.chromium.chrome.test.util.ActivityTestUtils;
 import org.chromium.chrome.test.util.MenuUtils;
+import org.chromium.components.embedder_support.util.UrlUtilities;
 import org.chromium.components.tab_groups.TabGroupColorId;
 import org.chromium.components.tab_groups.TabGroupColorPickerUtils;
 import org.chromium.components.tab_groups.TabGroupId;
@@ -400,6 +405,63 @@ public class TabSwitcherLayoutTest {
         assertTrue(ColorUtils.inNightMode(ctaNightMode));
         CriteriaHelper.pollUiThread(ctaNightMode.getTabModelSelector()::isTabStateInitialized);
         verifyTabSwitcherCardCount(ctaNightMode, 2);
+    }
+
+    @Test
+    @MediumTest
+    public void testActivityRecreation_zeroTabsInHub_opensInitialNtpInBrowsing() {
+        final ChromeTabbedActivity cta = mActivityTestRule.getActivity();
+        enterTabSwitcher(cta);
+        verifyTabSwitcherCardCount(cta, 1);
+        closeFirstTabInTabSwitcher(cta);
+        verifyTabSwitcherCardCount(cta, 0);
+        CriteriaHelper.pollUiThread(
+                () -> {
+                    Criteria.checkThat(
+                            cta.getTabModelSelector().getTotalTabCount(), Matchers.is(0));
+                    Criteria.checkThat(
+                            cta.getLayoutManager().isLayoutVisible(LayoutType.HUB),
+                            Matchers.is(true));
+                });
+
+        boolean targetNightMode =
+                !ThreadUtils.runOnUiThreadBlocking(
+                        () -> GlobalNightModeStateProviderHolder.getInstance().isInNightMode());
+        try {
+            final ChromeTabbedActivity ctaNightMode =
+                    ApplicationTestUtils.waitForActivityWithClass(
+                            ChromeTabbedActivity.class,
+                            Stage.RESUMED,
+                            () ->
+                                    ChromeNightModeTestUtils.setUpNightModeForChromeActivity(
+                                            targetNightMode));
+            mActivityTestRule.getActivityTestRule().setActivity(ctaNightMode);
+            assertEquals(targetNightMode, ColorUtils.inNightMode(ctaNightMode));
+            mActivityTestRule.waitForActivityNativeInitializationComplete();
+            CriteriaHelper.pollUiThread(ctaNightMode.getTabModelSelector()::isTabStateInitialized);
+            CriteriaHelper.pollUiThread(
+                    () -> {
+                        Criteria.checkThat(
+                                ctaNightMode.getTabModelSelector().getTotalTabCount(),
+                                Matchers.is(1));
+                        var layoutManager = ctaNightMode.getLayoutManager();
+                        Criteria.checkThat(layoutManager, Matchers.notNullValue());
+                        Criteria.checkThat(
+                                layoutManager.isLayoutVisible(LayoutType.HUB), Matchers.is(false));
+                        Criteria.checkThat(
+                                layoutManager.isLayoutVisible(LayoutType.BROWSING),
+                                Matchers.is(true));
+                        Tab activeTab = ctaNightMode.getActivityTab();
+                        Criteria.checkThat(activeTab, Matchers.notNullValue());
+                        Criteria.checkThat(
+                                UrlUtilities.isNtpUrl(activeTab.getUrl()), Matchers.is(true));
+                        Criteria.checkThat(activeTab.isLoading(), Matchers.is(false));
+                    });
+        } finally {
+            mActivityTestRule.closeAllWindowsAndDeleteInstanceAndTabState();
+            ThreadUtils.runOnUiThreadBlocking(
+                    ChromeNightModeTestUtils::tearDownNightModeAfterChromeActivityDestroyed);
+        }
     }
 
     @Test
