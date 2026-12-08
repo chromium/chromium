@@ -16,10 +16,12 @@
 #include "base/functional/callback.h"
 #include "base/hash/hash.h"
 #include "base/memory/raw_ptr.h"
+#include "base/memory/raw_ref.h"
 #include "base/memory_coordinator/mock_memory_consumer.h"
 #include "base/memory_coordinator/traits.h"
 #include "base/test/bind.h"
 #include "base/test/gtest_util.h"
+#include "base/test/mock_callback.h"
 #include "base/test/task_environment.h"
 #include "content/common/buildflags.h"
 #include "content/common/memory_coordinator/memory_consumer_group_controller.h"
@@ -484,6 +486,55 @@ TEST_F(MemoryConsumerRegistryTest, ReentrantUpdateOfGroupLaterInBatchChecks) {
 
   registry().RemoveMemoryConsumer(kConsumerNameB, &consumer_b);
   registry().RemoveMemoryConsumer(kConsumerNameA, &consumer_a);
+}
+
+// ReclaimMemory() tests -------------------------------------------------------
+
+namespace {
+
+using MemoryType = base::MemoryConsumerTraits::MemoryType;
+
+constexpr base::MemoryConsumerTraits MakeTraits(MemoryType memory_type) {
+  return base::MemoryConsumerTraits(
+      base::MemoryConsumerTraits::EstimatedMemoryUsage::kSmall,
+      base::MemoryConsumerTraits::ReleaseMemoryDataAccess::kReads,
+      base::MemoryConsumerTraits::InformationRetention::kLossless,
+      base::MemoryConsumerTraits::ExecutionType::kSynchronous, memory_type);
+}
+
+}  // namespace
+
+// ReclaimMemory() runs the callback with the given type of memory and limit.
+TEST_F(MemoryConsumerRegistryTest, ReclaimMemory) {
+  base::MockCallback<MemoryConsumerRegistry::ReclaimMemoryCallback> callback;
+  registry().SetReclaimMemoryCallback(callback.Get());
+
+  constexpr base::MemoryLimit kLimit = base::MemoryLimit::FromPercent(20);
+  EXPECT_CALL(callback, Run(MemoryType::kNativeHeap, kLimit));
+  registry().ReclaimMemory(MemoryType::kNativeHeap, kLimit);
+}
+
+// Reclaiming memory without a callback is a no-op.
+TEST_F(MemoryConsumerRegistryTest, ReclaimMemoryWithoutCallback) {
+  registry().ReclaimMemory(MemoryType::kNativeHeap,
+                           base::MemoryLimit::FromPercent(20));
+}
+
+// Releasing memory doesn't reclaim it automatically.
+TEST_F(MemoryConsumerRegistryTest, ReleaseDoesNotReclaim) {
+  base::MockCallback<MemoryConsumerRegistry::ReclaimMemoryCallback> callback;
+  registry().SetReclaimMemoryCallback(callback.Get());
+
+  const std::string kConsumerName = "consumer";
+  testing::NiceMock<base::MockMemoryConsumer> consumer;
+  registry().AddMemoryConsumer(kConsumerName,
+                               MakeTraits(MemoryType::kNativeHeap), &consumer);
+
+  EXPECT_CALL(callback, Run).Times(0);
+  registry().UpdateConsumers({{base::PersistentHash(kConsumerName),
+                               base::MemoryLimit::FromPercent(50), true}});
+
+  registry().RemoveMemoryConsumer(kConsumerName, &consumer);
 }
 
 }  // namespace content

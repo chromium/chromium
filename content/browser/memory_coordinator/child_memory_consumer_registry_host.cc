@@ -219,6 +219,12 @@ void ChildMemoryConsumerRegistryHost::ClearOverrideLimit(
   coordinator_remote_->ClearOverrideLimit(consumer_id, policy_limit);
 }
 
+void ChildMemoryConsumerRegistryHost::ReclaimMemory(
+    base::MemoryConsumerTraits::MemoryType memory_type,
+    base::MemoryLimit memory_limit) {
+  coordinator_remote_->ReclaimMemory(memory_type, memory_limit);
+}
+
 #if BUILDFLAG(ENABLE_MEMORY_COORDINATOR_INTERNALS)
 void ChildMemoryConsumerRegistryHost::OnMemoryLimitChanged(
     uint32_t consumer_id,

@@ -369,6 +369,29 @@ void MemoryCoordinatorPolicyManager::UpdateConsumers(
   }
 }
 
+void MemoryCoordinatorPolicyManager::ReclaimMemory(
+    MemoryCoordinatorPolicy* policy,
+    base::MemoryConsumerTraits::MemoryType memory_type,
+    base::MemoryLimit memory_limit) {
+  CHECK(!is_shutting_down_);
+  CHECK(policies_.contains(policy));
+  CHECK_NE(memory_type, base::MemoryConsumerTraits::MemoryType::kUnmanaged);
+  for (auto const& [child_id, host_state] : hosts_) {
+    host_state->host->ReclaimMemory(memory_type, memory_limit);
+  }
+}
+
+void MemoryCoordinatorPolicyManager::ReclaimMemory(
+    MemoryCoordinatorPolicy* policy,
+    ChildProcessId child_process_id,
+    base::MemoryConsumerTraits::MemoryType memory_type,
+    base::MemoryLimit memory_limit) {
+  CHECK(!is_shutting_down_);
+  CHECK(policies_.contains(policy));
+  CHECK_NE(memory_type, base::MemoryConsumerTraits::MemoryType::kUnmanaged);
+  GetHostState(child_process_id).host->ReclaimMemory(memory_type, memory_limit);
+}
+
 void MemoryCoordinatorPolicyManager::UpdateConsumersForProcess(
     MemoryCoordinatorPolicy* policy,
     ChildProcessId child_process_id,

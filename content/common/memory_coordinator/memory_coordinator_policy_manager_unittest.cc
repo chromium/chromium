@@ -79,6 +79,10 @@ class MockMemoryConsumerGroupHost : public MemoryConsumerGroupHost {
               ClearOverrideLimit,
               (uint32_t consumer_id, base::MemoryLimit policy_limit),
               (override));
+  MOCK_METHOD(void,
+              ReclaimMemory,
+              (base::MemoryConsumerTraits::MemoryType, base::MemoryLimit),
+              (override));
 };
 
 // Returns a filter that matches the consumer group with `target_id`.
@@ -319,6 +323,67 @@ TEST_F(MemoryCoordinatorPolicyManagerTest, ReleaseMemory) {
   // Clean up.
   policy_manager().OnConsumerGroupRemoved(kConsumerId, kChildId);
   policy_manager().RemoveMemoryConsumerGroupHost(kChildId);
+}
+
+// ReclaimMemory() without a process reclaims memory in all processes.
+TEST_F(MemoryCoordinatorPolicyManagerTest, ReclaimMemory_AllProcesses) {
+  MockMemoryConsumerGroupHost local_host;
+  MockMemoryConsumerGroupHost child_host;
+  const ChildProcessId kChildId(1);
+  policy_manager().AddMemoryConsumerGroupHost(PROCESS_TYPE_BROWSER,
+                                              ChildProcessId(), &local_host);
+  policy_manager().AddMemoryConsumerGroupHost(PROCESS_TYPE_RENDERER, kChildId,
+                                              &child_host);
+
+  NiceMock<MockPolicy> policy(policy_manager());
+  MemoryCoordinatorPolicyRegistration reg(policy_manager(), policy);
+
+  constexpr base::MemoryConsumerTraits::MemoryType kType =
+      base::MemoryConsumerTraits::MemoryType::kV8Heap;
+  constexpr base::MemoryLimit kLimit = base::MemoryLimit::FromPercent(20);
+  EXPECT_CALL(local_host, ReclaimMemory(kType, kLimit));
+  EXPECT_CALL(child_host, ReclaimMemory(kType, kLimit));
+  policy.manager().ReclaimMemory(&policy, kType, kLimit);
+  Mock::VerifyAndClearExpectations(&local_host);
+  Mock::VerifyAndClearExpectations(&child_host);
+
+  // Clean up.
+  policy_manager().RemoveMemoryConsumerGroupHost(kChildId);
+  policy_manager().RemoveMemoryConsumerGroupHost(ChildProcessId());
+}
+
+// ReclaimMemory() with a process only reclaims memory in that process. A null
+// ID designates the current process.
+TEST_F(MemoryCoordinatorPolicyManagerTest, ReclaimMemory_SingleProcess) {
+  MockMemoryConsumerGroupHost local_host;
+  MockMemoryConsumerGroupHost child_host;
+  const ChildProcessId kChildId(1);
+  policy_manager().AddMemoryConsumerGroupHost(PROCESS_TYPE_BROWSER,
+                                              ChildProcessId(), &local_host);
+  policy_manager().AddMemoryConsumerGroupHost(PROCESS_TYPE_RENDERER, kChildId,
+                                              &child_host);
+
+  NiceMock<MockPolicy> policy(policy_manager());
+  MemoryCoordinatorPolicyRegistration reg(policy_manager(), policy);
+
+  constexpr base::MemoryConsumerTraits::MemoryType kType =
+      base::MemoryConsumerTraits::MemoryType::kV8Heap;
+  constexpr base::MemoryLimit kLimit = base::MemoryLimit::FromPercent(20);
+  EXPECT_CALL(local_host, ReclaimMemory).Times(0);
+  EXPECT_CALL(child_host, ReclaimMemory(kType, kLimit));
+  policy.manager().ReclaimMemory(&policy, kChildId, kType, kLimit);
+  Mock::VerifyAndClearExpectations(&local_host);
+  Mock::VerifyAndClearExpectations(&child_host);
+
+  EXPECT_CALL(local_host, ReclaimMemory(kType, kLimit));
+  EXPECT_CALL(child_host, ReclaimMemory).Times(0);
+  policy.manager().ReclaimMemory(&policy, ChildProcessId(), kType, kLimit);
+  Mock::VerifyAndClearExpectations(&local_host);
+  Mock::VerifyAndClearExpectations(&child_host);
+
+  // Clean up.
+  policy_manager().RemoveMemoryConsumerGroupHost(kChildId);
+  policy_manager().RemoveMemoryConsumerGroupHost(ChildProcessId());
 }
 
 TEST_F(MemoryCoordinatorPolicyManagerTest,

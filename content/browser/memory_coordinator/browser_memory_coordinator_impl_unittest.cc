@@ -44,6 +44,11 @@ class MockChildCoordinator : public mojom::ChildMemoryCoordinator {
               ClearOverrideLimit,
               (uint32_t consumer_id, base::MemoryLimit policy_limit),
               (override));
+  MOCK_METHOD(void,
+              ReclaimMemory,
+              (base::MemoryConsumerTraits::MemoryType memory_type,
+               base::MemoryLimit memory_limit),
+              (override));
 #if BUILDFLAG(ENABLE_MEMORY_COORDINATOR_INTERNALS)
   MOCK_METHOD(
       void,

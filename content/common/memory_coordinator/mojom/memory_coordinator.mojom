@@ -16,6 +16,15 @@ struct MemoryConsumerUpdate {
   bool release_memory;
 };
 
+// Corresponds to base::MemoryConsumerTraits::MemoryType, excluding kUnmanaged
+// which cannot be reclaimed.
+enum MemoryType {
+  kNativeHeap,
+  kV8Heap,
+  [EnableIf=is_android]
+  kJavaHeap,
+};
+
 // The interface for communicating with the MemoryCoordinator in a child
 // process. This handles Browser -> Child communication.
 interface ChildMemoryCoordinator {
@@ -29,6 +38,12 @@ interface ChildMemoryCoordinator {
   // Clears an override in the child process.
   ClearOverrideLimit(uint32 consumer_id,
                      mojo_base.mojom.MemoryLimit policy_limit);
+
+  // Reclaims the memory of `memory_type` released by consumers in the child
+  // process. `memory_limit` indicates how aggressively memory should be
+  // reclaimed.
+  ReclaimMemory(MemoryType memory_type,
+                mojo_base.mojom.MemoryLimit memory_limit);
 
   // Enables diagnostics for this process. The child process should use the host
   // to report state changes.

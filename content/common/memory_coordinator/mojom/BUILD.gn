@@ -29,6 +29,10 @@ mojom_component("mojom") {
           copyable_pass_by_value = true
           default_constructible = false
         },
+        {
+          mojom = "content.mojom.MemoryType"
+          cpp = "::base::MemoryConsumerTraits::MemoryType"
+        },
       ]
 
       traits_headers = [ "memory_consumer_traits_mojom_traits.h" ]

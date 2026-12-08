@@ -15,6 +15,7 @@
 #include "base/functional/bind.h"
 #include "base/hash/hash.h"
 #include "base/memory_coordinator/mock_memory_consumer.h"
+#include "base/memory_coordinator/traits.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/run_until.h"
 #include "base/test/task_environment.h"
@@ -67,6 +68,8 @@ class DummyChildMemoryConsumerRegistryHost
   }
 
   mojom::ChildMemoryCoordinator* coordinator() { return coordinator_.get(); }
+
+  bool IsCoordinatorBound() const { return coordinator_.is_bound(); }
 
   bool IsRegistered(const uint32_t consumer_id) const {
     return registered_ids_.find(consumer_id) != registered_ids_.end();
@@ -262,6 +265,25 @@ TEST_F(BrowserMemoryCoordinatorBridgeTest, BrowserNotification) {
 
   // Cleanup.
   registry().RemoveMemoryConsumer(kConsumerName, &consumer);
+}
+
+// Tests that the browser can reclaim memory in the child process.
+TEST_F(BrowserMemoryCoordinatorBridgeTest, ReclaimMemory) {
+  auto registry_host = CreateRegistryHost();
+
+  base::test::TestFuture<base::MemoryConsumerTraits::MemoryType,
+                         base::MemoryLimit>
+      future;
+  registry().SetReclaimMemoryCallback(future.GetRepeatingCallback());
+  ASSERT_TRUE(base::test::RunUntil(
+      [&]() { return registry_host->IsCoordinatorBound(); }));
+
+  constexpr base::MemoryLimit kLimit = base::MemoryLimit::FromPercent(20);
+  registry_host->coordinator()->ReclaimMemory(
+      base::MemoryConsumerTraits::MemoryType::kNativeHeap, kLimit);
+  EXPECT_EQ(future.Get<0>(),
+            base::MemoryConsumerTraits::MemoryType::kNativeHeap);
+  EXPECT_EQ(future.Get<1>(), kLimit);
 }
 
 // Tests that setting an override limit from the browser bypasses any

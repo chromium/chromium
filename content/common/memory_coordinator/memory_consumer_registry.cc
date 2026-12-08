@@ -204,4 +204,20 @@ bool MemoryConsumerRegistry::IsUpdating(uint32_t consumer_id) const {
   });
 }
 
+void MemoryConsumerRegistry::ReclaimMemory(
+    base::MemoryConsumerTraits::MemoryType memory_type,
+    base::MemoryLimit memory_limit) {
+  CHECK_NE(memory_type, base::MemoryConsumerTraits::MemoryType::kUnmanaged);
+  if (reclaim_memory_callback_) {
+    reclaim_memory_callback_.Run(memory_type, memory_limit);
+  }
+}
+
+void MemoryConsumerRegistry::SetReclaimMemoryCallback(
+    ReclaimMemoryCallback callback) {
+  CHECK(callback);
+  CHECK(!reclaim_memory_callback_);
+  reclaim_memory_callback_ = std::move(callback);
+}
+
 }  // namespace content

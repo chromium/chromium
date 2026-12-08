@@ -60,6 +60,10 @@ class MockMemoryConsumerGroupHost : public MemoryConsumerGroupHost {
               ClearOverrideLimit,
               (uint32_t, base::MemoryLimit),
               (override));
+  MOCK_METHOD(void,
+              ReclaimMemory,
+              (base::MemoryConsumerTraits::MemoryType, base::MemoryLimit),
+              (override));
 };
 
 }  // namespace

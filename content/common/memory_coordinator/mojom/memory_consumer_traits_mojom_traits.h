@@ -8,10 +8,49 @@
 #include <utility>
 
 #include "base/memory_coordinator/traits.h"
-#include "content/common/memory_coordinator/mojom/memory_coordinator.mojom.h"
+#include "base/notreached.h"
+#include "build/build_config.h"
+#include "content/common/memory_coordinator/mojom/memory_coordinator.mojom-shared.h"
+#include "mojo/public/cpp/bindings/enum_traits.h"
 #include "mojo/public/cpp/bindings/struct_traits.h"
 
 namespace mojo {
+
+template <>
+struct EnumTraits<content::mojom::MemoryType,
+                  base::MemoryConsumerTraits::MemoryType> {
+  static content::mojom::MemoryType ToMojom(
+      base::MemoryConsumerTraits::MemoryType input) {
+    switch (input) {
+      case base::MemoryConsumerTraits::MemoryType::kNativeHeap:
+        return content::mojom::MemoryType::kNativeHeap;
+      case base::MemoryConsumerTraits::MemoryType::kV8Heap:
+        return content::mojom::MemoryType::kV8Heap;
+#if BUILDFLAG(IS_ANDROID)
+      case base::MemoryConsumerTraits::MemoryType::kJavaHeap:
+        return content::mojom::MemoryType::kJavaHeap;
+#endif
+      case base::MemoryConsumerTraits::MemoryType::kUnmanaged:
+        NOTREACHED();
+    }
+    NOTREACHED();
+  }
+
+  static base::MemoryConsumerTraits::MemoryType FromMojom(
+      content::mojom::MemoryType input) {
+    switch (input) {
+      case content::mojom::MemoryType::kNativeHeap:
+        return base::MemoryConsumerTraits::MemoryType::kNativeHeap;
+      case content::mojom::MemoryType::kV8Heap:
+        return base::MemoryConsumerTraits::MemoryType::kV8Heap;
+#if BUILDFLAG(IS_ANDROID)
+      case content::mojom::MemoryType::kJavaHeap:
+        return base::MemoryConsumerTraits::MemoryType::kJavaHeap;
+#endif
+    }
+    NOTREACHED();
+  }
+};
 
 template <>
 struct StructTraits<content::mojom::MemoryConsumerTraitsDataView,

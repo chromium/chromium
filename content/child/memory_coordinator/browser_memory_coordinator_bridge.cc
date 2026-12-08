@@ -93,6 +93,13 @@ void BrowserMemoryCoordinatorBridge::ClearOverrideLimit(
   manager().ClearMemoryLimitOverride(consumer_id);
 }
 
+void BrowserMemoryCoordinatorBridge::ReclaimMemory(
+    base::MemoryConsumerTraits::MemoryType memory_type,
+    base::MemoryLimit memory_limit) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  manager().ReclaimMemory(this, ChildProcessId(), memory_type, memory_limit);
+}
+
 #if BUILDFLAG(ENABLE_MEMORY_COORDINATOR_INTERNALS)
 void BrowserMemoryCoordinatorBridge::EnableDiagnosticsReporting(
     mojo::PendingRemote<mojom::MemoryCoordinatorDiagnosticsHost> host) {

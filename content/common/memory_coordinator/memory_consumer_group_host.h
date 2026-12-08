@@ -8,6 +8,7 @@
 #include <vector>
 
 #include "base/memory_coordinator/memory_limit.h"
+#include "base/memory_coordinator/traits.h"
 #include "content/common/content_export.h"
 #include "content/public/common/memory_consumer_update.h"
 
@@ -28,6 +29,11 @@ class CONTENT_EXPORT MemoryConsumerGroupHost {
                                 base::MemoryLimit memory_limit) = 0;
   virtual void ClearOverrideLimit(uint32_t consumer_id,
                                   base::MemoryLimit policy_limit) = 0;
+
+  // Reclaims the memory of `memory_type` released by consumers in this host
+  // (see MemoryConsumerRegistry::SetReclaimMemoryCallback()).
+  virtual void ReclaimMemory(base::MemoryConsumerTraits::MemoryType memory_type,
+                             base::MemoryLimit memory_limit) = 0;
 };
 
 }  // namespace content
