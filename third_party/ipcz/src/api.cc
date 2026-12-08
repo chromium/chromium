@@ -7,7 +7,6 @@
 #include <memory>
 
 #include "api.h"
-#include "base/no_destructor.h"
 #include "ipcz/api_context.h"
 #include "ipcz/api_object.h"
 #include "ipcz/application_object.h"
@@ -21,8 +20,10 @@
 #include "ipcz/router.h"
 #include "util/ref_counted.h"
 
-class IpczAPIImpl : public IpczAPI {
+class IpczAPIImpl final : public IpczAPI {
  public:
+  constexpr IpczAPIImpl() = default;
+
   IpczResult Close(IpczHandle handle,
                    uint32_t flags,
                    const void* options) const override;
@@ -455,6 +456,6 @@ IpczResult IpczAPIImpl::Unbox(IpczHandle handle,
 }
 
 const IpczAPI& GetIpczAPI() {
-  static const base::NoDestructor<IpczAPIImpl> api;
-  return *api;
+  static constexpr IpczAPIImpl kApi;
+  return kApi;
 }
