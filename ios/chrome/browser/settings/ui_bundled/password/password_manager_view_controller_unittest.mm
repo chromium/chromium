@@ -4,6 +4,10 @@
 
 #import "ios/chrome/browser/settings/ui_bundled/password/password_manager_view_controller.h"
 
+#import <UIKit/UIKit.h>
+
+#import <vector>
+
 #import "base/apple/foundation_util.h"
 #import "base/functional/bind.h"
 #import "base/ios/ios_util.h"
@@ -15,6 +19,7 @@
 #import "base/test/ios/wait_util.h"
 #import "base/test/metrics/histogram_tester.h"
 #import "base/test/run_until.h"
+#import "base/test/scoped_feature_list.h"
 #import "components/affiliations/core/browser/fake_affiliation_service.h"
 #import "components/application_locale_storage/application_locale_storage.h"
 #import "components/google/core/common/google_util.h"
@@ -24,6 +29,7 @@
 #import "components/password_manager/core/browser/password_manager_constants.h"
 #import "components/password_manager/core/browser/password_manager_test_utils.h"
 #import "components/password_manager/core/browser/password_store/password_form_converters.h"
+#import "components/password_manager/core/browser/password_store/stored_credential.h"
 #import "components/password_manager/core/browser/password_store/test_password_store.h"
 #import "components/sync/test/test_sync_service.h"
 #import "ios/chrome/browser/affiliations/model/ios_chrome_affiliation_service_factory.h"
@@ -35,6 +41,7 @@
 #import "ios/chrome/browser/passwords/model/ios_chrome_password_check_manager_factory.h"
 #import "ios/chrome/browser/passwords/model/ios_chrome_profile_password_store_factory.h"
 #import "ios/chrome/browser/passwords/model/password_check_observer_bridge.h"
+#import "ios/chrome/browser/settings/password/public/password_manager_ui_features.h"
 #import "ios/chrome/browser/settings/password/public/passwords_table_view_constants.h"
 #import "ios/chrome/browser/settings/ui_bundled/cells/inline_promo_cell.h"
 #import "ios/chrome/browser/settings/ui_bundled/cells/inline_promo_item.h"
@@ -44,6 +51,9 @@
 #import "ios/chrome/browser/settings/ui_bundled/password/passwords_consumer.h"
 #import "ios/chrome/browser/settings/ui_bundled/password/passwords_mediator.h"
 #import "ios/chrome/browser/settings/ui_bundled/password/passwords_settings_commands.h"
+#import "ios/chrome/browser/settings/ui_bundled/settings_navigation_controller.h"
+#import "ios/chrome/browser/settings/ui_bundled/settings_root_table_constants.h"
+#import "ios/chrome/browser/settings/ui_bundled/settings_root_table_view_controller.h"
 #import "ios/chrome/browser/shared/model/application_context/application_context.h"
 #import "ios/chrome/browser/shared/model/browser/test/test_browser.h"
 #import "ios/chrome/browser/shared/model/profile/test/test_profile_ios.h"
@@ -52,6 +62,7 @@
 #import "ios/chrome/browser/shared/ui/table_view/cells/table_view_detail_text_item.h"
 #import "ios/chrome/browser/shared/ui/table_view/cells/table_view_text_item.h"
 #import "ios/chrome/browser/shared/ui/table_view/legacy_chrome_table_view_controller_test.h"
+#import "ios/chrome/browser/shared/ui/table_view/table_view_model.h"
 #import "ios/chrome/browser/shared/ui/util/uikit_ui_util.h"
 #import "ios/chrome/browser/sync/model/sync_service_factory.h"
 #import "ios/chrome/browser/sync/model/test_sync_service_utils.h"
@@ -78,6 +89,59 @@ using ::password_manager::MockBulkLeakCheckService;
 using ::password_manager::PasswordForm;
 using ::password_manager::TestPasswordStore;
 
+// Invokes `button`'s target-action through `UIApplication`.
+bool SendBarButtonAction(UIBarButtonItem* button) {
+  return [UIApplication.sharedApplication sendAction:button.action
+                                                  to:button.target
+                                                from:button
+                                            forEvent:nil];
+}
+
+// Verifies the empty-state navigation bar and bottom toolbar chrome.
+void ExpectEmptyStateChrome(PasswordManagerViewController* controller) {
+  UINavigationItem* navigation_item = controller.navigationItem;
+  EXPECT_FALSE(navigation_item.leftItemsSupplementBackButton);
+  EXPECT_EQ(navigation_item.leftBarButtonItem, nil);
+  EXPECT_NSEQ(navigation_item.rightBarButtonItem.accessibilityIdentifier,
+              kSettingsDoneButtonId);
+  NSArray<UIBarButtonItem*>* toolbar_items = controller.toolbarItems;
+  ASSERT_EQ(toolbar_items.count, 3u);
+  EXPECT_NSEQ(toolbar_items[0].accessibilityIdentifier,
+              kSettingsToolbarSettingsButtonId);
+  EXPECT_EQ(toolbar_items[1].action, nullptr);
+  EXPECT_NSEQ(toolbar_items[2].accessibilityIdentifier,
+              kSettingsToolbarAddButtonId);
+}
+
+// Verifies the non-empty, non-editing navigation bar and bottom toolbar chrome
+// when `kIOSPasswordManagerSortAndFilter` is enabled.
+void ExpectSortAndFilterChrome(PasswordManagerViewController* controller) {
+  UINavigationItem* navigation_item = controller.navigationItem;
+  EXPECT_TRUE(navigation_item.leftItemsSupplementBackButton);
+  UIBarButtonItem* settings_button = navigation_item.leftBarButtonItem;
+  ASSERT_NE(settings_button, nil);
+  EXPECT_NSEQ(settings_button.accessibilityIdentifier,
+              kSettingsToolbarSettingsButtonId);
+  EXPECT_NSEQ(settings_button.accessibilityLabel,
+              l10n_util::GetNSString(IDS_IOS_PASSWORD_SETTINGS));
+  EXPECT_NSEQ(settings_button.image,
+              SymbolWithConfiguration(SymbolSettings, nil));
+  EXPECT_NSEQ(settings_button.title, nil);
+  EXPECT_NSEQ(navigation_item.rightBarButtonItem.accessibilityIdentifier,
+              kSettingsDoneButtonId);
+  NSArray<UIBarButtonItem*>* toolbar_items = controller.toolbarItems;
+  ASSERT_EQ(toolbar_items.count, 2u);
+  UIBarButtonItem* edit_button = toolbar_items[0];
+  EXPECT_NSEQ(edit_button.accessibilityIdentifier,
+              kSettingsToolbarEditButtonId);
+  EXPECT_NSEQ(edit_button.accessibilityLabel,
+              l10n_util::GetNSString(IDS_IOS_NAVIGATION_BAR_EDIT_BUTTON));
+  EXPECT_NSEQ(edit_button.image, SymbolWithConfiguration(SymbolPencil, nil));
+  EXPECT_NSEQ(edit_button.title, nil);
+  EXPECT_TRUE(edit_button.enabled);
+  EXPECT_EQ(toolbar_items[1].action, nullptr);
+}
+
 // Use this test suite for tests that verify behaviors of
 // PasswordManagerViewController before loading the passwords for the first time
 // has finished. All other tests should go in PasswordManagerViewControllerTest.
@@ -85,6 +149,10 @@ class PasswordManagerViewControllerTest
     : public LegacyChromeTableViewControllerTest {
  protected:
   PasswordManagerViewControllerTest() = default;
+  explicit PasswordManagerViewControllerTest(
+      const std::vector<base::test::FeatureRef>& enabled_features,
+      const std::vector<base::test::FeatureRef>& disabled_features = {})
+      : scoped_feature_list_(enabled_features, disabled_features) {}
 
   void SetUp() override {
     LegacyChromeTableViewControllerTest::SetUp();
@@ -146,8 +214,43 @@ class PasswordManagerViewControllerTest
   }
 
   void TearDown() override {
+    DismissPresentedViewControllerIfNeeded();
     [mediator_ disconnect];
     LegacyChromeTableViewControllerTest::TearDown();
+  }
+
+  // Presents `navigation_controller` from `scoped_window_`'s root view
+  // controller and waits for the presentation to complete.
+  void PresentNavigationController(
+      UINavigationController* navigation_controller) {
+    root_view_controller_ = scoped_window_.Get().rootViewController;
+    __block bool presentation_finished = false;
+    [root_view_controller_ presentViewController:navigation_controller
+                                        animated:NO
+                                      completion:^{
+                                        presentation_finished = true;
+                                      }];
+    ASSERT_TRUE(base::test::ios::WaitUntilConditionOrTimeout(
+        base::test::ios::kWaitForUIElementTimeout, ^bool {
+          return presentation_finished;
+        }));
+  }
+
+  // Dismisses any view controller currently presented on
+  // `root_view_controller_` and waits for dismissal to complete.
+  void DismissPresentedViewControllerIfNeeded() {
+    if (!root_view_controller_.presentedViewController) {
+      return;
+    }
+    __block bool dismissal_finished = false;
+    [root_view_controller_ dismissViewControllerAnimated:NO
+                                              completion:^{
+                                                dismissal_finished = true;
+                                              }];
+    EXPECT_TRUE(base::test::ios::WaitUntilConditionOrTimeout(
+        base::test::ios::kWaitForUIElementTimeout, ^bool {
+          return dismissal_finished;
+        }));
   }
 
   int GetSectionIndex(PasswordSectionIdentifier section) {
@@ -350,6 +453,7 @@ class PasswordManagerViewControllerTest
 
   void RunUntilIdle() { task_environment_.RunUntilIdle(); }
 
+  base::test::ScopedFeatureList scoped_feature_list_;
   web::WebTaskEnvironment task_environment_;
   IOSChromeScopedTestingLocalState scoped_testing_local_state_;
   std::unique_ptr<TestProfileIOS> profile_;
@@ -1397,6 +1501,210 @@ TEST_F(PasswordManagerViewControllerTest, ManageAccountHeaderIsBeingUpdated) {
                                        ->GetTag()
                                        .tag_string()))];
   EXPECT_NSEQ(header.urls[0].nsurl, expectedHeaderUrl.nsurl);
+}
+
+// Test fixture disabling `kIOSPasswordManagerSortAndFilter` before controller
+// initialization.
+class PasswordManagerViewControllerSortAndFilterDisabledTest
+    : public PasswordManagerViewControllerTest {
+ protected:
+  PasswordManagerViewControllerSortAndFilterDisabledTest()
+      : PasswordManagerViewControllerTest(
+            /*enabled_features=*/{},
+            /*disabled_features=*/{password_manager::features::
+                                       kIOSPasswordManagerSortAndFilter}) {}
+};
+
+// Tests that disabling `kIOSPasswordManagerSortAndFilter` preserves the legacy
+// navigation bar, bottom toolbar, and in-table "Add password…" section.
+TEST_F(PasswordManagerViewControllerSortAndFilterDisabledTest,
+       FlagDisabledPreservesLegacyChrome) {
+  PasswordManagerViewController* passwords_controller =
+      GetPasswordManagerViewController();
+  UINavigationController* navigation_controller =
+      [[UINavigationController alloc]
+          initWithRootViewController:passwords_controller];
+  ASSERT_EQ(navigation_controller.topViewController, passwords_controller);
+
+  AddSavedForm1();
+
+  UINavigationItem* navigation_item = passwords_controller.navigationItem;
+  EXPECT_FALSE(navigation_item.leftItemsSupplementBackButton);
+  EXPECT_EQ(navigation_item.leftBarButtonItem, nil);
+  EXPECT_NSEQ(navigation_item.rightBarButtonItem.accessibilityIdentifier,
+              kSettingsDoneButtonId);
+  EXPECT_TRUE([passwords_controller.tableViewModel
+      hasSectionForSectionIdentifier:SectionIdentifierAddPasswordButton]);
+
+  NSArray<UIBarButtonItem*>* toolbar_items = passwords_controller.toolbarItems;
+  ASSERT_EQ(toolbar_items.count, 3u);
+  EXPECT_NSEQ(toolbar_items[0].accessibilityIdentifier,
+              kSettingsToolbarSettingsButtonId);
+  EXPECT_EQ(toolbar_items[1].action, nullptr);
+  UIBarButtonItem* select_button = toolbar_items[2];
+  EXPECT_NSEQ(select_button.accessibilityIdentifier,
+              kSettingsToolbarEditButtonId);
+  EXPECT_NSEQ(select_button.title,
+              l10n_util::GetNSString(IDS_IOS_SETTINGS_TOOLBAR_SELECT));
+  EXPECT_EQ(select_button.image, nil);
+}
+
+// Test fixture enabling `kIOSPasswordManagerSortAndFilter` before controller
+// initialization.
+class PasswordManagerViewControllerSortAndFilterTest
+    : public PasswordManagerViewControllerTest {
+ protected:
+  PasswordManagerViewControllerSortAndFilterTest()
+      : PasswordManagerViewControllerTest(
+            /*enabled_features=*/{
+                password_manager::features::kIOSPasswordManagerSortAndFilter}) {
+  }
+};
+
+// Tests navigation bar and bottom toolbar chrome across empty, blocked-only,
+// and saved-password states when `kIOSPasswordManagerSortAndFilter` is enabled.
+TEST_F(PasswordManagerViewControllerSortAndFilterTest,
+       NavigationBarAndToolbarChrome) {
+  PasswordManagerViewController* passwords_controller =
+      GetPasswordManagerViewController();
+  UINavigationController* navigation_controller =
+      [[UINavigationController alloc]
+          initWithRootViewController:passwords_controller];
+  ASSERT_EQ(navigation_controller.topViewController, passwords_controller);
+
+  // Initial empty state keeps the legacy "Settings" and "Add" toolbar.
+  ASSERT_NO_FATAL_FAILURE(ExpectEmptyStateChrome(passwords_controller));
+
+  // Blocked-sites-only transitions into the navigation-bar "Settings" and
+  // bottom-toolbar "Edit" layout, keeping the in-table "Add password…" row.
+  AddBlockedForm1();
+  ASSERT_NO_FATAL_FAILURE(ExpectSortAndFilterChrome(passwords_controller));
+  EXPECT_TRUE([passwords_controller.tableViewModel
+      hasSectionForSectionIdentifier:SectionIdentifierAddPasswordButton]);
+
+  // Removing the last blocked login resets back to the empty-state chrome.
+  const TestPasswordStore::PasswordMap logins =
+      GetAllLoginsSync(&GetTestStore());
+  ASSERT_TRUE(logins.contains("http://www.secret.com/"));
+  password_manager::StoredCredential blocked_login =
+      password_manager::FromPasswordForm(
+          logins.at("http://www.secret.com/").at(0));
+  GetTestStore().RemoveLogin(FROM_HERE, blocked_login);
+  ASSERT_TRUE(base::test::RunUntil([&]() {
+    return passwords_controller.navigationItem.leftBarButtonItem == nil &&
+           passwords_controller.toolbarItems.count == 3u;
+  }));
+  ASSERT_NO_FATAL_FAILURE(ExpectEmptyStateChrome(passwords_controller));
+
+  // Saved passwords show the updated chrome and wire the settings gear action.
+  AddSavedForm1();
+  ASSERT_NO_FATAL_FAILURE(ExpectSortAndFilterChrome(passwords_controller));
+  EXPECT_TRUE([passwords_controller.tableViewModel
+      hasSectionForSectionIdentifier:SectionIdentifierAddPasswordButton]);
+
+  OCMExpect([password_manager_view_controller_presentation_delegate_mock_
+      showPasswordSettingsSubmenu]);
+  EXPECT_TRUE(SendBarButtonAction(
+      passwords_controller.navigationItem.leftBarButtonItem));
+  EXPECT_OCMOCK_VERIFY(
+      password_manager_view_controller_presentation_delegate_mock_);
+}
+
+// Tests normal edit mode, search edit mode, and deleting the last credential
+// back to empty state when `kIOSPasswordManagerSortAndFilter` is enabled.
+TEST_F(PasswordManagerViewControllerSortAndFilterTest,
+       EditModeAndEmptyStateChrome) {
+  PasswordManagerViewController* passwords_controller =
+      GetPasswordManagerViewController();
+  UINavigationController* navigation_controller =
+      [[UINavigationController alloc]
+          initWithRootViewController:passwords_controller];
+  // Present in the test window so `-showScrim` has a table superview when
+  // simulating search presentation.
+  ASSERT_NO_FATAL_FAILURE(PresentNavigationController(navigation_controller));
+  ASSERT_EQ(navigation_controller.topViewController, passwords_controller);
+
+  AddSavedForm1();
+  ASSERT_NO_FATAL_FAILURE(ExpectSortAndFilterChrome(passwords_controller));
+
+  UINavigationItem* navigation_item = passwords_controller.navigationItem;
+  TableViewModel* table_view_model = passwords_controller.tableViewModel;
+
+  // Tapping the bottom-toolbar "Edit" pencil button enters edit mode.
+  EXPECT_TRUE(SendBarButtonAction(passwords_controller.toolbarItems[0]));
+  EXPECT_TRUE(passwords_controller.tableView.editing);
+  EXPECT_FALSE(
+      navigation_item.searchController.searchBar.userInteractionEnabled);
+  EXPECT_FALSE(passwords_controller.deleteButton.enabled);
+  EXPECT_FALSE(navigation_item.leftItemsSupplementBackButton);
+  EXPECT_EQ(navigation_item.leftBarButtonItem, nil);
+  NSArray<UIBarButtonItem*>* toolbar_items = passwords_controller.toolbarItems;
+  ASSERT_EQ(toolbar_items.count, 3u);
+  EXPECT_EQ(toolbar_items[0].action, nullptr);
+  EXPECT_NSEQ(toolbar_items[1].accessibilityIdentifier,
+              kSettingsToolbarDeleteButtonId);
+  EXPECT_EQ(toolbar_items[2].action, nullptr);
+
+  UIBarButtonItem* done_button = navigation_item.rightBarButtonItem;
+  ASSERT_NE(done_button, nil);
+  EXPECT_NSEQ(done_button.accessibilityIdentifier,
+              kSettingsToolbarEditDoneButtonId);
+  EXPECT_TRUE(SendBarButtonAction(done_button));
+  EXPECT_FALSE(passwords_controller.tableView.editing);
+  EXPECT_TRUE(
+      navigation_item.searchController.searchBar.userInteractionEnabled);
+  ASSERT_NO_FATAL_FAILURE(ExpectSortAndFilterChrome(passwords_controller));
+
+  // Entering edit mode during search shows "Delete" and "Done" in the toolbar,
+  // and exiting restores the search and non-search states.
+  UISearchController* search_controller = navigation_item.searchController;
+  ASSERT_NE(search_controller, nil);
+  [passwords_controller willPresentSearchController:search_controller];
+  ASSERT_FALSE([table_view_model
+      hasSectionForSectionIdentifier:SectionIdentifierPasswordCheck]);
+  SetEditing(true);
+  EXPECT_FALSE(navigation_item.leftItemsSupplementBackButton);
+  EXPECT_EQ(navigation_item.leftBarButtonItem, nil);
+  toolbar_items = passwords_controller.toolbarItems;
+  ASSERT_EQ(toolbar_items.count, 3u);
+  EXPECT_NSEQ(toolbar_items[0].accessibilityIdentifier,
+              kSettingsToolbarDeleteButtonId);
+  EXPECT_EQ(toolbar_items[1].action, nullptr);
+  EXPECT_NSEQ(toolbar_items[2].accessibilityIdentifier,
+              kSettingsToolbarEditDoneButtonId);
+
+  SetEditing(false);
+  ASSERT_NO_FATAL_FAILURE(ExpectSortAndFilterChrome(passwords_controller));
+
+  [passwords_controller willDismissSearchController:search_controller];
+  EXPECT_TRUE([table_view_model
+      hasSectionForSectionIdentifier:SectionIdentifierPasswordCheck]);
+  EXPECT_TRUE([table_view_model
+      hasSectionForSectionIdentifier:SectionIdentifierAddPasswordButton]);
+
+  // Deleting the last credential while `_tableIsInSearchMode` is still `YES`
+  // exits edit mode and restores empty-state chrome ahead of search/flag
+  // branches.
+  [passwords_controller willPresentSearchController:search_controller];
+  SetEditing(true);
+  ASSERT_TRUE(passwords_controller.tableView.editing);
+  [passwords_controller deleteItemAtIndexPathsForTesting:@[
+    [NSIndexPath
+        indexPathForRow:0
+              inSection:GetSectionIndex(SectionIdentifierSavedPasswords)]
+  ]];
+  ASSERT_TRUE(base::test::ios::WaitUntilConditionOrTimeout(
+      base::test::ios::kWaitForUIElementTimeout, ^bool {
+        return !passwords_controller.tableView.editing &&
+               navigation_item.leftBarButtonItem == nil &&
+               passwords_controller.toolbarItems.count == 3u &&
+               ![passwords_controller.tableViewModel
+                   hasSectionForSectionIdentifier:
+                       SectionIdentifierSavedPasswords];
+      }));
+  EXPECT_TRUE(GetAllLoginsSync(&GetTestStore()).empty());
+  EXPECT_FALSE(passwords_controller.tableView.editing);
+  ASSERT_NO_FATAL_FAILURE(ExpectEmptyStateChrome(passwords_controller));
 }
 
 }  // namespace

@@ -22,6 +22,7 @@
 #import "ios/chrome/browser/net/model/crurl.h"
 #import "ios/chrome/browser/passwords/model/password_checkup_metrics.h"
 #import "ios/chrome/browser/passwords/ui/create_password_manager_title_view.h"
+#import "ios/chrome/browser/settings/password/public/password_manager_ui_features.h"
 #import "ios/chrome/browser/settings/password/public/passwords_table_view_constants.h"
 #import "ios/chrome/browser/settings/ui_bundled/cells/inline_promo_cell.h"
 #import "ios/chrome/browser/settings/ui_bundled/cells/inline_promo_item.h"
@@ -39,6 +40,7 @@
 #import "ios/chrome/browser/settings/ui_bundled/settings_root_table_view_controller.h"
 #import "ios/chrome/browser/shared/ui/elements/home_waiting_view.h"
 #import "ios/chrome/browser/shared/ui/image/image_names.h"
+#import "ios/chrome/browser/shared/ui/symbols/symbols.h"
 #import "ios/chrome/browser/shared/ui/table_view/cells/table_view_link_header_footer_item.h"
 #import "ios/chrome/browser/shared/ui/table_view/cells/table_view_text_header_footer_item.h"
 #import "ios/chrome/browser/shared/ui/table_view/cells/table_view_text_item.h"
@@ -247,6 +249,10 @@ void AppendSectionToModel(TableViewModel* model,
   UIBarButtonItem* _doneEditingButtonForToolbar;
   // The button to start editing passwords.
   UIBarButtonItem* _selectButton;
+  // The settings gear button for the navigation bar.
+  UIBarButtonItem* _settingsButtonInNavigationBar;
+  // The pencil icon button for the bottom toolbar to start editing passwords.
+  UIBarButtonItem* _editButtonInToolbar;
 }
 
 @synthesize manageAccountLinkItem = _manageAccountLinkItem;
@@ -541,39 +547,71 @@ void AppendSectionToModel(TableViewModel* model,
 }
 
 - (void)updateUIForEditState {
-  [self.navigationController setToolbarHidden:self.shouldHideToolbar
+  [self.navigationController setToolbarHidden:[self shouldHideToolbar]
                                      animated:YES];
 
-  self.navigationItem.rightBarButtonItem =
-      self.tableView.editing ? self.doneEditingButtonForNavigationBar
-                             : self.closeButton;
+  BOOL isEditing = self.tableView.editing;
+  UINavigationItem* navigationItem = self.navigationItem;
+  if (password_manager::features::IsPasswordManagerSortAndFilterEnabled()) {
+    if (isEditing || [self shouldShowEmptyStateView]) {
+      navigationItem.leftBarButtonItem = nil;
+      navigationItem.leftItemsSupplementBackButton = NO;
+    } else {
+      navigationItem.leftItemsSupplementBackButton = YES;
+      navigationItem.leftBarButtonItem = [self settingsButtonInNavigationBar];
+    }
+  }
+
+  navigationItem.rightBarButtonItem =
+      isEditing ? [self doneEditingButtonForNavigationBar] : [self closeButton];
   [self updatedToolbarForEditState];
 }
 
 // Updates the toolbar based on the current edit state.
 - (void)updatedToolbarForEditState {
-  UIBarButtonItem* flexibleSpace = [[UIBarButtonItem alloc]
-      initWithBarButtonSystemItem:UIBarButtonSystemItemFlexibleSpace
-                           target:nil
-                           action:nil];
-
-  UIBarButtonItem* leadingButton = flexibleSpace;
-  UIBarButtonItem* trailingButton = flexibleSpace;
-  UIBarButtonItem* middleButton = flexibleSpace;
-  BOOL isEditing = self.tableView.editing;
-
-  if (_tableIsInSearchMode) {
-    trailingButton =
-        isEditing ? self.doneEditingButtonForToolbar : self.selectButton;
-    leadingButton =
-        isEditing ? self.deleteButton : self.settingsButtonInToolbar;
-  } else {
-    trailingButton = isEditing ? flexibleSpace : self.addOrSelectButton;
-    middleButton = isEditing ? self.deleteButton : flexibleSpace;
-    leadingButton = isEditing ? flexibleSpace : self.settingsButtonInToolbar;
+  if (self.tableView.editing) {
+    NSArray<UIBarButtonItem*>* toolbarItems =
+        _tableIsInSearchMode
+            ? @[
+                self.deleteButton,
+                [UIBarButtonItem flexibleSpaceItem],
+                [self doneEditingButtonForToolbar],
+              ]
+            : @[
+                [UIBarButtonItem flexibleSpaceItem],
+                self.deleteButton,
+                [UIBarButtonItem flexibleSpaceItem],
+              ];
+    [self setToolbarItems:toolbarItems animated:YES];
+    return;
   }
 
-  [self setToolbarItems:@[ leadingButton, middleButton, trailingButton ]
+  if ([self shouldShowEmptyStateView]) {
+    [self setToolbarItems:@[
+      self.settingsButtonInToolbar,
+      [UIBarButtonItem flexibleSpaceItem],
+      self.addButtonInToolbar,
+    ]
+                 animated:YES];
+    return;
+  }
+
+  if (password_manager::features::IsPasswordManagerSortAndFilterEnabled()) {
+    // TODO(crbug.com/584663452): Add the "Add password…" and "Sort" buttons
+    // to the toolbar.
+    [self setToolbarItems:@[
+      [self editButtonInToolbar],
+      [UIBarButtonItem flexibleSpaceItem],
+    ]
+                 animated:YES];
+    return;
+  }
+
+  [self setToolbarItems:@[
+    self.settingsButtonInToolbar,
+    [UIBarButtonItem flexibleSpaceItem],
+    [self selectButton],
+  ]
                animated:YES];
 }
 
@@ -2019,11 +2057,38 @@ void AppendSectionToModel(TableViewModel* model,
   return _doneEditingButtonForToolbar;
 }
 
-// Returns either the "Add" button or the "Select" button based on the current
-// state.
-- (UIBarButtonItem*)addOrSelectButton {
-  return [self shouldShowEmptyStateView] ? [self addButtonInToolbar]
-                                         : [self selectButton];
+// Returns the settings gear button for the navigation bar.
+- (UIBarButtonItem*)settingsButtonInNavigationBar {
+  if (!_settingsButtonInNavigationBar) {
+    _settingsButtonInNavigationBar = [[UIBarButtonItem alloc]
+        initWithImage:SymbolWithConfiguration(SymbolSettings, nil)
+                style:UIBarButtonItemStylePlain
+               target:self
+               action:@selector(settingsButtonCallback)];
+    _settingsButtonInNavigationBar.accessibilityLabel =
+        l10n_util::GetNSString(IDS_IOS_PASSWORD_SETTINGS);
+    // Reuse `kSettingsToolbarSettingsButtonId` to preserve existing EG test
+    // matchers (e.g., `OpenSettingsSubmenu()`).
+    _settingsButtonInNavigationBar.accessibilityIdentifier =
+        kSettingsToolbarSettingsButtonId;
+  }
+  return _settingsButtonInNavigationBar;
+}
+
+// Returns the pencil icon button for the bottom toolbar that starts editing
+// passwords.
+- (UIBarButtonItem*)editButtonInToolbar {
+  if (!_editButtonInToolbar) {
+    _editButtonInToolbar = [[UIBarButtonItem alloc]
+        initWithImage:SymbolWithConfiguration(SymbolPencil, nil)
+                style:UIBarButtonItemStylePlain
+               target:self
+               action:@selector(editButtonPressed)];
+    _editButtonInToolbar.accessibilityLabel =
+        l10n_util::GetNSString(IDS_IOS_NAVIGATION_BAR_EDIT_BUTTON);
+    _editButtonInToolbar.accessibilityIdentifier = kSettingsToolbarEditButtonId;
+  }
+  return _editButtonInToolbar;
 }
 
 // Closes the password manager.

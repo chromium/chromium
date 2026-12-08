@@ -2,6 +2,8 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
+#import <Foundation/Foundation.h>
+
 #import <utility>
 
 #import "base/functional/callback.h"
@@ -27,6 +29,7 @@
 #import "ios/chrome/browser/passwords/model/password_manager_app_interface.h"
 #import "ios/chrome/browser/policy/model/policy_earl_grey_utils.h"
 #import "ios/chrome/browser/settings/manage_sync/public/manage_sync_settings_constants.h"
+#import "ios/chrome/browser/settings/password/public/password_manager_ui_features.h"
 #import "ios/chrome/browser/settings/password/public/passwords_table_view_constants.h"
 #import "ios/chrome/browser/settings/password/reauthentication/public/local_reauthentication_constants.h"
 #import "ios/chrome/browser/settings/ui_bundled/password/password_details/password_details_table_view_constants.h"
@@ -50,6 +53,7 @@
 #import "ios/chrome/test/earl_grey/earl_grey_scoped_block_swizzler.h"
 #import "ios/chrome/test/earl_grey/test_switches.h"
 #import "ios/chrome/test/scoped_eg_synchronization_disabler.h"
+#import "ios/testing/earl_grey/app_launch_configuration.h"
 #import "ios/testing/earl_grey/app_launch_manager.h"
 #import "ios/testing/earl_grey/earl_grey_test.h"
 #import "ios/testing/earl_grey/matchers.h"
@@ -57,6 +61,7 @@
 #import "ios/third_party/earl_grey2/src/CommonLib/Matcher/GREYLayoutConstraint.h"  // nogncheck
 #import "ios/web/public/test/element_selector.h"
 #import "ui/base/l10n/l10n_util.h"
+#import "ui/base/l10n/l10n_util_mac.h"
 
 using base::test::ios::kWaitForUIElementTimeout;
 using base::test::ios::WaitUntilConditionOrTimeout;
@@ -68,6 +73,7 @@ using chrome_test_util::NavigationBarDoneButton;
 using chrome_test_util::PasswordsTableViewMatcher;
 using chrome_test_util::SettingsDoneButton;
 using chrome_test_util::SettingsNavigationBar;
+using chrome_test_util::SettingsToolbarEditButton;
 using chrome_test_util::SwipeActionDeleteButton;
 using chrome_test_util::TextFieldForCellWithLabelId;
 using chrome_test_util::TurnTableViewSwitchOn;
@@ -318,6 +324,37 @@ id<GREYMatcher> AddPasswordSaveButton() {
 
 id<GREYMatcher> ToolbarSettingsSubmenuButton() {
   return grey_accessibilityID(kSettingsToolbarSettingsButtonId);
+}
+
+// Returns matcher for an element inside `SettingsNavigationBar()` or
+// `_UIFloatingBarContainerView` when present.
+id<GREYMatcher> SettingsNavigationBarOrFloatingBar() {
+  Class floating_bar_class = NSClassFromString(@"_UIFloatingBarContainerView");
+  if (floating_bar_class) {
+    return grey_anyOf(grey_ancestor(SettingsNavigationBar()),
+                      grey_ancestor(grey_kindOfClass(floating_bar_class)), nil);
+  }
+  return grey_ancestor(SettingsNavigationBar());
+}
+
+// Returns matcher for the "Settings" gear button in the navigation bar,
+// distinguished from the bottom-toolbar "Settings" text button by its
+// `IDS_IOS_PASSWORD_SETTINGS` accessibility label (since
+// `_UIFloatingBarContainerView` can wrap either bar on iOS 27+).
+id<GREYMatcher> NavigationBarPasswordSettingsButton() {
+  return grey_allOf(ToolbarSettingsSubmenuButton(),
+                    ButtonWithAccessibilityLabelId(IDS_IOS_PASSWORD_SETTINGS),
+                    SettingsNavigationBarOrFloatingBar(), nil);
+}
+
+// Returns matcher for the "Edit" pencil button in the bottom toolbar,
+// distinguished from legacy "Select" by its
+// `IDS_IOS_NAVIGATION_BAR_EDIT_BUTTON` accessibility label.
+id<GREYMatcher> ToolbarEditPencilButton() {
+  return grey_allOf(
+      SettingsToolbarEditButton(),
+      ButtonWithAccessibilityLabelId(IDS_IOS_NAVIGATION_BAR_EDIT_BUTTON),
+      grey_not(grey_ancestor(SettingsNavigationBar())), nil);
 }
 
 // Returns matcher for the password details / add password view footer displayed
@@ -4176,6 +4213,83 @@ TAG_SMOKE_TEST(PasswordManagerAddTestCase, testAddNewPasswordCredential);
   // Check that the text view is the first responder.
   [[EarlGrey selectElementWithMatcher:PasswordDetailNote()]
       assertWithMatcher:grey_firstResponder()];
+}
+
+@end
+
+// Tests for the Password Manager credential sorting and filtering UI behind
+// `kIOSPasswordManagerSortAndFilter`.
+@interface PasswordManagerSortAndFilterTestCase : PasswordManagerTestCase
+@end
+
+@implementation PasswordManagerSortAndFilterTestCase
+
+#pragma mark - ChromeTestCase
+
+- (AppLaunchConfiguration)appConfigurationForTestCase {
+  AppLaunchConfiguration config = [super appConfigurationForTestCase];
+  config.features_enabled.push_back(
+      password_manager::features::kIOSPasswordManagerSortAndFilter);
+  return config;
+}
+
+#pragma mark - Tests
+
+// Tests that enabling `kIOSPasswordManagerSortAndFilter` shows the "Settings"
+// gear button alongside "Back" in the navigation bar and toggles edit mode
+// from the leading "Edit" pencil button in the bottom toolbar.
+- (void)testNavigationBarSettingsAndToolbarEdit {
+  SaveExamplePasswordForms();
+  OpenPasswordManager();
+
+  // Both "Back" and the top-bar "Settings" gear button should be visible, and
+  // the in-table "Add password…" row remains in the table.
+  [ChromeEarlGrey
+      waitForSufficientlyVisibleElementWithMatcher:NavigationBarBackButton()];
+  [ChromeEarlGrey waitForSufficientlyVisibleElementWithMatcher:
+                      NavigationBarPasswordSettingsButton()];
+  [ChromeEarlGrey
+      waitForSufficientlyVisibleElementWithMatcher:
+          grey_allOf(AddPasswordButton(),
+                     grey_ancestor(PasswordsTableViewMatcher()), nil)];
+  [ChromeEarlGrey verifyAccessibilityForCurrentScreen];
+
+  // Tapping "Settings" opens password settings; dismissing returns to the list.
+  OpenSettingsSubmenu();
+  [ChromeEarlGrey
+      waitForSufficientlyVisibleElementWithMatcher:PasswordSettingsTableView()];
+  [[EarlGrey selectElementWithMatcher:SettingsDoneButton()]
+      performAction:grey_tap()];
+  [ChromeEarlGrey
+      waitForUIElementToDisappearWithMatcher:PasswordSettingsTableView()];
+  [ChromeEarlGrey
+      waitForSufficientlyVisibleElementWithMatcher:PasswordsTableViewMatcher()];
+
+  // Tapping the leading "Edit" pencil button enters edit mode, hiding the
+  // "Settings" gear button and showing "Delete" and "Done".
+  [ChromeEarlGrey
+      waitForSufficientlyVisibleElementWithMatcher:ToolbarEditPencilButton()];
+  [[EarlGrey selectElementWithMatcher:ToolbarEditPencilButton()]
+      performAction:grey_tap()];
+  [ChromeEarlGrey waitForNotSufficientlyVisibleElementWithMatcher:
+                      ToolbarSettingsSubmenuButton()];
+  [ChromeEarlGrey
+      waitForSufficientlyVisibleElementWithMatcher:DeleteButtonAtBottom()];
+  [ChromeEarlGrey
+      waitForSufficientlyVisibleElementWithMatcher:EditDoneButton()];
+  [[EarlGrey selectElementWithMatcher:EditDoneButton()]
+      performAction:grey_tap()];
+
+  // Exiting edit mode restores the "Settings" gear button and bottom toolbar.
+  [ChromeEarlGrey waitForSufficientlyVisibleElementWithMatcher:
+                      NavigationBarPasswordSettingsButton()];
+  [ChromeEarlGrey
+      waitForSufficientlyVisibleElementWithMatcher:ToolbarEditPencilButton()];
+  [ChromeEarlGrey
+      waitForSufficientlyVisibleElementWithMatcher:SettingsDoneButton()];
+
+  [[EarlGrey selectElementWithMatcher:SettingsDoneButton()]
+      performAction:grey_tap()];
 }
 
 @end
