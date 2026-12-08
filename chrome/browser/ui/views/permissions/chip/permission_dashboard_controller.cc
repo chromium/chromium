@@ -325,8 +325,10 @@ bool PermissionDashboardController::Update(
       content_settings::PageSpecificContentSettings::GetForFrame(
           location_bar_->GetWebContents()->GetPrimaryMainFrame());
 
-  indicator_chip->SetVisible(true);
+  // Clear ignored state before showing the chip so `View::SetVisible(true)`
+  // does not see `!IsAccessibilityFocusable()` and spuriously advance focus.
   indicator_chip->SetAccessibilityIgnored(false);
+  indicator_chip->SetVisible(true);
 
   if (ShouldExpandChipIndicator(content_settings)) {
     is_verbose_ = false;

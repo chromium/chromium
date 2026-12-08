@@ -2,7 +2,9 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
+#include "base/memory/raw_ptr.h"
 #include "base/run_loop.h"
+#include "base/scoped_observation.h"
 #include "base/test/run_until.h"
 #include "base/time/time.h"
 #include "base/timer/timer.h"
@@ -11,6 +13,8 @@
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/location_bar/location_bar.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
+#include "chrome/browser/ui/views/frame/browser_view.h"
+#include "chrome/browser/ui/views/location_bar/location_bar_view.h"
 #include "chrome/browser/ui/views/permissions/chip/permission_chip_interface.h"
 #include "chrome/browser/ui/views/permissions/chip/permission_chip_view.h"
 #include "chrome/browser/ui/views/permissions/chip/permission_dashboard_controller.h"
@@ -29,6 +33,8 @@
 #include "net/test/embedded_test_server/embedded_test_server.h"
 #include "ui/base/l10n/l10n_util.h"
 #include "ui/gfx/animation/animation_test_api.h"
+#include "ui/views/accessibility/view_accessibility.h"
+#include "ui/views/view_observer.h"
 
 class AnimationObserver : public PermissionChipInterface::Observer {
  public:
@@ -399,5 +405,83 @@ IN_PROC_BROWSER_TEST_F(PermissionDashboardBrowserTest,
   WaitForAnimationCompletion();
   EXPECT_TRUE(chip->GetVisible());
   EXPECT_TRUE(dashboard_controller()->is_verbose());
+}
+
+// Regression test for b/591378378: verifies that the indicator chip clears
+// accessibility-ignored before `SetVisible(true)` runs so
+// `View::AdvanceFocusIfNecessary()` sees an accessibility-focusable view.
+IN_PROC_BROWSER_TEST_F(PermissionDashboardBrowserTest,
+                       ClearsAccessibilityIgnoredBeforeSetVisible) {
+  LocationBarView* location_bar_view =
+      BrowserView::GetBrowserViewForBrowser(browser())->GetLocationBarView();
+  if (!location_bar_view) {
+    GTEST_SKIP();
+  }
+  PermissionChipView* chip =
+      location_bar_view->permission_dashboard_view()->GetIndicatorChip();
+
+  content_settings::PageSpecificContentSettings* pscs =
+      content_settings::PageSpecificContentSettings::GetForFrame(
+          web_contents()->GetPrimaryMainFrame());
+  ASSERT_TRUE(pscs);
+
+  // Show and hide the indicator once so `HideIndicators()` marks the chip
+  // accessibility-ignored while hidden.
+  pscs->OnMediaStreamPermissionSet(
+      GURL("http://a.com"),
+      {content_settings::PageSpecificContentSettings::kCameraAccessed});
+  EXPECT_TRUE(chip->GetVisible());
+  ASSERT_TRUE(ui_test_utils::NavigateToURL(
+      browser(), embedded_test_server()->GetURL("b.com", "/empty.html")));
+  EXPECT_FALSE(chip->GetVisible());
+  ASSERT_TRUE(chip->GetViewAccessibility().GetIsIgnored());
+
+  class VisibilityAccessibilityObserver : public views::ViewObserver {
+   public:
+    explicit VisibilityAccessibilityObserver(PermissionChipView* chip)
+        : chip_(chip) {
+      observation_.Observe(chip);
+    }
+
+    void OnViewVisibilityChanged(views::View* observed_view,
+                                 views::View* starting_view,
+                                 bool visible) override {
+      if (observed_view == chip_ && starting_view == chip_ && visible) {
+        saw_visible_ = true;
+        is_ignored_during_set_visible_ =
+            chip_->GetViewAccessibility().GetIsIgnored();
+        is_focusable_during_set_visible_ =
+            chip_->GetViewAccessibility().IsAccessibilityFocusable();
+      }
+    }
+
+    bool saw_visible() const { return saw_visible_; }
+    bool is_ignored_during_set_visible() const {
+      return is_ignored_during_set_visible_;
+    }
+    bool is_focusable_during_set_visible() const {
+      return is_focusable_during_set_visible_;
+    }
+
+   private:
+    raw_ptr<PermissionChipView> chip_;
+    bool saw_visible_ = false;
+    bool is_ignored_during_set_visible_ = true;
+    bool is_focusable_during_set_visible_ = false;
+    base::ScopedObservation<views::View, views::ViewObserver> observation_{
+        this};
+  };
+
+  VisibilityAccessibilityObserver observer(chip);
+  pscs = content_settings::PageSpecificContentSettings::GetForFrame(
+      web_contents()->GetPrimaryMainFrame());
+  ASSERT_TRUE(pscs);
+  pscs->OnMediaStreamPermissionSet(
+      GURL("http://b.com"),
+      {content_settings::PageSpecificContentSettings::kCameraAccessed});
+
+  EXPECT_TRUE(observer.saw_visible());
+  EXPECT_FALSE(observer.is_ignored_during_set_visible());
+  EXPECT_TRUE(observer.is_focusable_during_set_visible());
 }
 #endif
