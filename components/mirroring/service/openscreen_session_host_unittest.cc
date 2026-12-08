@@ -854,6 +854,12 @@ class OpenscreenSessionHostTest : public mojom::ResourceProvider,
                : base::TimeDelta();
   }
 
+  double GetVideoSenderMaxFrameRate() const {
+    return session_host_->video_sender_
+               ? session_host_->video_sender_->GetMaxFrameRate()
+               : 0.0;
+  }
+
   void UpdateBandwidthEstimate(int bandwidth_estimate) {
     session_host_->UpdateBandwidthEstimate(bandwidth_estimate);
   }
@@ -1028,12 +1034,13 @@ class OpenscreenSessionHost30FpsTest : public OpenscreenSessionHostTest {
 };
 
 TEST_F(OpenscreenSessionHost60FpsTest,
-       ClampsVideoCaptureFrameRateWhenAnswerOmitsDisplay) {
+       Preserves60FpsWhenAnswerOmitsDisplayAndConstraints) {
   CreateSession(SessionType::VIDEO_ONLY);
   StartSession();
   EXPECT_EQ(video_host_->GetVideoCaptureParams().requested_format.frame_rate,
-            30.0f);
-  EXPECT_EQ(mirror_settings()->max_frame_rate(), 30.0);
+            60.0f);
+  EXPECT_EQ(mirror_settings()->max_frame_rate(), 60.0);
+  EXPECT_EQ(GetVideoSenderMaxFrameRate(), 60.0);
   StopSession();
 }
 

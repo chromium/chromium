@@ -921,12 +921,17 @@ void OpenscreenSessionHost::SetConstraints(
     video_config->min_playout_delay =
         std::min(video_config->max_playout_delay,
                  base::Milliseconds(video.max_delay.count()));
-    // `recommendations` is derived from the receiver's ANSWER; ignore
-    // non-positive values (for example when `display.dimensions` omits
-    // `frameRate` and defaults to 0).
+    // Most Cast receivers (including Android TV and CastLite) omit both
+    // `display` and `constraints` in `ANSWER`, leaving `recommendations.video`
+    // at Open Screen's 30 FPS default even after accepting a 60 FPS stream
+    // offer. Only clamp when the receiver reported non-default video
+    // recommendations with a positive frame rate (ignoring omitted
+    // `display.dimensions.frameRate`, which defaults to 0).
+    const bool has_video_recommendations =
+        video != openscreen::cast::capture_recommendations::Video{};
     const double recommended_frame_rate =
         static_cast<double>(video.maximum.frame_rate);
-    if (recommended_frame_rate > 0.0) {
+    if (has_video_recommendations && recommended_frame_rate > 0.0) {
       video_config->max_frame_rate =
           std::min(video_config->max_frame_rate, recommended_frame_rate);
       // Prioritize the stricter of the sender's and receiver's frame rate
