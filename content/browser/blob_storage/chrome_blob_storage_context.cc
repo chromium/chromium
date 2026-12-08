@@ -73,8 +73,6 @@ class BlobHandleImpl : public BlobHandle {
 
   ~BlobHandleImpl() override {}
 
-  std::string GetUUID() override { return handle_->uuid(); }
-
   mojo::PendingRemote<blink::mojom::Blob> PassBlob() override {
     mojo::PendingRemote<blink::mojom::Blob> result;
     GetIOThreadTaskRunner({})->PostTask(
@@ -331,27 +329,6 @@ ChromeBlobStorageContext::URLLoaderFactoryForUrl(
 
   return base::MakeRefCounted<network::WrapperSharedURLLoaderFactory>(
       std::move(blob_url_loader_factory_remote));
-}
-
-// static
-mojo::PendingRemote<blink::mojom::Blob> ChromeBlobStorageContext::GetBlobRemote(
-    BrowserContext* browser_context,
-    const std::string& uuid) {
-  CHECK_CURRENTLY_ON(BrowserThread::UI, base::NotFatalUntil::M159);
-  mojo::PendingRemote<blink::mojom::Blob> blob_remote;
-  GetIOThreadTaskRunner({})->PostTask(
-      FROM_HERE,
-      base::BindOnce(
-          [](scoped_refptr<ChromeBlobStorageContext> context,
-             mojo::PendingReceiver<blink::mojom::Blob> receiver,
-             const std::string& uuid) {
-            auto handle = context->context()->GetBlobDataFromUUID(uuid);
-            if (handle)
-              storage::BlobImpl::Create(std::move(handle), std::move(receiver));
-          },
-          base::WrapRefCounted(GetFor(browser_context)),
-          blob_remote.InitWithNewPipeAndPassReceiver(), uuid));
-  return blob_remote;
 }
 
 ChromeBlobStorageContext::~ChromeBlobStorageContext() = default;

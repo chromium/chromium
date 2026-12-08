@@ -142,11 +142,6 @@ class CONTENT_EXPORT ChromeBlobStorageContext
       StoragePartition* storage_partition,
       const GURL& url);
 
-  // Must be called on the UI thread.
-  static mojo::PendingRemote<blink::mojom::Blob> GetBlobRemote(
-      BrowserContext* browser_context,
-      const std::string& uuid);
-
  protected:
   virtual ~ChromeBlobStorageContext();
 

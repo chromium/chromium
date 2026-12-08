@@ -50,6 +50,7 @@
 #include "content/public/common/isolated_world_ids.h"
 #include "content/public/common/page_type.h"
 #include "content/public/test/test_utils.h"
+#include "mojo/public/cpp/bindings/pending_remote.h"
 #include "mojo/public/cpp/bindings/receiver_set.h"
 #include "mojo/public/cpp/test_support/test_utils.h"
 #include "net/base/load_flags.h"
@@ -132,6 +133,7 @@ class WebTouchEvent;
 struct TransferableMessage;
 
 namespace mojom {
+class Blob;
 class FrameWidget;
 }  // namespace mojom
 
@@ -2323,7 +2325,7 @@ class PwnMessageHelper {
   static void FileSystemWrite(RenderProcessHost* process,
                               int request_id,
                               GURL file_path,
-                              std::string blob_uuid,
+                              mojo::PendingRemote<blink::mojom::Blob> blob,
                               int64_t position,
                               const blink::StorageKey& storage_key);
 

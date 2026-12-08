@@ -4396,12 +4396,13 @@ void PwnMessageHelper::FileSystemCreate(RenderProcessHost* process,
 }
 
 // static
-void PwnMessageHelper::FileSystemWrite(RenderProcessHost* process,
-                                       int request_id,
-                                       GURL file_path,
-                                       std::string blob_uuid,
-                                       int64_t position,
-                                       const blink::StorageKey& storage_key) {
+void PwnMessageHelper::FileSystemWrite(
+    RenderProcessHost* process,
+    int request_id,
+    GURL file_path,
+    mojo::PendingRemote<blink::mojom::Blob> blob,
+    int64_t position,
+    const blink::StorageKey& storage_key) {
   TestFileapiOperationWaiter waiter;
   mojo::Remote<blink::mojom::FileSystemManager> file_system_manager =
       GetFileSystemManager(process, storage_key);
@@ -4410,9 +4411,9 @@ void PwnMessageHelper::FileSystemWrite(RenderProcessHost* process,
       &waiter, listener.InitWithNewPipeAndPassReceiver());
   mojo::Remote<blink::mojom::FileSystemCancellableOperation> op;
 
-  file_system_manager->Write(
-      file_path, process->GetBrowserContext()->GetBlobRemote(blob_uuid),
-      position, op.BindNewPipeAndPassReceiver(), std::move(listener));
+  file_system_manager->Write(file_path, std::move(blob), position,
+                             op.BindNewPipeAndPassReceiver(),
+                             std::move(listener));
   waiter.WaitForOperationToFinish();
 }
 

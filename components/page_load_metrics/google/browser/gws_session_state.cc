@@ -4,6 +4,7 @@
 
 #include "components/page_load_metrics/google/browser/gws_session_state.h"
 
+#include "base/memory/ptr_util.h"
 #include "base/metrics/histogram_functions.h"
 
 namespace page_load_metrics {

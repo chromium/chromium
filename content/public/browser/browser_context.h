@@ -27,10 +27,8 @@
 #include "content/public/browser/prefetch_request_status_listener.h"
 #include "content/public/browser/preload_pipeline_info.h"
 #include "content/public/browser/zoom_level_delegate.h"
-#include "mojo/public/cpp/bindings/pending_remote.h"
 #include "net/base/schemeful_site.h"
 #include "net/http/http_request_headers.h"
-#include "third_party/blink/public/mojom/blob/blob.mojom-forward.h"
 #include "third_party/blink/public/mojom/push_messaging/push_messaging.mojom-forward.h"
 #include "third_party/blink/public/mojom/push_messaging/push_messaging_status.mojom-forward.h"
 #include "third_party/perfetto/include/perfetto/tracing/traced_value_forward.h"
@@ -285,16 +283,6 @@ class CONTENT_EXPORT BrowserContext : public base::SupportsUserData {
 
   // Get a BlobStorageContext getter that needs to run on IO thread.
   BlobContextGetter GetBlobStorageContext();
-
-  // Returns a mojom::mojo::PendingRemote<blink::mojom::Blob> for a specific
-  // blob. If no blob exists with the given UUID, the
-  // mojo::PendingRemote<blink::mojom::Blob> pipe will close. This method should
-  // be called on the UI thread.
-  // TODO(mek): Blob UUIDs should be entirely internal to the blob system, so
-  // eliminate this method in favor of just passing around the
-  // mojo::PendingRemote<blink::mojom::Blob> directly.
-  mojo::PendingRemote<blink::mojom::Blob> GetBlobRemote(
-      const std::string& uuid);
 
   // Delivers a push message with |data| to the Service Worker identified by
   // |origin| and |service_worker_registration_id|. |record_network_requests|

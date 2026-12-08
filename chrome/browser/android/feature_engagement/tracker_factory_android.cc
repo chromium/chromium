@@ -2,8 +2,10 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#include "base/android/scoped_java_ref.h"
 #include "chrome/browser/feature_engagement/tracker_factory.h"
+
+#include "base/android/scoped_java_ref.h"
+#include "base/memory/ptr_util.h"
 #include "chrome/browser/profiles/profile.h"
 #include "components/feature_engagement/public/android/wrapping_test_tracker.h"
 #include "components/feature_engagement/public/tracker.h"

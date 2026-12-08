@@ -348,12 +348,6 @@ BrowserContext::BlobContextGetter BrowserContext::GetBlobStorageContext() {
                              chrome_blob_context);
 }
 
-mojo::PendingRemote<blink::mojom::Blob> BrowserContext::GetBlobRemote(
-    const std::string& uuid) {
-  CHECK_CURRENTLY_ON(BrowserThread::UI, base::NotFatalUntil::M159);
-  return ChromeBlobStorageContext::GetBlobRemote(this, uuid);
-}
-
 void BrowserContext::DeliverPushMessage(
     const GURL& origin,
     int64_t service_worker_registration_id,
