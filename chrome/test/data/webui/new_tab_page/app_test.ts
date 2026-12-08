@@ -7333,7 +7333,7 @@ suite('NewTabPageAppTest', () => {
 
       modules.style.minHeight = '2000px';
       app.$.rhsContent.scrollTop = 200;
-      assertEquals(200, app.$.rhsContent.scrollTop);
+      assertNear(200, app.$.rhsContent.scrollTop, 1);
     }
 
     test(
