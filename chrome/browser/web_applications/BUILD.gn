@@ -831,6 +831,7 @@ source_set("web_applications_test_support") {
     "//chrome/app/theme:chrome_unscaled_resources_grit",
     "//chrome/browser",
     "//chrome/browser:browser_process",
+    "//chrome/browser:global_features",
     "//chrome/browser:shell_integration",
     "//chrome/browser/apps/app_service",
     "//chrome/browser/apps/app_service:app_registry_cache_waiter",

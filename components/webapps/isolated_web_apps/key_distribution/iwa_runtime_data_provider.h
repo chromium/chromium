@@ -15,12 +15,8 @@
 #include "base/component_export.h"
 #include "base/functional/callback.h"
 #include "base/one_shot_event.h"
-#include "base/types/pass_key.h"
 #include "base/values.h"
 #include "components/webapps/isolated_web_apps/key_distribution/iwa_entitlements.h"
-
-class BrowserProcessImpl;
-class TestingBrowserProcess;
 
 namespace web_app {
 
@@ -68,11 +64,8 @@ class COMPONENT_EXPORT(ISOLATED_WEB_APPS) IwaRuntimeDataProvider {
 
   static IwaRuntimeDataProvider& GetInstance();
 
-  // Note that these methods do not take ownership of `instance`; the lifetime
-  // management remains the caller's responsibility.
-  static void SetInstance(
-      base::PassKey<BrowserProcessImpl, TestingBrowserProcess>,
-      IwaRuntimeDataProvider* instance);
+  // Overrides `GetInstance()` for the lifetime of the returned `AutoReset`;
+  // `instance` is not owned and must outlive the override scope.
   static base::AutoReset<IwaRuntimeDataProvider*> SetInstanceForTesting(
       IwaRuntimeDataProvider* instance);
 
@@ -108,6 +101,11 @@ class COMPONENT_EXPORT(ISOLATED_WEB_APPS) IwaRuntimeDataProvider {
       const std::string& web_bundle_id) const = 0;
 
   virtual void WriteDebugMetadata(base::DictValue& log) const = 0;
+
+ protected:
+  // Registers or clears the non-owning default provider instance.
+  static void SetDefaultInstance(IwaRuntimeDataProvider* instance);
+  static void ClearDefaultInstance(IwaRuntimeDataProvider* instance);
 };
 
 }  // namespace web_app

@@ -18,6 +18,7 @@
 #include "base/feature_list.h"
 #include "base/files/file_path.h"
 #include "base/functional/callback.h"
+#include "base/memory/weak_ptr.h"
 #include "base/observer_list.h"
 #include "base/observer_list_types.h"
 #include "base/one_shot_event.h"
@@ -31,19 +32,10 @@
 #include "components/webapps/isolated_web_apps/key_distribution/iwa_runtime_data_provider.h"
 #include "components/webapps/isolated_web_apps/key_distribution/proto/key_distribution.pb.h"
 
-class BrowserProcessImpl;
-class TestingBrowserProcess;
-
-namespace component_updater {
-class IwaKeyDistributionComponentInstallerPolicy;
-}  // namespace component_updater
-
-class WebAppInternalsHandler;
-
 namespace web_app {
 
-// This class is a singleton responsible for processing the IWA Key Distribution
-// Component data.
+// Processes the IWA Key Distribution Component data and registers itself as the
+// default `IwaRuntimeDataProvider` for its lifetime.
 class COMPONENT_EXPORT(ISOLATED_WEB_APPS) IwaKeyDistributionInfoProvider
     : public IwaRuntimeDataProvider {
  public:
@@ -58,18 +50,12 @@ class COMPONENT_EXPORT(ISOLATED_WEB_APPS) IwaKeyDistributionInfoProvider
 
   using QueueOnDemandUpdateCallback = base::RepeatingCallback<void(
       base::PassKey<IwaKeyDistributionInfoProvider>)>;
+  using OnComponentReadyCallback =
+      base::RepeatingCallback<void(const base::Version& component_version,
+                                   const base::FilePath& file_path,
+                                   bool is_preloaded)>;
 
-  using InstanceAccessKey = base::PassKey<
-      BrowserProcessImpl,
-      component_updater::IwaKeyDistributionComponentInstallerPolicy,
-      IwaKeyDistributionInfoProvider,
-      TestingBrowserProcess,
-      WebAppInternalsHandler>;
-
-  static IwaKeyDistributionInfoProvider& GetInstance(InstanceAccessKey);
-  static IwaKeyDistributionInfoProvider& GetInstanceForTesting();
-  static void DestroyInstanceForTesting();
-
+  IwaKeyDistributionInfoProvider();
   ~IwaKeyDistributionInfoProvider() override;
 
   IwaKeyDistributionInfoProvider(const IwaKeyDistributionInfoProvider&) =
@@ -78,6 +64,7 @@ class COMPONENT_EXPORT(ISOLATED_WEB_APPS) IwaKeyDistributionInfoProvider
       const IwaKeyDistributionInfoProvider&) = delete;
 
   void SetUp(QueueOnDemandUpdateCallback callback);
+  OnComponentReadyCallback GetComponentReadyCallback();
 
   // IwaRuntimeDataProvider:
   const IwaRuntimeDataProvider::KeyRotationInfo* GetKeyRotationInfo(
@@ -130,8 +117,6 @@ class COMPONENT_EXPORT(ISOLATED_WEB_APPS) IwaKeyDistributionInfoProvider
           void(base::expected<void, IwaComponentUpdateError>)> callback);
 
  private:
-  IwaKeyDistributionInfoProvider();
-
   struct Data {
     Data(KeyRotations key_rotations,
          SpecialAppPermissions special_app_permissions,
@@ -209,6 +194,8 @@ class COMPONENT_EXPORT(ISOLATED_WEB_APPS) IwaKeyDistributionInfoProvider
       base::expected<void, IwaComponentUpdateError>)>
       on_component_updated_for_testing_;
   bool skip_managed_checks_for_testing_ = false;
+
+  base::WeakPtrFactory<IwaKeyDistributionInfoProvider> weak_ptr_factory_{this};
 };
 
 #if BUILDFLAG(IS_CHROMEOS)

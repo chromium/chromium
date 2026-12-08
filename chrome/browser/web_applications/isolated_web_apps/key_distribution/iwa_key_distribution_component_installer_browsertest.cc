@@ -105,7 +105,7 @@ IN_PROC_BROWSER_TEST_F(IwaKeyDistributionComponentInstallBrowserTest,
 
   // Trigger a call to GetKeyRotationInfo() to ensure the correctness of logged
   // UMAs.
-  IwaKeyDistributionInfoProvider::GetInstanceForTesting().GetKeyRotationInfo(
+  test::GetKeyDistributionInfoProviderForTesting().GetKeyRotationInfo(
       "anything");
 
   EXPECT_THAT(
@@ -119,7 +119,7 @@ IN_PROC_BROWSER_TEST_F(IwaKeyDistributionComponentInstallBrowserTest,
 
   // Trigger a call to GetKeyRotationInfo() to ensure the correctness of logged
   // UMAs.
-  IwaKeyDistributionInfoProvider::GetInstanceForTesting().GetKeyRotationInfo(
+  test::GetKeyDistributionInfoProviderForTesting().GetKeyRotationInfo(
       "anything");
 
   EXPECT_THAT(ht.GetAllSamples(kIwaKeyRotationInfoSource),

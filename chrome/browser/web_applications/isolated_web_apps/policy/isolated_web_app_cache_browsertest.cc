@@ -11,7 +11,7 @@
 
 #include "ash/constants/ash_features.h"
 #include "ash/constants/ash_paths.h"
-#include "base/auto_reset.h"
+#include "base/check_deref.h"
 #include "base/files/file_enumerator.h"
 #include "base/files/file_path.h"
 #include "base/files/file_util.h"
@@ -67,7 +67,6 @@
 #include "components/web_package/signed_web_bundles/signed_web_bundle_id.h"
 #include "components/web_package/test_support/signed_web_bundles/ed25519_key_pair.h"
 #include "components/webapps/isolated_web_apps/key_distribution/iwa_key_distribution_info_provider.h"
-#include "components/webapps/isolated_web_apps/key_distribution/iwa_runtime_data_provider.h"
 #include "components/webapps/isolated_web_apps/test_support/signing_keys.h"
 #include "components/webapps/isolated_web_apps/types/iwa_version.h"
 #include "components/webapps/isolated_web_apps/types/update_channel.h"
@@ -278,12 +277,16 @@ class IwaCacheBaseTest : public ash::LoginManagerTest {
   explicit IwaCacheBaseTest(
       const SessionType session_type,
       const std::vector<IwaPolicyConfig>& iwa_policy_configs,
-      const std::vector<IwaServerConfig>& add_to_server_iwas)
+      const std::vector<IwaServerConfig>& add_to_server_iwas,
+      bool use_fake_data_provider = true)
       : session_type_(session_type),
         iwa_policy_configs_(iwa_policy_configs),
         add_to_server_iwas_(add_to_server_iwas),
         iwa_test_update_server_(/*reuse_port_across_restarts=*/true),
         session_mixin_(CreateSessionMixin(session_type_)) {
+    if (use_fake_data_provider) {
+      data_provider_.emplace(&mixin_host_);
+    }
     scoped_feature_list_.InitWithFeatures(
         {features::kIsolatedWebAppBundleCache},
         /*disabled_features=*/{});
@@ -563,11 +566,11 @@ class IwaCacheBaseTest : public ash::LoginManagerTest {
     return provider().ui_manager().GetNumWindowsForApp(GetAppId(bundle_id));
   }
 
-  // To set the allowlist multiple times within one test,
-  // `key_distribution_version` should be increased.
   void SetIwasAllowlist(const std::vector<SignedWebBundleId>& bundle_ids) {
-    data_provider_->Update(
-        [&](auto& update) { update.SetManagedAllowlist(bundle_ids); });
+    CHECK(data_provider_.has_value());
+    (*data_provider_)->Update([&](auto& update) {
+      update.SetManagedAllowlist(bundle_ids);
+    });
   }
 
   void CheckCacheManagerDebugOperationResult(const std::string& operation_name,
@@ -713,7 +716,7 @@ class IwaCacheBaseTest : public ash::LoginManagerTest {
   const std::vector<IwaServerConfig> add_to_server_iwas_;
   IsolatedWebAppTestUpdateServer iwa_test_update_server_{
       /*reuse_port_across_restarts=*/true};
-  FakeIwaRuntimeDataProviderMixin data_provider_{&mixin_host_};
+  std::optional<FakeIwaRuntimeDataProviderMixin> data_provider_;
   base::test::ScopedFeatureList scoped_feature_list_;
   policy::DevicePolicyCrosTestHelper policy_helper_;
   base::FilePath cache_root_dir_;
@@ -1165,16 +1168,19 @@ INSTANTIATE_TEST_SUITE_P(
 // Covers Kiosk specific tests which cannot be tested in other sessions.
 class IwaCacheKioskTest : public IwaCacheBaseTest {
  public:
-  IwaCacheKioskTest()
+  explicit IwaCacheKioskTest(bool use_fake_data_provider = true)
       : IwaCacheBaseTest(SessionType::kKiosk,
                          {IwaPolicyConfig{GetWebBundleId1()}},
                          /*add_to_server_iwas=*/
                          {IwaServerConfig{GetWebBundleId1(), GetBaseVersion(),
-                                          GetKeyPair1()}}) {}
+                                          GetKeyPair1()}},
+                         use_fake_data_provider) {}
 
   void SetUpInProcessBrowserTestFixture() override {
     IwaCacheBaseTest::SetUpInProcessBrowserTestFixture();
-    SetIwasAllowlist({GetWebBundleId1()});
+    if (data_provider_.has_value()) {
+      SetIwasAllowlist({GetWebBundleId1()});
+    }
     provider_.SetDefaultReturns(
         /*is_initialization_complete_return=*/true,
         /*is_first_policy_load_complete_return=*/true);
@@ -1608,26 +1614,16 @@ INSTANTIATE_TEST_SUITE_P(
 
 class IwaKioskBypassManagedAllowlistTest : public IwaCacheKioskTest {
  public:
-  IwaKioskBypassManagedAllowlistTest() {
+  IwaKioskBypassManagedAllowlistTest()
+      : IwaCacheKioskTest(/*use_fake_data_provider=*/false) {
     scoped_feature_list_.InitWithFeatures(
         {features::kIsolatedWebAppBundleCache,
          kIsolatedWebAppBypassManagedAllowlist},
         /*disabled_features=*/{});
   }
 
-  void SetUpOnMainThread() override {
-    IwaCacheKioskTest::SetUpOnMainThread();
-    // Empty the allowlist, so the app install is NOT allowed under normal
-    // policy.
-    SetIwasAllowlist({});
-    // Unregister the fake provider to fall back to the real production one.
-    resetter_ = IwaRuntimeDataProvider::SetInstanceForTesting(
-        &IwaKeyDistributionInfoProvider::GetInstanceForTesting());
-  }
-
  private:
   base::test::ScopedFeatureList scoped_feature_list_;
-  std::optional<base::AutoReset<IwaRuntimeDataProvider*>> resetter_;
 };
 
 IN_PROC_BROWSER_TEST_F(IwaKioskBypassManagedAllowlistTest,
@@ -1642,25 +1638,15 @@ IN_PROC_BROWSER_TEST_F(IwaKioskBypassManagedAllowlistTest,
 class IwaKioskFlagDisabledBypassManagedAllowlistTest
     : public IwaCacheKioskTest {
  public:
-  IwaKioskFlagDisabledBypassManagedAllowlistTest() {
+  IwaKioskFlagDisabledBypassManagedAllowlistTest()
+      : IwaCacheKioskTest(/*use_fake_data_provider=*/false) {
     scoped_feature_list_.InitWithFeatures(
         {features::kIsolatedWebAppBundleCache},
         /*disabled_features=*/{kIsolatedWebAppBypassManagedAllowlist});
   }
 
-  void SetUpOnMainThread() override {
-    IwaCacheKioskTest::SetUpOnMainThread();
-    // Empty the allowlist, so the app install is NOT allowed under normal
-    // policy.
-    SetIwasAllowlist({});
-    // Unregister the fake provider to fall back to the real production one.
-    resetter_ = IwaRuntimeDataProvider::SetInstanceForTesting(
-        &IwaKeyDistributionInfoProvider::GetInstanceForTesting());
-  }
-
  private:
   base::test::ScopedFeatureList scoped_feature_list_;
-  std::optional<base::AutoReset<IwaRuntimeDataProvider*>> resetter_;
 };
 
 IN_PROC_BROWSER_TEST_F(IwaKioskFlagDisabledBypassManagedAllowlistTest,

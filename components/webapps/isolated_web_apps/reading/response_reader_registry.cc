@@ -260,11 +260,11 @@ IsolatedWebAppReaderRegistry::IsolatedWebAppReaderRegistry(
     : browser_context_(*browser_context),
       reader_factory_(std::move(reader_factory)),
       cache_(std::make_unique<Cache>()) {
-  if (auto* provider = IwaClient::GetInstance()->GetRuntimeDataProvider()) {
-    runtime_data_changed_subscription_ = provider->OnRuntimeDataChanged(
-        base::BindRepeating(&IsolatedWebAppReaderRegistry::OnRuntimeDataChanged,
-                            weak_ptr_factory_.GetWeakPtr()));
-  }
+  runtime_data_changed_subscription_ =
+      IwaRuntimeDataProvider::GetInstance().OnRuntimeDataChanged(
+          base::BindRepeating(
+              &IsolatedWebAppReaderRegistry::OnRuntimeDataChanged,
+              weak_ptr_factory_.GetWeakPtr()));
 }
 
 IsolatedWebAppReaderRegistry::~IsolatedWebAppReaderRegistry() {

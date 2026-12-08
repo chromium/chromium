@@ -10,10 +10,11 @@ and special app permissions.
   interface providing access to runtime key rotation, managed allowlist,
   user-install allowlist, blocklist, and special permission data for IWAs.
 - `IwaKeyDistributionInfoProvider`
-  (`iwa_key_distribution_info_provider.{h,cc}`): Process-wide singleton
-  implementing `IwaRuntimeDataProvider` that loads and parses
-  `IwaKeyDistribution` protobufs delivered by Component Updater (or preloaded
-  defaults) and notifies subscribers via `OnRuntimeDataChanged()`.
+  (`iwa_key_distribution_info_provider.{h,cc}`): Embedder-owned
+  `IwaRuntimeDataProvider` implementation (self-registering as the default
+  instance for its lifetime) that loads and parses `IwaKeyDistribution`
+  protobufs delivered by Component Updater (or preloaded defaults) and
+  notifies subscribers via `OnRuntimeDataChanged()`.
 - `IwaEntitlement`, `IwaVersionRange`, `IwaEntitlementsSet`, &
   `GetEntitlementForFeature()` (`iwa_entitlements.{h,cc}`): Maps Permissions
   Policy features to required entitlements for user-installed IWAs.

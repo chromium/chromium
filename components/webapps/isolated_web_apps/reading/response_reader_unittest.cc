@@ -6,6 +6,7 @@
 
 #include <memory>
 
+#include "base/auto_reset.h"
 #include "base/files/file_util.h"
 #include "base/functional/bind.h"
 #include "base/strings/strcat.h"
@@ -19,10 +20,11 @@
 #include "components/web_package/web_bundle_builder.h"
 #include "components/webapps/isolated_web_apps/error/unusable_swbn_file_error.h"
 #include "components/webapps/isolated_web_apps/identity/iwa_identity_validator.h"
+#include "components/webapps/isolated_web_apps/key_distribution/iwa_runtime_data_provider.h"
 #include "components/webapps/isolated_web_apps/reading/signed_web_bundle_reader.h"
+#include "components/webapps/isolated_web_apps/test_support/fake_iwa_runtime_data_provider.h"
 #include "components/webapps/isolated_web_apps/test_support/signed_web_bundle_utils.h"
 #include "components/webapps/isolated_web_apps/test_support/signing_keys.h"
-#include "components/webapps/isolated_web_apps/test_support/test_iwa_client.h"
 #include "content/public/test/browser_task_environment.h"
 #include "content/public/test/test_browser_context.h"
 #include "net/base/net_errors.h"
@@ -82,10 +84,12 @@ class IsolatedWebAppResponseReaderTest : public ::testing::Test {
   content::BrowserTaskEnvironment task_environment_;
   base::ScopedTempDir temp_dir_;
 
+  FakeIwaRuntimeDataProvider data_provider_;
+  base::AutoReset<IwaRuntimeDataProvider*> data_provider_resetter_{
+      IwaRuntimeDataProvider::SetInstanceForTesting(&data_provider_)};
   content::TestBrowserContext browser_context_;
   web_package::SignedWebBundleId web_bundle_id_ =
       test::GetDefaultEd25519WebBundleId();
-  test::TestIwaClient iwa_client_;
 
   GURL base_url_ = GURL(base::StrCat(
       {"isolated-app", url::kStandardSchemeSeparator, web_bundle_id_.id()}));

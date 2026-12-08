@@ -32,7 +32,6 @@ class ChromeIwaClient : public IwaClient {
       base::OnceCallback<
           void(base::expected<IwaSourceWithModeOrGeneratedResponse,
                               SourceRequestError>)> callback) override;
-  IwaRuntimeDataProvider* GetRuntimeDataProvider() override;
 
  private:
   ChromeIwaClient() = default;

@@ -18,8 +18,8 @@ identity verification, IWA key distribution, and core domain types.
 - **Strict Component Layering (`DEPS`):** This component sits below `//chrome`
   and must never depend on `//chrome/*` or internal `//content/browser/*`
   headers (only `//content/public/browser` and narrow dependencies listed in
-  `DEPS`). All embedder-specific queries (such as locating installed bundles or
-  runtime data) go through `IwaClient` (`client.h`) and `IwaRuntimeDataProvider`
+  `DEPS`). All embedder-specific queries and runtime data lookups go through
+  `IwaClient` (`client.h`) and `IwaRuntimeDataProvider`
   (`key_distribution/iwa_runtime_data_provider.h`).
 - **Subpackage Visibility Encapsulation:** All subpackage `source_set` targets
   (except `test_support/` and `:scheme`) restrict `visibility` to
@@ -46,7 +46,9 @@ identity verification, IWA key distribution, and core domain types.
 ## Testing Guardrails
 
 - Prefer fast, deterministic unit tests in `components_unittests` using
-  `TestSignedWebBundleBuilder`, `TestIwaClient`, and `base::test::TestFuture`.
+  `TestSignedWebBundleBuilder`, `FakeIwaRuntimeDataProvider` (installed via RAII
+  with `IwaRuntimeDataProvider::SetInstanceForTesting()`), and
+  `base::test::TestFuture`.
 - Never use `base::PlatformThread::Sleep()` in tests; use `TaskEnvironment`
   `FastForwardBy()` or `TestFuture` synchronization.
 - When asserting UMA histograms with `base::HistogramTester`, wrap

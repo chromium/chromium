@@ -14,7 +14,6 @@
 
 #include "base/files/file_path.h"
 #include "base/functional/callback.h"
-#include "base/types/pass_key.h"
 #include "base/values.h"
 #include "components/component_updater/component_installer.h"
 #include "components/component_updater/component_updater_service.h"
@@ -23,10 +22,6 @@
 namespace base {
 class Version;
 }  // namespace base
-
-namespace web_app {
-class IwaKeyDistributionInfoProvider;
-}  // namespace web_app
 
 namespace component_updater {
 
@@ -48,11 +43,14 @@ class IwaKeyDistributionComponentInstallerPolicy
        0x2e, 0x40, 0xaf, 0x4e, 0x07, 0x18, 0xfa, 0xae, 0x6e, 0x0e, 0xdb,
        0x46, 0xfc, 0xc9, 0x36, 0x50, 0xcf, 0x38, 0xfa, 0xf9, 0xab};
 
+  using OnComponentReadyCallback =
+      base::RepeatingCallback<void(const base::Version& /*version*/,
+                                   const base::FilePath& /*file_path*/,
+                                   bool /*is_preloaded*/)>;
+
   explicit IwaKeyDistributionComponentInstallerPolicy(
-      base::RepeatingCallback<
-          void(base::PassKey<web_app::IwaKeyDistributionInfoProvider>)>
-          queue_on_demand_update);
-  ~IwaKeyDistributionComponentInstallerPolicy() override = default;
+      OnComponentReadyCallback on_component_ready);
+  ~IwaKeyDistributionComponentInstallerPolicy() override;
 
   IwaKeyDistributionComponentInstallerPolicy(
       const IwaKeyDistributionComponentInstallerPolicy&) = delete;
@@ -78,6 +76,8 @@ class IwaKeyDistributionComponentInstallerPolicy
   void GetHash(std::vector<uint8_t>* hash) const override;
   std::string GetName() const override;
   update_client::InstallerAttributes GetInstallerAttributes() const override;
+
+  OnComponentReadyCallback on_component_ready_;
 };
 
 }  // namespace component_updater

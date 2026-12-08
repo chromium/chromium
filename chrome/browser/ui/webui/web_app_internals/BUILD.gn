@@ -23,6 +23,8 @@ if (!is_android) {
     deps = [
       ":mojo_bindings",
       "//base",
+      "//chrome/browser:browser_process",
+      "//chrome/browser:global_features",
       "//chrome/browser/profiles:profile",
       "//chrome/browser/resources/web_app_internals:resources",
       "//chrome/browser/web_applications",

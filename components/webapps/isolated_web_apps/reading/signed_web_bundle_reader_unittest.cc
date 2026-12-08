@@ -38,9 +38,10 @@
 #include "components/web_package/test_support/signed_web_bundles/web_bundle_signer.h"
 #include "components/webapps/isolated_web_apps/error/unusable_swbn_file_error.h"
 #include "components/webapps/isolated_web_apps/identity/iwa_identity_validator.h"
+#include "components/webapps/isolated_web_apps/key_distribution/iwa_runtime_data_provider.h"
+#include "components/webapps/isolated_web_apps/test_support/fake_iwa_runtime_data_provider.h"
 #include "components/webapps/isolated_web_apps/test_support/signed_web_bundle_utils.h"
 #include "components/webapps/isolated_web_apps/test_support/signing_keys.h"
-#include "components/webapps/isolated_web_apps/test_support/test_iwa_client.h"
 #include "components/webapps/isolated_web_apps/test_support/test_signed_web_bundle_builder.h"
 #include "content/public/test/browser_task_environment.h"
 #include "mojo/public/cpp/bindings/pending_receiver.h"
@@ -137,7 +138,6 @@ class SignedWebBundleReaderWithRealBundlesTest : public testing::Test {
       reset_signature_verifier_ =
           web_app::SignedWebBundleReader::SetSignatureVerifierForTesting(
               &signature_verifier_);
-  test::TestIwaClient iwa_client_;
 };
 
 // Note that Isolated Web Apps (IWAs) don't support having primary URLs, but the
@@ -355,6 +355,9 @@ class SignedWebBundleReaderTest : public testing::Test {
 
   content::BrowserTaskEnvironment task_environment_;
   base::ScopedTempDir temp_dir_;
+  FakeIwaRuntimeDataProvider data_provider_;
+  base::AutoReset<IwaRuntimeDataProvider*> data_provider_resetter_{
+      IwaRuntimeDataProvider::SetInstanceForTesting(&data_provider_)};
 
   std::unique_ptr<web_package::MockWebBundleParserFactory> parser_factory_;
   base::AutoReset<SignedWebBundleReader::WebBundleParserFactoryBinder>
@@ -902,7 +905,6 @@ class UnsecureSignedWebBundleReaderTest : public testing::Test {
 
   content::BrowserTaskEnvironment task_environment_;
   base::ScopedTempDir temp_dir_;
-  test::TestIwaClient iwa_client_;
 };
 
 TEST_F(UnsecureSignedWebBundleReaderTest, ReadValidId) {

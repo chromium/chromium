@@ -40,6 +40,7 @@
 #include "components/webapps/isolated_web_apps/error/uma_logging.h"
 #include "components/webapps/isolated_web_apps/error/unusable_swbn_file_error.h"
 #include "components/webapps/isolated_web_apps/identity/iwa_identity_validator.h"
+#include "components/webapps/isolated_web_apps/key_distribution/iwa_runtime_data_provider.h"
 #include "components/webapps/isolated_web_apps/reading/response_reader.h"
 #include "components/webapps/isolated_web_apps/reading/response_reader_factory.h"
 #include "components/webapps/isolated_web_apps/reading/response_reader_registry.h"
@@ -48,7 +49,6 @@
 #include "components/webapps/isolated_web_apps/test_support/fake_iwa_runtime_data_provider.h"
 #include "components/webapps/isolated_web_apps/test_support/signed_web_bundle_utils.h"
 #include "components/webapps/isolated_web_apps/test_support/signing_keys.h"
-#include "components/webapps/isolated_web_apps/test_support/test_iwa_client.h"
 #include "components/webapps/isolated_web_apps/test_support/test_signed_web_bundle_builder.h"
 #include "components/webapps/isolated_web_apps/types/iwa_origin.h"
 #include "content/public/common/content_features.h"
@@ -313,6 +313,9 @@ class IsolatedWebAppReaderRegistryTest : public ::testing::Test {
   content::BrowserTaskEnvironment task_environment_{
       base::test::TaskEnvironment::TimeSource::MOCK_TIME};
   base::test::ScopedFeatureList scoped_feature_list_;
+  FakeIwaRuntimeDataProvider data_provider_;
+  base::AutoReset<IwaRuntimeDataProvider*> data_provider_resetter_{
+      IwaRuntimeDataProvider::SetInstanceForTesting(&data_provider_)};
   base::ScopedTempDir temp_dir_;
   base::FilePath web_bundle_path_;
   base::test::RepeatingTestFuture<std::optional<GURL>> on_create_parser_future_;
@@ -344,7 +347,6 @@ class IsolatedWebAppReaderRegistryTest : public ::testing::Test {
       reset_signature_verifier_ =
           web_app::SignedWebBundleReader::SetSignatureVerifierForTesting(
               &signature_verifier_);
-  test::TestIwaClient iwa_client_;
 };
 
 TEST_F(IsolatedWebAppReaderRegistryTest, TestSingleRequest) {
@@ -1174,18 +1176,12 @@ TEST_F(IsolatedWebAppReaderRegistryTest, CloseOnIdentityValidationError) {
       .WillOnce(RunOnceCallback<2>(base::ok()));
 #endif
 
-  FakeIwaRuntimeDataProvider runtime_data_provider;
-  iwa_client_.SetRuntimeDataProvider(&runtime_data_provider);
-  base::ScopedClosureRunner reset_provider(
-      base::BindOnce(&test::TestIwaClient::SetRuntimeDataProvider,
-                     base::Unretained(&iwa_client_), nullptr));
-
   base::test::TestFuture<void> reader_closed_future;
   IsolatedWebAppReaderRegistry registry(
       browser_context_.get(),
       std::make_unique<CallbackInterceptingReaderFactory>(
           browser_context_.get(), base::BindLambdaForTesting([&] {
-            runtime_data_provider.Update([&](auto& update) {
+            data_provider_.Update([&](auto& update) {
               constexpr uint8_t kRotatedPublicKey[32] = {1, 2, 3, 4};
               update.AddToKeyRotations(kWebBundleId, kRotatedPublicKey);
             });

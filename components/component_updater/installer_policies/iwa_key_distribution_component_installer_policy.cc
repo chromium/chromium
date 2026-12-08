@@ -12,6 +12,7 @@
 #include <utility>
 #include <vector>
 
+#include "base/check.h"
 #include "base/command_line.h"
 #include "base/feature_list.h"
 #include "base/files/file_path.h"
@@ -20,14 +21,12 @@
 #include "base/functional/callback.h"
 #include "base/functional/callback_helpers.h"
 #include "base/logging.h"
-#include "base/types/pass_key.h"
 #include "base/values.h"
 #include "base/version.h"
 #include "build/build_config.h"
 #include "components/component_updater/component_installer.h"
 #include "components/component_updater/component_updater_service.h"
 #include "components/crx_file/id_util.h"
-#include "components/webapps/isolated_web_apps/key_distribution/iwa_key_distribution_info_provider.h"
 
 namespace {
 
@@ -48,18 +47,13 @@ namespace component_updater {
 
 IwaKeyDistributionComponentInstallerPolicy::
     IwaKeyDistributionComponentInstallerPolicy(
-        base::RepeatingCallback<
-            void(base::PassKey<web_app::IwaKeyDistributionInfoProvider>)>
-            queue_on_demand_update) {
-  if (queue_on_demand_update) {
-    // `RegisterIwaKeyDistributionComponent` is effectively called before the
-    // user profile is created. Hence we can avoid eventual initialization race
-    // conditions for user sessions.
-    web_app::IwaKeyDistributionInfoProvider::GetInstance(
-        base::PassKey<IwaKeyDistributionComponentInstallerPolicy>())
-        .SetUp(std::move(queue_on_demand_update));
-  }
+        OnComponentReadyCallback on_component_ready)
+    : on_component_ready_(std::move(on_component_ready)) {
+  CHECK(on_component_ready_);
 }
+
+IwaKeyDistributionComponentInstallerPolicy::
+    ~IwaKeyDistributionComponentInstallerPolicy() = default;
 
 // static
 void IwaKeyDistributionComponentInstallerPolicy::QueueOnDemandUpdate(
@@ -115,11 +109,9 @@ void IwaKeyDistributionComponentInstallerPolicy::ComponentReady(
 
   VLOG(1) << "Iwa Key Distribution Component ready, version " << version
           << " in " << install_dir;
-  web_app::IwaKeyDistributionInfoProvider::GetInstance(
-      base::PassKey<IwaKeyDistributionComponentInstallerPolicy>())
-      .LoadKeyDistributionData(
-          version, install_dir.Append(kDataFileName),
-          /*is_preloaded=*/manifest.FindBool(kPreloadedKey).value_or(false));
+  on_component_ready_.Run(
+      version, install_dir.Append(kDataFileName),
+      /*is_preloaded=*/manifest.FindBool(kPreloadedKey).value_or(false));
 }
 
 base::FilePath

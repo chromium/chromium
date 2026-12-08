@@ -72,6 +72,10 @@ class ApplicationAdvancedProtectionStatusDetector;
 
 #if !BUILDFLAG(IS_ANDROID)
 class ProfileLaunchObserver;
+
+namespace web_app {
+class IwaKeyDistributionInfoProvider;
+}  // namespace web_app
 #endif  // !BUILDFLAG(IS_ANDROID)
 
 class GlassFrameService;
@@ -257,6 +261,11 @@ class GlobalFeatures {
   ProfileLaunchObserver* profile_launch_observer() {
     return profile_launch_observer_.get();
   }
+
+  web_app::IwaKeyDistributionInfoProvider*
+  iwa_key_distribution_info_provider() {
+    return iwa_key_distribution_info_provider_.get();
+  }
 #endif  // !BUILDFLAG(IS_ANDROID)
 
 #if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
@@ -387,6 +396,11 @@ class GlobalFeatures {
       unexportable_keys::UnexportableKeyObsoleteProfileGarbageCollector>
       unexportable_key_obsolete_profile_garbage_collector_;
 #endif  // BUILDFLAG(ENABLE_DEVICE_BOUND_SESSIONS)
+
+#if !BUILDFLAG(IS_ANDROID)
+  std::unique_ptr<web_app::IwaKeyDistributionInfoProvider>
+      iwa_key_distribution_info_provider_;
+#endif  // !BUILDFLAG(IS_ANDROID)
 
 #if BUILDFLAG(ENABLE_ON_DEVICE_TRANSLATION)
   std::unique_ptr<on_device_translation::OnDeviceTranslationInstaller>

@@ -19,7 +19,11 @@
 #include "components/webapps/isolated_web_apps/key_distribution/iwa_key_distribution_histograms.h"
 #include "components/webapps/isolated_web_apps/key_distribution/proto/key_distribution.pb.h"
 
-namespace web_app::test {
+namespace web_app {
+
+class IwaKeyDistributionInfoProvider;
+
+namespace test {
 
 struct IwaComponentMetadata {
   base::Version version;
@@ -34,11 +38,12 @@ struct KeyDistributionComponent {
   IwaKeyDistribution component_data;
 
   // Uploads the component just by replacing the saved internal data in
-  // IwaKeyDistributionInfoProvider.
-  void InjectComponentDataDirectly();
+  // `provider`.
+  void InjectComponentDataDirectly(IwaKeyDistributionInfoProvider& provider);
   // Uploads the component using more e2e approach. The proto file with the
-  // component data is saved and loaded by IwaKeyDistributionInfoProvider.
-  base::expected<void, IwaComponentUpdateError> UploadFromComponentFolder();
+  // component data is saved and loaded by `provider`.
+  base::expected<void, IwaComponentUpdateError> UploadFromComponentFolder(
+      IwaKeyDistributionInfoProvider& provider);
 };
 
 // A builder-style class to help create and update the key distribution
@@ -110,30 +115,28 @@ class KeyDistributionComponentBuilder {
 };
 
 // Generates the component data on disk using the provided protobuf and triggers
-// loading it into IwaKeyDistributionInfoProvider.
+// loading it into `provider`.
 base::expected<void, IwaComponentUpdateError> UpdateKeyDistributionInfo(
+    IwaKeyDistributionInfoProvider& provider,
     const base::Version& version,
     const IwaKeyDistribution& kd_proto);
 
 // Uses the file on disk as component data and triggers loading it into
-// IwaKeyDistributionInfoProvider.
+// `provider`.
 base::expected<void, IwaComponentUpdateError> UpdateKeyDistributionInfo(
+    IwaKeyDistributionInfoProvider& provider,
     const base::Version& version,
     const base::FilePath& path);
 
-// Subscribes to IwaKeyDistributionInfoProvider updates, passing the version and
-// preloaded status to `callback`.
+// Subscribes to `provider` updates, passing the version and preloaded status to
+// `callback`.
 base::CallbackListSubscription SetOnComponentUpdatedForTesting(
+    IwaKeyDistributionInfoProvider& provider,
     base::RepeatingCallback<
         void(base::expected<IwaComponentMetadata, IwaComponentUpdateError>)>
         callback);
 
-// Configures the key distribution component to allow the given IWA to use the
-// setShape API.
-base::expected<void, IwaComponentUpdateError> ConfigureSetShapeAllowlist(
-    const web_package::SignedWebBundleId& web_bundle_id,
-    const base::Version& version = base::Version("1.0.0"));
-
-}  // namespace web_app::test
+}  // namespace test
+}  // namespace web_app
 
 #endif  // COMPONENTS_WEBAPPS_ISOLATED_WEB_APPS_TEST_SUPPORT_KEY_DISTRIBUTION_TEST_UTILS_H_

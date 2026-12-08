@@ -32,8 +32,8 @@
 #include "chrome/browser/web_applications/isolated_web_apps/isolated_web_app_url_info.h"
 #include "chrome/browser/web_applications/isolated_web_apps/iwa_command_scheduler.h"
 #include "chrome/browser/web_applications/isolated_web_apps/remove_isolated_web_app_data.h"
+#include "chrome/browser/web_applications/isolated_web_apps/test/fake_iwa_runtime_data_provider_mixin.h"
 #include "chrome/browser/web_applications/isolated_web_apps/test/isolated_web_app_builder.h"
-#include "chrome/browser/web_applications/isolated_web_apps/test/key_distribution/test_utils.h"
 #include "chrome/browser/web_applications/jobs/uninstall/remove_web_app_job.h"
 #include "chrome/browser/web_applications/web_app_command_manager.h"
 #include "chrome/browser/web_applications/web_app_command_scheduler.h"
@@ -212,6 +212,8 @@ class IsolatedWebAppBrowsingDataTest : public IsolatedWebAppBrowserTestHarness {
     });
   }
 
+  FakeIwaRuntimeDataProviderMixin data_provider_{&mixin_host_};
+
  private:
   base::test::ScopedFeatureList scoped_feature_list_{
       blink::features::kControlledFrame};
@@ -313,11 +315,10 @@ IN_PROC_BROWSER_TEST_F(IsolatedWebAppBrowsingDataTest,
   ASSERT_TRUE(has_service_worker());
 
   // Hard-rotate K1 to K2 and force-install a newer K2-signed version atop.
-  test::KeyDistributionComponentBuilder(base::Version("1.0.0"))
-      .AddToManagedAllowlist(url_info.web_bundle_id())
-      .AddToKeyRotations(url_info.web_bundle_id(), k2.public_key.bytes())
-      .Build()
-      .InjectComponentDataDirectly();
+  data_provider_->Update([&](auto& update) {
+    update.AddToManagedAllowlist(url_info.web_bundle_id())
+        .AddToKeyRotations(url_info.web_bundle_id(), k2.public_key.bytes());
+  });
   std::unique_ptr<ScopedBundledIsolatedWebApp> policy_app =
       IsolatedWebAppBuilder(ManifestBuilder().SetVersion("2.0.0"))
           .BuildBundle(url_info.web_bundle_id(), {k2});

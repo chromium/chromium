@@ -11,6 +11,7 @@
 #include "base/callback_list.h"
 #include "base/files/file_util.h"
 #include "base/files/scoped_temp_dir.h"
+#include "base/functional/bind.h"
 #include "base/functional/callback.h"
 #include "base/json/json_writer.h"
 #include "base/test/test_future.h"
@@ -32,15 +33,16 @@ using ComponentUpdateFuture = base::test::TestFuture<ComponentMetadataOrError>;
 }  // namespace
 
 base::expected<void, IwaComponentUpdateError>
-KeyDistributionComponent::UploadFromComponentFolder() {
+KeyDistributionComponent::UploadFromComponentFolder(
+    IwaKeyDistributionInfoProvider& provider) {
   base::ScopedAllowBlockingForTesting allow_blocking;
-  return UpdateKeyDistributionInfo(metadata.version, component_data);
+  return UpdateKeyDistributionInfo(provider, metadata.version, component_data);
 }
 
-void KeyDistributionComponent::InjectComponentDataDirectly() {
-  IwaKeyDistributionInfoProvider::GetInstanceForTesting()
-      .SetComponentDataForTesting(metadata.version, metadata.is_preloaded,
-                                  component_data);
+void KeyDistributionComponent::InjectComponentDataDirectly(
+    IwaKeyDistributionInfoProvider& provider) {
+  provider.SetComponentDataForTesting(metadata.version, metadata.is_preloaded,
+                                      component_data);
 }
 
 KeyDistributionComponentBuilder::KeyDistributionComponentBuilder(
@@ -175,52 +177,43 @@ KeyDistributionComponent KeyDistributionComponentBuilder::Build() && {
 }
 
 base::expected<void, IwaComponentUpdateError> UpdateKeyDistributionInfo(
+    IwaKeyDistributionInfoProvider& provider,
     const base::Version& version,
     const base::FilePath& path) {
   ComponentUpdateFuture future;
-  auto waiter = SetOnComponentUpdatedForTesting(future.GetRepeatingCallback());
-  IwaKeyDistributionInfoProvider::GetInstanceForTesting()
-      .LoadKeyDistributionData(version, path, /*is_preloaded=*/false);
+  auto waiter =
+      SetOnComponentUpdatedForTesting(provider, future.GetRepeatingCallback());
+  provider.LoadKeyDistributionData(version, path, /*is_preloaded=*/false);
   ASSIGN_OR_RETURN((auto [loaded_version, is_preloaded]), future.Take());
   CHECK(version == loaded_version && !is_preloaded);
   return base::ok();
 }
 
 base::expected<void, IwaComponentUpdateError> UpdateKeyDistributionInfo(
+    IwaKeyDistributionInfoProvider& provider,
     const base::Version& version,
     const IwaKeyDistribution& kd_proto) {
   base::ScopedTempDir component_install_dir;
   CHECK(component_install_dir.CreateUniqueTempDir());
   auto path = component_install_dir.GetPath().AppendASCII("krc");
   CHECK(base::WriteFile(path, kd_proto.SerializeAsString()));
-  return UpdateKeyDistributionInfo(version, path);
+  return UpdateKeyDistributionInfo(provider, version, path);
 }
 
 base::CallbackListSubscription SetOnComponentUpdatedForTesting(
+    IwaKeyDistributionInfoProvider& provider,
     base::RepeatingCallback<void(ComponentMetadataOrError)> callback) {
-  return IwaKeyDistributionInfoProvider::GetInstanceForTesting()
-      .OnComponentUpdatedForTesting(
-          base::BindRepeating([](base::expected<void, IwaComponentUpdateError>
-                                     result) {
-            return result.transform([]() -> IwaComponentMetadata {
-              auto& instance =
-                  IwaKeyDistributionInfoProvider::GetInstanceForTesting();
-              return {.version = *instance.GetVersion(),
-                      .is_preloaded = *instance.IsPreloadedForTesting()};
+  return provider.OnComponentUpdatedForTesting(
+      base::BindRepeating(
+          [](IwaKeyDistributionInfoProvider* provider,
+             base::expected<void, IwaComponentUpdateError> result) {
+            return result.transform([provider]() -> IwaComponentMetadata {
+              return {.version = *provider->GetVersion(),
+                      .is_preloaded = *provider->IsPreloadedForTesting()};
             });
-          }).Then(callback));
-}
-
-base::expected<void, IwaComponentUpdateError> ConfigureSetShapeAllowlist(
-    const web_package::SignedWebBundleId& web_bundle_id,
-    const base::Version& version) {
-  return KeyDistributionComponentBuilder(version)
-      .AddToSpecialAppPermissions(
-          web_bundle_id,
-          KeyDistributionComponentBuilder::SpecialAppPermissions{
-              .allow_set_shape = true})
-      .Build()
-      .UploadFromComponentFolder();
+          },
+          base::Unretained(&provider))
+          .Then(std::move(callback)));
 }
 
 }  // namespace web_app::test

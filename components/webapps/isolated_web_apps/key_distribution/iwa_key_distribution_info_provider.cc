@@ -72,13 +72,6 @@ LoadKeyDistributionDataFile(const base::FilePath& file_path) {
   return std::move(key_distribution);
 }
 
-std::unique_ptr<IwaKeyDistributionInfoProvider>&
-GetGlobalIwaKeyDistributionInfoProviderInstance() {
-  static base::NoDestructor<std::unique_ptr<IwaKeyDistributionInfoProvider>>
-      instance;
-  return *instance;
-}
-
 base::OneShotEvent& AlreadySignalled() {
   static base::NoDestructor<base::OneShotEvent> kEvent;
   if (!kEvent->is_signaled()) {
@@ -94,31 +87,24 @@ void SignalIfNeeded(base::OneShotEvent& event) {
 }
 }  // namespace
 
-// static
-IwaKeyDistributionInfoProvider& IwaKeyDistributionInfoProvider::GetInstance(
-    InstanceAccessKey) {
-  auto& instance = GetGlobalIwaKeyDistributionInfoProviderInstance();
-  if (!instance) {
-    instance.reset(new IwaKeyDistributionInfoProvider());
-  }
-  return *instance.get();
+IwaKeyDistributionInfoProvider::IwaKeyDistributionInfoProvider() {
+  SetDefaultInstance(this);
 }
 
-// static
-IwaKeyDistributionInfoProvider&
-IwaKeyDistributionInfoProvider::GetInstanceForTesting() {
-  return GetInstance(base::PassKey<IwaKeyDistributionInfoProvider>());
-}
-
-// static
-void IwaKeyDistributionInfoProvider::DestroyInstanceForTesting() {
-  CHECK_IS_TEST();
-  GetGlobalIwaKeyDistributionInfoProviderInstance().reset();
+IwaKeyDistributionInfoProvider::~IwaKeyDistributionInfoProvider() {
+  ClearDefaultInstance(this);
 }
 
 void IwaKeyDistributionInfoProvider::SetUp(
     QueueOnDemandUpdateCallback callback) {
   queue_on_demand_update_ = std::move(callback);
+}
+
+IwaKeyDistributionInfoProvider::OnComponentReadyCallback
+IwaKeyDistributionInfoProvider::GetComponentReadyCallback() {
+  return base::BindRepeating(
+      &IwaKeyDistributionInfoProvider::LoadKeyDistributionData,
+      weak_ptr_factory_.GetWeakPtr());
 }
 
 const IwaRuntimeDataProvider::KeyRotationInfo*
@@ -206,14 +192,12 @@ void IwaKeyDistributionInfoProvider::LoadKeyDistributionData(
     return;
   }
 
-  // `base::Unretained(this)` is fine as this is a singleton that never goes
-  // away.
   base::ThreadPool::PostTaskAndReplyWithResult(
       FROM_HERE, {base::MayBlock(), base::TaskPriority::USER_VISIBLE},
       base::BindOnce(&LoadKeyDistributionDataFile, file_path),
       base::BindOnce(
           &IwaKeyDistributionInfoProvider::OnKeyDistributionDataFileLoaded,
-          base::Unretained(this), component_version, is_preloaded));
+          weak_ptr_factory_.GetWeakPtr(), component_version, is_preloaded));
 }
 
 const IwaKeyDistributionInfoProvider::SpecialAppPermissionsInfo*
@@ -258,9 +242,6 @@ std::optional<base::Version> IwaKeyDistributionInfoProvider::GetVersion()
   }
   return component_->version;
 }
-
-IwaKeyDistributionInfoProvider::IwaKeyDistributionInfoProvider() = default;
-IwaKeyDistributionInfoProvider::~IwaKeyDistributionInfoProvider() = default;
 
 void IwaKeyDistributionInfoProvider::OnKeyDistributionDataFileLoaded(
     const base::Version& component_version,
@@ -510,7 +491,7 @@ void IwaKeyDistributionInfoProvider::
   any_data_ready_.Post(
       FROM_HERE,
       base::BindOnce(&IwaKeyDistributionInfoProvider::MaybeQueueComponentUpdate,
-                     base::Unretained(this)));
+                     weak_ptr_factory_.GetWeakPtr()));
 }
 
 void IwaKeyDistributionInfoProvider::MaybeQueueComponentUpdate() {
@@ -525,7 +506,7 @@ void IwaKeyDistributionInfoProvider::MaybeQueueComponentUpdate() {
     base::SequencedTaskRunner::GetCurrentDefault()->PostDelayedTask(
         FROM_HERE,
         base::BindOnce(&IwaKeyDistributionInfoProvider::OnTimeout,
-                       base::Unretained(this)),
+                       weak_ptr_factory_.GetWeakPtr()),
         kDownloadedComponentDataWaitTime);
   }
 }

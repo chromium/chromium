@@ -7,13 +7,16 @@
 #include <utility>
 
 #include "base/check.h"
+#include "base/check_deref.h"
 #include "base/command_line.h"
 #include "base/feature_list.h"
+#include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
 #include "base/logging.h"
 #include "base/memory/scoped_refptr.h"
 #include "base/types/pass_key.h"
 #include "chrome/browser/browser_process.h"
+#include "chrome/browser/global_features.h"
 #include "chrome/common/chrome_switches.h"
 #include "components/component_updater/component_installer.h"
 #include "components/component_updater/component_updater_service.h"
@@ -77,12 +80,15 @@ void RegisterIwaKeyDistributionComponent(ComponentUpdateService* cus) {
     return;
   }
 
+  auto& provider = CHECK_DEREF(
+      g_browser_process->GetFeatures()->iwa_key_distribution_info_provider());
+  if (IsOnDemandUpdateSupported()) {
+    provider.SetUp(base::BindRepeating(&QueueOnDemandUpdate));
+  }
+
   base::MakeRefCounted<ComponentInstaller>(
-      IsOnDemandUpdateSupported()
-          ? std::make_unique<IwaKeyDistributionComponentInstallerPolicy>(
-                base::BindRepeating(&QueueOnDemandUpdate))
-          : std::make_unique<IwaKeyDistributionComponentInstallerPolicy>(
-                /*queue_on_demand_update=*/base::NullCallback()))
+      std::make_unique<IwaKeyDistributionComponentInstallerPolicy>(
+          provider.GetComponentReadyCallback()))
       ->Register(cus, base::DoNothing());
 }
 

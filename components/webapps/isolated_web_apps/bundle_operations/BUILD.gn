@@ -12,7 +12,6 @@ source_set("bundle_operations") {
 
   deps = [
     "//base",
-    "//components/webapps/isolated_web_apps:iwa_client",
     "//components/webapps/isolated_web_apps/error",
     "//components/webapps/isolated_web_apps/key_distribution",
     "//components/webapps/isolated_web_apps/reading",

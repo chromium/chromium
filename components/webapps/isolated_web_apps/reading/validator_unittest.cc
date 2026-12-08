@@ -9,6 +9,7 @@
 #include <string>
 #include <tuple>
 
+#include "base/auto_reset.h"
 #include "base/containers/span.h"
 #include "base/containers/to_vector.h"
 #include "base/strings/strcat.h"
@@ -24,9 +25,10 @@
 #include "components/web_package/test_support/signed_web_bundles/signature_verifier_test_utils.h"
 #include "components/webapps/isolated_web_apps/error/unusable_swbn_file_error.h"
 #include "components/webapps/isolated_web_apps/identity/iwa_identity_validator.h"
+#include "components/webapps/isolated_web_apps/key_distribution/iwa_runtime_data_provider.h"
+#include "components/webapps/isolated_web_apps/test_support/fake_iwa_runtime_data_provider.h"
 #include "components/webapps/isolated_web_apps/test_support/signed_web_bundle_utils.h"
 #include "components/webapps/isolated_web_apps/test_support/signing_keys.h"
-#include "components/webapps/isolated_web_apps/test_support/test_iwa_client.h"
 #include "components/webapps/isolated_web_apps/types/iwa_origin.h"
 #include "content/public/test/browser_task_environment.h"
 #include "content/public/test/test_browser_context.h"
@@ -94,8 +96,10 @@ class IsolatedWebAppValidatorTest : public ::testing::Test {
   }
 
   content::BrowserTaskEnvironment task_environment_;
+  FakeIwaRuntimeDataProvider data_provider_;
+  base::AutoReset<IwaRuntimeDataProvider*> data_provider_resetter_{
+      IwaRuntimeDataProvider::SetInstanceForTesting(&data_provider_)};
   content::TestBrowserContext browser_context_;
-  test::TestIwaClient iwa_client_;
 };
 
 using IsolatedWebAppValidatorIntegrityBlockTest = IsolatedWebAppValidatorTest;

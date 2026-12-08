@@ -15,7 +15,6 @@
 #include "base/memory/ptr_util.h"
 #include "base/types/expected.h"
 #include "base/types/expected_macros.h"
-#include "components/webapps/isolated_web_apps/client.h"
 #include "components/webapps/isolated_web_apps/error/uma_logging.h"
 #include "components/webapps/isolated_web_apps/error/unusable_swbn_file_error.h"
 #include "components/webapps/isolated_web_apps/key_distribution/iwa_runtime_data_provider.h"
@@ -107,12 +106,8 @@ void ValidateSignedWebBundleSignatures(
                      browser_context->GetWeakPtr(), expected_web_bundle_id,
                      std::move(callback)));
 
-  if (auto* provider = IwaClient::GetInstance()->GetRuntimeDataProvider()) {
-    provider->OnBestEffortRuntimeDataReady().Post(FROM_HERE,
-                                                  std::move(create_reader));
-  } else {
-    std::move(create_reader).Run();
-  }
+  IwaRuntimeDataProvider::GetInstance().OnBestEffortRuntimeDataReady().Post(
+      FROM_HERE, std::move(create_reader));
 }
 
 void CloseBundle(content::BrowserContext* browser_context,

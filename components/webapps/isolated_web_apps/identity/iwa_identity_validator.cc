@@ -13,7 +13,6 @@
 #include "base/strings/stringprintf.h"
 #include "components/web_package/signed_web_bundles/ecdsa_p256_public_key.h"
 #include "components/web_package/signed_web_bundles/ed25519_public_key.h"
-#include "components/webapps/isolated_web_apps/client.h"
 #include "components/webapps/isolated_web_apps/key_distribution/iwa_runtime_data_provider.h"
 
 namespace web_app {
@@ -101,13 +100,12 @@ base::expected<void, std::string>
 IwaIdentityValidator::ValidateWebBundleIdentity(
     const std::string& web_bundle_id,
     const std::vector<web_package::PublicKey>& public_keys) const {
-  if (const auto* provider =
-          IwaClient::GetInstance()->GetRuntimeDataProvider()) {
-    if (const auto* kr_info = provider->GetKeyRotationInfo(web_bundle_id)) {
-      return ValidateWebBundleIdentityAgainstKeyRotationInfo(
-          web_bundle_id, public_keys, *kr_info,
-          /*allow_soft_key_rotation=*/true);
-    }
+  if (const auto* kr_info =
+          IwaRuntimeDataProvider::GetInstance().GetKeyRotationInfo(
+              web_bundle_id)) {
+    return ValidateWebBundleIdentityAgainstKeyRotationInfo(
+        web_bundle_id, public_keys, *kr_info,
+        /*allow_soft_key_rotation=*/true);
   }
 
   return IdentityValidator::ValidateWebBundleIdentity(web_bundle_id,
@@ -120,12 +118,11 @@ IwaIdentityValidator::ValidateWebBundleIdentity(
     const std::string& web_bundle_id,
     const std::vector<web_package::PublicKey>& public_keys,
     bool allow_soft_key_rotation) {
-  if (const auto* provider =
-          IwaClient::GetInstance()->GetRuntimeDataProvider()) {
-    if (const auto* kr_info = provider->GetKeyRotationInfo(web_bundle_id)) {
-      return ValidateWebBundleIdentityAgainstKeyRotationInfo(
-          web_bundle_id, public_keys, *kr_info, allow_soft_key_rotation);
-    }
+  if (const auto* kr_info =
+          IwaRuntimeDataProvider::GetInstance().GetKeyRotationInfo(
+              web_bundle_id)) {
+    return ValidateWebBundleIdentityAgainstKeyRotationInfo(
+        web_bundle_id, public_keys, *kr_info, allow_soft_key_rotation);
   }
 
   return web_package::IdentityValidator::GetInstance()

@@ -6,14 +6,17 @@
 
 #include "base/auto_reset.h"
 #include "base/base64.h"
+#include "base/check.h"
 #include "base/check_is_test.h"
+#include "base/check_op.h"
 #include "base/containers/to_value_list.h"
 
 namespace web_app {
 
 namespace {
 
-IwaRuntimeDataProvider* g_instance = nullptr;
+IwaRuntimeDataProvider* g_default_instance = nullptr;
+IwaRuntimeDataProvider* g_test_instance = nullptr;
 
 }  // namespace
 
@@ -68,20 +71,30 @@ base::Value IwaRuntimeDataProvider::UserInstallAllowlistItemData::AsDebugValue()
 
 // static
 IwaRuntimeDataProvider& IwaRuntimeDataProvider::GetInstance() {
-  CHECK(g_instance)
+  if (g_test_instance) {
+    CHECK_IS_TEST();
+    return *g_test_instance;
+  }
+  CHECK(g_default_instance)
       << "IwaRuntimeDataProvider must be initialized by the time "
-         "of the call to GetInstance(). This normally happens in at the "
-         "startup of the embedder, like BrowserProcess (either in "
-         "BrowserProcessImpl or "
-         "TestingBrowserProcess).";
-  return *g_instance;
+         "of the call to GetInstance().";
+  return *g_default_instance;
 }
 
 // static
-void IwaRuntimeDataProvider::SetInstance(
-    base::PassKey<BrowserProcessImpl, TestingBrowserProcess>,
+void IwaRuntimeDataProvider::SetDefaultInstance(
     IwaRuntimeDataProvider* instance) {
-  g_instance = instance;
+  CHECK(instance);
+  CHECK(!g_default_instance);
+  g_default_instance = instance;
+}
+
+// static
+void IwaRuntimeDataProvider::ClearDefaultInstance(
+    IwaRuntimeDataProvider* instance) {
+  CHECK(instance);
+  CHECK_EQ(g_default_instance, instance);
+  g_default_instance = nullptr;
 }
 
 // static
@@ -89,7 +102,8 @@ base::AutoReset<IwaRuntimeDataProvider*>
 IwaRuntimeDataProvider::SetInstanceForTesting(
     IwaRuntimeDataProvider* instance) {
   CHECK_IS_TEST();
-  return base::AutoReset<IwaRuntimeDataProvider*>(&g_instance, instance);
+  CHECK(instance);
+  return base::AutoReset<IwaRuntimeDataProvider*>(&g_test_instance, instance);
 }
 
 }  // namespace web_app

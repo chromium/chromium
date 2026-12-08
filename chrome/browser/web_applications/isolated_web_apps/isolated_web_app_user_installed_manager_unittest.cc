@@ -6,19 +6,19 @@
 
 #include <memory>
 
+#include "base/auto_reset.h"
 #include "base/functional/bind_internal.h"
-#include "base/test/gmock_expected_support.h"
 #include "chrome/browser/profiles/profile_test_util.h"
 #include "chrome/browser/web_applications/isolated_web_apps/install/isolated_web_app_install_source.h"
 #include "chrome/browser/web_applications/isolated_web_apps/isolated_web_app_url_info.h"
-#include "chrome/browser/web_applications/isolated_web_apps/test/fake_iwa_runtime_data_provider_mixin.h"
 #include "chrome/browser/web_applications/isolated_web_apps/test/isolated_web_app_builder.h"
 #include "chrome/browser/web_applications/isolated_web_apps/test/isolated_web_app_test.h"
-#include "chrome/browser/web_applications/isolated_web_apps/test/key_distribution/test_utils.h"
 #include "chrome/browser/web_applications/isolated_web_apps/test/policy_test_utils.h"
 #include "chrome/browser/web_applications/test/web_app_install_test_utils.h"
 #include "chrome/browser/web_applications/test/web_app_test_observers.h"
 #include "chrome/browser/web_applications/web_app_command_scheduler.h"
+#include "components/webapps/isolated_web_apps/key_distribution/iwa_runtime_data_provider.h"
+#include "components/webapps/isolated_web_apps/test_support/fake_iwa_runtime_data_provider.h"
 #include "components/webapps/isolated_web_apps/test_support/signing_keys.h"
 #include "components/webapps/isolated_web_apps/types/source.h"
 #include "testing/gmock/include/gmock/gmock.h"
@@ -49,6 +49,11 @@ class IsolatedWebAppUserInstalledManagerTest : public IsolatedWebAppTest {
         IsolatedWebAppUrlInfo::CreateFromSignedWebBundleId(swbn_id).app_id());
     ASSERT_THAT(web_app, testing::NotNull()) << "The app in not installed :(";
   }
+
+ protected:
+  FakeIwaRuntimeDataProvider data_provider_;
+  base::AutoReset<IwaRuntimeDataProvider*> data_provider_resetter_{
+      IwaRuntimeDataProvider::SetInstanceForTesting(&data_provider_)};
 };
 
 TEST_F(IsolatedWebAppUserInstalledManagerTest, AppRemovedAfterBlocklisting) {
@@ -75,11 +80,8 @@ TEST_F(IsolatedWebAppUserInstalledManagerTest, AppRemovedAfterBlocklisting) {
     WebAppTestUninstallObserver uninstall_observer(profile());
     uninstall_observer.BeginListening();
 
-    EXPECT_THAT(test::KeyDistributionComponentBuilder(base::Version("1.0.0"))
-                    .AddToBlocklist(url_info.web_bundle_id())
-                    .Build()
-                    .UploadFromComponentFolder(),
-                base::test::HasValue());
+    data_provider_.Update(
+        [&](auto& update) { update.AddToBlocklist(url_info.web_bundle_id()); });
 
     EXPECT_EQ(uninstall_observer.Wait(), url_info.app_id());
   }

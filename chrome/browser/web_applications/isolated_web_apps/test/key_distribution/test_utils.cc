@@ -4,10 +4,10 @@
 
 #include "chrome/browser/web_applications/isolated_web_apps/test/key_distribution/test_utils.h"
 
-#include <optional>
-#include <utility>
-
-#include "base/base64.h"
+#include "base/check.h"
+#include "base/check_deref.h"
+#include "base/feature_list.h"
+#include "base/files/file_path.h"
 #include "base/files/file_util.h"
 #include "base/json/json_writer.h"
 #include "base/path_service.h"
@@ -18,6 +18,7 @@
 #include "build/build_config.h"
 #include "chrome/browser/browser_process.h"
 #include "chrome/browser/component_updater/iwa_key_distribution_component_installer.h"
+#include "chrome/browser/global_features.h"
 #include "components/component_updater/component_updater_paths.h"
 #include "components/component_updater/installer_policies/iwa_key_distribution_component_installer_policy.h"
 
@@ -31,6 +32,11 @@ using ComponentMetadataOrError =
 using ComponentUpdateFuture = base::test::TestFuture<ComponentMetadataOrError>;
 
 }  // namespace
+
+IwaKeyDistributionInfoProvider& GetKeyDistributionInfoProviderForTesting() {
+  return CHECK_DEREF(
+      g_browser_process->GetFeatures()->iwa_key_distribution_info_provider());
+}
 
 base::expected<void, IwaComponentUpdateError>
 InstallIwaKeyDistributionComponent(const base::Version& version,
@@ -47,7 +53,9 @@ InstallIwaKeyDistributionComponent(const base::Version& version,
   base::ScopedAllowBlockingForTesting allow_blocking;
 
   ComponentUpdateFuture future;
-  auto waiter = SetOnComponentUpdatedForTesting(future.GetRepeatingCallback());
+  auto waiter = SetOnComponentUpdatedForTesting(
+      GetKeyDistributionInfoProviderForTesting(),
+      future.GetRepeatingCallback());
 
   // Write the serialized proto to the attestation list file.
   auto install_dir = [&] {
@@ -86,30 +94,12 @@ InstallIwaKeyDistributionComponent(const base::Version& version,
   return base::ok();
 }
 
-base::expected<void, IwaComponentUpdateError>
-InstallIwaKeyDistributionComponent(
-    const base::Version& version,
-    const std::string& web_bundle_id,
-    std::optional<base::span<const uint8_t>> expected_key) {
-  IwaKeyRotations::KeyRotationInfo kr_info;
-  if (expected_key) {
-    kr_info.set_expected_key(base::Base64Encode(*expected_key));
-  }
-
-  IwaKeyRotations key_rotations;
-  key_rotations.mutable_key_rotations()->emplace(web_bundle_id,
-                                                 std::move(kr_info));
-
-  IwaKeyDistribution key_distribution;
-  *key_distribution.mutable_key_rotation_data() = std::move(key_rotations);
-
-  return InstallIwaKeyDistributionComponent(version, key_distribution);
-}
-
 base::expected<IwaComponentMetadata, IwaComponentUpdateError>
 RegisterIwaKeyDistributionComponentAndWaitForLoad() {
   ComponentUpdateFuture future;
-  auto waiter = SetOnComponentUpdatedForTesting(future.GetRepeatingCallback());
+  auto waiter = SetOnComponentUpdatedForTesting(
+      GetKeyDistributionInfoProviderForTesting(),
+      future.GetRepeatingCallback());
   component_updater::RegisterIwaKeyDistributionComponent(
       g_browser_process->component_updater());
   return future.Take();

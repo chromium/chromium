@@ -37,11 +37,9 @@
 #include "components/web_package/test_support/signed_web_bundles/web_bundle_signer.h"
 #include "components/web_package/web_bundle_builder.h"
 #include "components/webapps/isolated_web_apps/key_distribution/iwa_key_distribution_histograms.h"
-#include "components/webapps/isolated_web_apps/key_distribution/iwa_key_distribution_info_provider.h"
 #include "components/webapps/isolated_web_apps/key_distribution/proto/key_distribution.pb.h"
 #include "components/webapps/isolated_web_apps/test_support/key_distribution/test_utils.h"
 #include "components/webapps/isolated_web_apps/test_support/scoped_iwa_identity_validator.h"
-#include "components/webapps/isolated_web_apps/test_support/test_iwa_client.h"
 #include "content/public/common/content_features.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
@@ -99,20 +97,16 @@ IwaKeyDistribution CreateValidData() {
 }  // namespace
 
 class IwaKeyDistributionInfoProviderTest : public testing::Test {
- public:
-  void TearDown() override {
-    IwaKeyDistributionInfoProvider::DestroyInstanceForTesting();
-  }
-
- private:
+ protected:
   base::test::TaskEnvironment task_environment_;
+  IwaKeyDistributionInfoProvider kd_provider_;
 };
 
 TEST_F(IwaKeyDistributionInfoProviderTest, LoadComponent) {
   base::HistogramTester ht;
 
-  EXPECT_THAT(test::UpdateKeyDistributionInfo(base::Version("1.0.0"),
-                                              CreateValidData()),
+  EXPECT_THAT(test::UpdateKeyDistributionInfo(
+                  kd_provider_, base::Version("1.0.0"), CreateValidData()),
               HasValue());
 
   EXPECT_THAT(ht.GetAllSamples(kIwaKeyDistributionComponentUpdateSource),
@@ -124,9 +118,11 @@ TEST_F(IwaKeyDistributionInfoProviderTest, LoadComponentAndThenStaleComponent) {
   base::HistogramTester ht;
 
   auto data = CreateValidData();
-  EXPECT_THAT(test::UpdateKeyDistributionInfo(base::Version("1.0.0"), data),
+  EXPECT_THAT(test::UpdateKeyDistributionInfo(kd_provider_,
+                                              base::Version("1.0.0"), data),
               HasValue());
-  EXPECT_THAT(test::UpdateKeyDistributionInfo(base::Version("0.9.0"), data),
+  EXPECT_THAT(test::UpdateKeyDistributionInfo(kd_provider_,
+                                              base::Version("0.9.0"), data),
               ErrorIs(Eq(IwaComponentUpdateError::kStaleVersion)));
 
   EXPECT_THAT(
@@ -140,9 +136,9 @@ TEST_F(IwaKeyDistributionInfoProviderTest, LoadComponentAndThenStaleComponent) {
 TEST_F(IwaKeyDistributionInfoProviderTest, LoadComponentWrongPath) {
   base::HistogramTester ht;
 
-  EXPECT_THAT(
-      test::UpdateKeyDistributionInfo(base::Version("1.0.0"), base::FilePath()),
-      ErrorIs(Eq(IwaComponentUpdateError::kFileNotFound)));
+  EXPECT_THAT(test::UpdateKeyDistributionInfo(
+                  kd_provider_, base::Version("1.0.0"), base::FilePath()),
+              ErrorIs(Eq(IwaComponentUpdateError::kFileNotFound)));
 
   EXPECT_THAT(ht.GetAllSamples(kIwaKeyDistributionComponentUpdateError),
               base::BucketsAre(
@@ -157,7 +153,8 @@ TEST_F(IwaKeyDistributionInfoProviderTest, LoadComponentFaultyData) {
   auto path = component_install_dir.GetPath().AppendASCII("krc");
   CHECK(base::WriteFile(path, "not_a_proto"));
 
-  EXPECT_THAT(test::UpdateKeyDistributionInfo(base::Version("1.0.0"), path),
+  EXPECT_THAT(test::UpdateKeyDistributionInfo(kd_provider_,
+                                              base::Version("1.0.0"), path),
               ErrorIs(Eq(IwaComponentUpdateError::kProtoParsingFailure)));
 
   EXPECT_THAT(ht.GetAllSamples(kIwaKeyDistributionComponentUpdateError),
@@ -179,13 +176,11 @@ TEST_F(IwaKeyDistributionInfoProviderTest, LoadComponentWithEntitlements) {
   entitlement_set->add_entitlement(
       IwaAccessControl::UserInstallAllowlistItemData::SMART_CARD);
 
-  EXPECT_THAT(
-      test::UpdateKeyDistributionInfo(base::Version("1.0.0"), key_distribution),
-      HasValue());
+  EXPECT_THAT(test::UpdateKeyDistributionInfo(
+                  kd_provider_, base::Version("1.0.0"), key_distribution),
+              HasValue());
 
-  const auto& provider =
-      IwaKeyDistributionInfoProvider::GetInstanceForTesting();
-  const auto* data = provider.GetUserInstallAllowlistData(kWebBundleId);
+  const auto* data = kd_provider_.GetUserInstallAllowlistData(kWebBundleId);
   ASSERT_THAT(data, testing::NotNull());
   EXPECT_EQ(data->enterprise_name, "Test Enterprise");
   ASSERT_EQ(data->entitlements.size(), 1u);
@@ -199,20 +194,17 @@ TEST_F(IwaKeyDistributionInfoProviderTest, LoadComponentWithEntitlements) {
 
 #if BUILDFLAG(IS_CHROMEOS)
 TEST_F(IwaKeyDistributionInfoProviderTest, BypassManagedAllowlistWithFlag) {
-  const auto& provider =
-      IwaKeyDistributionInfoProvider::GetInstanceForTesting();
-
   // App is NOT in the managed allowlist initially.
-  EXPECT_FALSE(provider.IsManagedInstallPermitted(kWebBundleId));
-  EXPECT_FALSE(provider.IsManagedUpdatePermitted(kWebBundleId));
+  EXPECT_FALSE(kd_provider_.IsManagedInstallPermitted(kWebBundleId));
+  EXPECT_FALSE(kd_provider_.IsManagedUpdatePermitted(kWebBundleId));
 
   // Enable the bypass flag.
   base::test::ScopedFeatureList feature_list;
   feature_list.InitAndEnableFeature(kIsolatedWebAppBypassManagedAllowlist);
 
   // Checks should now return true.
-  EXPECT_TRUE(provider.IsManagedInstallPermitted(kWebBundleId));
-  EXPECT_TRUE(provider.IsManagedUpdatePermitted(kWebBundleId));
+  EXPECT_TRUE(kd_provider_.IsManagedInstallPermitted(kWebBundleId));
+  EXPECT_TRUE(kd_provider_.IsManagedUpdatePermitted(kWebBundleId));
 }
 #endif  // BUILDFLAG(IS_CHROMEOS)
 
@@ -278,83 +270,81 @@ class IwaKeyDistributionInfoProviderDataAccessTest
     if (param.is_key_rotated) {
       builder.AddToKeyRotations(bundle_id, kExpectedKey);
     }
-    std::move(builder).Build().InjectComponentDataDirectly();
+    std::move(builder).Build().InjectComponentDataDirectly(kd_provider_);
   }
+
+ protected:
+  IwaKeyDistributionInfoProvider kd_provider_;
 };
 
 TEST_P(IwaKeyDistributionInfoProviderDataAccessTest,
        ProviderApisReturnCorrectData) {
   const auto& param = GetParam();
-  const auto& kd_data_provider =
-      IwaKeyDistributionInfoProvider::GetInstanceForTesting();
 
   // Version test
-  EXPECT_THAT(kd_data_provider.GetVersion(),
+  EXPECT_THAT(kd_provider_.GetVersion(),
               testing::Optional(base::Version("1.0.0")));
 
   // IsPreloaded test (param.is_preloaded)
-  EXPECT_EQ(kd_data_provider.IsPreloadedForTesting(), param.is_preloaded);
+  EXPECT_EQ(kd_provider_.IsPreloadedForTesting(), param.is_preloaded);
 
   // ManagedAllowlist test (param.in_managed_allowlist)
-  EXPECT_EQ(kd_data_provider.IsManagedInstallPermitted(kWebBundleId),
+  EXPECT_EQ(kd_provider_.IsManagedInstallPermitted(kWebBundleId),
             param.in_managed_allowlist);
-  EXPECT_EQ(kd_data_provider.IsManagedUpdatePermitted(kWebBundleId),
+  EXPECT_EQ(kd_provider_.IsManagedUpdatePermitted(kWebBundleId),
             param.in_managed_allowlist);
 
   // Blocklist test (param.in_blocklist)
-  EXPECT_EQ(kd_data_provider.IsBundleBlocklisted(kWebBundleId),
-            param.in_blocklist);
+  EXPECT_EQ(kd_provider_.IsBundleBlocklisted(kWebBundleId), param.in_blocklist);
 
   // SpecialAppPermissions test
   if (param.has_special_app_permissions) {
     using MultiCaptureMatcher = testing::Matcher<std::vector<std::string>>;
-    EXPECT_THAT(kd_data_provider.GetSkipMultiCaptureNotificationBundleIds(),
+    EXPECT_THAT(kd_provider_.GetSkipMultiCaptureNotificationBundleIds(),
                 param.has_multi_screen_capture_permissions
                     ? MultiCaptureMatcher(ElementsAre(kWebBundleId))
                     : MultiCaptureMatcher(IsEmpty()));
-    EXPECT_THAT(kd_data_provider.GetSpecialAppPermissionsInfo(kWebBundleId),
+    EXPECT_THAT(kd_provider_.GetSpecialAppPermissionsInfo(kWebBundleId),
                 Pointee(MatchesSpecialPermissionsFor(param)));
   } else {
-    EXPECT_THAT(kd_data_provider.GetSkipMultiCaptureNotificationBundleIds(),
+    EXPECT_THAT(kd_provider_.GetSkipMultiCaptureNotificationBundleIds(),
                 IsEmpty());
-    EXPECT_THAT(kd_data_provider.GetSpecialAppPermissionsInfo(kWebBundleId),
+    EXPECT_THAT(kd_provider_.GetSpecialAppPermissionsInfo(kWebBundleId),
                 IsNull());
   }
 
   // KeyRotations test (param.is_key_rotated)
   if (param.is_key_rotated) {
     EXPECT_THAT(
-        kd_data_provider.GetKeyRotationInfo(kWebBundleId),
+        kd_provider_.GetKeyRotationInfo(kWebBundleId),
         testing::Pointee(
             Field(&IwaKeyDistributionInfoProvider::KeyRotationInfo::public_key,
                   ElementsAreArray(kExpectedKey))));
   } else {
-    EXPECT_THAT(kd_data_provider.GetKeyRotationInfo(kWebBundleId), IsNull());
+    EXPECT_THAT(kd_provider_.GetKeyRotationInfo(kWebBundleId), IsNull());
   }
 }
 
 TEST_P(IwaKeyDistributionInfoProviderDataAccessTest,
        DebugDataReflectsComponentData) {
   const auto& param = GetParam();
-  const auto& kd_data_provider =
-      IwaKeyDistributionInfoProvider::GetInstanceForTesting();
 
   // Version test
-  EXPECT_THAT(kd_data_provider.AsDebugValue(),
+  EXPECT_THAT(kd_provider_.AsDebugValue(),
               DictionaryHasValue("component_version", base::Value("1.0.0")));
 
   // IsPreloaded test (param.is_preloaded)
   if (param.is_preloaded) {
-    EXPECT_THAT(kd_data_provider.AsDebugValue(),
+    EXPECT_THAT(kd_provider_.AsDebugValue(),
                 DictionaryHasValue("is_preloaded", base::Value(true)));
   } else {
     EXPECT_FALSE(
-        kd_data_provider.AsDebugValue().GetDict().contains("is_preloaded"));
+        kd_provider_.AsDebugValue().GetDict().contains("is_preloaded"));
   }
 
   // ManagedAllowlist test (param.in_managed_allowlist)
   EXPECT_THAT(
-      kd_data_provider.AsDebugValue(),
+      kd_provider_.AsDebugValue(),
       DictionaryHasValue(
           "managed_allowlist",
           base::Value(param.in_managed_allowlist
@@ -363,7 +353,7 @@ TEST_P(IwaKeyDistributionInfoProviderDataAccessTest,
 
   // Blocklist test (param.in_blocklist)
   EXPECT_THAT(
-      kd_data_provider.AsDebugValue(),
+      kd_provider_.AsDebugValue(),
       DictionaryHasValue(
           "blocklist",
           base::Value(param.in_blocklist
@@ -381,13 +371,13 @@ TEST_P(IwaKeyDistributionInfoProviderDataAccessTest,
             .Set("allow_set_shape", HasSetShapePermission(param)));
   }
   EXPECT_THAT(
-      kd_data_provider.AsDebugValue(),
+      kd_provider_.AsDebugValue(),
       DictionaryHasValue("special_app_permissions",
                          base::Value(std::move(expected_special_permissions))));
 
   // KeyRotations test (param.is_key_rotated)
   EXPECT_THAT(
-      kd_data_provider.AsDebugValue(),
+      kd_provider_.AsDebugValue(),
       DictionaryHasValue(
           "key_rotations",
           base::Value(
@@ -421,19 +411,7 @@ INSTANTIATE_TEST_SUITE_P(
 class SignedWebBundleSignatureVerifierWithKeyDistributionTest
     : public testing::Test {
  public:
-  void SetUp() override {
-    EXPECT_TRUE(temp_dir_.CreateUniqueTempDir());
-    provider_reset_ = IwaRuntimeDataProvider::SetInstanceForTesting(
-        &IwaKeyDistributionInfoProvider::GetInstanceForTesting());
-    iwa_client_.SetRuntimeDataProvider(
-        &IwaKeyDistributionInfoProvider::GetInstanceForTesting());
-  }
-
-  void TearDown() override {
-    iwa_client_.SetRuntimeDataProvider(nullptr);
-    provider_reset_.reset();
-    IwaKeyDistributionInfoProvider::DestroyInstanceForTesting();
-  }
+  void SetUp() override { EXPECT_TRUE(temp_dir_.CreateUniqueTempDir()); }
 
   base::FilePath WriteSignedWebBundleToDisk(
       base::span<const uint8_t> signed_web_bundle) {
@@ -444,12 +422,11 @@ class SignedWebBundleSignatureVerifierWithKeyDistributionTest
     return signed_web_bundle_path;
   }
 
- private:
+ protected:
   base::test::TaskEnvironment task_environment_;
   base::ScopedTempDir temp_dir_;
+  IwaKeyDistributionInfoProvider kd_provider_;
   test::ScopedIwaIdentityValidator iwa_identity_validator_;
-  test::TestIwaClient iwa_client_;
-  std::optional<base::AutoReset<IwaRuntimeDataProvider*>> provider_reset_;
 };
 
 TEST_F(SignedWebBundleSignatureVerifierWithKeyDistributionTest,
@@ -503,7 +480,7 @@ TEST_F(SignedWebBundleSignatureVerifierWithKeyDistributionTest,
   EXPECT_OK(test::KeyDistributionComponentBuilder(base::Version("1.0.0"))
                 .AddToKeyRotations(kSignedWebBundleId, expected_key)
                 .Build()
-                .UploadFromComponentFolder());
+                .UploadFromComponentFolder(kd_provider_));
 
   EXPECT_THAT(web_package::test::VerifySignatures(signature_verifier, file,
                                                   parsed_integrity_block),
@@ -520,7 +497,7 @@ TEST_F(SignedWebBundleSignatureVerifierWithKeyDistributionTest,
       test::KeyDistributionComponentBuilder(base::Version("1.0.1"))
           .AddToKeyRotations(kSignedWebBundleId, random_key.public_key.bytes())
           .Build()
-          .UploadFromComponentFolder());
+          .UploadFromComponentFolder(kd_provider_));
 
   EXPECT_THAT(
       web_package::test::VerifySignatures(signature_verifier, file,
@@ -582,14 +559,9 @@ class IwaKeyDistributionInfoProviderReadinessTest
   using ComponentRegistration = component_updater::ComponentRegistration;
 
   void SetUp() override {
-    IwaKeyDistributionInfoProvider::GetInstanceForTesting().SetUp(
-        base::BindRepeating(
-            &IwaKeyDistributionInfoProviderReadinessTest::QueueOnDemandUpdate,
-            base::Unretained(this)));
-  }
-
-  void TearDown() override {
-    IwaKeyDistributionInfoProvider::DestroyInstanceForTesting();
+    kd_provider_.SetUp(base::BindRepeating(
+        &IwaKeyDistributionInfoProviderReadinessTest::QueueOnDemandUpdate,
+        base::Unretained(this)));
   }
 
  protected:
@@ -601,11 +573,11 @@ class IwaKeyDistributionInfoProviderReadinessTest
   base::expected<test::IwaComponentMetadata, IwaComponentUpdateError>
   RegisterIwaKeyDistributionComponentAndWaitForLoad() {
     ComponentUpdateFuture future;
-    auto waiter =
-        test::SetOnComponentUpdatedForTesting(future.GetRepeatingCallback());
+    auto waiter = test::SetOnComponentUpdatedForTesting(
+        kd_provider_, future.GetRepeatingCallback());
 
     base::MakeRefCounted<component_updater::ComponentInstaller>(
-        std::make_unique<Component>(base::NullCallback()))
+        std::make_unique<Component>(kd_provider_.GetComponentReadyCallback()))
         ->Register(&cus_, base::DoNothing());
 
     return future.Take();
@@ -734,6 +706,10 @@ class IwaKeyDistributionInfoProviderReadinessTest
   base::test::TaskEnvironment env_{
       base::test::TaskEnvironment::TimeSource::MOCK_TIME};
 
+ protected:
+  IwaKeyDistributionInfoProvider kd_provider_;
+
+ private:
   testing::NiceMock<component_updater::MockComponentUpdateService> cus_;
   testing::NiceMock<MockOnDemandUpdater> on_demand_updater_;
 
@@ -762,14 +738,13 @@ TEST_P(IwaKeyDistributionInfoProviderReadinessTest,
   WillRegisterAndLoadComponent(/*is_preloaded=*/true);
   WillRequestOnDemandUpdateWithSuccess();
 
-  auto& key_provider = IwaKeyDistributionInfoProvider::GetInstanceForTesting();
   base::test::TestFuture<void> future;
 
   RegisterComponentWithExpectationAndCallOnMaybeReadyInOrder(
-      IsPreloadedComponent(), key_provider, future.GetCallback());
+      IsPreloadedComponent(), kd_provider_, future.GetCallback());
 
   ASSERT_TRUE(future.Wait());
-  ASSERT_THAT(key_provider, HoldsDownloadedComponentData());
+  ASSERT_THAT(kd_provider_, HoldsDownloadedComponentData());
 }
 
 TEST_P(IwaKeyDistributionInfoProviderReadinessTest,
@@ -777,14 +752,13 @@ TEST_P(IwaKeyDistributionInfoProviderReadinessTest,
   WillRegisterAndLoadComponent(/*is_preloaded=*/false);
   WillNotRequestOnDemandUpdate();
 
-  auto& key_provider = IwaKeyDistributionInfoProvider::GetInstanceForTesting();
   base::test::TestFuture<void> future;
 
   RegisterComponentWithExpectationAndCallOnMaybeReadyInOrder(
-      IsDownloadedComponent(), key_provider, future.GetCallback());
+      IsDownloadedComponent(), kd_provider_, future.GetCallback());
 
   ASSERT_TRUE(future.Wait());
-  ASSERT_THAT(key_provider, HoldsDownloadedComponentData());
+  ASSERT_THAT(kd_provider_, HoldsDownloadedComponentData());
 }
 
 TEST_P(IwaKeyDistributionInfoProviderReadinessTest,
@@ -797,13 +771,11 @@ TEST_P(IwaKeyDistributionInfoProviderReadinessTest,
   WillRegisterAndLoadComponent(/*is_preloaded=*/true);
   WillRequestOnDemandUpdateWithoutSuccess();
 
-  auto& key_provider = IwaKeyDistributionInfoProvider::GetInstanceForTesting();
-
   // Not using TestFuture<> here because it advances mock time while waiting,
   // and this is something we'd like to do manually.
   bool was_called = false;
   RegisterComponentWithExpectationAndCallOnMaybeReadyInOrder(
-      IsPreloadedComponent(), key_provider,
+      IsPreloadedComponent(), kd_provider_,
       base::BindLambdaForTesting([&] { was_called = true; }));
 
   ASSERT_FALSE(was_called);
@@ -811,7 +783,7 @@ TEST_P(IwaKeyDistributionInfoProviderReadinessTest,
   task_environment().FastForwardBy(base::Seconds(15));
   ASSERT_TRUE(was_called);
 
-  ASSERT_THAT(key_provider, HoldsPreloadedComponentData());
+  ASSERT_THAT(kd_provider_, HoldsPreloadedComponentData());
 }
 
 TEST_P(IwaKeyDistributionInfoProviderReadinessTest,
@@ -824,17 +796,16 @@ TEST_P(IwaKeyDistributionInfoProviderReadinessTest,
   WillRegisterAndLoadComponent(/*is_preloaded=*/true);
   WillRequestOnDemandUpdateWithSuccess(/*load_delay=*/base::Seconds(30));
 
-  auto& key_provider = IwaKeyDistributionInfoProvider::GetInstanceForTesting();
   base::test::TestFuture<void> future;
 
   RegisterComponentWithExpectationAndCallOnMaybeReadyInOrder(
-      IsPreloadedComponent(), key_provider, future.GetCallback());
+      IsPreloadedComponent(), kd_provider_, future.GetCallback());
 
   ASSERT_TRUE(future.Wait());
-  EXPECT_THAT(key_provider, HoldsPreloadedComponentData());
+  EXPECT_THAT(kd_provider_, HoldsPreloadedComponentData());
 
   task_environment().FastForwardBy(base::Seconds(30));
-  EXPECT_THAT(key_provider, HoldsDownloadedComponentData());
+  EXPECT_THAT(kd_provider_, HoldsDownloadedComponentData());
 }
 
 INSTANTIATE_TEST_SUITE_P(/*All*/,

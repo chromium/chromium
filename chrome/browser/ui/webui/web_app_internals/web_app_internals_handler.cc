@@ -8,6 +8,7 @@
 #include <string>
 #include <vector>
 
+#include "base/check_deref.h"
 #include "base/containers/to_value_list.h"
 #include "base/containers/to_vector.h"
 #include "base/files/file_enumerator.h"
@@ -19,9 +20,10 @@
 #include "base/strings/to_string.h"
 #include "base/task/thread_pool.h"
 #include "base/types/expected_macros.h"
-#include "base/types/pass_key.h"
 #include "base/values.h"
 #include "build/build_config.h"
+#include "chrome/browser/browser_process.h"
+#include "chrome/browser/global_features.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/web_applications/isolated_web_apps/controlled_frame_partitions_manager.h"
 #include "chrome/browser/web_applications/isolated_web_apps/policy/isolated_web_app_policy_manager.h"
@@ -220,9 +222,9 @@ base::Value BuildControlledFramePartitionsManagerValue(
       .AsDebugValue();
 }
 
-base::Value BuildIwaKeyDistributionInfoProviderValue(
-    base::PassKey<WebAppInternalsHandler> pass_key) {
-  return web_app::IwaKeyDistributionInfoProvider::GetInstance(pass_key)
+base::Value BuildIwaKeyDistributionInfoProviderValue() {
+  return CHECK_DEREF(g_browser_process->GetFeatures()
+                         ->iwa_key_distribution_info_provider())
       .AsDebugValue();
 }
 
@@ -320,8 +322,7 @@ void WebAppInternalsHandler::BuildDebugInfo(
   root.Set(kIwaBundleCacheManager, BuildIwaCacheManagerValue(*provider));
 #endif  //  BUILDFLAG(IS_CHROMEOS)
   root.Set(kIwaKeyDistributionInfoProvider,
-           BuildIwaKeyDistributionInfoProviderValue(
-               base::PassKey<WebAppInternalsHandler>()));
+           BuildIwaKeyDistributionInfoProviderValue());
 
   base::ThreadPool::PostTaskAndReplyWithResult(
       FROM_HERE, {base::TaskPriority::USER_VISIBLE, base::MayBlock()},

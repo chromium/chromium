@@ -13,6 +13,7 @@
 #include <variant>
 #include <vector>
 
+#include "base/auto_reset.h"
 #include "base/check_op.h"
 #include "base/containers/span.h"
 #include "base/feature_list.h"
@@ -30,7 +31,6 @@
 #include "base/test/scoped_feature_list.h"
 #include "base/test/test_future.h"
 #include "base/types/expected.h"
-#include "base/version.h"
 #include "chrome/browser/ui/web_applications/test/isolated_web_app_test_utils.h"
 #include "chrome/browser/web_applications/isolated_web_apps/install/isolated_web_app_install_source.h"
 #include "chrome/browser/web_applications/isolated_web_apps/install/non_installed_bundle_inspection_context.h"
@@ -38,7 +38,6 @@
 #include "chrome/browser/web_applications/isolated_web_apps/isolated_web_app_url_info.h"
 #include "chrome/browser/web_applications/isolated_web_apps/iwa_command_scheduler.h"
 #include "chrome/browser/web_applications/isolated_web_apps/test/isolated_web_app_builder.h"
-#include "chrome/browser/web_applications/isolated_web_apps/test/key_distribution/test_utils.h"
 #include "chrome/browser/web_applications/locks/lock.h"
 #include "chrome/browser/web_applications/model/web_app_icon_types.h"
 #include "chrome/browser/web_applications/test/fake_web_app_provider.h"
@@ -61,6 +60,8 @@
 #include "components/webapps/browser/installable/installable_logging.h"
 #include "components/webapps/browser/installable/installable_metrics.h"
 #include "components/webapps/browser/web_contents/web_app_url_loader.h"
+#include "components/webapps/isolated_web_apps/key_distribution/iwa_runtime_data_provider.h"
+#include "components/webapps/isolated_web_apps/test_support/fake_iwa_runtime_data_provider.h"
 #include "components/webapps/isolated_web_apps/test_support/signing_keys.h"
 #include "components/webapps/isolated_web_apps/test_support/test_signed_web_bundle_builder.h"
 #include "components/webapps/isolated_web_apps/types/source.h"
@@ -861,7 +862,12 @@ struct BundleInstallSourceParam {
 
 class InstallIsolatedWebAppCommandBundleInstallSourceTest
     : public InstallIsolatedWebAppCommandTest,
-      public ::testing::WithParamInterface<BundleInstallSourceParam> {};
+      public ::testing::WithParamInterface<BundleInstallSourceParam> {
+ protected:
+  FakeIwaRuntimeDataProvider data_provider_;
+  base::AutoReset<IwaRuntimeDataProvider*> data_provider_resetter_{
+      IwaRuntimeDataProvider::SetInstanceForTesting(&data_provider_)};
+};
 
 TEST_P(InstallIsolatedWebAppCommandBundleInstallSourceTest,
        BlocklistBlocksInstallationFromAllSources) {
@@ -873,12 +879,11 @@ TEST_P(InstallIsolatedWebAppCommandBundleInstallSourceTest,
   IsolatedWebAppInstallSource install_source =
       GetParam().install_source(app->path());
 
-  test::KeyDistributionComponentBuilder(base::Version("1.0.0"))
-      // Make sure it is not allowlist what blocks the installation
-      .AddToManagedAllowlist(url_info.web_bundle_id())
-      .AddToBlocklist(url_info.web_bundle_id())
-      .Build()
-      .InjectComponentDataDirectly();
+  data_provider_.Update([&](auto& update) {
+    // Make sure it is not allowlist what blocks the installation
+    update.AddToManagedAllowlist(url_info.web_bundle_id())
+        .AddToBlocklist(url_info.web_bundle_id());
+  });
 
   EXPECT_THAT(ExecuteCommand(Parameters{.url_info = url_info,
                                         .install_source = install_source}),
@@ -899,10 +904,9 @@ TEST_P(InstallIsolatedWebAppCommandBundleInstallSourceTest,
   IsolatedWebAppInstallSource install_source =
       GetParam().install_source(app->path());
 
-  test::KeyDistributionComponentBuilder(base::Version("1.0.0"))
-      .AddToManagedAllowlist(url_info.web_bundle_id())
-      .Build()
-      .InjectComponentDataDirectly();
+  data_provider_.Update([&](auto& update) {
+    update.AddToManagedAllowlist(url_info.web_bundle_id());
+  });
 
   EXPECT_THAT(ExecuteCommand(Parameters{.url_info = url_info,
                                         .install_source = install_source}),

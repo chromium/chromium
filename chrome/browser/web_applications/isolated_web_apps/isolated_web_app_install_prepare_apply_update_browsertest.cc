@@ -8,11 +8,8 @@
 
 #include "base/files/scoped_temp_dir.h"
 #include "base/test/gmock_expected_support.h"
-#include "base/test/scoped_feature_list.h"
-#include "base/test/scoped_path_override.h"
 #include "base/test/test_future.h"
 #include "base/threading/thread_restrictions.h"
-#include "chrome/browser/component_updater/iwa_key_distribution_component_installer.h"
 #include "chrome/browser/ui/web_applications/test/isolated_web_app_test_utils.h"
 #include "chrome/browser/web_applications/isolated_web_apps/commands/install_isolated_web_app_command.h"
 #include "chrome/browser/web_applications/isolated_web_apps/commands/isolated_web_app_apply_update_command.h"
@@ -21,14 +18,13 @@
 #include "chrome/browser/web_applications/isolated_web_apps/isolated_web_app_trust_checker.h"
 #include "chrome/browser/web_applications/isolated_web_apps/isolated_web_app_url_info.h"
 #include "chrome/browser/web_applications/isolated_web_apps/iwa_command_scheduler.h"
+#include "chrome/browser/web_applications/isolated_web_apps/test/fake_iwa_runtime_data_provider_mixin.h"
 #include "chrome/browser/web_applications/isolated_web_apps/test/integrity_block_data_matcher.h"
 #include "chrome/browser/web_applications/isolated_web_apps/test/isolated_web_app_builder.h"
-#include "chrome/browser/web_applications/isolated_web_apps/test/key_distribution/test_utils.h"
 #include "chrome/browser/web_applications/test/web_app_install_test_utils.h"
 #include "chrome/browser/web_applications/web_app_install_info.h"
 #include "chrome/browser/web_applications/web_app_provider.h"
 #include "chrome/browser/web_applications/web_app_registrar.h"
-#include "components/component_updater/component_updater_paths.h"
 #include "components/web_package/signed_web_bundles/signed_web_bundle_id.h"
 #include "components/web_package/test_support/signed_web_bundles/web_bundle_signer.h"
 #include "components/webapps/isolated_web_apps/test_support/signing_keys.h"
@@ -128,16 +124,7 @@ class IsolatedWebAppInstallPrepareApplyUpdateCommandBrowserTest
   }
 
   bool is_dev_mode_ = GetParam();
-
-#if BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
-  base::test::ScopedFeatureList features_{
-      component_updater::kIwaKeyDistributionComponent};
-#endif  // BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
-
-  // Override the pre-install component directory so that the component update
-  // will not find the pre-installed key dist component.
-  base::ScopedPathOverride preinstalled_dir_override_{
-      component_updater::DIR_COMPONENT_PREINSTALLED};
+  FakeIwaRuntimeDataProviderMixin data_provider_{&mixin_host_};
 };
 
 IN_PROC_BROWSER_TEST_P(
@@ -261,13 +248,12 @@ IN_PROC_BROWSER_TEST_P(
       ErrorIs(_));
 
   // Step 3: point `web_bundle_id` (which is Ed25519-based) to the default
-  // Ecdsa P-256 public key via the Key Distribution Component. This should
+  // Ecdsa P-256 public key via the runtime data provider. This should
   // allow us to perform a same-version update to replace the underlying
   // bundle signed by a corrupted key.
-  EXPECT_THAT(
-      test::InstallIwaKeyDistributionComponent(
-          base::Version("0.1.0"), web_bundle_id.id(), ecdsa_p256_pk.bytes()),
-      HasValue());
+  data_provider_->Update([&](auto& update) {
+    update.AddToKeyRotations(web_bundle_id, ecdsa_p256_pk.bytes());
+  });
 
   // Step 4: Prepare the update based on `update_iwa` and validate pending info.
   ASSERT_OK_AND_ASSIGN(

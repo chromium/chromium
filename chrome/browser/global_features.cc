@@ -47,6 +47,7 @@
 #include "components/autofill/core/browser/integrators/custom_form_controls/custom_form_control_script_index.h"
 #include "components/autofill/core/common/autofill_features.h"
 #include "components/autofill/core/common/autofill_switches.h"
+#include "components/webapps/isolated_web_apps/key_distribution/iwa_key_distribution_info_provider.h"
 #endif
 
 #if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
@@ -280,6 +281,11 @@ void GlobalFeatures::PostBrowserProcessInitCore() {
 
 void GlobalFeatures::Init() {
   global_browser_collection_ = CreateGlobalBrowserCollection();
+
+#if !BUILDFLAG(IS_ANDROID)
+  iwa_key_distribution_info_provider_ =
+      std::make_unique<web_app::IwaKeyDistributionInfoProvider>();
+#endif  // !BUILDFLAG(IS_ANDROID)
 }
 
 void GlobalFeatures::PreMainMessageLoopRun() {

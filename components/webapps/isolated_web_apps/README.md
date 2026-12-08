@@ -61,8 +61,8 @@ fundamental building blocks of the IWA platform.
   (`IsolatedWebAppBrowserContextServiceFactory`) that restricts IWA keyed
   services to eligible browser contexts.
 - [`test_support/`](test_support/README.md): Test utilities, including
-  `TestSignedWebBundleBuilder`, `FakeIwaRuntimeDataProvider`, and
-  `TestIwaClient`.
+  `TestSignedWebBundleBuilder`, `FakeIwaRuntimeDataProvider`, and key
+  distribution test helpers.
 - [`types/`](types/README.md): Core strong domain types (`IwaOrigin`,
   `IwaVersion`, `IwaSource`, `IsolatedWebAppStorageLocation`, `UpdateChannel`).
 - [`url_loading/`](url_loading/README.md): Implementation of the
