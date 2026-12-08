@@ -29,11 +29,12 @@ void InitAndEnableRenderDocumentForAllFrames(
 }
 
 std::vector<std::string> RenderDocumentFeatureLevelValues() {
-  // Note: We don't return kSubframe nor kNonLocalRootSubframe here as
-  // kAllFrames also covers subframe navigations and will affect tests that only
-  // do subframe navigations.
+  // TODO(crbug.com/936696): Remove the kCrashedFrame level/kill switch.
+  // RenderDocument is enabled by default at level kAllFrames, so only test
+  // kAllFrames here rather than multiplying all parameterized suites by the
+  // legacy kCrashedFrame kill-switch level. Dedicated kCrashedFrame tests pass
+  // RenderDocumentLevel::kCrashedFrame explicitly.
   return {
-      GetRenderDocumentLevelName(RenderDocumentLevel::kCrashedFrame),
       GetRenderDocumentLevelName(RenderDocumentLevel::kAllFrames),
   };
 }
