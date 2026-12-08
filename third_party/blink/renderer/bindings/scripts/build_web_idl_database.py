@@ -8,6 +8,7 @@ Web IDL database is a Python object that supports a variety of accessors to
 IDL definitions such as IDL interface and IDL attribute.
 """
 
+import gc
 import optparse
 import sys
 
@@ -62,4 +63,8 @@ def main():
 
 
 if __name__ == '__main__':
+    # Disable cyclic GC for this short-lived CLI process. Reference counting
+    # still frees acyclic objects while avoiding GC traversals of the Web IDL
+    # IR graphs during database construction.
+    gc.disable()
     main()

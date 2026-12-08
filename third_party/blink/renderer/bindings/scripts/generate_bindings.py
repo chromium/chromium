@@ -6,6 +6,7 @@ Runs the bindings code generator for the given tasks.
 """
 
 import argparse
+import gc
 import sys
 
 import web_idl
@@ -147,4 +148,8 @@ def main():
 
 
 if __name__ == '__main__':
+    # Disable cyclic GC for this short-lived CLI process. Reference counting
+    # still frees acyclic objects, avoiding GC traversals of the live Web IDL
+    # database in both the parent and forked workers.
+    gc.disable()
     main()

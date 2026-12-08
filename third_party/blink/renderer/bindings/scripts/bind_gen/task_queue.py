@@ -4,6 +4,7 @@
 
 import dataclasses
 import functools
+import gc
 import multiprocessing
 import sys
 import typing
@@ -49,6 +50,13 @@ class TaskQueue(object):
             mp_context = multiprocessing.get_context(
                 'fork' if sys.platform == 'linux' else None
             )
+            if mp_context.get_start_method() == 'fork':
+                # Freeze live objects (including the loaded Web IDL database)
+                # before forking so workers share copy-on-write pages without
+                # cyclic GC dirtying them.
+                if gc.isenabled():
+                    gc.collect()
+                gc.freeze()
             self._pool = mp_context.Pool(
                 self._pool_size, package_initializer().init
             )
