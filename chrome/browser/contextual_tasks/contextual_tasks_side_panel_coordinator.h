@@ -63,6 +63,10 @@ namespace content {
 class NavigationHandle;
 }  // namespace content
 
+namespace gfx {
+class Size;
+}  // namespace gfx
+
 namespace contextual_tasks {
 
 class ContextualTask;
@@ -243,6 +247,7 @@ class ContextualTasksSidePanelCoordinator
   void OnLogoPointerDown() override;
   ContextualTasksPermissionController* permission_controller() override;
   void AnnounceAlert(const std::u16string& text) override;
+  gfx::Size GetContentViewportSize() const override;
 #if !BUILDFLAG(IS_ANDROID)
   ContextualTasksOnboardingTooltipController*
   onboarding_controller_for_testing() {

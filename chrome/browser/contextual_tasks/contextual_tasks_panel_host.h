@@ -16,6 +16,10 @@ namespace content {
 class WebContents;
 }  // namespace content
 
+namespace gfx {
+class Size;
+}  // namespace gfx
+
 namespace contextual_tasks {
 
 // Interface for supporting view creation and UI interaction logic for the
@@ -103,6 +107,10 @@ class ContextualTasksPanelHost {
 
   // Announces `text` as an accessibility alert on the panel's toolbar view.
   virtual void AnnounceAlert(const std::u16string& text) {}
+
+  // Returns the content viewport size in DIPs (excluding the side panel border
+  // and top toolbar), or an empty size if unavailable.
+  virtual gfx::Size GetContentViewportSize() const;
 };
 
 }  // namespace contextual_tasks

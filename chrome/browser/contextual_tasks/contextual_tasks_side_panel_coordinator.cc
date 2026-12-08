@@ -129,6 +129,7 @@
 #include "third_party/lens_server_proto/search_communication.pb.h"
 #include "ui/base/mojom/window_open_disposition.mojom-shared.h"
 #include "ui/base/page_transition_types.h"
+#include "ui/gfx/geometry/size.h"
 #include "url/gurl.h"
 
 #if !BUILDFLAG(IS_ANDROID)
@@ -535,6 +536,10 @@ ContextualTasksSidePanelCoordinator::permission_controller() {
 void ContextualTasksSidePanelCoordinator::AnnounceAlert(
     const std::u16string& text) {
   contextual_tasks_panel_host_->AnnounceAlert(text);
+}
+
+gfx::Size ContextualTasksSidePanelCoordinator::GetContentViewportSize() const {
+  return contextual_tasks_panel_host_->GetContentViewportSize();
 }
 
 // static

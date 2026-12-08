@@ -67,6 +67,9 @@ class ContextualTasksWebView
   METADATA_HEADER(ContextualTasksWebView, views::View)
 
  public:
+  // Height of the top toolbar pane in DIPs.
+  static constexpr int kToolbarHeight = 46;
+
   // Configures a transparent base background and the theme-appropriate
   // preferred color scheme on `wc` for hosting in the Contextual Tasks side
   // panel, allowing the side panel's solid background to show through before

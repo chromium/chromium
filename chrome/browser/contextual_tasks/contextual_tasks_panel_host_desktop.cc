@@ -4,9 +4,12 @@
 
 #include "chrome/browser/contextual_tasks/contextual_tasks_panel_host_desktop.h"
 
+#include <algorithm>
+#include <optional>
 #include <string>
 
 #include "base/feature_list.h"
+#include "base/values.h"
 #include "chrome/browser/contextual_tasks/active_task_context_provider.h"
 #include "chrome/browser/contextual_tasks/contextual_tasks_panel_host.h"
 #include "chrome/browser/contextual_tasks/contextual_tasks_scrim_view.h"
@@ -16,23 +19,97 @@
 #include "chrome/browser/ui/browser_window/public/browser_window_features.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/side_panel/side_panel_entry.h"
+#include "chrome/browser/ui/side_panel/side_panel_entry_id.h"
 #include "chrome/browser/ui/side_panel/side_panel_enums.h"
 #include "chrome/browser/ui/side_panel/side_panel_registry.h"
 #include "chrome/browser/ui/side_panel/side_panel_ui.h"
+#include "chrome/browser/ui/views/frame/browser_view.h"
+#include "chrome/browser/ui/views/frame/top_container_view.h"
 #include "chrome/browser/ui/views/interaction/browser_elements_views.h"
+#include "chrome/browser/ui/views/side_panel/side_panel.h"
 #include "chrome/browser/ui/webui/webui_embedding_context.h"
+#include "chrome/common/pref_names.h"
 #include "chrome/common/webui_url_constants.h"
 #include "components/contextual_tasks/public/features.h"
+#include "components/prefs/pref_service.h"
 #include "content/public/browser/navigation_controller.h"
 #include "content/public/browser/web_contents.h"
 #include "ui/base/page_transition_types.h"
 #include "ui/compositor/layer.h"
+#include "ui/gfx/geometry/size.h"
 #include "ui/views/controls/webview/webview.h"
+#include "ui/views/view.h"
 #include "url/gurl.h"
 
 namespace {
 // Configuration for the desired width of the side panel.
 inline constexpr int kSidePanelPreferredDefaultWidth = 440;
+
+// Returns the configured `SidePanelType` for Contextual Tasks.
+SidePanelType GetContextualTasksSidePanelType() {
+  return base::FeatureList::IsEnabled(
+             contextual_tasks::kContextualTasksSidePanelContentHeight)
+             ? SidePanelType::kContent
+             : SidePanelType::kToolbar;
+}
+
+// Estimates the side panel content width from the persisted per-entry width
+// preference (which includes horizontal borders), defaulting to the preferred
+// width when unset and clamping to the current browser window width.
+int EstimateSidePanelContentWidth(BrowserWindowInterface* browser_window,
+                                  const BrowserView* browser_view,
+                                  int border_width) {
+  int content_width = kSidePanelPreferredDefaultWidth;
+  if (Profile* profile = browser_window->GetProfile()) {
+    if (const PrefService* prefs = profile->GetPrefs()) {
+      const base::DictValue& width_dict =
+          prefs->GetDict(prefs::kSidePanelIdToWidth);
+      const std::string panel_id =
+          SidePanelEntryIdToString(SidePanelEntry::Id::kContextualTasks);
+      if (std::optional<int> saved_panel_width = width_dict.FindInt(panel_id)) {
+        content_width = std::max(SidePanelEntry::kSidePanelDefaultContentWidth,
+                                 *saved_panel_width - border_width);
+      }
+    }
+  }
+  if (browser_view->width() > 0) {
+    content_width = std::min(
+        content_width, std::max(SidePanelEntry::kSidePanelDefaultContentWidth,
+                                browser_view->width() - border_width));
+  }
+  return content_width;
+}
+
+// Estimates the side panel content height before the panel view is laid out,
+// excluding the bottom border inset (half the horizontal border) and the top
+// toolbar when the side panel rearchitecture is enabled.
+int EstimateSidePanelContentHeight(BrowserView* browser_view,
+                                   const SidePanel* side_panel,
+                                   int border_width) {
+  const SidePanelType expected_type = GetContextualTasksSidePanelType();
+  int panel_content_height = 0;
+  if (side_panel && side_panel->GetVisible() && side_panel->height() > 0 &&
+      side_panel->GetCurrentEntryType() == expected_type) {
+    panel_content_height = side_panel->height() - border_width / 2;
+  } else if (browser_view->height() > 0) {
+    int top_offset = 0;
+    if (const views::View* top_container = browser_view->top_container();
+        top_container && top_container->parent() == browser_view &&
+        top_container->GetVisible()) {
+      top_offset = std::max(0, expected_type == SidePanelType::kContent
+                                   ? top_container->bounds().bottom()
+                                   : top_container->y());
+    }
+    panel_content_height =
+        browser_view->height() - top_offset - border_width / 2;
+  }
+
+  const int toolbar_height =
+      contextual_tasks::IsContextualTasksSidePanelRearchitectureEnabled()
+          ? contextual_tasks::ContextualTasksWebView::kToolbarHeight
+          : 0;
+  return panel_content_height - toolbar_height;
+}
 }  // namespace
 
 namespace contextual_tasks {
@@ -202,6 +279,38 @@ void ContextualTasksPanelHostDesktop::AnnounceAlert(
   }
 }
 
+gfx::Size ContextualTasksPanelHostDesktop::GetContentViewportSize() const {
+  if (web_view_ && web_view_->GetWidget() && web_view_->IsDrawn() &&
+      web_view_->content_web_view()) {
+    const gfx::Size content_size = web_view_->content_web_view()->size();
+    if (!content_size.IsEmpty()) {
+      return content_size;
+    }
+  }
+
+  BrowserView* browser_view =
+      browser_window_ ? BrowserView::GetBrowserViewForBrowser(browser_window_)
+                      : nullptr;
+  if (!browser_view) {
+    return gfx::Size();
+  }
+
+  const SidePanel* side_panel = browser_view->side_panel();
+  const int border_width =
+      side_panel
+          ? std::max(0, side_panel->GetMinimumSize().width() -
+                            SidePanelEntry::kSidePanelDefaultContentWidth)
+          : 0;
+  const int content_width = EstimateSidePanelContentWidth(
+      browser_window_, browser_view, border_width);
+  const int content_height =
+      EstimateSidePanelContentHeight(browser_view, side_panel, border_width);
+  if (content_width <= 0 || content_height <= 0) {
+    return gfx::Size();
+  }
+  return gfx::Size(content_width, content_height);
+}
+
 void ContextualTasksPanelHostDesktop::OnEntryShown(SidePanelEntry* entry) {
   NotifySurfaceStateChanged(
       ContextualTasksPanelHost::SurfaceState::kVisible,
@@ -251,9 +360,7 @@ void ContextualTasksPanelHostDesktop::CreateAndRegisterEntry() {
   }
 
   auto entry = std::make_unique<SidePanelEntry>(
-      base::FeatureList::IsEnabled(kContextualTasksSidePanelContentHeight)
-          ? SidePanelType::kContent
-          : SidePanelType::kToolbar,
+      GetContextualTasksSidePanelType(),
       SidePanelEntry::Key(SidePanelEntry::Id::kContextualTasks),
       base::BindRepeating(
           [](base::WeakPtr<ContextualTasksPanelHostDesktop> host,

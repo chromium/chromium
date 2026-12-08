@@ -58,6 +58,7 @@ source_set("contextual_tasks") {
     "//extensions/buildflags",
     "//net",
     "//ui/base/unowned_user_data",
+    "//ui/gfx/geometry",
   ]
 
   public_deps = [
@@ -657,6 +658,7 @@ source_set("ui_impl") {
     deps += [
       "//chrome/browser/ui:browser_window_header",
       "//chrome/browser/ui/views/frame:browser_view_header",
+      "//chrome/browser/ui/views/frame:top_container_view",
     ]
   }
 }
@@ -1367,5 +1369,6 @@ source_set("test_support") {
     "//testing/gmock",
     "//testing/gtest",
     "//third_party/omnibox_proto",
+    "//ui/gfx/geometry",
   ]
 }
