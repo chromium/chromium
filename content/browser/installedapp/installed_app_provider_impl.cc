@@ -7,6 +7,7 @@
 #include <algorithm>
 
 #include "base/check_is_test.h"
+#include "base/feature_list.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
 #include "base/functional/concurrent_callbacks.h"
@@ -22,7 +23,6 @@
 #include "content/public/browser/render_process_host.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/browser/web_contents_delegate.h"
-#include "content/public/common/content_features.h"
 #include "mojo/public/cpp/bindings/clone_traits.h"
 #include "third_party/blink/public/mojom/installedapp/related_application.mojom.h"
 
@@ -63,13 +63,6 @@ void InstalledAppProviderImpl::FilterInstalledApps(
     bool add_saved_related_applications,
     FilterInstalledAppsCallback callback) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-  if (!base::FeatureList::IsEnabled(features::kInstalledAppProvider)) {
-    base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
-        FROM_HERE,
-        base::BindOnce(std::move(callback),
-                       std::vector<blink::mojom::RelatedApplicationPtr>()));
-    return;
-  }
 
   // If we failed to retrieve the manifest, fall back to the saved
   // related_apps.

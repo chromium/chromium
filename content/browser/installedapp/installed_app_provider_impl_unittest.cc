@@ -13,7 +13,6 @@
 #include "content/browser/installedapp/test/installed_app_provider_impl_test_utils.h"
 #include "content/common/features.h"
 #include "content/public/browser/web_contents_delegate.h"
-#include "content/public/common/content_features.h"
 #include "content/test/test_render_frame_host.h"
 #include "content/test/test_render_view_host.h"
 #include "content/test/test_web_contents.h"
@@ -56,11 +55,11 @@ class InstalledAppProviderImplTest : public RenderViewHostImplTestHarness {
   explicit InstalledAppProviderImplTest()
       : content_browser_client_(kInstalledWebAppIds) {
     feature_list_.InitWithFeatures(
-        {features::kInstalledAppProvider,
+        {
 #if BUILDFLAG(IS_WIN)
-         features::kFilterInstalledAppsWinMatching,
+            features::kFilterInstalledAppsWinMatching,
 #endif  // BUILDFLAG(IS_WIN)
-         features::kFilterInstalledAppsWebAppMatching},
+            features::kFilterInstalledAppsWebAppMatching},
         {});
   }
 
