@@ -28,19 +28,6 @@
 namespace {
 const char kDefaultBrowserSettingsPageUsageHistogram[] =
     "IOS.DefaultBrowserSettingsPageUsage";
-
-// Values of the UMA IOS.DefaultBrowserSettingsPageUsage.{Source} histogram.
-// These values are persisted to logs. Entries should not be renumbered and
-// numeric values should never be reused.
-//
-// LINT.IfChange
-enum class DefaultBrowserSettingsPageUsage {
-  kOpenIOSSettings = 0,
-  kDismiss,
-  kDisplay,
-  kMaxValue = kDisplay,
-};
-// LINT.ThenChange(/tools/metrics/histograms/metadata/ios/enums.xml)
 }  // namespace
 
 @interface DefaultBrowserSettingsTableViewController () {
@@ -90,10 +77,9 @@ enum class DefaultBrowserSettingsPageUsage {
 - (void)settingsWillBeDismissed {
   DCHECK(!_settingsAreDismissed);
 
-  // Record app settings has been dismissed without opening iOS settings. As
-  // opening iOS settings doesn't dismiss the view users can open settings and
-  // then return to the app and dismiss the view manually. Don't record dismiss
-  // action that that case.
+  // Record that the page was dismissed without opening iOS Settings. When the
+  // user taps the primary CTA, `_defaultBrowserSettingsVisited` is already set
+  // before `closePresentedViews` triggers dismissal, avoiding double-logging.
   if (!_defaultBrowserSettingsVisited) {
     [self recordMetrics:DefaultBrowserSettingsPageUsage::kDismiss];
   }
@@ -107,9 +93,12 @@ enum class DefaultBrowserSettingsPageUsage {
 
 // Responds to user action to go to default browser iOS settings.
 - (void)openSettingsButtonPressed {
-  // Record iOS settings opened only once per app settings display. As
-  // opening iOS settings doesn't dismiss the view users can open iOS settings
-  // multiple times. Check that it is the first instance before recording.
+  if (_settingsAreDismissed) {
+    return;
+  }
+
+  // Record iOS settings opened only once per app settings display, guarding
+  // against repeated taps while dismissal is in progress.
   if (!_defaultBrowserSettingsVisited) {
     [self recordMetrics:DefaultBrowserSettingsPageUsage::kOpenIOSSettings];
   }
@@ -131,9 +120,7 @@ enum class DefaultBrowserSettingsPageUsage {
                                         SetUpListItemType::kDefaultBrowser);
   }
 
-  if (IsDefaultAppsDestinationAvailable()) {
-    [self.sceneHandler closePresentedViews];
-  }
+  [self.sceneHandler closePresentedViews];
   OpenIOSDefaultBrowserSettingsPage(/*force_default_apps_if_available=*/true,
                                     /*ui_application_to_use=*/nil,
                                     self.PIPHandler);

@@ -98,6 +98,7 @@ _settings_eg2tests_deps = [
   "//ios/chrome/browser/settings/ui_bundled:eg2_tests",
   "//ios/chrome/browser/settings/ui_bundled/autofill:eg2_tests",
   "//ios/chrome/browser/settings/ui_bundled/content_settings:eg2_tests",
+  "//ios/chrome/browser/settings/ui_bundled/default_browser:eg2_tests",
   "//ios/chrome/browser/settings/ui_bundled/language:eg2_tests",
   "//ios/chrome/browser/settings/ui_bundled/notifications:eg2_tests",
   "//ios/chrome/browser/settings/ui_bundled/notifications/tracking_price:eg2_tests",

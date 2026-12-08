@@ -39,8 +39,29 @@ source_set("unit_tests") {
     "//base",
     "//base/test:test_support",
     "//ios/chrome/app/strings",
+    "//ios/chrome/browser/default_browser/model",
     "//ios/chrome/browser/settings/ui_bundled",
+    "//ios/chrome/browser/shared/public/commands",
     "//ios/chrome/browser/shared/ui/table_view:test_support",
+    "//ios/chrome/test:test_support",
     "//testing/gtest",
+    "//third_party/ocmock",
   ]
+}
+
+source_set("eg2_tests") {
+  configs += [ "//build/config/ios:xctest_config" ]
+  testonly = true
+  sources = [ "default_browser_settings_egtest.mm" ]
+  deps = [
+    "//base/test:test_support",
+    "//components/feature_engagement/public:feature_constants",
+    "//ios/chrome/app/strings",
+    "//ios/chrome/test/earl_grey:eg_test_support+eg2",
+    "//ios/testing/earl_grey:eg_test_support+eg2",
+    "//ios/testing/earl_grey:launch_configuration",
+    "//net:test_support",
+    "//ui/base",
+  ]
+  frameworks = [ "UIKit.framework" ]
 }
