@@ -63,8 +63,8 @@ public class AutofillAiAttributionVerificationSheetRenderTest {
     @Rule
     public final ChromeRenderTestRule mRenderTestRule =
             ChromeRenderTestRule.Builder.withPublicCorpus()
-                    .setRevision(3)
-                    .setDescription("Add sheet title header above attributes card")
+                    .setRevision(4)
+                    .setDescription("Add sheet subtitle header below title")
                     .setBugComponent(Component.UI_BROWSER_AUTOFILL)
                     .build();
 
@@ -112,6 +112,7 @@ public class AutofillAiAttributionVerificationSheetRenderTest {
     public void testPassportEntityAttributes() throws IOException {
         showBottomSheet(
                 "Passport filled with Gemini",
+                "From your Photos. To stop seeing this suggestion, remove it from Chrome.",
                 List.of(
                         createAttribute("Name", "Alex Park"),
                         createAttribute("Country", "United States"),
@@ -131,6 +132,8 @@ public class AutofillAiAttributionVerificationSheetRenderTest {
     public void testLongLabelsAndValuesWrapWithoutTruncation() throws IOException {
         showBottomSheet(
                 "National identification document filled with Gemini",
+                "From your Photos. To stop seeing this suggestion, remove it from Chrome. Verify"
+                        + " every field below against the original document before submitting.",
                 List.of(
                         createAttribute(
                                 "Issuing authority and registration office",
@@ -145,7 +148,8 @@ public class AutofillAiAttributionVerificationSheetRenderTest {
                 bottomSheetView, "autofill_ai_attribution_verification_sheet_long_values");
     }
 
-    private void showBottomSheet(String title, List<EntityAttributeUpdateDetails> attributes) {
+    private void showBottomSheet(
+            String title, String subtitle, List<EntityAttributeUpdateDetails> attributes) {
         runOnUiThreadBlocking(
                 () -> {
                     mCoordinator =
@@ -153,7 +157,7 @@ public class AutofillAiAttributionVerificationSheetRenderTest {
                                     mActivityTestRule.getActivity(),
                                     mBottomSheetController,
                                     mDelegate);
-                    mCoordinator.requestShowContent(title, attributes);
+                    mCoordinator.requestShowContent(title, subtitle, attributes);
                 });
         BottomSheetTestSupport.waitForState(mBottomSheetController, SheetState.FULL);
     }

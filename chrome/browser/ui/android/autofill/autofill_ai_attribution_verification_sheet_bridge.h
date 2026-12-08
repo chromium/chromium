@@ -36,14 +36,15 @@ class AutofillAiAttributionVerificationSheetBridge {
 
   virtual ~AutofillAiAttributionVerificationSheetBridge();
 
-  // Requests showing the attribution verification bottom sheet with `title` and
-  // `attributes` for the window hosting `web_contents_`. Immediately resolves
-  // `decision_cb` with `kDismiss` if `web_contents_` is hidden, being
-  // destroyed, or has no native window. If an earlier sheet session is still
-  // active, its callback is resolved with `kDismiss` before handling the new
-  // request.
+  // Requests showing the attribution verification bottom sheet with `title`,
+  // `subtitle`, and `attributes` for the window hosting `web_contents_`.
+  // Immediately resolves `decision_cb` with `kDismiss` if `web_contents_` is
+  // hidden, being destroyed, or has no native window. If an earlier sheet
+  // session is still active, its callback is resolved with `kDismiss` before
+  // handling the new request.
   virtual void RequestShowContent(
       const std::u16string& title,
+      const std::u16string& subtitle,
       const std::vector<EntityAttributeUpdateDetails>& attributes,
       AutofillClient::AutofillAiVerificationDecisionCallback decision_cb);
 

@@ -4,8 +4,11 @@
 
 #include "chrome/browser/ui/autofill/chrome_autofill_client.h"
 
+#include <algorithm>
 #include <optional>
+#include <string>
 #include <utility>
+#include <variant>
 
 #include "base/check.h"
 #include "base/command_line.h"
@@ -119,6 +122,7 @@
 #include "components/autofill/core/browser/data_manager/personal_data_manager.h"
 #include "components/autofill/core/browser/data_manager/valuables/valuables_data_manager.h"
 #include "components/autofill/core/browser/data_model/addresses/autofill_profile.h"
+#include "components/autofill/core/browser/data_model/autofill_ai/entity_instance.h"
 #include "components/autofill/core/browser/data_model/autofill_ai/entity_type.h"
 #include "components/autofill/core/browser/data_model/autofill_ai/entity_type_names.h"
 #include "components/autofill/core/browser/filling/filling_product.h"
@@ -292,6 +296,31 @@ ui::ElementIdentifier GetElementId(AutofillClient::IphFeature iph_feature) {
   NOTREACHED();
 }
 #endif  // !BUILDFLAG(IS_ANDROID)
+
+#if BUILDFLAG(IS_ANDROID)
+std::u16string GetVerificationSheetSubtitle(const EntityInstance& entity,
+                                            const GURL& source_url) {
+  using Payload = EntityInstance::PersonalContextRecordTypePayload;
+  if (const Payload* payload = std::get_if<Payload>(&entity.record_type_data());
+      payload && source_url.is_valid()) {
+    if (auto it = std::ranges::find(payload->sources, source_url,
+                                    &Payload::Source::url);
+        it != payload->sources.end()) {
+      switch (it->type()) {
+        case Payload::Source::Type::kPhotos:
+          return l10n_util::GetStringUTF16(
+              IDS_AUTOFILL_AI_ATTRIBUTION_VERIFICATION_SHEET_SUBTITLE_PHOTOS);
+        case Payload::Source::Type::kGmail:
+          return l10n_util::GetStringUTF16(
+              IDS_AUTOFILL_AI_ATTRIBUTION_VERIFICATION_SHEET_SUBTITLE_GMAIL);
+      }
+      NOTREACHED();
+    }
+  }
+  return l10n_util::GetStringUTF16(
+      IDS_AUTOFILL_AI_ATTRIBUTION_VERIFICATION_SHEET_SUBTITLE);
+}
+#endif  // BUILDFLAG(IS_ANDROID)
 
 void ShowEmailVerificationSettings(
     base::WeakPtr<content::WebContents> web_contents) {
@@ -1861,6 +1890,7 @@ void ChromeAutofillClient::ShowAutofillAiAttributionVerification(
       l10n_util::GetStringFUTF16(
           IDS_AUTOFILL_AI_ATTRIBUTION_VERIFICATION_SHEET_TITLE,
           entity.type().GetNameForI18n()),
+      GetVerificationSheetSubtitle(entity, source_url),
       EntityAttributeUpdateDetails::GetUpdatedAttributesDetails(
           entity, /*old_entity=*/std::nullopt, GetAppLocale()),
       std::move(decision_cb));

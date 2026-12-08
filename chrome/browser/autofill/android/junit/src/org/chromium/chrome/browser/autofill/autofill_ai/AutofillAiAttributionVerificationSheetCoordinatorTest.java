@@ -38,6 +38,8 @@ import java.util.List;
 @RunWith(BaseRobolectricTestRunner.class)
 public class AutofillAiAttributionVerificationSheetCoordinatorTest {
     private static final String SAMPLE_TITLE = "Passport filled with Gemini";
+    private static final String SAMPLE_SUBTITLE =
+            "From your Photos. To stop seeing this suggestion, remove it from Chrome.";
     private static final List<EntityAttributeUpdateDetails> SAMPLE_ATTRIBUTES =
             List.of(
                     new EntityAttributeUpdateDetails(
@@ -73,7 +75,7 @@ public class AutofillAiAttributionVerificationSheetCoordinatorTest {
         AutofillAiAttributionVerificationSheetView view = mCoordinator.getViewForTesting();
         when(mBottomSheetController.requestShowContent(eq(view), eq(true))).thenReturn(true);
 
-        mCoordinator.requestShowContent(SAMPLE_TITLE, SAMPLE_ATTRIBUTES);
+        mCoordinator.requestShowContent(SAMPLE_TITLE, SAMPLE_SUBTITLE, SAMPLE_ATTRIBUTES);
 
         verify(mBottomSheetController).requestShowContent(eq(view), /* animate= */ eq(true));
         verify(mBottomSheetController).expandSheet();
@@ -82,6 +84,11 @@ public class AutofillAiAttributionVerificationSheetCoordinatorTest {
                         .findViewById(R.id.autofill_ai_attribution_verification_sheet_title);
         assertEquals(View.VISIBLE, titleView.getVisibility());
         assertEquals(SAMPLE_TITLE, titleView.getText().toString());
+        TextView subtitleView =
+                view.getContentView()
+                        .findViewById(R.id.autofill_ai_attribution_verification_sheet_subtitle);
+        assertEquals(View.VISIBLE, subtitleView.getVisibility());
+        assertEquals(SAMPLE_SUBTITLE, subtitleView.getText().toString());
         LinearLayout attributesCard =
                 view.getContentView()
                         .findViewById(R.id.autofill_ai_attribution_verification_sheet_attributes);
@@ -99,7 +106,7 @@ public class AutofillAiAttributionVerificationSheetCoordinatorTest {
         AutofillAiAttributionVerificationSheetView view = mCoordinator.getViewForTesting();
         when(mBottomSheetController.requestShowContent(eq(view), eq(true))).thenReturn(false);
 
-        mCoordinator.requestShowContent(SAMPLE_TITLE, SAMPLE_ATTRIBUTES);
+        mCoordinator.requestShowContent(SAMPLE_TITLE, SAMPLE_SUBTITLE, SAMPLE_ATTRIBUTES);
 
         verify(mDelegate, times(1)).onDismissed();
     }
@@ -108,7 +115,7 @@ public class AutofillAiAttributionVerificationSheetCoordinatorTest {
     public void testViewDestroyed_notifiesDelegateOnce() {
         AutofillAiAttributionVerificationSheetView view = mCoordinator.getViewForTesting();
         when(mBottomSheetController.requestShowContent(eq(view), eq(true))).thenReturn(true);
-        mCoordinator.requestShowContent(SAMPLE_TITLE, SAMPLE_ATTRIBUTES);
+        mCoordinator.requestShowContent(SAMPLE_TITLE, SAMPLE_SUBTITLE, SAMPLE_ATTRIBUTES);
 
         view.destroy();
         view.destroy();
@@ -120,7 +127,7 @@ public class AutofillAiAttributionVerificationSheetCoordinatorTest {
     public void testDestroy_hidesSheetWithoutNotifyingDelegate() {
         AutofillAiAttributionVerificationSheetView view = mCoordinator.getViewForTesting();
         when(mBottomSheetController.requestShowContent(eq(view), eq(true))).thenReturn(true);
-        mCoordinator.requestShowContent(SAMPLE_TITLE, SAMPLE_ATTRIBUTES);
+        mCoordinator.requestShowContent(SAMPLE_TITLE, SAMPLE_SUBTITLE, SAMPLE_ATTRIBUTES);
 
         mCoordinator.destroy();
         view.destroy();

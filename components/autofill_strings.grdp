@@ -1880,6 +1880,15 @@ You can remove this suggestion from Chrome. Your original source won't be delete
     <message name="IDS_AUTOFILL_AI_ATTRIBUTION_VERIFICATION_SHEET_TITLE" desc="Title for the Autofill AI attribution verification bottom sheet shown after filling sensitive personal information on Android. $1 is the localized entity type name (e.g. Passport)." translateable="false">
       <ph name="ENTITY_TYPE">$1<ex>Passport</ex></ph> filled with Gemini
     </message>
+    <message name="IDS_AUTOFILL_AI_ATTRIBUTION_VERIFICATION_SHEET_SUBTITLE_PHOTOS" desc="Subtitle for the Autofill AI attribution verification bottom sheet on Android when the filled information comes from Google Photos." translateable="false">
+      From your Photos. To stop seeing this suggestion, remove it from Chrome.
+    </message>
+    <message name="IDS_AUTOFILL_AI_ATTRIBUTION_VERIFICATION_SHEET_SUBTITLE_GMAIL" desc="Subtitle for the Autofill AI attribution verification bottom sheet on Android when the filled information comes from Gmail." translateable="false">
+      From your Gmail. To stop seeing this suggestion, remove it from Chrome.
+    </message>
+    <message name="IDS_AUTOFILL_AI_ATTRIBUTION_VERIFICATION_SHEET_SUBTITLE" desc="Fallback subtitle for the Autofill AI attribution verification bottom sheet on Android when the source app is unavailable." translateable="false">
+      To stop seeing this suggestion, remove it from Chrome.
+    </message>
     <message name="IDS_AUTOFILL_AI_ATTRIBUTION_VERIFICATION_SHEET_FULL_HEIGHT" desc="Accessibility announcement read by TalkBack when the Autofill AI attribution verification bottom sheet opens at full height." formatter_data="android_java" is_accessibility_with_no_ui="true" translateable="false">
       Sheet to verify autofilled info opened at full height
     </message>

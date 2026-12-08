@@ -15,6 +15,7 @@ import static org.mockito.Mockito.verify;
 
 import static org.chromium.chrome.browser.autofill.autofill_ai.AutofillAiAttributionVerificationSheetProperties.ATTRIBUTES;
 import static org.chromium.chrome.browser.autofill.autofill_ai.AutofillAiAttributionVerificationSheetProperties.DISMISS_HANDLER;
+import static org.chromium.chrome.browser.autofill.autofill_ai.AutofillAiAttributionVerificationSheetProperties.SUBTITLE;
 import static org.chromium.chrome.browser.autofill.autofill_ai.AutofillAiAttributionVerificationSheetProperties.TITLE;
 
 import android.view.View;
@@ -136,6 +137,26 @@ public class AutofillAiAttributionVerificationSheetViewTest {
         mModel.set(TITLE, "Driver's license filled with Gemini");
         assertEquals(View.VISIBLE, titleView.getVisibility());
         assertEquals("Driver's license filled with Gemini", titleView.getText().toString());
+    }
+
+    @Test
+    public void testSetSubtitle_updatesText() {
+        TextView subtitleView =
+                mView.getContentView()
+                        .findViewById(R.id.autofill_ai_attribution_verification_sheet_subtitle);
+        assertEquals(View.VISIBLE, subtitleView.getVisibility());
+
+        String photosSubtitle =
+                "From your Photos. To stop seeing this suggestion, remove it from Chrome.";
+        mModel.set(SUBTITLE, photosSubtitle);
+        assertEquals(View.VISIBLE, subtitleView.getVisibility());
+        assertEquals(photosSubtitle, subtitleView.getText().toString());
+
+        String gmailSubtitle =
+                "From your Gmail. To stop seeing this suggestion, remove it from Chrome.";
+        mModel.set(SUBTITLE, gmailSubtitle);
+        assertEquals(View.VISIBLE, subtitleView.getVisibility());
+        assertEquals(gmailSubtitle, subtitleView.getText().toString());
     }
 
     @Test

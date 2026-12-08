@@ -1348,6 +1348,7 @@ class MockAutofillAiAttributionVerificationSheetBridge
   MOCK_METHOD(void,
               RequestShowContent,
               (const std::u16string&,
+               const std::u16string&,
                const std::vector<EntityAttributeUpdateDetails>&,
                AutofillClient::AutofillAiVerificationDecisionCallback),
               (override));
@@ -1368,14 +1369,16 @@ TEST_F(ChromeAutofillClientTest,
   const std::u16string expected_title = l10n_util::GetStringFUTF16(
       IDS_AUTOFILL_AI_ATTRIBUTION_VERIFICATION_SHEET_TITLE,
       entity.type().GetNameForI18n());
+  const std::u16string expected_subtitle = l10n_util::GetStringUTF16(
+      IDS_AUTOFILL_AI_ATTRIBUTION_VERIFICATION_SHEET_SUBTITLE);
   const std::vector<EntityAttributeUpdateDetails> expected_attributes =
       EntityAttributeUpdateDetails::GetUpdatedAttributesDetails(
           entity, /*old_entity=*/std::nullopt, client()->GetAppLocale());
   ASSERT_FALSE(expected_attributes.empty());
 
-  EXPECT_CALL(*bridge_ptr,
-              RequestShowContent(expected_title, expected_attributes, _))
-      .WillOnce(base::test::RunOnceCallback<2>(
+  EXPECT_CALL(*bridge_ptr, RequestShowContent(expected_title, expected_subtitle,
+                                              expected_attributes, _))
+      .WillOnce(base::test::RunOnceCallback<3>(
           AutofillClient::AutofillAiVerificationDecision::kConfirm));
 
   base::MockCallback<AutofillClient::AutofillAiVerificationDecisionCallback>
@@ -1386,6 +1389,64 @@ TEST_F(ChromeAutofillClientTest,
   client()->ShowAutofillAiAttributionVerification(
       entity, GURL("https://mail.google.com/mail/u/0/#inbox/1"),
       gfx::RectF(0, 0, 10, 10), decision_cb.Get());
+}
+
+TEST_F(ChromeAutofillClientTest,
+       ShowAutofillAiAttributionVerification_UsesSourceSpecificSubtitle) {
+  auto mock_bridge =
+      std::make_unique<MockAutofillAiAttributionVerificationSheetBridge>(
+          web_contents());
+  MockAutofillAiAttributionVerificationSheetBridge* bridge_ptr =
+      mock_bridge.get();
+  test_api(*client()).set_autofill_ai_attribution_verification_sheet_bridge(
+      std::move(mock_bridge));
+
+  using Payload = EntityInstance::PersonalContextRecordTypePayload;
+  const GURL photos_url("https://photos.google.com/photo/1");
+  const GURL gmail_url("https://mail.google.com/mail/u/0/#inbox/1");
+  const EntityInstance entity = test::GetPassportEntityInstance(
+      {.record_type = Payload{
+           .sources = {
+               Payload::Source{GURL(), Payload::PhotosSourceMetadata{}},
+               Payload::Source{photos_url, Payload::PhotosSourceMetadata{}},
+               Payload::Source{gmail_url,
+                               Payload::GmailSourceMetadata{"Passport email"}},
+           }}});
+  const std::u16string expected_title = l10n_util::GetStringFUTF16(
+      IDS_AUTOFILL_AI_ATTRIBUTION_VERIFICATION_SHEET_TITLE,
+      entity.type().GetNameForI18n());
+  const std::vector<EntityAttributeUpdateDetails> expected_attributes =
+      EntityAttributeUpdateDetails::GetUpdatedAttributesDetails(
+          entity, /*old_entity=*/std::nullopt, client()->GetAppLocale());
+
+  EXPECT_CALL(
+      *bridge_ptr,
+      RequestShowContent(
+          expected_title,
+          l10n_util::GetStringUTF16(
+              IDS_AUTOFILL_AI_ATTRIBUTION_VERIFICATION_SHEET_SUBTITLE_PHOTOS),
+          expected_attributes, _));
+  client()->ShowAutofillAiAttributionVerification(
+      entity, photos_url, gfx::RectF(0, 0, 10, 10), base::DoNothing());
+
+  EXPECT_CALL(
+      *bridge_ptr,
+      RequestShowContent(
+          expected_title,
+          l10n_util::GetStringUTF16(
+              IDS_AUTOFILL_AI_ATTRIBUTION_VERIFICATION_SHEET_SUBTITLE_GMAIL),
+          expected_attributes, _));
+  client()->ShowAutofillAiAttributionVerification(
+      entity, gmail_url, gfx::RectF(0, 0, 10, 10), base::DoNothing());
+
+  EXPECT_CALL(*bridge_ptr,
+              RequestShowContent(
+                  expected_title,
+                  l10n_util::GetStringUTF16(
+                      IDS_AUTOFILL_AI_ATTRIBUTION_VERIFICATION_SHEET_SUBTITLE),
+                  expected_attributes, _));
+  client()->ShowAutofillAiAttributionVerification(
+      entity, GURL(), gfx::RectF(0, 0, 10, 10), base::DoNothing());
 }
 
 TEST_F(ChromeAutofillClientTest,

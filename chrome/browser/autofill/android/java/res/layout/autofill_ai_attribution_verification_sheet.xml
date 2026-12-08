@@ -25,10 +25,22 @@ found in the LICENSE file.
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginBottom=
-                "@dimen/autofill_bottom_sheet_spacing_medium"
+                "@dimen/autofill_bottom_sheet_spacing_extra_small"
             android:gravity="center_horizontal"
             android:textAlignment="center"
             android:textAppearance="@style/TextAppearance.Headline.Primary" />
+
+        <org.chromium.ui.widget.TextViewWithLeading
+            android:id=
+                "@+id/autofill_ai_attribution_verification_sheet_subtitle"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom=
+                "@dimen/autofill_bottom_sheet_spacing_medium"
+            android:gravity="center_horizontal"
+            android:textAlignment="center"
+            android:textAppearance=
+                "@style/TextAppearance.TextMedium.Secondary" />
 
         <LinearLayout
             android:id="@+id/autofill_ai_attribution_verification_sheet_attributes"

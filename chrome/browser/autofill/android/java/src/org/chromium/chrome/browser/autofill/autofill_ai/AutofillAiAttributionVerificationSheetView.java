@@ -33,6 +33,7 @@ import java.util.List;
 
     private final ScrollView mScrollView;
     private final TextView mTitleView;
+    private final TextView mSubtitleView;
     private final LinearLayout mAttributesCard;
     private @Nullable Runnable mDismissHandler;
 
@@ -45,6 +46,8 @@ import java.util.List;
                                         /* root= */ null);
         mTitleView =
                 mScrollView.findViewById(R.id.autofill_ai_attribution_verification_sheet_title);
+        mSubtitleView =
+                mScrollView.findViewById(R.id.autofill_ai_attribution_verification_sheet_subtitle);
         mAttributesCard =
                 mScrollView.findViewById(
                         R.id.autofill_ai_attribution_verification_sheet_attributes);
@@ -56,6 +59,10 @@ import java.util.List;
 
     void setTitle(String title) {
         mTitleView.setText(title);
+    }
+
+    void setSubtitle(String subtitle) {
+        mSubtitleView.setText(subtitle);
     }
 
     void setAttributes(List<EntityAttributeUpdateDetails> attributes) {

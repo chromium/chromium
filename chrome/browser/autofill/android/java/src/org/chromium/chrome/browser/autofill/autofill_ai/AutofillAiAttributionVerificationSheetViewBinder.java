@@ -6,6 +6,7 @@ package org.chromium.chrome.browser.autofill.autofill_ai;
 
 import static org.chromium.chrome.browser.autofill.autofill_ai.AutofillAiAttributionVerificationSheetProperties.ATTRIBUTES;
 import static org.chromium.chrome.browser.autofill.autofill_ai.AutofillAiAttributionVerificationSheetProperties.DISMISS_HANDLER;
+import static org.chromium.chrome.browser.autofill.autofill_ai.AutofillAiAttributionVerificationSheetProperties.SUBTITLE;
 import static org.chromium.chrome.browser.autofill.autofill_ai.AutofillAiAttributionVerificationSheetProperties.TITLE;
 
 import org.chromium.build.annotations.NullMarked;
@@ -23,6 +24,8 @@ import org.chromium.ui.modelutil.PropertyModel;
             view.setDismissHandler(model.get(DISMISS_HANDLER));
         } else if (propertyKey == TITLE) {
             view.setTitle(model.get(TITLE));
+        } else if (propertyKey == SUBTITLE) {
+            view.setSubtitle(model.get(SUBTITLE));
         } else if (propertyKey == ATTRIBUTES) {
             view.setAttributes(model.get(ATTRIBUTES));
         } else {

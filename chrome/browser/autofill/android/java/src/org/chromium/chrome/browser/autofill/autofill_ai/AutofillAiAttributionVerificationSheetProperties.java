@@ -19,10 +19,13 @@ import java.util.List;
 
     static final WritableObjectPropertyKey<String> TITLE = new WritableObjectPropertyKey<>("title");
 
+    static final WritableObjectPropertyKey<String> SUBTITLE =
+            new WritableObjectPropertyKey<>("subtitle");
+
     static final WritableObjectPropertyKey<List<EntityAttributeUpdateDetails>> ATTRIBUTES =
             new WritableObjectPropertyKey<>("attributes");
 
-    static final PropertyKey[] ALL_KEYS = {DISMISS_HANDLER, TITLE, ATTRIBUTES};
+    static final PropertyKey[] ALL_KEYS = {DISMISS_HANDLER, TITLE, SUBTITLE, ATTRIBUTES};
 
     private AutofillAiAttributionVerificationSheetProperties() {}
 }

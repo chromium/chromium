@@ -39,6 +39,7 @@ AutofillAiAttributionVerificationSheetBridge::
 
 void AutofillAiAttributionVerificationSheetBridge::RequestShowContent(
     const std::u16string& title,
+    const std::u16string& subtitle,
     const std::vector<EntityAttributeUpdateDetails>& attributes,
     AutofillClient::AutofillAiVerificationDecisionCallback decision_cb) {
   ResetJavaBridge();
@@ -72,7 +73,7 @@ void AutofillAiAttributionVerificationSheetBridge::RequestShowContent(
           env, jni_zero::MakeRaw(this), window_android);
   java_bridge_.Reset(bridge);
   Java_AutofillAiAttributionVerificationSheetBridge_requestShowContent(
-      env, bridge, title, attributes);
+      env, bridge, title, subtitle, attributes);
 }
 
 void AutofillAiAttributionVerificationSheetBridge::OnDismissed() {
