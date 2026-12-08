@@ -9,11 +9,10 @@
 #include <memory>
 #include <string>
 
-#include "base/containers/flat_set.h"
+#include "base/containers/span.h"
 #include "base/memory/raw_ptr.h"
 #include "base/metrics/histogram.h"
 #include "base/metrics/histogram_functions.h"
-#include "base/no_destructor.h"
 #include "components/page_load_metrics/browser/observers/use_counter/at_most_once_enum_uma_deferrer.h"
 #include "components/page_load_metrics/browser/page_load_metrics_observer.h"
 #include "services/network/public/mojom/permissions_policy/permissions_policy_feature.mojom.h"
@@ -60,17 +59,15 @@ class UseCounterMetricsRecorder {
   // while ad script was running.
   void RecordPrivacySensitiveFeatures(ukm::SourceId ukm_source_id);
 
-  using UkmFeatureList = base::flat_set<blink::mojom::WebFeature>;
-
   // Allow test access to assert each user defined feature is mapped correctly
   // to an allowed WebFeature.
-  static const UkmFeatureList& GetAllowedUkmFeaturesForTesting() {
-    return GetAllowedUkmFeatures();
-  }
+  static bool IsAllowedUkmFeatureForTesting(blink::mojom::WebFeature feature);
 
  private:
+  using UkmFeatureList = base::span<const blink::mojom::WebFeature>;
+
   // Returns a list of opt-in UKM features for use counter.
-  static const UkmFeatureList& GetAllowedUkmFeatures();
+  static UkmFeatureList GetAllowedUkmFeatures();
 
   // Records a separate UKM metric for `WebFeature::kAutofillSyntheticSelect`
   // and `WebFeature::kAutofillMaybeSyntheticSelect`. These events are not

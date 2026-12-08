@@ -14,7 +14,6 @@
 #include "third_party/blink/public/mojom/use_counter/use_counter_feature.mojom.h"
 
 using FeatureType = blink::mojom::UseCounterFeatureType;
-using UkmFeatureList = UseCounterMetricsRecorder::UkmFeatureList;
 using WebFeature = blink::mojom::WebFeature;
 using WebDXFeature = blink::mojom::WebDXFeature;
 using CSSSampleId = blink::mojom::CSSSampleId;

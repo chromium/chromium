@@ -145,12 +145,10 @@ TEST_F(PerformanceMarkTest, BuildJSONValue) {
 TEST_F(PerformanceMarkTest, UserFeatureNamesHaveCorrespondingWebFeature) {
   const PerformanceMark::UserFeatureNameToWebFeatureMap& map =
       PerformanceMark::GetUseCounterMappingForTesting();
-  const UseCounterMetricsRecorder::UkmFeatureList& allowed_features =
-      UseCounterMetricsRecorder::GetAllowedUkmFeaturesForTesting();
-
   // Each user feature name should be mapped to an allowed UKM feature.
   for (auto [userFeatureName, webFeature] : map) {
-    ASSERT_TRUE(allowed_features.contains(webFeature));
+    ASSERT_TRUE(
+        UseCounterMetricsRecorder::IsAllowedUkmFeatureForTesting(webFeature));
   }
 }
 
