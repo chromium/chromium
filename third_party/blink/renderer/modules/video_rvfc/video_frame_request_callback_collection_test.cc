@@ -4,10 +4,16 @@
 
 #include "third_party/blink/renderer/modules/video_rvfc/video_frame_request_callback_collection.h"
 
+#include <utility>
+
+#include "base/memory/stack_allocated.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/blink/renderer/core/testing/null_execution_context.h"
 #include "third_party/blink/renderer/core/testing/page_test_base.h"
+#include "third_party/blink/renderer/platform/heap/garbage_collected.h"
+#include "third_party/blink/renderer/platform/heap/process_heap.h"
+#include "third_party/blink/renderer/platform/wtf/vector.h"
 
 using testing::_;
 
@@ -157,6 +163,177 @@ TEST_F(VideoFrameRequestCallbackCollectionTest, CancelCallbackDuringExecution) {
 
   // Everything should have been cleared
   EXPECT_TRUE(collection()->IsEmpty());
+}
+
+namespace {
+
+// Enables `HeapVectorPromptlyFree` for the current scope so reallocation UAFs
+// fail deterministically in tests.
+class ScopedHeapVectorPromptlyFreeForTesting {
+  STACK_ALLOCATED();
+
+ public:
+  ScopedHeapVectorPromptlyFreeForTesting()
+      : was_enabled_(ProcessHeap::IsHeapVectorPromptlyFreeEnabled()) {
+    ProcessHeap::SetHeapVectorPromptlyFreeEnabledForTesting(/*enabled=*/true);
+  }
+  ScopedHeapVectorPromptlyFreeForTesting(
+      const ScopedHeapVectorPromptlyFreeForTesting&) = delete;
+  ScopedHeapVectorPromptlyFreeForTesting& operator=(
+      const ScopedHeapVectorPromptlyFreeForTesting&) = delete;
+  ~ScopedHeapVectorPromptlyFreeForTesting() {
+    ProcessHeap::SetHeapVectorPromptlyFreeEnabledForTesting(was_enabled_);
+  }
+
+ private:
+  // Prior prompt-free flag state restored on destruction.
+  const bool was_enabled_;
+};
+
+// `VideoFrameCallback` test adapter that invokes an arbitrary callable.
+template <typename Fn>
+class LambdaVideoFrameCallback final
+    : public VideoFrameRequestCallbackCollection::VideoFrameCallback {
+ public:
+  explicit LambdaVideoFrameCallback(Fn fn) : fn_(std::move(fn)) {}
+  void Invoke(double, const VideoFrameCallbackMetadata*) override { fn_(); }
+
+ private:
+  // Test callable invoked when the video frame callback fires.
+  Fn fn_;
+};
+
+// Creates a garbage-collected `VideoFrameCallback` wrapping `fn`.
+template <typename Fn>
+VideoFrameRequestCallbackCollection::VideoFrameCallback*
+MakeLambdaVideoFrameCallback(Fn fn) {
+  return MakeGarbageCollected<LambdaVideoFrameCallback<Fn>>(std::move(fn));
+}
+
+// Registers a callback that appends `id` to `order`.
+VideoFrameRequestCallbackCollection::CallbackId RegisterOrderVideoCallback(
+    VideoFrameRequestCallbackCollection* collection,
+    Vector<int>* order,
+    int id) {
+  return collection->RegisterFrameCallback(
+      MakeLambdaVideoFrameCallback([order, id] { order->push_back(id); }));
+}
+
+// Executes pending video frame callbacks with default test metadata.
+void ExecuteVideoCallbacks(VideoFrameRequestCallbackCollection* collection) {
+  collection->ExecuteFrameCallbacks(kDefaultTimestamp,
+                                    VideoFrameCallbackMetadata::Create());
+}
+
+// Base callback ID used for deferred next-frame callbacks in re-entrancy tests.
+constexpr int kFirstDeferredId = 10;
+
+}  // namespace
+
+TEST_F(VideoFrameRequestCallbackCollectionTest,
+       ReentrantExecuteFrameCallbacksPreservesOuterIteration) {
+  constexpr int kOuterCallbackCount = 4;
+  // Register enough callbacks for the next frame to grow and reallocate
+  // `frame_callbacks_` while outer iteration is still in progress.
+  constexpr int kDeferredCallbackCount = 17;
+
+  ScopedHeapVectorPromptlyFreeForTesting scoped_promptly_free;
+  Vector<int> order;
+
+  RegisterOrderVideoCallback(collection(), &order, /*id=*/1);
+
+  bool reentered = false;
+  collection()->RegisterFrameCallback(MakeLambdaVideoFrameCallback([&] {
+    order.push_back(2);
+    ASSERT_FALSE(reentered);
+    reentered = true;
+    RegisterOrderVideoCallback(collection(), &order, kFirstDeferredId);
+    ExecuteVideoCallbacks(collection());
+    for (int i = 1; i < kDeferredCallbackCount; ++i) {
+      RegisterOrderVideoCallback(collection(), &order, kFirstDeferredId + i);
+    }
+  }));
+
+  RegisterOrderVideoCallback(collection(), &order, /*id=*/3);
+  RegisterOrderVideoCallback(collection(), &order, /*id=*/4);
+
+  ExecuteVideoCallbacks(collection());
+  EXPECT_FALSE(collection()->IsEmpty());
+  // Nested re-entry is a no-op, so outer callbacks finish before any callbacks
+  // registered during this frame run.
+  EXPECT_THAT(order, testing::ElementsAre(1, 2, 3, 4));
+
+  ExecuteVideoCallbacks(collection());
+  EXPECT_TRUE(collection()->IsEmpty());
+  ASSERT_EQ(
+      static_cast<wtf_size_t>(kOuterCallbackCount + kDeferredCallbackCount),
+      order.size());
+  for (int i = 0; i < kDeferredCallbackCount; ++i) {
+    EXPECT_EQ(kFirstDeferredId + i, order[kOuterCallbackCount + i]);
+  }
+}
+
+TEST_F(VideoFrameRequestCallbackCollectionTest,
+       ReentrantExecuteFrameCallbacksMultipleSequentialNestedCalls) {
+  ScopedHeapVectorPromptlyFreeForTesting scoped_promptly_free;
+  Vector<int> order;
+
+  RegisterOrderVideoCallback(collection(), &order, /*id=*/1);
+
+  bool reentered = false;
+  collection()->RegisterFrameCallback(MakeLambdaVideoFrameCallback([&] {
+    order.push_back(2);
+    ASSERT_FALSE(reentered);
+    reentered = true;
+    RegisterOrderVideoCallback(collection(), &order, kFirstDeferredId);
+    ExecuteVideoCallbacks(collection());
+    RegisterOrderVideoCallback(collection(), &order, kFirstDeferredId + 1);
+    RegisterOrderVideoCallback(collection(), &order, kFirstDeferredId + 2);
+    ExecuteVideoCallbacks(collection());
+  }));
+
+  RegisterOrderVideoCallback(collection(), &order, /*id=*/3);
+
+  ExecuteVideoCallbacks(collection());
+  EXPECT_FALSE(collection()->IsEmpty());
+  EXPECT_THAT(order, testing::ElementsAre(1, 2, 3));
+
+  ExecuteVideoCallbacks(collection());
+  EXPECT_TRUE(collection()->IsEmpty());
+  EXPECT_THAT(order,
+              testing::ElementsAre(1, 2, 3, kFirstDeferredId,
+                                   kFirstDeferredId + 1, kFirstDeferredId + 2));
+}
+
+TEST_F(VideoFrameRequestCallbackCollectionTest,
+       ReentrantExecuteFrameCallbacksPreservesCancellations) {
+  ScopedHeapVectorPromptlyFreeForTesting scoped_promptly_free;
+  Vector<int> order;
+
+  RegisterOrderVideoCallback(collection(), &order, /*id=*/1);
+
+  CallbackId cancel_outer_id = 0;
+
+  collection()->RegisterFrameCallback(MakeLambdaVideoFrameCallback([&] {
+    order.push_back(2);
+    collection()->CancelFrameCallback(cancel_outer_id);
+    CallbackId cancel_pending_id =
+        RegisterOrderVideoCallback(collection(), &order, kFirstDeferredId);
+    RegisterOrderVideoCallback(collection(), &order, kFirstDeferredId + 1);
+    ExecuteVideoCallbacks(collection());
+    collection()->CancelFrameCallback(cancel_pending_id);
+  }));
+
+  cancel_outer_id = RegisterOrderVideoCallback(collection(), &order, /*id=*/3);
+  RegisterOrderVideoCallback(collection(), &order, /*id=*/4);
+
+  ExecuteVideoCallbacks(collection());
+  EXPECT_FALSE(collection()->IsEmpty());
+  EXPECT_THAT(order, testing::ElementsAre(1, 2, 4));
+
+  ExecuteVideoCallbacks(collection());
+  EXPECT_TRUE(collection()->IsEmpty());
+  EXPECT_THAT(order, testing::ElementsAre(1, 2, 4, kFirstDeferredId + 1));
 }
 
 }  // namespace blink

@@ -100,6 +100,13 @@ class MODULES_EXPORT VideoFrameCallbackRequesterImpl final
   // ExecuteFrameCallbacks() in the next rendering steps.
   bool pending_execution_ = false;
 
+  // TODO(crbug.com/594478933): Remove this once the underlying page pausability
+  // issues are fixed.
+  // Tracks whether a re-entrant `OnExecution()` call was skipped while
+  // callbacks were executing so execution is rescheduled once the outer call
+  // finishes. Reset in `OnWebMediaPlayerCleared()`.
+  bool deferred_execution_ = false;
+
   // The value of the |metadata->presented_frames| field the last time called
   // ExecuteFrameCallbacks. Used to determine whether or not a new frame was
   // presented since we last executed the frame callbacks.

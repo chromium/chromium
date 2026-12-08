@@ -97,10 +97,11 @@ void VideoFrameCallbackRequesterImpl::OnWebMediaPlayerCleared() {
   // pending ScheduleVideoFrameCallbacksExecution are cancelled.
   weak_factory_.Invalidate();
 
-  // If the HTMLVideoElement changes sources, we need to reset this flag.
+  // If the HTMLVideoElement changes sources, we need to reset these flags.
   // This allows the first frame of the new media player (requested in
   // OnWebMediaPlayerCreated()) to restart the rVFC loop.
   pending_execution_ = false;
+  deferred_execution_ = false;
 
   // If we don't reset |last_presented_frames_|, the first frame from video B
   // will appear stale, if we switched away from video A after exactly 1
@@ -278,6 +279,17 @@ void VideoFrameCallbackRequesterImpl::OnExecution(double high_res_now_ms) {
                "has_callbacks", !callback_collection_->IsEmpty());
   pending_execution_ = false;
 
+  // Do not re-enter callback execution during a nested run loop. Defer
+  // rescheduling until the outer call finishes without advancing
+  // `last_presented_frames_`, so pending callbacks run on the next frame
+  // instead of stalling after the one-shot player request has fired.
+  if (callback_collection_->IsExecuting()) {
+    if (!callback_collection_->IsEmpty()) {
+      deferred_execution_ = true;
+    }
+    return;
+  }
+
   // Callbacks could have been canceled from the time we scheduled their
   // execution.
   // We could also be executing a leftover callback scheduled through the
@@ -302,6 +314,11 @@ void VideoFrameCallbackRequesterImpl::OnExecution(double high_res_now_ms) {
     ExecuteVideoFrameCallbacks(high_res_now_ms, std::move(metadata));
   }
 
+  const bool has_deferred_execution = std::exchange(deferred_execution_, false);
+  if (callback_collection_->IsEmpty()) {
+    return;
+  }
+
   // If the video's frame rate is relatively close to the screen's refresh rate
   // (or brower's current frame rate), schedule ourselves immediately.
   // Otherwise, jittering and thread hopping means that the call to
@@ -310,8 +327,8 @@ void VideoFrameCallbackRequesterImpl::OnExecution(double high_res_now_ms) {
   // Also check |consecutive_stale_frames_| to make sure we don't schedule
   // executions when paused, or in other scenarios where potentially scheduling
   // extra rendering steps would be wasteful.
-  if (is_hfr && !callback_collection_->IsEmpty() &&
-      consecutive_stale_frames_ < 2) {
+  const bool should_auto_reschedule = is_hfr && consecutive_stale_frames_ < 2;
+  if (has_deferred_execution || should_auto_reschedule) {
     ScheduleExecution();
   }
 }

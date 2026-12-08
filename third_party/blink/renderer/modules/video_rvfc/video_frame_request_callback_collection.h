@@ -82,11 +82,16 @@ class MODULES_EXPORT VideoFrameRequestCallbackCollection final
   // collection, or noop if the ID isn't registered.
   void CancelFrameCallback(CallbackId);
 
-  // Invokes all callbacks with the provided information.
+  // Invokes all callbacks with the provided information. Re-entrant calls
+  // return early so callbacks registered during execution stay pending for the
+  // next call and the outer iteration stays valid.
   void ExecuteFrameCallbacks(double high_res_now_ms,
                              const VideoFrameCallbackMetadata*);
 
   bool IsEmpty() const { return !frame_callbacks_.size(); }
+
+  // Returns whether `ExecuteFrameCallbacks()` is currently running.
+  bool IsExecuting() const { return !callbacks_to_invoke_.empty(); }
 
   void Trace(Visitor*) const;
   const char* GetHumanReadableName() const override {
@@ -97,7 +102,7 @@ class MODULES_EXPORT VideoFrameRequestCallbackCollection final
   using CallbackList = HeapVector<Member<VideoFrameCallback>>;
 
   CallbackList frame_callbacks_;
-  // only non-empty while inside ExecuteCallbacks.
+  // Only non-empty while inside ExecuteFrameCallbacks.
   CallbackList callbacks_to_invoke_;
 
   CallbackId next_callback_id_ = 0;

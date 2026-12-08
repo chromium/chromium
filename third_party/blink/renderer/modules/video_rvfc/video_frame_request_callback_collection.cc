@@ -43,9 +43,16 @@ void VideoFrameRequestCallbackCollection::CancelFrameCallback(CallbackId id) {
 void VideoFrameRequestCallbackCollection::ExecuteFrameCallbacks(
     double high_res_now_ms,
     const VideoFrameCallbackMetadata* metadata) {
+  // TODO(crbug.com/594478933): Remove this once the underlying page pausability
+  // issues are fixed.
+  // Ignore re-entrant invocations so outer iteration stays valid and callbacks
+  // registered during execution remain queued for the next frame.
+  if (!callbacks_to_invoke_.empty()) {
+    return;
+  }
+
   // First, generate a list of callbacks to consider. Callbacks registered from
   // this point on are considered only for the "next" frame, not this one.
-  DCHECK(callbacks_to_invoke_.empty());
   std::swap(callbacks_to_invoke_, frame_callbacks_);
 
   for (const auto& callback : callbacks_to_invoke_) {
@@ -57,7 +64,7 @@ void VideoFrameRequestCallbackCollection::ExecuteFrameCallbacks(
     if (context_->IsContextDestroyed())
       break;
 
-    // Another requestAnimationFrame callback already cancelled this one.
+    // Another requestVideoFrameCallback callback already cancelled this one.
     if (callback->IsCancelled())
       continue;
 
