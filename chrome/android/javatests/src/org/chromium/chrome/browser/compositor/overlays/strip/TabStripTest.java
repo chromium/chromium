@@ -7,6 +7,7 @@ package org.chromium.chrome.browser.compositor.overlays.strip;
 import static org.chromium.chrome.test.util.ChromeTabUtils.getIndexOnUiThread;
 import static org.chromium.chrome.test.util.ChromeTabUtils.getTabCountOnUiThread;
 
+import android.os.Build;
 import android.view.MotionEvent;
 import android.view.View;
 
@@ -31,6 +32,7 @@ import org.chromium.base.test.util.DisableIf;
 import org.chromium.base.test.util.Feature;
 import org.chromium.base.test.util.Features.DisableFeatures;
 import org.chromium.base.test.util.Features.EnableFeatures;
+import org.chromium.base.test.util.MinAndroidSdkLevel;
 import org.chromium.base.test.util.RequiresRestart;
 import org.chromium.base.test.util.Restriction;
 import org.chromium.chrome.browser.ChromeTabbedActivity;
@@ -41,12 +43,15 @@ import org.chromium.chrome.browser.incognito.IncognitoUtils;
 import org.chromium.chrome.browser.layouts.animation.CompositorAnimationHandler;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.tabmodel.TabModel;
+import org.chromium.chrome.browser.tabmodel.TabModelSelector;
 import org.chromium.chrome.browser.tabmodel.TabModelUtils;
 import org.chromium.chrome.browser.tasks.tab_management.TabUiThemeProvider;
+import org.chromium.chrome.browser.ui.messages.snackbar.SnackbarManager;
 import org.chromium.chrome.test.ChromeJUnit4ClassRunner;
 import org.chromium.chrome.test.transit.AutoResetCtaTransitTestRule;
 import org.chromium.chrome.test.transit.ChromeTransitTestRules;
 import org.chromium.chrome.test.transit.Journeys;
+import org.chromium.chrome.test.transit.hub.UndoSnackbarFacility;
 import org.chromium.chrome.test.transit.ntp.IncognitoNewTabPageStation;
 import org.chromium.chrome.test.transit.ntp.RegularNewTabPageStation;
 import org.chromium.chrome.test.transit.page.CtaPageStation;
@@ -77,6 +82,7 @@ public class TabStripTest {
         ThreadUtils.runOnUiThreadBlocking(
                 () -> {
                     CompositorAnimationHandler.setTestingMode(false);
+                    dismissAllSnackbars();
                     LocalizationUtils.setRtlForTesting(false);
                 });
         resetTabStripsOnUiThread();
@@ -87,6 +93,7 @@ public class TabStripTest {
         ThreadUtils.runOnUiThreadBlocking(
                 () -> {
                     CompositorAnimationHandler.setTestingMode(false);
+                    dismissAllSnackbars();
                     LocalizationUtils.setRtlForTesting(false);
                 });
         resetTabStripsOnUiThread();
@@ -174,6 +181,15 @@ public class TabStripTest {
                         helper.clearHoverState();
                     }
                 });
+    }
+
+    private void dismissAllSnackbars() {
+        ChromeTabbedActivity activity = mActivityTestRule.getActivity();
+        if (activity == null) return;
+        SnackbarManager snackbarManager = activity.getSnackbarManagerSupplier().get();
+        if (snackbarManager != null) {
+            snackbarManager.dismissAllSnackbars();
+        }
     }
 
     /**
@@ -313,6 +329,58 @@ public class TabStripTest {
                         mActivityTestRule.getActivity().getTabModelSelector().getModel(true)));
     }
 
+    /**
+     * Tests that opening an incognito window from a regular window and creating another incognito
+     * tab via its new tab button updates only the incognito window.
+     */
+    @Test
+    @LargeTest
+    @Feature({"TabStrip"})
+    @Restriction({
+        DeviceFormFactor.TABLET_OR_DESKTOP,
+        DeviceRestriction.RESTRICTION_TYPE_NON_FOLDABLE
+    })
+    @EnableFeatures(ChromeFeatureList.ANDROID_OPEN_INCOGNITO_AS_WINDOW)
+    @MinAndroidSdkLevel(Build.VERSION_CODES.S)
+    @RequiresRestart("Spawns a second window")
+    public void testNewIncognitoTab_OpenIncognitoAsNewWindow() throws Exception {
+        Assert.assertTrue(
+                "Expected incognito-as-window to be enabled",
+                IncognitoUtils.shouldOpenIncognitoAsWindow());
+        WebPageStation regularPage = mActivityTestRule.startOnBlankPage();
+        IncognitoNewTabPageStation incognitoNtp = regularPage.openNewIncognitoTabOrWindowFast();
+        Assert.assertNotEquals(
+                "Incognito tab should open in a separate window.",
+                regularPage.getActivity(),
+                incognitoNtp.getActivity());
+
+        var incognitoTabStrip = incognitoNtp.expectTabStrip();
+        compareAllTabStripsWithModel(incognitoTabStrip);
+        Assert.assertEquals(
+                "Expected regular window to still have one tab",
+                1,
+                getTabCountOnUiThread(regularPage.getTabModel()));
+        Assert.assertEquals(
+                "Expected incognito window to have one tab",
+                1,
+                getTabCountOnUiThread(incognitoNtp.getTabModel()));
+
+        IncognitoNewTabPageStation secondIncognitoNtp = incognitoTabStrip.openNewIncognitoTab();
+        compareAllTabStripsWithModel(secondIncognitoNtp.expectTabStrip());
+        Assert.assertEquals(
+                "Expected incognito window to have two tabs",
+                2,
+                getTabCountOnUiThread(secondIncognitoNtp.getTabModel()));
+        Assert.assertEquals(
+                "Expected second incognito tab to be selected",
+                1,
+                getIndexOnUiThread(secondIncognitoNtp.getTabModel()));
+        Assert.assertEquals(
+                "Expected regular window to still have one tab",
+                1,
+                getTabCountOnUiThread(regularPage.getTabModel()));
+    }
+
     /** Tests that selecting a tab properly selects the new tab. */
     @Test
     @LargeTest
@@ -436,6 +504,38 @@ public class TabStripTest {
                 "Same tab not still selected",
                 initialSelectedId,
                 mActivityTestRule.getActivityTab().getId());
+        compareAllTabStripsWithModel(tabStrip);
+    }
+
+    /**
+     * Tests that closing an inactive tab with the strip close button and pressing Undo restores the
+     * tab at its original index and keeps the tab strip in sync with the tab model.
+     */
+    @Test
+    @LargeTest
+    @Restriction(DeviceFormFactor.TABLET_OR_DESKTOP)
+    @Feature({"TabStrip"})
+    public void testCloseTabAndUndo() throws Exception {
+        // Open 3 tabs total so inactive tabs keep their close buttons visible on narrow tablets
+        // and foldables.
+        WebPageStation page = openBlankTabs(2);
+        TabModel model = page.getTabModel();
+        int middleTabId = ThreadUtils.runOnUiThreadBlocking(() -> model.getTabAt(1).getId());
+
+        var tabStrip = page.expectTabStrip();
+        closeTab(tabStrip, 0);
+        Assert.assertEquals("There are not two tabs present", 2, getTabCountOnUiThread(model));
+
+        page.noopTo().enterFacility(new UndoSnackbarFacility<>("Closed")).pressUndo();
+
+        Assert.assertEquals("There are not three tabs present", 3, getTabCountOnUiThread(model));
+        // Look up the restored tab by index, since UndoableTabClosureRework gives it a new id.
+        int restoredTabId = ThreadUtils.runOnUiThreadBlocking(() -> model.getTabAt(0).getId());
+        int tabIdAtIndex1 = ThreadUtils.runOnUiThreadBlocking(() -> model.getTabAt(1).getId());
+        Assert.assertEquals("Closed tab not restored at index 0", middleTabId, tabIdAtIndex1);
+        Assert.assertEquals(
+                "The wrong tab index is selected after undo", 2, getIndexOnUiThread(model));
+        tabStrip.expectTab(restoredTabId);
         compareAllTabStripsWithModel(tabStrip);
     }
 
@@ -904,16 +1004,32 @@ public class TabStripTest {
         assertTabStripFadeFullyVisible(tabStrip, !isLeft);
     }
 
-    /**
-     * Test that selecting a tab that isn't currently visible causes the ScrollingStripStacker to
-     * scroll to make it visible.
-     */
     @Test
     @LargeTest
     @Restriction(DeviceFormFactor.TABLET_OR_DESKTOP)
     @Feature({"TabStrip"})
     public void testScrollingStripStackerScrollsToSelectedTab() throws Exception {
+        testScrollingStripStackerScrollsToSelectedTab(/* isRtl= */ false);
+    }
+
+    @Test
+    @LargeTest
+    @Restriction(DeviceFormFactor.TABLET_OR_DESKTOP)
+    @Feature({"TabStrip", "RTL"})
+    public void testScrollingStripStackerScrollsToSelectedTabRtl() throws Exception {
+        testScrollingStripStackerScrollsToSelectedTab(/* isRtl= */ true);
+    }
+
+    /**
+     * Test that selecting a tab that isn't currently visible causes the ScrollingStripStacker to
+     * scroll to make it visible.
+     *
+     * @param isRtl whether to test RTL layouts.
+     */
+    private void testScrollingStripStackerScrollsToSelectedTab(boolean isRtl) throws Exception {
         WebPageStation startPage = mActivityTestRule.startOnBlankPage();
+        ThreadUtils.runOnUiThreadBlocking(() -> LocalizationUtils.setRtlForTesting(isRtl));
+        resetTabStripsOnUiThread();
         var tabStrip = startPage.expectTabStrip();
 
         // Check scrolling tab strip
@@ -1330,13 +1446,15 @@ public class TabStripTest {
      * Compares a TabView with the corresponding model Tab. This tries to compare as many features
      * as possible making sure the TabView properly mirrors the Tab it represents.
      *
+     * @param selector The TabModelSelector of the window that owns {@code manager}.
      * @param manager The StripLayoutHelperManager of the current Station's TabStripFacility.
      * @param incognito Whether or not this tab is incognito or not.
      * @param id The id of the tab to compare.
      */
     protected void compareTabViewWithModel(
-            StripLayoutHelperManager manager, boolean incognito, int id) throws ExecutionException {
-        TabModel model = mActivityTestRule.getActivity().getTabModelSelector().getModel(incognito);
+            TabModelSelector selector, StripLayoutHelperManager manager, boolean incognito, int id)
+            throws ExecutionException {
+        TabModel model = selector.getModel(incognito);
         Tab tab = ThreadUtils.runOnUiThreadBlocking(() -> model.getTabById(id));
         StripLayoutHelper tabStrip = manager.getStripLayoutHelper(incognito);
         StripLayoutTab tabView = tabStrip.findTabById(id);
@@ -1358,8 +1476,7 @@ public class TabStripTest {
                 "The tab is not in the proper position ", tabIndexInModel, tabIndexOnStrip);
 
         if (ThreadUtils.runOnUiThreadBlocking(() -> TabModelUtils.getCurrentTab(model)) == tab
-                && mActivityTestRule.getActivity().getTabModelSelector().isIncognitoSelected()
-                        == incognito) {
+                && selector.isIncognitoSelected() == incognito) {
             int activeTabIndex = ThreadUtils.runOnUiThreadBlocking(() -> model.indexOf(tab));
             int activeStripTabIndex =
                     ThreadUtils.runOnUiThreadBlocking(() -> tabStrip.getActiveStripTabIndex());
@@ -1382,11 +1499,12 @@ public class TabStripTest {
      */
     protected void compareTabStripWithModel(TabStripFacility<?> tabStrip, boolean incognito)
             throws ExecutionException {
-        TabModel model = mActivityTestRule.getActivity().getTabModelSelector().getModel(incognito);
+        TabModelSelector selector = tabStrip.getHostStation().getTabModelSelector();
+        TabModel model = selector.getModel(incognito);
         StripLayoutHelperManager manager = tabStrip.getStripLayoutHelperManager();
         StripLayoutHelper strip = manager.getStripLayoutHelper(incognito);
         StripLayoutHelper activeStrip = manager.getActiveStripLayoutHelper();
-        TabModel activeModel = mActivityTestRule.getActivity().getCurrentTabModel();
+        TabModel activeModel = selector.getCurrentModel();
 
         if (activeModel.isIncognito() == incognito) {
             Assert.assertEquals("TabStrip is not in the right visible state", strip, activeStrip);
@@ -1402,9 +1520,7 @@ public class TabStripTest {
                 Assert.assertTrue(
                         "Incognito indicator not visible in incognito mode",
                         incognitoIndicator.isVisible());
-            } else if (getTabCountOnUiThread(
-                            mActivityTestRule.getActivity().getTabModelSelector().getModel(true))
-                    == 0) {
+            } else if (getTabCountOnUiThread(selector.getModel(true)) == 0) {
                 Assert.assertFalse(
                         "Incognito indicator visible in non incognito mode",
                         incognitoIndicator.isVisible());
@@ -1416,6 +1532,7 @@ public class TabStripTest {
         for (int i = 0; i < getTabCountOnUiThread(model); ++i) {
             final int index = i;
             compareTabViewWithModel(
+                    selector,
                     manager,
                     incognito,
                     ThreadUtils.runOnUiThreadBlocking(() -> model.getTabAt(index).getId()));
@@ -1436,7 +1553,7 @@ public class TabStripTest {
 
     /** Check scrolling tab strip validity and auto-scrolling. */
     private void checkTabStrips(TabStripFacility<?> tabStrip) throws ExecutionException {
-        TabModel model = mActivityTestRule.getActivity().getCurrentTabModel();
+        TabModel model = tabStrip.getHostStation().getTabModel();
         int selectedTabIndex = getIndexOnUiThread(model);
 
         resetTabStripsOnUiThread();
