@@ -12,6 +12,8 @@
 #include <utility>
 #include <vector>
 
+#include "base/check.h"
+#include "base/containers/flat_set.h"
 #include "base/functional/callback.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/weak_ptr.h"
@@ -67,7 +69,7 @@ class FakeScreenshotFetcher : public WebAppScreenshotFetcher {
       base::OnceCallback<void(SkBitmap, std::optional<std::u16string>)>
           callback) override {
     const size_t screenshot_index = base::checked_cast<size_t>(index);
-    if (delay_fetch_) {
+    if (delay_fetch_ || delayed_indices_.contains(screenshot_index)) {
       pending_callbacks_[screenshot_index] = std::move(callback);
       return;
     }
@@ -77,6 +79,10 @@ class FakeScreenshotFetcher : public WebAppScreenshotFetcher {
   }
 
   const std::vector<gfx::Size>& GetScreenshotSizes() override { return sizes_; }
+
+  void set_delayed_indices(base::flat_set<size_t> delayed_indices) {
+    delayed_indices_ = std::move(delayed_indices);
+  }
 
   void DeliverScreenshot(size_t index,
                          SkBitmap bitmap,
@@ -95,6 +101,7 @@ class FakeScreenshotFetcher : public WebAppScreenshotFetcher {
  private:
   std::vector<gfx::Size> sizes_;
   bool delay_fetch_ = false;
+  base::flat_set<size_t> delayed_indices_;
   std::map<size_t,
            base::OnceCallback<void(SkBitmap, std::optional<std::u16string>)>>
       pending_callbacks_;
@@ -143,6 +150,26 @@ class ImageCarouselViewTest : public ChromeViewsTestBase {
   std::unique_ptr<ImageCarouselView> DetachCarousel() {
     ImageCarouselView* raw_carousel = std::exchange(carousel_, nullptr);
     return raw_carousel->parent()->RemoveChildViewT(raw_carousel);
+  }
+
+  enum class CarouselState {
+    kLoading = 0,
+    kScreenshot = 1,
+  };
+
+  std::vector<CarouselState> GetCarouselStates() {
+    std::vector<CarouselState> states;
+    views::BoxLayoutView* inner =
+        carousel()->image_inner_container_for_testing();
+    for (views::View* view : inner->children()) {
+      if (views::IsViewClass<views::BoxLayoutView>(view)) {
+        states.push_back(CarouselState::kLoading);
+        continue;
+      }
+      CHECK(views::IsViewClass<views::ImageView>(view));
+      states.push_back(CarouselState::kScreenshot);
+    }
+    return states;
   }
 
   views::Widget* widget() { return widget_.get(); }
@@ -430,6 +457,53 @@ TEST_F(ImageCarouselViewTest, EmptyBitmapLeavesThrobberIntact) {
             1u);
   EXPECT_TRUE(views::IsViewClass<views::BoxLayoutView>(
       carousel()->image_inner_container_for_testing()->children()[0]));
+}
+
+TEST_F(ImageCarouselViewTest, PendingScreenshots) {
+  FakeScreenshotFetcher fetcher(
+      {gfx::Size(400, 300), gfx::Size(400, 300), gfx::Size(400, 300)},
+      /*delay_fetch=*/true);
+  CreateCarousel(fetcher.GetWeakPtr());
+  LayoutCarousel(/*width=*/400);
+
+  EXPECT_EQ(GetCarouselStates(),
+            std::vector<CarouselState>({CarouselState::kLoading,
+                                        CarouselState::kLoading,
+                                        CarouselState::kLoading}));
+}
+
+TEST_F(ImageCarouselViewTest, PartialScreenshots) {
+  FakeScreenshotFetcher fetcher(
+      {gfx::Size(400, 300), gfx::Size(400, 300), gfx::Size(400, 300)});
+  fetcher.set_delayed_indices({1});
+  CreateCarousel(fetcher.GetWeakPtr());
+  LayoutCarousel(/*width=*/400);
+
+  EXPECT_EQ(GetCarouselStates(),
+            std::vector<CarouselState>({CarouselState::kScreenshot,
+                                        CarouselState::kLoading,
+                                        CarouselState::kScreenshot}));
+}
+
+TEST_F(ImageCarouselViewTest, PendingScreenshotsDelay) {
+  FakeScreenshotFetcher fetcher(
+      {gfx::Size(400, 300), gfx::Size(400, 300), gfx::Size(400, 300)});
+  fetcher.set_delayed_indices({2});
+  CreateCarousel(fetcher.GetWeakPtr());
+  LayoutCarousel(/*width=*/400);
+
+  EXPECT_EQ(GetCarouselStates(),
+            std::vector<CarouselState>({CarouselState::kScreenshot,
+                                        CarouselState::kScreenshot,
+                                        CarouselState::kLoading}));
+
+  fetcher.DeliverScreenshot(2, CreateSolidBitmap(400, 300));
+  widget()->LayoutRootViewIfNecessary();
+
+  EXPECT_EQ(GetCarouselStates(),
+            std::vector<CarouselState>({CarouselState::kScreenshot,
+                                        CarouselState::kScreenshot,
+                                        CarouselState::kScreenshot}));
 }
 
 }  // namespace
