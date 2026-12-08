@@ -17,11 +17,13 @@ items:
   value: false
 owners:
 - file://content/browser/web_package/OWNERS
-- ksakamoto@chromium.org
+- ydago@chromium.org
+- kouhei@chromium.org
 schema:
   type: boolean
 supported_on:
 - chrome.*:75-
 - chrome_os:75-
+- android:161-
 tags:
 - filtering
