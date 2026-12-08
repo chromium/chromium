@@ -33,7 +33,7 @@ bool DoesExceedSizeLimitSlow(v8::Isolate* isolate,
 }
 
 StringView NativeValueTraitsStringAdapter::ToStringView() const& {
-  if (v8_string_.IsEmpty()) [[unlikely]] {
+  if (v8_string_.IsEmpty() || !wtf_string_.IsNull()) [[unlikely]] {
     return wtf_string_;
   }
 
@@ -84,11 +84,15 @@ StringView NativeValueTraitsStringAdapter::ToStringView() const& {
     // v8::String is unlikely to be re-projected into Blink (seems rare?) then
     // calling this with kDoNotExternalize and relying on the
     // StringView::StackBackingStore yields the most efficient code.
-    AtomicString blink_string =
-        ToBlinkString<AtomicString>(isolate_, v8_string_, kExternalize);
-    if (v8_string_->IsExternal()) {
-      return StringView(blink_string.Impl());
-    }
+    //
+    // Retain the converted string in `wtf_string_` so the returned StringView
+    // stays valid for the lifetime of this adapter even if externalization
+    // fails (e.g., due to re-entrant externalization) or V8 later disposes
+    // the external string resource.
+    wtf_string_ =
+        ToBlinkString<AtomicString>(isolate_, v8_string_, kExternalize)
+            .GetString();
+    return wtf_string_.Impl();
   }
 
   // The string has not been externalized. Serialize into
