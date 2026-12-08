@@ -219,8 +219,13 @@ bool SaveUpdateBubbleController::
 
 void SaveUpdateBubbleController::ShouldRevealPasswords(
     PasswordsModelDelegate::AvailabilityCallback callback) {
+  if (!delegate_) {
+    std::move(callback).Run(false);
+    return;
+  }
+
   // Password can be revealed immediately.
-  if (!delegate_ || !password_revealing_requires_reauth_) {
+  if (!password_revealing_requires_reauth_) {
     delegate_->OnPasswordsRevealed();
     std::move(callback).Run(true);
     return;

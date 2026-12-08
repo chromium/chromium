@@ -719,6 +719,18 @@ TEST_F(SaveUpdateBubbleControllerTest, PasswordsRevealedReported) {
   controller()->ShouldRevealPasswords(mock_callback.Get());
 }
 
+TEST_F(SaveUpdateBubbleControllerTest, ShouldRevealPasswordsWithNullDelegate) {
+  PretendPasswordWaiting();
+  controller()->OnBubbleClosing();
+
+  EXPECT_CALL(*delegate(), OnPasswordsRevealed()).Times(0);
+  EXPECT_CALL(*delegate(), AuthenticateUserWithMessage).Times(0);
+  base::MockCallback<PasswordsModelDelegate::AvailabilityCallback>
+      mock_callback;
+  EXPECT_CALL(mock_callback, Run(false));
+  controller()->ShouldRevealPasswords(mock_callback.Get());
+}
+
 TEST_F(SaveUpdateBubbleControllerTest,
        UpdateAccountStoreAffectsTheAccountStore) {
   SetupAccountPasswordStore(sync_service());
