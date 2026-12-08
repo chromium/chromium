@@ -250,3 +250,18 @@ TEST_F(AppSessionServiceTest, RestoreAppWithAppSessionService) {
   auto* tab = app_windows[our_window_index]->tabs[0].get();
   app_helper_.AssertTabEquals(window2_id, tab2_id, 0, 0, 1, *tab);
 }
+
+TEST_F(AppSessionServiceTest, IgnoresTabUserAgentOverride) {
+  sessions::SerializedUserAgentOverride serialized_override;
+  serialized_override.ua_string_override = "CustomUA/1.0";
+
+  app_service()->SetTabUserAgentOverride(app_window_id, app_tab_id,
+                                         serialized_override);
+
+  std::vector<std::unique_ptr<sessions::SessionWindow>> app_windows;
+  AppReadWindows(&app_windows, nullptr);
+  ASSERT_EQ(1U, app_windows.size());
+  ASSERT_EQ(1U, app_windows[0]->tabs.size());
+  EXPECT_TRUE(
+      app_windows[0]->tabs[0]->user_agent_override.ua_string_override.empty());
+}

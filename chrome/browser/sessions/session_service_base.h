@@ -202,10 +202,6 @@ class SessionServiceBase : public sessions::CommandStorageManagerDelegate,
   void OnErrorWritingSessionCommands() override;
 
   // sessions::SessionTabHelperDelegate:
-  void SetTabUserAgentOverride(SessionID window_id,
-                               SessionID tab_id,
-                               const sessions::SerializedUserAgentOverride&
-                                   user_agent_override) override;
   void SetSelectedNavigationIndex(SessionID window_id,
                                   SessionID tab_id,
                                   int index) override;

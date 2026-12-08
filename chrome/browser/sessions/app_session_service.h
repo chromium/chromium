@@ -44,6 +44,12 @@ class AppSessionService : public SessionServiceBase {
   void ScheduleResetCommands() override;
   void RebuildCommandsIfRequired() override;
 
+  // sessions::SessionTabHelperDelegate:
+  void SetTabUserAgentOverride(SessionID window_id,
+                               SessionID tab_id,
+                               const sessions::SerializedUserAgentOverride&
+                                   user_agent_override) override;
+
  private:
   base::WeakPtrFactory<AppSessionService> weak_factory_{this};
 };

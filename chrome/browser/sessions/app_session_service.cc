@@ -155,3 +155,10 @@ void AppSessionService::RebuildCommandsIfRequired() {
     ScheduleResetCommands();
   }
 }
+
+void AppSessionService::SetTabUserAgentOverride(
+    SessionID window_id,
+    SessionID tab_id,
+    const sessions::SerializedUserAgentOverride& user_agent_override) {
+  // App windows do not persist user agent overrides on restore.
+}

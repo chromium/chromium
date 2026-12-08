@@ -480,16 +480,6 @@ void SessionServiceBase::OnErrorWritingSessionCommands() {
   RebuildCommandsIfRequired();
 }
 
-void SessionServiceBase::SetTabUserAgentOverride(
-    SessionID window_id,
-    SessionID tab_id,
-    const sessions::SerializedUserAgentOverride& user_agent_override) {
-  // This is overridden by session_service implementation.
-  // We still need it here because we derive from
-  // sessions::SessionTabHelperDelegate.
-  NOTREACHED();
-}
-
 void SessionServiceBase::SetSelectedNavigationIndex(SessionID window_id,
                                                     SessionID tab_id,
                                                     int index) {
