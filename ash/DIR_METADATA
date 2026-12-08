@@ -4,3 +4,15 @@ monorail: {
 buganizer_public: {
   component_id: 1456399
 }
+agentic_review {
+  capability_groups {
+    path_expression: "ash/(?:.*/)?[^/]*\\.(?:cc|cpp|h|hpp|mm)"
+    rules: "ash/knowledge_base/check-is-registered-before-registering-accelerator.md"
+    rules: "ash/knowledge_base/encapsulate-repetitive-ui-operations-in-member-methods.md"
+    rules: "ash/knowledge_base/override-calculate-preferred-size-for-wrapping-views.md"
+    rules: "ash/knowledge_base/parent-modal-dialogs-to-lock-container-in-logged-in-not-active.md"
+    rules: "ash/knowledge_base/test-scaling-logic-against-standard-device-scale-factors.md"
+    rules: "ash/knowledge_base/require-ui-review-for-new-ash-shortcuts.md"
+    rules: "ash/knowledge_base/use-canonical-views-coordinate-conversion-helpers.md"
+  }
+}
