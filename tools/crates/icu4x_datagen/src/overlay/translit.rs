@@ -302,7 +302,7 @@ mod tests {
 
     #[test]
     fn test_compile_and_validate_custom_transliterators_and_errors() {
-        let provider = SourceTags::default().source_data_provider();
+        let provider = SourceTags::default().source_data_provider().unwrap();
         let all_markers = all_registered_markers();
 
         let src_dir = TempDir::new("icu4x_translit_src").unwrap();
@@ -529,7 +529,7 @@ mod tests {
 
     #[test]
     fn test_decoupled_transliterator_export_when_icu4c_excludes_translit() {
-        let provider = SourceTags::default().source_data_provider();
+        let provider = SourceTags::default().source_data_provider().unwrap();
         let fallbacker = LocaleFallbacker::try_new_unstable(&provider).unwrap();
         let all_markers = all_registered_markers();
 
@@ -700,7 +700,7 @@ mod tests {
         let toml_cfg: DatagenTomlConfig = toml::from_str(&cfg_text).unwrap();
         toml_cfg.validate(&all_registered_markers()).unwrap();
 
-        let provider = SourceTags::default().source_data_provider();
+        let provider = SourceTags::default().source_data_provider().unwrap();
         let fallbacker = LocaleFallbacker::try_new_unstable(&provider).unwrap();
         let overlay_dir = TempDir::new("icu4x_real_translit_overlay").unwrap();
         validate_and_compile_transliterators(

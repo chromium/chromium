@@ -64,7 +64,7 @@ impl DumpJsonArgs {
     /// into `self.json_dir`.
     pub(crate) fn run(self) -> Result<()> {
         let selected = select_markers_by_args(&self.markers)?;
-        let provider = self.source_tags.source_data_provider();
+        let provider = self.source_tags.source_data_provider()?;
         let fallbacker = LocaleFallbacker::try_new_unstable(&provider)?;
 
         let families: Vec<DataLocaleFamily> = if self.locales.as_slice() == ["full"] {

@@ -143,7 +143,7 @@ mod tests {
 
     #[test]
     fn test_excluded_locale_stems_filters_iter_ids() {
-        let base = SourceTags::default().source_data_provider();
+        let base = SourceTags::default().source_data_provider().unwrap();
         let mut filtered = FilteredDataProvider::unfiltered(base);
         let unfiltered_ids: BTreeSet<String> =
             IterableDataProvider::<SegmenterBreakSentenceOverrideV1>::iter_ids(&filtered)

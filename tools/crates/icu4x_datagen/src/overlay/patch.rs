@@ -419,7 +419,7 @@ mod tests {
                     p
                 })
                 .collect();
-        let provider = SourceTags::default().source_data_provider();
+        let provider = SourceTags::default().source_data_provider().unwrap();
         let fallbacker = LocaleFallbacker::try_new_unstable(&provider).unwrap();
         let overlay_dir = prepare_patched_overlay(&provider, fallbacker, &patches).unwrap();
 
@@ -466,7 +466,7 @@ mod tests {
 
     #[test]
     fn test_prepare_patched_overlay_rejects_missing_baseline_and_new_file_collision() {
-        let provider = SourceTags::default().source_data_provider();
+        let provider = SourceTags::default().source_data_provider().unwrap();
         let fallbacker = LocaleFallbacker::try_new_unstable(&provider).unwrap();
         let patch_dir = TempDir::new("icu4x_datagen_bad_patches").unwrap();
 
