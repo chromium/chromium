@@ -1,44 +1,49 @@
-// Copyright 2015 The Chromium Authors
+// Copyright 2026 The Chromium Authors
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
 #include "chrome/browser/image_decoder/image_decoder.h"
 
+#include <cstdint>
+#include <memory>
+#include <string>
 #include <utility>
+#include <vector>
 
-#include "base/compiler_specific.h"
+#include "base/containers/span.h"
+#include "base/containers/to_vector.h"
+#include "base/functional/callback.h"
 #include "base/memory/ref_counted_memory.h"
+#include "base/memory/scoped_refptr.h"
 #include "base/run_loop.h"
+#include "base/test/task_environment.h"
 #include "build/build_config.h"
-#include "chrome/test/base/in_process_browser_test.h"
-#include "content/public/browser/browser_child_process_observer.h"
-#include "content/public/browser/browser_thread.h"
-#include "content/public/browser/child_process_data.h"
-#include "content/public/test/browser_test.h"
-#include "content/public/test/test_utils.h"
+#include "services/data_decoder/public/cpp/test_support/in_process_data_decoder.h"
+#include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/skia/include/core/SkBitmap.h"
-#include "ui/base/l10n/l10n_util.h"
 
-using content::BrowserThread;
+#if BUILDFLAG(IS_CHROMEOS)
+#include "ui/gfx/geometry/size.h"
+#endif
 
 namespace {
 
 std::vector<uint8_t> GetValidPngData() {
   // 1x1 PNG. Does not get much smaller than this.
-  static const char kPngData[] =
+  static constexpr char kPngData[] =
       "\x89\x50\x4e\x47\x0d\x0a\x1a\x0a\x00\x00\x00\x0d\x49\x48\x44\x52"
       "\x00\x00\x00\x01\x00\x00\x00\x01\x08\x02\x00\x00\x00\x90\x77\x53"
       "\xde\x00\x00\x00\x0c\x49\x44\x41\x54\x08\xd7\x63\xf8\xff\xff\x3f"
       "\x00\x05\xfe\x02\xfe\xdc\xcc\x59\xe7\x00\x00\x00\x00\x49\x45\x4e"
       "\x44\xae\x42\x60\x82";
-  // Need to specify the buffer size because it contains NULs.
-  return std::vector<uint8_t>(kPngData,
-                              UNSAFE_TODO(kPngData + sizeof(kPngData) - 1));
+  // The data contains NULs, so the array bounds, not strlen, determine the
+  // size; byte_span_from_cstring drops only the literal's trailing NUL.
+  return base::ToVector(base::byte_span_from_cstring(kPngData));
 }
 
 std::vector<uint8_t> GetValidJpgData() {
   // 1x1 JPG created from the 1x1 PNG above.
-  static const char kJpgData[] =
+  static constexpr char kJpgData[] =
       "\xFF\xD8\xFF\xE0\x00\x10\x4A\x46\x49\x46\x00\x01\x01\x01\x00\x48"
       "\x00\x48\x00\x00\xFF\xDB\x00\x43\x00\xFF\xFF\xFF\xFF\xFF\xFF\xFF"
       "\xFF\xFF\xFF\xFF\xFF\xFF\xFF\xFF\xFF\xFF\xFF\xFF\xFF\xFF\xFF\xFF"
@@ -57,9 +62,7 @@ std::vector<uint8_t> GetValidJpgData() {
       "\x00\x00\x00\x00\xFF\xC4\x00\x14\x11\x01\x00\x00\x00\x00\x00\x00"
       "\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\xFF\xDA\x00\x0C\x03\x01"
       "\x00\x02\x11\x03\x11\x00\x3F\x00\xA0\x00\xFF\xD9";
-  // Need to specify the buffer size because it contains NULs.
-  return std::vector<uint8_t>(kJpgData,
-                              UNSAFE_TODO(kJpgData + sizeof(kJpgData) - 1));
+  return base::ToVector(base::byte_span_from_cstring(kJpgData));
 }
 
 class TestImageRequest : public ImageDecoder::ImageRequest {
@@ -104,11 +107,15 @@ class TestImageRequest : public ImageDecoder::ImageRequest {
   SkBitmap bitmap_;
 };
 
+class ImageDecoderTest : public testing::Test {
+ private:
+  base::test::TaskEnvironment task_environment_;
+  data_decoder::test::InProcessDataDecoder in_process_data_decoder_;
+};
+
 }  // namespace
 
-class ImageDecoderBrowserTest : public InProcessBrowserTest {};
-
-IN_PROC_BROWSER_TEST_F(ImageDecoderBrowserTest, Basic) {
+TEST_F(ImageDecoderTest, Basic) {
   base::RunLoop run_loop;
   TestImageRequest test_request(run_loop.QuitClosure());
   ImageDecoder::Start(&test_request, std::vector<uint8_t>());
@@ -116,7 +123,7 @@ IN_PROC_BROWSER_TEST_F(ImageDecoderBrowserTest, Basic) {
   EXPECT_FALSE(test_request.decode_succeeded());
 }
 
-IN_PROC_BROWSER_TEST_F(ImageDecoderBrowserTest, SharedBuffer) {
+TEST_F(ImageDecoderTest, SharedBuffer) {
   base::RunLoop run_loop;
   TestImageRequest test_request(run_loop.QuitClosure());
   scoped_refptr<base::RefCountedMemory> data =
@@ -131,7 +138,7 @@ IN_PROC_BROWSER_TEST_F(ImageDecoderBrowserTest, SharedBuffer) {
   EXPECT_EQ(test_request.get_bitmap().height(), 1);
 }
 
-IN_PROC_BROWSER_TEST_F(ImageDecoderBrowserTest, EmptySharedBuffer) {
+TEST_F(ImageDecoderTest, EmptySharedBuffer) {
   base::RunLoop run_loop;
   TestImageRequest test_request(run_loop.QuitClosure());
   scoped_refptr<base::RefCountedMemory> data =
@@ -141,7 +148,7 @@ IN_PROC_BROWSER_TEST_F(ImageDecoderBrowserTest, EmptySharedBuffer) {
   EXPECT_FALSE(test_request.decode_succeeded());
 }
 
-IN_PROC_BROWSER_TEST_F(ImageDecoderBrowserTest, InvalidSharedBuffer) {
+TEST_F(ImageDecoderTest, InvalidSharedBuffer) {
   base::RunLoop run_loop;
   TestImageRequest test_request(run_loop.QuitClosure());
   scoped_refptr<base::RefCountedMemory> data =
@@ -153,7 +160,7 @@ IN_PROC_BROWSER_TEST_F(ImageDecoderBrowserTest, InvalidSharedBuffer) {
 
 #if BUILDFLAG(IS_CHROMEOS)
 
-IN_PROC_BROWSER_TEST_F(ImageDecoderBrowserTest, BasicDecodeWithOptionsString) {
+TEST_F(ImageDecoderTest, BasicDecodeWithOptionsString) {
   base::RunLoop run_loop;
   TestImageRequest test_request(run_loop.QuitClosure());
   const std::vector<uint8_t> data = GetValidPngData();
@@ -165,7 +172,7 @@ IN_PROC_BROWSER_TEST_F(ImageDecoderBrowserTest, BasicDecodeWithOptionsString) {
   EXPECT_TRUE(test_request.decode_succeeded());
 }
 
-IN_PROC_BROWSER_TEST_F(ImageDecoderBrowserTest, RobustJpegCodecWithJpegData) {
+TEST_F(ImageDecoderTest, RobustJpegCodecWithJpegData) {
   base::RunLoop run_loop;
   TestImageRequest test_request(run_loop.QuitClosure());
   ImageDecoder::StartWithOptions(
@@ -175,7 +182,7 @@ IN_PROC_BROWSER_TEST_F(ImageDecoderBrowserTest, RobustJpegCodecWithJpegData) {
   EXPECT_TRUE(test_request.decode_succeeded());
 }
 
-IN_PROC_BROWSER_TEST_F(ImageDecoderBrowserTest, RobustPngCodecWithPngData) {
+TEST_F(ImageDecoderTest, RobustPngCodecWithPngData) {
   base::RunLoop run_loop;
   TestImageRequest test_request(run_loop.QuitClosure());
   ImageDecoder::StartWithOptions(
@@ -185,7 +192,7 @@ IN_PROC_BROWSER_TEST_F(ImageDecoderBrowserTest, RobustPngCodecWithPngData) {
   EXPECT_TRUE(test_request.decode_succeeded());
 }
 
-IN_PROC_BROWSER_TEST_F(ImageDecoderBrowserTest, RobustPngCodecWithJpegData) {
+TEST_F(ImageDecoderTest, RobustPngCodecWithJpegData) {
   base::RunLoop run_loop;
   TestImageRequest test_request(run_loop.QuitClosure());
   ImageDecoder::StartWithOptions(
@@ -198,7 +205,7 @@ IN_PROC_BROWSER_TEST_F(ImageDecoderBrowserTest, RobustPngCodecWithJpegData) {
 
 #endif  // BUILDFLAG(IS_CHROMEOS)
 
-IN_PROC_BROWSER_TEST_F(ImageDecoderBrowserTest, BasicDecode) {
+TEST_F(ImageDecoderTest, BasicDecode) {
   base::RunLoop run_loop;
   TestImageRequest test_request(run_loop.QuitClosure());
   ImageDecoder::Start(&test_request, GetValidPngData());
@@ -206,7 +213,7 @@ IN_PROC_BROWSER_TEST_F(ImageDecoderBrowserTest, BasicDecode) {
   EXPECT_TRUE(test_request.decode_succeeded());
 }
 
-IN_PROC_BROWSER_TEST_F(ImageDecoderBrowserTest, BasicDecodeString) {
+TEST_F(ImageDecoderTest, BasicDecodeString) {
   base::RunLoop run_loop;
   TestImageRequest test_request(run_loop.QuitClosure());
   const std::vector<uint8_t> data = GetValidPngData();
@@ -218,7 +225,7 @@ IN_PROC_BROWSER_TEST_F(ImageDecoderBrowserTest, BasicDecodeString) {
   EXPECT_EQ(test_request.get_bitmap().getColor(0, 0), 0xffffffffUL);
 }
 
-IN_PROC_BROWSER_TEST_F(ImageDecoderBrowserTest, BasicDecodeStringJpeg) {
+TEST_F(ImageDecoderTest, BasicDecodeStringJpeg) {
   base::RunLoop run_loop;
   TestImageRequest test_request(run_loop.QuitClosure());
   const std::vector<uint8_t> data = GetValidJpgData();
@@ -230,7 +237,7 @@ IN_PROC_BROWSER_TEST_F(ImageDecoderBrowserTest, BasicDecodeStringJpeg) {
   EXPECT_EQ(test_request.get_bitmap().getColor(0, 0), 0xffffffffUL);
 }
 
-IN_PROC_BROWSER_TEST_F(ImageDecoderBrowserTest, StartAndDestroy) {
+TEST_F(ImageDecoderTest, StartAndDestroy) {
   base::RunLoop run_loop;
   std::unique_ptr<TestImageRequest> test_request(
       new TestImageRequest(run_loop.QuitClosure()));

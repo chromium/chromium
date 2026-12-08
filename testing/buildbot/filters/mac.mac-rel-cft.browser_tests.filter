@@ -19,7 +19,6 @@ HeadlessModeDevToolsClientNavigationTest.*
 
 RedirectTest.*
 HistoryBrowserTest.*
-ImageDecoderBrowserTest.*
 InfoBarsTest.*
 InfoBarUiTest.*
 ChromeAcceptEncodingHeaderTest.*
