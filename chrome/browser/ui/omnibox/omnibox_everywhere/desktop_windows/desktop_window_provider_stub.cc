@@ -4,15 +4,8 @@
 
 #include "chrome/browser/ui/omnibox/omnibox_everywhere/desktop_windows/desktop_window_provider.h"
 
-#include "base/task/thread_pool.h"
-
 namespace omnibox_everywhere {
 namespace desktop_window_provider {
-
-scoped_refptr<base::SequencedTaskRunner> CreateTaskRunner() {
-  return base::ThreadPool::CreateSequencedTaskRunner(
-      {base::MayBlock(), base::TaskPriority::USER_VISIBLE});
-}
 
 DesktopWindowSnapshot ListWindows() {
   return DesktopWindowSnapshot();

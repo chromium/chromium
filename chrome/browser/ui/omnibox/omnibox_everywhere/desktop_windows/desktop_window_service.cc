@@ -8,6 +8,7 @@
 
 #include "base/functional/bind.h"
 #include "base/task/sequenced_task_runner.h"
+#include "base/task/thread_pool.h"
 #include "chrome/browser/ui/omnibox/omnibox_everywhere/desktop_windows/desktop_window_provider.h"
 #include "ui/display/display.h"
 #include "ui/display/screen.h"
@@ -49,7 +50,8 @@ DesktopWindowSnapshot& DesktopWindowSnapshot::operator=(
 DesktopWindowSnapshot::~DesktopWindowSnapshot() = default;
 
 DesktopWindowService::DesktopWindowService()
-    : task_runner_(desktop_window_provider::CreateTaskRunner()) {}
+    : task_runner_(base::ThreadPool::CreateSequencedTaskRunner(
+          {base::MayBlock(), base::TaskPriority::USER_VISIBLE})) {}
 
 DesktopWindowService::~DesktopWindowService() = default;
 

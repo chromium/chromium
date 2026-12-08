@@ -25,11 +25,6 @@ class SequencedTaskRunner;
 
 namespace omnibox_everywhere {
 
-// Identifies the app that owns a window. Consumers may only compare, hash and
-// use it as a map key. It contains user data (e.g. exe paths), so it must
-// never be logged or recorded in metrics.
-using AppId = base::StrongAlias<class AppIdTag, std::string>;
-
 // Identifies a top-level desktop window: the HWND on Windows, the CGWindowID
 // on Mac. Never send it to a renderer. The same window gets the same ID in
 // every snapshot.
@@ -37,8 +32,9 @@ using WindowId = base::StrongAlias<class WindowIdTag, uint64_t>;
 
 struct WindowInfo {
   WindowId id;
-  AppId app_id;
-  // Windows only.
+  // Windows only. Unset for Chrome's own windows and for windows without a
+  // title. Other apps' titles are user data (e.g. document names): never log
+  // them or record them in metrics.
   std::optional<std::u16string> title;
   // Screen DIPs.
   gfx::Rect bounds;
@@ -61,7 +57,8 @@ struct DesktopWindowSnapshot {
 enum class WindowUnavailable {
   // The window closed.
   kClosed,
-  // The window still exists, but is minimized or on another desktop.
+  // The window still exists, but is minimized, on another desktop, or no
+  // longer a plain visible app window.
   kNotVisible,
 };
 
@@ -89,7 +86,8 @@ class DesktopWindowService {
   void GetSnapshot(SnapshotCallback callback);
 
   // Re-checks `id` right before acting on it, and returns its current
-  // geometry.
+  // geometry. The window can still close right after this returns, so callers
+  // must handle capture failing.
   void GetCurrentWindow(WindowId id, CurrentWindowCallback callback);
 
  private:

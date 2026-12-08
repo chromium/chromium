@@ -198,6 +198,7 @@ if (is_mac || is_win) {
       ":impl",
       ":omnibox_everywhere",
       ":prefs",
+      "desktop_windows:unit_tests",
       "//base",
       "//base/test:test_support",
       "//chrome/app:branded_strings",
