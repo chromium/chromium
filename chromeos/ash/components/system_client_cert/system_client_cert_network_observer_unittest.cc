@@ -2,7 +2,7 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#include "chrome/browser/ash/net/system_client_cert_network_observer.h"
+#include "chromeos/ash/components/system_client_cert/system_client_cert_network_observer.h"
 
 #include <stdint.h>
 
@@ -24,6 +24,7 @@
 #include "base/notreached.h"
 #include "base/observer_list.h"
 #include "base/test/bind.h"
+#include "base/test/task_environment.h"
 #include "base/test/test_future.h"
 #include "base/values.h"
 #include "chromeos/ash/components/network/policy_certificate_provider.h"
@@ -34,7 +35,6 @@
 #include "components/session_manager/test/user_session_test_environment.h"
 #include "components/user_manager/user.h"
 #include "components/user_manager/user_manager.h"
-#include "content/public/test/browser_task_environment.h"
 #include "google_apis/gaia/gaia_id.h"
 #include "mojo/public/cpp/bindings/pending_remote.h"
 #include "mojo/public/cpp/bindings/receiver.h"
@@ -356,7 +356,7 @@ class SystemClientCertNetworkObserverTest : public testing::Test {
 
   void OnCacheFlush() { ++flush_count_; }
 
-  content::BrowserTaskEnvironment task_environment_;
+  base::test::SingleThreadTaskEnvironment task_environment_;
   TestingPrefServiceSimple local_state_;
   std::unique_ptr<ash::test::UserSessionTestEnvironment> session_env_;
   std::unique_ptr<FakePolicyCertificateProvider> policy_cert_provider_;

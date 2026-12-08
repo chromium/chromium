@@ -340,6 +340,7 @@ source_set("impl") {
       "//chromeos/ash/components/quickoffice",
       "//chromeos/ash/components/report",
       "//chromeos/ash/components/scheduler_config",
+      "//chromeos/ash/components/system_client_cert",
       "//chromeos/ash/components/timezone",
       "//chromeos/ash/experiences/arc:prefs",
       "//chromeos/ash/experiences/policy/restriction_schedule",

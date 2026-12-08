@@ -1,0 +1,59 @@
+# Copyright 2026 The Chromium Authors
+# Use of this source code is governed by a BSD-style license that can be
+# found in the LICENSE file.
+
+assert(is_chromeos, "Non-ChromeOS builds cannot depend on //chromeos/ash")
+
+component("system_client_cert") {
+  defines = [ "IS_CHROMEOS_ASH_COMPONENTS_SYSTEM_CLIENT_CERT_IMPL" ]
+
+  sources = [
+    "system_client_cert_network_observer.cc",
+    "system_client_cert_network_observer.h",
+  ]
+
+  deps = [
+    "//ash/constants",
+    "//base",
+    "//chromeos/ash/components/network",
+    "//chromeos/components/onc",
+    "//components/certificate_matching",
+    "//components/content_settings/core/browser",
+    "//components/content_settings/core/common",
+    "//components/prefs",
+    "//components/session_manager/core",
+    "//components/user_manager",
+    "//mojo/public/cpp/bindings",
+    "//net",
+    "//services/network/public/mojom",
+    "//url",
+  ]
+}
+
+source_set("unit_tests") {
+  testonly = true
+
+  sources = [ "system_client_cert_network_observer_unittest.cc" ]
+
+  deps = [
+    ":system_client_cert",
+    "//ash/constants",
+    "//base",
+    "//base/test:test_support",
+    "//chromeos/ash/components/network",
+    "//chromeos/components/onc",
+    "//components/account_id",
+    "//components/prefs:test_support",
+    "//components/session_manager/core",
+    "//components/session_manager/test:test_support",
+    "//components/user_manager",
+    "//google_apis",
+    "//mojo/public/cpp/bindings",
+    "//net",
+    "//net:test_support",
+    "//services/network/public/mojom",
+    "//testing/gtest",
+    "//third_party/boringssl",
+    "//url",
+  ]
+}

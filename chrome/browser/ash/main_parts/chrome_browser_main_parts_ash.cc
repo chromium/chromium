@@ -142,11 +142,11 @@
 #include "chrome/browser/ash/mahi/web_contents/mahi_web_contents_manager_impl.h"
 #include "chrome/browser/ash/net/apn_migrator.h"
 #include "chrome/browser/ash/net/bluetooth_pref_state_observer.h"
+#include "chrome/browser/ash/net/client_cert_store_kcer.h"
 #include "chrome/browser/ash/net/network_health/network_health_manager.h"
 #include "chrome/browser/ash/net/network_pref_state_observer.h"
 #include "chrome/browser/ash/net/network_throttling_observer.h"
 #include "chrome/browser/ash/net/rollback_network_config/rollback_network_config_service.h"
-#include "chrome/browser/ash/net/system_client_cert_network_observer.h"
 #include "chrome/browser/ash/net/system_proxy_manager.h"
 #include "chrome/browser/ash/network_change_manager/network_change_manager_client.h"
 #include "chrome/browser/ash/note_taking/note_taking_helper.h"
@@ -258,6 +258,7 @@
 #include "chromeos/ash/components/settings/cros_settings_names.h"
 #include "chromeos/ash/components/settings/user_login_permission_tracker.h"
 #include "chromeos/ash/components/system/statistics_provider.h"
+#include "chromeos/ash/components/system_client_cert/system_client_cert_network_observer.h"
 #include "chromeos/ash/components/tpm/tpm_token_loader.h"
 #include "chromeos/ash/components/wifi_p2p/wifi_p2p_controller.h"
 #include "chromeos/ash/experiences/arc/arc_features.h"
@@ -1035,7 +1036,7 @@ void ChromeBrowserMainPartsAsh::PreProfileInit() {
               UpdateAccumulatedStatsNetworkForRoute(
                   content::GlobalRenderFrameHostId(), recv_bytes, sent_bytes);
         }),
-        SystemClientCertNetworkObserver::CreateDefaultClientCertStoreFactory());
+        base::BindRepeating(&ClientCertStoreKcer::CreateForDevice));
     g_browser_process->system_network_context_manager()
         ->SetDefaultURLLoaderNetworkObserverBinder(base::BindRepeating(
             &SystemClientCertNetworkObserver::BindReceiver,

@@ -1218,8 +1218,10 @@ SystemNetworkContextManager::CreateNetworkContextParams() {
   proxy_config_monitor_.AddToNetworkContextParams(network_context_params.get());
 
 #if BUILDFLAG(IS_CHROMEOS)
-  // TODO(crbug.com/578893048): Revisit and simplify this early-startup
-  // receiver-queuing logic so the observer can connect more directly.
+  // Queue receivers until `ChromeBrowserMainPartsAsh::PreProfileInit()` creates
+  // `SystemClientCertNetworkObserver` (after `UserManager` and
+  // `DevicePolicyCertificateProvider` are initialized), since the System
+  // `NetworkContext` may already be created earlier during startup.
   if (default_url_loader_network_observer_enabled_) {
     mojo::PendingRemote<network::mojom::URLLoaderNetworkServiceObserver>
         observer_remote;

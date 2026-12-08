@@ -2,8 +2,8 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#ifndef CHROME_BROWSER_ASH_NET_SYSTEM_CLIENT_CERT_NETWORK_OBSERVER_H_
-#define CHROME_BROWSER_ASH_NET_SYSTEM_CLIENT_CERT_NETWORK_OBSERVER_H_
+#ifndef CHROMEOS_ASH_COMPONENTS_SYSTEM_CLIENT_CERT_SYSTEM_CLIENT_CERT_NETWORK_OBSERVER_H_
+#define CHROMEOS_ASH_COMPONENTS_SYSTEM_CLIENT_CERT_SYSTEM_CLIENT_CERT_NETWORK_OBSERVER_H_
 
 #include <stdint.h>
 
@@ -12,6 +12,7 @@
 #include <string>
 
 #include "base/byte_size.h"
+#include "base/component_export.h"
 #include "base/functional/callback.h"
 #include "base/memory/raw_ref.h"
 #include "base/memory/scoped_refptr.h"
@@ -52,7 +53,7 @@ class PrefService;
 namespace ash {
 
 // Network service observer for the System NetworkContext on ChromeOS.
-// Handles client certificate requests using device-wide Kcer certificates and
+// Handles client certificate requests using device-wide certificates and
 // the `DeviceSystemNetworkRequestsAutoSelectCertificateForUrls` policy when
 // allowed by session state (login screen/OOBE and affiliated user sessions),
 // and provides default responses matching `content::NetworkServiceClient` for
@@ -62,7 +63,8 @@ namespace ash {
 //
 // TODO(b/586891897): Extract a shared default `URLLoaderNetworkServiceObserver`
 // base class instead of duplicating `content::NetworkServiceClient` defaults.
-class SystemClientCertNetworkObserver
+class COMPONENT_EXPORT(CHROMEOS_ASH_COMPONENTS_SYSTEM_CLIENT_CERT)
+    SystemClientCertNetworkObserver
     : public network::mojom::URLLoaderNetworkServiceObserver,
       public user_manager::UserManager::Observer,
       public PolicyCertificateProvider::Observer {
@@ -82,8 +84,6 @@ class SystemClientCertNetworkObserver
           net::CertificateList device_onc_certs)>;
 
   static void RegisterLocalStatePrefs(PrefRegistrySimple* registry);
-
-  static ClientCertStoreFactory CreateDefaultClientCertStoreFactory();
 
   SystemClientCertNetworkObserver(
       session_manager::SessionManager* session_manager,
@@ -233,4 +233,4 @@ class SystemClientCertNetworkObserver
 
 }  // namespace ash
 
-#endif  // CHROME_BROWSER_ASH_NET_SYSTEM_CLIENT_CERT_NETWORK_OBSERVER_H_
+#endif  // CHROMEOS_ASH_COMPONENTS_SYSTEM_CLIENT_CERT_SYSTEM_CLIENT_CERT_NETWORK_OBSERVER_H_

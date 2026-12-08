@@ -2,7 +2,7 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#include "chrome/browser/ash/net/system_client_cert_network_observer.h"
+#include "chromeos/ash/components/system_client_cert/system_client_cert_network_observer.h"
 
 #include <algorithm>
 #include <utility>
@@ -13,10 +13,6 @@
 #include "base/check_deref.h"
 #include "base/functional/bind.h"
 #include "base/synchronization/lock.h"
-#include "chrome/browser/ash/kcer/kcer_factory_ash.h"
-#include "chrome/browser/ash/net/client_cert_store_kcer.h"
-#include "chromeos/ash/components/kcer/extra_instances.h"
-#include "chromeos/components/certificate_provider/certificate_provider.h"
 #include "chromeos/components/onc/certificate_scope.h"
 #include "components/certificate_matching/auto_select_certificates.h"
 #include "components/content_settings/core/browser/content_settings_policy_provider.h"
@@ -26,54 +22,17 @@
 #include "components/session_manager/core/session.h"
 #include "components/user_manager/user.h"
 #include "components/user_manager/user_type.h"
-#include "content/public/browser/browser_thread.h"
 #include "mojo/public/cpp/bindings/callback_helpers.h"
 #include "net/base/net_errors.h"
 #include "net/cert/x509_certificate.h"
 #include "net/ssl/client_cert_store.h"
-#include "net/ssl/client_cert_store_nss.h"
 #include "net/ssl/ssl_cert_request_info.h"
 #include "net/ssl/ssl_private_key.h"
-#include "third_party/boringssl/src/include/openssl/pool.h"
 #include "url/gurl.h"
 
 namespace ash {
 
 namespace {
-
-// Counterpart to
-// `ProfileNetworkContextService::CreateClientCertIssuerSourcesWithDBCerts` in
-// `chrome/browser/net/profile_network_context_service.cc`, scoped to
-// device-wide ONC authority certificates and NSS intermediates.
-void CreateDeviceClientCertIssuerSources(
-    net::CertificateList device_onc_certs,
-    net::ClientCertIssuerSourceGetterCallback callback) {
-  DCHECK_CURRENTLY_ON(content::BrowserThread::UI);
-  std::vector<bssl::UniquePtr<CRYPTO_BUFFER>> certs;
-  certs.reserve(device_onc_certs.size());
-  for (const auto& cert : device_onc_certs) {
-    certs.push_back(bssl::UpRef(cert->cert_buffer()));
-  }
-
-  net::ClientCertIssuerSourceCollection sources;
-  if (!certs.empty()) {
-    sources.push_back(std::make_unique<net::ClientCertIssuerSourceInMemory>(
-        std::move(certs)));
-  }
-  sources.push_back(
-      std::make_unique<net::ClientCertStoreNSS::IssuerSourceNSS>());
-  std::move(callback).Run(std::move(sources));
-}
-
-std::unique_ptr<net::ClientCertStore> CreateDefaultClientCertStore(
-    net::CertificateList device_onc_certs) {
-  // Ensure KcerFactoryAsh has scheduled DeviceKcer initialization.
-  kcer::KcerFactoryAsh::GetInstance();
-  return std::make_unique<ClientCertStoreKcer>(
-      /*cert_provider=*/nullptr, kcer::ExtraInstances::GetDeviceKcer(),
-      base::BindOnce(&CreateDeviceClientCertIssuerSources,
-                     std::move(device_onc_certs)));
-}
 
 // Adapts `net::SSLPrivateKey` to `network::mojom::SSLPrivateKey`. Mirrors
 // `content::SSLPrivateKeyImpl` (`content/browser/ssl_private_key_impl.cc`),
@@ -128,12 +87,6 @@ void SystemClientCertNetworkObserver::RegisterLocalStatePrefs(
     PrefRegistrySimple* registry) {
   registry->RegisterListPref(
       prefs::kDeviceSystemNetworkRequestsAutoSelectCertificateForUrls);
-}
-
-// static
-SystemClientCertNetworkObserver::ClientCertStoreFactory
-SystemClientCertNetworkObserver::CreateDefaultClientCertStoreFactory() {
-  return base::BindRepeating(&CreateDefaultClientCertStore);
 }
 
 SystemClientCertNetworkObserver::SystemClientCertNetworkObserver(
@@ -483,13 +436,9 @@ void SystemClientCertNetworkObserver::ContinueWithCertificate(
     ssl_private_key_receivers_.Add(
         std::make_unique<SSLPrivateKeyWrapper>(private_key),
         ssl_private_key.InitWithNewPipeAndPassReceiver());
-    // TODO(crbug.com/578893048): `ContinueWithCertificate` and
-    // `NetworkContext::FlushClientCertCache()` travel on separate Mojo pipes
-    // (`ssl_private_key_receivers_.Clear()` already revokes signing on flush,
-    // preventing unauthorized mTLS handshakes). If dynamic Cert A -> Cert B
-    // policy rotation mid-handshake ever matters in practice, order the flush
-    // behind in-flight `cert_responder`s via
-    // `PauseReceiverUntilFlushCompletes(responder.FlushAsync())`.
+    // `ContinueWithCertificate()` and `NetworkContext::FlushClientCertCache()`
+    // travel on separate Mojo pipes; security on flush is enforced by clearing
+    // `ssl_private_key_receivers_`, which immediately revokes signing.
     cert_responder->ContinueWithCertificate(
         cert, private_key->GetProviderName(),
         private_key->GetAlgorithmPreferences(), std::move(ssl_private_key));

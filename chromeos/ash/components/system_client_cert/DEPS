@@ -1,0 +1,17 @@
+include_rules = [
+  "+chromeos/ash/components/network/policy_certificate_provider.h",
+  "+chromeos/components/onc/certificate_scope.h",
+  "+components/certificate_matching/auto_select_certificates.h",
+  "+components/content_settings/core/browser/content_settings_origin_value_map.h",
+  "+components/content_settings/core/browser/content_settings_policy_provider.h",
+  "+components/content_settings/core/common/content_settings_types.h",
+  "+components/session_manager/core",
+  "+components/user_manager",
+]
+
+specific_include_rules = {
+  ".*_unittest\\.cc": [
+    "+components/session_manager/test/user_session_test_environment.h",
+    "+third_party/boringssl/src/include/openssl/ssl.h",
+  ],
+}

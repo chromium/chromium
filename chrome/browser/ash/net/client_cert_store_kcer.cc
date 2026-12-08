@@ -17,15 +17,18 @@
 #include "base/task/thread_pool.h"
 #include "base/threading/scoped_blocking_call.h"
 #include "chromeos/ash/components/kcer/client_cert_identity_kcer.h"
+#include "chromeos/ash/components/kcer/extra_instances.h"
 #include "chromeos/ash/components/kcer/kcer.h"
 #include "chromeos/components/certificate_provider/certificate_provider.h"
 #include "net/ssl/client_cert_matcher.h"
 #include "net/ssl/client_cert_store_nss.h"
 #include "net/ssl/ssl_cert_request_info.h"
 #include "net/ssl/ssl_private_key.h"
+#include "third_party/boringssl/src/include/openssl/pool.h"
 
 namespace ash {
 namespace {
+
 net::ClientCertIdentityList FilterCertsOnWorkerThread(
     scoped_refptr<const net::SSLCertRequestInfo> request,
     net::ClientCertIdentityList client_certs,
@@ -34,9 +37,42 @@ net::ClientCertIdentityList FilterCertsOnWorkerThread(
                                           issuer_sources);
   return client_certs;
 }
+
+// Counterpart to
+// `ProfileNetworkContextService::CreateClientCertIssuerSourcesWithDBCerts` in
+// `chrome/browser/net/profile_network_context_service.cc`, scoped to
+// device-wide ONC authority certificates and NSS intermediates.
+void CreateDeviceClientCertIssuerSources(
+    net::CertificateList device_onc_certs,
+    net::ClientCertIssuerSourceGetterCallback callback) {
+  std::vector<bssl::UniquePtr<CRYPTO_BUFFER>> certs;
+  certs.reserve(device_onc_certs.size());
+  for (const auto& cert : device_onc_certs) {
+    certs.push_back(bssl::UpRef(cert->cert_buffer()));
+  }
+
+  net::ClientCertIssuerSourceCollection sources;
+  if (!certs.empty()) {
+    sources.push_back(std::make_unique<net::ClientCertIssuerSourceInMemory>(
+        std::move(certs)));
+  }
+  sources.push_back(
+      std::make_unique<net::ClientCertStoreNSS::IssuerSourceNSS>());
+  std::move(callback).Run(std::move(sources));
+}
+
 }  // namespace
 
 //==============================================================================
+
+// static
+std::unique_ptr<net::ClientCertStore> ClientCertStoreKcer::CreateForDevice(
+    net::CertificateList device_onc_certs) {
+  return std::make_unique<ClientCertStoreKcer>(
+      /*cert_provider=*/nullptr, kcer::ExtraInstances::GetDeviceKcer(),
+      base::BindOnce(&CreateDeviceClientCertIssuerSources,
+                     std::move(device_onc_certs)));
+}
 
 ClientCertStoreKcer::ClientCertStoreKcer(
     std::unique_ptr<chromeos::certificate_provider::CertificateProvider>

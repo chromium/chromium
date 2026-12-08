@@ -12,6 +12,7 @@
 #include "base/memory/scoped_refptr.h"
 #include "base/memory/weak_ptr.h"
 #include "chromeos/ash/components/kcer/kcer.h"
+#include "net/cert/x509_certificate.h"
 #include "net/ssl/client_cert_matcher.h"
 #include "net/ssl/client_cert_store.h"
 
@@ -38,6 +39,12 @@ class ClientCertStoreKcer : public net::ClientCertStore {
 
   ClientCertStoreKcer(const ClientCertStoreKcer&) = delete;
   ClientCertStoreKcer& operator=(const ClientCertStoreKcer&) = delete;
+
+  // Creates a `ClientCertStoreKcer` backed by the device-wide `Kcer` instance,
+  // using `device_onc_certs` (device-wide ONC authority certificates) and NSS
+  // intermediates as issuer sources for pathbuilding.
+  static std::unique_ptr<net::ClientCertStore> CreateForDevice(
+      net::CertificateList device_onc_certs);
 
   ~ClientCertStoreKcer() override;
 

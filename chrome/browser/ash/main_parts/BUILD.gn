@@ -145,6 +145,7 @@ static_library("main_parts") {
     "//chromeos/ash/components/scheduler_config",
     "//chromeos/ash/components/settings",
     "//chromeos/ash/components/system",
+    "//chromeos/ash/components/system_client_cert",
     "//chromeos/ash/components/tpm",
     "//chromeos/ash/components/wifi_p2p",
     "//chromeos/ash/experiences/arc",
