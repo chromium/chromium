@@ -5,9 +5,11 @@
 
 import datetime
 import os.path
+import subprocess
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 sys.path.append(os.path.join(os.path.dirname(__file__), '..', '..'))
 
@@ -403,6 +405,8 @@ class DiscourageCheckDerefTest(unittest.TestCase):
 class CheckTestExpectationsTest(unittest.TestCase):
     """Tests `CheckTestExpectations`."""
 
+    _PUBLIC_FILES = ('ios/testing/test_expectations.txt',)
+
     def setUp(self):
         self.mock_input = MockInputApi()
         self.mock_output = MockOutputApi()
@@ -425,7 +429,7 @@ class CheckTestExpectationsTest(unittest.TestCase):
             MockFile('ios/testing/test_expectations.txt', lines)
         ]
         results = presubmit_support.CheckTestExpectations(
-            self.mock_input, self.mock_output
+            self.mock_input, self.mock_output, self._PUBLIC_FILES
         )
         self.assertEqual(len(results), 0)
 
@@ -438,7 +442,7 @@ class CheckTestExpectationsTest(unittest.TestCase):
             MockFile('ios/testing/test_expectations.txt', lines)
         ]
         results = presubmit_support.CheckTestExpectations(
-            self.mock_input, self.mock_output
+            self.mock_input, self.mock_output, self._PUBLIC_FILES
         )
         self.assertEqual(len(results), 1)
         self.assertEqual('error', results[0].type)
@@ -453,7 +457,7 @@ class CheckTestExpectationsTest(unittest.TestCase):
             MockFile('ios/testing/test_expectations.txt', lines)
         ]
         results = presubmit_support.CheckTestExpectations(
-            self.mock_input, self.mock_output
+            self.mock_input, self.mock_output, self._PUBLIC_FILES
         )
         self.assertEqual(len(results), 1)
         self.assertEqual('error', results[0].type)
@@ -470,7 +474,7 @@ class CheckTestExpectationsTest(unittest.TestCase):
             MockFile('ios/testing/test_expectations.txt', lines)
         ]
         results = presubmit_support.CheckTestExpectations(
-            self.mock_input, self.mock_output
+            self.mock_input, self.mock_output, self._PUBLIC_FILES
         )
         self.assertEqual(len(results), 1)
         self.assertEqual('error', results[0].type)
@@ -487,7 +491,7 @@ class CheckTestExpectationsTest(unittest.TestCase):
             MockFile('ios/testing/test_expectations.txt', lines)
         ]
         results = presubmit_support.CheckTestExpectations(
-            self.mock_input, self.mock_output
+            self.mock_input, self.mock_output, self._PUBLIC_FILES
         )
         self.assertEqual(len(results), 3)
         for res in results:
@@ -503,7 +507,7 @@ class CheckTestExpectationsTest(unittest.TestCase):
             MockFile('ios/testing/test_expectations.txt', lines)
         ]
         results = presubmit_support.CheckTestExpectations(
-            self.mock_input, self.mock_output
+            self.mock_input, self.mock_output, self._PUBLIC_FILES
         )
         self.assertEqual(len(results), 1)
         self.assertEqual('error', results[0].type)
@@ -522,7 +526,7 @@ class CheckTestExpectationsTest(unittest.TestCase):
             MockFile('ios/testing/test_expectations.txt', lines)
         ]
         results = presubmit_support.CheckTestExpectations(
-            self.mock_input, self.mock_output
+            self.mock_input, self.mock_output, self._PUBLIC_FILES
         )
         self.assertEqual(len(results), 0)
 
@@ -537,7 +541,7 @@ class CheckTestExpectationsTest(unittest.TestCase):
             MockFile('ios/testing/test_expectations.txt', lines)
         ]
         results = presubmit_support.CheckTestExpectations(
-            self.mock_input, self.mock_output
+            self.mock_input, self.mock_output, self._PUBLIC_FILES
         )
         self.assertEqual(len(results), 3)
         for res in results:
@@ -555,25 +559,35 @@ class CheckTestExpectationsTest(unittest.TestCase):
         )
 
     def testCustomFileNamesParameter(self):
-        """Tests that custom `file_names` restricts checking to those names."""
+        """Tests repo-relative path and legacy basename matching."""
         lines = [
             'MyTestCase/testFoo [ Failure ]',
         ]
         self.mock_input.files = [
-            MockFile('some/dir/custom_expectations.txt', lines)
+            MockFile('some/dir/test_expectations.txt', lines)
         ]
-        default_results = presubmit_support.CheckTestExpectations(
-            self.mock_input, self.mock_output
+        # Repo-relative path ignores a same-named file in another directory.
+        other_dir_results = presubmit_support.CheckTestExpectations(
+            self.mock_input, self.mock_output, self._PUBLIC_FILES
         )
-        self.assertEqual(len(default_results), 0)
+        self.assertEqual(len(other_dir_results), 0)
 
-        custom_results = presubmit_support.CheckTestExpectations(
+        # Full repo-relative path matches the exact file.
+        path_results = presubmit_support.CheckTestExpectations(
             self.mock_input,
             self.mock_output,
-            file_names=('custom_expectations.txt',),
+            file_names=('some/dir/test_expectations.txt',),
         )
-        self.assertEqual(len(custom_results), 1)
-        self.assertIn('Missing or invalid bug field', custom_results[0].message)
+        self.assertEqual(len(path_results), 1)
+        self.assertIn('Missing or invalid bug field', path_results[0].message)
+
+        # Basename fallback keeps legacy callers working.
+        basename_results = presubmit_support.CheckTestExpectations(
+            self.mock_input,
+            self.mock_output,
+            file_names=('test_expectations.txt',),
+        )
+        self.assertEqual(len(basename_results), 1)
 
     def testUnrelatedFileIsIgnored(self):
         """Tests that files with other names are not checked."""
@@ -582,9 +596,368 @@ class CheckTestExpectationsTest(unittest.TestCase):
         ]
         self.mock_input.files = [MockFile('ios/testing/other.txt', lines)]
         results = presubmit_support.CheckTestExpectations(
-            self.mock_input, self.mock_output
+            self.mock_input, self.mock_output, self._PUBLIC_FILES
         )
         self.assertEqual(len(results), 0)
+
+
+class CheckTestExpectationsShadowingTest(unittest.TestCase):
+    """Tests `CheckTestExpectationsShadowing`."""
+
+    _PUBLIC_FILES = ('ios/testing/test_expectations.txt',)
+
+    def setUp(self):
+        self.mock_input = MockInputApi()
+        self.mock_output = MockOutputApi()
+
+    def _Check(
+        self,
+        lines,
+        path='ios/testing/test_expectations.txt',
+        file_paths=None,
+    ):
+        self.mock_input.files = [MockFile(path, lines)]
+        return presubmit_support.CheckTestExpectationsShadowing(
+            self.mock_input,
+            self.mock_output,
+            file_paths if file_paths is not None else self._PUBLIC_FILES,
+        )
+
+    def testDuplicate(self):
+        results = self._Check(
+            [
+                'crbug.com/1 [ iPad ] MyTestCase/testFoo [ Failure ]',
+                'crbug.com/2 [ ipad ] MyTestCase.testFoo [ Failure ]',
+            ]
+        )
+        self.assertEqual(len(results), 1)
+        self.assertEqual('error', results[0].type)
+        self.assertIn('duplicated', results[0].message)
+
+    def testShadowedByBroaderLine(self):
+        results = self._Check(
+            [
+                'crbug.com/1 [ iOS18.1 iPhone16,1 Debug ] MyTestCase '
+                '[ Failure ]',
+                'crbug.com/2 [ iOS18 iPhone ] MyTestCase [ Failure ]',
+            ]
+        )
+        self.assertEqual(len(results), 1)
+        self.assertEqual('error', results[0].type)
+        self.assertIn('shadowed', results[0].message)
+
+    def testOverriddenDifferentExpectations(self):
+        results = self._Check(
+            [
+                'crbug.com/1 [ iPad ] MyTestCase/testA [ Failure ]',
+                'crbug.com/2 [ ipad ] MyTestCase.testA [ Pass Failure ]',
+                'crbug.com/3 [ iOS18.1 iPhone16,1 Debug ] MyTestCase/testB '
+                '[ Skip ]',
+                'crbug.com/4 [ iOS18 iPhone ] MyTestCase/testB '
+                '[ Pass Failure ]',
+            ]
+        )
+        self.assertEqual(len(results), 2)
+        for res in results:
+            self.assertEqual('error', res.type)
+            self.assertIn('overridden', res.message)
+
+    def testUntaggedLaterLineShadowsEverything(self):
+        results = self._Check(
+            [
+                'crbug.com/1 [ Simulator ] MyTestCase/testFoo [ Failure ]',
+                'crbug.com/2 MyTestCase/testFoo [ Pass Failure ]',
+            ]
+        )
+        self.assertEqual(len(results), 1)
+        self.assertEqual('error', results[0].type)
+
+    def testIosTagCoversBuildTagAndUntagged(self):
+        results = self._Check(
+            [
+                'crbug.com/1 [ build-24A5355p ] MyTestCase/testA [ Failure ]',
+                'crbug.com/2 [ iOS ] MyTestCase/testA [ Pass Failure ]',
+                'crbug.com/3 [ Simulator ] MyTestCase/testB [ Failure ]',
+                'crbug.com/4 [ iOS Simulator ] MyTestCase/testB '
+                '[ Pass Failure ]',
+            ]
+        )
+        self.assertEqual(len(results), 2)
+        self.assertIn('testA', results[0].message)
+        self.assertIn('testB', results[1].message)
+
+    def testIphoneAndIpadTogetherCoverUntagged(self):
+        results = self._Check(
+            [
+                'crbug.com/1 [ Simulator ] MyTestCase/testA [ Failure ]',
+                'crbug.com/2 [ iPhone iPad Simulator ] MyTestCase/testA '
+                '[ Pass Failure ]',
+                'crbug.com/3 [ Simulator ] MyTestCase/testB [ Failure ]',
+                'crbug.com/4 [ iPhone Simulator ] MyTestCase/testB '
+                '[ Pass Failure ]',
+            ]
+        )
+        self.assertEqual(len(results), 1)
+        self.assertIn('testA', results[0].message)
+
+    def testNarrowerLaterLineIsAnException(self):
+        """A narrower later line carves out an exception; this is valid."""
+        results = self._Check(
+            [
+                'crbug.com/1 MyTestCase/testFoo [ Pass Failure ]',
+                'crbug.com/2 [ iPad Simulator ] MyTestCase/testFoo [ Failure ]',
+                'crbug.com/3 [ iOS18 ] MyTestCase/testFoo [ Failure ]',
+            ]
+        )
+        self.assertEqual(len(results), 0)
+
+    def testDifferentTestsAndPrefixLookalikes(self):
+        results = self._Check(
+            [
+                'crbug.com/1 [ iOS1 ] MyTestCase/testFoo [ Failure ]',
+                'crbug.com/2 [ iOS18 ] MyTestCase/testFoo [ Failure ]',
+                'crbug.com/3 MyTestCase/testBar [ Failure ]',
+                'crbug.com/4 MyTestCase [ Failure ]',
+            ]
+        )
+        self.assertEqual(len(results), 0)
+
+    def testCustomFilePathsParameter(self):
+        results = self._Check(
+            [
+                'crbug.com/1 MyTestCase/testFoo [ Failure ]',
+                'crbug.com/2 MyTestCase/testFoo [ Pass Failure ]',
+            ],
+            path='chrome/test/earl_grey2/test_expectations_internal.txt',
+            file_paths=(
+                'chrome/test/earl_grey2/test_expectations_internal.txt',
+            ),
+        )
+        self.assertEqual(len(results), 1)
+
+    def testFileOrderIsPreserved(self):
+        """Results follow the order in `file_paths`, not `AffectedFiles`."""
+        lines = [
+            'crbug.com/1 MyTestCase/testFoo [ Failure ]',
+            'crbug.com/2 MyTestCase/testFoo [ Failure ]',
+        ]
+        self.mock_input.files = [
+            MockFile('ios/testing/second.txt', lines),
+            MockFile('ios/testing/first.txt', lines),
+        ]
+        results = presubmit_support.CheckTestExpectationsShadowing(
+            self.mock_input,
+            self.mock_output,
+            ('ios/testing/first.txt', 'ios/testing/second.txt'),
+        )
+        self.assertEqual(len(results), 2)
+        self.assertIn('ios/testing/first.txt:1', results[0].message)
+        self.assertIn('ios/testing/second.txt:1', results[1].message)
+
+    def testUnchangedLinesAreNotReported(self):
+        lines = [
+            'crbug.com/1 MyTestCase/testFoo [ Failure ]',
+            'crbug.com/2 MyTestCase/testFoo [ Failure ]',
+            'crbug.com/3 MyTestCase/testBar [ Failure ]',
+        ]
+        f = MockFile('ios/testing/test_expectations.txt', lines)
+        f._changed_contents = [(3, lines[2])]
+        self.mock_input.files = [f]
+        results = presubmit_support.CheckTestExpectationsShadowing(
+            self.mock_input, self.mock_output, self._PUBLIC_FILES
+        )
+        self.assertEqual(len(results), 0)
+
+
+class CheckTestExpectationsTestsExistTest(unittest.TestCase):
+    """Tests `CheckTestExpectationsTestsExist`."""
+
+    _PUBLIC_FILES = ('ios/testing/test_expectations.txt',)
+    _INTERNAL_FILES = ('chrome/test/earl_grey2/test_expectations_internal.txt',)
+    _SOURCES = {
+        'PublicTestCase': [
+            (
+                'a_egtest.mm',
+                '- (void)testFoo {}\n- (void)DISABLED_testBar {}',
+                False,
+            )
+        ],
+        'InternalTestCase': [('b_egtest.mm', '- (void)testBaz {}', True)],
+    }
+
+    def setUp(self):
+        self.mock_input = MockInputApi()
+        self.mock_output = MockOutputApi()
+        self.requested_classes = None
+
+    def _FindSources(self, input_api, class_names):
+        self.requested_classes = class_names
+        return {c: s for c, s in self._SOURCES.items() if c in class_names}
+
+    def _Check(
+        self,
+        lines,
+        path='ios/testing/test_expectations.txt',
+        allow_internal_tests=False,
+    ):
+        self.mock_input.files = [MockFile(path, lines)]
+        return presubmit_support.CheckTestExpectationsTestsExist(
+            self.mock_input,
+            self.mock_output,
+            (path,),
+            allow_internal_tests=allow_internal_tests,
+            find_test_sources=self._FindSources,
+        )
+
+    def testExistingTests(self):
+        results = self._Check(
+            [
+                'crbug.com/1 PublicTestCase/testFoo [ Failure ]',
+                'crbug.com/2 PublicTestCase.testBar [ Failure ]',
+                'crbug.com/3 PublicTestCase [ Failure ]',
+            ]
+        )
+        self.assertEqual(len(results), 0)
+        self.assertEqual({'PublicTestCase'}, self.requested_classes)
+
+    def testMissingClass(self):
+        results = self._Check(['crbug.com/1 PubliTestCase/testFoo [ Failure ]'])
+        self.assertEqual(len(results), 1)
+        self.assertIn(
+            "Could not find test class 'PubliTestCase'", results[0].message
+        )
+
+    def testMissingMethod(self):
+        results = self._Check(['crbug.com/1 PublicTestCase/testFo [ Failure ]'])
+        self.assertEqual(len(results), 1)
+        self.assertIn("Could not find test method 'testFo'", results[0].message)
+
+    def testInternalTestInPublicFile(self):
+        results = self._Check(['crbug.com/1 InternalTestCase/testBaz [ Skip ]'])
+        self.assertEqual(len(results), 1)
+        self.assertIn('is an internal test', results[0].message)
+
+    def testInternalTestInInternalFile(self):
+        results = self._Check(
+            ['crbug.com/1 InternalTestCase/testBaz [ Skip ]'],
+            path=self._INTERNAL_FILES[0],
+            allow_internal_tests=True,
+        )
+        self.assertEqual(len(results), 0)
+
+    def _SetupGitRepoDirs(self, temp_dir, internal_dir_name='ios_internal'):
+        src_root = os.path.join(temp_dir, 'src')
+        os.makedirs(os.path.join(src_root, 'ios'))
+        internal_root = os.path.join(src_root, internal_dir_name)
+        os.makedirs(internal_root)
+        return src_root, internal_root
+
+    def _MockSubprocess(self, side_effect):
+        self.mock_input.subprocess = mock.MagicMock()
+        self.mock_input.subprocess.CalledProcessError = (
+            subprocess.CalledProcessError
+        )
+        self.mock_input.subprocess.DEVNULL = subprocess.DEVNULL
+        self.mock_input.subprocess.check_output.side_effect = side_effect
+
+    def testGitGrepNonOneErrorSkipsCheck(self):
+        """Real git errors (e.g. exit 128) skip the check without warnings."""
+        with tempfile.TemporaryDirectory() as tmp:
+            src_root, _ = self._SetupGitRepoDirs(tmp)
+            self.mock_input.change.RepositoryRoot = lambda: src_root
+            self._MockSubprocess(
+                subprocess.CalledProcessError(128, ['git', 'grep'])
+            )
+            self.mock_input.files = [
+                MockFile(
+                    'ios/testing/test_expectations.txt',
+                    ['crbug.com/1 MissingTestCase/testFoo [ Failure ]'],
+                )
+            ]
+            results = presubmit_support.CheckTestExpectationsTestsExist(
+                self.mock_input, self.mock_output, self._PUBLIC_FILES
+            )
+            self.assertEqual(len(results), 0)
+
+    def testGitGrepOSErrorSkipsCheck(self):
+        """OSError running git skips the check without warnings."""
+        with tempfile.TemporaryDirectory() as tmp:
+            src_root, _ = self._SetupGitRepoDirs(tmp)
+            self.mock_input.change.RepositoryRoot = lambda: src_root
+            self._MockSubprocess(OSError('git not found'))
+            self.mock_input.files = [
+                MockFile(
+                    'ios/testing/test_expectations.txt',
+                    ['crbug.com/1 MissingTestCase/testFoo [ Failure ]'],
+                )
+            ]
+            results = presubmit_support.CheckTestExpectationsTestsExist(
+                self.mock_input, self.mock_output, self._PUBLIC_FILES
+            )
+            self.assertEqual(len(results), 0)
+
+    def testGitGrepExitCodeOneStillWarns(self):
+        """Exit status 1 from git grep means no matches, so it still warns."""
+        with tempfile.TemporaryDirectory() as tmp:
+            src_root, _ = self._SetupGitRepoDirs(tmp)
+            self.mock_input.change.RepositoryRoot = lambda: src_root
+            self._MockSubprocess(
+                subprocess.CalledProcessError(1, ['git', 'grep'])
+            )
+            self.mock_input.files = [
+                MockFile(
+                    'ios/testing/test_expectations.txt',
+                    ['crbug.com/1 MissingTestCase/testFoo [ Failure ]'],
+                )
+            ]
+            results = presubmit_support.CheckTestExpectationsTestsExist(
+                self.mock_input, self.mock_output, self._PUBLIC_FILES
+            )
+            self.assertEqual(len(results), 1)
+            self.assertIn(
+                "Could not find test class 'MissingTestCase'",
+                results[0].message,
+            )
+
+    def testInternalCheckoutNotNamedIosInternal(self):
+        """Detects an internal checkout regardless of its directory name."""
+        with tempfile.TemporaryDirectory() as tmp:
+            src_root, internal_root = self._SetupGitRepoDirs(
+                tmp, internal_dir_name='custom_internal_dir'
+            )
+            self.mock_input.change.RepositoryRoot = lambda: internal_root
+            calls = []
+
+            def CheckOutput(cmd, cwd=None, stderr=None):
+                calls.append((cmd, cwd))
+                if cwd == internal_root:
+                    return b'internal_egtest.mm\n'
+                raise subprocess.CalledProcessError(1, cmd)
+
+            self._MockSubprocess(CheckOutput)
+            self.mock_input.ReadFile = lambda p, mode='r': (
+                '@implementation InternalTestCase\n- (void)testBaz {}\n@end\n'
+            )
+            self.mock_input.files = [
+                MockFile(
+                    self._INTERNAL_FILES[0],
+                    ['crbug.com/1 InternalTestCase/testBaz [ Failure ]'],
+                )
+            ]
+            results = presubmit_support.CheckTestExpectationsTestsExist(
+                self.mock_input,
+                self.mock_output,
+                self._INTERNAL_FILES,
+                allow_internal_tests=True,
+            )
+            self.assertEqual(len(results), 0)
+            self.assertEqual(
+                [cwd for _, cwd in calls], [src_root, internal_root]
+            )
+            # Verify the git grep ERE pattern does not use `\b`.
+            for cmd, _ in calls:
+                pattern = cmd[cmd.index('-e') + 1]
+                self.assertNotIn(r'\b', pattern)
 
 
 if __name__ == '__main__':

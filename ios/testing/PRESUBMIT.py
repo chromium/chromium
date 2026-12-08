@@ -9,6 +9,8 @@ for more details about the presubmit API built into depot_tools.
 
 PRESUBMIT_VERSION = '2.0.0'
 
+_TEST_EXPECTATIONS_FILES = ('ios/testing/test_expectations.txt',)
+
 
 def CheckChange(input_api, output_api):
     import sys
@@ -23,7 +25,16 @@ def CheckChange(input_api, output_api):
             input_api, output_api, 'http_server_bundle_data', globroot='.'
         )
         results += presubmit_support.CheckTestExpectations(
-            input_api, output_api
+            input_api, output_api, _TEST_EXPECTATIONS_FILES
+        )
+        results += presubmit_support.CheckTestExpectationsShadowing(
+            input_api, output_api, _TEST_EXPECTATIONS_FILES
+        )
+        results += presubmit_support.CheckTestExpectationsTestsExist(
+            input_api,
+            output_api,
+            _TEST_EXPECTATIONS_FILES,
+            allow_internal_tests=False,
         )
     finally:
         sys.path = old_sys_path
