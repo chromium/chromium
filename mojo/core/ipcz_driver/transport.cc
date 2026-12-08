@@ -245,8 +245,9 @@ std::optional<PlatformHandle> DecodeHandle(HandleData data,
 //
 // I/O which was already pending on the pipe end when it was handed over is not
 // covered: it can still complete later, even after the Channel is destroyed.
-// ChannelWin ignores such completions; see ChannelWinIOHandler in
-// channel_win.cc.
+// ChannelWin ignores unknown OVERLAPPED pointers while alive, and clearing its
+// IOHandlerRegistration causes MessagePumpForIO to ignore completions that
+// arrive after shutdown.
 bool IsExclusivelyOwnedPipe(HANDLE handle) {
   return base::win::GetObjectHandleCount(handle) == 1u &&
          ::GetNamedPipeInfo(handle, nullptr, nullptr, nullptr, nullptr);
