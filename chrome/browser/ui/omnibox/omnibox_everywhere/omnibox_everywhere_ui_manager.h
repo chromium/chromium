@@ -25,8 +25,8 @@
 #include "chrome/browser/ui/omnibox/omnibox_everywhere/omnibox_everywhere_context_menu_controller.h"
 #include "chrome/browser/ui/omnibox/omnibox_everywhere/omnibox_everywhere_window_drag_controller.h"
 #include "chrome/browser/ui/omnibox/omnibox_everywhere_service.h"
-#include "chrome/browser/ui/views/permissions/permission_prompt_observer.h"
 #include "chrome/browser/ui/webui/top_chrome/webui_contents_wrapper.h"
+#include "components/permissions/permission_prompt_observer.h"
 #include "components/prefs/pref_change_registrar.h"
 #include "content/public/browser/web_contents.h"
 #include "third_party/blink/public/mojom/page/draggable_region.mojom-forward.h"
@@ -70,7 +70,7 @@ class OmniboxEverywhereUIManager
       public BrowserCollectionObserver,
       public OmniboxEverywhereContextMenuController::Delegate,
       public OmniboxEverywhereWindowDragController::Delegate,
-      public PermissionPromptObserver::Observer {
+      public permissions::PermissionPromptObserver::Observer {
  public:
   // Modal surfaces owned by the widget that keep it from being dismissed on
   // deactivation.
@@ -478,8 +478,8 @@ class OmniboxEverywhereUIManager
       widget_observation_{this};
   base::ScopedObservation<ProfileBrowserCollection, BrowserCollectionObserver>
       browser_collection_observation_{this};
-  base::ScopedObservation<PermissionPromptObserver,
-                          PermissionPromptObserver::Observer>
+  base::ScopedObservation<permissions::PermissionPromptObserver,
+                          permissions::PermissionPromptObserver::Observer>
       permission_prompt_observation_{this};
 
 #if BUILDFLAG(IS_WIN)

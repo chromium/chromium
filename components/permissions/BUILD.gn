@@ -273,9 +273,22 @@ source_set("permissions") {
   }
 
   public_deps = [
+    ":permission_prompt_observer",
     ":permissions_common",
     "//components/permissions/prediction_service",
     "//ui/base/unowned_user_data",
+  ]
+}
+
+source_set("permission_prompt_observer") {
+  sources = [
+    "permission_prompt_observer.cc",
+    "permission_prompt_observer.h",
+  ]
+  public_deps = [
+    "//base",
+    "//content/public/browser",
+    "//ui/gfx/geometry",
   ]
 }
 

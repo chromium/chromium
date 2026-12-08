@@ -11,9 +11,9 @@
 #include "chrome/browser/ui/views/location_bar/location_bar_view.h"
 #include "chrome/browser/ui/views/permissions/permission_prompt_bubble_base_view.h"
 #include "chrome/browser/ui/views/permissions/permission_prompt_bubble_view_factory.h"
-#include "chrome/browser/ui/views/permissions/permission_prompt_observer.h"
 #include "chrome/browser/ui/views/permissions/permission_prompt_style.h"
 #include "components/permissions/features.h"
+#include "components/permissions/permission_prompt_observer.h"
 #include "content/public/browser/web_contents.h"
 
 PermissionPromptBubble::PermissionPromptBubble(
@@ -68,7 +68,8 @@ void PermissionPromptBubble::ShowBubble() {
       web_contents()->CreateDisallowCustomCursorScope(
           /*max_dimension_dips=*/0);
 
-  auto* observer = PermissionPromptObserver::FromWebContents(web_contents());
+  auto* observer =
+      permissions::PermissionPromptObserver::FromWebContents(web_contents());
   if (observer) {
     // Notify it is showing, but there is no minimum height/width.
     observer->NotifyPermissionPromptChanged(
@@ -78,7 +79,8 @@ void PermissionPromptBubble::ShowBubble() {
 
 void PermissionPromptBubble::CleanUpPromptBubble() {
   if (GetPromptBubble()) {
-    auto* observer = PermissionPromptObserver::FromWebContents(web_contents());
+    auto* observer =
+        permissions::PermissionPromptObserver::FromWebContents(web_contents());
     if (observer) {
       observer->NotifyPermissionPromptChanged(
           /*is_showing=*/false, gfx::Size());
@@ -97,7 +99,8 @@ void PermissionPromptBubble::CleanUpPromptBubble() {
 }
 
 void PermissionPromptBubble::OnWidgetDestroying(views::Widget* widget) {
-  auto* observer = PermissionPromptObserver::FromWebContents(web_contents());
+  auto* observer =
+      permissions::PermissionPromptObserver::FromWebContents(web_contents());
   if (observer) {
     observer->NotifyPermissionPromptChanged(
         /*is_showing=*/false, gfx::Size());

@@ -2,7 +2,9 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#include "chrome/browser/ui/views/permissions/permission_prompt_observer.h"
+#include "components/permissions/permission_prompt_observer.h"
+
+namespace permissions {
 
 PermissionPromptObserver::PermissionPromptObserver(
     content::WebContents* contents)
@@ -27,3 +29,5 @@ void PermissionPromptObserver::NotifyPermissionPromptChanged(
 }
 
 WEB_CONTENTS_USER_DATA_KEY_IMPL(PermissionPromptObserver);
+
+}  // namespace permissions

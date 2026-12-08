@@ -2,14 +2,22 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#ifndef CHROME_BROWSER_UI_VIEWS_PERMISSIONS_PERMISSION_PROMPT_OBSERVER_H_
-#define CHROME_BROWSER_UI_VIEWS_PERMISSIONS_PERMISSION_PROMPT_OBSERVER_H_
+#ifndef COMPONENTS_PERMISSIONS_PERMISSION_PROMPT_OBSERVER_H_
+#define COMPONENTS_PERMISSIONS_PERMISSION_PROMPT_OBSERVER_H_
 
 #include "base/observer_list.h"
 #include "base/observer_list_types.h"
 #include "content/public/browser/web_contents_user_data.h"
 #include "ui/gfx/geometry/size.h"
 
+namespace permissions {
+
+// Notifies observers when a visible blocking permission prompt UI (such as a
+// desktop prompt bubble, chip bubble, or Android modal/reprompt flow) is shown,
+// hidden, or resized. Prefer this over `PermissionRequestManager::Observer`
+// when tracking visible prompt UI bounds or Android OS reprompts outside
+// `PermissionRequestManager` (rather than the full request lifecycle, which
+// also includes non-blocking quiet chips/icons and hidden-tab queued requests).
 class PermissionPromptObserver
     : public content::WebContentsUserData<PermissionPromptObserver> {
  public:
@@ -41,4 +49,6 @@ class PermissionPromptObserver
   WEB_CONTENTS_USER_DATA_KEY_DECL();
 };
 
-#endif  // CHROME_BROWSER_UI_VIEWS_PERMISSIONS_PERMISSION_PROMPT_OBSERVER_H_
+}  // namespace permissions
+
+#endif  // COMPONENTS_PERMISSIONS_PERMISSION_PROMPT_OBSERVER_H_

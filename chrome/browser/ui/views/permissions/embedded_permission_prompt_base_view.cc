@@ -9,9 +9,9 @@
 #include "chrome/browser/ui/views/chrome_layout_provider.h"
 #include "chrome/browser/ui/views/chrome_widget_sublevel.h"
 #include "chrome/browser/ui/views/frame/contents_web_view.h"
-#include "chrome/browser/ui/views/permissions/permission_prompt_observer.h"
 #include "chrome/browser/ui/views/sub_apps_permission_explanation.h"
 #include "components/permissions/features.h"
+#include "components/permissions/permission_prompt_observer.h"
 #include "components/permissions/permission_uma_util.h"
 #include "components/permissions/permission_util.h"
 #include "content/public/browser/render_widget_host.h"
@@ -238,8 +238,8 @@ void EmbeddedPermissionPromptBaseView::OnWidgetBoundsChanged(
   }
 
   web_contents_ = current_web_contents->GetWeakPtr();
-  auto* observer =
-      PermissionPromptObserver::FromWebContents(current_web_contents);
+  auto* observer = permissions::PermissionPromptObserver::FromWebContents(
+      current_web_contents);
   if (observer) {
     observer->NotifyPermissionPromptChanged(
         /*is_showing=*/true, new_bounds.size());
@@ -259,8 +259,8 @@ void EmbeddedPermissionPromptBaseView::OnWidgetVisibilityChanged(
   // destroyed. Additionally, we check it defensively in case visibility changes
   // before the first layout bounds change occurs.
   if (!visible && web_contents_) {
-    auto* observer =
-        PermissionPromptObserver::FromWebContents(web_contents_.get());
+    auto* observer = permissions::PermissionPromptObserver::FromWebContents(
+        web_contents_.get());
     if (observer) {
       observer->NotifyPermissionPromptChanged(
           /*is_showing=*/false, gfx::Size());
@@ -277,8 +277,8 @@ void EmbeddedPermissionPromptBaseView::ClosingPermission() {
   // `web_contents_` is a WeakPtr and could be null if the tab/WebContents was
   // destroyed.
   if (web_contents_) {
-    auto* observer =
-        PermissionPromptObserver::FromWebContents(web_contents_.get());
+    auto* observer = permissions::PermissionPromptObserver::FromWebContents(
+        web_contents_.get());
     if (observer) {
       observer->NotifyPermissionPromptChanged(
           /*is_showing=*/false, gfx::Size());

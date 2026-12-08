@@ -12,9 +12,9 @@
 #include "chrome/browser/ui/views/location_bar/location_bar_view.h"
 #include "chrome/browser/ui/views/permissions/chip/chip_controller.h"
 #include "chrome/browser/ui/views/permissions/chip/permission_prompt_chip_model.h"
-#include "chrome/browser/ui/views/permissions/permission_prompt_observer.h"
 #include "components/permissions/features.h"
 #include "components/permissions/permission_prompt.h"
+#include "components/permissions/permission_prompt_observer.h"
 #include "components/permissions/permission_util.h"
 #include "components/permissions/request_type.h"
 #include "components/strings/grit/components_strings.h"
@@ -130,8 +130,8 @@ void PermissionPromptChip::SetPromptBubbleShowing(bool is_showing) {
     return;
   }
   is_prompt_bubble_showing_ = is_showing;
-  if (auto* observer =
-          PermissionPromptObserver::FromWebContents(web_contents())) {
+  if (auto* observer = permissions::PermissionPromptObserver::FromWebContents(
+          web_contents())) {
     // Like `PermissionPromptBubble`, there is no minimum size to report.
     observer->NotifyPermissionPromptChanged(is_showing, gfx::Size());
   }

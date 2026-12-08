@@ -554,9 +554,9 @@ void OmniboxEverywhereUIManager::EnsureContentsWrapperInitialized(
 #endif
     // Create PermissionRequestManager explicitly for this WebContents.
     permissions::PermissionRequestManager::CreateForWebContents(web_contents());
-    PermissionPromptObserver::CreateForWebContents(web_contents());
-    if (auto* observer =
-            PermissionPromptObserver::FromWebContents(web_contents())) {
+    permissions::PermissionPromptObserver::CreateForWebContents(web_contents());
+    if (auto* observer = permissions::PermissionPromptObserver::FromWebContents(
+            web_contents())) {
       permission_prompt_observation_.Reset();
       permission_prompt_observation_.Observe(observer);
     }

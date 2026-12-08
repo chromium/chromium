@@ -44,9 +44,9 @@
 #include "chrome/browser/ui/views/permissions/chip/webui_permission_chip.h"
 #include "chrome/browser/ui/views/permissions/chip/webui_permission_dashboard.h"
 #include "chrome/browser/ui/views/permissions/permission_prompt_bubble_base_view.h"
-#include "chrome/browser/ui/views/permissions/permission_prompt_observer.h"
 #include "chrome/test/permissions/permission_request_manager_test_api.h"
 #include "components/content_settings/browser/page_specific_content_settings.h"
+#include "components/permissions/permission_prompt_observer.h"
 #include "components/permissions/permission_request_manager.h"
 #include "components/permissions/permission_uma_constants.h"
 #include "components/permissions/request_type.h"
@@ -1303,7 +1303,7 @@ IN_PROC_BROWSER_TEST_F(ContextualTasksPermissionChipBrowserTest,
 IN_PROC_BROWSER_TEST_F(ContextualTasksPermissionChipBrowserTest,
                        PermissionRequestWithoutUserGestureShowsRequestChip) {
   class TestPermissionPromptObserver
-      : public PermissionPromptObserver::Observer {
+      : public permissions::PermissionPromptObserver::Observer {
    public:
     void OnPermissionPromptChanged(bool is_showing,
                                    const gfx::Size& prompt_size) override {
@@ -1340,9 +1340,9 @@ IN_PROC_BROWSER_TEST_F(ContextualTasksPermissionChipBrowserTest,
   ASSERT_TRUE(toolbar_contents);
   EXPECT_TRUE(content::WaitForLoadStop(toolbar_contents));
 
-  PermissionPromptObserver::CreateForWebContents(panel_contents);
-  PermissionPromptObserver* prompt_observer =
-      PermissionPromptObserver::FromWebContents(panel_contents);
+  permissions::PermissionPromptObserver::CreateForWebContents(panel_contents);
+  permissions::PermissionPromptObserver* prompt_observer =
+      permissions::PermissionPromptObserver::FromWebContents(panel_contents);
   ASSERT_TRUE(prompt_observer);
   TestPermissionPromptObserver test_observer;
   prompt_observer->AddObserver(&test_observer);

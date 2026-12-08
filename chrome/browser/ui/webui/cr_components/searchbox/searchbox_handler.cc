@@ -46,7 +46,6 @@
 #include "chrome/browser/ui/omnibox/omnibox_edit_model.h"
 #include "chrome/browser/ui/omnibox/omnibox_next_features.h"
 #include "chrome/browser/ui/ui_features.h"
-#include "chrome/browser/ui/views/permissions/permission_prompt_observer.h"
 #include "chrome/browser/ui/webui/new_tab_page/composebox/variations/composebox_fieldtrial.h"
 #include "chrome/browser/ui/webui/webui_embedding_context.h"
 #include "chrome/common/pref_names.h"
@@ -81,6 +80,7 @@
 #include "components/omnibox/common/input_state.h"
 #include "components/omnibox/common/omnibox_feature_configs.h"
 #include "components/omnibox/common/omnibox_features.h"
+#include "components/permissions/permission_prompt_observer.h"
 #include "components/search/ntp_features.h"
 #include "components/search_engines/template_url.h"
 #include "components/search_engines/template_url_service.h"
@@ -1351,8 +1351,9 @@ SearchboxHandler::SearchboxHandler(
   }
 
   if (web_contents_) {
-    PermissionPromptObserver::CreateForWebContents(web_contents_);
-    PermissionPromptObserver::FromWebContents(web_contents_)->AddObserver(this);
+    permissions::PermissionPromptObserver::CreateForWebContents(web_contents_);
+    permissions::PermissionPromptObserver::FromWebContents(web_contents_)
+        ->AddObserver(this);
     speech::SpeechAudioLevelObserver::CreateForWebContents(web_contents_);
     speech::SpeechAudioLevelObserver::FromWebContents(web_contents_)
         ->AddObserver(this);
@@ -1377,8 +1378,8 @@ SearchboxHandler::SearchboxHandler(
 SearchboxHandler::~SearchboxHandler() {
   controller_ = nullptr;
   if (web_contents_) {
-    if (auto* observer =
-            PermissionPromptObserver::FromWebContents(web_contents_)) {
+    if (auto* observer = permissions::PermissionPromptObserver::FromWebContents(
+            web_contents_)) {
       observer->RemoveObserver(this);
     }
     if (auto* speech_observer =

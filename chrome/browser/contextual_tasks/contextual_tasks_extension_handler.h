@@ -19,8 +19,8 @@
 #include "chrome/browser/contextual_tasks/contextual_tasks_types.h"
 #include "chrome/browser/contextual_tasks/contextual_tasks_ui_service.h"
 #include "chrome/browser/speech/speech_audio_level_observer.h"
-#include "chrome/browser/ui/views/permissions/permission_prompt_observer.h"
 #include "components/omnibox/browser/searchbox.mojom.h"
+#include "components/permissions/permission_prompt_observer.h"
 #include "content/public/browser/document_user_data.h"
 #include "mojo/public/cpp/bindings/pending_receiver.h"
 #include "mojo/public/cpp/bindings/pending_remote.h"
@@ -67,14 +67,14 @@ class ContextualTasksExtensionHandler
       public composebox::mojom::PageHandlerFactory,
       public composebox::mojom::PageHandler,
       public searchbox::mojom::PageHandler,
-      public PermissionPromptObserver::Observer,
+      public permissions::PermissionPromptObserver::Observer,
       public speech::SpeechAudioLevelObserver::Observer {
  public:
   ~ContextualTasksExtensionHandler() override;
 
   void OnLensOverlayStateChanged(bool is_showing);
 
-  // PermissionPromptObserver::Observer:
+  // permissions::PermissionPromptObserver::Observer:
   void OnPermissionPromptChanged(bool is_showing,
                                  const gfx::Size& prompt_size) override;
 
@@ -316,8 +316,8 @@ class ContextualTasksExtensionHandler
       subscribed_session_handle_;
   base::CallbackListSubscription tab_context_subscription_;
 
-  base::ScopedObservation<PermissionPromptObserver,
-                          PermissionPromptObserver::Observer>
+  base::ScopedObservation<permissions::PermissionPromptObserver,
+                          permissions::PermissionPromptObserver::Observer>
       permission_prompt_observation_{this};
   base::ScopedObservation<speech::SpeechAudioLevelObserver,
                           speech::SpeechAudioLevelObserver::Observer>

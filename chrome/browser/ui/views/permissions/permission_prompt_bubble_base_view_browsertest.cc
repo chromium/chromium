@@ -33,7 +33,6 @@
 #include "chrome/browser/ui/views/permissions/permission_prompt_bubble_base_view.h"
 #include "chrome/browser/ui/views/permissions/permission_prompt_bubble_one_origin_view.h"
 #include "chrome/browser/ui/views/permissions/permission_prompt_chip.h"
-#include "chrome/browser/ui/views/permissions/permission_prompt_observer.h"
 #include "chrome/browser/ui/views/toolbar/toolbar_view.h"
 #include "chrome/test/base/ui_test_utils.h"
 #include "chrome/test/permissions/permission_request_manager_test_api.h"
@@ -44,6 +43,7 @@
 #include "components/custom_handlers/protocol_handler_registry.h"
 #include "components/custom_handlers/register_protocol_handler_permission_request.h"
 #include "components/permissions/constants.h"
+#include "components/permissions/permission_prompt_observer.h"
 #include "components/permissions/permission_request.h"
 #include "components/permissions/permission_request_manager.h"
 #include "components/permissions/permission_uma_constants.h"
@@ -672,7 +672,8 @@ IN_PROC_BROWSER_TEST_F(PermissionPromptBubbleBaseViewBrowserTest,
 }
 
 namespace {
-class TestPermissionPromptObserver : public PermissionPromptObserver::Observer {
+class TestPermissionPromptObserver
+    : public permissions::PermissionPromptObserver::Observer {
  public:
   TestPermissionPromptObserver() = default;
   ~TestPermissionPromptObserver() override = default;
@@ -698,11 +699,12 @@ IN_PROC_BROWSER_TEST_F(PermissionPromptBubbleBaseViewBrowserTest,
                        PermissionPromptBubbleNotifiesObserver) {
   content::WebContents* web_contents =
       browser()->GetTabStripModel()->GetActiveWebContents();
-  PermissionPromptObserver* observer =
-      PermissionPromptObserver::FromWebContents(web_contents);
+  permissions::PermissionPromptObserver* observer =
+      permissions::PermissionPromptObserver::FromWebContents(web_contents);
   if (!observer) {
-    PermissionPromptObserver::CreateForWebContents(web_contents);
-    observer = PermissionPromptObserver::FromWebContents(web_contents);
+    permissions::PermissionPromptObserver::CreateForWebContents(web_contents);
+    observer =
+        permissions::PermissionPromptObserver::FromWebContents(web_contents);
   }
 
   TestPermissionPromptObserver test_observer;
@@ -742,9 +744,9 @@ IN_PROC_BROWSER_TEST_F(PermissionPromptBubbleBaseViewBrowserTest,
                        PermissionPromptChipNotifiesObserverWhenDismissed) {
   content::WebContents* web_contents =
       browser()->GetTabStripModel()->GetActiveWebContents();
-  PermissionPromptObserver::CreateForWebContents(web_contents);
-  PermissionPromptObserver* observer =
-      PermissionPromptObserver::FromWebContents(web_contents);
+  permissions::PermissionPromptObserver::CreateForWebContents(web_contents);
+  permissions::PermissionPromptObserver* observer =
+      permissions::PermissionPromptObserver::FromWebContents(web_contents);
 
   TestPermissionPromptObserver test_observer;
   observer->AddObserver(&test_observer);
@@ -783,9 +785,9 @@ IN_PROC_BROWSER_TEST_F(PermissionPromptBubbleBaseViewBrowserTest,
                        PermissionPromptChipNotifiesObserverWhenAllowed) {
   content::WebContents* web_contents =
       browser()->GetTabStripModel()->GetActiveWebContents();
-  PermissionPromptObserver::CreateForWebContents(web_contents);
-  PermissionPromptObserver* observer =
-      PermissionPromptObserver::FromWebContents(web_contents);
+  permissions::PermissionPromptObserver::CreateForWebContents(web_contents);
+  permissions::PermissionPromptObserver* observer =
+      permissions::PermissionPromptObserver::FromWebContents(web_contents);
 
   TestPermissionPromptObserver test_observer;
   observer->AddObserver(&test_observer);
