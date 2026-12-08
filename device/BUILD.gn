@@ -464,6 +464,7 @@ test("device_unittests") {
       "//device/vr:vr_util",
       "//device/vr/orientation",
       "//device/vr/public/mojom:isolated_xr_service",
+      "//services/device/public/cpp:device_features",
       "//services/device/public/cpp/generic_sensor",
       "//ui/display",
       "//ui/display:test_support",

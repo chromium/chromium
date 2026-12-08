@@ -24,6 +24,7 @@ component("orientation") {
     "//base",
     "//device/vr:vr_base",
     "//mojo/public/cpp/bindings",
+    "//services/device/public/cpp:device_features",
     "//services/device/public/cpp/generic_sensor",
     "//ui/gfx",
   ]

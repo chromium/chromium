@@ -2,6 +2,8 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
+#include "device/vr/orientation/orientation_device.h"
+
 #include <cstdint>
 #include <memory>
 #include <utility>
@@ -14,13 +16,16 @@
 #include "base/memory/shared_memory_mapping.h"
 #include "base/run_loop.h"
 #include "base/test/task_environment.h"
+#include "base/test/test_future.h"
 #include "base/test/test_simple_task_runner.h"
-#include "device/vr/orientation/orientation_device.h"
+#include "base/test/with_feature_override.h"
+#include "base/time/time.h"
 #include "device/vr/orientation/orientation_session.h"
 #include "device/vr/test/fake_orientation_provider.h"
 #include "device/vr/test/fake_sensor_provider.h"
 #include "mojo/public/cpp/bindings/pending_remote.h"
 #include "mojo/public/cpp/bindings/remote.h"
+#include "services/device/public/cpp/device_features.h"
 #include "services/device/public/cpp/generic_sensor/sensor_reading.h"
 #include "services/device/public/cpp/generic_sensor/sensor_reading_shared_buffer.h"
 #include "services/device/public/cpp/generic_sensor/sensor_reading_shared_buffer_reader.h"
@@ -78,7 +83,8 @@ class FakeScreen : public display::Screen {
 
 }  // namespace
 
-class VROrientationDeviceTest : public testing::Test {
+class VROrientationDeviceTest : public testing::Test,
+                                public base::test::WithFeatureOverride {
  public:
   VROrientationDeviceTest(const VROrientationDeviceTest&) = delete;
   VROrientationDeviceTest& operator=(const VROrientationDeviceTest&) = delete;
@@ -86,7 +92,8 @@ class VROrientationDeviceTest : public testing::Test {
   void onDisplaySynced() {}
 
  protected:
-  VROrientationDeviceTest() = default;
+  VROrientationDeviceTest()
+      : base::test::WithFeatureOverride(features::kSensorsOverMojo) {}
   ~VROrientationDeviceTest() override = default;
   void SetUp() override {
     fake_sensor_provider_ = std::make_unique<FakeXRSensorProvider>(
@@ -95,10 +102,12 @@ class VROrientationDeviceTest : public testing::Test {
     fake_sensor_ = std::make_unique<FakeOrientationSensor>(
         sensor_.InitWithNewPipeAndPassReceiver());
 
-    mapped_region_ = base::ReadOnlySharedMemoryRegion::Create(
-        sizeof(SensorReadingSharedBuffer) *
-        (static_cast<uint64_t>(mojom::SensorType::kMaxValue) + 1));
-    ASSERT_TRUE(mapped_region_.IsValid());
+    if (!IsParamFeatureEnabled()) {
+      mapped_region_ = base::ReadOnlySharedMemoryRegion::Create(
+          sizeof(SensorReadingSharedBuffer) *
+          (static_cast<uint64_t>(mojom::SensorType::kMaxValue) + 1));
+      ASSERT_TRUE(mapped_region_.IsValid());
+    }
 
     fake_screen_ = std::make_unique<FakeScreen>();
 
@@ -192,13 +201,28 @@ class VROrientationDeviceTest : public testing::Test {
 
     init_params->client_receiver = sensor_client_.BindNewPipeAndPassReceiver();
 
-    init_params->shared_buffer = mojom::SensorSharedBuffer::New(
-        mapped_region_.region.Duplicate(), GetBufferOffset());
+    if (!IsParamFeatureEnabled()) {
+      init_params->shared_buffer = mojom::SensorSharedBuffer::New(
+          mapped_region_.region.Duplicate(), GetBufferOffset());
+    }
 
     return init_params;
   }
 
   void WriteToBuffer(gfx::Quaternion q) {
+    if (IsParamFeatureEnabled()) {
+      SensorReading reading;
+      reading.orientation_quat.timestamp =
+          (base::TimeTicks::Now() - base::TimeTicks()).InSecondsF();
+      reading.orientation_quat.x = q.x();
+      reading.orientation_quat.y = q.y();
+      reading.orientation_quat.z = q.z();
+      reading.orientation_quat.w = q.w();
+      sensor_client_->SensorReadingChanged(reading);
+      sensor_client_.FlushForTesting();
+      return;
+    }
+
     size_t offset = GetBufferOffset();
     CHECK(offset % sizeof(SensorReadingSharedBuffer) == 0u);
     auto buffers =
@@ -235,7 +259,9 @@ class VROrientationDeviceTest : public testing::Test {
   std::unique_ptr<FakeScreen> fake_screen_;
 };
 
-TEST_F(VROrientationDeviceTest, InitializationTest) {
+INSTANTIATE_FEATURE_OVERRIDE_TEST_SUITE(VROrientationDeviceTest);
+
+TEST_P(VROrientationDeviceTest, InitializationTest) {
   // Check that without running anything, the device will return not available,
   // without crashing.
 
@@ -246,7 +272,7 @@ TEST_F(VROrientationDeviceTest, InitializationTest) {
   EXPECT_FALSE(device_->IsAvailable());
 }
 
-TEST_F(VROrientationDeviceTest, SensorNotAvailableTest) {
+TEST_P(VROrientationDeviceTest, SensorNotAvailableTest) {
   // If the provider calls back with nullptr, there are no sensors available.
 
   InitializeDevice(nullptr);
@@ -254,7 +280,7 @@ TEST_F(VROrientationDeviceTest, SensorNotAvailableTest) {
   EXPECT_FALSE(device_->IsAvailable());
 }
 
-TEST_F(VROrientationDeviceTest, SensorIsAvailableTest) {
+TEST_P(VROrientationDeviceTest, SensorIsAvailableTest) {
   // Tests that with proper params the device initializes without mishap.
 
   InitializeDevice(FakeInitParams());
@@ -262,7 +288,7 @@ TEST_F(VROrientationDeviceTest, SensorIsAvailableTest) {
   EXPECT_TRUE(device_->IsAvailable());
 }
 
-TEST_F(VROrientationDeviceTest, GetOrientationTest) {
+TEST_P(VROrientationDeviceTest, GetOrientationTest) {
   // Tests that OnGetInlineFrameData returns a pose ptr without mishap.
 
   InitializeDevice(FakeInitParams());
@@ -272,7 +298,7 @@ TEST_F(VROrientationDeviceTest, GetOrientationTest) {
       base::BindOnce([](mojom::VRPosePtr ptr) { EXPECT_TRUE(ptr); }));
 }
 
-TEST_F(VROrientationDeviceTest, OrientationDefaultForwardTest) {
+TEST_P(VROrientationDeviceTest, OrientationDefaultForwardTest) {
   InitializeDevice(FakeInitParams());
 
   // Set forward to 0 degrees
@@ -295,7 +321,7 @@ TEST_F(VROrientationDeviceTest, OrientationDefaultForwardTest) {
                  }));
 }
 
-TEST_F(VROrientationDeviceTest, OrientationSetForwardTest) {
+TEST_P(VROrientationDeviceTest, OrientationSetForwardTest) {
   InitializeDevice(FakeInitParams());
 
   // Hold device upright and rotation 45 degrees to left in device space for
@@ -319,7 +345,7 @@ TEST_F(VROrientationDeviceTest, OrientationSetForwardTest) {
                  }));
 }
 
-TEST_F(VROrientationDeviceTest, OrientationLandscape90Test) {
+TEST_P(VROrientationDeviceTest, OrientationLandscape90Test) {
   InitializeDevice(FakeInitParams());
 
   SetRotation(display::Display::ROTATE_90);
@@ -345,7 +371,7 @@ TEST_F(VROrientationDeviceTest, OrientationLandscape90Test) {
                  }));
 }
 
-TEST_F(VROrientationDeviceTest, OrientationLandscape270Test) {
+TEST_P(VROrientationDeviceTest, OrientationLandscape270Test) {
   SetRotation(display::Display::ROTATE_270);
 
   InitializeDevice(FakeInitParams());
@@ -371,7 +397,7 @@ TEST_F(VROrientationDeviceTest, OrientationLandscape270Test) {
                  }));
 }
 
-TEST_F(VROrientationDeviceTest, GetFrameDataHelper) {
+TEST_P(VROrientationDeviceTest, GetFrameDataHelper) {
   InitializeDevice(FakeInitParams());
 
   // 1) create display impl with restricted frame data
@@ -383,6 +409,137 @@ TEST_F(VROrientationDeviceTest, GetFrameDataHelper) {
   static_cast<mojom::XRSessionController*>(display.get())
       ->SetFrameDataRestricted(false);
   TryGetFrameData(display.get(), false);
+}
+
+TEST_P(VROrientationDeviceTest, EndMagicWindowSessionClearsCachedReading) {
+  if (!IsParamFeatureEnabled()) {
+    GTEST_SKIP();
+  }
+
+  InitializeDevice(FakeInitParams());
+
+  auto options = mojom::XRRuntimeSessionOptions::New();
+  options->mode = mojom::XRSessionMode::kInline;
+  base::test::TestFuture<mojom::XRRuntimeSessionResultPtr> session_future;
+  device_->RequestSession(std::move(options), session_future.GetCallback());
+  mojom::XRRuntimeSessionResultPtr session_result = session_future.Take();
+  ASSERT_TRUE(session_result);
+  mojo::Remote<mojom::XRSessionController> controller(
+      std::move(session_result->controller));
+
+  DeviceReadPose(gfx::Quaternion(0, 0, 0, 1),
+                 base::BindOnce([](mojom::VRPosePtr ptr) {
+                   EXPECT_NEAR(ptr->orientation->x(), -0.707, 0.001);
+                   EXPECT_NEAR(ptr->orientation->y(), 0, 0.001);
+                   EXPECT_NEAR(ptr->orientation->z(), 0, 0.001);
+                   EXPECT_NEAR(ptr->orientation->w(), 0.707, 0.001);
+                 }));
+
+  // Terminate the active session by disconnecting the controller pipe, which
+  // triggers VROrientationSession::OnMojoConnectionError() and
+  // VROrientationDevice::EndMagicWindowSession().
+  controller.reset();
+  base::test::TestFuture<void> disconnect_flush;
+  base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+      FROM_HERE, disconnect_flush.GetCallback());
+  ASSERT_TRUE(disconnect_flush.Wait());
+
+  // Trailing in-flight readings arriving while suspended must be ignored.
+  WriteToBuffer(gfx::Quaternion(0.707, 0, 0, 0.707));
+
+  // Rotate the screen without an active session. Because EndMagicWindowSession
+  // cleared cached_reading_ and latest_pose_ and ignored trailing readings
+  // while suspended, GetInlineFrameData should return the identity quaternion.
+  SetRotation(display::Display::ROTATE_90);
+  base::test::TestFuture<mojom::XRFrameDataPtr> future;
+  device_->GetInlineFrameData(future.GetCallback());
+  mojom::XRFrameDataPtr frame_data = future.Take();
+  ASSERT_TRUE(frame_data);
+  const auto& orientation =
+      frame_data->render_info->mojo_from_viewer->orientation;
+  ASSERT_TRUE(orientation.has_value());
+  EXPECT_NEAR(orientation->x(), 0, 0.001);
+  EXPECT_NEAR(orientation->y(), 0, 0.001);
+  EXPECT_NEAR(orientation->z(), 0, 0.001);
+  EXPECT_NEAR(orientation->w(), 1, 0.001);
+
+  // Request a new session to resume the sensor and verify that fresh readings
+  // are accepted and update the pose.
+  auto resume_options = mojom::XRRuntimeSessionOptions::New();
+  resume_options->mode = mojom::XRSessionMode::kInline;
+  base::test::TestFuture<mojom::XRRuntimeSessionResultPtr>
+      resume_session_future;
+  device_->RequestSession(std::move(resume_options),
+                          resume_session_future.GetCallback());
+  mojom::XRRuntimeSessionResultPtr resume_session_result =
+      resume_session_future.Take();
+  ASSERT_TRUE(resume_session_result);
+
+  DeviceReadPose(gfx::Quaternion(0.5, -0.5, 0.5, 0.5),
+                 base::BindOnce([](mojom::VRPosePtr ptr) {
+                   EXPECT_NEAR(ptr->orientation->x(), 0, 0.001);
+                   EXPECT_NEAR(ptr->orientation->y(), 0, 0.001);
+                   EXPECT_NEAR(ptr->orientation->z(), 0, 0.001);
+                   EXPECT_NEAR(ptr->orientation->w(), 1, 0.001);
+                 }));
+}
+
+TEST_P(VROrientationDeviceTest, RequestSessionPreservesActiveReading) {
+  InitializeDevice(FakeInitParams());
+
+  // Reading arrives before the first session is requested (e.g., initial
+  // reading pushed after AddConfiguration()).
+  WriteToBuffer(gfx::Quaternion(0, 0, 0, 1));
+
+  auto options = mojom::XRRuntimeSessionOptions::New();
+  options->mode = mojom::XRSessionMode::kInline;
+  base::test::TestFuture<mojom::XRRuntimeSessionResultPtr> session_future;
+  device_->RequestSession(std::move(options), session_future.GetCallback());
+  ASSERT_TRUE(session_future.Take());
+
+  // The reading delivered prior to RequestSession() should still be used.
+  base::test::TestFuture<mojom::XRFrameDataPtr> frame_future;
+  device_->GetInlineFrameData(frame_future.GetCallback());
+  mojom::XRFrameDataPtr frame_data = frame_future.Take();
+  ASSERT_TRUE(frame_data);
+  const auto& orientation =
+      frame_data->render_info->mojo_from_viewer->orientation;
+  ASSERT_TRUE(orientation.has_value());
+  EXPECT_NEAR(orientation->x(), -0.707, 0.001);
+  EXPECT_NEAR(orientation->y(), 0, 0.001);
+  EXPECT_NEAR(orientation->z(), 0, 0.001);
+  EXPECT_NEAR(orientation->w(), 0.707, 0.001);
+}
+
+TEST_P(VROrientationDeviceTest, SessionLifecycleAfterSensorErrorDoesNotCrash) {
+  InitializeDevice(FakeInitParams());
+
+  auto options = mojom::XRRuntimeSessionOptions::New();
+  options->mode = mojom::XRSessionMode::kInline;
+  base::test::TestFuture<mojom::XRRuntimeSessionResultPtr> session_future;
+  device_->RequestSession(std::move(options), session_future.GetCallback());
+  mojom::XRRuntimeSessionResultPtr session_result = session_future.Take();
+  ASSERT_TRUE(session_result);
+  mojo::Remote<mojom::XRSessionController> controller(
+      std::move(session_result->controller));
+
+  // Trigger HandleSensorError(), which resets sensor_.
+  sensor_client_->RaiseError();
+  sensor_client_.FlushForTesting();
+
+  // Ending the last session calls EndMagicWindowSession().
+  controller.reset();
+  base::test::TestFuture<void> disconnect_flush;
+  base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+      FROM_HERE, disconnect_flush.GetCallback());
+  ASSERT_TRUE(disconnect_flush.Wait());
+
+  // Starting a new session calls RequestSession() while suspended.
+  auto next_options = mojom::XRRuntimeSessionOptions::New();
+  next_options->mode = mojom::XRSessionMode::kInline;
+  base::test::TestFuture<mojom::XRRuntimeSessionResultPtr> next_future;
+  device_->RequestSession(std::move(next_options), next_future.GetCallback());
+  ASSERT_TRUE(next_future.Take());
 }
 
 }  // namespace device

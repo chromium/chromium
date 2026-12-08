@@ -15,6 +15,7 @@
 #include "device/vr/vr_device_base.h"
 #include "mojo/public/cpp/bindings/receiver.h"
 #include "mojo/public/cpp/bindings/remote.h"
+#include "services/device/public/cpp/generic_sensor/sensor_reading.h"
 #include "services/device/public/mojom/sensor_provider.mojom.h"
 #include "ui/gfx/geometry/quaternion.h"
 
@@ -61,7 +62,7 @@ class COMPONENT_EXPORT(VR_ORIENTATION) VROrientationDevice
  private:
   // SensorClient Functions.
   void RaiseError() override;
-  void SensorReadingChanged(const SensorReading& reading) override {}
+  void SensorReadingChanged(const SensorReading& reading) override;
 
   // Sensor event reaction functions.
   void SensorReady(device::mojom::SensorCreationResult result,
@@ -73,6 +74,7 @@ class COMPONENT_EXPORT(VR_ORIENTATION) VROrientationDevice
   gfx::Quaternion WorldSpaceToUserOrientedSpace(gfx::Quaternion q);
 
   bool available_ = false;
+  bool suspended_ = false;
   base::OnceClosure ready_callback_;
 
   // The initial state of the world used to define forwards.
@@ -81,6 +83,7 @@ class COMPONENT_EXPORT(VR_ORIENTATION) VROrientationDevice
 
   mojo::Remote<mojom::Sensor> sensor_;
   std::unique_ptr<SensorReadingSharedBufferReader> shared_buffer_reader_;
+  SensorReading cached_reading_;
   mojo::Receiver<mojom::SensorClient> receiver_{this};
 
   std::vector<std::unique_ptr<VROrientationSession>> magic_window_sessions_;

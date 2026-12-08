@@ -4,12 +4,12 @@
 
 #include "device/vr/orientation/orientation_device.h"
 
-#include <math.h>
-
+#include <cmath>
 #include <numbers>
 #include <vector>
 
 #include "base/check_op.h"
+#include "base/feature_list.h"
 #include "base/functional/bind.h"
 #include "base/logging.h"
 #include "base/memory/ptr_util.h"
@@ -18,6 +18,7 @@
 #include "device/vr/orientation/orientation_session.h"
 #include "mojo/public/cpp/bindings/pending_receiver.h"
 #include "mojo/public/cpp/bindings/pending_remote.h"
+#include "services/device/public/cpp/device_features.h"
 #include "services/device/public/cpp/generic_sensor/sensor_reading.h"
 #include "services/device/public/cpp/generic_sensor/sensor_reading_shared_buffer.h"
 #include "services/device/public/cpp/generic_sensor/sensor_reading_shared_buffer_reader.h"
@@ -93,29 +94,33 @@ void VROrientationDevice::SensorReady(
 
   receiver_.Bind(std::move(params->client_receiver));
 
-  constexpr size_t kReadBufferSize = sizeof(device::SensorReadingSharedBuffer);
-  if (!params->shared_buffer || !params->shared_buffer->memory.IsValid() ||
-      (params->shared_buffer->buffer_offset % kReadBufferSize != 0)) {
-    // If we cannot read data, we cannot supply a device.
-    HandleSensorError();
-    std::move(ready_callback_).Run();
-    return;
-  }
+  if (!base::FeatureList::IsEnabled(features::kSensorsOverMojo)) {
+    constexpr size_t kReadBufferSize =
+        sizeof(device::SensorReadingSharedBuffer);
+    if (!params->shared_buffer || !params->shared_buffer->memory.IsValid() ||
+        (params->shared_buffer->buffer_offset % kReadBufferSize != 0)) {
+      // If we cannot read data, we cannot supply a device.
+      HandleSensorError();
+      std::move(ready_callback_).Run();
+      return;
+    }
 
-  shared_buffer_reader_ = device::SensorReadingSharedBufferReader::Create(
-      std::move(params->shared_buffer->memory),
-      params->shared_buffer->buffer_offset);
-  if (!shared_buffer_reader_) {
-    // If we cannot read data, we cannot supply a device.
-    HandleSensorError();
-    std::move(ready_callback_).Run();
-    return;
+    shared_buffer_reader_ = device::SensorReadingSharedBufferReader::Create(
+        std::move(params->shared_buffer->memory),
+        params->shared_buffer->buffer_offset);
+    if (!shared_buffer_reader_) {
+      // If we cannot read data, we cannot supply a device.
+      HandleSensorError();
+      std::move(ready_callback_).Run();
+      return;
+    }
   }
 
   default_config.set_frequency(kDefaultPumpFrequencyHz);
   sensor_.set_disconnect_handler(base::BindOnce(
       &VROrientationDevice::HandleSensorError, base::Unretained(this)));
-  sensor_->ConfigureReadingChangeNotifications(false /* disabled */);
+  sensor_->ConfigureReadingChangeNotifications(
+      /*enabled=*/base::FeatureList::IsEnabled(features::kSensorsOverMojo));
   sensor_->AddConfiguration(
       default_config,
       base::BindOnce(&VROrientationDevice::OnSensorAddConfiguration,
@@ -139,9 +144,16 @@ void VROrientationDevice::RaiseError() {
   HandleSensorError();
 }
 
+void VROrientationDevice::SensorReadingChanged(const SensorReading& reading) {
+  if (base::FeatureList::IsEnabled(features::kSensorsOverMojo) && !suspended_) {
+    cached_reading_ = reading;
+  }
+}
+
 void VROrientationDevice::HandleSensorError() {
   sensor_.reset();
   shared_buffer_reader_.reset();
+  cached_reading_ = SensorReading();
   receiver_.reset();
 }
 
@@ -187,7 +199,12 @@ void VROrientationDevice::RequestSession(
   std::move(callback).Run(std::move(session_result));
 
   // The sensor may have been suspended, so resume it now.
-  sensor_->Resume();
+  if (suspended_) {
+    suspended_ = false;
+    if (sensor_) {
+      sensor_->Resume();
+    }
+  }
 }
 
 void VROrientationDevice::ShutdownSession(
@@ -213,7 +230,12 @@ void VROrientationDevice::EndMagicWindowSession(VROrientationSession* session) {
   // If there are no more magic window sessions, suspend the sensor until we get
   // a new one.
   if (magic_window_sessions_.empty()) {
-    sensor_->Suspend();
+    suspended_ = true;
+    if (sensor_) {
+      sensor_->Suspend();
+    }
+    cached_reading_ = SensorReading();
+    latest_pose_ = gfx::Quaternion();
   }
 }
 
@@ -225,8 +247,21 @@ void VROrientationDevice::GetInlineFrameData(
   mojom::VRPosePtr pose = mojom::VRPose::New();
 
   SensorReading latest_reading;
+  bool has_reading = false;
+  if (base::FeatureList::IsEnabled(features::kSensorsOverMojo)) {
+    const auto& q = cached_reading_.orientation_quat;
+    if (std::isfinite(cached_reading_.timestamp()) &&
+        cached_reading_.timestamp() > 0.0 && std::isfinite(q.x) &&
+        std::isfinite(q.y) && std::isfinite(q.z) && std::isfinite(q.w)) {
+      has_reading = true;
+      latest_reading = cached_reading_;
+    }
+  } else if (shared_buffer_reader_) {
+    has_reading = shared_buffer_reader_->GetReading(&latest_reading);
+  }
+
   // If the reading fails just return the last pose that we got.
-  if (shared_buffer_reader_->GetReading(&latest_reading)) {
+  if (has_reading) {
     latest_pose_.set_x(latest_reading.orientation_quat.x);
     latest_pose_.set_y(latest_reading.orientation_quat.y);
     latest_pose_.set_z(latest_reading.orientation_quat.z);
