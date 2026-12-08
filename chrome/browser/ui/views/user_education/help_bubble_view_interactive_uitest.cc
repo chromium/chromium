@@ -260,7 +260,7 @@ IN_PROC_BROWSER_TEST_F(HelpBubbleViewInteractiveUiTest,
 
       // Re-Activate the dialog. It may or may not receive activation when the
       // help bubble closes.
-      ActivateSurface(kTabGroupEditorBubbleId),
+      ActivateSurface(kTabGroupEditorBubbleId).SetMustRemainVisible(false),
 
       // Now that the help bubble is gone, locate the editor again and transfer
       // activation to its primary window widget (the browser window) - this
