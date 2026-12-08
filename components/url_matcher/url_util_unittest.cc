@@ -437,6 +437,15 @@ TEST(URLUtilTest, BasicCoverage) {
   EXPECT_FALSE(MatchFilters({"custom://*"}, "cust*://example_ap"));
   EXPECT_FALSE(MatchFilters({"custom://*"}, "ecustom:example_app"));
   EXPECT_TRUE(MatchFilters({"custom://*"}, "custom:///abc.txt"));
+  // Filter custom schemes that contain dots (https://crbug.com/40235040).
+  EXPECT_TRUE(
+      MatchFilters({"com.citrix.agmacepa://*"}, "com.citrix.agmacepa://"));
+  EXPECT_TRUE(MatchFilters({"com.citrix.agmacepa://*"},
+                           "com.citrix.agmacepa://launch"));
+  EXPECT_TRUE(
+      MatchFilters({"com.citrix.agmacepa:*"}, "com.citrix.agmacepa:launch"));
+  EXPECT_FALSE(MatchFilters({"com.citrix.agmacepa://*"},
+                            "com.citrix.agmacepas://launch"));
   // Tests for custom scheme patterns that are not supported.
   EXPECT_FALSE(MatchFilters({"wrong://app"}, "wrong://app"));
   EXPECT_FALSE(MatchFilters({"wrong ://*"}, "wrong ://app"));
@@ -664,7 +673,20 @@ INSTANTIATE_TEST_SUITE_P(
                          std::string(),
                          true,
                          0u,
-                         "image/png")));
+                         "image/png"),
+        // Schemes with dots (https://crbug.com/40235040).
+        FilterTestParams("com.citrix.agmacepa://*",
+                         "com.citrix.agmacepa",
+                         std::string(),
+                         true,
+                         0u,
+                         std::string()),
+        FilterTestParams("Com.Citrix.Agmacepa:*",
+                         "com.citrix.agmacepa",
+                         std::string(),
+                         true,
+                         0u,
+                         std::string())));
 
 TEST_P(FilterToComponentsTest, FilterToComponents) {
   std::optional<FilterComponents> components =

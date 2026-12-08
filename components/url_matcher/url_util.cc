@@ -16,6 +16,7 @@
 #include "base/strings/escape.h"
 #include "base/strings/strcat.h"
 #include "base/strings/string_number_conversions.h"
+#include "base/strings/string_split.h"
 #include "base/strings/string_util.h"
 #include "components/google/core/common/google_util.h"
 #include "components/url_formatter/url_fixer.h"
@@ -24,6 +25,8 @@
 #include "net/base/url_util.h"
 #include "third_party/re2/src/re2/re2.h"
 #include "url/gurl.h"
+#include "url/url_canon.h"
+#include "url/url_canon_stdstring.h"
 
 using url_matcher::URLMatcher;
 using url_matcher::URLMatcherCondition;
@@ -307,22 +310,30 @@ scoped_refptr<URLMatcherConditionSet> CreateConditionSet(
 
 std::optional<FilterComponents> FilterToComponents(std::string_view filter) {
   FilterComponents components;
-  url::Parsed parsed;
-  std::string url_scheme = url_formatter::SegmentURL(filter, &parsed);
 
   // Check if it's a scheme wildcard pattern. We support both versions
   // (scheme:* and scheme://*) the later being consistent with old filter
-  // definitions.
-  if (base::StartsWith(filter, url_scheme,
-                       base::CompareCase::INSENSITIVE_ASCII)) {
-    std::string_view rest = filter.substr(url_scheme.size());
-    if (rest == ":*" || rest == "://*") {
-      components.scheme.assign(std::move(url_scheme));
+  // definitions. SegmentURL() assumes a scheme with dots is a hostname, so use
+  // the URL canonicalizer directly instead.
+  if (auto parts = base::SplitStringOnce(filter, ':');
+      parts && (parts->second == "*" || parts->second == "//*")) {
+    std::string scheme;
+    url::StdStringCanonOutput scheme_output(&scheme);
+    url::Component scheme_component;
+    if (url::CanonicalizeScheme(parts->first, &scheme_output,
+                                &scheme_component)) {
+      scheme_output.Complete();
+      scheme.erase(scheme_component.len);  // Strip the ':'.
+      components.scheme = std::move(scheme);
       components.match_subdomains = true;
       components.port = 0;
       return components;
     }
   }
+
+  // Custom schemes are only supported in the scheme wildcard patterns above.
+  url::Parsed parsed;
+  std::string url_scheme = url_formatter::SegmentURL(filter, &parsed);
 
   if (url_scheme == url::kFileScheme) {
     base::FilePath file_path;
