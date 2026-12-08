@@ -4,10 +4,14 @@
 
 #include "chrome/browser/glic/selection/selection_context.h"
 
+#include <algorithm>
+#include <optional>
+#include <string>
 #include <utility>
 #include <vector>
 
 #include "base/containers/span.h"
+#include "base/strings/string_view_util.h"
 #include "base/strings/utf_string_conversions.h"
 #include "chrome/browser/glic/host/glic.mojom.h"
 #include "components/tabs/public/tab_interface.h"
@@ -34,11 +38,10 @@ mojom::AdditionalContextPtr CreateTextSelectionContext(
   if (!selected_text.empty()) {
     auto context_data = mojom::ContextData::New();
     context_data->mime_type = kMimeTypeGlicSelection;
-    std::u16string text = selected_text;
-    if (text_length == SelectionTextLength::kElided) {
-      gfx::ElideString(selected_text, kMaxSelectionLengthSentToPanel, &text);
-    }
-    std::string utf8_text = base::UTF16ToUTF8(text);
+    std::string utf8_text =
+        text_length == SelectionTextLength::kElided
+            ? base::UTF16ToUTF8(ElideSelectedText(selected_text))
+            : base::UTF16ToUTF8(selected_text);
     context_data->data =
         mojo_base::BigBuffer(base::as_bytes(base::span(utf8_text)));
     parts.push_back(
@@ -50,6 +53,30 @@ mojom::AdditionalContextPtr CreateTextSelectionContext(
   }
   context->parts = std::move(parts);
   return context;
+}
+
+std::u16string ElideSelectedText(const std::u16string& selected_text) {
+  // `gfx::ElideString()` always assigns `text`.
+  std::u16string text;
+  gfx::ElideString(selected_text, kMaxSelectionLengthSentToPanel, &text);
+  return text;
+}
+
+std::optional<std::u16string> ExtractSelectedText(
+    const mojom::AdditionalContext& context) {
+  auto is_selection_part = [](const mojom::AdditionalContextPartPtr& part) {
+    return part->is_data() &&
+           part->get_data()->mime_type == kMimeTypeGlicSelection;
+  };
+  auto part = std::ranges::find_if(context.parts, is_selection_part);
+  if (part == context.parts.end()) {
+    return std::nullopt;
+  }
+  const mojo_base::BigBuffer& bytes = (*part)->get_data()->data;
+  if (bytes.size() == 0) {
+    return std::nullopt;
+  }
+  return base::UTF8ToUTF16(base::as_string_view(base::span(bytes)));
 }
 
 mojom::AdditionalContextPtr CreateRegionSelectionContext(

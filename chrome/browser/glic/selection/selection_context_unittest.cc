@@ -4,7 +4,9 @@
 
 #include "chrome/browser/glic/selection/selection_context.h"
 
+#include <optional>
 #include <string>
+#include <utility>
 
 #include "base/strings/utf_string_conversions.h"
 #include "base/unguessable_token.h"
@@ -52,6 +54,58 @@ TEST_F(SelectionContextTest, TextSelectionEmpty) {
 
   EXPECT_EQ(context->source, mojom::AdditionalContextSource::kTextSelection);
   EXPECT_TRUE(context->parts.empty());
+}
+
+TEST(SelectionContextElideTest, ElideSelectedText) {
+  EXPECT_EQ(ElideSelectedText(u""), u"");
+  EXPECT_EQ(ElideSelectedText(u"Short text"), u"Short text");
+  const std::u16string long_text(200, u'a');
+  std::u16string elided = ElideSelectedText(long_text);
+  EXPECT_EQ(elided.size(), 100u);
+}
+
+TEST_F(SelectionContextTest, ExtractSelectedTextRoundTrips) {
+  const std::u16string text = u"Selected text \u00e9";
+  mojom::AdditionalContextPtr full = CreateTextSelectionContext(
+      web_contents(), text, SelectionTextLength::kFull);
+  EXPECT_EQ(ExtractSelectedText(*full), text);
+
+  const std::u16string long_text(200, u'a');
+  mojom::AdditionalContextPtr elided = CreateTextSelectionContext(
+      web_contents(), long_text, SelectionTextLength::kElided);
+  EXPECT_EQ(ExtractSelectedText(*elided), ElideSelectedText(long_text));
+}
+
+TEST_F(SelectionContextTest, ExtractSelectedTextWithoutSelection) {
+  mojom::AdditionalContextPtr empty = CreateTextSelectionContext(
+      web_contents(), u"", SelectionTextLength::kFull);
+  EXPECT_EQ(ExtractSelectedText(*empty), std::nullopt);
+
+  // A selection part with no data.
+  auto data = mojom::ContextData::New();
+  data->mime_type = kMimeTypeGlicSelection;
+  empty->parts.push_back(
+      mojom::AdditionalContextPart::NewData(std::move(data)));
+  EXPECT_EQ(ExtractSelectedText(*empty), std::nullopt);
+}
+
+// Parts that aren't a selection, before the selection part, are skipped.
+TEST_F(SelectionContextTest, ExtractSelectedTextSkipsNonSelectionParts) {
+  mojom::AdditionalContextPtr context = mojom::AdditionalContext::New();
+  context->parts.push_back(mojom::AdditionalContextPart::NewTabContext(
+      mojom::TabContextResult::New()));
+
+  auto image_data = mojom::ContextData::New();
+  image_data->mime_type = "image/png";
+  context->parts.push_back(
+      mojom::AdditionalContextPart::NewData(std::move(image_data)));
+  EXPECT_EQ(ExtractSelectedText(*context), std::nullopt);
+
+  mojom::AdditionalContextPtr selection = CreateTextSelectionContext(
+      web_contents(), u"Selected text", SelectionTextLength::kFull);
+  ASSERT_EQ(selection->parts.size(), 1u);
+  context->parts.push_back(std::move(selection->parts[0]));
+  EXPECT_EQ(ExtractSelectedText(*context), u"Selected text");
 }
 
 TEST(SelectionContextRegionTest, RegionSelection) {

@@ -4,6 +4,7 @@
 
 #include "chrome/browser/glic/service/glic_invoke_task.h"
 
+#include <optional>
 #include <string_view>
 #include <utility>
 
@@ -79,14 +80,9 @@ void ExtractThumbnailData(const GlicInvokeOptions& options,
 void ExtractTextData(const GlicInvokeOptions& options,
                      std::u16string& text_data) {
   if (options.additional_context && options.additional_context->context) {
-    for (const auto& part : options.additional_context->context->parts) {
-      if (part->is_data() &&
-          part->get_data()->mime_type == kMimeTypeGlicSelection) {
-        const auto& buffer = part->get_data()->data;
-        std::string utf8_text(buffer.begin(), buffer.end());
-        text_data = base::UTF8ToUTF16(utf8_text);
-        break;
-      }
+    if (std::optional<std::u16string> text =
+            ExtractSelectedText(*options.additional_context->context)) {
+      text_data = *std::move(text);
     }
   }
 }

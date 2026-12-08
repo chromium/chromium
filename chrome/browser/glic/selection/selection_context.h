@@ -5,6 +5,7 @@
 #ifndef CHROME_BROWSER_GLIC_SELECTION_SELECTION_CONTEXT_H_
 #define CHROME_BROWSER_GLIC_SELECTION_SELECTION_CONTEXT_H_
 
+#include <optional>
 #include <string>
 #include <utility>
 #include <vector>
@@ -35,6 +36,14 @@ mojom::AdditionalContextPtr CreateTextSelectionContext(
     content::WebContents* web_contents,
     const std::u16string& selected_text,
     SelectionTextLength text_length);
+
+// Returns `selected_text` elided the way `kElided` sends it to the panel.
+std::u16string ElideSelectedText(const std::u16string& selected_text);
+
+// The selected text in `context`, a context from
+// `CreateTextSelectionContext()`, or nullopt if it has none.
+std::optional<std::u16string> ExtractSelectedText(
+    const mojom::AdditionalContext& context);
 
 // Selected regions in the pixels of the tab context's screenshot, keyed by
 // region ID.
