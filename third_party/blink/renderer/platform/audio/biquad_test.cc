@@ -14,7 +14,7 @@ namespace blink {
 // types to ensure no regressions or crashes under typical/moderate values.
 // The check ensures that TailFrame does not return NaN.
 TEST(BiquadTailFrameTest, AllFiltersSweep) {
-  Biquad biquad(128);
+  BiquadCoefficients biquad(128);
 
   for (double freq = 0.001; freq < 0.99; freq += 0.05) {
     for (double param = -20.0; param < 20.0; param += 0.1) {
@@ -54,7 +54,7 @@ TEST(BiquadTailFrameTest, AllFiltersSweep) {
 // The test verifies that TailFrame safely returns a non-NaN value (finite or
 // infinity for unstable filters) and does not crash.
 TEST(BiquadTailFrameTest, ExtremeParametersAllFilters) {
-  Biquad biquad(128);
+  BiquadCoefficients biquad(128);
 
   double extreme_params[] = {
       -1000.0, -500.0, -100.0, 100.0,  500.0,  1000.0,
@@ -96,34 +96,108 @@ TEST(BiquadTailFrameTest, ExtremeParametersAllFilters) {
   }
 }
 
-// A filter with copied coefficients must produce exactly the same output as a
-// filter that computed the same coefficients itself.
-TEST(BiquadTest, CopyCoefficientsFromMatchesComputedCoefficients) {
+// Multiple channels sharing one BiquadCoefficients must maintain independent
+// filter state across both sample-accurate and constant-coefficient processing.
+TEST(BiquadTest, SharedCoefficientsKeepIndependentChannelState) {
   static constexpr unsigned kFrames = 128;
-  Biquad source(kFrames);
-  Biquad computed(kFrames);
-  Biquad copied(kFrames);
+  BiquadCoefficients shared_coefs(kFrames);
+  BiquadCoefficients left_coefs(kFrames);
+  BiquadCoefficients right_coefs(kFrames);
 
-  source.SetHasSampleAccurateValues(true);
-  computed.SetHasSampleAccurateValues(true);
+  Biquad shared_left;
+  Biquad shared_right;
+  Biquad independent_left;
+  Biquad independent_right;
+
+  std::array<float, kFrames> left_input;
+  std::array<float, kFrames> right_input;
+  for (unsigned k = 0; k < kFrames; ++k) {
+    left_input[k] = (k % 7) / 7.0f - 0.5f;
+    right_input[k] = -0.3f * ((k % 11) / 11.0f) + 0.1f;
+  }
+
+  // First quantum: sample-accurate sweep.
+  shared_coefs.SetHasSampleAccurateValues(true);
+  left_coefs.SetHasSampleAccurateValues(true);
+  right_coefs.SetHasSampleAccurateValues(true);
   for (unsigned k = 0; k < kFrames; ++k) {
     const double frequency = 0.01 + 0.3 * k / kFrames;
     const double q = 1.0 + 0.05 * k;
-    source.SetPeakingParams(k, frequency, q, 6.0);
-    computed.SetPeakingParams(k, frequency, q, 6.0);
+    shared_coefs.SetPeakingParams(k, frequency, q, 6.0);
+    left_coefs.SetPeakingParams(k, frequency, q, 6.0);
+    right_coefs.SetPeakingParams(k, frequency, q, 6.0);
   }
-  copied.CopyCoefficientsFrom(source, kFrames);
-  EXPECT_TRUE(copied.HasSampleAccurateValues());
 
-  std::array<float, kFrames> input;
-  for (unsigned k = 0; k < kFrames; ++k) {
-    input[k] = (k % 7) / 7.0f - 0.5f;
-  }
-  std::array<float, kFrames> computed_output;
-  std::array<float, kFrames> copied_output;
-  computed.Process(input, computed_output);
-  copied.Process(input, copied_output);
-  EXPECT_EQ(computed_output, copied_output);
+  std::array<float, kFrames> shared_left_out;
+  std::array<float, kFrames> shared_right_out;
+  std::array<float, kFrames> independent_left_out;
+  std::array<float, kFrames> independent_right_out;
+
+  shared_left.Process(shared_coefs, left_input, shared_left_out);
+  shared_right.Process(shared_coefs, right_input, shared_right_out);
+  independent_left.Process(left_coefs, left_input, independent_left_out);
+  independent_right.Process(right_coefs, right_input, independent_right_out);
+  EXPECT_EQ(shared_left_out, independent_left_out);
+  EXPECT_EQ(shared_right_out, independent_right_out);
+  EXPECT_NE(shared_left_out, shared_right_out);
+
+  // Second quantum: constant coefficients carrying over per-channel state.
+  shared_coefs.SetHasSampleAccurateValues(false);
+  left_coefs.SetHasSampleAccurateValues(false);
+  right_coefs.SetHasSampleAccurateValues(false);
+  shared_coefs.SetLowpassParams(0, 0.15, 2.0);
+  left_coefs.SetLowpassParams(0, 0.15, 2.0);
+  right_coefs.SetLowpassParams(0, 0.15, 2.0);
+
+  shared_left.Process(shared_coefs, left_input, shared_left_out);
+  shared_right.Process(shared_coefs, right_input, shared_right_out);
+  independent_left.Process(left_coefs, left_input, independent_left_out);
+  independent_right.Process(right_coefs, right_input, independent_right_out);
+  EXPECT_EQ(shared_left_out, independent_left_out);
+  EXPECT_EQ(shared_right_out, independent_right_out);
+}
+
+// Resetting one channel's Biquad clears its filter memory without affecting
+// the shared coefficients or another channel.
+TEST(BiquadTest, ResetClearsFilterStateOnly) {
+  static constexpr unsigned kFrames = 128;
+  BiquadCoefficients coefs(kFrames);
+  coefs.SetLowpassParams(0, 0.1, 4.0);
+
+  Biquad reset_channel;
+  Biquad fresh_channel;
+  std::array<float, kFrames> impulse = {};
+  impulse[0] = 1.0f;
+  std::array<float, kFrames> warmup_out;
+  reset_channel.Process(coefs, impulse, warmup_out);
+
+  reset_channel.Reset();
+
+  std::array<float, kFrames> after_reset_out;
+  std::array<float, kFrames> fresh_out;
+  reset_channel.Process(coefs, impulse, after_reset_out);
+  fresh_channel.Process(coefs, impulse, fresh_out);
+  EXPECT_EQ(after_reset_out, fresh_out);
+}
+
+// A 1-frame BiquadCoefficients (used by GetFrequencyResponse) produces the
+// same response as a full-quantum coefficient set.
+TEST(BiquadTest, SingleFrameCoefficientsFrequencyResponse) {
+  BiquadCoefficients single(1);
+  BiquadCoefficients full(128);
+  single.SetPeakingParams(0, 0.25, 2.5, 4.0);
+  full.SetPeakingParams(0, 0.25, 2.5, 4.0);
+
+  static constexpr std::array<float, 4> kFreqs = {0.05f, 0.25f, 0.5f, 0.9f};
+  std::array<float, 4> single_mag;
+  std::array<float, 4> single_phase;
+  std::array<float, 4> full_mag;
+  std::array<float, 4> full_phase;
+
+  single.GetFrequencyResponse(kFreqs, single_mag, single_phase);
+  full.GetFrequencyResponse(kFreqs, full_mag, full_phase);
+  EXPECT_EQ(single_mag, full_mag);
+  EXPECT_EQ(single_phase, full_phase);
 }
 
 }  // namespace blink

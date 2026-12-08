@@ -29,72 +29,69 @@
 #ifndef THIRD_PARTY_BLINK_RENDERER_PLATFORM_AUDIO_BIQUAD_H_
 #define THIRD_PARTY_BLINK_RENDERER_PLATFORM_AUDIO_BIQUAD_H_
 
-#include <sys/types.h>
-
-#include <complex>
-#include <cstddef>
+#include <cstdint>
 
 #include "base/containers/span.h"
 #include "build/build_config.h"
 #include "third_party/blink/renderer/platform/audio/audio_array.h"
 #include "third_party/blink/renderer/platform/platform_export.h"
-#include "third_party/blink/renderer/platform/wtf/allocator/allocator.h"
 
 namespace blink {
 
-// A basic biquad (two-zero / two-pole digital filter)
+// Filter coefficients for a basic biquad (two-zero / two-pole digital filter).
+//
+// Coefficients depend only on the filter type and parameters, not on channel
+// state, so a single BiquadCoefficients instance can be shared across all
+// per-channel Biquad filters.
 //
 // It can be configured to a number of common and very useful filters:
-//    lowpass, highpass, shelving, parameteric, notch, allpass, ...
-
-class PLATFORM_EXPORT Biquad final {
+//    lowpass, highpass, shelving, peaking, notch, allpass, ...
+class PLATFORM_EXPORT BiquadCoefficients final {
  public:
-  explicit Biquad(unsigned render_quantum_frames);
-  ~Biquad();
+  explicit BiquadCoefficients(unsigned render_quantum_frames);
+  ~BiquadCoefficients();
 
-  void Process(base::span<const float> source, base::span<float> dest);
+  BiquadCoefficients(const BiquadCoefficients&) = delete;
+  BiquadCoefficients& operator=(const BiquadCoefficients&) = delete;
 
   bool HasSampleAccurateValues() const { return has_sample_accurate_values_; }
   void SetHasSampleAccurateValues(bool is_sample_accurate) {
     has_sample_accurate_values_ = is_sample_accurate;
   }
 
-  // frequency is 0 - 1 normalized, resonance and db_gain are in decibels.
-  // Q is a unitless quality factor.
-  void SetLowpassParams(int, double frequency, double resonance);
-  void SetHighpassParams(int, double frequency, double resonance);
-  void SetBandpassParams(int, double frequency, double q);
-  void SetLowShelfParams(int, double frequency, double db_gain);
-  void SetHighShelfParams(int, double frequency, double db_gain);
-  void SetPeakingParams(int, double frequency, double q, double db_gain);
-  void SetAllpassParams(int, double frequency, double q);
-  void SetNotchParams(int, double frequency, double q);
+  // `frequency` is 0 - 1 normalized, `resonance` and `db_gain` are in decibels.
+  // `q` is a unitless quality factor.
+  void SetLowpassParams(int index, double frequency, double resonance);
+  void SetHighpassParams(int index, double frequency, double resonance);
+  void SetBandpassParams(int index, double frequency, double q);
+  void SetLowShelfParams(int index, double frequency, double db_gain);
+  void SetHighShelfParams(int index, double frequency, double db_gain);
+  void SetPeakingParams(int index, double frequency, double q, double db_gain);
+  void SetAllpassParams(int index, double frequency, double q);
+  void SetNotchParams(int index, double frequency, double q);
 
-  // Copies the first `frames` sets of filter coefficients, and whether they
-  // are sample-accurate, from `other`. Filter state is not copied. Use this to
-  // share coefficients between per-channel filters instead of recomputing
-  // them.
-  void CopyCoefficientsFrom(const Biquad& other, size_t frames);
-
-  // Resets filter state
-  void Reset();
-
-  // Compute tail frame based on the filter coefficents at index
-  // |coef_index|.  The tail frame is the frame number where the
-  // impulse response of the filter falls below a threshold value.
-  // The maximum allowed frame value is given by |max_frame|.  This
-  // limits how much work is done in computing the frame numer.
+  // Compute tail frame based on the filter coefficients at index
+  // `coef_index`. The tail frame is the frame number where the impulse
+  // response of the filter falls below a threshold value. The maximum allowed
+  // frame value is given by `max_frame`. This limits how much work is done in
+  // computing the frame number.
   double TailFrame(int coef_index, double max_frame) const;
 
   // Filter response at a set of n frequencies. The magnitude and
-  // phase response are returned in magResponse and phaseResponse.
+  // phase response are returned in `mag_response` and `phase_response`.
   // The phase response is in radians.
   void GetFrequencyResponse(base::span<const float> frequency,
                             base::span<float> mag_response,
                             base::span<float> phase_response) const;
 
+  base::span<const double> b0() const { return b0_.as_span(); }
+  base::span<const double> b1() const { return b1_.as_span(); }
+  base::span<const double> b2() const { return b2_.as_span(); }
+  base::span<const double> a1() const { return a1_.as_span(); }
+  base::span<const double> a2() const { return a2_.as_span(); }
+
  private:
-  void SetNormalizedCoefficients(int,
+  void SetNormalizedCoefficients(int index,
                                  double b0,
                                  double b1,
                                  double b2,
@@ -108,15 +105,36 @@ class PLATFORM_EXPORT Biquad final {
 
   // Filter coefficients. The filter is defined as
   //
-  // y[n] + m_a1*y[n-1] + m_a2*y[n-2] = m_b0*x[n] + m_b1*x[n-1] + m_b2*x[n-2].
+  // y[n] + a1*y[n-1] + a2*y[n-2] = b0*x[n] + b1*x[n-1] + b2*x[n-2].
   AudioDoubleArray b0_;
   AudioDoubleArray b1_;
   AudioDoubleArray b2_;
   AudioDoubleArray a1_;
   AudioDoubleArray a2_;
+};
 
+// Per-channel filter state for a basic biquad (two-zero / two-pole digital
+// filter), driven by shared read-only BiquadCoefficients.
+class PLATFORM_EXPORT Biquad final {
+ public:
+  Biquad();
+  ~Biquad();
+
+  Biquad(const Biquad&) = delete;
+  Biquad& operator=(const Biquad&) = delete;
+
+  void Process(const BiquadCoefficients& coefficients,
+               base::span<const float> source,
+               base::span<float> dest);
+
+  // Resets filter state.
+  void Reset();
+
+ private:
 #if BUILDFLAG(IS_MAC)
-  void ProcessFast(base::span<const float> source, base::span<float> dest);
+  void ProcessFast(const BiquadCoefficients& coefficients,
+                   base::span<const float> source,
+                   base::span<float> dest);
   void ProcessSliceFast(base::span<double> source,
                         base::span<double> dest,
                         base::span<const double, 5> coefficients,
@@ -124,8 +142,8 @@ class PLATFORM_EXPORT Biquad final {
 
   AudioDoubleArray input_buffer_;
   AudioDoubleArray output_buffer_;
-
 #endif
+
   // Filter memory
   double x1_ = 0.0;  // input delayed by 1 sample
   double x2_ = 0.0;  // input delayed by 2 samples

@@ -12,12 +12,12 @@
 #include "third_party/blink/renderer/bindings/modules/v8/v8_biquad_filter_type.h"
 #include "third_party/blink/renderer/modules/webaudio/audio_handler.h"
 #include "third_party/blink/renderer/platform/audio/audio_array.h"
+#include "third_party/blink/renderer/platform/audio/biquad.h"
 
 namespace blink {
 
 class AudioNode;
 class AudioParamHandler;
-class Biquad;
 
 class BiquadFilterHandler final : public AudioHandler {
  public:
@@ -101,6 +101,8 @@ class BiquadFilterHandler final : public AudioHandler {
   // `tail_time_` must only be accessed on the audio thread.
   double tail_time_ = std::numeric_limits<double>::infinity();
 
+  // Shared filter coefficients computed once per quantum for all channels.
+  BiquadCoefficients coefficients_ GUARDED_BY(process_lock_);
   Vector<std::unique_ptr<Biquad>> biquads_ GUARDED_BY(process_lock_);
 
   // Temporary storage for parameter calculations.

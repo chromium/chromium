@@ -41,9 +41,9 @@ double NormalizeFrequency(float frequency, double nyquist, float detune) {
                 : normalized_frequency;
 }
 
-// Configure the biquad with the new filter parameters for the appropriate type
-// of filter.
-void SetBiquadParams(Biquad* biquad,
+// Configure the biquad coefficients with the new filter parameters for the
+// appropriate type of filter.
+void SetBiquadParams(BiquadCoefficients* coefficients,
                      V8BiquadFilterType::Enum type,
                      int index,
                      double frequency,
@@ -51,35 +51,35 @@ void SetBiquadParams(Biquad* biquad,
                      double gain) {
   switch (type) {
     case V8BiquadFilterType::Enum::kLowpass:
-      biquad->SetLowpassParams(index, frequency, q);
+      coefficients->SetLowpassParams(index, frequency, q);
       return;
 
     case V8BiquadFilterType::Enum::kHighpass:
-      biquad->SetHighpassParams(index, frequency, q);
+      coefficients->SetHighpassParams(index, frequency, q);
       return;
 
     case V8BiquadFilterType::Enum::kBandpass:
-      biquad->SetBandpassParams(index, frequency, q);
+      coefficients->SetBandpassParams(index, frequency, q);
       return;
 
     case V8BiquadFilterType::Enum::kLowshelf:
-      biquad->SetLowShelfParams(index, frequency, gain);
+      coefficients->SetLowShelfParams(index, frequency, gain);
       return;
 
     case V8BiquadFilterType::Enum::kHighshelf:
-      biquad->SetHighShelfParams(index, frequency, gain);
+      coefficients->SetHighShelfParams(index, frequency, gain);
       return;
 
     case V8BiquadFilterType::Enum::kPeaking:
-      biquad->SetPeakingParams(index, frequency, q, gain);
+      coefficients->SetPeakingParams(index, frequency, q, gain);
       return;
 
     case V8BiquadFilterType::Enum::kNotch:
-      biquad->SetNotchParams(index, frequency, q);
+      coefficients->SetNotchParams(index, frequency, q);
       return;
 
     case V8BiquadFilterType::Enum::kAllpass:
-      biquad->SetAllpassParams(index, frequency, q);
+      coefficients->SetAllpassParams(index, frequency, q);
       return;
   }
   NOTREACHED();
@@ -101,6 +101,7 @@ BiquadFilterHandler::BiquadFilterHandler(AudioNode& node,
       sample_rate_(sample_rate),
       nyquist_(0.5 * sample_rate),
       render_quantum_frames_(node.context()->RenderQuantumFrames()),
+      coefficients_(render_quantum_frames_),
       cutoff_frequency_sample_accurate_values_(render_quantum_frames_),
       q_sample_accurate_values_(render_quantum_frames_),
       gain_sample_accurate_values_(render_quantum_frames_),
@@ -146,7 +147,7 @@ void BiquadFilterHandler::Initialize() {
 
     // Create processing kernels, one per channel.
     for (unsigned i = 0; i < Output(0).NumberOfChannels(); ++i) {
-      biquads_.push_back(std::make_unique<Biquad>(render_quantum_frames_));
+      biquads_.push_back(std::make_unique<Biquad>());
     }
     has_just_reset_ = true;
   }
@@ -241,7 +242,7 @@ void BiquadFilterHandler::Process(uint32_t frames_to_process) {
         }
       }
 
-      // Update the parameters of each biquad kernel.
+      // Update the shared filter coefficients.
       if (are_filter_coefficients_dirty) {
         const size_t frames_count = static_cast<size_t>(frames_to_process);
         SECURITY_CHECK(frames_count <= render_quantum_frames_);
@@ -272,27 +273,19 @@ void BiquadFilterHandler::Process(uint32_t frames_to_process) {
               audio_utilities::HasConstantValues(
                   detune_sample_accurate_values_.as_span().first(frames_count));
           size_t needed_frames = is_constant ? 1 : frames_count;
-          // The coefficients only depend on the AudioParams, not on the
-          // channel, so compute them once and copy them to the other
-          // channels' filters.
-          DCHECK(!biquads_.empty());
-          Biquad* first_biquad = biquads_[0].get();
-          first_biquad->SetHasSampleAccurateValues(needed_frames > 1);
+          coefficients_.SetHasSampleAccurateValues(needed_frames > 1);
           for (size_t k = 0; k < needed_frames; ++k) {
             // Convert from Hertz to normalized frequency 0 -> 1.
             const double normalized_frequency =
                 NormalizeFrequency(cutoff_frequency_sample_accurate_values_[k],
                                    nyquist_, detune_sample_accurate_values_[k]);
-            SetBiquadParams(first_biquad, type_, base::checked_cast<int>(k),
+            SetBiquadParams(&coefficients_, type_, base::checked_cast<int>(k),
                             normalized_frequency, q_sample_accurate_values_[k],
                             gain_sample_accurate_values_[k]);
           }
-          for (wtf_size_t i = 1; i < biquads_.size(); ++i) {
-            biquads_[i]->CopyCoefficientsFrom(*first_biquad, needed_frames);
-          }
           const int coef_index = base::checked_cast<int>(needed_frames - 1);
           const double tail =
-              first_biquad->TailFrame(coef_index, kMaxTailTime * sample_rate_) /
+              coefficients_.TailFrame(coef_index, kMaxTailTime * sample_rate_) /
               sample_rate_;
           tail_time_ = ClampTo(tail, 0.0, kMaxTailTime);
         } else {
@@ -301,19 +294,16 @@ void BiquadFilterHandler::Process(uint32_t frames_to_process) {
           q_sample_accurate_values_[0] = parameter_q_->FinalValue();
           gain_sample_accurate_values_[0] = parameter_gain_->FinalValue();
           detune_sample_accurate_values_[0] = parameter_detune_->FinalValue();
-          for (const auto& biquad : biquads_) {
-            // Convert from Hertz to normalized frequency 0 -> 1.
-            biquad->SetHasSampleAccurateValues(false);
-            const double normalized_frequency =
-                NormalizeFrequency(cutoff_frequency_sample_accurate_values_[0],
-                                   nyquist_, detune_sample_accurate_values_[0]);
-            SetBiquadParams(biquad.get(), type_, 0, normalized_frequency,
-                            q_sample_accurate_values_[0],
-                            gain_sample_accurate_values_[0]);
-          }
-          DCHECK(!biquads_.empty());
+          coefficients_.SetHasSampleAccurateValues(false);
+          // Convert from Hertz to normalized frequency 0 -> 1.
+          const double normalized_frequency =
+              NormalizeFrequency(cutoff_frequency_sample_accurate_values_[0],
+                                 nyquist_, detune_sample_accurate_values_[0]);
+          SetBiquadParams(&coefficients_, type_, 0, normalized_frequency,
+                          q_sample_accurate_values_[0],
+                          gain_sample_accurate_values_[0]);
           const double tail =
-              biquads_[0]->TailFrame(0, kMaxTailTime * sample_rate_) /
+              coefficients_.TailFrame(0, kMaxTailTime * sample_rate_) /
               sample_rate_;
           tail_time_ = ClampTo(tail, 0.0, kMaxTailTime);
         }
@@ -323,6 +313,7 @@ void BiquadFilterHandler::Process(uint32_t frames_to_process) {
       // Biquad into the output channel.
       for (unsigned i = 0; i < biquads_.size(); ++i) {
         biquads_[i]->Process(
+            coefficients_,
             source_bus->Channel(i)->Span().first(frames_to_process),
             destination_bus->Channel(i)->MutableSpan().first(
                 frames_to_process));
@@ -408,11 +399,9 @@ void BiquadFilterHandler::GetFrequencyResponse(
     base::span<float> phase_response) {
   DCHECK(IsMainThread());
 
-  // Compute the frequency response on a separate temporary kernel
-  // to avoid interfering with the processing running in the audio
-  // thread on the main kernels.
-  std::unique_ptr<Biquad> response_kernel =
-      std::make_unique<Biquad>(render_quantum_frames_);
+  // Compute the frequency response on a separate temporary coefficient set
+  // to avoid interfering with the processing running in the audio thread.
+  BiquadCoefficients response_coefficients(1);
 
   float cutoff_frequency = 0.0f;
   float q = 0.0f;
@@ -420,11 +409,11 @@ void BiquadFilterHandler::GetFrequencyResponse(
   float detune = 0.0f;  // in Cents
 
   {
-    // Get a copy of the current biquad filter coefficients so we can update
-    // `response_kernel` with these values.  We need to synchronize with
-    // `Process()` to prevent process() from updating the filter coefficients
-    // while we're trying to access them.  Since this is on the main thread, we
-    // can wait.  The audio thread will update the coefficients the next time
+    // Get a copy of the current biquad filter parameters so we can update
+    // `response_coefficients` with these values. We need to synchronize with
+    // `Process()` to prevent `Process()` from updating the filter parameters
+    // while we're trying to access them. Since this is on the main thread, we
+    // can wait. The audio thread will update the coefficients the next time
     // around, if it was blocked.
     base::AutoLock process_locker(process_lock_);
 
@@ -436,7 +425,7 @@ void BiquadFilterHandler::GetFrequencyResponse(
 
   const double normalized_frequency =
       NormalizeFrequency(cutoff_frequency, nyquist_, detune);
-  SetBiquadParams(response_kernel.get(), type_, 0, normalized_frequency, q,
+  SetBiquadParams(&response_coefficients, type_, 0, normalized_frequency, q,
                   gain);
 
   DCHECK(!frequency_hz.empty());
@@ -452,8 +441,8 @@ void BiquadFilterHandler::GetFrequencyResponse(
     frequency[k] = frequency_hz[k] / nyquist_;
   }
 
-  response_kernel->GetFrequencyResponse(frequency, mag_response,
-                                        phase_response);
+  response_coefficients.GetFrequencyResponse(frequency, mag_response,
+                                             phase_response);
 }
 
 V8BiquadFilterType::Enum BiquadFilterHandler::Type() const {

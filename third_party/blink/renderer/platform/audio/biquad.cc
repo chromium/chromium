@@ -28,13 +28,14 @@
 
 #include "third_party/blink/renderer/platform/audio/biquad.h"
 
-#include <stdio.h>
-
 #include <algorithm>
+#include <array>
 #include <complex>
+#include <cstddef>
 #include <limits>
 #include <numbers>
 
+#include "base/check_op.h"
 #include "base/containers/span.h"
 #include "base/numerics/safe_conversions.h"
 #include "build/build_config.h"
@@ -57,15 +58,11 @@ static double pow10(double x) {
   return fdlibm::expf(x * std::numbers::ln10);
 }
 
-Biquad::Biquad(unsigned render_quantum_frames) {
-#if BUILDFLAG(IS_MAC)
-  // Allocate two samples more for filter history
-  input_buffer_.Allocate(kBiquadBufferSize + 2);
-  output_buffer_.Allocate(kBiquadBufferSize + 2);
-#endif
+BiquadCoefficients::BiquadCoefficients(unsigned render_quantum_frames) {
+  CHECK_GT(render_quantum_frames, 0u);
 
   // Allocate enough space for the a-rate filter coefficients to handle a
-  // rendering quantum of 128 frames.
+  // rendering quantum.
   b0_.Allocate(render_quantum_frames);
   b1_.Allocate(render_quantum_frames);
   b2_.Allocate(render_quantum_frames);
@@ -74,19 +71,42 @@ Biquad::Biquad(unsigned render_quantum_frames) {
 
   // Initialize as pass-thru (straight-wire, no filter effect)
   SetNormalizedCoefficients(0, 1, 0, 0, 1, 0, 0);
+}
+
+BiquadCoefficients::~BiquadCoefficients() = default;
+
+Biquad::Biquad() {
+#if BUILDFLAG(IS_MAC)
+  // Allocate two samples more for filter history
+  input_buffer_.Allocate(kBiquadBufferSize + 2);
+  output_buffer_.Allocate(kBiquadBufferSize + 2);
+#endif
 
   Reset();  // clear filter memory
 }
 
 Biquad::~Biquad() = default;
 
-void Biquad::Process(base::span<const float> source, base::span<float> dest) {
+void Biquad::Process(const BiquadCoefficients& coefficients,
+                     base::span<const float> source,
+                     base::span<float> dest) {
   const size_t frames_to_process = source.size();
-  DCHECK_EQ(source.size(), dest.size());
+  CHECK_EQ(source.size(), dest.size());
 
   // WARNING: `source` and `dest` may be pointing to the same area of memory!
   // Be sure to read from `source` before writing to `dest`!
-  if (HasSampleAccurateValues()) {
+  if (coefficients.HasSampleAccurateValues()) {
+    const base::span<const double> b0 =
+        coefficients.b0().first(frames_to_process);
+    const base::span<const double> b1 =
+        coefficients.b1().first(frames_to_process);
+    const base::span<const double> b2 =
+        coefficients.b2().first(frames_to_process);
+    const base::span<const double> a1 =
+        coefficients.a1().first(frames_to_process);
+    const base::span<const double> a2 =
+        coefficients.a2().first(frames_to_process);
+
     // Create local copies of member variables
     double x1 = x1_;
     double x2 = x2_;
@@ -96,8 +116,7 @@ void Biquad::Process(base::span<const float> source, base::span<float> dest) {
     for (size_t k = 0; k < frames_to_process; ++k) {
       // FIXME: this can be optimized by pipelining the multiply adds...
       float x = source[k];
-      float y =
-          b0_[k] * x + b1_[k] * x1 + b2_[k] * x2 - a1_[k] * y1 - a2_[k] * y2;
+      float y = b0[k] * x + b1[k] * x1 + b2[k] * x2 - a1[k] * y1 - a2[k] * y2;
 
       dest[k] = y;
 
@@ -134,7 +153,7 @@ void Biquad::Process(base::span<const float> source, base::span<float> dest) {
     output_buffer_[1] = y1_;
 
     // Use vecLib if available
-    ProcessFast(source, dest);
+    ProcessFast(coefficients, source, dest);
 
     // Copy the last inputs and outputs to the filter memory variables.
     // This is needed because the next rendering quantum might be an
@@ -155,11 +174,11 @@ void Biquad::Process(base::span<const float> source, base::span<float> dest) {
     double y1 = y1_;
     double y2 = y2_;
 
-    double b0 = b0_[0];
-    double b1 = b1_[0];
-    double b2 = b2_[0];
-    double a1 = a1_[0];
-    double a2 = a2_[0];
+    double b0 = coefficients.b0()[0];
+    double b1 = coefficients.b1()[0];
+    double b2 = coefficients.b2()[0];
+    double a1 = coefficients.a1()[0];
+    double a2 = coefficients.a2()[0];
 
     for (size_t k = 0; k < frames_to_process; ++k) {
       // FIXME: this can be optimized by pipelining the multiply adds...
@@ -189,14 +208,13 @@ void Biquad::Process(base::span<const float> source, base::span<float> dest) {
 
 // Here we have optimized version using Accelerate.framework
 
-void Biquad::ProcessFast(base::span<const float> source,
+void Biquad::ProcessFast(const BiquadCoefficients& coefficients,
+                         base::span<const float> source,
                          base::span<float> dest) {
-  double filter_coefficients[5];
-  filter_coefficients[0] = b0_[0];
-  filter_coefficients[1] = b1_[0];
-  filter_coefficients[2] = b2_[0];
-  filter_coefficients[3] = a1_[0];
-  filter_coefficients[4] = a2_[0];
+  const std::array<double, 5> filter_coefficients = {
+      coefficients.b0()[0], coefficients.b1()[0], coefficients.b2()[0],
+      coefficients.a1()[0], coefficients.a2()[0],
+  };
 
   // Break up processing into smaller slices `kBiquadBufferSize` if necessary.
 
@@ -256,7 +274,9 @@ void Biquad::Reset() {
   x1_ = x2_ = y1_ = y2_ = 0;
 }
 
-void Biquad::SetLowpassParams(int index, double cutoff, double resonance) {
+void BiquadCoefficients::SetLowpassParams(int index,
+                                          double cutoff,
+                                          double resonance) {
   // Limit cutoff to 0 to 1.
   cutoff = ClampTo(cutoff, 0.0, 1.0);
 
@@ -289,7 +309,9 @@ void Biquad::SetLowpassParams(int index, double cutoff, double resonance) {
   }
 }
 
-void Biquad::SetHighpassParams(int index, double cutoff, double resonance) {
+void BiquadCoefficients::SetHighpassParams(int index,
+                                           double cutoff,
+                                           double resonance) {
   // Limit cutoff to 0 to 1.
   cutoff = ClampTo(cutoff, 0.0, 1.0);
 
@@ -323,22 +345,13 @@ void Biquad::SetHighpassParams(int index, double cutoff, double resonance) {
   }
 }
 
-void Biquad::CopyCoefficientsFrom(const Biquad& other, size_t frames) {
-  has_sample_accurate_values_ = other.has_sample_accurate_values_;
-  b0_.as_span().first(frames).copy_from(other.b0_.as_span().first(frames));
-  b1_.as_span().first(frames).copy_from(other.b1_.as_span().first(frames));
-  b2_.as_span().first(frames).copy_from(other.b2_.as_span().first(frames));
-  a1_.as_span().first(frames).copy_from(other.a1_.as_span().first(frames));
-  a2_.as_span().first(frames).copy_from(other.a2_.as_span().first(frames));
-}
-
-void Biquad::SetNormalizedCoefficients(int index,
-                                       double b0,
-                                       double b1,
-                                       double b2,
-                                       double a0,
-                                       double a1,
-                                       double a2) {
+void BiquadCoefficients::SetNormalizedCoefficients(int index,
+                                                   double b0,
+                                                   double b1,
+                                                   double b2,
+                                                   double a0,
+                                                   double a1,
+                                                   double a2) {
   double a0_inverse = 1 / a0;
 
   b0_[index] = b0 * a0_inverse;
@@ -348,7 +361,9 @@ void Biquad::SetNormalizedCoefficients(int index,
   a2_[index] = a2 * a0_inverse;
 }
 
-void Biquad::SetLowShelfParams(int index, double frequency, double db_gain) {
+void BiquadCoefficients::SetLowShelfParams(int index,
+                                           double frequency,
+                                           double db_gain) {
   // Clip frequencies to between 0 and 1, inclusive.
   frequency = ClampTo(frequency, 0.0, 1.0);
 
@@ -380,7 +395,9 @@ void Biquad::SetLowShelfParams(int index, double frequency, double db_gain) {
   }
 }
 
-void Biquad::SetHighShelfParams(int index, double frequency, double db_gain) {
+void BiquadCoefficients::SetHighShelfParams(int index,
+                                            double frequency,
+                                            double db_gain) {
   // Clip frequencies to between 0 and 1, inclusive.
   frequency = ClampTo(frequency, 0.0, 1.0);
 
@@ -412,10 +429,10 @@ void Biquad::SetHighShelfParams(int index, double frequency, double db_gain) {
   }
 }
 
-void Biquad::SetPeakingParams(int index,
-                              double frequency,
-                              double q,
-                              double db_gain) {
+void BiquadCoefficients::SetPeakingParams(int index,
+                                          double frequency,
+                                          double q,
+                                          double db_gain) {
   // Clip frequencies to between 0 and 1, inclusive.
   frequency = ClampTo(frequency, 0.0, 1.0);
 
@@ -450,7 +467,9 @@ void Biquad::SetPeakingParams(int index,
   }
 }
 
-void Biquad::SetAllpassParams(int index, double frequency, double q) {
+void BiquadCoefficients::SetAllpassParams(int index,
+                                          double frequency,
+                                          double q) {
   // Clip frequencies to between 0 and 1, inclusive.
   frequency = ClampTo(frequency, 0.0, 1.0);
 
@@ -483,7 +502,7 @@ void Biquad::SetAllpassParams(int index, double frequency, double q) {
   }
 }
 
-void Biquad::SetNotchParams(int index, double frequency, double q) {
+void BiquadCoefficients::SetNotchParams(int index, double frequency, double q) {
   // Clip frequencies to between 0 and 1, inclusive.
   frequency = ClampTo(frequency, 0.0, 1.0);
 
@@ -516,7 +535,9 @@ void Biquad::SetNotchParams(int index, double frequency, double q) {
   }
 }
 
-void Biquad::SetBandpassParams(int index, double frequency, double q) {
+void BiquadCoefficients::SetBandpassParams(int index,
+                                           double frequency,
+                                           double q) {
   // No negative frequencies allowed.
   frequency = std::max(0.0, frequency);
 
@@ -553,9 +574,10 @@ void Biquad::SetBandpassParams(int index, double frequency, double q) {
   }
 }
 
-void Biquad::GetFrequencyResponse(base::span<const float> frequency,
-                                  base::span<float> mag_response,
-                                  base::span<float> phase_response) const {
+void BiquadCoefficients::GetFrequencyResponse(
+    base::span<const float> frequency,
+    base::span<float> mag_response,
+    base::span<float> phase_response) const {
   DCHECK(!frequency.empty());
   DCHECK(!mag_response.empty());
   DCHECK(!phase_response.empty());
@@ -689,7 +711,7 @@ static double RootFinder(double low,
   return root;
 }
 
-double Biquad::TailFrame(int coef_index, double max_frame) const {
+double BiquadCoefficients::TailFrame(int coef_index, double max_frame) const {
   // The Biquad filter is given by
   //
   //   H(z) = (b0 + b1/z + b2/z^2)/(1 + a1/z + a2/z^2).
