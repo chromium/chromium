@@ -175,6 +175,8 @@ SymbolInfo InfoForSymbol(Symbol symbol) {
       return {@"laptopcomputer_and_phone", SymbolType::kCustom};
     case SymbolSafetyCheck:
       return {@"checkermark_shield", SymbolType::kCustom};
+    case SymbolScheduleAuto:
+      return {@"schedule_auto", SymbolType::kCustom};
     case SymbolSharedDrives:
       return {@"shared_drives", SymbolType::kCustom};
     case SymbolSquareNumber:

@@ -116,7 +116,6 @@ GetOmniboxSuggestionIconTypeForSuggestTemplateInfoIconType(
                 omnibox::SuggestTemplateInfo::SCHEDULE_AUTO);
   switch (type) {
     case omnibox::SuggestTemplateInfo_IconType_HISTORY:
-    case omnibox::SuggestTemplateInfo_IconType_SCHEDULE_AUTO:
       return OmniboxSuggestionIconType::kSearchHistory;
     case omnibox::SuggestTemplateInfo_IconType_SEARCH_LOOP:
       return OmniboxSuggestionIconType::kSearch;
@@ -124,6 +123,8 @@ GetOmniboxSuggestionIconTypeForSuggestTemplateInfoIconType(
       return OmniboxSuggestionIconType::kSearchWithSparkle;
     case omnibox::SuggestTemplateInfo_IconType_PROMPT_SUGGESTION:
       return OmniboxSuggestionIconType::kPromptSuggestion;
+    case omnibox::SuggestTemplateInfo_IconType_SCHEDULE_AUTO:
+      return OmniboxSuggestionIconType::kScheduleAuto;
     case omnibox::SuggestTemplateInfo_IconType_TRENDING:
       return OmniboxSuggestionIconType::kSearchTrend;
     case omnibox::SuggestTemplateInfo_IconType_SUB_ARROW_RIGHT:
