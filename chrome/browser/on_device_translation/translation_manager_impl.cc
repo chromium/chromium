@@ -41,7 +41,6 @@
 #include "mojo/public/cpp/bindings/remote_set.h"
 #include "mojo/public/cpp/bindings/self_owned_receiver.h"
 #include "services/on_device_model/public/mojom/download_observer.mojom.h"
-#include "third_party/blink/public/common/features.h"
 #include "third_party/blink/public/common/features_generated.h"
 #include "third_party/blink/public/mojom/on_device_translation/translation_manager.mojom-shared.h"
 #include "ui/base/l10n/l10n_util.h"
@@ -210,22 +209,6 @@ base::AutoReset<TranslationManagerImpl*> TranslationManagerImpl::SetForTesting(
 }
 
 // static
-bool TranslationManagerImpl::IsBindingAllowed(bool requires_explicit_enable) {
-  if (!requires_explicit_enable) {
-    return true;
-  }
-  // Mirrors `copied_from_base_feature_if: "overridden"` of the TranslationAPI
-  // entry in
-  // third_party/blink/renderer/platform/runtime_enabled_features.json5. Blink
-  // checks `GetStateIfOverridden()` (not `IsFeatureOverridden()`), so a field
-  // trial group with `OVERRIDE_USE_DEFAULT` leaves the API off even though the
-  // base feature defaults to enabled.
-  return base::FeatureList::GetStateIfOverridden(
-             blink::features::kTranslationAPI)
-      .value_or(false);
-}
-
-// static
 void TranslationManagerImpl::Bind(
     RenderProcessHost* process_host,
     BrowserContext* browser_context,
@@ -233,15 +216,9 @@ void TranslationManagerImpl::Bind(
     const url::Origin& origin,
     component_updater::ComponentUpdateService* component_update_service,
     mojo::PendingReceiver<blink::mojom::TranslationManager> receiver) {
-  // TODO(crbug.com/364795294): Remove this check in the same CL that enables
-  // `TranslationAPI` by default on Android in
-  // `runtime_enabled_features.json5`.
-  if (!IsBindingAllowed(/*requires_explicit_enable=*/BUILDFLAG(IS_ANDROID))) {
-    // Drop the receiver. Only a renderer that was started with the Blink
-    // feature on the command line (for example with
-    // --enable-blink-features=TranslationAPI) sees the API here. Blink sets no
-    // disconnect handler on this interface, so its availability() and create()
-    // promises never settle. That is acceptable for a developer flag.
+  if (!base::FeatureList::IsEnabled(blink::features::kTranslationAPI)) {
+    // Drop the receiver when the feature is disabled, such as via a Finch
+    // killswitch or platform override.
     return;
   }
   auto* manager = GetOrCreate(process_host, browser_context, context_user_data,

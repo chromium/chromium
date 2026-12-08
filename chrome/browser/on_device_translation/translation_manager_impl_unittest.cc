@@ -12,18 +12,17 @@
 #include <string>
 #include <utility>
 
-#include "base/feature_list.h"
 #include "base/files/file_path.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback.h"
 #include "base/memory/raw_ptr.h"
-#include "base/metrics/field_trial.h"
 #include "base/supports_user_data.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/test_future.h"
 #include "base/types/expected.h"
 #include "build/build_config.h"
+#include "chrome/browser/on_device_translation/component_update_util.h"
 #include "chrome/browser/on_device_translation/service_controller_manager_factory.h"
 #include "chrome/test/base/testing_profile.h"
 #include "components/component_updater/mock_component_updater_service.h"
@@ -50,6 +49,10 @@
 #include "third_party/blink/public/mojom/on_device_translation/translation_manager.mojom.h"
 #include "url/gurl.h"
 #include "url/origin.h"
+
+#if BUILDFLAG(IS_ANDROID)
+#include "base/android/device_info.h"
+#endif  // BUILDFLAG(IS_ANDROID)
 
 namespace on_device_translation {
 namespace {
@@ -454,65 +457,63 @@ TEST_F(TranslationManagerImplTest,
   }
 }
 
-TEST(TranslationManagerImplBindingTest, BindingNotAllowedByDefault) {
-  base::test::ScopedFeatureList feature_list;
-  feature_list.InitWithEmptyFeatureAndFieldTrialLists();
-  EXPECT_FALSE(TranslationManagerImpl::IsBindingAllowed(
-      /*requires_explicit_enable=*/true));
-}
-
-TEST(TranslationManagerImplBindingTest, BindingAllowedWhenFeatureEnabled) {
-  base::test::ScopedFeatureList feature_list(blink::features::kTranslationAPI);
-  EXPECT_TRUE(TranslationManagerImpl::IsBindingAllowed(
-      /*requires_explicit_enable=*/true));
-}
-
-TEST(TranslationManagerImplBindingTest, BindingNotAllowedWhenFeatureDisabled) {
+TEST(TranslationManagerImplBindTest, DropsReceiverWhenFeatureDisabled) {
   base::test::ScopedFeatureList feature_list;
   feature_list.InitAndDisableFeature(blink::features::kTranslationAPI);
-  EXPECT_FALSE(TranslationManagerImpl::IsBindingAllowed(
-      /*requires_explicit_enable=*/true));
+  content::BrowserTaskEnvironment task_environment;
+  TestingProfile profile;
+  content::MockRenderProcessHost process_host(&profile);
+  testing::NiceMock<component_updater::MockComponentUpdateService>
+      component_updater;
+  TestSupportsUserData context_user_data;
+
+  mojo::Remote<blink::mojom::TranslationManager> manager_remote;
+  base::test::TestFuture<void> disconnect_future;
+  auto pending_receiver = manager_remote.BindNewPipeAndPassReceiver();
+  manager_remote.set_disconnect_handler(disconnect_future.GetCallback());
+  TranslationManagerImpl::Bind(&process_host, &profile, &context_user_data,
+                               url::Origin::Create(GURL("https://example.com")),
+                               &component_updater, std::move(pending_receiver));
+  EXPECT_TRUE(disconnect_future.Wait());
 }
 
-TEST(TranslationManagerImplBindingTest,
-     BindingNotAllowedWhenFeatureUsesDefault) {
-  base::test::ScopedFeatureList scoped_feature_list;
-  scoped_feature_list.InitWithEmptyFeatureAndFieldTrialLists();
-
-  auto feature_list = std::make_unique<base::FeatureList>();
-  base::FieldTrial* trial =
-      base::FieldTrialList::CreateFieldTrial("TestTrial", "Default");
-  ASSERT_TRUE(trial);
-  feature_list->RegisterFieldTrialOverride(
-      blink::features::kTranslationAPI.name,
-      base::FeatureList::OVERRIDE_USE_DEFAULT, trial);
-  base::test::ScopedFeatureList trial_feature_list;
-  trial_feature_list.InitWithFeatureList(std::move(feature_list));
-
-  // Verify the gate rejects OVERRIDE_USE_DEFAULT even though the base feature
-  // defaults to enabled and has a field-trial override entry.
-  EXPECT_FALSE(TranslationManagerImpl::IsBindingAllowed(
-      /*requires_explicit_enable=*/true));
-  EXPECT_TRUE(base::FeatureList::IsEnabled(blink::features::kTranslationAPI));
-  EXPECT_TRUE(base::FeatureList::GetInstance()->IsFeatureOverridden(
-      blink::features::kTranslationAPI.name));
-}
-
-TEST(TranslationManagerImplBindingTest,
-     BindingAllowedWithoutExplicitEnableRequirement) {
-  {
-    base::test::ScopedFeatureList feature_list;
-    feature_list.InitWithEmptyFeatureAndFieldTrialLists();
-    EXPECT_TRUE(TranslationManagerImpl::IsBindingAllowed(
-        /*requires_explicit_enable=*/false));
+class ComponentUpdateUtilTest : public testing::Test {
+ protected:
+  void SetUp() override {
+#if BUILDFLAG(IS_ANDROID)
+    // Don't depend on the form factor of the device running the test.
+    base::android::device_info::set_is_automotive_for_testing(false);
+#endif  // BUILDFLAG(IS_ANDROID)
   }
-  {
-    base::test::ScopedFeatureList feature_list;
-    feature_list.InitAndDisableFeature(blink::features::kTranslationAPI);
-    EXPECT_TRUE(TranslationManagerImpl::IsBindingAllowed(
-        /*requires_explicit_enable=*/false));
+
+  void TearDown() override {
+#if BUILDFLAG(IS_ANDROID)
+    base::android::device_info::reset_is_automotive_for_testing();
+#endif  // BUILDFLAG(IS_ANDROID)
   }
+};
+
+TEST_F(ComponentUpdateUtilTest, ShouldRegisterLanguagePackUpdatesByDefault) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitWithEmptyFeatureAndFieldTrialLists();
+  EXPECT_TRUE(ShouldRegisterLanguagePackUpdates());
 }
+
+TEST_F(ComponentUpdateUtilTest,
+       ShouldNotRegisterLanguagePackUpdatesWhenFeatureDisabled) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndDisableFeature(blink::features::kTranslationAPI);
+  EXPECT_FALSE(ShouldRegisterLanguagePackUpdates());
+}
+
+#if BUILDFLAG(IS_ANDROID)
+TEST_F(ComponentUpdateUtilTest,
+       ShouldNotRegisterLanguagePackUpdatesOnAutomotive) {
+  base::test::ScopedFeatureList feature_list(blink::features::kTranslationAPI);
+  base::android::device_info::set_is_automotive_for_testing(true);
+  EXPECT_FALSE(ShouldRegisterLanguagePackUpdates());
+}
+#endif  // BUILDFLAG(IS_ANDROID)
 
 }  // namespace
 }  // namespace on_device_translation
