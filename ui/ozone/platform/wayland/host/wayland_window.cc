@@ -1223,26 +1223,6 @@ const WaylandWindow* WaylandWindow::GetRootParentWindow() const {
   return parent_window_ ? parent_window_->GetRootParentWindow() : this;
 }
 
-void WaylandWindow::OnEnteredOutput() {
-  // Wayland does weird things for menus so instead of tracking outputs that
-  // we entered or left, we take that from the parent window and ignore this
-  // event.
-  if (AsWaylandPopup()) {
-    return;
-  }
-  OnEnteredOutputScaleChanged();
-}
-
-void WaylandWindow::OnLeftOutput() {
-  // Wayland does weird things for menus so instead of tracking outputs that
-  // we entered or left, we take that from the parent window and ignore this
-  // event.
-  if (AsWaylandPopup()) {
-    return;
-  }
-  OnEnteredOutputScaleChanged();
-}
-
 WaylandWindow* WaylandWindow::GetTopMostChildWindow() {
   return child_popup_ ? child_popup_->GetTopMostChildWindow() : this;
 }

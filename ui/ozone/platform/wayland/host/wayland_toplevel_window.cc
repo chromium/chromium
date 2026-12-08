@@ -1224,6 +1224,40 @@ base::WeakPtr<WaylandWindow> WaylandToplevelWindow::AsWeakPtr() {
   return weak_ptr_factory_.GetWeakPtr();
 }
 
+void WaylandToplevelWindow::OnEnteredOutputsChanged() {
+  auto weak_this = weak_ptr_factory_.GetWeakPtr();
+  OnEnteredOutputScaleChanged();
+  if (!weak_this || shutting_down()) {
+    return;
+  }
+
+  // Wayland clients don't know the window position, so moving the window to
+  // another output doesn't change the origin of its bounds. Notify the
+  // delegate as if the window moved so that it updates state that depends on
+  // the window's display, e.g. window.screen.
+  const auto preferred_output_id = GetPreferredEnteredOutputId();
+  if (!preferred_output_id) {
+    return;
+  }
+  auto previous_output_id = last_preferred_entered_output_id_;
+  if (!previous_output_id) {
+    // Until the window enters an output, its display is the primary one (see
+    // WaylandScreen::GetDisplayForAcceleratedWidget()), so entering the
+    // primary output for the first time isn't a move. Reporting it as one
+    // would, e.g., close a <select> popup opened before the enter event.
+    const auto* primary_output =
+        connection()->wayland_output_manager()->GetPrimaryOutput();
+    if (primary_output) {
+      previous_output_id = primary_output->output_id();
+    }
+  }
+  last_preferred_entered_output_id_ = preferred_output_id;
+  if (preferred_output_id == previous_output_id) {
+    return;
+  }
+  delegate()->OnBoundsChanged({/*origin_changed=*/true});
+}
+
 bool WaylandToplevelWindow::IsClientControlledWindowMovementSupported() const {
   auto* window_drag_controller = connection()->window_drag_controller();
   CHECK(window_drag_controller, base::NotFatalUntil::M163);

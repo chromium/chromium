@@ -404,13 +404,9 @@ class WaylandWindow : public PlatformWindow,
   WaylandWindow* GetXdgParentWindow();
 
   // Called by the WaylandSurface attached to this window when that surface
-  // becomes partially or fully within the scanout region of an output that it
-  // wasn't before.
-  void OnEnteredOutput();
-
-  // Called by the WaylandSurface attached to this window when that surface
-  // becomes fully outside of one of outputs that it previously resided on.
-  void OnLeftOutput();
+  // enters or leaves an output. Popups and bubbles take their entered outputs
+  // from the parent window, so this does nothing by default.
+  virtual void OnEnteredOutputsChanged() {}
 
   // Returns true iff this window is opaque.
   bool IsOpaqueWindow() const;

@@ -18,6 +18,7 @@
 #include "ui/display/types/native_display_delegate.h"
 #include "ui/gfx/geometry/size.h"
 #include "ui/gfx/geometry/vector2d.h"
+#include "ui/ozone/platform/wayland/host/wayland_output.h"
 #include "ui/ozone/platform/wayland/host/wayland_window.h"
 #include "ui/ozone/platform/wayland/host/xdg_session.h"
 #include "ui/ozone/public/platform_session_manager.h"
@@ -97,6 +98,7 @@ class WaylandToplevelWindow : public WaylandWindow,
   void OnFrameCallbackOcclusionChanged() override;
   void SetWindowGeometry(const PlatformWindowDelegate::State& state) override;
   base::WeakPtr<WaylandWindow> AsWeakPtr() override;
+  void OnEnteredOutputsChanged() override;
 
   // WmDragHandler:
   bool ShouldReleaseCaptureForDrag(ui::OSExchangeData* data) const override;
@@ -428,6 +430,10 @@ class WaylandToplevelWindow : public WaylandWindow,
   std::unique_ptr<GtkSurface1> gtk_surface1_;
   std::string gtk_unique_bus_name_;
   std::string gtk_application_object_path_;
+
+  // The last known result of GetPreferredEnteredOutputId(), used to notify the
+  // delegate when the window moves to another output.
+  std::optional<WaylandOutput::Id> last_preferred_entered_output_id_;
 
   base::WeakPtrFactory<WaylandToplevelWindow> weak_ptr_factory_{this};
 };

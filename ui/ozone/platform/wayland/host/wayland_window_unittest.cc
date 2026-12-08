@@ -4402,6 +4402,118 @@ TEST_P(WaylandWindowTest, WaylandPopupInitialBufferUsesParentScale) {
   });
 }
 
+// Tests that the delegate is notified of an origin change when the window moves
+// to another output, even if the outputs have the same scale. This is needed
+// for clients to update display-dependent state like window.screen.
+TEST_P(WaylandWindowTest, NotifiesOriginChangedOnPreferredOutputChange) {
+  VerifyAndClearExpectations();
+
+  PostToServerAndWait([](wl::TestWaylandServerThread* server) {
+    wl::TestOutput* output1 = server->output();
+    output1->SetPhysicalAndLogicalBounds({1920, 1080});
+    output1->Flush();
+    server->CreateAndInitializeOutput(
+        wl::TestOutputMetrics({1920, 0, 1920, 1080}));
+  });
+  WaitForAllDisplaysReady();
+
+  ASSERT_EQ(2u, screen_->GetAllDisplays().size());
+  const uint32_t output1_id =
+      screen_->GetOutputIdForDisplayId(screen_->GetAllDisplays().at(0).id());
+  const uint32_t output2_id =
+      screen_->GetOutputIdForDisplayId(screen_->GetAllDisplays().at(1).id());
+  const uint32_t wl_output1_id = GetObjIdForOutput(output1_id);
+  const uint32_t wl_output2_id = GetObjIdForOutput(output2_id);
+
+  auto send_enter = [&](uint32_t wl_output_id) {
+    PostToServerAndWait(
+        [id = surface_id_, wl_output_id](wl::TestWaylandServerThread* server) {
+          wl_surface_send_enter(
+              server->GetObject<wl::MockSurface>(id)->resource(),
+              server->GetObject<wl::TestOutput>(wl_output_id)->resource());
+        });
+  };
+  auto send_leave = [&](uint32_t wl_output_id) {
+    PostToServerAndWait(
+        [id = surface_id_, wl_output_id](wl::TestWaylandServerThread* server) {
+          wl_surface_send_leave(
+              server->GetObject<wl::MockSurface>(id)->resource(),
+              server->GetObject<wl::TestOutput>(wl_output_id)->resource());
+        });
+  };
+  auto expect_origin_changed = [&]() {
+    EXPECT_CALL(delegate_, OnBoundsChanged(_))
+        .WillOnce([](const PlatformWindowDelegate::BoundsChange& change) {
+          EXPECT_TRUE(change.origin_changed);
+        });
+  };
+
+  // Until it enters an output, the window is considered to be on the primary
+  // output, so entering it isn't a move.
+  ASSERT_EQ(
+      output1_id,
+      connection_->wayland_output_manager()->GetPrimaryOutput()->output_id());
+  EXPECT_CALL(delegate_, OnBoundsChanged(_)).Times(0);
+  send_enter(wl_output1_id);
+  VerifyAndClearExpectations();
+
+  // Entering a second output with the same scale doesn't change the preferred
+  // output.
+  EXPECT_CALL(delegate_, OnBoundsChanged(_)).Times(0);
+  send_enter(wl_output2_id);
+  VerifyAndClearExpectations();
+
+  // Leaving the first output moves the window to the second one.
+  expect_origin_changed();
+  send_leave(wl_output1_id);
+  VerifyAndClearExpectations();
+  EXPECT_EQ(window_->GetPreferredEnteredOutputId(), output2_id);
+
+  // Moving back to the first output is a move too.
+  expect_origin_changed();
+  send_enter(wl_output1_id);
+  send_leave(wl_output2_id);
+  VerifyAndClearExpectations();
+  EXPECT_EQ(window_->GetPreferredEnteredOutputId(), output1_id);
+}
+
+// Tests that the delegate is notified of an origin change when the window first
+// enters an output other than the primary one, since its display was assumed to
+// be the primary one until then.
+TEST_P(WaylandWindowTest, NotifiesOriginChangedOnFirstEnterOfNonPrimaryOutput) {
+  VerifyAndClearExpectations();
+
+  PostToServerAndWait([](wl::TestWaylandServerThread* server) {
+    wl::TestOutput* output1 = server->output();
+    output1->SetPhysicalAndLogicalBounds({1920, 1080});
+    output1->Flush();
+    server->CreateAndInitializeOutput(
+        wl::TestOutputMetrics({1920, 0, 1920, 1080}));
+  });
+  WaitForAllDisplaysReady();
+
+  ASSERT_EQ(2u, screen_->GetAllDisplays().size());
+  const uint32_t output2_id =
+      screen_->GetOutputIdForDisplayId(screen_->GetAllDisplays().at(1).id());
+  ASSERT_NE(
+      output2_id,
+      connection_->wayland_output_manager()->GetPrimaryOutput()->output_id());
+  const uint32_t wl_output2_id = GetObjIdForOutput(output2_id);
+
+  EXPECT_CALL(delegate_, OnBoundsChanged(_))
+      .WillOnce([](const PlatformWindowDelegate::BoundsChange& change) {
+        EXPECT_TRUE(change.origin_changed);
+      });
+  PostToServerAndWait(
+      [id = surface_id_, wl_output2_id](wl::TestWaylandServerThread* server) {
+        wl_surface_send_enter(
+            server->GetObject<wl::MockSurface>(id)->resource(),
+            server->GetObject<wl::TestOutput>(wl_output2_id)->resource());
+      });
+  VerifyAndClearExpectations();
+  EXPECT_EQ(window_->GetPreferredEnteredOutputId(), output2_id);
+}
+
 // Tests that a WaylandWindow uses the entered output with largest scale
 // factor as the preferred output. If scale factors are equal, the very first
 // entered display is used.

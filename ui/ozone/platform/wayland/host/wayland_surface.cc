@@ -897,7 +897,7 @@ void WaylandSurface::OnEnter(void* data,
   }
 
   if (self->root_window_) {
-    self->root_window_->OnEnteredOutput();
+    self->root_window_->OnEnteredOutputsChanged();
   }
 }
 
@@ -955,7 +955,7 @@ void WaylandSurface::RemoveEnteredOutput(uint32_t output_id) {
   entered_outputs_.erase(it);
 
   if (root_window_)
-    root_window_->OnLeftOutput();
+    root_window_->OnEnteredOutputsChanged();
 }
 
 void WaylandSurface::SetImageDescription(const gfx::ColorSpace& color_space,
