@@ -4428,7 +4428,8 @@ if (enable_java_templates) {
       }
       if (defined(_dex_needs_classpath)) {
         dex_needs_classpath = _dex_needs_classpath
-      } else if (defined(invoker.bytecode_rewriter)) {
+      } else if (defined(invoker.bytecode_rewriter) && _is_prebuilt) {
+        # Prebuilts do not have a .javac.build_config.json.
         needs_full_javac_classpath = true
       }
       if (defined(_enable_bytecode_checks) && _enable_bytecode_checks) {
@@ -4845,12 +4846,31 @@ if (enable_java_templates) {
 
       _rewritten_jar = "$target_out_dir/${target_name}.rewritten.jar"
       _rewritten_jar_target_name = "${target_name}__rewritten"
-      _rebased_build_config = rebase_path(_build_config, root_build_dir)
+
+      # Rewriters need only class hierarchy information, so use interface jars
+      # (except for prebuilts, which do not have a .javac.build_config.json).
+      if (_is_prebuilt) {
+        _rewriter_build_config = _build_config
+        _rewriter_classpath_key = "javac_full_classpath"
+        _rewriter_sdk_key = "sdk_jars"
+        _rewriter_classpath_deps = _javac_classpath_deps
+      } else {
+        _rewriter_build_config = _javac_build_config
+        _rewriter_classpath_key = "javac_full_interface_classpath"
+        _rewriter_sdk_key = "sdk_interface_jars"
+        _rewriter_classpath_deps = _header_classpath_deps
+        if (_omit_apk_classpath) {
+          # javac_full_interface_classpath still lists these.
+          _rewriter_classpath_deps += _java_header_deps
+        }
+      }
+      _rebased_build_config =
+          rebase_path(_rewriter_build_config, root_build_dir)
 
       python_action(_rewritten_jar_target_name) {
         python_binary = "//build/android:bytecode_rewriter"
         inputs = bytecode_rewriter_inputs + [
-                   _build_config,
+                   _rewriter_build_config,
                    _unprocessed_jar_path,
                  ]
         outputs = [ _rewritten_jar ]
@@ -4861,9 +4881,9 @@ if (enable_java_templates) {
           "--tool",
           invoker.bytecode_rewriter,
           "--classpath",
-          "@FileArg($_rebased_build_config:javac_full_classpath)",
+          "@FileArg($_rebased_build_config:$_rewriter_classpath_key)",
           "--classpath",
-          "@FileArg($_rebased_build_config:sdk_jars)",
+          "@FileArg($_rebased_build_config:$_rewriter_sdk_key)",
           "--input-jar",
           rebase_path(_unprocessed_jar_path, root_build_dir),
           "--output-jar",
@@ -4872,7 +4892,7 @@ if (enable_java_templates) {
         if (defined(invoker.bytecode_rewriter_args)) {
           args += invoker.bytecode_rewriter_args
         }
-        deps = _unprocessed_jar_deps + _javac_classpath_deps
+        deps = _unprocessed_jar_deps + _rewriter_classpath_deps
       }
 
       _unprocessed_jar_deps += [ ":$_rewritten_jar_target_name" ]
