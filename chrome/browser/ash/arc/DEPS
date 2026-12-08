@@ -21,7 +21,6 @@ include_rules = [
   "+chrome/browser/ui/simple_message_box.h",
   "+chrome/browser/ui/webui/ash",
   "+chrome/browser/webshare",
-  "+chrome/test/base",
 
   # Dependencies outside of //chrome:
   "+services/tracing/public",
@@ -33,6 +32,14 @@ include_rules = [
 ]
 
 specific_include_rules = {
+  # Only tests need chrome/test/base, here and in every subdirectory.
+  ".*(unittest|browsertest)\\.cc": [
+    "+chrome/test/base",
+  ],
+  "arc_integration_test\\.cc": [
+    "+chrome/test/base/chromeos/crosier",
+  ],
+
   "arc_util_unittest\\.cc": [
     "+chrome/browser/ash/policy/core/device_local_account.h",
     "+chrome/browser/ash/settings/scoped_cros_settings_test_helper.h",

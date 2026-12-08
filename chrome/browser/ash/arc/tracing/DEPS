@@ -16,13 +16,17 @@ include_rules = [
   "+chrome/browser/ash/arc",
   "+chrome/browser/ash/profiles",
   "+chrome/browser/profiles",
-  "+chrome/test/base",
 
   # Dependencies outside of //chrome:
   "+third_party/perfetto/protos",
 ]
 
 specific_include_rules = {
+  # The test base its tests share.
+  "overview_tracing_test_base\\.(cc|h)": [
+    "+chrome/test/base/chrome_ash_test_base.h",
+    "+chrome/test/base/testing_profile.h",
+  ],
   # Only tests need these //chrome dependencies.
   "(arc_system_stat_collector_unittest|arc_tracing_model_unittest)\\.cc": [
     "+chrome/common/chrome_paths.h",

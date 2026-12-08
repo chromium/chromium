@@ -15,10 +15,14 @@ include_rules = [
   "+chrome/browser/ash/arc",
   "+chrome/browser/profiles",
   "+chrome/grit",
-  "+chrome/test/base",
 ]
 
 specific_include_rules = {
+  # The test base its tests share.
+  "game_controls_test_base\\.(cc|h)": [
+    "+chrome/test/base/chrome_ash_test_base.h",
+    "+chrome/test/base/testing_profile.h",
+  ],
   "input_overlay_resources_util\\.cc": [
     "+components/arc/grit/input_overlay_resources.h",
   ],

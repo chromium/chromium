@@ -30,7 +30,6 @@ include_rules = [
   "+chrome/browser/ui/ash/shelf",
   "+chrome/browser/ui/browser_commands.h",
   "+chrome/browser/ui/webui/ash",
-  "+chrome/test/base",
 ]
 
 specific_include_rules = {
