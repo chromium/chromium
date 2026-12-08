@@ -9,7 +9,6 @@
 #import <optional>
 #import <string>
 #import <string_view>
-#import <utility>
 #import <vector>
 
 #import "base/functional/callback.h"
@@ -81,11 +80,6 @@ class ResponseSimulatingNavigationManager : public web::FakeNavigationManager {
     simulated_response_url_ = url;
   }
 
-  // Overrides the MIME type used for the simulated `NSURLResponse`.
-  void set_simulated_response_mime_type(std::optional<std::string> mime_type) {
-    simulated_response_mime_type_ = std::move(mime_type);
-  }
-
   // Returns the last `PolicyDecision` produced by `ShouldAllowResponse`.
   const std::optional<web::WebStatePolicyDecider::PolicyDecision>&
   last_response_decision() const {
@@ -98,7 +92,6 @@ class ResponseSimulatingNavigationManager : public web::FakeNavigationManager {
 
   raw_ptr<web::FakeWebState> web_state_ = nullptr;
   std::optional<GURL> simulated_response_url_;
-  std::optional<std::string> simulated_response_mime_type_ = "text/html";
   std::optional<web::WebStatePolicyDecider::PolicyDecision>
       last_response_decision_;
   base::WeakPtrFactory<ResponseSimulatingNavigationManager> weak_ptr_factory_{

@@ -7,15 +7,12 @@
 #import <algorithm>
 #import <optional>
 #import <string>
-#import <string_view>
 #import <utility>
 
 #import "base/check_deref.h"
 #import "base/check_op.h"
-#import "base/containers/fixed_flat_set.h"
 #import "base/functional/bind.h"
 #import "base/location.h"
-#import "base/strings/string_util.h"
 #import "base/strings/stringprintf.h"
 #import "base/task/sequenced_task_runner.h"
 #import "base/types/pass_key.h"
@@ -31,7 +28,6 @@
 #import "components/prefs/pref_service.h"
 #import "components/safe_browsing/core/common/safe_browsing_prefs.h"
 #import "ios/chrome/browser/intelligence/actor/model/actor_task.h"
-#import "ios/chrome/browser/intelligence/actor/model/actor_web_state_policy_decider.h"
 #import "ios/chrome/browser/intelligence/actor/tools/model/actor_task_form_filling_handler.h"
 #import "ios/chrome/browser/intelligence/actor/tools/model/actor_tool_factory.h"
 #import "ios/chrome/browser/intelligence/actor/tools/model/actor_tool_request.h"
@@ -43,7 +39,6 @@
 #import "ios/chrome/browser/intelligence/actor/tools/utils/profile_context_resolver.h"
 #import "ios/chrome/browser/intelligence/features/features.h"
 #import "ios/web/public/web_state.h"
-#import "net/base/mime_util.h"
 #import "third_party/abseil-cpp/absl/container/flat_hash_set.h"
 #import "url/gurl.h"
 #import "url/origin.h"
@@ -73,80 +68,6 @@ origin_gating::Decision BlockIfSafeBrowsingDisabled(
   return safe_browsing::IsSafeBrowsingEnabled(*prefs)
              ? origin_gating::Decision::kNoDecision
              : origin_gating::Decision::kBlocked;
-}
-
-// Returns whether `mime_type` is a structured data or script MIME type (JSON,
-// XML, JavaScript, CSV/TSV) that the actor should not navigate to.
-bool IsDangerousMimeType(std::string_view mime_type) {
-  std::string parsed_mime;
-  if (!net::ParseMimeType(mime_type, &parsed_mime, /*params=*/nullptr)) {
-    return false;
-  }
-  const std::string mime_lower = base::ToLowerASCII(parsed_mime);
-
-  static constexpr auto kBlockedTabularTypes =
-      base::MakeFixedFlatSet<std::string_view>({
-          "text/csv",
-          "text/comma-separated-values",
-          "text/tsv",
-          "text/tab-separated-values",
-      });
-
-  // Matches WHATWG JavaScript MIME types
-  // (https://html.spec.whatwg.org/#javascript-mime-type).
-  static constexpr auto kJavascriptMimeTypes =
-      base::MakeFixedFlatSet<std::string_view>({
-          "application/ecmascript",
-          "application/javascript",
-          "application/x-ecmascript",
-          "application/x-javascript",
-          "text/ecmascript",
-          "text/javascript",
-          "text/javascript1.0",
-          "text/javascript1.1",
-          "text/javascript1.2",
-          "text/javascript1.3",
-          "text/javascript1.4",
-          "text/javascript1.5",
-          "text/jscript",
-          "text/livescript",
-          "text/x-ecmascript",
-          "text/x-javascript",
-      });
-
-  if (kBlockedTabularTypes.contains(mime_lower) ||
-      kJavascriptMimeTypes.contains(mime_lower)) {
-    return true;
-  }
-
-  // Matches WHATWG JSON and XML MIME types
-  // (https://mimesniff.spec.whatwg.org/#json-mime-type,
-  // https://mimesniff.spec.whatwg.org/#xml-mime-type).
-  return mime_lower == "application/json" || mime_lower == "text/json" ||
-         mime_lower == "text/xml" || mime_lower == "application/xml" ||
-         net::MatchesMimeType(
-             "*+json", mime_lower,
-             net::MimeTypeValidationLevel::kWildcardSlashAndTokens) ||
-         net::MatchesMimeType(
-             "*+xml", mime_lower,
-             net::MimeTypeValidationLevel::kWildcardSlashAndTokens);
-}
-
-// Blocks navigation responses with dangerous MIME types (e.g., JSON, XML,
-// JavaScript, CSV/TSV).
-origin_gating::Decision BlockDangerousMimeType(
-    origin_gating::GatingDecisionContext* context,
-    const origin_gating::GateableEvent& event) {
-  // Context may be null in callers/tests that do not attach response metadata.
-  if (!context) {
-    return origin_gating::Decision::kNoDecision;
-  }
-  const auto* response_context =
-      static_cast<const NavigationResponseGatingContext*>(context);
-  return response_context->response_mime_type.transform(&IsDangerousMimeType)
-                 .value_or(false)
-             ? origin_gating::Decision::kBlocked
-             : origin_gating::Decision::kNoDecision;
 }
 
 // Evaluates the destination against the Actor Safety List component data.
@@ -513,12 +434,6 @@ origin_gating::OriginGatingConfiguration ActorEngine::CreateOriginGatingConfig(
                                       base::Unretained(prefs)),
                   ActorCustomPredicate::kSafeBrowsing),
               kRequestsAndPageActions),
-          origin_gating::PredicateConfiguration(
-              /*predicate=*/origin_gating::CustomPredicate(
-                  base::BindRepeating(&BlockDangerousMimeType),
-                  ActorCustomPredicate::kDangerousMimeType),
-              /*applicable_events=*/
-              {origin_gating::GateableEvent::kNavigationResponse}),
           origin_gating::PredicateConfiguration(
               /*predicate=*/origin_gating::DecisionSource::kEnterprisePolicy,
               /*events=*/

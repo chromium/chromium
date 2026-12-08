@@ -3,37 +3,11 @@
 // found in the LICENSE file.
 
 #import "ios/chrome/browser/intelligence/actor/model/actor_web_state_policy_decider.h"
-
-#import <optional>
-#import <string>
-#import <utility>
-
-#import "base/strings/string_util.h"
-#import "base/strings/sys_string_conversions.h"
 #import "ios/chrome/browser/intelligence/features/features.h"
 #import "ios/web/public/web_state.h"
 #import "net/base/apple/url_conversions.h"
 
-namespace {
-
-// Extracts and lowercases the MIME type from `response`, or returns
-// `std::nullopt` if absent or empty.
-std::optional<std::string> ExtractMimeType(NSURLResponse* response) {
-  NSString* mime_type = response.MIMEType;
-  if (mime_type.length == 0) {
-    return std::nullopt;
-  }
-  return base::ToLowerASCII(base::SysNSStringToUTF8(mime_type));
-}
-
-}  // namespace
-
 namespace actor {
-
-NavigationResponseGatingContext::NavigationResponseGatingContext(
-    std::optional<std::string> response_mime_type)
-    : response_mime_type(std::move(response_mime_type)) {}
-NavigationResponseGatingContext::~NavigationResponseGatingContext() = default;
 
 ActorWebStatePolicyDecider::ActorWebStatePolicyDecider(
     web::WebState* web_state,
@@ -146,8 +120,7 @@ void ActorWebStatePolicyDecider::ShouldAllowResponse(
 
   const GURL source_url =
       web_state() ? web_state()->GetLastCommittedURL() : GURL();
-  auto context = std::make_unique<NavigationResponseGatingContext>(
-      ExtractMimeType(response));
+  auto context = std::make_unique<origin_gating::GatingDecisionContext>();
 
   gating_checker->ComputeGatingDecision(
       std::move(context),

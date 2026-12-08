@@ -5,32 +5,21 @@
 #ifndef IOS_CHROME_BROWSER_INTELLIGENCE_ACTOR_MODEL_ACTOR_WEB_STATE_POLICY_DECIDER_H_
 #define IOS_CHROME_BROWSER_INTELLIGENCE_ACTOR_MODEL_ACTOR_WEB_STATE_POLICY_DECIDER_H_
 
-#import <optional>
-#import <string>
-
 #import "base/functional/callback.h"
 #import "base/memory/raw_ptr.h"
 #import "base/memory/weak_ptr.h"
 #import "components/actor/public/mojom/actor_types.mojom-forward.h"
-#import "components/origin_gating/core/gating_decision.h"
 #import "components/origin_gating/core/origin_gating_checker.h"
 #import "components/origin_gating/core/origin_gating_service.h"
 #import "ios/chrome/browser/intelligence/actor/public/actor_types.h"
 #import "ios/web/public/navigation/web_state_policy_decider.h"
 
+namespace origin_gating {
+struct GatingDecision;
+class GatingDecisionContext;
+}  // namespace origin_gating
+
 namespace actor {
-
-// Context passed to `OriginGatingChecker::ComputeGatingDecision` for
-// `GateableEvent::kNavigationResponse` checks so response-specific
-// predicates can inspect the response MIME type.
-struct NavigationResponseGatingContext
-    : public origin_gating::GatingDecisionContext {
-  explicit NavigationResponseGatingContext(
-      std::optional<std::string> response_mime_type);
-  ~NavigationResponseGatingContext() override;
-
-  std::optional<std::string> response_mime_type;
-};
 
 // Callback invoked when a navigation is blocked by origin gating.
 using NavigationBlockedCallback =
