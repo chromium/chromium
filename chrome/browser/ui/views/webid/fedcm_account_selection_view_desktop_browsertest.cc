@@ -491,12 +491,10 @@ class FedCmActorBrowserTest : public FedCmBrowserTest {
         actor::TestTaskSourceInfo(), actor::NoEnterprisePolicyChecker());
     actor::ActorTask* task = actor_keyed_service->GetTask(task_id);
 
-    std::unique_ptr<actor::ToolRequest> click_on_nothing_action =
-        actor::MakeClickRequest(*task_tab, gfx::Point(1, 1));
-    actor::ActResultFuture click_result;
-    task->Act(actor::ToRequestList(click_on_nothing_action),
-              click_result.GetCallback());
-    actor::ExpectOkResult(click_result);
+    base::test::TestFuture<actor::mojom::ActionResultPtr> add_tab_result;
+    task->AddTab(task_tab->GetHandle(), /*stop_task_on_detach=*/false,
+                 add_tab_result.GetCallback());
+    actor::ExpectOkResult(*add_tab_result.Get());
   }
 
   // Have the given tab trigger a continuation popup that we expect to not be
