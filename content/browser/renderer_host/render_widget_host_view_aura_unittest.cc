@@ -36,6 +36,7 @@
 #include "build/build_config.h"
 #include "cc/trees/render_frame_metadata.h"
 #include "components/input/event_with_latency_info.h"
+#include "components/input/features.h"
 #include "components/input/input_router.h"
 #include "components/input/mouse_wheel_event_queue.h"
 #include "components/input/native_web_keyboard_event.h"
@@ -96,6 +97,7 @@
 #include "third_party/blink/public/common/input/synthetic_web_input_event_builders.h"
 #include "third_party/blink/public/mojom/input/touch_event.mojom.h"
 #include "ui/aura/client/aura_constants.h"
+#include "ui/aura/client/drag_drop_client.h"
 #include "ui/aura/client/window_parenting_client.h"
 #include "ui/aura/env.h"
 #include "ui/aura/layout_manager.h"
@@ -4118,6 +4120,153 @@ TEST_F(RenderWidgetHostViewAuraTest, UpdateCursorIfOverSelf) {
   aura::Env::GetInstance()->SetLastMouseLocation(gfx::Point(161, 161));
   view_->UpdateCursorIfOverSelf();
   EXPECT_EQ(0, cursor_client.calls_to_set_cursor());
+}
+
+TEST_F(RenderWidgetHostViewAuraTest, UpdateCursorWhenCapturedOutsideWindow) {
+  base::test::ScopedFeatureList scoped_feature_list(
+      input::features::kCustomCursorViewportContainment);
+  class ScopedTestDragDropClient : public aura::client::DragDropClient {
+   public:
+    explicit ScopedTestDragDropClient(aura::Window* root_window)
+        : root_window_(root_window) {
+      aura::client::SetDragDropClient(root_window_, this);
+    }
+    ~ScopedTestDragDropClient() override {
+      aura::client::SetDragDropClient(root_window_, nullptr);
+    }
+
+    ui::mojom::DragOperation StartDragAndDrop(
+        std::unique_ptr<ui::OSExchangeData> data,
+        aura::Window* root_window,
+        aura::Window* source_window,
+        const gfx::Point& screen_location,
+        int allowed_operations,
+        ui::mojom::DragEventSource source) override {
+      return ui::mojom::DragOperation::kNone;
+    }
+#if BUILDFLAG(IS_LINUX)
+    void UpdateDragImage(const gfx::ImageSkia& image,
+                         const gfx::Vector2d& offset) override {}
+#endif
+    void DragCancel() override {}
+    bool IsDragDropInProgress() override { return in_progress_; }
+    void AddObserver(aura::client::DragDropClientObserver* observer) override {}
+    void RemoveObserver(
+        aura::client::DragDropClientObserver* observer) override {}
+
+    void set_in_progress(bool in_progress) { in_progress_ = in_progress; }
+
+   private:
+    raw_ptr<aura::Window> root_window_;
+    bool in_progress_ = false;
+  };
+
+  InitViewForFrame(nullptr);
+  ParentHostView(view_, parent_view_);
+  view_->SetBounds(gfx::Rect(60, 60, 100, 100));
+  view_->ShowWithVisibility(PageVisibilityState::kVisible);
+  view_->set_use_real_should_skip_cursor_update(true);
+
+  aura::Window* root_window = parent_view_->GetNativeView()->GetRootWindow();
+  aura::test::TestCursorClient cursor_client(root_window);
+  ScopedTestDragDropClient drag_drop_client(root_window);
+
+  // Move pointer outside both `view_` and `root_window` while `view_` holds
+  // mouse capture: cursor updates must still apply so custom cursors can be
+  // replaced with the default pointer during a drag.
+  aura::Env::GetInstance()->SetLastMouseLocation(gfx::Point(-50, -50));
+  view_->GetNativeView()->SetCapture();
+  ASSERT_TRUE(view_->GetNativeView()->HasCapture());
+
+  cursor_client.reset_calls_to_set_cursor();
+  view_->UpdateCursorIfOverSelf();
+  EXPECT_EQ(1, cursor_client.calls_to_set_cursor());
+
+  // During an active HTML5 drag-and-drop session, `DragDropClient` owns the
+  // cursor, so `UpdateCursorIfOverSelf()` must not overwrite it outside
+  // `view_`.
+  drag_drop_client.set_in_progress(true);
+  cursor_client.reset_calls_to_set_cursor();
+  view_->UpdateCursorIfOverSelf();
+  EXPECT_EQ(0, cursor_client.calls_to_set_cursor());
+
+  view_->GetNativeView()->ReleaseCapture();
+}
+
+TEST_F(RenderWidgetHostViewAuraTest,
+       CustomCursorSizeChangeRefreshesContainment) {
+  base::test::ScopedFeatureList scoped_feature_list(
+      input::features::kCustomCursorViewportContainment);
+  class CustomSizeCursorClient : public RecordingCursorClient {
+   public:
+    explicit CustomSizeCursorClient(aura::Window* root_window)
+        : RecordingCursorClient(root_window) {}
+
+    void SetCustomCursorSize(std::optional<int> custom_cursor_size) override {
+      custom_cursor_size_ = custom_cursor_size;
+      for (auto& observer : size_observers_) {
+        observer.OnCustomCursorSizeChanged(custom_cursor_size_);
+      }
+    }
+
+    std::optional<int> GetCustomCursorSize() const override {
+      return custom_cursor_size_;
+    }
+
+    void AddObserver(aura::client::CursorClientObserver* observer) override {
+      RecordingCursorClient::AddObserver(observer);
+      size_observers_.AddObserver(observer);
+    }
+
+    void RemoveObserver(aura::client::CursorClientObserver* observer) override {
+      size_observers_.RemoveObserver(observer);
+      RecordingCursorClient::RemoveObserver(observer);
+    }
+
+   private:
+    std::optional<int> custom_cursor_size_;
+    base::ObserverList<aura::client::CursorClientObserver>::Unchecked
+        size_observers_;
+  };
+
+  InitViewForFrame(nullptr);
+  ParentHostView(view_, parent_view_);
+  view_->SetBounds(gfx::Rect(0, 0, 200, 200));
+  view_->ShowWithVisibility(PageVisibilityState::kVisible);
+
+  aura::Window* root_window = parent_view_->GetNativeView()->GetRootWindow();
+  CustomSizeCursorClient cursor_client(root_window);
+  cursor_client.AddObserver(view_);
+  aura::Env::GetInstance()->SetLastMouseLocation(gfx::Point(40, 40));
+
+  SkBitmap bitmap;
+  bitmap.allocN32Pixels(40, 40);
+  bitmap.eraseColor(SK_ColorRED);
+  const ui::Cursor custom_cursor =
+      ui::Cursor::NewCustom(std::move(bitmap), gfx::Point(20, 20), 1.0f);
+
+  // At (40, 40) with default cursor size, the 40x40 cursor covers [20, 60]^2
+  // and fits inside the 200x200 viewport.
+  view_->GetCursorManager()->UpdateCursorPosition(gfx::PointF(40, 40));
+  view_->UpdateCursor(custom_cursor);
+  EXPECT_EQ(ui::mojom::CursorType::kCustom,
+            view_->GetCursorManager()->GetLastSetCursorTypeForTesting());
+  EXPECT_EQ(ui::mojom::CursorType::kCustom, cursor_client.GetCursor().type());
+
+  // Scaling custom cursor height to 100 DIPs makes it 100x100 with hotspot
+  // (50, 50), so at (40, 40) it extends past (0, 0) and falls back to kPointer.
+  cursor_client.SetCustomCursorSize(100);
+  EXPECT_EQ(ui::mojom::CursorType::kPointer,
+            view_->GetCursorManager()->GetLastSetCursorTypeForTesting());
+  EXPECT_EQ(ui::mojom::CursorType::kPointer, cursor_client.GetCursor().type());
+
+  // Restoring default cursor size restores the custom cursor.
+  cursor_client.SetCustomCursorSize(std::nullopt);
+  EXPECT_EQ(ui::mojom::CursorType::kCustom,
+            view_->GetCursorManager()->GetLastSetCursorTypeForTesting());
+  EXPECT_EQ(ui::mojom::CursorType::kCustom, cursor_client.GetCursor().type());
+
+  cursor_client.RemoveObserver(view_);
 }
 
 // A cursor update from the renderer is displayed while the pointer is over the

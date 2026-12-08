@@ -31,6 +31,7 @@
 #include "cc/trees/layer_tree_settings.h"
 #include "components/input/cursor_manager.h"
 #include "components/input/events_helper.h"
+#include "components/input/features.h"
 #include "components/input/render_widget_host_input_event_router.h"
 #include "components/input/render_widget_host_view_input.h"
 #include "components/viz/common/features.h"
@@ -72,6 +73,7 @@
 #include "ui/aura/client/aura_constants.h"
 #include "ui/aura/client/cursor_client.h"
 #include "ui/aura/client/cursor_client_observer.h"
+#include "ui/aura/client/drag_drop_client.h"
 #include "ui/aura/client/focus_client.h"
 #include "ui/aura/client/screen_position_client.h"
 #include "ui/aura/client/transient_window_client.h"
@@ -947,6 +949,10 @@ bool RenderWidgetHostViewAura::ShouldSkipCursorUpdate() const {
   display::Screen* screen = display::Screen::Get();
   CHECK(screen);
 
+  if (HasNonDragMouseCapture()) {
+    return false;
+  }
+
 #if !BUILDFLAG(IS_CHROMEOS)
   // Ignore cursor update messages if the window under the cursor is neither us
   // nor the unbounded surface spawned by this view, which shows this view's
@@ -1151,6 +1157,9 @@ void RenderWidgetHostViewAura::SetInsets(const gfx::Insets& insets) {
     }
     SynchronizeVisualProperties(cc::DeadlinePolicy::UseDefaultDeadline(),
                                 window_->GetLocalSurfaceId());
+    if (cursor_manager_) {
+      cursor_manager_->RefreshCursor();
+    }
   }
 }
 
@@ -1184,6 +1193,19 @@ void RenderWidgetHostViewAura::DisplayCursor(const ui::Cursor& cursor) {
 
 input::CursorManager* RenderWidgetHostViewAura::GetCursorManager() {
   return cursor_manager_.get();
+}
+
+std::optional<int> RenderWidgetHostViewAura::GetCustomCursorSizeInDip() const {
+  if (!window_ || destroy_pending()) {
+    return std::nullopt;
+  }
+  aura::Window* root_window = window_->GetRootWindow();
+  if (!root_window) {
+    return std::nullopt;
+  }
+  aura::client::CursorClient* cursor_client =
+      aura::client::GetCursorClient(root_window);
+  return cursor_client ? cursor_client->GetCustomCursorSize() : std::nullopt;
 }
 
 void RenderWidgetHostViewAura::SetIsLoading(bool is_loading) {
@@ -2610,11 +2632,20 @@ void RenderWidgetHostViewAura::OnBoundsChanged(const gfx::Rect& old_bounds,
     GetInputMethod()->OnCaretBoundsChanged(this);
     UpdateInsetsWithVirtualKeyboardEnabled();
   }
+  if (cursor_manager_ && old_bounds.size() != new_bounds.size()) {
+    cursor_manager_->RefreshCursor();
+  }
 }
 
 gfx::NativeCursor RenderWidgetHostViewAura::GetCursor(const gfx::Point& point) {
+  if (!window_ || destroy_pending()) {
+    return gfx::NativeCursor();
+  }
   if (IsPointerLocked()) {
     return ui::mojom::CursorType::kNone;
+  }
+  if (cursor_manager_ && !cursor_manager_->HasViewUnderCursorOverride()) {
+    cursor_manager_->UpdateCursorPosition(gfx::PointF(point));
   }
   return current_cursor_.GetNativeCursor();
 }
@@ -2669,6 +2700,9 @@ void RenderWidgetHostViewAura::OnDeviceScaleFactorChanged(
 
 void RenderWidgetHostViewAura::OnWindowDestroying(aura::Window* window) {
   event_handler_->set_window(nullptr);
+  if (cursor_manager_) {
+    cursor_manager_->ViewBeingDestroyed(this);
+  }
 
   // Make sure that the input method no longer references to this object before
   // this object is removed from the root window (i.e. this object loses access
@@ -3176,6 +3210,13 @@ void RenderWidgetHostViewAura::OnCursorVisibilityChanged(bool is_visible) {
   NotifyRendererOfCursorVisibilityState(is_visible);
 }
 
+void RenderWidgetHostViewAura::OnCustomCursorSizeChanged(
+    std::optional<int> custom_cursor_size) {
+  if (cursor_manager_) {
+    cursor_manager_->RefreshCursor();
+  }
+}
+
 void RenderWidgetHostViewAura::OnSystemCursorSizeChanged(
     const gfx::Size& system_cursor_size) {
   UpdateSystemCursorSize(system_cursor_size);
@@ -3431,7 +3472,53 @@ aura::Window* RenderWidgetHostViewAura::GetUnboundedSurfaceNativeWindow()
   return surface ? surface->GetNativeWindow() : nullptr;
 }
 
+bool RenderWidgetHostViewAura::HasNonDragMouseCapture() const {
+  if (!window_) {
+    return false;
+  }
+  auto has_active_mouse_grab = [](aura::Window* target) {
+    if (!target) {
+      return false;
+    }
+    if (target->HasCapture()) {
+      return true;
+    }
+    aura::WindowTreeHost* host = target->GetHost();
+    return host && host->dispatcher() &&
+           host->dispatcher()->mouse_pressed_handler() == target;
+  };
+  aura::Window* surface_window = GetUnboundedSurfaceNativeWindow();
+  if (!has_active_mouse_grab(window_) &&
+      !has_active_mouse_grab(surface_window)) {
+    return false;
+  }
+  auto is_drag_drop_in_progress = [](aura::Window* root) {
+    if (!root) {
+      return false;
+    }
+    aura::client::DragDropClient* client =
+        aura::client::GetDragDropClient(root);
+    return client && client->IsDragDropInProgress();
+  };
+  aura::Window* root_window = window_->GetRootWindow();
+  if (!root_window || is_drag_drop_in_progress(root_window)) {
+    return false;
+  }
+  aura::Window* surface_root =
+      surface_window ? surface_window->GetRootWindow() : nullptr;
+  if (surface_root && surface_root != root_window &&
+      is_drag_drop_in_progress(surface_root)) {
+    return false;
+  }
+  return base::FeatureList::IsEnabled(
+      input::features::kCustomCursorViewportContainment);
+}
+
 bool RenderWidgetHostViewAura::IsPointerOverSelfOrUnboundedSurface() const {
+  if (HasNonDragMouseCapture()) {
+    return true;
+  }
+
   display::Screen* screen = display::Screen::Get();
   CHECK(screen);
   const gfx::Point cursor_screen_point = screen->GetCursorScreenPoint();
@@ -3467,7 +3554,8 @@ bool RenderWidgetHostViewAura::IsPointerOverSelfOrUnboundedSurface() const {
 }
 
 void RenderWidgetHostViewAura::UpdateCursorIfOverSelf() {
-  if (!host() || host()->GetProcess()->FastShutdownStarted()) {
+  if (!window_ || destroy_pending() || !host() ||
+      host()->GetProcess()->FastShutdownStarted()) {
     return;
   }
 
