@@ -10,7 +10,9 @@
 #include "base/memory/ptr_util.h"
 #include "base/task/bind_post_task.h"
 #include "base/time/time.h"
+#include "base/trace_event/trace_event.h"
 #include "remoting/base/auto_thread_task_runner.h"
+#include "remoting/base/perfetto_tracing.h"
 #include "remoting/host/video_memory_utils.h"
 #include "remoting/protocol/desktop_capturer.h"
 #include "third_party/webrtc/modules/desktop_capture/shared_memory.h"
@@ -74,6 +76,18 @@ void MojoVideoCapturer::OnFrameCaptureStart() {
 void MojoVideoCapturer::OnCaptureResult(
     webrtc::DesktopCapturer::Result result,
     std::unique_ptr<webrtc::DesktopFrame> frame) {
+  uint64_t trace_id =
+      video_capturer_ ? video_capturer_->GetLastFrameTraceId() : 0;
+  if (frame && trace_id == 0) {
+    trace_id = NextPerfettoFrameTraceId();
+  }
+  TRACE_EVENT("remoting.video", "MojoVideoCapturer::OnCaptureResult", "result",
+              static_cast<int>(result), [&](perfetto::EventContext ctx) {
+                if (trace_id != 0) {
+                  perfetto::Flow::Global(trace_id)(ctx);
+                }
+              });
+
   mojom::CaptureResultPtr capture_result;
   if (frame) {
     DCHECK_EQ(result, webrtc::DesktopCapturer::Result::SUCCESS);
@@ -88,7 +102,7 @@ void MojoVideoCapturer::OnCaptureResult(
         mojom::CaptureResult::NewDesktopFrame(mojom::DesktopFrame::New(
             frame->shared_memory()->id(), frame->stride(), frame->size(),
             std::move(dirty_region), frame->capture_time_ms(), frame->dpi(),
-            frame->capturer_id()));
+            frame->capturer_id(), trace_id));
   } else {
     DCHECK_NE(result, webrtc::DesktopCapturer::Result::SUCCESS);
     capture_result = mojom::CaptureResult::NewCaptureError(result);

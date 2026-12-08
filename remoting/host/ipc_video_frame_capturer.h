@@ -53,6 +53,7 @@ class IpcVideoFrameCapturer : public DesktopCapturer,
   void Pause(bool pause) override;
   void BoostCaptureRate(base::TimeDelta capture_interval,
                         base::TimeDelta duration) override;
+  uint64_t GetLastFrameTraceId() const override;
 
   // mojom::VideoCapturerEventHandler interface.
   void OnSharedMemoryRegionCreated(int id,
@@ -99,6 +100,7 @@ class IpcVideoFrameCapturer : public DesktopCapturer,
   // requires creating a new video-capturer in the Desktop process, and
   // connecting the new Mojo endpoints.
   scoped_refptr<DesktopSessionProxy> desktop_session_proxy_;
+  uint64_t last_frame_trace_id_ = 0;
 
   // Used to cancel tasks pending on the capturer when it is stopped.
   base::WeakPtrFactory<IpcVideoFrameCapturer> weak_factory_{this};

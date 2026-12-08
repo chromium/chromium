@@ -54,6 +54,10 @@ struct DesktopFrame {
   // field can be found in:
   // //third_party/webrtc/modules/desktop_capture/desktop_capture_types.h
   uint32 capturer_id;
+
+  // Optional 64-bit `perfetto::Flow::Global` ID linking frame capture in the
+  // desktop process to video encoding in the session owner process.
+  uint64 trace_id = 0;
 };
 
 // Original WebRTC class can be found at:

@@ -6,6 +6,7 @@
 
 #include "base/check.h"
 #include "base/time/time.h"
+#include "base/trace_event/trace_event.h"
 #include "remoting/host/desktop_session_proxy.h"
 #include "remoting/host/video_memory_utils.h"
 #include "third_party/webrtc/modules/desktop_capture/desktop_frame.h"
@@ -81,6 +82,10 @@ void IpcVideoFrameCapturer::BoostCaptureRate(base::TimeDelta capture_interval,
   }
 }
 
+uint64_t IpcVideoFrameCapturer::GetLastFrameTraceId() const {
+  return last_frame_trace_id_;
+}
+
 void IpcVideoFrameCapturer::OnSharedMemoryRegionCreated(
     int id,
     base::ReadOnlySharedMemoryRegion region,
@@ -107,6 +112,7 @@ void IpcVideoFrameCapturer::OnFrameCaptureStart(base::TimeTicks start_time) {
 
 void IpcVideoFrameCapturer::OnCaptureResult(mojom::CaptureResultPtr result) {
   if (result->is_capture_error()) {
+    last_frame_trace_id_ = 0;
     callback_->OnCaptureResult(result->get_capture_error(), nullptr);
     return;
   }
@@ -114,6 +120,15 @@ void IpcVideoFrameCapturer::OnCaptureResult(mojom::CaptureResultPtr result) {
   // Assume that |desktop_frame| is well-formed because it was received from a
   // more privileged process.
   mojom::DesktopFramePtr& desktop_frame = result->get_desktop_frame();
+  last_frame_trace_id_ = desktop_frame->trace_id;
+  TRACE_EVENT("remoting.video", "IpcVideoFrameCapturer::OnCaptureResult",
+              "shared_buffer_id", desktop_frame->shared_buffer_id, "width",
+              desktop_frame->size.width(), "height",
+              desktop_frame->size.height(), [&](perfetto::EventContext ctx) {
+                if (last_frame_trace_id_ != 0) {
+                  perfetto::Flow::Global(last_frame_trace_id_)(ctx);
+                }
+              });
   scoped_refptr<IpcSharedBufferCore> shared_buffer_core =
       GetSharedBufferCore(desktop_frame->shared_buffer_id);
   CHECK(shared_buffer_core.get());
