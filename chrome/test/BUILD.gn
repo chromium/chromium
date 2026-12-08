@@ -2803,7 +2803,6 @@ test("unit_tests") {
       "../browser/enterprise/connectors/test:test_support",
       "../services/system_signals:unit_tests",
       "../services/system_signals/public/cpp/browser:unit_tests",
-      "//chrome/browser/sharing_hub:unit_tests",
       "//chrome/browser/ui/startup/default_browser_prompt:unit_tests",
       "//chrome/browser/ui/views/session_restore_infobar:unit_tests",
       "//chrome/browser/ui/webui/intro:unit_tests",
