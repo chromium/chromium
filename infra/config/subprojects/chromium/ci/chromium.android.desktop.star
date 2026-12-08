@@ -400,7 +400,7 @@ ci.thin_tester(
                 ],
                 enable_rts_filtering = True,
                 swarming = targets.swarming(
-                    shards = 30,
+                    shards = 50,
                 ),
             ),
             "android_chrome_wpt_tests": targets.mixin(
@@ -414,7 +414,7 @@ ci.thin_tester(
                 ],
                 enable_rts_filtering = True,
                 swarming = targets.swarming(
-                    shards = 40,
+                    shards = 50,
                 ),
             ),
             "chrome_public_test_apk_desktop": targets.mixin(
