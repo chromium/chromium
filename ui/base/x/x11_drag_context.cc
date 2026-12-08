@@ -103,6 +103,16 @@ void XDragContext::OnXdndPositionMessage(XDragDropClient* client,
   CHECK_EQ(source_window_, source_window, base::NotFatalUntil::M163);
   suggested_action_ = suggested_action;
 
+  if (waiting_to_handle_position_) {
+    // Data for an earlier XdndPosition is still being fetched. Some sources
+    // (e.g. Mutter's Xwayland DnD bridge) send XdndPosition on every motion
+    // without waiting for XdndStatus. Restarting the fetch would drop targets
+    // that were already requested. Only record the newest point; it is
+    // handled once fetching completes.
+    screen_point_ = screen_point;
+    return;
+  }
+
   if (!unfetched_targets_.empty()) {
     // We have unfetched targets. That means we need to pause the handling of
     // the position message and ask the other window for its data.

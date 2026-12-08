@@ -887,6 +887,8 @@ class OwningDelegate : public XDragDropClient::Delegate {
   }
 
   int UpdateDrag(const gfx::Point& screen_point) override {
+    ++update_drag_count_;
+    last_update_drag_point_ = screen_point;
     if (destroy_during_update_drag_) {
       client_.reset();
     }
@@ -915,6 +917,8 @@ class OwningDelegate : public XDragDropClient::Delegate {
   bool destroy_during_update_drag_ = false;
   bool destroy_during_before_drag_leave_ = false;
   bool destroy_during_perform_drop_ = false;
+  int update_drag_count_ = 0;
+  gfx::Point last_update_drag_point_;
 
  private:
   std::unique_ptr<XDragDropClient> client_;
@@ -1102,6 +1106,65 @@ TEST_F(X11DragDropClientTest, FindXdndAwareAncestor) {
             SimpleTestDragDropClient::FindXdndAwareWindow(content));
 
   connection->DestroyWindow({frame});
+}
+
+// Some sources send XdndPosition without waiting for XdndStatus. A position
+// that arrives while targets are still being fetched must not restart the
+// fetch and lose the targets that were already requested.
+TEST_F(X11DragDropClientTest, PositionWhileFetchingTargets) {
+  OwningDelegate delegate;
+  const auto xwindow = static_cast<x11::Window>(GetWidget());
+  delegate.SetClient(std::make_unique<XDragDropClient>(&delegate, xwindow));
+  XDragDropClient* client = delegate.client();
+  auto* connection = x11::Connection::Get();
+  const auto source_window = static_cast<x11::Window>(1);
+  const x11::Atom uri_list = connection->GetAtom("text/uri-list");
+  const x11::Atom text_plain = connection->GetAtom("text/plain");
+
+  x11::ClientMessageEvent enter_event;
+  enter_event.type = connection->GetAtom("XdndEnter");
+  enter_event.format = 32;
+  enter_event.data.data32[0] = static_cast<uint32_t>(source_window);
+  enter_event.data.data32[1] = 5 << 24;  // version 5
+  enter_event.data.data32[2] = static_cast<uint32_t>(uri_list);
+  enter_event.data.data32[3] = static_cast<uint32_t>(text_plain);
+  client->HandleXdndEvent(enter_event);
+
+  auto send_position = [&](int x, int y) {
+    x11::ClientMessageEvent pos_event;
+    pos_event.type = connection->GetAtom("XdndPosition");
+    pos_event.format = 32;
+    pos_event.data.data32[0] = static_cast<uint32_t>(source_window);
+    pos_event.data.data32[2] = (x << 16) | y;
+    pos_event.data.data32[4] =
+        static_cast<uint32_t>(connection->GetAtom("XdndActionCopy"));
+    client->HandleXdndEvent(pos_event);
+  };
+  auto send_selection_notify = [&](x11::Atom target) {
+    const x11::Atom property = connection->GetAtom("_CHROMIUM_DRAG_RECEIVER");
+    connection->SetStringProperty(xwindow, property, target, "data");
+    x11::SelectionNotifyEvent selection_event;
+    selection_event.requestor = xwindow;
+    selection_event.selection = connection->GetAtom("XdndSelection");
+    selection_event.target = target;
+    selection_event.property = property;
+    client->OnSelectionNotify(selection_event);
+  };
+
+  // The first position requests text/plain; the second one arrives before
+  // the reply.
+  send_position(100, 200);
+  send_position(110, 210);
+  send_selection_notify(text_plain);
+  EXPECT_EQ(delegate.update_drag_count_, 0);
+  send_selection_notify(uri_list);
+
+  EXPECT_EQ(delegate.update_drag_count_, 1);
+  EXPECT_EQ(delegate.last_update_drag_point_, gfx::Point(110, 210));
+  const SelectionFormatMap& fetched =
+      client->target_current_context()->fetched_targets();
+  EXPECT_TRUE(fetched.contains(uri_list));
+  EXPECT_TRUE(fetched.contains(text_plain));
 }
 
 }  // namespace ui
