@@ -16,12 +16,15 @@ KeyPressHandlerRegistration::~KeyPressHandlerRegistration() {
   Unregister();
 }
 
-void KeyPressHandlerRegistration::Register(content::RenderFrameHost* rfh,
-                                           KeyPressHandler handler) {
+void KeyPressHandlerRegistration::Register(
+    content::GlobalRenderFrameHostId rfh_id,
+    KeyPressHandler handler) {
   Unregister();
-  rfh_ = rfh->GetGlobalId();
-  handler_ = std::move(handler);
-  rfh->GetRenderWidgetHost()->AddKeyPressEventCallback(handler_);
+  if (auto* rfh = content::RenderFrameHost::FromID(rfh_id)) {
+    rfh_ = rfh_id;
+    handler_ = std::move(handler);
+    rfh->GetRenderWidgetHost()->AddKeyPressEventCallback(handler_);
+  }
 }
 
 void KeyPressHandlerRegistration::Unregister() {

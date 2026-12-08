@@ -22,6 +22,8 @@
 #include "components/autofill/core/browser/webdata/autocomplete/autocomplete_table_label_sensitive.h"
 #include "components/autofill/core/common/aliases.h"
 #include "components/autofill/core/common/autofill_features.h"
+#include "content/public/browser/weak_document_ptr.h"
+#include "content/public/test/mock_render_process_host.h"
 #include "content/public/test/test_renderer_host.h"
 #include "content/public/test/test_utils.h"
 #include "testing/gmock/include/gmock/gmock.h"
@@ -693,6 +695,71 @@ TEST_F(AutofillPopupControllerImplTest,
   client().suggestion_controller(manager()).Show(
       AutofillSuggestionController::GenerateSuggestionUiSessionId(),
       {Suggestion(u"Search Query", SuggestionType::kAddressEntry)},
+      AutofillSuggestionTriggerSource::kFormControlElementClicked,
+      AutoselectFirstSuggestion(false),
+      AutofillSuggestionsIgnoreFocusLoss(false));
+}
+
+// Verifies that Show() hides immediately when the anchor RenderFrameHost is
+// active in the frame tree but its renderer is no longer live.
+TEST_F(AutofillPopupControllerImplTest, HideWhenShowingInNonLiveFrame) {
+  content::RenderFrameHost* child_rfh = CreateAndNavigateChildFrame(
+      main_frame(), GURL("https://bar.com"), "child");
+  const LocalFrameToken child_token(child_rfh->GetFrameToken().value());
+
+  static_cast<content::MockRenderProcessHost*>(child_rfh->GetProcess())
+      ->SimulateCrash();
+  ASSERT_TRUE(child_rfh->IsActive());
+  ASSERT_FALSE(child_rfh->IsRenderFrameLive());
+
+  auto* controller = new AutofillSuggestionControllerForTest(
+      manager().external_delegate().GetWeakPtrForTest(), web_contents(),
+      child_token, gfx::RectF());
+  test_api(*controller).SetView(client().popup_view()->GetWeakPtr());
+  EXPECT_CALL(*controller, Hide(SuggestionHidingReason::kNoFrameHasFocus))
+      .WillOnce([controller](SuggestionHidingReason reason) {
+        controller->DoHide(reason);
+      });
+  EXPECT_CALL(*client().popup_view(), OnSuggestionsChanged).Times(0);
+
+  FocusWebContentsOnFrame(child_rfh);
+  controller->Show(
+      AutofillSuggestionController::GenerateSuggestionUiSessionId(),
+      {Suggestion(u"Address entry", SuggestionType::kAddressEntry)},
+      AutofillSuggestionTriggerSource::kFormControlElementClicked,
+      AutoselectFirstSuggestion(false),
+      AutofillSuggestionsIgnoreFocusLoss(false));
+}
+
+// Verifies that Show() does not crash when registering the key press handler
+// if the anchor RenderFrameHost is detached during view update.
+TEST_F(AutofillPopupControllerImplTest,
+       ShowHandlesAnchorFrameDestroyedDuringViewUpdate) {
+  content::RenderFrameHost* child_rfh = CreateAndNavigateChildFrame(
+      main_frame(), GURL("https://bar.com"), "child");
+  const LocalFrameToken child_token(child_rfh->GetFrameToken().value());
+  const content::WeakDocumentPtr weak_child = child_rfh->GetWeakDocumentPtr();
+  ASSERT_TRUE(child_rfh->IsActive());
+  ASSERT_TRUE(child_rfh->IsRenderFrameLive());
+
+  auto* controller = new AutofillSuggestionControllerForTest(
+      manager().external_delegate().GetWeakPtrForTest(), web_contents(),
+      child_token, gfx::RectF());
+  test_api(*controller).SetView(client().popup_view()->GetWeakPtr());
+  EXPECT_CALL(*controller, Hide(SuggestionHidingReason::kRendererEvent))
+      .WillOnce([controller](SuggestionHidingReason reason) {
+        controller->DoHide(reason);
+      });
+
+  EXPECT_CALL(*client().popup_view(), OnSuggestionsChanged).WillOnce([&](bool) {
+    content::RenderFrameHostTester::For(child_rfh)->Detach();
+    EXPECT_EQ(weak_child.AsRenderFrameHostIfValid(), nullptr);
+  });
+
+  FocusWebContentsOnFrame(child_rfh);
+  controller->Show(
+      AutofillSuggestionController::GenerateSuggestionUiSessionId(),
+      {Suggestion(u"Address entry", SuggestionType::kAddressEntry)},
       AutofillSuggestionTriggerSource::kFormControlElementClicked,
       AutoselectFirstSuggestion(false),
       AutofillSuggestionsIgnoreFocusLoss(false));

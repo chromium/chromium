@@ -51,6 +51,7 @@
 #include "components/input/native_web_keyboard_event.h"
 #include "components/strings/grit/components_strings.h"
 #include "content/public/browser/browser_accessibility_state.h"
+#include "content/public/browser/global_routing_id.h"
 #include "content/public/browser/navigation_handle.h"
 #include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/render_process_host.h"
@@ -282,15 +283,16 @@ void AutofillPopupControllerImpl::Show(
 
   // `ChromeAutofillClient::ShowAutofillSuggestions()` posts popup creation
   // asynchronously on the UI thread, so the originating frame may become
-  // inactive (e.g. enter BackForwardCache) after the caller checked
-  // `CanShowAutofillUi()`. Because `FindRenderFrameHostByToken()` searches all
-  // frames via `ForEachRenderFrameHost()` (including BFCached ones) and
-  // `popup_hide_helper_` is only emplaced below, enforce `rfh->IsActive()` here
-  // as defense-in-depth so a `WebContents`-level popup never renders over a
-  // newly active page.
+  // inactive (e.g. enter BackForwardCache) or non-live (e.g. renderer crash)
+  // after the caller checked `CanShowAutofillUi()`. Because
+  // `FindRenderFrameHostByToken()` searches all frames via
+  // `ForEachRenderFrameHost()` (including BFCached ones), enforce
+  // `rfh->IsActive()` and `rfh->IsRenderFrameLive()` here so a
+  // `WebContents`-level popup never renders over a newly active page or a dead
+  // frame.
   content::RenderFrameHost* rfh = FindRenderFrameHostByToken(
       *web_contents_, controller_common_.field_id.frame_token);
-  if (!rfh || !rfh->IsActive()) {
+  if (!rfh || !rfh->IsActive() || !rfh->IsRenderFrameLive()) {
     Hide(SuggestionHidingReason::kNoFrameHasFocus);
     return;
   }
@@ -302,6 +304,7 @@ void AutofillPopupControllerImpl::Show(
     Hide(SuggestionHidingReason::kNoFrameHasFocus);
     return;
   }
+  const content::GlobalRenderFrameHostId rfh_id = rfh->GetGlobalId();
 
   if (IsPointerLocked(web_contents_.get())) {
     Hide(SuggestionHidingReason::kMouseLocked);
@@ -321,7 +324,7 @@ void AutofillPopupControllerImpl::Show(
           },
           weak_ptr_factory_.GetWeakPtr());
   popup_hide_helper_.emplace(
-      web_contents_.get(), rfh->GetGlobalId(), std::move(hiding_params),
+      web_contents_.get(), rfh_id, std::move(hiding_params),
       std::move(hiding_callback), std::move(pip_detection_callback));
 
   SetSuggestions(std::move(suggestions));
@@ -369,14 +372,14 @@ void AutofillPopupControllerImpl::Show(
     // TODO(crbug.com/41486228): Consider not to recycle views or controllers
     // and only permit a single call to `Show`.
     key_press_registration_.Register(
-        rfh, base::BindRepeating(
-                 // Cannot bind HandleKeyPressEvent() directly because of its
-                 // return value.
-                 [](base::WeakPtr<AutofillPopupControllerImpl> weak_this,
-                    const input::NativeWebKeyboardEvent& event) {
-                   return weak_this && weak_this->HandleKeyPressEvent(event);
-                 },
-                 weak_ptr_factory_.GetWeakPtr()));
+        rfh_id, base::BindRepeating(
+                    // Cannot bind HandleKeyPressEvent() directly because of its
+                    // return value.
+                    [](base::WeakPtr<AutofillPopupControllerImpl> weak_this,
+                       const input::NativeWebKeyboardEvent& event) {
+                      return weak_this && weak_this->HandleKeyPressEvent(event);
+                    },
+                    weak_ptr_factory_.GetWeakPtr()));
 
     if (non_filtered_suggestions_.size() == 1 &&
         non_filtered_suggestions_[0].type ==

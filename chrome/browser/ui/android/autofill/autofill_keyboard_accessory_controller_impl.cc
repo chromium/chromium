@@ -60,6 +60,7 @@
 #include "components/input/native_web_keyboard_event.h"
 #include "components/password_manager/core/browser/password_manager_metrics_util.h"
 #include "components/strings/grit/components_strings.h"
+#include "content/public/browser/global_routing_id.h"
 #include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/render_widget_host_view.h"
 #include "content/public/browser/web_contents.h"
@@ -753,12 +754,13 @@ void AutofillKeyboardAccessoryControllerImpl::Show(
 
   // Showing suggestions can be posted asynchronously after the caller checked
   // `CanShowAutofillUi()`, and `FindRenderFrameHostByToken()` resolves inactive
-  // (e.g. BFCached) frames via `ForEachRenderFrameHost()`. Enforce
-  // `rfh->IsActive()` before emplacing `popup_hide_helper_` so keyboard
-  // accessory UI from an inactive frame cannot appear over the active page.
+  // (e.g. BFCached) or non-live (e.g. crashed) frames via
+  // `ForEachRenderFrameHost()`. Enforce `rfh->IsActive()` and
+  // `rfh->IsRenderFrameLive()` so keyboard accessory UI from an inactive or
+  // dead frame cannot appear over the active page.
   content::RenderFrameHost* rfh = FindRenderFrameHostByToken(
       *web_contents_, controller_common_.field_id.frame_token);
-  if (!rfh || !rfh->IsActive()) {
+  if (!rfh || !rfh->IsActive() || !rfh->IsRenderFrameLive()) {
     Hide(SuggestionHidingReason::kNoFrameHasFocus);
     return;
   }
@@ -770,6 +772,7 @@ void AutofillKeyboardAccessoryControllerImpl::Show(
     Hide(SuggestionHidingReason::kNoFrameHasFocus);
     return;
   }
+  const content::GlobalRenderFrameHostId rfh_id = rfh->GetGlobalId();
 
   if (IsPointerLocked(web_contents_.get())) {
     Hide(SuggestionHidingReason::kMouseLocked);
@@ -782,7 +785,7 @@ void AutofillKeyboardAccessoryControllerImpl::Show(
       &AutofillKeyboardAccessoryControllerImpl::Hide, base::Unretained(this));
   // TODO(crbug.com/40280362): Implement PIP hiding for Android.
   popup_hide_helper_.emplace(
-      web_contents_.get(), rfh->GetGlobalId(), std::move(hiding_params),
+      web_contents_.get(), rfh_id, std::move(hiding_params),
       std::move(hiding_callback),
       /*pip_detection_callback=*/base::BindRepeating([] { return false; }));
 
@@ -825,7 +828,7 @@ void AutofillKeyboardAccessoryControllerImpl::Show(
   if (base::FeatureList::IsEnabled(
           features::kAutofillAndroidKeyboardAccessoryHoverPreview)) {
     key_press_registration_.Register(
-        rfh,
+        rfh_id,
         base::BindRepeating(
             // Cannot bind HandleKeyPressEvent() directly because of its
             // return value.
