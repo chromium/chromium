@@ -57,7 +57,8 @@ public class PasswordStoreBridge {
     }
 
     @CalledByNative
-    private void passwordListAvailable(int count) {
+    @VisibleForTesting
+    void passwordListAvailable(int count) {
         mPasswordsCount = count;
         for (PasswordStoreObserver obs : mObserverList) {
             obs.onSavedPasswordsChanged(count);
@@ -115,6 +116,9 @@ public class PasswordStoreBridge {
      * @return True if credential was successfully updated, false otherwise.
      */
     public boolean editPassword(PasswordStoreCredential credential, String newPassword) {
+        if (mNativePasswordStoreBridge == 0) {
+            return false;
+        }
         return PasswordStoreBridgeJni.get()
                 .editPassword(mNativePasswordStoreBridge, credential, newPassword);
     }
@@ -123,6 +127,9 @@ public class PasswordStoreBridge {
      * @return Returns the count of stored credentials for both account and local stores combined.
      */
     public int getPasswordStoreCredentialsCountForAllStores() {
+        if (mNativePasswordStoreBridge == 0) {
+            return 0;
+        }
         return PasswordStoreBridgeJni.get()
                 .getPasswordStoreCredentialsCountForAllStores(mNativePasswordStoreBridge);
     }
@@ -131,6 +138,9 @@ public class PasswordStoreBridge {
      * @return Returns the count of stored credentials in the account storage.
      */
     public int getPasswordStoreCredentialsCountForAccountStore() {
+        if (mNativePasswordStoreBridge == 0) {
+            return 0;
+        }
         return PasswordStoreBridgeJni.get()
                 .getPasswordStoreCredentialsCountForAccountStore(mNativePasswordStoreBridge);
     }
@@ -139,12 +149,18 @@ public class PasswordStoreBridge {
      * @return Returns the count of stored credentials in the local storage.
      */
     public int getPasswordStoreCredentialsCountForProfileStore() {
+        if (mNativePasswordStoreBridge == 0) {
+            return 0;
+        }
         return PasswordStoreBridgeJni.get()
                 .getPasswordStoreCredentialsCountForProfileStore(mNativePasswordStoreBridge);
     }
 
     /** Returns the list of credentials stored in the database. */
     public PasswordStoreCredential[] getAllCredentials() {
+        if (mNativePasswordStoreBridge == 0) {
+            return new PasswordStoreCredential[0];
+        }
         PasswordStoreCredential[] credentials =
                 new PasswordStoreCredential[getPasswordStoreCredentialsCountForAllStores()];
         PasswordStoreBridgeJni.get().getAllCredentials(mNativePasswordStoreBridge, credentials);
@@ -153,6 +169,9 @@ public class PasswordStoreBridge {
 
     /** Empties the password store. */
     public void clearAllPasswords() {
+        if (mNativePasswordStoreBridge == 0) {
+            return;
+        }
         PasswordStoreBridgeJni.get().clearAllPasswords(mNativePasswordStoreBridge);
     }
 
@@ -162,15 +181,20 @@ public class PasswordStoreBridge {
             PasswordStoreBridgeJni.get().destroy(mNativePasswordStoreBridge);
             mNativePasswordStoreBridge = 0;
         }
+        mObserverList.clear();
     }
 
     /**
      * Adds a new observer to the list of observers.
+     *
      * @param obs An {@link PasswordStoreObserver} implementation instance.
      * @param callImmediatelyIfReady Invokes {@link PasswordStoreObserver#onSavedPasswordsChanged}
-     *   on the observer if passwords are already fetched when this is true.
+     *     on the observer if passwords are already fetched when this is true.
      */
     public void addObserver(PasswordStoreObserver obs, boolean callImmediatelyIfReady) {
+        if (mNativePasswordStoreBridge == 0) {
+            return;
+        }
         mObserverList.addObserver(obs);
         if (callImmediatelyIfReady && mPasswordsCount != -1) {
             obs.onSavedPasswordsChanged(mPasswordsCount);
@@ -179,6 +203,7 @@ public class PasswordStoreBridge {
 
     /**
      * Removes a given observer from the observers list.
+     *
      * @param obs An {@link PasswordStoreObserver} implementation instance.
      */
     public void removeObserver(PasswordStoreObserver obs) {

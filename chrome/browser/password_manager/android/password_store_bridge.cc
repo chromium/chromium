@@ -155,8 +155,10 @@ void PasswordStoreBridge::GetAllCredentials(
 }
 
 void PasswordStoreBridge::ClearAllPasswords(JNIEnv* env) {
-  profile_store_->RemoveLoginsCreatedBetween(FROM_HERE, base::Time(),
-                                             base::Time::Max());
+  if (profile_store_) {
+    profile_store_->RemoveLoginsCreatedBetween(FROM_HERE, base::Time(),
+                                               base::Time::Max());
+  }
   if (account_store_) {
     account_store_->RemoveLoginsCreatedBetween(FROM_HERE, base::Time(),
                                                base::Time::Max());
