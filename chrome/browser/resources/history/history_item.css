@@ -224,6 +224,14 @@
   margin-inline-start: var(--website-title-margin-start);
 }
 
+<if expr="not is_android">
+:host-context([history-page-refresh-enabled]) .website-title {
+  font-size: var(--item-title-font-size);
+  font-weight: 400;
+  line-height: var(--item-title-line-height);
+}
+</if>
+
 /* Styling the element before cr-checkbox is defined is necessary since
     cr-checkbox is being lazy-loaded. */
 #checkbox:not(:defined) {

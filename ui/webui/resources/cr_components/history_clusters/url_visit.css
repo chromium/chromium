@@ -148,6 +148,12 @@ a {
   line-height: 16px;
 }
 
+:host-context([history-page-refresh-enabled]) #title {
+  font-size: var(--item-title-font-size);
+  font-weight: 400;
+  line-height: var(--item-title-line-height);
+}
+
 :host([in-side-panel_]) #title {
   font-size: .75rem; /* 12px */
   font-weight: 500;
