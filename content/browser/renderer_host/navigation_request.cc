@@ -5604,25 +5604,42 @@ void NavigationRequest::SelectFrameHostForOnResponseStarted(
     if (nav_entry && !nav_entry->GetURL().IsAboutBlank() &&
         !SiteInstance::ShouldAssignSiteForURL(nav_entry->GetURL()) &&
         SiteInstanceImpl::ShouldAssignSiteForUrlInfo(GetUrlInfo())) {
-      scoped_refptr<FrameNavigationEntry> frame_entry =
-          nav_entry->root_node()->frame_entry;
-      scoped_refptr<SiteInstanceImpl> new_site_instance =
-          base::WrapRefCounted<SiteInstanceImpl>(static_cast<SiteInstanceImpl*>(
-              instance->GetRelatedSiteInstance(frame_entry->url()).get()));
-      nav_entry->AddOrUpdateFrameEntry(
-          frame_tree_node_, NavigationEntryImpl::UpdatePolicy::kReplace,
-          frame_entry->item_sequence_number(),
-          frame_entry->document_sequence_number(),
-          frame_entry->navigation_api_key(), new_site_instance.get(),
-          frame_entry->source_site_instance(), frame_entry->url(),
-          frame_entry->committed_origin(), frame_entry->referrer(),
-          frame_entry->initiator_origin(), frame_entry->initiator_base_url(),
-          frame_entry->redirect_chain(), frame_entry->page_state(),
-          frame_entry->method(), frame_entry->post_id(),
-          frame_entry->blob_url_loader_factory(),
-          frame_entry->policy_container_policies()
-              ? frame_entry->policy_container_policies()->ClonePtr()
-              : nullptr);
+      base::WeakPtr<NavigationRequest> weak_self(weak_factory_.GetWeakPtr());
+      {
+        scoped_refptr<FrameNavigationEntry> frame_entry =
+            nav_entry->root_node()->frame_entry;
+        scoped_refptr<SiteInstanceImpl> new_site_instance =
+            base::WrapRefCounted<SiteInstanceImpl>(
+                static_cast<SiteInstanceImpl*>(
+                    instance->GetRelatedSiteInstance(frame_entry->url())
+                        .get()));
+        nav_entry->AddOrUpdateFrameEntry(
+            frame_tree_node_, NavigationEntryImpl::UpdatePolicy::kReplace,
+            frame_entry->item_sequence_number(),
+            frame_entry->document_sequence_number(),
+            frame_entry->navigation_api_key(), new_site_instance.get(),
+            frame_entry->source_site_instance(), frame_entry->url(),
+            frame_entry->committed_origin(), frame_entry->referrer(),
+            frame_entry->initiator_origin(), frame_entry->initiator_base_url(),
+            frame_entry->redirect_chain(), frame_entry->page_state(),
+            frame_entry->method(), frame_entry->post_id(),
+            frame_entry->blob_url_loader_factory(),
+            frame_entry->policy_container_policies()
+                ? frame_entry->policy_container_policies()->ClonePtr()
+                : nullptr);
+      }
+      // When the `SiteInstance` changes, `AddOrUpdateFrameEntry()` replaces the
+      // root `FrameNavigationEntry` and clears its child entries. Dropping
+      // those child entries (or releasing `frame_entry` at the end of the
+      // block above) can drop the last `SiteInstanceImpl` reference in a
+      // `SiteInstanceGroup` and synchronously run
+      // `RenderProcessHostImpl::Cleanup()`, which may evict a BackForwardCache
+      // entry and destroy `this`.
+      if (!weak_self) {
+        // DO NOT ADD CODE after this. Replacing the root `FrameNavigationEntry`
+        // above has destroyed the NavigationRequest.
+        return;
+      }
     }
   }
 
