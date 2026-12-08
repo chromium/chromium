@@ -9,18 +9,20 @@
 #include <utility>
 
 #include "base/functional/bind.h"
+#include "base/i18n/chinese_helpers.h"
+#include "base/i18n/language_tag.h"
 #include "base/i18n/legacy_language_tag_helpers.h"
+#include "base/i18n/tag_converters.h"
 #include "base/metrics/histogram_functions.h"
 #include "base/notreached.h"
 #include "base/rand_util.h"
-#include "base/strings/strcat.h"
 #include "base/strings/string_split.h"
-#include "base/strings/string_util.h"
 #include "components/language/core/browser/pref_names.h"
 #include "components/on_device_translation/features.h"
 #include "components/on_device_translation/metrics.h"
 #include "components/on_device_translation/public/language_pack.h"
 #include "components/on_device_translation/public/pref_names.h"
+#include "components/on_device_translation/public/supported_languages.h"
 #include "components/prefs/pref_service.h"
 #include "components/user_prefs/user_prefs.h"
 #include "third_party/blink/public/common/features.h"
@@ -112,32 +114,14 @@ void CanTranslateImpl(
           ready_or_download_result, std::move(callback)));
 }
 
-// TODO(crbug.com/419848973): This is a workaround until the "he" language code
-// is fully supported.
-std::string SwitchLanguageCodeToIwIfHe(std::string_view language_code) {
-  if (language_code == "he") {
-    return "iw";
-  }
-  auto split = base::SplitStringOnce(language_code, "-");
-  if (!split || split->first != "he") {
-    return std::string(language_code);
-  }
-
-  return base::StrCat({"iw-", split->second});
-}
-
-std::string SwitchLanguageCodeForChinese(std::string_view language_code) {
-  std::string lower_code = base::ToLowerASCII(language_code);
-  if (lower_code == "zh-cn" || lower_code == "zh-hans-cn" ||
-      lower_code == "cmn-hans-cn") {
-    return "zh";
-  }
-  if (lower_code == "zh-tw" || lower_code == "zh-hant-tw" ||
-      lower_code == "cmn-hant-tw" || lower_code == "zh-hk" ||
-      lower_code == "zh-hant-hk" || lower_code == "cmn-hant-hk") {
-    return "zh-Hant";
-  }
-  return std::string(language_code);
+// Maps Traditional Chinese language tags, such as zh-TW and zh-HK, to zh-Hant.
+// Drops Unicode extensions ('u') before matching so regional subdivision keys
+// (e.g. "zh-u-sd-usca") do not alter script inference.
+base::i18n::LanguageTag SwitchToTraditionalChineseIfNeeded(
+    const base::i18n::LanguageTag& tag) {
+  return base::i18n::IsTraditionalChinese(tag.WithExtensionRemoved('u'))
+             ? base::i18n::GetKnownLanguageTag("zh-Hant")
+             : tag;
 }
 
 }  // namespace
@@ -166,11 +150,34 @@ bool IsTranslatorAllowed(content::BrowserContext* browser_context) {
       ->GetBoolean(prefs::kTranslatorAPIAllowed);
 }
 
+std::optional<base::i18n::LanguageTag> LookupMatchingLocaleByBestFit(
+    const base::i18n::LanguageTag& requested_language) {
+  for (std::optional<base::i18n::LanguageTag> tag = requested_language;
+       tag.has_value(); tag = tag->GetParentTag()) {
+    if (std::ranges::contains(kSupportedLanguageTags, *tag)) {
+      return tag;
+    }
+  }
+  return std::nullopt;
+}
+
 std::optional<std::string> GetBestFitLanguageCode(
     std::string_view language_code) {
-  std::string best_fit = SwitchLanguageCodeToIwIfHe(language_code);
-  best_fit = SwitchLanguageCodeForChinese(best_fit);
-  return LookupMatchingLocaleByBestFit(kSupportedLanguageCodes, best_fit);
+  std::optional<base::i18n::LanguageTag> tag =
+      base::i18n::GetLanguageTagFromString(language_code);
+  if (!tag.has_value()) {
+    return std::nullopt;
+  }
+  if (std::optional<base::i18n::LanguageTag> result =
+          LookupMatchingLocaleByBestFit(
+              SwitchToTraditionalChineseIfNeeded(*tag))) {
+    // TODO(crbug.com/419848973): Remove once language packs support "he".
+    if (*result == base::i18n::GetKnownLanguageTag("he")) {
+      return "iw";
+    }
+    return std::string(result->tag_string());
+  }
+  return std::nullopt;
 }
 
 LanguagePackRequirements GetLanguagePackRequirements(

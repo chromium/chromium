@@ -7,6 +7,7 @@
 
 #include <stdint.h>
 
+#include <array>
 #include <optional>
 #include <set>
 #include <string>
@@ -14,7 +15,7 @@
 #include <vector>
 
 #include "base/containers/fixed_flat_map.h"
-#include "base/containers/fixed_flat_set.h"
+#include "base/i18n/language_tag.h"
 
 namespace on_device_translation {
 
@@ -69,16 +70,55 @@ enum class SupportedLanguage {
 // LINT.ThenChange(//tools/metrics/histograms/metadata/translate/enums.xml:SupportedLanguage)
 
 // The supported languages for on-device translation.
-static constexpr auto kSupportedLanguageCodes =
-    base::MakeFixedFlatSet<std::string_view>({
-        "en", "es", "ja", "ar", "bn", "de", "fr", "hi", "it",      "ko",
-        "nl", "pl", "pt", "ru", "th", "tr", "vi", "zh", "zh-Hant", "bg",
-        "cs", "da", "el", "fi", "hr", "hu", "id", "iw", "lt",      "no",
-        "ro", "sk", "sl", "sv", "uk", "kn", "ta", "te", "mr",
+//
+// Note: Hebrew is represented by its canonical "he" language tag here, while
+// `SupportedLanguage::kIw` and the language packs still use the legacy "iw"
+// language code.
+inline constexpr auto kSupportedLanguageTags =
+    std::to_array<base::i18n::LanguageTag>({
+        base::i18n::GetKnownLanguageTag("en"),
+        base::i18n::GetKnownLanguageTag("es"),
+        base::i18n::GetKnownLanguageTag("ja"),
+        base::i18n::GetKnownLanguageTag("ar"),
+        base::i18n::GetKnownLanguageTag("bn"),
+        base::i18n::GetKnownLanguageTag("de"),
+        base::i18n::GetKnownLanguageTag("fr"),
+        base::i18n::GetKnownLanguageTag("hi"),
+        base::i18n::GetKnownLanguageTag("it"),
+        base::i18n::GetKnownLanguageTag("ko"),
+        base::i18n::GetKnownLanguageTag("nl"),
+        base::i18n::GetKnownLanguageTag("pl"),
+        base::i18n::GetKnownLanguageTag("pt"),
+        base::i18n::GetKnownLanguageTag("ru"),
+        base::i18n::GetKnownLanguageTag("th"),
+        base::i18n::GetKnownLanguageTag("tr"),
+        base::i18n::GetKnownLanguageTag("vi"),
+        base::i18n::GetKnownLanguageTag("zh"),
+        base::i18n::GetKnownLanguageTag("zh-Hant"),
+        base::i18n::GetKnownLanguageTag("bg"),
+        base::i18n::GetKnownLanguageTag("cs"),
+        base::i18n::GetKnownLanguageTag("da"),
+        base::i18n::GetKnownLanguageTag("el"),
+        base::i18n::GetKnownLanguageTag("fi"),
+        base::i18n::GetKnownLanguageTag("hr"),
+        base::i18n::GetKnownLanguageTag("hu"),
+        base::i18n::GetKnownLanguageTag("id"),
+        base::i18n::GetKnownLanguageTag("he"),
+        base::i18n::GetKnownLanguageTag("lt"),
+        base::i18n::GetKnownLanguageTag("no"),
+        base::i18n::GetKnownLanguageTag("ro"),
+        base::i18n::GetKnownLanguageTag("sk"),
+        base::i18n::GetKnownLanguageTag("sl"),
+        base::i18n::GetKnownLanguageTag("sv"),
+        base::i18n::GetKnownLanguageTag("uk"),
+        base::i18n::GetKnownLanguageTag("kn"),
+        base::i18n::GetKnownLanguageTag("ta"),
+        base::i18n::GetKnownLanguageTag("te"),
+        base::i18n::GetKnownLanguageTag("mr"),
     });
-static_assert(std::size(kSupportedLanguageCodes) ==
+static_assert(std::size(kSupportedLanguageTags) ==
                   static_cast<unsigned>(SupportedLanguage::kMaxValue) + 1,
-              "All languages must be in kSupportedLanguageCodes.");
+              "All languages must be in kSupportedLanguageTags.");
 
 // Converts a SupportedLanguage to a language code.
 std::string_view ToLanguageCode(SupportedLanguage supported_language);

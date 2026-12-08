@@ -87,7 +87,10 @@ source_set("public") {
     "public/supported_languages.cc",
     "public/supported_languages.h",
   ]
-  public_deps = [ "//base" ]
+  public_deps = [
+    "//base",
+    "//base/i18n:language_tag",
+  ]
   deps = [ "//components/prefs" ]
 }
 
