@@ -10,6 +10,7 @@ source_set("js_messaging") {
   deps = [
     ":frame_listeners_js",
     ":frame_tree_js",
+    ":frame_tree_listeners_js",
     ":java_script_content_world_header",
     ":java_script_content_world_util",
     ":java_script_feature_manager_header",
@@ -196,12 +197,29 @@ optimize_ts("frame_listeners_js") {
   ]
 }
 
+compile_ts("frame_tree_constants") {
+  sources = [ "resources/frame_tree_constants.ts" ]
+}
+
 optimize_ts("frame_tree_js") {
   visibility = [ ":js_messaging" ]
 
   sources = [ "resources/frame_tree.ts" ]
 
   deps = [
+    ":frame_tree_constants",
+    "//ios/web/public/js_messaging:gcrweb",
+    "//ios/web/public/js_messaging:util_scripts",
+  ]
+}
+
+optimize_ts("frame_tree_listeners_js") {
+  visibility = [ ":js_messaging" ]
+
+  sources = [ "resources/frame_tree_listeners.ts" ]
+
+  deps = [
+    ":frame_tree_constants",
     "//ios/web/public/js_messaging:gcrweb",
     "//ios/web/public/js_messaging:util_scripts",
   ]

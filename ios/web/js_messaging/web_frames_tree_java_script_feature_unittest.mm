@@ -76,9 +76,7 @@ TEST_F(WebFramesTreeJavaScriptFeatureTest, DocumentRecreationPreservesToken) {
   ASSERT_TRUE(base::test::ios::WaitUntilConditionOrTimeout(
       base::test::ios::kWaitForJSCompletionTimeout, ^bool {
         initial_token = web::test::ExecuteJavaScriptForFeatureAndReturnResult(
-            web_state(),
-            @"window[Object.getOwnPropertySymbols(window).find("
-            @"s => s.description === 'parentChildToken')];",
+            web_state(), @"window[Symbol.for('__gCrWebParentChildToken')];",
             WebFramesTreeJavaScriptFeature::GetInstance());
         return initial_token.length > 0;
       }));
@@ -96,14 +94,45 @@ TEST_F(WebFramesTreeJavaScriptFeatureTest, DocumentRecreationPreservesToken) {
       base::test::ios::kWaitForJSCompletionTimeout, ^bool {
         token_after_recreation =
             web::test::ExecuteJavaScriptForFeatureAndReturnResult(
-                web_state(),
-                @"window[Object.getOwnPropertySymbols(window).find("
-                @"s => s.description === 'parentChildToken')];",
+                web_state(), @"window[Symbol.for('__gCrWebParentChildToken')];",
                 WebFramesTreeJavaScriptFeature::GetInstance());
         return token_after_recreation.length > 0;
       }));
 
   EXPECT_TRUE([initial_token isEqualToString:token_after_recreation]);
+
+  // Verify the message listener in frame_tree_listeners.ts was reinjected and
+  // still filters org.chromium.registerChildFrame from the content world.
+  ExecuteJavaScript(
+      @"window.receivedRegistrationMessage = false;"
+      @"window.receivedOtherMessage = false;"
+      @"window.addEventListener('message', (event) => {"
+      @"  if (event.data && event.data.type === "
+      @"'org.chromium.registerChildFrame') {"
+      @"    window.receivedRegistrationMessage = true;"
+      @"  }"
+      @"  if (event.data && event.data.type === 'test.other.message') {"
+      @"    window.receivedOtherMessage = true;"
+      @"  }"
+      @"}, /*use_capture=*/true);"
+      @"window.postMessage({"
+      @"  type: 'org.chromium.registerChildFrame',"
+      @"  parentChildToken: 'token',"
+      @"  secret: 'secret'"
+      @"}, '*');"
+      @"window.postMessage({"
+      @"  type: 'test.other.message',"
+      @"  data: 'hello'"
+      @"}, '*');");
+
+  ASSERT_TRUE(base::test::ios::WaitUntilConditionOrTimeout(
+      base::test::ios::kWaitForJSCompletionTimeout, ^bool {
+        return [ExecuteJavaScript(@"window.receivedOtherMessage") boolValue];
+      }));
+
+  EXPECT_FALSE(
+      [ExecuteJavaScript(@"window.receivedRegistrationMessage") boolValue]);
+  EXPECT_TRUE([ExecuteJavaScript(@"window.receivedOtherMessage") boolValue]);
 }
 
 }  // namespace web

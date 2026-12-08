@@ -4,6 +4,7 @@
 
 #import "ios/web/js_messaging/web_frames_tree_java_script_feature.h"
 
+#import "base/functional/bind.h"
 #import "base/strings/sys_string_conversions.h"
 #import "base/unguessable_token.h"
 #import "ios/web/common/features.h"
@@ -14,12 +15,17 @@ namespace web {
 namespace {
 
 const char kFrameTreeScriptName[] = "frame_tree";
+const char kFrameTreeListenersScriptName[] = "frame_tree_listeners";
 const char kFrameChildRegistrationHandlerName[] = "FrameChildRegistration";
 
 NSString* GetSecretToken() {
   static NSString* const kSecretToken =
       base::SysUTF8ToNSString(base::UnguessableToken::Create().ToString());
   return kSecretToken;
+}
+
+NSDictionary<NSString*, NSString*>* GetScriptReplacements() {
+  return @{@"$(SECRET)" : GetSecretToken()};
 }
 
 }  // namespace
@@ -34,13 +40,18 @@ WebFramesTreeJavaScriptFeature::WebFramesTreeJavaScriptFeature()
     : JavaScriptFeature(
           ContentWorld::kIsolatedWorld,
           {FeatureScript::CreateWithFilename(
-              kFrameTreeScriptName,
-              FeatureScript::InjectionTime::kDocumentStart,
-              FeatureScript::TargetFrames::kAllFrames,
-              FeatureScript::ReinjectionBehavior::kReinjectOnDocumentRecreation,
-              base::BindRepeating(^NSDictionary<NSString*, NSString*>*() {
-                return @{@"$(SECRET)" : GetSecretToken()};
-              }))}) {}
+               kFrameTreeScriptName,
+               FeatureScript::InjectionTime::kDocumentStart,
+               FeatureScript::TargetFrames::kAllFrames,
+               FeatureScript::ReinjectionBehavior::kInjectOncePerWindow,
+               base::BindRepeating(&GetScriptReplacements)),
+           FeatureScript::CreateWithFilename(
+               kFrameTreeListenersScriptName,
+               FeatureScript::InjectionTime::kDocumentStart,
+               FeatureScript::TargetFrames::kAllFrames,
+               FeatureScript::ReinjectionBehavior::
+                   kReinjectOnDocumentRecreation,
+               base::BindRepeating(&GetScriptReplacements))}) {}
 
 WebFramesTreeJavaScriptFeature::~WebFramesTreeJavaScriptFeature() = default;
 
