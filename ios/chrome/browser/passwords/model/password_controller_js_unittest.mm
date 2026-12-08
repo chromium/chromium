@@ -7,6 +7,7 @@
 #import <optional>
 #import <string>
 
+#import "base/apple/foundation_util.h"
 #import "base/json/json_writer.h"
 #import "base/memory/raw_ptr.h"
 #import "base/strings/strcat.h"
@@ -135,6 +136,38 @@ std::unique_ptr<base::Value> ParseFormFillResult(id wk_result) {
         static_cast<bool>([wk_result[@"didFillPassword"] boolValue]));
   }
   return std::make_unique<base::Value>(std::move(parsed_result));
+}
+
+// Returns the generated password fill result payload.
+base::Value GeneratedPasswordFillResult(bool did_fill_new_password,
+                                        bool did_fill_confirm_password) {
+  return base::Value(
+      base::DictValue()
+          .Set("didFillNewPassword", base::Value(did_fill_new_password))
+          .Set("didFillConfirmPassword",
+               base::Value(did_fill_confirm_password)));
+}
+
+// Parses the JS generated-password fill result into a `base::Value` dictionary
+// containing `didFillNewPassword` and `didFillConfirmPassword`, or returns an
+// empty dictionary `base::Value` if `wk_result` is not an `NSDictionary`.
+base::Value ParseGeneratedPasswordFillResult(id wk_result) {
+  base::DictValue parsed_result;
+  NSDictionary* result_dict = base::apple::ObjCCast<NSDictionary>(wk_result);
+  if (!result_dict) {
+    return base::Value(std::move(parsed_result));
+  }
+  if (result_dict[@"didFillNewPassword"]) {
+    parsed_result.Set(
+        "didFillNewPassword",
+        static_cast<bool>([result_dict[@"didFillNewPassword"] boolValue]));
+  }
+  if (result_dict[@"didFillConfirmPassword"]) {
+    parsed_result.Set(
+        "didFillConfirmPassword",
+        static_cast<bool>([result_dict[@"didFillConfirmPassword"] boolValue]));
+  }
+  return base::Value(std::move(parsed_result));
 }
 
 class TestChromeWebClient : public ChromeWebClient {
@@ -274,6 +307,27 @@ class PasswordControllerJsTest : public PlatformTest {
         password_manager::PasswordManagerJavaScriptFeature::GetInstance();
     return web::test::ExecuteJavaScriptForFeatureAndReturnResult(
         web_state(), script, feature);
+  }
+
+  // Calls `fillPasswordFormWithGeneratedPassword` and returns the parsed fill
+  // result dictionary (`didFillNewPassword`, `didFillConfirmPassword`).
+  base::Value FillGeneratedPassword(uint32_t form_id,
+                                    uint32_t new_password_id,
+                                    uint32_t confirm_password_id,
+                                    NSString* password) {
+    return ParseGeneratedPasswordFillResult(ExecuteJavaScript([NSString
+        stringWithFormat:@"__gCrWeb.getRegisteredApi('passwords')."
+                          "getFunction('fillPasswordFormWithGeneratedPassword')"
+                          "(%u, %u, %u, '%@')",
+                         form_id, new_password_id, confirm_password_id,
+                         password]));
+  }
+
+  // Returns the current `.value` of the element with `element_id` as an
+  // `NSString`.
+  NSString* GetInputValue(NSString* element_id) {
+    return base::apple::ObjCCast<NSString>(ExecuteJavaScript([NSString
+        stringWithFormat:@"document.getElementById('%@').value", element_id]));
   }
 
   web::WebState* web_state() { return web_state_.get(); }
@@ -935,12 +989,10 @@ TEST_F(PasswordControllerJsTest,
 
   uint32_t formIdentifier = 404;
   uint32_t newPasswordIdentifier = 2;
-  EXPECT_NSEQ(
-      @NO, ExecuteJavaScript([NSString
-               stringWithFormat:
-                   @"__gCrWeb.getRegisteredApi('passwords')."
-                   @"getFunction('fillPasswordFormWithGeneratedPassword')(%d, %d, %d, '%@')",
-                   formIdentifier, newPasswordIdentifier, 0, kPassword]));
+  EXPECT_EQ(GeneratedPasswordFillResult(/*did_fill_new_password=*/false,
+                                        /*did_fill_confirm_password=*/false),
+            FillGeneratedPassword(formIdentifier, newPasswordIdentifier, 0,
+                                  kPassword));
 }
 
 // Check that filling a form without password fields fails.
@@ -960,13 +1012,10 @@ TEST_F(PasswordControllerJsTest,
   uint32_t formIdentifier = 1;
   uint32_t const newPasswordIdentifier = 4;
   uint32_t const confirmPasswordIdentifier = 5;
-  EXPECT_NSEQ(
-      @NO, ExecuteJavaScript([NSString
-               stringWithFormat:
-                   @"__gCrWeb.getRegisteredApi('passwords')."
-                   @"getFunction('fillPasswordFormWithGeneratedPassword')(%d, %d, %d, '%@')",
-                   formIdentifier, newPasswordIdentifier,
-                   confirmPasswordIdentifier, kPassword]));
+  EXPECT_EQ(GeneratedPasswordFillResult(/*did_fill_new_password=*/false,
+                                        /*did_fill_confirm_password=*/false),
+            FillGeneratedPassword(formIdentifier, newPasswordIdentifier,
+                                  confirmPasswordIdentifier, kPassword));
 }
 
 // Check that a matching and complete password form is successfully filled
@@ -989,13 +1038,10 @@ TEST_F(PasswordControllerJsTest,
   uint32_t formIdentifier = 1;
   uint32_t const newPasswordIdentifier = 3;
   uint32_t const confirmPasswordIdentifier = 4;
-  EXPECT_NSEQ(
-      @YES, ExecuteJavaScript([NSString
-                stringWithFormat:
-                    @"__gCrWeb.getRegisteredApi('passwords')."
-                    @"getFunction('fillPasswordFormWithGeneratedPassword')(%u, %u, %u, '%@')",
-                    formIdentifier, newPasswordIdentifier,
-                    confirmPasswordIdentifier, kPassword]));
+  EXPECT_EQ(GeneratedPasswordFillResult(/*did_fill_new_password=*/true,
+                                        /*did_fill_confirm_password=*/true),
+            FillGeneratedPassword(formIdentifier, newPasswordIdentifier,
+                                  confirmPasswordIdentifier, kPassword));
   EXPECT_NSEQ(
       @YES,
       ExecuteJavaScript([NSString
@@ -1033,12 +1079,10 @@ TEST_F(
 
   uint32_t formIdentifier = 1;
   uint32_t const newPasswordIdentifier = 3;
-  EXPECT_NSEQ(
-      @YES, ExecuteJavaScript([NSString
-                stringWithFormat:
-                    @"__gCrWeb.getRegisteredApi('passwords')."
-                    @"getFunction('fillPasswordFormWithGeneratedPassword')(%u, %u, %u, '%@')",
-                    formIdentifier, newPasswordIdentifier, 0, kPassword]));
+  EXPECT_EQ(GeneratedPasswordFillResult(/*did_fill_new_password=*/true,
+                                        /*did_fill_confirm_password=*/false),
+            FillGeneratedPassword(formIdentifier, newPasswordIdentifier, 0,
+                                  kPassword));
   EXPECT_NSEQ(
       @YES,
       ExecuteJavaScript([NSString
@@ -1076,12 +1120,10 @@ TEST_F(
 
   uint32_t formIdentifier = 1;
   uint32_t const confirmPasswordIdentifier = 4;
-  EXPECT_NSEQ(
-      @NO, ExecuteJavaScript([NSString
-               stringWithFormat:
-                   @"__gCrWeb.getRegisteredApi('passwords')."
-                   @"getFunction('fillPasswordFormWithGeneratedPassword')(%u, %u, %u, '%@')",
-                   formIdentifier, 0, confirmPasswordIdentifier, kPassword]));
+  EXPECT_EQ(GeneratedPasswordFillResult(/*did_fill_new_password=*/false,
+                                        /*did_fill_confirm_password=*/false),
+            FillGeneratedPassword(formIdentifier, 0, confirmPasswordIdentifier,
+                                  kPassword));
   EXPECT_NSEQ(@YES,
               ExecuteJavaScript(@"document.getElementById('ps1').value == ''"));
   EXPECT_NSEQ(@YES,
@@ -1108,10 +1150,14 @@ TEST_F(
   ASSERT_TRUE(SetUpUniqueIDs());
 
   uint32_t formIdentifier = 1;
-  EXPECT_NSEQ(@NO, ExecuteJavaScript([NSString
-                       stringWithFormat:@"__gCrWeb.getRegisteredApi('passwords')."
-                                        @"getFunction('fillPasswordFormWithGeneratedPassword')(%u, '%@', null, '%@')",
-                                        formIdentifier, @"hello", kPassword]));
+  EXPECT_EQ(GeneratedPasswordFillResult(/*did_fill_new_password=*/false,
+                                        /*did_fill_confirm_password=*/false),
+            ParseGeneratedPasswordFillResult(ExecuteJavaScript([NSString
+                stringWithFormat:
+                    @"__gCrWeb.getRegisteredApi('passwords')."
+                    @"getFunction('fillPasswordFormWithGeneratedPassword')(%u, "
+                    @"'%@', null, '%@')",
+                    formIdentifier, @"hello", kPassword])));
   EXPECT_NSEQ(@YES,
               ExecuteJavaScript(@"document.getElementById('ps1').value == ''"));
   EXPECT_NSEQ(@YES,
@@ -1121,6 +1167,30 @@ TEST_F(
       ExecuteJavaScript([NSString
           stringWithFormat:@"document.getElementById('user').value == '%@'",
                            kPassword]));
+
+  // Null new-password identifier fails without modifying any field.
+  EXPECT_EQ(GeneratedPasswordFillResult(/*did_fill_new_password=*/false,
+                                        /*did_fill_confirm_password=*/false),
+            ParseGeneratedPasswordFillResult(ExecuteJavaScript([NSString
+                stringWithFormat:
+                    @"__gCrWeb.getRegisteredApi('passwords')."
+                    @"getFunction('fillPasswordFormWithGeneratedPassword')"
+                    @"(%u, null, 4, '%@')",
+                    formIdentifier, kPassword])));
+  EXPECT_NSEQ(@"", GetInputValue(@"ps1"));
+  EXPECT_NSEQ(@"", GetInputValue(@"ps2"));
+
+  // Null confirmation identifier still fills the new-password field.
+  EXPECT_EQ(GeneratedPasswordFillResult(/*did_fill_new_password=*/true,
+                                        /*did_fill_confirm_password=*/false),
+            ParseGeneratedPasswordFillResult(ExecuteJavaScript([NSString
+                stringWithFormat:
+                    @"__gCrWeb.getRegisteredApi('passwords')."
+                    @"getFunction('fillPasswordFormWithGeneratedPassword')"
+                    @"(%u, 3, null, '%@')",
+                    formIdentifier, kPassword])));
+  EXPECT_NSEQ(kPassword, GetInputValue(@"ps1"));
+  EXPECT_NSEQ(@"", GetInputValue(@"ps2"));
 }
 
 // Check that a matching and complete password form is successfully filled
@@ -1140,13 +1210,10 @@ TEST_F(PasswordControllerJsTest,
 
   uint32_t const newPasswordIdentifier = 2;
   uint32_t const confirmPasswordIdentifier = 3;
-  EXPECT_NSEQ(
-      @YES,
-      ExecuteJavaScript([NSString
-          stringWithFormat:
-              @"__gCrWeb.getRegisteredApi('passwords')."
-              @"getFunction('fillPasswordFormWithGeneratedPassword')(0, %u, %u, '%@')",
-              newPasswordIdentifier, confirmPasswordIdentifier, kPassword]));
+  EXPECT_EQ(GeneratedPasswordFillResult(/*did_fill_new_password=*/true,
+                                        /*did_fill_confirm_password=*/true),
+            FillGeneratedPassword(0, newPasswordIdentifier,
+                                  confirmPasswordIdentifier, kPassword));
   EXPECT_NSEQ(
       @YES,
       ExecuteJavaScript([NSString
@@ -1162,6 +1229,101 @@ TEST_F(PasswordControllerJsTest,
       ExecuteJavaScript([NSString
           stringWithFormat:@"document.getElementById('user').value == '%@'",
                            kPassword]));
+}
+
+// Tests that filling a generated password rejects non-password, disabled, and
+// readonly new-password targets without modifying fields, and skips them when
+// targeted as confirmation fields while still filling a valid new-password.
+TEST_F(PasswordControllerJsTest,
+       FillPasswordFormWithGeneratedPassword_SkipsNonFillableFields) {
+  for (NSString* non_fillable in @[
+         @"type=\"text\"", @"type=\"password\" disabled",
+         @"type=\"password\" readonly"
+       ]) {
+    SCOPED_TRACE(base::SysNSStringToUTF8(non_fillable));
+    web::test::LoadHtml(
+        [NSString stringWithFormat:
+                      @"<html><body><form name=\"foo\">"
+                       "  <input %@ id=\"f1\" name=\"f1\">"
+                       "  <input type=\"password\" id=\"f2\" name=\"f2\">"
+                       "</form></body></html>",
+                      non_fillable],
+        web_state());
+    ASSERT_TRUE(SetUpUniqueIDs());
+
+    // Non-fillable new-password field fails without filling confirmation.
+    EXPECT_EQ(GeneratedPasswordFillResult(/*did_fill_new_password=*/false,
+                                          /*did_fill_confirm_password=*/false),
+              FillGeneratedPassword(1, 2, 3, kPassword));
+    EXPECT_NSEQ(@"", GetInputValue(@"f1"));
+    EXPECT_NSEQ(@"", GetInputValue(@"f2"));
+
+    // Non-fillable confirmation field is skipped while new-password is filled.
+    EXPECT_EQ(GeneratedPasswordFillResult(/*did_fill_new_password=*/true,
+                                          /*did_fill_confirm_password=*/false),
+              FillGeneratedPassword(1, 3, 2, kPassword));
+    EXPECT_NSEQ(kPassword, GetInputValue(@"f2"));
+    EXPECT_NSEQ(@"", GetInputValue(@"f1"));
+  }
+}
+
+// Tests that an editable `type="text"` field whose value already matches the
+// edited password reports `didFillNewPassword: true` and syncs an editable
+// password confirmation field, while skipping non-password confirmation fields
+// and rejecting overwrites or empty/non-editable/non-text fields.
+TEST_F(
+    PasswordControllerJsTest,
+    FillPasswordFormWithGeneratedPassword_AllowsEditedRevealedPasswordField) {
+  web::test::LoadHtml(@"<html><body><form name=\"foo\">"
+                       "  <input type=\"text\" id=\"ps1\" name=\"ps1\" "
+                       "value=\"edited_password\">"
+                       "  <input type=\"password\" id=\"ps2\" name=\"ps2\">"
+                       "</form></body></html>",
+                      web_state());
+  ASSERT_TRUE(SetUpUniqueIDs());
+
+  // Matching revealed `ps1` succeeds and syncs editable `ps2`.
+  EXPECT_EQ(GeneratedPasswordFillResult(/*did_fill_new_password=*/true,
+                                        /*did_fill_confirm_password=*/true),
+            FillGeneratedPassword(1, 2, 3, @"edited_password"));
+  EXPECT_NSEQ(@"edited_password", GetInputValue(@"ps2"));
+
+  // Overwriting `ps1` with a different value fails without modifying `ps2`.
+  EXPECT_EQ(GeneratedPasswordFillResult(/*did_fill_new_password=*/false,
+                                        /*did_fill_confirm_password=*/false),
+            FillGeneratedPassword(1, 2, 3, @"different_password"));
+  EXPECT_NSEQ(@"edited_password", GetInputValue(@"ps1"));
+  EXPECT_NSEQ(@"edited_password", GetInputValue(@"ps2"));
+
+  // Rejected `ps1` states fail even when the value already matches.
+  struct RejectedState {
+    NSString* setup_js;
+    NSString* password;
+  };
+  const RejectedState kRejectedStates[] = {
+      {@"p.readOnly = true;", @"edited_password"},
+      {@"p.readOnly = false; p.disabled = true;", @"edited_password"},
+      {@"p.disabled = false; p.type = 'hidden';", @"edited_password"},
+      {@"p.type = 'text'; p.value = '';", @""},
+  };
+  for (const RejectedState& state : kRejectedStates) {
+    SCOPED_TRACE(base::SysNSStringToUTF8(state.setup_js));
+    ExecuteJavaScript([NSString
+        stringWithFormat:@"{ const p = document.getElementById('ps1'); %@ }",
+                         state.setup_js]);
+    EXPECT_EQ(GeneratedPasswordFillResult(/*did_fill_new_password=*/false,
+                                          /*did_fill_confirm_password=*/false),
+              FillGeneratedPassword(1, 2, 3, state.password));
+  }
+
+  // When `ps2` is also `type="text"`, matching `ps1` still reports
+  // `didFillNewPassword: true` while skipping `ps2`.
+  ExecuteJavaScript(@"document.getElementById('ps1').value = 'edited_again';"
+                     "document.getElementById('ps2').type = 'text';");
+  EXPECT_EQ(GeneratedPasswordFillResult(/*did_fill_new_password=*/true,
+                                        /*did_fill_confirm_password=*/false),
+            FillGeneratedPassword(1, 2, 3, @"edited_again"));
+  EXPECT_NSEQ(@"edited_password", GetInputValue(@"ps2"));
 }
 
 // Check that a form with only a password field (i.e. w/o username) is filled.

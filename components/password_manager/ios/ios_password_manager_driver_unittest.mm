@@ -269,7 +269,10 @@ TEST_F(IOSPasswordManagerDriverTest, FormEligibleForGenerationFound) {
   // generation is found.
   autofill::PasswordFormGenerationData form;
   for (int i = 0; i < 3; ++i) {
-    OCMExpect([password_controller_ formEligibleForGenerationFound:form]);
+    OCMExpect([[password_controller_ ignoringNonObjectArgs]
+                  formEligibleForGenerationFound:form
+                                      forFrameId:""])
+        .andCompareObjectAtIndex(main_frame_driver_->web_frame_id(), 1);
   }
 
   // Inform the driver that 2 forms eligible for generation were found. The
@@ -332,7 +335,10 @@ TEST_F(IOSPasswordManagerDriverTest,
   // generation is found.
   autofill::PasswordFormGenerationData form;
   for (int i = 0; i < 21; ++i) {
-    OCMExpect([password_controller_ formEligibleForGenerationFound:form]);
+    OCMExpect([[password_controller_ ignoringNonObjectArgs]
+                  formEligibleForGenerationFound:form
+                                      forFrameId:""])
+        .andCompareObjectAtIndex(main_frame_driver_->web_frame_id(), 1);
   }
 
   // Inform the driver that 20 forms eligible for generation were found. The

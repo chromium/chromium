@@ -9,6 +9,7 @@
 #import <algorithm>
 #import <map>
 #import <memory>
+#import <optional>
 #import <string>
 #import <utility>
 #import <vector>
@@ -17,6 +18,7 @@
 #import "base/barrier_callback.h"
 #import "base/check_deref.h"
 #import "base/check_op.h"
+#import "base/containers/map_util.h"
 #import "base/containers/to_vector.h"
 #import "base/debug/crash_logging.h"
 #import "base/feature_list.h"
@@ -167,13 +169,20 @@ AcceptedGeneratedPasswordSourceType DetermineGeneratedPasswordSource(
                    : AcceptedGeneratedPasswordSourceType::kSuggestion;
 }
 
+// Returns a `LocalFrameToken` for `frame_id`, or `std::nullopt` if `frame_id`
+// cannot be deserialized into a valid 128-bit token.
+std::optional<autofill::LocalFrameToken> TryGetLocalFrameToken(
+    const std::string& frame_id) {
+  return std::optional<autofill::LocalFrameToken>(
+      autofill::DeserializeJavaScriptFrameId(frame_id));
+}
+
 // Returns a LocalFrameToken that uniquely identifies the `frame`. Returns an
 // empty token if it can't be constructed (i.e. because the frame id isn't of
 // the right length).
 autofill::LocalFrameToken GetLocalFrameToken(web::WebFrame* frame) {
   CHECK(frame);
-  return std::optional<autofill::LocalFrameToken>(
-             autofill::DeserializeJavaScriptFrameId(frame->GetFrameId()))
+  return TryGetLocalFrameToken(frame->GetFrameId())
       .value_or(autofill::LocalFrameToken());
 }
 
@@ -229,8 +238,8 @@ autofill::LocalFrameToken GetLocalFrameToken(web::WebFrame* frame) {
   // Bridge to observe form activity in |_webState|.
   std::unique_ptr<FormActivityObserverBridge> _formActivityObserverBridge;
 
-  // Form data for password generation on this page.
-  std::map<FormRendererId, PasswordFormGenerationData> _formGenerationData;
+  // Form data for password generation on this page, keyed by `FormGlobalId`.
+  std::map<FormGlobalId, PasswordFormGenerationData> _formGenerationData;
 
   // Identifier of the field that was last typed into.
   FieldRendererId _lastTypedfieldIdentifier;
@@ -427,6 +436,10 @@ autofill::LocalFrameToken GetLocalFrameToken(web::WebFrame* frame) {
     return;
   }
 
+  _formGenerationData.clear();
+  _isPasswordGenerated = NO;
+  self.passwordGeneratedIdentifier = FieldGlobalId();
+
   if (!webState->GetLastCommittedURLIfTrusted()) {
     return;
   }
@@ -503,6 +516,17 @@ autofill::LocalFrameToken GetLocalFrameToken(web::WebFrame* frame) {
 
   [_suggestionHelper cleanupForFrameId:frameId];
 
+  if (std::optional<LocalFrameToken> frameToken =
+          TryGetLocalFrameToken(frameId)) {
+    std::erase_if(_formGenerationData, [&frameToken](const auto& entry) {
+      return entry.first.frame_token == *frameToken;
+    });
+    if (self.passwordGeneratedIdentifier.frame_token == *frameToken) {
+      _isPasswordGenerated = NO;
+      self.passwordGeneratedIdentifier = FieldGlobalId();
+    }
+  }
+
   web::WebFramesManager* framesManager = [self webFramesManager];
   web::WebFrame* webFrame = framesManager->GetFrameWithId(frameId);
   if (!webFrame) {
@@ -550,6 +574,7 @@ autofill::LocalFrameToken GetLocalFrameToken(web::WebFrame* frame) {
   [self.suggestionHelper disconnect];
   _formGenerationData.clear();
   self.isPasswordGenerated = NO;
+  self.passwordGeneratedIdentifier = FieldGlobalId();
   _lastTypedfieldIdentifier = FieldRendererId();
   _lastTypedValue = nil;
   _lastFocusedFormIdentifier = FormRendererId();
@@ -950,8 +975,16 @@ autofill::LocalFrameToken GetLocalFrameToken(web::WebFrame* frame) {
       webFrame, fieldId, value, std::move(boolCallback));
 }
 
-- (void)formEligibleForGenerationFound:(const PasswordFormGenerationData&)form {
-  _formGenerationData[form.form_renderer_id] = form;
+- (void)formEligibleForGenerationFound:(const PasswordFormGenerationData&)form
+                            forFrameId:(const std::string&)frameId {
+  if (!_webState || ![self webFramesManager]->GetFrameWithId(frameId)) {
+    return;
+  }
+  std::optional<LocalFrameToken> frameToken = TryGetLocalFrameToken(frameId);
+  if (!frameToken) {
+    return;
+  }
+  _formGenerationData[FormGlobalId{*frameToken, form.form_renderer_id}] = form;
 }
 
 - (void)attachListenersForPasswordGenerationFields:
@@ -1085,7 +1118,7 @@ autofill::LocalFrameToken GetLocalFrameToken(web::WebFrame* frame) {
     return NO;
   }
   const PasswordFormGenerationData* generationData =
-      [self formForGenerationFromFormID:formIdentifier];
+      [self formForGenerationFromFormID:formIdentifier inFrame:frame];
   if (!generationData) {
     return NO;
   }
@@ -1100,12 +1133,22 @@ autofill::LocalFrameToken GetLocalFrameToken(web::WebFrame* frame) {
   return NO;
 }
 
-- (const PasswordFormGenerationData*)formForGenerationFromFormID:
-    (FormRendererId)formIdentifier {
-  if (_formGenerationData.find(formIdentifier) != _formGenerationData.end()) {
-    return &_formGenerationData[formIdentifier];
+// Returns the stored password generation data for `formIdentifier` in `frame`,
+// or nullptr if `frame` is null, its frame ID is invalid, or no generation data
+// is registered for that form.
+- (const PasswordFormGenerationData*)
+    formForGenerationFromFormID:(FormRendererId)formIdentifier
+                        inFrame:(web::WebFrame*)frame {
+  if (!frame) {
+    return nullptr;
   }
-  return nullptr;
+  std::optional<LocalFrameToken> frameToken =
+      TryGetLocalFrameToken(frame->GetFrameId());
+  if (!frameToken) {
+    return nullptr;
+  }
+  return base::FindOrNull(_formGenerationData,
+                          FormGlobalId{*frameToken, formIdentifier});
 }
 
 - (void)formDataCompletionForForm:(const autofill::FormData&)form
@@ -1222,11 +1265,11 @@ autofill::LocalFrameToken GetLocalFrameToken(web::WebFrame* frame) {
                           inFrame:(base::WeakPtr<web::WebFrame>)weakFrame
               isManuallyTriggered:(BOOL)isManuallyTriggered {
   web::WebFrame* frame = weakFrame.get();
-  if (!frame) {
+  if (!frame || !TryGetLocalFrameToken(frame->GetFrameId())) {
     return;
   }
   const autofill::PasswordFormGenerationData* generationData =
-      [self formForGenerationFromFormID:formIdentifier];
+      [self formForGenerationFromFormID:formIdentifier inFrame:frame];
   if (!isManuallyTriggered && !generationData) {
     return;
   }
@@ -1239,7 +1282,8 @@ autofill::LocalFrameToken GetLocalFrameToken(web::WebFrame* frame) {
         .form_renderer_id = formIdentifier,
         .new_password_renderer_id = fieldIdentifier,
     };
-    [self formEligibleForGenerationFound:newGenerationData];
+    [self formEligibleForGenerationFound:newGenerationData
+                              forFrameId:frame->GetFrameId()];
   }
 
   __weak SharedPasswordController* weakSelf = self;
@@ -1268,9 +1312,12 @@ autofill::LocalFrameToken GetLocalFrameToken(web::WebFrame* frame) {
                        generatedPassword:(NSString*)generatedPassword
                        completionHandler:(void (^)())completionHandler {
   const autofill::PasswordFormGenerationData* generationData =
-      [self formForGenerationFromFormID:formIdentifier];
+      [self formForGenerationFromFormID:formIdentifier inFrame:frame];
   CHECK_GT(generatedPassword.length, 0u);
   if (!generationData) {
+    if (completionHandler) {
+      completionHandler();
+    }
     return;
   }
   FieldRendererId newPasswordUniqueId =

@@ -46,6 +46,24 @@ const kFillResultForFailure: FillResult = {
 };
 
 /**
+ * Container that holds the result from generated password filling.
+ */
+interface GeneratedPasswordFillResult {
+  // True when the new password field was filled (or already held the edited
+  // password value).
+  didFillNewPassword: boolean;
+  // True when the confirmation password field was filled (or already held the
+  // password value).
+  didFillConfirmPassword: boolean;
+}
+
+// Represents the GeneratedPasswordFillResult when filling failed.
+const kGeneratedPasswordFillResultForFailure: GeneratedPasswordFillResult = {
+  didFillNewPassword: false,
+  didFillConfirmPassword: false,
+};
+
+/**
  * Finds all password forms in the frame and returns form data as a JSON
  * string. Include the single username forms to support UFF.
  * @return Form data as a JSON string.
@@ -106,7 +124,8 @@ function onSubmitButtonTouchEnd(evt: Event) {
  */
 function findInputByFieldRendererID(
     inputs: HTMLInputElement[], identifier: number): HTMLInputElement|null {
-  if (identifier.toString() === fillConstants.RENDERER_ID_NOT_SET) {
+  if (identifier == null ||
+      identifier.toString() === fillConstants.RENDERER_ID_NOT_SET) {
     return null;
   }
   for (const input of inputs) {
@@ -191,19 +210,18 @@ function fillPasswordForm(
  * @param confirmPasswordIdentifier The id of confirm password element
  *   to fill.
  * @param password The password to fill.
- * @return Whether new password field has been filled.
+ * @return {GeneratedPasswordFillResult} The result of filling the generated
+ *   password fields.
  */
 function fillPasswordFormWithGeneratedPassword(
     formIdentifier: number, newPasswordIdentifier: number,
-    confirmPasswordIdentifier: number, password: string): boolean {
+    confirmPasswordIdentifier: number,
+    password: string): GeneratedPasswordFillResult {
   const hasFormTag =
       formIdentifier.toString() !== fillConstants.RENDERER_ID_NOT_SET;
-  if (fillGeneratedPassword(
-          formIdentifier, newPasswordIdentifier, confirmPasswordIdentifier,
-          password, hasFormTag)) {
-    return true;
-  }
-  return false;
+  return fillGeneratedPassword(
+      formIdentifier, newPasswordIdentifier, confirmPasswordIdentifier,
+      password, hasFormTag);
 }
 
 /**
@@ -217,35 +235,54 @@ function fillPasswordFormWithGeneratedPassword(
  * @param password The password to fill.
  * @param hasFormTag Whether the new password field belongs to a
  *     <form> element.
- * @return Whether new password field has been filled.
+ * @return {GeneratedPasswordFillResult} The result of filling the generated
+ *     password fields.
  */
 function fillGeneratedPassword(
     formIdentifier: number, newPasswordIdentifier: number,
     confirmPasswordIdentifier: number, password: string,
-    hasFormTag: boolean): boolean {
+    hasFormTag: boolean): GeneratedPasswordFillResult {
   const form = getFormElementFromRendererId(formIdentifier);
   if (!form && hasFormTag) {
-    return false;
+    return kGeneratedPasswordFillResultForFailure;
   }
   const inputs = hasFormTag ?
       getFormInputElements(form as HTMLFormElement) :
       fillUtil.getUnownedAutofillableFormFieldElements([]) as
           HTMLInputElement[];
   const newPasswordField =
-      findInputByFieldRendererID(inputs, newPasswordIdentifier);
-  if (!newPasswordField) {
-    return false;
-  }
-  // Avoid resetting if same value, as it moves cursor to the end.
-  if (newPasswordField.value !== password) {
-    fillUtil.setInputElementValue(password, newPasswordField);
+      getPasswordInputElementForFill(inputs, newPasswordIdentifier);
+  if (newPasswordField) {
+    // Avoid resetting if same value, as it moves cursor to the end.
+    if (newPasswordField.value !== password) {
+      fillUtil.setInputElementValue(password, newPasswordField);
+    }
+  } else if (!isMatchingRevealedPassword(
+                 findInputByFieldRendererID(inputs, newPasswordIdentifier),
+                 password)) {
+    return kGeneratedPasswordFillResultForFailure;
   }
   const confirmPasswordField =
-      findInputByFieldRendererID(inputs, confirmPasswordIdentifier);
+      getPasswordInputElementForFill(inputs, confirmPasswordIdentifier);
   if (confirmPasswordField && confirmPasswordField.value !== password) {
     fillUtil.setInputElementValue(password, confirmPasswordField);
   }
-  return true;
+  return {
+    didFillNewPassword: true,
+    didFillConfirmPassword: Boolean(confirmPasswordField),
+  };
+}
+
+/**
+ * Returns whether `input` is an editable revealed (`type="text"`) input that
+ * already holds the non-empty `password` (so confirmation sync and presaving
+ * can continue without writing to a non-password input).
+ */
+function isMatchingRevealedPassword(
+    input: HTMLInputElement|null, password: string): boolean {
+  return Boolean(
+      input && input.type === 'text' && !input.readOnly && !input.disabled &&
+      password && input.value === password);
 }
 
 /**

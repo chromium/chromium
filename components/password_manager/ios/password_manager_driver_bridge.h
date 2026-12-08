@@ -32,9 +32,11 @@ struct PasswordFormGenerationData;
 // cache and also to detach the bottom sheet listener.
 - (void)onNoSavedCredentialsWithFrameId:(const std::string&)frameId;
 
-// Informs delegate of form for password generation found.
+// Informs delegate of form for password generation found in the frame
+// identified by `frameId`.
 - (void)formEligibleForGenerationFound:
-    (const autofill::PasswordFormGenerationData&)form;
+            (const autofill::PasswordFormGenerationData&)form
+                            forFrameId:(const std::string&)frameId;
 
 - (void)attachListenersForPasswordGenerationFields:
             (const autofill::PasswordFormGenerationData&)form

@@ -64,16 +64,17 @@ class PasswordManagerJavaScriptFeature : public web::JavaScriptFeature {
                         BOOL trigger_submission,
                         bool fallback_to_keystroke = false);
 
-  // Fills new password field for (optional) |new_password_identifier| and for
-  // (optional) confirm password field |confirm_password_identifier| in the form
-  // identified by |form_identifier|. Invokes |callback| with YES if any fields
-  // were filled, false otherwise.
+  // Fills the new password field for (optional) `new_password_identifier` and
+  // the (optional) confirm password field `confirm_password_identifier` in the
+  // form identified by `form_identifier`. Invokes `callback` with the JS fill
+  // result dictionary (`didFillNewPassword` and `didFillConfirmPassword`), or
+  // `nullptr` on JS execution failure.
   void FillPasswordForm(web::WebFrame* frame,
                         autofill::FormRendererId form_identifier,
                         autofill::FieldRendererId new_password_identifier,
                         autofill::FieldRendererId confirm_password_identifier,
                         NSString* generated_password,
-                        base::OnceCallback<void(BOOL)> callback);
+                        base::OnceCallback<void(const base::Value*)> callback);
 
   // Submits the password form with the given |form_identifier| in the |frame|.
   void SubmitForm(web::WebFrame* frame,

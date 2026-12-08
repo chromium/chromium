@@ -446,7 +446,8 @@ class PasswordControllerTest : public PlatformTest {
     autofill::PasswordFormGenerationData generation_data = {form_id, field_id,
                                                             FieldRendererId()};
     [passwordController_.sharedPasswordController
-        formEligibleForGenerationFound:generation_data];
+        formEligibleForGenerationFound:generation_data
+                            forFrameId:GetMainWebFrameId()];
     __block BOOL block_was_called = NO;
     [passwordController_.sharedPasswordController
         injectGeneratedPasswordForFormId:FormRendererId(1)

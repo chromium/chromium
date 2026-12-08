@@ -215,14 +215,15 @@ FormSuggestionProviderQuery* CreateFormSuggestionQuery(
     NSString* form_name = @"form",
     FormRendererId form_renderer_id = FormRendererId(0),
     NSString* field_identifier = @"field",
-    FieldRendererId field_renderer_id = FieldRendererId(1)) {
+    FieldRendererId field_renderer_id = FieldRendererId(1),
+    NSString* typed_value = @"") {
   return [[FormSuggestionProviderQuery alloc] initWithFormName:form_name
                                                 formRendererID:form_renderer_id
                                                fieldIdentifier:field_identifier
                                                fieldRendererID:field_renderer_id
                                                      fieldType:field_type
                                                           type:activity_type
-                                                    typedValue:@""
+                                                    typedValue:typed_value
                                                        frameID:frame_id
                                                   onlyPassword:NO];
 }
@@ -239,6 +240,23 @@ FormSuggestionProviderQuery* CreateFormSuggestionQuery(
       form.renderer_id(), SysUTF16ToNSString(field.name()),
       field.renderer_id());
 }
+
+// FakeWebState allowing tests to simulate untrusted committed URLs.
+class ConfigurableTrustFakeWebState : public web::FakeWebState {
+ public:
+  std::optional<GURL> GetLastCommittedURLIfTrusted() const override {
+    return trust_last_committed_url_
+               ? web::FakeWebState::GetLastCommittedURLIfTrusted()
+               : std::nullopt;
+  }
+
+  void set_trust_last_committed_url(bool trust) {
+    trust_last_committed_url_ = trust;
+  }
+
+ private:
+  bool trust_last_committed_url_ = true;
+};
 
 }  // namespace
 
@@ -392,12 +410,99 @@ class SharedPasswordControllerTest : public PlatformTest {
                                     /*is_conditional=*/true);
   }
 
+  // Creates and registers a `FakeWebFrame` and returns a non-owning pointer.
+  web::WebFrame* AddFakeWebFrame(const std::string& frame_id,
+                                 bool is_main_frame) {
+    auto web_frame =
+        web::FakeWebFrame::Create(frame_id, is_main_frame, GURL(kTestURL));
+    web::WebFrame* frame = web_frame.get();
+    AddWebFrame(std::move(web_frame));
+    return frame;
+  }
+
+  // Returns whether password generation is offered for an obfuscated field in
+  // `frame`, mocking empty saved suggestions and enabled password generation.
+  bool HasGenerationSuggestion(web::WebFrame* frame,
+                               FormRendererId form_id,
+                               FieldRendererId field_id) {
+    FormSuggestionProviderQuery* query =
+        CreateFormSuggestionQuery(FieldType::kObfuscated, ActivityType::kFocus,
+                                  base::SysUTF8ToNSString(frame->GetFrameId()),
+                                  @"form", form_id, @"field", field_id);
+    OCMExpect([suggestion_helper_ retrieveSuggestionsWithForm:query])
+        .andReturn(@[]);
+    OCMExpect([[suggestion_helper_ ignoringNonObjectArgs]
+        isPasswordFieldOnForm:query
+                     webFrame:frame]);
+    EXPECT_CALL(password_generation_helper_, IsGenerationEnabled(true))
+        .WillOnce(Return(true));
+    __block NSArray<FormSuggestion*>* result = nil;
+    [controller_
+        retrieveSuggestionsForForm:query
+                          webState:&web_state_
+                 completionHandler:^(NSArray<FormSuggestion*>* suggestions,
+                                     id<FormSuggestionProvider> delegate) {
+                   result = suggestions;
+                 }];
+    EXPECT_NE(result, nil);
+    return result.count == 1 &&
+           result.firstObject.type ==
+               autofill::SuggestionType::kGeneratePasswordEntry;
+  }
+
+  // Triggers generated password injection for `form_id` in `frame` using
+  // `kGeneratedPassword` and a nil `completionHandler`.
+  void InjectGeneratedPassword(web::WebFrame* frame, FormRendererId form_id) {
+    [controller_
+        injectGeneratedPasswordForFormId:form_id
+                                 inFrame:frame
+                       generatedPassword:SysUTF16ToNSString(kGeneratedPassword)
+                       completionHandler:nil];
+  }
+
+  // Completes password generation for a signup form in `frame` so
+  // `isPasswordGenerated` and `passwordGeneratedIdentifier` are populated, and
+  // returns the generated `FormData`.
+  FormData CompletePasswordGenerationInFrame(web::WebFrame* frame) {
+    FormData form_data = CreateSignupForm(GetLocalFrameToken(frame));
+    const FormRendererId form_id = form_data.renderer_id();
+    const FieldRendererId password_field_id =
+        form_data.fields()[1].renderer_id();
+    [controller_ formEligibleForGenerationFound:{form_id, password_field_id,
+                                                 FieldRendererId()}
+                                     forFrameId:frame->GetFrameId()];
+    OCMExpect(
+        [form_helper_ fillPasswordForm:form_id
+                               inFrame:frame
+                 newPasswordIdentifier:password_field_id
+             confirmPasswordIdentifier:FieldRendererId()
+                     generatedPassword:SysUTF16ToNSString(kGeneratedPassword)
+                     completionHandler:[OCMArg any]])
+        .andDo(^(NSInvocation* invocation) {
+          __unsafe_unretained void (^handler)(BOOL) = nil;
+          [invocation getArgument:&handler atIndex:7];
+          handler(/*success=*/YES);
+        });
+    OCMExpect([form_helper_ extractPasswordFormData:form_id
+                                            inFrame:frame
+                                  completionHandler:[OCMArg any]])
+        .andDo(^(NSInvocation* invocation) {
+          __unsafe_unretained void (^handler)(BOOL, const FormData&) = nil;
+          [invocation getArgument:&handler atIndex:4];
+          handler(/*found=*/YES, form_data);
+        });
+    EXPECT_CALL(password_manager_, OnPresaveGeneratedPassword);
+    InjectGeneratedPassword(frame, form_id);
+    EXPECT_TRUE(controller_.isPasswordGenerated);
+    return form_data;
+  }
+
   web::ScopedTestingWebClient web_client_;
   web::WebTaskEnvironment task_environment_;
   autofill::test::AutofillUnitTestEnvironment autofill_test_environment_;
   web::FakeBrowserState browser_state_;
   std::unique_ptr<webauthn::TestPasskeyModel> passkey_model_;
-  web::FakeWebState web_state_;
+  ConfigurableTrustFakeWebState web_state_;
   raw_ptr<web::FakeWebFramesManager> web_frames_manager_;
   testing::StrictMock<MockPasswordManager> password_manager_;
   testing::StrictMock<MockPasswordGenerationFrameHelper>
@@ -874,7 +979,8 @@ TEST_F(SharedPasswordControllerTest,
   autofill::PasswordFormGenerationData form_generation_data = {
       form_query.formRendererID, form_query.fieldRendererID,
       form_query.fieldRendererID};
-  [controller_ formEligibleForGenerationFound:form_generation_data];
+  [controller_ formEligibleForGenerationFound:form_generation_data
+                                   forFrameId:web_frame_id];
   __block BOOL completion_was_called = NO;
 
   EXPECT_CALL(password_generation_helper_, IsGenerationEnabled(true))
@@ -903,20 +1009,21 @@ TEST_F(SharedPasswordControllerTest, SuggestsGeneratedPassword) {
   autofill::FormFieldData password_field_data = form_data.fields().back();
   const autofill::FieldRendererId field_id = password_field_data.renderer_id();
 
-  // Register the form as eligible for password generation while specifying that
-  // the form has no confirmation password field. This is to allow generating a
-  // password on that form.
-  autofill::PasswordFormGenerationData form_generation_data = {
-      form_id, field_id,
-      /*confirmation_field=*/autofill::FieldRendererId(0)};
-  [controller_ formEligibleForGenerationFound:form_generation_data];
-
   // Set up the frame that hosts the new password form.
   auto web_frame =
       web::FakeWebFrame::Create(SysNSStringToUTF8(kTestFrameID),
                                 /*is_main_frame=*/false, GURL(kTestURL));
   web::FakeWebFrame* frame = web_frame.get();
   AddWebFrame(std::move(web_frame));
+
+  // Register the form as eligible for password generation while specifying that
+  // the form has no confirmation password field. This is to allow generating a
+  // password on that form.
+  autofill::PasswordFormGenerationData form_generation_data = {
+      form_id, field_id,
+      /*confirmation_field=*/autofill::FieldRendererId(0)};
+  [controller_ formEligibleForGenerationFound:form_generation_data
+                                   forFrameId:SysNSStringToUTF8(kTestFrameID)];
 
   OCMExpect([[delegate_ ignoringNonObjectArgs]
             sharedPasswordController:controller_
@@ -993,7 +1100,8 @@ TEST_F(SharedPasswordControllerTest, PresavesGeneratedPassword) {
   // password on that form.
   autofill::PasswordFormGenerationData form_generation_data = {
       form_id, password_field_id, password_field_id};
-  [controller_ formEligibleForGenerationFound:form_generation_data];
+  [controller_ formEligibleForGenerationFound:form_generation_data
+                                   forFrameId:SysNSStringToUTF8(kTestFrameID)];
 
   // Show and accept password in the same loop.
   id decision_handler_arg =
@@ -1234,12 +1342,6 @@ TEST_F(SharedPasswordControllerTest, PresavesGeneratedPassword_Empty) {
   const autofill::FieldRendererId password_field_id =
       form_data.fields()[1].renderer_id();
 
-  // Register the form as eligible for password generation to allow password
-  // generation on that form.
-  autofill::PasswordFormGenerationData form_generation_data = {
-      form_id, password_field_id, password_field_id};
-  [controller_ formEligibleForGenerationFound:form_generation_data];
-
   web_state_.SetCurrentURL(GURL(kTestURL));
   web_state_.SetContentIsHTML(true);
 
@@ -1249,6 +1351,13 @@ TEST_F(SharedPasswordControllerTest, PresavesGeneratedPassword_Empty) {
                                 /*is_main_frame=*/true, GURL(kTestURL));
   web::FakeWebFrame* frame = web_frame.get();
   AddWebFrame(std::move(web_frame));
+
+  // Register the form as eligible for password generation to allow password
+  // generation on that form.
+  autofill::PasswordFormGenerationData form_generation_data = {
+      form_id, password_field_id, password_field_id};
+  [controller_ formEligibleForGenerationFound:form_generation_data
+                                   forFrameId:SysNSStringToUTF8(kTestFrameID)];
 
   // Show and accept password in the same loop.
   id decision_handler_arg =
@@ -1334,8 +1443,9 @@ TEST_F(SharedPasswordControllerTest, TriggerPasswordGeneration) {
   params.type = ActivityType::kFocus;
   params.input_missing = false;
 
-  auto web_frame = web::FakeWebFrame::Create("frame-id", /*is_main_frame=*/true,
-                                             GURL(kTestURL));
+  auto web_frame =
+      web::FakeWebFrame::Create(SysNSStringToUTF8(kTestFrameID),
+                                /*is_main_frame=*/true, GURL(kTestURL));
   web::FakeWebFrame* frame = web_frame.get();
   AddWebFrame(std::move(web_frame));
 
@@ -1387,17 +1497,19 @@ TEST_F(SharedPasswordControllerTest, TriggerPasswordGeneration_Proactively) {
   const autofill::FieldRendererId password_field_id =
       form_data.fields()[1].renderer_id();
 
+  // Set up the frame that hosts the sign up form.
+  auto web_frame =
+      web::FakeWebFrame::Create(SysNSStringToUTF8(kTestFrameID),
+                                /*is_main_frame=*/true, GURL(kTestURL));
+  web::FakeWebFrame* frame = web_frame.get();
+  AddWebFrame(std::move(web_frame));
+
   // Register the form as eligible for password generation to allow password
   // generation on that form.
   autofill::PasswordFormGenerationData form_generation_data = {
       form_id, password_field_id, password_field_id};
-  [controller_ formEligibleForGenerationFound:form_generation_data];
-
-  // Set up the frame that hosts the sign up form.
-  auto web_frame = web::FakeWebFrame::Create("frame-id", /*is_main_frame=*/true,
-                                             GURL(kTestURL));
-  web::FakeWebFrame* frame = web_frame.get();
-  AddWebFrame(std::move(web_frame));
+  [controller_ formEligibleForGenerationFound:form_generation_data
+                                   forFrameId:SysNSStringToUTF8(kTestFrameID)];
 
   // Verify that the potential password is shown as the proactive variant.
   OCMExpect([[delegate_ ignoringNonObjectArgs]
@@ -1455,8 +1567,9 @@ TEST_F(SharedPasswordControllerTest, LastFocusedFieldData) {
   params.type = ActivityType::kFocus;
   params.input_missing = true;
 
-  auto web_frame = web::FakeWebFrame::Create("frame-id", /*is_main_frame=*/true,
-                                             GURL(kTestURL));
+  auto web_frame =
+      web::FakeWebFrame::Create(SysNSStringToUTF8(kTestFrameID),
+                                /*is_main_frame=*/true, GURL(kTestURL));
 
   [controller_ webState:&web_state_
       didRegisterFormActivity:params
@@ -2021,12 +2134,6 @@ TEST_F(SharedPasswordControllerTest,
 TEST_F(SharedPasswordControllerTest, DeclinePasswordGenerationDialog) {
   base::HistogramTester histogram_tester;
 
-  autofill::FormRendererId form_id(0);
-  autofill::FieldRendererId field_id(1);
-  autofill::PasswordFormGenerationData form_generation_data = {
-      form_id, field_id, field_id};
-  [controller_ formEligibleForGenerationFound:form_generation_data];
-
   web_state_.SetCurrentURL(GURL(kTestURL));
   web_state_.SetContentIsHTML(true);
 
@@ -2035,6 +2142,13 @@ TEST_F(SharedPasswordControllerTest, DeclinePasswordGenerationDialog) {
                                 /*is_main_frame=*/true, GURL(kTestURL));
   web::FakeWebFrame* frame = web_frame.get();
   AddWebFrame(std::move(web_frame));
+
+  autofill::FormRendererId form_id(0);
+  autofill::FieldRendererId field_id(1);
+  autofill::PasswordFormGenerationData form_generation_data = {
+      form_id, field_id, field_id};
+  [controller_ formEligibleForGenerationFound:form_generation_data
+                                   forFrameId:SysNSStringToUTF8(kTestFrameID)];
 
   // Create a password generation suggestion.
   FormSuggestion* suggestion = [FormSuggestion
@@ -2666,6 +2780,284 @@ TEST_F(SharedPasswordControllerTest, DisconnectStopsObservingAndIsIdempotent) {
   navigation_context.SetIsSameDocument(false);
   navigation_context.SetIsRendererInitiated(true);
   web_state_.OnNavigationFinished(&navigation_context);
+}
+
+// Tests that password generation data is tracked independently per frame when
+// multiple frames have forms with the same `FormRendererId`.
+TEST_F(SharedPasswordControllerTest, FormGenerationDataScopedByFrame) {
+  web::WebFrame* main_frame =
+      AddFakeWebFrame(SysNSStringToUTF8(kTestFrameID), /*is_main_frame=*/true);
+  web::WebFrame* child_frame = AddFakeWebFrame(
+      SysNSStringToUTF8(kTestRemoteFrameID), /*is_main_frame=*/false);
+
+  // Register forms with the same `FormRendererId` in both frames with distinct
+  // field IDs.
+  [controller_
+      formEligibleForGenerationFound:{FormRendererId(1), FieldRendererId(2),
+                                      FieldRendererId(3)}
+                          forFrameId:main_frame->GetFrameId()];
+  [controller_
+      formEligibleForGenerationFound:{FormRendererId(1), FieldRendererId(10),
+                                      FieldRendererId(11)}
+                          forFrameId:child_frame->GetFrameId()];
+
+  // Main frame offers generation on its own field (2), not the child frame's
+  // field (10).
+  EXPECT_TRUE(HasGenerationSuggestion(main_frame, FormRendererId(1),
+                                      FieldRendererId(2)));
+  EXPECT_FALSE(HasGenerationSuggestion(main_frame, FormRendererId(1),
+                                       FieldRendererId(10)));
+
+  // Child frame offers generation on its own field (10), not the main frame's
+  // field (2).
+  EXPECT_TRUE(HasGenerationSuggestion(child_frame, FormRendererId(1),
+                                      FieldRendererId(10)));
+  EXPECT_FALSE(HasGenerationSuggestion(child_frame, FormRendererId(1),
+                                       FieldRendererId(2)));
+
+  // Injecting into the main frame uses the main frame's field IDs (2, 3).
+  OCMExpect([form_helper_
+               fillPasswordForm:FormRendererId(1)
+                        inFrame:main_frame
+          newPasswordIdentifier:FieldRendererId(2)
+      confirmPasswordIdentifier:FieldRendererId(3)
+              generatedPassword:SysUTF16ToNSString(kGeneratedPassword)
+              completionHandler:[OCMArg any]]);
+  InjectGeneratedPassword(main_frame, FormRendererId(1));
+  EXPECT_OCMOCK_VERIFY(form_helper_);
+
+  // Injecting into the child frame uses the child frame's field IDs (10, 11).
+  OCMExpect([form_helper_
+               fillPasswordForm:FormRendererId(1)
+                        inFrame:child_frame
+          newPasswordIdentifier:FieldRendererId(10)
+      confirmPasswordIdentifier:FieldRendererId(11)
+              generatedPassword:SysUTF16ToNSString(kGeneratedPassword)
+              completionHandler:[OCMArg any]]);
+  InjectGeneratedPassword(child_frame, FormRendererId(1));
+}
+
+// Tests that password generation data survives same-document navigations, and
+// is cleared on committed cross-document main-frame navigations (including to
+// untrusted URLs).
+TEST_F(SharedPasswordControllerTest,
+       ClearsFormGenerationDataOnMainFrameNavigation) {
+  web::WebFrame* main_frame =
+      AddFakeWebFrame(SysNSStringToUTF8(kTestFrameID), /*is_main_frame=*/true);
+  const autofill::PasswordFormGenerationData generation_data = {
+      FormRendererId(1), FieldRendererId(2), FieldRendererId(3)};
+  [controller_ formEligibleForGenerationFound:generation_data
+                                   forFrameId:main_frame->GetFrameId()];
+  controller_.isPasswordGenerated = YES;
+
+  // Same-document navigation preserves generation data.
+  web::FakeNavigationContext same_doc_nav;
+  same_doc_nav.SetHasCommitted(true);
+  same_doc_nav.SetIsSameDocument(true);
+  web_state_.OnNavigationFinished(&same_doc_nav);
+  EXPECT_TRUE(controller_.isPasswordGenerated);
+  EXPECT_TRUE(HasGenerationSuggestion(main_frame, FormRendererId(1),
+                                      FieldRendererId(2)));
+
+  // Cross-document main-frame navigation clears generation data regardless of
+  // whether the committed URL is trusted.
+  web::FakeNavigationContext cross_doc_nav;
+  cross_doc_nav.SetHasCommitted(true);
+  cross_doc_nav.SetIsSameDocument(false);
+  cross_doc_nav.SetIsRendererInitiated(false);
+  for (bool trusted : {true, false}) {
+    SCOPED_TRACE(trusted);
+    [controller_ formEligibleForGenerationFound:generation_data
+                                     forFrameId:main_frame->GetFrameId()];
+    controller_.isPasswordGenerated = YES;
+    if (trusted) {
+      OCMExpect([suggestion_helper_ resetForNewPage]);
+      EXPECT_CALL(password_manager_,
+                  DidNavigateMainFrame(/*form_may_be_submitted=*/false));
+    }
+    web_state_.set_trust_last_committed_url(trusted);
+    web_state_.OnNavigationFinished(&cross_doc_nav);
+    web_state_.set_trust_last_committed_url(true);
+
+    EXPECT_FALSE(controller_.isPasswordGenerated);
+    EXPECT_FALSE(HasGenerationSuggestion(main_frame, FormRendererId(1),
+                                         FieldRendererId(2)));
+    // `form_helper_` is a strict mock; injection must be a no-op.
+    InjectGeneratedPassword(main_frame, FormRendererId(1));
+  }
+}
+
+// Tests that detaching a frame removes its password generation entries without
+// affecting other frames.
+TEST_F(SharedPasswordControllerTest, ClearsFormGenerationDataOnFrameDetach) {
+  web::WebFrame* main_frame =
+      AddFakeWebFrame(SysNSStringToUTF8(kTestFrameID), /*is_main_frame=*/true);
+  const std::string iframe_id = SysNSStringToUTF8(kTestRemoteFrameID);
+  AddFakeWebFrame(iframe_id, /*is_main_frame=*/false);
+
+  [controller_
+      formEligibleForGenerationFound:{FormRendererId(1), FieldRendererId(2),
+                                      FieldRendererId(3)}
+                          forFrameId:main_frame->GetFrameId()];
+  [controller_
+      formEligibleForGenerationFound:{FormRendererId(1), FieldRendererId(10),
+                                      FieldRendererId(11)}
+                          forFrameId:iframe_id];
+
+  OCMExpect([[suggestion_helper_ ignoringNonObjectArgs] cleanupForFrameId:""]);
+  EXPECT_CALL(password_manager_, OnIframeDetach).Times(1);
+  web_frames_manager_->RemoveWebFrame(iframe_id);
+
+  // Main frame generation entry remains intact.
+  EXPECT_TRUE(HasGenerationSuggestion(main_frame, FormRendererId(1),
+                                      FieldRendererId(2)));
+
+  // Late registration for an already-detached frame is ignored.
+  [controller_
+      formEligibleForGenerationFound:{FormRendererId(1), FieldRendererId(10),
+                                      FieldRendererId(11)}
+                          forFrameId:iframe_id];
+
+  // Re-adding a frame with the same frame ID does not reuse removed or ignored
+  // data, and injection invokes its completion handler on early return.
+  web::WebFrame* new_iframe =
+      AddFakeWebFrame(iframe_id, /*is_main_frame=*/false);
+  EXPECT_FALSE(HasGenerationSuggestion(new_iframe, FormRendererId(1),
+                                       FieldRendererId(10)));
+  __block bool completion_called = false;
+  [controller_
+      injectGeneratedPasswordForFormId:FormRendererId(1)
+                               inFrame:new_iframe
+                     generatedPassword:SysUTF16ToNSString(kGeneratedPassword)
+                     completionHandler:^{
+                       completion_called = true;
+                     }];
+  EXPECT_TRUE(completion_called);
+
+  // Registration after WebState destruction is a safe no-op.
+  OCMExpect([form_helper_ setDelegate:nil]);
+  OCMExpect([suggestion_helper_ disconnect]);
+  [controller_ webStateDestroyed:&web_state_];
+  [controller_
+      formEligibleForGenerationFound:{FormRendererId(1), FieldRendererId(2),
+                                      FieldRendererId(3)}
+                          forFrameId:main_frame->GetFrameId()];
+  InjectGeneratedPassword(main_frame, FormRendererId(1));
+}
+
+// Tests that detaching a frame clears `isPasswordGenerated` only when the
+// detached frame owns the generated password.
+TEST_F(SharedPasswordControllerTest,
+       ClearsGeneratedPasswordStateOnlyWhenOwningFrameDetaches) {
+  const std::string main_frame_id = SysNSStringToUTF8(kTestFrameID);
+  web::WebFrame* main_frame =
+      AddFakeWebFrame(main_frame_id, /*is_main_frame=*/true);
+  const std::string iframe_id = SysNSStringToUTF8(kTestRemoteFrameID);
+  AddFakeWebFrame(iframe_id, /*is_main_frame=*/false);
+
+  // Complete password generation in `main_frame` so `isPasswordGenerated` and
+  // `passwordGeneratedIdentifier` are populated.
+  CompletePasswordGenerationInFrame(main_frame);
+  ASSERT_TRUE(controller_.isPasswordGenerated);
+
+  // Detaching an unrelated iframe preserves main-frame generated-password
+  // state.
+  OCMExpect([[suggestion_helper_ ignoringNonObjectArgs] cleanupForFrameId:""]);
+  EXPECT_CALL(password_manager_, OnIframeDetach).Times(1);
+  web_frames_manager_->RemoveWebFrame(iframe_id);
+  EXPECT_TRUE(controller_.isPasswordGenerated);
+
+  // Detaching the owning frame clears generated-password state.
+  OCMExpect([[suggestion_helper_ ignoringNonObjectArgs] cleanupForFrameId:""]);
+  web_frames_manager_->RemoveWebFrame(main_frame_id);
+  EXPECT_FALSE(controller_.isPasswordGenerated);
+}
+
+// Tests editing a generated password when multiple frames are present.
+TEST_F(SharedPasswordControllerTest, EditGeneratedPasswordWithMultipleFrames) {
+  const std::string main_frame_id = SysNSStringToUTF8(kTestFrameID);
+  web::WebFrame* main_frame =
+      AddFakeWebFrame(main_frame_id, /*is_main_frame=*/true);
+  const std::string child_frame_id = SysNSStringToUTF8(kTestRemoteFrameID);
+  web::WebFrame* child_frame =
+      AddFakeWebFrame(child_frame_id, /*is_main_frame=*/false);
+
+  FormData form_data = CompletePasswordGenerationInFrame(main_frame);
+  ASSERT_TRUE(controller_.isPasswordGenerated);
+  const FormRendererId form_id = form_data.renderer_id();
+  const FieldRendererId password_field_id = form_data.fields()[1].renderer_id();
+
+  [controller_
+      formEligibleForGenerationFound:{form_id,
+                                      autofill::test::MakeFieldRendererId(),
+                                      autofill::test::MakeFieldRendererId()}
+                          forFrameId:child_frame_id];
+
+  auto send_input = [&](web::WebFrame* frame, NSString* typed_value) {
+    FormSuggestionProviderQuery* query = CreateFormSuggestionQuery(
+        FieldType::kObfuscated, ActivityType::kInput,
+        base::SysUTF8ToNSString(frame->GetFrameId()), @"form", form_id,
+        @"field", password_field_id, typed_value);
+    OCMExpect([[suggestion_helper_ ignoringNonObjectArgs]
+        isPasswordFieldOnForm:query
+                     webFrame:frame]);
+    OCMExpect([suggestion_helper_
+        checkIfSuggestionsAvailableForForm:query
+                         completionHandler:[OCMArg any]]);
+    OCMExpect([form_helper_ updateFieldDataOnUserInput:password_field_id
+                                               inFrame:frame
+                                            inputValue:typed_value]);
+    EXPECT_CALL(password_manager_,
+                UpdateStateOnUserInput(_, _, testing::Optional(form_id),
+                                       password_field_id,
+                                       base::SysNSStringToUTF16(typed_value)));
+    [controller_ checkIfSuggestionsAvailableForForm:query
+                                     hasUserGesture:YES
+                                           webState:&web_state_
+                                  completionHandler:^(BOOL){
+                                  }];
+  };
+
+  // Input in `child_frame` does not affect the generated password state.
+  send_input(child_frame, @"other_password");
+  EXPECT_TRUE(controller_.isPasswordGenerated);
+  send_input(child_frame, @"ab");
+  EXPECT_TRUE(controller_.isPasswordGenerated);
+
+  // Editing the field in `main_frame` updates the generated password.
+  OCMExpect([form_helper_ fillPasswordForm:form_id
+                                   inFrame:main_frame
+                     newPasswordIdentifier:password_field_id
+                 confirmPasswordIdentifier:FieldRendererId()
+                         generatedPassword:@"edited_password"
+                         completionHandler:[OCMArg any]]);
+  send_input(main_frame, @"edited_password");
+  EXPECT_TRUE(controller_.isPasswordGenerated);
+  EXPECT_OCMOCK_VERIFY(form_helper_);
+
+  // Shortening the field in `main_frame` clears the generated password.
+  EXPECT_CALL(password_manager_, OnPasswordNoLongerGenerated);
+  send_input(main_frame, @"x");
+  EXPECT_FALSE(controller_.isPasswordGenerated);
+}
+
+// Tests that password generation data registered with an invalid frame ID is
+// ignored and never matched, including for manually triggered generation.
+TEST_F(SharedPasswordControllerTest, IgnoresGenerationDataWithInvalidFrameId) {
+  web::WebFrame* invalid_frame =
+      AddFakeWebFrame("invalid-frame-id", /*is_main_frame=*/true);
+  [controller_
+      formEligibleForGenerationFound:{FormRendererId(1), FieldRendererId(2),
+                                      FieldRendererId(3)}
+                          forFrameId:"invalid-frame-id"];
+
+  EXPECT_FALSE(HasGenerationSuggestion(invalid_frame, FormRendererId(1),
+                                       FieldRendererId(2)));
+  InjectGeneratedPassword(invalid_frame, FormRendererId(1));
+  [controller_ triggerPasswordGenerationForFormId:FormRendererId(1)
+                                  fieldIdentifier:FieldRendererId(2)
+                                          inFrame:invalid_frame->AsWeakPtr()
+                                        proactive:NO];
 }
 
 // TODO(crbug.com/40701292): Finish unit testing the rest of the public API.

@@ -176,7 +176,7 @@ void PasswordManagerJavaScriptFeature::FillPasswordForm(
     autofill::FieldRendererId new_password_identifier,
     autofill::FieldRendererId confirm_password_identifier,
     NSString* generated_password,
-    base::OnceCallback<void(BOOL)> callback) {
+    base::OnceCallback<void(const base::Value*)> callback) {
   DCHECK(!callback.is_null());
   CallJavaScriptFunction(
       frame, "passwords.fillPasswordFormWithGeneratedPassword",
@@ -185,7 +185,7 @@ void PasswordManagerJavaScriptFeature::FillPasswordForm(
           .Append(FieldRendererIdToJsParameter(new_password_identifier))
           .Append(FieldRendererIdToJsParameter(confirm_password_identifier))
           .Append(base::SysNSStringToUTF8(generated_password)),
-      CreateBoolCallback(std::move(callback)), kJavaScriptExecutionTimeout);
+      std::move(callback), kJavaScriptExecutionTimeout);
 }
 
 void PasswordManagerJavaScriptFeature::SubmitForm(
@@ -209,8 +209,7 @@ void PasswordManagerJavaScriptFeature::PreventKeyboardOnElement(
   CallJavaScriptFunction(
       frame, "passwords.preventKeyboardOnElement",
       base::ListValue().Append(FieldRendererIdToJsParameter(field_identifier)),
-      autofill::CreateBoolCallback(std::move(callback)),
-      kJavaScriptExecutionTimeout);
+      CreateBoolCallback(std::move(callback)), kJavaScriptExecutionTimeout);
 }
 
 void PasswordManagerJavaScriptFeature::RestoreKeyboardOnElement(
@@ -221,8 +220,7 @@ void PasswordManagerJavaScriptFeature::RestoreKeyboardOnElement(
   CallJavaScriptFunction(
       frame, "passwords.restoreKeyboardOnElement",
       base::ListValue().Append(FieldRendererIdToJsParameter(field_identifier)),
-      autofill::CreateBoolCallback(std::move(callback)),
-      kJavaScriptExecutionTimeout);
+      CreateBoolCallback(std::move(callback)), kJavaScriptExecutionTimeout);
 }
 
 void PasswordManagerJavaScriptFeature::FocusElement(
@@ -233,8 +231,7 @@ void PasswordManagerJavaScriptFeature::FocusElement(
   CallJavaScriptFunction(
       frame, "passwords.focusElement",
       base::ListValue().Append(FieldRendererIdToJsParameter(field_identifier)),
-      autofill::CreateBoolCallback(std::move(callback)),
-      kJavaScriptExecutionTimeout);
+      CreateBoolCallback(std::move(callback)), kJavaScriptExecutionTimeout);
 }
 
 void PasswordManagerJavaScriptFeature::ScrollAndCheckViewAreaVisible(
@@ -245,8 +242,7 @@ void PasswordManagerJavaScriptFeature::ScrollAndCheckViewAreaVisible(
   CallJavaScriptFunction(
       frame, "passwords.scrollAndCheckViewAreaVisible",
       base::ListValue().Append(FieldRendererIdToJsParameter(field_identifier)),
-      autofill::CreateBoolCallback(std::move(callback)),
-      kJavaScriptExecutionTimeout);
+      CreateBoolCallback(std::move(callback)), kJavaScriptExecutionTimeout);
 }
 
 void PasswordManagerJavaScriptFeature::FillField(
@@ -260,8 +256,7 @@ void PasswordManagerJavaScriptFeature::FillField(
       base::ListValue()
           .Append(FieldRendererIdToJsParameter(field_identifier))
           .Append(base::UTF16ToUTF8(value)),
-      autofill::CreateBoolCallback(std::move(callback)),
-      kJavaScriptExecutionTimeout);
+      CreateBoolCallback(std::move(callback)), kJavaScriptExecutionTimeout);
 }
 
 void PasswordManagerJavaScriptFeature::SetUpRendererKeystrokeShield(
@@ -272,8 +267,7 @@ void PasswordManagerJavaScriptFeature::SetUpRendererKeystrokeShield(
   CallJavaScriptFunction(
       frame, "passwords.setUpRendererKeystrokeShield",
       base::ListValue().Append(FieldRendererIdToJsParameter(field_identifier)),
-      autofill::CreateBoolCallback(std::move(callback)),
-      kJavaScriptExecutionTimeout);
+      CreateBoolCallback(std::move(callback)), kJavaScriptExecutionTimeout);
 }
 
 void PasswordManagerJavaScriptFeature::RemoveRendererKeystrokeShield(

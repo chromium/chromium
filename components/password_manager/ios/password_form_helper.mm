@@ -6,6 +6,9 @@
 
 #import <stddef.h>
 
+#import <optional>
+#import <string>
+
 #import "base/debug/crash_logging.h"
 #import "base/debug/dump_without_crashing.h"
 #import "base/feature_list.h"
@@ -52,6 +55,44 @@ namespace password_manager {
 const char kHostFrameKey[] = "host_frame";
 
 }  // namespace password_manager
+
+namespace {
+
+// Parses the JS result from `passwords.fillPasswordFormWithGeneratedPassword`,
+// updates `field_data_manager` for filled fields, and returns whether the fill
+// succeeded.
+bool HandleGeneratedPasswordFillResult(
+    const base::Value* result,
+    FieldRendererId new_password_identifier,
+    FieldRendererId confirm_password_identifier,
+    NSString* generated_password,
+    autofill::FieldDataManager* field_data_manager) {
+  if (!result || !result->is_dict()) {
+    return false;
+  }
+
+  std::optional<bool> did_fill_new_password =
+      result->GetDict().FindBool("didFillNewPassword");
+  std::optional<bool> did_fill_confirm_password =
+      result->GetDict().FindBool("didFillConfirmPassword");
+  if (!did_fill_new_password || !did_fill_confirm_password ||
+      !*did_fill_new_password || !new_password_identifier) {
+    return false;
+  }
+
+  const std::u16string password = SysNSStringToUTF16(generated_password);
+  field_data_manager->UpdateFieldDataMap(
+      new_password_identifier, password,
+      FieldPropertiesFlags::kAutofilledOnUserTrigger);
+  if (*did_fill_confirm_password && confirm_password_identifier) {
+    field_data_manager->UpdateFieldDataMap(
+        confirm_password_identifier, password,
+        FieldPropertiesFlags::kAutofilledOnUserTrigger);
+  }
+  return true;
+}
+
+}  // namespace
 
 @interface PasswordFormHelper ()
 
@@ -226,22 +267,14 @@ const char kHostFrameKey[] = "host_frame";
       ->FillPasswordForm(
           frame, formIdentifier, newPasswordIdentifier,
           confirmPasswordIdentifier, generatedPassword,
-          base::BindOnce(
-              ^(BOOL success) {
-                if (success) {
-                  fieldDataManager->UpdateFieldDataMap(
-                      newPasswordIdentifier,
-                      SysNSStringToUTF16(generatedPassword),
-                      FieldPropertiesFlags::kAutofilledOnUserTrigger);
-                  fieldDataManager->UpdateFieldDataMap(
-                      confirmPasswordIdentifier,
-                      SysNSStringToUTF16(generatedPassword),
-                      FieldPropertiesFlags::kAutofilledOnUserTrigger);
-                }
-                if (completionHandler) {
-                  completionHandler(success);
-                }
-              }));
+          base::BindOnce(^(const base::Value* result) {
+            const bool success = HandleGeneratedPasswordFillResult(
+                result, newPasswordIdentifier, confirmPasswordIdentifier,
+                generatedPassword, fieldDataManager.get());
+            if (completionHandler) {
+              completionHandler(success);
+            }
+          }));
 }
 
 // Handles the result from filling with fill data. Returns YES if the fill

@@ -6,7 +6,9 @@
 
 #import <stddef.h>
 
+#import <optional>
 #import <string>
+#import <vector>
 
 #import "base/apple/bundle_locations.h"
 #import "base/strings/sys_string_conversions.h"
@@ -53,6 +55,7 @@
 #import "testing/gtest_mac.h"
 #import "third_party/ocmock/OCMock/OCMock.h"
 #import "third_party/ocmock/gtest_support.h"
+#import "url/gurl.h"
 #import "url/origin.h"
 
 NS_ASSUME_NONNULL_BEGIN
@@ -870,6 +873,137 @@ TEST_F(PasswordFormHelperTest, FillUsernameAndPassword_TriggerSubmission) {
   EXPECT_TRUE(last_call.find(u"fillPasswordFormAndSubmit") !=
               std::u16string::npos)
       << "\nLast call: " << last_call;
+}
+
+// Tests generated password filling and `FieldDataManager` updates across
+// fillable and skipped DOM field configurations.
+TEST_F(PasswordFormHelperTest, FillPasswordFormWithGeneratedPassword) {
+  struct TestCase {
+    NSString* html;
+    bool expect_success;
+    NSString* expected_dom_values;
+    bool expect_new_recorded;
+    bool expect_confirm_recorded;
+  };
+  const TestCase kTestCases[] = {
+      // Both fields are editable password inputs.
+      {@"<form><input id='p1' type='password' name='pw1'>"
+        "<input id='p2' type='password' name='pw2'></form>",
+       /*expect_success=*/true, @"p1=generated_pw;p2=generated_pw;",
+       /*expect_new_recorded=*/true, /*expect_confirm_recorded=*/true},
+      // Confirmation field is skipped; only new password is recorded.
+      {@"<form><input id='p1' type='password' name='pw1'>"
+        "<input id='p2' type='text' name='pw2'></form>",
+       /*expect_success=*/true, @"p1=generated_pw;",
+       /*expect_new_recorded=*/true, /*expect_confirm_recorded=*/false},
+      // New password field is rejected; neither field is filled or recorded.
+      {@"<form><input id='p1' type='text' name='pw1'>"
+        "<input id='p2' type='password' name='pw2'></form>",
+       /*expect_success=*/false, @"",
+       /*expect_new_recorded=*/false, /*expect_confirm_recorded=*/false},
+  };
+
+  const FieldRendererId new_password_id(2);
+  const FieldRendererId confirm_password_id(3);
+  for (const TestCase& test_case : kTestCases) {
+    SCOPED_TRACE(base::SysNSStringToUTF8(test_case.html));
+    LoadHtml(test_case.html);
+    ASSERT_TRUE(SetUpUniqueIDs());
+
+    web::WebFrame* frame = GetMainFrame();
+    autofill::FieldDataManager* field_data_manager =
+        autofill::FieldDataManagerFactoryIOS::FromWebFrame(frame);
+    field_data_manager->ClearData();
+
+    __block bool called = false;
+    __block bool succeeded = false;
+    [helper_ fillPasswordForm:FormRendererId(1)
+                          inFrame:frame
+            newPasswordIdentifier:new_password_id
+        confirmPasswordIdentifier:confirm_password_id
+                generatedPassword:@"generated_pw"
+                completionHandler:^(BOOL success) {
+                  called = true;
+                  succeeded = success;
+                }];
+    ASSERT_TRUE(WaitUntilConditionOrTimeout(kWaitForJSCompletionTimeout, ^{
+      return called;
+    }));
+
+    EXPECT_EQ(test_case.expect_success, succeeded);
+    EXPECT_NSEQ(test_case.expected_dom_values,
+                ExecuteJavaScript(kInputFieldValueVerificationScript));
+    EXPECT_EQ(test_case.expect_new_recorded,
+              field_data_manager->WasAutofilledOnUserTrigger(new_password_id));
+    EXPECT_EQ(
+        test_case.expect_confirm_recorded,
+        field_data_manager->WasAutofilledOnUserTrigger(confirm_password_id));
+    if (test_case.expect_new_recorded) {
+      EXPECT_EQ(u"generated_pw",
+                field_data_manager->GetUserInput(new_password_id));
+    } else {
+      EXPECT_FALSE(field_data_manager->HasFieldData(new_password_id));
+    }
+    if (test_case.expect_confirm_recorded) {
+      EXPECT_EQ(u"generated_pw",
+                field_data_manager->GetUserInput(confirm_password_id));
+    } else {
+      EXPECT_FALSE(field_data_manager->HasFieldData(confirm_password_id));
+    }
+  }
+}
+
+// Tests that malformed or null JS results for generated password filling fail
+// cleanly without updating `FieldDataManager`.
+TEST_F(PasswordFormHelperTest,
+       FillPasswordFormWithGeneratedPassword_MalformedFillResult) {
+  web::test::OverrideJavaScriptFeatures(
+      GetBrowserState(),
+      {password_manager::PasswordManagerJavaScriptFeature::GetInstance()});
+
+  std::vector<std::optional<base::Value>> invalid_results;
+  invalid_results.emplace_back(
+      base::Value(base::DictValue().Set("didFillConfirmPassword", true)));
+  invalid_results.emplace_back(
+      base::Value(base::DictValue().Set("didFillNewPassword", true)));
+  invalid_results.emplace_back(
+      base::Value(base::DictValue()
+                      .Set("didFillNewPassword", false)
+                      .Set("didFillConfirmPassword", true)));
+  invalid_results.emplace_back(base::Value("string-result"));
+  invalid_results.push_back(std::nullopt);
+
+  auto fake_frame = web::FakeWebFrame::CreateMainWebFrame(
+      url::Origin::Create(GURL("https://example.com/")));
+  fake_frame->set_browser_state(GetBrowserState());
+
+  const FieldRendererId new_password_id(2);
+  const FieldRendererId confirm_password_id(3);
+  autofill::FieldDataManager* field_data_manager =
+      autofill::FieldDataManagerFactoryIOS::FromWebFrame(fake_frame.get());
+
+  for (std::optional<base::Value>& js_result : invalid_results) {
+    SCOPED_TRACE(js_result ? js_result->DebugString() : "nullptr");
+    fake_frame->AddJsResultForFunctionCall(
+        js_result ? &*js_result : nullptr,
+        "passwords.fillPasswordFormWithGeneratedPassword");
+    base::test::TestFuture<bool> future;
+    auto* future_ptr = &future;
+    [helper_ fillPasswordForm:FormRendererId(1)
+                          inFrame:fake_frame.get()
+            newPasswordIdentifier:new_password_id
+        confirmPasswordIdentifier:confirm_password_id
+                generatedPassword:@"generated_pw"
+                completionHandler:^(BOOL success) {
+                  future_ptr->SetValue(success);
+                }];
+    EXPECT_FALSE(future.Get());
+    fake_frame->AddJsResultForFunctionCall(
+        nullptr, "passwords.fillPasswordFormWithGeneratedPassword");
+  }
+
+  EXPECT_FALSE(field_data_manager->HasFieldData(new_password_id));
+  EXPECT_FALSE(field_data_manager->HasFieldData(confirm_password_id));
 }
 
 // Tests that extractPasswordFormData extracts wanted form on page with mutiple
