@@ -15,7 +15,7 @@ import {isBlockTrackingEnabled, isDistilledByReadability, LOG_EMPTY_DELAY_MS} fr
 import {LinkStatus, ReadAnythingLogger} from '../shared/read_anything_logger.js';
 import {getReadingModeTextNodes} from '../shared/tree_traversal.js';
 
-import type {ContentBrowserProxy} from './content_browser_proxy.js';
+import type {ContentBrowserProxy, SkiaImageBitmap} from './content_browser_proxy.js';
 import {ContentBrowserProxyImpl} from './content_browser_proxy.js';
 import {NodeStore} from './node_store.js';
 import {removeExtraneousElementsFrom} from './readability_content_processing.js';
@@ -43,6 +43,12 @@ const LINKS_OFF_TAG = 'span';
 const LINKS_ON_TAG = 'a';
 const LINKS_OFF_SELECTOR = `${LINKS_OFF_TAG}[${DATA_PREFIX}${LINK_DATA_ATTR}]`;
 export const HIGHLIGHTED_LINK_CLASS = 'highlighted-link';
+export const PDF_BLOCK_IMAGE_CLASS = 'pdf-block-image';
+// Rendered area (CSS px^2) at or above which a PDF image renders on its own
+// line. Smaller images (e.g., icons) stay inline.
+// TODO(crbug.com/594426817): Place PDF images at their real reading position
+// instead of trailing the page's last text run.
+const PDF_BLOCK_IMAGE_MIN_AREA_PX = 64 * 64;
 
 // Reading mode sometimes needs to use a different html tag to display a
 // particular node than the one used in the main panel. This maps the tags
@@ -1073,11 +1079,20 @@ export class ContentController {
           return;
         }
         context.drawImage(bitmap, 0, 0);
+        this.applyPdfImageLayout_(element, data);
         this.listeners_.forEach(l => l.onContentChange());
       } finally {
         bitmap.close();
       }
     }
+  }
+
+  private applyPdfImageLayout_(
+      element: HTMLCanvasElement, data: SkiaImageBitmap) {
+    const isBlockPdfImage = this.visualBrowserProxy_.isPdf() &&
+        data.width * data.height * data.scale * data.scale >=
+            PDF_BLOCK_IMAGE_MIN_AREA_PX;
+    element.classList.toggle(PDF_BLOCK_IMAGE_CLASS, isBlockPdfImage);
   }
 
   onRenderedTextBlocksAvailable(container: HTMLElement) {

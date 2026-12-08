@@ -4,7 +4,7 @@
 
 import 'chrome-untrusted://read-anything-side-panel.top-chrome/read_anything.js';
 
-import {ContentController, ContentType, HIGHLIGHTED_LINK_CLASS, LOG_EMPTY_DELAY_MS, MIN_MS_TO_READ, previousReadHighlightClass, ReadAloudNode, TranslationState} from 'chrome-untrusted://read-anything-side-panel.top-chrome/read_anything.js';
+import {ContentController, ContentType, HIGHLIGHTED_LINK_CLASS, LOG_EMPTY_DELAY_MS, MIN_MS_TO_READ, PDF_BLOCK_IMAGE_CLASS, previousReadHighlightClass, ReadAloudNode, TranslationState} from 'chrome-untrusted://read-anything-side-panel.top-chrome/read_anything.js';
 import type {ContentListener, NodeStore, SpeechController} from 'chrome-untrusted://read-anything-side-panel.top-chrome/read_anything.js';
 import {assertArrayEquals, assertDeepEquals, assertEquals, assertFalse, assertNotEquals, assertStringContains, assertTrue} from 'chrome-untrusted://webui-test/chai_assert.js';
 import {MockTimer} from 'chrome-untrusted://webui-test/mock_timer.js';
@@ -2041,6 +2041,7 @@ suite('ContentController', () => {
     });
 
     test('does nothing if node is replaced while decoding', async () => {
+      visualBrowserProxy.pdf = true;
       nodeStore.setDomNode(canvas, nodeId);
 
       // Don't await yet, so that this node can be redrawn with a new canvas
@@ -2052,6 +2053,58 @@ suite('ContentController', () => {
 
       assertFalse(drewImage);
       assertFalse(receivedContentChange);
+      assertFalse(canvas.classList.contains(PDF_BLOCK_IMAGE_CLASS));
+    });
+
+    function createImageData(width: number, height: number, scale: number) {
+      return {
+        data: new Uint8ClampedArray(width * height * 4),
+        width,
+        height,
+        scale,
+      };
+    }
+
+    async function downloadPdfImage(
+        width: number, height: number, scale: number) {
+      visualBrowserProxy.pdf = true;
+      nodeStore.setDomNode(canvas, nodeId);
+      contentBrowserProxy.imageBitmap = createImageData(width, height, scale);
+      await contentController.onImageDownloaded(nodeId);
+      await microtasksFinished();
+    }
+
+    test('applies block class to narrow zoomed PDF canvas', async () => {
+      await downloadPdfImage(351, 467, 0.376);
+      assertTrue(canvas.classList.contains(PDF_BLOCK_IMAGE_CLASS));
+    });
+
+    test(
+        'applies block class to PDF canvas at exact min area boundary',
+        async () => {
+          await downloadPdfImage(64, 64, 1);
+          assertTrue(canvas.classList.contains(PDF_BLOCK_IMAGE_CLASS));
+        });
+
+    test('keeps small PDF icon canvas inline', async () => {
+      await downloadPdfImage(48, 48, 1);
+      assertFalse(canvas.classList.contains(PDF_BLOCK_IMAGE_CLASS));
+    });
+
+    test('keeps high-DPI small PDF icon canvas inline', async () => {
+      await downloadPdfImage(100, 100, 0.25);
+      assertFalse(canvas.classList.contains(PDF_BLOCK_IMAGE_CLASS));
+    });
+
+    test('does not apply PDF block class to non-PDF canvas', async () => {
+      visualBrowserProxy.pdf = false;
+      nodeStore.setDomNode(canvas, nodeId);
+      contentBrowserProxy.imageBitmap = createImageData(351, 467, 1);
+
+      await contentController.onImageDownloaded(nodeId);
+      await microtasksFinished();
+
+      assertFalse(canvas.classList.contains(PDF_BLOCK_IMAGE_CLASS));
     });
   });
 

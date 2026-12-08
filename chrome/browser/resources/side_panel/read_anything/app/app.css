@@ -332,6 +332,11 @@
   max-width: 100%;
 }
 
+#appFlexParent canvas.pdf-block-image {
+  display: block;
+  height: auto;
+}
+
 /*
  * Removing the visual decoration instead of changing it to a <span> to preserve
  * the original tag's semantic meaning.

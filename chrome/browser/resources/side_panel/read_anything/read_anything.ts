@@ -19,7 +19,7 @@ export {BLOCK_HIGHLIGHT_SHOWN_CLASS, BLOCK_SELECTION_HIGHLIGHT_NAME, BlockSelect
 export type {AxSegment, ContentBrowserProxy, SkiaImageBitmap} from './content/content_browser_proxy.js';
 export {ContentBrowserProxyImpl} from './content/content_browser_proxy.js';
 export type {ContentListener, ContentState} from './content/content_controller.js';
-export {ContentController, ContentType, HIGHLIGHTED_LINK_CLASS, TranslationState} from './content/content_controller.js';
+export {ContentController, ContentType, HIGHLIGHTED_LINK_CLASS, PDF_BLOCK_IMAGE_CLASS, TranslationState} from './content/content_controller.js';
 export {LineFocusController} from './content/line_focus_controller.js';
 export type {LineFocusListener} from './content/line_focus_controller.js';
 export {LineFocusModel} from './content/line_focus_model.js';
