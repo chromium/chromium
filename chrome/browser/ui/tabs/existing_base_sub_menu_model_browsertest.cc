@@ -96,6 +96,12 @@ class ExistingBaseSubMenuModelTest : public InProcessBrowserTest {
                                               browser()->GetTabStripModel());
   }
 
+  void TearDownOnMainThread() override {
+    test_model_.reset();
+    test_delegate_.reset();
+    InProcessBrowserTest::TearDownOnMainThread();
+  }
+
   TestDelegate* test_delegate() const { return test_delegate_.get(); }
   TestModel* test_model() const { return test_model_.get(); }
 

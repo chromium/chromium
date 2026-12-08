@@ -120,7 +120,7 @@ class ExistingBaseSubMenuModel : public ui::SimpleMenuModel,
 
  private:
   const raw_ptr<ui::SimpleMenuModel::Delegate> parent_delegate_;
-  const raw_ptr<TabStripModel, DanglingUntriaged> model_;
+  const raw_ptr<TabStripModel> model_;
   const tabs::TabHandle context_tab_;
   const int min_command_id_;
   const int parent_new_command_id_;

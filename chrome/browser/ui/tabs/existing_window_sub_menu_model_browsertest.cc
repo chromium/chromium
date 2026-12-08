@@ -234,6 +234,10 @@ IN_PROC_BROWSER_TEST_F(ExistingWindowSubMenuModelTest, BuildSubmenuOrder) {
   CheckBrowserTitle(menu3->GetLabelAt(3), "Browser 1", 1);
   CheckBrowserTitle(menu3->GetLabelAt(4), kLongTabTitleExample, 3);
 
+  // Reset submenus referencing secondary browsers before closing them.
+  menu2.reset();
+  menu3.reset();
+
   // Clean up.
   CloseBrowserSynchronously(browser_2);
   CloseBrowserSynchronously(browser_3);
@@ -275,6 +279,9 @@ IN_PROC_BROWSER_TEST_F(ExistingWindowSubMenuModelTest, BuildSubmenuIncognito) {
       incognito_browser_1->GetTabStripModel()->GetTabAtIndex(0)->GetHandle());
   ASSERT_EQ(3u, menu_incognito->GetItemCount());
   ASSERT_EQ(kIncognitoBrowser2ExpectedTitle, menu_incognito->GetLabelAt(2));
+
+  // Reset submenu referencing `incognito_browser_1` before closing it.
+  menu_incognito.reset();
 
   // Clean up.
   CloseBrowserSynchronously(browser_2);
