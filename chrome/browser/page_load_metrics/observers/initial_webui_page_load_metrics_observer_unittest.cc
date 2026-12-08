@@ -26,6 +26,7 @@
 #include "components/ukm/content/source_url_recorder.h"
 #include "components/ukm/gmock_matchers.h"
 #include "components/variations/scoped_variations_ids_provider.h"
+#include "content/public/browser/site_instance.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/common/content_features.h"
 #include "content/public/test/mock_navigation_handle.h"
@@ -85,7 +86,9 @@ class InitialWebUIPageLoadMetricsObserverTest
   void SetUp() override {
     InitialWebUIWindowMetricsManager::ResetForTesting();
     ChromeRenderViewHostTestHarness::SetUp();
-    content::WebContents::CreateParams params(profile());
+    content::WebContents::CreateParams params(
+        profile(),
+        content::SiteInstance::CreateForURL(profile(), GURL(kTestWebUIUrl)));
     params.is_for_initial_webui = true;
     SetContents(base::WrapUnique(
         content::WebContentsTester::CreateTestWebContents(params)));

@@ -856,10 +856,6 @@ class CONTENT_EXPORT ContentBrowserClient {
       BrowserContext* browser_context,
       const GURL& url);
 
-  // Returns true if the given |url| is for the initial WebUI scheme used
-  // by features like the WebUI reload button.
-  virtual bool IsInitialWebUIURL(const GURL& url);
-
   // Returns true if `url` is a Top Chrome WebUI, i.e. a WebUI that is part of
   // the embedder's browser UI rather than web content (e.g. Tab Search in
   // Chrome). A renderer process created for such a WebUI is treated specially;

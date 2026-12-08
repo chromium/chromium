@@ -39,6 +39,7 @@ class TabStripNtbUIConfig : public DefaultTopChromeWebUIConfig<TabStripNtbUI> {
 
   // DefaultTopChromeWebUIConfig:
   bool IsWebUIEnabled(content::BrowserContext* browser_context) override;
+  bool IsInitialWebUI() const override;
 };
 
 // WebUIController for chrome://tabstrip-ntb.top-chrome/.

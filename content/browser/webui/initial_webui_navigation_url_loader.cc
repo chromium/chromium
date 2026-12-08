@@ -4,6 +4,7 @@
 
 #include "content/browser/webui/initial_webui_navigation_url_loader.h"
 
+#include "base/check.h"
 #include "base/feature_list.h"
 #include "base/time/time.h"
 #include "content/browser/loader/navigation_url_loader_delegate.h"
@@ -13,14 +14,14 @@
 #include "content/browser/webui/web_ui_data_source_impl.h"
 #include "content/common/features.h"
 #include "content/common/web_ui_loading_util.h"
-#include "content/public/browser/content_browser_client.h"
 #include "content/public/browser/global_request_id.h"
 #include "content/public/browser/url_data_source.h"
-#include "content/public/common/content_client.h"
+#include "content/public/browser/webui_config_map.h"
 #include "content/public/common/content_features.h"
 #include "services/network/public/cpp/http_request_headers_update_params.h"
 #include "services/network/public/cpp/parsed_headers.h"
 #include "third_party/blink/public/mojom/navigation/navigation_params.mojom.h"
+#include "url/gurl.h"
 
 namespace content {
 
@@ -31,8 +32,9 @@ InitialWebUINavigationURLLoader::InitialWebUINavigationURLLoader(
     : browser_context_(browser_context),
       request_info_(std::move(request_info)),
       delegate_(delegate) {
-  CHECK(GetContentClient()->browser()->IsInitialWebUIURL(
-      request_info_->common_params->url));
+  const GURL& url = request_info_->common_params->url;
+  CHECK(WebUIConfigMap::GetInstance().GetInitialWebUIConfig(browser_context_,
+                                                            url));
 }
 
 InitialWebUINavigationURLLoader::~InitialWebUINavigationURLLoader() = default;

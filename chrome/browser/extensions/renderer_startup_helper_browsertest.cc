@@ -4,6 +4,8 @@
 
 #include "extensions/browser/renderer_startup_helper.h"
 
+#include <memory>
+
 #include "base/strings/strcat.h"
 #include "base/test/scoped_feature_list.h"
 #include "chrome/browser/chrome_content_browser_client.h"
@@ -58,33 +60,30 @@ class WebUITestWebUIControllerFactory : public content::WebUIControllerFactory {
   }
 };
 
-// Enables in-process resource loading V2 for the initial WebUI host.
+// Marks the test host as an initial WebUI with in-process resource loading V2.
 class InitialWebUITestConfig
     : public content::DefaultWebUIConfig<content::WebUIController> {
  public:
   InitialWebUITestConfig()
       : DefaultWebUIConfig(content::kChromeUIScheme, kInitialWebUIHost) {}
   bool SupportsInProcessResourceLoadingV2() const override { return true; }
+  bool IsInitialWebUI() const override { return true; }
 };
 
-// Overrides the BrowserClient to mark our dummy URL as an "Initial WebUI".
-class InitialWebUIOverrideChromeContentBrowserClient
+// Overrides the BrowserClient to mark our dummy URL as a Top Chrome WebUI.
+class TopChromeWebUIOverrideChromeContentBrowserClient
     : public ChromeContentBrowserClient {
  public:
-  explicit InitialWebUIOverrideChromeContentBrowserClient(
-      const GURL& initial_webui_url)
-      : initial_webui_url_(initial_webui_url) {}
-
-  bool IsInitialWebUIURL(const GURL& url) override {
-    return initial_webui_url_ == url;
-  }
+  explicit TopChromeWebUIOverrideChromeContentBrowserClient(
+      const GURL& top_chrome_webui_url)
+      : top_chrome_webui_url_(top_chrome_webui_url) {}
 
   bool IsTopChromeWebUIURL(const GURL& url) override {
-    return initial_webui_url_ == url;
+    return top_chrome_webui_url_ == url;
   }
 
  private:
-  GURL initial_webui_url_;
+  GURL top_chrome_webui_url_;
 };
 
 }  // namespace
@@ -97,7 +96,7 @@ class RendererStartupHelperBrowserTest : public PlatformBrowserTest {
 
     feature_list_.InitWithFeatures(
         {extensions_features::kInitialWebUIWithoutExtensions,
-         features::kWebUIInProcessResourceLoadingV2},
+         features::kInitialWebUI, features::kWebUIInProcessResourceLoadingV2},
         {});
   }
 
@@ -142,8 +141,8 @@ IN_PROC_BROWSER_TEST_F(RendererStartupHelperBrowserTest,
   ASSERT_TRUE(embedded_test_server()->Start());
   GURL initial_url = InitialWebUIURL();
 
-  // Mark our test URL as an "Initial WebUI" URL.
-  InitialWebUIOverrideChromeContentBrowserClient test_client(initial_url);
+  // Mark our test URL as a Top Chrome WebUI URL.
+  TopChromeWebUIOverrideChromeContentBrowserClient test_client(initial_url);
   content::ContentBrowserClient* old_client =
       content::SetBrowserClientForTesting(&test_client);
 
@@ -156,7 +155,7 @@ IN_PROC_BROWSER_TEST_F(RendererStartupHelperBrowserTest,
       content::WebContents::Create(params);
 
   // Force process initialization. This should trigger OnRenderProcessCreated.
-  // Because we marked it as Initial WebUI, initialization should be skipped.
+  // Because we marked it as Top Chrome WebUI, initialization should be skipped.
   EXPECT_TRUE(new_web_contents->GetPrimaryMainFrame()->GetProcess()->Init());
 
   content::RenderProcessHost* process =
@@ -177,6 +176,9 @@ IN_PROC_BROWSER_TEST_F(RendererStartupHelperBrowserTest,
   EXPECT_FALSE(IsInitialized(process));
 
   content::SetBrowserClientForTesting(old_client);
+  // A WebContents cannot navigate away from an initial WebUI, so unregister
+  // the test config before navigating to a regular site.
+  content::WebUIConfigMap::GetInstance().RemoveConfig(initial_url);
 
   // Navigate to a regular site in the same WebContents.
   GURL normal_url = embedded_test_server()->GetURL("/simple.html");

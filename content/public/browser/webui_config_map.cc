@@ -10,6 +10,7 @@
 
 #include "base/check.h"
 #include "base/check_op.h"
+#include "base/feature_list.h"
 #include "base/memory/raw_ref.h"
 #include "base/no_destructor.h"
 #include "base/strings/strcat.h"
@@ -18,6 +19,7 @@
 #include "content/public/browser/web_ui_controller.h"
 #include "content/public/browser/web_ui_controller_factory.h"
 #include "content/public/browser/webui_config.h"
+#include "content/public/common/content_features.h"
 #include "content/public/common/url_constants.h"
 #include "url/gurl.h"
 
@@ -116,6 +118,26 @@ WebUIConfig* WebUIConfigMap::GetConfig(BrowserContext* browser_context,
     return nullptr;
   }
 
+  return config;
+}
+
+WebUIConfig* WebUIConfigMap::GetInitialWebUIConfig(
+    BrowserContext* browser_context,
+    const GURL& url) {
+  if (!base::FeatureList::IsEnabled(features::kInitialWebUI) ||
+      !url.SchemeIs(kChromeUIScheme)) {
+    return nullptr;
+  }
+  // Short-circuit on `IsInitialWebUI()` before `IsWebUIEnabled()` and
+  // `ShouldHandleURL()` so non-initial `chrome://` URLs do not invoke
+  // embedder-specific enablement checks (e.g. KeyedService/policy lookups).
+  WebUIConfig* config = GetRegisteredConfig(url);
+  if (!config || !config->IsInitialWebUI() ||
+      !config->IsWebUIEnabled(browser_context) ||
+      !config->ShouldHandleURL(url)) {
+    return nullptr;
+  }
+  CHECK(config->SupportsInProcessResourceLoadingV2());
   return config;
 }
 

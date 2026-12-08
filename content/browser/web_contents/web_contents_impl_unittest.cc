@@ -4,6 +4,7 @@
 
 #include <stdint.h>
 
+#include <memory>
 #include <tuple>
 #include <utility>
 
@@ -5134,6 +5135,62 @@ TEST_F(WebContentsImplMockTimeTest,
   task_environment()->FastForwardBy(base::Seconds(1));
 
   EXPECT_DOUBLE_EQ(1.0, observer.progress_updates().back());
+}
+
+using WebContentsImplDeathTest = WebContentsImplTest;
+
+// Tests that `WebContentsImpl::Init()` enforces the `SiteInstance`,
+// `IsInitialWebUI()`, and V2 preconditions when `is_for_initial_webui` is true.
+TEST_F(WebContentsImplDeathTest, CreateForInitialWebUIPreconditions) {
+  base::test::ScopedFeatureList feature_list(features::kInitialWebUI);
+
+  class NonV2InitialWebUIConfig : public DefaultWebUIConfig<WebUIController> {
+   public:
+    NonV2InitialWebUIConfig()
+        : DefaultWebUIConfig(kChromeUIScheme, "non-v2-initial") {}
+    bool IsInitialWebUI() const override { return true; }
+  };
+
+  ScopedWebUIConfigRegistration non_initial_registration(
+      std::make_unique<DefaultWebUIConfig<WebUIController>>(kChromeUIScheme,
+                                                            "non-initial"));
+  ScopedWebUIConfigRegistration non_v2_initial_registration(
+      std::make_unique<NonV2InitialWebUIConfig>());
+
+  // Missing `site_instance`.
+  {
+    WebContents::CreateParams params(browser_context());
+    params.is_for_initial_webui = true;
+    EXPECT_CHECK_DEATH(WebContents::Create(params));
+  }
+
+  // Unassigned `site_instance` (`HasSite()` is false).
+  {
+    WebContents::CreateParams params(browser_context(),
+                                     SiteInstance::Create(browser_context()));
+    params.is_for_initial_webui = true;
+    EXPECT_CHECK_DEATH(WebContents::Create(params));
+  }
+
+  // `site_instance` for a WebUI whose `IsInitialWebUI()` is false.
+  {
+    WebContents::CreateParams params(
+        browser_context(),
+        SiteInstance::CreateForURL(browser_context(),
+                                   GURL("chrome://non-initial/")));
+    params.is_for_initial_webui = true;
+    EXPECT_CHECK_DEATH(WebContents::Create(params));
+  }
+
+  // `site_instance` for an initial WebUI that does not support V2.
+  {
+    WebContents::CreateParams params(
+        browser_context(),
+        SiteInstance::CreateForURL(browser_context(),
+                                   GURL("chrome://non-v2-initial/")));
+    params.is_for_initial_webui = true;
+    EXPECT_CHECK_DEATH(WebContents::Create(params));
+  }
 }
 
 }  // namespace content

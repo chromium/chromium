@@ -347,8 +347,9 @@ the page and its resources are loaded entirely in-process.
 
 Everything in this section only applies to the toolbar's own `WebContents`.
 `PrewarmHelper::CreateWebUIContents()` creates it with
-`content::WebContents::CreateParams::is_for_initial_webui` set, and
-`NavigationRequest` checks that flag along with the URL.
+`content::WebContents::CreateParams::is_for_initial_webui` set (and a
+`SiteInstance` for the toolbar URL), and `NavigationRequest` checks that flag
+along with `WebUIConfig::IsInitialWebUI()`.
 
 If the toolbar URL is opened anywhere else, like a tab, it loads as a normal
 WebUI page. That is handy for debugging, and keeps shortcuts like skipping

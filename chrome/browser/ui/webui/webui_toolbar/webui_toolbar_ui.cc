@@ -10,6 +10,7 @@
 #include <vector>
 
 #include "base/check.h"
+#include "base/feature_list.h"
 #include "base/functional/bind.h"
 #include "base/json/json_writer.h"
 #include "base/no_destructor.h"
@@ -423,6 +424,14 @@ bool WebUIToolbarConfig::ShouldKeepVisibleUntilFirstVisuallyNonEmptyPaint() {
 bool WebUIToolbarConfig::ShouldCrashOnJavascriptErrorInDevelopmentBuild()
     const {
   return true;
+}
+
+bool WebUIToolbarConfig::IsInitialWebUI() const {
+  // Kept gated on `kWebUIReloadButton` to preserve existing behavior
+  // (`kInitialWebUI` is checked in `WebUIConfigMap::GetInitialWebUIConfig()`).
+  // TODO(crbug.com/548363252): Return true once Initial WebUI gating is aligned
+  // with `IsWebUIToolbarEnabled()`.
+  return base::FeatureList::IsEnabled(features::kWebUIReloadButton);
 }
 
 void WebUIToolbarUI::BindInterface(

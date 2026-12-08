@@ -111,6 +111,10 @@ bool TabStripNtbUIConfig::IsWebUIEnabled(
       chrome::android::kAndroidNewTabButtonTabstripWebUI);
 }
 
+bool TabStripNtbUIConfig::IsInitialWebUI() const {
+  return true;
+}
+
 TabStripNtbUI::TabStripNtbUI(content::WebUI* web_ui)
     : TopChromeWebUIController(web_ui,
                                /*enable_chrome_send=*/false,

@@ -2965,10 +2965,6 @@ bool ChromeContentBrowserClient::ShouldUrlUseApplicationIsolationLevel(
   return false;
 }
 
-bool ChromeContentBrowserClient::IsInitialWebUIURL(const GURL& url) {
-  return waap::IsForInitialWebUI(url);
-}
-
 bool ChromeContentBrowserClient::IsTopChromeWebUIURL(const GURL& url) {
   return ::IsTopChromeWebUIURL(url);
 }
@@ -4844,8 +4840,12 @@ void ChromeContentBrowserClient::OverrideWebPreferences(
     WebContents* web_contents,
     content::SiteInstance& main_frame_site,
     WebPreferences* web_prefs) {
+  // TODO(crbug.com/586770293): Check `web_contents->IsForInitialWebUI()`
+  // instead of inspecting `main_frame_site`'s URL so regular tabs navigated to
+  // an initial WebUI URL are not affected.
   const bool is_initial_webui =
-      waap::IsForInitialWebUI(main_frame_site.GetSecurityPrincipal());
+      waap::IsForInitialWebUI(main_frame_site.GetBrowserContext(),
+                              main_frame_site.GetSecurityPrincipal());
   if (is_initial_webui) {
     // Initial WebUI uses the browser UI font from text_defaults.css and
     // layout_constants_v0.css rather than user web-content font preferences.

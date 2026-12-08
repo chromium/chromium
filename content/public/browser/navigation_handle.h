@@ -970,13 +970,12 @@ class CONTENT_EXPORT NavigationHandle : public base::SupportsUserData {
   // separate callback, WillCommitWithoutUrlLoader().
   virtual bool NeedsUrlLoader() = 0;
 
-  // Returns true if the navigation to the initial WebUI, which is used to
-  // render the browser's UI, instead of general web content, and it should go
-  // synchronously from start to CommitNavigation. This navigation is treated
-  // specially in some cases, such as skipping NavigationThrottles.
-  // This is only true for a navigation to an initial WebUI URL (see
-  // `ContentBrowserClient::IsInitialWebUIURL()`) in a WebContents created with
-  // `WebContents::CreateParams::is_for_initial_webui`.
+  // Returns true if the navigation is to an initial WebUI (see
+  // `WebUIConfig::IsInitialWebUI()`), which should go synchronously from start
+  // to `CommitNavigation` and is treated specially in some cases, such as
+  // skipping `NavigationThrottle`s. This is only true in a `WebContents`
+  // created with `WebContents::CreateParams::is_for_initial_webui` when it
+  // loads or reloads its initial WebUI.
   virtual bool IsInitialWebUINavigation() = 0;
 
   // Marks that for the navigation identified by `navigation_id` (if it exists

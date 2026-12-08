@@ -52,4 +52,8 @@ bool WebUIConfig::SupportsInProcessResourceLoadingV2() const {
   return false;
 }
 
+bool WebUIConfig::IsInitialWebUI() const {
+  return false;
+}
+
 }  // namespace content

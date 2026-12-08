@@ -15,6 +15,7 @@
 class Profile;
 
 namespace content {
+class BrowserContext;
 class SecurityPrincipal;
 class WebContents;
 }  // namespace content
@@ -113,9 +114,13 @@ enum class InitialWebUISurfaceSyncResult {
 };
 // LINT.ThenChange(//tools/metrics/histograms/metadata/ui/enums.xml:InitialWebUISurfaceSyncResult)
 
-// Returns true if the given URL or SecurityPrincipal is for the initial WebUI.
-bool IsForInitialWebUI(const GURL& url);
-bool IsForInitialWebUI(const content::SecurityPrincipal& principal);
+// Returns true if the given URL or `SecurityPrincipal` is for an enabled
+// initial WebUI under `browser_context` (see
+// `content::WebUIConfig::IsInitialWebUI()`).
+bool IsForInitialWebUI(content::BrowserContext* browser_context,
+                       const GURL& url);
+bool IsForInitialWebUI(content::BrowserContext* browser_context,
+                       const content::SecurityPrincipal& principal);
 
 class PrewarmHelper {
  public:
@@ -129,8 +134,9 @@ class PrewarmHelper {
                                      int task_manager_string_id);
 
   // Creates the WebContents of the Top Chrome WebUI at `url` in
-  // `contents_profile`, without configuring or navigating it. If `url` is the
-  // initial WebUI URL, the WebContents is created for the initial WebUI (see
+  // `contents_profile`, without configuring or navigating it. If `url` is for
+  // an initial WebUI (see `IsForInitialWebUI()`), the WebContents is created
+  // for an initial WebUI (see
   // `content::WebContents::CreateParams::is_for_initial_webui`), so only a
   // WebContents created here commits `url` as an initial WebUI navigation.
   static std::unique_ptr<content::WebContents> CreateWebUIContents(

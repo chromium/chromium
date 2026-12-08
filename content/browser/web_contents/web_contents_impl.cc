@@ -4592,6 +4592,15 @@ void WebContentsImpl::Init(const WebContents::CreateParams& params,
 
   scoped_refptr<SiteInstanceImpl> site_instance =
       static_cast<SiteInstanceImpl*>(params.site_instance.get());
+  if (is_for_initial_webui_) {
+    // An initial WebUI `WebContents` must be created for one specific initial
+    // WebUI (which `GetInitialWebUIConfig()` also CHECKs supports in-process
+    // resource loading V2).
+    CHECK(site_instance);
+    CHECK(site_instance->HasSite());
+    CHECK(WebUIConfigMap::GetInstance().GetInitialWebUIConfig(
+        params.browser_context, site_instance->GetSiteInfo().site_url()));
+  }
   if (!site_instance) {
     site_instance = SiteInstanceImpl::Create(params.browser_context);
   }

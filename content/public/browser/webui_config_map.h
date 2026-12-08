@@ -60,6 +60,12 @@ class CONTENT_EXPORT WebUIConfigMap {
   // enabled. (WebUIs can be disabled based on the profile or feature flags.)
   WebUIConfig* GetConfig(BrowserContext* browser_context, const GURL& url);
 
+  // Returns the `WebUIConfig` for `url` if it is an enabled initial WebUI (see
+  // `WebUIConfig::IsInitialWebUI()`), or nullptr otherwise. CHECKs that any
+  // matched config supports in-process resource loading V2.
+  WebUIConfig* GetInitialWebUIConfig(BrowserContext* browser_context,
+                                     const GURL& url);
+
   // Returns `WebUIConfig::process_lock_host()` of the WebUIConfig registered
   // for `url`'s origin, or `std::nullopt` if there is none or it does not
   // specify one.

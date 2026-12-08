@@ -4,14 +4,19 @@
 
 #include "content/public/browser/webui_config_map.h"
 
+#include <memory>
 #include <optional>
 #include <string_view>
+#include <utility>
 
 #include "base/test/gtest_util.h"
+#include "base/test/scoped_feature_list.h"
 #include "content/public/browser/web_ui_controller.h"
 #include "content/public/browser/webui_config.h"
+#include "content/public/common/content_features.h"
 #include "content/public/test/scoped_web_ui_controller_factory_registration.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "url/gurl.h"
 
 namespace content {
 
@@ -222,6 +227,103 @@ TEST(WebUIConfigDeathTest, RemoveConfigWithProcessLockHost) {
       std::make_unique<TestConfig>("chrome", "foo", "top-chrome"));
   EXPECT_CHECK_DEATH(
       WebUIConfigMap::GetInstance().RemoveConfig(GURL(kChromeFoo)));
+}
+
+TEST(WebUIConfigDeathTest,
+     GetInitialWebUIConfigRequiresInProcessResourceLoadingV2) {
+  class NoV2InitialWebUIConfig : public TestConfig {
+   public:
+    NoV2InitialWebUIConfig() : TestConfig("chrome", "no-v2-initial") {}
+    bool IsInitialWebUI() const override { return true; }
+  };
+
+  base::test::ScopedFeatureList feature_list(features::kInitialWebUI);
+  ScopedWebUIConfigRegistration registration(
+      std::make_unique<NoV2InitialWebUIConfig>());
+  EXPECT_CHECK_DEATH(WebUIConfigMap::GetInstance().GetInitialWebUIConfig(
+      kBrowserContext, GURL("chrome://no-v2-initial/")));
+}
+
+TEST(WebUIConfigTest, GetInitialWebUIConfig) {
+  class InitialWebUIConfig : public TestConfig {
+   public:
+    InitialWebUIConfig(std::string_view scheme,
+                       std::string_view host,
+                       bool enabled = true,
+                       bool should_handle = true)
+        : TestConfig(scheme, host),
+          enabled_(enabled),
+          should_handle_(should_handle) {}
+
+    bool IsWebUIEnabled(BrowserContext* browser_context) override {
+      return enabled_;
+    }
+    bool ShouldHandleURL(const GURL& url) override { return should_handle_; }
+    bool SupportsInProcessResourceLoadingV2() const override { return true; }
+    bool IsInitialWebUI() const override { return true; }
+
+   private:
+    const bool enabled_;
+    const bool should_handle_;
+  };
+
+  class FailIfEnablementCheckedConfig : public TestConfig {
+   public:
+    FailIfEnablementCheckedConfig() : TestConfig("chrome", "bar") {}
+
+    bool IsWebUIEnabled(BrowserContext* browser_context) override {
+      ADD_FAILURE() << "IsWebUIEnabled() must not run for non-initial WebUIs";
+      return true;
+    }
+    bool ShouldHandleURL(const GURL& url) override {
+      ADD_FAILURE() << "ShouldHandleURL() must not run for non-initial WebUIs";
+      return true;
+    }
+  };
+
+  auto& map = WebUIConfigMap::GetInstance();
+  auto foo_config_owned = std::make_unique<InitialWebUIConfig>("chrome", "foo");
+  const WebUIConfig* foo_config = foo_config_owned.get();
+  ScopedWebUIConfigRegistration initial_registration(
+      std::move(foo_config_owned));
+  ScopedWebUIConfigRegistration default_registration(
+      std::make_unique<FailIfEnablementCheckedConfig>());
+  ScopedWebUIConfigRegistration disabled_registration(
+      std::make_unique<InitialWebUIConfig>("chrome", "disabled-initial",
+                                           /*enabled=*/false));
+  ScopedWebUIConfigRegistration unhandled_registration(
+      std::make_unique<InitialWebUIConfig>("chrome", "unhandled-initial",
+                                           /*enabled=*/true,
+                                           /*should_handle=*/false));
+  ScopedWebUIConfigRegistration untrusted_registration(
+      std::make_unique<InitialWebUIConfig>("chrome-untrusted", "foo"));
+
+  {
+    base::test::ScopedFeatureList feature_list(features::kInitialWebUI);
+    EXPECT_EQ(foo_config,
+              map.GetInitialWebUIConfig(kBrowserContext, GURL(kChromeFoo)));
+    EXPECT_EQ(foo_config,
+              map.GetInitialWebUIConfig(kBrowserContext,
+                                        GURL("chrome://foo/path.html?query")));
+    EXPECT_EQ(nullptr,
+              map.GetInitialWebUIConfig(kBrowserContext, GURL(kChromeBar)));
+    EXPECT_EQ(nullptr, map.GetInitialWebUIConfig(
+                           kBrowserContext, GURL("chrome://disabled-initial")));
+    EXPECT_EQ(nullptr,
+              map.GetInitialWebUIConfig(kBrowserContext,
+                                        GURL("chrome://unhandled-initial")));
+    EXPECT_EQ(nullptr, map.GetInitialWebUIConfig(kBrowserContext,
+                                                 GURL(kChromeUntrustedFoo)));
+    EXPECT_EQ(nullptr,
+              map.GetInitialWebUIConfig(kBrowserContext, GURL("https://foo/")));
+  }
+
+  {
+    base::test::ScopedFeatureList feature_list;
+    feature_list.InitAndDisableFeature(features::kInitialWebUI);
+    EXPECT_EQ(nullptr,
+              map.GetInitialWebUIConfig(kBrowserContext, GURL(kChromeFoo)));
+  }
 }
 
 }  // namespace content

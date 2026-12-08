@@ -2,7 +2,9 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
+#include <memory>
 #include <string>
+#include <string_view>
 
 #include "base/command_line.h"
 #include "base/test/bind.h"
@@ -32,6 +34,7 @@
 #include "content/shell/browser/shell.h"
 #include "gpu/config/gpu_finch_features.h"
 #include "net/test/embedded_test_server/embedded_test_server.h"
+#include "url/gurl.h"
 
 namespace content {
 
@@ -301,22 +304,19 @@ IN_PROC_BROWSER_TEST_F(InitialGpuChannelDisabledBrowserTest,
 #if !BUILDFLAG(IS_ANDROID)
 
 namespace {
-class InitialWebUIOverrideContentBrowserClient
+class TopChromeWebUIOverrideContentBrowserClient
     : public ContentBrowserTestContentBrowserClient {
  public:
-  explicit InitialWebUIOverrideContentBrowserClient(
-      const GURL& initial_webui_url)
-      : initial_webui_url_(initial_webui_url) {}
+  explicit TopChromeWebUIOverrideContentBrowserClient(
+      const GURL& top_chrome_webui_url)
+      : top_chrome_webui_url_(top_chrome_webui_url) {}
 
-  bool IsInitialWebUIURL(const GURL& url) override {
-    return initial_webui_url_ == url;
-  }
   bool IsTopChromeWebUIURL(const GURL& url) override {
-    return initial_webui_url_ == url;
+    return top_chrome_webui_url_ == url;
   }
 
  private:
-  GURL initial_webui_url_;
+  GURL top_chrome_webui_url_;
 };
 
 class WebUITestWebUIControllerFactory : public WebUIControllerFactory {
@@ -337,15 +337,16 @@ class WebUITestWebUIControllerFactory : public WebUIControllerFactory {
   }
 };
 
-}  // namespace
-
-class TestWebUIV2EnabledConfig : public DefaultWebUIConfig<WebUIController> {
+class TestInitialWebUIConfig : public DefaultWebUIConfig<WebUIController> {
  public:
-  TestWebUIV2EnabledConfig(std::string_view scheme, std::string_view host)
+  TestInitialWebUIConfig(std::string_view scheme, std::string_view host)
       : DefaultWebUIConfig(scheme, host) {}
 
   bool SupportsInProcessResourceLoadingV2() const override { return true; }
+  bool IsInitialWebUI() const override { return true; }
 };
+
+}  // namespace
 
 class InitialGpuChannelForTopChromeWebUIOnlyBrowserTest
     : public ContentBrowserTest {
@@ -353,7 +354,8 @@ class InitialGpuChannelForTopChromeWebUIOnlyBrowserTest
   InitialGpuChannelForTopChromeWebUIOnlyBrowserTest() {
     WebUIControllerFactory::RegisterFactory(&factory_);
     feature_list_.InitWithFeaturesAndParameters(
-        {{features::kSendGPUChannelEarly,
+        {{features::kInitialWebUI, {}},
+         {features::kSendGPUChannelEarly,
           {{"for_topchrome_webui_only", "true"}}},
          {features::kWebUIInProcessResourceLoadingV2, {}}},
         {/* disabled_features */});
@@ -390,12 +392,12 @@ IN_PROC_BROWSER_TEST_F(InitialGpuChannelForTopChromeWebUIOnlyBrowserTest,
 
   auto& config_map = WebUIConfigMap::GetInstance();
   config_map.AddWebUIConfig(
-      std::make_unique<TestWebUIV2EnabledConfig>("chrome", "foo"));
+      std::make_unique<TestInitialWebUIConfig>("chrome", "foo"));
   base::ScopedClosureRunner cleanup_configs(base::BindLambdaForTesting([&]() {
     WebUIConfigMap::GetInstance().RemoveConfig(GURL("chrome://foo"));
   }));
 
-  InitialWebUIOverrideContentBrowserClient content_browser_client(url);
+  TopChromeWebUIOverrideContentBrowserClient content_browser_client(url);
 
   // Create a new WebContents to ensure it is the very first navigation,
   // which is required for initial WebUI navigations. Ensure it starts hidden

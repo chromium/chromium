@@ -8,6 +8,7 @@
 #include <string>
 
 #include "base/feature_list.h"
+#include "base/strings/strcat.h"
 #include "build/build_config.h"
 #include "chrome/browser/page_load_metrics/page_load_metrics_initialize.h"
 #include "chrome/browser/profiles/profile.h"
@@ -16,7 +17,6 @@
 #include "chrome/browser/ui/webui/top_chrome/top_chrome_webui_profile.h"
 #include "chrome/browser/ui/webui/top_chrome/top_chrome_webui_user_profile.h"
 #include "chrome/common/chrome_features.h"
-#include "chrome/common/webui_url_constants.h"
 #include "components/performance_manager/embedder/performance_manager_registry.h"
 #include "components/performance_manager/public/graph/page_node.h"
 #include "components/ukm/content/source_url_recorder.h"
@@ -26,22 +26,23 @@
 #include "content/public/browser/security_principal.h"
 #include "content/public/browser/site_instance.h"
 #include "content/public/browser/web_contents.h"
+#include "content/public/browser/webui_config_map.h"
 #include "content/public/common/content_features.h"
 #include "content/public/common/referrer.h"
 #include "content/public/common/url_constants.h"
 #include "third_party/skia/include/core/SkColor.h"
 #include "ui/base/page_transition_types.h"
 #include "url/gurl.h"
+#include "url/url_constants.h"
 
-#if BUILDFLAG(IS_ANDROID)
-#include "chrome/browser/flags/android/chrome_feature_list.h"
-#else
+#if !BUILDFLAG(IS_ANDROID)
 #include <utility>
 
 #include "base/check.h"
 #include "base/supports_user_data.h"
 #include "chrome/browser/themes/theme_service.h"
 #include "chrome/browser/themes/theme_service_factory.h"
+#include "chrome/common/webui_url_constants.h"
 #include "chrome/grit/generated_resources.h"
 #include "ui/color/color_provider_key.h"
 #include "ui/color/color_provider_manager.h"
@@ -49,7 +50,7 @@
 #include "ui/color/color_provider_utils.h"
 #include "ui/native_theme/native_theme.h"
 #include "ui/views/controls/webview/web_contents_set_background_color.h"
-#endif  // BUILDFLAG(IS_ANDROID)
+#endif  // !BUILDFLAG(IS_ANDROID)
 
 namespace {
 
@@ -114,42 +115,22 @@ void NavigateWebUiContents(content::WebContents& web_contents,
 
 namespace waap {
 
-bool IsForInitialWebUI(const GURL& url) {
-  if (!base::FeatureList::IsEnabled(features::kInitialWebUI)) {
-    return false;
-  }
-#if BUILDFLAG(IS_ANDROID)
-  if (base::FeatureList::IsEnabled(
-          chrome::android::kAndroidNewTabButtonTabstripWebUI)) {
-    return url.SchemeIs(content::kChromeUIScheme) &&
-           url.host() == chrome::kChromeUITabStripNtbHost;
-  }
-#else
-  if (base::FeatureList::IsEnabled(features::kWebUIReloadButton)) {
-    return url.SchemeIs(content::kChromeUIScheme) &&
-           url.host() == chrome::kChromeUIWebUIToolbarHost;
-  }
-#endif
-  return false;
+bool IsForInitialWebUI(content::BrowserContext* browser_context,
+                       const GURL& url) {
+  return content::WebUIConfigMap::GetInstance().GetInitialWebUIConfig(
+             browser_context, url) != nullptr;
 }
 
-bool IsForInitialWebUI(const content::SecurityPrincipal& principal) {
-  if (!base::FeatureList::IsEnabled(features::kInitialWebUI)) {
+bool IsForInitialWebUI(content::BrowserContext* browser_context,
+                       const content::SecurityPrincipal& principal) {
+  if (!base::FeatureList::IsEnabled(features::kInitialWebUI) ||
+      !principal.SchemeIs(content::kChromeUIScheme)) {
     return false;
   }
-#if BUILDFLAG(IS_ANDROID)
-  if (base::FeatureList::IsEnabled(
-          chrome::android::kAndroidNewTabButtonTabstripWebUI)) {
-    return principal.SchemeIs(content::kChromeUIScheme) &&
-           principal.GetHost() == chrome::kChromeUITabStripNtbHost;
-  }
-#else
-  if (base::FeatureList::IsEnabled(features::kWebUIReloadButton)) {
-    return principal.SchemeIs(content::kChromeUIScheme) &&
-           principal.GetHost() == chrome::kChromeUIWebUIToolbarHost;
-  }
-#endif
-  return false;
+  return IsForInitialWebUI(
+      browser_context,
+      GURL(base::StrCat({content::kChromeUIScheme,
+                         url::kStandardSchemeSeparator, principal.GetHost()})));
 }
 
 void PrewarmHelper::ConfigureWebUIContents(content::WebContents* web_contents,
@@ -223,7 +204,7 @@ std::unique_ptr<content::WebContents> PrewarmHelper::CreateWebUIContents(
   content::WebContents::CreateParams params(
       &contents_profile,
       content::SiteInstance::CreateForURL(&contents_profile, url));
-  params.is_for_initial_webui = IsForInitialWebUI(url);
+  params.is_for_initial_webui = IsForInitialWebUI(&contents_profile, url);
   return content::WebContents::Create(params);
 }
 

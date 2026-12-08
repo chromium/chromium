@@ -262,7 +262,8 @@ class InitialWebUIBrowserTestBase : public InProcessBrowserTest {
     content::WebContents::CreateParams new_contents_params(
         browser_context,
         content::SiteInstance::CreateForURL(browser_context, url));
-    new_contents_params.is_for_initial_webui = waap::IsForInitialWebUI(url);
+    new_contents_params.is_for_initial_webui =
+        waap::IsForInitialWebUI(browser_context, url);
     std::unique_ptr<content::WebContents> new_web_contents(
         content::WebContents::Create(new_contents_params));
     if (initializer) {
@@ -306,7 +307,7 @@ IN_PROC_BROWSER_TEST_F(InitialWebUINavigationBrowserTest,
   // 1) Navigate to non-TopChrome WebUI in a new WebContents.
   GURL url(chrome::kChromeUIVersionURL);
   EXPECT_FALSE(IsTopChromeWebUIURL(url));
-  EXPECT_FALSE(IsForInitialWebUI(url));
+  EXPECT_FALSE(IsForInitialWebUI(browser()->GetProfile(), url));
   std::unique_ptr<content::WebContents> non_initial_webui_web_contents =
       CreateAndNavigateWebContents(url, nullptr);
   // Ensure that the process doesn't have the TopChrome WebUI flag set.
@@ -317,7 +318,7 @@ IN_PROC_BROWSER_TEST_F(InitialWebUINavigationBrowserTest,
   // 2) Navigate to initial WebUI in a new WebContents.
   GURL url2(chrome::kChromeUIWebUIToolbarURL);
   EXPECT_TRUE(IsTopChromeWebUIURL(url2));
-  EXPECT_TRUE(IsForInitialWebUI(url2));
+  EXPECT_TRUE(IsForInitialWebUI(browser()->GetProfile(), url2));
   WebUIToolbarInitializer initializer(browser());
 
   std::unique_ptr<content::WebContents> initial_webui_web_contents =
@@ -465,15 +466,20 @@ class InitialWebUINavigationTimelineBrowserTest : public InProcessBrowserTest {
   ukm::TestAutoSetUkmRecorder& ukm_recorder() { return *ukm_recorder_; }
 
   std::unique_ptr<content::WebContents>
-  CreateAndNavigateWebContentsWithoutPrecreatedSiteInstance(
+  CreateAndNavigateWebContentsWithoutPrecreatedRenderer(
       const GURL& url,
       WebUIControllerInitalizer* initializer) {
     content::BrowserContext* browser_context = browser()
                                                    ->tab_strip_model()
                                                    ->GetActiveWebContents()
                                                    ->GetBrowserContext();
-    content::WebContents::CreateParams new_contents_params(browser_context);
-    new_contents_params.is_for_initial_webui = waap::IsForInitialWebUI(url);
+    content::WebContents::CreateParams new_contents_params(
+        browser_context,
+        content::SiteInstance::CreateForURL(browser_context, url));
+    new_contents_params.desired_renderer_state =
+        content::WebContents::CreateParams::kNoRendererProcess;
+    new_contents_params.is_for_initial_webui =
+        waap::IsForInitialWebUI(browser_context, url);
     std::unique_ptr<content::WebContents> new_web_contents(
         content::WebContents::Create(new_contents_params));
     if (initializer) {
@@ -520,11 +526,10 @@ IN_PROC_BROWSER_TEST_F(InitialWebUINavigationTimelineBrowserTest,
   ukm_recorder().SetOnAddEntryCallback(NavigationTimeline::kEntryName,
                                        ukm_loop.QuitClosure());
 
-  // Use the helper that does not pre-create SiteInstance to ensure the process
+  // Use the helper that defers renderer process creation to ensure the process
   // is created after navigation starts.
   std::unique_ptr<content::WebContents> initial_webui_web_contents =
-      CreateAndNavigateWebContentsWithoutPrecreatedSiteInstance(url,
-                                                                &initializer);
+      CreateAndNavigateWebContentsWithoutPrecreatedRenderer(url, &initializer);
 
   // 3) Wait for the UKM entry to be recorded.
   if (ukm_recorder().GetEntriesByName(NavigationTimeline::kEntryName).empty()) {

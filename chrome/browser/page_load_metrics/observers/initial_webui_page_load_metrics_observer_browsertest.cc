@@ -227,7 +227,8 @@ class InitialWebUIPageLoadMetricsObserverBrowserTest
         browser_context,
         content::SiteInstance::CreateForURL(browser_context, url));
     new_contents_params.initially_hidden = initially_hidden;
-    new_contents_params.is_for_initial_webui = waap::IsForInitialWebUI(url);
+    new_contents_params.is_for_initial_webui =
+        waap::IsForInitialWebUI(browser_context, url);
     std::unique_ptr<content::WebContents> new_web_contents(
         content::WebContents::Create(new_contents_params));
 
@@ -250,7 +251,8 @@ class InitialWebUIPageLoadMetricsObserverBrowserTest
     content::WebContents::CreateParams new_contents_params(
         browser_context,
         content::SiteInstance::CreateForURL(browser_context, url));
-    new_contents_params.is_for_initial_webui = waap::IsForInitialWebUI(url);
+    new_contents_params.is_for_initial_webui =
+        waap::IsForInitialWebUI(browser_context, url);
     std::unique_ptr<content::WebContents> new_web_contents(
         content::WebContents::Create(new_contents_params));
 

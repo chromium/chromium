@@ -95,6 +95,15 @@ class CONTENT_EXPORT WebUIConfig {
   // crash, because V2 serializes and freezes resources during commit.
   virtual bool SupportsInProcessResourceLoadingV2() const;
 
+  // Returns whether this WebUI is an initial WebUI, i.e. part of the browser's
+  // own UI loaded in a dedicated `WebContents` created with
+  // `WebContents::CreateParams::is_for_initial_webui`. Only enabled trusted
+  // `chrome://` WebUIs (when `features::kInitialWebUI` is enabled) that also
+  // support in-process resource loading V2
+  // (`SupportsInProcessResourceLoadingV2() == true`) can be initial WebUIs.
+  // Defaults to false.
+  virtual bool IsInitialWebUI() const;
+
   // Returns a WebUIController for WebUI and GURL.
   //
   // URLDataSource is usually created in the constructor of WebUIController. The

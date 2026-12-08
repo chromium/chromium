@@ -375,15 +375,17 @@ class WebContents : public PageNavigator, public base::SupportsUserData {
     // See PrivilegedParams. Unset for ordinary WebContents.
     std::optional<PrivilegedParams> privileged_params;
 
-    // True if the WebContents is for the initial WebUI, i.e. the WebUI that
-    // renders the browser's own UI (see
-    // `ContentBrowserClient::IsInitialWebUIURL()`). A navigation is treated as
-    // an initial WebUI navigation (see
-    // `NavigationHandle::IsInitialWebUINavigation()`) only if it targets an
-    // initial WebUI URL in such a WebContents. In any other WebContents (e.g. a
-    // tab), a navigation to an initial WebUI URL is a regular navigation.
-    // Tests that create a WebContents to exercise initial WebUI navigations
-    // must set this as well.
+    // True if the `WebContents` is created for one specific initial WebUI (see
+    // `WebUIConfig::IsInitialWebUI()` and
+    // `NavigationHandle::IsInitialWebUINavigation()`). When true,
+    // `site_instance` must be set to a `SiteInstance` with a site URL for that
+    // initial WebUI; `WebContents::Create()` CHECKs these preconditions. Only
+    // loads or reloads of that initial WebUI are initial WebUI navigations, and
+    // other navigations in this `WebContents` are cancelled (except
+    // `about:blank` when `features::kDebugTopChromeWebUI` is enabled). In any
+    // other `WebContents` (e.g. a tab), navigating to the same URL is a regular
+    // navigation. Tests that create a `WebContents` to exercise initial WebUI
+    // navigations must set this and `site_instance` as well.
     bool is_for_initial_webui = false;
   };
 
