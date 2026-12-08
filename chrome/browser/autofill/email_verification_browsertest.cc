@@ -28,7 +28,9 @@
 #include "components/autofill/core/common/autofill_features.h"
 #include "components/autofill/core/common/autofill_prefs.h"
 #include "components/autofill/core/common/autofill_test_util.h"
+#include "content/public/browser/runtime_feature_state/runtime_feature_state_document_data.h"
 #include "content/public/browser/webid/email_verifier.h"
+#include "content/public/common/content_features.h"
 #include "content/public/test/browser_test.h"
 #include "content/public/test/browser_test_utils.h"
 #include "net/test/embedded_test_server/embedded_test_server.h"
@@ -36,6 +38,7 @@
 #include "net/test/embedded_test_server/http_response.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "third_party/blink/public/common/runtime_feature_state/runtime_feature_state_context.h"
 #include "third_party/blink/public/common/switches.h"
 #include "ui/gfx/image/image.h"
 
@@ -60,8 +63,21 @@ class MockEmailVerifier : public content::webid::EmailVerifier {
               (override));
 };
 
+class TestRuntimeFeatureStateContext
+    : public blink::RuntimeFeatureStateContext {
+ public:
+  TestRuntimeFeatureStateContext() {
+    feature_overrides_
+        [blink::mojom::RuntimeFeature::kEmailVerificationProtocol] = true;
+  }
+};
+
 class EmailVerificationBrowserTest : public InProcessBrowserTest {
  public:
+  EmailVerificationBrowserTest() {
+    feature_list_.InitAndEnableFeature(::features::kEmailVerificationProtocol);
+  }
+
   // Avoids dropping simulated key presses that arrive before the first
   // compositor commit (e.g. on slow bots).
   void SetUpCommandLine(base::CommandLine* command_line) override {
@@ -114,6 +130,14 @@ class EmailVerificationBrowserTest : public InProcessBrowserTest {
 
   TestEmailVerificationAutofillClient* client() {
     return autofill_client_injector_[web_contents()];
+  }
+
+  void EnableEmailVerificationFeatureForFrame(content::RenderFrameHost* rfh) {
+    if (content::RuntimeFeatureStateDocumentData::GetForCurrentDocument(rfh)) {
+      content::RuntimeFeatureStateDocumentData::DeleteForCurrentDocument(rfh);
+    }
+    content::RuntimeFeatureStateDocumentData::CreateForCurrentDocument(
+        rfh, TestRuntimeFeatureStateContext());
   }
 
   MockEmailVerifier* SetupMockEmailVerifier(content::RenderFrameHost* rfh) {
@@ -179,6 +203,7 @@ class EmailVerificationBrowserTest : public InProcessBrowserTest {
   TestAutofillClientInjector<
       testing::NiceMock<TestEmailVerificationAutofillClient>>
       autofill_client_injector_;
+  base::test::ScopedFeatureList feature_list_;
   std::unique_ptr<MockEmailVerifier> email_verifier_;
 
  protected:
@@ -203,6 +228,7 @@ IN_PROC_BROWSER_TEST_F(EmailVerificationBrowserTest, FullFlowRendererStorage) {
   ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), url));
 
   content::RenderFrameHost* main_frame = web_contents()->GetPrimaryMainFrame();
+  EnableEmailVerificationFeatureForFrame(main_frame);
 
   // 1. Setup the EmailVerifierDelegate with our mock.
   const std::string kTestToken = "renderer_side_token_abc";
@@ -299,6 +325,7 @@ IN_PROC_BROWSER_TEST_F(EmailVerificationBrowserTest,
   ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), url));
 
   content::RenderFrameHost* main_frame = web_contents()->GetPrimaryMainFrame();
+  EnableEmailVerificationFeatureForFrame(main_frame);
 
   // 1. Setup the EmailVerifierDelegate with our mock.
   const std::string kTestToken1 = "renderer_side_token_abc";
@@ -437,6 +464,7 @@ IN_PROC_BROWSER_TEST_F(EmailVerificationBrowserTest, FullFlowAutocomplete) {
   ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), url));
 
   content::RenderFrameHost* main_frame = web_contents()->GetPrimaryMainFrame();
+  EnableEmailVerificationFeatureForFrame(main_frame);
 
   // 1. Setup the EmailVerifierDelegate with our mock.
   const std::string kTestToken = "renderer_side_token_abc";
@@ -529,6 +557,7 @@ IN_PROC_BROWSER_TEST_F(EmailVerificationBrowserTest,
   ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), url));
 
   content::RenderFrameHost* main_frame = web_contents()->GetPrimaryMainFrame();
+  EnableEmailVerificationFeatureForFrame(main_frame);
 
   // Mark email as already allowed in prefs.
   PrefService* prefs = client()->GetPrefs();
@@ -613,6 +642,7 @@ IN_PROC_BROWSER_TEST_F(EmailVerificationBrowserTest,
   ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), url));
 
   content::RenderFrameHost* main_frame = web_contents()->GetPrimaryMainFrame();
+  EnableEmailVerificationFeatureForFrame(main_frame);
 
   // Mark email as already allowed in prefs.
   PrefService* prefs = client()->GetPrefs();
@@ -690,6 +720,7 @@ IN_PROC_BROWSER_TEST_F(EmailVerificationBrowserTest,
   ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), url));
 
   content::RenderFrameHost* main_frame = web_contents()->GetPrimaryMainFrame();
+  EnableEmailVerificationFeatureForFrame(main_frame);
 
   MockEmailVerifier* verifier_ptr = SetupMockEmailVerifier(main_frame);
 
