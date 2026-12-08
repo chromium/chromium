@@ -1,0 +1,122 @@
+<!doctype html>
+<!--
+Tests that a cube layer with clearOnAccess is cleared in every frame that
+accesses its texture, not only the first one.
+-->
+<html>
+  <head>
+    <link rel="stylesheet" type="text/css" href="../resources/webxr_e2e.css">
+  </head>
+  <body>
+    <canvas id="webgl-canvas"></canvas>
+    <script src="../../../../../../third_party/blink/web_tests/resources/testharness.js"></script>
+    <script src="../resources/webxr_e2e.js"></script>
+    <script>var shouldAutoCreateNonImmersiveSession = false;</script>
+    <script src="../resources/webxr_boilerplate.js"></script>
+    <script>
+      // Cube layers need WebGL 2.
+      useWebGL2 = true;
+      immersiveSessionInit = {
+        requiredFeatures: ['layers']
+      };
+
+      let projectionLayer = null;
+      let cubeLayer = null;
+      let glBinding = null;
+      let frameCount = 0;
+
+      function fillColor(gl, subImage, color) {
+        gl.viewport(
+            subImage.viewport.x, subImage.viewport.y, subImage.viewport.width,
+            subImage.viewport.height);
+        gl.enable(gl.SCISSOR_TEST);
+        gl.scissor(subImage.viewport.x, subImage.viewport.y,
+            subImage.viewport.width, subImage.viewport.height);
+        gl.framebufferTexture2D(
+            gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D,
+            subImage.colorTexture, 0);
+        gl.clearColor(color[0], color[1], color[2], color[3]);
+        gl.clear(gl.COLOR_BUFFER_BIT);
+        assert_equals(gl.getError(), gl.NO_ERROR, "fillColor");
+      }
+
+      function attachCubeFace(gl, subImage, face) {
+        gl.framebufferTexture2D(
+            gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0,
+            gl.TEXTURE_CUBE_MAP_POSITIVE_X + face, subImage.colorTexture, 0);
+        assert_equals(gl.getError(), gl.NO_ERROR, "attachCubeFace");
+      }
+
+      onSessionStartedCallback = function(session) {
+        gl.bindFramebuffer(gl.FRAMEBUFFER, gl.createFramebuffer());
+      };
+
+      updateRenderStateCallback = function(session, gl) {
+        glBinding = new XRWebGLBinding(session, gl);
+
+        projectionLayer = glBinding.createProjectionLayer(
+            {textureType: 'texture', depthFormat: 0 /*GL_NONE*/});
+
+        const refSpace = sessionInfos[getSessionType(session)].currentRefSpace;
+        cubeLayer = glBinding.createCubeLayer({
+          space: refSpace,
+          layout: 'mono',
+          viewPixelWidth: 1024,
+          viewPixelHeight: 1024,
+          clearOnAccess: true,
+        });
+
+        session.updateRenderState({layers: [projectionLayer, cubeLayer]});
+      };
+
+      onImmersiveXRFrameCallback = function(session, frame, gl) {
+        ++frameCount;
+
+        const pose = frame.getViewerPose(
+            sessionInfos[getSessionType(session)].currentRefSpace);
+        for (const view of pose.views) {
+          const subImage = glBinding.getViewSubImage(projectionLayer, view);
+          fillColor(gl, subImage, [1.0, 0.0, 0.0, 1.0]);  // Red
+        }
+
+        // Getting the sub image accesses the cube layer's texture.
+        const subImage = glBinding.getSubImage(cubeLayer, frame);
+        gl.viewport(
+            subImage.viewport.x, subImage.viewport.y, subImage.viewport.width,
+            subImage.viewport.height);
+        gl.enable(gl.SCISSOR_TEST);
+        gl.scissor(subImage.viewport.x, subImage.viewport.y,
+            subImage.viewport.width, subImage.viewport.height);
+
+        if (frameCount === 1) {
+          // Draw into every face in the first frame only.
+          for (let face = 0; face < 6; face++) {
+            attachCubeFace(gl, subImage, face);
+            gl.clearColor(0.0, 1.0, 0.0, 1.0);  // Green
+            gl.clear(gl.COLOR_BUFFER_BIT);
+            assert_equals(gl.getError(), gl.NO_ERROR, "clear");
+          }
+          return;
+        }
+
+        // Later frames don't draw, so accessing the texture must have cleared
+        // what the first frame drew.
+        const pixel = new Uint8Array(4);
+        for (let face = 0; face < 6; face++) {
+          attachCubeFace(gl, subImage, face);
+          gl.readPixels(
+              subImage.viewport.x, subImage.viewport.y, 1, 1, gl.RGBA,
+              gl.UNSIGNED_BYTE, pixel);
+          assert_equals(gl.getError(), gl.NO_ERROR, "readPixels");
+          assert_array_equals(
+              Array.from(pixel), [0, 0, 0, 0],
+              `face ${face} in frame ${frameCount}`);
+        }
+
+        if (frameCount === 5) {
+          done();
+        }
+      };
+    </script>
+  </body>
+</html>

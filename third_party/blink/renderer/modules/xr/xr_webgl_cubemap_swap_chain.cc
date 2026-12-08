@@ -211,6 +211,7 @@ void XRWebGLCubemapSwapChain::SetLayer(XRCompositionLayer* layer) {
 }
 
 void XRWebGLCubemapSwapChain::OnFrameStart() {
+  XRWebGLSwapChain::OnFrameStart();
   wrapped_swapchain_->OnFrameStart();
 }
 
