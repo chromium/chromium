@@ -3205,6 +3205,7 @@ TEST_F(ChromeFileSystemAccessPermissionContextSymbolicLinkCheckTest,
   }
 }
 
+#if BUILDFLAG(SAFE_BROWSING_AVAILABLE)
 TEST_F(ChromeFileSystemAccessPermissionContextTest,
        ConfirmSensitiveEntryAccess_DangerousFile) {
   base::FilePath home_dir = temp_dir_.GetPath().AppendASCII("home");
@@ -3256,6 +3257,7 @@ TEST_F(ChromeFileSystemAccessPermissionContextTest,
           HandleType::kFile, AccessTrigger::kProgrammaticWrite),
       SensitiveDirectoryResult::kAllowed);
 }
+#endif  // BUILDFLAG(SAFE_BROWSING_AVAILABLE)
 
 #if BUILDFLAG(IS_ANDROID)
 // TODO(crbug.com/465668234): This test is disabled on Android because
