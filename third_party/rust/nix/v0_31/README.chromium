@@ -1,7 +1,7 @@
 Name: nix
 URL: https://crates.io/crates/nix
-Version: 0.31.3
-Revision: b5933ca178802b558a667514f717a86b3a1cedcc
+Version: 0.31.4
+Revision: e9cde51b62589b375c4db3d2c706d2bcb0147472
 Update Mechanism: Manual (https://crbug.com/449898466)
 License: MIT
 License File: //third_party/rust/chromium_crates_io/vendor/nix-v0_31/LICENSE

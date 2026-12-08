@@ -87,7 +87,7 @@ cargo_crate("lib") {
   cargo_pkg_name = "nix"
   cargo_pkg_description = "Rust friendly bindings to *nix APIs"
   cargo_pkg_repository = "https://github.com/nix-rust/nix"
-  cargo_pkg_version = "0.31.3"
+  cargo_pkg_version = "0.31.4"
 
   allow_unsafe = true
 
