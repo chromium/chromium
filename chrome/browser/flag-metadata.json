@@ -6877,11 +6877,6 @@
     "expiry_milestone": 165
   },
   {
-    "name": "malicious-apk-download-check",
-    "owners": [ "yawfrempong@google.com", "//components/safe_browsing/OWNERS"],
-    "expiry_milestone": 160
-  },
-  {
     "name": "managed-configuration-recover-from-failed-fetches",
     "owners": [ "simonha@google.com", "//chrome/browser/device_api/OWNERS" ],
     "expiry_milestone": 165

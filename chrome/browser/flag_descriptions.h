@@ -6245,11 +6245,6 @@ inline constexpr char kLongScreenshotsLenientMemoryCheckDescription[] =
     "Use more lenient memory checks (CRITICAL instead of MODERATE) for long "
     "screenshots.";
 
-inline constexpr char kMaliciousApkDownloadCheckName[] =
-    "Malicious APK download check";
-inline constexpr char kMaliciousApkDownloadCheckDescription[] =
-    "Check APK downloads on Android for malware.";
-
 inline constexpr char kMakeIdentityManagerSourceOfAccountsName[] =
     "Make IdentityManager source of accounts";
 inline constexpr char kMakeIdentityManagerSourceOfAccountsDescription[] =

@@ -433,25 +433,6 @@ extern const base::FeatureParam<int> kHashPrefixRealTimeLookupsSampleRate;
 // how often the checks are triggered (they are still not in real time).
 BASE_DECLARE_FEATURE(kLocalListsUseSBv5);
 
-#if BUILDFLAG(IS_ANDROID)
-// Enables ClientDownloadRequests for APK downloads on Android.
-BASE_DECLARE_FEATURE(kMaliciousApkDownloadCheck);
-// Sampling percentage for ClientDownloadRequests for APK downloads on Android.
-// If this parameter is N, then a given (supported) download has a N% chance of
-// sending a ClientDownloadRequest. The value should be between 0 and 100, and
-// defaults to 100 (i.e. no downsampling).
-BASE_DECLARE_FEATURE_PARAM(int, kMaliciousApkDownloadCheckSamplePercentage);
-// Allows a fieldtrial config to override the APK download check service URL. If
-// empty (default), the default hardcoded URL will be used.
-extern const base::FeatureParam<std::string>
-    kMaliciousApkDownloadCheckServiceUrlOverride;
-// If true, then ClientDownloadRequests for APK downloads on Android are
-// telemetry-only, and only for Enhanced Protection users. If false (default),
-// then ClientDownloadRequests for APK downloads on Android are active for all
-// Safe Browsing-enabled users, and may show warnings.
-BASE_DECLARE_FEATURE_PARAM(bool, kMaliciousApkDownloadCheckTelemetryOnly);
-#endif
-
 // When enabled, performs a one-time migration that selects the JavaScript
 // optimizer content setting that automatically blocks the browser from using
 // JavaScript optimizers on unfamiliar sites. Only profiles that have Safe
