@@ -10,6 +10,7 @@
 
 #include "base/functional/callback_helpers.h"
 #include "base/memory/raw_ptr.h"
+#include "base/test/bind.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/test_future.h"
 #include "components/content_settings/core/common/features.h"
@@ -231,6 +232,58 @@ TEST_F(PermissionServiceImplTest, RevokePermission) {
             blink::mojom::PermissionStatusWithDetails::New(
                 blink::mojom::PermissionStatus::ASK, nullptr));
 
+  base::test::TestFuture<blink::mojom::PermissionStatusWithDetailsPtr>
+      has_future;
+  remote()->HasPermission(descriptor.Clone(), has_future.GetCallback());
+  EXPECT_EQ(has_future.Take(),
+            blink::mojom::PermissionStatusWithDetails::New(
+                blink::mojom::PermissionStatus::ASK, nullptr));
+}
+
+TEST_F(PermissionServiceImplTest, RevokePermissionDestroysService) {
+  GetHostContentSettingsMap()->SetPermissionSettingDefaultScope(
+      GURL(kTestUrl), GURL(), ContentSettingsType::GEOLOCATION_WITH_OPTIONS,
+      GeolocationSetting{.approximate = PermissionOption::kAllowed,
+                         .precise = PermissionOption::kAllowed});
+
+  RenderFrameHost* child = NavigationSimulator::NavigateAndCommitFromDocument(
+      GURL(kTestUrl),
+      RenderFrameHostTester::For(main_rfh())->AppendChild("child"));
+
+  mojo::Remote<blink::mojom::PermissionService> child_remote;
+  PermissionServiceContext::GetOrCreateForCurrentDocument(child)->CreateService(
+      child_remote.BindNewPipeAndPassReceiver());
+
+  base::test::TestFuture<void> disconnect_future;
+  child_remote.set_disconnect_handler(disconnect_future.GetCallback());
+
+  auto descriptor = blink::mojom::PermissionDescriptor::New();
+  descriptor->name = blink::mojom::PermissionName::GEOLOCATION;
+
+  // Detach `child` synchronously during permission revocation, destroying its
+  // PermissionServiceContext and PermissionServiceImpl while RevokePermission
+  // is still on the stack.
+  auto subscription =
+      permission_controller()->SubscribeToPermissionResultChange(
+          descriptor.Clone(), /*render_process_host=*/nullptr, main_rfh(),
+          GURL(kTestUrl), /*should_include_device_status=*/false,
+          base::BindLambdaForTesting([&](PermissionResult) {
+            if (child) {
+              RenderFrameHostTester::For(std::exchange(child, nullptr))
+                  ->Detach();
+            }
+          }));
+
+  base::test::TestFuture<blink::mojom::PermissionStatusWithDetailsPtr>
+      revoke_future;
+  child_remote->RevokePermission(descriptor.Clone(),
+                                 revoke_future.GetCallback());
+
+  EXPECT_TRUE(disconnect_future.Wait());
+  EXPECT_EQ(child, nullptr);
+  EXPECT_FALSE(revoke_future.IsReady());
+
+  // Verify the permission was actually reset.
   base::test::TestFuture<blink::mojom::PermissionStatusWithDetailsPtr>
       has_future;
   remote()->HasPermission(descriptor.Clone(), has_future.GetCallback());
