@@ -23,7 +23,7 @@ ServerReactorTracker::~ServerReactorTracker() {
     // Need to copy all active reactors to allow for Reactor::dtor() ->
     // RemoveReactor flow to happen without deadlocking.
     std::ranges::for_each(active_reactors_, [&](const auto& pair) {
-      reactors_to_destroy.push_back(pair.first);
+      reactors_to_destroy.push_back(pair.first.get());
     });
   }
 

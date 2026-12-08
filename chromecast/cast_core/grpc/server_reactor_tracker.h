@@ -6,6 +6,7 @@
 #define CHROMECAST_CAST_CORE_GRPC_SERVER_REACTOR_TRACKER_H_
 
 #include "base/containers/flat_map.h"
+#include "base/memory/raw_ptr.h"
 #include "base/synchronization/lock.h"
 #include "chromecast/cast_core/grpc/grpc_server_reactor.h"
 
@@ -28,8 +29,8 @@ class ServerReactorTracker final {
 
  private:
   mutable base::Lock lock_;
-  base::flat_map<grpc::ServerGenericBidiReactor*, std::string> active_reactors_
-      GUARDED_BY(lock_);
+  base::flat_map<raw_ptr<grpc::ServerGenericBidiReactor>, std::string>
+      active_reactors_ GUARDED_BY(lock_);
 };
 
 }  // namespace utils
