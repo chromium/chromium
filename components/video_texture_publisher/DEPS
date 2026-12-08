@@ -1,0 +1,12 @@
+include_rules = [
+  "+components/viz/host",
+  "+content/public/browser",
+  "+content/public/common",
+  "+content/public/test",
+  "+media/base",
+  "+media/capture/mojom",
+  "+mojo/public/cpp/bindings",
+  "+services/viz/privileged/mojom/compositing",
+  "+third_party/skia/include/core",
+  "+ui/gfx",
+]

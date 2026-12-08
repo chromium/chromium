@@ -1,0 +1,57 @@
+# Copyright 2026 The Chromium Authors
+# Use of this source code is governed by a BSD-style license that can be
+# found in the LICENSE file.
+
+source_set("switches") {
+  sources = [
+    "switches.cc",
+    "switches.h",
+  ]
+  public_deps = [ "//base" ]
+}
+
+source_set("video_texture_publisher") {
+  sources = [
+    "video_texture_publisher.cc",
+    "video_texture_publisher.h",
+    "video_texture_publisher_config.cc",
+    "video_texture_publisher_config.h",
+  ]
+
+  public_deps = [
+    ":switches",
+    "//base",
+    "//components/viz/host",
+    "//content/public/browser",
+    "//mojo/public/cpp/bindings",
+    "//services/viz/privileged/mojom/compositing",
+    "//ui/gfx",
+    "//ui/gfx/geometry",
+  ]
+
+  deps = [
+    "//content/public/common",
+    "//media",
+    "//media/capture/mojom:video_capture",
+    "//media/capture/mojom:video_capture_buffer",
+    "//skia",
+    "//ui/gfx:gfx_switches",
+  ]
+}
+
+source_set("unit_tests") {
+  testonly = true
+  sources = [ "video_texture_publisher_unittest.cc" ]
+
+  deps = [
+    ":switches",
+    ":video_texture_publisher",
+    "//base/test:test_support",
+    "//content/test:test_support",
+    "//media/capture/mojom:video_capture",
+    "//media/capture/mojom:video_capture_buffer",
+    "//mojo/public/cpp/bindings",
+    "//testing/gtest",
+    "//ui/gfx:gfx_switches",
+  ]
+}
