@@ -1089,11 +1089,10 @@ class PrintContextOOPRCanvasTest : public PrintContextTest {
     test_context_provider_ = viz::TestContextProvider::CreateRaster();
     InitializeSharedGpuContext(test_context_provider_.get());
 
+    EnableCompositing();
     PrintContextTest::SetUp();
     accelerated_compositing_scope_ = std::make_unique<
         ScopedTestingPlatformSupport<AcceleratedCompositingTestPlatform>>();
-
-    GetDocument().GetSettings()->SetAcceleratedCompositingEnabled(true);
   }
 
   void TearDown() override {

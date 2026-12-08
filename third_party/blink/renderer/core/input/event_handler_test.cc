@@ -2352,10 +2352,6 @@ TEST_F(EventHandlerSimTest, MAYBE_GestureTapWithScrollSnaps) {
   // queued up in response to GestureScrollUpdate events.
   GetDocument().GetSettings()->SetScrollAnimatorEnabled(true);
 
-  // Enable accelerated compositing in order to ensure the Page's
-  // ScrollingCoordinator is initialized.
-  GetDocument().GetSettings()->SetAcceleratedCompositingEnabled(true);
-
   WebView().MainFrameViewWidget()->Resize(gfx::Size(800, 600));
   SimRequest request("https://example.com/test.html", "text/html");
   LoadURL("https://example.com/test.html");

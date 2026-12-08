@@ -1752,10 +1752,7 @@ void InspectorOverlayAgent::PageLayoutInvalidated(bool resized) {
 
 protocol::Response InspectorOverlayAgent::CompositingEnabled() {
   bool main_frame = frame_impl_->ViewImpl() && !frame_impl_->Parent();
-  if (!main_frame || !frame_impl_->ViewImpl()
-                          ->GetPage()
-                          ->GetSettings()
-                          .GetAcceleratedCompositingEnabled()) {
+  if (!main_frame || !frame_impl_->ViewImpl()->does_composite()) {
     return protocol::Response::ServerError("Compositing mode is not supported");
   }
   return protocol::Response::Success();

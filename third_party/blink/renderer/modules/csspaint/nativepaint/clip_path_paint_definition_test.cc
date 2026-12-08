@@ -460,9 +460,9 @@ class ClipPathPaintDefinitionTest : public PageTestBase {
     chrome_client_ = MakeGarbageCollected<MockChromeClientWithAnimationHost>();
     chrome_client_->SetCompositorAnimationHost(layer_tree_->animation_host());
 
+    EnableCompositing();
     PageTestBase::SetupPageWithClients(chrome_client_);
 
-    GetDocument().GetSettings()->SetAcceleratedCompositingEnabled(true);
     GetDocument().Timeline().ResetForTesting();
   }
 
