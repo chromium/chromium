@@ -6,6 +6,7 @@
 
 #include <stdint.h>
 
+#include <atomic>
 #include <list>
 #include <memory>
 #include <optional>
@@ -50,6 +51,7 @@
 #include "mojo/public/cpp/system/data_pipe.h"
 #include "net/base/mock_network_change_notifier.h"
 #include "net/base/network_change_notifier.h"
+#include "net/http/http_request_headers.h"
 #include "net/http/http_response_headers.h"
 #include "net/http/http_status_code.h"
 #include "net/http/http_util.h"
@@ -75,6 +77,7 @@
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "url/gurl.h"
+#include "url/origin.h"
 
 #if BUILDFLAG(IS_ANDROID)
 #include "base/android/radio_utils.h"
@@ -4081,6 +4084,76 @@ TEST_P(SimpleURLLoaderTest, DeleteInDownloadProgressCallback2) {
   test_helper->simple_url_loader()->SetOnDownloadProgressCallback(callback);
   test_helper->StartSimpleLoader(url_loader_factory_.get());
   run_loop.Run();
+}
+
+class SimpleURLLoaderAuthorizationRedirectTest : public SimpleURLLoaderTestBase,
+                                                 public testing::Test {};
+
+// End-to-end check through NetworkContext -> CorsURLLoaderFactory -> URLLoader
+// that Authorization is preserved on same-origin redirects (A/1 -> A/2) and
+// stripped permanently after a cross-origin redirect even when redirected back
+// to the initial origin (A -> B -> A).
+TEST_F(SimpleURLLoaderAuthorizationRedirectTest,
+       CrossOriginRedirectStripsAuthorizationHeader) {
+  const GURL echo_url = test_server_.GetURL("/echoheader?Authorization");
+
+  // Same-origin redirect (A/1 -> A/2) preserves Authorization.
+  {
+    auto request = std::make_unique<network::ResourceRequest>();
+    request->url = test_server_.GetURL("/server-redirect?" + echo_url.spec());
+    request->headers.SetHeader(net::HttpRequestHeaders::kAuthorization,
+                               "Bearer secret");
+    SimpleLoaderTestHelper helper(
+        std::move(request), SimpleLoaderTestHelper::DownloadType::TO_STRING,
+        /*url_loader_factory_for_in_progress_load=*/nullptr);
+    helper.StartSimpleLoaderAndWait(url_loader_factory_.get());
+    EXPECT_EQ(net::OK, helper.simple_url_loader()->NetError());
+    ASSERT_TRUE(helper.response_body());
+    EXPECT_EQ("Bearer secret", *helper.response_body());
+  }
+
+  // Cross-origin redirect returning to the initial origin (A -> B -> A) strips
+  // Authorization on the wire for both B and the second A hop.
+  base::ScopedAllowBlockingForTesting allow_blocking;
+  std::atomic<bool> cross_origin_hop_received{false};
+  std::atomic<bool> cross_origin_saw_authorization{false};
+  net::test_server::EmbeddedTestServer cross_origin_server;
+  cross_origin_server.RegisterRequestHandler(base::BindLambdaForTesting(
+      [&](const net::test_server::HttpRequest& request)
+          -> std::unique_ptr<net::test_server::HttpResponse> {
+        if (request.GetURL().path() != "/bounce") {
+          return nullptr;
+        }
+        cross_origin_hop_received.store(true);
+        cross_origin_saw_authorization.store(
+            request.headers.contains(net::HttpRequestHeaders::kAuthorization));
+        auto response = std::make_unique<net::test_server::BasicHttpResponse>();
+        response->set_code(net::HTTP_FOUND);
+        response->AddCustomHeader("Location", echo_url.spec());
+        return response;
+      }));
+  ASSERT_TRUE(cross_origin_server.Start());
+
+  const GURL bounce_url = cross_origin_server.GetURL("/bounce");
+  ASSERT_NE(url::Origin::Create(test_server_.base_url()),
+            url::Origin::Create(bounce_url));
+
+  auto request = std::make_unique<network::ResourceRequest>();
+  request->url = test_server_.GetURL("/server-redirect?" + bounce_url.spec());
+  request->headers.SetHeader(net::HttpRequestHeaders::kAuthorization,
+                             "Bearer secret");
+  SimpleLoaderTestHelper helper(
+      std::move(request), SimpleLoaderTestHelper::DownloadType::TO_STRING,
+      /*url_loader_factory_for_in_progress_load=*/nullptr);
+  helper.StartSimpleLoaderAndWait(url_loader_factory_.get());
+
+  EXPECT_EQ(net::OK, helper.simple_url_loader()->NetError());
+  EXPECT_TRUE(cross_origin_hop_received.load());
+  EXPECT_FALSE(cross_origin_saw_authorization.load());
+  ASSERT_TRUE(helper.response_body());
+  EXPECT_EQ("None", *helper.response_body());
+
+  ASSERT_TRUE(cross_origin_server.ShutdownAndWaitUntilComplete());
 }
 
 }  // namespace

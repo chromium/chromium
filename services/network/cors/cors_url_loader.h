@@ -288,6 +288,14 @@ class COMPONENT_EXPORT(NETWORK_SERVICE) CorsURLLoader
   // forwarding_client_ to call FollowRedirect.
   std::unique_ptr<GURL> deferred_redirect_url_;
 
+  // True when `Authorization` should be stripped on the currently deferred
+  // redirect. Computed in `OnReceiveRedirect()` from `last_response_url_`
+  // rather than `request_.url` or `redirect_info_` in `FollowRedirect()`,
+  // because `kManual` redirects return early without updating `redirect_info_`
+  // (leaving `request_.url` empty after the first hop) and may censor
+  // `deferred_redirect_url_`.
+  bool should_strip_authorization_on_redirect_ = false;
+
   // Corresponds to the Fetch spec, https://fetch.spec.whatwg.org/.
   bool fetch_cors_flag_ = false;
 

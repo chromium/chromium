@@ -419,12 +419,13 @@ TEST(HeaderUtilTest, ValidateRemovedHeaders) {
   EXPECT_EQ(forbidden_header, "Sec-Fetch-Dest");
 }
 
-TEST(HeaderUtilTest, ContainsUserAgentHeaderName) {
-  EXPECT_FALSE(ContainsUserAgentHeaderName({}));
-  EXPECT_FALSE(ContainsUserAgentHeaderName({"Accept", "User-Agentx", ""}));
-  EXPECT_TRUE(ContainsUserAgentHeaderName({"User-Agent"}));
-  EXPECT_TRUE(ContainsUserAgentHeaderName({"Accept", "user-agent"}));
-  EXPECT_TRUE(ContainsUserAgentHeaderName({"uSeR-aGeNt"}));
+TEST(HeaderUtilTest, ContainsHeaderName) {
+  EXPECT_FALSE(ContainsHeaderName({}, "User-Agent"));
+  EXPECT_FALSE(ContainsHeaderName({"Accept", "User-Agentx", ""}, "User-Agent"));
+  EXPECT_TRUE(ContainsHeaderName({"User-Agent"}, "User-Agent"));
+  EXPECT_TRUE(ContainsHeaderName({"Accept", "user-agent"}, "User-Agent"));
+  EXPECT_TRUE(ContainsHeaderName({"uSeR-aGeNt"}, "User-Agent"));
+  EXPECT_TRUE(ContainsHeaderName({"Authorization"}, "authorization"));
 }
 
 }  // namespace network

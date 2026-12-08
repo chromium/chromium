@@ -7,11 +7,14 @@
 #include <algorithm>
 #include <optional>
 #include <sstream>
+#include <string>
 #include <utility>
+#include <vector>
 
 #include "base/containers/flat_set.h"
 #include "base/dcheck_is_on.h"
 #include "base/debug/crash_logging.h"
+#include "base/feature_list.h"
 #include "base/functional/bind.h"
 #include "base/metrics/histogram_functions.h"
 #include "base/strings/strcat.h"
@@ -70,6 +73,7 @@
 #include "services/network/url_loader.h"
 #include "services/network/url_loader_factory.h"
 #include "services/network/url_loader_util.h"
+#include "url/origin.h"
 #include "url/scheme_host_port.h"
 #include "url/url_util.h"
 
@@ -581,6 +585,8 @@ void CorsURLLoader::FollowRedirect(
   }
 
   deferred_redirect_url_.reset();
+  const bool should_strip_authorization =
+      std::exchange(should_strip_authorization_on_redirect_, false);
 
   // When the redirect mode is "error", the client is not expected to
   // call this function. Let's abort the request.
@@ -644,6 +650,29 @@ void CorsURLLoader::FollowRedirect(
         "FollowRedirect");
     return;
   }
+
+  // Strip the `Authorization` header on cross-origin redirects per WHATWG
+  // Fetch's HTTP-redirect fetch algorithm:
+  // https://fetch.spec.whatwg.org/#http-redirect-fetch
+  //
+  // Appending to `removed_headers` (rather than only mutating `request_` or
+  // calling `HttpRequestHeadersUpdateParams::RemoveHeader()`) propagates the
+  // removal to `network_loader_->FollowRedirect()` on the in-place path,
+  // clears `request_` in the loop below for restarts and preflights, and still
+  // lets callers explicitly set a new `Authorization` header for the redirect
+  // target via `modified_headers` or `modified_cors_exempt_headers`.
+  //
+  // Note: Client-side stripping in Blink's `ResourceLoader` and
+  // `content::KeepAliveURLLoader` is still required because synthetic
+  // redirectors above `CorsURLLoader` (e.g. `ServiceWorkerSubresourceLoader`,
+  // `WebRequestProxyingURLLoaderFactory`, `DevToolsURLLoaderInterceptor`) can
+  // create a fresh loader without calling `FollowRedirect()`.
+  if (should_strip_authorization &&
+      !ContainsHeaderName(headers_update_params.removed_headers,
+                          net::HttpRequestHeaders::kAuthorization)) {
+    headers_update_params.removed_headers.push_back(
+        net::HttpRequestHeaders::kAuthorization);
+  }
   for (const auto& name : headers_update_params.removed_headers) {
     request_.headers.RemoveHeader(name);
     request_.cors_exempt_headers.RemoveHeader(name);
@@ -654,7 +683,8 @@ void CorsURLLoader::FollowRedirect(
   // `content_user_agent`. A User-Agent set in the same call wins over the
   // removal, as it does in `URLLoader`, and the preflight keeps using the
   // browser-supplied User-Agent.
-  if (ContainsUserAgentHeaderName(headers_update_params.removed_headers) &&
+  if (ContainsHeaderName(headers_update_params.removed_headers,
+                         net::HttpRequestHeaders::kUserAgent) &&
       !headers_update_params.modified_headers.HasHeader(
           net::HttpRequestHeaders::kUserAgent) &&
       !headers_update_params.modified_cors_exempt_headers.HasHeader(
@@ -977,6 +1007,17 @@ void CorsURLLoader::OnReceiveRedirect(const net::RedirectInfo& redirect_info,
   }
 
   timing_allow_failed_flag_ = !PassesTimingAllowOriginCheck(*response_head);
+  // Exclude navigation requests: browser navigations and WebView manage
+  // redirect header stripping themselves, and renderer-initiated `kNavigate`
+  // requests cannot call `FollowRedirect()`.
+  should_strip_authorization_on_redirect_ =
+      request_.mode != mojom::RequestMode::kNavigate &&
+      (request_.headers.HasHeader(net::HttpRequestHeaders::kAuthorization) ||
+       request_.cors_exempt_headers.HasHeader(
+           net::HttpRequestHeaders::kAuthorization)) &&
+      !url::IsSameOriginWith(last_response_url_, redirect_info.new_url) &&
+      base::FeatureList::IsEnabled(
+          features::kStripAuthorizationOnCrossOriginRedirect);
   last_response_url_ = redirect_info.new_url;
 
   if (request_.redirect_mode == mojom::RedirectMode::kManual) {

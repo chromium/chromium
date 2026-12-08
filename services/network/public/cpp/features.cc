@@ -362,6 +362,9 @@ BASE_FEATURE(kFrameAncestorsHeader, base::FEATURE_DISABLED_BY_DEFAULT);
 
 BASE_FEATURE(kUpdateRequestForCorsRedirect, base::FEATURE_ENABLED_BY_DEFAULT);
 
+BASE_FEATURE(kStripAuthorizationOnCrossOriginRedirect,
+             base::FEATURE_ENABLED_BY_DEFAULT);
+
 BASE_FEATURE(kAvoidCorsURLLoaderRestartOnRedirect,
              base::FEATURE_ENABLED_BY_DEFAULT);
 

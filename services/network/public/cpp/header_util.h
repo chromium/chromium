@@ -57,10 +57,11 @@ COMPONENT_EXPORT(NETWORK_CPP)
 bool ValidateRemovedHeaders(const std::vector<std::string>& removed_headers,
                             std::string* out_forbidden_header_name = nullptr);
 
-// Returns whether `header_names` contains the User-Agent header name, compared
+// Returns whether `header_names` contains `header_name`, compared
 // case-insensitively.
 COMPONENT_EXPORT(NETWORK_CPP)
-bool ContainsUserAgentHeaderName(base::span<const std::string> header_names);
+bool ContainsHeaderName(base::span<const std::string> header_names,
+                        std::string_view header_name);
 
 // Parses the referrer policy header if present. Returns
 // mojom::ReferrerPolicy::kDefault if the header is absent.

@@ -161,6 +161,14 @@ BASE_DECLARE_FEATURE(kFrameAncestorsHeader);
 COMPONENT_EXPORT(NETWORK_CPP_FLAGS_AND_SWITCHES)
 BASE_DECLARE_FEATURE(kUpdateRequestForCorsRedirect);
 
+// https://crbug.com/566937171
+// Kill switch. Strips the `Authorization` request header when following a
+// non-navigation cross-origin HTTP redirect in `CorsURLLoader`, matching WHATWG
+// Fetch's HTTP-redirect fetch algorithm:
+// https://fetch.spec.whatwg.org/#http-redirect-fetch
+COMPONENT_EXPORT(NETWORK_CPP_FLAGS_AND_SWITCHES)
+BASE_DECLARE_FEATURE(kStripAuthorizationOnCrossOriginRedirect);
+
 // https://crbug.com/513518289
 // When enabled, CorsURLLoader handles CORS redirects in-place via
 // network_loader_->FollowRedirect() rather than restarting the request via

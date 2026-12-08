@@ -7,6 +7,7 @@
 #include <algorithm>
 #include <map>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "base/metrics/histogram_functions.h"
@@ -229,11 +230,12 @@ bool ValidateRemovedHeaders(const std::vector<std::string>& removed_headers,
   return true;
 }
 
-bool ContainsUserAgentHeaderName(base::span<const std::string> header_names) {
-  return std::ranges::any_of(header_names, [](const std::string& name) {
-    return base::EqualsCaseInsensitiveASCII(
-        name, net::HttpRequestHeaders::kUserAgent);
-  });
+bool ContainsHeaderName(base::span<const std::string> header_names,
+                        std::string_view header_name) {
+  return std::ranges::any_of(
+      header_names, [header_name](const std::string& name) {
+        return base::EqualsCaseInsensitiveASCII(name, header_name);
+      });
 }
 
 mojom::ReferrerPolicy ParseReferrerPolicy(
