@@ -250,8 +250,6 @@ ExtensionActionViewModel::ExtensionActionViewModel(
       icon_factory_(extension_.get(), extension_action, this),
       extension_registry_(extension_registry) {
   delegate_->AttachToModel(this);
-  command_service_observation_.Observe(
-      extensions::CommandService::Get(profile_));
 }
 
 ExtensionActionViewModel::~ExtensionActionViewModel() {
@@ -550,10 +548,15 @@ void ExtensionActionViewModel::RegisterCommand() {
     return;
   }
 
+  // Observe CommandService for any changes to the command.
+  command_service_observation_.Observe(
+      extensions::CommandService::Get(profile_));
+
   delegate_->RegisterCommand();
 }
 
 void ExtensionActionViewModel::UnregisterCommand() {
+  command_service_observation_.Reset();
   delegate_->UnregisterCommand();
 }
 
@@ -583,7 +586,11 @@ void ExtensionActionViewModel::OnExtensionCommandAdded(
     return;
   }
 
-  RegisterCommand();
+  if (!ExtensionIsValid()) {
+    return;
+  }
+
+  delegate_->RegisterCommand();
 }
 
 void ExtensionActionViewModel::OnExtensionCommandRemoved(
@@ -602,7 +609,10 @@ void ExtensionActionViewModel::OnExtensionCommandRemoved(
     return;  // Command has not been removed.
   }
 
-  UnregisterCommand();
+  // Unregister the accelerator without resetting `command_service_observation_`
+  // so subsequent command additions are still observed while this model has
+  // commands registered.
+  delegate_->UnregisterCommand();
 }
 
 void ExtensionActionViewModel::OnCommandServiceDestroying() {
