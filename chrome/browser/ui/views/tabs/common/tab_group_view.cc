@@ -21,6 +21,7 @@
 #include "chrome/browser/ui/views/tabs/common/tab_collection_animating_layout_manager.h"
 #include "chrome/browser/ui/views/tabs/common/tab_collection_node.h"
 #include "chrome/browser/ui/views/tabs/common/tab_group_header_view.h"
+#include "chrome/browser/ui/views/tabs/common/tab_group_highlight_view.h"
 #include "chrome/browser/ui/views/tabs/common/tab_group_line_view.h"
 #include "chrome/browser/ui/views/tabs/common/tab_group_style.h"
 #include "chrome/browser/ui/views/tabs/common/tab_group_unfocus_button.h"
@@ -40,6 +41,7 @@
 #include "components/tabs/public/tab_group.h"
 #include "components/tabs/public/tab_group_tab_collection.h"
 #include "content/public/browser/navigation_controller.h"
+#include "ui/base/class_property.h"
 #include "ui/base/metadata/metadata_impl_macros.h"
 #include "ui/base/models/list_selection_model.h"
 #include "ui/gfx/animation/tween.h"
@@ -48,14 +50,35 @@
 #include "ui/views/controls/button/label_button.h"
 #include "ui/views/controls/scroll_view.h"
 #include "ui/views/layout/delegating_layout_manager.h"
+#include "ui/views/layout/layout_manager_base.h"
 #include "ui/views/layout/proposed_layout.h"
 #include "ui/views/view.h"
 #include "ui/views/view_class_properties.h"
+#include "ui/views/view_hierarchy_changed_details.h"
 #include "ui/views/view_targeter.h"
 #include "ui/views/view_utils.h"
 #include "ui/views/widget/widget.h"
 
 namespace {
+
+// Set on child views of TabGroupView while they hold a layer reference so that
+// `group_highlight_` can paint into a sibling layer below them without being
+// clipped to `TabGroupView`'s bounds.
+DEFINE_UI_CLASS_PROPERTY_KEY(bool, kHoldsGroupDragLayerKey, false)
+
+void AcquireGroupDragLayer(views::View* view) {
+  if (!view->GetProperty(kHoldsGroupDragLayerKey)) {
+    view->SetProperty(kHoldsGroupDragLayerKey, true);
+    AcquireViewLayer(view);
+  }
+}
+
+void ReleaseGroupDragLayer(views::View* view) {
+  if (view->GetProperty(kHoldsGroupDragLayerKey)) {
+    view->ClearProperty(kHoldsGroupDragLayerKey);
+    ReleaseViewLayer(view);
+  }
+}
 
 const TabGroup* GetTabGroupFromNode(TabCollectionNode* node) {
   CHECK(node);
@@ -107,6 +130,10 @@ TabGroupView::TabGroupView(TabCollectionNode* collection_node)
           orientation_,
           collection_node_->GetController()->GetStateController(),
           &tab_group_visual_data_))),
+      group_highlight_(
+          orientation_ == TabStripOrientation::kHorizontal
+              ? AddChildView(std::make_unique<TabGroupHighlightView>())
+              : nullptr),
       group_line_(AddChildView(std::make_unique<TabGroupLineView>(*this))),
       layout_manager_(*SetLayoutManager(std::make_unique<
                                         TabCollectionAnimatingLayoutManager>(
@@ -164,7 +191,11 @@ TabGroupView::TabGroupView(TabCollectionNode* collection_node)
   OnDataChanged();
 }
 
-TabGroupView::~TabGroupView() = default;
+TabGroupView::~TabGroupView() {
+  for (views::View* child : children()) {
+    ReleaseGroupDragLayer(child);
+  }
+}
 
 int TabGroupView::LayoutManager::GetCrossoverWidth() const {
   return TabGroupView().GetMinimumSize().width();
@@ -186,6 +217,19 @@ void TabGroupView::AddedToWidget() {
 
 void TabGroupView::RemovedFromWidget() {
   paint_as_active_subscription_ = {};
+}
+
+void TabGroupView::ViewHierarchyChanged(
+    const views::ViewHierarchyChangedDetails& details) {
+  TabCollectionZOrderManager::ViewHierarchyChanged(details);
+  if (details.parent != this) {
+    return;
+  }
+  if (!details.is_add) {
+    ReleaseGroupDragLayer(details.child);
+    return;
+  }
+  UpdateGroupDragChildLayers();
 }
 
 void TabGroupView::OnThemeChanged() {
@@ -366,6 +410,14 @@ void TabGroupView::ResetCollectionNode() {
   tab_group_data_changed_subscription_ = {};
   tab_group_data_observer_.reset();
   collection_node_ = nullptr;
+  is_group_dragging_ = false;
+  if (group_highlight_) {
+    // Avoid triggering a layout invalidation on the parent container while
+    // this view is being torn down or queued for animated removal.
+    views::ManualLayoutUtil(&layout_manager_.get())
+        .SetViewHidden(group_highlight_, true);
+  }
+  UpdateGroupDragChildLayers();
 }
 
 void TabGroupView::OnDataChanged() {
@@ -391,6 +443,7 @@ void TabGroupView::OnDataChanged() {
   group_header_->OnDataChanged(tab_group_data);
 
   const bool is_dragging =
+      is_group_dragging_ ||
       collection_node_->GetController()->IsViewDragging(*this);
   std::optional<base::AutoReset<bool>> allow_animation;
   if (has_collapse_state_changed && !was_focused_ && !is_dragging) {
@@ -406,6 +459,11 @@ void TabGroupView::OnDataChanged() {
         tab_group_visual_data_.is_collapsed());
   }
 
+  if (group_highlight_) {
+    group_highlight_->SetVisible(ShouldShowGroupHighlight());
+    group_highlight_->SchedulePaint();
+  }
+  UpdateGroupDragChildLayers();
   group_line_->SchedulePaint();
   // Collapsed, focused and paint-as-active state affect the header separators.
   SchedulePaintSeparators();
@@ -459,6 +517,10 @@ void TabGroupView::OnFocusAnimationUpdated(
     group_line_->SetOpacity(value(FocusModeAnimations::kUnrelatedTabsOpacity));
   }
 
+  if (group_highlight_) {
+    group_highlight_->SetVisible(ShouldShowGroupHighlight());
+  }
+  UpdateGroupDragChildLayers();
   InvalidateLayout();
 }
 
@@ -514,6 +576,25 @@ void TabGroupView::UpdateChildVisibilityForCollapseState(bool collapsed) {
   SetIsCollapsed(collapsed);
   for (auto* child : collection_node_->GetDirectChildren()) {
     child->SetVisible(!collapsed);
+  }
+}
+
+void TabGroupView::UpdateGroupDragChildLayers() {
+  if (ShouldShowGroupHighlight()) {
+    for (views::View* child : children()) {
+      if (child == group_highlight_ ||
+          (child != unfocus_header_ &&
+           (!is_collapsed_ || child == group_header_))) {
+        AcquireGroupDragLayer(child);
+      } else {
+        ReleaseGroupDragLayer(child);
+      }
+    }
+    ReorderLayers();
+    return;
+  }
+  for (views::View* child : children()) {
+    ReleaseGroupDragLayer(child);
   }
 }
 
@@ -794,6 +875,28 @@ float TabGroupView::GetFocusProgress() const {
     case FocusTransitionRole::kNone:
       return IsGroupFocused() ? 1.0f : 0.0f;
   }
+}
+
+void TabGroupView::SetIsGroupDragging(bool is_dragging) {
+  CHECK(!is_dragging || collection_node_);
+  if (is_group_dragging_ == is_dragging) {
+    return;
+  }
+  is_group_dragging_ = is_dragging;
+  if (is_dragging && tab_group_visual_data_.is_collapsed()) {
+    UpdateChildVisibilityForCollapseState(true);
+  }
+  if (group_highlight_) {
+    group_highlight_->SetVisible(ShouldShowGroupHighlight());
+  }
+  UpdateGroupDragChildLayers();
+  InvalidateLayout();
+}
+
+bool TabGroupView::ShouldShowGroupHighlight() const {
+  return orientation_ == TabStripOrientation::kHorizontal &&
+         is_group_dragging_ && !is_ephemeral_ && !IsGroupFocused() &&
+         GetFocusTransitionRole() == FocusTransitionRole::kNone;
 }
 
 bool TabGroupView::ShouldShowGroupLine() const {

@@ -785,6 +785,7 @@ void TabDragHandler::DestroyDragController() {
 }
 
 void TabDragHandler::StartedDragging(const std::vector<views::View*>& views) {
+  CHECK(drag_controller_);
   const auto& drag_data = drag_controller_->GetSessionData();
   if (drag_data.group_header_drag_data_.has_value()) {
     tab_groups::TabGroupId group_id = drag_data.group_header_drag_data_->group;
@@ -831,15 +832,23 @@ void TabDragHandler::StartedDragging(const std::vector<views::View*>& views) {
   if (!detached_drag_range_.is_empty()) {
     InvalidateContainerLayouts();
   }
-  if (!detached_drag_range_.is_empty() ||
-      (drag_data.group_header_drag_data_.has_value() &&
-       drag_data.group_header_drag_data_->was_collapsed_from_drag)) {
+
+  // Several attached views may share one dragged view (e.g. the tabs of a
+  // dragged group), so set up each dragged view once.
+  const std::vector<views::View*> dragged_views = GetDraggedViews(views);
+  for (views::View* dragged_view : dragged_views) {
+    AcquireViewLayer(dragged_view);
+    if (auto* group_view = views::AsViewClass<TabGroupView>(dragged_view)) {
+      group_view->SetIsGroupDragging(true);
+    }
+  }
+
+  if (!detached_drag_range_.is_empty() || !drag_data.dragging_groups.empty()) {
     if (views::Widget* widget = GetWidget()) {
       widget->LayoutRootViewIfNecessary();
     }
   }
 
-  CHECK(drag_controller_);
   auto* source_dragged_view =
       GetDraggedViewForAttachedView(drag_controller_->GetSessionData()
                                         .source_view_drag_data()
@@ -848,10 +857,7 @@ void TabDragHandler::StartedDragging(const std::vector<views::View*>& views) {
   gfx::Point source_view_origin_in_screen =
       source_dragged_view->GetBoundsInScreen().origin();
 
-  // Several attached views may share one dragged view (e.g. the tabs of a
-  // dragged group), so set up each dragged view once.
-  for (views::View* dragged_view : GetDraggedViews(views)) {
-    AcquireViewLayer(dragged_view);
+  for (views::View* dragged_view : dragged_views) {
     gfx::Vector2d offset = dragged_view->GetBoundsInScreen().origin() -
                            source_view_origin_in_screen;
     dragged_view->SetProperty(kOffsetAtTabDragStart, offset);
@@ -887,6 +893,9 @@ void TabDragHandler::StoppedDragging() {
   const DragSessionData& drag_data = drag_controller_->GetSessionData();
   for (views::View* dragged_view :
        GetDraggedViews(drag_data.attached_views())) {
+    if (auto* group_view = views::AsViewClass<TabGroupView>(dragged_view)) {
+      group_view->SetIsGroupDragging(false);
+    }
     // The drop may have started a layout animation that slides the dragged
     // view into its final slot; keep its layer until that animation ends.
     TabCollectionAnimatingLayoutManager::HoldLayerWhileParentAnimates(

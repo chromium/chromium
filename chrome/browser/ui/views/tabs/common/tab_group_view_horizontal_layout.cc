@@ -11,6 +11,7 @@
 #include "chrome/browser/ui/tabs/tab_style.h"
 #include "chrome/browser/ui/views/tabs/common/tab_collection_node.h"
 #include "chrome/browser/ui/views/tabs/common/tab_group_header_view.h"
+#include "chrome/browser/ui/views/tabs/common/tab_group_highlight_view.h"
 #include "chrome/browser/ui/views/tabs/common/tab_group_line_view.h"
 #include "chrome/browser/ui/views/tabs/common/tab_group_style.h"
 #include "chrome/browser/ui/views/tabs/common/tab_group_unfocus_button.h"
@@ -174,6 +175,21 @@ views::ProposedLayout TabGroupViewHorizontalLayout::CalculateProposedLayout(
   // If collapsed, the group only takes up the width of the header.
   const int total_group_width =
       (num_children > 0 && !is_collapsed) ? (x + tab_overlap) : header_width;
+
+  if (TabGroupView().group_highlight_) {
+    const bool show_group_highlight = TabGroupView().ShouldShowGroupHighlight();
+    const int leading_padding = TabGroupStyle::GetLeadingGroupHeaderPadding();
+    const int trailing_padding =
+        (num_children > 0 && !is_collapsed)
+            ? 0
+            : TabGroupStyle::GetTrailingGroupHeaderPadding();
+    gfx::Rect highlight_bounds(
+        -leading_padding, 0,
+        total_group_width + leading_padding + trailing_padding,
+        container_height);
+    layouts.child_layouts.emplace_back(TabGroupView().group_highlight_.get(),
+                                       show_group_highlight, highlight_bounds);
+  }
 
   if (TabGroupView().group_line_) {
     const bool show_group_line = TabGroupView().ShouldShowGroupLine();

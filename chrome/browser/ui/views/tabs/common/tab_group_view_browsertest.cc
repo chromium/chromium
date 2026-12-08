@@ -33,6 +33,7 @@
 #include "chrome/browser/ui/views/tabs/common/tab_collection_animating_layout_manager.h"
 #include "chrome/browser/ui/views/tabs/common/tab_collection_node.h"
 #include "chrome/browser/ui/views/tabs/common/tab_group_header_view.h"
+#include "chrome/browser/ui/views/tabs/common/tab_group_highlight_view.h"
 #include "chrome/browser/ui/views/tabs/common/tab_group_line_view.h"
 #include "chrome/browser/ui/views/tabs/common/tab_group_style.h"
 #include "chrome/browser/ui/views/tabs/common/tab_group_unfocus_button.h"
@@ -2788,6 +2789,185 @@ IN_PROC_BROWSER_TEST_F(HorizontalTabGroupViewBrowserTest,
   EXPECT_EQ(group_view->GetSeparatorOpacities().right, 0.0f);
   EXPECT_TRUE(
       container->TakeScheduledPaintRectForTesting().Contains(separator_rect));
+}
+
+IN_PROC_BROWSER_TEST_F(HorizontalTabGroupViewBrowserTest,
+                       CollapsedGroupDragHidesGroupLineAndShowsHighlight) {
+  ResetAnimationMode();
+  auto enable_rich_animations =
+      gfx::AnimationTestApi::SetRichAnimationRenderMode(
+          gfx::Animation::RichAnimationRenderMode::FORCE_ENABLED);
+  gfx::ScopedAnimationDurationScaleMode normal_duration_mode(
+      gfx::ScopedAnimationDurationScaleMode::NORMAL_DURATION);
+  AppendTab();
+  AppendTab();
+  GetTabStripModel()->ActivateTabAt(0);
+  const tab_groups::TabGroupId group_id =
+      GetTabStripModel()->AddToNewGroup({1, 2});
+  auto* group_node = root_node()->GetNodeForHandle(GetTabStripModel()
+                                                       ->group_model()
+                                                       ->GetTabGroup(group_id)
+                                                       ->GetCollectionHandle());
+  ASSERT_NE(group_node, nullptr);
+  auto* group_view = views::AsViewClass<TabGroupView>(group_node->view());
+  ASSERT_NE(group_view, nullptr);
+  TabGroupHeaderView* const header_view = group_view->group_header();
+  TabGroupHighlightView* const highlight_view = group_view->group_highlight();
+  ASSERT_NE(header_view, nullptr);
+  ASSERT_NE(highlight_view, nullptr);
+  tab_strip_view()->GetWidget()->LayoutRootViewIfNecessary();
+
+  AcquireViewLayer(group_view);
+  group_view->SetIsGroupDragging(true);
+  GetTabStripModel()->ChangeTabGroupVisuals(
+      group_id, tab_groups::TabGroupVisualData(
+                    u"", tab_groups::TabGroupColorId::kGrey, true));
+  tab_strip_view()->GetWidget()->LayoutRootViewIfNecessary();
+
+  const int leading_padding = TabGroupStyle::GetLeadingGroupHeaderPadding();
+  const int trailing_padding = TabGroupStyle::GetTrailingGroupHeaderPadding();
+  EXPECT_FALSE(group_view->group_line()->GetVisible());
+  EXPECT_EQ(group_view->group_line()->layer(), nullptr);
+  EXPECT_TRUE(highlight_view->GetVisible());
+  EXPECT_EQ(highlight_view->bounds(),
+            gfx::Rect(-leading_padding, 0,
+                      header_view->width() + leading_padding + trailing_padding,
+                      TabStyle::Get()->GetStandardHeight()));
+  ASSERT_NE(group_view->layer(), nullptr);
+  ASSERT_NE(highlight_view->layer(), nullptr);
+  ASSERT_NE(header_view->layer(), nullptr);
+  const auto& child_layers = group_view->layer()->children();
+  auto highlight_it = std::ranges::find(child_layers, highlight_view->layer());
+  auto header_it = std::ranges::find(child_layers, header_view->layer());
+  ASSERT_NE(highlight_it, child_layers.end());
+  ASSERT_NE(header_it, child_layers.end());
+  EXPECT_LT(highlight_it, header_it);
+  gfx::Canvas canvas(highlight_view->size(), 1.0f, false);
+  highlight_view->OnPaint(&canvas);
+  EXPECT_EQ(canvas.GetBitmap().getColor(highlight_view->width() / 2,
+                                        highlight_view->height() / 2),
+            TabStyle::Get()->GetTabBackgroundColor(
+                TabStyle::TabSelectionState::kSelected, /*hovered=*/false,
+                group_view->GetWidget()->ShouldPaintAsActive(),
+                group_view->GetColorProvider()));
+  group_view->SetIsGroupDragging(false);
+  ReleaseViewLayer(group_view);
+}
+
+IN_PROC_BROWSER_TEST_F(HorizontalTabGroupViewBrowserTest,
+                       StoppingGroupDragHidesHighlightAndReleasesLayers) {
+  AppendTab();
+  AppendTab();
+  GetTabStripModel()->ActivateTabAt(0);
+  const tab_groups::TabGroupId group_id =
+      GetTabStripModel()->AddToNewGroup({1, 2});
+  auto* group_node = root_node()->GetNodeForHandle(GetTabStripModel()
+                                                       ->group_model()
+                                                       ->GetTabGroup(group_id)
+                                                       ->GetCollectionHandle());
+  ASSERT_NE(group_node, nullptr);
+  auto* group_view = views::AsViewClass<TabGroupView>(group_node->view());
+  ASSERT_NE(group_view, nullptr);
+  TabGroupHeaderView* const header_view = group_view->group_header();
+  TabGroupHighlightView* const highlight_view = group_view->group_highlight();
+  ASSERT_NE(header_view, nullptr);
+  ASSERT_NE(highlight_view, nullptr);
+  AcquireViewLayer(group_view);
+  group_view->SetIsGroupDragging(true);
+  tab_strip_view()->GetWidget()->LayoutRootViewIfNecessary();
+  ASSERT_TRUE(highlight_view->GetVisible());
+
+  group_view->SetIsGroupDragging(false);
+  ReleaseViewLayer(group_view);
+
+  EXPECT_FALSE(highlight_view->GetVisible());
+  EXPECT_EQ(highlight_view->layer(), nullptr);
+  EXPECT_EQ(header_view->layer(), nullptr);
+  EXPECT_EQ(group_view->group_line()->layer(), nullptr);
+}
+
+IN_PROC_BROWSER_TEST_F(HorizontalTabGroupViewBrowserTest,
+                       ExpandedGroupDragShowsHighlightSpanningGroup) {
+  AppendTab();
+  AppendTab();
+  GetTabStripModel()->ActivateTabAt(1);
+  const tab_groups::TabGroupId group_id =
+      GetTabStripModel()->AddToNewGroup({1, 2});
+  auto* group_node = root_node()->GetNodeForHandle(GetTabStripModel()
+                                                       ->group_model()
+                                                       ->GetTabGroup(group_id)
+                                                       ->GetCollectionHandle());
+  ASSERT_NE(group_node, nullptr);
+  auto* group_view = views::AsViewClass<TabGroupView>(group_node->view());
+  ASSERT_NE(group_view, nullptr);
+  tab_strip_view()->GetWidget()->LayoutRootViewIfNecessary();
+
+  AcquireViewLayer(group_view);
+  group_view->SetIsGroupDragging(true);
+  tab_strip_view()->GetWidget()->LayoutRootViewIfNecessary();
+
+  const int leading_padding = TabGroupStyle::GetLeadingGroupHeaderPadding();
+  EXPECT_FALSE(group_view->IsCollapsed());
+  EXPECT_TRUE(group_view->group_line()->GetVisible());
+  EXPECT_TRUE(group_view->group_highlight()->GetVisible());
+  EXPECT_EQ(
+      group_view->group_highlight()->bounds(),
+      gfx::Rect(-leading_padding, 0, group_view->width() + leading_padding,
+                TabStyle::Get()->GetStandardHeight()));
+  group_view->SetIsGroupDragging(false);
+  ReleaseViewLayer(group_view);
+}
+
+IN_PROC_BROWSER_TEST_F(
+    HorizontalTabGroupViewBrowserTest,
+    ClosingDraggedGroupResetsGroupDraggingAndReleasesLayers) {
+  AppendTab();
+  AppendTab();
+  GetTabStripModel()->ActivateTabAt(0);
+  const tab_groups::TabGroupId group_id =
+      GetTabStripModel()->AddToNewGroup({1, 2});
+  auto* group_node = root_node()->GetNodeForHandle(GetTabStripModel()
+                                                       ->group_model()
+                                                       ->GetTabGroup(group_id)
+                                                       ->GetCollectionHandle());
+  ASSERT_NE(group_node, nullptr);
+  auto* group_view = views::AsViewClass<TabGroupView>(group_node->view());
+  ASSERT_NE(group_view, nullptr);
+  TabGroupHeaderView* const header_view = group_view->group_header();
+  TabGroupHighlightView* const highlight_view = group_view->group_highlight();
+  ASSERT_NE(header_view, nullptr);
+  ASSERT_NE(highlight_view, nullptr);
+  tab_strip_view()->GetWidget()->LayoutRootViewIfNecessary();
+  ResetAnimationMode();
+  auto enable_rich_animations =
+      gfx::AnimationTestApi::SetRichAnimationRenderMode(
+          gfx::Animation::RichAnimationRenderMode::FORCE_ENABLED);
+  gfx::ScopedAnimationDurationScaleMode normal_duration_mode(
+      gfx::ScopedAnimationDurationScaleMode::NORMAL_DURATION);
+  AcquireViewLayer(group_view);
+  group_view->SetIsGroupDragging(true);
+  tab_strip_view()->GetWidget()->LayoutRootViewIfNecessary();
+  ASSERT_TRUE(highlight_view->GetVisible());
+  ASSERT_NE(highlight_view->layer(), nullptr);
+  ASSERT_NE(header_view->layer(), nullptr);
+
+  GetTabStripModel()->RemoveFromGroup({1, 2});
+
+  ASSERT_EQ(group_view->collection_node(), nullptr);
+  EXPECT_FALSE(group_view->ShouldShowGroupHighlight());
+  EXPECT_FALSE(highlight_view->GetVisible());
+  EXPECT_EQ(highlight_view->layer(), nullptr);
+  EXPECT_EQ(header_view->layer(), nullptr);
+  EXPECT_EQ(group_view->group_line()->layer(), nullptr);
+  auto* const unpinned_container = tab_strip_view()->GetUnpinnedTabsContainer();
+  auto* const unpinned_layout =
+      static_cast<TabCollectionAnimatingLayoutManager*>(
+          unpinned_container->GetLayoutManager());
+  EXPECT_TRUE(unpinned_layout->is_animating());
+  EXPECT_NE(unpinned_layout->GetProposedLayout(unpinned_container->size())
+                .GetLayoutFor(group_view),
+            nullptr);
+  ReleaseViewLayer(group_view);
 }
 
 // TODO(crbug.com/490428062): Create Tests to Verify Focus Order of Tab Group

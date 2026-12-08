@@ -24,6 +24,7 @@
 class BrowserAnimationController;
 class TabCollectionNode;
 class TabGroupHeaderView;
+class TabGroupHighlightView;
 class TabGroupLineView;
 
 namespace tabs {
@@ -71,6 +72,8 @@ class TabGroupView : public TabCollectionZOrderManager,
   // views::View:
   void AddedToWidget() override;
   void RemovedFromWidget() override;
+  void ViewHierarchyChanged(
+      const views::ViewHierarchyChangedDetails& details) override;
   void OnThemeChanged() override;
   void OnBoundsChanged(const gfx::Rect& previous_bounds) override;
   void OnGestureEvent(ui::GestureEvent* event) override;
@@ -110,6 +113,8 @@ class TabGroupView : public TabCollectionZOrderManager,
   // Progress of this group's focus mode layout, from 0.0 (unfocused) to 1.0
   // (focused).
   float GetFocusProgress() const;
+  void SetIsGroupDragging(bool is_dragging);
+  bool ShouldShowGroupHighlight() const;
   bool ShouldShowGroupLine() const;
   bool ShouldShowUnfocusButton() const;
 
@@ -136,6 +141,11 @@ class TabGroupView : public TabCollectionZOrderManager,
 
   TabGroupHeaderView* group_header() { return group_header_; }
   const TabGroupHeaderView* group_header() const { return group_header_; }
+
+  TabGroupHighlightView* group_highlight() { return group_highlight_; }
+  const TabGroupHighlightView* group_highlight() const {
+    return group_highlight_;
+  }
 
   TabGroupLineView* group_line() { return group_line_; }
   const TabGroupLineView* group_line() const { return group_line_; }
@@ -193,6 +203,7 @@ class TabGroupView : public TabCollectionZOrderManager,
   void FinishFocusAnimation();
   void OnCollapseStateChanged(tabs::VerticalTabStripCollapseState state);
   void UpdateChildVisibilityForCollapseState(bool collapsed);
+  void UpdateGroupDragChildLayers();
   void ExitFocusMode() override;
   void OnTabCountChanged();
 
@@ -204,11 +215,13 @@ class TabGroupView : public TabCollectionZOrderManager,
   // updates occur only when collapse/expand animations complete, rather than
   // reacting immediately to visual data updates during animation.
   bool is_collapsed_ = false;
+  bool is_group_dragging_ = false;
   bool was_focused_ = false;
   bool is_focus_animating_ = false;
 
   const raw_ptr<TabGroupUnfocusButton> unfocus_header_ = nullptr;
   const raw_ptr<TabGroupHeaderView> group_header_ = nullptr;
+  const raw_ptr<TabGroupHighlightView> group_highlight_ = nullptr;
   const raw_ptr<TabGroupLineView> group_line_ = nullptr;
   const raw_ref<TabCollectionAnimatingLayoutManager> layout_manager_;
 

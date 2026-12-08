@@ -30,6 +30,7 @@
 #include "chrome/browser/ui/views/tabs/common/pinned_tab_container_view.h"
 #include "chrome/browser/ui/views/tabs/common/root_tab_collection_node.h"
 #include "chrome/browser/ui/views/tabs/common/tab_group_header_view.h"
+#include "chrome/browser/ui/views/tabs/common/tab_group_highlight_view.h"
 #include "chrome/browser/ui/views/tabs/common/tab_group_line_view.h"
 #include "chrome/browser/ui/views/tabs/common/tab_group_style.h"
 #include "chrome/browser/ui/views/tabs/common/tab_group_view.h"
@@ -2750,7 +2751,8 @@ IN_PROC_BROWSER_TEST_P(TabbedWebAppTabDragTest, IsHomeTabNotDetachable) {
   EXPECT_TRUE(drag_context->IsTabDetachable(&non_tab_view));
 }
 
-IN_PROC_BROWSER_TEST_P(HorizontalTabDragTest, GroupHeaderDragHidesLine) {
+IN_PROC_BROWSER_TEST_P(HorizontalTabDragTest,
+                       GroupHeaderDragShowsHighlightAndHidesLine) {
   RunTestSequence(
       AddInstrumentedTab(kSecondTab, GURL(chrome::kChromeUIBookmarksURL), 1),
       AddInstrumentedTab(kThirdTab, GURL(chrome::kChromeUISettingsURL), 2),
@@ -2758,17 +2760,24 @@ IN_PROC_BROWSER_TEST_P(HorizontalTabDragTest, GroupHeaderDragHidesLine) {
         TabGroupView* const group_view = GetTabGroupViewAt(0);
         ASSERT_NE(group_view, nullptr);
         EXPECT_TRUE(group_view->group_line()->GetVisible());
+        EXPECT_FALSE(group_view->group_highlight()->GetVisible());
       }),
       StartDragFromGroupToTab(0, 0),
       PollState(kDragStatePoller, GetDragActive()),
       WaitForState(kDragStatePoller, true), RunScheduledLayout(), Do([this]() {
         TabGroupView* const group_view = GetTabGroupViewAt(0);
         ASSERT_NE(group_view, nullptr);
-        const int expected_width =
-            group_view->group_header()->width() +
-            TabGroupStyle::GetLeadingGroupHeaderPadding() +
+        const int leading_padding =
+            TabGroupStyle::GetLeadingGroupHeaderPadding();
+        const int trailing_padding =
             TabGroupStyle::GetTrailingGroupHeaderPadding();
+        const int expected_width = group_view->group_header()->width() +
+                                   leading_padding + trailing_padding;
         EXPECT_FALSE(group_view->group_line()->GetVisible());
+        EXPECT_TRUE(group_view->group_highlight()->GetVisible());
+        EXPECT_EQ(group_view->group_highlight()->bounds(),
+                  gfx::Rect(-leading_padding, 0, expected_width,
+                            group_view->height()));
         EXPECT_EQ(GetUnpinnedContainer()->GetDraggingViewsBounds().width(),
                   expected_width);
       }),
@@ -2777,6 +2786,7 @@ IN_PROC_BROWSER_TEST_P(HorizontalTabDragTest, GroupHeaderDragHidesLine) {
         TabGroupView* const group_view = GetTabGroupViewAt(0);
         ASSERT_NE(group_view, nullptr);
         EXPECT_TRUE(group_view->group_line()->GetVisible());
+        EXPECT_FALSE(group_view->group_highlight()->GetVisible());
       }));
 }
 
