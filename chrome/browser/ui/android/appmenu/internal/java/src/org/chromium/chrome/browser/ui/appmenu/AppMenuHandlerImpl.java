@@ -882,6 +882,9 @@ class AppMenuHandlerImpl
 
         clearMenuHighlight();
         RecordUserAction.record("MobileMenuShow");
+        if (isFromBottomBar) {
+            RecordUserAction.record("Android.BottomBar.AppMenu");
+        }
         mDelegate.onMenuShown();
     }
 

@@ -3756,6 +3756,23 @@ should be able to be added at any place in this file.
   </description>
 </action>
 
+<action name="Android.BottomBar.AppMenu">
+  <owner>ckitagawa@chromium.org</owner>
+  <owner>madhavpruthi@google.com</owner>
+  <description>
+    Recorded when the user taps the App Menu button in the Android bottom bar.
+  </description>
+</action>
+
+<action name="Android.BottomBar.Glic">
+  <owner>ckitagawa@chromium.org</owner>
+  <owner>madhavpruthi@google.com</owner>
+  <description>
+    Recorded when the user taps the Glic button in the Android bottom bar
+    (excluding disabled Incognito snackbar taps).
+  </description>
+</action>
+
 <action name="Android.BottomBar.Home">
   <owner>ckitagawa@chromium.org</owner>
   <owner>madhavpruthi@google.com</owner>

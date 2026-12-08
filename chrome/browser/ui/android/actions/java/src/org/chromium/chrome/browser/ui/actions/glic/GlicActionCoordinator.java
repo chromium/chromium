@@ -17,6 +17,7 @@ import androidx.annotation.VisibleForTesting;
 import androidx.appcompat.content.res.AppCompatResources;
 
 import org.chromium.base.Callback;
+import org.chromium.base.metrics.RecordUserAction;
 import org.chromium.base.supplier.NullableObservableSupplier;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
@@ -199,6 +200,9 @@ public class GlicActionCoordinator {
         mStateController.setPersistDoneState(false);
         Tab currentTab = mTabSupplier.get();
 
+        // TODO(crbug.com/493273525): ActionRegistry is bottom-bar-only; gate if top toolbar
+        // migrates.
+        RecordUserAction.record("Android.BottomBar.Glic");
         BottomBarMetrics.recordGlicButtonState(
                 mStateController.getButtonState(), mStateController.isPanelOpen());
 

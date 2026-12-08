@@ -17,6 +17,7 @@ import android.graphics.drawable.Drawable;
 import android.view.View;
 
 import org.jni_zero.JniPtr;
+import org.junit.After;
 import org.junit.Before;
 import org.junit.Rule;
 import org.junit.Test;
@@ -34,6 +35,7 @@ import org.chromium.base.supplier.ObservableSuppliers;
 import org.chromium.base.supplier.SettableNullableObservableSupplier;
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.base.test.util.HistogramWatcher;
+import org.chromium.base.test.util.UserActionTester;
 import org.chromium.chrome.browser.actor.ActorKeyedService;
 import org.chromium.chrome.browser.actor.ActorKeyedServiceFactory;
 import org.chromium.chrome.browser.browser_controls.BrowserControlsVisibilityManager;
@@ -90,9 +92,11 @@ public class GlicActionCoordinatorUnitTest {
     private SettableNullableObservableSupplier<Tab> mTabSupplier;
     private GlicActionCoordinator mCoordinator;
     private PropertyModel mActionModel;
+    private UserActionTester mUserActionTester;
 
     @Before
     public void setUp() {
+        mUserActionTester = new UserActionTester();
         ActorKeyedServiceFactory.setForTesting(mActorService);
         GlicKeyedServiceFactory.setForTesting(mGlicKeyedService);
         TrackerFactory.setTrackerForTests(mTracker);
@@ -131,6 +135,11 @@ public class GlicActionCoordinatorUnitTest {
         ShadowLooper.idleMainLooper();
     }
 
+    @After
+    public void tearDown() {
+        mUserActionTester.tearDown();
+    }
+
     @Test
     public void testInitialization_setsCallback() {
         assertNotNull(mActionModel.get(ActionProperties.ON_PRESS_CALLBACK));
@@ -163,6 +172,7 @@ public class GlicActionCoordinatorUnitTest {
         assertTrue(callback != null);
         callback.onResult(null);
         verify(mSnackbarManager).showSnackbar(any());
+        assertEquals(0, mUserActionTester.getActionCount("Android.BottomBar.Glic"));
     }
 
     @Test
@@ -259,6 +269,7 @@ public class GlicActionCoordinatorUnitTest {
 
         buttonStateWatcher.assertExpected();
         convoResultWatcher.assertExpected();
+        assertEquals(1, mUserActionTester.getActionCount("Android.BottomBar.Glic"));
     }
 
     @Test
@@ -290,5 +301,6 @@ public class GlicActionCoordinatorUnitTest {
 
         buttonStateWatcher.assertExpected();
         convoResultWatcher.assertExpected();
+        assertEquals(1, mUserActionTester.getActionCount("Android.BottomBar.Glic"));
     }
 }
