@@ -44,6 +44,8 @@
 #include "chrome/browser/context_hub/memory_bank/in_memory_memory_bank.h"
 #include "chrome/browser/context_hub/memory_bank/memory_bank_entry.h"
 #include "chrome/browser/context_hub/prefs.h"
+#include "chrome/browser/context_hub/project_resume/in_memory_project_resume_store.h"
+#include "chrome/browser/context_hub/project_resume/project_resume_fetcher.h"
 #include "chrome/browser/context_hub/storage/context_hub_backend.h"
 #include "chrome/browser/context_hub/storage/context_hub_backend_impl.h"
 #include "chrome/browser/context_hub/tab_group_store/in_memory_tab_group_store.h"
@@ -69,6 +71,7 @@
 #include "components/personal_context/core/context_memory_error.h"
 #include "components/personal_context/core/mock_personal_context_service.h"
 #include "components/personal_context/proto/features/auto_todos.pb.h"
+#include "components/personal_context/proto/features/project_resume.pb.h"
 #include "components/personal_context/proto/features/smart_search.pb.h"
 #include "components/prefs/pref_change_registrar.h"
 #include "components/prefs/pref_service.h"
@@ -112,6 +115,7 @@ namespace {
 using ::base::test::RunOnceCallback;
 using ::testing::_;
 using ::testing::AllOf;
+using ::testing::AnyNumber;
 using ::testing::ElementsAre;
 using ::testing::Field;
 using ::testing::FieldsAre;
@@ -5639,6 +5643,134 @@ TEST_F(ContextHubServiceTest, ExecuteSmartSearch_ReturnsEmptyOnParseFailure) {
   service_.ExecuteSmartSearch("roadmap", future.GetCallback());
 
   EXPECT_TRUE(future.Get().empty());
+}
+
+// `ProjectResumeFetcher` has its own tests. These cover how
+// `ContextHubService` uses it.
+class ContextHubServiceProjectResumeTest : public ContextHubServiceTest {
+ protected:
+  ContextHubServiceProjectResumeTest() {
+    // Signing in also starts Auto Todos generation, which these tests ignore.
+    EXPECT_CALL(
+        mock_personal_context_service_,
+        FetchContext(personal_context::proto::CONTEXT_MEMORY_FEATURE_AUTO_TODOS,
+                     _, _, _))
+        .Times(AnyNumber());
+    // Each Project Resume request counts towards `request_count_` and waits in
+    // `pending_requests_` for a reply.
+    EXPECT_CALL(
+        mock_personal_context_service_,
+        FetchContext(
+            personal_context::proto::CONTEXT_MEMORY_FEATURE_PROJECT_RESUME, _,
+            _, _))
+        .WillRepeatedly(
+            [this](personal_context::proto::ContextMemoryFeature,
+                   const google::protobuf::MessageLite&,
+                   const personal_context::ContextMemoryRequestOptions&,
+                   personal_context::FetchContextCallback callback) {
+              ++request_count_;
+              pending_requests_.push_back(std::move(callback));
+            });
+  }
+
+  // Fetches Project Resume from `service_with_store_` and replies to the
+  // request that this starts, if any, with one card titled `title`. Returns
+  // the titles of the fetched cards.
+  std::vector<std::string> FetchCardTitles(const std::string& title) {
+    base::test::TestFuture<ProjectResumeFetchResult> future;
+    service_with_store_->FetchProjectResume(/*force_refresh=*/false,
+                                            future.GetCallback());
+    if (!pending_requests_.empty()) {
+      personal_context::proto::ProjectResumeResponse response;
+      response.add_cards()->set_title(title);
+      personal_context::proto::Any any_response;
+      response.SerializeToString(any_response.mutable_value());
+      std::move(pending_requests_.back())
+          .Run(personal_context::FetchContextResult(base::ok(any_response)));
+      pending_requests_.pop_back();
+    }
+    std::vector<std::string> titles;
+    for (const personal_context::proto::ProjectCard& card :
+         future.Take().cards) {
+      titles.emplace_back(card.title());
+    }
+    return titles;
+  }
+
+  std::unique_ptr<ContextHubService> service_with_store_ =
+      std::make_unique<ContextHubService>(
+          &profile_,
+          identity_test_environment_.identity_manager(),
+          &mock_personal_context_service_,
+          &mock_remote_model_executor_,
+          &fake_tab_group_sync_service_,
+          &mock_page_content_extraction_service_,
+          /*embedder=*/nullptr,
+          /*embedder_metadata_provider=*/nullptr,
+          std::make_unique<InMemoryMemoryBank>(),
+          std::make_unique<InMemoryTabGroupStore>(),
+          /*context_hub_backend=*/nullptr,
+          std::make_unique<InMemoryAutoTodosStore>(),
+          /*model_broker_client=*/nullptr,
+          std::make_unique<InMemoryProjectResumeStore>());
+  int request_count_ = 0;
+  std::vector<personal_context::FetchContextCallback> pending_requests_;
+};
+
+TEST_F(ContextHubServiceProjectResumeTest, FetchesAndCachesCards) {
+  EXPECT_THAT(FetchCardTitles("First"), ElementsAre("First"));
+  EXPECT_THAT(FetchCardTitles("Unused"), ElementsAre("First"));
+  EXPECT_EQ(request_count_, 1);
+}
+
+#if !BUILDFLAG(IS_CHROMEOS)  // Signing out does not work on ChromeOS.
+TEST_F(ContextHubServiceProjectResumeTest, SignOutClearsCachedCards) {
+  identity_test_environment_.MakePrimaryAccountAvailable(
+      "test@example.com", signin::ConsentLevel::kSignin);
+  ASSERT_THAT(FetchCardTitles("First"), ElementsAre("First"));
+
+  identity_test_environment_.ClearPrimaryAccount();
+
+  EXPECT_THAT(FetchCardTitles("Signed out"), ElementsAre("Signed out"));
+  EXPECT_EQ(request_count_, 2);
+}
+#endif  // !BUILDFLAG(IS_CHROMEOS)
+
+TEST_F(ContextHubServiceProjectResumeTest, AccountSwitchClearsCachedCards) {
+  identity_test_environment_.MakePrimaryAccountAvailable(
+      "first@example.com", signin::ConsentLevel::kSignin);
+  ASSERT_THAT(FetchCardTitles("First"), ElementsAre("First"));
+
+  // Switch to another account without signing out in between.
+  identity_test_environment_.MakePrimaryAccountAvailable(
+      "second@example.com", signin::ConsentLevel::kSignin);
+
+  EXPECT_THAT(FetchCardTitles("Second"), ElementsAre("Second"));
+  EXPECT_EQ(request_count_, 2);
+}
+
+TEST_F(ContextHubServiceProjectResumeTest, ShutdownAnswersWaitingCallers) {
+  base::test::TestFuture<ProjectResumeFetchResult> in_flight;
+  service_with_store_->FetchProjectResume(/*force_refresh=*/false,
+                                          in_flight.GetCallback());
+  ASSERT_EQ(request_count_, 1);
+
+  service_with_store_.reset();
+
+  ASSERT_TRUE(in_flight.IsReady());
+  EXPECT_TRUE(in_flight.Take().has_error);
+}
+
+TEST_F(ContextHubServiceProjectResumeTest, ReturnsNothingWithoutStore) {
+  // `service_` is created without a Project Resume store, as the factory does
+  // when the feature is disabled.
+  base::test::TestFuture<ProjectResumeFetchResult> future;
+  service_.FetchProjectResume(/*force_refresh=*/false, future.GetCallback());
+
+  ProjectResumeFetchResult result = future.Take();
+  EXPECT_TRUE(result.cards.empty());
+  EXPECT_FALSE(result.has_error);
+  EXPECT_EQ(request_count_, 0);
 }
 
 }  // namespace

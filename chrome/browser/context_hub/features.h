@@ -94,6 +94,11 @@ BASE_DECLARE_FEATURE(kContextHubTabContextSyncStorage);
 // smart search.
 BASE_DECLARE_FEATURE_PARAM(base::TimeDelta, kSmartSearchTimeout);
 
+// Overrides the timeout of the Context Memory Service `FetchContext()` call
+// for Project Resume. Defaults to 10 minutes since server-side synthesis
+// across Gmail, Calendar, and Drive can take several minutes.
+BASE_DECLARE_FEATURE_PARAM(base::TimeDelta, kProjectResumeTimeout);
+
 // The time-to-live (TTL) for Project Resume cards stored in the in-memory
 // cache.
 BASE_DECLARE_FEATURE_PARAM(base::TimeDelta, kProjectResumeCacheTtl);

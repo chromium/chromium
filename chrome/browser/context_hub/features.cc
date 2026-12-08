@@ -105,6 +105,11 @@ BASE_FEATURE_PARAM(base::TimeDelta,
                    base::Seconds(15));
 
 BASE_FEATURE_PARAM(base::TimeDelta,
+                   kProjectResumeTimeout,
+                   &browser::context_hub::mojom::kProjectResume,
+                   base::Minutes(10));
+
+BASE_FEATURE_PARAM(base::TimeDelta,
                    kProjectResumeCacheTtl,
                    &browser::context_hub::mojom::kProjectResume,
                    base::Hours(24));

@@ -33,6 +33,7 @@
 #include "chrome/browser/context_hub/auto_todos/auto_todos_store.h"
 #include "chrome/browser/context_hub/memory_bank/memory_bank.h"
 #include "chrome/browser/context_hub/memory_bank/memory_bank_chat_types.h"
+#include "chrome/browser/context_hub/project_resume/project_resume_store.h"
 #include "chrome/browser/context_hub/tab_group_store/tab_group_entry.h"
 #include "chrome/browser/ui/webui/context_hub/context_hub.mojom.h"
 #include "components/keyed_service/core/keyed_service.h"
@@ -97,8 +98,10 @@ namespace context_hub {
 
 class ContextHubBackend;
 class ImageCaptionJob;
+class ProjectResumeFetcher;
 class TabGroupStore;
 struct FetchedChatImage;
+struct ProjectResumeFetchResult;
 
 class ContextHubService : public KeyedService,
                           public AutoTodosStore::Observer,
@@ -157,7 +160,8 @@ class ContextHubService : public KeyedService,
       std::unique_ptr<ContextHubBackend> context_hub_backend,
       std::unique_ptr<AutoTodosStore> auto_todos_store,
       std::unique_ptr<optimization_guide::ModelBrokerClient>
-          model_broker_client);
+          model_broker_client,
+      std::unique_ptr<ProjectResumeStore> project_resume_store = nullptr);
 
   ContextHubService(const ContextHubService&) = delete;
   ContextHubService& operator=(const ContextHubService&) = delete;
@@ -409,6 +413,13 @@ class ContextHubService : public KeyedService,
   // artifacts.
   void ExecuteSmartSearch(const std::string& query,
                           SmartSearchCallback callback);
+
+  // Runs `callback` with the Project Resume cards of the signed-in account;
+  // see `ProjectResumeFetcher::Fetch()`. Runs `callback` with an empty result
+  // if Project Resume is disabled.
+  void FetchProjectResume(
+      bool force_refresh,
+      base::OnceCallback<void(ProjectResumeFetchResult)> callback);
 
   using ConfirmAllTabGroupsCallback =
       base::OnceCallback<void(bool success,
@@ -794,6 +805,10 @@ class ContextHubService : public KeyedService,
   std::unique_ptr<TabGroupStore> tab_group_store_;
 
   std::unique_ptr<AutoTodosStore> auto_todos_store_;
+
+  // Fetches and caches Project Resume cards. Null if Project Resume is
+  // disabled.
+  std::unique_ptr<ProjectResumeFetcher> project_resume_fetcher_;
 
   // Metadata for the most recent First Party Auto Todos generation during the
   // current browser session.

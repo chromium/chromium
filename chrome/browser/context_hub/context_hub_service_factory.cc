@@ -19,6 +19,7 @@
 #include "chrome/browser/context_hub/memory_bank/in_memory_memory_bank.h"
 #include "chrome/browser/context_hub/memory_bank/noop_memory_bank.h"
 #include "chrome/browser/context_hub/memory_bank/tab_context_sync_memory_bank.h"
+#include "chrome/browser/context_hub/project_resume/in_memory_project_resume_store.h"
 #include "chrome/browser/context_hub/storage/context_hub_backend_impl.h"
 #include "chrome/browser/context_hub/tab_group_store/in_memory_tab_group_store.h"
 #include "chrome/browser/optimization_guide/optimization_guide_keyed_service.h"
@@ -159,6 +160,12 @@ ContextHubServiceFactory::BuildServiceInstanceForBrowserContext(
   if (base::FeatureList::IsEnabled(browser::context_hub::mojom::kAutoTodos)) {
     auto_todos_store = std::make_unique<context_hub::InMemoryAutoTodosStore>();
   }
+  std::unique_ptr<context_hub::ProjectResumeStore> project_resume_store;
+  if (base::FeatureList::IsEnabled(
+          browser::context_hub::mojom::kProjectResume)) {
+    project_resume_store =
+        std::make_unique<context_hub::InMemoryProjectResumeStore>();
+  }
 
   if (!backend) {
     // If database storage is disabled by feature flags, attempt to delete any
@@ -199,5 +206,6 @@ ContextHubServiceFactory::BuildServiceInstanceForBrowserContext(
       optimization_guide_service, tab_group_sync_service,
       page_content_extraction_service, embedder, embedder_metadata_provider,
       std::move(memory_bank), std::move(tab_group_store), std::move(backend),
-      std::move(auto_todos_store), std::move(model_broker_client));
+      std::move(auto_todos_store), std::move(model_broker_client),
+      std::move(project_resume_store));
 }

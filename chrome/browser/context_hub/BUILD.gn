@@ -66,6 +66,8 @@ source_set("context_hub") {
     "//chrome/browser/context_hub/auto_todos:impl",
     "//chrome/browser/context_hub/memory_bank",
     "//chrome/browser/context_hub/memory_bank:impl",
+    "//chrome/browser/context_hub/project_resume",
+    "//chrome/browser/context_hub/project_resume:impl",
     "//chrome/browser/context_hub/storage",
     "//chrome/browser/context_hub/tab_group_store",
     "//chrome/browser/context_hub/tab_group_store:impl",
