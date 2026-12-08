@@ -370,7 +370,6 @@ bool TcpSocketIoCompletionPortWin::EnsureOverlappedIOInitialized() {
   if (!core.Register(socket_)) {
     return false;
   }
-  registered_as_io_handler_ = true;
 
   // Activate an option to skip the completion port when an operation completes
   // immediately.

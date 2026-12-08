@@ -599,12 +599,6 @@ void TCPSocketPosix::EndLoggingMultipleConnectAttempts(int net_error) {
   }
 }
 
-SocketDescriptor TCPSocketPosix::ReleaseSocketDescriptorForTesting() {
-  SocketDescriptor socket_descriptor = socket_->ReleaseConnectedSocket();
-  socket_.reset();
-  return socket_descriptor;
-}
-
 SocketDescriptor TCPSocketPosix::SocketDescriptorForTesting() const {
   return socket_->socket_fd();
 }

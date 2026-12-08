@@ -985,7 +985,8 @@ void TCPSocketWin::Close() {
 }
 
 void TCPSocketWin::DetachFromThread() {
-  CHECK(!registered_as_io_handler_);
+  CHECK(!core_);
+  DCHECK(!accept_watcher_.IsWatching());
   DETACH_FROM_THREAD(thread_checker_);
 }
 
@@ -1006,15 +1007,6 @@ void TCPSocketWin::EndLoggingMultipleConnectAttempts(int net_error) {
   } else {
     NOTREACHED();
   }
-}
-
-SocketDescriptor TCPSocketWin::ReleaseSocketDescriptorForTesting() {
-  CHECK(!registered_as_io_handler_);
-
-  SocketDescriptor socket_descriptor = socket_;
-  socket_ = INVALID_SOCKET;
-  Close();
-  return socket_descriptor;
 }
 
 SocketDescriptor TCPSocketWin::SocketDescriptorForTesting() const {

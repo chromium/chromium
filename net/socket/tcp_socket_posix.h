@@ -156,11 +156,6 @@ class NET_EXPORT TCPSocketPosix {
 
   const NetLogWithSource& net_log() const { return net_log_; }
 
-  // Return the underlying SocketDescriptor and clean up this object, which may
-  // no longer be used. This method should be used only for testing. No read,
-  // write, or accept operations should be pending.
-  SocketDescriptor ReleaseSocketDescriptorForTesting();
-
   // Exposes the underlying socket descriptor for testing its state. Does not
   // release ownership of the descriptor.
   SocketDescriptor SocketDescriptorForTesting() const;

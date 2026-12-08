@@ -55,6 +55,9 @@
 #include "net/socket/tcp_socket_win.h"
 #else  // !BUILDFLAG(IS_WIN)
 #include <sys/socket.h>
+#include <unistd.h>
+
+#include "base/posix/eintr_wrapper.h"
 #endif  //  !BUILDFLAG(IS_WIN)
 
 using net::test::IsError;
@@ -402,34 +405,37 @@ TEST_P(TCPSocketTest, AdoptConnectedSocket) {
   ASSERT_THAT(accepting_socket->GetLocalAddress(&local_address_), IsOk());
   ASSERT_THAT(accepting_socket->Listen(kListenBacklog), IsOk());
 
-  TestCompletionCallback connect_callback;
-  // TODO(yzshen): Switch to use TCPSocket when it supports client socket
-  // operations.
-  TCPClientSocket connecting_socket(local_address_list(), nullptr, nullptr,
-                                    nullptr, NetLogSource(),
-                                    handles::kInvalidNetworkHandle);
-  int connect_result = connecting_socket.Connect(connect_callback.callback());
+  SocketDescriptor client_descriptor =
+      CreatePlatformSocket(AF_INET, SOCK_STREAM, IPPROTO_TCP);
+  ASSERT_NE(client_descriptor, kInvalidSocket);
+  SockaddrStorage storage;
+  ASSERT_TRUE(local_address_.ToSockAddr(storage.addr(), &storage.addr_len));
+#if BUILDFLAG(IS_WIN)
+  const int connect_rv =
+      ::connect(client_descriptor, storage.addr(), storage.addr_len);
+#else
+  const int connect_rv = HANDLE_EINTR(
+      ::connect(client_descriptor, storage.addr(), storage.addr_len));
+#endif
+  if (connect_rv != 0) {
+#if BUILDFLAG(IS_WIN)
+    ::closesocket(client_descriptor);
+#else
+    ::close(client_descriptor);
+#endif
+    FAIL() << "connect() failed";
+  }
 
-  TestCompletionCallback accept_callback;
-  std::unique_ptr<TCPSocket> accepted_socket;
-  IPEndPoint accepted_address;
-  int result = accepting_socket->Accept(&accepted_socket, &accepted_address,
-                                        accept_callback.callback());
-  ASSERT_THAT(accept_callback.GetResult(result), IsOk());
+  ASSERT_THAT(socket_->AdoptConnectedSocket(client_descriptor, local_address_),
+              IsOk());
 
-  SocketDescriptor accepted_descriptor =
-      accepted_socket->ReleaseSocketDescriptorForTesting();
-
-  ASSERT_THAT(
-      socket_->AdoptConnectedSocket(accepted_descriptor, accepted_address),
-      IsOk());
-
-  // socket_ should now have the local address.
+  // socket_ should now have the local and peer addresses.
   IPEndPoint adopted_address;
   ASSERT_THAT(socket_->GetLocalAddress(&adopted_address), IsOk());
   EXPECT_EQ(local_address_.address(), adopted_address.address());
-
-  EXPECT_THAT(connect_callback.GetResult(connect_result), IsOk());
+  IPEndPoint peer_address;
+  ASSERT_THAT(socket_->GetPeerAddress(&peer_address), IsOk());
+  EXPECT_EQ(local_address_, peer_address);
 }
 
 // Test Accept() for AdoptUnconnectedSocket.
