@@ -125,16 +125,35 @@ void LongPressOn(id<GREYMatcher> matcher) {
              @"Long press failed.");
 }
 
-// Shares the group at `index`.
-void ShareGroupAtIndex(unsigned int index) {
-  // Share the first group.
-  LongPressTabGroupCellAtIndex(index);
-  [ChromeEarlGrey waitForUIElementToAppearWithMatcher:ShareGroupButton()];
-  [[EarlGrey selectElementWithMatcher:ShareGroupButton()]
-      performAction:grey_tap()];
+// Opens the Share flow of the group at `index` from its context menu.
+void OpenShareFlowUsingContextMenuForGroupAtIndex(int index) {
+  // On simulator bots, the long press is sometimes recognized as a tap, which
+  // opens the tab group view instead of the context menu. Close the tab group
+  // view and retry the long press in that case.
+  constexpr int kMaxLongPressAttempts = 3;
+  for (int attempt = 0; attempt < kMaxLongPressAttempts; ++attempt) {
+    LongPressTabGroupCellAtIndex(index);
+    if ([ChromeEarlGrey testUIElementAppearanceWithMatcher:ShareGroupButton()
+                                                   timeout:base::Seconds(3)]) {
+      [ChromeEarlGrey waitForAndTapButton:ShareGroupButton()];
+      [ChromeEarlGrey
+          waitForSufficientlyVisibleElementWithMatcher:FakeShareFlowView()];
+      return;
+    }
+    if ([ChromeEarlGrey
+            testUIElementAppearanceWithMatcher:CloseTabGroupButton()]) {
+      [[EarlGrey selectElementWithMatcher:CloseTabGroupButton()]
+          performAction:grey_tap()];
+      [ChromeEarlGrey
+          waitForUIElementToDisappearWithMatcher:CloseTabGroupButton()];
+    }
+  }
+  GREYFail(@"Failed to open the context menu of the group at index %d.", index);
+}
 
-  // Verify that this opened the fake Share flow.
-  [ChromeEarlGrey waitForUIElementToAppearWithMatcher:FakeShareFlowView()];
+// Shares the group at `index`.
+void ShareGroupAtIndex(int index) {
+  OpenShareFlowUsingContextMenuForGroupAtIndex(index);
 
   // Actually share the group.
   [[EarlGrey selectElementWithMatcher:NavigationBarSaveButton()]
@@ -1585,19 +1604,13 @@ std::unique_ptr<net::test_server::HttpResponse> HandleAttackerPage(
   // Open a Share flow.
   [ChromeEarlGreyUI openTabGrid];
   CreateTabGroupAtIndex(0, kGroup1Name);
-  LongPressTabGroupCellAtIndex(0);
-  [[EarlGrey selectElementWithMatcher:ShareGroupButton()]
-      performAction:grey_tap()];
-
-  // Verify that it opened the Share flow.
-  [ChromeEarlGrey waitForUIElementToAppearWithMatcher:FakeShareFlowView()];
+  OpenShareFlowUsingContextMenuForGroupAtIndex(0);
 
   // Sign out.
   [SigninEarlGrey signOut];
 
   // Verify that it closed the Share flow.
-  [[EarlGrey selectElementWithMatcher:FakeShareFlowView()]
-      assertWithMatcher:grey_notVisible()];
+  [ChromeEarlGrey waitForUIElementToDisappearWithMatcher:FakeShareFlowView()];
 }
 
 // Checks that a Share screen is dismissed if the primary account changes in
@@ -1606,20 +1619,14 @@ std::unique_ptr<net::test_server::HttpResponse> HandleAttackerPage(
   // Open a Share flow.
   [ChromeEarlGreyUI openTabGrid];
   CreateTabGroupAtIndex(0, kGroup1Name);
-  LongPressTabGroupCellAtIndex(0);
-  [[EarlGrey selectElementWithMatcher:ShareGroupButton()]
-      performAction:grey_tap()];
-
-  // Verify that it opened the Share flow.
-  [ChromeEarlGrey waitForUIElementToAppearWithMatcher:FakeShareFlowView()];
+  OpenShareFlowUsingContextMenuForGroupAtIndex(0);
 
   // Sign in to another account.
   [SigninEarlGrey signinWithFakeIdentity:[FakeSystemIdentity fakeIdentity2]
               waitForSyncTransportActive:YES];
 
   // Verify that it closed the Share flow.
-  [[EarlGrey selectElementWithMatcher:FakeShareFlowView()]
-      assertWithMatcher:grey_notVisible()];
+  [ChromeEarlGrey waitForUIElementToDisappearWithMatcher:FakeShareFlowView()];
 }
 
 @end
