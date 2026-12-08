@@ -60,15 +60,24 @@ void FrameSinkThrottler::UpdateBeginFrameInterval() {
           ? SnapToVsync(throttle_interval_)
           : throttle_interval_;
 
-  if (IsThrottledBySimpleCadence()) {
-    // TODO(crbug.com/477624461): Re-evaluate if simple cadence should take
-    // priority over background/battery throttling to prevent video stuttering.
+  if (IsThrottledBySimpleCadence() &&
+      (!base::FeatureList::IsEnabled(
+           features::kExplicitThrottleOverridesSimpleCadence) ||
+       !ThrottleKeepsCadence(interval))) {
+    // Simple cadence wins over a throttle that would make the video stutter.
     //
-    // For now, simple cadence wins to avoid stuttering.
+    // TODO(crbug.com/477624461): Re-evaluate if background/battery throttling
+    // should win in this case too.
     interval = cadence_throttle_interval_;
   }
 
   begin_frame_interval_ = interval;
+}
+
+bool FrameSinkThrottler::ThrottleKeepsCadence(base::TimeDelta interval) const {
+  return interval > cadence_throttle_interval_ &&
+         media::VideoCadenceEstimator::HasSimpleCadence(
+             cadence_throttle_interval_, interval, kMaxTimeUntilNextGlitch);
 }
 
 base::TimeDelta FrameSinkThrottler::SnapToVsync(

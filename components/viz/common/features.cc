@@ -501,6 +501,12 @@ BASE_FEATURE(kUseSrcOverForFirstQuadInTransparentPass,
 BASE_FEATURE(kSnapThrottledBeginFrameInterval,
              base::FEATURE_ENABLED_BY_DEFAULT);
 
+// Kill switch for https://crbug.com/477624461. When enabled, an explicit
+// throttle interval overrides simple video cadence when it is longer and a
+// whole multiple of the cadence interval.
+BASE_FEATURE(kExplicitThrottleOverridesSimpleCadence,
+             base::FEATURE_ENABLED_BY_DEFAULT);
+
 #if BUILDFLAG(IS_WIN)
 // Use BufferQueue for the primary plane instead of a DXGI swap chain or DComp
 // surface.

@@ -99,8 +99,9 @@ TEST_F(FrameSinkThrottlerTest, ThrottleVsCadenceIntervalPriority) {
   throttler_.SetCadenceThrottleInterval(cadence_interval);
   throttler_.SetThrottleInterval(throttle_interval);
 
-  // Cadence throttle takes priority over explicit throttling
-  // because it is an even divisor of the vsync interval.
+  // Cadence throttle takes priority over explicit throttling because it is an
+  // even divisor of the vsync interval, and 20Hz would show 30Hz content
+  // unevenly.
   EXPECT_TRUE(IsThrottledBySimpleCadence());
   EXPECT_EQ(throttler_.begin_frame_interval(), cadence_interval);
 
@@ -110,6 +111,44 @@ TEST_F(FrameSinkThrottlerTest, ThrottleVsCadenceIntervalPriority) {
   throttler_.SetLastKnownVsync(base::Hertz(144));
   EXPECT_FALSE(IsThrottledBySimpleCadence());
   EXPECT_EQ(throttler_.begin_frame_interval(), base::Hertz(144) * 7);
+}
+
+TEST_F(FrameSinkThrottlerTest, ThrottleWinsWhenItKeepsCadence) {
+  // 60Hz content on a 60Hz display.
+  throttler_.SetLastKnownVsync(base::Hertz(60));
+  throttler_.SetCadenceThrottleInterval(base::Hertz(60));
+  EXPECT_EQ(throttler_.begin_frame_interval(), base::Hertz(60));
+
+  // Throttling to 30Hz shows every other frame, which is still even.
+  throttler_.SetThrottleInterval(base::Hertz(30));
+  EXPECT_EQ(throttler_.begin_frame_interval(), base::Hertz(30));
+
+  // 30Hz content can also be shown evenly at 30Hz or 15Hz, but not at 20Hz.
+  throttler_.SetCadenceThrottleInterval(base::Hertz(30));
+  EXPECT_EQ(throttler_.begin_frame_interval(), base::Hertz(30));
+  throttler_.SetThrottleInterval(base::Hertz(15));
+  EXPECT_EQ(throttler_.begin_frame_interval(), base::Hertz(15));
+  throttler_.SetThrottleInterval(base::Hertz(20));
+  EXPECT_EQ(throttler_.begin_frame_interval(), base::Hertz(30));
+
+  // A throttle that is shorter than the cadence never wins.
+  throttler_.SetThrottleInterval(base::Hertz(60));
+  EXPECT_EQ(throttler_.begin_frame_interval(), base::Hertz(30));
+
+  // When the cadence goes away the throttle applies.
+  throttler_.SetCadenceThrottleInterval(base::TimeDelta());
+  EXPECT_EQ(throttler_.begin_frame_interval(), base::Hertz(60));
+}
+
+TEST_F(FrameSinkThrottlerTest, CadenceWinsWhenOverrideDisabled) {
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitAndDisableFeature(
+      features::kExplicitThrottleOverridesSimpleCadence);
+
+  throttler_.SetLastKnownVsync(base::Hertz(60));
+  throttler_.SetCadenceThrottleInterval(base::Hertz(60));
+  throttler_.SetThrottleInterval(base::Hertz(30));
+  EXPECT_EQ(throttler_.begin_frame_interval(), base::Hertz(60));
 }
 
 TEST_F(FrameSinkThrottlerTest, ExplicitIntervalSnapsToVsync) {
