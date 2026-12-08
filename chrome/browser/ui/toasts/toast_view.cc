@@ -269,7 +269,6 @@ void ToastView::Init() {
         views::kMarginsKey,
         GetLeftMargin(lp->GetDistanceMetric(
             DISTANCE_TOAST_BUBBLE_BETWEEN_LABEL_ACTION_BUTTON_SPACING)));
-    SetInitiallyFocusedView(action_button_);
     max_child_height = std::max(
         max_child_height,
         lp->GetDistanceMetric(DISTANCE_TOAST_BUBBLE_HEIGHT_ACTION_BUTTON));
@@ -298,9 +297,6 @@ void ToastView::Init() {
                                 DISTANCE_TOAST_BUBBLE_BETWEEN_CHILD_SPACING)));
     close_button_->SetTooltipText(
         l10n_util::GetStringUTF16(IDS_TOAST_CLOSE_TOOLTIP));
-    if (!HasConfiguredInitiallyFocusedView()) {
-      SetInitiallyFocusedView(close_button_);
-    }
     max_child_height =
         std::max(max_child_height,
                  lp->GetDistanceMetric(DISTANCE_TOAST_BUBBLE_ICON_SIZE) +
@@ -333,9 +329,6 @@ void ToastView::Init() {
             DISTANCE_TOAST_BUBBLE_BETWEEN_LABEL_MENU_BUTTON_SPACING) -
         insets.left();
     menu_button_->SetProperty(views::kMarginsKey, GetLeftMargin(left_margin));
-    if (!HasConfiguredInitiallyFocusedView()) {
-      SetInitiallyFocusedView(menu_button_);
-    }
     max_child_height =
         std::max(max_child_height,
                  lp->GetDistanceMetric(DISTANCE_TOAST_BUBBLE_MENU_ICON_SIZE) +
@@ -367,6 +360,9 @@ void ToastView::Init() {
       total_vertical_margins - top_margin, right_margin));
 
   if (has_action_button_ || has_close_button_ || menu_model_) {
+    // Avoid setting an initial focus target so activating the toast with the
+    // mouse does not paint a focus ring; keyboard shortcuts still focus the
+    // first focusable control.
     SetFocusTraversesOut(true);
   } else {
     set_focus_traversable_from_anchor_view(false);
