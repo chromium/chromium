@@ -27,9 +27,9 @@ TOKENS = [
         '.then(() => {',
     ],
     # Request Device Tokens
-    ['  requestDeviceWithKeyDown(TRANSFORM_REQUEST_DEVICE_OPTIONS);'],
+    ['  requestDeviceWithTrustedClick(TRANSFORM_REQUEST_DEVICE_OPTIONS);'],
     [
-        '  return requestDeviceWithKeyDown(TRANSFORM_REQUEST_DEVICE_OPTIONS);',
+        '  return requestDeviceWithTrustedClick(TRANSFORM_REQUEST_DEVICE_OPTIONS);',
         '})',
         '.then(device => {',
     ],
@@ -155,11 +155,11 @@ TOKENS = [
     ],
     # Garbage Collection
     [
-        '  runGarbageCollection();',
+        '  garbageCollect();',
     ],
     [
         '})',
-        '.then(runGarbageCollection)',
+        '.then(garbageCollect)',
         '.then(() => {',
     ],
     # Reload Tokens

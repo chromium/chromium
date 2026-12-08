@@ -30,7 +30,7 @@ BASIC_BASE = (
 )
 
 DEVICE_DISCOVERY_BASE = (
-    BASIC_BASE + '      return requestDeviceWithKeyDown({{\n'
+    BASIC_BASE + '      return requestDeviceWithTrustedClick({{\n'
     '        filters: [{{services: [{service_uuid}]}}]}});\n'
     '    }})\n'
     '    .then(device => {{\n'

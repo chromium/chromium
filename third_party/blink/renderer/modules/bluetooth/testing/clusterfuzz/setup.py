@@ -34,15 +34,33 @@ WEB_PLATFORM_TESTS_RESOURCES_PATH = os.path.join(
     'bluetooth',
     'resources',
 )
+WPT_COMMON_RESOURCES_PATH = os.path.join(
+    SRC_PATH, 'third_party', 'blink', 'web_tests', 'external', 'wpt', 'common'
+)
+WPT_INTERNAL_BLUETOOTH_RESOURCES_PATH = os.path.join(
+    SRC_PATH,
+    'third_party',
+    'blink',
+    'web_tests',
+    'wpt_internal',
+    'bluetooth',
+    'resources',
+)
 COMMON_FUZZER_RESOURCES_PATH = os.path.join(
     SRC_PATH, 'testing', 'clusterfuzz', 'common'
 )
 RESOURCES = [
     os.path.join(WEB_TESTS_RESOURCES_PATH, 'testharness.js'),
     os.path.join(WEB_TESTS_RESOURCES_PATH, 'testharnessreport.js'),
+    os.path.join(WEB_TESTS_RESOURCES_PATH, 'testdriver.js'),
+    os.path.join(WEB_TESTS_RESOURCES_PATH, 'testdriver-vendor.js'),
+    os.path.join(WPT_COMMON_RESOURCES_PATH, 'gc.js'),
     os.path.join(WEB_PLATFORM_TESTS_RESOURCES_PATH, 'bluetooth-test.js'),
     os.path.join(
         WEB_PLATFORM_TESTS_RESOURCES_PATH, 'bluetooth-fake-devices.js'
+    ),
+    os.path.join(
+        WPT_INTERNAL_BLUETOOTH_RESOURCES_PATH, 'bluetooth-fake-adapter.js'
     ),
     os.path.join(COMMON_FUZZER_RESOURCES_PATH, 'fuzzy_types.py'),
     os.path.join(COMMON_FUZZER_RESOURCES_PATH, 'utils.py'),

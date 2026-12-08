@@ -23,8 +23,12 @@ import test_case_fuzzer
 JS_FILES_AND_PARAMETERS = (
     ('testharness.js', 'INCLUDE_TESTHARNESS'),
     ('testharnessreport.js', 'INCLUDE_REPORT'),
+    ('testdriver.js', 'INCLUDE_TESTDRIVER_JS'),
+    ('testdriver-vendor.js', 'INCLUDE_TESTDRIVER_VENDOR_JS'),
+    ('gc.js', 'INCLUDE_GC'),
     ('bluetooth-test.js', 'INCLUDE_BLUETOOTH_TEST'),
     ('bluetooth-fake-devices.js', 'INCLUDE_BLUETOOTH_FAKE_DEVICES'),
+    ('bluetooth-fake-adapter.js', 'INCLUDE_BLUETOOTH_FAKE_ADAPTER'),
 )
 
 SCRIPT_PREFIX = '<script type="text/javascript">\n'
