@@ -90,14 +90,14 @@ constexpr AlgorithmPreference kPreferredAlgorithms[] = {
     {"EdDSA", [] { return crypto::keypair::PrivateKey::GenerateEd25519(); }},
 };
 
-std::unique_ptr<crypto::keypair::PrivateKey> SelectSigningKey(
+std::optional<crypto::keypair::PrivateKey> SelectSigningKey(
     const std::vector<std::string>& signing_alg_values_supported) {
   for (const auto& pref : kPreferredAlgorithms) {
     if (std::ranges::contains(signing_alg_values_supported, pref.alg)) {
-      return std::make_unique<crypto::keypair::PrivateKey>(pref.generate());
+      return pref.generate();
     }
   }
-  return nullptr;
+  return std::nullopt;
 }
 
 std::string CreateContentDigestHeader(const std::string& post_data) {
@@ -668,7 +668,7 @@ void EmailVerificationRequest::Verify(
   }
   // Both conditions are met! Proceed to generate keypair and send request.
 
-  std::unique_ptr<crypto::keypair::PrivateKey> private_key =
+  std::optional<crypto::keypair::PrivateKey> private_key =
       SelectSigningKey(result.signing_alg_values_supported);
 
   if (!private_key) {
@@ -696,7 +696,7 @@ void EmailVerificationRequest::Verify(
       2, base::BindOnce(&EmailVerificationRequest::OnTokenAndKeysFetchComplete,
                         weak_ptr_factory_.GetWeakPtr(), token, jwks,
                         url::Origin::Create(result.issuance_endpoint), nonce,
-                        std::move(private_key), result.email,
+                        std::move(*private_key), result.email,
                         std::move(callback)));
 
   // Step 3.5: finally, the browser sends a POST request to the
@@ -740,7 +740,7 @@ void EmailVerificationRequest::OnTokenAndKeysFetchComplete(
     scoped_refptr<JwksResultOrError> jwks,
     const url::Origin& issuer,
     const std::string& nonce,
-    std::unique_ptr<crypto::keypair::PrivateKey> private_key,
+    crypto::keypair::PrivateKey private_key,
     const std::string& email,
     EmailVerifier::OnEmailVerifiedCallback callback) {
   if (!render_frame_host_) {
@@ -796,7 +796,7 @@ void EmailVerificationRequest::OnTokenAndKeysFetchComplete(
   sd_jwt_kb.sd_jwt = *sd_jwt;
 
   std::optional<sdjwt::Jwk> holder_pub_key =
-      sdjwt::ExportPublicKey(*private_key);
+      sdjwt::ExportPublicKey(private_key);
   CHECK(holder_pub_key);
 
   sdjwt::Header header;
@@ -820,7 +820,7 @@ void EmailVerificationRequest::OnTokenAndKeysFetchComplete(
   kb_jwt.header = *header.ToJson();
   kb_jwt.payload = *payload.ToJson();
 
-  auto signer = sdjwt::CreateJwtSigner(*private_key);
+  auto signer = sdjwt::CreateJwtSigner(std::move(private_key));
 
   if (!kb_jwt.Sign(std::move(signer))) {
     CompleteVerifyRequest(

@@ -129,7 +129,7 @@ class CONTENT_EXPORT EmailVerificationRequest {
       scoped_refptr<JwksResultOrError> jwks,
       const url::Origin& issuer,
       const std::string& nonce,
-      std::unique_ptr<crypto::keypair::PrivateKey> private_key,
+      crypto::keypair::PrivateKey private_key,
       const std::string& email,
       EmailVerifier::OnEmailVerifiedCallback callback);
 
