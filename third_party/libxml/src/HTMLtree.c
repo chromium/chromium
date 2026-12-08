@@ -841,7 +841,6 @@ htmlNodeDumpInternal(xmlOutputBuffer *buf, xmlNode *cur,
     xmlNodePtr root, parent, metaHead = NULL;
     xmlAttrPtr attr;
     const htmlElemDesc * info;
-    int isRaw = 0;
 
     xmlInitParser();
 
@@ -993,9 +992,6 @@ htmlNodeDumpInternal(xmlOutputBuffer *buf, xmlNode *cur,
                         xmlOutputBufferWrite(buf, 1, "\n");
                 }
 
-                if ((info != NULL) && (info->dataMode >= DATA_RAWTEXT))
-                    isRaw = 1;
-
                 parent = cur;
                 cur = cur->children;
                 continue;
@@ -1021,11 +1017,25 @@ htmlNodeDumpInternal(xmlOutputBuffer *buf, xmlNode *cur,
         case HTML_TEXT_NODE:
             if (cur->content == NULL)
                 break;
-            if ((cur->name == (const xmlChar *)xmlStringTextNoenc) ||
-                (isRaw)) {
+            if (cur->name == (const xmlChar *)xmlStringTextNoenc) {
                 xmlOutputBufferWriteString(buf, (const char *)cur->content);
             } else {
-                xmlSerializeText(buf, cur->content, SIZE_MAX, XML_ESCAPE_HTML);
+                int isRaw = 0;
+
+                if ((parent != NULL) &&
+                    (parent->type == XML_ELEMENT_NODE) &&
+                    (parent->ns == NULL)) {
+                    info = htmlTagLookup(parent->name);
+                    if ((info != NULL) && (info->dataMode >= DATA_RAWTEXT))
+                        isRaw = 1;
+                }
+
+                if (isRaw) {
+                    xmlOutputBufferWriteString(buf, (const char *)cur->content);
+                } else {
+                    xmlSerializeText(buf, cur->content, SIZE_MAX,
+                                     XML_ESCAPE_HTML);
+                }
             }
             break;
 
@@ -1073,8 +1083,6 @@ htmlNodeDumpInternal(xmlOutputBuffer *buf, xmlNode *cur,
                 cur = cur->next;
                 break;
             }
-
-            isRaw = 0;
 
             cur = parent;
             /* cur->parent was validated when descending. */

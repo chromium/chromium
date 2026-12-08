@@ -15,6 +15,7 @@
 #include <libxslt/xsltInternals.h>
 #include <libxslt/xsltutils.h>
 
+#include <cstring>
 #include <fstream>
 #include <iterator>
 #include <string>
@@ -416,6 +417,27 @@ std::string BuildCoalescingStylesheet(const std::string& literal_text,
          "</xsl:stylesheet>";
 }
 
+std::string SerializeAsHTML(const char* xml) {
+  xmlDocPtr doc = xmlReadMemory(xml, static_cast<int>(std::strlen(xml)),
+                                "test.xml", nullptr, 0);
+  EXPECT_NE(doc, nullptr);
+  if (!doc) {
+    return {};
+  }
+  xmlBufferPtr xml_buf = xmlBufferCreate();
+  EXPECT_NE(xml_buf, nullptr);
+  xmlOutputBufferPtr out_buf = xmlOutputBufferCreateBuffer(xml_buf, nullptr);
+  EXPECT_NE(out_buf, nullptr);
+  htmlDocContentDumpFormatOutput(out_buf, doc, nullptr, 0);
+  xmlOutputBufferFlush(out_buf);
+  std::string result(reinterpret_cast<const char*>(xmlBufferContent(xml_buf)),
+                     xmlBufferLength(xml_buf));
+  xmlOutputBufferClose(out_buf);
+  xmlBufferFree(xml_buf);
+  xmlFreeDoc(doc);
+  return result;
+}
+
 }  // namespace
 
 TEST(XMLDocumentParserTest, XsltTextCoalescingAllocationFailure) {
@@ -771,6 +793,41 @@ TEST(XMLDocumentParserTest, HtmlSerializeUriEscapesAngleBrackets) {
                               "title=\"&lt;!--&lt;/noscript&gt;--&gt;\">x</a>"),
             "<a href=\"&lt;!--&lt;/noscript&gt;--&gt;\" "
             "title=\"&lt;!--&lt;/noscript&gt;--&gt;\">x</a>\n");
+}
+
+// crbug.com/578678780
+TEST(XMLDocumentParserTest,
+     HtmlSerializerEscapesTextUnderNonRawChildOfRawTextElement) {
+  // Text under a non-raw child (<p>) of a raw-text element (<iframe>) must be
+  // escaped, rather than inheriting raw-text mode from the ancestor.
+  EXPECT_EQ(
+      SerializeAsHTML(
+          "<iframe><p>&lt;/iframe&gt;&lt;script&gt;alert(1)&lt;/script&gt;"
+          "</p></iframe>"),
+      "<iframe><p>&lt;/iframe&gt;&lt;script&gt;alert(1)&lt;/script&gt;"
+      "</p></iframe>\n");
+
+  // Direct text child of a raw-text element remains unescaped.
+  EXPECT_EQ(SerializeAsHTML("<iframe>&lt;raw&gt;</iframe>"),
+            "<iframe><raw></iframe>\n");
+
+  // Text under a non-raw child is escaped, while sibling text directly under
+  // the raw-text element after the child remains unescaped.
+  EXPECT_EQ(SerializeAsHTML(
+                "<iframe><p>&lt;escaped&gt;</p>&lt;raw-after&gt;</iframe>"),
+            "<iframe><p>&lt;escaped&gt;</p><raw-after></iframe>\n");
+
+  // Deeply nested non-raw children under a raw-text element are escaped.
+  EXPECT_EQ(SerializeAsHTML(
+                "<noframes><div><p>&lt;/noframes&gt;&lt;img/&gt;</p></div>"
+                "</noframes>"),
+            "<noframes><div><p>&lt;/noframes&gt;&lt;img/&gt;</p></div>"
+            "</noframes>\n");
+
+  // Namespaced elements are not HTML raw-text elements, so text is escaped.
+  EXPECT_EQ(SerializeAsHTML(
+                "<ns:iframe xmlns:ns=\"urn:test\">&lt;escaped&gt;</ns:iframe>"),
+            "<ns:iframe xmlns:ns=\"urn:test\">&lt;escaped&gt;</ns:iframe>\n");
 }
 
 }  // namespace blink

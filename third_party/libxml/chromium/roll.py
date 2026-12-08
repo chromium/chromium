@@ -78,6 +78,7 @@ PATCHES = [
     'parser-check-eof-trailing-whitespace.patch',
     'check-xmlGrowCapacity-result.patch',
     'escape-angle-brackets-in-html-uri.patch',
+    'html-serializer-rawtext-parent.patch',
 ]
 
 

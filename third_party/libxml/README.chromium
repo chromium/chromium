@@ -25,11 +25,15 @@ Modifications:
   heap-buffer-overflow.
 - parser-check-eof-trailing-whitespace.patch: Allow trailing whitespace in
   xmlParserCheckEOF and use the caller's error code for other trailing content.
-- parser-grow-capacity-check.patch: Fixes a heap-buffer-overflow in case the new
-  buffer length gets clamped to the maximum value without leaving enough
-  headroom.
+- check-xmlGrowCapacity-result.patch: Checks xmlGrowCapacity() results for
+  sufficient headroom in xmlParseCommentComplex and xmlURIEscapeStr, fixing
+  heap-buffer-overflows when the new buffer length gets clamped to the maximum
+  value without leaving enough headroom.
 - escape-angle-brackets-in-html-uri.patch: Escapes '<' and '>' as '&lt;' and
   '&gt;' in htmlSerializeUri to match non-URI HTML attribute escaping.
+- html-serializer-rawtext-parent.patch: Fixes htmlNodeDumpInternal to determine
+  raw-text escaping from each text node's immediate parent element instead of a
+  sticky isRaw flag that leaks into non-raw descendants.
 - Add helper classes in the chromium/ subdirectory.
 - Delete various unused files, see chromium/roll.py
 - Disable various unused libxml features:

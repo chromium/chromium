@@ -734,6 +734,57 @@ TEST_F(XMLDocumentParserSimTest,
             "javascript:void(1<2&&3>2)");
 }
 
+// crbug.com/578678780
+TEST_F(XMLDocumentParserSimTest,
+       XsltHtmlOutputEscapesTextUnderNonRawChildOfIframe) {
+  ScopedXSLTForTest disable_xslt(false);
+  ScopedEnableXSLTForCAPAlertsForTest enable_cap(true);
+
+  SimRequest main_resource("https://example.com/cap_alert.xml",
+                           "application/xml");
+  SimSubresourceRequest sheet_resource("https://example.com/style.xsl",
+                                       "text/xsl");
+  LoadURL("https://example.com/cap_alert.xml");
+  main_resource.Write(
+      "<?xml version=\"1.0\"?>\n"
+      "<?xml-stylesheet type=\"text/xsl\" href=\"style.xsl\"?>\n"
+      "<alert xmlns=\"urn:oasis:names:tc:emergency:cap:1.2\">\n"
+      "  <description>&lt;/iframe&gt;&lt;script id=\"injected\"&gt;"
+      "&lt;/script&gt;</description>\n"
+      "</alert>");
+  main_resource.Finish();
+
+  sheet_resource.Complete(
+      "<xsl:stylesheet version=\"1.0\" "
+      "xmlns:xsl=\"http://www.w3.org/1999/XSL/Transform\" "
+      "xmlns:cap=\"urn:oasis:names:tc:emergency:cap:1.2\" "
+      "exclude-result-prefixes=\"cap\">"
+      "<xsl:output method=\"html\"/>"
+      "<xsl:template match=\"/\">"
+      "<html><body>"
+      "<iframe><p><xsl:value-of select=\"//cap:description\"/></p></iframe>"
+      "</body></html>"
+      "</xsl:template>"
+      "</xsl:stylesheet>");
+  test::RunPendingTasks();
+
+  Document* transformed_doc = MainFrame().GetFrame()->GetDocument();
+  ASSERT_TRUE(transformed_doc);
+  ASSERT_TRUE(transformed_doc->documentElement());
+  EXPECT_EQ(transformed_doc->documentElement()->tagName(), "HTML");
+
+  // Escaped text under <p> inside <iframe> must not break out of <iframe> and
+  // create a <script> element.
+  EXPECT_EQ(transformed_doc->getElementById(AtomicString("injected")), nullptr);
+  EXPECT_EQ(transformed_doc->QuerySelector(AtomicString("script")), nullptr);
+
+  Element* iframe = transformed_doc->QuerySelector(AtomicString("iframe"));
+  ASSERT_TRUE(iframe);
+  EXPECT_EQ(iframe->textContent(),
+            "<p>&lt;/iframe&gt;&lt;script id=\"injected\"&gt;"
+            "&lt;/script&gt;</p>");
+}
+
 }  // namespace
 
 }  // namespace blink
