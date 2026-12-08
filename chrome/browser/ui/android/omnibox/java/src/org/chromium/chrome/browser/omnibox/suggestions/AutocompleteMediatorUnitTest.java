@@ -546,6 +546,20 @@ public class AutocompleteMediatorUnitTest {
                 .build();
     }
 
+    /** Clicks a match for http://example.com/ of the given type, after the user typed userText. */
+    private OmniboxLoadUrlParams clickHttpMatchAfterTyping(
+            String userText, @OmniboxSuggestionType int type) {
+        var session = createEmptySession();
+        session.getAutocompleteInput().setUserText(userText);
+        mMediator.beginInput(session);
+        var url = new GURL("http://example.com/");
+        var match = new AutocompleteMatchBuilder(type).setUrl(url).build();
+
+        mMediator.onSuggestionClicked(match, /* matchIndex= */ 0, url, /* modifiers= */ 0);
+        verify(mAutocompleteDelegate).loadUrl(mOmniboxLoadUrlParamsCaptor.capture());
+        return mOmniboxLoadUrlParamsCaptor.getValue();
+    }
+
     @Test
     public void beginEndInput_propagatesSessionStateToProcessors() {
         // beginInput must notify processors that the session is active so per-session
@@ -1747,6 +1761,81 @@ public class AutocompleteMediatorUnitTest {
         mMediator.onSuggestionClicked(match, 0, url, /* modifiers= */ 0);
         verify(mAutocompleteDelegate).loadUrl(mOmniboxLoadUrlParamsCaptor.capture());
         assertTrue(mOmniboxLoadUrlParamsCaptor.getValue().isRecentlyClosedTab);
+    }
+
+    @Test
+    public void onSuggestionClicked_typedHttpUrl_setsUrlTypedWithHttpScheme() {
+        assertTrue(
+                clickHttpMatchAfterTyping(
+                                "HTTP://example.com", OmniboxSuggestionType.URL_WHAT_YOU_TYPED)
+                        .urlTypedWithHttpScheme);
+    }
+
+    @Test
+    public void onSuggestionClicked_typedSchemelessUrl_doesNotSetUrlTypedWithHttpScheme() {
+        // "example.com" also gives an http:// URL_WHAT_YOU_TYPED match. HTTPS-Upgrades must still
+        // apply to it, so the URL scheme alone must not set the bit.
+        assertFalse(
+                clickHttpMatchAfterTyping("example.com", OmniboxSuggestionType.URL_WHAT_YOU_TYPED)
+                        .urlTypedWithHttpScheme);
+    }
+
+    @Test
+    public void onSuggestionClicked_historyUrl_doesNotSetUrlTypedWithHttpScheme() {
+        assertFalse(
+                clickHttpMatchAfterTyping("http://example.com", OmniboxSuggestionType.HISTORY_URL)
+                        .urlTypedWithHttpScheme);
+    }
+
+    @Test
+    public void loadPastedText_httpUrl_setsUrlTypedWithHttpScheme() {
+        // The pasted text is not in the AutocompleteInput, so it must be checked directly.
+        mMediator.beginInput(createEmptySession());
+        var match =
+                new AutocompleteMatchBuilder(OmniboxSuggestionType.URL_WHAT_YOU_TYPED)
+                        .setUrl(new GURL("http://example.com/"))
+                        .build();
+        doReturn(match).when(mAutocompleteController).classify(any());
+
+        mMediator.loadPastedText(
+                "http://example.com", TEST_EVENT_TIME, NavigationTarget.CURRENT_TAB);
+
+        verify(mAutocompleteDelegate).loadUrl(mOmniboxLoadUrlParamsCaptor.capture());
+        assertTrue(mOmniboxLoadUrlParamsCaptor.getValue().urlTypedWithHttpScheme);
+    }
+
+    @Test
+    public void loadTypedOmniboxText_httpUrl_setsUrlTypedWithHttpScheme() {
+        // On Enter, the URL bar text is checked. The AutocompleteInput text may lag behind it.
+        mMediator.beginInput(createEmptySession());
+        when(mTextStateProvider.getTextWithAutocomplete()).thenReturn("http://example.com");
+        var match =
+                new AutocompleteMatchBuilder(OmniboxSuggestionType.URL_WHAT_YOU_TYPED)
+                        .setUrl(new GURL("http://example.com/"))
+                        .build();
+        doReturn(match).when(mAutocompleteController).classify(any());
+
+        mMediator.loadTypedOmniboxText(TEST_EVENT_TIME, NavigationTarget.CURRENT_TAB);
+
+        verify(mAutocompleteDelegate).loadUrl(mOmniboxLoadUrlParamsCaptor.capture());
+        assertTrue(mOmniboxLoadUrlParamsCaptor.getValue().urlTypedWithHttpScheme);
+    }
+
+    @Test
+    public void onSuggestionClicked_typedHttpTextWithHttpsUrl_doesNotSetUrlTypedWithHttpScheme() {
+        var session = createEmptySession();
+        session.getAutocompleteInput().setUserText("http://example.com");
+        mMediator.beginInput(session);
+        var url = new GURL("https://example.com/");
+        var match =
+                new AutocompleteMatchBuilder(OmniboxSuggestionType.URL_WHAT_YOU_TYPED)
+                        .setUrl(url)
+                        .build();
+
+        mMediator.onSuggestionClicked(match, /* matchIndex= */ 0, url, /* modifiers= */ 0);
+
+        verify(mAutocompleteDelegate).loadUrl(mOmniboxLoadUrlParamsCaptor.capture());
+        assertFalse(mOmniboxLoadUrlParamsCaptor.getValue().urlTypedWithHttpScheme);
     }
 
     @Test

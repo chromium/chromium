@@ -24,6 +24,7 @@ public class OmniboxLoadUrlParams {
     public final Map<String, String> extraHeaders;
     public final @Nullable AutocompleteLoadCallback callback;
     public final boolean isRecentlyClosedTab;
+    public final boolean urlTypedWithHttpScheme;
 
     private OmniboxLoadUrlParams(
             String url,
@@ -35,7 +36,8 @@ public class OmniboxLoadUrlParams {
             byte @Nullable [] postData,
             Map<String, String> extraHeaders,
             @Nullable AutocompleteLoadCallback callback,
-            boolean isRecentlyClosedTab) {
+            boolean isRecentlyClosedTab,
+            boolean urlTypedWithHttpScheme) {
         this.url = url;
         this.transitionType = transitionType;
         this.inputStartTimestamp = inputStartTimestamp;
@@ -46,6 +48,7 @@ public class OmniboxLoadUrlParams {
         this.extraHeaders = extraHeaders;
         this.callback = callback;
         this.isRecentlyClosedTab = isRecentlyClosedTab;
+        this.urlTypedWithHttpScheme = urlTypedWithHttpScheme;
     }
 
     /** The builder class for {@link OmniboxLoadUrlParams}. */
@@ -60,6 +63,7 @@ public class OmniboxLoadUrlParams {
         public Map<String, String> extraHeaders = Map.of();
         public @Nullable AutocompleteLoadCallback callback;
         public boolean isRecentlyClosedTab;
+        public boolean urlTypedWithHttpScheme;
 
         /**
          * @param url the URL will be loaded.
@@ -158,6 +162,15 @@ public class OmniboxLoadUrlParams {
             return this;
         }
 
+        /**
+         * Set whether the user explicitly typed the URL with an {@code http://} scheme, opting out
+         * of HTTPS upgrades in non-strict modes.
+         */
+        public Builder setUrlTypedWithHttpScheme(boolean urlTypedWithHttpScheme) {
+            this.urlTypedWithHttpScheme = urlTypedWithHttpScheme;
+            return this;
+        }
+
         /** Builds the OmniboxLoadUrlParams. */
         public OmniboxLoadUrlParams build() {
             return new OmniboxLoadUrlParams(
@@ -170,7 +183,8 @@ public class OmniboxLoadUrlParams {
                     postData,
                     extraHeaders,
                     callback,
-                    isRecentlyClosedTab);
+                    isRecentlyClosedTab,
+                    urlTypedWithHttpScheme);
         }
     }
 }
