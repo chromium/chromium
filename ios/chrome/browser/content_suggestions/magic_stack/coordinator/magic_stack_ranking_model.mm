@@ -21,6 +21,7 @@
 #import "base/metrics/histogram_functions.h"
 #import "base/metrics/histogram_macros.h"
 #import "base/notreached.h"
+#import "base/time/time.h"
 #import "base/values.h"
 #import "components/bookmarks/browser/bookmark_model.h"
 #import "components/bookmarks/browser/bookmark_node.h"
@@ -100,6 +101,7 @@
 #import "ios/chrome/browser/content_suggestions/tips/ui/tips_module_config.h"
 #import "ios/chrome/browser/default_browser/model/utils.h"
 #import "ios/chrome/browser/home_customization/model/home_background_customization_service.h"
+#import "ios/chrome/browser/intelligence/features/features.h"
 #import "ios/chrome/browser/lens/ui_bundled/lens_availability.h"
 #import "ios/chrome/browser/lens/ui_bundled/lens_entrypoint.h"
 #import "ios/chrome/browser/level_up/model/level_up_service.h"
@@ -677,6 +679,8 @@ MagicStackCardIntent CardIntentForModuleType(
       segmentation_platform::features::kMagicStackNTPCustomizationTipIos);
   bool tipsNotificationTipEnabled = base::FeatureList::IsEnabled(
       segmentation_platform::features::kMagicStackTipsNotificationTipIos);
+  bool geminiTipEnabled = base::FeatureList::IsEnabled(
+      segmentation_platform::features::kMagicStackGeminiTipIos);
 
   if (_tipsManager) {
     // Profile signals
@@ -818,6 +822,43 @@ MagicStackCardIntent CardIntentForModuleType(
         segmentation_platform::kLacksNTPBackground,
         segmentation_platform::processing::ProcessedValue::FromFloat(
             hasNoNTPBackground));
+  }
+
+  if (geminiTipEnabled) {
+    static constexpr base::TimeDelta kGeminiTipRecencyWindow = base::Days(30);
+
+    inputContext->metadata_args.emplace(
+        segmentation_platform::kGeminiLocationEligible,
+        segmentation_platform::processing::ProcessedValue::FromFloat(
+            IsPageActionMenuEnabled()));
+
+    // Check both the persisted interaction timestamp (to bootstrap returning
+    // Gemini users who interacted before TipsManager tracking) and
+    // `TipsManager`'s signal history.
+    const base::Time lastGeminiInteraction =
+        _prefService->GetTime(prefs::kLastGeminiInteractionTimestamp);
+    const bool usedGeminiViaPref =
+        !lastGeminiInteraction.is_null() &&
+        (base::Time::Now() - lastGeminiInteraction) < kGeminiTipRecencyWindow;
+    const bool usedGeminiViaTipsManager =
+        _tipsManager &&
+        _tipsManager->WasSignalFiredWithin(
+            segmentation_platform::tips_manager::signals::kGeminiUsed,
+            kGeminiTipRecencyWindow);
+    inputContext->metadata_args.emplace(
+        segmentation_platform::kGeminiNotUsedRecently,
+        segmentation_platform::processing::ProcessedValue::FromFloat(
+            !usedGeminiViaPref && !usedGeminiViaTipsManager));
+
+    const bool aiModeNotUsedRecently =
+        !_tipsManager ||
+        !_tipsManager->WasSignalFiredWithin(
+            segmentation_platform::tips_manager::signals::kAIModeUsed,
+            kGeminiTipRecencyWindow);
+    inputContext->metadata_args.emplace(
+        segmentation_platform::kAIModeNotUsedRecently,
+        segmentation_platform::processing::ProcessedValue::FromFloat(
+            aiModeNotUsedRecently));
   }
 
   __weak MagicStackRankingModel* weakSelf = self;

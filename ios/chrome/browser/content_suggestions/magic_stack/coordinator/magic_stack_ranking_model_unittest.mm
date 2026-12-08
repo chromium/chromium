@@ -6,12 +6,15 @@
 
 #import <cstdint>
 #import <memory>
+#import <optional>
 #import <string>
+#import <string_view>
 #import <utility>
 #import <vector>
 
 #import "base/functional/callback.h"
 #import "base/ios/block_types.h"
+#import "base/json/values_util.h"
 #import "base/memory/raw_ptr.h"
 #import "base/memory/scoped_refptr.h"
 #import "base/run_loop.h"
@@ -22,6 +25,7 @@
 #import "base/test/test_future.h"
 #import "base/test/test_timeouts.h"
 #import "base/threading/thread_restrictions.h"
+#import "base/time/time.h"
 #import "base/values.h"
 #import "components/bookmarks/browser/bookmark_model.h"
 #import "components/bookmarks/test/test_bookmark_client.h"
@@ -34,9 +38,12 @@
 #import "components/ntp_tiles/icon_cacher.h"
 #import "components/ntp_tiles/most_visited_sites.h"
 #import "components/ntp_tiles/pref_names.h"
+#import "components/prefs/pref_service.h"
+#import "components/prefs/scoped_user_pref_update.h"
 #import "components/safe_browsing/core/common/safe_browsing_prefs.h"
 #import "components/segmentation_platform/embedder/home_modules/constants.h"
 #import "components/segmentation_platform/embedder/home_modules/tips_manager/constants.h"
+#import "components/segmentation_platform/embedder/home_modules/tips_manager/signal_constants.h"
 #import "components/segmentation_platform/public/constants.h"
 #import "components/segmentation_platform/public/features.h"
 #import "components/segmentation_platform/public/input_context.h"
@@ -83,6 +90,7 @@
 #import "ios/chrome/browser/feature_engagement/model/tracker_factory.h"
 #import "ios/chrome/browser/first_run/model/first_run.h"
 #import "ios/chrome/browser/history/model/history_service_factory.h"
+#import "ios/chrome/browser/intelligence/features/features.h"
 #import "ios/chrome/browser/level_up/model/level_up_service.h"
 #import "ios/chrome/browser/level_up/model/level_up_service_factory.h"
 #import "ios/chrome/browser/ntp/model/set_up_list_prefs.h"
@@ -210,6 +218,19 @@ std::vector<ContentSuggestionsModuleType> ModuleTypesFromRank(
     types.push_back(config.type);
   }
   return types;
+}
+
+// Updates the stored `kLastObservedTime` for `signal` in `pref_service` so
+// recency-window expiration can be verified deterministically.
+void SetTipsManagerSignalTimestamp(PrefService* pref_service,
+                                   std::string_view signal,
+                                   base::Time timestamp) {
+  ScopedDictPrefUpdate update(pref_service,
+                              segmentation_platform::kTipsSignalHistory);
+  base::DictValue* signal_history = update->FindDict(signal);
+  ASSERT_TRUE(signal_history);
+  signal_history->Set(segmentation_platform::kLastObservedTime,
+                      base::TimeToValue(timestamp));
 }
 
 }  // namespace
@@ -633,6 +654,60 @@ class MagicStackRankingModelTest : public PlatformTest {
     EXPECT_FALSE(FirstRun::IsChromeFirstRun());
     EXPECT_TRUE(set_up_list_utils::IsSetUpListActive(GetLocalState(),
                                                      profile_->GetPrefs()));
+  }
+
+  // Creates a `MagicStackRankingModel` wired to `mock_segmentation_service` for
+  // verifying ephemeral card `InputContext` signals.
+  MagicStackRankingModel* CreateRankingModelWithMockSegmentation(
+      segmentation_platform::MockSegmentationPlatformService&
+          mock_segmentation_service) {
+    return [[MagicStackRankingModel alloc]
+           initWithSegmentationService:&mock_segmentation_service
+                       shoppingService:commerce::ShoppingServiceFactory::
+                                           GetForProfile(GetProfile())
+                           authService:AuthenticationServiceFactory::
+                                           GetForProfile(GetProfile())
+                           prefService:GetProfile()->GetPrefs()
+                       moduleMediators:@[
+                         _shortcutsMediator,
+                         _setUpListMediator,
+                         _tabResumptionMediator,
+                         _mostVisitedTilesMediator,
+                         _safetyCheckMediator,
+                         _tipsMediator,
+                         _priceTrackingPromoMediator,
+                       ]
+                           tipsManager:TipsManagerIOSFactory::GetForProfile(
+                                           browser_->GetProfile())
+                    templateURLService:ios::TemplateURLServiceFactory::
+                                           GetForProfile(browser_->GetProfile())
+                 appStoreBundleService:app_store_bundle_service_.get()
+                         bookmarkModel:bookmark_model_.get()
+                        levelUpService:LevelUpServiceFactory::GetForProfile(
+                                           GetProfile())
+        backgroundCustomizationService:nullptr];
+  }
+
+  // Resets feature flags, fetches the ephemeral card `InputContext` via a
+  // temporary `MagicStackRankingModel`, and disconnects the model.
+  scoped_refptr<segmentation_platform::InputContext> FetchGeminiInputContext(
+      const std::vector<base::test::FeatureRef>& enabled_features =
+          {segmentation_platform::features::kMagicStackGeminiTipIos,
+           kPageActionMenu},
+      const std::vector<base::test::FeatureRef>& disabled_features = {
+          kGeminiKillSwitch}) {
+    scoped_feature_list_.Reset();
+    scoped_feature_list_.InitWithFeatures(enabled_features, disabled_features);
+
+    testing::NiceMock<segmentation_platform::MockSegmentationPlatformService>
+        mock_segmentation_service;
+    MagicStackRankingModel* ranking_model =
+        CreateRankingModelWithMockSegmentation(mock_segmentation_service);
+    scoped_refptr<segmentation_platform::InputContext> context =
+        FetchEphemeralCardInputContext(ranking_model,
+                                       mock_segmentation_service);
+    [ranking_model disconnect];
+    return context;
   }
 
   web::WebTaskEnvironment task_environment_;
@@ -2052,4 +2127,161 @@ TEST_F(MagicStackRankingModelTest,
       testing::ElementsAre(ContentSuggestionsModuleType::kCompactedSetUpList,
                            ContentSuggestionsModuleType::kTabResumption,
                            ContentSuggestionsModuleType::kShortcuts));
+}
+
+// Tests that Gemini tip signals are not added to the segmentation
+// `InputContext` when `kMagicStackGeminiTipIos` is disabled.
+TEST_F(MagicStackRankingModelTest, TestGeminiSignalsOmittedWhenFlagDisabled) {
+  scoped_refptr<segmentation_platform::InputContext> context =
+      FetchGeminiInputContext(
+          /*enabled_features=*/{kPageActionMenu},
+          /*disabled_features=*/{
+              segmentation_platform::features::kMagicStackGeminiTipIos});
+  ASSERT_TRUE(context);
+  EXPECT_EQ(context->GetMetadataArgument(
+                segmentation_platform::kGeminiLocationEligible),
+            std::nullopt);
+  EXPECT_EQ(context->GetMetadataArgument(
+                segmentation_platform::kGeminiNotUsedRecently),
+            std::nullopt);
+  EXPECT_EQ(context->GetMetadataArgument(
+                segmentation_platform::kAIModeNotUsedRecently),
+            std::nullopt);
+}
+
+// Tests that `kGeminiLocationEligible` reflects `IsPageActionMenuEnabled()`,
+// including when disabled or overridden by `kGeminiKillSwitch`.
+TEST_F(MagicStackRankingModelTest, TestGeminiLocationEligibleSignal) {
+  // Page action menu disabled -> `0.0f`.
+  scoped_refptr<segmentation_platform::InputContext> disabled_context =
+      FetchGeminiInputContext(
+          /*enabled_features=*/{segmentation_platform::features::
+                                    kMagicStackGeminiTipIos},
+          /*disabled_features=*/{kPageActionMenu, kGeminiKillSwitch});
+  ASSERT_TRUE(disabled_context);
+  EXPECT_EQ(disabled_context->GetMetadataArgument(
+                segmentation_platform::kGeminiLocationEligible),
+            segmentation_platform::processing::ProcessedValue::FromFloat(0.0f));
+
+  // Page action menu enabled -> `1.0f`.
+  scoped_refptr<segmentation_platform::InputContext> enabled_context =
+      FetchGeminiInputContext();
+  ASSERT_TRUE(enabled_context);
+  EXPECT_EQ(enabled_context->GetMetadataArgument(
+                segmentation_platform::kGeminiLocationEligible),
+            segmentation_platform::processing::ProcessedValue::FromFloat(1.0f));
+
+  // Kill switch enabled -> `0.0f` even when `kPageActionMenu` is enabled.
+  scoped_refptr<segmentation_platform::InputContext> kill_switch_context =
+      FetchGeminiInputContext(
+          /*enabled_features=*/{segmentation_platform::features::
+                                    kMagicStackGeminiTipIos,
+                                kPageActionMenu, kGeminiKillSwitch},
+          /*disabled_features=*/{});
+  ASSERT_TRUE(kill_switch_context);
+  EXPECT_EQ(kill_switch_context->GetMetadataArgument(
+                segmentation_platform::kGeminiLocationEligible),
+            segmentation_platform::processing::ProcessedValue::FromFloat(0.0f));
+}
+
+// Tests that `kGeminiNotUsedRecently` tracks `signals::kGeminiUsed` in
+// `TipsManager` across the 30-day recency window.
+TEST_F(MagicStackRankingModelTest, TestGeminiNotUsedRecentlyViaTipsManager) {
+  // Never fired -> `1.0f`.
+  scoped_refptr<segmentation_platform::InputContext> initial_context =
+      FetchGeminiInputContext();
+  ASSERT_TRUE(initial_context);
+  EXPECT_EQ(initial_context->GetMetadataArgument(
+                segmentation_platform::kGeminiNotUsedRecently),
+            segmentation_platform::processing::ProcessedValue::FromFloat(1.0f));
+
+  TipsManagerIOS* tips_manager =
+      TipsManagerIOSFactory::GetForProfile(GetProfile());
+  ASSERT_TRUE(tips_manager);
+  EXPECT_TRUE(tips_manager->NotifySignal(
+      segmentation_platform::tips_manager::signals::kGeminiUsed));
+
+  // Signal fired within 30 days -> `0.0f`.
+  scoped_refptr<segmentation_platform::InputContext> recent_context =
+      FetchGeminiInputContext();
+  ASSERT_TRUE(recent_context);
+  EXPECT_EQ(recent_context->GetMetadataArgument(
+                segmentation_platform::kGeminiNotUsedRecently),
+            segmentation_platform::processing::ProcessedValue::FromFloat(0.0f));
+
+  // Move signal past the 30-day recency window -> `1.0f`.
+  ASSERT_NO_FATAL_FAILURE(SetTipsManagerSignalTimestamp(
+      GetProfile()->GetPrefs(),
+      segmentation_platform::tips_manager::signals::kGeminiUsed,
+      base::Time::Now() - base::Days(31)));
+  scoped_refptr<segmentation_platform::InputContext> expired_context =
+      FetchGeminiInputContext();
+  ASSERT_TRUE(expired_context);
+  EXPECT_EQ(expired_context->GetMetadataArgument(
+                segmentation_platform::kGeminiNotUsedRecently),
+            segmentation_platform::processing::ProcessedValue::FromFloat(1.0f));
+}
+
+// Tests that `kGeminiNotUsedRecently` respects
+// `prefs::kLastGeminiInteractionTimestamp` to bootstrap returning Gemini users
+// even when `TipsManager` has no recent signal.
+TEST_F(MagicStackRankingModelTest,
+       TestGeminiNotUsedRecentlyViaLastInteractionTimestampPref) {
+  // Recent timestamp (< 30 days ago) without TipsManager signal -> `0.0f`.
+  GetProfile()->GetPrefs()->SetTime(prefs::kLastGeminiInteractionTimestamp,
+                                    base::Time::Now() - base::Days(10));
+  scoped_refptr<segmentation_platform::InputContext> recent_pref_context =
+      FetchGeminiInputContext();
+  ASSERT_TRUE(recent_pref_context);
+  EXPECT_EQ(recent_pref_context->GetMetadataArgument(
+                segmentation_platform::kGeminiNotUsedRecently),
+            segmentation_platform::processing::ProcessedValue::FromFloat(0.0f));
+
+  // Timestamp at or beyond 30 days ago -> `1.0f`.
+  GetProfile()->GetPrefs()->SetTime(prefs::kLastGeminiInteractionTimestamp,
+                                    base::Time::Now() - base::Days(30));
+  scoped_refptr<segmentation_platform::InputContext> expired_pref_context =
+      FetchGeminiInputContext();
+  ASSERT_TRUE(expired_pref_context);
+  EXPECT_EQ(expired_pref_context->GetMetadataArgument(
+                segmentation_platform::kGeminiNotUsedRecently),
+            segmentation_platform::processing::ProcessedValue::FromFloat(1.0f));
+}
+
+// Tests that `kAIModeNotUsedRecently` tracks `signals::kAIModeUsed` in
+// `TipsManager` across the 30-day recency window.
+TEST_F(MagicStackRankingModelTest, TestAIModeNotUsedRecentlyViaTipsManager) {
+  // Never fired -> `1.0f`.
+  scoped_refptr<segmentation_platform::InputContext> initial_context =
+      FetchGeminiInputContext();
+  ASSERT_TRUE(initial_context);
+  EXPECT_EQ(initial_context->GetMetadataArgument(
+                segmentation_platform::kAIModeNotUsedRecently),
+            segmentation_platform::processing::ProcessedValue::FromFloat(1.0f));
+
+  TipsManagerIOS* tips_manager =
+      TipsManagerIOSFactory::GetForProfile(GetProfile());
+  ASSERT_TRUE(tips_manager);
+  EXPECT_TRUE(tips_manager->NotifySignal(
+      segmentation_platform::tips_manager::signals::kAIModeUsed));
+
+  // Signal fired within 30 days -> `0.0f`.
+  scoped_refptr<segmentation_platform::InputContext> recent_context =
+      FetchGeminiInputContext();
+  ASSERT_TRUE(recent_context);
+  EXPECT_EQ(recent_context->GetMetadataArgument(
+                segmentation_platform::kAIModeNotUsedRecently),
+            segmentation_platform::processing::ProcessedValue::FromFloat(0.0f));
+
+  // Move signal past the 30-day recency window -> `1.0f`.
+  ASSERT_NO_FATAL_FAILURE(SetTipsManagerSignalTimestamp(
+      GetProfile()->GetPrefs(),
+      segmentation_platform::tips_manager::signals::kAIModeUsed,
+      base::Time::Now() - base::Days(31)));
+  scoped_refptr<segmentation_platform::InputContext> expired_context =
+      FetchGeminiInputContext();
+  ASSERT_TRUE(expired_context);
+  EXPECT_EQ(expired_context->GetMetadataArgument(
+                segmentation_platform::kAIModeNotUsedRecently),
+            segmentation_platform::processing::ProcessedValue::FromFloat(1.0f));
 }

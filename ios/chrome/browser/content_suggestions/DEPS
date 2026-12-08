@@ -21,6 +21,7 @@ include_rules = [
   "+ios/chrome/browser/home_customization/model",
   "+ios/chrome/browser/home_customization/utils/home_customization_constants.h",
   "+ios/chrome/browser/instructions_bottom_sheet/ui",
+  "+ios/chrome/browser/intelligence/features/features.h",
   "+ios/chrome/browser/intents/model/intents_donation_helper.h",
   "+ios/chrome/browser/lens/ui_bundled",
   "+ios/chrome/browser/level_up/model",
