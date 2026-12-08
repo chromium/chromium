@@ -445,82 +445,91 @@ void InputHandlerProxy::HandleInputEventWithLatencyInfo(
     has_seen_first_gesture_scroll_update_after_begin_ = true;
   }
 
-  if (currently_active_gesture_device_.has_value()) {
-    // While scrolling, if there were no enqueued events during
-    // DeliverInputForBeginFrame we want to dispatch the first event
-    // immediately. We will return to `enqueue_scroll_events_` once frame
-    // production has begun.
-    if (gesture_event.IsScrollEvent() &&
-        ImmediatelyDispatchFirstScrollEventBeforeDeadline(
-            GetEffectiveScrollEventDispatchMode(
-                gesture_event.SourceDevice())) &&
-        !enqueue_scroll_events_) {
-      // TODO(jonross): this will update to a prediction that is -5ms before
-      // `current_begin_frame_args_.frame_time`. We should consider not
-      // dispatching if `event_with_callback` is too old, and if we expect a
-      // newer input event to still arrive in time.
-      enqueue_scroll_events_ = true;
-
-      if (scroll_predictor_) {
-        std::unique_ptr<EventWithCallback> event_to_dispatch =
-            scroll_predictor_->ResampleScrollEvents(
-                std::move(event_with_callback),
-                current_begin_frame_args_.frame_time,
-                current_begin_frame_args_.interval, nullptr /* next_event */,
-                nullptr /* next_event_metrics */);
-        compositor_event_queue_->Queue(std::move(event_to_dispatch));
-      } else {
-        compositor_event_queue_->Queue(std::move(event_with_callback));
-      }
-      if (ShouldNotDispatchLateInputEvent(
-              GetEffectiveScrollEventDispatchMode(gesture_event.SourceDevice()),
-              scroll_deadline_ratio_, current_begin_frame_args_, tick_clock_)) {
-        input_handler_->SetNeedsAnimateInput();
-        return;
-      }
-      // To reach here we should of had no events in the queue. We also should
-      // have only enqueued one event.
-      DCHECK_EQ(compositor_event_queue_->size(), 1u);
-      DispatchQueuedInputEvents(false /* frame_aligned */);
-      return;
-    }
-
-    // TODO(bokan): This was added in https://crrev.com/c/557463 before async
-    // wheel events. It's not clear to me why flushing on a scroll end would
-    // help or why this is specific to wheel events but I suspect it's no
-    // longer needed now that wheel scrolling uses non-blocking events.
-    bool is_scroll_end_from_wheel =
-        gesture_event.SourceDevice() == WebGestureDevice::kTouchpad &&
-        gesture_event.GetType() == WebGestureEvent::Type::kGestureScrollEnd;
-
-    // Wheel events have the same issue as the blocking touch issue above.
-    // However, all wheel events are initially sent blocking and become non-
-    // blocking on the first unconsumed event. We can therefore simply look for
-    // the first scroll update in a wheel gesture.
-    bool is_first_wheel_scroll_update =
-        gesture_event.SourceDevice() == WebGestureDevice::kTouchpad &&
-        is_first_gesture_scroll_update;
-
-    bool queue_was_empty = compositor_event_queue_->empty();
-    compositor_event_queue_->Queue(std::move(event_with_callback));
-
-    // |synchronous_input_handler_| is WebView only. WebView has different
-    // mechanisms and we want to forward all events immediately. While we
-    // normally end up here when `enqueue_scroll_events_` is true, these edge
-    // cases will cause input to be forwarded immediately, rather than enqueued.
-    if (is_scroll_end_from_wheel || is_first_wheel_scroll_update ||
-        synchronous_input_handler_) {
-      DispatchQueuedInputEvents(false /* frame_aligned */);
-    }
-    if (queue_was_empty && !compositor_event_queue_->empty()) {
-      input_handler_->SetNeedsAnimateInput();
-    }
+  // Gesture scroll and pinch events must not bypass a non-empty
+  // `compositor_event_queue_`, even when no scroll is active. Events can remain
+  // queued after a scroll ends, e.g. when a main-thread hit test fails after
+  // the frame deadline, or when DeliverInputForBeginFrame() leaves a future
+  // GestureScrollBegin queued. An event from a new scroll sequence that jumped
+  // ahead of them could be dispatched out of order, or a GestureScrollUpdate
+  // could be coalesced with one from the previous sequence.
+  if (!currently_active_gesture_device_.has_value() &&
+      compositor_event_queue_->empty()) {
+    // We have to dispatch the event to know whether the gesture sequence will
+    // be handled by the compositor or not.
+    DispatchSingleInputEvent(std::move(event_with_callback));
     return;
   }
 
-  // We have to dispatch the event to know whether the gesture sequence will be
-  // handled by the compositor or not.
-  DispatchSingleInputEvent(std::move(event_with_callback));
+  // While scrolling, if there were no enqueued events during
+  // DeliverInputForBeginFrame we want to dispatch the first event immediately.
+  // We will return to `enqueue_scroll_events_` once frame production has begun.
+  if (compositor_event_queue_->empty() && gesture_event.IsScrollEvent() &&
+      ImmediatelyDispatchFirstScrollEventBeforeDeadline(
+          GetEffectiveScrollEventDispatchMode(gesture_event.SourceDevice())) &&
+      !enqueue_scroll_events_) {
+    DCHECK(currently_active_gesture_device_.has_value());
+    // TODO(jonross): this will update to a prediction that is -5ms before
+    // `current_begin_frame_args_.frame_time`. We should consider not
+    // dispatching if `event_with_callback` is too old, and if we expect a
+    // newer input event to still arrive in time.
+    enqueue_scroll_events_ = true;
+
+    // Only resample an event that is dispatched right away. An event that
+    // cannot be dispatched yet is queued as is, so that it is resampled at most
+    // once: by ProcessQueuedEventsUpToSampleTime() if a BeginFrame dispatches
+    // it.
+    if (IsEventDispatchBlocked(gesture_event.GetType(),
+                               /*frame_aligned=*/false) ||
+        ShouldNotDispatchLateInputEvent(
+            GetEffectiveScrollEventDispatchMode(gesture_event.SourceDevice()),
+            scroll_deadline_ratio_, current_begin_frame_args_, tick_clock_)) {
+      compositor_event_queue_->Queue(std::move(event_with_callback));
+      input_handler_->SetNeedsAnimateInput();
+      return;
+    }
+
+    // Dispatch directly rather than pushing onto `compositor_event_queue_`, so
+    // the queue only ever holds raw, un-resampled events.
+    if (scroll_predictor_) {
+      event_with_callback = scroll_predictor_->ResampleScrollEvents(
+          std::move(event_with_callback), current_begin_frame_args_.frame_time,
+          current_begin_frame_args_.interval, /*next_event=*/nullptr,
+          /*next_event_metrics=*/nullptr);
+    }
+    DispatchSingleInputEvent(std::move(event_with_callback));
+    return;
+  }
+
+  // TODO(bokan): This was added in https://crrev.com/c/557463 before async
+  // wheel events. It's not clear to me why flushing on a scroll end would help
+  // or why this is specific to wheel events but I suspect it's no longer needed
+  // now that wheel scrolling uses non-blocking events.
+  bool is_scroll_end_from_wheel =
+      gesture_event.SourceDevice() == WebGestureDevice::kTouchpad &&
+      gesture_event.GetType() == WebGestureEvent::Type::kGestureScrollEnd;
+
+  // Wheel events have the same issue as the blocking touch issue above.
+  // However, all wheel events are initially sent blocking and become
+  // non-blocking on the first unconsumed event. We can therefore simply look
+  // for the first scroll update in a wheel gesture.
+  bool is_first_wheel_scroll_update =
+      gesture_event.SourceDevice() == WebGestureDevice::kTouchpad &&
+      is_first_gesture_scroll_update;
+
+  bool queue_was_empty = compositor_event_queue_->empty();
+  compositor_event_queue_->Queue(std::move(event_with_callback));
+
+  // |synchronous_input_handler_| is WebView only. WebView has different
+  // mechanisms and we want to forward all events immediately. While we normally
+  // end up here when `enqueue_scroll_events_` is true, these edge cases will
+  // cause input to be forwarded immediately, rather than enqueued.
+  if (is_scroll_end_from_wheel || is_first_wheel_scroll_update ||
+      synchronous_input_handler_) {
+    DispatchQueuedInputEvents(false /* frame_aligned */);
+  }
+  if (queue_was_empty && !compositor_event_queue_->empty()) {
+    input_handler_->SetNeedsAnimateInput();
+  }
 }
 
 void InputHandlerProxy::ContinueScrollBeginAfterMainThreadHitTest(
@@ -574,18 +583,22 @@ void InputHandlerProxy::ContinueScrollBeginAfterMainThreadHitTest(
                             std::move(metrics));
   }
 
-  // We do not call `SetNeedsAnimateInput` here, as it is set when this event
-  // was enqueued.
-  if (ShouldNotDispatchLateInputEvent(
+  // We blocked the compositor gesture event queue while the hit test was
+  // pending so scroll updates may be waiting in the queue. Now that the hit
+  // test has resolved the scroll begin, flush the queue unless it is past the
+  // frame deadline.
+  if (!ShouldNotDispatchLateInputEvent(
           GetEffectiveScrollEventDispatchMode(currently_active_gesture_device_),
           scroll_deadline_ratio_, current_begin_frame_args_, tick_clock_)) {
-    return;
+    DispatchQueuedInputEvents(false /* frame_aligned */);
   }
-
-  // We blocked the compositor gesture event queue while the hit test was
-  // pending so scroll updates may be waiting in the queue. Now that we've
-  // finished the hit test and performed the scroll begin, flush the queue.
-  DispatchQueuedInputEvents(false /* frame_aligned */);
+  if (!compositor_event_queue_->empty()) {
+    // Events remain queued if it is too late to dispatch them in this frame or
+    // they cannot be dispatched yet. A BeginFrame that ran while the hit test
+    // was pending may have consumed the earlier AnimateInput request, so
+    // request another one.
+    input_handler_->SetNeedsAnimateInput();
+  }
 }
 
 void InputHandlerProxy::DispatchSingleInputEvent(
@@ -631,8 +644,8 @@ void InputHandlerProxy::DispatchSingleInputEvent(
         // gestures are queued rather than dispatched immediately.
         // TODO(bokan): It's a bit of an open question if we need to also set
         // |handling_gesture_on_impl_thread_|. Ideally these two bits would be
-        // merged. The queueing behavior is currently just determined by having
-        // an active gesture device.
+        // merged. The queueing behavior is currently determined by having an
+        // active gesture device or a non-empty `compositor_event_queue_`.
         //
         // DROP_EVENT and handling_gesture_on_impl_thread_ means that the
         // gesture was handled but the scroll was not consumed.
@@ -670,24 +683,29 @@ void InputHandlerProxy::DispatchSingleInputEvent(
                                     attribution);
 }
 
-bool InputHandlerProxy::HasQueuedEventsReadyForDispatch(
-    bool frame_aligned,
-    base::TimeTicks sample_time) const {
+bool InputHandlerProxy::IsEventDispatchBlocked(WebInputEvent::Type type,
+                                               bool frame_aligned) const {
   // Block flushing the compositor gesture event queue while there's an async
   // scroll begin hit test outstanding. We'll flush the queue when the hit test
   // responds.
   if (!scroll_begin_main_thread_hit_test_reasons_.empty()) {
-    return false;
+    return true;
   }
 
+  // Defer scroll updates if they need to be frame-aligned.
+  return type == WebGestureEvent::Type::kGestureScrollUpdate &&
+         input_handler_->CurrentScrollNeedsFrameAlignment() && !frame_aligned;
+}
+
+bool InputHandlerProxy::HasQueuedEventsReadyForDispatch(
+    bool frame_aligned,
+    base::TimeTicks sample_time) const {
   if (compositor_event_queue_->empty()) {
     return false;
   }
 
-  // Defer scroll updates if they need to be frame-aligned.
-  if (compositor_event_queue_->PeekType() ==
-          WebGestureEvent::Type::kGestureScrollUpdate &&
-      input_handler_->CurrentScrollNeedsFrameAlignment() && !frame_aligned) {
+  if (IsEventDispatchBlocked(compositor_event_queue_->PeekType(),
+                             frame_aligned)) {
     return false;
   }
 

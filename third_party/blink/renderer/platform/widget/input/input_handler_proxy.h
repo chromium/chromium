@@ -381,6 +381,13 @@ class PLATFORM_EXPORT InputHandlerProxy : public cc::InputHandlerClient,
       cc::MainThreadRepaintReasons main_thread_repaint_reasons,
       bool raster_inducing = false);
 
+  // Returns true if an event of `type` cannot be dispatched now: while a
+  // main-thread hit test for a GestureScrollBegin is pending, or for a
+  // GestureScrollUpdate that needs frame alignment when `frame_aligned` is
+  // false.
+  bool IsEventDispatchBlocked(WebInputEvent::Type type,
+                              bool frame_aligned) const;
+
   bool HasQueuedEventsReadyForDispatch(
       bool frame_aligned,
       base::TimeTicks sample_time = base::TimeTicks::Max()) const;
