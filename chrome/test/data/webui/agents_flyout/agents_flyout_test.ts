@@ -16,6 +16,7 @@ import {TestPageHandler} from './test_page_handler.js';
 function createConversation(overrides: Partial<Conversation> = {}):
     Conversation {
   return {
+    id: 'conversation',
     lastActivityTime: new Date(),
     title: 'Title',
     subtitle: 'Subtitle',
@@ -28,7 +29,7 @@ function createAgent(overrides: Partial<Agent> = {}): Agent {
   return {
     extensionId: 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
     conversations: [createConversation()],
-    shortcuts: [{title: 'Shortcut'}],
+    shortcuts: [{id: 'shortcut', title: 'Shortcut'}],
     ...overrides,
   };
 }
@@ -71,7 +72,8 @@ suite('AgentsFlyoutApp', function() {
         createConversation({status: ConversationStatus.kFinished}),
         createConversation({status: ConversationStatus.kFailed}),
       ],
-      shortcuts: [{title: 'First'}, {title: 'Second'}],
+      shortcuts:
+          [{id: 'first', title: 'First'}, {id: 'second', title: 'Second'}],
     })]);
 
     const statuses = app.shadowRoot.querySelectorAll('.conversation .status');
@@ -114,13 +116,13 @@ suite('AgentsFlyoutApp', function() {
   });
 
   test('RefetchesAndShowsUIWhenVisible', async function() {
-    await createApp([createAgent({shortcuts: [{title: 'Old'}]})]);
+    await createApp([createAgent({shortcuts: [{id: 'old', title: 'Old'}]})]);
     await handler.whenCalled('showUI');
     assertEquals(
         'Old', app.shadowRoot.querySelector('.shortcut')!.textContent.trim());
 
     handler.reset();
-    handler.setAgents([createAgent({shortcuts: [{title: 'New'}]})]);
+    handler.setAgents([createAgent({shortcuts: [{id: 'new', title: 'New'}]})]);
     document.dispatchEvent(new Event('visibilitychange'));
     await handler.whenCalled('getAgents');
     await handler.whenCalled('showUI');
@@ -134,10 +136,10 @@ suite('AgentsFlyoutApp', function() {
     window.history.replaceState(null, '', url.href);
 
     await createApp([
-      createAgent({shortcuts: [{title: 'A'}]}),
+      createAgent({shortcuts: [{id: 'a', title: 'A'}]}),
       createAgent({
         extensionId: 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb',
-        shortcuts: [{title: 'B'}],
+        shortcuts: [{id: 'b', title: 'B'}],
       }),
     ]);
     assertEquals(
@@ -159,10 +161,10 @@ suite('AgentsFlyoutApp', function() {
 
   test('FallsBackToFirstAgent', async function() {
     await createApp([
-      createAgent({shortcuts: [{title: 'A'}]}),
+      createAgent({shortcuts: [{id: 'a', title: 'A'}]}),
       createAgent({
         extensionId: 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb',
-        shortcuts: [{title: 'B'}],
+        shortcuts: [{id: 'b', title: 'B'}],
       }),
     ]);
     assertEquals(
@@ -220,7 +222,7 @@ suite('AgentsFlyoutApp', function() {
     const markup = '<img src="x" onerror="alert(1)">';
     await createApp([createAgent({
       conversations: [createConversation({title: markup, subtitle: markup})],
-      shortcuts: [{title: markup}],
+      shortcuts: [{id: 'markup', title: markup}],
     })]);
     assertEquals(
         markup, app.shadowRoot.querySelector('.title')!.textContent.trim());

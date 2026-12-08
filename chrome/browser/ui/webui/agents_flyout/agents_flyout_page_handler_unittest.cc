@@ -55,6 +55,7 @@ TEST_F(AgentsFlyoutPageHandlerTest, ConvertsAgents) {
   agent.title = u"Agent";
   agent.website_url = GURL("https://example.com/");
   agents::Agent::Conversation conversation;
+  conversation.id = "conversation-id";
   conversation.last_activity_time =
       base::Time::UnixEpoch() + base::Milliseconds(1000);
   conversation.title = u"Title";
@@ -62,6 +63,7 @@ TEST_F(AgentsFlyoutPageHandlerTest, ConvertsAgents) {
   conversation.status = agents::Agent::Conversation::Status::kNeedsHumanInput;
   agent.conversations.push_back(conversation);
   agents::Agent::Shortcut shortcut;
+  shortcut.id = "shortcut-id";
   shortcut.title = u"Shortcut";
   agent.shortcuts.push_back(shortcut);
   std::vector<agents::Agent> agents;
@@ -81,10 +83,12 @@ TEST_F(AgentsFlyoutPageHandlerTest, ConvertsAgents) {
   ASSERT_EQ(1u, result[0]->conversations.size());
   EXPECT_EQ(base::Time::UnixEpoch() + base::Milliseconds(1000),
             result[0]->conversations[0]->last_activity_time);
+  EXPECT_EQ("conversation-id", result[0]->conversations[0]->id);
   EXPECT_EQ("Title", result[0]->conversations[0]->title);
   EXPECT_EQ("Subtitle", result[0]->conversations[0]->subtitle);
   EXPECT_EQ(MojoStatus::kNeedsHumanInput, result[0]->conversations[0]->status);
   ASSERT_EQ(1u, result[0]->shortcuts.size());
+  EXPECT_EQ("shortcut-id", result[0]->shortcuts[0]->id);
   EXPECT_EQ("Shortcut", result[0]->shortcuts[0]->title);
 }
 

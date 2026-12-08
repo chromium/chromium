@@ -20,6 +20,9 @@ enum ConversationStatus {
 // extension and are untrusted. The page must render the strings only as text
 // (through Lit bindings), never as HTML or URLs.
 struct Conversation {
+  // Agent-provided and opaque. The page only passes it back to identify the
+  // conversation to the same agent.
+  string id;
   // When the conversation last had activity. Unset if the time is null or
   // infinite.
   mojo_base.mojom.JSTime? last_activity_time;
@@ -35,6 +38,9 @@ struct Conversation {
 // (through Lit bindings), never as HTML or a URL.
 // TODO(erikchen): Add the shortcut icon.
 struct Shortcut {
+  // Agent-provided and opaque. The page only passes it back to identify the
+  // shortcut to the same agent.
+  string id;
   string title;
 };
 

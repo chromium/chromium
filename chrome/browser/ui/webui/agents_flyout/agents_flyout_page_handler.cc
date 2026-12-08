@@ -39,6 +39,7 @@ agents_flyout::mojom::AgentPtr ToMojo(const agents::Agent& agent) {
   mojo_agent->extension_id = agent.extension_id;
   for (const agents::Agent::Conversation& conversation : agent.conversations) {
     mojo_agent->conversations.push_back(agents_flyout::mojom::Conversation::New(
+        conversation.id,
         conversation.last_activity_time.is_null() ||
                 conversation.last_activity_time.is_inf()
             ? std::nullopt
@@ -47,8 +48,8 @@ agents_flyout::mojom::AgentPtr ToMojo(const agents::Agent& agent) {
         base::UTF16ToUTF8(conversation.subtitle), ToMojo(conversation.status)));
   }
   for (const agents::Agent::Shortcut& shortcut : agent.shortcuts) {
-    mojo_agent->shortcuts.push_back(
-        agents_flyout::mojom::Shortcut::New(base::UTF16ToUTF8(shortcut.title)));
+    mojo_agent->shortcuts.push_back(agents_flyout::mojom::Shortcut::New(
+        shortcut.id, base::UTF16ToUTF8(shortcut.title)));
   }
   return mojo_agent;
 }
