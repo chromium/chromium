@@ -91,8 +91,15 @@ void ActorTaskSidePanelCoordinator::Show() {
 }
 
 void ActorTaskSidePanelCoordinator::Close() {
-  if (IsShowing()) {
-    SidePanelUI::From(&browser_.get())->Close();
+  SidePanelUI* side_panel_ui = SidePanelUI::From(&browser_.get());
+  if (!side_panel_ui) {
+    return;
+  }
+  const SidePanelEntryKey key(SidePanelEntryId::kActorTask);
+  if (side_panel_ui->IsSidePanelEntryShowing(key)) {
+    side_panel_ui->Close();
+  } else {
+    side_panel_ui->ResetLoadingEntry(key);
   }
 }
 

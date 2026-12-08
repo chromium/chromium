@@ -9,9 +9,13 @@
 #include "chrome/browser/ui/actions/chrome_action_id.h"
 #include "chrome/browser/ui/browser_actions.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
+#include "chrome/browser/ui/side_panel/side_panel_content_proxy.h"
+#include "chrome/browser/ui/side_panel/side_panel_entry.h"
 #include "chrome/browser/ui/side_panel/side_panel_entry_id.h"
 #include "chrome/browser/ui/side_panel/side_panel_entry_key.h"
+#include "chrome/browser/ui/side_panel/side_panel_registry.h"
 #include "chrome/browser/ui/side_panel/side_panel_ui.h"
+#include "chrome/browser/ui/side_panel/side_panel_util.h"
 #include "chrome/browser/ui/views/side_panel/actor_task/actor_task_side_panel_coordinator.h"
 #include "chrome/browser/ui/webui/side_panel/actor_task/actor_task_side_panel_ui.h"
 #include "chrome/common/chrome_features.h"
@@ -66,6 +70,31 @@ IN_PROC_BROWSER_TEST_F(ActorTaskSidePanelBrowserTest,
   coordinator->Close();
   EXPECT_TRUE(side_panel_ui->IsSidePanelEntryShowing(reading_list_key));
   EXPECT_FALSE(coordinator->IsShowing());
+}
+
+IN_PROC_BROWSER_TEST_F(ActorTaskSidePanelBrowserTest,
+                       CloseWhileLoadingCancelsShow) {
+  ActorTaskSidePanelCoordinator* coordinator =
+      ActorTaskSidePanelCoordinator::From(browser());
+  ASSERT_TRUE(coordinator);
+  SidePanelUI* side_panel_ui = SidePanelUI::From(browser());
+  ASSERT_TRUE(side_panel_ui);
+  SidePanelEntry* entry = SidePanelRegistry::From(browser())->GetEntryForKey(
+      SidePanelEntryKey(SidePanelEntryId::kActorTask));
+  ASSERT_TRUE(entry);
+
+  coordinator->Show();
+  ASSERT_EQ(side_panel_ui->GetLoadingEntryForTesting(), entry);
+  SidePanelContentProxy* content_proxy =
+      SidePanelUtil::GetSidePanelContentProxy(entry->CachedView().get());
+
+  coordinator->Close();
+  EXPECT_EQ(side_panel_ui->GetLoadingEntryForTesting(), nullptr);
+
+  // The panel stays closed after the page calls `ShowUI()`.
+  ASSERT_TRUE(
+      base::test::RunUntil([&]() { return content_proxy->IsAvailable(); }));
+  EXPECT_FALSE(side_panel_ui->IsSidePanelShowing());
 }
 
 IN_PROC_BROWSER_TEST_F(ActorTaskSidePanelBrowserTest, ShowFromAction) {

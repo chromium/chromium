@@ -34,11 +34,9 @@ class ActorTaskSidePanelCoordinator {
   // Opens the actor task panel in this window.
   void Show();
 
-  // Closes the side panel if it is showing the actor task panel. Does nothing
-  // while the panel is still loading, and the panel then opens once the page
-  // calls `ShowUI()`.
-  // TODO(crbug.com/592655458): Cancel a pending `Show()` once `SidePanelUI` can
-  // reset the loading entry for a key.
+  // Closes the side panel if it is showing the actor task panel. If the actor
+  // task panel is still loading, cancels the pending `Show()` instead. Never
+  // closes a side panel that is showing another entry.
   void Close();
 
   // Returns whether the side panel is showing the actor task panel.
