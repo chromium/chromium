@@ -898,7 +898,7 @@ class ContextualCueingAutoOpenCooldownTest : public glic::GlicBrowserTest {
            {"MinPageCountBetweenNudges", "0"},
            {"UseDynamicCues", "true"}}},
          {glic::kEnableAutoOpenGlicSidePanel, {}},
-         {features::kAutoOpenGlicForPdf, {{"AutoOpenGlicCooldown", "2s"}}},
+         {features::kAutoOpenGlicForPdf, {{"AutoOpenGlicCooldown", "100ms"}}},
          {page_content_annotations::features::kAnnotatedPageContentExtraction,
           {}},
          {contextual_tasks::kContextualTasks, {}}},
@@ -956,7 +956,7 @@ IN_PROC_BROWSER_TEST_F(ContextualCueingAutoOpenCooldownTest,
   EXPECT_TRUE(coordinator().IsAnyPanelShowing());
   ASSERT_TRUE(glic_instance);
 
-  // 3. Simulate a user prompt submission to start the 2-second cooldown.
+  // 3. Simulate a user prompt submission to start the 100ms cooldown.
   {
     auto info = glic::mojom::ConversationInfo::New();
     info->conversation_id = "test_conversation_id";
@@ -970,10 +970,10 @@ IN_PROC_BROWSER_TEST_F(ContextualCueingAutoOpenCooldownTest,
   // 4. Close the Glic side panel.
   ASSERT_OK(CloseGlicForTabAndWait(tab));
 
-  // 5. Wait 3 seconds for the 2-second cooldown to expire safely.
+  // 5. Wait 300ms for the 100ms cooldown to expire safely.
   base::RunLoop run_loop;
   base::SingleThreadTaskRunner::GetCurrentDefault()->PostDelayedTask(
-      FROM_HERE, run_loop.QuitClosure(), base::Seconds(3));
+      FROM_HERE, run_loop.QuitClosure(), base::Milliseconds(300));
   run_loop.Run();
 
   // 6. Navigate again to trigger auto-open.
