@@ -324,6 +324,85 @@ suite('ContentProcessing.sanitizeLinks', function() {
         assert.isTrue(testContainer.textContent.includes('First Bad'));
         assert.isTrue(testContainer.textContent.includes('Second Bad'));
       });
+
+  test(
+      'sanitizeLinks should keep valid http/https area links and overwrite ' +
+          'target to _blank',
+      async function() {
+        const {assert} = await import('./index.js');
+        testContainer.innerHTML = '<map name="m">' +
+            '<area href="http://example.com">' +
+            '<area href="https://example.com" target="_self">' +
+            '</map>';
+        sanitizeLinks(testContainer);
+        const areas = testContainer.querySelectorAll('area');
+        assert.equal(areas.length, 2);
+        assert.equal(areas[0].getAttribute('href'), 'http://example.com');
+        assert.equal(areas[0].getAttribute('target'), '_blank');
+        assert.equal(areas[1].getAttribute('href'), 'https://example.com');
+        assert.equal(areas[1].getAttribute('target'), '_blank');
+      });
+
+  test(
+      'sanitizeLinks should keep #in-page area links and strip target',
+      async function() {
+        const {assert} = await import('./index.js');
+        testContainer.innerHTML = '<map name="m">' +
+            '<area href="#anchor" target="_blank">' +
+            '<area href="#foo/bar">' +
+            '</map>';
+        sanitizeLinks(testContainer);
+        const areas = testContainer.querySelectorAll('area');
+        assert.equal(areas.length, 2);
+        assert.equal(areas[0].getAttribute('href'), '#anchor');
+        assert.isNull(areas[0].getAttribute('target'));
+        assert.equal(areas[1].getAttribute('href'), '#foo/bar');
+        assert.isNull(areas[1].getAttribute('target'));
+      });
+
+  test(
+      'sanitizeLinks should remove area elements with invalid, empty, or ' +
+          'missing href',
+      async function() {
+        const {assert} = await import('./index.js');
+        testContainer.innerHTML = '<map name="m">' +
+            '<area href="chrome-distiller://forged">' +
+            '<area href="javascript:void(0)">' +
+            '<area href="mailto:user@example.com">' +
+            '<area href="ftp://example.com">' +
+            '<area href="#">' +
+            '<area href="">' +
+            '<area shape="rect" coords="0,0,10,10">' +
+            '</map>';
+        sanitizeLinks(testContainer);
+        assert.equal(testContainer.querySelectorAll('area').length, 0);
+        assert.equal(testContainer.querySelectorAll('map').length, 1);
+      });
+});
+
+suite('ContentProcessing.sanitizeMetadataElements', function() {
+  test(
+      'removes meta and base elements while preserving article content',
+      async function() {
+        const {assert} = await import('./index.js');
+        // Keep the container detached so Blink does not process the meta
+        // refresh on insertion before sanitizeMetadataElements runs.
+        const container = document.createElement('div');
+        container.innerHTML = '<p>Article text</p>' +
+            '<meta http-equiv="refresh" ' +
+            'content="0;url=chrome-distiller://forged">' +
+            '<base href="https://evil.example/">' +
+            '<div><meta name="description" content="nested">' +
+            '<span>Nested text</span></div>';
+
+        sanitizeMetadataElements(container);
+
+        assert.equal(container.querySelectorAll('meta').length, 0);
+        assert.equal(container.querySelectorAll('base').length, 0);
+        assert.equal(container.querySelector('p').textContent, 'Article text');
+        assert.equal(
+            container.querySelector('span').textContent, 'Nested text');
+      });
 });
 
 suite('ContentProcessing.removeExtraneousElementsFrom', function() {

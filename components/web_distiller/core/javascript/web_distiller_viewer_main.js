@@ -51,6 +51,7 @@ function addToPage(html) {
   const div = document.createElement('div');
   div.innerHTML = html;
   sanitizeIframes(div);
+  sanitizeMetadataElements(div);
   $('content').appendChild(div);
   postProcessElement(div);
 }

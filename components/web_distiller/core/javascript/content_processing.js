@@ -69,7 +69,7 @@ function sanitizeLinks(element) {
     }
   };
 
-  const allLinks = element.querySelectorAll('a');
+  const allLinks = element.querySelectorAll('a, area');
 
   allLinks.forEach(linkElement => {
     const href = linkElement.getAttribute('href');
@@ -77,8 +77,9 @@ function sanitizeLinks(element) {
 
     if (href === null && xlinkHref === null) {
       // Without href, an HTML anchor can be a placeholder. Unwrap bare SVG
-      // anchors as defense in depth.
-      if (linkElement.namespaceURI === SVG_NAMESPACE) {
+      // anchors and remove bare <area> elements as defense in depth.
+      if (linkElement.namespaceURI === SVG_NAMESPACE ||
+          linkElement.localName === 'area') {
         unwrapElement(linkElement);
       }
       return;
@@ -161,6 +162,19 @@ function sanitizeIframes(element) {
       continue;
     }
     embedYoutubeIFrame(iframe, src);
+  }
+}
+
+/**
+ * Removes <meta> and <base> elements from a detached subtree before it is
+ * inserted into the document, preventing <meta http-equiv="refresh">
+ * navigations and base URL overrides.
+ * @param {HTMLElement} element The detached element to sanitize.
+ */
+function sanitizeMetadataElements(element) {
+  const metadataElements = element.querySelectorAll('meta, base');
+  for (const el of metadataElements) {
+    el.remove();
   }
 }
 
