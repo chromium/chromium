@@ -3900,6 +3900,9 @@ recorded in the same way, even if they fit the naming pattern. -->
     request.
   </summary>
   <token key="Action">
+    <variant name="CollapseSelection"
+        summary="requested to collapse the tab's selection"/>
+    <variant name="Copy" summary="requested to copy the tab's selection"/>
     <variant name="ImageDataDownload" summary="requested to download an image"/>
     <variant name="LinkClick" summary="requested to click a link"/>
     <variant name="ScrollToTargetNode"

@@ -26,6 +26,7 @@
 #include "base/run_loop.h"
 #include "base/strings/stringprintf.h"
 #include "base/test/metrics/histogram_tester.h"
+#include "base/test/metrics/user_action_tester.h"
 #include "base/test/run_until.h"
 #include "base/test/scoped_command_line.h"
 #include "base/test/test_future.h"
@@ -4802,10 +4803,11 @@ IN_PROC_BROWSER_TEST_F(ReadAnythingUntrustedPageHandlerTest,
 
 IN_PROC_BROWSER_TEST_F(ReadAnythingUntrustedPageHandlerTest,
                        OnCopy_RequiresTransientUserActivation) {
+  ASSERT_TRUE(embedded_test_server()->Start());
   content::WebContents* main_contents =
       browser()->GetActiveTabInterface()->GetContents();
   ASSERT_TRUE(content::NavigateToURL(
-      main_contents, GURL("data:text/html,<div>Hello World</div>")));
+      main_contents, embedded_test_server()->GetURL("/simple.html")));
   main_contents->Focus();
   main_contents->SelectAll();
 
@@ -4842,10 +4844,11 @@ IN_PROC_BROWSER_TEST_F(ReadAnythingUntrustedPageHandlerTest,
 
 IN_PROC_BROWSER_TEST_F(ReadAnythingUntrustedPageHandlerTest,
                        OnCollapseSelection_RequiresTransientUserActivation) {
+  ASSERT_TRUE(embedded_test_server()->Start());
   content::WebContents* main_contents =
       browser()->GetActiveTabInterface()->GetContents();
   ASSERT_TRUE(content::NavigateToURL(
-      main_contents, GURL("data:text/html,<div>Selected Text</div>")));
+      main_contents, embedded_test_server()->GetURL("/simple.html")));
   main_contents->Focus();
   main_contents->SelectAll();
 
@@ -4877,6 +4880,69 @@ IN_PROC_BROWSER_TEST_F(ReadAnythingUntrustedPageHandlerTest,
         main_contents->GetRenderWidgetHostView();
     return view && view->GetSelectedText().empty();
   }));
+}
+
+// Copy and collapse-selection act on the tab's focused frame, so they are
+// refused while that frame is one Reading Mode may not act on.
+IN_PROC_BROWSER_TEST_F(ReadAnythingUntrustedPageHandlerTest,
+                       OnCopyAndCollapseSelection_FocusedCrossSiteIframe) {
+  base::FilePath test_data_dir;
+  ASSERT_TRUE(
+      base::PathService::Get(base::DIR_SRC_TEST_DATA_ROOT, &test_data_dir));
+  embedded_test_server()->ServeFilesFromDirectory(
+      test_data_dir.AppendASCII("content/test/data/"));
+  ASSERT_TRUE(embedded_test_server()->Start());
+  ASSERT_TRUE(ui_test_utils::NavigateToURL(
+      browser(), embedded_test_server()->GetURL(
+                     "a.com", "/cross_site_iframe_factory.html?a(b)")));
+
+  content::WebContents* main_contents =
+      browser()->GetActiveTabInterface()->GetContents();
+  content::RenderFrameHost* main_frame = main_contents->GetPrimaryMainFrame();
+  content::RenderFrameHost* child_frame = content::ChildFrameAt(main_frame, 0);
+  ASSERT_TRUE(child_frame);
+  main_contents->Focus();
+  auto focus = [&](content::RenderFrameHost* frame) {
+    ASSERT_TRUE(content::ExecJs(frame, "window.focus();"));
+    ASSERT_TRUE(base::test::RunUntil(
+        [&]() { return main_contents->GetFocusedFrame() == frame; }));
+  };
+
+  SetUpHandler();
+  content::RenderFrameHost* rfh = web_contents_->GetPrimaryMainFrame();
+  base::HistogramTester histogram_tester;
+  // WebContents::Copy() records this action when it sends the command on.
+  base::UserActionTester user_action_tester;
+  base::test::TestFuture<bool> collapse_applied;
+
+  focus(child_frame);
+  GrantUserActivation(rfh);
+  handler_remote_->OnCopy();
+  handler_remote_->OnCollapseSelection(collapse_applied.GetCallback());
+  EXPECT_FALSE(collapse_applied.Take());
+  EXPECT_EQ(user_action_tester.GetActionCount("Copy"), 0);
+  histogram_tester.ExpectUniqueSample(
+      "Accessibility.ReadAnything.RendererRequestForCopy.Result",
+      ReadAnythingRendererRequestResult::kNotObservedTree,
+      /*expected_bucket_count=*/1);
+  histogram_tester.ExpectUniqueSample(
+      "Accessibility.ReadAnything.RendererRequestForCollapseSelection.Result",
+      ReadAnythingRendererRequestResult::kNotObservedTree,
+      /*expected_bucket_count=*/1);
+
+  // With focus in the main frame instead, both go through.
+  focus(main_frame);
+  GrantUserActivation(rfh);
+  handler_remote_->OnCopy();
+  handler_remote_->OnCollapseSelection(collapse_applied.GetCallback());
+  EXPECT_TRUE(collapse_applied.Take());
+  EXPECT_EQ(user_action_tester.GetActionCount("Copy"), 1);
+  histogram_tester.ExpectBucketCount(
+      "Accessibility.ReadAnything.RendererRequestForCopy.Result",
+      ReadAnythingRendererRequestResult::kAllowed, 1);
+  histogram_tester.ExpectBucketCount(
+      "Accessibility.ReadAnything.RendererRequestForCollapseSelection.Result",
+      ReadAnythingRendererRequestResult::kAllowed, 1);
 }
 
 IN_PROC_BROWSER_TEST_F(ReadAnythingUntrustedPageHandlerTest,
@@ -4926,6 +4992,22 @@ IN_PROC_BROWSER_TEST_F(ReadAnythingUntrustedPageHandlerTest,
   EXPECT_FALSE(selection_applied.Get());
   histogram_tester.ExpectUniqueSample(
       "Accessibility.ReadAnything.RendererRequestForSelection.Result",
+      ReadAnythingRendererRequestResult::kDisallowedActionOnPageType,
+      /*expected_bucket_count=*/1);
+
+  // Copy and collapse-selection requests are dropped: they act on the tab's
+  // focused frame, here the chrome:// main frame.
+  GrantUserActivation(rfh);
+  base::test::TestFuture<bool> collapse_applied;
+  handler_remote_->OnCopy();
+  handler_remote_->OnCollapseSelection(collapse_applied.GetCallback());
+  EXPECT_FALSE(collapse_applied.Get());
+  histogram_tester.ExpectUniqueSample(
+      "Accessibility.ReadAnything.RendererRequestForCopy.Result",
+      ReadAnythingRendererRequestResult::kDisallowedActionOnPageType,
+      /*expected_bucket_count=*/1);
+  histogram_tester.ExpectUniqueSample(
+      "Accessibility.ReadAnything.RendererRequestForCollapseSelection.Result",
       ReadAnythingRendererRequestResult::kDisallowedActionOnPageType,
       /*expected_bucket_count=*/1);
 }
@@ -5033,6 +5115,17 @@ IN_PROC_BROWSER_TEST_F(ReadAnythingUntrustedPageHandlerTest,
       "Accessibility.ReadAnything.RendererRequestForSelection.Result",
       ReadAnythingRendererRequestResult::kAllowed,
       /*expected_bucket_count=*/1);
+
+  // Copy requests succeed: the tab's focused frame is a PDF frame.
+  GrantUserActivation(rfh);
+  base::UserActionTester user_action_tester;
+  handler_remote_->OnCopy();
+  handler_remote_.FlushForTesting();
+  EXPECT_EQ(user_action_tester.GetActionCount("Copy"), 1);
+  histogram_tester.ExpectUniqueSample(
+      "Accessibility.ReadAnything.RendererRequestForCopy.Result",
+      ReadAnythingRendererRequestResult::kAllowed,
+      /*expected_bucket_count=*/1);
 }
 
 IN_PROC_BROWSER_TEST_F(ReadAnythingUntrustedPageHandlerTest,
@@ -5082,6 +5175,17 @@ IN_PROC_BROWSER_TEST_F(ReadAnythingUntrustedPageHandlerTest,
   EXPECT_TRUE(selection_applied.Get());
   histogram_tester.ExpectUniqueSample(
       "Accessibility.ReadAnything.RendererRequestForSelection.Result",
+      ReadAnythingRendererRequestResult::kAllowed,
+      /*expected_bucket_count=*/1);
+
+  // Copy succeeds on a local PDF: the tab's focused frame is a PDF frame.
+  GrantUserActivation(rfh);
+  base::UserActionTester user_action_tester;
+  handler_remote_->OnCopy();
+  handler_remote_.FlushForTesting();
+  EXPECT_EQ(user_action_tester.GetActionCount("Copy"), 1);
+  histogram_tester.ExpectUniqueSample(
+      "Accessibility.ReadAnything.RendererRequestForCopy.Result",
       ReadAnythingRendererRequestResult::kAllowed,
       /*expected_bucket_count=*/1);
 }

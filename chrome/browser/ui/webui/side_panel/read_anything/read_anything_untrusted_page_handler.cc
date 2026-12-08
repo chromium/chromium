@@ -327,6 +327,10 @@ constexpr std::string_view kRendererScrollRequestHistogram =
     "Accessibility.ReadAnything.RendererRequestForScrollToTargetNode.Result";
 constexpr std::string_view kRendererSelectionRequestHistogram =
     "Accessibility.ReadAnything.RendererRequestForSelection.Result";
+constexpr std::string_view kRendererCopyRequestHistogram =
+    "Accessibility.ReadAnything.RendererRequestForCopy.Result";
+constexpr std::string_view kRendererCollapseSelectionRequestHistogram =
+    "Accessibility.ReadAnything.RendererRequestForCollapseSelection.Result";
 
 // The contents MIME type is fixed when the main frame commits, so this reliably
 // identifies full-page PDFs before their content frame exists.
@@ -401,6 +405,16 @@ bool IsClickableLinkNode(const ui::AXNode& node) {
   return ui::IsLink(node.GetRole()) &&
          GURL(node.GetStringAttribute(ax::mojom::StringAttribute::kUrl))
              .SchemeIsHTTPOrHTTPS();
+}
+
+// Returns the tree ID of the focused frame of `contents`, or of its primary
+// main frame if no frame has focus.
+ui::AXTreeID GetFocusedFrameTreeId(content::WebContents* contents) {
+  content::RenderFrameHost* frame = contents->GetFocusedFrame();
+  if (!frame) {
+    frame = contents->GetPrimaryMainFrame();
+  }
+  return frame->GetAXTreeID();
 }
 
 }  // namespace
@@ -944,9 +958,13 @@ void ReadAnythingUntrustedPageHandler::OnCopy() {
     return;
   }
 
-  if (tab_->GetContents()) {
-    tab_->GetContents()->Copy();
+  content::WebContents* contents = tab_->GetContents();
+  if (!contents || !CheckAndRecordRendererRequestAllowed(
+                       GetFocusedFrameTreeId(contents),
+                       kRendererCopyRequestHistogram, "copy")) {
+    return;
   }
+  contents->Copy();
 }
 
 content::WebContents* ReadAnythingUntrustedPageHandler::GetWebContents() const {
@@ -1705,11 +1723,15 @@ void ReadAnythingUntrustedPageHandler::OnCollapseSelection(
     return;
   }
 
-  if (!main_observer_ || !main_observer_->web_contents()) {
+  content::WebContents* contents = tab_->GetContents();
+  if (!contents ||
+      !CheckAndRecordRendererRequestAllowed(
+          GetFocusedFrameTreeId(contents),
+          kRendererCollapseSelectionRequestHistogram, "collapse selection")) {
     std::move(callback).Run(false);
     return;
   }
-  main_observer_->web_contents()->CollapseSelection();
+  contents->CollapseSelection();
   std::move(callback).Run(true);
 }
 
