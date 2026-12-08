@@ -88,7 +88,6 @@ source_set("internal") {
     "//services/metrics/public/cpp:ukm_builders",
     "//services/network/public/cpp",
     "//services/service_manager/public/cpp",
-    "//url",
   ]
 
   # TODO(crbug.com/40120259): Enable this on Fuchsia
@@ -218,10 +217,7 @@ source_set("unit_tests") {
     "//net",
     "//net/traffic_annotation:test_support",
     "//services/metrics/public/cpp:ukm_builders",
-    "//services/network/public/cpp",
-    "//services/network/public/mojom",
     "//testing/gmock",
     "//testing/gtest",
-    "//url",
   ]
 }

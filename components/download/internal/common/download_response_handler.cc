@@ -7,9 +7,7 @@
 #include <memory>
 
 #include "base/byte_size.h"
-#include "base/feature_list.h"
 #include "base/metrics/histogram_functions.h"
-#include "components/download/public/common/download_features.h"
 #include "components/download/public/common/download_stats.h"
 #include "components/download/public/common/download_url_parameters.h"
 #include "components/download/public/common/download_utils.h"
@@ -17,7 +15,6 @@
 #include "services/network/public/cpp/record_ontransfersizeupdate_utils.h"
 #include "services/network/public/cpp/resource_request.h"
 #include "services/network/public/mojom/early_hints.mojom.h"
-#include "url/origin.h"
 
 namespace download {
 
@@ -95,8 +92,6 @@ DownloadResponseHandler::DownloadResponseHandler(
       has_strong_validators_(false),
       credentials_mode_(resource_request->credentials_mode),
       fetch_request_mode_(fetch_request_mode),
-      update_first_party_url_on_redirect_(
-          resource_request->update_first_party_url_on_redirect),
       is_partial_request_(save_info_->offset > 0),
       completed_(false),
       require_safety_checks_(require_safety_checks),
@@ -271,13 +266,6 @@ void DownloadResponseHandler::OnReceiveRedirect(
   method_ = redirect_info.new_method;
   referrer_ = GURL(redirect_info.new_referrer);
   referrer_policy_ = redirect_info.new_referrer_policy;
-  if (isolation_info_.has_value() && !isolation_info_->IsEmpty() &&
-      base::FeatureList::IsEnabled(
-          features::kPreserveParallelDownloadRequestInfo)) {
-    isolation_info_ = isolation_info_->CreateForRedirect(
-        url::Origin::Create(redirect_info.new_url),
-        update_first_party_url_on_redirect_);
-  }
   delegate_->OnReceiveRedirect();
 }
 

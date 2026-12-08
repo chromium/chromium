@@ -6,7 +6,6 @@
 
 #include <memory>
 
-#include "base/feature_list.h"
 #include "base/memory/weak_ptr.h"
 #include "components/download/internal/common/download_job_impl.h"
 #include "components/download/internal/common/parallel_download_job.h"
@@ -15,7 +14,6 @@
 #include "components/download/public/common/download_features.h"
 #include "components/download/public/common/download_item.h"
 #include "net/http/http_connection_info.h"
-#include "services/network/public/mojom/fetch_api.mojom-shared.h"
 
 namespace download {
 
@@ -62,19 +60,6 @@ bool IsParallelizableDownload(const DownloadCreateInfo& create_info,
     return false;
   }
 
-  // Parallel range sub-requests send conditional validator headers
-  // (If-Match / If-Unmodified-Since) directly to the final URL without
-  // re-running CORS preflights, sticky redirect tainting, or response-level
-  // cross-origin filtering, and assume unrestricted credential inclusion.
-  if ((create_info.fetch_request_mode !=
-           ::network::mojom::RequestMode::kNavigate ||
-       create_info.credentials_mode !=
-           ::network::mojom::CredentialsMode::kInclude) &&
-      base::FeatureList::IsEnabled(
-          features::kPreserveParallelDownloadRequestInfo)) {
-    return false;
-  }
-
   // To enable parallel download, following conditions need to be satisfied.
   // 1. Feature |kParallelDownloading| enabled.
   // 2. Strong validators response headers. i.e. ETag and Last-Modified.
@@ -82,9 +67,8 @@ bool IsParallelizableDownload(const DownloadCreateInfo& create_info,
   // 4. Content-Length header.
   // 5. Content-Length is no less than the minimum slice size configuration, or
   // persisted slices alreay exist.
-  // 6. HTTP/1.1 protocol, or HTTP/2 / QUIC when enabled.
+  // 6. HTTP/1.1 protocol, not QUIC nor HTTP/1.0.
   // 7. HTTP or HTTPS scheme with GET method in the initial request.
-  // 8. Navigation request mode with unrestricted credential inclusion.
 
   // Etag and last modified are stored into DownloadCreateInfo in
   // DownloadRequestCore only if the response header complies to the strong

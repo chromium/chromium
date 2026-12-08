@@ -29,10 +29,6 @@ class COMPONENTS_DOWNLOAD_EXPORT DownloadJobFactory {
   DownloadJobFactory(const DownloadJobFactory&) = delete;
   DownloadJobFactory& operator=(const DownloadJobFactory&) = delete;
 
-  // Creates a `DownloadJob` for `download_item` based on `create_info`. Returns
-  // a `ParallelDownloadJob` only when parallel downloading is enabled and
-  // `create_info` satisfies all parallelization preconditions (including
-  // navigation request mode and unrestricted credential inclusion).
   static std::unique_ptr<DownloadJob> CreateJob(
       DownloadItem* download_item,
       DownloadJob::CancelRequestCallback cancel_request_callback,

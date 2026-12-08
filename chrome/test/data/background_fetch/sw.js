@@ -54,13 +54,6 @@ self.addEventListener('backgroundfetchsuccess', e => {
       const response = await records[0].responseReady;
       return postToWindowClients(await response.text());
     }
-    if (e.registration.id === 'check-parallel-response-body') {
-      const records = await e.registration.matchAll();
-      const response = await records[0].responseReady;
-      const text = await response.text();
-      return postToWindowClients(`${response.type}:len=${text.length}:auth=${
-          text.includes('S')}:pub=${text.includes('P')}`);
-    }
     return postToWindowClients(e.type);
   }));
 });

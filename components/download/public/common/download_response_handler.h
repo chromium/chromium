@@ -117,7 +117,6 @@ class COMPONENTS_DOWNLOAD_EXPORT DownloadResponseHandler
   ::network::mojom::CredentialsMode credentials_mode_;
   ::network::mojom::RequestMode fetch_request_mode_;
   std::optional<net::IsolationInfo> isolation_info_;
-  const bool update_first_party_url_on_redirect_;
   bool is_partial_request_;
   bool completed_;
   bool require_safety_checks_;

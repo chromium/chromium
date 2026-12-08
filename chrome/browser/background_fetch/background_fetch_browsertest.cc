@@ -4,7 +4,6 @@
 
 #include <atomic>
 #include <memory>
-#include <string_view>
 
 #include "base/check_op.h"
 #include "base/files/file_util.h"
@@ -38,10 +37,7 @@
 #include "components/download/public/background_service/background_download_service.h"
 #include "components/download/public/background_service/features.h"
 #include "components/download/public/background_service/logger.h"
-#include "components/download/public/common/download_features.h"
 #include "components/download/public/common/download_item.h"
-#include "components/download/public/common/parallel_download_configs.h"
-#include "components/download/public/common/simple_download_manager.h"
 #include "components/metrics/content/subprocess_metrics_provider.h"
 #include "components/offline_items_collection/core/offline_content_aggregator.h"
 #include "components/offline_items_collection/core/offline_content_provider.h"
@@ -57,7 +53,6 @@
 #include "content/public/test/network_connection_change_simulator.h"
 #include "net/base/network_change_notifier.h"
 #include "net/dns/mock_host_resolver.h"
-#include "net/test/embedded_test_server/controllable_http_response.h"
 #include "net/test/embedded_test_server/embedded_test_server.h"
 #include "net/test/embedded_test_server/http_request.h"
 #include "net/test/embedded_test_server/http_response.h"
@@ -1735,165 +1730,4 @@ IN_PROC_BROWSER_TEST_F(
             RunFetchAndGetMessage("credentialed", credentialed_url,
                                   "{mode: 'cors', credentials: 'include'}"));
   EXPECT_TRUE(credentialed_endpoint_saw_cookie_.load());
-}
-
-class BackgroundFetchParallelDownloadCorsBrowserTest
-    : public BackgroundFetchBrowserTest {
- public:
-  static constexpr size_t kResourceBytes = 4096;
-  static constexpr size_t kInitialChunkBytes = 1024;
-  static constexpr char kResourcePath[] = "/parallel_resource";
-
-  BackgroundFetchParallelDownloadCorsBrowserTest() {
-    feature_list_.InitWithFeaturesAndParameters(
-        {{download::kDownloadServiceFeature,
-          {{"retry_delay_ms", "20"},
-           {"start_up_delay_ms", "0"},
-           {"network_change_delay_ms", "0"}}},
-         {download::features::kParallelDownloading,
-          {{download::kMinSliceSizeFinchKey, "1"},
-           {download::kParallelRequestCountFinchKey, "3"},
-           {download::kParallelRequestDelayFinchKey, "0"},
-           {download::kParallelRequestRemainingTimeFinchKey, "0"}}}},
-        {});
-  }
-
-  void SetUpOnMainThread() override {
-    host_resolver()->AddRule("*", "127.0.0.1");
-    content::NetworkConnectionChangeSimulator().SetConnectionType(
-        net::NetworkChangeNotifier::ConnectionType::CONNECTION_ETHERNET);
-
-    cross_origin_server_ = std::make_unique<net::EmbeddedTestServer>(
-        net::EmbeddedTestServer::TYPE_HTTPS);
-    cross_origin_server_->SetSSLConfig(
-        net::EmbeddedTestServer::CERT_TEST_NAMES);
-    cross_origin_server_->RegisterRequestMonitor(base::BindRepeating(
-        &BackgroundFetchParallelDownloadCorsBrowserTest::MonitorRequest,
-        base::Unretained(this)));
-    initial_response_ =
-        std::make_unique<net::test_server::ControllableHttpResponse>(
-            cross_origin_server_.get(), kResourcePath);
-    ASSERT_TRUE(cross_origin_server_->Start());
-
-    BackgroundFetchBrowserTest::SetUpOnMainThread();
-  }
-
-  void TearDownOnMainThread() override {
-    if (cross_origin_server_ && cross_origin_server_->Started()) {
-      EXPECT_TRUE(cross_origin_server_->ShutdownAndWaitUntilComplete());
-    }
-    initial_response_.reset();
-    BackgroundFetchBrowserTest::TearDownOnMainThread();
-  }
-
- protected:
-  void RunCrossSiteBackgroundFetchWithoutParallelization(
-      std::string_view credentials_mode) {
-    SetPermission(ContentSettingsType::AUTOMATIC_DOWNLOADS,
-                  CONTENT_SETTING_ALLOW);
-    ASSERT_TRUE(content::SetCookie(
-        browser()->GetProfile(), cross_origin_server_->GetURL("b.test", "/"),
-        "session_id=authenticated; Path=/; SameSite=Strict; HttpOnly; Secure"));
-
-    const GURL cross_site_url =
-        cross_origin_server_->GetURL("b.test", kResourcePath);
-    const std::string script = content::JsReplace(
-        "window.parallelBodyPromise = new Promise(resolve => {"
-        "  navigator.serviceWorker.addEventListener("
-        "      'message', e => resolve(e.data), {once: true});"
-        "});"
-        "navigator.serviceWorker.startMessages();"
-        "navigator.serviceWorker.ready.then(reg =>"
-        "  reg.backgroundFetch.fetch('check-parallel-response-body',"
-        "      new Request($1, {mode: 'cors', credentials: $2}))"
-        ").then(() => 'ok');",
-        cross_site_url, credentials_mode);
-
-    offline_content_provider_observer_->ResumeOnNextUpdate();
-    ASSERT_EQ("ok", RunScript(script));
-
-    initial_response_->WaitForRequest();
-    ASSERT_FALSE(initial_response_->http_request()->headers.contains("Cookie"));
-    initial_response_->Send(
-        "HTTP/1.1 200 OK\r\n"
-        "Connection: close\r\n"
-        "Content-Type: application/octet-stream\r\n"
-        "Access-Control-Allow-Origin: *\r\n"
-        "Accept-Ranges: bytes\r\n"
-        "ETag: \"parallel-bgfetch-etag\"\r\n"
-        "Last-Modified: Tue, 15 Nov 1994 12:45:26 GMT\r\n"
-        "Cache-Control: no-store\r\n"
-        "Content-Length: " +
-        base::NumberToString(kResourceBytes) + "\r\n\r\n" +
-        std::string(kInitialChunkBytes, 'P'));
-
-    // Wait until the initial chunk is written and the download file is
-    // initialized, which is when ParallelDownloadJob would spawn slices.
-    content::DownloadManager* download_manager =
-        browser()->GetProfile()->GetDownloadManager();
-    download::DownloadItem* download_item = nullptr;
-    ASSERT_TRUE(base::test::RunUntil([&]() {
-      download::SimpleDownloadManager::DownloadVector downloads;
-      download_manager->GetAllDownloads(&downloads);
-      for (download::DownloadItem* item : downloads) {
-        if (item->GetURL() == cross_site_url &&
-            item->GetReceivedBytes() >=
-                static_cast<int64_t>(kInitialChunkBytes)) {
-          download_item = item;
-          return true;
-        }
-      }
-      return false;
-    }));
-    EXPECT_FALSE(download_item->IsParallelDownload());
-    content::RunAllTasksUntilIdle();
-
-    initial_response_->Send(
-        std::string(kResourceBytes - kInitialChunkBytes, 'P'));
-    initial_response_->Done();
-
-    EXPECT_EQ("cors:len=4096:auth=false:pub=true",
-              RunScript("window.parallelBodyPromise"));
-    EXPECT_EQ(1, request_count_.load());
-    EXPECT_EQ(0, range_request_count_.load());
-    EXPECT_EQ(0, cookie_request_count_.load());
-    EXPECT_EQ(0, navigate_mode_request_count_.load());
-  }
-
- private:
-  void MonitorRequest(const net::test_server::HttpRequest& request) {
-    if (request.relative_url != kResourcePath) {
-      return;
-    }
-    request_count_.fetch_add(1);
-    if (request.headers.contains("Range")) {
-      range_request_count_.fetch_add(1);
-    }
-    if (request.headers.contains("Cookie")) {
-      cookie_request_count_.fetch_add(1);
-    }
-    if (auto it = request.headers.find("Sec-Fetch-Mode");
-        it != request.headers.end() && it->second == "navigate") {
-      navigate_mode_request_count_.fetch_add(1);
-    }
-  }
-
-  base::test::ScopedFeatureList feature_list_;
-  std::atomic<int> request_count_{0};
-  std::atomic<int> range_request_count_{0};
-  std::atomic<int> cookie_request_count_{0};
-  std::atomic<int> navigate_mode_request_count_{0};
-  std::unique_ptr<net::test_server::ControllableHttpResponse> initial_response_;
-  std::unique_ptr<net::EmbeddedTestServer> cross_origin_server_;
-};
-
-IN_PROC_BROWSER_TEST_F(BackgroundFetchParallelDownloadCorsBrowserTest,
-                       PreservesCredentialsOmitWhenParallelDownloadEnabled) {
-  RunCrossSiteBackgroundFetchWithoutParallelization("omit");
-}
-
-IN_PROC_BROWSER_TEST_F(
-    BackgroundFetchParallelDownloadCorsBrowserTest,
-    PreservesCredentialsSameOriginWhenParallelDownloadEnabled) {
-  RunCrossSiteBackgroundFetchWithoutParallelization("same-origin");
 }
