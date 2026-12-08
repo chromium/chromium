@@ -41,6 +41,7 @@ import androidx.test.filters.MediumTest;
 import androidx.test.runner.lifecycle.Stage;
 
 import org.hamcrest.Matcher;
+import org.hamcrest.Matchers;
 import org.junit.After;
 import org.junit.Assert;
 import org.junit.Before;
@@ -57,6 +58,8 @@ import org.chromium.base.test.BaseActivityTestRule;
 import org.chromium.base.test.util.ApplicationTestUtils;
 import org.chromium.base.test.util.Batch;
 import org.chromium.base.test.util.CommandLineFlags;
+import org.chromium.base.test.util.Criteria;
+import org.chromium.base.test.util.CriteriaHelper;
 import org.chromium.base.test.util.DisableIf;
 import org.chromium.base.test.util.Feature;
 import org.chromium.base.test.util.Features;
@@ -930,7 +933,8 @@ public class FullscreenSigninAndHistorySyncIntegrationTest {
 
         launchActivity(/* shouldReplaceProgressBars= */ true, config);
 
-        waitForView(withId(R.id.signin_fre_continue_button)).performViewAction(scrollTo());
+        waitForLoadedSignInScreen();
+        onView(withId(R.id.signin_fre_continue_button)).perform(scrollTo());
 
         mRenderTestRule.render(
                 mActivityTestRule.getActivity().findViewById(android.R.id.content),
@@ -965,7 +969,7 @@ public class FullscreenSigninAndHistorySyncIntegrationTest {
         launchActivity(/* shouldReplaceProgressBars= */ true, config);
 
         // Wait for the sign-in screen to show.
-        waitForView(withId(R.id.signin_fre_continue_button));
+        waitForLoadedSignInScreen();
 
         mRenderTestRule.render(
                 mActivityTestRule.getActivity().findViewById(android.R.id.content),
@@ -1431,5 +1435,19 @@ public class FullscreenSigninAndHistorySyncIntegrationTest {
         var view = waitForView(matcher);
         view.performViewAction(scrollTo());
         view.click();
+    }
+
+    private void waitForLoadedSignInScreen() {
+        waitForView(withId(R.id.signin_fre_continue_button));
+        CriteriaHelper.pollUiThread(
+                () -> {
+                    for (int viewId : new int[] {R.id.signin_fre_continue_button, R.id.title}) {
+                        View view = mActivity.findViewById(viewId);
+                        Criteria.checkThat(view, Matchers.notNullValue());
+                        Criteria.checkThat(view.isShown(), Matchers.is(true));
+                        Criteria.checkThat(view.getTransitionAlpha(), Matchers.is(1.0f));
+                        Criteria.checkThat(view.getAlpha(), Matchers.is(1.0f));
+                    }
+                });
     }
 }
