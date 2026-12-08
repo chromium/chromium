@@ -606,6 +606,9 @@ void WaylandInputMethodContext::SetSurroundingText(
     const gfx::Range& text_range,
     const gfx::Range& composition_range,
     const gfx::Range& selection_range) {
+  if (IsPasswordInput()) {
+    return;
+  }
   DVLOG(1) << __func__ << " text=" << text << " text_range=" << text_range
            << " composition_range=" << composition_range
            << " selection_range=" << selection_range;
@@ -642,7 +645,7 @@ void WaylandInputMethodContext::SendSurroundingText(
     const gfx::Range& text_range,
     const gfx::Range& composition_range,
     const gfx::Range& selection_range) {
-  if (!text_input_v3_ && !text_input_v1_) {
+  if (IsPasswordInput() || (!text_input_v3_ && !text_input_v1_)) {
     return;
   }
 
@@ -715,6 +718,12 @@ void WaylandInputMethodContext::SendSurroundingText(
     text_input_v1_->SetSurroundingText(text_utf8, relocated_preedit_range,
                                        relocated_selection_range);
   }
+}
+
+bool WaylandInputMethodContext::IsPasswordInput() const {
+  return attributes_.input_type == TEXT_INPUT_TYPE_PASSWORD ||
+         (attributes_.flags & (TEXT_INPUT_FLAG_HAS_BEEN_PASSWORD |
+                               TEXT_INPUT_FLAG_HAS_BEEN_CUSTOM_PASSWORD));
 }
 
 VirtualKeyboardController*

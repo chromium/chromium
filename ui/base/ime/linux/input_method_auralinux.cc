@@ -386,6 +386,11 @@ void InputMethodAuraLinux::OnCaretBoundsChanged(const TextInputClient* client) {
   NotifyTextInputCaretBoundsChanged(client);
   context_->SetCursorLocation(GetTextInputClient()->GetCaretBounds());
 
+  const TextInputType type = GetTextInputType();
+  if (type == TEXT_INPUT_TYPE_NONE || type == TEXT_INPUT_TYPE_PASSWORD) {
+    return;
+  }
+
   gfx::Range text_range, composition_range, selection_range;
   std::u16string text;
   if (client->GetTextRange(&text_range) &&

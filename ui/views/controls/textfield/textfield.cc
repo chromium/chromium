@@ -351,6 +351,9 @@ void Textfield::SetTextInputFlags(int flags) {
   }
 
   text_input_flags_ = flags;
+  if (GetInputMethod()) {
+    GetInputMethod()->OnTextInputTypeChanged(this);
+  }
   OnPropertyChanged(&text_input_flags_, PropertyEffects::kNone);
 }
 
@@ -2192,6 +2195,9 @@ bool Textfield::ShouldDoLearning() {
 bool Textfield::SetCompositionFromExistingText(
     const gfx::Range& range,
     const std::vector<ui::ImeTextSpan>& ui_ime_text_spans) {
+  if (!ImeEditingAllowed()) {
+    return false;
+  }
   // TODO(crbug.com/41452689): Support custom text spans.
   CHECK(!model_->HasCompositionText(), base::NotFatalUntil::M163);
   OnBeforeUserAction();
@@ -3273,7 +3279,8 @@ void Textfield::UpdateContextMenu() {
 bool Textfield::ImeEditingAllowed() const {
   // Disallow input method editing of password fields.
   ui::TextInputType t = GetTextInputType();
-  return (t != ui::TEXT_INPUT_TYPE_NONE && t != ui::TEXT_INPUT_TYPE_PASSWORD);
+  return t != ui::TEXT_INPUT_TYPE_NONE && t != ui::TEXT_INPUT_TYPE_PASSWORD &&
+         !(text_input_flags_ & ui::TEXT_INPUT_FLAG_HAS_BEEN_PASSWORD);
 }
 
 void Textfield::RevealPasswordChar(std::optional<size_t> index,

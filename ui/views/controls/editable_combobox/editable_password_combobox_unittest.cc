@@ -11,17 +11,23 @@
 
 #include "base/functional/callback.h"
 #include "base/memory/raw_ptr.h"
+#include "base/memory/raw_ref.h"
 #include "base/test/mock_callback.h"
 #include "build/build_config.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "ui/base/ime/input_method.h"
+#include "ui/base/ime/input_method_observer.h"
+#include "ui/base/ime/text_input_client.h"
 #include "ui/base/ime/text_input_flags.h"
+#include "ui/base/ime/text_input_type.h"
 #include "ui/base/models/combobox_model.h"
 #include "ui/base/models/menu_model.h"
 #include "ui/base/models/simple_combobox_model.h"
 #include "ui/events/test/event_generator.h"
 #include "ui/events/types/event_type.h"
 #include "ui/gfx/geometry/point.h"
+#include "ui/gfx/range/range.h"
 #include "ui/gfx/render_text.h"
 #include "ui/views/accessibility/view_accessibility.h"
 #include "ui/views/controls/button/button.h"
@@ -75,6 +81,8 @@ class EditablePasswordComboboxTest : public ViewsTestBase {
   }
 
   Textfield& GetTextfield() { return combobox()->GetTextfield(); }
+
+  Widget* widget() { return widget_.get(); }
 
   base::MockCallback<Button::PressedCallback::Callback>* eye_mock_callback() {
     return &eye_callback_;
@@ -156,6 +164,8 @@ TEST_F(EditablePasswordComboboxTest, PasswordCanBeHiddenAndRevealed) {
   EXPECT_EQ(u"item1", GetItemAt(1));
   EXPECT_TRUE(GetTextfield().GetTextInputFlags() &
               ui::TEXT_INPUT_FLAG_HAS_BEEN_PASSWORD);
+  gfx::Range range;
+  EXPECT_FALSE(GetTextfield().GetTextRange(&range));
 
   combobox()->RevealPasswords(/*revealed=*/false);
   EXPECT_FALSE(combobox()->ArePasswordsRevealed());
@@ -163,6 +173,64 @@ TEST_F(EditablePasswordComboboxTest, PasswordCanBeHiddenAndRevealed) {
   EXPECT_EQ(kObscuredPassword, GetItemAt(1));
   EXPECT_TRUE(GetTextfield().GetTextInputFlags() &
               ui::TEXT_INPUT_FLAG_HAS_BEEN_PASSWORD);
+  EXPECT_FALSE(GetTextfield().GetTextRange(&range));
+}
+
+TEST_F(EditablePasswordComboboxTest,
+       RevealPasswordsPreservesPasswordFlagsDuringNotifications) {
+  class PasswordNotificationObserver : public ui::InputMethodObserver {
+   public:
+    explicit PasswordNotificationObserver(const ui::TextInputClient& expected)
+        : expected_(expected) {}
+
+    void OnFocus() override {}
+    void OnBlur() override {}
+    void OnCaretBoundsChanged(const ui::TextInputClient* client) override {
+      if (client == &expected_.get()) {
+        VerifyProtected(client);
+      }
+    }
+    void OnTextInputStateChanged(const ui::TextInputClient* client) override {
+      if (client == &expected_.get()) {
+        ++state_changes_;
+        VerifyProtected(client);
+      }
+    }
+    void OnInputMethodDestroyed(const ui::InputMethod* input_method) override {}
+
+    int state_changes() const { return state_changes_; }
+
+   private:
+    void VerifyProtected(const ui::TextInputClient* client) {
+      const bool is_password =
+          client->GetTextInputType() == ui::TEXT_INPUT_TYPE_PASSWORD ||
+          (client->GetTextInputFlags() & ui::TEXT_INPUT_FLAG_HAS_BEEN_PASSWORD);
+      EXPECT_TRUE(is_password);
+      gfx::Range range;
+      EXPECT_FALSE(client->GetTextRange(&range));
+    }
+
+    const raw_ref<const ui::TextInputClient> expected_;
+    int state_changes_ = 0;
+  };
+
+  GetTextfield().RequestFocus();
+  GetTextfield().SetText(u"item0");
+
+  ui::InputMethod* input_method = widget()->GetInputMethod();
+  ASSERT_TRUE(input_method);
+  PasswordNotificationObserver observer(GetTextfield());
+  input_method->AddObserver(&observer);
+
+  combobox()->RevealPasswords(/*revealed=*/true);
+  combobox()->RevealPasswords(/*revealed=*/false);
+
+  input_method->RemoveObserver(&observer);
+  // Not all platform InputMethod implementations notify observers on
+  // OnCaretBoundsChanged() in unit tests (e.g. Mac, Fuchsia, and Windows
+  // without TSFBridge), though OnCaretBoundsChanged() is still checked above
+  // whenever fired.
+  EXPECT_GT(observer.state_changes(), 0);
 }
 
 TEST_F(EditablePasswordComboboxTest, EyeButtonClickInvokesCallback) {

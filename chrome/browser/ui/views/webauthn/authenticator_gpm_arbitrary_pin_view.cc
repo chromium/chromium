@@ -60,10 +60,10 @@ AuthenticatorGPMArbitraryPinView::~AuthenticatorGPMArbitraryPinView() = default;
 void AuthenticatorGPMArbitraryPinView::OnRevealButtonClicked() {
   pin_revealed_ = !pin_revealed_;
   reveal_button_->SetToggled(pin_revealed_);
-  pin_textfield_->SetTextInputType(
-      pin_revealed_ ? ui::TEXT_INPUT_TYPE_TEXT : ui::TEXT_INPUT_TYPE_PASSWORD);
   pin_textfield_->SetTextInputFlags(pin_textfield_->GetTextInputFlags() |
                                     ui::TEXT_INPUT_FLAG_HAS_BEEN_PASSWORD);
+  pin_textfield_->SetTextInputType(
+      pin_revealed_ ? ui::TEXT_INPUT_TYPE_TEXT : ui::TEXT_INPUT_TYPE_PASSWORD);
 }
 
 void AuthenticatorGPMArbitraryPinView::RequestFocus() {

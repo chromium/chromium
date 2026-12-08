@@ -152,6 +152,7 @@ class WaylandInputMethodContext : public LinuxInputMethodContext,
                            const gfx::Range& text_range,
                            const gfx::Range& composition_range,
                            const gfx::Range& selection_range);
+  bool IsPasswordInput() const;
 
   const raw_ptr<WaylandConnection>
       connection_;  // TODO(jani) Handle this better

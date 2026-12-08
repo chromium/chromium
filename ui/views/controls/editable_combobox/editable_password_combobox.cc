@@ -142,10 +142,10 @@ void EditablePasswordCombobox::RevealPasswords(bool revealed) {
     return;
   }
   are_passwords_revealed_ = revealed;
-  GetTextfield().SetTextInputType(revealed ? ui::TEXT_INPUT_TYPE_TEXT
-                                           : ui::TEXT_INPUT_TYPE_PASSWORD);
   GetTextfield().SetTextInputFlags(GetTextfield().GetTextInputFlags() |
                                    ui::TEXT_INPUT_FLAG_HAS_BEEN_PASSWORD);
+  GetTextfield().SetTextInputType(revealed ? ui::TEXT_INPUT_TYPE_TEXT
+                                           : ui::TEXT_INPUT_TYPE_PASSWORD);
   eye_->SetToggled(revealed);
   UpdateMenu();
 }

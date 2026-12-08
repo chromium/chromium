@@ -2462,6 +2462,62 @@ TEST_F(WaylandInputMethodContextWithMockV3Test,
             kSelectionRange);
 }
 
+TEST_F(WaylandInputMethodContextWithMockV3Test, SetSurroundingTextForPassword) {
+  const std::u16string kText = u"sample_text";
+  constexpr gfx::Range kTextRange(0, 11);
+  constexpr gfx::Range kSelectionRange(0, 11);
+
+  LinuxInputMethodContext::TextInputClientAttributes attributes;
+  attributes.input_type = TEXT_INPUT_TYPE_PASSWORD;
+  input_method_context_->UpdateFocus(true, TEXT_INPUT_TYPE_NONE, attributes,
+                                     ui::TextInputClient::FOCUS_REASON_OTHER);
+
+  EXPECT_CALL(*mock_wrapper_, SetSurroundingText(_, _, _)).Times(0);
+  input_method_context_->SetSurroundingText(
+      kText, kTextRange, gfx::Range::InvalidRange(), kSelectionRange);
+  EXPECT_TRUE(input_method_context_->predicted_state_for_testing()
+                  .surrounding_text.empty());
+  input_method_context_->SendPredictedSurroundingText();
+
+  attributes.input_type = TEXT_INPUT_TYPE_TEXT;
+  attributes.flags = TEXT_INPUT_FLAG_HAS_BEEN_PASSWORD;
+  input_method_context_->UpdateFocus(true, TEXT_INPUT_TYPE_PASSWORD, attributes,
+                                     ui::TextInputClient::FOCUS_REASON_OTHER);
+
+  EXPECT_CALL(*mock_wrapper_, SetSurroundingText(_, _, _)).Times(0);
+  input_method_context_->SetSurroundingText(
+      kText, kTextRange, gfx::Range::InvalidRange(), kSelectionRange);
+  EXPECT_TRUE(input_method_context_->predicted_state_for_testing()
+                  .surrounding_text.empty());
+  input_method_context_->SendPredictedSurroundingText();
+
+  attributes.input_type = TEXT_INPUT_TYPE_TEXT;
+  attributes.flags = TEXT_INPUT_FLAG_HAS_BEEN_CUSTOM_PASSWORD;
+  input_method_context_->UpdateFocus(true, TEXT_INPUT_TYPE_PASSWORD, attributes,
+                                     ui::TextInputClient::FOCUS_REASON_OTHER);
+
+  EXPECT_CALL(*mock_wrapper_, SetSurroundingText(_, _, _)).Times(0);
+  input_method_context_->SetSurroundingText(
+      kText, kTextRange, gfx::Range::InvalidRange(), kSelectionRange);
+  EXPECT_TRUE(input_method_context_->predicted_state_for_testing()
+                  .surrounding_text.empty());
+  input_method_context_->SendPredictedSurroundingText();
+
+  attributes.input_type = TEXT_INPUT_TYPE_TEXT;
+  attributes.flags = TEXT_INPUT_FLAG_NONE;
+  input_method_context_->UpdateFocus(true, TEXT_INPUT_TYPE_PASSWORD, attributes,
+                                     ui::TextInputClient::FOCUS_REASON_OTHER);
+
+  EXPECT_CALL(*mock_wrapper_,
+              SetSurroundingText(base::UTF16ToUTF8(kText),
+                                 gfx::Range::InvalidRange(), kSelectionRange));
+  input_method_context_->SetSurroundingText(
+      kText, kTextRange, gfx::Range::InvalidRange(), kSelectionRange);
+  EXPECT_EQ(
+      input_method_context_->predicted_state_for_testing().surrounding_text,
+      kText);
+}
+
 TEST_F(WaylandInputMethodContextWithMockV3Test, OnPreeditChanged) {
   const std::u16string text(50, u'あ');
   const std::string text_utf8 = base::UTF16ToUTF8(text);
