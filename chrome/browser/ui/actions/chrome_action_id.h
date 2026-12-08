@@ -82,7 +82,6 @@
   E(kActionNewTabToRight, IDC_NEW_TAB_TO_RIGHT) \
   E(kActionSaveAutofillAddress, IDC_SAVE_AUTOFILL_ADDRESS) \
   E(kActionOffersAndRewardsForPage, IDC_OFFERS_AND_REWARDS_FOR_PAGE) \
-  E(kActionSharingHub, IDC_SHARING_HUB) \
   E(kActionFilledCardInformation, IDC_FILLED_CARD_INFORMATION) \
   E(kActionSharingHubScreenshot, IDC_SHARING_HUB_SCREENSHOT) \
   E(kActionVirtualCardEnroll, IDC_VIRTUAL_CARD_ENROLL) \

@@ -10,10 +10,7 @@ if (is_android) {
 }
 
 source_set("share") {
-  public = [
-    "share_attempt.h",
-    "share_metrics.h",
-  ]
+  public = [ "share_metrics.h" ]
 
   if (is_android) {
     public += [
@@ -34,10 +31,7 @@ source_set("share") {
 }
 
 source_set("impl") {
-  sources = [
-    "share_attempt.cc",
-    "share_metrics.cc",
-  ]
+  sources = [ "share_metrics.cc" ]
 
   public_deps = [ ":share" ]
 

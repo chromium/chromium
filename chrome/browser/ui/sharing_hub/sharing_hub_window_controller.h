@@ -6,7 +6,6 @@
 #define CHROME_BROWSER_UI_SHARING_HUB_SHARING_HUB_WINDOW_CONTROLLER_H_
 
 #include "base/memory/raw_ref.h"
-#include "build/build_config.h"
 #include "ui/base/unowned_user_data/scoped_unowned_user_data.h"
 
 class BrowserWindowInterface;
@@ -19,17 +18,9 @@ namespace gfx {
 class Image;
 }
 
-namespace share {
-struct ShareAttempt;
-}
-
 namespace sharing_hub {
 
 class ScreenshotCapturedBubble;
-
-#if !BUILDFLAG(IS_CHROMEOS)
-class SharingHubBubbleView;
-#endif
 
 // Manages the Sharing Hub bubbles for a browser window.
 class SharingHubWindowController {
@@ -43,11 +34,6 @@ class SharingHubWindowController {
   ~SharingHubWindowController();
 
   static SharingHubWindowController* From(BrowserWindowInterface* browser);
-
-#if !BUILDFLAG(IS_CHROMEOS)
-  // Shows the Sharing Hub bubble.
-  SharingHubBubbleView* ShowSharingHubBubble(share::ShareAttempt attempt);
-#endif
 
   // Shows the Screenshot bubble.
   ScreenshotCapturedBubble* ShowScreenshotCapturedBubble(

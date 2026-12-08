@@ -2806,7 +2806,6 @@ test("unit_tests") {
       "//chrome/browser/sharing_hub:unit_tests",
       "//chrome/browser/ui/startup/default_browser_prompt:unit_tests",
       "//chrome/browser/ui/views/session_restore_infobar:unit_tests",
-      "//chrome/browser/ui/views/sharing_hub:unit_tests",
       "//chrome/browser/ui/webui/intro:unit_tests",
     ]
   }

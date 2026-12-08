@@ -6,7 +6,6 @@
 #define CHROME_BROWSER_UI_VIEWS_SHARING_SHARING_WINDOW_CONTROLLER_H_
 
 #include "base/memory/raw_ref.h"
-#include "chrome/browser/share/share_attempt.h"
 #include "components/sharing_message/sharing_dialog_data.h"
 #include "ui/base/unowned_user_data/scoped_unowned_user_data.h"
 

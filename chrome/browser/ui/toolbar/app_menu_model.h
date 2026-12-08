@@ -280,7 +280,6 @@ class AppMenuModel : public ui::SimpleMenuModel,
   static constexpr int kRecentTabsMenuPlaceholder = IDC_RECENT_TABS_MENU;
   static constexpr int kOtherDeviceTabsMenuPlaceholder =
       IDC_OTHER_DEVICE_TABS_MENU;
-  static constexpr int kSharingHubMenuPlaceholder = IDC_SHARING_HUB_MENU;
   static constexpr int kProfileMenuPlaceholder = IDC_PROFILE_MENU_IN_APP_MENU;
   static constexpr int kReadingListMenuPlaceholder = IDC_READING_LIST_MENU;
   static constexpr int kExtensionsSubmenuPlaceholder = IDC_EXTENSIONS_SUBMENU;

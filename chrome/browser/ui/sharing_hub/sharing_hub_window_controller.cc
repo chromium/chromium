@@ -7,20 +7,11 @@
 #include <optional>
 
 #include "chrome/browser/profiles/profile.h"
-#include "chrome/browser/share/share_attempt.h"
-#include "chrome/browser/ui/browser_window/public/browser_window_features.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
-#include "chrome/browser/ui/sharing_hub/sharing_hub_bubble_controller.h"
 #include "chrome/browser/ui/views/frame/toolbar_button_provider.h"
 #include "chrome/browser/ui/views/sharing_hub/screenshot/screenshot_captured_bubble.h"
-#include "chrome/browser/ui/views/toolbar/pinned_toolbar_actions.h"
 #include "content/public/browser/web_contents.h"
-#include "ui/actions/action_id.h"
 #include "ui/gfx/image/image.h"
-
-#if !BUILDFLAG(IS_CHROMEOS)
-#include "chrome/browser/ui/views/sharing_hub/sharing_hub_bubble_view_impl.h"
-#endif
 
 namespace sharing_hub {
 
@@ -38,25 +29,6 @@ SharingHubWindowController::SharingHubWindowController(
       scoped_unowned_user_data_(browser->GetUnownedUserDataHost(), *this) {}
 
 SharingHubWindowController::~SharingHubWindowController() = default;
-
-#if !BUILDFLAG(IS_CHROMEOS)
-SharingHubBubbleView* SharingHubWindowController::ShowSharingHubBubble(
-    share::ShareAttempt attempt) {
-  views::BubbleAnchor anchor =
-      ToolbarButtonProvider::From(&*browser_)->GetBubbleAnchor(std::nullopt);
-  auto bubble = std::make_unique<SharingHubBubbleViewImpl>(
-      anchor, attempt,
-      SharingHubBubbleController::CreateOrGetFromWebContents(
-          attempt.web_contents.get()));
-  auto* bubble_ptr = bubble.get();
-  bubble->SetHighlightedElement(SharingHubBubbleController::kIconElementId);
-
-  views::BubbleDialogDelegateView::CreateBubble(std::move(bubble));
-  bubble_ptr->ShowForReason(SharingHubBubbleViewImpl::USER_GESTURE);
-
-  return bubble_ptr;
-}
-#endif
 
 ScreenshotCapturedBubble*
 SharingHubWindowController::ShowScreenshotCapturedBubble(
