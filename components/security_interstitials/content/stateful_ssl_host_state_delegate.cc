@@ -113,6 +113,8 @@ void StatefulSSLHostStateDelegate::AllowCert(
         AllowedCert(GetKey(cert, error), storage_partition->GetPath());
     allowed_certs_for_non_default_storage_partitions_[host].insert(
         allowed_cert);
+    hosts_with_cert_allow_exception_in_session_.emplace(
+        host, storage_partition->GetPath());
     return;
   }
 
@@ -139,6 +141,8 @@ void StatefulSSLHostStateDelegate::AllowCert(
   // SetWebsiteSettingDefaultScope.
   host_content_settings_map_->SetWebsiteSettingDefaultScope(
       url, GURL(), ContentSettingsType::SSL_CERT_DECISIONS, std::move(value));
+  hosts_with_cert_allow_exception_in_session_.emplace(
+      host, storage_partition->GetPath());
 }
 
 void StatefulSSLHostStateDelegate::Clear(
@@ -182,6 +186,8 @@ StatefulSSLHostStateDelegate::QueryPolicy(
         AllowedCert(GetKey(cert, error), storage_partition->GetPath());
     if (allowed_certs_for_non_default_storage_partitions_[host].contains(
             allowed_cert)) {
+      hosts_with_cert_allow_exception_in_session_.emplace(
+          host, storage_partition->GetPath());
       return ALLOWED;
     }
     return DENIED;
@@ -208,8 +214,11 @@ StatefulSSLHostStateDelegate::QueryPolicy(
 
   // If a policy decision was successfully retrieved and it's a valid value of
   // ALLOWED, return the valid value. Otherwise, return DENIED.
-  if (policy_decision.has_value() && policy_decision.value() == ALLOWED)
+  if (policy_decision.has_value() && policy_decision.value() == ALLOWED) {
+    hosts_with_cert_allow_exception_in_session_.emplace(
+        host, storage_partition->GetPath());
     return ALLOWED;
+  }
 
   return DENIED;
 }
@@ -427,6 +436,16 @@ bool StatefulSSLHostStateDelegate::HasCertAllowException(
   }
 
   return false;
+}
+
+bool StatefulSSLHostStateDelegate::HadCertAllowExceptionInSession(
+    const std::string& host,
+    content::StoragePartition* storage_partition) const {
+  if (!storage_partition) {
+    return false;
+  }
+  return hosts_with_cert_allow_exception_in_session_.contains(
+      {host, storage_partition->GetPath()});
 }
 
 // This helper function gets the dictionary of certificate fingerprints to

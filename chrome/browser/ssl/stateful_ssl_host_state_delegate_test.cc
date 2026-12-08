@@ -31,6 +31,8 @@
 #include "components/guest_view/browser/test_guest_view_manager.h"
 #include "content/public/browser/browsing_data_remover.h"
 #include "content/public/browser/ssl_host_state_delegate.h"
+#include "content/public/browser/storage_partition.h"
+#include "content/public/browser/storage_partition_config.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/common/content_switches.h"
 #include "content/public/test/browser_test.h"
@@ -242,6 +244,70 @@ IN_PROC_BROWSER_TEST_F(StatefulSSLHostStateDelegateTest, HasPolicyAndRevoke) {
   EXPECT_TRUE(state->IsHttpAllowedForHost(kExampleHost, storage_partition));
   state->RevokeUserAllowExceptions(kExampleHost);
   EXPECT_FALSE(state->HasAllowException(kExampleHost, storage_partition));
+}
+
+// Tests that HadCertAllowExceptionInSession() tracks granted certificate allow
+// exceptions per host and StoragePartition for the session, without being
+// cleared by RevokeUserAllowExceptions() or triggered by HTTP allowlisting or
+// denied policy queries.
+IN_PROC_BROWSER_TEST_F(StatefulSSLHostStateDelegateTest,
+                       HadCertAllowExceptionInSession) {
+  scoped_refptr<net::X509Certificate> cert = GetOkCert();
+  content::WebContents* tab =
+      browser()->GetTabStripModel()->GetActiveWebContents();
+  Profile* profile = Profile::FromBrowserContext(tab->GetBrowserContext());
+  StatefulSSLHostStateDelegate* state =
+      StatefulSSLHostStateDelegateFactory::GetForProfile(profile);
+  content::StoragePartition* default_partition =
+      tab->GetPrimaryMainFrame()->GetStoragePartition();
+  content::StoragePartition* other_partition =
+      profile->GetStoragePartition(content::StoragePartitionConfig::Create(
+          profile, "non_default_domain", "non_default_name",
+          /*in_memory=*/false));
+  ASSERT_NE(default_partition->GetPath(), other_partition->GetPath());
+
+  EXPECT_FALSE(
+      state->HadCertAllowExceptionInSession(kWWWGoogleHost, default_partition));
+  EXPECT_FALSE(
+      state->HadCertAllowExceptionInSession(kExampleHost, default_partition));
+
+  // Denied queries and HTTP allowlist entries must not mark the host.
+  EXPECT_EQ(content::SSLHostStateDelegate::DENIED,
+            state->QueryPolicy(kWWWGoogleHost, *cert,
+                               net::ERR_CERT_DATE_INVALID, default_partition));
+  state->AllowHttpForHost(kWWWGoogleHost, default_partition);
+  EXPECT_FALSE(
+      state->HadCertAllowExceptionInSession(kWWWGoogleHost, default_partition));
+
+  // Granting a cert allow exception marks the host only in that partition.
+  state->AllowCert(kWWWGoogleHost, *cert, net::ERR_CERT_DATE_INVALID,
+                   default_partition);
+  EXPECT_TRUE(
+      state->HadCertAllowExceptionInSession(kWWWGoogleHost, default_partition));
+  EXPECT_FALSE(
+      state->HadCertAllowExceptionInSession(kWWWGoogleHost, other_partition));
+  EXPECT_FALSE(
+      state->HadCertAllowExceptionInSession(kExampleHost, default_partition));
+
+  // Revoking the exception clears HasCertAllowException() but retains the
+  // session record.
+  state->RevokeUserAllowExceptions(kWWWGoogleHost);
+  EXPECT_FALSE(state->HasCertAllowException(kWWWGoogleHost, default_partition));
+  EXPECT_TRUE(
+      state->HadCertAllowExceptionInSession(kWWWGoogleHost, default_partition));
+
+  // Non-default StoragePartition exceptions are tracked separately and do not
+  // affect the default StoragePartition.
+  state->AllowCert(kExampleHost, *cert, net::ERR_CERT_DATE_INVALID,
+                   other_partition);
+  EXPECT_TRUE(
+      state->HadCertAllowExceptionInSession(kExampleHost, other_partition));
+  EXPECT_FALSE(
+      state->HadCertAllowExceptionInSession(kExampleHost, default_partition));
+  state->RevokeUserAllowExceptions(kExampleHost);
+  EXPECT_FALSE(state->HasCertAllowException(kExampleHost, other_partition));
+  EXPECT_TRUE(
+      state->HadCertAllowExceptionInSession(kExampleHost, other_partition));
 }
 
 // Clear unit tests the expected behavior of calling Clear to forget all cert
@@ -561,11 +627,20 @@ IN_PROC_BROWSER_TEST_F(DefaultMemorySSLHostStateDelegateTest, AfterRestart) {
   // Start the clock at standard system time.
   clock->SetNow(base::Time::NowFromSystemTime());
 
+  // The session-scoped record does not persist across restarts until the
+  // persisted exception is actually honored by `QueryPolicy()`.
+  EXPECT_TRUE(
+      chrome_state->HasCertAllowException(kWWWGoogleHost, storage_partition));
+  EXPECT_FALSE(chrome_state->HadCertAllowExceptionInSession(kWWWGoogleHost,
+                                                            storage_partition));
+
   // This should only pass if the cert was allowed before the test was restart
   // and thus has now been remembered across browser restarts.
   EXPECT_EQ(content::SSLHostStateDelegate::ALLOWED,
             state->QueryPolicy(kWWWGoogleHost, *cert,
                                net::ERR_CERT_DATE_INVALID, storage_partition));
+  EXPECT_TRUE(chrome_state->HadCertAllowExceptionInSession(kWWWGoogleHost,
+                                                           storage_partition));
 
   // Simulate the clock advancing by one day, which is less than the expiration
   // length.
@@ -593,6 +668,10 @@ IN_PROC_BROWSER_TEST_F(DefaultMemorySSLHostStateDelegateTest, AfterRestart) {
   EXPECT_EQ(content::SSLHostStateDelegate::DENIED,
             state->QueryPolicy(kWWWGoogleHost, *cert,
                                net::ERR_CERT_DATE_INVALID, storage_partition));
+  // Because the persisted exception was already honored earlier in this
+  // session, the session record stays set after expiration and revocation.
+  EXPECT_TRUE(chrome_state->HadCertAllowExceptionInSession(kWWWGoogleHost,
+                                                           storage_partition));
 }
 
 IN_PROC_BROWSER_TEST_F(DefaultMemorySSLHostStateDelegateTest,
@@ -851,7 +930,8 @@ IN_PROC_BROWSER_TEST_F(StatefulSSLHostStateDelegateExtensionTest,
   guest_manager->WaitUntilAttached(guest);
 
   // Store a certificate exception for the guest.
-  content::SSLHostStateDelegate* state = profile->GetSSLHostStateDelegate();
+  StatefulSSLHostStateDelegate* state =
+      StatefulSSLHostStateDelegateFactory::GetForProfile(profile);
   scoped_refptr<net::X509Certificate> cert = GetOkCert();
   auto* storage_partition = guest->GetGuestMainFrame()->GetStoragePartition();
   state->AllowCert(kWWWGoogleHost, *cert, net::ERR_CERT_DATE_INVALID,
@@ -860,6 +940,8 @@ IN_PROC_BROWSER_TEST_F(StatefulSSLHostStateDelegateExtensionTest,
             state->QueryPolicy(kWWWGoogleHost, *cert,
                                net::ERR_CERT_DATE_INVALID, storage_partition));
   EXPECT_TRUE(state->HasAllowException(kWWWGoogleHost, storage_partition));
+  EXPECT_TRUE(
+      state->HadCertAllowExceptionInSession(kWWWGoogleHost, storage_partition));
 
   // Test that the exception is not carried over to the guest's embedder.
   EXPECT_EQ(
@@ -867,6 +949,8 @@ IN_PROC_BROWSER_TEST_F(StatefulSSLHostStateDelegateExtensionTest,
       state->QueryPolicy(kWWWGoogleHost, *cert, net::ERR_CERT_DATE_INVALID,
                          tab->GetPrimaryMainFrame()->GetStoragePartition()));
   EXPECT_FALSE(state->HasAllowException(
+      kWWWGoogleHost, tab->GetPrimaryMainFrame()->GetStoragePartition()));
+  EXPECT_FALSE(state->HadCertAllowExceptionInSession(
       kWWWGoogleHost, tab->GetPrimaryMainFrame()->GetStoragePartition()));
 
   // Navigate to a non-app page and test that the exception is not carried over.

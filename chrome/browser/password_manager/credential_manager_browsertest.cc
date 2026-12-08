@@ -34,16 +34,27 @@
 #include "content/public/browser/browser_task_traits.h"
 #include "content/public/browser/browser_thread.h"
 #include "content/public/browser/navigation_controller.h"
+#include "content/public/browser/navigation_entry.h"
+#include "content/public/browser/ssl_host_state_delegate.h"
+#include "content/public/browser/ssl_status.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/browser/web_contents_observer.h"
 #include "content/public/common/content_features.h"
 #include "content/public/common/content_switches.h"
 #include "content/public/test/browser_test.h"
 #include "content/public/test/browser_test_utils.h"
+#include "content/public/test/content_mock_cert_verifier.h"
 #include "content/public/test/prerender_test_util.h"
+#include "content/public/test/test_navigation_observer.h"
 #include "content/public/test/url_loader_interceptor.h"
 #include "mojo/public/cpp/bindings/remote.h"
+#include "net/base/net_errors.h"
+#include "net/cert/cert_status_flags.h"
+#include "net/cert/cert_verify_result.h"
 #include "net/dns/mock_host_resolver.h"
+#include "net/test/embedded_test_server/http_request.h"
+#include "net/test/embedded_test_server/http_response.h"
+#include "url/url_constants.h"
 
 namespace {
 
@@ -95,6 +106,62 @@ class CredentialManagerBrowserTest : public PasswordManagerBrowserTestBase {
         content::EvalJs(
             web_contents,
             "navigator.credentials.get({password: true}).then(c => !!c);"));
+  }
+
+  // Starts `bad_cert_server` with an expired certificate, saves a zero-click
+  // credential for its origin, navigates to it, and proceeds through the SSL
+  // interstitial. The served HTML uses a `data:` favicon so no subresource is
+  // fetched with certificate errors.
+  [[nodiscard]] bool SetUpBadCertPageWithSavedCredentialAndProceed(
+      net::EmbeddedTestServer& bad_cert_server) {
+    bad_cert_server.SetSSLConfig(net::EmbeddedTestServer::CERT_EXPIRED);
+    bad_cert_server.RegisterRequestHandler(base::BindRepeating(
+        [](const net::test_server::HttpRequest& request)
+            -> std::unique_ptr<net::test_server::HttpResponse> {
+          auto response =
+              std::make_unique<net::test_server::BasicHttpResponse>();
+          response->set_content_type("text/html");
+          response->set_content(
+              "<!doctype html><head><link rel='icon' href='data:,'></head>"
+              "<body>cert error page</body>");
+          return response;
+        }));
+    if (!bad_cert_server.Start()) {
+      return false;
+    }
+
+    net::CertVerifyResult verify_result;
+    verify_result.verified_cert = bad_cert_server.GetCertificate();
+    verify_result.cert_status = net::CERT_STATUS_DATE_INVALID;
+    mock_cert_verifier()->AddResultForCert(bad_cert_server.GetCertificate(),
+                                           verify_result,
+                                           net::ERR_CERT_DATE_INVALID);
+
+    const GURL url = bad_cert_server.GetURL("victim.test", "/");
+    const GURL origin_url = url::Origin::Create(url).GetURL();
+    password_manager::PasswordForm form;
+    form.signon_realm = origin_url.spec();
+    form.url = origin_url;
+    form.username_value = u"user1";
+    form.password_value = PasswordString(u"secret");
+    form.skip_zero_click = false;
+    GetDefaultPasswordStore(browser()->GetProfile())
+        ->AddLogin(password_manager::FromPasswordForm(form));
+    WaitForPasswordStore();
+
+    browser()->GetProfile()->GetPrefs()->SetBoolean(
+        password_manager::prefs::kWasAutoSignInFirstRunExperienceShown, true);
+
+    if (!ui_test_utils::NavigateToURL(browser(), url)) {
+      return false;
+    }
+    content::TestNavigationObserver proceed_observer(WebContents(), 1);
+    if (!content::ExecJs(WebContents(),
+                         "window.certificateErrorPageController.proceed();")) {
+      return false;
+    }
+    proceed_observer.Wait();
+    return proceed_observer.last_navigation_succeeded();
   }
 
   // Schedules a call to be made to navigator.credentials.store() in the
@@ -1353,6 +1420,129 @@ IN_PROC_BROWSER_TEST_F(CredentialManagerBrowserTest,
   EXPECT_EQ(password_manager::CredentialManagerError::SUCCESS, future.Get<0>());
   ASSERT_TRUE(future.Get<1>().has_value());
   EXPECT_EQ(u"user1", future.Get<1>()->id);
+}
+
+// Verifies that navigating from a clicked-through TLS certificate error page to
+// a top-level same-origin `blob:` document (whose `NavigationEntry` has an
+// empty `SSLStatus`) still blocks Credential Management API password retrieval.
+IN_PROC_BROWSER_TEST_F(CredentialManagerBrowserTest,
+                       CredentialManagerBlockedOnBlobAfterCertErrorProceed) {
+  net::EmbeddedTestServer bad_cert_server(net::EmbeddedTestServer::TYPE_HTTPS);
+  ASSERT_TRUE(SetUpBadCertPageWithSavedCredentialAndProceed(bad_cert_server));
+
+  // Control: credentials are withheld on the cert-error page itself.
+  TriggerNavigatorGetPasswordCredentialsAndExpectHasResult(
+      WebContents(), /*expect_has_results=*/false);
+
+  // Navigate to a top-level same-origin `blob:` document.
+  {
+    content::TestNavigationObserver blob_observer(WebContents(), 1);
+    ASSERT_TRUE(content::ExecJs(
+        WebContents(),
+        "location.href = URL.createObjectURL(new Blob(["
+        "    '<!doctype html><head><link rel=\"icon\" href=\"data:,\"></head>"
+        "<body>blob</body>'], {type: 'text/html'}));"));
+    blob_observer.Wait();
+  }
+  ASSERT_TRUE(WebContents()->GetLastCommittedURL().SchemeIs(url::kBlobScheme));
+  content::NavigationEntry* entry =
+      WebContents()->GetController().GetLastCommittedEntry();
+  ASSERT_TRUE(entry);
+  ASSERT_EQ(0u, entry->GetSSL().cert_status);
+
+  // Credentials must still be withheld in the `blob:` document.
+  TriggerNavigatorGetPasswordCredentialsAndExpectHasResult(
+      WebContents(), /*expect_has_results=*/false);
+}
+
+// Verifies that even if a MITM revokes the host's certificate allow exception
+// by serving one valid-TLS subresource on the same host (triggering
+// `SSLManager::DidStartResourceResponse()`), navigating the clicked-through
+// page to a `blob:` document still blocks Credential Management API retrieval.
+IN_PROC_BROWSER_TEST_F(
+    CredentialManagerBrowserTest,
+    CredentialManagerBlockedOnBlobAfterCertExceptionRevokedByGoodSubresource) {
+  net::EmbeddedTestServer bad_cert_server(net::EmbeddedTestServer::TYPE_HTTPS);
+  ASSERT_TRUE(SetUpBadCertPageWithSavedCredentialAndProceed(bad_cert_server));
+
+  content::SSLHostStateDelegate* ssl_delegate =
+      browser()->GetProfile()->GetSSLHostStateDelegate();
+  ASSERT_TRUE(ssl_delegate);
+  ASSERT_TRUE(ssl_delegate->HasAllowException(
+      "victim.test",
+      WebContents()->GetPrimaryMainFrame()->GetStoragePartition()));
+
+  // Load a subresource on the same host over a valid TLS connection, revoking
+  // the host's stored certificate exception.
+  const GURL good_image_url =
+      https_test_server().GetURL("victim.test", "/ssl/google_files/logo.gif");
+  ASSERT_EQ(true,
+            content::EvalJs(WebContents(),
+                            content::JsReplace(
+                                "new Promise(resolve => {"
+                                "  const img = document.createElement('img');"
+                                "  img.onload = () => resolve(true);"
+                                "  img.onerror = () => resolve(false);"
+                                "  img.src = $1;"
+                                "  document.body.appendChild(img);"
+                                "});",
+                                good_image_url)));
+  ASSERT_FALSE(ssl_delegate->HasAllowException(
+      "victim.test",
+      WebContents()->GetPrimaryMainFrame()->GetStoragePartition()));
+
+  // Navigate to a top-level same-origin `blob:` document.
+  {
+    content::TestNavigationObserver blob_observer(WebContents(), 1);
+    ASSERT_TRUE(content::ExecJs(
+        WebContents(),
+        "location.href = URL.createObjectURL(new Blob(["
+        "    '<!doctype html><head><link rel=\"icon\" href=\"data:,\"></head>"
+        "<body>blob</body>'], {type: 'text/html'}));"));
+    blob_observer.Wait();
+  }
+  ASSERT_TRUE(WebContents()->GetLastCommittedURL().SchemeIs(url::kBlobScheme));
+  content::NavigationEntry* entry =
+      WebContents()->GetController().GetLastCommittedEntry();
+  ASSERT_TRUE(entry);
+  ASSERT_EQ(0u, entry->GetSSL().cert_status);
+
+  // Credentials must still be withheld despite the revoked allow exception.
+  TriggerNavigatorGetPasswordCredentialsAndExpectHasResult(
+      WebContents(), /*expect_has_results=*/false);
+}
+
+// Verifies that an `about:blank` popup opened (and `document.open()`-written)
+// from a clicked-through TLS certificate error page still blocks password
+// filling and Credential Management API retrieval.
+IN_PROC_BROWSER_TEST_F(
+    CredentialManagerBrowserTest,
+    CredentialManagerBlockedInAboutBlankPopupAfterCertErrorProceed) {
+  net::EmbeddedTestServer bad_cert_server(net::EmbeddedTestServer::TYPE_HTTPS);
+  ASSERT_TRUE(SetUpBadCertPageWithSavedCredentialAndProceed(bad_cert_server));
+
+  ui_test_utils::TabAddedWaiter tab_add(browser());
+  ASSERT_TRUE(content::ExecJs(
+      WebContents(),
+      "const w = window.open('about:blank');"
+      "w.document.open();"
+      "w.document.write('<!doctype html><head><link rel=\"icon\" "
+      "href=\"data:,\"></head><body>blank</body>');"
+      "w.document.close();"));
+  content::WebContents* popup = tab_add.Wait();
+  ASSERT_NE(popup, WebContents());
+  content::NavigationEntry* entry =
+      popup->GetController().GetLastCommittedEntry();
+  ASSERT_TRUE(entry);
+  ASSERT_EQ(0u, entry->GetSSL().cert_status);
+
+  ChromePasswordManagerClient* popup_client =
+      ChromePasswordManagerClient::FromWebContents(popup);
+  ASSERT_TRUE(popup_client);
+  EXPECT_FALSE(popup_client->IsFillingEnabled(
+      popup->GetPrimaryMainFrame()->GetLastCommittedOrigin()));
+  TriggerNavigatorGetPasswordCredentialsAndExpectHasResult(
+      popup, /*expect_has_results=*/false);
 }
 
 }  // namespace

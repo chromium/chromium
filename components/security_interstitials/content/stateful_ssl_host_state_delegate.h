@@ -8,7 +8,9 @@
 #include <memory>
 #include <set>
 #include <string>
+#include <utility>
 
+#include "base/files/file_path.h"
 #include "base/memory/raw_ptr.h"
 #include "components/keyed_service/core/keyed_service.h"
 #include "components/security_interstitials/core/https_only_mode_allowlist.h"
@@ -23,7 +25,6 @@ class PrefService;
 namespace base {
 class Clock;
 class DictValue;
-class FilePath;
 }  //  namespace base
 
 namespace content {
@@ -110,6 +111,14 @@ class StatefulSSLHostStateDelegate : public content::SSLHostStateDelegate,
   bool HasCertAllowException(const std::string& host,
                              content::StoragePartition* storage_partition);
 
+  // Returns whether a certificate error exception for `host` in
+  // `storage_partition` was granted or honored during this session. Unlike
+  // `HasCertAllowException()`, this is not cleared by
+  // `RevokeUserAllowExceptions()`.
+  bool HadCertAllowExceptionInSession(
+      const std::string& host,
+      content::StoragePartition* storage_partition) const;
+
   // Returns whether the user has allowed an HTTP exception for |host|.
   bool HasHttpAllowException(const std::string& host,
                              content::StoragePartition* storage_partition);
@@ -166,6 +175,12 @@ class StatefulSSLHostStateDelegate : public content::SSLHostStateDelegate,
 
   // Hosts which have been contaminated with content with certificate errors.
   std::set<std::string> ran_content_with_cert_errors_hosts_;
+
+  // Hosts (scoped by StoragePartition path) for which a certificate error
+  // exception was granted or honored during this session. Not persisted across
+  // restarts and not cleared by `RevokeUserAllowExceptions()`.
+  std::set<std::pair<std::string, base::FilePath>>
+      hosts_with_cert_allow_exception_in_session_;
 
   // Tracks sites that are allowed to load over HTTP when HTTPS-First Mode is
   // enabled. Allowed hosts are exact hostname matches -- subdomains of a host
