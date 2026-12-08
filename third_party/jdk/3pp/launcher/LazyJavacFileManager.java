@@ -24,6 +24,7 @@ import java.net.URI; // nocheck
 import java.net.URISyntaxException;
 import java.nio.ByteBuffer;
 import java.nio.CharBuffer;
+import java.nio.channels.ClosedChannelException;
 import java.nio.channels.FileChannel;
 import java.nio.charset.CharsetDecoder;
 import java.nio.file.Files;
@@ -36,10 +37,14 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
 import java.util.Comparator;
+import java.util.Iterator;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Objects;
 import java.util.Set;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.zip.DataFormatException;
 import java.util.zip.Inflater;
 import java.util.zip.ZipEntry;
@@ -104,6 +109,14 @@ public class LazyJavacFileManager extends JavacFileManager {
     // Extra bytes read speculatively with a local header so entries whose local extra field is
     // slightly larger than their CEN extra field still complete in a single pread64.
     private static final int LOCAL_HEADER_SLACK = 128;
+    // Caps open read FileChannels to avoid Linux expand_fdtable() RCU stalls on large classpaths.
+    private static final int CHANNEL_POOL_SIZE = 32;
+    // Below 64 JARs, thread-spawn overhead outweighs parallel CEN scan gains.
+    private static final int PARALLEL_SCAN_THRESHOLD = 64;
+    // Cap worker threads so sharded/concurrent build actions do not oversubscribe the host.
+    private static final int PARALLEL_SCAN_MAX_THREADS = 4;
+    // Claim small chunks to amortize atomic contention while keeping load balanced across JARs.
+    private static final int PARALLEL_SCAN_CHUNK_SIZE = 8;
 
     private static final byte[] META_INF_MANIFEST = "META-INF/MANIFEST.MF".getBytes(UTF_8);
     private static final byte[] META_INF_VERSIONS = "META-INF/versions/".getBytes(UTF_8);
@@ -401,6 +414,7 @@ public class LazyJavacFileManager extends JavacFileManager {
     private final class ClassPathIndex implements Closeable {
         private final IndexedJar[] mJars;
         private final List<FallbackLocation> mFallbacks = new ArrayList<>();
+        private final FileChannelPool mChannelPool = new FileChannelPool(CHANNEL_POOL_SIZE);
         private int mJarCount;
 
         // Open-addressing hash table mapping raw UTF-8 package bytes -> pkgId. Representative
@@ -442,49 +456,132 @@ public class LazyJavacFileManager extends JavacFileManager {
             if (n == 0) {
                 return;
             }
-            byte[] scratch = new byte[TAIL_READ_SIZE];
-            int[] jarCens = new int[256];
-            int cpIndex = 0;
-            for (Path path : paths) {
-                int curCp = cpIndex++;
-                if (!mCachedFsInfo.exists(path)) {
-                    continue;
+            buildIndex(paths.toArray(new Path[0]), multiReleaseValue != null);
+        }
+
+        private void buildIndex(Path[] pathArr, boolean checkMultiRelease) throws IOException {
+            int n = pathArr.length;
+            IndexedJar[] scannedJars = new IndexedJar[n];
+            int[][] scannedCens = new int[n][];
+            AtomicInteger nextIdx = new AtomicInteger();
+            AtomicReference<Throwable> workerError = new AtomicReference<>();
+
+            Runnable worker =
+                    () -> {
+                        try {
+                            byte[] scratch = new byte[TAIL_READ_SIZE];
+                            int[] jarCens = new int[256];
+                            for (; ; ) {
+                                int start = nextIdx.getAndAdd(PARALLEL_SCAN_CHUNK_SIZE);
+                                if (start >= n) {
+                                    break;
+                                }
+                                int end = Math.min(start + PARALLEL_SCAN_CHUNK_SIZE, n);
+                                for (int i = start; i < end; i++) {
+                                    Path path = pathArr[i];
+                                    if (!isArchiveName(path)) {
+                                        continue;
+                                    }
+                                    IndexedJar jar =
+                                            IndexedJar.tryOpen(i, path, scratch, mChannelPool);
+                                    if (jar == null) {
+                                        continue;
+                                    }
+                                    int maxEntries = jar.mCenBytes.length / CENHDR;
+                                    if (jarCens.length < maxEntries) {
+                                        jarCens = new int[Math.max(jarCens.length * 2, maxEntries)];
+                                    }
+                                    int count = jar.collectEntries(checkMultiRelease, jarCens);
+                                    if (count >= 0) {
+                                        scannedJars[i] = jar;
+                                        scannedCens[i] = Arrays.copyOf(jarCens, count);
+                                    }
+                                }
+                            }
+                        } catch (RuntimeException | Error e) {
+                            workerError.compareAndSet(null, e);
+                            nextIdx.set(n);
+                        }
+                    };
+
+            int numWorkers =
+                    n >= PARALLEL_SCAN_THRESHOLD
+                            ? Math.min(
+                                    PARALLEL_SCAN_MAX_THREADS,
+                                    Runtime.getRuntime().availableProcessors())
+                            : 1;
+            Thread[] threads = new Thread[numWorkers - 1];
+            try {
+                for (int t = 0; t < threads.length; t++) {
+                    Thread thread = new Thread(worker, "javac-cen-scan-" + t);
+                    threads[t] = thread;
+                    thread.start();
                 }
-                boolean isDir = mCachedFsInfo.isDirectory(path);
-                if (!isDir) {
-                    String fileName = path.getFileName().toString();
-                    if (fileName.endsWith(".jar") || fileName.endsWith(".zip")) {
-                        Path canon = mCachedFsInfo.getCanonicalFile(path);
-                        IndexedJar jar = IndexedJar.tryOpen(curCp, path, canon, scratch);
-                        if (jar != null) {
-                            int maxEntries = jar.mCenBytes.length / CENHDR;
-                            if (jarCens.length < maxEntries) {
-                                jarCens = new int[Math.max(jarCens.length * 2, maxEntries)];
-                            }
-                            int count = jar.collectEntries(multiReleaseValue != null, jarCens);
-                            if (count >= 0) {
-                                int jarIdx = mJarCount++;
-                                mJars[jarIdx] = jar;
-                                addJarEntries(jarIdx, jar.mCenBytes, jarCens, count);
-                                continue;
-                            }
+                worker.run();
+            } finally {
+                nextIdx.set(n);
+                boolean interrupted = false;
+                for (Thread t : threads) {
+                    if (t == null) {
+                        continue;
+                    }
+                    while (true) {
+                        try {
+                            t.join();
+                            break;
+                        } catch (InterruptedException e) {
+                            interrupted = true;
                         }
                     }
                 }
-                // Delegate directories, multi-release JARs, ZIP64/comment/stub/corrupt archives,
-                // non-JAR archives, etc. to stock JavacFileManager.
-                FallbackLocation fb = new FallbackLocation(curCp, isDir ? null : path);
-                LazyJavacFileManager.super.setLocationFromPaths(fb, List.of(path));
-                mFallbacks.add(fb);
+                if (interrupted) {
+                    Thread.currentThread().interrupt();
+                }
+            }
+            Throwable err = workerError.get();
+            if (err instanceof Error e) {
+                throw e;
+            }
+            if (err instanceof RuntimeException e) {
+                throw e;
+            }
+
+            for (int i = 0; i < n; i++) {
+                IndexedJar jar = scannedJars[i];
+                if (jar != null) {
+                    jar.mCanonicalPath = mCachedFsInfo.getCanonicalFile(jar.mUserPath);
+                    int jarIdx = mJarCount++;
+                    mJars[jarIdx] = jar;
+                    addJarEntries(jarIdx, jar.mCenBytes, scannedCens[i]);
+                } else {
+                    Path path = pathArr[i];
+                    if (!mCachedFsInfo.exists(path)) {
+                        continue;
+                    }
+                    boolean isDir = mCachedFsInfo.isDirectory(path);
+                    // Delegate directories, multi-release JARs, ZIP64/comment/stub/corrupt
+                    // archives, non-JAR archives, etc. to stock JavacFileManager.
+                    FallbackLocation fb = new FallbackLocation(i, isDir ? null : path);
+                    LazyJavacFileManager.super.setLocationFromPaths(fb, List.of(path));
+                    mFallbacks.add(fb);
+                }
             }
         }
 
-        private void addJarEntries(int jarIdx, byte[] cen, int[] cens, int count) {
+        private static boolean isArchiveName(Path path) {
+            Path fileNamePath = path.getFileName();
+            if (fileNamePath == null) {
+                return false;
+            }
+            String fileName = fileNamePath.toString();
+            return fileName.endsWith(".jar") || fileName.endsWith(".zip");
+        }
+
+        private void addJarEntries(int jarIdx, byte[] cen, int[] cens) {
             int prevPkgOff = -1;
             int prevPkgLen = -1;
             int prevPkgId = -2; // -2: none, -1: invalid package
-            for (int i = 0; i < count; i++) {
-                int c = cens[i];
+            for (int c : cens) {
                 int nameOff = c + CENHDR;
                 int nameLen = u2(cen, c + CENNAM);
                 int lastSlash = lastIndexOf(cen, nameOff, nameOff + nameLen, (byte) '/');
@@ -748,9 +845,7 @@ public class LazyJavacFileManager extends JavacFileManager {
 
         @Override
         public void close() throws IOException {
-            for (int i = 0; i < mJarCount; i++) {
-                mJars[i].close();
-            }
+            mChannelPool.close();
             for (FallbackLocation fb : mFallbacks) {
                 try {
                     LazyJavacFileManager.super.setLocationFromPaths(fb, List.of());
@@ -761,29 +856,130 @@ public class LazyJavacFileManager extends JavacFileManager {
     }
 
     /**
-     * A JAR whose raw central directory has been read into memory; its {@link FileChannel} is
-     * opened lazily only if an entry's bytes are actually read.
+     * Reference-counted LRU pool of read-only {@link FileChannel}s keyed by canonical JAR path.
+     * Caps open file descriptors while avoiding closing a channel mid-read on eviction or {@link
+     * #close()}.
      */
-    private static final class IndexedJar implements Closeable {
+    private static final class FileChannelPool implements Closeable {
+        private static final class Entry {
+            final FileChannel mChannel;
+            int mRefCount;
+            boolean mEvicted;
+
+            Entry(FileChannel channel) {
+                mChannel = channel;
+            }
+        }
+
+        private final int mMaxSize;
+        private final LinkedHashMap<Path, Entry> mCache;
+        private boolean mClosed;
+
+        FileChannelPool(int maxSize) {
+            mMaxSize = maxSize;
+            mCache = new LinkedHashMap<>(maxSize * 2, 0.75f, /* accessOrder= */ true);
+        }
+
+        Entry acquire(Path path) throws IOException {
+            Entry result;
+            Entry toClose = null;
+            synchronized (this) {
+                if (mClosed) {
+                    throw new ClosedChannelException();
+                }
+                result = mCache.get(path);
+                if (result != null) {
+                    if (result.mChannel.isOpen()) {
+                        result.mRefCount++;
+                        return result;
+                    }
+                    mCache.remove(path);
+                    result.mEvicted = true;
+                }
+                result = new Entry(FileChannel.open(path, StandardOpenOption.READ));
+                result.mRefCount = 1;
+                mCache.put(path, result);
+                if (mCache.size() > mMaxSize) {
+                    Iterator<Entry> it = mCache.values().iterator();
+                    Entry eldest = it.next();
+                    it.remove();
+                    eldest.mEvicted = true;
+                    if (eldest.mRefCount == 0) {
+                        toClose = eldest;
+                    }
+                }
+            }
+            if (toClose != null) {
+                closeQuietly(toClose.mChannel);
+            }
+            return result;
+        }
+
+        void release(Entry entry) {
+            boolean shouldClose;
+            synchronized (this) {
+                entry.mRefCount--;
+                shouldClose = entry.mEvicted && entry.mRefCount == 0;
+            }
+            if (shouldClose) {
+                closeQuietly(entry.mChannel);
+            }
+        }
+
+        @Override
+        public void close() {
+            List<Entry> toClose = new ArrayList<>();
+            synchronized (this) {
+                if (mClosed) {
+                    return;
+                }
+                mClosed = true;
+                for (Entry entry : mCache.values()) {
+                    entry.mEvicted = true;
+                    if (entry.mRefCount == 0) {
+                        toClose.add(entry);
+                    }
+                }
+                mCache.clear();
+            }
+            for (Entry entry : toClose) {
+                closeQuietly(entry.mChannel);
+            }
+        }
+
+        private static void closeQuietly(FileChannel ch) {
+            try {
+                ch.close();
+            } catch (IOException ignored) {
+            }
+        }
+    }
+
+    /**
+     * A JAR whose raw central directory has been read into memory; reads lease a {@link
+     * FileChannel} on demand from {@link FileChannelPool}.
+     */
+    private static final class IndexedJar {
         final int mCpIndex;
         final Path mUserPath;
-        final Path mCanonicalPath;
+        Path mCanonicalPath;
         final byte[] mCenBytes;
         private final long mFileSize;
-        private FileChannel mChan;
+        private final FileChannelPool mPool;
         private String mAbsUri;
         volatile boolean mUsed;
 
         private IndexedJar(
-                int cpIndex, Path userPath, Path canonicalPath, byte[] cenBytes, long fileSize) {
+                int cpIndex, Path userPath, byte[] cenBytes, long fileSize, FileChannelPool pool) {
             mCpIndex = cpIndex;
             mUserPath = userPath;
-            mCanonicalPath = canonicalPath;
             mCenBytes = cenBytes;
             mFileSize = fileSize;
+            mPool = pool;
         }
 
-        static IndexedJar tryOpen(int cpIndex, Path userPath, Path canonicalPath, byte[] scratch) {
+        static IndexedJar tryOpen(
+                int cpIndex, Path userPath, byte[] scratch, FileChannelPool pool) {
             try (FileChannel ch = FileChannel.open(userPath, StandardOpenOption.READ)) {
                 long size = ch.size();
                 if (size < ENDHDR) {
@@ -826,7 +1022,7 @@ public class LazyJavacFileManager extends JavacFileManager {
                         return null;
                     }
                 }
-                return new IndexedJar(cpIndex, userPath, canonicalPath, cenBytes, size);
+                return new IndexedJar(cpIndex, userPath, cenBytes, size, pool);
             } catch (IOException e) {
                 return null;
             }
@@ -910,13 +1106,6 @@ public class LazyJavacFileManager extends JavacFileManager {
             return mAbsUri;
         }
 
-        private synchronized FileChannel channel() throws IOException {
-            if (mChan == null) {
-                mChan = FileChannel.open(mCanonicalPath, StandardOpenOption.READ);
-            }
-            return mChan;
-        }
-
         InputStream openEntry(int cenOffset, LazyJavacFileManager fm) throws IOException {
             mUsed = true;
             byte[] cen = mCenBytes;
@@ -940,35 +1129,33 @@ public class LazyJavacFileManager extends JavacFileManager {
                                             + LOCAL_HEADER_SLACK,
                                     mFileSize - locOff);
             byte[] buf = new byte[readLen];
-            FileChannel ch = channel();
-            if (!readFully(ch, locOff, buf, 0, readLen)) {
-                throw new ZipException("Unexpected EOF in " + mUserPath);
-            }
-            if (u4(buf, 0) != LOCSIG) {
-                throw new ZipException("Invalid local header signature in " + mUserPath);
-            }
-            int locNameLen = u2(buf, LOCNAM);
-            int locExtLen = u2(buf, LOCEXT);
-            int dataOff = LOCHDR + locNameLen + locExtLen;
-            if ((long) dataOff + compSize > readLen) {
-                buf = new byte[compSize];
-                if (!readFully(ch, locOff + dataOff, buf, 0, compSize)) {
-                    throw new ZipException("Unexpected EOF reading entry in " + mUserPath);
+            int dataOff;
+            FileChannelPool.Entry lease = mPool.acquire(mCanonicalPath);
+            try {
+                FileChannel ch = lease.mChannel;
+                if (!readFully(ch, locOff, buf, 0, readLen)) {
+                    throw new ZipException("Unexpected EOF in " + mUserPath);
                 }
-                dataOff = 0;
+                if (u4(buf, 0) != LOCSIG) {
+                    throw new ZipException("Invalid local header signature in " + mUserPath);
+                }
+                int locNameLen = u2(buf, LOCNAM);
+                int locExtLen = u2(buf, LOCEXT);
+                dataOff = LOCHDR + locNameLen + locExtLen;
+                if ((long) dataOff + compSize > readLen) {
+                    buf = new byte[compSize];
+                    if (!readFully(ch, locOff + dataOff, buf, 0, compSize)) {
+                        throw new ZipException("Unexpected EOF reading entry in " + mUserPath);
+                    }
+                    dataOff = 0;
+                }
+            } finally {
+                mPool.release(lease);
             }
             if (how == ZipEntry.STORED) {
                 return new ByteArrayInputStream(buf, dataOff, compSize);
             }
             return fm.inflate(buf, dataOff, compSize, uncompSize);
-        }
-
-        @Override
-        public synchronized void close() throws IOException {
-            if (mChan != null) {
-                mChan.close();
-                mChan = null;
-            }
         }
     }
 

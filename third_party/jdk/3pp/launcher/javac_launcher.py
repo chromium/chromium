@@ -343,3 +343,64 @@ def smoke_test(javac_cmd, work_dir, env=None):
     )
     if os.path.exists(usage_fail):
         raise RuntimeError('Expected no usage.txt when compilation fails')
+
+    # 9. FileChannelPool LRU eviction & re-open + parallel CEN scan (>=64 JARs).
+    pool_count = 68
+    pool_srcs = [
+        write_src('pool_src/P0A.java', 'public class P0A { public static int V = 1; }\n'),
+        write_src('pool_src/P0B.java', 'public class P0B { public static int V = 2; }\n'),
+    ]
+    for i in range(1, pool_count):
+        pool_srcs.append(
+            write_src(
+                f'pool_src/P{i}.java',
+                f'public class P{i} {{ public static int V = {i}; }}\n',
+            )
+        )
+    pool_classes = os.path.join(test_dir, 'pool_classes')
+    run(['-d', pool_classes] + pool_srcs)
+    pool_jars = [
+        make_jar(
+            'pool_jars/p0.jar',
+            files=[
+                (os.path.join(pool_classes, 'P0A.class'), 'P0A.class'),
+                (os.path.join(pool_classes, 'P0B.class'), 'P0B.class'),
+            ],
+        )
+    ]
+    for i in range(1, pool_count):
+        pool_jars.append(
+            make_jar(
+                f'pool_jars/p{i}.jar',
+                files=[(os.path.join(pool_classes, f'P{i}.class'), f'P{i}.class')],
+            )
+        )
+    # Read p0.jar (P0A), then p1..p67 (evicting p0.jar), then p0.jar again (P0B).
+    sum_expr = ' + '.join(
+        ['P0A.V'] + [f'P{i}.V' for i in range(1, pool_count)] + ['P0B.V']
+    )
+    use_pool = write_src(
+        'UsePool.java',
+        f'public class UsePool {{ int v = {sum_expr}; }}\n',
+    )
+    pool_usage = os.path.join(test_dir, 'pool.usage.txt')
+    run_lazy(
+        pool_jars,
+        use_pool,
+        extra_args=[f'-XDcrClassPathUsageOut={pool_usage}'],
+    )
+    pool_used = (
+        pathlib.Path(pool_usage).read_text(encoding='utf-8').splitlines()
+    )
+    if pool_used != pool_jars:
+        if len(pool_used) != len(pool_jars):
+            raise RuntimeError(
+                f'Unexpected pool usage count: got {len(pool_used)}, '
+                f'expected {len(pool_jars)}'
+            )
+        for idx, (got, exp) in enumerate(zip(pool_used, pool_jars)):
+            if got != exp:
+                raise RuntimeError(
+                    f'Unexpected pool usage entry at index {idx}: '
+                    f'got {got!r}, expected {exp!r}'
+                )
