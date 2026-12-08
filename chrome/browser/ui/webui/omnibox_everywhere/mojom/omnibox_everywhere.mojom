@@ -68,6 +68,10 @@ interface PageHandler {
   // Notifies the browser that the user dismissed the Most Visited tiles row in
   // Omnibox Everywhere.
   OnDismissMostVisited();
+
+  // Notifies the browser that the user clicked the Lens button to open the
+  // unbounded WebUI screenshot menu so the Lens IPH records engagement.
+  OnLensSearchClicked();
 };
 
 // The WebUI page for Omnibox Everywhere lifecycle events.

@@ -39,6 +39,7 @@ class OmniboxEverywherePageHandler
                         ui::mojom::MenuSourceType source_type) override;
   void SetIsComposebox(bool is_composebox) override;
   void OnDismissMostVisited() override;
+  void OnLensSearchClicked() override;
 
   // Forwards context menu / composebox events to the WebUI page.
   void OnContextMenuClosed();

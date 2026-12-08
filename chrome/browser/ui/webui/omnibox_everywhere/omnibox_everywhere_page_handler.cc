@@ -50,6 +50,12 @@ void OmniboxEverywherePageHandler::OnDismissMostVisited() {
   }
 }
 
+void OmniboxEverywherePageHandler::OnLensSearchClicked() {
+  if (web_ui_controller_) {
+    web_ui_controller_->OnLensSearchClicked();
+  }
+}
+
 void OmniboxEverywherePageHandler::OnContextMenuClosed() {
   if (page_) {
     page_->OnContextMenuClosed();
