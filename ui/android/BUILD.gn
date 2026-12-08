@@ -763,6 +763,20 @@ android_library("ui_java_test_support") {
   ]
 }
 
+# Test support for creating simulated displays in instrumentation tests on
+# desktop Android.
+android_library("multidisplay_test_support_java") {
+  testonly = true
+  sources = [
+    "javatests/src/org/chromium/ui/test/util/multidisplay/DisplaySpec.java",
+  ]
+  deps = [
+    "//base:base_java",
+    "//build/android:build_java",
+    "//third_party/androidx:androidx_annotation_annotation_java",
+  ]
+}
+
 android_resources("ui_junit_resources") {
   testonly = true
   sources = [
@@ -862,6 +876,7 @@ robolectric_library("ui_android_junit_tests") {
     "junit/src/org/chromium/ui/resources/dynamics/ViewResourceAdapterTest.java",
     "junit/src/org/chromium/ui/shadows/ShadowAppCompatResourcesTest.java",
     "junit/src/org/chromium/ui/test/util/WindowInsetsTestUtilsUnitTest.java",
+    "junit/src/org/chromium/ui/test/util/multidisplay/DisplaySpecTest.java",
     "junit/src/org/chromium/ui/text/SpanApplierTest.java",
     "junit/src/org/chromium/ui/theme/FillInContextThemeWrapperUnitTest.java",
     "junit/src/org/chromium/ui/theme/ThemeResourceWrapperJavaUnitTest.java",
@@ -890,6 +905,7 @@ robolectric_library("ui_android_junit_tests") {
     "junit/src/org/chromium/ui/widget/ViewRectProviderTest.java",
   ]
   deps = [
+    ":multidisplay_test_support_java",
     ":test_java_resources",
     ":ui_android_features_java",
     ":ui_java",
