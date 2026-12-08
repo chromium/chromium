@@ -6,6 +6,7 @@
 
 #include <utility>
 
+#include "base/feature_list.h"
 #include "components/performance_manager/public/features.h"
 #include "components/performance_manager/public/graph/graph.h"
 
@@ -19,9 +20,10 @@ namespace {
 Vote GetVote(bool is_audible) {
   base::Process::Priority priority = base::Process::Priority::kMinValue;
   if (is_audible) {
-    priority = features::kAudibleFrameUserVisiblePriority.Get()
-                   ? base::Process::Priority::kUserVisible
-                   : base::Process::Priority::kUserBlocking;
+    priority =
+        base::FeatureList::IsEnabled(features::kAudibleFrameUserVisiblePriority)
+            ? base::Process::Priority::kUserVisible
+            : base::Process::Priority::kUserBlocking;
   }
   return Vote(priority, FrameAudibleVoter::kFrameAudibleReason);
 }

@@ -73,13 +73,12 @@ TEST_F(FrameAudibleVoterTest, AudibleChanged) {
   EXPECT_EQ(observer().GetVoteCount(), 0u);
 }
 
-// Tests that audible frames vote for kUserVisible when the
-// kAudibleFrameUserVisiblePriority param is true.
+// Tests that audible frames vote for kUserVisible when
+// kAudibleFrameUserVisiblePriority is enabled.
 TEST_F(FrameAudibleVoterTest, AudibleChangedUserVisiblePriority) {
   base::test::ScopedFeatureList scoped_feature_list;
-  scoped_feature_list.InitAndEnableFeatureWithParameters(
-      features::kPMProcessPriorityPolicy,
-      {{features::kAudibleFrameUserVisiblePriority.name, "true"}});
+  scoped_feature_list.InitAndEnableFeature(
+      features::kAudibleFrameUserVisiblePriority);
 
   MockSinglePageInSingleProcessGraph mock_graph(graph());
   auto& frame_node = mock_graph.frame;

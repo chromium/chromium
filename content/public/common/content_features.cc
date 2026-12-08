@@ -651,9 +651,8 @@ BASE_FEATURE(kIsolatesPriorityUseProcessPriority,
 // user-blocking (e.g. hidden renderers loading in the background), while still
 // deriving isolate priority from process priority.
 //
-// Works best with the performance_manager kPMProcessPriorityPolicy param
-// "audible_frame_user_visible_priority" (kAudibleFrameUserVisiblePriority) set
-// to true: otherwise, hidden renderers playing audio have user-blocking
+// Works best with performance_manager's kAudibleFrameUserVisiblePriority
+// feature enabled: otherwise, hidden renderers playing audio have user-blocking
 // process priority, so they get user-blocking isolates and lose the memory
 // savings.
 BASE_FEATURE(kIsolatesPriorityUserVisibleAsBestEffort,
