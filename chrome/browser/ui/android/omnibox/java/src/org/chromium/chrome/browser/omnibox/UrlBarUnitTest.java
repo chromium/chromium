@@ -10,6 +10,7 @@ import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertSame;
+import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
@@ -88,6 +89,7 @@ import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.base.test.RobolectricUtil;
 import org.chromium.base.test.util.Features.DisableFeatures;
 import org.chromium.base.test.util.Features.EnableFeatures;
+import org.chromium.build.BuildConfig;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.omnibox.UrlBar.BoundsEllipsisSpan;
 import org.chromium.chrome.browser.omnibox.UrlBar.EllipsisSpan;
@@ -2897,8 +2899,7 @@ public class UrlBarUnitTest {
                 /* focused= */ true, /* direction= */ 0, /* previouslyFocusedRect= */ null);
         mUrlBar.setText(SUPER_LONG_URL);
         Editable textBefore = mUrlBar.getText();
-        assertEquals(
-                1, textBefore.getSpans(0, textBefore.length(), EllipsisSpan.class).length);
+        assertEquals(1, textBefore.getSpans(0, textBefore.length(), EllipsisSpan.class).length);
 
         mUrlBar.setTextWithTruncation(
                 SUPER_LONG_URL, ScrollType.SCROLL_TO_TLD, SHORT_DOMAIN.length());
@@ -3195,6 +3196,27 @@ public class UrlBarUnitTest {
         assertEquals(15, span.getSize(paint, "text", 0, 1, null));
         assertEquals(15, span.getSize(paint, "text", 0, 1, null));
         assertEquals(2, paint.mMeasureCount);
+    }
+
+    @Test
+    public void testSetEllipsize_rejectsDisallowedTruncation() {
+        for (TextUtils.TruncateAt disallowed :
+                new TextUtils.TruncateAt[] {
+                    TextUtils.TruncateAt.START,
+                    TextUtils.TruncateAt.MIDDLE,
+                    TextUtils.TruncateAt.MARQUEE
+                }) {
+            if (BuildConfig.ENABLE_ASSERTS) {
+                assertThrows(AssertionError.class, () -> mUrlBar.setEllipsize(disallowed));
+            } else {
+                mUrlBar.setEllipsize(disallowed);
+                assertEquals(TextUtils.TruncateAt.END, mUrlBar.getEllipsize());
+            }
+        }
+        mUrlBar.setEllipsize(TextUtils.TruncateAt.END);
+        assertEquals(TextUtils.TruncateAt.END, mUrlBar.getEllipsize());
+        mUrlBar.setEllipsize(null);
+        assertNull(mUrlBar.getEllipsize());
     }
 
     private InputConnection createInputConnection(EditorInfo info) {

@@ -611,6 +611,17 @@ public class UrlBar extends AutocompleteEditText {
         setEllipsize(shouldApplyBoundsEllipsis() ? TextUtils.TruncateAt.END : null);
     }
 
+    @Override
+    public void setEllipsize(TextUtils.@Nullable TruncateAt where) {
+        // Never allow non-END truncation on URLs: start/middle truncation or marquee scrolling
+        // can hide or scroll away the displayed origin.
+        if (where != null && where != TextUtils.TruncateAt.END) {
+            assert false : "UrlBar only supports TruncateAt.END or null, got " + where;
+            where = TextUtils.TruncateAt.END;
+        }
+        super.setEllipsize(where);
+    }
+
     private boolean shouldApplyBoundsEllipsis() {
         return mBoundsEllipsisEnabled
                 && ToolbarVariationUtils.isToolbarUiRefactorEnabled(getContext());
@@ -981,8 +992,6 @@ public class UrlBar extends AutocompleteEditText {
         requestFocus();
         return result;
     }
-
-
 
     /**
      * If the direction of the URL has changed, update mUrlDirection and notify the
