@@ -136,6 +136,10 @@ test("services_unittests") {
     deps += [ "//services/proxy_resolver_win:tests" ]
   }
 
+  if (is_mac) {
+    deps += [ "//services/proxy_resolver_mac:unit_tests" ]
+  }
+
   if (is_android) {
     deps += [
       "//components/signin/public/android:java",

@@ -32,6 +32,15 @@ class MacAPIWrapperImpl : public MacAPIWrapper {
   base::apple::ScopedCFTypeRef<CFArrayRef> CopyProxiesForURL(
       const GURL& url,
       CFDictionaryRef proxy_settings) override;
+
+  std::unique_ptr<PacRequest> ExecutePacFromUrl(
+      CFURLRef pac_url,
+      const GURL& query_url,
+      PacResultCallback callback) override;
+  std::unique_ptr<PacRequest> ExecutePacScript(
+      CFStringRef script,
+      const GURL& query_url,
+      PacResultCallback callback) override;
 };
 
 }  // namespace proxy_resolver_mac

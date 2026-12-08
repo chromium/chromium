@@ -9,15 +9,21 @@
 
 #include <memory>
 #include <optional>
+#include <string>
 #include <string_view>
 #include <utility>
 
 #include "base/apple/scoped_cftyperef.h"
 #include "base/check.h"
+#include "base/functional/bind.h"
+#include "base/memory/weak_ptr.h"
 #include "base/run_loop.h"
 #include "base/strings/sys_string_conversions.h"
 #include "base/test/task_environment.h"
+#include "base/test/test_future.h"
+#include "base/time/time.h"
 #include "mojo/public/cpp/bindings/remote.h"
+#include "net/base/net_errors.h"
 #include "net/proxy_resolution/mac/mac_proxy_resolution_status.h"
 #include "net/proxy_resolution/proxy_list.h"
 #include "services/proxy_resolver/public/mojom/system_proxy_resolver.mojom.h"
@@ -28,15 +34,20 @@
 namespace proxy_resolver_mac {
 namespace {
 
-// Creates a CFDictionary representing a DIRECT (kCFProxyTypeNone) proxy entry
-// as returned by CFNetworkCopyProxiesForURL.
-base::apple::ScopedCFTypeRef<CFDictionaryRef>
-CreateProxyDictionaryForProxyTypeNone() {
+base::apple::ScopedCFTypeRef<CFDictionaryRef> CreateProxyTypeDictionary(
+    CFStringRef proxy_type) {
   const void* keys[] = {kCFProxyTypeKey};
-  const void* values[] = {kCFProxyTypeNone};
+  const void* values[] = {proxy_type};
   return base::apple::ScopedCFTypeRef<CFDictionaryRef>(CFDictionaryCreate(
       kCFAllocatorDefault, keys, values, 1, &kCFTypeDictionaryKeyCallBacks,
       &kCFTypeDictionaryValueCallBacks));
+}
+
+// Creates a DIRECT (kCFProxyTypeNone) entry as returned by
+// CFNetworkCopyProxiesForURL.
+base::apple::ScopedCFTypeRef<CFDictionaryRef>
+CreateProxyDictionaryForProxyTypeNone() {
+  return CreateProxyTypeDictionary(kCFProxyTypeNone);
 }
 
 // Creates a CFDictionary representing a proxy entry as returned by
@@ -107,6 +118,29 @@ base::apple::ScopedCFTypeRef<CFDictionaryRef> CreateEmptyProxySettings() {
       &kCFTypeDictionaryValueCallBacks));
 }
 
+class FakePacRequest : public MacAPIWrapper::PacRequest {
+ public:
+  explicit FakePacRequest(MacAPIWrapper::PacResultCallback callback)
+      : callback_(std::move(callback)) {}
+
+  base::WeakPtr<FakePacRequest> GetWeakPtr() {
+    return weak_factory_.GetWeakPtr();
+  }
+
+  void Complete(int net_error,
+                net::ProxyList proxies = {},
+                base::apple::ScopedCFTypeRef<CFErrorRef> error =
+                    base::apple::ScopedCFTypeRef<CFErrorRef>()) {
+    // Completion can destroy the request.
+    auto callback = std::move(callback_);
+    std::move(callback).Run(net_error, std::move(proxies), std::move(error));
+  }
+
+ private:
+  MacAPIWrapper::PacResultCallback callback_;
+  base::WeakPtrFactory<FakePacRequest> weak_factory_{this};
+};
+
 // Mock implementation of MacAPIWrapper for unit testing.
 class MockMacAPIWrapper : public MacAPIWrapper {
  public:
@@ -130,7 +164,37 @@ class MockMacAPIWrapper : public MacAPIWrapper {
     return copy_proxies_for_url_result_;
   }
 
+  std::unique_ptr<PacRequest> ExecutePacFromUrl(
+      CFURLRef pac_url,
+      const GURL& query_url,
+      PacResultCallback callback) override {
+    last_pac_was_inline_ = false;
+    last_pac_source_ = base::SysCFStringRefToUTF8(CFURLGetString(pac_url));
+    last_pac_query_url_ = query_url;
+    return MakePacRequest(std::move(callback));
+  }
+
+  std::unique_ptr<PacRequest> ExecutePacScript(
+      CFStringRef script,
+      const GURL& query_url,
+      PacResultCallback callback) override {
+    last_pac_was_inline_ = true;
+    last_pac_source_ = base::SysCFStringRefToUTF8(script);
+    last_pac_query_url_ = query_url;
+    return MakePacRequest(std::move(callback));
+  }
+
+  base::WeakPtr<FakePacRequest> pac_request() const { return pac_request_; }
+  bool last_pac_was_inline() const { return last_pac_was_inline_; }
+  const std::string& last_pac_source() const { return last_pac_source_; }
+  const GURL& last_pac_query_url() const { return last_pac_query_url_; }
+  int pac_start_count() const { return pac_start_count_; }
+
   // Test configuration methods:
+
+  void set_fail_pac_start(bool fail_pac_start) {
+    fail_pac_start_ = fail_pac_start;
+  }
 
   // Sets the CFDictionaryRef to return from CopyProxies(). Pass nullptr to
   // simulate failure.
@@ -157,11 +221,27 @@ class MockMacAPIWrapper : public MacAPIWrapper {
   const std::optional<GURL>& last_url() const { return last_url_; }
 
  private:
+  std::unique_ptr<PacRequest> MakePacRequest(PacResultCallback callback) {
+    ++pac_start_count_;
+    if (fail_pac_start_) {
+      return nullptr;
+    }
+    auto request = std::make_unique<FakePacRequest>(std::move(callback));
+    pac_request_ = request->GetWeakPtr();
+    return request;
+  }
+
   base::apple::ScopedCFTypeRef<CFDictionaryRef> copy_proxies_result_;
   base::apple::ScopedCFTypeRef<CFArrayRef> copy_proxies_for_url_result_;
   int copy_proxies_call_count_ = 0;
   int copy_proxies_for_url_call_count_ = 0;
+  int pac_start_count_ = 0;
   std::optional<GURL> last_url_;
+  bool fail_pac_start_ = false;
+  bool last_pac_was_inline_ = false;
+  std::string last_pac_source_;
+  GURL last_pac_query_url_;
+  base::WeakPtr<FakePacRequest> pac_request_;
 };
 
 class MacSystemProxyResolverImplTest : public testing::Test {
@@ -170,9 +250,35 @@ class MacSystemProxyResolverImplTest : public testing::Test {
   ~MacSystemProxyResolverImplTest() override = default;
 
  protected:
+  using ResolutionFuture = base::test::TestFuture<
+      const net::ProxyList&,
+      proxy_resolver::mojom::SystemProxyResolutionStatusPtr>;
+
   void CreateResolver(std::unique_ptr<MockMacAPIWrapper> mock_wrapper) {
     resolver_impl_ = std::make_unique<MacSystemProxyResolverImpl>(
         resolver_.BindNewPipeAndPassReceiver(), std::move(mock_wrapper));
+  }
+
+  MockMacAPIWrapper& CreatePacResolver(CFDictionaryRef entry,
+                                       bool fail_pac_start = false) {
+    auto mock = std::make_unique<MockMacAPIWrapper>();
+    mock->set_copy_proxies_result(CreateEmptyProxySettings());
+    mock->set_copy_proxies_for_url_result(CreateProxyArray({entry}));
+    mock->set_fail_pac_start(fail_pac_start);
+    auto& wrapper = *mock;
+    CreateResolver(std::move(mock));
+    return wrapper;
+  }
+
+  void ExpectPacFailure(ResolutionFuture& result,
+                        net::MacProxyResolutionStatus expected_status,
+                        int expected_os_error = 0) {
+    const auto& [proxies, status] = result.Get();
+    ASSERT_TRUE(status);
+    EXPECT_FALSE(status->is_success);
+    EXPECT_EQ(expected_status, status->mac_proxy_status);
+    EXPECT_EQ(expected_os_error, status->os_error);
+    EXPECT_TRUE(proxies.IsEmpty());
   }
 
   void GetProxyForUrl(const GURL& url) {
@@ -182,6 +288,18 @@ class MacSystemProxyResolverImplTest : public testing::Test {
                  &MacSystemProxyResolverImplTest::OnGetProxyForUrlComplete,
                  base::Unretained(this), run_loop.QuitClosure()));
     run_loop.Run();
+  }
+
+  void StartGetProxyForUrl(ResolutionFuture& result,
+                           const GURL& url = GURL("https://example.test")) {
+    resolver_->GetProxyForUrl(url, result.GetCallback());
+    resolver_.FlushForTesting();
+  }
+
+  void RunUntilIdle() { task_environment_.RunUntilIdle(); }
+
+  void FastForwardBy(base::TimeDelta delay) {
+    task_environment_.FastForwardBy(delay);
   }
 
   void OnGetProxyForUrlComplete(
@@ -209,7 +327,8 @@ class MacSystemProxyResolverImplTest : public testing::Test {
   void ResetResolverRemote() { resolver_.reset(); }
 
  private:
-  base::test::TaskEnvironment task_environment_;
+  base::test::TaskEnvironment task_environment_{
+      base::test::TaskEnvironment::TimeSource::MOCK_TIME};
   mojo::Remote<proxy_resolver::mojom::SystemProxyResolver> resolver_;
   std::unique_ptr<MacSystemProxyResolverImpl> resolver_impl_;
 
@@ -332,43 +451,314 @@ TEST_F(MacSystemProxyResolverImplTest, EmptyProxyArray) {
   EXPECT_TRUE(last_proxy_list().IsEmpty());
 }
 
-// Tests that PAC URL entries return kCFNetworkExecutePacScriptFailed.
-TEST_F(MacSystemProxyResolverImplTest, PacUrlReturnsError) {
-  auto mock = std::make_unique<MockMacAPIWrapper>();
-  mock->set_copy_proxies_result(CreateEmptyProxySettings());
-
-  auto pac_dict =
+TEST_F(MacSystemProxyResolverImplTest, PacUrlFetchFailureReturnsError) {
+  auto pac_url =
       CreatePacUrlProxyDictionary("http://wpad.example.com/proxy.pac");
-  mock->set_copy_proxies_for_url_result(CreateProxyArray({pac_dict.get()}));
-  CreateResolver(std::move(mock));
+  auto& wrapper = CreatePacResolver(pac_url.get());
 
-  GetProxyForUrl(GURL("https://example.com"));
+  ResolutionFuture result;
+  StartGetProxyForUrl(result);
+  ASSERT_TRUE(wrapper.pac_request());
+  base::apple::ScopedCFTypeRef<CFErrorRef> error(
+      CFErrorCreate(nullptr, kCFErrorDomainCFNetwork,
+                    kCFURLErrorCannotConnectToHost, nullptr));
+  wrapper.pac_request()->Complete(net::ERR_FAILED, {}, std::move(error));
 
-  ASSERT_TRUE(last_status());
-  EXPECT_FALSE(last_status()->is_success);
-  EXPECT_EQ(last_status()->mac_proxy_status,
-            net::MacProxyResolutionStatus::kCFNetworkExecutePacScriptFailed);
-  EXPECT_TRUE(last_proxy_list().IsEmpty());
+  ExpectPacFailure(result, net::MacProxyResolutionStatus::kPacScriptFetchFailed,
+                   kCFURLErrorCannotConnectToHost);
 }
 
-// Tests that inline PAC JavaScript entries return
-// kCFNetworkExecutePacScriptFailed.
-TEST_F(MacSystemProxyResolverImplTest, PacJavaScriptReturnsError) {
+enum class PacType { kUrl, kInlineScript };
+
+class MacSystemProxyResolverImplPacTest
+    : public MacSystemProxyResolverImplTest,
+      public testing::WithParamInterface<PacType> {
+ protected:
+  base::apple::ScopedCFTypeRef<CFDictionaryRef> CreatePacEntry() {
+    if (GetParam() == PacType::kUrl) {
+      return CreatePacUrlProxyDictionary("https://wpad.example.test/pac");
+    }
+    return CreatePacJavaScriptProxyDictionary(
+        "function FindProxyForURL(url, host) { return 'DIRECT'; }");
+  }
+};
+
+TEST_P(MacSystemProxyResolverImplPacTest, PacFileErrorIsExecutionFailure) {
+  auto entry = CreatePacEntry();
+  auto& wrapper = CreatePacResolver(entry.get());
+
+  ResolutionFuture result;
+  StartGetProxyForUrl(result);
+  ASSERT_TRUE(wrapper.pac_request());
+  base::apple::ScopedCFTypeRef<CFErrorRef> error(CFErrorCreate(
+      nullptr, kCFErrorDomainCFNetwork, kCFErrorPACFileError, nullptr));
+  wrapper.pac_request()->Complete(net::ERR_FAILED, {}, std::move(error));
+
+  ExpectPacFailure(result,
+                   net::MacProxyResolutionStatus::kPacScriptExecutionFailed,
+                   kCFErrorPACFileError);
+}
+
+TEST_P(MacSystemProxyResolverImplPacTest, PacSourceKeyMissing) {
+  auto entry = CreateProxyTypeDictionary(
+      GetParam() == PacType::kUrl ? kCFProxyTypeAutoConfigurationURL
+                                  : kCFProxyTypeAutoConfigurationJavaScript);
+  auto& wrapper = CreatePacResolver(entry.get());
+
+  ResolutionFuture result;
+  StartGetProxyForUrl(result);
+
+  ExpectPacFailure(
+      result, net::MacProxyResolutionStatus::kCFNetworkExecutePacScriptFailed);
+  EXPECT_EQ(0, wrapper.pac_start_count());
+}
+
+TEST_P(MacSystemProxyResolverImplPacTest, PacStartReturnsNull) {
+  auto entry = CreatePacEntry();
+  auto& wrapper = CreatePacResolver(entry.get(), /*fail_pac_start=*/true);
+
+  ResolutionFuture result;
+  StartGetProxyForUrl(result);
+
+  ExpectPacFailure(
+      result, net::MacProxyResolutionStatus::kCFNetworkExecutePacScriptFailed);
+  EXPECT_EQ(1, wrapper.pac_start_count());
+  EXPECT_EQ(GetParam() == PacType::kInlineScript,
+            wrapper.last_pac_was_inline());
+}
+
+TEST_P(MacSystemProxyResolverImplPacTest, ForwardsPacArguments) {
+  const bool is_url = GetParam() == PacType::kUrl;
+  const std::string_view source =
+      is_url ? "https://wpad.example.test/proxy.pac"
+             : "function FindProxyForURL(url, host) { return 'DIRECT'; }";
+  auto entry = is_url ? CreatePacUrlProxyDictionary(source)
+                      : CreatePacJavaScriptProxyDictionary(source);
+  auto& wrapper = CreatePacResolver(entry.get());
+
+  const GURL query_url("https://example.test/page");
+  ResolutionFuture result;
+  StartGetProxyForUrl(result, query_url);
+
+  ASSERT_TRUE(wrapper.pac_request());
+  EXPECT_EQ(!is_url, wrapper.last_pac_was_inline());
+  EXPECT_EQ(source, wrapper.last_pac_source());
+  EXPECT_EQ(query_url, wrapper.last_pac_query_url());
+}
+
+INSTANTIATE_TEST_SUITE_P(PacType,
+                         MacSystemProxyResolverImplPacTest,
+                         testing::Values(PacType::kUrl, PacType::kInlineScript),
+                         [](const testing::TestParamInfo<PacType>& info) {
+                           return info.param == PacType::kUrl ? "Url"
+                                                              : "InlineScript";
+                         });
+
+TEST_F(MacSystemProxyResolverImplTest, PacNetErrorWithoutCFError) {
+  auto entry = CreatePacUrlProxyDictionary("https://wpad.example.test/pac");
+  auto& wrapper = CreatePacResolver(entry.get());
+  ResolutionFuture result;
+  StartGetProxyForUrl(result);
+  ASSERT_TRUE(wrapper.pac_request());
+
+  wrapper.pac_request()->Complete(net::ERR_FAILED);
+
+  ExpectPacFailure(
+      result, net::MacProxyResolutionStatus::kCFNetworkExecutePacScriptFailed);
+}
+
+TEST_F(MacSystemProxyResolverImplTest, PacSuccessWithEmptyProxyList) {
+  auto entry = CreatePacUrlProxyDictionary("https://wpad.example.test/pac");
+  auto& wrapper = CreatePacResolver(entry.get());
+  ResolutionFuture result;
+  StartGetProxyForUrl(result);
+  ASSERT_TRUE(wrapper.pac_request());
+
+  wrapper.pac_request()->Complete(net::OK);
+
+  ExpectPacFailure(result, net::MacProxyResolutionStatus::kEmptyProxyList);
+}
+
+TEST_F(MacSystemProxyResolverImplTest, EmptyPacResultPreservesEarlierFailure) {
+  auto pac_url = CreatePacUrlProxyDictionary("https://wpad.example.test/pac");
+  auto script = CreatePacJavaScriptProxyDictionary(
+      "function FindProxyForURL(url, host) { return ''; }");
   auto mock = std::make_unique<MockMacAPIWrapper>();
   mock->set_copy_proxies_result(CreateEmptyProxySettings());
-
-  auto pac_dict = CreatePacJavaScriptProxyDictionary(
-      "function FindProxyForURL(url, host) { return \"DIRECT\"; }");
-  mock->set_copy_proxies_for_url_result(CreateProxyArray({pac_dict.get()}));
+  mock->set_copy_proxies_for_url_result(
+      CreateProxyArray({pac_url.get(), script.get()}));
+  auto* wrapper = mock.get();
   CreateResolver(std::move(mock));
 
-  GetProxyForUrl(GURL("https://example.com"));
+  ResolutionFuture result;
+  StartGetProxyForUrl(result);
+  auto first_request = wrapper->pac_request();
+  ASSERT_TRUE(first_request);
+  base::apple::ScopedCFTypeRef<CFErrorRef> error(
+      CFErrorCreate(nullptr, kCFErrorDomainCFNetwork,
+                    kCFURLErrorCannotConnectToHost, nullptr));
+  first_request->Complete(net::ERR_FAILED, {}, std::move(error));
 
-  ASSERT_TRUE(last_status());
-  EXPECT_FALSE(last_status()->is_success);
-  EXPECT_EQ(last_status()->mac_proxy_status,
-            net::MacProxyResolutionStatus::kCFNetworkExecutePacScriptFailed);
-  EXPECT_TRUE(last_proxy_list().IsEmpty());
+  ASSERT_FALSE(first_request);
+  ASSERT_TRUE(wrapper->pac_request());
+  EXPECT_TRUE(wrapper->last_pac_was_inline());
+  wrapper->pac_request()->Complete(net::OK);
+
+  ExpectPacFailure(result, net::MacProxyResolutionStatus::kPacScriptFetchFailed,
+                   kCFURLErrorCannotConnectToHost);
+}
+
+TEST_F(MacSystemProxyResolverImplTest, PacResultsPreserveSystemOrder) {
+  auto mock = std::make_unique<MockMacAPIWrapper>();
+  mock->set_copy_proxies_result(CreateEmptyProxySettings());
+  auto first = CreateProxyDictionary(kCFProxyTypeHTTP, "first.test", 80);
+  auto pac_url = CreatePacUrlProxyDictionary("http://wpad.example.test/pac");
+  auto script = CreatePacJavaScriptProxyDictionary(
+      "function FindProxyForURL(url, host) { return 'PROXY third.test:80'; }");
+  auto direct = CreateProxyDictionaryForProxyTypeNone();
+  mock->set_copy_proxies_for_url_result(CreateProxyArray(
+      {first.get(), pac_url.get(), script.get(), direct.get()}));
+  auto* wrapper = mock.get();
+  CreateResolver(std::move(mock));
+
+  ResolutionFuture result;
+  StartGetProxyForUrl(result);
+  auto url_request = wrapper->pac_request();
+  ASSERT_TRUE(url_request);
+  EXPECT_FALSE(wrapper->last_pac_was_inline());
+  net::ProxyList url_proxies;
+  url_proxies.SetFromPacString("PROXY second.test:80");
+  url_request->Complete(net::OK, std::move(url_proxies));
+
+  ASSERT_FALSE(url_request);
+  ASSERT_TRUE(wrapper->pac_request());
+  EXPECT_TRUE(wrapper->last_pac_was_inline());
+  net::ProxyList script_proxies;
+  script_proxies.SetFromPacString("PROXY third.test:80");
+  wrapper->pac_request()->Complete(net::OK, std::move(script_proxies));
+
+  const auto& [proxies, status] = result.Get();
+  ASSERT_TRUE(status);
+  EXPECT_TRUE(status->is_success);
+  EXPECT_EQ(
+      "PROXY first.test:80;PROXY second.test:80;PROXY third.test:80;DIRECT",
+      proxies.ToPacString());
+}
+
+TEST_F(MacSystemProxyResolverImplTest,
+       ConcurrentPacRequestsCompleteOutOfOrder) {
+  auto entry =
+      CreatePacUrlProxyDictionary("https://wpad.example.test/proxy.pac");
+  auto& wrapper = CreatePacResolver(entry.get());
+
+  ResolutionFuture first_result;
+  StartGetProxyForUrl(first_result, GURL("https://first.test"));
+  auto first_request = wrapper.pac_request();
+
+  ResolutionFuture second_result;
+  StartGetProxyForUrl(second_result, GURL("https://second.test"));
+  auto second_request = wrapper.pac_request();
+
+  ASSERT_TRUE(first_request);
+  ASSERT_TRUE(second_request);
+  ASSERT_NE(first_request.get(), second_request.get());
+
+  net::ProxyList second_proxies;
+  second_proxies.SetFromPacString("PROXY second.test:80");
+  second_request->Complete(net::OK, std::move(second_proxies));
+  RunUntilIdle();
+
+  ASSERT_TRUE(second_result.IsReady());
+  EXPECT_FALSE(first_result.IsReady());
+  ASSERT_TRUE(first_request);
+  const auto& [second_list, second_status] = second_result.Get();
+  ASSERT_TRUE(second_status);
+  EXPECT_TRUE(second_status->is_success);
+  EXPECT_EQ("PROXY second.test:80", second_list.ToPacString());
+
+  net::ProxyList first_proxies;
+  first_proxies.SetFromPacString("PROXY first.test:80");
+  first_request->Complete(net::OK, std::move(first_proxies));
+  RunUntilIdle();
+
+  ASSERT_TRUE(first_result.IsReady());
+  const auto& [first_list, first_status] = first_result.Get();
+  ASSERT_TRUE(first_status);
+  EXPECT_TRUE(first_status->is_success);
+  EXPECT_EQ("PROXY first.test:80", first_list.ToPacString());
+}
+
+TEST_F(MacSystemProxyResolverImplTest, PacUrlTimeoutFallsBackToDirect) {
+  auto mock = std::make_unique<MockMacAPIWrapper>();
+  mock->set_copy_proxies_result(CreateEmptyProxySettings());
+  auto pac_url = CreatePacUrlProxyDictionary("https://wpad.example.test/pac");
+  auto direct = CreateProxyDictionaryForProxyTypeNone();
+  mock->set_copy_proxies_for_url_result(
+      CreateProxyArray({pac_url.get(), direct.get()}));
+  auto* wrapper = mock.get();
+  CreateResolver(std::move(mock));
+
+  ResolutionFuture result;
+  StartGetProxyForUrl(result);
+  auto request = wrapper->pac_request();
+  ASSERT_TRUE(request);
+  FastForwardBy(base::Seconds(29));
+  EXPECT_FALSE(result.IsReady());
+  EXPECT_TRUE(request);
+  FastForwardBy(base::Seconds(1));
+  ASSERT_TRUE(result.IsReady());
+  EXPECT_FALSE(request);
+
+  const auto& [proxies, status] = result.Get();
+  ASSERT_TRUE(status);
+  EXPECT_TRUE(status->is_success);
+  EXPECT_EQ(0, status->os_error);
+  EXPECT_EQ("DIRECT", proxies.ToPacString());
+}
+
+TEST_F(MacSystemProxyResolverImplTest, PacUrlTimeoutWithoutFallback) {
+  auto entry = CreatePacUrlProxyDictionary("https://wpad.example.test/pac");
+  auto& wrapper = CreatePacResolver(entry.get());
+  ResolutionFuture result;
+  StartGetProxyForUrl(result);
+  auto request = wrapper.pac_request();
+  ASSERT_TRUE(request);
+
+  FastForwardBy(base::Seconds(30));
+
+  ASSERT_TRUE(result.IsReady());
+  EXPECT_FALSE(request);
+  ExpectPacFailure(result, net::MacProxyResolutionStatus::kPacScriptFetchFailed,
+                   kCFURLErrorTimedOut);
+}
+
+TEST_F(MacSystemProxyResolverImplTest, PacJavaScriptTimeoutIsExecutionFailure) {
+  auto script = CreatePacJavaScriptProxyDictionary(
+      "function FindProxyForURL(url, host) { return 'DIRECT'; }");
+  CreatePacResolver(script.get());
+
+  ResolutionFuture result;
+  StartGetProxyForUrl(result);
+  FastForwardBy(base::Seconds(30));
+  ASSERT_TRUE(result.IsReady());
+
+  ExpectPacFailure(result,
+                   net::MacProxyResolutionStatus::kPacScriptExecutionFailed,
+                   kCFURLErrorTimedOut);
+}
+
+TEST_F(MacSystemProxyResolverImplTest, DestroyResolverCancelsPendingPac) {
+  auto pac_url = CreatePacUrlProxyDictionary("https://wpad.example.test/pac");
+  auto& wrapper = CreatePacResolver(pac_url.get());
+
+  ResolutionFuture result;
+  StartGetProxyForUrl(result);
+  auto request = wrapper.pac_request();
+  ASSERT_TRUE(request);
+  ResetResolverImpl();
+
+  EXPECT_FALSE(request);
+  EXPECT_FALSE(result.IsReady());
 }
 
 // Tests that HTTPS proxy type (proxy applies to HTTPS URLs) works.

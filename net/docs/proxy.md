@@ -986,10 +986,9 @@ enabled elsewhere with `--enable-features=SystemProxyResolver`. Like Windows and
 macOS, it uses the configuration-aware selection described above. Linux builds
 without D-Bus support do not create a portal resolver.
 
-Native PAC support is platform-specific. The macOS utility-process resolver
-does not yet execute PAC scripts (crbug.com/442313607); this selection feature
-does not add that support. Keep the experimental feature disabled where that
-capability is required.
+The macOS utility-process resolver evaluates PAC URLs and inline scripts from
+the system proxy settings using CFNetwork. Browser-origin PAC settings still
+use the configured resolver.
 
 ## Analyzing Net Logs for proxy issues
 
@@ -1069,6 +1068,16 @@ Chrome on macOS does not support DHCP-based WPAD when configured to use
 However, macOS might perform DHCP-based WPAD and embed this discovered PAC URL
 as part of the system proxy settings. So effectively when Chrome is configured
 to "use system proxy settings" it may behave as if it supports DHCP-based WPAD.
+
+The macOS native utility-process resolver evaluates system PAC URL and inline
+JavaScript entries using CFNetwork. CFNetwork performs PAC fetching and DNS
+operations; Chromium does not fetch a second copy of the system PAC for this
+backend. Evaluation is asynchronous, and a PAC evaluation that does not
+complete within 30 seconds advances to the next system-provided proxy entry.
+If no entry produces a proxy chain, NetLog reports the most recent PAC failure
+(`mac_status` and `os_error`), or `kEmptyProxyList` if no entry failed.
+This does not add DHCP discovery to Chromium's configured resolver or change
+implicit loopback bypass policy.
 
 ### Dangers of DNS-based WPAD and DNS search suffix list
 

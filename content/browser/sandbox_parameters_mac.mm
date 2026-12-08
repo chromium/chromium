@@ -232,16 +232,6 @@ bool SetupGpuSandboxParameters(sandbox::SandboxSerializer* serializer,
   return true;
 }
 
-void SetupProxyResolverSandboxParameters(
-    sandbox::SandboxSerializer* serializer,
-    const base::CommandLine& command_line) {
-  // Controls whether the sandbox allows the network access needed to fetch and
-  // execute PAC/WPAD scripts.
-  // TODO(crbug.com/442313607): Set this to true when PAC/WPAD is implemented.
-  CHECK(serializer->SetBooleanParameter(
-      sandbox::policy::kParamSystemProxyNetworkAccess, /*value=*/false));
-}
-
 void SetupRendererSandboxParameters(sandbox::SandboxSerializer* serializer) {
   CHECK(serializer->SetBooleanParameter(
       sandbox::policy::kParamAllowRendererPidinfo,
@@ -267,6 +257,7 @@ bool SetupSandboxParameters(sandbox::mojom::Sandbox sandbox_type,
     case sandbox::mojom::Sandbox::kMirroring:
     case sandbox::mojom::Sandbox::kPrintBackend:
     case sandbox::mojom::Sandbox::kPrintCompositor:
+    case sandbox::mojom::Sandbox::kProxyResolver:
     case sandbox::mojom::Sandbox::kService:
     case sandbox::mojom::Sandbox::kServiceWithJit:
     case sandbox::mojom::Sandbox::kPlatformRuntime:
@@ -275,9 +266,6 @@ bool SetupSandboxParameters(sandbox::mojom::Sandbox sandbox_type,
       break;
     case sandbox::mojom::Sandbox::kRenderer:
       SetupRendererSandboxParameters(serializer);
-      break;
-    case sandbox::mojom::Sandbox::kProxyResolver:
-      SetupProxyResolverSandboxParameters(serializer, command_line);
       break;
     case sandbox::mojom::Sandbox::kWebNNModelCompilation:
       SetupWebNNModelCompilationSandboxParameters(serializer);
