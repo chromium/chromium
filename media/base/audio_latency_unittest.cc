@@ -44,11 +44,16 @@ class AudioLatencyTest : public testing::TestWithParam<AudioLatencyTestData> {
 #endif
 
     const int platform_max_buffer_size =
-        (max_buffer_size && max_buffer_size < limits::kMaxWebAudioBufferSize)
+        (max_buffer_size && max_buffer_size <= limits::kMaxWebAudioBufferSize)
             ? (limits::kMaxWebAudioBufferSize / max_buffer_size) *
                   max_buffer_size
             : (limits::kMaxWebAudioBufferSize / multiplier) * multiplier;
 
+    EXPECT_EQ(
+        platform_min_buffer_size,
+        media::AudioLatency::GetExactBufferSize(
+            base::TimeDelta::Min(), hardware_sample_rate, hardware_buffer_size,
+            min_buffer_size, max_buffer_size, limits::kMaxWebAudioBufferSize));
     EXPECT_EQ(
         platform_min_buffer_size,
         media::AudioLatency::GetExactBufferSize(
@@ -77,7 +82,20 @@ class AudioLatencyTest : public testing::TestWithParam<AudioLatencyTestData> {
         media::AudioLatency::GetExactBufferSize(
             base::Seconds(10.0), hardware_sample_rate, hardware_buffer_size,
             min_buffer_size, max_buffer_size, limits::kMaxWebAudioBufferSize));
-    if (max_buffer_size && max_buffer_size < limits::kMaxWebAudioBufferSize) {
+    // Exceeds `INT32_MAX` frames at all tested sample rates (>= 44.1 kHz).
+    static constexpr base::TimeDelta kInt32OverflowDuration =
+        base::Seconds(50000);
+    EXPECT_EQ(
+        platform_max_buffer_size,
+        media::AudioLatency::GetExactBufferSize(
+            kInt32OverflowDuration, hardware_sample_rate, hardware_buffer_size,
+            min_buffer_size, max_buffer_size, limits::kMaxWebAudioBufferSize));
+    EXPECT_EQ(
+        platform_max_buffer_size,
+        media::AudioLatency::GetExactBufferSize(
+            base::TimeDelta::Max(), hardware_sample_rate, hardware_buffer_size,
+            min_buffer_size, max_buffer_size, limits::kMaxWebAudioBufferSize));
+    if (max_buffer_size && max_buffer_size <= limits::kMaxWebAudioBufferSize) {
       EXPECT_EQ(max_buffer_size,
                 media::AudioLatency::GetExactBufferSize(
                     base::Seconds(max_buffer_size /
@@ -122,8 +140,6 @@ class AudioLatencyTest : public testing::TestWithParam<AudioLatencyTestData> {
   }
 };
 
-// TODO(olka): extend unit tests, use real-world sample rates.
-
 TEST(AudioLatency, HighLatencyBufferSizes) {
   for (int i = 6400; i <= 204800; i *= 2) {
 #if BUILDFLAG(IS_WIN)
@@ -135,6 +151,18 @@ TEST(AudioLatency, HighLatencyBufferSizes) {
     EXPECT_EQ(2 * (i / 100), AudioLatency::GetHighLatencyBufferSize(i, 32));
 #endif
   }
+
+#if BUILDFLAG(IS_WIN)
+  EXPECT_EQ(882, AudioLatency::GetHighLatencyBufferSize(44100, 0));
+  EXPECT_EQ(882, AudioLatency::GetHighLatencyBufferSize(44100, 441));
+  EXPECT_EQ(1320, AudioLatency::GetHighLatencyBufferSize(44100, 440));
+  EXPECT_EQ(960, AudioLatency::GetHighLatencyBufferSize(48000, 480));
+#else
+  EXPECT_EQ(BUILDFLAG(IS_FUCHSIA) ? 3528 : (BUILDFLAG(USE_CRAS) ? 4096 : 1024),
+            AudioLatency::GetHighLatencyBufferSize(44100, 32));
+  EXPECT_EQ(BUILDFLAG(IS_FUCHSIA) ? 3840 : (BUILDFLAG(USE_CRAS) ? 4096 : 1024),
+            AudioLatency::GetHighLatencyBufferSize(48000, 32));
+#endif
 }
 
 TEST(AudioLatency, InteractiveBufferSizes) {

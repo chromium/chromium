@@ -8,13 +8,14 @@
 
 #include <algorithm>
 #include <bit>
-#include <cmath>
 #include <numeric>
 
 #include "base/check_op.h"
 #include "base/notreached.h"
+#include "base/numerics/safe_conversions.h"
 #include "base/time/time.h"
 #include "build/build_config.h"
+#include "media/base/audio_timestamp_helper.h"
 #include "media/media_buildflags.h"
 
 #if BUILDFLAG(IS_FUCHSIA)
@@ -22,6 +23,17 @@
 #endif
 
 namespace media {
+
+namespace {
+
+constexpr int RoundUpToMultiple(int value, int multiple) {
+  CHECK_GE(value, 0);
+  CHECK_GT(multiple, 0);
+  return base::saturated_cast<int>(
+      ((int64_t{value} + multiple - 1) / multiple) * multiple);
+}
+
+}  // namespace
 
 bool AudioLatency::IsResamplingPassthroughSupported(Type type) {
 #if BUILDFLAG(IS_CHROMEOS) || BUILDFLAG(IS_FUCHSIA)
@@ -39,44 +51,28 @@ bool AudioLatency::IsResamplingPassthroughSupported(Type type) {
 
 int AudioLatency::GetHighLatencyBufferSize(int sample_rate,
                                            int preferred_buffer_size) {
-#if BUILDFLAG(USE_CRAS)
-  // Use 80ms rounded to a power of 2.
-  const double eighty_ms_size = 8.0 * sample_rate / 100;
-  const int high_latency_buffer_size =
-      std::bit_ceil(static_cast<uint32_t>(std::round(eighty_ms_size)));
-#elif BUILDFLAG(IS_FUCHSIA)
-  // Use 80ms buffers. Doesn't need to be aligned to power of 2, but it should
-  // be a multiple of the scheduling period used for audio threads.
-  constexpr base::TimeDelta period = base::Milliseconds(80);
-  static_assert(static_cast<int>(period / base::kAudioSchedulingPeriod) ==
-                period / base::kAudioSchedulingPeriod);
-  const int high_latency_buffer_size = period.InMilliseconds() * sample_rate /
-                                       base::Time::kMillisecondsPerSecond;
-#elif BUILDFLAG(IS_WIN)
-  const double twenty_ms_size = 2.0 * sample_rate / 100;
-  preferred_buffer_size = std::max(preferred_buffer_size, 1);
-
-  // Windows doesn't use power of two buffer sizes, so we should always round up
-  // to the nearest multiple of the output buffer size.
-  const int high_latency_buffer_size =
-      std::ceil(twenty_ms_size / preferred_buffer_size) * preferred_buffer_size;
+#if BUILDFLAG(IS_FUCHSIA) || BUILDFLAG(USE_CRAS)
+  static constexpr base::TimeDelta kDefaultPeriod = base::Milliseconds(80);
 #else
-  // On other platforms use the nearest higher power of two buffer size.  For a
-  // given sample rate, this works out to:
-  //
-  //     <= 3200   : 64
-  //     <= 6400   : 128
-  //     <= 12800  : 256
-  //     <= 25600  : 512
-  //     <= 51200  : 1024
-  //     <= 102400 : 2048
-  //     <= 204800 : 4096
-  //
-  // On Linux, the minimum hardware buffer size is 512, so the lower calculated
-  // values are unused.  OSX may have a value as low as 128.
-  const double twenty_ms_size = 2.0 * sample_rate / 100;
+  static constexpr base::TimeDelta kDefaultPeriod = base::Milliseconds(20);
+#endif
+  const int default_buffer_size = base::saturated_cast<int>(
+      AudioTimestampHelper::TimeToFrames(kDefaultPeriod, sample_rate));
+
+#if BUILDFLAG(IS_FUCHSIA)
+  // Fuchsia doesn't need to be aligned to a power of 2, but it should be a
+  // multiple of the scheduling period used for audio threads.
+  static_assert((kDefaultPeriod % base::kAudioSchedulingPeriod).is_zero());
+  const int high_latency_buffer_size = default_buffer_size;
+#elif BUILDFLAG(IS_WIN)
+  // Windows doesn't use power of two buffer sizes, so we should always round up
+  // to the nearest multiple of the preferred buffer size.
+  preferred_buffer_size = std::max(preferred_buffer_size, 1);
   const int high_latency_buffer_size =
-      std::bit_ceil(static_cast<uint32_t>(std::round(twenty_ms_size)));
+      RoundUpToMultiple(default_buffer_size, preferred_buffer_size);
+#else
+  const int high_latency_buffer_size =
+      std::bit_ceil(static_cast<uint32_t>(default_buffer_size));
 #endif
 
   return std::max(preferred_buffer_size, high_latency_buffer_size);
@@ -146,6 +142,7 @@ int AudioLatency::GetExactBufferSize(base::TimeDelta duration,
                                      int min_hardware_buffer_size,
                                      int max_hardware_buffer_size,
                                      int max_allowed_buffer_size) {
+  CHECK_GT(sample_rate, 0);
   DCHECK_NE(0, hardware_buffer_size);
   DCHECK_NE(0, max_allowed_buffer_size);
   DCHECK_GE(hardware_buffer_size, min_hardware_buffer_size);
@@ -154,15 +151,19 @@ int AudioLatency::GetExactBufferSize(base::TimeDelta duration,
          hardware_buffer_size <= max_hardware_buffer_size);
   DCHECK_LE(hardware_buffer_size, max_allowed_buffer_size);
 
-  int requested_buffer_size = std::round(duration.InSecondsF() * sample_rate);
+  // TODO(crbug.com/579139544): Use `AudioTimestampHelper::TimeToFrames()` once
+  // it saturates on extreme durations without overflow.
+  const int requested_buffer_size =
+      base::ClampRound<int>(duration.InSecondsF() * sample_rate);
 
   if (min_hardware_buffer_size &&
       requested_buffer_size <= min_hardware_buffer_size) {
     return min_hardware_buffer_size;
   }
 
-  if (requested_buffer_size <= hardware_buffer_size)
+  if (requested_buffer_size <= hardware_buffer_size) {
     return hardware_buffer_size;
+  }
 
 #if BUILDFLAG(IS_WIN)
   // On Windows we allow either exactly the minimum buffer size (using
@@ -174,18 +175,15 @@ int AudioLatency::GetExactBufferSize(base::TimeDelta duration,
                                                       : hardware_buffer_size;
 #endif
 
-  int buffer_size =
-      std::ceil(requested_buffer_size / static_cast<double>(multiplier)) *
-      multiplier;
+  int buffer_size = RoundUpToMultiple(requested_buffer_size, multiplier);
 
   // If the user is requesting a buffer size >= max_hardware_buffer_size then we
   // want the hardware to run at this max and then only return sizes that are
   // multiples of this here so that we don't end up with Web Audio running with
   // a period that's misaligned with the hardware one.
   if (max_hardware_buffer_size && buffer_size >= max_hardware_buffer_size) {
-    buffer_size = std::ceil(requested_buffer_size /
-                            static_cast<double>(max_hardware_buffer_size)) *
-                  max_hardware_buffer_size;
+    buffer_size =
+        RoundUpToMultiple(requested_buffer_size, max_hardware_buffer_size);
   }
 
   const int platform_max_buffer_size =
