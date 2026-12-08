@@ -207,7 +207,7 @@ class GPU_GLES2_EXPORT GLES2DecoderPassthroughImpl : public GLES2Decoder {
                        int num_entries,
                        int* entries_processed);
 
-  base::WeakPtr<DecoderContext> AsWeakPtr() override;
+  base::WeakPtr<GLES2Decoder> AsWeakPtr() override;
 
   gpu::ContextResult Initialize(const scoped_refptr<gl::GLSurface>& surface,
                                 const scoped_refptr<gl::GLContext>& context,

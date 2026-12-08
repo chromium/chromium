@@ -26,12 +26,12 @@ class MockCopyTexImageResourceManager final
 
   ~MockCopyTexImageResourceManager() final;
 
-  MOCK_METHOD1(Initialize, void(const DecoderContext* decoder));
+  MOCK_METHOD1(Initialize, void(const GLES2Decoder* decoder));
   MOCK_METHOD0(Destroy, void());
 
   // Cannot MOCK_METHOD more than 10 args.
   void DoCopyTexImage2DToLUMACompatibilityTexture(
-      const DecoderContext* decoder,
+      const GLES2Decoder* decoder,
       GLuint dest_texture,
       GLenum dest_texture_target,
       GLenum dest_target,
@@ -47,7 +47,7 @@ class MockCopyTexImageResourceManager final
       GLenum source_framebuffer_internal_format) override {}
 
   void DoCopyTexSubImageToLUMACompatibilityTexture(
-      const DecoderContext* decoder,
+      const GLES2Decoder* decoder,
       GLuint dest_texture,
       GLenum dest_texture_target,
       GLenum dest_target,
@@ -78,13 +78,13 @@ class MockCopyTextureResourceManager final
   ~MockCopyTextureResourceManager() final;
 
   MOCK_METHOD2(Initialize,
-               void(const DecoderContext* decoder,
+               void(const GLES2Decoder* decoder,
                     const gles2::FeatureInfo::FeatureFlags& feature_flags));
   MOCK_METHOD0(Destroy, void());
 
   // Cannot MOCK_METHOD more than 10 args.
   void DoCopyTexture(
-      DecoderContext* decoder,
+      GLES2Decoder* decoder,
       GLenum source_target,
       GLuint source_id,
       GLint source_level,
@@ -101,7 +101,7 @@ class MockCopyTextureResourceManager final
       CopyTextureMethod method,
       CopyTexImageResourceManager* luma_emulation_blitter) override {}
   void DoCopySubTexture(
-      DecoderContext* decoder,
+      GLES2Decoder* decoder,
       GLenum source_target,
       GLuint source_id,
       GLint source_level,

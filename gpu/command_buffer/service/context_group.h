@@ -33,11 +33,11 @@ namespace gpu {
 struct GpuPreferences;
 class SharedImageManager;
 class SharedImageRepresentationFactory;
-class DecoderContext;
 class MemoryTracker;
 
 namespace gles2 {
 
+class GLES2Decoder;
 class ProgramCache;
 class BufferManager;
 class RenderbufferManager;
@@ -52,7 +52,7 @@ DisallowedFeatures AdjustDisallowedFeatures(
     ContextType context_type,
     const DisallowedFeatures& disallowed_features);
 
-// A Context Group helps manage multiple DecoderContexts that share
+// A Context Group helps manage multiple GLES2Decoders that share
 // resources.
 class GPU_GLES2_EXPORT ContextGroup : public base::RefCounted<ContextGroup> {
  public:
@@ -68,17 +68,17 @@ class GPU_GLES2_EXPORT ContextGroup : public base::RefCounted<ContextGroup> {
   ContextGroup(const ContextGroup&) = delete;
   ContextGroup& operator=(const ContextGroup&) = delete;
 
-  // This should only be called by a DecoderContext. This must be paired with a
+  // This should only be called by a GLES2Decoder. This must be paired with a
   // call to destroy if it succeeds.
-  gpu::ContextResult Initialize(DecoderContext* decoder,
+  gpu::ContextResult Initialize(GLES2Decoder* decoder,
                                 ContextType context_type);
   gpu::ContextResult InitializeWithCompleteFramebufferForWorkarounds(
-      DecoderContext* decoder,
+      GLES2Decoder* decoder,
       ContextType context_type,
       uint32_t complete_fbo_for_workarounds);
   // Destroys all the resources when called for the last context in the group.
-  // It should only be called by DecoderContext.
-  void Destroy(DecoderContext* decoder, bool have_context);
+  // It should only be called by GLES2Decoder.
+  void Destroy(GLES2Decoder* decoder, bool have_context);
 
   gpu::SharedImageManager* shared_image_manager() const {
     return shared_image_manager_;
@@ -283,7 +283,7 @@ class GPU_GLES2_EXPORT ContextGroup : public base::RefCounted<ContextGroup> {
 
   scoped_refptr<FeatureInfo> feature_info_;
 
-  std::vector<base::WeakPtr<DecoderContext>> decoders_;
+  std::vector<base::WeakPtr<GLES2Decoder>> decoders_;
 
   // Mappings from client side IDs to service side IDs.
   std::unordered_map<GLuint, GLsync> syncs_id_map_;

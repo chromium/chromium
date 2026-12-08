@@ -1285,7 +1285,7 @@ void GLES2DecoderPassthroughImpl::ExitCommandProcessingEarly() {
   commands_to_process_ = 0;
 }
 
-base::WeakPtr<DecoderContext> GLES2DecoderPassthroughImpl::AsWeakPtr() {
+base::WeakPtr<GLES2Decoder> GLES2DecoderPassthroughImpl::AsWeakPtr() {
   return weak_ptr_factory_.GetWeakPtr();
 }
 

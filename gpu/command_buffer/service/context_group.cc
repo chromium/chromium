@@ -131,7 +131,7 @@ ContextGroup::ContextGroup(
 
   use_passthrough_cmd_decoder_ = gpu_preferences_.use_passthrough_cmd_decoder;
 }
-gpu::ContextResult ContextGroup::Initialize(DecoderContext* decoder,
+gpu::ContextResult ContextGroup::Initialize(GLES2Decoder* decoder,
                                             ContextType context_type) {
   return InitializeWithCompleteFramebufferForWorkarounds(decoder, context_type,
                                                          0);
@@ -139,7 +139,7 @@ gpu::ContextResult ContextGroup::Initialize(DecoderContext* decoder,
 
 gpu::ContextResult
 ContextGroup::InitializeWithCompleteFramebufferForWorkarounds(
-    DecoderContext* decoder,
+    GLES2Decoder* decoder,
     ContextType context_type,
     uint32_t complete_fbo_for_workarounds) {
   switch (context_type) {
@@ -539,7 +539,7 @@ ContextGroup::InitializeWithCompleteFramebufferForWorkarounds(
 
 namespace {
 
-bool IsNull(const base::WeakPtr<DecoderContext>& decoder) {
+bool IsNull(const base::WeakPtr<GLES2Decoder>& decoder) {
   return !decoder;
 }
 
@@ -568,8 +568,8 @@ void ContextGroup::ReportProgress() {
     progress_reporter_->ReportProgress();
 }
 
-void ContextGroup::Destroy(DecoderContext* decoder, bool have_context) {
-  std::erase_if(decoders_, WeakPtrEquals<DecoderContext>(decoder));
+void ContextGroup::Destroy(GLES2Decoder* decoder, bool have_context) {
+  std::erase_if(decoders_, WeakPtrEquals<GLES2Decoder>(decoder));
 
   // If we still have contexts do nothing.
   if (HaveContexts()) {

@@ -558,7 +558,7 @@ class GLES2DecoderImpl : public GLES2Decoder, public ErrorStateClient {
                               int* entries_processed);
 
   // Overridden from GLES2Decoder.
-  base::WeakPtr<DecoderContext> AsWeakPtr() override;
+  base::WeakPtr<GLES2Decoder> AsWeakPtr() override;
   gpu::ContextResult Initialize(const scoped_refptr<gl::GLSurface>& surface,
                                 const scoped_refptr<gl::GLContext>& context,
                                 bool offscreen,
@@ -3145,7 +3145,7 @@ GLES2DecoderImpl::GLES2DecoderImpl(
 
 GLES2DecoderImpl::~GLES2DecoderImpl() = default;
 
-base::WeakPtr<DecoderContext> GLES2DecoderImpl::AsWeakPtr() {
+base::WeakPtr<GLES2Decoder> GLES2DecoderImpl::AsWeakPtr() {
   return weak_ptr_factory_.GetWeakPtr();
 }
 

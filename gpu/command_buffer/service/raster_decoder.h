@@ -55,8 +55,10 @@ class GPU_GLES2_EXPORT RasterDecoder : public DecoderContext,
 
   ~RasterDecoder() override;
 
+  virtual QueryManager* GetQueryManager() = 0;
+
   // DecoderContext implementation.
-  bool initialized() const override;
+  bool initialized() const;
   TextureBase* GetTextureBase(uint32_t client_id) override;
   void SetLevelInfo(uint32_t client_id,
                     int level,

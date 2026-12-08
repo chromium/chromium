@@ -24,7 +24,7 @@ CopyTexImageResourceManager::CopyTexImageResourceManager(
 
 CopyTexImageResourceManager::~CopyTexImageResourceManager() = default;
 
-void CopyTexImageResourceManager::Initialize(const DecoderContext* decoder) {
+void CopyTexImageResourceManager::Initialize(const GLES2Decoder* decoder) {
   if (initialized_) {
     return;
   }
@@ -32,7 +32,7 @@ void CopyTexImageResourceManager::Initialize(const DecoderContext* decoder) {
   // glUseProgram fails with INVALID_OPERATION if transform feedback is active
   // and not paused. Pause TF for the duration of the initialization.
   const ContextState* state =
-      const_cast<DecoderContext*>(decoder)->GetContextState();
+      const_cast<GLES2Decoder*>(decoder)->GetContextState();
   ScopedPauseResumeTransformFeedback pause_transform_feedback(
       state ? state->bound_transform_feedback.get() : nullptr);
 
@@ -141,7 +141,7 @@ void CopyTexImageResourceManager::Destroy() {
 }
 
 void CopyTexImageResourceManager::DoCopyTexImage2DToLUMACompatibilityTexture(
-    const DecoderContext* decoder,
+    const GLES2Decoder* decoder,
     GLuint dest_texture,
     GLenum dest_texture_target,
     GLenum dest_target,
@@ -170,7 +170,7 @@ void CopyTexImageResourceManager::DoCopyTexImage2DToLUMACompatibilityTexture(
 }
 
 void CopyTexImageResourceManager::DoCopyTexSubImageToLUMACompatibilityTexture(
-    const DecoderContext* decoder,
+    const GLES2Decoder* decoder,
     GLuint dest_texture,
     GLenum dest_texture_target,
     GLenum dest_target,
@@ -191,7 +191,7 @@ void CopyTexImageResourceManager::DoCopyTexSubImageToLUMACompatibilityTexture(
   // glUseProgram fails with INVALID_OPERATION if transform feedback is active
   // and not paused. Pause TF for the duration of the internal blit.
   const ContextState* state =
-      const_cast<DecoderContext*>(decoder)->GetContextState();
+      const_cast<GLES2Decoder*>(decoder)->GetContextState();
   ScopedPauseResumeTransformFeedback pause_transform_feedback(
       state ? state->bound_transform_feedback.get() : nullptr);
 

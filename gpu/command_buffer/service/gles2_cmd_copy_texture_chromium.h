@@ -11,10 +11,9 @@
 
 namespace gpu {
 
-class DecoderContext;
-
 namespace gles2 {
 
+class GLES2Decoder;
 class CopyTexImageResourceManager;
 
 enum class CopyTextureMethod {
@@ -55,12 +54,12 @@ class GPU_GLES2_EXPORT CopyTextureCHROMIUMResourceManager {
   static CopyTextureCHROMIUMResourceManager* Create();
 
   virtual void Initialize(
-      const DecoderContext* decoder,
+      const GLES2Decoder* decoder,
       const gles2::FeatureInfo::FeatureFlags& feature_flags) = 0;
   virtual void Destroy() = 0;
 
   virtual void DoCopyTexture(
-      DecoderContext* decoder,
+      GLES2Decoder* decoder,
       GLenum source_target,
       GLuint source_id,
       GLint source_level,
@@ -78,7 +77,7 @@ class GPU_GLES2_EXPORT CopyTextureCHROMIUMResourceManager {
       CopyTexImageResourceManager* luma_emulation_blitter) = 0;
 
   virtual void DoCopySubTexture(
-      DecoderContext* decoder,
+      GLES2Decoder* decoder,
       GLenum source_target,
       GLuint source_id,
       GLint source_level,

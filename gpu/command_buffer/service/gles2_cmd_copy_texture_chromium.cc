@@ -19,6 +19,7 @@
 #include "gpu/command_buffer/service/decoder_context.h"
 #include "gpu/command_buffer/service/gl_utils.h"
 #include "gpu/command_buffer/service/gles2_cmd_copy_tex_image.h"
+#include "gpu/command_buffer/service/gles2_cmd_decoder.h"
 #include "gpu/command_buffer/service/shader_manager.h"
 #include "gpu/command_buffer/service/texture_manager.h"
 #include "gpu/command_buffer/service/transform_feedback_manager.h"
@@ -494,7 +495,7 @@ void DeleteShader(GLuint shader) {
     glDeleteShader(shader);
 }
 
-bool BindFramebufferTexture2D(DecoderContext* decoder,
+bool BindFramebufferTexture2D(GLES2Decoder* decoder,
                               GLenum target,
                               GLuint texture_id,
                               GLint level,
@@ -530,7 +531,7 @@ bool BindFramebufferTexture2D(DecoderContext* decoder,
 }
 
 void DoCopyTexImage2D(
-    gpu::DecoderContext* decoder,
+    GLES2Decoder* decoder,
     GLenum source_target,
     GLuint source_id,
     GLint source_level,
@@ -583,7 +584,7 @@ void DoCopyTexImage2D(
 }
 
 void DoCopyTexSubImage2D(
-    gpu::DecoderContext* decoder,
+    GLES2Decoder* decoder,
     GLenum source_target,
     GLuint source_id,
     GLint source_level,
@@ -784,7 +785,7 @@ enum TexImageCommandType {
 };
 
 void DoReadbackAndTexImage(TexImageCommandType command_type,
-                           gpu::DecoderContext* decoder,
+                           GLES2Decoder* decoder,
                            GLenum source_target,
                            GLuint source_id,
                            GLint source_level,
@@ -881,11 +882,11 @@ class CopyTextureResourceManagerImpl
 
   // CopyTextureCHROMIUMResourceManager implementation.
   void Initialize(
-      const DecoderContext* decoder,
+      const GLES2Decoder* decoder,
       const gles2::FeatureInfo::FeatureFlags& feature_flags) override;
   void Destroy() override;
   void DoCopyTexture(
-      DecoderContext* decoder,
+      GLES2Decoder* decoder,
       GLenum source_target,
       GLuint source_id,
       GLint source_level,
@@ -902,7 +903,7 @@ class CopyTextureResourceManagerImpl
       CopyTextureMethod method,
       CopyTexImageResourceManager* luma_emulation_blitter) override;
   void DoCopySubTexture(
-      DecoderContext* decoder,
+      GLES2Decoder* decoder,
       GLenum source_target,
       GLuint source_id,
       GLint source_level,
@@ -946,7 +947,7 @@ class CopyTextureResourceManagerImpl
   };
 
   void DoCopyTextureInternal(
-      DecoderContext* decoder,
+      GLES2Decoder* decoder,
       GLenum source_target,
       GLuint source_id,
       GLint source_level,
@@ -999,7 +1000,7 @@ CopyTextureResourceManagerImpl::~CopyTextureResourceManagerImpl() {
 }
 
 void CopyTextureResourceManagerImpl::Initialize(
-    const DecoderContext* decoder,
+    const GLES2Decoder* decoder,
     const gles2::FeatureInfo::FeatureFlags& feature_flags) {
   static_assert(
       kVertexPositionAttrib == 0u,
@@ -1066,7 +1067,7 @@ void CopyTextureResourceManagerImpl::Destroy() {
 }
 
 void CopyTextureResourceManagerImpl::DoCopySubTexture(
-    DecoderContext* decoder,
+    GLES2Decoder* decoder,
     GLenum source_target,
     GLuint source_id,
     GLint source_level,
@@ -1163,7 +1164,7 @@ void CopyTextureResourceManagerImpl::DoCopySubTexture(
 }
 
 void CopyTextureResourceManagerImpl::DoCopyTexture(
-    DecoderContext* decoder,
+    GLES2Decoder* decoder,
     GLenum source_target,
     GLuint source_id,
     GLint source_level,
@@ -1245,7 +1246,7 @@ void CopyTextureResourceManagerImpl::DoCopyTexture(
 }
 
 void CopyTextureResourceManagerImpl::DoCopyTextureInternal(
-    DecoderContext* decoder,
+    GLES2Decoder* decoder,
     GLenum source_target,
     GLuint source_id,
     GLint source_level,

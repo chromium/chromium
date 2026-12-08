@@ -173,10 +173,6 @@ class WebGPUDecoderImpl final : public WebGPUDecoder {
   ContextResult Initialize(const GpuFeatureInfo& gpu_feature_info) override;
 
   // DecoderContext implementation.
-  base::WeakPtr<DecoderContext> AsWeakPtr() override {
-    return weak_ptr_factory_.GetWeakPtr();
-  }
-  const gles2::ContextState* GetContextState() override { NOTREACHED(); }
   void Destroy(bool have_context) override;
   bool MakeCurrent() override {
     if (gl_context_.get()) {
@@ -189,32 +185,6 @@ class WebGPUDecoderImpl final : public WebGPUDecoder {
   const gles2::FeatureInfo* GetFeatureInfo() const override { NOTREACHED(); }
   Capabilities GetCapabilities() override { return {}; }
   GLCapabilities GetGLCapabilities() override { return {}; }
-  void RestoreGlobalState() const override { NOTREACHED(); }
-  void ClearAllAttributes() const override { NOTREACHED(); }
-  void RestoreAllAttributes() const override { NOTREACHED(); }
-  void RestoreState(const gles2::ContextState* prev_state) override {
-    NOTREACHED();
-  }
-  void RestoreActiveTexture() const override { NOTREACHED(); }
-  void RestoreAllTextureUnitAndSamplerBindings(
-      const gles2::ContextState* prev_state) const override {
-    NOTREACHED();
-  }
-  void RestoreActiveTextureUnitBinding(unsigned int target) const override {
-    NOTREACHED();
-  }
-  void RestoreBufferBinding(unsigned int target) override { NOTREACHED(); }
-  void RestoreBufferBindings() const override { NOTREACHED(); }
-  void RestoreFramebufferBindings() const override { NOTREACHED(); }
-  void RestoreRenderbufferBindings() override { NOTREACHED(); }
-  void RestoreProgramBindings() const override { NOTREACHED(); }
-  void RestoreTextureState(unsigned service_id) override { NOTREACHED(); }
-  void RestoreTextureUnitBindings(unsigned unit) const override {
-    NOTREACHED();
-  }
-  void RestoreVertexAttribArray(unsigned index) override { NOTREACHED(); }
-  void RestoreAllExternalTextureBindingsIfNeeded() override { NOTREACHED(); }
-  QueryManager* GetQueryManager() override { NOTREACHED(); }
   void SetQueryCallback(unsigned int query_client_id,
                         base::OnceClosure callback) override {
     NOTREACHED();
@@ -326,7 +296,6 @@ class WebGPUDecoderImpl final : public WebGPUDecoder {
                     int depth) override {
     NOTREACHED();
   }
-  bool initialized() const override { return true; }
   void SetLogCommands(bool log_commands) override { NOTIMPLEMENTED(); }
   gles2::Outputter* outputter() const override {
     NOTIMPLEMENTED();

@@ -11,9 +11,10 @@
 #include "gpu/gpu_gles2_export.h"
 
 namespace gpu {
-class DecoderContext;
 
 namespace gles2 {
+
+class GLES2Decoder;
 
 // This class encapsulates the resources required to implement the
 // glCopyTexImage and glCopyTexSubImage commands.  These commands somtimes
@@ -28,11 +29,11 @@ class GPU_GLES2_EXPORT CopyTexImageResourceManager {
 
   virtual ~CopyTexImageResourceManager();
 
-  virtual void Initialize(const DecoderContext* decoder);
+  virtual void Initialize(const GLES2Decoder* decoder);
   virtual void Destroy();
 
   virtual void DoCopyTexImage2DToLUMACompatibilityTexture(
-      const DecoderContext* decoder,
+      const GLES2Decoder* decoder,
       GLuint dest_texture,
       GLenum dest_texture_target,
       GLenum dest_target,
@@ -48,7 +49,7 @@ class GPU_GLES2_EXPORT CopyTexImageResourceManager {
       GLenum source_framebuffer_internal_format);
 
   virtual void DoCopyTexSubImageToLUMACompatibilityTexture(
-      const DecoderContext* decoder,
+      const GLES2Decoder* decoder,
       GLuint dest_texture,
       GLenum dest_texture_target,
       GLenum dest_target,

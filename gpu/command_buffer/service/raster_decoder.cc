@@ -506,7 +506,6 @@ class RasterDecoderImpl final : public RasterDecoder,
   gles2::GLES2Util* GetGLES2Util() override { return &util_; }
 
   // DecoderContext implementation.
-  base::WeakPtr<DecoderContext> AsWeakPtr() override;
   void Destroy(bool have_context) override;
   bool MakeCurrent() override;
   gl::GLContext* GetGLContext() override;
@@ -516,26 +515,7 @@ class RasterDecoderImpl final : public RasterDecoder,
   }
   Capabilities GetCapabilities() override;
   GLCapabilities GetGLCapabilities() override;
-  const gles2::ContextState* GetContextState() override;
 
-  // TODO(penghuang): Remove unused context state related methods.
-  void RestoreGlobalState() const override;
-  void ClearAllAttributes() const override;
-  void RestoreAllAttributes() const override;
-  void RestoreState(const gles2::ContextState* prev_state) override;
-  void RestoreActiveTexture() const override;
-  void RestoreAllTextureUnitAndSamplerBindings(
-      const gles2::ContextState* prev_state) const override;
-  void RestoreActiveTextureUnitBinding(unsigned int target) const override;
-  void RestoreBufferBinding(unsigned int target) override;
-  void RestoreBufferBindings() const override;
-  void RestoreFramebufferBindings() const override;
-  void RestoreRenderbufferBindings() override;
-  void RestoreProgramBindings() const override;
-  void RestoreTextureState(unsigned service_id) override;
-  void RestoreTextureUnitBindings(unsigned unit) const override;
-  void RestoreVertexAttribArray(unsigned index) override;
-  void RestoreAllExternalTextureBindingsIfNeeded() override;
   QueryManager* GetQueryManager() override;
 
   void SetQueryCallback(unsigned int query_client_id,
@@ -903,8 +883,6 @@ class RasterDecoderImpl final : public RasterDecoder,
   bool reset_texture_state_ = false;
 
   bool is_privileged_ = false;
-
-  base::WeakPtrFactory<DecoderContext> weak_ptr_factory_{this};
 };
 
 constexpr std::array<RasterDecoderImpl::CommandInfo,
@@ -1019,10 +997,6 @@ RasterDecoderImpl::~RasterDecoderImpl() {
   shared_context_state_->RemoveContextLostObserver(this);
 }
 
-base::WeakPtr<DecoderContext> RasterDecoderImpl::AsWeakPtr() {
-  return weak_ptr_factory_.GetWeakPtr();
-}
-
 ContextResult RasterDecoderImpl::Initialize() {
   TRACE_EVENT0("gpu", "RasterDecoderImpl::Initialize");
   DCHECK(shared_context_state_->IsCurrent(nullptr));
@@ -1084,9 +1058,7 @@ bool RasterDecoderImpl::MakeCurrent() {
   }
 
   if (shared_context_state_->IsUsingGL()) {
-    // Rebind textures if the service ids may have changed.
-    RestoreAllExternalTextureBindingsIfNeeded();
-
+    shared_context_state_->PessimisticallyResetGrContext();
     // We're going to use skia, so make sure we reset context afterwards.
     shared_context_state_->set_need_context_state_reset(true);
   }
@@ -1220,78 +1192,6 @@ Capabilities RasterDecoderImpl::GetCapabilities() {
 
 GLCapabilities RasterDecoderImpl::GetGLCapabilities() {
   return GLCapabilities();
-}
-
-const gles2::ContextState* RasterDecoderImpl::GetContextState() {
-  NOTREACHED();
-}
-
-void RasterDecoderImpl::RestoreGlobalState() const {
-  // We mark the context state is dirty instead of restoring global
-  // state, and the global state will be restored by the next context.
-  shared_context_state_->set_need_context_state_reset(true);
-  shared_context_state_->PessimisticallyResetGrContext();
-}
-
-void RasterDecoderImpl::ClearAllAttributes() const {}
-
-void RasterDecoderImpl::RestoreAllAttributes() const {
-  shared_context_state_->PessimisticallyResetGrContext();
-}
-
-void RasterDecoderImpl::RestoreState(const gles2::ContextState* prev_state) {
-  shared_context_state_->PessimisticallyResetGrContext();
-}
-
-void RasterDecoderImpl::RestoreActiveTexture() const {
-  shared_context_state_->PessimisticallyResetGrContext();
-}
-
-void RasterDecoderImpl::RestoreAllTextureUnitAndSamplerBindings(
-    const gles2::ContextState* prev_state) const {
-  shared_context_state_->PessimisticallyResetGrContext();
-}
-
-void RasterDecoderImpl::RestoreActiveTextureUnitBinding(
-    unsigned int target) const {
-  shared_context_state_->PessimisticallyResetGrContext();
-}
-
-void RasterDecoderImpl::RestoreBufferBinding(unsigned int target) {
-  shared_context_state_->PessimisticallyResetGrContext();
-}
-
-void RasterDecoderImpl::RestoreBufferBindings() const {
-  shared_context_state_->PessimisticallyResetGrContext();
-}
-
-void RasterDecoderImpl::RestoreFramebufferBindings() const {
-  shared_context_state_->PessimisticallyResetGrContext();
-}
-
-void RasterDecoderImpl::RestoreRenderbufferBindings() {
-  shared_context_state_->PessimisticallyResetGrContext();
-}
-
-void RasterDecoderImpl::RestoreProgramBindings() const {
-  shared_context_state_->PessimisticallyResetGrContext();
-}
-
-void RasterDecoderImpl::RestoreTextureState(unsigned service_id) {
-  DCHECK(in_copy_sub_texture_);
-  reset_texture_state_ = true;
-}
-
-void RasterDecoderImpl::RestoreTextureUnitBindings(unsigned unit) const {
-  shared_context_state_->PessimisticallyResetGrContext();
-}
-
-void RasterDecoderImpl::RestoreVertexAttribArray(unsigned index) {
-  shared_context_state_->PessimisticallyResetGrContext();
-}
-
-void RasterDecoderImpl::RestoreAllExternalTextureBindingsIfNeeded() {
-  shared_context_state_->PessimisticallyResetGrContext();
 }
 
 QueryManager* RasterDecoderImpl::GetQueryManager() {

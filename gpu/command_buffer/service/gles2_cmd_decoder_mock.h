@@ -43,7 +43,7 @@ class MockGLES2Decoder : public GLES2Decoder {
 
   ~MockGLES2Decoder() override;
 
-  base::WeakPtr<DecoderContext> AsWeakPtr() override;
+  base::WeakPtr<GLES2Decoder> AsWeakPtr() override;
 
   MOCK_METHOD5(Initialize,
                gpu::ContextResult(const scoped_refptr<gl::GLSurface>& surface,
