@@ -23,6 +23,7 @@ namespace gpu {
 class GLInProcessContext;
 class GpuProcessShmCount;
 class RasterInProcessContext;
+class ServiceTransferCache;
 
 namespace raster {
 class GrShaderCache;
@@ -69,6 +70,9 @@ class TestInProcessContextProvider
   void SendOnContextLost();
 
   void ExecuteOnGpuThread(base::OnceClosure task);
+
+  // Raster contexts only. Use the returned cache on the GPU thread.
+  gpu::ServiceTransferCache* GetTransferCacheForTest() const;
 
  protected:
   friend class base::RefCountedThreadSafe<TestInProcessContextProvider>;

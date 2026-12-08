@@ -349,6 +349,10 @@ class RasterImplementation::PaintOpSerializer {
         ri_->UnmapRasterCHROMIUM(0u, 0u);
 
         if (block_size == max_size) {
+          // The span points into memory that is no longer mapped. Drop it so
+          // SendSerializedData() does not consume pending strike data that
+          // then has no RasterCHROMIUM to ride with; the next map sends it.
+          buffer_ = {};
           break;
         }
         block_size = std::min(block_size * 2, static_cast<size_t>(max_size));
@@ -380,6 +384,11 @@ class RasterImplementation::PaintOpSerializer {
 
   void SendSerializedData() {
     if (!valid()) {
+      // No RasterCHROMIUM can be sent, so pending strike data waits for the
+      // next map. The transfer cache entries locked for the dropped ops must
+      // still be unlocked, or the service can never evict them.
+      transfer_cache_helper_->FlushEntries();
+      written_bytes_ = 0;
       return;
     }
 

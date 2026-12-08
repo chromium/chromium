@@ -161,6 +161,12 @@ void TestInProcessContextProvider::ExecuteOnGpuThread(base::OnceClosure task) {
       ->ScheduleOutOfOrderTask(std::move(task));
 }
 
+gpu::ServiceTransferCache*
+TestInProcessContextProvider::GetTransferCacheForTest() const {
+  CHECK(raster_context_);
+  return raster_context_->GetTransferCacheForTest();
+}
+
 void TestInProcessContextProvider::CheckValidThreadOrLockAcquired() const {
 #if DCHECK_IS_ON()
   if (context_lock_) {

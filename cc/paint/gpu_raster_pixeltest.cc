@@ -15,6 +15,8 @@
 #include "base/memory/raw_ptr.h"
 #include "base/memory/raw_ptr_exclusion.h"
 #include "base/path_service.h"
+#include "base/synchronization/waitable_event.h"
+#include "base/test/bind.h"
 #include "base/test/test_switches.h"
 #include "build/build_config.h"
 #include "cc/base/completion_event.h"
@@ -28,6 +30,7 @@
 #include "cc/test/fake_paint_image_generator.h"
 #include "cc/test/pixel_comparator.h"
 #include "cc/test/pixel_test_utils.h"
+#include "cc/test/skia_common.h"
 #include "cc/tiles/gpu_image_decode_cache.h"
 #include "components/viz/common/resources/shared_image_format.h"
 #include "components/viz/service/gl/gpu_service_impl.h"
@@ -41,8 +44,10 @@
 #include "gpu/command_buffer/common/shared_image_usage.h"
 #include "gpu/command_buffer/service/gr_shader_cache.h"
 #include "gpu/command_buffer/service/graphite_utils.h"
+#include "gpu/command_buffer/service/service_transfer_cache.h"
 #include "gpu/config/gpu_finch_features.h"
 #include "ipc/common/gpu_client_ids.h"
+#include "skia/buildflags.h"
 #include "skia/ext/font_utils.h"
 #include "skia/ext/legacy_display_globals.h"
 #include "skia/ext/skcolorspace_trfn.h"
@@ -53,6 +58,7 @@
 #include "third_party/skia/include/core/SkColorType.h"
 #include "third_party/skia/include/core/SkGraphics.h"
 #include "third_party/skia/include/core/SkImage.h"
+#include "third_party/skia/include/core/SkPath.h"
 #include "third_party/skia/include/core/SkPictureRecorder.h"
 #include "third_party/skia/include/core/SkRect.h"
 #include "third_party/skia/include/core/SkSurface.h"
@@ -2712,6 +2718,112 @@ TEST_F(GpuRasterPixelTest, DrawTextMultipleRasterCHROMIUM) {
   event.Wait();
   EXPECT_EQ(SkGraphics::GetFontCacheUsed(), 0u);
 }
+
+// Serialized size grows by about 9 bytes per point (one point, one verb).
+// Uses SkPath::Polygon so large paths allocate once instead of hitting O(N^2)
+// ASAN container-overflow checks on incremental builder appends.
+SkPath BuildPolyline(int num_points) {
+  std::vector<SkPoint> pts(num_points);
+  for (int i = 0; i < num_points; ++i) {
+    pts[i] = SkPoint::Make(i % 7, i % 5);
+  }
+  return SkPath::Polygon(pts, /*isClosed=*/false);
+}
+
+// Wraps `record` in a layer filter so that the whole record is serialized as
+// part of one SaveLayerOp, and is retried with it when that op does not fit.
+scoped_refptr<DisplayItemList> MakeNestedRecordList(PaintRecord record,
+                                                    const gfx::Rect& rect) {
+  PaintFlags layer_flags;
+  layer_flags.setImageFilter(sk_make_sp<RecordPaintFilter>(
+      std::move(record), gfx::RectToSkRect(rect)));
+  auto list = base::MakeRefCounted<DisplayItemList>();
+  list->StartPaint();
+  list->push<SaveLayerOp>(layer_flags);
+  list->push<RestoreOp>();
+  list->EndPaintOfUnpaired(rect);
+  list->Finalize();
+  return list;
+}
+
+// Glyphs that are first seen while an oversized op is retried must still
+// reach the GPU service, or the next raster that uses them misses the strike
+// cache (crbug.com/580955594). The ~3MB path makes the first attempts fail
+// before the text is analyzed; the ~22MB path never fits the 16MB maximum.
+TEST_F(GpuRasterPixelTest, DrawTextAfterOversizedOp) {
+  RasterOptions options;
+  options.resource_size = gfx::Size(100, 100);
+  options.content_size = options.resource_size;
+  options.full_raster_rect = gfx::Rect(options.content_size);
+  options.playback_rect = options.full_raster_rect;
+  options.target_color_params.color_space = gfx::ColorSpace::CreateSRGB();
+
+  PaintFlags flags;
+  flags.setStyle(PaintFlags::kFill_Style);
+  flags.setColor(SkColors::kGreen);
+
+  // Glyph analysis of a nested record runs inside the outer op's Serialize(),
+  // so new glyphs show up while that op is retried with larger buffers.
+  PaintOpBuffer oversized;
+  oversized.push<DrawPathOp>(BuildPolyline(350'000), flags);
+  oversized.push<DrawTextBlobOp>(BuildTextBlob(), 0.0f, kTextBlobY, flags);
+  oversized.push<DrawPathOp>(BuildPolyline(2'500'000), flags);
+  Raster(MakeNestedRecordList(oversized.ReleaseAsRecord(),
+                              options.full_raster_rect),
+         options);
+
+  PaintOpBuffer text_only;
+  text_only.push<DrawTextBlobOp>(BuildTextBlob(), 0.0f, kTextBlobY, flags);
+  SkBitmap actual = Raster(MakeNestedRecordList(text_only.ReleaseAsRecord(),
+                                                options.full_raster_rect),
+                           options);
+
+  int green_pixels = 0;
+  for (int y = 0; y < actual.height(); ++y) {
+    for (int x = 0; x < actual.width(); ++x) {
+      green_pixels += SkColorGetG(actual.getColor(x, y)) > 0;
+    }
+  }
+  EXPECT_GT(green_pixels, 0);
+}
+
+#if BUILDFLAG(SKIA_SUPPORT_SKOTTIE)
+// Transfer cache entries locked while an oversized op is retried must be
+// unlocked when the raster ends, even if the op never fits; otherwise the GPU
+// service can never evict them.
+TEST_F(GpuRasterPixelTest, OversizedOpUnlocksTransferCacheEntries) {
+  RasterOptions options(gfx::Size(100, 100));
+
+  // Sends the skottie entry in its own allocation rather than inlined into the
+  // raster buffer, which the retries discard.
+  static_cast<gpu::raster::RasterImplementation*>(
+      raster_context_provider_->RasterInterface())
+      ->set_max_inlined_entry_size_for_testing(0u);
+
+  PaintFlags flags;
+  PaintOpBuffer oversized;
+  oversized.push<DrawSkottieOp>(
+      CreateSkottie(gfx::Size(10, 10), 1), SkRect::MakeWH(10, 10), 0.0f,
+      SkottieFrameDataMap(), SkottieColorMap(), SkottieTextPropertyValueMap());
+  oversized.push<DrawPathOp>(BuildPolyline(2'500'000), flags);
+  Raster(MakeNestedRecordList(oversized.ReleaseAsRecord(),
+                              options.full_raster_rect),
+         options);
+
+  // A zero size limit evicts every entry that is not locked.
+  size_t entries_left = 0u;
+  base::WaitableEvent done;
+  raster_context_provider_->ExecuteOnGpuThread(base::BindLambdaForTesting([&] {
+    gpu::ServiceTransferCache* cache =
+        raster_context_provider_->GetTransferCacheForTest();
+    cache->SetCacheSizeLimitForTesting(0u);
+    entries_left = cache->entries_count_for_testing();
+    done.Signal();
+  }));
+  done.Wait();
+  EXPECT_EQ(entries_left, 0u);
+}
+#endif  // BUILDFLAG(SKIA_SUPPORT_SKOTTIE)
 
 TEST_F(GpuRasterPixelTest, DrawTextBlobPersistentShaderCache) {
   RasterOptions options;
