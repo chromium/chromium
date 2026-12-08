@@ -139,6 +139,7 @@ source_set("unit_tests") {
     "//components/session_manager/core",
     "//components/session_manager/core:test_support",
     "//components/user_manager",
+    "//crypto",
     "//net",
     "//net:test_support",
     "//testing/gmock",

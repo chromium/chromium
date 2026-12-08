@@ -29,6 +29,7 @@ source_set("unit_tests") {
     ":pwg_encoder",
     "//base/test:fuzztest_support",
     "//base/test:test_support",
+    "//crypto",
     "//testing/gtest",
     "//third_party/fuzztest",
   ]

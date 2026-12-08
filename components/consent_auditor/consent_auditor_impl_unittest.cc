@@ -10,7 +10,6 @@
 #include <utility>
 #include <vector>
 
-#include "base/hash/sha1.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/weak_ptr.h"
 #include "base/test/simple_test_clock.h"
@@ -186,7 +185,7 @@ TEST_F(ConsentAuditorImplTest, RecordArcPlayConsent) {
                                    0xfc, 0xed, 0x84, 0x9e, 0xe1, 0xbb, 0x76,
                                    0xe7, 0x39, 0x1b, 0x93, 0xeb, 0x12};
   play_consent.set_play_terms_of_service_hash(std::string(
-      reinterpret_cast<const char*>(play_tos_hash), base::kSHA1Length));
+      reinterpret_cast<const char*>(play_tos_hash), std::size(play_tos_hash)));
   play_consent.set_play_terms_of_service_text_length(7);
 
   consent_auditor()->RecordArcPlayConsent(kGaiaId, play_consent);
@@ -205,7 +204,7 @@ TEST_F(ConsentAuditorImplTest, RecordArcPlayConsent) {
 
   EXPECT_EQ(7, actual_play_consent.play_terms_of_service_text_length());
   EXPECT_EQ(std::string(reinterpret_cast<const char*>(play_tos_hash),
-                        base::kSHA1Length),
+                        std::size(play_tos_hash)),
             actual_play_consent.play_terms_of_service_hash());
 
   EXPECT_EQ(kConfirmationMessageId, actual_play_consent.confirmation_grd_id());

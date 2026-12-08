@@ -7,13 +7,14 @@
 #include <CoreGraphics/CoreGraphics.h>
 #include <stdint.h>
 
+#include <array>
 #include <memory>
 #include <string>
 #include <vector>
 
 #include "base/files/file_util.h"
-#include "base/hash/sha1.h"
 #include "base/path_service.h"
+#include "crypto/obsolete/sha1.h"
 #include "printing/mojom/print.mojom.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "ui/gfx/codec/png_codec.h"
@@ -62,13 +63,14 @@ std::unique_ptr<PdfMetafileCg> GetPdfMetafile(
   return pdf_cg;
 }
 
-void RenderedPdfSha1(const base::FilePath::StringType& pdf_filename,
-                     size_t page_number,
-                     const gfx::Rect& expected_page_bounds,
-                     const gfx::Size& dest_size,
-                     bool autorotate,
-                     bool fit_to_page,
-                     base::SHA1Digest* rendered_hash) {
+void RenderedPdfSha1(
+    const base::FilePath::StringType& pdf_filename,
+    size_t page_number,
+    const gfx::Rect& expected_page_bounds,
+    const gfx::Size& dest_size,
+    bool autorotate,
+    bool fit_to_page,
+    std::array<uint8_t, crypto::obsolete::kSha1Size>* rendered_hash) {
   // Initialize and verify the metafile.
   std::unique_ptr<PdfMetafileCg> pdf_cg = GetPdfMetafile(pdf_filename);
   ASSERT_TRUE(pdf_cg);
@@ -93,12 +95,13 @@ void RenderedPdfSha1(const base::FilePath::StringType& pdf_filename,
   ASSERT_TRUE(pdf_cg->RenderPage(page_number, context.get(),
                                  gfx::Rect(dest_size).ToCGRect(), autorotate,
                                  fit_to_page));
-  *rendered_hash = base::SHA1Hash(rendered_bitmap);
+  *rendered_hash = crypto::obsolete::Sha1::HashForTesting(rendered_bitmap);
 }
 
-void ExpectedPngSha1(const base::FilePath::StringType& expected_png_filename,
-                     const gfx::Size& expected_png_size,
-                     base::SHA1Digest* expected_hash) {
+void ExpectedPngSha1(
+    const base::FilePath::StringType& expected_png_filename,
+    const gfx::Size& expected_png_size,
+    std::array<uint8_t, crypto::obsolete::kSha1Size>* expected_hash) {
   base::FilePath expected_png_file = GetPrintingTestData(expected_png_filename);
   ASSERT_FALSE(expected_png_file.empty());
   std::optional<std::vector<uint8_t>> expected_png_data =
@@ -111,7 +114,7 @@ void ExpectedPngSha1(const base::FilePath::StringType& expected_png_filename,
   ASSERT_TRUE(decoded);
   ASSERT_EQ(expected_png_size.width(), decoded->width);
   ASSERT_EQ(expected_png_size.height(), decoded->height);
-  *expected_hash = base::SHA1Hash(decoded->output);
+  *expected_hash = crypto::obsolete::Sha1::HashForTesting(decoded->output);
 }
 
 void TestRenderPageWithTransformParams(
@@ -122,10 +125,10 @@ void TestRenderPageWithTransformParams(
     const gfx::Size& dest_size,
     bool autorotate,
     bool fit_to_page) {
-  base::SHA1Digest rendered_hash;
+  std::array<uint8_t, crypto::obsolete::kSha1Size> rendered_hash;
   RenderedPdfSha1(pdf_filename, page_number, expected_page_bounds, dest_size,
                   autorotate, fit_to_page, &rendered_hash);
-  base::SHA1Digest expected_hash;
+  std::array<uint8_t, crypto::obsolete::kSha1Size> expected_hash;
   ExpectedPngSha1(expected_png_filename, dest_size, &expected_hash);
 
   // Make sure the hashes match.

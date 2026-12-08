@@ -6,13 +6,13 @@
 
 #include <stdint.h>
 
+#include <array>
 #include <memory>
 #include <string_view>
 
 #include "base/containers/span.h"
 #include "base/files/file_path.h"
 #include "base/files/file_util.h"
-#include "base/hash/sha1.h"
 #include "base/pickle.h"
 #include "base/strings/strcat.h"
 #include "base/strings/string_number_conversions.h"
@@ -22,6 +22,7 @@
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/time/time.h"
+#include "crypto/obsolete/sha1.h"
 #include "net/base/features.h"
 #include "net/base/net_errors.h"
 #include "net/cert/asn1_util.h"
@@ -649,7 +650,8 @@ TEST(X509CertificateTest, ExtractSPKIFromDERCert) {
   std::string_view spkiBytes;
   EXPECT_TRUE(asn1::ExtractSPKIFromDERCert(
       base::as_string_view(cert->cert_span()), &spkiBytes));
-  base::SHA1Digest hash = base::SHA1Hash(base::as_byte_span(spkiBytes));
+  std::array<uint8_t, crypto::obsolete::kSha1Size> hash =
+      crypto::obsolete::Sha1::HashForTesting(base::as_byte_span(spkiBytes));
   EXPECT_EQ(base::span(hash), base::as_byte_span(kNistSPKIHash));
 }
 

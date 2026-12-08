@@ -7,9 +7,10 @@
 #include <string>
 #include <vector>
 
-#include "base/hash/sha1.h"
+#include "base/containers/span.h"
 #include "base/memory/ref_counted.h"
 #include "chromeos/ash/components/login/auth/public/challenge_response_key.h"
+#include "crypto/obsolete/sha1.h"
 #include "net/cert/x509_certificate.h"
 #include "net/test/cert_test_util.h"
 #include "net/test/test_certificate_data.h"
@@ -47,8 +48,10 @@ TEST_F(ChallengeResponseCertUtilsTest, Success) {
   ASSERT_TRUE(ExtractChallengeResponseKeyFromCert(
       certificate(), kSignatureAlgorithms, &challenge_response_key));
 
-  EXPECT_EQ(base::SHA1HashString(challenge_response_key.public_key_spki_der()),
-            kNistSPKIHash);
+  EXPECT_EQ(
+      base::span(crypto::obsolete::Sha1::HashForTesting(
+          base::as_byte_span(challenge_response_key.public_key_spki_der()))),
+      base::as_byte_span(kNistSPKIHash));
   EXPECT_EQ(challenge_response_key.signature_algorithms(),
             kSignatureAlgorithms);
 }

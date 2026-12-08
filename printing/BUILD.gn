@@ -407,6 +407,7 @@ test("printing_unittests") {
 
   if (is_apple) {
     sources += [ "pdf_metafile_cg_mac_unittest.cc" ]
+    deps += [ "//crypto" ]
   }
 
   if (is_mac) {

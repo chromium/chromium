@@ -4,6 +4,7 @@ include_rules = [
 
 specific_include_rules = {
   ".*_unittest\\.cc": [
+    "+crypto/obsolete/sha1.h",
     "+third_party/fuzztest/src/fuzztest/fuzztest.h",
   ],
 }

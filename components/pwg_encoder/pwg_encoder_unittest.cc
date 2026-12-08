@@ -6,15 +6,16 @@
 
 #include <stdint.h>
 
+#include <array>
 #include <memory>
 #include <string>
 #include <vector>
 
 #include "base/compiler_specific.h"
 #include "base/containers/span.h"
-#include "base/hash/sha1.h"
 #include "base/strings/string_number_conversions.h"
 #include "components/pwg_encoder/bitmap_image.h"
+#include "crypto/obsolete/sha1.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/fuzztest/src/fuzztest/fuzztest.h"
 
@@ -69,7 +70,8 @@ TEST(PwgRasterTest, Encode) {
   output += PwgEncoder::EncodePageFromBGRAColorspace(*image, header_info);
   EXPECT_EQ(2970U, output.size());
 
-  std::string sha1 = base::SHA1HashString(output);
+  std::array<uint8_t, crypto::obsolete::kSha1Size> sha1 =
+      crypto::obsolete::Sha1::HashForTesting(base::as_byte_span(output));
   EXPECT_EQ("4AD7442998C8FEAE94BC9C8B177A7C94766CC9FB", base::HexEncode(sha1));
 
   // Encode again in monochrome.
@@ -79,7 +81,7 @@ TEST(PwgRasterTest, Encode) {
   output += PwgEncoder::EncodePageFromBGRAColorspace(*image, header_info);
   EXPECT_EQ(2388U, output.size());
 
-  sha1 = base::SHA1HashString(output);
+  sha1 = crypto::obsolete::Sha1::HashForTesting(base::as_byte_span(output));
   EXPECT_EQ("4E718B0A69AC26A366A2E23AE1ECA6055079A1FF", base::HexEncode(sha1));
 }
 
