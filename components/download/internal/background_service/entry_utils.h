@@ -7,12 +7,17 @@
 
 #include <map>
 #include <set>
+#include <string_view>
 #include <vector>
 
 #include "components/download/internal/background_service/model.h"
 #include "components/download/internal/background_service/scheduler/device_status.h"
 #include "components/download/public/background_service/clients.h"
 #include "components/download/public/background_service/download_metadata.h"
+
+namespace base {
+class FilePath;
+}  // namespace base
 
 namespace download {
 
@@ -21,6 +26,19 @@ struct DownloadMetaData;
 struct Entry;
 
 namespace util {
+
+// Returns true if `guid` is a non-empty single-component safe ASCII identifier.
+bool IsValidDownloadGuid(std::string_view guid);
+
+// Returns true if `path` is a direct child file entry within `download_dir`
+// without trailing separators or parent directory references.
+bool IsPathInDownloadDirectory(const base::FilePath& download_dir,
+                               const base::FilePath& path);
+
+// Returns true if `path` is `<download_dir>/<guid>` for a valid `guid`.
+bool IsValidDownloadTargetFilePath(const base::FilePath& download_dir,
+                                   std::string_view guid,
+                                   const base::FilePath& path);
 
 // Helper method to return the number of Entry objects in |entries| are
 // associated with |client| and do not have a state of Entry::State::COMPLETE.

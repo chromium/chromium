@@ -156,6 +156,16 @@ class ControllerImpl : public Controller,
   // restart them.  If that attempt fails the service will be unavailable.
   void StartHardRecoveryAttempt();
 
+  // Removes persisted entries whose GUID, headers, or file paths are invalid.
+  void SanitizeInitialEntries();
+
+  // Returns true if `download_file_dir_` is unset, `driver_entry`'s path is
+  // empty, or the path is valid within `download_file_dir_` (matching
+  // `<download_file_dir_>/<entry.guid>` when COMPLETE, or any direct child
+  // otherwise).
+  bool IsValidDriverPath(const Entry& entry,
+                         const DriverEntry& driver_entry) const;
+
   // Checks for all the currently active driver downloads.  This lets us know
   // which ones are active that we haven't tracked.
   void PollActiveDriverDownloads();

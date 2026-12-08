@@ -5,7 +5,9 @@
 #include "components/download/internal/background_service/entry_utils.h"
 
 #include <algorithm>
+#include <string>
 
+#include "base/files/file_path.h"
 #include "components/download/internal/background_service/test/entry_utils.h"
 #include "components/download/internal/background_service/test/test_download_driver.h"
 #include "components/download/public/background_service/clients.h"
@@ -177,6 +179,88 @@ TEST(DownloadServiceEntryUtilsTest, BuildDownloadMetaDataCurrentSize) {
   auto meta_data = util::BuildDownloadMetaData(&entry, &driver);
   meta_data = util::BuildDownloadMetaData(&entry, &driver);
   EXPECT_EQ(driver_entry.bytes_downloaded, meta_data.current_size);
+}
+
+TEST(DownloadServiceEntryUtilsTest, PathAndGuidValidationPredicates) {
+  EXPECT_TRUE(util::IsValidDownloadGuid("valid-guid_123.tmp"));
+  EXPECT_FALSE(util::IsValidDownloadGuid(""));
+  EXPECT_FALSE(util::IsValidDownloadGuid("."));
+  EXPECT_FALSE(util::IsValidDownloadGuid(".."));
+  EXPECT_FALSE(util::IsValidDownloadGuid(".leading"));
+  EXPECT_FALSE(util::IsValidDownloadGuid("trailing."));
+  EXPECT_FALSE(util::IsValidDownloadGuid("../escape"));
+  EXPECT_FALSE(util::IsValidDownloadGuid("a/b"));
+  EXPECT_FALSE(util::IsValidDownloadGuid("a\\b"));
+  EXPECT_FALSE(util::IsValidDownloadGuid("C:drive"));
+  EXPECT_FALSE(util::IsValidDownloadGuid("wild*card"));
+  EXPECT_FALSE(util::IsValidDownloadGuid("wild?card"));
+  EXPECT_FALSE(util::IsValidDownloadGuid("CON"));
+  EXPECT_FALSE(util::IsValidDownloadGuid("nul.tmp"));
+  EXPECT_FALSE(util::IsValidDownloadGuid("desktop.ini"));
+  EXPECT_FALSE(util::IsValidDownloadGuid(std::string("abc\0def", 7)));
+  EXPECT_FALSE(util::IsValidDownloadGuid("\xC3\xA9"));
+
+  const base::FilePath download_dir(FILE_PATH_LITERAL("/profile/Files"));
+  const base::FilePath download_dir_with_sep(
+      FILE_PATH_LITERAL("/profile/Files/"));
+  EXPECT_TRUE(util::IsPathInDownloadDirectory(
+      download_dir, download_dir.AppendASCII("guid-1")));
+  EXPECT_TRUE(util::IsPathInDownloadDirectory(
+      download_dir_with_sep, download_dir.AppendASCII("guid-1")));
+  EXPECT_FALSE(util::IsPathInDownloadDirectory(download_dir, base::FilePath()));
+  EXPECT_FALSE(util::IsPathInDownloadDirectory(
+      base::FilePath(), download_dir.AppendASCII("guid-1")));
+  EXPECT_FALSE(util::IsPathInDownloadDirectory(
+      download_dir, base::FilePath(FILE_PATH_LITERAL("/profile/Files/"))));
+  EXPECT_FALSE(util::IsPathInDownloadDirectory(
+      download_dir,
+      base::FilePath(FILE_PATH_LITERAL("/profile/Files_evil/guid-1"))));
+  EXPECT_FALSE(util::IsPathInDownloadDirectory(
+      download_dir,
+      base::FilePath(FILE_PATH_LITERAL("/profile/Files/sub/guid-1"))));
+  EXPECT_FALSE(util::IsPathInDownloadDirectory(
+      download_dir,
+      base::FilePath(FILE_PATH_LITERAL("/profile/Files/../other"))));
+  EXPECT_FALSE(util::IsPathInDownloadDirectory(
+      download_dir, base::FilePath(FILE_PATH_LITERAL("/profile/Files/."))));
+  EXPECT_FALSE(util::IsPathInDownloadDirectory(
+      download_dir,
+      base::FilePath(FILE_PATH_LITERAL("/profile/Files/./guid-1"))));
+  EXPECT_FALSE(util::IsPathInDownloadDirectory(
+      download_dir, base::FilePath(FILE_PATH_LITERAL("relative/guid-1"))));
+  EXPECT_FALSE(util::IsPathInDownloadDirectory(
+      download_dir,
+      base::FilePath(FILE_PATH_LITERAL("/profile/Files/trailing."))));
+  EXPECT_FALSE(util::IsPathInDownloadDirectory(
+      download_dir,
+      base::FilePath(FILE_PATH_LITERAL("/profile/Files/trailing "))));
+  EXPECT_FALSE(util::IsPathInDownloadDirectory(
+      download_dir,
+      base::FilePath(FILE_PATH_LITERAL("/profile/Files/wild*card"))));
+  EXPECT_FALSE(util::IsPathInDownloadDirectory(download_dir, download_dir));
+  EXPECT_FALSE(util::IsPathInDownloadDirectory(
+      base::FilePath(FILE_PATH_LITERAL("/profile/../Files")),
+      base::FilePath(FILE_PATH_LITERAL("/profile/../Files/guid-1"))));
+  EXPECT_FALSE(util::IsPathInDownloadDirectory(
+      download_dir,
+      base::FilePath(FILE_PATH_LITERAL("/profile/Files/wild?card"))));
+  EXPECT_FALSE(util::IsPathInDownloadDirectory(
+      download_dir,
+      base::FilePath(FILE_PATH_LITERAL("/profile/Files/foo:stream"))));
+  EXPECT_FALSE(util::IsPathInDownloadDirectory(
+      download_dir, base::FilePath(FILE_PATH_LITERAL("/profile/Files/CON"))));
+  EXPECT_FALSE(util::IsPathInDownloadDirectory(
+      download_dir,
+      base::FilePath(FILE_PATH_LITERAL("/profile/Files/com1.tmp"))));
+
+  EXPECT_TRUE(util::IsValidDownloadTargetFilePath(
+      download_dir, "guid-1", download_dir.AppendASCII("guid-1")));
+  EXPECT_TRUE(util::IsValidDownloadTargetFilePath(
+      download_dir_with_sep, "guid-1", download_dir.AppendASCII("guid-1")));
+  EXPECT_FALSE(util::IsValidDownloadTargetFilePath(
+      download_dir, "guid-1", download_dir.AppendASCII("other-guid")));
+  EXPECT_FALSE(util::IsValidDownloadTargetFilePath(
+      download_dir, "../escape", download_dir.AppendASCII("escape")));
 }
 
 }  // namespace download

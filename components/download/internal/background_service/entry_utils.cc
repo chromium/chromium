@@ -5,13 +5,71 @@
 #include "components/download/internal/background_service/entry_utils.h"
 
 #include <algorithm>
+#include <string_view>
 
+#include "base/files/file_path.h"
+#include "base/files/file_util.h"
+#include "base/strings/string_util.h"
 #include "components/download/internal/background_service/download_driver.h"
 #include "components/download/internal/background_service/entry.h"
 #include "components/download/public/background_service/download_metadata.h"
 
 namespace download {
 namespace util {
+
+bool IsValidDownloadGuid(std::string_view guid) {
+  if (guid.empty() || guid.front() == '.' || guid.back() == '.') {
+    return false;
+  }
+  if (!std::ranges::all_of(guid, [](char c) {
+        return base::IsAsciiAlpha(c) || base::IsAsciiDigit(c) || c == '-' ||
+               c == '_' || c == '.';
+      })) {
+    return false;
+  }
+  return !base::IsReservedNameOnWindows(
+      base::FilePath::FromASCII(guid).value());
+}
+
+bool IsPathInDownloadDirectory(const base::FilePath& download_dir,
+                               const base::FilePath& path) {
+  if (download_dir.empty() || path.empty() || path.EndsWithSeparator()) {
+    return false;
+  }
+  base::FilePath normalized_dir =
+      download_dir.NormalizePathSeparators().StripTrailingSeparators();
+  base::FilePath normalized_path = path.NormalizePathSeparators();
+  if (normalized_dir.ReferencesParent() || normalized_path.ReferencesParent()) {
+    return false;
+  }
+  base::FilePath relative;
+  if (!normalized_dir.AppendRelativePath(normalized_path, &relative)) {
+    return false;
+  }
+  const base::FilePath::StringType& name = relative.value();
+  // Reject Windows-unsafe filenames (trailing dots/spaces, wildcards, NTFS
+  // alternate data stream colons, and reserved device/shell names) as well as
+  // `/dir/./file` segments that `AppendRelativePath()` normalizes away.
+  // Trailing-dot rejection also excludes `.` and `..`.
+  return relative.BaseName() == relative &&
+         name.back() != FILE_PATH_LITERAL('.') &&
+         name.back() != FILE_PATH_LITERAL(' ') &&
+         name.find_first_of(FILE_PATH_LITERAL("*?:")) ==
+             base::FilePath::StringType::npos &&
+         !base::IsReservedNameOnWindows(name) &&
+         normalized_path.DirName().BaseName().value() !=
+             base::FilePath::kCurrentDirectory;
+}
+
+bool IsValidDownloadTargetFilePath(const base::FilePath& download_dir,
+                                   std::string_view guid,
+                                   const base::FilePath& path) {
+  if (!IsValidDownloadGuid(guid) ||
+      !IsPathInDownloadDirectory(download_dir, path)) {
+    return false;
+  }
+  return path.BaseName() == base::FilePath::FromASCII(guid);
+}
 
 uint32_t GetNumberOfLiveEntriesForClient(DownloadClient client,
                                          const std::vector<Entry*>& entries) {
