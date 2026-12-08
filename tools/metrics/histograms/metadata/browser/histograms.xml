@@ -65,7 +65,6 @@ chromium-metrics-reviews@google.com.
   <variant name="Feed" summary="feed"/>
   <variant name="Geic" summary="geic"/>
   <variant name="Glic" summary="glic"/>
-  <variant name="History" summary="history"/>
   <variant name="HistoryClusters" summary="history clusters"/>
   <variant name="Lens" summary="lens"/>
   <variant name="LensOverlayResults" summary="lens overlay results"/>

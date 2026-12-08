@@ -62,7 +62,6 @@ enum ContextMenuType {
   kPinnedActionShowAiOverlayDialog,
   kPinnedActionTtcToolbar,
   kPinnedActionGlicSmartSelection,
-  kPinnedActionSidePanelShowHistory,
   kPinnedActionShowChromeLabs,
   kPinnedActionSidePanelShowGlic,
   // App Menu Button
@@ -794,7 +793,6 @@ enum PinnedToolbarAction {
   kShowAiOverlayDialog,
   kTtcToolbar,
   kGlicSmartSelectionToolbar,
-  kSidePanelShowHistory,
   kShowChromeLabs,
   kSidePanelShowGlic,
   kDivider,  // A divider; not a clickable action.

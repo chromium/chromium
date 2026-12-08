@@ -419,8 +419,6 @@ bool IsPageActionsElevatedToolbarEnabled() {
   return base::FeatureList::IsEnabled(kPageActionsElevatedToolbar);
 }
 
-BASE_FEATURE(kByDateHistoryInSidePanel, base::FEATURE_DISABLED_BY_DEFAULT);
-
 BASE_FEATURE(kTabsFromOtherDevicesSidePanel, base::FEATURE_DISABLED_BY_DEFAULT);
 
 BASE_FEATURE(kNonMilestoneUpdateToast, base::FEATURE_ENABLED_BY_DEFAULT);

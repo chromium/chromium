@@ -411,10 +411,6 @@ inline constexpr char kChromeUICommentsSidePanelHost[] =
     "comments-side-panel.top-chrome";
 inline constexpr char kChromeUICommentsSidePanelURL[] =
     "chrome://comments-side-panel.top-chrome/";
-inline constexpr char kChromeUIHistorySidePanelHost[] =
-    "history-side-panel.top-chrome";
-inline constexpr char kChromeUIHistorySidePanelURL[] =
-    "chrome://history-side-panel.top-chrome/";
 inline constexpr char kChromeUIHistoryClustersSidePanelHost[] =
     "history-clusters-side-panel.top-chrome";
 inline constexpr char kChromeUIHistoryClustersSidePanelURL[] =

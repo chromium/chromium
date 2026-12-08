@@ -812,10 +812,6 @@ void WebUIPinnedToolbarActions::HandleContextMenu(
         kPinnedActionGlicSmartSelection:
       action_id = kActionGlicSmartSelectionToolbar;
       break;
-    case toolbar_ui_api::mojom::ContextMenuType::
-        kPinnedActionSidePanelShowHistory:
-      action_id = kActionSidePanelShowHistory;
-      break;
     case toolbar_ui_api::mojom::ContextMenuType::kPinnedActionShowChromeLabs:
       action_id = kActionShowChromeLabs;
       break;

@@ -571,8 +571,7 @@ void BrowserActions::InitializeSidePanelActions() {
           kActionSidePanelShowMerchantTrust, bwi, false)
           .Build());
 
-  if (history_clusters::IsSidePanelSupported(profile) &&
-      !base::FeatureList::IsEnabled(features::kByDateHistoryInSidePanel)) {
+  if (history_clusters::IsSidePanelSupported(profile)) {
     root_action_item_->AddChild(
         SidePanelAction(SidePanelEntryId::kHistoryClusters, IDS_HISTORY_TITLE,
                         IDS_HISTORY_CLUSTERS_SHOW_SIDE_PANEL,
@@ -582,17 +581,6 @@ void BrowserActions::InitializeSidePanelActions() {
                         kActionSidePanelShowHistoryCluster, bwi, true)
             .AddSynonyms(GetSynonymsForAction(
                 IDS_ACTION_SYNONYMS_SIDE_PANEL_SHOW_HISTORY_CLUSTER))
-            .Build());
-  }
-
-  if (base::FeatureList::IsEnabled(features::kByDateHistoryInSidePanel)) {
-    root_action_item_->AddChild(
-        SidePanelAction(SidePanelEntryId::kHistory, IDS_HISTORY_TITLE,
-                        IDS_HISTORY_SHOW_SIDE_PANEL,
-                        features::IsRoundedIconsEnabled()
-                            ? vector_icons::kHistoryIcon
-                            : vector_icons::kHistoryChromeRefreshOldIcon,
-                        kActionSidePanelShowHistory, bwi, true)
             .Build());
   }
 

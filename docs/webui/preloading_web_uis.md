@@ -45,8 +45,8 @@ Chrome preloading (as in Organizer Panel and Tab Search):
     when `smart-preload` is off), skipping shutdown, non-regular profiles, and
     moderate/critical memory pressure. Both `OrganizerPanelController` and
     `WebUIContentsWrapper` hosts (such as `TabSearchUI` and
-    `HistorySidePanelUI`) request preloaded contents from this manager on first
-    creation.
+    `HistoryClustersSidePanelUI`) request preloaded contents from this manager
+    on first creation.
 *   **Deferred prewarming & cross-window pooling:** To avoid competing for the
     single global slot, features like Omnibox popups schedule creation
     themselves (`kAfterWindowPresentation` / `kOnOmniboxFocus` in

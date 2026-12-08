@@ -68,8 +68,6 @@ should be able to be added at any place in this file.
       summary="Show bookmarks side panel action"/>
   <variant name=".kActionSidePanelShowContextualTasks"
       summary="Show contextual tasks side panel action"/>
-  <variant name=".kActionSidePanelShowHistory"
-      summary="Show history side panel action"/>
   <variant name=".kActionSidePanelShowHistoryCluster"
       summary="Show history cluster side panel action"/>
   <variant name=".kActionSidePanelShowLensOverlayResults"
@@ -1079,7 +1077,6 @@ should be able to be added at any place in this file.
   <variant name="Feed" summary="feed"/>
   <variant name="Geic" summary="geic"/>
   <variant name="Glic" summary="glic"/>
-  <variant name="History" summary="history"/>
   <variant name="HistoryClusters" summary="history clusters"/>
   <variant name="Lens" summary="lens"/>
   <variant name="LensOverlayResults" summary="lens overlay results"/>

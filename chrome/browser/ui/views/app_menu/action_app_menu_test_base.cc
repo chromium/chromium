@@ -205,7 +205,6 @@ void ActionAppMenuTestBase::SetUp() {
   add_action(kActionShowChromeLabs, u"Chrome Labs");
   add_action(kActionRecentTabsSeeDeviceTabs, u"See Device Tabs");
   add_action(kActionSidePanelShowHistoryCluster, u"History Clusters");
-  add_action(kActionSidePanelShowHistory, u"History");
   add_action(kActionSidePanelShowTabsFromOtherDevices,
              u"Tabs from Other Devices");
   add_action(kActionOptions, u"Settings");

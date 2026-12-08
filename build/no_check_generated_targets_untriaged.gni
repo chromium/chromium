@@ -165,7 +165,6 @@ no_check_generated_targets_untriaged = [
   "//chrome/browser/resources/side_panel/commerce:resources",
   "//chrome/browser/resources/side_panel/customize_chrome:code_cache_resources",
   "//chrome/browser/resources/side_panel/customize_chrome:resources",
-  "//chrome/browser/resources/side_panel/history:resources",
   "//chrome/browser/resources/side_panel/history_clusters:resources",
   "//chrome/browser/resources/side_panel/read_anything:resources",
   "//chrome/browser/resources/side_panel/reading_list:code_cache_resources",

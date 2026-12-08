@@ -31,10 +31,6 @@
 #include "mojo/public/cpp/bindings/remote.h"
 #include "ui/webui/resources/cr_components/history/history.mojom.h"
 
-#if !BUILDFLAG(IS_ANDROID)
-#include "chrome/browser/ui/webui/top_chrome/top_chrome_web_ui_controller.h"  // nogncheck
-#endif
-
 class GURL;
 
 namespace content {
@@ -58,14 +54,7 @@ class BrowsingHistoryHandler : public history::mojom::PageHandler,
 
   ~BrowsingHistoryHandler() override;
 
-#if !BUILDFLAG(IS_ANDROID)
-  void SetSidePanelUIEmbedder(
-      base::WeakPtr<TopChromeWebUIController::Embedder> side_panel_embedder);
-#endif
-
   void SetPage(mojo::PendingRemote<history::mojom::Page> pending_page) override;
-
-  void ShowSidePanelUI() override;
 
   void QueryHistory(const std::string& query,
                     int max_count,
@@ -174,10 +163,6 @@ class BrowsingHistoryHandler : public history::mojom::PageHandler,
   bool IsHistoryPageHistorySyncPromoShownAfterDismissal() const;
   // Sets pref to true when the history sync promo was shown after dismissal.
   void SetHistoryPageHistorySyncPromoShownAfterDismissal();
-#endif
-
-#if !BUILDFLAG(IS_ANDROID)
-  base::WeakPtr<TopChromeWebUIController::Embedder> side_panel_embedder_;
 #endif
 
   // signin::IdentityManager::Observer:

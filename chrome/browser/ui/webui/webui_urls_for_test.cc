@@ -105,7 +105,6 @@ base::span<const std::string_view> GetChromeUrlsForTest() {
       "chrome://history",
       "chrome://history-clusters-internals",
       "chrome://history-clusters-side-panel.top-chrome",
-      "chrome://history-side-panel.top-chrome",
       "chrome://indexeddb-internals",
       "chrome://infobar-internals",
 #if !BUILDFLAG(IS_ANDROID)

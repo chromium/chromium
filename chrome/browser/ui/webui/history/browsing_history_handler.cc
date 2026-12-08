@@ -106,7 +106,6 @@
 #include "chrome/browser/ui/hats/hats_service_factory.h"
 #include "chrome/browser/ui/hats/survey_config.h"
 #include "chrome/browser/ui/webui/signin/signin_utils.h"
-#include "chrome/browser/ui/webui/top_chrome/top_chrome_web_ui_controller.h"  // nogncheck
 #endif
 
 #if BUILDFLAG(IS_ANDROID)
@@ -512,13 +511,6 @@ BrowsingHistoryHandler::~BrowsingHistoryHandler() {
   page_handler_.reset();
 }
 
-#if !BUILDFLAG(IS_ANDROID)
-void BrowsingHistoryHandler::SetSidePanelUIEmbedder(
-    base::WeakPtr<TopChromeWebUIController::Embedder> side_panel_embedder) {
-  side_panel_embedder_ = side_panel_embedder;
-}
-#endif
-
 void BrowsingHistoryHandler::SetPage(
     mojo::PendingRemote<history::mojom::Page> pending_page) {
   page_.Bind(std::move(pending_page));
@@ -564,14 +556,6 @@ void BrowsingHistoryHandler::SetPage(
         features::kHappinessTrackingSurveysForDesktopHistoryPageControlTime
             .Get()
             .InMilliseconds());
-  }
-#endif
-}
-
-void BrowsingHistoryHandler::ShowSidePanelUI() {
-#if !BUILDFLAG(IS_ANDROID)
-  if (side_panel_embedder_) {
-    side_panel_embedder_->ShowUI();
   }
 #endif
 }

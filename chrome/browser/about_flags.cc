@@ -7161,13 +7161,6 @@ const FeatureEntry kFeatureEntries[] = {
                                     "TabStorageSqlitePrototype")},
 #endif  // BUILDFLAG(IS_ANDROID)
 
-#if !BUILDFLAG(IS_ANDROID)
-    {"by-date-history-in-side-panel",
-     flag_descriptions::kByDateHistoryInSidePanelName,
-     flag_descriptions::kByDateHistoryInSidePanelDescription, kOsDesktop,
-     FEATURE_VALUE_TYPE(features::kByDateHistoryInSidePanel)},
-#endif  // !BUILDFLAG(IS_ANDROID)
-
 #if BUILDFLAG(IS_ANDROID)
     {"enable-share-custom-actions-in-cct",
      flag_descriptions::kShareCustomActionsInCCTName,

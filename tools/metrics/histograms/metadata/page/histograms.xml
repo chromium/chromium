@@ -955,7 +955,6 @@ chromium-metrics-reviews@google.com.
   <variant name=".histograms"/>
   <variant name=".history"/>
   <variant name=".history-clusters-side-panel.top-chrome"/>
-  <variant name=".history-side-panel.top-chrome"/>
   <variant name=".history-sync-optin"/>
   <variant name=".indexeddb-internals"/>
   <variant name=".inspect"/>
@@ -1109,7 +1108,6 @@ chromium-metrics-reviews@google.com.
   <variant name=".Feed"/>
   <variant name=".Feedback"/>
   <variant name=".HistoryClustersSidePanel"/>
-  <variant name=".HistorySidePanel"/>
   <variant name=".LensOverlayUntrusted"/>
   <variant name=".LensSidePanelUntrusted"/>
   <variant name=".MakoUntrusted"/>

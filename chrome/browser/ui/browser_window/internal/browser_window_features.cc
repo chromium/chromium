@@ -160,7 +160,6 @@
 #include "chrome/browser/ui/views/side_panel/actor_task/actor_task_side_panel_coordinator.h"
 #include "chrome/browser/ui/views/side_panel/bookmarks/bookmarks_side_panel_coordinator.h"
 #include "chrome/browser/ui/views/side_panel/comments/comments_side_panel_coordinator.h"
-#include "chrome/browser/ui/views/side_panel/history/history_side_panel_coordinator.h"
 #include "chrome/browser/ui/views/side_panel/history_clusters/history_clusters_side_panel_coordinator.h"
 #include "chrome/browser/ui/views/side_panel/reading_list/reading_list_side_panel_coordinator.h"
 #include "chrome/browser/ui/views/side_panel/side_panel_coordinator.h"
@@ -948,16 +947,10 @@ void BrowserWindowFeatures::InitPostWindowConstruction(
               *browser, browser);
     }
 
-    if (HistorySidePanelCoordinator::IsSupported()) {
-      history_side_panel_coordinator_ =
-          GetUserDataFactory().CreateInstance<HistorySidePanelCoordinator>(
-              *browser, browser);
-    } else {
-      history_clusters_side_panel_coordinator_ =
-          GetUserDataFactory()
-              .CreateInstance<HistoryClustersSidePanelCoordinator>(
-                  *browser, browser, profile);
-    }
+    history_clusters_side_panel_coordinator_ =
+        GetUserDataFactory()
+            .CreateInstance<HistoryClustersSidePanelCoordinator>(
+                *browser, browser, profile);
     if (TabsFromOtherDevicesSidePanelCoordinator::IsSupported(profile)) {
       tabs_from_other_devices_side_panel_coordinator_ =
           GetUserDataFactory()
@@ -1283,7 +1276,6 @@ void BrowserWindowFeatures::TearDownPreBrowserWindowDestruction() {
   skills_ui_window_controller_.reset();
   tabs_from_other_devices_side_panel_coordinator_.reset();
   reading_list_side_panel_coordinator_.reset();
-  history_side_panel_coordinator_.reset();
   history_clusters_side_panel_coordinator_.reset();
   comments_side_panel_coordinator_.reset();
   bookmarks_side_panel_coordinator_.reset();

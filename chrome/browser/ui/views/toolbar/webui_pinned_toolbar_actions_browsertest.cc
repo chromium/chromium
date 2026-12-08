@@ -1582,26 +1582,6 @@ IN_PROC_BROWSER_TEST_F(WebUIPinnedToolbarActionsAiOverlayBrowserTest,
   EXPECT_TRUE(IsPinnedActionVisible(kMojomAction));
 }
 
-class WebUIPinnedToolbarActionsByDateHistoryBrowserTest
-    : public WebUIPinnedToolbarActionsBrowserTest {
- public:
-  WebUIPinnedToolbarActionsByDateHistoryBrowserTest() {
-    feature_list_.InitAndEnableFeature(features::kByDateHistoryInSidePanel);
-  }
-
- private:
-  base::test::ScopedFeatureList feature_list_;
-};
-
-IN_PROC_BROWSER_TEST_F(WebUIPinnedToolbarActionsByDateHistoryBrowserTest,
-                       PinUnpinHistory) {
-  PinAction(kActionSidePanelShowHistory,
-            toolbar_ui_api::mojom::PinnedToolbarAction::kSidePanelShowHistory);
-  UnpinAction(
-      kActionSidePanelShowHistory,
-      toolbar_ui_api::mojom::PinnedToolbarAction::kSidePanelShowHistory);
-}
-
 class WebUIPinnedToolbarActionsTtcBrowserTest
     : public WebUIPinnedToolbarActionsBrowserTest {
  public:

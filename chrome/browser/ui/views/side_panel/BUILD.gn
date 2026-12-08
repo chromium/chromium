@@ -17,8 +17,6 @@ source_set("side_panel") {
     "comments/comments_side_panel_coordinator.h",
     "extensions/extension_side_panel_action_item_util.cc",
     "extensions/extension_side_panel_action_item_util.h",
-    "history/history_side_panel_coordinator.cc",
-    "history/history_side_panel_coordinator.h",
     "history_clusters/history_clusters_side_panel_controller.cc",
     "history_clusters/history_clusters_side_panel_controller.h",
     "history_clusters/history_clusters_side_panel_controller_utils.cc",
@@ -84,12 +82,6 @@ source_set("side_panel") {
     "//ui/gfx/geometry",
     "//ui/views",
     "//ui/views/controls/webview",
-
-    # TODO(crbug.com/345487716): This is needed here because of the
-    # dependency in history_clusters_side_panel_ui.h; that file is
-    # part of //chrome/browser/ui:ui, but we can't depend on that
-    # because that depends on this.
-    "//ui/webui/resources/cr_components/history:mojo_bindings",
     "//url",
   ]
   deps = [
@@ -136,7 +128,6 @@ source_set("side_panel") {
     "//chrome/browser/ui/webui/side_panel/actor_task",
     "//chrome/browser/ui/webui/side_panel/bookmarks",
     "//chrome/browser/ui/webui/side_panel/comments",
-    "//chrome/browser/ui/webui/side_panel/history",
     "//chrome/browser/ui/webui/side_panel/history_clusters",
     "//chrome/browser/ui/webui/side_panel/tabs_from_other_devices",
     "//chrome/browser/ui/webui/top_chrome",

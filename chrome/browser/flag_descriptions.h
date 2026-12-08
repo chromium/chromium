@@ -326,11 +326,6 @@ inline constexpr char kBackgroundResourceFetchName[] =
 inline constexpr char kBackgroundResourceFetchDescription[] =
     "Process resource requests in a background thread inside Blink.";
 
-inline constexpr char kByDateHistoryInSidePanelName[] =
-    "By Date History in Side Panel";
-inline constexpr char kByDateHistoryInSidePanelDescription[] =
-    "If enabled, shows the 'By Date' History in Side Panel";
-
 inline constexpr char kBlockingFocusWithoutUserActivationName[] =
     "Blocking Focus Without User Activation";
 inline constexpr char kBlockingFocusWithoutUserActivationDescription[] =

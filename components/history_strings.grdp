@@ -154,9 +154,6 @@
   <message name="IDS_HISTORY_SHOW_HISTORY" desc="The show history menu in the app menu">
     &amp;Open history page
   </message>
-  <message name="IDS_HISTORY_SHOW_SIDE_PANEL" desc="Label of the item in drop-down menu that allows user to open the history in the side panel.">
-    History
-  </message>
   <message name="IDS_HISTORY_SHOWFULLHISTORY_LINK" desc="The label of the Show Full History link at the bottom of the back/forward menu.">
     Show full history
   </message>

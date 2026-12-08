@@ -341,9 +341,6 @@ interface PageHandler {
   // revisiting the history page.
   SetLastSelectedTab(int32 last_tab);
 
-  // Notify the backend that the side panel UI is ready to be shown.
-  ShowSidePanelUI();
-
   // Requests the signed in user's account info and notifies the browser process
   // that the UI is ready to receive account info updates.
   RequestAccountInfo() => (AccountInfo account_info);
