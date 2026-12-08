@@ -274,6 +274,12 @@ public class TabGroupSyncServiceAndroidUnitTest {
     }
 
     @CalledByNative
+    public void testIsSavedBridgeSyncing() {
+        Assert.assertFalse(mService.isSavedBridgeSyncing());
+        Assert.assertTrue(mService.isSavedBridgeSyncing());
+    }
+
+    @CalledByNative
     public void testShouldShowMessageUi() {
         Assert.assertTrue(
                 mService.getVersioningMessageController()

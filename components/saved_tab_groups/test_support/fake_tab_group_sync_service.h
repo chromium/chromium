@@ -107,6 +107,7 @@ class FakeTabGroupSyncService : public TabGroupSyncService {
                             OpeningSource opening_source) override;
   bool IsRemoteDevice(
       const std::optional<std::string>& cache_guid) const override;
+  bool IsSavedBridgeSyncing() const override;
   bool WasTabGroupClosedLocally(const base::Uuid& sync_id) const override;
   void RecordTabGroupEvent(const EventDetails& event_details) override;
   void UpdateArchivalStatus(const base::Uuid& sync_id,

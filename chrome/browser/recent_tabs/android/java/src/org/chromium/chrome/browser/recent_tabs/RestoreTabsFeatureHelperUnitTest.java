@@ -45,6 +45,7 @@ import org.chromium.chrome.browser.recent_tabs.ForeignSessionHelper.ForeignSessi
 import org.chromium.chrome.browser.recent_tabs.ForeignSessionHelper.ForeignSessionWindow;
 import org.chromium.chrome.browser.recent_tabs.ForeignSessionHelper.NativeForeignSessionHelper;
 import org.chromium.chrome.browser.recent_tabs.RestoreTabsMetricsHelper.RestoreTabsOnFREPromoShowResult;
+import org.chromium.chrome.browser.sync.SyncServiceFactory;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.tab.TabLaunchType;
 import org.chromium.chrome.browser.tab_group_sync.TabGroupSyncFeatures;
@@ -60,6 +61,9 @@ import org.chromium.components.feature_engagement.FeatureConstants;
 import org.chromium.components.feature_engagement.FeatureProperties;
 import org.chromium.components.feature_engagement.Tracker;
 import org.chromium.components.feature_engagement.UiFormat;
+import org.chromium.components.sync.SyncService;
+import org.chromium.components.sync.TransportState;
+import org.chromium.components.sync.UserSelectableType;
 import org.chromium.components.sync_device_info.FormFactor;
 import org.chromium.components.tab_group_sync.TabGroupSyncService;
 import org.chromium.content_public.browser.LoadUrlParams;
@@ -68,6 +72,7 @@ import org.chromium.url.JUnitTestGURLs;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Set;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Supplier;
 
@@ -87,6 +92,7 @@ public class RestoreTabsFeatureHelperUnitTest {
     @Mock private BottomSheetController mBottomSheetController;
     @Mock private Supplier<Integer> mGTSTabListModelSizeSupplier;
     @Mock private Callback<Integer> mScrollGTSToRestoredTabsCallback;
+    @Mock private SyncService mSyncService;
     @Mock private TabGroupSyncService mTabGroupSyncService;
     @Mock private TabGroupSyncFeatures.Natives mTabGroupSyncFeaturesJniMock;
     private SharedPreferencesManager mSharedPreferencesManager;
@@ -505,6 +511,8 @@ public class RestoreTabsFeatureHelperUnitTest {
 
         maybeShowPromo();
 
+        verify(mTabGroupSyncService, never()).isSavedBridgeSyncing();
+        verify(mSyncService, never()).getTransportState();
         verify(mMockTracker, never()).shouldTriggerHelpUi(any(), any());
         verify(mDelegate, never()).showPromo(anyList());
         watcher.assertExpected();
@@ -512,9 +520,92 @@ public class RestoreTabsFeatureHelperUnitTest {
 
     @Test
     @EnableFeatures(ChromeFeatureList.RESTORE_TAB_GROUPS_ON_FRE)
-    public void testRestoreTabsFeatureHelper_tabGroupsReady_showsPromo() {
+    public void testRestoreTabsFeatureHelper_savedBridgeConfiguring_skipsWithoutTrigger() {
         setUpTabGroupSync(/* enabled= */ true);
         when(mTabGroupSyncService.isInitialized()).thenReturn(true);
+        when(mTabGroupSyncService.isSavedBridgeSyncing()).thenReturn(false);
+        when(mSyncService.getSelectedTypes()).thenReturn(Set.of(UserSelectableType.TABS));
+        when(mSyncService.getTransportState()).thenReturn(TransportState.CONFIGURING);
+        setUpSyncedSession();
+        HistogramWatcher watcher =
+                HistogramWatcher.newSingleRecordWatcher(
+                        "Android.RestoreTabsOnFRE.PromoShowResult2",
+                        RestoreTabsOnFREPromoShowResult.TAB_GROUPS_NOT_READY);
+
+        maybeShowPromo();
+
+        verify(mMockTracker, never()).shouldTriggerHelpUi(any(), any());
+        verify(mDelegate, never()).showPromo(anyList());
+        watcher.assertExpected();
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.RESTORE_TAB_GROUPS_ON_FRE)
+    public void testRestoreTabsFeatureHelper_savedBridgeSyncing_showsPromoSkipsTransportState() {
+        setUpTabGroupSync(/* enabled= */ true);
+        when(mTabGroupSyncService.isInitialized()).thenReturn(true);
+        when(mTabGroupSyncService.isSavedBridgeSyncing()).thenReturn(true);
+        when(mSyncService.getSelectedTypes()).thenReturn(Set.of(UserSelectableType.TABS));
+        when(mSyncService.getTransportState()).thenReturn(TransportState.CONFIGURING);
+        setUpSyncedSession();
+
+        maybeShowPromo();
+
+        verify(mSyncService, never()).getTransportState();
+        verify(mDelegate).showPromo(anyList());
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.RESTORE_TAB_GROUPS_ON_FRE)
+    public void testRestoreTabsFeatureHelper_transportActiveWithoutSavedBridge_showsPromo() {
+        setUpTabGroupSync(/* enabled= */ true);
+        when(mTabGroupSyncService.isInitialized()).thenReturn(true);
+        when(mTabGroupSyncService.isSavedBridgeSyncing()).thenReturn(false);
+        when(mSyncService.getSelectedTypes()).thenReturn(Set.of(UserSelectableType.TABS));
+        when(mSyncService.getTransportState()).thenReturn(TransportState.ACTIVE);
+        setUpSyncedSession();
+
+        maybeShowPromo();
+
+        verify(mDelegate).showPromo(anyList());
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.RESTORE_TAB_GROUPS_ON_FRE)
+    public void testRestoreTabsFeatureHelper_syncPausedWithoutSavedBridge_showsPromo() {
+        setUpTabGroupSync(/* enabled= */ true);
+        when(mTabGroupSyncService.isInitialized()).thenReturn(true);
+        when(mTabGroupSyncService.isSavedBridgeSyncing()).thenReturn(false);
+        when(mSyncService.getSelectedTypes()).thenReturn(Set.of(UserSelectableType.TABS));
+        when(mSyncService.getTransportState()).thenReturn(TransportState.PAUSED);
+        setUpSyncedSession();
+
+        maybeShowPromo();
+
+        verify(mDelegate).showPromo(anyList());
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.RESTORE_TAB_GROUPS_ON_FRE)
+    public void testRestoreTabsFeatureHelper_tabsNotSelected_showsPromo() {
+        setUpTabGroupSync(/* enabled= */ true);
+        when(mTabGroupSyncService.isInitialized()).thenReturn(true);
+        when(mTabGroupSyncService.isSavedBridgeSyncing()).thenReturn(false);
+        when(mSyncService.getSelectedTypes()).thenReturn(Set.of());
+        setUpSyncedSession();
+
+        maybeShowPromo();
+
+        verify(mSyncService, never()).getTransportState();
+        verify(mDelegate).showPromo(anyList());
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.RESTORE_TAB_GROUPS_ON_FRE)
+    public void testRestoreTabsFeatureHelper_nullSyncService_showsPromo() {
+        setUpTabGroupSync(/* enabled= */ true);
+        when(mTabGroupSyncService.isInitialized()).thenReturn(true);
+        SyncServiceFactory.setInstanceForTesting(null);
         setUpSyncedSession();
 
         maybeShowPromo();
@@ -531,6 +622,7 @@ public class RestoreTabsFeatureHelperUnitTest {
         maybeShowPromo();
 
         verify(mTabGroupSyncService, never()).isInitialized();
+        verify(mSyncService, never()).getTransportState();
         verify(mDelegate).showPromo(anyList());
     }
 
@@ -543,6 +635,7 @@ public class RestoreTabsFeatureHelperUnitTest {
         maybeShowPromo();
 
         verify(mTabGroupSyncService, never()).isInitialized();
+        verify(mSyncService, never()).getTransportState();
         verify(mDelegate).showPromo(anyList());
     }
 
@@ -550,6 +643,7 @@ public class RestoreTabsFeatureHelperUnitTest {
         TabGroupSyncFeaturesJni.setInstanceForTesting(mTabGroupSyncFeaturesJniMock);
         when(mTabGroupSyncFeaturesJniMock.isTabGroupSyncEnabled(mProfile)).thenReturn(enabled);
         TabGroupSyncServiceFactory.setForTesting(mTabGroupSyncService);
+        SyncServiceFactory.setInstanceForTesting(mSyncService);
     }
 
     /** Makes the foreign session helper report one phone with one tab. */

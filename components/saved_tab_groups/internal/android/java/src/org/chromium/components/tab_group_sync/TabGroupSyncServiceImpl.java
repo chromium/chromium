@@ -61,6 +61,12 @@ public class TabGroupSyncServiceImpl implements TabGroupSyncService {
     }
 
     @Override
+    public boolean isSavedBridgeSyncing() {
+        if (mNativePtr == 0) return false;
+        return TabGroupSyncServiceImplJni.get().isSavedBridgeSyncing(mNativePtr);
+    }
+
+    @Override
     public void addGroup(SavedTabGroup savedTabGroup) {
         if (mNativePtr == 0) return;
         assert savedTabGroup != null;
@@ -403,6 +409,8 @@ public class TabGroupSyncServiceImpl implements TabGroupSyncService {
                 int localTabId);
 
         boolean isRemoteDevice(long nativeTabGroupSyncServiceAndroid, String syncCacheGuid);
+
+        boolean isSavedBridgeSyncing(long nativeTabGroupSyncServiceAndroid);
 
         boolean wasTabGroupClosedLocally(
                 long nativeTabGroupSyncServiceAndroid, String syncTabGroupId);

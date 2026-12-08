@@ -1119,6 +1119,11 @@ void TabGroupSyncServiceImpl::ConnectLocalTabGroup(
   }
 }
 
+bool TabGroupSyncServiceImpl::IsSavedBridgeSyncing() const {
+  DCHECK_CALLED_ON_VALID_THREAD(thread_checker_);
+  return sync_bridge_mediator_->IsSavedBridgeSyncing();
+}
+
 bool TabGroupSyncServiceImpl::IsRemoteDevice(
     const std::optional<std::string>& cache_guid) const {
   DCHECK_CALLED_ON_VALID_THREAD(thread_checker_);

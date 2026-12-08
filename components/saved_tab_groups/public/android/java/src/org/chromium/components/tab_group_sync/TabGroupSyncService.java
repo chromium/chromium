@@ -112,6 +112,12 @@ public interface TabGroupSyncService {
     boolean isInitialized();
 
     /**
+     * Returns whether the saved tab group sync bridge is tracking sync metadata, meaning initial
+     * sync has completed and sync metadata has not been cleared.
+     */
+    boolean isSavedBridgeSyncing();
+
+    /**
      * Adds a given {@link SavedTabGroup} to the service.
      *
      * @param savedTabGroup The {@link SavedTabGroup} to be added to the service.

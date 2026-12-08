@@ -155,6 +155,7 @@ class MockTabGroupSyncService : public TabGroupSyncService {
               IsRemoteDevice,
               (const std::optional<std::string>&),
               (const));
+  MOCK_METHOD(bool, IsSavedBridgeSyncing, (), (const));
   MOCK_METHOD(bool,
               WasTabGroupClosedLocally,
               (const base::Uuid& sync_id),

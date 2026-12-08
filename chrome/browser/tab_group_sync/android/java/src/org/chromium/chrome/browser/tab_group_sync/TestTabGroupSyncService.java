@@ -42,6 +42,11 @@ class TestTabGroupSyncService implements TabGroupSyncService {
     }
 
     @Override
+    public boolean isSavedBridgeSyncing() {
+        return true;
+    }
+
+    @Override
     public void addGroup(SavedTabGroup savedTabGroup) {
         mTabGroups.add(savedTabGroup);
     }

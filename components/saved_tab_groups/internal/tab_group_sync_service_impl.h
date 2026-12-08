@@ -174,6 +174,7 @@ class TabGroupSyncServiceImpl : public TabGroupSyncService,
 
   bool IsRemoteDevice(
       const std::optional<std::string>& cache_guid) const override;
+  bool IsSavedBridgeSyncing() const override;
 
   bool WasTabGroupClosedLocally(
       const base::Uuid& sync_tab_group_id) const override;

@@ -384,6 +384,10 @@ bool TabGroupSyncServiceAndroid::IsRemoteDevice(
   return tab_group_sync_service_->IsRemoteDevice(sync_cache_guid);
 }
 
+bool TabGroupSyncServiceAndroid::IsSavedBridgeSyncing(JNIEnv* env) const {
+  return tab_group_sync_service_->IsSavedBridgeSyncing();
+}
+
 bool TabGroupSyncServiceAndroid::WasTabGroupClosedLocally(
     JNIEnv* env,
     JavaRef<jstring> j_sync_tab_group_id) {

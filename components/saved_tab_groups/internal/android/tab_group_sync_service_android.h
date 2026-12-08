@@ -126,6 +126,7 @@ class TabGroupSyncServiceAndroid : public base::SupportsUserData::Data,
 
   // Helper methods for attributions.
   bool IsRemoteDevice(JNIEnv* env, JavaRef<jstring> j_sync_cache_guid);
+  bool IsSavedBridgeSyncing(JNIEnv* env) const;
   void RecordTabGroupEvent(JNIEnv* env,
                            int32_t j_event_type,
                            JavaRef<jobject> j_local_group_id,

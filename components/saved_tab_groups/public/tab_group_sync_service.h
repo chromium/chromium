@@ -390,6 +390,10 @@ class TabGroupSyncService : public KeyedService, public base::SupportsUserData {
   virtual base::WeakPtr<syncer::DataTypeControllerDelegate>
   GetSharedTabGroupAccountControllerDelegate() = 0;
 
+  // Returns whether the saved tab group sync bridge is tracking sync metadata,
+  // meaning initial sync has completed and sync metadata has not been cleared.
+  virtual bool IsSavedBridgeSyncing() const = 0;
+
   // Helper method to pause / resume local observer.
   virtual std::unique_ptr<ScopedLocalObservationPauser>
   CreateScopedLocalObserverPauser() = 0;

@@ -436,6 +436,14 @@ TEST_F(TabGroupSyncServiceAndroidTest, IsInitialized) {
   j_test_->testIsInitialized(env);
 }
 
+TEST_F(TabGroupSyncServiceAndroidTest, IsSavedBridgeSyncing) {
+  auto* env = AttachCurrentThread();
+  EXPECT_CALL(tab_group_sync_service_, IsSavedBridgeSyncing())
+      .WillOnce(Return(false))
+      .WillOnce(Return(true));
+  j_test_->testIsSavedBridgeSyncing(env);
+}
+
 TEST_F(TabGroupSyncServiceAndroidTest, ShouldShowMessageUi) {
   auto* env = AttachCurrentThread();
   EXPECT_CALL(versioning_message_controller_,

@@ -427,6 +427,10 @@ bool FakeTabGroupSyncService::IsRemoteDevice(
   return false;
 }
 
+bool FakeTabGroupSyncService::IsSavedBridgeSyncing() const {
+  return false;
+}
+
 bool FakeTabGroupSyncService::WasTabGroupClosedLocally(
     const base::Uuid& sync_id) const {
   return false;
