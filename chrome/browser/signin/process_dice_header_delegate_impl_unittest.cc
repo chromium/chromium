@@ -124,7 +124,8 @@ class ProcessDiceHeaderDelegateImplTest
   ProcessDiceHeaderDelegateImplTest()
       : email_("foo@bar.com"),
         auth_error_(GoogleServiceAuthError::FromInvalidGaiaCredentialsReason(
-            GoogleServiceAuthError::InvalidGaiaCredentialsReason::UNKNOWN)) {
+            GoogleServiceAuthError::InvalidGaiaCredentialsReason::
+                CREDENTIALS_REJECTED_BY_SERVER)) {
     account_info_.gaia = GaiaId("12345");
     account_info_.account_id = CoreAccountId::FromGaiaId(account_info_.gaia);
     account_info_.email = "email@gmail.com";
@@ -249,8 +250,8 @@ class ProcessDiceHeaderDelegateImplTest
                                const SigninUIError& error) {
     EXPECT_EQ(profile, this->profile());
     EXPECT_EQ(web_contents(), contents);
-    EXPECT_EQ(base::UTF8ToUTF16(auth_error_.ToString()), error.message());
-    EXPECT_EQ(base::UTF8ToUTF16(email_), error.email());
+    EXPECT_EQ(SigninUIError::FromGoogleServiceAuthError(email_, auth_error_),
+              error);
     show_error_called_ = true;
   }
 

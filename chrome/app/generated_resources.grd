@@ -14028,6 +14028,20 @@ This can include information about installed software, files, your browser, the 
       <message name="IDS_SIGNIN_ERROR_SWITCH_BUTTON_LABEL" desc="Label of the button for switching to an existing duplicate profile in the signin error dialog.">
         Switch to <ph name="AVATAR_NAME">$1<ex>Jane</ex></ph>
       </message>
+      <if expr="not is_chromeos and not is_android">
+        <message name="IDS_SIGNIN_ERROR_INVALID_CREDENTIALS_REJECTED_BY_SERVER" desc="Error message in the sign-in error dialog shown when the authentication server rejects the user's credentials during sign-in.">
+          Invalid credentials (credentials rejected by server).
+        </message>
+        <message name="IDS_SIGNIN_ERROR_CONNECTION_FAILED" desc="Error message in the sign-in error dialog shown when Chrome fails to connect to the authentication server during sign-in. $1 is the numeric network error code (for example, -106).">
+          Connection failed (<ph name="ERROR_CODE">$1<ex>-106</ex></ph>).
+        </message>
+        <message name="IDS_SIGNIN_ERROR_SERVICE_UNAVAILABLE" desc="Error message in the sign-in error dialog shown when the authentication service is temporarily unavailable during sign-in.">
+          Service unavailable; try again later.
+        </message>
+        <message name="IDS_SIGNIN_ERROR_REQUEST_CANCELED" desc="Error message in the sign-in error dialog shown when the authentication request was canceled or timed out before completing.">
+          Request canceled.
+        </message>
+      </if>
 
       <!-- Sign-in section of the tab modal signin flow -->
       <message name="IDS_SIGNIN_ACCESSIBLE_CLOSE_BUTTON" desc="Accessibility label for the close button of the tab modal signin flow">

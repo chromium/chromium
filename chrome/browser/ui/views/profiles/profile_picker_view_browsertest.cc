@@ -2985,8 +2985,7 @@ IN_PROC_BROWSER_TEST_F(ProfilePickerCreationFlowBrowserTest,
   auto process_dice_header_delegate_impl =
       ProcessDiceHeaderDelegateImpl::Create(web_contents());
   process_dice_header_delegate_impl->HandleTokenExchangeFailure(
-      "example@gmail.com",
-      GoogleServiceAuthError::FromServiceError("SomeError"));
+      "example@gmail.com", GoogleServiceAuthError::FromServiceUnavailable(""));
 }
 
 IN_PROC_BROWSER_TEST_F(ProfilePickerCreationFlowBrowserTest,
@@ -4719,7 +4718,8 @@ IN_PROC_BROWSER_TEST_F(SigninErrorProfilePickerBrowserTest,
 
   content::WebContents* signin_web_contents = web_contents();
   auto auth_error = GoogleServiceAuthError::FromInvalidGaiaCredentialsReason(
-      GoogleServiceAuthError::InvalidGaiaCredentialsReason::UNKNOWN);
+      GoogleServiceAuthError::InvalidGaiaCredentialsReason::
+          CREDENTIALS_REJECTED_BY_SERVER);
 
   {
     // Simulate Dice token exchange failure in a scope, to avoid having

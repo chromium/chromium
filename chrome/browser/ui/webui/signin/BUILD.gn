@@ -506,9 +506,11 @@ source_set("unit_tests") {
       "history_sync_optin_service_unittest.cc",
       "managed_user_profile_notice_handler_unittest.cc",
       "profile_picker_handler_unittest.cc",
+      "signin_ui_error_unittest.cc",
     ]
     deps += [
       ":signin_ui_error",
+      "//chrome/app:generated_resources",
       "//chrome/browser/search_engines",
       "//chrome/browser/signin:identity_test_support",
       "//chrome/browser/sync",
@@ -516,6 +518,8 @@ source_set("unit_tests") {
       "//chrome/browser/ui/webui/signin:profile",
       "//components/supervised_user/core/browser:test_support",
       "//components/user_manager",
+      "//net",
+      "//ui/base",
     ]
   }
 

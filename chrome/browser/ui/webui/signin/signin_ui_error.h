@@ -53,6 +53,7 @@ class SigninUIError {
   static SigninUIError ProfileWasUsedByAnotherAccount(
       std::string_view email,
       std::string_view last_email);
+  // `error.state()` must not be `GoogleServiceAuthError::NONE`.
   static SigninUIError FromGoogleServiceAuthError(
       std::string_view email,
       const GoogleServiceAuthError& error);

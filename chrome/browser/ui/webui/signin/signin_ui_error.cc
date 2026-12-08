@@ -4,12 +4,15 @@
 
 #include "chrome/browser/ui/webui/signin/signin_ui_error.h"
 
-#include <map>
-#include <tuple>
+#include <string>
+#include <string_view>
+#include <utility>
 
 #include "base/check.h"
 #include "base/check_op.h"
-#include "base/containers/fixed_flat_map.h"
+#include "base/debug/crash_logging.h"
+#include "base/debug/dump_without_crashing.h"
+#include "base/not_fatal_until.h"
 #include "base/notreached.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/strings/utf_string_conversions.h"
@@ -24,6 +27,53 @@ namespace {
 std::u16string ErrorTypeToString(SigninUIError::Type error_type) {
   return u"Error " + base::NumberToString16(std::to_underlying(error_type));
 }
+
+std::u16string GetGoogleServiceAuthErrorMessage(
+    const GoogleServiceAuthError& error) {
+  switch (error.state()) {
+    case GoogleServiceAuthError::INVALID_GAIA_CREDENTIALS:
+      if (error.GetInvalidGaiaCredentialsReason() ==
+          GoogleServiceAuthError::InvalidGaiaCredentialsReason::
+              CREDENTIALS_REJECTED_BY_SERVER) {
+        return l10n_util::GetStringUTF16(
+            IDS_SIGNIN_ERROR_INVALID_CREDENTIALS_REJECTED_BY_SERVER);
+      }
+      break;
+    case GoogleServiceAuthError::CONNECTION_FAILED:
+      return l10n_util::GetStringFUTF16(
+          IDS_SIGNIN_ERROR_CONNECTION_FAILED,
+          base::NumberToString16(error.GetNetworkError()));
+    case GoogleServiceAuthError::SERVICE_UNAVAILABLE:
+      if (error.error_message().empty()) {
+        return l10n_util::GetStringUTF16(IDS_SIGNIN_ERROR_SERVICE_UNAVAILABLE);
+      }
+      break;
+    case GoogleServiceAuthError::REQUEST_CANCELED:
+      return l10n_util::GetStringUTF16(IDS_SIGNIN_ERROR_REQUEST_CANCELED);
+    case GoogleServiceAuthError::ACCOUNT_NOT_FOUND:
+    case GoogleServiceAuthError::UNEXPECTED_SERVICE_RESPONSE:
+    case GoogleServiceAuthError::SERVICE_ERROR:
+    case GoogleServiceAuthError::SCOPE_LIMITED_UNRECOVERABLE_ERROR:
+    case GoogleServiceAuthError::CHALLENGE_RESPONSE_REQUIRED:
+    case GoogleServiceAuthError::DEVICE_MANAGEMENT_ERROR:
+      break;
+    case GoogleServiceAuthError::NONE:
+    case GoogleServiceAuthError::NUM_STATES:
+      NOTREACHED();
+  }
+
+  // Other error states are not expected to reach the sign-in error UI. Report a
+  // non-fatal dump so missing translations can be detected and added if new
+  // states become reachable (https://crbug.com/41377018), while falling back to
+  // the non-localized `ToString()` message.
+  std::string error_string = error.ToString();
+  SCOPED_CRASH_KEY_NUMBER("SigninUIError", "state",
+                          std::to_underlying(error.state()));
+  SCOPED_CRASH_KEY_STRING64("SigninUIError", "error", error_string);
+  base::debug::DumpWithoutCrashing();
+  return base::UTF8ToUTF16(error_string);
+}
+
 }  // namespace
 
 // ------------------------------ SigninUIError --------------------------------
@@ -77,7 +127,7 @@ SigninUIError SigninUIError::FromGoogleServiceAuthError(
     std::string_view email,
     const GoogleServiceAuthError& error) {
   return SigninUIError(Type::kFromGoogleServiceAuthError, email,
-                       base::UTF8ToUTF16(error.ToString()));
+                       GetGoogleServiceAuthErrorMessage(error));
 }
 
 #if BUILDFLAG(IS_WIN)
