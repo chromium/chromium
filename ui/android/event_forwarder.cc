@@ -63,7 +63,7 @@ void EventForwarder::SetAllowIntraAppImageDrops(bool allow) {
 }
 
 bool EventForwarder::OnTouchEvent(JNIEnv* env,
-                                  const JavaRef<jobject>& motion_event,
+                                  JavaRef<jobject> motion_event,
                                   int64_t oldest_event_time_ns,
                                   int64_t latest_event_time_ns,
                                   int32_t android_action,
@@ -165,14 +165,13 @@ bool EventForwarder::OnTouchEvent(JNIEnv* env,
   return view_->OnTouchEvent(*event);
 }
 
-void EventForwarder::OnMouseEvent(
-    JNIEnv* env,
-    const base::android::JavaRef<jobject>& motion_event,
-    int64_t time_ns,
-    int32_t android_action,
-    int32_t android_action_button,
-    int32_t android_tool_type,
-    bool skip_dip_scale) {
+void EventForwarder::OnMouseEvent(JNIEnv* env,
+                                  base::android::JavaRef<jobject> motion_event,
+                                  int64_t time_ns,
+                                  int32_t android_action,
+                                  int32_t android_action_button,
+                                  int32_t android_tool_type,
+                                  bool skip_dip_scale) {
   std::unique_ptr<MotionEventAndroidSource> source =
       MotionEventAndroidSourceJava::Create(
           motion_event, /*is_latest_event_time_resampled=*/false);
@@ -222,18 +221,18 @@ void EventForwarder::OnDragEvent(JNIEnv* env,
                                  float y,
                                  float screen_x,
                                  float screen_y,
-                                 const JavaRef<jobjectArray>& j_mimeTypes,
+                                 JavaRef<jobjectArray> j_mimeTypes,
                                  bool has_files,
-                                 const JavaRef<jobjectArray>& j_filenames,
-                                 const JavaRef<jstring>& j_text,
-                                 const JavaRef<jstring>& j_html,
-                                 const JavaRef<jstring>& j_url,
-                                 const JavaRef<jstring>& j_customData,
-                                 const JavaRef<jstring>& j_effectAllowed,
-                                 const JavaRef<jstring>& j_dragId,
-                                 const JavaRef<jbyteArray>& j_imageBytes,
-                                 const JavaRef<jstring>& j_imageExtension,
-                                 const JavaRef<jstring>& j_imageFilename) {
+                                 JavaRef<jobjectArray> j_filenames,
+                                 JavaRef<jstring> j_text,
+                                 JavaRef<jstring> j_html,
+                                 JavaRef<jstring> j_url,
+                                 JavaRef<jstring> j_customData,
+                                 JavaRef<jstring> j_effectAllowed,
+                                 JavaRef<jstring> j_dragId,
+                                 JavaRef<jbyteArray> j_imageBytes,
+                                 JavaRef<jstring> j_imageExtension,
+                                 JavaRef<jstring> j_imageFilename) {
   float dip_scale = view_->GetDipScale();
   gfx::PointF location(x / dip_scale, y / dip_scale);
   gfx::PointF root_location(screen_x / dip_scale, screen_y / dip_scale);
@@ -247,13 +246,12 @@ void EventForwarder::OnDragEvent(JNIEnv* env,
   view_->OnDragEvent(event);
 }
 
-void EventForwarder::DispatchDragEventForTesting(
-    int32_t action,
-    float x,
-    float y,
-    float screen_x,
-    float screen_y,
-    const JavaRef<jobject>& clip_data) {
+void EventForwarder::DispatchDragEventForTesting(int32_t action,
+                                                 float x,
+                                                 float y,
+                                                 float screen_x,
+                                                 float screen_y,
+                                                 JavaRef<jobject> clip_data) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
   Java_EventForwarder_dispatchDragEventForTesting(  // IN-TEST
       env, GetOrCreateJavaObject(env), action, x, y, screen_x, screen_y,
@@ -277,7 +275,7 @@ bool EventForwarder::OnGestureEvent(int32_t type,
 }
 
 bool EventForwarder::OnGenericMotionEvent(JNIEnv* env,
-                                          const JavaRef<jobject>& motion_event,
+                                          JavaRef<jobject> motion_event,
                                           int64_t event_time_ns,
                                           int64_t down_time_ms) {
   auto size = view_->GetSizeDIPs();
@@ -320,7 +318,7 @@ bool EventForwarder::OnGenericMotionEvent(JNIEnv* env,
 }
 
 void EventForwarder::OnMouseWheelEvent(JNIEnv* env,
-                                       const JavaRef<jobject>& motion_event,
+                                       JavaRef<jobject> motion_event,
                                        int64_t time_ns,
                                        int32_t action,
                                        float x,

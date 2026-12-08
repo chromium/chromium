@@ -51,7 +51,7 @@ void AccountCapabilitiesFetcherAndroid::StartImpl() {
 }
 
 void AccountCapabilitiesFetcherAndroid::OnCapabilitiesFetchComplete(
-    const base::android::JavaRef<jobject>& account_capabilities) {
+    base::android::JavaRef<jobject> account_capabilities) {
   JNIEnv* env = base::android::AttachCurrentThread();
   UpdateAndCompleteFetchAndMaybeDestroySelf(
       AccountCapabilities::ConvertFromJavaAccountCapabilities(

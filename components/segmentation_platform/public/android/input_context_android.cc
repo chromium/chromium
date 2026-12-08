@@ -37,14 +37,13 @@ namespace {
 // std::vector<NV> where NV is a native value type (e.g. int). A function to
 // convert from java array to vector of native values is required.
 template <class JV, class NV>
-void ConvertAndAddToInputContext(
-    JNIEnv* env,
-    InputContext* input_context,
-    const base::android::JavaRef<jobjectArray>& java_keys,
-    const base::android::JavaRef<JV>& java_values,
-    void (*converter)(JNIEnv*,
-                      const base::android::JavaRef<JV>&,
-                      std::vector<NV>*)) {
+void ConvertAndAddToInputContext(JNIEnv* env,
+                                 InputContext* input_context,
+                                 base::android::JavaRef<jobjectArray> java_keys,
+                                 base::android::JavaRef<JV> java_values,
+                                 void (*converter)(JNIEnv*,
+                                                   base::android::JavaRef<JV>,
+                                                   std::vector<NV>*)) {
   std::vector<std::string> native_keys;
   std::vector<NV> native_values;
 
@@ -61,16 +60,15 @@ void ConvertAndAddToInputContext(
   }
 }
 
-void JavaGURLArrayToGURLVector(
-    JNIEnv* env,
-    const base::android::JavaRef<jobjectArray>& j_gurls,
-    std::vector<GURL>* ret) {
+void JavaGURLArrayToGURLVector(JNIEnv* env,
+                               base::android::JavaRef<jobjectArray> j_gurls,
+                               std::vector<GURL>* ret) {
   *ret = jni_zero::FromJniArray<std::vector<GURL>>(env, j_gurls);
 }
 
 static void JavaLongArrayToBaseTimeVector(
     JNIEnv* env,
-    const base::android::JavaRef<jlongArray>& java_values,
+    base::android::JavaRef<jlongArray> java_values,
     std::vector<base::Time>* out_times) {
   std::vector<int64_t> time_values;
   base::android::JavaLongArrayToInt64Vector(env, java_values, &time_values);
@@ -85,7 +83,7 @@ static void JavaLongArrayToBaseTimeVector(
 // static
 scoped_refptr<InputContext> InputContextAndroid::ToNativeInputContext(
     JNIEnv* env,
-    const base::android::JavaRef<jobject>& j_input_context) {
+    base::android::JavaRef<jobject> j_input_context) {
   if (!j_input_context) {
     return nullptr;
   }
@@ -100,22 +98,22 @@ scoped_refptr<InputContext> InputContextAndroid::ToNativeInputContext(
 void InputContextAndroid::FromJavaParams(
     JNIEnv* env,
     const int64_t input_context_ptr,
-    const base::android::JavaRef<jobjectArray>& jboolean_keys,
-    const base::android::JavaRef<jbooleanArray>& jboolean_values,
-    const base::android::JavaRef<jobjectArray>& jint_keys,
-    const base::android::JavaRef<jintArray>& jint_values,
-    const base::android::JavaRef<jobjectArray>& jfloat_keys,
-    const base::android::JavaRef<jfloatArray>& jfloat_values,
-    const base::android::JavaRef<jobjectArray>& jdouble_keys,
-    const base::android::JavaRef<jdoubleArray>& jdouble_values,
-    const base::android::JavaRef<jobjectArray>& jstring_keys,
-    const base::android::JavaRef<jobjectArray>& jstring_values,
-    const base::android::JavaRef<jobjectArray>& jtime_keys,
-    const base::android::JavaRef<jlongArray>& jtime_values,
-    const base::android::JavaRef<jobjectArray>& jint64_keys,
-    const base::android::JavaRef<jlongArray>& jint64_values,
-    const base::android::JavaRef<jobjectArray>& jurl_keys,
-    const base::android::JavaRef<jobjectArray>& jurl_values) {
+    base::android::JavaRef<jobjectArray> jboolean_keys,
+    base::android::JavaRef<jbooleanArray> jboolean_values,
+    base::android::JavaRef<jobjectArray> jint_keys,
+    base::android::JavaRef<jintArray> jint_values,
+    base::android::JavaRef<jobjectArray> jfloat_keys,
+    base::android::JavaRef<jfloatArray> jfloat_values,
+    base::android::JavaRef<jobjectArray> jdouble_keys,
+    base::android::JavaRef<jdoubleArray> jdouble_values,
+    base::android::JavaRef<jobjectArray> jstring_keys,
+    base::android::JavaRef<jobjectArray> jstring_values,
+    base::android::JavaRef<jobjectArray> jtime_keys,
+    base::android::JavaRef<jlongArray> jtime_values,
+    base::android::JavaRef<jobjectArray> jint64_keys,
+    base::android::JavaRef<jlongArray> jint64_values,
+    base::android::JavaRef<jobjectArray> jurl_keys,
+    base::android::JavaRef<jobjectArray> jurl_values) {
   InputContext* input_context =
       reinterpret_cast<InputContext*>(input_context_ptr);
 
@@ -139,25 +137,24 @@ void InputContextAndroid::FromJavaParams(
                               JavaGURLArrayToGURLVector);
 }
 
-static void JNI_InputContext_FillNative(
-    JNIEnv* env,
-    const int64_t input_context_ptr,
-    const JavaRef<jobjectArray>& jboolean_keys,
-    const JavaRef<jbooleanArray>& jboolean_values,
-    const JavaRef<jobjectArray>& jint_keys,
-    const JavaRef<jintArray>& jint_values,
-    const JavaRef<jobjectArray>& jfloat_keys,
-    const JavaRef<jfloatArray>& jfloat_values,
-    const JavaRef<jobjectArray>& jdouble_keys,
-    const JavaRef<jdoubleArray>& jdouble_values,
-    const JavaRef<jobjectArray>& jstring_keys,
-    const JavaRef<jobjectArray>& jstring_values,
-    const JavaRef<jobjectArray>& jtime_keys,
-    const JavaRef<jlongArray>& jtime_values,
-    const JavaRef<jobjectArray>& jint64_keys,
-    const JavaRef<jlongArray>& jint64_values,
-    const JavaRef<jobjectArray>& jurl_keys,
-    const JavaRef<jobjectArray>& jurl_values) {
+static void JNI_InputContext_FillNative(JNIEnv* env,
+                                        const int64_t input_context_ptr,
+                                        JavaRef<jobjectArray> jboolean_keys,
+                                        JavaRef<jbooleanArray> jboolean_values,
+                                        JavaRef<jobjectArray> jint_keys,
+                                        JavaRef<jintArray> jint_values,
+                                        JavaRef<jobjectArray> jfloat_keys,
+                                        JavaRef<jfloatArray> jfloat_values,
+                                        JavaRef<jobjectArray> jdouble_keys,
+                                        JavaRef<jdoubleArray> jdouble_values,
+                                        JavaRef<jobjectArray> jstring_keys,
+                                        JavaRef<jobjectArray> jstring_values,
+                                        JavaRef<jobjectArray> jtime_keys,
+                                        JavaRef<jlongArray> jtime_values,
+                                        JavaRef<jobjectArray> jint64_keys,
+                                        JavaRef<jlongArray> jint64_values,
+                                        JavaRef<jobjectArray> jurl_keys,
+                                        JavaRef<jobjectArray> jurl_values) {
   segmentation_platform::InputContextAndroid::FromJavaParams(
       env, input_context_ptr, jboolean_keys, jboolean_values, jint_keys,
       jint_values, jfloat_keys, jfloat_values, jdouble_keys, jdouble_values,

@@ -96,7 +96,7 @@ static bool JNI_TraceEvent_ViewHierarchyDumpEnabled(JNIEnv* env) {
 static void JNI_TraceEvent_InitViewHierarchyDump(
     JNIEnv* env,
     int64_t id,
-    const base::android::JavaRef<jobject>& obj) {
+    base::android::JavaRef<jobject> obj) {
   TRACE_EVENT(
       kAndroidViewHierarchyTraceCategory, kAndroidViewHierarchyEventName,
       perfetto::TerminatingFlow::ProcessScoped(static_cast<uint64_t>(id)),
@@ -142,8 +142,7 @@ namespace {
 // Boilerplate for safely converting Java data to TRACE_EVENT data.
 class TraceEventDataConverter {
  public:
-  TraceEventDataConverter(JNIEnv* env,
-                          const base::android::JavaRef<jstring>& jarg)
+  TraceEventDataConverter(JNIEnv* env, base::android::JavaRef<jstring> jarg)
       : has_arg_(!jarg.is_null()),
         arg_(jarg ? ConvertJavaStringToUTF8(env, jarg) : "") {}
 
@@ -163,10 +162,9 @@ class TraceEventDataConverter {
 
 }  // namespace
 
-static void JNI_TraceEvent_Instant(
-    JNIEnv* env,
-    const base::android::JavaRef<jstring>& jname,
-    const base::android::JavaRef<jstring>& jarg) {
+static void JNI_TraceEvent_Instant(JNIEnv* env,
+                                   base::android::JavaRef<jstring> jname,
+                                   base::android::JavaRef<jstring> jarg) {
   TraceEventDataConverter converter(env, jarg);
 
   if (converter.arg_name()) {
@@ -186,7 +184,7 @@ static void JNI_TraceEvent_Instant(
 
 static void JNI_TraceEvent_InstantAndroidIPC(
     JNIEnv* env,
-    const base::android::JavaRef<jstring>& jname,
+    base::android::JavaRef<jstring> jname,
     int64_t jdur) {
   TRACE_EVENT_INSTANT(
       internal::kJavaTraceCategory, "AndroidIPC",
@@ -408,8 +406,8 @@ static void JNI_TraceEvent_StartupTimeToFirstFrame2(int64_t start_time_ms,
 }
 
 static void JNI_TraceEvent_Begin(JNIEnv* env,
-                                 const base::android::JavaRef<jstring>& jname,
-                                 const base::android::JavaRef<jstring>& jarg) {
+                                 base::android::JavaRef<jstring> jname,
+                                 base::android::JavaRef<jstring> jarg) {
   TraceEventDataConverter converter(env, jarg);
   if (converter.arg_name()) {
     TRACE_EVENT_BEGIN(
@@ -428,7 +426,7 @@ static void JNI_TraceEvent_Begin(JNIEnv* env,
 
 static void JNI_TraceEvent_BeginWithIntArg(
     JNIEnv* env,
-    const base::android::JavaRef<jstring>& jname,
+    base::android::JavaRef<jstring> jname,
     int32_t jarg) {
   TRACE_EVENT_BEGIN(
       internal::kJavaTraceCategory, nullptr, "arg", jarg,
@@ -438,7 +436,7 @@ static void JNI_TraceEvent_BeginWithIntArg(
 }
 
 static void JNI_TraceEvent_End(JNIEnv* env,
-                               const base::android::JavaRef<jstring>& jarg,
+                               base::android::JavaRef<jstring> jarg,
                                int64_t jflow) {
   TraceEventDataConverter converter(env, jarg);
   bool has_arg = converter.arg_name();
@@ -461,7 +459,7 @@ static void JNI_TraceEvent_End(JNIEnv* env,
 
 static void JNI_TraceEvent_BeginToplevel(
     JNIEnv* env,
-    const base::android::JavaRef<jstring>& jtarget) {
+    base::android::JavaRef<jstring> jtarget) {
   TRACE_EVENT_BEGIN(
       internal::kToplevelTraceCategory, nullptr,
       [&](::perfetto::EventContext& ctx) {
@@ -473,10 +471,9 @@ static void JNI_TraceEvent_EndToplevel() {
   TRACE_EVENT_END(internal::kToplevelTraceCategory);
 }
 
-static void JNI_TraceEvent_StartAsync(
-    JNIEnv* env,
-    const base::android::JavaRef<jstring>& jname,
-    int64_t jid) {
+static void JNI_TraceEvent_StartAsync(JNIEnv* env,
+                                      base::android::JavaRef<jstring> jname,
+                                      int64_t jid) {
   TRACE_EVENT_BEGIN(
       internal::kJavaTraceCategory, nullptr,
       perfetto::Track(static_cast<uint64_t>(jid)),

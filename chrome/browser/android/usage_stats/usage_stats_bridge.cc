@@ -40,7 +40,7 @@ bool isSuccess(UsageStatsDatabase::Error error) {
 }  // namespace
 
 static int64_t JNI_UsageStatsBridge_Init(JNIEnv* env,
-                                         const JavaRef<jobject>& j_this,
+                                         JavaRef<jobject> j_this,
                                          Profile* profile) {
   std::unique_ptr<UsageStatsDatabase> usage_stats_database =
       std::make_unique<UsageStatsDatabase>(profile);
@@ -54,7 +54,7 @@ static int64_t JNI_UsageStatsBridge_Init(JNIEnv* env,
 UsageStatsBridge::UsageStatsBridge(
     std::unique_ptr<UsageStatsDatabase> usage_stats_database,
     Profile* profile,
-    const JavaRef<jobject>& j_this)
+    JavaRef<jobject> j_this)
     : usage_stats_database_(std::move(usage_stats_database)),
       profile_(profile),
       j_this_(ScopedJavaGlobalRef<jobject>(j_this)) {
@@ -72,7 +72,7 @@ void UsageStatsBridge::Destroy(JNIEnv* env) {
 }
 
 void UsageStatsBridge::GetAllEvents(JNIEnv* j_env,
-                                    const JavaRef<jobject>& j_callback) {
+                                    JavaRef<jobject> j_callback) {
   ScopedJavaGlobalRef<jobject> callback(j_callback);
 
   usage_stats_database_->GetAllEvents(
@@ -83,7 +83,7 @@ void UsageStatsBridge::GetAllEvents(JNIEnv* j_env,
 void UsageStatsBridge::QueryEventsInRange(JNIEnv* j_env,
                                           const int64_t j_start,
                                           const int64_t j_end,
-                                          const JavaRef<jobject>& j_callback) {
+                                          JavaRef<jobject> j_callback) {
   ScopedJavaGlobalRef<jobject> callback(j_callback);
 
   usage_stats_database_->QueryEventsInRange(
@@ -94,8 +94,8 @@ void UsageStatsBridge::QueryEventsInRange(JNIEnv* j_env,
 }
 
 void UsageStatsBridge::AddEvents(JNIEnv* j_env,
-                                 const JavaRef<jobjectArray>& j_events,
-                                 const JavaRef<jobject>& j_callback) {
+                                 JavaRef<jobjectArray> j_events,
+                                 JavaRef<jobject> j_callback) {
   // Deserialize events from byte arrays to proto messages.
   std::vector<std::string> serialized_events;
   JavaArrayOfByteArrayToStringVector(j_env, j_events, &serialized_events);
@@ -117,7 +117,7 @@ void UsageStatsBridge::AddEvents(JNIEnv* j_env,
 }
 
 void UsageStatsBridge::DeleteAllEvents(JNIEnv* j_env,
-                                       const JavaRef<jobject>& j_callback) {
+                                       JavaRef<jobject> j_callback) {
   ScopedJavaGlobalRef<jobject> callback(j_callback);
 
   usage_stats_database_->DeleteAllEvents(
@@ -128,7 +128,7 @@ void UsageStatsBridge::DeleteAllEvents(JNIEnv* j_env,
 void UsageStatsBridge::DeleteEventsInRange(JNIEnv* j_env,
                                            const int64_t j_start,
                                            const int64_t j_end,
-                                           const JavaRef<jobject>& j_callback) {
+                                           JavaRef<jobject> j_callback) {
   ScopedJavaGlobalRef<jobject> callback(j_callback);
 
   usage_stats_database_->DeleteEventsInRange(
@@ -140,8 +140,8 @@ void UsageStatsBridge::DeleteEventsInRange(JNIEnv* j_env,
 
 void UsageStatsBridge::DeleteEventsWithMatchingDomains(
     JNIEnv* j_env,
-    const JavaRef<jobjectArray>& j_domains,
-    const JavaRef<jobject>& j_callback) {
+    JavaRef<jobjectArray> j_domains,
+    JavaRef<jobject> j_callback) {
   std::vector<std::string> domains;
   AppendJavaStringArrayToStringVector(j_env, j_domains, &domains);
 
@@ -154,7 +154,7 @@ void UsageStatsBridge::DeleteEventsWithMatchingDomains(
 }
 
 void UsageStatsBridge::GetAllSuspensions(JNIEnv* j_env,
-                                         const JavaRef<jobject>& j_callback) {
+                                         JavaRef<jobject> j_callback) {
   ScopedJavaGlobalRef<jobject> callback(j_callback);
 
   usage_stats_database_->GetAllSuspensions(
@@ -163,8 +163,8 @@ void UsageStatsBridge::GetAllSuspensions(JNIEnv* j_env,
 }
 
 void UsageStatsBridge::SetSuspensions(JNIEnv* j_env,
-                                      const JavaRef<jobjectArray>& j_domains,
-                                      const JavaRef<jobject>& j_callback) {
+                                      JavaRef<jobjectArray> j_domains,
+                                      JavaRef<jobject> j_callback) {
   std::vector<std::string> domains;
   AppendJavaStringArrayToStringVector(j_env, j_domains, &domains);
 
@@ -176,7 +176,7 @@ void UsageStatsBridge::SetSuspensions(JNIEnv* j_env,
 }
 
 void UsageStatsBridge::GetAllTokenMappings(JNIEnv* j_env,
-                                           const JavaRef<jobject>& j_callback) {
+                                           JavaRef<jobject> j_callback) {
   ScopedJavaGlobalRef<jobject> callback(j_callback);
 
   usage_stats_database_->GetAllTokenMappings(
@@ -185,9 +185,9 @@ void UsageStatsBridge::GetAllTokenMappings(JNIEnv* j_env,
 }
 
 void UsageStatsBridge::SetTokenMappings(JNIEnv* j_env,
-                                        const JavaRef<jobjectArray>& j_tokens,
-                                        const JavaRef<jobjectArray>& j_fqdns,
-                                        const JavaRef<jobject>& j_callback) {
+                                        JavaRef<jobjectArray> j_tokens,
+                                        JavaRef<jobjectArray> j_fqdns,
+                                        JavaRef<jobject> j_callback) {
   ScopedJavaGlobalRef<jobject> callback(j_callback);
 
   std::vector<std::string> tokens, fqdns;

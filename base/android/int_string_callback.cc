@@ -18,7 +18,7 @@
 namespace base {
 namespace android {
 
-void RunIntStringCallbackAndroid(const JavaRef<jobject>& callback,
+void RunIntStringCallbackAndroid(JavaRef<jobject> callback,
                                  int int_arg,
                                  const std::string& str_arg) {
   JNIEnv* env = jni_zero::AttachCurrentThread();

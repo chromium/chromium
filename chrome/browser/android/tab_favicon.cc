@@ -92,7 +92,7 @@ void TabFavicon::GetFaviconOrFallback(
 // static
 void TabFavicon::OnGetFaviconOrFallbackFinished(
     base::OnceCallback<void(const SkBitmap&)> callback,
-    const base::android::JavaRef<jobject>& j_bitmap) {
+    base::android::JavaRef<jobject> j_bitmap) {
   SkBitmap bitmap;
   if (!j_bitmap.is_null()) {
     bitmap = gfx::CreateSkBitmapFromJavaBitmap(gfx::JavaBitmap(j_bitmap));

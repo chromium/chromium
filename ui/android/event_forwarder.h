@@ -44,7 +44,7 @@ class UI_ANDROID_EXPORT EventForwarder {
   // |latest_event_time| will be the event time of most recent event i.e.
   // MotionEvent.getEventTimeNanos().
   bool OnTouchEvent(JNIEnv* env,
-                    const base::android::JavaRef<jobject>& motion_event,
+                    base::android::JavaRef<jobject> motion_event,
                     int64_t oldest_event_time_ns,
                     int64_t latest_event_time_ns,
                     int32_t android_action,
@@ -57,7 +57,7 @@ class UI_ANDROID_EXPORT EventForwarder {
                     bool is_latest_event_time_resampled);
 
   void OnMouseEvent(JNIEnv* env,
-                    const base::android::JavaRef<jobject>& motion_event,
+                    base::android::JavaRef<jobject> motion_event,
                     int64_t time_ns,
                     int32_t android_action,
                     int32_t android_changed_button,
@@ -70,18 +70,18 @@ class UI_ANDROID_EXPORT EventForwarder {
                    float y,
                    float screen_x,
                    float screen_y,
-                   const base::android::JavaRef<jobjectArray>& j_mimeTypes,
+                   base::android::JavaRef<jobjectArray> j_mimeTypes,
                    bool has_files,
-                   const base::android::JavaRef<jobjectArray>& j_filenames,
-                   const base::android::JavaRef<jstring>& j_text,
-                   const base::android::JavaRef<jstring>& j_html,
-                   const base::android::JavaRef<jstring>& j_url,
-                   const base::android::JavaRef<jstring>& j_customData,
-                   const base::android::JavaRef<jstring>& j_effectAllowed,
-                   const base::android::JavaRef<jstring>& j_dragId,
-                   const base::android::JavaRef<jbyteArray>& j_imageBytes,
-                   const base::android::JavaRef<jstring>& j_imageExtension,
-                   const base::android::JavaRef<jstring>& j_imageFilename);
+                   base::android::JavaRef<jobjectArray> j_filenames,
+                   base::android::JavaRef<jstring> j_text,
+                   base::android::JavaRef<jstring> j_html,
+                   base::android::JavaRef<jstring> j_url,
+                   base::android::JavaRef<jstring> j_customData,
+                   base::android::JavaRef<jstring> j_effectAllowed,
+                   base::android::JavaRef<jstring> j_dragId,
+                   base::android::JavaRef<jbyteArray> j_imageBytes,
+                   base::android::JavaRef<jstring> j_imageExtension,
+                   base::android::JavaRef<jstring> j_imageFilename);
 
   // Dispatches a drag event carrying `clip_data` (an
   // `android.content.ClipData`) through the Java `EventForwarder`, as if it had
@@ -89,23 +89,22 @@ class UI_ANDROID_EXPORT EventForwarder {
   // content URI filtering run. Coordinates are in physical pixels relative to
   // this forwarder's view. Used by browser tests to replay drags captured from
   // a `DragAndDropDelegate`.
-  void DispatchDragEventForTesting(
-      int32_t action,
-      float x,
-      float y,
-      float screen_x,
-      float screen_y,
-      const base::android::JavaRef<jobject>& clip_data);
+  void DispatchDragEventForTesting(int32_t action,
+                                   float x,
+                                   float y,
+                                   float screen_x,
+                                   float screen_y,
+                                   base::android::JavaRef<jobject> clip_data);
 
   bool OnGestureEvent(int32_t type, int64_t time_ms, float scale);
 
   bool OnGenericMotionEvent(JNIEnv* env,
-                            const base::android::JavaRef<jobject>& motion_event,
+                            base::android::JavaRef<jobject> motion_event,
                             int64_t event_time_ns,
                             int64_t down_time_ms);
 
   void OnMouseWheelEvent(JNIEnv* env,
-                         const base::android::JavaRef<jobject>& motion_event,
+                         base::android::JavaRef<jobject> motion_event,
                          int64_t time_ns,
                          int32_t action,
                          float x,

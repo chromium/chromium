@@ -412,7 +412,7 @@ ExtensionFunction::ResponseAction SessionsGetRecentlyClosedFunction::Run() {
   JNIEnv* env = base::android::AttachCurrentThread();
   // Don't filter by instance id.
   constexpr int instance_id = kInvalidWindowId;
-  base::OnceCallback<void(const base::android::JavaRef<jobject>&)> callback =
+  base::OnceCallback<void(base::android::JavaRef<jobject>)> callback =
       base::BindOnce(
           &SessionsGetRecentlyClosedFunction::OnGetRecentlyClosedWindow, this);
   Java_RecentlyClosedEntriesManager_getRecentlyClosedWindow(
@@ -434,7 +434,7 @@ ExtensionFunction::ResponseAction SessionsGetRecentlyClosedFunction::Run() {
 
 #if BUILDFLAG(IS_ANDROID)
 void SessionsGetRecentlyClosedFunction::OnGetRecentlyClosedWindow(
-    const base::android::JavaRef<jobject>& j_tab_model_and_timestamp) {
+    base::android::JavaRef<jobject> j_tab_model_and_timestamp) {
   if (j_tab_model_and_timestamp.is_null()) {
     // Error on the Java side, so no valid window to add.
     Respond(ArgumentList(GetRecentlyClosed::Results::Create(result_)));
@@ -788,7 +788,7 @@ SessionsRestoreFunction::QueryRecentlyClosedEntitiesManager(int instance_id) {
   JNIEnv* env = base::android::AttachCurrentThread();
   // Getting recently closed windows from Java is asynchronous. `this` is safe
   // because `SessionsRestoreFunction` is ref-counted.
-  base::OnceCallback<void(const base::android::JavaRef<jobject>&)> callback =
+  base::OnceCallback<void(base::android::JavaRef<jobject>)> callback =
       base::BindOnce(&SessionsRestoreFunction::OnGetRecentlyClosedWindow, this);
   Java_RecentlyClosedEntriesManager_getRecentlyClosedWindow(
       env, instance_id, std::move(callback));
@@ -802,7 +802,7 @@ SessionsRestoreFunction::QueryRecentlyClosedEntitiesManager(int instance_id) {
 }
 
 void SessionsRestoreFunction::OnGetRecentlyClosedWindow(
-    const base::android::JavaRef<jobject>& j_tab_model_and_timestamp) {
+    base::android::JavaRef<jobject> j_tab_model_and_timestamp) {
   if (j_tab_model_and_timestamp.is_null()) {
     // Error on the Java side, so no valid window to restore.
     Respond(Error(kNoRecentlyClosedSessionsError));

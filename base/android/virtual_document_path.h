@@ -128,7 +128,7 @@ class VirtualDocumentPath {
       std::string_view mime_type) const;
 
  private:
-  explicit VirtualDocumentPath(const base::android::JavaRef<jobject>& obj);
+  explicit VirtualDocumentPath(base::android::JavaRef<jobject> obj);
 
   base::android::ScopedJavaGlobalRef<jobject> obj_;
 };

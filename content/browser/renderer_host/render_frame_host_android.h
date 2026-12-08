@@ -72,7 +72,7 @@ class RenderFrameHostAndroid : public base::SupportsUserData::Data {
 
   void GetInterfaceToRendererFrame(
       JNIEnv* env,
-      const base::android::JavaRef<jstring>& interface_name,
+      base::android::JavaRef<jstring> interface_name,
       int64_t message_pipe_handle) const;
 
   void TerminateRendererDueToBadMessage(JNIEnv* env, int32_t reason) const;
@@ -81,29 +81,27 @@ class RenderFrameHostAndroid : public base::SupportsUserData::Data {
 
   void PerformGetAssertionWebAuthSecurityChecks(
       JNIEnv* env,
-      const base::android::JavaRef<jstring>&,
-      const base::android::JavaRef<jobject>&,
+      base::android::JavaRef<jstring>,
+      base::android::JavaRef<jobject>,
       bool is_payment_credential_get_assertion,
-      const base::android::JavaRef<jobject>&
-          remote_desktop_client_override_origin,
-      const base::android::JavaRef<jstring>& app_id,
-      const base::android::JavaRef<jobject>& callback) const;
+      base::android::JavaRef<jobject> remote_desktop_client_override_origin,
+      base::android::JavaRef<jstring> app_id,
+      base::android::JavaRef<jobject> callback) const;
 
   void PerformMakeCredentialWebAuthSecurityChecks(
       JNIEnv* env,
-      const base::android::JavaRef<jstring>&,
-      const base::android::JavaRef<jobject>&,
+      base::android::JavaRef<jstring>,
+      base::android::JavaRef<jobject>,
       bool is_payment_credential_creation,
-      const base::android::JavaRef<jobject>&
-          remote_desktop_client_override_origin,
-      const base::android::JavaRef<jstring>& app_id,
-      const base::android::JavaRef<jobject>& callback) const;
+      base::android::JavaRef<jobject> remote_desktop_client_override_origin,
+      base::android::JavaRef<jstring> app_id,
+      base::android::JavaRef<jobject> callback) const;
 
   void PerformReportWebAuthSecurityChecks(
       JNIEnv* env,
-      const base::android::JavaRef<jstring>&,
-      const base::android::JavaRef<jobject>&,
-      const base::android::JavaRef<jobject>& callback) const;
+      base::android::JavaRef<jstring>,
+      base::android::JavaRef<jobject>,
+      base::android::JavaRef<jobject> callback) const;
 
   int32_t GetLifecycleState(JNIEnv* env) const;
 
@@ -111,9 +109,9 @@ class RenderFrameHostAndroid : public base::SupportsUserData::Data {
 
   void ExecuteJavaScriptInIsolatedWorld(
       JNIEnv* env,
-      const base::android::JavaRef<jstring>& jstring,
+      base::android::JavaRef<jstring> jstring,
       int32_t jworldId,
-      const base::android::JavaRef<jobject>& jcallback);
+      base::android::JavaRef<jobject> jcallback);
 
   bool HasHitTestDataForTesting(JNIEnv* env);
 

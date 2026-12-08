@@ -18,8 +18,7 @@
 
 namespace base::files_internal {
 
-VirtualDocumentPath::VirtualDocumentPath(
-    const base::android::JavaRef<jobject>& obj) {
+VirtualDocumentPath::VirtualDocumentPath(base::android::JavaRef<jobject> obj) {
   obj_.Reset(obj);
 }
 

@@ -21,9 +21,9 @@ BASE_EXPORT void ConvertJavaStringToUTF8(JNIEnv* env,
                                          jstring str,
                                          std::string* result);
 BASE_EXPORT std::string ConvertJavaStringToUTF8(JNIEnv* env, jstring str);
-BASE_EXPORT std::string ConvertJavaStringToUTF8(const JavaRef<jstring>& str);
+BASE_EXPORT std::string ConvertJavaStringToUTF8(JavaRef<jstring> str);
 BASE_EXPORT std::string ConvertJavaStringToUTF8(JNIEnv* env,
-                                                const JavaRef<jstring>& str);
+                                                JavaRef<jstring> str);
 
 // Convert a std string to Java string.
 BASE_EXPORT ScopedJavaLocalRef<jstring> ConvertUTF8ToJavaString(
@@ -35,11 +35,9 @@ BASE_EXPORT void ConvertJavaStringToUTF16(JNIEnv* env,
                                           jstring str,
                                           std::u16string* result);
 BASE_EXPORT std::u16string ConvertJavaStringToUTF16(JNIEnv* env, jstring str);
-BASE_EXPORT std::u16string ConvertJavaStringToUTF16(
-    const JavaRef<jstring>& str);
-BASE_EXPORT std::u16string ConvertJavaStringToUTF16(
-    JNIEnv* env,
-    const JavaRef<jstring>& str);
+BASE_EXPORT std::u16string ConvertJavaStringToUTF16(JavaRef<jstring> str);
+BASE_EXPORT std::u16string ConvertJavaStringToUTF16(JNIEnv* env,
+                                                    JavaRef<jstring> str);
 
 // Convert a std::u16string to a Java string.
 BASE_EXPORT ScopedJavaLocalRef<jstring> ConvertUTF16ToJavaString(

@@ -15,7 +15,7 @@ namespace android {
 
 // Runs the Java |callback| by calling its onResult method and passing the
 // integer and string as its arguments.
-void BASE_EXPORT RunIntStringCallbackAndroid(const JavaRef<jobject>& callback,
+void BASE_EXPORT RunIntStringCallbackAndroid(JavaRef<jobject> callback,
                                              int int_arg,
                                              const std::string& str_arg);
 

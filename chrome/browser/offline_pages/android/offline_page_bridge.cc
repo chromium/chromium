@@ -216,7 +216,7 @@ static bool JNI_OfflinePageBridge_CanSavePage(const GURL& url) {
 static ScopedJavaLocalRef<jobject>
 JNI_OfflinePageBridge_GetOfflinePageBridgeForProfileKey(
     JNIEnv* env,
-    const JavaRef<jobject>& j_profile_key) {
+    JavaRef<jobject> j_profile_key) {
   ProfileKey* profile_key =
       ProfileKeyAndroid::FromProfileKeyAndroid(j_profile_key);
 
@@ -253,7 +253,7 @@ ScopedJavaLocalRef<jobject> OfflinePageBridge::ConvertToJavaOfflinePage(
 // static
 void OfflinePageBridge::AddOfflinePageItemsToJavaList(
     JNIEnv* env,
-    const JavaRef<jobject>& j_result_obj,
+    JavaRef<jobject> j_result_obj,
     const std::vector<OfflinePageItem>& offline_pages) {
   for (const OfflinePageItem& offline_page : offline_pages) {
     Java_OfflinePageBridge_createOfflinePageAndAddToList(
@@ -324,8 +324,8 @@ void OfflinePageBridge::OfflinePageDeleted(const OfflinePageItem& item) {
 }
 
 void OfflinePageBridge::GetAllPages(JNIEnv* env,
-                                    const JavaRef<jobject>& j_result_obj,
-                                    const JavaRef<jobject>& j_callback_obj) {
+                                    JavaRef<jobject> j_result_obj,
+                                    JavaRef<jobject> j_callback_obj) {
   CHECK(j_result_obj, base::NotFatalUntil::M161);
   CHECK(j_callback_obj, base::NotFatalUntil::M161);
 
@@ -335,10 +335,9 @@ void OfflinePageBridge::GetAllPages(JNIEnv* env,
                      ScopedJavaGlobalRef<jobject>(j_callback_obj)));
 }
 
-void OfflinePageBridge::GetPageByOfflineId(
-    JNIEnv* env,
-    int64_t offline_id,
-    const JavaRef<jobject>& j_callback_obj) {
+void OfflinePageBridge::GetPageByOfflineId(JNIEnv* env,
+                                           int64_t offline_id,
+                                           JavaRef<jobject> j_callback_obj) {
   offline_page_model_->GetPageByOfflineId(
       offline_id, base::BindOnce(&SingleOfflinePageItemCallback,
                                  ScopedJavaGlobalRef<jobject>(j_callback_obj)));
@@ -362,7 +361,7 @@ std::vector<ClientId> getClientIds(const std::vector<std::string>& name_spaces,
 void OfflinePageBridge::DeletePagesByClientId(
     const std::vector<std::string>& namespaces,
     const std::vector<std::string>& ids,
-    const JavaRef<jobject>& j_callback_obj) {
+    JavaRef<jobject> j_callback_obj) {
   PageCriteria criteria;
   criteria.client_ids = getClientIds(namespaces, ids);
   offline_page_model_->DeletePagesWithCriteria(
@@ -374,7 +373,7 @@ void OfflinePageBridge::DeletePagesByClientIdAndOrigin(
     const std::vector<std::string>& namespaces,
     const std::vector<std::string>& ids,
     const std::string& origin,
-    const base::android::JavaRef<jobject>& j_callback_obj) {
+    base::android::JavaRef<jobject> j_callback_obj) {
   PageCriteria criteria;
   criteria.client_ids = getClientIds(namespaces, ids);
   criteria.request_origin = origin;
@@ -385,7 +384,7 @@ void OfflinePageBridge::DeletePagesByClientIdAndOrigin(
 
 void OfflinePageBridge::DeletePagesByOfflineId(
     std::vector<int64_t>&& offline_ids,
-    const JavaRef<jobject>& j_callback_obj) {
+    JavaRef<jobject> j_callback_obj) {
   PageCriteria criteria;
   criteria.offline_ids = std::move(offline_ids);
   offline_page_model_->DeletePagesWithCriteria(
@@ -394,10 +393,10 @@ void OfflinePageBridge::DeletePagesByOfflineId(
 }
 
 void OfflinePageBridge::GetPagesByClientId(
-    const JavaRef<jobject>& j_result_obj,
+    JavaRef<jobject> j_result_obj,
     const std::vector<std::string>& namespaces,
     const std::vector<std::string>& ids,
-    const JavaRef<jobject>& j_callback_obj) {
+    JavaRef<jobject> j_callback_obj) {
   std::vector<ClientId> client_ids = getClientIds(namespaces, ids);
   PageCriteria criteria;
   criteria.client_ids = client_ids;
@@ -409,9 +408,9 @@ void OfflinePageBridge::GetPagesByClientId(
 
 void OfflinePageBridge::GetPagesByRequestOrigin(
     JNIEnv* env,
-    const JavaRef<jobject>& j_result_obj,
+    JavaRef<jobject> j_result_obj,
     const std::string& request_origin,
-    const JavaRef<jobject>& j_callback_obj) {
+    JavaRef<jobject> j_callback_obj) {
   PageCriteria criteria;
   criteria.request_origin = request_origin;
   offline_page_model_->GetPagesWithCriteria(
@@ -420,11 +419,10 @@ void OfflinePageBridge::GetPagesByRequestOrigin(
                                ScopedJavaGlobalRef<jobject>(j_callback_obj)));
 }
 
-void OfflinePageBridge::GetPagesByNamespace(
-    JNIEnv* env,
-    const JavaRef<jobject>& j_result_obj,
-    const std::string& namespace_str,
-    const JavaRef<jobject>& j_callback_obj) {
+void OfflinePageBridge::GetPagesByNamespace(JNIEnv* env,
+                                            JavaRef<jobject> j_result_obj,
+                                            const std::string& namespace_str,
+                                            JavaRef<jobject> j_callback_obj) {
   PageCriteria criteria;
   criteria.client_namespaces = std::vector<std::string>{namespace_str};
   offline_page_model_->GetPagesWithCriteria(
@@ -436,7 +434,7 @@ void OfflinePageBridge::GetPagesByNamespace(
 void OfflinePageBridge::SelectPageForOnlineUrl(
     const GURL& online_url,
     int tab_id,
-    const JavaRef<jobject>& j_callback_obj) {
+    JavaRef<jobject> j_callback_obj) {
   CHECK(j_callback_obj, base::NotFatalUntil::M161);
 
   OfflinePageUtils::SelectPagesForURL(
@@ -445,7 +443,7 @@ void OfflinePageBridge::SelectPageForOnlineUrl(
                      ScopedJavaGlobalRef<jobject>(j_callback_obj)));
 }
 
-void OfflinePageBridge::SavePage(const JavaRef<jobject>& j_callback_obj,
+void OfflinePageBridge::SavePage(JavaRef<jobject> j_callback_obj,
                                  content::WebContents* web_contents,
                                  const std::string& namespace_str,
                                  const std::string& client_id,
@@ -476,7 +474,7 @@ void OfflinePageBridge::SavePage(const JavaRef<jobject>& j_callback_obj,
 void OfflinePageBridge::PublishInternalPageByOfflineId(
     JNIEnv* env,
     const int64_t j_offline_id,
-    const base::android::JavaRef<jobject>& j_published_callback) {
+    base::android::JavaRef<jobject> j_published_callback) {
   OfflinePageModel* offline_page_model =
       OfflinePageModelFactory::GetForKey(key_);
   CHECK(offline_page_model, base::NotFatalUntil::M161);
@@ -491,7 +489,7 @@ void OfflinePageBridge::PublishInternalPageByOfflineId(
 void OfflinePageBridge::PublishInternalPageByGuid(
     JNIEnv* env,
     const std::string& guid,
-    const base::android::JavaRef<jobject>& j_published_callback) {
+    base::android::JavaRef<jobject> j_published_callback) {
   OfflinePageModel* offline_page_model =
       OfflinePageModelFactory::GetForKey(key_);
   CHECK(offline_page_model, base::NotFatalUntil::M161);
@@ -633,7 +631,7 @@ void OfflinePageBridge::GetLoadUrlParamsByOfflineId(
     JNIEnv* env,
     int64_t j_offline_id,
     int32_t launch_location,
-    const base::android::JavaRef<jobject>& j_callback_obj) {
+    base::android::JavaRef<jobject> j_callback_obj) {
   ScopedJavaGlobalRef<jobject> j_callback_ref(j_callback_obj);
 
   offline_page_model_->GetPageByOfflineId(
@@ -648,7 +646,7 @@ void OfflinePageBridge::GetLoadUrlParamsByOfflineId(
 void OfflinePageBridge::GetLoadUrlParamsForOpeningMhtmlFileOrContent(
     JNIEnv* env,
     const std::string& url_spec,
-    const base::android::JavaRef<jobject>& j_callback_obj) {
+    base::android::JavaRef<jobject> j_callback_obj) {
   GURL url(url_spec);
   base::FilePath file_path;
   if (url.SchemeIsFile()) {

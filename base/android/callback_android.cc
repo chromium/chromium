@@ -119,35 +119,34 @@ class JniRepeatingCallback2 {
 };
 }  // namespace
 
-void RunObjectCallbackAndroid(const JavaRef<jobject>& callback,
-                              const JavaRef<jobject>& arg) {
+void RunObjectCallbackAndroid(JavaRef<jobject> callback, JavaRef<jobject> arg) {
   Java_Helper_onObjectResultFromNative(AttachCurrentThread(), callback, arg);
 }
 
-void RunObjectCallbackAndroid2(const JavaRef<jobject>& callback,
-                               const JavaRef<jobject>& arg1,
-                               const JavaRef<jobject>& arg2) {
+void RunObjectCallbackAndroid2(JavaRef<jobject> callback,
+                               JavaRef<jobject> arg1,
+                               JavaRef<jobject> arg2) {
   Java_JniHelper_onResultFromNative(AttachCurrentThread(), callback, arg1,
                                     arg2);
 }
 
-void RunBooleanCallbackAndroid(const JavaRef<jobject>& callback, bool arg) {
+void RunBooleanCallbackAndroid(JavaRef<jobject> callback, bool arg) {
   Java_Helper_onBooleanResultFromNative(AttachCurrentThread(), callback, arg);
 }
 
-void RunIntCallbackAndroid(const JavaRef<jobject>& callback, int32_t arg) {
+void RunIntCallbackAndroid(JavaRef<jobject> callback, int32_t arg) {
   Java_Helper_onIntResultFromNative(AttachCurrentThread(), callback, arg);
 }
 
-void RunLongCallbackAndroid(const JavaRef<jobject>& callback, int64_t arg) {
+void RunLongCallbackAndroid(JavaRef<jobject> callback, int64_t arg) {
   Java_Helper_onLongResultFromNative(AttachCurrentThread(), callback, arg);
 }
 
-void RunTimeCallbackAndroid(const JavaRef<jobject>& callback, base::Time time) {
+void RunTimeCallbackAndroid(JavaRef<jobject> callback, base::Time time) {
   RunLongCallbackAndroid(callback, time.InMillisecondsSinceUnixEpoch());
 }
 
-void RunStringCallbackAndroid(const JavaRef<jobject>& callback,
+void RunStringCallbackAndroid(JavaRef<jobject> callback,
                               const std::string& arg) {
   JNIEnv* env = AttachCurrentThread();
   ScopedJavaLocalRef<jstring> java_string = ConvertUTF8ToJavaString(env, arg);
@@ -155,7 +154,7 @@ void RunStringCallbackAndroid(const JavaRef<jobject>& callback,
 }
 
 void RunOptionalStringCallbackAndroid(
-    const JavaRef<jobject>& callback,
+    JavaRef<jobject> callback,
     base::optional_ref<const std::string> optional_string_arg) {
   JNIEnv* env = AttachCurrentThread();
   RunObjectCallbackAndroid(
@@ -164,7 +163,7 @@ void RunOptionalStringCallbackAndroid(
                     : nullptr);
 }
 
-void RunByteArrayCallbackAndroid(const JavaRef<jobject>& callback,
+void RunByteArrayCallbackAndroid(JavaRef<jobject> callback,
                                  const std::vector<uint8_t>& arg) {
   JNIEnv* env = AttachCurrentThread();
   ScopedJavaLocalRef<jbyteArray> j_bytes = ToJavaByteArray(env, arg);
@@ -178,7 +177,7 @@ ScopedJavaLocalRef<jobject> ToJniCallback(JNIEnv* env,
   }
   return ToJniCallback(env, base::BindOnce(
                                 [](base::OnceClosure captured_callback,
-                                   const jni_zero::JavaRef<jobject>& j_null) {
+                                   jni_zero::JavaRef<jobject> j_null) {
                                   // For callbacks with no parameters, the
                                   // parameter from Java should be null.
                                   CHECK(!j_null);
@@ -196,7 +195,7 @@ ScopedJavaLocalRef<jobject> ToJniCallback(
   return ToJniCallback(env,
                        base::BindRepeating(
                            [](const base::RepeatingClosure& captured_callback,
-                              const jni_zero::JavaRef<jobject>& j_null) {
+                              jni_zero::JavaRef<jobject> j_null) {
                              // For callbacks with no parameters, the parameter
                              // from Java should be null.
                              CHECK(!j_null);
@@ -212,7 +211,7 @@ ScopedJavaLocalRef<jobject> ToJniCallback(JNIEnv* env,
   }
   return ToJniCallback(env, base::BindRepeating(
                                 [](base::RepeatingClosure captured_callback,
-                                   const jni_zero::JavaRef<jobject>& j_null) {
+                                   jni_zero::JavaRef<jobject> j_null) {
                                   // For callbacks with no parameters, the
                                   // parameter from Java should be null.
                                   CHECK(!j_null);
@@ -257,11 +256,10 @@ ScopedJavaLocalRef<jobject> ToJniCallback(
   return JniRepeatingCallback2(callback).TransferToJava(env);
 }
 
-static void JNI_JniCallbackImpl_OnResult(
-    JNIEnv* env,
-    bool isRepeating,
-    int64_t callbackPtr,
-    const jni_zero::JavaRef<jobject>& j_result) {
+static void JNI_JniCallbackImpl_OnResult(JNIEnv* env,
+                                         bool isRepeating,
+                                         int64_t callbackPtr,
+                                         jni_zero::JavaRef<jobject> j_result) {
   if (isRepeating) {
     auto* callback =
         reinterpret_cast<JniRepeatingWrappedCallbackType*>(callbackPtr);
@@ -277,8 +275,8 @@ static void JNI_JniCallbackImpl_OnResult2(
     JNIEnv* env,
     bool isRepeating,
     int64_t callbackPtr,
-    const jni_zero::JavaRef<jobject>& j_result1,
-    const jni_zero::JavaRef<jobject>& j_result2) {
+    jni_zero::JavaRef<jobject> j_result1,
+    jni_zero::JavaRef<jobject> j_result2) {
   if (isRepeating) {
     auto* callback =
         reinterpret_cast<JniRepeatingWrappedCallback2Type*>(callbackPtr);

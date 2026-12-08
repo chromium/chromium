@@ -18,7 +18,7 @@ namespace base::android {
 // with uniqueness key checking.
 class BASE_EXPORT SharedPreferencesManager {
  public:
-  SharedPreferencesManager(const JavaRef<jobject>& jobj, JNIEnv* env);
+  SharedPreferencesManager(JavaRef<jobject> jobj, JNIEnv* env);
   SharedPreferencesManager(const SharedPreferencesManager&);
   SharedPreferencesManager& operator=(const SharedPreferencesManager&) = delete;
   ~SharedPreferencesManager();

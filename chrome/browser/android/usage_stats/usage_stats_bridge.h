@@ -39,7 +39,7 @@ class UsageStatsBridge : public history::HistoryServiceObserver {
   explicit UsageStatsBridge(
       std::unique_ptr<UsageStatsDatabase> usage_stats_database,
       Profile* profile,
-      const JavaRef<jobject>& j_this);
+      JavaRef<jobject> j_this);
 
   UsageStatsBridge(const UsageStatsBridge&) = delete;
   UsageStatsBridge& operator=(const UsageStatsBridge&) = delete;
@@ -48,44 +48,40 @@ class UsageStatsBridge : public history::HistoryServiceObserver {
 
   void Destroy(JNIEnv* j_env);
 
-  void GetAllEvents(JNIEnv* j_env,
-                    const JavaRef<jobject>& j_callback);
+  void GetAllEvents(JNIEnv* j_env, JavaRef<jobject> j_callback);
 
   void QueryEventsInRange(JNIEnv* j_env,
                           const int64_t j_start,
                           const int64_t j_end,
-                          const JavaRef<jobject>& j_callback);
+                          JavaRef<jobject> j_callback);
 
   void AddEvents(JNIEnv* j_env,
-                 const JavaRef<jobjectArray>& j_events,
-                 const JavaRef<jobject>& j_callback);
+                 JavaRef<jobjectArray> j_events,
+                 JavaRef<jobject> j_callback);
 
-  void DeleteAllEvents(JNIEnv* j_env,
-                       const JavaRef<jobject>& j_callback);
+  void DeleteAllEvents(JNIEnv* j_env, JavaRef<jobject> j_callback);
 
   void DeleteEventsInRange(JNIEnv* j_env,
                            const int64_t j_start,
                            const int64_t j_end,
-                           const JavaRef<jobject>& j_callback);
+                           JavaRef<jobject> j_callback);
 
   void DeleteEventsWithMatchingDomains(JNIEnv* j_env,
-                                       const JavaRef<jobjectArray>& j_domains,
-                                       const JavaRef<jobject>& j_callback);
+                                       JavaRef<jobjectArray> j_domains,
+                                       JavaRef<jobject> j_callback);
 
-  void GetAllSuspensions(JNIEnv* j_env,
-                         const JavaRef<jobject>& j_callback);
+  void GetAllSuspensions(JNIEnv* j_env, JavaRef<jobject> j_callback);
 
   void SetSuspensions(JNIEnv* j_env,
-                      const JavaRef<jobjectArray>& j_domains,
-                      const JavaRef<jobject>& j_callback);
+                      JavaRef<jobjectArray> j_domains,
+                      JavaRef<jobject> j_callback);
 
-  void GetAllTokenMappings(JNIEnv* j_env,
-                           const JavaRef<jobject>& j_callback);
+  void GetAllTokenMappings(JNIEnv* j_env, JavaRef<jobject> j_callback);
 
   void SetTokenMappings(JNIEnv* j_env,
-                        const JavaRef<jobjectArray>& j_tokens,
-                        const JavaRef<jobjectArray>& j_fqdns,
-                        const JavaRef<jobject>& j_callback);
+                        JavaRef<jobjectArray> j_tokens,
+                        JavaRef<jobjectArray> j_fqdns,
+                        JavaRef<jobject> j_callback);
 
   // Overridden from history::HistoryServiceObserver.
   void OnHistoryDeletions(history::HistoryService* history_service,

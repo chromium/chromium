@@ -97,8 +97,8 @@ void SmartClipCallback(const ScopedJavaGlobalRef<jobject>& callback,
 void CreateJavaAXSnapshot(JNIEnv* env,
                           const ui::AssistantTree* tree,
                           const ui::AssistantNode* node,
-                          const JavaRef<jobject>& j_view_structure_node,
-                          const JavaRef<jobject>& j_view_structure_builder,
+                          JavaRef<jobject> j_view_structure_node,
+                          JavaRef<jobject> j_view_structure_builder,
                           bool is_root) {
   ScopedJavaLocalRef<jstring> j_text =
       ConvertUTF16ToJavaString(env, node->text);
@@ -159,11 +159,10 @@ void CreateJavaAXSnapshot(JNIEnv* env,
   }
 }
 
-void AddTreeLevelDataToViewStructure(
-    JNIEnv* env,
-    const JavaRef<jobject>& view_structure_root,
-    const JavaRef<jobject>& view_structure_builder,
-    const ui::AXTreeUpdate& ax_tree_update) {
+void AddTreeLevelDataToViewStructure(JNIEnv* env,
+                                     JavaRef<jobject> view_structure_root,
+                                     JavaRef<jobject> view_structure_builder,
+                                     const ui::AXTreeUpdate& ax_tree_update) {
   const auto& metadata_strings = ax_tree_update.tree_data.metadata;
   if (!metadata_strings.has_value() || metadata_strings->empty()) {
     return;
@@ -237,7 +236,7 @@ WebContentsAndroid::GetJavaObject() {
 
 void WebContentsAndroid::CaptureContentAsBitmapForTesting(
     JNIEnv* env,
-    const base::android::JavaRef<jobject>& jcallback) {
+    base::android::JavaRef<jobject> jcallback) {
   ui::GrabViewSnapshot(
       web_contents_->GetNativeView(), gfx::Rect(web_contents_->GetSize()),
       base::BindOnce(
@@ -247,7 +246,7 @@ void WebContentsAndroid::CaptureContentAsBitmapForTesting(
 }
 
 void WebContentsAndroid::OnFinishGetContentBitmapForTesting(
-    const base::android::JavaRef<jobject>& callback,
+    base::android::JavaRef<jobject> callback,
     gfx::Image snapshot) {
   const SkBitmap bitmap = snapshot.AsBitmap();
   CHECK(!bitmap.isNull());
@@ -295,7 +294,7 @@ WebContentsAndroid::GetTopLevelNativeWindow(JNIEnv* env) {
 
 void WebContentsAndroid::SetTopLevelNativeWindow(
     JNIEnv* env,
-    const JavaRef<jobject>& jwindow_android) {
+    JavaRef<jobject> jwindow_android) {
   ui::WindowAndroid* window =
       ui::WindowAndroid::FromJavaWindowAndroid(jwindow_android);
   auto* old_window = web_contents_->GetTopLevelNativeWindow();
@@ -311,7 +310,7 @@ void WebContentsAndroid::SetTopLevelNativeWindow(
 
 void WebContentsAndroid::SetViewAndroidDelegate(
     JNIEnv* env,
-    const JavaRef<jobject>& jview_delegate) {
+    JavaRef<jobject> jview_delegate) {
   ui::ViewAndroid* view_android = web_contents_->GetView()->GetNativeView();
   view_android->SetDelegate(jview_delegate);
 }
@@ -411,7 +410,7 @@ void WebContentsAndroid::PasteAsPlainText(JNIEnv* env) {
   web_contents_->PasteAndMatchStyle();
 }
 
-void WebContentsAndroid::Replace(JNIEnv* env, const JavaRef<jstring>& jstr) {
+void WebContentsAndroid::Replace(JNIEnv* env, JavaRef<jstring> jstr) {
   web_contents_->Replace(base::android::ConvertJavaStringToUTF16(env, jstr));
 }
 
@@ -565,8 +564,8 @@ bool WebContentsAndroid::InitializeRenderFrameForJavaScript() {
 }
 
 void WebContentsAndroid::EvaluateJavaScript(JNIEnv* env,
-                                            const JavaRef<jstring>& script,
-                                            const JavaRef<jobject>& callback) {
+                                            JavaRef<jstring> script,
+                                            JavaRef<jobject> callback) {
   RenderViewHost* rvh = web_contents_->GetRenderViewHost();
   CHECK(rvh, base::NotFatalUntil::M158);
 
@@ -590,10 +589,9 @@ void WebContentsAndroid::EvaluateJavaScript(JNIEnv* env,
       base::BindOnce(&JavaScriptResultCallback, j_callback));
 }
 
-void WebContentsAndroid::EvaluateJavaScriptForTests(
-    JNIEnv* env,
-    const JavaRef<jstring>& script,
-    const JavaRef<jobject>& callback) {
+void WebContentsAndroid::EvaluateJavaScriptForTests(JNIEnv* env,
+                                                    JavaRef<jstring> script,
+                                                    JavaRef<jobject> callback) {
   RenderViewHost* rvh = web_contents_->GetRenderViewHost();
   CHECK(rvh, base::NotFatalUntil::M158);
 
@@ -619,10 +617,9 @@ void WebContentsAndroid::EvaluateJavaScriptForTests(
       ISOLATED_WORLD_ID_GLOBAL);
 }
 
-void WebContentsAndroid::AddMessageToDevToolsConsole(
-    JNIEnv* env,
-    int32_t level,
-    const JavaRef<jstring>& message) {
+void WebContentsAndroid::AddMessageToDevToolsConsole(JNIEnv* env,
+                                                     int32_t level,
+                                                     JavaRef<jstring> message) {
   CHECK_GE(level, 0, base::NotFatalUntil::M158);
   CHECK_LE(level, static_cast<int>(blink::mojom::ConsoleMessageLevel::kError),
            base::NotFatalUntil::M158);
@@ -632,12 +629,11 @@ void WebContentsAndroid::AddMessageToDevToolsConsole(
       ConvertJavaStringToUTF8(env, message));
 }
 
-void WebContentsAndroid::PostMessageToMainFrame(
-    JNIEnv* env,
-    const JavaRef<jobject>& jmessage,
-    const JavaRef<jstring>& jsource_origin,
-    const JavaRef<jstring>& jtarget_origin,
-    const JavaRef<jobjectArray>& jports) {
+void WebContentsAndroid::PostMessageToMainFrame(JNIEnv* env,
+                                                JavaRef<jobject> jmessage,
+                                                JavaRef<jstring> jsource_origin,
+                                                JavaRef<jstring> jtarget_origin,
+                                                JavaRef<jobjectArray> jports) {
   content::MessagePortProvider::PostMessageToFrame(
       web_contents_->GetPrimaryPage(), env, jsource_origin, jtarget_origin,
       jmessage, jports);
@@ -664,13 +660,12 @@ float WebContentsAndroid::GetLoadProgress(JNIEnv* env) {
   return web_contents_->GetLoadProgress();
 }
 
-void WebContentsAndroid::RequestSmartClipExtract(
-    JNIEnv* env,
-    const JavaRef<jobject>& callback,
-    int32_t x,
-    int32_t y,
-    int32_t width,
-    int32_t height) {
+void WebContentsAndroid::RequestSmartClipExtract(JNIEnv* env,
+                                                 JavaRef<jobject> callback,
+                                                 int32_t x,
+                                                 int32_t y,
+                                                 int32_t width,
+                                                 int32_t height) {
   // Secure the Java callback in a scoped object and give ownership of it to the
   // base::OnceCallback below.
   ScopedJavaGlobalRef<jobject> j_callback;
@@ -682,8 +677,8 @@ void WebContentsAndroid::RequestSmartClipExtract(
 }
 
 void WebContentsAndroid::AXTreeSnapshotCallback(
-    const JavaRef<jobject>& view_structure_root,
-    const JavaRef<jobject>& view_structure_builder,
+    JavaRef<jobject> view_structure_root,
+    JavaRef<jobject> view_structure_builder,
     base::OnceClosure&& callback,
     ui::AXTreeUpdate& result) {
   if (!result.nodes.empty()) {
@@ -701,8 +696,8 @@ void WebContentsAndroid::AXTreeSnapshotCallback(
 
 void WebContentsAndroid::RequestAccessibilitySnapshot(
     JNIEnv* env,
-    const JavaRef<jobject>& view_structure_root,
-    const JavaRef<jobject>& view_structure_builder,
+    JavaRef<jobject> view_structure_root,
+    JavaRef<jobject> view_structure_builder,
     base::OnceClosure&& callback) {
   // Secure the Java objects in scoped objects and give ownership of them to the
   // base::OnceCallback below.
@@ -738,7 +733,7 @@ void WebContentsAndroid::Discard(base::OnceClosure&& on_discarded) {
 
 void WebContentsAndroid::SetOverscrollRefreshHandler(
     JNIEnv* env,
-    const base::android::JavaRef<jobject>& overscroll_refresh_handler) {
+    base::android::JavaRef<jobject> overscroll_refresh_handler) {
   WebContentsViewAndroid* view =
       static_cast<WebContentsViewAndroid*>(web_contents_->GetView());
   view->SetOverscrollRefreshHandler(
@@ -760,11 +755,11 @@ void WebContentsAndroid::SetStylusHandwritingEnabled(JNIEnv* env,
 
 int WebContentsAndroid::DownloadImage(
     JNIEnv* env,
-    const base::android::JavaRef<jobject>& jurl,
+    base::android::JavaRef<jobject> jurl,
     bool is_fav_icon,
     int32_t max_bitmap_size,
     bool bypass_cache,
-    const base::android::JavaRef<jobject>& jcallback) {
+    base::android::JavaRef<jobject> jcallback) {
   const gfx::Size preferred_size;
   return web_contents_->DownloadImage(
       url::GURLAndroid::ToNativeGURL(env, jurl), is_fav_icon, preferred_size,
@@ -819,7 +814,7 @@ ScopedJavaLocalRef<jobject> WebContentsAndroid::GetOrCreateEventForwarder(
 }
 
 void WebContentsAndroid::OnFinishDownloadImage(
-    const JavaRef<jobject>& callback,
+    JavaRef<jobject> callback,
     int id,
     int http_status_code,
     const GURL& url,
@@ -965,7 +960,7 @@ void WebContentsAndroid::SetSupportsDraggableRegions(
 
 void WebContentsAndroid::UpdateOffsetTagDefinitions(
     JNIEnv* env,
-    const base::android::JavaRef<jobject>& jtag_definitions) {
+    base::android::JavaRef<jobject> jtag_definitions) {
   ui::BrowserControlsOffsetTagDefinitions tag_definitions =
       ui::FromJavaBrowserControlsOffsetTagDefinitions(env, jtag_definitions);
   if (!offset_tag_mediator_) {

@@ -22,27 +22,27 @@ class InputContextAndroid {
  public:
   static scoped_refptr<InputContext> ToNativeInputContext(
       JNIEnv* env,
-      const base::android::JavaRef<jobject>& j_input_context);
+      base::android::JavaRef<jobject> j_input_context);
 
   static void FromJavaParams(
       JNIEnv* env,
       const int64_t target,
-      const base::android::JavaRef<jobjectArray>& jboolean_keys,
-      const base::android::JavaRef<jbooleanArray>& jboolean_values,
-      const base::android::JavaRef<jobjectArray>& jint_keys,
-      const base::android::JavaRef<jintArray>& jint_values,
-      const base::android::JavaRef<jobjectArray>& jfloat_keys,
-      const base::android::JavaRef<jfloatArray>& jfloat_values,
-      const base::android::JavaRef<jobjectArray>& jdouble_keys,
-      const base::android::JavaRef<jdoubleArray>& jdouble_values,
-      const base::android::JavaRef<jobjectArray>& jstring_keys,
-      const base::android::JavaRef<jobjectArray>& jstring_values,
-      const base::android::JavaRef<jobjectArray>& jtime_keys,
-      const base::android::JavaRef<jlongArray>& jtime_values,
-      const base::android::JavaRef<jobjectArray>& jint64_keys,
-      const base::android::JavaRef<jlongArray>& jint64_values,
-      const base::android::JavaRef<jobjectArray>& jurl_keys,
-      const base::android::JavaRef<jobjectArray>& jurl_values);
+      base::android::JavaRef<jobjectArray> jboolean_keys,
+      base::android::JavaRef<jbooleanArray> jboolean_values,
+      base::android::JavaRef<jobjectArray> jint_keys,
+      base::android::JavaRef<jintArray> jint_values,
+      base::android::JavaRef<jobjectArray> jfloat_keys,
+      base::android::JavaRef<jfloatArray> jfloat_values,
+      base::android::JavaRef<jobjectArray> jdouble_keys,
+      base::android::JavaRef<jdoubleArray> jdouble_values,
+      base::android::JavaRef<jobjectArray> jstring_keys,
+      base::android::JavaRef<jobjectArray> jstring_values,
+      base::android::JavaRef<jobjectArray> jtime_keys,
+      base::android::JavaRef<jlongArray> jtime_values,
+      base::android::JavaRef<jobjectArray> jint64_keys,
+      base::android::JavaRef<jlongArray> jint64_values,
+      base::android::JavaRef<jobjectArray> jurl_keys,
+      base::android::JavaRef<jobjectArray> jurl_values);
 
  private:
   FRIEND_TEST_ALL_PREFIXES(InputContextAndroidTest, FromJavaParams);

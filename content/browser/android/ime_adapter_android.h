@@ -53,7 +53,7 @@ class CONTENT_EXPORT ImeAdapterAndroid : public RenderWidgetHostConnector {
   // Called from java -> native
   void Initialize(JNIEnv* env);
   bool SendKeyEvent(JNIEnv* env,
-                    const base::android::JavaRef<jobject>& original_key_event,
+                    base::android::JavaRef<jobject> original_key_event,
                     int type,
                     int modifiers,
                     int64_t time_ms,
@@ -62,22 +62,22 @@ class CONTENT_EXPORT ImeAdapterAndroid : public RenderWidgetHostConnector {
                     bool is_system_key,
                     int unicode_text);
   void SetComposingText(JNIEnv* env,
-                        const base::android::JavaRef<jobject>& obj,
-                        const base::android::JavaRef<jobject>& text,
-                        const base::android::JavaRef<jstring>& text_str,
+                        base::android::JavaRef<jobject> obj,
+                        base::android::JavaRef<jobject> text,
+                        base::android::JavaRef<jstring> text_str,
                         int relative_cursor_pos,
                         bool is_text_suggestion_selected);
   void CommitText(JNIEnv* env,
-                  const base::android::JavaRef<jobject>& obj,
-                  const base::android::JavaRef<jobject>& text,
-                  const base::android::JavaRef<jstring>& text_str,
+                  base::android::JavaRef<jobject> obj,
+                  base::android::JavaRef<jobject> text,
+                  base::android::JavaRef<jstring> text_str,
                   int relative_cursor_pos);
   void ReplaceText(JNIEnv* env,
-                   const base::android::JavaRef<jobject>& obj,
+                   base::android::JavaRef<jobject> obj,
                    int start,
                    int end,
-                   const base::android::JavaRef<jobject>& text,
-                   const base::android::JavaRef<jstring>& text_str,
+                   base::android::JavaRef<jobject> text,
+                   base::android::JavaRef<jstring> text_str,
                    int relative_cursor_pos);
   void FinishComposingText(JNIEnv* env);
   void SetEditableSelectionOffsets(JNIEnv*, int start, int end);
@@ -88,7 +88,7 @@ class CONTENT_EXPORT ImeAdapterAndroid : public RenderWidgetHostConnector {
   bool RequestTextInputStateUpdate(JNIEnv*);
   void HandleStylusWritingGestureAction(JNIEnv*,
                                         const int32_t,
-                                        const base::android::JavaRef<jobject>&);
+                                        base::android::JavaRef<jobject>);
   void CancelPreviewGesture();
 
   void OnStylusWritingGestureActionCompleted(
@@ -121,8 +121,8 @@ class CONTENT_EXPORT ImeAdapterAndroid : public RenderWidgetHostConnector {
   bool InsertMediaFromBytes(JNIEnv* env,
                             int render_process_id,
                             int render_frame_id,
-                            const base::android::JavaRef<jbyteArray>& bytes,
-                            const base::android::JavaRef<jstring>& extension);
+                            base::android::JavaRef<jbyteArray> bytes,
+                            base::android::JavaRef<jstring> extension);
 
   base::android::ScopedJavaLocalRef<jobject> java_ime_adapter_for_testing(
       JNIEnv* env);
@@ -148,8 +148,8 @@ class CONTENT_EXPORT ImeAdapterAndroid : public RenderWidgetHostConnector {
   blink::mojom::FrameWidgetInputHandler* GetFocusedFrameWidgetInputHandler();
   std::vector<ui::ImeTextSpan> GetImeTextSpansFromJava(
       JNIEnv* env,
-      const base::android::JavaRef<jobject>& obj,
-      const base::android::JavaRef<jobject>& text,
+      base::android::JavaRef<jobject> obj,
+      base::android::JavaRef<jobject> text,
       const std::u16string& text16);
 
   gfx::SizeF old_viewport_size_;

@@ -187,7 +187,7 @@ bool RenderFrameHostAndroid::IsRenderFrameLive(JNIEnv* env) const {
 
 void RenderFrameHostAndroid::GetInterfaceToRendererFrame(
     JNIEnv* env,
-    const base::android::JavaRef<jstring>& interface_name,
+    base::android::JavaRef<jstring> interface_name,
     int64_t message_pipe_raw_handle) const {
   // TODO(https://crbug.com/526542746): CHECK-exclusion: Convert to CHECK once
   // we are sure this isn't hit.
@@ -212,13 +212,12 @@ bool RenderFrameHostAndroid::IsProcessBlocked(JNIEnv* env) const {
 
 void RenderFrameHostAndroid::PerformGetAssertionWebAuthSecurityChecks(
     JNIEnv* env,
-    const base::android::JavaRef<jstring>& relying_party_id,
-    const base::android::JavaRef<jobject>& effective_origin,
+    base::android::JavaRef<jstring> relying_party_id,
+    base::android::JavaRef<jobject> effective_origin,
     bool is_payment_credential_get_assertion,
-    const base::android::JavaRef<jobject>&
-        remote_desktop_client_override_origin,
-    const base::android::JavaRef<jstring>& app_id,
-    const base::android::JavaRef<jobject>& callback) const {
+    base::android::JavaRef<jobject> remote_desktop_client_override_origin,
+    base::android::JavaRef<jstring> app_id,
+    base::android::JavaRef<jobject> callback) const {
   url::Origin origin = url::Origin::FromJavaObject(env, effective_origin);
   std::optional<url::Origin> remote_desktop_client_override_origin_optional;
   if (!remote_desktop_client_override_origin.is_null()) {
@@ -247,13 +246,12 @@ void RenderFrameHostAndroid::PerformGetAssertionWebAuthSecurityChecks(
 
 void RenderFrameHostAndroid::PerformMakeCredentialWebAuthSecurityChecks(
     JNIEnv* env,
-    const base::android::JavaRef<jstring>& relying_party_id,
-    const base::android::JavaRef<jobject>& effective_origin,
+    base::android::JavaRef<jstring> relying_party_id,
+    base::android::JavaRef<jobject> effective_origin,
     bool is_payment_credential_creation,
-    const base::android::JavaRef<jobject>&
-        remote_desktop_client_override_origin,
-    const base::android::JavaRef<jstring>& app_id,
-    const base::android::JavaRef<jobject>& callback) const {
+    base::android::JavaRef<jobject> remote_desktop_client_override_origin,
+    base::android::JavaRef<jstring> app_id,
+    base::android::JavaRef<jobject> callback) const {
   url::Origin origin = url::Origin::FromJavaObject(env, effective_origin);
   std::optional<url::Origin> remote_desktop_client_override_origin_optional;
   if (!remote_desktop_client_override_origin.is_null()) {
@@ -282,9 +280,9 @@ void RenderFrameHostAndroid::PerformMakeCredentialWebAuthSecurityChecks(
 
 void RenderFrameHostAndroid::PerformReportWebAuthSecurityChecks(
     JNIEnv* env,
-    const base::android::JavaRef<jstring>& relying_party_id,
-    const base::android::JavaRef<jobject>& effective_origin,
-    const base::android::JavaRef<jobject>& callback) const {
+    base::android::JavaRef<jstring> relying_party_id,
+    base::android::JavaRef<jobject> effective_origin,
+    base::android::JavaRef<jobject> callback) const {
   url::Origin origin = url::Origin::FromJavaObject(env, effective_origin);
   render_frame_host_->PerformReportWebAuthSecurityChecks(
       ConvertJavaStringToUTF8(env, relying_party_id), origin,
@@ -306,9 +304,9 @@ int32_t RenderFrameHostAndroid::GetLifecycleState(JNIEnv* env) const {
 
 void RenderFrameHostAndroid::ExecuteJavaScriptInIsolatedWorld(
     JNIEnv* env,
-    const base::android::JavaRef<jstring>& jscript,
+    base::android::JavaRef<jstring> jscript,
     int32_t jworldId,
-    const base::android::JavaRef<jobject>& jcallback) {
+    base::android::JavaRef<jobject> jcallback) {
   if (!jcallback) {
     render_frame_host()->ExecuteJavaScriptInIsolatedWorld(
         ConvertJavaStringToUTF16(env, jscript), base::DoNothing(), jworldId);

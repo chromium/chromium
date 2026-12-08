@@ -98,9 +98,8 @@ inline bool ClearException(JNIEnv* env) {
 BASE_EXPORT void CheckException(JNIEnv* env);
 
 // This returns a string representation of the java stack trace.
-BASE_EXPORT std::string GetJavaExceptionInfo(
-    JNIEnv* env,
-    const JavaRef<jthrowable>& throwable);
+BASE_EXPORT std::string GetJavaExceptionInfo(JNIEnv* env,
+                                             JavaRef<jthrowable> throwable);
 // This returns a string representation of the java stack trace.
 BASE_EXPORT std::string GetJavaStackTraceIfPresent();
 

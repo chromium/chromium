@@ -70,7 +70,7 @@ class TabFavicon : public favicon::FaviconDriverObserver {
 
   static void OnGetFaviconOrFallbackFinished(
       base::OnceCallback<void(const SkBitmap&)> callback,
-      const base::android::JavaRef<jobject>& j_bitmap);
+      base::android::JavaRef<jobject> j_bitmap);
 
   const int navigation_transition_favicon_size_;
   raw_ptr<content::WebContents> active_web_contents_ = nullptr;

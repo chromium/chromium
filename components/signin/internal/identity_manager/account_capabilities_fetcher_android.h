@@ -35,7 +35,7 @@ class AccountCapabilitiesFetcherAndroid : public AccountCapabilitiesFetcher {
 
  private:
   void OnCapabilitiesFetchComplete(
-      const base::android::JavaRef<jobject>& account_capabilities);
+      base::android::JavaRef<jobject> account_capabilities);
 
   // A reference to the Java counterpart of this object.
   base::android::ScopedJavaGlobalRef<jobject> java_ref_;

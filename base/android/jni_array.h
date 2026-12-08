@@ -110,73 +110,67 @@ BASE_EXPORT ScopedJavaLocalRef<jobjectArray> ToJavaArrayOfStringArray(
 // Converts a Java string array to a native array.
 BASE_EXPORT void AppendJavaStringArrayToStringVector(
     JNIEnv* env,
-    const JavaRef<jobjectArray>& array,
+    JavaRef<jobjectArray> array,
     std::vector<std::u16string>* out);
 
 BASE_EXPORT void AppendJavaStringArrayToStringVector(
     JNIEnv* env,
-    const JavaRef<jobjectArray>& array,
+    JavaRef<jobjectArray> array,
     std::vector<std::string>* out);
 
 // Appends the Java bytes in |bytes_array| onto the end of |out|.
-BASE_EXPORT void AppendJavaByteArrayToByteVector(
-    JNIEnv* env,
-    const JavaRef<jbyteArray>& byte_array,
-    std::vector<uint8_t>* out);
+BASE_EXPORT void AppendJavaByteArrayToByteVector(JNIEnv* env,
+                                                 JavaRef<jbyteArray> byte_array,
+                                                 std::vector<uint8_t>* out);
 
 // Replaces the content of |out| with the Java bytes in |byte_array|.
-BASE_EXPORT void JavaByteArrayToByteVector(
-    JNIEnv* env,
-    const JavaRef<jbyteArray>& byte_array,
-    std::vector<uint8_t>* out);
+BASE_EXPORT void JavaByteArrayToByteVector(JNIEnv* env,
+                                           JavaRef<jbyteArray> byte_array,
+                                           std::vector<uint8_t>* out);
 
 // Copy the contents of java |byte_array| into |dest|. The span must be larger
 // than or equal to the array.
 // Returns the number of bytes copied.
-BASE_EXPORT size_t
-JavaByteArrayToByteSpan(JNIEnv* env,
-                        const JavaRef<jbyteArray>& byte_array,
-                        span<uint8_t> dest);
+BASE_EXPORT size_t JavaByteArrayToByteSpan(JNIEnv* env,
+                                           JavaRef<jbyteArray> byte_array,
+                                           span<uint8_t> dest);
 
 // Replaces the content of |out| with the Java bytes in |byte_array|. No UTF-8
 // conversion is performed.
 BASE_EXPORT void JavaByteArrayToString(JNIEnv* env,
-                                       const JavaRef<jbyteArray>& byte_array,
+                                       JavaRef<jbyteArray> byte_array,
                                        std::string* out);
 
 // Replaces the content of |out| with the Java booleans in |boolean_array|.
 BASE_EXPORT void JavaBooleanArrayToBoolVector(
     JNIEnv* env,
-    const JavaRef<jbooleanArray>& boolean_array,
+    JavaRef<jbooleanArray> boolean_array,
     std::vector<bool>* out);
 
 // Replaces the content of |out| with the Java ints in |int_array|.
 BASE_EXPORT void JavaIntArrayToIntVector(JNIEnv* env,
-                                         const JavaRef<jintArray>& int_array,
+                                         JavaRef<jintArray> int_array,
                                          std::vector<int>* out);
 
 // Replaces the content of |out| with the Java longs in |long_array|.
-BASE_EXPORT void JavaLongArrayToInt64Vector(
-    JNIEnv* env,
-    const JavaRef<jlongArray>& long_array,
-    std::vector<int64_t>* out);
+BASE_EXPORT void JavaLongArrayToInt64Vector(JNIEnv* env,
+                                            JavaRef<jlongArray> long_array,
+                                            std::vector<int64_t>* out);
 
 // Replaces the content of |out| with the Java longs in |long_array|.
-BASE_EXPORT void JavaLongArrayToLongVector(
-    JNIEnv* env,
-    const JavaRef<jlongArray>& long_array,
-    std::vector<int64_t>* out);
+BASE_EXPORT void JavaLongArrayToLongVector(JNIEnv* env,
+                                           JavaRef<jlongArray> long_array,
+                                           std::vector<int64_t>* out);
 
 // Replaces the content of |out| with the Java floats in |float_array|.
-BASE_EXPORT void JavaFloatArrayToFloatVector(
-    JNIEnv* env,
-    const JavaRef<jfloatArray>& float_array,
-    std::vector<float>* out);
+BASE_EXPORT void JavaFloatArrayToFloatVector(JNIEnv* env,
+                                             JavaRef<jfloatArray> float_array,
+                                             std::vector<float>* out);
 
 // Replaces the content of |out| with the Java doubles in |double_array|.
 BASE_EXPORT void JavaDoubleArrayToDoubleVector(
     JNIEnv* env,
-    const JavaRef<jdoubleArray>& double_array,
+    JavaRef<jdoubleArray> double_array,
     std::vector<double>* out);
 
 // Assuming |array| is an byte[][] (array of byte arrays), replaces the
@@ -184,7 +178,7 @@ BASE_EXPORT void JavaDoubleArrayToDoubleVector(
 // conversion is performed.
 BASE_EXPORT void JavaArrayOfByteArrayToStringVector(
     JNIEnv* env,
-    const JavaRef<jobjectArray>& array,
+    JavaRef<jobjectArray> array,
     std::vector<std::string>* out);
 
 // Assuming |array| is an byte[][] (array of byte arrays), replaces the
@@ -192,14 +186,14 @@ BASE_EXPORT void JavaArrayOfByteArrayToStringVector(
 // conversion is performed.
 BASE_EXPORT void JavaArrayOfByteArrayToBytesVector(
     JNIEnv* env,
-    const JavaRef<jobjectArray>& array,
+    JavaRef<jobjectArray> array,
     std::vector<std::vector<uint8_t>>* out);
 
 // Assuming |array| is an String[][] (array of String arrays), replaces the
 // content of |out| with the corresponding vector of string vectors.
 BASE_EXPORT void Java2dStringArrayTo2dStringVector(
     JNIEnv* env,
-    const JavaRef<jobjectArray>& array,
+    JavaRef<jobjectArray> array,
     std::vector<std::vector<std::string>>* out);
 
 // Assuming |array| is an String[][] (array of String arrays), replaces the
@@ -207,14 +201,14 @@ BASE_EXPORT void Java2dStringArrayTo2dStringVector(
 // conversion is performed.
 BASE_EXPORT void Java2dStringArrayTo2dStringVector(
     JNIEnv* env,
-    const JavaRef<jobjectArray>& array,
+    JavaRef<jobjectArray> array,
     std::vector<std::vector<std::u16string>>* out);
 
 // Assuming |array| is an int[][] (array of int arrays), replaces the
 // contents of |out| with the corresponding vectors of ints.
 BASE_EXPORT void JavaArrayOfIntArrayToIntVector(
     JNIEnv* env,
-    const JavaRef<jobjectArray>& array,
+    JavaRef<jobjectArray> array,
     std::vector<std::vector<int>>* out);
 
 }  // namespace base::android

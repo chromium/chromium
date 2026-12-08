@@ -23,43 +23,40 @@
 namespace base::android {
 
 using JniOnceWrappedCallbackType =
-    base::OnceCallback<void(const jni_zero::JavaRef<jobject>&)>;
+    base::OnceCallback<void(jni_zero::JavaRef<jobject>)>;
 using JniRepeatingWrappedCallbackType =
-    base::RepeatingCallback<void(const jni_zero::JavaRef<jobject>&)>;
+    base::RepeatingCallback<void(jni_zero::JavaRef<jobject>)>;
 using JniOnceWrappedCallback2Type =
-    base::OnceCallback<void(const jni_zero::JavaRef<jobject>&,
-                            const jni_zero::JavaRef<jobject>&)>;
+    base::OnceCallback<void(jni_zero::JavaRef<jobject>,
+                            jni_zero::JavaRef<jobject>)>;
 using JniRepeatingWrappedCallback2Type =
-    base::RepeatingCallback<void(const jni_zero::JavaRef<jobject>&,
-                                 const jni_zero::JavaRef<jobject>&)>;
+    base::RepeatingCallback<void(jni_zero::JavaRef<jobject>,
+                                 jni_zero::JavaRef<jobject>)>;
 
-BASE_EXPORT void RunObjectCallbackAndroid(const JavaRef<jobject>& callback,
-                                          const JavaRef<jobject>& arg);
+BASE_EXPORT void RunObjectCallbackAndroid(JavaRef<jobject> callback,
+                                          JavaRef<jobject> arg);
 
-BASE_EXPORT void RunObjectCallbackAndroid2(const JavaRef<jobject>& callback,
-                                           const JavaRef<jobject>& arg1,
-                                           const JavaRef<jobject>& arg2);
+BASE_EXPORT void RunObjectCallbackAndroid2(JavaRef<jobject> callback,
+                                           JavaRef<jobject> arg1,
+                                           JavaRef<jobject> arg2);
 
-BASE_EXPORT void RunBooleanCallbackAndroid(const JavaRef<jobject>& callback,
-                                           bool arg);
+BASE_EXPORT void RunBooleanCallbackAndroid(JavaRef<jobject> callback, bool arg);
 
-BASE_EXPORT void RunIntCallbackAndroid(const JavaRef<jobject>& callback,
-                                       int32_t arg);
+BASE_EXPORT void RunIntCallbackAndroid(JavaRef<jobject> callback, int32_t arg);
 
-BASE_EXPORT void RunLongCallbackAndroid(const JavaRef<jobject>& callback,
-                                        int64_t arg);
+BASE_EXPORT void RunLongCallbackAndroid(JavaRef<jobject> callback, int64_t arg);
 
-BASE_EXPORT void RunTimeCallbackAndroid(const JavaRef<jobject>& callback,
+BASE_EXPORT void RunTimeCallbackAndroid(JavaRef<jobject> callback,
                                         base::Time time);
 
-BASE_EXPORT void RunStringCallbackAndroid(const JavaRef<jobject>& callback,
+BASE_EXPORT void RunStringCallbackAndroid(JavaRef<jobject> callback,
                                           const std::string& arg);
 
 BASE_EXPORT void RunOptionalStringCallbackAndroid(
-    const JavaRef<jobject>& callback,
+    JavaRef<jobject> callback,
     base::optional_ref<const std::string> optional_string_arg);
 
-BASE_EXPORT void RunByteArrayCallbackAndroid(const JavaRef<jobject>& callback,
+BASE_EXPORT void RunByteArrayCallbackAndroid(JavaRef<jobject> callback,
                                              const std::vector<uint8_t>& arg);
 
 BASE_EXPORT ScopedJavaLocalRef<jobject> ToJniCallback(
@@ -99,8 +96,8 @@ BASE_EXPORT ScopedJavaLocalRef<jobject> ToJniCallback(
   return ToJniCallback(
       env, base::BindOnce(
                [](base::OnceCallback<R(Arg1, Arg2)> captured_callback,
-                  const jni_zero::JavaRef<jobject>& j_result1,
-                  const jni_zero::JavaRef<jobject>& j_result2) {
+                  jni_zero::JavaRef<jobject> j_result1,
+                  jni_zero::JavaRef<jobject> j_result2) {
                  JNIEnv* env = jni_zero::AttachCurrentThread();
                  std::move(captured_callback)
                      .Run(jni_zero::FromJniType<Arg1>(env, j_result1),
@@ -119,8 +116,8 @@ BASE_EXPORT ScopedJavaLocalRef<jobject> ToJniCallback(
       env,
       base::BindRepeating(
           [](const base::RepeatingCallback<R(Arg1, Arg2)>& captured_callback,
-             const jni_zero::JavaRef<jobject>& j_result1,
-             const jni_zero::JavaRef<jobject>& j_result2) {
+             jni_zero::JavaRef<jobject> j_result1,
+             jni_zero::JavaRef<jobject> j_result2) {
             JNIEnv* env = jni_zero::AttachCurrentThread();
             captured_callback.Run(jni_zero::FromJniType<Arg1>(env, j_result1),
                                   jni_zero::FromJniType<Arg2>(env, j_result2));
@@ -137,7 +134,7 @@ BASE_EXPORT ScopedJavaLocalRef<jobject> ToJniCallback(
   return ToJniCallback(
       env, base::BindOnce(
                [](base::OnceCallback<R(Arg)> captured_callback,
-                  const jni_zero::JavaRef<jobject>& j_result) {
+                  jni_zero::JavaRef<jobject> j_result) {
                  JNIEnv* env = jni_zero::AttachCurrentThread();
                  std::move(captured_callback)
                      .Run(jni_zero::FromJniType<Arg>(env, j_result));
@@ -153,7 +150,7 @@ BASE_EXPORT ScopedJavaLocalRef<jobject> ToJniCallback(
     base::OnceCallback<R()>&& callback) {
   return ToJniCallback(env, base::BindOnce(
                                 [](base::OnceCallback<R()> captured_callback,
-                                   const jni_zero::JavaRef<jobject>& j_result) {
+                                   jni_zero::JavaRef<jobject> j_result) {
                                   std::move(captured_callback).Run();
                                 },
                                 std::move(callback)));
@@ -169,7 +166,7 @@ BASE_EXPORT ScopedJavaLocalRef<jobject> ToJniCallback(
       env,
       base::BindRepeating(
           [](const base::RepeatingCallback<R(Arg)>& captured_callback,
-             const jni_zero::JavaRef<jobject>& j_result) {
+             jni_zero::JavaRef<jobject> j_result) {
             JNIEnv* env = jni_zero::AttachCurrentThread();
             captured_callback.Run(jni_zero::FromJniType<Arg>(env, j_result));
           },
@@ -183,12 +180,11 @@ BASE_EXPORT ScopedJavaLocalRef<jobject> ToJniCallback(
     JNIEnv* env,
     const base::RepeatingCallback<R()>& callback) {
   return ToJniCallback(
-      env, base::BindRepeating(
-               [](const base::RepeatingCallback<R()>& captured_callback,
-                  const jni_zero::JavaRef<jobject>& j_result) {
-                 captured_callback.Run();
-               },
-               callback));
+      env,
+      base::BindRepeating(
+          [](const base::RepeatingCallback<R()>& captured_callback,
+             jni_zero::JavaRef<jobject> j_result) { captured_callback.Run(); },
+          callback));
 }
 }  // namespace base::android
 

@@ -23,8 +23,7 @@ class BASE_EXPORT TokenAndroid {
                                             const base::Token& token);
 
   // Creates a Token from `j_token`.
-  static base::Token FromJavaToken(JNIEnv* env,
-                                   const JavaRef<jobject>& j_token);
+  static base::Token FromJavaToken(JNIEnv* env, JavaRef<jobject> j_token);
 
   TokenAndroid() = delete;
   TokenAndroid(const TokenAndroid&) = delete;

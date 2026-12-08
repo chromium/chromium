@@ -26,19 +26,17 @@ namespace base::android {
 // If needed, there are also variants below starting with Maybe that return
 // std::nullopt in that case and do not crash.
 base::span<const uint8_t> BASE_EXPORT
-JavaByteBufferToSpan(JNIEnv* env, const jni_zero::JavaRef<jobject>& buffer);
+JavaByteBufferToSpan(JNIEnv* env, jni_zero::JavaRef<jobject> buffer);
 
 base::span<uint8_t> BASE_EXPORT
-JavaByteBufferToMutableSpan(JNIEnv* env,
-                            const jni_zero::JavaRef<jobject>& buffer);
+JavaByteBufferToMutableSpan(JNIEnv* env, jni_zero::JavaRef<jobject> buffer);
 
 std::optional<base::span<const uint8_t>> BASE_EXPORT
-MaybeJavaByteBufferToSpan(JNIEnv* env,
-                          const jni_zero::JavaRef<jobject>& buffer);
+MaybeJavaByteBufferToSpan(JNIEnv* env, jni_zero::JavaRef<jobject> buffer);
 
 std::optional<base::span<uint8_t>> BASE_EXPORT
 MaybeJavaByteBufferToMutableSpan(JNIEnv* env,
-                                 const jni_zero::JavaRef<jobject>& buffer);
+                                 jni_zero::JavaRef<jobject> buffer);
 
 }  // namespace base::android
 

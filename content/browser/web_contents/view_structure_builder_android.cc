@@ -9,9 +9,9 @@ namespace content {
 
 void ViewStructureBuilder_populateViewStructureNode(
     JNIEnv* env,
-    const jni_zero::JavaRef<jobject>& obj,
-    const jni_zero::JavaRef<jobject>& node,
-    const jni_zero::JavaRef<jstring>& text,
+    jni_zero::JavaRef<jobject> obj,
+    jni_zero::JavaRef<jobject> node,
+    jni_zero::JavaRef<jstring> text,
     bool has_selection,
     JniIntWrapper sel_start,
     JniIntWrapper sel_end,
@@ -22,7 +22,7 @@ void ViewStructureBuilder_populateViewStructureNode(
     bool italic,
     bool underline,
     bool line_through,
-    const jni_zero::JavaRef<jstring>& class_name,
+    jni_zero::JavaRef<jstring> class_name,
     JniIntWrapper child_count) {
   Java_ViewStructureBuilder_populateViewStructureNode(
       env, obj, node, text, has_selection, sel_start, sel_end, color, bgcolor,
@@ -31,8 +31,8 @@ void ViewStructureBuilder_populateViewStructureNode(
 
 void ViewStructureBuilder_setViewStructureNodeBounds(
     JNIEnv* env,
-    const jni_zero::JavaRef<jobject>& obj,
-    const jni_zero::JavaRef<jobject>& node,
+    jni_zero::JavaRef<jobject> obj,
+    jni_zero::JavaRef<jobject> node,
     bool is_root_node,
     JniIntWrapper parent_relative_left,
     JniIntWrapper parent_relative_top,
@@ -55,37 +55,36 @@ void ViewStructureBuilder_setViewStructureNodeBounds(
 
 void ViewStructureBuilder_setViewStructureNodeHtmlInfo(
     JNIEnv* env,
-    const jni_zero::JavaRef<jobject>& obj,
-    const jni_zero::JavaRef<jobject>& node,
-    const jni_zero::JavaRef<jstring>& html_tag,
-    const jni_zero::JavaRef<jstring>& css_display,
-    const jni_zero::JavaRef<jobjectArray>& html_attributes) {
+    jni_zero::JavaRef<jobject> obj,
+    jni_zero::JavaRef<jobject> node,
+    jni_zero::JavaRef<jstring> html_tag,
+    jni_zero::JavaRef<jstring> css_display,
+    jni_zero::JavaRef<jobjectArray> html_attributes) {
   Java_ViewStructureBuilder_setViewStructureNodeHtmlInfo(
       env, obj, node, html_tag, css_display, html_attributes);
 }
 
 void ViewStructureBuilder_setViewStructureNodeHtmlMetadata(
     JNIEnv* env,
-    const jni_zero::JavaRef<jobject>& obj,
-    const jni_zero::JavaRef<jobject>& node,
-    const jni_zero::JavaRef<jobjectArray>& metadata_strings) {
+    jni_zero::JavaRef<jobject> obj,
+    jni_zero::JavaRef<jobject> node,
+    jni_zero::JavaRef<jobjectArray> metadata_strings) {
   Java_ViewStructureBuilder_setViewStructureNodeHtmlMetadata(env, obj, node,
                                                              metadata_strings);
 }
 
 void ViewStructureBuilder_commitViewStructureNode(
     JNIEnv* env,
-    const jni_zero::JavaRef<jobject>& obj,
-    const jni_zero::JavaRef<jobject>& node) {
+    jni_zero::JavaRef<jobject> obj,
+    jni_zero::JavaRef<jobject> node) {
   Java_ViewStructureBuilder_commitViewStructureNode(env, obj, node);
 }
 
 jni_zero::ScopedJavaLocalRef<jobject>
-ViewStructureBuilder_addViewStructureNodeChild(
-    JNIEnv* env,
-    const jni_zero::JavaRef<jobject>& obj,
-    const jni_zero::JavaRef<jobject>& node,
-    JniIntWrapper index) {
+ViewStructureBuilder_addViewStructureNodeChild(JNIEnv* env,
+                                               jni_zero::JavaRef<jobject> obj,
+                                               jni_zero::JavaRef<jobject> node,
+                                               JniIntWrapper index) {
   return Java_ViewStructureBuilder_addViewStructureNodeChild(env, obj, node,
                                                              index);
 }

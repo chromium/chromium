@@ -46,7 +46,7 @@ class OfflinePageBridge : public OfflinePageModel::Observer,
 
   static void AddOfflinePageItemsToJavaList(
       JNIEnv* env,
-      const base::android::JavaRef<jobject>& j_result_obj,
+      base::android::JavaRef<jobject> j_result_obj,
       const std::vector<OfflinePageItem>& offline_pages);
 
   static std::string GetEncodedOriginApp(
@@ -68,53 +68,46 @@ class OfflinePageBridge : public OfflinePageModel::Observer,
   void OfflinePageDeleted(const OfflinePageItem& item) override;
 
   void GetAllPages(JNIEnv* env,
-                   const base::android::JavaRef<jobject>& j_result_obj,
-                   const base::android::JavaRef<jobject>& j_callback_obj);
+                   base::android::JavaRef<jobject> j_result_obj,
+                   base::android::JavaRef<jobject> j_callback_obj);
 
-  void GetPageByOfflineId(
-      JNIEnv* env,
-      int64_t offline_id,
-      const base::android::JavaRef<jobject>& j_callback_obj);
+  void GetPageByOfflineId(JNIEnv* env,
+                          int64_t offline_id,
+                          base::android::JavaRef<jobject> j_callback_obj);
 
-  void DeletePagesByClientId(
-      const std::vector<std::string>& namespaces,
-      const std::vector<std::string>& ids,
-      const base::android::JavaRef<jobject>& j_callback_obj);
+  void DeletePagesByClientId(const std::vector<std::string>& namespaces,
+                             const std::vector<std::string>& ids,
+                             base::android::JavaRef<jobject> j_callback_obj);
 
   void DeletePagesByClientIdAndOrigin(
       const std::vector<std::string>& namespaces,
       const std::vector<std::string>& ids,
       const std::string& origin,
-      const base::android::JavaRef<jobject>& j_callback_obj);
+      base::android::JavaRef<jobject> j_callback_obj);
 
-  void DeletePagesByOfflineId(
-      std::vector<int64_t>&& offline_ids,
-      const base::android::JavaRef<jobject>& j_callback_obj);
+  void DeletePagesByOfflineId(std::vector<int64_t>&& offline_ids,
+                              base::android::JavaRef<jobject> j_callback_obj);
 
-  void GetPagesByClientId(
-      const base::android::JavaRef<jobject>& j_result_obj,
-      const std::vector<std::string>& namespaces,
-      const std::vector<std::string>& ids,
-      const base::android::JavaRef<jobject>& j_callback_obj);
+  void GetPagesByClientId(base::android::JavaRef<jobject> j_result_obj,
+                          const std::vector<std::string>& namespaces,
+                          const std::vector<std::string>& ids,
+                          base::android::JavaRef<jobject> j_callback_obj);
 
-  void GetPagesByRequestOrigin(
-      JNIEnv* env,
-      const base::android::JavaRef<jobject>& j_result_obj,
-      const std::string& request_origin,
-      const base::android::JavaRef<jobject>& j_callback_obj);
+  void GetPagesByRequestOrigin(JNIEnv* env,
+                               base::android::JavaRef<jobject> j_result_obj,
+                               const std::string& request_origin,
+                               base::android::JavaRef<jobject> j_callback_obj);
 
-  void GetPagesByNamespace(
-      JNIEnv* env,
-      const base::android::JavaRef<jobject>& j_result_obj,
-      const std::string& namespace_str,
-      const base::android::JavaRef<jobject>& j_callback_obj);
+  void GetPagesByNamespace(JNIEnv* env,
+                           base::android::JavaRef<jobject> j_result_obj,
+                           const std::string& namespace_str,
+                           base::android::JavaRef<jobject> j_callback_obj);
 
-  void SelectPageForOnlineUrl(
-      const GURL& online_url,
-      int tab_id,
-      const base::android::JavaRef<jobject>& j_callback_obj);
+  void SelectPageForOnlineUrl(const GURL& online_url,
+                              int tab_id,
+                              base::android::JavaRef<jobject> j_callback_obj);
 
-  void SavePage(const base::android::JavaRef<jobject>& j_callback_obj,
+  void SavePage(base::android::JavaRef<jobject> j_callback_obj,
                 content::WebContents* web_contents,
                 const std::string& namespace_str,
                 const std::string& client_id,
@@ -123,12 +116,12 @@ class OfflinePageBridge : public OfflinePageModel::Observer,
   void PublishInternalPageByOfflineId(
       JNIEnv* env,
       const int64_t j_offline_id,
-      const base::android::JavaRef<jobject>& j_published_callback);
+      base::android::JavaRef<jobject> j_published_callback);
 
   void PublishInternalPageByGuid(
       JNIEnv* env,
       const std::string& guid,
-      const base::android::JavaRef<jobject>& j_published_callback);
+      base::android::JavaRef<jobject> j_published_callback);
 
   bool IsShowingOfflinePreview(content::WebContents* web_contents);
 
@@ -160,12 +153,12 @@ class OfflinePageBridge : public OfflinePageModel::Observer,
       JNIEnv* env,
       int64_t j_offline_id,
       int32_t launch_location,
-      const base::android::JavaRef<jobject>& j_callback_obj);
+      base::android::JavaRef<jobject> j_callback_obj);
 
   void GetLoadUrlParamsForOpeningMhtmlFileOrContent(
       JNIEnv* env,
       const std::string& url_spec,
-      const base::android::JavaRef<jobject>& j_callback_obj);
+      base::android::JavaRef<jobject> j_callback_obj);
 
   bool IsShowingTrustedOfflinePage(content::WebContents* web_contents);
 

@@ -83,7 +83,7 @@ JNI_NavigationControllerImpl_CreateJavaNavigationEntry(
 
 static void JNI_NavigationControllerImpl_AddNavigationEntryToHistory(
     JNIEnv* env,
-    const JavaRef<jobject>& history,
+    JavaRef<jobject> history,
     content::NavigationEntry* entry,
     int index) {
   content::Java_NavigationControllerImpl_addToNavigationHistory(
@@ -220,29 +220,29 @@ void NavigationControllerAndroid::GoToNavigationIndex(JNIEnv* env,
 
 base::android::ScopedJavaLocalRef<jobject> NavigationControllerAndroid::LoadUrl(
     JNIEnv* env,
-    const JavaRef<jstring>& url,
+    JavaRef<jstring> url,
     int32_t load_url_type,
     int32_t transition_type,
-    const JavaRef<jstring>& j_referrer_url,
+    JavaRef<jstring> j_referrer_url,
     int32_t referrer_policy,
     int32_t ua_override_option,
-    const JavaRef<jstring>& extra_headers,
-    const JavaRef<jobject>& j_post_data,
-    const JavaRef<jstring>& base_url_for_data_url,
-    const JavaRef<jstring>& virtual_url_for_special_cases,
-    const JavaRef<jstring>& data_url_as_string,
+    JavaRef<jstring> extra_headers,
+    JavaRef<jobject> j_post_data,
+    JavaRef<jstring> base_url_for_data_url,
+    JavaRef<jstring> virtual_url_for_special_cases,
+    JavaRef<jstring> data_url_as_string,
     bool can_load_local_resources,
     bool is_renderer_initiated,
     bool should_replace_current_entry,
-    const JavaRef<jobject>& j_initiator_origin,
+    JavaRef<jobject> j_initiator_origin,
     bool has_user_gesture,
     bool should_clear_history_list,
-    const base::android::JavaRef<jobject>& j_additional_navigation_params,
+    base::android::JavaRef<jobject> j_additional_navigation_params,
     int64_t input_start,
     int64_t navigation_ui_data_ptr,
     bool is_pdf,
     bool remove_extra_headers_on_cross_origin_redirect,
-    const JavaRef<jstring>& internal_scroll_to_text_fragment) {
+    JavaRef<jstring> internal_scroll_to_text_fragment) {
   CHECK(url, base::NotFatalUntil::M158);
   NavigationController::LoadURLParams params(
       GURL(ConvertJavaStringToUTF8(env, url)));
@@ -382,7 +382,7 @@ void NavigationControllerAndroid::ClearHistory(JNIEnv* env) {
 
 int32_t NavigationControllerAndroid::GetNavigationHistory(
     JNIEnv* env,
-    const JavaRef<jobject>& history) {
+    JavaRef<jobject> history) {
   // Iterate through navigation entries to populate the list
   int count = navigation_controller_->GetEntryCount();
   for (int i = 0; i < count; ++i) {
@@ -395,7 +395,7 @@ int32_t NavigationControllerAndroid::GetNavigationHistory(
 
 void NavigationControllerAndroid::GetDirectedNavigationHistory(
     JNIEnv* env,
-    const JavaRef<jobject>& history,
+    JavaRef<jobject> history,
     bool is_forward,
     int32_t max_entries) {
   // Iterate through navigation entries to populate the list
@@ -541,7 +541,7 @@ void NavigationControllerAndroid::PruneForwardEntries(JNIEnv* env) {
 ScopedJavaLocalRef<jstring> NavigationControllerAndroid::GetEntryExtraData(
     JNIEnv* env,
     int32_t index,
-    const JavaRef<jstring>& jkey) {
+    JavaRef<jstring> jkey) {
   if (index < 0 || index >= navigation_controller_->GetEntryCount())
     return ScopedJavaLocalRef<jstring>();
 
@@ -553,11 +553,10 @@ ScopedJavaLocalRef<jstring> NavigationControllerAndroid::GetEntryExtraData(
       env, iter == map_data->map().end() ? std::u16string() : iter->second);
 }
 
-void NavigationControllerAndroid::SetEntryExtraData(
-    JNIEnv* env,
-    int32_t index,
-    const JavaRef<jstring>& jkey,
-    const JavaRef<jstring>& jvalue) {
+void NavigationControllerAndroid::SetEntryExtraData(JNIEnv* env,
+                                                    int32_t index,
+                                                    JavaRef<jstring> jkey,
+                                                    JavaRef<jstring> jvalue) {
   if (index < 0 || index >= navigation_controller_->GetEntryCount())
     return;
 

@@ -24,7 +24,7 @@ jni_zero::ScopedJavaLocalRef<jobject> UnguessableTokenAndroid::Create(
 
 base::UnguessableToken UnguessableTokenAndroid::FromJavaUnguessableToken(
     JNIEnv* env,
-    const jni_zero::JavaRef<jobject>& token) {
+    jni_zero::JavaRef<jobject> token) {
   const uint64_t high =
       static_cast<uint64_t>(Java_TokenBase_getHighForSerialization(env, token));
   const uint64_t low =
@@ -37,7 +37,7 @@ base::UnguessableToken UnguessableTokenAndroid::FromJavaUnguessableToken(
 jni_zero::ScopedJavaLocalRef<jobject>
 UnguessableTokenAndroid::ParcelAndUnparcelForTesting(
     JNIEnv* env,
-    const jni_zero::JavaRef<jobject>& token) {
+    jni_zero::JavaRef<jobject> token) {
   return Java_UnguessableToken_parcelAndUnparcelForTesting(env, token);
 }
 

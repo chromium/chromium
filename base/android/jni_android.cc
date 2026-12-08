@@ -238,8 +238,7 @@ void CheckException(JNIEnv* env) {
   g_reentering = false;
 }
 
-std::string GetJavaExceptionInfo(JNIEnv* env,
-                                 const JavaRef<jthrowable>& throwable) {
+std::string GetJavaExceptionInfo(JNIEnv* env, JavaRef<jthrowable> throwable) {
   std::string sanitized_exception_string =
       Java_JniAndroid_sanitizedStacktraceForUnhandledException(env, throwable);
   // Returns null when PiiElider results in an OutOfMemoryError.

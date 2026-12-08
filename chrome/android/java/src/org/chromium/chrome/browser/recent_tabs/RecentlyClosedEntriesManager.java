@@ -194,7 +194,7 @@ public class RecentlyClosedEntriesManager {
     @CalledByNative
     public static void getRecentlyClosedWindow(
             int instanceId,
-            @JniType("base::OnceCallback<void(const jni_zero::JavaRef<jobject>&)>&&")
+            @JniType("base::OnceCallback<void(jni_zero::JavaRef<jobject>)>&&")
                     JniOnceCallback<@Nullable RecentlyClosedWindowMetadata> callback) {
         Set<RecentlyClosedEntriesManager> managers =
                 RecentlyClosedEntriesManagerTrackerImpl.getInstance().getManagers();

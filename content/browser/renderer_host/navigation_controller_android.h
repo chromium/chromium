@@ -55,29 +55,29 @@ class CONTENT_EXPORT NavigationControllerAndroid {
   void GoToNavigationIndex(JNIEnv* env, int32_t index);
   base::android::ScopedJavaLocalRef<jobject> LoadUrl(
       JNIEnv* env,
-      const base::android::JavaRef<jstring>& url,
+      base::android::JavaRef<jstring> url,
       int32_t load_url_type,
       int32_t transition_type,
-      const base::android::JavaRef<jstring>& j_referrer_url,
+      base::android::JavaRef<jstring> j_referrer_url,
       int32_t referrer_policy,
       int32_t ua_override_option,
-      const base::android::JavaRef<jstring>& extra_headers,
-      const base::android::JavaRef<jobject>& j_post_data,
-      const base::android::JavaRef<jstring>& base_url_for_data_url,
-      const base::android::JavaRef<jstring>& virtual_url_for_special_cases,
-      const base::android::JavaRef<jstring>& data_url_as_string,
+      base::android::JavaRef<jstring> extra_headers,
+      base::android::JavaRef<jobject> j_post_data,
+      base::android::JavaRef<jstring> base_url_for_data_url,
+      base::android::JavaRef<jstring> virtual_url_for_special_cases,
+      base::android::JavaRef<jstring> data_url_as_string,
       bool can_load_local_resources,
       bool is_renderer_initiated,
       bool should_replace_current_entry,
-      const base::android::JavaRef<jobject>& j_initiator_origin,
+      base::android::JavaRef<jobject> j_initiator_origin,
       bool has_user_gesture,
       bool should_clear_history_list,
-      const base::android::JavaRef<jobject>& j_additional_navigation_params,
+      base::android::JavaRef<jobject> j_additional_navigation_params,
       int64_t input_start,
       int64_t navigation_ui_data_ptr,
       bool is_pdf,
       bool remove_extra_headers_on_cross_origin_redirect,
-      const base::android::JavaRef<jstring>& internal_scroll_to_text_fragment);
+      base::android::JavaRef<jstring> internal_scroll_to_text_fragment);
   void ClearSslPreferences(JNIEnv* env);
   bool GetUseDesktopUserAgent(JNIEnv* env);
   void SetUseDesktopUserAgent(JNIEnv* env,
@@ -89,12 +89,11 @@ class CONTENT_EXPORT NavigationControllerAndroid {
   base::android::ScopedJavaLocalRef<jobject> GetVisibleEntry(JNIEnv* env);
   base::android::ScopedJavaLocalRef<jobject> GetPendingEntry(JNIEnv* env);
   int GetNavigationHistory(JNIEnv* env,
-                           const base::android::JavaRef<jobject>& history);
-  void GetDirectedNavigationHistory(
-      JNIEnv* env,
-      const base::android::JavaRef<jobject>& history,
-      bool is_forward,
-      int32_t max_entries);
+                           base::android::JavaRef<jobject> history);
+  void GetDirectedNavigationHistory(JNIEnv* env,
+                                    base::android::JavaRef<jobject> history,
+                                    bool is_forward,
+                                    int32_t max_entries);
   void ClearHistory(JNIEnv* env);
   int GetLastCommittedEntryIndex(JNIEnv* env);
   bool CanViewSource(JNIEnv* env);
@@ -103,11 +102,11 @@ class CONTENT_EXPORT NavigationControllerAndroid {
   base::android::ScopedJavaLocalRef<jstring> GetEntryExtraData(
       JNIEnv* env,
       int32_t index,
-      const base::android::JavaRef<jstring>& jkey);
+      base::android::JavaRef<jstring> jkey);
   void SetEntryExtraData(JNIEnv* env,
                          int32_t index,
-                         const base::android::JavaRef<jstring>& jkey,
-                         const base::android::JavaRef<jstring>& jvalue);
+                         base::android::JavaRef<jstring> jkey,
+                         base::android::JavaRef<jstring> jvalue);
   void CopyStateFrom(JNIEnv* env,
                      int64_t source_navigation_controller_ptr,
                      bool needs_reload);

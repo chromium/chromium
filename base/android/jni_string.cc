@@ -72,11 +72,11 @@ std::string ConvertJavaStringToUTF8(JNIEnv* env, jstring str) {
   return result;
 }
 
-std::string ConvertJavaStringToUTF8(const JavaRef<jstring>& str) {
+std::string ConvertJavaStringToUTF8(JavaRef<jstring> str) {
   return ConvertJavaStringToUTF8(AttachCurrentThread(), str.obj());
 }
 
-std::string ConvertJavaStringToUTF8(JNIEnv* env, const JavaRef<jstring>& str) {
+std::string ConvertJavaStringToUTF8(JNIEnv* env, JavaRef<jstring> str) {
   return ConvertJavaStringToUTF8(env, str.obj());
 }
 
@@ -152,12 +152,11 @@ std::u16string ConvertJavaStringToUTF16(JNIEnv* env, jstring str) {
   return result;
 }
 
-std::u16string ConvertJavaStringToUTF16(const JavaRef<jstring>& str) {
+std::u16string ConvertJavaStringToUTF16(JavaRef<jstring> str) {
   return ConvertJavaStringToUTF16(AttachCurrentThread(), str.obj());
 }
 
-std::u16string ConvertJavaStringToUTF16(JNIEnv* env,
-                                        const JavaRef<jstring>& str) {
+std::u16string ConvertJavaStringToUTF16(JNIEnv* env, JavaRef<jstring> str) {
   return ConvertJavaStringToUTF16(env, str.obj());
 }
 

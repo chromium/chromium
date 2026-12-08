@@ -103,9 +103,9 @@ JNI_JniCallbacksTest_GetRepeatingCallback(JNIEnv* env) {
   return base::BindRepeating([](bool r) { g_run_count++; });
 }
 
-static base::OnceCallback<void(bool, const jni_zero::JavaRef<jobject>&)>
+static base::OnceCallback<void(bool, jni_zero::JavaRef<jobject>)>
 JNI_JniCallbacksTest_GetOnceCallback2(JNIEnv* env) {
-  return base::BindOnce([](bool r1, const jni_zero::JavaRef<jobject>& r2) {
+  return base::BindOnce([](bool r1, jni_zero::JavaRef<jobject> r2) {
     g_once_callback2_result1 = r1;
     g_once_callback2_result2 =
         jni_zero::FromJniType<int32_t>(jni_zero::AttachCurrentThread(), r2);

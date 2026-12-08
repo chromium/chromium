@@ -22,14 +22,14 @@ class BASE_EXPORT UnguessableTokenAndroid {
   // Create a native UnguessableToken from Java UnguessableToken |token|.
   static base::UnguessableToken FromJavaUnguessableToken(
       JNIEnv* env,
-      const jni_zero::JavaRef<jobject>& token);
+      jni_zero::JavaRef<jobject> token);
 
   // Parcel UnguessableToken |token| and unparcel it, and return the result.
   // While this method is intended for facilitating unit tests, it results only
   // in a clone of |token|.
   static jni_zero::ScopedJavaLocalRef<jobject> ParcelAndUnparcelForTesting(
       JNIEnv* env,
-      const jni_zero::JavaRef<jobject>& token);
+      jni_zero::JavaRef<jobject> token);
 
   UnguessableTokenAndroid() = delete;
   UnguessableTokenAndroid(const UnguessableTokenAndroid&) = delete;

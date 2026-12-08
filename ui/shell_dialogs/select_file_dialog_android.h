@@ -22,13 +22,13 @@ class SelectFileDialogImpl : public SelectFileDialog {
   SelectFileDialogImpl& operator=(const SelectFileDialogImpl&) = delete;
 
   void OnFileSelected(JNIEnv* env,
-                      const base::android::JavaRef<jstring>& filepath,
-                      const base::android::JavaRef<jstring>& display_name);
+                      base::android::JavaRef<jstring> filepath,
+                      base::android::JavaRef<jstring> display_name);
 
   void OnMultipleFilesSelected(
       JNIEnv* env,
-      const base::android::JavaRef<jobjectArray>& filepaths,
-      const base::android::JavaRef<jobjectArray>& display_names);
+      base::android::JavaRef<jobjectArray> filepaths,
+      base::android::JavaRef<jobjectArray> display_names);
 
   void OnFileNotSelected(JNIEnv* env);
 

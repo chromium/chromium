@@ -220,7 +220,7 @@ void CreateBackgroundTabForTask(
   auto j_callback = base::android::ToJniCallback(
       env, base::BindOnce(
                [](ActorKeyedService::CreateActorTabCallback callback,
-                  const base::android::JavaRef<jobject>& j_tab) {
+                  base::android::JavaRef<jobject> j_tab) {
                  tabs::TabInterface* tab = nullptr;
                  if (j_tab) {
                    if (TabAndroid* tab_android = TabAndroid::GetNativeTab(

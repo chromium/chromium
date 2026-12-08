@@ -407,10 +407,9 @@ bool BookmarkBridge::IsDoingExtensiveChanges(JNIEnv* env) {
   return bookmark_model_->IsDoingExtensiveChanges();
 }
 
-void BookmarkBridge::GetAllFoldersWithDepths(
-    JNIEnv* env,
-    const JavaRef<jobject>& j_folders_obj,
-    const JavaRef<jobject>& j_depths_obj) {
+void BookmarkBridge::GetAllFoldersWithDepths(JNIEnv* env,
+                                             JavaRef<jobject> j_folders_obj,
+                                             JavaRef<jobject> j_depths_obj) {
   CHECK_CURRENTLY_ON(BrowserThread::UI, base::NotFatalUntil::M161);
   CHECK(IsLoaded(), base::NotFatalUntil::M161);
 
@@ -453,10 +452,9 @@ void BookmarkBridge::GetAllFoldersWithDepths(
   }
 }
 
-void BookmarkBridge::GetTopLevelFolderIds(
-    JNIEnv* env,
-    int32_t j_force_visible_mask,
-    const JavaRef<jobject>& j_result_obj) {
+void BookmarkBridge::GetTopLevelFolderIds(JNIEnv* env,
+                                          int32_t j_force_visible_mask,
+                                          JavaRef<jobject> j_result_obj) {
   CHECK_CURRENTLY_ON(BrowserThread::UI, base::NotFatalUntil::M161);
   // TODO(crbug.com/574121399): CHECK-exclusion: Convert to a CHECK once we are
   // confident it won't be triggered.
@@ -775,7 +773,7 @@ int32_t BookmarkBridge::GetChildCount(JNIEnv* env, int64_t id, int32_t type) {
 void BookmarkBridge::GetChildIds(JNIEnv* env,
                                  int64_t id,
                                  int32_t type,
-                                 const JavaRef<jobject>& j_result_obj) {
+                                 JavaRef<jobject> j_result_obj) {
   CHECK_CURRENTLY_ON(BrowserThread::UI, base::NotFatalUntil::M161);
   // TODO(crbug.com/577650105): CHECK-exclusion: Convert to a CHECK once we are
   // confident it won't be triggered.
@@ -902,7 +900,7 @@ void BookmarkBridge::SetBookmarkUrl(JNIEnv* env,
 void BookmarkBridge::SetPowerBookmarkMeta(JNIEnv* env,
                                           int64_t id,
                                           int32_t type,
-                                          const JavaRef<jbyteArray>& bytes) {
+                                          JavaRef<jbyteArray> bytes) {
   const BookmarkNode* node = GetNodeByID(id, type);
   if (!node || bytes.is_null())
     return;
@@ -985,9 +983,9 @@ bool BookmarkBridge::IsFolderVisible(JNIEnv* env, int64_t id, int32_t type) {
 }
 
 void BookmarkBridge::SearchBookmarks(JNIEnv* env,
-                                     const JavaRef<jobject>& j_list,
+                                     JavaRef<jobject> j_list,
                                      const std::u16string& j_query,
-                                     const JavaRef<jobjectArray>& j_tags,
+                                     JavaRef<jobjectArray> j_tags,
                                      int32_t type,
                                      int32_t max_results) {
   CHECK_CURRENTLY_ON(BrowserThread::UI, base::NotFatalUntil::M161);
@@ -1038,10 +1036,9 @@ std::vector<const BookmarkNode*> BookmarkBridge::SearchBookmarksImpl(
   return results;
 }
 
-void BookmarkBridge::GetBookmarksOfType(
-    JNIEnv* env,
-    const base::android::JavaRef<jobject>& j_list,
-    int32_t type) {
+void BookmarkBridge::GetBookmarksOfType(JNIEnv* env,
+                                        base::android::JavaRef<jobject> j_list,
+                                        int32_t type) {
   CHECK_CURRENTLY_ON(BrowserThread::UI, base::NotFatalUntil::M161);
   power_bookmarks::PowerBookmarkQueryFields query;
   query.type = static_cast<power_bookmarks::PowerBookmarkType>(type);
@@ -1055,7 +1052,7 @@ void BookmarkBridge::GetBookmarksOfType(
 
 ScopedJavaLocalRef<jobject> BookmarkBridge::AddFolder(
     JNIEnv* env,
-    const JavaRef<jobject>& j_parent_id_obj,
+    JavaRef<jobject> j_parent_id_obj,
     int32_t index,
     const std::u16string& title) {
   CHECK_CURRENTLY_ON(BrowserThread::UI, base::NotFatalUntil::M161);
@@ -1074,7 +1071,7 @@ ScopedJavaLocalRef<jobject> BookmarkBridge::AddFolder(
 }
 
 void BookmarkBridge::DeleteBookmark(JNIEnv* env,
-                                    const JavaRef<jobject>& j_bookmark_id_obj) {
+                                    JavaRef<jobject> j_bookmark_id_obj) {
   CHECK_CURRENTLY_ON(BrowserThread::UI, base::NotFatalUntil::M161);
   // TODO(crbug.com/578108531): CHECK-exclusion: Convert to a CHECK once we
   // are confident it won't be triggered.
@@ -1130,7 +1127,7 @@ void BookmarkBridge::DeleteBookmarkImpl(const BookmarkNode* node, int type) {
 }
 
 void BookmarkBridge::CopyToClipboard(JNIEnv* env,
-                                     const JavaRef<jobject>& j_bookmark_id_obj,
+                                     JavaRef<jobject> j_bookmark_id_obj,
                                      bool is_off_the_record) {
   CHECK_CURRENTLY_ON(BrowserThread::UI);
   DCHECK(IsLoaded());
@@ -1155,7 +1152,7 @@ void BookmarkBridge::CopyToClipboardImpl(const BookmarkNode* node,
 }
 
 void BookmarkBridge::CutToClipboard(JNIEnv* env,
-                                    const JavaRef<jobject>& j_bookmark_id_obj,
+                                    JavaRef<jobject> j_bookmark_id_obj,
                                     bool is_off_the_record) {
   CHECK_CURRENTLY_ON(BrowserThread::UI);
   DCHECK(IsLoaded());
@@ -1193,8 +1190,8 @@ void BookmarkBridge::RemoveAllUserBookmarks(JNIEnv* env) {
 }
 
 void BookmarkBridge::MoveBookmark(JNIEnv* env,
-                                  const JavaRef<jobject>& j_bookmark_id_obj,
-                                  const JavaRef<jobject>& j_parent_id_obj,
+                                  JavaRef<jobject> j_bookmark_id_obj,
+                                  JavaRef<jobject> j_parent_id_obj,
                                   int32_t j_index) {
   CHECK_CURRENTLY_ON(BrowserThread::UI, base::NotFatalUntil::M161);
   CHECK(IsLoaded(), base::NotFatalUntil::M161);
@@ -1284,7 +1281,7 @@ void BookmarkBridge::MoveNodeBetweenReadingListAndBookmarks(
 
 ScopedJavaLocalRef<jobject> BookmarkBridge::AddBookmark(
     JNIEnv* env,
-    const JavaRef<jobject>& j_parent_id_obj,
+    JavaRef<jobject> j_parent_id_obj,
     int32_t index,
     const std::u16string& title,
     const GURL& url) {
@@ -1304,7 +1301,7 @@ ScopedJavaLocalRef<jobject> BookmarkBridge::AddBookmark(
 
 ScopedJavaLocalRef<jobject> BookmarkBridge::AddToReadingList(
     JNIEnv* env,
-    const JavaRef<jobject>& j_parent_id_obj,
+    JavaRef<jobject> j_parent_id_obj,
     const std::string& title,
     const GURL& url) {
   CHECK_CURRENTLY_ON(BrowserThread::UI, base::NotFatalUntil::M161);
@@ -1323,7 +1320,7 @@ ScopedJavaLocalRef<jobject> BookmarkBridge::AddToReadingList(
 }
 
 void BookmarkBridge::SetReadStatus(JNIEnv* env,
-                                   const JavaRef<jobject>& j_id,
+                                   JavaRef<jobject> j_id,
                                    bool j_read) {
   CHECK_CURRENTLY_ON(BrowserThread::UI, base::NotFatalUntil::M161);
   CHECK(IsLoaded(), base::NotFatalUntil::M161);
@@ -1345,7 +1342,7 @@ void BookmarkBridge::SetReadStatusImpl(const GURL& url, bool read) {
   }
 }
 
-int BookmarkBridge::GetUnreadCount(JNIEnv* env, const JavaRef<jobject>& j_id) {
+int BookmarkBridge::GetUnreadCount(JNIEnv* env, JavaRef<jobject> j_id) {
   const BookmarkNode* node = GetNodeByID(JavaBookmarkIdGetId(env, j_id),
                                          JavaBookmarkIdGetType(env, j_id));
   ReadingListManager* manager = GetReadingListManagerFromParentNode(node);
@@ -1357,8 +1354,7 @@ int BookmarkBridge::GetUnreadCount(JNIEnv* env, const JavaRef<jobject>& j_id) {
   return count;
 }
 
-bool BookmarkBridge::IsAccountBookmark(JNIEnv* env,
-                                       const JavaRef<jobject>& j_id) {
+bool BookmarkBridge::IsAccountBookmark(JNIEnv* env, JavaRef<jobject> j_id) {
   return IsAccountBookmarkImpl(GetNodeByID(JavaBookmarkIdGetId(env, j_id),
                                            JavaBookmarkIdGetType(env, j_id)));
 }
@@ -1457,7 +1453,7 @@ ScopedJavaLocalRef<jobject> BookmarkBridge::CreateJavaBookmark(
 
 void BookmarkBridge::ExtractBookmarkNodeInformation(
     const BookmarkNode* node,
-    const JavaRef<jobject>& j_result_obj) {
+    JavaRef<jobject> j_result_obj) {
   CHECK_CURRENTLY_ON(BrowserThread::UI, base::NotFatalUntil::M161);
   JNIEnv* env = AttachCurrentThread();
   if (!IsReachable(node))
@@ -1627,7 +1623,7 @@ void BookmarkBridge::NotifyIfDoneLoading() {
 
 void BookmarkBridge::AddBookmarkNodesToBookmarkIdList(
     JNIEnv* env,
-    const JavaRef<jobject>& j_result_obj,
+    JavaRef<jobject> j_result_obj,
     const std::vector<const BookmarkNode*>& nodes) {
   for (const auto* node : nodes) {
     Java_BookmarkBridge_addToBookmarkIdList(env, j_result_obj, node->id(),
@@ -1800,10 +1796,9 @@ void BookmarkBridge::ReadingListChanged() {
   BookmarkModelChanged();
 }
 
-void BookmarkBridge::ReorderChildren(
-    JNIEnv* env,
-    const JavaRef<jobject>& j_bookmark_id_obj,
-    const base::android::JavaRef<jlongArray>& arr) {
+void BookmarkBridge::ReorderChildren(JNIEnv* env,
+                                     JavaRef<jobject> j_bookmark_id_obj,
+                                     base::android::JavaRef<jlongArray> arr) {
   CHECK(IsLoaded(), base::NotFatalUntil::M161);
   // get the BookmarkNode* for the "parent" bookmark parameter
   const long bookmark_id = JavaBookmarkIdGetId(env, j_bookmark_id_obj);

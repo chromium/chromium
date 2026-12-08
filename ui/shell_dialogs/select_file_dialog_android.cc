@@ -63,10 +63,9 @@ SelectFileDialogImpl* SelectFileDialogImpl::Create(
   return new SelectFileDialogImpl(listener, std::move(policy));
 }
 
-void SelectFileDialogImpl::OnFileSelected(
-    JNIEnv* env,
-    const JavaRef<jstring>& filepath,
-    const JavaRef<jstring>& display_name) {
+void SelectFileDialogImpl::OnFileSelected(JNIEnv* env,
+                                          JavaRef<jstring> filepath,
+                                          JavaRef<jstring> display_name) {
   if (!listener_)
     return;
 
@@ -82,8 +81,8 @@ void SelectFileDialogImpl::OnFileSelected(
 
 void SelectFileDialogImpl::OnMultipleFilesSelected(
     JNIEnv* env,
-    const JavaRef<jobjectArray>& filepaths,
-    const JavaRef<jobjectArray>& display_names) {
+    JavaRef<jobjectArray> filepaths,
+    JavaRef<jobjectArray> display_names) {
   if (!listener_)
     return;
 

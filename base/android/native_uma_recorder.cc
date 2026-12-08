@@ -150,7 +150,7 @@ struct ActionCallbackWrapper {
   base::ActionCallback action_callback;
 };
 
-static void OnActionRecorded(const JavaRef<jobject>& callback,
+static void OnActionRecorded(JavaRef<jobject> callback,
                              const std::string& action,
                              TimeTicks action_time) {
   RunStringCallbackAndroid(callback, action);
@@ -315,7 +315,7 @@ static void JNI_NativeUmaRecorder_DestroyHistogramSnapshotForTesting(
 
 static int64_t JNI_NativeUmaRecorder_AddActionCallbackForTesting(
     JNIEnv* env,
-    const JavaRef<jobject>& callback) {
+    JavaRef<jobject> callback) {
   // Create a wrapper for the ActionCallback, so it can life on the heap until
   // RemoveActionCallbackForTesting() is called.
   auto* wrapper = new ActionCallbackWrapper{base::BindRepeating(
