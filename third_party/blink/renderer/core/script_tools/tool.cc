@@ -28,6 +28,13 @@ Tool* Tool::TryCreate(ScriptState& script_state,
     return nullptr;
   }
 
+  // Parsing the schemas below should never fail: `registerTool()` only accepts
+  // schemas whose serialization `JSONStringToScriptObject()` parses back to an
+  // object, and Blink generates declarative tools' schemas as JSON objects. But
+  // these schemas come from the browser, which relays them from whichever
+  // renderer registered the tool, and a compromised renderer can send anything.
+  // So return null for a tool whose schema doesn't parse instead of CHECKing: a
+  // bad tool from another process must not crash this one.
   ScriptValue input_schema;
   ScriptValue output_schema;
   if (const mojom::blink::NaturalLanguageProperties*

@@ -127,6 +127,23 @@ String ValidateAndStringifyValue(ScriptState* script_state,
     return String();
   }
 
+  // `input` is an object, but its `toJSON()` can return a primitive, which
+  // `JSON.stringify()` above serializes to a non-object JSON value (e.g.,
+  // `true`, `1`, or `"str"`), captured in `value` and `result`. Consumers of
+  // the serialized value, like `getTools()`, parse it back with
+  // `JSONStringToScriptObject()` and can't use a value that isn't an object,
+  // so reject it here with that same check. That way, if registration
+  // succeeds, those consumers can always parse the value.
+  if (JSONStringToScriptObject(script_state, result).IsEmpty()) {
+    // Parsing can throw, e.g., on stack overflow, in which case `rethrow_scope`
+    // rethrows that exception.
+    if (!rethrow_scope.HasCaught()) {
+      exception_state.ThrowTypeError("invalid " + value_name +
+                                     ": does not serialize to a JSON object");
+    }
+    return String();
+  }
+
   return result;
 }
 

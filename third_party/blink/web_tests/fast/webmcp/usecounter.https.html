@@ -57,12 +57,13 @@ promise_test(async () => {
     internals.clearUseCounter(document, kModelContextExecuteDeclarativeTool);
     internals.clearUseCounter(document, kModelContextExecuteDeclarativeAutosubmit);
 
-    // We use invalid JSON to trigger an early return and avoid PauseExecution()
-    // which might crash in content_shell if ScriptToolHost is not available.
+    // The imperative tool's execute() returns immediately, so this completes
+    // without reaching PauseExecution(), which might crash in content_shell if
+    // ScriptToolHost is not available.
     const tools = await document.modelContext.getTools();
     const tool = tools.find(t => t.name === "imperative");
     try {
-        await document.modelContext.executeTool(tool, {toJSON: () => "invalid json"});
+        await document.modelContext.executeTool(tool);
     } catch (e) {}
     assert_true(internals.isUseCounted(document, kModelContextExecuteImperativeTool),'imperative execution');
     assert_false(internals.isUseCounted(document, kModelContextExecuteDeclarativeTool),'declarative execution');
@@ -94,7 +95,10 @@ promise_test(async () => {
     const tools = await document.modelContext.getTools();
     const tool = tools.find(t => t.name === "declarative1");
     try {
-        await document.modelContext.executeTool(tool, {toJSON: () => "invalid json"});
+        // `nonexistent` isn't a parameter of the form, so this fails before
+        // reaching PauseExecution(), which might crash in content_shell if
+        // ScriptToolHost is not available.
+        await document.modelContext.executeTool(tool, {nonexistent: "value"});
     } catch (e) {}
     assert_false(internals.isUseCounted(document, kModelContextExecuteImperativeTool),'imperative execution');
     assert_true(internals.isUseCounted(document, kModelContextExecuteDeclarativeTool),'declarative execution');
@@ -115,7 +119,8 @@ promise_test(async () => {
     const tools = await document.modelContext.getTools();
     const tool = tools.find(t => t.name === "declarative2");
     try {
-        await document.modelContext.executeTool(tool, {toJSON: () => "invalid json"});
+        // See above.
+        await document.modelContext.executeTool(tool, {nonexistent: "value"});
     } catch (e) {}
     assert_false(internals.isUseCounted(document, kModelContextExecuteImperativeTool),'imperative execution');
     assert_true(internals.isUseCounted(document, kModelContextExecuteDeclarativeTool),'declarative execution');

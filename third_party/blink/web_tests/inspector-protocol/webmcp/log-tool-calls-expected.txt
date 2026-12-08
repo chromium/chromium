@@ -125,16 +125,16 @@ Responded {
     invocationId : <string 10>
     status : Error
 }
-Executing failing ModelContext tool (invalid JSON)...
+Executing failing ModelContext tool (invalid input)...
 Invoked {
     frameId : <string>
-    input : "invalid json"
+    input : {"nonexistent":"value"}
     invocationId : <string 12>
-    toolId : <string 1>
-    toolName : imperative_tool
+    toolId : <string 3>
+    toolName : declarative_tool
 }
 Responded {
-    errorText : Failed to parse input arguments
+    errorText : Input contains a parameter "nonexistent" but there is no such parameter for the tool
     invocationId : <string 12>
     status : Error
 }

@@ -120,8 +120,10 @@
 
         window.executeFailingModelContext = async function() {
           try {
-            const tool = await getTool("imperative_tool");
-            await document.modelContext.executeTool(tool, {toJSON: () => "invalid json"});
+            // "nonexistent" isn't a parameter of the form, so the declarative
+            // tool rejects the input before invoking the form.
+            const tool = await getTool("declarative_tool");
+            await document.modelContext.executeTool(tool, {nonexistent: "value"});
           } catch(e) {}
         };
 
@@ -181,7 +183,7 @@
   await dp.Runtime.evaluate({expression: 'window.executeFailingJS()', awaitPromise: true});
   await responded3;
 
-  testRunner.log('Executing failing ModelContext tool (invalid JSON)...');
+  testRunner.log('Executing failing ModelContext tool (invalid input)...');
   let responded4 = dp.WebMCP.onceToolResponded();
   await dp.Runtime.evaluate({expression: 'window.executeFailingModelContext()', awaitPromise: true});
   await responded4;
