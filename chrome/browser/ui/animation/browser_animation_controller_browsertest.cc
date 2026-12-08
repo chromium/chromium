@@ -6,9 +6,12 @@
 
 #include <memory>
 #include <optional>
+#include <tuple>
+#include <utility>
 
 #include "base/callback_list.h"
 #include "base/functional/bind.h"
+#include "base/memory/raw_ptr.h"
 #include "base/memory/scoped_refptr.h"
 #include "base/run_loop.h"
 #include "base/strings/stringprintf.h"
@@ -57,9 +60,9 @@ class TestAnimationProvider : public CachingBrowserAnimationProvider {
   GroupInfos GenerateAnimations() const override {
     return {
         Group(kTestGroup,
-              Motion(kTestMotion1, TotalDurationMs(500), gfx::Tween::LINEAR,
+              Motion(kTestMotion1, TotalDurationMs(50), gfx::Tween::LINEAR,
                      Animate(kTestSequence, FromValue(0.0), ToValue(1.0))),
-              Motion(kTestMotion2, TotalDurationMs(500), gfx::Tween::LINEAR,
+              Motion(kTestMotion2, TotalDurationMs(50), gfx::Tween::LINEAR,
                      Animate(kTestSequence, FromValue(1.0), ToValue(0.0))))};
   }
 };
@@ -152,7 +155,23 @@ class BrowserAnimationControllerBrowsertest : public InProcessBrowserTest {
   BrowserAnimationController* controller() {
     return BrowserAnimationController::From(browser());
   }
-  base::HistogramTester* histogram_tester() { return &histogram_tester_; }
+
+  void SetProvider(bool register_group_histogram = true,
+                   bool register_motion_histogram = true) {
+    controller()->Clear(kTestGroup);
+    if (auto* old = std::exchange(provider_, nullptr).get()) {
+      std::ignore = controller()->RemoveProviderForTesting(old);
+    }
+    provider_ = controller()->AddAnimationProvider(
+        std::make_unique<TestAnimationProvider>(register_group_histogram,
+                                                register_motion_histogram));
+  }
+
+  void TearDownOnMainThread() override {
+    provider_ = nullptr;
+    subscription_ = {};
+    InProcessBrowserTest::TearDownOnMainThread();
+  }
 
  private:
   void OnAnimation(const BrowserAnimationController* controller,
@@ -167,192 +186,200 @@ class BrowserAnimationControllerBrowsertest : public InProcessBrowserTest {
 
   std::optional<base::RunLoop> run_loop_;
   bool waiting_ = false;
-  base::HistogramTester histogram_tester_;
+  raw_ptr<TestAnimationProvider> provider_ = nullptr;
   base::CallbackListSubscription subscription_;
 };
 
 IN_PROC_BROWSER_TEST_F(BrowserAnimationControllerBrowsertest, EmitsHistograms) {
-  controller()->AddAnimationProvider(std::make_unique<TestAnimationProvider>());
+  {
+    SCOPED_TRACE("EmitsHistograms");
+    base::HistogramTester histogram_tester;
+    SetProvider();
 
-  histogram_tester()->ExpectTotalCount(kMotion1FPS, 0);
-  histogram_tester()->ExpectTotalCount(kMotion2FPS, 0);
-  histogram_tester()->ExpectTotalCount(kMotion1LongestFrame, 0);
-  histogram_tester()->ExpectTotalCount(kMotion2LongestFrame, 0);
+    histogram_tester.ExpectTotalCount(kMotion1FPS, 0);
+    histogram_tester.ExpectTotalCount(kMotion2FPS, 0);
+    histogram_tester.ExpectTotalCount(kMotion1LongestFrame, 0);
+    histogram_tester.ExpectTotalCount(kMotion2LongestFrame, 0);
 
-  StartAnimation(kTestMotion1);
-  histogram_tester()->ExpectTotalCount(kMotion1FPS, 0);
-  histogram_tester()->ExpectTotalCount(kMotion2FPS, 0);
-  histogram_tester()->ExpectTotalCount(kMotion1LongestFrame, 0);
-  histogram_tester()->ExpectTotalCount(kMotion2LongestFrame, 0);
+    StartAnimation(kTestMotion1);
+    histogram_tester.ExpectTotalCount(kMotion1FPS, 0);
+    histogram_tester.ExpectTotalCount(kMotion2FPS, 0);
+    histogram_tester.ExpectTotalCount(kMotion1LongestFrame, 0);
+    histogram_tester.ExpectTotalCount(kMotion2LongestFrame, 0);
 
-  FinishAnimation();
-  histogram_tester()->ExpectTotalCount(kMotion1FPS, 1);
-  histogram_tester()->ExpectTotalCount(kMotion2FPS, 0);
-  histogram_tester()->ExpectTotalCount(kMotion1LongestFrame, 1);
-  histogram_tester()->ExpectTotalCount(kMotion2LongestFrame, 0);
+    FinishAnimation();
+    histogram_tester.ExpectTotalCount(kMotion1FPS, 1);
+    histogram_tester.ExpectTotalCount(kMotion2FPS, 0);
+    histogram_tester.ExpectTotalCount(kMotion1LongestFrame, 1);
+    histogram_tester.ExpectTotalCount(kMotion2LongestFrame, 0);
 
-  auto samples = histogram_tester()->GetAllSamples(kMotion1FPS);
-  EXPECT_GE(samples[0].min, 0);
-  samples = histogram_tester()->GetAllSamples(kMotion1LongestFrame);
-  EXPECT_GE(samples[0].min, 0);
+    auto samples = histogram_tester.GetAllSamples(kMotion1FPS);
+    EXPECT_GE(samples[0].min, 0);
+    samples = histogram_tester.GetAllSamples(kMotion1LongestFrame);
+    EXPECT_GE(samples[0].min, 0);
 
-  StartAnimation(kTestMotion2);
-  FinishAnimation();
-  histogram_tester()->ExpectTotalCount(kMotion1FPS, 1);
-  histogram_tester()->ExpectTotalCount(kMotion2FPS, 1);
-  histogram_tester()->ExpectTotalCount(kMotion1LongestFrame, 1);
-  histogram_tester()->ExpectTotalCount(kMotion2LongestFrame, 1);
+    StartAnimation(kTestMotion2);
+    FinishAnimation();
+    histogram_tester.ExpectTotalCount(kMotion1FPS, 1);
+    histogram_tester.ExpectTotalCount(kMotion2FPS, 1);
+    histogram_tester.ExpectTotalCount(kMotion1LongestFrame, 1);
+    histogram_tester.ExpectTotalCount(kMotion2LongestFrame, 1);
 
-  histogram_tester()->GetAllSamples(kMotion2FPS);
-  EXPECT_GE(samples[0].min, 0);
-  samples = histogram_tester()->GetAllSamples(kMotion2LongestFrame);
-  EXPECT_GE(samples[0].min, 0);
+    samples = histogram_tester.GetAllSamples(kMotion2FPS);
+    EXPECT_GE(samples[0].min, 0);
+    samples = histogram_tester.GetAllSamples(kMotion2LongestFrame);
+    EXPECT_GE(samples[0].min, 0);
+  }
+
+  {
+    SCOPED_TRACE("AfterRedirect");
+    base::HistogramTester histogram_tester;
+    SetProvider();
+
+    StartAnimation(kTestMotion1);
+    StartAnimation(kTestMotion2);
+    FinishAnimation();
+    histogram_tester.ExpectTotalCount(kMotion1FPS, 0);
+    histogram_tester.ExpectTotalCount(kMotion2FPS, 1);
+    histogram_tester.ExpectTotalCount(kMotion1LongestFrame, 0);
+    histogram_tester.ExpectTotalCount(kMotion2LongestFrame, 1);
+
+    auto samples = histogram_tester.GetAllSamples(kMotion2FPS);
+    EXPECT_GE(samples[0].min, 0);
+    samples = histogram_tester.GetAllSamples(kMotion2LongestFrame);
+    EXPECT_GE(samples[0].min, 0);
+  }
+
+  {
+    SCOPED_TRACE("OverrideGroup_ReplacesExisting");
+    base::HistogramTester histogram_tester;
+    SetProvider(true, true);
+    const auto expected = base::StringPrintf(
+        "%s.%s%s", kGroupOverride, kTestMotion1Name,
+        BrowserAnimationController::kFramesPerSecondHistogramSuffix);
+
+    StartAnimation(kTestMotion1, kGroupOverride);
+    FinishAnimation();
+    histogram_tester.ExpectTotalCount(expected, 1);
+  }
+
+  {
+    SCOPED_TRACE("OverrideGroup_ReplacesNull");
+    base::HistogramTester histogram_tester;
+    SetProvider(false, true);
+    const auto expected = base::StringPrintf(
+        "%s.%s%s", kGroupOverride, kTestMotion1Name,
+        BrowserAnimationController::kFramesPerSecondHistogramSuffix);
+
+    StartAnimation(kTestMotion1, kGroupOverride);
+    FinishAnimation();
+    histogram_tester.ExpectTotalCount(expected, 1);
+  }
+
+  {
+    SCOPED_TRACE("OverrideMotion_ReplacesExisting");
+    base::HistogramTester histogram_tester;
+    SetProvider(true, true);
+    const auto expected = base::StringPrintf(
+        "%s.%s%s", kTestGroupName, kMotionOverride,
+        BrowserAnimationController::kFramesPerSecondHistogramSuffix);
+
+    StartAnimation(kTestMotion1, std::nullopt, kMotionOverride);
+    FinishAnimation();
+    histogram_tester.ExpectTotalCount(expected, 1);
+  }
+
+  {
+    SCOPED_TRACE("OverrideMotion_ReplacesNull");
+    base::HistogramTester histogram_tester;
+    SetProvider(true, false);
+    const auto expected = base::StringPrintf(
+        "%s.%s%s", kTestGroupName, kMotionOverride,
+        BrowserAnimationController::kFramesPerSecondHistogramSuffix);
+
+    StartAnimation(kTestMotion1, std::nullopt, kMotionOverride);
+    FinishAnimation();
+    histogram_tester.ExpectTotalCount(expected, 1);
+  }
+
+  {
+    SCOPED_TRACE("NoGroup");
+    base::HistogramTester histogram_tester;
+    SetProvider(true, true);
+    const auto expected = base::StringPrintf(
+        "%s%s", kTestMotion1Name,
+        BrowserAnimationController::kFramesPerSecondHistogramSuffix);
+
+    StartAnimation(kTestMotion1, "");
+    FinishAnimation();
+    histogram_tester.ExpectTotalCount(expected, 1);
+  }
+
+  {
+    SCOPED_TRACE("NoMotion");
+    base::HistogramTester histogram_tester;
+    SetProvider(true, true);
+    const auto expected = base::StringPrintf(
+        "%s%s", kTestGroupName,
+        BrowserAnimationController::kFramesPerSecondHistogramSuffix);
+
+    StartAnimation(kTestMotion1, std::nullopt, "");
+    FinishAnimation();
+    histogram_tester.ExpectTotalCount(expected, 1);
+  }
 }
 
 IN_PROC_BROWSER_TEST_F(BrowserAnimationControllerBrowsertest,
-                       EmitsHistogram_AfterRedirect) {
-  controller()->AddAnimationProvider(std::make_unique<TestAnimationProvider>());
+                       DoesNotEmitHistograms) {
+  {
+    SCOPED_TRACE("NoGroup");
+    base::HistogramTester histogram_tester;
+    SetProvider(false, true);
 
-  StartAnimation(kTestMotion1);
-  StartAnimation(kTestMotion2);
-  FinishAnimation();
-  histogram_tester()->ExpectTotalCount(kMotion1FPS, 0);
-  histogram_tester()->ExpectTotalCount(kMotion2FPS, 1);
-  histogram_tester()->ExpectTotalCount(kMotion1LongestFrame, 0);
-  histogram_tester()->ExpectTotalCount(kMotion2LongestFrame, 1);
+    StartAnimation(kTestMotion1);
+    FinishAnimation();
+    histogram_tester.ExpectTotalCount(kMotion1FPS, 0);
+    histogram_tester.ExpectTotalCount(kMotion2FPS, 0);
+    histogram_tester.ExpectTotalCount(kMotion1LongestFrame, 0);
+    histogram_tester.ExpectTotalCount(kMotion2LongestFrame, 0);
+  }
 
-  auto samples = histogram_tester()->GetAllSamples(kMotion2FPS);
-  EXPECT_GE(samples[0].min, 0);
-  samples = histogram_tester()->GetAllSamples(kMotion2LongestFrame);
-  EXPECT_GE(samples[0].min, 0);
-}
+  {
+    SCOPED_TRACE("NoMotion");
+    base::HistogramTester histogram_tester;
+    SetProvider(true, false);
 
-IN_PROC_BROWSER_TEST_F(BrowserAnimationControllerBrowsertest,
-                       DoesNotEmitHistograms_NoGroup) {
-  controller()->AddAnimationProvider(
-      std::make_unique<TestAnimationProvider>(false, true));
+    StartAnimation(kTestMotion1);
+    FinishAnimation();
+    histogram_tester.ExpectTotalCount(kMotion1FPS, 0);
+    histogram_tester.ExpectTotalCount(kMotion2FPS, 0);
+    histogram_tester.ExpectTotalCount(kMotion1LongestFrame, 0);
+    histogram_tester.ExpectTotalCount(kMotion2LongestFrame, 0);
+  }
 
-  StartAnimation(kTestMotion1);
-  FinishAnimation();
-  histogram_tester()->ExpectTotalCount(kMotion1FPS, 0);
-  histogram_tester()->ExpectTotalCount(kMotion2FPS, 0);
-  histogram_tester()->ExpectTotalCount(kMotion1LongestFrame, 0);
-  histogram_tester()->ExpectTotalCount(kMotion2LongestFrame, 0);
-}
+  {
+    SCOPED_TRACE("Canceled");
+    base::HistogramTester histogram_tester;
+    SetProvider(true, false);
 
-IN_PROC_BROWSER_TEST_F(BrowserAnimationControllerBrowsertest,
-                       DoesNotEmitHistograms_NoMotion) {
-  controller()->AddAnimationProvider(
-      std::make_unique<TestAnimationProvider>(true, false));
+    StartAnimation(kTestMotion1);
+    controller()->Reset(kTestGroup);
+    histogram_tester.ExpectTotalCount(kMotion1FPS, 0);
+    histogram_tester.ExpectTotalCount(kMotion2FPS, 0);
+    histogram_tester.ExpectTotalCount(kMotion1LongestFrame, 0);
+    histogram_tester.ExpectTotalCount(kMotion2LongestFrame, 0);
+  }
 
-  StartAnimation(kTestMotion1);
-  FinishAnimation();
-  histogram_tester()->ExpectTotalCount(kMotion1FPS, 0);
-  histogram_tester()->ExpectTotalCount(kMotion2FPS, 0);
-  histogram_tester()->ExpectTotalCount(kMotion1LongestFrame, 0);
-  histogram_tester()->ExpectTotalCount(kMotion2LongestFrame, 0);
-}
+  {
+    SCOPED_TRACE("NoGroupOrMotion");
+    base::HistogramTester histogram_tester;
+    SetProvider(false, false);
 
-IN_PROC_BROWSER_TEST_F(BrowserAnimationControllerBrowsertest,
-                       DoesNotEmitHistograms_Canceled) {
-  controller()->AddAnimationProvider(
-      std::make_unique<TestAnimationProvider>(true, false));
-
-  StartAnimation(kTestMotion1);
-  controller()->Reset(kTestGroup);
-  histogram_tester()->ExpectTotalCount(kMotion1FPS, 0);
-  histogram_tester()->ExpectTotalCount(kMotion2FPS, 0);
-  histogram_tester()->ExpectTotalCount(kMotion1LongestFrame, 0);
-  histogram_tester()->ExpectTotalCount(kMotion2LongestFrame, 0);
-}
-
-IN_PROC_BROWSER_TEST_F(BrowserAnimationControllerBrowsertest,
-                       DoesNotEmitHistograms_NoGroupOrMotion) {
-  controller()->AddAnimationProvider(
-      std::make_unique<TestAnimationProvider>(false, false));
-
-  StartAnimation(kTestMotion1);
-  FinishAnimation();
-  histogram_tester()->ExpectTotalCount(kMotion1FPS, 0);
-  histogram_tester()->ExpectTotalCount(kMotion2FPS, 0);
-  histogram_tester()->ExpectTotalCount(kMotion1LongestFrame, 0);
-  histogram_tester()->ExpectTotalCount(kMotion2LongestFrame, 0);
-}
-
-IN_PROC_BROWSER_TEST_F(BrowserAnimationControllerBrowsertest,
-                       EmitsHistogram_OverrideGroup_ReplacesExisting) {
-  controller()->AddAnimationProvider(
-      std::make_unique<TestAnimationProvider>(true, true));
-  const auto expected = base::StringPrintf(
-      "%s.%s%s", kGroupOverride, kTestMotion1Name,
-      BrowserAnimationController::kFramesPerSecondHistogramSuffix);
-
-  StartAnimation(kTestMotion1, kGroupOverride);
-  FinishAnimation();
-  histogram_tester()->ExpectTotalCount(expected, 1);
-}
-
-IN_PROC_BROWSER_TEST_F(BrowserAnimationControllerBrowsertest,
-                       EmitsHistogram_OverrideGroup_ReplacesNull) {
-  controller()->AddAnimationProvider(
-      std::make_unique<TestAnimationProvider>(false, true));
-  const auto expected = base::StringPrintf(
-      "%s.%s%s", kGroupOverride, kTestMotion1Name,
-      BrowserAnimationController::kFramesPerSecondHistogramSuffix);
-
-  StartAnimation(kTestMotion1, kGroupOverride);
-  FinishAnimation();
-  histogram_tester()->ExpectTotalCount(expected, 1);
-}
-
-IN_PROC_BROWSER_TEST_F(BrowserAnimationControllerBrowsertest,
-                       EmitsHistogram_OverrideMotion_ReplacesExisting) {
-  controller()->AddAnimationProvider(
-      std::make_unique<TestAnimationProvider>(true, true));
-  const auto expected = base::StringPrintf(
-      "%s.%s%s", kTestGroupName, kMotionOverride,
-      BrowserAnimationController::kFramesPerSecondHistogramSuffix);
-
-  StartAnimation(kTestMotion1, std::nullopt, kMotionOverride);
-  FinishAnimation();
-  histogram_tester()->ExpectTotalCount(expected, 1);
-}
-
-IN_PROC_BROWSER_TEST_F(BrowserAnimationControllerBrowsertest,
-                       EmitsHistogram_OverrideMotion_ReplacesNull) {
-  controller()->AddAnimationProvider(
-      std::make_unique<TestAnimationProvider>(true, false));
-  const auto expected = base::StringPrintf(
-      "%s.%s%s", kTestGroupName, kMotionOverride,
-      BrowserAnimationController::kFramesPerSecondHistogramSuffix);
-
-  StartAnimation(kTestMotion1, std::nullopt, kMotionOverride);
-  FinishAnimation();
-  histogram_tester()->ExpectTotalCount(expected, 1);
-}
-
-IN_PROC_BROWSER_TEST_F(BrowserAnimationControllerBrowsertest,
-                       EmitsHistogram_NoGroup) {
-  controller()->AddAnimationProvider(
-      std::make_unique<TestAnimationProvider>(true, true));
-  const auto expected = base::StringPrintf(
-      "%s%s", kTestMotion1Name,
-      BrowserAnimationController::kFramesPerSecondHistogramSuffix);
-
-  StartAnimation(kTestMotion1, "");
-  FinishAnimation();
-  histogram_tester()->ExpectTotalCount(expected, 1);
-}
-
-IN_PROC_BROWSER_TEST_F(BrowserAnimationControllerBrowsertest,
-                       EmitsHistogram_NoMotion) {
-  controller()->AddAnimationProvider(
-      std::make_unique<TestAnimationProvider>(true, true));
-  const auto expected = base::StringPrintf(
-      "%s%s", kTestGroupName,
-      BrowserAnimationController::kFramesPerSecondHistogramSuffix);
-
-  StartAnimation(kTestMotion1, std::nullopt, "");
-  FinishAnimation();
-  histogram_tester()->ExpectTotalCount(expected, 1);
+    StartAnimation(kTestMotion1);
+    FinishAnimation();
+    histogram_tester.ExpectTotalCount(kMotion1FPS, 0);
+    histogram_tester.ExpectTotalCount(kMotion2FPS, 0);
+    histogram_tester.ExpectTotalCount(kMotion1LongestFrame, 0);
+    histogram_tester.ExpectTotalCount(kMotion2LongestFrame, 0);
+  }
 }
