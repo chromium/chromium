@@ -594,7 +594,8 @@ PrefetchContainer::PrefetchContainer(
     : request_(std::move(prefetch_request)),
       is_constructed_from_pre_prefetch_(pre_prefetch_container != nullptr),
       container_id_for_testing_(base::UnguessableToken::Create().ToString()),
-      is_stale_notified_(base::MakeRefCounted<PrefetchStalenessAtomicState>()),
+      staleness_atomic_state_(
+          base::MakeRefCounted<PrefetchStalenessAtomicState>()),
       matches_burst_query_param_(CalculateMatchesBurstQueryParam(
           CHECK_DEREF(request_.get()).key().url())) {
   CHECK(request_);
@@ -1799,7 +1800,7 @@ bool PrefetchContainer::IsPrefetchStale() const {
 
 scoped_refptr<const PrefetchStalenessAtomicState>
 PrefetchContainer::GetStalenessAtomicState() const {
-  return is_stale_notified_;
+  return staleness_atomic_state_;
 }
 
 std::ostream& operator<<(std::ostream& ostream,
@@ -2420,14 +2421,14 @@ void PrefetchContainer::RecordPrefetchContainerServedCountHistogram() {
 
 // Called when `this` is stale.
 // TODO(crbug.com/551306029): Currently, expiration of
-// `PrefetchCacheableDuration()` does not trigger `OnStale`
-// reactively. Support staleness notifications upon cache expiration.
+// `PrefetchCacheableDuration()` does not trigger `OnStale()` reactively.
+// Support updating `staleness_atomic_state_` upon cache expiration.
 // For WebView Prefetch, this is no-op, because `PrefetchCacheableDuration()` is
 // longer than TTL so `PrefetchContainer` is destroyed before that.
 void PrefetchContainer::OnStale() {
   CHECK_CURRENTLY_ON(BrowserThread::UI, base::NotFatalUntil::M163);
   CHECK(is_in_dtor_ || IsPrefetchStale(), base::NotFatalUntil::M163);
-  is_stale_notified_->SetStale();
+  staleness_atomic_state_->SetStale();
 }
 
 }  // namespace content

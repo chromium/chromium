@@ -688,7 +688,8 @@ class CONTENT_EXPORT PrefetchContainer
       const network::mojom::URLResponseHead& head);
   void NotifyPrefetchRequestComplete();
 
-  // Updates `is_stale_notified_` when the prefetch becomes stale (or on dtor).
+  // Updates `staleness_atomic_state_` when the prefetch becomes stale (or on
+  // dtor).
   void OnStale();
 
   // ----------------------------------------------------------------
@@ -878,16 +879,16 @@ class CONTENT_EXPORT PrefetchContainer
 
   // Holds the monotonic cross-thread staleness state, marked stale in
   // `OnStale()` on failure transitions or in the dtor.
-  // TODO(crbug.com/551306029): Eventually this should be the same as the return
-  // value of `PrefetchContainer::IsPrefetchStale()`. After that, rename this to
-  // `is_stale_` and make `PrefetchContainer::IsPrefetchStale()` refer to
-  // `is_stale_`.
+  // TODO(crbug.com/551306029): Eventually `IsStale()` should be the same as the
+  // return value of `PrefetchContainer::IsPrefetchStale()`, and
+  // `PrefetchContainer::IsPrefetchStale()` should refer to
+  // `staleness_atomic_state_->IsStale()`.
   //
   // This is held in a `PrefetchStalenessAtomicState` (written only on the UI
   // thread in `OnStale()`) so that it can be read on any thread via
   // `GetStalenessAtomicState()`, and even after `this` is destroyed. Never
   // null.
-  const scoped_refptr<PrefetchStalenessAtomicState> is_stale_notified_;
+  const scoped_refptr<PrefetchStalenessAtomicState> staleness_atomic_state_;
 
   // True during notifying `observers_`.
   // This is used to `DUMP_WILL_BE_CHECK()` the disallowed operations during
