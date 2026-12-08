@@ -8,8 +8,11 @@ import static org.chromium.build.NullUtil.assumeNonNull;
 
 import android.app.Activity;
 import android.content.ComponentCallbacks2;
+import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
+
+import androidx.annotation.ChecksSdkIntAtLeast;
 
 import org.jni_zero.CalledByNative;
 import org.jni_zero.NativeMethods;
@@ -151,9 +154,15 @@ public class MemoryPressureListener {
         MemoryPressureListenerJni.get().onPreFreeze();
     }
 
-    public static boolean isTrimMemoryBackgroundCritical() {
-        if (!LibraryLoader.getInstance().isInitialized()) return false;
-        return MemoryPressureListenerJni.get().isTrimMemoryBackgroundCritical();
+    /**
+     * Returns whether modern trim memory semantics and PreFreeze are supported (Android U and
+     * above).
+     */
+    @ChecksSdkIntAtLeast(api = Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
+    public static boolean supportsModernTrim() {
+        // LINT.IfChange(SupportsModernTrim)
+        return Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE;
+        // LINT.ThenChange(//base/android/pre_freeze_background_memory_trimmer.cc:SupportsModernTrim)
     }
 
     /**
@@ -199,7 +208,5 @@ public class MemoryPressureListener {
         void onMemoryPressure(@MemoryPressureLevel int pressure);
 
         void onPreFreeze();
-
-        boolean isTrimMemoryBackgroundCritical();
     }
 }

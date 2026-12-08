@@ -4,6 +4,13 @@
 
 package org.chromium.base.memory;
 
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+import android.os.Build;
 import android.os.Looper;
 
 import org.junit.Assert;
@@ -11,11 +18,13 @@ import org.junit.Before;
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
+import org.robolectric.annotation.Config;
 import org.robolectric.shadows.ShadowLooper;
 
 import org.chromium.base.ApplicationState;
 import org.chromium.base.FakeTimeTestRule;
 import org.chromium.base.ThreadUtils;
+import org.chromium.base.library_loader.LibraryLoader;
 import org.chromium.base.metrics.RecordHistogram;
 import org.chromium.base.test.BaseRobolectricTestRunner;
 
@@ -253,6 +262,49 @@ public class MemoryPurgeManagerTest {
         // No new notification.
         runUiThreadFor(MemoryPurgeManager.SELF_FREEZE_DELAY_MS * 2);
         Assert.assertEquals(1, manager.mSelfFreezeNotifiedCount);
+    }
+
+    @Test
+    @Config(sdk = Build.VERSION_CODES.TIRAMISU)
+    public void testPostDelayedPurgeTaskPreAndroidU() {
+        MemoryPurgeManager.Natives nativeMock = mock(MemoryPurgeManager.Natives.class);
+        LibraryLoader libraryLoader = mock(LibraryLoader.class);
+        when(libraryLoader.isInitialized()).thenReturn(true);
+        LibraryLoader.setLibraryLoaderForTesting(libraryLoader);
+        MemoryPurgeManagerJni.setInstanceForTesting(nativeMock);
+        try {
+            var manager = new MemoryPurgeManagerForTest(ApplicationState.HAS_RUNNING_ACTIVITIES);
+            manager.start();
+
+            manager.onApplicationStateChange(ApplicationState.HAS_STOPPED_ACTIVITIES);
+            verify(nativeMock, never())
+                    .postDelayedPurgeTaskOnUiThread(MemoryPurgeManager.PURGE_DELAY_MS);
+
+            runUiThreadFor(MemoryPurgeManager.PURGE_DELAY_MS);
+            Assert.assertEquals(1, manager.mMemoryPressureNotifiedCount);
+        } finally {
+            MemoryPurgeManagerJni.setInstanceForTesting(null);
+        }
+    }
+
+    @Test
+    @Config(sdk = Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
+    public void testPostDelayedPurgeTaskAndroidU() {
+        MemoryPurgeManager.Natives nativeMock = mock(MemoryPurgeManager.Natives.class);
+        LibraryLoader libraryLoader = mock(LibraryLoader.class);
+        when(libraryLoader.isInitialized()).thenReturn(true);
+        LibraryLoader.setLibraryLoaderForTesting(libraryLoader);
+        MemoryPurgeManagerJni.setInstanceForTesting(nativeMock);
+        try {
+            var manager = new MemoryPurgeManagerForTest(ApplicationState.HAS_RUNNING_ACTIVITIES);
+            manager.start();
+
+            manager.onApplicationStateChange(ApplicationState.HAS_STOPPED_ACTIVITIES);
+            verify(nativeMock, times(1))
+                    .postDelayedPurgeTaskOnUiThread(MemoryPurgeManager.PURGE_DELAY_MS);
+        } finally {
+            MemoryPurgeManagerJni.setInstanceForTesting(null);
+        }
     }
 
     private void runUiThreadFor(long delayMs) {

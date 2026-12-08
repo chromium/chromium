@@ -36,11 +36,6 @@ static void JNI_MemoryPressureListener_OnPreFreeze(JNIEnv* env) {
   base::android::PreFreezeBackgroundMemoryTrimmer::OnPreFreeze();
 }
 
-static bool JNI_MemoryPressureListener_IsTrimMemoryBackgroundCritical(
-    JNIEnv* env) {
-  return base::android::PreFreezeBackgroundMemoryTrimmer::SupportsModernTrim();
-}
-
 namespace base::android {
 
 void MemoryPressureListenerAndroid::Initialize(JNIEnv* env) {

@@ -30,8 +30,4 @@ static void JNI_MemoryPurgeManager_PostDelayedPurgeTaskOnUiThread(
       base::Milliseconds(static_cast<long>(delay)));
 }
 
-static bool JNI_MemoryPurgeManager_IsOnPreFreezeMemoryTrimEnabled(JNIEnv* env) {
-  return base::android::PreFreezeBackgroundMemoryTrimmer::SupportsModernTrim();
-}
-
 DEFINE_JNI(MemoryPurgeManager)

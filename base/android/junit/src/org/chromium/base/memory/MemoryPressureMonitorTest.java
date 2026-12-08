@@ -5,12 +5,14 @@
 package org.chromium.base.memory;
 
 import android.content.ComponentCallbacks2;
+import android.os.Build;
 import android.os.Looper;
 
 import org.junit.Assert;
 import org.junit.Before;
 import org.junit.Test;
 import org.junit.runner.RunWith;
+import org.robolectric.annotation.Config;
 import org.robolectric.shadows.ShadowLooper;
 
 import org.chromium.base.MemoryPressureLevel;
@@ -91,7 +93,8 @@ public class MemoryPressureMonitorTest {
     }
 
     @Test
-    public void testTrimLevelTranslation() {
+    @Config(sdk = Build.VERSION_CODES.TIRAMISU)
+    public void testTrimLevelTranslationPreAndroidU() {
         Integer[][] trimLevelToPressureMap = { //
             // Levels >= TRIM_MEMORY_COMPLETE map to CRITICAL.
             {ComponentCallbacks2.TRIM_MEMORY_COMPLETE + 1, MemoryPressureLevel.CRITICAL},
@@ -104,6 +107,34 @@ public class MemoryPressureMonitorTest {
             {ComponentCallbacks2.TRIM_MEMORY_COMPLETE - 1, MemoryPressureLevel.MODERATE},
             {ComponentCallbacks2.TRIM_MEMORY_BACKGROUND + 1, MemoryPressureLevel.MODERATE},
             {ComponentCallbacks2.TRIM_MEMORY_BACKGROUND, MemoryPressureLevel.MODERATE},
+
+            // Other levels map to NONE.
+            {ComponentCallbacks2.TRIM_MEMORY_BACKGROUND - 1, MemoryPressureLevel.NONE},
+            {ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW, MemoryPressureLevel.NONE},
+            {ComponentCallbacks2.TRIM_MEMORY_RUNNING_MODERATE, MemoryPressureLevel.NONE},
+            {ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN, MemoryPressureLevel.NONE}
+        };
+        for (Integer[] trimLevelAndPressure : trimLevelToPressureMap) {
+            int trimLevel = trimLevelAndPressure[0];
+            int expectedPressure = trimLevelAndPressure[1];
+            int actualPressure = MemoryPressureMonitor.memoryPressureFromTrimLevel(trimLevel);
+            Assert.assertEquals(expectedPressure, actualPressure);
+        }
+    }
+
+    @Test
+    @Config(sdk = Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
+    public void testTrimLevelTranslationAndroidU() {
+        Integer[][] trimLevelToPressureMap = { //
+            // Levels >= TRIM_MEMORY_BACKGROUND map to CRITICAL on Android U+.
+            {ComponentCallbacks2.TRIM_MEMORY_COMPLETE + 1, MemoryPressureLevel.CRITICAL},
+            {ComponentCallbacks2.TRIM_MEMORY_COMPLETE, MemoryPressureLevel.CRITICAL},
+            {ComponentCallbacks2.TRIM_MEMORY_COMPLETE - 1, MemoryPressureLevel.CRITICAL},
+            {ComponentCallbacks2.TRIM_MEMORY_BACKGROUND + 1, MemoryPressureLevel.CRITICAL},
+            {ComponentCallbacks2.TRIM_MEMORY_BACKGROUND, MemoryPressureLevel.CRITICAL},
+
+            // TRIM_MEMORY_RUNNING_CRITICAL maps to CRITICAL.
+            {ComponentCallbacks2.TRIM_MEMORY_RUNNING_CRITICAL, MemoryPressureLevel.CRITICAL},
 
             // Other levels map to NONE.
             {ComponentCallbacks2.TRIM_MEMORY_BACKGROUND - 1, MemoryPressureLevel.NONE},

@@ -7,7 +7,6 @@ package org.chromium.base.memory;
 import android.app.ActivityManager;
 import android.content.ComponentCallbacks2;
 import android.content.res.Configuration;
-import android.os.Build;
 
 import androidx.annotation.VisibleForTesting;
 
@@ -136,8 +135,7 @@ public class MemoryPressureMonitor {
                                 // See |PreFreezeBackgroundMemoryTrimmer| for
                                 // more details.
                                 if (level == ComponentCallbacks2.TRIM_MEMORY_BACKGROUND
-                                        && Build.VERSION.SDK_INT
-                                                >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                                        && MemoryPressureListener.supportsModernTrim()) {
                                     MemoryPressureListener.onPreFreeze();
                                 }
                             }
@@ -322,7 +320,7 @@ public class MemoryPressureMonitor {
         } else if (level >= ComponentCallbacks2.TRIM_MEMORY_BACKGROUND) {
             // Don't notify on TRIM_MEMORY_UI_HIDDEN, since this class only
             // dispatches actionable memory pressure signals to native.
-            return MemoryPressureListener.isTrimMemoryBackgroundCritical()
+            return MemoryPressureListener.supportsModernTrim()
                     ? MemoryPressureLevel.CRITICAL
                     : MemoryPressureLevel.MODERATE;
         }

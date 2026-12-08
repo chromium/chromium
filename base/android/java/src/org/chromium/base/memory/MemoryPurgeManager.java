@@ -185,10 +185,9 @@ public class MemoryPurgeManager implements ApplicationStatus.ApplicationStateLis
     }
 
     private boolean shouldTrimMemoryOnPreFreeze() {
+        if (!MemoryPressureListener.supportsModernTrim()) return false;
         if (!LibraryLoader.getInstance().isInitialized()) return false;
-        if (MemoryPurgeManagerJni.get() == null) return false;
-
-        return MemoryPurgeManagerJni.get().isOnPreFreezeMemoryTrimEnabled();
+        return MemoryPurgeManagerJni.get() != null;
     }
 
     protected boolean shouldSelfFreeze() {
@@ -204,7 +203,5 @@ public class MemoryPurgeManager implements ApplicationStatus.ApplicationStateLis
     @NativeMethods
     interface Natives {
         void postDelayedPurgeTaskOnUiThread(long delayMillis);
-
-        boolean isOnPreFreezeMemoryTrimEnabled();
     }
 }

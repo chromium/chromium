@@ -112,9 +112,11 @@ std::optional<ByteSize> Diff(std::optional<ByteSize> before,
 
 }  // namespace
 
+// LINT.IfChange(SupportsModernTrim)
 PreFreezeBackgroundMemoryTrimmer::PreFreezeBackgroundMemoryTrimmer()
     : supports_modern_trim_(base::android::android_info::sdk_int() >=
                             base::android::android_info::SDK_VERSION_U) {}
+// LINT.ThenChange(//base/android/java/src/org/chromium/base/MemoryPressureListener.java:SupportsModernTrim)
 
 // static
 PreFreezeBackgroundMemoryTrimmer& PreFreezeBackgroundMemoryTrimmer::Instance() {
