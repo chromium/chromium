@@ -232,10 +232,9 @@ chromium-metrics-reviews@google.com.
 </histogram>
 
 <histogram name="Actor.DomNodeGeometry.GetDomNodeResult"
-    enum="GetDomNodeResult" expires_after="2027-08-11">
-  <owner>kmg@google.com</owner>
-  <owner>boujane@google.com</owner>
-  <owner>koilos@google.com</owner>
+    enum="GetDomNodeResult" expires_after="2027-09-28">
+  <owner>shaktisahu@chromium.org</owner>
+  <owner>bluedog-eng@google.com</owner>
   <summary>
     The result of trying to resolve a DomNode's geometry. Recorded when
     PageTargets are converted.
@@ -262,9 +261,8 @@ chromium-metrics-reviews@google.com.
 
 <histogram name="Actor.EventDispatcher.ComputedTargetResult"
     enum="ComputedTargetResult" expires_after="2027-09-28">
-  <owner>kmg@google.com</owner>
-  <owner>boujane@google.com</owner>
-  <owner>koilos@google.com</owner>
+  <owner>shaktisahu@chromium.org</owner>
+  <owner>bluedog-eng@google.com</owner>
   <summary>
     The result of trying to convert a DomNode to a gfx::Point. Recorded when
     PageTargets are converted.
@@ -273,9 +271,8 @@ chromium-metrics-reviews@google.com.
 
 <histogram name="Actor.EventDispatcher.ModelPageTargetType"
     enum="ModelPageTargetType" expires_after="2027-09-28">
-  <owner>kmg@google.com</owner>
-  <owner>boujane@google.com</owner>
-  <owner>koilos@google.com</owner>
+  <owner>shaktisahu@chromium.org</owner>
+  <owner>bluedog-eng@google.com</owner>
   <summary>
     The type of the PageTarget specified by the model. Recorded when PageTargets
     are converted from DomNode to gfx::Point.
@@ -283,9 +280,9 @@ chromium-metrics-reviews@google.com.
 </histogram>
 
 <histogram name="Actor.EventDispatcher.RendererResolvedTargetResult"
-    enum="RendererResolvedTargetResult" expires_after="2027-04-18">
-  <owner>jacobstanley@google.com</owner>
-  <owner>koilos@google.com</owner>
+    enum="RendererResolvedTargetResult" expires_after="2027-09-28">
+  <owner>shaktisahu@chromium.org</owner>
+  <owner>bluedog-eng@google.com</owner>
   <summary>
     The result of retrieving the renderer resolved target. Recorded everytime we
     compute a MouseMove UI event. This metric is gated behind a feature.
@@ -293,10 +290,9 @@ chromium-metrics-reviews@google.com.
 </histogram>
 
 <histogram name="Actor.EventDispatcher.{UiEvent}.Duration" units="microseconds"
-    expires_after="2027-04-18">
-  <owner>kenok@google.com</owner>
-  <owner>chrstne@google.com</owner>
-  <owner>koilos@google.com</owner>
+    expires_after="2027-09-28">
+  <owner>shaktisahu@chromium.org</owner>
+  <owner>bluedog-eng@google.com</owner>
   <summary>
     Records the duration of time it takes for a UI event to complete.
 
@@ -307,10 +303,9 @@ chromium-metrics-reviews@google.com.
 </histogram>
 
 <histogram name="Actor.EventDispatcher.{UiEvent}.Failure" enum="Boolean"
-    expires_after="2027-08-11">
-  <owner>kenok@google.com</owner>
-  <owner>chrstne@google.com</owner>
-  <owner>koilos@google.com</owner>
+    expires_after="2027-09-28">
+  <owner>shaktisahu@chromium.org</owner>
+  <owner>bluedog-eng@google.com</owner>
   <summary>Recorded when a UI event fails.</summary>
   <token key="UiEvent" variants="UiEvent"/>
 </histogram>
@@ -349,10 +344,9 @@ chromium-metrics-reviews@google.com.
 </histogram>
 
 <histogram name="Actor.ExecutionEngine.Action.ResultCode"
-    enum="ActionResultCode" expires_after="2027-04-18">
-  <owner>kmg@google.com</owner>
-  <owner>boujane@google.com</owner>
-  <owner>koilos@google.com</owner>
+    enum="ActionResultCode" expires_after="2027-09-28">
+  <owner>qinmin@chromium.org</owner>
+  <owner>bluedog-eng@google.com</owner>
   <summary>
     Reports the result code of an ExecutionEngine::Act() turn (a set of actions
     sent in one Act() call). Recorded once per turn that starts executing, in
@@ -987,9 +981,9 @@ chromium-metrics-reviews@google.com.
 </histogram>
 
 <histogram name="Actor.PageTool.SplitModeTimeOfUseFrameStatus"
-    enum="SplitModeTimeOfUseFrameStatus" expires_after="2027-04-18">
-  <owner>jacobstanley@google.com</owner>
-  <owner>koilos@google.com</owner>
+    enum="SplitModeTimeOfUseFrameStatus" expires_after="2027-09-28">
+  <owner>qinmin@chromium.org</owner>
+  <owner>bluedog-eng@google.com</owner>
   <summary>
     Records the frame status when TimeOfUseValidation is invoked in PageTool.
     When the split execution flow is active (requires both the renderer resolved
@@ -1002,9 +996,9 @@ chromium-metrics-reviews@google.com.
 </histogram>
 
 <histogram name="Actor.PageTool.TimeOfUseObservationSuccess" enum="Boolean"
-    expires_after="2027-04-18">
-  <owner>jacobstanley@google.com</owner>
-  <owner>koilos@google.com</owner>
+    expires_after="2027-09-28">
+  <owner>qinmin@chromium.org</owner>
+  <owner>bluedog-eng@google.com</owner>
   <summary>
     Records whether ComputeObservedTargetAndValidateFrame succeeds during
     TimeOfUseValidation. We can compare the success rates, to determine if
@@ -1272,10 +1266,9 @@ chromium-metrics-reviews@google.com.
   <token key="GlicInvocationSource" variants="GlicInvocationSourceForActor"/>
 </histogram>
 
-<histogram name="Actor.Task.Created" enum="Boolean" expires_after="2027-04-18">
-  <owner>kenok@google.com</owner>
-  <owner>chrstne@google.com</owner>
-  <owner>koilos@google.com</owner>
+<histogram name="Actor.Task.Created" enum="Boolean" expires_after="2027-09-28">
+  <owner>qinmin@chromium.org</owner>
+  <owner>bluedog-eng@google.com</owner>
   <summary>
     Recorded when a task is triggered for the first time. If the browser has
     actuation capability, this will be recorded as true, else it will be false.
@@ -1299,10 +1292,9 @@ chromium-metrics-reviews@google.com.
 </histogram>
 
 <histogram name="Actor.Task.Duration.NotVisible.{StoppedReason}" units="ms"
-    expires_after="2027-04-11">
-  <owner>kenok@google.com</owner>
-  <owner>chrstne@google.com</owner>
-  <owner>koilos@google.com</owner>
+    expires_after="2027-09-28">
+  <owner>qinmin@chromium.org</owner>
+  <owner>bluedog-eng@google.com</owner>
   <summary>
     Recorded when a task is stopped with {StoppedReason}. This captures the
     total time the task was actuating while all of its controlled tabs are not
@@ -1314,10 +1306,9 @@ chromium-metrics-reviews@google.com.
 </histogram>
 
 <histogram name="Actor.Task.Duration.Visible.{StoppedReason}" units="ms"
-    expires_after="2027-04-18">
-  <owner>kenok@google.com</owner>
-  <owner>chrstne@google.com</owner>
-  <owner>koilos@google.com</owner>
+    expires_after="2027-09-28">
+  <owner>qinmin@chromium.org</owner>
+  <owner>bluedog-eng@google.com</owner>
   <summary>
     Recorded when a task is stopped with {StoppedReason}. This captures the
     total time the task was actuating while at least one of its controlled tabs
@@ -1414,10 +1405,9 @@ chromium-metrics-reviews@google.com.
 </histogram>
 
 <histogram name="Actor.Task.StateTransition.ActionCount.{OldState}_{NewState}"
-    units="count" expires_after="2027-04-18">
-  <owner>kenok@google.com</owner>
-  <owner>chrstne@google.com</owner>
-  <owner>koilos@google.com</owner>
+    units="count" expires_after="2027-09-28">
+  <owner>qinmin@chromium.org</owner>
+  <owner>bluedog-eng@google.com</owner>
   <summary>
     Recorded when a task makes a state transition from the old state
     ({OldState}) to the new state ({NewState}). This captures the number of
@@ -1428,10 +1418,9 @@ chromium-metrics-reviews@google.com.
 </histogram>
 
 <histogram name="Actor.Task.StateTransition.Duration.{ActorTaskState}"
-    units="ms" expires_after="2027-04-18">
-  <owner>kenok@google.com</owner>
-  <owner>chrstne@google.com</owner>
-  <owner>koilos@google.com</owner>
+    units="ms" expires_after="2027-09-28">
+  <owner>qinmin@chromium.org</owner>
+  <owner>bluedog-eng@google.com</owner>
   <summary>
     Recorded when a task makes a state transition. This captures the duration of
     time the task spent in the {ActorTaskState} state.
@@ -1554,9 +1543,9 @@ chromium-metrics-reviews@google.com.
 </histogram>
 
 <histogram name="Actor.Tools.RevalidationResult" enum="ActionResultCode"
-    expires_after="2027-04-18">
-  <owner>jacobstanley@google.com</owner>
-  <owner>koilos@google.com</owner>
+    expires_after="2027-09-28">
+  <owner>qinmin@chromium.org</owner>
+  <owner>bluedog-eng@google.com</owner>
   <summary>
     Records the result code of the tool's revalidation. This occurs when the
     tool's validation logic is invoked as part of the InitializeTool method, and
@@ -1606,9 +1595,9 @@ chromium-metrics-reviews@google.com.
 </histogram>
 
 <histogram name="Actor.Tools.TimeOfUseReValidation" enum="TimeOfUseResult"
-    expires_after="2027-04-18">
-  <owner>jacobstanley@google.com</owner>
-  <owner>koilos@google.com</owner>
+    expires_after="2027-09-28">
+  <owner>qinmin@chromium.org</owner>
+  <owner>bluedog-eng@google.com</owner>
   <summary>
     The result of Time-Of-Check Time-Of-Use validation performed before a tool
     is invoked on a DOM element in a Web page. This validation is done a second
@@ -1628,10 +1617,9 @@ chromium-metrics-reviews@google.com.
 </histogram>
 
 <histogram name="Actor.Ui.GlobalTaskIndicator.Nudge.Shown"
-    enum="TaskNudgeState" expires_after="2026-12-16">
-  <owner>kenok@google.com</owner>
-  <owner>chrstne@google.com</owner>
-  <owner>koilos@google.com</owner>
+    enum="TaskNudgeState" expires_after="2027-09-28">
+  <owner>shaktisahu@chromium.org</owner>
+  <owner>bluedog-eng@google.com</owner>
   <summary>Recorded when a global task indicator nudge is shown.</summary>
 </histogram>
 
@@ -1649,18 +1637,16 @@ chromium-metrics-reviews@google.com.
 </histogram>
 
 <histogram name="Actor.Ui.TabController.Error" enum="ActorUiTabControllerError"
-    expires_after="2027-03-14">
-  <owner>kenok@google.com</owner>
-  <owner>chrstne@google.com</owner>
-  <owner>koilos@google.com</owner>
+    expires_after="2027-09-28">
+  <owner>shaktisahu@chromium.org</owner>
+  <owner>bluedog-eng@google.com</owner>
   <summary>Recorded when an error happens in the ActorUiTabController.</summary>
 </histogram>
 
 <histogram name="Actor.Ui.TaskIcon.Error" enum="ActorUiTaskIconError"
-    expires_after="2027-08-11">
-  <owner>chrstne@google.com</owner>
-  <owner>aashnas@google.com</owner>
-  <owner>koilos@google.com</owner>
+    expires_after="2027-09-28">
+  <owner>shaktisahu@chromium.org</owner>
+  <owner>bluedog-eng@google.com</owner>
   <summary>
     Recorded when an invalid task is encountered within ActorUiTaskIcon or
     related component creation.
@@ -1668,10 +1654,9 @@ chromium-metrics-reviews@google.com.
 </histogram>
 
 <histogram name="Actor.Ui.TaskListBubble.Rows" units="rows"
-    expires_after="2027-08-11">
-  <owner>kenok@google.com</owner>
-  <owner>mjenn@google.com</owner>
-  <owner>koilos@google.com</owner>
+    expires_after="2027-09-28">
+  <owner>shaktisahu@chromium.org</owner>
+  <owner>bluedog-eng@google.com</owner>
   <summary>
     Records the number of rows in the Task List Bubble when it is shown or
     updated.
@@ -1679,18 +1664,16 @@ chromium-metrics-reviews@google.com.
 </histogram>
 
 <histogram name="Actor.Ui.TaskNudge.Shown" enum="TaskNudgeState"
-    expires_after="2027-08-11">
-  <owner>kenok@google.com</owner>
-  <owner>chrstne@google.com</owner>
-  <owner>koilos@google.com</owner>
+    expires_after="2027-09-28">
+  <owner>shaktisahu@chromium.org</owner>
+  <owner>bluedog-eng@google.com</owner>
   <summary>Recorded when a task nudge is shown.</summary>
 </histogram>
 
 <histogram name="Actor.UiTabController.NumberOfPendingCallbacks"
-    units="callbacks" expires_after="2027-08-11">
-  <owner>chrstne@google.com</owner>
-  <owner>kenok@google.com</owner>
-  <owner>koilos@google.com</owner>
+    units="callbacks" expires_after="2027-09-28">
+  <owner>shaktisahu@chromium.org</owner>
+  <owner>bluedog-eng@google.com</owner>
   <summary>
     Reports the number of pending callbacks for async ui calls before the
     callbacks are invoked in ActorUiTabController.
