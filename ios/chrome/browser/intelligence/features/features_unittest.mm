@@ -430,34 +430,33 @@ TEST_F(ActorFeaturesTest,
   EXPECT_FALSE(IsGeminiLiveEnabled());
 }
 
-// Tests that `IsActorBackgroundedSceneRenderingModeEnabled()` is false by
+// Tests that `IsActorSustainedPageModeEnabled()` is false by
 // default, even when `kActorTools` is enabled.
-TEST_F(ActorFeaturesTest, BackgroundedSceneRenderingModeDisabledByDefault) {
-  EXPECT_FALSE(IsActorBackgroundedSceneRenderingModeEnabled());
+TEST_F(ActorFeaturesTest, SustainedPageModeDisabledByDefault) {
+  EXPECT_FALSE(IsActorSustainedPageModeEnabled());
 
   base::test::ScopedFeatureList scoped_feature_list;
   scoped_feature_list.InitAndEnableFeature(kActorTools);
-  EXPECT_FALSE(IsActorBackgroundedSceneRenderingModeEnabled());
+  EXPECT_FALSE(IsActorSustainedPageModeEnabled());
 }
 
-// Tests that `IsActorBackgroundedSceneRenderingModeEnabled()` returns false
-// when `kActorBackgroundedSceneRenderingMode` is enabled without `kActorTools`.
-TEST_F(ActorFeaturesTest, BackgroundedSceneRenderingModeRequiresActorTools) {
+// Tests that `IsActorSustainedPageModeEnabled()` returns false
+// when `kActorSustainedPageMode` is enabled without `kActorTools`.
+TEST_F(ActorFeaturesTest, SustainedPageModeRequiresActorTools) {
   base::test::ScopedFeatureList scoped_feature_list;
-  scoped_feature_list.InitWithFeatures({kActorBackgroundedSceneRenderingMode},
+  scoped_feature_list.InitWithFeatures({kActorSustainedPageMode},
                                        {kActorTools});
-  EXPECT_FALSE(IsActorBackgroundedSceneRenderingModeEnabled());
+  EXPECT_FALSE(IsActorSustainedPageModeEnabled());
 }
 
-// Tests that `IsActorBackgroundedSceneRenderingModeEnabled()` returns true when
-// `kActorTools` and `kActorBackgroundedSceneRenderingMode` are enabled, even
+// Tests that `IsActorSustainedPageModeEnabled()` returns true when
+// `kActorTools` and `kActorSustainedPageMode` are enabled, even
 // when `kPageActionMenu`, `kGeminiActor`, and
 // `kEnableBackgroundContinuedProcessing` are disabled.
-TEST_F(ActorFeaturesTest,
-       BackgroundedSceneRenderingModeIgnoresProviderSpecificFlags) {
+TEST_F(ActorFeaturesTest, SustainedPageModeIgnoresProviderSpecificFlags) {
   base::test::ScopedFeatureList scoped_feature_list;
   scoped_feature_list.InitWithFeatures(
-      {kActorTools, kActorBackgroundedSceneRenderingMode},
+      {kActorTools, kActorSustainedPageMode},
       {kPageActionMenu, kGeminiActor, kEnableBackgroundContinuedProcessing});
-  EXPECT_TRUE(IsActorBackgroundedSceneRenderingModeEnabled());
+  EXPECT_TRUE(IsActorSustainedPageModeEnabled());
 }

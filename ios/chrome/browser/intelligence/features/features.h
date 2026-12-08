@@ -305,13 +305,13 @@ bool IsActorSuppressDialogsEnabled();
 inline constexpr char kActorSuppressDialogsPermissionsParam[] = "permissions";
 BASE_DECLARE_FEATURE_PARAM(bool, kActorSuppressDialogsPermissionsFeatureParam);
 
-// Feature flag for the backgrounded scene rendering mode of tabs controlled by
+// Feature flag for the sustained page mode of tabs controlled by
 // the actor.
-BASE_DECLARE_FEATURE(kActorBackgroundedSceneRenderingMode);
+BASE_DECLARE_FEATURE(kActorSustainedPageMode);
 
-// Returns whether the backgrounded scene rendering mode is enabled for the
+// Returns whether the sustained page mode is enabled for the
 // actor.
-bool IsActorBackgroundedSceneRenderingModeEnabled();
+bool IsActorSustainedPageModeEnabled();
 
 // Feature flag for Model based page classification experiment.
 BASE_DECLARE_FEATURE(kModelBasedPageClassification);

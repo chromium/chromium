@@ -161,12 +161,11 @@ BASE_DECLARE_FEATURE(kWebPageAlternativeTextZoom);
 // `ContentWorld::kIsolatedWorld`.
 BASE_DECLARE_FEATURE(kIsolatedWorldDisableLegacyBuiltinOverrides);
 
-// Feature flag to enable keeping web views rendering while the scene that hosts
-// them is in the background.
-BASE_DECLARE_FEATURE(kBackgroundedSceneRenderingMode);
+// Feature flag for sustained page mode.
+BASE_DECLARE_FEATURE(kSustainedPageMode);
 
-// Returns whether backgrounded scene rendering mode is enabled for web views.
-bool IsBackgroundedSceneRenderingModeEnabled();
+// Returns whether sustained page mode is enabled for web views.
+bool IsSustainedPageModeEnabled();
 
 // Enable to avoid unnecessary `WKBackForwardList` scans when reading
 // navigation items.

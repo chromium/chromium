@@ -43,11 +43,6 @@
     "expiry_milestone": 170
   },
   {
-    "name": "actor-backgrounded-scene-rendering-mode",
-    "owners": [ "nicolasmacbeth@google.com", "bling-alchemy-eng@google.com" ],
-    "expiry_milestone": 175
-  },
-  {
     "name": "actor-live-notification",
     "owners": [
       "bbetini@google.com",
@@ -135,6 +130,11 @@
       "//chrome/browser/actor/OWNERS"
     ],
     "expiry_milestone": 170
+  },
+  {
+    "name": "actor-sustained-page-mode",
+    "owners": [ "nicolasmacbeth@google.com", "bling-alchemy-eng@google.com" ],
+    "expiry_milestone": 175
   },
   {
     "name": "actor-throttle-offscreen-frame-rate",
@@ -10065,11 +10065,6 @@
     "expiry_milestone": -1
   },
   {
-    "name": "web-backgrounded-scene-rendering-mode",
-    "owners": [ "nicolasmacbeth@google.com", "bling-alchemy-eng@google.com" ],
-    "expiry_milestone": 175
-  },
-  {
     "name": "web-frame-tree",
     "owners": [ "olivierrobin@chromium.org", "michaeldo@chromium.org" ],
     "expiry_milestone": 160
@@ -10123,6 +10118,11 @@
     "name": "web-speech-on-device-small-expert-model",
     "owners": [ "evliu@google.com", "chrome-media-ux@google.com" ],
     "expiry_milestone": 170
+  },
+  {
+    "name": "web-sustained-page-mode",
+    "owners": [ "nicolasmacbeth@google.com", "bling-alchemy-eng@google.com" ],
+    "expiry_milestone": 175
   },
   {
     "name": "webcrypto-pqc",

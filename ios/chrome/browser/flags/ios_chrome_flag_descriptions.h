@@ -44,15 +44,15 @@ inline constexpr char kAIOmniboxAskPlaceholderDescription[] =
     "Enables the placeholder text to be 'Ask...' instead of 'Search...' when "
     "AI Omnibox is available.";
 
-inline constexpr char kActorBackgroundedSceneRenderingModeName[] =
-    "Actor Backgrounded Scene Rendering Mode";
-inline constexpr char kActorBackgroundedSceneRenderingModeDescription[] =
-    "When enabled, keeps tabs controlled by an actor task rendering while "
-    "backgrounded. Requires iOS Actor Tools (kActorTools) to be enabled.";
-
 inline constexpr char kActorServiceLoggingName[] = "ActorServiceLogging";
 inline constexpr char kActorServiceLoggingDescription[] =
     "Enables Actor logging, which is for debugging only.";
+
+inline constexpr char kActorSustainedPageModeName[] =
+    "Actor Sustained Page Mode";
+inline constexpr char kActorSustainedPageModeDescription[] =
+    "When enabled, uses sustained page mode for tabs controlled by an actor "
+    "task. Requires iOS Actor Tools (kActorTools) to be enabled.";
 
 inline constexpr char kAiSubscriptionAvatarRingFollowupIosName[] =
     "AiAvatarFollowupRing";
@@ -2117,12 +2117,6 @@ inline constexpr char kWalletServiceUseSandboxName[] =
 inline constexpr char kWalletServiceUseSandboxDescription[] =
     "Uses the sandbox service for Google Payments API calls.";
 
-inline constexpr char kWebBackgroundedSceneRenderingModeName[] =
-    "Web Backgrounded Scene Rendering Mode";
-inline constexpr char kWebBackgroundedSceneRenderingModeDescription[] =
-    "When enabled, allows embedders to keep individual tabs rendering while "
-    "the scene that hosts them is in the background.";
-
 inline constexpr char kWebFrameTreeName[] = "WebFrame Tree Structure";
 inline constexpr char kWebFrameTreeDescription[] =
     "Enables building a tree structure of WebFrames using isolated world "
@@ -2136,6 +2130,11 @@ inline constexpr char kWebPageAlternativeTextZoomDescription[] =
 inline constexpr char kWebPageTextZoomIPadName[] = "Enable text zoom on iPad";
 inline constexpr char kWebPageTextZoomIPadDescription[] =
     "When enabled, text zoom works on iPad";
+
+inline constexpr char kWebSustainedPageModeName[] = "Web Sustained Page Mode";
+inline constexpr char kWebSustainedPageModeDescription[] =
+    "When enabled, allows embedders to enable sustained page mode for "
+    "individual web views.";
 
 inline constexpr char kZeroStateSuggestionsCentralizationName[] =
     "Zero-State Suggestions Centralization";

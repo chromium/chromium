@@ -634,12 +634,11 @@ bool ShouldPromptUserForActorNavigationToNewOrigins() {
          kActorOriginGatingPromptUserForNavigationToNewOrigins.Get();
 }
 
-BASE_FEATURE(kActorBackgroundedSceneRenderingMode,
-             base::FEATURE_DISABLED_BY_DEFAULT);
+BASE_FEATURE(kActorSustainedPageMode, base::FEATURE_DISABLED_BY_DEFAULT);
 
-bool IsActorBackgroundedSceneRenderingModeEnabled() {
+bool IsActorSustainedPageModeEnabled() {
   return IsActorEnabled() &&
-         base::FeatureList::IsEnabled(kActorBackgroundedSceneRenderingMode);
+         base::FeatureList::IsEnabled(kActorSustainedPageMode);
 }
 
 BASE_FEATURE(kModelBasedPageClassification, base::FEATURE_DISABLED_BY_DEFAULT);
