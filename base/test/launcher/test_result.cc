@@ -10,6 +10,7 @@
 
 #include "base/check_op.h"
 #include "base/notreached.h"
+#include "base/strings/strcat.h"
 
 namespace base {
 
@@ -63,7 +64,7 @@ SubTestResult& SubTestResult::operator=(SubTestResult&& other) noexcept =
 SubTestResult::~SubTestResult() = default;
 
 std::string SubTestResult::FullName() const {
-  return classname + "." + name + "__" + subname;
+  return base::StrCat({classname, ".", name, "__", subname});
 }
 
 TestResult::TestResult() : status(TEST_UNKNOWN) {}
@@ -101,16 +102,16 @@ std::string TestResult::StatusAsString() const {
   NOTREACHED();
 }
 
-std::string TestResult::GetTestName() const {
+std::string_view TestResult::GetTestName() const {
   size_t dot_pos = full_name.find('.');
   CHECK_NE(dot_pos, std::string::npos);
-  return full_name.substr(dot_pos + 1);
+  return std::string_view(full_name).substr(dot_pos + 1);
 }
 
-std::string TestResult::GetTestCaseName() const {
+std::string_view TestResult::GetTestCaseName() const {
   size_t dot_pos = full_name.find('.');
   CHECK_NE(dot_pos, std::string::npos);
-  return full_name.substr(0, dot_pos);
+  return std::string_view(full_name).substr(0, dot_pos);
 }
 
 void TestResult::AddLink(const std::string& name, const std::string& url) {

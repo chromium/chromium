@@ -24,7 +24,7 @@
 #include "base/json/json_writer.h"
 #include "base/json/string_escape.h"
 #include "base/logging.h"
-#include "base/strings/strcat.h"
+#include "base/memory/raw_ref.h"
 #include "base/strings/string_util.h"
 #include "base/strings/stringprintf.h"
 #include "base/test/gtest_util.h"
@@ -34,6 +34,7 @@
 #include "base/time/time.h"
 #include "base/values.h"
 #include "build/build_config.h"
+#include "third_party/abseil-cpp/absl/strings/str_format.h"
 
 namespace base {
 
@@ -256,57 +257,68 @@ TestResultsTracker::~TestResultsTracker() {
 
   CHECK_GE(iteration_, 0);
 
+  struct TestSuiteData {
+    TestSuiteResultsAggregator aggregator;
+    std::vector<raw_ref<const TestResult>> results;
+  };
   // Maps test case names to test results.
-  typedef std::map<std::string, std::vector<TestResult>> TestCaseMap;
+  using TestCaseMap = std::map<std::string_view, TestSuiteData>;
   TestCaseMap test_case_map;
 
   TestSuiteResultsAggregator all_tests_aggregator;
   for (const PerIterationData::ResultsMap::value_type& i :
        per_iteration_data_[iteration_].results) {
     // Use the last test result as the final one.
-    TestResult result = i.second.test_results.back();
-    test_case_map[result.GetTestCaseName()].push_back(result);
+    const TestResult& result = i.second.test_results.back();
+    TestSuiteData& suite_data = test_case_map[result.GetTestCaseName()];
+    suite_data.results.emplace_back(result);
+    suite_data.aggregator.Add(result);
     all_tests_aggregator.Add(result);
   }
 
+  const std::string now_timestamp = FormatTimeAsIso8601(Time::Now());
   fprintf(out_.get(), "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n");
-  fprintf(out_.get(),
-          "<testsuites name=\"AllTests\" tests=\"%d\" failures=\"%d\""
-          " disabled=\"%d\" errors=\"%d\" time=\"%.3f\" timestamp=\"%s\">\n",
-          all_tests_aggregator.tests, all_tests_aggregator.failures,
-          all_tests_aggregator.disabled, all_tests_aggregator.errors,
-          all_tests_aggregator.elapsed_time.InSecondsF(),
-          FormatTimeAsIso8601(Time::Now()).c_str());
+  absl::FPrintF(
+      out_.get(),
+      "<testsuites name=\"AllTests\" tests=\"%d\" failures=\"%d\""
+      " disabled=\"%d\" errors=\"%d\" time=\"%.3f\" timestamp=\"%s\">\n",
+      all_tests_aggregator.tests, all_tests_aggregator.failures,
+      all_tests_aggregator.disabled, all_tests_aggregator.errors,
+      all_tests_aggregator.elapsed_time.InSecondsF(), now_timestamp);
 
   for (const TestCaseMap::value_type& i : test_case_map) {
-    const std::string testsuite_name = i.first;
-    const std::vector<TestResult>& results = i.second;
+    const std::string_view testsuite_name = i.first;
+    const TestSuiteResultsAggregator& aggregator = i.second.aggregator;
+    const std::vector<raw_ref<const TestResult>>& results = i.second.results;
 
-    TestSuiteResultsAggregator aggregator;
-    for (const TestResult& result : results) {
-      aggregator.Add(result);
-    }
-    fprintf(out_.get(),
-            "  <testsuite name=\"%s\" tests=\"%d\" "
-            "failures=\"%d\" disabled=\"%d\" errors=\"%d\" time=\"%.3f\" "
-            "timestamp=\"%s\">\n",
-            testsuite_name.c_str(), aggregator.tests, aggregator.failures,
-            aggregator.disabled, aggregator.errors,
-            aggregator.elapsed_time.InSecondsF(),
-            FormatTimeAsIso8601(Time::Now()).c_str());
+    absl::FPrintF(out_.get(),
+                  "  <testsuite name=\"%s\" tests=\"%d\" "
+                  "failures=\"%d\" disabled=\"%d\" errors=\"%d\" time=\"%.3f\" "
+                  "timestamp=\"%s\">\n",
+                  testsuite_name, aggregator.tests, aggregator.failures,
+                  aggregator.disabled, aggregator.errors,
+                  aggregator.elapsed_time.InSecondsF(), now_timestamp);
 
-    for (const TestResult& result : results) {
-      fprintf(out_.get(),
-              "    <testcase name=\"%s\" status=\"run\" time=\"%.3f\""
-              "%s classname=\"%s\">\n",
-              result.GetTestName().c_str(), result.elapsed_time.InSecondsF(),
-              (result.timestamp
-                   ? StrCat({" timestamp=\"",
-                             FormatTimeAsIso8601(*result.timestamp), "\""})
-                         .c_str()
-                   : ""),
-              result.GetTestCaseName().c_str());
-      if (result.status != TestResult::TEST_SUCCESS) {
+    for (const raw_ref<const TestResult>& result : results) {
+      if (result->timestamp) {
+        Time::Exploded exploded;
+        result->timestamp->UTCExplode(&exploded);
+        absl::FPrintF(out_.get(),
+                      "    <testcase name=\"%s\" status=\"run\" time=\"%.3f\""
+                      " timestamp=\"%04d-%02d-%02dT%02d:%02d:%02d\""
+                      " classname=\"%s\">\n",
+                      result->GetTestName(), result->elapsed_time.InSecondsF(),
+                      exploded.year, exploded.month, exploded.day_of_month,
+                      exploded.hour, exploded.minute, exploded.second,
+                      testsuite_name);
+      } else {
+        absl::FPrintF(out_.get(),
+                      "    <testcase name=\"%s\" status=\"run\" time=\"%.3f\""
+                      " classname=\"%s\">\n",
+                      result->GetTestName(), result->elapsed_time.InSecondsF(),
+                      testsuite_name);
+      }
+      if (result->status != TestResult::TEST_SUCCESS) {
         // The actual failure message is not propagated up to here, as it's too
         // much work to escape it properly, and in case of failure, almost
         // always one needs to look into full log anyway.

@@ -8,8 +8,10 @@
 #include <map>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <vector>
 
+#include "base/compiler_specific.h"
 #include "base/threading/platform_thread.h"
 #include "base/time/time.h"
 
@@ -104,10 +106,10 @@ struct TestResult {
   std::string StatusAsString() const;
 
   // Returns the test name (e.g. "B" for "A.B").
-  std::string GetTestName() const;
+  std::string_view GetTestName() const LIFETIME_BOUND;
 
   // Returns the test case name (e.g. "A" for "A.B").
-  std::string GetTestCaseName() const;
+  std::string_view GetTestCaseName() const LIFETIME_BOUND;
 
   // Add link in the xml output.
   // See more in gtest_links.h.
