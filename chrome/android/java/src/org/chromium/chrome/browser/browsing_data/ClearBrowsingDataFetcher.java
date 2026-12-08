@@ -80,7 +80,7 @@ public class ClearBrowsingDataFetcher
      * shown yet.
      */
     public void requestInfoAboutOtherFormsOfBrowsingHistory(Profile profile) {
-        if (!OtherFormsOfHistoryDialogFragment.wasDialogShown()) {
+        if (!OtherFormsOfHistoryDialogFragment.wasDialogShown(profile)) {
             BrowsingDataBridge.getForProfile(profile)
                     .requestInfoAboutOtherFormsOfBrowsingHistory(this);
         }

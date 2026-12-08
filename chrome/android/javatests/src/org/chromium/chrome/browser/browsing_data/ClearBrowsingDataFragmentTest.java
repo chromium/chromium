@@ -104,6 +104,7 @@ import org.chromium.chrome.browser.password_manager.FakePasswordCheckupClientHel
 import org.chromium.chrome.browser.password_manager.FakePasswordManagerBackendSupportHelper;
 import org.chromium.chrome.browser.password_manager.PasswordCheckupClientHelperFactory;
 import org.chromium.chrome.browser.password_manager.PasswordManagerBackendSupportHelper;
+import org.chromium.chrome.browser.preferences.Pref;
 import org.chromium.chrome.browser.privacy.settings.PrivacySettings;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.search_engines.TemplateUrlServiceFactory;
@@ -131,6 +132,7 @@ import org.chromium.components.search_engines.TemplateUrl;
 import org.chromium.components.search_engines.TemplateUrlService;
 import org.chromium.components.signin.test.util.TestAccounts;
 import org.chromium.components.sync.DataType;
+import org.chromium.components.user_prefs.UserPrefs;
 
 import java.util.Arrays;
 import java.util.List;
@@ -645,7 +647,13 @@ public class ClearBrowsingDataFragmentTest {
     public void testDialogAboutOtherFormsOfBrowsingHistory() throws Exception {
         // Sign in.
         mSigninTestRule.addAccountThenSignin(TestAccounts.ACCOUNT1);
-        OtherFormsOfHistoryDialogFragment.clearShownPreferenceForTesting();
+        // Start with the dialog not shown yet.
+        ThreadUtils.runOnUiThreadBlocking(
+                () ->
+                        UserPrefs.get(mActivityTestRule.getProfile(false))
+                                .setBoolean(
+                                        Pref.CLEAR_BROWSING_DATA_OTHER_FORMS_OF_HISTORY_DIALOG_SHOWN,
+                                        false));
 
         // History is not selected. We still need to select some other datatype, otherwise the
         // "Clear" button won't be enabled.

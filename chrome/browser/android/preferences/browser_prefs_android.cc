@@ -28,6 +28,8 @@ void RegisterPrefs(PrefRegistrySimple* registry) {
 void RegisterUserProfilePrefs(user_prefs::PrefRegistrySyncable* registry) {
   NotificationPlatformBridgeAndroid::RegisterProfilePrefs(registry);
   // Keep sorted by pref name, so that CLs adding prefs rarely conflict.
+  registry->RegisterBooleanPref(
+      prefs::kClearBrowsingDataOtherFormsOfHistoryDialogShown, false);
   registry->RegisterBooleanPref(prefs::kCrossDeviceImportFinishedAllSettings,
                                 true);
   registry->RegisterBooleanPref(prefs::kCrossDeviceImportFinishedNonNtpSettings,
@@ -80,6 +82,10 @@ base::span<const MigratedPref> GetMigratedPrefs() {
        prefs::kSharingLastSharedComponentName, kString},
       // Added 12/2026.
       {"history_home_show_info", prefs::kHistoryHomeShowInfo, kBoolean},
+      // Added 12/2026.
+      {"org.chromium.chrome.browser.settings.privacy."
+       "PREF_OTHER_FORMS_OF_HISTORY_DIALOG_SHOWN",
+       prefs::kClearBrowsingDataOtherFormsOfHistoryDialogShown, kBoolean},
   };
   return kMigratedPrefs;
 }

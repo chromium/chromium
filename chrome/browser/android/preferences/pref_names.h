@@ -11,6 +11,13 @@
 // CLs adding prefs rarely conflict.
 namespace prefs {
 
+// Boolean that is true once the Clear browsing data dialog about other forms
+// of browsing history has been shown. Migrated from the Android
+// SharedPreferences key
+// "org.chromium.chrome.browser.settings.privacy.PREF_OTHER_FORMS_OF_HISTORY_DIALOG_SHOWN".
+inline constexpr char kClearBrowsingDataOtherFormsOfHistoryDialogShown[] =
+    "browser.clear_data.other_forms_of_history_dialog_shown";
+
 // Boolean that is false while the Synced Set Up cross-device setting import
 // (for all settings, including NTP settings) is still pending after the First
 // Run Experience, and true once it has finished. Migrated from the Android

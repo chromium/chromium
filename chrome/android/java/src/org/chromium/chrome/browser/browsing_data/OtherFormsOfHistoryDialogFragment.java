@@ -15,31 +15,43 @@ import android.widget.TextView;
 
 import androidx.appcompat.app.AlertDialog;
 import androidx.fragment.app.DialogFragment;
-import androidx.fragment.app.FragmentActivity;
+import androidx.fragment.app.FragmentManager;
 
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.R;
-import org.chromium.chrome.browser.preferences.ChromePreferenceKeys;
-import org.chromium.chrome.browser.preferences.ChromeSharedPreferences;
+import org.chromium.chrome.browser.preferences.Pref;
+import org.chromium.chrome.browser.profiles.Profile;
+import org.chromium.chrome.browser.settings.ProfileDependentSetting;
 import org.chromium.chrome.browser.tab.TabLaunchType;
 import org.chromium.chrome.browser.tabmodel.document.ChromeAsyncTabLauncher;
 import org.chromium.components.embedder_support.util.UrlConstants;
+import org.chromium.components.user_prefs.UserPrefs;
 import org.chromium.ui.text.ChromeClickableSpan;
 import org.chromium.ui.text.SpanApplier;
 
 /** Informs the user about the existence of other forms of browsing history. */
 @NullMarked
 public class OtherFormsOfHistoryDialogFragment extends DialogFragment
-        implements DialogInterface.OnClickListener {
+        implements DialogInterface.OnClickListener, ProfileDependentSetting {
     private static final String TAG = "OtherFormsOfHistoryDialogFragment";
+
+    private @Nullable Profile mProfile;
 
     /**
      * Show the dialog.
-     * @param activity The activity in which to show the dialog.
+     *
+     * @param fragmentManager The {@link FragmentManager} in which to show the dialog.
+     * @param profile The profile whose browsing data was cleared.
      */
-    public void show(FragmentActivity activity) {
-        show(activity.getSupportFragmentManager(), TAG);
+    public void show(FragmentManager fragmentManager, Profile profile) {
+        mProfile = profile;
+        show(fragmentManager, TAG);
+    }
+
+    @Override
+    public void setProfile(Profile profile) {
+        mProfile = profile;
     }
 
     @Override
@@ -84,7 +96,7 @@ public class OtherFormsOfHistoryDialogFragment extends DialogFragment
 
         // Remember that the dialog about other forms of browsing history has been shown
         // to the user.
-        recordDialogWasShown(true);
+        if (mProfile != null) recordDialogWasShown(mProfile, true);
 
         // Finishes the ClearBrowsingDataPreferences activity that created this dialog.
         getActivity().finish();
@@ -92,30 +104,22 @@ public class OtherFormsOfHistoryDialogFragment extends DialogFragment
 
     /**
      * Sets the preference indicating whether this dialog was already shown.
+     *
+     * @param profile The profile for which to record the preference.
      * @param shown Whether the dialog was shown.
      */
-    private static void recordDialogWasShown(boolean shown) {
-        ChromeSharedPreferences.getInstance()
-                .writeBoolean(
-                        ChromePreferenceKeys.SETTINGS_PRIVACY_OTHER_FORMS_OF_HISTORY_DIALOG_SHOWN,
-                        shown);
+    private static void recordDialogWasShown(Profile profile, boolean shown) {
+        // Incognito shares the original profile's value.
+        UserPrefs.get(profile.getOriginalProfile())
+                .setBoolean(Pref.CLEAR_BROWSING_DATA_OTHER_FORMS_OF_HISTORY_DIALOG_SHOWN, shown);
     }
 
     /**
+     * @param profile The profile to check.
      * @return Whether the dialog has already been shown to the user before.
      */
-    static boolean wasDialogShown() {
-        return ChromeSharedPreferences.getInstance()
-                .readBoolean(
-                        ChromePreferenceKeys.SETTINGS_PRIVACY_OTHER_FORMS_OF_HISTORY_DIALOG_SHOWN,
-                        false);
-    }
-
-    /**
-     * For testing purposes, resets the preference indicating that this dialog has been shown
-     * to false.
-     */
-    static void clearShownPreferenceForTesting() {
-        recordDialogWasShown(false);
+    static boolean wasDialogShown(Profile profile) {
+        return UserPrefs.get(profile.getOriginalProfile())
+                .getBoolean(Pref.CLEAR_BROWSING_DATA_OTHER_FORMS_OF_HISTORY_DIALOG_SHOWN);
     }
 }

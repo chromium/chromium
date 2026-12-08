@@ -808,10 +808,6 @@ public final class ChromePreferenceKeys {
     public static final String SETTINGS_DEVELOPER_TRACING_CATEGORIES = "tracing_categories";
     public static final String SETTINGS_DEVELOPER_TRACING_MODE = "tracing_mode";
 
-    public static final String SETTINGS_PRIVACY_OTHER_FORMS_OF_HISTORY_DIALOG_SHOWN =
-            "org.chromium.chrome.browser.settings.privacy."
-                    + "PREF_OTHER_FORMS_OF_HISTORY_DIALOG_SHOWN";
-
     /** Stores the timestamp of the last performed Safety check. */
     public static final String SETTINGS_SAFETY_CHECK_LAST_RUN_TIMESTAMP =
             "Chrome.SafetyCheck.LastRunTimestamp";
@@ -1284,7 +1280,8 @@ public final class ChromePreferenceKeys {
                 SETTINGS_DEVELOPER_ENABLED,
                 SETTINGS_DEVELOPER_TRACING_CATEGORIES,
                 SETTINGS_DEVELOPER_TRACING_MODE,
-                SETTINGS_PRIVACY_OTHER_FORMS_OF_HISTORY_DIALOG_SHOWN,
+                // Migrated 12/2026 to prefs::kClearBrowsingDataOtherFormsOfHistoryDialogShown.
+                "org.chromium.chrome.browser.settings.privacy.PREF_OTHER_FORMS_OF_HISTORY_DIALOG_SHOWN",
                 SETTINGS_WEBSITE_FAILED_BUILD_VERSION,
                 SIGNIN_PROMO_LAST_SHOWN_ACCOUNT_NAMES,
                 SIGNIN_PROMO_LAST_SHOWN_MAJOR_VERSION,

@@ -536,9 +536,9 @@ public class ClearBrowsingDataFragment extends ChromeBaseSettingsFragment
         if (MultiWindowUtils.isActivityVisible(getActivity())
                 && getSelectedOptions().contains(DialogOption.CLEAR_HISTORY)
                 && mFetcher.isDialogAboutOtherFormsOfBrowsingHistoryEnabled()
-                && !OtherFormsOfHistoryDialogFragment.wasDialogShown()) {
+                && !OtherFormsOfHistoryDialogFragment.wasDialogShown(getProfile())) {
             mDialogAboutOtherFormsOfBrowsingHistory = new OtherFormsOfHistoryDialogFragment();
-            mDialogAboutOtherFormsOfBrowsingHistory.show(getActivity());
+            mDialogAboutOtherFormsOfBrowsingHistory.show(getChildFragmentManager(), getProfile());
             dismissProgressDialog();
         } else {
             dismissProgressDialog();
