@@ -1,0 +1,65 @@
+Tests asynchronous call stacks for async functions.
+Set timer for test function.
+Captured call stacks in no particular order:
+Call stack:
+    0) doTestChainedPromises (async-callstack-async-await2.js:62)
+    [await]
+    0) testFunctionTimeout (async-callstack-async-await2.js:45)
+    [setTimeout]
+    0) testFunction (async-callstack-async-await2.js:38)
+    [setTimeout]
+    0) scheduleTestFunction <omitted>
+    <... skipped remaining frames ...>
+
+Call stack:
+    0) doTestChainedPromises (async-callstack-async-await2.js:64)
+    [await]
+    0) testFunctionTimeout (async-callstack-async-await2.js:45)
+    [setTimeout]
+    0) testFunction (async-callstack-async-await2.js:38)
+    [setTimeout]
+    0) scheduleTestFunction <omitted>
+    <... skipped remaining frames ...>
+
+Call stack:
+    0) doTestChainedPromises (async-callstack-async-await2.js:66)
+    [await]
+    0) testFunctionTimeout (async-callstack-async-await2.js:45)
+    [setTimeout]
+    0) testFunction (async-callstack-async-await2.js:38)
+    [setTimeout]
+    0) scheduleTestFunction <omitted>
+    <... skipped remaining frames ...>
+
+Call stack:
+    0) doTestChainedPromises (async-callstack-async-await2.js:68)
+    [await]
+    0) testFunctionTimeout (async-callstack-async-await2.js:45)
+    [setTimeout]
+    0) testFunction (async-callstack-async-await2.js:38)
+    [setTimeout]
+    0) scheduleTestFunction <omitted>
+    <... skipped remaining frames ...>
+
+Call stack:
+    0) thenCallback (async-callstack-async-await2.js:50)
+    1) doTestChainedPromises (async-callstack-async-await2.js:69)
+    [await]
+    0) testFunctionTimeout (async-callstack-async-await2.js:45)
+    [setTimeout]
+    0) testFunction (async-callstack-async-await2.js:38)
+    [setTimeout]
+    0) scheduleTestFunction <omitted>
+    <... skipped remaining frames ...>
+
+Call stack:
+    0) thenCallback (async-callstack-async-await2.js:50)
+    1) doTestChainedPromisesJSON (async-callstack-async-await2.js:81)
+    [await]
+    0) testFunctionTimeout (async-callstack-async-await2.js:45)
+    [setTimeout]
+    0) testFunction (async-callstack-async-await2.js:38)
+    [setTimeout]
+    0) scheduleTestFunction <omitted>
+    <... skipped remaining frames ...>
+
