@@ -129,13 +129,6 @@ class WebuiOmniboxHandler : public ContextualSearchboxHandler,
                           tabs::TabInterface* tab) override;
 
  private:
-  // When the omnibox is hosted in a tab, e.g. for debug, it must remain
-  // connected with the host window's OmniboxController. These methods
-  // support disconnect and reconnect as the window changes to avoid UAF.
-  void OnTabWillDetach(tabs::TabInterface* tab,
-                       tabs::TabInterface::DetachReason reason);
-  void OnTabDidInsert(tabs::TabInterface* tab);
-
   void UpdateAimButtonVisibility();
 
   // Delegate to observe WebContents.
@@ -171,8 +164,6 @@ class WebuiOmniboxHandler : public ContextualSearchboxHandler,
   PrefChangeRegistrar pref_change_registrar_;
   base::CallbackListSubscription aim_eligibility_subscription_;
   base::CallbackListSubscription ai_mode_config_subscription_;
-  base::CallbackListSubscription tab_will_detach_subscription_;
-  base::CallbackListSubscription tab_did_insert_subscription_;
 
   raw_ptr<MetricsReporter> metrics_reporter_;
 

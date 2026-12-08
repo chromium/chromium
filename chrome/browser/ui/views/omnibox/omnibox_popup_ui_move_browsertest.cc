@@ -20,6 +20,9 @@
 #include "chrome/browser/ui/omnibox/omnibox_next_features.h"
 #include "chrome/browser/ui/omnibox/omnibox_popup_state_manager.h"
 #include "chrome/browser/ui/omnibox/omnibox_popup_view.h"
+#include "chrome/browser/ui/tabs/tab_enums.h"
+#include "chrome/browser/ui/tabs/tab_model.h"
+#include "chrome/browser/ui/tabs/tab_strip_model.h"
 #include "chrome/browser/ui/views/frame/browser_view.h"
 #include "chrome/browser/ui/views/location_bar/location_bar_view.h"
 #include "chrome/browser/ui/views/omnibox/omnibox_popup_aim_presenter.h"
@@ -34,7 +37,9 @@
 #include "chrome/browser/ui/webui/omnibox_popup/omnibox_popup_window_context.h"
 #include "chrome/browser/ui/webui/webui_embedding_context.h"
 #include "chrome/common/chrome_features.h"
+#include "chrome/common/webui_url_constants.h"
 #include "chrome/test/base/in_process_browser_test.h"
+#include "chrome/test/base/ui_test_utils.h"
 #include "components/contextual_search/contextual_search_session_handle.h"
 #include "components/keyed_service/content/browser_context_dependency_manager.h"
 #include "components/keyed_service/core/keyed_service.h"
@@ -51,6 +56,8 @@
 #include "third_party/metrics_proto/omnibox_event.pb.h"
 #include "ui/gfx/geometry/size.h"
 #include "ui/gfx/range/range.h"
+#include "url/gurl.h"
+#include "url/url_constants.h"
 
 namespace {
 
@@ -242,6 +249,133 @@ IN_PROC_BROWSER_TEST_F(OmniboxPopupUIMoveBrowserTest,
   StartAutocomplete(browser(), u"baz");
   EXPECT_TRUE(base::test::RunUntil(
       [&]() { return GetPageResultInput(contents) == "baz"; }));
+}
+
+// The popup page can also be loaded in a tab. Its helper follows the tab to
+// another window even after the page navigates away and no page handler is
+// alive, so the old window can close and the page can be loaded again.
+IN_PROC_BROWSER_TEST_F(OmniboxPopupUIMoveBrowserTest,
+                       TabMovesWhileNavigatedAway) {
+  BrowserWindowInterface* old_browser = CreateBrowser(browser()->GetProfile());
+  const GURL popup_url(chrome::kChromeUIOmniboxPopupURL);
+  ASSERT_TRUE(ui_test_utils::NavigateToURL(old_browser, popup_url));
+  TabStripModel* old_tab_strip = old_browser->GetTabStripModel();
+  content::WebContents* contents = old_tab_strip->GetActiveWebContents();
+  ASSERT_TRUE(base::test::RunUntil(
+      [&]() { return GetPopupUI(contents)->omnibox_handler(); }));
+  OmniboxPopupWebContentsHelper* helper =
+      OmniboxPopupWebContentsHelper::FromWebContents(contents);
+  ASSERT_TRUE(helper);
+  EXPECT_EQ(helper->get_omnibox_controller(),
+            GetOmniboxController(old_browser));
+
+  // Navigating away destroys the page and its handlers, but not the helper.
+  ASSERT_TRUE(
+      ui_test_utils::NavigateToURL(old_browser, GURL(url::kAboutBlankURL)));
+  ASSERT_EQ(helper, OmniboxPopupWebContentsHelper::FromWebContents(contents));
+
+  // Keep the old window open after its tab is moved out.
+  ASSERT_TRUE(ui_test_utils::NavigateToURLWithDisposition(
+      old_browser, GURL(url::kAboutBlankURL),
+      ui::mojom::WindowOpenDisposition::kNewBackgroundTab,
+      ui_test_utils::BROWSER_TEST_WAIT_FOR_LOAD_STOP));
+
+  std::unique_ptr<tabs::TabModel> tab = old_tab_strip->DetachTabAtForInsertion(
+      old_tab_strip->GetIndexOfWebContents(contents));
+  ASSERT_TRUE(tab);
+  EXPECT_FALSE(helper->get_omnibox_controller());
+  browser()->GetTabStripModel()->InsertDetachedTabAt(0, std::move(tab),
+                                                     AddTabTypes::ADD_ACTIVE);
+  EXPECT_EQ(helper->get_omnibox_controller(), GetOmniboxController(browser()));
+
+  // The old window's `OmniboxController` is destroyed with the window.
+  CloseBrowserSynchronously(old_browser);
+
+  // Loading the page again connects it to the new window's omnibox.
+  ASSERT_EQ(browser()->GetTabStripModel()->GetActiveWebContents(), contents);
+  ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), popup_url));
+  ASSERT_TRUE(base::test::RunUntil(
+      [&]() { return GetPopupUI(contents)->omnibox_handler(); }));
+  EXPECT_EQ(helper->get_omnibox_controller(), GetOmniboxController(browser()));
+}
+
+// When a loaded popup page's tab moves to another window, the page's handlers
+// move with it, so the old window can close and the page keeps working.
+IN_PROC_BROWSER_TEST_F(OmniboxPopupUIMoveBrowserTest, LoadedPageMovesWithTab) {
+  BrowserWindowInterface* old_browser = CreateBrowser(browser()->GetProfile());
+  ASSERT_TRUE(ui_test_utils::NavigateToURL(
+      old_browser, GURL(chrome::kChromeUIOmniboxPopupURL)));
+  TabStripModel* old_tab_strip = old_browser->GetTabStripModel();
+  content::WebContents* contents = old_tab_strip->GetActiveWebContents();
+  OmniboxPopupUI* popup_ui = GetPopupUI(contents);
+  ASSERT_TRUE(base::test::RunUntil([&]() {
+    return popup_ui->omnibox_handler() && popup_ui->popup_handler();
+  }));
+
+  // Keep the old window open after its tab is moved out.
+  ASSERT_TRUE(ui_test_utils::NavigateToURLWithDisposition(
+      old_browser, GURL(url::kAboutBlankURL),
+      ui::mojom::WindowOpenDisposition::kNewBackgroundTab,
+      ui_test_utils::BROWSER_TEST_WAIT_FOR_LOAD_STOP));
+
+  std::unique_ptr<tabs::TabModel> tab = old_tab_strip->DetachTabAtForInsertion(
+      old_tab_strip->GetIndexOfWebContents(contents));
+  ASSERT_TRUE(tab);
+  browser()->GetTabStripModel()->InsertDetachedTabAt(0, std::move(tab),
+                                                     AddTabTypes::ADD_ACTIVE);
+
+  // The old window's `OmniboxController` is destroyed with the window.
+  CloseBrowserSynchronously(old_browser);
+
+  // The same page shows results from the new window's omnibox.
+  ASSERT_EQ(GetPopupUI(contents), popup_ui);
+  StartAutocomplete(browser(), u"bar");
+  EXPECT_TRUE(base::test::RunUntil(
+      [&]() { return GetPageResultInput(contents) == "bar"; }));
+}
+
+// Some reparenting paths, such as "Show as tab" for a popup window, destroy the
+// tab and wrap the popup page's `WebContents` in a new tab in another window.
+// The helper follows the new tab, so the page can be loaded again after the
+// old window closes.
+IN_PROC_BROWSER_TEST_F(OmniboxPopupUIMoveBrowserTest,
+                       TabReparentedIntoNewTabModel) {
+  BrowserWindowInterface* old_browser = CreateBrowser(browser()->GetProfile());
+  const GURL popup_url(chrome::kChromeUIOmniboxPopupURL);
+  ASSERT_TRUE(ui_test_utils::NavigateToURL(old_browser, popup_url));
+  TabStripModel* old_tab_strip = old_browser->GetTabStripModel();
+  content::WebContents* contents = old_tab_strip->GetActiveWebContents();
+  ASSERT_TRUE(base::test::RunUntil(
+      [&]() { return GetPopupUI(contents)->omnibox_handler(); }));
+  OmniboxPopupWebContentsHelper* helper =
+      OmniboxPopupWebContentsHelper::FromWebContents(contents);
+  ASSERT_TRUE(helper);
+
+  // Keep the old window open after its tab is moved out.
+  ASSERT_TRUE(ui_test_utils::NavigateToURLWithDisposition(
+      old_browser, GURL(url::kAboutBlankURL),
+      ui::mojom::WindowOpenDisposition::kNewBackgroundTab,
+      ui_test_utils::BROWSER_TEST_WAIT_FOR_LOAD_STOP));
+
+  // Detaching this way destroys the tab but keeps the `WebContents`.
+  std::unique_ptr<content::WebContents> detached_contents =
+      old_tab_strip->DetachWebContentsAtForInsertion(
+          old_tab_strip->GetIndexOfWebContents(contents));
+  ASSERT_EQ(detached_contents.get(), contents);
+  ASSERT_EQ(helper, OmniboxPopupWebContentsHelper::FromWebContents(contents));
+  EXPECT_FALSE(helper->get_omnibox_controller());
+  browser()->GetTabStripModel()->AppendWebContents(std::move(detached_contents),
+                                                   /*foreground=*/true);
+  EXPECT_EQ(helper->get_omnibox_controller(), GetOmniboxController(browser()));
+
+  CloseBrowserSynchronously(old_browser);
+
+  // Reloading the page connects it to the new window's omnibox.
+  ASSERT_EQ(browser()->GetTabStripModel()->GetActiveWebContents(), contents);
+  ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), popup_url));
+  ASSERT_TRUE(base::test::RunUntil(
+      [&]() { return GetPopupUI(contents)->omnibox_handler(); }));
+  EXPECT_EQ(helper->get_omnibox_controller(), GetOmniboxController(browser()));
 }
 
 // Tests moving the AI Mode popup, whose handler runs its own autocomplete.

@@ -5,9 +5,11 @@
 #ifndef CHROME_BROWSER_UI_WEBUI_OMNIBOX_POPUP_OMNIBOX_POPUP_WEB_CONTENTS_HELPER_H_
 #define CHROME_BROWSER_UI_WEBUI_OMNIBOX_POPUP_OMNIBOX_POPUP_WEB_CONTENTS_HELPER_H_
 
+#include "base/callback_list.h"
 #include "base/functional/callback.h"
 #include "base/memory/raw_ptr.h"
 #include "chrome/browser/ui/webui/cr_components/searchbox/searchbox_handler.h"
+#include "components/tabs/public/tab_interface.h"
 #include "content/public/browser/web_contents_user_data.h"
 
 class OmniboxController;
@@ -19,6 +21,13 @@ class WebContents;
 
 // Records the window that embeds a WebUI omnibox popup, and makes its
 // `OmniboxController` and searchbox delegate available to the `OmniboxPopupUI`.
+//
+// When the popup is hosted in a tab, the helper follows the tab across
+// browser windows so that it never points at the `OmniboxController` of a
+// window that the tab has left (and which may then be destroyed). This does
+// not rely on any page handler being alive, since the WebUI can be navigated
+// away and back while the tab moves. A loaded page's `OmniboxPopupUI` listens
+// with `RegisterTabWindowChanged()` to rebind its handlers.
 class OmniboxPopupWebContentsHelper
     : public content::WebContentsUserData<OmniboxPopupWebContentsHelper> {
  public:
@@ -45,8 +54,17 @@ class OmniboxPopupWebContentsHelper
     return searchbox_delegate_;
   }
 
-  // For tests and popups hosted in a tab. Popups in a window use
-  // `AttachToWindow()`.
+  // For a popup hosted in a tab, runs `callback` with the new window's
+  // `OmniboxController` when the tab leaves a window (null) or lands in one.
+  // It runs while the old window still embeds the tab, so the page's handlers
+  // can let go of it.
+  using TabWindowChangedCallback =
+      base::RepeatingCallback<void(OmniboxController*)>;
+  base::CallbackListSubscription RegisterTabWindowChanged(
+      TabWindowChangedCallback callback);
+
+  // For tests. Popups in a window use `AttachToWindow()`, and popups hosted in
+  // a tab follow their tab.
   void set_omnibox_controller(OmniboxController* controller) {
     omnibox_controller_ = controller;
   }
@@ -64,9 +82,28 @@ class OmniboxPopupWebContentsHelper
  private:
   friend class content::WebContentsUserData<OmniboxPopupWebContentsHelper>;
 
+  // Follows `tab`, or forgets the controller if `tab` is null.
+  void ObserveTab(tabs::TabInterface* tab);
+  // Follows the tab that now hosts the `WebContents`, if any.
+  void OnTabInterfaceChanged();
+  // Clears the controller of the window that `tab` is leaving.
+  void OnTabWillDetach(tabs::TabInterface* tab,
+                       tabs::TabInterface::DetachReason reason);
+  // Picks up the controller of the window that `tab` was inserted into.
+  void OnTabDidInsert(tabs::TabInterface* tab);
+  // Records `controller` for a popup hosted in a tab, and notifies the
+  // `RegisterTabWindowChanged()` callbacks if it changed.
+  void SetTabWindowController(OmniboxController* controller);
+
   raw_ptr<OmniboxController> omnibox_controller_ = nullptr;
   raw_ptr<SearchboxHandler::Delegate> searchbox_delegate_ = nullptr;
   AdvanceFocusCallback advance_focus_callback_;
+
+  base::RepeatingCallbackList<void(OmniboxController*)>
+      tab_window_changed_callbacks_;
+  base::CallbackListSubscription tab_interface_changed_subscription_;
+  base::CallbackListSubscription tab_will_detach_subscription_;
+  base::CallbackListSubscription tab_did_insert_subscription_;
 
   WEB_CONTENTS_USER_DATA_KEY_DECL();
 };
