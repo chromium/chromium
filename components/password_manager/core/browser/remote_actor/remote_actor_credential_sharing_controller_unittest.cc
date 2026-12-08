@@ -30,6 +30,7 @@
 #include "components/password_manager/core/browser/password_form.h"
 #include "components/password_manager/core/browser/password_form_digest.h"
 #include "components/password_manager/core/browser/password_manager_util.h"
+#include "components/password_manager/core/browser/password_store/password_store_backend_error.h"
 #include "components/password_manager/core/browser/password_store/stored_credential.h"
 #include "components/password_manager/core/browser/password_store/test_password_store.h"
 #include "components/password_manager/core/browser/password_string.h"
@@ -184,7 +185,7 @@ class RemoteActorCredentialSharingControllerTest : public testing::Test {
 
   std::string gaia_id() const { return account_info_.GetGaiaId().ToString(); }
 
-  void AddProfileLogin(std::string_view url_spec = "https://google.com",
+  void AddProfileLogin(std::string_view url_spec = "https://example.com",
                        std::u16string_view username = u"user",
                        std::u16string_view password = u"pass") {
     StoredCredential credential = MakeCredential(url_spec, username, password);
@@ -197,7 +198,7 @@ class RemoteActorCredentialSharingControllerTest : public testing::Test {
     account_store_->AddLogin(std::move(credential));
   }
 
-  void AddAccountLogin(std::string_view url_spec = "https://google.com",
+  void AddAccountLogin(std::string_view url_spec = "https://example.com",
                        std::u16string_view username = u"user",
                        std::u16string_view password = u"pass") {
     AddAccountLogin(MakeCredential(url_spec, username, password));
@@ -205,11 +206,15 @@ class RemoteActorCredentialSharingControllerTest : public testing::Test {
 
   std::unique_ptr<RemoteActorCredentialSharingController> CreateController(
       PasswordManagerClient* client,
-      RemoteActorCredentialSharingService* sharing_service) {
+      RemoteActorCredentialSharingService* sharing_service,
+      PasswordStoreInterface* profile_store = nullptr,
+      PasswordStoreInterface* account_store = nullptr,
+      bool use_default_stores = true) {
     return std::make_unique<RemoteActorCredentialSharingController>(
         identity_test_env_.identity_manager(), &sync_service_,
-        profile_store_.get(), account_store_.get(), sharing_service, client,
-        &delegate_);
+        use_default_stores ? profile_store_.get() : profile_store,
+        use_default_stores ? account_store_.get() : account_store,
+        sharing_service, client, &delegate_);
   }
 
   std::unique_ptr<RemoteActorCredentialSharingController> CreateController() {
@@ -217,7 +222,7 @@ class RemoteActorCredentialSharingControllerTest : public testing::Test {
   }
 
   std::unique_ptr<RemoteActorCredentialSharingController> StartController(
-      std::string_view domain = "google.com",
+      std::string_view domain = "example.com",
       RemoteActorCredentialSharingController::ResultCallback callback =
           base::DoNothing()) {
     auto controller = CreateController();
@@ -228,7 +233,7 @@ class RemoteActorCredentialSharingControllerTest : public testing::Test {
   RemoteActorCredentialSharingResult RunSharingFlowAndSelect() {
     AddAccountLogin();
     base::test::TestFuture<RemoteActorCredentialSharingResult> result;
-    auto controller = StartController("google.com", result.GetCallback());
+    auto controller = StartController("example.com", result.GetCallback());
     std::vector<std::unique_ptr<PasswordForm>> credentials =
         delegate_.TakeShownCredentials();
     EXPECT_EQ(credentials.size(), 1u);
@@ -259,7 +264,7 @@ TEST_F(RemoteActorCredentialSharingControllerTest,
        RequestWithEmptyGaiaIdReturnsFalse) {
   base::test::TestFuture<RemoteActorCredentialSharingResult> result;
   auto controller = CreateController();
-  controller->Start(/*gaia_id=*/"", "google.com", kTaskId,
+  controller->Start(/*gaia_id=*/"", "example.com", kTaskId,
                     result.GetCallback());
   EXPECT_EQ(
       result.Get(),
@@ -268,10 +273,10 @@ TEST_F(RemoteActorCredentialSharingControllerTest,
 
 TEST_F(RemoteActorCredentialSharingControllerTest,
        SyncInactive_OnlyAccountStoreQueried) {
-  AddProfileLogin("https://google.com", u"profile_user");
-  AddAccountLogin("https://google.com", u"account_user");
+  AddProfileLogin("https://example.com", u"profile_user");
+  AddAccountLogin("https://example.com", u"account_user");
 
-  auto controller = StartController("google.com");
+  auto controller = StartController("example.com");
   EXPECT_THAT(delegate_.TakeShownCredentials(),
               UnorderedElementsAre(Pointee(
                   Field(&PasswordForm::username_value, u"account_user"))));
@@ -279,10 +284,10 @@ TEST_F(RemoteActorCredentialSharingControllerTest,
 
 TEST_F(RemoteActorCredentialSharingControllerTest,
        SyncInactive_LocalOnlyCredentialNotOffered) {
-  AddProfileLogin("https://google.com", u"local_only_user");
+  AddProfileLogin("https://example.com", u"local_only_user");
 
   base::test::TestFuture<RemoteActorCredentialSharingResult> result;
-  auto controller = StartController("google.com", result.GetCallback());
+  auto controller = StartController("example.com", result.GetCallback());
   EXPECT_EQ(result.Get(),
             RemoteActorCredentialSharingResult::kNoPasswordsFound);
 }
@@ -359,10 +364,10 @@ TEST_F(RemoteActorCredentialSharingControllerTest,
   // Explicitly exercise the legacy sync-the-feature state where synced
   // passwords reside in the profile store.
   sync_service_.SetSignedIn(signin::ConsentLevel::kSync);
-  AddProfileLogin("https://google.com", u"profile_user");
-  AddAccountLogin("https://google.com", u"account_user");
+  AddProfileLogin("https://example.com", u"profile_user");
+  AddAccountLogin("https://example.com", u"account_user");
 
-  auto controller = StartController("google.com");
+  auto controller = StartController("example.com");
   EXPECT_THAT(delegate_.TakeShownCredentials(),
               UnorderedElementsAre(Pointee(
                   Field(&PasswordForm::username_value, u"profile_user"))));
@@ -373,7 +378,7 @@ TEST_F(RemoteActorCredentialSharingControllerTest,
   sync_service_.SetTrustedVaultKeyRequired(true);
 
   base::test::TestFuture<RemoteActorCredentialSharingResult> result;
-  auto controller = StartController("google.com", result.GetCallback());
+  auto controller = StartController("example.com", result.GetCallback());
   EXPECT_EQ(
       result.Get(),
       RemoteActorCredentialSharingResult::kUserIdentityOrSyncStateInvalid);
@@ -416,25 +421,36 @@ TEST_F(RemoteActorCredentialSharingControllerTest,
 }
 
 TEST_F(RemoteActorCredentialSharingControllerTest,
-       DomainWithFullHttpUrl_IsCanonicalizedToOrigin) {
-  AddAccountLogin("http://example.com:8080", u"http_user");
+       DomainWithFullHttpsUrl_IsCanonicalizedToOrigin) {
+  AddAccountLogin("https://example.com:8443", u"https_user");
   mock_match_helper_.ExpectCallToGetAffiliatedAndGrouped(
       PasswordFormDigest(PasswordForm::Scheme::kHtml,
-                         "http://example.com:8080/",
-                         GURL("http://example.com:8080/")),
+                         "https://example.com:8443/",
+                         GURL("https://example.com:8443/")),
       /*affiliated_realms=*/{}, /*grouped_realms=*/{});
 
-  auto controller =
-      StartController("http://User:pw@Example.COM:8080/login?x=1");
+  auto controller = StartController("https://Example.COM:8443/login?x=1");
   EXPECT_THAT(delegate_.TakeShownCredentials(),
-              UnorderedElementsAre(
-                  Pointee(Field(&PasswordForm::username_value, u"http_user"))));
+              UnorderedElementsAre(Pointee(
+                  Field(&PasswordForm::username_value, u"https_user"))));
 }
 
 TEST_F(RemoteActorCredentialSharingControllerTest,
        DomainWithInvalidOrigin_IsRejected) {
   constexpr std::string_view kInvalidDomains[] = {
-      "", "https://", "://", "http://[invalid]", "example.com:invalid_port"};
+      "",
+      "https://",
+      "://",
+      "http://[invalid]",
+      "example.com:invalid_port",
+      "http://example.com",
+      "https://user:pass@example.com",
+      "google.com",
+      "accounts.google.com",
+      "gmail.com",
+      "127.0.0.1",
+      "localhost",
+      "example.com."};
   base::HistogramTester histograms;
   for (std::string_view domain : kInvalidDomains) {
     SCOPED_TRACE(domain);
@@ -454,12 +470,12 @@ TEST_F(RemoteActorCredentialSharingControllerTest,
   AddAccountLogin();
 
   base::test::TestFuture<RemoteActorCredentialSharingResult> result;
-  auto controller = StartController("google.com", result.GetCallback());
+  auto controller = StartController("example.com", result.GetCallback());
   std::vector<std::unique_ptr<PasswordForm>> credentials =
       delegate_.TakeShownCredentials();
   ASSERT_EQ(credentials.size(), 1u);
   EXPECT_EQ(credentials[0]->username_value, u"user");
-  EXPECT_EQ(delegate_.credential_domain(), "https://google.com");
+  EXPECT_EQ(delegate_.credential_domain(), "https://example.com");
 
   EXPECT_CALL(
       sharing_service_,
@@ -471,7 +487,7 @@ TEST_F(RemoteActorCredentialSharingControllerTest,
               Field(&ShareParams::password_data,
                     Property(&sync_pb::PasswordSpecificsData::password_value,
                              "pass")),
-              Field(&ShareParams::web_origin, "https://google.com"),
+              Field(&ShareParams::web_origin, "https://example.com"),
               Field(&ShareParams::task_id, "actor_id"),
               Field(&ShareParams::actor_oauth_client_id, IsEmpty()),
               Field(&ShareParams::task_namespace_id, Eq(std::nullopt)),
@@ -495,7 +511,7 @@ TEST_F(RemoteActorCredentialSharingControllerTest,
   auto controller = CreateController();
   controller->SetActorParameters(RemoteActorType::kSearch,
                                  "test_agent_client_id", 41);
-  controller->Start(gaia_id(), "google.com", kTaskId, result.GetCallback());
+  controller->Start(gaia_id(), "example.com", kTaskId, result.GetCallback());
 
   std::vector<std::unique_ptr<PasswordForm>> credentials =
       delegate_.TakeShownCredentials();
@@ -537,7 +553,7 @@ TEST_F(RemoteActorCredentialSharingControllerTest, SuccessFlow_CancelDialog) {
   AddAccountLogin();
 
   base::test::TestFuture<RemoteActorCredentialSharingResult> result;
-  auto controller = StartController("google.com", result.GetCallback());
+  auto controller = StartController("example.com", result.GetCallback());
   ASSERT_EQ(delegate_.TakeShownCredentials().size(), 1u);
 
   delegate_.SelectCredential(base::unexpected(
@@ -573,7 +589,7 @@ class RemoteActorCredentialSharingControllerReauthTest
     auto authenticator =
         std::make_unique<device_reauth::MockDeviceAuthenticator>();
     EXPECT_CALL(*authenticator, AuthenticateWithMessage(
-                                    ExpectedReauthMessage(u"google.com"), _))
+                                    ExpectedReauthMessage(u"example.com"), _))
         .WillOnce(base::test::RunOnceCallback<1>(auth_succeeds));
     EXPECT_CALL(mock_client_, GetDeviceAuthenticator)
         .WillOnce(Return(ByMove(std::move(authenticator))));
@@ -661,7 +677,7 @@ TEST_F(RemoteActorCredentialSharingControllerTest,
   EXPECT_CALL(mock_client_, GetDeviceAuthenticator)
       .WillOnce(Return(ByMove(std::move(authenticator))));
 
-  auto controller = StartController("google.com");
+  auto controller = StartController("example.com");
   std::vector<std::unique_ptr<PasswordForm>> credentials =
       delegate_.TakeShownCredentials();
   ASSERT_EQ(credentials.size(), 1u);
@@ -674,7 +690,7 @@ TEST_F(RemoteActorCredentialSharingControllerTest,
        FailureFlow_NoPasswordsFound) {
   base::HistogramTester histograms;
   base::test::TestFuture<RemoteActorCredentialSharingResult> result;
-  auto controller = StartController("google.com", result.GetCallback());
+  auto controller = StartController("example.com", result.GetCallback());
 
   EXPECT_EQ(result.Get(),
             RemoteActorCredentialSharingResult::kNoPasswordsFound);
@@ -688,7 +704,7 @@ TEST_F(RemoteActorCredentialSharingControllerTest,
   base::HistogramTester histograms;
   base::test::TestFuture<RemoteActorCredentialSharingResult> result;
   auto controller = CreateController(/*client=*/nullptr, &sharing_service_);
-  controller->Start(gaia_id(), "google.com", kTaskId, result.GetCallback());
+  controller->Start(gaia_id(), "example.com", kTaskId, result.GetCallback());
 
   EXPECT_EQ(result.Get(), RemoteActorCredentialSharingResult::kOtherError);
   histograms.ExpectUniqueSample(
@@ -703,7 +719,7 @@ TEST_F(RemoteActorCredentialSharingControllerTest,
   base::test::TestFuture<RemoteActorCredentialSharingResult> result;
   auto controller =
       CreateController(&mock_client_, /*sharing_service=*/nullptr);
-  controller->Start(gaia_id(), "google.com", kTaskId, result.GetCallback());
+  controller->Start(gaia_id(), "example.com", kTaskId, result.GetCallback());
 
   std::vector<std::unique_ptr<PasswordForm>> credentials =
       delegate_.TakeShownCredentials();
@@ -722,7 +738,7 @@ TEST_F(RemoteActorCredentialSharingControllerTest,
   base::HistogramTester histograms;
   base::test::TestFuture<RemoteActorCredentialSharingResult> result;
   auto controller = CreateController();
-  controller->Start(gaia_id(), "google.com", /*task_id=*/"",
+  controller->Start(gaia_id(), "example.com", /*task_id=*/"",
                     result.GetCallback());
 
   EXPECT_EQ(result.Get(), RemoteActorCredentialSharingResult::kOtherError);
@@ -749,7 +765,7 @@ TEST_F(RemoteActorCredentialSharingControllerTest,
   auto controller = CreateController();
   controller->SetActorParameters(RemoteActorType::kGemini, "", std::nullopt);
   controller->Start(
-      gaia_id(), "google.com", kTaskId,
+      gaia_id(), "example.com", kTaskId,
       base::BindOnce([](RemoteActorCredentialSharingResult) { FAIL(); }));
 
   std::vector<std::unique_ptr<PasswordForm>> credentials =
@@ -784,7 +800,7 @@ TEST_F(RemoteActorCredentialSharingControllerTest,
   auto controller = CreateController();
   controller->SetActorParameters(RemoteActorType::kGemini, "", std::nullopt);
   controller->Start(
-      gaia_id(), "google.com", kTaskId,
+      gaia_id(), "example.com", kTaskId,
       base::BindOnce([](RemoteActorCredentialSharingResult) { FAIL(); }));
 
   std::vector<std::unique_ptr<PasswordForm>> credentials =
@@ -813,7 +829,7 @@ TEST_F(RemoteActorCredentialSharingControllerTest,
   auto controller = CreateController(/*client=*/nullptr, &sharing_service_);
   controller->SetActorParameters(RemoteActorType::kGemini, "", std::nullopt);
   controller->Start(
-      gaia_id(), "google.com", kTaskId,
+      gaia_id(), "example.com", kTaskId,
       base::BindOnce([](RemoteActorCredentialSharingResult) { FAIL(); }));
 
   EXPECT_TRUE(controller->IsActive());
@@ -826,6 +842,76 @@ TEST_F(RemoteActorCredentialSharingControllerTest,
   histograms.ExpectUniqueSample(
       "PasswordManager.RemoteActorCredentialSharing.Gemini.Result",
       RemoteActorCredentialSharingResult::kOtherError, 1);
+}
+
+TEST_F(RemoteActorCredentialSharingControllerTest,
+       RequestFailsWhenPassphraseRequired) {
+  sync_service_.SetPassphraseRequired();
+
+  base::test::TestFuture<RemoteActorCredentialSharingResult> result;
+  auto controller = StartController("example.com", result.GetCallback());
+  EXPECT_EQ(
+      result.Get(),
+      RemoteActorCredentialSharingResult::kUserIdentityOrSyncStateInvalid);
+}
+
+TEST_F(RemoteActorCredentialSharingControllerTest,
+       StoreBackendErrorReturnsOtherError) {
+  AddAccountLogin("https://example.com", u"user");
+  account_store_->ReturnErrorOnRequest(
+      PasswordStoreBackendError(PasswordStoreBackendErrorType::kUncategorized));
+
+  base::test::TestFuture<RemoteActorCredentialSharingResult> result;
+  auto controller = StartController("example.com", result.GetCallback());
+  EXPECT_EQ(result.Get(), RemoteActorCredentialSharingResult::kOtherError);
+}
+
+TEST_F(RemoteActorCredentialSharingControllerTest,
+       UnrelatedInactionableStoreErrorDoesNotBlockSharing) {
+  AddAccountLogin("https://example.com", u"user");
+  account_store_->SetError(ActionableError::kInactionable);
+
+  auto controller = StartController("example.com");
+  EXPECT_THAT(delegate_.TakeShownCredentials(),
+              UnorderedElementsAre(
+                  Pointee(Field(&PasswordForm::username_value, u"user"))));
+}
+
+TEST_F(RemoteActorCredentialSharingControllerTest,
+       NullSyncedStoreReturnsOtherError) {
+  base::test::TestFuture<RemoteActorCredentialSharingResult> result;
+  auto controller = CreateController(
+      &mock_client_, &sharing_service_, /*profile_store=*/nullptr,
+      /*account_store=*/nullptr, /*use_default_stores=*/false);
+  controller->Start(gaia_id(), "example.com", kTaskId, result.GetCallback());
+  EXPECT_EQ(result.Get(), RemoteActorCredentialSharingResult::kOtherError);
+}
+
+TEST_F(RemoteActorCredentialSharingControllerTest,
+       GoogleAndGaiaLoginsFilteredOut) {
+  AddAccountLogin("https://example.com", u"valid_user");
+  AddAccountLogin("https://accounts.google.com", u"gaia_user");
+
+  StoredCredential google_url =
+      MakeCredential("https://example.com", u"google_url_user");
+  google_url.url = GURL("https://google.com/login");
+  AddAccountLogin(std::move(google_url));
+
+  StoredCredential google_affiliated =
+      MakeCredential("https://example.com", u"google_affiliated_user");
+  google_affiliated.affiliated_web_realm = "https://accounts.google.com/";
+  AddAccountLogin(std::move(google_affiliated));
+
+  mock_match_helper_.ExpectCallToGetAffiliatedAndGrouped(
+      PasswordFormDigest(PasswordForm::Scheme::kHtml, "https://example.com/",
+                         GURL("https://example.com/")),
+      /*affiliated_realms=*/{"https://accounts.google.com/"},
+      /*grouped_realms=*/{});
+
+  auto controller = StartController("example.com");
+  EXPECT_THAT(delegate_.TakeShownCredentials(),
+              UnorderedElementsAre(Pointee(
+                  Field(&PasswordForm::username_value, u"valid_user"))));
 }
 
 }  // namespace

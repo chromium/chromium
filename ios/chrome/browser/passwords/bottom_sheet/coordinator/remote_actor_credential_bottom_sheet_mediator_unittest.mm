@@ -448,13 +448,13 @@ TEST_F(RemoteActorCredentialBottomSheetMediatorTest,
   mediator_.consumer = consumer_;
 }
 
-// Tests that a request holding an HTTP origin with a non-default port shows
+// Tests that a request holding an HTTPS origin with a non-default port shows
 // the port.
 TEST_F(RemoteActorCredentialBottomSheetMediatorTest,
-       TestSetConsumerSendsPortForHttpOrigin) {
+       TestSetConsumerSendsPortForHttpsOrigin) {
   [mediator_ disconnect];
-  mediator_ = CreateMediator("http://instacart.com:8080");
-  OCMExpect([consumer_ setDomain:@"instacart.com:8080"]);
+  mediator_ = CreateMediator("https://instacart.com:8443");
+  OCMExpect([consumer_ setDomain:@"instacart.com:8443"]);
 
   mediator_.consumer = consumer_;
 }
@@ -463,7 +463,7 @@ TEST_F(RemoteActorCredentialBottomSheetMediatorTest,
 TEST_F(RemoteActorCredentialBottomSheetMediatorTest,
        TestSetConsumerSendsEmptyDomainForInvalidOrigin) {
   [mediator_ disconnect];
-  mediator_ = CreateMediator("https://");
+  mediator_ = CreateMediator("http://instacart.com:8080");
   OCMExpect([consumer_ setDomain:@""]);
 
   mediator_.consumer = consumer_;
