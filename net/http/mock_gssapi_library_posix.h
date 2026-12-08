@@ -9,6 +9,7 @@
 #include <string>
 #include <vector>
 
+#include "base/containers/span.h"
 #include "base/gtest_prod_util.h"
 #include "net/http/http_auth_gssapi_posix.h"
 
@@ -18,6 +19,7 @@ namespace test {
 
 // `gss_buffer_desc` helpers. Buffers filled by CopyGssBuffer() own their data,
 // which must be released with ClearGssBuffer().
+base::span<char> GssBufferToSpan(const gss_buffer_desc& buffer);
 void ClearGssBuffer(gss_buffer_desc* dest);
 void CopyGssBuffer(const gss_buffer_desc* src, gss_buffer_desc* dest);
 

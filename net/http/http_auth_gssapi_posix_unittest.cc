@@ -6,6 +6,7 @@
 
 #include <iterator>
 #include <memory>
+#include <optional>
 #include <string>
 #include <string_view>
 
@@ -16,6 +17,7 @@
 #include "base/memory/scoped_refptr.h"
 #include "base/native_library.h"
 #include "base/path_service.h"
+#include "base/strings/string_view_util.h"
 #include "base/types/expected.h"
 #include "net/base/net_errors.h"
 #include "net/http/http_auth_challenge_tokenizer.h"
@@ -900,6 +902,130 @@ TEST(HttpAuthGSSAPIPOSIXTest, GetTargetPrincipalHost) {
   test_target("HTTP/canonical.example.com:99999@REALM", kUnparsableHost);
   test_target("HTTP/[not-ipv6]@REALM", kUnparsableHost);
   test_target("HTTP/not:an:ipv6@REALM", kUnparsableHost);
+}
+
+namespace {
+
+class CapturingMockGSSAPILibrary : public test::MockGSSAPILibrary {
+ public:
+  CapturingMockGSSAPILibrary() = default;
+
+  OM_uint32 import_name(OM_uint32* minor_status,
+                        const gss_buffer_t input_name_buffer,
+                        const gss_OID input_name_type,
+                        gss_name_t* output_name) override {
+    if (input_name_buffer) {
+      imported_name_ = std::string(
+          base::as_string_view(test::GssBufferToSpan(*input_name_buffer)));
+    }
+    return test::MockGSSAPILibrary::import_name(minor_status, input_name_buffer,
+                                                input_name_type, output_name);
+  }
+
+  const std::optional<std::string>& imported_name() const {
+    return imported_name_;
+  }
+
+ private:
+  ~CapturingMockGSSAPILibrary() override = default;
+
+  std::optional<std::string> imported_name_;
+};
+
+// Uses the system GSSAPI library's real `gss_import_name` and
+// `gss_display_name` while stubbing `init_sec_context` to avoid KDC traffic.
+class InspectingGSSAPILibrary : public GSSAPISharedLibrary {
+ public:
+  InspectingGSSAPILibrary() : GSSAPISharedLibrary(std::string()) {}
+
+  OM_uint32 init_sec_context(OM_uint32* minor_status,
+                             const gss_cred_id_t /*initiator_cred_handle*/,
+                             gss_ctx_id_t* /*context_handle*/,
+                             const gss_name_t target_name,
+                             const gss_OID /*mech_type*/,
+                             OM_uint32 /*req_flags*/,
+                             OM_uint32 /*time_req*/,
+                             const gss_channel_bindings_t /*chan_bindings*/,
+                             const gss_buffer_t /*input_token*/,
+                             gss_OID* /*actual_mech_type*/,
+                             gss_buffer_t output_token,
+                             OM_uint32* /*ret_flags*/,
+                             OM_uint32* /*time_rec*/) override {
+    gss_buffer_desc name_buf = GSS_C_EMPTY_BUFFER;
+    gss_OID name_type = GSS_C_NO_OID;
+    OM_uint32 disp_minor = 0;
+    OM_uint32 disp_major =
+        display_name(&disp_minor, target_name, &name_buf, &name_type);
+    EXPECT_EQ(static_cast<OM_uint32>(GSS_S_COMPLETE), disp_major);
+    if (disp_major == GSS_S_COMPLETE) {
+      displayed_target_ =
+          std::string(base::as_string_view(test::GssBufferToSpan(name_buf)));
+      OM_uint32 rel_minor = 0;
+      release_buffer(&rel_minor, &name_buf);
+    }
+    if (minor_status) {
+      *minor_status = 0;
+    }
+    CHECK(output_token);
+    output_token->length = 0;
+    output_token->value = nullptr;
+    return GSS_S_COMPLETE;
+  }
+
+  const std::optional<std::string>& displayed_target() const {
+    return displayed_target_;
+  }
+
+ private:
+  ~InspectingGSSAPILibrary() override = default;
+
+  std::optional<std::string> displayed_target_;
+};
+
+}  // namespace
+
+TEST(HttpAuthGSSAPIPOSIXTest, ImportNameOmitsTrailingNul) {
+  constexpr std::string_view kSpn = "HTTP@intranet.corp.example.com";
+  auto mock_library = base::MakeRefCounted<CapturingMockGSSAPILibrary>();
+  mock_library->Init(NetLogWithSource());
+  EstablishInitialContext(mock_library.get());
+
+  HttpAuthGSSAPI auth_gssapi(mock_library, CHROME_GSS_SPNEGO_MECH_OID_DESC);
+  HttpAuthChallengeTokenizer challenge("Negotiate");
+  ASSERT_EQ(HttpAuth::AUTHORIZATION_RESULT_ACCEPT,
+            auth_gssapi.ParseChallenge(&challenge));
+
+  std::string auth_token;
+  EXPECT_EQ(OK, auth_gssapi.GenerateAuthToken(
+                    nullptr, std::string(kSpn), std::string(), &auth_token,
+                    NetLogWithSource::Make(NetLogSourceType::NONE),
+                    base::BindOnce(&UnexpectedCallback)));
+
+  ASSERT_TRUE(mock_library->imported_name().has_value());
+  EXPECT_EQ(kSpn, *mock_library->imported_name());
+}
+
+TEST(HttpAuthGSSAPIPOSIXTest, SystemGSSImportNamePreservesHostSuffix) {
+  constexpr std::string_view kSpn = "HTTP@intranet.corp.example.com";
+  auto inspecting_lib = base::MakeRefCounted<InspectingGSSAPILibrary>();
+  ASSERT_TRUE(
+      inspecting_lib->Init(NetLogWithSource::Make(NetLogSourceType::NONE)));
+
+  HttpAuthGSSAPI auth_gssapi(inspecting_lib, CHROME_GSS_SPNEGO_MECH_OID_DESC);
+  HttpAuthChallengeTokenizer challenge("Negotiate");
+  ASSERT_EQ(HttpAuth::AUTHORIZATION_RESULT_ACCEPT,
+            auth_gssapi.ParseChallenge(&challenge));
+
+  std::string auth_token;
+  EXPECT_EQ(OK, auth_gssapi.GenerateAuthToken(
+                    nullptr, std::string(kSpn), std::string(), &auth_token,
+                    NetLogWithSource::Make(NetLogSourceType::NONE),
+                    base::BindOnce(&UnexpectedCallback)));
+
+  // Mechglue display names (such as macOS GSS.framework) must not end in
+  // U+0000 so plugins like AppSSOReplacePlugin_macOS can match host suffixes.
+  ASSERT_TRUE(inspecting_lib->displayed_target().has_value());
+  EXPECT_EQ(kSpn, *inspecting_lib->displayed_target());
 }
 
 }  // namespace net

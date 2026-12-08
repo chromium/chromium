@@ -925,8 +925,7 @@ int HttpAuthGSSAPI::GenerateAuthToken(const AuthCredentials* credentials,
                           : nullptr;
   gss_buffer_desc output_token = GSS_C_EMPTY_BUFFER;
   ScopedBuffer scoped_output_token(&output_token, library_.get());
-  int rv = GetNextSecurityToken(spn, channel_bindings, &input_token,
-                                &output_token, net_log);
+  int rv = GetNextSecurityToken(spn, &input_token, &output_token, net_log);
   if (rv != OK)
     return rv;
 
@@ -1052,8 +1051,7 @@ base::DictValue InitSecContextErrorParams(GSSAPILibrary* library,
 
 }  // anonymous namespace
 
-int HttpAuthGSSAPI::GetNextSecurityToken(const std::string& spn,
-                                         const std::string& channel_bindings,
+int HttpAuthGSSAPI::GetNextSecurityToken(std::string_view spn,
                                          gss_buffer_t in_token,
                                          gss_buffer_t out_token,
                                          const NetLogWithSource& net_log) {
@@ -1069,12 +1067,12 @@ int HttpAuthGSSAPI::GetNextSecurityToken(const std::string& spn,
       .desc = {10,
                const_cast<char*>("\x2a\x86\x48\x86\xf7\x12\x01\x02\x01\x04")}};
 
-  // Create a name for the principal
-  // TODO(cbentzel): Just do this on the first pass?
-  std::string spn_principal = spn;
   gss_buffer_desc spn_buffer = GSS_C_EMPTY_BUFFER;
-  spn_buffer.value = const_cast<char*>(spn_principal.c_str());
-  spn_buffer.length = spn_principal.size() + 1;
+  spn_buffer.value = const_cast<char*>(spn.data());
+  // Per RFC 2744 Section 3.2.2, don't count a trailing NUL in length. Some
+  // implementations (e.g. macOS GSS.framework) keep all length bytes in the
+  // display name.
+  spn_buffer.length = spn.size();
   OM_uint32 minor_status = 0;
   gss_name_t principal_name = GSS_C_NO_NAME;
 

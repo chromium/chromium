@@ -64,16 +64,6 @@ void CopyOid(gss_OID dest, const gss_OID_desc* src) {
 }
 
 // gss_buffer_desc helpers.
-base::span<char> GssBufferToSpan(const gss_buffer_desc& buffer) {
-  if (!buffer.value) {
-    CHECK_EQ(buffer.length, 0u);
-    return {};
-  }
-  // SAFETY: `gss_buffer_desc` invariant is that `value` has `length` bytes.
-  return UNSAFE_BUFFERS(
-      base::span(static_cast<char*>(buffer.value), buffer.length));
-}
-
 void SetGssBuffer(gss_buffer_desc* dest, base::span<const char> src) {
   if (!dest) {
     return;
@@ -84,7 +74,7 @@ void SetGssBuffer(gss_buffer_desc* dest, base::span<const char> src) {
   }
   dest->length = src.size();
   dest->value = new char[src.size()];
-  GssBufferToSpan(*dest).copy_from(src);
+  test::GssBufferToSpan(*dest).copy_from(src);
 }
 
 // gss_name_t helpers.
@@ -104,6 +94,16 @@ gss_name_t NameFromString(const std::string& src) {
 }  // namespace
 
 namespace test {
+
+base::span<char> GssBufferToSpan(const gss_buffer_desc& buffer) {
+  if (!buffer.value) {
+    CHECK_EQ(buffer.length, 0u);
+    return {};
+  }
+  // SAFETY: `gss_buffer_desc` invariant is that `value` has `length` bytes.
+  return UNSAFE_BUFFERS(
+      base::span(static_cast<char*>(buffer.value), buffer.length));
+}
 
 void ClearGssBuffer(gss_buffer_desc* dest) {
   if (!dest) {

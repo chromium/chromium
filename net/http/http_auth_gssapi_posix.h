@@ -271,8 +271,7 @@ class NET_EXPORT_PRIVATE HttpAuthGSSAPI : public HttpAuthMechanism {
   bool ResetSecurityContext() override;
 
  private:
-  int GetNextSecurityToken(const std::string& spn,
-                           const std::string& channel_bindings,
+  int GetNextSecurityToken(std::string_view spn,
                            gss_buffer_t in_token,
                            gss_buffer_t out_token,
                            const NetLogWithSource& net_log);
