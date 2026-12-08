@@ -2659,22 +2659,21 @@ void FragmentPaintPropertyTreeBuilder::UpdateViewTransitionEffect() {
 }
 
 void FragmentPaintPropertyTreeBuilder::UpdateViewTransitionClip() {
-  if (NeedsPaintPropertyUpdate()) {
-    if (full_context_.direct_compositing_reasons.Has(
-            CompositingReason::kViewTransitionElement)) {
-      auto* transition =
-          ViewTransitionUtils::TransitionForParticipantOrScope(object_);
-      DCHECK(transition);
-
-      if (!transition->NeedsViewTransitionClipNode(object_)) {
-        return;
-      }
-
-      OnUpdateClip(transition->UpdateCaptureClip(object_, context_.current.clip,
-                                                 context_.current.transform));
-      context_.current.clip = transition->GetCaptureClip(object_);
-    }
+  if (!full_context_.direct_compositing_reasons.Has(
+          CompositingReason::kViewTransitionElement)) {
+    return;
   }
+  auto* transition =
+      ViewTransitionUtils::TransitionForParticipantOrScope(object_);
+  CHECK(transition);
+  if (!transition->NeedsViewTransitionClipNode(object_)) {
+    return;
+  }
+  if (NeedsPaintPropertyUpdate()) {
+    OnUpdateClip(transition->UpdateCaptureClip(object_, context_.current.clip,
+                                               context_.current.transform));
+  }
+  context_.current.clip = transition->GetCaptureClip(object_);
 }
 
 static bool IsLinkHighlighted(const LayoutObject& object) {

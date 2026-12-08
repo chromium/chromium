@@ -2314,6 +2314,43 @@ TEST_P(ViewTransitionTest,
   EXPECT_FALSE(child_effect->SelfOrAncestorParticipatesInViewTransition());
 }
 
+TEST_P(ViewTransitionTest, ViewTransitionCaptureClipPreservedOnChildUpdate) {
+  SetHtmlInnerHTML(R"HTML(
+    <style>
+      #large { width: 100px; height: 1000px; view-transition-name: large; }
+      #child { width: 50px; height: 50px; overflow: clip; border-radius: 5px; }
+    </style>
+    <div id="large"><div id="child"></div></div>
+  )HTML");
+
+  ScriptState* script_state = GetScriptState();
+  ScriptState::Scope scope(script_state);
+  ViewTransitionSupplement::startViewTransition(script_state, GetDocument(),
+                                                ASSERT_NO_EXCEPTION);
+  UpdateAllLifecyclePhasesAndFinishDirectives();
+  test::RunPendingTasks();
+  UpdateAllLifecyclePhasesForTest();
+  UpdateAllLifecyclePhasesForTest();
+
+  const LayoutObject& large =
+      *GetDocument().getElementById(AtomicString("large"))->GetLayoutObject();
+  auto* child = GetDocument().getElementById(AtomicString("child"));
+  const auto* capture_clip =
+      ViewTransitionUtils::GetTransition(GetDocument())->GetCaptureClip(large);
+  ASSERT_TRUE(capture_clip);
+
+  // Dirty only #child's paint properties while #large stays clean.
+  child->setAttribute(html_names::kStyleAttr,
+                      AtomicString("border-radius: 10px"));
+  UpdateAllLifecyclePhasesForTest();
+  EXPECT_EQ(child->GetLayoutObject()
+                ->FirstFragment()
+                .PaintProperties()
+                ->InnerBorderRadiusClip()
+                ->Parent(),
+            capture_clip);
+}
+
 // The root's snapshot ID is only known after the participants are discovered,
 // so the capture frame must update the LayoutView's paint properties after
 // that, even if the root is the only participant.
