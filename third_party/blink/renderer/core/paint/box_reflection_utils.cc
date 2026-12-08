@@ -7,6 +7,7 @@
 #include "third_party/blink/renderer/core/layout/layout_box.h"
 #include "third_party/blink/renderer/core/paint/nine_piece_image_painter.h"
 #include "third_party/blink/renderer/core/paint/paint_layer.h"
+#include "third_party/blink/renderer/core/style/style_image.h"
 #include "third_party/blink/renderer/platform/geometry/length_functions.h"
 #include "third_party/blink/renderer/platform/graphics/box_reflection.h"
 #include "third_party/blink/renderer/platform/graphics/paint/drawing_recorder.h"
@@ -52,8 +53,10 @@ BoxReflection BoxReflectionForPaintLayer(const PaintLayer& layer,
   }
 
   const NinePieceImage& mask_nine_piece = reflect_style->Mask();
-  if (!mask_nine_piece.HasImage())
-    return BoxReflection(direction, offset, PaintRecord(), gfx::RectF());
+  if (!mask_nine_piece.HasImage()) {
+    return BoxReflection(direction, offset, PaintRecord(), gfx::RectF(),
+                         /*origin_tainted=*/false);
+  }
 
   PhysicalRect mask_rect(PhysicalOffset(), stitched_size);
   PhysicalRect mask_bounding_rect(mask_rect);
@@ -72,8 +75,12 @@ BoxReflection BoxReflectionForPaintLayer(const PaintLayer& layer,
                                  layer.GetLayoutObject().GetDocument(), node,
                                  mask_rect, style, mask_nine_piece);
   }
-  return BoxReflection(direction, offset, builder.EndRecording(),
-                       gfx::RectF(mask_bounding_rect));
+  PaintRecord mask_record = builder.EndRecording();
+  const StyleImage* style_image = mask_nine_piece.GetImage();
+  bool origin_tainted = mask_record.has_read_back_disallowed_content() ||
+                        (style_image && !style_image->IsCorsSameOrigin());
+  return BoxReflection(direction, offset, std::move(mask_record),
+                       gfx::RectF(mask_bounding_rect), origin_tainted);
 }
 
 }  // namespace blink

@@ -14,16 +14,22 @@
 namespace blink {
 
 BoxReflection::BoxReflection(ReflectionDirection direction, float offset)
-    : BoxReflection(direction, offset, PaintRecord(), gfx::RectF()) {}
+    : BoxReflection(direction,
+                    offset,
+                    PaintRecord(),
+                    gfx::RectF(),
+                    /*origin_tainted=*/false) {}
 
 BoxReflection::BoxReflection(ReflectionDirection direction,
                              float offset,
                              PaintRecord mask,
-                             const gfx::RectF& mask_bounds)
+                             const gfx::RectF& mask_bounds,
+                             bool origin_tainted)
     : direction_(direction),
       offset_(offset),
       mask_(std::move(mask)),
-      mask_bounds_(mask_bounds) {}
+      mask_bounds_(mask_bounds),
+      origin_tainted_(origin_tainted) {}
 
 BoxReflection::BoxReflection(const BoxReflection& reflection) = default;
 
