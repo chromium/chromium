@@ -4,8 +4,8 @@
 
 #include "ash/system/privacy_hub/privacy_hub_metrics.h"
 
+#include "ash/system/privacy_hub/geolocation_privacy_switch_controller.h"
 #include "ash/system/privacy_hub/privacy_hub_controller.h"
-
 #include "base/metrics/histogram_functions.h"
 
 namespace ash::privacy_hub_metrics {

@@ -5,20 +5,22 @@
 #ifndef ASH_SYSTEM_PRIVACY_HUB_PRIVACY_HUB_CONTROLLER_H_
 #define ASH_SYSTEM_PRIVACY_HUB_PRIVACY_HUB_CONTROLLER_H_
 
+#include <memory>
+
 #include "ash/ash_export.h"
 #include "ash/constants/geolocation_access_level.h"
-#include "ash/public/cpp/privacy_hub_delegate.h"
-#include "ash/system/privacy_hub/camera_privacy_switch_controller.h"
-#include "ash/system/privacy_hub/geolocation_privacy_switch_controller.h"
-#include "ash/system/privacy_hub/microphone_privacy_switch_controller.h"
-#include "ash/system/privacy_hub/speak_on_mute_detection_privacy_switch_controller.h"
 #include "base/memory/raw_ptr.h"
 #include "base/types/pass_key.h"
-#include "base/values.h"
 
 class PrefRegistrySimple;
 
 namespace ash {
+
+class CameraPrivacySwitchController;
+class GeolocationPrivacySwitchController;
+class MicrophonePrivacySwitchController;
+class PrivacyHubDelegate;
+class SpeakOnMuteDetectionPrivacySwitchController;
 
 // Used to override the value of the LED Fallback value in tests.
 // Should not be nested.
