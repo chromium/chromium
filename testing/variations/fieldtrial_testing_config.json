@@ -6731,6 +6731,22 @@
             ]
         }
     ],
+    "CookieBindingCookieUpgrade": [
+        {
+            "platforms": [
+                "mac",
+                "windows"
+            ],
+            "experiments": [
+                {
+                    "name": "Enabled_20261208",
+                    "enable_features": [
+                        "EnableCookieBindingCookieUpgrade"
+                    ]
+                }
+            ]
+        }
+    ],
     "CoreAnimationBackdropFilter": [
         {
             "platforms": [
