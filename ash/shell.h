@@ -15,12 +15,8 @@
 #include "ash/accessibility/accessibility_event_handler_manager.h"
 #include "ash/ash_export.h"
 #include "ash/constants/ash_features.h"
-#include "ash/public/cpp/auth/active_session_auth_controller.h"
 #include "ash/public/cpp/session/session_observer.h"
 #include "ash/public/cpp/shelf_types.h"
-#include "ash/public/cpp/tab_strip_delegate.h"
-#include "ash/system/input_device_settings/touchscreen_metrics_recorder.h"
-#include "ash/system/toast/system_nudge_pause_manager_impl.h"
 #include "ash/wm/system_modal_container_event_filter_delegate.h"
 #include "base/functional/callback_forward.h"
 #include "base/gtest_prod_util.h"
@@ -29,6 +25,7 @@
 #include "base/memory/weak_ptr.h"
 #include "base/observer_list.h"
 #include "base/scoped_observation_traits.h"
+#include "third_party/skia/include/core/SkColor.h"
 #include "ui/aura/window.h"
 #include "ui/base/mojom/menu_source_type.mojom-forward.h"
 #include "ui/display/screen.h"
@@ -98,6 +95,7 @@ class AccessibilityController;
 class AccessibilityDelegate;
 class AccessibilityEventHandlerManager;
 class AccessibilityFocusRingControllerImpl;
+class ActiveSessionAuthController;
 class AdaptiveChargingController;
 class AmbientController;
 class AnchoredNudgeManagerImpl;
@@ -263,6 +261,7 @@ class ToplevelWindowEventHandler;
 class ClipboardImageModelFactory;
 class ClipboardHistoryControllerImpl;
 class TouchDevicesController;
+class TouchscreenMetricsRecorder;
 class UnlockThroughputRecorder;
 class UserEducationController;
 class UserMetricsRecorder;

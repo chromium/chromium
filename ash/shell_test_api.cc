@@ -33,6 +33,7 @@
 #include "ui/compositor/layer_animator.h"
 #include "ui/display/manager/display_manager.h"
 #include "ui/events/devices/device_data_manager_test_api.h"
+#include "ui/events/devices/input_device.h"
 #include "ui/events/gesture_detection/gesture_configuration.h"
 
 namespace ash {
