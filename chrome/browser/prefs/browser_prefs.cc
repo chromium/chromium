@@ -628,10 +628,6 @@ constexpr char kSessionRestorePrefChanged[] = "session.restore_pref_changed";
 
 constexpr char kLegacySyncSessionsGUID[] = "sync.session_sync_guid";
 
-const char kRefreshHeuristicBreakageException[] =
-    "fingerprinting_protection_filter.refresh_heuristic_breakage_exception_"
-    "sites";
-
 // Deprecated 12/2025.
 const char kPrivacyBudgetGeneration[] = "privacy_budget.generation";
 const char kPrivacyBudgetSeenSurfaces[] = "privacy_budget.seen";
@@ -1435,9 +1431,6 @@ void RegisterProfilePrefsForMigration(
 
   // Deprecated 10/2025.
   registry->RegisterStringPref(kLegacySyncSessionsGUID, std::string());
-
-  // Deprecated 11/2025.
-  registry->RegisterDictionaryPref(kRefreshHeuristicBreakageException);
 
   // Deprecated 12/2025.
   registry->RegisterBooleanPref(kReduceUserAgentMinorVersion, false);
@@ -3039,9 +3032,6 @@ void MigrateObsoleteProfilePrefs(PrefService* profile_prefs,
 
   // Added 10/2025.
   profile_prefs->ClearPref(kLegacySyncSessionsGUID);
-
-  // Added 11/2025.
-  profile_prefs->ClearPref(kRefreshHeuristicBreakageException);
 
   // Added 12/2025.
   profile_prefs->ClearPref(kReduceUserAgentMinorVersion);
