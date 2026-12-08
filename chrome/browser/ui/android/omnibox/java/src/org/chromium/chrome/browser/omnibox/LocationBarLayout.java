@@ -603,11 +603,12 @@ public class LocationBarLayout extends ConstraintLayout {
     }
 
     /**
-     * This should be called when the autocomplete request type for the active omnibox session
-     * changes to/from specialized (e.g. aim)/conventional (e.g. plain old search). It is not
+     * Called when the {@link FulfillmentMode} for the active omnibox session changes. It is not
      * assumed that this will be called when the session ends.
+     *
+     * @param fulfillmentMode The active session's {@link FulfillmentMode}.
      */
-    public void onSpecializedFuseboxModeActivated(boolean isSpecializedRequestType) {}
+    void onFulfillmentModeChanged(@FulfillmentMode int fulfillmentMode) {}
 
     /**
      * Signal that the list of suggestions shown in the associated omnibox suggestions list has

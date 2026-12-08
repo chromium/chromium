@@ -585,9 +585,12 @@ class LocationBarTablet extends LocationBarLayout implements OnLongClickListener
     }
 
     @Override
-    public void onSpecializedFuseboxModeActivated(boolean isSpecializedRequestType) {
-        if (mIsGlifActive == isSpecializedRequestType) return;
-        mIsGlifActive = isSpecializedRequestType;
+    void onFulfillmentModeChanged(@FulfillmentMode int fulfillmentMode) {
+        boolean isGlifActive = fulfillmentMode == FulfillmentMode.AIM;
+        if (mIsGlifActive == isGlifActive) {
+            return;
+        }
+        mIsGlifActive = isGlifActive;
         updateForegroundAndGlifAnimation();
     }
 

@@ -69,6 +69,7 @@ import org.chromium.chrome.browser.browser_controls.BrowserControlsStateProvider
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.ntp.NewTabPageUtils;
 import org.chromium.chrome.browser.ntp_customization.NtpCustomizationUtils;
+import org.chromium.chrome.browser.omnibox.FulfillmentMode;
 import org.chromium.chrome.browser.omnibox.LocationBar;
 import org.chromium.chrome.browser.omnibox.LocationBarBackgroundDrawable;
 import org.chromium.chrome.browser.omnibox.LocationBarBackgroundDrawable.HairlineBehavior;
@@ -462,8 +463,8 @@ public class ToolbarPhone extends ToolbarLayout
     @Initializer
     public void setLocationBarCoordinator(LocationBarCoordinator locationBarCoordinator) {
         mLocationBar = locationBarCoordinator;
-        mLocationBar.setOnSpecializedFuseboxModeActivatedListener(
-                isSpecializedMode -> updateBackgroundHairline(urlHasFocus(), isSpecializedMode));
+        mLocationBar.setOnFulfillmentModeChangedListener(
+                fulfillmentMode -> updateBackgroundHairline(urlHasFocus(), fulfillmentMode));
         Resources res = getResources();
         mLocationBarBackgroundVerticalInset =
                 res.getDimensionPixelSize(R.dimen.location_bar_vertical_margin);
@@ -507,14 +508,17 @@ public class ToolbarPhone extends ToolbarLayout
         }
     }
 
-    private void updateBackgroundHairline(boolean urlHasFocus, boolean shouldShowRainbowOutline) {
+    private void updateBackgroundHairline(
+            boolean urlHasFocus, @FulfillmentMode int fulfillmentMode) {
         if (!urlHasFocus) {
             mLocationBarBackground.setHairlineBehavior(HairlineBehavior.NONE);
             return;
         }
 
         mLocationBarBackground.setHairlineBehavior(
-                shouldShowRainbowOutline ? HairlineBehavior.RAINBOW : HairlineBehavior.NONE);
+                fulfillmentMode == FulfillmentMode.AIM
+                        ? HairlineBehavior.RAINBOW
+                        : HairlineBehavior.NONE);
     }
 
     @Override

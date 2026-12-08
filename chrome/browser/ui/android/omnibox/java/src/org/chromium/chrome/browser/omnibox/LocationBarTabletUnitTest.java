@@ -530,7 +530,7 @@ public class LocationBarTabletUnitTest {
                         MotionEvent.TOOL_TYPE_MOUSE));
         assertNull(mLocationBarTablet.getForeground());
 
-        mLocationBarTablet.onSpecializedFuseboxModeActivated(/* isSpecializedRequestType= */ true);
+        mLocationBarTablet.onFulfillmentModeChanged(FulfillmentMode.AIM);
         assertNull(mLocationBarTablet.getForeground());
         GlifStrokeDrawable glifStrokeDrawable =
                 (GlifStrokeDrawable) ((FrameLayout) mLocationBarTablet.getParent()).getForeground();
@@ -557,7 +557,7 @@ public class LocationBarTabletUnitTest {
                 mLocationBarTablet.getPaddingTop());
         assertEquals(0, urlBar.getTranslationY(), MathUtils.EPSILON);
 
-        mLocationBarTablet.onSpecializedFuseboxModeActivated(/* isSpecializedRequestType= */ false);
+        mLocationBarTablet.onFulfillmentModeChanged(FulfillmentMode.SRP);
         assertNull(((FrameLayout) mLocationBarTablet.getParent()).getForeground());
         assertFalse(glifStrokeDrawable.isRunning());
 
@@ -567,11 +567,11 @@ public class LocationBarTabletUnitTest {
 
     @Test
     @EnableFeatures(OmniboxFeatureList.OMNIBOX_MULTIMODAL_INPUT)
-    public void testSpecializedFuseboxModeActivated_toolbarMode() {
+    public void testFulfillmentModeChanged_toolbarMode() {
         mLocationBarTablet.onFuseboxStateChanged(FuseboxState.EXPANDED);
         mLocationBarTablet.setFuseboxLayoutMode(FuseboxLayoutMode.TOOLBAR);
 
-        mLocationBarTablet.onSpecializedFuseboxModeActivated(true);
+        mLocationBarTablet.onFulfillmentModeChanged(FulfillmentMode.AIM);
         GlifStrokeDrawable glif = (GlifStrokeDrawable) mLocationBarTablet.getForeground();
         assertNotNull(glif);
         assertFalse(glif.isRunning());
@@ -579,21 +579,21 @@ public class LocationBarTabletUnitTest {
         mLocationBarTablet.layout(0, 0, 500, 100);
         assertTrue(glif.isRunning());
 
-        mLocationBarTablet.onSpecializedFuseboxModeActivated(false);
+        mLocationBarTablet.onFulfillmentModeChanged(FulfillmentMode.SRP);
         assertNull(mLocationBarTablet.getForeground());
         assertFalse(glif.isRunning());
     }
 
     @Test
     @EnableFeatures(OmniboxFeatureList.OMNIBOX_MULTIMODAL_INPUT)
-    public void testSpecializedFuseboxMode_preservedWhileFuseboxActive() {
+    public void testFulfillmentModeChanged_preservedWhileFuseboxActive() {
         OmniboxCapabilities.setIsDesktopPlatformForTesting(true);
         mLocationBarTablet.onFuseboxStateChanged(FuseboxState.EXPANDED);
         mLocationBarTablet.setFuseboxLayoutMode(FuseboxLayoutMode.SUGGESTIONS_POPOVER);
         mLocationBarTablet.setReparentedToPopover(true);
         doReturn(true).when(mUrlBarCoordinator).hasFocus();
 
-        mLocationBarTablet.onSpecializedFuseboxModeActivated(true);
+        mLocationBarTablet.onFulfillmentModeChanged(FulfillmentMode.AIM);
         GlifStrokeDrawable glif =
                 (GlifStrokeDrawable) ((FrameLayout) mLocationBarTablet.getParent()).getForeground();
         assertNotNull(glif);
@@ -616,14 +616,14 @@ public class LocationBarTabletUnitTest {
 
     @Test
     @EnableFeatures(OmniboxFeatureList.OMNIBOX_MULTIMODAL_INPUT)
-    public void testSpecializedFuseboxMode_popoverMode_losesFocus_stopsGlif() {
+    public void testFulfillmentModeChanged_popoverMode_losesFocus_stopsGlif() {
         OmniboxCapabilities.setIsDesktopPlatformForTesting(true);
         mLocationBarTablet.onFuseboxStateChanged(FuseboxState.EXPANDED);
         mLocationBarTablet.setFuseboxLayoutMode(FuseboxLayoutMode.SUGGESTIONS_POPOVER);
         mLocationBarTablet.setReparentedToPopover(true);
         doReturn(true).when(mUrlBarCoordinator).hasFocus();
 
-        mLocationBarTablet.onSpecializedFuseboxModeActivated(true);
+        mLocationBarTablet.onFulfillmentModeChanged(FulfillmentMode.AIM);
         GlifStrokeDrawable glif =
                 (GlifStrokeDrawable) ((FrameLayout) mLocationBarTablet.getParent()).getForeground();
         assertNotNull(glif);

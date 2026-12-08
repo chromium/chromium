@@ -174,6 +174,7 @@ import org.chromium.url.JUnitTestGURLs;
 import java.lang.ref.WeakReference;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicInteger;
 
 /** Unit tests for LocationBarMediator. */
 @RunWith(BaseRobolectricTestRunner.class)
@@ -2881,16 +2882,20 @@ public class LocationBarMediatorUnitTest {
     public void testBeginOrResumeInput_updatesModeImmediately() {
         mMediator.onFinishNativeInitialization();
         mMediator.setProfile(mProfile);
+        AtomicInteger callbackMode = new AtomicInteger(FulfillmentMode.SRP);
+        mMediator.setOnFulfillmentModeChangedListener(callbackMode::set);
         FuseboxSessionState state = mSessionState;
 
         state.getAutocompleteInput().setRequestType(AutocompleteRequestType.IMAGE_GENERATION);
         mMediator.onUrlFocusChange(/* hasFocus= */ true);
-        verify(mLocationBarLayout).onSpecializedFuseboxModeActivated(true);
+        assertEquals(FulfillmentMode.AIM, callbackMode.get());
+        verify(mLocationBarLayout).onFulfillmentModeChanged(FulfillmentMode.AIM);
 
         mMediator.onUrlFocusChange(/* hasFocus= */ false);
         state.getAutocompleteInput().setRequestType(AutocompleteRequestType.SEARCH);
         mMediator.onUrlFocusChange(/* hasFocus= */ true);
-        verify(mLocationBarLayout).onSpecializedFuseboxModeActivated(false);
+        assertEquals(FulfillmentMode.SRP, callbackMode.get());
+        verify(mLocationBarLayout).onFulfillmentModeChanged(FulfillmentMode.SRP);
     }
 
     @Test

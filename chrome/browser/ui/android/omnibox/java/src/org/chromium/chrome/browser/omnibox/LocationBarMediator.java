@@ -261,7 +261,7 @@ public class LocationBarMediator
     private final FuseboxCoordinator mFuseboxCoordinator;
     private final FuseboxGuidedTourController mFuseboxGuidedTourController;
     private final Callback<@AutocompleteRequestType Integer> mAutocompleteRequestTypeObserver =
-            this::onAutocompleteRequestTypeChanged;
+            _ -> onAutocompleteRequestTypeChanged();
     private final Callback<@DisplayState Integer> mDisplayStateObserver =
             this::onDisplayStateChanged;
     private final SettableMonotonicObservableSupplier<SearchEngineService>
@@ -356,7 +356,7 @@ public class LocationBarMediator
     private @Nullable AddToHomescreenCoordinator mAddToHomescreenCoordinatorForTesting;
     private @Nullable AutocompleteInput mCurrentInput;
     private @Nullable FuseboxAttachmentModelList mFuseboxAttachmentModelList;
-    private @Nullable Callback<Boolean> mOnSpecializedFuseboxModeActivatedCallback;
+    private @Nullable Callback<@FulfillmentMode Integer> mOnFulfillmentModeChangedCallback;
     private boolean mMiniOriginMode;
     private LocationBarSelectionController mSelectionController;
     private boolean mIsTextWrapping;
@@ -1776,14 +1776,13 @@ public class LocationBarMediator
     }
 
     /**
-     * Sets a listener to be notified when a specialized Fusebox mode is activated.
+     * Sets a listener to be notified when the active session's {@link FulfillmentMode} changes.
      *
-     * @param onSpecializedFuseboxModeActivatedCallback The callback to be invoked with a boolean
-     *     indicating whether a specialized mode is active.
+     * @param onFulfillmentModeChangedCallback Notified of {@link FulfillmentMode} changes.
      */
-    /* package */ void setOnSpecializedFuseboxModeActivatedListener(
-            @Nullable Callback<Boolean> onSpecializedFuseboxModeActivatedCallback) {
-        mOnSpecializedFuseboxModeActivatedCallback = onSpecializedFuseboxModeActivatedCallback;
+    void setOnFulfillmentModeChangedListener(
+            @Nullable Callback<@FulfillmentMode Integer> onFulfillmentModeChangedCallback) {
+        mOnFulfillmentModeChangedCallback = onFulfillmentModeChangedCallback;
     }
 
     /**
@@ -2679,15 +2678,19 @@ public class LocationBarMediator
         mOmniboxChipManager.setOmniboxFocused(focused);
     }
 
-    private void onAutocompleteRequestTypeChanged(@AutocompleteRequestType int type) {
-        boolean isSpecializedRequestType =
-                mCurrentInput != null && !mCurrentInput.isConventionalRequestType();
-        if (mOnSpecializedFuseboxModeActivatedCallback != null) {
-            mOnSpecializedFuseboxModeActivatedCallback.onResult(
-                    type != AutocompleteRequestType.SEARCH);
+    private void onAutocompleteRequestTypeChanged() {
+        // TODO(crbug.com/592638333): Temporary derivation from request type until
+        // FuseboxSessionState#getFulfillmentModeSupplier() drives this directly.
+        @FulfillmentMode
+        int fulfillmentMode =
+                mCurrentInput != null && !mCurrentInput.isConventionalRequestType()
+                        ? FulfillmentMode.AIM
+                        : FulfillmentMode.SRP;
+        if (mOnFulfillmentModeChangedCallback != null) {
+            mOnFulfillmentModeChangedCallback.onResult(fulfillmentMode);
         }
         updateButtonVisibility();
-        mLocationBarLayout.onSpecializedFuseboxModeActivated(isSpecializedRequestType);
+        mLocationBarLayout.onFulfillmentModeChanged(fulfillmentMode);
         updateAlwaysShowAiModeCallback();
         mSelectionController.reset();
         updateScrimOpacity(

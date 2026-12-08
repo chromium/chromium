@@ -1282,10 +1282,9 @@ public class LocationBarCoordinator
         mLocationBarMediator.updateButtonBackground(backgroundResId);
     }
 
-    public void setOnSpecializedFuseboxModeActivatedListener(
-            @Nullable Callback<Boolean> onSpecializedFuseboxModeActivatedCallback) {
-        mLocationBarMediator.setOnSpecializedFuseboxModeActivatedListener(
-                onSpecializedFuseboxModeActivatedCallback);
+    public void setOnFulfillmentModeChangedListener(
+            @Nullable Callback<@FulfillmentMode Integer> onFulfillmentModeChangedCallback) {
+        mLocationBarMediator.setOnFulfillmentModeChangedListener(onFulfillmentModeChangedCallback);
     }
 
     public NonNullObservableSupplier<@FuseboxState Integer> getFuseboxStateSupplier() {
