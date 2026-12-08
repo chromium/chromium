@@ -48,9 +48,11 @@
 #include "components/surface_embed/common/features.h"
 #include "components/sync/base/features.h"
 #include "content/public/browser/browser_child_process_host.h"
+#include "content/public/browser/browser_context.h"
 #include "content/public/browser/browser_task_traits.h"
 #include "content/public/browser/browser_thread.h"
 #include "content/public/browser/navigation_controller.h"
+#include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/render_process_host.h"
 #include "content/public/browser/security_principal.h"
 #include "content/public/browser/service_worker_version_base_info.h"
@@ -274,8 +276,15 @@ void ChromeContentBrowserClient::BindMediaServiceReceiver(
   }
 
   if (auto r = receiver.As<ukm::mojom::UkmRecorderFactory>()) {
-    metrics::UkmRecorderFactoryImpl::Create(ukm::UkmRecorder::Get(),
-                                            std::move(r));
+    // Do not bind `UkmRecorderFactory` for off-the-record frames.
+    // `MojoCdmHelper` eagerly binds a self-owned `UkmRecorderInterface` that
+    // outlives `RenderFrameHost`, so `~CdmAdapter()` can emit allowlisted
+    // `CDM_ID` UKM events after the last OTR window closes and `UkmService`
+    // re-enables recording.
+    if (!render_frame_host->GetBrowserContext()->IsOffTheRecord()) {
+      metrics::UkmRecorderFactoryImpl::Create(ukm::UkmRecorder::Get(),
+                                              std::move(r));
+    }
     return;
   }
 #endif  // BUILDFLAG(ENABLE_LIBRARY_CDMS)

@@ -8,6 +8,7 @@
 
 #include "base/command_line.h"
 #include "base/memory/scoped_refptr.h"
+#include "base/run_loop.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/strings/stringprintf.h"
 #include "base/strings/utf_string_conversions.h"
@@ -43,6 +44,15 @@
 #include "third_party/widevine/cdm/buildflags.h"
 #include "third_party/widevine/cdm/widevine_cdm_common.h"
 #include "ui/gfx/geometry/size.h"
+
+#if BUILDFLAG(ENABLE_LIBRARY_CDMS)
+#include "content/public/browser/service_process_host.h"
+#include "content/public/browser/service_process_info.h"
+#include "media/mojo/mojom/cdm_service.mojom.h"
+#include "services/metrics/public/cpp/ukm_source.h"
+#include "services/metrics/public/cpp/ukm_source_id.h"
+#include "testing/gmock/include/gmock/gmock.h"
+#endif  // BUILDFLAG(ENABLE_LIBRARY_CDMS)
 
 #if BUILDFLAG(IS_WIN)
 #include <mfapi.h>
@@ -476,6 +486,69 @@ class ECKEncryptedMediaReportMetricsTest : public EncryptedMediaTestBase,
 
   std::unique_ptr<ukm::TestAutoSetUkmRecorder> ukm_recorder_;
 };
+
+// Separate fixture instantiated only for CDM 11, where `ReportMetrics()` is
+// supported (avoiding a vacuous idle-timeout wait on CDM 10 and duplicate
+// CDM 12 runtime).
+class ECKEncryptedMediaIncognitoReportMetricsTest
+    : public ECKEncryptedMediaReportMetricsTest {};
+
+namespace {
+
+// Waits for any `CdmServiceBroker` process launched during the test to exit
+// cleanly so `~CdmAdapter()` has run before asserting on recorded UKM.
+class CdmServiceTerminationWaiter
+    : public content::ServiceProcessHost::Observer {
+ public:
+  CdmServiceTerminationWaiter() {
+    content::ServiceProcessHost::AddObserver(this);
+  }
+  CdmServiceTerminationWaiter(const CdmServiceTerminationWaiter&) = delete;
+  CdmServiceTerminationWaiter& operator=(const CdmServiceTerminationWaiter&) =
+      delete;
+  ~CdmServiceTerminationWaiter() override {
+    content::ServiceProcessHost::RemoveObserver(this);
+  }
+
+  void WaitForTermination() {
+    launch_loop_.Run();
+    terminate_loop_.Run();
+    EXPECT_FALSE(crashed_);
+  }
+
+ private:
+  void OnServiceProcessLaunched(
+      const content::ServiceProcessInfo& info) override {
+    if (info.IsService<media::mojom::CdmServiceBroker>()) {
+      ++active_count_;
+      launch_loop_.Quit();
+    }
+  }
+
+  void OnServiceProcessTerminatedNormally(
+      const content::ServiceProcessInfo& info) override {
+    if (info.IsService<media::mojom::CdmServiceBroker>() && active_count_ > 0 &&
+        --active_count_ == 0) {
+      terminate_loop_.Quit();
+    }
+  }
+
+  void OnServiceProcessCrashed(
+      const content::ServiceProcessInfo& info) override {
+    if (info.IsService<media::mojom::CdmServiceBroker>() && active_count_ > 0) {
+      --active_count_;
+      crashed_ = true;
+      terminate_loop_.Quit();
+    }
+  }
+
+  int active_count_ = 0;
+  bool crashed_ = false;
+  base::RunLoop launch_loop_;
+  base::RunLoop terminate_loop_;
+};
+
+}  // namespace
 
 class EncryptedMediaVisibilityRatioReportTest : public EncryptedMediaTestBase {
  public:
@@ -1111,6 +1184,38 @@ IN_PROC_BROWSER_TEST_P(ECKEncryptedMediaReportMetricsTest, RecordUkmTest) {
         ukm_recorder_->GetEntries(Media_EME_CdmMetrics::kEntryName, {});
     EXPECT_EQ(report_metric_entries.size(), 0u);
   }
+}
+
+INSTANTIATE_TEST_SUITE_P(CDM_11,
+                         ECKEncryptedMediaIncognitoReportMetricsTest,
+                         Values(11));
+
+IN_PROC_BROWSER_TEST_P(ECKEncryptedMediaIncognitoReportMetricsTest,
+                       DoesNotRecordUkmAfterIncognitoClose) {
+  BrowserWindowInterface* regular_browser = browser();
+  ASSERT_FALSE(regular_browser->GetProfile()->IsOffTheRecord());
+
+  CdmServiceTerminationWaiter cdm_waiter;
+  BrowserWindowInterface* incognito_browser = CreateIncognitoBrowser();
+  ASSERT_TRUE(incognito_browser);
+  ASSERT_TRUE(incognito_browser->GetProfile()->IsOffTheRecord());
+
+  SetBrowser(incognito_browser);
+  RunSimpleEncryptedMediaTest("bear-320x240-av_enc-a.webm",
+                              media::kExternalClearKeyKeySystem, SrcType::SRC,
+                              PlayCount::ONCE);
+  SetBrowser(regular_browser);
+  ASSERT_FALSE(HasFailure());
+
+  CloseBrowserSynchronously(incognito_browser);
+  cdm_waiter.WaitForTermination();
+
+  for (const auto& [id, source] : ukm_recorder_->GetSources()) {
+    EXPECT_NE(ukm::SourceIdType::CDM_ID, ukm::GetSourceIdType(id))
+        << "Leaked Incognito CDM_ID source URL: " << source->url();
+  }
+  EXPECT_THAT(ukm_recorder_->GetEntriesByName(Media_EME_CdmMetrics::kEntryName),
+              testing::IsEmpty());
 }
 
 IN_PROC_BROWSER_TEST_P(ECKEncryptedMediaTest, InitializeCDMFail) {

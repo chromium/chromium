@@ -304,6 +304,12 @@
 #include "content/public/test/mock_navigation_handle.h"
 #endif  // BUILDFLAG(ENABLE_PDF)
 
+#if BUILDFLAG(ENABLE_LIBRARY_CDMS)
+#include "mojo/public/cpp/bindings/generic_pending_receiver.h"
+#include "mojo/public/cpp/bindings/remote.h"
+#include "services/metrics/public/mojom/ukm_interface.mojom.h"
+#endif  // BUILDFLAG(ENABLE_LIBRARY_CDMS)
+
 using ::content::BrowsingDataFilterBuilder;
 using ::testing::_;
 using ::testing::IsFalse;
@@ -4840,3 +4846,33 @@ TEST_F(ChromeContentBrowserClientDiskCacheDirTest,
   EXPECT_EQ(GetNetworkContextsCacheDirForManagedPref(user_data_sub_cache),
             user_data_sub_cache);
 }
+
+#if BUILDFLAG(ENABLE_LIBRARY_CDMS)
+TEST_F(ChromeContentBrowserClientTestWithWebContents,
+       BindMediaServiceReceiverUkmRecorderFactory) {
+  ChromeContentBrowserClient client;
+
+  auto is_ukm_factory_bound = [&](content::RenderFrameHost* rfh) {
+    mojo::Remote<ukm::mojom::UkmRecorderFactory> factory;
+    client.BindMediaServiceReceiver(
+        rfh,
+        mojo::GenericPendingReceiver(factory.BindNewPipeAndPassReceiver()));
+    factory.FlushForTesting();
+    return factory.is_connected();
+  };
+
+  EXPECT_TRUE(is_ukm_factory_bound(main_rfh()));
+
+  for (Profile* otr_profile : {
+           profile()->GetPrimaryOTRProfile(/*create_if_needed=*/true),
+           profile()->GetOffTheRecordProfile(
+               Profile::OTRProfileID::CreateUniqueForTesting(),
+               /*create_if_needed=*/true),
+       }) {
+    SCOPED_TRACE(otr_profile->GetOTRProfileID());
+    auto otr_contents =
+        content::WebContentsTester::CreateTestWebContents(otr_profile, nullptr);
+    EXPECT_FALSE(is_ukm_factory_bound(otr_contents->GetPrimaryMainFrame()));
+  }
+}
+#endif  // BUILDFLAG(ENABLE_LIBRARY_CDMS)
