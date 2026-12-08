@@ -33,11 +33,13 @@
 #include "net/base/proxy_chain.h"
 #include "net/base/proxy_server.h"
 #include "net/base/proxy_string_util.h"
+#include "net/base/url_util.h"
 #include "net/http/http_auth_scheme.h"
 #include "net/http/http_response_headers.h"
 #include "net/http/http_util.h"
 #include "net/proxy_resolution/proxy_host_matching_rules.h"
 #include "url/gurl.h"
+#include "url/url_constants.h"
 
 #if BUILDFLAG(IS_IOS)
 #include "base/logging.h"
@@ -740,7 +742,7 @@ net::HttpRequestHeaders ResolveExtraHeadersWithValues(
 std::optional<ProvisioningDomainConfig> ParseProxyProvisioningDomainPolicy(
     const base::DictValue& domain_dict) {
   ASSIGN_OR_RETURN(std::string_view pvd_id, domain_dict.FindStr(kPvdIdKey));
-  if (pvd_id.empty()) {
+  if (!IsValidProvisioningDomainId(pvd_id)) {
     return std::nullopt;
   }
 
@@ -1050,6 +1052,48 @@ std::optional<BasicAuthChallengeParams> ExtractMatchingBasicAuthChallengeParams(
     }
   }
   return std::nullopt;
+}
+
+bool IsValidProvisioningDomainId(std::string_view pvd_id) {
+  if (pvd_id.empty()) {
+    return false;
+  }
+
+  for (char c : pvd_id) {
+    if (!base::IsAsciiPrintable(c) || base::IsAsciiWhitespace(c) || c == '/' ||
+        c == '?' || c == '#' || c == '@' || c == '\\' || c == '%') {
+      return false;
+    }
+  }
+
+  // Reject a trailing colon (e.g. "example.com:"), which `GURL` silently
+  // accepts as an empty port.
+  if (pvd_id.back() == ':') {
+    return false;
+  }
+
+  const GURL url(
+      base::StrCat({url::kHttpsScheme, url::kStandardSchemeSeparator, pvd_id}));
+  if (!url.is_valid() || !url.SchemeIs(url::kHttpsScheme) || !url.has_host() ||
+      url.has_username() || url.has_password() || url.path() != "/" ||
+      url.has_query() || url.has_ref()) {
+    return false;
+  }
+
+  // Reject non-DNS hostnames (e.g. wildcards, empty labels, or punctuation
+  // accepted by `GURL` via `kHostCharLookup`) while keeping valid hostnames
+  // and IP literals.
+  if (!url.HostIsIPAddress() &&
+      !net::IsCanonicalizedHostCompliant(url.host())) {
+    return false;
+  }
+
+  // Reject port 0 (e.g. "example.com:0"), which `GURL` parses as valid.
+  if (url.IntPort() == 0) {
+    return false;
+  }
+
+  return true;
 }
 
 }  // namespace enterprise_net

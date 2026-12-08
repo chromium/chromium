@@ -446,6 +446,82 @@ TEST(ParseProxyProvisioningDomainPolicyTest,
   ExpectHeader(resolved, "x-explicit-constant-placeholder", "${profile_id}");
 }
 
+TEST(IsValidProvisioningDomainIdTest, AcceptsValidAuthorities) {
+  EXPECT_TRUE(IsValidProvisioningDomainId("api.prod.securegateway.goog"));
+  EXPECT_TRUE(IsValidProvisioningDomainId("api.prod.securegateway.goog:443"));
+  EXPECT_TRUE(IsValidProvisioningDomainId("API.PROD.SECUREGATEWAY.GOOG:443"));
+  EXPECT_TRUE(IsValidProvisioningDomainId("xn--bcher-kva.example.com"));
+  EXPECT_TRUE(IsValidProvisioningDomainId("xn--bcher-kva.example.com:8443"));
+  EXPECT_TRUE(IsValidProvisioningDomainId("pvd.example.com."));
+  EXPECT_TRUE(IsValidProvisioningDomainId("localhost:8443"));
+  EXPECT_TRUE(IsValidProvisioningDomainId("127.0.0.1:8443"));
+  EXPECT_TRUE(IsValidProvisioningDomainId("[::1]"));
+  EXPECT_TRUE(IsValidProvisioningDomainId("[::1]:8443"));
+
+  // Maximum valid DNS label length (63 octets).
+  EXPECT_TRUE(IsValidProvisioningDomainId(std::string(63, 'a') + ".com"));
+
+  // Maximum valid DNS hostname length: 253 octets without trailing dot, and
+  // 254 octets with trailing dot.
+  const std::string label63(63, 'a');
+  const std::string max_host_253 =
+      label63 + "." + label63 + "." + label63 + "." + std::string(61, 'b');
+  ASSERT_EQ(253u, max_host_253.size());
+  EXPECT_TRUE(IsValidProvisioningDomainId(max_host_253));
+  EXPECT_TRUE(IsValidProvisioningDomainId(max_host_253 + ":443"));
+  EXPECT_TRUE(IsValidProvisioningDomainId(max_host_253 + "."));
+}
+
+TEST(IsValidProvisioningDomainIdTest, RejectsInvalidAuthorities) {
+  // Embedded NUL byte and control / non-ASCII bytes.
+  EXPECT_FALSE(
+      IsValidProvisioningDomainId(std::string_view("pvd.example.com\0a", 17)));
+  EXPECT_FALSE(IsValidProvisioningDomainId("pvd.example.com\x01"));
+  EXPECT_FALSE(IsValidProvisioningDomainId("pvd.example.com\x7f"));
+  EXPECT_FALSE(
+      IsValidProvisioningDomainId("b\xc3\xbc"
+                                  "cher.example.com"));
+  EXPECT_FALSE(IsValidProvisioningDomainId("pvd.example.com\x80"));
+
+  // DNS label > 63 octets and total hostname length > 253 (or > 254 with
+  // trailing dot).
+  EXPECT_FALSE(IsValidProvisioningDomainId(std::string(64, 'a') + ".com"));
+  const std::string label63(63, 'a');
+  const std::string overlong_host_254 =
+      label63 + "." + label63 + "." + label63 + "." + std::string(62, 'b');
+  ASSERT_EQ(254u, overlong_host_254.size());
+  EXPECT_FALSE(IsValidProvisioningDomainId(overlong_host_254));
+  EXPECT_FALSE(IsValidProvisioningDomainId(overlong_host_254 + "."));
+
+  // Schemes, paths, queries, fragments, userinfo, whitespace, percent-encoding,
+  // wildcards, empty labels, and invalid ports.
+  const char* const kInvalidIds[] = {
+      "",
+      "https://api.prod.securegateway.goog:443",
+      "api.prod.securegateway.goog/path",
+      "api.prod.securegateway.goog?q=1",
+      "api.prod.securegateway.goog#frag",
+      "user@api.prod.securegateway.goog",
+      " api.prod.securegateway.goog",
+      "api.prod.securegateway.goog\\path",
+      "api.prod.securegateway.goog%20",
+      "api%2eprod.securegateway.goog",
+      "*.securegateway.goog",
+      ".",
+      "example..com",
+      "foo!bar",
+      "api.prod.securegateway.goog:",
+      "api.prod.securegateway.goog:0",
+      "api.prod.securegateway.goog:99999",
+      ":443",
+      "::1",
+  };
+  for (const char* invalid_id : kInvalidIds) {
+    SCOPED_TRACE(invalid_id);
+    EXPECT_FALSE(IsValidProvisioningDomainId(invalid_id));
+  }
+}
+
 TEST(ParseProxyProvisioningDomainPolicyTest, RejectsInvalidPolicyDict) {
   base::DictValue missing_pvd_id;
   missing_pvd_id.Set("some_other_key", "value");
@@ -453,6 +529,11 @@ TEST(ParseProxyProvisioningDomainPolicyTest, RejectsInvalidPolicyDict) {
   std::optional<ProvisioningDomainConfig> policy =
       ParseProxyProvisioningDomainPolicy(missing_pvd_id);
   EXPECT_FALSE(policy.has_value());
+
+  base::DictValue scheme_prefixed_pvd_id;
+  scheme_prefixed_pvd_id.Set("pvd_id", "https://example.pvd.com:443");
+  EXPECT_FALSE(
+      ParseProxyProvisioningDomainPolicy(scheme_prefixed_pvd_id).has_value());
 }
 
 TEST(ParseProvisioningDomainConfigTest, ParsesValidPvdResponse) {

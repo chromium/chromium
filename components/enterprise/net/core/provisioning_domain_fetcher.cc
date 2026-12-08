@@ -68,8 +68,11 @@ void ProvisioningDomainFetcher::Start(FetchCompleteCallback callback) {
 
   fetch_start_time_ = base::TimeTicks::Now();
 
-  GURL base_url(base::StrCat({"https://", policy_config_.pvd_id}));
-  GURL url = base_url.Resolve(kWellKnownPvdPath);
+  GURL url;
+  if (IsValidProvisioningDomainId(policy_config_.pvd_id)) {
+    GURL base_url(base::StrCat({"https://", policy_config_.pvd_id}));
+    url = base_url.Resolve(kWellKnownPvdPath);
+  }
   if (!url.is_valid()) {
     ProvisioningDomainFetchError error(
         ProvisioningDomainFetchResultStatus::kInvalidUrl);

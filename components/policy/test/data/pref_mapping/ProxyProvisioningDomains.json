@@ -18,7 +18,7 @@
       "values_to_test": [
         [
           {
-            "pvd_id": "https://api.prod.securegateway.goog:443",
+            "pvd_id": "api.prod.securegateway.goog:443",
             "auth_config": {
               "type": "profile_bearer_token",
               "scope": "cloud_secure_gateway"
@@ -41,7 +41,7 @@
         ],
         [
           {
-            "pvd_id": "https://api.prod.securegateway.goog:8080",
+            "pvd_id": "api.prod.securegateway.goog:8080",
             "auth_config": {
               "type": "none"
             }
@@ -49,7 +49,7 @@
         ],
         [
           {
-            "pvd_id": "https://unauthenticated.securegateway.goog"
+            "pvd_id": "unauthenticated.securegateway.goog"
           }
         ]
       ]
@@ -69,7 +69,7 @@
           "EnableProxyOverrideRulesForAllUsers": 1,
           "ProxyProvisioningDomains": [
             {
-              "pvd_id": "https://unauthenticated.securegateway.goog"
+              "pvd_id": "unauthenticated.securegateway.goog"
             }
           ]
         },
@@ -87,7 +87,7 @@
           "proxy_provisioning_domains": {
             "value": [
               {
-                "pvd_id": "https://unauthenticated.securegateway.goog"
+                "pvd_id": "unauthenticated.securegateway.goog"
               }
             ]
           }

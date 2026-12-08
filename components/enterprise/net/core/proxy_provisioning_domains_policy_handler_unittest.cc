@@ -90,7 +90,7 @@ constexpr char kSchema[] = R"(
 
 constexpr char kValidPolicyValue[] = R"([
   {
-    "pvd_id": "https://api.prod.securegateway.goog:443",
+    "pvd_id": "api.prod.securegateway.goog:443",
     "auth_config": {
       "type": "profile_bearer_token",
       "scope": "cloud_secure_gateway"
@@ -184,6 +184,150 @@ TEST_F(ProxyProvisioningDomainsPolicyHandlerTest, InvalidSchemaRejected) {
   handler.ApplyPolicySettings(policy_map, &prefs);
   const base::Value* value = nullptr;
   EXPECT_FALSE(prefs.GetValue(kProxyProvisioningDomains, &value));
+}
+
+TEST_F(ProxyProvisioningDomainsPolicyHandlerTest, ValidPvdIdFormats) {
+  const char* const kValidPvdIds[] = {
+      "api.prod.securegateway.goog",
+      "api.prod.securegateway.goog:443",
+      "api.prod.securegateway.goog:8080",
+      "pvd.example.com.",
+      "localhost:8443",
+      "127.0.0.1:8443",
+      "[::1]",
+      "[::1]:8443",
+  };
+
+  for (const char* pvd_id : kValidPvdIds) {
+    SCOPED_TRACE(pvd_id);
+    ProxyProvisioningDomainsPolicyHandler handler(GetTestSchema());
+    base::ListValue domains;
+    domains.Append(base::DictValue().Set("pvd_id", pvd_id));
+
+    policy::PolicyMap policy_map;
+    policy_map.Set(policy::key::kProxyProvisioningDomains,
+                   policy::POLICY_LEVEL_MANDATORY, policy::POLICY_SCOPE_MACHINE,
+                   policy::POLICY_SOURCE_CLOUD, base::Value(std::move(domains)),
+                   nullptr);
+
+    policy::PolicyErrorMap errors;
+    EXPECT_TRUE(handler.CheckPolicySettings(policy_map, &errors));
+    EXPECT_TRUE(errors.empty());
+
+    PrefValueMap prefs;
+    handler.ApplyPolicySettings(policy_map, &prefs);
+    const base::Value* value = nullptr;
+    ASSERT_TRUE(prefs.GetValue(kProxyProvisioningDomains, &value));
+    ASSERT_TRUE(value->is_list());
+    EXPECT_EQ(1u, value->GetList().size());
+  }
+}
+
+TEST_F(ProxyProvisioningDomainsPolicyHandlerTest, InvalidPvdIdFormatsRejected) {
+  const char* const kInvalidPvdIds[] = {
+      "",
+      "https://api.prod.securegateway.goog:443",
+      "http://api.prod.securegateway.goog",
+      "api.prod.securegateway.goog/",
+      "api.prod.securegateway.goog/.well-known/pvd",
+      "api.prod.securegateway.goog/path",
+      "api.prod.securegateway.goog?query=1",
+      "api.prod.securegateway.goog#fragment",
+      "user@api.prod.securegateway.goog",
+      "user:pass@api.prod.securegateway.goog",
+      " api.prod.securegateway.goog",
+      "api.prod.securegateway.goog ",
+      "api.prod.securegateway.goog\\path",
+      "invalid:host:name",
+      "api.prod.securegateway.goog:99999",
+      "api.prod.securegateway.goog:abc",
+      "api.prod.securegateway.goog:0",
+      "api.prod.securegateway.goog:",
+      ":443",
+      "::1",
+      "*.securegateway.goog",
+      ".",
+      "example..com",
+      "foo!bar",
+      "api.prod.securegateway.goog%20",
+      "api%2eprod.securegateway.goog",
+  };
+
+  for (const char* pvd_id : kInvalidPvdIds) {
+    SCOPED_TRACE(pvd_id);
+    ProxyProvisioningDomainsPolicyHandler handler(GetTestSchema());
+    base::ListValue domains;
+    domains.Append(base::DictValue().Set("pvd_id", pvd_id));
+
+    policy::PolicyMap policy_map;
+    policy_map.Set(policy::key::kProxyProvisioningDomains,
+                   policy::POLICY_LEVEL_MANDATORY, policy::POLICY_SCOPE_MACHINE,
+                   policy::POLICY_SOURCE_CLOUD, base::Value(std::move(domains)),
+                   nullptr);
+
+    policy::PolicyErrorMap errors;
+    EXPECT_FALSE(handler.CheckPolicySettings(policy_map, &errors));
+    EXPECT_TRUE(errors.HasError(policy::key::kProxyProvisioningDomains));
+    EXPECT_FALSE(handler.CheckPolicySettings(policy_map, nullptr));
+
+    PrefValueMap prefs;
+    handler.ApplyPolicySettings(policy_map, &prefs);
+    const base::Value* value = nullptr;
+    EXPECT_FALSE(prefs.GetValue(kProxyProvisioningDomains, &value));
+  }
+}
+
+TEST_F(ProxyProvisioningDomainsPolicyHandlerTest,
+       InvalidPvdIdEntryIsDroppedWhileValidEntriesApply) {
+  ProxyProvisioningDomainsPolicyHandler handler(GetTestSchema());
+  base::ListValue domains;
+  domains.Append(
+      base::DictValue().Set("pvd_id", "api.prod.securegateway.goog:443"));
+  domains.Append(base::DictValue().Set(
+      "pvd_id", "https://api.prod.securegateway.goog:443"));
+
+  policy::PolicyMap policy_map;
+  policy_map.Set(policy::key::kProxyProvisioningDomains,
+                 policy::POLICY_LEVEL_MANDATORY, policy::POLICY_SCOPE_MACHINE,
+                 policy::POLICY_SOURCE_CLOUD, base::Value(std::move(domains)),
+                 nullptr);
+
+  policy::PolicyErrorMap errors;
+  EXPECT_TRUE(handler.CheckPolicySettings(policy_map, &errors));
+  EXPECT_TRUE(errors.HasError(policy::key::kProxyProvisioningDomains));
+  EXPECT_NE(errors.GetErrorMessages(policy::key::kProxyProvisioningDomains)
+                .find(l10n_util::GetStringUTF16(IDS_POLICY_VALUE_FORMAT_ERROR)),
+            std::u16string::npos);
+
+  PrefValueMap prefs;
+  handler.ApplyPolicySettings(policy_map, &prefs);
+  const base::Value* value = nullptr;
+  ASSERT_TRUE(prefs.GetValue(kProxyProvisioningDomains, &value));
+  ASSERT_TRUE(value->is_list());
+  ASSERT_EQ(1u, value->GetList().size());
+  ASSERT_TRUE(value->GetList()[0].is_dict());
+  EXPECT_EQ("api.prod.securegateway.goog:443",
+            value->GetList()[0].GetDict().FindStr("pvd_id"));
+}
+
+TEST_F(ProxyProvisioningDomainsPolicyHandlerTest, EmptyListAllowed) {
+  ProxyProvisioningDomainsPolicyHandler handler(GetTestSchema());
+  policy::PolicyMap policy_map;
+  policy_map.Set(policy::key::kProxyProvisioningDomains,
+                 policy::POLICY_LEVEL_MANDATORY, policy::POLICY_SCOPE_MACHINE,
+                 policy::POLICY_SOURCE_CLOUD, base::Value(base::ListValue()),
+                 nullptr);
+
+  policy::PolicyErrorMap errors;
+  EXPECT_TRUE(handler.CheckPolicySettings(policy_map, &errors));
+  EXPECT_TRUE(errors.empty());
+
+  PrefValueMap prefs;
+  handler.ApplyPolicySettings(policy_map, &prefs);
+  const base::Value* value = nullptr;
+  ASSERT_TRUE(prefs.GetValue(kProxyProvisioningDomains, &value));
+  ASSERT_TRUE(value->is_list());
+  EXPECT_TRUE(value->GetList().empty());
 }
 
 #if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN) || \

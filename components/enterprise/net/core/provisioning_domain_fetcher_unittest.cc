@@ -272,6 +272,31 @@ TEST_F(ProvisioningDomainFetcherTest, FetchWithoutOAuth_Failures) {
       "Enterprise.ProvisioningDomain.FetchLatency.Success", 0);
 }
 
+TEST_F(ProvisioningDomainFetcherTest, RejectsMalformedPvdIdsWithInvalidUrl) {
+  EnterpriseNetworkAuthService auth_service(
+      identity_test_env_.identity_manager(), &pref_service_,
+      &profile_id_service_, version_info::Channel::UNKNOWN);
+
+  const char* const kMalformedPvdIds[] = {
+      "https://pvd.example.com",
+      "*.example.com",
+      "pvd.example.com%20",
+      "pvd.example.com:0",
+  };
+
+  for (const char* pvd_id : kMalformedPvdIds) {
+    SCOPED_TRACE(pvd_id);
+    ProvisioningDomainConfig policy;
+    policy.pvd_id = pvd_id;
+    ProvisioningDomainFetchResult res = FetchSync(&auth_service, policy);
+    ASSERT_FALSE(res.has_value());
+    EXPECT_EQ(ProvisioningDomainFetchResultStatus::kInvalidUrl,
+              res.error().status);
+    EXPECT_EQ(net::ERR_INVALID_URL, res.error().net_error);
+    EXPECT_EQ(0, test_url_loader_factory_.NumPending());
+  }
+}
+
 TEST_F(ProvisioningDomainFetcherTest, FetchWithOAuth_Success) {
   base::HistogramTester histogram_tester;
   SetUpManagedPrimaryAccount();

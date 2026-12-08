@@ -2,11 +2,11 @@ caption: Configure Proxy Provisioning Domains
 desc: |-
   Configures a list of Provisioning Domains (PvDs) that <ph name="PRODUCT_NAME">Google Chrome</ph> will use to fetch proxy configurations dynamically.
 
-  This policy allows specifying a list of domain names or resource URIs representing Provisioning Domains as defined in RFC 8801 ("Discovering Provisioning Domain Names and Data"). For each PvD, the browser resolves the corresponding JSON configuration by making an HTTPS request to the well-known endpoint path: "https://[<ph name="PROXY_PROVISIONING_DOMAINS_PVD_ID">pvd_id</ph>]/.well-known/pvd".
+  This policy allows specifying a list of domain names (optionally with a port, for example "api.prod.securegateway.goog:443") representing Provisioning Domains as defined in RFC 8801 ("Discovering Provisioning Domain Names and Data"). For each PvD, the browser resolves the corresponding JSON configuration by making an HTTPS request to the well-known endpoint path: "https://<ph name="PROXY_PROVISIONING_DOMAINS_PVD_ID">pvd_id</ph>/.well-known/pvd".
 
   Each entry in the list specifies:
 
-  * <ph name="PROXY_PROVISIONING_DOMAINS_PVD_ID">pvd_id</ph>: The identifier of the Provisioning Domain (a domain name).
+  * <ph name="PROXY_PROVISIONING_DOMAINS_PVD_ID">pvd_id</ph>: The identifier of the Provisioning Domain as a domain name (optionally with a ":port" suffix), without a URL scheme (such as "https://") or path.
 
   * <ph name="PROXY_PROVISIONING_DOMAINS_AUTH_CONFIG">auth_config</ph>: The optional authentication configuration. If unconfigured or set to "none", no authentication is performed. When set to "profile_bearer_token", the browser retrieves an OAuth2 access token with provided scope for the signed-in primary account and attaches it in the "Authorization" header as a "Bearer" token.
 
@@ -14,10 +14,12 @@ desc: |-
 
   The fetched configurations are parsed according to the RFC 8801 schema. Only proxy configuration-related routing rules and proxies from the PvD's JSON payload are applied. If this policy is unset, no Provisioning Domains will be queried or used to fetch proxy configurations.
 
-  This policy can be set at the user level only if the user is affiliated with the browser, if the browser is not managed, or if the <ph name="ENABLE_PROXY_OVERRIDE_RULES_FOR_ALL_USERS_POLICY_NAME">EnableProxyOverrideRulesForAllUsers</ph> policy is set to 1.
+  This policy can be set at the user level only if the user is affiliated with the browser, if the browser is not managed, or if the <ph name="ENABLE_PROXY_OVERRIDE_RULES_FOR_ALL_USERS_POLICY_NAME">EnableProxyOverrideRulesForAllUsers</ph> policy is set to 1 at the machine level. On platform-managed Android (Work Profile or Fully Managed devices managed via EMM) and iOS (MDM-managed) devices, user-scoped <ph name="PROXY_PROVISIONING_DOMAINS_POLICY_NAME">ProxyProvisioningDomains</ph> requires either Chrome Browser Cloud Management user affiliation or setting <ph name="ENABLE_PROXY_OVERRIDE_RULES_FOR_ALL_USERS_POLICY_NAME">EnableProxyOverrideRulesForAllUsers</ph> to 1 at the machine level.
+
+  This policy applies to regular profiles and Enterprise Isolated Mode profiles, and does not apply to Incognito mode, Guest profiles, or Ephemeral Custom Tabs on Android, including configurations using "profile_bearer_token" authentication. To prevent users from bypassing configured Provisioning Domains, administrators can configure <ph name="INCOGNITO_MODE_AVAILABILITY_POLICY_NAME">IncognitoModeAvailability</ph> to disable Incognito mode (note that this does not block Ephemeral Custom Tabs on Android) and <ph name="BROWSER_GUEST_MODE_ENABLED_POLICY_NAME">BrowserGuestModeEnabled</ph> to disable Guest profiles.
 
 example_value:
-- pvd_id: 'https://api.prod.securegateway.goog:443'
+- pvd_id: 'api.prod.securegateway.goog:443'
   auth_config:
     type: 'profile_bearer_token'
     scope: 'cloud_secure_gateway'
@@ -53,7 +55,7 @@ schema:
     properties:
       pvd_id:
         type: string
-        description: The PvD ID of the Provisioning Domain. The full URL of the PvD will be https://[PvD-ID]/.well-known/pvd.
+        description: The PvD ID of the Provisioning Domain as a domain name (optionally with ":port"), without a URL scheme or path. The full URL of the PvD will be https://<ph name="PROXY_PROVISIONING_DOMAINS_PVD_ID">pvd_id</ph>/.well-known/pvd.
       auth_config:
         type: object
         description: Authentication configuration for the PvD.
