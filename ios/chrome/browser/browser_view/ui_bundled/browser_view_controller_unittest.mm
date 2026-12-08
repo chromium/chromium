@@ -896,6 +896,13 @@ class BrowserViewControllerVerticalBarColumnTest
     [bvc_.view layoutIfNeeded];
   }
 
+  // Unfolds the layout: the width becomes regular and the column goes away.
+  void Unfold() {
+    bvc_.traitOverrides.horizontalSizeClass = UIUserInterfaceSizeClassRegular;
+    [bvc_ updateTraitsIfNeeded];
+    SetVerticalBarColumnFrame(CGRectNull);
+  }
+
  private:
   ScopedDuoVerticalBarSupportedForTesting duo_supported_;
   ScopedVerticalBarColumnFrameForTesting column_frame_;
@@ -911,7 +918,7 @@ class BrowserViewControllerVerticalSidebarTest
 
 // Tests that while the vertical bar column is active (iPhone Duo folded), the
 // BVC shows the vertical sidebar over it, with toolbar buttons and the column's
-// outer edge, and hides it once the column goes away.
+// outer edge, and hides it once the layout unfolds.
 TEST_F(BrowserViewControllerVerticalSidebarTest, VerticalSidebarFollowsColumn) {
   SetVerticalBarColumnFrame(kRightVerticalBarColumnFrame);
   UIView* view = bvc_.view;
@@ -931,15 +938,65 @@ TEST_F(BrowserViewControllerVerticalSidebarTest, VerticalSidebarFollowsColumn) {
   EXPECT_TRUE(CGRectEqualToRect(kLeftVerticalBarColumnFrame, sidebar.frame));
   EXPECT_EQ(UIRectEdgeLeft, sidebar.outerEdge);
 
+  Unfold();
+  EXPECT_TRUE(sidebar.hidden);
+}
+
+// Tests that the vertical sidebar stays while the layout stays folded and the
+// column goes away for a moment, e.g. while UIKit lays out the BVC's view in
+// another window to take a snapshot of it, without handing the named layout
+// guides back to the toolbar.
+TEST_F(BrowserViewControllerVerticalSidebarTest,
+       VerticalSidebarStaysWhileFoldedWithoutColumn) {
+  bvc_.traitOverrides.horizontalSizeClass = UIUserInterfaceSizeClassCompact;
+  SetVerticalBarColumnFrame(kRightVerticalBarColumnFrame);
+  VerticalSidebarView* sidebar =
+      chrome_test_util::FindViewById<VerticalSidebarView>(
+          bvc_.view, kVerticalSidebarIdentifier);
+  ASSERT_NE(sidebar, nil);
+  ASSERT_FALSE(sidebar.hidden);
+  LayoutGuideCenter* layout_guide_center =
+      LayoutGuideCenterForBrowser(browser_.get());
+  UIView* tools_menu_button =
+      [layout_guide_center referencedViewUnderName:kToolsMenuGuide];
+  ASSERT_TRUE([tools_menu_button isDescendantOfView:sidebar]);
+
   SetVerticalBarColumnFrame(CGRectNull);
+  EXPECT_FALSE(sidebar.hidden);
+  EXPECT_EQ(tools_menu_button,
+            [layout_guide_center referencedViewUnderName:kToolsMenuGuide]);
+
+  SetVerticalBarColumnFrame(kRightVerticalBarColumnFrame);
+  EXPECT_FALSE(sidebar.hidden);
+  EXPECT_TRUE(CGRectEqualToRect(kRightVerticalBarColumnFrame, sidebar.frame));
+}
+
+// Tests that the vertical sidebar hides once the width becomes regular, when
+// the column goes away before the size class changes (e.g. while unfolding
+// outside of a size transition).
+TEST_F(BrowserViewControllerVerticalSidebarTest,
+       VerticalSidebarHidesOnceRegularAfterColumnGoesAway) {
+  bvc_.traitOverrides.horizontalSizeClass = UIUserInterfaceSizeClassCompact;
+  SetVerticalBarColumnFrame(kRightVerticalBarColumnFrame);
+  VerticalSidebarView* sidebar =
+      chrome_test_util::FindViewById<VerticalSidebarView>(
+          bvc_.view, kVerticalSidebarIdentifier);
+  ASSERT_NE(sidebar, nil);
+  SetVerticalBarColumnFrame(CGRectNull);
+  ASSERT_FALSE(sidebar.hidden);
+
+  bvc_.traitOverrides.horizontalSizeClass = UIUserInterfaceSizeClassRegular;
+  [bvc_ updateTraitsIfNeeded];
+  [bvc_.view setNeedsLayout];
+  [bvc_.view layoutIfNeeded];
   EXPECT_TRUE(sidebar.hidden);
 }
 
 // Tests that while the vertical bar column is active, on either edge, the
 // content area spans it, under the vertical sidebar, while its layout guide and
 // the primary toolbar stay out of it, and the BVC reports it to fullscreen as
-// an obscured inset that doesn't collapse. Nothing is reported once it goes
-// away.
+// an obscured inset that doesn't collapse. Nothing is reported once the layout
+// unfolds.
 TEST_F(BrowserViewControllerVerticalSidebarTest, ColumnIsObscuredInset) {
   // Lays the view out at the window's size, so that `bounds` is final.
   SetVerticalBarColumnFrame(CGRectNull);
@@ -983,7 +1040,7 @@ TEST_F(BrowserViewControllerVerticalSidebarTest, ColumnIsObscuredInset) {
   EXPECT_TRUE(UIEdgeInsetsEqualToEdgeInsets(
       UIEdgeInsetsMake(0, kColumnWidth, 0, 0), bvc_.verticalSidebarInsets));
 
-  SetVerticalBarColumnFrame(CGRectNull);
+  Unfold();
   EXPECT_TRUE(CGRectEqualToRect(bounds, content_area.frame));
   EXPECT_EQ(CGRectGetMinX(bounds), CGRectGetMinX(primary_toolbar.frame));
   EXPECT_EQ(CGRectGetMaxX(bounds), CGRectGetMaxX(primary_toolbar.frame));
@@ -1063,7 +1120,7 @@ TEST_F(BrowserViewControllerColumnWithoutSidebarTest, NoInsets) {
 // Tests that the vertical sidebar also shows when the toolbar isn't split
 // (iPhone Duo folded in landscape, compact height): the sidebar's buttons are
 // visible and own the named layout guides, while the primary toolbar's control
-// buttons are hidden. The same buttons come back once the column goes away.
+// buttons are hidden. The same buttons come back once the layout unfolds.
 TEST_F(BrowserViewControllerVerticalSidebarTest,
        VerticalSidebarShowsInCompactHeight) {
   bvc_.traitOverrides.horizontalSizeClass = UIUserInterfaceSizeClassCompact;
@@ -1100,7 +1157,9 @@ TEST_F(BrowserViewControllerVerticalSidebarTest,
   EXPECT_FALSE([[layout_guide_center referencedViewUnderName:kShareButtonGuide]
       isDescendantOfView:primary_toolbar]);
 
-  SetVerticalBarColumnFrame(CGRectNull);
+  // Unfolding from landscape briefly reports regular width and compact height,
+  // where the toolbar has the same buttons as in compact height.
+  Unfold();
   EXPECT_TRUE(sidebar.hidden);
   EXPECT_NSEQ(visible_primary_buttons, VisibleViews(primary_buttons));
   EXPECT_TRUE([[layout_guide_center referencedViewUnderName:kToolsMenuGuide]
@@ -1157,7 +1216,7 @@ class BrowserViewControllerChromeNextIaVerticalSidebarTest
   // Expects that the Next IA also shows the vertical sidebar while the
   // vertical bar column is active: the sidebar's buttons own the named layout
   // guides while the toolbar's control buttons are hidden, and they come back
-  // once the column goes away.
+  // once the layout unfolds.
   void ExpectVerticalSidebarFollowsColumn() {
     UIView* view = bvc_.view;
     LayoutGuideCenter* layout_guide_center =
@@ -1184,7 +1243,7 @@ class BrowserViewControllerChromeNextIaVerticalSidebarTest
     EXPECT_TRUE([[layout_guide_center referencedViewUnderName:kToolsMenuGuide]
         isDescendantOfView:sidebar]);
 
-    SetVerticalBarColumnFrame(CGRectNull);
+    Unfold();
     EXPECT_TRUE(sidebar.hidden);
     EXPECT_FALSE(toolbar_tools_menu_button.hidden);
   }
@@ -1201,8 +1260,8 @@ class BrowserViewControllerFiveButtonLayoutVerticalSidebarTest
 
 // Tests that in the Next IA, the vertical sidebar shows while the vertical bar
 // column is active, its buttons own the named layout guides while the toolbar's
-// control buttons are hidden, and the toolbar gets them back once the column
-// goes away.
+// control buttons are hidden, and the toolbar gets them back once the layout
+// unfolds.
 TEST_F(BrowserViewControllerChromeNextIaVerticalSidebarTest,
        VerticalSidebarFollowsColumn) {
   ExpectVerticalSidebarFollowsColumn();
@@ -1211,7 +1270,7 @@ TEST_F(BrowserViewControllerChromeNextIaVerticalSidebarTest,
 // Tests that in the Next IA's five button layout too, the vertical sidebar
 // shows while the vertical bar column is active, its tools menu button owns the
 // guide while the toolbar's is hidden, and the toolbar gets it back once the
-// column goes away.
+// layout unfolds.
 TEST_F(BrowserViewControllerFiveButtonLayoutVerticalSidebarTest,
        VerticalSidebarFollowsColumn) {
   ExpectVerticalSidebarFollowsColumn();

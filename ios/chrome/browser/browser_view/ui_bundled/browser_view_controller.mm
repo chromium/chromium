@@ -1819,9 +1819,9 @@ bool IsFullscreenNextIAEnabled() {
 }
 
 // Shows the vertical sidebar over the system vertical bar column, with the
-// toolbar buttons, while the column is active (iPhone Duo folded), and
-// hides it otherwise, keeping the content out of it. Runs on layout, since the
-// column's safe area inset appears after UIKit re-queries the window root's
+// toolbar buttons, once the column is active (iPhone Duo folded), and hides it
+// once the layout unfolds, keeping the content out of it. Runs on layout, since
+// the column's safe area inset appears after UIKit re-queries the window root's
 // vertical bar preference.
 - (void)updateVerticalSidebar {
   if (_isShutdown) {
@@ -1845,6 +1845,17 @@ bool IsFullscreenNextIAEnabled() {
     if ([self updateVerticalSidebarInsets]) {
       [self invalidateFullscreenInsetRange];
     }
+    return;
+  }
+  // While the layout stays folded, a missing column is transient and the
+  // sidebar stays. E.g. UIKit lays the view out in a separate window to take a
+  // snapshot of it in the background, and that window's traits don't report
+  // the vertical bar. Switching the sidebar off there hands its named layout
+  // guides back to the toolbars, which removes the layout guide center's
+  // mirror views of the sidebar buttons, and UIKit then crashes reactivating a
+  // constraint it saved against one of them.
+  if (!shouldShowSidebar && _verticalSidebarActive &&
+      IsDuoFoldedLayout(self.traitCollection)) {
     return;
   }
   if (shouldShowSidebar) {
