@@ -4,6 +4,8 @@
 
 #include "content/browser/file_system_access/mock_file_system_access_permission_grant.h"
 
+#include <utility>
+
 #include "testing/gmock/include/gmock/gmock.h"
 
 namespace content {
@@ -31,6 +33,13 @@ MockFileSystemAccessPermissionGrant::MockFileSystemAccessPermissionGrant(
             grant_->RequestPermission(frame_id, user_activation_state,
                                       std::move(callback));
           });
+  ON_CALL(*this, RequestPermissionForPickerAcceptedByDevTools_)
+      .WillByDefault(
+          [this](GlobalRenderFrameHostId frame_id,
+                 base::OnceCallback<void(PermissionRequestOutcome)>& callback) {
+            grant_->RequestPermissionForPickerAcceptedByDevTools(
+                frame_id, std::move(callback));
+          });
 
   // Defaults to allowing any number of calls to any method.
   // Users can override these by adding more specific expectations or entirely
@@ -39,6 +48,8 @@ MockFileSystemAccessPermissionGrant::MockFileSystemAccessPermissionGrant(
   EXPECT_CALL(*this, GetPath()).Times(testing::AnyNumber());
   EXPECT_CALL(*this, GetDisplayName()).Times(testing::AnyNumber());
   EXPECT_CALL(*this, RequestPermission_).Times(testing::AnyNumber());
+  EXPECT_CALL(*this, RequestPermissionForPickerAcceptedByDevTools_)
+      .Times(testing::AnyNumber());
 }
 
 MockFileSystemAccessPermissionGrant::~MockFileSystemAccessPermissionGrant() =
@@ -49,6 +60,13 @@ void MockFileSystemAccessPermissionGrant::RequestPermission(
     UserActivationState user_activation_state,
     base::OnceCallback<void(PermissionRequestOutcome)> callback) {
   RequestPermission_(frame_id, user_activation_state, callback);
+}
+
+void MockFileSystemAccessPermissionGrant::
+    RequestPermissionForPickerAcceptedByDevTools(
+        GlobalRenderFrameHostId frame_id,
+        base::OnceCallback<void(PermissionRequestOutcome)> callback) {
+  RequestPermissionForPickerAcceptedByDevTools_(frame_id, callback);
 }
 
 }  // namespace content

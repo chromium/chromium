@@ -4,13 +4,19 @@
 
 #include <algorithm>
 #include <memory>
+#include <optional>
 #include <string>
+#include <string_view>
+#include <utility>
 #include <vector>
 
 #include "base/files/file.h"
 #include "base/files/file_path.h"
 #include "base/files/file_util.h"
 #include "base/files/scoped_temp_dir.h"
+#include "base/functional/bind.h"
+#include "base/functional/callback_helpers.h"
+#include "base/memory/scoped_refptr.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/test/gmock_callback_support.h"
 #include "base/test/metrics/histogram_tester.h"
@@ -19,6 +25,7 @@
 #include "base/test/scoped_logging_settings.h"
 #include "base/test/test_file_util.h"
 #include "base/threading/thread_restrictions.h"
+#include "base/values.h"
 #include "build/build_config.h"
 #include "content/browser/file_system_access/file_system_access_manager_impl.h"
 #include "content/browser/file_system_access/fixed_file_system_access_permission_grant.h"
@@ -38,6 +45,7 @@
 #include "content/public/test/content_browser_test_utils.h"
 #include "content/public/test/fake_file_system_access_permission_context.h"
 #include "content/public/test/file_system_chooser_test_helpers.h"
+#include "content/public/test/test_devtools_protocol_client.h"
 #include "content/public/test/test_utils.h"
 #include "content/shell/browser/shell.h"
 #include "content/test/content_browser_test_utils_internal.h"
@@ -49,6 +57,7 @@
 #include "ui/shell_dialogs/select_file_dialog_factory.h"
 #include "ui/shell_dialogs/select_file_policy.h"
 #include "ui/shell_dialogs/selected_file_info.h"
+#include "url/origin.h"
 
 #if BUILDFLAG(IS_POSIX) && !BUILDFLAG(IS_ANDROID)
 #include <fcntl.h>
@@ -157,6 +166,118 @@ class FileSystemChooserBrowserTest : public ContentBrowserTest {
     EXPECT_TRUE(base::CreateTemporaryDirInDir(
         temp_dir_.GetPath(), FILE_PATH_LITERAL("test"), &result));
     return result;
+  }
+
+  // Makes the `FileSystemAccessManagerImpl` of the shell use
+  // `permission_context` until the returned object is destroyed, which has to
+  // happen before `permission_context` is destroyed.
+  base::ScopedClosureRunner SetPermissionContext(
+      FileSystemAccessPermissionContext* permission_context) {
+    auto* manager = static_cast<FileSystemAccessManagerImpl*>(
+        shell()
+            ->web_contents()
+            ->GetBrowserContext()
+            ->GetStoragePartition(shell()->web_contents()->GetSiteInstance())
+            ->GetFileSystemAccessEntryFactory());
+    manager->SetPermissionContextForTesting(permission_context);
+    return base::ScopedClosureRunner(base::BindOnce(
+        &FileSystemAccessManagerImpl::SetPermissionContextForTesting,
+        base::WrapRefCounted(manager), nullptr));
+  }
+
+  // Expects the calls that a directory picker of the main frame makes on
+  // `permission_context` when it shows one file dialog and `dir` is selected,
+  // up to the permission requests on `read_grant` and `write_grant`.
+  // `request_write` tells whether the picker asks for write access.
+  void ExpectDirectoryPicker(
+      MockFileSystemAccessPermissionContext& permission_context,
+      const PathInfo& dir,
+      bool request_write,
+      scoped_refptr<MockFileSystemAccessPermissionGrant> read_grant,
+      scoped_refptr<MockFileSystemAccessPermissionGrant> write_grant) {
+    RenderFrameHost* rfh = shell()->web_contents()->GetPrimaryMainFrame();
+    const url::Origin origin =
+        url::Origin::Create(embedded_test_server()->GetURL("/title1.html"));
+
+    EXPECT_CALL(permission_context, CanShowFilePicker(rfh))
+        .WillOnce(testing::Return(base::ok()));
+
+    EXPECT_CALL(permission_context, CanObtainReadPermission(origin))
+        .WillOnce(testing::Return(true));
+    if (request_write) {
+      EXPECT_CALL(permission_context, CanObtainWritePermission(origin))
+          .WillOnce(testing::Return(true));
+    }
+
+    EXPECT_CALL(permission_context,
+                GetWellKnownDirectoryPath(
+                    blink::mojom::WellKnownDirectory::kDirDocuments, origin))
+        .WillOnce(testing::Return(base::FilePath()));
+    EXPECT_CALL(permission_context,
+                GetLastPickedDirectory(origin, std::string()))
+        .WillOnce(testing::Return(PathInfo()));
+    EXPECT_CALL(permission_context, GetPickerTitle(testing::_))
+        .WillOnce(testing::Return(std::u16string()));
+    EXPECT_CALL(permission_context,
+                SetLastPickedDirectory(origin, std::string(), dir));
+
+    EXPECT_CALL(permission_context,
+                ConfirmSensitiveEntryAccess_(
+                    origin, dir,
+                    FileSystemAccessPermissionContext::HandleType::kDirectory,
+                    FileSystemAccessPermissionContext::AccessTrigger::kOpen,
+                    rfh->GetGlobalId(), testing::_))
+        .WillOnce(RunOnceCallback<5>(SensitiveEntryResult::kAllowed));
+
+    EXPECT_CALL(permission_context,
+                GetReadPermissionGrant(
+                    origin, dir,
+                    FileSystemAccessPermissionContext::HandleType::kDirectory,
+                    FileSystemAccessPermissionContext::AccessTrigger::kOpen))
+        .WillOnce(testing::Return(read_grant));
+    EXPECT_CALL(permission_context,
+                GetWritePermissionGrant(
+                    origin, dir,
+                    FileSystemAccessPermissionContext::HandleType::kDirectory,
+                    FileSystemAccessPermissionContext::AccessTrigger::kOpen))
+        .WillOnce(testing::Return(write_grant));
+    EXPECT_CALL(permission_context, CheckPathsAgainstEnterprisePolicy(
+                                        testing::_, testing::_, testing::_))
+        .WillOnce([](std::vector<PathInfo> entries,
+                     content::GlobalRenderFrameHostId frame_id,
+                     FileSystemAccessPermissionContext::
+                         EntriesAllowedByEnterprisePolicyCallback callback) {
+          std::move(callback).Run(std::move(entries));
+        });
+  }
+
+  static void SetInterceptFileChooserInBrowser(
+      TestDevToolsProtocolClient& client,
+      bool enabled) {
+    base::DictValue params;
+    params.Set("enabled", enabled);
+    if (enabled) {
+      params.Set("mode", "handle");
+    }
+    ASSERT_TRUE(client.SendCommandSync("Page.setInterceptFileChooserDialog",
+                                       std::move(params)));
+  }
+
+  static void AcceptNextFileChooser(TestDevToolsProtocolClient& client,
+                                    const base::FilePath& path) {
+    base::DictValue notification = client.WaitForNotification(
+        "Page.fileChooserOpened", /*allow_existing=*/true);
+    const std::optional<std::string_view> request_id =
+        notification.FindStr("requestId");
+    ASSERT_TRUE(request_id);
+    base::DictValue params;
+    params.Set("requestId", *request_id);
+    params.Set("action", "accept");
+    base::ListValue paths;
+    paths.Append(path.AsUTF8Unsafe());
+    params.Set("paths", std::move(paths));
+    ASSERT_TRUE(
+        client.SendCommandSync("Page.handleFileChooser", std::move(params)));
   }
 
  protected:
@@ -1028,74 +1149,19 @@ IN_PROC_BROWSER_TEST_F(FileSystemChooserBrowserTest,
           std::vector<base::FilePath>{test_dir_info.path}, &dialog_params_));
 
   testing::StrictMock<MockFileSystemAccessPermissionContext> permission_context;
-  static_cast<FileSystemAccessManagerImpl*>(
-      shell()
-          ->web_contents()
-          ->GetBrowserContext()
-          ->GetStoragePartition(shell()->web_contents()->GetSiteInstance())
-          ->GetFileSystemAccessEntryFactory())
-      ->SetPermissionContextForTesting(&permission_context);
+  base::ScopedClosureRunner reset_permission_context =
+      SetPermissionContext(&permission_context);
 
   auto read_grant = base::MakeRefCounted<
       testing::StrictMock<MockFileSystemAccessPermissionGrant>>();
   auto write_grant = base::MakeRefCounted<
       testing::StrictMock<MockFileSystemAccessPermissionGrant>>();
 
-  auto origin =
-      url::Origin::Create(embedded_test_server()->GetURL("/title1.html"));
-  auto frame_id = GlobalRenderFrameHostId(
-      shell()->web_contents()->GetPrimaryMainFrame()->GetProcess()->GetID(),
-      shell()->web_contents()->GetPrimaryMainFrame()->GetRoutingID());
+  ExpectDirectoryPicker(permission_context, test_dir_info,
+                        /*request_write=*/true, read_grant, write_grant);
 
-  EXPECT_CALL(permission_context,
-              CanShowFilePicker(shell()->web_contents()->GetPrimaryMainFrame()))
-      .WillOnce(testing::Return(base::ok()));
-
-  EXPECT_CALL(permission_context, CanObtainReadPermission(origin))
-      .WillOnce(testing::Return(true));
-  // Write permission should be requested alongside read permission.
-  EXPECT_CALL(permission_context, CanObtainWritePermission(origin))
-      .WillOnce(testing::Return(true));
-
-  EXPECT_CALL(permission_context,
-              GetWellKnownDirectoryPath(
-                  blink::mojom::WellKnownDirectory::kDirDocuments, origin))
-      .WillOnce(testing::Return(base::FilePath()));
-  EXPECT_CALL(permission_context, GetLastPickedDirectory(origin, std::string()))
-      .WillOnce(testing::Return(PathInfo()));
-  EXPECT_CALL(permission_context, GetPickerTitle(testing::_))
-      .WillOnce(testing::Return(std::u16string()));
-  EXPECT_CALL(permission_context,
-              SetLastPickedDirectory(origin, std::string(), test_dir_info));
-
-  EXPECT_CALL(permission_context,
-              ConfirmSensitiveEntryAccess_(
-                  origin, test_dir_info,
-                  FileSystemAccessPermissionContext::HandleType::kDirectory,
-                  FileSystemAccessPermissionContext::AccessTrigger::kOpen,
-                  frame_id, testing::_))
-      .WillOnce(RunOnceCallback<5>(SensitiveEntryResult::kAllowed));
-
-  EXPECT_CALL(permission_context,
-              GetReadPermissionGrant(
-                  origin, test_dir_info,
-                  FileSystemAccessPermissionContext::HandleType::kDirectory,
-                  FileSystemAccessPermissionContext::AccessTrigger::kOpen))
-      .WillOnce(testing::Return(read_grant));
-  EXPECT_CALL(permission_context,
-              GetWritePermissionGrant(
-                  origin, test_dir_info,
-                  FileSystemAccessPermissionContext::HandleType::kDirectory,
-                  FileSystemAccessPermissionContext::AccessTrigger::kOpen))
-      .WillOnce(testing::Return(write_grant));
-  EXPECT_CALL(permission_context, CheckPathsAgainstEnterprisePolicy(
-                                      testing::_, testing::_, testing::_))
-      .WillOnce([](std::vector<PathInfo> entries,
-                   content::GlobalRenderFrameHostId frame_id,
-                   FileSystemAccessPermissionContext::
-                       EntriesAllowedByEnterprisePolicyCallback callback) {
-        std::move(callback).Run(std::move(entries));
-      });
+  const GlobalRenderFrameHostId frame_id =
+      shell()->web_contents()->GetPrimaryMainFrame()->GetGlobalId();
 
   EXPECT_CALL(
       *read_grant,
@@ -1128,6 +1194,164 @@ IN_PROC_BROWSER_TEST_F(FileSystemChooserBrowserTest,
              "  let e = await self.showDirectoryPicker({mode: 'readwrite'});"
              "  self.selected_entry = e;"
              "  return e.name; })()"));
+  EXPECT_EQ(ui::SelectFileDialog::SELECT_FOLDER, dialog_params_.type);
+}
+
+// A directory picker whose file dialog is answered by a DevTools client
+// (`Page.handleFileChooser` with `action: "accept"`) requests its permissions
+// with `RequestPermissionForPickerAcceptedByDevTools()` instead of
+// `RequestPermission()`.
+IN_PROC_BROWSER_TEST_F(FileSystemChooserBrowserTest,
+                       OpenDirectoryAcceptedByDevTools) {
+  testing::StrictMock<MockFileSystemAccessPermissionContext> permission_context;
+  base::ScopedClosureRunner reset_permission_context =
+      SetPermissionContext(&permission_context);
+
+  ASSERT_TRUE(
+      NavigateToURL(shell(), embedded_test_server()->GetURL("/title1.html")));
+  const GlobalRenderFrameHostId frame_id =
+      shell()->web_contents()->GetPrimaryMainFrame()->GetGlobalId();
+
+  TestDevToolsProtocolClient devtools_client;
+  devtools_client.AttachToWebContents(shell()->web_contents());
+  base::ScopedClosureRunner detach_client(
+      base::BindOnce(&TestDevToolsProtocolClient::DetachProtocolClient,
+                     base::Unretained(&devtools_client)));
+
+  SetInterceptFileChooserInBrowser(devtools_client, /*enabled=*/true);
+
+  for (const bool request_write : {false, true}) {
+    SCOPED_TRACE(testing::Message() << "request_write: " << request_write);
+    PathInfo test_dir_info(CreateTestDir());
+
+    auto read_grant = base::MakeRefCounted<
+        testing::StrictMock<MockFileSystemAccessPermissionGrant>>();
+    auto write_grant = base::MakeRefCounted<
+        testing::StrictMock<MockFileSystemAccessPermissionGrant>>();
+    ExpectDirectoryPicker(permission_context, test_dir_info, request_write,
+                          read_grant, write_grant);
+
+    EXPECT_CALL(*read_grant, RequestPermissionForPickerAcceptedByDevTools_(
+                                 frame_id, testing::_))
+        .WillOnce(
+            RunOnceCallback<1>(FileSystemAccessPermissionGrant::
+                                   PermissionRequestOutcome::kUserGranted));
+    EXPECT_CALL(*read_grant, GetStatus())
+        .WillRepeatedly(testing::Return(PermissionStatus::GRANTED));
+    if (request_write) {
+      // Write permission should be requested alongside read permission.
+      EXPECT_CALL(*write_grant, RequestPermissionForPickerAcceptedByDevTools_(
+                                    frame_id, testing::_))
+          .WillOnce(
+              RunOnceCallback<1>(FileSystemAccessPermissionGrant::
+                                     PermissionRequestOutcome::kUserGranted));
+      EXPECT_CALL(*write_grant, GetStatus())
+          .WillRepeatedly(testing::Return(PermissionStatus::GRANTED));
+    }
+
+    ExecuteScriptAsync(shell(),
+                       JsReplace("window.pickerResult = (async () => {"
+                                 "  let e = await self.showDirectoryPicker("
+                                 "      {mode: $1});"
+                                 "  self.selected_entry = e;"
+                                 "  return e.name; })()",
+                                 request_write ? "readwrite" : "read"));
+    AcceptNextFileChooser(devtools_client, test_dir_info.path);
+
+    EXPECT_EQ(test_dir_info.path.BaseName().AsUTF8Unsafe(),
+              EvalJs(shell(), "window.pickerResult"));
+  }
+}
+
+// When a restricted directory is selected and the user asks to pick another
+// one, the picker shows its file dialog again. Whether a DevTools client
+// answers that dialog is determined anew: here the DevTools client stops
+// intercepting file dialogs in between, so the permissions are requested with
+// `RequestPermission()`.
+IN_PROC_BROWSER_TEST_F(FileSystemChooserBrowserTest,
+                       OpenDirectoryAcceptedByDevTools_RetryAfterReset) {
+  PathInfo restricted_dir_info(CreateTestDir());
+  PathInfo test_dir_info(CreateTestDir());
+  // Answers the file dialogs that the DevTools client does not intercept.
+  ui::ScopedSetSelectFileDialogFactory dialog_factory(
+      std::make_unique<FakeSelectFileDialogFactory>(
+          std::vector<base::FilePath>{test_dir_info.path}, &dialog_params_));
+
+  testing::StrictMock<MockFileSystemAccessPermissionContext> permission_context;
+  base::ScopedClosureRunner reset_permission_context =
+      SetPermissionContext(&permission_context);
+
+  ASSERT_TRUE(
+      NavigateToURL(shell(), embedded_test_server()->GetURL("/title1.html")));
+  RenderFrameHost* rfh = shell()->web_contents()->GetPrimaryMainFrame();
+  const GlobalRenderFrameHostId frame_id = rfh->GetGlobalId();
+
+  TestDevToolsProtocolClient devtools_client;
+  devtools_client.AttachToWebContents(shell()->web_contents());
+  base::ScopedClosureRunner detach_client(
+      base::BindOnce(&TestDevToolsProtocolClient::DetachProtocolClient,
+                     base::Unretained(&devtools_client)));
+
+  SetInterceptFileChooserInBrowser(devtools_client, /*enabled=*/true);
+
+  auto read_grant = base::MakeRefCounted<
+      testing::StrictMock<MockFileSystemAccessPermissionGrant>>();
+  auto write_grant = base::MakeRefCounted<
+      testing::StrictMock<MockFileSystemAccessPermissionGrant>>();
+  ExpectDirectoryPicker(permission_context, test_dir_info,
+                        /*request_write=*/true, read_grant, write_grant);
+
+  // The first file dialog is answered by the DevTools client and selects the
+  // restricted directory.
+  EXPECT_CALL(permission_context, CanShowFilePicker(rfh))
+      .WillOnce(testing::Return(base::ok()))
+      .RetiresOnSaturation();
+  EXPECT_CALL(
+      permission_context,
+      ConfirmSensitiveEntryAccess_(
+          url::Origin::Create(embedded_test_server()->GetURL("/title1.html")),
+          restricted_dir_info,
+          FileSystemAccessPermissionContext::HandleType::kDirectory,
+          FileSystemAccessPermissionContext::AccessTrigger::kOpen, frame_id,
+          testing::_))
+      .WillOnce(testing::DoAll(
+          [&devtools_client]() {
+            SetInterceptFileChooserInBrowser(devtools_client,
+                                             /*enabled=*/false);
+          },
+          RunOnceCallback<5>(SensitiveEntryResult::kTryAgain)));
+
+  EXPECT_CALL(
+      *read_grant,
+      RequestPermission_(
+          frame_id,
+          FileSystemAccessPermissionGrant::UserActivationState::kNotRequired,
+          testing::_))
+      .WillOnce(RunOnceCallback<2>(FileSystemAccessPermissionGrant::
+                                       PermissionRequestOutcome::kUserGranted));
+  EXPECT_CALL(*read_grant, GetStatus())
+      .WillRepeatedly(testing::Return(PermissionStatus::GRANTED));
+  EXPECT_CALL(
+      *write_grant,
+      RequestPermission_(
+          frame_id,
+          FileSystemAccessPermissionGrant::UserActivationState::kNotRequired,
+          testing::_))
+      .WillOnce(RunOnceCallback<2>(FileSystemAccessPermissionGrant::
+                                       PermissionRequestOutcome::kUserGranted));
+  EXPECT_CALL(*write_grant, GetStatus())
+      .WillRepeatedly(testing::Return(PermissionStatus::GRANTED));
+
+  ExecuteScriptAsync(
+      shell(),
+      "window.pickerResult = (async () => {"
+      "  let e = await self.showDirectoryPicker({mode: 'readwrite'});"
+      "  self.selected_entry = e;"
+      "  return e.name; })()");
+  AcceptNextFileChooser(devtools_client, restricted_dir_info.path);
+
+  EXPECT_EQ(test_dir_info.path.BaseName().AsUTF8Unsafe(),
+            EvalJs(shell(), "window.pickerResult"));
   EXPECT_EQ(ui::SelectFileDialog::SELECT_FOLDER, dialog_params_.type);
 }
 

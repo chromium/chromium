@@ -4,9 +4,19 @@
 
 #include "content/public/browser/file_system_access_permission_grant.h"
 
+#include <utility>
+
 #include "base/observer_list.h"
 
 namespace content {
+
+void FileSystemAccessPermissionGrant::
+    RequestPermissionForPickerAcceptedByDevTools(
+        GlobalRenderFrameHostId frame_id,
+        base::OnceCallback<void(PermissionRequestOutcome)> callback) {
+  RequestPermission(frame_id, UserActivationState::kNotRequired,
+                    std::move(callback));
+}
 
 void FileSystemAccessPermissionGrant::AddObserver(Observer* observer) {
   observers_.AddObserver(observer);

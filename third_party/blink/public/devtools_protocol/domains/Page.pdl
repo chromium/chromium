@@ -1364,7 +1364,10 @@ domain Page
         cancel
 
   # Accepts or cancels a file chooser dialog that was intercepted via
-  # `Page.setInterceptFileChooserDialog` with `mode: "handle"`.
+  # `Page.setInterceptFileChooserDialog` with `mode: "handle"`. When
+  # `action` is `accept` for a directory picker, the follow-up directory
+  # confirmation prompt is also accepted. Restricted-directory dialogs and
+  # permission requests made later by the page are not affected.
   experimental command handleFileChooser
     parameters
       # Identifier from `Page.fileChooserOpened` for the file chooser request

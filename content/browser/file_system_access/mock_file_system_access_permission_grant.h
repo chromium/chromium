@@ -35,6 +35,13 @@ class MockFileSystemAccessPermissionGrant
               (GlobalRenderFrameHostId frame_id,
                UserActivationState user_activation_state,
                base::OnceCallback<void(PermissionRequestOutcome)>&));
+  void RequestPermissionForPickerAcceptedByDevTools(
+      GlobalRenderFrameHostId frame_id,
+      base::OnceCallback<void(PermissionRequestOutcome)> callback) override;
+  MOCK_METHOD(void,
+              RequestPermissionForPickerAcceptedByDevTools_,
+              (GlobalRenderFrameHostId frame_id,
+               base::OnceCallback<void(PermissionRequestOutcome)>&));
 
   using FileSystemAccessPermissionGrant::NotifyPermissionStatusChanged;
 

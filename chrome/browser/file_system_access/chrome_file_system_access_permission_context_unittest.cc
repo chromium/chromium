@@ -5203,6 +5203,97 @@ TEST_F(ChromeFileSystemAccessPermissionContextTest, RequestPermission_Denied) {
       kTestOrigin, kTestPathInfo, HandleType::kFile, GrantType::kWrite));
 }
 
+// `RequestPermissionForPickerAcceptedByDevTools()` requests the permissions
+// that directly follow a directory picker answered by a DevTools client. It
+// grants the permission where `RequestPermission()` would show the prompt.
+TEST_F(ChromeFileSystemAccessPermissionContextTest,
+       RequestPermissionForPickerAcceptedByDevTools_Granted) {
+  auto read_grant = permission_context()->GetReadPermissionGrant(
+      kTestOrigin, kTestPathInfo, HandleType::kDirectory, AccessTrigger::kOpen);
+  auto write_grant = permission_context()->GetWritePermissionGrant(
+      kTestOrigin, kTestPathInfo, HandleType::kDirectory, AccessTrigger::kOpen);
+  ASSERT_EQ(read_grant->GetStatus(), PermissionStatus::ASK);
+  ASSERT_EQ(write_grant->GetStatus(), PermissionStatus::ASK);
+
+  // A prompt is dismissed, see `SetUp()`.
+  base::test::TestFuture<PermissionRequestOutcome> prompt_future;
+  read_grant->RequestPermission(frame_id(), UserActivationState::kNotRequired,
+                                prompt_future.GetCallback());
+  ASSERT_EQ(prompt_future.Get(), PermissionRequestOutcome::kUserDismissed);
+  ASSERT_EQ(read_grant->GetStatus(), PermissionStatus::ASK);
+
+  base::test::TestFuture<PermissionRequestOutcome> read_future;
+  read_grant->RequestPermissionForPickerAcceptedByDevTools(
+      frame_id(), read_future.GetCallback());
+  EXPECT_EQ(read_future.Get(), PermissionRequestOutcome::kUserGranted);
+  EXPECT_EQ(read_grant->GetStatus(), PermissionStatus::GRANTED);
+
+  base::test::TestFuture<PermissionRequestOutcome> write_future;
+  write_grant->RequestPermissionForPickerAcceptedByDevTools(
+      frame_id(), write_future.GetCallback());
+  EXPECT_EQ(write_future.Get(), PermissionRequestOutcome::kUserGranted);
+  EXPECT_EQ(write_grant->GetStatus(), PermissionStatus::GRANTED);
+}
+
+TEST_F(
+    ChromeFileSystemAccessPermissionContextTest,
+    RequestPermissionForPickerAcceptedByDevTools_WriteBlockedByContentSetting) {
+  auto write_grant = permission_context()->GetWritePermissionGrant(
+      kTestOrigin, kTestPathInfo, HandleType::kDirectory, AccessTrigger::kOpen);
+  ASSERT_EQ(write_grant->GetStatus(), PermissionStatus::ASK);
+  SetDefaultContentSettingValue(ContentSettingsType::FILE_SYSTEM_WRITE_GUARD,
+                                CONTENT_SETTING_BLOCK);
+
+  base::test::TestFuture<PermissionRequestOutcome> future;
+  write_grant->RequestPermissionForPickerAcceptedByDevTools(
+      frame_id(), future.GetCallback());
+  EXPECT_EQ(future.Get(), PermissionRequestOutcome::kBlockedByContentSetting);
+  EXPECT_EQ(write_grant->GetStatus(), PermissionStatus::DENIED);
+}
+
+TEST_F(ChromeFileSystemAccessPermissionContextTest,
+       RequestPermissionForPickerAcceptedByDevTools_ThirdPartyFrame) {
+  content::RenderFrameHost* child_frame =
+      content::RenderFrameHostTester::For(web_contents()->GetPrimaryMainFrame())
+          ->AppendChild("child");
+  child_frame = content::NavigationSimulator::NavigateAndCommitFromDocument(
+      kTestOrigin2.GetURL(), child_frame);
+
+  auto read_grant = permission_context()->GetReadPermissionGrant(
+      kTestOrigin2, kTestPathInfo, HandleType::kDirectory,
+      AccessTrigger::kOpen);
+  ASSERT_EQ(read_grant->GetStatus(), PermissionStatus::ASK);
+
+  base::test::TestFuture<PermissionRequestOutcome> future;
+  read_grant->RequestPermissionForPickerAcceptedByDevTools(
+      child_frame->GetGlobalId(), future.GetCallback());
+  EXPECT_EQ(future.Get(), PermissionRequestOutcome::kThirdPartyContext);
+  EXPECT_EQ(read_grant->GetStatus(), PermissionStatus::ASK);
+}
+
+TEST_F(ChromeFileSystemAccessPermissionContextTest,
+       RequestPermissionForPickerAcceptedByDevTools_NoRequestManager) {
+  // A `WebContents` that is not in a tab has no request manager, so
+  // `RequestPermission()` cannot show a prompt for it either.
+  std::unique_ptr<content::WebContents> tabless_contents =
+      content::WebContentsTester::CreateTestWebContents(profile(), nullptr);
+  content::WebContentsTester::For(tabless_contents.get())
+      ->NavigateAndCommit(kTestOrigin.GetURL());
+  ASSERT_FALSE(FileSystemAccessPermissionRequestManager::FromWebContents(
+      tabless_contents.get()));
+
+  auto read_grant = permission_context()->GetReadPermissionGrant(
+      kTestOrigin, kTestPathInfo, HandleType::kDirectory, AccessTrigger::kOpen);
+  ASSERT_EQ(read_grant->GetStatus(), PermissionStatus::ASK);
+
+  base::test::TestFuture<PermissionRequestOutcome> future;
+  read_grant->RequestPermissionForPickerAcceptedByDevTools(
+      tabless_contents->GetPrimaryMainFrame()->GetGlobalId(),
+      future.GetCallback());
+  EXPECT_EQ(future.Get(), PermissionRequestOutcome::kRequestAborted);
+  EXPECT_EQ(read_grant->GetStatus(), PermissionStatus::ASK);
+}
+
 // TODO(crbug.com/40101963): Enable when android persisted permissions are
 // implemented.
 #if !BUILDFLAG(IS_ANDROID)
@@ -5242,6 +5333,42 @@ TEST_F(ChromeFileSystemAccessPermissionContextTest,
   EXPECT_EQ(grant->GetStatus(), PermissionStatus::GRANTED);
   EXPECT_TRUE(permission_context()->HasExtendedPermissionForTesting(
       kTestOrigin, kTestPathInfo, HandleType::kFile, GrantType::kWrite));
+}
+
+// A request that `RequestPermission()` would upgrade to the restore permission
+// prompt is not upgraded. Accepting that prompt restores every earlier
+// permission of the origin and makes them persistent, which is more than the
+// DevTools client accepted. Only the picked entry is granted.
+TEST_F(ChromeFileSystemAccessPermissionContextTest,
+       RequestPermissionForPickerAcceptedByDevTools_NoRestorePrompt) {
+  // The restore prompt would be accepted.
+  FileSystemAccessPermissionRequestManager::FromWebContents(web_contents())
+      ->set_auto_response_for_test(PermissionAction::GRANTED);
+
+  // The same state as in
+  // `TriggerRestorePermissionPromptAfterBeingBackgrounded()`.
+  auto grant1 = permission_context()->GetReadPermissionGrant(
+      kTestOrigin, kTestPathInfo, HandleType::kFile, AccessTrigger::kOpen);
+  auto grant2 = permission_context()->GetReadPermissionGrant(
+      kTestOrigin, kTestPathInfo2, HandleType::kFile, AccessTrigger::kOpen);
+  ASSERT_EQ(grant1->GetStatus(), PermissionStatus::GRANTED);
+  ASSERT_EQ(grant2->GetStatus(), PermissionStatus::GRANTED);
+  permission_context()->OnAllTabsInBackgroundTimerExpired(
+      kTestOrigin,
+      OneTimePermissionsTrackerObserver::BackgroundExpiryType::kLongTimeout);
+  ASSERT_EQ(grant1->GetStatus(), PermissionStatus::ASK);
+  ASSERT_EQ(grant2->GetStatus(), PermissionStatus::ASK);
+
+  base::test::TestFuture<PermissionRequestOutcome> future;
+  grant1->RequestPermissionForPickerAcceptedByDevTools(frame_id(),
+                                                       future.GetCallback());
+  EXPECT_EQ(future.Get(), PermissionRequestOutcome::kUserGranted);
+  EXPECT_EQ(grant1->GetStatus(), PermissionStatus::GRANTED);
+  EXPECT_EQ(grant2->GetStatus(), PermissionStatus::ASK);
+  EXPECT_NE(permission_context()->content_settings()->GetContentSetting(
+                kTestOrigin.GetURL(), kTestOrigin.GetURL(),
+                ContentSettingsType::FILE_SYSTEM_ACCESS_EXTENDED_PERMISSION),
+            ContentSetting::CONTENT_SETTING_ALLOW);
 }
 
 TEST_F(ChromeFileSystemAccessPermissionContextTest,

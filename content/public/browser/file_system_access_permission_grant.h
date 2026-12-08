@@ -76,6 +76,17 @@ class CONTENT_EXPORT FileSystemAccessPermissionGrant
       UserActivationState user_activation_state,
       base::OnceCallback<void(PermissionRequestOutcome)> callback) = 0;
 
+  // Called instead of `RequestPermission()` for the requests that directly
+  // follow a directory picker whose file dialog was answered by a DevTools
+  // client (`Page.handleFileChooser` with `action: "accept"`) rather than by
+  // the user. There is no user to answer a prompt, so implementations should
+  // behave as if the user had accepted it. The `callback` is called like for
+  // `RequestPermission()`. The default implementation asks like
+  // `RequestPermission()` does, without requiring a user activation.
+  virtual void RequestPermissionForPickerAcceptedByDevTools(
+      GlobalRenderFrameHostId frame_id,
+      base::OnceCallback<void(PermissionRequestOutcome)> callback);
+
   // This observer can be used to be notified of changes to the permission
   // status of a grant.
   class Observer : public base::CheckedObserver {

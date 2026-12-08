@@ -1597,6 +1597,24 @@ class ChromeFileSystemAccessPermissionContext::PermissionGrantImpl
       content::GlobalRenderFrameHostId frame_id,
       UserActivationState user_activation_state,
       base::OnceCallback<void(PermissionRequestOutcome)> callback) override {
+    RequestPermissionImpl(frame_id, user_activation_state,
+                          /*accepted_by_devtools=*/false, std::move(callback));
+  }
+
+  void RequestPermissionForPickerAcceptedByDevTools(
+      content::GlobalRenderFrameHostId frame_id,
+      base::OnceCallback<void(PermissionRequestOutcome)> callback) override {
+    RequestPermissionImpl(frame_id, UserActivationState::kNotRequired,
+                          /*accepted_by_devtools=*/true, std::move(callback));
+  }
+
+  // If `accepted_by_devtools` is true, the request takes the same path as if
+  // the user had accepted the prompt, instead of showing it.
+  void RequestPermissionImpl(
+      content::GlobalRenderFrameHostId frame_id,
+      UserActivationState user_activation_state,
+      bool accepted_by_devtools,
+      base::OnceCallback<void(PermissionRequestOutcome)> callback) {
     DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
     scoped_refptr<PermissionGrantImpl> self(this);
 
@@ -1749,6 +1767,21 @@ class ChromeFileSystemAccessPermissionContext::PermissionGrantImpl
 
       RunCallbackAndRecordPermissionRequestOutcome(
           std::move(callback), PermissionRequestOutcome::kRequestAborted);
+      return;
+    }
+
+    // The request directly follows a directory picker that was answered by a
+    // DevTools client. There is no user to answer the prompt, so take the same
+    // path as if the user had accepted it. This is done where the prompt would
+    // be shown, so that a request that does not get this far ends as usual.
+    //
+    // This is the prompt for the picked entry, also for a request that would
+    // be upgraded to the restore prompt below. Accepting that one restores
+    // every earlier permission of the origin and makes them persistent, which
+    // is more than the DevTools client accepted.
+    if (accepted_by_devtools) {
+      // May destroy `this`.
+      OnPermissionRequestResult(std::move(callback), PermissionAction::GRANTED);
       return;
     }
 

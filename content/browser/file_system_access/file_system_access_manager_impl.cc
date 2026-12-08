@@ -228,6 +228,14 @@ class WebContentsDelegateListener : public FileSelectListener {
 };
 #endif
 
+// `accepted_by_devtools` is true when the file dialog was answered with
+// selected paths by a DevTools client (`Page.handleFileChooser`) rather than
+// by the user.
+using ShowFilePickerResultCallback =
+    base::OnceCallback<void(bool accepted_by_devtools,
+                            blink::mojom::FileSystemAccessErrorPtr,
+                            std::vector<PathInfo>)>;
+
 // Handles a File System Access picker intercepted by DevTools in the browser
 // process, cancelling the pending DevTools request if the originating frame
 // becomes inactive or is destroyed before DevTools responds.
@@ -237,10 +245,10 @@ class DevToolsInterceptedFileSystemChooser {
   // intercepted, takes ownership of `callback` (self-deleting on completion or
   // cancellation) and returns a null callback. Otherwise returns `callback`
   // unconsumed.
-  static FileSystemChooser::ResultCallback MaybeIntercept(
+  static ShowFilePickerResultCallback MaybeIntercept(
       RenderFrameHost& rfh,
       ui::SelectFileDialog::Type type,
-      FileSystemChooser::ResultCallback callback) {
+      ShowFilePickerResultCallback callback) {
     // Create the canceller before `MaybeInterceptFileChooser()` so we capture
     // a weak document handle and never dereference `rfh` after a synchronous
     // callback that may navigate or destroy the frame.
@@ -262,8 +270,7 @@ class DevToolsInterceptedFileSystemChooser {
                            weak_chooser));
     if (!cancel_devtools) {
       CHECK(weak_chooser);
-      FileSystemChooser::ResultCallback unconsumed =
-          std::move(chooser->callback_);
+      ShowFilePickerResultCallback unconsumed = std::move(chooser->callback_);
       delete chooser;
       return unconsumed;
     }
@@ -277,9 +284,8 @@ class DevToolsInterceptedFileSystemChooser {
   }
 
  private:
-  DevToolsInterceptedFileSystemChooser(
-      ui::SelectFileDialog::Type type,
-      FileSystemChooser::ResultCallback callback)
+  DevToolsInterceptedFileSystemChooser(ui::SelectFileDialog::Type type,
+                                       ShowFilePickerResultCallback callback)
       : type_(type), callback_(std::move(callback)) {}
 
   ~DevToolsInterceptedFileSystemChooser() {
@@ -321,21 +327,23 @@ class DevToolsInterceptedFileSystemChooser {
     }
     auto callback = std::move(callback_);
     delete this;
-    std::move(callback).Run(file_system_access_error::Ok(), std::move(result));
+    std::move(callback).Run(/*accepted_by_devtools=*/true,
+                            file_system_access_error::Ok(), std::move(result));
   }
 
   void Cancel() {
     DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
     auto callback = std::move(callback_);
     delete this;
-    std::move(callback).Run(file_system_access_error::FromStatus(
+    std::move(callback).Run(/*accepted_by_devtools=*/false,
+                            file_system_access_error::FromStatus(
                                 FileSystemAccessStatus::kOperationAborted),
                             {});
   }
 
   SEQUENCE_CHECKER(sequence_checker_);
   const ui::SelectFileDialog::Type type_;
-  FileSystemChooser::ResultCallback callback_;
+  ShowFilePickerResultCallback callback_;
   base::ScopedClosureRunner cancel_devtools_interception_;
   std::unique_ptr<WebContentsBasedCanceller> canceller_;
   base::WeakPtrFactory<DevToolsInterceptedFileSystemChooser> weak_factory_{
@@ -347,14 +355,15 @@ void ShowFilePickerOnUIThread(
     const url::Origin& requesting_origin,
     GlobalRenderFrameHostId frame_id,
     const FileSystemChooser::Options& options,
-    FileSystemChooser::ResultCallback callback) {
+    ShowFilePickerResultCallback callback) {
   CHECK_CURRENTLY_ON(BrowserThread::UI, base::NotFatalUntil::M159);
   RenderFrameHost* rfh = RenderFrameHost::FromID(frame_id);
   WebContents* web_contents = WebContents::FromRenderFrameHost(rfh);
   RenderFrameHost* outermost_rfh = rfh ? rfh->GetOutermostMainFrame() : nullptr;
 
   if (!web_contents || !outermost_rfh || !outermost_rfh->IsActive()) {
-    std::move(callback).Run(file_system_access_error::FromStatus(
+    std::move(callback).Run(/*accepted_by_devtools=*/false,
+                            file_system_access_error::FromStatus(
                                 FileSystemAccessStatus::kOperationAborted),
                             {});
     return;
@@ -364,7 +373,8 @@ void ShowFilePickerOnUIThread(
 
   if (!GetContentClient()->browser()->IsFileSystemAccessApiFilePickerAllowed(
           content::WebContents::FromRenderFrameHost(rfh))) {
-    std::move(callback).Run(file_system_access_error::FromStatus(
+    std::move(callback).Run(/*accepted_by_devtools=*/false,
+                            file_system_access_error::FromStatus(
                                 FileSystemAccessStatus::kPermissionDenied,
                                 "File Picker for file system access APIs not "
                                 "allowed at this time."),
@@ -374,6 +384,7 @@ void ShowFilePickerOnUIThread(
 
   if (rfh->IsNestedWithinFencedFrame()) {
     std::move(callback).Run(
+        /*accepted_by_devtools=*/false,
         file_system_access_error::FromStatus(
             FileSystemAccessStatus::kPermissionDenied,
             "Fenced frames are not allowed to show a file picker."),
@@ -390,7 +401,8 @@ void ShowFilePickerOnUIThread(
            ->browser()
            ->IsCrossOriginSubframeAllowedToShowFilePicker(rfh,
                                                           requesting_origin)) {
-    std::move(callback).Run(file_system_access_error::FromStatus(
+    std::move(callback).Run(/*accepted_by_devtools=*/false,
+                            file_system_access_error::FromStatus(
                                 FileSystemAccessStatus::kPermissionDenied,
                                 kThirdPartyIframesNotAllowedToShowFilePicker),
                             {});
@@ -401,6 +413,7 @@ void ShowFilePickerOnUIThread(
     RETURN_IF_ERROR(permission_context->CanShowFilePicker(rfh),
                     [&callback](const auto& e) {
                       std::move(callback).Run(
+                          /*accepted_by_devtools=*/false,
                           file_system_access_error::FromStatus(
                               FileSystemAccessStatus::kPermissionDenied, e),
                           {});
@@ -410,7 +423,8 @@ void ShowFilePickerOnUIThread(
     // could be destroyed or navigated. Re-resolve and re-validate the frame.
     auto re_resolved = ResolveAndValidateFrame(frame_id);
     if (!re_resolved) {
-      std::move(callback).Run(file_system_access_error::FromStatus(
+      std::move(callback).Run(/*accepted_by_devtools=*/false,
+                              file_system_access_error::FromStatus(
                                   FileSystemAccessStatus::kOperationAborted),
                               {});
       return;
@@ -429,11 +443,15 @@ void ShowFilePickerOnUIThread(
     return;
   }
 
+  FileSystemChooser::ResultCallback non_devtools_callback =
+      base::BindOnce(std::move(callback), /*accepted_by_devtools=*/false);
+
   if (base::FeatureList::IsEnabled(features::kFileSystemAccessCheckHidden) &&
       web_contents->GetVisibility() != Visibility::VISIBLE) {
-    std::move(callback).Run(file_system_access_error::FromStatus(
-                                FileSystemAccessStatus::kOperationAborted),
-                            {});
+    std::move(non_devtools_callback)
+        .Run(file_system_access_error::FromStatus(
+                 FileSystemAccessStatus::kOperationAborted),
+             {});
     return;
   }
 
@@ -466,8 +484,8 @@ void ShowFilePickerOnUIThread(
       }
     }
     params.open_writable = true;
-    auto listener =
-        base::MakeRefCounted<WebContentsDelegateListener>(std::move(callback));
+    auto listener = base::MakeRefCounted<WebContentsDelegateListener>(
+        std::move(non_devtools_callback));
     delegate->RunFileChooser(rfh, std::move(listener), params);
     return;
   }
@@ -481,9 +499,10 @@ void ShowFilePickerOnUIThread(
   // successfully acquired.
   auto post_fullscreen_resolved = ResolveAndValidateFrame(frame_id);
   if (!post_fullscreen_resolved || !blocker) {
-    std::move(callback).Run(file_system_access_error::FromStatus(
-                                FileSystemAccessStatus::kOperationAborted),
-                            {});
+    std::move(non_devtools_callback)
+        .Run(file_system_access_error::FromStatus(
+                 FileSystemAccessStatus::kOperationAborted),
+             {});
     return;
   }
   rfh = post_fullscreen_resolved->rfh;
@@ -498,7 +517,8 @@ void ShowFilePickerOnUIThread(
           ->browser()
           ->MaybeGetScopedPictureInPictureTucker(web_contents));
 
-  FileSystemChooser::CreateAndShow(rfh, options, std::move(callback),
+  FileSystemChooser::CreateAndShow(rfh, options,
+                                   std::move(non_devtools_callback),
                                    std::move(scoped_objects));
 }
 
@@ -1086,7 +1106,8 @@ void FileSystemAccessManagerImpl::SetDefaultPathAndShowPicker(
     DidChooseEntries(
         context, file_system_chooser_options, options->starting_directory_id,
         request_directory_write_access, std::move(callback),
-        file_system_access_error::Ok(), auto_file_picker_results_for_test_);
+        /*picker_accepted_by_devtools=*/false, file_system_access_error::Ok(),
+        auto_file_picker_results_for_test_);
     return;
   }
 
@@ -2159,6 +2180,7 @@ void FileSystemAccessManagerImpl::DidChooseEntries(
     const std::string& starting_directory_id,
     bool request_directory_write_access,
     ChooseEntriesCallback callback,
+    bool picker_accepted_by_devtools,
     blink::mojom::FileSystemAccessErrorPtr result,
     std::vector<PathInfo> entries) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
@@ -2173,7 +2195,8 @@ void FileSystemAccessManagerImpl::DidChooseEntries(
   if (!permission_context_) {
     DidVerifySensitiveDirectoryAccess(
         binding_context, options, starting_directory_id,
-        request_directory_write_access, std::move(callback), std::move(entries),
+        request_directory_write_access, picker_accepted_by_devtools,
+        std::move(callback), std::move(entries),
         SensitiveEntryResult::kAllowed);
     return;
   }
@@ -2184,7 +2207,8 @@ void FileSystemAccessManagerImpl::DidChooseEntries(
   // `entries`.
   ConfirmSensitiveEntryAccessForEntries(
       binding_context, options, starting_directory_id,
-      request_directory_write_access, std::move(callback), std::move(entries),
+      request_directory_write_access, picker_accepted_by_devtools,
+      std::move(callback), std::move(entries),
       /*current_entry_index=*/0);
 }
 
@@ -2193,6 +2217,7 @@ void FileSystemAccessManagerImpl::ConfirmSensitiveEntryAccessForEntries(
     const FileSystemChooser::Options& options,
     const std::string& starting_directory_id,
     bool request_directory_write_access,
+    bool picker_accepted_by_devtools,
     ChooseEntriesCallback callback,
     std::vector<PathInfo> entries,
     size_t current_entry_index) {
@@ -2201,7 +2226,8 @@ void FileSystemAccessManagerImpl::ConfirmSensitiveEntryAccessForEntries(
     // All the entries have passed the check with `kAllowed`.
     DidVerifySensitiveDirectoryAccess(
         binding_context, options, starting_directory_id,
-        request_directory_write_access, std::move(callback), std::move(entries),
+        request_directory_write_access, picker_accepted_by_devtools,
+        std::move(callback), std::move(entries),
         SensitiveEntryResult::kAllowed);
   } else {
     const bool is_directory =
@@ -2219,8 +2245,8 @@ void FileSystemAccessManagerImpl::ConfirmSensitiveEntryAccessForEntries(
                            DidVerifySensitiveDirectoryAccessForIndex,
                        weak_factory_.GetWeakPtr(), binding_context, options,
                        starting_directory_id, request_directory_write_access,
-                       std::move(callback), std::move(entries),
-                       current_entry_index));
+                       picker_accepted_by_devtools, std::move(callback),
+                       std::move(entries), current_entry_index));
   }
 }
 
@@ -2229,6 +2255,7 @@ void FileSystemAccessManagerImpl::DidVerifySensitiveDirectoryAccessForIndex(
     const FileSystemChooser::Options& options,
     const std::string& starting_directory_id,
     bool request_directory_write_access,
+    bool picker_accepted_by_devtools,
     ChooseEntriesCallback callback,
     std::vector<PathInfo> entries,
     size_t current_entry_index,
@@ -2254,8 +2281,8 @@ void FileSystemAccessManagerImpl::DidVerifySensitiveDirectoryAccessForIndex(
     // Check the next entry's sensitivity.
     ConfirmSensitiveEntryAccessForEntries(
         binding_context, options, starting_directory_id,
-        request_directory_write_access, std::move(callback), std::move(entries),
-        current_entry_index + 1);
+        request_directory_write_access, picker_accepted_by_devtools,
+        std::move(callback), std::move(entries), current_entry_index + 1);
   }
 }
 
@@ -2264,6 +2291,7 @@ void FileSystemAccessManagerImpl::DidVerifySensitiveDirectoryAccess(
     const FileSystemChooser::Options& options,
     const std::string& starting_directory_id,
     bool request_directory_write_access,
+    bool picker_accepted_by_devtools,
     ChooseEntriesCallback callback,
     std::vector<PathInfo> entries,
     SensitiveEntryResult result) {
@@ -2297,13 +2325,14 @@ void FileSystemAccessManagerImpl::DidVerifySensitiveDirectoryAccess(
             &FileSystemAccessManagerImpl::OnCheckPathsAgainstEnterprisePolicy,
             weak_factory_.GetWeakPtr(), binding_context, options,
             starting_directory_id, request_directory_write_access,
-            std::move(callback)));
+            picker_accepted_by_devtools, std::move(callback)));
     return;
   }
 
   OnCheckPathsAgainstEnterprisePolicy(
       binding_context, options, starting_directory_id,
-      request_directory_write_access, std::move(callback), std::move(entries));
+      request_directory_write_access, picker_accepted_by_devtools,
+      std::move(callback), std::move(entries));
 }
 
 void FileSystemAccessManagerImpl::OnCheckPathsAgainstEnterprisePolicy(
@@ -2311,6 +2340,7 @@ void FileSystemAccessManagerImpl::OnCheckPathsAgainstEnterprisePolicy(
     const FileSystemChooser::Options& options,
     const std::string& starting_directory_id,
     bool request_directory_write_access,
+    bool picker_accepted_by_devtools,
     ChooseEntriesCallback callback,
     std::vector<PathInfo> entries) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
@@ -2346,16 +2376,30 @@ void FileSystemAccessManagerImpl::OnCheckPathsAgainstEnterprisePolicy(
             HandleType::kDirectory,
             FileSystemAccessPermissionContext::AccessTrigger::kOpen);
     // Ask for both read and write permission at the same time. The permission
-    // context should coalesce these into one prompt.
+    // context should coalesce these into one prompt. If the file dialog was
+    // answered by a DevTools client, there is no user to answer that prompt
+    // either. Tell the permission context explicitly, so that it can behave as
+    // if the prompt had been accepted.
+    auto request_permission =
+        [&](FileSystemAccessPermissionGrant& grant,
+            base::OnceCallback<void(
+                FileSystemAccessPermissionGrant::PermissionRequestOutcome)>
+                on_requested) {
+          if (picker_accepted_by_devtools) {
+            grant.RequestPermissionForPickerAcceptedByDevTools(
+                binding_context.frame_id, std::move(on_requested));
+            return;
+          }
+          grant.RequestPermission(binding_context.frame_id,
+                                  FileSystemAccessPermissionGrant::
+                                      UserActivationState::kNotRequired,
+                                  std::move(on_requested));
+        };
     if (request_directory_write_access) {
-      shared_handle_state.write_grant->RequestPermission(
-          binding_context.frame_id,
-          FileSystemAccessPermissionGrant::UserActivationState::kNotRequired,
-          base::DoNothing());
+      request_permission(*shared_handle_state.write_grant, base::DoNothing());
     }
-    shared_handle_state.read_grant->RequestPermission(
-        binding_context.frame_id,
-        FileSystemAccessPermissionGrant::UserActivationState::kNotRequired,
+    request_permission(
+        *shared_handle_state.read_grant,
         base::BindOnce(&FileSystemAccessManagerImpl::DidChooseDirectory, this,
                        binding_context, entries.front(), std::move(callback),
                        shared_handle_state));

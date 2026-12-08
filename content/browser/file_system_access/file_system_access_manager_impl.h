@@ -551,11 +551,16 @@ class CONTENT_EXPORT FileSystemAccessManagerImpl
       const storage::FileSystemURL& url,
       base::File::Error result);
 
+  // `picker_accepted_by_devtools` tells whether the file dialog was answered by
+  // a DevTools client (`Page.handleFileChooser` with `action: "accept"`) rather
+  // than by the user. It is passed along to the permission requests that follow
+  // a directory picker.
   void DidChooseEntries(const BindingContext& binding_context,
                         const FileSystemChooser::Options& options,
                         const std::string& starting_directory_id,
                         bool request_directory_write_access,
                         ChooseEntriesCallback callback,
+                        bool picker_accepted_by_devtools,
                         blink::mojom::FileSystemAccessErrorPtr result,
                         std::vector<PathInfo> entries);
   void DidVerifySensitiveDirectoryAccess(
@@ -563,6 +568,7 @@ class CONTENT_EXPORT FileSystemAccessManagerImpl
       const FileSystemChooser::Options& options,
       const std::string& starting_directory_id,
       bool request_directory_write_access,
+      bool picker_accepted_by_devtools,
       ChooseEntriesCallback callback,
       std::vector<PathInfo> entries,
       FileSystemAccessPermissionContext::SensitiveEntryResult result);
@@ -571,6 +577,7 @@ class CONTENT_EXPORT FileSystemAccessManagerImpl
       const FileSystemChooser::Options& options,
       const std::string& starting_directory_id,
       bool request_directory_write_access,
+      bool picker_accepted_by_devtools,
       ChooseEntriesCallback callback,
       std::vector<PathInfo> entries);
 
@@ -699,6 +706,7 @@ class CONTENT_EXPORT FileSystemAccessManagerImpl
       const FileSystemChooser::Options& options,
       const std::string& starting_directory_id,
       bool request_directory_write_access,
+      bool picker_accepted_by_devtools,
       ChooseEntriesCallback callback,
       std::vector<PathInfo> entries,
       size_t current_entry_index);
@@ -708,6 +716,7 @@ class CONTENT_EXPORT FileSystemAccessManagerImpl
       const FileSystemChooser::Options& options,
       const std::string& starting_directory_id,
       bool request_directory_write_access,
+      bool picker_accepted_by_devtools,
       ChooseEntriesCallback callback,
       std::vector<PathInfo> entries,
       size_t current_entry_index,

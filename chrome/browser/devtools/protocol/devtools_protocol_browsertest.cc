@@ -117,8 +117,11 @@
 #endif
 
 #if !BUILDFLAG(IS_ANDROID)
+#include "base/files/file_util.h"
 #include "base/task/sequenced_task_runner.h"
+#include "base/test/test_file_util.h"
 #include "chrome/browser/devtools/chrome_devtools_manager_delegate.h"
+#include "chrome/browser/file_system_access/file_system_access_permission_request_manager.h"
 #include "chrome/browser/prefs/session_startup_pref.h"
 #include "chrome/browser/profiles/keep_alive/profile_keep_alive_types.h"
 #include "chrome/browser/profiles/keep_alive/scoped_profile_keep_alive.h"
@@ -145,11 +148,13 @@
 #include "components/media_router/browser/media_router_dialog_controller.h"
 #include "components/media_router/browser/presentation/controller_presentation_service_delegate_impl.h"
 #include "components/permissions/permission_request_manager.h"
+#include "components/permissions/permission_uma_constants.h"
 #include "components/tab_groups/tab_group_id.h"
 #include "content/public/browser/devtools_agent_host_client.h"
 #include "content/public/browser/devtools_manager_delegate.h"
 #include "content/public/browser/presentation_request.h"
 #include "content/public/test/browser_test_utils.h"
+#include "content/public/test/file_system_chooser_test_helpers.h"
 #include "content/public/test/test_utils.h"
 #endif  // !BUILDFLAG(IS_ANDROID)
 
@@ -3931,6 +3936,161 @@ IN_PROC_BROWSER_TEST_F(DevToolsProtocolWebMCPTest,
 
   // Debugging tools are only exposed through the WebMCP domain.
   EXPECT_THAT(GetScriptToolNames(), testing::ElementsAre("regular_tool"));
+}
+
+class DevToolsProtocolTest_PageHandleFileChooser : public DevToolsProtocolTest {
+ public:
+  void SetUpOnMainThread() override {
+    DevToolsProtocolTest::SetUpOnMainThread();
+    ASSERT_TRUE(
+        temp_dir_.CreateUniqueTempDirUnderPath(base::GetTempDirForTesting()));
+    ASSERT_TRUE(embedded_test_server()->Start());
+    ASSERT_TRUE(content::NavigateToURL(
+        web_contents(), embedded_test_server()->GetURL("/empty.html")));
+  }
+
+ protected:
+  // Creates a directory named `name` that contains a single file,
+  // "nested.txt", and returns its path.
+  base::FilePath CreateDirectoryWithNestedFile(std::string_view name) {
+    base::ScopedAllowBlockingForTesting allow_blocking;
+    const base::FilePath path = temp_dir_.GetPath().AppendASCII(name);
+    EXPECT_TRUE(base::CreateDirectory(path));
+    EXPECT_TRUE(base::WriteFile(path.AppendASCII("nested.txt"), "nested"));
+    return path;
+  }
+
+  // Makes every File System Access permission prompt that is requested for
+  // the tab resolve as denied, instead of being shown.
+  void DenyPermissionPrompts() {
+    FileSystemAccessPermissionRequestManager::FromWebContents(web_contents())
+        ->set_auto_response_for_test(permissions::PermissionAction::DENIED);
+  }
+
+  void SetInterceptFileChooserInBrowser(bool enabled) {
+    base::DictValue params;
+    params.Set("enabled", enabled);
+    if (enabled) {
+      params.Set("mode", "handle");
+    }
+    ASSERT_TRUE(SendCommandSync("Page.setInterceptFileChooserDialog",
+                                std::move(params)));
+  }
+
+  void AcceptNextFileChooser(const base::FilePath& path) {
+    base::DictValue notification =
+        WaitForNotification("Page.fileChooserOpened", /*allow_existing=*/true);
+    const std::optional<std::string_view> request_id =
+        notification.FindStr("requestId");
+    ASSERT_TRUE(request_id);
+
+    base::DictValue params;
+    params.Set("requestId", *request_id);
+    params.Set("action", "accept");
+    base::ListValue paths;
+    paths.Append(path.AsUTF8Unsafe());
+    params.Set("paths", std::move(paths));
+    ASSERT_TRUE(SendCommandSync("Page.handleFileChooser", std::move(params)));
+  }
+
+  // Starts `showDirectoryPicker()` with `mode`, stores the resulting promise
+  // in `window.pickDirectoryResult`, and keeps the picked directory in
+  // `window.pickedDirectory`. The promise resolves to the sorted entry names,
+  // 'read' permission, and 'readwrite' permission joined by "|", or the error
+  // name if the picker failed.
+  void StartPickDirectory(std::string_view mode) {
+    static constexpr char kScript[] = R"JS(
+        window.pickDirectoryResult = (async () => {
+          try {
+            window.pickedDirectory = await showDirectoryPicker({mode: $1});
+            const names = [];
+            for await (const name of pickedDirectory.keys()) {
+              names.push(name);
+            }
+            return [
+              names.sort().join(),
+              await pickedDirectory.queryPermission({mode: 'read'}),
+              await pickedDirectory.queryPermission({mode: 'readwrite'}),
+            ].join('|');
+          } catch (e) {
+            return e.name;
+          }
+        })()
+      )JS";
+    content::ExecuteScriptAsync(web_contents(),
+                                content::JsReplace(kScript, mode));
+  }
+
+ private:
+  base::ScopedTempDir temp_dir_;
+};
+
+IN_PROC_BROWSER_TEST_F(DevToolsProtocolTest_PageHandleFileChooser,
+                       AcceptSkipsFolderUploadConfirmation) {
+  const base::FilePath directory = CreateDirectoryWithNestedFile("directory");
+  Attach();
+  SetInterceptFileChooserInBrowser(true);
+
+  content::ExecuteScriptAsync(web_contents(), R"JS(
+    window.inputResult = new Promise(resolve => {
+      const input = document.createElement('input');
+      input.type = 'file';
+      input.webkitdirectory = true;
+      input.addEventListener('change', () => {
+        resolve(Array.from(input.files, f => f.name).sort().join(','));
+      });
+      document.body.appendChild(input);
+      input.click();
+    });
+  )JS");
+  AcceptNextFileChooser(directory);
+
+  EXPECT_EQ("nested.txt",
+            content::EvalJs(web_contents(), "window.inputResult"));
+}
+
+IN_PROC_BROWSER_TEST_F(DevToolsProtocolTest_PageHandleFileChooser,
+                       AcceptSkipsDirectoryPickerPermissionPrompt) {
+  // Each case picks its own directory. The permissions of a directory outlive
+  // the case that picked it, so a shared directory would let a case start
+  // with the permissions that an earlier case left behind.
+  const base::FilePath prompted_directory =
+      CreateDirectoryWithNestedFile("prompted");
+  const base::FilePath read_write_directory =
+      CreateDirectoryWithNestedFile("read_write");
+  const base::FilePath read_directory = CreateDirectoryWithNestedFile("read");
+  DenyPermissionPrompts();
+
+  // While browser-side interception is disabled, the picker asks for
+  // permission.
+  {
+    content::ScopedSelectFileDialogFactory dialog_factory(
+        std::vector<base::FilePath>{prompted_directory});
+    StartPickDirectory("read");
+    EXPECT_EQ("AbortError",
+              content::EvalJs(web_contents(), "window.pickDirectoryResult"));
+  }
+
+  Attach();
+  SetInterceptFileChooserInBrowser(true);
+
+  // A read-write picker gets read and write access.
+  StartPickDirectory("readwrite");
+  AcceptNextFileChooser(read_write_directory);
+  EXPECT_EQ("nested.txt|granted|granted",
+            content::EvalJs(web_contents(), "window.pickDirectoryResult"));
+
+  // A read picker gets read access only.
+  StartPickDirectory("read");
+  AcceptNextFileChooser(read_directory);
+  ASSERT_EQ("nested.txt|granted|prompt",
+            content::EvalJs(web_contents(), "window.pickDirectoryResult"));
+
+  // A permission that the page requests later on is not granted.
+  EXPECT_EQ("denied",
+            content::EvalJs(
+                web_contents(),
+                "pickedDirectory.requestPermission({mode: 'readwrite'})"));
 }
 
 #endif  // !BUILDFLAG(IS_ANDROID)
