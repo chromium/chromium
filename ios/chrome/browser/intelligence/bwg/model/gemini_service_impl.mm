@@ -19,6 +19,7 @@
 #import "google_apis/gaia/google_service_auth_error.h"
 #import "ios/chrome/app/tests_hook.h"
 #import "ios/chrome/browser/intelligence/bwg/metrics/gemini_metrics.h"
+#import "ios/chrome/browser/intelligence/bwg/model/gemini_actuation_policy_checker.h"
 #import "ios/chrome/browser/intelligence/bwg/utils/gemini_constants.h"
 #import "ios/chrome/browser/intelligence/bwg/utils/gemini_feature_availability.h"
 #import "ios/chrome/browser/intelligence/bwg/utils/gemini_prefs.h"
@@ -50,6 +51,8 @@ GeminiServiceImpl::GeminiServiceImpl(
   profile_management_service_ = profile_management_service;
   platform_management_service_ = platform_management_service;
   local_state_ = local_state;
+  actuation_policy_checker_ = std::make_unique<GeminiActuationPolicyChecker>(
+      pref_service_, profile_management_service_, identity_manager_);
   pref_change_registrar_.Init(pref_service_);
   pref_change_registrar_.Add(
       prefs::kGeminiEnabledByPolicy,
@@ -80,6 +83,7 @@ GeminiServiceImpl::GeminiServiceImpl(
 GeminiServiceImpl::~GeminiServiceImpl() = default;
 
 void GeminiServiceImpl::Shutdown() {
+  actuation_policy_checker_.reset();
   identity_manager_observation_.Reset();
   pref_change_registrar_.RemoveAll();
 }
@@ -145,6 +149,10 @@ GeminiServiceImpl::GeminiIneligibilityForProfile() {
   }
 
   return ineligibility_reasons;
+}
+
+actor::EnterprisePolicyChecker* GeminiServiceImpl::GetActuationPolicyChecker() {
+  return actuation_policy_checker_.get();
 }
 
 #pragma mark - signin::IdentityManager::Observer

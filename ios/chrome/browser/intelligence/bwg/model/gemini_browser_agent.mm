@@ -31,8 +31,7 @@
 #import "ios/chrome/browser/fullscreen/ui_bundled/fullscreen_controller.h"
 #import "ios/chrome/browser/fullscreen/ui_bundled/fullscreen_controller_observer.h"
 #import "ios/chrome/browser/fullscreen/ui_bundled/scoped_fullscreen_disabler.h"
-#import "ios/chrome/browser/intelligence/actor/model/actor_service.h"
-#import "ios/chrome/browser/intelligence/actor/model/actor_service_factory.h"
+#import "ios/chrome/browser/intelligence/actor/public/enterprise_policy_checker.h"
 #import "ios/chrome/browser/intelligence/bwg/coordinator/gemini_container_mediator.h"
 #import "ios/chrome/browser/intelligence/bwg/metrics/gemini_metrics.h"
 #import "ios/chrome/browser/intelligence/bwg/metrics/gemini_session_metrics_manager.h"
@@ -44,6 +43,8 @@
 #import "ios/chrome/browser/intelligence/bwg/model/gemini_link_opening_handler.h"
 #import "ios/chrome/browser/intelligence/bwg/model/gemini_page_state_change_handler.h"
 #import "ios/chrome/browser/intelligence/bwg/model/gemini_scroll_observer.h"
+#import "ios/chrome/browser/intelligence/bwg/model/gemini_service.h"
+#import "ios/chrome/browser/intelligence/bwg/model/gemini_service_factory.h"
 #import "ios/chrome/browser/intelligence/bwg/model/gemini_session_delegate.h"
 #import "ios/chrome/browser/intelligence/bwg/model/gemini_session_handler.h"
 #import "ios/chrome/browser/intelligence/bwg/model/gemini_shared_tabs_manager.h"
@@ -155,10 +156,11 @@ bool IsActuationModeEnabled(ProfileIOS* profile) {
     return false;
   }
 
-  actor::ActorService* actor_service =
-      actor::ActorServiceFactory::GetForProfile(profile);
+  GeminiService* gemini_service = GeminiServiceFactory::GetForProfile(profile);
+  actor::EnterprisePolicyChecker* policy_checker =
+      gemini_service ? gemini_service->GetActuationPolicyChecker() : nullptr;
 
-  return actor_service && actor_service->CanActOnWeb();
+  return policy_checker && policy_checker->CanActOnWeb();
 }
 
 // Helper function to show the Settings redirection alert when microphone access
@@ -321,8 +323,8 @@ GeminiBrowserAgent::GeminiBrowserAgent(
       prefs::kIOSGeminiLiveMicrophoneSetting,
       base::BindRepeating(&GeminiBrowserAgent::OnMicrophonePrefChanged,
                           base::Unretained(this)));
-  // `ConfigureGemini()` reads `ActorService::CanActOnWeb()`, which depends on
-  // these policies.
+  // `ConfigureGemini()` reads `GeminiService::GetActuationPolicyChecker()`,
+  // which depends on these policies.
   pref_change_registrar_.AddMultiple(
       {prefs::kGeminiActOnWebSettings, prefs::kGeminiActOnWebAllowedForURLs},
       base::BindRepeating(&GeminiBrowserAgent::ConfigureGemini,

@@ -5,6 +5,7 @@
 #ifndef IOS_CHROME_BROWSER_INTELLIGENCE_BWG_MODEL_GEMINI_SERVICE_IMPL_H_
 #define IOS_CHROME_BROWSER_INTELLIGENCE_BWG_MODEL_GEMINI_SERVICE_IMPL_H_
 
+#import <memory>
 #import <optional>
 #import <string>
 
@@ -18,6 +19,7 @@
 
 class AuthenticationService;
 struct CoreAccountInfo;
+class GeminiActuationPolicyChecker;
 namespace gemini {
 struct IneligibilityReasons;
 enum class FirstRunState;
@@ -56,6 +58,7 @@ class GeminiServiceImpl : public GeminiService,
   bool HasGeminiInChromeCapability() override;
   bool HasModelExecutionCapability() override;
   std::optional<std::string> GetModelQualityClientID() override;
+  actor::EnterprisePolicyChecker* GetActuationPolicyChecker() override;
 
   // signin::IdentityManager::Observer:
   void OnPrimaryAccountChanged(
@@ -96,6 +99,9 @@ class GeminiServiceImpl : public GeminiService,
 
   // The application-wide local state, which stores the MQLS client ID.
   raw_ptr<PrefService> local_state_;
+
+  // Enterprise policy checker for Gemini web actuation. Reset in `Shutdown()`.
+  std::unique_ptr<GeminiActuationPolicyChecker> actuation_policy_checker_;
 
   // Whether the user is ineligible by the Gemini Enterprise policy (not Chrome
   // Enterprise).

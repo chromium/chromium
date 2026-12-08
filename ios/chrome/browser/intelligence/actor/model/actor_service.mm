@@ -23,7 +23,6 @@
 #import "components/optimization_guide/proto/features/actions_data.pb.h"
 #import "components/optimization_guide/proto/hints.pb.h"
 #import "ios/chrome/browser/intelligence/actor/model/actor_engine.h"
-#import "ios/chrome/browser/intelligence/actor/model/actor_enterprise_policy_checker_ios.h"
 #import "ios/chrome/browser/intelligence/actor/model/actor_task.h"
 #import "ios/chrome/browser/intelligence/actor/model/actor_task_background_worker.h"
 #import "ios/chrome/browser/intelligence/actor/model/posted_observer_list.h"
@@ -42,7 +41,6 @@
 #import "ios/chrome/browser/intelligence/proto_wrappers/page_context_wrapper.h"
 #import "ios/chrome/browser/intelligence/proto_wrappers/page_context_wrapper_config.h"
 #import "ios/chrome/browser/shared/model/browser/browser_list.h"
-#import "ios/chrome/browser/shared/model/profile/profile_ios.h"
 #import "ios/chrome/browser/shared/model/web_state_list/browser_util.h"
 #import "ios/web/public/web_state.h"
 #import "third_party/abseil-cpp/absl/container/flat_hash_set.h"
@@ -145,10 +143,6 @@ ActorService::ActorService(ProfileIOS* profile)
       profile_context_resolver_(
           std::make_unique<ProfileContextResolver>(profile)),
       journal_(std::make_unique<AggregatedJournal>()),
-      policy_checker_(std::make_unique<ActorEnterprisePolicyCheckerIOS>(
-          profile ? profile->GetPrefs() : nullptr,
-          profile_context_resolver_->GetManagementService(),
-          profile_context_resolver_->GetIdentityManager())),
       lifecycle_observers_([[PostedObserverList alloc]
           initWithProtocol:@protocol(ActorTaskLifecycleObserver)]) {
   CHECK(tool_factory_);
@@ -179,7 +173,6 @@ void ActorService::Shutdown() {
   // TODO(crbug.com/568342921): Gracefully cleanup tasks.
   active_tasks_.clear();
   pending_delete_tasks_.clear();
-  policy_checker_.reset();
   profile_context_resolver_.reset();
 }
 
@@ -381,16 +374,6 @@ ActorService::GetWeakTaskBackgroundWorkers() {
     workers.push_back(task->background_worker()->GetWeakPtr());
   }
   return workers;
-}
-
-bool ActorService::CanActOnWeb() const {
-  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-  return policy_checker_ && policy_checker_->CanActOnWeb();
-}
-
-EnterprisePolicyChecker* ActorService::policy_checker() {
-  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-  return policy_checker_.get();
 }
 
 #pragma mark - Private

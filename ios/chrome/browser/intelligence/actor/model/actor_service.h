@@ -38,13 +38,11 @@ class WebState;
 
 namespace actor {
 
-class ActorEnterprisePolicyCheckerIOS;
 class ActorTask;
 class ActorTaskBackgroundWorker;
 class ActorToolRequest;
 class ActorToolFactory;
 class AggregatedJournal;
-class EnterprisePolicyChecker;
 class ProfileContextResolver;
 struct ActorTaskOptions;
 
@@ -220,16 +218,6 @@ class ActorService : public KeyedService {
   std::vector<base::WeakPtr<ActorTaskBackgroundWorker>>
   GetWeakTaskBackgroundWorkers();
 
-  // Returns whether enterprise policy allows acting on the web for this
-  // profile, on at least some URLs. Returns false after `Shutdown()`.
-  bool CanActOnWeb() const;
-
-  // Returns the enterprise policy checker owned by this service, or nullptr
-  // after `Shutdown()`.
-  // TODO(crbug.com/556861715): Remove once the concrete policy checker moves to
-  // its provider.
-  EnterprisePolicyChecker* policy_checker();
-
   // Returns a weak pointer to this service instance, which is null after
   // `Shutdown()`.
   base::WeakPtr<ActorService> GetWeakPtr() {
@@ -248,9 +236,6 @@ class ActorService : public KeyedService {
 
   // Journal used for logging task tools, state transitions, and results.
   std::unique_ptr<AggregatedJournal> journal_;
-
-  // Enterprise policy checker for this profile.
-  std::unique_ptr<ActorEnterprisePolicyCheckerIOS> policy_checker_;
 
   // Per-task subscriptions to enterprise policy actuation-capability updates.
   std::map<ActorTaskId, base::CallbackListSubscription>

@@ -23,7 +23,6 @@
 #import "base/test/test_future.h"
 #import "base/test/values_test_util.h"
 #import "base/types/expected.h"
-#import "base/values.h"
 #import "components/actor/core/journal_details_builder.h"
 #import "components/actor/core/task_source_info.h"
 #import "components/actor/public/mojom/actor_types.mojom.h"
@@ -31,9 +30,6 @@
 #import "components/optimization_guide/core/optimization_guide_features.h"
 #import "components/optimization_guide/proto/features/actions_data.pb.h"
 #import "components/optimization_guide/proto/hints.pb.h"
-#import "components/policy/core/common/management/scoped_management_service_override_for_testing.h"
-#import "components/prefs/pref_service.h"
-#import "components/sync_preferences/testing_pref_service_syncable.h"
 #import "ios/chrome/app/background_task/features.h"
 #import "ios/chrome/browser/intelligence/actor/model/actor_service_factory.h"
 #import "ios/chrome/browser/intelligence/actor/model/actor_task.h"
@@ -53,12 +49,9 @@
 #import "ios/chrome/browser/intelligence/proto_wrappers/page_context_extractor_java_script_feature.h"
 #import "ios/chrome/browser/optimization_guide/model/optimization_guide_service.h"
 #import "ios/chrome/browser/optimization_guide/model/optimization_guide_service_factory.h"
-#import "ios/chrome/browser/policy/model/browser_management_service.h"
-#import "ios/chrome/browser/policy/model/browser_management_service_factory.h"
 #import "ios/chrome/browser/shared/model/browser/browser_list.h"
 #import "ios/chrome/browser/shared/model/browser/browser_list_factory.h"
 #import "ios/chrome/browser/shared/model/browser/test/test_browser.h"
-#import "ios/chrome/browser/shared/model/prefs/pref_names.h"
 #import "ios/chrome/browser/shared/model/profile/test/test_profile_ios.h"
 #import "ios/chrome/browser/shared/model/web_state_list/web_state_list.h"
 #import "ios/chrome/test/ios_chrome_scoped_testing_local_state.h"
@@ -165,9 +158,6 @@
 namespace actor {
 
 namespace {
-
-constexpr int kPolicyEnabled = 0;
-constexpr int kPolicyDisabled = 1;
 
 // Id of a task that the tests never create.
 constexpr ActorTaskId kUnknownTaskId(999);
@@ -2724,50 +2714,6 @@ TEST_F(ActorServiceTest,
       CreateTaskWithPolicyChecker(service, policy_checker.GetWeakPtr());
   EXPECT_TRUE(task_id.is_null());
   EXPECT_EQ(std::nullopt, service->GetActiveTaskState());
-}
-
-// Tests that `CanActOnWeb()` and `policy_checker()` follow the enterprise
-// policy and reset after `Shutdown()`.
-TEST_F(ActorServiceTest, CanActOnWebFollowsEnterprisePolicy) {
-  ActorService* service = ActorServiceFactory::GetForProfile(profile_.get());
-  ASSERT_NE(nullptr, service);
-  EXPECT_NE(nullptr, service->policy_checker());
-  EXPECT_TRUE(service->CanActOnWeb());
-
-  profile_->GetPrefs()->SetInteger(prefs::kGeminiActOnWebSettings,
-                                   kPolicyDisabled);
-  EXPECT_FALSE(service->CanActOnWeb());
-
-  profile_->GetPrefs()->ClearPref(prefs::kGeminiActOnWebSettings);
-  EXPECT_TRUE(service->CanActOnWeb());
-
-  service->Shutdown();
-  EXPECT_EQ(nullptr, service->policy_checker());
-  EXPECT_FALSE(service->CanActOnWeb());
-}
-
-// Tests that a managed profile cannot create tasks with the service policy
-// checker until an admin enables the enterprise policy.
-TEST_F(ActorServiceTest, ManagedProfileRequiresPolicyEnabledByAdmin) {
-  policy::ScopedManagementServiceOverrideForTesting management_override(
-      policy::BrowserManagementServiceFactory::GetForProfile(profile_.get()),
-      policy::EnterpriseManagementAuthority::CLOUD);
-  ActorService* service = ActorServiceFactory::GetForProfile(profile_.get());
-  ASSERT_NE(nullptr, service);
-  ASSERT_NE(nullptr, service->policy_checker());
-
-  EXPECT_FALSE(service->CanActOnWeb());
-  EXPECT_TRUE(CreateTaskWithPolicyChecker(
-                  service, service->policy_checker()->GetWeakPtr())
-                  .is_null());
-
-  profile_->GetTestingPrefService()->SetManagedPref(
-      prefs::kGeminiActOnWebSettings, base::Value(kPolicyEnabled));
-
-  EXPECT_TRUE(service->CanActOnWeb());
-  EXPECT_FALSE(CreateTaskWithPolicyChecker(
-                   service, service->policy_checker()->GetWeakPtr())
-                   .is_null());
 }
 
 // Tests that a policy checker flipping to disabled stops only the task bound to

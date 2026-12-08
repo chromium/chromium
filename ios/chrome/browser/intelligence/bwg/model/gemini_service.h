@@ -11,6 +11,10 @@
 #import "base/observer_list_types.h"
 #import "components/keyed_service/core/keyed_service.h"
 
+namespace actor {
+class EnterprisePolicyChecker;
+}  // namespace actor
+
 namespace gemini {
 struct IneligibilityReasons;
 }  // namespace gemini
@@ -62,6 +66,10 @@ class GeminiService : public KeyedService {
   // `std::nullopt` if `kGeminiModelQualityClientID`, account capabilities, or
   // enterprise policies do not allow it.
   virtual std::optional<std::string> GetModelQualityClientID() = 0;
+
+  // Returns the enterprise policy checker for Gemini web actuation, or nullptr
+  // after `Shutdown()`.
+  virtual actor::EnterprisePolicyChecker* GetActuationPolicyChecker() = 0;
 };
 
 #endif  // IOS_CHROME_BROWSER_INTELLIGENCE_BWG_MODEL_GEMINI_SERVICE_H_
