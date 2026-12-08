@@ -488,10 +488,6 @@ Bạn chỉ nên tắt chính sách này nếu gặp vấn đề về khả năn
 Nếu bạn đặt chính sách này thành PromptInTab, thì khi phiên xác thực của người dùng hết hạn, một thẻ mới có trang đăng nhập Google sẽ ngay lập tức mở ra. Trường hợp này chỉ xảy ra nếu người dùng sử dụng <ph name="CHROME_SYNC_NAME" />.</translation>
 <translation id="1384040387986918863">Độ mờ phần tô của văn bản hình mờ, từ 0 (trong suốt) đến 100 (mờ).</translation>
 <translation id="1384459581748403878">Tham khảo: <ph name="REFERENCE_URL" /></translation>
-<translation id="1384594066274112751">Chính sách này khiến trình duyệt không bao giờ loại bỏ URL khớp với một hoặc nhiều mẫu được chỉ định (bằng định dạng bộ lọc <ph name="URL_BLOCKLIST_POLICY_NAME" />).
-      Điều này áp dụng cho hoạt động loại bỏ ở chế độ hiệu suất cao và có áp lực bộ nhớ
-      Trang bị loại bỏ sẽ bị huỷ tải và tài nguyên của trang được thu hồi hoàn toàn. Thẻ được liên kết với trang vẫn hiển thị trên dải thẻ, nhưng việc chuyển sang thẻ đó sẽ kích hoạt quá trình tải lại đầy đủ.
-      </translation>
 <translation id="1386369130542976774">Chỉ định khoảng thời gian hằng tuần không thể sử dụng thiết bị ChromeOS</translation>
 <translation id="138847842893090358">Báo cáo trạng thái cập nhật hệ điều hành</translation>
 <translation id="1389138080311956934">Tiết kiệm bộ nhớ ở mức tối đa.</translation>
@@ -690,11 +686,6 @@ Nếu bạn tắt chính sách này, thì việc cuộn trang web đến các ph
 <translation id="1479427764273213107">Nếu đặt chính sách này, bạn có thể xác định danh sách các thiết bị USB mà người dùng có thể tách khỏi trình điều khiển nhân hệ điều hành để sử dụng thông qua API chrome.usb ngay trong ứng dụng web. Các mục trong danh sách là những cặp Mã nhận dạng nhà cung cấp và Mã nhận dạng sản phẩm USB để xác định một phần cứng cụ thể.
 
       Nếu bạn không đặt chính sách này, thì danh sách các thiết bị USB có thể tách sẽ trống.</translation>
-<translation id="1481508277421549404">Khi bạn đặt chính sách này thành True, các tiện ích cài đặt theo chính sách doanh nghiệp sẽ được phép dùng API Enterprise Hardware Platform.
-
-      Việc đặt chính sách này thành False hoặc không đặt chính sách này sẽ ngăn các tiện ích dùng API này.
-
-      Lưu ý: Chính sách này cũng áp dụng cho các tiện ích thành phần, chẳng hạn như tiện ích Hangout Services.</translation>
 <translation id="148194404518916594">Cho phép người dùng sử dụng tính năng Chạm để tìm kiếm</translation>
 <translation id="1484190167468437592">Tắt chế độ đơn âm</translation>
 <translation id="1484391060024155139">Chính sách này định cấu hình <ph name="PRODUCT_NAME" /> để sắp xếp thứ tự các thuật toán mật mã mã hoá được ưu tiên trong giao thức TLS 1.3 nhằm thể hiện mức độ ưu tiên đối với các thuật toán đã được một cơ chế tuân thủ cụ thể phê duyệt.

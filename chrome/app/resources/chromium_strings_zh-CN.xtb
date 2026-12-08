@@ -437,6 +437,7 @@
 <translation id="5762954990778294910">点击工具栏上的“‘搜索’面板”按钮，即可重新打开“搜索”面板，以便在浏览时随时提问</translation>
 <translation id="5768371961535086509">Chromium 会释放闲置标签页占用的内存。这可让活跃标签页和其他应用获得更多计算机资源，并让 Chromium 保持快速运行。当您返回到闲置标签页时，它们会自动重新变为活跃状态。<ph name="BEGIN_LINK" />详细了解省内存模式<ph name="END_LINK" /></translation>
 <translation id="5775198138441669627">如果您忘记了口令或想更改此设置，请<ph name="SETTINGS_LINK" />您账号中的 Chromium 数据</translation>
+<translation id="577871377961692501">显示 Chromium 网站快捷方式</translation>
 <translation id="5802618941556161431">将 Chromium 设为默认浏览器，让您的密码、书签和历史记录在所有设备上实时同步。</translation>
 <translation id="5809516625706423866">无法连接到互联网。发生 HTTP 401 Unauthorized 错误，请检查您的代理配置。</translation>
 <translation id="5817952762723416573">使用 Chromium 的 V8 引擎加速网站，但 Chromium 的防攻击能力会略微降低。此设置已关闭。</translation>
@@ -703,6 +704,7 @@ Chromium 无法恢复您的设置。</translation>
 <translation id="8164014945047474187">Chromium 附加服务条款</translation>
 <translation id="8172503648109091906">{COUNT,plural, =1{您的管理员要求您重新启动 Chromium 以应用一项更新。有无痕式窗口或隔离窗口处于打开状态。重新启动后，这个窗口不会重新打开。}other{您的管理员要求您重新启动 Chromium 以应用一项更新。有 # 个无痕式窗口和隔离窗口在多份个人资料中打开。重新启动后，这些窗口不会重新打开。}}</translation>
 <translation id="81770708095080097">此文件存在危险，因此 Chromium 已将其拦截。</translation>
+<translation id="8177354974561647890">如需在“使用 Chromium 搜索”功能中使用此个人资料，请打开 Chromium 并登录</translation>
 <translation id="8177472873527554730">在页面中找不到内容</translation>
 <translation id="8200109504272824693">请输入您的口令，以便将 Chromium 数据保存在您的账号 <ph name="USER_EMAIL" /> 中并使用这些数据</translation>
 <translation id="820759916613250543">使用图片搜索功能搜索此图片</translation>

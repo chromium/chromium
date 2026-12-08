@@ -31,6 +31,7 @@
 <translation id="1278833599417554002">Reinicializar para atualizar o &amp;Chrome</translation>
 <translation id="1289911795790071537">Abrir a pesquisa com o Chrome</translation>
 <translation id="1290883685122687410">Erro de configuração: <ph name="METAINSTALLER_EXIT_CODE" />. <ph name="WINDOWS_ERROR" /></translation>
+<translation id="1294709357058979305">Para usar este perfil com a Pesquisa com o Chrome, abra o Chrome e faça login</translation>
 <translation id="1330562121671411446">Detectar idioma</translation>
 <translation id="1333654552732143316">Iniciar o Chrome</translation>
 <translation id="1341711321000856656">Mude para outro perfil do Chrome para conferir as senhas dele</translation>
@@ -225,6 +226,7 @@ Se esta página não funcionar como o esperado, ative a otimização.</translati
 <translation id="3100998948628680988">Nomear seu perfil do Chrome</translation>
 <translation id="310459126943037700">Falha ao encerrar tarefas.</translation>
 <translation id="3112458742631356345">O Chrome bloqueou o download porque o arquivo não é baixado com frequência e pode ser perigoso</translation>
+<translation id="3119234755690025886">Mostrar Atalhos de Sites do Chrome</translation>
 <translation id="3119573284443908657">O Chrome bloqueou o download porque o arquivo inclui outros arquivos que podem estar ocultando malware</translation>
 <translation id="3124332159330678621">Personalize o Chrome para mudar o visual do navegador</translation>
 <translation id="3125851611828811913">Pesquise e faça perguntas de qualquer lugar, mesmo com o Chrome minimizado. Isso permite que o Chrome seja executado em segundo plano.</translation>

@@ -732,6 +732,7 @@ Verifique suas senhas a qualquer momento no <ph name="GOOGLE_PASSWORD_MANAGER" /
 <translation id="1798726622311813209">Cartões de débito e de crédito</translation>
 <translation id="1802687198411089702">A página não está respondendo. Você pode esperar até que ele volte a responder ou sair.</translation>
 <translation id="1803287124763873748">Fazer login no celular?</translation>
+<translation id="1803357771926359311">Seu histórico de conversas ou suas configurações podem ser afetados.</translation>
 <translation id="1803531841600994172">Traduzir para</translation>
 <translation id="1803703903842028149">Cartões de crédito e débito e IBANs</translation>
 <translation id="180441032496361123">Clique para ativar <ph name="SEARCH_ENGINE_NAME" /></translation>
@@ -1713,6 +1714,7 @@ Verifique suas senhas a qualquer momento no <ph name="GOOGLE_PASSWORD_MANAGER" /
 <translation id="2871029453856004998">Este app é potencialmente perigoso e foi bloqueado pelo Google.</translation>
 <translation id="2871733351037274014">Páginas pré-carregadas</translation>
 <translation id="2871813825302180988">Esta conta já está sendo usada neste dispositivo.</translation>
+<translation id="2872736500963950098">Sua organização atualizou as políticas do Gemini Enterprise no Chrome</translation>
 <translation id="2874939134665556319">Faixa anterior</translation>
 <translation id="2875698561019555027">Páginas de erro do Chrome</translation>
 <translation id="2876369937070532032">Quando há risco de segurança, envia para o Google os URLs de algumas páginas que você visita</translation>
@@ -3336,6 +3338,7 @@ Verifique suas senhas a qualquer momento no <ph name="GOOGLE_PASSWORD_MANAGER" /
 <translation id="4593021220803146968">&amp;Ir até <ph name="URL" /></translation>
 <translation id="4593962599442730215">Mudar suas preferências</translation>
 <translation id="4595560905247879544">Apps e extensões só podem ser modificadas pelo gerente (<ph name="CUSTODIAN_NAME" />).</translation>
+<translation id="4595827772758283031">Seu histórico de conversas ou suas configurações podem ser afetados</translation>
 <translation id="4598345735110653698">Gerenciar chaves de acesso</translation>
 <translation id="4600978165652322776">Ocorreu um erro de rede. Verifique a conexão com a internet e as configurações de rede.</translation>
 <translation id="4601095002996233687">Faz verificações detalhadas de downloads suspeitos.</translation>
@@ -3454,6 +3457,7 @@ Verifique suas senhas a qualquer momento no <ph name="GOOGLE_PASSWORD_MANAGER" /
 <translation id="4715631922189108923">Editar nome de usuário</translation>
 <translation id="47158868804223727">Clique no nome do grupo para abrir ou fechar</translation>
 <translation id="471759229191973607">Mudar tema</translation>
+<translation id="4721436080211542611">Sua organização atualizou as políticas do Gemini Enterprise no Chrome. É necessário reiniciar o navegador para continuar.</translation>
 <translation id="4722332387043141878">Os sites geralmente usam os sensores de movimento e luz do dispositivo para recursos como realidade virtual ou monitoramento de atividade física</translation>
 <translation id="4722676601353983425">{GROUP_COUNT,plural, =1{Excluir grupo}one{Excluir grupo}other{Excluir grupos}}</translation>
 <translation id="4722735765955348426">Senha para <ph name="USERNAME" /></translation>
@@ -4575,6 +4579,7 @@ Não exponha nenhuma informação confidencial.</translation>
 <translation id="5990386583461751448">Traduzida</translation>
 <translation id="5991039386730545918">O tema de cores da página selecionado só é usado quando o alto contraste do sistema está ativado</translation>
 <translation id="5992652489368666106">Sem borda</translation>
+<translation id="599463189994396731">Os arquivos que você abrir ou que forem compartilhados com você vão aparecer aqui</translation>
 <translation id="5996490984199062729">Seu perfil não foi configurado</translation>
 <translation id="5997337190805127100">Saiba mais sobre o acesso aos sites</translation>
 <translation id="5997562608469198702">Mostrar detalhes de <ph name="MODEL_CATEGORY" /></translation>
@@ -6479,6 +6484,7 @@ Mantenha a sua chave de arquivo em um local seguro. Você precisará dela para c
 <translation id="8053390638574070785">Recarregar esta página</translation>
 <translation id="8054517699425078995">Este tipo de arquivo pode danificar seu dispositivo. Quer manter <ph name="FILE_NAME" /> mesmo assim?</translation>
 <translation id="8054883179223321715">Disponível em sites de vídeo específicos</translation>
+<translation id="8056380829138945153">Mostrar o Google Lens e o Modo IA</translation>
 <translation id="8058655154417507695">Ano de expiração</translation>
 <translation id="8058859727260002063">Mudou para <ph name="USER_EMAIL" /></translation>
 <translation id="8058986560951482265">Oscilante</translation>
@@ -7421,6 +7427,7 @@ Isso pode incluir informações sobre softwares instalados, arquivos, seu navega
 <translation id="9084064520949870008">Abrir como janela</translation>
 <translation id="9084383457260170045">Os apps isolados da Web podem pedir para controlar leitores de cartão inteligente</translation>
 <translation id="9085256200913095638">Duplicar a guia selecionada</translation>
+<translation id="9087278630667466898">Nenhum arquivo ainda</translation>
 <translation id="9088234649737575428">O <ph name="PLUGIN_NAME" /> está bloqueado pela política da empresa</translation>
 <translation id="90885733430013283">SSID do Wi-Fi</translation>
 <translation id="9088578317174654338">Página inferior do Gemini fechada.</translation>

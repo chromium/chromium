@@ -435,6 +435,7 @@ Se esta página não funcionar como o esperado, ative a otimização.</translati
 <translation id="5762954990778294910">O botão "Painel de Pesquisa" na barra de ferramentas reabre essa função para você fazer perguntas enquanto navega</translation>
 <translation id="5768371961535086509">O Chromium libera memória de guias inativas. Isso permite que guias ativas e outros apps usem mais recursos do computador e deixa o Chromium rápido. Suas guias inativas são reativadas automaticamente quando você volta a elas. <ph name="BEGIN_LINK" />Saiba mais sobre a Economia de memória<ph name="END_LINK" /></translation>
 <translation id="5775198138441669627">Se você esquecer a senha longa ou quiser mudar essa configuração, <ph name="SETTINGS_LINK" /> os dados do Chromium da sua conta</translation>
+<translation id="577871377961692501">Mostrar Atalhos de Sites do Chromium</translation>
 <translation id="5802618941556161431">Mantenha senhas, favoritos e histórico sincronizados em todos os dispositivos definindo o Chromium como seu navegador padrão.</translation>
 <translation id="5809516625706423866">Não foi possível conectar à Internet. HTTP 401 Não autorizado. Verifique sua configuração do proxy.</translation>
 <translation id="5817952762723416573">Deixa os sites mais rápidos com o mecanismo V8 do Chromium, mas o navegador fica um pouco menos resistente a ataques. Esta configuração está desativada.</translation>
@@ -697,6 +698,7 @@ Exclua alguns dos favoritos da sua conta para poder salvar novos. Se você sair 
 <translation id="8164014945047474187">Termos adicionais de Serviço do Chromium</translation>
 <translation id="8172503648109091906">{COUNT,plural, =1{O administrador exige que você reinicie o Chromium para que uma atualização seja feita. Há uma janela anônima ou isolada aberta. Ela não será reaberta após a reinicialização.}one{O administrador exige que você reinicie o Chromium para que uma atualização seja feita. Há # janela anônima e isolada aberta em todos os perfis. Ela não será reaberta após a reinicialização.}other{O administrador exige que você reinicie o Chromium para que uma atualização seja feita. Há # janelas anônimas e isoladas abertas em todos os perfis. Elas não serão reabertas após a reinicialização.}}</translation>
 <translation id="81770708095080097">Esse arquivo é perigoso, por isso ele foi bloqueado pelo Chromium.</translation>
+<translation id="8177354974561647890">Para usar este perfil com a Pesquisa com o Chromium, abra o Chromium e faça login</translation>
 <translation id="8177472873527554730">Não foi possível encontrar o conteúdo na página</translation>
 <translation id="8200109504272824693">Digite a senha longa para usar e salvar os dados do Chromium na sua conta <ph name="USER_EMAIL" /></translation>
 <translation id="820759916613250543">Procurar Esta Imagem com a Pesquisa por Imagens</translation>

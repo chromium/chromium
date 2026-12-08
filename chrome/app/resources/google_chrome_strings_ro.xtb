@@ -31,6 +31,7 @@
 <translation id="1278833599417554002">Relansează pentru a actualiza &amp;Chrome</translation>
 <translation id="1289911795790071537">Deschide căutarea cu Chrome</translation>
 <translation id="1290883685122687410">Eroare de configurare: <ph name="METAINSTALLER_EXIT_CODE" />. <ph name="WINDOWS_ERROR" /></translation>
+<translation id="1294709357058979305">Pentru a folosi acest profil cu Caută cu Chrome, deschide Chrome și conectează-te</translation>
 <translation id="1330562121671411446">Identifică limba</translation>
 <translation id="1333654552732143316">Porniți Chrome</translation>
 <translation id="1341711321000856656">Poți comuta ca să vezi parolele din alt profil Chrome</translation>
@@ -225,6 +226,7 @@ Dacă această pagină nu funcționează conform așteptărilor, încearcă să 
 <translation id="3100998948628680988">Denumește profilul Chrome</translation>
 <translation id="310459126943037700">Nu s-au putut încheia sarcinile.</translation>
 <translation id="3112458742631356345">Chrome a blocat descărcarea, deoarece fișierul nu este descărcat frecvent și ar putea fi periculos</translation>
+<translation id="3119234755690025886">Afișează comenzile rapide pentru site-uri din Chrome</translation>
 <translation id="3119573284443908657">Chrome a blocat descărcarea deoarece fișierul arhivă include alte fișiere care pot ascunde programe malware</translation>
 <translation id="3124332159330678621">Personalizează Chrome pentru a-i oferi browserului un nou aspect</translation>
 <translation id="3125851611828811913">Caută și pune întrebări de oriunde, chiar dacă Chrome este minimizat. Permite ca Chrome să ruleze în fundal.</translation>

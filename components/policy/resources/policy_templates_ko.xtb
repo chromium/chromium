@@ -488,10 +488,6 @@ DLP 관련 엔터프라이즈 정책 및 강제 설치된 확장 프로그램을
 PromptInTab으로 설정하면, 사용자의 인증이 만료되는 즉시 Google 로그인 페이지가 새 탭으로 열립니다. 이는 <ph name="CHROME_SYNC_NAME" />를 사용하는 경우에만 발생합니다.</translation>
 <translation id="1384040387986918863">워터마크 텍스트의 채우기 불투명도로, 0(투명)에서 100(불투명) 사이입니다.</translation>
 <translation id="1384459581748403878">참고: <ph name="REFERENCE_URL" /></translation>
-<translation id="1384594066274112751">이 정책은 지정된 패턴 중 하나 이상과 일치하는 모든 URL(<ph name="URL_BLOCKLIST_POLICY_NAME" /> 필터 형식 사용)이 브라우저에 의해 삭제되지 않도록 합니다.
-      이는 메모리 압력 및 고효율 모드 삭제에 적용됩니다.
-      삭제된 페이지는 로드 취소되고 리소스가 완전히 회수됩니다. 연결된 탭은 탭 표시줄에 남아 있지만, 표시되도록 하면 전체 새로고침이 트리거됩니다.
-      </translation>
 <translation id="1386369130542976774">ChromeOS 기기를 사용할 수 없는 주간 간격 지정</translation>
 <translation id="138847842893090358">OS 업데이트 상태 보고</translation>
 <translation id="1389138080311956934">최대 수준으로 메모리 절약</translation>
@@ -695,11 +691,6 @@ https://support.google.com/chrome/a/?p=extended_updates_support 페이지를 참
 <translation id="1479427764273213107">정책을 설정하면 사용자가 웹 앱 내에서 직접 chrome.usb API를 통해 사용하기 위해 커널 드라이버에서 분리할 수 있는 USB 기기 목록을 정의합니다. 항목은 특정 하드웨어를 식별하는 USB 공급업체 식별자 및 제품 식별자의 쌍입니다.
 
       설정하지 않으면 분리할 수 있는 USB 기기 목록이 빈 상태로 설정됩니다.</translation>
-<translation id="1481508277421549404">정책을 True로 설정하면 기업 정책에 의해 설치된 확장 프로그램에서 Enterprise Hardware Platform API를 사용할 수 있습니다.
-
-      정책을 False로 설정하거나 설정하지 않으면 확장 프로그램에서 이 API를 사용할 수 없습니다.
-
-      참고: 이 정책은 행아웃 서비스 확장 프로그램과 같은 구성요소 확장 프로그램에도 적용됩니다.</translation>
 <translation id="148194404518916594">사용자가 터치하여 검색을 사용하도록 허용</translation>
 <translation id="1484190167468437592">모노 오디오 사용 중지</translation>
 <translation id="1484391060024155139">이 정책은 특정 규정 준수 체계에서 승인한 알고리즘에 대한 선호도를 반영하기 위해 <ph name="PRODUCT_NAME" />이 TLS 1.3에서 선호하는 암호화를 우선하도록 설정합니다.

@@ -498,10 +498,6 @@ Desactiva la política solo si hay problemas de compatibilidad con software de t
 Cuando la estableces como PromptInTab, cuando vence la autenticación del usuario, se abre inmediatamente una pestaña nueva con la página de acceso de Google. Esto solo sucede si se usa <ph name="CHROME_SYNC_NAME" />.</translation>
 <translation id="1384040387986918863">Opacidad del relleno del texto de la marca de agua, de 0 (transparente) a 100 (opaco).</translation>
 <translation id="1384459581748403878">Referencia: <ph name="REFERENCE_URL" /></translation>
-<translation id="1384594066274112751">Esta política hace que el navegador no descarte nunca las URLs que coincidan con uno o más de los patrones que especifican (con el formato de filtro <ph name="URL_BLOCKLIST_POLICY_NAME" />).
-      Esto se aplica al descarte de la presión de memoria y del modo de alta eficiencia.
-      Si se descarta una página, se descargará y se recuperarán todos sus recursos. La pestaña a la que está asociada permanece en la barra de pestañas, pero se activa una recarga completa si la haces visible.
-      </translation>
 <translation id="1386369130542976774">Especifica los intervalos semanales en los que no se pueden usar los dispositivos ChromeOS</translation>
 <translation id="138847842893090358">Informa el estado de la actualización del SO</translation>
 <translation id="1389138080311956934">Ahorro de memoria máximo.</translation>
@@ -715,11 +711,6 @@ Si la inhabilitas, se inhabilitará el desplazamiento de la página web a fragme
 <translation id="1479427764273213107">Si estableces la política, se definirá la lista de dispositivos USB que el usuario puede desconectar del controlador de kernel para usarlos a través de la API chrome.usb directamente en una aplicación web. Las entradas son pares formados por el identificador del producto y del proveedor USB que permiten reconocer un hardware específico.
 
       Si no estableces la política, la lista de dispositivos USB que se pueden desconectar estará vacía.</translation>
-<translation id="1481508277421549404">Si estableces la política como verdadera, las extensiones instaladas por la política empresarial podrán utilizar la API de Enterprise Hardware Platform.
-
-      Si la estableces como falsa o no la estableces, las extensiones no podrán usar esta API.
-
-      Nota: Esta política también se aplica en las extensiones de componentes, como la extensión de Servicios de Hangout.</translation>
 <translation id="148194404518916594">Permite que los usuarios utilicen Tocar para buscar</translation>
 <translation id="1484190167468437592">Inhabilitar el audio mono</translation>
 <translation id="1484391060024155139">Esta política configura <ph name="PRODUCT_NAME" /> para ordenar sus algoritmos de cifrado de encriptación preferidos en TLS 1.3 para reflejar una preferencia por los algoritmos que fueron aprobados por un régimen de cumplimiento específico.
@@ -6935,6 +6926,13 @@ Si habilitas esta política o no la configuras, se habilitará la función Gener
 
 Si inhabilitas esta política, se inhabilitará la función Generador de códigos QR.</translation>
 <translation id="5170018694841697392">No forzar el uso de SafeSearch en la Búsqueda de Google</translation>
+<translation id="5171392554778260359">Esta política permite a los administradores configurar el color del tema de <ph name="PRODUCT_NAME" />. La cadena de entrada debe ser una cadena válida de un código hexadecimal de color que coincida con el formato "#RRGGBB".
+
+      Si estableces la política con un código hexadecimal de color válido, se generará automáticamente un tema basado en ese color y se aplicará al navegador. Los usuarios no podrán cambiar el tema establecido por la política.
+
+      Si no la estableces, los usuarios podrán cambiar el tema de su navegador como prefieran.
+
+      Nota: En Android, la política se aplica al navegador solo después de reiniciarlo.</translation>
 <translation id="5172109919208094208">Esta política proporciona una lista de sitios en los que los usuarios pueden buscar rápidamente con atajos en la barra de direcciones. Para iniciar una búsqueda, los usuarios pueden escribir el atajo o @atajo (p. ej., @trabajo), seguido de la barra espaciadora o Tab en la barra de direcciones.
 
 Los siguientes campos son obligatorios para cada sitio: <ph name="NAME_SITE_SEARCH_SETTINGS_FIELD" />, <ph name="SHORTCUT_SITE_SEARCH_SETTINGS_FIELD" />, <ph name="URL_SITE_SEARCH_SETTINGS_FIELD" />.

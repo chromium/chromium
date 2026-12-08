@@ -481,8 +481,6 @@
 如果設為 PromptInTab，使用者的驗證過期後，系統會立即在新分頁中開啟 Google 登入頁面。這個情形只有在使用 <ph name="CHROME_SYNC_NAME" /> 時才會發生。</translation>
 <translation id="1384040387986918863">浮水印文字的填滿不透明度，範圍從 0 (透明) 到 100 (不透明)。</translation>
 <translation id="1384459581748403878">參考頁面：<ph name="REFERENCE_URL" /></translation>
-<translation id="1384594066274112751">如果啟用這項政策，只要任何網址符合政策指定 (使用 <ph name="URL_BLOCKLIST_POLICY_NAME" /> 篩選器格式) 的一或多個模式，就不會遭瀏覽器捨棄。這項政策會套用至用於釋放記憶體壓力及高效率模式的捨棄功能。系統會卸載捨棄的網頁，並完整收回該網頁的資源。與網頁殘餘資料相關聯的分頁仍會保留在分頁列中，當使用者切換到該分頁時，就會觸發系統完整重新載入該分頁。
-      </translation>
 <translation id="1386369130542976774">指定每週哪些時段無法使用 ChromeOS 裝置</translation>
 <translation id="138847842893090358">回報 OS 更新狀態</translation>
 <translation id="1389138080311956934">盡可能節省記憶體。</translation>
@@ -674,11 +672,6 @@ Chrome 政策的優先順序高於這項政策，例如擴充功能是否列在 
 <translation id="1479427764273213107">你可以透過這項政策來定義 USB 裝置清單，使用者可以從核心驅動程式中卸除這份清單中的 USB 裝置，並且直接透過 chrome.usb API 在網頁應用程式中使用。輸入項目為可識別特定硬體的 USB 供應商 ID 和產品 ID 組合。
 
       如果未設定，卸除式 USB 裝置的清單會空白。</translation>
-<translation id="1481508277421549404">如果將這項政策設為 True，由企業政策安裝的擴充功能會使用 Enterprise Hardware Platform API。
-
-      如果將這項政策設為 False 或不設定，擴充功能將無法使用這個 API。
-
-      注意：這項政策也適用於元件擴充功能，例如 Hangout Services 擴充功能。</translation>
 <translation id="148194404518916594">允許使用「輕觸搜尋」功能</translation>
 <translation id="1484190167468437592">停用單聲道音訊模式</translation>
 <translation id="1484391060024155139">這項政策會設定 <ph name="PRODUCT_NAME" /> 在 TLS 1.3 中偏好的加密演算法順序，優先採用特定法規遵循標準核准的演算法。
@@ -6547,6 +6540,13 @@ Attribution Reporting API 已淘汰，因此這項政策已在 <ph name="PRODUCT
 
 如果停用這項政策，系統就會停用這項功能。</translation>
 <translation id="5170018694841697392">不強制啟用 Google 搜尋的安全搜尋功能</translation>
+<translation id="5171392554778260359">管理員可以透過這項政策設定 <ph name="PRODUCT_NAME" /> 主題的顏色。輸入的字串應為有效的十六進位顏色字串，格式為「#RRGGBB」。
+
+      將政策設為有效的十六進位顏色，可讓系統根據該顏色自動產生主題，並套用至瀏覽器。使用者將無法變更這項政策設定的主題。
+
+      如果不設定這項政策，使用者則可依照個人偏好變更瀏覽器的主題。
+
+      注意：在 Android 上，必須重新啟動瀏覽器，系統才會套用這項政策。</translation>
 <translation id="5172109919208094208">這項政策提供網站清單，指定使用者可以在網址列中使用捷徑，快速搜尋哪些網站的內容。使用者只要在網址列中輸入捷徑或 @&lt;捷徑&gt; (例如 @work)，接著按下空白鍵或 Tab 鍵，即可開始搜尋。
 
 每個網站的必填欄位如下：<ph name="NAME_SITE_SEARCH_SETTINGS_FIELD" />、<ph name="SHORTCUT_SITE_SEARCH_SETTINGS_FIELD" />、<ph name="URL_SITE_SEARCH_SETTINGS_FIELD" />。

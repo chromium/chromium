@@ -493,10 +493,6 @@ Só desative a política se houver problemas de compatibilidade com softwares de
 Se definida como PromptInTab, quando a autenticação do usuário expirar, uma nova guia será aberta imediatamente com a página de login do Google. Isso só vai acontecer se você estiver usando a <ph name="CHROME_SYNC_NAME" />.</translation>
 <translation id="1384040387986918863">É a opacidade do preenchimento do texto da marca-d'água, de 0 (transparente) a 100 (opaco).</translation>
 <translation id="1384459581748403878">Referência: <ph name="REFERENCE_URL" /></translation>
-<translation id="1384594066274112751">Esta política determina que qualquer URL que corresponda a um ou mais padrões especificados, usando o formato de filtro <ph name="URL_BLOCKLIST_POLICY_NAME" />, nunca seja descartado pelo navegador.
-      Isso se aplica à pressão da memória e ao descarte no modo de alta eficiência.
-      Uma página descartada é descarregada e os recursos dela são totalmente recuperados. A guia a que ela está associada permanece na barra de guias, mas se ela ficar visível, uma atualização completa vai ser acionada.
-      </translation>
 <translation id="1386369130542976774">Especifica os intervalos semanais em que os dispositivos ChromeOS não podem ser usados</translation>
 <translation id="138847842893090358">Informar o status de atualização do SO</translation>
 <translation id="1389138080311956934">Economia de memória máxima.</translation>
@@ -710,11 +706,6 @@ Se você desativar a política, essa rolagem será desativada.</translation>
 <translation id="1479427764273213107">Se a política for definida, será configurada uma lista de dispositivos USB que o usuário pode remover do driver de kernel dele para uso pela API chrome.usb diretamente dentro de um app da Web. As entradas são pares de um identificador de fornecedor e um identificador de produto USB para reconhecer um hardware específico.
 
       Se não for definida, a lista de dispositivo USB que podem ser removidos ficará vazia.</translation>
-<translation id="1481508277421549404">Se a política for definida como verdadeira, as extensões instaladas pela política comercial poderão usar a API Enterprise Hardware Platform.
-
-      Se a política for definida como falsa ou não for definida, as extensões não poderão usar essa API.
-
-      Observação: essa política também se aplica a extensões de componentes, como a extensão do Hangout Services.</translation>
 <translation id="148194404518916594">Permitir que os usuários usem o recurso Pesquisa por toque</translation>
 <translation id="1484190167468437592">Desativar áudio mono</translation>
 <translation id="1484391060024155139">Esta política configura o <ph name="PRODUCT_NAME" /> de modo que o produto ordene as criptografias no TLS 1.3 para refletir uma preferência por algoritmos que foram aprovados por um regime de compliance específico.

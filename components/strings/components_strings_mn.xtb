@@ -2915,6 +2915,7 @@
 <translation id="5841007907672481419"><ph name="TYPE_1" />-с</translation>
 <translation id="5843987376989109187">Энэ хэлийг одоогоор дэмждэггүй.
     <ph name="BEGIN_LINK" />Нэмэлт мэдээлэл авах<ph name="END_LINK" /></translation>
+<translation id="5847430652732393677">Танай байгууллага сүлжээний ачааллыг хянадаг</translation>
 <translation id="5848445080378515710">Та захиалгаа хянасны дараа <ph name="BNPL_ISSUER_NAME" /> бүртгэлд нэвтрэх эсвэл тухайн бүртгэлийг үүсгэх ёстой. Энэ бүртгэлийг Google Wallet-д автоматаар холбоно.</translation>
 <translation id="5848916806551637625">Pix бүртгэлийг <ph name="ACCOUNT_EMAIL" />-д холбоно. Pix код илрүүлэхийг унтраахын тулд <ph name="BEGIN_LINK1" />Chrome-н тохиргоо<ph name="END_LINK1" /> руу очно уу.</translation>
 <translation id="5851548754964597211">Цонхны жагсаалт</translation>
@@ -3342,6 +3343,7 @@
 <translation id="654687379535971584"><ph name="ORIGIN" /> - <ph name="DESTINATION" /></translation>
 <translation id="6547208576736763147">Зүүн ирмэг дагуу хоёр нүх цоолох</translation>
 <translation id="6550245281449521513">Хулганын түгжээг зөвшөөрөөгүй</translation>
+<translation id="6550289909915742225">Тусгай санал, урамшуулал</translation>
 <translation id="6551737294564628267"><ph name="ATTRIBUTE_NAME" />, шинэ</translation>
 <translation id="6552244083450538912">Таны үйл ажиллагаа дараахад харагдаж магадгүй: таны зочилсон вебсайт, танай ажил олгогч, сургууль, таны интернэт үйлчилгээ нийлүүлэгч</translation>
 <translation id="6552566579578780089">Төлбөр</translation>
@@ -4632,6 +4634,7 @@
 <translation id="8755125092386286553">A4x9</translation>
 <translation id="875657606603537618">оруулсан контент</translation>
 <translation id="8757526089434340176">Google Pay-н санал боломжтой</translation>
+<translation id="8757610766390556726">Тусгай санал, урамшууллыг бөглөх</translation>
 <translation id="8758529215314160755">Та <ph name="ACCOUNT" /> <ph name="BEGIN_LINK" />Google Бүртгэлээсээ<ph name="END_LINK" /> нэрээ засах боломжтой</translation>
 <translation id="8759274551635299824">Энэ картны хугацаа дууссан байна</translation>
 <translation id="87601671197631245">Энэ сайт аюулгүй байдлын хуучирсан тохируулга ашиглаж байгаа тул таны мэдээллийг (жишээлбэл нууц үг, мессеж эсвэл кредит карт) энэ сайт руу илгээх үед задруулж болзошгүй.</translation>

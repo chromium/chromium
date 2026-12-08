@@ -33,6 +33,7 @@
 <translation id="1278833599417554002">&amp;Chrome-ды жаңарту үшін қайта іске қосу</translation>
 <translation id="1289911795790071537">Chrome-мен іздеу функциясын ашу</translation>
 <translation id="1290883685122687410">Реттеу қатесі: <ph name="METAINSTALLER_EXIT_CODE" />. <ph name="WINDOWS_ERROR" /></translation>
+<translation id="1294709357058979305">Бұл профильді Chrome-мен іздеу функциясымен бірге пайдалану үшін Chrome-ды ашып, аккаунтқа кіріңіз.</translation>
 <translation id="1330562121671411446">Тілді анықтау</translation>
 <translation id="1333654552732143316">Chrome-ды іске қосу</translation>
 <translation id="1341711321000856656">Басқа Chrome профиліндегі құпия сөздерді көру үшін ауысуға болады</translation>
@@ -229,6 +230,7 @@
 <translation id="3100998948628680988">Chrome профиліне ат қойыңыз</translation>
 <translation id="310459126943037700">Тапсырмалар аяқталмады.</translation>
 <translation id="3112458742631356345">Chrome жүктеп алуды блоктады, себебі бұл файл әдетте жүктеп алынбайды және ол қауіпті болуы мүмкін.</translation>
+<translation id="3119234755690025886">Chrome сайтының пернелер тіркесімдерін көрсету</translation>
 <translation id="3119573284443908657">Chrome бұл мұрағаттау файлын жүктеп алуға тыйым салды, себебі онда зиянды бағдарламаны жасыруы мүмкін басқа файлдар бар</translation>
 <translation id="3124332159330678621">Браузеріңізге жаңа көрініс беру үшін Chrome браузерін бейімдеңіз</translation>
 <translation id="3125851611828811913">Chrome кішірейтілсе де, кез келген жерден іздеңіз және сұрақ қойыңыз. Chrome-ның фондық режимде істеуіне мүмкіндік береді.</translation>

@@ -3,6 +3,8 @@
 <translationbundle lang="cy">
 <translation id="1149198577555059081">Chwiliwch neu teipiwch URL</translation>
 <translation id="1324575488877808473">Agorwch Chrome i weld eich gwefannau yr ymwelwyd â nhw fwyaf yma.</translation>
+<translation id="1328693270000820865"><ph name="PROGRESS_PERCENTAGE" /> wedi’i gwblhau</translation>
+<translation id="1733575483418126769">Croeso i Chrome</translation>
 <translation id="1861587787412926934">Diofyn</translation>
 <translation id="2378341468609349249">Chwilio'r cyfrineiriau</translation>
 <translation id="2513892053093488070">Chwilio â Llais</translation>
@@ -10,6 +12,7 @@
 <translation id="2542770169955243077">Gêm Chrome Dino</translation>
 <translation id="2922313168575194078">Chwiliwch yn ddiogel am eich cyfrineiriau sydd wedi'u cadw ar Reolwr Cyfrineiriau Google</translation>
 <translation id="302608144225178783">Neidiwch i mewn i gêm Chrome Dino o'ch sgrîn Hafan.</translation>
+<translation id="3225461661985537006">Mewngofnodwch i gael eich nodau tudalen a rhagor</translation>
 <translation id="3296938369177810197">Chwilio â Llais</translation>
 <translation id="3464120926993669599">Chwiliad Anhysbys</translation>
 <translation id="3501428580460217920">Chwilio neu lywio mewn tab Incognito newydd yn Chrome.</translation>
@@ -18,12 +21,14 @@
 <translation id="3798529146539130967">Chwilio yn Chrome gan ddefnyddio'ch llais.</translation>
 <translation id="405442954313519726">Chwilio neu lywio mewn tab newydd, yn y Modd Anhysbys, gan ddefnyddio'ch llais, neu gyda chod QR.</translation>
 <translation id="4557098988773644458">Neidio i mewn i'r Gêm Chrome Dino</translation>
+<translation id="4577530973874109012">Gorffennwch osod i gael y gorau o Chrome</translation>
 <translation id="4678859075583681103">Dechreuwch chwiliad newydd neu agorwch eich gwefannau yr ymwelwyd â nhw amlaf o hafan eich iPhone.</translation>
 <translation id="4962772945748414465">Agor WEBSITE_PLACEHOLDER</translation>
 <translation id="5234725349196694896">Chwilio yn Chrome gyda'ch hoff beiriant chwilio.</translation>
 <translation id="5277852985315196237">Chwiliwch neu teipiwch URL</translation>
 <translation id="529497070985873480">Deino Chrome</translation>
 <translation id="5325847452011598583">Dim cyfrif</translation>
+<translation id="5663795073875845683">Cael mynediad at eich tabiau a'ch hanes ar draws dyfeisiau</translation>
 <translation id="5683557219437283801">Chwilio â Llais</translation>
 <translation id="6022659036123304283">Personoleiddio Chrome</translation>
 <translation id="6179961764474023795">Camau Gweithredu Cyflym</translation>
@@ -41,11 +46,14 @@
 teipiwch URL</translation>
 <translation id="7317302007099170473">Sganio Cod QR</translation>
 <translation id="744668050028871192">Chwilio</translation>
+<translation id="7716555760202003175">Bron â gorffen!</translation>
 <translation id="7730705312376865830">Llwybrau Byr Chrome</translation>
 <translation id="8104498668011127805">Neidiwch i mewn i'r Gêm Chrome Dino</translation>
 <translation id="8150601371542319992">Lens</translation>
 <translation id="8171952085734471362">Chwiliad Anhysbys</translation>
 <translation id="8310150944719146950">Cyfrif</translation>
+<translation id="8450805861012624275">Cwblhewch un cam arall i gael y gorau o Chrome</translation>
+<translation id="8545037963906753110">Cynnydd gosod Chrome</translation>
 <translation id="8564942608461410346">Chwiliwch yn Chrome gyda'ch hoff beiriant chwilio.</translation>
 <translation id="8858765528951093286">Cafodd y cyfrif a ddefnyddiwyd gyda'r celfigyn ei dynnu. I ddewis cyfrif gwahanol, tapiwch Golygu Celfigyn.</translation>
 <translation id="9175676375569833962">Chwilio'r

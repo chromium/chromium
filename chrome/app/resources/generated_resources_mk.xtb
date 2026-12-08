@@ -732,6 +732,7 @@
 <translation id="1798726622311813209">Кредитни и дебитни картички</translation>
 <translation id="1802687198411089702">Страницава не реагира. Може да почекате или да излезете.</translation>
 <translation id="1803287124763873748">Ќе се најавите на телефонот?</translation>
+<translation id="1803357771926359311">Тоа може да влијае на вашата историја на разговори или поставки.</translation>
 <translation id="1803531841600994172">Јазик на кој треба да се преведе</translation>
 <translation id="1803703903842028149">Кредитни и дебитни картички и IBAN</translation>
 <translation id="180441032496361123">Кликнете за да се активира <ph name="SEARCH_ENGINE_NAME" /></translation>
@@ -1714,6 +1715,7 @@
 <translation id="2871029453856004998">Google ја блокира апликацијава бидејќи е потенцијално опасна</translation>
 <translation id="2871733351037274014">Вчитување на страниците однапред</translation>
 <translation id="2871813825302180988">Сметкава веќе се користи на уредов.</translation>
+<translation id="2872736500963950098">Вашата организација ги ажурира своите правила за Gemini Enterprise во Chrome</translation>
 <translation id="2874939134665556319">Претходна песна</translation>
 <translation id="2875698561019555027">(Страници со грешка на Chrome)</translation>
 <translation id="2876369937070532032">Испраќа URL-адреси од некои страници што ги посетувате до Google, во случаите кога ви е загрозена безбедноста</translation>
@@ -3336,6 +3338,7 @@
 <translation id="4593021220803146968">&amp;Оди на <ph name="URL" /></translation>
 <translation id="4593962599442730215">Променете ги вашите поставки</translation>
 <translation id="4595560905247879544">Апликациите и екстензиите може да ги менува само управникот (<ph name="CUSTODIAN_NAME" />).</translation>
+<translation id="4595827772758283031">Тоа може да влијае на вашата историја на разговори или поставки</translation>
 <translation id="4598345735110653698">Управувајте со криптографските клучеви</translation>
 <translation id="4600978165652322776">Настана мрежна грешка. Проверете ги интернет-врската и мрежните поставки.</translation>
 <translation id="4601095002996233687">Детални скенирања за сомнителни преземања.</translation>
@@ -3454,6 +3457,7 @@
 <translation id="4715631922189108923">Изменете го корисничкото име</translation>
 <translation id="47158868804223727">Кликнете на името на групата за да го проширите или соберете</translation>
 <translation id="471759229191973607">Променете ја темата</translation>
+<translation id="4721436080211542611">Вашата организација ги ажурира своите правила за Gemini Enterprise во Chrome и бара да го рестартирате прелистувачот за да продолжите.</translation>
 <translation id="4722332387043141878">Сајтовите обично ги користат сензорите за движење и светлина на уредот за функции како виртуелна реалност или следење на физичката активност</translation>
 <translation id="4722676601353983425">{GROUP_COUNT,plural, =1{Избриши ја групата}one{Избриши ги групите}other{Избриши ги групите}}</translation>
 <translation id="4722735765955348426">Лозинка за <ph name="USERNAME" /></translation>
@@ -4574,6 +4578,7 @@
 <translation id="5990386583461751448">Преведено</translation>
 <translation id="5991039386730545918">Избраната тема во боја на страниците се користи само додека е вклучен високиот контраст на системот</translation>
 <translation id="5992652489368666106">Без маргини</translation>
+<translation id="599463189994396731">Датотеките што ги отворате или што се споделени со вас се прикажуваат тука</translation>
 <translation id="5996490984199062729">Вашиот профил не е поставен</translation>
 <translation id="5997337190805127100">Дознајте повеќе за пристап до сајтови</translation>
 <translation id="5997562608469198702">Прикажи ги деталите за <ph name="MODEL_CATEGORY" /></translation>
@@ -6477,6 +6482,7 @@
 <translation id="8053390638574070785">Пак вчитај страница</translation>
 <translation id="8054517699425078995">Овој тип датотека може да му наштети на вашиот уред. Дали сепак сакате да ја задржите датотеката <ph name="FILE_NAME" />?</translation>
 <translation id="8054883179223321715">Достапен за конкретни сајтови за видеа</translation>
+<translation id="8056380829138945153">Прикажи ги Google Lens и „AI-режим“</translation>
 <translation id="8058655154417507695">Година на истекување</translation>
 <translation id="8058859727260002063">Променета во <ph name="USER_EMAIL" /></translation>
 <translation id="8058986560951482265">Со прекини</translation>
@@ -7419,6 +7425,7 @@
 <translation id="9084064520949870008">Отвори како прозорец</translation>
 <translation id="9084383457260170045">Изолираните веб-апликации може да бараат да ги контролираат читачите на паметни картички</translation>
 <translation id="9085256200913095638">Направи дупликат од избраната картичка</translation>
+<translation id="9087278630667466898">Сѐ уште нема датотеки</translation>
 <translation id="9088234649737575428"><ph name="PLUGIN_NAME" /> е блокиран од политиката на претпријатието</translation>
 <translation id="90885733430013283">ССИД на Wi-Fi мрежи</translation>
 <translation id="9088578317174654338">Долниот лист со Gemini е затворен.</translation>

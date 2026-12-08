@@ -496,10 +496,6 @@ Disattiva la policy solo se si verificano problemi di compatibilità con softwar
 Se impostata su ChiediInUnaScheda, quando l'autenticazione dell'utente scade, apri immediatamente una nuova scheda con la pagina di accesso di Google. Questo si verifica solo se utilizzi <ph name="CHROME_SYNC_NAME" />.</translation>
 <translation id="1384040387986918863">Opacità riempimento del testo della filigrana, da 0 (trasparente) a 100 (opaco).</translation>
 <translation id="1384459581748403878">Riferimento: <ph name="REFERENCE_URL" /></translation>
-<translation id="1384594066274112751">Questa policy consente di fare in modo che qualsiasi URL corrispondente a uno o più pattern specificati nella policy (usando il formato del filtro <ph name="URL_BLOCKLIST_POLICY_NAME" />) non venga mai ignorato dal browser.
-      Questa policy viene applicata per ignorare l'utilizzo della memoria e la modalità ad alta efficienza.
-      Viene eseguito l'unload della pagina ignorata e le risorse della pagina vengono recuperate completamente. La scheda a cui è associata la pagina rimane nella tabstrip, ma se viene resa visibile viene attivato un ricaricamento completo.
-      </translation>
 <translation id="1386369130542976774">Specifica intervalli settimanali in cui non è possibile utilizzare i dispositivi ChromeOS</translation>
 <translation id="138847842893090358">Indica lo stato di aggiornamento del sistema operativo</translation>
 <translation id="1389138080311956934">Risparmio di memoria massimo.</translation>
@@ -710,11 +706,6 @@ Se disattivi questa policy, lo scorrimento della pagina web ai frammenti di test
 <translation id="1479427764273213107">L'impostazione della policy consente di definire l'elenco di dispositivi USB che gli utenti possono scollegare dal proprio driver del kernel per essere utilizzati tramite l'API chrome.usb direttamente all'interno di un'app web. Le voci sono coppie costituite dall'ID fornitore USB e dall'ID prodotto per identificare un hardware specifico.
 
       Se non viene configurata, l'elenco di dispositivi USB scollegabili è vuoto.</translation>
-<translation id="1481508277421549404">Se la policy è impostata su true, le estensioni installate dalla policy aziendale usano l'API Enterprise Hardware Platform.
-
-      Se la policy è impostata su false o non viene configurata, le estensioni non possono usare tale API.
-
-      Nota: questa policy si applica inoltre a estensioni di componenti come l'estensione Hangout Services.</translation>
 <translation id="148194404518916594">Consenti agli utenti di usare la funzionalità Tocca per cercare</translation>
 <translation id="1484190167468437592">Disattiva l'audio in formato mono</translation>
 <translation id="1484391060024155139">Questa policy configura <ph name="PRODUCT_NAME" /> in modo che ordini le proprie crittografie preferite in TLS 1.3, allo scopo di riflettere una preferenza per gli algoritmi approvati da un regime di conformità specifico.
