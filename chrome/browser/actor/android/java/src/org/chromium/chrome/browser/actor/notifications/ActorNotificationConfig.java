@@ -270,41 +270,6 @@ final class ActorNotificationConfig {
         return previous.mState;
     }
 
-    /**
-     * Resolves a task notification whose warning, liveness and silence the caller already decided,
-     * for callers that track them outside of a config.
-     *
-     * @param context The context used to resolve the body text.
-     * @param task The task facts to show.
-     * @param isWarning Whether the notification shows a timeout warning.
-     * @param isLive Whether the task holds the single live (promoted ongoing) slot.
-     * @param isLiveUpdatesEnabled Whether {@link ActorUtils#isLiveNotificationEnabled()} is true.
-     * @param isSilent Whether the notification must not alert.
-     */
-    static ActorNotificationConfig forResolvedTask(
-            Context context,
-            TaskSnapshot task,
-            boolean isWarning,
-            boolean isLive,
-            boolean isLiveUpdatesEnabled,
-            boolean isSilent) {
-        @NotificationState
-        int state = isWarning ? warningStateForTask(task.taskState) : stateForTask(task.taskState);
-        boolean isOngoing = isLive && isLiveUpdatesEnabled;
-        return new ActorNotificationConfig(
-                task,
-                isWarning ? Trigger.TIMEOUT_WARNING : Trigger.TASK_STATE_CHANGED,
-                state,
-                getBody(context, state, task),
-                isOngoing,
-                isSilent,
-                /* isOnlyAlertOnce= */ !isOngoing,
-                isWarning,
-                /* notificationTag= */ null,
-                /* hasShownLoudWorking= */ false,
-                /* hasAlertedCreated= */ false);
-    }
-
     // The warning follows the current task state, since the timeout that triggered it depends on
     // whether the task was waiting on the user.
     private static @NotificationState int warningStateForTask(@ActorTaskState int taskState) {
@@ -323,6 +288,12 @@ final class ActorNotificationConfig {
             case ActorTaskState.FINISHED -> NotificationState.COMPLETED;
             default -> NotificationState.STOPPED;
         };
+    }
+
+    /** Returns whether a task moved to a different notification category. */
+    static boolean isNotificationCategoryChange(
+            @ActorTaskState int oldTaskState, @ActorTaskState int newTaskState) {
+        return stateForTask(oldTaskState) != stateForTask(newTaskState);
     }
 
     private static @StringRes int getTitle(@NotificationState int state) {

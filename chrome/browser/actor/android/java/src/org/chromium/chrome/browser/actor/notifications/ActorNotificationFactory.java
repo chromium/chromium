@@ -9,19 +9,13 @@ import android.content.Context;
 import android.content.Intent;
 import android.os.Bundle;
 
-import androidx.annotation.IntDef;
 import androidx.core.app.NotificationCompat;
 
 import org.chromium.base.ContextUtils;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
-import org.chromium.chrome.browser.actor.ActorTask;
-import org.chromium.chrome.browser.actor.ActorTaskState;
-import org.chromium.chrome.browser.actor.ActorUtils;
 import org.chromium.chrome.browser.actor.foreground_service.ActorForegroundServiceController;
-import org.chromium.chrome.browser.actor.notifications.ActorNotificationConfig.TaskSnapshot;
 import org.chromium.chrome.browser.actor.ui.R;
-import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.notifications.NotificationConstants;
 import org.chromium.chrome.browser.notifications.NotificationUmaTracker;
 import org.chromium.chrome.browser.notifications.NotificationWrapperBuilderFactory;
@@ -30,9 +24,6 @@ import org.chromium.components.browser_ui.notifications.NotificationMetadata;
 import org.chromium.components.browser_ui.notifications.NotificationWrapper;
 import org.chromium.components.browser_ui.notifications.NotificationWrapperBuilder;
 import org.chromium.components.browser_ui.notifications.PendingIntentProvider;
-
-import java.lang.annotation.Retention;
-import java.lang.annotation.RetentionPolicy;
 
 /** Builds all types of notifications for Actor tasks. */
 @NullMarked
@@ -49,99 +40,6 @@ public class ActorNotificationFactory {
 
     public static final int TASK_STARTS_SOON_NOTIFICATION_ID = 101;
     public static final int OPT_IN_NOTIFICATION_ID = 102;
-
-    @IntDef({
-        NotificationCategory.RUNNING,
-        NotificationCategory.PAUSED,
-        NotificationCategory.USER_INPUT,
-        NotificationCategory.SUCCESS,
-        NotificationCategory.STOPPED
-    })
-    @Retention(RetentionPolicy.SOURCE)
-    @interface NotificationCategory {
-        int RUNNING = 0;
-        int PAUSED = 1;
-        int USER_INPUT = 2;
-        int SUCCESS = 3;
-        int STOPPED = 4;
-    }
-
-    /**
-     * Builds a notification for an actor task with an explicit state and warning mode.
-     *
-     * @param task The {@link ActorTask} to build the notification for.
-     * @param state The {@link ActorTaskState} of the task.
-     * @param isSilent Whether the notification should be silent.
-     * @param isWarning Whether the notification is in a warning state.
-     * @return The built {@link NotificationWrapper}.
-     */
-    public static NotificationWrapper buildNotification(
-            ActorTask task, @ActorTaskState int state, boolean isSilent, boolean isWarning) {
-        return buildNotification(task, state, isSilent, isWarning, /* isLive= */ true);
-    }
-
-    /**
-     * Builds a notification for an actor task with an explicit state, warning mode, and live
-     * status.
-     *
-     * @param task The {@link ActorTask} to build the notification for.
-     * @param state The {@link ActorTaskState} of the task.
-     * @param isSilent Whether the notification should be silent.
-     * @param isWarning Whether the notification is in a warning state.
-     * @param isLive Whether the notification should be configured as a live notification.
-     * @return The built {@link NotificationWrapper}.
-     */
-    public static NotificationWrapper buildNotification(
-            ActorTask task,
-            @ActorTaskState int state,
-            boolean isSilent,
-            boolean isWarning,
-            boolean isLive) {
-        TaskSnapshot snapshot =
-                TaskSnapshot.of(
-                        task,
-                        state,
-                        ChromeFeatureList.sActorStepProgressNotification.isEnabled()
-                                        && ActorUtils.isRunningState(state)
-                                ? task.getCurrentActionName()
-                                : null,
-                        /* isExperimentalTriggeringSilenceEnabled= */ false);
-        return buildNotification(
-                ActorNotificationConfig.forResolvedTask(
-                        ContextUtils.getApplicationContext(),
-                        snapshot,
-                        isWarning,
-                        isLive,
-                        ActorUtils.isLiveNotificationEnabled(),
-                        isSilent));
-    }
-
-    /**
-     * Determines whether a notification update is required when transitioning between two states.
-     *
-     * @param oldState The previous {@link ActorTaskState}.
-     * @param newState The new {@link ActorTaskState}.
-     * @return True if the notification should be updated, false otherwise.
-     */
-    public static boolean shouldUpdateNotification(
-            @ActorTaskState int oldState, @ActorTaskState int newState) {
-        if (oldState == ActorTaskState.CREATED && newState != ActorTaskState.CREATED) {
-            return true;
-        }
-        return getNotificationCategory(oldState) != getNotificationCategory(newState);
-    }
-
-    static @NotificationCategory int getNotificationCategory(@ActorTaskState int state) {
-        if (ActorUtils.isRunningState(state)) {
-            return NotificationCategory.RUNNING;
-        }
-        if (ActorUtils.isPausedState(state)) {
-            return NotificationCategory.PAUSED;
-        }
-        if (state == ActorTaskState.WAITING_ON_USER) return NotificationCategory.USER_INPUT;
-        if (state == ActorTaskState.FINISHED) return NotificationCategory.SUCCESS;
-        return NotificationCategory.STOPPED;
-    }
 
     /**
      * Builds the notification described by {@code config}.

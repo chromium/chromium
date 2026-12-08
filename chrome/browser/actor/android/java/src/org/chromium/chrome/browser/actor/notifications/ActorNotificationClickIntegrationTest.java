@@ -64,8 +64,11 @@ import org.chromium.chrome.browser.actor.ActorMetrics.ActorFetchTabIdStatus;
 import org.chromium.chrome.browser.actor.ActorTask;
 import org.chromium.chrome.browser.actor.ActorTaskJni;
 import org.chromium.chrome.browser.actor.ActorTaskState;
+import org.chromium.chrome.browser.actor.ActorUtils;
 import org.chromium.chrome.browser.actor.foreground_service.ActorForegroundServiceController;
 import org.chromium.chrome.browser.actor.foreground_service.ActorForegroundServiceManager;
+import org.chromium.chrome.browser.actor.notifications.ActorNotificationConfig.TaskSnapshot;
+import org.chromium.chrome.browser.actor.notifications.ActorNotificationConfig.Trigger;
 import org.chromium.chrome.browser.app.metrics.LaunchCauseMetrics;
 import org.chromium.chrome.browser.document.ChromeLauncherActivity;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
@@ -272,7 +275,20 @@ public class ActorNotificationClickIntegrationTest {
                 .thenReturn(intent);
 
         // Verify that building a notification for this task produces a PendingIntent.
-        var wrapper = ActorNotificationFactory.buildNotification(task, state, false, false);
+        var config =
+                ActorNotificationConfig.forTask(
+                        mContext,
+                        /* previous= */ null,
+                        TaskSnapshot.of(
+                                task,
+                                state,
+                                /* stepProgressText= */ null,
+                                /* isExperimentalTriggeringSilenceEnabled= */ false),
+                        Trigger.TASK_STATE_CHANGED,
+                        /* isLive= */ true,
+                        ActorUtils.isLiveNotificationEnabled(),
+                        /* isTabVisible= */ false);
+        var wrapper = ActorNotificationFactory.buildNotification(config);
 
         var watcher =
                 HistogramWatcher.newSingleRecordWatcher("Actor.Notification.ClickTaskState", state);

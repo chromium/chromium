@@ -256,7 +256,7 @@ public class ActorNotificationService {
         if (ActorUtils.isLiveNotificationEnabled()
                 && getTask(taskId) != null
                 && (previous == null
-                        || ActorNotificationFactory.shouldUpdateNotification(
+                        || ActorNotificationConfig.isNotificationCategoryChange(
                                 previous.getTaskState(), newState))) {
             makeLive(taskId);
         }

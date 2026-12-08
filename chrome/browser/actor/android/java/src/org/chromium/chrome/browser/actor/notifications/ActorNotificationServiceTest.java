@@ -969,6 +969,27 @@ public class ActorNotificationServiceTest {
     }
 
     @Test
+    @DisableFeatures(ChromeFeatureList.ACTOR_STEP_PROGRESS_NOTIFICATION)
+    public void testUpdateNotificationForTask_StepProgressDisabled_OmitsStepText() {
+        int taskId = 1;
+        when(mTask.getId()).thenReturn(taskId);
+        when(mTask.getTitle()).thenReturn("Test Task");
+        when(mTask.getCurrentActionName()).thenReturn("Step 1");
+        when(mKeyedService.getTask(taskId)).thenReturn(mTask);
+
+        mNotificationService.updateNotificationForTask(
+                taskId, ActorTaskState.ACTING, /* isTabVisible= */ false, /* isWarning= */ false);
+
+        Notification notification =
+                mNotificationService.getCachedNotification(
+                        taskId, /* isTabVisible= */ false, /* isWarning= */ false);
+        assertNotNull(notification);
+        assertEquals(
+                mContext.getString(R.string.actor_notification_body_working, "Test Task"),
+                notification.extras.getString(Notification.EXTRA_TEXT));
+    }
+
+    @Test
     @EnableFeatures(ChromeFeatureList.ACTOR_STEP_PROGRESS_NOTIFICATION)
     public void testUpdateNotificationForTask_PausedTask_DoesNotReadCurrentActionName() {
         int taskId = 1;
