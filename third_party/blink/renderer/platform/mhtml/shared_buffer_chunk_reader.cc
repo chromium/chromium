@@ -30,8 +30,8 @@
 
 #include "third_party/blink/renderer/platform/mhtml/shared_buffer_chunk_reader.h"
 
+#include "base/check.h"
 #include "base/notreached.h"
-#include "base/numerics/safe_conversions.h"
 #include "third_party/blink/renderer/platform/wtf/shared_buffer.h"
 
 namespace blink {
@@ -39,57 +39,104 @@ namespace blink {
 SharedBufferChunkReader::SharedBufferChunkReader(
     scoped_refptr<const SharedBuffer> buffer,
     std::string_view separator)
-    : buffer_(std::move(buffer)),
-      buffer_position_(0),
-      segment_index_(0),
-      reached_end_of_file_(false),
-      separator_index_(0) {
+    : buffer_(std::move(buffer)) {
+  CHECK(buffer_);
   SetSeparator(separator);
 }
+
+SharedBufferChunkReader::~SharedBufferChunkReader() = default;
 
 void SharedBufferChunkReader::SetSeparator(std::string_view separator) {
   separator_.clear();
   separator_.append_range(separator);
+
+  separator_prefix_lengths_.clear();
+  if (separator_.empty()) {
+    return;
+  }
+  separator_prefix_lengths_.resize(separator_.size());
+  const base::span<const char> separator_span(separator_);
+  const base::span<wtf_size_t> prefix_lengths(separator_prefix_lengths_);
+  prefix_lengths[0] = 0;
+  wtf_size_t matched_prefix = 0;
+  for (wtf_size_t i = 1; i < separator_.size(); ++i) {
+    while (matched_prefix > 0 &&
+           separator_span[i] != separator_span[matched_prefix]) {
+      matched_prefix = prefix_lengths[matched_prefix - 1];
+    }
+    if (separator_span[i] == separator_span[matched_prefix]) {
+      ++matched_prefix;
+    }
+    prefix_lengths[i] = matched_prefix;
+  }
+}
+
+bool SharedBufferChunkReader::AdvanceSegment() {
+  segment_index_ = 0;
+  buffer_position_ += segment_.size();
+  auto it = buffer_->GetIteratorAt(buffer_position_);
+  if (it == buffer_->cend()) {
+    segment_ = {};
+    reached_end_of_file_ = true;
+    return false;
+  }
+  segment_ = *it;
+  return true;
 }
 
 bool SharedBufferChunkReader::NextChunk(Vector<char>& chunk,
                                         bool include_separator) {
-  if (reached_end_of_file_)
+  if (reached_end_of_file_) {
     return false;
+  }
 
   chunk.clear();
+  if (separator_.empty()) {
+    do {
+      if (segment_index_ < segment_.size()) {
+        chunk.append_range(segment_.subspan(segment_index_));
+      }
+    } while (AdvanceSegment());
+    return !chunk.empty();
+  }
+
+  const base::span<const char> separator_span(separator_);
+  const base::span<const wtf_size_t> prefix_lengths(separator_prefix_lengths_);
+  wtf_size_t separator_index = 0;
   while (true) {
     while (segment_index_ < segment_.size()) {
       char current_character = segment_[segment_index_++];
-      if (current_character != separator_[separator_index_]) {
-        if (separator_index_ > 0) {
-          chunk.append_range(base::span(separator_).first(separator_index_));
-          separator_index_ = 0;
+      if (current_character != separator_span[separator_index]) {
+        if (separator_index > 0) {
+          wtf_size_t previous_index = separator_index;
+          while (separator_index > 0 &&
+                 current_character != separator_span[separator_index]) {
+            separator_index = prefix_lengths[separator_index - 1];
+          }
+          chunk.append_range(
+              separator_span.first(previous_index - separator_index));
         }
-        chunk.push_back(current_character);
-        continue;
+        if (current_character != separator_span[separator_index]) {
+          chunk.push_back(current_character);
+          continue;
+        }
       }
-      separator_index_++;
-      if (separator_index_ == separator_.size()) {
-        if (include_separator)
-          chunk.append_range(separator_);
-        separator_index_ = 0;
+      separator_index++;
+      if (separator_index == separator_span.size()) {
+        if (include_separator) {
+          chunk.append_range(separator_span);
+        }
         return true;
       }
     }
 
     // Read the next segment.
-    segment_index_ = 0;
-    buffer_position_ += segment_.size();
-    auto it = buffer_->GetIteratorAt(buffer_position_);
-    if (it == buffer_->cend()) {
-      segment_ = {};
-      reached_end_of_file_ = true;
-      if (separator_index_ > 0)
-        chunk.append_range(base::span(separator_).first(separator_index_));
+    if (!AdvanceSegment()) {
+      if (separator_index > 0) {
+        chunk.append_range(separator_span.first(separator_index));
+      }
       return !chunk.empty();
     }
-    segment_ = *it;
   }
   NOTREACHED();
 }
@@ -97,8 +144,9 @@ bool SharedBufferChunkReader::NextChunk(Vector<char>& chunk,
 String SharedBufferChunkReader::NextChunkAsUtf8StringWithLatin1Fallback(
     bool include_separator) {
   Vector<char> data;
-  if (!NextChunk(data, include_separator))
+  if (!NextChunk(data, include_separator)) {
     return String();
+  }
 
   return data.size()
              ? String::FromUtf8WithLatin1Fallback(base::as_byte_span(data))

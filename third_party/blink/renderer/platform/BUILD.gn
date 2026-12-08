@@ -2439,6 +2439,7 @@ source_set("blink_platform_unittests_sources") {
     "mediastream/transferred_media_stream_component_test.cc",
     "mediastream/webrtc_uma_histograms_test.cc",
     "mhtml/mhtml_parser_test.cc",
+    "mhtml/shared_buffer_chunk_reader_test.cc",
     "mojo/big_string_mojom_traits_test.cc",
     "mojo/heap_mojo_associated_receiver_set_test.cc",
     "mojo/heap_mojo_associated_receiver_test.cc",

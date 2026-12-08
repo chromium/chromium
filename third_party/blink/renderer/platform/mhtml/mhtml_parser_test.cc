@@ -504,4 +504,71 @@ TEST_F(MHTMLParserTest, OverflowedDay) {
   EXPECT_EQ(base::Time(), creation_time);
 }
 
+TEST_F(MHTMLParserTest, QuotedPrintableTrailingCarriageReturnDoesNotMergePart) {
+  const char mhtml_data[] =
+      "From: <Saved by Blink>\r\n"
+      "Subject: Test Subject\r\n"
+      "MIME-Version: 1.0\r\n"
+      "Content-Type: multipart/related;\r\n"
+      "\ttype=\"text/html\";\r\n"
+      "\tboundary=\"BoUnDaRy\"\r\n"
+      "\r\n"
+      "\r\n"
+      "--BoUnDaRy\r\n"
+      "Content-Location: http://attacker.example/frame\r\n"
+      "Content-Transfer-Encoding: quoted-printable\r\n"
+      "Content-Type: text/html; charset=utf-8\r\n"
+      "\r\n"
+      "<a href=3D'http://attacker.example/?q=3D\r"
+      "\r\n"
+      "--BoUnDaRy\r\n"
+      "Content-Location: http://victim.example/frame\r\n"
+      "Content-Transfer-Encoding: quoted-printable\r\n"
+      "Content-Type: text/html; charset=utf-8\r\n"
+      "\r\n"
+      "<p>victim secret</p>\r\n"
+      "--BoUnDaRy--\r\n";
+
+  HeapVector<Member<ArchiveResource>> resources =
+      ParseArchive(base::span_from_cstring(mhtml_data));
+  ASSERT_EQ(2ul, resources.size());
+  EXPECT_EQ("http://attacker.example/frame", resources[0]->Url());
+  EXPECT_EQ("<a href='http://attacker.example/?q=\r\r\n",
+            GetResourceData(resources, 0));
+  EXPECT_EQ("http://victim.example/frame", resources[1]->Url());
+  EXPECT_EQ("<p>victim secret</p>\r\n", GetResourceData(resources, 1));
+}
+
+TEST_F(MHTMLParserTest, BinaryTrailingHyphenDoesNotMergePart) {
+  const char mhtml_data[] =
+      "From: <Saved by Blink>\r\n"
+      "Subject: Test Subject\r\n"
+      "MIME-Version: 1.0\r\n"
+      "Content-Type: multipart/related;\r\n"
+      "\ttype=\"text/html\";\r\n"
+      "\tboundary=\"BoUnDaRy\"\r\n"
+      "\r\n"
+      "\r\n"
+      "--BoUnDaRy\r\n"
+      "Content-Location: http://attacker.example/frame\r\n"
+      "Content-Transfer-Encoding: binary\r\n"
+      "Content-Type: text/html\r\n"
+      "\r\n"
+      "attacker---BoUnDaRy\r\n"
+      "Content-Location: http://victim.example/frame\r\n"
+      "Content-Transfer-Encoding: binary\r\n"
+      "Content-Type: text/html\r\n"
+      "\r\n"
+      "victim\r\n"
+      "--BoUnDaRy--\r\n";
+
+  HeapVector<Member<ArchiveResource>> resources =
+      ParseArchive(base::span_from_cstring(mhtml_data));
+  ASSERT_EQ(2ul, resources.size());
+  EXPECT_EQ("http://attacker.example/frame", resources[0]->Url());
+  EXPECT_EQ("attacker-", GetResourceData(resources, 0));
+  EXPECT_EQ("http://victim.example/frame", resources[1]->Url());
+  EXPECT_EQ("victim", GetResourceData(resources, 1));
+}
+
 }  // namespace blink
