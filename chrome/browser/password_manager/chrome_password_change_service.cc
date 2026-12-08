@@ -8,6 +8,7 @@
 #include <utility>
 
 #include "base/command_line.h"
+#include "base/feature_list.h"
 #include "base/functional/bind.h"
 #include "base/metrics/histogram_functions.h"
 #include "base/task/single_thread_task_runner.h"
@@ -281,13 +282,21 @@ password_manager::PasswordChangeCredentialsProvider*
 ChromePasswordChangeService::GetCredentialsProviderForActorSurface(
     int32_t actor_surface_id) {
 #if !BUILDFLAG(IS_ANDROID)
+  // `ScriptPasswordChangeActuator` does not act through an `ActorSurface` and
+  // can never reach here; only `GlicPasswordChangeActuator` uses this lookup.
+  if (!base::FeatureList::IsEnabled(
+          password_change::features::kPasswordChangeWithGlic)) {
+    return nullptr;
+  }
   actor::ActorSurface* surface =
       actor::ActorSurfaceHandle::FromRawValue(actor_surface_id).Get();
-  if (!surface) {
+  content::WebContents* web_contents =
+      surface ? surface->GetWebContents() : nullptr;
+  if (!web_contents) {
     return nullptr;
   }
   for (const auto& delegate : password_change_delegates_) {
-    if (delegate->IsPasswordChangeOngoing(surface->GetWebContents())) {
+    if (delegate->IsPasswordChangeExecutor(web_contents)) {
       return delegate.get();
     }
   }

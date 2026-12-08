@@ -152,10 +152,20 @@ class PasswordChangeDelegateImpl
   // password_manager::PasswordChangeCredentialsProvider impl
   base::expected<password_manager::PasswordString, Error> GetOldPassword()
       const override;
-  base::expected<password_manager::PasswordString, Error>
-  GetNewPassword(password_manager::PasswordFormManager* form_manager) override;
+  base::expected<password_manager::PasswordString, Error> GetNewPassword(
+      password_manager::PasswordFormManager* form_manager) override;
+
+  // Returns true if `web_contents` is the executor `WebContents` of an actively
+  // executing password-change flow (`kWaitingForChangePasswordForm` or
+  // `kChangingPassword`), excluding the originator tab, terminal states, and
+  // any other `WebContents`.
+  bool IsPasswordChangeExecutor(content::WebContents* web_contents) const;
 
  private:
+  // Returns true while an actuator is actively executing the password-change
+  // flow (excluding pre-start, canceled, and terminal UI states).
+  bool HasActiveActuation() const;
+
   void OnOtpNotFound();
 
   void OnTabWillDetach(tabs::TabInterface* tab_interface,

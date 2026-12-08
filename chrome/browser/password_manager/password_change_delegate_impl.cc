@@ -456,9 +456,37 @@ void PasswordChangeDelegateImpl::StopAndClearOriginator() {
 
 bool PasswordChangeDelegateImpl::IsPasswordChangeOngoing(
     content::WebContents* web_contents) {
-  return (originator_ == web_contents) ||
-         (actuator_ && current_state_ != State::kCanceled &&
-          actuator_->GetExecutorWebContents() == web_contents);
+  return web_contents &&
+         ((originator_ == web_contents) ||
+          (actuator_ && current_state_ != State::kCanceled &&
+           actuator_->GetExecutorWebContents() == web_contents));
+}
+
+bool PasswordChangeDelegateImpl::IsPasswordChangeExecutor(
+    content::WebContents* web_contents) const {
+  return web_contents && HasActiveActuation() &&
+         actuator_->GetExecutorWebContents() == web_contents;
+}
+
+bool PasswordChangeDelegateImpl::HasActiveActuation() const {
+  if (!actuator_) {
+    return false;
+  }
+  switch (current_state_) {
+    case State::kWaitingForChangePasswordForm:
+    case State::kChangingPassword:
+      return true;
+    case State::kNoState:
+    case State::kOfferingPasswordChange:
+    case State::kWaitingForAgreement:
+    case State::kChangePasswordFormNotFound:
+    case State::kPasswordSuccessfullyChanged:
+    case State::kPasswordChangeFailed:
+    case State::kOtpDetected:
+    case State::kCanceled:
+    case State::kLoginFormDetected:
+      return false;
+  }
 }
 
 PasswordChangeUIDelegate::State PasswordChangeDelegateImpl::GetCurrentState()
@@ -539,7 +567,7 @@ void PasswordChangeDelegateImpl::RetryLoginCheck() {
 base::expected<password_manager::PasswordString,
                PasswordChangeDelegateImpl::Error>
 PasswordChangeDelegateImpl::GetOldPassword() const {
-  if (!actuator_ || current_state_ == State::kCanceled) {
+  if (!HasActiveActuation()) {
     return base::unexpected(Error::kNoPasswordChangeFlow);
   }
   return leak_details_.credentials.password_value;
@@ -552,7 +580,7 @@ PasswordChangeDelegateImpl::GetNewPassword(
   // Only the Glic actuator generates the new password on request.
   CHECK(base::FeatureList::IsEnabled(
       password_change::features::kPasswordChangeWithGlic));
-  if (!actuator_ || current_state_ == State::kCanceled) {
+  if (!HasActiveActuation()) {
     return base::unexpected(Error::kNoPasswordChangeFlow);
   }
   return actuator_->GetOrGenerateNewPassword(form_manager);

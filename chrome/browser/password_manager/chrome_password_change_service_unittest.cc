@@ -42,7 +42,20 @@
 #include "testing/gtest/include/gtest/gtest.h"
 
 #if !BUILDFLAG(IS_ANDROID)
+#include "chrome/browser/actor/actor_keyed_service_factory.h"
+#include "chrome/browser/actor/actor_keyed_service_fake.h"
+#include "chrome/browser/actor/actor_test_util.h"
 #include "chrome/browser/password_manager/password_change/features.h"
+#include "chrome/browser/password_manager/password_change/mock_password_change_actuator.h"
+#include "chrome/browser/password_manager/password_change/password_change_actuator.h"
+#include "chrome/browser/password_manager/password_change_delegate_impl.h"
+#include "chrome/browser/profiles/profile.h"
+#include "chrome/browser/ui/passwords/password_change_ui_controller.h"
+#include "chrome/browser/ui/passwords/password_change_ui_delegate.h"
+#include "chrome/test/base/chrome_render_view_host_test_harness.h"
+#include "components/actor/core/actor_surface_handle.h"
+#include "components/keyed_service/core/keyed_service.h"
+#include "components/tabs/public/tab_interface.h"
 #endif
 
 namespace {
@@ -107,6 +120,13 @@ password_manager::LeakedPasswordDetails CreateLeakDetails(
       /*leak_type=*/0, std::move(form), /*in_account_store=*/false,
       std::move(match));
 }
+
+class FakePasswordChangeUIController : public PasswordChangeUIController {
+ public:
+  explicit FakePasswordChangeUIController(PasswordChangeUIDelegate* ui_delegate)
+      : PasswordChangeUIController(ui_delegate, /*tab_interface=*/nullptr) {}
+  void UpdateState(PasswordChangeUIDelegate::State) override {}
+};
 #endif  // !BUILDFLAG(IS_ANDROID)
 
 }  // namespace
@@ -663,6 +683,142 @@ TEST_F(ChromePasswordChangeServiceGlicEnabledTest,
       PasswordChangeAvailability::kAvailable, 1);
   histogram_tester.ExpectUniqueSample(
       ChromePasswordChangeService::kHasPasswordChangeUrlHistogram, false, 1);
+}
+
+class ChromePasswordChangeServiceCredentialsProviderTest
+    : public ChromeRenderViewHostTestHarness {
+ public:
+  TestingProfile::TestingFactories GetTestingFactories() const override {
+    return {TestingProfile::TestingFactory{
+        actor::ActorKeyedServiceFactory::GetInstance(),
+        base::BindRepeating([](content::BrowserContext* context)
+                                -> std::unique_ptr<KeyedService> {
+          return std::make_unique<actor::ActorKeyedServiceFake>(
+              Profile::FromBrowserContext(context));
+        })}};
+  }
+
+  void SetUp() override {
+    ChromeRenderViewHostTestHarness::SetUp();
+
+    originator_tab_ = std::make_unique<actor::TestTabState>(web_contents());
+    tabs::TabLookupFromWebContents::CreateForWebContents(web_contents(),
+                                                         &originator_tab_->tab);
+
+    executor_web_contents_ = CreateTestWebContents();
+    executor_tab_ =
+        std::make_unique<actor::TestTabState>(executor_web_contents_.get());
+
+    service_ = std::make_unique<ChromePasswordChangeService>(
+        /*pref_service=*/nullptr, /*affiliation_service=*/nullptr,
+        /*optimization_keyed_service=*/nullptr, /*settings_service=*/nullptr,
+        /*feature_manager=*/nullptr, /*log_router=*/nullptr);
+
+    password_manager::PasswordForm form =
+        CreateTestForm(GURL("https://example.com/login"),
+                       /*is_signup_form=*/false);
+    service_->OfferPasswordChangeUi(
+        CreateLeakDetails(std::move(form),
+                          GURL("https://example.com/password")),
+        web_contents());
+    delegate_ = static_cast<PasswordChangeDelegateImpl*>(
+        service_->GetPasswordChangeDelegate(web_contents()));
+    ASSERT_TRUE(delegate_);
+    delegate_->SetCustomUIController(
+        std::make_unique<FakePasswordChangeUIController>(delegate_));
+    auto actuator =
+        std::make_unique<testing::NiceMock<MockPasswordChangeActuator>>();
+    ON_CALL(*actuator, GetExecutorWebContents())
+        .WillByDefault(testing::Return(executor_web_contents_.get()));
+    delegate_->inject_actuator_for_testing(std::move(actuator));
+    delegate_->OnActuationStateChanged(
+        PasswordChangeActuator::State::kWaitingForChangePasswordForm);
+  }
+
+  void TearDown() override {
+    delegate_ = nullptr;
+    static_cast<KeyedService*>(service_.get())->Shutdown();
+    service_.reset();
+    web_contents()->RemoveUserData(
+        tabs::TabLookupFromWebContents::UserDataKey());
+    executor_tab_.reset();
+    originator_tab_.reset();
+    executor_web_contents_.reset();
+    ChromeRenderViewHostTestHarness::TearDown();
+  }
+
+  int32_t SurfaceIdForTab(const actor::TestTabState& tab_state) const {
+    actor::ActorSurfaceHandle handle =
+        actor::ActorSurfaceHandle::From(tab_state.tab.GetHandle());
+    CHECK(!handle.is_null());
+    return handle.raw_value();
+  }
+
+  ChromePasswordChangeService* service() { return service_.get(); }
+  PasswordChangeDelegateImpl* delegate() { return delegate_.get(); }
+  actor::TestTabState& originator_tab() { return *originator_tab_; }
+  actor::TestTabState& executor_tab() { return *executor_tab_; }
+
+ private:
+  std::unique_ptr<ChromePasswordChangeService> service_;
+  std::unique_ptr<actor::TestTabState> originator_tab_;
+  std::unique_ptr<content::WebContents> executor_web_contents_;
+  std::unique_ptr<actor::TestTabState> executor_tab_;
+  raw_ptr<PasswordChangeDelegateImpl> delegate_ = nullptr;
+};
+
+TEST_F(ChromePasswordChangeServiceCredentialsProviderTest,
+       ReturnsNullWhenGlicFeatureDisabled) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndDisableFeature(
+      password_change::features::kPasswordChangeWithGlic);
+
+  EXPECT_EQ(service()->GetCredentialsProviderForActorSurface(
+                SurfaceIdForTab(executor_tab())),
+            nullptr);
+}
+
+TEST_F(ChromePasswordChangeServiceCredentialsProviderTest,
+       ReturnsNullForOriginatorSurface) {
+  base::test::ScopedFeatureList feature_list(
+      password_change::features::kPasswordChangeWithGlic);
+
+  EXPECT_EQ(service()->GetCredentialsProviderForActorSurface(
+                SurfaceIdForTab(originator_tab())),
+            nullptr);
+}
+
+TEST_F(ChromePasswordChangeServiceCredentialsProviderTest,
+       ReturnsDelegateForExecutorSurface) {
+  base::test::ScopedFeatureList feature_list(
+      password_change::features::kPasswordChangeWithGlic);
+
+  EXPECT_EQ(service()->GetCredentialsProviderForActorSurface(
+                SurfaceIdForTab(executor_tab())),
+            delegate());
+}
+
+TEST_F(ChromePasswordChangeServiceCredentialsProviderTest,
+       ReturnsNullForUnknownSurface) {
+  base::test::ScopedFeatureList feature_list(
+      password_change::features::kPasswordChangeWithGlic);
+
+  EXPECT_EQ(service()->GetCredentialsProviderForActorSurface(
+                actor::ActorSurfaceHandle::CreateForTesting().raw_value()),
+            nullptr);
+}
+
+TEST_F(ChromePasswordChangeServiceCredentialsProviderTest,
+       ReturnsNullInTerminalState) {
+  base::test::ScopedFeatureList feature_list(
+      password_change::features::kPasswordChangeWithGlic);
+
+  delegate()->OnActuationStateChanged(
+      PasswordChangeActuator::State::kPasswordSuccessfullyChanged);
+
+  EXPECT_EQ(service()->GetCredentialsProviderForActorSurface(
+                SurfaceIdForTab(executor_tab())),
+            nullptr);
 }
 
 #endif  // !BUILDFLAG(IS_ANDROID)

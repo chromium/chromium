@@ -38,9 +38,10 @@ class PasswordChangeServiceInterface {
   // Add overridden change password URL.
   virtual void AddChangePasswordUrlOverride(const GURL& url) = 0;
 
-  // Returns the credentials provider of the password change flow running on
-  // the actor surface identified by `actor_surface_id` (the raw value of its
-  // `actor::ActorSurfaceHandle`), or nullptr if there is no such flow. The
+  // Returns the credentials provider of the active password change flow
+  // executing on the actor surface identified by `actor_surface_id` (the raw
+  // value of its `actor::ActorSurfaceHandle`), or nullptr if there is no
+  // eligible executor flow (e.g., when the surface is not the executor). The
   // surface may be a tab or a headless page.
   virtual PasswordChangeCredentialsProvider*
   GetCredentialsProviderForActorSurface(int32_t actor_surface_id) = 0;
