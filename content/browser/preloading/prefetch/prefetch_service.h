@@ -321,10 +321,13 @@ class CONTENT_EXPORT PrefetchService : public PrefetchContainerObserver {
       std::unique_ptr<const PrefetchRequest> prefetch_request,
       std::unique_ptr<PrePrefetchContainer> pre_prefetch_container);
 
-  // Forces to create `PrefetchContainer` via the off-the-main-thread code path
-  // for testing.
-  base::WeakPtr<PrefetchContainer>
-  CreatePrefetchContainerFromPrePrefetchForTesting(
+  static bool ShouldForceOffTheMainThreadForTesting(
+      const PrefetchRequest& prefetch_request,
+      const PrePrefetchContainer* pre_prefetch_container);
+
+  // Forces to start a preprefetch via the off-the-main-thread code path for
+  // testing. Returns null for failure.
+  std::unique_ptr<PrePrefetchContainer> PostStartPrePrefetchAndWaitForTesting(
       std::unique_ptr<const PrefetchRequest> prefetch_request);
 
   // The prefetch is reset after

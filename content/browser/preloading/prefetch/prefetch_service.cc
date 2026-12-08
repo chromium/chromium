@@ -473,8 +473,43 @@ base::WeakPtr<PrefetchContainer> PrefetchService::AddPrefetchRequestInternal(
   }
 }
 
-base::WeakPtr<PrefetchContainer>
-PrefetchService::CreatePrefetchContainerFromPrePrefetchForTesting(  // IN-TEST
+// static
+bool PrefetchService::ShouldForceOffTheMainThreadForTesting(  // IN-TEST
+    const PrefetchRequest& prefetch_request,
+    const PrePrefetchContainer* pre_prefetch_container) {
+  if (!base::FeatureList::IsEnabled(
+          features::kPrefetchOffTheMainThreadForceForTesting)) {
+    return false;
+  }
+
+  // If `pre_prefetch_container` is non-null, it's already from the
+  // off-the-main-thread path and thus don't force the off-the-main-thread
+  // path again.
+  if (pre_prefetch_container) {
+    return false;
+  }
+
+  const auto origin = url::Origin::Create(prefetch_request.key().url());
+
+  // Currently off-the-main-thread prefetch is only for same-site requests.
+  if (prefetch_request.IsCrossSiteRequest(origin)) {
+    return false;
+  }
+
+  // Also don't trigger off-the-main-thread prefetch if still we need a
+  // proxy. This mirrors the condition for
+  // `PreloadingEligibility::kSameSiteCrossOriginPrefetchRequiredProxy`.
+  if (prefetch_request.IsProxyRequiredForURL(origin) &&
+      !ShouldPrefetchBypassProxyForTestHost(
+          prefetch_request.key().url().GetHost())) {
+    return false;
+  }
+
+  return true;
+}
+
+std::unique_ptr<PrePrefetchContainer>
+PrefetchService::PostStartPrePrefetchAndWaitForTesting(  // IN-TEST
     std::unique_ptr<const PrefetchRequest> prefetch_request) {
   CHECK_CURRENTLY_ON(BrowserThread::UI, base::NotFatalUntil::M159);
   CHECK(base::FeatureList::IsEnabled(
@@ -527,54 +562,21 @@ PrefetchService::CreatePrefetchContainerFromPrePrefetchForTesting(  // IN-TEST
       static_cast<PrePrefetchHandleImpl&>(*pre_prefetch_handle)
           .TakePrePrefetchContainerOnUIThread();
   CHECK(pre_prefetch_container);
-  std::unique_ptr<const PrefetchRequest> prefetch_request_of_pre_prefetch =
-      pre_prefetch_container->TakePrefetchRequestOnUIThread();
-  return CreatePrefetchContainer(std::move(prefetch_request_of_pre_prefetch),
-                                 std::move(pre_prefetch_container));
+  return pre_prefetch_container;
 }
 
 base::WeakPtr<PrefetchContainer> PrefetchService::CreatePrefetchContainer(
     std::unique_ptr<const PrefetchRequest> prefetch_request,
     std::unique_ptr<PrePrefetchContainer> pre_prefetch_container) {
-  if (base::FeatureList::IsEnabled(
-          features::kPrefetchOffTheMainThreadForceForTesting)) {
-    const bool is_eligible_for_force_pre_prefetch = [&]() {
-      // If `pre_prefetch_container` is non-null, it's already from the
-      // off-the-main-thread path and thus don't force the off-the-main-thread
-      // path again.
-      if (pre_prefetch_container) {
-        return false;
-      }
-
-      const auto origin = url::Origin::Create(prefetch_request->key().url());
-
-      // Currently off-the-main-thread prefetch is only for same-site requests.
-      if (prefetch_request->IsCrossSiteRequest(origin)) {
-        return false;
-      }
-
-      // Also don't trigger off-the-main-thread prefetch if still we need a
-      // proxy. This mirrors the condition for
-      // `PreloadingEligibility::kSameSiteCrossOriginPrefetchRequiredProxy`.
-      if (prefetch_request->IsProxyRequiredForURL(origin) &&
-          !ShouldPrefetchBypassProxyForTestHost(
-              prefetch_request->key().url().GetHost())) {
-        return false;
-      }
-
-      return true;
-    }();
-
-    if (is_eligible_for_force_pre_prefetch) {
-      base::WeakPtr<PrefetchContainer> prefetch_container =
-          CreatePrefetchContainerFromPrePrefetchForTesting(  // IN-TEST
-              std::move(prefetch_request));
-      // While theoretically `prefetch_container` can be null here, we `CHECK()`
-      // here just to simplify the tests, assuming such theoretical failures
-      // don't occur on the existing tests.
-      CHECK(prefetch_container);
-      return prefetch_container;
-    }
+  if (ShouldForceOffTheMainThreadForTesting(  // IN-TEST
+          *prefetch_request, pre_prefetch_container.get())) {
+    pre_prefetch_container = PostStartPrePrefetchAndWaitForTesting(  // IN-TEST
+        std::move(prefetch_request));
+    // While theoretically `pre_prefetch_container` can be null here, we
+    // `CHECK()` here just to simplify the tests, assuming such theoretical
+    // failures don't occur on the existing tests.
+    CHECK(pre_prefetch_container);
+    prefetch_request = pre_prefetch_container->TakePrefetchRequestOnUIThread();
   }
 
   auto owned_prefetch_container = PrefetchContainer::Create(
