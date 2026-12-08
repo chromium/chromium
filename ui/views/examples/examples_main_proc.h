@@ -11,8 +11,9 @@
 
 namespace views::examples {
 
-ExamplesExitCode ExamplesMainProc(bool under_test = false,
-                                  ExampleVector examples = ExampleVector());
+ExamplesExitCode ExamplesMainProc(
+    bool under_test = false,
+    ExampleDescriptorVector examples = ExampleDescriptorVector());
 
 }  // namespace views::examples
 

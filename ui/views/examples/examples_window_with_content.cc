@@ -31,7 +31,7 @@ std::unique_ptr<ExampleBase> CreateWebViewExample(
 void ShowExamplesWindowWithContent(base::OnceClosure on_close,
                                    content::BrowserContext* browser_context,
                                    gfx::NativeWindow window_context) {
-  ExampleVector examples = CreateExampleDescriptors();
+  ExampleDescriptorVector examples = CreateExampleDescriptors();
   examples.push_back(MakeExampleDescriptor<WebViewExample>(
       IDS_WEBVIEW_SELECT_LABEL,
       base::BindRepeating(&CreateWebViewExample,

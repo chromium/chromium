@@ -85,7 +85,8 @@ base::LazyInstance<base::TestDiscardableMemoryAllocator>::DestructorAtExit
 
 bool g_initialized_once = false;
 
-ExamplesExitCode ExamplesMainProc(bool under_test, ExampleVector examples) {
+ExamplesExitCode ExamplesMainProc(bool under_test,
+                                  ExampleDescriptorVector examples) {
   base::test::AllowCheckIsTestForTesting();
 
 #if BUILDFLAG(IS_WIN)

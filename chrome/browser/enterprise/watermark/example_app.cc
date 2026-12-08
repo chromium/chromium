@@ -18,7 +18,7 @@ int main(int argc, char** argv) {
 
   base::AtExitManager at_exit;
 
-  views::examples::ExampleVector examples;
+  views::examples::ExampleDescriptorVector examples;
   examples.push_back(
       views::examples::MakeExampleDescriptor<WatermarkExample>("Watermark"));
   return static_cast<int>(

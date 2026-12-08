@@ -53,7 +53,7 @@
 
 namespace views::examples {
 
-ExampleVector CreateExampleDescriptors() {
+ExampleDescriptorVector CreateExampleDescriptors() {
   return {
       MakeExampleDescriptor<ActionsExample>(IDS_ACTIONS_SELECT_LABEL),
       MakeExampleDescriptor<AnimatedImageViewExample>(

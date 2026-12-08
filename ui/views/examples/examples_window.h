@@ -34,7 +34,7 @@ VIEWS_EXAMPLES_EXPORT Widget* GetExamplesWidget();
 // are deterministic.
 VIEWS_EXAMPLES_EXPORT void ShowExamplesWindow(
     base::OnceClosure on_close,
-    ExampleVector examples = CreateExampleDescriptors(),
+    ExampleDescriptorVector examples = CreateExampleDescriptors(),
     gfx::NativeWindow window_context = gfx::NativeWindow(),
     bool under_test = false);
 

@@ -193,7 +193,7 @@ class ExamplesWindowLazyLoadTest : public ExamplesTestBase {
   }
 
  protected:
-  void ShowWindow(ExampleVector examples) {
+  void ShowWindow(ExampleDescriptorVector examples) {
     ShowExamplesWindow(base::DoNothing(), std::move(examples), GetContext(),
                        /*under_test=*/true);
     ASSERT_TRUE(GetExamplesWidget());
@@ -250,7 +250,7 @@ TEST_F(ExamplesWindowLazyLoadTest, ExamplesAreCreatedWhenSelected) {
 }
 
 TEST_F(ExamplesWindowLazyLoadTest, EmptyExampleList) {
-  ASSERT_NO_FATAL_FAILURE(ShowWindow(ExampleVector()));
+  ASSERT_NO_FATAL_FAILURE(ShowWindow(ExampleDescriptorVector()));
   TabbedPane* tabbed_pane = GetTabbedPane();
   ASSERT_TRUE(tabbed_pane);
   EXPECT_EQ(0u, tabbed_pane->GetTabCount());

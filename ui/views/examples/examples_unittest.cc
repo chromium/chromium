@@ -21,7 +21,7 @@ TEST(ExamplesTest, TestViewsExamplesLaunches) {
 }
 
 TEST(ExamplesTest, TestViewsExamplesLaunchesWithArgs) {
-  ExampleVector examples;
+  ExampleDescriptorVector examples;
   examples.push_back(
       MakeExampleDescriptor<AxExample>(IDS_ACCESSIBILITY_SELECT_LABEL));
   const ExamplesExitCode exit_code =

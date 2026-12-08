@@ -271,7 +271,7 @@ int main(int argc, char** argv) {
     return 1;
   }
 
-  views::examples::ExampleVector examples;
+  views::examples::ExampleDescriptorVector examples;
   examples.push_back(
       views::examples::MakeExampleDescriptor<VectorIconViewerExample>(
           IDS_VECTOR_ICON_VIEWER_SELECT_LABEL,

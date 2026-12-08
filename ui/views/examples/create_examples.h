@@ -12,7 +12,7 @@ namespace views::examples {
 
 // Returns the descriptors for the default set of examples. No example is
 // instantiated by this call.
-VIEWS_EXAMPLES_EXPORT ExampleVector CreateExampleDescriptors();
+VIEWS_EXAMPLES_EXPORT ExampleDescriptorVector CreateExampleDescriptors();
 
 }  // namespace views::examples
 

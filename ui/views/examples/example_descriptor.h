@@ -61,7 +61,7 @@ struct VIEWS_EXAMPLES_EXPORT ExampleDescriptor {
   CreateFn create_fn;
 };
 
-using ExampleVector = std::vector<ExampleDescriptor>;
+using ExampleDescriptorVector = std::vector<ExampleDescriptor>;
 
 // Factory for examples that have a default constructor, for use with
 // base::BindRepeating() in an ExampleDescriptor.

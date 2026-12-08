@@ -144,7 +144,7 @@ int main(int argc, char** argv) {
             << "  Mode: " << (use_animated_mode ? "animated" : "static")
             << "\n";
 
-  views::examples::ExampleVector examples;
+  views::examples::ExampleDescriptorVector examples;
   if (use_animated_mode) {
     examples.push_back(views::examples::MakeExampleDescriptor<LottieExample>(
         IDS_LOTTIE_SELECT_LABEL,

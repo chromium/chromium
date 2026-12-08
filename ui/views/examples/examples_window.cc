@@ -55,7 +55,7 @@ struct NamedExample {
 
 using NamedExampleVector = std::vector<NamedExample>;
 
-NamedExampleVector GetExamplesToShow(ExampleVector descriptors) {
+NamedExampleVector GetExamplesToShow(ExampleDescriptorVector descriptors) {
   using StringViewVector = std::vector<std::string_view>;
   base::CommandLine* command_line = base::CommandLine::ForCurrentProcess();
 
@@ -292,7 +292,7 @@ gfx::Size GetInitialWindowSize(const gfx::Rect& work_area) {
 }  // namespace internal
 
 void ShowExamplesWindow(base::OnceClosure on_close,
-                        ExampleVector examples,
+                        ExampleDescriptorVector examples,
                         gfx::NativeWindow window_context,
                         bool under_test) {
   if (ExamplesWindowContents::instance()) {
