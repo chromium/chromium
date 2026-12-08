@@ -1,14 +1,16 @@
-Tests "Bypass for network" checkbox works with navigations. crbug.com/746220
-
+Tests "Bypass for network" (Network.setBypassServiceWorker) works with navigations.
 Loading an iframe.
 The iframe loaded.
+ fromServiceWorker: true
  body: From the service worker
 Enable BypassServiceWorker.
 Loading an iframe.
 The iframe loaded.
+ fromServiceWorker: false
  body: From the server
 Disable BypassServiceWorker.
 Loading an iframe.
 The iframe loaded.
+ fromServiceWorker: true
  body: From the service worker
 
