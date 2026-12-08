@@ -9,6 +9,7 @@
 #include "base/test/run_until.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/test_future.h"
+#include "build/build_config.h"
 #include "mojo/public/cpp/bindings/receiver_set.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/blink/public/common/features_generated.h"
@@ -776,6 +777,35 @@ TEST_F(HTMLInstallElementTestBase, InvalidManifestUrlReturnsInvalidData) {
   HTMLInstallElement* element =
       MakeGarbageCollected<HTMLInstallElement>(GetDocument());
   element->setAttribute(html_names::kManifestAttr, AtomicString("https://["));
+  WaitForElementRegistration(element);
+
+  element->DispatchSimulatedClick(nullptr);
+
+  InstallResultEvent* event = WaitForInstallResultEvent(element);
+  ASSERT_TRUE(event);
+  EXPECT_EQ(kResultInvalidData, event->result().AsString());
+  EXPECT_FALSE(web_install_service_.WasCalled());
+}
+
+// Waiting for the element to register sometimes takes about 100s on linux asan
+// which exceeds the 90s test launcher timeout.
+#if BUILDFLAG(IS_LINUX) && defined(ADDRESS_SANITIZER)
+#define MAYBE_ActivationWithDanglingMarkupManifestReturnsInvalidData \
+  DISABLED_ActivationWithDanglingMarkupManifestReturnsInvalidData
+#else
+#define MAYBE_ActivationWithDanglingMarkupManifestReturnsInvalidData \
+  ActivationWithDanglingMarkupManifestReturnsInvalidData
+#endif
+TEST_F(HTMLInstallElementTestBase,
+       MAYBE_ActivationWithDanglingMarkupManifestReturnsInvalidData) {
+  HTMLInstallElement* element =
+      MakeGarbageCollected<HTMLInstallElement>(GetDocument());
+  // A newline followed by `<` is what an unclosed `manifest="` attribute
+  // captures from the markup after the injection point.
+  element->setAttribute(
+      html_names::kManifestAttr,
+      AtomicString("https://attacker.example/manifest.json?capture=BEGIN\n"
+                   "<meta name='private-data' content='SECRET'>END"));
   WaitForElementRegistration(element);
 
   element->DispatchSimulatedClick(nullptr);
