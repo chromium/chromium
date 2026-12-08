@@ -89,11 +89,11 @@ def _query_for_targets(output_dir):
     # Dict of target name -> has_build_config
     ret = {}
     # java_prebuilt() targets do not write build_config files, so look for
-    # __assetres as well. Targets like android_assets() will not appear at all
+    # __host as well. Targets like android_assets() will not appear at all
     # (oh well).
     SUFFIX1 = '__build_config_crbug_908819'
     SUFFIX_LEN1 = len(SUFFIX1)
-    SUFFIX2 = '__assetres'
+    SUFFIX2 = '__host'
     SUFFIX_LEN2 = len(SUFFIX2)
     for line in query_output.splitlines():
         ninja_target = line.rsplit(':', 1)[0]

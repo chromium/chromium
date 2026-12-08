@@ -188,7 +188,8 @@ if (is_android) {
   android_library("java") {
     visibility = [
       ":*",
-      "//chrome/android:chrome_java",
+      "//chrome/android:*",
+      "//chrome/android/junit:*",
     ]
     srcjar_deps = [ ":service_jni_headers" ]
     sources = [ "android/java/src/org/chromium/chrome/browser/page_content_annotations/PageContentExtractionService.java" ]

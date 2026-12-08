@@ -64,6 +64,7 @@ template("define_override_android_deps_targets") {
       deps = [
         ":org_robolectric_annotations_java",
         ":org_robolectric_junit_java",
+        ":org_robolectric_nativeruntime_java",
         ":org_robolectric_pluginapi_java",
         ":org_robolectric_resources_java",
         ":org_robolectric_robolectric_java",

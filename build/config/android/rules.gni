@@ -579,11 +579,8 @@ if (!is_robolectric && enable_java_templates) {
     if (defined(invoker.deps)) {
       foreach(_dep, invoker.deps) {
         _dep_label = get_label_info(_dep, "label_no_toolchain")
-        if (filter_include([ _dep_label ], java_resource_patterns) != []) {
+        if (filter_include([ _dep_label ], java_target_patterns) != []) {
           _assetres_deps += [ _dep ]
-        } else if (filter_include([ _dep_label ], java_library_patterns) !=
-                   []) {
-          _assetres_deps += [ "${_dep_label}__assetres" ]
         }
       }
     }
@@ -882,10 +879,8 @@ if (!is_robolectric && enable_java_templates) {
     _non_java_deps = []
     foreach(_dep, _deps) {
       _dep_label = get_label_info(_dep, "label_no_toolchain")
-      if (filter_include([ _dep_label ], java_resource_patterns) != []) {
+      if (filter_include([ _dep_label ], java_target_patterns) != []) {
         _assetres_deps += [ _dep ]
-      } else if (filter_include([ _dep_label ], java_library_patterns) != []) {
-        _assetres_deps += [ "${_dep_label}__assetres" ]
       } else {
         _non_java_deps += [ _dep ]
       }
@@ -931,9 +926,9 @@ if (!is_robolectric && enable_java_templates) {
                    "target=${target_name}, public_deps=${public_deps}")
       }
 
-      # Depend on non-library deps and on __assetres subtargets of library deps
-      # so that downstream compile_resources steps wait for transitive resource
-      # targets without making prepare_resources.py wait for them.
+      # Depend on _assetres_deps so metadata walks (generate_r_java,
+      # compile_resources, merge_manifests, lint, assets) can traverse them via
+      # walk_keys without making prepare_resources.py wait on them.
       deps = [
                ":$_prepare_target_name",
                _android_sdk_dep,
@@ -1224,7 +1219,6 @@ if (!is_robolectric && enable_java_templates) {
       }
     }
     _group_names = [
-      "assetres",
       "header",
       "host",
     ]
@@ -1257,30 +1251,8 @@ if (!is_robolectric && enable_java_templates) {
         foreach(_lib_dep, _expanded_lib_deps) {
           deps += [ "${_lib_dep}__${_group_name}" ]
         }
-        if (_group_name == "assetres") {
-          if (_is_resource_group) {
-            visibility = []
-            visibility = [ ":$_main_target_name" ]
-          }
-          deps += _assetres_deps
-          metadata = {
-            # Consumed by generate_r_java() and resource, manifest, lint,
-            # asset, and size-info walks. Must precede `deps += _other_deps` so
-            # non-Java targets without walk barriers are not walked.
-            android_resources_walk_keys = deps
-            android_assetres_walk_keys = deps
-            if (_has_generated_manifest_deps) {
-              # Consumed by merge_manifests() so it depends on targets
-              # generating mergeable_android_manifests.
-              mergeable_android_manifest_deps = _other_deps
-            }
-          }
-
-          # _other_deps are necessary when generating
-          # mergeable_android_manifests.
-          deps += _other_deps
-        } else if ((_group_name == "host" || _group_name == "header") &&
-                   defined(invoker.jar_deps)) {
+        if ((_group_name == "host" || _group_name == "header") &&
+            defined(invoker.jar_deps)) {
           deps += invoker.jar_deps
         }
       }
@@ -1292,35 +1264,33 @@ if (!is_robolectric && enable_java_templates) {
         _other_deps != [] && defined(invoker.proguard_configs) &&
         filter_exclude(rebase_path(invoker.proguard_configs, root_build_dir),
                        [ "../*" ]) != []
+    _assetres_walk_deps = _lib_walk_deps + _assetres_deps
 
     group(target_name) {
       forward_variables_from(invoker,
                              "*",
                              _build_config_vars + TESTONLY_AND_VISIBILITY +
                                  [ "aar_native_libs_dep" ])
-      if (_is_resource_group) {
-        if (!defined(deps)) {
-          deps = []
-        }
-        deps += [ ":${target_name}__assetres" ]
-      }
       metadata = {
         android_java_walk_keys = _lib_walk_deps
 
         # Consumed by jni_zero to skip resource and non-Java deps.
         java_walk_keys = _lib_walk_deps
+
+        # Consumed by generate_r_java() and resource, manifest, lint, asset,
+        # and size-info walks.
+        android_resources_walk_keys = _assetres_walk_deps
+        android_assetres_walk_keys = _assetres_walk_deps
+        if (_has_generated_manifest_deps) {
+          # Consumed by merge_manifests() so it depends on targets generating
+          # mergeable_android_manifests.
+          mergeable_android_manifest_deps = _other_deps
+        }
         if (_has_generated_proguard_configs) {
           proguard_config_deps = _other_deps
         }
         if (defined(invoker.aar_native_libs_dep)) {
           aar_native_libs_deps = [ invoker.aar_native_libs_dep ]
-        }
-        if (_is_resource_group) {
-          # Consumed by generate_r_java() and resource, manifest, lint,
-          # asset, and size-info walks when this resource-named java_group()
-          # is walked directly rather than via __assetres.
-          android_resources_walk_keys = [ ":${target_name}__assetres" ]
-          android_assetres_walk_keys = [ ":${target_name}__assetres" ]
         }
         if (is_cronet_for_aosp_build) {
           java_library_deps = []
@@ -1440,7 +1410,7 @@ if (!is_robolectric && enable_java_templates) {
       _res_build_config = "$target_gen_dir/$target_name.res.build_config.json"
       _manifest_build_config =
           "$target_gen_dir/$target_name.manifest.build_config.json"
-      _java_assetres_deps = [ ":${_java_binary_target_name}__assetres" ]
+      _java_assetres_deps = [ ":$_java_binary_target_name" ]
 
       # A package name or a manifest is required to have resources. This is
       # added so that junit tests that do not care about the package name can
@@ -1482,7 +1452,8 @@ if (!is_robolectric && enable_java_templates) {
       compile_resources(_compile_resources_target_name) {
         deps = [ ":$_merge_manifest_target_name" ]
 
-        # Walk __assetres to depend only on android_resources __prepare actions.
+        # Walk asset/resource deps to depend only on android_resources
+        # __prepare actions.
         resources_walk_deps = _java_assetres_deps
         build_config_dep = ":$_build_config_target_name"
         build_config = _res_build_config
@@ -1508,7 +1479,7 @@ if (!is_robolectric && enable_java_templates) {
           ":$_compile_resources_target_name",
         ]
 
-        # Walk __assetres to depend only on android_assets() targets.
+        # Walk asset/resource deps to depend only on android_assets() targets.
         assets_walk_deps = _java_assetres_deps
 
         is_robolectric_apk = true
@@ -2092,28 +2063,25 @@ if (!is_robolectric && enable_java_templates) {
 
     _action_deps = [ ":$_build_config_target_name" ]
     _lib_walk_deps = []
-    _res_walk_deps = []
     foreach(_dep, _deps) {
       _dep_label = get_label_info(_dep, "label_no_toolchain")
       if (filter_include([ _dep_label ], java_resource_patterns) != []) {
-        _res_walk_deps += [ _dep ]
         _lib_walk_deps += [ _dep ]
       } else if (filter_include([ _dep_label ], java_library_patterns) != []) {
         _action_deps += [ "${_dep_label}__host" ]
         _lib_walk_deps += [ _dep ]
-        _res_walk_deps += [ "${_dep_label}__assetres" ]
       } else {
         _action_deps += [ _dep ]
       }
     }
 
     if (_lib_walk_deps != []) {
-      # Walk resource deps without depending on full __assetres groups so
-      # dist_aar only waits on prepare_resources() actions.
+      # Walk resource deps so dist_aar only waits on prepare_resources()
+      # actions.
       _res_deps_target = "${target_name}__res_deps"
 
       walk_deps_group(_res_deps_target) {
-        walk_deps = _res_walk_deps
+        walk_deps = _lib_walk_deps
         dep_keys = [ "android_resources_rtxt_deps" ]
         walk_keys = [ "android_assetres_walk_keys" ]
       }
@@ -2131,8 +2099,6 @@ if (!is_robolectric && enable_java_templates) {
         ":$_proguard_deps_target",
         ":$_res_deps_target",
       ]
-    } else {
-      not_needed([ "_res_walk_deps" ])
     }
 
     _rebased_build_config = rebase_path(_build_config, root_build_dir)
@@ -2676,7 +2642,7 @@ if (!is_robolectric && enable_java_templates) {
       # generating loadable_modules or resources configs).
       _non_java_deps = filter_exclude(invoker.deps, java_target_patterns)
     }
-    _java_assetres_deps = [ ":${_java_target_name}__assetres" ]
+    _java_assetres_deps = [ ":$_java_target_name" ]
 
     _srcjar_deps = []
     if (defined(invoker.srcjar_deps)) {
@@ -2883,7 +2849,8 @@ if (!is_robolectric && enable_java_templates) {
       build_config_dep = ":$_build_config_target"
       deps = []
 
-      # Walk __assetres to depend only on android_resources __prepare actions.
+      # Walk asset/resource deps to depend only on android_resources __prepare
+      # actions.
       resources_walk_deps = _java_assetres_deps
 
       if (defined(invoker.apk_under_test)) {
@@ -5273,7 +5240,7 @@ if (!is_robolectric && enable_java_templates) {
         # Walk module asset/resource graphs to depend only on android_assets()
         # targets without waiting on native library linking.
         assets_walk_deps = [
-          "${_module_target}__java__assetres",
+          "${_module_target}__java",
           _module_target,
         ]
 
@@ -5437,14 +5404,11 @@ if (!is_robolectric && enable_java_templates) {
     if (_proguard_enabled) {
       _size_info_target = "${_target_name}__size_info"
       _size_info_deps = _module_java_host_targets + [ _build_config_target ]
-      _size_info_pak_walk_deps = _module_targets
       foreach(_module, _modules) {
         _size_info_deps += [
           "${_module.module_target}__compile_resources",
           _module.build_config_target,
         ]
-        _size_info_pak_walk_deps +=
-            [ "${_module.module_target}__java__assetres" ]
       }
 
       create_size_info_files(_size_info_target) {
@@ -5453,7 +5417,7 @@ if (!is_robolectric && enable_java_templates) {
 
         # Walk module asset/resource graphs to depend only on .pak
         # android_assets() targets (which produce .pak.info files).
-        pak_assets_walk_deps = _size_info_pak_walk_deps
+        pak_assets_walk_deps = _module_targets + _module_java_targets
         modules = _modules
         build_config = _build_config
       }

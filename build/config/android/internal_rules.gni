@@ -257,7 +257,7 @@ template("write_build_config") {
   }
 
   if (current_toolchain == default_toolchain) {
-    # Ensure targets match naming patterns so that __assetres, __header, __host
+    # Ensure targets match naming patterns so that __header and __host
     # targets work properly.
     if (filter_exclude([ _type ], _java_resource_types) == []) {
       if (filter_exclude([ _target_label ], java_resource_patterns) != []) {
@@ -1142,11 +1142,9 @@ if (enable_java_templates) {
     }
 
     # Lint requires generated sources and generated resources from the build.
-    # Turbine __header targets depend on all generated sources, and walking
-    # __assetres collects only targets producing generated lint resources
-    # (skipping prepare_resources() and android_assets()).
+    # Turbine __header targets depend on all generated sources.
     _deps = []
-    _lint_res_walk_deps = []
+    _lib_deps = []
     _lib_partials_deps = []
     _lib_annotations_deps = []
     _non_lib_deps = []
@@ -1158,7 +1156,6 @@ if (enable_java_templates) {
         # Expand //foo/java -> //foo/java:java
         _lib_dep = get_label_info(_lib_dep, "label_no_toolchain")
         _deps += [ "${_lib_dep}__header" ]
-        _lint_res_walk_deps += [ "${_lib_dep}__assetres" ]
         _lib_partials_deps += [ "${_lib_dep}__lint_partials" ]
         _lib_annotations_deps += [ "${_lib_dep}__lint_annotations" ]
       }
@@ -1172,15 +1169,15 @@ if (enable_java_templates) {
       _non_lib_deps += [ invoker.manifest_dep ]
       _deps += [ invoker.manifest_dep ]
     }
-    if (_lint_res_walk_deps != []) {
-      # Walk __assetres deps without depending on them so lint only waits on
+    if (_lib_deps != []) {
+      # Walk library deps without depending on them so lint only waits on
       # targets that generate first-party resource files (skipping
       # prepare_resources() and android_assets()).
       _lint_res_deps_target = "${target_name}__res_deps"
 
       walk_deps_group(_lint_res_deps_target) {
         forward_variables_from(invoker, [ "testonly" ])
-        walk_deps = _lint_res_walk_deps
+        walk_deps = _lib_deps
         dep_keys = [ "android_lint_resource_deps" ]
         walk_keys = [ "android_assetres_walk_keys" ]
       }
@@ -2353,10 +2350,10 @@ if (enable_java_templates) {
   }
 
   template("merge_manifests") {
-    # Produces a dep-only target for merge_manifests() by walking __assetres
-    # deps without depending on them and depending only on targets that produce
-    # generated mergeable manifests (e.g. unpacked AARs), so unrelated resource
-    # changes do not trigger manifest merging.
+    # Produces a dep-only target for merge_manifests() by walking resource and
+    # library deps without depending on them and depending only on targets that
+    # produce generated mergeable manifests (e.g. unpacked AARs), so unrelated
+    # resource changes do not trigger manifest merging.
     _manifest_deps_target = "${target_name}__deps"
 
     walk_deps_group(_manifest_deps_target) {
@@ -2598,8 +2595,9 @@ if (enable_java_templates) {
       _deps += [ invoker.android_manifest_dep ]
     }
     if (defined(invoker.resources_walk_deps)) {
-      # Walk __assetres deps without depending on them and depend only on the
-      # prepare_resources() actions, avoiding unrelated asset or non-java deps.
+      # Walk resource and library deps without depending on them and depend only
+      # on the prepare_resources() actions, avoiding unrelated asset or non-java
+      # deps.
       _res_deps_target = "${target_name}__res_deps"
 
       walk_deps_group(_res_deps_target) {
@@ -4221,7 +4219,7 @@ if (enable_java_templates) {
       } else if (filter_include([ _dep_label ], java_library_patterns) != []) {
         _lib_deps += [ _dep_label ]
         _lib_walk_deps += [ _dep ]
-        _java_assetres_deps += [ "${_dep_label}__assetres" ]
+        _java_assetres_deps += [ _dep ]
         _java_header_deps += [ "${_dep_label}__header" ]
         _java_host_deps += [ "${_dep_label}__host" ]
       } else {
@@ -4235,25 +4233,26 @@ if (enable_java_templates) {
     # 2) They do not bother to define a __host target.
     # Since __host is used as an indirect dep for the compile_java artifacts,
     # add the __compile_java target directly for them.
+    _extra_java_assetres_deps = []
     if (defined(invoker.apk_under_test)) {
-      _java_assetres_deps += [ "${invoker.apk_under_test}__java__assetres" ]
+      _extra_java_assetres_deps += [ "${invoker.apk_under_test}__java" ]
       _java_header_deps += [ "${invoker.apk_under_test}__java__header" ]
       _java_host_deps += [ "${invoker.apk_under_test}__compile_java" ]
     }
     if (defined(invoker.base_module_target)) {
-      _java_assetres_deps += [ "${invoker.base_module_target}__java__assetres" ]
+      _extra_java_assetres_deps += [ "${invoker.base_module_target}__java" ]
       _java_header_deps += [ "${invoker.base_module_target}__java__header" ]
       _java_host_deps += [ "${invoker.base_module_target}__compile_java" ]
       if (defined(invoker.parent_module_target)) {
         assert(
             invoker.parent_module_target != invoker.base_module_target,
             "Use parent_module_target only when parent_module_target != base_module_target")
-        _java_assetres_deps +=
-            [ "${invoker.parent_module_target}__java__assetres" ]
+        _extra_java_assetres_deps += [ "${invoker.parent_module_target}__java" ]
         _java_header_deps += [ "${invoker.parent_module_target}__java__header" ]
         _java_host_deps += [ "${invoker.parent_module_target}__compile_java" ]
       }
     }
+    _java_assetres_deps += _extra_java_assetres_deps
 
     if (_is_prebuilt || _has_sources) {
       # Only include _non_java_deps in compile classpaths when compile inputs
@@ -4287,7 +4286,7 @@ if (enable_java_templates) {
       }
 
       # Classpath deps are used for header and dex targets, they do not need
-      # __assetres deps.
+      # resource or asset deps.
       _header_classpath_deps =
           _compile_non_java_deps + [ ":$_build_config_target_name" ]
       if (!_omit_apk_classpath) {
@@ -5121,62 +5120,10 @@ if (enable_java_templates) {
       }
     }
 
-    # robolectric_library can depend on java_library, so java_library must
-    # define __assetres.
-    if (_is_library || _supports_android || _requires_robolectric) {
-      group("${target_name}__assetres") {
-        if (_supports_android || _requires_robolectric ||
-            _bypass_platform_checks) {
-          deps = _java_assetres_deps
-
-          # Emit deps only if any mergeable manifest is generated (under
-          # root_build_dir).
-          _has_generated_manifest_deps =
-              _non_java_deps != [] &&
-              defined(invoker.mergeable_android_manifests) &&
-              filter_exclude(rebase_path(invoker.mergeable_android_manifests,
-                                         root_build_dir),
-                             [ "../*" ]) != []
-          if (_has_generated_manifest_deps) {
-            deps += _non_java_deps
-          }
-
-          # Only android_resources() reachable through public_deps are visible
-          # to targets that depend on this one.
-          _walk_keys = []
-          if (defined(invoker.public_deps)) {
-            foreach(_dep, invoker.public_deps) {
-              _dep_label = get_label_info(_dep, "label_no_toolchain")
-              if (filter_include([ _dep_label ], java_resource_patterns) !=
-                  []) {
-                _walk_keys += [ _dep ]
-              } else if (filter_include([ _dep_label ],
-                                        java_library_patterns) != []) {
-                _walk_keys += [ "${_dep_label}__assetres" ]
-              }
-            }
-          }
-          metadata = {
-            # Consumed by generate_r_java() to restrict its R.txt metadata walk
-            # to public_deps.
-            android_resources_walk_keys = _walk_keys
-
-            # Consumed by resource, manifest, lint, asset, and size-info walks.
-            android_assetres_walk_keys = _java_assetres_deps
-            if (_has_generated_manifest_deps) {
-              # Consumed by merge_manifests() so it depends on targets
-              # generating mergeable_android_manifests.
-              mergeable_android_manifest_deps = _non_java_deps
-            }
-          }
-        }
-      }
-    }
-
     if (!disable_android_lint &&
         (_is_library || _supports_android || _requires_robolectric)) {
       # The partial lint results of this target and its transitive deps, for
-      # the lint step of apks. Must be defined wherever __assetres is.
+      # the lint step of apks.
       group("${target_name}__lint_partials") {
         deps = []
         foreach(_lib_dep, _lib_deps) {
@@ -5216,6 +5163,8 @@ if (enable_java_templates) {
     _has_java_resources =
         _build_host_jar && defined(invoker.include_java_resources) &&
         invoker.include_java_resources
+    _has_assetres_metadata =
+        _supports_android || _requires_robolectric || _bypass_platform_checks
     _emit_dex_metadata = defined(_dex_target_name) &&
                          !(defined(invoker.omit_dex_path_from_build_config) &&
                            invoker.omit_dex_path_from_build_config)
@@ -5250,8 +5199,9 @@ if (enable_java_templates) {
       public_deps = [ ":${target_name}__host" ]
       if (_requires_android || (_supports_android && _is_library)) {
         # For non-robolectric targets, depend on other java target's top-level
-        # groups so that the __dex step gets depended on.
-        deps = _default_deps
+        # groups so that the __dex step gets depended on. Include
+        # _extra_java_assetres_deps because walk_keys must be deps.
+        deps = _default_deps + _extra_java_assetres_deps
         if (defined(invoker.deps)) {
           deps += invoker.deps
         }
@@ -5282,39 +5232,18 @@ if (enable_java_templates) {
           if (defined(invoker.srcjars)) {
             _java_library_inputs += invoker.srcjars
           }
-          metadata = {
-            java_library_deps = []
-            foreach(_java_library_dep, _java_library_deps) {
-              java_library_deps +=
-                  [ get_label_info(_java_library_dep, "label_no_toolchain") ]
-            }
-            java_library_inputs = []
-            foreach(_java_library_source, _java_library_inputs) {
-              java_library_inputs +=
-                  [ get_path_info(_java_library_source, "abspath") ]
-            }
-            if (defined(invoker.jar_excluded_patterns)) {
-              java_library_jar_excluded_patterns = invoker.jar_excluded_patterns
-            }
-            if (defined(invoker.jar_included_patterns)) {
-              java_library_jar_included_patterns = invoker.jar_included_patterns
-            }
-            if (defined(invoker.prevent_excluded_classes_from_classpath) &&
-                invoker.prevent_excluded_classes_from_classpath) {
-              java_library_prevent_excluded_classes_from_classpath = [ true ]
-            }
-            if (defined(invoker.alternative_android_sdk_dep)) {
-              java_library_android_sdk_dep =
-                  [ invoker.alternative_android_sdk_dep ]
-            } else {
-              java_library_android_sdk_dep = [ default_android_sdk_dep ]
-            }
-          }
         }
       } else {
-        # For robolectric targets, depend only on non-java deps and the specific
-        # subtargets below, which will not include __dex.
+        # For robolectric and host targets, depend only on non-java deps and the
+        # subtargets below. Android-capable targets also depend on their
+        # java/resource deps (pulling in their __dex) because GN requires
+        # walk_keys (android_assetres_walk_keys) to be direct deps. Test
+        # runners depend only on __host subtargets, so this matters only when
+        # building this target directly.
         deps = _non_java_deps
+        if (_has_assetres_metadata) {
+          deps += _java_assetres_deps
+        }
         if (defined(invoker.public_deps)) {
           public_deps +=
               filter_exclude(invoker.public_deps, java_target_patterns)
@@ -5349,11 +5278,6 @@ if (enable_java_templates) {
       if (defined(_dex_target_name)) {
         public_deps += [ ":$_dex_target_name" ]
       }
-      if (_supports_android && _is_library) {
-        # Robolectric targets define __assetres, but there's no need to build it
-        # by default.
-        public_deps += [ ":${target_name}__assetres" ]
-      }
       if (_is_java_binary) {
         public_deps += [ ":$_java_binary_script_target_name" ]
       }
@@ -5361,62 +5285,118 @@ if (enable_java_templates) {
         data_deps = []
       }
 
-      if (!defined(metadata)) {
-        metadata = {
-        }
-      }
-      metadata.android_java_walk_keys = _java_walk_deps
-
-      # Consumed by jni_zero to walk only Java deps (avoiding __dex,
-      # __assetres, and non-Java deps).
-      metadata.java_walk_keys = [ ":${target_name}__host" ]
-      if (defined(invoker.api_database_dep)) {
-        metadata.sdk_api_database_deps = [ invoker.api_database_dep ]
-      }
-      if (_has_generated_proguard_configs) {
-        metadata.proguard_config_deps = _non_java_deps
-      }
-      if (_has_embedded_proguard_configs) {
-        metadata.proguard_embedded_config_jars =
-            [ rebase_path(_processed_jar_path, root_build_dir) ]
-        metadata.proguard_embedded_config_jar_deps = _processed_jar_deps
-      }
-      if (_has_java_resources) {
-        metadata.java_resources_deps = _processed_jar_deps
-      }
-      if (_emit_dex_metadata) {
-        metadata.android_dex_deps = [ ":$_dex_target_name" ]
-        if (tiered_dex_assembly) {
-          # GN metadata keys must be static identifiers; up to 12 partitions
-          # get dedicated keys and any partition at index >= 12 falls back to
-          # android_dex_deps.
-          # LINT.IfChange(TieredDexPartitionKeys)
-          if (_dex_partition_idx == 0) {
-            metadata.android_dex_deps_0 = [ ":$_dex_target_name" ]
-          } else if (_dex_partition_idx == 1) {
-            metadata.android_dex_deps_1 = [ ":$_dex_target_name" ]
-          } else if (_dex_partition_idx == 2) {
-            metadata.android_dex_deps_2 = [ ":$_dex_target_name" ]
-          } else if (_dex_partition_idx == 3) {
-            metadata.android_dex_deps_3 = [ ":$_dex_target_name" ]
-          } else if (_dex_partition_idx == 4) {
-            metadata.android_dex_deps_4 = [ ":$_dex_target_name" ]
-          } else if (_dex_partition_idx == 5) {
-            metadata.android_dex_deps_5 = [ ":$_dex_target_name" ]
-          } else if (_dex_partition_idx == 6) {
-            metadata.android_dex_deps_6 = [ ":$_dex_target_name" ]
-          } else if (_dex_partition_idx == 7) {
-            metadata.android_dex_deps_7 = [ ":$_dex_target_name" ]
-          } else if (_dex_partition_idx == 8) {
-            metadata.android_dex_deps_8 = [ ":$_dex_target_name" ]
-          } else if (_dex_partition_idx == 9) {
-            metadata.android_dex_deps_9 = [ ":$_dex_target_name" ]
-          } else if (_dex_partition_idx == 10) {
-            metadata.android_dex_deps_10 = [ ":$_dex_target_name" ]
-          } else if (_dex_partition_idx == 11) {
-            metadata.android_dex_deps_11 = [ ":$_dex_target_name" ]
+      metadata = {
+        if (defined(_java_library_deps)) {
+          java_library_deps = []
+          foreach(_java_library_dep, _java_library_deps) {
+            java_library_deps +=
+                [ get_label_info(_java_library_dep, "label_no_toolchain") ]
           }
-          # LINT.ThenChange(//build/config/android/tiered_dex.gni:TieredDexPartitionKeys)
+          java_library_inputs = []
+          foreach(_java_library_source, _java_library_inputs) {
+            java_library_inputs +=
+                [ get_path_info(_java_library_source, "abspath") ]
+          }
+          if (defined(invoker.jar_excluded_patterns)) {
+            java_library_jar_excluded_patterns = invoker.jar_excluded_patterns
+          }
+          if (defined(invoker.jar_included_patterns)) {
+            java_library_jar_included_patterns = invoker.jar_included_patterns
+          }
+          if (defined(invoker.prevent_excluded_classes_from_classpath) &&
+              invoker.prevent_excluded_classes_from_classpath) {
+            java_library_prevent_excluded_classes_from_classpath = [ true ]
+          }
+          if (defined(invoker.alternative_android_sdk_dep)) {
+            java_library_android_sdk_dep =
+                [ invoker.alternative_android_sdk_dep ]
+          } else {
+            java_library_android_sdk_dep = [ default_android_sdk_dep ]
+          }
+        }
+        android_java_walk_keys = _java_walk_deps
+
+        # Consumed by jni_zero to walk only Java deps (avoiding __dex and
+        # non-Java deps).
+        java_walk_keys = [ ":${target_name}__host" ]
+        if (_has_assetres_metadata) {
+          # Consumed by generate_r_java() to restrict its R.txt metadata walk
+          # to android_resources() reachable through public_deps.
+          android_resources_walk_keys = []
+          if (defined(invoker.public_deps)) {
+            foreach(_dep, invoker.public_deps) {
+              if (filter_include([ get_label_info(_dep, "label_no_toolchain") ],
+                                 java_target_patterns) != []) {
+                android_resources_walk_keys += [ _dep ]
+              }
+            }
+          }
+
+          # Consumed by resource, manifest, lint, asset, and size-info walks.
+          android_assetres_walk_keys = _java_assetres_deps
+
+          # Emit deps only if any mergeable manifest is generated (under
+          # root_build_dir).
+          if (_non_java_deps != [] &&
+              defined(invoker.mergeable_android_manifests) &&
+              filter_exclude(rebase_path(invoker.mergeable_android_manifests,
+                                         root_build_dir), [ "../*" ]) != []) {
+            # Consumed by merge_manifests() so it depends on targets generating
+            # mergeable_android_manifests.
+            mergeable_android_manifest_deps = _non_java_deps
+          }
+        } else {
+          android_resources_walk_keys = []
+          android_assetres_walk_keys = []
+        }
+        if (defined(invoker.api_database_dep)) {
+          sdk_api_database_deps = [ invoker.api_database_dep ]
+        }
+        if (_has_generated_proguard_configs) {
+          proguard_config_deps = _non_java_deps
+        }
+        if (_has_embedded_proguard_configs) {
+          proguard_embedded_config_jars =
+              [ rebase_path(_processed_jar_path, root_build_dir) ]
+          proguard_embedded_config_jar_deps = _processed_jar_deps
+        }
+        if (_has_java_resources) {
+          java_resources_deps = _processed_jar_deps
+        }
+        if (_emit_dex_metadata) {
+          android_dex_deps = [ ":$_dex_target_name" ]
+          if (tiered_dex_assembly) {
+            # GN metadata keys must be static identifiers; up to 12 partitions
+            # get dedicated keys and any partition at index >= 12 falls back to
+            # android_dex_deps.
+            # LINT.IfChange(TieredDexPartitionKeys)
+            if (_dex_partition_idx == 0) {
+              android_dex_deps_0 = [ ":$_dex_target_name" ]
+            } else if (_dex_partition_idx == 1) {
+              android_dex_deps_1 = [ ":$_dex_target_name" ]
+            } else if (_dex_partition_idx == 2) {
+              android_dex_deps_2 = [ ":$_dex_target_name" ]
+            } else if (_dex_partition_idx == 3) {
+              android_dex_deps_3 = [ ":$_dex_target_name" ]
+            } else if (_dex_partition_idx == 4) {
+              android_dex_deps_4 = [ ":$_dex_target_name" ]
+            } else if (_dex_partition_idx == 5) {
+              android_dex_deps_5 = [ ":$_dex_target_name" ]
+            } else if (_dex_partition_idx == 6) {
+              android_dex_deps_6 = [ ":$_dex_target_name" ]
+            } else if (_dex_partition_idx == 7) {
+              android_dex_deps_7 = [ ":$_dex_target_name" ]
+            } else if (_dex_partition_idx == 8) {
+              android_dex_deps_8 = [ ":$_dex_target_name" ]
+            } else if (_dex_partition_idx == 9) {
+              android_dex_deps_9 = [ ":$_dex_target_name" ]
+            } else if (_dex_partition_idx == 10) {
+              android_dex_deps_10 = [ ":$_dex_target_name" ]
+            } else if (_dex_partition_idx == 11) {
+              android_dex_deps_11 = [ ":$_dex_target_name" ]
+            }
+            # LINT.ThenChange(//build/config/android/tiered_dex.gni:TieredDexPartitionKeys)
+          }
         }
       }
     }
