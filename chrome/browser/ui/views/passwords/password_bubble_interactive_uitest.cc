@@ -15,6 +15,7 @@
 #include "base/containers/lru_cache.h"
 #include "base/feature_list.h"
 #include "base/functional/bind.h"
+#include "base/functional/callback_helpers.h"
 #include "base/memory/raw_ptr.h"
 #include "base/metrics/histogram_samples.h"
 #include "base/strings/utf_string_conversions.h"
@@ -37,6 +38,8 @@
 #include "chrome/browser/signin/identity_manager_factory.h"
 #include "chrome/browser/sync/sync_service_factory.h"
 #include "chrome/browser/ui/actions/chrome_action_id.h"
+#include "chrome/browser/ui/autofill/bubble_controller_base.h"
+#include "chrome/browser/ui/autofill/bubble_manager.h"
 #include "chrome/browser/ui/browser_actions.h"
 #include "chrome/browser/ui/browser_element_identifiers.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
@@ -94,6 +97,7 @@
 #include "content/public/browser/render_view_host.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/test/browser_test.h"
+#include "content/public/test/browser_test_utils.h"
 #include "content/public/test/focus_changed_observer.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
@@ -105,6 +109,7 @@
 #include "ui/base/page_transition_types.h"
 #include "ui/base/ui_base_features.h"
 #include "ui/events/base_event_utils.h"
+#include "ui/gfx/geometry/size.h"
 #include "ui/views/controls/button/md_text_button.h"
 #include "ui/views/controls/editable_combobox/editable_combobox.h"
 #include "ui/views/controls/label.h"
@@ -120,6 +125,10 @@
 #include "ui/views/widget/widget_delegate.h"
 #include "ui/views/window/dialog_client_view.h"
 #include "ui/views/window/dialog_delegate.h"
+
+#if BUILDFLAG(IS_MAC)
+#include "ui/base/test/scoped_fake_nswindow_fullscreen.h"
+#endif
 
 using base::Bucket;
 using net::test_server::BasicHttpResponse;
@@ -1496,6 +1505,124 @@ IN_PROC_BROWSER_TEST_F(PasswordBubbleInteractiveUiTest,
   histogram_tester.ExpectUniqueSample(
       "PasswordManager.UIDismissalReason",
       password_manager::metrics_util::CLICKED_MANAGE_PASSWORD, 1);
+}
+
+class PasswordBubbleFullscreenInteractiveUiTest
+    : public PasswordBubbleInteractiveUiTest {
+ protected:
+  void SetUpOnMainThread() override {
+    PasswordBubbleInteractiveUiTest::SetUpOnMainThread();
+    ASSERT_TRUE(ui_test_utils::BringBrowserWindowToFront(browser()));
+  }
+
+  testing::AssertionResult EnterTabFullscreen() {
+    return SetTabFullscreen(/*enter=*/true);
+  }
+
+  testing::AssertionResult ExitTabFullscreen() {
+    return SetTabFullscreen(/*enter=*/false);
+  }
+
+ private:
+  testing::AssertionResult SetTabFullscreen(bool enter) {
+    ui_test_utils::FullscreenWaiter waiter(browser(),
+                                           {.tab_fullscreen = enter});
+    testing::AssertionResult result =
+        content::ExecJs(browser()->GetTabStripModel()->GetActiveWebContents(),
+                        enter ? "document.documentElement.requestFullscreen()"
+                              : "document.exitFullscreen()");
+    if (!result) {
+      return result;
+    }
+    waiter.Wait();
+    return result;
+  }
+
+#if BUILDFLAG(IS_MAC)
+  ui::test::ScopedFakeNSWindowFullscreen fake_fullscreen_;
+#endif
+};
+
+IN_PROC_BROWSER_TEST_F(PasswordBubbleFullscreenInteractiveUiTest,
+                       SuppressesInContentFullscreen) {
+  // Entering HTML content fullscreen closes an already-open password bubble.
+  SetupPendingPassword();
+  ASSERT_TRUE(IsBubbleShowing());
+  views::test::WidgetDestroyedWaiter closed_waiter(
+      PasswordBubbleViewBase::manage_password_bubble()->GetWidget());
+  ASSERT_TRUE(EnterTabFullscreen());
+  closed_waiter.Wait();
+  EXPECT_FALSE(IsBubbleShowing());
+
+  // Both automatic and manual prompts are suppressed while in content
+  // fullscreen, while preserving the pending password state.
+  SetupPendingPassword();
+  ExecuteManagePasswordsCommand();
+  EXPECT_FALSE(IsBubbleShowing());
+  EXPECT_EQ(password_manager::ui::PENDING_PASSWORD_STATE,
+            GetController()->GetState());
+
+  // Exiting content fullscreen allows opening the bubble again.
+  ASSERT_TRUE(ExitTabFullscreen());
+  ExecuteManagePasswordsCommand();
+  EXPECT_TRUE(IsBubbleShowing());
+}
+
+IN_PROC_BROWSER_TEST_F(PasswordBubbleFullscreenInteractiveUiTest,
+                       SuppressesVisibleSiblingTabOnly) {
+  ASSERT_GT(browser()->GetTabStripModel()->count(), 1);
+  content::WebContents* active_tab =
+      browser()->GetTabStripModel()->GetActiveWebContents();
+  content::WebContents* background_tab =
+      browser()->GetTabStripModel()->GetWebContentsAt(1);
+  ASSERT_NE(background_tab, active_tab);
+  ASSERT_TRUE(content::NavigateToURL(
+      background_tab, embedded_test_server()->GetURL("/empty.html")));
+
+  ASSERT_TRUE(EnterTabFullscreen());
+
+  ManagePasswordsUIController* background_controller =
+      ManagePasswordsUIController::FromWebContents(background_tab);
+  autofill::BubbleManager* background_bubble_manager =
+      autofill::BubbleManager::GetForWebContents(background_tab);
+  ASSERT_TRUE(background_controller);
+  ASSERT_TRUE(background_bubble_manager);
+
+  // A visible sibling tab (e.g. split view) is suppressed.
+  background_tab->WasShown();
+  background_controller->OnPasswordSubmitted(CreateFormManager());
+  EXPECT_FALSE(background_bubble_manager->HasPendingBubbleOfSameType(
+      autofill::BubbleType::kPassword));
+
+  // A hidden background tab can still queue its bubble for later activation.
+  background_tab->WasHidden();
+  background_controller->OnPasswordSubmitted(CreateFormManager());
+  EXPECT_TRUE(background_bubble_manager->HasPendingBubbleOfSameType(
+      autofill::BubbleType::kPassword));
+}
+
+IN_PROC_BROWSER_TEST_F(PasswordBubbleFullscreenInteractiveUiTest,
+                       AllowsBubbleInBrowserFullscreen) {
+  ui_test_utils::ToggleFullscreenModeAndWait(browser());
+  SetupPendingPassword();
+  EXPECT_TRUE(IsBubbleShowing());
+}
+
+IN_PROC_BROWSER_TEST_F(PasswordBubbleFullscreenInteractiveUiTest,
+                       AllowsBubbleInTabCaptureFullscreen) {
+  content::WebContents* tab =
+      browser()->GetTabStripModel()->GetActiveWebContents();
+  base::ScopedClosureRunner capturer_handle = tab->IncrementCapturerCount(
+      gfx::Size(800, 600), /*stay_hidden=*/false, /*stay_awake=*/false,
+      /*is_activity=*/true);
+  ASSERT_TRUE(
+      content::ExecJs(tab, "document.documentElement.requestFullscreen()"));
+  ASSERT_TRUE(tab->IsFullscreen());
+
+  SetupPendingPassword();
+  EXPECT_TRUE(IsBubbleShowing());
+
+  ASSERT_TRUE(content::ExecJs(tab, "document.exitFullscreen()"));
 }
 
 class SharedPasswordsNotificationBubbleInteractiveUiTest

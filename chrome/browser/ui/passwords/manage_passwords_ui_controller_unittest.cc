@@ -30,7 +30,9 @@
 #include "chrome/browser/password_manager/password_change_delegate_mock.h"
 #include "chrome/browser/password_manager/password_change_service_factory.h"
 #include "chrome/browser/ui/actions/chrome_action_id.h"
+#include "chrome/browser/ui/autofill/bubble_manager.h"
 #include "chrome/browser/ui/autofill/bubble_manager_impl.h"
+#include "chrome/browser/ui/autofill/mock_bubble_manager.h"
 #include "chrome/browser/ui/browser_window/test/mock_browser_window_interface.h"
 #include "chrome/browser/ui/hats/mock_trust_safety_sentiment_service.h"
 #include "chrome/browser/ui/hats/trust_safety_sentiment_service_factory.h"
@@ -76,6 +78,7 @@
 #include "components/tabs/public/tab_interface.h"
 #include "components/trusted_vault/trusted_vault_client.h"
 #include "components/ukm/test_ukm_recorder.h"
+#include "content/public/browser/web_contents_delegate.h"
 #include "content/public/test/navigation_simulator.h"
 #include "content/public/test/test_utils.h"
 #include "google_apis/gaia/gaia_id.h"
@@ -84,6 +87,7 @@
 #include "testing/gtest/include/gtest/gtest.h"
 #include "ui/actions/actions.h"
 #include "ui/base/l10n/l10n_util.h"
+#include "ui/base/unowned_user_data/scoped_unowned_user_data.h"
 
 #if BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN) || BUILDFLAG(IS_CHROMEOS)
 #include "components/device_reauth/mock_device_authenticator.h"
@@ -379,6 +383,7 @@ class ManagePasswordsUIControllerTest : public ChromeRenderViewHostTestHarness {
     return static_cast<TestManagePasswordsUIController*>(
         ManagePasswordsUIController::FromWebContents(web_contents()));
   }
+  tabs::MockTabInterface& mock_tab() { return mock_tab_; }
 
   void WaitForPasswordStore();
 
@@ -3402,4 +3407,122 @@ TEST_F(ManagePasswordsUIControllerTest,
   ON_CALL(inactive_browser, IsActive()).WillByDefault(Return(true));
   controller_b.QueueOrShowBubble(/*user_action=*/false);
   EXPECT_EQ(nullptr, PasswordBubbleViewBase::manage_password_bubble());
+}
+
+namespace {
+
+class ScopedFullscreenDelegate : public content::WebContentsDelegate {
+ public:
+  explicit ScopedFullscreenDelegate(content::WebContents* web_contents)
+      : web_contents_(web_contents) {
+    web_contents_->SetDelegate(this);
+  }
+  ~ScopedFullscreenDelegate() override { web_contents_->SetDelegate(nullptr); }
+
+#if BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN) || BUILDFLAG(IS_CHROMEOS)
+  void set_is_fullscreen(bool is_fullscreen) { is_fullscreen_ = is_fullscreen; }
+#endif
+
+  bool IsFullscreenForTabOrPending(const content::WebContents*) override {
+    return is_fullscreen_;
+  }
+
+ private:
+  raw_ptr<content::WebContents> web_contents_;
+  bool is_fullscreen_ = true;
+};
+
+}  // namespace
+
+TEST_F(ManagePasswordsUIControllerTest, FullscreenSuppressionAndBubbleManager) {
+  ScopedFullscreenDelegate delegate(web_contents());
+  testing::NiceMock<autofill::MockBubbleManager> manager;
+  ui::ScopedUnownedUserData<autofill::BubbleManager> scoped(
+      mock_tab().GetUnownedUserDataHost(), manager);
+  TestManagePasswordsUIController& ctrl = *controller();
+  EXPECT_CALL(manager, RequestShowController).Times(0);
+  ctrl.OnPasswordSubmitted(
+      CreateFormManagerWithBestMatches({}, &submitted_form()));
+  EXPECT_EQ(password_manager::ui::PENDING_PASSWORD_STATE, ctrl.GetState());
+  EXPECT_FALSE(ctrl.opened_automatic_bubble());
+  ctrl.QueueOrShowBubble(true);
+  EXPECT_CALL(manager, OnBubbleHiddenByController(_, true)).Times(2);
+  ctrl.ShowBubble();
+  ctrl.OnBubbleHidden();
+}
+
+TEST_F(ManagePasswordsUIControllerTest,
+       FullscreenSuppressesOpenPasswordDetailsBubble) {
+  ScopedFullscreenDelegate delegate(web_contents());
+#if BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN) || BUILDFLAG(IS_CHROMEOS)
+  EXPECT_CALL(client(), GetDeviceAuthenticator).Times(0);
+#endif
+  EXPECT_CALL(*controller(), OnUpdateBubbleAndIconVisibility()).Times(0);
+  controller()->OnOpenPasswordDetailsBubble(test_local_form());
+  EXPECT_EQ(
+      controller()->GetManagePasswordsSingleCredentialDetailsModeCredential(),
+      std::nullopt);
+  EXPECT_EQ(controller()->GetState(), password_manager::ui::INACTIVE_STATE);
+
+#if BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN) || BUILDFLAG(IS_CHROMEOS)
+  // Entering fullscreen while auth is in flight also suppresses the transition.
+  testing::Mock::VerifyAndClearExpectations(&client());
+  delegate.set_is_fullscreen(false);
+  auto authenticator =
+      std::make_unique<device_reauth::MockDeviceAuthenticator>();
+  EXPECT_CALL(*authenticator, AuthenticateWithMessage)
+      .WillOnce(
+          [&delegate](const std::u16string&,
+                      device_reauth::DeviceAuthenticator::AuthenticateCallback
+                          callback) {
+            delegate.set_is_fullscreen(true);
+            std::move(callback).Run(true);
+          });
+  EXPECT_CALL(client(), GetDeviceAuthenticator)
+      .WillOnce(Return(testing::ByMove(std::move(authenticator))));
+  controller()->OnOpenPasswordDetailsBubble(test_local_form());
+  EXPECT_EQ(
+      controller()->GetManagePasswordsSingleCredentialDetailsModeCredential(),
+      std::nullopt);
+  EXPECT_EQ(controller()->GetState(), password_manager::ui::INACTIVE_STATE);
+#endif
+}
+
+#if BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN) || BUILDFLAG(IS_CHROMEOS)
+TEST_F(ManagePasswordsUIControllerTest,
+       FullscreenSuppressesBiometricAuthenticationForFilling) {
+  ScopedFullscreenDelegate delegate(web_contents());
+  controller()->OnPasswordSubmitted(
+      CreateFormManagerWithBestMatches({}, &submitted_form()));
+  EXPECT_CALL(*controller(), OnUpdateBubbleAndIconVisibility()).Times(0);
+  controller()->OnBiometricAuthenticationForFilling(profile()->GetPrefs());
+  EXPECT_EQ(0, profile()->GetPrefs()->GetInteger(
+                   password_manager::prefs::
+                       kBiometricAuthBeforeFillingPromoShownCounter));
+  EXPECT_EQ(password_manager::ui::PENDING_PASSWORD_STATE,
+            controller()->GetState());
+}
+#endif
+
+class ManagePasswordsUIControllerFullscreenSuppressionDisabledTest
+    : public ManagePasswordsUIControllerTest {
+ public:
+  ManagePasswordsUIControllerFullscreenSuppressionDisabledTest() {
+    feature_list_.InitAndDisableFeature(
+        password_manager::features::kPasswordBubbleSuppressInFullscreen);
+  }
+
+ private:
+  base::test::ScopedFeatureList feature_list_;
+};
+
+TEST_F(ManagePasswordsUIControllerFullscreenSuppressionDisabledTest,
+       AllowsBubbleInFullscreenWhenKillSwitchDisabled) {
+  ScopedFullscreenDelegate delegate(web_contents());
+  testing::NiceMock<autofill::MockBubbleManager> manager;
+  ui::ScopedUnownedUserData<autofill::BubbleManager> scoped(
+      mock_tab().GetUnownedUserDataHost(), manager);
+  EXPECT_CALL(manager, RequestShowController(_, false));
+  controller()->OnPasswordSubmitted(
+      CreateFormManagerWithBestMatches({}, &submitted_form()));
 }

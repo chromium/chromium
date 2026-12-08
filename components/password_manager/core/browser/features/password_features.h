@@ -145,6 +145,11 @@ extern const base::FeatureParam<int> kPassDeletionOriginMinGmsVersion;
 #endif  // BUILDFLAG(IS_ANDROID)
 
 #if !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_IOS)  // Desktop
+// Kill switch for suppressing password bubbles while in HTML content
+// fullscreen.
+// TODO(crbug.com/577125224): Clean up after M165.
+BASE_DECLARE_FEATURE(kPasswordBubbleSuppressInFullscreen);
+
 // Enables displaying a warning banner for compromised credentials in the
 // password details card.
 BASE_DECLARE_FEATURE(kPasswordCompromiseWarningInDetailsCard);

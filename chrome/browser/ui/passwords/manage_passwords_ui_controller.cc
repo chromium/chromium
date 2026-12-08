@@ -46,6 +46,8 @@
 #include "chrome/browser/ui/desktop_to_mobile_promos/ios_promo_trigger_service.h"
 #include "chrome/browser/ui/desktop_to_mobile_promos/ios_promo_trigger_service_factory.h"
 #include "chrome/browser/ui/desktop_to_mobile_promos/ios_promos_utils.h"
+#include "chrome/browser/ui/exclusive_access/exclusive_access_manager.h"
+#include "chrome/browser/ui/exclusive_access/fullscreen_controller.h"
 #include "chrome/browser/ui/hats/trust_safety_sentiment_service_factory.h"
 #include "chrome/browser/ui/location_bar/location_bar.h"
 #include "chrome/browser/ui/navigator/browser_navigator_params.h"
@@ -107,7 +109,9 @@
 #include "components/tabs/public/tab_interface.h"
 #include "components/trusted_vault/trusted_vault_client.h"
 #include "components/user_education/common/feature_promo/feature_promo_controller.h"
+#include "content/public/browser/fullscreen_types.h"
 #include "content/public/browser/navigation_handle.h"
+#include "content/public/browser/visibility.h"
 #include "content/public/browser/web_contents.h"
 #include "ui/actions/actions.h"
 #include "ui/base/l10n/l10n_util.h"
@@ -235,6 +239,43 @@ BrowserWindowInterface* GetBrowserWindowInterface(
   tabs::TabInterface* const tab = tabs::TabInterface::MaybeGetFromContents(
       const_cast<content::WebContents*>(web_contents));
   return tab ? tab->GetBrowserWindowInterface() : nullptr;
+}
+
+// Returns true if password bubbles should be suppressed because `web_contents`
+// (or a visible sibling tab) is in HTML content fullscreen. `web_contents` may
+// be null, in which case this returns false.
+bool ShouldBeSuppressedDueToFullscreen(content::WebContents* web_contents) {
+  if (!web_contents ||
+      !base::FeatureList::IsEnabled(
+          password_manager::features::kPasswordBubbleSuppressInFullscreen)) {
+    return false;
+  }
+
+  content::WebContents* outermost = web_contents->GetOutermostWebContents();
+  BrowserWindowInterface* browser = GetBrowserWindowInterface(outermost);
+  ExclusiveAccessManager* manager =
+      browser ? ExclusiveAccessManager::From(browser) : nullptr;
+  FullscreenController* fullscreen_controller =
+      manager ? manager->fullscreen_controller() : nullptr;
+  if (!fullscreen_controller) {
+    return web_contents->IsFullscreen() || outermost->IsFullscreen();
+  }
+
+  if (fullscreen_controller->GetFullscreenState(outermost).target_mode ==
+      content::FullscreenMode::kContent) {
+    return true;
+  }
+
+  content::WebContents* fullscreen_tab =
+      fullscreen_controller->exclusive_access_tab();
+  if (!fullscreen_tab || fullscreen_tab == outermost ||
+      outermost->GetVisibility() == content::Visibility::HIDDEN ||
+      fullscreen_tab->GetVisibility() == content::Visibility::HIDDEN) {
+    return false;
+  }
+
+  return fullscreen_controller->GetFullscreenState(fullscreen_tab)
+             .target_mode == content::FullscreenMode::kContent;
 }
 
 }  // namespace
@@ -393,6 +434,9 @@ void ManagePasswordsUIController::OnHideManualFallbackForSaving() {
 
 void ManagePasswordsUIController::OnOpenPasswordDetailsBubble(
     const password_manager::PasswordForm& form) {
+  if (ShouldBeSuppressedDueToFullscreen(web_contents())) {
+    return;
+  }
   std::u16string message;
 #if BUILDFLAG(IS_MAC)
   message = l10n_util::GetStringUTF16(
@@ -405,7 +449,8 @@ void ManagePasswordsUIController::OnOpenPasswordDetailsBubble(
       message, base::BindOnce(
                    [](ManagePasswordsUIController* self,
                       password_manager::PasswordForm form, bool auth_success) {
-                     if (auth_success) {
+                     if (auth_success && !ShouldBeSuppressedDueToFullscreen(
+                                             self->web_contents())) {
                        self->passwords_data_.OpenPasswordDetailsBubble(form);
                        self->bubble_status_ = BubbleStatus::SHOULD_POP_UP;
                        self->UpdateBubbleAndIconVisibility();
@@ -644,7 +689,8 @@ void ManagePasswordsUIController::OnBiometricAuthenticationForFilling(
   // Existing dialog shouldn't be closed and if the state is inactive do not
   // transition or show bubble.
   if (dialog_controller_ ||
-      GetState() == password_manager::ui::INACTIVE_STATE) {
+      GetState() == password_manager::ui::INACTIVE_STATE ||
+      ShouldBeSuppressedDueToFullscreen(web_contents())) {
     return;
   }
 #if BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN) || BUILDFLAG(IS_CHROMEOS)
@@ -965,6 +1011,8 @@ void ManagePasswordsUIController::OnBubbleHidden() {
 
   if (auto* manager =
           autofill::BubbleManager::GetForWebContents(web_contents())) {
+    // Keep `show_next_bubble = true` even on fullscreen entry so queued
+    // non-password bubbles are not stranded; password bubbles stay suppressed.
     manager->OnBubbleHiddenByController(*this, /*show_next_bubble=*/true);
   }
 }
@@ -1323,10 +1371,12 @@ void ManagePasswordsUIController::UpdateBubbleAndIconVisibility() {
     ClearPopUpFlagForBubble();
   }
 
-  // If another browser window owns the global password bubble while this tab's
-  // window is inactive, suppress automatic popups before `UpdateVisibility()`
-  // runs so the omnibox icon keeps its tooltip and accessible name.
-  if (IsBlockedByOtherWindowBubble()) {
+  // Suppress automatic popups before `UpdateVisibility()` when another window
+  // owns the password bubble or during HTML content fullscreen so the omnibox
+  // icon keeps its tooltip/state (matching `IsActorTaskActive()`, transient
+  // states are not separately torn down here).
+  if (IsBlockedByOtherWindowBubble() ||
+      ShouldBeSuppressedDueToFullscreen(web_contents())) {
     ClearPopUpFlagForBubble();
   }
 
@@ -1661,18 +1711,30 @@ bool ManagePasswordsUIController::BubbleManagerHasPasswordBubbleInQueue()
 }
 
 void ManagePasswordsUIController::ShowBubble() {
-  // Suppress automatic (`!user_action_`) bubbles if `BubbleManager` dequeues a
-  // pending request in an unfocused window while another window owns the global
-  // password bubble; explicit user clicks still open the bubble. Clear
-  // `active_bubble_controller_` via `OnBubbleHiddenByController()` and refresh
-  // icon visibility so neither `BubbleManager` nor the omnibox tooltip stays in
-  // an opening state.
-  if (!user_action_ && IsBlockedByOtherWindowBubble()) {
+  if (!web_contents()) {
+    return;
+  }
+  const bool suppressed_by_fullscreen =
+      ShouldBeSuppressedDueToFullscreen(web_contents());
+  // Suppress in HTML content fullscreen, or automatic bubbles when another
+  // window owns the global bubble. Clear the active `BubbleManager` slot and
+  // refresh the icon; for fullscreen, allow the next queued bubble to show
+  // (`show_next_bubble = true`) so non-password bubbles aren't stranded.
+  if (suppressed_by_fullscreen ||
+      (!user_action_ && IsBlockedByOtherWindowBubble())) {
+    // Showing the next queued bubble via `OnBubbleHiddenByController()` may
+    // synchronously destroy this controller or its tab. Capture `weak_this` to
+    // verify this controller is still alive before calling
+    // `UpdateBubbleAndIconVisibility()` below.
+    auto weak_this = weak_ptr_factory_.GetWeakPtr();
     if (auto* manager =
             autofill::BubbleManager::GetForWebContents(web_contents())) {
-      manager->OnBubbleHiddenByController(*this, /*show_next_bubble=*/false);
+      manager->OnBubbleHiddenByController(
+          *this, /*show_next_bubble=*/suppressed_by_fullscreen);
     }
-    UpdateBubbleAndIconVisibility();
+    if (weak_this && web_contents()) {
+      UpdateBubbleAndIconVisibility();
+    }
     return;
   }
   if (TabDialogs* tab_dialogs = TabDialogs::FromWebContents(web_contents())) {
@@ -1898,10 +1960,18 @@ void ManagePasswordsUIController::ResetAutoSaveAfterErrorResolution(
 }
 
 void ManagePasswordsUIController::QueueOrShowBubble(bool user_action) {
+  if (!web_contents()) {
+    return;
+  }
+
   // `QueueOrShowBubble()` may be called on a background tab (where
   // `BubbleManager` queues the request until tab activation), so only close an
   // existing bubble if it belongs to this tab.
   CloseBubbleIfOwnedByThisTab();
+  if (ShouldBeSuppressedDueToFullscreen(web_contents())) {
+    ClearPopUpFlagForBubble();
+    return;
+  }
 
   user_action_ = user_action;
 
