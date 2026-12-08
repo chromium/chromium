@@ -13,6 +13,8 @@ import static androidx.test.espresso.matcher.ViewMatchers.isDisplayed;
 import static androidx.test.espresso.matcher.ViewMatchers.withId;
 import static androidx.test.espresso.matcher.ViewMatchers.withText;
 
+import static org.hamcrest.CoreMatchers.allOf;
+
 import static org.chromium.chrome.browser.layouts.LayoutTestUtils.waitForBrowsingLayout;
 
 import android.content.pm.ActivityInfo;
@@ -871,9 +873,10 @@ public class SendTabToSelfReceiverTest {
                 0, ThreadUtils.runOnUiThreadBlocking(() -> tabModel.index()).intValue());
 
         // Verify that the initial multi-tab message banner is displayed.
-        onView(withId(R.id.message_primary_button)).check(matches(isDisplayed()));
-        onView(withText("2 links received")).check(matches(isDisplayed()));
-        onView(withText("Open")).check(matches(isDisplayed()));
+        onView(allOf(withId(R.id.message_title), withText("2 links received")))
+                .check(matches(isDisplayed()));
+        onView(allOf(withId(R.id.message_primary_button), withText("Open")))
+                .check(matches(isDisplayed()));
 
         // Click on the message banner primary button ("Open").
         onView(withId(R.id.message_primary_button)).perform(click());
@@ -883,8 +886,17 @@ public class SendTabToSelfReceiverTest {
                 2, ThreadUtils.runOnUiThreadBlocking(() -> tabModel.index()).intValue());
 
         // Verify that the secondary message banner offering to open in the native app is displayed.
-        onView(withId(R.id.message_primary_button)).check(matches(isDisplayed()));
-        onView(withText("From Example Phone 2")).check(matches(isDisplayed()));
+        ChromeTabbedActivity activity = mCtaTestRule.getActivity();
+        CharSequence appLabel =
+                activity.getPackageManager().getApplicationLabel(activity.getApplicationInfo());
+        String expectedSecondaryTitle =
+                activity.getString(R.string.external_navigation_continue_to_title, appLabel);
+        onView(allOf(withId(R.id.message_title), withText(expectedSecondaryTitle)))
+                .check(matches(isDisplayed()));
+        onView(allOf(withId(R.id.message_description), withText("From Example Phone 2")))
+                .check(matches(isDisplayed()));
+        onView(allOf(withId(R.id.message_primary_button), withText("Open")))
+                .check(matches(isDisplayed()));
     }
 
     @Test

@@ -1203,6 +1203,83 @@ public class SendTabToSelfAndroidBridgeTest {
     }
 
     @Test
+    public void testShowMessageBanner_ClickActionMultipleTabs_SameTimestamp_OpensLastTab() {
+        SendTabToSelfAndroidBridge.showMessageBanner(mWebContents, "Pixel 10", 2, GURL.emptyGURL());
+
+        ArgumentCaptor<PropertyModel> messageCaptor = ArgumentCaptor.forClass(PropertyModel.class);
+        verify(mMessageDispatcher).enqueueWindowScopedMessage(messageCaptor.capture(), eq(false));
+
+        Supplier<Integer> onPrimaryAction =
+                messageCaptor.getValue().get(MessageBannerProperties.ON_PRIMARY_ACTION);
+
+        TabModelSelector tabModelSelector = mock(TabModelSelector.class);
+        TabModel normalTabModel = mock(TabModel.class);
+        mTabbedActivity.mTabModelSelector = tabModelSelector;
+        when(tabModelSelector.getModel(false)).thenReturn(normalTabModel);
+        when(normalTabModel.getProfile()).thenReturn(mProfile);
+
+        long sharedTimestampMs = System.currentTimeMillis();
+
+        Tab tab1 = mock(Tab.class);
+        when(tab1.getId()).thenReturn(101);
+        when(tab1.getUrl()).thenReturn(new GURL("https://www.example.com/1"));
+        UserDataHost userDataHost1 = new UserDataHost();
+        when(tab1.getUserDataHost()).thenReturn(userDataHost1);
+        SendTabToSelfAndroidBridge.attachTabLabel(tab1, "guid1", "Pixel 10");
+        userDataHost1
+                .getUserData(SendTabToSelfTabCardLabelData.class)
+                .setAdditionTimestampMsForTesting(sharedTimestampMs);
+
+        Tab tab2 = mock(Tab.class);
+        when(tab2.getId()).thenReturn(102);
+        when(tab2.getUrl()).thenReturn(new GURL("https://www.example.com/2"));
+        UserDataHost userDataHost2 = new UserDataHost();
+        when(tab2.getUserDataHost()).thenReturn(userDataHost2);
+        SendTabToSelfAndroidBridge.attachTabLabel(tab2, "guid2", "Pixel 10");
+        userDataHost2
+                .getUserData(SendTabToSelfTabCardLabelData.class)
+                .setAdditionTimestampMsForTesting(sharedTimestampMs);
+
+        Tab tab3 = mock(Tab.class);
+        when(tab3.getId()).thenReturn(103);
+        when(tab3.getUrl()).thenReturn(new GURL("https://www.example.com/3"));
+        UserDataHost userDataHost3 = new UserDataHost();
+        when(tab3.getUserDataHost()).thenReturn(userDataHost3);
+        SendTabToSelfAndroidBridge.attachTabLabel(tab3, "guid3", "Pixel 10");
+        userDataHost3
+                .getUserData(SendTabToSelfTabCardLabelData.class)
+                .setAdditionTimestampMsForTesting(sharedTimestampMs - 5000);
+
+        when(normalTabModel.getCount()).thenReturn(3);
+        when(normalTabModel.getTabAt(0)).thenReturn(tab1);
+        when(normalTabModel.getTabAt(1)).thenReturn(tab2);
+        when(normalTabModel.getTabAt(2)).thenReturn(tab3);
+
+        ApplicationStatus.onStateChangeForTesting(mTabbedActivity, ActivityState.CREATED);
+        try {
+            int result = onPrimaryAction.get();
+
+            Assert.assertEquals(PrimaryActionClickBehavior.DISMISS_IMMEDIATELY, result);
+            verify(normalTabModel).setIndex(eq(1), eq(TabSelectionType.FROM_USER));
+            verify(normalTabModel, never()).setIndex(eq(0), any(Integer.class));
+            verify(normalTabModel, never()).setIndex(eq(2), any(Integer.class));
+            Assert.assertNull(SendTabToSelfTabCardLabelData.get(tab2));
+            Assert.assertNotNull(SendTabToSelfTabCardLabelData.get(tab1));
+            Assert.assertNotNull(SendTabToSelfTabCardLabelData.get(tab3));
+            verify(mNativeMock)
+                    .markEntryActivated(
+                            eq(mProfile),
+                            eq("guid2"),
+                            eq(ShareActivatedEntryPoint.MOBILE_MESSAGE_BANNER));
+            verify(mNativeMock, never()).markEntryActivated(any(), eq("guid1"), any(Integer.class));
+            verify(mNativeMock, never()).markEntryActivated(any(), eq("guid3"), any(Integer.class));
+        } finally {
+            ApplicationStatus.onStateChangeForTesting(mTabbedActivity, ActivityState.DESTROYED);
+            MessagesFactory.detachMessageDispatcher(mMessageDispatcher);
+        }
+    }
+
+    @Test
     public void testShowMessageBanner_ClickActionNoMatchingTabs_DoesNothing() {
         SendTabToSelfAndroidBridge.showMessageBanner(mWebContents, "Pixel 10", 1, new GURL(URL));
 

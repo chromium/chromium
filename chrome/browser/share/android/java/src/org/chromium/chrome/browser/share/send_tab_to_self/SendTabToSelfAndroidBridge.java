@@ -654,7 +654,9 @@ public class SendTabToSelfAndroidBridge {
             }
 
             long timestamp = data.getAdditionTimestampMs();
-            if (timestamp > maxTimestamp) {
+            // Multiple tabs opened in one batch can share the same millisecond timestamp; prefer
+            // the later tab index so the most recently opened tab wins ties.
+            if (timestamp >= maxTimestamp) {
                 maxTimestamp = timestamp;
                 newestNewTabIndex = i;
                 newestLabelData = data;
