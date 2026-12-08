@@ -619,17 +619,19 @@ TEST_F(AnimationDocumentTimelineTest, SlotRecalcDuringServiceAnimations) {
   EXPECT_TRUE(shadow_root->NeedsSlotAssignmentRecalc());
   EXPECT_TRUE(doc_timeline.HasOutdatedAnimation());
 
-  // At 2000ms, kept_anim finishes and IsInDisplayLockedSubtree() triggers
-  // slot assignment recalc, synchronously detaching #reassigned (into the
-  // unstyled display-locked slot) and #unslotted (removed from the flat tree)
-  // and cancelling their CSS animations while ServiceAnimations is in progress.
-  // #reassigned-styled (into the previously-styled display-locked slot) defers
-  // detach until the subsequent style update.
+  // At 2000ms, kept_anim finishes and IsInDisplayLockedSubtree() triggers a
+  // lazy pass-1-only slot assignment recalc. Because pass 2 is deferred to the
+  // lifecycle boundary, #reassigned is not synchronously detached while
+  // ServiceAnimations is in progress (whereas #unslotted was already detached
+  // when remove_slot->remove() ran above). Both #reassigned and
+  // #reassigned-styled stay running until the subsequent lifecycle update
+  // applies pass 2 and style recalc.
   GetAnimationClock().UpdateTime(TimeTicksFromMillisecondsD(2000));
   doc_timeline.ServiceAnimations(kTimingUpdateForAnimationFrame);
 
   EXPECT_FALSE(shadow_root->NeedsSlotAssignmentRecalc());
-  EXPECT_EQ(V8AnimationPlayState::Enum::kIdle,
+  EXPECT_TRUE(shadow_root->HasPendingSlotAssignmentSideEffects());
+  EXPECT_EQ(V8AnimationPlayState::Enum::kRunning,
             reassigned_anim->CalculateAnimationPlayState());
   EXPECT_EQ(V8AnimationPlayState::Enum::kRunning,
             reassigned_styled_anim->CalculateAnimationPlayState());
@@ -639,13 +641,19 @@ TEST_F(AnimationDocumentTimelineTest, SlotRecalcDuringServiceAnimations) {
             kept_anim->CalculateAnimationPlayState());
   EXPECT_FALSE(doc_timeline.HasOutdatedAnimation());
   EXPECT_TRUE(doc_timeline.HasPendingUpdates());
-  EXPECT_EQ(1u, doc_timeline.AnimationsNeedingUpdateCount());
+  EXPECT_EQ(2u, doc_timeline.AnimationsNeedingUpdateCount());
 
-  // #reassigned-styled should cancel its animtion during style recalc.
+  // The lifecycle update applies pass 2 (detaching #reassigned and #unslotted)
+  // and style recalc (detaching #reassigned-styled), cancelling all three.
   GetDocument().View()->UpdateLifecycleToLayoutClean(
       DocumentUpdateReason::kTest);
+  EXPECT_FALSE(shadow_root->HasPendingSlotAssignmentSideEffects());
+  EXPECT_EQ(V8AnimationPlayState::Enum::kIdle,
+            reassigned_anim->CalculateAnimationPlayState());
   EXPECT_EQ(V8AnimationPlayState::Enum::kIdle,
             reassigned_styled_anim->CalculateAnimationPlayState());
+  EXPECT_EQ(V8AnimationPlayState::Enum::kIdle,
+            unslotted_anim->CalculateAnimationPlayState());
   EXPECT_FALSE(doc_timeline.HasOutdatedAnimation());
   EXPECT_EQ(0u, doc_timeline.AnimationsNeedingUpdateCount());
 

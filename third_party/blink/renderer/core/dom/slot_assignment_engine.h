@@ -26,13 +26,20 @@ class CORE_EXPORT SlotAssignmentEngine final
   void AddShadowRootNeedingRecalc(ShadowRoot&);
   void RemoveShadowRootNeedingRecalc(ShadowRoot&);
 
+  // Tracks connected shadow roots whose pass 1 ran lazily and whose pass 2 side
+  // effects are waiting for the next lifecycle flush.
+  void AddShadowRootNeedingSideEffects(ShadowRoot&);
+  void RemoveShadowRootNeedingSideEffects(ShadowRoot&);
+
   void Connected(ShadowRoot&);
   void Disconnected(ShadowRoot&);
 
   // Only connected shadow roots count as pending; disconnected ones are
-  // recalculated lazily.
+  // recalculated lazily. True if any connected shadow root needs pass 1 or
+  // has pending pass 2 side effects.
   bool HasPendingSlotAssignmentRecalc() const {
-    return !shadow_roots_needing_recalc_.empty();
+    return !shadow_roots_needing_recalc_.empty() ||
+           !shadow_roots_needing_side_effects_.empty();
   }
 
   // Returns the dirty shadow roots that must be recalculated together with
@@ -43,8 +50,8 @@ class CORE_EXPORT SlotAssignmentEngine final
   HeapVector<Member<ShadowRoot>> CollectShadowRootsToRecalc(
       ShadowRoot& shadow_root);
 
-  // Recalculates every dirty connected shadow root. Called from the document
-  // lifecycle.
+  // Recalculates every dirty connected shadow root (pass 1) and applies all
+  // pending pass 2 side effects. Called from the document lifecycle.
   void RecalcSlotAssignments();
 
   void Trace(Visitor*) const;
@@ -52,6 +59,7 @@ class CORE_EXPORT SlotAssignmentEngine final
  private:
   HeapHashSet<WeakMember<ShadowRoot>> shadow_roots_needing_recalc_;
   HeapHashSet<WeakMember<ShadowRoot>> disconnected_shadow_roots_needing_recalc_;
+  HeapHashSet<WeakMember<ShadowRoot>> shadow_roots_needing_side_effects_;
 };
 
 }  // namespace blink

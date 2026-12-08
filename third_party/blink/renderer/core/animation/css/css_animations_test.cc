@@ -34,9 +34,12 @@
 #include "third_party/blink/renderer/core/css/resolver/style_resolver.h"
 #include "third_party/blink/renderer/core/css/style_recalc_context.h"
 #include "third_party/blink/renderer/core/dom/dom_token_list.h"
+#include "third_party/blink/renderer/core/dom/node_traversal.h"
 #include "third_party/blink/renderer/core/dom/pseudo_element.h"
 #include "third_party/blink/renderer/core/dom/shadow_root.h"
 #include "third_party/blink/renderer/core/frame/local_dom_window.h"
+#include "third_party/blink/renderer/core/html/html_div_element.h"
+#include "third_party/blink/renderer/core/html/html_slot_element.h"
 #include "third_party/blink/renderer/core/html_names.h"
 #include "third_party/blink/renderer/core/layout/layout_object.h"
 #include "third_party/blink/renderer/core/layout/layout_object_inlines.h"
@@ -4984,6 +4987,61 @@ class CSSAnimationsDeathTest : public RenderingTest {
       : RenderingTest(MakeGarbageCollected<SingleChildLocalFrameClient>()) {}
 };
 
+namespace {
+
+// A shadow host with user-agent manual slotting whose ManuallyAssignSlots()
+// hook invokes CSSAnimations::Cancel() on a target element during pass 1 of
+// lazy slot assignment recalc. Used by CSSAnimationsDeathTest to trigger a
+// reentrant Cancel() call from inside ApplyAnimatedStyle() and
+// PostStyleUpdateScope::Apply().
+class CancelOnSlotAssignHostElement final : public HTMLDivElement {
+ public:
+  explicit CancelOnSlotAssignHostElement(Document& document)
+      : HTMLDivElement(document) {
+    ShadowRoot& root = EnsureUserAgentShadowRoot(SlotAssignmentMode::kManual);
+    slot_ = MakeGarbageCollected<HTMLSlotElement>(document);
+    root.AppendChild(slot_);
+  }
+
+  void CancelOnNextAssign(Element* target) { cancel_target_ = target; }
+
+  void ManuallyAssignSlots() override {
+    HeapVector<Member<Node>> nodes;
+    for (Node& child : NodeTraversal::ChildrenOf(*this)) {
+      if (child.IsSlotable()) {
+        nodes.push_back(&child);
+      }
+    }
+    slot_->SetManuallyAssignedNodesForRecalc(nodes);
+    if (Element* target = cancel_target_.Release()) {
+      target->GetElementAnimations()->CssAnimations().Cancel(
+          target->GetDocument());
+    }
+  }
+
+  void Trace(Visitor* visitor) const override {
+    visitor->Trace(slot_);
+    visitor->Trace(cancel_target_);
+    HTMLDivElement::Trace(visitor);
+  }
+
+ private:
+  Member<HTMLSlotElement> slot_;
+  Member<Element> cancel_target_;
+};
+
+CancelOnSlotAssignHostElement* AppendCancelOnSlotAssignHost(
+    ContainerNode& parent,
+    const String& inner_html) {
+  auto* host =
+      MakeGarbageCollected<CancelOnSlotAssignHostElement>(parent.GetDocument());
+  host->SetInnerHTMLWithoutTrustedTypes(inner_html);
+  parent.AppendChild(host);
+  return host;
+}
+
+}  // namespace
+
 TEST_F(CSSAnimationsDeathTest, CancelForbiddenDuringApplyAnimatedStyle) {
   SetBodyInnerHTML(R"HTML(
     <style>
@@ -4996,32 +5054,22 @@ TEST_F(CSSAnimationsDeathTest, CancelForbiddenDuringApplyAnimatedStyle) {
         animation: anim 1s linear;
       }
     </style>
-    <div id="host">
-      <div id="slotted" slot="s">
-        <div id="target"></div>
-      </div>
-    </div>
   )HTML");
 
-  Element* host = GetElementById("host");
-  ShadowRoot& shadow_root =
-      host->AttachShadowRootForTesting(ShadowRootMode::kOpen);
-  shadow_root.SetInnerHTMLWithoutTrustedTypes(
-      R"HTML(<slot name="s"></slot>)HTML");
+  auto* host = AppendCancelOnSlotAssignHost(
+      *GetDocument().body(), "<div><div id=\"target\"></div></div>");
   UpdateAllLifecyclePhasesForTest();
 
-  Element* slotted = GetElementById("slotted");
   Element* target = GetElementById("target");
   ASSERT_TRUE(target->GetElementAnimations());
   ASSERT_TRUE(target->GetElementAnimations()->CssAnimations().HasTimelines());
 
-  // Dirtying slot assignment before resolving animated style causes flat-tree
-  // timeline lookup in ForEachTimeline to trigger
-  // SlotAssignment::RecalcAssignment and detach #slotted/#target, calling
-  // CSSAnimations::Cancel() mid-iteration.
+  // Triggering a reentrant CSSAnimations::Cancel() during flat-tree timeline
+  // lookup in ForEachTimeline must hit the InApplyAnimatedStyle CHECK.
   EXPECT_CHECK_DEATH_WITH(
       {
-        slotted->setAttribute(html_names::kSlotAttr, AtomicString("other"));
+        host->CancelOnNextAssign(target);
+        host->UserAgentShadowRoot()->SetNeedsAssignmentRecalc();
         GetDocument().GetStyleResolver().ResolveStyle(target,
                                                       StyleRecalcContext());
       },
@@ -5038,19 +5086,12 @@ TEST_F(CSSAnimationsDeathTest, CancelForbiddenDuringApplyAnimationUpdate) {
         scroll-timeline-name: --t;
       }
     </style>
-    <div id="scope">
-      <div id="host">
-        <div id="first" slot="s"></div>
-        <div id="second" slot="s"></div>
-      </div>
-    </div>
+    <div id="scope"></div>
   )HTML");
 
-  Element* host = GetElementById("host");
-  ShadowRoot& shadow_root =
-      host->AttachShadowRootForTesting(ShadowRootMode::kOpen);
-  shadow_root.SetInnerHTMLWithoutTrustedTypes(
-      R"HTML(<slot name="s"></slot>)HTML");
+  auto* host = AppendCancelOnSlotAssignHost(
+      *GetElementById("scope"),
+      "<div id=\"first\"></div><div id=\"second\"></div>");
   UpdateAllLifecyclePhasesForTest();
 
   Element* first = GetElementById("first");
@@ -5059,9 +5100,8 @@ TEST_F(CSSAnimationsDeathTest, CancelForbiddenDuringApplyAnimationUpdate) {
   ASSERT_TRUE(first->GetElementAnimations()->CssAnimations().HasTimelines());
 
   // Applying a pending timeline attachment compares flat-tree positions in
-  // DeferredTimeline::AttachTimeline; if a dirty slot assignment detaches
-  // slotted elements there, CSSAnimations::Cancel() must CHECK rather than
-  // clearing pending updates and attached timelines mid-application.
+  // DeferredTimeline::AttachTimeline; a reentrant CSSAnimations::Cancel()
+  // there must hit the InApplyAnimationUpdate CHECK.
   EXPECT_CHECK_DEATH_WITH(
       {
         PostStyleUpdateScope post_style_update_scope(GetDocument());
@@ -5069,8 +5109,8 @@ TEST_F(CSSAnimationsDeathTest, CancelForbiddenDuringApplyAnimationUpdate) {
                              AtomicString("scroll-timeline-name: --t"));
         GetDocument().GetStyleResolver().ResolveStyle(second,
                                                       StyleRecalcContext());
-        first->setAttribute(html_names::kSlotAttr, AtomicString("other"));
-        second->setAttribute(html_names::kSlotAttr, AtomicString("other"));
+        host->CancelOnNextAssign(first);
+        host->UserAgentShadowRoot()->SetNeedsAssignmentRecalc();
         post_style_update_scope.Apply();
       },
       "InApplyAnimationUpdate");
@@ -5088,19 +5128,12 @@ TEST_F(CSSAnimationsDeathTest,
         scroll-timeline-name: --t;
       }
     </style>
-    <div id="scope">
-      <div id="host">
-        <div id="first" slot="s"></div>
-        <div id="second" slot="s"></div>
-      </div>
-    </div>
+    <div id="scope"></div>
   )HTML");
 
-  Element* host = ChildDocument().getElementById(AtomicString("host"));
-  ShadowRoot& shadow_root =
-      host->AttachShadowRootForTesting(ShadowRootMode::kOpen);
-  shadow_root.SetInnerHTMLWithoutTrustedTypes(
-      R"HTML(<slot name="s"></slot>)HTML");
+  auto* host = AppendCancelOnSlotAssignHost(
+      *ChildDocument().getElementById(AtomicString("scope")),
+      "<div id=\"first\"></div><div id=\"second\"></div>");
   UpdateAllLifecyclePhasesForTest();
 
   Element* first = ChildDocument().getElementById(AtomicString("first"));
@@ -5118,8 +5151,8 @@ TEST_F(CSSAnimationsDeathTest,
                              AtomicString("scroll-timeline-name: --t"));
         ChildDocument().GetStyleResolver().ResolveStyle(second,
                                                         StyleRecalcContext());
-        first->setAttribute(html_names::kSlotAttr, AtomicString("other"));
-        second->setAttribute(html_names::kSlotAttr, AtomicString("other"));
+        host->CancelOnNextAssign(first);
+        host->UserAgentShadowRoot()->SetNeedsAssignmentRecalc();
         outer_scope.Apply();
       },
       "InApplyAnimationUpdate");

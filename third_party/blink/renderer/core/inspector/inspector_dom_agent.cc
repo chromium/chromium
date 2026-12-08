@@ -1070,12 +1070,16 @@ protocol::Response InspectorDOMAgent::getTopLayerElements(
 
   *result = std::make_unique<protocol::Array<int>>();
   const HeapVector<Member<Document>> documents = Documents();
-  // Pushing a node to the frontend can serialize <slot> elements, which
-  // recalculates the slot assignment. That can remove elements from the top
-  // layer, e.g. the ::backdrop of a dialog that is no longer slotted. So push
-  // from a copy of each list, and do it for all documents before collecting
-  // any ids, since pushing a node in a subframe also serializes its ancestors
-  // in the parent document.
+  // Flush style and pending slot assignment side effects up front so top-layer
+  // pseudo-elements (e.g. ::backdrop of a dialog that is no longer slotted)
+  // are up-to-date before pushing nodes to the frontend.
+  for (const auto& document : documents) {
+    document->UpdateStyleAndLayoutTree();
+  }
+  // Pushing a node to the frontend can serialize <slot> elements; push from a
+  // copy of each list and do it for all documents before collecting any ids,
+  // since pushing a node in a subframe also serializes its ancestors in the
+  // parent document.
   for (const auto& document : documents) {
     const HeapVector<Member<Element>> elements = document->TopLayerElements();
     for (const auto& element : elements) {

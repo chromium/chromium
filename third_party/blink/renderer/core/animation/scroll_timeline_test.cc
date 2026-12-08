@@ -1470,14 +1470,18 @@ TEST_F(ScrollTimelineTest, UpdateSnapshotHandlesReentrantAnimationDetach) {
   EXPECT_EQ(nullptr, range_animation->timeline());
   EXPECT_FALSE(range_animation->GetRangeStartInternal().has_value());
   EXPECT_FALSE(range_animation->GetRangeEndInternal().has_value());
-  EXPECT_EQ(nullptr, target->GetComputedStyle());
+  // Lazy slot assignment during UpdateSnapshot runs pass 1 only, so target's
+  // layout tree / ComputedStyle are detached at the next lifecycle update.
+  EXPECT_NE(nullptr, target->GetComputedStyle());
   EXPECT_EQ(3u, scroll_timeline->GetAnimations().size());
 
-  // Verify remaining attached animations continue to update on scroll.
+  // Verify remaining attached animations continue to update on scroll, and
+  // pass 2 detaches the unassigned target on the lifecycle update.
   scrollable_area->SetScrollOffset(ScrollOffset(0, 150),
                                    mojom::blink::ScrollType::kProgrammatic,
                                    cc::ScrollSourceType::kNone);
   SimulateFrame();
+  EXPECT_EQ(nullptr, target->GetComputedStyle());
   for (wtf_size_t i = 8; i < siblings.size(); ++i) {
     EXPECT_EQ(V8AnimationPlayState::Enum::kRunning, siblings[i]->playState());
     EXPECT_CURRENT_TIME_AS_PERCENT_NEAR(50.0, siblings[i]);

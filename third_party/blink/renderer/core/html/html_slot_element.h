@@ -43,7 +43,9 @@ namespace blink {
 class AssignedNodesOptions;
 
 // The side effects of recomputing one slot's assigned nodes, recorded during
-// pass 1 of slot assignment recalc and applied during pass 2. See
+// pass 1 of slot assignment recalc and applied during pass 2. If pass 1 runs
+// multiple times lazily before pass 2 runs at the lifecycle boundary, the side
+// effects are merged against the state as of the last pass 2. See
 // SlotAssignment.
 class SlotRecalcSideEffects final
     : public GarbageCollected<SlotRecalcSideEffects> {
@@ -53,14 +55,18 @@ class SlotRecalcSideEffects final
     visitor->Trace(nodes_needing_parent_slot_changed);
   }
 
+  // True once `old_flat_tree_children` and `old_children_were_fallback` have
+  // been captured from the last pass-2-applied state.
+  bool initialized = false;
   HeapVector<Member<Node>> old_flat_tree_children;
+  bool old_children_were_fallback = true;
   // Assigned nodes that need ParentSlotChanged() even if the flat tree
   // children diff does not detect them (see
   // UpdateFlatTreeNodeDataForAssignedNodes()).
-  HeapVector<Member<Node>> nodes_needing_parent_slot_changed;
-  bool switched_between_assignment_and_fallback = false;
+  HeapLinkedHashSet<Member<Node>> nodes_needing_parent_slot_changed;
   // True if the slot's children are inactive fallback content that may have
-  // layout objects, so ApplyRecalcSideEffects() must detach them.
+  // layout objects, so ApplyRecalcSideEffects() must detach them if the slot
+  // still has assigned nodes when pass 2 runs.
   bool detach_fallback_children = false;
 };
 
@@ -113,10 +119,10 @@ class CORE_EXPORT HTMLSlotElement final : public HTMLElement {
   //
   // Pass 1 (no side effects): WillRecalcAssignedNodes(), AppendAssignedNode(),
   // then DidRecalcAssignedNodes(), which updates the flat tree node data of the
-  // assigned nodes and the flat tree children, and returns the side effects
-  // to apply in pass 2.
+  // assigned nodes and the flat tree children, and records/merges the side
+  // effects to apply in pass 2.
   void WillRecalcAssignedNodes() { ClearAssignedNodes(); }
-  SlotRecalcSideEffects* DidRecalcAssignedNodes();
+  void DidRecalcAssignedNodes(SlotRecalcSideEffects&);
   // Pass 2: applies the side effects recorded in pass 1. Every shadow root in
   // the recalc list has clean assignment data at this point. Side effects
   // must follow "Recalc hooks" in slot_assignment.h.

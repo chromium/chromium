@@ -109,6 +109,7 @@ class CORE_EXPORT ShadowRoot final : public DocumentFragment,
 
   void SetNeedsAssignmentRecalc();
   bool NeedsSlotAssignmentRecalc() const;
+  bool HasPendingSlotAssignmentSideEffects() const;
 
   // For Internals, don't use this.
   unsigned ChildShadowRootCount() const { return child_shadow_root_count_; }

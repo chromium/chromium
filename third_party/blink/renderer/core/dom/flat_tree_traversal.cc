@@ -54,6 +54,7 @@ void FlatTreeTraversal::AssertFlatTreeNodeDataUpdated(
     if (auto* element = DynamicTo<Element>(node)) {
       if (ShadowRoot* shadow_root = element->GetShadowRoot()) {
         DCHECK(!shadow_root->NeedsSlotAssignmentRecalc());
+        DCHECK(!shadow_root->HasPendingSlotAssignmentSideEffects());
         AssertFlatTreeNodeDataUpdated(*shadow_root,
                                       assigned_nodes_in_slot_count,
                                       nodes_which_have_assigned_slot_count);

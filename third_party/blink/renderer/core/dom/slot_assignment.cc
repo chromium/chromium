@@ -22,6 +22,8 @@
 #include "third_party/blink/renderer/core/html/html_slot_element.h"
 #include "third_party/blink/renderer/core/inspector/console_message.h"
 #include "third_party/blink/renderer/core/paint/paint_layer.h"
+#include "third_party/blink/renderer/platform/heap/collection_support/heap_hash_map.h"
+#include "third_party/blink/renderer/platform/heap/collection_support/heap_linked_hash_set.h"
 
 namespace blink {
 
@@ -238,7 +240,8 @@ void SlotAssignment::SetNeedsAssignmentRecalc() {
 }
 
 // The side effects of recomputing one shadow root's assignment, recorded in
-// pass 1 and applied in pass 2.
+// pass 1 and applied in pass 2. If pass 1 runs multiple times lazily before
+// pass 2 runs at the lifecycle boundary, side effects are merged here.
 class SlotAssignment::RecalcSideEffects final
     : public GarbageCollected<RecalcSideEffects> {
  public:
@@ -248,37 +251,36 @@ class SlotAssignment::RecalcSideEffects final
     visitor->Trace(root);
     visitor->Trace(slots);
     visitor->Trace(slot_side_effects);
-    visitor->Trace(slotted_nodes);
-    visitor->Trace(unassigned_nodes);
+  }
+
+  SlotRecalcSideEffects& EnsureSlotSideEffects(HTMLSlotElement& slot) {
+    slots.insert(&slot);
+    Member<SlotRecalcSideEffects>& entry =
+        slot_side_effects.insert(&slot, nullptr).stored_value->value;
+    if (!entry) {
+      entry = MakeGarbageCollected<SlotRecalcSideEffects>();
+    }
+    return *entry;
+  }
+
+  const SlotRecalcSideEffects* FindSlotSideEffects(
+      const HTMLSlotElement& slot) const {
+    auto it = slot_side_effects.find(&const_cast<HTMLSlotElement&>(slot));
+    return it != slot_side_effects.end() ? it->value.Get() : nullptr;
   }
 
   Member<ShadowRoot> root;
-  // The slots of `root` at the time of pass 1, and their side effects (same
-  // indices).
-  HeapVector<Member<HTMLSlotElement>> slots;
-  HeapVector<Member<SlotRecalcSideEffects>> slot_side_effects;
-  // Host children that were assigned to a slot.
-  HeapVector<Member<Node>> slotted_nodes;
-  // Host children that were not assigned to any slot, whether or not they
-  // were assigned before. RemovedFromFlatTree() is called on each of them.
-  HeapVector<Member<Node>> unassigned_nodes;
+  // The slots of `root` that were updated during pass 1, in insertion order.
+  HeapLinkedHashSet<Member<HTMLSlotElement>> slots;
+  HeapHashMap<Member<HTMLSlotElement>, Member<SlotRecalcSideEffects>>
+      slot_side_effects;
 };
 
-void SlotAssignment::RecalcAssignment() {
-  if (!needs_assignment_recalc_) {
-    return;
-  }
-  SlotAssignment::RecalcShadowRoots(owner_->GetDocument()
-                                        .GetSlotAssignmentEngine()
-                                        .CollectShadowRootsToRecalc(*owner_));
-}
+namespace {
 
-// static
-void SlotAssignment::RecalcShadowRoots(
-    const HeapVector<Member<ShadowRoot>>& roots) {
-  if (roots.empty()) {
-    return;
-  }
+// Checks rules R4/R6 (no re-entrant recalc) and R5 (no recalc while
+// forbidden). Returns false if recalc must bail out due to re-entrancy.
+bool CanStartSlotAssignmentRecalc() {
   // Recalc must not re-enter recalc (rules R4 and R6 in slot_assignment.h).
   // Reaching here during recalc means a side effect read a shadow root that
   // is not in the recalc list and is still dirty, or that a side effect
@@ -288,17 +290,49 @@ void SlotAssignment::RecalcShadowRoots(
   if (SlotAssignmentRecalcInProgressScope::ReportViolationIf(
           SlotAssignmentRecalcInProgressScope::IsActive(),
           SlotAssignmentInvariant::kNoReentrantRecalc)) {
-    return;
+    return false;
   }
-  Document& document = roots.front()->GetDocument();
   // Recalc must not run while the tree is unstable (rule R5 in
   // slot_assignment.h). If reporting is disabled, recalc anyway, as before
   // this was enforced.
   SlotAssignmentRecalcInProgressScope::ReportViolationIf(
       SlotAssignmentRecalcForbiddenScope::IsForbidden(),
       SlotAssignmentInvariant::kNoRecalcWhileForbidden);
+  return true;
+}
 
+}  // namespace
+
+const SlotRecalcSideEffects* SlotAssignment::PendingSideEffectsForSlot(
+    const HTMLSlotElement& slot) const {
+  return pending_side_effects_
+             ? pending_side_effects_->FindSlotSideEffects(slot)
+             : nullptr;
+}
+
+void SlotAssignment::RecalcAssignment() {
+  if (!needs_assignment_recalc_) {
+    return;
+  }
+  HeapVector<Member<ShadowRoot>> roots =
+      owner_->GetDocument()
+          .GetSlotAssignmentEngine()
+          .CollectShadowRootsToRecalc(*owner_);
+  if (roots.empty() || !CanStartSlotAssignmentRecalc()) {
+    return;
+  }
   SlotAssignmentRecalcInProgressScope recalc_scope;
+  ComputeShadowRoots(roots, roots.front()->GetDocument());
+}
+
+// static
+void SlotAssignment::ComputeShadowRoots(
+    const HeapVector<Member<ShadowRoot>>& roots,
+    Document& document) {
+  DCHECK(SlotAssignmentRecalcInProgressScope::IsActive());
+  if (roots.empty()) {
+    return;
+  }
 
   // The accessibility cache must be invalidated before pass 1, because the
   // process of invalidation accesses the old flat tree children in order to
@@ -307,22 +341,54 @@ void SlotAssignment::RecalcShadowRoots(
   // call SlotAssignmentWillChange() on all of them.
   if (AXObjectCache* cache = document.ExistingAXObjectCache()) {
     for (const Member<ShadowRoot>& root : roots) {
-      DCHECK_EQ(&root->GetDocument(), &document);
       for (Member<HTMLSlotElement>& slot : root->GetSlotAssignment().Slots()) {
         cache->SlotAssignmentWillChange(slot);
       }
     }
   }
 
-  // Pass 1: compute the assignment of every root in the list, without side
-  // effects.
+  // Pass 1: compute the assignment of every dirty root in the list, without
+  // side effects.
+  SlotAssignmentRecalcInProgressScope::ForbidFlatTreeTraversal
+      forbid_flat_tree_traversal;
+  for (const Member<ShadowRoot>& root : roots) {
+    DCHECK_EQ(&root->GetDocument(), &document);
+    root->GetSlotAssignment().ComputeAssignment();
+  }
+}
+
+// static
+void SlotAssignment::RecalcShadowRoots(
+    const HeapVector<Member<ShadowRoot>>& roots_needing_recalc,
+    const HeapVector<Member<ShadowRoot>>& roots_needing_side_effects) {
+  if (roots_needing_recalc.empty() && roots_needing_side_effects.empty()) {
+    return;
+  }
+  if (!CanStartSlotAssignmentRecalc()) {
+    return;
+  }
+  Document& document = !roots_needing_recalc.empty()
+                           ? roots_needing_recalc.front()->GetDocument()
+                           : roots_needing_side_effects.front()->GetDocument();
+  SlotAssignmentRecalcInProgressScope recalc_scope;
+  ComputeShadowRoots(roots_needing_recalc, document);
+
+  // Drain all pending side effects before pass 2 runs so that
+  // Document::IsSlotAssignmentDirty() is false during pass 2.
   HeapVector<Member<RecalcSideEffects>> pending;
-  pending.reserve(roots.size());
-  {
-    SlotAssignmentRecalcInProgressScope::ForbidFlatTreeTraversal
-        forbid_flat_tree_traversal;
-    for (const Member<ShadowRoot>& root : roots) {
-      pending.push_back(root->GetSlotAssignment().ComputeAssignment());
+  pending.reserve(roots_needing_recalc.size() +
+                  roots_needing_side_effects.size());
+  for (const Member<ShadowRoot>& root : roots_needing_recalc) {
+    if (RecalcSideEffects* side_effects =
+            root->GetSlotAssignment().TakePendingSideEffects()) {
+      pending.push_back(side_effects);
+    }
+  }
+  for (const Member<ShadowRoot>& root : roots_needing_side_effects) {
+    DCHECK_EQ(&root->GetDocument(), &document);
+    if (RecalcSideEffects* side_effects =
+            root->GetSlotAssignment().TakePendingSideEffects()) {
+      pending.push_back(side_effects);
     }
   }
 
@@ -334,11 +400,14 @@ void SlotAssignment::RecalcShadowRoots(
   }
 }
 
-SlotAssignment::RecalcSideEffects* SlotAssignment::ComputeAssignment() {
+void SlotAssignment::ComputeAssignment() {
   // Every root in the recalc list is dirty. Only ComputeAssignment() cleans a
   // root, and only its own, and nested recalc bails out.
   CHECK(needs_assignment_recalc_);
-  auto* side_effects = MakeGarbageCollected<RecalcSideEffects>(*owner_);
+  if (!pending_side_effects_) {
+    pending_side_effects_ = MakeGarbageCollected<RecalcSideEffects>(*owner_);
+  }
+  RecalcSideEffects& side_effects = *pending_side_effects_;
 
   // Clear the flag first: nothing below may dirty it again.
   needs_assignment_recalc_ = false;
@@ -347,8 +416,8 @@ SlotAssignment::RecalcSideEffects* SlotAssignment::ComputeAssignment() {
     owner_->host().ManuallyAssignSlots();
   }
 
-  side_effects->slots = Slots();
-  for (Member<HTMLSlotElement>& slot : side_effects->slots) {
+  HeapVector<Member<HTMLSlotElement>> slots = Slots();
+  for (Member<HTMLSlotElement>& slot : slots) {
     slot->WillRecalcAssignedNodes();
   }
 
@@ -365,7 +434,7 @@ SlotAssignment::RecalcSideEffects* SlotAssignment::ComputeAssignment() {
       children_to_clear.insert(&child);
     }
 
-    for (Member<HTMLSlotElement>& slot : side_effects->slots) {
+    for (Member<HTMLSlotElement>& slot : slots) {
       for (Node* slottable : slot->ManuallyAssignedNodes()) {
         // Some of the manually assigned nodes might have been moved
         // to other trees or documents. In that case, don't assign them
@@ -375,14 +444,12 @@ SlotAssignment::RecalcSideEffects* SlotAssignment::ComputeAssignment() {
             slottable->parentElement() == owner_->host()) {
           slot->AppendAssignedNode(*slottable);
           children_to_clear.erase(slottable);
-          side_effects->slotted_nodes.push_back(slottable);
         }
       }
     }
 
     for (auto& child : children_to_clear) {
       child->ClearFlatTreeNodeData();
-      side_effects->unassigned_nodes.push_back(child);
     }
   } else {
     for (Node& child : NodeTraversal::ChildrenOf(owner_->host())) {
@@ -392,24 +459,32 @@ SlotAssignment::RecalcSideEffects* SlotAssignment::ComputeAssignment() {
 
       if (HTMLSlotElement* slot = FindSlotByName(child.SlotName())) {
         slot->AppendAssignedNode(child);
-        side_effects->slotted_nodes.push_back(&child);
       } else {
         child.ClearFlatTreeNodeData();
-        side_effects->unassigned_nodes.push_back(&child);
       }
     }
   }
 
-  owner_->GetDocument().GetSlotAssignmentEngine().RemoveShadowRootNeedingRecalc(
-      *owner_);
+  SlotAssignmentEngine& engine =
+      owner_->GetDocument().GetSlotAssignmentEngine();
+  engine.RemoveShadowRootNeedingRecalc(*owner_);
+  engine.AddShadowRootNeedingSideEffects(*owner_);
 
-  side_effects->slot_side_effects.reserve(side_effects->slots.size());
-  for (Member<HTMLSlotElement>& slot : side_effects->slots) {
-    side_effects->slot_side_effects.push_back(slot->DidRecalcAssignedNodes());
+  for (Member<HTMLSlotElement>& slot : slots) {
+    slot->DidRecalcAssignedNodes(side_effects.EnsureSlotSideEffects(*slot));
   }
   // Nothing above (including ManuallyAssignSlots()) may dirty slot
   // assignment.
   CHECK(!needs_assignment_recalc_);
+}
+
+SlotAssignment::RecalcSideEffects* SlotAssignment::TakePendingSideEffects() {
+  RecalcSideEffects* side_effects = pending_side_effects_.Release();
+  if (side_effects) {
+    owner_->GetDocument()
+        .GetSlotAssignmentEngine()
+        .RemoveShadowRootNeedingSideEffects(*owner_);
+  }
   return side_effects;
 }
 
@@ -417,30 +492,36 @@ SlotAssignment::RecalcSideEffects* SlotAssignment::ComputeAssignment() {
 void SlotAssignment::ApplySideEffects(RecalcSideEffects& side_effects,
                                       AXObjectCache* cache) {
   ShadowRoot& root = *side_effects.root;
+  Element& host = root.host();
+  Document& document = root.GetDocument();
 
-  // If changing tree scope, recompute the a11y subtree. This normally occurs
-  // when the slottable node is removed from the flat tree via the
-  // RemovedFromFlatTree() call below, which calls DetachLayoutTree().
-  if (cache) {
-    for (Node* node : side_effects.slotted_nodes) {
-      cache->RemoveSubtree(node);
+  for (Node& child : NodeTraversal::ChildrenOf(host)) {
+    if (!child.IsSlotable()) {
+      continue;
+    }
+    if (child.AssignedSlotWithoutRecalc()) {
+      // Unassigned children are detached via RemovedFromFlatTree() in the else
+      // branch below, which clears their a11y subtree. Slotted children aren't
+      // detached here, so explicitly remove their a11y subtree to force
+      // recomputation in case they changed slots / flat-tree position.
+      if (cache) {
+        cache->RemoveSubtree(&child);
+      }
+    } else {
+      child.RemovedFromFlatTree();
     }
   }
 
-  for (Node* node : side_effects.unassigned_nodes) {
-    node->RemovedFromFlatTree();
-  }
-
-  const bool has_display_locks = root.GetDocument()
-                                     .GetDisplayLockDocumentState()
-                                     .LockedDisplayLockCount() > 0;
-  for (auto [slot, slot_side_effects] :
-       std::views::zip(side_effects.slots, side_effects.slot_side_effects)) {
-    // Defense in depth: DOM mutation is forbidden here, but if it happens
-    // anyway (and is not fatal), skip slots that left this root.
+  const bool has_display_locks =
+      document.GetDisplayLockDocumentState().LockedDisplayLockCount() > 0;
+  for (HTMLSlotElement* slot : side_effects.slots) {
+    // Skip slots that left this root between pass 1 and pass 2.
     if (slot->ContainingShadowRoot() != &root) {
       continue;
     }
+    const SlotRecalcSideEffects* slot_side_effects =
+        side_effects.FindSlotSideEffects(*slot);
+    DCHECK(slot_side_effects);
     slot->ApplyRecalcSideEffects(*slot_side_effects, has_display_locks);
   }
 
@@ -453,8 +534,7 @@ void SlotAssignment::ApplySideEffects(RecalcSideEffects& side_effects,
   //      calls happen when it's not safe to recalc assignment).
   //
   // This uses FlatTreeTraversal (Element::UpdateDescendantHasDirAutoAttribute),
-  // which is allowed in pass 2. The ContainingShadowRoot() check is the same
-  // defense in depth as above.
+  // which is allowed in pass 2.
   for (HTMLSlotElement* slot : side_effects.slots) {
     if (slot->ContainingShadowRoot() == &root && slot->HasDirectionAuto()) {
       slot->AdjustDirectionAutoAfterRecalcAssignedNodes();
@@ -526,6 +606,7 @@ HTMLSlotElement* SlotAssignment::GetCachedFirstSlotWithoutAccessingNodeTree(
 void SlotAssignment::Trace(Visitor* visitor) const {
   visitor->Trace(slots_);
   visitor->Trace(slot_map_);
+  visitor->Trace(pending_side_effects_);
   visitor->Trace(owner_);
 }
 

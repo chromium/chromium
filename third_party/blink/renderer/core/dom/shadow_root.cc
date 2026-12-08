@@ -347,8 +347,9 @@ Node::InsertionNotificationRequest ShadowRoot::InsertedInto(
 
 void ShadowRoot::RemovedFrom(ContainerNode& insertion_point) {
   if (insertion_point.isConnected()) {
-    if (NeedsSlotAssignmentRecalc())
+    if (NeedsSlotAssignmentRecalc() || HasPendingSlotAssignmentSideEffects()) {
       GetDocument().GetSlotAssignmentEngine().Disconnected(*this);
+    }
     GetDocument().GetStyleEngine().ShadowRootRemovedFromDocument(this);
     if (registered_with_parent_shadow_root_) {
       ShadowRoot* root = host().ContainingShadowRoot();
@@ -558,6 +559,10 @@ void ShadowRoot::SetNeedsAssignmentRecalc() {
 
 bool ShadowRoot::NeedsSlotAssignmentRecalc() const {
   return slot_assignment_ && slot_assignment_->NeedsAssignmentRecalc();
+}
+
+bool ShadowRoot::HasPendingSlotAssignmentSideEffects() const {
+  return slot_assignment_ && slot_assignment_->HasPendingSideEffects();
 }
 
 void ShadowRoot::ChildrenChanged(const ChildrenChange& change) {

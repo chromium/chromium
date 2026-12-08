@@ -4598,6 +4598,11 @@ void Element::UpdateFocusWithinAfterMove(Element* old_focus_within_parent) {
 }
 
 #if DCHECK_IS_ON()
+// Verifies that every element in this flat-tree subtree has the expected
+// IsInCanvasSubtree() flag. Skips shadow roots (and slots within them) whose
+// slot assignment is dirty or has pending pass-2 side effects, because
+// IsInCanvasSubtree() on slotted and fallback descendants is not reconciled
+// until pass 2 of slot assignment recalc runs at the lifecycle boundary.
 void Element::VerifySubtreeIsInCanvas(bool value) {
   DCHECK(IsInCanvasSubtree() == value);
   if (IsA<HTMLCanvasElement>(this)) {
@@ -4615,15 +4620,29 @@ void Element::VerifySubtreeIsInCanvas(bool value) {
   // 3. Otherwise, traverse DOM children (for a slot with no assigned nodes,
   //    this visits active fallback content).
   if (ShadowRoot* shadow_root = GetShadowRoot()) {
+    if (shadow_root->NeedsSlotAssignmentRecalc() ||
+        shadow_root->HasPendingSlotAssignmentSideEffects()) {
+      return;
+    }
     for (Element& child : ElementTraversal::ChildrenOf(*shadow_root)) {
       child.VerifySubtreeIsInCanvas(value);
     }
-  } else if (auto* slot = ToHTMLSlotElementIfSupportsAssignmentOrNull(*this);
-             slot && !slot->AssignedNodesNoRecalc().empty()) {
-    for (Node* node : slot->AssignedNodesNoRecalc()) {
-      if (auto* child = DynamicTo<Element>(node);
-          child && child->AssignedSlotWithoutRecalc() == slot) {
-        child->VerifySubtreeIsInCanvas(value);
+  } else if (auto* slot = ToHTMLSlotElementIfSupportsAssignmentOrNull(*this)) {
+    if (ShadowRoot* root = slot->ContainingShadowRoot();
+        root && (root->NeedsSlotAssignmentRecalc() ||
+                 root->HasPendingSlotAssignmentSideEffects())) {
+      return;
+    }
+    if (!slot->AssignedNodesNoRecalc().empty()) {
+      for (Node* node : slot->AssignedNodesNoRecalc()) {
+        if (auto* child = DynamicTo<Element>(node);
+            child && child->AssignedSlotWithoutRecalc() == slot) {
+          child->VerifySubtreeIsInCanvas(value);
+        }
+      }
+    } else {
+      for (Element& child : ElementTraversal::ChildrenOf(*this)) {
+        child.VerifySubtreeIsInCanvas(value);
       }
     }
   } else {

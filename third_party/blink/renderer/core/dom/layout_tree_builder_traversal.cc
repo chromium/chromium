@@ -786,7 +786,12 @@ int LayoutTreeBuilderTraversal::ComparePreorderTreePosition(const Node& node1,
   }
   // Do some quick checks.
   const Node* parent = Parent(*anc1);
-  DCHECK(parent);
+  if (!parent) {
+    // `node1` and `node2` do not share a common flat-tree ancestor (for
+    // example, one or both became unslotted during a lazy pass-1 slot
+    // assignment recalc before pass 2 detached them).
+    return 0;
+  }
   if (NextSibling(*anc2) == anc1 || FirstChild(*parent) == anc2) {
     return 1;
   }

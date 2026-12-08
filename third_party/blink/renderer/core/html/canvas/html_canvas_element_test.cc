@@ -21,6 +21,7 @@
 #include "third_party/blink/renderer/core/dom/dom_implementation.h"
 #include "third_party/blink/renderer/core/dom/focused_element_change_observer.h"
 #include "third_party/blink/renderer/core/dom/shadow_root.h"
+#include "third_party/blink/renderer/core/dom/slot_assignment_engine.h"
 #include "third_party/blink/renderer/core/dom/slot_assignment_recalc_in_progress_scope.h"
 #include "third_party/blink/renderer/core/html/canvas/canvas_draw_listener.h"
 #include "third_party/blink/renderer/core/html/canvas/canvas_rendering_context.h"
@@ -1615,6 +1616,10 @@ TEST_P(HTMLCanvasElementTest, SlotIntoCanvasWithoutSuggestedValueKeepsFocus) {
 
   date->setAttribute(html_names::kSlotAttr, AtomicString("inside"));
   inside->AssignedNodes();
+  // Lazy read runs pass 1 only; pass 2 updates canvas subtree state at the
+  // lifecycle boundary.
+  EXPECT_FALSE(date->IsInCanvasSubtree());
+  GetDocument().GetSlotAssignmentEngine().RecalcSlotAssignments();
 
   EXPECT_TRUE(date->IsInCanvasSubtree());
   EXPECT_EQ(0, counter->Count());
@@ -1701,6 +1706,9 @@ TEST_P(HTMLCanvasElementTest, SlotIntoCanvasWithSuggestedValueDefersClear) {
 
   date->setAttribute(html_names::kSlotAttr, AtomicString("first"));
   s1->AssignedNodes();
+  // Lazy read runs pass 1 only; pass 2 runs at RecalcSlotAssignments().
+  EXPECT_FALSE(date->IsInCanvasSubtree());
+  GetDocument().GetSlotAssignmentEngine().RecalcSlotAssignments();
 
   // The recalc did not clear the preview (which would rebuild the fields), so
   // focus did not change during the recalc.
