@@ -3051,7 +3051,7 @@ GLenum WebGLRenderingContextBase::checkFramebufferStatus(GLenum target) {
   WebGLFramebuffer* framebuffer_binding = GetFramebufferBinding(target);
   if (framebuffer_binding) {
     const char* reason = "framebuffer incomplete";
-    GLenum status = framebuffer_binding->CheckDepthStencilStatus(&reason);
+    GLenum status = framebuffer_binding->CheckStatus(&reason);
     if (status != GL_FRAMEBUFFER_COMPLETE) {
       EmitGLWarning("checkFramebufferStatus", reason);
       return status;
@@ -3068,10 +3068,7 @@ void WebGLRenderingContextBase::clear(GLbitfield mask) {
     SynthesizeGLError(GL_INVALID_VALUE, "clear", "invalid mask");
     return;
   }
-  const char* reason = "framebuffer incomplete";
-  if (framebuffer_binding_ && framebuffer_binding_->CheckDepthStencilStatus(
-                                  &reason) != GL_FRAMEBUFFER_COMPLETE) {
-    SynthesizeGLError(GL_INVALID_FRAMEBUFFER_OPERATION, "clear", reason);
+  if (!ValidateFramebufferStatus("clear", framebuffer_binding_)) {
     return;
   }
 
@@ -5309,20 +5306,14 @@ bool WebGLRenderingContextBase::ValidateReadBufferAndGetInfo(
     WebGLFramebuffer*& read_framebuffer_binding) {
   read_framebuffer_binding = GetReadFramebufferBinding();
   if (read_framebuffer_binding) {
-    const char* reason = "framebuffer incomplete";
-    if (read_framebuffer_binding->CheckDepthStencilStatus(&reason) !=
-        GL_FRAMEBUFFER_COMPLETE) {
-      SynthesizeGLError(GL_INVALID_FRAMEBUFFER_OPERATION, function_name,
-                        reason);
-      return false;
-    }
-  } else {
-    if (read_buffer_of_default_framebuffer_ == GL_NONE) {
-      DCHECK(IsWebGL2());
-      SynthesizeGLError(GL_INVALID_OPERATION, function_name,
-                        "no image to read from");
-      return false;
-    }
+    return ValidateFramebufferStatus(function_name, read_framebuffer_binding);
+  }
+
+  if (read_buffer_of_default_framebuffer_ == GL_NONE) {
+    DCHECK(IsWebGL2());
+    SynthesizeGLError(GL_INVALID_OPERATION, function_name,
+                      "no image to read from");
+    return false;
   }
   return true;
 }
@@ -5484,11 +5475,8 @@ void WebGLRenderingContextBase::ReadPixelsHelper(GLint x,
                       "destination offset out of range");
     return;
   }
-  const char* reason = "framebuffer incomplete";
   WebGLFramebuffer* framebuffer = GetReadFramebufferBinding();
-  if (framebuffer && framebuffer->CheckDepthStencilStatus(&reason) !=
-                         GL_FRAMEBUFFER_COMPLETE) {
-    SynthesizeGLError(GL_INVALID_FRAMEBUFFER_OPERATION, "readPixels", reason);
+  if (!ValidateFramebufferStatus("readPixels", framebuffer)) {
     return;
   }
   base::CheckedNumeric<GLuint> buffer_size =
@@ -9150,13 +9138,6 @@ bool WebGLRenderingContextBase::ValidateDrawArrays(const char* function_name) {
     return false;
   }
 
-  const char* reason = "framebuffer incomplete";
-  if (framebuffer_binding_ && framebuffer_binding_->CheckDepthStencilStatus(
-                                  &reason) != GL_FRAMEBUFFER_COMPLETE) {
-    SynthesizeGLError(GL_INVALID_FRAMEBUFFER_OPERATION, function_name, reason);
-    return false;
-  }
-
   return true;
 }
 
@@ -9179,13 +9160,18 @@ bool WebGLRenderingContextBase::ValidateDrawElements(const char* function_name,
     return false;
   }
 
+  return true;
+}
+
+bool WebGLRenderingContextBase::ValidateFramebufferStatus(
+    const char* function_name,
+    WebGLFramebuffer* framebuffer_binding) {
   const char* reason = "framebuffer incomplete";
-  if (framebuffer_binding_ && framebuffer_binding_->CheckDepthStencilStatus(
-                                  &reason) != GL_FRAMEBUFFER_COMPLETE) {
+  if (framebuffer_binding &&
+      framebuffer_binding->CheckStatus(&reason) != GL_FRAMEBUFFER_COMPLETE) {
     SynthesizeGLError(GL_INVALID_FRAMEBUFFER_OPERATION, function_name, reason);
     return false;
   }
-
   return true;
 }
 

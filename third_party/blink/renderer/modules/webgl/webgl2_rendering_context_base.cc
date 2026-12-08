@@ -467,6 +467,12 @@ void WebGL2RenderingContextBase::blitFramebuffer(GLint src_x0,
     return;
   MaybeEndPixelLocalStorageImplicit();
 
+  if (!ValidateFramebufferStatus("blitFramebuffer", framebuffer_binding_) ||
+      !ValidateFramebufferStatus("blitFramebuffer",
+                                 read_framebuffer_binding_)) {
+    return;
+  }
+
   if (base::FeatureList::IsEnabled(features::kWebGLDiscardBackBuffer)) {
     // If the canvas has been created with preserveDrawingBuffer set to false,
     // then it should be cleared. See the comment in
@@ -699,6 +705,8 @@ bool WebGL2RenderingContextBase::CheckAndTranslateAttachments(
           return false;
       }
     }
+  } else {
+    return ValidateFramebufferStatus(function_name, framebuffer_binding);
   }
   return true;
 }
@@ -896,11 +904,8 @@ void WebGL2RenderingContextBase::readPixels(GLint x,
     return;
   }
 
-  const char* reason = "framebuffer incomplete";
   WebGLFramebuffer* framebuffer = GetReadFramebufferBinding();
-  if (framebuffer && framebuffer->CheckDepthStencilStatus(&reason) !=
-                         GL_FRAMEBUFFER_COMPLETE) {
-    SynthesizeGLError(GL_INVALID_FRAMEBUFFER_OPERATION, "readPixels", reason);
+  if (!ValidateFramebufferStatus("readPixels", framebuffer)) {
     return;
   }
 
@@ -3413,7 +3418,7 @@ bool WebGL2RenderingContextBase::ValidateClearBuffer(const char* function_name,
       SynthesizeGLError(GL_INVALID_ENUM, function_name, "invalid buffer");
       return false;
   }
-  return true;
+  return ValidateFramebufferStatus(function_name, framebuffer_binding_);
 }
 
 void WebGL2RenderingContextBase::GetCurrentUnpackState(TexImageParams& params) {
@@ -3512,6 +3517,10 @@ void WebGL2RenderingContextBase::clearBufferfi(GLenum buffer,
                                                GLint stencil) {
   if (isContextLost())
     return;
+
+  if (!ValidateFramebufferStatus("clearBufferfi", framebuffer_binding_)) {
+    return;
+  }
 
   // Flush any pending implicit clears. This cannot be done after the
   // user-requested clearBuffer call because of scissor test side effects.
