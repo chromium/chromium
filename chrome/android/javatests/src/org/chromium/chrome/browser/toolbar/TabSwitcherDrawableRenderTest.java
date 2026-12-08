@@ -34,12 +34,15 @@ import org.chromium.chrome.test.transit.ntp.IncognitoNewTabPageStation;
 import org.chromium.chrome.test.transit.page.WebPageStation;
 import org.chromium.chrome.test.util.ChromeRenderTestRule;
 import org.chromium.chrome.test.util.browser.ThemeTestUtils;
+import org.chromium.components.omnibox.OmniboxFeatureList;
 import org.chromium.ui.test.util.RenderTestRule;
 
 /** Render tests for the {@link TabSwitcherDrawable} with notification feature. */
 @RunWith(ChromeJUnit4ClassRunner.class)
 @Batch(Batch.PER_CLASS)
 @DisableFeatures(ChromeFeatureList.ANDROID_BOTTOM_BAR)
+// Keep use_ask_hint_for_ntp=false across batched tests to match the rev_8 golden.
+@EnableFeatures(OmniboxFeatureList.OMNIBOX_MULTIMODAL_INPUT + ":use_ask_hint_for_ntp/false")
 public class TabSwitcherDrawableRenderTest {
     @Rule
     public final ChromeRenderTestRule mRenderTestRule =
@@ -144,19 +147,18 @@ public class TabSwitcherDrawableRenderTest {
     @MediumTest
     @Feature("RenderTest")
     public void testTabSwitcherDrawable_newTabPageIncognito() throws Exception {
-        ChromeTabbedActivity activity = mActivityTestRule.getActivity();
-
         IncognitoNewTabPageStation incognitoPage = mPage.openNewIncognitoTabOrWindowFast();
 
+        ChromeTabbedActivity incognitoActivity = incognitoPage.getActivity();
         ToggleTabStackButton toggleTabStackButton =
-                incognitoPage.getActivity().findViewById(R.id.tab_switcher_button);
+                incognitoActivity.findViewById(R.id.tab_switcher_button);
         TabSwitcherDrawable tabSwitcherDrawable =
                 toggleTabStackButton.getTabSwitcherDrawableForTesting();
         ThreadUtils.runOnUiThreadBlocking(
                 () -> {
                     tabSwitcherDrawable.setNotificationIconStatus(/* shouldShow= */ true);
                 });
-        View toolbarView = incognitoPage.getActivity().findViewById(R.id.toolbar);
+        View toolbarView = incognitoActivity.findViewById(R.id.toolbar);
         mRenderTestRule.render(toolbarView, "tab_page_toolbar_view_incognito_no_show");
     }
 
