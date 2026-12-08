@@ -32,7 +32,6 @@
 }
 
 :host([disabled]) {
-  opacity: var(--cr-disabled-opacity, 0.38);
   pointer-events: none;
 }
 
