@@ -299,18 +299,11 @@ void LocalDOMWindow::ResetWindowAgent(WindowAgent* agent) {
   CHECK(GetFrame());
   GetFrame()->GetFrameScheduler()->SetAgentClusterId(GetAgentClusterID());
 
-  // This is only called on Android WebView, we need to reassign the microtask
-  // queue if there already is one for the associated context. There shouldn't
-  // be any other worlds with Android WebView so using the MainWorld is fine.
-  auto* microtask_queue = agent->event_loop()->microtask_queue();
-  if (microtask_queue) {
-    v8::HandleScope handle_scope(GetIsolate());
-    v8::Local<v8::Context> main_world_context = ToV8ContextMaybeEmpty(
-        GetFrame(), DOMWrapperWorld::MainWorld(GetIsolate()));
-    if (!main_world_context.IsEmpty()) {
-      main_world_context->SetMicrotaskQueue(microtask_queue);
-    }
-  }
+  // This is only called on Android WebView. Reused contexts across all worlds
+  // stay alive across the agent swap, so reassign their microtask queue to the
+  // new agent's queue.
+  static_cast<LocalWindowProxyManager*>(GetFrame()->GetWindowProxyManager())
+      ->SetMicrotaskQueue(agent->event_loop()->microtask_queue());
 }
 
 void LocalDOMWindow::AcceptLanguagesChanged() {

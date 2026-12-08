@@ -173,4 +173,15 @@ void LocalWindowProxyManager::SetAbortScriptExecution(
   }
 }
 
+void LocalWindowProxyManager::SetMicrotaskQueue(
+    v8::MicrotaskQueue* microtask_queue) {
+  v8::HandleScope handle_scope(GetIsolate());
+
+  To<LocalWindowProxy>(window_proxy_.Get())->SetMicrotaskQueue(microtask_queue);
+
+  for (auto& entry : isolated_worlds_) {
+    To<LocalWindowProxy>(entry.value.Get())->SetMicrotaskQueue(microtask_queue);
+  }
+}
+
 }  // namespace blink

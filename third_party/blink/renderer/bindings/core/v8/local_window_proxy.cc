@@ -737,6 +737,27 @@ void LocalWindowProxy::SetAbortScriptExecution(
   script_state_->GetContext()->SetAbortScriptExecution(callback);
 }
 
+void LocalWindowProxy::SetMicrotaskQueue(v8::MicrotaskQueue* microtask_queue) {
+  CHECK(microtask_queue);
+  // If there is no live context (e.g. uninitialized or purged), there is
+  // nothing to update; initializing later uses the new agent's queue via
+  // LocalDOMWindow::GetMicrotaskQueue().
+  if (lifecycle_ != Lifecycle::kContextIsInitialized) {
+    return;
+  }
+
+  // Skip no-op updates (e.g. synchronous same-agent about:blank commits or
+  // universal-access agents): v8::Context::SetMicrotaskQueue() enforces
+  // release ApiChecks rejecting entered contexts or active microtask scopes
+  // even when the queue is unchanged.
+  v8::Local<v8::Context> context = script_state_->GetContext();
+  if (context->GetMicrotaskQueue() == microtask_queue) {
+    return;
+  }
+
+  context->SetMicrotaskQueue(microtask_queue);
+}
+
 LocalWindowProxy::LocalWindowProxy(v8::Isolate* isolate,
                                    LocalFrame& frame,
                                    DOMWrapperWorld* world)

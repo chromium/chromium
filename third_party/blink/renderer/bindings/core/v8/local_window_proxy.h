@@ -82,6 +82,12 @@ class LocalWindowProxy final : public WindowProxy {
   void SetAbortScriptExecution(
       v8::Context::AbortScriptExecutionCallback callback);
 
+  // Reassigns the microtask queue of an initialized context when the window's
+  // agent changes while the context is reused. `microtask_queue` must be
+  // non-null, and the caller must hold a v8::HandleScope. No-op when the
+  // context is uninitialized or already bound to `microtask_queue`.
+  void SetMicrotaskQueue(v8::MicrotaskQueue* microtask_queue);
+
  private:
   // LocalWindowProxy overrides:
   bool IsLocal() const override { return true; }

@@ -9,6 +9,10 @@
 
 namespace blink {
 
+namespace scheduler {
+class EventLoop;
+}  // namespace scheduler
+
 class DOMWrapperWorld;
 class ExecutionContext;
 
@@ -30,6 +34,8 @@ class ScriptStateImpl final : public ScriptState {
   }
 
  private:
+  scheduler::EventLoop& GetEventLoop() const override;
+
   WeakMember<ExecutionContext> execution_context_;
 };
 

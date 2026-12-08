@@ -7,7 +7,6 @@
 
 #include "base/functional/callback_forward.h"
 #include "base/memory/raw_ptr.h"
-#include "base/memory/scoped_refptr.h"
 #include "gin/public/context_holder.h"
 #include "gin/public/gin_embedders.h"
 #include "third_party/blink/public/common/tokens/tokens.h"
@@ -237,7 +236,11 @@ class PLATFORM_EXPORT ScriptState : public GarbageCollected<ScriptState> {
   }
 
  protected:
-  ScriptState(v8::Local<v8::Context>, DOMWrapperWorld*, scheduler::EventLoop*);
+  ScriptState(v8::Local<v8::Context>, DOMWrapperWorld*);
+
+  // Returns the active EventLoop for this context. Callers must ensure
+  // ContextIsValid() is true.
+  virtual scheduler::EventLoop& GetEventLoop() const = 0;
 
  private:
   // This is de-facto a `raw_ref`, but actually using `raw_ref` here

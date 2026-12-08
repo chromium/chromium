@@ -120,6 +120,11 @@ class LocalWindowProxyManager
 
   void SetAbortScriptExecution(
       v8::Context::AbortScriptExecutionCallback callback);
+
+  // Reassigns the microtask queue on all initialized contexts (main and
+  // isolated worlds) when the window's agent changes while contexts are reused.
+  // `microtask_queue` must be non-null.
+  void SetMicrotaskQueue(v8::MicrotaskQueue* microtask_queue);
 };
 
 class RemoteWindowProxyManager

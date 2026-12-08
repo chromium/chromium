@@ -103,6 +103,7 @@
 #include "third_party/blink/public/platform/web_url_request.h"
 #include "third_party/blink/public/platform/web_url_response.h"
 #include "third_party/blink/public/test/test_web_frame_content_dumper.h"
+#include "third_party/blink/public/web/web_agent_cluster_key.h"
 #include "third_party/blink/public/web/web_console_message.h"
 #include "third_party/blink/public/web/web_document.h"
 #include "third_party/blink/public/web/web_document_loader.h"
@@ -113,6 +114,7 @@
 #include "third_party/blink/public/web/web_local_frame_client.h"
 #include "third_party/blink/public/web/web_local_frame_metrics_observer.h"
 #include "third_party/blink/public/web/web_local_frame_observer.h"
+#include "third_party/blink/public/web/web_navigation_params.h"
 #include "third_party/blink/public/web/web_navigation_timings.h"
 #include "third_party/blink/public/web/web_navigation_type.h"
 #include "third_party/blink/public/web/web_print_page_description.h"
@@ -164,6 +166,7 @@
 #include "third_party/blink/renderer/core/events/mouse_event.h"
 #include "third_party/blink/renderer/core/execution_context/agent.h"
 #include "third_party/blink/renderer/core/execution_context/security_context.h"
+#include "third_party/blink/renderer/core/execution_context/window_agent.h"
 #include "third_party/blink/renderer/core/exported/web_view_impl.h"
 #include "third_party/blink/renderer/core/frame/browser_controls.h"
 #include "third_party/blink/renderer/core/frame/event_handler_registry.h"
@@ -224,6 +227,8 @@
 #include "third_party/blink/renderer/core/testing/wait_for_event.h"
 #include "third_party/blink/renderer/platform/bindings/dom_wrapper_world.h"
 #include "third_party/blink/renderer/platform/exported/wrapped_resource_request.h"
+#include "third_party/blink/renderer/platform/heap/persistent.h"
+#include "third_party/blink/renderer/platform/heap/thread_state.h"
 #include "third_party/blink/renderer/platform/keyboard_codes.h"
 #include "third_party/blink/renderer/platform/loader/fetch/fetch_context.h"
 #include "third_party/blink/renderer/platform/loader/fetch/raw_resource.h"
@@ -12740,6 +12745,59 @@ static void EnableGlobalReuseForUnownedMainFrames(WebSettings* settings) {
   settings->SetShouldReuseGlobalForUnownedMainFrame(true);
 }
 
+namespace {
+
+constexpr int32_t kTestIsolatedWorldId = 42;
+
+void EnableGlobalReuseWithSiteKeyedAgents(WebSettings* settings) {
+  EnableGlobalReuseForUnownedMainFrames(settings);
+  // Default is true in unit tests; disable so WindowAgents are site-keyed.
+  settings->SetAllowUniversalAccessFromFileURLs(false);
+}
+
+// Initializes `world`, commits a cross-site navigation that reuses the window
+// with a new site-keyed WindowAgent, verifies the old agent is GC'd, and checks
+// ScriptState::EnqueueMicrotask() runs on the new agent's EventLoop.
+void ReuseGlobalWithNewAgentAndVerifyMicrotask(WebLocalFrameImpl* main_frame,
+                                               DOMWrapperWorld& world) {
+  LocalFrame* frame = main_frame->GetFrame();
+  LocalDOMWindow* initial_window = frame->DomWindow();
+  WeakPersistent<Agent> initial_agent = initial_window->GetAgent();
+  ASSERT_TRUE(initial_agent);
+  ScriptState* script_state = ToScriptState(frame, world);
+  ASSERT_TRUE(script_state);
+
+  const KURL url = ToKURL("http://example.com/");
+  auto params = WebNavigationParams::CreateWithEmptyHTMLForTesting(url);
+  params->agent_cluster_key = WebAgentClusterKey(url);
+  MockPolicyContainerHost policy_container_host;
+  params->policy_container = std::make_unique<WebPolicyContainer>(
+      WebPolicyContainerPolicies(),
+      policy_container_host.BindNewEndpointAndPassDedicatedRemote());
+  main_frame->CommitNavigation(std::move(params), /*extra_data=*/nullptr);
+  frame_test_helpers::PumpPendingRequestsForFrameToLoad(main_frame);
+
+  ASSERT_EQ(initial_window, frame->DomWindow());
+  ASSERT_EQ(script_state, ToScriptState(frame, world));
+  ASSERT_NE(initial_agent.Get(), frame->DomWindow()->GetAgent());
+  ThreadState::Current()->CollectAllGarbageForTesting();
+  ASSERT_FALSE(initial_agent);
+
+  scheduler::EventLoop* event_loop =
+      frame->DomWindow()->GetAgent()->event_loop();
+  EXPECT_EQ(event_loop->microtask_queue(),
+            script_state->GetContext()->GetMicrotaskQueue());
+  bool callback_ran = false;
+  script_state->EnqueueMicrotask(
+      blink::BindOnce([](bool* ran, ScriptState*) { *ran = true; },
+                      Unretained(&callback_ran)));
+  EXPECT_FALSE(callback_ran);
+  event_loop->PerformMicrotaskCheckpoint();
+  EXPECT_TRUE(callback_ran);
+}
+
+}  // namespace
+
 // A main frame with no opener should have a unique security origin. Thus, the
 // global should never be reused on the initial navigation.
 TEST(WebFrameGlobalReuseTest, MainFrameWithNoOpener) {
@@ -12818,6 +12876,81 @@ TEST(WebFrameGlobalReuseTest, ReuseForMainFrameIfEnabled) {
             ToCoreString(isolate,
                          result->ToString(main_frame->MainWorldScriptContext())
                              .ToLocalChecked()));
+}
+
+// Regression test for crbug.com/568895051.
+TEST(WebFrameGlobalReuseTest, EnqueueMicrotaskAfterGlobalReuse) {
+  test::TaskEnvironment task_environment;
+  frame_test_helpers::WebViewHelper helper;
+  helper.InitializeWithSettings(EnableGlobalReuseWithSiteKeyedAgents);
+  WebLocalFrameImpl* main_frame = helper.LocalMainFrame();
+  v8::Isolate* isolate = helper.GetAgentGroupScheduler().Isolate();
+  v8::HandleScope scope(isolate);
+
+  ASSERT_NO_FATAL_FAILURE(ReuseGlobalWithNewAgentAndVerifyMicrotask(
+      main_frame, DOMWrapperWorld::MainWorld(isolate)));
+
+  main_frame->ExecuteScript(WebScriptSource(
+      "var ran = false;"
+      "const [s1] = new ReadableStream({start(c) { c.enqueue(1); }}).tee();"
+      "s1.getReader().read().then(() => { ran = true; });"));
+  v8::Local<v8::Value> result =
+      main_frame->ExecuteScriptAndReturnValue(WebScriptSource("ran"));
+  EXPECT_TRUE(!result.IsEmpty() && result->IsTrue());
+}
+
+// Reusing the global with only an isolated world initialized must skip the
+// uninitialized main world and update the isolated world's microtask queue.
+TEST(WebFrameGlobalReuseTest, IsolatedWorldMicrotasksAfterGlobalReuse) {
+  test::TaskEnvironment task_environment;
+  frame_test_helpers::WebViewHelper helper;
+  helper.InitializeWithSettings(EnableGlobalReuseWithSiteKeyedAgents);
+  WebLocalFrameImpl* main_frame = helper.LocalMainFrame();
+  v8::Isolate* isolate = helper.GetAgentGroupScheduler().Isolate();
+  v8::HandleScope scope(isolate);
+  DOMWrapperWorld* world =
+      DOMWrapperWorld::EnsureIsolatedWorld(isolate, kTestIsolatedWorldId);
+
+  ASSERT_NO_FATAL_FAILURE(
+      ReuseGlobalWithNewAgentAndVerifyMicrotask(main_frame, *world));
+  ASSERT_TRUE(ToV8ContextMaybeEmpty(main_frame->GetFrame(),
+                                    DOMWrapperWorld::MainWorld(isolate))
+                  .IsEmpty());
+
+  main_frame->ExecuteScriptInIsolatedWorld(
+      kTestIsolatedWorldId,
+      WebScriptSource(
+          "var ran = false; Promise.resolve().then(() => { ran = true; });"),
+      BackForwardCacheAware::kAllow);
+  v8::Local<v8::Value> result =
+      main_frame->ExecuteScriptInIsolatedWorldAndReturnValue(
+          kTestIsolatedWorldId, WebScriptSource("ran"),
+          BackForwardCacheAware::kAllow);
+  EXPECT_TRUE(!result.IsEmpty() && result->IsTrue());
+}
+
+// Reassigning the same WindowAgent while a context is entered must be a no-op
+// so V8's Context::SetMicrotaskQueue() API checks are not tripped.
+TEST(WebFrameGlobalReuseTest, ResetWindowAgentSameAgentWhileContextEntered) {
+  test::TaskEnvironment task_environment;
+  frame_test_helpers::WebViewHelper helper;
+  helper.Initialize();
+  LocalFrame* frame = helper.LocalMainFrame()->GetFrame();
+  v8::Isolate* isolate = helper.GetAgentGroupScheduler().Isolate();
+  v8::HandleScope scope(isolate);
+  ScriptState* script_state = ToScriptState(
+      frame,
+      *DOMWrapperWorld::EnsureIsolatedWorld(isolate, kTestIsolatedWorldId));
+  ASSERT_TRUE(script_state);
+  auto* window_agent = To<WindowAgent>(frame->DomWindow()->GetAgent());
+
+  ScriptState::Scope context_scope(script_state);
+  v8::MicrotasksScope microtasks_scope(
+      isolate, window_agent->event_loop()->microtask_queue(),
+      v8::MicrotasksScope::kDoNotRunMicrotasks);
+  frame->DomWindow()->ResetWindowAgent(window_agent);
+  EXPECT_EQ(window_agent->event_loop()->microtask_queue(),
+            script_state->GetContext()->GetMicrotaskQueue());
 }
 
 // blink::mojom::LocalFrameHost instance that intercepts DownloadURL() calls.
