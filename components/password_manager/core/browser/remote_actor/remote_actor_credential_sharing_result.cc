@@ -5,29 +5,12 @@
 #include "components/password_manager/core/browser/remote_actor/remote_actor_credential_sharing_result.h"
 
 #include <optional>
-#include <string_view>
 
 #include "base/metrics/histogram_functions.h"
-#include "base/notreached.h"
 #include "base/strings/strcat.h"
+#include "components/password_manager/core/browser/remote_actor/remote_actor_utils.h"
 
 namespace password_manager {
-
-namespace {
-
-std::string_view GetActorTypeHistogramToken(RemoteActorType actor_type) {
-  // LINT.IfChange(RemoteActorTypeVariants)
-  switch (actor_type) {
-    case RemoteActorType::kGemini:
-      return "Gemini";
-    case RemoteActorType::kSearch:
-      return "Search";
-  }
-  // LINT.ThenChange(//tools/metrics/histograms/metadata/password/histograms.xml:RemoteActorTypeVariants)
-  NOTREACHED();
-}
-
-}  // namespace
 
 void LogRemoteActorCredentialSharingResult(
     RemoteActorCredentialSharingResult result,
@@ -37,7 +20,8 @@ void LogRemoteActorCredentialSharingResult(
   if (actor_type.has_value()) {
     base::UmaHistogramEnumeration(
         base::StrCat({"PasswordManager.RemoteActorCredentialSharing.",
-                      GetActorTypeHistogramToken(*actor_type), ".Result"}),
+                      GetRemoteActorTypeHistogramToken(*actor_type),
+                      ".Result"}),
         result);
   }
 }

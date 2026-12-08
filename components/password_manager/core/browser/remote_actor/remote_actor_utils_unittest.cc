@@ -11,6 +11,7 @@
 #include "base/memory/scoped_refptr.h"
 #include "base/test/task_environment.h"
 #include "components/password_manager/core/browser/password_store/test_password_store.h"
+#include "components/password_manager/core/common/remote_actor/remote_actor_credential_sharing_policy.h"
 #include "components/signin/public/base/consent_level.h"
 #include "components/signin/public/identity_manager/identity_test_environment.h"
 #include "components/sync/base/user_selectable_type.h"
@@ -231,6 +232,16 @@ TEST(RemoteActorUtilsTest, GetSyncedStore) {
 
   account_store->ShutdownOnUIThread();
   profile_store->ShutdownOnUIThread();
+}
+
+TEST(RemoteActorUtilsTest, GetActorTypeHistogramToken) {
+  EXPECT_EQ(GetRemoteActorTypeHistogramToken(RemoteActorType::kGemini),
+            "Gemini");
+  EXPECT_EQ(GetRemoteActorTypeHistogramToken(RemoteActorType::kSearch),
+            "Search");
+  for (RemoteActorType actor_type : kAllRemoteActorTypes) {
+    EXPECT_FALSE(GetRemoteActorTypeHistogramToken(actor_type).empty());
+  }
 }
 
 }  // namespace

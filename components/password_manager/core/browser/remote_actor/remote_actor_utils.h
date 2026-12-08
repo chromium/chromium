@@ -11,6 +11,7 @@
 #include "base/memory/raw_ptr.h"
 #include "base/types/expected.h"
 #include "components/password_manager/core/browser/password_form.h"
+#include "components/password_manager/core/common/remote_actor/remote_actor_credential_sharing_policy.h"
 #include "url/gurl.h"
 #include "url/origin.h"
 
@@ -70,6 +71,10 @@ base::expected<RemoteActorSyncedStore, RemoteActorSyncedStoreError>
 GetRemoteActorSyncedStore(const syncer::SyncService* sync_service,
                           PasswordStoreInterface* profile_store,
                           PasswordStoreInterface* account_store);
+
+// Returns the histogram variant token name (e.g. `"Gemini"`, `"Search"`) for
+// `actor_type`.
+std::string_view GetRemoteActorTypeHistogramToken(RemoteActorType actor_type);
 
 }  // namespace password_manager
 
