@@ -154,18 +154,14 @@ IN_PROC_BROWSER_TEST_F(ContextualTasksBrowserTest, MAYBE_App_History) {
 
 // TODO(crbug.com/565086795): Flaky on Android.
 #if BUILDFLAG(IS_ANDROID)
-#define MAYBE_App_TracksFinishedTopLevelNavigation \
-  DISABLED_App_TracksFinishedTopLevelNavigation
 #define MAYBE_App_TracksFinishedTopLevelNavigationRace \
   DISABLED_App_TracksFinishedTopLevelNavigationRace
 #else
-#define MAYBE_App_TracksFinishedTopLevelNavigation \
-  App_TracksFinishedTopLevelNavigation
 #define MAYBE_App_TracksFinishedTopLevelNavigationRace \
   App_TracksFinishedTopLevelNavigationRace
 #endif
 IN_PROC_BROWSER_TEST_F(ContextualTasksBrowserTest,
-                       MAYBE_App_TracksFinishedTopLevelNavigation) {
+                       App_TracksFinishedTopLevelNavigation) {
   RunTest("contextual_tasks/app_test.js",
           "runMochaTest('ContextualTasksAppNavigationTest', "
           "'tracks finished top level navigation')");
