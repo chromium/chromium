@@ -13,6 +13,7 @@
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/run_until.h"
 #include "base/test/scoped_feature_list.h"
+#include "base/time/time.h"
 #include "chrome/app/vector_icons/vector_icons.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/ui/browser_element_identifiers.h"
@@ -31,6 +32,7 @@
 #include "chrome/browser/ui/views/test/split_view_interactive_test_mixin.h"
 #include "chrome/browser/ui/views/toolbar/split_tabs_button.h"
 #include "chrome/browser/ui/views/toolbar/toolbar_accessibility_test.h"
+#include "chrome/browser/ui/views/toolbar/webui_test_utils.h"
 #include "chrome/browser/ui/views/toolbar/webui_toolbar_web_view.h"
 #include "chrome/browser/ui/waap/initial_web_ui_manager.h"
 #include "chrome/common/chrome_features.h"
@@ -154,6 +156,9 @@ class SplitTabButtonInteractiveTest
                          views::kElementIdentifierKey, kToolbarWebViewId);
                    }),
           InstrumentNonTabWebView(kToolbarWebContentsId, kToolbarWebViewId));
+      // Don't suppress tests quickly clicking the button.
+      ASSERT_TRUE(SetWebUIToolbarClickSuppressionThreshold(browser(),
+                                                           base::TimeDelta()));
     }
 
     ConfigureAccessibilityForWebUITest(GetParam());

@@ -184,7 +184,7 @@ class WebUIToolbarExtensionsContainer::ActionInfo {
     result->is_visible = extensions_container_->IsActionVisibleOnToolbar(id);
     result->is_pinned_by_default_iph_anchor =
         extensions_container_->pinned_by_default_iph_extension_id_ == id;
-    result->highlighted =
+    result->is_context_menu_visible =
         extensions_container_->context_menu_ &&
         extensions_container_->context_menu_->action_id() == id;
 
@@ -249,7 +249,7 @@ WebUIToolbarExtensionsContainer::WebUIToolbarExtensionsContainer(
           request_access_sequence_number_);
   request_access_button_->is_visible = false;
   request_access_button_->force_visible = false;
-  request_access_button_->highlighted = false;
+  request_access_button_->is_context_menu_visible = false;
   request_access_button_->flat_edge = extensions_bar::mojom::FlatEdge::kEnd;
 
   toolbar_view_model_observation_.Observe(&toolbar_view_model_);

@@ -696,7 +696,7 @@ suite('ToolbarActionContainerMixinTest', function() {
         forceVisible: false,
         icon: {handleId: 0n},
         isPinnedByDefaultIphAnchor: false,
-        highlighted: false,
+        isContextMenuVisible: false,
         text: '',
         flatEdge: FlatEdge.kNone,
       }];

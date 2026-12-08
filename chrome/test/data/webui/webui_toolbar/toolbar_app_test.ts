@@ -98,6 +98,7 @@ function createMockToolbarState() {
       location: 0,
       isPinned: false,
       isContextMenuVisible: false,
+      isActionMenuVisible: false,
       shouldBeShown: false,
       menuOpenToken: 0,
     },

@@ -10,7 +10,7 @@ import {loadTimeData} from '//resources/js/load_time_data.js';
 import {TrackedElementManager} from '//resources/js/tracked_element/tracked_element_manager.js';
 import {CrLitElement} from '//resources/lit/v3_0/lit.rollup.js';
 import type {PropertyValues} from '//resources/lit/v3_0/lit.rollup.js';
-import {getContextMenuPosition, getContextMenuSourceType, HelpBubbleAnchorMixin, HighlightTracker} from '/shared/toolbar_button.js';
+import {BUTTON_RIGHT, getContextMenuPosition, getContextMenuSourceType, HelpBubbleAnchorMixin, HighlightTracker} from '/shared/toolbar_button.js';
 import {ContextMenuType} from '/shared/toolbar_ui_api_data_model.mojom-webui.js';
 import type {GlicButtonState} from '/shared/toolbar_ui_api_data_model.mojom-webui.js';
 
@@ -64,7 +64,17 @@ export class GlicButtonElement extends GlicButtonElementBase {
   accessor label: string = loadTimeData.getString('glicButtonLabel');
 
   highlightTracker: HighlightTracker = new HighlightTracker();
+  // Tracks whether this button's context menu is showing.
+  contextMenuTracker: HighlightTracker = new HighlightTracker(BUTTON_RIGHT);
   private browserProxy_: BrowserProxy = BrowserProxyImpl.getInstance();
+
+  override willUpdate(changedProperties: PropertyValues<this>) {
+    super.willUpdate(changedProperties);
+    if (changedProperties.has('state')) {
+      this.contextMenuTracker.onHighlightChanged(
+          this.state.isContextMenuVisible);
+    }
+  }
 
   override updated(changedProperties: PropertyValues<this>) {
     super.updated(changedProperties);
@@ -114,6 +124,11 @@ export class GlicButtonElement extends GlicButtonElementBase {
         loadTimeData.getString('glicButtonAccName');
   }
 
+  protected onPointerdown_(e: PointerEvent) {
+    this.highlightTracker.onPointerdown(e);
+    this.contextMenuTracker.onPointerdown(e);
+  }
+
   protected onClick_(e: PointerEvent) {
     if (!this.highlightTracker.shouldSkipClick(e)) {
       TrackedElementManager.getInstance().notifyElementActivated(this);
@@ -121,8 +136,11 @@ export class GlicButtonElement extends GlicButtonElementBase {
     }
   }
 
-  protected onContextmenu_(e: MouseEvent) {
+  protected onContextmenu_(e: PointerEvent) {
     e.preventDefault();
+    if (this.contextMenuTracker.shouldSkipClick(e)) {
+      return;
+    }
     this.browserProxy_.toolbarUIHandler.showContextMenu(
         ContextMenuType.kGlic, getContextMenuPosition(this),
         getContextMenuSourceType(e), /*showMenuToken=*/ null);

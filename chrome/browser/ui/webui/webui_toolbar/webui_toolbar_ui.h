@@ -129,7 +129,7 @@ class WebUIToolbarUI : public TopChromeWebUIController,
   virtual void OnToolbarStateChanged(
       const toolbar_ui_api::mojom::ToolbarState& state);
   void OnFocusRequested(toolbar_ui_api::mojom::FocusRequestTarget target);
-  void ShowSplitTabsContextMenu();
+  void ShowSplitTabsActionMenu();
 
   // Blocks until every ToolbarUIObserver message sent so far has been
   // dispatched by the WebUI. No-op before the service is bound.

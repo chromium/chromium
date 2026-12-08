@@ -13,8 +13,8 @@ export function getHtml(this: SplitTabsButtonElement) {
     .buttonTabIndex="${0}" @click="${this.onClick}"
     @contextmenu="${this.onContextmenu}" @pointerdown="${this.onPointerdown}"
     .tooltip="${this.getTooltip_()}" .ariaLabel="${this.getLabel()}"
-    .ariaHasPopup="${String(this.state.isCurrentTabSplit)}"
-    ?is-menu-open="${this.state.isContextMenuVisible}"
+    .ariaHasPopup="${String(this.state.isCurrentTabSplit)}" ?is-menu-open="${
+        this.state.isContextMenuVisible || this.state.isActionMenuVisible}"
     ?is-activated="${this.state.isCurrentTabSplit}">
   <cr-icon slot="prefix-icon" icon="${this.getIcon()}" flip-in-rtl></cr-icon>
 </toolbar-chip-button>

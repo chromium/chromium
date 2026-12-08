@@ -399,6 +399,8 @@ export class ReloadButtonElement extends ReloadButtonElementBase {
       this.updateTooltip_();
       this.updateState_(/*force=*/ !previousState ||
                         this.state.stateToken !== previousState.stateToken);
+      this.pressHandler_.onContextMenuVisibilityChanged(
+          this.state.isContextMenuVisible);
     }
 
     if (changedPrivateProperties.has('hasHelpBubble')) {

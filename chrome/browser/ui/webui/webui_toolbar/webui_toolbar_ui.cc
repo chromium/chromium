@@ -467,9 +467,9 @@ void WebUIToolbarUI::OnFocusRequested(
   }
 }
 
-void WebUIToolbarUI::ShowSplitTabsContextMenu() {
+void WebUIToolbarUI::ShowSplitTabsActionMenu() {
   if (toolbar_ui_service_) {
-    toolbar_ui_service_->ShowSplitTabsContextMenu();
+    toolbar_ui_service_->ShowSplitTabsActionMenu();
   }
 }
 

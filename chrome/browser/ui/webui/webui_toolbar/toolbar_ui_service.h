@@ -139,7 +139,7 @@ class ToolbarUIService : public toolbar_ui_api::mojom::ToolbarUIService {
 
   void OnToolbarStateChanged(const mojom::ToolbarState& state);
   void OnFocusRequested(toolbar_ui_api::mojom::FocusRequestTarget target);
-  void ShowSplitTabsContextMenu();
+  void ShowSplitTabsActionMenu();
 
   // Blocks until every ToolbarUIObserver message sent so far has been
   // dispatched by the WebUI.

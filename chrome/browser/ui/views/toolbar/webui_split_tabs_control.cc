@@ -119,7 +119,7 @@ void WebUISplitTabsControl::HandleContextMenuOverflowClick() {
   // hidden, so the renderer will need to first show it and then calculate the
   // coordinates for the menu.
   if (WebUIToolbarUI* web_ui = delegate_->GetWebUIToolbarUI()) {
-    web_ui->ShowSplitTabsContextMenu();
+    web_ui->ShowSplitTabsActionMenu();
   }
 }
 
@@ -127,6 +127,7 @@ void WebUISplitTabsControl::RunMenuAt(const gfx::Rect& screen_rect,
                                       ui::mojom::MenuSourceType source_type,
                                       bool is_action_menu) {
   last_source_type_for_testing_ = source_type;
+  is_action_menu_ = is_action_menu;
   if (is_action_menu) {
     menu_runner_ = std::make_unique<views::MenuRunner>(
         split_tab_menu_.get(), views::MenuRunner::HAS_MNEMONICS,
@@ -187,7 +188,9 @@ void WebUISplitTabsControl::UpdateState() {
   state->is_current_tab_split = s.is_split;
   state->location = s.location;
   state->should_be_shown = pin_state_.GetValue() || s.is_split;
-  state->is_context_menu_visible = menu_runner_ && menu_runner_->IsRunning();
+  const bool is_menu_running = menu_runner_ && menu_runner_->IsRunning();
+  state->is_action_menu_visible = is_menu_running && is_action_menu_;
+  state->is_context_menu_visible = is_menu_running && !is_action_menu_;
   state->menu_open_token = menu_open_token_;
   UpdateVisibility(state.get());
   delegate_->OnSplitTabsControlStateChanged(std::move(state));

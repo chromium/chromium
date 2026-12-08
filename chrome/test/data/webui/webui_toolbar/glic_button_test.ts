@@ -327,6 +327,49 @@ suite('GlicButtonTest', function() {
     assertEquals(ContextMenuType.kGlic, menuType);
   });
 
+  test('SkipsReopeningContextMenuWhenRightClickDismissedIt', async function() {
+    const rightClick = (pointerType: string = 'mouse') => {
+      element.$.button.dispatchEvent(new PointerEvent(
+          'pointerdown', {button: 2, pointerType: 'mouse', bubbles: true}));
+      element.$.button.dispatchEvent(new PointerEvent('contextmenu', {
+        button: 2,
+        pointerType,
+        bubbles: true,
+        cancelable: true,
+      }));
+    };
+    const setContextMenuVisible = async (isContextMenuVisible: boolean) => {
+      element.state = {...element.state, isContextMenuVisible};
+      await element.updateComplete;
+    };
+    const showContextMenuCalls = () =>
+        browserProxy.toolbarUIHandler.getCallCount('showContextMenu');
+
+    // When the context menu isn't showing, a right-click opens it.
+    rightClick();
+    assertEquals(1, showContextMenuCalls());
+
+    // A right-click while the context menu is showing doesn't reopen it.
+    await setContextMenuVisible(true);
+    rightClick();
+    assertEquals(1, showContextMenuCalls());
+
+    // Nor does a right-click arriving just after the menu closed.
+    await setContextMenuVisible(false);
+    rightClick();
+    assertEquals(1, showContextMenuCalls());
+
+    // A right-click well after the menu closed opens it again.
+    element.contextMenuTracker.lastUnhighlightedTime = performance.now() - 200;
+    rightClick();
+    assertEquals(2, showContextMenuCalls());
+
+    // Keyboard-initiated context menus are never skipped.
+    await setContextMenuVisible(true);
+    rightClick(/*pointerType=*/ '');
+    assertEquals(3, showContextMenuCalls());
+  });
+
   test('StateUpdatesShouldShow', async function() {
     assertFalse(element.state.shouldShow);
     assertFalse(element.shouldBeShown());

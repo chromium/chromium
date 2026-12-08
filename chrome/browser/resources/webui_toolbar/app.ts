@@ -236,6 +236,7 @@ export class ToolbarAppElement extends AppElementBase {
       location: SplitTabActiveLocation.kStart,
       shouldBeShown: false,
       isContextMenuVisible: false,
+      isActionMenuVisible: false,
       menuOpenToken: 0,
     },
     backForwardControlState: {

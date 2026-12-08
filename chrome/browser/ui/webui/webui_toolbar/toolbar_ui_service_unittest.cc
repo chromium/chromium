@@ -74,7 +74,7 @@ class Observer : public mojom::ToolbarUIObserver {
   void OnFocusRequested(
       toolbar_ui_api::mojom::FocusRequestTarget target) override {}
 
-  void ShowSplitTabsContextMenu() override {}
+  void ShowSplitTabsActionMenu() override {}
 
   void FlushForTesting() { receiver_.FlushForTesting(); }
 

@@ -52,7 +52,7 @@ class MockToolbarUIObserver : public toolbar_ui_api::mojom::ToolbarUIObserver {
               (toolbar_ui_api::mojom::FocusRequestTarget target),
               (override));
 
-  MOCK_METHOD(void, ShowSplitTabsContextMenu, (), (override));
+  MOCK_METHOD(void, ShowSplitTabsActionMenu, (), (override));
 
  private:
   mojo::Receiver<toolbar_ui_api::mojom::ToolbarUIObserver> receiver_{this};

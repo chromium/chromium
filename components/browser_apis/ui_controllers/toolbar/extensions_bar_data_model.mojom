@@ -57,8 +57,8 @@ struct ExtensionActionInfo {
   // while that IPH is pending or showing for this extension.
   bool is_pinned_by_default_iph_anchor;
 
-  // Should this button appear highlighted?
-  bool highlighted;
+  // True if this button's context menu is currently visible.
+  bool is_context_menu_visible;
 
   // Text to put in the button (e.g. for the request access button).
   mojo_base.mojom.String16 text;

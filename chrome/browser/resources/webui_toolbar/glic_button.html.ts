@@ -17,8 +17,7 @@ export function getHtml(this: GlicButtonElement) {
     ?is-menu-open="${this.state.open || this.state.isContextMenuVisible}"
     .tooltip="${this.getTooltip_()}" .ariaLabel="${this.getAriaLabel_()}"
     .ariaExpanded="${this.state.open ? 'true' : 'false'}"
-    .ariaHasPopup="${'dialog'}"
-    @pointerdown="${this.highlightTracker.onPointerdown}"
+    .ariaHasPopup="${'dialog'}" @pointerdown="${this.onPointerdown_}"
     @click="${this.onClick_}" @contextmenu="${this.onContextmenu_}">
   ${this.state.open ? html`
     <cr-icon slot="prefix-icon" id="icon" icon="webui-toolbar:glic_button">

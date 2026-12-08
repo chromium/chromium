@@ -10,14 +10,14 @@ export function getHtml(this: ExtensionElement) {
   return html`<!--_html_template_start_-->
 <toolbar-chip-button id="button"
     class="${this.hasHelpBubble ? 'help-anchor-highlight' : ''}"
-    ?is-menu-open="${this.state.highlighted || this.trackedHighlighted}"
+    ?is-menu-open="${
+        this.state.isContextMenuVisible || this.trackedHighlighted}"
     .tooltip="${this.state.tooltip}" .buttonTabIndex="${0}"
     .ariaLabel="${this.state.accessibleName || this.state.tooltip}"
     .ariaHasPopup="${'menu'}" .flatEdge="${this.getFlatEdge_()}"
     ?has-label="${!!this.state.text}" draggable="${this.isDraggable()}"
     @dragstart="${this.onDragstart}" @dragend="${this.onDragend}"
-    @keydown="${this.onKeydown}"
-    @pointerdown="${this.highlightTracker.onPointerdown}"
+    @keydown="${this.onKeydown}" @pointerdown="${this.onPointerdown_}"
     @click="${this.onClick_}" @contextmenu="${this.onContextmenu_}">
   ${this.state.icon && this.state.icon.handleId !== 0n ? html`
     <icon-from-table slot="prefix-icon" .iconHandle="${this.state.icon}">

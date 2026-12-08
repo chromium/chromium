@@ -29,10 +29,10 @@ interface ToolbarUIObserver {
   // which one.
   OnFocusRequested(FocusRequestTarget target);
 
-  // Requests that JavaScript show the split tabs menu. Although the browser
-  // process is responsible for showing the menu, only the WebUI can determine
-  // the button's location and ensure it's visible before anchoring.
-  ShowSplitTabsContextMenu();
+  // Requests that JavaScript show the split tabs action menu. Although the
+  // browser process is responsible for showing the menu, only the WebUI can
+  // determine the button's location and ensure it's visible before anchoring.
+  ShowSplitTabsActionMenu();
 };
 
 // Initial state returned by ToolbarUIService.GetInitialState(). Contains the

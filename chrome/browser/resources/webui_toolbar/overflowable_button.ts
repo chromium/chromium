@@ -33,6 +33,13 @@ export interface OverflowableButtonState {
   isContextMenuVisible?: boolean;
 
   /**
+   * When present and true, the button's action menu is visible and the button
+   * will not be hidden due to overflow, though if `shouldBeShown` is false,
+   * it's assumed to take priority.
+   */
+  isActionMenuVisible?: boolean;
+
+  /**
    * When present and true, the button will never be hidden due to overflow.
    * If `shouldBeShown` is false, should be undefined or null.
    *
@@ -42,12 +49,12 @@ export interface OverflowableButtonState {
   preventOverflow?: boolean|null;
 
   /**
-   * Ignored if `isContextMenuVisible` is not present. If this field is present,
-   * invoking OverflowableButtonMixin.showContextMenuAndPreventOverflow() will
-   * cause the class to keep `state.isContextMenuVisible` set to true until the
+   * Ignored if `isActionMenuVisible` is not present. If this field is present,
+   * invoking OverflowableButtonMixin.showActionMenuAndPreventOverflow() will
+   * cause the class to keep `state.isActionMenuVisible` set to true until the
    * browser process has echoed back the `menuOpenToken` value the
    * OverflowableButtonMixin most recently sent to the browser when its
-   * showContextMenuAndPreventOverflow() method was invoked. The
+   * showActionMenuAndPreventOverflow() method was invoked. The
    * OverflowableButtonMixin is expected to be the sole class to manage
    * `menuOpenToken` for a button that uses it.
    */
@@ -76,7 +83,7 @@ export interface OverflowableButton extends ResponsiveControl {
    * keeps the OverflowableButton visible until it has been echoed back in an
    * update of `state`.
    */
-  showContextMenuAndPreventOverflow(
+  showActionMenuAndPreventOverflow(
       menuType: ContextMenuType, sourceType: MenuSourceType): void;
 }
 
@@ -86,7 +93,7 @@ export interface OverflowableButton extends ResponsiveControl {
  * the overflow menu.
  *
  * Implements all methods of ResponsiveControl, so classes using the mixin only
- * need to provide a `state` field and call showContextMenuAndPreventOverflow()
+ * need to provide a `state` field and call showActionMenuAndPreventOverflow()
  * when appropriate. See `OverflowableButtonState` above for more details.
  * Subclasses also need to bubble up a `request-layout` event to the app-toolbar
  * if their preferred or minimum size changes, except when `state.shouldBeShown`
@@ -119,10 +126,11 @@ export const OverflowableButtonMixin =
         }
 
         shouldPreventOverflow(): boolean {
-          // These use `=== true` because both can be undefined or bool, and
+          // These use `=== true` because they can be undefined or bool, and
           // `preventOverflow` may also be null, when `shouldBeShown` is false.
           return this.state.preventOverflow === true ||
-              this.state.isContextMenuVisible === true;
+              this.state.isContextMenuVisible === true ||
+              this.state.isActionMenuVisible === true;
         }
 
         setToMinWidth() {
@@ -208,9 +216,9 @@ export const OverflowableButtonMixin =
                 this.menuOpenToken_ = this.state.menuOpenToken;
               } else if (this.state.menuOpenToken !== this.menuOpenToken_) {
                 // If the browser hasn't caught up with `menuOpenToken_` yet,
-                // keep `isContextMenuVisible` set to true. Since this modifies
-                // `state`, needs to in willUpdate() rather than updated().
-                this.state.isContextMenuVisible = true;
+                // keep `isActionMenuVisible` set to true. Since this modifies
+                // `state`, needs to be in willUpdate() rather than updated().
+                this.state.isActionMenuVisible = true;
               }
             }
           }
@@ -241,6 +249,8 @@ export const OverflowableButtonMixin =
                 oldState.shouldBeShown !== this.state.shouldBeShown ||
                 oldState.isContextMenuVisible !==
                     this.state.isContextMenuVisible ||
+                oldState.isActionMenuVisible !==
+                    this.state.isActionMenuVisible ||
                 oldState.preventOverflow !== this.state.preventOverflow) {
               this.fire('request-layout');
             }
@@ -248,25 +258,24 @@ export const OverflowableButtonMixin =
         }
 
         /**
-         * Shows the context menu with the provided parameters, and makes the
+         * Shows the action menu with the provided parameters, and makes the
          * button not overflow until the browser process has echoed back the
          * updated `menuOpenToken_` value. May only be used when the button's
-         * State has `menuOpenToken` and `isContextMenuVisible` fields.
+         * State has `menuOpenToken` and `isActionMenuVisible` fields.
          */
-        showContextMenuAndPreventOverflow(
+        showActionMenuAndPreventOverflow(
             menuType: ContextMenuType, sourceType: MenuSourceType) {
           // This is only supported if `state` has both `menuOpenToken` and
-          // `isContextMenuVisible` fields.
+          // `isActionMenuVisible` fields.
           assert(this.state.menuOpenToken !== undefined);
-          assert(this.state.isContextMenuVisible !== undefined);
+          assert(this.state.isActionMenuVisible !== undefined);
 
           // `shouldBeShown` is currently handled entirely by subclasses. Since
           // we need a visible button to get the location when showing a context
           // menu, just give up if the button can't be shown. We could consider
           // making this class set `shouldBeShow` to true whenever it sets
-          // `isContextMenuVisible` to true, to ensure buttons with context
-          // menus are always shown, as opposed to only preventing them from
-          // overflowing.
+          // `isActionMenuVisible` to true, to ensure buttons with menus are
+          // always shown, as opposed to only preventing them from overflowing.
           if (!this.shouldBeShown()) {
             return;
           }
@@ -274,7 +283,7 @@ export const OverflowableButtonMixin =
           // `>>> 0` is logically equivalent to casting to a uint32, which is
           // the type of the `menuOpenToken` field.
           this.menuOpenToken_ = (this.menuOpenToken_ + 1) >>> 0;
-          this.state.isContextMenuVisible = true;
+          this.state.isActionMenuVisible = true;
           // If this was overflowed, need to make visible and do a new layout
           // before getting the location to place the context menu.
           if (this.classList.contains('overflow-display-none')) {

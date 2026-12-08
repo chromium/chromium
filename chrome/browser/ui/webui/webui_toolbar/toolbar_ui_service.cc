@@ -98,9 +98,9 @@ void ToolbarUIService::OnFocusRequested(mojom::FocusRequestTarget target) {
   }
 }
 
-void ToolbarUIService::ShowSplitTabsContextMenu() {
+void ToolbarUIService::ShowSplitTabsActionMenu() {
   for (const auto& observer : observers_) {
-    observer->ShowSplitTabsContextMenu();
+    observer->ShowSplitTabsActionMenu();
   }
 }
 

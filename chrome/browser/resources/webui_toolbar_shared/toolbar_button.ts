@@ -271,6 +271,10 @@ function isMouseEventOverTarget(e: MouseEvent, target: HTMLElement) {
  *   @click="${this.onClick_}">
  * </cr-icon-button>
  * ```
+ *
+ * Consumers whose context menu visibility is known should report it via
+ * onContextMenuVisibilityChanged(), so that the right-click that dismisses the
+ * context menu doesn't immediately reopen it (see `HighlightTracker`).
  */
 export class PressHandler {
   // This follows what is done in the views' ToolbarButton. Public for tests.
@@ -294,6 +298,11 @@ export class PressHandler {
   // Do we expect the pointer to be captured between pointerDown and pointerUp?
   // Mostly true, but false for screen reader synthetic mouse clicks.
   private expectPointerCapture_: boolean = true;
+
+  // Tracks whether the context menu is showing, to avoid reopening it when the
+  // right-click that dismissed it is delivered to the button.
+  private contextMenuTracker_: HighlightTracker =
+      new HighlightTracker(BUTTON_RIGHT);
 
   // `canLongPress` is queried whenever a long press would otherwise be
   // triggered. If it returns false, `onLongPress` is not called. Mouse presses
@@ -400,7 +409,17 @@ export class PressHandler {
         e.clientY < rect.top || e.clientY > rect.bottom;
   }
 
+  /**
+   * Should be called whenever the visibility of the button's context menu
+   * changes. An arrow function so that it can be passed directly as a callback.
+   */
+  onContextMenuVisibilityChanged = (visible: boolean) => {
+    this.contextMenuTracker_.onHighlightChanged(visible);
+  };
+
   onPointerdown = (e: PointerEvent) => {
+    this.contextMenuTracker_.onPointerdown(e);
+
     // Ignore secondary pointers if we are actively listening to a primary
     // pointer. If the primary pointer's press ended without us being notified,
     // drop its state rather than ignoring all future presses.
@@ -511,6 +530,10 @@ export class PressHandler {
 
   onContextmenu = (e: PointerEvent) => {
     e.preventDefault();
+    // Don't reopen the context menu if this right-click dismissed it.
+    if (this.contextMenuTracker_.shouldSkipClick(e)) {
+      return;
+    }
     // For Mac Ctrl+LeftClick, the browser natively fires this event immediately
     // after pointerdown (no wait for pointerup), perfectly matching Views'
     // context menu timing.

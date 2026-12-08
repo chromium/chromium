@@ -73,6 +73,14 @@ export class BackForwardButtonElement extends BackForwardButtonElementBase {
   accessor glowUpEnabled: boolean =
       loadTimeData.getBoolean('enableBackForwardGlowUp');
 
+  override willUpdate(changedProperties: PropertyValues<this>) {
+    super.willUpdate(changedProperties);
+    if (changedProperties.has('state')) {
+      this.pressHandler_.onContextMenuVisibilityChanged(
+          this.state.isContextMenuVisible);
+    }
+  }
+
   override updated(changedProperties: PropertyValues<this>) {
     super.updated(changedProperties);
     if (changedProperties.has('windowIsMaximizedOrFullscreen')) {

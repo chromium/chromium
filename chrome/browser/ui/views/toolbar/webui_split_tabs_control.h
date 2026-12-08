@@ -86,6 +86,7 @@ class WebUISplitTabsControl : public TabStripModelObserver {
   std::unique_ptr<ui::MenuModel> split_tab_menu_;
   std::unique_ptr<views::MenuModelAdapter> menu_model_adapter_;
   std::unique_ptr<views::MenuRunner> menu_runner_;
+  bool is_action_menu_ = false;
 
   // Monotonically increasing count of times the renderer has requested the
   // context menu be shown. Wraps around at 2^32.

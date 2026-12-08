@@ -141,7 +141,7 @@ suite('Extensions', function() {
         forceVisible: false,
         icon: {handleId: 1n},
         isPinnedByDefaultIphAnchor: false,
-        highlighted: false,
+        isContextMenuVisible: false,
         text: '',
         flatEdge: FlatEdge.kNone,
       },
@@ -153,7 +153,7 @@ suite('Extensions', function() {
         forceVisible: false,
         icon: {handleId: 2n},
         isPinnedByDefaultIphAnchor: false,
-        highlighted: false,
+        isContextMenuVisible: false,
         text: '',
         flatEdge: FlatEdge.kNone,
       },
@@ -165,7 +165,7 @@ suite('Extensions', function() {
         forceVisible: true,
         icon: {handleId: 3n},
         isPinnedByDefaultIphAnchor: false,
-        highlighted: false,
+        isContextMenuVisible: false,
         text: '',
         flatEdge: FlatEdge.kNone,
       },
@@ -217,7 +217,7 @@ suite('Extensions', function() {
         forceVisible: false,
         icon: {handleId: 2n},
         isPinnedByDefaultIphAnchor: false,
-        highlighted: false,
+        isContextMenuVisible: false,
         text: '',
         flatEdge: FlatEdge.kNone,
       },
@@ -229,7 +229,7 @@ suite('Extensions', function() {
         forceVisible: false,
         icon: {handleId: 1n},
         isPinnedByDefaultIphAnchor: false,
-        highlighted: false,
+        isContextMenuVisible: false,
         text: '',
         flatEdge: FlatEdge.kNone,
       },
@@ -241,7 +241,7 @@ suite('Extensions', function() {
         forceVisible: true,
         icon: {handleId: 3n},
         isPinnedByDefaultIphAnchor: false,
-        highlighted: false,
+        isContextMenuVisible: false,
         text: '',
         flatEdge: FlatEdge.kNone,
       },
@@ -702,7 +702,7 @@ suite('Extensions', function() {
         forceVisible: false,
         icon: {handleId: 1n},
         isPinnedByDefaultIphAnchor: false,
-        highlighted: false,
+        isContextMenuVisible: false,
         text: '',
         flatEdge: FlatEdge.kNone,
       },
@@ -714,7 +714,7 @@ suite('Extensions', function() {
         forceVisible: false,
         icon: {handleId: 2n},
         isPinnedByDefaultIphAnchor: false,
-        highlighted: false,
+        isContextMenuVisible: false,
         text: '',
         flatEdge: FlatEdge.kNone,
       },
@@ -726,7 +726,7 @@ suite('Extensions', function() {
         forceVisible: false,
         icon: {handleId: 4n},
         isPinnedByDefaultIphAnchor: false,
-        highlighted: false,
+        isContextMenuVisible: false,
         text: '',
         flatEdge: FlatEdge.kNone,
       },
@@ -738,7 +738,7 @@ suite('Extensions', function() {
         forceVisible: true,
         icon: {handleId: 3n},
         isPinnedByDefaultIphAnchor: false,
-        highlighted: false,
+        isContextMenuVisible: false,
         text: '',
         flatEdge: FlatEdge.kNone,
       },
@@ -787,7 +787,7 @@ suite('Extensions', function() {
             forceVisible: false,
             icon: {handleId: 1n},
             isPinnedByDefaultIphAnchor: false,
-            highlighted: false,
+            isContextMenuVisible: false,
             text: '',
             flatEdge: FlatEdge.kNone,
           },
@@ -799,7 +799,7 @@ suite('Extensions', function() {
             forceVisible: false,
             icon: {handleId: 2n},
             isPinnedByDefaultIphAnchor: false,
-            highlighted: false,
+            isContextMenuVisible: false,
             text: '',
             flatEdge: FlatEdge.kNone,
           },
@@ -811,7 +811,7 @@ suite('Extensions', function() {
             forceVisible: false,
             icon: {handleId: 4n},
             isPinnedByDefaultIphAnchor: false,
-            highlighted: false,
+            isContextMenuVisible: false,
             text: '',
             flatEdge: FlatEdge.kNone,
           },
@@ -823,7 +823,7 @@ suite('Extensions', function() {
             forceVisible: true,
             icon: {handleId: 3n},
             isPinnedByDefaultIphAnchor: false,
-            highlighted: false,
+            isContextMenuVisible: false,
             text: '',
             flatEdge: FlatEdge.kNone,
           },
@@ -884,7 +884,7 @@ suite('Extensions', function() {
             forceVisible: false,
             icon: {handleId: 1n},
             isPinnedByDefaultIphAnchor: false,
-            highlighted: false,
+            isContextMenuVisible: false,
             text: '',
             flatEdge: FlatEdge.kNone,
           },
@@ -896,7 +896,7 @@ suite('Extensions', function() {
             forceVisible: false,
             icon: {handleId: 2n},
             isPinnedByDefaultIphAnchor: false,
-            highlighted: false,
+            isContextMenuVisible: false,
             text: '',
             flatEdge: FlatEdge.kNone,
           },
@@ -908,7 +908,7 @@ suite('Extensions', function() {
             forceVisible: true,
             icon: {handleId: 3n},
             isPinnedByDefaultIphAnchor: false,
-            highlighted: false,
+            isContextMenuVisible: false,
             text: '',
             flatEdge: FlatEdge.kNone,
           },
@@ -951,7 +951,7 @@ suite('Extensions', function() {
         forceVisible: false,
         icon: {handleId: 1n},
         isPinnedByDefaultIphAnchor: false,
-        highlighted: false,
+        isContextMenuVisible: false,
         text: '',
         flatEdge: FlatEdge.kNone,
       },
@@ -963,7 +963,7 @@ suite('Extensions', function() {
         forceVisible: false,
         icon: {handleId: 2n},
         isPinnedByDefaultIphAnchor: false,
-        highlighted: false,
+        isContextMenuVisible: false,
         text: '',
         flatEdge: FlatEdge.kNone,
       },
@@ -975,7 +975,7 @@ suite('Extensions', function() {
         forceVisible: true,
         icon: {handleId: 3n},
         isPinnedByDefaultIphAnchor: false,
-        highlighted: false,
+        isContextMenuVisible: false,
         text: '',
         flatEdge: FlatEdge.kNone,
       },
@@ -1037,7 +1037,7 @@ suite('Extensions', function() {
             forceVisible: false,
             icon: {handleId: 2n},
             isPinnedByDefaultIphAnchor: false,
-            highlighted: false,
+            isContextMenuVisible: false,
             text: '',
             flatEdge: FlatEdge.kNone,
           },
@@ -1049,7 +1049,7 @@ suite('Extensions', function() {
             forceVisible: false,
             icon: {handleId: 1n},
             isPinnedByDefaultIphAnchor: false,
-            highlighted: false,
+            isContextMenuVisible: false,
             text: '',
             flatEdge: FlatEdge.kNone,
           },
@@ -1061,7 +1061,7 @@ suite('Extensions', function() {
             forceVisible: true,
             icon: {handleId: 3n},
             isPinnedByDefaultIphAnchor: false,
-            highlighted: false,
+            isContextMenuVisible: false,
             text: '',
             flatEdge: FlatEdge.kNone,
           },
@@ -1134,7 +1134,7 @@ suite('Extensions', function() {
         forceVisible: false,
         icon: {handleId: 2n},
         isPinnedByDefaultIphAnchor: false,
-        highlighted: false,
+        isContextMenuVisible: false,
         text: '',
         flatEdge: FlatEdge.kNone,
       },
@@ -1146,7 +1146,7 @@ suite('Extensions', function() {
         forceVisible: true,
         icon: {handleId: 3n},
         isPinnedByDefaultIphAnchor: false,
-        highlighted: false,
+        isContextMenuVisible: false,
         text: '',
         flatEdge: FlatEdge.kNone,
       },
@@ -1172,7 +1172,7 @@ suite('Extensions', function() {
         forceVisible: false,
         icon: {handleId: 1n},
         isPinnedByDefaultIphAnchor: false,
-        highlighted: false,
+        isContextMenuVisible: false,
         text: '',
         flatEdge: FlatEdge.kNone,
       },
@@ -1448,6 +1448,56 @@ suite('Extensions', function() {
     assertEquals(3, executeCalls.length);
   });
 
+  test(
+      'Skips reopening context menu when right-click dismissed it',
+      async () => {
+        const firstAction =
+            container.shadowRoot.querySelector('webui-toolbar-extension')!;
+        const button =
+            firstAction.shadowRoot.querySelector('toolbar-chip-button')!;
+        const rightClick = (pointerType: string = 'mouse') => {
+          button.dispatchEvent(new PointerEvent(
+              'pointerdown', {button: 2, pointerType: 'mouse', bubbles: true}));
+          button.dispatchEvent(new PointerEvent('contextmenu', {
+            button: 2,
+            pointerType,
+            bubbles: true,
+            cancelable: true,
+          }));
+        };
+        const setContextMenuVisible = async (isContextMenuVisible: boolean) => {
+          container.states = container.states.map(
+              (state, i) => i === 0 ? {...state, isContextMenuVisible} : state);
+          await container.updateComplete;
+          await firstAction.updateComplete;
+        };
+
+        // When the context menu isn't showing, a right-click opens it.
+        rightClick();
+        assertEquals(1, contextMenuCalls.length);
+
+        // A right-click while the context menu is showing doesn't reopen it.
+        await setContextMenuVisible(true);
+        rightClick();
+        assertEquals(1, contextMenuCalls.length);
+
+        // Nor does a right-click arriving just after the menu closed.
+        await setContextMenuVisible(false);
+        rightClick();
+        assertEquals(1, contextMenuCalls.length);
+
+        // A right-click well after the menu closed opens it again.
+        firstAction.contextMenuTracker.lastUnhighlightedTime =
+            performance.now() - 200;
+        rightClick();
+        assertEquals(2, contextMenuCalls.length);
+
+        // Keyboard-initiated context menus are never skipped.
+        await setContextMenuVisible(true);
+        rightClick(/*pointerType=*/ '');
+        assertEquals(3, contextMenuCalls.length);
+      });
+
   test('Extension buttons have aria-haspopup menu', () => {
     const actionElements =
         container.shadowRoot.querySelectorAll('webui-toolbar-extension');
@@ -1471,7 +1521,7 @@ suite('Extensions', function() {
         forceVisible: false,
         icon: {handleId: 0n},
         isPinnedByDefaultIphAnchor: false,
-        highlighted: false,
+        isContextMenuVisible: false,
         text: 'Allow 1?',
         flatEdge: FlatEdge.kEnd,
       },
@@ -1594,7 +1644,7 @@ suite('Extensions', function() {
         forceVisible: false,
         icon: {handleId: 1n},
         isPinnedByDefaultIphAnchor: false,
-        highlighted: false,
+        isContextMenuVisible: false,
         text: '',
         flatEdge: FlatEdge.kNone,
       },
@@ -1606,7 +1656,7 @@ suite('Extensions', function() {
         forceVisible: true,
         icon: {handleId: 3n},
         isPinnedByDefaultIphAnchor: false,
-        highlighted: false,
+        isContextMenuVisible: false,
         text: '',
         flatEdge: FlatEdge.kNone,
       },

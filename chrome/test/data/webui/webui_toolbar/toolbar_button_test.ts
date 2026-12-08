@@ -473,6 +473,61 @@ suite('ToolbarButtonTest', function() {
     assertEquals(0, longPressCount);
   });
 
+  // Tests that a right-click that dismisses the context menu doesn't reopen it,
+  // as can happen on Windows, where the dismissing press is reposted.
+  test('PressHandlerContextMenuNotReopened', function() {
+    target.setPointerCapture = (_id) => {};
+    target.hasPointerCapture = (_id) => false;
+
+    function rightClick(pointerType: string = 'mouse') {
+      const pointerdown = new PointerEvent('pointerdown', {
+        bubbles: true,
+        cancelable: true,
+        pointerId: 1,
+        pointerType: 'mouse',
+        button: 2,
+        clientX: TARGET_MIDDLE,
+        clientY: TARGET_MIDDLE,
+      });
+      Object.defineProperty(
+          pointerdown, 'currentTarget', {value: target, writable: false});
+      handler.onPointerdown(pointerdown);
+      const contextmenu = new PointerEvent('contextmenu', {
+        bubbles: true,
+        cancelable: true,
+        pointerType,
+        button: 2,
+        clientX: TARGET_MIDDLE,
+        clientY: TARGET_MIDDLE,
+      });
+      handler.onContextmenu(contextmenu);
+      // The native context menu should always be suppressed.
+      assertTrue(contextmenu.defaultPrevented);
+    }
+
+    // When the context menu isn't showing, a right-click opens it.
+    rightClick();
+    assertEquals(1, longPressCount);
+
+    // A right-click while the context menu is showing doesn't reopen it.
+    handler.onContextMenuVisibilityChanged(true);
+    rightClick();
+    assertEquals(1, longPressCount);
+
+    // Nor does a right-click arriving just after the menu closed, as the
+    // closing state may arrive before the dismissing right-click.
+    handler.onContextMenuVisibilityChanged(false);
+    rightClick();
+    assertEquals(1, longPressCount);
+
+    // Keyboard-initiated context menus are never skipped.
+    handler.onContextMenuVisibilityChanged(true);
+    rightClick(/*pointerType=*/ '');
+    assertEquals(2, longPressCount);
+
+    assertEquals(0, shortPressCount);
+  });
+
   suite('LongPress', function() {
     const LONG_PRESS_MS = PressHandler.LONG_PRESS_TIMER_THRESHOLD_MS;
     const DRAG_DISTANCE_PX = PressHandler.DRAG_THRESHOLD_PX + 1;
@@ -972,6 +1027,57 @@ suite('SplitTabsButton', function() {
           ContextMenuType.kSplitTabsAction,
           browserProxy.toolbarUIHandler.getArgs('showContextMenu')[0][0]);
     }
+  });
+
+  test('RightClickWhileActionMenuOpenShowsContextMenu', async () => {
+    splitTabsButton.state = {
+      ...splitTabsButton.state,
+      isCurrentTabSplit: true,
+      shouldBeShown: true,
+      isActionMenuVisible: true,
+      isContextMenuVisible: false,
+    };
+    await microtasksFinished();
+
+    const button =
+        splitTabsButton.shadowRoot.querySelector('toolbar-chip-button')!;
+    assertTrue(button.hasAttribute('is-menu-open'));
+    assertTrue(splitTabsButton.shouldPreventOverflow());
+
+    // A right-click while the action menu is open should NOT be suppressed by
+    // contextMenuTracker, so on Windows (where MenuController reposts the
+    // dismissing press) the context menu opens.
+    button.dispatchEvent(new PointerEvent(
+        'pointerdown', {button: BUTTON_RIGHT, pointerType: 'mouse'}));
+    button.dispatchEvent(new PointerEvent(
+        'contextmenu', {button: BUTTON_RIGHT, pointerType: 'mouse'}));
+    assertEquals(
+        1, browserProxy.toolbarUIHandler.getCallCount('showContextMenu'));
+    assertEquals(
+        ContextMenuType.kSplitTabsContext,
+        browserProxy.toolbarUIHandler.getArgs('showContextMenu')[0][0]);
+  });
+
+  test('RightClickWhileContextMenuOpenIsSuppressed', async () => {
+    splitTabsButton.state = {
+      ...splitTabsButton.state,
+      isCurrentTabSplit: true,
+      shouldBeShown: true,
+      isActionMenuVisible: false,
+      isContextMenuVisible: true,
+    };
+    await microtasksFinished();
+
+    const button =
+        splitTabsButton.shadowRoot.querySelector('toolbar-chip-button')!;
+    assertTrue(button.hasAttribute('is-menu-open'));
+
+    button.dispatchEvent(new PointerEvent(
+        'pointerdown', {button: BUTTON_RIGHT, pointerType: 'mouse'}));
+    button.dispatchEvent(new PointerEvent(
+        'contextmenu', {button: BUTTON_RIGHT, pointerType: 'mouse'}));
+    assertEquals(
+        0, browserProxy.toolbarUIHandler.getCallCount('showContextMenu'));
   });
 
   // Like native SplitTabsToolbarButton, whose tooltip is its accessible name,
