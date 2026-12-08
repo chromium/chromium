@@ -111,6 +111,8 @@ void RegisterProfilePrefs(user_prefs::PrefRegistrySyncable* registry) {
 
   registry->RegisterIntegerPref(prefs::kGlicAssistantSelection,
                                 std::to_underlying(AssistantSelection::kAuto));
+  registry->RegisterBooleanPref(prefs::kGlicAssistantSelectionAutoMigrated,
+                                false);
 
   // Boolean pref for the daisy chain new tabs setting.
   registry->RegisterBooleanPref(prefs::kGlicKeepSidepanelOpenOnNewTabsEnabled,

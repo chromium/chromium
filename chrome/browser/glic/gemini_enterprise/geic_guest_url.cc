@@ -366,6 +366,21 @@ GeicGuestUrl::GeicGuestUrl(GeicGuestUrl&&) noexcept = default;
 GeicGuestUrl& GeicGuestUrl::operator=(GeicGuestUrl&&) noexcept = default;
 GeicGuestUrl::~GeicGuestUrl() = default;
 
+std::string GeicGuestUrl::GetGuestUrlKey() const {
+  // `hl` is appended by `glic::GetLocalizedGuestURL()` from Chrome's UI locale.
+  GURL key = net::AppendOrReplaceQueryParameter(url_, "hl", std::nullopt);
+  key = net::AppendOrReplaceQueryParameter(key, kWorkforceProviderQueryParam,
+                                           std::nullopt);
+  if (key.query().empty()) {
+    // AppendOrReplaceQueryParameter() always sets a query, so drop the empty
+    // "?" it leaves when no other params remain.
+    GURL::Replacements replacements;
+    replacements.ClearQuery();
+    key = key.ReplaceComponents(replacements);
+  }
+  return key.spec();
+}
+
 GURL GeicGuestUrl::SkillsUrl() const {
   GURL url = url_;
   std::string config_id;

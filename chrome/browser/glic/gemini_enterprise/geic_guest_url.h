@@ -5,6 +5,7 @@
 #ifndef CHROME_BROWSER_GLIC_GEMINI_ENTERPRISE_GEIC_GUEST_URL_H_
 #define CHROME_BROWSER_GLIC_GEMINI_ENTERPRISE_GEIC_GUEST_URL_H_
 
+#include <string>
 #include <string_view>
 
 #include "base/types/expected.h"
@@ -82,6 +83,13 @@ class GeicGuestUrl {
 
   // Returns the Gemini Enterprise web app's Skills page URL for `url()`.
   GURL SkillsUrl() const;
+
+  // Returns the key of a Gemini Enterprise profile latched with this URL (see
+  // `glic::GlicProviderSpec::GetGuestUrlKey()`): `url()` without `hl` or `idp`,
+  // so the key survives UI language changes and migrating between direct and
+  // BYOID-wrapped URLs. Other params may identify the GE instance, so they are
+  // kept. Persisted; must not change.
+  std::string GetGuestUrlKey() const;
 
   // Classifies which GEiC web client `url()` represents from its path shape
   // and, for bare `/side-panel`, whether `url().host()` serves Gemini Agent at

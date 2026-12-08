@@ -276,6 +276,24 @@ TEST(GeicGuestUrlTest, SwitchAllowAnyHttpUrl) {
             base::unexpected(GuestUrlError::kInvalid));
 }
 
+// The key drops `hl` and `idp`, and keeps params that may identify the
+// instance. More cases are in glic_provider_latch_unittest.cc, through
+// `GlicProviderSpec::GetGuestUrlKey()`.
+TEST(GeicGuestUrlTest, GetGuestUrlKey) {
+  base::expected<GeicGuestUrl, GuestUrlError> guest_url =
+      GeicGuestUrl::FromPolicy(
+          "https://business.gemini.google/side-panel?configId=abc&hl=en");
+  ASSERT_TRUE(guest_url.has_value());
+  EXPECT_EQ(guest_url->GetGuestUrlKey(),
+            "https://business.gemini.google/side-panel?configId=abc");
+
+  guest_url =
+      GeicGuestUrl::FromPolicy("https://business.gemini.google/side-panel");
+  ASSERT_TRUE(guest_url.has_value());
+  EXPECT_EQ(guest_url->GetGuestUrlKey(),
+            "https://business.gemini.google/side-panel");
+}
+
 TEST(GeicGuestUrlTest, CanonicalizesHomeCidAndDerivesSkillsUrl) {
   base::expected<GeicGuestUrl, GuestUrlError> url =
       GeicGuestUrl::FromPolicy("https://business.gemini.google/home/cid/123");

@@ -6,6 +6,7 @@
 
 #include <memory>
 #include <optional>
+#include <string>
 #include <utility>
 
 #include "base/check.h"
@@ -19,7 +20,9 @@
 #include "base/types/optional_util.h"
 #include "base/types/pass_key.h"
 #include "chrome/browser/glic/gemini_enterprise/geic_enabling.h"
+#include "chrome/browser/glic/gemini_enterprise/geic_fre.h"
 #include "chrome/browser/glic/gemini_enterprise/geic_guest_url.h"
+#include "chrome/browser/glic/gemini_enterprise/geic_pref_names.h"
 #include "chrome/browser/glic/glic_pref_names.h"
 #include "chrome/browser/glic/public/features.h"
 #include "chrome/browser/glic/public/glic_provider.h"
@@ -97,11 +100,85 @@ class AssistantSelectionResetter : public KeyedService,
       return;
     }
     profile_->GetPrefs()->ClearPref(prefs::kGlicAssistantSelection);
+    // A returning policy starts fresh, so don't migrate the reset `kAuto` to
+    // `kEnterprise` later (see `MaybeMigrateAutoAssistantSelection()`). The
+    // migration may not have marked itself done if the policy hadn't loaded
+    // when it ran.
+    // TODO(b/593092350): Remove with `MaybeMigrateAutoAssistantSelection()`.
+    if (base::FeatureList::IsEnabled(features::kGeicSidePanelAssistantChoice) &&
+        base::FeatureList::IsEnabled(features::kGeicProviderChangePrompt)) {
+      profile_->GetPrefs()->SetBoolean(
+          prefs::kGlicAssistantSelectionAutoMigrated, true);
+    }
   }
 
   const raw_ref<Profile> profile_;
   raw_ptr<policy::PolicyService> policy_service_ = nullptr;
 };
+
+bool IsFirstPolicyLoadComplete(Profile& profile) {
+  policy::ProfilePolicyConnector* connector =
+      profile.GetProfilePolicyConnector();
+  policy::PolicyService* policy_service =
+      connector ? connector->policy_service() : nullptr;
+  return policy_service && policy_service->IsFirstPolicyLoadComplete(
+                               policy::POLICY_DOMAIN_CHROME);
+}
+
+// With `features::kGeicSidePanelAssistantChoice` and
+// `features::kGeicProviderChangePrompt` (needed for the relaunch prompt after
+// the user chooses), the side panel asks profiles that can switch providers in
+// Settings and haven't chosen one (`kAuto`) which provider to use.
+//
+// Users who already completed the Gemini Enterprise FRE have effectively
+// chosen it, so migrate their `kAuto` selection to `kEnterprise` and don't ask
+// them. This is checked once per profile, on the first startup with the flags
+// on.
+//
+// TODO(b/593092350): Remove 3 milestones after
+// `features::kGeicSidePanelAssistantChoice` is enabled by default.
+void MaybeMigrateAutoAssistantSelection(
+    base::PassKey<GlicProviderLatchFactory> pass_key,
+    Profile& profile,
+    const geic::GeicGuestUrl* resolved_guest_url) {
+  PrefService& prefs = *profile.GetPrefs();
+  if (!geic::IsGeicEnabledByFeature() ||
+      !base::FeatureList::IsEnabled(features::kGeicSidePanelAssistantChoice) ||
+      !base::FeatureList::IsEnabled(features::kGeicProviderChangePrompt) ||
+      prefs.GetBoolean(prefs::kGlicAssistantSelectionAutoMigrated)) {
+    return;
+  }
+  const bool can_switch =
+      resolved_guest_url &&
+      geic::CanSwitchBetweenGeminiProvidersInSettings(&profile);
+  // A policy that hasn't loaded yet makes the profile look ineligible, so check
+  // again on a later startup.
+  if (!can_switch && !IsFirstPolicyLoadComplete(profile)) {
+    return;
+  }
+  // Marked done for every profile, but only profiles that can switch providers
+  // when the flags take effect have their assistant selection changed below.
+  // Profiles that get the machine policy later go through the choice prompt
+  // instead.
+  prefs.SetBoolean(prefs::kGlicAssistantSelectionAutoMigrated, true);
+  if (!can_switch || prefs.GetInteger(prefs::kGlicAssistantSelection) !=
+                         std::to_underlying(prefs::AssistantSelection::kAuto)) {
+    return;
+  }
+  // Only the FRE of the Gemini Enterprise instance this profile would latch to
+  // counts, since consent doesn't carry across instances.
+  const std::string guest_url_key = resolved_guest_url->GetGuestUrlKey();
+  // As in the provider switch notice, FRE-bypass users (`kGeicFre` disabled or
+  // `--geic-always-skip-fre`) count as onboarded.
+  const std::optional<geic::prefs::GeicFreStatus> fre_status =
+      geic::GetFreStatusForGuestUrlKey(pass_key, &profile, guest_url_key);
+  if (fre_status.has_value() &&
+      *fre_status != geic::prefs::GeicFreStatus::kCompleted) {
+    return;
+  }
+  prefs.SetInteger(prefs::kGlicAssistantSelection,
+                   std::to_underlying(prefs::AssistantSelection::kEnterprise));
+}
 
 }  // namespace
 
@@ -155,9 +232,7 @@ GlicProviderChange GlicProviderLatchFactory::GetPendingProviderChange(
                                           base::OptionalToPtr(resolved_url))) {
     // The key of a GEiC spec latched with `resolved_url`.
     resolved_key =
-        CreateGlicProviderSpec(GlicProvider::kGeminiEnterprise,
-                               {.guest_url = std::move(resolved_url)})
-            ->GetProviderKey(key_pass_key);
+        GlicProviderKey::GeminiEnterprise(resolved_url->GetGuestUrlKey());
   }
   return ClassifyProviderChange(latched_key, resolved_key);
 }
@@ -175,6 +250,9 @@ GlicProviderLatchFactory::BuildServiceInstanceForBrowserContext(
     content::BrowserContext* context) const {
   std::optional<geic::GeicGuestUrl> geic_guest_url =
       geic::ResolveGeicGuestUrl(context);
+  MaybeMigrateAutoAssistantSelection(base::PassKey<GlicProviderLatchFactory>(),
+                                     *Profile::FromBrowserContext(context),
+                                     base::OptionalToPtr(geic_guest_url));
   GeicProviderInitOptions geic_options;
   geic_options.can_switch_between_gemini_providers =
       geic::CanSwitchBetweenGeminiProvidersInSettings(context);

@@ -109,6 +109,15 @@ enum class AssistantSelection {
 // LINT.ThenChange(//chrome/browser/resources/settings/ai_page/constants.ts:GlicAssistantSelection)
 inline constexpr char kGlicAssistantSelection[] = "glic.assistant_selection";
 
+// Whether the one-time migration of `kGlicAssistantSelection` from `kAuto` to
+// `kEnterprise` is done: it ran for a profile that could switch providers in
+// Settings while the assistant choice prompt was enabled.
+// TODO(b/593092350): Remove 3 milestones after
+// `features::kGeicSidePanelAssistantChoice` is enabled by default, and clear it
+// in `MigrateObsoleteProfilePrefs()`.
+inline constexpr char kGlicAssistantSelectionAutoMigrated[] =
+    "glic.assistant_selection_auto_migrated";
+
 // Values for the "glic.actuation_on_web" pref.
 enum class GlicActuationOnWebPolicyState {
   kMinValue = 0,

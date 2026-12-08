@@ -5,6 +5,7 @@
 #include "chrome/browser/glic/public/glic_provider_latch.h"
 
 #include <memory>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -19,9 +20,11 @@
 #include "base/values.h"
 #include "build/build_config.h"
 #include "chrome/browser/glic/gemini_enterprise/geic_guest_url.h"
+#include "chrome/browser/glic/gemini_enterprise/geic_pref_names.h"
 #include "chrome/browser/glic/glic_pref_names.h"
 #include "chrome/browser/glic/host/guest_util.h"
 #include "chrome/browser/glic/public/features.h"
+#include "chrome/browser/glic/public/glic_keyed_service_factory.h"
 #include "chrome/browser/glic/public/glic_provider.h"
 #include "chrome/browser/glic/public/glic_provider_latch_factory.h"
 #include "chrome/browser/glic/public/glic_provider_spec.h"
@@ -31,6 +34,7 @@
 #include "chrome/common/chrome_switches.h"
 #include "chrome/test/base/testing_profile.h"
 #include "components/keyed_service/content/browser_context_dependency_manager.h"
+#include "components/keyed_service/content/browser_context_keyed_service_factory.h"
 #include "components/keyed_service/core/keyed_service_base_factory.h"
 #include "components/policy/core/common/mock_configuration_policy_provider.h"
 #include "components/policy/core/common/policy_map.h"
@@ -47,7 +51,6 @@
 
 #if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX) || \
     BUILDFLAG(IS_CHROMEOS)
-#include <optional>
 #include <set>
 
 #include "chrome/browser/policy/profile_policy_connector.h"
@@ -414,6 +417,38 @@ TEST_F(GlicAssistantSelectionResetTest, ResetsWhenPolicyUnset) {
   }
 }
 
+// With the choice prompt, a reset profile isn't migrated to `kEnterprise` when
+// the policy returns, even if the migration didn't mark itself done because the
+// policy hadn't loaded yet.
+TEST_F(GlicAssistantSelectionResetTest, ResetMarksMigrationDoneWithChoice) {
+  base::test::ScopedFeatureList choice_features;
+  choice_features.InitWithFeatures({features::kGeicSidePanelAssistantChoice,
+                                    features::kGeicProviderChangePrompt},
+                                   {});
+  Observers observers;
+  std::unique_ptr<TestingProfile> profile =
+      BuildProfile(prefs::AssistantSelection::kConsumer,
+                   /*policy_loaded=*/false, &observers);
+  ASSERT_FALSE(profile->GetPrefs()->GetBoolean(
+      prefs::kGlicAssistantSelectionAutoMigrated));
+
+  FinishFirstPolicyLoad(*profile, observers);
+
+  ExpectReset(*profile);
+  EXPECT_TRUE(profile->GetPrefs()->GetBoolean(
+      prefs::kGlicAssistantSelectionAutoMigrated));
+}
+
+TEST_F(GlicAssistantSelectionResetTest,
+       ResetDoesNotMarkMigrationWithoutChoice) {
+  std::unique_ptr<TestingProfile> profile =
+      BuildProfile(prefs::AssistantSelection::kEnterprise);
+
+  ExpectReset(*profile);
+  EXPECT_FALSE(profile->GetPrefs()->GetBoolean(
+      prefs::kGlicAssistantSelectionAutoMigrated));
+}
+
 TEST_F(GlicAssistantSelectionResetTest, KeepsSelectionWhenMachinePolicySet) {
   SetGeminiEnterpriseUrlPolicy(policy::POLICY_SCOPE_MACHINE);
   ExpectNotReset(*BuildProfile(prefs::AssistantSelection::kConsumer),
@@ -656,6 +691,291 @@ TEST(GlicProviderSpecTest, MigratesWebviewLocalStorage) {
                              {.guest_url = MakeTestGeicGuestUrl(kGuestUrl)})
           ->MigratesWebviewLocalStorage());
 }
+
+#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX) || \
+    BUILDFLAG(IS_CHROMEOS)
+// With `features::kGeicSidePanelAssistantChoice`, a personal profile with a
+// machine-scoped `GeminiEnterpriseUrl` policy that hasn't chosen a provider
+// latches to Gemini, unless it already onboarded to that Gemini Enterprise
+// instance, which migrates it to `kEnterprise` once.
+class GlicProviderLatchAutoMigrationTest : public GlicProviderLatchTest {
+ public:
+  GlicProviderLatchAutoMigrationTest() {
+    choice_prompt_feature_.InitWithFeatures(
+        {features::kGeicSidePanelAssistantChoice,
+         features::kGeicProviderChangePrompt},
+        {});
+    scoped_command_line_.GetProcessCommandLine()->RemoveSwitch(
+        "geic-guest-url");
+    policy_provider_.SetDefaultReturns(
+        /*is_initialization_complete_return=*/true,
+        /*is_first_policy_load_complete_return=*/true);
+  }
+
+  ~GlicProviderLatchAutoMigrationTest() override {
+    profile_.reset();
+    policy_provider_.Shutdown();
+  }
+
+ protected:
+  struct ProfileOptions {
+    // The `GeminiEnterpriseUrl` policy, or nullptr for none.
+    const char* policy_url = kGuestUrl;
+    policy::PolicyScope policy_scope = policy::POLICY_SCOPE_MACHINE;
+    prefs::AssistantSelection selection = prefs::AssistantSelection::kAuto;
+    // The guest URL key whose GEiC FRE is completed, if any.
+    std::optional<std::string> completed_fre_key;
+    bool migrated = false;
+    // Whether the first policy load is complete when the profile latches.
+    bool policy_loaded = true;
+  };
+
+  // Builds a profile, which latches with `options`.
+  Profile* BuildProfile(const ProfileOptions& options) {
+    policy_provider_.SetDefaultReturns(
+        /*is_initialization_complete_return=*/true,
+        /*is_first_policy_load_complete_return=*/options.policy_loaded);
+    auto prefs =
+        std::make_unique<sync_preferences::TestingPrefServiceSyncable>();
+    RegisterUserProfilePrefs(prefs->registry());
+    if (options.policy_url) {
+      policy::PolicyMap policies;
+      policies.Set(policy::key::kGeminiEnterpriseUrl,
+                   policy::POLICY_LEVEL_MANDATORY, options.policy_scope,
+                   policy::POLICY_SOURCE_CLOUD, base::Value(options.policy_url),
+                   nullptr);
+      policy_provider_.UpdateChromePolicy(policies);
+      prefs->SetManagedPref(prefs::kGlicGeminiEnterpriseUrl,
+                            base::Value(options.policy_url));
+    }
+    prefs->SetInteger(prefs::kGlicAssistantSelection,
+                      std::to_underlying(options.selection));
+    if (options.completed_fre_key) {
+      base::DictValue completed_fre;
+      completed_fre.Set(
+          *options.completed_fre_key,
+          base::DictValue().Set(
+              "status",
+              std::to_underlying(geic::prefs::GeicFreStatus::kCompleted)));
+      prefs->SetDict(geic::prefs::kGeicCompletedFre, std::move(completed_fre));
+    }
+    prefs->SetBoolean(prefs::kGlicAssistantSelectionAutoMigrated,
+                      options.migrated);
+
+    policy::PolicyServiceImpl::Providers providers = {&policy_provider_};
+    TestingProfile::Builder builder;
+    builder.SetPolicyService(
+        std::make_unique<policy::PolicyServiceImpl>(std::move(providers)));
+    builder.SetPrefService(std::move(prefs));
+    // The profile is eligible for Glic where `features::kGlic` is enabled by
+    // default, and `GlicKeyedService` needs a `GlicProfileManager`, which this
+    // test doesn't have.
+    builder.AddTestingFactory(
+        GlicKeyedServiceFactory::GetInstance(),
+        BrowserContextKeyedServiceFactory::TestingFactory());
+    profile_ = builder.Build();
+    return profile_.get();
+  }
+
+  static int Selection(Profile* profile) {
+    return profile->GetPrefs()->GetInteger(prefs::kGlicAssistantSelection);
+  }
+
+  static bool Migrated(Profile* profile) {
+    return profile->GetPrefs()->GetBoolean(
+        prefs::kGlicAssistantSelectionAutoMigrated);
+  }
+
+ private:
+  base::test::ScopedFeatureList choice_prompt_feature_;
+  testing::NiceMock<policy::MockConfigurationPolicyProvider> policy_provider_;
+  std::unique_ptr<TestingProfile> profile_;
+};
+
+TEST_F(GlicProviderLatchAutoMigrationTest, NotOnboardedIsNotMigrated) {
+  Profile* profile = BuildProfile({});
+
+  EXPECT_EQ(GlicProviderLatch::GetProviderForTesting(*profile),
+            GlicProvider::kGeminiEnterprise);
+  EXPECT_EQ(Selection(profile),
+            std::to_underlying(prefs::AssistantSelection::kAuto));
+  EXPECT_TRUE(Migrated(profile));
+}
+
+TEST_F(GlicProviderLatchAutoMigrationTest, OnboardedMigratesToEnterprise) {
+  Profile* profile = BuildProfile(
+      {.completed_fre_key = GetGeminiEnterpriseGuestUrlKey(kGuestUrl)});
+
+  ExpectGeminiEnterprise(profile);
+  EXPECT_EQ(Selection(profile),
+            std::to_underlying(prefs::AssistantSelection::kEnterprise));
+  EXPECT_TRUE(Migrated(profile));
+}
+
+// The FRE is looked up by the key of the latched spec, which drops `hl`.
+TEST_F(GlicProviderLatchAutoMigrationTest, MatchesCanonicalGuestUrlKey) {
+  constexpr char kPolicyUrlWithLocale[] =
+      "https://business.gemini.google/side-panel?configId=abc&hl=en";
+  Profile* profile = BuildProfile(
+      {.policy_url = kPolicyUrlWithLocale,
+       .completed_fre_key =
+           "https://business.gemini.google/side-panel?configId=abc"});
+
+  EXPECT_EQ(GlicProviderLatch::GetProviderForTesting(*profile),
+            GlicProvider::kGeminiEnterprise);
+  EXPECT_EQ(Selection(profile),
+            std::to_underlying(prefs::AssistantSelection::kEnterprise));
+  EXPECT_TRUE(Migrated(profile));
+}
+
+// Consent doesn't carry across Gemini Enterprise instances.
+TEST_F(GlicProviderLatchAutoMigrationTest,
+       OnboardedToOtherInstanceIsNotMigrated) {
+  Profile* profile =
+      BuildProfile({.completed_fre_key = GetGeminiEnterpriseGuestUrlKey(
+                        "https://business.gemini.google/home/cid/other")});
+
+  EXPECT_EQ(GlicProviderLatch::GetProviderForTesting(*profile),
+            GlicProvider::kGeminiEnterprise);
+  EXPECT_EQ(Selection(profile),
+            std::to_underlying(prefs::AssistantSelection::kAuto));
+  EXPECT_TRUE(Migrated(profile));
+}
+
+// `--geic-always-skip-fre` counts as onboarded.
+TEST_F(GlicProviderLatchAutoMigrationTest, SkipFreSwitchMigrates) {
+  scoped_command_line_.GetProcessCommandLine()->AppendSwitch(
+      ::switches::kGeicAlwaysSkipFre);
+  Profile* profile = BuildProfile({});
+
+  EXPECT_EQ(GlicProviderLatch::GetProviderForTesting(*profile),
+            GlicProvider::kGeminiEnterprise);
+  EXPECT_EQ(Selection(profile),
+            std::to_underlying(prefs::AssistantSelection::kEnterprise));
+  EXPECT_TRUE(Migrated(profile));
+}
+
+// Like `--geic-always-skip-fre`, a disabled `kGeicFre` counts as onboarded.
+TEST_F(GlicProviderLatchAutoMigrationTest, GeicFreDisabledMigrates) {
+  base::test::ScopedFeatureList geic_fre_feature;
+  geic_fre_feature.InitAndDisableFeature(features::kGeicFre);
+  Profile* profile = BuildProfile({});
+
+  EXPECT_EQ(GlicProviderLatch::GetProviderForTesting(*profile),
+            GlicProvider::kGeminiEnterprise);
+  EXPECT_EQ(Selection(profile),
+            std::to_underlying(prefs::AssistantSelection::kEnterprise));
+  EXPECT_TRUE(Migrated(profile));
+}
+
+// Simulates a later startup: the first one marked the migration done, so an
+// onboarded `kAuto` profile, e.g. one whose selection was reset since, isn't
+// migrated again.
+TEST_F(GlicProviderLatchAutoMigrationTest, SkipsWhenAlreadyMigrated) {
+  Profile* profile = BuildProfile(
+      {.completed_fre_key = GetGeminiEnterpriseGuestUrlKey(kGuestUrl),
+       .migrated = true});
+
+  EXPECT_EQ(GlicProviderLatch::GetProviderForTesting(*profile),
+            GlicProvider::kGeminiEnterprise);
+  EXPECT_EQ(Selection(profile),
+            std::to_underlying(prefs::AssistantSelection::kAuto));
+}
+
+TEST_F(GlicProviderLatchAutoMigrationTest, ExplicitSelectionIsKept) {
+  Profile* profile = BuildProfile(
+      {.selection = prefs::AssistantSelection::kConsumer,
+       .completed_fre_key = GetGeminiEnterpriseGuestUrlKey(kGuestUrl)});
+
+  EXPECT_EQ(GlicProviderLatch::GetProviderForTesting(*profile),
+            GlicProvider::kGemini);
+  EXPECT_EQ(Selection(profile),
+            std::to_underlying(prefs::AssistantSelection::kConsumer));
+  EXPECT_TRUE(Migrated(profile));
+}
+
+// Without the policy, the profile isn't migrated but is marked done, so if it
+// gets the policy later, it goes through the choice prompt.
+TEST_F(GlicProviderLatchAutoMigrationTest, NoPolicyIsMarkedWithoutMigrating) {
+  Profile* profile = BuildProfile(
+      {.policy_url = nullptr,
+       .completed_fre_key = GetGeminiEnterpriseGuestUrlKey(kGuestUrl)});
+
+  EXPECT_EQ(Selection(profile),
+            std::to_underlying(prefs::AssistantSelection::kAuto));
+  EXPECT_TRUE(Migrated(profile));
+}
+
+// Before the first policy load, a missing policy may just not have loaded yet,
+// so the migration isn't marked done and is checked again on a later startup.
+TEST_F(GlicProviderLatchAutoMigrationTest, NoPolicyBeforeLoadIsNotMarked) {
+  Profile* profile = BuildProfile(
+      {.policy_url = nullptr,
+       .completed_fre_key = GetGeminiEnterpriseGuestUrlKey(kGuestUrl),
+       .policy_loaded = false});
+
+  EXPECT_EQ(Selection(profile),
+            std::to_underlying(prefs::AssistantSelection::kAuto));
+  EXPECT_FALSE(Migrated(profile));
+}
+
+// A profile that can't switch providers (user-scoped policy) isn't migrated but
+// is marked done, so if the policy moves to machine scope later, it goes
+// through the choice prompt.
+TEST_F(GlicProviderLatchAutoMigrationTest,
+       NotSwitcherEligibleIsMarkedWithoutMigrating) {
+  Profile* profile = BuildProfile(
+      {.policy_scope = policy::POLICY_SCOPE_USER,
+       .completed_fre_key = GetGeminiEnterpriseGuestUrlKey(kGuestUrl)});
+
+  ExpectGeminiEnterprise(profile);
+  EXPECT_EQ(Selection(profile),
+            std::to_underlying(prefs::AssistantSelection::kAuto));
+  EXPECT_TRUE(Migrated(profile));
+}
+
+// Without the choice flag, nothing is migrated or marked.
+TEST_F(GlicProviderLatchAutoMigrationTest, NoMigrationWithoutFlag) {
+  base::test::ScopedFeatureList choice_feature;
+  choice_feature.InitAndDisableFeature(features::kGeicSidePanelAssistantChoice);
+  Profile* profile = BuildProfile(
+      {.completed_fre_key = GetGeminiEnterpriseGuestUrlKey(kGuestUrl)});
+
+  ExpectGeminiEnterprise(profile);
+  EXPECT_EQ(Selection(profile),
+            std::to_underlying(prefs::AssistantSelection::kAuto));
+  EXPECT_FALSE(Migrated(profile));
+}
+
+// With GEiC disabled (e.g. by a kill switch), there's no guest URL, so nothing
+// is migrated or marked, and onboarded users can still migrate once it's back.
+TEST_F(GlicProviderLatchAutoMigrationTest, NoMigrationWithoutGeic) {
+  base::test::ScopedFeatureList geic_feature;
+  geic_feature.InitAndDisableFeature(features::kGeic);
+  Profile* profile = BuildProfile(
+      {.completed_fre_key = GetGeminiEnterpriseGuestUrlKey(kGuestUrl)});
+
+  EXPECT_EQ(Selection(profile),
+            std::to_underlying(prefs::AssistantSelection::kAuto));
+  EXPECT_FALSE(Migrated(profile));
+}
+
+// Without `kGeicProviderChangePrompt`, `kAuto` doesn't latch to Gemini either,
+// so nothing is migrated or marked.
+TEST_F(GlicProviderLatchAutoMigrationTest,
+       NoMigrationWithoutProviderChangePrompt) {
+  base::test::ScopedFeatureList prompt_feature;
+  prompt_feature.InitAndDisableFeature(features::kGeicProviderChangePrompt);
+  Profile* profile = BuildProfile(
+      {.completed_fre_key = GetGeminiEnterpriseGuestUrlKey(kGuestUrl)});
+
+  ExpectGeminiEnterprise(profile);
+  EXPECT_EQ(Selection(profile),
+            std::to_underlying(prefs::AssistantSelection::kAuto));
+  EXPECT_FALSE(Migrated(profile));
+}
+#endif  // BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX) ||
+        // BUILDFLAG(IS_CHROMEOS)
 
 }  // namespace
 }  // namespace glic

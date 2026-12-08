@@ -11,6 +11,7 @@
 
 #include "base/command_line.h"
 #include "base/feature_list.h"
+#include "base/types/pass_key.h"
 #include "base/values.h"
 #include "chrome/browser/glic/gemini_enterprise/geic_pref_names.h"
 #include "chrome/browser/glic/public/features.h"
@@ -54,6 +55,17 @@ GeicFreStatus GetStoredFreStatus(Profile* profile, std::string_view key) {
   return static_cast<GeicFreStatus>(*raw);
 }
 
+// Returns the FRE status for the GE instance with `key`. See `GetFreStatus()`.
+GeicFreStatus GetFreStatusForKey(Profile* profile, std::string_view key) {
+  // GEiC counterpart of `--glic-always-skip-fre`. Applied at read time so that
+  // nothing is persisted.
+  if (base::CommandLine::ForCurrentProcess()->HasSwitch(
+          ::switches::kGeicAlwaysSkipFre)) {
+    return GeicFreStatus::kCompleted;
+  }
+  return GetStoredFreStatus(profile, key);
+}
+
 }  // namespace
 
 std::optional<GeicFreStatus> GetFreStatus(Profile* profile) {
@@ -61,13 +73,17 @@ std::optional<GeicFreStatus> GetFreStatus(Profile* profile) {
   if (!key) {
     return std::nullopt;
   }
-  // GEiC counterpart of `--glic-always-skip-fre`. Applied at read time so that
-  // nothing is persisted.
-  if (base::CommandLine::ForCurrentProcess()->HasSwitch(
-          ::switches::kGeicAlwaysSkipFre)) {
-    return GeicFreStatus::kCompleted;
+  return GetFreStatusForKey(profile, *key);
+}
+
+std::optional<GeicFreStatus> GetFreStatusForGuestUrlKey(
+    base::PassKey<glic::GlicProviderLatchFactory>,
+    Profile* profile,
+    std::string_view guest_url_key) {
+  if (!profile || !base::FeatureList::IsEnabled(features::kGeicFre)) {
+    return std::nullopt;
   }
-  return GetStoredFreStatus(profile, *key);
+  return GetFreStatusForKey(profile, guest_url_key);
 }
 
 void CompleteFre(Profile* profile) {

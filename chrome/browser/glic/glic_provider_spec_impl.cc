@@ -83,29 +83,6 @@ GlicMarketingAutoOpenFeatureParams::~GlicMarketingAutoOpenFeatureParams() =
 
 namespace {
 
-// Appended by `GetLocalizedGuestURL()` from Chrome's UI locale.
-constexpr char kLocaleParam[] = "hl";
-
-// Returns `guest_url` without `hl` or `idp`, so the key survives UI language
-// changes and migrating between direct and BYOID-wrapped URLs. Other params may
-// identify the GE instance, so they are kept. Persisted; must not change.
-std::string GuestUrlToKey(const GURL& guest_url) {
-  GURL key =
-      net::AppendOrReplaceQueryParameter(guest_url, kLocaleParam, std::nullopt);
-  key = net::AppendOrReplaceQueryParameter(
-      key, geic::kWorkforceProviderQueryParam, std::nullopt);
-
-  if (key.query().empty()) {
-    // AppendOrReplaceQueryParameter() always sets a query, so drop the empty
-    // "?" it leaves when no other params remain.
-    GURL::Replacements replacements;
-    replacements.ClearQuery();
-    key = key.ReplaceComponents(replacements);
-  }
-
-  return key.spec();
-}
-
 GURL MaybeAppendAuthUser(const GURL& guest_url, Profile* profile) {
   if (!profile) {
     return guest_url;
@@ -601,7 +578,7 @@ class GeminiEnterpriseGlicProviderSpec final : public GlicProviderSpec,
     // GE profiles are only latched with a valid guest URL (see
     // `GlicProviderLatchFactory`).
     CHECK(guest_url_.has_value());
-    return GuestUrlToKey(guest_url_->url());
+    return guest_url_->GetGuestUrlKey();
   }
 
   GlicProviderKey GetProviderKeyImpl() const override {

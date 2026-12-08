@@ -211,6 +211,14 @@ BASE_DECLARE_FEATURE(kGeicProviderSwitchNotice);
 // returning policy is treated as new. Requires `kGeic`.
 BASE_DECLARE_FEATURE(kGeicResetAssistantSelectionOnPolicyRemoval);
 
+// Lets a personal profile on a browser where the admin set a machine-level
+// `GeminiEnterpriseUrl` policy choose in the Glic side panel whether to switch
+// to Gemini Enterprise (Settings already lets them switch). Until the user
+// chooses, the profile stays on Gemini and the side panel asks them. Requires
+// `kGeic`, and `kGeicProviderChangePrompt` for the relaunch prompt after the
+// user switches.
+BASE_DECLARE_FEATURE(kGeicSidePanelAssistantChoice);
+
 // Keeps the Gemini Enterprise (GEiC) entry point visible, in an error state,
 // for profiles that completed the GEiC FRE (`geic.completed_fre`) but fail a
 // Glic requirement. GEiC counterpart of
