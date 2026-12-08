@@ -55,6 +55,8 @@ source_set("webid") {
     "//chrome/browser/ui/views/extensions:security_dialog_tracker",
     "//chrome/browser/ui/views/interaction",
     "//chrome/browser/ui/webauthn",
+    "//components/autofill/content/browser",
+    "//components/autofill/core/browser",
     "//components/constrained_window",
     "//components/permissions",
     "//components/url_formatter",
@@ -111,6 +113,8 @@ source_set("unit_tests") {
     "//chrome/browser/ui/webauthn",
     "//chrome/browser/ui/webid",
     "//chrome/test:test_support",
+    "//components/autofill/content/browser:test_support",
+    "//components/autofill/core/browser",
     "//components/permissions",
     "//components/permissions:test_support",
     "//components/tabs:test_support",
@@ -164,9 +168,14 @@ source_set("interactive_ui_tests") {
   deps = [
     ":test_support",
     ":webid",
+    "//chrome/app:command_ids",
     "//chrome/browser/ui:browser_element_identifiers",
+    "//chrome/browser/ui/views/frame:browser_view_header",
     "//content/public/browser",
     "//content/test:test_support",
+    "//ui/accessibility:ax_base",
     "//ui/base:test_support",
+    "//ui/views",
+    "//ui/views/interaction:test_support",
   ]
 }

@@ -12,7 +12,11 @@
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/focus/browser_focus_controller.h"
 #include "chrome/browser/ui/interaction/browser_elements.h"
+#include "chrome/browser/ui/views/frame/contents_web_view.h"
+#include "chrome/browser/ui/views/frame/toolbar_button_provider.h"
+#include "chrome/browser/ui/views/interaction/browser_elements_views.h"
 #include "chrome/browser/ui/views/permissions/chip/permission_chip_view.h"
+#include "chrome/browser/ui/views/toolbar/app_menu_control.h"
 #include "chrome/test/base/in_process_browser_test.h"
 #include "chrome/test/base/interactive_test_utils.h"
 #include "content/public/test/browser_test.h"
@@ -321,6 +325,51 @@ IN_PROC_BROWSER_TEST_F(
   views::test::WaitForWidgetActive(activatable_bubble.widget.get(), true);
   EXPECT_TRUE(initially_focused_view->HasFocus());
   EXPECT_FALSE(non_activatable_bubble.widget->IsActive());
+}
+
+// Verifies that `FocusInactivePopupForAccessibility()` skips hidden bubbles,
+// e.g. ones of a background tab, and focuses a visible bubble anchored to the
+// contents area, such as the FedCM bubble.
+IN_PROC_BROWSER_TEST_F(BrowserFocusControllerViewsInteractiveTest,
+                       FocusInactivePopupForAccessibility_SkipsHiddenBubbles) {
+  ASSERT_TRUE(ui_test_utils::BringBrowserWindowToFront(browser()));
+  BrowserElementsViews* const browser_elements =
+      BrowserElementsViews::From(browser());
+  ASSERT_TRUE(browser_elements);
+
+  // A bubble stays anchored to its view while it is hidden. The app menu dialog
+  // is looked up first.
+  ToolbarButtonProvider* const toolbar_button_provider =
+      ToolbarButtonProvider::From(browser());
+  ASSERT_TRUE(toolbar_button_provider);
+  AppMenuControl* const app_menu = toolbar_button_provider->GetAppMenuControl();
+  ASSERT_TRUE(app_menu);
+  TestAnchoredBubble hidden_app_menu_bubble{app_menu->GetAnchor()};
+  hidden_app_menu_bubble.widget->Hide();
+  ASSERT_EQ(app_menu->GetDialogDelegate(), hidden_app_menu_bubble.host.get());
+
+  // Tabs share the top container and the contents views.
+  views::View* const top_container =
+      browser_elements->GetView(kTopContainerElementId);
+  ASSERT_TRUE(top_container);
+  TestAnchoredBubble hidden_bubble{views::BubbleAnchor(top_container)};
+  hidden_bubble.widget->Hide();
+  ASSERT_FALSE(hidden_bubble.widget->IsVisible());
+
+  views::View* const contents_web_view =
+      browser_elements->GetView(ContentsWebView::kContentsWebViewElementId);
+  ASSERT_TRUE(contents_web_view);
+  TestAnchoredBubble contents_bubble{views::BubbleAnchor(contents_web_view)};
+  views::View* const initially_focused_view =
+      contents_bubble.host->GetInitiallyFocusedView();
+  ASSERT_TRUE(initially_focused_view);
+  EXPECT_FALSE(contents_bubble.widget->IsActive());
+
+  BrowserFocusController::From(browser())->FocusInactivePopupForAccessibility();
+  views::test::WaitForWidgetActive(contents_bubble.widget.get(), true);
+  EXPECT_TRUE(initially_focused_view->HasFocus());
+  EXPECT_FALSE(hidden_app_menu_bubble.widget->IsVisible());
+  EXPECT_FALSE(hidden_bubble.widget->IsVisible());
 }
 
 }  // namespace

@@ -1507,6 +1507,29 @@ TEST_F(AccountSelectionBubbleViewTest,
   EXPECT_FALSE(button->HasFocus());
 }
 
+// With a screen reader, the continue button doesn't request focus while the
+// bubble is inactive, since that would activate the bubble.
+TEST_F(AccountSelectionBubbleViewTest,
+       ContinueButtonNotFocusedWithScreenReaderWhileInactive) {
+  content::ScopedAccessibilityModeOverride screen_reader_mode(
+      ui::AXMode::kScreenReader);
+  CreateAccountSelectionBubble();
+  views::Widget* const widget = dialog()->GetWidget();
+  anchor_widget_->Activate();
+  ASSERT_FALSE(widget->IsActive());
+
+  dialog()->ShowSingleAccountConfirmDialog(
+      CreateTestIdentityRequestAccount(kAccountSuffix, idp_data_,
+                                       LoginState::kSignUp),
+      /*show_back_button=*/false);
+
+  EXPECT_FALSE(widget->IsActive());
+  views::View* single_account_chooser = dialog()->children()[2];
+  views::MdTextButton* button =
+      static_cast<views::MdTextButton*>(single_account_chooser->children()[1]);
+  EXPECT_FALSE(button->HasFocus());
+}
+
 // Test interaction of AccountHoverButton & FedCmAccountSelectionView via
 // FakeFedCmAccountSelectionView when AccountHoverButton OnPressed() is
 // called.

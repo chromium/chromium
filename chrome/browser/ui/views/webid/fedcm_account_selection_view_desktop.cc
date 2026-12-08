@@ -43,6 +43,8 @@
 #include "chrome/browser/ui/webid/account_selection_view.h"
 #include "chrome/browser/ui/webid/identity_ui_utils.h"
 #include "chrome/grit/generated_resources.h"
+#include "components/autofill/content/browser/content_autofill_client.h"
+#include "components/autofill/core/browser/suggestions/suggestion_hiding_reason.h"
 #include "components/constrained_window/constrained_window_views.h"
 #include "components/permissions/permission_decision.h"
 #include "components/permissions/permission_prompt_decision.h"
@@ -64,6 +66,7 @@
 #include "ui/gfx/image/image_skia.h"
 #include "ui/gfx/image/image_skia_operations.h"
 #include "ui/gfx/native_ui_types.h"
+#include "ui/views/accessibility/view_accessibility.h"
 #include "ui/views/bubble/bubble_dialog_delegate_view.h"
 #include "ui/views/view_utils.h"
 #include "ui/views/widget/widget.h"
@@ -102,6 +105,16 @@ bool CanShowModalAccountChooser(size_t idp_count) {
   return idp_count == 1u ||
          base::FeatureList::IsEnabled(
              features::kFedCmActiveModeMultipleIdentityProviders);
+}
+
+// Hides any Autofill or <datalist> suggestions in `web_contents`.
+void HideAutofillSuggestions(content::WebContents& web_contents) {
+  if (auto* const autofill_client =
+          autofill::ContentAutofillClient::FromWebContents(&web_contents)) {
+    autofill_client->HideSuggestions(
+        autofill::SuggestionHidingReason::kOverlappingWithAnotherPrompt,
+        /*product=*/std::nullopt);
+  }
 }
 
 }  // namespace
@@ -242,6 +255,13 @@ void FedCmAccountSelectionView::ShowDialogWidget() {
       &FedCmAccountSelectionView::ShouldShowDialog, base::Unretained(this));
   if (dialog_type_ == DialogType::BUBBLE) {
     params->disable_input = false;
+    // Show the bubble without taking focus, so that it doesn't interrupt the
+    // user, e.g. while they type in the page or the omnibox. Screen readers
+    // still announce the bubble when it appears because it is an alert
+    // dialog, and the description tells the user how to focus it.
+    params->should_show_inactive = true;
+    GetDialogWidget()->GetRootView()->GetViewAccessibility().SetDescription(
+        l10n_util::GetStringUTF8(IDS_SHOW_BUBBLE_INACTIVE_DESCRIPTION));
     params->get_dialog_bounds = base::BindRepeating(
         &FedCmAccountSelectionView::GetDialogBounds, base::Unretained(this));
     // Features may not be available under some unit tests. Check first.
@@ -1561,6 +1581,12 @@ void FedCmAccountSelectionView::OnWidgetVisibilityChanged(views::Widget* widget,
                                                           bool visible) {
   if (widget != dialog_widget_.get()) {
     return;
+  }
+  // The bubble doesn't take focus, so Autofill or <datalist> suggestions that
+  // are open when it is shown stay open. Hide them, since they render above the
+  // bubble and could cover it. The modal takes focus, which hides them.
+  if (visible && dialog_type_ == DialogType::BUBBLE && web_contents()) {
+    HideAutofillSuggestions(*web_contents());
   }
   // TODO(crbug.com/331166928): This is only null in one test. Fix the test to
   // match production.

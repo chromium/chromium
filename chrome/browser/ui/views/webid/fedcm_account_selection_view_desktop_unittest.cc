@@ -32,8 +32,13 @@
 #include "chrome/browser/ui/webauthn/ambient/ambient_login_permission_request.h"
 #include "chrome/browser/ui/webid/account_selection_view.h"
 #include "chrome/browser/ui/webid/identity_ui_utils.h"
+#include "chrome/grit/generated_resources.h"
 #include "chrome/test/base/testing_profile.h"
 #include "chrome/test/views/chrome_views_test_base.h"
+#include "components/autofill/content/browser/test_autofill_client_injector.h"
+#include "components/autofill/content/browser/test_content_autofill_client.h"
+#include "components/autofill/core/browser/filling/filling_product.h"
+#include "components/autofill/core/browser/suggestions/suggestion_hiding_reason.h"
 #include "components/constrained_window/constrained_window_views.h"
 #include "components/permissions/permission_request_manager.h"
 #include "components/permissions/request_type.h"
@@ -48,11 +53,13 @@
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/skia/include/core/SkBitmap.h"
 #include "third_party/skia/include/core/SkColor.h"
+#include "ui/base/l10n/l10n_util.h"
 #include "ui/base/metadata/metadata_header_macros.h"
 #include "ui/base/metadata/metadata_impl_macros.h"
 #include "ui/gfx/geometry/size.h"
 #include "ui/gfx/image/image_skia.h"
 #include "ui/gfx/image/image_unittest_util.h"
+#include "ui/views/accessibility/view_accessibility.h"
 #include "ui/views/input_event_activation_protector.h"
 #include "ui/views/metrics.h"
 #include "ui/views/test/mock_input_event_activation_protector.h"
@@ -342,6 +349,11 @@ class TestFedCmAccountSelectionView : public FedCmAccountSelectionView {
     return static_cast<MockFedCmModalDialogView*>(GetPopupWindowForTesting());
   }
 
+  // Returns the params passed to the most recent `ShowDialog()` call, if any.
+  const tabs::TabDialogManager::Params* dialog_params() const {
+    return params_.get();
+  }
+
  protected:
   AccountSelectionViewBase* CreateDialogView(
       bool has_modal_support,
@@ -503,6 +515,24 @@ content::RelyingPartyData GetRpData() {
   return content::RelyingPartyData(kTopFrameEtldPlusOne,
                                    /*iframe_for_display=*/u"");
 }
+
+// Counts the calls to `HideSuggestions()`.
+class HideCountingAutofillClient : public autofill::TestContentAutofillClient {
+ public:
+  using autofill::TestContentAutofillClient::TestContentAutofillClient;
+
+  void HideSuggestions(
+      autofill::SuggestionHidingReason reason,
+      std::optional<autofill::FillingProduct> product) override {
+    ++hide_count_;
+    autofill::TestContentAutofillClient::HideSuggestions(reason, product);
+  }
+
+  int hide_count() const { return hide_count_; }
+
+ private:
+  int hide_count_ = 0;
+};
 
 }  // namespace
 
@@ -758,11 +788,19 @@ class FedCmAccountSelectionViewDesktopTest : public ChromeViewsTestBase {
 
   content::WebContents* test_web_contents() { return test_web_contents_.get(); }
 
+  HideCountingAutofillClient* autofill_client() {
+    return autofill_client_injector_[test_web_contents()];
+  }
+
  protected:
   TestingProfile profile_;
 
   // This enables uses of TestWebContents.
   content::RenderViewHostTestEnabler test_render_host_factories_;
+
+  // Installs an Autofill client in `test_web_contents_`.
+  autofill::TestAutofillClientInjector<HideCountingAutofillClient>
+      autofill_client_injector_;
 
   std::unique_ptr<content::WebContents> test_web_contents_;
   std::unique_ptr<FakeTabInterface> tab_interface_;
@@ -818,6 +856,75 @@ TEST_F(FedCmAccountSelectionViewDesktopTest, SingleAccountFlow) {
             controller->GetTestView()->sheet_type_);
   EXPECT_THAT(controller->GetTestView()->account_ids_,
               testing::ElementsAre(kAccountId1));
+}
+
+// Tests that the passive mode bubble is shown without taking focus, and that it
+// tells screen reader users how to focus it.
+TEST_F(FedCmAccountSelectionViewDesktopTest, BubbleIsShownInactive) {
+  std::unique_ptr<TestFedCmAccountSelectionView> controller =
+      CreateAndShow(accounts_, blink::mojom::RpMode::kPassive);
+  ASSERT_EQ(FedCmAccountSelectionView::DialogType::BUBBLE,
+            controller->created_dialog_type_);
+
+  ASSERT_TRUE(controller->dialog_params());
+  EXPECT_TRUE(controller->dialog_params()->should_show_inactive);
+  EXPECT_EQ(controller->GetDialogWidget()
+                ->GetRootView()
+                ->GetViewAccessibility()
+                .GetCachedDescription(),
+            l10n_util::GetStringUTF16(IDS_SHOW_BUBBLE_INACTIVE_DESCRIPTION));
+}
+
+// Tests that the active mode modal still takes focus when it is shown.
+TEST_F(FedCmAccountSelectionViewDesktopTest, ModalIsShownActive) {
+  std::unique_ptr<TestFedCmAccountSelectionView> controller =
+      CreateAndShow(accounts_, blink::mojom::RpMode::kActive);
+  ASSERT_EQ(FedCmAccountSelectionView::DialogType::MODAL,
+            controller->created_dialog_type_);
+
+  ASSERT_TRUE(controller->dialog_params());
+  EXPECT_FALSE(controller->dialog_params()->should_show_inactive);
+  EXPECT_TRUE(controller->GetDialogWidget()
+                  ->GetRootView()
+                  ->GetViewAccessibility()
+                  .GetCachedDescription()
+                  .empty());
+}
+
+// Tests that the bubble hides Autofill suggestions whenever it is shown, since
+// they render above it.
+TEST_F(FedCmAccountSelectionViewDesktopTest, BubbleHidesAutofillSuggestions) {
+  ASSERT_TRUE(autofill_client());
+  std::unique_ptr<TestFedCmAccountSelectionView> controller =
+      CreateAndShow(accounts_, blink::mojom::RpMode::kPassive);
+  ASSERT_EQ(FedCmAccountSelectionView::DialogType::BUBBLE,
+            controller->created_dialog_type_);
+  EXPECT_EQ(1, autofill_client()->hide_count());
+  EXPECT_EQ(autofill::SuggestionHidingReason::kOverlappingWithAnotherPrompt,
+            autofill_client()->popup_hiding_reason());
+
+  // Hide the bubble because it no longer fits, and show it again.
+  controller->can_fit_in_web_contents_ = false;
+  controller->PrimaryMainFrameWasResized(/*width_changed=*/true);
+  ASSERT_FALSE(controller->IsDialogWidgetVisible());
+  EXPECT_EQ(1, autofill_client()->hide_count());
+
+  controller->can_fit_in_web_contents_ = true;
+  controller->PrimaryMainFrameWasResized(/*width_changed=*/true);
+  ASSERT_TRUE(controller->IsDialogWidgetVisible());
+  EXPECT_EQ(2, autofill_client()->hide_count());
+}
+
+// Tests that the modal doesn't hide Autofill suggestions itself. It takes
+// focus, which hides them.
+TEST_F(FedCmAccountSelectionViewDesktopTest,
+       ModalDoesNotHideAutofillSuggestions) {
+  ASSERT_TRUE(autofill_client());
+  std::unique_ptr<TestFedCmAccountSelectionView> controller =
+      CreateAndShow(accounts_, blink::mojom::RpMode::kActive);
+  ASSERT_EQ(FedCmAccountSelectionView::DialogType::MODAL,
+            controller->created_dialog_type_);
+  EXPECT_EQ(0, autofill_client()->hide_count());
 }
 
 TEST_F(FedCmAccountSelectionViewDesktopTest, MultipleAccountFlowReturning) {

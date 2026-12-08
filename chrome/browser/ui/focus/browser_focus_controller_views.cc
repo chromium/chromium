@@ -36,6 +36,19 @@
 #include "ui/views/widget/widget.h"
 #include "ui/views/widget/widget_delegate.h"
 
+namespace {
+
+// Returns whether `dialog` is shown in a widget that can take focus. A bubble
+// stays anchored to its view while it is hidden, e.g. while its tab is in the
+// background.
+bool IsShownAndActivatable(const views::DialogDelegate& dialog) {
+  const views::Widget* const widget = dialog.GetWidget();
+  return widget && !widget->IsClosed() && widget->IsVisible() &&
+         widget->CanActivate();
+}
+
+}  // namespace
+
 BrowserFocusControllerViews::BrowserFocusControllerViews(
     ui::BaseWindow* base_window,
     ui::UnownedUserDataHost& host,
@@ -88,20 +101,23 @@ bool BrowserFocusControllerViews::
   views::DialogDelegate* bubble = nullptr;
   if (auto* control = toolbar_button_provider_->GetAppMenuControl()) {
     auto* dialog = control->GetDialogDelegate();
-    if (dialog && !user_education::HelpBubbleView::IsHelpBubble(dialog)) {
+    if (dialog && !user_education::HelpBubbleView::IsHelpBubble(dialog) &&
+        IsShownAndActivatable(*dialog)) {
       bubble = dialog;
     }
   }
 
+  MultiContentsView* multi_contents_view = nullptr;
   if (!bubble) {
     if (auto* avatar =
             toolbar_button_provider_->GetAvatarToolbarButtonInterface()) {
       auto* dialog = avatar->GetDialogDelegate();
-      if (dialog && !user_education::HelpBubbleView::IsHelpBubble(dialog)) {
+      if (dialog && !user_education::HelpBubbleView::IsHelpBubble(dialog) &&
+          IsShownAndActivatable(*dialog)) {
         bubble = dialog;
       }
     }
-    auto* multi_contents_view = views::AsViewClass<MultiContentsView>(
+    multi_contents_view = views::AsViewClass<MultiContentsView>(
         GetViewForId(kMultiContentsViewElementId));
     // Query the download bubble anchor through PinnedToolbarActions, which
     // covers the Views, WebUI and web app toolbars. The WebUI implementation
@@ -132,7 +148,8 @@ bool BrowserFocusControllerViews::
                             ->GetToastAnchorView()
                       : nullptr)})) {
       if (auto* dialog = views::BubbleDialogDelegate::GetAnchoredDialog(anchor);
-          dialog && !user_education::HelpBubbleView::IsHelpBubble(dialog)) {
+          dialog && !user_education::HelpBubbleView::IsHelpBubble(dialog) &&
+          IsShownAndActivatable(*dialog)) {
         bubble = dialog;
         break;
       }
@@ -142,7 +159,8 @@ bool BrowserFocusControllerViews::
   // Fall back to any visible, activatable, focus-traversable bubble anchored to
   // a non-Views TrackedElement in this browser window (e.g. side panel toolbar
   // or permission chip anchors in per-document WebUI ElementContexts not
-  // tracked by `browser_elements_`).
+  // tracked by `browser_elements_`), or to a view in the contents area (e.g.
+  // the FedCM bubble).
   if (!bubble) {
     if (views::Widget* const browser_widget =
             views::Widget::GetWidgetForNativeWindow(
@@ -161,8 +179,16 @@ bool BrowserFocusControllerViews::
           continue;
         }
         const views::BubbleAnchor anchor = dialog->GetAnchor();
-        if (anchor.GetIfElement() &&
-            views::BubbleDialogDelegate::GetAnchoredDialog(anchor) == dialog) {
+        // Tabs share the views in the contents area, and a bubble stays
+        // anchored to them while its tab is in the background. So
+        // `GetAnchoredDialog()` may return the bubble of another tab, and the
+        // visible bubble is matched by its widget instead.
+        const views::View* const anchor_view = anchor.GetIfView();
+        if ((anchor_view && multi_contents_view &&
+             multi_contents_view->Contains(anchor_view)) ||
+            (anchor.GetIfElement() &&
+             views::BubbleDialogDelegate::GetAnchoredDialog(anchor) ==
+                 dialog)) {
           bubble = dialog;
           break;
         }

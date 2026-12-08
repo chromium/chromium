@@ -563,7 +563,7 @@ class FedCmAccountSelectionView : public AccountSelectionView,
   // This method calculates whether the dialog should be visible. This method
   // always updates the dialog position if the dialog should be visible. If the
   // dialog should be visible, and it is not, this method makes the dialog
-  // visible and focuses the dialog.
+  // visible.
   // All control flows that want to show the dialog must go through this method.
   // This ensures the complex logic to determine visibility is centralized.
   void UpdateDialogVisibilityAndPosition();

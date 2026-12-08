@@ -307,8 +307,11 @@ void AccountSelectionBubbleView::ShowSingleAccountConfirmDialog(
 
   // If the screen reader is active, request focus so that the creation of
   // this button is announced to the user. Do not do this when screen reader
-  // is not active because it looks bad.
-  if (ui::AXPlatform::GetInstance().IsScreenReaderActive()) {
+  // is not active because it looks bad. Do not do this while the bubble is
+  // inactive either, since requesting focus would activate the bubble and take
+  // focus from the page.
+  if (ui::AXPlatform::GetInstance().IsScreenReaderActive() && GetWidget() &&
+      GetWidget()->IsActive()) {
     chooser_and_button.second->RequestFocus();
   }
   PreferredSizeChanged();
