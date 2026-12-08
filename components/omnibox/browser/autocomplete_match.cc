@@ -551,12 +551,15 @@ const gfx::VectorIcon& AutocompleteMatch::GetVectorIcon(
   if (suggest_template.has_value() && suggest_template->has_type_icon()) {
     // Update this assertion and the switch below whenever values are added.
     static_assert(omnibox::SuggestTemplateInfo::IconType_MAX ==
-                  omnibox::SuggestTemplateInfo::PROMPT_SUGGESTION);
+                  omnibox::SuggestTemplateInfo::SCHEDULE_AUTO);
     switch (suggest_template->type_icon()) {
       case omnibox::SuggestTemplateInfo::ICON_TYPE_UNSPECIFIED:
         // When not specified, fall back on regular match icon logic below.
         break;
       case omnibox::SuggestTemplateInfo::HISTORY:
+      // `SCHEDULE_AUTO` (a history clock with a spark) is only shown on
+      // mobile, so desktop uses the history icon.
+      case omnibox::SuggestTemplateInfo::SCHEDULE_AUTO:
         return features::IsRoundedIconsEnabled()
                    ? vector_icons::kHistoryIcon
                    : vector_icons::kHistoryChromeRefreshOldIcon;

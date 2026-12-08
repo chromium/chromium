@@ -41,7 +41,7 @@ message SuggestTemplateInfo {
   // The style of the suggestion.
   optional StandardSuggestStyle style = 1;
 
-  // Next ID: 20
+  // Next ID: 21
 // LINT.IfChange(IconType)
   enum IconType {
     // Unspecified.
@@ -98,6 +98,9 @@ message SuggestTemplateInfo {
     // Prompt suggestion icon, used for prompt suggestions.
     // Icon: Google Symbols:prompt_suggestion
     PROMPT_SUGGESTION = 19;
+    // History clock with spark icon, used for AIM thread suggestions.
+    // Icon: Google Symbols:schedule_auto
+    SCHEDULE_AUTO = 20;
   }
 // LINT.ThenChange(//components/omnibox/browser/suggest_template_info.mojom:IconType)
 
