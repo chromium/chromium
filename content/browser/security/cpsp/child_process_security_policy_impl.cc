@@ -1480,7 +1480,10 @@ void ChildProcessSecurityPolicyImpl::GrantCommitURL(int child_id,
       return;
     }
 
-    GrantCommitURL(child_id, GURL(origin.Serialize()));
+    if (!origin.opaque()) {
+      GrantCommitURL(child_id, GURL(origin.Serialize()));
+    }
+    return;
   }
 
 #if BUILDFLAG(IS_CHROMEOS)
