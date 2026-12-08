@@ -191,6 +191,16 @@ void TabStripActionContainer::SetGlicShowState(bool show) {
   UpdateSeparatorVisibility();
 }
 
+bool TabStripActionContainer::CanPlayGlicWayfindingCue() const {
+  return glic_button_ != nullptr;
+}
+
+void TabStripActionContainer::PlayGlicWayfindingCue() {
+  if (glic_button_) {
+    glic_button_->PlayWayfindingCue();
+  }
+}
+
 void TabStripActionContainer::SetGlicPanelIsOpen(bool open) {
   if (!glic_button_) {
     return;

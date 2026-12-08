@@ -1716,6 +1716,7 @@ chromium-metrics-reviews@google.com.
   <int value="4" label="Button hidden"/>
   <int value="5" label="Promo showing"/>
   <int value="6" label="Promotions disabled by policy"/>
+  <int value="7" label="Button can't play the cue"/>
 </enum>
 
 <!-- LINT.ThenChange(//chrome/browser/glic/service/glic_wayfinding_controller.h:GlicWayfindingCueResult) -->

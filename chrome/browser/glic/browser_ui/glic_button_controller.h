@@ -43,6 +43,12 @@ class GlicButtonController {
 
   base::WeakPtr<GlicButtonController> GetWeakPtr();
 
+  // Whether the Ask Gemini button shown in the window can play the Ask Gemini
+  // Wayfinding cue.
+  bool CanPlayWayfindingCue() const;
+  // Draws attention to the Ask Gemini button, for Ask Gemini Wayfinding.
+  void PlayWayfindingCue();
+
   mojom::InvocationSource GetInvocationSource(bool is_showing_nudge,
                                               bool is_toolbar) const;
 

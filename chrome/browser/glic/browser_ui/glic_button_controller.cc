@@ -78,6 +78,19 @@ base::WeakPtr<GlicButtonController> GlicButtonController::GetWeakPtr() {
   return weak_ptr_factory_.GetWeakPtr();
 }
 
+bool GlicButtonController::CanPlayWayfindingCue() const {
+  GlicSplitButtonDelegate* delegate =
+      split_button_controller_->GetActiveDelegate();
+  return delegate && delegate->CanPlayGlicWayfindingCue();
+}
+
+void GlicButtonController::PlayWayfindingCue() {
+  if (GlicSplitButtonDelegate* delegate =
+          split_button_controller_->GetActiveDelegate()) {
+    delegate->PlayGlicWayfindingCue();
+  }
+}
+
 void GlicButtonController::UpdateButton() {
   // Attempt to record startup metrics when the button controller is first
   // created, no-op if startup metrics have already been measured.

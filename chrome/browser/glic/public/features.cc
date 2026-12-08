@@ -443,6 +443,11 @@ const base::FeatureParam<base::TimeDelta>
         base::Seconds(10)};
 
 BASE_FEATURE(kGlicAskGeminiWayfinding, base::FEATURE_DISABLED_BY_DEFAULT);
+BASE_FEATURE_PARAM(bool,
+                   kGlicAskGeminiWayfindingShowUi,
+                   &kGlicAskGeminiWayfinding,
+                   "show_ui",
+                   true);
 
 BASE_FEATURE(kGlicExperimentalTriggeringKeepInstanceOnUnbind,
              // Enabled on all platforms including BUILDFLAG(IS_ANDROID);

@@ -11,9 +11,15 @@
 #include <vector>
 
 #include "base/check_deref.h"
+#include "base/location.h"
+#include "base/memory/raw_ptr.h"
 #include "base/memory/scoped_refptr.h"
+#include "base/run_loop.h"
+#include "base/task/single_thread_task_runner.h"
+#include "base/test/bind.h"
 #include "base/test/run_until.h"
 #include "base/test/scoped_feature_list.h"
+#include "base/time/time.h"
 #include "chrome/app/vector_icons/vector_icons.h"
 #include "chrome/browser/glic/browser_ui/glic_nudge_controller.h"
 #include "chrome/browser/glic/browser_ui/glic_split_button_controller.h"
@@ -29,6 +35,7 @@
 #include "chrome/browser/ui/tabs/tab_model.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
 #include "chrome/browser/ui/tabs/test_tab_strip_model_delegate.h"
+#include "chrome/browser/ui/views/glic/wayfinding_cue.h"
 #include "chrome/browser/ui/views/tabs/glic/tab_strip_glic_actor_task_icon.h"
 #include "chrome/browser/ui/views/tabs/glic/tab_strip_glic_button.h"
 #include "chrome/browser/ui/views/tabs/tab_strip_nudge_button.h"
@@ -50,15 +57,23 @@
 #include "testing/gtest/include/gtest/gtest.h"
 #include "ui/base/l10n/l10n_util.h"
 #include "ui/base/models/image_model.h"
+#include "ui/base/mojom/menu_source_type.mojom.h"
 #include "ui/base/ui_base_features.h"
+#include "ui/compositor/layer.h"
 #include "ui/events/test/event_generator.h"
 #include "ui/gfx/animation/animation_container.h"
 #include "ui/gfx/animation/animation_test_api.h"
+#include "ui/gfx/animation/linear_animation.h"
 #include "ui/gfx/animation/slide_animation.h"
 #include "ui/gfx/geometry/insets.h"
 #include "ui/gfx/geometry/rect.h"
 #include "ui/gfx/scoped_animation_duration_scale_mode.h"
 #include "ui/gfx/vector_icon_types.h"
+#include "ui/views/animation/ink_drop.h"
+#include "ui/views/animation/ink_drop_highlight.h"
+#include "ui/views/animation/ink_drop_impl.h"
+#include "ui/views/animation/ink_drop_state.h"
+#include "ui/views/animation/test/ink_drop_impl_test_api.h"
 #include "ui/views/controls/button/button.h"
 #include "ui/views/controls/button/label_button.h"
 #include "ui/views/test/views_test_utils.h"
@@ -1434,6 +1449,168 @@ TEST_F(TabStripActionContainerTest, MAYBE(GlicButtonHideNudgeOnTabChange)) {
   ASSERT_FALSE(tab_strip_action_container_->GetIsShowingGlicNudge());
   ASSERT_EQ(tab_strip_action_container_->GetGlicButtonForTesting()->GetText(),
             u"Ask Gemini");
+}
+
+class TabStripActionContainerWayfindingTest
+    : public TabStripActionContainerTest {
+ public:
+  TabStripActionContainerWayfindingTest()
+      : TabStripActionContainerTest({features::kGlicAskGeminiWayfinding}) {}
+
+  void SetUp() override {
+    TabStripActionContainerTest::SetUp();
+    // Views tests finish animations at once by default.
+    normal_animations_.emplace(
+        gfx::ScopedAnimationDurationScaleMode::NORMAL_DURATION);
+  }
+
+  void TearDown() override {
+    container_ = nullptr;
+    widget_.reset();
+    normal_animations_.reset();
+    TabStripActionContainerTest::TearDown();
+  }
+
+ protected:
+  // Shows the container in a widget and returns its Ask Gemini button.
+  glic::TabStripGlicButton* ShowGlicButton() {
+    BuildGlicContainer(/*use_otr_profile=*/false);
+    widget_ = CreateTestWidget(views::Widget::InitParams::CLIENT_OWNS_WIDGET);
+    container_ =
+        widget_->SetContentsView(std::move(tab_strip_action_container_));
+    widget_->Show();
+    return static_cast<glic::TabStripGlicButton*>(
+        container_->GetGlicButtonForTesting());
+  }
+
+  // Closes Glic and plays the cue, the way the Wayfinding controller does.
+  void CloseGlicAndCue(glic::TabStripGlicButton* button) {
+    container_->SetGlicPanelIsOpen(false);
+    container_->PlayGlicWayfindingCue();
+    gfx::AnimationTestApi(&GetCueAnimation(button)).SetStartTime(cue_start_);
+  }
+
+  static gfx::LinearAnimation& GetCueAnimation(
+      glic::TabStripGlicButton* button) {
+    return button->wayfinding_cue_for_testing()->animation_for_testing();
+  }
+
+  // Moves the cue to `elapsed` after it started.
+  void StepCueTo(glic::TabStripGlicButton* button, base::TimeDelta elapsed) {
+    gfx::AnimationTestApi(&GetCueAnimation(button)).Step(cue_start_ + elapsed);
+  }
+
+  static bool IsHighlighted(glic::TabStripGlicButton* button) {
+    return views::InkDrop::Get(button->ink_drop_view())
+               ->GetInkDrop()
+               ->GetTargetInkDropState() == views::InkDropState::ACTIVATED;
+  }
+
+  std::unique_ptr<views::Widget> widget_;
+  raw_ptr<TabStripActionContainer> container_ = nullptr;
+  const base::TimeTicks cue_start_ = base::TimeTicks::Now();
+
+ private:
+  std::optional<gfx::ScopedAnimationDurationScaleMode> normal_animations_;
+};
+
+TEST_F(TabStripActionContainerWayfindingTest, MAYBE(CueFadesOutOpenHighlight)) {
+  glic::TabStripGlicButton* button = ShowGlicButton();
+  container_->SetGlicPanelIsOpen(true);
+  ASSERT_TRUE(IsHighlighted(button));
+
+  CloseGlicAndCue(button);
+  EXPECT_TRUE(IsHighlighted(button));
+
+  StepCueTo(button, base::Seconds(1));
+  EXPECT_FALSE(GetCueAnimation(button).is_animating());
+  EXPECT_FALSE(IsHighlighted(button));
+}
+
+TEST_F(TabStripActionContainerWayfindingTest,
+       MAYBE(CueEndsWithNoHighlightShowing)) {
+  glic::TabStripGlicButton* button = ShowGlicButton();
+  container_->SetGlicPanelIsOpen(true);
+  CloseGlicAndCue(button);
+
+  StepCueTo(button, base::Seconds(1));
+  ASSERT_FALSE(GetCueAnimation(button).is_animating());
+  const views::InkDropHighlight* highlight =
+      views::test::InkDropImplTestApi(
+          static_cast<views::InkDropImpl*>(
+              views::InkDrop::Get(button->ink_drop_view())->GetInkDrop()))
+          .highlight();
+  EXPECT_TRUE(!highlight || !highlight->layer()->visible());
+}
+
+TEST_F(TabStripActionContainerWayfindingTest, MAYBE(ReopeningGlicStopsCue)) {
+  glic::TabStripGlicButton* button = ShowGlicButton();
+  container_->SetGlicPanelIsOpen(true);
+  CloseGlicAndCue(button);
+  StepCueTo(button, base::Milliseconds(300));
+  EXPECT_LT(button->GetOpenHighlightOpacityForTesting(), 1.0f);
+
+  container_->SetGlicPanelIsOpen(true);
+  EXPECT_FALSE(GetCueAnimation(button).is_animating());
+  EXPECT_TRUE(IsHighlighted(button));
+  EXPECT_EQ(button->GetOpenHighlightOpacityForTesting(), 1.0f);
+}
+
+TEST_F(TabStripActionContainerWayfindingTest,
+       MAYBE(ClosingWithoutCueEndsHighlightAfterATask)) {
+  glic::TabStripGlicButton* button = ShowGlicButton();
+  container_->SetGlicPanelIsOpen(true);
+
+  container_->SetGlicPanelIsOpen(false);
+  EXPECT_TRUE(IsHighlighted(button));
+
+  base::RunLoop().RunUntilIdle();
+  EXPECT_FALSE(IsHighlighted(button));
+}
+
+TEST_F(TabStripActionContainerWayfindingTest,
+       MAYBE(ReopeningCancelsPendingClose)) {
+  glic::TabStripGlicButton* button = ShowGlicButton();
+  container_->SetGlicPanelIsOpen(true);
+  container_->SetGlicPanelIsOpen(false);
+  container_->SetGlicPanelIsOpen(true);
+  // Runs after the first close's task and before the second close's.
+  bool highlighted_between_closes = false;
+  base::SingleThreadTaskRunner::GetCurrentDefault()->PostTask(
+      FROM_HERE, base::BindLambdaForTesting([&] {
+        highlighted_between_closes = IsHighlighted(button);
+      }));
+  container_->SetGlicPanelIsOpen(false);
+
+  base::RunLoop().RunUntilIdle();
+  EXPECT_TRUE(highlighted_between_closes);
+  EXPECT_FALSE(IsHighlighted(button));
+}
+
+TEST_F(TabStripActionContainerWayfindingTest,
+       MAYBE(CueAfterAppliedCloseStartsFromHighlight)) {
+  glic::TabStripGlicButton* button = ShowGlicButton();
+  container_->SetGlicPanelIsOpen(true);
+  container_->SetGlicPanelIsOpen(false);
+  base::RunLoop().RunUntilIdle();
+  ASSERT_FALSE(IsHighlighted(button));
+
+  container_->PlayGlicWayfindingCue();
+  EXPECT_TRUE(IsHighlighted(button));
+}
+
+TEST_F(TabStripActionContainerWayfindingTest, MAYBE(ContextMenuStopsCue)) {
+  glic::TabStripGlicButton* button = ShowGlicButton();
+  container_->SetGlicPanelIsOpen(true);
+  CloseGlicAndCue(button);
+  StepCueTo(button, base::Milliseconds(300));
+
+  button->ShowContextMenu(button->GetBoundsInScreen().CenterPoint(),
+                          ui::mojom::MenuSourceType::kMouse);
+  ASSERT_TRUE(button->IsContextMenuShowingForTest());
+  EXPECT_FALSE(GetCueAnimation(button).is_animating());
+  EXPECT_EQ(button->GetOpenHighlightOpacityForTesting(), 1.0f);
+  EXPECT_TRUE(IsHighlighted(button));
 }
 
 #if !BUILDFLAG(IS_MAC)

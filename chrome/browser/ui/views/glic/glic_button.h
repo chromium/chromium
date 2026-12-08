@@ -10,13 +10,17 @@
 #include <optional>
 #include <string>
 #include <variant>
+#include <vector>
 
 #include "base/auto_reset.h"
 #include "base/callback_list.h"
 #include "base/check.h"
 #include "base/feature_list.h"
+#include "base/functional/bind.h"
+#include "base/location.h"
 #include "base/memory/raw_ptr.h"
 #include "base/notreached.h"
+#include "base/task/single_thread_task_runner.h"
 #include "chrome/app/chrome_command_ids.h"
 #include "chrome/app/vector_icons/vector_icons.h"
 #include "chrome/browser/background/glic/glic_launcher_configuration.h"
@@ -24,6 +28,7 @@
 #include "chrome/browser/context_hub/record_replay/skill_recording_service_factory.h"
 #include "chrome/browser/glic/browser_ui/glic_vector_icon_manager.h"
 #include "chrome/browser/glic/glic_pref_names.h"
+#include "chrome/browser/glic/public/features.h"
 #include "chrome/browser/glic/public/glic_enabling.h"
 #include "chrome/browser/glic/public/glic_provider_spec.h"
 #include "chrome/browser/glic/resources/grit/glic_browser_resources.h"
@@ -35,6 +40,7 @@
 #include "chrome/browser/ui/color/chrome_color_id.h"
 #include "chrome/browser/ui/views/glic/glic_base_shim.h"
 #include "chrome/browser/ui/views/glic/glic_button_interface.h"
+#include "chrome/browser/ui/views/glic/wayfinding_cue.h"
 #include "chrome/browser/ui/webui/context_hub/context_hub.mojom-features.h"
 #include "chrome/common/buildflags.h"
 #include "chrome/common/chrome_features.h"
@@ -51,11 +57,13 @@
 #include "ui/gfx/vector_icon_types.h"
 #include "ui/menus/simple_menu_model.h"
 #include "ui/views/animation/animation_builder.h"
+#include "ui/views/animation/ink_drop.h"
 #include "ui/views/background.h"
 #include "ui/views/controls/button/button.h"
 #include "ui/views/controls/button/label_button.h"
 #include "ui/views/controls/menu/menu_item_view.h"
 #include "ui/views/controls/menu/menu_model_adapter.h"
+#include "ui/views/interaction/element_tracker_views.h"
 #include "ui/views/layout/box_layout.h"
 #include "ui/views/layout/fill_layout.h"
 #include "ui/views/style/platform_style.h"
@@ -323,12 +331,45 @@ class GlicButton : public GlicBaseShim<T>,
   }
 
   void SetGlicPanelIsOpen(bool open) {
+    // A newer change replaces any close still waiting to be applied.
+    pending_panel_closed_ = false;
+    pending_panel_closed_weak_ptr_factory_.InvalidateWeakPtrs();
     if (glic_panel_is_open_ == open) {
       return;
     }
+    if (!open &&
+        base::FeatureList::IsEnabled(features::kGlicAskGeminiWayfinding) &&
+        features::kGlicAskGeminiWayfindingShowUi.Get()) {
+      // Whether a Wayfinding cue plays is decided in a task posted on close.
+      // Keep the open look until then, so the cue starts from it without the
+      // normal look flashing first.
+      pending_panel_closed_ = true;
+      base::SingleThreadTaskRunner::GetCurrentDefault()->PostTask(
+          FROM_HERE,
+          base::BindOnce(&GlicButton<T>::ApplyPendingPanelClosed,
+                         pending_panel_closed_weak_ptr_factory_.GetWeakPtr()));
+      return;
+    }
+    ApplyGlicPanelIsOpen(open);
+  }
 
+  void ApplyPendingPanelClosed() {
+    if (pending_panel_closed_) {
+      pending_panel_closed_ = false;
+      ApplyGlicPanelIsOpen(false);
+    }
+  }
+
+  void ApplyGlicPanelIsOpen(bool open) {
     glic_panel_is_open_ = open;
-    UpdateTextAndBackgroundColors();
+    if (open) {
+      StopWayfindingCue();
+    }
+    // While the Wayfinding cue fades out the open look, keep the colors that
+    // draw it. They update when the fade ends.
+    if (open || !keep_open_highlight_) {
+      UpdateTextAndBackgroundColors();
+    }
     UpdateIcon();
 
     // The tooltip reflects whether clicking will open or close glic.
@@ -343,6 +384,38 @@ class GlicButton : public GlicBaseShim<T>,
         open
             ? l10n_util::GetStringUTF16(IDS_GLIC_TAB_STRIP_BUTTON_TOOLTIP_CLOSE)
             : GetLabelText());
+  }
+
+  // Shows where Gemini lives, see `WayfindingCue`.
+  void PlayWayfindingCue() {
+    StopWayfindingCue();
+    // The cue starts from the open look: keep its highlight, then apply the
+    // close under it.
+    keep_open_highlight_ = true;
+    if (pending_panel_closed_) {
+      ApplyPendingPanelClosed();
+    } else {
+      // The close was already applied, so turn the highlight back on.
+      UpdateTextAndBackgroundColors();
+    }
+    if (!wayfinding_cue_) {
+      wayfinding_cue_ = std::make_unique<WayfindingCue>(
+          this, base::BindRepeating(&GlicButton<T>::FadeOpenHighlight,
+                                    base::Unretained(this)));
+    }
+    wayfinding_cue_->Play();
+    views::ElementTrackerViews::GetInstance()->NotifyCustomEvent(
+        kGlicWayfindingCuePlayedEventId, this);
+  }
+
+  WayfindingCue* wayfinding_cue_for_testing() { return wayfinding_cue_.get(); }
+
+  // The opacity of the Gemini-open highlight, which the Wayfinding cue fades.
+  float GetOpenHighlightOpacityForTesting() {
+    const std::vector<ui::Layer*> layers =
+        this->ink_drop_container()->GetLayersInOrder(
+            views::ViewLayer::kExclude);
+    return layers.empty() ? 1.0f : layers.front()->opacity();
   }
 
   void SetIsShowingNudge(bool is_showing) override {
@@ -424,6 +497,7 @@ class GlicButton : public GlicBaseShim<T>,
   }
 
   void RemovedFromWidget() override {
+    StopWayfindingCue();
     window_did_become_active_subscription_ = {};
     window_did_become_inactive_subscription_ = {};
     T::RemovedFromWidget();
@@ -441,6 +515,8 @@ class GlicButton : public GlicBaseShim<T>,
     menu_model_adapter_.reset();
     menu_model_ = CreateMenuModel();
 
+    // The cue would fade the menu's highlight too.
+    StopWayfindingCue();
     menu_anchor_higlight_ = this->AddAnchorHighlight();
 
     menu_model_adapter_ = std::make_unique<views::MenuModelAdapter>(
@@ -686,6 +762,15 @@ class GlicButton : public GlicBaseShim<T>,
   // Used to ensure the button remains highlighted while the menu is active.
   std::optional<views::Button::ScopedAnchorHighlight> menu_anchor_higlight_;
 
+  // The Ask Gemini Wayfinding cue, which shows where Gemini lives after the
+  // user leaves its panel. Created the first time it plays.
+  std::unique_ptr<WayfindingCue> wayfinding_cue_;
+  // Whether the panel closed but the button still shows it open, see
+  // `SetGlicPanelIsOpen()`.
+  bool pending_panel_closed_ = false;
+  // Whether the Gemini-open highlight stays on while the cue fades it out.
+  bool keep_open_highlight_ = false;
+
   // Menu runner for the context menu.
   std::unique_ptr<views::MenuRunner> menu_runner_;
 
@@ -707,6 +792,57 @@ class GlicButton : public GlicBaseShim<T>,
     SetLabelMargins();
     if (ShouldApplyCustomThemeFallback()) {
       UpdateColors();
+    }
+  }
+
+  // Stops the Wayfinding cue, if it's playing, and undoes what it changed.
+  void StopWayfindingCue() {
+    if (!wayfinding_cue_) {
+      return;
+    }
+    wayfinding_cue_->Stop();
+    for (ui::Layer* layer : this->ink_drop_container()->GetLayersInOrder(
+             views::ViewLayer::kExclude)) {
+      layer->SetOpacity(1.0f);
+    }
+    if (keep_open_highlight_) {
+      keep_open_highlight_ = false;
+      UpdateTextAndBackgroundColors();
+    }
+  }
+
+  // Fades the Gemini-open highlight to `opacity`. At 0, the highlight ends.
+  void FadeOpenHighlight(float opacity) {
+    // Ignore calls after the highlight ended, like a repeat at 0.
+    if (!keep_open_highlight_) {
+      return;
+    }
+    // The highlight is the ink drop's activated state. Its layers sit beside
+    // the ink drop container's own layer.
+    const std::vector<ui::Layer*> layers =
+        this->ink_drop_container()->GetLayersInOrder(
+            views::ViewLayer::kExclude);
+    for (ui::Layer* layer : layers) {
+      layer->SetOpacity(opacity);
+    }
+    if (opacity > 0.0f) {
+      return;
+    }
+    keep_open_highlight_ = false;
+    UpdateTextAndBackgroundColors();
+    if (!glic_panel_is_open_) {
+      views::InkDrop* ink_drop =
+          views::InkDrop::Get(this->ink_drop_view())->GetInkDrop();
+      ink_drop->SnapToHidden();
+      // `SnapToHidden()` only hides the ripple. The highlight starts its own
+      // fade out, which would flash once the layers are opaque again.
+      // Recreating the ink drop drops it, since it isn't fading in.
+      ink_drop->HostViewThemeChanged();
+    }
+    // The ink drop reuses these layers for hover and later highlights, so make
+    // them fully opaque again now that the highlight is hidden.
+    for (ui::Layer* layer : layers) {
+      layer->SetOpacity(1.0f);
     }
   }
 
@@ -788,7 +924,7 @@ class GlicButton : public GlicBaseShim<T>,
     this->SetTextColor(views::Button::STATE_DISABLED, kTextDisabled);
 
     if (this->GetWidget()) {
-      this->SetHighlighted(glic_panel_is_open_);
+      this->SetHighlighted(glic_panel_is_open_ || keep_open_highlight_);
     }
 
     UpdateColors();
@@ -986,6 +1122,8 @@ class GlicButton : public GlicBaseShim<T>,
   base::CallbackListSubscription window_did_become_active_subscription_;
   base::CallbackListSubscription window_did_become_inactive_subscription_;
 
+  // Only for the task that applies a close, so a newer change can cancel it.
+  base::WeakPtrFactory<GlicButton> pending_panel_closed_weak_ptr_factory_{this};
   base::WeakPtrFactory<GlicButton> weak_ptr_factory_{this};
 };
 

@@ -343,6 +343,9 @@ extern const base::FeatureParam<base::TimeDelta>
 // Highlights the Ask Gemini button when users who started from a secondary
 // entry point close the Glic panel.
 BASE_DECLARE_FEATURE(kGlicAskGeminiWayfinding);
+// Whether the Ask Gemini Wayfinding cue is shown. When false, cues are still
+// decided and counted against the caps, but nothing is shown.
+BASE_DECLARE_FEATURE_PARAM(bool, kGlicAskGeminiWayfindingShowUi);
 
 // Keeps a GlicInstance alive across side-panel embedder unbinds and blank
 // instance cleanup while an experimental triggering actuation session is

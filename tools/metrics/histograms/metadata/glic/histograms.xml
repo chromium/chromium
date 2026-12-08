@@ -4593,10 +4593,11 @@ ApiRequestType variants; see go/geic-metrics-split. -->
     closing its tab) while kGlicAskGeminiWayfinding is enabled. Records whether
     the profile would get the Ask Gemini Wayfinding cue, or why not, including
     when a cue the caps allow is skipped because enterprise policy turns off
-    promotions, the Ask Gemini button isn't shown in the window, or another
-    promo is showing. Toggling Glic closed via the Ask Gemini button, closing
-    the browser window, and programmatic closes (e.g. a conversation switch or
-    side panel replacement) are not recorded. Scope: {GlicProvider}.
+    promotions, the Ask Gemini button isn't shown in the window or can't play
+    the cue, or another promo is showing. Toggling Glic closed via the Ask
+    Gemini button, closing the browser window, and programmatic closes (e.g. a
+    conversation switch or side panel replacement) are not recorded. Scope:
+    {GlicProvider}.
   </summary>
   <token key="GlicProvider" variants="GlicProvider"/>
 </histogram>

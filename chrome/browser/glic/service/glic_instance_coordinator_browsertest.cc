@@ -11,6 +11,7 @@
 #include <string_view>
 #include <utility>
 
+#include "base/callback_list.h"
 #include "base/memory_coordinator/memory_coordinator_features.h"
 #include "base/memory_coordinator/utils.h"
 #include "base/task/single_thread_task_runner.h"
@@ -55,10 +56,12 @@
 #include "chrome/browser/profiles/profile_manager.h"
 #include "chrome/browser/signin/identity_manager_factory.h"
 #include "chrome/browser/tab_list/tab_list_interface.h"
+#include "chrome/browser/ui/browser_element_identifiers.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/browser_window/public/global_browser_collection.h"
 #include "chrome/browser/ui/browser_window/public/profile_browser_collection.h"
 #include "chrome/browser/ui/browser_window/test/mock_browser_window_interface.h"
+#include "chrome/browser/ui/interaction/browser_elements.h"
 #include "chrome/browser/ui/navigator/browser_navigator.h"
 #include "chrome/browser/ui/navigator/browser_navigator_params.h"
 #include "chrome/common/chrome_features.h"
@@ -85,6 +88,7 @@
 #include "testing/gmock/include/gmock/gmock.h"
 #include "third_party/blink/public/common/input/web_input_event.h"
 #include "ui/base/base_window.h"
+#include "ui/base/interaction/element_tracker.h"
 #include "ui/base/mojom/window_open_disposition.mojom.h"
 #include "ui/base/page_transition_types.h"
 #include "ui/base/unowned_user_data/unowned_user_data_host.h"
@@ -3045,6 +3049,17 @@ IN_PROC_BROWSER_TEST_F(GlicInstanceCoordinatorBrowserTest,
 #if !BUILDFLAG(IS_ANDROID)
 class GlicInstanceCoordinatorWayfindingBrowserTest
     : public GlicInstanceCoordinatorBrowserTest {
+ protected:
+  // Sets `cued` when the Ask Gemini button in `window` plays the cue.
+  base::CallbackListSubscription WatchForCue(BrowserWindowInterface* window,
+                                             bool& cued) {
+    return ui::ElementTracker::GetElementTracker()->AddCustomEventCallback(
+        kGlicWayfindingCuePlayedEventId,
+        BrowserElements::From(window)->GetContext(),
+        base::BindLambdaForTesting(
+            [&cued](ui::TrackedElement*) { cued = true; }));
+  }
+
  private:
   base::test::ScopedFeatureList feature_list_{
       features::kGlicAskGeminiWayfinding};
@@ -3055,6 +3070,9 @@ IN_PROC_BROWSER_TEST_F(GlicInstanceCoordinatorWayfindingBrowserTest,
                        UserCloseIsReported) {
   base::HistogramTester histograms;
   tabs::TabInterface* tab = GetTabListInterface()->GetActiveTab();
+  bool cued = false;
+  base::CallbackListSubscription subscription =
+      WatchForCue(tab->GetBrowserWindowInterface(), cued);
   coordinator().Show(tab->GetBrowserWindowInterface(),
                      mojom::InvocationSource::kWebContentsContextMenuPage);
   ASSERT_OK_AND_ASSIGN(auto* instance, WaitForGlicOpen(tab));
@@ -3066,6 +3084,7 @@ IN_PROC_BROWSER_TEST_F(GlicInstanceCoordinatorWayfindingBrowserTest,
 
   histograms.ExpectUniqueSample("Glic.Wayfinding.CueResult",
                                 WayfindingCueResult::kWouldCue, 1);
+  EXPECT_TRUE(cued);
 }
 
 IN_PROC_BROWSER_TEST_F(GlicInstanceCoordinatorWayfindingBrowserTest,
@@ -3318,6 +3337,42 @@ IN_PROC_BROWSER_TEST_F(GlicInstanceCoordinatorWayfindingPromoBrowserTest,
 
   histograms.ExpectUniqueSample("Glic.Wayfinding.CueResult",
                                 WayfindingCueResult::kPromoShowing, 1);
+}
+
+class GlicInstanceCoordinatorWayfindingNoUiBrowserTest
+    : public GlicInstanceCoordinatorWayfindingBrowserTest {
+ public:
+  GlicInstanceCoordinatorWayfindingNoUiBrowserTest() {
+    feature_list_.InitAndEnableFeatureWithParameters(
+        features::kGlicAskGeminiWayfinding, {{"show_ui", "false"}});
+  }
+
+ private:
+  base::test::ScopedFeatureList feature_list_;
+};
+
+// The cue is still decided and counted, but not shown.
+IN_PROC_BROWSER_TEST_F(GlicInstanceCoordinatorWayfindingNoUiBrowserTest,
+                       ShowUiOffDoesNotCueButton) {
+  base::HistogramTester histograms;
+  tabs::TabInterface* tab = GetTabListInterface()->GetActiveTab();
+  bool cued = false;
+  base::CallbackListSubscription subscription =
+      WatchForCue(tab->GetBrowserWindowInterface(), cued);
+  coordinator().Show(tab->GetBrowserWindowInterface(),
+                     mojom::InvocationSource::kWebContentsContextMenuPage);
+  ASSERT_OK_AND_ASSIGN(auto* instance, WaitForGlicOpen(tab));
+  PreventDeletionOnClose(instance);
+
+  instance->host().ClosePanel();
+  ASSERT_OK(WaitForGlicClose(instance));
+  base::RunLoop().RunUntilIdle();
+
+  histograms.ExpectUniqueSample("Glic.Wayfinding.CueResult",
+                                WayfindingCueResult::kWouldCue, 1);
+  EXPECT_FALSE(cued);
+  EXPECT_TRUE(GetProfile()->GetPrefs()->GetBoolean(
+      prefs::kGlicWayfindingCuesCountedWithoutUi));
 }
 
 class GlicInstanceCoordinatorWayfindingDisabledBrowserTest

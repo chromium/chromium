@@ -301,6 +301,11 @@ inline constexpr char kGlicWayfindingCueCount[] = "glic.wayfinding.cue_count";
 inline constexpr char kGlicWayfindingLastCueTime[] =
     "glic.wayfinding.last_cue_time";
 
+// Whether cues were counted while the cue UI was off, so the user never saw
+// them. The count and last cue time are reset once the UI is on.
+inline constexpr char kGlicWayfindingCuesCountedWithoutUi[] =
+    "glic.wayfinding.cues_counted_without_ui";
+
 #if BUILDFLAG(IS_ANDROID)
 // Boolean that records the outcome of the Glic toolbar button promo: false once
 // the promo has been shown, true once it was accepted (or the Glic toolbar

@@ -175,6 +175,8 @@ void RegisterProfilePrefs(user_prefs::PrefRegistrySyncable* registry) {
                                 false);
   registry->RegisterIntegerPref(prefs::kGlicWayfindingCueCount, 0);
   registry->RegisterTimePref(prefs::kGlicWayfindingLastCueTime, base::Time());
+  registry->RegisterBooleanPref(prefs::kGlicWayfindingCuesCountedWithoutUi,
+                                false);
 #if BUILDFLAG(IS_ANDROID)
   registry->RegisterBooleanPref(prefs::kGlicLastCanActuateInBackground, false);
 #endif  // BUILDFLAG(IS_ANDROID)

@@ -7,9 +7,11 @@
 #include <utility>
 
 #include "base/test/metrics/histogram_tester.h"
+#include "base/test/scoped_feature_list.h"
 #include "base/test/task_environment.h"
 #include "base/time/time.h"
 #include "chrome/browser/glic/glic_pref_names.h"
+#include "chrome/browser/glic/public/features.h"
 #include "chrome/browser/glic/public/glic_provider_metrics.h"
 #include "components/sync_preferences/testing_pref_service_syncable.h"
 #include "testing/gtest/include/gtest/gtest.h"
@@ -26,9 +28,12 @@ constexpr char kCueResult[] = "Glic.Wayfinding.CueResult";
 // Outside the anonymous namespace so the controller can befriend it.
 class GlicWayfindingControllerTest : public testing::Test {
  protected:
-  GlicWayfindingControllerTest() {
-    prefs::RegisterProfilePrefs(pref_service_.registry());
-  }
+  // Registers the profile prefs before `controller_` reads them.
+  class RegisteredPrefService
+      : public sync_preferences::TestingPrefServiceSyncable {
+   public:
+    RegisteredPrefService() { prefs::RegisterProfilePrefs(registry()); }
+  };
 
   InvocationSource FirstSource() {
     return static_cast<InvocationSource>(
@@ -42,12 +47,22 @@ class GlicWayfindingControllerTest : public testing::Test {
   void Invoke(InvocationSource source) { controller_.OnInvoke(source); }
 
   // Records the result of leaving a panel with the given skip conditions.
-  static void RecordCueResult(GlicWayfindingController& controller,
+  static bool RecordCueResult(GlicWayfindingController& controller,
                               bool promotions_disabled,
                               bool button_shown,
                               bool promo_showing) {
-    controller.RecordCueResult(GlicMetricReporter(nullptr), promotions_disabled,
-                               button_shown, promo_showing);
+    return controller.RecordCueResult(GlicMetricReporter(nullptr),
+                                      promotions_disabled, button_shown,
+                                      /*button_can_cue=*/true, promo_showing);
+  }
+
+  // Records the result of leaving a panel whose button can't play the cue.
+  static bool RecordCueResultForButtonThatCantCue(
+      GlicWayfindingController& controller) {
+    return controller.RecordCueResult(
+        GlicMetricReporter(nullptr), /*promotions_disabled=*/false,
+        /*button_shown=*/true, /*button_can_cue=*/false,
+        /*promo_showing=*/false);
   }
 
   // Makes the profile eligible, the way a first right-click open would.
@@ -69,7 +84,7 @@ class GlicWayfindingControllerTest : public testing::Test {
   base::test::TaskEnvironment task_environment_{
       base::test::TaskEnvironment::TimeSource::MOCK_TIME};
   base::HistogramTester histograms_;
-  sync_preferences::TestingPrefServiceSyncable pref_service_;
+  RegisteredPrefService pref_service_;
   GlicWayfindingController controller_{&pref_service_,
                                        /*was_opened_before=*/false};
 };
@@ -132,10 +147,10 @@ TEST_F(GlicWayfindingControllerTest, LaterOtherOpenKeepsEligibility) {
 
 TEST_F(GlicWayfindingControllerTest, EligibleProfileWouldCue) {
   MakeEligible();
-  RecordCueResult(controller_,
-                  /*promotions_disabled=*/false,
-                  /*button_shown=*/true,
-                  /*promo_showing=*/false);
+  EXPECT_TRUE(RecordCueResult(controller_,
+                              /*promotions_disabled=*/false,
+                              /*button_shown=*/true,
+                              /*promo_showing=*/false));
   histograms_.ExpectUniqueSample(kCueResult, WayfindingCueResult::kWouldCue, 1);
   EXPECT_EQ(cue_count(), 1);
 }
@@ -180,10 +195,10 @@ TEST_F(GlicWayfindingControllerTest, AtMostThreeCuesPerProfile) {
 
 TEST_F(GlicWayfindingControllerTest, HiddenButtonSkipsWithoutUsingACap) {
   MakeEligible();
-  RecordCueResult(controller_,
-                  /*promotions_disabled=*/false,
-                  /*button_shown=*/false,
-                  /*promo_showing=*/false);
+  EXPECT_FALSE(RecordCueResult(controller_,
+                               /*promotions_disabled=*/false,
+                               /*button_shown=*/false,
+                               /*promo_showing=*/false));
   histograms_.ExpectUniqueSample(kCueResult, WayfindingCueResult::kButtonHidden,
                                  1);
   EXPECT_EQ(cue_count(), 0);
@@ -193,6 +208,14 @@ TEST_F(GlicWayfindingControllerTest, HiddenButtonSkipsWithoutUsingACap) {
                   /*button_shown=*/true,
                   /*promo_showing=*/false);
   histograms_.ExpectBucketCount(kCueResult, WayfindingCueResult::kWouldCue, 1);
+}
+
+TEST_F(GlicWayfindingControllerTest, ButtonThatCantCueSkipsWithoutUsingACap) {
+  MakeEligible();
+  EXPECT_FALSE(RecordCueResultForButtonThatCantCue(controller_));
+  histograms_.ExpectUniqueSample(kCueResult,
+                                 WayfindingCueResult::kButtonCantCue, 1);
+  EXPECT_EQ(cue_count(), 0);
 }
 
 TEST_F(GlicWayfindingControllerTest, PromoShowingSkipsWithoutUsingACap) {
@@ -256,6 +279,40 @@ TEST_F(GlicWayfindingControllerTest, IneligibleIsReportedBeforeSkips) {
                   /*promo_showing=*/true);
   histograms_.ExpectUniqueSample(kCueResult, WayfindingCueResult::kNotEligible,
                                  1);
+}
+
+TEST_F(GlicWayfindingControllerTest, ShowingUiResetsCuesCountedWithoutUi) {
+  pref_service_.SetInteger(prefs::kGlicWayfindingCueCount, 3);
+  pref_service_.SetTime(prefs::kGlicWayfindingLastCueTime, base::Time::Now());
+  pref_service_.SetBoolean(prefs::kGlicWayfindingCuesCountedWithoutUi, true);
+
+  GlicWayfindingController controller(&pref_service_,
+                                      /*was_opened_before=*/false);
+  EXPECT_EQ(cue_count(), 0);
+  EXPECT_EQ(pref_service_.GetTime(prefs::kGlicWayfindingLastCueTime),
+            base::Time());
+  EXPECT_FALSE(
+      pref_service_.GetBoolean(prefs::kGlicWayfindingCuesCountedWithoutUi));
+}
+
+TEST_F(GlicWayfindingControllerTest, CuesCountedWithoutUiStayWhileUiIsOff) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndEnableFeatureWithParameters(
+      features::kGlicAskGeminiWayfinding, {{"show_ui", "false"}});
+  pref_service_.SetInteger(prefs::kGlicWayfindingCueCount, 3);
+  pref_service_.SetBoolean(prefs::kGlicWayfindingCuesCountedWithoutUi, true);
+
+  GlicWayfindingController controller(&pref_service_,
+                                      /*was_opened_before=*/false);
+  EXPECT_EQ(cue_count(), 3);
+}
+
+TEST_F(GlicWayfindingControllerTest, CuesCountedWithUiAreNotReset) {
+  pref_service_.SetInteger(prefs::kGlicWayfindingCueCount, 2);
+
+  GlicWayfindingController controller(&pref_service_,
+                                      /*was_opened_before=*/false);
+  EXPECT_EQ(cue_count(), 2);
 }
 
 }  // namespace

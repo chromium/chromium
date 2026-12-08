@@ -1253,6 +1253,17 @@ void ToolbarView::SetGlicShowState(bool show) {
   UpdateGlicButtonVisibility();
 }
 
+bool ToolbarView::CanPlayGlicWayfindingCue() const {
+  // Only the Views button has the cue.
+  return glic_button_view_ != nullptr;
+}
+
+void ToolbarView::PlayGlicWayfindingCue() {
+  if (CanPlayGlicWayfindingCue()) {
+    glic_button_view_->PlayWayfindingCue();
+  }
+}
+
 void ToolbarView::SetGlicPanelIsOpen(bool open) {
   if (!glic_button_) {
     return;

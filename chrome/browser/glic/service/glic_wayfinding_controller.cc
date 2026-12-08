@@ -14,6 +14,8 @@
 
 #if !BUILDFLAG(IS_ANDROID)
 #include "chrome/browser/browser_process.h"
+#include "chrome/browser/glic/browser_ui/glic_button_controller.h"
+#include "chrome/browser/glic/public/features.h"
 #include "chrome/browser/ui/browser_element_identifiers.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/interaction/browser_elements.h"
@@ -58,7 +60,17 @@ bool IsSelfStartedOpen(mojom::InvocationSource source) {
 
 GlicWayfindingController::GlicWayfindingController(PrefService* pref_service,
                                                    bool was_opened_before)
-    : pref_service_(pref_service), was_opened_before_(was_opened_before) {}
+    : pref_service_(pref_service), was_opened_before_(was_opened_before) {
+#if !BUILDFLAG(IS_ANDROID)
+  // Cues the user never saw shouldn't use up the caps once the UI is on.
+  if (features::kGlicAskGeminiWayfindingShowUi.Get() &&
+      pref_service_->GetBoolean(prefs::kGlicWayfindingCuesCountedWithoutUi)) {
+    pref_service_->ClearPref(prefs::kGlicWayfindingCueCount);
+    pref_service_->ClearPref(prefs::kGlicWayfindingLastCueTime);
+    pref_service_->ClearPref(prefs::kGlicWayfindingCuesCountedWithoutUi);
+  }
+#endif  // !BUILDFLAG(IS_ANDROID)
+}
 
 GlicWayfindingController::~GlicWayfindingController() = default;
 
@@ -88,21 +100,32 @@ void GlicWayfindingController::OnUserLeftPanel(
   BrowserElements* elements = BrowserElements::From(&window);
   const bool button_shown =
       elements && elements->GetElement(kGlicButtonElementId) != nullptr;
+  // The WebUI toolbar button can't play the cue.
+  GlicButtonController* button_controller = GlicButtonController::From(&window);
+  const bool button_can_cue =
+      button_controller && button_controller->CanPlayWayfindingCue();
   auto* user_education = BrowserUserEducationInterface::From(&window);
   const bool promo_showing =
       user_education && user_education->IsAnyFeaturePromoActive();
-  RecordCueResult(reporter, promotions_disabled, button_shown, promo_showing);
+  if (!RecordCueResult(reporter, promotions_disabled, button_shown,
+                       button_can_cue, promo_showing)) {
+    return;
+  }
+  if (!features::kGlicAskGeminiWayfindingShowUi.Get()) {
+    pref_service_->SetBoolean(prefs::kGlicWayfindingCuesCountedWithoutUi, true);
+    return;
+  }
+  button_controller->PlayWayfindingCue();
 #endif  // !BUILDFLAG(IS_ANDROID)
 }
 
-void GlicWayfindingController::RecordCueResult(
-    const GlicMetricReporter& reporter,
-    bool promotions_disabled,
-    bool button_shown,
-    bool promo_showing) {
-  reporter.RecordEnumeration(
-      "Wayfinding.CueResult",
-      MaybeCountCue(promotions_disabled, button_shown, promo_showing));
+bool GlicWayfindingController::RecordCueResult(
+    const GlicMetricReporter& reporter, bool promotions_disabled,
+    bool button_shown, bool button_can_cue, bool promo_showing) {
+  WayfindingCueResult result = MaybeCountCue(promotions_disabled, button_shown,
+                                             button_can_cue, promo_showing);
+  reporter.RecordEnumeration("Wayfinding.CueResult", result);
+  return result == WayfindingCueResult::kWouldCue;
 }
 
 bool GlicWayfindingController::IsEligible() const {
@@ -114,8 +137,7 @@ bool GlicWayfindingController::IsEligible() const {
 }
 
 WayfindingCueResult GlicWayfindingController::MaybeCountCue(
-    bool promotions_disabled,
-    bool button_shown,
+    bool promotions_disabled, bool button_shown, bool button_can_cue,
     bool promo_showing) {
   if (!IsEligible()) {
     return WayfindingCueResult::kNotEligible;
@@ -135,6 +157,9 @@ WayfindingCueResult GlicWayfindingController::MaybeCountCue(
   }
   if (!button_shown) {
     return WayfindingCueResult::kButtonHidden;
+  }
+  if (!button_can_cue) {
+    return WayfindingCueResult::kButtonCantCue;
   }
   if (promo_showing) {
     return WayfindingCueResult::kPromoShowing;

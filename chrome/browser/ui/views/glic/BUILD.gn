@@ -14,6 +14,8 @@ source_set("glic") {
       "glic_button.h",
       "glic_button_interface.cc",
       "glic_button_interface.h",
+      "wayfinding_cue.cc",
+      "wayfinding_cue.h",
     ]
     public_deps = [
       "//base",
