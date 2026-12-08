@@ -4,6 +4,9 @@
 
 package org.chromium.chrome.browser.offlinepages.indicator;
 
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertThrows;
+import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.eq;
@@ -31,13 +34,17 @@ import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
 import org.robolectric.Robolectric;
 
+import org.chromium.base.BaseSwitches;
+import org.chromium.base.CommandLine;
 import org.chromium.base.supplier.ObservableSuppliers;
 import org.chromium.base.supplier.SettableNonNullObservableSupplier;
 import org.chromium.base.test.BaseRobolectricTestRunner;
+import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.R;
 import org.chromium.chrome.browser.net.connectivitydetector.ConnectivityDetector;
 import org.chromium.chrome.browser.net.connectivitydetector.ConnectivityDetector.ConnectionState;
 import org.chromium.chrome.browser.status_indicator.StatusIndicatorCoordinator;
+import org.chromium.content_public.common.ContentSwitches;
 
 import java.util.function.Supplier;
 
@@ -477,6 +484,40 @@ public class OfflineIndicatorControllerV2UnitTest {
 
         // Have the metrics delegate stop tracking a shown duration.
         when(mMetricsDelegate.isTrackingShownDuration()).thenReturn(false);
+    }
+
+    /** Tests that command-line switches disable the offline indicator and guard construction. */
+    @Test
+    public void testDisabledByCommandLineSwitches() {
+        assertFalse(OfflineIndicatorControllerV2.isDisabledByCommandLine());
+
+        assertDisabledBySwitch(ContentSwitches.FORCE_ONLINE_CONNECTION_STATE_FOR_INDICATOR, null);
+        assertDisabledBySwitch(BaseSwitches.ENABLE_BENCHMARKING, null);
+        assertDisabledBySwitch(BaseSwitches.ENABLE_BENCHMARKING, "enable-field-trial-config");
+
+        assertFalse(OfflineIndicatorControllerV2.isDisabledByCommandLine());
+    }
+
+    private void assertDisabledBySwitch(String switchName, @Nullable String value) {
+        CommandLine commandLine = CommandLine.getInstance();
+        if (value == null) {
+            commandLine.appendSwitch(switchName);
+        } else {
+            commandLine.appendSwitchWithValue(switchName, value);
+        }
+        try {
+            assertTrue(OfflineIndicatorControllerV2.isDisabledByCommandLine());
+            assertThrows(
+                    AssertionError.class,
+                    () ->
+                            new OfflineIndicatorControllerV2(
+                                    mContext,
+                                    mStatusIndicator,
+                                    mIsUrlBarFocusedSupplier,
+                                    mCanAnimateNativeBrowserControls));
+        } finally {
+            commandLine.removeSwitch(switchName);
+        }
     }
 
     private void changeConnectionState(boolean offline) {

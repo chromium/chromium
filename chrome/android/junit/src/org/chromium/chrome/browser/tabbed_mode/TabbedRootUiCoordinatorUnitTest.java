@@ -52,8 +52,10 @@ import org.robolectric.shadow.api.Shadow;
 import org.robolectric.shadows.ShadowContextImpl;
 import org.robolectric.shadows.ShadowLooper;
 
+import org.chromium.base.BaseSwitches;
 import org.chromium.base.Callback;
 import org.chromium.base.CallbackUtils;
+import org.chromium.base.CommandLine;
 import org.chromium.base.DeviceInfo;
 import org.chromium.base.ResettersForTesting;
 import org.chromium.base.UnownedUserDataHost;
@@ -93,12 +95,15 @@ import org.chromium.chrome.browser.messages.MessageContainerCoordinator;
 import org.chromium.chrome.browser.multiwindow.MultiWindowModeStateDispatcher;
 import org.chromium.chrome.browser.multiwindow.MultiWindowTestUtils;
 import org.chromium.chrome.browser.multiwindow.MultiWindowUtils;
+import org.chromium.chrome.browser.net.connectivitydetector.ConnectivityDetector;
+import org.chromium.chrome.browser.offlinepages.indicator.OfflineIndicatorControllerV2;
 import org.chromium.chrome.browser.omaha.UpdateMenuItemHelper;
 import org.chromium.chrome.browser.omaha.inline.InAppUpdateController;
 import org.chromium.chrome.browser.omaha.inline.InAppUpdateDiscoveryEvent;
 import org.chromium.chrome.browser.omaha.inline.InAppUpdateRestartScheduler;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.reader_mode.ReaderModeBottomSheetManager;
+import org.chromium.chrome.browser.status_indicator.StatusIndicatorCoordinator;
 import org.chromium.chrome.browser.tab.MockTab;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.tab.TabAssociatedApp;
@@ -136,6 +141,8 @@ import org.chromium.components.prefs.PrefService;
 import org.chromium.components.tab_group_sync.TabGroupSyncService;
 import org.chromium.components.user_prefs.UserPrefs;
 import org.chromium.components.user_prefs.UserPrefsJni;
+import org.chromium.content_public.common.ContentSwitches;
+import org.chromium.net.NetworkChangeNotifier;
 import org.chromium.ui.base.ActivityKeyboardVisibilityDelegate;
 import org.chromium.ui.base.ActivityResultTracker;
 import org.chromium.ui.base.ActivityWindowAndroid;
@@ -1130,6 +1137,61 @@ public class TabbedRootUiCoordinatorUnitTest {
 
         verify(mTracker, never()).wouldTriggerHelpUi(any(), any());
         verify(mockActivityManager, never()).getAppTasks();
+    }
+
+    @Test
+    public void testMaybeInitOfflineIndicatorController_respectsCommandLineSwitches() {
+        NetworkChangeNotifier.init();
+        ResettersForTesting.register(() -> NetworkChangeNotifier.resetInstanceForTests(null));
+        ConnectivityDetector.Delegate connectivityDelegate =
+                mock(ConnectivityDetector.Delegate.class);
+        when(connectivityDelegate.inferConnectionStateFromSystem())
+                .thenReturn(ConnectivityDetector.ConnectionState.VALIDATED);
+        ConnectivityDetector.setDelegateForTesting(connectivityDelegate);
+        StatusIndicatorCoordinator statusIndicatorCoordinator =
+                mock(StatusIndicatorCoordinator.class);
+
+        assertOfflineIndicatorSkippedWithSwitch(
+                statusIndicatorCoordinator,
+                ContentSwitches.FORCE_ONLINE_CONNECTION_STATE_FOR_INDICATOR,
+                null);
+        assertOfflineIndicatorSkippedWithSwitch(
+                statusIndicatorCoordinator, BaseSwitches.ENABLE_BENCHMARKING, null);
+        assertOfflineIndicatorSkippedWithSwitch(
+                statusIndicatorCoordinator,
+                BaseSwitches.ENABLE_BENCHMARKING,
+                "enable-field-trial-config");
+
+        mCoordinator.maybeInitOfflineIndicatorController(
+                statusIndicatorCoordinator, ObservableSuppliers.createNonNull(false));
+        OfflineIndicatorControllerV2 controller =
+                mCoordinator.getOfflineIndicatorControllerForTesting();
+        try {
+            assertNotNull(controller);
+        } finally {
+            if (controller != null) {
+                controller.destroy();
+            }
+        }
+    }
+
+    private void assertOfflineIndicatorSkippedWithSwitch(
+            StatusIndicatorCoordinator statusIndicatorCoordinator,
+            String switchName,
+            @Nullable String value) {
+        CommandLine commandLine = CommandLine.getInstance();
+        if (value == null) {
+            commandLine.appendSwitch(switchName);
+        } else {
+            commandLine.appendSwitchWithValue(switchName, value);
+        }
+        try {
+            mCoordinator.maybeInitOfflineIndicatorController(
+                    statusIndicatorCoordinator, ObservableSuppliers.createNonNull(false));
+            assertNull(mCoordinator.getOfflineIndicatorControllerForTesting());
+        } finally {
+            commandLine.removeSwitch(switchName);
+        }
     }
 
     private ActivityManager setUpMultiInstanceIphTest(int closedCount) {

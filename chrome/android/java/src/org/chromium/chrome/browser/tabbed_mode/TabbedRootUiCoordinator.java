@@ -322,7 +322,6 @@ import org.chromium.components.tab_groups.TabGroupId;
 import org.chromium.components.user_prefs.UserPrefs;
 import org.chromium.components.webapps.bottomsheet.PwaBottomSheetController;
 import org.chromium.components.webapps.bottomsheet.PwaBottomSheetControllerFactory;
-import org.chromium.content_public.common.ContentSwitches;
 import org.chromium.ui.UiUtils;
 import org.chromium.ui.base.ActivityResultTracker;
 import org.chromium.ui.base.ActivityWindowAndroid;
@@ -2332,19 +2331,26 @@ public class TabbedRootUiCoordinator extends RootUiCoordinator {
                     }
                 };
 
-        if (!CommandLine.getInstance()
-                .hasSwitch(ContentSwitches.FORCE_ONLINE_CONNECTION_STATE_FOR_INDICATOR)) {
-            mOfflineIndicatorController =
-                    new OfflineIndicatorControllerV2(
-                            mActivity,
-                            mStatusIndicatorCoordinator,
-                            isUrlBarFocusedSupplier,
-                            mCanAnimateBrowserControls);
-        }
+        maybeInitOfflineIndicatorController(mStatusIndicatorCoordinator, isUrlBarFocusedSupplier);
 
         if (mToolbarManager.getOmniboxStub() != null) {
             mToolbarManager.getOmniboxStub().addUrlFocusChangeListener(mUrlFocusChangeListener);
         }
+    }
+
+    @VisibleForTesting
+    void maybeInitOfflineIndicatorController(
+            StatusIndicatorCoordinator statusIndicatorCoordinator,
+            NonNullObservableSupplier<Boolean> isUrlBarFocusedSupplier) {
+        if (OfflineIndicatorControllerV2.isDisabledByCommandLine()) {
+            return;
+        }
+        mOfflineIndicatorController =
+                new OfflineIndicatorControllerV2(
+                        mActivity,
+                        statusIndicatorCoordinator,
+                        isUrlBarFocusedSupplier,
+                        mCanAnimateBrowserControls);
     }
 
     @Override
@@ -3170,6 +3176,10 @@ public class TabbedRootUiCoordinator extends RootUiCoordinator {
 
     public @Nullable StatusIndicatorCoordinator getStatusIndicatorCoordinatorForTesting() {
         return mStatusIndicatorCoordinator;
+    }
+
+    public @Nullable OfflineIndicatorControllerV2 getOfflineIndicatorControllerForTesting() {
+        return mOfflineIndicatorController;
     }
 
     public @Nullable HistoryNavigationCoordinator getHistoryNavigationCoordinatorForTesting() {
