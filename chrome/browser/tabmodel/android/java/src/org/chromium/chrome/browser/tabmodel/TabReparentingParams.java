@@ -9,6 +9,7 @@ import android.content.ComponentName;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.tab.Tab;
+import org.chromium.chrome.browser.tab.TabDestroyStatus;
 import org.chromium.content_public.browser.LoadUrlParams;
 
 import java.lang.ref.WeakReference;
@@ -107,8 +108,8 @@ public class TabReparentingParams implements AsyncTabParams {
     }
 
     @Override
-    public void destroy() {
+    public @TabDestroyStatus int destroy() {
         detachFromOriginalModel();
-        if (mTabToReparent != null) mTabToReparent.destroy();
+        return mTabToReparent.destroy();
     }
 }

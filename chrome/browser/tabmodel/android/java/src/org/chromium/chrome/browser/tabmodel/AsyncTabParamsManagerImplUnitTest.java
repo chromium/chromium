@@ -30,6 +30,8 @@ import org.chromium.chrome.browser.profiles.OtrProfileId;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.tab.Tab;
 
+import java.util.List;
+
 /** Unit tests for {@link AsyncTabParamsManagerImpl}. */
 @RunWith(BaseRobolectricTestRunner.class)
 public class AsyncTabParamsManagerImplUnitTest {
@@ -151,7 +153,7 @@ public class AsyncTabParamsManagerImplUnitTest {
     }
 
     @Test
-    public void testDestroyParamsForRecreation_destroysOnlyMatchingToken() {
+    public void testRemoveParamsForRecreation_removesOnlyMatchingToken() {
         AsyncTabParams matching1 = mock(AsyncTabParams.class);
         AsyncTabParams matching2 = mock(AsyncTabParams.class);
         AsyncTabParams otherToken = mock(AsyncTabParams.class);
@@ -163,10 +165,14 @@ public class AsyncTabParamsManagerImplUnitTest {
         mManager.add(/* tabId= */ 3, matching2);
         mManager.add(/* tabId= */ 4, mRegularParams);
 
-        assertEquals(2, mManager.destroyParamsForRecreation(42L));
+        List<AsyncTabParams> removed = mManager.removeParamsForRecreation(42L);
 
-        verify(matching1).destroy();
-        verify(matching2).destroy();
+        assertEquals(2, removed.size());
+        assertTrue(removed.contains(matching1));
+        assertTrue(removed.contains(matching2));
+        // The caller owns the removed params and destroys them.
+        verify(matching1, never()).destroy();
+        verify(matching2, never()).destroy();
         verify(otherToken, never()).destroy();
         verify(mRegularParams, never()).destroy();
         assertFalse(mManager.hasParamsForTabId(/* tabId= */ 1));
@@ -176,11 +182,12 @@ public class AsyncTabParamsManagerImplUnitTest {
     }
 
     @Test
-    public void testDestroyParamsForRecreation_noTokenIsNoOp() {
+    public void testRemoveParamsForRecreation_noTokenIsNoOp() {
         // mRegularParams reports NO_RECREATION_TOKEN, like every non-recreation params.
         mManager.add(/* tabId= */ 1, mRegularParams);
 
-        assertEquals(0, mManager.destroyParamsForRecreation(AsyncTabParams.NO_RECREATION_TOKEN));
+        assertTrue(
+                mManager.removeParamsForRecreation(AsyncTabParams.NO_RECREATION_TOKEN).isEmpty());
 
         verify(mRegularParams, never()).destroy();
         assertTrue(mManager.hasParamsForTabId(/* tabId= */ 1));

@@ -29,7 +29,9 @@ import org.chromium.base.test.util.DisableIf;
 import org.chromium.base.test.util.DoNotBatch;
 import org.chromium.base.test.util.Features.DisableFeatures;
 import org.chromium.base.test.util.Features.EnableFeatures;
+import org.chromium.base.test.util.HistogramWatcher;
 import org.chromium.chrome.browser.ChromeTabbedActivity;
+import org.chromium.chrome.browser.GracefulShutdownService;
 import org.chromium.chrome.browser.app.tabmodel.AsyncTabParamsManagerSingleton;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.flags.ChromeSwitches;
@@ -37,6 +39,7 @@ import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.tabmodel.AsyncTabParams;
 import org.chromium.chrome.test.ChromeJUnit4ClassRunner;
 import org.chromium.chrome.test.ChromeTabbedActivityTestRule;
+import org.chromium.content_public.browser.test.util.JavaScriptUtils;
 import org.chromium.ui.base.DeviceFormFactor;
 
 import java.util.ArrayList;
@@ -133,6 +136,32 @@ public class OrphanedReparentingTabTest {
                 "No tab should be left parked",
                 List.of(),
                 ThreadUtils.runOnUiThreadBlocking(this::parkedTabIds));
+        Assert.assertTrue(
+                "The parked tab should be destroyed",
+                ThreadUtils.runOnUiThreadBlocking(mTab::isDestroyed));
+    }
+
+    @Test
+    @MediumTest
+    @EnableFeatures(ChromeFeatureList.DESTROY_ORPHANED_REPARENTING_TABS)
+    public void testOrphanedTabNeedingSlowShutdown_startsGracefulShutdown() throws Exception {
+        // An unload handler makes FastShutdownIfPossible() fail, so the tab needs a slow shutdown.
+        JavaScriptUtils.executeJavaScriptAndWaitForResult(
+                mTab.getWebContents(), "window.addEventListener('unload', () => {});");
+        // The parked tab is the only tab, and the tab models skip parked tabs, so only the status
+        // of the orphaned tab can start the graceful shutdown.
+        HistogramWatcher watcher =
+                HistogramWatcher.newBuilder()
+                        .expectIntRecord(
+                                "Tab.Android.GracefulShutdownStatus",
+                                GracefulShutdownService.Status.LAUNCH_ATTEMPTED)
+                        // The service may also record its own progress asynchronously.
+                        .allowExtraRecords("Tab.Android.GracefulShutdownStatus")
+                        .build();
+
+        recreateAndFinishRecreatedActivity(/* alsoFinishOldActivity= */ false);
+
+        watcher.assertExpected();
         Assert.assertTrue(
                 "The parked tab should be destroyed",
                 ThreadUtils.runOnUiThreadBlocking(mTab::isDestroyed));

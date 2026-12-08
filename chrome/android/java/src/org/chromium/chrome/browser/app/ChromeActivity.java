@@ -2186,7 +2186,7 @@ public abstract class ChromeActivity extends AsyncInitializationActivity
         @TabDestroyStatus int status = destroyTabModels();
         // After destroyTabModels(): the models skip tabs that are still parked, avoiding
         // unnecessary per-tab detachment from models that are already being destroyed.
-        destroyOrphanedReparentingTabs();
+        status = mergeTabDestroyStatus(status, destroyOrphanedReparentingTabs());
         if (status == TabDestroyStatus.SLOW_SHUTDOWN) {
             GracefulShutdownServiceImpl.maybeStartGracefulShutdown(
                     ContextUtils.getApplicationContext());
@@ -2267,25 +2267,51 @@ public abstract class ChromeActivity extends AsyncInitializationActivity
      * Destroys the tabs parked for this activity's recreation that no activity adopted. Only runs
      * when this activity is finishing: on a relaunch, the next activity inherits the token and
      * adopts the tabs.
+     *
+     * @return How the destroyed tabs were shut down, so that a slow shutdown still starts the
+     *     graceful shutdown service.
      */
-    private void destroyOrphanedReparentingTabs() {
-        if (!isFinishing()) return;
+    private @TabDestroyStatus int destroyOrphanedReparentingTabs() {
+        if (!isFinishing()) return TabDestroyStatus.NO_SHUTDOWN;
         // An activity finished during onCreate() never runs performPreInflationStartup().
         maybeReadRecreationToken(getSavedInstanceState());
-        if (mRecreationToken == AsyncTabParams.NO_RECREATION_TOKEN) return;
-        if (!ChromeFeatureList.sDestroyOrphanedReparentingTabs.isEnabled()) return;
-        int destroyed =
+        if (mRecreationToken == AsyncTabParams.NO_RECREATION_TOKEN) {
+            return TabDestroyStatus.NO_SHUTDOWN;
+        }
+        if (!ChromeFeatureList.sDestroyOrphanedReparentingTabs.isEnabled()) {
+            return TabDestroyStatus.NO_SHUTDOWN;
+        }
+        List<AsyncTabParams> orphaned =
                 AsyncTabParamsManagerSingleton.getInstance()
-                        .destroyParamsForRecreation(mRecreationToken);
+                        .removeParamsForRecreation(mRecreationToken);
         // Record zero too, so that the share of recreations that orphan tabs can be computed.
         RecordHistogram.recordCount1000Histogram(
-                "Tab.Android.OrphanedReparentingTabCount", destroyed);
-        if (destroyed > 0) {
+                "Tab.Android.OrphanedReparentingTabCount", orphaned.size());
+        // Destroy only after all are removed, so that a destroy that reaches back into the manager
+        // cannot affect the removal.
+        @TabDestroyStatus int status = TabDestroyStatus.NO_SHUTDOWN;
+        for (AsyncTabParams params : orphaned) {
+            status = mergeTabDestroyStatus(status, params.destroy());
+        }
+        if (!orphaned.isEmpty()) {
             Log.i(
                     TAG,
                     "#onDestroy, destroyed %d tabs parked for an abandoned recreation",
-                    destroyed);
+                    orphaned.size());
         }
+        return status;
+    }
+
+    /** Returns the stronger of two statuses: slow shutdown, then fast shutdown, then none. */
+    private static @TabDestroyStatus int mergeTabDestroyStatus(
+            @TabDestroyStatus int a, @TabDestroyStatus int b) {
+        if (a == TabDestroyStatus.SLOW_SHUTDOWN || b == TabDestroyStatus.SLOW_SHUTDOWN) {
+            return TabDestroyStatus.SLOW_SHUTDOWN;
+        }
+        if (a == TabDestroyStatus.FAST_SHUTDOWN || b == TabDestroyStatus.FAST_SHUTDOWN) {
+            return TabDestroyStatus.FAST_SHUTDOWN;
+        }
+        return TabDestroyStatus.NO_SHUTDOWN;
     }
 
     /**

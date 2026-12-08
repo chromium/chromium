@@ -44,6 +44,7 @@ import org.chromium.chrome.browser.multiwindow.MultiWindowUtils;
 import org.chromium.chrome.browser.tab.InterceptNavigationDelegateClientImpl;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.tab.TabCreationState;
+import org.chromium.chrome.browser.tab.TabDestroyStatus;
 import org.chromium.chrome.browser.tab.TabLaunchType;
 import org.chromium.chrome.browser.tab.TabSelectionType;
 import org.chromium.chrome.test.ChromeJUnit4ClassRunner;
@@ -683,7 +684,9 @@ public class ChromeTabCreatorTest {
                     public void detachFromOriginalModel() {}
 
                     @Override
-                    public void destroy() {}
+                    public @TabDestroyStatus int destroy() {
+                        return TabDestroyStatus.NO_SHUTDOWN;
+                    }
                 };
 
         ThreadUtils.runOnUiThreadBlocking(

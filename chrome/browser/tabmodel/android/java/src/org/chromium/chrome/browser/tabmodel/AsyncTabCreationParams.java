@@ -9,6 +9,7 @@ import android.content.ComponentName;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.tab.Tab;
+import org.chromium.chrome.browser.tab.TabDestroyStatus;
 import org.chromium.content_public.browser.LoadUrlParams;
 
 /**
@@ -92,7 +93,8 @@ public class AsyncTabCreationParams implements AsyncTabParams {
     public void detachFromOriginalModel() {}
 
     @Override
-    public void destroy() {
+    public @TabDestroyStatus int destroy() {
         mLoadUrlParams.destroyAdditionalNavigationParams();
+        return TabDestroyStatus.NO_SHUTDOWN;
     }
 }

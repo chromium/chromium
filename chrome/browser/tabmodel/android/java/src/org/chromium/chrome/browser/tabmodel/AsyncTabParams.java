@@ -9,6 +9,7 @@ import android.content.ComponentName;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.tab.Tab;
+import org.chromium.chrome.browser.tab.TabDestroyStatus;
 import org.chromium.content_public.browser.LoadUrlParams;
 
 /** Interface for handling tab related async operations over multiple activities. */
@@ -50,6 +51,12 @@ public interface AsyncTabParams {
     /** Detaches the tab to reparent from its source {@link TabModelSelector}, if still pending. */
     void detachFromOriginalModel();
 
-    /** Destroy any internal fields if it is necessary. */
-    void destroy();
+    /**
+     * Destroy any internal fields if it is necessary.
+     *
+     * @return How the tab to reparent, if any, was shut down. {@link TabDestroyStatus#NO_SHUTDOWN}
+     *     if there is no tab to reparent.
+     */
+    @TabDestroyStatus
+    int destroy();
 }
