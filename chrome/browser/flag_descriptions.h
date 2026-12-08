@@ -2021,17 +2021,6 @@ inline constexpr char kGlicContextualCuesHandleShoppingName[] =
 inline constexpr char kGlicContextualCuesHandleShoppingDescription[] =
     "Enables Glic contextual cues for shopping pages.";
 
-inline constexpr char kContextualSearchContextualCuesHandleEduName[] =
-    "Contextual Search Contextual Cues Handle Edu";
-inline constexpr char kContextualSearchContextualCuesHandleEduDescription[] =
-    "Enables Contextual Search contextual cues for education pages.";
-
-inline constexpr char kContextualSearchContextualCuesHandleShoppingName[] =
-    "Contextual Search Contextual Cues Handle Shopping";
-inline constexpr char
-    kContextualSearchContextualCuesHandleShoppingDescription[] =
-        "Enables Contextual Search contextual cues for shopping pages.";
-
 inline constexpr char kGlicContextualCueV2ActiveUserBackoffName[] =
     "Glic Contextual Cueing v2 Active User Backoff";
 inline constexpr char kGlicContextualCueV2ActiveUserBackoffDescription[] =

@@ -2372,16 +2372,6 @@
     "expiry_milestone": 150
   },
   {
-    "name": "contextual-search-contextual-cues-handle-edu",
-    "owners": [ "iwells@chromium.org", "sophiechang@chromium.org" ],
-    "expiry_milestone": 160
-  },
-  {
-    "name": "contextual-search-contextual-cues-handle-shopping",
-    "owners": [ "iwells@chromium.org", "sophiechang@chromium.org" ],
-    "expiry_milestone": 160
-  },
-  {
     "name": "contextual-search-open-lens-action-uses-thumbnail",
     "owners": [ "mahmadi@chromium.org", "orinj@chromium.org", "chrome-desktop-search@google.com"],
     "expiry_milestone": 150
