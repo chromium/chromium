@@ -8,6 +8,7 @@
 #include <optional>
 #include <utility>
 
+#include "base/i18n/language_tag.h"
 #include "components/sync/model/data_type_sync_bridge.h"
 #include "components/sync/protocol/user_consent_specifics.pb.h"
 #include "components/sync/protocol/user_consent_types.pb.h"
@@ -24,7 +25,7 @@ namespace {
 
 std::unique_ptr<sync_pb::UserConsentSpecifics> CreateUserConsentSpecifics(
     const GaiaId& gaia_id,
-    const std::string& locale,
+    const base::i18n::LanguageTag& locale,
     base::Clock* clock,
     std::optional<ConsentAuditor::SessionId> session_id = std::nullopt) {
   std::unique_ptr<sync_pb::UserConsentSpecifics> specifics =
@@ -32,7 +33,7 @@ std::unique_ptr<sync_pb::UserConsentSpecifics> CreateUserConsentSpecifics(
   specifics->set_obfuscated_gaia_id(gaia_id.ToString());
   specifics->set_client_consent_time_usec(
       clock->Now().since_origin().InMicroseconds());
-  specifics->set_locale(locale);
+  specifics->set_locale(locale.tag_string());
   if (session_id) {
     absl::uint128 session_id_int = session_id->AsInteger();
     sync_pb::UserConsentSpecifics::SessionId& session_id_proto =
@@ -49,7 +50,7 @@ std::unique_ptr<sync_pb::UserConsentSpecifics> CreateUserConsentSpecifics(
 
 ConsentAuditorImpl::ConsentAuditorImpl(
     std::unique_ptr<ConsentSyncBridge> consent_sync_bridge,
-    const std::string& app_locale,
+    const base::i18n::LanguageTag& app_locale,
     base::Clock* clock)
     : consent_sync_bridge_(std::move(consent_sync_bridge)),
       app_locale_(app_locale),

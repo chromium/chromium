@@ -6,8 +6,8 @@
 #define COMPONENTS_CONSENT_AUDITOR_CONSENT_AUDITOR_IMPL_H_
 
 #include <memory>
-#include <string>
 
+#include "base/i18n/language_tag.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/weak_ptr.h"
 #include "base/time/clock.h"
@@ -19,7 +19,7 @@ namespace consent_auditor {
 class ConsentAuditorImpl : public ConsentAuditor {
  public:
   ConsentAuditorImpl(std::unique_ptr<ConsentSyncBridge> consent_sync_bridge,
-                     const std::string& app_locale,
+                     const base::i18n::LanguageTag& app_locale,
                      base::Clock* clock);
 
   ConsentAuditorImpl(const ConsentAuditorImpl&) = delete;
@@ -59,7 +59,7 @@ class ConsentAuditorImpl : public ConsentAuditor {
 
  private:
   const std::unique_ptr<ConsentSyncBridge> consent_sync_bridge_;
-  const std::string app_locale_;
+  const base::i18n::LanguageTag app_locale_;
   const raw_ptr<base::Clock> clock_;
 };
 

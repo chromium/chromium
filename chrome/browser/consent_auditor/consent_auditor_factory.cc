@@ -12,9 +12,11 @@
 #include "base/no_destructor.h"
 #include "base/time/default_clock.h"
 #include "chrome/browser/browser_process.h"
+#include "chrome/browser/global_features.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/sync/data_type_store_service_factory.h"
 #include "chrome/common/channel_info.h"
+#include "components/application_locale_storage/application_locale_storage.h"
 #include "components/consent_auditor/consent_auditor_impl.h"
 #include "components/consent_auditor/consent_sync_bridge.h"
 #include "components/consent_auditor/consent_sync_bridge_impl.h"
@@ -78,6 +80,6 @@ ConsentAuditorFactory::BuildServiceInstanceForBrowserContext(
   return std::make_unique<consent_auditor::ConsentAuditorImpl>(
       std::move(consent_sync_bridge),
       // The locale doesn't change at runtime, so we can pass it directly.
-      g_browser_process->GetApplicationLocale(),
+      g_browser_process->GetFeatures()->application_locale_storage()->GetTag(),
       base::DefaultClock::GetInstance());
 }

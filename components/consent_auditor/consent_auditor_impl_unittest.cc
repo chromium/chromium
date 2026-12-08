@@ -10,6 +10,7 @@
 #include <utility>
 #include <vector>
 
+#include "base/i18n/language_tag.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/weak_ptr.h"
 #include "base/test/simple_test_clock.h"
@@ -33,7 +34,8 @@ namespace consent_auditor {
 namespace {
 
 // Fake product locate for testing.
-constexpr char kCurrentAppLocale[] = "en-US";
+constexpr base::i18n::LanguageTag kCurrentAppLocale =
+    base::i18n::GetKnownLanguageTag("en-US");
 
 // Fake Gaia ID for testing.
 constexpr GaiaId::Literal kGaiaId("testing_gaia_id");
@@ -128,7 +130,7 @@ TEST_F(ConsentAuditorImplTest, RecordGaiaConsentAsUserConsent) {
   EXPECT_EQ(now.since_origin().InMicroseconds(),
             consent.client_consent_time_usec());
   EXPECT_EQ(kGaiaId.ToString(), consent.obfuscated_gaia_id());
-  EXPECT_EQ(kCurrentAppLocale, consent.locale());
+  EXPECT_EQ(kCurrentAppLocale.tag_string(), consent.locale());
 
   EXPECT_TRUE(consent.has_sync_consent());
   const SyncConsent& actual_sync_consent = consent.sync_consent();
@@ -157,7 +159,7 @@ TEST_F(ConsentAuditorImplTest, RecordArcPlayConsentRevocation) {
   const UserConsentSpecifics& consent = consents[0];
 
   EXPECT_EQ(kGaiaId.ToString(), consent.obfuscated_gaia_id());
-  EXPECT_EQ(kCurrentAppLocale, consent.locale());
+  EXPECT_EQ(kCurrentAppLocale.tag_string(), consent.locale());
 
   EXPECT_TRUE(consent.has_arc_play_terms_of_service_consent());
   const ArcPlayTermsOfServiceConsent& actual_play_consent =
@@ -196,7 +198,7 @@ TEST_F(ConsentAuditorImplTest, RecordArcPlayConsent) {
   const UserConsentSpecifics& consent = consents[0];
 
   EXPECT_EQ(kGaiaId.ToString(), consent.obfuscated_gaia_id());
-  EXPECT_EQ(kCurrentAppLocale, consent.locale());
+  EXPECT_EQ(kCurrentAppLocale.tag_string(), consent.locale());
 
   EXPECT_TRUE(consent.has_arc_play_terms_of_service_consent());
   const ArcPlayTermsOfServiceConsent& actual_play_consent =

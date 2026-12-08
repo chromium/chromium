@@ -16,6 +16,8 @@ static_library("consent_auditor") {
     "consent_sync_bridge_impl.h",
   ]
 
+  public_deps = [ "//base/i18n:language_tag" ]
+
   deps = [
     "//components/keyed_service/core",
     "//components/sync",
@@ -51,6 +53,7 @@ source_set("unit_tests") {
 
   deps = [
     ":consent_auditor",
+    "//base/i18n:language_tag",
     "//base/test:test_support",
     "//components/sync",
     "//components/sync:test_support",
