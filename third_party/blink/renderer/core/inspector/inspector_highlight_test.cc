@@ -311,6 +311,205 @@ TEST_F(InspectorHighlightTest, BuildSnapContainerInfoTopLevelSnapAreas) {
                         expected_container);
 }
 
+// ::column snap areas have no layout box; their border box is the column rect.
+// scroll-margin makes `path` differ from `borderBox`.
+TEST_F(InspectorHighlightTest, BuildSnapContainerInfoColumnSnapAreas) {
+  GetDocument().body()->SetInnerHTMLWithoutTrustedTypes(R"HTML(
+    <style>
+      body { margin: 0; }
+      #snap {
+        width: 100px;
+        height: 100px;
+        overflow: scroll;
+        scrollbar-width: none;
+        columns: 1;
+        column-gap: 0;
+        column-fill: auto;
+        scroll-snap-type: x mandatory;
+      }
+      #snap::column {
+        scroll-snap-align: start;
+        scroll-margin: 5px;
+      }
+      #content {
+        height: 300px;
+      }
+    </style>
+    <div id="snap"><div id="content"></div></div>
+  )HTML");
+  GetDocument().View()->UpdateAllLifecyclePhasesForTest();
+  Element* container = GetDocument().getElementById(AtomicString("snap"));
+  // Snapping with the 5px scroll-margin settles the offset at 95.
+  container->setScrollLeft(95);
+  GetDocument().View()->UpdateAllLifecyclePhasesForTest();
+  auto info = BuildSnapContainerInfo(container);
+  ASSERT_TRUE(info);
+
+  // Three 100px columns, scrolled by one column.
+  protocol::ErrorSupport errors;
+  std::string expected_container = R"JSON(
+    {
+      "snapport":["M",0,0,"L",100,0,"L",100,100,"L",0,100,"Z"],
+      "paddingBox":["M",0,0,"L",100,0,"L",100,100,"L",0,100,"Z"],
+      "snapAreas": [
+        {
+          "path":["M",-100,-5,"L",10,-5,"L",10,105,"L",-100,105,"Z"],
+          "borderBox":["M",-95,0,"L",5,0,"L",5,100,"L",-95,100,"Z"],
+          "alignInline":"start"
+        },
+        {
+          "path":["M",0,-5,"L",110,-5,"L",110,105,"L",0,105,"Z"],
+          "borderBox":["M",5,0,"L",105,0,"L",105,100,"L",5,100,"Z"],
+          "alignInline":"start"
+        },
+        {
+          "path":["M",100,-5,"L",210,-5,"L",210,105,"L",100,105,"Z"],
+          "borderBox":["M",105,0,"L",205,0,"L",205,100,"L",105,100,"Z"],
+          "alignInline":"start"
+        }
+      ]
+    }
+  )JSON";
+  AssertValueEqualsJSON(protocol::ValueConversions<protocol::Value>::fromValue(
+                            info.get(), &errors),
+                        expected_container);
+}
+
+// In an RTL multicol scroller the scroll origin is non-zero.
+TEST_F(InspectorHighlightTest, BuildSnapContainerInfoColumnSnapAreasRtl) {
+  GetDocument().body()->SetInnerHTMLWithoutTrustedTypes(R"HTML(
+    <style>
+      body { margin: 0; }
+      #snap {
+        direction: rtl;
+        width: 100px;
+        height: 100px;
+        overflow: scroll;
+        scrollbar-width: none;
+        columns: 1;
+        column-gap: 0;
+        column-fill: auto;
+        scroll-snap-type: x mandatory;
+      }
+      #snap::column {
+        scroll-snap-align: start;
+        scroll-margin: 5px;
+      }
+      #content {
+        height: 300px;
+      }
+    </style>
+    <div id="snap"><div id="content"></div></div>
+  )HTML");
+  GetDocument().View()->UpdateAllLifecyclePhasesForTest();
+  Element* container = GetDocument().getElementById(AtomicString("snap"));
+  // Snapping with the 5px scroll-margin settles the offset at -95.
+  container->setScrollLeft(-95);
+  GetDocument().View()->UpdateAllLifecyclePhasesForTest();
+  auto info = BuildSnapContainerInfo(container);
+  ASSERT_TRUE(info);
+
+  // Columns flow right to left; scrolled by one column, the second column is
+  // in view and the first one is to its right.
+  protocol::ErrorSupport errors;
+  std::string expected_container = R"JSON(
+    {
+      "snapport":["M",0,0,"L",100,0,"L",100,100,"L",0,100,"Z"],
+      "paddingBox":["M",0,0,"L",100,0,"L",100,100,"L",0,100,"Z"],
+      "snapAreas": [
+        {
+          "path":["M",-110,-5,"L",0,-5,"L",0,105,"L",-110,105,"Z"],
+          "borderBox":["M",-105,0,"L",-5,0,"L",-5,100,"L",-105,100,"Z"],
+          "alignInline":"end"
+        },
+        {
+          "path":["M",-10,-5,"L",100,-5,"L",100,105,"L",-10,105,"Z"],
+          "borderBox":["M",-5,0,"L",95,0,"L",95,100,"L",-5,100,"Z"],
+          "alignInline":"end"
+        },
+        {
+          "path":["M",90,-5,"L",200,-5,"L",200,105,"L",90,105,"Z"],
+          "borderBox":["M",95,0,"L",195,0,"L",195,100,"L",95,100,"Z"],
+          "alignInline":"end"
+        }
+      ]
+    }
+  )JSON";
+  AssertValueEqualsJSON(protocol::ValueConversions<protocol::Value>::fromValue(
+                            info.get(), &errors),
+                        expected_container);
+}
+
+// A non-scrolling multicol's ::column snap areas snap in the outer scroller.
+TEST_F(InspectorHighlightTest,
+       BuildSnapContainerInfoColumnSnapAreasInNonScrollingMulticol) {
+  GetDocument().body()->SetInnerHTMLWithoutTrustedTypes(R"HTML(
+    <style>
+      body { margin: 0; }
+      #snap {
+        width: 100px;
+        height: 100px;
+        overflow: scroll;
+        scrollbar-width: none;
+        scroll-snap-type: x mandatory;
+      }
+      #multicol {
+        width: 300px;
+        height: 100px;
+        margin: 10px 20px;
+        columns: 3;
+        column-gap: 0;
+        column-fill: auto;
+      }
+      #multicol::column {
+        scroll-snap-align: start;
+        scroll-margin: 5px;
+      }
+      #content {
+        height: 300px;
+      }
+    </style>
+    <div id="snap"><div id="multicol"><div id="content"></div></div></div>
+  )HTML");
+  GetDocument().View()->UpdateAllLifecyclePhasesForTest();
+  Element* container = GetDocument().getElementById(AtomicString("snap"));
+  // Column 1 starts at x=120 (20px margin + 100px column); snapping with the
+  // 5px scroll-margin settles the offset at 115.
+  container->setScrollLeft(115);
+  GetDocument().View()->UpdateAllLifecyclePhasesForTest();
+  auto info = BuildSnapContainerInfo(container);
+  ASSERT_TRUE(info);
+
+  // Three 100px columns offset by (20, 10) inside #snap; scrolled to column 1.
+  protocol::ErrorSupport errors;
+  std::string expected_container = R"JSON(
+    {
+      "snapport":["M",0,0,"L",100,0,"L",100,100,"L",0,100,"Z"],
+      "paddingBox":["M",0,0,"L",100,0,"L",100,100,"L",0,100,"Z"],
+      "snapAreas": [
+        {
+          "path":["M",-100,5,"L",10,5,"L",10,115,"L",-100,115,"Z"],
+          "borderBox":["M",-95,10,"L",5,10,"L",5,110,"L",-95,110,"Z"],
+          "alignInline":"start"
+        },
+        {
+          "path":["M",0,5,"L",110,5,"L",110,115,"L",0,115,"Z"],
+          "borderBox":["M",5,10,"L",105,10,"L",105,110,"L",5,110,"Z"],
+          "alignInline":"start"
+        },
+        {
+          "path":["M",100,5,"L",210,5,"L",210,115,"L",100,115,"Z"],
+          "borderBox":["M",105,10,"L",205,10,"L",205,110,"L",105,110,"Z"],
+          "alignInline":"start"
+        }
+      ]
+    }
+  )JSON";
+  AssertValueEqualsJSON(protocol::ValueConversions<protocol::Value>::fromValue(
+                            info.get(), &errors),
+                        expected_container);
+}
+
 TEST_F(InspectorHighlightTest,
        BuildContainerQueryContainerInfoWithoutDescendants) {
   GetDocument().body()->SetInnerHTMLWithoutTrustedTypes(R"HTML(

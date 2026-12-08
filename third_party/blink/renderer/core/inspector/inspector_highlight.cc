@@ -5,6 +5,7 @@
 #include "third_party/blink/renderer/core/inspector/inspector_highlight.h"
 
 #include <memory>
+#include <optional>
 
 #include "base/numerics/angle_conversions.h"
 #include "third_party/blink/renderer/core/css/css_color.h"
@@ -17,6 +18,7 @@
 #include "third_party/blink/renderer/core/css/css_value.h"
 #include "third_party/blink/renderer/core/css/resolver/style_resolver.h"
 #include "third_party/blink/renderer/core/display_lock/display_lock_utilities.h"
+#include "third_party/blink/renderer/core/dom/column_pseudo_element.h"
 #include "third_party/blink/renderer/core/dom/dom_node_ids.h"
 #include "third_party/blink/renderer/core/dom/pseudo_element.h"
 #include "third_party/blink/renderer/core/frame/local_frame_view.h"
@@ -40,6 +42,7 @@
 #include "third_party/blink/renderer/core/layout/shapes/shape_outside_info.h"
 #include "third_party/blink/renderer/core/page/chrome_client.h"
 #include "third_party/blink/renderer/core/page/page.h"
+#include "third_party/blink/renderer/core/paint/paint_layer_scrollable_area.h"
 #include "third_party/blink/renderer/core/style/computed_style_constants.h"
 #include "third_party/blink/renderer/core/style/default_anchor_data.h"
 #include "third_party/blink/renderer/core/style/position_area.h"
@@ -2784,11 +2787,32 @@ std::unique_ptr<protocol::DictionaryValue> BuildSnapContainerInfo(Node* node) {
     if (!area_node)
       continue;
 
-    auto* area_layout_box = area_node->GetLayoutBox();
-    gfx::QuadF area_box_quad = area_layout_box->LocalRectToAbsoluteQuad(
-        area_layout_box->PhysicalBorderBoxRect());
+    std::optional<gfx::QuadF> area_box_quad;
+    if (auto* area_layout_box = area_node->GetLayoutBox()) {
+      area_box_quad = area_layout_box->LocalRectToAbsoluteQuad(
+          area_layout_box->PhysicalBorderBoxRect());
+    } else if (auto* column_pseudo =
+                   DynamicTo<ColumnPseudoElement>(area_node)) {
+      // ::column pseudo-elements have no layout box; their box is the column
+      // rect, which is in the scrolling contents of a scrollable multicol
+      // container.
+      if (LayoutBox* multicol_box = ContentLayoutBoxFromNode(
+              &column_pseudo->UltimateOriginatingElement())) {
+        gfx::RectF column_rect(column_pseudo->ColumnRect());
+        if (multicol_box->IsScrollContainer()) {
+          column_rect.Offset(
+              -multicol_box->GetScrollableArea()->GetScrollOffset());
+        }
+        area_box_quad =
+            multicol_box->LocalToAbsoluteQuad(gfx::QuadF(column_rect));
+      }
+    }
+    DCHECK(area_box_quad);
+    if (!area_box_quad) {
+      continue;
+    }
     result_area->setValue("borderBox",
-                          BuildPathFromQuad(containing_view, area_box_quad));
+                          BuildPathFromQuad(containing_view, *area_box_quad));
 
     BuildSnapAlignment(snap_type, data.scroll_snap_align.alignment_block,
                        data.scroll_snap_align.alignment_inline, result_area);
