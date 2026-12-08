@@ -8,6 +8,7 @@
 #include "base/files/scoped_temp_dir.h"
 #include "base/i18n/language_tag.h"
 #include "base/threading/sequence_bound.h"
+#include "base/types/expected.h"
 #include "components/password_manager/core/browser/import/password_importer.h"
 #include "components/prefs/pref_service.h"
 #include "components/user_data_importer/utility/bookmark_parser.h"
@@ -110,25 +111,27 @@ class SafariDataImporter {
     explicit BlockingWorker(std::unique_ptr<BookmarkParser> bookmark_parser);
     ~BlockingWorker();
 
-    // Creates the zip file Rust archive from file provided by "zip_filename".
+    // Creates the zip file Rust archive from file provided by `zip_filename`.
     // If `default_history_profile_only` is true, the archive only provides the
     // history of the default Safari profile.
-    // Returns whether the archive was created successfully; if false, the
-    // import has failed and should terminate.
-    bool CreateZipFileArchive(std::string zip_filename,
-                              bool default_history_profile_only);
+    // Returns `ZipStatus::Success` on success, or an error status if the
+    // archive is too big or invalid and the import should terminate.
+    ZipStatus CreateZipFileArchive(std::string zip_filename,
+                                   bool default_history_profile_only);
 
     // Closes the zip file archive when it is no longer needed. Calling this is
     // not mandatory; the archive will be cleaned up on the correct thread when
     // the BlockingWorker is destroyed, if it exists.
     void CloseZipFileArchive();
 
-    // Returns the contents of the file of the desired type contained in the
-    // zip file archive. Returns an empty string on failure.
-    std::string Unzip(FileType filetype);
+    // Unzips the file of the desired type from the archive. Returns the file
+    // contents on success, or a `ZipStatus` error on failure.
+    base::expected<std::string, ZipStatus> Unzip(FileType filetype);
 
-    // Returns the uncompressed size of a file within the zip file archive.
-    size_t GetUncompressedFileSizeInBytes(FileType filetype);
+    // Returns the uncompressed size of a file within the zip file archive, or
+    // a `ZipStatus` error if the file is missing or exceeds its size limit.
+    base::expected<size_t, ZipStatus> GetUncompressedFileSizeInBytes(
+        FileType filetype);
 
     // Gets the size of the file at `path`. Returns nullopt on failure.
     std::optional<int64_t> GetInitialFileSize(const base::FilePath& path);
@@ -136,9 +139,13 @@ class SafariDataImporter {
     struct BookmarkUnzipResult {
       std::optional<base::FilePath> path;
       size_t file_size_bytes;
+      std::optional<BookmarkParser::BookmarkParsingError> error;
 
-      explicit BookmarkUnzipResult(std::optional<base::FilePath> p,
-                                   size_t size);
+      explicit BookmarkUnzipResult(
+          std::optional<base::FilePath> p,
+          size_t size,
+          std::optional<BookmarkParser::BookmarkParsingError> error =
+              std::nullopt);
       ~BookmarkUnzipResult();
 
       BookmarkUnzipResult(BookmarkUnzipResult&&);
@@ -191,9 +198,13 @@ class SafariDataImporter {
     std::unique_ptr<base::ScopedTempDir> bookmarks_temp_dir_;
   };
 
-  // Once the ZIP archive has been created, checks its validity and triggers the
+  // Once the ZIP archive has been created, checks its status and triggers the
   // next step in the parsing pipeline.
-  void OnZipArchiveReady(bool success);
+  void OnZipArchiveReady(ZipStatus status);
+
+  // Handles the result of unzipping the passwords CSV from the archive,
+  // reporting size-limit errors early before invoking `PreparePasswords`.
+  void OnPasswordsUnzipped(base::expected<std::string, ZipStatus> unzip_result);
 
   // Parses the provided `csv_data` and determines if any conflicts with
   // existing passwords will occur. Stops before actually committing any data.
@@ -222,8 +233,8 @@ class SafariDataImporter {
   void OnBookmarkParsingError(BookmarkParser::BookmarkParsingError error);
 
   // Calls `history_callback` with an approximation of the number of URLs
-  // contained in one or more files with total size `file_size_bytes`.
-  void PrepareHistory(size_t file_size_bytes);
+  // contained in one or more files with total size from `file_size_result`.
+  void PrepareHistory(base::expected<size_t, ZipStatus> file_size_result);
 
   // Transforms the SafariHistoryEntry objects into URLRow objects and uses the
   // history service to import them.
@@ -309,6 +320,10 @@ class SafariDataImporter {
 
   // Number of URLs imported during the history import process.
   size_t history_urls_imported_;
+
+  // True when `PrepareHistory` found a valid, within-limit history payload to
+  // import during `CompleteImport`.
+  bool has_history_to_import_ = false;
 
   // Maximum size the history entries vector can reach before calling
   // "ParseHistoryCallback". Can be modified for testing purposes.

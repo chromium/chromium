@@ -39,6 +39,20 @@ enum class BookmarksImportError {
 BookmarksImportError ConvertBookmarkError(
     BookmarkParser::BookmarkParsingError error);
 
+// Specific error states for History import.
+// These values are persisted to logs. Entries should not be renumbered and
+// numeric values should never be reused.
+// LINT.IfChange(HistoryImportError)
+enum class HistoryImportError {
+  kFailedToRead = 0,
+  kTooBig = 1,
+  kParsingFailed = 2,
+  kTimeout = 3,
+  kOther = 4,
+  kMaxValue = kOther,
+};
+// LINT.ThenChange(//tools/metrics/histograms/metadata/user_data_importer/enums.xml:UserDataImportHistoryError)
+
 // Specific error states for Passwords import.
 // These values are persisted to logs. Entries should not be renumbered and
 // numeric values should never be reused.
@@ -137,6 +151,7 @@ class ImporterMetricsRecorder {
   // Log specific failure cases, as documented in the respective enums above.
   void LogBookmarksError(BookmarksImportError error);
   void LogReadingListError(BookmarksImportError error);
+  void LogHistoryError(HistoryImportError error);
   void LogPasswordsError(PasswordsImportError error);
 
  private:

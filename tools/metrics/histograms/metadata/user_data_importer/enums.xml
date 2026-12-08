@@ -36,6 +36,18 @@ chromium-metrics-reviews@google.com.
 
 <!-- LINT.ThenChange(//components/user_data_importer/utility/importer_metrics_recorder.h:BookmarksImportError) -->
 
+<!-- LINT.IfChange(UserDataImportHistoryError) -->
+
+<enum name="UserDataImportHistoryError">
+  <int value="0" label="Failed to Read"/>
+  <int value="1" label="Input Too Big"/>
+  <int value="2" label="Parsing Failed"/>
+  <int value="3" label="Timeout"/>
+  <int value="4" label="Other"/>
+</enum>
+
+<!-- LINT.ThenChange(//components/user_data_importer/utility/importer_metrics_recorder.h:HistoryImportError) -->
+
 <!-- LINT.IfChange(UserDataImportOutcome) -->
 
 <enum name="UserDataImportOutcome">

@@ -6,10 +6,12 @@
 
 #include "base/barrier_closure.h"
 #include "base/check_deref.h"
+#include "base/containers/span.h"
 #include "base/containers/span_rust.h"
 #include "base/files/file_util.h"
 #include "base/memory/raw_ptr.h"
 #include "base/metrics/histogram_functions.h"
+#include "base/numerics/safe_conversions.h"
 #include "base/strings/sys_string_conversions.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/task/bind_post_task.h"
@@ -323,6 +325,7 @@ SafariDataImporter::~SafariDataImporter() = default;
 
 void SafariDataImporter::PrepareImport(const base::FilePath& path,
                                        HistoryProfileScope history_scope) {
+  has_history_to_import_ = false;
   metrics_recorder_.OnFlowStarted();
 
   std::string zip_filename = path.AsUTF8Unsafe();
@@ -353,8 +356,10 @@ void SafariDataImporter::CompleteImport(
       kNumTasks, base::BindOnce(&SafariDataImporter::OnImportComplete,
                                 weak_factory_.GetWeakPtr()));
 
-  if (!IsImportBlockedByDisablingPolicy(pref_service_,
+  if (has_history_to_import_ &&
+      !IsImportBlockedByDisablingPolicy(pref_service_,
                                         prefs::kSavingBrowserHistoryDisabled)) {
+    has_history_to_import_ = false;
     history_urls_imported_ = 0;
     RustHistoryCallback::ParseHistoryCallback parse_history_callback =
         base::BindPostTask(
@@ -381,6 +386,8 @@ void SafariDataImporter::CompleteImport(
                       std::move(failed_history_closure)),
                   history_size_threshold_);
   } else {
+    has_history_to_import_ = false;
+    blocking_worker_.AsyncCall(&BlockingWorker::CloseZipFileArchive);
     client_->OnHistoryImported(0);
     barrier_closure.Run();
   }
@@ -433,7 +440,7 @@ SafariDataImporter::BlockingWorker::BlockingWorker(
 
 SafariDataImporter::BlockingWorker::~BlockingWorker() = default;
 
-bool SafariDataImporter::BlockingWorker::CreateZipFileArchive(
+ZipStatus SafariDataImporter::BlockingWorker::CreateZipFileArchive(
     std::string zip_filename,
     bool default_history_profile_only) {
   const std::vector<uint8_t> zip_filename_span(zip_filename.begin(),
@@ -443,33 +450,48 @@ bool SafariDataImporter::BlockingWorker::CreateZipFileArchive(
   rust::Box<ResultOfZipFileArchive> result_of_zip_file_archive =
       new_archive(rs_zip_filename);
 
-  if (result_of_zip_file_archive->err()) {
-    return false;
+  ZipStatus status = result_of_zip_file_archive->status();
+  if (status != ZipStatus::Success) {
+    return status;
   }
 
   zip_file_archive_.emplace(result_of_zip_file_archive->unwrap());
   (*zip_file_archive_)
       ->set_default_history_profile_only(default_history_profile_only);
-  return true;
+  return ZipStatus::Success;
 }
 
 void SafariDataImporter::BlockingWorker::CloseZipFileArchive() {
   zip_file_archive_.reset();
 }
 
-std::string SafariDataImporter::BlockingWorker::Unzip(FileType filetype) {
+base::expected<std::string, ZipStatus>
+SafariDataImporter::BlockingWorker::Unzip(FileType filetype) {
+  if (!zip_file_archive_) {
+    return base::unexpected(ZipStatus::Error);
+  }
+
   std::string output_bytes;
-  if (!zip_file_archive_ ||
-      !(*zip_file_archive_)->unzip(filetype, output_bytes)) {
-    return std::string();
+  ZipStatus status = (*zip_file_archive_)->unzip(filetype, output_bytes);
+  if (status != ZipStatus::Success) {
+    return base::unexpected(status);
   }
   return output_bytes;
 }
 
-size_t SafariDataImporter::BlockingWorker::GetUncompressedFileSizeInBytes(
+base::expected<size_t, ZipStatus>
+SafariDataImporter::BlockingWorker::GetUncompressedFileSizeInBytes(
     FileType filetype) {
-  return zip_file_archive_ ? (*zip_file_archive_)->get_file_size_bytes(filetype)
-                           : 0u;
+  if (!zip_file_archive_) {
+    return base::unexpected(ZipStatus::Error);
+  }
+  uint64_t size_bytes = 0;
+  ZipStatus status =
+      (*zip_file_archive_)->get_file_size_bytes(filetype, size_bytes);
+  if (status != ZipStatus::Success) {
+    return base::unexpected(status);
+  }
+  return base::checked_cast<size_t>(size_bytes);
 }
 
 std::optional<int64_t> SafariDataImporter::BlockingWorker::GetInitialFileSize(
@@ -479,8 +501,9 @@ std::optional<int64_t> SafariDataImporter::BlockingWorker::GetInitialFileSize(
 
 SafariDataImporter::BlockingWorker::BookmarkUnzipResult::BookmarkUnzipResult(
     std::optional<base::FilePath> p,
-    size_t size)
-    : path(std::move(p)), file_size_bytes(size) {}
+    size_t size,
+    std::optional<BookmarkParser::BookmarkParsingError> error)
+    : path(std::move(p)), file_size_bytes(size), error(error) {}
 SafariDataImporter::BlockingWorker::BookmarkUnzipResult::
     ~BookmarkUnzipResult() = default;
 SafariDataImporter::BlockingWorker::BookmarkUnzipResult::BookmarkUnzipResult(
@@ -491,25 +514,38 @@ SafariDataImporter::BlockingWorker::BookmarkUnzipResult::operator=(
 
 SafariDataImporter::BlockingWorker::BookmarkUnzipResult
 SafariDataImporter::BlockingWorker::WriteBookmarksToTmpFile() {
-  std::string html_data = Unzip(FileType::Bookmarks);
-
-  if (html_data.empty()) {
+  if (!zip_file_archive_) {
     return BookmarkUnzipResult(std::nullopt, 0);
   }
 
   bookmarks_temp_dir_ = std::make_unique<base::ScopedTempDir>();
-
   if (!bookmarks_temp_dir_->CreateUniqueTempDir()) {
+    bookmarks_temp_dir_.reset();
     return BookmarkUnzipResult(std::nullopt, 0);
   }
 
   base::FilePath path =
       bookmarks_temp_dir_->GetPath().AppendASCII("bookmarks.html");
+  std::string output_path_utf8 = path.AsUTF8Unsafe();
+  rust::Slice<const uint8_t> rs_output_path =
+      base::SpanToRustSlice(base::as_byte_span(output_path_utf8));
 
-  if (!base::WriteFile(path, html_data)) {
+  // Stream directly to disk under Rust's byte cap to avoid buffering the
+  // entire bookmarks HTML in both Rust and C++ memory.
+  uint64_t bytes_written = 0;
+  ZipStatus status =
+      (*zip_file_archive_)
+          ->unzip_to_file(FileType::Bookmarks, rs_output_path, bytes_written);
+  if (status != ZipStatus::Success || bytes_written == 0) {
+    bookmarks_temp_dir_.reset();
+    if (status == ZipStatus::TooBig) {
+      return BookmarkUnzipResult(std::nullopt, 0,
+                                 BookmarkParser::BookmarkParsingError::kTooBig);
+    }
     return BookmarkUnzipResult(std::nullopt, 0);
   }
-  return BookmarkUnzipResult(path, html_data.length());
+
+  return BookmarkUnzipResult(path, base::checked_cast<size_t>(bytes_written));
 }
 
 void SafariDataImporter::BlockingWorker::ParseBookmarks(
@@ -540,7 +576,7 @@ SafariDataImporter::BlockingWorker::ParsePaymentCards() {
   }
   return PaymentCardParseResult(
       std::move(payment_cards),
-      GetUncompressedFileSizeInBytes(FileType::PaymentCards));
+      GetUncompressedFileSizeInBytes(FileType::PaymentCards).value_or(0u));
 }
 
 void SafariDataImporter::BlockingWorker::ImportHistory(
@@ -557,36 +593,79 @@ void SafariDataImporter::BlockingWorker::ImportHistory(
   CloseZipFileArchive();
 }
 
-void SafariDataImporter::OnZipArchiveReady(bool success) {
-  if (!success) {
-    LogTotalFailureError(TotalFailureError::kUnzipFailed);
+void SafariDataImporter::OnZipArchiveReady(ZipStatus status) {
+  if (status != ZipStatus::Success) {
+    LogTotalFailureError(status == ZipStatus::TooBig
+                             ? TotalFailureError::kFileTooBig
+                             : TotalFailureError::kUnzipFailed);
     client_->OnTotalFailure();
     return;
   }
 
   // Passwords import may require conflict resolution, so it is done first.
-  metrics_recorder_.password_metrics().OnPreparationStarted();
-  blocking_worker_.AsyncCall(&BlockingWorker::Unzip)
-      .WithArgs(FileType::Passwords)
-      .Then(base::BindOnce(&SafariDataImporter::PreparePasswords,
-                           weak_factory_.GetWeakPtr()));
+  if (IsImportBlockedByEnablingPolicy(
+          pref_service_, password_manager::prefs::kCredentialsEnableService)) {
+    client_->OnPasswordsReady(
+        base::unexpected(ImportPreparationError::kBlockedByPolicy));
+  } else {
+    metrics_recorder_.password_metrics().OnPreparationStarted();
+    blocking_worker_.AsyncCall(&BlockingWorker::Unzip)
+        .WithArgs(FileType::Passwords)
+        .Then(base::BindOnce(&SafariDataImporter::OnPasswordsUnzipped,
+                             weak_factory_.GetWeakPtr()));
+  }
 
-  metrics_recorder_.payment_card_metrics().OnPreparationStarted();
-  blocking_worker_.AsyncCall(&BlockingWorker::ParsePaymentCards)
-      .Then(base::BindOnce(&SafariDataImporter::PreparePaymentCards,
-                           weak_factory_.GetWeakPtr()));
+  if (IsPaymentCardImportBlockedByPolicy(pref_service_)) {
+    client_->OnPaymentCardsReady(
+        base::unexpected(ImportPreparationError::kBlockedByPolicy));
+  } else {
+    metrics_recorder_.payment_card_metrics().OnPreparationStarted();
+    blocking_worker_.AsyncCall(&BlockingWorker::ParsePaymentCards)
+        .Then(base::BindOnce(&SafariDataImporter::PreparePaymentCards,
+                             weak_factory_.GetWeakPtr()));
+  }
 
-  metrics_recorder_.bookmark_metrics().OnPreparationStarted();
-  metrics_recorder_.reading_list_metrics().OnPreparationStarted();
-  blocking_worker_.AsyncCall(&BlockingWorker::WriteBookmarksToTmpFile)
-      .Then(base::BindOnce(&SafariDataImporter::PrepareBookmarks,
-                           weak_factory_.GetWeakPtr()));
+  if (IsImportBlockedByEnablingPolicy(
+          pref_service_, bookmarks::prefs::kEditBookmarksEnabled)) {
+    client_->OnBookmarksReady(
+        base::unexpected(ImportPreparationError::kBlockedByPolicy));
+  } else {
+    metrics_recorder_.bookmark_metrics().OnPreparationStarted();
+    metrics_recorder_.reading_list_metrics().OnPreparationStarted();
+    blocking_worker_.AsyncCall(&BlockingWorker::WriteBookmarksToTmpFile)
+        .Then(base::BindOnce(&SafariDataImporter::PrepareBookmarks,
+                             weak_factory_.GetWeakPtr()));
+  }
 
-  metrics_recorder_.history_metrics().OnPreparationStarted();
-  blocking_worker_.AsyncCall(&BlockingWorker::GetUncompressedFileSizeInBytes)
-      .WithArgs(FileType::SafariHistory)
-      .Then(base::BindOnce(&SafariDataImporter::PrepareHistory,
-                           weak_factory_.GetWeakPtr()));
+  if (IsImportBlockedByDisablingPolicy(pref_service_,
+                                       prefs::kSavingBrowserHistoryDisabled)) {
+    client_->OnHistoryReady(
+        base::unexpected(ImportPreparationError::kBlockedByPolicy));
+  } else {
+    metrics_recorder_.history_metrics().OnPreparationStarted();
+    blocking_worker_.AsyncCall(&BlockingWorker::GetUncompressedFileSizeInBytes)
+        .WithArgs(FileType::SafariHistory)
+        .Then(base::BindOnce(&SafariDataImporter::PrepareHistory,
+                             weak_factory_.GetWeakPtr()));
+  }
+}
+
+void SafariDataImporter::OnPasswordsUnzipped(
+    base::expected<std::string, ZipStatus> unzip_result) {
+  if (unzip_result.has_value()) {
+    PreparePasswords(std::move(*unzip_result));
+    return;
+  }
+
+  if (unzip_result.error() != ZipStatus::TooBig) {
+    PreparePasswords(std::string());
+    return;
+  }
+
+  metrics_recorder_.LogPasswordsError(PasswordsImportError::kTooBig);
+  metrics_recorder_.password_metrics().LogOutcome(
+      DataTypeMetrics::ImportOutcome::kFailure);
+  client_->OnPasswordsReady(base::ok(password_manager::ImportResults{}));
 }
 
 void SafariDataImporter::PreparePasswords(std::string csv_data) {
@@ -665,6 +744,11 @@ void SafariDataImporter::PrepareBookmarks(
     return;
   }
 
+  if (result.error) {
+    OnBookmarkParsingError(*result.error);
+    return;
+  }
+
   if (!result.path || result.path->empty()) {
     metrics_recorder_.bookmark_metrics().LogOutcome(
         DataTypeMetrics::ImportOutcome::kNotPresent);
@@ -735,7 +819,9 @@ void SafariDataImporter::OnBookmarkParsingError(
   client_->OnBookmarksReady(base::ok(0u));
 }
 
-void SafariDataImporter::PrepareHistory(size_t file_size_bytes) {
+void SafariDataImporter::PrepareHistory(
+    base::expected<size_t, ZipStatus> file_size_result) {
+  has_history_to_import_ = false;
   if (IsImportBlockedByDisablingPolicy(pref_service_,
                                        prefs::kSavingBrowserHistoryDisabled)) {
     // TODO(crbug.com/407587751): Signal to UI that history import is blocked
@@ -745,20 +831,31 @@ void SafariDataImporter::PrepareHistory(size_t file_size_bytes) {
     return;
   }
 
+  if (!file_size_result.has_value() || *file_size_result == 0) {
+    const bool too_big = !file_size_result.has_value() &&
+                         file_size_result.error() == ZipStatus::TooBig;
+    if (too_big) {
+      metrics_recorder_.LogHistoryError(HistoryImportError::kTooBig);
+    }
+    metrics_recorder_.history_metrics().LogOutcome(
+        too_big ? DataTypeMetrics::ImportOutcome::kFailure
+                : DataTypeMetrics::ImportOutcome::kNotPresent);
+    client_->OnHistoryReady(base::ok(0u));
+    return;
+  }
+
+  has_history_to_import_ = true;
+
   // This is an approximation of the number of bytes per URL entry in the
   // history file.
   static const size_t kBytesPerURL = 250;
-  size_t approximate_number_of_urls =
-      (file_size_bytes > 0) ? (file_size_bytes / kBytesPerURL) + 1 : 0;
+  const size_t file_size_bytes = *file_size_result;
+  const size_t approximate_number_of_urls =
+      (file_size_bytes / kBytesPerURL) + 1;
 
-  if (file_size_bytes == 0) {
-    metrics_recorder_.history_metrics().LogOutcome(
-        DataTypeMetrics::ImportOutcome::kNotPresent);
-  } else {
-    metrics_recorder_.history_metrics().LogFileSizeBytes(file_size_bytes);
-    metrics_recorder_.history_metrics().OnPreparationFinished(
-        approximate_number_of_urls);
-  }
+  metrics_recorder_.history_metrics().LogFileSizeBytes(file_size_bytes);
+  metrics_recorder_.history_metrics().OnPreparationFinished(
+      approximate_number_of_urls);
 
   // TODO(crbug.com/407587751): Pass list of profiles.
   client_->OnHistoryReady(base::ok(approximate_number_of_urls));

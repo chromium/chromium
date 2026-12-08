@@ -171,6 +171,10 @@ void ImporterMetricsRecorder::LogReadingListError(BookmarksImportError error) {
   base::UmaHistogramEnumeration(GetMetricName("ReadingList.Error"), error);
 }
 
+void ImporterMetricsRecorder::LogHistoryError(HistoryImportError error) {
+  base::UmaHistogramEnumeration(GetMetricName("History.Error"), error);
+}
+
 void ImporterMetricsRecorder::LogPasswordsError(PasswordsImportError error) {
   base::UmaHistogramEnumeration(GetMetricName("Passwords.Error"), error);
 }

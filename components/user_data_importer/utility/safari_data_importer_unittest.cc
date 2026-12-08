@@ -4,16 +4,22 @@
 
 #include "components/user_data_importer/utility/safari_data_importer.h"
 
+#include <algorithm>
+#include <array>
 #include <cstddef>
 #include <string_view>
 
+#include "base/containers/span.h"
+#include "base/files/file.h"
 #include "base/files/file_path.h"
 #include "base/files/file_util.h"
 #include "base/files/scoped_temp_dir.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
 #include "base/i18n/language_tag.h"
+#include "base/numerics/byte_conversions.h"
 #include "base/path_service.h"
+#include "base/strings/string_number_conversions.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/test/bind.h"
 #include "base/test/metrics/histogram_tester.h"
@@ -58,6 +64,7 @@
 #include "mojo/public/cpp/bindings/remote.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "third_party/zlib/google/zip.h"
 #if !BUILDFLAG(IS_IOS)
 #include "components/user_data_importer/content/content_bookmark_parser.h"
 #include "components/user_data_importer/content/fake_bookmark_html_parser.h"
@@ -322,6 +329,26 @@ class SafariDataImporterTest : public testing::Test {
         base::FilePath(FILE_PATH_LITERAL("non_ascii测试文件.zip"))));
   }
 
+  // Creates a deflated ZIP archive in `temp_dir` containing `entries`
+  // (filename -> uncompressed contents) and returns its path.
+  base::FilePath CreateZipArchive(
+      base::ScopedTempDir& temp_dir,
+      const std::vector<std::pair<std::string, std::string>>& entries) {
+    CHECK(temp_dir.CreateUniqueTempDir());
+    base::FilePath staging_dir = temp_dir.GetPath().AppendASCII("staging");
+    CHECK(base::CreateDirectory(staging_dir));
+    for (const auto& [filename, content] : entries) {
+      CHECK(base::WriteFile(staging_dir.AppendASCII(filename), content));
+    }
+    base::FilePath zip_path = temp_dir.GetPath().AppendASCII("crafted.zip");
+    CHECK(zip::Zip(staging_dir, zip_path, /*include_hidden_files=*/false));
+    return zip_path;
+  }
+
+  void PrepareImportFromCustomZip(const base::FilePath& zip_path) {
+    PrepareFile(zip_path);
+  }
+
   void CancelImport() { importer_->CancelImport(); }
 
   void SetHistorySizeThreshold(size_t history_size_threshold) {
@@ -342,6 +369,8 @@ class SafariDataImporterTest : public testing::Test {
         .Times(times)
         .WillRepeatedly(Assign(&bookmarks_idle_, true));
   }
+
+  void MarkBookmarksIdle() { bookmarks_idle_ = true; }
 
   const bookmarks::BookmarkNode* GetOtherBookmarkNode() {
     return bookmark_model_->other_node();
@@ -1679,6 +1708,291 @@ TEST_F(SafariDataImporterAutofillSettingsPolicyTest,
   PrepareValidPaymentCard();
 
   CompleteImportAndExpectPaymentCards(0u);
+}
+
+// Tests that a small high-compression-ratio ZIP containing an oversized
+// `Bookmarks.html` entry is rejected with `BookmarksImportError::kTooBig`
+// instead of decompressing the full entry into memory and parsing it.
+TEST_F(SafariDataImporterTest, ZipBomb_RejectsOversizedBookmarks) {
+  constexpr size_t kOversizedBookmarksBytes = 26 * 1024 * 1024;  // 26 MB
+  std::string bookmarks_html = "<!DOCTYPE NETSCAPE-Bookmark-file-1>\n<!--";
+  bookmarks_html.append(kOversizedBookmarksBytes, ' ');
+  bookmarks_html.append(
+      "-->\n<DL><DT><A HREF=\"https://www.example.com/\">Example</A></DL>\n");
+
+  base::ScopedTempDir temp_dir;
+  base::FilePath zip_path =
+      CreateZipArchive(temp_dir, {{"Bookmarks.html", bookmarks_html}});
+
+  std::optional<int64_t> compressed_size = base::GetFileSize(zip_path);
+  ASSERT_TRUE(compressed_size.has_value());
+  // Confirm high compression ratio: >26 MB uncompressed fits in <100 KB on
+  // disk.
+  ASSERT_LT(*compressed_size, 100 * 1024);
+
+  base::HistogramTester histogram_tester;
+  std::optional<CountOrError> bookmarks_result;
+  // Always mark bookmarks idle on callback so a failing assertion never hangs
+  // `Synchronize()`.
+  EXPECT_CALL(client_, OnBookmarksReady(_)).WillOnce([&](CountOrError result) {
+    bookmarks_result = std::move(result);
+    MarkBookmarksIdle();
+  });
+  EXPECT_CALL(client_, OnPasswordsReady(_));
+  EXPECT_CALL(client_, OnPaymentCardsReady(IsOkAndHolds(0u)));
+  EXPECT_CALL(client_, OnHistoryReady(IsOkAndHolds(0u)));
+
+  PrepareImportFromCustomZip(zip_path);
+
+  ASSERT_TRUE(bookmarks_result.has_value());
+  ASSERT_TRUE(bookmarks_result->has_value());
+  EXPECT_EQ(bookmarks_result->value(), 0u);
+  histogram_tester.ExpectUniqueSample("UserDataImporter.Safari.Bookmarks.Error",
+                                      BookmarksImportError::kTooBig, 1);
+  histogram_tester.ExpectTotalCount(
+      "UserDataImporter.Safari.Bookmarks.FileSize", 0);
+}
+
+// Tests that a small high-compression-ratio ZIP containing an oversized
+// `Passwords.csv` entry is rejected during bounded decompression rather than
+// inflating the full payload into Rust and C++ memory before
+// `PasswordImporter` checks the size limit.
+TEST_F(SafariDataImporterTest,
+       ZipBomb_RejectsOversizedPasswordsBeforeFullDecompression) {
+  constexpr size_t kOversizedPasswordsBytes = 5 * 1024 * 1024;  // 5 MB
+  std::string passwords_csv = "Url,Username,Password,Note\n";
+  passwords_csv.append(kOversizedPasswordsBytes, ' ');
+
+  base::ScopedTempDir temp_dir;
+  base::FilePath zip_path =
+      CreateZipArchive(temp_dir, {{"Passwords.csv", passwords_csv}});
+
+  std::optional<int64_t> compressed_size = base::GetFileSize(zip_path);
+  ASSERT_TRUE(compressed_size.has_value());
+  // Confirm high compression ratio: >5 MB uncompressed fits in <50 KB on disk.
+  ASSERT_LT(*compressed_size, 50 * 1024);
+
+  base::HistogramTester histogram_tester;
+  ExpectBookmarksReady(IsOkAndHolds(0u));
+  EXPECT_CALL(client_,
+              OnPasswordsReady(Property(
+                  &base::expected<ImportResults, ImportPreparationError>::value,
+                  Field(&ImportResults::status, ImportResults::Status::NONE))));
+  EXPECT_CALL(client_, OnPaymentCardsReady(IsOkAndHolds(0u)));
+  EXPECT_CALL(client_, OnHistoryReady(IsOkAndHolds(0u)));
+
+  PrepareImportFromCustomZip(zip_path);
+
+  histogram_tester.ExpectUniqueSample("UserDataImporter.Safari.Passwords.Error",
+                                      PasswordsImportError::kTooBig, 1);
+  // Bounded decompression should stop at the cap and never pass the full 5 MB
+  // CSV string to `PreparePasswords` to log its uncompressed size.
+  histogram_tester.ExpectTotalCount(
+      "UserDataImporter.Safari.Passwords.FileSize", 0);
+}
+
+// Tests that a small high-compression-ratio ZIP containing oversized
+// `PaymentCards.json` and `History.json` entries (padded with ignored fields)
+// is rejected by bounded JSON streaming rather than decompressing the full
+// entries during archive preparation.
+TEST_F(SafariDataImporterTest, ZipBomb_RejectsOversizedJsonEntries) {
+  constexpr size_t kOversizedJsonPaddingBytes = 10 * 1024 * 1024;  // 10 MB
+
+  std::string payment_cards_json =
+      R"({"metadata":{"data_type":"payment_cards"},"padding":")";
+  payment_cards_json.append(kOversizedJsonPaddingBytes, ' ');
+  payment_cards_json.append(
+      R"(","payment_cards":[{"card_number":"4111111111111111",)"
+      R"("card_name":"Card","cardholder_name":"User",)"
+      R"("card_expiration_month":12,"card_expiration_year":2030}]})");
+
+  std::string history_json = R"({"padding":")";
+  history_json.append(kOversizedJsonPaddingBytes, ' ');
+  history_json.append(
+      R"(","metadata":{"data_type":"history"},"history":[)"
+      R"({"url":"https://www.example.com/","time_usec":1700000000000000,)"
+      R"("visit_count":1}]})");
+
+  base::ScopedTempDir temp_dir;
+  base::FilePath zip_path =
+      CreateZipArchive(temp_dir, {{"PaymentCards.json", payment_cards_json},
+                                  {"History.json", history_json}});
+
+  std::optional<int64_t> compressed_size = base::GetFileSize(zip_path);
+  ASSERT_TRUE(compressed_size.has_value());
+  // Confirm high compression ratio: >20 MB uncompressed fits in <100 KB on
+  // disk.
+  ASSERT_LT(*compressed_size, 100 * 1024);
+
+  std::optional<CountOrError> payment_cards_result;
+  std::optional<CountOrError> history_result;
+  ExpectBookmarksReady(IsOkAndHolds(0u));
+  EXPECT_CALL(client_, OnPasswordsReady(_));
+  EXPECT_CALL(client_, OnPaymentCardsReady(_))
+      .WillOnce([&](CountOrError result) {
+        payment_cards_result = std::move(result);
+      });
+  EXPECT_CALL(client_, OnHistoryReady(_)).WillOnce([&](CountOrError result) {
+    history_result = std::move(result);
+  });
+
+  PrepareImportFromCustomZip(zip_path);
+
+  ASSERT_TRUE(payment_cards_result.has_value());
+  ASSERT_TRUE(payment_cards_result->has_value());
+  EXPECT_EQ(payment_cards_result->value(), 0u);
+  ASSERT_TRUE(history_result.has_value());
+  ASSERT_TRUE(history_result->has_value());
+  EXPECT_EQ(history_result->value(), 0u);
+}
+
+namespace {
+
+// Must match `TotalFailureError` in `safari_data_importer.cc`.
+constexpr char kTotalFailureErrorHistogram[] =
+    "UserDataImporter.Safari.TotalFailureError";
+constexpr int kTotalFailureErrorFileTooBig = 1;
+constexpr int kTotalFailureErrorUnzipFailed = 2;
+
+size_t FindSignatureOffset(base::span<const uint8_t> bytes,
+                           std::array<uint8_t, 4> signature) {
+  auto found = std::ranges::search(bytes, signature);
+  CHECK(!found.empty());
+  return static_cast<size_t>(std::distance(bytes.begin(), found.begin()));
+}
+
+}  // namespace
+
+// Tests that a ZIP file larger than `MAX_ZIP_ARCHIVE_FILE_SIZE_BYTES` (50 MB)
+// is rejected on open with `TotalFailureError::kFileTooBig`.
+TEST_F(SafariDataImporterTest, ZipBomb_RejectsOversizedArchiveFile) {
+  base::ScopedTempDir temp_dir;
+  ASSERT_TRUE(temp_dir.CreateUniqueTempDir());
+  base::FilePath zip_path = temp_dir.GetPath().AppendASCII("oversized.zip");
+  base::File file(zip_path, base::File::FLAG_CREATE | base::File::FLAG_WRITE);
+  ASSERT_TRUE(file.IsValid());
+  ASSERT_TRUE(file.SetLength(50 * 1024 * 1024 + 1));
+  file.Close();
+
+  base::HistogramTester histogram_tester;
+  ExpectTotalFailure();
+  PrepareImportFromCustomZip(zip_path);
+
+  histogram_tester.ExpectUniqueSample(kTotalFailureErrorHistogram,
+                                      kTotalFailureErrorFileTooBig, 1);
+}
+
+// Tests that a ZIP archive with more than `MAX_ARCHIVE_ENTRIES` (128) entries
+// is rejected on open with `TotalFailureError::kFileTooBig`.
+TEST_F(SafariDataImporterTest, ZipBomb_RejectsExcessiveEntryCount) {
+  std::vector<std::pair<std::string, std::string>> entries;
+  entries.reserve(129);
+  for (int i = 0; i < 129; ++i) {
+    entries.emplace_back("entry_" + base::NumberToString(i) + ".txt", "x");
+  }
+
+  base::ScopedTempDir temp_dir;
+  base::FilePath zip_path = CreateZipArchive(temp_dir, entries);
+
+  base::HistogramTester histogram_tester;
+  ExpectTotalFailure();
+  PrepareImportFromCustomZip(zip_path);
+
+  histogram_tester.ExpectUniqueSample(kTotalFailureErrorHistogram,
+                                      kTotalFailureErrorFileTooBig, 1);
+}
+
+// Tests that a ZIP archive whose central directory contains overlapping entry
+// data ranges is rejected on open with `TotalFailureError::kUnzipFailed`.
+TEST_F(SafariDataImporterTest, ZipBomb_RejectsOverlappingEntries) {
+  base::ScopedTempDir temp_dir;
+  base::FilePath zip_path =
+      CreateZipArchive(temp_dir, {{"a.txt", "hello world"}});
+
+  std::optional<std::vector<uint8_t>> maybe_bytes =
+      base::ReadFileToBytes(zip_path);
+  ASSERT_TRUE(maybe_bytes.has_value());
+  std::vector<uint8_t> bytes = std::move(*maybe_bytes);
+
+  // Duplicate the single central directory entry under a second name pointing
+  // at the same local header offset, creating an overlapping compressed range.
+  const size_t cd_pos = FindSignatureOffset(bytes, {0x50, 0x4b, 0x01, 0x02});
+  const size_t eocd_pos = FindSignatureOffset(bytes, {0x50, 0x4b, 0x05, 0x06});
+  std::vector<uint8_t> dup_cd(bytes.begin() + static_cast<ptrdiff_t>(cd_pos),
+                              bytes.begin() + static_cast<ptrdiff_t>(eocd_pos));
+  ASSERT_GT(dup_cd.size(), 46u);
+  ASSERT_EQ(dup_cd[46], 'a');
+  dup_cd[46] = 'b';
+  bytes.insert(bytes.begin() + static_cast<ptrdiff_t>(eocd_pos), dup_cd.begin(),
+               dup_cd.end());
+
+  const size_t new_eocd_pos = eocd_pos + dup_cd.size();
+  auto eocd = base::span(bytes).subspan(new_eocd_pos);
+  eocd.subspan(8u, 2u).copy_from(base::U16ToLittleEndian(2));
+  eocd.subspan(10u, 2u).copy_from(base::U16ToLittleEndian(2));
+  eocd.subspan(12u, 4u).copy_from(
+      base::U32ToLittleEndian(static_cast<uint32_t>(dup_cd.size() * 2)));
+  ASSERT_TRUE(base::WriteFile(zip_path, bytes));
+
+  base::HistogramTester histogram_tester;
+  ExpectTotalFailure();
+  PrepareImportFromCustomZip(zip_path);
+
+  histogram_tester.ExpectUniqueSample(kTotalFailureErrorHistogram,
+                                      kTotalFailureErrorUnzipFailed, 1);
+}
+
+// Tests that a Safari history entry exceeding `MAX_HISTORY_FILE_SIZE_BYTES`
+// (100 MB) records `HistoryImportError::kTooBig` and `ImportOutcome::kFailure`
+// (not `kNotPresent`), and that `CompleteImport` skips importing it without
+// double-logging `History.Outcome`.
+TEST_F(SafariDataImporterTest, ZipBomb_OversizedHistoryRecordsFailureOutcome) {
+  const int64_t recent_time_usec =
+      (base::Time::Now() - base::Time::UnixEpoch()).InMicroseconds();
+  const std::string history_json =
+      R"({"metadata":{"data_type":"history"},"history":[)"
+      R"({"url":"https://www.example.com/","title":"Example","time_usec":)" +
+      base::NumberToString(recent_time_usec) + R"(,"visit_count":1}]})";
+  base::ScopedTempDir temp_dir;
+  base::FilePath zip_path =
+      CreateZipArchive(temp_dir, {{"History.json", history_json}});
+
+  std::optional<std::vector<uint8_t>> maybe_bytes =
+      base::ReadFileToBytes(zip_path);
+  ASSERT_TRUE(maybe_bytes.has_value());
+  std::vector<uint8_t> bytes = std::move(*maybe_bytes);
+
+  // Forge the entry's declared uncompressed size in both the local and central
+  // headers so `get_file_size_bytes` sees >100 MB while metadata probing
+  // succeeds within the first 64 KB.
+  constexpr uint32_t kOversizedHistoryBytes = 101 * 1024 * 1024;
+  const auto oversized_le = base::U32ToLittleEndian(kOversizedHistoryBytes);
+  const size_t lfh_pos = FindSignatureOffset(bytes, {0x50, 0x4b, 0x03, 0x04});
+  const size_t cd_pos = FindSignatureOffset(bytes, {0x50, 0x4b, 0x01, 0x02});
+  base::span(bytes).subspan(lfh_pos + 22, 4u).copy_from(oversized_le);
+  base::span(bytes).subspan(cd_pos + 24, 4u).copy_from(oversized_le);
+  ASSERT_TRUE(base::WriteFile(zip_path, bytes));
+
+  base::HistogramTester histogram_tester;
+  ExpectBookmarksReady(IsOkAndHolds(0u));
+  EXPECT_CALL(client_, OnPasswordsReady(_));
+  EXPECT_CALL(client_, OnPaymentCardsReady(IsOkAndHolds(0u)));
+  EXPECT_CALL(client_, OnHistoryReady(IsOkAndHolds(0u)));
+
+  PrepareImportFromCustomZip(zip_path);
+
+  EXPECT_CALL(client_, OnBookmarksImported(0));
+  EXPECT_CALL(client_, OnPasswordsImported(_));
+  EXPECT_CALL(client_, OnPaymentCardsImported(0));
+  EXPECT_CALL(client_, OnHistoryImported(0));
+
+  CompleteImport({});
+
+  histogram_tester.ExpectUniqueSample("UserDataImporter.Safari.History.Error",
+                                      HistoryImportError::kTooBig, 1);
+  histogram_tester.ExpectUniqueSample("UserDataImporter.Safari.History.Outcome",
+                                      DataTypeMetrics::ImportOutcome::kFailure,
+                                      1);
 }
 
 }  // namespace user_data_importer

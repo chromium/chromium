@@ -4,3 +4,9 @@ include_rules = [
   # Used only for iOS WebKit tests.
   "+ios/web/public/test",
 ]
+
+specific_include_rules = {
+  "safari_data_importer_unittest\\.cc": [
+    "+third_party/zlib/google/zip.h",
+  ],
+}
