@@ -21,7 +21,9 @@ import '../settings_page/settings_section.js';
 // <if expr="is_win or is_macosx">
 import {CaptionsBrowserProxyImpl} from '/shared/settings/a11y_page/captions_browser_proxy.js';
 // </if>
+// <if expr="not is_chromeos">
 import {PrefService} from '/shared/settings/prefs2/pref_service.js';
+// </if>
 import {PrefServiceObserverMixinLit} from '/shared/settings/prefs2/pref_service_observer_mixin_lit.js';
 import {WebUiListenerMixinLit} from 'chrome://resources/cr_elements/web_ui_listener_mixin_lit.js';
 import {assert} from 'chrome://resources/js/assert.js';
@@ -31,12 +33,14 @@ import {CrLitElement} from 'chrome://resources/lit/v3_0/lit.rollup.js';
 import type {DropdownMenuOptionList} from '../controls/settings_dropdown_menu.js';
 // </if>
 import type {SettingsToggleButtonElement} from '../controls/settings_toggle_button.js';
-import {loadTimeData} from '../i18n_setup.js';
 // <if expr="not is_chromeos">
+import {loadTimeData} from '../i18n_setup.js';
 import {PageColors} from '../page_colors.mojom-webui.js';
 // </if>
+// <if expr="is_linux">
 import {routes} from '../route.js';
 import {Router} from '../router.js';
+// </if>
 import {SettingsViewMixinLit} from '../settings_page/settings_view_mixin_lit.js';
 import {getCss as getSettingsSharedCss} from '../settings_shared_lit.css.js';
 

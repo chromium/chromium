@@ -227,12 +227,6 @@ export class SettingsCreditCardListEntryElement extends
     return expirationDate;
   }
 
-  private shouldShowVirtualCardSecondarySublabel_(): boolean {
-    return this.creditCard.metadata!.summarySublabel!.trim() !== '' ||
-        this.isVirtualCardEnrolled_() ||
-        this.isVirtualCardEnrollmentEligible_();
-  }
-
   protected shouldShowPaymentsIndicator_(): boolean {
     return !this.creditCard.metadata!.isLocal;
   }

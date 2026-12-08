@@ -25,7 +25,12 @@ import {loadTimeData} from '../i18n_setup.js';
 
 import {NetworkPredictionOptions} from './constants.js';
 import type {CpuPerformanceInfo} from './performance_browser_proxy.js';
-import {PerformanceBrowserProxyImpl, PerformanceFeedbackCategory} from './performance_browser_proxy.js';
+import {PerformanceBrowserProxyImpl} from './performance_browser_proxy.js';
+// clang-format off
+// <if expr="_google_chrome">
+import {PerformanceFeedbackCategory} from './performance_browser_proxy.js';
+// </if>
+// clang-format on
 import {getCss} from './speed_page.css.js';
 import {getHtml} from './speed_page.html.js';
 

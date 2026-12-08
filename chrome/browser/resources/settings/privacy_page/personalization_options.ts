@@ -28,16 +28,32 @@ import '../people_page/signout_dialog.js';
 
 // <if expr="not is_chromeos">
 import type {CrToastElement} from '//resources/cr_elements/cr_toast/cr_toast.js';
+// </if>
+// <if expr="_google_chrome and not is_chromeos">
 import type {CrToggleElement} from '//resources/cr_elements/cr_toggle/cr_toggle.js';
 // </if>
 import {I18nMixinLit} from '//resources/cr_elements/i18n_mixin_lit.js';
 import {WebUiListenerMixinLit} from '//resources/cr_elements/web_ui_listener_mixin_lit.js';
+// <if expr="not is_chromeos">
 import {assert} from '//resources/js/assert.js';
+// </if>
 import {CrLitElement} from '//resources/lit/v3_0/lit.rollup.js';
 import type {PropertyValues} from '//resources/lit/v3_0/lit.rollup.js';
-import type {ChromeSigninUserChoiceInfo, SyncBrowserProxy, SyncStatus} from '/shared/settings/people_page/sync_browser_proxy.js';
-import {ChromeSigninUserChoice, SignedInState, StatusAction, SyncBrowserProxyImpl} from '/shared/settings/people_page/sync_browser_proxy.js';
+// clang-format off
+// <if expr="not is_chromeos">
+import type {ChromeSigninUserChoiceInfo, SyncBrowserProxy} from '/shared/settings/people_page/sync_browser_proxy.js';
+// </if>
+// clang-format on
+import type {SyncStatus} from '/shared/settings/people_page/sync_browser_proxy.js';
+// clang-format off
+// <if expr="not is_chromeos">
+import {ChromeSigninUserChoice, SyncBrowserProxyImpl} from '/shared/settings/people_page/sync_browser_proxy.js';
+// </if>
+// clang-format on
+import {SignedInState, StatusAction} from '/shared/settings/people_page/sync_browser_proxy.js';
+// <if expr="_google_chrome and not is_chromeos">
 import {PrefService} from '/shared/settings/prefs2/pref_service.js';
+// </if>
 import {PrefServiceObserverMixinLit} from '/shared/settings/prefs2/pref_service_observer_mixin_lit.js';
 import {HelpBubbleMixinLit} from 'chrome://resources/cr_components/help_bubble/help_bubble_mixin_lit.js';
 // <if expr="_google_chrome and is_chromeos">
@@ -50,12 +66,19 @@ import {loadTimeData} from '../i18n_setup.js';
 import {pageVisibility} from '../page_visibility.js';
 import type {PrivacyPageVisibility} from '../page_visibility.js';
 import type {SettingsSignoutDialogElement} from '../people_page/signout_dialog.js';
-import {RelaunchMixinLit, RestartType} from '../relaunch_mixin_lit.js';
+// clang-format off
+// <if expr="not is_chromeos">
+import {RestartType} from '../relaunch_mixin_lit.js';
+// </if>
+// clang-format on
+import {RelaunchMixinLit} from '../relaunch_mixin_lit.js';
 
 import {getCss} from './personalization_options.css.js';
 import {getHtml} from './personalization_options.html.js';
+// <if expr="_google_chrome and not is_chromeos">
 import type {MetricsReporting, PrivacyPageBrowserProxy} from './privacy_page_browser_proxy.js';
 import {PrivacyPageBrowserProxyImpl} from './privacy_page_browser_proxy.js';
+// </if>
 
 export interface SettingsPersonalizationOptionsElement {
   $: {
@@ -109,7 +132,9 @@ export class SettingsPersonalizationOptionsElement extends
       chromeSigninUserChoiceInfo_: {type: Object},
       // </if>
 
+      // <if expr="_google_chrome">
       spellCheckDictionariesPref_: {type: Object},
+      // </if>
     };
   }
 
@@ -127,6 +152,8 @@ export class SettingsPersonalizationOptionsElement extends
   // <if expr="_google_chrome">
   protected readonly shouldUseMetricsConsentRestructure_: boolean =
       loadTimeData.getBoolean('shouldUseMetricsConsentRestructure');
+  private accessor spellCheckDictionariesPref_:
+      chrome.settingsPrivate.PrefObject<string[]>|undefined;
   // </if>
 
   // <if expr="not is_chromeos">
@@ -139,20 +166,23 @@ export class SettingsPersonalizationOptionsElement extends
       undefined;
   // </if>
 
-  private accessor spellCheckDictionariesPref_:
-      chrome.settingsPrivate.PrefObject<string[]>|undefined;
-
+  // <if expr="_google_chrome and not is_chromeos">
   private browserProxy_: PrivacyPageBrowserProxy =
       PrivacyPageBrowserProxyImpl.getInstance();
+  // </if>
 
+  // <if expr="not is_chromeos">
   private syncBrowserProxy_: SyncBrowserProxy =
       SyncBrowserProxyImpl.getInstance();
+  // </if>
 
+  // <if expr="_google_chrome">
   override connectedCallback() {
     super.connectedCallback();
 
     this.mirrorPref('spellcheck.dictionaries', 'spellCheckDictionariesPref_');
   }
+  // </if>
 
   // <if expr="not is_chromeos">
   override willUpdate(changedProperties: PropertyValues<this>) {

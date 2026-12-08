@@ -5,7 +5,9 @@
 import {html} from '//resources/lit/v3_0/lit.rollup.js';
 
 import type {SettingsA11yPageElement} from './a11y_page.js';
+// <if expr="not is_chromeos">
 import {ToastAlertLevel} from './a11y_page.js';
+// </if>
 
 export function getHtml(this: SettingsA11yPageElement) {
   return html`<!--_html_template_start_-->

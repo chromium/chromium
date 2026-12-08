@@ -20,7 +20,6 @@ import {PrefServiceObserverMixinLit} from '/shared/settings/prefs2/pref_service_
 
 import type {DropdownMenuOptionList} from '../controls/settings_dropdown_menu.js';
 import type {SettingsToggleButtonElement} from '../controls/settings_toggle_button.js';
-import {loadTimeData} from '../i18n_setup.js';
 import {getLanguageHelperInstance} from '../languages_page/languages.js';
 import {isTranslateBaseLanguage} from '../languages_page/languages_util.js';
 
@@ -53,16 +52,11 @@ export class SettingsLiveTranslateElement extends
   static override get properties() {
     return {
       isLiveTranslateEnabled_: {type: Boolean},
-      enableLiveTranslateSubtitle_: {type: String},
-      languageOptions_: {type: Array},
       translatableLanguages_: {type: Array},
     };
   }
 
   protected accessor isLiveTranslateEnabled_: boolean = false;
-  private accessor enableLiveTranslateSubtitle_: string =
-      loadTimeData.getString('captionsEnableLiveTranslateSubtitle');
-  private accessor languageOptions_: DropdownMenuOptionList = [];
   protected accessor translatableLanguages_: DropdownMenuOptionList = [];
 
   override connectedCallback() {

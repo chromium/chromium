@@ -20,7 +20,9 @@ import {routes} from '../route.js';
 import {Router} from '../router.js';
 import {getCss as getSettingsSharedCss} from '../settings_shared_lit.css.js';
 
+// <if expr="_google_chrome">
 import {PerformanceBrowserProxyImpl, PerformanceFeedbackCategory} from './performance_browser_proxy.js';
+// </if>
 import type {PerformanceMetricsProxy} from './performance_metrics_proxy.js';
 import {PerformanceMetricsProxyImpl} from './performance_metrics_proxy.js';
 import {getHtml} from './performance_page.html.js';

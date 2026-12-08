@@ -107,20 +107,6 @@ export class PrivacyGuideSafeBrowsingFragmentElement extends
             'safeBrowsingStandardDescProxy' :
             'safeBrowsingStandardDesc');
   }
-
-  private getStandardProtectionFeatureDescription2_(): string {
-    return this.i18n(
-        this.enableHashPrefixRealTimeLookups_ ?
-            'privacyGuideSafeBrowsingCardStandardProtectionFeatureDescription2Proxy' :
-            'privacyGuideSafeBrowsingCardStandardProtectionFeatureDescription2');
-  }
-
-  private getStandardProtectionPrivacyDescription1_(): string {
-    return this.i18n(
-        this.enableHashPrefixRealTimeLookups_ ?
-            'privacyGuideSafeBrowsingCardStandardProtectionPrivacyDescription1Proxy' :
-            'privacyGuideSafeBrowsingCardStandardProtectionPrivacyDescription1');
-  }
 }
 
 declare global {

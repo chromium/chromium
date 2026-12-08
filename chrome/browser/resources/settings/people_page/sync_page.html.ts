@@ -3,7 +3,12 @@
 // found in the LICENSE file.
 
 import {html} from '//resources/lit/v3_0/lit.rollup.js';
-import {ChromeSigninAccessPoint, PageStatus} from '/shared/settings/people_page/sync_browser_proxy.js';
+// clang-format off
+// <if expr="not is_chromeos">
+import {ChromeSigninAccessPoint} from '/shared/settings/people_page/sync_browser_proxy.js';
+// </if>
+// clang-format on
+import {PageStatus} from '/shared/settings/people_page/sync_browser_proxy.js';
 
 import type {SettingsSyncPageElement} from './sync_page.js';
 

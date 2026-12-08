@@ -13,9 +13,8 @@ import '//resources/cr_elements/icons.html.js';
 import '//resources/cr_elements/cr_icon/cr_icon.js';
 import '/shared/settings/people_page/profile_info_browser_proxy.js';
 
-import type {CrButtonElement} from '//resources/cr_elements/cr_button/cr_button.js';
 import {WebUiListenerMixinLit} from '//resources/cr_elements/web_ui_listener_mixin_lit.js';
-import {assert, assertNotReached, assertNotReachedCase} from '//resources/js/assert.js';
+import {assertNotReached, assertNotReachedCase} from '//resources/js/assert.js';
 import {CrLitElement} from '//resources/lit/v3_0/lit.rollup.js';
 import type {PropertyValues} from '//resources/lit/v3_0/lit.rollup.js';
 import type {StoredAccount, SyncBrowserProxy, SyncStatus} from '/shared/settings/people_page/sync_browser_proxy.js';
@@ -23,12 +22,21 @@ import {ChromeSigninAccessPoint, SignedInState, StatusAction, SyncBrowserProxyIm
 import {PrefServiceObserverMixinLit} from '/shared/settings/prefs2/pref_service_observer_mixin_lit.js';
 
 import {loadTimeData} from '../i18n_setup.js';
-import {routes} from '../route.js';
 import type {Route} from '../router.js';
-import {RouteObserverMixinLit, Router} from '../router.js';
+import {RouteObserverMixinLit} from '../router.js';
 
 import {getCss} from './sync_account_control.css.js';
 import {getHtml} from './sync_account_control.html.js';
+
+// clang-format off
+// <if expr="not is_chromeos">
+import type {CrButtonElement} from '//resources/cr_elements/cr_button/cr_button.js';
+import {assert} from '//resources/js/assert.js';
+
+import {routes} from '../route.js';
+import {Router} from '../router.js';
+// </if>
+// clang-format on
 
 // <if expr="not is_chromeos">
 export interface SettingsSyncAccountControlElement {
@@ -102,9 +110,8 @@ export class SettingsSyncAccountControlElement extends
       shouldShowAvatarRow_: {type: Boolean},
       showSetupButtons_: {type: Boolean},
 
-      signinAllowedOnNextStartupPref_: {type: Object},
-
       // <if expr="not is_chromeos">
+      signinAllowedOnNextStartupPref_: {type: Object},
       subLabel_: {type: String},
 
       /**
@@ -148,9 +155,9 @@ export class SettingsSyncAccountControlElement extends
   // <if expr="is_chromeos">
   private accessor showSetupButtons_: boolean = false;
   // </if>
+  // <if expr="not is_chromeos">
   private accessor signinAllowedOnNextStartupPref_:
       chrome.settingsPrivate.PrefObject<boolean>|undefined;
-  // <if expr="not is_chromeos">
   protected accessor shouldShowSigninPausedButtons_: boolean = false;
   private signinPausedImpressionRecorded_: boolean = false;
   private accessor shouldShowSignInPromo_: boolean = false;
@@ -162,8 +169,10 @@ export class SettingsSyncAccountControlElement extends
   override connectedCallback() {
     super.connectedCallback();
 
+    // <if expr="not is_chromeos">
     this.mirrorPref(
         'signin.allowed_on_next_startup', 'signinAllowedOnNextStartupPref_');
+    // </if>
 
     this.syncBrowserProxy_.getStoredAccounts().then(
         this.handleStoredAccounts_.bind(this));
@@ -230,18 +239,18 @@ export class SettingsSyncAccountControlElement extends
     }
   }
 
+  // <if expr="not is_chromeos">
   override updated(changedProperties: PropertyValues<this>) {
     super.updated(changedProperties);
 
     const changedPrivateProperties =
         changedProperties as Map<PropertyKey, unknown>;
 
-    // <if expr="not is_chromeos">
     if (changedPrivateProperties.has('shouldShowAvatarRow_')) {
       this.onShouldShowAvatarRowChange_();
     }
-    // </if>
   }
+  // </if>
 
   override currentRouteChanged(_newRoute: Route, _oldRoute?: Route): void {
     // <if expr="not is_chromeos">

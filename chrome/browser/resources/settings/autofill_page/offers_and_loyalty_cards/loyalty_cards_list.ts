@@ -19,7 +19,9 @@ import {assert} from 'chrome://resources/js/assert.js';
 import {OpenWindowProxyImpl} from 'chrome://resources/js/open_window_proxy.js';
 import {CrLitElement} from 'chrome://resources/lit/v3_0/lit.rollup.js';
 
+// <if expr="_google_chrome">
 import {loadTimeData} from '../../i18n_setup.js';
+// </if>
 import type {LoyaltyCardsChangedListener, PaymentsManagerProxy} from '../payments/payments_manager_proxy.js';
 import {PaymentsManagerImpl} from '../payments/payments_manager_proxy.js';
 

@@ -21,7 +21,9 @@ import '../settings_page/settings_section.js';
 
 import type {CrActionMenuElement} from '//resources/cr_elements/cr_action_menu/cr_action_menu.js';
 import type {CrButtonElement} from 'chrome://resources/cr_elements/cr_button/cr_button.js';
+// <if expr="is_win">
 import type {CrCheckboxElement} from 'chrome://resources/cr_elements/cr_checkbox/cr_checkbox.js';
+// </if>
 import type {CrLazyRenderLitElement} from 'chrome://resources/cr_elements/cr_lazy_render/cr_lazy_render_lit.js';
 import {I18nMixinLit} from 'chrome://resources/cr_elements/i18n_mixin_lit.js';
 import {assert} from 'chrome://resources/js/assert.js';
@@ -458,6 +460,7 @@ export class SettingsLanguagesPageElement extends
         LanguageSettingsPageImpressionType.LANGUAGE_OVERFLOW_MENU_OPENED);
   }
 
+  // <if expr="is_win">
   /**
    * Closes the shared action menu after a short delay, so when a checkbox is
    * clicked it can be seen to change state before disappearing.
@@ -470,6 +473,7 @@ export class SettingsLanguagesPageElement extends
       }
     }, kMenuCloseDelay);
   }
+  // </if>
 
   /**
    * Triggered when the managed language dialog is dismissed.

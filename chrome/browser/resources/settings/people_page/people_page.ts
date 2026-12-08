@@ -22,7 +22,12 @@ import '../settings_page/settings_section.js';
 
 import type {ProfileInfo} from '/shared/settings/people_page/profile_info_browser_proxy.js';
 import {ProfileInfoBrowserProxyImpl} from '/shared/settings/people_page/profile_info_browser_proxy.js';
-import type {StoredAccount, SyncBrowserProxy, SyncStatus} from '/shared/settings/people_page/sync_browser_proxy.js';
+// clang-format off
+// <if expr="not is_chromeos">
+import type {StoredAccount} from '/shared/settings/people_page/sync_browser_proxy.js';
+// </if>
+// clang-format on
+import type {SyncBrowserProxy, SyncStatus} from '/shared/settings/people_page/sync_browser_proxy.js';
 import {SignedInState, StatusAction, SyncBrowserProxyImpl} from '/shared/settings/people_page/sync_browser_proxy.js';
 // <if expr="is_chromeos">
 import {convertImageSequenceToPng} from 'chrome://resources/ash/common/cr_picture/png.js';
@@ -30,16 +35,22 @@ import {convertImageSequenceToPng} from 'chrome://resources/ash/common/cr_pictur
 import type {CrToastElement} from 'chrome://resources/cr_elements/cr_toast/cr_toast.js';
 import {WebUiListenerMixinLit} from 'chrome://resources/cr_elements/web_ui_listener_mixin_lit.js';
 import {assert, assertNotReached} from 'chrome://resources/js/assert.js';
+// <if expr="not is_chromeos">
 import {focusWithoutInk} from 'chrome://resources/js/focus_without_ink.js';
+// </if>
 import {getImage} from 'chrome://resources/js/icon.js';
 import {OpenWindowProxyImpl} from 'chrome://resources/js/open_window_proxy.js';
 import {isChromeOS} from 'chrome://resources/js/platform.js';
+// <if expr="not is_chromeos">
 import type {PropertyValues} from 'chrome://resources/lit/v3_0/lit.rollup.js';
+// </if>
 import {CrLitElement} from 'chrome://resources/lit/v3_0/lit.rollup.js';
 
 import {loadTimeData} from '../i18n_setup.js';
 import {routes} from '../route.js';
+// <if expr="not is_chromeos">
 import type {Route} from '../router.js';
+// </if>
 import {Router} from '../router.js';
 import {SettingsViewMixinLit} from '../settings_page/settings_view_mixin_lit.js';
 
@@ -90,11 +101,6 @@ export class SettingsPeoplePageElement extends SettingsPeoplePageElementBase {
       syncStatus: {type: Object},
 
       /**
-       * Authentication token provided by settings-lock-screen.
-       */
-      authToken_: {type: String},
-
-      /**
        * The currently selected profile icon URL. May be a data URL.
        */
       profileIconUrl_: {type: String},
@@ -143,7 +149,6 @@ export class SettingsPeoplePageElement extends SettingsPeoplePageElementBase {
       loadTimeData.getBoolean('isDasherlessProfile');
   // </if>
   accessor syncStatus: SyncStatus|null = null;
-  private accessor authToken_: string = '';
   protected accessor profileIconUrl_: string = '';
   protected accessor isProfileActionable_: boolean =
       !isChromeOS || loadTimeData.getBoolean('isAccountManagerEnabled');

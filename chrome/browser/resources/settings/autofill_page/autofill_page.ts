@@ -555,11 +555,6 @@ export class SettingsAutofillPageElement extends
         .map(chip => ({...chip}));
   }
 
-  private hasVisibleChips_(chips: DataChip[]): boolean {
-    return chips.some(
-        chip => chip.isVisibleWhenNoEntitiesOfTypeExists() || !!chip.count);
-  }
-
   protected onDataCategoryClick_(e: DataCategoryClickEvent) {
     const categoryId: YourSavedInfoDataCategory = e.detail.categoryId;
     this.metricsBrowserProxy_.recordYourSavedInfoCategoryClick(categoryId);

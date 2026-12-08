@@ -18,7 +18,9 @@ import {loadTimeData} from '../i18n_setup.js';
 
 import {getCss} from './memory_page.css.js';
 import {getHtml} from './memory_page.html.js';
+// <if expr="_google_chrome">
 import {PerformanceBrowserProxyImpl, PerformanceFeedbackCategory} from './performance_browser_proxy.js';
+// </if>
 import type {PerformanceMetricsProxy} from './performance_metrics_proxy.js';
 import {MemorySaverModeState, PerformanceMetricsProxyImpl} from './performance_metrics_proxy.js';
 

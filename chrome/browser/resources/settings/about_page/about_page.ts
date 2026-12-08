@@ -26,19 +26,30 @@ import {assert, assertNotReachedCase} from 'chrome://resources/js/assert.js';
 // <if expr="_google_chrome">
 import {OpenWindowProxyImpl} from 'chrome://resources/js/open_window_proxy.js';
 // </if>
+// <if expr="not is_chromeos">
 import {sanitizeInnerHtml} from 'chrome://resources/js/parse_html_subset.js';
 import type {PropertyValues} from 'chrome://resources/lit/v3_0/lit.rollup.js';
+// </if>
 import {CrLitElement} from 'chrome://resources/lit/v3_0/lit.rollup.js';
 
 import {loadTimeData} from '../i18n_setup.js';
-import {RelaunchMixinLit, RestartType} from '../relaunch_mixin_lit.js';
+// clang-format off
+// <if expr="not is_chromeos">
+import {RestartType} from '../relaunch_mixin_lit.js';
+// </if>
+// clang-format on
+import {RelaunchMixinLit} from '../relaunch_mixin_lit.js';
 import type {SettingsPlugin} from '../settings_main/settings_plugin.js';
 
 import {getCss} from './about_page.css.js';
 import {getHtml} from './about_page.html.js';
-import type {AboutPageBrowserProxy, UpdateStatusChangedEvent} from './about_page_browser_proxy.js';
-import {AboutPageBrowserProxyImpl, UpdateStatus} from './about_page_browser_proxy.js';
+import type {AboutPageBrowserProxy} from './about_page_browser_proxy.js';
+import {AboutPageBrowserProxyImpl} from './about_page_browser_proxy.js';
 // clang-format off
+// <if expr="not is_chromeos">
+import type {UpdateStatusChangedEvent} from './about_page_browser_proxy.js';
+import {UpdateStatus} from './about_page_browser_proxy.js';
+// </if>
 // <if expr="_google_chrome and is_macosx">
 import type {PromoteUpdaterStatus} from './about_page_browser_proxy.js';
 // </if>
@@ -78,7 +89,6 @@ export class SettingsAboutPageElement extends SettingsAboutPageElementBase
 
   static override get properties() {
     return {
-      currentUpdateStatusEvent_: {type: Object},
       managedByIcon_: {type: String},
 
       // <if expr="_google_chrome and is_macosx">
@@ -86,6 +96,7 @@ export class SettingsAboutPageElement extends SettingsAboutPageElementBase
       // </if>
 
       // <if expr="not is_chromeos">
+      currentUpdateStatusEvent_: {type: Object},
       obsoleteSystemInfo_: {type: Object},
       showUpdateStatus_: {type: Boolean},
       showButtonContainer_: {type: Boolean},
@@ -100,11 +111,6 @@ export class SettingsAboutPageElement extends SettingsAboutPageElementBase
     };
   }
 
-  private accessor currentUpdateStatusEvent_: UpdateStatusChangedEvent|null = {
-    message: '',
-    progress: 0,
-    status: UpdateStatus.DISABLED,
-  };
   protected readonly isManaged_: boolean = loadTimeData.getBoolean('isManaged');
   protected accessor managedByIcon_: string =
       loadTimeData.getString('managedByIcon');
@@ -119,6 +125,11 @@ export class SettingsAboutPageElement extends SettingsAboutPageElementBase
   // </if>
 
   // <if expr="not is_chromeos">
+  private accessor currentUpdateStatusEvent_: UpdateStatusChangedEvent|null = {
+    message: '',
+    progress: 0,
+    status: UpdateStatus.DISABLED,
+  };
   protected accessor obsoleteSystemInfo_:
       {obsolete: boolean, endOfLine: boolean} = {
         obsolete: loadTimeData.getBoolean('aboutObsoleteNowOrSoon'),
@@ -357,9 +368,11 @@ export class SettingsAboutPageElement extends SettingsAboutPageElementBase
     // </if>
   }
 
+  // <if expr="not is_chromeos">
   private checkStatus_(status: UpdateStatus): boolean {
     return this.currentUpdateStatusEvent_!.status === status;
   }
+  // </if>
 
   protected onManagementPageClick_() {
     window.location.href = loadTimeData.getString('managementPageUrl');

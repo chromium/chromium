@@ -22,9 +22,9 @@ import '../settings_page/settings_subpage.js';
 // <if expr="not is_chromeos">
 import './sync_account_control.js';
 
+import type {CrDialogElement} from '//resources/cr_elements/cr_dialog/cr_dialog.js';
 // </if>
 
-import type {CrDialogElement} from '//resources/cr_elements/cr_dialog/cr_dialog.js';
 import type {CrInputElement} from '//resources/cr_elements/cr_input/cr_input.js';
 import {WebUiListenerMixinLit} from '//resources/cr_elements/web_ui_listener_mixin_lit.js';
 import {assert, assertNotReachedCase} from '//resources/js/assert.js';
@@ -160,9 +160,10 @@ export class SettingsSyncPageElement extends SettingsSyncPageElementBase {
       MetricsBrowserProxyImpl.getInstance();
   private syncBrowserProxy_: SyncBrowserProxy =
       SyncBrowserProxyImpl.getInstance();
-  private collapsibleSectionsInitialized_: boolean;
   private didAbort_: boolean;
-  private setupCancelConfirmed_: boolean;
+  // <if expr="not is_chromeos">
+  private setupCancelConfirmed_: boolean = false;
+  // </if>
   private beforeunloadCallback_: ((e: Event) => void)|null;
   private unloadCallback_: (() => void)|null;
 
@@ -189,20 +190,9 @@ export class SettingsSyncPageElement extends SettingsSyncPageElementBase {
     this.unloadCallback_ = null;
 
     /**
-     * Whether the initial layout for collapsible sections has been computed. It
-     * is computed only once; the first time the sync status is updated.
-     */
-    this.collapsibleSectionsInitialized_ = false;
-
-    /**
      * Whether the user decided to abort sync.
      */
     this.didAbort_ = true;
-
-    /**
-     * Whether the user confirmed the cancellation of sync.
-     */
-    this.setupCancelConfirmed_ = false;
   }
 
   override connectedCallback() {
@@ -417,8 +407,6 @@ export class SettingsSyncPageElement extends SettingsSyncPageElementBase {
       return;
     }
 
-    this.collapsibleSectionsInitialized_ = false;
-
     // Display loading page until the settings have been retrieved.
     this.pageStatus_ = PageStatus.SPINNER;
 
@@ -623,14 +611,6 @@ export class SettingsSyncPageElement extends SettingsSyncPageElementBase {
         return;
       default:
         assertNotReachedCase(pageStatus);
-    }
-  }
-
-  private onLearnMoreClick_(event: Event) {
-    if ((event.target as HTMLElement).tagName === 'A') {
-      // Stop the propagation of events, so that clicking on links inside
-      // checkboxes or radio buttons won't change the value.
-      event.stopPropagation();
     }
   }
 
