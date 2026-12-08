@@ -248,9 +248,9 @@ DocumentPolicyParser::ParseInternal(
     }
 
     // If feature is not available, i.e. not enabled, ignore the entry.
-    if (available_features.find(parsed_feature.feature) ==
-        available_features.end())
+    if (!available_features.Has(parsed_feature.feature)) {
       continue;
+    }
 
     parse_result.feature_state.emplace(parsed_feature.feature,
                                        std::move(parsed_feature.policy_value));

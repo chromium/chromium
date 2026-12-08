@@ -5,13 +5,13 @@
 #ifndef THIRD_PARTY_BLINK_RENDERER_CORE_PERMISSIONS_POLICY_POLICY_HELPER_H_
 #define THIRD_PARTY_BLINK_RENDERER_CORE_PERMISSIONS_POLICY_POLICY_HELPER_H_
 
+#include "base/containers/enum_set.h"
 #include "base/memory/stack_allocated.h"
 #include "services/network/public/mojom/permissions_policy/permissions_policy_feature.mojom-blink-forward.h"
 #include "third_party/blink/public/mojom/devtools/console_message.mojom-blink.h"
 #include "third_party/blink/public/mojom/permissions_policy/document_policy_feature.mojom-blink.h"
 #include "third_party/blink/renderer/core/core_export.h"
 #include "third_party/blink/renderer/platform/wtf/hash_map.h"
-#include "third_party/blink/renderer/platform/wtf/hash_set.h"
 #include "third_party/blink/renderer/platform/wtf/hash_traits.h"
 #include "third_party/blink/renderer/platform/wtf/text/strcat.h"
 #include "third_party/blink/renderer/platform/wtf/text/wtf_string.h"
@@ -65,7 +65,10 @@ class PolicyParserMessageBuffer {
 using FeatureNameMap =
     HashMap<String, network::mojom::PermissionsPolicyFeature>;
 
-using DocumentPolicyFeatureSet = HashSet<mojom::blink::DocumentPolicyFeature>;
+using DocumentPolicyFeatureSet =
+    base::EnumSet<mojom::blink::DocumentPolicyFeature,
+                  mojom::blink::DocumentPolicyFeature::kMinValue,
+                  mojom::blink::DocumentPolicyFeature::kMaxValue>;
 
 class ExecutionContext;
 class FeatureContext;
@@ -79,12 +82,9 @@ CORE_EXPORT const FeatureNameMap& GetDefaultFeatureNameMap(
 
 // This method defines the feature names which will be recognized by the parser
 // for the Document-Policy HTTP header and the <iframe> "policy" attribute, as
-// well as the features which will be recognized by the document or iframe
-// policy object.
-const DocumentPolicyFeatureSet& GetAvailableDocumentPolicyFeatures();
-
-// Refresh the set content based on current RuntimeFeatures environment.
-CORE_EXPORT void ResetAvailableDocumentPolicyFeaturesForTest();
+// well as the features which will be recognized by the document, worker, or
+// iframe policy object.
+CORE_EXPORT DocumentPolicyFeatureSet GetAvailableDocumentPolicyFeatures();
 
 // Returns if the given API has been configured as privacy sensitive. If
 // sensitive, access to the feature may be denied in some circumstances.

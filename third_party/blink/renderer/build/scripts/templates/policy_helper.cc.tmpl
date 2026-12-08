@@ -12,7 +12,6 @@
 #include "third_party/blink/renderer/core/execution_context/execution_context.h"
 #include "third_party/blink/renderer/core/inspector/protocol/page.h"
 #include "third_party/blink/renderer/platform/runtime_enabled_features.h"
-#include "third_party/blink/renderer/platform/wtf/thread_specific.h"
 
 namespace blink {
 namespace {
@@ -84,17 +83,6 @@ const FeatureNameMap& GetDefaultFeatureNameMap(bool is_isolated_context) {
   return *non_isolated_default_feature_name_map;
 }
 
-
-DocumentPolicyFeatureSet& GetAvailableDocumentPolicyFeaturesInternal() {
-  static base::NoDestructor<ThreadSpecific<DocumentPolicyFeatureSet>> features;
-  return **features;
-}
-
-
-void ResetAvailableDocumentPolicyFeaturesForTest() {
-  GetAvailableDocumentPolicyFeaturesInternal().clear();
-}
-
 bool IsPrivacySensitiveFeature(network::mojom::blink::PermissionsPolicyFeature feature) {
   switch (feature) {
     {% for feature in permissions_policy_features %}
@@ -109,22 +97,20 @@ bool IsPrivacySensitiveFeature(network::mojom::blink::PermissionsPolicyFeature f
   NOTREACHED();
 }
 
-const DocumentPolicyFeatureSet& GetAvailableDocumentPolicyFeatures() {
-  DocumentPolicyFeatureSet& features = GetAvailableDocumentPolicyFeaturesInternal();
-  if (features.empty()) {
-    {% for feature in document_policy_features %}
-    {% if not feature.depends_on or feature.name in dp_origin_trial_dependency_map %}
-    features.insert(mojom::DocumentPolicyFeature::k{{feature.name}});
-    {% endif %}
-    {% endfor %}
-    {% for runtime_feature_name, dependent_features in runtime_to_document_policy_map.items() | sort %}
-    if (RuntimeEnabledFeatures::{{runtime_feature_name}}Enabled()) {
-      {% for feature in dependent_features %}
-      features.insert(mojom::DocumentPolicyFeature::k{{feature}});
-      {% endfor %}
-    }
+DocumentPolicyFeatureSet GetAvailableDocumentPolicyFeatures() {
+  DocumentPolicyFeatureSet features;
+  {% for feature in document_policy_features %}
+  {% if not feature.depends_on or feature.name in dp_origin_trial_dependency_map %}
+  features.Put(mojom::DocumentPolicyFeature::k{{feature.name}});
+  {% endif %}
+  {% endfor %}
+  {% for runtime_feature_name, dependent_features in runtime_to_document_policy_map.items() | sort %}
+  if (RuntimeEnabledFeatures::{{runtime_feature_name}}Enabled()) {
+    {% for feature in dependent_features %}
+    features.Put(mojom::DocumentPolicyFeature::k{{feature}});
     {% endfor %}
   }
+  {% endfor %}
   return features;
 }
 

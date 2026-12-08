@@ -7,7 +7,6 @@
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/blink/public/mojom/permissions_policy/policy_disposition.mojom-blink.h"
 #include "third_party/blink/renderer/core/frame/local_dom_window.h"
-#include "third_party/blink/renderer/core/permissions_policy/policy_helper.h"
 #include "third_party/blink/renderer/core/testing/sim/sim_request.h"
 #include "third_party/blink/renderer/core/testing/sim/sim_test.h"
 #include "third_party/blink/renderer/platform/testing/runtime_enabled_features_test_helpers.h"
@@ -17,9 +16,6 @@
 namespace blink {
 
 class DocumentPolicySimTest : public SimTest {
- public:
-  DocumentPolicySimTest() { ResetAvailableDocumentPolicyFeaturesForTest(); }
-
  private:
   ScopedDocumentPolicyNegotiationForTest scoped_document_policy_negotiation_{
       true};
@@ -32,7 +28,6 @@ class DocumentPolicySimTest : public SimTest {
 // function as normal.
 TEST_F(DocumentPolicySimTest, DocumentPolicyNegotiationNoEffectWhenFlagNotSet) {
   ScopedDocumentPolicyNegotiationForTest sdpn(false);
-  ResetAvailableDocumentPolicyFeaturesForTest();
 
   SimRequest::Params main_params;
   main_params.response_http_headers = {

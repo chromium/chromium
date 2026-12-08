@@ -4,15 +4,59 @@
 
 #include "third_party/blink/renderer/core/permissions_policy/document_policy_parser.h"
 
+#include <memory>
+#include <optional>
+#include <type_traits>
 #include <vector>
 
+#include "base/location.h"
+#include "base/synchronization/waitable_event.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/blink/public/common/permissions_policy/document_policy.h"
+#include "third_party/blink/renderer/core/permissions_policy/policy_helper.h"
 #include "third_party/blink/renderer/platform/loader/fetch/resource_response.h"
 #include "third_party/blink/renderer/platform/network/http_names.h"
+#include "third_party/blink/renderer/platform/scheduler/public/non_main_thread.h"
+#include "third_party/blink/renderer/platform/scheduler/public/post_cross_thread_task.h"
+#include "third_party/blink/renderer/platform/testing/runtime_enabled_features_test_helpers.h"
+#include "third_party/blink/renderer/platform/wtf/cross_thread_functional.h"
 #include "third_party/blink/renderer/platform/wtf/text/atomic_string.h"
 
 namespace blink {
+
+namespace {
+
+void VerifyDocumentPolicyParse() {
+  const DocumentPolicyFeatureState expected_state{
+      {mojom::blink::DocumentPolicyFeature::kForceLoadAtTop,
+       PolicyValue::CreateBool(true)},
+      {mojom::blink::DocumentPolicyFeature::kJSProfiling,
+       PolicyValue::CreateBool(false)},
+      {mojom::blink::DocumentPolicyFeature::kIncludeJSCallStacksInCrashReports,
+       PolicyValue::CreateBool(true)},
+      {mojom::blink::DocumentPolicyFeature::kSyncXHR,
+       PolicyValue::CreateBool(false)},
+  };
+  const DocumentPolicy::FeatureEndpointMap expected_endpoints{
+      {mojom::blink::DocumentPolicyFeature::kJSProfiling, "endpoint"},
+  };
+
+  PolicyParserMessageBuffer logger;
+  std::optional<DocumentPolicy::ParsedDocumentPolicy> parsed =
+      DocumentPolicyParser::Parse(
+          "force-load-at-top, "
+          "js-profiling=?0;report-to=endpoint, "
+          "include-js-call-stacks-in-crash-reports, "
+          "sync-xhr=?0, "
+          "js-profiling-mode=eager",
+          logger);
+  ASSERT_TRUE(parsed.has_value());
+  EXPECT_EQ(parsed->feature_state, expected_state);
+  EXPECT_EQ(parsed->endpoint_map, expected_endpoints);
+  EXPECT_TRUE(logger.GetMessages().empty());
+}
+
+}  // namespace
 
 constexpr const mojom::blink::DocumentPolicyFeature kDefault =
     mojom::blink::DocumentPolicyFeature::kDefault;
@@ -55,9 +99,9 @@ class DocumentPolicyParserTest
             {kDoubleFeature, {"f-double", PolicyValue::CreateDecDouble(1.0)}},
             {kEnumFeature, {"f-enum", PolicyValue::CreateEnum(0)}},
         }) {
-    available_features.insert(kBoolFeature);
-    available_features.insert(kDoubleFeature);
-    available_features.insert(kEnumFeature);
+    available_features.Put(kBoolFeature);
+    available_features.Put(kDoubleFeature);
+    available_features.Put(kEnumFeature);
   }
 
   ~DocumentPolicyParserTest() override = default;
@@ -623,6 +667,69 @@ TEST_P(DocumentPolicyParserTest, ParseResultShouldMatch) {
         << "\n message level should match";
     EXPECT_EQ(actual_message.content, String(expected_message.content))
         << "\n message content should match";
+  }
+}
+
+// Regression test for crbug.com/581888255: DocumentPolicyParser::Parse() must
+// be safe to call concurrently from a worker thread and must evaluate both
+// enabled and disabled `depends_on` runtime features.
+TEST_F(DocumentPolicyParserTest, ConcurrentParseOnWorkerThread) {
+  static_assert(
+      !std::is_reference_v<decltype(GetAvailableDocumentPolicyFeatures())>);
+
+  // Explicitly set runtime-enabled features before spawning the worker thread
+  // (and keep the scopes alive until after the worker joins on destruction) so
+  // both enabled and disabled `depends_on` paths in
+  // GetAvailableDocumentPolicyFeatures() are exercised concurrently.
+  ScopedDocumentPolicySyncXHRForTest scoped_sync_xhr(true);
+  ScopedDocumentPolicyJSProfilingModeForTest scoped_js_profiling_mode(false);
+
+  std::unique_ptr<NonMainThread> worker = NonMainThread::CreateThread(
+      ThreadCreationParams(ThreadType::kTestThread));
+  base::WaitableEvent worker_ready;
+  base::WaitableEvent start_gate;
+  base::WaitableEvent worker_done;
+
+  PostCrossThreadTask(
+      *worker->GetTaskRunner(), FROM_HERE,
+      CrossThreadBindOnce(
+          [](base::WaitableEvent* ready, base::WaitableEvent* start,
+             base::WaitableEvent* done) {
+            ready->Signal();
+            start->Wait();
+            VerifyDocumentPolicyParse();
+            done->Signal();
+          },
+          CrossThreadUnretained(&worker_ready),
+          CrossThreadUnretained(&start_gate),
+          CrossThreadUnretained(&worker_done)));
+
+  worker_ready.Wait();
+  start_gate.Signal();
+  VerifyDocumentPolicyParse();
+  worker_done.Wait();
+}
+
+TEST_F(DocumentPolicyParserTest, ParseRespectsScopedRuntimeEnabledFeature) {
+  {
+    ScopedDocumentPolicyJSProfilingModeForTest scoped_feature(false);
+    PolicyParserMessageBuffer logger;
+    std::optional<DocumentPolicy::ParsedDocumentPolicy> parsed =
+        DocumentPolicyParser::Parse("js-profiling-mode=eager", logger);
+    ASSERT_TRUE(parsed.has_value());
+    EXPECT_TRUE(parsed->feature_state.empty());
+  }
+  {
+    ScopedDocumentPolicyJSProfilingModeForTest scoped_feature(true);
+    PolicyParserMessageBuffer logger;
+    std::optional<DocumentPolicy::ParsedDocumentPolicy> parsed =
+        DocumentPolicyParser::Parse("js-profiling-mode=eager", logger);
+    ASSERT_TRUE(parsed.has_value());
+    const DocumentPolicyFeatureState expected{
+        {mojom::blink::DocumentPolicyFeature::kJSProfilingMode,
+         PolicyValue::CreateEnum(1)},
+    };
+    EXPECT_EQ(parsed->feature_state, expected);
   }
 }
 
