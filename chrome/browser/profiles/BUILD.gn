@@ -207,6 +207,7 @@ source_set("misc") {
     deps += [
       "//chrome/browser/metrics",
       "//chrome/browser/metrics/desktop_session_duration",
+      "//chrome/browser/signin",
       "//chrome/browser/ui:chrome_pages",
       "//components/metrics",
     ]

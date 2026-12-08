@@ -1,0 +1,156 @@
+// Copyright 2026 The Chromium Authors
+// Use of this source code is governed by a BSD-style license that can be
+// found in the LICENSE file.
+
+#include "chrome/browser/signin/account_switching_metrics.h"
+
+#include "components/signin/public/base/signin_buildflags.h"
+
+#if BUILDFLAG(ENABLE_DICE_SUPPORT)
+#include <optional>
+#include <string>
+#include <string_view>
+
+#include "base/metrics/histogram_functions.h"
+#include "base/notreached.h"
+#include "base/strings/strcat.h"
+#include "base/time/time.h"
+#include "chrome/browser/profiles/profile.h"
+#include "chrome/browser/signin/identity_manager_factory.h"
+#include "components/signin/public/base/consent_level.h"
+#include "components/signin/public/base/signin_prefs.h"
+#include "components/signin/public/identity_manager/identity_manager.h"
+#include "google_apis/gaia/gaia_id.h"
+#endif  // BUILDFLAG(ENABLE_DICE_SUPPORT)
+
+namespace signin {
+
+#if BUILDFLAG(ENABLE_DICE_SUPPORT)
+namespace {
+
+struct SwitchState {
+  SigninPrefs::AccountSwitchingTag tag =
+      SigninPrefs::AccountSwitchingTag::kNone;
+  std::optional<base::Time> switch_time;
+};
+
+// Returns the tag and switch time of the primary account of `profile`. The tag
+// is `kNone` for non-regular and signed-out profiles.
+SwitchState GetSwitchState(Profile* profile) {
+  if (!profile || !profile->IsRegularProfile()) {
+    return {};
+  }
+  IdentityManager* identity_manager =
+      IdentityManagerFactory::GetForProfileIfExists(profile);
+  if (!identity_manager) {
+    return {};
+  }
+  const GaiaId gaia_id =
+      identity_manager->GetPrimaryAccountInfo(ConsentLevel::kSignin).gaia;
+  if (gaia_id.empty()) {
+    return {};
+  }
+  SigninPrefs signin_prefs(*profile->GetPrefs());
+  return {signin_prefs.GetAccountSwitchingTag(gaia_id),
+          signin_prefs.GetAccountSwitchingTime(gaia_id)};
+}
+
+// LINT.IfChange(AccountSwitchingTag)
+std::string_view GetTagSuffix(SigninPrefs::AccountSwitchingTag tag) {
+  switch (tag) {
+    case SigninPrefs::AccountSwitchingTag::kNone:
+      NOTREACHED();
+    case SigninPrefs::AccountSwitchingTag::kSwitchedFrom:
+      return ".SwitchedFrom";
+    case SigninPrefs::AccountSwitchingTag::kSwitchedTo:
+      return ".SwitchedTo";
+    case SigninPrefs::AccountSwitchingTag::kSwitchedBack:
+      return ".SwitchedBack";
+  }
+}
+// LINT.ThenChange(//tools/metrics/histograms/variants.xml:AccountSwitchingTag)
+
+bool IsValidSwitch(const GaiaId& original_gaia_id,
+                   const GaiaId& target_gaia_id,
+                   base::Time switch_time) {
+  return !original_gaia_id.empty() && !target_gaia_id.empty() &&
+         original_gaia_id != target_gaia_id && !switch_time.is_null();
+}
+
+}  // namespace
+#endif  // BUILDFLAG(ENABLE_DICE_SUPPORT)
+
+void MaybeRecordAccountSwitchingProfileActive(Profile* profile) {
+#if BUILDFLAG(ENABLE_DICE_SUPPORT)
+  SwitchState state = GetSwitchState(profile);
+  if (state.tag == SigninPrefs::AccountSwitchingTag::kNone ||
+      !state.switch_time || state.switch_time->is_null()) {
+    return;
+  }
+  const base::TimeDelta elapsed = base::Time::Now() - *state.switch_time;
+  if (elapsed.is_negative()) {
+    return;  // The clock moved backwards.
+  }
+  base::UmaHistogramExactLinear(
+      base::StrCat(
+          {"Signin.AccountSwitching.DaysSinceSwitch", GetTagSuffix(state.tag)}),
+      elapsed.InDays(), 31);
+#endif  // BUILDFLAG(ENABLE_DICE_SUPPORT)
+}
+
+void MaybeRecordAccountSwitchingSessionDuration(
+    Profile* profile,
+    base::TimeDelta session_length) {
+#if BUILDFLAG(ENABLE_DICE_SUPPORT)
+  SigninPrefs::AccountSwitchingTag tag = GetSwitchState(profile).tag;
+  if (tag == SigninPrefs::AccountSwitchingTag::kNone) {
+    return;
+  }
+  base::UmaHistogramCustomTimes(
+      base::StrCat(
+          {"Profile.SessionDuration.AccountSwitching", GetTagSuffix(tag)}),
+      session_length, base::Milliseconds(1), base::Hours(24), 50);
+#endif  // BUILDFLAG(ENABLE_DICE_SUPPORT)
+}
+
+void MarkInProfileAccountSwitch(PrefService& prefs,
+                                const GaiaId& original_gaia_id,
+                                const GaiaId& target_gaia_id,
+                                base::Time switch_time) {
+#if BUILDFLAG(ENABLE_DICE_SUPPORT)
+  if (!IsValidSwitch(original_gaia_id, target_gaia_id, switch_time)) {
+    return;
+  }
+  SigninPrefs signin_prefs(prefs);
+  signin_prefs.ClearAllAccountSwitchingTags();
+  signin_prefs.SetAccountSwitchingTag(
+      target_gaia_id, SigninPrefs::AccountSwitchingTag::kSwitchedTo,
+      switch_time);
+#endif  // BUILDFLAG(ENABLE_DICE_SUPPORT)
+}
+
+void MarkNewProfileAccountSwitch(PrefService& original_prefs,
+                                 PrefService& new_prefs,
+                                 const GaiaId& original_gaia_id,
+                                 const GaiaId& target_gaia_id,
+                                 base::Time switch_time) {
+#if BUILDFLAG(ENABLE_DICE_SUPPORT)
+  if (!IsValidSwitch(original_gaia_id, target_gaia_id, switch_time) ||
+      &original_prefs == &new_prefs) {
+    return;
+  }
+  SigninPrefs original_signin_prefs(original_prefs);
+  original_signin_prefs.ClearAllAccountSwitchingTags();
+  original_signin_prefs.SetAccountSwitchingTag(
+      original_gaia_id, SigninPrefs::AccountSwitchingTag::kSwitchedFrom,
+      switch_time);
+
+  SigninPrefs new_signin_prefs(new_prefs);
+  new_signin_prefs.ClearAllAccountSwitchingTags();
+  new_signin_prefs.SetAccountSwitchingTag(
+      target_gaia_id, SigninPrefs::AccountSwitchingTag::kSwitchedTo,
+      switch_time);
+#endif  // BUILDFLAG(ENABLE_DICE_SUPPORT)
+}
+
+}  // namespace signin

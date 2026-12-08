@@ -279,6 +279,43 @@ class SigninPrefs {
   std::optional<int> GetBatchUploadLastUploadRemainingLocalDataCount(
       const GaiaId& gaia_id) const;
 
+  // Smart Account Switching role of an account, used to slice profile metrics
+  // by the tag carried by the profile's current primary account. A
+  // promo-initiated switch moves the user from an original primary account to a
+  // target account on the device (either in-profile or into a new profile).
+  // These values are persisted to disk through prefs and logs; they should not
+  // be renumbered or reused.
+  enum class AccountSwitchingTag {
+    // Default value for accounts without a Smart Account Switching role.
+    kNone = 0,
+    // The original primary account left behind in the source profile after
+    // switching to a new profile.
+    kSwitchedFrom = 1,
+    // The target account the user switched to (either in-profile or in the
+    // newly created profile).
+    kSwitchedTo = 2,
+    // The original primary account after the user returns to it in the switched
+    // profile.
+    kSwitchedBack = 3,
+
+    kMaxValue = kSwitchedBack,
+  };
+
+  // Smart Account Switching tag of `gaia_id` and the time of the switch that
+  // set it. `tag` must not be `kNone` and `switch_time` must not be null.
+  // `GetAccountSwitchingTag()` returns `kNone` if unset or invalid. Callers
+  // starting a new switch should call `ClearAllAccountSwitchingTags()` first,
+  // so that prior tags are cleared.
+  void SetAccountSwitchingTag(const GaiaId& gaia_id,
+                              AccountSwitchingTag tag,
+                              base::Time switch_time);
+  AccountSwitchingTag GetAccountSwitchingTag(const GaiaId& gaia_id) const;
+  std::optional<base::Time> GetAccountSwitchingTime(
+      const GaiaId& gaia_id) const;
+  // Clears the Smart Account Switching tags of all accounts. No-op (no pref
+  // write) if none is set.
+  void ClearAllAccountSwitchingTags();
+
   // Multi-account Smart Account Switching promo state (stored in the
   // `signin.multiple_accounts_metadata_list` pref). State is keyed
   // bi-directionally by the unordered pair `{gaia_id_1, gaia_id_2}` (so

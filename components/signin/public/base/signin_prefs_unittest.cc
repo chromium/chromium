@@ -350,6 +350,58 @@ TEST_F(SigninPrefsTest, BatchUploadLastUploadRemainingLocalDataCount) {
       0);
 }
 
+TEST_F(SigninPrefsTest, AccountSwitchingTag) {
+  const GaiaId gaia_id("gaia_id");
+  EXPECT_EQ(signin_prefs().GetAccountSwitchingTag(gaia_id),
+            SigninPrefs::AccountSwitchingTag::kNone);
+  EXPECT_EQ(signin_prefs().GetAccountSwitchingTime(gaia_id), std::nullopt);
+
+  const base::Time switch_time = base::Time::Now();
+  signin_prefs().SetAccountSwitchingTag(
+      gaia_id, SigninPrefs::AccountSwitchingTag::kSwitchedTo, switch_time);
+  EXPECT_EQ(signin_prefs().GetAccountSwitchingTag(gaia_id),
+            SigninPrefs::AccountSwitchingTag::kSwitchedTo);
+  EXPECT_EQ(signin_prefs().GetAccountSwitchingTime(gaia_id), switch_time);
+
+  // An out-of-range persisted value is treated as `kNone`.
+  {
+    ScopedDictPrefUpdate update(&pref_service(), kSigninAccountPrefs);
+    update->EnsureDict("invalid")->Set(signin::internal::kAccountSwitchingTag,
+                                       7);
+  }
+  EXPECT_EQ(signin_prefs().GetAccountSwitchingTag(GaiaId("invalid")),
+            SigninPrefs::AccountSwitchingTag::kNone);
+}
+
+TEST_F(SigninPrefsTest, ClearAllAccountSwitchingTags) {
+  const GaiaId gaia_id_1("gaia_id_1");
+  const GaiaId gaia_id_2("gaia_id_2");
+  signin_prefs().SetChromeSigninInterceptionUserChoice(
+      gaia_id_1, ChromeSigninUserChoice::kSignin);
+  signin_prefs().SetAccountSwitchingTag(
+      gaia_id_1, SigninPrefs::AccountSwitchingTag::kSwitchedBack,
+      base::Time::Now());
+  signin_prefs().SetAccountSwitchingTag(
+      gaia_id_2, SigninPrefs::AccountSwitchingTag::kSwitchedTo,
+      base::Time::Now());
+
+  signin_prefs().ClearAllAccountSwitchingTags();
+  for (const GaiaId& gaia_id : {gaia_id_1, gaia_id_2}) {
+    EXPECT_EQ(signin_prefs().GetAccountSwitchingTag(gaia_id),
+              SigninPrefs::AccountSwitchingTag::kNone);
+    EXPECT_EQ(signin_prefs().GetAccountSwitchingTime(gaia_id), std::nullopt);
+  }
+  EXPECT_EQ(signin_prefs().GetChromeSigninInterceptionUserChoice(gaia_id_1),
+            ChromeSigninUserChoice::kSignin);
+
+  // Clearing again writes nothing.
+  base::MockCallback<base::RepeatingClosure> mock_callback;
+  SigninPrefs::ObserveSigninPrefsChanges(pref_change_registrar(),
+                                         mock_callback.Get());
+  EXPECT_CALL(mock_callback, Run()).Times(0);
+  signin_prefs().ClearAllAccountSwitchingTags();
+}
+
 #if BUILDFLAG(IS_ANDROID)
 TEST_F(SigninPrefsTest, DeviceSignalsPermanentConsentReceived) {
   const GaiaId gaia_id_1("gaia_id_1");
@@ -1317,6 +1369,8 @@ TEST_F(SigninPrefsTest, AllWrittenPrefsAreRegisteredWithMatchingType) {
   signin_prefs().IncrementBookmarkBatchUploadPromoDismissCountWithLastTime(
       gaia_id);
   signin_prefs().SetBatchUploadLastUploadRemainingLocalDataCount(gaia_id, 4);
+  signin_prefs().SetAccountSwitchingTag(
+      gaia_id, SigninPrefs::AccountSwitchingTag::kSwitchedBack, now);
 
   // AvatarButtonPromoCountDictionary prefs via typed SigninPrefs accessors.
   signin_prefs().IncrementAvatarButtonHistorySyncPromoShownCount(gaia_id);
@@ -1416,6 +1470,9 @@ TEST_F(SigninPrefsTest, AllWrittenPrefsAreRegisteredWithMatchingType) {
   EXPECT_EQ(
       signin_prefs().GetBatchUploadLastUploadRemainingLocalDataCount(gaia_id),
       4);
+  EXPECT_EQ(signin_prefs().GetAccountSwitchingTag(gaia_id),
+            SigninPrefs::AccountSwitchingTag::kSwitchedBack);
+  EXPECT_EQ(signin_prefs().GetAccountSwitchingTime(gaia_id), now);
 
   EXPECT_EQ(signin_prefs().GetAvatarButtonHistorySyncPromoShownCount(gaia_id),
             1);

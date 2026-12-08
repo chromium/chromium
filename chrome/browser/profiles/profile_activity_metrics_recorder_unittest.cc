@@ -19,6 +19,7 @@
 #include "chrome/browser/global_features.h"
 #include "chrome/browser/global_features_test_support.h"
 #include "chrome/browser/metrics/desktop_session_duration/desktop_session_duration_tracker.h"
+#include "chrome/browser/signin/identity_test_environment_profile_adaptor.h"
 #include "chrome/browser/ui/browser_window/public/global_browser_collection.h"
 #include "chrome/browser/ui/browser_window/test/fake_global_browser_collection.h"
 #include "chrome/browser/ui/browser_window/test/mock_browser_window_interface.h"
@@ -28,7 +29,11 @@
 #include "chrome/test/base/testing_browser_process.h"
 #include "chrome/test/base/testing_profile.h"
 #include "chrome/test/base/testing_profile_manager.h"
+#include "components/signin/public/base/consent_level.h"
+#include "components/signin/public/base/signin_prefs.h"
+#include "components/signin/public/identity_manager/identity_test_environment.h"
 #include "content/public/test/browser_task_environment.h"
+#include "google_apis/gaia/gaia_id.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 
@@ -340,6 +345,33 @@ TEST_F(ProfileActivityMetricsRecorderTest, SessionInactivityNotRecorded) {
                                       base::Minutes(2), /*count=*/1);
   histograms()->ExpectTimeBucketCount("Profile.SessionDuration.Profile1",
                                       base::Minutes(2), /*count=*/1);
+}
+
+TEST_F(ProfileActivityMetricsRecorderTest, AccountSwitchingTag) {
+  TestingProfile* profile = profile_manager()->CreateTestingProfile(
+      "Profile 1", IdentityTestEnvironmentProfileAdaptor::
+                       GetIdentityTestEnvironmentFactories());
+  IdentityTestEnvironmentProfileAdaptor adaptor(profile);
+  GaiaId gaia_id = adaptor.identity_test_env()
+                       ->MakePrimaryAccountAvailable(
+                           "target@gmail.com", signin::ConsentLevel::kSignin)
+                       .GetGaiaId();
+  SigninPrefs(*profile->GetPrefs())
+      .SetAccountSwitchingTag(gaia_id,
+                              SigninPrefs::AccountSwitchingTag::kSwitchedTo,
+                              base::Time::Now());
+
+  ActivateBrowser(profile);
+  histograms()->ExpectUniqueSample(
+      "Signin.AccountSwitching.DaysSinceSwitch.SwitchedTo", 0, 1);
+
+  // End the session after 2 minutes of activity.
+  task_environment()->FastForwardBy(base::Minutes(2));
+  SimulateUserEvent();
+  task_environment()->FastForwardBy(kInactivityTimeout * 2);
+  histograms()->ExpectUniqueTimeSample(
+      "Profile.SessionDuration.AccountSwitching.SwitchedTo", base::Minutes(2),
+      1);
 }
 
 TEST_F(ProfileActivityMetricsRecorderTest, ProfileState) {

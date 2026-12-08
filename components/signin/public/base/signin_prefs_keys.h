@@ -175,6 +175,12 @@ inline constexpr std::string_view kAccountMetricsId = "AccountMetricsId";
 inline constexpr std::string_view kAccountMetricsIdIsCapped =
     "AccountMetricsIdIsCapped";
 
+// Smart Account Switching tag (`SigninPrefs::AccountSwitchingTag`) of the
+// account, and the time of the promo-initiated switch that set it.
+inline constexpr std::string_view kAccountSwitchingTag = "AccountSwitchingTag";
+inline constexpr std::string_view kAccountSwitchingTime =
+    "AccountSwitchingTime";
+
 // Pref sub-dictionary key inside the main account metadata dictionary
 // to store cross-device signin promo details.
 inline constexpr std::string_view kCrossDevicePromoPrefs =

@@ -968,6 +968,25 @@ to monitor/debug fetching OAuth2 Token issues. -->
   </summary>
 </histogram>
 
+<histogram name="Signin.AccountSwitching.DaysSinceSwitch{AccountSwitchingTag}"
+    units="days" expires_after="2027-11-26">
+  <owner>pmeuleman@chromium.org</owner>
+  <owner>rsult@google.com</owner>
+  <owner>chrome-signin-desktop-team@google.com</owner>
+  <summary>
+    Days since the initial Smart Account Switching switch (Desktop platforms
+    with DICE support only, i.e. Windows, macOS, and Linux), recorded on browser
+    activation (same trigger as Profile.BrowserActive) for regular profiles
+    whose primary account carries a tag. Not recorded if the stored switch
+    timestamp is missing or null, or if the elapsed time since the switch is
+    negative (e.g. clock moved backwards). Incognito windows count towards the
+    original profile; 31+ days land in the overflow bucket.
+
+    Tag: {AccountSwitchingTag}
+  </summary>
+  <token key="AccountSwitchingTag" variants="AccountSwitchingTag"/>
+</histogram>
+
 <histogram name="Signin.AccountSwitchingPromo.Events"
     enum="AccountSwitchingPromoEvent" expires_after="2027-04-01">
   <owner>arthurmilchior@chromium.org</owner>

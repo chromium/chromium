@@ -16,6 +16,7 @@
 #include "chrome/browser/profiles/profile_attributes_entry.h"
 #include "chrome/browser/profiles/profile_attributes_storage.h"
 #include "chrome/browser/profiles/profile_manager.h"
+#include "chrome/browser/signin/account_switching_metrics.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/browser_window/public/global_browser_collection.h"
 #include "components/metrics/profile_metrics_service.h"
@@ -74,6 +75,7 @@ void RecordProfileSessionDuration(Profile* profile,
   ProfileMetricsServiceFactory::GetForProfile(profile)->UmaHistogramCustomTimes(
       "Profile.SessionDuration", session_length, base::Milliseconds(1),
       base::Hours(24), 50);
+  signin::MaybeRecordAccountSwitchingSessionDuration(profile, session_length);
 }
 
 void RecordBrowserActivation(Profile* profile) {
@@ -138,6 +140,7 @@ void ProfileActivityMetricsRecorder::OnBrowserActivated(
   Profile* active_profile = browser->GetProfile()->GetOriginalProfile();
 
   RecordBrowserActivation(active_profile);
+  signin::MaybeRecordAccountSwitchingProfileActive(active_profile);
 
   if (running_session_profile_ != active_profile) {
     // No-op, if starting a new session (|running_session_profile_| is nullptr).

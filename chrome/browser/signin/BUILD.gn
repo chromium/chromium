@@ -16,6 +16,7 @@ source_set("signin") {
     "account_investigator_factory.h",
     "account_preview_data_service_factory.h",
     "account_reconcilor_factory.h",
+    "account_switching_metrics.h",
     "chrome_device_id_helper.h",
     "chrome_signin_client.h",
     "chrome_signin_client_factory.h",
@@ -193,6 +194,7 @@ source_set("impl") {
     "account_investigator_factory.cc",
     "account_preview_data_service_factory.cc",
     "account_reconcilor_factory.cc",
+    "account_switching_metrics.cc",
     "chrome_device_id_helper.cc",
     "chrome_signin_client.cc",
     "chrome_signin_client_factory.cc",
@@ -708,6 +710,7 @@ source_set("unit_tests") {
   if (enable_dice_support) {
     sources += [
       "account_switching_manager_unittest.cc",
+      "account_switching_metrics_unittest.cc",
       "cross_device_signin_promo_manager_unittest.cc",
       "dice_intercepted_session_startup_helper_unittest.cc",
       "dice_response_handler_factory_unittest.cc",

@@ -6,6 +6,8 @@
 
 #include <utility>
 
+#include "base/check.h"
+#include "base/check_op.h"
 #include "base/types/pass_key.h"
 #include "components/prefs/pref_registry_simple.h"
 #include "components/prefs/pref_service.h"
@@ -456,6 +458,38 @@ std::optional<int> SigninPrefs::GetBatchUploadLastUploadRemainingLocalDataCount(
     const GaiaId& gaia_id) const {
   return accessor_.MaybeGetIntPref(
       gaia_id, signin::internal::kBatchUploadLastUploadRemainingLocalDataCount);
+}
+
+void SigninPrefs::SetAccountSwitchingTag(const GaiaId& gaia_id,
+                                         AccountSwitchingTag tag,
+                                         base::Time switch_time) {
+  CHECK_NE(tag, AccountSwitchingTag::kNone);
+  CHECK(!switch_time.is_null());
+  accessor_.SetIntPref(gaia_id, signin::internal::kAccountSwitchingTag,
+                       static_cast<int>(tag));
+  accessor_.SetTimePref(gaia_id, signin::internal::kAccountSwitchingTime,
+                        switch_time);
+}
+
+SigninPrefs::AccountSwitchingTag SigninPrefs::GetAccountSwitchingTag(
+    const GaiaId& gaia_id) const {
+  int value =
+      accessor_.GetIntPref(gaia_id, signin::internal::kAccountSwitchingTag);
+  if (value < 0 || value > static_cast<int>(AccountSwitchingTag::kMaxValue)) {
+    return AccountSwitchingTag::kNone;
+  }
+  return static_cast<AccountSwitchingTag>(value);
+}
+
+std::optional<base::Time> SigninPrefs::GetAccountSwitchingTime(
+    const GaiaId& gaia_id) const {
+  return accessor_.GetTimePref(gaia_id,
+                               signin::internal::kAccountSwitchingTime);
+}
+
+void SigninPrefs::ClearAllAccountSwitchingTags() {
+  accessor_.ClearPrefForAllAccounts(signin::internal::kAccountSwitchingTag);
+  accessor_.ClearPrefForAllAccounts(signin::internal::kAccountSwitchingTime);
 }
 
 void SigninPrefs::IncrementAvatarButtonHistorySyncPromoShownCount(

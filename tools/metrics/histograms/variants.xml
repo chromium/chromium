@@ -6,6 +6,18 @@ found in the LICENSE file.
 
 <histogram-configuration>
 
+<!-- LINT.IfChange(AccountSwitchingTag) -->
+
+<variants name="AccountSwitchingTag">
+  <variant name=".SwitchedBack"
+      summary="Original account after returning to it."/>
+  <variant name=".SwitchedFrom"
+      summary="Original account left in the source profile."/>
+  <variant name=".SwitchedTo" summary="Target account switched to."/>
+</variants>
+
+<!-- LINT.ThenChange(//chrome/browser/signin/account_switching_metrics.cc:AccountSwitchingTag) -->
+
 <!-- LINT.IfChange(BrotliFilterEncoding) -->
 
 <variants name="BrotliFilterEncoding">
