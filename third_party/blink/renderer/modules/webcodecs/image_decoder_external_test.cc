@@ -19,6 +19,7 @@
 #include "third_party/blink/renderer/core/streams/readable_stream.h"
 #include "third_party/blink/renderer/core/streams/test_underlying_source.h"
 #include "third_party/blink/renderer/core/typed_arrays/dom_array_buffer.h"
+#include "third_party/blink/renderer/core/typed_arrays/dom_typed_array.h"
 #include "third_party/blink/renderer/modules/webcodecs/image_track.h"
 #include "third_party/blink/renderer/modules/webcodecs/image_track_list.h"
 #include "third_party/blink/renderer/modules/webcodecs/video_frame.h"
@@ -1171,6 +1172,36 @@ TEST_F(ImageDecoderTest, TransferBuffer) {
     EXPECT_EQ(frame->displayWidth(), 16u);
     EXPECT_EQ(frame->displayHeight(), 16u);
   }
+}
+
+// Makes sure transferring a sub-view of an ArrayBuffer copies only the view's
+// bytes out of the buffer while still detaching the underlying ArrayBuffer.
+TEST_F(ImageDecoderTest, TransferBufferSubView) {
+  V8TestingScope v8_scope;
+  constexpr size_t kPaddingBytes = 16;
+
+  Vector<char> data = ReadFile("images/resources/animated.gif");
+  auto* buffer = DOMArrayBuffer::Create(kPaddingBytes + data.size(), 1);
+  buffer->ByteSpan().subspan(kPaddingBytes).copy_from(base::as_byte_span(data));
+  auto* view = DOMUint8Array::Create(buffer, kPaddingBytes, data.size());
+
+  auto* init = MakeGarbageCollected<ImageDecoderInit>();
+  init->setType("image/gif");
+  init->setData(MakeGarbageCollected<V8ImageBufferSource>(
+      MaybeShared<DOMArrayBufferView>(view)));
+  init->setTransfer({buffer});
+
+  auto* decoder = ImageDecoderExternal::Create(v8_scope.GetScriptState(), init,
+                                               v8_scope.GetExceptionState());
+  ASSERT_TRUE(decoder);
+  EXPECT_TRUE(buffer->IsDetached());
+  ASSERT_FALSE(v8_scope.GetExceptionState().HadException());
+
+  ScriptPromiseTester tester(v8_scope.GetScriptState(),
+                             decoder->decode(MakeOptions()));
+  tester.WaitUntilSettled();
+  ASSERT_TRUE(tester.IsFulfilled());
+  EXPECT_TRUE(ToImageDecodeResult(&v8_scope, tester.Value())->complete());
 }
 
 TEST_F(ImageDecoderTest, DecodeRotatedJpeg) {

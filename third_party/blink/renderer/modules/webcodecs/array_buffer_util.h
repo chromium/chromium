@@ -7,10 +7,8 @@
 
 #include <utility>
 
-#include "base/compiler_specific.h"
 #include "base/containers/span.h"
-#include "base/memory/raw_ptr_exclusion.h"
-#include "base/types/to_address.h"
+#include "base/memory/scoped_refptr.h"
 #include "media/base/decoder_buffer.h"
 #include "third_party/blink/renderer/bindings/core/v8/v8_union_arraybufferallowshared_arraybufferviewallowshared.h"
 #include "third_party/blink/renderer/core/typed_arrays/array_buffer/array_buffer_contents.h"
@@ -44,28 +42,14 @@ std::pair<ArrayBufferContents, base::span<uint8_t>> TransferArrayBuffers(
     DOMArrayBufferView* data,
     ExceptionState& exception_state);
 
-// A wrapper around `ArrayBuffer` contents that allows to transfer ownership
-// to `DecoderBuffer`.
-class ArrayBufferContentsExternalMemory
-    : public media::DecoderBuffer::ExternalMemory {
- public:
-  explicit ArrayBufferContentsExternalMemory(ArrayBufferContents contents,
-                                             base::span<const uint8_t> span)
-      : contents_(std::move(contents)), span_(span) {
-    // Check that `span` refers to the memory inside `contents`.
-    auto* contents_data = static_cast<const uint8_t*>(contents_.Data());
-    CHECK_GE(base::to_address(span.begin()), contents_data);
-    CHECK_LE(base::to_address(span.end()),
-             UNSAFE_TODO(contents_data + contents_.DataLength()));
-  }
-
-  const base::span<const uint8_t> Span() const override { return span_; }
-
- private:
-  ArrayBufferContents contents_;
-  // TODO(367764863) Rewrite to base::raw_span.
-  RAW_PTR_EXCLUSION const base::span<const uint8_t> span_;
-};
+// Validates and detaches `transfer_list`, then copies `data` into a
+// `DecoderBuffer` backed by memory outside the V8 sandbox so native decoders
+// always read from a private, immutable copy. Returns nullptr on exception.
+scoped_refptr<media::DecoderBuffer> TransferAndCopyToDecoderBuffer(
+    v8::Isolate* isolate,
+    const HeapVector<Member<DOMArrayBuffer>>& transfer_list,
+    DOMArrayBufferView* data,
+    ExceptionState& exception_state);
 
 }  // namespace blink
 

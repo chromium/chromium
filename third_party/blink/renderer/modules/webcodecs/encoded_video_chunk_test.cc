@@ -11,7 +11,6 @@
 #include "third_party/blink/renderer/bindings/modules/v8/v8_encoded_video_chunk_init.h"
 #include "third_party/blink/renderer/bindings/modules/v8/v8_encoded_video_chunk_type.h"
 #include "third_party/blink/renderer/bindings/modules/v8/v8_subsample_entry.h"
-#include "third_party/blink/renderer/modules/webcodecs/array_buffer_util.h"
 #include "third_party/blink/renderer/modules/webcodecs/test_helpers.h"
 #include "third_party/blink/renderer/platform/testing/task_environment.h"
 #include "third_party/blink/renderer/platform/wtf/text/wtf_string.h"
@@ -64,12 +63,16 @@ TEST(EncodedVideoChunkTest, ConstructorWithDuration) {
 TEST(EncodedVideoChunkTest, TransferBuffer) {
   test::TaskEnvironment task_environment;
   V8TestingScope v8_scope;
-  int64_t timestamp = 1000000;
+  constexpr int64_t kTimestamp = 1000000;
   std::string data = "test";
   auto* init = EncodedVideoChunkInit::Create();
-  init->setTimestamp(timestamp);
+  init->setTimestamp(kTimestamp);
   init->setType(V8EncodedVideoChunkType::Enum::kKey);
   auto* buffer = DOMArrayBuffer::Create(base::as_byte_span(data));
+  void* original_data = buffer->Data();
+#ifdef V8_ENABLE_SANDBOX
+  EXPECT_TRUE(v8_scope.GetIsolate()->GetGroup().SandboxContains(original_data));
+#endif
   init->setData(MakeGarbageCollected<AllowSharedBufferSource>(buffer));
   HeapVector<Member<DOMArrayBuffer>> transfer;
   transfer.push_back(Member<DOMArrayBuffer>(buffer));
@@ -79,6 +82,14 @@ TEST(EncodedVideoChunkTest, TransferBuffer) {
 
   EXPECT_TRUE(buffer->IsDetached());
   EXPECT_EQ(encoded->byteLength(), data.size());
+  EXPECT_EQ(data, BufferToString(*encoded->buffer()));
+
+  const uint8_t* chunk_data = base::span(*encoded->buffer()).data();
+  EXPECT_NE(chunk_data, original_data);
+#ifdef V8_ENABLE_SANDBOX
+  EXPECT_FALSE(v8_scope.GetIsolate()->GetGroup().SandboxContains(
+      const_cast<uint8_t*>(chunk_data)));
+#endif
 }
 
 TEST(EncodedVideoChunkTest, DecryptConfig) {

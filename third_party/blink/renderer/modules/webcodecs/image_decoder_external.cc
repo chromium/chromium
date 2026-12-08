@@ -8,6 +8,7 @@
 #include "base/metrics/histogram_functions.h"
 #include "base/task/bind_post_task.h"
 #include "base/task/thread_pool.h"
+#include "skia/ext/skia_utils_base.h"
 #include "third_party/blink/public/common/mime_util/mime_util.h"
 #include "third_party/blink/public/mojom/use_counter/metrics/web_feature.mojom-blink.h"
 #include "third_party/blink/public/platform/task_type.h"
@@ -18,6 +19,7 @@
 #include "third_party/blink/renderer/bindings/modules/v8/v8_image_decoder_init.h"
 #include "third_party/blink/renderer/core/dom/dom_exception.h"
 #include "third_party/blink/renderer/core/fetch/readable_stream_bytes_consumer.h"
+#include "third_party/blink/renderer/modules/webcodecs/array_buffer_util.h"
 #include "third_party/blink/renderer/modules/webcodecs/image_track.h"
 #include "third_party/blink/renderer/modules/webcodecs/image_track_list.h"
 #include "third_party/blink/renderer/modules/webcodecs/video_frame.h"
@@ -73,28 +75,25 @@ DOMException* CreateUnsupportedImageTypeException(const String& type) {
       StrCat({"The provided image type (", type, ") is not supported"}));
 }
 
-// Helper class for ensuring memory safe usage of ArrayBufferContents by the
-// ImageDecoderCore on the decoding thread.
-class ArrayBufferContentsSegmentReader : public SegmentReader {
- public:
-  explicit ArrayBufferContentsSegmentReader(ArrayBufferContents contents)
-      : contents_(std::move(contents)),
-        segment_reader_(SegmentReader::CreateFromSkData(
-            SkData::MakeWithoutCopy(contents_.Data(),
-                                    contents_.DataLength()))) {}
-
-  size_t size() const override { return segment_reader_->size(); }
-  base::span<const uint8_t> GetSomeData(size_t position) const override {
-    return segment_reader_->GetSomeData(position);
-  }
-  sk_sp<const SkData> GetAsSkData() const override {
-    return segment_reader_->GetAsSkData();
+sk_sp<SkData> TransferAndCopyToSkData(
+    v8::Isolate* isolate,
+    const HeapVector<Member<DOMArrayBuffer>>& transfer_list,
+    DOMArrayBufferView* data,
+    ExceptionState& exception_state) {
+  // Validate and detach `transfer_list`, keeping any transferred backing store
+  // alive in `buffer_contents` until the bytes are copied out of the V8
+  // sandbox.
+  auto [buffer_contents, array_span] =
+      TransferArrayBuffers(isolate, transfer_list, data, exception_state);
+  if (exception_state.HadException()) {
+    return nullptr;
   }
 
- private:
-  ArrayBufferContents contents_;  // Must outlive `segment_reader_`.
-  scoped_refptr<SegmentReader> segment_reader_;
-};
+  sk_sp<SkData> sk_data = SkData::MakeUninitialized(array_span.size());
+  MemcpyFromUntrustedSharedMemory(skia::as_writable_byte_span(*sk_data),
+                                  array_span);
+  return sk_data;
+}
 
 }  // namespace
 
@@ -227,20 +226,14 @@ ImageDecoderExternal::ImageDecoderExternal(ScriptState* script_state,
     return;
   }
 
-  auto [buffer_contents, array_span] = TransferArrayBuffers(
+  sk_sp<SkData> sk_data = TransferAndCopyToSkData(
       script_state_->GetIsolate(), init->transfer(), data, exception_state);
   if (exception_state.HadException()) {
     return;
   }
 
-  scoped_refptr<SegmentReader> segment_reader;
-  if (buffer_contents.IsValid()) {
-    segment_reader = base::MakeRefCounted<ArrayBufferContentsSegmentReader>(
-        std::move(buffer_contents));
-  } else {
-    segment_reader = SegmentReader::CreateFromSkData(
-        SkData::MakeWithCopy(array_span.data(), array_span.size()));
-  }
+  scoped_refptr<SegmentReader> segment_reader =
+      SegmentReader::CreateFromSkData(std::move(sk_data));
 
   if (!segment_reader) {
     exception_state.ThrowDOMException(DOMExceptionCode::kOperationError,
