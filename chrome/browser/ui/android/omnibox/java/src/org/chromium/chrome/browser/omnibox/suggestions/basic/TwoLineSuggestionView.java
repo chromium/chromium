@@ -19,6 +19,7 @@ import org.chromium.chrome.browser.omnibox.R;
 public class TwoLineSuggestionView extends LinearLayout {
     private TextView mLine1;
     private TextView mLine2;
+    private int mLastLayoutDirection = -1;
 
     public TwoLineSuggestionView(Context context, @Nullable AttributeSet attrs) {
         super(context, attrs);
@@ -42,5 +43,21 @@ public class TwoLineSuggestionView extends LinearLayout {
 
     public TextView getLine2() {
         return mLine2;
+    }
+
+    @Override
+    public void onRtlPropertiesChanged(int layoutDirection) {
+        super.onRtlPropertiesChanged(layoutDirection);
+        if (mLastLayoutDirection == layoutDirection) return;
+        boolean hadDirection = mLastLayoutDirection != -1;
+        mLastLayoutDirection = layoutDirection;
+        if (hadDirection
+                && mLine2 != null
+                && mLine2.getTextDirection() == TextView.TEXT_DIRECTION_LTR) {
+            // Android TextView#onRtlPropertiesChanged skips relayout when textDirection is
+            // explicitly LTR, leaving viewStart alignment stale across RTL <-> LTR transitions.
+            mLine2.setTextDirection(TextView.TEXT_DIRECTION_RTL);
+            mLine2.setTextDirection(TextView.TEXT_DIRECTION_LTR);
+        }
     }
 }

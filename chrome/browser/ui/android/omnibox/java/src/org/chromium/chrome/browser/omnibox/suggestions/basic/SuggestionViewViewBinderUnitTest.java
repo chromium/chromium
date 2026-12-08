@@ -5,13 +5,18 @@
 package org.chromium.chrome.browser.omnibox.suggestions.basic;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotSame;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertSame;
+import static org.junit.Assert.assertTrue;
 
+import android.app.Activity;
 import android.content.Context;
+import android.content.pm.ApplicationInfo;
 import android.graphics.Color;
 import android.graphics.Typeface;
+import android.text.Layout;
 import android.text.Spanned;
 import android.text.style.ForegroundColorSpan;
 import android.text.style.StyleSpan;
@@ -23,6 +28,8 @@ import android.widget.TextView;
 import org.junit.Before;
 import org.junit.Test;
 import org.junit.runner.RunWith;
+import org.robolectric.Robolectric;
+import org.robolectric.shadows.ShadowLooper;
 
 import org.chromium.base.ContextUtils;
 import org.chromium.base.test.BaseRobolectricTestRunner;
@@ -262,5 +269,48 @@ public class SuggestionViewViewBinderUnitTest {
                 SuggestionViewProperties.TextLine2ContentDisplayType.DESCRIPTION);
         mModel.set(SuggestionViewProperties.TEXT_LINE_2_WRAP, true);
         assertEquals(2, mView.getLine2().getMaxLines());
+    }
+
+    private static void measureAndLayout(View view) {
+        view.measure(
+                View.MeasureSpec.makeMeasureSpec(100, View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
+        view.layout(0, 0, view.getMeasuredWidth(), view.getMeasuredHeight());
+    }
+
+    @Test
+    public void line2_layoutDirectionChangeTriggersRelayoutForLtrUrl() {
+        mView.getContext().getApplicationInfo().flags |= ApplicationInfo.FLAG_SUPPORTS_RTL;
+        View suggestionView = (View) mView.getParent();
+        Robolectric.buildActivity(Activity.class).setup().get().setContentView(suggestionView);
+        ShadowLooper.idleMainLooper();
+        mModel.set(
+                SuggestionViewProperties.TEXT_LINE_2_CONTENT_DISPLAY_TYPE,
+                SuggestionViewProperties.TextLine2ContentDisplayType.URL);
+        mModel.set(SuggestionViewProperties.TEXT_LINE_2_TEXT, colored("google.com", Color.RED));
+        TextView line2 = mView.getLine2();
+        measureAndLayout(suggestionView);
+        assertEquals(Layout.Alignment.ALIGN_LEFT, line2.getLayout().getAlignment());
+
+        // LTR -> RTL should rebuild the text layout with right alignment for LTR URL text.
+        suggestionView.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
+        assertTrue(line2.isLayoutRequested());
+        ShadowLooper.idleMainLooper();
+        measureAndLayout(suggestionView);
+        assertEquals(View.TEXT_DIRECTION_LTR, line2.getTextDirection());
+        assertEquals(Layout.Alignment.ALIGN_RIGHT, line2.getLayout().getAlignment());
+
+        // Re-applying or reattaching with the same RTL layout direction must be a no-op.
+        suggestionView.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
+        mView.onRtlPropertiesChanged(View.LAYOUT_DIRECTION_RTL);
+        assertFalse(line2.isLayoutRequested());
+
+        // RTL -> LTR should rebuild the text layout back to left alignment.
+        suggestionView.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);
+        assertTrue(line2.isLayoutRequested());
+        ShadowLooper.idleMainLooper();
+        measureAndLayout(suggestionView);
+        assertEquals(View.TEXT_DIRECTION_LTR, line2.getTextDirection());
+        assertEquals(Layout.Alignment.ALIGN_LEFT, line2.getLayout().getAlignment());
     }
 }
