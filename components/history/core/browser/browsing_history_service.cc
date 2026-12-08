@@ -338,9 +338,14 @@ bool BrowsingHistoryService::ShouldRetryWebHistory(
   if (!base::FeatureList::IsEnabled(kBrowsingHistoryRetryWebHistory)) {
     return false;
   }
-  if (!state.is_continuation || !results.empty() ||
-      !RemoteFailedOrTimedOut(state.remote_status)) {
+  if (!results.empty() || !RemoteFailedOrTimedOut(state.remote_status)) {
     return false;
+  }
+  if (!state.is_continuation) {
+    // First pages don't record `*_at_page_start`, and switching from local to
+    // remote history can move `remote_end_time_for_continuation` even with no
+    // results, so skip the end-time progress check below.
+    return kBrowsingHistoryRetryWebHistoryEmptyFirstPage.Get();
   }
   // Look at the end times, not just whether the page is empty: an empty page
   // that still moved an end time is progress and is returned as before.
@@ -1002,6 +1007,16 @@ void BrowsingHistoryService::QueryComplete(
     if (!output.empty()) {
       state->remote_end_time_for_continuation =
           std::min(state->remote_end_time_for_continuation, OldestTime(output));
+    }
+
+    // Remote queries cover `[begin_time, remote_end_time_for_continuation)`.
+    // If clamping above pushed `remote_end_time_for_continuation` to or before
+    // `begin_time` (e.g. a recent time-period filter), no remote visits can
+    // match, so mark remote done instead of querying an empty/inverted range.
+    if (!state->original_options.begin_time.is_null() &&
+        state->original_options.begin_time >=
+            state->remote_end_time_for_continuation) {
+      state->remote_status = REACHED_BEGINNING;
     }
 
     // Note: QueryHistoryInternal() checks whether a remote request is actually

@@ -111,7 +111,8 @@ BASE_DECLARE_FEATURE(kHistoryQueryBatchedLookups);
 // Enabled by default; this is a kill switch. When enabled,
 // `BrowsingHistoryService` retries a Web History request that failed or timed
 // out, with exponential backoff, instead of returning a page that made no
-// progress to the driver. The delays are set by the FeatureParams below.
+// progress (a continuation that moved no end time, or an empty first page) to
+// the driver. The delays are set by the FeatureParams below.
 COMPONENT_EXPORT(HISTORY_FEATURES)
 BASE_DECLARE_FEATURE(kBrowsingHistoryRetryWebHistory);
 
@@ -124,6 +125,13 @@ extern const base::FeatureParam<base::TimeDelta>
 COMPONENT_EXPORT(HISTORY_FEATURES)
 extern const base::FeatureParam<base::TimeDelta>
     kBrowsingHistoryRetryWebHistoryMaxDelay;
+
+// When true (and `kBrowsingHistoryRetryWebHistory` is enabled), empty first
+// pages whose Web History request failed or timed out are also held back and
+// retried instead of being returned immediately.
+COMPONENT_EXPORT(HISTORY_FEATURES)
+extern const base::FeatureParam<bool>
+    kBrowsingHistoryRetryWebHistoryEmptyFirstPage;
 
 }  // namespace history
 

@@ -342,6 +342,14 @@ class BrowsingHistoryServiceTest : public ::testing::Test {
         device_info_tracker, critical_action_provider);
   }
 
+  // Clears `timer_` before `Shutdown()` destroys `web_history_timer_` so
+  // `timer_` does not dangle.
+  void TriggerSyncShutdown() {
+    timer_ = nullptr;
+    static_cast<syncer::SyncServiceObserver*>(service())->OnSyncShutdown(
+        sync());
+  }
+
   void BlockUntilHistoryProcessesPendingRequests() {
     history::BlockUntilHistoryProcessesPendingRequests(local_history());
   }
@@ -908,7 +916,12 @@ TEST_F(BrowsingHistoryServiceTest, QueryHistoryPending) {
                                                   }));
 }
 
-TEST_F(BrowsingHistoryServiceTest, RetryOnRemoteFailureEmpty) {
+// With `kBrowsingHistoryRetryWebHistory` disabled, an empty first page whose
+// Web History request failed is returned right away, and the consumer has to
+// retry.
+TEST_F(BrowsingHistoryServiceTest, RetryOnRemoteFailureEmptyWhenRetryDisabled) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndDisableFeature(kBrowsingHistoryRetryWebHistory);
   web_history()->SetupFakeResponse(false, 0);
   EXPECT_THAT(QueryHistory(), MatchesQueryResult(baseline_time_,
                                                  /*reached_beginning*/ false,
@@ -936,6 +949,17 @@ class BrowsingHistoryServiceRetryTest : public BrowsingHistoryServiceTest {
     if (base::Time::Now() < min_now) {
       task_environment().AdvanceClock(min_now - base::Time::Now());
     }
+  }
+
+  // Starts a new query and expects the service to hold its first page back,
+  // i.e. not to send new results to the driver.
+  void QueryHistoryExpectingNoResult(size_t max_count = 0) {
+    size_t previous_results_count = driver()->GetQueryResults().size();
+    QueryOptions options;
+    options.max_count = max_count;
+    service()->QueryHistory(std::u16string(), options);
+    BlockUntilHistoryProcessesPendingRequests();
+    EXPECT_EQ(previous_results_count, driver()->GetQueryResults().size());
   }
 
   // Runs the continuation and expects the service to hold the page back, i.e.
@@ -1162,6 +1186,210 @@ TEST_F(BrowsingHistoryServiceRetryTest,
                                                   }));
 }
 
+// An empty first page whose Web History request failed isn't returned, so the
+// consumer keeps showing its loading state instead of "No results", and is
+// retried across repeated failures until Web History succeeds.
+TEST_F(BrowsingHistoryServiceRetryTest, EmptyFirstPageRetriedOnRemoteFailure) {
+  web_history()->SetupFakeResponse(false, 0);
+  QueryHistoryExpectingNoResult();
+
+  // The first retry (after 1.6s-2s) fails as well.
+  FastForwardBy(base::Seconds(2));
+  EXPECT_EQ(0U, driver()->GetQueryResults().size());
+
+  // The second retry runs 3.2s-4s after the first one.
+  web_history()->SetupFakeResponse(true, net::HTTP_OK);
+  FastForwardBy(base::Seconds(4));
+  ASSERT_EQ(1U, driver()->GetQueryResults().size());
+  EXPECT_THAT(driver()->GetQueryResults().back(),
+              MatchesQueryResult(baseline_time_,
+                                 /*reached_beginning*/ true,
+                                 std::vector<TestResult>{}));
+}
+
+// Once a held-back first page is retried successfully, paging continues from
+// there as usual.
+TEST_F(BrowsingHistoryServiceRetryTest, EmptyFirstPageRetriedThenPaged) {
+  AddHistory({{kUrl1, 1, kRemote}, {kUrl2, 2, kRemote}, {kUrl3, 3, kRemote}});
+  web_history()->SetupFakeResponse(false, 0);
+  QueryHistoryExpectingNoResult(2);
+
+  web_history()->SetupFakeResponse(true, net::HTTP_OK);
+  FastForwardBy(base::Seconds(2));
+  ASSERT_EQ(1U, driver()->GetQueryResults().size());
+  EXPECT_THAT(driver()->GetQueryResults().back(),
+              MatchesQueryResult(baseline_time_,
+                                 /*reached_beginning*/ false,
+                                 std::vector<TestResult>{
+                                     {kUrl3, 3, kRemote},
+                                     {kUrl2, 2, kRemote},
+                                 }));
+
+  EXPECT_THAT(ContinueQuery(), MatchesQueryResult(baseline_time_,
+                                                  /*reached_beginning*/ true,
+                                                  std::vector<TestResult>{
+                                                      {kUrl1, 1, kRemote},
+                                                  }));
+}
+
+// An empty first page whose Web History request timed out is also retried,
+// instead of being returned marked `sync_timed_out`.
+TEST_F(BrowsingHistoryServiceRetryTest, EmptyFirstPageRetriedOnRemoteTimeout) {
+  TimeoutWebHistoryService timeout;
+  ResetService(driver(), local_history(), /*web_history=*/&timeout, sync(),
+               device_info_tracker(), /*critical_action_provider=*/nullptr);
+
+  service()->QueryHistory(std::u16string(), QueryOptions());
+  BlockUntilHistoryProcessesPendingRequests();
+  ASSERT_TRUE(timer()->IsRunning());
+  timer()->Fire();
+  EXPECT_EQ(0U, driver()->GetQueryResults().size());
+
+  // Web History is queried again after the initial delay.
+  EXPECT_FALSE(timer()->IsRunning());
+  FastForwardBy(base::Seconds(2));
+  EXPECT_TRUE(timer()->IsRunning());
+  EXPECT_EQ(0U, driver()->GetQueryResults().size());
+
+  // `WebHistoryService` will DCHECK if we destroy it before the observer in
+  // `BrowsingHistoryService` is removed, so reset our `BrowsingHistoryService`
+  // before `timeout` goes out of scope.
+  ResetService(driver(), /*local_history=*/nullptr, /*web_history=*/nullptr,
+               /*sync_service=*/nullptr, device_info_tracker(),
+               /*critical_action_provider=*/nullptr);
+}
+
+// A first page with local results is returned right away, even if its Web
+// History request timed out.
+TEST_F(BrowsingHistoryServiceRetryTest,
+       FirstPageWithLocalResultsReturnedOnRemoteTimeout) {
+  TimeoutWebHistoryService timeout;
+  ResetService(driver(), local_history(), /*web_history=*/&timeout, sync(),
+               device_info_tracker(), /*critical_action_provider=*/nullptr);
+  AddHistory({{kUrl1, 1, kLocal}});
+
+  service()->QueryHistory(std::u16string(), QueryOptions());
+  BlockUntilHistoryProcessesPendingRequests();
+  ASSERT_TRUE(timer()->IsRunning());
+  timer()->Fire();
+  ASSERT_EQ(1U, driver()->GetQueryResults().size());
+  ASSERT_EQ(1U, driver()->GetQueryResults()[0].first.size());
+  EXPECT_EQ(GURL(kUrl1), driver()->GetQueryResults()[0].first[0].url);
+  EXPECT_FALSE(driver()->GetQueryResults()[0].second.reached_beginning);
+  EXPECT_TRUE(driver()->GetQueryResults()[0].second.sync_timed_out);
+
+  // Nothing is retried in the background.
+  FastForwardBy(base::Hours(5));
+  EXPECT_FALSE(timer()->IsRunning());
+  EXPECT_EQ(1U, driver()->GetQueryResults().size());
+
+  ResetService(driver(), /*local_history=*/nullptr, /*web_history=*/nullptr,
+               /*sync_service=*/nullptr, device_info_tracker(),
+               /*critical_action_provider=*/nullptr);
+}
+
+// A new query, e.g. a new search, cancels a pending retry of a held-back first
+// page.
+TEST_F(BrowsingHistoryServiceRetryTest, NewQueryCancelsPendingFirstPageRetry) {
+  web_history()->SetupFakeResponse(false, 0);
+  QueryHistoryExpectingNoResult();
+
+  web_history()->SetupFakeResponse(true, net::HTTP_OK);
+  QueryHistory();
+  ASSERT_EQ(1U, driver()->GetQueryResults().size());
+
+  FastForwardBy(base::Hours(5));
+  EXPECT_EQ(1U, driver()->GetQueryResults().size());
+}
+
+// `RetryPendingWebHistoryNow()` runs a waiting first-page retry right away.
+TEST_F(BrowsingHistoryServiceRetryTest,
+       RetryPendingWebHistoryNowRetriesHeldBackFirstPage) {
+  AddHistory({{kUrl1, 1, kRemote}});
+  web_history()->SetupFakeResponse(false, 0);
+  QueryHistoryExpectingNoResult();
+
+  web_history()->SetupFakeResponse(true, net::HTTP_OK);
+  service()->RetryPendingWebHistoryNow();
+  BlockUntilHistoryProcessesPendingRequests();
+  ASSERT_EQ(1U, driver()->GetQueryResults().size());
+  EXPECT_THAT(driver()->GetQueryResults().back(),
+              MatchesQueryResult(baseline_time_,
+                                 /*reached_beginning*/ true,
+                                 std::vector<TestResult>{
+                                     {kUrl1, 1, kRemote},
+                                 }));
+}
+
+// Shutting down cancels a pending retry of a held-back first page.
+TEST_F(BrowsingHistoryServiceRetryTest, ShutdownCancelsPendingFirstPageRetry) {
+  web_history()->SetupFakeResponse(false, 0);
+  QueryHistoryExpectingNoResult();
+
+  TriggerSyncShutdown();
+  web_history()->SetupFakeResponse(true, net::HTTP_OK);
+  FastForwardBy(base::Hours(5));
+  EXPECT_EQ(0U, driver()->GetQueryResults().size());
+}
+
+// A first page with local results is returned right away on remote failure,
+// without retrying in the background.
+TEST_F(BrowsingHistoryServiceRetryTest,
+       FirstPageWithLocalResultsReturnedOnRemoteFailure) {
+  AddHistory({{kUrl1, 1, kLocal}});
+  web_history()->SetupFakeResponse(false, 0);
+  EXPECT_THAT(QueryHistory(), MatchesQueryResult(baseline_time_,
+                                                 /*reached_beginning*/ false,
+                                                 std::vector<TestResult>{
+                                                     {kUrl1, 1, kLocal},
+                                                 }));
+
+  web_history()->SetupFakeResponse(true, net::HTTP_OK);
+  FastForwardBy(base::Hours(5));
+  EXPECT_EQ(1U, driver()->GetQueryResults().size());
+}
+
+// Disabling the `retry_empty_first_page` param returns empty first pages right
+// away while still retrying failed continuations.
+TEST_F(BrowsingHistoryServiceRetryTest, EmptyFirstPageRetryDisabledByParam) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndEnableFeatureWithParameters(
+      kBrowsingHistoryRetryWebHistory, {{"retry_empty_first_page", "false"}});
+  AddHistory({{kUrl1, 1, kRemote}, {kUrl2, 2, kRemote}, {kUrl3, 3, kRemote}});
+
+  web_history()->SetupFakeResponse(false, 0);
+  EXPECT_THAT(QueryHistory(2), MatchesQueryResult(baseline_time_,
+                                                  /*reached_beginning*/ false,
+                                                  std::vector<TestResult>{}));
+
+  // Continuations are still retried by the service.
+  web_history()->SetupFakeResponse(true, net::HTTP_OK);
+  QueryHistory(2);
+  web_history()->SetupFakeResponse(false, 0);
+  ContinueQueryExpectingNoResult();
+
+  web_history()->SetupFakeResponse(true, net::HTTP_OK);
+  FastForwardBy(base::Seconds(2));
+  ASSERT_EQ(3U, driver()->GetQueryResults().size());
+  EXPECT_THAT(driver()->GetQueryResults().back(),
+              MatchesQueryResult(baseline_time_,
+                                 /*reached_beginning*/ true,
+                                 std::vector<TestResult>{
+                                     {kUrl1, 1, kRemote},
+                                 }));
+}
+
+// A recent `begin_time` (newer than the 90-day local expiry threshold) with no
+// local matches reaches the beginning without querying Web History.
+TEST_F(BrowsingHistoryServiceRetryTest, RecentBeginTimeDoesNotRetryRemote) {
+  web_history()->SetupFakeResponse(false, 0);
+  QueryOptions options;
+  options.begin_time = base::Time::Now() - base::Days(7);
+  EXPECT_THAT(QueryHistory(options),
+              MatchesQueryResult(baseline_time_, /*reached_beginning*/ true,
+                                 std::vector<TestResult>{}));
+}
+
 // With the kill switch off, a failed continuation returns an empty, unfinished
 // page, and the consumer has to retry.
 TEST_F(BrowsingHistoryServiceTest,
@@ -1207,7 +1435,12 @@ TEST_F(BrowsingHistoryServiceTest, RetryOnRemoteFailurePagingLocal) {
                                                   }));
 }
 
-TEST_F(BrowsingHistoryServiceTest, WebHistoryTimeout) {
+// With `kBrowsingHistoryRetryWebHistory` disabled, an empty first page whose
+// Web History request timed out is returned right away, marked
+// `sync_timed_out`.
+TEST_F(BrowsingHistoryServiceTest, WebHistoryTimeoutWhenRetryDisabled) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndDisableFeature(kBrowsingHistoryRetryWebHistory);
   TimeoutWebHistoryService timeout;
   ResetService(driver(), local_history(), /*web_history=*/&timeout, sync(),
                device_info_tracker(), /*critical_action_provider=*/nullptr);

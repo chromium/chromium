@@ -171,4 +171,7 @@ const base::FeatureParam<base::TimeDelta>
     kBrowsingHistoryRetryWebHistoryMaxDelay{&kBrowsingHistoryRetryWebHistory,
                                             "max_delay", base::Hours(4)};
 
+const base::FeatureParam<bool> kBrowsingHistoryRetryWebHistoryEmptyFirstPage{
+    &kBrowsingHistoryRetryWebHistory, "retry_empty_first_page", true};
+
 }  // namespace history

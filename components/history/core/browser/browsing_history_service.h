@@ -186,7 +186,11 @@ class BrowsingHistoryService : public HistoryServiceObserver,
 
   ~BrowsingHistoryService() override;
 
-  // Start a new query with the given parameters.
+  // Starts a new query with the given parameters. When
+  // `kBrowsingHistoryRetryWebHistory` is enabled, a page that made no progress
+  // because Web History failed or timed out (including an empty first page) may
+  // be held back and retried with exponential backoff until Web History
+  // succeeds, a new query starts, or `Shutdown()` runs.
   virtual void QueryHistory(const std::u16string& search_text,
                             const QueryOptions& options);
 

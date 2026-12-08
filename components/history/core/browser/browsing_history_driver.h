@@ -26,7 +26,10 @@ class BrowsingHistoryDriver {
   BrowsingHistoryDriver(const BrowsingHistoryDriver&) = delete;
   BrowsingHistoryDriver& operator=(const BrowsingHistoryDriver&) = delete;
 
-  // Callback for QueryHistory().
+  // Callback for `QueryHistory()` and continuation closures. May be withheld
+  // while `BrowsingHistoryService` retries a failed or timed-out Web History
+  // request with backoff until Web History succeeds, a new query starts, or
+  // `Shutdown()` runs.
   virtual void OnQueryComplete(
       const std::vector<BrowsingHistoryService::HistoryEntry>& results,
       const BrowsingHistoryService::QueryResultsInfo& query_results_info,
