@@ -735,6 +735,9 @@ enum class TipsNotificationType;
 // Returns whether next old design is enabled.
 + (BOOL)isNextOldDesignEnabled;
 
+// Returns whether the 5-button App Bar layout is enabled.
++ (BOOL)isFiveButtonAppBarLayoutEnabled;
+
 // Returns whether overflow menu refactoring on the NTP is enabled.
 + (BOOL)isOverflowMenuNTPRefactorEnabled;
 

@@ -21,6 +21,8 @@
 #import "ios/chrome/browser/shared/model/profile/test/test_profile_ios.h"
 #import "ios/chrome/browser/shared/model/web_state_list/web_state_list.h"
 #import "ios/chrome/browser/shared/model/web_state_list/web_state_opener.h"
+#import "ios/chrome/browser/shared/public/commands/command_dispatcher.h"
+#import "ios/chrome/browser/shared/public/commands/fullscreen_commands.h"
 #import "ios/chrome/browser/web/model/web_view_proxy/web_view_proxy_tab_helper.h"
 #import "ios/chrome/test/scoped_key_window.h"
 #import "ios/web/public/test/fakes/fake_web_state.h"
@@ -40,6 +42,10 @@ class OverlayContainerCoordinatorTest : public PlatformTest {
     profile_ = TestProfileIOS::Builder().Build();
     browser_ = std::make_unique<TestBrowser>(profile_.get());
     FullscreenController::CreateForBrowser(browser_.get());
+    mock_fullscreen_handler_ = OCMProtocolMock(@protocol(FullscreenCommands));
+    [browser_->GetCommandDispatcher()
+        startDispatchingToTarget:mock_fullscreen_handler_
+                     forProtocol:@protocol(FullscreenCommands)];
     context_ = std::make_unique<TestOverlayPresentationContext>(browser_.get());
     root_view_controller_ = [[UIViewController alloc] init];
     coordinator_ = [[OverlayContainerCoordinator alloc]
@@ -59,6 +65,7 @@ class OverlayContainerCoordinatorTest : public PlatformTest {
   ScopedKeyWindow scoped_window_;
   UIViewController* root_view_controller_ = nil;
   OverlayContainerCoordinator* coordinator_ = nil;
+  id mock_fullscreen_handler_ = nil;
 };
 
 // Tests that the coordinator updates its OverlayPresentationContext's

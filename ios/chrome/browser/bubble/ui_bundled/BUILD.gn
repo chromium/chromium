@@ -160,6 +160,7 @@ source_set("eg2_tests") {
     "//components/feature_engagement/public",
     "//components/omnibox/browser:pref_names",
     "//components/strings",
+    "//ios/chrome/browser/app_bar/ui:constants",
     "//ios/chrome/browser/authentication/test:eg_test_support+eg2",
     "//ios/chrome/browser/bubble/ui_bundled/gesture_iph:test_utils",
     "//ios/chrome/browser/intelligence/features",

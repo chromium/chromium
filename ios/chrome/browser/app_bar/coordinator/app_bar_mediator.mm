@@ -599,6 +599,9 @@ inline LayoutStateAssistantPassKey PassKey() {
 
 - (void)webStateRealized:(web::WebState*)webState {
   [self updateActiveWebStateControlObservation];
+  if (IsFiveButtonAppBarLayoutEnabled()) {
+    [self updateConsumer];
+  }
 }
 
 #pragma mark - WebStateListObserving
@@ -1094,12 +1097,13 @@ inline LayoutStateAssistantPassKey PassKey() {
   if (IsFiveButtonAppBarLayoutEnabled()) {
     WebNavigationBrowserAgent* navigationBrowserAgent =
         [self currentNavigationBrowserAgent];
-    if (activeWebState && navigationBrowserAgent) {
-      [self.consumer
-          setCanNavigateBack:navigationBrowserAgent->CanGoBack(activeWebState)
-                     forward:navigationBrowserAgent->CanGoForward(
-                                 activeWebState)];
-    }
+    BOOL canNavigateBack = navigationBrowserAgent &&
+                           navigationBrowserAgent->CanGoBack(activeWebState);
+    BOOL canNavigateForward =
+        navigationBrowserAgent &&
+        navigationBrowserAgent->CanGoForward(activeWebState);
+    [self.consumer setCanNavigateBack:canNavigateBack
+                              forward:canNavigateForward];
   }
   [self updateAssistantButton];
   [self updateButtonsForCurrentTabGridPage];
@@ -1135,17 +1139,17 @@ inline LayoutStateAssistantPassKey PassKey() {
   }
 
   if (IsFiveButtonAppBarLayoutEnabled()) {
-    if (activeWebState) {
+    if (activeWebState && activeWebState->IsRealized()) {
+      web::NavigationManager* navigationManager =
+          activeWebState->GetNavigationManager();
       [self.consumer
                 setMenu:[buttonMenuFactory
-                            menuForNavigationButton:activeWebState
-                                                        ->GetNavigationManager()
+                            menuForNavigationButton:navigationManager
                                                         ->GetBackwardItems()]
           forButtonType:AppBarButtonTypeBack];
       [self.consumer
                 setMenu:[buttonMenuFactory
-                            menuForNavigationButton:activeWebState
-                                                        ->GetNavigationManager()
+                            menuForNavigationButton:navigationManager
                                                         ->GetForwardItems()]
           forButtonType:AppBarButtonTypeForward];
     }

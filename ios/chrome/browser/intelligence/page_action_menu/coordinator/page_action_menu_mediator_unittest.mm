@@ -205,8 +205,9 @@ class PageActionMenuMediatorTest : public PlatformTest {
 // Tests that isGeminiAvailable accurately reflects underlying service and
 // tab helper state.
 TEST_F(PageActionMenuMediatorTest, IsGeminiAvailable) {
-  // Enable PageActionMenu to simplify availability checks.
-  scoped_feature_list_.InitWithFeatures({kPageActionMenu}, {});
+  // Enable `kPageActionMenu` and disable `kChromeNextIa` to verify URL
+  // eligibility gating (under `kChromeNextIa`, all URLs are eligible).
+  scoped_feature_list_.InitWithFeatures({kPageActionMenu}, {kChromeNextIa});
 
   SignIn();
 

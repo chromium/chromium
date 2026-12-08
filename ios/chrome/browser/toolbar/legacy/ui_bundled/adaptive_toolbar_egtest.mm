@@ -106,6 +106,24 @@ id<GREYMatcher> NewTabButton() {
                     grey_sufficientlyVisible(), nil);
 }
 
+// Returns a matcher for the back button in the toolbar.
+id<GREYMatcher> ToolbarBackButton() {
+  if ([ChromeEarlGrey isChromeNextEnabled]) {
+    return grey_allOf(grey_accessibilityID(kToolbarBackButtonIdentifier),
+                      grey_sufficientlyVisible(), nil);
+  }
+  return BackButton();
+}
+
+// Returns a matcher for the forward button in the toolbar.
+id<GREYMatcher> ToolbarForwardButton() {
+  if ([ChromeEarlGrey isChromeNextEnabled]) {
+    return grey_allOf(grey_accessibilityID(kToolbarForwardButtonIdentifier),
+                      grey_sufficientlyVisible(), nil);
+  }
+  return ForwardButton();
+}
+
 // Returns a matcher for the share button in the toolbar.
 id<GREYMatcher> ToolbarShareButton() {
   return grey_allOf(
@@ -263,15 +281,13 @@ void CheckButtonsVisibilityIPhonePortrait(BOOL omniboxFocused) {
     CheckVisibilityInToolbar(ReloadButton(), ButtonVisibilityNone);
 
     // Those buttons are hidden by the keyboard.
-    CheckVisibilityInToolbar(BackButton(), ButtonVisibilityNone);
-    CheckVisibilityInToolbar(ForwardButton(), ButtonVisibilityNone);
+    CheckVisibilityInToolbar(ToolbarBackButton(), ButtonVisibilityNone);
+    CheckVisibilityInToolbar(ToolbarForwardButton(), ButtonVisibilityNone);
     CheckVisibilityInToolbar(NewTabButton(), ButtonVisibilityNone);
     CheckVisibilityInToolbar(TabGridButton(), ButtonVisibilityNone);
     CheckVisibilityInToolbar(ToolsMenuButton(), ButtonVisibilityNone);
   } else {
     CheckVisibilityInToolbar(CancelButton(), ButtonVisibilityNone);
-
-    CheckVisibilityInToolbar(ToolbarShareButton(), ButtonVisibilityNone);
     CheckVisibilityInToolbar(ReloadButton(), ButtonVisibilityNone);
 
     if ([ChromeEarlGrey isChromeNextEnabled]) {
@@ -279,19 +295,32 @@ void CheckButtonsVisibilityIPhonePortrait(BOOL omniboxFocused) {
       ButtonVisibility mainButtonsVisibility =
           isBottomOmnibox ? ButtonVisibilitySecondary : ButtonVisibilityPrimary;
 
-      // In Chrome Next, Back and Tools Menu are in the primary toolbar when the
-      // omnibox is at the top, or the secondary toolbar when the omnibox is at
-      // the bottom.
-      CheckVisibilityInToolbar(BackButton(), mainButtonsVisibility);
-      CheckVisibilityInToolbar(ToolsMenuButton(), mainButtonsVisibility);
+      if ([ChromeEarlGrey isFiveButtonAppBarLayoutEnabled]) {
+        CheckVisibilityInToolbar(ToolbarShareButton(), mainButtonsVisibility);
+        CheckVisibilityInToolbar(ToolbarBackButton(), ButtonVisibilityNone);
+        CheckVisibilityInToolbar(ToolbarForwardButton(), ButtonVisibilityNone);
+        CheckVisibilityInToolbar(ToolsMenuButton(), mainButtonsVisibility);
 
-      CheckVisibilityInToolbar(ForwardButton(), ButtonVisibilityNone);
+        CheckVisibilityInAppBar(kAppBarBackButtonIdentifier, YES);
+        CheckVisibilityInAppBar(kAppBarForwardButtonIdentifier, YES);
+      } else {
+        CheckVisibilityInToolbar(ToolbarShareButton(), ButtonVisibilityNone);
+        // In Chrome Next, Back and Tools Menu are in the primary toolbar when
+        // the omnibox is at the top, or the secondary toolbar when the omnibox
+        // is at the bottom.
+        CheckVisibilityInToolbar(ToolbarBackButton(), mainButtonsVisibility);
+        CheckVisibilityInToolbar(ToolsMenuButton(), mainButtonsVisibility);
+
+        CheckVisibilityInToolbar(ToolbarForwardButton(), ButtonVisibilityNone);
+      }
 
       CheckVisibilityInAppBar(kAppBarNewTabButtonIdentifier, YES);
       CheckVisibilityInAppBar(kAppBarTabGridButtonIdentifier, YES);
     } else {
-      CheckVisibilityInToolbar(BackButton(), ButtonVisibilitySecondary);
-      CheckVisibilityInToolbar(ForwardButton(), ButtonVisibilitySecondary);
+      CheckVisibilityInToolbar(ToolbarShareButton(), ButtonVisibilityNone);
+      CheckVisibilityInToolbar(ToolbarBackButton(), ButtonVisibilitySecondary);
+      CheckVisibilityInToolbar(ToolbarForwardButton(),
+                               ButtonVisibilitySecondary);
       CheckVisibilityInToolbar(NewTabButton(), ButtonVisibilitySecondary);
       CheckVisibilityInToolbar(TabGridButton(), ButtonVisibilitySecondary);
       CheckVisibilityInToolbar(ToolsMenuButton(), ButtonVisibilitySecondary);
@@ -308,8 +337,8 @@ void CheckButtonsVisibilityIPhoneLandscape(BOOL omniboxFocused) {
     CheckVisibilityInToolbar(ToolbarShareButton(), ButtonVisibilityNone);
     CheckVisibilityInToolbar(ReloadButton(), ButtonVisibilityNone);
 
-    CheckVisibilityInToolbar(BackButton(), ButtonVisibilityNone);
-    CheckVisibilityInToolbar(ForwardButton(), ButtonVisibilityNone);
+    CheckVisibilityInToolbar(ToolbarBackButton(), ButtonVisibilityNone);
+    CheckVisibilityInToolbar(ToolbarForwardButton(), ButtonVisibilityNone);
     CheckVisibilityInToolbar(NewTabButton(), ButtonVisibilityNone);
     CheckVisibilityInToolbar(TabGridButton(), ButtonVisibilityNone);
     CheckVisibilityInToolbar(ToolsMenuButton(), ButtonVisibilityNone);
@@ -323,8 +352,15 @@ void CheckButtonsVisibilityIPhoneLandscape(BOOL omniboxFocused) {
 
       CheckVisibilityInToolbar(ToolbarShareButton(), mainButtonsVisibility);
       CheckVisibilityInToolbar(ReloadButton(), mainButtonsVisibility);
-      CheckVisibilityInToolbar(BackButton(), mainButtonsVisibility);
-      CheckVisibilityInToolbar(ForwardButton(), ButtonVisibilityNone);
+      if ([ChromeEarlGrey isFiveButtonAppBarLayoutEnabled]) {
+        CheckVisibilityInToolbar(ToolbarBackButton(), ButtonVisibilityNone);
+        CheckVisibilityInToolbar(ToolbarForwardButton(), ButtonVisibilityNone);
+        CheckVisibilityInAppBar(kAppBarBackButtonIdentifier, YES);
+        CheckVisibilityInAppBar(kAppBarForwardButtonIdentifier, YES);
+      } else {
+        CheckVisibilityInToolbar(ToolbarBackButton(), mainButtonsVisibility);
+        CheckVisibilityInToolbar(ToolbarForwardButton(), ButtonVisibilityNone);
+      }
       CheckVisibilityInToolbar(ToolsMenuButton(), mainButtonsVisibility);
 
       CheckVisibilityInAppBar(kAppBarNewTabButtonIdentifier, YES);
@@ -332,8 +368,8 @@ void CheckButtonsVisibilityIPhoneLandscape(BOOL omniboxFocused) {
     } else {
       CheckVisibilityInToolbar(ToolbarShareButton(), ButtonVisibilityPrimary);
       CheckVisibilityInToolbar(ReloadButton(), ButtonVisibilityPrimary);
-      CheckVisibilityInToolbar(BackButton(), ButtonVisibilityPrimary);
-      CheckVisibilityInToolbar(ForwardButton(), ButtonVisibilityPrimary);
+      CheckVisibilityInToolbar(ToolbarBackButton(), ButtonVisibilityPrimary);
+      CheckVisibilityInToolbar(ToolbarForwardButton(), ButtonVisibilityPrimary);
       CheckVisibilityInToolbar(NewTabButton(), ButtonVisibilityNone);
       CheckVisibilityInToolbar(TabGridButton(), ButtonVisibilityPrimary);
       CheckVisibilityInToolbar(ToolsMenuButton(), ButtonVisibilityPrimary);
@@ -361,15 +397,15 @@ void CheckButtonsVisibilityIPad() {
       ![ChromeEarlGrey isNextOldDesignEnabled]) {
     CheckVisibilityInToolbar(ToolbarShareButton(), ButtonVisibilityNone);
     CheckVisibilityInToolbar(LocationBarShareButton(), ButtonVisibilityPrimary);
-    CheckVisibilityInToolbar(ForwardButton(), ButtonVisibilityNone);
+    CheckVisibilityInToolbar(ToolbarForwardButton(), ButtonVisibilityNone);
   } else {
     CheckVisibilityInToolbar(ToolbarShareButton(), ButtonVisibilityPrimary);
-    CheckVisibilityInToolbar(ForwardButton(), ButtonVisibilityPrimary);
+    CheckVisibilityInToolbar(ToolbarForwardButton(), ButtonVisibilityPrimary);
   }
   CheckVisibilityInToolbar(ReloadButton(), ButtonVisibilityPrimary);
   CheckVisibilityInToolbar(TabGridButton(), ButtonVisibilityPrimary);
 
-  CheckVisibilityInToolbar(BackButton(), ButtonVisibilityPrimary);
+  CheckVisibilityInToolbar(ToolbarBackButton(), ButtonVisibilityPrimary);
   CheckVisibilityInToolbar(NewTabButton(), ButtonVisibilityNone);
   CheckVisibilityInToolbar(ToolsMenuButton(), ButtonVisibilityPrimary);
 
@@ -585,6 +621,7 @@ id<GREYMatcher> FormInputAccessoryOmniboxTypingShield() {
 
   BOOL forwardButtonHiddenWhenDisabled =
       [ChromeEarlGrey isChromeNextEnabled] &&
+      ![ChromeEarlGrey isFiveButtonAppBarLayoutEnabled] &&
       (![ChromeEarlGrey isNextOldDesignEnabled] ||
        ![ChromeEarlGrey isIPadIdiom]);
 

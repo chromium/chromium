@@ -2801,7 +2801,7 @@ TEST_F(GeminiContainerMediatorTest,
   base::test::ScopedFeatureList scoped_feature_list;
   scoped_feature_list.InitWithFeatures(
       {kAssistantContainer, kIOSGeminiBottomSheetMigration},
-      {kFullscreenRefactoring});
+      {kFullscreenRefactoring, kChromeNextIa});
 
   TestFullscreenController* fullscreen_controller =
       TestFullscreenController::FromBrowser(browser_.get());
@@ -3208,7 +3208,7 @@ TEST_F(GeminiContainerMediatorTest,
   base::test::ScopedFeatureList scoped_feature_list;
   scoped_feature_list.InitWithFeatures(
       {kAssistantContainer, kIOSGeminiBottomSheetMigration},
-      {kFullscreenRefactoring});
+      {kFullscreenRefactoring, kChromeNextIa});
 
   TestFullscreenController* fullscreen_controller =
       TestFullscreenController::FromBrowser(browser_.get());

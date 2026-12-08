@@ -10,6 +10,7 @@
 #import "ios/chrome/browser/shared/model/browser/test/test_browser.h"
 #import "ios/chrome/browser/shared/model/profile/test/test_profile_ios.h"
 #import "ios/chrome/browser/shared/public/commands/command_dispatcher.h"
+#import "ios/chrome/browser/shared/public/commands/fullscreen_commands.h"
 #import "ios/chrome/browser/shared/public/commands/scene_commands.h"
 #import "ios/chrome/browser/shared/ui/util/named_guide.h"
 #import "ios/chrome/browser/toolbar/legacy/ui_bundled/fullscreen/toolbars_size_browser_agent.h"
@@ -38,11 +39,16 @@ class SadTabCoordinatorTest : public PlatformTest {
     // must be created first. Please maintain this order.
     ToolbarsSizeBrowserAgent::CreateForBrowser(browser_.get());
     FullscreenController::CreateForBrowser(browser_.get());
+    mock_fullscreen_handler_ = OCMProtocolMock(@protocol(FullscreenCommands));
+    [browser_->GetCommandDispatcher()
+        startDispatchingToTarget:mock_fullscreen_handler_
+                     forProtocol:@protocol(FullscreenCommands)];
   }
   web::WebTaskEnvironment task_environment_;
   std::unique_ptr<TestProfileIOS> profile_;
   std::unique_ptr<TestBrowser> browser_;
   UIViewController* base_view_controller_;
+  id mock_fullscreen_handler_;
 };
 
 // Tests starting coordinator.
@@ -152,6 +158,9 @@ TEST_F(SadTabCoordinatorTest, FirstFailureInIncognito) {
   std::unique_ptr<Browser> otr_browser = std::make_unique<TestBrowser>(
       browser_->GetProfile()->GetOffTheRecordProfile());
   FullscreenController::CreateForBrowser(otr_browser.get());
+  [otr_browser->GetCommandDispatcher()
+      startDispatchingToTarget:mock_fullscreen_handler_
+                   forProtocol:@protocol(FullscreenCommands)];
   SadTabCoordinator* coordinator = [[SadTabCoordinator alloc]
       initWithBaseViewController:base_view_controller_
                          browser:otr_browser.get()];
@@ -180,6 +189,9 @@ TEST_F(SadTabCoordinatorTest, ShowFirstFailureInIncognito) {
   std::unique_ptr<Browser> otr_browser = std::make_unique<TestBrowser>(
       browser_->GetProfile()->GetOffTheRecordProfile());
   FullscreenController::CreateForBrowser(otr_browser.get());
+  [otr_browser->GetCommandDispatcher()
+      startDispatchingToTarget:mock_fullscreen_handler_
+                   forProtocol:@protocol(FullscreenCommands)];
   SadTabCoordinator* coordinator = [[SadTabCoordinator alloc]
       initWithBaseViewController:base_view_controller_
                          browser:otr_browser.get()];

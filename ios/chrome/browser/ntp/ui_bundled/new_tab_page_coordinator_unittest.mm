@@ -33,6 +33,7 @@
 #import "ios/chrome/browser/discover_feed/model/discover_feed_visibility_browser_agent.h"
 #import "ios/chrome/browser/discover_feed/model/discover_feed_visibility_observer.h"
 #import "ios/chrome/browser/favicon/model/ios_chrome_large_icon_service_factory.h"
+#import "ios/chrome/browser/fullscreen/model/fullscreen_browser_agent.h"
 #import "ios/chrome/browser/history/model/history_service_factory.h"
 #import "ios/chrome/browser/metrics/model/activity_reporter.h"
 #import "ios/chrome/browser/ntp/model/new_tab_page_tab_helper.h"
@@ -236,6 +237,7 @@ class NewTabPageCoordinatorTest : public PlatformTest {
           StartSurfaceRecentTabBrowserAgent::FromBrowser(browser_.get());
       browser_agent->SaveMostRecentTab();
     }
+    FullscreenBrowserAgent::CreateForBrowser(browser_.get());
 
     coordinator_ = [[NewTabPageCoordinator alloc]
          initWithBrowser:browser_.get()

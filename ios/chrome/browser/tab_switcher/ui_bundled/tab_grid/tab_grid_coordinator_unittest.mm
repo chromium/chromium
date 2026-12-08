@@ -26,6 +26,7 @@
 #import "ios/chrome/browser/saved_tab_groups/model/tab_group_sync_service_factory.h"
 #import "ios/chrome/browser/sessions/model/ios_chrome_tab_restore_service_factory.h"
 #import "ios/chrome/browser/shared/coordinator/layout_guide/layout_guide_scene_agent.h"
+#import "ios/chrome/browser/shared/coordinator/layout_guide/layout_guide_util.h"
 #import "ios/chrome/browser/shared/coordinator/scene/scene_state.h"
 #import "ios/chrome/browser/shared/model/browser/test/test_browser.h"
 #import "ios/chrome/browser/shared/model/profile/test/test_profile_ios.h"
@@ -37,7 +38,10 @@
 #import "ios/chrome/browser/shared/public/commands/scene_commands.h"
 #import "ios/chrome/browser/shared/public/commands/settings_commands.h"
 #import "ios/chrome/browser/shared/public/commands/tab_groups_commands.h"
+#import "ios/chrome/browser/shared/public/features/features.h"
+#import "ios/chrome/browser/shared/ui/util/layout_guide_names.h"
 #import "ios/chrome/browser/shared/ui/util/uikit_ui_util.h"
+#import "ios/chrome/browser/shared/ui/util/util_swift.h"
 #import "ios/chrome/browser/signin/model/authentication_service_factory.h"
 #import "ios/chrome/browser/snapshots/model/snapshot_browser_agent.h"
 #import "ios/chrome/browser/sync/model/sync_service_factory.h"
@@ -162,6 +166,26 @@ class TabGridCoordinatorTest : public BlockCleanupTest {
 
     [coordinator_ start];
 
+    if (IsUseSceneViewControllerEnabled()) {
+      root_view_controller_ = [[UIViewController alloc] init];
+      scene_state_.window.rootViewController = root_view_controller_;
+      UIViewController* tab_grid_vc = coordinator_.viewController;
+      [root_view_controller_ addChildViewController:tab_grid_vc];
+      tab_grid_vc.view.frame = root_view_controller_.view.bounds;
+      tab_grid_vc.view.autoresizingMask =
+          UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
+      [root_view_controller_.view addSubview:tab_grid_vc.view];
+      [tab_grid_vc didMoveToParentViewController:root_view_controller_];
+
+      UIView* app_content_view =
+          [[UIView alloc] initWithFrame:root_view_controller_.view.bounds];
+      app_content_view.autoresizingMask =
+          UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
+      [root_view_controller_.view addSubview:app_content_view];
+      [LayoutGuideCenterForScene(scene_state_) referenceView:app_content_view
+                                                   underName:kAppContentGuide];
+    }
+
     normal_tab_view_controller_ = [[FakeBrowserViewController alloc] init];
     incognito_tab_view_controller_ = [[FakeBrowserViewController alloc] init];
     incognito_tab_view_controller_.view.frame = CGRectMake(40, 40, 10, 10);
@@ -180,7 +204,13 @@ class TabGridCoordinatorTest : public BlockCleanupTest {
         incognito_safe_area_provider_;
   }
 
-  void TearDown() override { [coordinator_ stop]; }
+  void TearDown() override {
+    [coordinator_ stop];
+    if (root_view_controller_) {
+      scene_state_.window.rootViewController = nil;
+      root_view_controller_ = nil;
+    }
+  }
 
   UIViewController* GetViewController() { return coordinator_.viewController; }
 
@@ -205,6 +235,10 @@ class TabGridCoordinatorTest : public BlockCleanupTest {
 
   // The scoped Window that will be used for the test.
   ScopedKeyWindow scoped_window_;
+
+  // Parent view controller hosting `coordinator_.viewController` when
+  // `IsUseSceneViewControllerEnabled()` is true.
+  UIViewController* root_view_controller_ = nil;
 
   // SceneState used in the test.
   SceneState* scene_state_;
