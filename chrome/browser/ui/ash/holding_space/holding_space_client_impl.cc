@@ -145,6 +145,8 @@ void HoldingSpaceClientImpl::CopyImageToClipboard(const HoldingSpaceItem& item,
           case Result::kFailedToDecodeImage:
             LOG(ERROR) << "Failed to decode the screenshot image";
             return false;
+          case Result::kCancelled:
+            return false;
         }
       }).Then(std::move(callback)));
 }

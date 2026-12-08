@@ -17,6 +17,7 @@ enum class ReadFileAndCopyToClipboardResult {
   kSuccess,
   kFailedToReadFile,
   kFailedToDecodeImage,
+  kCancelled,
 };
 
 using ReadFileAndCopyToClipboardCallback =
@@ -24,7 +25,10 @@ using ReadFileAndCopyToClipboardCallback =
 
 // Reads a local file and then copies that file to the system clipboard.
 // This posts a task to the thread pool. `callback` will be posted to the
-// original task runner.
+// original task runner. If the clipboard is written or cleared between this
+// call and the clipboard write, or if a later `ReadFileAndCopyToClipboard()`
+// call supersedes this one, the write is skipped and `callback` receives
+// `kCancelled`.
 void ReadFileAndCopyToClipboard(const base::FilePath& local_file,
                                 ReadFileAndCopyToClipboardCallback callback);
 

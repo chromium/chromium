@@ -13,6 +13,8 @@
 #include "ash/public/cpp/holding_space/holding_space_metrics.h"
 #include "ash/public/cpp/holding_space/holding_space_model.h"
 #include "ash/public/cpp/holding_space/holding_space_util.h"
+#include "base/base64.h"
+#include "base/containers/span.h"
 #include "base/files/file_path.h"
 #include "base/files/file_util.h"
 #include "base/functional/callback_helpers.h"
@@ -34,6 +36,11 @@
 #include "components/prefs/pref_service.h"
 #include "content/public/test/browser_test.h"
 #include "storage/browser/file_system/external_mount_points.h"
+#include "ui/base/clipboard/clipboard.h"
+#include "ui/base/clipboard/clipboard_buffer.h"
+#include "ui/base/clipboard/clipboard_data.h"
+#include "ui/base/clipboard/clipboard_non_backed.h"
+#include "ui/base/clipboard/scoped_clipboard_writer.h"
 #include "ui/gfx/image/image_skia.h"
 
 namespace ash {
@@ -52,6 +59,7 @@ using ::testing::ResultOf;
 // File paths for test data.
 constexpr char kTestDataDir[] = "chrome/test/data/chromeos/file_manager/";
 constexpr char kImageFilePath[] = "image.png";
+constexpr char kSecondImageFilePath[] = "image2.png";
 constexpr char kTextFilePath[] = "text.txt";
 
 // Helpers ---------------------------------------------------------------------
@@ -171,6 +179,85 @@ IN_PROC_BROWSER_TEST_F(HoldingSpaceClientImplTest, CopyImageToClipboard) {
           run_loop.Quit();
         }));
     run_loop.Run();
+  }
+}
+
+// Verifies that an in-flight `HoldingSpaceClient::CopyImageToClipboard()` does
+// not write to the clipboard if the clipboard is cleared or modified before the
+// async copy completes.
+IN_PROC_BROWSER_TEST_F(HoldingSpaceClientImplTest,
+                       CopyImageToClipboardCancelledOnClipboardChange) {
+  ASSERT_TRUE(HoldingSpaceController::Get());
+
+  auto* holding_space_client = HoldingSpaceController::Get()->client();
+  ASSERT_TRUE(holding_space_client);
+
+  auto* holding_space_item =
+      AddItem(GetProfile(), HoldingSpaceItem::Type::kDownload,
+              TestFile(GetProfile(), kImageFilePath));
+
+  ui::ClipboardNonBacked* clipboard =
+      ui::ClipboardNonBacked::GetForCurrentThread();
+  ASSERT_TRUE(clipboard);
+
+  // Clearing the clipboard while a copy is in flight should drop the write.
+  {
+    {
+      ui::ScopedClipboardWriter writer(ui::ClipboardBuffer::kCopyPaste);
+      writer.WriteText(u"initial");
+    }
+    base::test::TestFuture<bool> future;
+    holding_space_client->CopyImageToClipboard(*holding_space_item,
+                                               future.GetCallback());
+    ui::Clipboard::GetForCurrentThread()->Clear(
+        ui::ClipboardBuffer::kCopyPaste);
+    EXPECT_FALSE(future.Get());
+    EXPECT_EQ(nullptr, clipboard->GetClipboardData(nullptr));
+  }
+
+  // Overwriting the clipboard while a copy is in flight should preserve the
+  // newer content instead of clobbering it with the stale image.
+  {
+    base::test::TestFuture<bool> future;
+    holding_space_client->CopyImageToClipboard(*holding_space_item,
+                                               future.GetCallback());
+    {
+      ui::ScopedClipboardWriter writer(ui::ClipboardBuffer::kCopyPaste);
+      writer.WriteText(u"newer");
+    }
+    EXPECT_FALSE(future.Get());
+    const ui::ClipboardData* data = clipboard->GetClipboardData(nullptr);
+    ASSERT_TRUE(data);
+    EXPECT_EQ("newer", data->text());
+  }
+
+  // Two back-to-back copies should let the later request win.
+  {
+    const base::FilePath second_image_path =
+        TestFile(GetProfile(), kSecondImageFilePath);
+    auto* second_holding_space_item = AddItem(
+        GetProfile(), HoldingSpaceItem::Type::kDownload, second_image_path);
+
+    std::string second_image_bytes;
+    {
+      base::ScopedAllowBlockingForTesting allow_blocking;
+      ASSERT_TRUE(
+          base::ReadFileToString(second_image_path, &second_image_bytes));
+    }
+
+    base::test::TestFuture<bool> first_future;
+    base::test::TestFuture<bool> second_future;
+    holding_space_client->CopyImageToClipboard(*holding_space_item,
+                                               first_future.GetCallback());
+    holding_space_client->CopyImageToClipboard(*second_holding_space_item,
+                                               second_future.GetCallback());
+    EXPECT_FALSE(first_future.Get());
+    EXPECT_TRUE(second_future.Get());
+
+    const ui::ClipboardData* data = clipboard->GetClipboardData(nullptr);
+    ASSERT_TRUE(data);
+    EXPECT_NE(std::string::npos, data->markup_data().find(base::Base64Encode(
+                                     base::as_byte_span(second_image_bytes))));
   }
 }
 

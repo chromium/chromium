@@ -157,6 +157,8 @@ source_set("browser_tests") {
     "//content/test:test_support",
     "//ui/aura",
     "//ui/base",
+    "//ui/base/clipboard",
+    "//ui/base/clipboard:clipboard_types",
     "//ui/base/data_transfer_policy",
     "//ui/base/dragdrop:types",
     "//ui/base/dragdrop/mojom",
