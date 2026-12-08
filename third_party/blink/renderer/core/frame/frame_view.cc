@@ -80,7 +80,16 @@ void FrameView::UpdateViewportIntersection(
 
   LayoutEmbeddedContent* owner_layout_object =
       owner_element->GetLayoutEmbeddedContent();
-  bool owner_is_display_locked = owner_element->IsDisplayLocked();
+  // Avoid flat-tree traversal or geometry computation when the owner frame was
+  // throttled and skipped the last lifecycle update. Preserve this frame's
+  // cached display-lock throttling state (and inherit any display-lock
+  // throttling just set on the parent).
+  const bool parent_was_throttled =
+      owner_document.View()->WasThrottledDuringLastLifecycle();
+  const bool owner_is_display_locked =
+      parent_was_throttled ? (IsDisplayLockThrottled() ||
+                              owner_document.View()->IsDisplayLockThrottled())
+                           : owner_element->IsDisplayLocked();
   if (!owner_layout_object ||
       owner_layout_object->PhysicalContentBoxRect().IsEmpty() ||
       flags.Has(IntersectionObservation::kAncestorFrameIsDetachedFromLayout) ||
@@ -90,8 +99,9 @@ void FrameView::UpdateViewportIntersection(
     // viewport_intersection empty, and signal the frame as occluded if
     // necessary.
     occlusion_state = mojom::blink::FrameOcclusionState::kPossiblyOccluded;
-  } else if (parent_lifecycle_state >= DocumentLifecycle::kLayoutClean &&
-             !owner_document.View()->NeedsLayout()) {
+  } else if (!parent_was_throttled) {
+    CHECK_GE(parent_lifecycle_state, DocumentLifecycle::kLayoutClean);
+    CHECK(!owner_document.View()->NeedsLayout());
     IntersectionGeometry::Flags geometry_flags = {
         IntersectionGeometry::kForFrameViewportIntersection};
     if (should_compute_occlusion) {

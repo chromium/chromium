@@ -339,11 +339,7 @@ const LayoutObject* IntersectionGeometry::GetTargetLayoutObject(
       [[unlikely]] {
     return nullptr;
   }
-  // We may have dirty layout in a throttled frame when the frame is not
-  // required to update intersection. Assuming "not intersecting".
-  if (target->GetFrameView()->NeedsLayout()) [[unlikely]] {
-    return nullptr;
-  }
+  CHECK(!target->GetFrameView()->NeedsLayout());
   return target;
 }
 

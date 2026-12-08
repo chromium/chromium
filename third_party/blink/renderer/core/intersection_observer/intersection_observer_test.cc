@@ -2940,7 +2940,6 @@ TEST_F(IntersectionObserverTest, DelayedAndNonDelayedIntersections) {
 }
 
 TEST_F(IntersectionObserverTest, IntersectionWithMarginInThrottledFrame) {
-  ScopedStaleIntersectionGeometryForThrottledFramesForTest scoped_feature(true);
   WebView().MainFrameViewWidget()->Resize(gfx::Size(800, 600));
   SimRequest main_resource("https://example.com/", "text/html");
   SimRequest iframe_resource("https://example.com/iframe.html", "text/html");
@@ -2988,57 +2987,37 @@ TEST_F(IntersectionObserverTest, IntersectionWithMarginInThrottledFrame) {
   EXPECT_EQ(observer_delegate->CallCount(), expected_call_count);
 
   // The iframe is now throttled and will not update its rendering on the next
-  // BeginFrame. It should queue a "not intersecting" notification if
-  // StaleIntersectionGeometryForThrottledFrames is enabled.
-  if (RuntimeEnabledFeatures::
-          StaleIntersectionGeometryForThrottledFramesEnabled()) {
-    expected_call_count++;
-    expected_entry_count++;
-  }
+  // BeginFrame. It should queue a "not intersecting" notification.
+  expected_call_count++;
+  expected_entry_count++;
   iframe_document->View()->ScheduleAnimation();
   Compositor().BeginFrame();
   test::RunPendingTasks();
   EXPECT_TRUE(iframe_document->View()->IsHiddenForThrottling());
   EXPECT_EQ(observer_delegate->CallCount(), expected_call_count);
   EXPECT_EQ(observer_delegate->EntryCount(), expected_entry_count);
-  EXPECT_EQ(!RuntimeEnabledFeatures::
-                StaleIntersectionGeometryForThrottledFramesEnabled(),
-            observer_delegate->LastEntry()->isIntersecting());
+  EXPECT_FALSE(observer_delegate->LastEntry()->isIntersecting());
 
-  // Move the iframe outside the margin. If we have not already, we should
-  // generate a "not intersecting" notification now.
+  // Move the iframe outside the margin. We already generated a "not
+  // intersecting" notification above.
   GetElementById("iframe")->SetInlineStyleProperty(CSSPropertyID::kTop,
                                                    "1000px");
   Compositor().BeginFrame();
   test::RunPendingTasks();
-  if (!RuntimeEnabledFeatures::
-          StaleIntersectionGeometryForThrottledFramesEnabled()) {
-    expected_call_count++;
-    expected_entry_count++;
-  }
   EXPECT_TRUE(iframe_document->View()->IsHiddenForThrottling());
   EXPECT_EQ(observer_delegate->CallCount(), expected_call_count);
   EXPECT_EQ(observer_delegate->EntryCount(), expected_entry_count);
   EXPECT_FALSE(observer_delegate->LastEntry()->isIntersecting());
 
-  // Move the iframe into the margin but still outside the viewport. We should
-  // report it as intersecting if StaleIntersectionGeometryForThrottledFrames
-  // is disabled.
+  // Move the iframe into the margin but still outside the viewport.
   GetElementById("iframe")->SetInlineStyleProperty(CSSPropertyID::kTop,
                                                    "600px");
   Compositor().BeginFrame();
   test::RunPendingTasks();
-  if (!RuntimeEnabledFeatures::
-          StaleIntersectionGeometryForThrottledFramesEnabled()) {
-    expected_call_count++;
-    expected_entry_count++;
-  }
   EXPECT_TRUE(iframe_document->View()->IsHiddenForThrottling());
   EXPECT_EQ(observer_delegate->CallCount(), expected_call_count);
   EXPECT_EQ(observer_delegate->EntryCount(), expected_entry_count);
-  EXPECT_EQ(!RuntimeEnabledFeatures::
-                StaleIntersectionGeometryForThrottledFramesEnabled(),
-            observer_delegate->LastEntry()->isIntersecting());
+  EXPECT_FALSE(observer_delegate->LastEntry()->isIntersecting());
 
   // Move the iframe into the viewport.
   GetElementById("iframe")->SetInlineStyleProperty(CSSPropertyID::kTop,
@@ -3046,26 +3025,19 @@ TEST_F(IntersectionObserverTest, IntersectionWithMarginInThrottledFrame) {
   Compositor().BeginFrame();
   test::RunPendingTasks();
   // Despite being in the viewport, the iframe was throttled during BeginFrame
-  // so it will not queue an "intersecting" notification on this pass if
-  // StaleIntersectionGeometryForThrottledFrames is enabled.
+  // so it will not queue an "intersecting" notification on this pass.
   EXPECT_FALSE(iframe_document->View()->IsHiddenForThrottling());
   EXPECT_EQ(observer_delegate->CallCount(), expected_call_count);
   EXPECT_EQ(observer_delegate->EntryCount(), expected_entry_count);
-  EXPECT_EQ(!RuntimeEnabledFeatures::
-                StaleIntersectionGeometryForThrottledFramesEnabled(),
-            observer_delegate->LastEntry()->isIntersecting());
+  EXPECT_FALSE(observer_delegate->LastEntry()->isIntersecting());
 
   // On the next update the iframe will not be throttled and we should issue an
-  // "intersecting" notification if StaleIntersectionGeometryForThrottledFrames
-  // is enabled.
+  // "intersecting" notification.
   iframe_document->View()->ScheduleAnimation();
   Compositor().BeginFrame();
   test::RunPendingTasks();
-  if (RuntimeEnabledFeatures::
-          StaleIntersectionGeometryForThrottledFramesEnabled()) {
-    expected_call_count++;
-    expected_entry_count++;
-  }
+  expected_call_count++;
+  expected_entry_count++;
   EXPECT_FALSE(iframe_document->View()->IsHiddenForThrottling());
   EXPECT_EQ(observer_delegate->CallCount(), expected_call_count);
   EXPECT_EQ(observer_delegate->EntryCount(), expected_entry_count);
@@ -3130,12 +3102,9 @@ TEST_F(IntersectionObserverTest,
 
   // When the delay expires, the iframe is throttled and will not update its
   // rendering on the next BeginFrame. It should queue a "not intersecting"
-  // notification if StaleIntersectionGeometryForThrottledFrames is enabled.
-  if (RuntimeEnabledFeatures::
-          StaleIntersectionGeometryForThrottledFramesEnabled()) {
-    expected_call_count++;
-    expected_entry_count++;
-  }
+  // notification.
+  expected_call_count++;
+  expected_entry_count++;
   task_environment().FastForwardBy(base::Seconds(1));
   EXPECT_TRUE(observation->HasPendingUpdateForTesting());
   EXPECT_FALSE(root_frame_view->HasScheduledDelayedIntersectionForTesting());
@@ -3145,15 +3114,13 @@ TEST_F(IntersectionObserverTest,
   EXPECT_TRUE(iframe_view->IsHiddenForThrottling());
   EXPECT_EQ(observer_delegate->CallCount(), expected_call_count);
   EXPECT_EQ(observer_delegate->EntryCount(), expected_entry_count);
-  EXPECT_EQ(!RuntimeEnabledFeatures::
-                StaleIntersectionGeometryForThrottledFramesEnabled(),
-            observer_delegate->LastEntry()->isIntersecting());
+  EXPECT_FALSE(observer_delegate->LastEntry()->isIntersecting());
   EXPECT_FALSE(observation->HasPendingUpdateForTesting());
   EXPECT_FALSE(root_frame_view->HasScheduledDelayedIntersectionForTesting());
   EXPECT_FALSE(root_frame_view->NeedsUpdateDelayedIntersectionForTesting());
 
-  // Move the iframe outside the margin. If we have not already, we should
-  // generate a "not intersecting" notification after the delay.
+  // Move the iframe outside the margin. We already generated a "not
+  // intersecting" notification above.
   GetElementById("iframe")->SetInlineStyleProperty(CSSPropertyID::kTop,
                                                    "1000px");
   Compositor().BeginFrame();
@@ -3170,11 +3137,6 @@ TEST_F(IntersectionObserverTest,
   EXPECT_TRUE(root_frame_view->NeedsUpdateDelayedIntersectionForTesting());
   Compositor().BeginFrame();
   test::RunPendingTasks();
-  if (!RuntimeEnabledFeatures::
-          StaleIntersectionGeometryForThrottledFramesEnabled()) {
-    expected_call_count++;
-    expected_entry_count++;
-  }
   EXPECT_TRUE(iframe_view->IsHiddenForThrottling());
   EXPECT_EQ(observer_delegate->CallCount(), expected_call_count);
   EXPECT_EQ(observer_delegate->EntryCount(), expected_entry_count);
@@ -3183,9 +3145,7 @@ TEST_F(IntersectionObserverTest,
   EXPECT_FALSE(root_frame_view->HasScheduledDelayedIntersectionForTesting());
   EXPECT_FALSE(root_frame_view->NeedsUpdateDelayedIntersectionForTesting());
 
-  // Move the iframe into the margin but still outside the viewport. We should
-  // report it as intersecting after the delay if
-  // StaleIntersectionGeometryForThrottledFrames is disabled.
+  // Move the iframe into the margin but still outside the viewport.
   GetElementById("iframe")->SetInlineStyleProperty(CSSPropertyID::kTop,
                                                    "600px");
   Compositor().BeginFrame();
@@ -3202,17 +3162,10 @@ TEST_F(IntersectionObserverTest,
   EXPECT_TRUE(root_frame_view->NeedsUpdateDelayedIntersectionForTesting());
   Compositor().BeginFrame();
   test::RunPendingTasks();
-  if (!RuntimeEnabledFeatures::
-          StaleIntersectionGeometryForThrottledFramesEnabled()) {
-    expected_call_count++;
-    expected_entry_count++;
-  }
   EXPECT_TRUE(iframe_view->IsHiddenForThrottling());
   EXPECT_EQ(observer_delegate->CallCount(), expected_call_count);
   EXPECT_EQ(observer_delegate->EntryCount(), expected_entry_count);
-  EXPECT_EQ(!RuntimeEnabledFeatures::
-                StaleIntersectionGeometryForThrottledFramesEnabled(),
-            observer_delegate->LastEntry()->isIntersecting());
+  EXPECT_FALSE(observer_delegate->LastEntry()->isIntersecting());
   EXPECT_FALSE(observation->HasPendingUpdateForTesting());
   EXPECT_FALSE(root_frame_view->HasScheduledDelayedIntersectionForTesting());
   EXPECT_FALSE(root_frame_view->NeedsUpdateDelayedIntersectionForTesting());
@@ -3228,27 +3181,21 @@ TEST_F(IntersectionObserverTest,
   EXPECT_FALSE(iframe_view->IsHiddenForThrottling());
   EXPECT_EQ(observer_delegate->CallCount(), expected_call_count);
   EXPECT_EQ(observer_delegate->EntryCount(), expected_entry_count);
-  EXPECT_EQ(!RuntimeEnabledFeatures::
-                StaleIntersectionGeometryForThrottledFramesEnabled(),
-            observer_delegate->LastEntry()->isIntersecting());
+  EXPECT_FALSE(observer_delegate->LastEntry()->isIntersecting());
   EXPECT_TRUE(observation->HasPendingUpdateForTesting());
   EXPECT_TRUE(root_frame_view->HasScheduledDelayedIntersectionForTesting());
   EXPECT_FALSE(root_frame_view->NeedsUpdateDelayedIntersectionForTesting());
 
   // When the delay expires, the iframe is no longer throttled and we should
-  // issue an "intersecting" notification if
-  // StaleIntersectionGeometryForThrottledFrames is enabled.
+  // issue an "intersecting" notification.
   task_environment().FastForwardBy(base::Seconds(1));
   EXPECT_TRUE(observation->HasPendingUpdateForTesting());
   EXPECT_FALSE(root_frame_view->HasScheduledDelayedIntersectionForTesting());
   EXPECT_TRUE(root_frame_view->NeedsUpdateDelayedIntersectionForTesting());
   Compositor().BeginFrame();
   test::RunPendingTasks();
-  if (RuntimeEnabledFeatures::
-          StaleIntersectionGeometryForThrottledFramesEnabled()) {
-    expected_call_count++;
-    expected_entry_count++;
-  }
+  expected_call_count++;
+  expected_entry_count++;
   EXPECT_FALSE(iframe_view->IsHiddenForThrottling());
   EXPECT_EQ(observer_delegate->CallCount(), expected_call_count);
   EXPECT_EQ(observer_delegate->EntryCount(), expected_entry_count);

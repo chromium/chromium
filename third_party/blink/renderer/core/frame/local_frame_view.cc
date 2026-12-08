@@ -2659,6 +2659,14 @@ void LocalFrameView::PrepareForLifecycleUpdateRecursive() {
   }
 }
 
+void LocalFrameView::SetWasThrottledDuringLastLifecycleRecursive(
+    bool throttled) {
+  was_throttled_during_last_lifecycle_ = throttled;
+  ForAllChildLocalFrameViews([throttled](LocalFrameView& child) {
+    child.SetWasThrottledDuringLastLifecycleRecursive(throttled);
+  });
+}
+
 // TODO(leviw): We don't assert lifecycle information from documents in child
 // WebPluginContainerImpls.
 bool LocalFrameView::UpdateLifecyclePhases(
@@ -2699,6 +2707,13 @@ bool LocalFrameView::UpdateLifecyclePhases(
   // states.
   if (!frame_->GetDocument()->IsActive())
     return false;
+
+  if (target_state >= DocumentLifecycle::kPrePaintClean &&
+      !throttle_child_frames_) {
+    // Assume every frame in this local root was throttled until it actually
+    // completes pre-paint below.
+    SetWasThrottledDuringLastLifecycleRecursive(true);
+  }
 
   // If we're throttling and we aren't required to run the IntersectionObserver
   // steps, then we don't need to update lifecycle phases. The throttling status
@@ -3299,6 +3314,10 @@ bool LocalFrameView::RunPrePaintLifecyclePhase(
     DocumentLifecycle::LifecycleState target_state) {
   TRACE_EVENT0("blink,benchmark", "LocalFrameView::RunPrePaintLifecyclePhase");
 
+  if (!throttle_child_frames_) {
+    SetWasThrottledDuringLastLifecycleRecursive(true);
+  }
+
   ForAllNonThrottledLocalFrameViews(
       [](LocalFrameView& frame_view) {
         frame_view.Lifecycle().AdvanceTo(DocumentLifecycle::kInPrePaint);
@@ -3345,6 +3364,7 @@ bool LocalFrameView::RunPrePaintLifecyclePhase(
   }
 
   ForAllNonThrottledLocalFrameViews([](LocalFrameView& frame_view) {
+    frame_view.was_throttled_during_last_lifecycle_ = false;
     frame_view.Lifecycle().AdvanceTo(DocumentLifecycle::kPrePaintClean);
   });
 
@@ -5428,6 +5448,9 @@ LocalFrameView::GetIntersectionObservationFlags(
       // which is hidden in the parent document, thus not running lifecycle
       // updates. It applies to the entire frame tree.
       IntersectionObservation::kIgnoreDelay,
+      // If an ancestor frame is detached from layout, descendant frames are
+      // also detached from layout.
+      IntersectionObservation::kAncestorFrameIsDetachedFromLayout,
   };
   auto flags = base::Intersection(parent_flags, kInheritedFlags);
 
@@ -5443,13 +5466,10 @@ LocalFrameView::GetIntersectionObservationFlags(
     flags.Put(IntersectionObservation::kAncestorFrameIsDetachedFromLayout);
   }
 
-  // If this is true, then we skipped lifecycle update work and we should not
-  // try to do any geometry computation, but should still queue degenerate
-  // "not intersecting" notifications for any observations that were previously
-  // intersecting.
-  if (RuntimeEnabledFeatures::
-          StaleIntersectionGeometryForThrottledFramesEnabled() &&
-      intersection_observation_state_ != kRequired && CanThrottleRendering()) {
+  // If this frame skipped the last lifecycle update because it (or an
+  // ancestor) was throttled, do not compute geometry; instead queue degenerate
+  // "not intersecting" notifications for previously intersecting observations.
+  if (was_throttled_during_last_lifecycle_) {
     flags.Put(IntersectionObservation::kStaleGeometry);
   }
 

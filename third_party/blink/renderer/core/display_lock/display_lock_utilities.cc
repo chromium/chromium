@@ -23,6 +23,7 @@
 #include "third_party/blink/renderer/core/editing/editing_utilities.h"
 #include "third_party/blink/renderer/core/fragment_directive/text_fragment_anchor.h"
 #include "third_party/blink/renderer/core/frame/local_frame.h"
+#include "third_party/blink/renderer/core/frame/local_frame_view.h"
 #include "third_party/blink/renderer/core/html/canvas/html_canvas_element.h"
 #include "third_party/blink/renderer/core/html/html_details_element.h"
 #include "third_party/blink/renderer/core/inspector/inspector_trace_events.h"
@@ -246,9 +247,11 @@ Element* LockedInclusiveAncestorPreventingUpdate(const LayoutObject& object,
 
 // Walks the flat-tree ancestor chain from |source_node|, crossing frame
 // boundaries via the frame owner node, and returns true as soon as |matches|
-// accepts a DisplayLockContext on a locked ancestor. When the walk reaches
-// the highest local ancestor without a match, |out_highest_local_node|
-// receives that ancestor so callers can inspect a remote embedder.
+// accepts a DisplayLockContext on a locked ancestor. Skips flat-tree traversal
+// in display-lock-throttled frames and dirty render-throttled frames. When the
+// walk reaches the highest local ancestor without a match,
+// |out_highest_local_node| receives that ancestor so callers can inspect a
+// remote embedder.
 template <typename LockPredicate>
 bool WalkLockedAncestorsCrossingFrames(
     const Node& source_node,
@@ -256,23 +259,28 @@ bool WalkLockedAncestorsCrossingFrames(
     LockPredicate matches,
     const Node** out_highest_local_node = nullptr) {
   const Node* node = &source_node;
-  if (self == kExcludeSelf) {
-    node = FlatTreeTraversal::Parent(*node);
-  }
-  if (!node) {
-    node = GetFrameOwnerNode(&source_node);
-  }
-
   const Node* highest_local_node = node;
+  bool check_self = (self == kIncludeSelf);
   while (node) {
-    for (const Element* locked = NearestLockedInclusiveAncestor(*node); locked;
-         locked = NearestLockedExclusiveAncestor(*locked)) {
-      if (matches(*locked->GetDisplayLockContext())) {
-        return true;
+    LocalFrameView* frame_view = node->GetDocument().View();
+    bool skip_frame =
+        frame_view && (frame_view->WasThrottledDuringLastLifecycle() ||
+                       frame_view->IsDisplayLockThrottled() ||
+                       (frame_view->CanThrottleRendering() &&
+                        node->GetDocument().IsSlotAssignmentDirty()));
+    if (!skip_frame) {
+      const Element* locked = check_self
+                                  ? NearestLockedInclusiveAncestor(*node)
+                                  : NearestLockedExclusiveAncestor(*node);
+      for (; locked; locked = NearestLockedExclusiveAncestor(*locked)) {
+        if (matches(*locked->GetDisplayLockContext())) {
+          return true;
+        }
       }
     }
     highest_local_node = node;
     node = GetFrameOwnerNode(node);
+    check_self = true;
   }
   if (out_highest_local_node) {
     *out_highest_local_node = highest_local_node;

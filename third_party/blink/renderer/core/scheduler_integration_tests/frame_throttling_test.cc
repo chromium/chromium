@@ -24,6 +24,7 @@
 #include "third_party/blink/renderer/core/dom/document.h"
 #include "third_party/blink/renderer/core/dom/element.h"
 #include "third_party/blink/renderer/core/dom/events/native_event_listener.h"
+#include "third_party/blink/renderer/core/dom/shadow_root.h"
 #include "third_party/blink/renderer/core/frame/local_dom_window.h"
 #include "third_party/blink/renderer/core/frame/local_frame_view.h"
 #include "third_party/blink/renderer/core/frame/web_frame_widget_impl.h"
@@ -1162,14 +1163,141 @@ TEST_P(FrameThrottlingTest, ThrottleSubtreeAtomically) {
   EXPECT_TRUE(
       child_frame_element->contentDocument()->View()->CanThrottleRendering());
 
-  // Move the frame back on screen.
+  // Move the frame back on screen. The outer frame unthrottles first, while
+  // the nested frame waits for the outer frame to run a lifecycle update
+  // before recomputing its viewport intersection.
   frame_element->setAttribute(kStyleAttr,
                               AtomicString("transform: translateY(0px)"));
   Compositor().BeginFrame();
   EXPECT_FALSE(
       frame_element->contentDocument()->View()->CanThrottleRendering());
+  EXPECT_TRUE(
+      child_frame_element->contentDocument()->View()->CanThrottleRendering());
+
+  Compositor().BeginFrame();
+  EXPECT_FALSE(
+      frame_element->contentDocument()->View()->CanThrottleRendering());
   EXPECT_FALSE(
       child_frame_element->contentDocument()->View()->CanThrottleRendering());
+}
+
+TEST_P(FrameThrottlingTest, UnthrottlingDirtyParentKeepsDescendantStale) {
+  SimRequest main_resource("https://example.com/", "text/html");
+  SimRequest frame_resource("https://other.com/iframe.html", "text/html");
+  SimRequest child_resource("https://example.com/child.html", "text/html");
+  SimRequest grandchild_resource("https://other.com/grandchild.html",
+                                 "text/html");
+
+  LoadURL("https://example.com/");
+  main_resource.Complete(
+      "<iframe id=frame src='https://other.com/iframe.html'></iframe>");
+  frame_resource.Complete(R"HTML(
+    <div style="content-visibility: hidden"></div>
+    <div id=host>
+      <template shadowrootmode=open><slot></slot></template>
+      <div id=wrap></div>
+      <iframe id=child src='https://example.com/child.html'></iframe>
+    </div>
+  )HTML");
+  child_resource.Complete(
+      "<iframe id=grandchild "
+      "src='https://other.com/grandchild.html'></iframe>");
+  grandchild_resource.Complete("");
+  Compositor().BeginFrame();
+
+  auto* frame_el = To<HTMLIFrameElement>(GetElementById("frame"));
+  Document* frame_doc = frame_el->contentDocument();
+  Document* child_doc =
+      To<HTMLIFrameElement>(frame_doc->getElementById(AtomicString("child")))
+          ->contentDocument();
+  Document* grandchild_doc =
+      To<HTMLIFrameElement>(
+          child_doc->getElementById(AtomicString("grandchild")))
+          ->contentDocument();
+
+  frame_el->setAttribute(kStyleAttr,
+                         AtomicString("transform: translateY(480px)"));
+  Compositor().BeginFrame();
+  ASSERT_TRUE(grandchild_doc->View()->CanThrottleRendering());
+
+  // Dirty slot assignment in `frame` while `child` stays clean. While `frame`
+  // stays throttled (and while unthrottling), kStaleGeometry must propagate
+  // through `child` so `grandchild` stays throttled and `frame` does not
+  // recalc slot assignment yet.
+  ShadowRoot* shadow_root =
+      frame_doc->getElementById(AtomicString("host"))->OpenShadowRoot();
+  frame_doc->getElementById(AtomicString("wrap"))
+      ->setAttribute(html_names::kSlotAttr, AtomicString("x"));
+  ASSERT_TRUE(shadow_root->NeedsSlotAssignmentRecalc());
+
+  GetDocument().body()->setAttribute(kStyleAttr, AtomicString("color: red"));
+  Compositor().BeginFrame();
+  EXPECT_TRUE(frame_doc->View()->CanThrottleRendering());
+  EXPECT_TRUE(shadow_root->NeedsSlotAssignmentRecalc());
+  EXPECT_TRUE(grandchild_doc->View()->CanThrottleRendering());
+
+  frame_el->setAttribute(kStyleAttr,
+                         AtomicString("transform: translateY(0px)"));
+  Compositor().BeginFrame();
+  EXPECT_FALSE(frame_doc->View()->CanThrottleRendering());
+  EXPECT_TRUE(shadow_root->NeedsSlotAssignmentRecalc());
+  EXPECT_TRUE(grandchild_doc->View()->CanThrottleRendering());
+
+  Compositor().BeginFrame();
+  EXPECT_FALSE(shadow_root->NeedsSlotAssignmentRecalc());
+  EXPECT_FALSE(grandchild_doc->View()->CanThrottleRendering());
+}
+
+TEST_P(FrameThrottlingTest, UnlockingDisplayLockParentDoesNotWalkDirtySlot) {
+  SimRequest main_resource("https://example.com/", "text/html");
+  SimRequest frame_resource("https://example.com/iframe.html", "text/html");
+  SimRequest child_resource("https://example.com/child.html", "text/html");
+
+  LoadURL("https://example.com/");
+  main_resource.Complete(R"HTML(
+    <div id=lock>
+      <iframe id=frame src="https://example.com/iframe.html"></iframe>
+    </div>
+  )HTML");
+  frame_resource.Complete(R"HTML(
+    <div style="content-visibility: hidden"></div>
+    <div id=host>
+      <template shadowrootmode=open><slot></slot></template>
+      <iframe id=child src="https://example.com/child.html"></iframe>
+    </div>
+  )HTML");
+  child_resource.Complete("");
+  Compositor().BeginFrame();
+
+  Element* lock = GetElementById("lock");
+  lock->setAttribute(kStyleAttr, AtomicString("content-visibility: hidden"));
+  Compositor().BeginFrame();
+
+  Document* frame_doc =
+      To<HTMLIFrameElement>(GetElementById("frame"))->contentDocument();
+  auto* child_iframe =
+      To<HTMLIFrameElement>(frame_doc->getElementById(AtomicString("child")));
+  Document* child_doc = child_iframe->contentDocument();
+  ASSERT_TRUE(frame_doc->View()->IsDisplayLockThrottled());
+  ASSERT_TRUE(child_doc->View()->IsDisplayLockThrottled());
+
+  // Unlock in script before post-lifecycle refresh and dirty slot assignment
+  // in the still-throttled parent.
+  lock->removeAttribute(kStyleAttr);
+  GetDocument().UpdateStyleAndLayout(DocumentUpdateReason::kTest);
+  ShadowRoot* shadow_root =
+      frame_doc->getElementById(AtomicString("host"))->OpenShadowRoot();
+  child_iframe->setAttribute(html_names::kSlotAttr, AtomicString("absent"));
+  ASSERT_TRUE(shadow_root->NeedsSlotAssignmentRecalc());
+
+  Compositor().BeginFrame();
+  EXPECT_FALSE(frame_doc->View()->IsDisplayLockThrottled());
+  EXPECT_TRUE(shadow_root->NeedsSlotAssignmentRecalc());
+  EXPECT_TRUE(child_doc->View()->IsDisplayLockThrottled());
+
+  Compositor().BeginFrame();
+  EXPECT_FALSE(shadow_root->NeedsSlotAssignmentRecalc());
+  EXPECT_FALSE(child_doc->View()->IsDisplayLockThrottled());
 }
 
 TEST_P(FrameThrottlingTest, CompositorAnimationStopsWhenFrameIsThrottled) {
@@ -1230,10 +1358,12 @@ TEST_P(FrameThrottlingTest, CompositorAnimationStopsWhenFrameIsThrottled) {
   EXPECT_FALSE(animation->HasActiveAnimationsOnCompositor());
 
   // The logical animation remains active and restarts on the compositor when
-  // the subtree becomes visible again. The first update unthrottles the frame,
-  // the second actually update layout and paint properties etc.
+  // the subtree becomes visible again. The first update unthrottles the outer
+  // frame, the second runs its lifecycle and unthrottles the child frame, and
+  // the third updates the child frame's layout and paint properties.
   frame_element->setAttribute(kStyleAttr,
                               AtomicString("transform: translateY(0px)"));
+  CompositeFrame();
   CompositeFrame();
   CompositeFrame();
   ASSERT_FALSE(

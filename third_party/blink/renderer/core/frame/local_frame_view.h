@@ -713,6 +713,12 @@ class CORE_EXPORT LocalFrameView final
   // Same as ShouldThrottleRendering, but with an AllowThrottlingScope in scope.
   bool ShouldThrottleRenderingForTest() const;
 
+  // Returns true if this frame was render-throttled and skipped pre-paint
+  // during the most recent lifecycle update.
+  bool WasThrottledDuringLastLifecycle() const {
+    return was_throttled_during_last_lifecycle_;
+  }
+
   bool CanThrottleRendering() const override;
   void UpdateRenderThrottlingStatus(bool hidden_for_throttling,
                                     bool subtree_throttled,
@@ -1073,6 +1079,7 @@ class CORE_EXPORT LocalFrameView final
   cc::PropertyChangeForcesCommitCriteria ForceCommitCriteria() const;
 
   void PrepareForLifecycleUpdateRecursive();
+  void SetWasThrottledDuringLastLifecycleRecursive(bool throttled);
 
   // Returns whether the lifecycle was successfully updated to the
   // target state.
@@ -1330,6 +1337,9 @@ class CORE_EXPORT LocalFrameView final
   bool force_throttling_ = false;
   // Used by UpdateLifecyclePhasesForHitTest()
   bool throttle_child_frames_ = false;
+  // True if this frame was render-throttled and skipped pre-paint during the
+  // most recent lifecycle update.
+  bool was_throttled_during_last_lifecycle_ = false;
 
   // This is set on the local root frame view only.
   DocumentLifecycle::LifecycleState target_state_;
