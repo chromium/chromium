@@ -40,6 +40,12 @@ export function getHtml(this: SettingsHomePageElement) {
   </div>
 </if>
 
+  <cr-link-row id="account-subpage-row" label="$i18n{yourAccountInChrome}"
+      @click="${this.onAccountClick_}"
+      role-description="$i18n{subpageArrowRoleDescription}"
+      ?hidden="${!this.shouldLinkToAccountSettingsPage_()}">
+  </cr-link-row>
+
   <cr-link-row id="sync-setup" label="$i18n{syncAndNonPersonalizedServices}"
       .subLabel="${this.getSyncAndNonPersonalizedServicesSubtext_()}"
       @click="${this.onSyncClick_}"

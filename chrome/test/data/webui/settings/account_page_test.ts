@@ -26,6 +26,7 @@ suite('AccountPage', function() {
 
     loadTimeData.overrideValues({
       mayShowLinkedGoogleServicesSetting: false,
+      settingsRefresh2026: '',
       // <if expr="is_chromeos">
       osSettingsAccountsPageUrl: 'chrome://os-settings/osPeople',
       // </if>
@@ -50,6 +51,12 @@ suite('AccountPage', function() {
     await testSyncBrowserProxy.whenCalled('getStoredAccounts');
     simulateStoredAccounts([{email: 'foo@foo.com'}]);
     await microtasksFinished();
+  });
+
+  teardown(function() {
+    accountSettingsPage.remove();
+    loadTimeData.overrideValues({settingsRefresh2026: ''});
+    resetRouterForTesting();
   });
 
   function createSettingsAccountPageElement(): SettingsAccountPageElement {
@@ -104,6 +111,21 @@ suite('AccountPage', function() {
     await microtasksFinished();
 
     assertEquals(routes.PEOPLE, Router.getInstance().getCurrentRoute());
+  });
+
+  test('RedirectToHomeRoute_SettingsRefresh2026', async function() {
+    loadTimeData.overrideValues({settingsRefresh2026: 'settings-refresh-2026'});
+    resetRouterForTesting();
+    Router.getInstance().navigateTo(routes.ACCOUNT);
+    await microtasksFinished();
+
+    webUIListenerCallback('sync-status-changed', {
+      signedInState: SignedInState.SIGNED_OUT,
+      statusAction: StatusAction.NO_ACTION,
+    });
+    await microtasksFinished();
+
+    assertEquals(routes.BASIC, Router.getInstance().getCurrentRoute());
   });
 
   test('RowsLinkToCorrectUrls', async function() {

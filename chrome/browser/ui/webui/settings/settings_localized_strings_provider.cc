@@ -2496,6 +2496,7 @@ void AddPeopleStrings(content::WebUIDataSource* html_source, Profile* profile) {
       {"syncUnavailableForNonGoogleAccount",
        IDS_SYNC_UNAVAILABLE_FOR_NON_GOOGLE_ACCOUNT},
       {"accountPageTitle", IDS_SETTINGS_ACCOUNT_PAGE_TITLE},
+      {"yourAccountInChrome", IDS_SETTINGS_YOUR_ACCOUNT_IN_CHROME},
       {"accountDataTypesHeading", IDS_SETTINGS_ACCOUNT_DATATYPES_HEADING},
 #if BUILDFLAG(IS_CHROMEOS)
       {"accountDataTypesBody", IDS_SETTINGS_ACCOUNT_BODY_CHROMEOS},

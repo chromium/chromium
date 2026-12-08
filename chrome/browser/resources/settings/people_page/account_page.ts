@@ -116,7 +116,7 @@ export class SettingsAccountPageElement extends SettingsAccountPageElementBase {
 
     // Don't show this page if the user is not signed in.
     if (!this.shouldShowPageContents_()) {
-      Router.getInstance().navigateTo(routes.PEOPLE);
+      Router.getInstance().navigateTo(routes.ACCOUNT.parent!);
     }
   }
 

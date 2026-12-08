@@ -6,13 +6,10 @@ import 'chrome://resources/cr_elements/cr_view_manager/cr_view_manager.js';
 import './home_page.js';
 
 import type {CrViewManagerElement} from 'chrome://resources/cr_elements/cr_view_manager/cr_view_manager.js';
-// clang-format off
-// <if expr="not is_chromeos">
 import {assert} from 'chrome://resources/js/assert.js';
-// </if>
-// clang-format on
 import {CrLitElement} from 'chrome://resources/lit/v3_0/lit.rollup.js';
 
+import {loadTimeData} from '../i18n_setup.js';
 import {routes} from '../route.js';
 import type {Route, SettingsRoutes} from '../router.js';
 import {RouteObserverMixinLit} from '../router.js';
@@ -57,6 +54,9 @@ export class SettingsHomePageIndexElement extends
   }
 
   protected accessor routes_: SettingsRoutes = routes;
+
+  protected readonly enableDeviceTabVisibilitySettings_: boolean =
+      loadTimeData.getBoolean('enableDeviceTabVisibilitySettings');
   // <if expr="not is_chromeos">
   private currentQuery_: string = '';
   // </if>
@@ -80,13 +80,17 @@ export class SettingsHomePageIndexElement extends
               'syncControls', 'no-animation', 'no-animation');
           break;
         case routes.ACCOUNT:
-          // Temporary fallback until <settings-account-page> is added.
           this.$.viewManager.switchView(
-              'parent', 'no-animation', 'no-animation');
+              'account', 'no-animation', 'no-animation');
           break;
         case routes.GOOGLE_SERVICES:
           this.$.viewManager.switchView(
               'googleServices', 'no-animation', 'no-animation');
+          break;
+        case routes.DEVICE_TAB_VISIBILITY:
+          assert(this.enableDeviceTabVisibilitySettings_);
+          this.$.viewManager.switchView(
+              'deviceTabVisibility', 'no-animation', 'no-animation');
           break;
         // <if expr="not is_chromeos">
         case routes.IMPORT_DATA:

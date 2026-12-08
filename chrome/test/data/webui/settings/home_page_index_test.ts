@@ -103,13 +103,13 @@ suite('HomePageIndex', function() {
     webUIListenerCallback('sync-status-changed', browserProxy.testSyncStatus);
     await microtasksFinished();
 
+    Router.getInstance().navigateTo(routes.ACCOUNT);
+    await microtasksFinished();
+    assertActiveView('account');
+
     Router.getInstance().navigateTo(routes.GOOGLE_SERVICES);
     await microtasksFinished();
     assertActiveView('googleServices');
-
-    Router.getInstance().navigateTo(routes.ACCOUNT);
-    await microtasksFinished();
-    assertActiveView('parent');
 
     Router.getInstance().navigateTo(routes.BASIC);
     await microtasksFinished();
@@ -118,7 +118,7 @@ suite('HomePageIndex', function() {
 
   // Test that the child views are properly annotated.
   test('DataParentViewId', function() {
-    for (const id of ['sync', 'syncControls', 'googleServices']) {
+    for (const id of ['sync', 'syncControls', 'account', 'googleServices']) {
       assertTrue(!!index.$.viewManager.querySelector(
           `#${id}[slot=view][data-parent-view-id=parent]`));
     }

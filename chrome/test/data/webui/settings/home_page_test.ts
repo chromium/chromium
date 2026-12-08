@@ -80,6 +80,7 @@ suite('HomePage', function() {
   test('SyncAndGoogleServicesRowsVisibilityAndNavigation', async function() {
     assertFalse(isChildVisible(homePage, '#sync-setup'));
     assertTrue(isChildVisible(homePage, '#google-services'));
+    assertFalse(isChildVisible(homePage, '#account-subpage-row'));
 
     const googleServicesRow =
         homePage.shadowRoot.querySelector<CrLinkRowElement>('#google-services');
@@ -96,6 +97,7 @@ suite('HomePage', function() {
     });
     assertTrue(isChildVisible(homePage, '#sync-setup'));
     assertFalse(isChildVisible(homePage, '#google-services'));
+    assertFalse(isChildVisible(homePage, '#account-subpage-row'));
 
     const syncRow =
         homePage.shadowRoot.querySelector<CrLinkRowElement>('#sync-setup');
@@ -104,6 +106,39 @@ suite('HomePage', function() {
     await microtasksFinished();
 
     assertEquals(routes.SYNC, Router.getInstance().getCurrentRoute());
+  });
+
+  test('AccountRowVisibilityOrderAndNavigation', async function() {
+    await simulateSyncStatus({
+      signedInState: SignedInState.SIGNED_IN,
+      statusAction: StatusAction.NO_ACTION,
+    });
+    assertFalse(isChildVisible(homePage, '#sync-setup'));
+    assertTrue(isChildVisible(homePage, '#account-subpage-row'));
+    assertTrue(isChildVisible(homePage, '#google-services'));
+
+    const section = homePage.shadowRoot.querySelector('settings-section');
+    const accountRow = homePage.shadowRoot.querySelector<CrLinkRowElement>(
+        '#account-subpage-row');
+    const googleServicesRow =
+        homePage.shadowRoot.querySelector('#google-services');
+    assertTrue(!!section);
+    assertTrue(!!accountRow);
+    assertTrue(!!googleServicesRow);
+    const children = Array.from(section.children);
+    assertTrue(
+        children.indexOf(accountRow) < children.indexOf(googleServicesRow));
+    // <if expr="not is_chromeos">
+    const defaultBrowserRow =
+        homePage.shadowRoot.querySelector('#defaultBrowserRow');
+    assertTrue(!!defaultBrowserRow);
+    assertTrue(
+        children.indexOf(defaultBrowserRow) < children.indexOf(accountRow));
+    // </if>
+
+    accountRow.click();
+    await microtasksFinished();
+    assertEquals(routes.ACCOUNT, Router.getInstance().getCurrentRoute());
   });
 
   // <if expr="is_chromeos">

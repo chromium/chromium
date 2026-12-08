@@ -253,6 +253,9 @@
   <message name="IDS_SETTINGS_PEOPLE_SIGNIN_SECTION_SIGNED_OUT_TITLE" desc="The text displayed to prompt users to sign in to Chromium. Shown on top of the account card in the people settings page when the user is signed out.">
     Make Chromium your own
   </message>
+  <message name="IDS_SETTINGS_YOUR_ACCOUNT_IN_CHROME" desc="Label for the link row on the Settings Home page that opens the Account settings subpage for the signed-in user.">
+    Your account in Chromium
+  </message>
 
   <!-- Sync Page / Account Settings Page -->
   <message name="IDS_SETTINGS_SYNC_DATA_ENCRYPTED_TEXT" desc="Text alerting the user that synced data is encrypted.">

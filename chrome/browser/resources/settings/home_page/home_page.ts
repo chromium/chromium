@@ -185,6 +185,10 @@ export class SettingsHomePageElement extends SettingsHomePageElementBase {
     Router.getInstance().navigateTo(routes.SYNC);
   }
 
+  protected onAccountClick_() {
+    Router.getInstance().navigateTo(routes.ACCOUNT);
+  }
+
   protected onGoogleServicesClick_() {
     Router.getInstance().navigateTo(routes.GOOGLE_SERVICES);
   }
@@ -205,6 +209,11 @@ export class SettingsHomePageElement extends SettingsHomePageElementBase {
         this.syncStatus_.signedInState === SignedInState.SYNCING;
   }
 
+  protected shouldLinkToAccountSettingsPage_(): boolean {
+    return !!this.syncStatus_ &&
+        this.syncStatus_.signedInState === SignedInState.SIGNED_IN;
+  }
+
   protected getSyncAndNonPersonalizedServicesSubtext_(): string {
     // <if expr="is_chromeos">
     if (this.syncStatus_ && this.syncStatus_.hasError &&
@@ -219,6 +228,7 @@ export class SettingsHomePageElement extends SettingsHomePageElementBase {
   override getFocusConfig() {
     return new Map([
       [routes.SYNC.path, '#sync-setup'],
+      [routes.ACCOUNT.path, '#account-subpage-row'],
       [routes.GOOGLE_SERVICES.path, '#google-services'],
     ]);
   }
@@ -230,6 +240,10 @@ export class SettingsHomePageElement extends SettingsHomePageElementBase {
       case 'sync':
       case 'syncControls':
         triggerId = 'sync-setup';
+        break;
+      case 'account':
+      case 'deviceTabVisibility':
+        triggerId = 'account-subpage-row';
         break;
       case 'googleServices':
         triggerId = 'google-services';
