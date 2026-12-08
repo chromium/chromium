@@ -547,6 +547,50 @@ IN_PROC_BROWSER_TEST_F(GlicProviderSwitchNoticePanelBrowserTest,
 }
 
 IN_PROC_BROWSER_TEST_F(GlicProviderSwitchNoticePanelBrowserTest,
+                       PRE_GuestErrorKeepsNotice) {
+  OnboardToGeic();
+}
+
+// A guest load that fails after the notice is shown (e.g. on warmed contents)
+// doesn't replace it. Once the user continues, the guest reloads and guest
+// errors show normally again.
+IN_PROC_BROWSER_TEST_F(GlicProviderSwitchNoticePanelBrowserTest,
+                       GuestErrorKeepsNotice) {
+  ASSERT_OK_AND_ASSIGN(GlicInstanceImpl * instance, OpenGlicForActiveTab());
+  ASSERT_OK(WaitForOverlayErrorPanel(
+      mojom::ErrorPanelType::kProviderSwitchNoticeGeicToGemini, instance));
+  ClientLoadErrorCounter errors(instance->host());
+  GlicNoWebviewContentsManager* manager = GetContentsManager(instance);
+
+  manager->OnGuestNavigated(GURL("https://example.com/"),
+                            /*is_api_allowed=*/true,
+                            mojom::GuestPageType::kSignInRequired);
+  EXPECT_EQ(manager->error_type(),
+            mojom::ErrorPanelType::kProviderSwitchNoticeGeicToGemini);
+  manager->OnGuestNavigated(GURL("https://example.com/"),
+                            /*is_api_allowed=*/true,
+                            mojom::GuestPageType::kDisabledByAdmin);
+  EXPECT_EQ(manager->error_type(),
+            mojom::ErrorPanelType::kProviderSwitchNoticeGeicToGemini);
+  EXPECT_EQ(errors.count(), 0);
+
+  manager->GetOverlayPageHandlerForTesting()
+      ->OnProviderSwitchNoticeContinueClicked();
+  EXPECT_OK(WaitForErrorPanelType(std::nullopt, instance));
+  EXPECT_OK(WaitUntilGuestIsShowing(instance));
+
+  manager->OnGuestNavigated(GURL("https://example.com/"),
+                            /*is_api_allowed=*/true,
+                            mojom::GuestPageType::kSignInRequired);
+  EXPECT_OK(WaitForOverlayErrorPanel(mojom::ErrorPanelType::kSignIn, instance));
+  manager->OnGuestNavigated(GURL("https://example.com/"),
+                            /*is_api_allowed=*/true,
+                            mojom::GuestPageType::kDisabledByAdmin);
+  EXPECT_OK(WaitForOverlayErrorPanel(
+      mojom::ErrorPanelType::kDisabledByAdminWithLink, instance));
+}
+
+IN_PROC_BROWSER_TEST_F(GlicProviderSwitchNoticePanelBrowserTest,
                        PRE_ContinueClearsNoticeInOtherInstance) {
   OnboardToGeic();
 }

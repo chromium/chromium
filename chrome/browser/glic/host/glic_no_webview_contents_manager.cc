@@ -703,12 +703,16 @@ GlicNoWebviewContentsManager::GlicNoWebviewContentsManager(
       enabling_->RegisterProfileReadyStateChanged(base::BindRepeating(
           &GlicNoWebviewContentsManager::OnProfileReadyStateChanged,
           base::Unretained(this)));
+  // Reload after GEiC sign-in completes if this instance is on the sign-in
+  // panel, or is still loading (with no non-transient panel such as a
+  // provider change prompt) and hasn't navigated to `GetGuestURL()` yet.
   sign_in_completed_subscription_ = RegisterGlicSignInCompletedCallback(
       profile_,
       base::BindRepeating(
           [](GlicNoWebviewContentsManager* self) {
             if (self->error_type_.get() == mojom::ErrorPanelType::kSignIn ||
-                (self->guest_state_.get() == GuestState::kLoading &&
+                (!self->HasNonTransientError() &&
+                 self->guest_state_.get() == GuestState::kLoading &&
                  self->guest_contents() &&
                  self->guest_contents()->GetVisibleURL() !=
                      GetGuestURL(self->profile_))) {
@@ -780,8 +784,7 @@ void GlicNoWebviewContentsManager::AttachToHost(Host* host) {
   // A pending provider change or provider switch notice takes priority over an
   // error set before the contents were attached, which describes the latched
   // provider.
-  if (!MaybeSetPendingProviderChangeError() &&
-      !MaybeSetProviderSwitchNotice() && error_reason_.has_value()) {
+  if (!MaybeShowProviderChangePanel() && error_reason_.has_value()) {
     host_->ClientLoadErrorOccurred(*error_reason_);
   }
 
@@ -959,7 +962,7 @@ void GlicNoWebviewContentsManager::ApplySizeToGuest() {
 
 void GlicNoWebviewContentsManager::ShowGuestDirectly(GuestState state) {
   CHECK_NE(state, GuestState::kLoading);
-  if (!error_type_->has_value() || IsTransientError(error_type_->value())) {
+  if (!HasNonTransientError()) {
     guest_state_.Set(state);
   }
   ClearTransientErrorState();
@@ -1066,38 +1069,41 @@ void GlicNoWebviewContentsManager::OnGuestNavigated(
   switch (page_type) {
     case mojom::GuestPageType::kDisabledByAdmin:
       guest_state_.Set(GuestState::kLoading);
-      SetErrorState(mojom::ErrorPanelType::kDisabledByAdminWithLink,
-                    ClientLoadErrorReason::kDisabledByAdmin);
+      SetGuestNavigationErrorState(
+          mojom::ErrorPanelType::kDisabledByAdminWithLink,
+          ClientLoadErrorReason::kDisabledByAdmin);
       break;
     case mojom::GuestPageType::kOffline:
       guest_state_.Set(GuestState::kLoading);
-      SetErrorState(mojom::ErrorPanelType::kError,
-                    ClientLoadErrorReason::kOffline);
+      SetGuestNavigationErrorState(mojom::ErrorPanelType::kError,
+                                   ClientLoadErrorReason::kOffline);
       break;
     case mojom::GuestPageType::kLoadError:
       guest_state_.Set(GuestState::kLoading);
-      SetErrorState(mojom::ErrorPanelType::kError,
-                    ClientLoadErrorReason::kGuestLoadFailed);
+      SetGuestNavigationErrorState(mojom::ErrorPanelType::kError,
+                                   ClientLoadErrorReason::kGuestLoadFailed);
       break;
     case mojom::GuestPageType::kHttpClientError:
       guest_state_.Set(GuestState::kLoading);
-      SetErrorState(mojom::ErrorPanelType::kError,
-                    ClientLoadErrorReason::kGuestHttpClientError);
+      SetGuestNavigationErrorState(
+          mojom::ErrorPanelType::kError,
+          ClientLoadErrorReason::kGuestHttpClientError);
       break;
     case mojom::GuestPageType::kHttpServerError:
       guest_state_.Set(GuestState::kLoading);
-      SetErrorState(mojom::ErrorPanelType::kError,
-                    ClientLoadErrorReason::kGuestHttpServerError);
+      SetGuestNavigationErrorState(
+          mojom::ErrorPanelType::kError,
+          ClientLoadErrorReason::kGuestHttpServerError);
       break;
     case mojom::GuestPageType::kOriginBlocked:
       guest_state_.Set(GuestState::kLoading);
-      SetErrorState(mojom::ErrorPanelType::kError,
-                    GetGuestOriginBlockedReason(url, profile_));
+      SetGuestNavigationErrorState(mojom::ErrorPanelType::kError,
+                                   GetGuestOriginBlockedReason(url, profile_));
       break;
     case mojom::GuestPageType::kSignInRequired:
       guest_state_.Set(GuestState::kLoading);
-      SetErrorState(mojom::ErrorPanelType::kSignIn,
-                    ClientLoadErrorReason::kSignIn);
+      SetGuestNavigationErrorState(mojom::ErrorPanelType::kSignIn,
+                                   ClientLoadErrorReason::kSignIn);
       break;
     case mojom::GuestPageType::kLogin:
       // When the guest encounters a web login or proxy authentication page,
@@ -1120,8 +1126,9 @@ void GlicNoWebviewContentsManager::OnGuestNavigated(
     case mojom::GuestPageType::kRegular:
       if (!is_api_allowed) {
         guest_state_.Set(GuestState::kLoading);
-        SetErrorState(mojom::ErrorPanelType::kError,
-                      ClientLoadErrorReason::kGuestApiNotAllowed);
+        SetGuestNavigationErrorState(
+            mojom::ErrorPanelType::kError,
+            ClientLoadErrorReason::kGuestApiNotAllowed);
       } else {
         guest_state_.Set(GuestState::kLoading);
         ClearTransientErrorState();
@@ -1287,8 +1294,7 @@ void GlicNoWebviewContentsManager::SetErrorState(
   // If we already have a deterministic / policy error state (like sign-in
   // required, ineligible account, disabled by admin, location mismatch), do not
   // overwrite it with a generic transient error (e.g. kError or kOffline).
-  if (error_type_->has_value() && !IsTransientError(error_type_->value()) &&
-      IsTransientError(error_type)) {
+  if (HasNonTransientError() && IsTransientError(error_type)) {
     return;
   }
   StopGuestBootstrap();
@@ -1324,7 +1330,7 @@ void GlicNoWebviewContentsManager::UpdateForProfileReadyState(bool is_initial) {
   // A pending provider change takes priority over profile errors, since a
   // relaunch replaces the provider they describe. The provider switch notice is
   // shown before them too, until the user continues.
-  if (MaybeSetPendingProviderChangeError() || MaybeSetProviderSwitchNotice()) {
+  if (MaybeShowProviderChangePanel()) {
     return;
   }
   mojom::ProfileReadyState ready_state =
@@ -1370,6 +1376,27 @@ bool GlicNoWebviewContentsManager::MaybeSetProviderSwitchNotice() {
     SetErrorState(*error, ClientLoadErrorReason::kProviderSwitchNotice);
   }
   return true;
+}
+
+bool GlicNoWebviewContentsManager::MaybeShowProviderChangePanel() {
+  return MaybeSetPendingProviderChangeError() || MaybeSetProviderSwitchNotice();
+}
+
+void GlicNoWebviewContentsManager::SetGuestNavigationErrorState(
+    mojom::ErrorPanelType error_type,
+    ClientLoadErrorReason reason) {
+  // Warmed contents can finish loading the guest after their host is attached,
+  // while a provider change panel is showing. Keep that panel, like profile
+  // errors do. For the switch notice, the guest reloads once the user
+  // continues.
+  if (MaybeShowProviderChangePanel()) {
+    return;
+  }
+  SetErrorState(error_type, reason);
+}
+
+bool GlicNoWebviewContentsManager::HasNonTransientError() const {
+  return error_type_->has_value() && !IsTransientError(error_type_->value());
 }
 
 void GlicNoWebviewContentsManager::OnProfileReadyStateChanged() {

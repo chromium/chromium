@@ -360,6 +360,17 @@ class GlicNoWebviewContentsManager : public GlicWebContentsManager,
   // Shows the provider switch notice if the attached host has one. Returns
   // whether it did.
   bool MaybeSetProviderSwitchNotice();
+  // Shows the panel for a pending provider change or provider switch notice,
+  // if any, in that order of priority. These panels take priority over profile
+  // and guest errors. Returns whether one is shown.
+  bool MaybeShowProviderChangePanel();
+  // Shows an error from a guest navigation, unless a provider change panel
+  // takes priority.
+  void SetGuestNavigationErrorState(mojom::ErrorPanelType error_type,
+                                    ClientLoadErrorReason reason);
+  // Whether a non-transient error panel (e.g. sign-in, disabled by admin, or a
+  // provider change panel) is showing. Transient errors don't block the guest.
+  bool HasNonTransientError() const;
   void OnHibernationTimerExpired();
   void ResolvePendingWaitForLoadCallbacks();
 
