@@ -5,22 +5,18 @@
 #ifndef CONTENT_BROWSER_FILE_SYSTEM_BROWSER_FILE_SYSTEM_HELPER_H_
 #define CONTENT_BROWSER_FILE_SYSTEM_BROWSER_FILE_SYSTEM_HELPER_H_
 
+#include <string>
+#include <vector>
+
 #include "base/memory/scoped_refptr.h"
-#include "content/browser/security/cpsp/child_process_security_policy_impl.h"
 #include "content/common/content_export.h"
 #include "content/public/common/child_process_id.h"
 #include "storage/browser/file_system/file_system_context.h"
 #include "ui/base/clipboard/file_info.h"
 
-class GURL;
-
 namespace base {
 class FilePath;
 }  // namespace base
-
-namespace blink {
-class StorageKey;
-}  // namespace blink
 
 namespace storage {
 class FileSystemContext;
@@ -31,6 +27,7 @@ class QuotaManagerProxy;
 namespace content {
 
 class BrowserContext;
+class ChildProcessSecurityPolicyImpl;
 struct DropData;
 
 // Helper method that returns FileSystemContext constructed for
@@ -45,18 +42,6 @@ CreateFileSystemContext(
 // Verifies that `url` is valid and has a registered backend in `context`.
 CONTENT_EXPORT bool FileSystemURLIsValid(storage::FileSystemContext* context,
                                          const storage::FileSystemURL& url);
-
-// TODO(crbug.com/40810215): Consider making this a method on FileSystemContext.
-// Get the platform path from a file system URL. This needs to be called
-// on the FILE thread.
-using DoGetPlatformPathCB = base::OnceCallback<void(const base::FilePath&)>;
-CONTENT_EXPORT void DoGetPlatformPath(
-    scoped_refptr<storage::FileSystemContext> context,
-    std::unique_ptr<content::ChildProcessSecurityPolicyImpl::Handle>
-        security_policy_handle,
-    const GURL& path,
-    const blink::StorageKey& storage_key,
-    DoGetPlatformPathCB callback);
 
 // Make it possible for a `drop_data`'s resources to be read by `child_id`'s
 // process -- by granting permissions, rewriting `drop_data`, or both.

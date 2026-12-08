@@ -180,11 +180,6 @@ interface FileSystemManager {
        mojo_base.mojom.FilePath platform_path,
        mojo_base.mojom.FileError error_code);
 
-  // Synchronously gets the platform path for the given |file_path|.
-  [Sync]
-  GetPlatformPath(url.mojom.Url file_path) =>
-      (mojo_base.mojom.FilePath platform_path);
-
   // Register a new blob and return the SerializedBlob (which is typemapped to
   // blink::BlobDataHandle). Since Blob construction is generally a synchronous
   // process even in window environments, this IPC is expected to be called

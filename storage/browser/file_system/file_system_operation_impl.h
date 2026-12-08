@@ -115,8 +115,6 @@ class COMPONENT_EXPORT(STORAGE_BROWSER) FileSystemOperationImpl
                      const FileSystemURL& dest_url,
                      CopyOrMoveOptionSet options,
                      StatusCallback callback) override;
-  base::File::Error SyncGetPlatformPath(const FileSystemURL& url,
-                                        base::FilePath* platform_path) override;
 
   FileSystemContext* file_system_context() const {
     return file_system_context_.get();

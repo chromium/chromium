@@ -364,12 +364,6 @@ void SyncableFileSystemOperation::MoveFileLocal(const FileSystemURL& src_url,
   impl_->MoveFileLocal(src_url, dest_url, options, std::move(callback));
 }
 
-base::File::Error SyncableFileSystemOperation::SyncGetPlatformPath(
-    const FileSystemURL& url,
-    base::FilePath* platform_path) {
-  return impl_->SyncGetPlatformPath(url, platform_path);
-}
-
 SyncableFileSystemOperation::SyncableFileSystemOperation(
     storage::OperationType type,
     const FileSystemURL& url,

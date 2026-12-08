@@ -23,9 +23,7 @@
 #include "storage/browser/file_system/file_observers.h"
 #include "storage/browser/file_system/file_system_backend.h"
 #include "storage/browser/file_system/file_system_context.h"
-#include "storage/browser/file_system/file_system_file_util.h"
 #include "storage/browser/file_system/remove_operation_delegate.h"
-#include "storage/browser/file_system/sandbox_file_system_backend_delegate.h"
 #include "storage/browser/quota/quota_manager_proxy.h"
 #include "storage/common/file_system/file_system_types.h"
 #include "third_party/blink/public/common/storage_key/storage_key.h"
@@ -375,22 +373,6 @@ void FileSystemOperationImpl::MoveFileLocal(const FileSystemURL& src_url,
                      std::move(split_callback.first)),
       base::BindOnce(std::move(split_callback.second),
                      base::File::FILE_ERROR_FAILED));
-}
-
-base::File::Error FileSystemOperationImpl::SyncGetPlatformPath(
-    const FileSystemURL& url,
-    base::FilePath* platform_path) {
-  CheckOperationType(OperationType::kGetLocalPath);
-  CHECK(platform_path);
-  *platform_path = base::FilePath();
-  if (!file_system_context()->IsSandboxFileSystem(url.type()) ||
-      file_system_context()->is_incognito()) {
-    return base::File::FILE_ERROR_INVALID_OPERATION;
-  }
-  FileSystemFileUtil* file_util =
-      file_system_context()->sandbox_delegate()->sync_file_util();
-  return file_util->GetLocalFilePath(operation_context_.get(), url,
-                                     platform_path);
 }
 
 FileSystemOperationImpl::FileSystemOperationImpl(

@@ -1115,22 +1115,6 @@ void FileSystemManagerImpl::ContinueCreateSnapshotFile(
   }
 }
 
-void FileSystemManagerImpl::GetPlatformPath(const GURL& path,
-                                            GetPlatformPathCallback callback) {
-  CHECK_CURRENTLY_ON(BrowserThread::IO, base::NotFatalUntil::M159);
-  base::FilePath platform_path;
-  // The access check for `path` runs on the UI thread using a duplicated
-  // ChildProcessSecurityPolicy::Handle, ensuring the ProcessState exists when
-  // the task runs even if `security_policy_handle_` has been deleted.
-  context_->default_file_task_runner()->PostTask(
-      FROM_HERE,
-      base::BindOnce(&FileSystemManagerImpl::GetPlatformPathOnFileThread, path,
-                     std::make_unique<ChildProcessSecurityPolicyImpl::Handle>(
-                         security_policy_handle_.Duplicate()),
-                     context_, GetWeakPtr(), receivers_.current_context(),
-                     std::move(callback)));
-}
-
 void FileSystemManagerImpl::RegisterBlob(
     const std::string& content_type,
     const GURL& url,
@@ -1387,44 +1371,6 @@ void FileSystemManagerImpl::DidCreateSnapshot(
           platform_path),
       base::BindOnce(std::move(callback), info, platform_path,
                      base::File::FILE_OK));
-}
-
-void FileSystemManagerImpl::DidGetPlatformPath(
-    scoped_refptr<storage::FileSystemContext> /*context*/,
-    GetPlatformPathCallback callback,
-    base::FilePath platform_path) {
-  CHECK_CURRENTLY_ON(BrowserThread::IO, base::NotFatalUntil::M159);
-  std::move(callback).Run(platform_path);
-}
-
-// static
-void FileSystemManagerImpl::GetPlatformPathOnFileThread(
-    const GURL& path,
-    std::unique_ptr<ChildProcessSecurityPolicyImpl::Handle>
-        security_policy_handle,
-    scoped_refptr<storage::FileSystemContext> context,
-    base::WeakPtr<FileSystemManagerImpl> file_system_manager,
-    const blink::StorageKey& storage_key,
-    GetPlatformPathCallback callback) {
-  CHECK(context->default_file_task_runner()->RunsTasksInCurrentSequence(),
-        base::NotFatalUntil::M159);
-
-  // Bind `context` to the callback to ensure it stays alive.
-  DoGetPlatformPath(
-      context, std::move(security_policy_handle), path, storage_key,
-      base::BindOnce(
-          [](base::WeakPtr<FileSystemManagerImpl> file_system_manager,
-             scoped_refptr<storage::FileSystemContext> context,
-             GetPlatformPathCallback callback,
-             const base::FilePath& platform_path) {
-            GetIOThreadTaskRunner({})->PostTask(
-                FROM_HERE,
-                base::BindOnce(&FileSystemManagerImpl::DidGetPlatformPath,
-                               std::move(file_system_manager),
-                               std::move(context), std::move(callback),
-                               platform_path));
-          },
-          std::move(file_system_manager), context, std::move(callback)));
 }
 
 std::optional<base::File::Error> FileSystemManagerImpl::ValidateFileSystemURL(

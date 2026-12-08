@@ -254,12 +254,6 @@ class COMPONENT_EXPORT(STORAGE_BROWSER) FileSystemOperationRunner {
                             CopyOrMoveOptionSet options,
                             StatusCallback callback);
 
-  // This is called only by pepper plugin as of writing to synchronously get
-  // the underlying platform path to upload a file in the sandboxed filesystem
-  // (e.g. TEMPORARY or PERSISTENT).
-  base::File::Error SyncGetPlatformPath(const FileSystemURL& url,
-                                        base::FilePath* platform_path);
-
  private:
   explicit FileSystemOperationRunner(FileSystemContext* file_system_context);
 
