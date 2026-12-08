@@ -36,10 +36,12 @@ class CrxDownloaderFactory
   virtual ~CrxDownloaderFactory() = default;
 };
 
+// Returns the default `CrxDownloaderFactory`. On macOS, a `download_cache_root`
+// with a value also enables the background downloader, which keeps its files
+// directly in that directory.
 scoped_refptr<CrxDownloaderFactory> MakeCrxDownloaderFactory(
     scoped_refptr<NetworkFetcherFactory> network_fetcher_factory,
-    std::optional<base::FilePath> background_downloader_cache_path =
-        std::nullopt);
+    std::optional<base::FilePath> download_cache_root);
 
 }  // namespace update_client
 

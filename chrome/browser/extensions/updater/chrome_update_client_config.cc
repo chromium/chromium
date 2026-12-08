@@ -5,6 +5,7 @@
 #include "chrome/browser/extensions/updater/chrome_update_client_config.h"
 
 #include <algorithm>
+#include <optional>
 #include <set>
 #include <string>
 #include <utility>
@@ -20,6 +21,7 @@
 #include "base/no_destructor.h"
 #include "base/path_service.h"
 #include "base/scoped_observation.h"
+#include "base/sequence_checker.h"
 #include "base/task/sequenced_task_runner.h"
 #include "base/time/time.h"
 #include "base/version.h"
@@ -300,8 +302,8 @@ scoped_refptr<update_client::CrxDownloaderFactory>
 ChromeUpdateClientConfig::GetCrxDownloaderFactory() {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   if (!crx_downloader_factory_) {
-    crx_downloader_factory_ =
-        update_client::MakeCrxDownloaderFactory(GetNetworkFetcherFactory());
+    crx_downloader_factory_ = update_client::MakeCrxDownloaderFactory(
+        GetNetworkFetcherFactory(), GetDownloadCacheRoot());
   }
   return crx_downloader_factory_;
 }
@@ -401,6 +403,12 @@ void ChromeUpdateClientConfig::SetChromeUpdateClientConfigFactoryForTesting(
 scoped_refptr<update_client::CrxCache> ChromeUpdateClientConfig::GetCrxCache()
     const {
   return crx_cache_;
+}
+
+std::optional<base::FilePath> ChromeUpdateClientConfig::GetDownloadCacheRoot()
+    const {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  return std::nullopt;
 }
 
 #if BUILDFLAG(CHROME_FOR_TESTING)

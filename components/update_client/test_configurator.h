@@ -27,6 +27,10 @@
 
 class PrefService;
 
+namespace base {
+class FilePath;
+}  // namespace base
+
 namespace network {
 class SharedURLLoaderFactory;
 }  // namespace network
@@ -113,6 +117,7 @@ class TestConfigurator : public Configurator {
   std::optional<bool> IsMachineExternallyManaged() const override;
   UpdaterStateProvider GetUpdaterStateProvider() const override;
   scoped_refptr<CrxCache> GetCrxCache() const override;
+  std::optional<base::FilePath> GetDownloadCacheRoot() const override;
 #if BUILDFLAG(CHROME_FOR_TESTING)
   std::vector<std::string> GetRequiredComponents() const override;
 #endif

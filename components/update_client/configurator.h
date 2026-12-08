@@ -150,6 +150,10 @@ class Configurator : public base::RefCountedThreadSafe<Configurator> {
   // Returns the CrxCache.
   virtual scoped_refptr<CrxCache> GetCrxCache() const = 0;
 
+  // Returns the directory that downloaders keep cached files under, or
+  // `std::nullopt` if the embedder has none. The directory may not exist.
+  virtual std::optional<base::FilePath> GetDownloadCacheRoot() const = 0;
+
 #if BUILDFLAG(CHROME_FOR_TESTING)
   // Returns required component names.
   virtual std::vector<std::string> GetRequiredComponents() const = 0;

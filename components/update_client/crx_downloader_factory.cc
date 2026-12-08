@@ -6,6 +6,7 @@
 
 #include <optional>
 #include <string>
+#include <utility>
 
 #include "base/feature_list.h"
 #include "base/files/file_path.h"
@@ -32,15 +33,15 @@ class CrxDownloaderFactoryChromium : public CrxDownloaderFactory {
  public:
   explicit CrxDownloaderFactoryChromium(
       scoped_refptr<NetworkFetcherFactory> network_fetcher_factory,
-      std::optional<base::FilePath> background_downloader_cache_path)
-      : network_fetcher_factory_(network_fetcher_factory) {
+      std::optional<base::FilePath> download_cache_root)
+      : network_fetcher_factory_(std::move(network_fetcher_factory)) {
 #if BUILDFLAG(IS_MAC)
-    if (background_downloader_cache_path) {
+    if (download_cache_root) {
       background_sequence_ = base::ThreadPool::CreateSequencedTaskRunner(
           kTaskTraitsBackgroundDownloader);
       background_downloader_shared_session_ =
-          MakeBackgroundDownloaderSharedSession(
-              background_sequence_, *background_downloader_cache_path);
+          MakeBackgroundDownloaderSharedSession(background_sequence_,
+                                                *download_cache_root);
     }
 #endif
   }
@@ -94,9 +95,9 @@ scoped_refptr<CrxDownloader> CrxDownloaderFactoryChromium::MakeCrxDownloader(
 
 scoped_refptr<CrxDownloaderFactory> MakeCrxDownloaderFactory(
     scoped_refptr<NetworkFetcherFactory> network_fetcher_factory,
-    std::optional<base::FilePath> background_downloader_cache_path) {
+    std::optional<base::FilePath> download_cache_root) {
   return base::MakeRefCounted<CrxDownloaderFactoryChromium>(
-      network_fetcher_factory, background_downloader_cache_path);
+      std::move(network_fetcher_factory), std::move(download_cache_root));
 }
 
 }  // namespace update_client

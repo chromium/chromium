@@ -12,10 +12,12 @@
 
 #include "base/check.h"
 #include "base/containers/flat_map.h"
+#include "base/files/file_path.h"
 #include "base/files/scoped_temp_dir.h"
 #include "base/functional/bind.h"
 #include "base/memory/scoped_refptr.h"
 #include "base/path_service.h"
+#include "base/sequence_checker.h"
 #include "base/test/bind.h"
 #include "base/time/time.h"
 #include "base/version.h"
@@ -226,6 +228,11 @@ UpdaterStateProvider TestConfigurator::GetUpdaterStateProvider() const {
 scoped_refptr<CrxCache> TestConfigurator::GetCrxCache() const {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   return crx_cache_;
+}
+
+std::optional<base::FilePath> TestConfigurator::GetDownloadCacheRoot() const {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  return std::nullopt;
 }
 
 #if BUILDFLAG(CHROME_FOR_TESTING)

@@ -203,8 +203,8 @@ scoped_refptr<update_client::CrxDownloaderFactory>
 Configurator::GetCrxDownloaderFactory() {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   if (!crx_downloader_factory_) {
-    crx_downloader_factory_ =
-        updater::MakeCrxDownloaderFactory(GetNetworkFetcherFactory());
+    crx_downloader_factory_ = updater::MakeCrxDownloaderFactory(
+        GetNetworkFetcherFactory(), GetDownloadCacheRoot());
   }
   return crx_downloader_factory_;
 }
@@ -300,6 +300,11 @@ update_client::UpdaterStateProvider Configurator::GetUpdaterStateProvider()
 scoped_refptr<update_client::CrxCache> Configurator::GetCrxCache() const {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   return crx_cache_;
+}
+
+std::optional<base::FilePath> Configurator::GetDownloadCacheRoot() const {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  return std::nullopt;
 }
 
 #if BUILDFLAG(CHROME_FOR_TESTING)

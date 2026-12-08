@@ -76,6 +76,7 @@ class WebViewConfigurator : public update_client::Configurator {
   std::optional<bool> IsMachineExternallyManaged() const override;
   update_client::UpdaterStateProvider GetUpdaterStateProvider() const override;
   scoped_refptr<update_client::CrxCache> GetCrxCache() const override;
+  std::optional<base::FilePath> GetDownloadCacheRoot() const override;
   bool IsConnectionMetered() const override;
 
  private:
@@ -187,8 +188,8 @@ WebViewConfigurator::GetNetworkFetcherFactory() {
 scoped_refptr<update_client::CrxDownloaderFactory>
 WebViewConfigurator::GetCrxDownloaderFactory() {
   if (!crx_downloader_factory_) {
-    crx_downloader_factory_ =
-        update_client::MakeCrxDownloaderFactory(GetNetworkFetcherFactory());
+    crx_downloader_factory_ = update_client::MakeCrxDownloaderFactory(
+        GetNetworkFetcherFactory(), GetDownloadCacheRoot());
   }
   return crx_downloader_factory_;
 }
@@ -248,6 +249,11 @@ WebViewConfigurator::GetUpdaterStateProvider() const {
 scoped_refptr<update_client::CrxCache> WebViewConfigurator::GetCrxCache()
     const {
   return crx_cache_;
+}
+
+std::optional<base::FilePath> WebViewConfigurator::GetDownloadCacheRoot()
+    const {
+  return std::nullopt;
 }
 
 bool WebViewConfigurator::IsConnectionMetered() const {

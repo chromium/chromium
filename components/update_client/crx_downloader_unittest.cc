@@ -6,6 +6,7 @@
 
 #include <stdint.h>
 
+#include <optional>
 #include <utility>
 #include <vector>
 
@@ -234,7 +235,8 @@ void CrxDownloaderTest::SetUp() {
       MakeCrxDownloaderFactory(
           base::MakeRefCounted<NetworkFetcherChromiumFactory>(
               test_shared_url_loader_factory_,
-              base::BindRepeating([](const GURL& url) { return false; })))
+              base::BindRepeating([](const GURL& url) { return false; })),
+          /*download_cache_root=*/std::nullopt)
           ->MakeCrxDownloader("CrxDownloaderTest", false);
 
   test_url_loader_factory_.SetInterceptor(base::BindLambdaForTesting(

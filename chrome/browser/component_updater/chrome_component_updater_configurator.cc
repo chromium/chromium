@@ -95,6 +95,7 @@ class ChromeConfigurator : public update_client::Configurator {
   std::optional<bool> IsMachineExternallyManaged() const override;
   update_client::UpdaterStateProvider GetUpdaterStateProvider() const override;
   scoped_refptr<update_client::CrxCache> GetCrxCache() const override;
+  std::optional<base::FilePath> GetDownloadCacheRoot() const override;
 #if BUILDFLAG(CHROME_FOR_TESTING)
   std::vector<std::string> GetRequiredComponents() const override;
 #endif
@@ -104,8 +105,6 @@ class ChromeConfigurator : public update_client::Configurator {
   friend class base::RefCountedThreadSafe<ChromeConfigurator>;
 
   ~ChromeConfigurator() override = default;
-
-  std::optional<base::FilePath> GetBackgroundDownloaderCache() const;
 
   SEQUENCE_CHECKER(sequence_checker_);
   ConfiguratorImpl configurator_impl_;
@@ -239,7 +238,7 @@ ChromeConfigurator::GetCrxDownloaderFactory() {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   if (!crx_downloader_factory_) {
     crx_downloader_factory_ = update_client::MakeCrxDownloaderFactory(
-        GetNetworkFetcherFactory(), GetBackgroundDownloaderCache());
+        GetNetworkFetcherFactory(), GetDownloadCacheRoot());
   }
   return crx_downloader_factory_;
 }
@@ -317,8 +316,7 @@ scoped_refptr<update_client::CrxCache> ChromeConfigurator::GetCrxCache() const {
   return crx_cache_;
 }
 
-std::optional<base::FilePath> ChromeConfigurator::GetBackgroundDownloaderCache()
-    const {
+std::optional<base::FilePath> ChromeConfigurator::GetDownloadCacheRoot() const {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   base::FilePath path;
   bool result = base::PathService::Get(chrome::DIR_USER_DATA, &path);

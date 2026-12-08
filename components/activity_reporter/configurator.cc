@@ -12,6 +12,7 @@
 #include <vector>
 
 #include "base/containers/flat_map.h"
+#include "base/files/file_path.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback.h"
 #include "base/location.h"
@@ -257,6 +258,12 @@ scoped_refptr<update_client::CrxCache>
 ActivityReporterConfigurator::GetCrxCache() const {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   return base::MakeRefCounted<update_client::CrxCache>(std::nullopt);
+}
+
+std::optional<base::FilePath>
+ActivityReporterConfigurator::GetDownloadCacheRoot() const {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  return std::nullopt;
 }
 
 #if BUILDFLAG(CHROME_FOR_TESTING)
