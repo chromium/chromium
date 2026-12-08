@@ -267,8 +267,6 @@
 
 :host([base-layout='text'][secondary-text-placement='below-primary-text'])
     #secondaryText {
-  color: var(--color-searchbox-results-foreground-dimmed,
-      var(--color-sys-on-surface-subtle));
   font-size: 13px;
   line-height: 20px;
 }
@@ -280,12 +278,14 @@
 }
 
 :host([base-layout='text']) .suggest-hint-text {
-  color: var(--color-searchbox-results-foreground-dimmed);
+  color: var(--color-searchbox-results-foreground-dimmed,
+      var(--color-sys-on-surface-subtle));
 }
 
 :host([base-layout='text']:is(:focus-visible, [selected]))
     .suggest-hint-text {
-  color: var(--color-searchbox-results-dim-selected);
+  color: var(--color-searchbox-results-dim-selected,
+      var(--color-sys-on-surface-subtle));
 }
 
 :host([base-layout='text']) .suggest-action-high {
@@ -297,7 +297,8 @@
   color: var(--color-searchbox-results-url-selected);
 }
 
-:host([base-layout='text']:not([override-clamp-line-num='-1']))
+:host([base-layout='text']:not([override-clamp-line-num='-1']):not(
+    [secondary-text-placement='in-front-of-primary-text']))
     #primaryText {
   -webkit-box-orient: vertical;
   -webkit-line-clamp: var(--clamp-line-num);
@@ -344,6 +345,7 @@
   outline: 2px solid var(--cr-focus-outline-color);
 }
 
+:host([base-layout='image']) #separator,
 :host([base-layout='image']) #secondaryText,
 :host([base-layout='image']) #focusIndicator,
 :host([base-layout='image']) #iconContainer,
