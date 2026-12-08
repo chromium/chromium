@@ -22,6 +22,7 @@ import org.chromium.base.Log;
 import org.chromium.base.metrics.RecordHistogram;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
+import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.tabwindow.TabWindowManager;
 import org.chromium.chrome.browser.ui.browser_window.ChromeAndroidTask;
@@ -198,7 +199,8 @@ public final class PopupBoundsAdjuster
             targetWindowBoundsPx.bottom += heightDiffPx;
 
             final boolean isPopupOpenedCrossDisplay =
-                    getDisplayIdFromTabId(popupTab.getParentId()) != display.getDisplayId();
+                    getDisplayIdFromTabId(popupTab.getParentId(), popupTab.getProfile())
+                            != display.getDisplayId();
             final String histogramVariant =
                     isPopupOpenedCrossDisplay ? "CrossDisplay" : "InDisplay";
 
@@ -270,8 +272,8 @@ public final class PopupBoundsAdjuster
                 appTask, INVALID_DISPLAY /* current display */, targetWindowBoundsPx);
     }
 
-    private int getDisplayIdFromTabId(int tabId) {
-        final Tab tab = mTabWindowManager.getTabById(tabId);
+    private int getDisplayIdFromTabId(int tabId, Profile profile) {
+        final Tab tab = mTabWindowManager.forProfile(profile).getTabById(tabId);
         if (tab == null) {
             return INVALID_DISPLAY;
         }
