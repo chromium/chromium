@@ -91,6 +91,20 @@ NSString* const kForcedPushNotificationType = @"ForcedPushNotificationType";
 NSString* const kForcedPushNotificationDelay = @"ForcedPushNotificationDelay";
 NSString* const kEnableAppSwitcherAISummarizationTestingExternalURL =
     @"EnableAppSwitcherAISummarizationTestingExternalURL";
+
+// Returns whether the GWS URL overrides are honored on `channel`.
+bool AreGwsURLOverridesAllowedForChannel(version_info::Channel channel) {
+  switch (channel) {
+    case version_info::Channel::UNKNOWN:
+    case version_info::Channel::CANARY:
+    case version_info::Channel::DEV:
+      return true;
+    case version_info::Channel::BETA:
+    case version_info::Channel::STABLE:
+      return false;
+  }
+}
+
 }  // namespace
 
 namespace experimental_flags {
@@ -379,11 +393,17 @@ bool EnableAIPrototypingMenu() {
 }
 
 NSString* GetLensResultPanelGwsURL() {
+  if (!AreGwsURLOverridesAllowedForChannel(GetChannel())) {
+    return nil;
+  }
   return [[NSUserDefaults standardUserDefaults]
       stringForKey:kLensResultPanelGwsURL];
 }
 
 NSString* GetCobrowseGwsURL() {
+  if (!AreGwsURLOverridesAllowedForChannel(GetChannel())) {
+    return nil;
+  }
   return [[NSUserDefaults standardUserDefaults] stringForKey:kCobrowseGwsURL];
 }
 

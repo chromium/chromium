@@ -176,11 +176,13 @@ bool AlwaysShowTheFirstPartyIncognitoUI();
 bool EnableAIPrototypingMenu();
 
 // Gets GWS URL base used to generate Lens result panel URLs. Returns nil if
-// there is no alternative URL specified.
+// there is no alternative URL specified or overrides are not allowed on the
+// current channel.
 NSString* GetLensResultPanelGwsURL();
 
 // Gets GWS URL base used to generate Cobrowse URLs. Returns nil if there is no
-// alternative URL specified.
+// alternative URL specified or overrides are not allowed on the current
+// channel.
 NSString* GetCobrowseGwsURL();
 
 // Returns true if Composebox AIM eligibility should be disabled.
