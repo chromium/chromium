@@ -14,6 +14,7 @@
 #include "components/global_media_controls/public/views/media_item_ui_footer.h"
 #include "components/media_message_center/media_notification_container.h"
 #include "media/base/media_switches.h"
+#include "services/media_session/public/cpp/media_session_action_set.h"
 #include "ui/base/metadata/metadata_header_macros.h"
 #include "ui/views/controls/button/button.h"
 
@@ -58,8 +59,7 @@ class COMPONENT_EXPORT(GLOBAL_MEDIA_CONTROLS) MediaItemUIView
   void OnMediaSessionMetadataChanged(
       const media_session::MediaMetadata& metadata) override;
   void OnVisibleActionsChanged(
-      const base::flat_set<media_session::mojom::MediaSessionAction>& actions)
-      override;
+      media_session::MediaSessionActionSet actions) override;
   void OnMediaArtworkChanged(const gfx::ImageSkia& image) override {}
   void OnColorsChanged(SkColor foreground,
                        SkColor foreground_disabled,

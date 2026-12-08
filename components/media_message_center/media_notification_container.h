@@ -6,8 +6,8 @@
 #define COMPONENTS_MEDIA_MESSAGE_CENTER_MEDIA_NOTIFICATION_CONTAINER_H_
 
 #include "base/component_export.h"
-#include "base/containers/flat_set.h"
 #include "base/time/time.h"
+#include "services/media_session/public/cpp/media_session_action_set.h"
 #include "services/media_session/public/mojom/media_session.mojom.h"
 #include "third_party/skia/include/core/SkColor.h"
 
@@ -35,8 +35,7 @@ class COMPONENT_EXPORT(MEDIA_MESSAGE_CENTER) MediaNotificationContainer {
 
   // Called when the set of visible MediaSessionActions changes.
   virtual void OnVisibleActionsChanged(
-      const base::flat_set<media_session::mojom::MediaSessionAction>&
-          actions) = 0;
+      media_session::MediaSessionActionSet actions) = 0;
 
   // Called when the media artwork changes.
   virtual void OnMediaArtworkChanged(const gfx::ImageSkia& image) = 0;

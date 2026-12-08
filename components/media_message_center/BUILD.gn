@@ -17,12 +17,14 @@ component("media_message_center") {
 
   defines = [ "IS_MEDIA_MESSAGE_CENTER_IMPL" ]
 
-  public_deps = [ "//services/media_session/public/mojom" ]
+  public_deps = [
+    "//services/media_session/public/cpp",
+    "//services/media_session/public/mojom",
+  ]
 
   deps = [
     "//base",
     "//components/url_formatter",
-    "//services/media_session/public/cpp",
     "//skia",
     "//ui/color",
     "//ui/views",

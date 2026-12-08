@@ -21,6 +21,7 @@
 #include "components/vector_icons/vector_icons.h"
 #include "content/public/test/browser_task_environment.h"
 #include "net/url_request/referrer_policy.h"
+#include "services/media_session/public/cpp/media_session_action_set.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/skia/include/core/SkBitmap.h"
@@ -121,7 +122,7 @@ class CastMediaNotificationItemTest : public testing::Test {
           EXPECT_FALSE(session_info->prefer_stop_for_gain_focus_loss);
         });
     EXPECT_CALL(view_, UpdateWithMediaActions(_))
-        .WillOnce([&](const base::flat_set<MediaSessionAction>& actions) {
+        .WillOnce([&](media_session::MediaSessionActionSet actions) {
           EXPECT_EQ(0u, actions.size());
         });
 
@@ -210,15 +211,15 @@ TEST_F(CastMediaNotificationItemTest, UpdateActions) {
   status->can_skip_to_next_track = true;
   status->can_skip_to_previous_track = true;
   EXPECT_CALL(view_, UpdateWithMediaActions(_))
-      .WillOnce([&](const base::flat_set<MediaSessionAction>& actions) {
-        EXPECT_TRUE(actions.contains(MediaSessionAction::kPlay));
-        EXPECT_TRUE(actions.contains(MediaSessionAction::kPause));
-        EXPECT_TRUE(actions.contains(MediaSessionAction::kNextTrack));
-        EXPECT_TRUE(actions.contains(MediaSessionAction::kPreviousTrack));
+      .WillOnce([&](media_session::MediaSessionActionSet actions) {
+        EXPECT_TRUE(actions.Has(MediaSessionAction::kPlay));
+        EXPECT_TRUE(actions.Has(MediaSessionAction::kPause));
+        EXPECT_TRUE(actions.Has(MediaSessionAction::kNextTrack));
+        EXPECT_TRUE(actions.Has(MediaSessionAction::kPreviousTrack));
 
-        EXPECT_FALSE(actions.contains(MediaSessionAction::kSeekBackward));
-        EXPECT_FALSE(actions.contains(MediaSessionAction::kSeekForward));
-        EXPECT_FALSE(actions.contains(MediaSessionAction::kSeekTo));
+        EXPECT_FALSE(actions.Has(MediaSessionAction::kSeekBackward));
+        EXPECT_FALSE(actions.Has(MediaSessionAction::kSeekForward));
+        EXPECT_FALSE(actions.Has(MediaSessionAction::kSeekTo));
       });
   item_->OnMediaStatusUpdated(std::move(status));
   testing::Mock::VerifyAndClearExpectations(&view_);
@@ -226,15 +227,15 @@ TEST_F(CastMediaNotificationItemTest, UpdateActions) {
   status = MediaStatus::New();
   status->can_seek = true;
   EXPECT_CALL(view_, UpdateWithMediaActions(_))
-      .WillOnce([&](const base::flat_set<MediaSessionAction>& actions) {
-        EXPECT_TRUE(actions.contains(MediaSessionAction::kSeekBackward));
-        EXPECT_TRUE(actions.contains(MediaSessionAction::kSeekForward));
-        EXPECT_TRUE(actions.contains(MediaSessionAction::kSeekTo));
+      .WillOnce([&](media_session::MediaSessionActionSet actions) {
+        EXPECT_TRUE(actions.Has(MediaSessionAction::kSeekBackward));
+        EXPECT_TRUE(actions.Has(MediaSessionAction::kSeekForward));
+        EXPECT_TRUE(actions.Has(MediaSessionAction::kSeekTo));
 
-        EXPECT_FALSE(actions.contains(MediaSessionAction::kPlay));
-        EXPECT_FALSE(actions.contains(MediaSessionAction::kPause));
-        EXPECT_FALSE(actions.contains(MediaSessionAction::kNextTrack));
-        EXPECT_FALSE(actions.contains(MediaSessionAction::kPreviousTrack));
+        EXPECT_FALSE(actions.Has(MediaSessionAction::kPlay));
+        EXPECT_FALSE(actions.Has(MediaSessionAction::kPause));
+        EXPECT_FALSE(actions.Has(MediaSessionAction::kNextTrack));
+        EXPECT_FALSE(actions.Has(MediaSessionAction::kPreviousTrack));
       });
   item_->OnMediaStatusUpdated(std::move(status));
 }

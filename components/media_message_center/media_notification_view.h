@@ -5,7 +5,7 @@
 #ifndef COMPONENTS_MEDIA_MESSAGE_CENTER_MEDIA_NOTIFICATION_VIEW_H_
 #define COMPONENTS_MEDIA_MESSAGE_CENTER_MEDIA_NOTIFICATION_VIEW_H_
 
-#include "base/containers/flat_set.h"
+#include "services/media_session/public/cpp/media_session_action_set.h"
 #include "services/media_session/public/mojom/media_session.mojom.h"
 #include "ui/base/metadata/metadata_header_macros.h"
 #include "ui/views/view.h"
@@ -42,8 +42,7 @@ class COMPONENT_EXPORT(MEDIA_MESSAGE_CENTER) MediaNotificationView
   virtual void UpdateWithMediaMetadata(
       const media_session::MediaMetadata& metadata) = 0;
   virtual void UpdateWithMediaActions(
-      const base::flat_set<media_session::mojom::MediaSessionAction>&
-          actions) = 0;
+      media_session::MediaSessionActionSet actions) = 0;
   virtual void UpdateWithMediaPosition(
       const media_session::MediaPosition& position) = 0;
   virtual void UpdateWithMediaArtwork(const gfx::ImageSkia& image) = 0;

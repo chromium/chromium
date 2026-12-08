@@ -14,6 +14,7 @@
 #include "components/media_message_center/mock_media_notification_item.h"
 #include "components/strings/grit/components_strings.h"
 #include "media/base/media_switches.h"
+#include "services/media_session/public/cpp/media_session_action_set.h"
 #include "ui/base/l10n/l10n_util.h"
 #include "ui/events/base_event_utils.h"
 #include "ui/events/keycodes/dom/dom_code.h"
@@ -85,15 +86,13 @@ class MediaItemUIUpdatedViewTest : public views::ViewsTestBase {
   }
 
   void EnableAllMediaActions() {
-    actions_.insert(MediaSessionAction::kPlay);
-    actions_.insert(MediaSessionAction::kPause);
-    actions_.insert(MediaSessionAction::kPreviousTrack);
-    actions_.insert(MediaSessionAction::kNextTrack);
-    actions_.insert(MediaSessionAction::kSeekForward);
-    actions_.insert(MediaSessionAction::kSeekBackward);
-    actions_.insert(MediaSessionAction::kEnterPictureInPicture);
-    actions_.insert(MediaSessionAction::kExitPictureInPicture);
-    actions_.insert(MediaSessionAction::kSaveVideoFrame);
+    actions_.PutAll(
+        {MediaSessionAction::kPlay, MediaSessionAction::kPause,
+         MediaSessionAction::kPreviousTrack, MediaSessionAction::kNextTrack,
+         MediaSessionAction::kSeekForward, MediaSessionAction::kSeekBackward,
+         MediaSessionAction::kEnterPictureInPicture,
+         MediaSessionAction::kExitPictureInPicture,
+         MediaSessionAction::kSaveVideoFrame});
     view_->UpdateWithMediaActions(actions_);
   }
 
@@ -130,7 +129,7 @@ class MediaItemUIUpdatedViewTest : public views::ViewsTestBase {
   }
 
  private:
-  base::flat_set<MediaSessionAction> actions_;
+  media_session::MediaSessionActionSet actions_;
   raw_ptr<MediaItemUIUpdatedView> view_ = nullptr;
   std::unique_ptr<MockMediaNotificationItem> item_;
   std::unique_ptr<MockMediaItemUIObserver> observer_;
@@ -243,8 +242,8 @@ TEST_F(MediaItemUIUpdatedViewTest,
   EXPECT_FALSE(IsMediaActionButtonVisible(MediaSessionAction::kSaveVideoFrame));
 
   // Enable the action.
-  base::flat_set<MediaSessionAction> actions;
-  actions.insert(MediaSessionAction::kSaveVideoFrame);
+  media_session::MediaSessionActionSet actions = {
+      MediaSessionAction::kSaveVideoFrame};
   view()->UpdateWithMediaActions(actions);
   EXPECT_TRUE(IsMediaActionButtonVisible(MediaSessionAction::kSaveVideoFrame));
 
@@ -254,7 +253,7 @@ TEST_F(MediaItemUIUpdatedViewTest,
   ExpectActionHistogramCount(MediaItemUIUpdatedViewAction::kSaveVideoFrame);
 
   // Disable the action.
-  actions.erase(MediaSessionAction::kSaveVideoFrame);
+  actions.Remove(MediaSessionAction::kSaveVideoFrame);
   view()->UpdateWithMediaActions(actions);
   EXPECT_FALSE(IsMediaActionButtonVisible(MediaSessionAction::kSaveVideoFrame));
 }

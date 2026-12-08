@@ -119,8 +119,7 @@ void MediaSessionNotificationItem::MediaSessionMetadataChanged(
 
 void MediaSessionNotificationItem::MediaSessionActionsChanged(
     const std::vector<MediaSessionAction>& actions) {
-  session_actions_ =
-      base::flat_set<MediaSessionAction>(actions.begin(), actions.end());
+  session_actions_ = media_session::ToMediaSessionActionSet(actions);
 
   if (view_ && !frozen_) {
     DCHECK(view_);
@@ -399,14 +398,14 @@ media_session::MediaMetadata MediaSessionNotificationItem::GetSessionMetadata()
   return data;
 }
 
-base::flat_set<MediaSessionAction>
+media_session::MediaSessionActionSet
 MediaSessionNotificationItem::GetMediaSessionActions() const {
   if (!GetRemotePlaybackStarted(session_info_))
     return session_actions_;
 
-  base::flat_set<MediaSessionAction> actions_without_pip(session_actions_);
-  actions_without_pip.erase(MediaSessionAction::kEnterPictureInPicture);
-  actions_without_pip.erase(MediaSessionAction::kExitPictureInPicture);
+  media_session::MediaSessionActionSet actions_without_pip = session_actions_;
+  actions_without_pip.RemoveAll({MediaSessionAction::kEnterPictureInPicture,
+                                 MediaSessionAction::kExitPictureInPicture});
   return actions_without_pip;
 }
 

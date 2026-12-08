@@ -13,6 +13,7 @@
 #include "components/media_message_center/media_notification_container.h"
 #include "mojo/public/cpp/bindings/receiver.h"
 #include "mojo/public/cpp/bindings/remote.h"
+#include "services/media_session/public/cpp/media_session_action_set.h"
 #include "services/media_session/public/mojom/media_controller.mojom.h"
 #include "services/media_session/public/mojom/media_session.mojom.h"
 #include "ui/base/metadata/metadata_header_macros.h"
@@ -77,8 +78,7 @@ class ASH_EXPORT LockScreenMediaView
   void OnMediaSessionMetadataChanged(
       const media_session::MediaMetadata& metadata) override {}
   void OnVisibleActionsChanged(
-      const base::flat_set<media_session::mojom::MediaSessionAction>& actions)
-      override {}
+      media_session::MediaSessionActionSet actions) override {}
   void OnMediaArtworkChanged(const gfx::ImageSkia& image) override {}
   void OnColorsChanged(SkColor foreground,
                        SkColor foreground_disabled,

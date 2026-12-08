@@ -470,7 +470,7 @@ void MediaItemUIDetailedView::UpdateWithMediaMetadata(
 }
 
 void MediaItemUIDetailedView::UpdateWithMediaActions(
-    const base::flat_set<media_session::mojom::MediaSessionAction>& actions) {
+    media_session::MediaSessionActionSet actions) {
   enabled_actions_ = actions;
   UpdateActionButtonsVisibility();
 
@@ -640,8 +640,8 @@ void MediaItemUIDetailedView::UpdateActionButtonsVisibility() {
   bool should_invalidate_layout = false;
 
   for (views::Button* button : action_buttons_) {
-    bool should_show = enabled_actions_.contains(
-        static_cast<MediaSessionAction>(button->GetID()));
+    bool should_show =
+        enabled_actions_.Has(static_cast<MediaSessionAction>(button->GetID()));
 
     if (button == picture_in_picture_button_) {
       // Force the picture-in-picture button to be visible if the media is

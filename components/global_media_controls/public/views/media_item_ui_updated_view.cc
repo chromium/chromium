@@ -464,7 +464,7 @@ void MediaItemUIUpdatedView::UpdateWithMediaMetadata(
 }
 
 void MediaItemUIUpdatedView::UpdateWithMediaActions(
-    const base::flat_set<media_session::mojom::MediaSessionAction>& actions) {
+    media_session::MediaSessionActionSet actions) {
   media_actions_ = actions;
   UpdateMediaActionButtonsVisibility();
   for (auto& observer : observers_) {
@@ -662,8 +662,8 @@ void MediaItemUIUpdatedView::UpdateMediaActionButtonsVisibility() {
   bool should_invalidate_layout = false;
 
   for (views::Button* button : media_action_buttons_) {
-    bool should_show = media_actions_.contains(
-        static_cast<MediaSessionAction>(button->GetID()));
+    bool should_show =
+        media_actions_.Has(static_cast<MediaSessionAction>(button->GetID()));
     // Do not show the picture-in-picture button or the save video frame button
     // for a casting media item.
     if ((button == picture_in_picture_button_ ||

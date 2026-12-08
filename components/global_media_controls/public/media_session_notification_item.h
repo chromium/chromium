@@ -9,7 +9,6 @@
 #include <string>
 
 #include "base/component_export.h"
-#include "base/containers/flat_set.h"
 #include "base/functional/callback.h"
 #include "base/gtest_prod_util.h"
 #include "base/memory/raw_ptr.h"
@@ -19,6 +18,7 @@
 #include "components/media_message_center/media_notification_item.h"
 #include "mojo/public/cpp/bindings/receiver.h"
 #include "mojo/public/cpp/bindings/remote.h"
+#include "services/media_session/public/cpp/media_session_action_set.h"
 #include "services/media_session/public/mojom/media_controller.mojom.h"
 #include "services/media_session/public/mojom/media_session.mojom.h"
 #include "ui/gfx/image/image_skia.h"
@@ -173,8 +173,7 @@ class COMPONENT_EXPORT(GLOBAL_MEDIA_CONTROLS) MediaSessionNotificationItem
                            ShouldShowNotification);
 
   media_session::MediaMetadata GetSessionMetadata() const;
-  base::flat_set<media_session::mojom::MediaSessionAction>
-  GetMediaSessionActions() const;
+  media_session::MediaSessionActionSet GetMediaSessionActions() const;
 
   bool ShouldShowNotification() const;
 
@@ -234,7 +233,7 @@ class COMPONENT_EXPORT(GLOBAL_MEDIA_CONTROLS) MediaSessionNotificationItem
   // device.
   std::optional<std::string> device_name_;
 
-  base::flat_set<media_session::mojom::MediaSessionAction> session_actions_;
+  media_session::MediaSessionActionSet session_actions_;
 
   std::optional<media_session::MediaPosition> session_position_;
 

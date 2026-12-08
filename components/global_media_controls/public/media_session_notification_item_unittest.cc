@@ -15,6 +15,7 @@
 #include "components/global_media_controls/public/test/mock_media_session_notification_item_delegate.h"
 #include "components/media_message_center/mock_media_notification_view.h"
 #include "media/base/media_switches.h"
+#include "services/media_session/public/cpp/media_session_action_set.h"
 #include "services/media_session/public/cpp/test/test_media_controller.h"
 #include "services/media_session/public/mojom/media_session.mojom.h"
 #include "testing/gmock/include/gmock/gmock.h"
@@ -182,10 +183,10 @@ TEST_F(MediaSessionNotificationItemTest, Freezing_DisableInteraction) {
 
 TEST_F(MediaSessionNotificationItemTest, UpdatesViewWithActions) {
   EXPECT_CALL(view(), UpdateWithMediaActions(_))
-      .WillOnce([](const base::flat_set<MediaSessionAction>& actions) {
+      .WillOnce([](media_session::MediaSessionActionSet actions) {
         EXPECT_EQ(2u, actions.size());
-        EXPECT_TRUE(actions.contains(MediaSessionAction::kPlay));
-        EXPECT_TRUE(actions.contains(MediaSessionAction::kPause));
+        EXPECT_TRUE(actions.Has(MediaSessionAction::kPlay));
+        EXPECT_TRUE(actions.Has(MediaSessionAction::kPause));
       });
   item().MediaSessionActionsChanged(
       {MediaSessionAction::kPlay, MediaSessionAction::kPause});
@@ -463,7 +464,7 @@ TEST_F(MediaSessionNotificationItemTest, GetMediaSessionActions) {
   item().MediaSessionActionsChanged(
       {MediaSessionAction::kPlay, MediaSessionAction::kPause,
        MediaSessionAction::kEnterPictureInPicture});
-  EXPECT_TRUE(item().GetMediaSessionActions().contains(
+  EXPECT_TRUE(item().GetMediaSessionActions().Has(
       MediaSessionAction::kEnterPictureInPicture));
 
   base::test::ScopedFeatureList feature_list;
@@ -476,7 +477,7 @@ TEST_F(MediaSessionNotificationItemTest, GetMediaSessionActions) {
           false);
   session_info->remote_playback_metadata = std::move(remote_playback_metadata);
   item().MediaSessionInfoChanged(std::move(session_info));
-  EXPECT_FALSE(item().GetMediaSessionActions().contains(
+  EXPECT_FALSE(item().GetMediaSessionActions().Has(
       MediaSessionAction::kEnterPictureInPicture));
 }
 

@@ -10,6 +10,7 @@
 #include "components/global_media_controls/public/test/mock_media_item_ui_observer.h"
 #include "components/global_media_controls/public/views/media_item_ui_detailed_view.h"
 #include "components/media_message_center/mock_media_notification_item.h"
+#include "services/media_session/public/cpp/media_session_action_set.h"
 #include "services/media_session/public/mojom/media_session.mojom.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "ui/display/test/test_screen.h"
@@ -127,21 +128,17 @@ class MediaItemUIViewTest : public views::ViewsTestBase {
   }
 
   void SimulateAllActionsEnabled() {
-    actions_.insert(MediaSessionAction::kPlay);
-    actions_.insert(MediaSessionAction::kPause);
-    actions_.insert(MediaSessionAction::kPreviousTrack);
-    actions_.insert(MediaSessionAction::kNextTrack);
-    actions_.insert(MediaSessionAction::kSeekBackward);
-    actions_.insert(MediaSessionAction::kSeekForward);
-    actions_.insert(MediaSessionAction::kStop);
+    actions_.PutAll(
+        {MediaSessionAction::kPlay, MediaSessionAction::kPause,
+         MediaSessionAction::kPreviousTrack, MediaSessionAction::kNextTrack,
+         MediaSessionAction::kSeekBackward, MediaSessionAction::kSeekForward,
+         MediaSessionAction::kStop});
 
     NotifyUpdatedActions();
   }
 
   void SimulateOnlyPlayPauseEnabled() {
-    actions_.clear();
-    actions_.insert(MediaSessionAction::kPlay);
-    actions_.insert(MediaSessionAction::kPause);
+    actions_ = {MediaSessionAction::kPlay, MediaSessionAction::kPause};
     NotifyUpdatedActions();
   }
 
@@ -202,7 +199,7 @@ class MediaItemUIViewTest : public views::ViewsTestBase {
   std::unique_ptr<media_message_center::test::MockMediaNotificationItem> item_;
 
   // Set of actions currently enabled.
-  base::flat_set<MediaSessionAction> actions_;
+  media_session::MediaSessionActionSet actions_;
 
   display::test::TestScreen fake_screen_;
 };

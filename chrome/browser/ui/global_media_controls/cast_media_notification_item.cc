@@ -82,24 +82,24 @@ media_session::mojom::MediaSessionInfoPtr CreateSessionInfo() {
   return session_info;
 }
 
-std::vector<media_session::mojom::MediaSessionAction> ToMediaSessionActions(
+media_session::MediaSessionActionSet ToMediaSessionActions(
     const media_router::mojom::MediaStatus& status) {
-  std::vector<media_session::mojom::MediaSessionAction> actions;
+  media_session::MediaSessionActionSet actions;
   // |can_mute| and |can_set_volume| have no MediaSessionAction equivalents.
   if (status.can_play_pause) {
-    actions.push_back(media_session::mojom::MediaSessionAction::kPlay);
-    actions.push_back(media_session::mojom::MediaSessionAction::kPause);
+    actions.PutAll({media_session::mojom::MediaSessionAction::kPlay,
+                    media_session::mojom::MediaSessionAction::kPause});
   }
   if (status.can_seek) {
-    actions.push_back(media_session::mojom::MediaSessionAction::kSeekBackward);
-    actions.push_back(media_session::mojom::MediaSessionAction::kSeekForward);
-    actions.push_back(media_session::mojom::MediaSessionAction::kSeekTo);
+    actions.PutAll({media_session::mojom::MediaSessionAction::kSeekBackward,
+                    media_session::mojom::MediaSessionAction::kSeekForward,
+                    media_session::mojom::MediaSessionAction::kSeekTo});
   }
   if (status.can_skip_to_next_track) {
-    actions.push_back(media_session::mojom::MediaSessionAction::kNextTrack);
+    actions.Put(media_session::mojom::MediaSessionAction::kNextTrack);
   }
   if (status.can_skip_to_previous_track) {
-    actions.push_back(media_session::mojom::MediaSessionAction::kPreviousTrack);
+    actions.Put(media_session::mojom::MediaSessionAction::kPreviousTrack);
   }
   return actions;
 }

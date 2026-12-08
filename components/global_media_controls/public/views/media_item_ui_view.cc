@@ -137,7 +137,7 @@ void MediaItemUIView::OnMediaSessionMetadataChanged(
 }
 
 void MediaItemUIView::OnVisibleActionsChanged(
-    const base::flat_set<media_session::mojom::MediaSessionAction>& actions) {
+    media_session::MediaSessionActionSet actions) {
   for (auto& observer : observers_)
     observer.OnMediaItemUIActionsChanged();
 }

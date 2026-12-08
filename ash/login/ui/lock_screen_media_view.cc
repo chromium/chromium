@@ -209,9 +209,10 @@ void LockScreenMediaView::MediaSessionActionsChanged(
     return;
   }
 
-  base::flat_set<MediaSessionAction> actions_without_pip(actions);
-  actions_without_pip.erase(MediaSessionAction::kEnterPictureInPicture);
-  actions_without_pip.erase(MediaSessionAction::kExitPictureInPicture);
+  media_session::MediaSessionActionSet actions_without_pip =
+      media_session::ToMediaSessionActionSet(actions);
+  actions_without_pip.RemoveAll({MediaSessionAction::kEnterPictureInPicture,
+                                 MediaSessionAction::kExitPictureInPicture});
   view_->UpdateWithMediaActions(actions_without_pip);
 }
 

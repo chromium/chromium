@@ -13,6 +13,7 @@
 #include "components/media_message_center/mock_media_notification_item.h"
 #include "components/strings/grit/components_strings.h"
 #include "media/base/media_switches.h"
+#include "services/media_session/public/cpp/media_session_action_set.h"
 #include "services/media_session/public/mojom/media_session.mojom.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "ui/base/l10n/l10n_util.h"
@@ -54,7 +55,7 @@ class MockMediaNotificationContainer
   MOCK_METHOD1(OnMediaSessionMetadataChanged,
                void(const media_session::MediaMetadata& metadata));
   MOCK_METHOD1(OnVisibleActionsChanged,
-               void(const base::flat_set<MediaSessionAction>& actions));
+               void(media_session::MediaSessionActionSet actions));
   MOCK_METHOD1(OnMediaArtworkChanged, void(const gfx::ImageSkia& image));
   MOCK_METHOD3(OnColorsChanged,
                void(SkColor foreground,
@@ -99,7 +100,7 @@ class MediaItemUIDetailedViewTest : public views::ViewsTestBase {
     view_ = nullptr;
     device_selector_ = nullptr;
     widget_->Close();
-    actions_.clear();
+    actions_.Clear();
 
     views::ViewsTestBase::TearDown();
   }
@@ -136,34 +137,32 @@ class MediaItemUIDetailedViewTest : public views::ViewsTestBase {
   }
 
   void EnableAllActions() {
-    actions_.insert(MediaSessionAction::kPlay);
-    actions_.insert(MediaSessionAction::kPause);
-    actions_.insert(MediaSessionAction::kPreviousTrack);
-    actions_.insert(MediaSessionAction::kNextTrack);
-    actions_.insert(MediaSessionAction::kStop);
-    actions_.insert(MediaSessionAction::kEnterPictureInPicture);
-    actions_.insert(MediaSessionAction::kExitPictureInPicture);
+    actions_.PutAll({MediaSessionAction::kPlay, MediaSessionAction::kPause,
+                     MediaSessionAction::kPreviousTrack,
+                     MediaSessionAction::kNextTrack, MediaSessionAction::kStop,
+                     MediaSessionAction::kEnterPictureInPicture,
+                     MediaSessionAction::kExitPictureInPicture});
 
 #if BUILDFLAG(IS_CHROMEOS)
-    actions_.insert(MediaSessionAction::kSeekForward);
-    actions_.insert(MediaSessionAction::kSeekBackward);
+    actions_.PutAll(
+        {MediaSessionAction::kSeekForward, MediaSessionAction::kSeekBackward});
 #endif  // BUILDFLAG(IS_CHROMEOS)
 
     NotifyUpdatedActions();
   }
 
   void DisableAllActions() {
-    actions_.clear();
+    actions_.Clear();
     NotifyUpdatedActions();
   }
 
   void EnableAction(MediaSessionAction action) {
-    actions_.insert(action);
+    actions_.Put(action);
     NotifyUpdatedActions();
   }
 
   void DisableAction(MediaSessionAction action) {
-    actions_.erase(action);
+    actions_.Remove(action);
     NotifyUpdatedActions();
   }
 
@@ -195,7 +194,7 @@ class MediaItemUIDetailedViewTest : public views::ViewsTestBase {
  private:
   void NotifyUpdatedActions() { view_->UpdateWithMediaActions(actions_); }
 
-  base::flat_set<MediaSessionAction> actions_;
+  media_session::MediaSessionActionSet actions_;
   std::unique_ptr<MockMediaNotificationContainer> container_;
   std::unique_ptr<MockMediaNotificationItem> item_;
   raw_ptr<MediaItemUIDetailedView> view_;
@@ -271,8 +270,8 @@ TEST_F(MediaItemUIDetailedViewTest, FooterViewCheck) {
   EXPECT_NE(view->GetStartCastingButtonForTesting(), nullptr);
   EXPECT_FALSE(view->GetStartCastingButtonForTesting()->GetVisible());
 
-  base::flat_set<MediaSessionAction> actions;
-  actions.insert(MediaSessionAction::kEnterPictureInPicture);
+  media_session::MediaSessionActionSet actions = {
+      MediaSessionAction::kEnterPictureInPicture};
   view->UpdateWithMediaActions(actions);
 
   views::Button* button = view->GetActionButtonForTesting(

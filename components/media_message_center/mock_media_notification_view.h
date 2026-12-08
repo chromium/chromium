@@ -26,9 +26,8 @@ class MockMediaNotificationView : public MediaNotificationView {
                void(const media_session::mojom::MediaSessionInfoPtr&));
   MOCK_METHOD1(UpdateWithMediaMetadata,
                void(const media_session::MediaMetadata&));
-  MOCK_METHOD1(
-      UpdateWithMediaActions,
-      void(const base::flat_set<media_session::mojom::MediaSessionAction>&));
+  MOCK_METHOD1(UpdateWithMediaActions,
+               void(media_session::MediaSessionActionSet));
   MOCK_METHOD1(UpdateWithMediaPosition,
                void(const media_session::MediaPosition&));
   MOCK_METHOD1(UpdateWithMediaArtwork, void(const gfx::ImageSkia&));

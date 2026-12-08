@@ -15,6 +15,7 @@
 #include "components/media_router/common/mojom/media_status.mojom.h"
 #include "mojo/public/cpp/bindings/receiver.h"
 #include "services/media_session/public/cpp/media_metadata.h"
+#include "services/media_session/public/cpp/media_session_action_set.h"
 
 namespace global_media_controls {
 class MediaItemManager;
@@ -146,7 +147,7 @@ class CastMediaNotificationItem
   std::optional<std::string> device_name_;
   ImageDownloader image_downloader_;
   media_session::MediaMetadata metadata_;
-  std::vector<media_session::mojom::MediaSessionAction> actions_;
+  media_session::MediaSessionActionSet actions_;
   media_session::mojom::MediaSessionInfoPtr session_info_;
   media_session::MediaPosition media_position_;
   bool is_muted_ = false;

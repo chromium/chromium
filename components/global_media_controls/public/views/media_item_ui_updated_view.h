@@ -16,6 +16,7 @@
 #include "components/global_media_controls/public/views/media_progress_view.h"
 #include "components/media_message_center/media_notification_view.h"
 #include "components/media_message_center/notification_theme.h"
+#include "services/media_session/public/cpp/media_session_action_set.h"
 #include "ui/base/metadata/metadata_header_macros.h"
 
 namespace media_message_center {
@@ -97,8 +98,7 @@ class COMPONENT_EXPORT(GLOBAL_MEDIA_CONTROLS) MediaItemUIUpdatedView
   void UpdateWithMediaMetadata(
       const media_session::MediaMetadata& metadata) override;
   void UpdateWithMediaActions(
-      const base::flat_set<media_session::mojom::MediaSessionAction>& actions)
-      override;
+      media_session::MediaSessionActionSet actions) override;
   void UpdateWithMediaPosition(
       const media_session::MediaPosition& position) override;
   void UpdateWithMediaArtwork(const gfx::ImageSkia& image) override;
@@ -195,7 +195,7 @@ class COMPONENT_EXPORT(GLOBAL_MEDIA_CONTROLS) MediaItemUIUpdatedView
 
   // Set of enabled media session actions that are used to decide media action
   // button visibilities.
-  base::flat_set<media_session::mojom::MediaSessionAction> media_actions_;
+  media_session::MediaSessionActionSet media_actions_;
 
   media_session::MediaPosition position_;
 

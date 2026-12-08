@@ -14,6 +14,7 @@
 #include "components/global_media_controls/public/views/media_item_ui_footer.h"
 #include "components/media_message_center/media_notification_view.h"
 #include "components/media_message_center/notification_theme.h"
+#include "services/media_session/public/cpp/media_session_action_set.h"
 #include "services/media_session/public/mojom/media_session.mojom.h"
 
 #if BUILDFLAG(IS_CHROMEOS)
@@ -90,8 +91,7 @@ class COMPONENT_EXPORT(GLOBAL_MEDIA_CONTROLS) MediaItemUIDetailedView
   void UpdateWithMediaMetadata(
       const media_session::MediaMetadata& metadata) override;
   void UpdateWithMediaActions(
-      const base::flat_set<media_session::mojom::MediaSessionAction>& actions)
-      override;
+      media_session::MediaSessionActionSet actions) override;
   void UpdateWithMediaPosition(
       const media_session::MediaPosition& position) override;
   void UpdateWithMediaArtwork(const gfx::ImageSkia& image) override;
@@ -211,7 +211,7 @@ class COMPONENT_EXPORT(GLOBAL_MEDIA_CONTROLS) MediaItemUIDetailedView
   std::vector<raw_ptr<views::Button, DanglingUntriaged>> action_buttons_;
 
   // Set of enabled actions.
-  base::flat_set<media_session::mojom::MediaSessionAction> enabled_actions_;
+  media_session::MediaSessionActionSet enabled_actions_;
 
   // Whether the media is currently in picture-in-picture.
   bool in_picture_in_picture_ = false;

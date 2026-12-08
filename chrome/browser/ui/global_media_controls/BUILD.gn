@@ -41,7 +41,7 @@ source_set("global_media_controls") {
     "//components/translate/core/browser",
     "//content/public/browser",
     "//mojo/public/cpp/bindings",
-    "//services/media_session/public/cpp:base_cpp",
+    "//services/media_session/public/cpp",
     "//services/media_session/public/mojom",
     "//services/metrics/public/cpp:metrics_cpp",
     "//ui/base",
