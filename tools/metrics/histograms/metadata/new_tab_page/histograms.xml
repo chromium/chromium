@@ -946,6 +946,19 @@ chromium-metrics-reviews@google.com.
   </summary>
 </histogram>
 
+<histogram name="NewTabPage.FakeSearchBox.HintAnimation.Event"
+    enum="NtpFakeSearchBoxHintAnimationEvent" expires_after="2027-05-01">
+  <owner>jkoblinsky@google.com</owner>
+  <owner>chrome-mobile-search@google.com</owner>
+  <summary>
+    Funnel events for the NTP fake search box Fusebox hint animation. Records
+    'Shown' when the animation starts. Records 'Plus button clicked' (at most
+    once per animation) when the user taps the plus button afterward. Not
+    recorded when the animation is not shown, or when other fake search box
+    targets are tapped. The histogram is Android-only.
+  </summary>
+</histogram>
+
 <histogram name="NewTabPage.FakeSearchBox.Impression2" enum="BooleanVisible"
     expires_after="2027-04-18">
   <owner>hanxi@chromium.org</owner>

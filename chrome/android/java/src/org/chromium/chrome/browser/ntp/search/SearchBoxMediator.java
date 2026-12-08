@@ -20,6 +20,7 @@ import android.view.View.OnDragListener;
 import android.view.animation.Interpolator;
 
 import androidx.annotation.ColorInt;
+import androidx.annotation.IntDef;
 import androidx.annotation.StyleRes;
 import androidx.annotation.VisibleForTesting;
 import androidx.core.view.animation.PathInterpolatorCompat;
@@ -27,6 +28,7 @@ import androidx.core.view.animation.PathInterpolatorCompat;
 import org.chromium.base.CallbackController;
 import org.chromium.base.MathUtils;
 import org.chromium.base.ResettersForTesting;
+import org.chromium.base.metrics.RecordHistogram;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.R;
@@ -64,6 +66,8 @@ import org.chromium.ui.modelutil.PropertyModelAnimatorFactory;
 import org.chromium.ui.modelutil.PropertyModelChangeProcessor;
 import org.chromium.url.GURL;
 
+import java.lang.annotation.Retention;
+import java.lang.annotation.RetentionPolicy;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.BooleanSupplier;
@@ -71,6 +75,27 @@ import java.util.function.Supplier;
 
 @NullMarked
 class SearchBoxMediator implements DestroyObserver {
+    @VisibleForTesting
+    static final String HINT_ANIMATION_EVENT_HISTOGRAM =
+            "NewTabPage.FakeSearchBox.HintAnimation.Event";
+
+    // These values are persisted to logs. Entries should not be renumbered and
+    // numeric values should never be reused.
+    // LINT.IfChange(HintAnimationEvent)
+    @IntDef({
+        HintAnimationEvent.SHOWN,
+        HintAnimationEvent.PLUS_BUTTON_CLICKED,
+        HintAnimationEvent.COUNT
+    })
+    @Retention(RetentionPolicy.SOURCE)
+    @interface HintAnimationEvent {
+        int SHOWN = 0;
+        int PLUS_BUTTON_CLICKED = 1;
+        int COUNT = 2;
+    }
+
+    // LINT.ThenChange(//tools/metrics/histograms/metadata/new_tab_page/enums.xml:NtpFakeSearchBoxHintAnimationEvent)
+
     private static final long PLUS_ROTATION_DURATION_MS = 800;
     private static final long INITIAL_HINT_DELAY_MS = 300;
     private static final long HINT_HOLD_DURATION_MS = 2500;
@@ -103,6 +128,7 @@ class SearchBoxMediator implements DestroyObserver {
     private @Nullable StatusIconResource mSearchEngineIcon;
     private @Nullable AnimatorSet mHintAnimator;
     private @Nullable CallbackController mCallbackController = new CallbackController();
+    private boolean mHintAnimationConversionPending;
 
     SearchBoxMediator(
             Context context,
@@ -193,6 +219,13 @@ class SearchBoxMediator implements DestroyObserver {
     }
 
     private void onPlusButtonClick(View v) {
+        if (mHintAnimationConversionPending) {
+            mHintAnimationConversionPending = false;
+            RecordHistogram.recordEnumeratedHistogram(
+                    HINT_ANIMATION_EVENT_HISTOGRAM,
+                    HintAnimationEvent.PLUS_BUTTON_CLICKED,
+                    HintAnimationEvent.COUNT);
+        }
         mNewTabPageManager.focusSearchBox(
                 /* beginVoiceSearch= */ false,
                 AutocompleteRequestType.SEARCH,
@@ -543,6 +576,17 @@ class SearchBoxMediator implements DestroyObserver {
                                 mModel, SearchBoxProperties.PLUS_BUTTON_ROTATION, 90f)
                         .setDuration(PLUS_ROTATION_DURATION_MS);
         spin.setInterpolator(plusSpinInterpolator);
+        spin.addListener(
+                new AnimatorListenerAdapter() {
+                    @Override
+                    public void onAnimationStart(Animator animation) {
+                        mHintAnimationConversionPending = true;
+                        RecordHistogram.recordEnumeratedHistogram(
+                                HINT_ANIMATION_EVENT_HISTOGRAM,
+                                HintAnimationEvent.SHOWN,
+                                HintAnimationEvent.COUNT);
+                    }
+                });
 
         Animator scalePulse = createScalePulseAnimator();
         Animator alphaPulse = createAlphaPulseAnimator();

@@ -575,6 +575,15 @@ chromium-metrics-reviews@google.com.
   <int value="13" label="Threads Rail"/>
 </enum>
 
+<!-- LINT.IfChange(NtpFakeSearchBoxHintAnimationEvent) -->
+
+<enum name="NtpFakeSearchBoxHintAnimationEvent">
+  <int value="0" label="Shown"/>
+  <int value="1" label="Plus button clicked"/>
+</enum>
+
+<!-- LINT.ThenChange(//chrome/android/java/src/org/chromium/chrome/browser/ntp/search/SearchBoxMediator.java:HintAnimationEvent) -->
+
 <!-- LINT.IfChange(NTPFileAction) -->
 
 <enum name="NTPFileAction">
