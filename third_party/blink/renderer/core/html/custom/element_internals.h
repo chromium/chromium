@@ -134,6 +134,7 @@ class CORE_EXPORT ElementInternals : public ScriptWrappable,
   bool IsElementInternals() const override;
   bool IsEnumeratable() const override;
   void AppendToFormData(FormData& form_data) override;
+  void WillChangeForm() override;
   void DidChangeForm() override;
   bool HasBadInput() const override;
   bool PatternMismatch() const override;

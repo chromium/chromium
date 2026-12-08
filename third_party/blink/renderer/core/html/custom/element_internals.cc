@@ -480,6 +480,14 @@ void ElementInternals::SetBehaviors(
   }
   behaviors_ =
       MakeGarbageCollected<FrozenArray<ElementBehavior>>(std::move(behaviors));
+  // Attaching HTMLSubmitButtonBehavior after upgrade (e.g., in
+  // connectedCallback()) makes an already-associated custom element eligible
+  // for :default without re-running DidChangeForm().
+  if (auto* owner_form = Form(); owner_form &&
+                                 Target().IsFormAssociatedCustomElement() &&
+                                 Target().SubmitBehavior()) {
+    owner_form->InvalidateDefaultButtonStyle();
+  }
 }
 
 ElementBehavior* ElementInternals::FindBehaviorByType(
@@ -638,8 +646,23 @@ void ElementInternals::AppendToFormData(FormData& form_data) {
   }
 }
 
+void ElementInternals::WillChangeForm() {
+  ListedElement::WillChangeForm();
+  if (HTMLFormElement* form = Form(); form && Target().SubmitBehavior()) {
+    form->InvalidateDefaultButtonStyle();
+    // When an external form owner is disconnected or moved to another tree
+    // scope while its listed elements are dirty, InvalidateDefaultButtonStyle()
+    // may no longer traverse to this target.
+    Target().PseudoStateChanged(CSSSelector::kPseudoDefault);
+  }
+}
+
 void ElementInternals::DidChangeForm() {
   ListedElement::DidChangeForm();
+  if (HTMLFormElement* form = Form();
+      form && Target().isConnected() && Target().SubmitBehavior()) {
+    form->InvalidateDefaultButtonStyle();
+  }
   CustomElement::EnqueueFormAssociatedCallback(Target(), Form());
 }
 

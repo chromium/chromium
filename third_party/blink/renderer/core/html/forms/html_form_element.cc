@@ -112,6 +112,13 @@ void InvalidateAncestorFormsForAutofill(ContainerNode* starting_node) {
   }
 }
 
+bool IsDefaultButtonCandidate(const ListedElement& element) {
+  if (const auto* control = DynamicTo<HTMLFormControlElement>(element)) {
+    return control->CanBeSuccessfulSubmitButton();
+  }
+  return element.ToHTMLElement().SubmitBehavior();
+}
+
 }  // namespace
 
 HTMLFormElement::HTMLFormElement(Document& document)
@@ -1547,10 +1554,7 @@ void HTMLFormElement::setMethod(const AtomicString& value) {
 
 Element* HTMLFormElement::FindDefaultButton() const {
   for (ListedElement* element : ListedElements()) {
-    if (auto* control = DynamicTo<HTMLFormControlElement>(element);
-        control && control->CanBeSuccessfulSubmitButton()) {
-      return control;
-    } else if (element->ToHTMLElement().SubmitBehavior()) {
+    if (IsDefaultButtonCandidate(*element)) {
       return &element->ToHTMLElement();
     }
   }
@@ -1741,12 +1745,8 @@ bool HTMLFormElement::NamedPropertyQuery(const AtomicString& name,
 
 void HTMLFormElement::InvalidateDefaultButtonStyle() const {
   for (ListedElement* control : ListedElements()) {
-    auto* html_form_control = DynamicTo<HTMLFormControlElement>(control);
-    if (!html_form_control)
-      continue;
-
-    if (html_form_control->CanBeSuccessfulSubmitButton()) {
-      html_form_control->PseudoStateChanged(CSSSelector::kPseudoDefault);
+    if (IsDefaultButtonCandidate(*control)) {
+      control->ToHTMLElement().PseudoStateChanged(CSSSelector::kPseudoDefault);
     }
   }
 }
