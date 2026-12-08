@@ -241,6 +241,8 @@ struct TraceTrait<blink::HeapVectorBacking<T, Traits>> {
   static void Trace(Visitor* visitor, const void* self) {
     static_assert(!blink::IsWeakV<T>,
                   "Weakness is not supported in HeapVector and HeapDeque");
+    static_assert(!std::is_polymorphic_v<T> || !Traits::kCanTraceConcurrently,
+                  "Polymorphic types cannot be traced concurrently.");
 
     // Early bailout for non-traceable types. `GetTraceDescriptor()` doesn't
     // support returning a null callback, so this is the best we can do for now.

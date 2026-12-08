@@ -5,6 +5,8 @@
 #ifndef THIRD_PARTY_BLINK_RENDERER_PLATFORM_HEAP_HEAP_ALLOCATOR_IMPL_H_
 #define THIRD_PARTY_BLINK_RENDERER_PLATFORM_HEAP_HEAP_ALLOCATOR_IMPL_H_
 
+#include <type_traits>
+
 #include "base/bits.h"
 #include "third_party/blink/renderer/platform/heap/collection_support/heap_hash_table_backing.h"
 #include "third_party/blink/renderer/platform/heap/collection_support/heap_vector_backing.h"
@@ -229,6 +231,13 @@ class PLATFORM_EXPORT HeapAllocator {
 
   template <typename T, typename Traits>
   static void Trace(Visitor* visitor, const T& t) {
+    if constexpr (std::is_polymorphic_v<T>) {
+      static_assert(!Traits::kCanTraceConcurrently,
+                    "Polymorphic types cannot be traced concurrently.");
+      if (!internal::VTableInitialized(&t)) {
+        return;
+      }
+    }
     TraceCollectionIfEnabled<kWeakHandlingTrait<T>, T, Traits>::Trace(visitor,
                                                                       &t);
   }

@@ -2,10 +2,12 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
+#include <atomic>
 #include <initializer_list>
 
 #include "base/functional/bind.h"
 #include "base/test/scoped_feature_list.h"
+#include "base/threading/platform_thread.h"
 #include "build/buildflag.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/blink/public/common/features.h"
@@ -1753,6 +1755,46 @@ TEST_F(IncrementalMarkingTest, HeapVectorAppendRangeNullFirstSlotUAF) {
   dst->append_range(*src);
   driver.FinishGC();
   EXPECT_TRUE(victim_observer);
+}
+
+namespace {
+
+template <typename T>
+class InlinePolymorphicHolder final
+    : public GarbageCollected<InlinePolymorphicHolder<T>> {
+ public:
+  void Trace(Visitor* visitor) const {
+    visitor->Trace(vec_);
+    if (visitor->IsConcurrent()) {
+      traced_concurrently_.store(true, std::memory_order_release);
+    }
+  }
+
+  HeapVector<T, 2> vec_;
+  mutable std::atomic<bool> traced_concurrently_{false};
+};
+
+}  // namespace
+
+TEST_F(IncrementalMarkingTest,
+       HeapVectorInlinePolymorphicDeferredConcurrentTrace) {
+  ClearOutOldGarbage();
+  WeakPersistent<LinkedObject> obj = MakeGarbageCollected<LinkedObject>();
+  Persistent<InlinePolymorphicHolder<NonGarbageCollectedContainer>> holder =
+      MakeGarbageCollected<
+          InlinePolymorphicHolder<NonGarbageCollectedContainer>>();
+  holder->vec_.emplace_back(obj.Get(), 1);
+  // Slot 1 in the inline buffer is unused (zeroed, null vtable).
+  ConcurrentMarkingTestDriver driver(ThreadState::Current());
+  driver.StartGC();
+  for (int i = 0; i < 10000 &&
+                  !holder->traced_concurrently_.load(std::memory_order_acquire);
+       ++i) {
+    driver.TriggerMarkingSteps();
+    base::PlatformThread::YieldCurrentThread();
+  }
+  driver.FinishGC();
+  EXPECT_TRUE(obj);
 }
 
 }  // namespace incremental_marking_test
