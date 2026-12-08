@@ -85,10 +85,6 @@ class OmniboxAction : public base::RefCountedThreadSafe<OmniboxAction> {
   struct Client {
     virtual ~Client() = default;
 
-    // Opens the Sharing Hub as if the "Share this page" airplane button
-    // were clicked.
-    virtual void OpenSharingHub() = 0;
-
     // Opens and shows a new incognito browser window.
     virtual void NewIncognitoWindow() = 0;
 

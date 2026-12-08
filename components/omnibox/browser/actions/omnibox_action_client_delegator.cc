@@ -10,10 +10,6 @@ OmniboxActionClientDelegator::OmniboxActionClientDelegator(
 
 OmniboxActionClientDelegator::~OmniboxActionClientDelegator() = default;
 
-void OmniboxActionClientDelegator::OpenSharingHub() {
-  delegate_->OpenSharingHub();
-}
-
 void OmniboxActionClientDelegator::NewIncognitoWindow() {
   delegate_->NewIncognitoWindow();
 }

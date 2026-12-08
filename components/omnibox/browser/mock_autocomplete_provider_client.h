@@ -236,7 +236,6 @@ class MockAutocompleteProviderClient
     return &test_url_loader_factory_;
   }
 
-  MOCK_METHOD0(OpenSharingHub, void());
   MOCK_METHOD0(NewIncognitoWindow, void());
   MOCK_METHOD0(OpenIncognitoClearBrowsingDataDialog, void());
   MOCK_METHOD0(CloseIncognitoWindows, void());

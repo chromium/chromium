@@ -23,7 +23,6 @@ class OmniboxActionClientDelegator : public OmniboxAction::Client {
   ~OmniboxActionClientDelegator() override;
 
   // OmniboxAction::Client:
-  void OpenSharingHub() override;
   void NewIncognitoWindow() override;
   void OpenIncognitoClearBrowsingDataDialog() override;
   void CloseIncognitoWindows() override;

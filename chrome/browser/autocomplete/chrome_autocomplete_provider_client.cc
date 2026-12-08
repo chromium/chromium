@@ -16,7 +16,6 @@
 #include "base/strings/cstring_view.h"
 #include "base/strings/utf_string_conversions.h"
 #include "build/build_config.h"
-#include "chrome/app/chrome_command_ids.h"
 #include "chrome/browser/autocomplete/aim_eligibility_service_factory.h"
 #include "chrome/browser/autocomplete/autocomplete_classifier_factory.h"
 #include "chrome/browser/autocomplete/autocomplete_scoring_model_service_factory.h"
@@ -124,7 +123,6 @@
 #else  // BUILDFLAG(IS_ANDROID)
 #include "chrome/browser/contextual_tasks/contextual_tasks_utils.h"
 #include "chrome/browser/lifetime/application_lifetime_desktop.h"
-#include "chrome/browser/sharing_hub/sharing_hub_features.h"
 #include "chrome/browser/ui/browser_commands.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"  // nogncheck crbug.com/40147906
 #include "chrome/browser/ui/browser_window/public/browser_window_interface_iterator.h"  // nogncheck crbug.com/40147906
@@ -611,14 +609,6 @@ bool ChromeAutocompleteProviderClient::IsIncognitoModeAvailable() const {
   return IncognitoModePrefs::IsIncognitoAllowed(profile_);
 }
 
-bool ChromeAutocompleteProviderClient::IsSharingHubAvailable() const {
-#if !BUILDFLAG(IS_ANDROID)
-  return sharing_hub::SharingHubOmniboxEnabled(profile_);
-#else
-  return false;
-#endif
-}
-
 bool ChromeAutocompleteProviderClient::IsLensEnabled() const {
 #if BUILDFLAG(IS_ANDROID)
   if (base::FeatureList::IsEnabled(lens::features::kLensOverlayAndroid)) {
@@ -750,15 +740,6 @@ ChromeAutocompleteProviderClient::GetWeakPtr() {
 bool ChromeAutocompleteProviderClient::IsWebUiNtpEnabledForDesktopAndroid()
     const {
   return search::IsWebUiNtpEnabledForDesktopAndroid();
-}
-
-void ChromeAutocompleteProviderClient::OpenSharingHub() {
-#if !BUILDFLAG(IS_ANDROID)
-  if (BrowserWindowInterface* const bwi =
-          GetLastActiveBrowserWindowInterfaceWithAnyProfile()) {
-    chrome::ExecuteCommand(bwi, IDC_SHARING_HUB);
-  }
-#endif  // !BUILDFLAG(IS_ANDROID)
 }
 
 void ChromeAutocompleteProviderClient::NewIncognitoWindow() {

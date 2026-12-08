@@ -44,10 +44,6 @@ bool AutocompleteProviderClient::IsIncognitoModeAvailable() const {
   return true;
 }
 
-bool AutocompleteProviderClient::IsSharingHubAvailable() const {
-  return false;
-}
-
 bool AutocompleteProviderClient::IsLensEnabled() const {
   return false;
 }

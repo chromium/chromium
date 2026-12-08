@@ -1637,60 +1637,6 @@ class OmniboxPedalViewChromeHistory : public OmniboxPedal {
 
 // =============================================================================
 
-#if !BUILDFLAG(IS_ANDROID)
-class OmniboxPedalShareThisPage : public OmniboxPedal {
- public:
-  OmniboxPedalShareThisPage()
-      : OmniboxPedal(
-            OmniboxPedalId::SHARE_THIS_PAGE,
-            LabelStrings(IDS_OMNIBOX_PEDAL_SHARE_THIS_PAGE_HINT,
-                         IDS_OMNIBOX_PEDAL_SHARE_THIS_PAGE_SUGGESTION_CONTENTS,
-                         IDS_ACC_OMNIBOX_PEDAL_SHARE_THIS_PAGE_SUFFIX,
-                         IDS_ACC_OMNIBOX_PEDAL_SHARE_THIS_PAGE),
-            GURL()) {}
-
-  std::vector<SynonymGroupSpec> SpecifySynonymGroups(
-      bool locale_is_english) const override {
-    if (locale_is_english) {
-      return {
-          {
-              true,
-              true,
-              IDS_OMNIBOX_PEDAL_SYNONYMS_SHARE_THIS_PAGE_ONE_REQUIRED_SHARE_LINK_WITH_QR_CODE,
-          },
-      };
-    } else {
-      return {
-          {
-              true,
-              true,
-              IDS_OMNIBOX_PEDAL_SYNONYMS_SHARE_THIS_PAGE_ONE_REQUIRED_SHARE_THIS_PAGE,
-          },
-      };
-    }
-  }
-
-  const gfx::VectorIcon& GetVectorIcon() const override {
-    return GetSharingHubVectorIcon();
-  }
-
-  bool IsReadyToTrigger(
-      const AutocompleteInput& input,
-      const AutocompleteProviderClient& client) const override {
-    return client.IsSharingHubAvailable();
-  }
-
-  void Execute(ExecutionContext& context) const override {
-    context.client_->OpenSharingHub();
-  }
-
- protected:
-  ~OmniboxPedalShareThisPage() override = default;
-};
-#endif  // !BUILDFLAG(IS_ANDROID)
-
-// =============================================================================
-
 class OmniboxPedalManageChromeAccessibility : public OmniboxPedal {
  public:
   OmniboxPedalManageChromeAccessibility()
@@ -1995,26 +1941,6 @@ class OmniboxPedalSetChromeAsDefaultBrowser : public OmniboxPedal {
 
 // =============================================================================
 
-const gfx::VectorIcon& GetSharingHubVectorIcon() {
-#if BUILDFLAG(IS_MAC)
-  return features::IsRoundedIconsEnabled()
-             ? omnibox::kIosShareIcon
-             : omnibox::kShareMacChromeRefreshOldIcon;
-#elif BUILDFLAG(IS_WIN)
-  return features::IsRoundedIconsEnabled()
-             ? omnibox::kShareWindowsIcon
-             : omnibox::kShareWinChromeRefreshOldIcon;
-#elif BUILDFLAG(IS_LINUX)
-  return features::IsRoundedIconsEnabled()
-             ? omnibox::kSendIcon
-             : omnibox::kShareLinuxChromeRefreshOldIcon;
-#else
-  return features::IsRoundedIconsEnabled()
-             ? omnibox::kShareIcon
-             : omnibox::kShareChromeRefreshOldIcon;
-#endif
-}
-
 // NOTE: When `testing` is true, all platform-appropriate pedals should be
 // instantiated so that realbox icon checks can detect missing icons for
 // pedals that may or may not be instantiated according to flag states.
@@ -2092,10 +2018,6 @@ GetPedalImplementations(OmniboxPedalProfileType profile_type,
   add(new OmniboxPedalManageChromeDownloads());
   add(new OmniboxPedalViewChromeHistory());
 #if !BUILDFLAG(IS_CHROMEOS)
-  // The sharing hub pedal is intentionally excluded
-  // on ChromeOS because the sharing hub experience on that
-  // platform is different from other desktop platforms.
-  add(new OmniboxPedalShareThisPage());
   add(new OmniboxPedalManageChromeAccessibility());
   add(new OmniboxPedalSetChromeAsDefaultBrowser());
 #else   // !BUILDFLAG(IS_CHROMEOS)

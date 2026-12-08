@@ -880,7 +880,7 @@ chromium-metrics-reviews@google.com.
   <int value="31" label="Manage Chrome settings"/>
   <int value="32" label="Manage Chrome downloads"/>
   <int value="33" label="View Chrome history"/>
-  <int value="34" label="Share this page"/>
+  <int value="34" label="(Obsolete) Share this page"/>
   <int value="35" label="Manage Chrome accessibility"/>
   <int value="36" label="Customize Chrome fonts"/>
   <int value="37" label="Manage Chrome themes"/>

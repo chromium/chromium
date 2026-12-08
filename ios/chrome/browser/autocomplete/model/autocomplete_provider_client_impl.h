@@ -117,7 +117,6 @@ class AutocompleteProviderClientImpl : public AutocompleteProviderClient {
   void set_in_background_state(bool in_background_state) override;
 
   // OmniboxAction::Client implementation.
-  void OpenSharingHub() override {}
   void NewIncognitoWindow() override {}
   void OpenIncognitoClearBrowsingDataDialog() override {}
   void CloseIncognitoWindows() override {}

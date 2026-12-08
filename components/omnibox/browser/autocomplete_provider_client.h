@@ -229,9 +229,6 @@ class AutocompleteProviderClient : public OmniboxAction::Client {
   // Returns whether user is currently allowed to enter incognito mode.
   virtual bool IsIncognitoModeAvailable() const;
 
-  // Returns true if the sharing hub command is enabled.
-  virtual bool IsSharingHubAvailable() const;
-
   // Returns true if the current profile is eligible for Lens. This is used to
   // control whether Lens entrypoints can be shown during this browsing session.
   // Can be changed on demand via enterprise policy.
