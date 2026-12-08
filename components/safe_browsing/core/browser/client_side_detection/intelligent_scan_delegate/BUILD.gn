@@ -15,6 +15,29 @@ source_set("intelligent_scan_delegate") {
   ]
 }
 
+source_set("intelligent_scan_delegate_base") {
+  sources = [
+    "intelligent_scan_delegate_base.cc",
+    "intelligent_scan_delegate_base.h",
+  ]
+
+  public_deps = [
+    ":intelligent_scan_delegate",
+    "//base",
+    "//components/prefs",
+  ]
+
+  deps = [
+    "//components/optimization_guide/core:core_util",
+    "//components/optimization_guide/core:features",
+    "//components/optimization_guide/core:model_execution",
+    "//components/optimization_guide/proto:optimization_guide_proto",
+    "//components/safe_browsing/core/common:features",
+    "//components/safe_browsing/core/common:safe_browsing_prefs",
+    "//components/safe_browsing/core/common/proto:csd_proto",
+  ]
+}
+
 source_set("unit_tests") {
   testonly = true
   sources = [ "intelligent_scan_delegate_unittest.cc" ]
