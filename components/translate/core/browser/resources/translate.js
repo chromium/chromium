@@ -342,7 +342,9 @@ cr.googleTranslate = (function() {
      * any performed translation.  Does nothing if the page was not translated.
      */
     revert() {
-      lib.restore();
+      if (libReady) {
+        lib.restore();
+      }
     },
 
     /**

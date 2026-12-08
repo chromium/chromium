@@ -110,6 +110,19 @@ class TranslateScriptBrowserTest : public ChromeRenderViewTest {
     return ExecuteScriptAndGetBoolResult(kLibReady);
   }
 
+  bool ExecuteScriptAndGetBoolResult(const std::string& script) {
+    WebScriptSource source =
+        WebScriptSource(blink::WebString::FromAscii(script));
+    v8::HandleScope handle_scope(
+        GetMainFrame()->GetAgentGroupScheduler()->Isolate());
+    v8::Local<v8::Value> result =
+        GetMainFrame()->ExecuteScriptAndReturnValue(source);
+    if (result.IsEmpty() || !result->IsBoolean()) {
+      NOTREACHED();
+    }
+    return result.As<v8::Boolean>()->Value();
+  }
+
  private:
   double ExecuteScriptAndGetNumberResult(const std::string& script) {
     WebScriptSource source =
@@ -124,19 +137,6 @@ class TranslateScriptBrowserTest : public ChromeRenderViewTest {
       NOTREACHED();
     }
     return result.As<v8::Number>()->Value();
-  }
-
-  bool ExecuteScriptAndGetBoolResult(const std::string& script) {
-    WebScriptSource source =
-        WebScriptSource(blink::WebString::FromAscii(script));
-    v8::HandleScope handle_scope(
-        GetMainFrame()->GetAgentGroupScheduler()->Isolate());
-    v8::Local<v8::Value> result =
-        GetMainFrame()->ExecuteScriptAndReturnValue(source);
-    if (result.IsEmpty() || !result->IsBoolean()) {
-      NOTREACHED();
-    }
-    return result.As<v8::Boolean>()->Value();
   }
 };
 
@@ -250,6 +250,20 @@ TEST_F(TranslateScriptBrowserTest, CallbackGetNumberError2) {
   EXPECT_EQ(
       std::to_underlying(translate::TranslateErrors::UNSUPPORTED_LANGUAGE),
       GetErrorCode());
+}
+
+// Test if cr.googleTranslate.revert() is a no-op when the element library has
+// not finished loading yet.
+TEST_F(TranslateScriptBrowserTest, RevertBeforeElementLoadDoesNotThrow) {
+  std::string script =
+      ui::ResourceBundle::GetSharedInstance().LoadDataResourceString(
+          IDR_TRANSLATE_JS);
+  ExecuteScript(script);
+
+  EXPECT_FALSE(IsLibReady());
+  EXPECT_TRUE(ExecuteScriptAndGetBoolResult(
+      "(() => { try { cr.googleTranslate.revert(); return true; } "
+      "catch (e) { return false; } })()"));
 }
 
 // TODO(toyoshim): Add test for onLoadJavaScript.

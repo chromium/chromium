@@ -338,10 +338,7 @@ void ContentTranslateDriver::RevertTranslation(int page_seq_no) {
     it->second.main_agent->RevertTranslation();
   }
 
-  if (it->second.side_panel_agent.is_bound() &&
-      std::exchange(it->second.side_panel_agent_translated, false)) {
-    it->second.side_panel_agent->RevertTranslation();
-  }
+  RevertSidePanelTranslationIfNeeded(it->second);
 }
 
 bool ContentTranslateDriver::IsIncognito() const {
@@ -485,9 +482,7 @@ void ContentTranslateDriver::MaybeRetranslatePdf() {
 
   // The translate script ignores a translation to the language it already
   // translated to, so revert first so that it translates the redrawn content.
-  if (std::exchange(it->second.side_panel_agent_translated, false)) {
-    it->second.side_panel_agent->RevertTranslation();
-  }
+  RevertSidePanelTranslationIfNeeded(it->second);
   translate_manager_->TranslatePage(language_state->source_language(),
                                     language_state->current_language(),
                                     /*triggered_from_menu=*/false);
@@ -550,6 +545,17 @@ void ContentTranslateDriver::DidFinishNavigation(
       navigation_handle->IsSameDocument(),
       navigation_handle->IsInPrimaryMainFrame(), reload,
       navigation_handle->GetHrefTranslate(), navigation_from_google);
+
+  if (!navigation_handle->IsSameDocument()) {
+    // The Reading Mode side panel WebContents does not navigate with the main
+    // page. Revert any active translation in the persistent side panel agent so
+    // its injected Translate library does not remain in a stale translated
+    // state for the new document.
+    auto it = translate_agents_.find(active_page_seq_no_);
+    if (it != translate_agents_.end()) {
+      RevertSidePanelTranslationIfNeeded(it->second);
+    }
+  }
 }
 
 void ContentTranslateDriver::OnPageAway(int page_seq_no) {
@@ -558,6 +564,7 @@ void ContentTranslateDriver::OnPageAway(int page_seq_no) {
     return;
   }
   it->second.main_agent.reset();
+  it->second.main_agent_translated = false;
   if (!it->second.side_panel_agent.is_bound()) {
     translate_agents_.erase(it);
   }
@@ -569,6 +576,7 @@ void ContentTranslateDriver::OnSidePanelAway(int page_seq_no) {
     return;
   }
   it->second.side_panel_agent.reset();
+  it->second.side_panel_agent_translated = false;
   if (!it->second.main_agent.is_bound()) {
     translate_agents_.erase(it);
   }
@@ -827,5 +835,14 @@ void ContentTranslateDriver::BindMainTranslateAgent(
   agents.main_agent.set_disconnect_handler(
       base::BindOnce(&ContentTranslateDriver::OnPageAway,
                      base::Unretained(this), page_seq_no));
+}
+
+void ContentTranslateDriver::RevertSidePanelTranslationIfNeeded(
+    PageAgents& agents) {
+  // Untranslated agents lack the injected translate script (NOTREACHED).
+  if (agents.side_panel_agent.is_bound() &&
+      std::exchange(agents.side_panel_agent_translated, false)) {
+    agents.side_panel_agent->RevertTranslation();
+  }
 }
 }  // namespace translate

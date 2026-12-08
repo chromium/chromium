@@ -104,6 +104,8 @@ class MockTranslateAgent : public translate::mojom::TranslateAgent {
     receiver_.reset();
   }
 
+  void FlushForTesting() { receiver_.FlushForTesting(); }
+
   bool called_translate_ = false;
   bool called_revert_ = false;
   bool hold_translate_callback_ = false;
@@ -581,13 +583,22 @@ TEST_F(ContentTranslateDriverTest, PageReloadPreservesSidePanelAgent) {
   // 3. Navigate/Reload to same or new URL. This changes the MainFrame PageUkmSourceId.
   NavigateAndCommit(GURL("https://example.com/reloaded"));
 
-  // 4. Register the new page.
+  // Navigating to a new page should immediately revert any active translation
+  // in the preserved side panel agent.
+  EXPECT_TRUE(
+      base::test::RunUntil([&]() { return side_panel_agent.called_revert_; }));
+  side_panel_agent.called_revert_ = false;
+
+  // 4. Register the new page. The side panel agent should not be reverted a
+  // second time when migrated to the new sequence number.
   MockTranslateAgent main_agent2;
   translate::LanguageDetectionDetails main_details2;
   main_details2.url = GURL("https://example.com/reloaded");
   main_details2.adopted_language = "en";
   main_details2.is_model_reliable = true;
   driver_->RegisterPage(main_agent2.BindToNewPageRemote(), main_details2, true);
+  side_panel_agent.FlushForTesting();
+  EXPECT_FALSE(side_panel_agent.called_revert_);
 
   // The active page sequence number is updated to 2 (kSeqNo2).
   constexpr int kSeqNo2 = 2;
@@ -735,6 +746,168 @@ TEST_F(ContentTranslateDriverTest,
                         side_panel_details, true);
   driver_->RevertTranslation(kActiveSeqNo);
   flush_tasks();
+  EXPECT_FALSE(side_panel_agent.called_revert_);
+}
+
+// Navigating to a new document while Reading Mode is open and translated must
+// revert the persistent side panel agent so translating and reverting the new
+// page work cleanly.
+TEST_F(ContentTranslateDriverTest,
+       CrossDocumentNavigationRevertsTranslatedSidePanelAgent) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndEnableFeature(features::kImprovedReadAloud);
+
+  EXPECT_CALL(*mock_translate_client_, IsReadingModeOpen())
+      .WillRepeatedly(::testing::Return(true));
+  content::WebContentsTester::For(web_contents())
+      ->SetMainFrameMimeType("text/html");
+
+  MockTranslateAgent main_agent1;
+  MockTranslateAgent side_panel_agent;
+
+  NavigateAndCommit(GURL("https://example.com/page1"));
+
+  translate::LanguageDetectionDetails main_details1;
+  main_details1.url = GURL("https://example.com/page1");
+  main_details1.adopted_language = "en";
+  main_details1.is_model_reliable = true;
+  driver_->RegisterPage(main_agent1.BindToNewPageRemote(), main_details1, true);
+
+  translate::LanguageDetectionDetails side_panel_details;
+  side_panel_details.url =
+      GURL("chrome-untrusted://read-anything-side-panel.top-chrome/");
+  side_panel_details.adopted_language = "en";
+  side_panel_details.is_model_reliable = true;
+  driver_->RegisterPage(side_panel_agent.BindToNewPageRemote(),
+                        side_panel_details, true);
+
+  constexpr int kSeqNo1 = 1;
+  driver_->TranslatePage(kSeqNo1, "script", "en", "fr");
+  EXPECT_TRUE(
+      base::test::RunUntil([&]() { return main_agent1.called_translate_; }));
+  EXPECT_TRUE(base::test::RunUntil(
+      [&]() { return side_panel_agent.called_translate_; }));
+  EXPECT_TRUE(translate_manager_->GetLanguageState()->IsPageTranslated());
+  side_panel_agent.called_translate_ = false;
+
+  // Cross-document navigation reverts the persistent side panel agent before
+  // the new page even registers.
+  NavigateAndCommit(GURL("https://example.com/page2"));
+  EXPECT_TRUE(
+      base::test::RunUntil([&]() { return side_panel_agent.called_revert_; }));
+  side_panel_agent.called_revert_ = false;
+
+  // Register the new page; side_panel_agent should not be reverted again.
+  MockTranslateAgent main_agent2;
+  translate::LanguageDetectionDetails main_details2;
+  main_details2.url = GURL("https://example.com/page2");
+  main_details2.adopted_language = "en";
+  main_details2.is_model_reliable = true;
+  driver_->RegisterPage(main_agent2.BindToNewPageRemote(), main_details2, true);
+  side_panel_agent.FlushForTesting();
+  EXPECT_FALSE(side_panel_agent.called_revert_);
+
+  // Translating and reverting the new page should work on both agents.
+  constexpr int kSeqNo2 = 2;
+  driver_->TranslatePage(kSeqNo2, "script", "en", "fr");
+  EXPECT_TRUE(
+      base::test::RunUntil([&]() { return main_agent2.called_translate_; }));
+  EXPECT_TRUE(base::test::RunUntil(
+      [&]() { return side_panel_agent.called_translate_; }));
+  EXPECT_TRUE(translate_manager_->GetLanguageState()->IsPageTranslated());
+
+  driver_->RevertTranslation(kSeqNo2);
+  EXPECT_TRUE(
+      base::test::RunUntil([&]() { return main_agent2.called_revert_; }));
+  EXPECT_TRUE(
+      base::test::RunUntil([&]() { return side_panel_agent.called_revert_; }));
+}
+
+// Navigating away when the side panel agent was never translated must not send
+// RevertTranslation(), because the translate script was never injected.
+TEST_F(ContentTranslateDriverTest,
+       NavigationDoesNotRevertUntranslatedSidePanelAgent) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndEnableFeature(features::kImprovedReadAloud);
+
+  EXPECT_CALL(*mock_translate_client_, IsReadingModeOpen())
+      .WillRepeatedly(::testing::Return(true));
+  content::WebContentsTester::For(web_contents())
+      ->SetMainFrameMimeType("text/html");
+
+  MockTranslateAgent main_agent1;
+  MockTranslateAgent side_panel_agent;
+
+  NavigateAndCommit(GURL("https://example.com/page1"));
+
+  translate::LanguageDetectionDetails main_details1;
+  main_details1.url = GURL("https://example.com/page1");
+  main_details1.adopted_language = "en";
+  main_details1.is_model_reliable = true;
+  driver_->RegisterPage(main_agent1.BindToNewPageRemote(), main_details1, true);
+
+  translate::LanguageDetectionDetails side_panel_details;
+  side_panel_details.url =
+      GURL("chrome-untrusted://read-anything-side-panel.top-chrome/");
+  side_panel_details.adopted_language = "en";
+  side_panel_details.is_model_reliable = true;
+  driver_->RegisterPage(side_panel_agent.BindToNewPageRemote(),
+                        side_panel_details, true);
+
+  NavigateAndCommit(GURL("https://example.com/page2"));
+
+  MockTranslateAgent main_agent2;
+  translate::LanguageDetectionDetails main_details2;
+  main_details2.url = GURL("https://example.com/page2");
+  main_details2.adopted_language = "en";
+  main_details2.is_model_reliable = true;
+  driver_->RegisterPage(main_agent2.BindToNewPageRemote(), main_details2, true);
+
+  side_panel_agent.FlushForTesting();
+  EXPECT_FALSE(side_panel_agent.called_revert_);
+}
+
+// Same-document navigations (e.g. fragment links) preserve the page's
+// translated state, so the side panel agent must not be reverted.
+TEST_F(ContentTranslateDriverTest,
+       SameDocumentNavigationDoesNotRevertSidePanelAgent) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndEnableFeature(features::kImprovedReadAloud);
+
+  EXPECT_CALL(*mock_translate_client_, IsReadingModeOpen())
+      .WillRepeatedly(::testing::Return(true));
+  content::WebContentsTester::For(web_contents())
+      ->SetMainFrameMimeType("text/html");
+
+  MockTranslateAgent main_agent;
+  MockTranslateAgent side_panel_agent;
+
+  NavigateAndCommit(GURL("https://example.com/page1"));
+
+  translate::LanguageDetectionDetails main_details;
+  main_details.url = GURL("https://example.com/page1");
+  main_details.adopted_language = "en";
+  main_details.is_model_reliable = true;
+  driver_->RegisterPage(main_agent.BindToNewPageRemote(), main_details, true);
+
+  translate::LanguageDetectionDetails side_panel_details;
+  side_panel_details.url =
+      GURL("chrome-untrusted://read-anything-side-panel.top-chrome/");
+  side_panel_details.adopted_language = "en";
+  side_panel_details.is_model_reliable = true;
+  driver_->RegisterPage(side_panel_agent.BindToNewPageRemote(),
+                        side_panel_details, true);
+
+  constexpr int kSeqNo1 = 1;
+  driver_->TranslatePage(kSeqNo1, "script", "en", "fr");
+  EXPECT_TRUE(base::test::RunUntil(
+      [&]() { return side_panel_agent.called_translate_; }));
+
+  auto simulator = content::NavigationSimulator::CreateRendererInitiated(
+      GURL("https://example.com/page1#section"), main_rfh());
+  simulator->CommitSameDocument();
+
+  side_panel_agent.FlushForTesting();
   EXPECT_FALSE(side_panel_agent.called_revert_);
 }
 #endif  // !BUILDFLAG(IS_ANDROID)

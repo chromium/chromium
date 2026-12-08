@@ -195,6 +195,16 @@ class ContentTranslateDriver : public TranslateDriver,
     TranslateErrors error_type;
   };
 
+  // mojo::Remote<TranslateAgent> is the connection between this driver and a
+  // TranslateAgent (which are per RenderFrame). Each TranslateAgent has a
+  // |binding_| member, representing the other end of this pipe.
+  struct PageAgents {
+    mojo::Remote<mojom::TranslateAgent> main_agent;
+    mojo::Remote<mojom::TranslateAgent> side_panel_agent;
+    bool main_agent_translated = false;
+    bool side_panel_agent_translated = false;
+  };
+
   void OnAllPagesTranslated(const std::vector<TranslationResult>& results);
 
   // Starts timing the PDF translation in `timed_pdf_translation_`, if the
@@ -218,6 +228,10 @@ class ContentTranslateDriver : public TranslateDriver,
   void BindMainTranslateAgent(
       int page_seq_no,
       mojo::PendingRemote<mojom::TranslateAgent> translate_agent);
+
+  // Reverts any active translation in `agents.side_panel_agent` and clears
+  // `agents.side_panel_agent_translated` if the agent is bound and translated.
+  void RevertSidePanelTranslationIfNeeded(PageAgents& agents);
 
   void InitiateTranslationIfReload(
       content::NavigationHandle* navigation_handle);
@@ -246,15 +260,6 @@ class ContentTranslateDriver : public TranslateDriver,
 
   // Records mojo connections with all current alive pages.
   int next_page_seq_no_;
-  // mojo::Remote<TranslateAgent> is the connection between this driver and a
-  // TranslateAgent (which are per RenderFrame). Each TranslateAgent has a
-  // |binding_| member, representing the other end of this pipe.
-  struct PageAgents {
-    mojo::Remote<mojom::TranslateAgent> main_agent;
-    mojo::Remote<mojom::TranslateAgent> side_panel_agent;
-    bool main_agent_translated = false;
-    bool side_panel_agent_translated = false;
-  };
   std::map<int, PageAgents> translate_agents_;
 
   // Histogram to be notified about detected language of every page visited. Not
