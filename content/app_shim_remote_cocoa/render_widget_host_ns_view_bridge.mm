@@ -229,8 +229,8 @@ void RenderWidgetHostNSViewBridge::CancelComposition() {
 void RenderWidgetHostNSViewBridge::SetTextInputState(
     ui::TextInputType text_input_type,
     uint32_t flags) {
-  [cocoa_view_ setTextInputType:text_input_type];
   [cocoa_view_ setTextInputFlags:flags];
+  [cocoa_view_ setTextInputType:text_input_type];
 }
 
 void RenderWidgetHostNSViewBridge::SetTextSelection(const std::u16string& text,

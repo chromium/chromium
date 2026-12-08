@@ -5,8 +5,9 @@
 #import "content/app_shim_remote_cocoa/render_widget_host_view_cocoa.h"
 
 #include <AppKit/AppKit.h>
-#include <Carbon/Carbon.h>  // for <HIToolbox/Events.h>
+#include <Carbon/Carbon.h>  // for <HIToolbox/Events.h>, TSMGetActiveDocument
 #include <CoreGraphics/CoreGraphics.h>
+#import <objc/runtime.h>
 #include <unistd.h>
 
 #include <algorithm>
@@ -213,6 +214,39 @@ void ExtractUnderlines(NSAttributedString* string,
 }
 
 }  // namespace
+
+// TODO(https://crbug.com/560198210): Remove once FB25889481 is fixed in macOS.
+// Guards NSPopoverTouchBarItem's character picker button against a HIToolbox
+// null-deref crash when no NSTextInputContext or TSM document is active.
+@interface CharacterPickerTouchBarItemTarget : NSObject
+- (instancetype)initWithPopoverItem:(NSPopoverTouchBarItem*)item;
+- (void)showCharacterPicker:(id)sender;
+@end
+
+@implementation CharacterPickerTouchBarItemTarget {
+  NSPopoverTouchBarItem* __weak _item;
+}
+
+- (instancetype)initWithPopoverItem:(NSPopoverTouchBarItem*)item {
+  if ((self = [super init])) {
+    _item = item;
+  }
+  return self;
+}
+
+- (void)showCharacterPicker:(id)sender {
+  // Query +currentInputContext first so AppKit syncs with firstResponder
+  // before checking TSMGetActiveDocument().
+  if (![NSTextInputContext currentInputContext] || !TSMGetActiveDocument()) {
+    // Unlike the Touch Bar popover, the standard Character Palette
+    // handles a missing active TSM document.
+    [NSApp orderFrontCharacterPalette:sender];
+    return;
+  }
+  [_item showPopover:sender];
+}
+
+@end
 
 // RenderWidgetHostViewCocoa ---------------------------------------------------
 
@@ -887,6 +921,17 @@ static NSWindow* __weak _deferredResignKeyWindow;
   _textInputType = textInputType;
 
   [self invalidateTouchBar];
+}
+
+- (void)setTextInputFlags:(int)textInputFlags {
+  const bool wasPassword =
+      (_textInputFlags & ui::TEXT_INPUT_FLAG_HAS_BEEN_PASSWORD) != 0;
+  const bool isPassword =
+      (textInputFlags & ui::TEXT_INPUT_FLAG_HAS_BEEN_PASSWORD) != 0;
+  _textInputFlags = textInputFlags;
+  if (wasPassword != isPassword) {
+    [self invalidateTouchBar];
+  }
 }
 
 - (std::u16string)selectedText {
@@ -3350,15 +3395,33 @@ extern NSString* NSTextInputReplacementRangeAttributeName;
     touchBar.customizationIdentifier = ui::GetTouchBarId(kWebContentTouchBarId);
     touchBar.templateItems = [NSSet setWithObject:_candidateListTouchBarItem];
     bool includeEmojiPicker =
-        _textInputType == ui::TEXT_INPUT_TYPE_TEXT ||
-        _textInputType == ui::TEXT_INPUT_TYPE_SEARCH ||
-        _textInputType == ui::TEXT_INPUT_TYPE_TEXT_AREA ||
-        _textInputType == ui::TEXT_INPUT_TYPE_CONTENT_EDITABLE;
+        (_textInputType == ui::TEXT_INPUT_TYPE_TEXT ||
+         _textInputType == ui::TEXT_INPUT_TYPE_SEARCH ||
+         _textInputType == ui::TEXT_INPUT_TYPE_TEXT_AREA ||
+         _textInputType == ui::TEXT_INPUT_TYPE_CONTENT_EDITABLE) &&
+        !(_textInputFlags & ui::TEXT_INPUT_FLAG_HAS_BEEN_PASSWORD);
     if (includeEmojiPicker) {
       touchBar.defaultItemIdentifiers = @[
         NSTouchBarItemIdentifierCharacterPicker,
         NSTouchBarItemIdentifierCandidateList
       ];
+      // TODO(https://crbug.com/560198210): Remove once FB25889481 is fixed.
+      if (auto* characterPickerItem =
+              base::apple::ObjCCast<NSPopoverTouchBarItem>([touchBar
+                  itemForIdentifier:NSTouchBarItemIdentifierCharacterPicker])) {
+        if (auto* button = base::apple::ObjCCast<NSControl>(
+                characterPickerItem.collapsedRepresentation)) {
+          static const char kCharacterPickerTargetKey = 0;
+          CharacterPickerTouchBarItemTarget* target =
+              [[CharacterPickerTouchBarItemTarget alloc]
+                  initWithPopoverItem:characterPickerItem];
+          objc_setAssociatedObject(characterPickerItem,
+                                   &kCharacterPickerTargetKey, target,
+                                   OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+          button.target = target;
+          button.action = @selector(showCharacterPicker:);
+        }
+      }
     } else {
       touchBar.defaultItemIdentifiers =
           @[ NSTouchBarItemIdentifierCandidateList ];
