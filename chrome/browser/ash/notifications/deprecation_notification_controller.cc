@@ -7,13 +7,14 @@
 #include <string>
 
 #include "ash/accelerators/accelerator_controller_impl.h"
+#include "ash/accelerators/accelerator_notifications.h"
 #include "ash/constants/notifier_catalogs.h"
 #include "ash/public/cpp/notification_utils.h"
 #include "ash/resources/vector_icons/vector_icons.h"
-#include "ash/session/session_controller_impl.h"
 #include "ash/shell.h"
-#include "ash/shell_delegate.h"
 #include "ash/strings/grit/ash_strings.h"
+#include "base/functional/bind.h"
+#include "base/memory/scoped_refptr.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/strings/utf_string_conversions.h"
 #include "ui/base/l10n/l10n_util.h"
@@ -97,10 +98,7 @@ void DeprecationNotificationController::ShowNotification(
     const std::u16string& message_body) {
   auto on_click_handler =
       base::MakeRefCounted<message_center::HandleNotificationClickDelegate>(
-          base::BindRepeating([]() {
-            if (!Shell::Get()->session_controller()->IsUserSessionBlocked())
-              Shell::Get()->shell_delegate()->OpenKeyboardShortcutHelpPage();
-          }));
+          base::BindRepeating(&OpenKeyboardShortcutHelpPageIfAllowed));
 
   auto notification = CreateSystemNotificationPtr(
       message_center::NOTIFICATION_TYPE_SIMPLE, id,

@@ -29,6 +29,10 @@ ASH_EXPORT void MaybeShowDeprecatedAcceleratorNotification(
     AcceleratorAction action_id,
     const char* pref_name);
 
+// Opens the keyboard shortcut help page unless the user session is blocked or
+// a window is pinned.
+ASH_EXPORT void OpenKeyboardShortcutHelpPageIfAllowed();
+
 ASH_EXPORT void ShowDockedMagnifierNotification();
 
 ASH_EXPORT void ShowDockedMagnifierDisabledByAdminNotification(

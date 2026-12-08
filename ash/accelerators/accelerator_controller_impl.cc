@@ -641,6 +641,14 @@ bool AcceleratorControllerImpl::AcceleratorPressed(
     return false;
   }
 
+  // `CanPerformAction()` returns true for
+  // `RESTRICTION_PREVENT_PROCESSING_AND_PROPAGATION` so the key event is
+  // consumed. Return before deprecated-accelerator handling so restricted
+  // actions neither show a notification nor run `PerformAction()`.
+  if (GetAcceleratorProcessingRestriction(*action) != RESTRICTION_NONE) {
+    return ShouldActionConsumeKeyEvent(*action);
+  }
+
   // Handling the deprecated accelerators (if any) only if action can be
   // performed.
   if (MaybeDeprecatedAcceleratorPressed(*action, accelerator) ==

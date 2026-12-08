@@ -22,6 +22,7 @@
 #include "ash/strings/grit/ash_strings.h"
 #include "ash/system/model/enterprise_domain_model.h"
 #include "ash/system/model/system_tray_model.h"
+#include "ash/wm/screen_pinning_controller.h"
 #include "base/json/values_util.h"
 #include "base/strings/string_split.h"
 #include "base/strings/utf_string_conversions.h"
@@ -212,7 +213,11 @@ void MaybeShowDeprecatedAcceleratorNotification(const char* notification_id,
     return;
   }
 
-  if (!IsActiveUserSession()) {
+  // Guarded here in addition to `AcceleratorControllerImpl::AcceleratorPressed`
+  // so direct callers and any future unrestricted deprecated actions cannot
+  // show notifications while a window is pinned.
+  if (!IsActiveUserSession() ||
+      Shell::Get()->screen_pinning_controller()->IsPinned()) {
     return;
   }
 
@@ -250,14 +255,18 @@ void MaybeShowDeprecatedAcceleratorNotification(const char* notification_id,
   const std::u16string message =
       GetNotificationText(message_id, new_shortcut_id);
   auto on_click_handler = base::MakeRefCounted<HandleNotificationClickDelegate>(
-      base::BindRepeating([]() {
-        if (!Shell::Get()->session_controller()->IsUserSessionBlocked())
-          Shell::Get()->shell_delegate()->OpenKeyboardShortcutHelpPage();
-      }));
+      base::BindRepeating(&OpenKeyboardShortcutHelpPageIfAllowed));
 
   CreateAndShowNotification(
       notification_id, NotificationCatalogName::kDeprecatedAccelerator, title,
       message, kNotificationKeyboardIcon, on_click_handler);
+}
+
+void OpenKeyboardShortcutHelpPageIfAllowed() {
+  if (!Shell::Get()->session_controller()->IsUserSessionBlocked() &&
+      !Shell::Get()->screen_pinning_controller()->IsPinned()) {
+    Shell::Get()->shell_delegate()->OpenKeyboardShortcutHelpPage();
+  }
 }
 
 void ShowDockedMagnifierNotification() {

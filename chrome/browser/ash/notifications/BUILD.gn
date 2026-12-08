@@ -126,6 +126,7 @@ source_set("unit_tests") {
     "//content/test:test_support",
     "//testing/gmock",
     "//testing/gtest",
+    "//ui/aura",
     "//ui/base",
     "//ui/message_center",
     "//ui/views",

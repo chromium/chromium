@@ -4,15 +4,40 @@
 
 #include "chrome/browser/ash/notifications/deprecation_notification_controller.h"
 
+#include <memory>
+#include <optional>
+#include <utility>
+
 #include "ash/accelerators/accelerator_controller_impl.h"
 #include "ash/shell.h"
+#include "ash/test/ash_test_helper.h"
+#include "ash/test_shell_delegate.h"
+#include "ash/wm/window_pin_util.h"
+#include "ash/wm/window_state.h"
+#include "base/memory/raw_ptr.h"
 #include "chrome/test/base/chrome_ash_test_base.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "ui/aura/window.h"
 #include "ui/message_center/fake_message_center.h"
+#include "ui/message_center/public/cpp/notification.h"
 
 namespace ash {
 
 namespace {
+
+class HelpPageCountingShellDelegate : public TestShellDelegate {
+ public:
+  void OpenKeyboardShortcutHelpPage() const override {
+    ++open_keyboard_shortcut_help_page_count_;
+  }
+
+  int open_keyboard_shortcut_help_page_count() const {
+    return open_keyboard_shortcut_help_page_count_;
+  }
+
+ private:
+  mutable int open_keyboard_shortcut_help_page_count_ = 0;
+};
 
 class DeprecationNotificationControllerTest : public ChromeAshTestBase {
  protected:
@@ -23,10 +48,23 @@ class DeprecationNotificationControllerTest : public ChromeAshTestBase {
       const DeprecationNotificationControllerTest&) = delete;
   ~DeprecationNotificationControllerTest() override = default;
 
+  void SetUpInitParams(AshTestHelper::InitParams& init_params) override {
+    ChromeAshTestBase::SetUpInitParams(init_params);
+    auto delegate = std::make_unique<HelpPageCountingShellDelegate>();
+    shell_delegate_ = delegate.get();
+    init_params.delegate = std::move(delegate);
+  }
+
+  void TearDown() override {
+    shell_delegate_ = nullptr;
+    ChromeAshTestBase::TearDown();
+  }
+
   // |message_center_| must be declared before |controller_| since it is an
   // argument to it's constructor.
   message_center::FakeMessageCenter message_center_;
   DeprecationNotificationController controller_;
+  raw_ptr<HelpPageCountingShellDelegate> shell_delegate_ = nullptr;
 };
 
 }  // namespace
@@ -109,6 +147,30 @@ TEST_F(DeprecationNotificationControllerTest,
   EXPECT_EQ(message_center_.NotificationCount(), expected_notification_count++);
   controller_.NotifyDeprecatedSixPackKeyRewrite(ui::VKEY_NEXT);
   EXPECT_EQ(message_center_.NotificationCount(), expected_notification_count++);
+}
+
+TEST_F(DeprecationNotificationControllerTest,
+       NotificationClickBlockedWhilePinned) {
+  ASSERT_TRUE(controller_.NotifyDeprecatedRightClickRewrite());
+  auto notifications = message_center_.GetNotifications();
+  ASSERT_EQ(1u, notifications.size());
+  message_center::Notification* notification = *notifications.begin();
+
+  std::unique_ptr<aura::Window> window = CreateTestWindowInShell({});
+  for (bool trusted : {true, false}) {
+    SCOPED_TRACE(trusted);
+    PinWindow(window.get(), trusted);
+    ASSERT_TRUE(WindowState::Get(window.get())->IsPinned());
+
+    notification->delegate()->Click(std::nullopt, std::nullopt);
+    EXPECT_EQ(0, shell_delegate_->open_keyboard_shortcut_help_page_count());
+
+    UnpinWindow(window.get());
+    ASSERT_FALSE(WindowState::Get(window.get())->IsPinned());
+  }
+
+  notification->delegate()->Click(std::nullopt, std::nullopt);
+  EXPECT_EQ(1, shell_delegate_->open_keyboard_shortcut_help_page_count());
 }
 
 }  // namespace ash

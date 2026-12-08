@@ -2,6 +2,7 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
+#include <memory>
 #include <optional>
 #include <utility>
 
@@ -52,7 +53,9 @@
 #include "ash/system/toast/anchored_nudge_manager_impl.h"
 #include "ash/system/unified/unified_system_tray.h"
 #include "ash/test/ash_test_base.h"
+#include "ash/test/ash_test_helper.h"
 #include "ash/test_media_client.h"
+#include "ash/test_shell_delegate.h"
 #include "ash/wm/lock_state_controller.h"
 #include "ash/wm/overview/overview_controller.h"
 #include "ash/wm/overview/overview_item.h"
@@ -61,6 +64,7 @@
 #include "ash/wm/tablet_mode/tablet_mode_controller.h"
 #include "ash/wm/tablet_mode/tablet_mode_controller_test_api.h"
 #include "ash/wm/test/test_session_state_animator.h"
+#include "ash/wm/window_pin_util.h"
 #include "ash/wm/window_positioning_utils.h"
 #include "ash/wm/window_state.h"
 #include "ash/wm/window_util.h"
@@ -79,6 +83,7 @@
 #include "base/test/run_until.h"
 #include "base/test/scoped_chromeos_version_info.h"
 #include "base/test/scoped_feature_list.h"
+#include "base/time/time.h"
 #include "chromeos/ui/base/window_state_type.h"
 #include "chromeos/ui/frame/caption_buttons/frame_caption_button_container_view.h"
 #include "chromeos/ui/frame/caption_buttons/frame_size_button.h"
@@ -94,6 +99,7 @@
 #include "ui/accessibility/accessibility_features.h"
 #include "ui/aura/client/aura_constants.h"
 #include "ui/aura/test/test_windows.h"
+#include "ui/aura/window.h"
 #include "ui/base/accelerators/accelerator.h"
 #include "ui/base/accelerators/media_keys_util.h"
 #include "ui/base/accelerators/test_accelerator_target.h"
@@ -353,6 +359,20 @@ class VoidEventHandler : public ui::EventHandler {
 
  private:
   int num_events_received_ = 0;
+};
+
+class HelpPageCountingShellDelegate : public TestShellDelegate {
+ public:
+  void OpenKeyboardShortcutHelpPage() const override {
+    ++open_keyboard_shortcut_help_page_count_;
+  }
+
+  int open_keyboard_shortcut_help_page_count() const {
+    return open_keyboard_shortcut_help_page_count_;
+  }
+
+ private:
+  mutable int open_keyboard_shortcut_help_page_count_ = 0;
 };
 
 }  // namespace
@@ -2912,6 +2932,18 @@ class DeprecatedAcceleratorTester : public AcceleratorControllerTest {
 
   ~DeprecatedAcceleratorTester() override = default;
 
+  void SetUpInitParams(AshTestHelper::InitParams& init_params) override {
+    AcceleratorControllerTest::SetUpInitParams(init_params);
+    auto delegate = std::make_unique<HelpPageCountingShellDelegate>();
+    shell_delegate_ = delegate.get();
+    init_params.delegate = std::move(delegate);
+  }
+
+  void TearDown() override {
+    shell_delegate_ = nullptr;
+    AcceleratorControllerTest::TearDown();
+  }
+
   ui::Accelerator CreateAccelerator(const AcceleratorData& data) const {
     ui::Accelerator result(data.keycode, data.modifiers);
     result.set_key_state(data.trigger_on_press
@@ -2934,6 +2966,9 @@ class DeprecatedAcceleratorTester : public AcceleratorControllerTest {
   bool IsMessageCenterEmpty() const {
     return message_center()->GetVisibleNotifications().empty();
   }
+
+ protected:
+  raw_ptr<HelpPageCountingShellDelegate> shell_delegate_ = nullptr;
 };
 
 TEST_F(DeprecatedAcceleratorTester, TestDeprecatedAcceleratorsBehavior) {
@@ -2998,6 +3033,100 @@ TEST_F(DeprecatedAcceleratorTester, NoNotificationIfReplacementMissing) {
 
     ResetStateIfNeeded();
   }
+}
+
+TEST_F(DeprecatedAcceleratorTester, DeprecatedAcceleratorsBlockedWhilePinned) {
+  std::unique_ptr<aura::Window> window = CreateTestWindowInShell({});
+  PrefService* prefs =
+      Shell::Get()->session_controller()->GetActivePrefService();
+
+  for (bool trusted : {true, false}) {
+    SCOPED_TRACE(trusted);
+    PinWindow(window.get(), trusted);
+    ASSERT_TRUE(WindowState::Get(window.get())->IsPinned());
+
+    for (const AcceleratorData& entry : kDeprecatedAccelerators) {
+      EXPECT_TRUE(IsMessageCenterEmpty());
+      // Restricted deprecated accelerators should be consumed without showing a
+      // notification or consuming the nudge quota.
+      EXPECT_TRUE(ProcessInController(CreateAccelerator(entry)));
+      EXPECT_TRUE(IsMessageCenterEmpty());
+    }
+    EXPECT_TRUE(
+        prefs->GetDict(prefs::kDeprecatedAcceleratorNotificationsShownCounts)
+            .empty());
+
+    UnpinWindow(window.get());
+    ASSERT_FALSE(WindowState::Get(window.get())->IsPinned());
+  }
+
+  const AcceleratorData& first_entry = kDeprecatedAccelerators[0];
+  const DeprecatedAcceleratorData* first_data =
+      test_api_->GetDeprecatedAcceleratorData(first_entry.action);
+  ASSERT_TRUE(first_data);
+  ProcessInController(CreateAccelerator(first_entry));
+  EXPECT_TRUE(ContainsDeprecatedAcceleratorNotification(
+      first_data->uma_histogram_name));
+}
+
+TEST_F(DeprecatedAcceleratorTester,
+       DeprecatedAcceleratorNotificationBlockedWhilePinned) {
+  const AcceleratorData& entry = kDeprecatedAccelerators[0];
+  const DeprecatedAcceleratorData* data =
+      test_api_->GetDeprecatedAcceleratorData(entry.action);
+  ASSERT_TRUE(data);
+
+  // Show the notification before pinning, then pin the window and click it.
+  ProcessInController(CreateAccelerator(entry));
+  ASSERT_TRUE(
+      ContainsDeprecatedAcceleratorNotification(data->uma_histogram_name));
+
+  std::unique_ptr<aura::Window> window = CreateTestWindowInShell({});
+  for (bool trusted : {true, false}) {
+    SCOPED_TRACE(trusted);
+    PinWindow(window.get(), trusted);
+    ASSERT_TRUE(WindowState::Get(window.get())->IsPinned());
+
+    message_center()->ClickOnNotification(data->uma_histogram_name);
+    EXPECT_EQ(0, shell_delegate_->open_keyboard_shortcut_help_page_count());
+
+    UnpinWindow(window.get());
+    ASSERT_FALSE(WindowState::Get(window.get())->IsPinned());
+  }
+
+  // Direct calls to show the notification while pinned should also be ignored.
+  RemoveAllNotifications();
+  {
+    PrefService* prefs =
+        Shell::Get()->session_controller()->GetActivePrefService();
+    ScopedDictPrefUpdate time_update(
+        prefs, prefs::kDeprecatedAcceleratorNotificationsLastShown);
+    time_update->Set(data->pref_name,
+                     base::TimeToValue(base::Time::Now() - base::Hours(24)));
+  }
+  for (bool trusted : {true, false}) {
+    SCOPED_TRACE(trusted);
+    PinWindow(window.get(), trusted);
+    ASSERT_TRUE(WindowState::Get(window.get())->IsPinned());
+
+    MaybeShowDeprecatedAcceleratorNotification(
+        data->uma_histogram_name, data->notification_message_id,
+        data->new_shortcut_id, data->replacement, entry.action,
+        data->pref_name);
+    EXPECT_TRUE(IsMessageCenterEmpty());
+
+    UnpinWindow(window.get());
+    ASSERT_FALSE(WindowState::Get(window.get())->IsPinned());
+  }
+
+  // Once unpinned, showing and clicking the notification works normally.
+  MaybeShowDeprecatedAcceleratorNotification(
+      data->uma_histogram_name, data->notification_message_id,
+      data->new_shortcut_id, data->replacement, entry.action, data->pref_name);
+  ASSERT_TRUE(
+      ContainsDeprecatedAcceleratorNotification(data->uma_histogram_name));
+  message_center()->ClickOnNotification(data->uma_histogram_name);
+  EXPECT_EQ(1, shell_delegate_->open_keyboard_shortcut_help_page_count());
 }
 
 TEST_F(DeprecatedAcceleratorTester, TestNewAccelerators) {
