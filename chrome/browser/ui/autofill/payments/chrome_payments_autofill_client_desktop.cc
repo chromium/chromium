@@ -7,9 +7,13 @@
 #include <memory>
 #include <utility>
 
+#include "base/functional/callback.h"
+#include "chrome/browser/ui/autofill/payments/payments_churned_users_bubble_controller.h"
 #include "chrome/browser/ui/autofill/payments/wallet_reminder_notice_bubble_controller.h"
 #include "chrome/browser/ui/autofill/payments/wallet_reminder_notice_page_action_controller.h"
+#include "components/signin/public/identity_manager/account_info.h"
 #include "components/tabs/public/tab_interface.h"
+#include "content/public/browser/web_contents.h"
 
 namespace autofill::payments {
 
@@ -25,6 +29,24 @@ ChromePaymentsAutofillClientDesktop::ChromePaymentsAutofillClientDesktop(
 
 ChromePaymentsAutofillClientDesktop::~ChromePaymentsAutofillClientDesktop() =
     default;
+
+void ChromePaymentsAutofillClientDesktop::ShowPaymentsChurnedUsersUI(
+    AccountInfo account_info,
+    base::OnceCallback<void(PaymentsUiClosedReason)> closed_callback) {
+  if (!web_contents()) {
+    return;
+  }
+  tabs::TabInterface* tab_interface =
+      tabs::TabInterface::MaybeGetFromContents(web_contents());
+  if (!tab_interface) {
+    return;
+  }
+
+  if (PaymentsChurnedUsersBubbleController* controller =
+          PaymentsChurnedUsersBubbleController::From(*tab_interface)) {
+    controller->Show(std::move(closed_callback), std::move(account_info));
+  }
+}
 
 void ChromePaymentsAutofillClientDesktop::ShowWalletReminderNotice(
     LegalMessageLines legal_message_lines) {

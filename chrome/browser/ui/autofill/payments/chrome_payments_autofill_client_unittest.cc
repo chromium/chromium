@@ -899,18 +899,6 @@ TEST_F(ChromePaymentsAutofillClientTest, GetWalletReminderNoticeManager) {
             chrome_payments_client()->GetWalletReminderNoticeManager());
 }
 
-// Test that Payments Churned Users UI delegate is created and returned
-// correctly.
-TEST_F(ChromePaymentsAutofillClientTest, GetPaymentsChurnedUsersUiDelegate) {
-  payments::PaymentsChurnedUsersUiDelegate* ui_delegate =
-      chrome_payments_client()->GetPaymentsChurnedUsersUiDelegate();
-  ASSERT_NE(ui_delegate, nullptr);
-
-  // Test that the same instance is returned on subsequent calls.
-  EXPECT_EQ(ui_delegate,
-            chrome_payments_client()->GetPaymentsChurnedUsersUiDelegate());
-}
-
 // Test that `DisablePaymentsAutofill` correctly disables the client's support
 // for autofill payment methods.
 TEST_F(ChromePaymentsAutofillClientTest, DisablePaymentsAutofill) {

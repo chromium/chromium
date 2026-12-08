@@ -89,7 +89,6 @@ class BnplStrategy;
 class BnplUiDelegate;
 class MandatoryReauthManager;
 class MultipleRequestPaymentsNetworkInterface;
-class PaymentsChurnedUsersUiDelegate;
 class PaymentsNetworkInterface;
 class PaymentsWindowManager;
 class SaveAndFillManager;
@@ -826,10 +825,6 @@ class PaymentsAutofillClient : public RiskDataLoader {
   // Gets the `WalletReminderNoticeManager` instance associated with the
   // client.
   virtual WalletReminderNoticeManager* GetWalletReminderNoticeManager();
-
-  // Gets the `PaymentsChurnedUsersUiDelegate` instance associated with the
-  // client. Handles the resurrection UI for the Payments Churned Users flow.
-  virtual PaymentsChurnedUsersUiDelegate* GetPaymentsChurnedUsersUiDelegate();
 
   // Requests the platform UI layer to show the Payments Churned Users
   // resurrection UI, prompting churned users who turned off Autofill payment

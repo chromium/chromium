@@ -7,8 +7,12 @@
 
 #include <memory>
 
+#include "base/functional/callback_forward.h"
 #include "chrome/browser/ui/autofill/payments/chrome_payments_autofill_client.h"
 #include "components/autofill/core/browser/payments/legal_message_line.h"
+#include "components/autofill/core/browser/ui/payments/payments_ui_closed_reasons.h"
+
+class AccountInfo;
 
 namespace autofill {
 
@@ -16,6 +20,8 @@ class AutofillWalletReminderNoticeBottomSheetBridge;
 class ContentAutofillClient;
 
 namespace payments {
+
+class PaymentsChurnedUsersControllerAndroid;
 
 // Android implementation of PaymentsAutofillClient for Chrome (Clank). Owned
 // by ChromeAutofillClient.
@@ -30,12 +36,20 @@ class ChromePaymentsAutofillClientAndroid
   ~ChromePaymentsAutofillClientAndroid() override;
 
   // PaymentsAutofillClient:
+  void ShowPaymentsChurnedUsersUI(
+      AccountInfo account_info,
+      base::OnceCallback<void(PaymentsUiClosedReason)> closed_callback) final;
   void ShowWalletReminderNotice(LegalMessageLines legal_message_lines) final;
 
  private:
   friend class ChromePaymentsAutofillClientAndroidTestApi;
   AutofillWalletReminderNoticeBottomSheetBridge*
   GetOrCreateWalletReminderNoticeBridge();
+
+  // The PaymentsChurnedUsersControllerAndroid used to handle the resurrection
+  // UI in the Payments Churned Users flow.
+  std::unique_ptr<PaymentsChurnedUsersControllerAndroid>
+      payments_churned_users_controller_;
 
   std::unique_ptr<AutofillWalletReminderNoticeBottomSheetBridge>
       autofill_wallet_reminder_notice_bottom_sheet_bridge_;

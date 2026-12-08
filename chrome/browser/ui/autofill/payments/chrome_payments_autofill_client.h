@@ -34,8 +34,6 @@ namespace webauthn {
 class InternalAuthenticator;
 }
 
-class AccountInfo;
-
 namespace autofill {
 
 #if BUILDFLAG(IS_ANDROID)
@@ -67,7 +65,6 @@ struct OfferNotificationOptions;
 class OtpUnmaskDelegate;
 enum class OtpUnmaskResult;
 class PaymentsDataManager;
-enum class PaymentsUiClosedReason;
 class SaveAndFillDialogControllerImpl;
 class SaveAndFillManager;
 class TouchToFillPaymentMethodDelegate;
@@ -83,7 +80,6 @@ class BnplUiDelegate;
 class MandatoryReauthManager;
 class MultipleRequestPaymentsNetworkInterface;
 class PaymentsChurnedUsersManager;
-class PaymentsChurnedUsersUiDelegate;
 class PaymentsWindowManager;
 class WalletReminderNoticeManager;
 
@@ -262,11 +258,6 @@ class ChromePaymentsAutofillClient : public PaymentsAutofillClient,
   BnplStrategy* GetBnplStrategy() override;
   BnplUiDelegate* GetBnplUiDelegate() override;
   WalletReminderNoticeManager* GetWalletReminderNoticeManager() override;
-  PaymentsChurnedUsersUiDelegate* GetPaymentsChurnedUsersUiDelegate() override;
-  void ShowPaymentsChurnedUsersUI(
-      AccountInfo account_info,
-      base::OnceCallback<void(PaymentsUiClosedReason)> closed_callback)
-      override;
 #if !BUILDFLAG(IS_ANDROID)
   OmniboxAutofillDelegate* GetOmniboxAutofillDelegate() override;
   void ShowExpandedOmniboxAutofillChip(
@@ -398,12 +389,6 @@ class ChromePaymentsAutofillClient : public PaymentsAutofillClient,
       save_and_fill_dialog_controller_;
 
   std::unique_ptr<SaveAndFillManager> save_and_fill_manager_;
-
-  // The PaymentsChurnedUsersUiDelegate used to handle the resurrection UI in
-  // the Payments Churned Users flow. Lazily initialized: access only through
-  // `GetPaymentsChurnedUsersUiDelegate()`.
-  std::unique_ptr<PaymentsChurnedUsersUiDelegate>
-      payments_churned_users_ui_delegate_;
 
   // Manages the flows related to getting users that have payments autofill
   // turned off back. Initiated upon construction of `this`.

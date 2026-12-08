@@ -73,11 +73,6 @@ PaymentsAutofillClient::GetWalletReminderNoticeManager() {
   return nullptr;
 }
 
-PaymentsChurnedUsersUiDelegate*
-PaymentsAutofillClient::GetPaymentsChurnedUsersUiDelegate() {
-  return nullptr;
-}
-
 void PaymentsAutofillClient::ShowPaymentsChurnedUsersUI(
     AccountInfo account_info,
     base::OnceCallback<void(PaymentsUiClosedReason)> closed_callback) {}

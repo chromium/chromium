@@ -2,7 +2,7 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#include "chrome/browser/ui/autofill/payments/payments_churned_users_ui_delegate_android.h"
+#include "chrome/browser/ui/autofill/payments/payments_churned_users_controller_android.h"
 
 #include <utility>
 
@@ -24,14 +24,14 @@
 
 namespace autofill::payments {
 
-PaymentsChurnedUsersUiDelegateAndroid::PaymentsChurnedUsersUiDelegateAndroid(
+PaymentsChurnedUsersControllerAndroid::PaymentsChurnedUsersControllerAndroid(
     ContentAutofillClient* client)
     : client_(CHECK_DEREF(client)) {}
 
-PaymentsChurnedUsersUiDelegateAndroid::
-    ~PaymentsChurnedUsersUiDelegateAndroid() = default;
+PaymentsChurnedUsersControllerAndroid::
+    ~PaymentsChurnedUsersControllerAndroid() = default;
 
-void PaymentsChurnedUsersUiDelegateAndroid::ShowPaymentsChurnedUsersUI(
+void PaymentsChurnedUsersControllerAndroid::ShowPaymentsChurnedUsersUI(
     AccountInfo /*account_info*/,
     base::OnceCallback<void(PaymentsUiClosedReason)> closed_callback) {
   if (is_showing_opt_in_ui_) {
@@ -52,9 +52,9 @@ void PaymentsChurnedUsersUiDelegateAndroid::ShowPaymentsChurnedUsersUI(
         bridge->RequestShowContent(
             treatment_arm,
             base::BindOnce(
-                &PaymentsChurnedUsersUiDelegateAndroid::OnOptInUiClosed,
+                &PaymentsChurnedUsersControllerAndroid::OnOptInUiClosed,
                 weak_ptr_factory_.GetWeakPtr()),
-            base::BindOnce(&PaymentsChurnedUsersUiDelegateAndroid::
+            base::BindOnce(&PaymentsChurnedUsersControllerAndroid::
                                ShowConfirmationSnackbar,
                            weak_ptr_factory_.GetWeakPtr()));
         if (is_showing_opt_in_ui_) {
@@ -71,10 +71,10 @@ void PaymentsChurnedUsersUiDelegateAndroid::ShowPaymentsChurnedUsersUI(
       GetOrCreateAutofillMessageController().Show(
           AutofillMessageModel::CreateForResurrectChurnedUsers(
               base::BindOnce(
-                  &PaymentsChurnedUsersUiDelegateAndroid::OnMessageAccepted,
+                  &PaymentsChurnedUsersControllerAndroid::OnMessageAccepted,
                   weak_ptr_factory_.GetWeakPtr()),
               base::BindOnce(
-                  &PaymentsChurnedUsersUiDelegateAndroid::OnMessageDismissed,
+                  &PaymentsChurnedUsersControllerAndroid::OnMessageDismissed,
                   weak_ptr_factory_.GetWeakPtr())));
       autofill_metrics::LogPaymentsChurnedUsersUiShowResult(
           autofill_metrics::PaymentsChurnedUsersUiShowResult::kShown);
@@ -82,20 +82,20 @@ void PaymentsChurnedUsersUiDelegateAndroid::ShowPaymentsChurnedUsersUI(
   }
 }
 
-void PaymentsChurnedUsersUiDelegateAndroid::
+void PaymentsChurnedUsersControllerAndroid::
     SetAutofillPaymentsChurnedUsersBottomSheetBridgeForTesting(
         std::unique_ptr<AutofillPaymentsChurnedUsersBottomSheetBridge> bridge) {
   autofill_payments_churned_users_bottom_sheet_bridge_ = std::move(bridge);
 }
 
-void PaymentsChurnedUsersUiDelegateAndroid::
+void PaymentsChurnedUsersControllerAndroid::
     SetAutofillMessageControllerForTesting(
         std::unique_ptr<AutofillMessageController> controller) {
   autofill_message_controller_ = std::move(controller);
 }
 
 AutofillEnableResurrectingPaymentsUsersTreatmentArm
-PaymentsChurnedUsersUiDelegateAndroid::GetTreatmentArm() const {
+PaymentsChurnedUsersControllerAndroid::GetTreatmentArm() const {
   CHECK(base::FeatureList::IsEnabled(
       features::kAutofillEnableResurrectingPaymentsUsers));
   switch (features::kAutofillEnableResurrectingPaymentsUsersTreatment.Get()) {
@@ -111,7 +111,7 @@ PaymentsChurnedUsersUiDelegateAndroid::GetTreatmentArm() const {
 }
 
 AutofillPaymentsChurnedUsersBottomSheetBridge*
-PaymentsChurnedUsersUiDelegateAndroid::
+PaymentsChurnedUsersControllerAndroid::
     GetOrCreatePaymentsChurnedUsersBottomSheetBridge() {
   if (!autofill_payments_churned_users_bottom_sheet_bridge_) {
     if (auto* window_android =
@@ -125,7 +125,7 @@ PaymentsChurnedUsersUiDelegateAndroid::
 }
 
 AutofillMessageController&
-PaymentsChurnedUsersUiDelegateAndroid::GetOrCreateAutofillMessageController() {
+PaymentsChurnedUsersControllerAndroid::GetOrCreateAutofillMessageController() {
   if (!autofill_message_controller_) {
     autofill_message_controller_ =
         std::make_unique<AutofillMessageControllerImpl>(
@@ -134,7 +134,7 @@ PaymentsChurnedUsersUiDelegateAndroid::GetOrCreateAutofillMessageController() {
   return *autofill_message_controller_;
 }
 
-void PaymentsChurnedUsersUiDelegateAndroid::OnOptInUiClosed(
+void PaymentsChurnedUsersControllerAndroid::OnOptInUiClosed(
     PaymentsUiClosedReason closed_reason) {
   is_showing_opt_in_ui_ = false;
   if (!closed_callback_) {
@@ -146,7 +146,7 @@ void PaymentsChurnedUsersUiDelegateAndroid::OnOptInUiClosed(
   std::move(closed_callback_).Run(closed_reason);
 }
 
-void PaymentsChurnedUsersUiDelegateAndroid::OnMessageAccepted() {
+void PaymentsChurnedUsersControllerAndroid::OnMessageAccepted() {
   if (!closed_callback_) {
     return;
   }
@@ -154,7 +154,7 @@ void PaymentsChurnedUsersUiDelegateAndroid::OnMessageAccepted() {
   ShowConfirmationSnackbar();
 }
 
-void PaymentsChurnedUsersUiDelegateAndroid::OnMessageDismissed(
+void PaymentsChurnedUsersControllerAndroid::OnMessageDismissed(
     messages::DismissReason dismiss_reason) {
   is_showing_opt_in_ui_ = false;
   if (!closed_callback_) {
@@ -176,7 +176,7 @@ void PaymentsChurnedUsersUiDelegateAndroid::OnMessageDismissed(
   }
 }
 
-void PaymentsChurnedUsersUiDelegateAndroid::ShowConfirmationSnackbar() {
+void PaymentsChurnedUsersControllerAndroid::ShowConfirmationSnackbar() {
   if (auto* snackbar_controller = client_->GetAutofillSnackbarController()) {
     snackbar_controller->Show(
         AutofillSnackbarType::kResurrectChurnedUsers,

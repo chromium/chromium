@@ -42,7 +42,7 @@ source_set("payments") {
       "android_payments_window_manager.h",
       "chrome_payments_autofill_client_android.h",
       "offer_notification_controller_android.h",
-      "payments_churned_users_ui_delegate_android.h",
+      "payments_churned_users_controller_android.h",
     ]
     public_deps += [
       "//chrome/browser/touch_to_fill/autofill/android:public",
@@ -59,7 +59,6 @@ source_set("payments") {
       "omnibox_autofill_page_action_controller.h",
       "payments_churned_users_bubble_controller.h",
       "payments_churned_users_page_action_controller.h",
-      "payments_churned_users_ui_delegate_desktop.h",
       "wallet_reminder_notice_bubble_controller.h",
       "wallet_reminder_notice_page_action_controller.h",
       "webauthn_dialog.h",
@@ -137,7 +136,7 @@ source_set("impl") {
       "android_payments_window_manager.cc",
       "chrome_payments_autofill_client_android.cc",
       "offer_notification_controller_android.cc",
-      "payments_churned_users_ui_delegate_android.cc",
+      "payments_churned_users_controller_android.cc",
     ]
     public_deps += [ "//chrome/browser/touch_to_fill/autofill/android:public" ]
     deps += [
@@ -167,7 +166,6 @@ source_set("impl") {
       "omnibox_autofill_page_action_controller.cc",
       "payments_churned_users_bubble_controller.cc",
       "payments_churned_users_page_action_controller.cc",
-      "payments_churned_users_ui_delegate_desktop.cc",
       "wallet_reminder_notice_bubble_controller.cc",
       "wallet_reminder_notice_page_action_controller.cc",
       "webauthn_dialog_controller_impl.cc",
@@ -332,7 +330,7 @@ source_set("unit_tests") {
       "android_payments_window_manager_unittest.cc",
       "chrome_payments_autofill_client_android_unittest.cc",
       "mandatory_reauth_bubble_controller_impl_android_unittest.cc",
-      "payments_churned_users_ui_delegate_android_unittest.cc",
+      "payments_churned_users_controller_android_unittest.cc",
       "virtual_card_enroll_bubble_controller_impl_unittest.cc",
     ]
     public_deps += [ ":payments" ]
@@ -359,7 +357,6 @@ source_set("unit_tests") {
       "offer_notification_bubble_controller_impl_unittest.cc",
       "omnibox_autofill_bubble_controller_unittest.cc",
       "omnibox_autofill_page_action_controller_unittest.cc",
-      "payments_churned_users_ui_delegate_desktop_unittest.cc",
       "save_card_bubble_controller_impl_unittest.cc",
       "wallet_reminder_notice_bubble_controller_unittest.cc",
       "wallet_reminder_notice_page_action_controller_unittest.cc",

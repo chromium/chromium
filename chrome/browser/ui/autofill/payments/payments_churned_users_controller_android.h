@@ -2,8 +2,8 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#ifndef CHROME_BROWSER_UI_AUTOFILL_PAYMENTS_PAYMENTS_CHURNED_USERS_UI_DELEGATE_ANDROID_H_
-#define CHROME_BROWSER_UI_AUTOFILL_PAYMENTS_PAYMENTS_CHURNED_USERS_UI_DELEGATE_ANDROID_H_
+#ifndef CHROME_BROWSER_UI_AUTOFILL_PAYMENTS_PAYMENTS_CHURNED_USERS_CONTROLLER_ANDROID_H_
+#define CHROME_BROWSER_UI_AUTOFILL_PAYMENTS_PAYMENTS_CHURNED_USERS_CONTROLLER_ANDROID_H_
 
 #include <memory>
 
@@ -11,7 +11,7 @@
 #include "base/memory/raw_ref.h"
 #include "base/memory/weak_ptr.h"
 #include "components/autofill/core/browser/ui/payments/payments_churned_users_treatment_arm.h"
-#include "components/autofill/core/browser/ui/payments/payments_churned_users_ui_delegate.h"
+#include "components/autofill/core/browser/ui/payments/payments_ui_closed_reasons.h"
 #include "components/messages/android/message_enums.h"
 #include "components/signin/public/identity_manager/account_info.h"
 
@@ -23,27 +23,24 @@ class ContentAutofillClient;
 
 namespace payments {
 
-// Android implementation of PaymentsChurnedUsersUiDelegate.
+// Android controller for the Payments Churned Users resurrection UI.
 // This class handles the UI for resurrecting churned payments users on Android.
-// Owned by ChromePaymentsAutofillClient and lazily created upon first access to
-// GetPaymentsChurnedUsersUiDelegate(). Its lifecycle matches the remaining
-// lifetime of ChromePaymentsAutofillClient.
-class PaymentsChurnedUsersUiDelegateAndroid
-    : public PaymentsChurnedUsersUiDelegate {
+// Owned by ChromePaymentsAutofillClientAndroid and lazily created upon first
+// show request. Its lifecycle matches the remaining lifetime of
+// ChromePaymentsAutofillClientAndroid.
+class PaymentsChurnedUsersControllerAndroid {
  public:
-  explicit PaymentsChurnedUsersUiDelegateAndroid(ContentAutofillClient* client);
-  ~PaymentsChurnedUsersUiDelegateAndroid() override;
+  explicit PaymentsChurnedUsersControllerAndroid(ContentAutofillClient* client);
+  ~PaymentsChurnedUsersControllerAndroid();
 
-  PaymentsChurnedUsersUiDelegateAndroid(
-      const PaymentsChurnedUsersUiDelegateAndroid&) = delete;
-  PaymentsChurnedUsersUiDelegateAndroid& operator=(
-      const PaymentsChurnedUsersUiDelegateAndroid&) = delete;
+  PaymentsChurnedUsersControllerAndroid(
+      const PaymentsChurnedUsersControllerAndroid&) = delete;
+  PaymentsChurnedUsersControllerAndroid& operator=(
+      const PaymentsChurnedUsersControllerAndroid&) = delete;
 
-  // PaymentsChurnedUsersUiDelegate:
   void ShowPaymentsChurnedUsersUI(
       AccountInfo account_info,
-      base::OnceCallback<void(PaymentsUiClosedReason)> closed_callback)
-      override;
+      base::OnceCallback<void(PaymentsUiClosedReason)> closed_callback);
 
   void SetAutofillPaymentsChurnedUsersBottomSheetBridgeForTesting(
       std::unique_ptr<AutofillPaymentsChurnedUsersBottomSheetBridge> bridge);
@@ -67,11 +64,15 @@ class PaymentsChurnedUsersUiDelegateAndroid
   std::unique_ptr<AutofillPaymentsChurnedUsersBottomSheetBridge>
       autofill_payments_churned_users_bottom_sheet_bridge_;
   std::unique_ptr<AutofillMessageController> autofill_message_controller_;
-  base::WeakPtrFactory<PaymentsChurnedUsersUiDelegateAndroid> weak_ptr_factory_{
+
+  // Safety Invariant: base::WeakPtrFactory must remain the final member so
+  // weak pointers are invalidated before bridges and controllers are destroyed
+  // during tab close.
+  base::WeakPtrFactory<PaymentsChurnedUsersControllerAndroid> weak_ptr_factory_{
       this};
 };
 
 }  // namespace payments
 }  // namespace autofill
 
-#endif  // CHROME_BROWSER_UI_AUTOFILL_PAYMENTS_PAYMENTS_CHURNED_USERS_UI_DELEGATE_ANDROID_H_
+#endif  // CHROME_BROWSER_UI_AUTOFILL_PAYMENTS_PAYMENTS_CHURNED_USERS_CONTROLLER_ANDROID_H_

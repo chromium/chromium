@@ -5,22 +5,45 @@
 #include "chrome/browser/ui/autofill/payments/chrome_payments_autofill_client_desktop.h"
 
 #include <memory>
+#include <utility>
 
+#include "base/functional/callback_helpers.h"
 #include "chrome/browser/ui/actions/chrome_action_id.h"
 #include "chrome/browser/ui/autofill/chrome_autofill_client.h"
+#include "chrome/browser/ui/autofill/payments/payments_churned_users_bubble_controller.h"
 #include "chrome/browser/ui/autofill/payments/wallet_reminder_notice_bubble_controller.h"
 #include "chrome/browser/ui/autofill/payments/wallet_reminder_notice_page_action_controller.h"
 #include "chrome/browser/ui/page_action/test_support/mock_page_action_controller.h"
 #include "chrome/test/base/chrome_render_view_host_test_harness.h"
 #include "components/autofill/content/browser/content_autofill_client.h"
 #include "components/autofill/core/browser/payments/test_legal_message_line.h"
+#include "components/signin/public/identity_manager/account_info.h"
 #include "components/tabs/public/mock_tab_interface.h"
 #include "components/tabs/public/tab_interface.h"
+#include "google_apis/gaia/gaia_id.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "ui/base/unowned_user_data/unowned_user_data_host.h"
 
 namespace autofill::payments {
+namespace {
+
+class MockPaymentsChurnedUsersBubbleController
+    : public PaymentsChurnedUsersBubbleController {
+ public:
+  explicit MockPaymentsChurnedUsersBubbleController(
+      tabs::TabInterface* tab_interface)
+      : PaymentsChurnedUsersBubbleController(tab_interface) {}
+  ~MockPaymentsChurnedUsersBubbleController() override = default;
+
+  MOCK_METHOD(void,
+              Show,
+              (base::OnceCallback<void(PaymentsUiClosedReason)> closed_callback,
+               AccountInfo account_info),
+              (override));
+};
+
+}  // namespace
 
 class ChromePaymentsAutofillClientDesktopTest
     : public ChromeRenderViewHostTestHarness {
@@ -44,8 +67,12 @@ class ChromePaymentsAutofillClientDesktopTest
         .WillByDefault(testing::ReturnRef(tab_unowned_user_data_host_));
 
     // Instantiate controllers. In production these are owned by TabFeatures.
-    bubble_controller_ = std::make_unique<WalletReminderNoticeBubbleController>(
-        &mock_tab_interface_);
+    payments_churned_users_bubble_controller_ =
+        std::make_unique<MockPaymentsChurnedUsersBubbleController>(
+            &mock_tab_interface_);
+    wallet_reminder_notice_bubble_controller_ =
+        std::make_unique<WalletReminderNoticeBubbleController>(
+            &mock_tab_interface_);
     mock_page_action_controller_ =
         std::make_unique<page_actions::MockPageActionController>();
     page_action_controller_ =
@@ -56,9 +83,10 @@ class ChromePaymentsAutofillClientDesktopTest
   }
 
   void TearDown() override {
+    payments_churned_users_bubble_controller_.reset();
     page_action_controller_.reset();
     mock_page_action_controller_.reset();
-    bubble_controller_.reset();
+    wallet_reminder_notice_bubble_controller_.reset();
     ChromeRenderViewHostTestHarness::TearDown();
   }
 
@@ -73,16 +101,37 @@ class ChromePaymentsAutofillClientDesktopTest
 
   tabs::MockTabInterface& tab_interface() { return mock_tab_interface_; }
 
+  MockPaymentsChurnedUsersBubbleController&
+  payments_churned_users_bubble_controller() {
+    return *payments_churned_users_bubble_controller_;
+  }
+
  protected:
   ui::UnownedUserDataHost tab_unowned_user_data_host_;
   tabs::MockTabInterface mock_tab_interface_;
 
-  std::unique_ptr<WalletReminderNoticeBubbleController> bubble_controller_;
+  std::unique_ptr<MockPaymentsChurnedUsersBubbleController>
+      payments_churned_users_bubble_controller_;
+  std::unique_ptr<WalletReminderNoticeBubbleController>
+      wallet_reminder_notice_bubble_controller_;
   std::unique_ptr<page_actions::MockPageActionController>
       mock_page_action_controller_;
   std::unique_ptr<WalletReminderNoticePageActionController>
       page_action_controller_;
 };
+
+TEST_F(ChromePaymentsAutofillClientDesktopTest, ShowPaymentsChurnedUsersUI) {
+  AccountInfo account_info =
+      AccountInfo::Builder(GaiaId("test_id"), "test@example.com").Build();
+
+  EXPECT_CALL(payments_churned_users_bubble_controller(),
+              Show(testing::_, testing::Property(&AccountInfo::GetEmail,
+                                                 "test@example.com")));
+
+  chrome_payments_client_desktop()->ShowPaymentsChurnedUsersUI(
+      account_info,
+      /*closed_callback=*/base::DoNothing());
+}
 
 TEST_F(ChromePaymentsAutofillClientDesktopTest, ShowWalletReminderNotice) {
   LegalMessageLines legal_message_lines = {TestLegalMessageLine("Line 1.")};

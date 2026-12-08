@@ -7,7 +7,11 @@
 #include <memory>
 #include <utility>
 
+#include "base/functional/callback.h"
 #include "chrome/browser/ui/android/autofill/autofill_wallet_reminder_notice_bottom_sheet_bridge.h"
+#include "chrome/browser/ui/autofill/payments/payments_churned_users_controller_android.h"
+#include "components/autofill/content/browser/content_autofill_client.h"
+#include "components/signin/public/identity_manager/account_info.h"
 #include "content/public/browser/web_contents.h"
 #include "ui/android/window_android.h"
 
@@ -25,6 +29,17 @@ ChromePaymentsAutofillClientAndroid::ChromePaymentsAutofillClientAndroid(
 
 ChromePaymentsAutofillClientAndroid::~ChromePaymentsAutofillClientAndroid() =
     default;
+
+void ChromePaymentsAutofillClientAndroid::ShowPaymentsChurnedUsersUI(
+    AccountInfo account_info,
+    base::OnceCallback<void(PaymentsUiClosedReason)> closed_callback) {
+  if (!payments_churned_users_controller_) {
+    payments_churned_users_controller_ =
+        std::make_unique<PaymentsChurnedUsersControllerAndroid>(client());
+  }
+  payments_churned_users_controller_->ShowPaymentsChurnedUsersUI(
+      std::move(account_info), std::move(closed_callback));
+}
 
 void ChromePaymentsAutofillClientAndroid::ShowWalletReminderNotice(
     LegalMessageLines legal_message_lines) {
