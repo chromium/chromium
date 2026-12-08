@@ -7,7 +7,6 @@ package org.chromium.chrome.browser.tasks.tab_management;
 import static androidx.test.espresso.Espresso.onView;
 import static androidx.test.espresso.action.ViewActions.click;
 import static androidx.test.espresso.assertion.ViewAssertions.matches;
-import static androidx.test.espresso.matcher.RootMatchers.withDecorView;
 import static androidx.test.espresso.matcher.ViewMatchers.isCompletelyDisplayed;
 import static androidx.test.espresso.matcher.ViewMatchers.isDescendantOfA;
 import static androidx.test.espresso.matcher.ViewMatchers.isDisplayed;
@@ -396,93 +395,19 @@ public class TabUiTestHelper {
     }
 
     /**
-     * Check whether the tab list in {@link android.widget.PopupWindow} is completely showing. This
-     * can be used for tab grid dialog and tab group popup UI.
-     *
-     * @param cta The current running activity.
-     * @return Whether the tab list in a popup component is completely showing.
-     */
-    static boolean isPopupTabListCompletelyShowing(ChromeTabbedActivity cta) {
-        boolean isShowing = true;
-        try {
-            onView(withId(R.id.tab_list_recycler_view))
-                    .inRoot(withDecorView(not(cta.getWindow().getDecorView())))
-                    .check(matches(isCompletelyDisplayed()))
-                    .check((v, e) -> assertEquals(1f, v.getAlpha(), 0.0));
-        } catch (NoMatchingRootException | AssertionError e) {
-            isShowing = false;
-        } catch (Exception e) {
-            assert false : "error when inspecting pop up tab list.";
-        }
-        return isShowing;
-    }
-
-    /**
-     * Check whether the tab list in {@link android.widget.PopupWindow} is completely hidden. This
-     * can be used for tab grid dialog and tab group popup UI.
-     *
-     * @param cta The current running activity.
-     * @return Whether the tab list in a popup component is completely hidden.
-     */
-    static boolean isPopupTabListCompletelyHidden(ChromeTabbedActivity cta) {
-        boolean isHidden = false;
-        try {
-            onView(withId(R.id.tab_list_recycler_view))
-                    .inRoot(withDecorView(not(cta.getWindow().getDecorView())))
-                    .check(matches(isDisplayed()));
-        } catch (NoMatchingRootException e) {
-            isHidden = true;
-        } catch (Exception e) {
-            assert false : "error when inspecting pop up tab list.";
-        }
-        return isHidden;
-    }
-
-    /**
-     * Verify the number of tabs in the tab list showing in a popup component.
-     *
-     * @param cta The current running activity.
-     * @param count The count of the tabs in the tab list.
-     */
-    static void verifyShowingPopupTabList(ChromeTabbedActivity cta, int count) {
-        onView(withId(R.id.tab_list_recycler_view))
-                .inRoot(withDecorView(not(cta.getWindow().getDecorView())))
-                .check(ChildrenCountAssertion.havingTabCount(count));
-    }
-
-    /**
      * Merge all normal tabs into a single tab group.
      *
      * @param cta The current running activity.
      */
     public static void mergeAllNormalTabsToAGroup(ChromeTabbedActivity cta) {
-        mergeAllTabsToAGroup(cta, false);
-    }
-
-    /**
-     * Merge all incognito tabs into a single tab group.
-     *
-     * @param cta The current running activity.
-     */
-    static void mergeAllIncognitoTabsToAGroup(ChromeTabbedActivity cta) {
-        mergeAllTabsToAGroup(cta, true);
-    }
-
-    /**
-     * Merge all tabs in one tab model into a single tab group.
-     *
-     * @param cta The current running activity.
-     * @param isIncognito indicates the tab model that we are creating tab group in.
-     */
-    static void mergeAllTabsToAGroup(ChromeTabbedActivity cta, boolean isIncognito) {
         ThreadUtils.runOnUiThreadBlocking(
                 () -> {
                     List<Tab> tabGroup = new ArrayList<>();
-                    TabModel tabModel = cta.getTabModelSelector().getModel(isIncognito);
+                    TabModel tabModel = cta.getTabModelSelector().getModel(false);
                     for (Tab tab : tabModel) {
                         tabGroup.add(tab);
                     }
-                    createTabGroup(cta, isIncognito, tabGroup);
+                    createTabGroup(cta, /* isIncognito= */ false, tabGroup);
                     assertEquals(1, tabModel.getTabGroupCount());
                 });
     }
@@ -791,7 +716,7 @@ public class TabUiTestHelper {
                 });
     }
 
-    public static void checkThumbnailsExist(Tab tab) {
+    private static void checkThumbnailsExist(Tab tab) {
         File etc1File = TabContentManager.getTabThumbnailFileEtc1(tab);
         CriteriaHelper.pollInstrumentationThread(
                 etc1File::exists,
