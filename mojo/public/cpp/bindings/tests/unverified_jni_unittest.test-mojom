@@ -6,6 +6,26 @@ module mojo.test.unverified_jni.mojom;
 
 import "mojo/public/cpp/bindings/tests/unverified_unittest.test-mojom";
 
+struct UnverifiedJniError {
+  int32 code;
+  string message;
+};
+
+enum UnverifiedJniMode {
+  kAllow,
+  kDeny,
+};
+
+[GenerateDirectReturnStub]
+interface UnverifiedJniService {
+  ValidateUnverified(
+      [Unverified] int32 value,
+      [Unverified] int32? optional_value,
+      [Unverified] string text,
+      [Unverified] UnverifiedJniMode mode)
+      => result<string, UnverifiedJniError>;
+};
+
 [GenerateDirectReturnStub]
 interface UnverifiedJniTypemapService {
   ProcessTypemaps(

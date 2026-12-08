@@ -39,6 +39,7 @@ sys.path.insert(
 )
 
 import mojom.fileutil as fileutil  # noqa: E402
+from mojom.generate import check  # noqa: E402
 from mojom.generate.module import Module  # noqa: E402
 from mojom.generate import template_expander  # noqa: E402
 
@@ -53,6 +54,12 @@ _BUILTIN_GENERATORS = {
   "typescript": "mojom_ts_generator",
   "rust": "mojom_rust_generator",
 }
+
+# Generators that support interfaces with [Unverified] method parameters.
+# All other generators are rejected by default so new languages cannot silently
+# omit receiver-side mojo::Unverified<T> enforcement.
+# TODO(crbug.com/570738039): Add support for other languages.
+_UNVERIFIED_SUPPORTED_GENERATORS = frozenset({"c++", "jni"})
 
 _BUILTIN_CHECKS = {
   "attributes": "mojom_attributes_check",
@@ -243,6 +250,37 @@ class GenerationResult:
     self.languages = languages
 
 
+def _CheckUnverifiedGeneratorSupport(module, generator_modules):
+  """Raises CheckException if any unsupported generator is invoked for a module
+  defining an interface with [Unverified] method parameters."""
+  unsupported_languages = sorted(
+    language
+    for language in generator_modules
+    if language not in _UNVERIFIED_SUPPORTED_GENERATORS
+  )
+  if not unsupported_languages:
+    return
+  unverified_interfaces = [
+    interface.mojom_name
+    for interface in module.interfaces
+    if interface.has_unverified_parameters
+  ]
+  if not unverified_interfaces:
+    return
+  hint = (
+    " For C++-only mojom() targets, set `generate_legacy_js = false` in "
+    "BUILD.gn."
+    if any(lang in ("javascript", "fuzzilli") for lang in unsupported_languages)
+    else ""
+  )
+  raise check.CheckException(
+    module,
+    f"[Unverified] method parameters on interface(s) "
+    f"{', '.join(unverified_interfaces)} are only supported in C++ and JNI "
+    f"bindings, not: {', '.join(unsupported_languages)}.{hint}",
+  )
+
+
 class MojomProcessor:
   """Takes parsed mojom modules and generates language bindings from them."""
 
@@ -286,6 +324,7 @@ class MojomProcessor:
       for check_module in check_modules.values():
         checker = check_module.Check(module)
         checker.CheckModule()
+      _CheckUnverifiedGeneratorSupport(module, generator_modules)
       # Then run generation.
       for language, generator_module in generator_modules.items():
         generator = generator_module.Generator(

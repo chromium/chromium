@@ -4,7 +4,6 @@
 
 #include <stdint.h>
 
-#include <optional>
 #include <string>
 #include <utility>
 
@@ -12,10 +11,8 @@
 #include "base/android/scoped_java_ref.h"
 #include "base/check.h"
 #include "base/notreached.h"
-#include "base/strings/string_number_conversions.h"
 #include "base/types/expected.h"
 #include "mojo/public/cpp/bindings/mojo_jni_bridge.h"
-#include "mojo/public/cpp/bindings/unverified.h"
 #include "mojo/public/interfaces/bindings/tests/jni.test-mojom-jni.h"
 #include "mojo/public/interfaces/bindings/tests/jni.test-mojom.h"
 #include "mojo/public/interfaces/bindings/tests/rect.test-mojom.h"
@@ -26,19 +23,6 @@
 namespace mojo {
 
 namespace android {
-
-namespace {
-
-template <typename T>
-T ExtractAny(Unverified<T> param) {
-  return std::move(param)
-      .Extract([](const T&) -> base::expected<void, std::string> {
-        return base::ok();
-      })
-      .value();
-}
-
-}  // namespace
 
 class TestJniStub {
  public:
@@ -83,33 +67,6 @@ class TestJniResultStub
   }
 
   PingResult Ping() override { return base::ok(true); }
-
-  ValidateUnverifiedResult ValidateUnverified(
-      Unverified<int32_t> value,
-      Unverified<std::optional<int32_t>> optional_value,
-      Unverified<std::string> text,
-      Unverified<test::jni::mojom::JniTestMode> mode) override {
-    auto validated_value = std::move(value).Extract(
-        [](const int32_t& v) -> base::expected<void, std::string> {
-          if (v < 0) {
-            return base::unexpected("negative value");
-          }
-          return base::ok();
-        });
-    if (!validated_value.has_value()) {
-      return base::unexpected(
-          test::jni::mojom::JniTestError::New(400, validated_value.error()));
-    }
-
-    std::optional<int32_t> opt = ExtractAny(std::move(optional_value));
-    return base::ok(
-        base::NumberToString(*validated_value) + ":" +
-        (opt ? base::NumberToString(*opt) : "none") + ":" +
-        ExtractAny(std::move(text)) + ":" +
-        (ExtractAny(std::move(mode)) == test::jni::mojom::JniTestMode::kAllow
-             ? "allow"
-             : "deny"));
-  }
 };
 
 }  // namespace android

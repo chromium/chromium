@@ -99,12 +99,16 @@ class TestJniResultStub : public jni::mojom::JniResultIfaceDirectReturnStub {
   }
 
   PingResult Ping() override { return base::ok(true); }
+};
 
+class TestUnverifiedJniStub
+    : public unverified_jni::mojom::UnverifiedJniServiceDirectReturnStub {
+ public:
   ValidateUnverifiedResult ValidateUnverified(
       Unverified<int32_t> value,
       Unverified<std::optional<int32_t>> optional_value,
       Unverified<std::string> text,
-      Unverified<jni::mojom::JniTestMode> mode) override {
+      Unverified<unverified_jni::mojom::UnverifiedJniMode> mode) override {
     auto validated_value = std::move(value).Extract(
         [](const int32_t& v) -> base::expected<void, std::string> {
           if (v < 0) {
@@ -113,18 +117,18 @@ class TestJniResultStub : public jni::mojom::JniResultIfaceDirectReturnStub {
           return base::ok();
         });
     if (!validated_value.has_value()) {
-      return base::unexpected(
-          jni::mojom::JniTestError::New(400, validated_value.error()));
+      return base::unexpected(unverified_jni::mojom::UnverifiedJniError::New(
+          400, validated_value.error()));
     }
 
     std::optional<int32_t> opt = ExtractAny(std::move(optional_value));
-    return base::ok(
-        base::NumberToString(*validated_value) + ":" +
-        (opt ? base::NumberToString(*opt) : "none") + ":" +
-        ExtractAny(std::move(text)) + ":" +
-        (ExtractAny(std::move(mode)) == jni::mojom::JniTestMode::kAllow
-             ? "allow"
-             : "deny"));
+    return base::ok(base::NumberToString(*validated_value) + ":" +
+                    (opt ? base::NumberToString(*opt) : "none") + ":" +
+                    ExtractAny(std::move(text)) + ":" +
+                    (ExtractAny(std::move(mode)) ==
+                             unverified_jni::mojom::UnverifiedJniMode::kAllow
+                         ? "allow"
+                         : "deny"));
   }
 };
 
@@ -202,35 +206,38 @@ TEST(MojoJniBridgeTest, JniSerializeRejectsNullPtr) {
 
 TEST(MojoJniBridgeTest, GeneratedDirectReturnStubUnverifiedParams) {
   JNIEnv* env = base::android::AttachCurrentThread();
-  TestJniResultStub stub;
-  MojoJniBridge<TestJniResultStub> bridge(&stub);
+  TestUnverifiedJniStub stub;
+  MojoJniBridge<TestUnverifiedJniStub> bridge(&stub);
 
   auto invoke_validate = [&](int32_t value,
                              std::optional<int32_t> optional_value,
                              const std::string& text,
-                             jni::mojom::JniTestMode mode) {
+                             unverified_jni::mojom::UnverifiedJniMode mode) {
     CapturingReceiver receiver;
-    jni::mojom::JniResultIfaceProxy proxy(&receiver);
+    unverified_jni::mojom::UnverifiedJniServiceProxy proxy(&receiver);
     proxy.ValidateUnverified(value, optional_value, text, mode,
                              base::DoNothing());
     return InvokeAndDeserialize<
-        jni::mojom::JniResultIface_ValidateUnverified_ResponseParam_ResultPtr>(
+        unverified_jni::mojom::
+            UnverifiedJniService_ValidateUnverified_ResponseParam_ResultPtr>(
         env, bridge, receiver.TakeMessage());
   };
 
-  auto ok_present =
-      invoke_validate(7, 5, "hello", jni::mojom::JniTestMode::kAllow);
+  auto ok_present = invoke_validate(
+      7, 5, "hello", unverified_jni::mojom::UnverifiedJniMode::kAllow);
   ASSERT_TRUE(ok_present);
   ASSERT_TRUE(ok_present->is_success());
   EXPECT_EQ("7:5:hello:allow", ok_present->get_success());
 
   auto ok_null =
-      invoke_validate(3, std::nullopt, "world", jni::mojom::JniTestMode::kDeny);
+      invoke_validate(3, std::nullopt, "world",
+                      unverified_jni::mojom::UnverifiedJniMode::kDeny);
   ASSERT_TRUE(ok_null);
   ASSERT_TRUE(ok_null->is_success());
   EXPECT_EQ("3:none:world:deny", ok_null->get_success());
 
-  auto err = invoke_validate(-1, 5, "hello", jni::mojom::JniTestMode::kAllow);
+  auto err = invoke_validate(-1, 5, "hello",
+                             unverified_jni::mojom::UnverifiedJniMode::kAllow);
   ASSERT_TRUE(err);
   ASSERT_TRUE(err->is_failure());
   EXPECT_EQ(400, err->get_failure()->code);

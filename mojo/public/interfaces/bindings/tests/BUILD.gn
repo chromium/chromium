@@ -60,6 +60,7 @@ mojom("test_jni_interfaces") {
   testonly = true
   generate_java = true
   generate_jni = true
+  generate_legacy_js = false
   sources = [ "jni.test-mojom" ]
 }
 
