@@ -10,11 +10,15 @@
 #include <string>
 #include <utility>
 
+#include "base/memory/raw_ref.h"
 #include "components/infobars/core/infobar.h"
 #include "components/infobars/core/infobar_delegate.h"
 #include "components/infobars/core/infobar_manager.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "ui/base/mojom/window_open_disposition.mojom-shared.h"
+#include "ui/gfx/animation/animation.h"
+#include "ui/gfx/animation/animation_delegate.h"
+#include "ui/gfx/animation/animation_test_api.h"
 #include "url/gurl.h"
 
 namespace infobars {
@@ -73,6 +77,7 @@ class TestInfoBarManager : public InfoBarManager {
 
   using InfoBarManager::AddInfoBar;
   using InfoBarManager::RemoveInfoBar;
+  using InfoBarManager::set_animations_enabled;
 };
 
 TEST(InfoBarContainerTest, AddsInfoBarsSequentially) {
@@ -98,6 +103,78 @@ TEST(InfoBarContainerTest, AddsInfoBarsSequentially) {
   manager.RemoveInfoBar(infobar2);
   manager.RemoveInfoBar(infobar3);
   EXPECT_EQ(3u, container.remove_calls());
+}
+
+// Removes the most recently added infobar from `manager` the next time the
+// container reports a state change, like a layout that ends up closing the
+// tab's infobars while the new one is being shown.
+class RemovingDelegate : public InfoBarContainer::Delegate {
+ public:
+  explicit RemovingDelegate(TestInfoBarManager& manager) : manager_(manager) {}
+
+  void set_remove_on_next_change(bool remove) {
+    remove_on_next_change_ = remove;
+  }
+
+  void InfoBarContainerStateChanged(bool) override {
+    if (!std::exchange(remove_on_next_change_, false) ||
+        manager_->infobars().empty()) {
+      return;
+    }
+    manager_->RemoveInfoBar(manager_->infobars().back());
+  }
+
+ private:
+  raw_ref<TestInfoBarManager> manager_;
+  bool remove_on_next_change_ = false;
+};
+
+// Ensure an infobar removed while it is being shown isn't used afterwards
+// (crbug.com/591244120).
+TEST(InfoBarContainerTest, RemovedWhileShowing) {
+  TestInfoBarManager manager;
+  RemovingDelegate delegate(manager);
+  TestInfoBarContainer container(&delegate);
+  container.ChangeInfoBarManager(&manager);
+
+  delegate.set_remove_on_next_change(true);
+  manager.AddInfoBar(
+      std::make_unique<TestInfoBar>(std::make_unique<TestDelegate>()));
+
+  EXPECT_TRUE(manager.infobars().empty());
+}
+
+// Same as above, but with infobar animations on and rich animations off, so the
+// infobar is shown through a zero-duration slide animation.
+TEST(InfoBarContainerTest, RemovedWhileShowingWithZeroDurationAnimation) {
+  auto render_mode = gfx::AnimationTestApi::SetRichAnimationRenderMode(
+      gfx::Animation::RichAnimationRenderMode::FORCE_DISABLED);
+  TestInfoBarManager manager;
+  manager.set_animations_enabled(true);
+  RemovingDelegate delegate(manager);
+  TestInfoBarContainer container(&delegate);
+  container.ChangeInfoBarManager(&manager);
+
+  delegate.set_remove_on_next_change(true);
+  manager.AddInfoBar(
+      std::make_unique<TestInfoBar>(std::make_unique<TestDelegate>()));
+
+  EXPECT_TRUE(manager.infobars().empty());
+}
+
+// Same as above, but for an animation ending after the infobar was shown.
+TEST(InfoBarContainerTest, RemovedWhenAnimationEnds) {
+  TestInfoBarManager manager;
+  RemovingDelegate delegate(manager);
+  TestInfoBarContainer container(&delegate);
+  container.ChangeInfoBarManager(&manager);
+  InfoBar* infobar = manager.AddInfoBar(
+      std::make_unique<TestInfoBar>(std::make_unique<TestDelegate>()));
+
+  delegate.set_remove_on_next_change(true);
+  static_cast<gfx::AnimationDelegate*>(infobar)->AnimationEnded(nullptr);
+
+  EXPECT_TRUE(manager.infobars().empty());
 }
 
 }  // namespace

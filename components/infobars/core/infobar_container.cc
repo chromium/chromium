@@ -7,6 +7,7 @@
 #include <stddef.h>
 
 #include <algorithm>
+#include <utility>
 #include <vector>
 
 #include "base/auto_reset.h"
@@ -129,13 +130,20 @@ void InfoBarContainer::AddInfoBar(InfoBar* infobar,
   PlatformSpecificAddInfoBar(infobar, position);
   infobar->set_container(this);
   CHECK(manager());
-  infobar->Show(manager()->animations_enabled() && animate);
+  {
+    // The delegate's layout can remove and delete the infobar, e.g. by
+    // reloading a discarded tab, so notify it only once we're done here.
+    base::AutoReset<bool> ignore_changes(&ignore_infobar_state_changed_, true);
+    infobar->Show(manager()->animations_enabled() && animate);
+  }
   PlatformSpecificInfoBarShown(infobar);
 
   // Record the infobar being displayed.
   DCHECK_NE(InfoBarDelegate::INVALID, infobar->GetIdentifier());
   base::UmaHistogramSparse("InfoBar.Shown", infobar->GetIdentifier());
   base::UmaHistogramExactLinear("InfoBar.CountAtShow", infobars_.size(), 10);
+
+  OnInfoBarStateChanged(std::as_const(*infobar).animation().is_animating());
 }
 
 }  // namespace infobars
