@@ -22,11 +22,13 @@
 #import "ios/chrome/app/application_delegate/app_state.h"
 #import "ios/chrome/app/application_delegate/fake_startup_information.h"
 #import "ios/chrome/app/profile/profile_state.h"
+#import "ios/chrome/browser/metrics/model/duo_layout_metrics.h"
 #import "ios/chrome/browser/shared/coordinator/scene/scene_state.h"
 #import "ios/chrome/browser/shared/model/browser/test/test_browser.h"
 #import "ios/chrome/browser/shared/model/profile/test/test_profile_ios.h"
 #import "ios/chrome/browser/shared/model/web_state_list/web_state_list.h"
 #import "ios/chrome/browser/shared/model/web_state_list/web_state_opener.h"
+#import "ios/chrome/browser/shared/ui/util/vertical_bar_util.h"
 #import "ios/chrome/browser/signin/model/signin_util.h"
 #import "ios/chrome/browser/web_extension/model/extension_service_factory.h"
 #import "ios/chrome/browser/web_extension/model/fake_extension_service.h"
@@ -50,6 +52,9 @@ const int kExpiredTimesAddedCount = 2;
 // URL constants used by TabUsageRecorderBrowserAgentTest.
 const char kURL[] = "http://www.chromium.org";
 const char kNativeURL[] = "chrome://version";
+
+// Name of the histogram recording the iPhone Duo layout on page loads.
+const char kDuoLayoutOnPageLoadHistogram[] = "IOS.Duo.Layout.OnPageLoad";
 
 // Option to InsertFakeWebState() to create the WebState for a tab that is in
 // memory or not.
@@ -863,4 +868,43 @@ TEST_F(TabUsageRecorderBrowserAgentTest,
       "Startup.FirstNavigationLatency.LaunchedInBackground", 1);
   histogram_tester_.ExpectTotalCount(
       "Startup.FirstNavigationLatency.LaunchedInBackground.Regular", 1);
+}
+
+// Tests that on iPhone Duo, the window's layout is recorded each time a page
+// successfully finishes loading in a visible tab, and only then.
+TEST_F(TabUsageRecorderBrowserAgentTest, RecordsDuoLayoutOnVisiblePageLoads) {
+  ScopedDuoVerticalBarSupportedForTesting duo_vertical_bar_supported;
+  // Without a window scene, the window is neither windowed nor landscape.
+  UIWindow* window =
+      [[UIWindow alloc] initWithFrame:CGRectMake(0, 0, 400, 800)];
+  window.traitOverrides.horizontalSizeClass = UIUserInterfaceSizeClassCompact;
+  [window updateTraitsIfNeeded];
+  scene_state_.window = window;
+  web::FakeWebState* web_state = InsertFakeWebState(kURL, IN_MEMORY);
+
+  // Not visible.
+  web_state->OnPageLoaded(web::PageLoadCompletionStatus::SUCCESS);
+  histogram_tester_.ExpectTotalCount(kDuoLayoutOnPageLoadHistogram, 0);
+
+  web_state->WasShown();
+  web_state->OnPageLoaded(web::PageLoadCompletionStatus::FAILURE);
+  histogram_tester_.ExpectTotalCount(kDuoLayoutOnPageLoadHistogram, 0);
+
+  web_state->OnPageLoaded(web::PageLoadCompletionStatus::SUCCESS);
+  histogram_tester_.ExpectUniqueSample(kDuoLayoutOnPageLoadHistogram,
+                                       DuoLayout::kFoldedPortrait, 1);
+}
+
+// Tests that the layout isn't recorded on other devices than iPhone Duo.
+TEST_F(TabUsageRecorderBrowserAgentTest, SkipsDuoLayoutOnOtherDevices) {
+  if (IsDuoVerticalBarSupported()) {
+    GTEST_SKIP() << "Requires a non-Duo simulator.";
+  }
+  UIWindow* window =
+      [[UIWindow alloc] initWithFrame:CGRectMake(0, 0, 400, 800)];
+  scene_state_.window = window;
+  web::FakeWebState* web_state = InsertFakeWebState(kURL, IN_MEMORY);
+  web_state->WasShown();
+  web_state->OnPageLoaded(web::PageLoadCompletionStatus::SUCCESS);
+  histogram_tester_.ExpectTotalCount(kDuoLayoutOnPageLoadHistogram, 0);
 }

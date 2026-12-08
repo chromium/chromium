@@ -224,6 +224,7 @@ source_set("unit_tests") {
   sources = [
     "activity_reporter_unittest.mm",
     "demographics_client_unittest.mm",
+    "duo_layout_metrics_unittest.mm",
     "histogram_bridge_unittest.mm",
     "incognito_usage_app_state_agent_unittest.mm",
     "ios_chrome_default_browser_metrics_provider_unittest.mm",
@@ -243,6 +244,7 @@ source_set("unit_tests") {
     ":activity_reporter",
     ":constants",
     ":demographics_client",
+    ":duo_layout_metrics",
     ":histogram_bridge",
     ":model",
     ":tab_usage_recorder_service",
@@ -296,6 +298,7 @@ source_set("unit_tests") {
     "//ios/chrome/browser/shared/model/profile/test",
     "//ios/chrome/browser/shared/model/web_state_list/test:test_support",
     "//ios/chrome/browser/shared/public/features",
+    "//ios/chrome/browser/shared/ui/util:vertical_bar_util",
     "//ios/chrome/browser/signin/model",
     "//ios/chrome/browser/signin/model:authentication_service",
     "//ios/chrome/browser/signin/model:authentication_service_factory",
@@ -336,12 +339,26 @@ source_set("startup_metrics") {
   frameworks = [ "UIKit.framework" ]
 }
 
+source_set("duo_layout_metrics") {
+  sources = [
+    "duo_layout_metrics.h",
+    "duo_layout_metrics.mm",
+  ]
+  deps = [
+    "//base",
+    "//ios/chrome/browser/shared/ui/util",
+    "//ios/chrome/browser/shared/ui/util:vertical_bar_util",
+  ]
+  frameworks = [ "UIKit.framework" ]
+}
+
 source_set("tab_usage_recorder_browser_agent") {
   sources = [
     "tab_usage_recorder_browser_agent.h",
     "tab_usage_recorder_browser_agent.mm",
   ]
   deps = [
+    ":duo_layout_metrics",
     ":metrics_internal",
     ":model",
     ":startup_metrics",
@@ -360,6 +377,7 @@ source_set("tab_usage_recorder_browser_agent") {
     "//ios/chrome/browser/shared/model/browser",
     "//ios/chrome/browser/shared/model/url:constants",
     "//ios/chrome/browser/shared/model/web_state_list",
+    "//ios/chrome/browser/shared/ui/util:vertical_bar_util",
     "//ios/chrome/browser/web_extension/model",
     "//ios/components/webui:url_constants",
     "//ios/web",
@@ -453,6 +471,7 @@ source_set("unit_tests_internal") {
     "user_interface_style_recorder_unittest.mm",
   ]
   deps = [
+    ":duo_layout_metrics",
     ":metrics_internal",
     ":model",
     ":startup_metrics",
@@ -470,6 +489,7 @@ source_set("unit_tests_internal") {
     "//ios/chrome/browser/shared/model/browser/test:test_support",
     "//ios/chrome/browser/shared/model/profile/test",
     "//ios/chrome/browser/shared/model/web_state_list",
+    "//ios/chrome/browser/shared/ui/util:vertical_bar_util",
     "//ios/chrome/browser/signin/model:signin_util",
     "//ios/chrome/browser/web_extension/model",
     "//ios/chrome/browser/web_extension/model:test_support",

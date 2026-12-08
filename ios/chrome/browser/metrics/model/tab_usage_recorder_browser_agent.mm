@@ -15,6 +15,7 @@
 #import "components/ukm/ios/ukm_url_recorder.h"
 #import "ios/chrome/app/application_delegate/startup_information.h"
 #import "ios/chrome/app/profile/profile_state.h"
+#import "ios/chrome/browser/metrics/model/duo_layout_metrics.h"
 #import "ios/chrome/browser/metrics/model/startup_metrics.h"
 #import "ios/chrome/browser/prerender/model/prerender_tab_helper.h"
 #import "ios/chrome/browser/sessions/model/session_restoration_service.h"
@@ -23,6 +24,7 @@
 #import "ios/chrome/browser/shared/model/browser/browser.h"
 #import "ios/chrome/browser/shared/model/url/chrome_url_constants.h"
 #import "ios/chrome/browser/shared/model/web_state_list/web_state_list.h"
+#import "ios/chrome/browser/shared/ui/util/vertical_bar_util.h"
 #import "ios/chrome/browser/web_extension/model/extension_service.h"
 #import "ios/chrome/browser/web_extension/model/extension_service_factory.h"
 #import "ios/components/webui/web_ui_url_constants.h"
@@ -544,6 +546,12 @@ void TabUsageRecorderBrowserAgent::PageLoaded(
   RecordPageLoadDone(web_state);
   if (!g_first_page_loaded_recorded) {
     RecordFirstPageLoad();
+  }
+  // Only counts loads the user sees, not those in background tabs.
+  if (IsDuoVerticalBarSupported() &&
+      load_completion_status == web::PageLoadCompletionStatus::SUCCESS &&
+      web_state->IsVisible()) {
+    RecordDuoLayoutOnPageLoad(browser_->GetSceneState().window);
   }
 }
 

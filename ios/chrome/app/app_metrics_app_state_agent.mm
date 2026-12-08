@@ -10,7 +10,9 @@
 #import "ios/chrome/app/application_delegate/startup_information.h"
 #import "ios/chrome/app/deferred_initialization_runner.h"
 #import "ios/chrome/app/tests_hook.h"
+#import "ios/chrome/browser/metrics/model/duo_layout_metrics.h"
 #import "ios/chrome/browser/shared/coordinator/scene/scene_state.h"
+#import "ios/chrome/browser/shared/ui/util/vertical_bar_util.h"
 #import "ios/public/provider/chrome/browser/primes/primes_api.h"
 
 // Constant for deferring snapshotting startup memory usage.
@@ -62,6 +64,14 @@ NSString* const kDeferredInitializationBlocksComplete =
     if (_firstSceneHasActivated) {
       [self firstSceneActivated];
     }
+
+    // Records the layout of the scenes that became active before histograms
+    // could be persisted.
+    for (SceneState* sceneState in self.appState.connectedScenes) {
+      if (sceneState.activationLevel == SceneActivationLevelForegroundActive) {
+        [self recordDuoLayoutOnActivationOfScene:sceneState];
+      }
+    }
   }
 }
 
@@ -72,6 +82,14 @@ NSString* const kDeferredInitializationBlocksComplete =
   [super sceneState:sceneState transitionedToActivationLevel:level];
 
   if (level == SceneActivationLevelForegroundActive) {
+    // Before that stage, histograms aren't persisted yet: one recorded then
+    // would never be for the whole session. The layout is recorded once the
+    // stage is reached instead.
+    if (self.appState.initStage >=
+        AppInitStage::kBrowserObjectsForBackgroundHandlers) {
+      [self recordDuoLayoutOnActivationOfScene:sceneState];
+    }
+
     if (!_firstSceneHasActivated) {
       _firstSceneHasActivated = YES;
 
@@ -84,6 +102,13 @@ NSString* const kDeferredInitializationBlocksComplete =
 }
 
 #pragma mark - Private methods
+
+// Records the layout `sceneState` became active in, on iPhone Duo.
+- (void)recordDuoLayoutOnActivationOfScene:(SceneState*)sceneState {
+  if (IsDuoVerticalBarSupported()) {
+    RecordDuoLayoutOnActivation(sceneState.window);
+  }
+}
 
 - (void)firstSceneConnected {
   [MetricsMediator createStartupTrackingTask];

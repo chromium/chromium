@@ -315,6 +315,7 @@ source_set("unit_tests") {
     "//ios/chrome/browser/lens/ui_bundled:lens_availability",
     "//ios/chrome/browser/main/ui_bundled",
     "//ios/chrome/browser/metrics/model",
+    "//ios/chrome/browser/metrics/model:duo_layout_metrics",
     "//ios/chrome/browser/passwords/model/remote_actor",
     "//ios/chrome/browser/policy/model:policy_util",
     "//ios/chrome/browser/promos_manager/model",
@@ -341,6 +342,7 @@ source_set("unit_tests") {
     "//ios/chrome/browser/shared/model/url:constants",
     "//ios/chrome/browser/shared/public/commands",
     "//ios/chrome/browser/shared/public/features",
+    "//ios/chrome/browser/shared/ui/util:vertical_bar_util",
     "//ios/chrome/browser/signin/model",
     "//ios/chrome/browser/signin/model:authentication_service",
     "//ios/chrome/browser/signin/model:authentication_service_factory",
@@ -502,7 +504,9 @@ source_set("app_metrics_app_state_agent") {
     "//ios/chrome/app/application_delegate:metrics_mediator",
     "//ios/chrome/app/application_delegate:observing_app_state_agent",
     "//ios/chrome/app/application_delegate:startup_information",
+    "//ios/chrome/browser/metrics/model:duo_layout_metrics",
     "//ios/chrome/browser/shared/coordinator/scene:scene_state_header",
+    "//ios/chrome/browser/shared/ui/util:vertical_bar_util",
     "//ios/public/provider/chrome/browser/primes:primes_api",
   ]
 }

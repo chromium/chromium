@@ -770,6 +770,32 @@ chromium-metrics-reviews@google.com.
 
 <!-- LINT.ThenChange(/ios/web/download/crw_web_view_download.h:IOSDownloadWebViewResult) -->
 
+<!-- LINT.IfChange(IOSDuoLayout) -->
+
+<enum name="IOSDuoLayout">
+  <int value="0" label="Folded (sidebar layout), portrait">
+    On the cover display, in Chrome's compact width layout with the vertical
+    sidebar, in portrait.
+  </int>
+  <int value="1" label="Folded (sidebar layout), landscape">
+    On the cover display, in Chrome's compact width layout with the vertical
+    sidebar, in landscape.
+  </int>
+  <int value="2" label="Unfolded (toolbar layout), portrait">
+    On the inner display with Chrome running as a single app, in Chrome's
+    regular width layout with horizontal toolbars, in portrait.
+  </int>
+  <int value="3" label="Unfolded (toolbar layout), landscape">
+    On the inner display with Chrome running as a single app, in Chrome's
+    regular width layout with horizontal toolbars, in landscape.
+  </int>
+  <int value="4" label="Multitasking">
+    Chrome shares the screen with another app (e.g. split view).
+  </int>
+</enum>
+
+<!-- LINT.ThenChange(/ios/chrome/browser/metrics/model/duo_layout_metrics.h:IOSDuoLayout) -->
+
 <enum name="IOSEditMenuActions">
   <int value="0" label="Invalid"/>
   <int value="1" label="NativeCut"/>

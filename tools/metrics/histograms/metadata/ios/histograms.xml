@@ -2549,6 +2549,40 @@ chromium-metrics-reviews@google.com.
   </summary>
 </histogram>
 
+<histogram name="IOS.Duo.Layout.OnActivation" enum="IOSDuoLayout"
+    expires_after="2027-06-01">
+  <owner>thegreenfrog@google.com</owner>
+  <owner>bling-team@google.com</owner>
+  <summary>
+    The layout of a Chrome window on iPhone Duo each time it becomes foreground
+    and active (at launch or when coming back to it), so the share of samples in
+    each bucket is the share of visits starting in that layout, however long
+    they last, including visits that only show the tab grid. Folding or
+    unfolding while Chrome is active doesn't change its activation, so it isn't
+    recorded again then. Not recorded during a size transition (e.g. a
+    rotation), when the layout is transient. Folded and unfolded refer to the
+    layout Chrome uses (compact or regular width size class), not to the hinge
+    angle. Only recorded on iPhone Duo. See also IOS.Duo.Layout.OnPageLoad.
+  </summary>
+</histogram>
+
+<histogram name="IOS.Duo.Layout.OnPageLoad" enum="IOSDuoLayout"
+    expires_after="2027-06-01">
+  <owner>thegreenfrog@google.com</owner>
+  <owner>bling-team@google.com</owner>
+  <summary>
+    The layout of the Chrome window on iPhone Duo each time a page, including
+    the NTP, successfully finishes loading in the visible regular (not
+    incognito) tab, so the share of samples in each bucket is the share of page
+    loads in that layout. The iPhone Duo counterpart of
+    Android.Foldable.PageLoadedInTabletMode. Not recorded during a size
+    transition (e.g. a rotation), when the layout is transient. Folded and
+    unfolded refer to the layout Chrome uses (compact or regular width size
+    class), not to the hinge angle. Only recorded on iPhone Duo. See also
+    IOS.Duo.Layout.OnActivation for the share of visits starting in each layout.
+  </summary>
+</histogram>
+
 <histogram name="IOS.EditMenu.Error" enum="IOSEditMenuError"
     expires_after="2027-03-09">
   <owner>olivierrobin@chromium.org</owner>
