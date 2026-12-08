@@ -89,6 +89,7 @@ source_set("unit_tests") {
       "provisioning_domain_client_unittest.cc",
       "provisioning_domain_fetcher_unittest.cc",
       "proxy_bypass_url_loader_factory_unittest.cc",
+      "proxy_policy_utils_unittest.cc",
       "proxy_provisioning_domain_manager_unittest.cc",
       "proxy_provisioning_domains_policy_handler_unittest.cc",
       "timer_utils_unittest.cc",

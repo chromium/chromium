@@ -23,14 +23,46 @@ namespace enterprise_net {
 // enrollment.
 bool IsDevicePlatformManaged();
 
+// Represents how the device/browser is managed for enterprise proxy affiliation
+// enforcement.
+enum class DeviceManagementType {
+  kNone,
+  kCbcm,
+  kPlatform,
+  kCbcmAndPlatform,
+  // Trusted OS/platform management (e.g. EMM/MDM/AD) is detected, but
+  // `kEnforceProxyAffiliationOnPlatformManagedDevices` is disabled so it does
+  // not enforce affiliation.
+  kPlatformNotEnforced,
+};
+
+// Returns how the device/browser is managed for enterprise proxy affiliation
+// enforcement.
+DeviceManagementType GetDeviceManagementType(const policy::PolicyMap& policies);
+
 // Returns true if the browser/device is managed (either via CBCM device
 // affiliation IDs or trusted OS/platform management such as EMM/MDM/AD).
 // Trusted OS/platform management only counts when the
 // `kEnforceProxyAffiliationOnPlatformManagedDevices` feature is enabled.
 bool IsDeviceManaged(const policy::PolicyMap& policies);
 
-// Returns true if the machine-scoped EnableProxyOverrideRulesForAllUsers policy
-// is enabled (set to 1).
+// Effective state of the EnableProxyOverrideRulesForAllUsers policy.
+enum class EnableProxyOverrideRulesForAllUsersState {
+  kNotSet,
+  kDisabled,
+  kEnabled,
+  // Set at an invalid scope or level (must be machine-scoped and mandatory) or
+  // with a non-integer or out-of-range value outside [0, 1].
+  kIgnored,
+};
+
+// Returns the effective state of the EnableProxyOverrideRulesForAllUsers
+// policy in `policies`.
+EnableProxyOverrideRulesForAllUsersState
+GetEnableProxyOverrideRulesForAllUsersState(const policy::PolicyMap& policies);
+
+// Returns true if the machine-scoped, mandatory
+// EnableProxyOverrideRulesForAllUsers policy is enabled (set to 1).
 bool IsUnaffiliatedUserProxyPolicyAllowed(const policy::PolicyMap& policies);
 
 // Validates that if the policy named `policy_name` is set at user scope on a

@@ -70,23 +70,68 @@ bool IsDevicePlatformManaged() {
          policy::ManagementAuthorityTrustworthiness::TRUSTED;
 }
 
-bool IsDeviceManaged(const policy::PolicyMap& policies) {
-  if (!policies.GetDeviceAffiliationIds().empty()) {
-    return true;
-  }
+DeviceManagementType GetDeviceManagementType(
+    const policy::PolicyMap& policies) {
+  const bool is_cbcm_managed = !policies.GetDeviceAffiliationIds().empty();
+  const bool is_platform_managed = IsDevicePlatformManaged();
+  const bool is_platform_enforced =
+      is_platform_managed && IsAffiliationEnforcedOnPlatformManagedDevices();
 
-  return IsAffiliationEnforcedOnPlatformManagedDevices() &&
-         IsDevicePlatformManaged();
+  if (is_cbcm_managed && is_platform_enforced) {
+    return DeviceManagementType::kCbcmAndPlatform;
+  }
+  if (is_cbcm_managed) {
+    return DeviceManagementType::kCbcm;
+  }
+  if (is_platform_enforced) {
+    return DeviceManagementType::kPlatform;
+  }
+  if (is_platform_managed) {
+    return DeviceManagementType::kPlatformNotEnforced;
+  }
+  return DeviceManagementType::kNone;
+}
+
+bool IsDeviceManaged(const policy::PolicyMap& policies) {
+  switch (GetDeviceManagementType(policies)) {
+    case DeviceManagementType::kCbcm:
+    case DeviceManagementType::kPlatform:
+    case DeviceManagementType::kCbcmAndPlatform:
+      return true;
+    case DeviceManagementType::kNone:
+    case DeviceManagementType::kPlatformNotEnforced:
+      return false;
+  }
+}
+
+EnableProxyOverrideRulesForAllUsersState
+GetEnableProxyOverrideRulesForAllUsersState(const policy::PolicyMap& policies) {
+  const policy::PolicyMap::Entry* entry =
+      policies.Get(policy::key::kEnableProxyOverrideRulesForAllUsers);
+  if (!entry) {
+    return EnableProxyOverrideRulesForAllUsersState::kNotSet;
+  }
+  if (entry->scope != policy::POLICY_SCOPE_MACHINE ||
+      entry->level != policy::POLICY_LEVEL_MANDATORY) {
+    return EnableProxyOverrideRulesForAllUsersState::kIgnored;
+  }
+  const base::Value* value = entry->value(base::Value::Type::INTEGER);
+  if (!value) {
+    return EnableProxyOverrideRulesForAllUsersState::kIgnored;
+  }
+  switch (value->GetInt()) {
+    case 0:
+      return EnableProxyOverrideRulesForAllUsersState::kDisabled;
+    case 1:
+      return EnableProxyOverrideRulesForAllUsersState::kEnabled;
+    default:
+      return EnableProxyOverrideRulesForAllUsersState::kIgnored;
+  }
 }
 
 bool IsUnaffiliatedUserProxyPolicyAllowed(const policy::PolicyMap& policies) {
-  const policy::PolicyMap::Entry* entry =
-      policies.Get(policy::key::kEnableProxyOverrideRulesForAllUsers);
-  if (!entry || entry->scope != policy::POLICY_SCOPE_MACHINE) {
-    return false;
-  }
-  const base::Value* value = entry->value(base::Value::Type::INTEGER);
-  return value && value->GetInt() == 1;
+  return GetEnableProxyOverrideRulesForAllUsersState(policies) ==
+         EnableProxyOverrideRulesForAllUsersState::kEnabled;
 }
 
 bool CheckUserAffiliatedProxyPolicy(const policy::PolicyMap& policies,
