@@ -352,6 +352,8 @@ IN_PROC_BROWSER_TEST_P(SingleClientSessionsSyncTest, PRE_SessionStartTime) {
       embedded_test_server()->GetURL("www.host1.com", "/sync/simple.html");
   NavigateTab(0, url);
   WaitForURLOnServer(url);
+  // Wait for final tab updates to commit so the tab node is freed on restart.
+  ASSERT_TRUE(CommittedAllNudgedChangesChecker(GetSyncService(0)).Wait());
 
   // Ensure the session start time was properly populated in the header.
   std::vector<sync_pb::SyncEntity> entities =
