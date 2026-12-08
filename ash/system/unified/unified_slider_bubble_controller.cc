@@ -25,6 +25,7 @@
 #include "ash/system/unified/unified_system_tray_bubble.h"
 #include "ash/system/video_conference/video_conference_tray.h"
 #include "base/functional/bind.h"
+#include "chromeos/dbus/power_manager/backlight.pb.h"
 #include "ui/accessibility/ax_enums.mojom.h"
 #include "ui/gfx/geometry/insets.h"
 #include "ui/views/border.h"

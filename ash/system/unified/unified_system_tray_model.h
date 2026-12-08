@@ -5,23 +5,29 @@
 #ifndef ASH_SYSTEM_UNIFIED_UNIFIED_SYSTEM_TRAY_MODEL_H_
 #define ASH_SYSTEM_UNIFIED_UNIFIED_SYSTEM_TRAY_MODEL_H_
 
+#include <map>
+#include <memory>
 #include <optional>
+#include <string>
 
 #include "ash/ash_export.h"
-#include "ash/public/cpp/pagination/pagination_model.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/ref_counted.h"
 #include "base/memory/scoped_refptr.h"
 #include "base/observer_list.h"
 #include "chromeos/dbus/power/power_manager_client.h"
-#include "chromeos/dbus/power_manager/backlight.pb.h"
 
 namespace display {
 class Display;
 }  // namespace display
 
+namespace power_manager {
+enum BacklightBrightnessChange_Cause : int;
+}  // namespace power_manager
+
 namespace ash {
 
+class PaginationModel;
 class Shelf;
 
 // Model class that stores UnifiedSystemTray's UI specific variables. Owned by
