@@ -38,7 +38,6 @@ import org.chromium.base.test.util.Restriction;
 import org.chromium.chrome.R;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.flags.ChromeSwitches;
-import org.chromium.chrome.browser.profiles.ProfileManager;
 import org.chromium.chrome.browser.sync.SyncTestRule;
 import org.chromium.chrome.test.ChromeJUnit4ClassRunner;
 import org.chromium.chrome.test.transit.ChromeTransitTestRules;
@@ -78,9 +77,7 @@ public class AccountBookmarkTest {
         mCtaTestRule.startOnBlankPage();
         mBookmarkModel =
                 runOnUiThreadBlocking(
-                        () ->
-                                BookmarkModel.getForProfile(
-                                        ProfileManager.getLastUsedRegularProfile()));
+                        () -> BookmarkModel.getForProfile(mCtaTestRule.getProfile(false)));
         mSyncTestRule.setUpAccountAndSignInForTesting();
         mBookmarkManagerCoordinator =
                 mBookmarkTestRule.showBookmarkManager(mCtaTestRule.getActivity());
