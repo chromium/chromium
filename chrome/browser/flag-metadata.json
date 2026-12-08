@@ -9865,7 +9865,7 @@
   {
     "name": "use-webui-ntp-android",
     "owners": [ "giannich@google.com", "agrieve@google.com" ],
-    "expiry_milestone": 160
+    "expiry_milestone": 177
   },
   {
     "name": "use-winrt-midi-api",
