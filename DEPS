@@ -566,7 +566,7 @@ vars = {
   # Three lines of non-changing comments so that
   # the commit queue can handle CLs rolling agents-internal
   # and whatever else without interference from each other.
-  'agents_internal_revision': 'e7dfff8ccc13a52e272666e810444af36def01d2',
+  'agents_internal_revision': 'f484ed1f7c4479a02a593cc80dba552b93426aa3',
   # Three lines of non-changing comments so that
   # the commit queue can handle CLs rolling agents-public
   # and whatever else without interference from each other.
