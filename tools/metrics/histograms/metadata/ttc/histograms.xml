@@ -48,7 +48,8 @@ https://chromium.googlesource.com/chromium/src.git/+/HEAD/tools/metrics/histogra
   <owner>src/chrome/browser/ttc/OWNERS</owner>
   <summary>
     How long a call of the get_pointer tool in a TTC session took, from the call
-    to the answer. Recorded for each call that is answered with an image.
+    to the answer. Recorded for each call that is answered with an image or with
+    the answer that the user was not pointing, but not for one that fails.
   </summary>
 </histogram>
 

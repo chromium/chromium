@@ -3460,11 +3460,12 @@ IN_PROC_BROWSER_TEST_F(ToolControllerGetPointerBrowserTest, NoActivePointer) {
             base::DictValue().Set("status", "no_active_pointer"));
   EXPECT_FALSE(response.visual_content());
 
-  // Only the outcome is recorded for a call that is not answered with an
-  // image.
+  // The outcome and the latency are recorded for a call that is not answered
+  // with an image, but no count of locations.
   histograms.ExpectUniqueSample("Ttc.GetPointer.Outcome",
                                 GetPointerOutcome::kNoActivePointer, 1);
-  histograms.ExpectTotalCount("Ttc.GetPointer.TotalLatency", 0);
+  histograms.ExpectTotalCount("Ttc.GetPointer.TotalLatency", 1);
+  histograms.ExpectTotalCount("Ttc.GetPointer.LocationCount", 0);
   // The page was captured, to see whether the user had selected something.
   histograms.ExpectTotalCount("Actor.Tools.GetPointer.CaptureLatency", 1);
 }

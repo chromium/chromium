@@ -97,8 +97,13 @@ void RecordGetPointerResponse(SessionControllerImpl& session_controller,
   const GetPointerOutcome outcome = ToGetPointerOutcome(response);
   base::UmaHistogramEnumeration("Ttc.GetPointer.Outcome", outcome);
 
-  if (outcome == GetPointerOutcome::kOk) {
+  // The page is captured for the answer that the user is not pointing too, to
+  // see whether they have selected something, so its latency counts as well.
+  if (outcome == GetPointerOutcome::kOk ||
+      outcome == GetPointerOutcome::kNoActivePointer) {
     base::UmaHistogramTimes("Ttc.GetPointer.TotalLatency", latency);
+  }
+  if (outcome == GetPointerOutcome::kOk) {
     const std::vector<gfx::Point> points = GetPointsInResponse(response);
     base::UmaHistogramExactLinear("Ttc.GetPointer.LocationCount", points.size(),
                                   10);
