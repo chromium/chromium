@@ -7,6 +7,7 @@ package org.chromium.chrome.browser.actor;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
@@ -68,9 +69,11 @@ import org.chromium.chrome.browser.tabwindow.TabWindowManager;
 import org.chromium.ui.base.ActivityWindowAndroid;
 import org.chromium.url.GURL;
 
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.LinkedHashSet;
+import java.util.List;
 import java.util.concurrent.TimeUnit;
 
 /** Unit tests for {@link ActorBackgroundActuationManager}. */
@@ -823,6 +826,59 @@ public class ActorBackgroundActuationManagerTest {
         verify(mTab).destroy();
         verify(callback).onResult(null);
         assertFalse(mManager.hasBackgroundSessionForTask(123));
+    }
+
+    @Test
+    public void testDiscardBackgroundTabForTask_RemovesSessionAndDestroysTab() {
+        ActorTask task = mock(ActorTask.class);
+        when(task.isUnderActorControl()).thenReturn(true);
+        when(mActorKeyedService.getTask(123)).thenReturn(task);
+
+        List<TabObserver> tabObservers = new ArrayList<>();
+        doAnswer(
+                        inv -> {
+                            tabObservers.add(inv.getArgument(0));
+                            return null;
+                        })
+                .when(mTab)
+                .addObserver(any());
+        doAnswer(
+                        inv -> {
+                            for (TabObserver observer : new ArrayList<>(tabObservers)) {
+                                observer.onDestroyed(mTab);
+                            }
+                            return null;
+                        })
+                .when(mTab)
+                .destroy();
+
+        @SuppressWarnings("unchecked")
+        Callback<Tab> callback = mock(Callback.class);
+        mManager.provisionBackgroundTabForTask(mProfile, 123, callback);
+        triggerPageLoadFinished();
+        assertTrue(mManager.hasBackgroundSessionForTask(123));
+
+        mManager.discardBackgroundTabForTask(mProfile, 123, mTab);
+
+        assertFalse(mManager.hasBackgroundSessionForTask(123));
+        verify(mOffscreenRenderingManager).stopOffscreenRendering(mTab);
+        verify(mTab).destroy();
+        BackgroundTabPool pool = BackgroundTabPoolManager.acquire(mProfile);
+        try {
+            assertNull(pool.getLiveTab(TAB_ID));
+        } finally {
+            BackgroundTabPoolManager.release(pool);
+        }
+    }
+
+    @Test
+    public void testDiscardBackgroundTabForTask_AttachedToTabModel_DoesNotDestroy() {
+        when(mTab.hasParentCollection()).thenReturn(true);
+
+        mManager.discardBackgroundTabForTask(mProfile, 123, mTab);
+
+        verify(mOffscreenRenderingManager, never()).stopOffscreenRendering(mTab);
+        verify(mTab, never()).destroy();
     }
 
     @Test

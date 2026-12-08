@@ -92,6 +92,11 @@ class TabManagementTool : public Tool, public TabListInterfaceObserver {
   // updated to the newly created tab after `Invoke()` is called.
   std::optional<tabs::TabHandle> target_tab_;
 
+  // Tracks an offscreen tab created by `CreateOffscreenTab()` until
+  // `UpdateTaskAfterInvoke()` takes ownership of attaching it to the task.
+  // If the tool is destroyed before then, the destructor discards the tab.
+  mutable std::optional<tabs::TabHandle> unattached_offscreen_tab_;
+
   // If creating a tab, whether to create in the foreground.
   std::optional<::ui::mojom::WindowOpenDisposition> create_disposition_;
 

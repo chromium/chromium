@@ -30,7 +30,11 @@
 
 #if BUILDFLAG(IS_ANDROID)
 #include "base/android/device_info.h"
+#include "base/run_loop.h"
+#include "base/scoped_observation.h"
+#include "base/task/sequenced_task_runner.h"
 #include "chrome/browser/actor/tools/open_url_tool_request.h"
+#include "components/actor/core/aggregated_journal.h"
 #endif
 
 using base::test::TestFuture;
@@ -490,6 +494,75 @@ IN_PROC_BROWSER_TEST_F(
     ASSERT_TRUE(observation_result.has_value());
     EXPECT_TRUE(observation_result.value()->screenshot_result.has_value());
   }
+}
+
+class CancelOnJournalEventObserver : public AggregatedJournal::Observer {
+ public:
+  CancelOnJournalEventObserver(AggregatedJournal& journal,
+                               ActorTask& task,
+                               std::string event_name)
+      : task_(task), event_name_(std::move(event_name)) {
+    observation_.Observe(&journal);
+  }
+
+  bool triggered() const { return triggered_; }
+
+  void WillAddJournalEntry(const AggregatedJournal::Entry& entry) override {
+    if (triggered_ || !entry.data || entry.data->event != event_name_) {
+      return;
+    }
+    triggered_ = true;
+    // Post cancellation so `TabManagementTool::OnOffscreenTabCreated` finishes
+    // its current frame before `ToolController::Cancel` destroys the tool.
+    base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+        FROM_HERE, base::BindOnce(
+                       [](base::WeakPtr<ActorTask> task) {
+                         if (task) {
+                           task->CancelOngoingActions(
+                               mojom::ActionResultCode::kActionsCancelled);
+                         }
+                       },
+                       task_->GetWeakPtr()));
+  }
+
+ private:
+  const raw_ref<ActorTask> task_;
+  std::string event_name_;
+  bool triggered_ = false;
+  base::ScopedObservation<AggregatedJournal, AggregatedJournal::Observer>
+      observation_{this};
+};
+
+IN_PROC_BROWSER_TEST_F(
+    ActorTabManagementToolBrowserTest,
+    TabManagementTool_CancelCreateTabInBackgroundDiscardsOffscreenTab) {
+  if (base::android::device_info::is_desktop()) {
+    GTEST_SKIP() << "Offscreen background tab provisioning is not used on "
+                    "Desktop Android.";
+  }
+  const int initial_tab_count = tab_list()->GetTabCount();
+
+  {
+    ScopedAndroidBackgroundStateForTesting background_state;
+    CancelOnJournalEventObserver canceller(actor_keyed_service().GetJournal(),
+                                           actor_task(),
+                                           "CreateBackgroundTabForTask");
+
+    std::unique_ptr<ToolRequest> action = MakeCreateTabRequest(
+        browser_window()->GetSessionID(), /*foreground=*/true);
+    ActResultFuture act_result;
+    actor_task().Act(ToRequestList(action), act_result.GetCallback());
+    ExpectErrorResult(act_result, mojom::ActionResultCode::kActionsCancelled);
+
+    EXPECT_TRUE(canceller.triggered());
+    EXPECT_TRUE(actor_task().IsUnderActorControl());
+    EXPECT_TRUE(actor_task().GetTabs().empty());
+
+    // Flush the posted offscreen-tab discard before returning to foreground.
+    base::RunLoop().RunUntilIdle();
+  }
+
+  EXPECT_EQ(tab_list()->GetTabCount(), initial_tab_count);
 }
 #endif  // BUILDFLAG(IS_ANDROID)
 

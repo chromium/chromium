@@ -280,4 +280,12 @@ public class ActorKeyedService {
         ActorForegroundServiceController.get()
                 .provisionBackgroundTabForTask(profile, taskId, callback);
     }
+
+    @CalledByNative
+    private void discardBackgroundTabForTask(
+            @JniType("Profile*") Profile profile,
+            @ActorTaskId int taskId,
+            @JniType("TabAndroid*") Tab tab) {
+        ActorForegroundServiceController.get().discardBackgroundTabForTask(profile, taskId, tab);
+    }
 }

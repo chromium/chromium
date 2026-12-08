@@ -146,6 +146,11 @@ public class BackgroundSession {
         mTabDataList.add(tabData);
     }
 
+    /** Removes the tab data entry matching {@code tab} from this session, if present. */
+    public boolean removeTab(Tab tab) {
+        return mTabDataList.removeIf(data -> data.getTab() == tab);
+    }
+
     /** Returns all offscreen tabs associated with this session. */
     public List<Tab> getTabs() {
         List<Tab> tabs = new ArrayList<>(mTabDataList.size());

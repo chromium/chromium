@@ -70,6 +70,10 @@ void CreateBackgroundTabForTask(
     TaskId task_id,
     ActorKeyedService::CreateActorTabCallback callback);
 
+void DiscardBackgroundTabForTask(Profile* profile,
+                                 TaskId task_id,
+                                 tabs::TabInterface* tab);
+
 }  // namespace actor
 
 #endif  // CHROME_BROWSER_ACTOR_ANDROID_ACTOR_KEYED_SERVICE_ANDROID_H_

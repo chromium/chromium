@@ -4,6 +4,8 @@
 
 #include "chrome/browser/actor/tools/tab_management_tool.h"
 
+#include <utility>
+
 #include "base/functional/bind.h"
 #include "base/notimplemented.h"
 #include "base/notreached.h"
@@ -29,12 +31,41 @@
 
 #if BUILDFLAG(IS_ANDROID)
 #include "base/android/application_status_listener.h"
+#include "base/task/sequenced_task_runner.h"
 #include "chrome/browser/actor/android/actor_keyed_service_android.h"
+#include "chrome/browser/profiles/profile.h"
 #endif
 
 namespace actor {
 
 using ::tabs::TabHandle;
+
+#if BUILDFLAG(IS_ANDROID)
+namespace {
+
+void PostDiscardOffscreenTab(TaskId task_id, tabs::TabInterface* tab) {
+  if (!tab) {
+    return;
+  }
+  // Post teardown so `tab.destroy()` never runs synchronously inside a
+  // `WebContentsObserver` notification such as `DidFinishLoad`.
+  base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+      FROM_HERE, base::BindOnce(
+                     [](TaskId task_id, TabHandle tab_handle) {
+                       tabs::TabInterface* live_tab = tab_handle.Get();
+                       if (!live_tab || !live_tab->GetContents()) {
+                         return;
+                       }
+                       DiscardBackgroundTabForTask(
+                           Profile::FromBrowserContext(
+                               live_tab->GetContents()->GetBrowserContext()),
+                           task_id, live_tab);
+                     },
+                     task_id, tab->GetHandle()));
+}
+
+}  // namespace
+#endif
 
 TabManagementTool::TabManagementTool(
     TaskId task_id,
@@ -52,7 +83,13 @@ TabManagementTool::TabManagementTool(TaskId task_id,
                                      TabHandle tab_handle)
     : Tool(task_id, tool_delegate), action_(action), target_tab_(tab_handle) {}
 
-TabManagementTool::~TabManagementTool() = default;
+TabManagementTool::~TabManagementTool() {
+#if BUILDFLAG(IS_ANDROID)
+  if (unattached_offscreen_tab_) {
+    PostDiscardOffscreenTab(task_id(), unattached_offscreen_tab_->Get());
+  }
+#endif
+}
 
 void TabManagementTool::Validate(DeprecatedToolCallback callback) {
   PostResponseTask(std::move(callback), MakeOkResult());
@@ -177,17 +214,28 @@ void TabManagementTool::CloseTab(TabListInterface* tab_list) {
 
 void TabManagementTool::CreateOffscreenTab() {
 #if BUILDFLAG(IS_ANDROID)
-  CreateBackgroundTabForTask(
-      &tool_delegate().GetProfile(), task_id(),
-      base::BindOnce(&TabManagementTool::OnOffscreenTabCreated,
-                     weak_ptr_factory_.GetWeakPtr()));
+  CreateBackgroundTabForTask(&tool_delegate().GetProfile(), task_id(),
+                             base::BindOnce(
+                                 [](base::WeakPtr<TabManagementTool> tool,
+                                    TaskId task_id, tabs::TabInterface* tab) {
+                                   if (!tool) {
+                                     PostDiscardOffscreenTab(task_id, tab);
+                                     return;
+                                   }
+                                   tool->OnOffscreenTabCreated(tab);
+                                 },
+                                 weak_ptr_factory_.GetWeakPtr(), task_id()));
 #else
   NOTREACHED();
 #endif
 }
 
 void TabManagementTool::OnOffscreenTabCreated(tabs::TabInterface* tab) {
+#if !BUILDFLAG(IS_ANDROID)
+  NOTREACHED();
+#else
   if (!callback_) {
+    PostDiscardOffscreenTab(task_id(), tab);
     return;
   }
   if (!tab) {
@@ -201,11 +249,13 @@ void TabManagementTool::OnOffscreenTabCreated(tabs::TabInterface* tab) {
                              "Failed to create offscreen tab for task.")));
     return;
   }
+  target_tab_ = tab->GetHandle();
+  unattached_offscreen_tab_ = target_tab_;
   journal().Log(GURL(), task_id(), "CreateBackgroundTabForTask",
                 JournalDetailsBuilder().Add("Success", true).Build());
-  target_tab_ = tab->GetHandle();
   PostResponseTask(std::move(callback_),
                    ToolResult(CreateTabToolResult(*target_tab_)));
+#endif
 }
 
 std::string TabManagementTool::DebugString() const {
@@ -248,21 +298,36 @@ void TabManagementTool::UpdateTaskAfterInvoke(
     ToolResult result,
     ToolResultCallback callback) const {
   if (action_ == kCreate && target_tab_) {
+    // On Android, background new-tab creation provisions a headless offscreen
+    // tab owned by the per-task `BackgroundSession` (not in any foreground
+    // `TabModel`). Once `ActorTask::AddTab()` attaches it to the task, the
+    // task's lifecycle owns its restoration or cleanup. Hand off ownership here
+    // so `~TabManagementTool()` won't discard it, and only discard it if
+    // `AddTab()` fails to attach it.
+    std::optional<TabHandle> offscreen_tab_to_discard =
+        std::exchange(unattached_offscreen_tab_, std::nullopt);
     // TODO(crbug.com/591518862): This is brittle. ToolController shouldn't
     // require clients to propagate the ToolResult back.
     // Preserve `result` on success so callers (e.g. composite dispatchers) keep
     // the `CreateTabToolResult` payload attached during `Invoke`.
     task.AddTab(*target_tab_, /*stop_task_on_detach=*/true,
                 base::BindOnce(
-                    [](ToolResult invoke_result,
+                    [](TaskId task_id, ToolResult invoke_result,
+                       std::optional<TabHandle> offscreen_tab_to_discard,
                        mojom::ActionResultPtr add_tab_result) {
                       if (!IsOk(*add_tab_result)) {
+#if BUILDFLAG(IS_ANDROID)
+                        if (offscreen_tab_to_discard) {
+                          PostDiscardOffscreenTab(
+                              task_id, offscreen_tab_to_discard->Get());
+                        }
+#endif
                         return ToolResult::FromDeprecatedActionResult(
                             std::move(add_tab_result));
                       }
                       return invoke_result;
                     },
-                    std::move(result))
+                    task_id(), std::move(result), offscreen_tab_to_discard)
                     .Then(std::move(callback)));
   } else {
     std::move(callback).Run(std::move(result));

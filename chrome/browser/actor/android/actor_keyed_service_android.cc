@@ -235,6 +235,23 @@ void CreateBackgroundTabForTask(
       env, bridge->GetJavaObject(), profile, task_id.value(), j_callback);
 }
 
+void DiscardBackgroundTabForTask(Profile* profile,
+                                 TaskId task_id,
+                                 tabs::TabInterface* tab) {
+  if (!profile || !tab) {
+    return;
+  }
+  ActorKeyedService* service =
+      ActorKeyedServiceFactory::GetActorKeyedService(profile);
+  if (!service) {
+    return;
+  }
+  ActorKeyedServiceAndroid* bridge = ActorKeyedServiceAndroid::Get(service);
+  Java_ActorKeyedService_discardBackgroundTabForTask(
+      AttachCurrentThread(), bridge->GetJavaObject(), profile, task_id.value(),
+      static_cast<TabAndroid*>(tab));
+}
+
 void ActorKeyedServiceAndroid::OnMessageTriggerTaskStopped(
     const std::string& glic_trigger_message_id) {
   JNIEnv* env = base::android::AttachCurrentThread();

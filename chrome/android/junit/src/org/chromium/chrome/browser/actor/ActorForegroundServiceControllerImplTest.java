@@ -610,6 +610,15 @@ public class ActorForegroundServiceControllerImplTest {
     }
 
     @Test
+    public void testDiscardBackgroundTabForTask_DelegatesToManager() {
+        mController.setBackgroundManagerForTesting(mMockBackgroundManager);
+
+        mController.discardBackgroundTabForTask(mProfile, 123, mTab);
+
+        verify(mMockBackgroundManager).discardBackgroundTabForTask(mProfile, 123, mTab);
+    }
+
+    @Test
     public void testProvisionBackgroundTabForTask_BackgroundActuationDisabled_ReturnsNull() {
         NotificationProxyUtils.setNotificationEnabledForTest(false);
         mController.setBackgroundManagerForTesting(null);

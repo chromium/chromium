@@ -135,6 +135,16 @@ public interface ActorForegroundServiceController {
     }
 
     /**
+     * Explicitly tears down an unattached offscreen tab provisioned for the specified task ID when
+     * the requesting tool was cancelled or destroyed before accepting the tab.
+     *
+     * @param profile The profile to use.
+     * @param taskId The task ID.
+     * @param tab The unattached offscreen tab to discard.
+     */
+    default void discardBackgroundTabForTask(Profile profile, int taskId, Tab tab) {}
+
+    /**
      * Returns the window holding the tab handed off to background actuation for the given task.
      * Such a tab is detached from every window's tab model, so it cannot be found by tab ID alone.
      *

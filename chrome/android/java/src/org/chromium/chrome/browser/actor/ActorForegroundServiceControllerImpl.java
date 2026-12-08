@@ -197,6 +197,14 @@ public class ActorForegroundServiceControllerImpl implements ActorForegroundServ
     }
 
     @Override
+    public void discardBackgroundTabForTask(Profile profile, int taskId, Tab tab) {
+        ThreadUtils.assertOnUiThread();
+        if (mBackgroundActuationManager != null) {
+            mBackgroundActuationManager.discardBackgroundTabForTask(profile, taskId, tab);
+        }
+    }
+
+    @Override
     public int getWindowIdForTask(int taskId) {
         return mBackgroundActuationManager != null
                 ? mBackgroundActuationManager.getWindowIdForTask(taskId)
