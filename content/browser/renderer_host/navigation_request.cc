@@ -2496,6 +2496,29 @@ NavigationRequest::~NavigationRequest() {
   RecordEarlyRenderFrameHostSwapMetrics();
 
   if (IsNavigationStarted()) {
+    if (!HasCommitted() && IsServedFromBackForwardCache() &&
+        navigation_discard_reason_ ==
+            NavigationDiscardReason::kFailedSecurityCheck) {
+      // When a back/forward cache restore fails `ValidateDidCommitParams()` in
+      // `CommitPageActivation()`, `ReceivedBadMessage()` terminates the
+      // renderer process asynchronously. Evict the cached entry with
+      // `kRendererProcessKilled` before running `DidFinishNavigation()` so
+      // observers retrying history navigation do not attempt to restore the
+      // dying entry again, and metrics record `kRendererProcessKilled` instead
+      // of `kNavigationCancelledWhileRestoring`.
+      //
+      // This is done here rather than in `CommitPageActivation()` because the
+      // FrameTreeNode no longer points to this NavigationRequest at this
+      // point: evicting while it still did would synchronously restart the
+      // navigation and delete `this`. Evicted frames are destroyed
+      // asynchronously, so `bfcached_rfh` stays valid here.
+      RenderFrameHostImpl* bfcached_rfh =
+          GetRenderFrameHostRestoredFromBackForwardCache();
+      if (bfcached_rfh && bfcached_rfh->IsInBackForwardCache()) {
+        bfcached_rfh->EvictFromBackForwardCacheWithReason(
+            BackForwardCacheMetrics::NotRestoredReason::kRendererProcessKilled);
+      }
+    }
     GetDelegate()->DidFinishNavigation(this);
     ProcessOriginAgentClusterEndResult();
     if (IsInMainFrame()) {
@@ -7909,8 +7932,39 @@ void NavigationRequest::CommitPageActivation() {
   CHECK_NE(IsServedFromBackForwardCache(), IsPrerenderedPageActivation());
 
   NavigationControllerImpl* controller = GetNavigationController();
+  mojom::DidCommitProvisionalLoadParamsPtr params;
 
   if (IsServedFromBackForwardCache()) {
+    // `commit_params_->origin_to_commit` is normally populated in
+    // `ReadyToCommitNavigation()`, which runs below. Populate it early here so
+    // `ValidateDidCommitParams()` can verify `params->origin` against it.
+    // Calling `GetOriginToCommit()` here is safe because `state_` is already
+    // `WILL_PROCESS_RESPONSE`, and for page activations it simply returns
+    // `GetRenderFrameHost()->GetLastCommittedOrigin()`.
+    commit_params_->origin_to_commit = GetOriginToCommit().value();
+
+    // Validate a copy of the commit params before `RestoreEntry()` and
+    // `RestorePage()` remove the entry from the back/forward cache and move its
+    // main RenderFrameHost into `speculative_render_frame_host_`. Validating a
+    // clone avoids applying any in-place mutations (such as `FilterURL()`)
+    // twice when `DidCommitPageActivation()` -> `DidCommitNavigationInternal()`
+    // validates `params` again at commit time. If validation fails (which
+    // asynchronously terminates the renderer process), abort the navigation
+    // cleanly while the page is still in the back/forward cache so it is never
+    // left stranded in `speculative_render_frame_host_`.
+    // TODO(crbug.com/591015477): Remove this pre-validation once page
+    // activations stop using `speculative_render_frame_host_`.
+    params = MakeDidCommitProvisionalLoadParamsForBFCacheRestore();
+    mojom::DidCommitProvisionalLoadParamsPtr params_for_validation =
+        params->Clone();
+    if (!GetRenderFrameHost()->ValidateDidCommitParams(
+            this, params_for_validation.get(),
+            /*is_same_document_navigation=*/false)) {
+      frame_tree_node_->ResetNavigationRequest(
+          NavigationDiscardReason::kFailedSecurityCheck);
+      return;
+    }
+
     std::unique_ptr<BackForwardCacheImpl::Entry> activated_entry;
     // Navigations served from the back-forward cache must be a history
     // navigation, and thus should have a valid |pending_history_list_index|
@@ -8082,10 +8136,13 @@ void NavigationRequest::CommitPageActivation() {
   // Commit the page activation. This includes committing the RenderFrameHost
   // and restoring extra state, such as proxies, etc.
   // Note that this will delete the NavigationRequest.
+  // For back/forward cache restores, reuse the `params` built (and
+  // pre-validated) above: they can't be built again because
+  // `TakeLastCommitParams()` hands over the page's saved params.
   GetRenderFrameHost()->DidCommitPageActivation(
       this, IsPrerenderedPageActivation()
                 ? MakeDidCommitProvisionalLoadParamsForPrerenderActivation()
-                : MakeDidCommitProvisionalLoadParamsForBFCacheRestore());
+                : std::move(params));
 
   // DO NOT ADD CODE AFTER THIS, as the NavigationRequest might have been
   // deleted by the previous call.

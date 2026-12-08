@@ -2261,6 +2261,16 @@ class CONTENT_EXPORT RenderFrameHostImpl
   void DidCommitPageActivation(NavigationRequest* committing_navigation_request,
                                mojom::DidCommitProvisionalLoadParamsPtr params);
 
+  // Utility function used to validate potentially harmful parameters sent by
+  // the renderer during the commit notification (or synthesized for a page
+  // activation). A return value of true means that the commit should proceed.
+  // TODO(crbug.com/591015477): Make this private again (or restrict via
+  // `base::PassKey<NavigationRequest>`) once page activations no longer use
+  // `speculative_render_frame_host_`.
+  bool ValidateDidCommitParams(NavigationRequest* navigation_request,
+                               mojom::DidCommitProvisionalLoadParams* params,
+                               bool is_same_document_navigation);
+
   bool has_unload_handler() const { return has_unload_handler_; }
 
   // See member declaration for details.
@@ -3888,12 +3898,6 @@ class CONTENT_EXPORT RenderFrameHostImpl
   // renderer exists (i.e. RenderFrameCreated() is true).
   mojom::Frame* GetMojomFrameInRenderer();
 
-  // Utility function used to validate potentially harmful parameters sent by
-  // the renderer during the commit notification.
-  // A return value of true means that the commit should proceed.
-  bool ValidateDidCommitParams(NavigationRequest* navigation_request,
-                               mojom::DidCommitProvisionalLoadParams* params,
-                               bool is_same_document_navigation);
   // Validates whether we can commit |url| and |origin| for a navigation or a
   // document.open() URL update.
   // A return value of true means that the URL & origin can be committed.
