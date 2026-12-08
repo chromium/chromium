@@ -16,6 +16,8 @@
 #import "ios/chrome/browser/toolbar/ui/buttons/toolbar_tab_grid_badge_button.h"
 #import "ios/chrome/browser/toolbar/ui/toolbar_constants.h"
 #import "ios/chrome/common/ui/colors/semantic_color_names.h"
+#import "ios/chrome/grit/ios_strings.h"
+#import "ui/base/l10n/l10n_util_mac.h"
 
 @implementation VerticalSidebarViewController {
   ToolbarButtonFactory* _buttonFactory;
@@ -36,6 +38,7 @@
   // The assistant button's state, received before the view is loaded too.
   BOOL _assistantButtonVisible;
   BOOL _assistantButtonEnabled;
+  BOOL _assistantButtonInvoked;
   // `PopupMenuUIUpdating` state received before the view is loaded.
   BOOL _toolsMenuIPHHighlighted;
   BOOL _overflowMenuHasBlueDot;
@@ -101,6 +104,10 @@
     _assistantButton = [_buttonFactory makeAssistantButton];
     [self setUpButton:_assistantButton ofType:ToolbarButtonTypeAssistant];
     _assistantButton.enabled = _assistantButtonEnabled;
+    _assistantButton.showsActiveHighlight = _assistantButtonInvoked;
+    _assistantButton.accessibilityLabel = l10n_util::GetNSString(
+        _assistantButtonInvoked ? IDS_IOS_APP_BAR_CLOSE_GEMINI
+                                : IDS_IOS_APP_BAR_ASK_GEMINI);
   }
   [self updateGroups];
 
@@ -182,9 +189,17 @@
   _tabGridButton.inTabGroup = inTabGroup;
 }
 
-- (void)setAssistantButtonVisible:(BOOL)visible enabled:(BOOL)enabled {
+- (void)setAssistantButtonVisible:(BOOL)visible
+                          enabled:(BOOL)enabled
+                          invoked:(BOOL)invoked {
   _assistantButtonEnabled = enabled;
   _assistantButton.enabled = enabled;
+  if (_assistantButtonInvoked != invoked) {
+    _assistantButtonInvoked = invoked;
+    _assistantButton.showsActiveHighlight = invoked;
+    _assistantButton.accessibilityLabel = l10n_util::GetNSString(
+        invoked ? IDS_IOS_APP_BAR_CLOSE_GEMINI : IDS_IOS_APP_BAR_ASK_GEMINI);
+  }
   // The mediator sends this on every update of the active tab, while the
   // visibility rarely changes (e.g. on sign-in).
   if (_assistantButtonVisible == visible) {

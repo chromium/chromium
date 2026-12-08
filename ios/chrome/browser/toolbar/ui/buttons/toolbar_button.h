@@ -30,6 +30,9 @@ using ToolbarButtonImageLoader = UIImage* (^)(void);
 // When true, the button has a blue gradient background.
 @property(nonatomic, assign) BOOL iphHighlighted;
 
+// When true, the button shows an active background highlight. Default NO.
+@property(nonatomic, assign) BOOL showsActiveHighlight;
+
 // When true, the button has a blue dot in the top right corner.
 @property(nonatomic, assign) BOOL hasBlueDot;
 

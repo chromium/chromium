@@ -1172,7 +1172,7 @@ TEST_F(ToolbarButtonsMediatorTest,
   InsertActiveWebState();
   SignInAndSetCapability(true);
 
-  OCMExpect([consumer_ setAssistantButtonVisible:YES enabled:YES]);
+  OCMExpect([consumer_ setAssistantButtonVisible:YES enabled:YES invoked:NO]);
   [mediator_ geminiAvailabilityChanged:YES];
   EXPECT_OCMOCK_VERIFY(consumer_);
 }
@@ -1184,7 +1184,7 @@ TEST_F(ToolbarButtonsMediatorTest, TestAssistantButtonVisible_SignedOut) {
   scoped_feature_list.InitWithFeatures({kPageActionMenu}, {});
   InsertActiveWebState();
 
-  OCMExpect([consumer_ setAssistantButtonVisible:YES enabled:YES]);
+  OCMExpect([consumer_ setAssistantButtonVisible:YES enabled:YES invoked:NO]);
   [mediator_ geminiAvailabilityChanged:YES];
   EXPECT_OCMOCK_VERIFY(consumer_);
 }
@@ -1202,7 +1202,7 @@ TEST_F(ToolbarButtonsMediatorTest, TestAssistantButtonVisible_NTP) {
       WebStateList::InsertionParams::AtIndex(0).Activate());
   SignInAndSetCapability(true);
 
-  OCMExpect([consumer_ setAssistantButtonVisible:YES enabled:YES]);
+  OCMExpect([consumer_ setAssistantButtonVisible:YES enabled:YES invoked:NO]);
   [mediator_ geminiAvailabilityChanged:YES];
   EXPECT_OCMOCK_VERIFY(consumer_);
 }
@@ -1219,7 +1219,7 @@ TEST_F(ToolbarButtonsMediatorTest,
   InsertActiveWebState();
   SignInAndSetCapability(true);
 
-  OCMExpect([consumer_ setAssistantButtonVisible:NO enabled:NO]);
+  OCMExpect([consumer_ setAssistantButtonVisible:NO enabled:NO invoked:NO]);
   [mediator_ geminiAvailabilityChanged:YES];
   EXPECT_OCMOCK_VERIFY(consumer_);
 }
@@ -1236,7 +1236,7 @@ TEST_F(ToolbarButtonsMediatorTest,
   InsertActiveWebState();
   SignInAndSetCapability(true);
 
-  OCMExpect([consumer_ setAssistantButtonVisible:NO enabled:NO]);
+  OCMExpect([consumer_ setAssistantButtonVisible:NO enabled:NO invoked:NO]);
   [mediator_ geminiAvailabilityChanged:YES];
   EXPECT_OCMOCK_VERIFY(consumer_);
 }
@@ -1254,7 +1254,7 @@ TEST_F(ToolbarButtonsMediatorTest, TestAssistantButtonVisibleInIncognito) {
       WebStateList::InsertionParams::AtIndex(0).Activate());
   SignInAndSetCapability(true);
 
-  OCMExpect([consumer_ setAssistantButtonVisible:YES enabled:YES]);
+  OCMExpect([consumer_ setAssistantButtonVisible:YES enabled:YES invoked:NO]);
   [mediator_ geminiAvailabilityChanged:YES];
   EXPECT_OCMOCK_VERIFY(consumer_);
 }
@@ -1380,11 +1380,11 @@ TEST_F(ToolbarButtonsMediatorTest,
   SignInAndSetCapability(true);
   fake_gemini_service_->SetWorkspacePolicyCheckPending(true);
 
-  OCMExpect([consumer_ setAssistantButtonVisible:YES enabled:YES]);
+  OCMExpect([consumer_ setAssistantButtonVisible:YES enabled:YES invoked:NO]);
   [mediator_ geminiAvailabilityChanged:YES];
   EXPECT_OCMOCK_VERIFY(consumer_);
 
-  OCMExpect([consumer_ setAssistantButtonVisible:NO enabled:NO]);
+  OCMExpect([consumer_ setAssistantButtonVisible:NO enabled:NO invoked:NO]);
   gemini::IneligibilityReasons reasons;
   reasons.workspace = true;
   fake_gemini_service_->SetIneligibilityReasons(reasons);
@@ -1400,11 +1400,11 @@ TEST_F(ToolbarButtonsMediatorTest,
   scoped_feature_list.InitWithFeatures({kPageActionMenu}, {});
   InsertActiveWebState();
 
-  OCMExpect([consumer_ setAssistantButtonVisible:YES enabled:YES]);
+  OCMExpect([consumer_ setAssistantButtonVisible:YES enabled:YES invoked:NO]);
   [mediator_ geminiAvailabilityChanged:YES];
   EXPECT_OCMOCK_VERIFY(consumer_);
 
-  OCMExpect([consumer_ setAssistantButtonVisible:NO enabled:NO]);
+  OCMExpect([consumer_ setAssistantButtonVisible:NO enabled:NO invoked:NO]);
   TestingApplicationContext::GetGlobal()->GetLocalState()->SetInteger(
       prefs::kBrowserSigninPolicy,
       static_cast<int>(BrowserSigninMode::kDisabled));
@@ -1422,15 +1422,15 @@ TEST_F(ToolbarButtonsMediatorTest,
   reasons.workspace = true;
   fake_gemini_service_->SetIneligibilityReasons(reasons);
 
-  OCMExpect([consumer_ setAssistantButtonVisible:YES enabled:YES]);
+  OCMExpect([consumer_ setAssistantButtonVisible:YES enabled:YES invoked:NO]);
   [mediator_ geminiAvailabilityChanged:YES];
   EXPECT_OCMOCK_VERIFY(consumer_);
 
-  OCMExpect([consumer_ setAssistantButtonVisible:NO enabled:NO]);
+  OCMExpect([consumer_ setAssistantButtonVisible:NO enabled:NO invoked:NO]);
   SignInPrimaryAccount();
   EXPECT_OCMOCK_VERIFY(consumer_);
 
-  OCMExpect([consumer_ setAssistantButtonVisible:YES enabled:YES]);
+  OCMExpect([consumer_ setAssistantButtonVisible:YES enabled:YES invoked:NO]);
   signin::ClearPrimaryAccount(
       IdentityManagerFactory::GetForProfile(profile_.get()));
   EXPECT_OCMOCK_VERIFY(consumer_);
@@ -1451,14 +1451,14 @@ TEST_F(ToolbarButtonsMediatorTest,
   signin::IdentityManager* identity_manager =
       IdentityManagerFactory::GetForProfile(profile_.get());
 
-  OCMExpect([consumer_ setAssistantButtonVisible:NO enabled:NO]);
+  OCMExpect([consumer_ setAssistantButtonVisible:NO enabled:NO invoked:NO]);
   [mediator_ geminiAvailabilityChanged:YES];
   EXPECT_OCMOCK_VERIFY(consumer_);
 
   // In production, `GeminiServiceImpl` observes the auth error and notifies
   // eligibility observers. `FakeGeminiService` does so when its ineligibility
   // reasons change.
-  OCMExpect([consumer_ setAssistantButtonVisible:YES enabled:YES]);
+  OCMExpect([consumer_ setAssistantButtonVisible:YES enabled:YES invoked:NO]);
   signin::UpdatePersistentErrorOfRefreshTokenForAccount(
       identity_manager, account_info.GetAccountId(),
       GoogleServiceAuthError::FromInvalidGaiaCredentialsReason(
@@ -1469,7 +1469,7 @@ TEST_F(ToolbarButtonsMediatorTest,
   fake_gemini_service_->SetIneligibilityReasons(error_reasons);
   EXPECT_OCMOCK_VERIFY(consumer_);
 
-  OCMExpect([consumer_ setAssistantButtonVisible:NO enabled:NO]);
+  OCMExpect([consumer_ setAssistantButtonVisible:NO enabled:NO invoked:NO]);
   signin::UpdatePersistentErrorOfRefreshTokenForAccount(
       identity_manager, account_info.GetAccountId(),
       GoogleServiceAuthError::AuthErrorNone());
@@ -1491,14 +1491,31 @@ TEST_F(ToolbarButtonsMediatorTest, TestAssistantButtonUpdatedOnNetworkChange) {
   InsertActiveWebState();
 
   // Offline, a restricted workspace falls back to showing the button.
-  OCMExpect([consumer_ setAssistantButtonVisible:YES enabled:YES]);
+  OCMExpect([consumer_ setAssistantButtonVisible:YES enabled:YES invoked:NO]);
   [mediator_ geminiAvailabilityChanged:YES];
   EXPECT_OCMOCK_VERIFY(consumer_);
 
   // `SetConnectionTypeAndNotifyObservers` runs until idle, so the observer has
   // been notified once it returns.
-  OCMExpect([consumer_ setAssistantButtonVisible:NO enabled:NO]);
+  OCMExpect([consumer_ setAssistantButtonVisible:NO enabled:NO invoked:NO]);
   mock_network->SetConnectionTypeAndNotifyObservers(
       net::NetworkChangeNotifier::CONNECTION_WIFI);
+  EXPECT_OCMOCK_VERIFY(consumer_);
+}
+
+// Tests that the assistant button `invoked` state updates when Gemini is
+// opened and closed.
+TEST_F(ToolbarButtonsMediatorTest, AssistantButtonUpdatesWhenGeminiInvoked) {
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitWithFeatures({kPageActionMenu}, {});
+  InsertActiveWebState();
+  SignInAndSetCapability(true);
+
+  OCMExpect([consumer_ setAssistantButtonVisible:YES enabled:YES invoked:YES]);
+  gemini_browser_agent_->SetContainerInvoked(true);
+  EXPECT_OCMOCK_VERIFY(consumer_);
+
+  OCMExpect([consumer_ setAssistantButtonVisible:YES enabled:YES invoked:NO]);
+  gemini_browser_agent_->SetContainerInvoked(false);
   EXPECT_OCMOCK_VERIFY(consumer_);
 }

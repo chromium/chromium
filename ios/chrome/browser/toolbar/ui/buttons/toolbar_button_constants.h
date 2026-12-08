@@ -13,4 +13,8 @@ extern CGFloat const kToolbarButtonSize;
 // Corner radius for square toolbar buttons.
 extern CGFloat const kToolbarButtonSquareCornerRadius;
 
+// Accessibility identifier for the active highlight background view of a
+// toolbar button.
+extern NSString* const kToolbarButtonActiveHighlightIdentifier;
+
 #endif  // IOS_CHROME_BROWSER_TOOLBAR_UI_BUTTONS_TOOLBAR_BUTTON_CONSTANTS_H_

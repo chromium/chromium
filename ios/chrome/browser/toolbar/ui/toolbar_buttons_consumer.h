@@ -47,8 +47,11 @@
 // Sets whether the active web state is inside a tab group.
 - (void)setInTabGroup:(BOOL)inTabGroup;
 
-// Sets the state of the assistant button.
-- (void)setAssistantButtonVisible:(BOOL)visible enabled:(BOOL)enabled;
+// Sets the state of the assistant button, including whether it is `visible`,
+// `enabled`, and `invoked` (e.g. when Gemini is open).
+- (void)setAssistantButtonVisible:(BOOL)visible
+                          enabled:(BOOL)enabled
+                          invoked:(BOOL)invoked;
 
 // Sets whether the active tab is currently controlled by the actor.
 - (void)setActorControlled:(BOOL)actorControlled;

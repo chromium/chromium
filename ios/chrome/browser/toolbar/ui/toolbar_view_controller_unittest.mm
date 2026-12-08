@@ -12,11 +12,16 @@
 #import "ios/chrome/browser/shared/ui/util/layout_guide_names.h"
 #import "ios/chrome/browser/shared/ui/util/util_swift.h"
 #import "ios/chrome/browser/shared/ui/util/vertical_bar_util.h"
+#import "ios/chrome/browser/toolbar/ui/buttons/toolbar_button.h"
 #import "ios/chrome/browser/toolbar/ui/buttons/toolbar_button_actions.h"
+#import "ios/chrome/browser/toolbar/ui/buttons/toolbar_button_constants.h"
 #import "ios/chrome/browser/toolbar/ui/buttons/toolbar_button_factory.h"
 #import "ios/chrome/browser/toolbar/ui/toolbar_constants.h"
+#import "ios/chrome/grit/ios_strings.h"
 #import "ios/chrome/test/app/uikit_test_util.h"
+#import "testing/gtest_mac.h"
 #import "testing/platform_test.h"
+#import "ui/base/l10n/l10n_util_mac.h"
 
 namespace {
 
@@ -402,4 +407,69 @@ TEST_P(ToolbarViewControllerTest, KeepsLeadingShareButtonForVerticalSidebar) {
   [top_view_controller_ setControlButtonsHiddenForVerticalSidebar:NO];
   ExpectShownShareButtonOwnsGuide(share_buttons);
   [top_view_controller_.view removeFromSuperview];
+}
+
+// Tests that the assistant button updates its active highlight view and
+// accessibility label without setting `selected` or
+// `UIAccessibilityTraitSelected` when Gemini is opened and closed.
+TEST_P(ToolbarViewControllerTest, AssistantButtonHighlightAndAccessibility) {
+  ToolbarButton* button = base::apple::ObjCCastStrict<ToolbarButton>(
+      Button(top_view_controller_, kToolbarAssistantButtonIdentifier));
+  ASSERT_NE(button, nil);
+
+  EXPECT_FALSE(button.showsActiveHighlight);
+  EXPECT_FALSE(button.selected);
+  EXPECT_EQ(chrome_test_util::FindViewById(
+                button, kToolbarButtonActiveHighlightIdentifier),
+            nil);
+  EXPECT_NSEQ(button.accessibilityLabel,
+              l10n_util::GetNSString(IDS_IOS_APP_BAR_ASK_GEMINI));
+  EXPECT_EQ(button.accessibilityTraits & UIAccessibilityTraitSelected, 0ULL);
+
+  [top_view_controller_ setAssistantButtonVisible:YES enabled:YES invoked:YES];
+  [button layoutIfNeeded];
+  EXPECT_TRUE(button.showsActiveHighlight);
+  EXPECT_FALSE(button.selected);
+  UIView* highlight_view = chrome_test_util::FindViewById(
+      button, kToolbarButtonActiveHighlightIdentifier);
+  ASSERT_NE(highlight_view, nil);
+  EXPECT_EQ(highlight_view.alpha, 1.0);
+  UITraitCollection* light_traits = [UITraitCollection
+      traitCollectionWithUserInterfaceStyle:UIUserInterfaceStyleLight];
+  UITraitCollection* dark_traits = [UITraitCollection
+      traitCollectionWithUserInterfaceStyle:UIUserInterfaceStyleDark];
+  EXPECT_NSEQ([highlight_view.backgroundColor
+                  resolvedColorWithTraitCollection:light_traits],
+              [UIColor.blackColor colorWithAlphaComponent:0.07]);
+  EXPECT_NSEQ([highlight_view.backgroundColor
+                  resolvedColorWithTraitCollection:dark_traits],
+              [UIColor.blackColor colorWithAlphaComponent:0.25]);
+  EXPECT_NSEQ(button.accessibilityLabel,
+              l10n_util::GetNSString(IDS_IOS_APP_BAR_CLOSE_GEMINI));
+  EXPECT_EQ(button.accessibilityTraits & UIAccessibilityTraitSelected, 0ULL);
+
+  if (GetParam() == ToolbarDesign::kDefault) {
+    EXPECT_NE(highlight_view.superview, button);
+    EXPECT_EQ(highlight_view.superview.superview, button);
+  } else {
+    EXPECT_EQ(highlight_view.superview, button);
+    EXPECT_EQ(highlight_view.bounds.size.width, kToolbarButtonSize);
+    EXPECT_EQ(highlight_view.bounds.size.height, kToolbarButtonSize);
+    EXPECT_EQ(highlight_view.layer.cornerRadius, kToolbarButtonSize / 2.0);
+    EXPECT_TRUE(highlight_view.clipsToBounds);
+
+    button.hasBlueDot = YES;
+    [button layoutIfNeeded];
+    EXPECT_NE(highlight_view.layer.mask, nil);
+  }
+
+  [top_view_controller_ setAssistantButtonVisible:NO enabled:NO invoked:NO];
+  EXPECT_TRUE(button.forceHidden);
+  EXPECT_FALSE(button.enabled);
+  EXPECT_FALSE(button.showsActiveHighlight);
+  EXPECT_FALSE(button.selected);
+  EXPECT_EQ(highlight_view.alpha, 0.0);
+  EXPECT_NSEQ(button.accessibilityLabel,
+              l10n_util::GetNSString(IDS_IOS_APP_BAR_ASK_GEMINI));
+  EXPECT_EQ(button.accessibilityTraits & UIAccessibilityTraitSelected, 0ULL);
 }

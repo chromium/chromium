@@ -70,9 +70,8 @@ constexpr CGFloat kButtonsFullscreenMoveDistance = 8;
 // Offset of the tab count label in the tab grid button tab group state.
 constexpr CGFloat kTabGroupLabelOffset = 3;
 
-// The size of the assistant button highlight.
-constexpr CGFloat kAssistantHighlightWidth = 44;
-constexpr CGFloat kAssistantHighlightHeight = 30;
+// The diameter of the circular assistant button highlight.
+constexpr CGFloat kAssistantHighlightSize = 36;
 // The animation configuration for the assistant button highlight.
 constexpr CGFloat kAssistantHighlightDuration = 0.2;
 
@@ -95,10 +94,23 @@ constexpr CGFloat kButtonVerticalPadding = 12;
 // Duration of the IPH show/hide animation.
 constexpr CGFloat kIPHAnimationDuration = 0.3;
 
-// Background opacity for the open new tab button circle in light and dark
-// modes.
-constexpr CGFloat kOpenNewTabButtonBackgroundLightAlpha = 0.07;
-constexpr CGFloat kOpenNewTabButtonBackgroundDarkAlpha = 0.25;
+// Background opacity for circular button backgrounds (open new tab button and
+// assistant button highlight) in light and dark modes.
+constexpr CGFloat kButtonCircleBackgroundLightAlpha = 0.07;
+constexpr CGFloat kButtonCircleBackgroundDarkAlpha = 0.25;
+
+// Returns the background color for circular button backgrounds (open new tab
+// button and assistant button highlight).
+UIColor* ButtonCircleBackgroundColor() {
+  return [UIColor
+      colorWithDynamicProvider:^UIColor*(UITraitCollection* traitCollection) {
+        CGFloat alpha =
+            traitCollection.userInterfaceStyle == UIUserInterfaceStyleDark
+                ? kButtonCircleBackgroundDarkAlpha
+                : kButtonCircleBackgroundLightAlpha;
+        return [UIColor.blackColor colorWithAlphaComponent:alpha];
+      }];
+}
 
 // Size, Tab Groups corner radius, and page-transition animation duration for
 // the five-button New Tab button background.
@@ -122,14 +134,7 @@ enum class OpenNewTabButtonAppearance {
 UIColor* OpenNewTabBackgroundColor(OpenNewTabButtonAppearance appearance) {
   switch (appearance) {
     case OpenNewTabButtonAppearance::kBrowsing:
-      return [UIColor
-          colorWithDynamicProvider:^UIColor*(UITraitCollection* traits) {
-            CGFloat alpha =
-                traits.userInterfaceStyle == UIUserInterfaceStyleDark
-                    ? kOpenNewTabButtonBackgroundDarkAlpha
-                    : kOpenNewTabButtonBackgroundLightAlpha;
-            return [UIColor.blackColor colorWithAlphaComponent:alpha];
-          }];
+      return ButtonCircleBackgroundColor();
     case OpenNewTabButtonAppearance::kTabGridRegular:
     case OpenNewTabButtonAppearance::kTabGridTabGroups:
       return [UIColor colorNamed:kStaticBlue400Color];
@@ -204,14 +209,6 @@ UIFont* ButtonFontSize(UITraitCollection* traitCollection) {
 CGFloat ButtonHighlightAlpha(UIButton* button) {
   BOOL useEnabledColor = button.enabled && !button.isHighlighted;
   return useEnabledColor ? 1.0 : 0.5;
-}
-
-// Returns the background color of the assistant button highlight.
-UIColor* AssistantHighlightBackgroundColor() {
-  UIColor* color = IsLightAppBarEnabled()
-                       ? [UIColor colorNamed:kSolidBlackColor]
-                       : UIColor.whiteColor;
-  return [color colorWithAlphaComponent:0.15];
 }
 
 // Returns `avatar` cropped into a circle of `kButtonImageSize` and centered on
@@ -1149,9 +1146,9 @@ UIImage* CircularAvatarImageMatchingSize(UIImage* avatar,
       [_assistantHighlightView.centerYAnchor
           constraintEqualToAnchor:_assistantButton.imageView.centerYAnchor],
       [_assistantHighlightView.widthAnchor
-          constraintEqualToConstant:kAssistantHighlightWidth],
+          constraintEqualToConstant:kAssistantHighlightSize],
       [_assistantHighlightView.heightAnchor
-          constraintEqualToConstant:kAssistantHighlightHeight],
+          constraintEqualToConstant:kAssistantHighlightSize],
     ];
     [NSLayoutConstraint activateConstraints:_assistantHighlightConstraints];
   }
@@ -1344,15 +1341,7 @@ UIImage* CircularAvatarImageMatchingSize(UIImage* avatar,
   if (!button.enabled) {
     accessibilityTraits |= UIAccessibilityTraitNotEnabled;
   }
-
-  BOOL selected = NO;
-  if (button == _assistantButton) {
-    selected = _assistantButtonHighlighted;
-  } else if (button == _tabGridButton) {
-    selected = _isTabGridVisible;
-  }
-
-  if (selected) {
+  if (button == _tabGridButton && _isTabGridVisible) {
     accessibilityTraits |= UIAccessibilityTraitSelected;
   }
 
@@ -1365,10 +1354,8 @@ UIImage* CircularAvatarImageMatchingSize(UIImage* avatar,
     _assistantHighlightView = [[UIView alloc] init];
     _assistantHighlightView.translatesAutoresizingMaskIntoConstraints = NO;
     _assistantHighlightView.userInteractionEnabled = NO;
-    _assistantHighlightView.backgroundColor =
-        AssistantHighlightBackgroundColor();
-    _assistantHighlightView.layer.cornerRadius =
-        kAssistantHighlightHeight / 2.0;
+    _assistantHighlightView.backgroundColor = ButtonCircleBackgroundColor();
+    _assistantHighlightView.layer.cornerRadius = kAssistantHighlightSize / 2.0;
     _assistantHighlightView.layer.masksToBounds = YES;
     _assistantHighlightView.alpha = 0.0;
     [_assistantButton insertSubview:_assistantHighlightView atIndex:0];
@@ -1618,7 +1605,9 @@ UIImage* CircularAvatarImageMatchingSize(UIImage* avatar,
   NSString* label;
   switch (_assistantButtonState) {
     case AppBarAssistantButtonState::kAsk:
-      label = l10n_util::GetNSString(IDS_IOS_APP_BAR_ASK_GEMINI);
+      label = l10n_util::GetNSString(_assistantButtonHighlighted
+                                         ? IDS_IOS_APP_BAR_CLOSE_GEMINI
+                                         : IDS_IOS_APP_BAR_ASK_GEMINI);
       break;
     case AppBarAssistantButtonState::kAIM:
       label = l10n_util::GetNSString(IDS_IOS_APP_BAR_ASK_GOOGLE);

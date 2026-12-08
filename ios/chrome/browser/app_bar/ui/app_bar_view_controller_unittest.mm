@@ -334,13 +334,27 @@ TEST_F(AppBarViewControllerTest, TestAssistantButtonHighlightState) {
   highlightView = assistantHighlightView();
   ASSERT_NE(highlightView, nil);
   EXPECT_EQ(highlightView.alpha, 1.0);
-  EXPECT_TRUE(button.accessibilityTraits & UIAccessibilityTraitSelected);
+  EXPECT_FALSE(button.accessibilityTraits & UIAccessibilityTraitSelected);
 
   // Verify button background color is clearColor, and highlightView is a
-  // subview.
+  // 36x36 circular subview using the shared circle background color.
   UIButtonConfiguration* config = button.configuration;
   EXPECT_TRUE(config.background.backgroundColor == [UIColor clearColor]);
   EXPECT_EQ(highlightView.superview, button);
+  EXPECT_EQ(highlightView.bounds.size.width, 36.0);
+  EXPECT_EQ(highlightView.bounds.size.height, 36.0);
+  EXPECT_EQ(highlightView.layer.cornerRadius, 18.0);
+  EXPECT_TRUE(highlightView.layer.masksToBounds);
+  UITraitCollection* light_traits = [UITraitCollection
+      traitCollectionWithUserInterfaceStyle:UIUserInterfaceStyleLight];
+  UITraitCollection* dark_traits = [UITraitCollection
+      traitCollectionWithUserInterfaceStyle:UIUserInterfaceStyleDark];
+  EXPECT_NSEQ([highlightView.backgroundColor
+                  resolvedColorWithTraitCollection:light_traits],
+              [UIColor.blackColor colorWithAlphaComponent:0.07]);
+  EXPECT_NSEQ([highlightView.backgroundColor
+                  resolvedColorWithTraitCollection:dark_traits],
+              [UIColor.blackColor colorWithAlphaComponent:0.25]);
 
   // Not highlighted again.
   [view_controller_ setAssistantButtonState:AppBarAssistantButtonState::kAsk
@@ -626,8 +640,9 @@ TEST_F(AppBarViewControllerThreeButtonTest, TestAssistantButtonStateLens) {
               l10n_util::GetNSString(IDS_IOS_LENS_PRODUCT_NAME_TRUNCATED));
 }
 
-// Tests that assistant button has correct accessibility label in portrait and
-// rotated modes.
+// Tests that the assistant button updates its accessibility label (without
+// `UIAccessibilityTraitSelected`) when Gemini is closed and open in both
+// portrait and rotated modes.
 TEST_F(AppBarViewControllerTest, TestAssistantButtonAccessibilityLabel) {
   UIButton* button = assistantButton();
   ASSERT_NE(button, nil);
@@ -638,17 +653,51 @@ TEST_F(AppBarViewControllerTest, TestAssistantButtonAccessibilityLabel) {
                                      avatar:nil
                                    signedIn:NO];
 
-  // Verify in portrait mode (angle 0).
+  // Verify in portrait mode (angle 0) when Gemini is closed.
   [view_controller_ updateForAngle:0];
   EXPECT_NSEQ(button.accessibilityLabel,
               l10n_util::GetNSString(IDS_IOS_APP_BAR_ASK_GEMINI));
+  EXPECT_FALSE(button.accessibilityTraits & UIAccessibilityTraitSelected);
 
-  // Verify in rotated/landscape mode (angle M_PI_2). Title should be nil, but
-  // accessibilityLabel should still be set.
+  // Verify in rotated/landscape mode (angle M_PI_2) when Gemini is closed.
+  // Title should be nil, but accessibilityLabel should still be set.
   [view_controller_ updateForAngle:M_PI_2];
   EXPECT_EQ(button.configuration.title, nil);
   EXPECT_NSEQ(button.accessibilityLabel,
               l10n_util::GetNSString(IDS_IOS_APP_BAR_ASK_GEMINI));
+  EXPECT_FALSE(button.accessibilityTraits & UIAccessibilityTraitSelected);
+
+  // Verify when Gemini is open (`highlighted` is YES) in landscape mode.
+  [view_controller_ setAssistantButtonState:AppBarAssistantButtonState::kAsk
+                                highlighted:YES
+                                    enabled:YES
+                                     avatar:nil
+                                   signedIn:NO];
+  [button setNeedsUpdateConfiguration];
+  [button layoutIfNeeded];
+  EXPECT_NSEQ(button.accessibilityLabel,
+              l10n_util::GetNSString(IDS_IOS_APP_BAR_CLOSE_GEMINI));
+  EXPECT_FALSE(button.accessibilityTraits & UIAccessibilityTraitSelected);
+
+  // Verify when Gemini is open (`highlighted` is YES) in portrait mode.
+  [view_controller_ updateForAngle:0];
+  [button setNeedsUpdateConfiguration];
+  [button layoutIfNeeded];
+  EXPECT_NSEQ(button.accessibilityLabel,
+              l10n_util::GetNSString(IDS_IOS_APP_BAR_CLOSE_GEMINI));
+  EXPECT_FALSE(button.accessibilityTraits & UIAccessibilityTraitSelected);
+
+  // Verify returning to closed state restores "Ask Gemini".
+  [view_controller_ setAssistantButtonState:AppBarAssistantButtonState::kAsk
+                                highlighted:NO
+                                    enabled:YES
+                                     avatar:nil
+                                   signedIn:NO];
+  [button setNeedsUpdateConfiguration];
+  [button layoutIfNeeded];
+  EXPECT_NSEQ(button.accessibilityLabel,
+              l10n_util::GetNSString(IDS_IOS_APP_BAR_ASK_GEMINI));
+  EXPECT_FALSE(button.accessibilityTraits & UIAccessibilityTraitSelected);
 }
 
 // Tests that the assistant button in `kAccount` state uses the Account title

@@ -677,10 +677,26 @@ CGFloat ButtonAlphaForProgress(CGFloat progress) {
 
 #pragma mark - ToolbarConsumer
 
-- (void)setAssistantButtonVisible:(BOOL)visible enabled:(BOOL)enabled {
+- (void)setAssistantButtonVisible:(BOOL)visible
+                          enabled:(BOOL)enabled
+                          invoked:(BOOL)invoked {
+  if (!_assistantButton) {
+    return;
+  }
+  BOOL visibilityChanged = _assistantButton.forceHidden != !visible;
+  BOOL invokedChanged = _assistantButton.showsActiveHighlight != invoked;
+  if (!visibilityChanged && _assistantButton.enabled == enabled &&
+      !invokedChanged) {
+    return;
+  }
   _assistantButton.forceHidden = !visible;
   _assistantButton.enabled = enabled;
-  if (self.isViewLoaded) {
+  if (invokedChanged) {
+    _assistantButton.showsActiveHighlight = invoked;
+    _assistantButton.accessibilityLabel = l10n_util::GetNSString(
+        invoked ? IDS_IOS_APP_BAR_CLOSE_GEMINI : IDS_IOS_APP_BAR_ASK_GEMINI);
+  }
+  if (visibilityChanged && self.isViewLoaded) {
     [self updateLayoutGuides];
   }
 }

@@ -7,3 +7,6 @@
 CGFloat const kToolbarButtonSize = 38;
 
 CGFloat const kToolbarButtonSquareCornerRadius = 13;
+
+NSString* const kToolbarButtonActiveHighlightIdentifier =
+    @"ToolbarButtonActiveHighlightIdentifier";

@@ -662,8 +662,12 @@ void RecordUserActionsForToolsMenuTapped(web::WebState* web_state) {
   gemini::GeminiAvailabilityResult result = gemini::IsGeminiAvailable(
       gemini::EntryPoint::Toolbar, _profile, activeWebState,
       _authenticationService, _prefService);
+  BOOL invoked =
+      _geminiBrowserAgent && _geminiBrowserAgent->is_floaty_invoked();
   for (id<ToolbarButtonsConsumer> consumer in consumers) {
-    [consumer setAssistantButtonVisible:result.visible enabled:result.enabled];
+    [consumer setAssistantButtonVisible:result.visible
+                                enabled:result.enabled
+                                invoked:invoked];
   }
 }
 

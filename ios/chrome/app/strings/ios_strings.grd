@@ -737,6 +737,9 @@
       <message name="IDS_IOS_APP_BAR_ASSISTANT_IPH_TITLE" desc="Title for the in-product help letting the users know they can customize the action of the button">
         Customize your toolbar
       </message>
+      <message name="IDS_IOS_APP_BAR_CLOSE_GEMINI" is_accessibility_with_no_ui="true" desc="Accessibility label for the assistant button when Gemini is open. Tapping this button closes Gemini. [iOS only]">
+        Close Gemini
+      </message>
       <message name="IDS_IOS_APP_BAR_CONTEXT_MENU_NEW_TAB_GROUP" desc="The text for the button opening a new tab group from the app bar's context menu in the tab groups page of the tab grid.">
         New Tab Group...
       </message>
