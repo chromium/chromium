@@ -4,10 +4,13 @@
 
 #include "extensions/browser/permissions/site_permissions_helper.h"
 
+#include <memory>
+#include <optional>
 #include <string_view>
 
 #include "base/functional/callback_helpers.h"
 #include "base/run_loop.h"
+#include "base/test/test_future.h"
 #include "chrome/browser/extensions/blocked_action_waiter.h"
 #include "chrome/browser/extensions/extension_action_runner.h"
 #include "chrome/browser/extensions/extension_browsertest.h"
@@ -24,6 +27,7 @@
 #include "content/public/test/browser_test_utils.h"
 #include "content/public/test/test_navigation_observer.h"
 #include "extensions/browser/browsertest_util.h"
+#include "extensions/browser/network_permissions_updater.h"
 #include "extensions/browser/permissions/permissions_test_util.h"
 #include "extensions/browser/permissions/scripting_permissions_modifier.h"
 #include "extensions/browser/permissions_manager.h"
@@ -102,6 +106,10 @@ class SitePermissionsHelperBrowserTest : public ExtensionBrowserTest {
 
   bool ReloadPageAndWaitForLoad();
   bool WaitForReloadToFinish();
+  void UpdateSiteAccessAndWait(UserSiteAccess new_access);
+  [[nodiscard]] bool UpdateSiteAccessAndWaitForBubbleReload(
+      UserSiteAccess new_access);
+  [[nodiscard]] bool ReloadPageAndWaitForBlockedAction();
 
   content::NavigationController& active_nav_controller() {
     return GetActiveWebContents()->GetController();
@@ -143,6 +151,55 @@ bool SitePermissionsHelperBrowserTest::WaitForReloadToFinish() {
   return content::WaitForLoadStop(GetActiveWebContents());
 }
 
+void SitePermissionsHelperBrowserTest::UpdateSiteAccessAndWait(
+    UserSiteAccess new_access) {
+  auto* web_contents = GetActiveWebContents();
+  permissions_helper_->UpdateSiteAccess(
+      *extension_, web_contents, new_access,
+      web_contents->GetPrimaryMainFrame()->GetLastCommittedOrigin());
+
+  // Network service origin-access updates run in FIFO order, so waiting on a
+  // trailing update guarantees all preceding updates from UpdateSiteAccess()
+  // (including PermissionsUpdater::NotifyPermissionsUpdated() and
+  // ActiveTabPermissionGranter::ClearActiveExtensionAndNotify()) have finished
+  // and queued mojom::Renderer::UpdatePermissions.
+  base::test::TestFuture<void> update_done;
+  NetworkPermissionsUpdater::UpdateExtension(
+      *profile(), *extension_,
+      NetworkPermissionsUpdater::ContextSet::kAllRelatedContexts,
+      update_done.GetCallback());
+  ASSERT_TRUE(update_done.Wait());
+}
+
+bool SitePermissionsHelperBrowserTest::UpdateSiteAccessAndWaitForBubbleReload(
+    UserSiteAccess new_access) {
+  auto* web_contents = GetActiveWebContents();
+  content::TestNavigationManager navigation_manager(web_contents,
+                                                    original_url_);
+  std::optional<BlockedActionWaiter> blocked_action_waiter;
+  if (new_access == UserSiteAccess::kOnClick) {
+    blocked_action_waiter.emplace(active_action_runner());
+  }
+  UpdateSiteAccessAndWait(new_access);
+  if (!navigation_manager.WaitForNavigationFinished() ||
+      !navigation_manager.was_successful() || !WaitForReloadToFinish()) {
+    return false;
+  }
+  if (blocked_action_waiter) {
+    blocked_action_waiter->Wait();
+  }
+  return true;
+}
+
+bool SitePermissionsHelperBrowserTest::ReloadPageAndWaitForBlockedAction() {
+  BlockedActionWaiter blocked_action_waiter(active_action_runner());
+  if (!ReloadPageAndWaitForLoad()) {
+    return false;
+  }
+  blocked_action_waiter.Wait();
+  return true;
+}
+
 // TODO(crbug.com/40883928): Paramertize these test scenarios (and the setup as
 // well). This would allow us to concisely describe the multiple state changes
 // and expected end states without having an individual test case for each or
@@ -171,9 +228,7 @@ IN_PROC_BROWSER_TEST_F(SitePermissionsHelperBrowserTest,
       ReloadPageDialogController::AcceptDialogForTesting(true);
 
   // on all sites -> on site
-  permissions_helper_->UpdateSiteAccess(
-      *extension_, GetActiveWebContents(), UserSiteAccess::kOnSite,
-      GetActiveWebContents()->GetPrimaryMainFrame()->GetLastCommittedOrigin());
+  UpdateSiteAccessAndWait(UserSiteAccess::kOnSite);
   EXPECT_EQ(permissions_manager_->GetUserSiteAccess(*extension_, original_url_),
             UserSiteAccess::kOnSite);
   // We assume that there is only ever one action that wants to run for the test
@@ -183,42 +238,31 @@ IN_PROC_BROWSER_TEST_F(SitePermissionsHelperBrowserTest,
   ASSERT_FALSE(ExtensionWantsToRun());
 
   // on site -> on-click (refresh needed due to revoking permissions)
-  permissions_helper_->UpdateSiteAccess(
-      *extension_, GetActiveWebContents(), UserSiteAccess::kOnClick,
-      GetActiveWebContents()->GetPrimaryMainFrame()->GetLastCommittedOrigin());
+  ASSERT_TRUE(UpdateSiteAccessAndWaitForBubbleReload(UserSiteAccess::kOnClick));
   EXPECT_EQ(permissions_manager_->GetUserSiteAccess(*extension_, original_url_),
             UserSiteAccess::kOnClick);
-  ASSERT_TRUE(WaitForReloadToFinish());
   ASSERT_FALSE(ContentScriptInjected());
   ASSERT_TRUE(ExtensionWantsToRun());
 
   // on click -> on site (refresh needed due to script wanting to load at
   // start)
-  permissions_helper_->UpdateSiteAccess(
-      *extension_, GetActiveWebContents(), UserSiteAccess::kOnSite,
-      GetActiveWebContents()->GetPrimaryMainFrame()->GetLastCommittedOrigin());
+  ASSERT_TRUE(UpdateSiteAccessAndWaitForBubbleReload(UserSiteAccess::kOnSite));
   EXPECT_EQ(permissions_manager_->GetUserSiteAccess(*extension_, original_url_),
             UserSiteAccess::kOnSite);
-  ASSERT_TRUE(WaitForReloadToFinish());
   ASSERT_TRUE(ContentScriptInjected());
   ASSERT_FALSE(ExtensionWantsToRun());
 
   // on site -> on all sites
-  permissions_helper_->UpdateSiteAccess(
-      *extension_, GetActiveWebContents(), UserSiteAccess::kOnAllSites,
-      GetActiveWebContents()->GetPrimaryMainFrame()->GetLastCommittedOrigin());
+  UpdateSiteAccessAndWait(UserSiteAccess::kOnAllSites);
   EXPECT_EQ(permissions_manager_->GetUserSiteAccess(*extension_, original_url_),
             UserSiteAccess::kOnAllSites);
   ASSERT_TRUE(ContentScriptInjected());
   ASSERT_FALSE(ExtensionWantsToRun());
 
   // on all sites -> on-click (refresh needed due to revoking permissions)
-  permissions_helper_->UpdateSiteAccess(
-      *extension_, GetActiveWebContents(), UserSiteAccess::kOnClick,
-      GetActiveWebContents()->GetPrimaryMainFrame()->GetLastCommittedOrigin());
+  EXPECT_TRUE(UpdateSiteAccessAndWaitForBubbleReload(UserSiteAccess::kOnClick));
   EXPECT_EQ(permissions_manager_->GetUserSiteAccess(*extension_, original_url_),
             UserSiteAccess::kOnClick);
-  EXPECT_TRUE(WaitForReloadToFinish());
   EXPECT_FALSE(ContentScriptInjected());
   EXPECT_TRUE(ExtensionWantsToRun());
 }
@@ -247,12 +291,10 @@ IN_PROC_BROWSER_TEST_F(
             UserSiteAccess::kOnAllSites);
   // Reload will not happen via the user reload bubble.
   auto reload_page_dialog_reset =
-      ReloadPageDialogController::AcceptDialogForTesting(true);
+      ReloadPageDialogController::AcceptDialogForTesting(false);
 
   // on all sites -> on site
-  permissions_helper_->UpdateSiteAccess(
-      *extension_, GetActiveWebContents(), UserSiteAccess::kOnSite,
-      GetActiveWebContents()->GetPrimaryMainFrame()->GetLastCommittedOrigin());
+  UpdateSiteAccessAndWait(UserSiteAccess::kOnSite);
   EXPECT_EQ(permissions_manager_->GetUserSiteAccess(*extension_, original_url_),
             UserSiteAccess::kOnSite);
   // We assume that there is only ever one action that wants to run for the test
@@ -262,21 +304,17 @@ IN_PROC_BROWSER_TEST_F(
   ASSERT_FALSE(ExtensionWantsToRun());
 
   // on site -> on-click (refresh needed due to revoking permissions)
-  permissions_helper_->UpdateSiteAccess(
-      *extension_, GetActiveWebContents(), UserSiteAccess::kOnClick,
-      GetActiveWebContents()->GetPrimaryMainFrame()->GetLastCommittedOrigin());
+  UpdateSiteAccessAndWait(UserSiteAccess::kOnClick);
   EXPECT_EQ(permissions_manager_->GetUserSiteAccess(*extension_, original_url_),
             UserSiteAccess::kOnClick);
   EXPECT_TRUE(ContentScriptInjected() && !ExtensionWantsToRun());
-  ASSERT_TRUE(ReloadPageAndWaitForLoad());
+  ASSERT_TRUE(ReloadPageAndWaitForBlockedAction());
   ASSERT_FALSE(ContentScriptInjected());
   ASSERT_TRUE(ExtensionWantsToRun());
 
   // on click -> on site (refresh needed due to script wanting to load at
   // start)
-  permissions_helper_->UpdateSiteAccess(
-      *extension_, GetActiveWebContents(), UserSiteAccess::kOnSite,
-      GetActiveWebContents()->GetPrimaryMainFrame()->GetLastCommittedOrigin());
+  UpdateSiteAccessAndWait(UserSiteAccess::kOnSite);
   EXPECT_EQ(permissions_manager_->GetUserSiteAccess(*extension_, original_url_),
             UserSiteAccess::kOnSite);
   EXPECT_TRUE(!ContentScriptInjected() && ExtensionWantsToRun());
@@ -285,22 +323,18 @@ IN_PROC_BROWSER_TEST_F(
   ASSERT_FALSE(ExtensionWantsToRun());
 
   // on site -> on all sites
-  permissions_helper_->UpdateSiteAccess(
-      *extension_, GetActiveWebContents(), UserSiteAccess::kOnAllSites,
-      GetActiveWebContents()->GetPrimaryMainFrame()->GetLastCommittedOrigin());
+  UpdateSiteAccessAndWait(UserSiteAccess::kOnAllSites);
   EXPECT_EQ(permissions_manager_->GetUserSiteAccess(*extension_, original_url_),
             UserSiteAccess::kOnAllSites);
   ASSERT_TRUE(ContentScriptInjected());
   ASSERT_FALSE(ExtensionWantsToRun());
 
   // on all sites -> on-click (refresh needed due to revoking permissions)
-  permissions_helper_->UpdateSiteAccess(
-      *extension_, GetActiveWebContents(), UserSiteAccess::kOnClick,
-      GetActiveWebContents()->GetPrimaryMainFrame()->GetLastCommittedOrigin());
+  UpdateSiteAccessAndWait(UserSiteAccess::kOnClick);
   EXPECT_EQ(permissions_manager_->GetUserSiteAccess(*extension_, original_url_),
             UserSiteAccess::kOnClick);
   EXPECT_TRUE(ContentScriptInjected() && !ExtensionWantsToRun());
-  ASSERT_TRUE(ReloadPageAndWaitForLoad());
+  ASSERT_TRUE(ReloadPageAndWaitForBlockedAction());
   EXPECT_TRUE(!ContentScriptInjected() && ExtensionWantsToRun());
 }
 
@@ -624,29 +658,22 @@ class SitePermissionsHelperContentScriptBrowserTest
 IN_PROC_BROWSER_TEST_F(
     SitePermissionsHelperContentScriptBrowserTest,
     UpdateSiteAccess_RevokingSitePermission_AlsoClearsActiveTab) {
-  // We want to control refreshes manually due to timing issues with permissions
-  // being updated across browser/renderer.
   auto reload_page_dialog_reset =
       ReloadPageDialogController::AcceptDialogForTesting(true);
 
   // on all sites -> on click (revokes access)
-  permissions_helper_->UpdateSiteAccess(
-      *extension_, GetActiveWebContents(), UserSiteAccess::kOnClick,
-      GetActiveWebContents()->GetPrimaryMainFrame()->GetLastCommittedOrigin());
+  ASSERT_TRUE(UpdateSiteAccessAndWaitForBubbleReload(UserSiteAccess::kOnClick));
   ASSERT_EQ(permissions_manager_->GetUserSiteAccess(*extension_, original_url_),
             UserSiteAccess::kOnClick);
   ASSERT_EQ(permissions_helper_->GetSiteInteraction(*extension_,
                                                     GetActiveWebContents()),
             SitePermissionsHelper::SiteInteraction::kWithheld);
-  ASSERT_TRUE(WaitForReloadToFinish());
   ASSERT_FALSE(ContentScriptInjected());
   ASSERT_TRUE(ExtensionWantsToRun());
 
   ExtensionTestMessageListener listener("injection succeeded");
   // on click -> on site (grants site access and active tab permission)
-  permissions_helper_->UpdateSiteAccess(
-      *extension_, GetActiveWebContents(), UserSiteAccess::kOnSite,
-      GetActiveWebContents()->GetPrimaryMainFrame()->GetLastCommittedOrigin());
+  UpdateSiteAccessAndWait(UserSiteAccess::kOnSite);
   ASSERT_EQ(permissions_manager_->GetUserSiteAccess(*extension_, original_url_),
             UserSiteAccess::kOnSite);
   ASSERT_EQ(permissions_helper_->GetSiteInteraction(*extension_,
@@ -657,21 +684,18 @@ IN_PROC_BROWSER_TEST_F(
   ASSERT_FALSE(ExtensionWantsToRun());
 
   // on site -> on-click (should remove site access and active tab permissions)
-  permissions_helper_->UpdateSiteAccess(
-      *extension_, GetActiveWebContents(), UserSiteAccess::kOnClick,
-      GetActiveWebContents()->GetPrimaryMainFrame()->GetLastCommittedOrigin());
+  ASSERT_TRUE(UpdateSiteAccessAndWaitForBubbleReload(UserSiteAccess::kOnClick));
   EXPECT_EQ(permissions_manager_->GetUserSiteAccess(*extension_, original_url_),
             UserSiteAccess::kOnClick);
   EXPECT_EQ(permissions_helper_->GetSiteInteraction(*extension_,
                                                     GetActiveWebContents()),
             SitePermissionsHelper::SiteInteraction::kWithheld);
-  ASSERT_TRUE(WaitForReloadToFinish());
   EXPECT_FALSE(ContentScriptInjected());
   EXPECT_TRUE(ExtensionWantsToRun());
 
   // Confirm that unintended access isn't just waiting for a reload to allow it
   // to run.
-  ASSERT_TRUE(ReloadPageAndWaitForLoad());
+  ASSERT_TRUE(ReloadPageAndWaitForBlockedAction());
   EXPECT_FALSE(ContentScriptInjected());
   EXPECT_TRUE(ExtensionWantsToRun());
 }
