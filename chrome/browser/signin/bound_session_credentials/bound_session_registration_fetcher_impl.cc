@@ -172,6 +172,7 @@ void BoundSessionRegistrationFetcherImpl::StartFetchingRegistration(
           data: "Request includes cookies and a signed token proving that a"
                 " request comes from the same device as was registered before."
           destination: GOOGLE_OWNED_SERVICE
+          legacy_api_url: "https://accounts.google.com/RegisterSession"
           internal {
             contacts {
                 email: "chrome-signin-team@google.com"
