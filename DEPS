@@ -486,7 +486,7 @@ vars = {
   # Three lines of non-changing comments so that
   # the commit queue can handle CLs rolling openh264rs
   # and whatever else without interference from each other.
-  'openh264rs_revision': 'd78eb10955405c7a221d952065475c3e258236e7',
+  'openh264rs_revision': '5dcc8c7fe1d8463909c8efdb2e5a879217f4f44f',
   # Three lines of non-changing comments so that
   # the commit queue can handle CLs rolling Speedometer main
   # and whatever else without interference from each other.
