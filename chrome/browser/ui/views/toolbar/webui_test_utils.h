@@ -51,7 +51,7 @@ class Widget;
 }  // namespace views
 
 // Waits until the initial WebUI component has performed its first non-empty
-// paint.
+// paint, and for the WebUI location bar anchor to be reported when drawn.
 void WaitUntilInitialWebUIPaintAndFlushMetricsForTesting(
     BrowserWindowInterface* browser);
 
