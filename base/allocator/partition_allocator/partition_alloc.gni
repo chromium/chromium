@@ -116,11 +116,21 @@ if (current_cpu == "x64" || current_cpu == "arm64" || current_cpu == "arm64e" ||
 use_large_empty_slot_span_ring = true
 
 declare_args() {
+  # Use full MTE protection available by changing the feature flag default
+  # values (sync mode on all processes, with permissive mode disabled).
+  #
+  # This is meant to be used primarily on bots. It is much easier to override
+  # the feature flags using a binary flag instead of updating multiple bots'
+  # scripts to pass command line arguments.
+  use_full_mte = false
+}
+
+declare_args() {
   # Build PartitionAlloc with support for the Arm Memory Tagging Extension on
   # Apple platforms. Tagging is used at runtime only if XNU enabled MTE for the
   # process (via the com.apple.security.hardened-process.checked-allocations
   # entitlement) and the PartitionAllocMemoryTagging feature is enabled.
-  enable_apple_mte = false
+  enable_apple_mte = use_full_mte
 }
 
 has_memory_tagging =
@@ -413,16 +423,6 @@ assert(!enable_move_metadata_outside_gigacage_trial ||
            move_metadata_outside_gigacage,
        "Can't enable PartitionAllocExternalMetadata synthetic trial " +
            "without move_metadata_outside_gigacage=true.")
-
-declare_args() {
-  # Use full MTE protection available by changing the feature flag default
-  # values. So sync mode on all processes. Also disables permissive MTE.
-  #
-  # This is meant to be used primarily on bots. It is much easier to override
-  # the feature flags using a binary flag instead of updating multiple bots's
-  # scripts to pass command line arguments.
-  use_full_mte = false
-}
 
 declare_args() {
   # Enables the zero segment in user-space in PartitionAlloc. This segment is

@@ -2,6 +2,7 @@
 # Use of this source code is governed by a BSD-style license that can be
 # found in the LICENSE file.
 
+import("//base/allocator/partition_allocator/partition_alloc.gni")
 import("//build/config/apple/mobile_config.gni")
 import("//build/config/apple/symbols.gni")
 import("//build/config/chrome_build.gni")
@@ -126,8 +127,9 @@ declare_args() {
   # Enable hardware memory tagging (MTE) on supported devices via the
   # com.apple.security.hardened-process.checked-allocations entitlement.
   # This tags system allocator memory. To also tag PartitionAlloc memory, set
-  # enable_apple_mte = true and enable the PartitionAllocMemoryTagging feature.
-  ios_enable_memory_tagging = false
+  # enable_apple_mte = true and enable the PartitionAllocMemoryTagging feature
+  # (or set use_full_mte = true on arm64 device bots).
+  ios_enable_memory_tagging = use_full_mte && target_environment == "device"
 
   # Controls whether hardware memory tagging uses soft mode (generates a crash
   # report on tag check faults without terminating the process).
