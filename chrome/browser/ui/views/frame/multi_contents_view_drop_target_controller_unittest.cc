@@ -1064,4 +1064,73 @@ TEST_F(MultiContentsViewDropTargetControllerTest,
   EXPECT_TRUE(drop_target_view().GetVisible());
 }
 
+TEST_F(MultiContentsViewDropTargetControllerTest,
+       ResetDropTargetCancelsTimersAndHidesImmediately) {
+  // Cancels a pending tab drop target timer.
+  DragTabTo(kDragPointForLeftDropTargetShow);
+  ASSERT_TRUE(controller().IsDropTimerRunningForTesting());
+  controller().ResetDropTarget();
+  EXPECT_FALSE(controller().IsDropTimerRunningForTesting());
+  FastForward(MultiContentsViewDropTargetController::kShowDropTargetDelay);
+  EXPECT_FALSE(drop_target_view().GetVisible());
+
+  // Cancels a pending link nudge timer.
+  DragURLTo(kDragPointForLeftNudgeShow);
+  controller().ResetDropTarget();
+  FastForward(kShowNudgeDelay);
+  EXPECT_FALSE(drop_target_view().GetVisible());
+
+  // Immediately hides an opening drop target view without animating.
+  DragURLTo(kDragPointForLeftNudgeShow);
+  FastForward(kShowNudgeDelay);
+  ASSERT_TRUE(drop_target_view().GetVisible());
+  ASSERT_TRUE(drop_target_view().animation_for_testing().is_animating());
+
+  controller().ResetDropTarget();
+  EXPECT_FALSE(drop_target_view().GetVisible());
+  EXPECT_FALSE(drop_target_view().animation_for_testing().is_animating());
+
+  // Immediately snaps a closing drop target view to hidden.
+  DragURLTo(kDragPointForLeftNudgeShow);
+  FastForward(kShowNudgeDelay + kDropTargetAnimationDuration);
+  ASSERT_TRUE(drop_target_view().GetVisible());
+  controller().OnWebContentsDragEnded();
+  ASSERT_TRUE(drop_target_view().IsClosing());
+
+  controller().ResetDropTarget();
+  EXPECT_FALSE(drop_target_view().GetVisible());
+  EXPECT_FALSE(drop_target_view().animation_for_testing().is_animating());
+
+  // Cancels a pending hide timer.
+  drop_target_view().Show(DropSide::START,
+                          MultiContentsDropTargetView::DropTargetState::kNudge,
+                          MultiContentsDropTargetView::DragType::kLink);
+  controller().OnWebContentsDragExit();
+  controller().ResetDropTarget();
+  drop_target_view().Show(DropSide::START,
+                          MultiContentsDropTargetView::DropTargetState::kNudge,
+                          MultiContentsDropTargetView::DragType::kLink);
+  FastForward(kHideDropTargetDelay + kDropTargetAnimationDuration);
+  EXPECT_TRUE(drop_target_view().GetVisible());
+}
+
+TEST_F(MultiContentsViewDropTargetControllerTest, DoDropAfterResetIsIgnored) {
+  drop_target_view().Show(DropSide::START,
+                          MultiContentsDropTargetView::DropTargetState::kFull,
+                          MultiContentsDropTargetView::DragType::kLink);
+  ui::OSExchangeData drop_data;
+  drop_data.SetURL(GURL("https://www.google.com"), u"Google");
+  const ui::DropTargetEvent drop_event(drop_data, gfx::PointF(), gfx::PointF(),
+                                       ui::DragDropTypes::DRAG_LINK);
+  views::View::DropCallback callback = controller().GetDropCallback(drop_event);
+
+  controller().ResetDropTarget();
+
+  EXPECT_CALL(drop_delegate(), HandleLinkDrop).Times(0);
+  ui::mojom::DragOperation output_op = ui::mojom::DragOperation::kLink;
+  std::unique_ptr<ui::LayerTreeOwner> drag_image;
+  std::move(callback).Run(drop_event, output_op, std::move(drag_image));
+  EXPECT_EQ(output_op, ui::mojom::DragOperation::kNone);
+}
+
 }  // namespace

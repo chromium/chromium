@@ -15,6 +15,7 @@
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/ui/browser_element_identifiers.h"
 #include "chrome/browser/ui/color/chrome_color_id.h"
+#include "chrome/browser/ui/fullscreen/browser_window_fullscreen_controller.h"
 #include "chrome/browser/ui/read_anything/read_anything_immersive_overlay_view.h"
 #include "chrome/browser/ui/sad_tab_helper.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
@@ -836,8 +837,11 @@ MultiContentsView::drop_target_controller() const {
 }
 
 bool MultiContentsView::IsDragAndDropEnabled() const {
-  // Split view drag and drop is only supported on normal browser types.
-  if (!browser_view_->GetIsNormalType() || !is_drag_drop_pref_enabled_) {
+  // Split view drag and drop is only supported on normal browser types and
+  // outside of locked fullscreen mode.
+  if (!browser_view_->GetIsNormalType() || !is_drag_drop_pref_enabled_ ||
+      BrowserWindowFullscreenController::IsLockedFullscreen(
+          browser_view_->browser())) {
     return false;
   }
 
@@ -860,7 +864,14 @@ void MultiContentsView::OnDragAndDropPrefStateChange() {
   is_drag_drop_pref_enabled_ =
       browser_view_->GetProfile()->GetPrefs()->GetBoolean(
           prefs::kSplitViewDragAndDropEnabled);
+  if (!IsDragAndDropEnabled()) {
+    ResetDropTarget();
+  }
   InvalidateLayout();
+}
+
+void MultiContentsView::ResetDropTarget() {
+  drop_target_controller_->ResetDropTarget();
 }
 
 void MultiContentsView::SetShouldShowTopSeparator(bool should_show) {

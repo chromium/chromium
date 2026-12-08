@@ -93,6 +93,10 @@ class MultiContentsViewDropTargetController final
   void OnWebContentsDragExit();
   void OnWebContentsDragEnded();
 
+  // Cancels any pending drop target timers and immediately hides the drop
+  // target view.
+  void ResetDropTarget();
+
   // MultiContentsDropTargetView::DragDelegate:
   bool GetDropFormats(int* formats,
                       std::set<ui::ClipboardFormatType>* format_types) override;

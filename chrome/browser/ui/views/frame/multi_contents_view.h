@@ -186,6 +186,10 @@ class MultiContentsView
   bool IsDragAndDropEnabled() const;
   void OnDragAndDropPrefStateChange();
 
+  // Cancels any pending drop target timers and immediately hides the drop
+  // target view.
+  void ResetDropTarget();
+
   void SetShouldShowTopSeparator(bool should_show);
   void SetSplitViewInsets(const gfx::Insets& insets);
   const gfx::Insets& split_view_insets_for_testing() const {

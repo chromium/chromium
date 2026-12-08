@@ -105,9 +105,14 @@
 #include "chrome/browser/ui/tabs/organizer/organizer_panel_controller.h"
 #include "chrome/browser/ui/tabs/organizer/organizer_panel_utils.h"
 #include "chrome/browser/ui/views/animations/organizer_panel_animations.h"
+#include "chrome/browser/ui/views/frame/multi_contents_background_view.h"
+#include "chrome/browser/ui/views/frame/multi_contents_drop_target_view.h"
+#include "chrome/browser/ui/views/frame/multi_contents_view_drop_target_controller.h"
 #include "chrome/browser/ui/views/interaction/browser_elements_views.h"
 #include "chrome/common/chrome_features.h"
+#include "content/public/common/drop_data.h"
 #include "ui/actions/actions.h"
+#include "ui/base/clipboard/clipboard_url_info.h"
 #include "ui/gfx/animation/animation.h"
 #include "ui/gfx/animation/animation_test_api.h"
 #endif
@@ -1433,6 +1438,85 @@ IN_PROC_BROWSER_TEST_P(BrowserViewLockedFullscreenTestChromeOS,
   EXPECT_FALSE(browser_view()->IsFullscreen());
   EXPECT_TRUE(browser_view()->IsInSplitView());
   EXPECT_EQ(2u, browser_view()->GetAllVisibleContentsWebViews().size());
+}
+
+IN_PROC_BROWSER_TEST_P(BrowserViewLockedFullscreenTestChromeOS,
+                       HidesAndBlocksSplitViewDropTargetInLockedFullscreen) {
+  auto disable_reduced_motion =
+      gfx::AnimationTestApi::SetPrefersReducedMotionForTesting(false);
+  auto enable_rich_animation =
+      gfx::AnimationTestApi::SetRichAnimationRenderMode(
+          gfx::Animation::RichAnimationRenderMode::FORCE_ENABLED);
+
+  MultiContentsView* const multi_contents_view =
+      browser_view()->multi_contents_view();
+  ASSERT_TRUE(multi_contents_view);
+  MultiContentsDropTargetView* const drop_target_view =
+      BrowserElementsViews::From(browser())
+          ->GetViewAs<MultiContentsDropTargetView>(
+              MultiContentsDropTargetView::kMultiContentsDropTargetElementId);
+  ASSERT_TRUE(drop_target_view);
+
+  views::test::RunScheduledLayout(browser_view());
+
+  content::DropData drop_data;
+  drop_data.url_infos = {
+      ui::ClipboardUrlInfo(GURL("https://mail.google.com"), u"")};
+  const gfx::PointF drag_point(
+      10, browser_view()->GetActiveContentsContainerView()->height() / 2);
+  const gfx::Point screen_point =
+      multi_contents_view->GetBoundsInScreen().CenterPoint();
+
+  // Non-trusted pinned windows still allow split view drop targets.
+  PinWindow(/*trusted=*/false);
+  EXPECT_EQ(&multi_contents_view->drop_target_controller(),
+            browser_view()->GetTabDragTarget(screen_point));
+  UnpinWindow(/*trusted=*/false);
+
+  // Entering locked fullscreen immediately hides an active drop target.
+  browser_view()->PreHandleDragUpdate(drop_data, drag_point);
+  ASSERT_TRUE(
+      base::test::RunUntil([&]() { return drop_target_view->GetVisible(); }));
+  views::test::RunScheduledLayout(browser_view());
+  EXPECT_TRUE(multi_contents_view->background_view_for_testing()->GetVisible());
+
+  PinWindow(/*trusted=*/true);
+  EXPECT_FALSE(drop_target_view->GetVisible());
+  EXPECT_FALSE(drop_target_view->animation_for_testing().is_animating());
+  views::test::RunScheduledLayout(browser_view());
+  EXPECT_FALSE(
+      multi_contents_view->background_view_for_testing()->GetVisible());
+  EXPECT_EQ(nullptr, browser_view()->GetTabDragTarget(screen_point));
+
+  // Drag updates while in locked fullscreen do not show drop targets or start
+  // drop target timers. Use FORCE_DISABLED so HandleDragUpdate() would start
+  // show_drop_target_timer_ if PreHandleDragUpdate() were not guarded.
+  enable_rich_animation.reset();
+  auto disable_rich_animation =
+      gfx::AnimationTestApi::SetRichAnimationRenderMode(
+          gfx::Animation::RichAnimationRenderMode::FORCE_DISABLED);
+  browser_view()->PreHandleDragUpdate(drop_data, drag_point);
+  EXPECT_FALSE(drop_target_view->GetVisible());
+
+  UnpinWindow(/*trusted=*/true);
+  EXPECT_FALSE(multi_contents_view->drop_target_controller()
+                   .IsDropTimerRunningForTesting());
+  EXPECT_EQ(&multi_contents_view->drop_target_controller(),
+            browser_view()->GetTabDragTarget(screen_point));
+
+  // Entering locked fullscreen cancels a pending drop target timer.
+  browser_view()->PreHandleDragUpdate(drop_data, drag_point);
+  ASSERT_TRUE(multi_contents_view->drop_target_controller()
+                  .IsDropTimerRunningForTesting());
+  PinWindow(/*trusted=*/true);
+  UnpinWindow(/*trusted=*/true);
+  EXPECT_FALSE(multi_contents_view->drop_target_controller()
+                   .IsDropTimerRunningForTesting());
+
+  // OnTask trusted-pinned states also block split view drop targets.
+  PinWindow(/*trusted=*/true, /*locked_for_on_task=*/true);
+  EXPECT_EQ(nullptr, browser_view()->GetTabDragTarget(screen_point));
+  UnpinWindow(/*trusted=*/true, /*locked_for_on_task=*/true);
 }
 
 INSTANTIATE_TEST_SUITE_P(All,

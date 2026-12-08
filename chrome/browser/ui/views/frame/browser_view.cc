@@ -5585,6 +5585,10 @@ void BrowserView::PrepareFullscreen(bool fullscreen) {
             FullscreenControlHost::From(browser_.get())) {
       fullscreen_control_host->OnEnterFullscreen();
     }
+
+    if (BrowserWindowFullscreenController::IsLockedFullscreen(browser_)) {
+      multi_contents_view_->ResetDropTarget();
+    }
   } else {
     // Hide the fullscreen bubble as soon as possible, since the mode toggle can
     // take enough time for the user to notice.

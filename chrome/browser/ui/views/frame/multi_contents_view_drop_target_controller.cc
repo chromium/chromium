@@ -231,6 +231,10 @@ void MultiContentsViewDropTargetController::DoDrop(
     const ui::DropTargetEvent& event,
     ui::mojom::DragOperation& output_drag_op,
     std::unique_ptr<ui::LayerTreeOwner> drag_image_layer_owner) {
+  if (!drop_target_view_->IsVisibleAndNotClosing()) {
+    output_drag_op = ui::mojom::DragOperation::kNone;
+    return;
+  }
   CHECK(drop_target_view_->side().has_value());
   MultiContentsDropTargetView::DropSide side =
       drop_target_view_->side().value();
@@ -297,6 +301,14 @@ void MultiContentsViewDropTargetController::OnWebContentsDragExit() {
 void MultiContentsViewDropTargetController::OnWebContentsDragEnded() {
   ResetDropTargetTimers();
   HideDropTarget();
+}
+
+void MultiContentsViewDropTargetController::ResetDropTarget() {
+  ResetDropTargetTimers();
+  hide_drop_target_timer_.Stop();
+  if (drop_target_view_->GetVisible()) {
+    drop_target_view_->Hide(/*suppress_animation=*/true);
+  }
 }
 
 bool MultiContentsViewDropTargetController::IsDropTimerRunningForTesting() {
