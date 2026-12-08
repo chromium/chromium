@@ -10,6 +10,7 @@
 
 #include "base/command_line.h"
 #include "base/run_loop.h"
+#include "base/test/bind.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/scoped_feature_list.h"
 #include "build/build_config.h"
@@ -1085,6 +1086,29 @@ TEST_F(RenderProcessHostUnitTest, GetPendingReuseRefCount) {
 
   mock_host.DecrementPendingReuseRefCount();
   EXPECT_EQ(0, mock_host.GetPendingReuseRefCountForTesting());
+}
+
+// Regression test for https://crbug.com/589891956: verify that if a task posted
+// via `PostTaskWhenProcessIsReady()` synchronously triggers `Cleanup()` (which
+// dispatches `RenderProcessHostDestroyed()`), the
+// `RenderProcessHostIsReadyObserver` does not double-delete itself when
+// `CallTask()` returns.
+TEST_F(RenderProcessHostUnitTest, PostTaskWhenProcessIsReadyCleanupDuringTask) {
+  MockRenderProcessHost host(browser_context());
+  host.Init();
+  EXPECT_FALSE(host.IsReady());
+
+  bool task_ran = false;
+  base::RunLoop run_loop;
+  host.PostTaskWhenProcessIsReady(base::BindLambdaForTesting([&]() {
+    task_ran = true;
+    host.Cleanup();
+    run_loop.Quit();
+  }));
+
+  host.SimulateReady();
+  run_loop.Run();
+  EXPECT_TRUE(task_ran);
 }
 
 class SpareRenderProcessHostUnitTest : public RenderViewHostImplTestHarness {
