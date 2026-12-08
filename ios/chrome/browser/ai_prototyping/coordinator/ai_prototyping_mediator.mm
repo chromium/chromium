@@ -40,6 +40,7 @@
 #import "ios/chrome/browser/intelligence/actor/model/actor_service.h"
 #import "ios/chrome/browser/intelligence/actor/model/actor_service_factory.h"
 #import "ios/chrome/browser/intelligence/actor/public/actor_task_intervention_delegate.h"
+#import "ios/chrome/browser/intelligence/actor/public/actor_task_options.h"
 #import "ios/chrome/browser/intelligence/actor/public/actor_types.h"
 #import "ios/chrome/browser/intelligence/actor/tools/model/actor_tool_request.h"
 #import "ios/chrome/browser/intelligence/actor/tools/public/actor_tool_types.h"
@@ -608,11 +609,10 @@ std::string GetJournalLogsAsJson(actor::AggregatedJournal* journal) {
 
   __weak __typeof(self) weakSelf = self;
 
-  actor::ActorTaskId task_id = actorService->CreateTask(
+  actor::ActorTaskId task_id = actorService->CreateTask(actor::ActorTaskOptions(
       "AI Prototyping Test Task",
       actor::TaskSourceInfo(actor::TaskSourceInfo::Client::kUnknown,
-                            /*id=*/std::nullopt),
-      /*allow_incognito_web_states=*/false);
+                            /*id=*/std::nullopt)));
   actorService->AddControlledWebState(task_id,
                                       _webStateList->GetActiveWebState());
   actorService->SetTaskInterventionDelegate(task_id, self);

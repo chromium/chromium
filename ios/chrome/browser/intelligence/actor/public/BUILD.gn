@@ -41,3 +41,11 @@ source_set("actor_task_controller") {
   sources = [ "actor_task_controller.h" ]
   deps = [ ":actor_types" ]
 }
+
+source_set("actor_task_options") {
+  sources = [
+    "actor_task_options.h",
+    "actor_task_options.mm",
+  ]
+  public_deps = [ "//components/actor/core" ]
+}

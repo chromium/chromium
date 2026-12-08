@@ -14,6 +14,7 @@
 #import "ios/chrome/browser/intelligence/actor/model/actor_service.h"
 #import "ios/chrome/browser/intelligence/actor/model/actor_service_factory.h"
 #import "ios/chrome/browser/intelligence/actor/public/actor_task_lifecycle_observer.h"
+#import "ios/chrome/browser/intelligence/actor/public/actor_task_options.h"
 #import "ios/chrome/browser/intelligence/actor/public/actor_types.h"
 #import "ios/chrome/browser/intelligence/actor/util/actor_test_utils.h"
 #import "ios/chrome/browser/intelligence/bwg/coordinator/gemini_actor_task_store.h"
@@ -186,9 +187,8 @@ class GeminiActorTaskStoreManagerServiceTest : public PlatformTest {
   }
 
   actor::ActorTaskId CreateGeminiTask() {
-    return actor_service_->CreateTask(
-        kTaskTitle, SourceFor(actor::TaskSourceInfo::Client::kGlic),
-        /*allow_incognito_web_states=*/false);
+    return actor_service_->CreateTask(actor::ActorTaskOptions(
+        kTaskTitle, SourceFor(actor::TaskSourceInfo::Client::kGlic)));
   }
 
   base::test::ScopedFeatureList scoped_feature_list_;

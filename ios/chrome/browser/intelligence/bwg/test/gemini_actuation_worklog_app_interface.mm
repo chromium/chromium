@@ -17,6 +17,7 @@
 #import "ios/chrome/browser/intelligence/actor/model/actor_service.h"
 #import "ios/chrome/browser/intelligence/actor/model/actor_service_factory.h"
 #import "ios/chrome/browser/intelligence/actor/public/actor_task_intervention_delegate.h"
+#import "ios/chrome/browser/intelligence/actor/public/actor_task_options.h"
 #import "ios/chrome/browser/intelligence/actor/public/actor_types.h"
 #import "ios/chrome/browser/intelligence/actor/tools/model/actor_form_suggestion.h"
 #import "ios/chrome/browser/intelligence/actor/ui/actuation_worklog_view_controller.h"
@@ -128,11 +129,9 @@ std::vector<actor::ActorTaskId>& GetCreatedTaskIds() {
       actor::ActorServiceFactory::GetForProfile(profile);
   CHECK(actorService);
 
-  actor::ActorTaskId taskID = actorService->CreateTask(
-      "Test Task",
-      actor::TaskSourceInfo(actor::TaskSourceInfo::Client::kTest,
-                            /*id=*/std::nullopt),
-      /*allow_incognito_web_states=*/false);
+  actor::ActorTaskId taskID = actorService->CreateTask(actor::ActorTaskOptions(
+      "Test Task", actor::TaskSourceInfo(actor::TaskSourceInfo::Client::kTest,
+                                         /*id=*/std::nullopt)));
   GetCreatedTaskIds().push_back(taskID);
 
   GeminiActuationWorklogTestHelper* worklogHelper =

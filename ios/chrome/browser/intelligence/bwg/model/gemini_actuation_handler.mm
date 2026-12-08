@@ -28,6 +28,7 @@
 #import "components/sessions/core/session_id.h"
 #import "ios/chrome/browser/intelligence/actor/model/actor_service.h"
 #import "ios/chrome/browser/intelligence/actor/public/actor_task_lifecycle_observer.h"
+#import "ios/chrome/browser/intelligence/actor/public/actor_task_options.h"
 #import "ios/chrome/browser/intelligence/actor/public/actor_types.h"
 #import "ios/chrome/browser/intelligence/actor/tools/public/actor_tool_types.h"
 #import "ios/chrome/browser/intelligence/bwg/model/gemini_actuation_data_types.h"
@@ -711,10 +712,9 @@ ResponseCompletionBlock<ResponseType> MakeAsyncCompletion(
   }
 
   std::string sourceID = base::SysNSStringToUTF8(request.conversationID);
-  actor::ActorTaskId taskID = _actorService->CreateTask(
+  actor::ActorTaskId taskID = _actorService->CreateTask(actor::ActorTaskOptions(
       base::SysNSStringToUTF8(request.title),
-      actor::TaskSourceInfo(actor::TaskSourceInfo::Client::kGlic, sourceID),
-      /*allow_incognito_web_states=*/false);
+      actor::TaskSourceInfo(actor::TaskSourceInfo::Client::kGlic, sourceID)));
   if (taskID.is_null()) {
     return NO;
   }

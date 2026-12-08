@@ -45,7 +45,7 @@ class ActorToolRequest;
 class ActorToolFactory;
 class AggregatedJournal;
 class ProfileContextResolver;
-struct TaskSourceInfo;
+struct ActorTaskOptions;
 
 // Service responsible for handling Actor requests. The normal flow is to
 // `CreateTask` and reuse this ID for an entire Actor task (journey).
@@ -84,10 +84,8 @@ class ActorService : public KeyedService {
   // KeyedService:
   void Shutdown() override;
 
-  // Creates a new task. `source_info` identifies the client creating the task.
-  ActorTaskId CreateTask(const std::string& title,
-                         const TaskSourceInfo& source_info,
-                         bool allow_incognito_web_states);
+  // Creates a new task configured with `options`.
+  ActorTaskId CreateTask(ActorTaskOptions options);
 
   // Enqueues `actions` for the active task identified by `task_id` with
   // `task_update` (a short blurb telling the user what the Actor is currently

@@ -37,6 +37,7 @@
 #import "ios/chrome/browser/intelligence/actor/model/actor_service.h"
 #import "ios/chrome/browser/intelligence/actor/public/actor_task_intervention_delegate.h"
 #import "ios/chrome/browser/intelligence/actor/public/actor_task_lifecycle_observer.h"
+#import "ios/chrome/browser/intelligence/actor/public/actor_task_options.h"
 #import "ios/chrome/browser/intelligence/actor/public/actor_types.h"
 #import "ios/chrome/browser/intelligence/actor/tools/public/actor_tool_types.h"
 #import "ios/chrome/browser/intelligence/actor/tools/utils/actor_browser_utils.h"
@@ -455,11 +456,10 @@ bool TtcActuationHandler::EnsureTaskCreated() {
     return false;
   }
   if (task_id_.is_null()) {
-    task_id_ = actor_service_->CreateTask(
+    task_id_ = actor_service_->CreateTask(actor::ActorTaskOptions(
         kTtcTaskTitle,
         actor::TaskSourceInfo(actor::TaskSourceInfo::Client::kTtc,
-                              /*id=*/std::nullopt),
-        /*allow_incognito_web_states=*/false);
+                              /*id=*/std::nullopt)));
     if (task_id_.is_null()) {
       return false;
     }

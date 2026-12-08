@@ -18,6 +18,7 @@ source_set("eg_app_support+eg2") {
     "//components/password_manager/core/browser/actor_login:common",
     "//ios/chrome/browser/intelligence/actor/coordinator",
     "//ios/chrome/browser/intelligence/actor/model",
+    "//ios/chrome/browser/intelligence/actor/public:actor_task_options",
     "//ios/chrome/browser/intelligence/actor/public:actor_task_ui_protocols",
     "//ios/chrome/browser/intelligence/actor/public:actor_types",
     "//ios/chrome/browser/intelligence/actor/tools/model:actor_tool_interface",

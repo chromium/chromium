@@ -23,6 +23,7 @@
 #import "ios/chrome/browser/intelligence/actor/model/actor_tab_helper.h"
 #import "ios/chrome/browser/intelligence/actor/public/actor_control_state.h"
 #import "ios/chrome/browser/intelligence/actor/public/actor_task_intervention_delegate.h"
+#import "ios/chrome/browser/intelligence/actor/public/actor_task_options.h"
 #import "ios/chrome/browser/intelligence/actor/test/fake_actor_task_intervention_delegate.h"
 #import "ios/chrome/browser/intelligence/actor/tools/model/actor_tool_request.h"
 #import "ios/chrome/browser/intelligence/actor/tools/model/page_stability_java_script_feature.h"
@@ -124,11 +125,10 @@ autofill::AutofillDriverIOS* GetMainFrameAutofillDriver() {
     return;
   }
 
-  actor::ActorTaskId task_id = service->CreateTask(
+  actor::ActorTaskId task_id = service->CreateTask(actor::ActorTaskOptions(
       "EG Test Task",
       actor::TaskSourceInfo(actor::TaskSourceInfo::Client::kTest,
-                            /*id=*/std::nullopt),
-      /*allow_incognito_web_states=*/false);
+                            /*id=*/std::nullopt)));
   GetCreatedTaskIds().push_back(task_id);
   service->SetTaskInterventionDelegate(task_id, GetTestInterventionDelegate());
 
@@ -177,11 +177,10 @@ autofill::AutofillDriverIOS* GetMainFrameAutofillDriver() {
     return;
   }
 
-  actor::ActorTaskId task_id = service->CreateTask(
+  actor::ActorTaskId task_id = service->CreateTask(actor::ActorTaskOptions(
       "EG Test Tasks",
       actor::TaskSourceInfo(actor::TaskSourceInfo::Client::kTest,
-                            /*id=*/std::nullopt),
-      /*allow_incognito_web_states=*/false);
+                            /*id=*/std::nullopt)));
   GetCreatedTaskIds().push_back(task_id);
   service->SetTaskInterventionDelegate(task_id, GetTestInterventionDelegate());
 

@@ -29,6 +29,7 @@
 #import "ios/chrome/browser/intelligence/actor/model/posted_observer_list.h"
 #import "ios/chrome/browser/intelligence/actor/public/actor_task_intervention_delegate.h"
 #import "ios/chrome/browser/intelligence/actor/public/actor_task_lifecycle_observer.h"
+#import "ios/chrome/browser/intelligence/actor/public/actor_task_options.h"
 #import "ios/chrome/browser/intelligence/actor/public/actor_types.h"
 #import "ios/chrome/browser/intelligence/actor/tools/model/actor_tool_factory.h"
 #import "ios/chrome/browser/intelligence/actor/tools/model/actor_tool_request.h"
@@ -183,9 +184,7 @@ void ActorService::Shutdown() {
   profile_context_resolver_.reset();
 }
 
-ActorTaskId ActorService::CreateTask(const std::string& title,
-                                     const TaskSourceInfo& source_info,
-                                     bool allow_incognito_web_states) {
+ActorTaskId ActorService::CreateTask(ActorTaskOptions options) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   CHECK(IsActorEnabled());
   CHECK(!IsShutDown());
@@ -202,15 +201,15 @@ ActorTaskId ActorService::CreateTask(const std::string& title,
   const ActorTaskId task_id = next_task_id_.GenerateNextId();
   BrowserList* browser_list = profile_context_resolver_->GetBrowserList();
   auto task = std::make_unique<ActorTask>(
-      task_id, title, source_info, allow_incognito_web_states, journal_.get(),
-      tool_factory_.get(), profile_context_resolver_.get(), browser_list,
-      policy_checker_.get(),
+      task_id, options.title, options.source_info,
+      options.allow_incognito_web_states, journal_.get(), tool_factory_.get(),
+      profile_context_resolver_.get(), browser_list, policy_checker_.get(),
       base::BindOnce(&ActorService::OnTaskStopped, weak_this_, task_id));
 
   active_tasks_[task_id] = std::move(task);
-  // Copied because blocks capture C++ references by reference, and
-  // `source_info` may not outlive the posted notification.
-  const TaskSourceInfo source = source_info;
+  // Extracted so the posted block captures only `TaskSourceInfo` instead of
+  // the full `options` struct.
+  const TaskSourceInfo source = std::move(options.source_info);
   [lifecycle_observers_
       postNotification:^(id<ActorTaskLifecycleObserver> observers) {
         [observers actorServiceDidStartTaskWithID:task_id sourceInfo:source];

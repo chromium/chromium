@@ -18,6 +18,7 @@
 #import "components/password_manager/core/browser/actor_login/actor_login_types.h"
 #import "ios/chrome/browser/intelligence/actor/model/actor_service.h"
 #import "ios/chrome/browser/intelligence/actor/model/actor_service_factory.h"
+#import "ios/chrome/browser/intelligence/actor/public/actor_task_options.h"
 #import "ios/chrome/browser/intelligence/actor/tools/model/actor_form_suggestion.h"
 #import "ios/chrome/browser/intelligence/actor/tools/model/actor_form_suggestion_favicon_data_source.h"
 #import "ios/chrome/browser/intelligence/actor/ui/actuation_worklog_constants.h"
@@ -209,8 +210,8 @@ class GeminiActorTaskStoreTest : public PlatformTest {
   }
 
   actor::ActorTaskId CreateTask() {
-    return actor_service_->CreateTask(kTaskTitle, TestSource(),
-                                      /*allow_incognito_web_states=*/false);
+    return actor_service_->CreateTask(
+        actor::ActorTaskOptions(kTaskTitle, TestSource()));
   }
 
   // Adds `observer_` and delivers the registration posted by the task.

@@ -40,6 +40,7 @@
 #import "ios/chrome/browser/intelligence/actor/model/actor_task_background_worker.h"
 #import "ios/chrome/browser/intelligence/actor/public/actor_task_intervention_delegate.h"
 #import "ios/chrome/browser/intelligence/actor/public/actor_task_lifecycle_observer.h"
+#import "ios/chrome/browser/intelligence/actor/public/actor_task_options.h"
 #import "ios/chrome/browser/intelligence/actor/public/actor_task_updates_observer.h"
 #import "ios/chrome/browser/intelligence/actor/test/fake_actor_task_intervention_delegate.h"
 #import "ios/chrome/browser/intelligence/actor/tools/model/actor_tool_factory.h"
@@ -271,8 +272,7 @@ class ActorServiceTest : public PlatformTest {
   // Creates a non-incognito task attributed to `TestSource()`.
   ActorTaskId CreateTask(ActorService* service,
                          const std::string& title = "Test Task") {
-    return service->CreateTask(title, TestSource(),
-                               /*allow_incognito_web_states=*/false);
+    return service->CreateTask(ActorTaskOptions(title, TestSource()));
   }
 
   PerformActionsResult PerformActions(
@@ -783,10 +783,9 @@ TEST_F(ActorServiceTest, CreateTask_Incognito_Crashes) {
   ActorService* service = ActorServiceFactory::GetForProfile(profile_.get());
   ASSERT_NE(nullptr, service);
 
-  EXPECT_DEATH_IF_SUPPORTED(
-      service->CreateTask("Test Task", TestSource(),
-                          /*allow_incognito_web_states=*/true),
-      "");
+  ActorTaskOptions options("Test Task", TestSource());
+  options.allow_incognito_web_states = true;
+  EXPECT_DEATH_IF_SUPPORTED(service->CreateTask(std::move(options)), "");
 }
 
 // Tests that GetWebStateForID returns nullptr when the task is not found.

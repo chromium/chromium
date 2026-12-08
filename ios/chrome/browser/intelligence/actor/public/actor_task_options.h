@@ -1,0 +1,35 @@
+// Copyright 2026 The Chromium Authors
+// Use of this source code is governed by a BSD-style license that can be
+// found in the LICENSE file.
+
+#ifndef IOS_CHROME_BROWSER_INTELLIGENCE_ACTOR_PUBLIC_ACTOR_TASK_OPTIONS_H_
+#define IOS_CHROME_BROWSER_INTELLIGENCE_ACTOR_PUBLIC_ACTOR_TASK_OPTIONS_H_
+
+#import <string>
+
+#import "components/actor/core/task_source_info.h"
+
+namespace actor {
+
+// Configuration options passed to `ActorService::CreateTask()`.
+struct ActorTaskOptions {
+  ActorTaskOptions(std::string title, TaskSourceInfo source_info);
+  ActorTaskOptions(const ActorTaskOptions&) = delete;
+  ActorTaskOptions& operator=(const ActorTaskOptions&) = delete;
+  ActorTaskOptions(ActorTaskOptions&& other) noexcept;
+  ActorTaskOptions& operator=(ActorTaskOptions&& other) noexcept;
+  ~ActorTaskOptions();
+
+  // Human-readable title for the task.
+  std::string title;
+
+  // Identifies the client requesting the task.
+  TaskSourceInfo source_info;
+
+  // Whether the task is permitted to act on incognito WebStates.
+  bool allow_incognito_web_states = false;
+};
+
+}  // namespace actor
+
+#endif  // IOS_CHROME_BROWSER_INTELLIGENCE_ACTOR_PUBLIC_ACTOR_TASK_OPTIONS_H_
