@@ -8,6 +8,7 @@ import {isRTL} from 'chrome://resources/js/util.js';
 import {WindowProxy} from '../../window_proxy.js';
 import {findScrollContainer, WidgetAutoScroller} from '../widget_auto_scroller.js';
 import type {WidgetSpan} from '../widget_resize_controller.js';
+import {clampWidgetColSpan} from '../widget_resize_controller.js';
 
 /**
  * @fileoverview Direct-manipulation pointer drag-and-drop for the NTP widget
@@ -185,6 +186,108 @@ export function placeGridItems(
 }
 
 /**
+ * Returns the number of empty cells above the row in which the last row of
+ * cards starts when the keys of `order` are placed into a `cols`-column grid.
+ * Cells in or below that row are not counted: a partially filled last row is
+ * not a hole.
+ */
+export function computePackWaste(
+    order: string[], cols: number, spans: Map<string, WidgetSpan>): number {
+  if (cols <= 0 || order.length === 0) {
+    return 0;
+  }
+  const placements = [...placeGridItems(order, cols, spans).values()];
+  const lastStartRow =
+      placements.reduce((row, placement) => Math.max(row, placement.row), 0);
+  if (lastStartRow === 0) {
+    return 0;
+  }
+  let filledAboveLast = 0;
+  for (const {row, colSpan, rowSpan} of placements) {
+    const endRow = Math.min(row + rowSpan, lastStartRow);
+    if (endRow > row) {
+      filledAboveLast += (endRow - row) * colSpan;
+    }
+  }
+  return lastStartRow * cols - filledAboveLast;
+}
+
+/**
+ * Returns the number of columns, at most `maxCols`, in which the keys of
+ * `order` are laid out best: cards that fit a single row get exactly the
+ * columns they cover, so that the row has no empty trailing tracks. Otherwise
+ * the column count that leaves the fewest holes wins, preferring the widest
+ * one and never one narrower than the widest card.
+ */
+export function pickOptimalColumns(
+    order: string[], maxCols: number, spans: Map<string, WidgetSpan>): number {
+  if (maxCols <= 0 || order.length === 0) {
+    return 0;
+  }
+  let totalColSpan = 0;
+  let maxItemColSpan = 1;
+  for (const key of order) {
+    const colSpan = clampWidgetColSpan(spans.get(key)?.colSpan ?? 1, maxCols);
+    totalColSpan += colSpan;
+    maxItemColSpan = Math.max(maxItemColSpan, colSpan);
+  }
+  if (totalColSpan <= maxCols) {
+    return Math.max(1, totalColSpan);
+  }
+
+  let bestCols = maxCols;
+  let bestWaste = Number.POSITIVE_INFINITY;
+  for (let cols = maxCols; cols >= maxItemColSpan; cols--) {
+    const waste = computePackWaste(order, cols, spans);
+    if (waste < bestWaste) {
+      bestCols = cols;
+      bestWaste = waste;
+    }
+  }
+  return bestCols;
+}
+
+/**
+ * Glides every card of `beforeRects` from the rect it was last painted at to
+ * its current position (FLIP). The running animations are tracked in
+ * `activeAnimations`; those already in there are cancelled first.
+ */
+export function playFlipAnimations(
+    beforeRects: Map<HTMLElement, DOMRect>, activeAnimations: Set<Animation>) {
+  // `beforeRects` holds where each card was last painted, including any glide
+  // still in flight, so cancel those before reading the new layout.
+  for (const animation of activeAnimations) {
+    animation.cancel();
+  }
+  activeAnimations.clear();
+
+  // Read every new position before starting any animation so the loop
+  // never forces a synchronous layout.
+  const moves: Array<{card: HTMLElement, dx: number, dy: number}> = [];
+  for (const [card, oldRect] of beforeRects) {
+    if (!card.isConnected) {
+      continue;
+    }
+    const newRect = card.getBoundingClientRect();
+    const dx = oldRect.left - newRect.left;
+    const dy = oldRect.top - newRect.top;
+    if (Math.abs(dx) >= 0.5 || Math.abs(dy) >= 0.5) {
+      moves.push({card, dx, dy});
+    }
+  }
+
+  for (const {card, dx, dy} of moves) {
+    const animation = card.animate(
+        [{transform: `translate(${dx}px, ${dy}px)`}, {transform: 'none'}],
+        {duration: FLIP_DURATION_MS, easing: FLIP_EASING});
+    activeAnimations.add(animation);
+    const untrack = () => activeAnimations.delete(animation);
+    animation.addEventListener('finish', untrack);
+    animation.addEventListener('cancel', untrack);
+  }
+}
+
+/**
  * Returns the distance from (`gx`, `gy`), in grid coordinates, to the center
  * of the CSS Grid area that `dragKey` occupies under the candidate `order`.
  */
@@ -259,7 +362,7 @@ export class WidgetDragController {
   private host_: WidgetDragHost;
   // Window listeners that only exist while a pointer is down on a card.
   private dragEventTracker_: EventTracker = new EventTracker();
-  private flipRects_: Map<string, DOMRect>|null = null;
+  private flipRects_: Map<HTMLElement, DOMRect>|null = null;
   private flipAnimations_: Set<Animation> = new Set();
   private savedBodyCursor_: string|null = null;
   private savedBodyUserSelect_: string|null = null;
@@ -843,11 +946,11 @@ export class WidgetDragController {
       this.flipRects_ = null;
       return;
     }
-    const rects = new Map<string, DOMRect>();
+    const rects = new Map<HTMLElement, DOMRect>();
     for (const card of this.host_.getCards()) {
       const key = card.dataset['moduleId'];
       if (key && key !== this.draggedKey_) {
-        rects.set(key, card.getBoundingClientRect());
+        rects.set(card, card.getBoundingClientRect());
       }
     }
     this.flipRects_ = rects;
@@ -866,36 +969,6 @@ export class WidgetDragController {
     if (!rects || this.prefersReducedMotion_()) {
       return;
     }
-
-    // `rects` holds where each card was last painted, including any glide
-    // still in flight, so cancel those before reading the new layout.
-    this.cancelFlipAnimations_();
-
-    // Read every new position before starting any animation so the loop
-    // never forces a synchronous layout.
-    const moves: Array<{card: HTMLElement, dx: number, dy: number}> = [];
-    for (const card of this.host_.getCards()) {
-      const key = card.dataset['moduleId'] ?? '';
-      const oldRect = rects.get(key);
-      if (!oldRect || key === this.draggedKey_) {
-        continue;
-      }
-      const newRect = card.getBoundingClientRect();
-      const dx = oldRect.left - newRect.left;
-      const dy = oldRect.top - newRect.top;
-      if (Math.abs(dx) >= 0.5 || Math.abs(dy) >= 0.5) {
-        moves.push({card, dx, dy});
-      }
-    }
-
-    for (const {card, dx, dy} of moves) {
-      const animation = card.animate(
-          [{transform: `translate(${dx}px, ${dy}px)`}, {transform: 'none'}],
-          {duration: FLIP_DURATION_MS, easing: FLIP_EASING});
-      this.flipAnimations_.add(animation);
-      const untrack = () => this.flipAnimations_.delete(animation);
-      animation.addEventListener('finish', untrack);
-      animation.addEventListener('cancel', untrack);
-    }
+    playFlipAnimations(rects, this.flipAnimations_);
   }
 }

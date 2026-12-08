@@ -15,8 +15,8 @@ import {repeat} from 'chrome://resources/lit/v3_0/lit.rollup.js';
           ?lifted="${this.isCardLifted_(item.key)}"
           ?dropping="${this.isCardDropping_(item.key)}"
           @pointerdown="${this.onCardPointerdown_}"
-          @dragstart="${this.onCardDragstart_}"
-          @widget-span-changed="${this.onCardWidgetSpanChanged_}">
+          @widget-span-changed="${this.onWidgetSpanChanged_}"
+          @dragstart="${this.onCardDragstart_}">
       </ntp-module-wrapper>
     `)}
     ${this.draggedKey_ !== null ? html`

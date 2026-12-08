@@ -3,7 +3,7 @@
 // found in the LICENSE file.
 
 import type {DragState, WidgetAutoScrollConfig, WidgetDragHost} from 'chrome://new-tab-page/lazy_load.js';
-import {computeAutoScrollDelta, findBestOrder, findScrollContainer, isSameOrder, placeGridItems, reconcileOrder, simulateSlotDistance, WidgetAutoScroller, WidgetDragController} from 'chrome://new-tab-page/lazy_load.js';
+import {computeAutoScrollDelta, computePackWaste, findBestOrder, findScrollContainer, isSameOrder, pickOptimalColumns, placeGridItems, reconcileOrder, simulateSlotDistance, WidgetAutoScroller, WidgetDragController} from 'chrome://new-tab-page/lazy_load.js';
 import {WindowProxy} from 'chrome://new-tab-page/new_tab_page.js';
 import {assertDeepEquals, assertEquals, assertFalse, assertTrue} from 'chrome://webui-test/chai_assert.js';
 import {FakeMediaQueryList} from 'chrome://webui-test/fake_media_query_list.js';
@@ -74,6 +74,75 @@ suite('NewTabPageModulesWidgetDragControllerTest', () => {
             ['d', {row: 2, col: 0, colSpan: 2, rowSpan: 1}],
           ],
           [...placeGridItems(['a', 'b', 'c', 'd'], 2, tall)]);
+    });
+
+    test('computePackWaste counts the holes above the last row', () => {
+      // A single row, even a partially filled one, has no holes.
+      assertEquals(0, computePackWaste(['a', 'b'], 3, noSpans));
+      assertEquals(0, computePackWaste([], 3, noSpans));
+      assertEquals(0, computePackWaste(['a', 'b'], 0, noSpans));
+      // Neither have full rows followed by a partially filled last row.
+      assertEquals(0, computePackWaste(['a', 'b', 'c'], 2, noSpans));
+      assertEquals(0, computePackWaste(['a', 'b', 'c', 'd', 'e'], 2, noSpans));
+
+      // `b` wraps below `a` and `c` below `b`, leaving two holes next to `a`.
+      const wide = new Map([['b', {colSpan: 3, rowSpan: 1}]]);
+      assertEquals(2, computePackWaste(['a', 'b', 'c'], 3, wide));
+      // Without `c`, `b` starts the last row, but the holes above it remain.
+      assertEquals(2, computePackWaste(['a', 'b'], 3, wide));
+
+      // A 1x2 `a` reaches into the last row, which `c` starts: only its cell
+      // above that row is counted, and the first row is full.
+      const tall = new Map([['a', {colSpan: 1, rowSpan: 2}]]);
+      assertEquals(0, computePackWaste(['a', 'b', 'c'], 2, tall));
+      // `c` only fits below `a`, leaving two holes next to the lower half of
+      // `a`, which counts as filled.
+      const tallAndWide = new Map([
+        ['a', {colSpan: 1, rowSpan: 2}],
+        ['b', {colSpan: 2, rowSpan: 1}],
+        ['c', {colSpan: 3, rowSpan: 1}],
+      ]);
+      assertEquals(2, computePackWaste(['a', 'b', 'c'], 3, tallAndWide));
+    });
+
+    test('pickOptimalColumns fits a single row to its cards', () => {
+      assertEquals(0, pickOptimalColumns([], 5, noSpans));
+      assertEquals(0, pickOptimalColumns(['a', 'b'], 0, noSpans));
+      assertEquals(1, pickOptimalColumns(['a'], 5, noSpans));
+      assertEquals(2, pickOptimalColumns(['a', 'b'], 5, noSpans));
+      assertEquals(
+          5, pickOptimalColumns(['a', 'b', 'c', 'd', 'e'], 5, noSpans));
+      const wide = new Map([['a', {colSpan: 3, rowSpan: 2}]]);
+      assertEquals(4, pickOptimalColumns(['a', 'b'], 5, wide));
+      // Spans are clamped to the available columns.
+      assertEquals(2, pickOptimalColumns(['a'], 2, wide));
+    });
+
+    test('pickOptimalColumns minimizes holes across rows', () => {
+      // Three 2x1 cards leave a hole in a 5-column grid, but none in a
+      // 4-column or a 2-column one. The widest of those wins.
+      const wide = new Map([
+        ['a', {colSpan: 2, rowSpan: 1}],
+        ['b', {colSpan: 2, rowSpan: 1}],
+        ['c', {colSpan: 2, rowSpan: 1}],
+      ]);
+      assertEquals(1, computePackWaste(['a', 'b', 'c'], 5, wide));
+      assertEquals(0, computePackWaste(['a', 'b', 'c'], 4, wide));
+      assertEquals(0, computePackWaste(['a', 'b', 'c'], 2, wide));
+      assertEquals(4, pickOptimalColumns(['a', 'b', 'c'], 5, wide));
+
+      // All column counts pack 1x1 cards without holes: the widest wins.
+      assertEquals(
+          4, pickOptimalColumns(['a', 'b', 'c', 'd', 'e'], 4, noSpans));
+    });
+
+    test('pickOptimalColumns fits the widest card', () => {
+      // Fewer than 4 columns would not leave holes, but could not fit `b`.
+      const wide = new Map([['b', {colSpan: 4, rowSpan: 1}]]);
+      assertEquals(3, computePackWaste(['a', 'b', 'c'], 4, wide));
+      assertEquals(4, pickOptimalColumns(['a', 'b', 'c'], 4, wide));
+      // The widest card is clamped to the available columns.
+      assertEquals(3, pickOptimalColumns(['a', 'b', 'c'], 3, wide));
     });
 
     test('simulateSlotDistance places columns for LTR and RTL', () => {

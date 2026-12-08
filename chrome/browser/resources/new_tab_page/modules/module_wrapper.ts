@@ -28,6 +28,8 @@ export interface ModuleInstance {
   rowSpan?: number;
 }
 
+export type WidgetSpanChangedEvent = CustomEvent<WidgetSpan>;
+
 export interface ModuleWrapperElement {
   $: {
     moduleElement: HTMLElement,
@@ -87,10 +89,8 @@ export class ModuleWrapperElement extends CrLitElement {
         getColSpan: () => this.getEffectiveColSpan_(),
         getRowSpan: () => this.getEffectiveRowSpan_(),
         getMaxColSpan: () => this.maxColSpan,
-        onResizingChanged:
-            (resizing: boolean) => {
-              this.resizing_ = resizing;
-            },
+        onResizingChanged: (resizing: boolean) =>
+            this.onResizingChanged_(resizing),
         onSpanChanged: (span: WidgetSpan) => this.applySpan_(span),
       });
 
@@ -147,18 +147,27 @@ export class ModuleWrapperElement extends CrLitElement {
     this.resizeController_.onPointerEnd(e);
   }
 
+  private onResizingChanged_(resizing: boolean) {
+    if (resizing === this.resizing_) {
+      return;
+    }
+    this.resizing_ = resizing;
+  }
+
   private applySpan_(span: WidgetSpan) {
-    const changed =
-        this.colSpan !== span.colSpan || this.rowSpan !== span.rowSpan;
+    if (span.colSpan === this.colSpan && span.rowSpan === this.rowSpan) {
+      return;
+    }
     this.colSpan = span.colSpan;
     this.rowSpan = span.rowSpan;
     if (this.module) {
       this.module.colSpan = span.colSpan;
       this.module.rowSpan = span.rowSpan;
     }
-    if (changed) {
-      this.fire('widget-span-changed');
-    }
+    // Fired before the new span is rendered, so that listeners can still
+    // measure the layout of the previous span.
+    this.fire(
+        'widget-span-changed', {colSpan: span.colSpan, rowSpan: span.rowSpan});
   }
 
   private updateGridSpanStyles_() {
@@ -279,6 +288,9 @@ export class ModuleWrapperElement extends CrLitElement {
 declare global {
   interface HTMLElementTagNameMap {
     'ntp-module-wrapper': ModuleWrapperElement;
+  }
+  interface HTMLElementEventMap {
+    'widget-span-changed': WidgetSpanChangedEvent;
   }
 }
 

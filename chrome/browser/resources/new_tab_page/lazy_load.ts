@@ -87,7 +87,7 @@ export type {InitializeModuleCallback, Module} from './modules/module_descriptor
 export {ModuleHeaderElement as ModuleHeaderElementV2} from './modules/module_header.js';
 export {ModuleRegistry} from './modules/module_registry.js';
 export {ModuleWrapperElement} from './modules/module_wrapper.js';
-export type {ModuleInstance} from './modules/module_wrapper.js';
+export type {ModuleInstance, WidgetSpanChangedEvent} from './modules/module_wrapper.js';
 export {ModulesElement, SUPPORTED_MODULE_WIDTHS} from './modules/modules.js';
 export type {DisableModuleEvent, DismissModuleElementEvent, DismissModuleInstanceEvent, NamedWidth} from './modules/modules.js';
 export {mostRelevantTabResumptionDescriptor, MostRelevantTabResumptionModuleElement} from './modules/most_relevant_tab_resumption/module.js';
@@ -99,7 +99,7 @@ export type {WidgetAutoScrollConfig} from './modules/widget_auto_scroller.js';
 export {computeAutoScrollDelta, findScrollContainer, WidgetAutoScroller} from './modules/widget_auto_scroller.js';
 export type {OnboardingPreset, OnboardingPresetClickDetail} from './modules/widget_platform/onboarding_banner.js';
 export {OnboardingBannerElement} from './modules/widget_platform/onboarding_banner.js';
-export {findBestOrder, isSameOrder, placeGridItems, reconcileOrder, simulateSlotDistance, WidgetDragController} from './modules/widget_platform/widget_drag_controller.js';
+export {computePackWaste, findBestOrder, isSameOrder, pickOptimalColumns, placeGridItems, reconcileOrder, simulateSlotDistance, WidgetDragController} from './modules/widget_platform/widget_drag_controller.js';
 export type {DragPhase, DragState, GridPlacement, WidgetDragHost} from './modules/widget_platform/widget_drag_controller.js';
 export {GRID_GAP_WIDTH, GRID_NARROW_COLUMN_WIDTH, GRID_ROW_HEIGHT, WidgetPlatformElement} from './modules/widget_platform/widget_platform.js';
 export type {WidgetOrderChangedEvent} from './modules/widget_platform/widget_platform.js';

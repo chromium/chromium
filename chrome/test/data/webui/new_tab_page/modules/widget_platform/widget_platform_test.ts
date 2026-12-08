@@ -13,6 +13,8 @@ import {eventToPromise, microtasksFinished} from 'chrome://webui-test/test_util.
 import {createElement, initNullModule, installMock} from '../../test_support.js';
 
 suite('NewTabPageModulesWidgetPlatformTest', () => {
+  let reducedMotion: boolean;
+
   setup(() => {
     document.body.innerHTML = window.trustedTypes!.emptyHTML;
     installMock(
@@ -22,11 +24,12 @@ suite('NewTabPageModulesWidgetPlatformTest', () => {
 
     // Use reduced motion by default so drops settle deterministically without
     // timing-sensitive sleeps and FLIP transforms do not skew geometry checks.
+    reducedMotion = true;
     const windowProxy = installMock(WindowProxy);
     windowProxy.setResultMapperFor('matchMedia', (query: string) => {
       const mql = new FakeMediaQueryList(query);
       if (query === '(prefers-reduced-motion: reduce)') {
-        mql.matches = true;
+        mql.matches = reducedMotion;
       }
       return mql;
     });
@@ -180,6 +183,54 @@ suite('NewTabPageModulesWidgetPlatformTest', () => {
     return {x, y};
   }
 
+  // Presses the resize handle of card `id`. Returns the handle and where the
+  // pointer went down.
+  async function pressResizeHandle(grid: WidgetPlatformElement, id: string):
+      Promise<{handle: HTMLElement, x: number, y: number}> {
+    const card = getCard(grid, id);
+    const handle = card.shadowRoot.querySelector<HTMLElement>('#resizeHandle');
+    assertTrue(!!handle);
+    const rect = card.getBoundingClientRect();
+    const x = rect.right - 4;
+    const y = rect.bottom - 4;
+    handle.dispatchEvent(new PointerEvent('pointerdown', {
+      isPrimary: true,
+      button: 0,
+      buttons: 1,
+      bubbles: true,
+      composed: true,
+      clientX: x,
+      clientY: y,
+      pointerId: 1,
+    }));
+    await microtasksFinished();
+    return {handle, x, y};
+  }
+
+  async function moveResizeHandle(
+      handle: HTMLElement, clientX: number, clientY: number) {
+    handle.dispatchEvent(new PointerEvent('pointermove', {
+      buttons: 1,
+      bubbles: true,
+      composed: true,
+      clientX,
+      clientY,
+      pointerId: 1,
+    }));
+    await microtasksFinished();
+  }
+
+  // Asserts that the grid consists of `count` column tracks of the same cell
+  // width, i.e. that no card overflows into implicit tracks.
+  function assertColumnTracks(grid: WidgetPlatformElement, count: number) {
+    assertEquals(`${count}`, grid.style.getPropertyValue('--ntp-grid-cols'));
+    const tracks = getComputedStyle(grid.$.grid).gridTemplateColumns.split(' ');
+    assertEquals(count, tracks.length);
+    for (const track of tracks) {
+      assertNearPx(312, parseFloat(track));
+    }
+  }
+
   function assertNearPx(expected: number, actual: number) {
     assertTrue(
         Math.abs(actual - expected) <= 1,
@@ -238,6 +289,210 @@ suite('NewTabPageModulesWidgetPlatformTest', () => {
     assertColumns(1);
     assertDeepEquals([['a', 'b', 'c', 'd', 'e']], grid.renderedColumns);
   });
+
+  test('fits the columns of a single row to its modules', async () => {
+    // 1720px fits 5 columns, but the 2 modules only need 2 of them.
+    const grid = await createGrid(['a', 'b'], 1720);
+    assertEquals(5, grid.breakpointCols);
+    assertColumnTracks(grid, 2);
+    assertDeepEquals([['a'], ['b']], grid.renderedColumns);
+    assertEquals(1, getDistinctRowTops(grid).length);
+    // The modules can still be resized across all columns that fit.
+    assertEquals(5, getCard(grid, 'a').maxColSpan);
+    assertEquals(5, getCard(grid, 'b').maxColSpan);
+
+    // More modules use more of the columns.
+    grid.moduleInstances = [...grid.moduleInstances, createInstance('c')];
+    await microtasksFinished();
+    assertColumnTracks(grid, 3);
+    assertDeepEquals([['a'], ['b'], ['c']], grid.renderedColumns);
+
+    grid.disabledModules = {all: false, ids: ['a', 'b']};
+    await microtasksFinished();
+    assertColumnTracks(grid, 1);
+  });
+
+  test('picks the columns that leave the fewest holes', async () => {
+    // 5 columns fit, but three 2x1 modules would leave a hole in the first
+    // row. 4 columns pack them without holes.
+    const span = {colSpan: 2, rowSpan: 1};
+    const grid =
+        await createGrid(['a', 'b', 'c'], 1720, {a: span, b: span, c: span});
+    assertEquals(5, grid.breakpointCols);
+    assertColumnTracks(grid, 4);
+    assertDeepEquals([['a', 'c'], [], ['b'], []], grid.renderedColumns);
+    assertEquals(2, getDistinctRowTops(grid).length);
+  });
+
+  test('adapts the columns while a module is resized', async () => {
+    const grid = await createGrid(['a', 'b'], 1720);
+    const cardA = getCard(grid, 'a');
+    assertColumnTracks(grid, 2);
+
+    // Growing `a` to 2x1 expands the single centered row to 3 columns live so
+    // `b` glides right on row 1 instead of wrapping down.
+    const {handle, x, y} = await pressResizeHandle(grid, 'a');
+    await moveResizeHandle(handle, x + 320, y);
+    assertEquals(2, cardA.colSpan);
+    assertEquals(1, cardA.rowSpan);
+    assertColumnTracks(grid, 3);
+    assertDeepEquals([['a'], [], ['b']], grid.renderedColumns);
+    assertEquals(1, getDistinctRowTops(grid).length);
+
+    // Growing `a` to 3x1 expands the row to 4 columns live.
+    await moveResizeHandle(handle, x + 640, y);
+    assertEquals(3, cardA.colSpan);
+    assertColumnTracks(grid, 4);
+    assertNearPx(3 * 312 + 2 * 8, cardA.getBoundingClientRect().width);
+    assertDeepEquals([['a'], [], [], ['b']], grid.renderedColumns);
+    assertEquals(1, getDistinctRowTops(grid).length);
+
+    // Shrinking back to 1x1 narrows the grid back to 2 columns live.
+    await moveResizeHandle(handle, x, y);
+    assertEquals(1, cardA.colSpan);
+    assertColumnTracks(grid, 2);
+
+    handle.dispatchEvent(new PointerEvent('pointerup', {
+      button: 0,
+      bubbles: true,
+      composed: true,
+      clientX: x,
+      clientY: y,
+      pointerId: 1,
+    }));
+    await waitForDrop(grid);
+    assertFalse(cardA.hasAttribute('resizing'));
+    assertColumnTracks(grid, 2);
+  });
+
+  test('cancels in-flight resize glides when a drag lifts', async () => {
+    reducedMotion = false;
+    const grid = await createGrid(['a', 'b', 'c'], 1280);
+    const cardB = getCard(grid, 'b');
+
+    const {handle, x, y} = await pressResizeHandle(grid, 'a');
+    await moveResizeHandle(handle, x + 320, y);
+    handle.dispatchEvent(new PointerEvent('pointerup', {
+      button: 0,
+      bubbles: true,
+      composed: true,
+      clientX: x + 320,
+      clientY: y,
+      pointerId: 1,
+    }));
+    await microtasksFinished();
+    assertEquals(1, cardB.getAnimations().length);
+    const glide = cardB.getAnimations()[0]!;
+
+    await liftCardOver(grid, 'b', 'c');
+    assertEquals('idle', glide.playState);
+  });
+
+  test('glides the neighbors of a module that is resized', async () => {
+    reducedMotion = false;
+    const grid = await createGrid(['a', 'b', 'c'], 1280);
+    const cardA = getCard(grid, 'a');
+    const cardB = getCard(grid, 'b');
+    const cardC = getCard(grid, 'c');
+    // Measure relative to the grid container so a classic scrollbar appearing
+    // when the second row wraps does not shift the expected coordinate.
+    const offsetB = cardB.getBoundingClientRect().left -
+        grid.$.grid.getBoundingClientRect().left;
+
+    // Growing `a` to 2x1 pushes `b` over and `c` onto a second row.
+    const {handle, x, y} = await pressResizeHandle(grid, 'a');
+    await moveResizeHandle(handle, x + 320, y);
+    assertEquals(2, cardA.colSpan);
+    assertDeepEquals([['a', 'c'], [], ['b']], grid.renderedColumns);
+
+    // The neighbors glide from where they were; the resized module does not.
+    assertEquals(0, cardA.getAnimations().length);
+    assertEquals(1, cardB.getAnimations().length);
+    assertEquals(1, cardC.getAnimations().length);
+    // The glides do not affect where the neighbors end up.
+    cardB.getAnimations()[0]!.finish();
+    cardC.getAnimations()[0]!.finish();
+    assertNearPx(
+        offsetB + 320,
+        cardB.getBoundingClientRect().left -
+            grid.$.grid.getBoundingClientRect().left);
+    assertEquals(2, getDistinctRowTops(grid).length);
+
+    // A further change glides them again, and removing the grid stops that.
+    await moveResizeHandle(handle, x, y);
+    assertEquals(1, cardA.colSpan);
+    assertEquals(0, cardA.getAnimations().length);
+    assertEquals(1, cardB.getAnimations().length);
+    assertEquals(1, cardC.getAnimations().length);
+    const glide = cardB.getAnimations()[0]!;
+    grid.remove();
+    assertEquals('idle', glide.playState);
+  });
+
+  test('does not glide neighbors with reduced motion', async () => {
+    const grid = await createGrid(['a', 'b', 'c'], 1280);
+    const offsetB = getCard(grid, 'b').getBoundingClientRect().left -
+        grid.$.grid.getBoundingClientRect().left;
+
+    const {handle, x, y} = await pressResizeHandle(grid, 'a');
+    await moveResizeHandle(handle, x + 320, y);
+    assertEquals(2, getCard(grid, 'a').colSpan);
+
+    for (const id of ['a', 'b', 'c']) {
+      assertEquals(0, getCard(grid, id).getAnimations().length);
+    }
+    assertNearPx(
+        offsetB + 320,
+        getCard(grid, 'b').getBoundingClientRect().left -
+            grid.$.grid.getBoundingClientRect().left);
+    assertEquals(2, getDistinctRowTops(grid).length);
+  });
+
+  test(
+      'glides cards from settled positions when a drop changes column count',
+      async () => {
+        reducedMotion = false;
+        const grid = await createGrid(
+            ['a', 'b', 'c', 'd'], 1400, {d: {colSpan: 2, rowSpan: 1}});
+        assertColumnTracks(grid, 3);
+        trackOrderChanges(grid);
+        const settled = eventToPromise('widget-order-changed', grid);
+
+        // Moving 2x1 `d` to the front lets `[d, a, b, c]` pack 4 columns
+        // without the 1-cell hole that `[a, b, c, d]` would leave in 4 columns.
+        const {x, y} = await liftCardOver(grid, 'd', 'a');
+        assertDeepEquals(['d', 'a', 'b', 'c'], getVisualOrder(grid));
+        for (const id of ['a', 'b', 'c', 'd']) {
+          for (const anim of getCard(grid, id).getAnimations()) {
+            anim.finish();
+          }
+        }
+        const cardC = getCard(grid, 'c');
+        const beforeC = cardC.getBoundingClientRect();
+
+        window.dispatchEvent(new PointerEvent('pointerup', {
+          button: 0,
+          clientX: x,
+          clientY: y,
+          pointerId: 0,
+        }));
+        await settled;
+        await grid.updateComplete;
+        await Promise.resolve();
+        assertColumnTracks(grid, 4);
+
+        // `c` must glide from its true settled rect, not from a rect displaced
+        // onto a third row by a stale `.drag-placeholder` still in grid flow.
+        const animations = cardC.getAnimations();
+        assertEquals(1, animations.length);
+        const effect = animations[0]!.effect as KeyframeEffect;
+        const startMatrix =
+            new DOMMatrix(String(effect.getKeyframes()[0]!['transform']));
+        animations[0]!.finish();
+        const afterC = cardC.getBoundingClientRect();
+        assertNearPx(beforeC.left - afterC.left, startMatrix.m41);
+        assertNearPx(beforeC.top - afterC.top, startMatrix.m42);
+      });
 
   test('resizes module wrappers without starting a drag', async () => {
     const grid = await createGrid(['a', 'b', 'c'], 1280);
@@ -830,7 +1085,7 @@ suite('NewTabPageModulesWidgetPlatformTest', () => {
         await finishPointerDrag(twoModuleGrid, belowYX, belowYY);
 
         assertDeepEquals(['y', 'x'], getVisualOrder(twoModuleGrid));
-        assertDeepEquals([['y'], ['x'], []], twoModuleGrid.renderedColumns);
+        assertDeepEquals([['y'], ['x']], twoModuleGrid.renderedColumns);
         assertEquals(1, getDistinctRowTops(twoModuleGrid).length);
       });
 
@@ -1054,7 +1309,7 @@ suite('NewTabPageModulesWidgetPlatformTest', () => {
         firstSlotted.remove();
         await microtasksFinished();
 
-        assertEquals('3', grid.style.getPropertyValue('--ntp-grid-cols'));
+        assertEquals('1', grid.style.getPropertyValue('--ntp-grid-cols'));
         assertEquals(
             'narrow', grid.moduleInstances[0]!.element.getAttribute('format'));
         assertEquals(312, grid.moduleInstances[0]!.element.clientWidth);

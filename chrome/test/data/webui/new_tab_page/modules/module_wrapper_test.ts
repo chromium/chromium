@@ -3,7 +3,7 @@
 // found in the LICENSE file.
 
 import {calculateSnappedSpan, ModuleDescriptor} from 'chrome://new-tab-page/lazy_load.js';
-import type {ModuleInstance, ModuleWrapperElement} from 'chrome://new-tab-page/lazy_load.js';
+import type {ModuleInstance, ModuleWrapperElement, WidgetSpanChangedEvent} from 'chrome://new-tab-page/lazy_load.js';
 import {newTabPageProxyFactory, PageHandlerRemote, WindowProxy} from 'chrome://new-tab-page/new_tab_page.js';
 import {assertDeepEquals, assertEquals, assertFalse, assertTrue} from 'chrome://webui-test/chai_assert.js';
 import type {MetricsTracker} from 'chrome://webui-test/metrics_test_support.js';
@@ -252,10 +252,10 @@ suite('NewTabPageModulesModuleWrapperTest', () => {
           document.body.appendChild(moduleWrapper);
           await microtasksFinished();
 
-          let spanChangedCount = 0;
-          moduleWrapper.addEventListener('widget-span-changed', () => {
-            spanChangedCount++;
-          });
+          const spanChanges: Array<{colSpan: number, rowSpan: number}> = [];
+          moduleWrapper.addEventListener(
+              'widget-span-changed',
+              (e: WidgetSpanChangedEvent) => spanChanges.push(e.detail));
 
           const handle = moduleWrapper.shadowRoot.querySelector<HTMLElement>(
               '#resizeHandle')!;
@@ -267,6 +267,7 @@ suite('NewTabPageModulesModuleWrapperTest', () => {
             clientY: 276,
           }));
           await microtasksFinished();
+          assertDeepEquals([], spanChanges);
 
           // Small move within snap threshold stays 1x1 and emits no event.
           handle.dispatchEvent(new PointerEvent('pointermove', {
@@ -276,7 +277,7 @@ suite('NewTabPageModulesModuleWrapperTest', () => {
             clientY: 280,
           }));
           await microtasksFinished();
-          assertEquals(0, spanChangedCount);
+          assertDeepEquals([], spanChanges);
 
           // Move past threshold to snap to 2x2; emits once.
           handle.dispatchEvent(new PointerEvent('pointermove', {
@@ -286,7 +287,7 @@ suite('NewTabPageModulesModuleWrapperTest', () => {
             clientY: 570,
           }));
           await microtasksFinished();
-          assertEquals(1, spanChangedCount);
+          assertDeepEquals([{colSpan: 2, rowSpan: 2}], spanChanges);
           assertEquals(2, moduleWrapper.colSpan);
           assertEquals(2, moduleWrapper.rowSpan);
 
@@ -298,11 +299,26 @@ suite('NewTabPageModulesModuleWrapperTest', () => {
             clientY: 580,
           }));
           await microtasksFinished();
-          assertEquals(1, spanChangedCount);
+          assertDeepEquals([{colSpan: 2, rowSpan: 2}], spanChanges);
+
+          // Shrinking back to 2x1 emits once with updated rowSpan.
+          handle.dispatchEvent(new PointerEvent('pointermove', {
+            buttons: 1,
+            pointerId: 1,
+            clientX: 460,
+            clientY: 280,
+          }));
+          await microtasksFinished();
+          assertDeepEquals(
+              [{colSpan: 2, rowSpan: 2}, {colSpan: 2, rowSpan: 1}],
+              spanChanges);
+          assertEquals(2, moduleWrapper.colSpan);
+          assertEquals(1, moduleWrapper.rowSpan);
 
           handle.dispatchEvent(
               new PointerEvent('lostpointercapture', {pointerId: 1}));
           await microtasksFinished();
+          assertEquals(2, spanChanges.length);
         });
 
     test(
