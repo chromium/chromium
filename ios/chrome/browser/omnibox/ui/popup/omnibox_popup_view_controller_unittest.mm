@@ -18,7 +18,6 @@
 #import "third_party/ocmock/gtest_support.h"
 
 @interface OmniboxPopupViewController (Testing)
-@property(nonatomic, readonly) UITableView* tableView;
 - (UIView*)tableView:(UITableView*)tableView
     viewForHeaderInSection:(NSInteger)section;
 @end
@@ -269,7 +268,8 @@ TEST_F(OmniboxPopupViewControllerTest, HeaderViewColor) {
              preselectedMatchGroupIndex:0];
   [mutator_ verify];
 
-  UITableView* tableView = [popup_view_controller_ tableView];
+  UITableView* tableView = chrome_test_util::FindViewByClass<UITableView>(
+      popup_view_controller_.view);
   UIView* headerView = [popup_view_controller_ tableView:tableView
                                   viewForHeaderInSection:0];
 
@@ -319,10 +319,11 @@ TEST_F(OmniboxPopupViewControllerTest,
              preselectedMatchGroupIndex:0];
   [mutator_ verify];
 
+  UITableView* tableView = chrome_test_util::FindViewByClass<UITableView>(
+      popup_view_controller_.view);
   UITableViewHeaderFooterView* header =
-      (UITableViewHeaderFooterView*)[popup_view_controller_
-                       tableView:popup_view_controller_.tableView
-          viewForHeaderInSection:0];
+      (UITableViewHeaderFooterView*)[popup_view_controller_ tableView:tableView
+                                               viewForHeaderInSection:0];
   ASSERT_TRUE([header isKindOfClass:[UITableViewHeaderFooterView class]]);
   ASSERT_NE(nil, header.configurationUpdateHandler);
 

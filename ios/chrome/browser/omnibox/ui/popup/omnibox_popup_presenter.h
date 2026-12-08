@@ -56,9 +56,6 @@
 /// Whether the popup is open
 @property(nonatomic, assign, getter=isOpen) BOOL open;
 
-/// The container view for the popup.
-@property(nonatomic, readonly) UIView* popupContainerView;
-
 /// Stores the height of the bottom omnibox with respect to the keyboard
 /// height.
 @property(nonatomic, assign) CGFloat keyboardAttachedBottomOmniboxHeight;
