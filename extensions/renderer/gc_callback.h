@@ -17,22 +17,18 @@ namespace extensions {
 
 class ScriptContext;
 
-// Runs `callback` when v8 garbage collects `object`, or `fallback` if
-// `context` is invalidated first. Exactly one of `callback` or `fallback` will
-// be called, after which it deletes itself.
+// Runs `callback` when V8 garbage collects `object`, unless `context` is
+// invalidated first. Deletes itself once `callback` runs or `context` is
+// invalidated.
 // This object manages its own lifetime.
-// TODO(devlin): Cleanup. "callback" and "fallback" are odd names here, and
-// we should use OnceCallbacks.
 class GCCallback {
  public:
   GCCallback(ScriptContext* context,
              const v8::Local<v8::Object>& object,
-             const v8::Local<v8::Function>& callback,
-             base::OnceClosure fallback);
+             const v8::Local<v8::Function>& callback);
   GCCallback(ScriptContext* context,
              const v8::Local<v8::Object>& object,
-             base::OnceClosure callback,
-             base::OnceClosure fallback);
+             base::OnceClosure callback);
 
   GCCallback(const GCCallback&) = delete;
   GCCallback& operator=(const GCCallback&) = delete;
@@ -41,8 +37,7 @@ class GCCallback {
   GCCallback(ScriptContext* context,
              const v8::Local<v8::Object>& object,
              const v8::Local<v8::Function> v8_callback,
-             base::OnceClosure closure_callback,
-             base::OnceClosure fallback);
+             base::OnceClosure closure_callback);
   ~GCCallback();
 
   static void OnObjectGC(const v8::WeakCallbackInfo<GCCallback>& data);
@@ -62,10 +57,6 @@ class GCCallback {
   // JS or native function (only one will be set).
   v8::Global<v8::Function> v8_callback_;
   base::OnceClosure closure_callback_;
-
-  // The function to run if `context_` is invalidated before we have a chance
-  // to execute `callback_`.
-  base::OnceClosure fallback_;
 
   base::WeakPtrFactory<GCCallback> weak_ptr_factory_{this};
 };

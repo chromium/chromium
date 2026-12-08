@@ -1033,8 +1033,7 @@ v8::Local<v8::Function> OneTimeMessageHandler::OneTimeMessageCallbackManager::
         base::BindOnce(&OneTimeMessageHandler::OneTimeMessageCallbackManager::
                            OnDelayedOneTimeMessageCallbackCollected,
                        weak_factory_.GetWeakPtr(), &script_context, port_id,
-                       callback_id),
-        /*fallback=*/base::OnceClosure());
+                       callback_id));
   }
 
   return function;

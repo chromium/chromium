@@ -7,8 +7,6 @@
 #include <stdint.h>
 
 #include "base/functional/bind.h"
-#include "base/functional/callback.h"
-#include "base/functional/callback_helpers.h"
 #include "extensions/renderer/gc_callback.h"
 #include "extensions/renderer/script_context.h"
 #include "v8/include/v8-function-callback.h"
@@ -37,7 +35,7 @@ void MessagingBindings::BindToGC(
 
   // Destroys itself when the object is GC'd or context is invalidated.
   new GCCallback(context(), args[0].As<v8::Object>(),
-                 args[1].As<v8::Function>(), base::OnceClosure());
+                 args[1].As<v8::Function>());
 }
 
 }  // namespace extensions

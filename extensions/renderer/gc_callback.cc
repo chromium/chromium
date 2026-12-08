@@ -15,33 +15,24 @@ namespace extensions {
 
 GCCallback::GCCallback(ScriptContext* context,
                        const v8::Local<v8::Object>& object,
-                       const v8::Local<v8::Function>& callback,
-                       base::OnceClosure fallback)
-    : GCCallback(context,
-                 object,
-                 callback,
-                 base::OnceClosure(),
-                 std::move(fallback)) {}
+                       const v8::Local<v8::Function>& callback)
+    : GCCallback(context, object, callback, base::OnceClosure()) {}
 
 GCCallback::GCCallback(ScriptContext* context,
                        const v8::Local<v8::Object>& object,
-                       base::OnceClosure callback,
-                       base::OnceClosure fallback)
+                       base::OnceClosure callback)
     : GCCallback(context,
                  object,
                  v8::Local<v8::Function>(),
-                 std::move(callback),
-                 std::move(fallback)) {}
+                 std::move(callback)) {}
 
 GCCallback::GCCallback(ScriptContext* context,
                        const v8::Local<v8::Object>& object,
                        const v8::Local<v8::Function> v8_callback,
-                       base::OnceClosure closure_callback,
-                       base::OnceClosure fallback)
+                       base::OnceClosure closure_callback)
     : context_(context),
       object_(context->isolate(), object),
-      closure_callback_(std::move(closure_callback)),
-      fallback_(std::move(fallback)) {
+      closure_callback_(std::move(closure_callback)) {
   DCHECK(closure_callback_ || !v8_callback.IsEmpty());
   if (!v8_callback.IsEmpty())
     v8_callback_.Reset(context->isolate(), v8_callback);
@@ -106,13 +97,7 @@ void GCCallback::RunCallback() {
 }
 
 void GCCallback::OnContextInvalidated() {
-  base::OnceClosure fallback = std::move(fallback_);
-  // Intentionally delete `this` before running `fallback` so a queued
-  // `RunCallback()` or re-entrant teardown cannot double-free `this`.
   delete this;
-  if (!fallback.is_null()) {
-    std::move(fallback).Run();
-  }
 }
 
 }  // namespace extensions
