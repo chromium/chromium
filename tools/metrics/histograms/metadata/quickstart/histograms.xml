@@ -411,7 +411,7 @@ chromium-metrics-reviews@google.com.
 </histogram>
 
 <histogram name="QuickStart.NearbyConnectionsAdvertisementEnded.Duration"
-    units="ms" expires_after="2027-04-06">
+    units="ms" expires_after="2027-06-06">
   <owner>bhartmire@google.com</owner>
   <owner>hansenmichael@google.com</owner>
   <owner>chromeos-cross-device-eng@google.com</owner>

@@ -958,7 +958,7 @@ to monitor/debug fetching OAuth2 Token issues. -->
 </histogram>
 
 <histogram name="Signin.AccountReconcilorState.OnGaiaResponse"
-    enum="SigninAccountReconcilorState" expires_after="2027-04-01">
+    enum="SigninAccountReconcilorState" expires_after="2027-06-06">
   <owner>jlebel@chromium.org</owner>
   <owner>chrome-signin-team@google.com</owner>
   <summary>
@@ -1087,7 +1087,7 @@ prefs when the profile is loaded.  -->
 </histogram>
 
 <histogram name="Signin.AddAccountToDevice.HostedDomainFetchDuration.{Status}"
-    units="ms" expires_after="2027-04-01">
+    units="ms" expires_after="2027-06-06">
   <owner>jlebel@chromium.org</owner>
   <owner>chrome-signin-mobile-team@google.com</owner>
   <summary>
@@ -1281,7 +1281,7 @@ prefs when the profile is loaded.  -->
 
 <histogram
     name="Signin.Android.SystemAccountManagerAccessTokenLatency.{Result}"
-    units="ms" expires_after="2027-04-01">
+    units="ms" expires_after="2027-06-06">
   <owner>samarchehade@google.com</owner>
   <owner>chrome-signin-mobile-team@google.com</owner>
   <summary>
@@ -1891,7 +1891,7 @@ prefs when the profile is loaded.  -->
 
 <histogram
     name="Signin.ChromeOS.IsEstimateNewSignInUsersWithFinchAvailablePopulationEnabled"
-    enum="Boolean" expires_after="2027-04-04">
+    enum="Boolean" expires_after="2027-06-06">
   <owner>mmrashad@google.com</owner>
   <owner>src/components/sync/OWNERS</owner>
   <summary>
@@ -2650,7 +2650,7 @@ prefs when the profile is loaded.  -->
 </histogram>
 
 <histogram name="Signin.GetAccountsBackoffRetries" units="retries"
-    expires_after="2027-04-01">
+    expires_after="2027-06-06">
   <owner>samarchehade@google.com</owner>
   <owner>chrome-signin-mobile-team@google.com</owner>
   <summary>
@@ -2800,7 +2800,7 @@ prefs when the profile is loaded.  -->
 </histogram>
 
 <histogram name="Signin.HybridPasskey.InlineQrEngagement"
-    enum="WebAuthenticationHybridPasskeyEngagement" expires_after="2027-04-01">
+    enum="WebAuthenticationHybridPasskeyEngagement" expires_after="2027-06-06">
   <owner>msalama@google.com</owner>
   <owner>chrome-signin-team@google.com</owner>
   <summary>
@@ -2821,7 +2821,7 @@ prefs when the profile is loaded.  -->
 </histogram>
 
 <histogram name="Signin.HybridPasskey.Outcome"
-    enum="WebAuthenticationHybridPasskeyOutcome" expires_after="2027-04-01">
+    enum="WebAuthenticationHybridPasskeyOutcome" expires_after="2027-06-06">
   <owner>msalama@google.com</owner>
   <owner>chrome-signin-team@google.com</owner>
   <summary>
@@ -3320,7 +3320,7 @@ prefs when the profile is loaded.  -->
 </histogram>
 
 <histogram name="Signin.IOSChangeProfileReason" enum="IOSChangeProfileReason"
-    expires_after="2027-04-01">
+    expires_after="2027-06-06">
   <owner>jlebel@chromium.org</owner>
   <owner>treib@chromium.org</owner>
   <owner>chrome-signin-mobile-team@google.com</owner>
@@ -3537,7 +3537,7 @@ the browser and content area. -->
 </histogram>
 
 <histogram name="Signin.LoadedIdentities.Count" units="identities"
-    expires_after="2027-04-01">
+    expires_after="2027-06-06">
   <owner>jlebel@chromium.org</owner>
   <owner>msarda@chromium.org</owner>
   <owner>chrome-signin-team@google.com</owner>
@@ -3577,7 +3577,7 @@ the browser and content area. -->
 </histogram>
 
 <histogram name="Signin.LoadedIdentities.IdentityWithAuthErrorCount"
-    units="identities" expires_after="2027-04-01">
+    units="identities" expires_after="2027-06-06">
   <owner>jlebel@chromium.org</owner>
   <owner>msarda@chromium.org</owner>
   <owner>chrome-signin-team@google.com</owner>
@@ -3601,7 +3601,7 @@ the browser and content area. -->
 </histogram>
 
 <histogram name="Signin.MagiChrome.HybridTransportSupported2"
-    enum="BooleanSupported" expires_after="2027-04-01">
+    enum="BooleanSupported" expires_after="2027-06-06">
   <owner>msalama@google.com</owner>
   <owner>chrome-signin-team@google.com</owner>
   <summary>
@@ -4154,7 +4154,7 @@ Google accounts.-->
 </histogram>
 
 <histogram name="Signin.RefreshTokensLoaded.Duration" units="ms"
-    expires_after="2027-04-03">
+    expires_after="2027-06-06">
   <owner>ahijazi@chromium.org</owner>
   <owner>alexilin@chromium.org</owner>
   <owner>bsazonov@chromium.org</owner>
@@ -4582,7 +4582,7 @@ OAuth Multilogin call. -->
 </histogram>
 
 <histogram name="Signin.SigninCompletedAccessPoint{SigninAccountStatus}"
-    enum="SigninAccessPoint" expires_after="2027-04-04">
+    enum="SigninAccessPoint" expires_after="2027-06-06">
   <owner>msarda@chromium.org</owner>
   <owner>bsazonov@chromium.org</owner>
   <owner>droger@chromium.org</owner>

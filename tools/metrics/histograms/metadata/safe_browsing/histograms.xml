@@ -1865,7 +1865,7 @@ useful for Chirp alerts (go/crca-alerts). -->
 </histogram>
 
 <histogram name="SafeBrowsing.HPRT.CanGetReputationOfUrl"
-    enum="BooleanCanCheckUrl" expires_after="2027-02-05">
+    enum="BooleanCanCheckUrl" expires_after="2027-06-06">
   <owner>xinghuilu@chromium.org</owner>
   <owner>chrome-counter-abuse-alerts@google.com</owner>
   <summary>
@@ -2736,7 +2736,7 @@ useful for Chirp alerts (go/crca-alerts). -->
 </histogram>
 
 <histogram name="SafeBrowsing.RT.CacheManager.CleanupReachedThreshold"
-    units="entries" expires_after="2027-04-04">
+    units="entries" expires_after="2027-06-06">
   <owner>thefrog@chromium.org</owner>
   <owner>chrome-counter-abuse-alerts@google.com</owner>
   <summary>
@@ -3400,7 +3400,7 @@ useful for Chirp alerts (go/crca-alerts). -->
 </histogram>
 
 <histogram name="SafeBrowsing.SuspiciousSiteWarning.UserInteraction"
-    enum="SuspiciousSiteWarningUserInteraction" expires_after="2027-04-04">
+    enum="SuspiciousSiteWarningUserInteraction" expires_after="2027-06-06">
   <owner>awado@google.com</owner>
   <owner>richche@google.com</owner>
   <owner>chrome-counter-abuse-alerts@google.com</owner>
@@ -3413,7 +3413,7 @@ useful for Chirp alerts (go/crca-alerts). -->
 </histogram>
 
 <histogram name="SafeBrowsing.SuspiciousSiteWarning.VerdictReceived"
-    enum="Boolean" expires_after="2027-04-04">
+    enum="Boolean" expires_after="2027-06-06">
   <owner>awado@google.com</owner>
   <owner>richche@google.com</owner>
   <owner>chrome-counter-abuse-alerts@google.com</owner>
@@ -3425,7 +3425,7 @@ useful for Chirp alerts (go/crca-alerts). -->
 </histogram>
 
 <histogram name="SafeBrowsing.SuspiciousSiteWarning.WarningOutcome"
-    enum="SuspiciousSiteWarningOutcome" expires_after="2027-04-04">
+    enum="SuspiciousSiteWarningOutcome" expires_after="2027-06-06">
   <owner>awado@google.com</owner>
   <owner>richche@google.com</owner>
   <owner>chrome-counter-abuse-alerts@google.com</owner>
@@ -4709,7 +4709,7 @@ failing to fetch the updates which puts users' security at risk. -->
 
 <histogram
     name="SafeBrowsing.{CloudOrLocal}DeepScan.{Connector}{Result}.Duration"
-    units="ms" expires_after="2027-04-04">
+    units="ms" expires_after="2027-06-06">
   <owner>domfc@chromium.org</owner>
   <owner>drubery@chromium.org</owner>
   <owner>nancylanxiao@google.com</owner>
@@ -4859,7 +4859,7 @@ failing to fetch the updates which puts users' security at risk. -->
 
 <histogram
     name="SafeBrowsing.{SafeBrowsingV4OrV5OrSB}LocalDatabaseManager.TimeSinceLastUpdateResponse"
-    units="ms" expires_after="2027-04-05">
+    units="ms" expires_after="2027-06-06">
   <owner>danieltwhite@google.com</owner>
   <owner>joemerramos@google.com</owner>
   <owner>chrome-counter-abuse-alerts@google.com</owner>

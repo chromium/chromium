@@ -1872,7 +1872,7 @@ chromium-metrics-reviews@google.com.
 </histogram>
 
 <histogram name="WebRTC.PeerConnection.{ServerType}.ServerAddressType"
-    enum="IpAddressType" expires_after="2027-04-02">
+    enum="IpAddressType" expires_after="2027-06-06">
   <owner>danilchap@chromium.org</owner>
   <owner>ortuno@chromium.org</owner>
   <owner>cthomp@chromium.org</owner>

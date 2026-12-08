@@ -675,7 +675,7 @@ chromium-metrics-reviews@google.com.
 
 <histogram
     name="ContextualTasks.Navigation.HttpResponseCode.ExcludeZeroStateLoads"
-    enum="HttpResponseCode" expires_after="2027-03-21">
+    enum="HttpResponseCode" expires_after="2027-06-06">
   <owner>hujasonx@google.com</owner>
   <owner>chrome-contextual-tasks-eng@google.com</owner>
   <summary>
@@ -686,7 +686,7 @@ chromium-metrics-reviews@google.com.
 </histogram>
 
 <histogram name="ContextualTasks.Navigation.NetErrorCode" enum="NetErrorCodes"
-    expires_after="2027-03-21">
+    expires_after="2027-06-06">
   <owner>hujasonx@google.com</owner>
   <owner>chrome-contextual-tasks-eng@google.com</owner>
   <summary>

@@ -4524,7 +4524,7 @@ chromium-metrics-reviews@google.com.
 </histogram>
 
 <histogram name="Ash.Login.LoggedInStateChanged" units="ms"
-    expires_after="2027-04-04">
+    expires_after="2027-06-06">
   <owner>hidehiko@chromium.org</owner>
   <owner>junis@google.com</owner>
   <owner>cros-sw-perf@google.com</owner>
@@ -6666,7 +6666,7 @@ chromium-metrics-reviews@google.com.
 
 <histogram
     name="Ash.RefactoringHint.ProfilePolicyConnectorIsManaged.{PossibleCases}"
-    enum="ProfilePolicyConnectorCallersCodeLocation" expires_after="2027-04-01">
+    enum="ProfilePolicyConnectorCallersCodeLocation" expires_after="2027-06-06">
   <owner>junis@google.com</owner>
   <owner>hidehiko@chromium.org</owner>
   <summary>

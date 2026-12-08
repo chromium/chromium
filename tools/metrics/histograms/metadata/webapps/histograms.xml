@@ -2147,7 +2147,7 @@ chromium-metrics-reviews@google.com.
 </histogram>
 
 <histogram name="WebApp.ManifestIconDownloader.ChromeUrl.Result"
-    enum="ManifestIconDownloaderResult" expires_after="2027-04-05">
+    enum="ManifestIconDownloaderResult" expires_after="2027-06-06">
   <owner>dibyapal@chromium.org</owner>
   <owner>pwa-team@google.com</owner>
   <summary>

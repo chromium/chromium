@@ -512,7 +512,7 @@ chromium-metrics-reviews@google.com.
 </histogram>
 
 <histogram name="Android.ActivityStop.PercentageOfTabsUsed" units="%"
-    expires_after="2027-04-04">
+    expires_after="2027-06-06">
   <owner>gauravjj@google.com</owner>
   <owner>skavuluru@google.com</owner>
   <owner>clank-large-form-factors@google.com</owner>
@@ -1781,7 +1781,7 @@ chromium-metrics-reviews@google.com.
 
 <histogram
     name="Android.ChildProcessBinding.{ChildProcessConnectionMetricsBindingState}Connections"
-    units="connections" expires_after="2027-04-04">
+    units="connections" expires_after="2027-06-06">
   <owner>ckitagawa@chromium.org</owner>
   <owner>yfriedman@chromium.org</owner>
   <summary>
@@ -3098,7 +3098,7 @@ chromium-metrics-reviews@google.com.
 </histogram>
 
 <histogram name="Android.InAppUpdate.AppMenu.Action"
-    enum="InAppUpdateAppMenuAction" expires_after="2027-03-10">
+    enum="InAppUpdateAppMenuAction" expires_after="2027-06-06">
   <owner>vakh@chromium.org</owner>
   <owner>chrome-counter-abuse-alerts@google.com</owner>
   <summary>
@@ -3187,7 +3187,7 @@ chromium-metrics-reviews@google.com.
 </histogram>
 
 <histogram name="Android.InAppUpdate.Download.Result"
-    enum="InAppUpdateDownloadResult" expires_after="2027-03-10">
+    enum="InAppUpdateDownloadResult" expires_after="2027-06-06">
   <owner>vakh@chromium.org</owner>
   <owner>chrome-counter-abuse-alerts@google.com</owner>
   <summary>
@@ -3980,7 +3980,7 @@ chromium-metrics-reviews@google.com.
 </histogram>
 
 <histogram name="Android.MinidumpUploader.MinidumpLossReason"
-    enum="AndroidMinidumpLossReason" expires_after="2027-04-01">
+    enum="AndroidMinidumpLossReason" expires_after="2027-06-06">
   <owner>alexmitra@chromium.org</owner>
   <owner>src/android_webview/OWNERS</owner>
   <owner>src/components/minidump_uploader/OWNERS</owner>
@@ -4174,7 +4174,7 @@ chromium-metrics-reviews@google.com.
 </histogram>
 
 <histogram name="Android.MultiWindow.Occlusion.CalculateDuration" units="ms"
-    expires_after="2027-04-02">
+    expires_after="2027-06-06">
   <owner>kalutes@google.com</owner>
   <owner>clank-large-form-factors@google.com</owner>
   <summary>
@@ -4185,7 +4185,7 @@ chromium-metrics-reviews@google.com.
 </histogram>
 
 <histogram name="Android.MultiWindow.Occlusion.CalculateResult"
-    enum="WindowOcclusionCalculateResult" expires_after="2027-04-02">
+    enum="WindowOcclusionCalculateResult" expires_after="2027-06-06">
   <owner>kalutes@google.com</owner>
   <owner>clank-large-form-factors@google.com</owner>
   <summary>
@@ -4207,7 +4207,7 @@ chromium-metrics-reviews@google.com.
 </histogram>
 
 <histogram name="Android.MultiWindow.Occlusion.TrackResult" enum="Boolean"
-    expires_after="2027-04-02">
+    expires_after="2027-06-06">
   <owner>kalutes@google.com</owner>
   <owner>clank-large-form-factors@google.com</owner>
   <summary>
@@ -4218,7 +4218,7 @@ chromium-metrics-reviews@google.com.
 </histogram>
 
 <histogram name="Android.MultiWindow.Occlusion.UntrackResult" enum="Boolean"
-    expires_after="2027-04-02">
+    expires_after="2027-06-06">
   <owner>kalutes@google.com</owner>
   <owner>clank-large-form-factors@google.com</owner>
   <summary>
@@ -6046,7 +6046,7 @@ chromium-metrics-reviews@google.com.
 </histogram>
 
 <histogram name="Android.RestoreTabsOnFRE.RestoredTabsResult"
-    enum="RestoreTabsOnFRERestoredTabsResult" expires_after="2027-04-01">
+    enum="RestoreTabsOnFRERestoredTabsResult" expires_after="2027-06-06">
   <owner>ckitagawa@chromium.org</owner>
   <owner>bjfong@google.com</owner>
   <owner>fredmello@chromium.org</owner>
@@ -6508,7 +6508,7 @@ chromium-metrics-reviews@google.com.
 </histogram>
 
 <histogram name="Android.Tab.CreateNewTabDuration.{TabLaunchType}2" units="ms"
-    expires_after="2027-04-04">
+    expires_after="2027-06-06">
   <owner>sreejakshetty@chromium.org</owner>
   <owner>spelchat@chromium.org</owner>
   <owner>chrome-brapp-loading@google.com</owner>
@@ -7024,7 +7024,7 @@ chromium-metrics-reviews@google.com.
 </histogram>
 
 <histogram name="Android.TabStrip.NewTabButton.ActivityCreationToFirstPaint"
-    units="ms" expires_after="2027-04-05">
+    units="ms" expires_after="2027-06-06">
   <owner>acondor@chromium.org</owner>
   <owner>clank-performance-team@google.com</owner>
   <summary>
@@ -7034,7 +7034,7 @@ chromium-metrics-reviews@google.com.
 </histogram>
 
 <histogram name="Android.TabStrip.NewTabButton.InteractionToNewTab" units="ms"
-    expires_after="2027-04-05">
+    expires_after="2027-06-06">
   <owner>acondor@chromium.org</owner>
   <owner>clank-performance-team@google.com</owner>
   <summary>
@@ -7060,7 +7060,7 @@ chromium-metrics-reviews@google.com.
 </histogram>
 
 <histogram name="Android.TabStrip.NewTabButton.WebUI.{Phase}" units="ms"
-    expires_after="2027-04-05">
+    expires_after="2027-06-06">
   <owner>acondor@chromium.org</owner>
   <owner>clank-performance-team@google.com</owner>
   <summary>
@@ -7074,7 +7074,7 @@ chromium-metrics-reviews@google.com.
 
 <histogram
     name="Android.TabStrip.NewTabButton.{ExistingWindow}.ActivityCreationToFirstPaint"
-    units="ms" expires_after="2027-04-05">
+    units="ms" expires_after="2027-06-06">
   <owner>acondor@chromium.org</owner>
   <owner>clank-performance-team@google.com</owner>
   <summary>
@@ -10777,7 +10777,7 @@ chromium-metrics-reviews@google.com.
 </histogram>
 
 <histogram name="Android.Window.OcclusionExperimental.Duration" units="ms"
-    expires_after="2027-04-02">
+    expires_after="2027-06-06">
   <owner>kalutes@google.com</owner>
   <owner>clank-large-form-factors@google.com</owner>
   <summary>
@@ -10788,7 +10788,7 @@ chromium-metrics-reviews@google.com.
 
 <histogram
     name="Android.Window.OcclusionExperimental.MaxOfMinVisibleRectsDuration.{DimensionBucket}"
-    units="ms" expires_after="2027-04-02">
+    units="ms" expires_after="2027-06-06">
   <owner>kalutes@google.com</owner>
   <owner>clank-large-form-factors@google.com</owner>
   <summary>
@@ -10819,7 +10819,7 @@ chromium-metrics-reviews@google.com.
 </histogram>
 
 <histogram name="Android.Window.OcclusionExperimental.OccludedCount"
-    units="count" expires_after="2027-04-02">
+    units="count" expires_after="2027-06-06">
   <owner>kalutes@google.com</owner>
   <owner>clank-large-form-factors@google.com</owner>
   <summary>
@@ -10829,7 +10829,7 @@ chromium-metrics-reviews@google.com.
 </histogram>
 
 <histogram name="Android.Window.OcclusionExperimental.OccludedTimePercent"
-    units="%" expires_after="2027-04-02">
+    units="%" expires_after="2027-06-06">
   <owner>kalutes@google.com</owner>
   <owner>clank-large-form-factors@google.com</owner>
   <summary>
@@ -10840,7 +10840,7 @@ chromium-metrics-reviews@google.com.
 
 <histogram
     name="Android.Window.OcclusionExperimental.SavedRenderingPer5Minutes"
-    units="MP*s" expires_after="2027-04-02">
+    units="MP*s" expires_after="2027-06-06">
   <owner>kalutes@google.com</owner>
   <owner>clank-large-form-factors@google.com</owner>
   <summary>
@@ -10851,7 +10851,7 @@ chromium-metrics-reviews@google.com.
 </histogram>
 
 <histogram name="Android.Window.OcclusionExperimental.TotalOccludedMegapixels"
-    units="MP" expires_after="2027-04-02">
+    units="MP" expires_after="2027-06-06">
   <owner>kalutes@google.com</owner>
   <owner>clank-large-form-factors@google.com</owner>
   <summary>
@@ -11082,7 +11082,7 @@ chromium-metrics-reviews@google.com.
 </histogram>
 
 <histogram name="GridTabSwitcher.FramePerSecond.{GridTabSwitcherAnimationType}"
-    units="frame/sec" expires_after="2027-04-01">
+    units="frame/sec" expires_after="2027-06-06">
   <owner>ckitagawa@chromium.org</owner>
   <owner>meiliang@chromium.org</owner>
   <summary>
@@ -11093,7 +11093,7 @@ chromium-metrics-reviews@google.com.
 
 <histogram
     name="GridTabSwitcher.MaxFrameInterval.{GridTabSwitcherAnimationType}"
-    units="ms" expires_after="2027-04-01">
+    units="ms" expires_after="2027-06-06">
   <owner>ckitagawa@chromium.org</owner>
   <owner>meiliang@chromium.org</owner>
   <summary>

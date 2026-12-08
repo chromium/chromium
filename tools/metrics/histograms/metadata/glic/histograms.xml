@@ -1023,7 +1023,7 @@ ApiRequestType variants; see go/geic-metrics-split. -->
 </histogram>
 
 <histogram name="Glic.Fre.AcceptToChatActionable" units="ms"
-    expires_after="2027-04-01">
+    expires_after="2027-06-06">
 <!-- Allowed unsplittable: Cross-arm post-FRE metric; provider has not been selected yet. -->
 
   <owner>alexiswu@google.com</owner>
@@ -3706,7 +3706,7 @@ ApiRequestType variants; see go/geic-metrics-split. -->
 </histogram>
 
 <histogram name="Glic{GlicProvider}.Overlay.DisplayDuration.{OverlayState}"
-    units="ms" expires_after="2027-04-01">
+    units="ms" expires_after="2027-06-06">
   <owner>harringtond@chromium.org</owner>
   <owner>glic@google.com</owner>
   <summary>
@@ -4027,7 +4027,7 @@ ApiRequestType variants; see go/geic-metrics-split. -->
 </histogram>
 
 <histogram name="Glic{GlicProvider}.Skills.Invoke.Funnel"
-    enum="SkillsInvokeFunnel" expires_after="2027-04-04">
+    enum="SkillsInvokeFunnel" expires_after="2027-06-06">
   <owner>michelleabreo@google.com</owner>
   <owner>skills-eng@google.com</owner>
   <summary>

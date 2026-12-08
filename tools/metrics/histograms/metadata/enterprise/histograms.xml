@@ -1286,7 +1286,7 @@ chromium-metrics-reviews@google.com.
 </histogram>
 
 <histogram name="Enterprise.CloudPolicy.LocalCacheSize.{StoreType}" units="KB"
-    expires_after="2027-04-01">
+    expires_after="2027-06-06">
   <owner>ydago@chromium.org</owner>
   <owner>cbe-eng@google.com</owner>
   <summary>
@@ -1730,7 +1730,7 @@ chromium-metrics-reviews@google.com.
 </histogram>
 
 <histogram name="Enterprise.DeviceRemoteCommand.Crd.Result"
-    enum="EnterpriseCrdSessionResultCode" expires_after="2027-03-28">
+    enum="EnterpriseCrdSessionResultCode" expires_after="2027-06-06">
   <owner>macinashutosh@google.com</owner>
   <owner>chromeos-commercial-crd@google.com</owner>
   <summary>Reports success/failure when a session is attempted.</summary>
@@ -3002,7 +3002,7 @@ chromium-metrics-reviews@google.com.
 </histogram>
 
 <histogram name="Enterprise.Dlp.ScreenshotBlocked" enum="BooleanBlocked"
-    expires_after="2027-04-04">
+    expires_after="2027-06-06">
   <owner>poromov@chromium.org</owner>
   <owner>chromeos-dlp@google.com</owner>
   <summary>
@@ -3166,7 +3166,7 @@ chromium-metrics-reviews@google.com.
 
 <histogram
     name="Enterprise.EncryptedCache.{DecryptionSource}.DecryptionFailureChunkIndex"
-    units="index" expires_after="2027-04-04">
+    units="index" expires_after="2027-06-06">
   <owner>haihan@google.com</owner>
   <owner>valadkevich@google.com</owner>
   <owner>cbe-cep-eng@google.com</owner>
@@ -3180,7 +3180,7 @@ chromium-metrics-reviews@google.com.
 <histogram
     name="Enterprise.EncryptedCache.{DecryptionSource}.DecryptionFailureReason"
     enum="EnterpriseDiskCacheDecryptionFailureReason"
-    expires_after="2027-04-04">
+    expires_after="2027-06-06">
   <owner>haihan@google.com</owner>
   <owner>valadkevich@google.com</owner>
   <owner>cbe-cep-eng@google.com</owner>
@@ -3192,7 +3192,7 @@ chromium-metrics-reviews@google.com.
 </histogram>
 
 <histogram name="Enterprise.EncryptedCache.{Operation}.Result"
-    enum="EnterpriseDiskCacheError" expires_after="2027-04-04">
+    enum="EnterpriseDiskCacheError" expires_after="2027-06-06">
   <owner>haihan@google.com</owner>
   <owner>valadkevich@google.com</owner>
   <owner>cbe-cep-eng@google.com</owner>
@@ -3958,7 +3958,7 @@ chromium-metrics-reviews@google.com.
 </histogram>
 
 <histogram name="Enterprise.IOS.PasteProtection.ScanTriggered.EventResult"
-    enum="EnterprisePasteProtectionEventResult" expires_after="2027-04-04">
+    enum="EnterprisePasteProtectionEventResult" expires_after="2027-06-06">
   <owner>yixiwu@google.com</owner>
   <owner>bling-enterprise@google.com</owner>
   <summary>
@@ -3979,7 +3979,7 @@ chromium-metrics-reviews@google.com.
 </histogram>
 
 <histogram name="Enterprise.IOS.PasteProtection.ScanTriggered.ScanTime"
-    units="ms" expires_after="2027-04-04">
+    units="ms" expires_after="2027-06-06">
   <owner>yixiwu@google.com</owner>
   <owner>bling-enterprise@google.com</owner>
   <summary>
@@ -3989,7 +3989,7 @@ chromium-metrics-reviews@google.com.
 </histogram>
 
 <histogram name="Enterprise.IOS.PasteProtection.ScanTriggered.ScanType"
-    enum="EnterprisePasteProtectionScanType" expires_after="2027-04-04">
+    enum="EnterprisePasteProtectionScanType" expires_after="2027-06-06">
   <owner>yixiwu@google.com</owner>
   <owner>bling-enterprise@google.com</owner>
   <summary>
@@ -5431,7 +5431,7 @@ chromium-metrics-reviews@google.com.
 
 <histogram
     name="Enterprise.SignalsDisclaimer.ExistingProfiles.ImplicitDismissalsBeforeAcceptance"
-    units="dismissals" expires_after="2027-04-01">
+    units="dismissals" expires_after="2027-06-06">
   <owner>ssolarewicz@chromium.org</owner>
   <owner>cec-growth@google.com</owner>
   <summary>
@@ -5442,7 +5442,7 @@ chromium-metrics-reviews@google.com.
 </histogram>
 
 <histogram name="Enterprise.SignalsDisclaimer.ExistingProfiles.Result"
-    enum="EnterpriseSignalsDisclaimerDismissalCause" expires_after="2027-04-01">
+    enum="EnterpriseSignalsDisclaimerDismissalCause" expires_after="2027-06-06">
   <owner>ssolarewicz@chromium.org</owner>
   <owner>cec-growth@google.com</owner>
   <summary>
@@ -5453,7 +5453,7 @@ chromium-metrics-reviews@google.com.
 </histogram>
 
 <histogram name="Enterprise.SignalsDisclaimer.ExistingProfiles.Shown"
-    enum="EnterpriseSignalsDisclaimerShownOn" expires_after="2027-04-01">
+    enum="EnterpriseSignalsDisclaimerShownOn" expires_after="2027-06-06">
   <owner>ssolarewicz@chromium.org</owner>
   <owner>cec-growth@google.com</owner>
   <summary>
@@ -5463,7 +5463,7 @@ chromium-metrics-reviews@google.com.
 </histogram>
 
 <histogram name="Enterprise.SignalsDisclaimer.ExistingProfiles.ShowRequested"
-    enum="EnterpriseSignalsDisclaimerShownOn" expires_after="2027-04-01">
+    enum="EnterpriseSignalsDisclaimerShownOn" expires_after="2027-06-06">
   <owner>ssolarewicz@chromium.org</owner>
   <owner>cec-growth@google.com</owner>
   <summary>
@@ -5476,7 +5476,7 @@ chromium-metrics-reviews@google.com.
 
 <histogram
     name="Enterprise.SignalsDisclaimer.ExistingProfiles.TimeToUserAction"
-    units="ms" expires_after="2027-04-01">
+    units="ms" expires_after="2027-06-06">
   <owner>ssolarewicz@chromium.org</owner>
   <owner>cec-growth@google.com</owner>
   <summary>
@@ -5496,7 +5496,7 @@ chromium-metrics-reviews@google.com.
 </histogram>
 
 <histogram name="Enterprise.SignalsDisclaimer.Modal.Result"
-    enum="EnterpriseSignalsDisclaimerModalResult" expires_after="2027-04-01">
+    enum="EnterpriseSignalsDisclaimerModalResult" expires_after="2027-06-06">
   <owner>ssolarewicz@chromium.org</owner>
   <owner>cec-growth@google.com</owner>
   <summary>
@@ -5507,7 +5507,7 @@ chromium-metrics-reviews@google.com.
 </histogram>
 
 <histogram name="Enterprise.SignalsDisclaimer.Modal.Shown" enum="BooleanShown"
-    expires_after="2027-04-01">
+    expires_after="2027-06-06">
   <owner>ssolarewicz@chromium.org</owner>
   <owner>cec-growth@google.com</owner>
   <summary>
@@ -5539,7 +5539,7 @@ chromium-metrics-reviews@google.com.
 
 <histogram name="Enterprise.SignalsDisclaimer.ProfilePicker.Result"
     enum="EnterpriseSignalsDisclaimerProfilePickerResult"
-    expires_after="2027-04-01">
+    expires_after="2027-06-06">
   <owner>ssolarewicz@chromium.org</owner>
   <owner>cec-growth@google.com</owner>
   <summary>
@@ -5550,7 +5550,7 @@ chromium-metrics-reviews@google.com.
 </histogram>
 
 <histogram name="Enterprise.SignalsDisclaimer.ProfilePicker.Shown"
-    enum="BooleanShown" expires_after="2027-04-01">
+    enum="BooleanShown" expires_after="2027-06-06">
   <owner>ssolarewicz@chromium.org</owner>
   <owner>cec-growth@google.com</owner>
   <summary>

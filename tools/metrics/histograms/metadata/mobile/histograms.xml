@@ -998,7 +998,7 @@ chromium-metrics-reviews@google.com.
 
 <histogram
     name="Mobile.SystemNotification.Startup.ChannelStatus.{NotificationChannelId}"
-    enum="SystemNotificationChannelStatus" expires_after="2027-04-01">
+    enum="SystemNotificationChannelStatus" expires_after="2027-06-06">
   <owner>bjfong@google.com</owner>
   <owner>wylieb@google.com</owner>
   <summary>

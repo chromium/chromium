@@ -601,7 +601,7 @@ chromium-metrics-reviews@google.com.
 
 <histogram
     name="PreloadServingMetrics.PageLoad.Clients.PaintTiming.NavigationToLargestContentfulPaint2.{NavigationInitiator}.{NavigationDestinationSuffix}.{UsedInstantLoad}"
-    units="ms" expires_after="2027-02-07">
+    units="ms" expires_after="2027-06-06">
   <owner>kenoss@chromium.org</owner>
   <owner>chrome-prerendering@google.com</owner>
   <summary>

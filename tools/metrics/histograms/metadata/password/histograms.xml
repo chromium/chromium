@@ -2149,7 +2149,7 @@ useful for Chirp alerts (go/crca-alerts). -->
 </histogram>
 
 <histogram name="PasswordManager.LeakDetection.LeakedCredentialsUrlType"
-    enum="PasswordLeakDetectionUrlType" expires_after="2027-04-04">
+    enum="PasswordLeakDetectionUrlType" expires_after="2027-06-06">
   <owner>vsemeniuk@google.com</owner>
   <owner>chrome-password-manager-metrics-alerts@google.com</owner>
   <summary>
@@ -2345,7 +2345,7 @@ useful for Chirp alerts (go/crca-alerts). -->
 </histogram>
 
 <histogram name="PasswordManager.MergeSyncData.AddLoginSyncError"
-    enum="PasswordAddLoginSyncError" expires_after="2027-01-24">
+    enum="PasswordAddLoginSyncError" expires_after="2027-06-06">
   <owner>mamir@chromium.org</owner>
   <owner>mastiz@chromium.org</owner>
   <summary>
@@ -2380,7 +2380,7 @@ useful for Chirp alerts (go/crca-alerts). -->
 
 <histogram
     name="PasswordManager.NewlySavedPasswordHasEmptyUsername.{PasswordType}"
-    enum="Boolean" expires_after="2027-04-04">
+    enum="Boolean" expires_after="2027-06-06">
   <owner>kazinova@google.com</owner>
   <owner>chrome-password-manager-metrics-alerts@google.com</owner>
   <summary>
@@ -3446,7 +3446,7 @@ useful for Chirp alerts (go/crca-alerts). -->
 
 <histogram
     name="PasswordManager.PasswordStoreAndroidBackend.{Type}.{Function}.APIError"
-    enum="PasswordStoreAndroidBackendAPIError" expires_after="2027-04-04">
+    enum="PasswordStoreAndroidBackendAPIError" expires_after="2027-06-06">
   <owner>izuzic@google.com</owner>
   <owner>ioanap@chromium.org</owner>
   <summary>
@@ -3615,7 +3615,7 @@ useful for Chirp alerts (go/crca-alerts). -->
 </histogram>
 
 <histogram name="PasswordManager.PasswordStore{Backend}.{Function}"
-    enum="PasswordStoreAndroidBackendRequestStatus" expires_after="2027-04-04">
+    enum="PasswordStoreAndroidBackendRequestStatus" expires_after="2027-06-06">
   <owner>ioanap@chromium.org</owner>
   <owner>friedrichh@chromium.org</owner>
   <owner>chrome-password-manager-metrics-alerts@google.com</owner>
@@ -3958,7 +3958,7 @@ useful for Chirp alerts (go/crca-alerts). -->
 </histogram>
 
 <histogram name="PasswordManager.SaveUIDismissalReason.{PasswordStoreError}"
-    enum="PasswordManagerUIDismissalReason" expires_after="2027-04-04">
+    enum="PasswordManagerUIDismissalReason" expires_after="2027-06-06">
   <owner>izuzic@google.com</owner>
   <owner>anki-team@google.com</owner>
   <owner>chrome-password-manager-metrics-alerts@google.com</owner>

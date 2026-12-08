@@ -971,7 +971,7 @@ tools/metrics/histograms/metadata/stability/enums.xml
 </histogram>
 
 <histogram name="Power.BatteryDischargeReporter.IsValidSampleInterval"
-    enum="Boolean" expires_after="2027-03-14">
+    enum="Boolean" expires_after="2027-06-06">
   <owner>pmonette@chromium.org</owner>
   <owner>catan-team@chromium.org</owner>
   <summary>

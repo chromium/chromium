@@ -760,7 +760,7 @@ chromium-metrics-reviews@google.com.
 </histogram>
 
 <histogram name="IOS.AppSwitcher.FetchDuration" units="ms"
-    expires_after="2027-04-01">
+    expires_after="2027-06-06">
   <owner>joemerramos@google.com</owner>
   <owner>bling-mony-pod@google.com</owner>
   <summary>
@@ -771,7 +771,7 @@ chromium-metrics-reviews@google.com.
 </histogram>
 
 <histogram name="IOS.AppSwitcher.FetchOutcome" enum="BooleanSuccess"
-    expires_after="2027-04-01">
+    expires_after="2027-06-06">
   <owner>joemerramos@google.com</owner>
   <owner>bling-mony-pod@google.com</owner>
   <summary>
@@ -981,7 +981,7 @@ chromium-metrics-reviews@google.com.
 </histogram>
 
 <histogram name="IOS.BackgroundTimeBeforeWarmStart" units="minutes"
-    expires_after="2027-04-06">
+    expires_after="2027-06-06">
   <owner>thegreenfrog@chromium.org</owner>
   <owner>bling-team@google.com</owner>
   <summary>
@@ -1251,7 +1251,7 @@ chromium-metrics-reviews@google.com.
 
 <histogram name="IOS.ContextualPanel.Entrypoint.{EntrypointType}"
     enum="IOSContextualPanelEntrypointInteractionType"
-    expires_after="2027-04-04">
+    expires_after="2027-06-06">
   <owner>rkgibson@google.com</owner>
   <owner>bling-mony-pod@google.com</owner>
   <summary>
@@ -1291,7 +1291,7 @@ chromium-metrics-reviews@google.com.
 <histogram
     name="IOS.ContextualPanel.Entrypoint.{EntrypointType}.{ContextualPanelItemType}"
     enum="IOSContextualPanelEntrypointInteractionType"
-    expires_after="2027-04-04">
+    expires_after="2027-06-06">
   <owner>rkgibson@google.com</owner>
   <owner>bling-mony-pod@google.com</owner>
   <summary>
@@ -1332,7 +1332,7 @@ chromium-metrics-reviews@google.com.
 </histogram>
 
 <histogram name="IOS.ContextualPanel.EntrypointDisplayed"
-    enum="IOSContextualPanelItemType" expires_after="2027-04-04">
+    enum="IOSContextualPanelItemType" expires_after="2027-06-06">
   <owner>rkgibson@google.com</owner>
   <owner>bling-mony-pod@google.com</owner>
   <summary>
@@ -1396,7 +1396,7 @@ chromium-metrics-reviews@google.com.
 </histogram>
 
 <histogram name="IOS.ContextualPanel.Model.Relevance.{ContextualPanelItemType}"
-    enum="IOSContextualPanelModelRelevance" expires_after="2027-04-04">
+    enum="IOSContextualPanelModelRelevance" expires_after="2027-06-06">
   <owner>rkgibson@google.com</owner>
   <owner>bling-mony-pod@google.com</owner>
   <summary>
@@ -3242,7 +3242,7 @@ chromium-metrics-reviews@google.com.
 </histogram>
 
 <histogram name="IOS.Fullscreen.TimeInFullscreen" units="ms"
-    expires_after="2027-04-02">
+    expires_after="2027-06-06">
   <owner>alionadangla@google.com</owner>
   <owner>scottyoder@google.com</owner>
   <summary>
@@ -3256,7 +3256,7 @@ chromium-metrics-reviews@google.com.
 </histogram>
 
 <histogram name="IOS.Fullscreen.TimeNotInFullscreen" units="ms"
-    expires_after="2027-04-02">
+    expires_after="2027-06-06">
   <owner>alionadangla@google.com</owner>
   <owner>scottyoder@google.com</owner>
   <summary>
@@ -3320,7 +3320,7 @@ chromium-metrics-reviews@google.com.
 </histogram>
 
 <histogram name="IOS.Gemini.BlockQuerySubmissionWhileLoading" enum="Boolean"
-    expires_after="2027-04-01">
+    expires_after="2027-06-06">
   <owner>yasamans@google.com</owner>
   <owner>bling-alchemy-eng@google.com</owner>
   <summary>
@@ -3660,7 +3660,7 @@ chromium-metrics-reviews@google.com.
 </histogram>
 
 <histogram name="IOS.Gemini.InvocationPageType"
-    enum="IOSGeminiInvocationPageType" expires_after="2027-04-04">
+    enum="IOSGeminiInvocationPageType" expires_after="2027-06-06">
   <owner>fbeauchamp@google.com</owner>
   <owner>bling-alchemy-eng@google.com</owner>
   <summary>
@@ -4028,7 +4028,7 @@ chromium-metrics-reviews@google.com.
 </histogram>
 
 <histogram name="IOS.Gemini.ShowPageLoadingSnackbarOnOpeningInvocation"
-    enum="Boolean" expires_after="2027-04-01">
+    enum="Boolean" expires_after="2027-06-06">
   <owner>yasamans@google.com</owner>
   <owner>bling-alchemy-eng@google.com</owner>
   <summary>
@@ -5039,7 +5039,7 @@ chromium-metrics-reviews@google.com.
 </histogram>
 
 <histogram name="IOS.MagicStack.Module.Click" enum="IOSMagicStackModuleType"
-    expires_after="2027-04-04">
+    expires_after="2027-06-06">
   <owner>thegreenfrog@chromium.org</owner>
   <owner>scottyoder@google.com</owner>
   <summary>
@@ -5726,7 +5726,7 @@ chromium-metrics-reviews@google.com.
 </histogram>
 
 <histogram name="IOS.MostVisited.AIM.TapIndex" units="index"
-    expires_after="2027-03-10">
+    expires_after="2027-06-06">
   <owner>ericekey@google.com</owner>
   <owner>bling-pandamonium@google.com</owner>
   <summary>
@@ -6342,7 +6342,7 @@ chromium-metrics-reviews@google.com.
 </histogram>
 
 <histogram name="IOS.OverflowMenu.DestinationsOrderChangedProgrammatically"
-    enum="IOSOverflowMenuReorderingReason" expires_after="2027-04-04">
+    enum="IOSOverflowMenuReorderingReason" expires_after="2027-06-06">
   <owner>rkgibson@google.com</owner>
   <owner>bling-mony-pod@google.com</owner>
   <summary>
@@ -6352,7 +6352,7 @@ chromium-metrics-reviews@google.com.
 </histogram>
 
 <histogram name="IOS.OverflowMenu.OverflowMenuVisited" units="bitfield value"
-    expires_after="2027-04-04">
+    expires_after="2027-06-06">
   <owner>rkgibson@google.com</owner>
   <owner>bling-mony-pod@google.com</owner>
   <summary>
@@ -6388,7 +6388,7 @@ chromium-metrics-reviews@google.com.
 </histogram>
 
 <histogram name="IOS.OverflowMenu.TimeOpen.DestinationChosen" units="ms"
-    expires_after="2027-04-04">
+    expires_after="2027-06-06">
   <owner>rkgibson@google.com</owner>
   <owner>bling-mony-pod@google.com</owner>
   <summary>
@@ -6982,7 +6982,7 @@ chromium-metrics-reviews@google.com.
 </histogram>
 
 <histogram name="IOS.PictureInPicture.{Feature}.PrimaryButtonTapCount"
-    units="count" expires_after="2027-04-04">
+    units="count" expires_after="2027-06-06">
   <owner>cheickcisse@google.com</owner>
   <owner>bling-mony-pod@google.com</owner>
   <summary>
@@ -7006,7 +7006,7 @@ chromium-metrics-reviews@google.com.
 </histogram>
 
 <histogram name="IOS.PictureInPicture.{Feature}.StartSuccessful" enum="Boolean"
-    expires_after="2027-04-04">
+    expires_after="2027-06-06">
   <owner>cheickcisse@google.com</owner>
   <owner>bling-mony-pod@google.com</owner>
   <summary>
@@ -7080,7 +7080,7 @@ chromium-metrics-reviews@google.com.
 </histogram>
 
 <histogram name="IOS.Process.ActivePrewarm" enum="Boolean"
-    expires_after="2027-04-05">
+    expires_after="2027-06-06">
   <owner>justincohen@google.com</owner>
   <owner>olivierrobin@google.com</owner>
   <summary>
@@ -7538,7 +7538,7 @@ chromium-metrics-reviews@google.com.
 </histogram>
 
 <histogram name="IOS.ReaderMode.Heuristic.Result"
-    enum="ReaderModeHeuristicResult" expires_after="2027-04-04">
+    enum="ReaderModeHeuristicResult" expires_after="2027-06-06">
   <owner>fernandex@google.com</owner>
   <owner>bling-squid-squad@google.com</owner>
   <summary>
@@ -7584,7 +7584,7 @@ chromium-metrics-reviews@google.com.
 </histogram>
 
 <histogram name="IOS.ReaderMode.TranslationState"
-    enum="ReaderModeTranslationPageEventState" expires_after="2027-04-04">
+    enum="ReaderModeTranslationPageEventState" expires_after="2027-06-06">
   <owner>fernandex@google.com</owner>
   <owner>olivierrobin@google.com</owner>
   <owner>bling-squid-squad@google.com</owner>
@@ -8359,7 +8359,7 @@ chromium-metrics-reviews@google.com.
 </histogram>
 
 <histogram name="IOS.ScanCardFinished" enum="Boolean"
-    expires_after="2027-04-01">
+    expires_after="2027-06-06">
   <owner>qihuizhao@google.com</owner>
   <owner>payments-autofill-team@google.com</owner>
   <summary>
@@ -8370,7 +8370,7 @@ chromium-metrics-reviews@google.com.
 </histogram>
 
 <histogram name="IOS.ScanCardOfferToSave" enum="ScanCardOfferToSaveAction"
-    expires_after="2027-04-01">
+    expires_after="2027-06-06">
   <owner>qihuizhao@google.com</owner>
   <owner>payments-autofill-team@google.com</owner>
   <summary>
@@ -8440,7 +8440,7 @@ chromium-metrics-reviews@google.com.
 </histogram>
 
 <histogram name="IOS.SearchWith.CharSelected" units="characters"
-    expires_after="2027-04-01">
+    expires_after="2027-06-06">
   <owner>olivierrobin@chromium.org</owner>
   <owner>bling-alchemy-eng@google.com</owner>
   <summary>
@@ -8596,7 +8596,7 @@ chromium-metrics-reviews@google.com.
 </histogram>
 
 <histogram name="IOS.SicBottomSheet.AttachmentsPerSession" units="attachments"
-    expires_after="2027-04-04">
+    expires_after="2027-06-06">
   <owner>ameurhosni@google.com</owner>
   <owner>bling-team@google.com</owner>
   <summary>
@@ -8607,7 +8607,7 @@ chromium-metrics-reviews@google.com.
 </histogram>
 
 <histogram name="IOS.SicBottomSheet.AutoAddedTabRemoved" enum="Boolean"
-    expires_after="2027-04-04">
+    expires_after="2027-06-06">
   <owner>ameurhosni@google.com</owner>
   <owner>bling-team@google.com</owner>
   <summary>
@@ -8618,7 +8618,7 @@ chromium-metrics-reviews@google.com.
 </histogram>
 
 <histogram name="IOS.SicBottomSheet.CloseUndoTapped" enum="Boolean"
-    expires_after="2027-04-04">
+    expires_after="2027-06-06">
   <owner>ameurhosni@google.com</owner>
   <owner>bling-team@google.com</owner>
   <summary>
@@ -8662,7 +8662,7 @@ chromium-metrics-reviews@google.com.
 </histogram>
 
 <histogram name="IOS.SicBottomSheet.Entrypoint"
-    enum="IOSSicBottomSheetEntrypoint" expires_after="2027-04-04">
+    enum="IOSSicBottomSheetEntrypoint" expires_after="2027-06-06">
   <owner>ameurhosni@google.com</owner>
   <owner>bling-team@google.com</owner>
   <summary>
@@ -8688,7 +8688,7 @@ chromium-metrics-reviews@google.com.
 </histogram>
 
 <histogram name="IOS.SicBottomSheet.FollowupHadAttachment" enum="Boolean"
-    expires_after="2027-04-04">
+    expires_after="2027-06-06">
   <owner>ameurhosni@google.com</owner>
   <owner>bling-team@google.com</owner>
   <summary>
@@ -8698,7 +8698,7 @@ chromium-metrics-reviews@google.com.
 </histogram>
 
 <histogram name="IOS.SicBottomSheet.FollowupsPerSession" units="queries"
-    expires_after="2027-04-04">
+    expires_after="2027-06-06">
   <owner>ameurhosni@google.com</owner>
   <owner>bling-team@google.com</owner>
   <summary>
@@ -8708,7 +8708,7 @@ chromium-metrics-reviews@google.com.
 </histogram>
 
 <histogram name="IOS.SicBottomSheet.FRENoticeAction"
-    enum="IOSSicBottomSheetFRENoticeAction" expires_after="2027-04-04">
+    enum="IOSSicBottomSheetFRENoticeAction" expires_after="2027-06-06">
   <owner>ameurhosni@google.com</owner>
   <owner>bling-team@google.com</owner>
   <summary>
@@ -8724,7 +8724,7 @@ chromium-metrics-reviews@google.com.
 </histogram>
 
 <histogram name="IOS.SicBottomSheet.HeaderAction"
-    enum="IOSSicBottomSheetHeaderAction" expires_after="2027-04-04">
+    enum="IOSSicBottomSheetHeaderAction" expires_after="2027-06-06">
   <owner>ameurhosni@google.com</owner>
   <owner>bling-team@google.com</owner>
   <summary>
@@ -8734,7 +8734,7 @@ chromium-metrics-reviews@google.com.
 </histogram>
 
 <histogram name="IOS.SicBottomSheet.ImmediateDismissal" enum="Boolean"
-    expires_after="2027-04-04">
+    expires_after="2027-06-06">
   <owner>ameurhosni@google.com</owner>
   <owner>bling-team@google.com</owner>
   <summary>
@@ -8745,7 +8745,7 @@ chromium-metrics-reviews@google.com.
 </histogram>
 
 <histogram name="IOS.SicBottomSheet.LinkClicked" enum="Boolean"
-    expires_after="2027-04-04">
+    expires_after="2027-06-06">
   <owner>ameurhosni@google.com</owner>
   <owner>bling-team@google.com</owner>
   <summary>
@@ -8755,7 +8755,7 @@ chromium-metrics-reviews@google.com.
 </histogram>
 
 <histogram name="IOS.SicBottomSheet.LinksClickedPerSession" units="clicks"
-    expires_after="2027-04-04">
+    expires_after="2027-06-06">
   <owner>ameurhosni@google.com</owner>
   <owner>bling-team@google.com</owner>
   <summary>
@@ -8765,7 +8765,7 @@ chromium-metrics-reviews@google.com.
 </histogram>
 
 <histogram name="IOS.SicBottomSheet.ReturnedAfterLinkClick" enum="Boolean"
-    expires_after="2027-04-04">
+    expires_after="2027-06-06">
   <owner>ameurhosni@google.com</owner>
   <owner>bling-team@google.com</owner>
   <summary>
@@ -8778,7 +8778,7 @@ chromium-metrics-reviews@google.com.
 </histogram>
 
 <histogram name="IOS.SicBottomSheet.SessionHadEngagement" enum="Boolean"
-    expires_after="2027-04-04">
+    expires_after="2027-06-06">
   <owner>ameurhosni@google.com</owner>
   <owner>bling-team@google.com</owner>
   <summary>
@@ -8789,7 +8789,7 @@ chromium-metrics-reviews@google.com.
 </histogram>
 
 <histogram name="IOS.SicBottomSheet.SessionHadLinkClick" enum="Boolean"
-    expires_after="2027-04-04">
+    expires_after="2027-06-06">
   <owner>ameurhosni@google.com</owner>
   <owner>bling-team@google.com</owner>
   <summary>
@@ -8799,7 +8799,7 @@ chromium-metrics-reviews@google.com.
 </histogram>
 
 <histogram name="IOS.SicBottomSheet.StateTransition"
-    enum="IOSSicBottomSheetStateTransition" expires_after="2027-04-04">
+    enum="IOSSicBottomSheetStateTransition" expires_after="2027-06-06">
   <owner>ameurhosni@google.com</owner>
   <owner>bling-team@google.com</owner>
   <summary>
@@ -8809,7 +8809,7 @@ chromium-metrics-reviews@google.com.
 </histogram>
 
 <histogram name="IOS.SicBottomSheet.TimeSpent" units="ms"
-    expires_after="2027-04-04">
+    expires_after="2027-06-06">
   <owner>ameurhosni@google.com</owner>
   <owner>bling-team@google.com</owner>
   <summary>
@@ -8820,7 +8820,7 @@ chromium-metrics-reviews@google.com.
 </histogram>
 
 <histogram name="IOS.SicBottomSheet.TimeSpent.Abandoned" units="ms"
-    expires_after="2027-04-04">
+    expires_after="2027-06-06">
   <owner>ameurhosni@google.com</owner>
   <owner>bling-team@google.com</owner>
   <summary>
@@ -8831,7 +8831,7 @@ chromium-metrics-reviews@google.com.
 </histogram>
 
 <histogram name="IOS.SicBottomSheet.TimeSpent.Engaged" units="ms"
-    expires_after="2027-04-04">
+    expires_after="2027-06-06">
   <owner>ameurhosni@google.com</owner>
   <owner>bling-team@google.com</owner>
   <summary>
@@ -9079,7 +9079,7 @@ chromium-metrics-reviews@google.com.
 </histogram>
 
 <histogram name="IOS.Spotlight.LaunchedIntentType"
-    enum="IOSSpotlightDonatedIntentType" expires_after="2027-04-04">
+    enum="IOSSpotlightDonatedIntentType" expires_after="2027-06-06">
   <owner>stkhapugin@chromium.org</owner>
   <owner>ameurhosni@chromium.org</owner>
   <owner>olivierrobin@chromium.org</owner>
@@ -9256,7 +9256,7 @@ chromium-metrics-reviews@google.com.
 </histogram>
 
 <histogram name="IOS.System.PreferredSystemFontSize"
-    enum="IOSContentSizeCategory" expires_after="2027-04-01">
+    enum="IOSContentSizeCategory" expires_after="2027-06-06">
   <owner>jlebel@chromium.org</owner>
   <owner>bling-team@google.com</owner>
   <summary>
@@ -9268,7 +9268,7 @@ chromium-metrics-reviews@google.com.
   </summary>
 </histogram>
 
-<histogram name="IOS.TabGrid.CloseTabs" units="Tabs" expires_after="2027-04-01">
+<histogram name="IOS.TabGrid.CloseTabs" units="Tabs" expires_after="2027-06-06">
   <owner>huitingyu@google.com</owner>
   <owner>bling-pandamonium@google.com</owner>
   <summary>
@@ -9458,7 +9458,7 @@ chromium-metrics-reviews@google.com.
 </histogram>
 
 <histogram name="IOS.TabSwitcher.Idle.IncognitoTabGridPage" enum="Boolean"
-    expires_after="2027-04-01">
+    expires_after="2027-06-06">
   <owner>huitingyu@google.com</owner>
   <owner>bling-pandamonium@google.com</owner>
   <summary>
@@ -9470,7 +9470,7 @@ chromium-metrics-reviews@google.com.
 </histogram>
 
 <histogram name="IOS.TabSwitcher.Idle.RegularTabGridPage" enum="Boolean"
-    expires_after="2027-04-01">
+    expires_after="2027-06-06">
   <owner>huitingyu@google.com</owner>
   <owner>bling-pandamonium@google.com</owner>
   <summary>
@@ -9755,7 +9755,7 @@ chromium-metrics-reviews@google.com.
 </histogram>
 
 <histogram name="IOS.Variations.FirstRun.SeedApplicationStage"
-    enum="VariationsFirstRunSeedApplicationStage" expires_after="2027-04-01">
+    enum="VariationsFirstRunSeedApplicationStage" expires_after="2027-06-06">
   <owner>ginnyhuang@chromium.org</owner>
   <owner>huitingyu@google.com</owner>
   <owner>bling-pandamonium@google.com</owner>
@@ -10018,7 +10018,7 @@ chromium-metrics-reviews@google.com.
 </histogram>
 
 <histogram name="IOS.WhatsNew.InstructionsShown" enum="WhatsNewType"
-    expires_after="2027-04-04">
+    expires_after="2027-06-06">
   <owner>cheickcisse@google.com</owner>
   <owner>bling-mony-pod@google.com</owner>
   <summary>
@@ -10028,7 +10028,7 @@ chromium-metrics-reviews@google.com.
 </histogram>
 
 <histogram name="IOS.WhatsNew.ItemsClickedCount" units="count"
-    expires_after="2027-04-04">
+    expires_after="2027-06-06">
   <owner>cheickcisse@google.com</owner>
   <owner>bling-mony-pod@google.com</owner>
   <summary>The number of clicked What's New items per impression</summary>
@@ -10045,7 +10045,7 @@ chromium-metrics-reviews@google.com.
 </histogram>
 
 <histogram name="IOS.WhatsNew.PrimaryActionTapped" enum="WhatsNewType"
-    expires_after="2027-04-04">
+    expires_after="2027-06-06">
   <owner>cheickcisse@google.com</owner>
   <owner>bling-mony-pod@google.com</owner>
   <summary>
@@ -10055,7 +10055,7 @@ chromium-metrics-reviews@google.com.
 </histogram>
 
 <histogram name="IOS.WhatsNew.Shown" enum="WhatsNewType"
-    expires_after="2027-04-04">
+    expires_after="2027-06-06">
   <owner>cheickcisse@google.com</owner>
   <owner>bling-mony-pod@google.com</owner>
   <summary>
@@ -10073,7 +10073,7 @@ chromium-metrics-reviews@google.com.
   </summary>
 </histogram>
 
-<histogram name="IOS.WhatsNew.TimeSpent" units="ms" expires_after="2027-04-04">
+<histogram name="IOS.WhatsNew.TimeSpent" units="ms" expires_after="2027-06-06">
   <owner>cheickcisse@google.com</owner>
   <owner>bling-mony-pod@google.com</owner>
   <summary>Logs the time a user spent on What's New.</summary>
