@@ -8,6 +8,7 @@
 
 #include "ash/quick_pair/common/device.h"
 #include "ash/quick_pair/common/protocol.h"
+#include "ash/quick_pair/proto/fastpair.pb.h"
 #include "base/metrics/histogram_functions.h"
 #include "base/metrics/sparse_histogram.h"
 #include "base/strings/strcat.h"
