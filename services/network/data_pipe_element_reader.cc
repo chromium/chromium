@@ -20,6 +20,38 @@
 
 namespace network {
 
+namespace {
+
+// `error` comes from a potentially untrusted process, and some errors have
+// special meaning to the network stack (e.g., certificate errors or
+// ERR_LOCAL_NETWORK_PERMISSION_MISSING may trigger a request restart), so only
+// pass through errors from an allowlist, and map everything else to
+// ERR_FAILED. Errors should only be added if they're safe to return from an
+// upload body's Init() call.
+int SanitizeDataPipeGetterError(int32_t error) {
+  switch (error) {
+    case net::ERR_FAILED:
+    // File errors.
+    case net::ERR_FILE_NOT_FOUND:
+    case net::ERR_FILE_TOO_BIG:
+    case net::ERR_ACCESS_DENIED:
+    case net::ERR_UPLOAD_FILE_CHANGED:
+    // Blob errors.
+    case net::ERR_BLOB_INVALID_CONSTRUCTION_ARGUMENTS:
+    case net::ERR_BLOB_OUT_OF_MEMORY:
+    case net::ERR_BLOB_FILE_WRITE_FAILED:
+    case net::ERR_BLOB_SOURCE_DIED_IN_TRANSIT:
+    case net::ERR_BLOB_DEREFERENCED_WHILE_BUILDING:
+    case net::ERR_BLOB_REFERENCED_BLOB_BROKEN:
+    case net::ERR_BLOB_REFERENCED_FILE_UNAVAILABLE:
+      return error;
+    default:
+      return net::ERR_FAILED;
+  }
+}
+
+}  // namespace
+
 DataPipeElementReader::DataPipeElementReader(
     scoped_refptr<ResourceRequestBody> resource_request_body,
     mojo::PendingRemote<mojom::DataPipeGetter> data_pipe_getter)
@@ -98,7 +130,7 @@ void DataPipeElementReader::ReadCallback(
     mojo::ReportBadMessage("Only net::Errors allowed.");
     status = net::ERR_INVALID_ARGUMENT;
   } else {
-    status = size.error();
+    status = SanitizeDataPipeGetterError(size.error());
   }
   if (init_callback_)
     std::move(init_callback_).Run(status);

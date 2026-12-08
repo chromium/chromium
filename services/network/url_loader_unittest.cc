@@ -3433,6 +3433,24 @@ TEST_F(URLLoaderTest, UploadDataPipeError) {
   EXPECT_EQ(net::ERR_ACCESS_DENIED, Load(test_server()->GetURL("/echo")));
 }
 
+// Errors from the DataPipeGetter that aren't on the allowlist, like ones that
+// would trigger special handling in the network stack, should be mapped to
+// ERR_FAILED.
+TEST_F(URLLoaderTest, UploadDataPipeDisallowedError) {
+  const std::string kRequestBody = "Request Body";
+
+  mojo::PendingRemote<mojom::DataPipeGetter> data_pipe_getter_remote;
+  auto data_pipe_getter = std::make_unique<TestDataPipeGetter>(
+      kRequestBody, data_pipe_getter_remote.InitWithNewPipeAndPassReceiver());
+  data_pipe_getter->set_start_error(net::ERR_LOCAL_NETWORK_PERMISSION_MISSING);
+
+  auto resource_request_body = base::MakeRefCounted<ResourceRequestBody>();
+  resource_request_body->AppendDataPipe(std::move(data_pipe_getter_remote));
+  set_request_body(std::move(resource_request_body));
+
+  EXPECT_EQ(net::ERR_FAILED, Load(test_server()->GetURL("/echo")));
+}
+
 TEST_F(URLLoaderTest, UploadDataPipeClosedEarly) {
   const std::string kRequestBody = "Request Body";
 

@@ -22,6 +22,7 @@
 #include "mojo/public/cpp/system/data_pipe.h"
 #include "mojo/public/cpp/system/data_pipe_utils.h"
 #include "net/base/io_buffer.h"
+#include "net/base/net_errors.h"
 #include "net/base/test_completion_callback.h"
 #include "net/test/gtest_util.h"
 #include "services/network/public/mojom/data_pipe_getter.mojom.h"
@@ -97,6 +98,24 @@ class DataPipeElementReaderTest : public testing::Test {
   DataPipeElementReaderTest()
       : element_reader_(nullptr, data_pipe_getter_.GetDataPipeGetterRemote()) {}
 
+  // Calls Init(), has the DataPipeGetter fail the read with `input_error`, and
+  // expects Init() to fail with `expected_error`.
+  void ExpectInitError(int32_t input_error, int expected_error) {
+    net::TestCompletionCallback init_callback;
+    ASSERT_THAT(element_reader_.Init(init_callback.callback()),
+                net::test::IsError(net::ERR_IO_PENDING));
+
+    // Wait for DataPipeGetter::Read() to be called.
+    mojo::ScopedDataPipeProducerHandle write_pipe;
+    network::mojom::DataPipeGetter::ReadCallback read_pipe_callback;
+    data_pipe_getter_.WaitForRead(&write_pipe, &read_pipe_callback);
+
+    std::move(read_pipe_callback).Run(base::unexpected(input_error));
+
+    EXPECT_THAT(init_callback.WaitForResult(),
+                net::test::IsError(expected_error));
+  }
+
  protected:
   base::test::SingleThreadTaskEnvironment task_environment_{
       base::test::SingleThreadTaskEnvironment::MainThreadType::IO};
@@ -112,20 +131,47 @@ TEST_F(DataPipeElementReaderTest, BadStatusCode) {
 
   for (int test_case : test_cases) {
     SCOPED_TRACE(test_case);
+    ExpectInitError(test_case, net::ERR_INVALID_ARGUMENT);
+  }
+}
 
-    net::TestCompletionCallback init_callback;
-    ASSERT_THAT(element_reader_.Init(init_callback.callback()),
-                net::test::IsError(net::ERR_IO_PENDING));
+// Test that allowlisted errors passed to the ReadCallback are passed through.
+TEST_F(DataPipeElementReaderTest, AllowedErrorsPassedThrough) {
+  const int test_cases[] = {
+      net::ERR_FAILED,
+      net::ERR_FILE_NOT_FOUND,
+      net::ERR_FILE_TOO_BIG,
+      net::ERR_ACCESS_DENIED,
+      net::ERR_UPLOAD_FILE_CHANGED,
+      net::ERR_BLOB_INVALID_CONSTRUCTION_ARGUMENTS,
+      net::ERR_BLOB_OUT_OF_MEMORY,
+      net::ERR_BLOB_FILE_WRITE_FAILED,
+      net::ERR_BLOB_SOURCE_DIED_IN_TRANSIT,
+      net::ERR_BLOB_DEREFERENCED_WHILE_BUILDING,
+      net::ERR_BLOB_REFERENCED_BLOB_BROKEN,
+      net::ERR_BLOB_REFERENCED_FILE_UNAVAILABLE,
+  };
 
-    // Wait for DataPipeGetter::Read() to be called.
-    mojo::ScopedDataPipeProducerHandle write_pipe;
-    network::mojom::DataPipeGetter::ReadCallback read_pipe_callback;
-    data_pipe_getter_.WaitForRead(&write_pipe, &read_pipe_callback);
+  for (int test_case : test_cases) {
+    SCOPED_TRACE(test_case);
+    ExpectInitError(test_case, test_case);
+  }
+}
 
-    std::move(read_pipe_callback).Run(base::unexpected(test_case));
+// Test that errors not on the allowlist passed to the ReadCallback, including
+// ones with special meaning to the network stack and values that aren't net
+// errors at all, are mapped to ERR_FAILED.
+TEST_F(DataPipeElementReaderTest, UnexpectedErrorsMappedToFailed) {
+  const int test_cases[] = {
+      net::ERR_LOCAL_NETWORK_PERMISSION_MISSING, net::ERR_CERT_DATE_INVALID,
+      net::ERR_SSL_CLIENT_AUTH_CERT_NEEDED,      net::ERR_DNS_NAME_HTTPS_ONLY,
+      net::ERR_INCONSISTENT_IP_ADDRESS_SPACE,    net::ERR_ABORTED,
+      std::numeric_limits<int32_t>::min(),
+  };
 
-    EXPECT_THAT(init_callback.WaitForResult(),
-                net::test::IsError(net::ERR_INVALID_ARGUMENT));
+  for (int test_case : test_cases) {
+    SCOPED_TRACE(test_case);
+    ExpectInitError(test_case, net::ERR_FAILED);
   }
 }
 
