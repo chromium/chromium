@@ -79,6 +79,7 @@ void GrantReadAccessOnUIThread(
         security_policy_handle,
     const base::FilePath& platform_path) {
   DCHECK_CURRENTLY_ON(BrowserThread::UI);
+  CHECK(!platform_path.empty());
 
   // It is only possible to grant new permissions if the RenderProcessHost still
   // exists by the time this task runs. If it does exist and doesn't yet have
@@ -103,13 +104,18 @@ void GetPlatformPathOnFileThread(
     bool can_read_filesystem_file) {
   DCHECK(context->default_file_task_runner()->RunsTasksInCurrentSequence());
 
-  if (!can_read_filesystem_file) {
+  if (!can_read_filesystem_file || context->is_incognito()) {
     std::move(callback).Run(base::FilePath());
     return;
   }
 
   base::FilePath platform_path;
-  context->operation_runner()->SyncGetPlatformPath(url, &platform_path);
+  if (context->operation_runner()->SyncGetPlatformPath(url, &platform_path) !=
+          base::File::FILE_OK ||
+      platform_path.empty()) {
+    std::move(callback).Run(base::FilePath());
+    return;
+  }
 
   GetUIThreadTaskRunner({})->PostTaskAndReply(
       FROM_HERE,
