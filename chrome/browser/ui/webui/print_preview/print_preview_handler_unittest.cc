@@ -29,6 +29,7 @@
 #include "base/strings/string_number_conversions.h"
 #include "base/strings/string_view_util.h"
 #include "base/strings/utf_string_conversions.h"
+#include "base/test/bind.h"
 #include "base/test/icu_test_util.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/scoped_feature_list.h"
@@ -41,6 +42,13 @@
 #include "chrome/browser/printing/print_preview_dialog_controller.h"
 #include "chrome/browser/printing/print_test_utils.h"
 #include "chrome/browser/printing/print_view_manager.h"
+#include "chrome/browser/ui/browser_element_identifiers.h"
+#include "chrome/browser/ui/browser_window/test/mock_browser_window_interface.h"
+#include "chrome/browser/ui/interaction/browser_elements.h"
+#include "chrome/browser/ui/pdf/edit_pdf_cuj_controller.h"
+#include "chrome/browser/ui/tabs/tab_model.h"
+#include "chrome/browser/ui/tabs/tab_strip_model.h"
+#include "chrome/browser/ui/tabs/test_tab_strip_model_delegate.h"
 #include "chrome/browser/ui/webui/print_preview/fake_print_render_frame.h"
 #include "chrome/browser/ui/webui/print_preview/policy_settings.h"
 #include "chrome/browser/ui/webui/print_preview/print_preview_metrics.h"
@@ -68,6 +76,9 @@
 #include "printing/printing_features.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "ui/base/interaction/element_test_util.h"
+#include "ui/base/interaction/element_tracker.h"
+#include "ui/base/unowned_user_data/unowned_user_data_host.h"
 #include "url/gurl.h"
 
 #if BUILDFLAG(ENABLE_OOP_PRINTING)
@@ -797,6 +808,9 @@ class PrintPreviewHandlerTest : public testing::Test {
   TestPrintPreviewHandler* handler() { return handler_; }
   TestingProfile* profile() { return &profile_; }
   TestPrinterHandler* printer_handler() { return printer_handler_; }
+  std::unique_ptr<content::WebContents>& initiator_web_contents() {
+    return initiator_web_contents_;
+  }
   std::vector<PrinterInfo>& printers() { return printers_; }
 #if BUILDFLAG(ENTERPRISE_CONTENT_ANALYSIS)
   TestingProfileManager* testing_profile_manager() {
@@ -1335,6 +1349,84 @@ TEST_F(PrintPreviewHandlerTest, CujOutcomePdfCancelAndRetry) {
   EXPECT_THAT(
       fake_print_preview_ui()->cuj_outcomes(),
       testing::ElementsAre(PrintPreviewUI::CujOutcome::kPrintInitiated));
+}
+
+namespace {
+
+class TestBrowserElements : public BrowserElements {
+ public:
+  DECLARE_SAFE_CAST_TARGET()
+  TestBrowserElements(BrowserWindowInterface& browser,
+                      ui::ElementContext element_context)
+      : BrowserElements(browser), element_context_(element_context) {}
+  ui::ElementContext GetContext() override { return element_context_; }
+
+ private:
+  const ui::ElementContext element_context_;
+};
+DEFINE_SAFE_CAST_TARGET(TestBrowserElements)
+
+}  // namespace
+
+TEST_F(PrintPreviewHandlerTest, EditPdfCujPrintCompletion) {
+  Initialize();
+
+  const tabs::TabModel::PreventFeatureInitializationForTesting prevent;
+  ui::UnownedUserDataHost user_data_host;
+  testing::NiceMock<MockBrowserWindowInterface> browser;
+  TestTabStripModelDelegate delegate;
+  TabStripModel model(&delegate, profile());
+  delegate.SetBrowserWindowInterface(&browser);
+  ON_CALL(browser, GetTabStripModel()).WillByDefault(testing::Return(&model));
+  ON_CALL(browser, GetUnownedUserDataHost())
+      .WillByDefault(testing::ReturnRef(user_data_host));
+  ON_CALL(browser, GetProfile()).WillByDefault(testing::Return(profile()));
+  ON_CALL(browser, GetType())
+      .WillByDefault(
+          testing::Return(BrowserWindowInterface::Type::TYPE_NORMAL));
+  ON_CALL(browser, IsDeleteScheduled()).WillByDefault(testing::Return(false));
+
+  const auto element_context =
+      ui::ElementContext::CreateFakeContextForTesting(&browser);
+  TestBrowserElements elements(browser, element_context);
+  ui::test::TestElement browser_view(kBrowserViewElementId, element_context);
+  browser_view.Show();
+
+  // Declared before `sub` so the subscription unregisters before
+  // `printed_count` is destroyed.
+  int printed_count = 0;
+  auto sub = ui::ElementTracker::GetElementTracker()->AddCustomEventCallback(
+      kEditPdfPrintedEventId, element_context,
+      base::BindLambdaForTesting(
+          [&](ui::TrackedElement*) { ++printed_count; }));
+
+  model.AppendWebContents(std::move(initiator_web_contents()),
+                          /*foreground=*/true);
+  content::WebContents* initiator = model.GetWebContentsAt(0);
+  pdf::EditPdfCujController::OnEnteredAnnotationMode(
+      initiator, pdf::EditPdfCujController::EntryMode::kDraw);
+
+  // Clean print does not complete Edit PDF CUJ.
+  DoPrint(mojom::PrinterType::kPdf);
+  EXPECT_EQ(printed_count, 0);
+
+  pdf::EditPdfCujController::OnDirtyStateChanged(initiator, true);
+
+  // Cancelled Save-as-PDF and Windows system-dialog fallback do not complete
+  // Edit PDF CUJ; a subsequent successful print does.
+  printer_handler()->SetStartPrintError(base::Value("PDFPrintCanceled"));
+  DoPrint(mojom::PrinterType::kPdf);
+  EXPECT_EQ(printed_count, 0);
+
+  printer_handler()->SetStartPrintError(base::Value());
+  DoPrint(mojom::PrinterType::kLocal, /*show_system_dialog=*/true);
+  EXPECT_EQ(printed_count, 0);
+
+  DoPrint(mojom::PrinterType::kPdf);
+  EXPECT_EQ(printed_count, 1);
+
+  initiator_web_contents() = model.DetachWebContentsAtForInsertion(0);
+  delegate.SetBrowserWindowInterface(nullptr);
 }
 
 TEST_F(PrintPreviewHandlerTest, CujOutcomeWindowsSystemDialogFallback) {

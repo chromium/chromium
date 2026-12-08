@@ -78,6 +78,12 @@ void EditPdfCujController::OnSaveOriginalClicked(
   EndSessionIfDirty(web_contents, kEditPdfExitedDirtyEventId);
 }
 
+// static
+void EditPdfCujController::OnPrintSucceeded(
+    content::WebContents* web_contents) {
+  EndSessionIfDirty(web_contents, kEditPdfPrintedEventId);
+}
+
 EditPdfCujController::EditPdfCujController(content::WebContents* web_contents,
                                            tabs::TabInterface* tab)
     : content::WebContentsUserData<EditPdfCujController>(*web_contents),

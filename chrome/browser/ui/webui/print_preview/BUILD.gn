@@ -144,6 +144,7 @@ source_set("impl") {
   if (enable_pdf) {
     deps += [
       "//chrome/browser/pdf",
+      "//chrome/browser/ui/pdf:edit_pdf_cuj_controller",
       "//pdf:features",
     ]
   }
@@ -205,6 +206,13 @@ source_set("unit_tests") {
     "//chrome/browser/printing",
     "//chrome/browser/printing:impl",
     "//chrome/browser/printing:test_support",
+    "//chrome/browser/ui:browser_element_identifiers",
+    "//chrome/browser/ui/browser_window/test:test_support",
+    "//chrome/browser/ui/interaction",
+    "//chrome/browser/ui/pdf:edit_pdf_cuj_controller",
+    "//chrome/browser/ui/tabs:tab_model",
+    "//chrome/browser/ui/tabs:tab_strip",
+    "//chrome/browser/ui/tabs:test_support",
     "//chrome/common",
     "//chrome/common:constants",
     "//chrome/common/printing",
@@ -237,6 +245,9 @@ source_set("unit_tests") {
     "//services/device/public/mojom:usb",
     "//testing/gmock",
     "//testing/gtest",
+    "//ui/base/interaction",
+    "//ui/base/interaction:test_support",
+    "//ui/base/unowned_user_data",
     "//ui/gfx/geometry",
   ]
 

@@ -42,6 +42,7 @@ class EditPdfCujController
                                   bool has_unsaved_edits);
   static void OnEditedSaveSucceeded(content::WebContents* web_contents);
   static void OnSaveOriginalClicked(content::WebContents* web_contents);
+  static void OnPrintSucceeded(content::WebContents* web_contents);
 
  private:
   friend content::WebContentsUserData<EditPdfCujController>;

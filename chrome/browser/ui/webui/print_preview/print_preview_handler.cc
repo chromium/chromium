@@ -40,6 +40,7 @@
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/ui/browser_tabstrip.h"
 #include "chrome/browser/ui/chrome_pages.h"
+#include "chrome/browser/ui/pdf/edit_pdf_cuj_controller.h"
 #include "chrome/browser/ui/ui_features.h"
 #include "chrome/browser/ui/webui/print_preview/pdf_printer_handler.h"
 #include "chrome/browser/ui/webui/print_preview/policy_settings.h"
@@ -1221,6 +1222,7 @@ void PrintPreviewHandler::OnPrintResult(const std::string& callback_id,
     // `HandleDoPrint()` runs before async enterprise DLP scanning and the
     // Save-as-PDF file picker, both of which can reject or cancel printing.
     if (IsPrintInitiatedUserAction(user_action)) {
+      pdf::EditPdfCujController::OnPrintSucceeded(GetInitiator());
       print_preview_ui()->RecordCujOutcome(
           PrintPreviewUI::CujOutcome::kPrintInitiated);
     }
