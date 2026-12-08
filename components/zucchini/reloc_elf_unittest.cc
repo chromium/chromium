@@ -4,16 +4,19 @@
 
 #include "components/zucchini/reloc_elf.h"
 
+#include <stddef.h>
 #include <stdint.h>
 
 #include <algorithm>
 #include <memory>
+#include <string_view>
 #include <utility>
 #include <vector>
 
 #include "base/numerics/safe_conversions.h"
 #include "components/zucchini/address_translator.h"
 #include "components/zucchini/algorithm.h"
+#include "components/zucchini/buffer_view.h"
 #include "components/zucchini/disassembler_elf.h"
 #include "components/zucchini/image_utils.h"
 #include "components/zucchini/test_utils.h"
@@ -77,13 +80,18 @@ class FakeImageWithReloc {
   }
 
   std::vector<Reference> ExtractRelocReferences() {
-    const size_t image_size = image_data_.size();
-    ConstBufferView image = {image_data_.data(), image_size};
+    return ExtractRelocReferencesInRange(
+        0, base::checked_cast<offset_t>(image_data_.size()));
+  }
+
+  std::vector<Reference> ExtractRelocReferencesInRange(offset_t lo,
+                                                       offset_t hi) {
+    ConstBufferView image = {image_data_.data(), image_data_.size()};
 
     // Make RelocReaderElf.
     auto reader = std::make_unique<RelocReaderElf>(
         image, ElfIntelTraits::kBitness, section_dimensions_,
-        ElfIntelTraits::kRelType, 0, image_size, translator_);
+        ElfIntelTraits::kRelType, lo, hi, translator_);
 
     // Read all references and check.
     std::vector<Reference> refs;
@@ -114,19 +122,49 @@ class FakeImageWithReloc {
 
 }  // namespace
 
+TEST(RelocElfTest, SortsBefore) {
+  constexpr size_t kEntrySize = 4U;
+  const SectionDimensionsElf small_at_10(/*offset=*/10U, /*size=*/4U,
+                                         kEntrySize);
+  const SectionDimensionsElf small_at_10_other_entsize(
+      /*offset=*/10U, /*size=*/4U, /*entsize=*/8U);
+  const SectionDimensionsElf large_at_10(/*offset=*/10U, /*size=*/8U,
+                                         kEntrySize);
+  const SectionDimensionsElf small_at_20(/*offset=*/20U, /*size=*/4U,
+                                         kEntrySize);
+  const SectionDimensionsElf large_at_20(/*offset=*/20U, /*size=*/8U,
+                                         kEntrySize);
+
+  EXPECT_TRUE(SectionDimensionsElf::SortsBefore(small_at_10, small_at_20));
+  EXPECT_FALSE(SectionDimensionsElf::SortsBefore(small_at_20, small_at_10));
+  // Increasing offset takes precedence over decreasing size.
+  EXPECT_TRUE(SectionDimensionsElf::SortsBefore(small_at_10, large_at_20));
+  EXPECT_FALSE(SectionDimensionsElf::SortsBefore(large_at_20, small_at_10));
+  // On equal offsets, the larger section comes first.
+  EXPECT_TRUE(SectionDimensionsElf::SortsBefore(large_at_10, small_at_10));
+  EXPECT_FALSE(SectionDimensionsElf::SortsBefore(small_at_10, large_at_10));
+  EXPECT_FALSE(SectionDimensionsElf::SortsBefore(small_at_10, small_at_10));
+  // `entry_size` does not affect ordering.
+  EXPECT_NE(small_at_10, small_at_10_other_entsize);
+  EXPECT_FALSE(SectionDimensionsElf::SortsBefore(small_at_10,
+                                                 small_at_10_other_entsize));
+  EXPECT_FALSE(SectionDimensionsElf::SortsBefore(small_at_10_other_entsize,
+                                                 small_at_10));
+}
+
 TEST(RelocElfTest, ResolveOverlaps) {
   // Helper to keep test cases succinct. |sorted_regions| provides regions only,
   // and is used to construct the input list of SectionDimensionsElf.
   // |expected_mask| is a string whose characters corresponding to each element
   // in |sorted_regions|, indicating whether ("1") or not ("0") an element is
   // expected to remain in the final output.
-  auto run_test = [](const std::string expected_mask,
+  auto run_test = [](std::string_view expected_mask,
                      std::vector<BufferRegion> sorted_regions) {
     // |entsize| doesn't matter; just use constant.
     constexpr size_t ENTSIZE = 4U;
 
     size_t n = sorted_regions.size();
-    CHECK_EQ(n, expected_mask.length());
+    ASSERT_EQ(n, expected_mask.length());
     std::vector<SectionDimensionsElf> sorted_dims;
     std::vector<SectionDimensionsElf> expected_dims;
     for (size_t i = 0; i < n; ++i) {
@@ -136,8 +174,10 @@ TEST(RelocElfTest, ResolveOverlaps) {
         expected_dims.emplace_back(sorted_dims.back());
       }
     }
-    CHECK(std::is_sorted(sorted_dims.begin(), sorted_dims.end()));
-    CHECK(std::is_sorted(expected_dims.begin(), expected_dims.end()));
+    ASSERT_TRUE(std::is_sorted(sorted_dims.begin(), sorted_dims.end(),
+                               SectionDimensionsElf::SortsBefore));
+    ASSERT_TRUE(std::is_sorted(expected_dims.begin(), expected_dims.end(),
+                               SectionDimensionsElf::SortsBefore));
     SectionDimensionsElf::ResolveOverlaps(&sorted_dims);
     EXPECT_EQ(expected_dims, sorted_dims);
   };
@@ -253,6 +293,47 @@ TEST(RelocElfTest, ReadWrite32) {
       "BC 20 04 00 08 00 00 00 "   // R_386_RELATIVE.
       "50 29 04 00 08 AB CD EF");  // R_386_RELATIVE (address modified).
   EXPECT_EQ(exp_reloc_data1, fake_image.GetRawRelocData(1));
+}
+
+TEST(RelocElfTest, ReadSubRange32) {
+  constexpr size_t kImageSize = 0x3000;
+  constexpr rva_t kBaseRva = 0x40000;
+
+  constexpr offset_t kRelocStart0 = 0x600;
+  std::vector<uint8_t> reloc_data0 = ParseHexString(
+      "C0 10 04 00 08 00 00 00 "   // R_386_RELATIVE at 0x600 -> 0x10C0.
+      "F8 10 04 00 08 AB CD EF "   // R_386_RELATIVE at 0x608 -> 0x10F8.
+      "00 10 04 00 00 AB CD EF "   // R_386_NONE at 0x610.
+      "00 10 04 00 07 AB CD EF");  // R_386_JMP_SLOT at 0x618.
+
+  // Leave a gap [0x620, 0x640) between the two relocation sections.
+  constexpr offset_t kRelocStart1 = 0x640;
+  std::vector<uint8_t> reloc_data1 = ParseHexString(
+      "BC 20 04 00 08 00 00 00 "   // R_386_RELATIVE at 0x640 -> 0x20BC.
+      "A0 20 04 00 08 AB CD EF");  // R_386_RELATIVE at 0x648 -> 0x20A0.
+
+  FakeImageWithReloc<Elf32IntelTraits> fake_image(
+      kImageSize, kBaseRva,
+      {{kRelocStart0, reloc_data0}, {kRelocStart1, reloc_data1}});
+
+  // Strictly before the first section.
+  EXPECT_TRUE(fake_image.ExtractRelocReferencesInRange(0x000, 0x600).empty());
+  // Exact first entry.
+  EXPECT_EQ(std::vector<Reference>({{0x600, 0x10C0}}),
+            fake_image.ExtractRelocReferencesInRange(0x600, 0x608));
+  // `lo` truncates 0x600 (excluded); `hi` truncates 0x608 (included).
+  EXPECT_EQ(std::vector<Reference>({{0x608, 0x10F8}}),
+            fake_image.ExtractRelocReferencesInRange(0x601, 0x609));
+  // Gap between the two sections.
+  EXPECT_TRUE(fake_image.ExtractRelocReferencesInRange(0x620, 0x640).empty());
+  // Spans across the gap into the middle of the second section's first entry.
+  EXPECT_EQ(std::vector<Reference>({{0x608, 0x10F8}, {0x640, 0x20BC}}),
+            fake_image.ExtractRelocReferencesInRange(0x608, 0x641));
+  // Last entry of the second section.
+  EXPECT_EQ(std::vector<Reference>({{0x648, 0x20A0}}),
+            fake_image.ExtractRelocReferencesInRange(0x648, 0x650));
+  // Strictly past the last section.
+  EXPECT_TRUE(fake_image.ExtractRelocReferencesInRange(0x650, 0x700).empty());
 }
 
 TEST(RelocElfTest, Limit32) {

@@ -6,7 +6,9 @@
 
 #include <stddef.h>
 
+#include <algorithm>
 #include <utility>
+#include <vector>
 
 #include "base/check.h"
 #include "base/compiler_specific.h"
@@ -18,6 +20,7 @@
 #include "components/zucchini/algorithm.h"
 #include "components/zucchini/arm_utils.h"
 #include "components/zucchini/buffer_source.h"
+#include "components/zucchini/reloc_elf.h"
 
 namespace zucchini {
 
@@ -371,13 +374,14 @@ void DisassemblerElf<TRAITS>::ParseAndStoreInterestingSectionHeaders() {
       }
     }
   }
-  auto comp = [](const typename Traits::Elf_Shdr* a,
-                 const typename Traits::Elf_Shdr* b) {
-    return a->sh_offset < b->sh_offset;
-  };
-  std::sort(reloc_section_dims_.begin(), reloc_section_dims_.end());
+  std::sort(reloc_section_dims_.begin(), reloc_section_dims_.end(),
+            SectionDimensionsElf::SortsBefore);
   SectionDimensionsElf::ResolveOverlaps(&reloc_section_dims_);
-  std::sort(exec_headers_.begin(), exec_headers_.end(), comp);
+  std::sort(exec_headers_.begin(), exec_headers_.end(),
+            [](const typename Traits::Elf_Shdr* a,
+               const typename Traits::Elf_Shdr* b) {
+              return a->sh_offset < b->sh_offset;
+            });
 }
 
 template <class TRAITS>

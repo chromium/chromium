@@ -38,20 +38,13 @@ struct SectionDimensionsElf {
   friend bool operator==(const SectionDimensionsElf&,
                          const SectionDimensionsElf&) = default;
 
-  friend bool operator<(const SectionDimensionsElf& a,
-                        const SectionDimensionsElf& b) {
-    // Sort by increasing |offset|, and on a tie, by *decreasing* |size|.
-    return a.region.offset != b.region.offset
-               ? a.region.offset < b.region.offset
-               : a.region.size > b.region.size;
-  }
-
-  friend bool operator<(offset_t offset, const SectionDimensionsElf& section) {
-    return offset < section.region.offset;
-  }
+  // Returns whether `a` sorts before `b`: by increasing offset, then by
+  // decreasing size.
+  static bool SortsBefore(const SectionDimensionsElf& a,
+                          const SectionDimensionsElf& b);
 
   // Removes zero-sized entries and overlaps from `sorted_dims`, which must be
-  // non-null and sorted by `operator<`. Keeps each non-overlapping entry
+  // non-null and sorted by `SortsBefore()`. Keeps each non-overlapping entry
   // greedily in order.
   static void ResolveOverlaps(std::vector<SectionDimensionsElf>* sorted_dims);
 
@@ -59,12 +52,10 @@ struct SectionDimensionsElf {
   offset_t entry_size;  // Varies across REL / RELA sections.
 };
 
-// A Generator to visit all reloc structs located in [|lo|, |hi|) (excluding
-// truncated strct at |lo| but inlcuding truncated struct at |hi|), and emit
-// valid References with |rel_type|. This implements a nested loop unrolled into
-// a generator: the outer loop has |cur_section_dimensions_| visiting
-// |reloc_section_dims| (sorted by |region.offset|), and the inner loop has
-// |cursor_| visiting successive reloc structs within |cur_section_dimensions_|.
+// Visits reloc structs in `[lo, hi)` (excluding a struct truncated at `lo`,
+// including one truncated at `hi`) and emits valid `Reference`s matching
+// `rel_type`. `reloc_section_dimensions` must be non-empty, sorted by
+// `region.offset`, and outlive this reader.
 class RelocReaderElf : public ReferenceReader {
  public:
   RelocReaderElf(

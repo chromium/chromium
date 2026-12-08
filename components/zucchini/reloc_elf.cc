@@ -7,13 +7,33 @@
 #include <stddef.h>
 
 #include <algorithm>
+#include <vector>
 
 #include "base/logging.h"
+#include "base/memory/raw_ref.h"
 #include "components/zucchini/algorithm.h"
+#include "components/zucchini/buffer_view.h"
+#include "components/zucchini/image_utils.h"
 
 namespace zucchini {
 
+namespace {
+
+// Returns whether `offset` lies before the start of `section`.
+bool IsBeforeSection(offset_t offset, const SectionDimensionsElf& section) {
+  return offset < section.region.offset;
+}
+
+}  // namespace
+
 /******** SectionDimensionsElf ********/
+
+// static
+bool SectionDimensionsElf::SortsBefore(const SectionDimensionsElf& a,
+                                       const SectionDimensionsElf& b) {
+  return a.region.offset != b.region.offset ? a.region.offset < b.region.offset
+                                            : a.region.size > b.region.size;
+}
 
 // static
 void SectionDimensionsElf::ResolveOverlaps(
@@ -50,8 +70,9 @@ RelocReaderElf::RelocReaderElf(
   DCHECK(bitness_ == kBit32 || bitness_ == kBit64);
 
   // Find the relocation section at or right before |lo|.
-  cur_section_dimensions_ = std::upper_bound(
-      reloc_section_dimensions_->begin(), reloc_section_dimensions_->end(), lo);
+  cur_section_dimensions_ =
+      std::upper_bound(reloc_section_dimensions_->begin(),
+                       reloc_section_dimensions_->end(), lo, IsBeforeSection);
   if (cur_section_dimensions_ != reloc_section_dimensions_->begin())
     --cur_section_dimensions_;
 
@@ -71,8 +92,9 @@ RelocReaderElf::RelocReaderElf(
     cursor_ +=
         AlignCeil<offset_t>(lo - cursor_, cur_section_dimensions_->entry_size);
 
-  auto end_section = std::upper_bound(reloc_section_dimensions_->begin(),
-                                      reloc_section_dimensions_->end(), hi_);
+  auto end_section =
+      std::upper_bound(reloc_section_dimensions_->begin(),
+                       reloc_section_dimensions_->end(), hi_, IsBeforeSection);
   if (end_section != reloc_section_dimensions_->begin()) {
     --end_section;
     if (hi_ - end_section->region.offset < end_section->region.size) {
