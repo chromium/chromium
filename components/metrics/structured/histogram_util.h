@@ -90,24 +90,8 @@ enum class RecordStatus {
   kMaxValue = kError,
 };
 
-// Possible internal errors of the FlushedMap. These should
-// be looked at in absolute counts. These values must match the values in
-// tools/metrics/histograms/metadata/structured_metrics/enums.xml.
-enum class FlushedMapError {
-  kDeletedInvalidKey = 0,
-  kEventSerializationError = 1,
-  kFailedToReadKey = 2,
-  kMaxValue = kFailedToReadKey,
-};
-
 // Logs Storage Managers result when flushing a buffer.
 void LogStorageManagerFlushStatus(StorageManagerFlushStatus status);
-
-// Logs internal errors of the FlushedMap.
-void LogFlushedMapError(FlushedMapError error);
-
-// Logs the number of FlushedKeys that are loaded at boot.
-void LogFlushedMapLoadedFlushedKeys(int count);
 
 // Logs the number of flushed buffers that were deleted when disk quota is
 // reached.

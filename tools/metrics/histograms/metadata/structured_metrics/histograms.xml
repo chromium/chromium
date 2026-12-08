@@ -82,28 +82,6 @@ found in the LICENSE file.
   </token>
 </histogram>
 
-<histogram name="StructuredMetrics.FlushedMap.Error" units="FlushedMapError"
-    expires_after="2025-05-21">
-  <owner>andrewbregger@google.com</owner>
-  <owner>troywang@google.com</owner>
-  <owner>chromeos-data-eng@google.com</owner>
-  <summary>
-    Logs errors that occur in FlushedMap. This metric is captured when events
-    are written to disk.
-  </summary>
-</histogram>
-
-<histogram name="StructuredMetrics.FlushedMap.LoadedFlushedKeys" units="count"
-    expires_after="2025-05-21">
-  <owner>andrewbregger@google.com</owner>
-  <owner>troywang@google.com</owner>
-  <owner>chromeos-data-eng@google.com</owner>
-  <summary>
-    The number of flushed keys loaded from the previous session. This is
-    recorded once when the Structured Metrics is created.
-  </summary>
-</histogram>
-
 <histogram name="StructuredMetrics.InitSequence" enum="UmaInitSequence"
     expires_after="2025-07-14">
   <owner>andrewbregger@google.com</owner>

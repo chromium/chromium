@@ -73,15 +73,6 @@ void LogStorageManagerFlushStatus(StorageManagerFlushStatus status) {
                                 status);
 }
 
-void LogFlushedMapError(FlushedMapError error) {
-  base::UmaHistogramEnumeration("StructuredMetrics.FlushedMap.Error", error);
-}
-
-void LogFlushedMapLoadedFlushedKeys(int count) {
-  base::UmaHistogramCounts100("StructuredMetrics.FlushedMap.LoadedFlushedKey",
-                              count);
-}
-
 void LogDeletedBuffersWhenOverQuota(int count) {
   base::UmaHistogramCounts100(
       "StructuredMetrics.StorageManager.DeletedBuffersWhenOverQuota", count);
