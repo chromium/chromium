@@ -1,0 +1,11 @@
+Name: itertools
+URL: https://crates.io/crates/itertools
+Version: 0.15.0
+Revision: 37bd72aa6d58e594711d127b52418ca5e58b6091
+Update Mechanism: Manual (https://crbug.com/449898466)
+License: Apache-2.0
+License File: //third_party/rust/chromium_crates_io/vendor/itertools-v0_15/LICENSE-APACHE
+Shipped: yes
+Security Critical: yes
+
+Description: Extra iterator adaptors, iterator methods, free functions, and macros.
