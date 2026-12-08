@@ -6,6 +6,7 @@
 
 #include <optional>
 #include <string>
+#include <utility>
 
 #include "base/functional/bind.h"
 #include "base/uuid.h"
@@ -84,9 +85,19 @@ void ContextualTasksTabNavigationObserver::UpdateTaskForUrl(const GURL& url) {
 
   std::optional<ContextualTask> task =
       service->GetTaskFromServerId(ThreadType::kAiMode, *thread_id);
+  const bool has_existing_title =
+      task && task->GetThread() && !task->GetThread()->title.empty();
   const base::Uuid task_id =
       task ? task->GetTaskId() : service->CreateTaskFromUrl(url).GetTaskId();
-  UpdateAiModeThreadForTask(*service, task_id, *thread_id, url);
+  std::optional<std::string> synced_title;
+  if (auto* user_data =
+          ContextualTasksWebContentsUserData::FromWebContents(contents)) {
+    synced_title = user_data->GetSyncedThreadTitleForThread(
+        *thread_id,
+        /*allow_untagged=*/!thread_id_.has_value() && !has_existing_title);
+  }
+  UpdateAiModeThreadForTask(*service, task_id, *thread_id, url,
+                            std::move(synced_title));
   if (thread_id_ == thread_id) {
     return;
   }

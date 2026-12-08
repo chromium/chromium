@@ -310,9 +310,16 @@ void ContextualTasksServiceImpl::UpdateThreadForTask(
     new_conversation_turn_id = thread->conversation_turn_id;
   }
 
+  // Preserve `last_turn_time` on title-only updates to an existing thread so
+  // renaming an older thread does not alter recency ordering.
+  const int64_t last_turn_time_unix_epoch_millis =
+      (!conversation_turn_id.has_value() && thread.has_value())
+          ? thread->last_turn_time.InMillisecondsSinceUnixEpoch()
+          : base::Time::Now().InMillisecondsSinceUnixEpoch();
+
   // Add or update the thread information within the task.
   it->second.AddThread(Thread(thread_type, server_id, new_title,
-                              base::Time::Now().InMillisecondsSinceUnixEpoch(),
+                              last_turn_time_unix_epoch_millis,
                               new_conversation_turn_id));
 
   if (is_new_task) {

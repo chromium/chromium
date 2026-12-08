@@ -97,11 +97,15 @@ void ContextualTasksPanelThreadObserver::DidFinishNavigation(
 
   // Like `ContextualTasksTabNavigationObserver`, the panel's task follows its
   // thread.
+  const bool is_initial_thread = !thread_id_.has_value();
+  bool has_existing_title = false;
   base::Uuid task_id = *current_task_id;
   if (thread_id != thread_id_) {
     if (std::optional<ContextualTask> task =
             service->GetTaskFromServerId(ThreadType::kAiMode, *thread_id)) {
       task_id = task->GetTaskId();
+      has_existing_title =
+          task->GetThread() && !task->GetThread()->title.empty();
     } else if (thread_id_) {
       // Another thread without a task, e.g. picked from history.
       task_id = service->CreateTaskFromUrl(url).GetTaskId();
@@ -111,7 +115,15 @@ void ContextualTasksPanelThreadObserver::DidFinishNavigation(
     thread_id_ = thread_id;
   }
   const GURL old_thread_url = std::exchange(last_thread_url_, url);
-  UpdateAiModeThreadForTask(*service, task_id, *thread_id, url);
+  std::optional<std::string> synced_title;
+  if (auto* user_data =
+          ContextualTasksWebContentsUserData::FromWebContents(contents)) {
+    synced_title = user_data->GetSyncedThreadTitleForThread(
+        *thread_id,
+        /*allow_untagged=*/is_initial_thread && !has_existing_title);
+  }
+  UpdateAiModeThreadForTask(*service, task_id, *thread_id, url,
+                            std::move(synced_title));
   if (task_id != *current_task_id) {
     ChangeTask(*current_task_id, task_id, old_thread_url);
   }

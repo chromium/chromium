@@ -783,8 +783,10 @@ inline constexpr char kContextualTasksSearchCapabilitiesHeaderName[] =
 // Version 1.5: `tab_picker.html` supports the `font` query parameter
 //              (`google_sans`, `google_sans_flex`, `arial`, `roboto`) and
 //              loads Google Sans webfonts when requested by Search.
+// Version 1.6: Adds `UpdateThreadTitle` on `SearchToClientMessage` to
+//              synchronize active thread titles with Chrome.
 inline constexpr char kContextualTasksSearchCapabilitiesDefaultVersion[] =
-    "1.5";
+    "1.6";
 
 extern const base::FeatureParam<std::string>
     kContextualTasksSearchCapabilitiesVersion;

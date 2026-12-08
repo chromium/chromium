@@ -191,6 +191,14 @@ class ContextualTasksWebContentsUserData
   // `std::nullopt` if none applies.
   std::optional<std::string> GetSyncedThreadTitle() const;
 
+  // Returns the synced thread title matching `thread_id`, or `std::nullopt` if
+  // none matches. When `allow_untagged` is true, also returns a title received
+  // without an `mtid` (e.g., an initial query fallback before the first
+  // response assigns `mtid`).
+  std::optional<std::string> GetSyncedThreadTitleForThread(
+      std::string_view thread_id,
+      bool allow_untagged = false) const;
+
   void RegisterExtensionFrame(const void* handler_id);
   void UpdateExtensionFrameBound(
       const void* handler_id,
@@ -244,6 +252,8 @@ class ContextualTasksWebContentsUserData
           error_type) override;
 
   // ContextualTasksService::Observer:
+  void OnTaskUpdated(const ContextualTask& task,
+                     ContextualTasksService::TriggerSource source) override;
   void OnTaskDisassociatedFromTab(const base::Uuid& task_id,
                                   SessionID tab_id) override;
   void OnWillBeDestroyed() override;

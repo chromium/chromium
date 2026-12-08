@@ -5,6 +5,9 @@
 #include "chrome/browser/contextual_tasks/contextual_tasks_utils.h"
 
 #include <algorithm>
+#include <optional>
+#include <string>
+#include <utility>
 
 #include "base/check.h"
 #include "base/containers/fixed_flat_map.h"
@@ -13,6 +16,7 @@
 #include "base/metrics/user_metrics.h"
 #include "base/metrics/user_metrics_action.h"
 #include "base/strings/strcat.h"
+#include "base/strings/string_util.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/timer/elapsed_timer.h"
 #include "base/uuid.h"
@@ -176,15 +180,35 @@ std::optional<std::string> GetAiModeThreadId(const GURL& url) {
 void UpdateAiModeThreadForTask(ContextualTasksService& service,
                                const base::Uuid& task_id,
                                const std::string& thread_id,
-                               const GURL& url) {
-  std::string query;
+                               const GURL& url,
+                               std::optional<std::string> synced_title) {
+  std::optional<std::string> title = std::move(synced_title);
+  if (title.has_value() && title->empty()) {
+    title.reset();
+  }
+  if (!title.has_value()) {
+    std::optional<ContextualTask> existing_task =
+        service.GetTaskFromServerId(ThreadType::kAiMode, thread_id);
+    const bool has_existing_title = existing_task &&
+                                    existing_task->GetThread() &&
+                                    !existing_task->GetThread()->title.empty();
+    if (!has_existing_title) {
+      std::string query;
+      if (net::GetValueForKeyInQuery(url, "q", &query)) {
+        std::string trimmed = base::UTF16ToUTF8(
+            base::TrimWhitespace(base::UTF8ToUTF16(query), base::TRIM_ALL));
+        if (!trimmed.empty()) {
+          title = std::move(trimmed);
+        }
+      }
+    }
+  }
   std::string mstk;
-  net::GetValueForKeyInQuery(url, "q", &query);
-  service.UpdateThreadForTask(
-      task_id, ThreadType::kAiMode, thread_id,
-      net::GetValueForKeyInQuery(url, "mstk", &mstk) ? std::make_optional(mstk)
-                                                     : std::nullopt,
-      query.empty() ? std::nullopt : std::make_optional(query));
+  service.UpdateThreadForTask(task_id, ThreadType::kAiMode, thread_id,
+                              net::GetValueForKeyInQuery(url, "mstk", &mstk)
+                                  ? std::make_optional(mstk)
+                                  : std::nullopt,
+                              title);
 }
 
 std::unique_ptr<

@@ -11,6 +11,7 @@
 
 #include "base/callback_list.h"
 #include "base/functional/bind.h"
+#include "base/run_loop.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/uuid.h"
 #include "chrome/browser/autocomplete/aim_eligibility_service_factory.h"
@@ -210,6 +211,33 @@ class ContextualTasksPanelThreadObserverBrowserTest
     ASSERT_TRUE(
         ContextualTasksWebContentsUserData::GetOrCreateForWebContents(contents)
             ->OnSearchMessageReceived(bytes));
+  }
+
+  // Sends `UpdateThreadTitle` from the AI Mode page in `contents`.
+  void SendUpdateThreadTitle(
+      content::WebContents* contents,
+      const std::string& title,
+      std::optional<std::string> thread_id = std::nullopt) {
+    lens::SearchToClientMessage message;
+    auto* update = message.mutable_update_thread_title();
+    update->set_title(title);
+    if (thread_id.has_value()) {
+      update->set_thread_id(*thread_id);
+    }
+    std::vector<uint8_t> bytes(message.ByteSizeLong());
+    message.SerializeToArray(bytes.data(), bytes.size());
+    ASSERT_TRUE(
+        ContextualTasksWebContentsUserData::GetOrCreateForWebContents(contents)
+            ->OnSearchMessageReceived(bytes));
+  }
+
+  std::optional<std::string> GetThreadTitle(const std::string& thread_id) {
+    std::optional<ContextualTask> task =
+        tasks_service()->GetTaskFromServerId(ThreadType::kAiMode, thread_id);
+    if (!task || !task->GetThread()) {
+      return std::nullopt;
+    }
+    return task->GetThread()->title;
   }
 
   // Like "New chat": the AI Mode page goes to zero state and reports it.
@@ -457,6 +485,112 @@ IN_PROC_BROWSER_TEST_F(ContextualTasksPanelThreadObserverBrowserTest,
   EXPECT_CALL(ui_service(), SetInitialUrlForTask).Times(0);
   EXPECT_CALL(ui_service(), OnTaskChanged).Times(1);
   StartNewChat();
+}
+
+IN_PROC_BROWSER_TEST_F(
+    ContextualTasksPanelThreadObserverBrowserTest,
+    UpdateThreadTitleSyncsActiveTaskTitleAndIgnoresBackgroundThread) {
+  Navigate(kZeroStateUrl);
+
+  // Synced title arriving before `mtid` commits to the URL is applied when
+  // `mtid` lands on the panel task.
+  SendUpdateThreadTitle(web_contents_.get(), "Pre-Mtid Generated Title", "t1");
+  UpdateUrl(std::string(kAiModeUrl) + "&mstk=turn1&mtid=t1");
+  EXPECT_EQ(GetTaskForThread("t1"), initial_task_id_);
+  EXPECT_EQ(GetThreadTitle("t1"), "Pre-Mtid Generated Title");
+
+  // Follow-up turn updating `mstk` (with `q=a` still in URL) preserves the
+  // synced title.
+  UpdateUrl(std::string(kAiModeUrl) + "&mstk=turn2&mtid=t1");
+  EXPECT_EQ(GetThreadTitle("t1"), "Pre-Mtid Generated Title");
+
+  // Renaming the active thread updates its task title in
+  // `ContextualTasksService`.
+  SendUpdateThreadTitle(web_contents_.get(), "Renamed Active Thread", "t1");
+  EXPECT_EQ(GetThreadTitle("t1"), "Renamed Active Thread");
+
+  // Updates for a background thread whose `thread_id` does not match the active
+  // URL's `mtid` are ignored and do not modify either task.
+  const base::Uuid bg_task_id = tasks_service()->CreateTask().GetTaskId();
+  tasks_service()->UpdateThreadForTask(bg_task_id, ThreadType::kAiMode, "t2",
+                                       std::nullopt, "Old Background Title");
+  SendUpdateThreadTitle(web_contents_.get(), "Renamed Background Thread", "t2");
+  EXPECT_EQ(GetThreadTitle("t2"), "Old Background Title");
+  EXPECT_EQ(GetThreadTitle("t1"), "Renamed Active Thread");
+}
+
+IN_PROC_BROWSER_TEST_F(
+    ContextualTasksPanelThreadObserverBrowserTest,
+    UntaggedSyncedTitleDoesNotOverwriteExistingTaskOnThreadSwitch) {
+  Navigate(kZeroStateUrl);
+
+  // Create an existing task for `t2` with a stored title.
+  const base::Uuid existing_task_id = tasks_service()->CreateTask().GetTaskId();
+  tasks_service()->UpdateThreadForTask(existing_task_id, ThreadType::kAiMode,
+                                       "t2", "turn_t2",
+                                       "Existing Thread Title");
+
+  // Simulate an untagged `UpdateThreadTitle` arriving before `mtid`, followed
+  // by switching to `t2` where `DidFinishNavigation()` commits before
+  // `OnPageChanged()` clears the untagged title.
+  SendUpdateThreadTitle(web_contents_.get(), "Prior Thread Query");
+  EXPECT_CALL(ui_service(), OnTaskChanged(browser(), web_contents_.get(),
+                                          Optional(initial_task_id_),
+                                          Optional(existing_task_id),
+                                          /*is_shown_in_tab=*/false));
+  UpdateUrl(std::string(kAiModeUrl) + "&mstk=turn_t2&mtid=t2");
+  EXPECT_EQ(GetTaskForThread("t2"), existing_task_id);
+  EXPECT_EQ(GetThreadTitle("t2"), "Existing Thread Title");
+
+  // Switching from `t2` to an untracked history thread `t3` while an untagged
+  // title is still cached also does not copy the untagged title onto `t3`.
+  EXPECT_CALL(ui_service(), OnTaskChanged(browser(), web_contents_.get(),
+                                          Optional(existing_task_id),
+                                          Optional(Ne(existing_task_id)),
+                                          /*is_shown_in_tab=*/false));
+  UpdateUrl(std::string(kZeroStateUrl) + "&mstk=turn_t3&mtid=t3");
+  EXPECT_EQ(GetThreadTitle("t3"), "");
+}
+
+IN_PROC_BROWSER_TEST_F(
+    ContextualTasksPanelThreadObserverBrowserTest,
+    CrossWebContentsRenameRefreshesCachedTitleAcrossFollowupMstk) {
+  Navigate(kZeroStateUrl);
+
+  SendUpdateThreadTitle(web_contents_.get(), "Original Title", "t1");
+  UpdateUrl(std::string(kAiModeUrl) + "&mstk=turn1&mtid=t1");
+  EXPECT_EQ(GetTaskForThread("t1"), initial_task_id_);
+  EXPECT_EQ(GetThreadTitle("t1"), "Original Title");
+
+  auto* first_user_data =
+      ContextualTasksWebContentsUserData::FromWebContents(web_contents_.get());
+  ASSERT_NE(first_user_data, nullptr);
+
+  // Rename `t1` from a second AI Mode `WebContents` and wait for
+  // `OnTaskUpdated()` to refresh the cached title in `web_contents_`.
+  std::unique_ptr<content::WebContents> second_contents =
+      content::WebContents::Create(
+          content::WebContents::CreateParams(browser()->GetProfile()));
+  ASSERT_TRUE(content::NavigateToURL(
+      second_contents.get(),
+      GURL(std::string(kAiModeUrl) + "&mstk=turn1&mtid=t1")));
+
+  base::RunLoop rename_loop;
+  base::CallbackListSubscription title_subscription =
+      first_user_data->RegisterThreadTitleChangedCallback(
+          rename_loop.QuitClosure());
+  SendUpdateThreadTitle(second_contents.get(), "Renamed In Other Tab", "t1");
+  rename_loop.Run();
+
+  EXPECT_EQ(first_user_data->GetSyncedThreadTitle(), "Renamed In Other Tab");
+  EXPECT_EQ(GetThreadTitle("t1"), "Renamed In Other Tab");
+
+  // A follow-up `mstk` navigation in the first `WebContents` preserves the
+  // renamed title.
+  UpdateUrl(std::string(kAiModeUrl) + "&mstk=turn2&mtid=t1");
+  EXPECT_EQ(GetThreadTitle("t1"), "Renamed In Other Tab");
+
+  second_contents.reset();
 }
 
 }  // namespace contextual_tasks
