@@ -4,7 +4,9 @@
 
 #include "chrome/browser/ui/views/agents/agent_toolbar_buttons_container.h"
 
+#include <algorithm>
 #include <memory>
+#include <vector>
 
 #include "chrome/browser/agents/agent.h"
 #include "chrome/browser/agents/agent_service.h"
@@ -20,21 +22,48 @@ namespace agents {
 
 AgentToolbarButtonsContainer::AgentToolbarButtonsContainer(
     BrowserWindowInterface* browser,
-    const AgentService& agent_service)
-    : flyout_(browser) {
+    AgentService& agent_service)
+    : browser_(browser), agent_service_(agent_service), flyout_(browser) {
   // Space the buttons like other toolbar buttons.
   SetLayoutManager(std::make_unique<views::BoxLayout>(
       views::BoxLayout::Orientation::kHorizontal, gfx::Insets(),
       GetLayoutConstant(LayoutConstant::kToolbarIconDefaultMargin)));
-  // TODO(erikchen): Update the buttons when agents are added or removed.
-  for (const Agent& agent : agent_service.agents()) {
-    AddChildView(std::make_unique<AgentToolbarButton>(browser, agent, *this));
-  }
+  UpdateButtons();
+  agent_service_observation_.Observe(&agent_service);
 }
 
 AgentToolbarButtonsContainer::~AgentToolbarButtonsContainer() {
   // The buttons refer to this container, so destroy them first.
   RemoveAllChildViews();
+}
+
+void AgentToolbarButtonsContainer::OnAgentsChanged() {
+  UpdateButtons();
+}
+
+void AgentToolbarButtonsContainer::UpdateButtons() {
+  const std::vector<Agent>& agents = agent_service_->agents();
+  // Only used before RemoveAllChildViews() below invalidates it.
+  const auto& buttons = children();
+  const bool same_agents = std::ranges::equal(
+      agents, buttons, [](const Agent& agent, const views::View* view) {
+        return agent.extension_id ==
+               views::AsViewClass<AgentToolbarButton>(view)->extension_id();
+      });
+  if (same_agents) {
+    for (size_t i = 0; i < agents.size(); ++i) {
+      views::AsViewClass<AgentToolbarButton>(buttons[i])
+          ->UpdateFromAgent(agents[i]);
+    }
+    return;
+  }
+  // The flyout may be anchored to a button that is about to be removed.
+  CloseFlyout();
+  RemoveAllChildViews();
+  for (const Agent& agent : agents) {
+    AddChildView(std::make_unique<AgentToolbarButton>(browser_, agent, *this));
+  }
+  PreferredSizeChanged();
 }
 
 void AgentToolbarButtonsContainer::ShowFlyout(AgentToolbarButton* button) {

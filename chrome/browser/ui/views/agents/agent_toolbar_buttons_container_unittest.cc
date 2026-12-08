@@ -22,6 +22,7 @@
 #include "ui/base/models/image_model.h"
 #include "ui/events/event_utils.h"
 #include "ui/gfx/geometry/size.h"
+#include "ui/gfx/image/image_skia.h"
 #include "ui/gfx/image/image_unittest_util.h"
 #include "ui/views/accessibility/view_accessibility.h"
 #include "ui/views/test/button_test_api.h"
@@ -119,6 +120,53 @@ TEST_F(AgentToolbarButtonsContainerTest, SetsIcons) {
 
   // Agent icons are brand icons, so they aren't mirrored in RTL.
   EXPECT_FALSE(button_a->GetFlipCanvasOnPaintForRTLUI());
+}
+
+TEST_F(AgentToolbarButtonsContainerTest, AddsAndRemovesButtonsWithAgents) {
+  AgentToolbarButtonsContainer* container = CreateContainerInWidget();
+  ASSERT_EQ(2u, container->children().size());
+
+  std::vector<Agent> agents;
+  agents.emplace_back(kExtensionIdB);
+  service_->SetAgentsForTesting(std::move(agents));
+  ASSERT_EQ(1u, container->children().size());
+  EXPECT_EQ(kExtensionIdB, GetButton(container, 0)->extension_id());
+
+  service_->SetAgentsForTesting({});
+  EXPECT_TRUE(container->children().empty());
+}
+
+TEST_F(AgentToolbarButtonsContainerTest, UpdatesButtonsInPlace) {
+  AgentToolbarButtonsContainer* container = CreateContainerInWidget();
+  AgentToolbarButton* button_a = GetButton(container, 0);
+
+  std::vector<Agent> agents = service_->agents();
+  agents[0].title = u"Renamed";
+  service_->SetAgentsForTesting(std::move(agents));
+  ASSERT_EQ(2u, container->children().size());
+  EXPECT_EQ(button_a, GetButton(container, 0));
+  EXPECT_EQ(u"Renamed", button_a->GetTooltipText());
+  EXPECT_EQ(u"Renamed", button_a->GetViewAccessibility().GetCachedName());
+}
+
+TEST_F(AgentToolbarButtonsContainerTest, UpdatesIconInPlace) {
+  AgentToolbarButtonsContainer* container = CreateContainerInWidget();
+  AgentToolbarButton* button_a = GetButton(container, 0);
+  const gfx::ImageSkia vector_image =
+      button_a->GetImage(views::Button::STATE_NORMAL);
+  ASSERT_FALSE(vector_image.isNull());
+
+  // Going from the vector placeholder to a large raster icon scales the
+  // raster icon to the toolbar icon size.
+  std::vector<Agent> agents = service_->agents();
+  agents[0].icon =
+      ui::ImageModel::FromImageSkia(gfx::test::CreateImageSkia(128));
+  service_->SetAgentsForTesting(std::move(agents));
+  ASSERT_EQ(button_a, GetButton(container, 0));
+  const gfx::ImageSkia raster_image =
+      button_a->GetImage(views::Button::STATE_NORMAL);
+  EXPECT_FALSE(raster_image.BackedBySameObjectAs(vector_image));
+  EXPECT_EQ(vector_image.size(), raster_image.size());
 }
 
 TEST_F(AgentToolbarButtonsContainerTest, SpacesButtons) {
