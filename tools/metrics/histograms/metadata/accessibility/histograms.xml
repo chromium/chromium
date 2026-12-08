@@ -3242,6 +3242,22 @@ recorded in the same way, even if they fit the naming pattern. -->
   </token>
 </histogram>
 
+<histogram name="Accessibility.ReadAnything.AiPlayback.FeedbackDialogOutcome"
+    enum="ReadAnythingAiPlaybackFeedbackDialogOutcome"
+    expires_after="2027-06-01">
+  <owner>srdzzz@google.com</owner>
+  <owner>read-aloud-tiger-team@google.com</owner>
+  <owner>komo-eng@google.com</owner>
+  <owner>chrome-a11y-core@google.com</owner>
+  <summary>
+    Records whether the AI Playback negative feedback dialog in Reading Mode was
+    submitted or cancelled/dismissed by the user. Recorded in WebUI on explicit
+    user submit or close (not on programmatic teardown such as navigation,
+    hiding Reading Mode, or toggling AI Playback off), regardless of whether the
+    browser accepts the submission.
+  </summary>
+</histogram>
+
 <histogram name="Accessibility.ReadAnything.AiPlayback.FeedbackSentiment"
     enum="ReadAnythingAiPlaybackFeedbackSentiment" expires_after="2027-06-01">
   <owner>srdzzz@google.com</owner>

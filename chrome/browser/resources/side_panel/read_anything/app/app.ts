@@ -534,7 +534,8 @@ export class AppElement extends AppElementBase implements SpeechListener,
     const isHidden = presentationState === ReadAnythingWebUiOwner.kController;
     this.logger_.setHidden(isHidden);
     if (isHidden) {
-      this.aiPlaybackController_.closeFeedbackDialog();
+      this.aiPlaybackController_.closeFeedbackDialog(
+          /*isUserInitiated=*/ false);
     }
   }
 
@@ -877,7 +878,7 @@ export class AppElement extends AppElementBase implements SpeechListener,
         !event.currentTarget.isConnected) {
       return;
     }
-    this.aiPlaybackController_.closeFeedbackDialog();
+    this.aiPlaybackController_.closeFeedbackDialog(/*isUserInitiated=*/ true);
   }
 
   protected onAiFeedbackSubmitted_(

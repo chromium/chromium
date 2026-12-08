@@ -12,7 +12,7 @@ import type {HighlightGranularity} from '../read_anything_webui_enums.mojom-webu
 
 import {isDistilledByReadability} from './common.js';
 import {MetricsBrowserProxyImpl, ReadAnythingMathMlDistillationStatus, ReadAnythingSpeechError, ReadAnythingVoiceType, UmaName} from './metrics_browser_proxy.js';
-import type {MetricsBrowserProxy, ReadAloudSettingsChange, ReadAnythingSettingsAction, ReadAnythingSettingsChange} from './metrics_browser_proxy.js';
+import type {MetricsBrowserProxy, ReadAloudSettingsChange, ReadAnythingAiPlaybackFeedbackDialogOutcome, ReadAnythingSettingsAction, ReadAnythingSettingsChange} from './metrics_browser_proxy.js';
 
 export enum TimeFrom {
   APP = 'App',
@@ -80,6 +80,11 @@ export class ReadAnythingLogger {
 
   logSpeechStopSource(source: number) {
     this.metrics.recordSpeechStopSource(source);
+  }
+
+  logAiFeedbackDialogOutcome(
+      outcome: ReadAnythingAiPlaybackFeedbackDialogOutcome) {
+    this.metrics.recordAiFeedbackDialogOutcome(outcome);
   }
 
   logSpeechError(errorCode: string) {

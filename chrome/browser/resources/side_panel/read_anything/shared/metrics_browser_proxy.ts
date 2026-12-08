@@ -5,6 +5,8 @@
 import {HighlightGranularity} from '../read_anything_webui_enums.mojom-webui.js';
 
 export enum UmaName {
+  AI_FEEDBACK_DIALOG_OUTCOME =
+      'Accessibility.ReadAnything.AiPlayback.FeedbackDialogOutcome',
   HEADING_TO_PARAGRAPH_RATIO =
       'Accessibility.ReadAnything.DistilledPageStructure.HeadingToParagraphRatio',
   HIGHLIGHT_GRANULARITY =
@@ -178,10 +180,26 @@ export enum ReadAnythingSpeechError {
 }
 // LINT.ThenChange(/tools/metrics/histograms/metadata/accessibility/enums.xml:ReadAnythingSpeechError)
 
+// Enum for logging how the AI Playback negative feedback dialog was closed.
+// These values are persisted to logs. Entries should not be renumbered and
+// numeric values should never be reused.
+//
+// LINT.IfChange(ReadAnythingAiPlaybackFeedbackDialogOutcome)
+export enum ReadAnythingAiPlaybackFeedbackDialogOutcome {
+  SUBMITTED = 0,
+  CANCELLED = 1,
+
+  // Must be last.
+  COUNT = 2,
+}
+// LINT.ThenChange(//tools/metrics/histograms/metadata/accessibility/enums.xml:ReadAnythingAiPlaybackFeedbackDialogOutcome)
+
 // A proxy for forwarding logging calls to chrome.metricsPrivate or
 // chrome.readingMode.
 export interface MetricsBrowserProxy {
   incrementMetricCount(action: string): void;
+  recordAiFeedbackDialogOutcome(
+      outcome: ReadAnythingAiPlaybackFeedbackDialogOutcome): void;
   recordEmptyState(): void;
   recordHighlightGranularity(highlight: HighlightGranularity): void;
   recordLanguage(lang: string): void;
@@ -258,6 +276,13 @@ export class MetricsBrowserProxyImpl implements MetricsBrowserProxy {
   recordSpeechError(error: ReadAnythingSpeechError) {
     chrome.metricsPrivate.recordEnumerationValue(
         UmaName.SPEECH_ERROR, error, ReadAnythingSpeechError.COUNT);
+  }
+
+  recordAiFeedbackDialogOutcome(
+      outcome: ReadAnythingAiPlaybackFeedbackDialogOutcome) {
+    chrome.metricsPrivate.recordEnumerationValue(
+        UmaName.AI_FEEDBACK_DIALOG_OUTCOME, outcome,
+        ReadAnythingAiPlaybackFeedbackDialogOutcome.COUNT);
   }
 
   recordTime(umaName: string, time: number) {

@@ -6,7 +6,7 @@ import 'chrome-untrusted://read-anything-side-panel.top-chrome/read_anything.js'
 
 import type {CrIconButtonElement} from '//resources/cr_elements/cr_icon_button/cr_icon_button.js';
 import type {AiFeedbackDialogElement, AiPlaybackHeaderElement, AppElement, ContentController, LanguageToastElement, LineFocusController, SpeechController, VoiceLanguageController, VoiceNotificationManager} from 'chrome-untrusted://read-anything-side-panel.top-chrome/read_anything.js';
-import {AiFeedbackState, AiNegativeFeedbackReason, Colors, ContentType, HighlightGranularity, LetterSpacing, LineFocus, LineFocusMovement, LineFocusStyle, LineSpacing, ReadAloudSettingsChange, ReadAnythingSettingsChange, ReadAnythingWebUiOwner, ToolbarEvent} from 'chrome-untrusted://read-anything-side-panel.top-chrome/read_anything.js';
+import {AiFeedbackState, AiNegativeFeedbackReason, Colors, ContentType, HighlightGranularity, LetterSpacing, LineFocus, LineFocusMovement, LineFocusStyle, LineSpacing, ReadAloudSettingsChange, ReadAnythingAiPlaybackFeedbackDialogOutcome, ReadAnythingSettingsChange, ReadAnythingWebUiOwner, ToolbarEvent} from 'chrome-untrusted://read-anything-side-panel.top-chrome/read_anything.js';
 import {assertArrayEquals, assertDeepEquals, assertEquals, assertFalse, assertLT, assertNotEquals, assertTrue} from 'chrome-untrusted://webui-test/chai_assert.js';
 import {keyDownOn} from 'chrome-untrusted://webui-test/keyboard_mock_interactions.js';
 import {eventToPromise, hasStyle, microtasksFinished, whenCheck} from 'chrome-untrusted://webui-test/test_util.js';
@@ -1582,6 +1582,12 @@ suite('AppReceivesToolbarChanges', () => {
             assertFalse(!!getFeedbackDialog());
             assertEquals(AiFeedbackState.THUMBS_DOWN, header.feedbackState);
             assertEquals(thumbsDown, header.shadowRoot.activeElement);
+            assertEquals(
+                ReadAnythingAiPlaybackFeedbackDialogOutcome.SUBMITTED,
+                await metrics.whenCalled('recordAiFeedbackDialogOutcome'));
+            assertEquals(
+                1, metrics.getCallCount('recordAiFeedbackDialogOutcome'));
+            metrics.resetResolver('recordAiFeedbackDialogOutcome');
             assertDeepEquals(
                 [false, [AiNegativeFeedbackReason.BAD_VOICE], ''],
                 await audioBrowserProxy.whenCalled('sendAiPlaybackFeedback'));
@@ -1599,6 +1605,11 @@ suite('AppReceivesToolbarChanges', () => {
             assertFalse(!!getFeedbackDialog());
             assertEquals(AiFeedbackState.THUMBS_DOWN, header.feedbackState);
             assertEquals(thumbsDown, header.shadowRoot.activeElement);
+            assertEquals(
+                ReadAnythingAiPlaybackFeedbackDialogOutcome.CANCELLED,
+                await metrics.whenCalled('recordAiFeedbackDialogOutcome'));
+            assertEquals(
+                1, metrics.getCallCount('recordAiFeedbackDialogOutcome'));
             assertEquals(
                 0, audioBrowserProxy.getCallCount('sendAiPlaybackFeedback'));
           });
@@ -1630,6 +1641,7 @@ suite('AppReceivesToolbarChanges', () => {
             ReadAnythingWebUiOwner.kController);
         await microtasksFinished();
         assertFalse(!!getFeedbackDialog());
+        assertEquals(0, metrics.getCallCount('recordAiFeedbackDialogOutcome'));
       });
     });
   });

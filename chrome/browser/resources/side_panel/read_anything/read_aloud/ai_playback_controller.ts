@@ -4,6 +4,8 @@
 
 import type {VisualBrowserProxy} from '../app/visual_browser_proxy.js';
 import {VisualBrowserProxyImpl} from '../app/visual_browser_proxy.js';
+import {ReadAnythingAiPlaybackFeedbackDialogOutcome} from '../shared/metrics_browser_proxy.js';
+import {ReadAnythingLogger} from '../shared/read_anything_logger.js';
 
 import {AiFeedbackState} from './ai_playback_types.js';
 import type {AiNegativeFeedbackReason} from './ai_playback_types.js';
@@ -21,6 +23,7 @@ export class AiPlaybackController {
       VisualBrowserProxyImpl.getInstance();
   private audioBrowserProxy_: AudioBrowserProxy =
       AudioBrowserProxyImpl.getInstance();
+  private logger_: ReadAnythingLogger = ReadAnythingLogger.getInstance();
   private readonly isEnabled_: boolean =
       this.visualBrowserProxy_
           .isReadAnythingReadAloudExperimentalPlaybackUiEnabled();
@@ -97,9 +100,13 @@ export class AiPlaybackController {
     this.notifyStateChange_();
   }
 
-  closeFeedbackDialog() {
+  closeFeedbackDialog(isUserInitiated: boolean) {
     if (!this.isFeedbackDialogOpen_) {
       return;
+    }
+    if (isUserInitiated) {
+      this.logger_.logAiFeedbackDialogOutcome(
+          ReadAnythingAiPlaybackFeedbackDialogOutcome.CANCELLED);
     }
     this.isFeedbackDialogOpen_ = false;
     this.notifyStateChange_();
@@ -114,6 +121,8 @@ export class AiPlaybackController {
     }
     this.isFeedbackDialogOpen_ = false;
     this.feedbackState_ = AiFeedbackState.THUMBS_DOWN;
+    this.logger_.logAiFeedbackDialogOutcome(
+        ReadAnythingAiPlaybackFeedbackDialogOutcome.SUBMITTED);
     this.audioBrowserProxy_.sendAiPlaybackFeedback(
         /*isPositive=*/ false, reasons, otherText);
     this.notifyStateChange_();
