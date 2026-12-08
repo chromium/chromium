@@ -1941,6 +1941,21 @@ class BrowsingHistoryServiceKeepAllDuplicatesTest
                                        GetParam());
   }
 
+ protected:
+  static constexpr char kAppId1[] = "org.chromium.app1";
+  static constexpr char kAppId2[] = "org.chromium.app2";
+
+  // Adds a local visit to `url` at `hour_offset`, attributed to `app_id`.
+  void AddLocalVisitWithAppId(const char* url,
+                              int hour_offset,
+                              std::optional<std::string> app_id) {
+    HistoryAddPageArgs args;
+    args.url = GURL(url);
+    args.time = OffsetToTime(hour_offset);
+    args.app_id = std::move(app_id);
+    local_history()->AddPage(args);
+  }
+
  private:
   base::test::ScopedFeatureList feature_list_;
 };
@@ -2023,6 +2038,56 @@ TEST_P(BrowsingHistoryServiceKeepAllDuplicatesTest,
   ASSERT_EQ(1u, result.first.size());
   // `kUrl1` was typed twice in total; merging two entries must not double it.
   EXPECT_EQ(2, result.first[0].typed_count);
+}
+
+// Tests that same-day local visits to a URL from the same app are merged into
+// one entry with the newest visit time, listing every visit.
+TEST_P(BrowsingHistoryServiceKeepAllDuplicatesTest,
+       MergeDuplicatesSameDaySameApp) {
+  // Visit IDs follow insertion order: 1, 2.
+  AddLocalVisitWithAppId(kUrl1, 1, kAppId1);
+  AddLocalVisitWithAppId(kUrl1, 3, kAppId1);
+
+  QueryOptions options;
+  options.duplicate_policy = QueryOptions::KEEP_ALL_DUPLICATES;
+  TestBrowsingHistoryDriver::QueryResult result = QueryHistory(options);
+
+  ASSERT_EQ(1u, result.first.size());
+  const HistoryEntry& entry = result.first[0];
+  EXPECT_EQ(GURL(kUrl1), entry.url);
+  EXPECT_EQ(kAppId1, entry.app_id);
+  EXPECT_EQ(OffsetToTime(3), entry.time);
+  EXPECT_THAT(entry.all_timestamps.at(GURL(kUrl1)),
+              ElementsAre(OffsetToTime(1), OffsetToTime(3)));
+  EXPECT_THAT(entry.all_visit_ids, ElementsAre(2, 1));
+}
+
+// Tests that same-day local visits to a URL from different apps, or without an
+// app, are kept as separate entries, each with its own newest visit time.
+TEST_P(BrowsingHistoryServiceKeepAllDuplicatesTest,
+       MergeDuplicatesSameDayDifferentApps) {
+  // Visit IDs follow insertion order: 1, 2, 3, 4.
+  AddLocalVisitWithAppId(kUrl1, 1, kAppId1);
+  AddLocalVisitWithAppId(kUrl1, 2, kAppId2);
+  AddLocalVisitWithAppId(kUrl1, 3, kAppId1);
+  AddLocalVisitWithAppId(kUrl1, 4, /*app_id=*/std::nullopt);
+
+  // Leaving `options.app_id` unset returns visits from all apps.
+  QueryOptions options;
+  options.duplicate_policy = QueryOptions::KEEP_ALL_DUPLICATES;
+  TestBrowsingHistoryDriver::QueryResult result = QueryHistory(options);
+
+  ASSERT_EQ(3u, result.first.size());
+  EXPECT_FALSE(result.first[0].app_id.has_value());
+  EXPECT_EQ(OffsetToTime(4), result.first[0].time);
+  EXPECT_THAT(result.first[0].all_visit_ids, ElementsAre(4));
+  EXPECT_EQ(kAppId1, result.first[1].app_id);
+  EXPECT_EQ(OffsetToTime(3), result.first[1].time);
+  EXPECT_THAT(result.first[1].all_visit_ids, ElementsAre(3, 1));
+  EXPECT_EQ(kAppId2, result.first[2].app_id);
+  EXPECT_EQ(OffsetToTime(2), result.first[2].time);
+  EXPECT_THAT(result.first[2].all_visit_ids, ElementsAre(2));
+  EXPECT_THAT(result.first, Each(Field(&HistoryEntry::url, GURL(kUrl1))));
 }
 
 INSTANTIATE_TEST_SUITE_P(,

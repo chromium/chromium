@@ -1217,17 +1217,16 @@ void BrowsingHistoryService::RecordDuplicateVisitsCount(
   // Note: The histogram max of 150 is chosen to match `RESULTS_PER_PAGE` from
   // chrome/browser/resources/history/constants.ts and `kMaxQueryCount` from
   // chrome/browser/android/history/browsing_history_bridge.cc.
-#if BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_IOS)
-  // TODO(crbug.com/574346928): Android: switch to KEEP_ALL_DUPLICATES and
-  // record DuplicateVisitsCount2.
-  // TODO(crbug.com/581328417): iOS: switch to KEEP_ALL_DUPLICATES and record
-  // DuplicateVisitsCount2. Remove DuplicateVisitsCount once both have.
+#if BUILDFLAG(IS_IOS)
+  // TODO(crbug.com/581328417): iOS: switch to KEEP_ALL_DUPLICATES, record
+  // DuplicateVisitsCount2 and remove DuplicateVisitsCount.
   base::UmaHistogramCustomCounts(
       "History.BrowsingHistoryResult.DuplicateVisitsCount",
       duplicate_visits_count, 0, 150, 50);
 #else
-  // Desktop (chrome://history) uses `QueryOptions::KEEP_ALL_DUPLICATES`, so all
-  // duplicates are counted here rather than some being removed by the DB.
+  // Desktop (chrome://history) and Android use
+  // `QueryOptions::KEEP_ALL_DUPLICATES`, so all duplicates are counted here
+  // rather than some being removed by the DB.
   base::UmaHistogramCustomCounts(
       "History.BrowsingHistoryResult.DuplicateVisitsCount2",
       duplicate_visits_count, 0, 150, 50);

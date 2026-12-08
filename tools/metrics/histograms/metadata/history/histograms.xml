@@ -122,8 +122,9 @@ chromium-metrics-reviews@google.com.
     are not merged together (except on iOS). Unlike
     History.BrowsingHistoryResult.DuplicateVisitsCount2, the query removes some
     duplicates in the database (QueryOptions::REMOVE_*), and those are not
-    counted. Recorded on Android and iOS only since M159; see
-    History.BrowsingHistoryResult.DuplicateVisitsCount2 for Desktop.
+    counted. Recorded on Android and iOS only from M159, and on iOS only since
+    M161; see History.BrowsingHistoryResult.DuplicateVisitsCount2 for Desktop
+    and Android.
   </summary>
 </histogram>
 
@@ -134,13 +135,15 @@ chromium-metrics-reviews@google.com.
   <owner>chrome-browser-privacy-team@google.com</owner>
   <component>1456716</component>
   <summary>
-    Recorded on Desktop each time BrowsingHistoryService returns a batch of
-    results to chrome://history (on open, when scrolling to the end of the list
-    or when the list doesn't fill the window, or on a new search). Records the
-    number of visits merged into other entries, counted in C++ after the
-    database query. Visits are merged if they have the same URL on the same day,
-    or the same host and title if kBrowsingHistorySimilarVisitsGrouping is
-    enabled. Actor and user visits are not merged together.
+    Recorded on Desktop, and on Android since M161, each time
+    BrowsingHistoryService returns a batch of results to chrome://history (on
+    open, when scrolling to the end of the list or when the list doesn't fill
+    the window, or on a new search). Records the number of visits merged into
+    other entries, counted in C++ after the database query. Visits are merged if
+    they have the same URL (and app, on Android) on the same day, or the same
+    host and title (and app, on Android) if
+    kBrowsingHistorySimilarVisitsGrouping is enabled. Actor and user visits are
+    not merged together.
   </summary>
 </histogram>
 
@@ -155,10 +158,10 @@ chromium-metrics-reviews@google.com.
     available list, and when the user changes the search terms). Records the
     number of {LocalOrRemote} visits from {VisitAge}.
 
-    Counts entries after BrowsingHistoryService merges visits. Since M159,
-    chrome://history queries with QueryOptions::KEEP_ALL_DUPLICATES, so a batch
-    holds a fixed number of visits rather than entries, and Desktop values
-    decrease from M159.
+    Counts entries after BrowsingHistoryService merges visits. Since M159 on
+    Desktop and M161 on Android, chrome://history queries with
+    QueryOptions::KEEP_ALL_DUPLICATES, so a batch holds a fixed number of visits
+    rather than entries, and values decrease from those milestones.
   </summary>
   <token key="LocalOrRemote">
     <variant name="Combined" summary="combined (local and remote)"/>
@@ -1626,9 +1629,10 @@ chromium-metrics-reviews@google.com.
     HistoryBackend::QueryHistoryBasic to scan visits, look up URL rows, and
     attach visit content annotations.
 
-    Since M159, chrome://history queries with QueryOptions::KEEP_ALL_DUPLICATES,
-    so the database no longer skips earlier same-day visits to a URL for that
-    query, and Desktop values may change from M159.
+    Since M159 on Desktop and M161 on Android, chrome://history queries with
+    QueryOptions::KEEP_ALL_DUPLICATES, so the database no longer skips earlier
+    same-day visits to a URL for that query, and values may change from those
+    milestones.
   </summary>
 </histogram>
 
@@ -1640,9 +1644,9 @@ chromium-metrics-reviews@google.com.
     Records the number of URLResult items assembled and returned by
     HistoryBackend::QueryHistoryBasic.
 
-    Since M159, chrome://history queries with QueryOptions::KEEP_ALL_DUPLICATES,
-    so results include earlier same-day visits to a URL, and Desktop values
-    increase from M159.
+    Since M159 on Desktop and M161 on Android, chrome://history queries with
+    QueryOptions::KEEP_ALL_DUPLICATES, so results include earlier same-day
+    visits to a URL, and values increase from those milestones.
   </summary>
 </histogram>
 

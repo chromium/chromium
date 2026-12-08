@@ -12,6 +12,8 @@ import android.app.ActivityManager;
 import android.content.Context;
 import android.content.pm.PackageManager;
 import android.graphics.drawable.Drawable;
+import android.os.Handler;
+import android.os.Looper;
 import android.os.SystemClock;
 import android.text.TextUtils;
 import android.view.ContextThemeWrapper;
@@ -189,6 +191,8 @@ public class HistoryContentManager implements SignInStateObserver, PrefObserver 
     private final @Nullable SigninPromoCoordinator mHistorySyncPromoCoordinator;
     private final HistoryAdapter mHistoryAdapter;
     private final RecyclerView mRecyclerView;
+    private final Handler mHandler = new Handler(Looper.getMainLooper());
+    private final Runnable mMaybeLoadMoreItemsRunnable = this::maybeLoadMoreItems;
     private LargeIconBridge mLargeIconBridge;
     private final SelectionDelegate<HistoryItem> mSelectionDelegate;
     private boolean mShouldShowPrivacyDisclaimers;
@@ -560,7 +564,28 @@ public class HistoryContentManager implements SignInStateObserver, PrefObserver 
         mRecyclerView =
                 new RecyclerView(new ContextThemeWrapper(mActivity, R.style.VerticalRecyclerView));
         mRecyclerView.setId(R.id.history_page_recycler_view);
-        mRecyclerView.setLayoutManager(new LinearLayoutManager(mActivity));
+        mRecyclerView.setLayoutManager(
+                new LinearLayoutManager(mActivity) {
+                    @Override
+                    public void onLayoutCompleted(RecyclerView.State state) {
+                        super.onLayoutCompleted(state);
+                        // Skip when no more items can load now: after teardown, while a page is
+                        // loading, at the end of history, or with scroll to load disabled.
+                        // onQueryHistoryComplete() lays the list out again once more can load.
+                        if (mIsDestroyed
+                                || isScrollToLoadDisabled()
+                                || !mHistoryAdapter.canLoadMoreItems()) {
+                            return;
+                        }
+                        // A page holds a fixed number of visits, which can merge into only a
+                        // few entries. RecyclerView only calls onScrolled() after a layout if
+                        // the visible range changed, so also check after every layout whether
+                        // the list is shown near its end and more items should load. Post the
+                        // check, because the adapter can't change during a layout.
+                        mHandler.removeCallbacks(mMaybeLoadMoreItemsRunnable);
+                        mHandler.post(mMaybeLoadMoreItemsRunnable);
+                    }
+                });
         mRecyclerView.setAdapter(mHistoryAdapter);
         mRecyclerView.setHasFixedSize(true);
 
@@ -769,6 +794,7 @@ public class HistoryContentManager implements SignInStateObserver, PrefObserver 
     @SuppressWarnings("NullAway")
     public void onDestroyed() {
         mIsDestroyed = true;
+        mHandler.removeCallbacks(mMaybeLoadMoreItemsRunnable);
         mHistoryAdapter.onDestroyed();
         mLargeIconBridge.destroy();
         mLargeIconBridge = null;
@@ -1334,17 +1360,11 @@ public class HistoryContentManager implements SignInStateObserver, PrefObserver 
             return;
         }
 
-        LinearLayoutManager layoutManager = (LinearLayoutManager) mRecyclerView.getLayoutManager();
-        // Load more items if the scroll position is close to the bottom of the list.
-        boolean nearBottom =
-                assumeNonNull(layoutManager).findLastVisibleItemPosition()
-                        > (mHistoryAdapter.getItemCount() - 25);
-
         if (!mHistoryAdapter.canLoadMoreItems()) {
             // A continuation may be pending. Only a real downward user scroll (dy > 0, not the
             // onScrolled(0, 0) sent after layout) may skip the backoff delay, throttled so one
             // fling cannot fire multiple retries on fast failures.
-            if (nearBottom && dy > 0) {
+            if (dy > 0 && isNearEndOfList()) {
                 long nowMs = TimeUtils.elapsedRealtimeMillis();
                 if (nowMs - mLastWebHistoryRetryMs >= RETRY_PENDING_WEB_HISTORY_COOLDOWN_MS) {
                     if (mHistoryAdapter.onUserScrolledWhileLoading()) {
@@ -1355,11 +1375,31 @@ public class HistoryContentManager implements SignInStateObserver, PrefObserver 
             return;
         }
 
-        boolean loadedMore = false;
-        if (nearBottom) {
-            mHistoryAdapter.loadMoreItems();
-            loadedMore = true;
+        mObserver.onScrolledCallback(maybeLoadMoreItems());
+    }
+
+    /**
+     * Loads more items if scroll to load is enabled, more items can be loaded, and the last visible
+     * item is close to the end of the list. Never retries a pending Web History request.
+     *
+     * @return Whether more items were requested.
+     */
+    private boolean maybeLoadMoreItems() {
+        // The adapter drops its HistoryProvider in onDestroyed(), so loading more would crash.
+        if (mIsDestroyed) {
+            return false;
         }
-        mObserver.onScrolledCallback(loadedMore);
+        if (isScrollToLoadDisabled() || !mHistoryAdapter.canLoadMoreItems() || !isNearEndOfList()) {
+            return false;
+        }
+        mHistoryAdapter.loadMoreItems();
+        return true;
+    }
+
+    /** Returns whether the last visible item is close to the end of the list. */
+    private boolean isNearEndOfList() {
+        LinearLayoutManager layoutManager = (LinearLayoutManager) mRecyclerView.getLayoutManager();
+        return assumeNonNull(layoutManager).findLastVisibleItemPosition()
+                > (mHistoryAdapter.getItemCount() - 25);
     }
 }

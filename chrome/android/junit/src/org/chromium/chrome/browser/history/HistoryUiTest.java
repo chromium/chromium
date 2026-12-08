@@ -1967,6 +1967,45 @@ public class HistoryUiTest {
     }
 
     @Test
+    public void testScrollToLoadEnabled_ShortPageLoadsMoreWithoutScrolling() {
+        // A page of visits can merge into only a few entries. The next page should load after
+        // layout, without the user scrolling.
+        mHistoryProvider.setPaging(PAGE_INCREMENT);
+        long timestamp = mItem2.getTimestamp();
+        mHistoryProvider.addItem(StubbedHistoryProvider.createHistoryItem(2, --timestamp));
+        mHistoryProvider.addItem(StubbedHistoryProvider.createHistoryItem(3, --timestamp));
+        mAdapter.startLoadingItems();
+        int itemCount = mAdapter.getItemCount();
+
+        // Lay out the list without scrolling, and run the check posted after layout.
+        layoutRecyclerView();
+        RobolectricUtil.runAllBackgroundAndUi();
+
+        Assert.assertEquals(
+                PAGE_INCREMENT + " more items should be loaded without scrolling",
+                itemCount + PAGE_INCREMENT,
+                mAdapter.getItemCount());
+    }
+
+    @Test
+    public void testScrollToLoadDisabled_ShortPageDoesNotLoadMoreAfterLayout() {
+        // When scroll to load is disabled, more items are only loaded from the footer button.
+        HistoryContentManager.setScrollToLoadDisabledForTesting(true);
+        mHistoryProvider.setPaging(PAGE_INCREMENT);
+        long timestamp = mItem2.getTimestamp();
+        mHistoryProvider.addItem(StubbedHistoryProvider.createHistoryItem(2, --timestamp));
+        mHistoryProvider.addItem(StubbedHistoryProvider.createHistoryItem(3, --timestamp));
+        mAdapter.startLoadingItems();
+        int itemCount = mAdapter.getItemCount();
+
+        layoutRecyclerView();
+        RobolectricUtil.runAllBackgroundAndUi();
+
+        Assert.assertEquals(
+                "Should not load more items after layout", itemCount, mAdapter.getItemCount());
+    }
+
+    @Test
     public void testBackPress_clearsSelection() {
         BackPressHandler testHandler =
                 new BackPressHandler() {
