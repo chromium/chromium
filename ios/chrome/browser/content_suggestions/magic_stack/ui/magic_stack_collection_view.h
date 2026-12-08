@@ -46,7 +46,11 @@ enum class MagicStackLayoutType {
                          bundle:(NSBundle*)nibBundleOrNil NS_UNAVAILABLE;
 - (instancetype)initWithCoder:(NSCoder*)coder NS_UNAVAILABLE;
 
-// Called when the module width has changed.
+// Called before the module width changes, so that the next layout pass resizes
+// the cards for the new width.
+- (void)moduleWidthWillUpdate;
+
+// Called when the module width has changed, once laid out.
 - (void)moduleWidthDidUpdate;
 
 

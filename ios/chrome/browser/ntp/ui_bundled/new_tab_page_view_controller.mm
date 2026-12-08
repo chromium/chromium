@@ -2101,6 +2101,9 @@ const CGFloat kBackgroundImageAnimationDuration = 0.2;
     existingConstraintUpdated = YES;
   }
   if (width != oldWidth) {
+    if (existingConstraintUpdated) {
+      [self.magicStackCollectionView moduleWidthWillUpdate];
+    }
     [self.view layoutIfNeeded];
     if (existingConstraintUpdated) {
       [self.magicStackCollectionView moduleWidthDidUpdate];

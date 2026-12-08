@@ -119,6 +119,14 @@ typedef NSDiffableDataSourceSnapshot<NSString*, MagicStackModule*>
 
 #pragma mark - Public
 
+- (void)moduleWidthWillUpdate {
+  // The NTP also updates the module width outside size transitions (e.g. to
+  // exclude the iPhone Duo vertical bar column after a fold), and the layout
+  // doesn't rebuild its section when only the collection view's width changes,
+  // so the cards must be resized in the layout pass that applies the new width.
+  [_collectionView.collectionViewLayout invalidateLayout];
+}
+
 - (void)moduleWidthDidUpdate {
   if (_collectionView) {
     [self scrollToPage:_magicStackPage animated:NO];
