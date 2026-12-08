@@ -236,7 +236,7 @@ public class LinkToTextCoordinator implements TabObserver {
             return;
         }
         if (mChromeShareExtras.isReshareHighlightedText()) {
-            reshareHighlightedText();
+            startReshareHighlightedText();
         } else {
             startRequestSelector();
         }
@@ -301,6 +301,19 @@ public class LinkToTextCoordinator implements TabObserver {
         requestSelector();
     }
 
+    private void startReshareHighlightedText() {
+        RenderFrameHost rfh = mChromeShareExtras.getRenderFrameHost();
+        // Mirror startRequestSelector()'s blocklist and main-frame checks; skip
+        // supportsLinkGenerationInIframe() since AMP iframe link generation is no longer active.
+        if ((rfh != null && !LinkToTextHelper.isOutermostMainFrame(mTab.getWebContents(), rfh))
+                || !LinkToTextBridge.shouldOfferLinkToText(new GURL(mShareUrl))) {
+            cleanup();
+            return;
+        }
+
+        reshareHighlightedText();
+    }
+
     @VisibleForTesting
     void reshareHighlightedText() {
         setTextFragmentReceiver();
@@ -315,7 +328,7 @@ public class LinkToTextCoordinator implements TabObserver {
                 mProducer,
                 (matches) -> {
                     mSelectedText = String.join(",", matches);
-                    LinkToTextHelper.getExistingSelectorsAllFrames(
+                    LinkToTextHelper.getExistingSelectorsForMainFrame(
                             mTab, this::onReshareSelectorsRemoteRequestCompleted);
                 });
     }

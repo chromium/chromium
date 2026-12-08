@@ -337,7 +337,9 @@ public class ShareSheetCoordinator
                             chromeShareExtras,
                             shareStartTime,
                             getUrlToShare(params, chromeShareExtras),
-                            assumeNonNull(params.getText()),
+                            // TODO(crbug.com/592802825): Restore assumeNonNull once highlight
+                            // re-share extracts text before calling ShareDelegate.share().
+                            params.getText() != null ? params.getText() : "",
                             /* includeOriginInTitle= */ false);
         }
         mShareSheetLinkToggleCoordinator =

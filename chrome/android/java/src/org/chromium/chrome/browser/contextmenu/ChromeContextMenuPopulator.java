@@ -82,6 +82,7 @@ import org.chromium.chrome.browser.share.ShareDelegate;
 import org.chromium.chrome.browser.share.ShareDelegate.ShareOrigin;
 import org.chromium.chrome.browser.share.ShareHelper;
 import org.chromium.chrome.browser.share.ShareUtils;
+import org.chromium.chrome.browser.share.link_to_text.LinkToTextBridge;
 import org.chromium.chrome.browser.share.link_to_text.LinkToTextHelper;
 import org.chromium.chrome.browser.share.qrcode.QrCodeCoordinator;
 import org.chromium.chrome.browser.share.send_tab_to_self.SendTabToSelfAndroidBridge;
@@ -998,7 +999,7 @@ public class ChromeContextMenuPopulator implements ContextMenuPopulator {
 
         if (mParams.getOpenedFromHighlight()) {
             ModelList sharedHighlightingGroup = new ModelList();
-            if (mMode == ContextMenuMode.NORMAL) {
+            if (mMode == ContextMenuMode.NORMAL && shouldOfferShareHighlight()) {
                 sharedHighlightingGroup.add(createListItem(Item.SHARE_HIGHLIGHT));
             }
             sharedHighlightingGroup.add(createListItem(Item.REMOVE_HIGHLIGHT));
@@ -1632,10 +1633,22 @@ public class ChromeContextMenuPopulator implements ContextMenuPopulator {
                 });
     }
 
+    private boolean shouldOfferShareHighlight() {
+        // Link-to-text URLs only target the outermost main frame on navigation; offering re-share
+        // in subframes or fenced frames would attach the embedder's URL to subframe text instead.
+        if (!LinkToTextHelper.isOutermostMainFrame(
+                mItemDelegate.getWebContents(), mNativeDelegate.getRenderFrameHost())) {
+            return false;
+        }
+        return LinkToTextBridge.shouldOfferLinkToText(mParams.getPageUrl());
+    }
+
     private void shareHighlighting() {
+        // TODO(crbug.com/592802825): Extract highlight text before calling ShareDelegate.share()
+        // so ShareParams carries complete text (and triggers text data-protection policy checks).
         ShareParams linkShareParams =
                 new ShareParams.Builder(
-                                getWindow(), /* title= */ "", /* url= */ mParams.getUrl().getSpec())
+                                getWindow(), /* title= */ "", mParams.getPageUrl().getSpec())
                         .build();
 
         assumeNonNull(mShareDelegateSupplier.get())

@@ -18,8 +18,6 @@ import org.chromium.content_public.browser.RenderFrameHost;
 import org.chromium.content_public.browser.WebContents;
 import org.chromium.url.GURL;
 
-import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.List;
 
 /** This class provides the utility methods for link to text. */
@@ -140,57 +138,29 @@ public class LinkToTextHelper {
     }
 
     /**
-     * Fetch the existing selectors from all the frames in the current page by recursively iterating
-     * over the frame tree.
+     * Fetches existing text-fragment selectors from the outermost main frame. Subframes are
+     * excluded because top-level `#:~:text=` links do not apply to subframes on navigation and
+     * sweeping cross-origin subframes would mix selectors across origins.
      *
-     * @param tab The tab to get all <link RenderFrameHost> in the current page.
-     * @param callback The {@link Callback} to handle the existing selectors result.
+     * @param tab The tab whose main frame selectors should be fetched.
+     * @param callback The {@link Callback} invoked with `&text=`-joined selectors (or `""`).
      */
-    public static void getExistingSelectorsAllFrames(Tab tab, Callback<String> callback) {
-        List<RenderFrameHost> renderFrameHosts =
-                assumeNonNull(tab.getWebContents()).getMainFrame().getAllRenderFrameHosts();
-        getExistingSelectorsFromFrameAtIndex(
-                new ArrayList<>(), renderFrameHosts, callback, /* index= */ 0);
-    }
-
-    /**
-     * Fetch recursively existing selectors from {@link RenderFrameHost} at index and add results to
-     * the list of selectors.
-     *
-     * @param selectorsList The list of existing selectors in all frames.
-     * @param renderFrameHosts The list of all {@link RenderFrameHost} from the current page.
-     * @param callback The {@link Callback} to handle the existing selectors result.
-     * @param index The index of the item in {@link List<RenderFrameHost>}
-     */
-    private static void getExistingSelectorsFromFrameAtIndex(
-            List<String> selectorsList,
-            List<RenderFrameHost> renderFrameHosts,
-            Callback<String> callback,
-            int index) {
-        if (index >= renderFrameHosts.size()) {
-            String selectors = String.join(ADDITIONAL_TEXT_FRAGMENT_SELECTOR, selectorsList);
-            callback.onResult(selectors);
-            return;
-        }
-
-        RenderFrameHost renderFrameHost = renderFrameHosts.get(index);
+    public static void getExistingSelectorsForMainFrame(Tab tab, Callback<String> callback) {
+        WebContents webContents = tab.getWebContents();
+        RenderFrameHost mainFrame = webContents != null ? webContents.getMainFrame() : null;
         TextFragmentReceiver producer =
-                renderFrameHost.getInterfaceToRendererFrame(TextFragmentReceiver.MANAGER);
-
+                mainFrame != null && mainFrame.isRenderFrameLive()
+                        ? mainFrame.getInterfaceToRendererFrame(TextFragmentReceiver.MANAGER)
+                        : null;
         if (producer == null) {
-            getExistingSelectorsFromFrameAtIndex(
-                    selectorsList, renderFrameHosts, callback, index + 1);
+            callback.onResult("");
             return;
         }
 
         getExistingSelectorsForFrame(
                 producer,
                 (selectors) -> {
-                    if (selectors.length > 0) {
-                        selectorsList.addAll(Arrays.asList(selectors));
-                    }
-                    getExistingSelectorsFromFrameAtIndex(
-                            selectorsList, renderFrameHosts, callback, index + 1);
+                    callback.onResult(String.join(ADDITIONAL_TEXT_FRAGMENT_SELECTOR, selectors));
                     producer.close();
                 });
     }

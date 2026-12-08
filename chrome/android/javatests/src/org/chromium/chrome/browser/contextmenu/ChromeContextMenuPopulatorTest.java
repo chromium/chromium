@@ -265,6 +265,8 @@ public class ChromeContextMenuPopulatorTest {
                             return mUserDataHost;
                         });
         when(mWebContents.getMainFrame()).thenReturn(mRenderFrameHost);
+        when(mNativeDelegate.getRenderFrameHost()).thenReturn(mRenderFrameHost);
+        when(mRenderFrameHost.isOutermostMainFrame()).thenReturn(true);
         when(mWebContents.getTopLevelNativeWindow()).thenReturn(mWindowAndroid);
         when(mItemDelegate.canCurrentTabGoBack()).thenReturn(true);
         when(mItemDelegate.canCurrentTabGoForward()).thenReturn(true);
@@ -2665,6 +2667,82 @@ public class ChromeContextMenuPopulatorTest {
         checkMenuOptions(otherExpected);
         initializePopulator(ChromeContextMenuPopulator.ContextMenuMode.THIN_WEB_VIEW, params);
         checkMenuOptions(otherExpected);
+
+        // Subframes, fenced frames, and blocklisted URLs should omit SHARE_HIGHLIGHT.
+        int[] withoutShareExpected = {
+            R.id.contextmenu_remove_highlight, R.id.contextmenu_learn_more
+        };
+        RenderFrameHost subframeRfh = Mockito.mock(RenderFrameHost.class);
+        when(subframeRfh.isOutermostMainFrame()).thenReturn(false);
+        when(mNativeDelegate.getRenderFrameHost()).thenReturn(subframeRfh);
+        initializePopulator(ChromeContextMenuPopulator.ContextMenuMode.NORMAL, params);
+        checkMenuOptions(withoutShareExpected);
+
+        when(mNativeDelegate.getRenderFrameHost()).thenReturn(mRenderFrameHost);
+        when(mRenderFrameHost.isOutermostMainFrame()).thenReturn(false);
+        initializePopulator(ChromeContextMenuPopulator.ContextMenuMode.NORMAL, params);
+        checkMenuOptions(withoutShareExpected);
+        when(mRenderFrameHost.isOutermostMainFrame()).thenReturn(true);
+
+        ContextMenuParams blocklistedParams =
+                new ContextMenuParams(
+                        /* nativePtr= */ null,
+                        /* menuModelBridge= */ mMenuModelBridge,
+                        ContextMenuDataMediaType.NONE,
+                        ContextMenuDataMediaFlags.MEDIA_NONE,
+                        /* pageUrl= */ new GURL("https://mail.google.com/mail/u/0/"),
+                        /* linkUrl= */ GURL.emptyGURL(),
+                        /* linkText= */ "",
+                        /* unfilteredLinkUrl= */ GURL.emptyGURL(),
+                        /* srcUrl= */ GURL.emptyGURL(),
+                        /* titleText= */ "",
+                        /* referrer= */ null,
+                        /* canSaveMedia= */ false,
+                        /* triggeringTouchXDp= */ 0,
+                        /* triggeringTouchYDp= */ 0,
+                        MenuSourceType.TOUCH,
+                        /* openedFromHighlight= */ true,
+                        /* openedFromInterestFor= */ false,
+                        /* additionalNavigationParams= */ null);
+        initializePopulator(ChromeContextMenuPopulator.ContextMenuMode.NORMAL, blocklistedParams);
+        checkMenuOptions(withoutShareExpected);
+    }
+
+    @Test
+    @SmallTest
+    @UiThreadTest
+    public void testOnItemSelected_shareHighlightUsesPageUrl() {
+        setAllMandatoryFlowsComplete();
+
+        GURL pageUrl = new GURL(PAGE_URL);
+        ContextMenuParams params =
+                new ContextMenuParams(
+                        /* nativePtr= */ null,
+                        /* menuModelBridge= */ mMenuModelBridge,
+                        ContextMenuDataMediaType.NONE,
+                        ContextMenuDataMediaFlags.MEDIA_NONE,
+                        /* pageUrl= */ pageUrl,
+                        /* linkUrl= */ new GURL(LINK_URL),
+                        /* linkText= */ LINK_TEXT,
+                        /* unfilteredLinkUrl= */ new GURL(LINK_URL),
+                        /* srcUrl= */ GURL.emptyGURL(),
+                        /* titleText= */ "",
+                        /* referrer= */ null,
+                        /* canSaveMedia= */ false,
+                        /* triggeringTouchXDp= */ 0,
+                        /* triggeringTouchYDp= */ 0,
+                        MenuSourceType.TOUCH,
+                        /* openedFromHighlight= */ true,
+                        /* openedFromInterestFor= */ false,
+                        /* additionalNavigationParams= */ null);
+        initializePopulator(ChromeContextMenuPopulator.ContextMenuMode.NORMAL, params);
+        mPopulator.onItemSelected(R.id.contextmenu_share_highlight);
+
+        ArgumentCaptor<ShareParams> shareParamsCaptor = ArgumentCaptor.forClass(ShareParams.class);
+        verify(mShareDelegate)
+                .share(shareParamsCaptor.capture(), any(), eq(ShareOrigin.MOBILE_ACTION_MODE));
+        assertEquals(pageUrl.getSpec(), shareParamsCaptor.getValue().getUrl());
+        assertNull(shareParamsCaptor.getValue().getText());
     }
 
     @Test

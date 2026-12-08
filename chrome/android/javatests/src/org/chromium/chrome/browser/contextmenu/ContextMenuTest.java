@@ -1174,7 +1174,11 @@ public class ContextMenuTest {
         ThreadUtils.runOnUiThreadBlocking(
                 () -> {
                     contextMenuHelper.showContextMenuForTesting(
-                            populatorFactory, params, null, tab.getView(), 0);
+                            populatorFactory,
+                            params,
+                            tab.getWebContents().getMainFrame(),
+                            tab.getView(),
+                            0);
                 });
 
         menuShownHelper.waitForCallback(0);

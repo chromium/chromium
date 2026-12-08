@@ -33,6 +33,7 @@ import org.chromium.base.TriState;
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.base.test.util.Features.DisableFeatures;
 import org.chromium.base.test.util.Features.EnableFeatures;
+import org.chromium.blink.mojom.TextFragmentReceiver;
 import org.chromium.chrome.R;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.share.ChromeShareExtras;
@@ -762,5 +763,75 @@ public class LinkToTextCoordinatorTest {
 
         mCallbackCaptor.getValue().onResult(JUnitTestGURLs.EXAMPLE_URL);
         checkShowsShareSheetWithLink(JUnitTestGURLs.EXAMPLE_URL.getSpec() + "#:~:text=selector");
+    }
+
+    @Test
+    public void shareLinkToTextTest_Reshare_SubframeIgnored() {
+        RenderFrameHost mainFrame = Mockito.mock(RenderFrameHost.class);
+        RenderFrameHost subframe = Mockito.mock(RenderFrameHost.class);
+        when(mainFrame.isOutermostMainFrame()).thenReturn(true);
+        when(mWebContents.getMainFrame()).thenReturn(mainFrame);
+
+        ChromeShareExtras subframeReshareExtras =
+                new ChromeShareExtras.Builder()
+                        .setIsReshareHighlightedText(true)
+                        .setRenderFrameHost(subframe)
+                        .build();
+        mLinkToTextCoordinator.initLinkToTextCoordinator(
+                mTab,
+                mShareCallback,
+                subframeReshareExtras,
+                SHARE_START_TIME,
+                VISIBLE_URL,
+                "",
+                false);
+        setReshareRemoteRequestResults("selector");
+        mLinkToTextCoordinator.shareLinkToText();
+
+        verify(mLinkToTextCoordinator, times(0)).reshareHighlightedText();
+        verify(mShareCallback, times(0)).showShareSheet(any(), any(), anyLong());
+    }
+
+    @Test
+    public void shareLinkToTextTest_Reshare_BlocklistUrlIgnored() {
+        mLinkToTextCoordinator.initLinkToTextCoordinator(
+                mTab,
+                mShareCallback,
+                mReshareChromeShareExtras,
+                SHARE_START_TIME,
+                BLOCKLIST_URL,
+                "",
+                false);
+        setReshareRemoteRequestResults("selector");
+        mLinkToTextCoordinator.shareLinkToText();
+
+        verify(mLinkToTextCoordinator, times(0)).reshareHighlightedText();
+        verify(mShareCallback, times(0)).showShareSheet(any(), any(), anyLong());
+    }
+
+    @Test
+    public void getExistingSelectorsForMainFrame_QueriesOnlyMainFrame() {
+        RenderFrameHost mainFrame = Mockito.mock(RenderFrameHost.class);
+        TextFragmentReceiver.Proxy mainProducer = Mockito.mock(TextFragmentReceiver.Proxy.class);
+        when(mWebContents.getMainFrame()).thenReturn(mainFrame);
+        when(mainFrame.isRenderFrameLive()).thenReturn(true);
+        when(mainFrame.getInterfaceToRendererFrame(TextFragmentReceiver.MANAGER))
+                .thenReturn(mainProducer);
+        Mockito.doAnswer(
+                        invocation -> {
+                            TextFragmentReceiver.GetExistingSelectors_Response response =
+                                    invocation.getArgument(0);
+                            response.call(new String[] {"sel1", "sel2"});
+                            return null;
+                        })
+                .when(mainProducer)
+                .getExistingSelectors(any());
+
+        String[] result = new String[1];
+        LinkToTextHelper.getExistingSelectorsForMainFrame(mTab, s -> result[0] = s);
+
+        Assert.assertEquals("sel1&text=sel2", result[0]);
+        verify(mainFrame, times(0)).getAllRenderFrameHosts();
+        verify(mainProducer, times(1)).close();
     }
 }

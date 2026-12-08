@@ -308,7 +308,9 @@ public class AndroidShareSheetController implements ChromeOptionShareCallback {
                         chromeShareExtras,
                         SystemClock.elapsedRealtime(),
                         assertNonNull(params.getUrl()),
-                        assertNonNull(params.getText()),
+                        // TODO(crbug.com/592802825): Restore assertNonNull once highlight re-share
+                        // extracts text before calling ShareDelegate.share().
+                        params.getText() != null ? params.getText() : "",
                         /* includeOriginInTitle= */ true);
         mLinkToTextCoordinator.shareLinkToText();
         return true;
