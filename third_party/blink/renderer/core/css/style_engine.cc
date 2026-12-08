@@ -2660,10 +2660,11 @@ void StyleEngine::ApplyRuleSetInvalidationForTreeScope(
     for (const auto& rule_set : rule_sets) {
       if (rule_set->HasSlottedRules()) {
         invalidate_slotted = true;
-        break;
       }
       if (rule_set->HasPartPseudoRules()) {
         invalidate_part = true;
+      }
+      if (invalidate_slotted && invalidate_part) {
         break;
       }
     }

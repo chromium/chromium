@@ -1,5 +1,0 @@
-This is a testharness.js-based test.
-[FAIL] Mutating a shadow stylesheet containing both ::slotted() and ::part() invalidates ::part()
-  assert_equals: ::part(p) style updates when ::slotted() is in the same shadow stylesheet expected "rgb(0, 128, 0)" but got "rgb(255, 0, 0)"
-Harness: the test ran to completion.
-
