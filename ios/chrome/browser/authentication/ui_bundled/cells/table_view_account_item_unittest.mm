@@ -9,6 +9,7 @@
 
 #import "base/apple/foundation_util.h"
 #import "base/strings/sys_string_conversions.h"
+#import "ios/chrome/browser/shared/ui/table_view/cells/legacy_table_view_cell.h"
 #import "ios/chrome/browser/shared/ui/table_view/content_configuration/table_view_cell_content_configuration.h"
 #import "ios/chrome/browser/signin/ui/avatar/ai_tier_avatar_content_configuration.h"
 #import "ios/chrome/common/ui/table_view/table_view_cells_constants.h"
@@ -110,4 +111,46 @@ TEST_F(AccountControlTableViewItemTest, ShowsAITierRing) {
                   IDS_IOS_ACCOUNT_TABLE_VIEW_ITEM_WITH_EMAIL_GOOGLE_MEMBERSHIP,
                   base::SysNSStringToUTF16(email)),
               cell.accessibilityLabel);
+}
+
+// Tests that `TableViewAccountModeEnabled` sets `UIAccessibilityTraitButton`,
+// while `TableViewAccountModeNonTappable` preserves the item's accessibility
+// traits without adding button or not-enabled traits, including across cell
+// reconfiguration.
+TEST_F(AccountControlTableViewItemTest, AccessibilityTraitsForMode) {
+  TableViewAccountItem* item = [[TableViewAccountItem alloc] initWithType:0];
+  item.image = [[UIImage alloc] init];
+  item.name = @"Name";
+  item.email = @"email";
+
+  LegacyTableViewCell* cell = [[item.cellClass alloc] init];
+  ASSERT_TRUE([cell isMemberOfClass:[LegacyTableViewCell class]]);
+
+  // Default `TableViewAccountModeEnabled` configures a tappable button cell.
+  [item configureCell:cell];
+  EXPECT_TRUE(cell.userInteractionEnabled);
+  EXPECT_EQ(UITableViewCellSelectionStyleDefault, cell.selectionStyle);
+  EXPECT_EQ(UIAccessibilityTraitButton, cell.accessibilityTraits);
+
+  // Reconfiguring the same cell for `TableViewAccountModeNonTappable` keeps
+  // user interaction enabled, suppresses the selection highlight, and clears
+  // `UIAccessibilityTraitButton` without setting
+  // `UIAccessibilityTraitNotEnabled`.
+  item.mode = TableViewAccountModeNonTappable;
+  item.accessibilityTraits = UIAccessibilityTraitStaticText;
+  [item configureCell:cell];
+  EXPECT_TRUE(cell.userInteractionEnabled);
+  EXPECT_EQ(UITableViewCellSelectionStyleNone, cell.selectionStyle);
+  EXPECT_EQ(UIAccessibilityTraitStaticText, cell.accessibilityTraits);
+
+  // Reconfiguring from a cell with `userInteractionEnabled` set to `NO` back
+  // to `TableViewAccountModeEnabled` does not retain
+  // `UIAccessibilityTraitNotEnabled`.
+  cell.userInteractionEnabled = NO;
+  item.mode = TableViewAccountModeEnabled;
+  item.accessibilityTraits = UIAccessibilityTraitNone;
+  [item configureCell:cell];
+  EXPECT_TRUE(cell.userInteractionEnabled);
+  EXPECT_EQ(UITableViewCellSelectionStyleDefault, cell.selectionStyle);
+  EXPECT_EQ(UIAccessibilityTraitButton, cell.accessibilityTraits);
 }

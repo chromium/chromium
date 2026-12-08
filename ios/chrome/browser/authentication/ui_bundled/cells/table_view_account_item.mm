@@ -6,6 +6,7 @@
 
 #import "base/strings/sys_string_conversions.h"
 #import "ios/chrome/browser/shared/ui/symbols/symbols.h"
+#import "ios/chrome/browser/shared/ui/table_view/cells/legacy_table_view_cell.h"
 #import "ios/chrome/browser/shared/ui/table_view/content_configuration/image_content_configuration.h"
 #import "ios/chrome/browser/shared/ui/table_view/content_configuration/table_view_cell_content_configuration.h"
 #import "ios/chrome/browser/signin/ui/avatar/ai_tier_avatar_content_configuration.h"
@@ -89,15 +90,27 @@ constexpr CGFloat kEnterpriseIconPointSize = 20;
   configuration.leadingConfiguration = avatarConfiguration;
   cell.contentConfiguration = configuration;
 
-  cell.userInteractionEnabled = self.mode == TableViewAccountModeEnabled;
+  // Keep user interaction enabled so `LegacyTableViewCell`'s
+  // `-accessibilityTraits` does not add `UIAccessibilityTraitNotEnabled`
+  // (announced as "dimmed" by VoiceOver) for `TableViewAccountModeNonTappable`
+  // or carry it over from a reused disabled cell before reading
+  // `cell.accessibilityTraits`.
+  cell.userInteractionEnabled = YES;
+  switch (self.mode) {
+    case TableViewAccountModeEnabled:
+      cell.accessibilityTraits |= UIAccessibilityTraitButton;
+      break;
+    case TableViewAccountModeNonTappable:
+      // Suppress the tap-highlight background because the row is not tappable.
+      cell.selectionStyle = UITableViewCellSelectionStyleNone;
+      break;
+  }
 
   cell.accessibilityValue =
       (self.detailImage == TableViewAccountDetailImage::kError)
           ? l10n_util::GetNSString(
                 IDS_IOS_ITEM_ACCOUNT_ERROR_BADGE_ACCESSIBILITY_HINT)
           : nil;
-
-  cell.accessibilityTraits |= UIAccessibilityTraitButton;
 
   BOOL isManaged = self.detailImage == TableViewAccountDetailImage::kManaged;
 

@@ -14,7 +14,11 @@
 typedef NS_ENUM(NSInteger, TableViewAccountMode) {
   // The cell can be tappable, and the colors are not dimmed.
   TableViewAccountModeEnabled,
-  // The cell is not tappable, and the colors are not dimmed.
+  // The cell is not tappable, and the colors are not dimmed. Keeps
+  // `userInteractionEnabled` set to `YES` so `LegacyTableViewCell` does not add
+  // `UIAccessibilityTraitNotEnabled`; callers should disallow row highlighting
+  // and selection (via `-tableView:shouldHighlightRowAtIndexPath:` and
+  // `-tableView:willSelectRowAtIndexPath:`) in their `UITableViewDelegate`.
   TableViewAccountModeNonTappable,
 };
 

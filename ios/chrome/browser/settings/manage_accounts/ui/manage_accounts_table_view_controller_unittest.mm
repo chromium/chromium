@@ -4,10 +4,14 @@
 
 #import "ios/chrome/browser/settings/manage_accounts/ui/manage_accounts_table_view_controller.h"
 
+#import <CoreGraphics/CoreGraphics.h>
+#import <UIKit/UIKit.h>
+
 #import "base/apple/foundation_util.h"
 #import "base/functional/callback_helpers.h"
 #import "base/run_loop.h"
 #import "base/strings/sys_string_conversions.h"
+#import "components/signin/public/base/signin_metrics.h"
 #import "components/sync/test/test_sync_service.h"
 #import "components/variations/scoped_variations_ids_provider.h"
 #import "google_apis/gaia/core_account_id.h"
@@ -18,6 +22,7 @@
 #import "ios/chrome/browser/shared/model/profile/test/test_profile_manager_ios.h"
 #import "ios/chrome/browser/shared/public/commands/command_dispatcher.h"
 #import "ios/chrome/browser/shared/public/features/features.h"
+#import "ios/chrome/browser/shared/ui/table_view/legacy_chrome_table_view_controller.h"
 #import "ios/chrome/browser/shared/ui/table_view/legacy_chrome_table_view_controller_test.h"
 #import "ios/chrome/browser/signin/model/authentication_service.h"
 #import "ios/chrome/browser/signin/model/authentication_service_factory.h"
@@ -32,6 +37,7 @@
 #import "ios/web/public/test/web_task_environment.h"
 #import "testing/gmock/include/gmock/gmock.h"
 #import "testing/gtest/include/gtest/gtest.h"
+#import "testing/gtest_mac.h"
 #import "third_party/ocmock/OCMock/OCMock.h"
 #import "third_party/ocmock/gtest_support.h"
 
@@ -139,4 +145,38 @@ TEST_F(ManageAccountsTableViewControllerTest, ShouldNotOfferSignOut) {
   CheckController();
 
   EXPECT_EQ(2, NumberOfSections());
+}
+
+// Tests that the account cell is exposed as static text without button or
+// not-enabled traits and cannot be highlighted or selected.
+TEST_F(ManageAccountsTableViewControllerTest,
+       AccountCellAccessibilityTraitsAndSelection) {
+  FakeSystemIdentity* fake_identity = [FakeSystemIdentity fakeIdentity1];
+  fake_system_identity_manager()->AddIdentity(fake_identity);
+  authentication_service()->SignIn(fake_identity,
+                                   signin_metrics::AccessPoint::kSettings);
+
+  CreateController();
+  CheckController();
+
+  constexpr CGRect kTableViewFrame = {{0, 0}, {320, 480}};
+  controller().tableView.frame = kTableViewFrame;
+  [controller().tableView layoutIfNeeded];
+  NSIndexPath* account_index_path = [NSIndexPath indexPathForRow:0 inSection:0];
+  NSIndexPath* remove_index_path = [NSIndexPath indexPathForRow:1 inSection:0];
+
+  UITableViewCell* account_cell =
+      [controller().tableView cellForRowAtIndexPath:account_index_path];
+  ASSERT_NE(nil, account_cell);
+  EXPECT_EQ(UIAccessibilityTraitStaticText, account_cell.accessibilityTraits);
+  EXPECT_EQ(UITableViewCellSelectionStyleNone, account_cell.selectionStyle);
+  EXPECT_FALSE([controller() tableView:controller().tableView
+         shouldHighlightRowAtIndexPath:account_index_path]);
+  EXPECT_TRUE([controller() tableView:controller().tableView
+        shouldHighlightRowAtIndexPath:remove_index_path]);
+  EXPECT_EQ(nil, [controller() tableView:controller().tableView
+                     willSelectRowAtIndexPath:account_index_path]);
+  EXPECT_NSEQ(remove_index_path,
+              [controller() tableView:controller().tableView
+                  willSelectRowAtIndexPath:remove_index_path]);
 }
