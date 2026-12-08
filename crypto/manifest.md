@@ -332,7 +332,12 @@ Each section is structured like so:
   FIDO/WebAuthn ([source](../device/fido/public_key.cc)), Encrypted Reporting
   ([source](../components/reporting/encryption/primitives.cc)), HTTP Message
   Signatures for Subresource Integrity
-  ([source](../services/network/public/cpp/sri_message_signatures.cc))
+  ([source](../services/network/public/cpp/sri_message_signatures.cc)), FedCM
+  Email Verification Protocol (default ephemeral holder keys and `evt+jwt`
+  verification, accepting `"Ed25519"` and deprecated `"EdDSA"`;
+  [source](../content/browser/webid/delegation/email_verification_request.cc),
+  [source](../content/browser/webid/delegation/evt_verifier.cc),
+  [source](../content/browser/webid/delegation/jwt_signer.cc))
 * Standard: [RFC 8032][rfc-8032]
 
 ### ECDSA (P-256)
@@ -354,9 +359,13 @@ Each section is structured like so:
   [platform_keys_service_nss.cc](../chrome/browser/ash/platform_keys/platform_keys_service_nss.cc))
 * Aliases: ES256, ECDSA-P256, secp256r1, prime256v1, SHA256withECDSA
 * Used: pervasively (including TLS, X.509 certificates, Certificate
-  Transparency, WebCrypto, FIDO/WebAuthn, CRX3, Signed Web Bundles, and
-  hardware-backed unexportable keys). ECDSA with SHA-1 is deprecated and only
-  retained for legacy TLS 1.2 client certificates and WebCrypto.
+  Transparency, WebCrypto, FIDO/WebAuthn, CRX3, Signed Web Bundles,
+  hardware-backed unexportable keys, and FedCM Delegation (`ES256` ephemeral
+  holder keys for SD-JWT `kb+jwt` and Email Verification Protocol;
+  [source](../content/browser/webid/delegation/federated_sd_jwt_handler.cc),
+  [source](../content/browser/webid/delegation/jwt_signer.cc))). ECDSA with
+  SHA-1 is deprecated and only retained for legacy TLS 1.2 client certificates
+  and WebCrypto.
 * Standard: [FIPS 186-5][fips-186-5], [SEC 1][sec-1]
 
 ### ECDSA (P-384)
@@ -414,8 +423,12 @@ Each section is structured like so:
   ([source](../components/webcrypto/algorithms/rsa_ssa.cc)), CRX3
   ([source](../components/crx_file/crx_verifier.cc)), Cast device certificates
   ([source](../components/media_router/common/providers/cast/certificate/cast_cert_validator.cc)),
-  FIDO/WebAuthn, and cloud policy verification
-  ([source](../components/policy/core/common/cloud/cloud_policy_validator.cc))).
+  FIDO/WebAuthn, cloud policy verification
+  ([source](../components/policy/core/common/cloud/cloud_policy_validator.cc)),
+  and FedCM Email Verification Protocol (`RS256` RSA-2048 holder keys when
+  advertised, and `evt+jwt` verification;
+  [source](../content/browser/webid/delegation/email_verification_request.cc),
+  [source](../content/browser/webid/delegation/evt_verifier.cc))).
   RSA-PKCS1-v1.5 with SHA-1 is deprecated.
 * Standard: [RFC 8017][rfc-8017]
 
@@ -462,13 +475,14 @@ Each section is structured like so:
 
 ### RSA Blind Signatures
 
-* Implementations: [anonymous-tokens][anonymous-tokens] (built on
+* Implementations: [`anonymous_tokens`][anonymous-tokens] (built on
   [boringssl][boringssl])
-* Aliases: RSABSSA, RSA-BSSA
-* Used: Private AI blind-signed auth tokens
+* Aliases: RSABSSA, RSA-BSSA, Partially Blind RSA Signatures
+* Used: Private AI blind-signed authentication tokens
   ([source](../components/private_ai/phosphor/blind_sign_auth_factory_impl.cc))
-  via QUICHE ([source](../net/third_party/quiche))
-* Standard: [RFC 9474][rfc-9474]
+  via QUICHE `BlindSignAuth` ([source](../net/third_party/quiche))
+* Standard: [RFC 9474][rfc-9474],
+  [draft-amjad-cfrg-partially-blind-rsa][draft-partially-blind-rsa]
 
 ## Key Exchange
 
@@ -647,16 +661,6 @@ Each section is structured like so:
   ([source](../services/network/trust_tokens/boringssl_trust_token_state.cc))
 * Standard: [Private State Token API][pst-spec] (P-384 VOPRF, related to
   [RFC 9497][rfc-9497])
-
-### RSA Blind Signatures
-
-* Implementations: [`anonymous_tokens`][anonymous-tokens] (built on
-  [boringssl][boringssl])
-* Aliases: RSABSSA, RSA-BSSA, Partially Blind RSA Signatures
-* Used: Private AI blind-signed authentication tokens via QUICHE `BlindSignAuth`
-  ([source](../components/private_ai/phosphor/blind_sign_auth_factory_impl.cc))
-* Standard: [RFC 9474][rfc-9474],
-  [draft-amjad-cfrg-partially-blind-rsa][draft-partially-blind-rsa]
 
 ### ATHM
 
