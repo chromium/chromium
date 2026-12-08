@@ -213,6 +213,8 @@ IN_PROC_BROWSER_TEST_F(AccountSwitchingProfileCreatorBrowserTest,
   EXPECT_FALSE(new_controller->ShowsModalDialog());
   EXPECT_EQ(new_theme_service->GetUserColor(), SK_ColorGREEN);
   histogram_tester.ExpectTotalCount("Signin.Intercept.FRE.Event", 0);
+  histogram_tester.ExpectUniqueSample("Signin.AccountSwitchingPromo.FRE.Event",
+                                      /* kStart */ 0, 1);
 }
 
 // Creates a new signed-in profile, applies a default profile color and shows
@@ -265,6 +267,12 @@ IN_PROC_BROWSER_TEST_F(AccountSwitchingProfileCreatorBrowserTest,
       BrowserUserEducationInterface::From(new_browser)
           ->IsFeaturePromoActive(feature_engagement::kIPHProfileSwitchFeature));
   histogram_tester.ExpectTotalCount("Signin.Intercept.FRE.Event", 0);
+  histogram_tester.ExpectBucketCount("Signin.AccountSwitchingPromo.FRE.Event",
+                                     /* kStart */ 0, 1);
+  histogram_tester.ExpectBucketCount("Signin.AccountSwitchingPromo.FRE.Event",
+                                     /* kShowProfileCustomization */ 5, 1);
+  histogram_tester.ExpectTotalCount("Signin.AccountSwitchingPromo.FRE.Event",
+                                    2);
 }
 
 // Closing the new profile's browser window while Profile Customization is open

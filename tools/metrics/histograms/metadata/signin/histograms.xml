@@ -1054,6 +1054,20 @@ to monitor/debug fetching OAuth2 Token issues. -->
   </summary>
 </histogram>
 
+<histogram name="Signin.AccountSwitchingPromo.FRE.Event"
+    enum="SigninInterceptFREDialogEvent" expires_after="2027-06-01">
+  <owner>rsult@google.com</owner>
+  <owner>chrome-signin-desktop-team@google.com</owner>
+  <summary>
+    Records lifecycle events that occur during the post-creation first run
+    experience dialog launched after accepting the Desktop Smart Account
+    Switching promo (new-profile arm). Recorded when the dialog starts and as
+    each displayed step progresses. Note: when History Sync opt-in is skipped,
+    Profile Customization completion events (done/skip) are not yet emitted
+    until crbug.com/40241939 wires the completion callback.
+  </summary>
+</histogram>
+
 <histogram name="Signin.AccountSwitchingPromo.SwitchedAwayWithin24Hours"
     enum="Boolean" expires_after="2027-04-01">
   <owner>arthurmilchior@chromium.org</owner>

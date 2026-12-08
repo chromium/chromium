@@ -4,6 +4,8 @@
 
 #include "chrome/browser/ui/profiles/signin_intercept_first_run_experience_dialog.h"
 
+#include <string_view>
+
 #include "base/command_line.h"
 #include "base/containers/enum_set.h"
 #include "base/test/bind.h"
@@ -193,12 +195,14 @@ class SigninInterceptFirstRunExperienceDialogBrowserTestBase : public TestBase {
         ProfileCustomizationHandler::CustomizationResult::kSkip);
   }
 
-  void ExpectRecordedEvents(DialogEventSet events) {
+  void ExpectRecordedEvents(
+      DialogEventSet events,
+      std::string_view histogram_name = "Signin.Intercept.FRE.Event") {
     std::vector<base::Bucket> expected_buckets;
     for (DialogEvent event : events) {
       expected_buckets.emplace_back(static_cast<int>(event), 1);
     }
-    EXPECT_THAT(histogram_tester_.GetAllSamples("Signin.Intercept.FRE.Event"),
+    EXPECT_THAT(histogram_tester_.GetAllSamples(histogram_name),
                 ::testing::ContainerEq(expected_buckets));
   }
 
@@ -744,8 +748,13 @@ IN_PROC_BROWSER_TEST_P(SigninInterceptFirstRunExperienceDialogBrowserTest,
   EXPECT_FALSE(user_ed->IsFeaturePromoQueued(
       feature_engagement::kIPHProfileSwitchFeature));
 
-  // Non-intercept access points do not emit `Signin.Intercept.FRE.Event`.
+  // Account switching emits its own FRE histogram instead of
+  // `Signin.Intercept.FRE.Event`.
   ExpectRecordedEvents({});
+  ExpectRecordedEvents(
+      {DialogEvent::kStart, DialogEvent::kShowHistorySyncOptinScreen,
+       DialogEvent::kHistorySyncOptinAccept},
+      "Signin.AccountSwitchingPromo.FRE.Event");
 }
 
 // Applies `default_profile_color` and shows profile customization when
@@ -797,6 +806,12 @@ IN_PROC_BROWSER_TEST_P(SigninInterceptFirstRunExperienceDialogBrowserTest,
       feature_engagement::kIPHProfileSwitchFeature));
 
   ExpectRecordedEvents({});
+  ExpectRecordedEvents(
+      {DialogEvent::kStart, DialogEvent::kShowHistorySyncOptinScreen,
+       DialogEvent::kHistorySyncOptinAccept,
+       DialogEvent::kShowProfileCustomization,
+       DialogEvent::kProfileCustomizationClickDone},
+      "Signin.AccountSwitchingPromo.FRE.Event");
 }
 
 // Skips both History Sync opt-in and Profile Customization when
@@ -842,6 +857,8 @@ IN_PROC_BROWSER_TEST_P(
   EXPECT_FALSE(user_ed->IsFeaturePromoQueued(
       feature_engagement::kIPHProfileSwitchFeature));
   ExpectRecordedEvents({});
+  ExpectRecordedEvents({DialogEvent::kStart},
+                       "Signin.AccountSwitchingPromo.FRE.Event");
 }
 
 // Skips History Sync opt-in and proceeds directly to Profile Customization when
@@ -885,6 +902,9 @@ IN_PROC_BROWSER_TEST_P(
   EXPECT_FALSE(user_ed->IsFeaturePromoQueued(
       feature_engagement::kIPHProfileSwitchFeature));
   ExpectRecordedEvents({});
+  ExpectRecordedEvents(
+      {DialogEvent::kStart, DialogEvent::kShowProfileCustomization},
+      "Signin.AccountSwitchingPromo.FRE.Event");
 }
 
 // Keeps the synced custom theme instead of overwriting it with
@@ -923,6 +943,10 @@ IN_PROC_BROWSER_TEST_P(
   EXPECT_TRUE(close_future.Wait());
   EXPECT_FALSE(controller()->ShowsModalDialog());
   ExpectRecordedEvents({});
+  ExpectRecordedEvents(
+      {DialogEvent::kStart, DialogEvent::kShowProfileCustomization,
+       DialogEvent::kProfileCustomizationClickDone},
+      "Signin.AccountSwitchingPromo.FRE.Event");
 }
 
 INSTANTIATE_TEST_SUITE_P(All,

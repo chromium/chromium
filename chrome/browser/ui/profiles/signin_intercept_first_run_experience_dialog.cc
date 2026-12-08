@@ -4,6 +4,8 @@
 
 #include "chrome/browser/ui/profiles/signin_intercept_first_run_experience_dialog.h"
 
+#include <string_view>
+
 #include "base/check_op.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback.h"
@@ -397,15 +399,19 @@ void SigninInterceptFirstRunExperienceDialog::DoCloseModal() {
 
 void SigninInterceptFirstRunExperienceDialog::RecordDialogEvent(
     DialogEvent event) const {
-  // `Signin.Intercept.FRE.Event` is scoped to sign-in interception flows.
-  // TODO(crbug.com/585132335): Record dialog events for non-intercept flows
-  // (e.g. keyed by `access_point_` or a dedicated entry-point enum mapped from
-  // it).
-  if (access_point_ !=
-      signin_metrics::AccessPoint::kSigninInterceptFirstRunExperience) {
-    return;
+  std::string_view histogram_name;
+  switch (access_point_) {
+    case signin_metrics::AccessPoint::kSigninInterceptFirstRunExperience:
+      histogram_name = "Signin.Intercept.FRE.Event";
+      break;
+    case signin_metrics::AccessPoint::kAccountSwitchingPromo:
+      histogram_name = "Signin.AccountSwitchingPromo.FRE.Event";
+      break;
+    default:
+      NOTREACHED() << "Unsupported access point for FRE dialog metrics: "
+                   << static_cast<int>(access_point_);
   }
-  base::UmaHistogramEnumeration("Signin.Intercept.FRE.Event", event);
+  base::UmaHistogramEnumeration(histogram_name, event);
 }
 
 void SigninInterceptFirstRunExperienceDialog::SetDialogDelegate(
