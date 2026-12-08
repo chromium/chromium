@@ -68,7 +68,7 @@ TextParser::TextParser(const char* wordchars) {
   init(wordchars);
 }
 
-TextParser::TextParser(const w_char* wordchars, int len) {
+TextParser::TextParser(const w_char* wordchars, size_t len) {
   init(wordchars, len);
 }
 
@@ -121,7 +121,7 @@ void TextParser::init(const char* wordchars) {
   }
 }
 
-void TextParser::init(const w_char* wc_utf8, int len) {
+void TextParser::init(const w_char* wc_utf8, size_t len) {
   actual = 0;
   head = 0;
   token = 0;
@@ -188,12 +188,12 @@ bool TextParser::next_token(std::string &t) {
         } else if ((latin1 = get_latin1(line[actual].c_str() + head))) {
           state = 1;
           token = head;
-          head += strlen(latin1);
+          head += strlen(latin1) - 1;
         }
         break;
       case 1:  // wordchar
         if ((latin1 = get_latin1(line[actual].c_str() + head))) {
-          head += strlen(latin1);
+          head += strlen(latin1) - 1;
         } else if ((is_wordchar(APOSTROPHE) ||
                     (is_utf8() && is_wordchar(UTF8_APOS))) &&
                    !line[actual].empty() && line[actual][head] == '\'' &&

@@ -32,7 +32,7 @@ index 4ec377c..cda63f3 100644
  
    // register hash manager and load affix data from aff file
    csconv = nullptr;
-@@ -209,7 +217,15 @@ AffixMgr::AffixMgr(const char* affpath,
+@@ -209,5 +217,13 @@ AffixMgr::AffixMgr(const char* affpath,
      sFlag[i] = nullptr;
    }
  
@@ -42,10 +42,8 @@ index 4ec377c..cda63f3 100644
 +  // original hunspell.
 +  const char* affpath = NULL;
 +  const char* key = NULL;
-+#else
-   memset(contclasses, 0, CONTSIZE * sizeof(char));
 +#endif
- 
++
    if (parse_file(affpath, key)) {
      fprintf(stderr, "Failure loading aff file %s\n", affpath);
 @@ -311,7 +327,44 @@ void AffixMgr::finishFileMgr(FileMgr* afflst) {
@@ -177,7 +175,7 @@ index 4ec377c..cda63f3 100644
 @@ -4734,6 +4808,7 @@ bool AffixMgr::parse_affix(const std::string& line,
                af->getlinenum());
          }
-         dupflags[aflag] += (char)((at == 'S') ? dupSFX : dupPFX);
+         dupflags[aflag] = static_cast<char>(dupflags[aflag] + ((at == 'S') ? dupSFX : dupPFX));
 +#endif
          break;
        }
@@ -234,8 +232,8 @@ index 10a725d..9450560 100644
 +#ifdef HUNSPELL_CHROME_CLIENT
 +  ContClasses         contclasses;
 +#else
-   char contclasses[CONTSIZE];  // flags of possible continuing classes (twofold
-                                // affix)
+   std::bitset<CONTSIZE> contclasses;  // flags of possible continuing classes (twofold
+                                       // affix)
 +#endif
  
   public:
@@ -250,7 +248,7 @@ index 10a725d..9450560 100644
 +#endif
    ~AffixMgr();
    struct hentry* affix_check(const std::string& word,
-                              int start,
+                              size_t start,
 @@ -400,6 +442,10 @@ class AffixMgr {
    int get_fullstrip() const;
  
@@ -340,11 +338,12 @@ index 0603b7d..efa21d3 100644
  class FileMgr {
   protected:
    std::ifstream fin;
-@@ -94,3 +117,4 @@ class FileMgr {
+@@ -94,4 +117,5 @@ class FileMgr {
    int getlinenum();
  };
- #endif
 +#endif
+ #endif
+ #endif
 diff --git a/src/hunspell/hashmgr.cxx b/src/hunspell/hashmgr.cxx
 index 7c22d25..eba3d8e 100644
 --- a/src/hunspell/hashmgr.cxx
@@ -473,7 +472,7 @@ index 7c22d25..eba3d8e 100644
    return 0;
  }
  
-@@ -506,6 +576,12 @@ int HashMgr::get_clen_and_captype(const std::string& word, int* captype) {
+@@ -506,12 +576,18 @@ size_t HashMgr::get_clen_and_captype(const std::string& word, int* captype) {
  
  // remove word (personal dictionary function for standalone applications)
  int HashMgr::remove(const std::string& word) {
@@ -484,6 +483,12 @@ index 7c22d25..eba3d8e 100644
 +      custom_word_to_affix_id_map_.erase(iter);
 +#else
    struct hentry* dp = lookup(word.c_str(), word.size());
+   if (!dp) {
+     // Affixed forms need their own entry to override the generating rule.
+     if (add(word))
+       return 1;
+     dp = lookup(word.c_str(), word.size());
+   }
    while (dp) {
      if ((dp->alen == 0 || !TESTAFF(dp->astr, forbiddenword, dp->alen)) &&
 @@ -522,6 +598,7 @@ int HashMgr::remove(const std::string& word) {
@@ -563,21 +568,21 @@ index 7c22d25..eba3d8e 100644
  
  // the hash function is a simple load and rotate
  // algorithm borrowed
- int HashMgr::hash(const char* word, size_t len) const {
+ size_t HashMgr::hash(const char* word, size_t len) const {
 +#ifdef HUNSPELL_CHROME_CLIENT
 +    return 0;
 +#else
    unsigned long hv = 0;
    size_t i = 0;
    while (i < 4 && i < len)
-@@ -770,6 +893,7 @@ int HashMgr::hash(const char* word, size_t len) const {
+@@ -770,6 +893,7 @@ size_t HashMgr::hash(const char* word, size_t len) const {
      hv ^= word[i++];
    }
    return (unsigned long)hv % tableptr.size();
 +#endif
  }
  
- int HashMgr::decode_flags(unsigned short** result, const std::string& flags, FileMgr* af) const {
+ size_t HashMgr::decode_flags(unsigned short** result, const std::string& flags, FileMgr* af) const {
 @@ -1012,7 +1136,12 @@ int HashMgr::load_config(const char* affpath, const char* key) {
    int firstline = 1;
  
@@ -818,7 +823,7 @@ index dbb2c3d..ae47036 100644
 +#endif
 +
    int add_hidden_capitalized_word(const std::string& word,
-                                   int wcl,
+                                   size_t wcl,
                                    unsigned short* flags,
 diff --git a/src/hunspell/htypes.hxx b/src/hunspell/htypes.hxx
 index 8fd2215..8899294 100644
@@ -1203,8 +1208,8 @@ index 3088f42..64797e8 100644
    // register affix manager and check in string of chars to
    // try when building candidate suggestions
    pAMgr = aptr;
-@@ -501,6 +606,18 @@ int SuggestMgr::replchars(std::vector<std::string>& wlst,
-   int wl = word.size();
+@@ -501,6 +606,18 @@ size_t SuggestMgr::replchars(std::vector<std::string>& wlst,
+   size_t wl = word.size();
    if (wl < 2 || !pAMgr)
      return wlst.size();
 +
@@ -1222,7 +1227,7 @@ index 3088f42..64797e8 100644
    const std::vector<replentry>& reptable = pAMgr->get_reptable();
    auto replchars_start = std::chrono::steady_clock::now();
    for (const auto& entry : reptable) {
-@@ -522,6 +639,7 @@ int SuggestMgr::replchars(std::vector<std::string>& wlst,
+@@ -522,6 +639,7 @@ size_t SuggestMgr::replchars(std::vector<std::string>& wlst,
        candidate.assign(word, 0, r);
        candidate.append(entry.outstrings[type]);
        candidate.append(word, r + entry.pattern.size(), std::string::npos);

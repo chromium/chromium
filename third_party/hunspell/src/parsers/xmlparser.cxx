@@ -75,7 +75,7 @@ XMLParser::XMLParser(const char* wordchars)
     , pattern_num(0), pattern2_num(0), pattern3_num(0), prevstate(0), checkattr(0), quotmark(0) {
 }
 
-XMLParser::XMLParser(const w_char* wordchars, int len)
+XMLParser::XMLParser(const w_char* wordchars, size_t len)
     : TextParser(wordchars, len)
     , pattern_num(0), pattern2_num(0), pattern3_num(0), prevstate(0), checkattr(0), quotmark(0) {
 }
@@ -86,7 +86,7 @@ int XMLParser::look_pattern(const char* p[][2], unsigned int len, int column) {
   for (unsigned int i = 0; i < len; i++) {
     const char* j = line[actual].c_str() + head;
     const char* k = p[i][column];
-    while ((*k != '\0') && (tolower(*j) == *k)) {
+    while ((*k != '\0') && (tolower((unsigned char)*j) == *k)) {
       j++;
       k++;
     }
@@ -127,14 +127,14 @@ bool XMLParser::next_token(const char* PATTERN[][2],
         } else if ((latin1 = get_latin1(line[actual].c_str() + head))) {
           state = ST_WORD;
           token = head;
-          head += strlen(latin1);
+          head += strlen(latin1) - 1;
         } else if (line[actual][head] == '&') {
           state = ST_CHAR_ENTITY;
         }
         break;
       case ST_WORD:  // wordchar
         if ((latin1 = get_latin1(line[actual].c_str() + head))) {
-          head += strlen(latin1);
+          head += strlen(latin1) - 1;
         } else if ((is_wordchar(APOSTROPHE) ||
                     (is_utf8() && is_wordchar(UTF8_APOS))) &&
                    strncmp(line[actual].c_str() + head, ENTITY_APOS,
@@ -201,7 +201,7 @@ bool XMLParser::next_token(const char* PATTERN[][2],
         }
         break;
       case ST_CHAR_ENTITY:  // SGML element
-        if ((tolower(line[actual][head]) == ';')) {
+        if ((tolower((unsigned char)line[actual][head]) == ';')) {
           state = prevstate;
           if (head)
             head--;

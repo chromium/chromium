@@ -1,7 +1,8 @@
 Name: hunspell
 URL: http://hunspell.sourceforge.net/
-Version: v1.7.5
-Update Mechanism: Manual
+Version: v1.7.6
+Revision: 15faca15532b34db3106d50f162e5edc2503d6d6
+Update Mechanism: Autoroll
 CPEPrefix: cpe:/a:hunspell_project:hunspell
 License: MPL-1.1
 License Android Compatible: yes

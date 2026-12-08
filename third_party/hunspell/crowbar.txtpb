@@ -1,9 +1,10 @@
 upstream {
-  version: "v1.7.5"
+  version: "v1.7.6"
+  not_valid_until: "2026-11-09T19:25:50Z"
   artifacts {
     git {
       repository: "https://github.com/hunspell/hunspell"
-      commit: "e8342700b4dde06130cdbba75f7e6500ffa58864"
+      commit: "15faca15532b34db3106d50f162e5edc2503d6d6"
     }
   }
 }
