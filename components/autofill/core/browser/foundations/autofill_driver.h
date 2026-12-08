@@ -408,11 +408,11 @@ class AutofillDriver {
   virtual void ScrollFieldIntoView(FieldGlobalId field_id) = 0;
 
   // Loads `script` in this driver's frame's current document to detect, read
-  // and fill custom form controls. `callback` is run with whether the script
-  // was loaded successfully.
+  // and fill custom form controls. `callback` is run with the result.
   virtual void LoadCustomFormControlScript(
       const std::string& script,
-      base::OnceCallback<void(bool success)> callback) = 0;
+      base::OnceCallback<void(mojom::CustomFormControlOperationResult)>
+          callback) = 0;
 
   // Returns whether a value of type `filled_type` can be filled into `field`
   // from a fill operation triggered on `trigger_origin`, according to the

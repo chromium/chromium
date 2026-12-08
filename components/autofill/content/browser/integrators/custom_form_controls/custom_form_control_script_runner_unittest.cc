@@ -111,7 +111,8 @@ class CustomFormControlScriptRunnerTest
     // extracted. Without these replies, the mojo responders are dropped without
     // running.
     ON_CALL(agent_, LoadUnsafeScript)
-        .WillByDefault(base::test::RunOnceCallbackRepeatedly<2>(true));
+        .WillByDefault(base::test::RunOnceCallbackRepeatedly<2>(
+            mojom::CustomFormControlOperationResult::kSuccess));
     ON_CALL(agent_, DetectCustomFormControls)
         .WillByDefault(
             [](const blink::DocumentToken&,
@@ -320,8 +321,9 @@ TEST_F(CustomFormControlScriptRunnerTest, LoadsScriptIntoRenderer) {
   base::RunLoop run_loop;
   EXPECT_CALL(agent, LoadUnsafeScript(main_rfh()->GetDocumentToken(),
                                       "example script", _))
-      .WillOnce(
-          DoAll(RunClosure(run_loop.QuitClosure()), RunOnceCallback<2>(true)));
+      .WillOnce(DoAll(RunClosure(run_loop.QuitClosure()),
+                      RunOnceCallback<2>(
+                          mojom::CustomFormControlOperationResult::kSuccess)));
   SeeForms();
   run_loop.Run();
 }
@@ -829,6 +831,43 @@ TEST_F(CustomFormControlScriptRunnerTest, LogsClosePopoverResults) {
       BucketsAre(
           Bucket(mojom::CustomFormControlOperationResult::kSuccess, 1),
           Bucket(mojom::CustomFormControlOperationResult::kScriptError, 1)));
+}
+
+// Tests that the result of loading the script is logged.
+TEST_F(CustomFormControlScriptRunnerTest, LogsLoadScriptResult) {
+  base::HistogramTester histogram_tester;
+  ASSERT_TRUE(LoadScript());
+  EXPECT_TRUE(base::test::RunUntil([&histogram_tester] {
+    return histogram_tester
+               .GetAllSamples(
+                   "Autofill.CustomFormControls.OperationResult.LoadScript")
+               .size() == 1;
+  }));
+  EXPECT_THAT(
+      histogram_tester.GetAllSamples(
+          "Autofill.CustomFormControls.OperationResult.LoadScript"),
+      BucketsAre(Bucket(mojom::CustomFormControlOperationResult::kSuccess, 1)));
+}
+
+// Tests that a failure to load the script is logged, without load latency.
+TEST_F(CustomFormControlScriptRunnerTest, LogsLoadScriptFailure) {
+  base::HistogramTester histogram_tester;
+  EXPECT_CALL(agent(), LoadUnsafeScript)
+      .WillOnce(RunOnceCallback<2>(
+          mojom::CustomFormControlOperationResult::kScriptError));
+  ASSERT_TRUE(LoadScript());
+  EXPECT_TRUE(base::test::RunUntil([&histogram_tester] {
+    return histogram_tester
+               .GetAllSamples(
+                   "Autofill.CustomFormControls.OperationResult.LoadScript")
+               .size() == 1;
+  }));
+  EXPECT_THAT(histogram_tester.GetAllSamples(
+                  "Autofill.CustomFormControls.OperationResult.LoadScript"),
+              BucketsAre(Bucket(
+                  mojom::CustomFormControlOperationResult::kScriptError, 1)));
+  histogram_tester.ExpectTotalCount(
+      "Autofill.CustomFormControls.ScriptLoadLatency", 0);
 }
 
 }  // namespace

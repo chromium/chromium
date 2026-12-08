@@ -552,7 +552,8 @@ void AutofillDriverIOS::ExtractLabeledTextNodeValue(
 
 void AutofillDriverIOS::LoadCustomFormControlScript(
     const std::string& script,
-    base::OnceCallback<void(bool success)> callback) {
+    base::OnceCallback<void(mojom::CustomFormControlOperationResult)>
+        callback) {
   NOTIMPLEMENTED();
 }
 

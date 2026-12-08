@@ -325,16 +325,17 @@ interface CustomFormControlAgent {
   // a navigation to the renderer, but before it learned that the navigation
   // committed. Then the call names the previous document, which isn't the
   // current document anymore when the call arrives. In that case, this does
-  // nothing and `success` is false. Otherwise, any previous script is dropped,
-  // even if loading fails, and `success` is false if the script couldn't be
-  // loaded, e.g. because it threw or didn't declare the expected entry point.
+  // nothing and `result` is `kDocumentGone`. Otherwise, any previous script is
+  // dropped, even if loading fails, and `result` is `kScriptError` if the
+  // script couldn't be loaded, e.g. because it threw or didn't declare the
+  // expected entry point.
   // Scripts are dropped when a new document is committed.
   //
   // Unsafe: the script can read and change the frame's DOM, and how to make
   // that safe is still open. Only for prototyping behind
   // `features::kAutofillCustomFormControlScripts`.
   LoadUnsafeScript(blink.mojom.DocumentToken document, string script)
-      => (bool success);
+      => (CustomFormControlOperationResult result);
 
   // Returns the custom form controls (for now, custom selects) that the loaded
   // script finds in `document`. `controls` is empty if no script is loaded, if

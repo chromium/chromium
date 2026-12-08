@@ -289,7 +289,8 @@ class ContentAutofillDriver : public AutofillDriver,
   // autofill::AutofillDriver:
   void LoadCustomFormControlScript(
       const std::string& script,
-      base::OnceCallback<void(bool success)> callback) override;
+      base::OnceCallback<void(mojom::CustomFormControlOperationResult)>
+          callback) override;
   void TriggerFormExtractionInDriverFrame(
       AutofillDriverRouterAndFormForestPassKey pass_key,
       bool force) override;

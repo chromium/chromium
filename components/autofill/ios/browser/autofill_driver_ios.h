@@ -171,7 +171,8 @@ class AutofillDriverIOS final : public AutofillDriver,
   void ScrollFieldIntoView(FieldGlobalId field_id) override;
   void LoadCustomFormControlScript(
       const std::string& script,
-      base::OnceCallback<void(bool success)> callback) override;
+      base::OnceCallback<void(mojom::CustomFormControlOperationResult)>
+          callback) override;
 
   bool is_processed() const { return processed_; }
   void set_processed(bool processed) { processed_ = processed; }

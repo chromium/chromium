@@ -20,6 +20,8 @@ namespace {
 
 std::string_view GetOperationName(CustomFormControlOperation operation) {
   switch (operation) {
+    case CustomFormControlOperation::kLoadScript:
+      return "LoadScript";
     case CustomFormControlOperation::kSetValue:
       return "SetValue";
     case CustomFormControlOperation::kClosePopover:
@@ -34,11 +36,14 @@ void LogCustomFormControlFillLatency(base::TimeDelta latency) {
   base::UmaHistogramTimes("Autofill.CustomFormControls.FillLatency", latency);
 }
 
-base::OnceCallback<void(bool success)>
+base::OnceCallback<void(mojom::CustomFormControlOperationResult)>
 CreateCustomFormControlScriptLoadLoggingCallback() {
   return base::BindOnce(
-      [](base::TimeTicks load_start_time, bool success) {
-        if (success) {
+      [](base::TimeTicks load_start_time,
+         mojom::CustomFormControlOperationResult result) {
+        LogCustomFormControlOperationResult(
+            CustomFormControlOperation::kLoadScript, result);
+        if (result == mojom::CustomFormControlOperationResult::kSuccess) {
           base::UmaHistogramTimes(
               "Autofill.CustomFormControls.ScriptLoadLatency",
               base::TimeTicks::Now() - load_start_time);

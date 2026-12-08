@@ -4762,12 +4762,12 @@ Called by update_autofill_enums.py. This is a manual comment.-->
   <owner>fleimgruber@google.com</owner>
   <owner>chrome-autofill-alerts@google.com</owner>
   <summary>
-    Records the result of a {Operation} call of the custom form control script
-    in the renderer. Recorded once per reply; not recorded if the renderer never
-    replies.
+    Records the result of a {Operation} call of the custom form control script.
+    Recorded once per reply; not recorded if the renderer never replies.
   </summary>
   <token key="Operation">
     <variant name="ClosePopover"/>
+    <variant name="LoadScript"/>
     <variant name="SetValue"/>
   </token>
 </histogram>

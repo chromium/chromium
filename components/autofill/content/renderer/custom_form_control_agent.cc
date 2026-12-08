@@ -57,7 +57,8 @@ void CustomFormControlAgent::LoadUnsafeScript(
     const std::string& script,
     LoadUnsafeScriptCallback callback) {
   if (!IsCurrentDocument(document)) {
-    std::move(callback).Run(false);
+    std::move(callback).Run(
+        mojom::CustomFormControlOperationResult::kDocumentGone);
     return;
   }
   const bool success = executor_.LoadScript(script);
@@ -68,7 +69,9 @@ void CustomFormControlAgent::LoadUnsafeScript(
     // affected forms.
     autofill_agent_->TriggerFormExtraction(/*force=*/false);
   }
-  std::move(callback).Run(success);
+  std::move(callback).Run(
+      success ? mojom::CustomFormControlOperationResult::kSuccess
+              : mojom::CustomFormControlOperationResult::kScriptError);
 }
 
 void CustomFormControlAgent::DetectCustomFormControls(

@@ -88,10 +88,12 @@ class MockAutofillDriver : public TestAutofillDriver {
               TriggerFormExtractionInAllFrames,
               (bool, base::OnceCallback<void(bool)>),
               (override));
-  MOCK_METHOD(void,
-              LoadCustomFormControlScript,
-              (const std::string&, base::OnceCallback<void(bool)>),
-              (override));
+  MOCK_METHOD(
+      void,
+      LoadCustomFormControlScript,
+      (const std::string&,
+       base::OnceCallback<void(mojom::CustomFormControlOperationResult)>),
+      (override));
 };
 
 class MockFieldClassificationModelHandler
@@ -991,8 +993,8 @@ TEST_F(AutofillManagerTest,
                               /*removed_forms=*/{}, /*expectation=*/forms);
 }
 
-// Tests that the custom form control script load latency is recorded when the
-// script was loaded successfully.
+// Tests that the custom form control script load result and latency are
+// recorded when the script was loaded successfully.
 TEST_F(AutofillManagerTest, OnFormsSeen_RecordsCustomFormControlScriptLatency) {
   base::test::ScopedFeatureList feature_list{
       features::kAutofillCustomFormControlExtraction};
@@ -1004,11 +1006,41 @@ TEST_F(AutofillManagerTest, OnFormsSeen_RecordsCustomFormControlScriptLatency) {
   std::vector<FormData> forms = CreateTestForms(1);
 
   EXPECT_CALL(autofill_driver(), LoadCustomFormControlScript)
-      .WillOnce(RunOnceCallback<1>(true));
+      .WillOnce(RunOnceCallback<1>(
+          mojom::CustomFormControlOperationResult::kSuccess));
   OnFormsSeenWithExpectations(autofill_manager(), /*updated_forms=*/forms,
                               /*removed_forms=*/{}, /*expectation=*/forms);
   histogram_tester.ExpectTotalCount(
       "Autofill.CustomFormControls.ScriptLoadLatency", 1);
+  EXPECT_THAT(histogram_tester.GetAllSamples(
+                  "Autofill.CustomFormControls.OperationResult.LoadScript"),
+              base::BucketsAre(base::Bucket(
+                  mojom::CustomFormControlOperationResult::kSuccess, 1)));
+}
+
+// Tests that a failure to load the custom form control script is recorded,
+// without latency.
+TEST_F(AutofillManagerTest, OnFormsSeen_RecordsCustomFormControlScriptFailure) {
+  base::test::ScopedFeatureList feature_list{
+      features::kAutofillCustomFormControlExtraction};
+  base::HistogramTester histogram_tester;
+  autofill_client().set_last_committed_primary_main_frame_url(
+      GURL("https://example.com/"));
+  autofill_client().GetCustomFormControlScriptIndex()->SetEntries(
+      {{.host = "example.com", .script = "const x = 1;"}});
+  std::vector<FormData> forms = CreateTestForms(1);
+
+  EXPECT_CALL(autofill_driver(), LoadCustomFormControlScript)
+      .WillOnce(RunOnceCallback<1>(
+          mojom::CustomFormControlOperationResult::kScriptError));
+  OnFormsSeenWithExpectations(autofill_manager(), /*updated_forms=*/forms,
+                              /*removed_forms=*/{}, /*expectation=*/forms);
+  histogram_tester.ExpectTotalCount(
+      "Autofill.CustomFormControls.ScriptLoadLatency", 0);
+  EXPECT_THAT(histogram_tester.GetAllSamples(
+                  "Autofill.CustomFormControls.OperationResult.LoadScript"),
+              base::BucketsAre(base::Bucket(
+                  mojom::CustomFormControlOperationResult::kScriptError, 1)));
 }
 
 // Ensure that `FieldClassificationModelHandler`s are called when parsing the

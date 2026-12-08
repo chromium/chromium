@@ -27,33 +27,49 @@ class CustomFormControlMetricsTest : public testing::Test {
 // was created if the script was loaded.
 TEST_F(CustomFormControlMetricsTest, ScriptLoadLoggingCallback_Success) {
   base::HistogramTester histogram_tester;
-  base::OnceCallback<void(bool)> callback =
+  base::OnceCallback<void(mojom::CustomFormControlOperationResult)> callback =
       CreateCustomFormControlScriptLoadLoggingCallback();
   task_environment_.FastForwardBy(base::Milliseconds(30));
-  std::move(callback).Run(true);
+  std::move(callback).Run(mojom::CustomFormControlOperationResult::kSuccess);
   histogram_tester.ExpectUniqueTimeSample(
       "Autofill.CustomFormControls.ScriptLoadLatency", base::Milliseconds(30),
       1);
+  EXPECT_THAT(histogram_tester.GetAllSamples(
+                  "Autofill.CustomFormControls.OperationResult.LoadScript"),
+              base::BucketsAre(base::Bucket(
+                  mojom::CustomFormControlOperationResult::kSuccess, 1)));
 }
 
 // Tests that the script load logging callback logs no latency if the script
 // wasn't loaded.
 TEST_F(CustomFormControlMetricsTest, ScriptLoadLoggingCallback_Failure) {
   base::HistogramTester histogram_tester;
-  CreateCustomFormControlScriptLoadLoggingCallback().Run(false);
+  CreateCustomFormControlScriptLoadLoggingCallback().Run(
+      mojom::CustomFormControlOperationResult::kScriptError);
   histogram_tester.ExpectTotalCount(
       "Autofill.CustomFormControls.ScriptLoadLatency", 0);
+  EXPECT_THAT(histogram_tester.GetAllSamples(
+                  "Autofill.CustomFormControls.OperationResult.LoadScript"),
+              base::BucketsAre(base::Bucket(
+                  mojom::CustomFormControlOperationResult::kScriptError, 1)));
 }
 
 // Tests that the results of operations are logged to their histograms.
 TEST_F(CustomFormControlMetricsTest, OperationResult) {
   base::HistogramTester histogram_tester;
   LogCustomFormControlOperationResult(
+      CustomFormControlOperation::kLoadScript,
+      mojom::CustomFormControlOperationResult::kScriptError);
+  LogCustomFormControlOperationResult(
       CustomFormControlOperation::kSetValue,
       mojom::CustomFormControlOperationResult::kOptionNotFound);
   LogCustomFormControlOperationResult(
       CustomFormControlOperation::kClosePopover,
       mojom::CustomFormControlOperationResult::kSuccess);
+  EXPECT_THAT(histogram_tester.GetAllSamples(
+                  "Autofill.CustomFormControls.OperationResult.LoadScript"),
+              base::BucketsAre(base::Bucket(
+                  mojom::CustomFormControlOperationResult::kScriptError, 1)));
   EXPECT_THAT(
       histogram_tester.GetAllSamples(
           "Autofill.CustomFormControls.OperationResult.SetValue"),

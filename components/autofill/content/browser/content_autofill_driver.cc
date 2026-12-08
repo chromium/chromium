@@ -14,6 +14,7 @@
 #include "base/barrier_callback.h"
 #include "base/check_deref.h"
 #include "base/feature_list.h"
+#include "base/functional/bind.h"
 #include "base/functional/callback.h"
 #include "base/functional/callback_helpers.h"
 #include "base/logging.h"
@@ -30,6 +31,7 @@
 #include "components/autofill/core/common/autofill_features.h"
 #include "components/autofill/core/common/autofill_util.h"
 #include "components/autofill/core/common/form_data_predictions.h"
+#include "components/autofill/core/common/mojom/autofill_types.mojom-shared.h"
 #include "components/autofill/core/common/signatures.h"
 #include "components/autofill/core/common/unique_ids.h"
 #include "content/public/browser/render_frame_host.h"
@@ -447,9 +449,11 @@ void ContentAutofillDriver::ExtractLabeledTextNodeValue(
 
 void ContentAutofillDriver::LoadCustomFormControlScript(
     const std::string& script,
-    base::OnceCallback<void(bool success)> callback) {
+    base::OnceCallback<void(mojom::CustomFormControlOperationResult)>
+        callback) {
   if (!IsActive()) {
-    std::move(callback).Run(false);
+    std::move(callback).Run(
+        mojom::CustomFormControlOperationResult::kDocumentGone);
     return;
   }
   GetCustomFormControlAgent()->LoadUnsafeScript(

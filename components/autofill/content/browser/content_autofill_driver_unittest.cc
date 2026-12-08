@@ -1116,14 +1116,35 @@ TEST_F(ContentAutofillDriverTest, ExtractLabeledTextNodeValue_Success) {
 // Tests that `LoadCustomFormControlScript()` forwards the script to the main
 // frame's `CustomFormControlAgent` and forwards the agent's reply.
 TEST_F(ContentAutofillDriverTest, LoadCustomFormControlScript) {
-  base::test::TestFuture<bool> loaded;
+  base::test::TestFuture<mojom::CustomFormControlOperationResult> loaded;
   EXPECT_CALL(custom_form_control_agent(main_frame()),
               LoadUnsafeScript(main_frame()->GetDocumentToken(), "script1", _))
-      .WillOnce(RunOnceCallback<2>(true));
+      .WillOnce(RunOnceCallback<2>(
+          mojom::CustomFormControlOperationResult::kSuccess));
   driver(main_frame())
       .browser_events()
       .LoadCustomFormControlScript("script1", loaded.GetCallback());
-  EXPECT_TRUE(loaded.Get());
+  EXPECT_EQ(loaded.Get(), mojom::CustomFormControlOperationResult::kSuccess);
+}
+
+// Tests that `LoadCustomFormControlScript()` replies `kDocumentGone` without
+// loading the script if the frame is inactive.
+TEST_F(ContentAutofillDriverTest, LoadCustomFormControlScript_InactiveFrame) {
+  content::test::ScopedPrerenderWebContentsDelegate web_contents_delegate(
+      *web_contents());
+  NavigateAndCommit(GURL("https://a.test/"));
+  content::RenderFrameHost* rfh =
+      content::WebContentsTester::For(web_contents())
+          ->AddPrerenderAndCommitNavigation(GURL("https://a.test/prerender"));
+  ASSERT_NE(rfh->GetLifecycleState(),
+            content::RenderFrameHost::LifecycleState::kActive);
+
+  base::test::TestFuture<mojom::CustomFormControlOperationResult> loaded;
+  EXPECT_CALL(custom_form_control_agent(rfh), LoadUnsafeScript).Times(0);
+  driver(rfh).browser_events().LoadCustomFormControlScript(
+      "script1", loaded.GetCallback());
+  EXPECT_EQ(loaded.Get(),
+            mojom::CustomFormControlOperationResult::kDocumentGone);
 }
 
 class MockAutofillVisibilityObserver

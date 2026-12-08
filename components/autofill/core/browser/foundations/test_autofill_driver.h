@@ -105,7 +105,8 @@ class TestAutofillDriverTemplate : public T {
   void ScrollFieldIntoView(FieldGlobalId field_id) override {}
   void LoadCustomFormControlScript(
       const std::string& script,
-      base::OnceCallback<void(bool success)> callback) override {}
+      base::OnceCallback<void(mojom::CustomFormControlOperationResult)>
+          callback) override {}
 
   base::flat_set<FieldGlobalId> ApplyFormAction(
       mojom::FormActionType action_type,
