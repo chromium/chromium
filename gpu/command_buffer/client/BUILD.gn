@@ -328,30 +328,6 @@ source_set("webgpu_sources") {
   }
 }
 
-# Library emulates GLES2 using command_buffers.
-component("gles2_implementation_no_check") {
-  sources = gles2_implementation_source_files
-
-  defines = [ "GLES2_IMPL_IMPLEMENTATION" ]
-  if (enable_gpu_client_logging) {
-    defines += [ "GPU_ENABLE_CLIENT_LOGGING" ]
-  }
-
-  deps = [
-    ":client",
-    ":gles2_cmd_helper",
-    ":gles2_interface",
-    "//base",
-    "//cc/paint",
-    "//gpu/command_buffer/common",
-    "//gpu/command_buffer/common:gles2",
-    "//gpu/command_buffer/common:gles2_utils",
-    "//ui/gfx",
-    "//ui/gfx:color_space",
-    "//ui/gfx/geometry",
-  ]
-}
-
 component("gles2_c_lib") {
   sources = gles2_c_lib_source_files
   defines = [ "GLES2_C_LIB_IMPLEMENTATION" ]
