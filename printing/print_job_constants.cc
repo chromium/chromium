@@ -232,10 +232,6 @@ const uint32_t kInvalidPageIndex = std::numeric_limits<int>::max();
 const uint32_t kMaxPageCount = std::numeric_limits<int>::max();
 
 #if BUILDFLAG(IS_CHROMEOS)
-// If set, contains OAuth token that must be used during communication with the
-// printer.
-const char kSettingChromeOSAccessOAuthToken[] = "chromeos-access-oauth-token";
-
 // These correspond to IPP 'client-info' attribute and member attributes. If
 // set, 'client-info' will be sent in the IPP print job.
 const char kSettingIppClientInfo[] = "ipp-client-info";

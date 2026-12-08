@@ -21,7 +21,6 @@
 #include "printing/backend/print_backend.h"
 #include "printing/backend/print_backend_consts.h"
 #include "printing/backend/print_backend_utils.h"
-#include "printing/print_job_constants.h"
 #include "url/gurl.h"
 
 #if BUILDFLAG(IS_LINUX)
@@ -109,12 +108,6 @@ class CupsPrinterImpl : public CupsPrinter {
       return false;
 
 #if BUILDFLAG(IS_CHROMEOS)
-    // OAuth token passed to CUPS as IPP attribute, see b/200086039.
-    if (name &&
-        UNSAFE_TODO(strcmp(name, kSettingChromeOSAccessOAuthToken)) == 0) {
-      return true;
-    }
-
     // Special case for the IPP 'client-info' collection because
     // cupsCheckDestSupported will not report it as supported even when it is.
     // See http://b/238761330.

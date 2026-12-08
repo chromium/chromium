@@ -326,7 +326,6 @@ PrintSettings& PrintSettings::operator=(const PrintSettings& settings) {
 #if BUILDFLAG(IS_CHROMEOS)
   send_user_info_ = settings.send_user_info_;
   username_ = settings.username_;
-  oauth_token_ = settings.oauth_token_;
   pin_value_ = settings.pin_value_;
   client_infos_ = settings.client_infos_;
 #endif  // BUILDFLAG(IS_CHROMEOS)
@@ -355,9 +354,8 @@ bool PrintSettings::operator==(const PrintSettings& other) const {
 #endif
 #if BUILDFLAG(IS_CHROMEOS)
                   ,
-                  send_user_info_, username_, oauth_token_, pin_value_,
-                  client_infos_, printer_manually_selected_,
-                  printer_status_reason_
+                  send_user_info_, username_, pin_value_, client_infos_,
+                  printer_manually_selected_, printer_status_reason_
 #endif
                   ) ==
          std::tie(other.ranges_, other.selection_only_, other.margin_type_,
@@ -379,9 +377,9 @@ bool PrintSettings::operator==(const PrintSettings& other) const {
 #endif
 #if BUILDFLAG(IS_CHROMEOS)
                   ,
-                  other.send_user_info_, other.username_, other.oauth_token_,
-                  other.pin_value_, other.client_infos_,
-                  other.printer_manually_selected_, other.printer_status_reason_
+                  other.send_user_info_, other.username_, other.pin_value_,
+                  other.client_infos_, other.printer_manually_selected_,
+                  other.printer_status_reason_
 #endif
          );
 }
@@ -419,7 +417,6 @@ void PrintSettings::Clear() {
 #if BUILDFLAG(IS_CHROMEOS)
   send_user_info_ = false;
   username_.clear();
-  oauth_token_.clear();
   pin_value_.clear();
   client_infos_.clear();
 #endif  // BUILDFLAG(IS_CHROMEOS)

@@ -30,7 +30,6 @@
 #include "printing/metafile.h"
 #include "printing/mojom/print.mojom.h"
 #include "printing/page_setup.h"
-#include "printing/print_job_constants.h"
 #include "printing/print_settings.h"
 #include "printing/printing_utils.h"
 #include "printing/units.h"
@@ -339,13 +338,6 @@ ScopedIppPtr SettingsToIPPOptions(const PrintSettings& settings,
   for (const auto& it : multival) {
     ippAddIntegers(options, IPP_TAG_JOB, IPP_TAG_ENUM, it.first.c_str(),
                    it.second.size(), it.second.data());
-  }
-
-  // OAuth access token
-  if (!settings.oauth_token().empty()) {
-    ippAddString(options, IPP_TAG_JOB, IPP_TAG_NAME,
-                 kSettingChromeOSAccessOAuthToken, nullptr,
-                 settings.oauth_token().c_str());
   }
 
   // IPP client-info attribute.

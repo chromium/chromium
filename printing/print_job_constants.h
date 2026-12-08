@@ -154,9 +154,6 @@ COMPONENT_EXPORT(PRINTING_BASE) extern const uint32_t kMaxPageCount;
 
 #if BUILDFLAG(IS_CHROMEOS)
 COMPONENT_EXPORT(PRINTING_BASE)
-extern const char kSettingChromeOSAccessOAuthToken[];
-
-COMPONENT_EXPORT(PRINTING_BASE)
 extern const char kSettingIppClientInfo[];
 COMPONENT_EXPORT(PRINTING_BASE)
 extern const char kSettingIppClientName[];
