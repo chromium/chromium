@@ -144,8 +144,7 @@ MojoResult WatcherDispatcher::WatchDispatcher(
     scoped_refptr<Watch> watch =
         new Watch(this, dispatcher, context, signals, condition);
     watches_.insert({context, watch});
-    auto result =
-        watched_handles_.insert(std::make_pair(dispatcher.get(), watch));
+    auto result = watched_handles_.emplace(dispatcher.get(), watch);
     DCHECK(result.second);
   }
 

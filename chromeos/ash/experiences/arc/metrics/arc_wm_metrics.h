@@ -12,6 +12,7 @@
 #include "ash/rotator/screen_rotation_animator_observer.h"
 #include "ash/shell.h"
 #include "ash/shell_observer.h"
+#include "base/memory/raw_ptr.h"
 #include "base/scoped_multi_source_observation.h"
 #include "base/scoped_observation.h"
 #include "chromeos/ui/base/app_types.h"
@@ -93,22 +94,24 @@ class ArcWmMetrics : public aura::EnvObserver,
 
   // The map of windows that being observed by WindowStateChangeObserver and
   // their corresponding observers.
-  base::flat_map<aura::Window*, std::unique_ptr<WindowStateChangeObserver>>
+  base::flat_map<raw_ptr<aura::Window>,
+                 std::unique_ptr<WindowStateChangeObserver>>
       state_change_observing_windows_;
 
   // The map of windows that being observed by WindowCloseObserver and
   // their corresponding observers.
-  base::flat_map<aura::Window*, std::unique_ptr<WindowCloseObserver>>
+  base::flat_map<raw_ptr<aura::Window>, std::unique_ptr<WindowCloseObserver>>
       close_observing_windows_;
 
   // The map of windows that are exiting tablet mode and being observed by
   // WindowStateChangeObserver, and their corresponding observers.
-  base::flat_map<aura::Window*, std::unique_ptr<WindowStateChangeObserver>>
+  base::flat_map<raw_ptr<aura::Window>,
+                 std::unique_ptr<WindowStateChangeObserver>>
       exiting_tablet_mode_observing_windows_;
 
   // The map of windows that being observed by WindowRotationObserver and
   // their corresponding observers.
-  base::flat_map<aura::Window*, std::unique_ptr<WindowRotationObserver>>
+  base::flat_map<raw_ptr<aura::Window>, std::unique_ptr<WindowRotationObserver>>
       rotation_observing_windows_;
 
   base::ScopedObservation<aura::Env, aura::EnvObserver> env_observation_{this};

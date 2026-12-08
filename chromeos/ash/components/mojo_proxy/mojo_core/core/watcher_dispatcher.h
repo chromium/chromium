@@ -80,7 +80,7 @@ class WatcherDispatcher : public Dispatcher {
   base::flat_map<uintptr_t, scoped_refptr<Watch>> watches_;
 
   // A mapping from watched dispatcher to Watch.
-  base::flat_map<Dispatcher*, scoped_refptr<Watch>> watched_handles_;
+  base::flat_map<raw_ptr<Dispatcher>, scoped_refptr<Watch>> watched_handles_;
 
   // The set of all Watch instances which are currently ready to signal. This is
   // used for efficient arming behavior, as it allows for O(1) discovery of

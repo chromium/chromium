@@ -98,7 +98,7 @@ class ArcResizeLockManager : public KeyedService,
   base::flat_set<raw_ptr<aura::Window, DanglingUntriaged>>
       resize_lock_enabled_windows_;
 
-  std::map<aura::Window*, std::vector<base::OnceClosure>>
+  std::map<raw_ptr<aura::Window>, std::vector<base::OnceClosure>>
       pending_app_id_callbacks_;
 
   base::ScopedObservation<aura::Env, aura::EnvObserver> env_observation{this};
