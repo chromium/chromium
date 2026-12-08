@@ -3,6 +3,7 @@
 # found in the LICENSE file.
 
 import("//base/allocator/allocator.gni")
+import("//base/allocator/partition_allocator/partition_alloc.gni")
 import("//base/debug/debug.gni")
 import("//build/buildflag_header.gni")
 import("//build/config/compiler/compiler.gni")
@@ -38,6 +39,10 @@ source_set("memory_system") {
 
   if (enable_gwp_asan) {
     deps += [ "//components/gwp_asan/client" ]
+  }
+
+  if (use_partition_alloc_as_malloc && shim_supports_alloc_token) {
+    deps += [ "//components/finch_object_sanitizer" ]
   }
 
   # Regardless of `enable_gwp_asan`, we must depend directly

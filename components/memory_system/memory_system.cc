@@ -22,6 +22,11 @@
 #endif
 #endif
 
+#if PA_BUILDFLAG(USE_PARTITION_ALLOC_AS_MALLOC) && \
+    PA_BUILDFLAG(SHIM_SUPPORTS_ALLOC_TOKEN)
+#include "components/finch_object_sanitizer/finch_object_sanitizer.h"  // nogncheck
+#endif
+
 #if BUILDFLAG(IS_IOS) && PA_BUILDFLAG(USE_ALLOCATOR_SHIM)
 #include "base/ios/ios_util.h"
 #include "base/metrics/histogram_functions.h"
@@ -218,6 +223,11 @@ void MemorySystem::Impl::Initialize(
   if (dispatcher_parameters) {
     InitializeDispatcher(*dispatcher_parameters, initialization_data);
   }
+
+#if PA_BUILDFLAG(USE_PARTITION_ALLOC_AS_MALLOC) && \
+    PA_BUILDFLAG(SHIM_SUPPORTS_ALLOC_TOKEN)
+  finch_object_sanitizer::Initialize();
+#endif
 }
 
 bool MemorySystem::Impl::IsAllocatorShimInitialized() {

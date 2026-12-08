@@ -1,6 +1,7 @@
 include_rules = [
   "+components/allocation_recorder/crash_client",
   "+components/crash/core/app/crashpad.h",
+  "+components/finch_object_sanitizer",
   "+components/gwp_asan",
   "+components/heap_profiling",
   "+components/sampling_profiler/process_type.h",

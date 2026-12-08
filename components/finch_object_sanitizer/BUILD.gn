@@ -2,10 +2,19 @@
 # Use of this source code is governed by a BSD-style license that can be
 # found in the LICENSE file.
 
+import("//base/allocator/partition_allocator/partition_alloc.gni")
+
 source_set("finch_object_sanitizer") {
+  visibility = [
+    ":*",
+    "//components/memory_system:*",
+  ]
+
   sources = [
     "config.cc",
     "config.h",
+    "finch_object_sanitizer.cc",
+    "finch_object_sanitizer.h",
   ]
 
   public_deps = [
@@ -18,15 +27,30 @@ source_set("finch_object_sanitizer") {
     # builds where `use_allocator_shim` is false.
     "//base/allocator/partition_allocator/src/partition_alloc:allocator_shim",
   ]
+
+  deps = [ "//base/allocator/partition_allocator:buildflags" ]
+
+  if (use_partition_alloc_as_malloc) {
+    deps += [ "//base/allocator/partition_allocator/src/partition_alloc" ]
+  }
 }
 
 source_set("unit_tests") {
   testonly = true
-  sources = [ "config_unittest.cc" ]
+  sources = [
+    "config_unittest.cc",
+    "finch_object_sanitizer_unittest.cc",
+  ]
 
   deps = [
     ":finch_object_sanitizer",
     "//base",
+    "//base/allocator/partition_allocator:buildflags",
+    "//base/test:test_support",
     "//testing/gtest",
   ]
+
+  if (use_partition_alloc_as_malloc) {
+    deps += [ "//base/allocator/partition_allocator/src/partition_alloc" ]
+  }
 }
