@@ -85,6 +85,9 @@ class VIEWS_EXPORT SlideOutController : public ui::EventHandler {
   void SetTransformWithAnimationIfNecessary(const gfx::Transform& transform,
                                             base::TimeDelta animation_duration);
 
+  // Posts an asynchronous task to invoke OnSlideOut().
+  void PostOnSlideOut();
+
   // Called asynchronously after the slide out animation completes to inform the
   // delegate.
   void OnSlideOut();
@@ -125,6 +128,10 @@ class VIEWS_EXPORT SlideOutController : public ui::EventHandler {
 
   // Last opacity set by SetOpacityIfNecessary.
   float opacity_ = 1.0;
+
+  // True once PostOnSlideOut() has queued OnSlideOut() for this controller.
+  // Intentionally never reset because a completed slide-out is terminal.
+  bool slide_out_posted_ = false;
 
   base::WeakPtrFactory<SlideOutController> weak_ptr_factory_{this};
 };

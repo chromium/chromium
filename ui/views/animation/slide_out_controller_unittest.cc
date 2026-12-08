@@ -7,8 +7,12 @@
 #include <memory>
 #include <utility>
 
+#include "base/functional/callback.h"
+#include "base/location.h"
 #include "base/memory/raw_ptr.h"
 #include "base/run_loop.h"
+#include "base/task/single_thread_task_runner.h"
+#include "base/test/bind.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/time/time.h"
 #include "ui/base/ui_base_features.h"
@@ -16,6 +20,7 @@
 #include "ui/events/event.h"
 #include "ui/events/test/event_generator.h"
 #include "ui/events/types/event_type.h"
+#include "ui/gfx/scoped_animation_duration_scale_mode.h"
 #include "ui/views/animation/slide_out_controller_delegate.h"
 #include "ui/views/test/views_test_base.h"
 #include "ui/views/view.h"
@@ -43,7 +48,16 @@ class TestSlideOutControllerDelegate : public SlideOutControllerDelegate {
 
   bool IsOnSlideChangedCalled() const { return (slide_changed_count_ > 0); }
 
-  void OnSlideOut() override { ++slide_out_count_; }
+  void OnSlideOut() override {
+    ++slide_out_count_;
+    if (on_slide_out_callback_) {
+      std::move(on_slide_out_callback_).Run();
+    }
+  }
+
+  void set_on_slide_out_callback(base::OnceClosure callback) {
+    on_slide_out_callback_ = std::move(callback);
+  }
 
   void reset() {
     slide_started_count_ = 0;
@@ -59,6 +73,7 @@ class TestSlideOutControllerDelegate : public SlideOutControllerDelegate {
 
  private:
   const raw_ptr<View> target_;
+  base::OnceClosure on_slide_out_callback_;
 };
 
 class SlideOutControllerTest : public ViewsTestBase {
@@ -77,26 +92,48 @@ class SlideOutControllerTest : public ViewsTestBase {
     widget_->Init(std::move(params));
     View* root = widget_->GetRootView();
 
-    View* target = root->AddChildView(std::make_unique<View>());
-    target->SetPaintToLayer(ui::LAYER_TEXTURED);
-    target->SetSize(gfx::Size(kTargetWidth, 50));
+    target_ = root->AddChildView(std::make_unique<View>());
+    target_->SetPaintToLayer(ui::LAYER_TEXTURED);
+    target_->SetSize(gfx::Size(kTargetWidth, 50));
 
     widget_->Show();
 
-    delegate_ = std::make_unique<TestSlideOutControllerDelegate>(target);
+    delegate_ = std::make_unique<TestSlideOutControllerDelegate>(target_);
     slide_out_controller_ =
-        std::make_unique<SlideOutController>(target, delegate_.get());
+        std::make_unique<SlideOutController>(target_, delegate_.get());
   }
 
   void TearDown() override {
-    slide_out_controller_.reset();
-    delegate_.reset();
-    widget_.reset();
+    DestroyControllerAndWidget();
 
     ViewsTestBase::TearDown();
   }
 
+  void DestroyControllerAndWidget() {
+    slide_out_controller_.reset();
+    delegate_.reset();
+    target_ = nullptr;
+    widget_.reset();
+  }
+
  protected:
+  void DestroyOnSlideOut(int* slide_out_count) {
+    delegate()->set_on_slide_out_callback(
+        base::BindLambdaForTesting([this, slide_out_count] {
+          ++(*slide_out_count);
+          DestroyControllerAndWidget();
+        }));
+  }
+
+  void FlushPostedTasks() {
+    base::RunLoop run_loop;
+    base::SingleThreadTaskRunner::GetCurrentDefault()->PostTask(
+        FROM_HERE, run_loop.QuitClosure());
+    run_loop.Run();
+  }
+
+  View* target() { return target_; }
+
   SlideOutController* slide_out_controller() {
     return slide_out_controller_.get();
   }
@@ -133,6 +170,7 @@ class SlideOutControllerTest : public ViewsTestBase {
 
  private:
   std::unique_ptr<Widget> widget_;
+  raw_ptr<View> target_ = nullptr;
   std::unique_ptr<SlideOutController> slide_out_controller_;
   std::unique_ptr<TestSlideOutControllerDelegate> delegate_;
   base::TimeDelta sequential_event_timestamp_;
@@ -573,6 +611,17 @@ class TrackPadGestureTest : public SlideOutControllerTest {
     SlideOutControllerTest::SetUp();
     slide_out_controller()->set_trackpad_gestures_enabled(true);
   }
+
+ protected:
+  // Posts a two-finger trackpad scroll wider than the slide-out layer followed
+  // by a fling start, which starts a slide-out.
+  void PostTrackPadFling() {
+    int width = delegate()->GetSlideOutLayer()->bounds().width();
+    PostTrackPadSwipeEvent(ui::EventType::kScroll, width + 1,
+                           /*finger_count=*/2);
+    PostTrackPadSwipeEvent(ui::EventType::kScrollFlingStart, 0,
+                           /*finger_count=*/2);
+  }
 };
 
 TEST_F(TrackPadGestureTest, SlideOut) {
@@ -598,6 +647,95 @@ TEST_F(TrackPadGestureTest, SlideOut) {
   EXPECT_EQ(0, delegate()->slide_out_count_);
 
   PostTrackPadSwipeEvent(ui::EventType::kScrollFlingStart, 0, 2);
+  EXPECT_EQ(0, delegate()->slide_out_count_);
+
+  // Ensure a deferred OnSlideOut handler is called.
+  FlushPostedTasks();
+  EXPECT_EQ(1, delegate()->slide_out_count_);
+}
+
+TEST_F(TrackPadGestureTest, SecondFlingWhileSlidingOutDoesNotUseAfterFree) {
+  gfx::ScopedAnimationDurationScaleMode non_zero_duration(
+      gfx::ScopedAnimationDurationScaleMode::NON_ZERO_DURATION);
+  int slide_out_count = 0;
+  DestroyOnSlideOut(&slide_out_count);
+
+  PostTrackPadFling();
+  EXPECT_EQ(0, slide_out_count);
+  ASSERT_NE(nullptr, slide_out_controller());
+
+  // A second trackpad fling preempts the in-progress slide-out animation.
+  // Deferring OnSlideOut() prevents synchronous destruction of the controller
+  // before OnScrollEvent() finishes.
+  PostTrackPadFling();
+  EXPECT_EQ(0, slide_out_count);
+  ASSERT_NE(nullptr, slide_out_controller());
+
+  FlushPostedTasks();
+  EXPECT_EQ(1, slide_out_count);
+  EXPECT_EQ(nullptr, slide_out_controller());
+}
+
+TEST_F(TrackPadGestureTest, ZeroDurationSlideOutDoesNotDestroySynchronously) {
+  int slide_out_count = 0;
+  DestroyOnSlideOut(&slide_out_count);
+
+  PostTrackPadFling();
+  EXPECT_EQ(0, slide_out_count);
+  ASSERT_NE(nullptr, slide_out_controller());
+
+  FlushPostedTasks();
+  EXPECT_EQ(1, slide_out_count);
+  EXPECT_EQ(nullptr, slide_out_controller());
+}
+
+TEST_F(TrackPadGestureTest,
+       SharedLayerPreemptionDoesNotDestroySiblingSynchronously) {
+  gfx::ScopedAnimationDurationScaleMode non_zero_duration(
+      gfx::ScopedAnimationDurationScaleMode::NON_ZERO_DURATION);
+
+  // A child View with its own SlideOutController sharing the parent's layer
+  // mirrors grouped notifications where a collapsed child MessageView returns
+  // its parent's slide-out layer.
+  View* child = target()->AddChildView(std::make_unique<View>());
+  auto sibling_delegate =
+      std::make_unique<TestSlideOutControllerDelegate>(target());
+  auto sibling_controller =
+      std::make_unique<SlideOutController>(child, sibling_delegate.get());
+
+  int slide_out_count = 0;
+  delegate()->set_on_slide_out_callback(base::BindLambdaForTesting([&] {
+    ++slide_out_count;
+    sibling_controller.reset();
+    sibling_delegate.reset();
+    DestroyControllerAndWidget();
+  }));
+
+  PostTrackPadFling();
+  EXPECT_EQ(0, slide_out_count);
+
+  // Updating the shared layer from the sibling controller preempts the first
+  // controller's slide-out animation, but OnSlideOut() is posted rather than
+  // destroying both controllers mid-event.
+  ui::GestureEvent update(
+      0, 0, ui::EF_NONE, base::TimeTicks::Now(),
+      ui::GestureEventDetails(ui::EventType::kGestureScrollUpdate, 10, 0));
+  sibling_controller->OnGestureEvent(&update);
+  EXPECT_EQ(0, slide_out_count);
+  ASSERT_NE(nullptr, sibling_controller);
+  ASSERT_NE(nullptr, slide_out_controller());
+
+  FlushPostedTasks();
+  EXPECT_EQ(1, slide_out_count);
+  EXPECT_EQ(nullptr, sibling_controller);
+  EXPECT_EQ(nullptr, slide_out_controller());
+}
+
+TEST_F(TrackPadGestureTest, RepeatedFlingsOnlyNotifyOnSlideOutOnce) {
+  PostTrackPadFling();
+  PostTrackPadFling();
+
+  FlushPostedTasks();
   EXPECT_EQ(1, delegate()->slide_out_count_);
 }
 

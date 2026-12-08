@@ -5,6 +5,7 @@
 #include "ui/views/animation/slide_out_controller.h"
 
 #include <algorithm>
+#include <utility>
 
 #include "base/functional/bind.h"
 #include "base/task/single_thread_task_runner.h"
@@ -160,22 +161,22 @@ void SlideOutController::OnScrollEvent(ui::ScrollEvent* event) {
       gesture_amount_ += event->x_offset();
     }
   } else if (event->type() == ui::EventType::kScrollFlingStart) {
+    const float gesture_amount = std::exchange(gesture_amount_, 0.f);
     auto* layer = delegate_->GetSlideOutLayer();
     int width = layer->bounds().width();
-    if (abs(gesture_amount_) > width) {
-      int direction = gesture_amount_ > 0 ? -1 : 1;
+    if (abs(gesture_amount) > width) {
+      int direction = gesture_amount > 0 ? -1 : 1;
       gfx::Transform transform;
       transform.Translate(direction * width, 0);
 
       AnimationBuilder()
-          .OnEnded(base::BindOnce(&SlideOutController::OnSlideOut,
+          .OnEnded(base::BindOnce(&SlideOutController::PostOnSlideOut,
                                   weak_ptr_factory_.GetWeakPtr()))
           .Once()
           .SetDuration(base::Milliseconds(kSwipeOutTotalDurationMs))
           .SetTransform(layer, transform, kSwipeTweenType)
           .SetOpacity(layer, 0.f);
     }
-    gesture_amount_ = 0;
   }
 
   event->SetHandled();
@@ -267,10 +268,20 @@ void SlideOutController::OnAnimationsCompleted() {
 
   // Call SlideOutControllerDelegate::OnSlideOut() if this animation came from
   // SlideOutAndClose().
+  PostOnSlideOut();
+}
 
-  // OnImplicitAnimationsCompleted is called from BeginMainFrame, so we should
-  // delay operation that might result in deletion of LayerTreeHost.
-  // https://crbug.com/895883
+void SlideOutController::PostOnSlideOut() {
+  if (slide_out_posted_) {
+    return;
+  }
+  slide_out_posted_ = true;
+
+  // Defer OnSlideOut() because animation completion can fire synchronously
+  // during BeginMainFrame (where deleting LayerTreeHost is unsafe,
+  // https://crbug.com/895883) or during event handling via animation
+  // preemption / zero-duration animations (where destroying `this` mid-handler
+  // would cause a use-after-free).
   base::SingleThreadTaskRunner::GetCurrentDefault()->PostTask(
       FROM_HERE, base::BindOnce(&SlideOutController::OnSlideOut,
                                 weak_ptr_factory_.GetWeakPtr()));
