@@ -677,7 +677,8 @@ TEST_F(P2PSocketManagerTest, OfflineBlocksCreateSocketForUdpAndTcp) {
 
   ThrottlingController::SetConditions(
       profile_id, client_id,
-      {{std::string(), NetworkConditions(/*offline=*/true)}});
+      {{std::string(), NetworkConditions(/*offline=*/true)}},
+      /*block_p2p=*/false);
 
   auto verify_blocked = [&](P2PSocketType type, uint16_t remote_port) {
     mojo::Remote<mojom::P2PSocket> socket_remote;
@@ -710,7 +711,8 @@ TEST_F(P2PSocketManagerTest, OfflineBlocksCreateSocketForUdpAndTcp) {
   verify_blocked(P2P_SOCKET_UDP, 0);
   verify_blocked(P2P_SOCKET_STUN_TCP_CLIENT, 3478);
 
-  ThrottlingController::SetConditions(profile_id, client_id, {});
+  ThrottlingController::SetConditions(profile_id, client_id, {},
+                                      /*block_p2p=*/false);
 }
 
 TEST_F(P2PSocketManagerTest, OfflineBlocksGetHostAddress) {
@@ -722,7 +724,8 @@ TEST_F(P2PSocketManagerTest, OfflineBlocksGetHostAddress) {
 
   ThrottlingController::SetConditions(
       profile_id, client_id,
-      {{std::string(), NetworkConditions(/*offline=*/true)}});
+      {{std::string(), NetworkConditions(/*offline=*/true)}},
+      /*block_p2p=*/false);
 
   base::RunLoop run_loop;
   net::IPAddressList result = {net::IPAddress::IPv4Localhost()};
@@ -737,7 +740,8 @@ TEST_F(P2PSocketManagerTest, OfflineBlocksGetHostAddress) {
   EXPECT_TRUE(result.empty());
   EXPECT_EQ(resolver_ptr->pending_count(), 0u);
 
-  ThrottlingController::SetConditions(profile_id, client_id, {});
+  ThrottlingController::SetConditions(profile_id, client_id, {},
+                                      /*block_p2p=*/false);
 }
 
 }  // namespace network

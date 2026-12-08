@@ -1020,6 +1020,8 @@ domain Network
       # conditions can be configured by leaving the urlPattern for the conditions empty. These global conditions are
       # also applied for throttling of p2p connections.
       array of NetworkConditions matchedNetworkConditions
+      # True to block P2P/WebRTC traffic (e.g. ICE/STUN/TURN).
+      optional boolean blockP2P
     returns
       # An id for each entry in matchedNetworkConditions. The id will be included in the requestWillBeSentExtraInfo for
       # requests affected by a rule.

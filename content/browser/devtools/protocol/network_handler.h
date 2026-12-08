@@ -216,6 +216,7 @@ class NetworkHandler : public DevToolsDomainHandler,
       std::optional<bool> emulate_offline_service_worker,
       std::unique_ptr<protocol::Array<protocol::Network::NetworkConditions>>
           matched_network_conditions,
+      std::optional<bool> block_p2p,
       std::unique_ptr<protocol::Array<String>>* rule_ids_result) override;
   Response SetBypassServiceWorker(bool bypass) override;
 
@@ -433,7 +434,8 @@ class NetworkHandler : public DevToolsDomainHandler,
   void SetNetworkConditions(
       std::vector<network::mojom::MatchedNetworkConditionsPtr>
           matched_conditions,
-      bool offline);
+      bool offline,
+      bool block_p2p);
   // With socket-layer network throttling, applies the latency and throughputs
   // of `rules` to the sockets of this session's requests, whenever the session
   // has a storage partition.

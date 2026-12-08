@@ -12,6 +12,7 @@
 #include <vector>
 
 #include "base/component_export.h"
+#include "base/containers/flat_set.h"
 #include "base/no_destructor.h"
 #include "base/threading/thread_checker.h"
 #include "base/unguessable_token.h"
@@ -47,7 +48,8 @@ class COMPONENT_EXPORT(NETWORK_SERVICE) ThrottlingController {
   // global conditions are passed, only the first one takes effect.
   static void SetConditions(const base::UnguessableToken& throttling_profile_id,
                             const base::UnguessableToken& throttling_client_id,
-                            std::vector<MatchedNetworkConditions> conditions);
+                            std::vector<MatchedNetworkConditions> conditions,
+                            bool block_p2p);
 
   // Returns the interceptor for the NetLog source ID and url. The |url| is
   // matched against the patterns provided in |SetConditions|.
@@ -108,17 +110,26 @@ class COMPONENT_EXPORT(NETWORK_SERVICE) ThrottlingController {
 
     void SetNetworkConditions(
         const base::UnguessableToken& throttling_client_id,
-        std::vector<MatchedNetworkConditions> conditions);
+        std::vector<MatchedNetworkConditions> conditions,
+        bool block_p2p);
     ThrottlingNetworkInterceptor* FindInterceptor(const GURL& url) const;
 
     size_t GetMatcherCountForTesting() const;
-    bool is_empty() const { return client_matchers_.empty(); }
+    bool is_empty() const {
+      return client_matchers_.empty() && p2p_blocking_clients_.empty();
+    }
     std::optional<NetworkConditions> GetGlobalConditions() const;
+    // Returns true if any client of this profile blocks P2P traffic.
+    bool BlocksP2P() const { return !p2p_blocking_clients_.empty(); }
 
    private:
     std::vector<
         std::pair<base::UnguessableToken, std::vector<InterceptorMatcher>>>
         client_matchers_;
+    // The clients that block P2P traffic, tracked per client like
+    // `client_matchers_` so that one client does not clear the P2P block of
+    // another client of the same profile.
+    base::flat_set<base::UnguessableToken> p2p_blocking_clients_;
   };
 
   ThrottlingController();
@@ -145,7 +156,8 @@ class COMPONENT_EXPORT(NETWORK_SERVICE) ThrottlingController {
   void SetNetworkConditions(
       const base::UnguessableToken& throttling_profile_id,
       const base::UnguessableToken& throttling_client_id,
-      std::vector<MatchedNetworkConditions> matched_conditions);
+      std::vector<MatchedNetworkConditions> matched_conditions,
+      bool block_p2p);
 
   ThrottlingNetworkInterceptor* FindInterceptor(uint32_t net_log_source_id,
                                                 const GURL& url);

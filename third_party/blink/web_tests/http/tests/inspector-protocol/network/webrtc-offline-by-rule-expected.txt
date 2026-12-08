@@ -1,0 +1,4 @@
+Verify Network.emulateNetworkConditionsByRule with blockP2P blocks WebRTC ICE candidate gathering without Network.enable.
+Candidates gathered when blockP2P=true: 0
+Candidates gathered when blockP2P=false (> 0): true
+

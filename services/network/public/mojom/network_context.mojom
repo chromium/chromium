@@ -1498,7 +1498,8 @@ interface NetworkContext {
   // P2P sockets apply all of the conditions either way.
   SetNetworkConditions(mojo_base.mojom.UnguessableToken throttling_profile_id,
                        mojo_base.mojom.UnguessableToken throttling_client_id,
-                       array<MatchedNetworkConditions> conditions);
+                       array<MatchedNetworkConditions> conditions,
+                       bool block_p2p);
 
   // Applies network delay at the socket layer, for the
   // SocketLayerNetworkThrottling feature (see SetNetworkConditions). Unlike

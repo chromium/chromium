@@ -170,10 +170,10 @@ class TestNetworkContext : public mojom::NetworkContext {
       const net::NetworkAnonymizationKey& network_anonymization_key) override {}
   void CloseAllConnections(CloseAllConnectionsCallback callback) override {}
   void CloseIdleConnections(CloseIdleConnectionsCallback callback) override {}
-  void SetNetworkConditions(
-      const base::UnguessableToken& throttling_profile_id,
-      const base::UnguessableToken& throttling_client_id,
-      std::vector<mojom::MatchedNetworkConditionsPtr>) override {}
+  void SetNetworkConditions(const base::UnguessableToken& throttling_profile_id,
+                            const base::UnguessableToken& throttling_client_id,
+                            std::vector<mojom::MatchedNetworkConditionsPtr>,
+                            bool block_p2p) override {}
   void SetSocketLayerNetworkConditions(
       const base::UnguessableToken& throttling_profile_id,
       const base::UnguessableToken& throttling_client_id,

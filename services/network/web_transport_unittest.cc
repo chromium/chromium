@@ -697,7 +697,8 @@ class WebTransportTest : public testing::TestWithParam<std::string_view> {
             /*packet_queue_length=*/0, /*packet_reordering=*/false,
             /*rule_id=*/std::nullopt)));
     network_context_->SetNetworkConditions(
-        profile_id, base::UnguessableToken::Create(), std::move(conditions));
+        profile_id, base::UnguessableToken::Create(), std::move(conditions),
+        /*block_p2p=*/false);
   }
 
   // Creates a Datagram writable on `transport_remote` and returns its bound

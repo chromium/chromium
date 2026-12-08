@@ -53,9 +53,10 @@ ThrottlingController& ThrottlingController::instance() {
 void ThrottlingController::SetConditions(
     const base::UnguessableToken& throttling_profile_id,
     const base::UnguessableToken& throttling_client_id,
-    std::vector<MatchedNetworkConditions> conditions) {
+    std::vector<MatchedNetworkConditions> conditions,
+    bool block_p2p) {
   instance().SetNetworkConditions(throttling_profile_id, throttling_client_id,
-                                  std::move(conditions));
+                                  std::move(conditions), block_p2p);
 }
 
 // static
@@ -189,7 +190,14 @@ IterT FindConditions(IterT begin,
 
 void ThrottlingController::ThrottlingProfile::SetNetworkConditions(
     const base::UnguessableToken& throttling_client_id,
-    std::vector<MatchedNetworkConditions> conditions) {
+    std::vector<MatchedNetworkConditions> conditions,
+    bool block_p2p) {
+  if (block_p2p) {
+    p2p_blocking_clients_.insert(throttling_client_id);
+  } else {
+    p2p_blocking_clients_.erase(throttling_client_id);
+  }
+
   auto it = std::find_if(
       client_matchers_.begin(), client_matchers_.end(),
       [&](const auto& pair) { return pair.first == throttling_client_id; });
@@ -296,47 +304,55 @@ ThrottlingController::ThrottlingProfile::FindInterceptor(
 void ThrottlingController::SetNetworkConditions(
     const base::UnguessableToken& throttling_profile_id,
     const base::UnguessableToken& throttling_client_id,
-    std::vector<MatchedNetworkConditions> matched_conditions) {
+    std::vector<MatchedNetworkConditions> matched_conditions,
+    bool block_p2p) {
   DCHECK_CALLED_ON_VALID_THREAD(thread_checker_);
 
   auto it = interceptors_.find(throttling_profile_id);
   if (it == interceptors_.end()) {
-    if (matched_conditions.empty()) {
-      return;
+    if (!matched_conditions.empty() || block_p2p) {
+      ThrottlingProfile new_profile;
+      new_profile.SetNetworkConditions(
+          throttling_client_id, std::move(matched_conditions), block_p2p);
+      interceptors_.emplace(throttling_profile_id, std::move(new_profile));
     }
-    ThrottlingProfile new_profile;
-    new_profile.SetNetworkConditions(throttling_client_id, matched_conditions);
-    interceptors_.emplace(throttling_profile_id, std::move(new_profile));
   } else {
-    it->second.SetNetworkConditions(throttling_client_id, matched_conditions);
+    it->second.SetNetworkConditions(throttling_client_id,
+                                    std::move(matched_conditions), block_p2p);
     if (it->second.is_empty()) {
       interceptors_.erase(throttling_profile_id);
     }
   }
 
 #if BUILDFLAG(IS_P2P_ENABLED)
-  std::optional<NetworkConditions> global_conditions;
+  // P2P traffic is offline if any client of the profile blocks it. Otherwise
+  // it follows the global (pattern-less) conditions of the profile.
+  std::optional<NetworkConditions> p2p_conditions;
   auto current_it = interceptors_.find(throttling_profile_id);
   if (current_it != interceptors_.end()) {
-    global_conditions = current_it->second.GetGlobalConditions();
+    if (current_it->second.BlocksP2P()) {
+      p2p_conditions = NetworkConditions(/*offline=*/true);
+    } else {
+      p2p_conditions = current_it->second.GetGlobalConditions();
+    }
   }
 
   auto p2p_it = p2p_interceptors_.find(throttling_profile_id);
   if (p2p_it == p2p_interceptors_.end()) {
-    if (!global_conditions.has_value()) {
+    if (!p2p_conditions.has_value()) {
       return;
     }
 
     std::unique_ptr<ThrottlingP2PNetworkInterceptor> new_interceptor(
         new ThrottlingP2PNetworkInterceptor());
-    new_interceptor->UpdateConditions(global_conditions.value());
+    new_interceptor->UpdateConditions(p2p_conditions.value());
     p2p_interceptors_[throttling_profile_id] = std::move(new_interceptor);
   } else {
-    if (!global_conditions.has_value()) {
+    if (!p2p_conditions.has_value()) {
       p2p_it->second->UpdateConditions(NetworkConditions{});
       p2p_interceptors_.erase(throttling_profile_id);
     } else {
-      p2p_it->second->UpdateConditions(global_conditions.value());
+      p2p_it->second->UpdateConditions(p2p_conditions.value());
     }
   }
 #endif

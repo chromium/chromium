@@ -1392,12 +1392,13 @@ class P2PSocketUdpWithInterceptorTest : public P2PSocketUdpTest {
         {{{},
           NetworkConditions{state.offline, state.latency.InMillisecondsF(), 0.0,
                             0.0, state.packet_loss, state.packet_queue_length,
-                            false, std::nullopt}}});
+                            false, std::nullopt}}},
+        /*block_p2p=*/false);
   }
 
   void RemoveThrottling() {
     ThrottlingController::SetConditions(*devtools_token_, throttling_client_id_,
-                                        {});
+                                        {}, /*block_p2p=*/false);
   }
 
   void AdvanceClock(base::TimeDelta delta) {

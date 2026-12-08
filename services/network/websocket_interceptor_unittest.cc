@@ -33,7 +33,8 @@ class WebSocketInterceptorTest : public ::testing::Test {
 
   ~WebSocketInterceptorTest() override {
     interceptor_.reset();
-    ThrottlingController::SetConditions(*kThrottlingProfileId, client_id_, {});
+    ThrottlingController::SetConditions(*kThrottlingProfileId, client_id_, {},
+                                        /*block_p2p=*/false);
   }
 
   base::OnceClosure MakeCallback() {
@@ -50,7 +51,8 @@ class WebSocketInterceptorTest : public ::testing::Test {
 
 TEST_F(WebSocketInterceptorTest, DoesNotInterferWhenNoEmualatedConditions) {
   EXPECT_CALL(mock_callback_, Callback()).Times(0);
-  ThrottlingController::SetConditions(*kThrottlingProfileId, client_id_, {});
+  ThrottlingController::SetConditions(*kThrottlingProfileId, client_id_, {},
+                                      /*block_p2p=*/false);
   EXPECT_EQ(WebSocketInterceptor::kContinue,
             interceptor_->Intercept(WebSocketInterceptor::kOutgoing, 42,
                                     MakeCallback()));
@@ -63,7 +65,7 @@ TEST_F(WebSocketInterceptorTest, ShouldWaitWhenOffline) {
   EXPECT_CALL(mock_callback_, Callback()).Times(0);
   ThrottlingController::SetConditions(
       *kThrottlingProfileId, client_id_,
-      {{{}, NetworkConditions(/*offline=*/true)}});
+      {{{}, NetworkConditions(/*offline=*/true)}}, /*block_p2p=*/false);
   EXPECT_EQ(WebSocketInterceptor::kShouldWait,
             interceptor_->Intercept(WebSocketInterceptor::kOutgoing, 42,
                                     MakeCallback()));
@@ -75,7 +77,8 @@ TEST_F(WebSocketInterceptorTest, ShouldWaitWhenSlow) {
       {{{},
         NetworkConditions(/*offline=*/false, /*latency=*/0,
                           /*download_throughput=*/0,
-                          /*upload_throughput=*/1)}});
+                          /*upload_throughput=*/1)}},
+      /*block_p2p=*/false);
   EXPECT_EQ(WebSocketInterceptor::kShouldWait,
             interceptor_->Intercept(WebSocketInterceptor::kOutgoing, 42,
                                     MakeCallback()));
@@ -90,7 +93,8 @@ TEST_F(WebSocketInterceptorTest, SubsequentInterceptWhenSlow) {
       {{{},
         NetworkConditions(/*offline=*/false, /*latency=*/0,
                           /*download_throughput=*/0,
-                          /*upload_throughput=*/1)}});
+                          /*upload_throughput=*/1)}},
+      /*block_p2p=*/false);
   EXPECT_EQ(WebSocketInterceptor::kShouldWait,
             interceptor_->Intercept(WebSocketInterceptor::kOutgoing, 42,
                                     MakeCallback()));
@@ -106,21 +110,22 @@ TEST_F(WebSocketInterceptorTest, SubsequentInterceptWhenSlow) {
 TEST_F(WebSocketInterceptorTest, OfflineCallbackInvokedWhenBackOnline) {
   ThrottlingController::SetConditions(
       *kThrottlingProfileId, client_id_,
-      {{{}, NetworkConditions(/*offline=*/true)}});
+      {{{}, NetworkConditions(/*offline=*/true)}}, /*block_p2p=*/false);
   EXPECT_CALL(mock_callback_, Callback()).Times(0);
   EXPECT_EQ(WebSocketInterceptor::kShouldWait,
             interceptor_->Intercept(WebSocketInterceptor::kOutgoing, 42,
                                     MakeCallback()));
 
   EXPECT_CALL(mock_callback_, Callback()).Times(1);
-  ThrottlingController::SetConditions(*kThrottlingProfileId, client_id_, {});
+  ThrottlingController::SetConditions(*kThrottlingProfileId, client_id_, {},
+                                      /*block_p2p=*/false);
   interceptor_->Intercept(WebSocketInterceptor::kOutgoing, 42, MakeCallback());
 }
 
 TEST_F(WebSocketInterceptorTest, SlowAfterOffline) {
   ThrottlingController::SetConditions(
       *kThrottlingProfileId, client_id_,
-      {{{}, NetworkConditions(/*offline=*/true)}});
+      {{{}, NetworkConditions(/*offline=*/true)}}, /*block_p2p=*/false);
   EXPECT_CALL(mock_callback_, Callback()).Times(0);
   EXPECT_EQ(WebSocketInterceptor::kShouldWait,
             interceptor_->Intercept(WebSocketInterceptor::kOutgoing, 42,
@@ -132,7 +137,8 @@ TEST_F(WebSocketInterceptorTest, SlowAfterOffline) {
       {{{},
         NetworkConditions(/*offline=*/false, /*latency=*/0,
                           /*download_throughput=*/0,
-                          /*upload_throughput=*/1)}});
+                          /*upload_throughput=*/1)}},
+      /*block_p2p=*/false);
   task_environment_.FastForwardUntilNoTasksRemain();
   interceptor_->Intercept(WebSocketInterceptor::kOutgoing, 43, MakeCallback());
   EXPECT_CALL(mock_callback_, Callback()).Times(1);
@@ -145,7 +151,8 @@ TEST_F(WebSocketInterceptorTest, UsesRightDirection) {
       {{{},
         NetworkConditions(/*offline=*/false, /*latency=*/0,
                           /*download_throughput=*/1,
-                          /*upload_throughput=*/0)}});
+                          /*upload_throughput=*/0)}},
+      /*block_p2p=*/false);
   interceptor_->Intercept(WebSocketInterceptor::kIncoming, 42, MakeCallback());
   EXPECT_CALL(mock_callback_, Callback()).Times(1);
   task_environment_.FastForwardUntilNoTasksRemain();

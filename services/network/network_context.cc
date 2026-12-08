@@ -2167,7 +2167,8 @@ void NetworkContext::CloseIdleConnections(
 void NetworkContext::SetNetworkConditions(
     const base::UnguessableToken& throttling_profile_id,
     const base::UnguessableToken& throttling_client_id,
-    std::vector<mojom::MatchedNetworkConditionsPtr> conditions) {
+    std::vector<mojom::MatchedNetworkConditionsPtr> conditions,
+    bool block_p2p) {
   std::vector<MatchedNetworkConditions> network_conditions;
   for (auto& condition : conditions) {
     network_conditions.emplace_back(
@@ -2183,7 +2184,7 @@ void NetworkContext::SetNetworkConditions(
   }
   ThrottlingController::SetConditions(throttling_profile_id,
                                       throttling_client_id,
-                                      std::move(network_conditions));
+                                      std::move(network_conditions), block_p2p);
 
   // A WebTransport tears down synchronously but posts its removal from this
   // collection, so the iteration remains valid.

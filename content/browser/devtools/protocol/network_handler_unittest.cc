@@ -60,8 +60,8 @@ class ConditionsRecordingNetworkContext : public network::TestNetworkContext {
   void SetNetworkConditions(
       const base::UnguessableToken& throttling_profile_id,
       const base::UnguessableToken& throttling_client_id,
-      std::vector<network::mojom::MatchedNetworkConditionsPtr> conditions)
-      override {
+      std::vector<network::mojom::MatchedNetworkConditionsPtr> conditions,
+      bool block_p2p) override {
     ++set_conditions_calls_;
   }
   void SetSocketLayerNetworkConditions(

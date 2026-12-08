@@ -337,6 +337,7 @@ class CORE_EXPORT InspectorNetworkAgent final
       std::optional<bool> emulate_offline_service_worker,
       std::unique_ptr<protocol::Array<protocol::Network::NetworkConditions>>
           matched_network_conditions,
+      std::optional<bool> block_p2p,
       std::unique_ptr<protocol::Array<String>>* rule_ids_result) override;
   protocol::Response overrideNetworkState(
       bool offline,

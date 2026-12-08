@@ -34,6 +34,9 @@
 #include "services/network/throttling/scoped_throttling_token.h"
 #include "services/network/throttling/throttling_network_interceptor.h"
 #include "services/network/throttling/throttling_network_transaction.h"
+#if BUILDFLAG(IS_P2P_ENABLED)
+#include "services/network/throttling/throttling_p2p_network_interceptor.h"
+#endif
 #include "services/network/throttling/throttling_upload_data_stream.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
@@ -93,18 +96,21 @@ class ThrottlingControllerTestHelper {
   void SetNetworkState(const base::UnguessableToken& client_id,
                        std::vector<MatchedNetworkConditions> conditions) {
     ThrottlingController::SetConditions(profile_id_, client_id,
-                                        std::move(conditions));
+                                        std::move(conditions),
+                                        /*block_p2p=*/false);
   }
 
   void SetNetworkState(bool offline, double download, double upload) {
     ThrottlingController::SetConditions(
         profile_id_, client_id_,
-        {{{}, NetworkConditions{offline, 0, download, upload}}});
+        {{{}, NetworkConditions{offline, 0, download, upload}}},
+        /*block_p2p=*/false);
   }
 
   void SetNetworkState(const base::UnguessableToken& id, bool offline) {
     ThrottlingController::SetConditions(id, client_id_,
-                                        {{{}, NetworkConditions{offline}}});
+                                        {{{}, NetworkConditions{offline}}},
+                                        /*block_p2p=*/false);
   }
 
   ThrottlingController::ThrottlingProfile* GetThrottlingProfile() {
@@ -737,5 +743,83 @@ TEST(ThrottlingControllerTest, IsEmptyForTestingSeesRegisteredSource) {
                                          base::UnguessableToken::Create());
   EXPECT_FALSE(ThrottlingController::IsEmptyForTesting());
 }
+
+#if BUILDFLAG(IS_P2P_ENABLED)
+TEST(ThrottlingControllerTest, BlockP2PWithUrlPatternRules) {
+  const base::UnguessableToken profile_id = base::UnguessableToken::Create();
+  const base::UnguessableToken client_id = base::UnguessableToken::Create();
+
+  // URL-pattern rule alone does not create a P2P interceptor.
+  ThrottlingController::SetConditions(
+      profile_id, client_id,
+      {{"https://example.com/*", NetworkConditions(true)}},
+      /*block_p2p=*/false);
+  EXPECT_EQ(ThrottlingController::GetP2PInterceptorForProfile(profile_id),
+            nullptr);
+
+  // Setting block_p2p=true creates an offline P2P interceptor even with
+  // URL-pattern rules.
+  ThrottlingController::SetConditions(
+      profile_id, client_id,
+      {{"https://example.com/*", NetworkConditions(true)}},
+      /*block_p2p=*/true);
+  ThrottlingP2PNetworkInterceptor* interceptor =
+      ThrottlingController::GetP2PInterceptorForProfile(profile_id);
+  ASSERT_NE(interceptor, nullptr);
+  EXPECT_TRUE(interceptor->IsOffline());
+
+  // Setting block_p2p=true with empty conditions also creates an offline P2P
+  // interceptor.
+  ThrottlingController::SetConditions(profile_id, client_id, {},
+                                      /*block_p2p=*/true);
+  interceptor = ThrottlingController::GetP2PInterceptorForProfile(profile_id);
+  ASSERT_NE(interceptor, nullptr);
+  EXPECT_TRUE(interceptor->IsOffline());
+
+  // Clearing conditions and block_p2p removes the P2P interceptor.
+  ThrottlingController::SetConditions(profile_id, client_id, {},
+                                      /*block_p2p=*/false);
+  EXPECT_EQ(ThrottlingController::GetP2PInterceptorForProfile(profile_id),
+            nullptr);
+}
+
+// One client must not clear the P2P block of another client of the same
+// profile.
+TEST(ThrottlingControllerTest, BlockP2PIsTrackedPerClient) {
+  const base::UnguessableToken profile_id = base::UnguessableToken::Create();
+  const base::UnguessableToken client_a = base::UnguessableToken::Create();
+  const base::UnguessableToken client_b = base::UnguessableToken::Create();
+
+  // Client A blocks P2P without any URL rules.
+  ThrottlingController::SetConditions(profile_id, client_a, {},
+                                      /*block_p2p=*/true);
+  ThrottlingP2PNetworkInterceptor* interceptor =
+      ThrottlingController::GetP2PInterceptorForProfile(profile_id);
+  ASSERT_NE(interceptor, nullptr);
+  EXPECT_TRUE(interceptor->IsOffline());
+
+  // Client B sets URL rules without blocking P2P. P2P stays blocked.
+  ThrottlingController::SetConditions(
+      profile_id, client_b,
+      {{"https://example.com/*", NetworkConditions(true)}},
+      /*block_p2p=*/false);
+  interceptor = ThrottlingController::GetP2PInterceptorForProfile(profile_id);
+  ASSERT_NE(interceptor, nullptr);
+  EXPECT_TRUE(interceptor->IsOffline());
+
+  // Client B clears its conditions. P2P stays blocked by client A.
+  ThrottlingController::SetConditions(profile_id, client_b, {},
+                                      /*block_p2p=*/false);
+  interceptor = ThrottlingController::GetP2PInterceptorForProfile(profile_id);
+  ASSERT_NE(interceptor, nullptr);
+  EXPECT_TRUE(interceptor->IsOffline());
+
+  // Client A unblocks P2P. No P2P interceptor is left.
+  ThrottlingController::SetConditions(profile_id, client_a, {},
+                                      /*block_p2p=*/false);
+  EXPECT_EQ(ThrottlingController::GetP2PInterceptorForProfile(profile_id),
+            nullptr);
+}
+#endif  // BUILDFLAG(IS_P2P_ENABLED)
 
 }  // namespace network

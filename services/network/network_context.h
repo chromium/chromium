@@ -375,7 +375,8 @@ class COMPONENT_EXPORT(NETWORK_SERVICE) NetworkContext
   void SetNetworkConditions(
       const base::UnguessableToken& throttling_profile_id,
       const base::UnguessableToken& throttling_client_id,
-      std::vector<mojom::MatchedNetworkConditionsPtr> conditions) override;
+      std::vector<mojom::MatchedNetworkConditionsPtr> conditions,
+      bool block_p2p) override;
 
   void SetSocketLayerNetworkConditions(
       const base::UnguessableToken& throttling_profile_id,
