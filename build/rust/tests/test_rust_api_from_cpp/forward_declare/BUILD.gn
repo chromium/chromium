@@ -16,6 +16,7 @@ rust_static_library("rust_unittests") {
   deps = [
     ":definition_rs_api",
     ":usage_rs_api",
+    "//build/rust/crubit:cref",
     "//build/rust/crubit:forward_declare",
     "//testing/rust_gtest_interop",
   ]

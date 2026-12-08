@@ -9,6 +9,7 @@ chromium::import! {
         as usage;
 }
 
+use ::cref::CRef;
 use ::definition::TestForwardDeclaredStruct;
 use ::forward_declare::CppCoerce;
 use ::usage::{
@@ -34,14 +35,16 @@ fn test_mut_ref() {
     expect_eq!(s.value, 456);
 }
 
-// `PassThroughForwardDeclaration` returns a `const&` to a forward-declared
-// (incomplete) C++ type.  `cpp_coerce` can also convert such a reference back
-// into a reference to the full definition.
+// `PassThroughForwardDeclaration` returns a `CRef` (`const&`) to a
+// forward-declared (incomplete) C++ type.  `cpp_coerce` can convert such a
+// `CRef` into a `CRef` to the full definition.  (Converting further from
+// `CRef` to a Rust `&T` requires `unsafe { CRef::unchanging(...) }`, because
+// `CRef` does not guarantee immutability.)
 #[gtest(RustApiFromCppForwardDeclare, ReturnedConstRef)]
 fn test_returned_const_ref() {
     let s = TestForwardDeclaredStruct { value: 123 };
-    let r: &TestForwardDeclaredStruct =
+    let r: CRef<'_, TestForwardDeclaredStruct> =
         PassThroughForwardDeclaration((&s).cpp_coerce()).cpp_coerce();
-    expect_eq!(r.value, 123);
-    expect_true!(std::ptr::eq(r, &s));
+    expect_true!(std::ptr::eq(CRef::as_ptr(r), &s));
+    expect_eq!(GetValueViaForwardDeclaration(r.cpp_coerce()), 123);
 }
