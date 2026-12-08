@@ -290,18 +290,11 @@ public class ClipboardTest {
         assertEquals(url1.getSpec() + "\n" + url2.getSpec(), clip.getItemAt(0).getText());
         assertNull(clip.getDescription().getExtras());
 
-        ClipDescription description = spy(clip.getDescription());
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            lenient()
-                    .doReturn(ClipDescription.CLASSIFICATION_COMPLETE)
-                    .when(description)
-                    .getClassificationStatus();
-            lenient().doReturn(1.0f).when(description).getConfidenceScore(TextClassifier.TYPE_URL);
-        }
-        lenient().when(mMockClipboardManager.getPrimaryClip()).thenReturn(clip);
-        when(mMockClipboardManager.getPrimaryClipDescription()).thenReturn(description);
-        assertFalse(mClipboard.hasUrl());
+        when(mMockClipboardManager.getPrimaryClip()).thenReturn(clip);
+        when(mMockClipboardManager.getPrimaryClipDescription()).thenReturn(clip.getDescription());
+        assertTrue(mClipboard.hasUrl());
         verify(mMockClipboardManager, never()).getPrimaryClip();
+        assertEquals(url1.getSpec(), mClipboard.getUrl());
     }
 
     @Test

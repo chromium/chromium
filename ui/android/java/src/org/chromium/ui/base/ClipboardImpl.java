@@ -223,14 +223,20 @@ public class ClipboardImpl extends Clipboard
                 || description.hasMimeType(ClipDescription.MIMETYPE_TEXT_HTML);
     }
 
+    private static boolean isMultiUrlClip(@Nullable ClipDescription description) {
+        return description != null
+                && description.hasMimeType(URI_LIST_MIME_TYPE)
+                && TextUtils.equals(URLS_CLIP_LABEL, description.getLabel());
+    }
+
     @Override
     boolean hasUrl() {
-        ClipDescription description = getPrimaryClipDescriptionNoException();
-        if (description == null
-                || (description.hasMimeType(URI_LIST_MIME_TYPE)
-                        && TextUtils.equals(URLS_CLIP_LABEL, description.getLabel()))) {
-            return false;
-        }
+        return hasUrl(getPrimaryClipDescriptionNoException());
+    }
+
+    private boolean hasUrl(@Nullable ClipDescription description) {
+        if (description == null) return false;
+        if (isMultiUrlClip(description)) return true;
 
         // ClipDescription#getConfidenceScore is only available on Android S+, so before Android S,
         // we will access the clipboard content and valid by URLUtil#isValidUrl.
@@ -256,7 +262,16 @@ public class ClipboardImpl extends Clipboard
 
     @Override
     @Nullable String getUrl() {
-        if (!hasUrl()) return null;
+        ClipDescription clipDescription = getPrimaryClipDescriptionNoException();
+        if (!hasUrl(clipDescription)) return null;
+
+        if (isMultiUrlClip(clipDescription)) {
+            String text = getCoercedText();
+            if (text == null) return null;
+            int newline = text.indexOf('\n');
+            String firstUrl = newline >= 0 ? text.substring(0, newline) : text;
+            return firstUrl.isEmpty() ? null : firstUrl;
+        }
 
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return getCoercedText();
 
