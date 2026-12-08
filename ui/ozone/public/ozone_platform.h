@@ -123,6 +123,11 @@ class COMPONENT_EXPORT(OZONE) OzonePlatform {
     // Determines if the platform supports vulkan swap chain.
     bool supports_vulkan_swap_chain = false;
 
+    // Determines if the platform supports Vulkan compositing (Skia Ganesh
+    // Vulkan). This is separate from `webgpu_on_vulkan_via_gl_interop`, which
+    // only uses Vulkan for WebGPU interop while compositing with GL.
+    bool supports_vulkan_compositing = true;
+
     // Linux only: determines if Skia can fall back to the X11 output device.
     bool skia_can_fall_back_to_x11 = false;
 

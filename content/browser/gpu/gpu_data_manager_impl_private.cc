@@ -103,6 +103,17 @@ namespace content {
 
 namespace {
 
+bool PlatformSupportsVulkanCompositing() {
+#if BUILDFLAG(IS_OZONE)
+  if (ui::OzonePlatform::IsInitialized()) {
+    return ui::OzonePlatform::GetInstance()
+        ->GetPlatformProperties()
+        .supports_vulkan_compositing;
+  }
+#endif
+  return true;
+}
+
 #if BUILDFLAG(IS_ANDROID)
 // NOINLINE to ensure this function is used in crash reports.
 NOINLINE void FatalGpuProcessLaunchFailureOnBackground() {
@@ -518,7 +529,14 @@ void GpuDataManagerImplPrivate::InitializeGpuModes() {
           early_feature_check
               ? features::IsSkiaGraphiteEnabled(command_line)
               : !command_line->HasSwitch(switches::kDisableSkiaGraphite);
-      const bool can_use_vulkan = features::IsUsingVulkan();
+      const bool vulkan_requested = features::IsUsingVulkan();
+      const bool can_use_vulkan =
+          vulkan_requested && PlatformSupportsVulkanCompositing();
+      if (vulkan_requested && !can_use_vulkan && !can_use_graphite) {
+        LOG(WARNING)
+            << "Vulkan compositing is not supported by the current platform; "
+               "falling back to GL.";
+      }
       if (can_use_graphite) {
         fallback_modes_.push_back(gpu::GpuMode::HARDWARE_GRAPHITE);
       } else if (can_use_vulkan) {
@@ -1330,13 +1348,20 @@ void GpuDataManagerImplPrivate::UpdateGpuPreferences(
 #endif
 
   gpu_preferences->gr_context_type = gpu::GpuModeToGrContextType(gpu_mode_);
-  // Omit use_vulkan if the context type doesn't use Vulkan. For Graphite, we
-  // keep use_vulkan because it might be needed when falling back to Vulkan
-  // later.
+  const bool can_fallback_to_vulkan =
+      gpu_mode_ == gpu::GpuMode::HARDWARE_GRAPHITE &&
+      features::IsUsingVulkan() && PlatformSupportsVulkanCompositing();
+  // Omit use_vulkan if the context type doesn't use Vulkan. For Graphite, keep
+  // use_vulkan only when falling back to Vulkan is supported.
   switch (gpu_preferences->gr_context_type) {
     case gpu::GrContextType::kGL:
     case gpu::GrContextType::kNone:
       gpu_preferences->use_vulkan = gpu::VulkanImplementationName::kNone;
+      break;
+    case gpu::GrContextType::kGraphiteDawn:
+      if (!can_fallback_to_vulkan) {
+        gpu_preferences->use_vulkan = gpu::VulkanImplementationName::kNone;
+      }
       break;
     default:
       break;
@@ -1344,8 +1369,7 @@ void GpuDataManagerImplPrivate::UpdateGpuPreferences(
 
   gpu_preferences->fallback_gr_context_types.clear();
 
-  if (gpu_mode_ == gpu::GpuMode::HARDWARE_GRAPHITE &&
-      features::IsUsingVulkan()) {
+  if (can_fallback_to_vulkan) {
     // We add kVulkan to fallback types for the GPU process to fall back from
     // kGraphiteDawn if the GPU detects that Graphite is blocklisted or the
     // feature is disabled.

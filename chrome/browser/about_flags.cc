@@ -354,6 +354,10 @@
 #include "ui/ozone/public/ozone_switches.h"
 #endif
 
+#if BUILDFLAG(IS_OZONE)
+#include "ui/ozone/public/ozone_platform.h"
+#endif
+
 #if BUILDFLAG(IS_CHROMEOS) || BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_MAC) || \
     BUILDFLAG(IS_WIN)
 #include "chrome/browser/enterprise/data_protection/data_protection_features.h"
@@ -5132,6 +5136,7 @@ const FeatureEntry::FeatureVariation kTtcGetPointerVariations[] = {
 //
 constexpr char kEnterpriseIsolatedModeInternalName[] =
     "force-enterprise-isolated-mode";
+constexpr char kEnableVulkanInternalName[] = "enable-vulkan";
 
 // When adding a new choice, add it to the end of the list.
 const FeatureEntry kFeatureEntries[] = {
@@ -5654,7 +5659,7 @@ const FeatureEntry kFeatureEntries[] = {
      flag_descriptions::kZeroCopyDescription, kOsAll,
      ENABLE_DISABLE_VALUE_TYPE(blink::switches::kEnableZeroCopy,
                                blink::switches::kDisableZeroCopy)},
-    {"enable-vulkan", flag_descriptions::kEnableVulkanName,
+    {kEnableVulkanInternalName, flag_descriptions::kEnableVulkanName,
      flag_descriptions::kEnableVulkanDescription, kOsLinux | kOsAndroid,
      FEATURE_VALUE_TYPE(features::kVulkan)},
     {"force-enable-webgpu-interop", flag_descriptions::kWebGpuInteropName,
@@ -14117,6 +14122,16 @@ bool ShouldSkipConditionalFeatureEntry(const flags_ui::FlagsStorage* storage,
            channel != version_info::Channel::CANARY &&
            channel != version_info::Channel::UNKNOWN;
   }
+
+#if BUILDFLAG(IS_OZONE)
+  if (std::string_view(kEnableVulkanInternalName) == entry.internal_name &&
+      ui::OzonePlatform::IsInitialized() &&
+      !ui::OzonePlatform::GetInstance()
+           ->GetPlatformProperties()
+           .supports_vulkan_compositing) {
+    return true;
+  }
+#endif  // BUILDFLAG(IS_OZONE)
 
   if (flags::IsFlagExpired(storage, entry.internal_name)) {
     return true;

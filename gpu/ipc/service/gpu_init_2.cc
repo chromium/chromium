@@ -879,6 +879,10 @@ bool GpuInit2::CollectContextInfoAndRecomputeFeatures(InitState& state) {
 }
 
 bool GpuInit2::ResolveGrContextType(InitState& state) {
+#if BUILDFLAG(IS_OZONE)
+  gpu_init_internal::MaybeDisableVulkanCompositing(gpu_feature_info_,
+                                                   gpu_preferences_);
+#endif  // BUILDFLAG(IS_OZONE)
   // Try to fall back to a valid GrContextType after GpuFeatureInfo is
   // computed. For example, if the gpu_preferences_.gr_context_type is
   // kGraphiteDawn but the GpuFeatureInfo indicates Graphite is blocklisted or

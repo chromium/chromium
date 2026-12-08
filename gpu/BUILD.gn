@@ -702,6 +702,7 @@ test("gpu_unittests") {
   }
 
   if (use_ozone) {
+    sources += [ "ipc/service/gpu_init_ozone_unittest.cc" ]
     deps += [ "//ui/ozone" ]
   }
 

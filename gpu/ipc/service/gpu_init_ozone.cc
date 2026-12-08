@@ -7,12 +7,15 @@
 #include <memory>
 
 #include "base/check.h"
+#include "base/containers/circular_deque.h"
+#include "base/logging.h"
 #include "base/trace_event/trace_event.h"
 #include "build/build_config.h"
 #include "build/chromeos_buildflags.h"
 #include "components/viz/common/resources/shared_image_format.h"
 #include "gpu/config/gpu_feature_info.h"
 #include "gpu/config/gpu_feature_type.h"
+#include "gpu/config/gpu_preferences.h"
 #include "ui/ozone/public/ozone_platform.h"
 #include "ui/ozone/public/surface_factory_ozone.h"
 
@@ -44,6 +47,31 @@ void InitializePlatformForGpu(bool enable_native_gpu_memory_buffers,
   params.allow_sync_and_real_buffer_page_flip_testing = true;
 #endif  // BUILDFLAG(IS_CHROMEOS)
   ui::OzonePlatform::InitializeForGPU(params);
+}
+
+void MaybeDisableVulkanCompositing(GpuFeatureInfo& gpu_feature_info,
+                                   GpuPreferences& gpu_preferences) {
+  if (!ui::OzonePlatform::IsInitialized() || ui::OzonePlatform::GetInstance()
+                                                 ->GetPlatformProperties()
+                                                 .supports_vulkan_compositing) {
+    return;
+  }
+
+  base::Erase(gpu_preferences.fallback_gr_context_types,
+              GrContextType::kVulkan);
+  if (gpu_preferences.gr_context_type == GrContextType::kVulkan ||
+      gpu_feature_info.IsFeatureEnabled(GPU_FEATURE_TYPE_VULKAN)) {
+    LOG(WARNING)
+        << "Vulkan compositing is not supported by the current Ozone platform; "
+           "falling back to GL.";
+    gpu_feature_info.status_values[GPU_FEATURE_TYPE_VULKAN] =
+        kGpuFeatureStatusDisabled;
+  }
+  // Clear any compositing Vulkan preference so WebGPU-on-Vulkan interop
+  // selects kNative cleanly later if enabled. Graphite-Vulkan still needs it.
+  if (gpu_preferences.gr_context_type != GrContextType::kGraphiteVulkan) {
+    gpu_preferences.use_vulkan = VulkanImplementationName::kNone;
+  }
 }
 
 void MaybeDisableWebGPUOnVulkanViaGLInterop(GpuFeatureInfo& gpu_feature_info) {

@@ -387,6 +387,10 @@ class OzonePlatformWayland : public OzonePlatform,
       // compositing on different GPUs.
       properties->webgpu_on_vulkan_via_gl_interop = true;
 
+      // Vulkan compositing is not supported on Wayland (only WebGPU-on-Vulkan
+      // via GL interop is).
+      properties->supports_vulkan_compositing = false;
+
       initialised = true;
     }
 

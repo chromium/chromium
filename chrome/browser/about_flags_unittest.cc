@@ -31,6 +31,10 @@
 #include "components/webui/flags/pref_service_flags_storage.h"
 #include "testing/gtest/include/gtest/gtest.h"
 
+#if BUILDFLAG(IS_LINUX) && BUILDFLAG(IS_OZONE)
+#include "ui/ozone/public/ozone_platform.h"
+#endif
+
 namespace about_flags {
 
 namespace {
@@ -281,6 +285,22 @@ TEST(AboutFlagsTest, ScopedFeatureEntriesRestoresFeatureEntries) {
   EXPECT_TRUE(about_flags::GetCurrentFlagsState()->FindFeatureEntryByName(
       first_feature_name));
 }
+
+#if BUILDFLAG(IS_LINUX) && BUILDFLAG(IS_OZONE)
+TEST(AboutFlagsTest, EnableVulkanSkippedOnWayland) {
+  const flags_ui::FeatureEntry* entry =
+      about_flags::GetCurrentFlagsState()->FindFeatureEntryByName(
+          "enable-vulkan");
+  ASSERT_NE(entry, nullptr);
+
+  TestingPrefServiceSimple prefs;
+  flags_ui::PrefServiceFlagsStorage::RegisterPrefs(prefs.registry());
+  flags_ui::PrefServiceFlagsStorage storage(&prefs);
+
+  EXPECT_EQ(ShouldSkipConditionalFeatureEntry(&storage, *entry),
+            ui::OzonePlatform::RunningOnWaylandForTest());
+}
+#endif  // BUILDFLAG(IS_LINUX) && BUILDFLAG(IS_OZONE)
 
 class AboutFlagsHistogramTest : public ::testing::Test {
  protected:

@@ -2,10 +2,11 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-
 #include "content/browser/gpu/gpu_data_manager_impl_private.h"
 
 #include <stddef.h>
+
+#include <algorithm>
 
 #include "base/command_line.h"
 #include "base/run_loop.h"
@@ -15,7 +16,6 @@
 #include "base/time/time.h"
 #include "build/build_config.h"
 #include "build/chromecast_buildflags.h"
-#include "gpu/vulkan/buildflags.h"
 #include "content/public/browser/gpu_data_manager_observer.h"
 #include "content/public/common/content_switches.h"
 #include "gpu/command_buffer/service/gpu_switches.h"
@@ -26,13 +26,29 @@
 #include "gpu/config/gpu_preferences.h"
 #include "gpu/config/gpu_switches.h"
 #include "gpu/ipc/common/memory_stats.h"
+#include "gpu/vulkan/buildflags.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "ui/gl/gl_features.h"
 #include "ui/gl/gl_switches.h"
 #include "url/gurl.h"
 
+#if BUILDFLAG(IS_OZONE)
+#include "ui/ozone/public/ozone_platform.h"
+#endif
+
 namespace content {
 namespace {
+
+bool PlatformSupportsVulkanCompositing() {
+#if BUILDFLAG(IS_OZONE)
+  return !ui::OzonePlatform::IsInitialized() ||
+         ui::OzonePlatform::GetInstance()
+             ->GetPlatformProperties()
+             .supports_vulkan_compositing;
+#else
+  return true;
+#endif
+}
 
 class TestObserver : public GpuDataManagerObserver {
  public:
@@ -598,6 +614,9 @@ TEST_F(GpuDataManagerImplPrivateTest,
   if constexpr (!BUILDFLAG(ENABLE_VULKAN)) {
     GTEST_SKIP();
   }
+  if (!PlatformSupportsVulkanCompositing()) {
+    GTEST_SKIP() << "Platform does not support Vulkan compositing";
+  }
 
   base::test::ScopedCommandLine command_line;
   command_line.GetProcessCommandLine()->AppendSwitch(
@@ -881,6 +900,9 @@ TEST_F(GpuDataManagerImplPrivateTest, GpuStartsWithGpuDisabled) {
 
 #if BUILDFLAG(ENABLE_VULKAN)
 TEST_F(GpuDataManagerImplPrivateTest, GpuStartsWithVulkanFeatureFlag) {
+  if (!PlatformSupportsVulkanCompositing()) {
+    GTEST_SKIP() << "Platform does not support Vulkan compositing";
+  }
   base::test::ScopedCommandLine command_line;
   command_line.GetProcessCommandLine()->AppendSwitch(
       switches::kDisableSkiaGraphite);
@@ -894,6 +916,9 @@ TEST_F(GpuDataManagerImplPrivateTest, GpuStartsWithVulkanFeatureFlag) {
 // Vulkan.
 #if !BUILDFLAG(IS_FUCHSIA)
 TEST_F(GpuDataManagerImplPrivateTest, FallbackFromVulkanToGL) {
+  if (!PlatformSupportsVulkanCompositing()) {
+    GTEST_SKIP() << "Platform does not support Vulkan compositing";
+  }
   base::test::ScopedCommandLine command_line;
   command_line.GetProcessCommandLine()->AppendSwitch(
       switches::kDisableSkiaGraphite);
@@ -907,6 +932,9 @@ TEST_F(GpuDataManagerImplPrivateTest, FallbackFromVulkanToGL) {
 }
 
 TEST_F(GpuDataManagerImplPrivateTest, VulkanInitializationFails) {
+  if (!PlatformSupportsVulkanCompositing()) {
+    GTEST_SKIP() << "Platform does not support Vulkan compositing";
+  }
   // Ensure --enable-unsafe-swiftshader is not in the command line. It is used
   // by some other tests in this suite.
   base::test::ScopedCommandLine command_line;
@@ -945,6 +973,9 @@ TEST_F(GpuDataManagerImplPrivateTest, VulkanInitializationFails) {
 
 #if !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_CHROMEOS) && !BUILDFLAG(IS_IOS)
 TEST_F(GpuDataManagerImplPrivateTest, FallbackFromVulkanWithGLDisabled) {
+  if (!PlatformSupportsVulkanCompositing()) {
+    GTEST_SKIP() << "Platform does not support Vulkan compositing";
+  }
   // Ensure --enable-unsafe-swiftshader is not in the command line. It is used
   // by some other tests in this suite.
   base::test::ScopedCommandLine command_line;
@@ -974,6 +1005,52 @@ TEST_F(GpuDataManagerImplPrivateTest, FallbackFromVulkanWithGLDisabled) {
 #endif  // !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_CHROMEOS) &&
         // !BUILDFLAG(IS_IOS)
 #endif  // !BUILDFLAG(IS_FUCHSIA)
+
+#if BUILDFLAG(IS_OZONE)
+TEST_F(GpuDataManagerImplPrivateTest, VulkanCompositingDisabledOnWayland) {
+  if (!ui::OzonePlatform::RunningOnWaylandForTest()) {
+    GTEST_SKIP() << "Requires Ozone/Wayland";
+  }
+
+  base::test::ScopedCommandLine command_line;
+  command_line.GetProcessCommandLine()->AppendSwitch(
+      switches::kDisableSkiaGraphite);
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndEnableFeature(features::kVulkan);
+
+  ScopedGpuDataManagerImplPrivate manager;
+  EXPECT_EQ(gpu::GpuMode::HARDWARE_GL, manager->GetGpuMode());
+
+  gpu::GpuPreferences prefs;
+  manager->UpdateGpuPreferences(&prefs, GPU_PROCESS_KIND_SANDBOXED);
+  EXPECT_EQ(gpu::GrContextType::kGL, prefs.gr_context_type);
+  EXPECT_EQ(gpu::VulkanImplementationName::kNone, prefs.use_vulkan);
+}
+
+TEST_F(GpuDataManagerImplPrivateTest,
+       UpdateGpuPreferences_GraphiteModeFallbackSkipsVulkanOnWayland) {
+  if (!ui::OzonePlatform::RunningOnWaylandForTest()) {
+    GTEST_SKIP() << "Requires Ozone/Wayland";
+  }
+
+  base::test::ScopedCommandLine command_line;
+  command_line.GetProcessCommandLine()->AppendSwitch(
+      switches::kEnableSkiaGraphite);
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndEnableFeature(features::kVulkan);
+
+  ScopedGpuDataManagerImplPrivate manager;
+  ASSERT_EQ(gpu::GpuMode::HARDWARE_GRAPHITE, manager->GetGpuMode());
+
+  gpu::GpuPreferences prefs;
+  prefs.use_vulkan = gpu::VulkanImplementationName::kForcedNative;
+  manager->UpdateGpuPreferences(&prefs, GPU_PROCESS_KIND_SANDBOXED);
+  EXPECT_EQ(gpu::GrContextType::kGraphiteDawn, prefs.gr_context_type);
+  EXPECT_EQ(gpu::VulkanImplementationName::kNone, prefs.use_vulkan);
+  EXPECT_FALSE(std::ranges::contains(prefs.fallback_gr_context_types,
+                                     gpu::GrContextType::kVulkan));
+}
+#endif  // BUILDFLAG(IS_OZONE)
 #endif  // BUILDFLAG(ENABLE_VULKAN)
 
 }  // namespace content

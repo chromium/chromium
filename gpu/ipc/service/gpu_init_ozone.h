@@ -6,6 +6,7 @@
 #define GPU_IPC_SERVICE_GPU_INIT_OZONE_H_
 
 #include "base/memory/stack_allocated.h"
+#include "gpu/ipc/service/gpu_ipc_service_export.h"
 #include "gpu/vulkan/buildflags.h"
 #include "skia/buildflags.h"
 
@@ -13,6 +14,7 @@ namespace gpu {
 
 class DawnContextProvider;
 struct GpuFeatureInfo;
+struct GpuPreferences;
 class VulkanImplementation;
 
 namespace gpu_init_internal {
@@ -20,7 +22,12 @@ namespace gpu_init_internal {
 void InitializePlatformForGpu(bool enable_native_gpu_memory_buffers,
                               bool single_process);
 
-void MaybeDisableWebGPUOnVulkanViaGLInterop(GpuFeatureInfo& gpu_feature_info);
+GPU_IPC_SERVICE_EXPORT void MaybeDisableVulkanCompositing(
+    GpuFeatureInfo& gpu_feature_info,
+    GpuPreferences& gpu_preferences);
+
+GPU_IPC_SERVICE_EXPORT void MaybeDisableWebGPUOnVulkanViaGLInterop(
+    GpuFeatureInfo& gpu_feature_info);
 
 void QueryNativePixmapSupport(GpuFeatureInfo& gpu_feature_info);
 

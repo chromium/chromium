@@ -60,6 +60,7 @@
 #if BUILDFLAG(ENABLE_VULKAN)
 #include "gpu/command_buffer/service/drm_modifiers_filter_vulkan.h"
 #endif
+#include "gpu/ipc/service/gpu_init_ozone.h"
 #include "ui/ozone/public/drm_modifiers_filter.h"
 #include "ui/ozone/public/ozone_platform.h"
 #include "ui/ozone/public/ozone_switches.h"
@@ -696,6 +697,11 @@ bool GpuInitLegacy::InitializeAndStartSandbox(
       }
     }
   }
+
+#if BUILDFLAG(IS_OZONE)
+  gpu_init_internal::MaybeDisableVulkanCompositing(gpu_feature_info_,
+                                                   gpu_preferences_);
+#endif  // BUILDFLAG(IS_OZONE)
 
   // Try to fall back to a valid GrContextType after GpuFeatureInfo is
   // computed. For example, if the gpu_preferences_.gr_context_type is
