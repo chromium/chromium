@@ -8,14 +8,17 @@
 #include <string>
 #include <utility>
 
+#include "base/functional/bind.h"
 #include "base/strings/string_util.h"
 #include "content/public/browser/browser_thread.h"
 #include "net/http/http_request_headers.h"
 #include "net/http/http_response_headers.h"
+#include "net/url_request/redirect_info.h"
 #include "services/network/public/cpp/resource_request.h"
 #include "services/network/public/cpp/shared_url_loader_factory.h"
 #include "services/network/public/cpp/simple_url_loader.h"
 #include "services/network/public/mojom/url_response_head.mojom.h"
+#include "url/origin.h"
 
 namespace httpclient {
 
@@ -32,6 +35,17 @@ void PopulateRequestBodyAndContentType(network::SimpleURLLoader* loader,
   loader->AttachStringForUpload(request_body_string, content_type);
 }
 
+void OnRedirect(const std::vector<std::string>& header_names,
+                const GURL& url_before_redirect,
+                const net::RedirectInfo& redirect_info,
+                const network::mojom::URLResponseHead&,
+                std::vector<std::string>* removed_headers) {
+  if (!url::IsSameOriginWith(url_before_redirect, redirect_info.new_url)) {
+    removed_headers->insert(removed_headers->end(), header_names.begin(),
+                            header_names.end());
+  }
+}
+
 std::unique_ptr<network::SimpleURLLoader> MakeLoader(
     const GURL& gurl,
     const std::string& request_type,
@@ -44,6 +58,8 @@ std::unique_ptr<network::SimpleURLLoader> MakeLoader(
   resource_request->method = request_type;
 
   std::string content_type;
+  std::vector<std::string> caller_header_names;
+  caller_header_names.reserve(headers.size());
   for (auto const& [key, value] : headers) {
     if (0 == base::CompareCaseInsensitiveASCII(
                  key, net::HttpRequestHeaders::kContentType)) {
@@ -52,11 +68,16 @@ std::unique_ptr<network::SimpleURLLoader> MakeLoader(
       continue;
     }
     resource_request->headers.SetHeader(key, value);
+    caller_header_names.push_back(key);
   }
 
   auto simple_loader = network::SimpleURLLoader::Create(
       std::move(resource_request), network_traffic_annotation);
   simple_loader->SetTimeoutDuration(base::Seconds(kTimeoutDurationSeconds));
+  if (!caller_header_names.empty()) {
+    simple_loader->SetOnRedirectCallback(
+        base::BindRepeating(&OnRedirect, std::move(caller_header_names)));
+  }
 
   if (!request_body.empty()) {
     CHECK(!content_type.empty(), base::NotFatalUntil::M161);

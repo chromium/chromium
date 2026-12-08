@@ -17,15 +17,18 @@
 #include "content/public/browser/browser_thread.h"
 #include "content/public/test/browser_task_environment.h"
 #include "net/base/net_errors.h"
+#include "net/http/http_request_headers.h"
 #include "net/http/http_response_headers.h"
 #include "net/http/http_status_code.h"
 #include "net/traffic_annotation/network_traffic_annotation_test_helper.h"
+#include "net/url_request/redirect_info.h"
 #include "services/network/public/cpp/resource_request.h"
 #include "services/network/public/cpp/shared_url_loader_factory.h"
 #include "services/network/public/cpp/url_loader_completion_status.h"
 #include "services/network/public/cpp/weak_wrapper_shared_url_loader_factory.h"
 #include "services/network/public/mojom/url_response_head.mojom.h"
 #include "services/network/test/test_url_loader_factory.h"
+#include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 
 namespace httpclient {
@@ -223,7 +226,8 @@ class HttpClientTest : public testing::Test {
 
  private:
   std::unique_ptr<HttpClient> http_client_;
-  network::TestURLLoaderFactory test_url_loader_factory_;
+  network::TestURLLoaderFactory test_url_loader_factory_{
+      /*observe_loader_requests=*/true};
   scoped_refptr<network::SharedURLLoaderFactory> shared_url_loader_factory_;
 };
 
@@ -412,6 +416,59 @@ TEST_F(HttpClientTest, TestNetworkErrorAfterSendHeaders) {
 
     test_url_loader_factory()->ClearResponses();
   }
+}
+
+TEST_F(HttpClientTest, TestSameOriginRedirectKeepsHeaders) {
+  MockResponseDoneCallback done_callback;
+  SendRequest(
+      TestHttpRequest("https://foobar.com/survey", "POST", "body",
+                      {{net::HttpRequestHeaders::kAuthorization, "Bearer tok"},
+                       {net::HttpRequestHeaders::kContentType, "text/plain"},
+                       {"X-Goog-Api-Key", "key"}}),
+      &done_callback);
+
+  auto* pending_request = GetLastPendingRequest();
+  net::RedirectInfo redirect_info;
+  redirect_info.status_code = net::HTTP_FOUND;
+  redirect_info.new_method = "GET";
+  redirect_info.new_url = GURL("https://foobar.com/other");
+  pending_request->client->OnReceiveRedirect(
+      redirect_info, network::mojom::URLResponseHead::New());
+  task_environment_.RunUntilIdle();
+
+  const auto& params =
+      pending_request->test_url_loader->follow_redirect_params();
+  ASSERT_EQ(params.size(), 1u);
+  EXPECT_THAT(params[0].headers_update_params.removed_headers,
+              testing::IsEmpty());
+  DestroyService();
+}
+
+TEST_F(HttpClientTest, TestCrossOriginRedirectStripsHeaders) {
+  MockResponseDoneCallback done_callback;
+  SendRequest(
+      TestHttpRequest("https://foobar.com/survey", "POST", "body",
+                      {{net::HttpRequestHeaders::kAuthorization, "Bearer tok"},
+                       {net::HttpRequestHeaders::kContentType, "text/plain"},
+                       {"X-Goog-Api-Key", "key"}}),
+      &done_callback);
+
+  auto* pending_request = GetLastPendingRequest();
+  net::RedirectInfo redirect_info;
+  redirect_info.status_code = net::HTTP_FOUND;
+  redirect_info.new_method = "GET";
+  redirect_info.new_url = GURL("https://other.com/collect");
+  pending_request->client->OnReceiveRedirect(
+      redirect_info, network::mojom::URLResponseHead::New());
+  task_environment_.RunUntilIdle();
+
+  const auto& params =
+      pending_request->test_url_loader->follow_redirect_params();
+  ASSERT_EQ(params.size(), 1u);
+  EXPECT_THAT(params[0].headers_update_params.removed_headers,
+              testing::UnorderedElementsAre(
+                  net::HttpRequestHeaders::kAuthorization, "X-Goog-Api-Key"));
+  DestroyService();
 }
 
 }  // namespace httpclient
