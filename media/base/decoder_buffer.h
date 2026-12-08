@@ -152,13 +152,10 @@ class MEDIA_EXPORT DecoderBuffer
     return duration_;
   }
 
-  void set_duration(base::TimeDelta duration) {
-    DCHECK(!end_of_stream());
-    DCHECK(duration == kNoTimestamp ||
-           (duration >= base::TimeDelta() && duration != kInfiniteDuration))
-        << duration.InSecondsF();
-    duration_ = duration;
-  }
+  // `duration` must be kNoTimestamp or a finite, non-negative value. Callers
+  // that receive durations from untrusted sources (files, other processes, or
+  // the network) must validate them before calling this.
+  void set_duration(base::TimeDelta duration);
 
   // The number of bytes in the buffer.
   size_t size() const {

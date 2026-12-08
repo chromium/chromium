@@ -15,6 +15,7 @@
 #include "base/memory/read_only_shared_memory_region.h"
 #include "base/memory/scoped_refptr.h"
 #include "base/memory/unsafe_shared_memory_region.h"
+#include "base/not_fatal_until.h"
 #include "base/strings/string_util.h"
 #include "base/test/gtest_util.h"
 #include "build/build_config.h"
@@ -349,6 +350,24 @@ TEST(DecoderBufferTest, CopyMetadataClearBufferFrom) {
   EXPECT_CHECK_DEATH(dst_eos->CopyMetadataClearBufferFrom(*src_eos));
   EXPECT_CHECK_DEATH(dst->CopyMetadataClearBufferFrom(*src_eos));
   EXPECT_CHECK_DEATH(dst_eos->CopyMetadataClearBufferFrom(*src));
+}
+
+TEST(DecoderBufferTest, SetDuration) {
+  auto buffer = base::MakeRefCounted<DecoderBuffer>(0);
+  buffer->set_duration(kNoTimestamp);
+  EXPECT_EQ(kNoTimestamp, buffer->duration());
+  buffer->set_duration(base::TimeDelta());
+  EXPECT_EQ(base::TimeDelta(), buffer->duration());
+  constexpr base::TimeDelta kDuration = base::Milliseconds(20);
+  buffer->set_duration(kDuration);
+  EXPECT_EQ(kDuration, buffer->duration());
+
+  // Invalid durations are programming errors. Callers must validate untrusted
+  // input before calling set_duration().
+  EXPECT_CHECK_DEATH(buffer->set_duration(base::Microseconds(-1)),
+                     base::NotFatalUntil::M164);
+  EXPECT_CHECK_DEATH(buffer->set_duration(kInfiniteDuration),
+                     base::NotFatalUntil::M164);
 }
 
 }  // namespace media

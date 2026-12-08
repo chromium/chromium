@@ -10,6 +10,7 @@
 #include "base/containers/heap_array.h"
 #include "base/debug/alias.h"
 #include "base/memory/scoped_refptr.h"
+#include "base/not_fatal_until.h"
 #include "base/strings/stringprintf.h"
 #include "base/types/pass_key.h"
 #include "media/base/subsample_entry.h"
@@ -295,6 +296,17 @@ std::string DecoderBuffer::AsHumanReadableString(bool verbose) const {
 void DecoderBuffer::set_timestamp(base::TimeDelta timestamp) {
   CHECK(!end_of_stream());
   timestamp_ = timestamp;
+}
+
+void DecoderBuffer::set_duration(base::TimeDelta duration) {
+  DCHECK(!end_of_stream());
+  // Report invalid durations from release builds before making them fatal.
+  // Untrusted input must be validated by callers, see crbug.com/588533912.
+  CHECK(duration == kNoTimestamp ||
+            (duration >= base::TimeDelta() && duration != kInfiniteDuration),
+        base::NotFatalUntil::M164)
+      << duration.InSecondsF();
+  duration_ = duration;
 }
 
 size_t DecoderBuffer::GetMemoryUsage() const {
