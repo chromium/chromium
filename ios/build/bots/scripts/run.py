@@ -385,6 +385,13 @@ class Runner:
       metavar='build_id',
     )
     parser.add_argument(
+      '--default-xcode-build-version',
+      help='Fallback Xcode build version baked into the test wrapper at build '
+      'time. Used on bots when --xcode-build-version is omitted; ignored on '
+      'local runs.',
+      metavar='build_id',
+    )
+    parser.add_argument(
       '-c',
       '--clones',
       help='Number of iOS simulator clones to split test cases across',
@@ -739,6 +746,11 @@ class Runner:
     load_from_json(args)
     if xcode.is_local_run():
       self._maybe_set_arg_defaults(args)
+    elif not args.xcode_build_version and args.default_xcode_build_version:
+      args.xcode_build_version = args.default_xcode_build_version.lower()
+      logging.info(
+        'Defaulting to Xcode build version %s', args.xcode_build_version
+      )
     validate(args)
     merge_test_cases(args)
     # TODO(crbug.com/40120476): |app| won't contain "Debug" or "Release" after

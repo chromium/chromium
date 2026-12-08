@@ -7,6 +7,8 @@
 import logging
 import mock
 import os
+import plistlib
+import tempfile
 import unittest
 
 import constants
@@ -270,6 +272,162 @@ class InstallTest(XcodeUtilTest):
     )
     self.assertFalse(mock_install_runtime.called)
     self.assertFalse(mock_move_runtime.called)
+
+  @mock.patch('xcode_util.move_runtime', autospec=True)
+  @mock.patch('xcode_util._install_runtime')
+  @mock.patch('xcode_util._install_xcode')
+  @mock.patch('mac_util.is_macos_13_or_higher', return_value=True)
+  def test_macos13_matching_cached_version_not_recreated(
+    self,
+    _mock_macos_13_or_higher,
+    mock_install_xcode,
+    mock_install_runtime,
+    mock_move_runtime,
+  ):
+    with tempfile.TemporaryDirectory() as tmpdir:
+      xcode_app_path = os.path.join(tmpdir, 'Xcode.app')
+      contents_dir = os.path.join(xcode_app_path, 'Contents')
+      os.makedirs(contents_dir)
+      with open(os.path.join(contents_dir, 'version.plist'), 'wb') as f:
+        plistlib.dump({'ProductBuildVersion': '27A266a'}, f)
+      sentinel = os.path.join(xcode_app_path, 'sentinel')
+      open(sentinel, 'w').close()
+
+      is_legacy_xcode = xcode_util.install(
+        self.mac_toolchain, '27a266a', xcode_app_path
+      )
+
+      self.assertTrue(os.path.exists(sentinel))
+      self.assertTrue(is_legacy_xcode)
+      mock_install_xcode.assert_called_with(
+        'mac_toolchain', '27a266a', xcode_app_path
+      )
+      self.assertFalse(mock_install_runtime.called)
+      self.assertFalse(mock_move_runtime.called)
+
+  @mock.patch('xcode_util.move_runtime', autospec=True)
+  @mock.patch('xcode_util._install_runtime')
+  @mock.patch('xcode_util._install_xcode')
+  @mock.patch('mac_util.is_macos_13_or_higher', return_value=True)
+  def test_macos13_mismatched_cached_version_recreated(
+    self,
+    _mock_macos_13_or_higher,
+    mock_install_xcode,
+    mock_install_runtime,
+    mock_move_runtime,
+  ):
+    with tempfile.TemporaryDirectory() as tmpdir:
+      xcode_app_path = os.path.join(tmpdir, 'Xcode.app')
+      contents_dir = os.path.join(xcode_app_path, 'Contents')
+      os.makedirs(contents_dir)
+      with open(os.path.join(contents_dir, 'version.plist'), 'wb') as f:
+        plistlib.dump({'ProductBuildVersion': '27A200a'}, f)
+      sentinel = os.path.join(xcode_app_path, 'sentinel')
+      open(sentinel, 'w').close()
+
+      is_legacy_xcode = xcode_util.install(
+        self.mac_toolchain, '27a266a', xcode_app_path
+      )
+
+      self.assertTrue(os.path.isdir(xcode_app_path))
+      self.assertEqual(os.listdir(xcode_app_path), [])
+      self.assertTrue(is_legacy_xcode)
+      mock_install_xcode.assert_called_with(
+        'mac_toolchain', '27a266a', xcode_app_path
+      )
+      self.assertFalse(mock_install_runtime.called)
+      self.assertFalse(mock_move_runtime.called)
+
+  @mock.patch('xcode_util.move_runtime', autospec=True)
+  @mock.patch('xcode_util._install_runtime')
+  @mock.patch('xcode_util._install_xcode')
+  @mock.patch('mac_util.is_macos_13_or_higher', return_value=True)
+  def test_macos13_corrupt_version_plist_recreated(
+    self,
+    _mock_macos_13_or_higher,
+    mock_install_xcode,
+    mock_install_runtime,
+    mock_move_runtime,
+  ):
+    for content in (b'not a plist', b'<?xml version="1.0"?><plist><dict>'):
+      with self.subTest(content=content):
+        with tempfile.TemporaryDirectory() as tmpdir:
+          xcode_app_path = os.path.join(tmpdir, 'Xcode.app')
+          contents_dir = os.path.join(xcode_app_path, 'Contents')
+          os.makedirs(contents_dir)
+          with open(os.path.join(contents_dir, 'version.plist'), 'wb') as f:
+            f.write(content)
+
+          is_legacy_xcode = xcode_util.install(
+            self.mac_toolchain, '27a266a', xcode_app_path
+          )
+
+          self.assertTrue(os.path.isdir(xcode_app_path))
+          self.assertEqual(os.listdir(xcode_app_path), [])
+          self.assertTrue(is_legacy_xcode)
+          mock_install_xcode.assert_called_with(
+            'mac_toolchain', '27a266a', xcode_app_path
+          )
+          self.assertFalse(mock_install_runtime.called)
+          self.assertFalse(mock_move_runtime.called)
+
+  @mock.patch('xcode_util.move_runtime', autospec=True)
+  @mock.patch('xcode_util._install_runtime')
+  @mock.patch('xcode_util._install_xcode')
+  @mock.patch('mac_util.is_macos_13_or_higher', return_value=True)
+  def test_macos13_partial_cache_without_version_plist_recreated(
+    self,
+    _mock_macos_13_or_higher,
+    mock_install_xcode,
+    mock_install_runtime,
+    mock_move_runtime,
+  ):
+    with tempfile.TemporaryDirectory() as tmpdir:
+      xcode_app_path = os.path.join(tmpdir, 'Xcode.app')
+      os.mkdir(xcode_app_path)
+      open(os.path.join(xcode_app_path, 'leftover'), 'w').close()
+
+      is_legacy_xcode = xcode_util.install(
+        self.mac_toolchain, '27a266a', xcode_app_path
+      )
+
+      self.assertTrue(os.path.isdir(xcode_app_path))
+      self.assertEqual(os.listdir(xcode_app_path), [])
+      self.assertTrue(is_legacy_xcode)
+      mock_install_xcode.assert_called_with(
+        'mac_toolchain', '27a266a', xcode_app_path
+      )
+      self.assertFalse(mock_install_runtime.called)
+      self.assertFalse(mock_move_runtime.called)
+
+  @mock.patch('xcode_util.move_runtime', autospec=True)
+  @mock.patch('xcode_util._install_runtime')
+  @mock.patch('xcode_util._install_xcode')
+  @mock.patch('mac_util.is_macos_13_or_higher', return_value=True)
+  @mock.patch('shutil.rmtree', autospec=True)
+  def test_macos13_empty_cache_not_recreated(
+    self,
+    mock_rmtree,
+    _mock_macos_13_or_higher,
+    mock_install_xcode,
+    mock_install_runtime,
+    mock_move_runtime,
+  ):
+    with tempfile.TemporaryDirectory() as tmpdir:
+      xcode_app_path = os.path.join(tmpdir, 'Xcode.app')
+      os.mkdir(xcode_app_path)
+
+      is_legacy_xcode = xcode_util.install(
+        self.mac_toolchain, '27a266a', xcode_app_path
+      )
+
+      self.assertFalse(mock_rmtree.called)
+      self.assertTrue(is_legacy_xcode)
+      mock_install_xcode.assert_called_with(
+        'mac_toolchain', '27a266a', xcode_app_path
+      )
+      self.assertFalse(mock_install_runtime.called)
+      self.assertFalse(mock_move_runtime.called)
 
   def test_install_runtime_dmg_with_builtin_runtime(self):
     with mock.patch('xcode_util.is_runtime_builtin', return_value=True):

@@ -203,6 +203,67 @@ class ParseArgsUnitTest(unittest.TestCase):
 
   @mock.patch('xcode_util.is_local_run', return_value=True)
   @mock.patch('xcode_util.version', return_value=('20.0', '123abc'))
+  @mock.patch('iossim_util.get_simulator_list', return_value={'runtimes': []})
+  def test_parse_args_default_xcode_build_version_ignored_locally(
+    self, *_mocks
+  ):
+    cmd = [
+      '--out-dir',
+      'some/dir',
+      '--default-xcode-build-version',
+      '27A266a',
+    ]
+    runner = run.Runner()
+    runner.parse_args(cmd)
+    self.assertEqual('123abc', runner.args.xcode_build_version)
+    self.assertNotIn('--default-xcode-build-version', runner.test_args)
+
+  @mock.patch('xcode_util.is_local_run', return_value=False)
+  def test_parse_args_default_xcode_build_version_bot(self, _):
+    cmd = [
+      '--out-dir',
+      'some/dir',
+      '--default-xcode-build-version',
+      '27A266a',
+    ]
+    runner = run.Runner()
+    runner.parse_args(cmd)
+    self.assertEqual('27a266a', runner.args.xcode_build_version)
+    self.assertNotIn('--default-xcode-build-version', runner.test_args)
+
+  @mock.patch('xcode_util.is_local_run', return_value=False)
+  def test_parse_args_default_xcode_build_version_bot_override(self, _):
+    cmd = [
+      '--out-dir',
+      'some/dir',
+      '--default-xcode-build-version',
+      '27A266a',
+      '--xcode-build-version',
+      '16e140',
+    ]
+    runner = run.Runner()
+    runner.parse_args(cmd)
+    self.assertEqual('16e140', runner.args.xcode_build_version)
+
+  @mock.patch('xcode_util.is_local_run', return_value=False)
+  def test_parse_args_missing_xcode_build_version_bot(self, _):
+    cmd = [
+      '--out-dir',
+      'some/dir',
+    ]
+    runner = run.Runner()
+    stderr_buf = io.StringIO()
+    with contextlib.redirect_stderr(stderr_buf):
+      with self.assertRaises(SystemExit) as ctx:
+        runner.parse_args(cmd)
+    self.assertEqual(ctx.exception.code, 2)
+    self.assertRegex(
+      stderr_buf.getvalue(),
+      'must specify --xcode-build-version on bot',
+    )
+
+  @mock.patch('xcode_util.is_local_run', return_value=True)
+  @mock.patch('xcode_util.version', return_value=('20.0', '123abc'))
   @mock.patch('iossim_util.get_simulator_list', side_effect=FileNotFoundError)
   def test_parse_args_xcrun_missing(self, *_mocks):
     cmd = [

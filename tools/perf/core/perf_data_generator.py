@@ -251,10 +251,6 @@ PUBLIC_PERF_BUILDERS = [
 #   ;drc=93a804bc8c5871e1fb70a762e461d787749cb2d7;l=470
 _COMMON_FUCHSIA_ARGS = ['-d', '--os-check=ignore']
 
-# Xcode used by the iOS device perf testers.
-# TODO(crbug.com/570775933): Keep synced with xcode.ios.xcode_default.
-_IOS_XCODE_BUILD_VERSION = '27a266a'
-
 # This is an opt-in list for builders which uses dynamic sharding.
 DYNAMIC_SHARDING_TESTERS = []
 
@@ -288,7 +284,6 @@ FYI_BUILDERS = {
         'timeout': 3600,
         'extra_args': [
           '--benchmark-name=bling',
-          f'--xcode-build-version={_IOS_XCODE_BUILD_VERSION}',
           '--out-dir=${ISOLATED_OUTDIR}',
           '--xcodebuild-device-runner',
           '--xctest',
@@ -313,7 +308,7 @@ FYI_BUILDERS = {
     },
     'named_caches': [
       {
-        'name': f'xcode_ios_{_IOS_XCODE_BUILD_VERSION}',
+        'name': 'xcode_ios',
         'path': 'Xcode.app',
       },
     ],
@@ -942,7 +937,6 @@ BUILDERS = {
         'timeout': 3600,
         'extra_args': [
           '--benchmark-name=bling',
-          f'--xcode-build-version={_IOS_XCODE_BUILD_VERSION}',
           '--out-dir=${ISOLATED_OUTDIR}',
           '--xcodebuild-device-runner',
           '--xctest',
@@ -967,7 +961,7 @@ BUILDERS = {
     },
     'named_caches': [
       {
-        'name': f'xcode_ios_{_IOS_XCODE_BUILD_VERSION}',
+        'name': 'xcode_ios',
         'path': 'Xcode.app',
       },
     ],

@@ -87,6 +87,17 @@ template("ios_test_runner_wrapper") {
       "@WrappedPath(${_rebased_out_dir})",
     ]
 
+    if (xcode_build != "") {
+      # Bake the Xcode build version used to compile this target as a fallback
+      # for bots that omit `--xcode-build-version`. Explicit
+      # `--xcode-build-version` flags still take precedence, and local runs
+      # continue to auto-detect the locally installed Xcode.
+      executable_args += [
+        "--default-xcode-build-version",
+        "${xcode_build}",
+      ]
+    }
+
     # Default retries to 3
     if (!defined(retries)) {
       retries = 3

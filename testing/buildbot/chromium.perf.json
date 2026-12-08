@@ -976,7 +976,6 @@
       {
         "args": [
           "--benchmark-name=bling",
-          "--xcode-build-version=27a266a",
           "--out-dir=${ISOLATED_OUTDIR}",
           "--xcodebuild-device-runner",
           "--xctest",
@@ -1013,7 +1012,7 @@
           "io_timeout": 3600,
           "named_caches": [
             {
-              "name": "xcode_ios_27a266a",
+              "name": "xcode_ios",
               "path": "Xcode.app"
             }
           ],

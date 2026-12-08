@@ -6,12 +6,14 @@ import distutils.version
 import glob
 import logging
 import os
+import plistlib
 import re
 import shutil
 import subprocess
 import sys
 import time
 import traceback
+import xml.parsers.expat
 
 import constants
 import iossim_util
@@ -289,6 +291,28 @@ def _install_xcode(mac_toolchain, xcode_build_version, xcode_path):
   return output
 
 
+def _get_installed_xcode_build_version(xcode_app_path):
+  """Returns ProductBuildVersion from Xcode.app/Contents/version.plist.
+
+  Returns None if the plist is missing, unreadable, or lacks the key.
+  """
+  version_plist_path = os.path.join(xcode_app_path, 'Contents', 'version.plist')
+  try:
+    with open(version_plist_path, 'rb') as f:
+      plist = plistlib.load(f)
+  except (
+    OSError,
+    plistlib.InvalidFileException,
+    xml.parsers.expat.ExpatError,
+    ValueError,
+  ):
+    return None
+  if not isinstance(plist, dict):
+    return None
+  build_version = plist.get('ProductBuildVersion')
+  return build_version if isinstance(build_version, str) else None
+
+
 def install(mac_toolchain, xcode_build_version, xcode_app_path, **runtime_args):
   """Installs the Xcode and returns if the installed one is a legacy package.
 
@@ -325,18 +349,38 @@ def install(mac_toolchain, xcode_build_version, xcode_app_path, **runtime_args):
   # mac_toolchain prior to runFirstLaunch because they will cause codesign
   # check failures. If the cached Xcode still contains cipd files, it means
   # that something went wrong during the install process, and the Xcode should
-  # be re-installed.
+  # be re-installed. Because cipd metadata is removed, mac_toolchain also does
+  # not delete leftover files when reinstalling a different version into an
+  # unversioned cache directory, so clear the cache if version.plist does not
+  # match the requested build version.
   if mac_util.is_macos_13_or_higher():
-    LOGGER.debug('checking if the cached Xcode is corrupted...')
+    LOGGER.debug('checking if the cached Xcode is corrupted or mismatched...')
+    should_recreate = False
     for dir_name in XcodeCipdFiles:
       dir_path = os.path.join(xcode_app_path, dir_name)
       if os.path.exists(dir_path):
         LOGGER.debug(
           f'Xcode cache will be re-created because it contains {dir_path}'
         )
-        shutil.rmtree(xcode_app_path)
-        os.mkdir(xcode_app_path)
+        should_recreate = True
         break
+    if not should_recreate:
+      if os.path.isdir(xcode_app_path) and os.listdir(xcode_app_path):
+        installed_version = _get_installed_xcode_build_version(xcode_app_path)
+        if (
+          not installed_version
+          or installed_version.lower() != xcode_build_version.lower()
+        ):
+          LOGGER.info(
+            'Xcode cache will be re-created because cached version %s does '
+            'not match requested version %s',
+            installed_version,
+            xcode_build_version,
+          )
+          should_recreate = True
+    if should_recreate:
+      shutil.rmtree(xcode_app_path)
+      os.mkdir(xcode_app_path)
 
   _install_xcode(mac_toolchain, xcode_build_version, xcode_app_path)
 
