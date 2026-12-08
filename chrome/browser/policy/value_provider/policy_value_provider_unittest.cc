@@ -223,6 +223,18 @@ class ExtensionInstallPoliciesValueProviderTest
         true);
   }
 
+  void TearDown() override {
+#if !BUILDFLAG(IS_CHROMEOS)
+    if (PrefService* local_state =
+            TestingBrowserProcess::GetGlobal()->local_state()) {
+      local_state->SetBoolean(
+          extensions::pref_names::kExtensionInstallCloudPolicyChecksEnabled,
+          false);
+    }
+#endif
+    PolicyValueProviderTestBase::TearDown();
+  }
+
  protected:
   base::test::ScopedFeatureList scoped_feature_list_{
       features::kEnableExtensionInstallPolicyFetching};
@@ -601,6 +613,50 @@ TEST_F(ExtensionInstallPoliciesValueProviderTest,
   EXPECT_TRUE(mojo_v3->conflicts.empty());
   EXPECT_TRUE(mojo_v3->superseded.empty());
 }
+
+#if !BUILDFLAG(IS_CHROMEOS)
+TEST_F(ExtensionInstallPoliciesValueProviderTest, EnabledViaLocalStatePref) {
+  SetPolicy(
+      policy_map_, "extension_id",
+      base::Value(base::DictValue().Set(
+          "1.2.3",
+          base::DictValue()
+              .Set("action", em::ExtensionInstallPolicy::ACTION_BLOCK)
+              .Set("reasons",
+                   base::ListValue().Append(
+                       em::ExtensionInstallPolicy::REASON_BLOCKED_CATEGORY)))));
+
+  EXPECT_CALL(*policy_service_,
+              GetPolicies(PolicyNamespace(POLICY_DOMAIN_EXTENSION_INSTALL,
+                                          std::string())))
+      .WillRepeatedly(ReturnRef(policy_map_));
+
+  profile_->GetPrefs()->SetBoolean(
+      extensions::pref_names::kExtensionInstallCloudPolicyChecksEnabled, false);
+
+  ExtensionInstallPoliciesValueProvider provider(profile_.get(),
+                                                 &mock_service_);
+
+  // With both profile and machine-level prefs disabled, no policies are
+  // returned.
+  EXPECT_FALSE(GetPolicyDict(provider.GetValues(), kExtensionInstallPoliciesId,
+                             "extension_id@1.2.3"));
+  EXPECT_TRUE(provider.GetValuesMojo()
+                  .at(kExtensionInstallPoliciesId)
+                  ->policies.empty());
+
+  // Enabling the machine-level pref in local_state surfaces policies even when
+  // the profile pref remains false.
+  TestingBrowserProcess::GetGlobal()->local_state()->SetBoolean(
+      extensions::pref_names::kExtensionInstallCloudPolicyChecksEnabled, true);
+
+  EXPECT_TRUE(GetPolicyDict(provider.GetValues(), kExtensionInstallPoliciesId,
+                            "extension_id@1.2.3"));
+  EXPECT_TRUE(provider.GetValuesMojo()
+                  .at(kExtensionInstallPoliciesId)
+                  ->policies.contains("extension_id@1.2.3"));
+}
+#endif  // !BUILDFLAG(IS_CHROMEOS)
 #endif  // BUIDLFLAG(ENABLE_EXTENSIONS) && !BUILDFLAG(IS_CHROMEOS)
 
 #if BUILDFLAG(ENABLE_EXTENSIONS)

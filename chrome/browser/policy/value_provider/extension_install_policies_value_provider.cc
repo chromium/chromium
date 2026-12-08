@@ -20,6 +20,7 @@
 #include "base/feature_list.h"
 #include "base/memory/raw_ref.h"
 #include "base/notreached.h"
+#include "build/build_config.h"
 #include "chrome/browser/extensions/extension_management.h"
 #include "chrome/browser/policy/cloud/extension_install_policy_service.h"
 #include "chrome/browser/policy/profile_policy_connector.h"
@@ -36,6 +37,10 @@
 #include "extensions/browser/pref_names.h"
 #include "third_party/abseil-cpp/absl/strings/str_format.h"
 #include "ui/base/l10n/l10n_util.h"
+
+#if !BUILDFLAG(IS_CHROMEOS)
+#include "chrome/browser/browser_process.h"
+#endif
 
 namespace em = enterprise_management;
 
@@ -322,7 +327,7 @@ struct ExtensionInstallPolicyItem {
 };
 
 // Returns all (extension, version) pairs that have an extension install policy,
-// if extension install policy fetching is enabled for `profile`.
+// if extension install policy fetching is enabled.
 std::vector<ExtensionInstallPolicyItem> GetExtensionInstallPolicies(
     Profile& profile) {
   if (!base::FeatureList::IsEnabled(
@@ -330,8 +335,17 @@ std::vector<ExtensionInstallPolicyItem> GetExtensionInstallPolicies(
     return {};
   }
 
-  if (!profile.GetPrefs()->GetBoolean(
-          extensions::pref_names::kExtensionInstallCloudPolicyChecksEnabled)) {
+  bool policy_checks_enabled = profile.GetPrefs()->GetBoolean(
+      extensions::pref_names::kExtensionInstallCloudPolicyChecksEnabled);
+#if !BUILDFLAG(IS_CHROMEOS)
+  if (g_browser_process && g_browser_process->local_state()) {
+    policy_checks_enabled =
+        policy_checks_enabled ||
+        g_browser_process->local_state()->GetBoolean(
+            extensions::pref_names::kExtensionInstallCloudPolicyChecksEnabled);
+  }
+#endif
+  if (!policy_checks_enabled) {
     return {};
   }
   auto* policy_service = GetPolicyService(&profile);
