@@ -55,6 +55,14 @@ class CachedScreenSessionStore
   // order.
   std::vector<int64_t> GetCachedDisplayIds() const;
 
+  // Stores `session` for `display_id`, replacing any session that was cached
+  // for that display before.
+  void SetSessionForTesting(
+      int64_t display_id,
+      std::unique_ptr<
+          content::desktop_capture::RetainedNativeScreenCaptureSession>
+          session);
+
  private:
   friend class content::WebContentsUserData<CachedScreenSessionStore>;
 

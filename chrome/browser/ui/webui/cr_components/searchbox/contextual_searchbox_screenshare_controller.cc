@@ -11,7 +11,14 @@
 #include "third_party/skia/include/core/SkBitmap.h"
 
 #if !BUILDFLAG(IS_ANDROID)
+#include <stddef.h>
+
+#include <algorithm>
+
 #include "base/base64.h"
+#include "base/check.h"
+#include "base/check_op.h"
+#include "base/containers/flat_map.h"
 #include "base/feature_list.h"
 #include "base/functional/bind.h"
 #include "base/strings/strcat.h"
@@ -37,6 +44,7 @@
 #include "ui/base/base_window.h"
 #include "ui/base/l10n/l10n_util.h"
 #include "ui/base/mojom/ui_base_types.mojom-shared.h"
+#include "ui/display/display.h"
 #include "ui/display/screen.h"
 #include "ui/gfx/codec/png_codec.h"
 
@@ -130,6 +138,22 @@ void ContextualSearchboxScreenshareController::Delegate::
   std::move(callback).Run({});
 }
 
+#if !BUILDFLAG(IS_ANDROID)
+// Tracks an in-progress region capture that screenshots each cached connected
+// display one at a time before showing the per-display overlay.
+struct ContextualSearchboxScreenshareController::PendingCachedRegionCapture {
+  PendingCachedRegionCapture(std::vector<int64_t> display_ids,
+                             StartScreenshareCallback callback)
+      : display_ids(std::move(display_ids)), callback(std::move(callback)) {}
+  ~PendingCachedRegionCapture() = default;
+
+  std::vector<int64_t> display_ids;
+  size_t next_index = 0;
+  base::flat_map<int64_t, SkBitmap> screenshots;
+  StartScreenshareCallback callback;
+};
+#endif
+
 ContextualSearchboxScreenshareController::
     ContextualSearchboxScreenshareController(
         content::WebContents* web_contents,
@@ -154,6 +178,10 @@ ContextualSearchboxScreenshareController::
   }
   if (pending_screenshare_callback_) {
     std::move(pending_screenshare_callback_).Run(std::nullopt);
+  }
+  if (pending_cached_region_capture_ &&
+      pending_cached_region_capture_->callback) {
+    std::move(pending_cached_region_capture_->callback).Run(std::nullopt);
   }
 #endif
 }
@@ -256,12 +284,30 @@ void ContextualSearchboxScreenshareController::StartScreenshareInternal(
     return;
   }
 
+  if (is_region_capture) {
+    if (std::vector<int64_t> cached_display_ids =
+            PruneAndGetConnectedCachedDisplayIds();
+        !cached_display_ids.empty()) {
+      StartCachedRegionCapture(std::move(cached_display_ids),
+                               std::move(safe_callback));
+      return;
+    }
+  }
+
+  OpenNativePicker(prefer_entire_screen, is_region_capture,
+                   std::move(safe_callback));
+}
+
+void ContextualSearchboxScreenshareController::OpenNativePicker(
+    bool prefer_entire_screen,
+    bool is_region_capture,
+    StartScreenshareCallback callback) {
   content::DesktopMediaID::Type target_capture_type =
       prefer_entire_screen ? content::DesktopMediaID::TYPE_SCREEN
                            : content::DesktopMediaID::TYPE_WINDOW;
 
   auto [picker_selected_callback, remaining_callback] =
-      base::SplitOnceCallback(std::move(safe_callback));
+      base::SplitOnceCallback(std::move(callback));
   auto [picker_cancelled_callback, fallback_callback] =
       base::SplitOnceCallback(std::move(remaining_callback));
 
@@ -317,6 +363,113 @@ void ContextualSearchboxScreenshareController::StartScreenshareInternal(
                                    std::move(fallback_callback))
 #endif
                   )));
+}
+
+std::vector<int64_t> ContextualSearchboxScreenshareController::
+    PruneAndGetConnectedCachedDisplayIds() {
+  CachedScreenSessionStore* store = GetCachedScreenSessionStore();
+  if (!store) {
+    return {};
+  }
+
+  const std::vector<int64_t> cached_display_ids = store->GetCachedDisplayIds();
+  if (cached_display_ids.empty()) {
+    return {};
+  }
+
+  display::Screen* screen = display::Screen::Get();
+  if (!screen) {
+    return {};
+  }
+
+  const std::vector<display::Display>& connected_displays =
+      screen->GetAllDisplays();
+  std::vector<int64_t> connected_cached_display_ids;
+  for (int64_t display_id : cached_display_ids) {
+    if (std::ranges::contains(connected_displays, display_id,
+                              &display::Display::id)) {
+      connected_cached_display_ids.push_back(display_id);
+    } else {
+      store->Evict(display_id);
+    }
+  }
+  return connected_cached_display_ids;
+}
+
+void ContextualSearchboxScreenshareController::StartCachedRegionCapture(
+    std::vector<int64_t> display_ids,
+    StartScreenshareCallback callback) {
+  is_capturing_ = true;
+  pending_cached_region_capture_ = std::make_unique<PendingCachedRegionCapture>(
+      std::move(display_ids), std::move(callback));
+  // Hide the host popup before capturing any cached display so the popup is
+  // never included in the screenshots.
+  NotifyScreensharePickerOpened();
+  CaptureNextCachedDisplay();
+}
+
+void ContextualSearchboxScreenshareController::CaptureNextCachedDisplay() {
+  CHECK(pending_cached_region_capture_);
+  CachedScreenSessionStore* store = GetCachedScreenSessionStore();
+  while (pending_cached_region_capture_->next_index <
+         pending_cached_region_capture_->display_ids.size()) {
+    const int64_t display_id =
+        pending_cached_region_capture_
+            ->display_ids[pending_cached_region_capture_->next_index++];
+    content::desktop_capture::RetainedNativeScreenCaptureSession* session =
+        store ? store->Get(display_id) : nullptr;
+    if (!session) {
+      continue;
+    }
+    active_screenshot_request_ = session->CaptureScreenshot(
+        base::BindOnce(&ContextualSearchboxScreenshareController::
+                           OnCachedRegionDisplayCaptured,
+                       weak_ptr_factory_.GetWeakPtr(), display_id));
+    if (active_screenshot_request_) {
+      return;
+    }
+    // A session that cannot start a capture is of no further use.
+    EvictCachedScreenSession(display_id);
+  }
+
+  FinishCachedRegionCapture();
+}
+
+void ContextualSearchboxScreenshareController::OnCachedRegionDisplayCaptured(
+    int64_t display_id,
+    const SkBitmap& bitmap) {
+  active_screenshot_request_.reset();
+  if (!pending_cached_region_capture_) {
+    return;
+  }
+  if (bitmap.drawsNothing()) {
+    // An empty bitmap means that the session can no longer be captured.
+    EvictCachedScreenSession(display_id);
+  } else {
+    pending_cached_region_capture_->screenshots.insert_or_assign(display_id,
+                                                                 bitmap);
+  }
+  CaptureNextCachedDisplay();
+}
+
+void ContextualSearchboxScreenshareController::FinishCachedRegionCapture() {
+  CHECK(pending_cached_region_capture_);
+  auto state = std::move(pending_cached_region_capture_);
+  if (state->screenshots.empty() || !delegate_) {
+    is_capturing_ = false;
+    NotifyScreensharePickerClosed();
+    std::move(state->callback).Run(std::nullopt);
+    return;
+  }
+
+  is_region_overlay_open_ = true;
+  Delegate::RegionSelectDisplaysParams params;
+  params.screenshots = std::move(state->screenshots);
+  delegate_->ShowRegionSelectOverlayForDisplays(
+      params, base::BindOnce(&ContextualSearchboxScreenshareController::
+                                 OnDisplaysRegionSelectCompleted,
+                             weak_ptr_factory_.GetWeakPtr(),
+                             std::move(state->callback)));
 }
 
 void ContextualSearchboxScreenshareController::
@@ -618,6 +771,25 @@ void ContextualSearchboxScreenshareController::OnScreenshotCaptured(
           weak_ptr_factory_.GetWeakPtr(), std::move(callback)));
 }
 
+void ContextualSearchboxScreenshareController::OnDisplaysRegionSelectCompleted(
+    StartScreenshareCallback callback,
+    const Delegate::RegionSelectDisplaysResult& result) {
+  using Outcome = Delegate::RegionSelectDisplaysResult::Outcome;
+  switch (result.outcome) {
+    case Outcome::kSelected:
+      OnRegionSelected(std::move(callback), result.bitmap);
+      return;
+    case Outcome::kCancelled:
+      OnRegionSelected(std::move(callback), SkBitmap());
+      return;
+    case Outcome::kShareDisplayRequested:
+      // TODO(crbug.com/575410002): Reopen the native picker within the same
+      // request when the share-screen bubble is clicked.
+      OnRegionSelected(std::move(callback), SkBitmap());
+      return;
+  }
+}
+
 void ContextualSearchboxScreenshareController::OnRegionSelected(
     StartScreenshareCallback callback,
     const SkBitmap& region_bitmap) {
@@ -701,7 +873,7 @@ void ContextualSearchboxScreenshareController::NotifyScreensharePickerClosed() {
 bool ContextualSearchboxScreenshareController::IsScreenshareInProgress() const {
   return screenshare_picker_controller_ || is_capturing_ ||
          is_native_picker_open_ || is_region_overlay_open_ ||
-         pending_screenshare_callback_;
+         pending_screenshare_callback_ || pending_cached_region_capture_;
 }
 
 CachedScreenSessionStore*

@@ -4,11 +4,13 @@
 
 #include "chrome/browser/ui/webui/cr_components/searchbox/contextual_searchbox_screenshare_controller.h"
 
+#include <stddef.h>
 #include <stdint.h>
 
 #include <memory>
 #include <optional>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "base/base64.h"
@@ -41,9 +43,14 @@
 #include "ui/gfx/geometry/rect.h"
 
 #if BUILDFLAG(IS_MAC)
+#include "base/functional/callback.h"
 #include "base/mac/mac_util.h"
 #include "chrome/browser/ui/webui/cr_components/searchbox/cached_screen_session_store.h"
 #include "third_party/skia/include/core/SkColor.h"
+#include "ui/display/display.h"
+#include "ui/display/display_list.h"
+#include "ui/display/screen.h"
+#include "ui/display/test/test_screen.h"
 #endif
 
 namespace {
@@ -119,6 +126,10 @@ class MockScreenshareDelegate
               (const SkBitmap&,
                const RegionCaptureSource&,
                RegionSelectedCallback),
+              (override));
+  MOCK_METHOD(void,
+              ShowRegionSelectOverlayForDisplays,
+              (const RegionSelectDisplaysParams&, RegionSelectDisplaysCallback),
               (override));
 };
 
@@ -1086,14 +1097,26 @@ TEST_F(ContextualSearchboxScreenshareControllerTest,
 
 namespace {
 
+using DisplaysParams = ContextualSearchboxScreenshareController::Delegate::
+    RegionSelectDisplaysParams;
+using DisplaysResult = ContextualSearchboxScreenshareController::Delegate::
+    RegionSelectDisplaysResult;
+using DisplaysCallback = ContextualSearchboxScreenshareController::Delegate::
+    RegionSelectDisplaysCallback;
+using RegionCaptureSource =
+    ContextualSearchboxScreenshareController::RegionCaptureSource;
+using RegionSelectedCallback =
+    ContextualSearchboxScreenshareController::Delegate::RegionSelectedCallback;
+
 constexpr content::DesktopMediaID::Id kPickedSessionId = 1;
 constexpr content::DesktopMediaID::Id kOtherPickedSessionId = 2;
 constexpr int64_t kPickedDisplayId = 42;
+constexpr int64_t kOtherPickedDisplayId = 43;
 
-SkBitmap CreateTestBitmap(int width, int height) {
+SkBitmap CreateTestBitmap(int width, int height, SkColor color = SK_ColorRED) {
   SkBitmap bitmap;
   bitmap.allocN32Pixels(width, height);
-  bitmap.eraseColor(SK_ColorRED);
+  bitmap.eraseColor(color);
   return bitmap;
 }
 
@@ -1107,10 +1130,72 @@ content::DesktopMediaID NativePickerScreen(
   return media_id;
 }
 
+class ScopedScreenOverride {
+ public:
+  explicit ScopedScreenOverride(display::Screen* new_screen)
+      : old_screen_(display::Screen::SetScreenInstance(nullptr)) {
+    display::Screen::SetScreenInstance(new_screen);
+  }
+  ScopedScreenOverride(const ScopedScreenOverride&) = delete;
+  ScopedScreenOverride& operator=(const ScopedScreenOverride&) = delete;
+  ~ScopedScreenOverride() {
+    display::Screen::SetScreenInstance(nullptr);
+    if (old_screen_) {
+      display::Screen::SetScreenInstance(old_screen_);
+    }
+  }
+
+ private:
+  raw_ptr<display::Screen> old_screen_;
+};
+
+// A retained session that holds one capture callback until `Complete()` is
+// called or the returned request handle is destroyed.
+class ManualRetainedSession
+    : public content::desktop_capture::RetainedNativeScreenCaptureSession {
+ public:
+  std::unique_ptr<content::desktop_capture::ScreenshotCaptureRequest>
+  CaptureScreenshot(
+      base::OnceCallback<void(const SkBitmap&)> callback) override {
+    pending_callback_ = std::move(callback);
+    return std::make_unique<RequestHandle>(weak_factory_.GetWeakPtr());
+  }
+
+  bool has_pending_capture() const { return !pending_callback_.is_null(); }
+
+  void Complete(const SkBitmap& bitmap) {
+    if (!pending_callback_) {
+      ADD_FAILURE() << "Complete() called with no in-flight capture request";
+      return;
+    }
+    std::move(pending_callback_).Run(bitmap);
+  }
+
+ private:
+  class RequestHandle
+      : public content::desktop_capture::ScreenshotCaptureRequest {
+   public:
+    explicit RequestHandle(base::WeakPtr<ManualRetainedSession> session)
+        : session_(std::move(session)) {}
+    ~RequestHandle() override {
+      if (session_) {
+        session_->pending_callback_.Reset();
+      }
+    }
+
+   private:
+    base::WeakPtr<ManualRetainedSession> session_;
+  };
+
+  base::OnceCallback<void(const SkBitmap&)> pending_callback_;
+  base::WeakPtrFactory<ManualRetainedSession> weak_factory_{this};
+};
+
 }  // namespace
 
 // Tests that the session of a screen that the user picks in the native picker
-// is retained in the `CachedScreenSessionStore` of the `WebContents`.
+// is retained in the `CachedScreenSessionStore` of the `WebContents` and reused
+// by later region captures.
 class ContextualSearchboxScreenshareControllerSessionCacheTest
     : public ContextualSearchboxScreenshareControllerTest {
  public:
@@ -1119,6 +1204,12 @@ class ContextualSearchboxScreenshareControllerSessionCacheTest
     if (base::mac::MacOSVersion() < 26'04'00) {
       GTEST_SKIP() << "Native picker only enabled on macOS 26.4+";
     }
+    test_screen_ = std::make_unique<display::test::TestScreen>(
+        /*create_display=*/false, /*register_screen=*/false);
+    screen_override_ =
+        std::make_unique<ScopedScreenOverride>(test_screen_.get());
+    SetDisplays(
+        {display::Display(kPickedDisplayId, gfx::Rect(0, 0, 800, 600))});
     native_picker_features_.InitWithFeatures(
         /*enabled_features=*/{media::kUseSCContentSharingPicker,
                               kOmniboxEverywhereNativeScreenPicker},
@@ -1139,6 +1230,35 @@ class ContextualSearchboxScreenshareControllerSessionCacheTest
   void TearDown() override {
     native_picker_features_.Reset();
     ContextualSearchboxScreenshareControllerTest::TearDown();
+    screen_override_.reset();
+    test_screen_.reset();
+  }
+
+  void SetDisplays(const std::vector<display::Display>& displays) {
+    // `DisplayList::RemoveDisplay()` requires removing the primary display
+    // last; since `SetDisplays()` adds index 0 as PRIMARY, removing from the
+    // back preserves that invariant.
+    display::DisplayList& display_list = test_screen_->display_list();
+    while (!display_list.displays().empty()) {
+      display_list.RemoveDisplay(display_list.displays().back().id());
+    }
+    for (size_t i = 0; i < displays.size(); ++i) {
+      display_list.AddDisplay(displays[i],
+                              i == 0 ? display::DisplayList::Type::PRIMARY
+                                     : display::DisplayList::Type::NOT_PRIMARY);
+    }
+  }
+
+  void SetTwoDisplays() {
+    SetDisplays(
+        {display::Display(kPickedDisplayId, gfx::Rect(0, 0, 800, 600)),
+         display::Display(kOtherPickedDisplayId, gfx::Rect(800, 0, 800, 600))});
+  }
+
+  std::optional<base::UnguessableToken> CaptureRegion() {
+    base::test::TestFuture<const std::optional<base::UnguessableToken>&> future;
+    controller().CaptureRegionScreenshot(future.GetCallback());
+    return future.Get();
   }
 
   CachedScreenSessionStore* store() {
@@ -1171,6 +1291,8 @@ class ContextualSearchboxScreenshareControllerSessionCacheTest
   SkBitmap uploaded_screenshot_;
 
  private:
+  std::unique_ptr<display::test::TestScreen> test_screen_;
+  std::unique_ptr<ScopedScreenOverride> screen_override_;
   base::test::ScopedFeatureList native_picker_features_;
 };
 
@@ -1317,5 +1439,237 @@ TEST_F(ContextualSearchboxScreenshareControllerSessionCacheTest,
   EXPECT_THAT(session_factory_.released_session_ids(),
               testing::ElementsAre(kPickedSessionId));
   EXPECT_THAT(store()->GetCachedDisplayIds(), testing::IsEmpty());
+}
+
+TEST_F(ContextualSearchboxScreenshareControllerSessionCacheTest,
+       RegionCaptureReusesCachedDisplayWithoutOpeningPicker) {
+  SetTwoDisplays();
+  session_factory_.SetCaptureResult(kPickedSessionId,
+                                    CreateTestBitmap(40, 30, SK_ColorGREEN));
+  ASSERT_TRUE(
+      PickScreen(controller(), kPickedSessionId, kPickedDisplayId).has_value());
+  testing::Mock::VerifyAndClearExpectations(&delegate());
+
+  // Cancelling picker proves the cached display is reused without opening it.
+  ScopedNativePickerForTesting scoped_picker(
+      ScopedNativePickerForTesting::Action::kCancel);
+
+  EXPECT_CALL(delegate(), OnScreensharePickerOpened()).Times(1);
+  EXPECT_CALL(delegate(), OnScreensharePickerClosed()).Times(1);
+  EXPECT_CALL(delegate(), ShowRegionSelectOverlay).Times(0);
+  EXPECT_CALL(delegate(), ShowRegionSelectOverlayForDisplays)
+      .WillOnce([](const DisplaysParams& params, DisplaysCallback callback) {
+        ASSERT_EQ(params.screenshots.size(), 1u);
+        ASSERT_TRUE(params.screenshots.contains(kPickedDisplayId));
+        const SkBitmap& bmp = params.screenshots.at(kPickedDisplayId);
+        EXPECT_EQ(bmp.width(), 40);
+        EXPECT_EQ(bmp.height(), 30);
+        EXPECT_EQ(bmp.getColor(0, 0), SK_ColorGREEN);
+        std::move(callback).Run(
+            {.outcome = DisplaysResult::Outcome::kSelected,
+             .bitmap = CreateTestBitmap(20, 15, SK_ColorGREEN)});
+      });
+
+  EXPECT_TRUE(CaptureRegion().has_value());
+  EXPECT_EQ(session_factory_.retain_calls().size(), 1u);
+  EXPECT_EQ(uploaded_screenshot_.width(), 20);
+  EXPECT_EQ(uploaded_screenshot_.height(), 15);
+}
+
+TEST_F(ContextualSearchboxScreenshareControllerSessionCacheTest,
+       RegionCaptureCapturesMultipleCachedDisplaysSequentially) {
+  SetTwoDisplays();
+  auto first = std::make_unique<ManualRetainedSession>();
+  auto second = std::make_unique<ManualRetainedSession>();
+  ManualRetainedSession* first_ptr = first.get();
+  ManualRetainedSession* second_ptr = second.get();
+  store()->SetSessionForTesting(kPickedDisplayId, std::move(first));
+  store()->SetSessionForTesting(kOtherPickedDisplayId, std::move(second));
+
+  testing::MockFunction<void()> checkpoint_after_start;
+  testing::MockFunction<void()> checkpoint_after_overlay;
+  DisplaysCallback overlay_callback;
+  {
+    testing::InSequence seq;
+    EXPECT_CALL(delegate(), OnScreensharePickerOpened()).Times(1);
+    EXPECT_CALL(checkpoint_after_start, Call());
+    EXPECT_CALL(delegate(), ShowRegionSelectOverlayForDisplays)
+        .WillOnce([&overlay_callback](const DisplaysParams& params,
+                                      DisplaysCallback callback) {
+          ASSERT_EQ(params.screenshots.size(), 2u);
+          EXPECT_EQ(params.screenshots.at(kPickedDisplayId).width(), 40);
+          EXPECT_EQ(params.screenshots.at(kOtherPickedDisplayId).width(), 60);
+          overlay_callback = std::move(callback);
+        });
+    EXPECT_CALL(checkpoint_after_overlay, Call());
+    EXPECT_CALL(delegate(), OnScreensharePickerClosed()).Times(1);
+  }
+
+  base::test::TestFuture<const std::optional<base::UnguessableToken>&> future;
+  controller().CaptureRegionScreenshot(future.GetCallback());
+
+  checkpoint_after_start.Call();
+  EXPECT_TRUE(first_ptr->has_pending_capture());
+  EXPECT_FALSE(second_ptr->has_pending_capture());
+  EXPECT_FALSE(CaptureRegion().has_value());  // Concurrent request rejected.
+
+  first_ptr->Complete(CreateTestBitmap(40, 30, SK_ColorGREEN));
+  EXPECT_FALSE(first_ptr->has_pending_capture());
+  EXPECT_TRUE(second_ptr->has_pending_capture());
+  EXPECT_FALSE(overlay_callback);
+
+  second_ptr->Complete(CreateTestBitmap(60, 50, SK_ColorBLUE));
+  ASSERT_TRUE(overlay_callback);
+  checkpoint_after_overlay.Call();
+  EXPECT_FALSE(CaptureRegion().has_value());  // Concurrent request rejected.
+
+  std::move(overlay_callback).Run({});
+  EXPECT_FALSE(future.Get().has_value());
+  EXPECT_FALSE(controller().IsScreenshareInProgressForTesting());
+}
+
+TEST_F(ContextualSearchboxScreenshareControllerSessionCacheTest,
+       RegionCaptureDestroyingControllerMidCachedCaptureCancelsCleanly) {
+  auto session = std::make_unique<ManualRetainedSession>();
+  ManualRetainedSession* session_ptr = session.get();
+  store()->SetSessionForTesting(kPickedDisplayId, std::move(session));
+
+  EXPECT_CALL(delegate(), OnScreensharePickerOpened()).Times(1);
+  EXPECT_CALL(delegate(), OnScreensharePickerClosed()).Times(1);
+
+  base::test::TestFuture<const std::optional<base::UnguessableToken>&> future;
+  controller().CaptureRegionScreenshot(future.GetCallback());
+  ASSERT_TRUE(session_ptr->has_pending_capture());
+
+  CreateController(nullptr);
+
+  EXPECT_FALSE(session_ptr->has_pending_capture());
+  EXPECT_TRUE(future.IsReady());
+  EXPECT_FALSE(future.Get().has_value());
+}
+
+TEST_F(ContextualSearchboxScreenshareControllerSessionCacheTest,
+       RegionCaptureEvictsDisconnectedDisplaysBeforeCapturing) {
+  SetTwoDisplays();
+  ASSERT_TRUE(
+      PickScreen(controller(), kPickedSessionId, kPickedDisplayId).has_value());
+  ASSERT_TRUE(
+      PickScreen(controller(), kOtherPickedSessionId, kOtherPickedDisplayId)
+          .has_value());
+
+  SetDisplays(
+      {display::Display(kOtherPickedDisplayId, gfx::Rect(0, 0, 800, 600))});
+  session_factory_.SetCaptureResult(kOtherPickedSessionId,
+                                    CreateTestBitmap(60, 50, SK_ColorBLUE));
+  EXPECT_CALL(delegate(), ShowRegionSelectOverlayForDisplays)
+      .WillOnce([](const DisplaysParams& params, DisplaysCallback callback) {
+        EXPECT_EQ(params.screenshots.size(), 1u);
+        EXPECT_TRUE(params.screenshots.contains(kOtherPickedDisplayId));
+        std::move(callback).Run({});
+      });
+
+  EXPECT_FALSE(CaptureRegion().has_value());
+  EXPECT_THAT(session_factory_.released_session_ids(),
+              testing::ElementsAre(kPickedSessionId));
+  EXPECT_THAT(store()->GetCachedDisplayIds(),
+              testing::ElementsAre(kOtherPickedDisplayId));
+}
+
+TEST_F(ContextualSearchboxScreenshareControllerSessionCacheTest,
+       RegionCaptureWithOnlyDisconnectedDisplayCachedOpensPicker) {
+  ASSERT_TRUE(
+      PickScreen(controller(), kPickedSessionId, kPickedDisplayId).has_value());
+  SetDisplays(
+      {display::Display(kOtherPickedDisplayId, gfx::Rect(0, 0, 800, 600))});
+  session_factory_.SetCaptureResult(kOtherPickedSessionId,
+                                    CreateTestBitmap(50, 40, SK_ColorBLUE));
+
+  EXPECT_CALL(delegate(), ShowRegionSelectOverlayForDisplays).Times(0);
+  EXPECT_CALL(delegate(), ShowRegionSelectOverlay)
+      .WillOnce([](const SkBitmap& screenshot,
+                   const RegionCaptureSource& source,
+                   RegionSelectedCallback callback) {
+        EXPECT_EQ(source.display_id, kOtherPickedDisplayId);
+        std::move(callback).Run(screenshot);
+      });
+  ScopedNativePickerForTesting scoped_picker(
+      ScopedNativePickerForTesting::Action::kSelectSource,
+      kOtherPickedSessionId,
+      webrtc::DesktopCapturer::Source{kOtherPickedSessionId, "Mock Screen",
+                                      kOtherPickedDisplayId});
+
+  EXPECT_TRUE(CaptureRegion().has_value());
+  EXPECT_THAT(session_factory_.released_session_ids(),
+              testing::ElementsAre(kPickedSessionId));
+  EXPECT_THAT(store()->GetCachedDisplayIds(),
+              testing::ElementsAre(kOtherPickedDisplayId));
+}
+
+TEST_F(ContextualSearchboxScreenshareControllerSessionCacheTest,
+       RegionCaptureFailedDisplaysEvictOnlyFailingEntries) {
+  constexpr content::DesktopMediaID::Id kThirdSessionId = 3;
+  constexpr int64_t kThirdDisplayId = 44;
+  SetDisplays(
+      {display::Display(kPickedDisplayId, gfx::Rect(0, 0, 800, 600)),
+       display::Display(kOtherPickedDisplayId, gfx::Rect(800, 0, 800, 600)),
+       display::Display(kThirdDisplayId, gfx::Rect(1600, 0, 800, 600))});
+  ASSERT_TRUE(
+      PickScreen(controller(), kPickedSessionId, kPickedDisplayId).has_value());
+  ASSERT_TRUE(
+      PickScreen(controller(), kOtherPickedSessionId, kOtherPickedDisplayId)
+          .has_value());
+  ASSERT_TRUE(
+      PickScreen(controller(), kThirdSessionId, kThirdDisplayId).has_value());
+
+  session_factory_.SetCaptureResult(kPickedSessionId, SkBitmap());
+  session_factory_.SetCaptureStartFails(kOtherPickedSessionId, true);
+  session_factory_.SetCaptureResult(kThirdSessionId,
+                                    CreateTestBitmap(60, 50, SK_ColorBLUE));
+  EXPECT_CALL(delegate(), ShowRegionSelectOverlayForDisplays)
+      .WillOnce([kThirdDisplayId](const DisplaysParams& params,
+                                  DisplaysCallback callback) {
+        ASSERT_EQ(params.screenshots.size(), 1u);
+        ASSERT_TRUE(params.screenshots.contains(kThirdDisplayId));
+        std::move(callback).Run(
+            {.outcome = DisplaysResult::Outcome::kSelected,
+             .bitmap = params.screenshots.at(kThirdDisplayId)});
+      });
+
+  EXPECT_TRUE(CaptureRegion().has_value());
+  EXPECT_THAT(
+      session_factory_.released_session_ids(),
+      testing::UnorderedElementsAre(kPickedSessionId, kOtherPickedSessionId));
+  EXPECT_THAT(store()->GetCachedDisplayIds(),
+              testing::ElementsAre(kThirdDisplayId));
+}
+
+TEST_F(ContextualSearchboxScreenshareControllerSessionCacheTest,
+       RegionCaptureAllCachedDisplaysEmptyCancelsRequest) {
+  ASSERT_TRUE(
+      PickScreen(controller(), kPickedSessionId, kPickedDisplayId).has_value());
+  testing::Mock::VerifyAndClearExpectations(&delegate());
+
+  session_factory_.SetCaptureResult(kPickedSessionId, SkBitmap());
+  EXPECT_CALL(delegate(), OnScreensharePickerOpened()).Times(1);
+  EXPECT_CALL(delegate(), OnScreensharePickerClosed()).Times(1);
+  EXPECT_CALL(delegate(), ShowRegionSelectOverlayForDisplays).Times(0);
+  EXPECT_CALL(delegate(), ShowRegionSelectOverlay).Times(0);
+
+  EXPECT_FALSE(CaptureRegion().has_value());
+  EXPECT_THAT(session_factory_.released_session_ids(),
+              testing::ElementsAre(kPickedSessionId));
+  EXPECT_THAT(store()->GetCachedDisplayIds(), testing::IsEmpty());
+  EXPECT_FALSE(controller().IsScreenshareInProgressForTesting());
+}
+
+TEST_F(ContextualSearchboxScreenshareControllerSessionCacheTest,
+       EntireScreenDoesNotReuseCachedSession) {
+  ASSERT_TRUE(
+      PickScreen(controller(), kPickedSessionId, kPickedDisplayId).has_value());
+  EXPECT_TRUE(PickScreen(controller(), kOtherPickedSessionId, kPickedDisplayId)
+                  .has_value());
+  EXPECT_EQ(session_factory_.retain_calls().size(), 2u);
+  EXPECT_THAT(session_factory_.released_session_ids(),
+              testing::ElementsAre(kPickedSessionId));
 }
 #endif
