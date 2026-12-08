@@ -49,9 +49,14 @@
 #if BUILDFLAG(IS_ANDROID)
 #include "base/android/android_info.h"
 #else
+#include "base/test/run_until.h"
 #include "chrome/browser/glic/test_support/fake_glic_side_panel_coordinator.h"
+#include "chrome/browser/ui/browser_window/public/browser_window_features.h"
 #include "chrome/browser/ui/browser_window/public/create_browser_window.h"
+#include "chrome/browser/ui/side_panel/side_panel_entry_id.h"
+#include "chrome/browser/ui/side_panel/side_panel_ui.h"
 #include "chrome/browser/ui/tabs/public/tab_features.h"
+#include "chrome/browser/ui/views/side_panel/actor_task/actor_task_side_panel_coordinator.h"
 #include "ui/base/base_window.h"
 #include "ui/base/unowned_user_data/user_data_factory.h"
 #include "url/gurl.h"
@@ -63,11 +68,20 @@ namespace {
 class BrowserActuatorActorFlowDelegateBrowserTest
     : public glic::GlicBrowserTest {
  public:
-  BrowserActuatorActorFlowDelegateBrowserTest() {
-    actor_feature_list_.InitWithFeatures(
-        /*enabled_features=*/{features::kGlicActor,
-                              features::kGlicActorPolicyControlExemption},
-        /*disabled_features=*/{});
+  explicit BrowserActuatorActorFlowDelegateBrowserTest(
+      bool enable_actor_task_ui = false) {
+    if (enable_actor_task_ui) {
+      actor_feature_list_.InitWithFeatures(
+          /*enabled_features=*/{features::kGlicActor,
+                                features::kGlicActorPolicyControlExemption,
+                                features::kActorTaskUi},
+          /*disabled_features=*/{});
+    } else {
+      actor_feature_list_.InitWithFeatures(
+          /*enabled_features=*/{features::kGlicActor,
+                                features::kGlicActorPolicyControlExemption},
+          /*disabled_features=*/{features::kActorTaskUi});
+    }
   }
   ~BrowserActuatorActorFlowDelegateBrowserTest() override = default;
 
@@ -383,16 +397,26 @@ IN_PROC_BROWSER_TEST_F(BrowserActuatorActorFlowDelegateBrowserTest,
   EXPECT_EQ(GetInstanceForTab(second_tab), instance);
 }
 
+std::pair<BrowserWindowInterface*, tabs::TabInterface*> OpenWindowWithTab(
+    Profile* profile,
+    BrowserWindowInterface::Type type) {
+  BrowserWindowInterface* browser_window = CreateBrowserWindow(
+      BrowserWindowCreateParams(type, profile, /*from_user_gesture=*/true));
+  if (!browser_window) {
+    return {nullptr, nullptr};
+  }
+  browser_window->GetWindow()->Show();
+  tabs::TabInterface* tab =
+      TabListInterface::From(browser_window)
+          ->OpenTab(GURL("about:blank"), -1, /*foreground=*/true);
+  return {browser_window, tab};
+}
+
 IN_PROC_BROWSER_TEST_F(BrowserActuatorActorFlowDelegateBrowserTest,
                        SkipsNonNormalBrowserWindow) {
-  BrowserWindowInterface* popup_browser = CreateBrowserWindow(
-      BrowserWindowCreateParams(BrowserWindowInterface::Type::TYPE_POPUP,
-                                GetProfile(), /*from_user_gesture=*/true));
+  auto [popup_browser, popup_tab] =
+      OpenWindowWithTab(GetProfile(), BrowserWindowInterface::Type::TYPE_POPUP);
   ASSERT_TRUE(popup_browser);
-  popup_browser->GetWindow()->Show();
-  tabs::TabInterface* popup_tab =
-      TabListInterface::From(popup_browser)
-          ->OpenTab(GURL("about:blank"), -1, /*foreground=*/true);
   ASSERT_TRUE(popup_tab);
 
   glic::GlicHistogramTester histogram_tester;
@@ -405,6 +429,209 @@ IN_PROC_BROWSER_TEST_F(BrowserActuatorActorFlowDelegateBrowserTest,
       glic::mojom::InvocationSource::kActorTaskTabAdded, 0);
 
   CloseBrowserSynchronously(popup_browser);
+}
+
+class BrowserActuatorActorFlowDelegateActorTaskUiBrowserTest
+    : public BrowserActuatorActorFlowDelegateBrowserTest {
+ public:
+  BrowserActuatorActorFlowDelegateActorTaskUiBrowserTest()
+      : BrowserActuatorActorFlowDelegateBrowserTest(
+            /*enable_actor_task_ui=*/true) {}
+  ~BrowserActuatorActorFlowDelegateActorTaskUiBrowserTest() override = default;
+};
+
+IN_PROC_BROWSER_TEST_F(BrowserActuatorActorFlowDelegateActorTaskUiBrowserTest,
+                       SkipsInvalidCompletedAndNonNormalWindow) {
+  glic::GlicHistogramTester histogram_tester;
+  tabs::TabInterface* tab = GetTabListInterface()->GetActiveTab();
+  ASSERT_TRUE(tab);
+  BrowserWindowInterface* browser = tab->GetBrowserWindowInterface();
+  ASSERT_TRUE(browser);
+  ActorTaskSidePanelCoordinator* coordinator =
+      ActorTaskSidePanelCoordinator::From(browser);
+  ASSERT_TRUE(coordinator);
+  SidePanelUI* side_panel_ui = SidePanelUI::From(browser);
+  ASSERT_TRUE(side_panel_ui);
+
+  auto expect_not_opened = [&]() {
+    EXPECT_FALSE(coordinator->IsShowing());
+    EXPECT_EQ(side_panel_ui->GetLoadingEntryForTesting(), nullptr);
+  };
+
+  flow_delegate().OnTabAddedToTask(TaskId(99999), tab->GetHandle());
+  expect_not_opened();
+
+  TaskId stopped_task = CreateTaskWithGeminiConversation("gemini-conv-stopped");
+  actor_keyed_service()->StopTask(stopped_task,
+                                  ActorTask::StoppedReason::kTaskComplete);
+  flow_delegate().OnTabAddedToTask(stopped_task, tab->GetHandle());
+  expect_not_opened();
+
+  TaskId gemini_task = CreateTaskWithGeminiConversation("gemini-conv-task-ui");
+  flow_delegate().OnTabAddedToTask(gemini_task, tabs::TabHandle());
+  expect_not_opened();
+
+  auto [popup_browser, popup_tab] =
+      OpenWindowWithTab(GetProfile(), BrowserWindowInterface::Type::TYPE_POPUP);
+  ASSERT_TRUE(popup_browser);
+  ASSERT_TRUE(popup_tab);
+  flow_delegate().OnTabAddedToTask(gemini_task, popup_tab->GetHandle());
+  expect_not_opened();
+  EXPECT_EQ(GetInstanceForTab(popup_tab), nullptr);
+  CloseBrowserSynchronously(popup_browser);
+
+  EXPECT_EQ(GetInstanceForTab(tab), nullptr);
+  histogram_tester.ExpectBucketCount(
+      "Glic.Invoke.InvocationSource",
+      glic::mojom::InvocationSource::kActorTaskTabAdded, 0);
+}
+
+IN_PROC_BROWSER_TEST_F(
+    BrowserActuatorActorFlowDelegateActorTaskUiBrowserTest,
+    OpensActorTaskSidePanelForGeminiTaskWithoutInvokingGlic) {
+  glic::GlicHistogramTester histogram_tester;
+  tabs::TabInterface* tab = GetTabListInterface()->GetActiveTab();
+  ASSERT_TRUE(tab);
+  BrowserWindowInterface* browser = tab->GetBrowserWindowInterface();
+  ASSERT_TRUE(browser);
+  ActorTaskSidePanelCoordinator* coordinator =
+      ActorTaskSidePanelCoordinator::From(browser);
+  ASSERT_TRUE(coordinator);
+  SidePanelUI* side_panel_ui = SidePanelUI::From(browser);
+  ASSERT_TRUE(side_panel_ui);
+
+  TaskId gemini_task = CreateTaskWithGeminiConversation("gemini-conv-task-ui");
+  flow_delegate().OnTabAddedToTask(gemini_task, tab->GetHandle());
+  ASSERT_TRUE(base::test::RunUntil([&]() { return coordinator->IsShowing(); }));
+  EXPECT_FALSE(glic::GlicSidePanelCoordinator::IsGlicSidePanelActive(tab));
+  EXPECT_EQ(GetInstanceForTab(tab), nullptr);
+
+  // Re-calling while already showing is a no-op and does not start a new load.
+  flow_delegate().OnTabAddedToTask(gemini_task, tab->GetHandle());
+  EXPECT_TRUE(coordinator->IsShowing());
+  EXPECT_EQ(side_panel_ui->GetLoadingEntryForTesting(), nullptr);
+  histogram_tester.ExpectBucketCount(
+      "Glic.Invoke.InvocationSource",
+      glic::mojom::InvocationSource::kActorTaskTabAdded, 0);
+}
+
+IN_PROC_BROWSER_TEST_F(BrowserActuatorActorFlowDelegateActorTaskUiBrowserTest,
+                       OpensActorTaskSidePanelForNonGeminiUnconsentedTask) {
+  glic::GlicHistogramTester histogram_tester;
+  tabs::TabInterface* tab = GetTabListInterface()->GetActiveTab();
+  ASSERT_TRUE(tab);
+  BrowserWindowInterface* browser = tab->GetBrowserWindowInterface();
+  ASSERT_TRUE(browser);
+  ActorTaskSidePanelCoordinator* coordinator =
+      ActorTaskSidePanelCoordinator::From(browser);
+  ASSERT_TRUE(coordinator);
+
+  glic::GlicTestEnvironment::GetService(GetProfile())
+      ->SetFRECompletion(glic::prefs::FreStatus::kNotStarted);
+  ASSERT_FALSE(glic::GlicEnabling::IsEnabledAndConsentForProfile(GetProfile()));
+
+  TaskId non_gemini_task = CreateTaskWithGeminiConversation(std::nullopt);
+  flow_delegate().OnTabAddedToTask(non_gemini_task, tab->GetHandle());
+  ASSERT_TRUE(base::test::RunUntil([&]() { return coordinator->IsShowing(); }));
+  EXPECT_EQ(GetInstanceForTab(tab), nullptr);
+  histogram_tester.ExpectBucketCount(
+      "Glic.Invoke.InvocationSource",
+      glic::mojom::InvocationSource::kActorTaskTabAdded, 0);
+}
+
+IN_PROC_BROWSER_TEST_F(BrowserActuatorActorFlowDelegateActorTaskUiBrowserTest,
+                       SkipsWithoutInvokingGlicWhenCoordinatorIsNull) {
+  ::ui::UserDataFactory::ScopedOverride coordinator_override =
+      BrowserWindowFeatures::GetUserDataFactoryForTesting()
+          .AddOverrideForTesting(base::BindRepeating(
+              [](BrowserWindowInterface&)
+                  -> std::unique_ptr<ActorTaskSidePanelCoordinator> {
+                return nullptr;
+              }));
+  auto [normal_browser, tab] = OpenWindowWithTab(
+      GetProfile(), BrowserWindowInterface::Type::TYPE_NORMAL);
+  ASSERT_TRUE(normal_browser);
+  ASSERT_TRUE(tab);
+  ASSERT_EQ(ActorTaskSidePanelCoordinator::From(normal_browser), nullptr);
+
+  glic::GlicHistogramTester histogram_tester;
+  TaskId gemini_task =
+      CreateTaskWithGeminiConversation("gemini-conv-null-coordinator");
+  flow_delegate().OnTabAddedToTask(gemini_task, tab->GetHandle());
+
+  SidePanelUI* side_panel_ui = SidePanelUI::From(normal_browser);
+  ASSERT_TRUE(side_panel_ui);
+  EXPECT_EQ(side_panel_ui->GetLoadingEntryForTesting(), nullptr);
+  EXPECT_FALSE(glic::GlicSidePanelCoordinator::IsGlicSidePanelActive(tab));
+  EXPECT_EQ(GetInstanceForTab(tab), nullptr);
+  histogram_tester.ExpectBucketCount(
+      "Glic.Invoke.InvocationSource",
+      glic::mojom::InvocationSource::kActorTaskTabAdded, 0);
+
+  CloseBrowserSynchronously(normal_browser);
+}
+
+IN_PROC_BROWSER_TEST_F(BrowserActuatorActorFlowDelegateActorTaskUiBrowserTest,
+                       SkipsBackgroundTabWithoutInvokingGlic) {
+  glic::GlicHistogramTester histogram_tester;
+  tabs::TabInterface* active_tab = GetTabListInterface()->GetActiveTab();
+  ASSERT_TRUE(active_tab);
+  tabs::TabInterface* background_tab =
+      GetTabListInterface()->OpenTab(GURL("about:blank"), -1,
+                                     /*foreground=*/false);
+  ASSERT_TRUE(background_tab);
+  ASSERT_FALSE(background_tab->IsActivated());
+
+  BrowserWindowInterface* browser = background_tab->GetBrowserWindowInterface();
+  ASSERT_TRUE(browser);
+  ActorTaskSidePanelCoordinator* coordinator =
+      ActorTaskSidePanelCoordinator::From(browser);
+  ASSERT_TRUE(coordinator);
+  SidePanelUI* side_panel_ui = SidePanelUI::From(browser);
+  ASSERT_TRUE(side_panel_ui);
+
+  TaskId gemini_task =
+      CreateTaskWithGeminiConversation("gemini-conv-background-tab");
+  flow_delegate().OnTabAddedToTask(gemini_task, background_tab->GetHandle());
+
+  EXPECT_FALSE(coordinator->IsShowing());
+  EXPECT_EQ(side_panel_ui->GetLoadingEntryForTesting(), nullptr);
+  EXPECT_EQ(GetInstanceForTab(background_tab), nullptr);
+  EXPECT_EQ(GetInstanceForTab(active_tab), nullptr);
+  histogram_tester.ExpectBucketCount(
+      "Glic.Invoke.InvocationSource",
+      glic::mojom::InvocationSource::kActorTaskTabAdded, 0);
+}
+
+IN_PROC_BROWSER_TEST_F(BrowserActuatorActorFlowDelegateActorTaskUiBrowserTest,
+                       PreservesOtherOpenSidePanelWithoutInvokingGlic) {
+  glic::GlicHistogramTester histogram_tester;
+  tabs::TabInterface* tab = GetTabListInterface()->GetActiveTab();
+  ASSERT_TRUE(tab);
+  BrowserWindowInterface* browser = tab->GetBrowserWindowInterface();
+  ASSERT_TRUE(browser);
+  ActorTaskSidePanelCoordinator* coordinator =
+      ActorTaskSidePanelCoordinator::From(browser);
+  ASSERT_TRUE(coordinator);
+  SidePanelUI* side_panel_ui = SidePanelUI::From(browser);
+  ASSERT_TRUE(side_panel_ui);
+
+  side_panel_ui->Show(SidePanelEntryId::kBookmarks);
+  ASSERT_TRUE(base::test::RunUntil([&]() {
+    return side_panel_ui->GetCurrentEntryId() == SidePanelEntryId::kBookmarks;
+  }));
+
+  TaskId gemini_task =
+      CreateTaskWithGeminiConversation("gemini-conv-existing-side-panel");
+  flow_delegate().OnTabAddedToTask(gemini_task, tab->GetHandle());
+
+  EXPECT_EQ(side_panel_ui->GetCurrentEntryId(), SidePanelEntryId::kBookmarks);
+  EXPECT_FALSE(coordinator->IsShowing());
+  EXPECT_EQ(side_panel_ui->GetLoadingEntryForTesting(), nullptr);
+  EXPECT_EQ(GetInstanceForTab(tab), nullptr);
+  histogram_tester.ExpectBucketCount(
+      "Glic.Invoke.InvocationSource",
+      glic::mojom::InvocationSource::kActorTaskTabAdded, 0);
 }
 #endif  // !BUILDFLAG(IS_ANDROID)
 

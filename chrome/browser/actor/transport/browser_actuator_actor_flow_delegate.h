@@ -16,9 +16,11 @@ namespace actor {
 class ActorKeyedService;
 
 // Handles browser UI flow behavior for tasks started over the actuation
-// transport. Temporarily opens the Glic side panel for Gemini-originated tasks
-// until the dedicated actor task side panel (crbug.com/587917726) replaces it
-// and the Glic fallback is removed.
+// transport. When `features::kActorTaskUi` is enabled on desktop, opens the
+// dedicated actor task side panel without invoking Glic. Otherwise, temporarily
+// opens the Glic side panel for Gemini-originated tasks until the dedicated
+// actor task side panel (crbug.com/587917726) replaces it and the Glic fallback
+// is removed.
 class BrowserActuatorActorFlowDelegate final : public ActorFlowDelegate {
  public:
   explicit BrowserActuatorActorFlowDelegate(ActorKeyedService& actor_service);
