@@ -26,6 +26,7 @@
 #include "base/strings/utf_string_conversions.h"
 #include "base/task/sequenced_task_runner.h"
 #include "base/task/single_thread_task_runner.h"
+#include "base/task/task_traits.h"
 #include "base/task/thread_pool.h"
 #include "base/threading/thread_restrictions.h"
 #include "base/timer/timer.h"
@@ -163,6 +164,17 @@ GetEncoder(const std::string& format, int quality, bool optimize_for_speed) {
     return base::BindRepeating(&EncodeBitmapAsWebp, quality, method);
   }
   return protocol::Response::InvalidParams("Invalid image format");
+}
+
+void ScreenshotEncoded(
+    std::unique_ptr<PageHandler::CaptureScreenshotCallback> callback,
+    std::optional<std::vector<uint8_t>> encoded_bitmap) {
+  if (encoded_bitmap) {
+    callback->sendSuccess(
+        Binary::fromVector(std::move(encoded_bitmap).value()));
+    return;
+  }
+  callback->sendFailure(Response::ServerError("Unable to encode screenshot"));
 }
 
 // Returns the time at which |frame| was expected to be displayed, which the
@@ -2243,27 +2255,27 @@ void PageHandler::ScreenshotCaptured(
     return;
   }
 
-  std::optional<std::vector<uint8_t>> encoded_bitmap;
-  const SkBitmap& bitmap = *image.ToSkBitmap();
-
+  SkBitmap bitmap = image.AsBitmap();
+  gfx::Size crop_size;
   if (!request->requested_image_size.IsEmpty() &&
       (image.Width() != request->requested_image_size.width() ||
        image.Height() != request->requested_image_size.height())) {
-    SkBitmap cropped = SkBitmapOperations::CreateTiledBitmap(
-        bitmap, 0, 0, request->requested_image_size.width(),
-        request->requested_image_size.height());
-    encoded_bitmap = request->encoder.Run(cropped);
-  } else {
-    encoded_bitmap = request->encoder.Run(bitmap);
+    crop_size = request->requested_image_size;
   }
 
-  if (encoded_bitmap) {
-    request->callback->sendSuccess(
-        Binary::fromVector(std::move(encoded_bitmap).value()));
-    return;
-  }
-  request->callback->sendFailure(
-      Response::ServerError("Unable to encode screenshot"));
+  base::ThreadPool::PostTaskAndReplyWithResult(
+      FROM_HERE, {base::TaskPriority::USER_VISIBLE},
+      base::BindOnce(
+          [](SkBitmap bitmap, gfx::Size crop_size,
+             BitmapEncoder encoder) -> std::optional<std::vector<uint8_t>> {
+            if (!crop_size.IsEmpty()) {
+              bitmap = SkBitmapOperations::CreateTiledBitmap(
+                  bitmap, 0, 0, crop_size.width(), crop_size.height());
+            }
+            return encoder.Run(bitmap);
+          },
+          std::move(bitmap), crop_size, std::move(request->encoder)),
+      base::BindOnce(&ScreenshotEncoded, std::move(request->callback)));
 }
 
 Response PageHandler::StopLoading() {

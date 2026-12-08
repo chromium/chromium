@@ -5,12 +5,18 @@
 #include "headless/lib/browser/protocol/headless_handler.h"
 
 #include <memory>
+#include <optional>
+#include <utility>
 #include <variant>
+#include <vector>
 
 #include "base/base_switches.h"
 #include "base/check_deref.h"
 #include "base/command_line.h"
 #include "base/functional/bind.h"
+#include "base/location.h"
+#include "base/task/task_traits.h"
+#include "base/task/thread_pool.h"
 #include "base/time/time.h"
 #include "base/trace_event/trace_event.h"
 #include "cc/base/switches.h"
@@ -91,6 +97,15 @@ GetEncoder(const std::string& format, int quality, bool optimize_for_speed) {
   return protocol::Response::InvalidParams("Invalid image format");
 }
 
+void OnBeginFrameEncoded(
+    std::unique_ptr<HeadlessHandler::BeginFrameCallback> callback,
+    bool has_damage,
+    std::optional<std::vector<uint8_t>> result) {
+  callback->sendSuccess(
+      has_damage,
+      Binary::fromVector(std::move(result).value_or(std::vector<uint8_t>())));
+}
+
 void OnBeginFrameFinished(
     BitmapEncoder encoder,
     std::unique_ptr<HeadlessHandler::BeginFrameCallback> callback,
@@ -105,9 +120,10 @@ void OnBeginFrameFinished(
     callback->sendSuccess(has_damage, std::nullopt);
     return;
   }
-  std::optional<std::vector<uint8_t>> result = encoder.Run(*bitmap);
-  callback->sendSuccess(
-      has_damage, Binary::fromVector(result.value_or(std::vector<uint8_t>())));
+  base::ThreadPool::PostTaskAndReplyWithResult(
+      FROM_HERE, {base::TaskPriority::USER_VISIBLE},
+      base::BindOnce(std::move(encoder), std::move(*bitmap)),
+      base::BindOnce(&OnBeginFrameEncoded, std::move(callback), has_damage));
 }
 
 }  // namespace
