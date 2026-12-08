@@ -94,7 +94,6 @@ import org.chromium.chrome.browser.history.HistoryContentManager;
 import org.chromium.chrome.browser.history.StubbedHistoryProvider;
 import org.chromium.chrome.browser.notifications.channels.SiteChannelsManager;
 import org.chromium.chrome.browser.offlinepages.OfflinePageUtils;
-import org.chromium.chrome.browser.profiles.ProfileManager;
 import org.chromium.chrome.browser.safe_browsing.SafeBrowsingSuspiciousSiteDialogBridge;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.test.ChromeJUnit4RunnerDelegate;
@@ -364,7 +363,7 @@ public class PageInfoViewTest {
     private void setThirdPartyCookieBlocking(@CookieControlsMode int value) {
         ThreadUtils.runOnUiThreadBlocking(
                 () -> {
-                    UserPrefs.get(ProfileManager.getLastUsedRegularProfile())
+                    UserPrefs.get(mActivityTestRule.getProfile(/* incognito= */ false))
                             .setInteger(COOKIE_CONTROLS_MODE, value);
                 });
     }
@@ -394,7 +393,7 @@ public class PageInfoViewTest {
                             PermissionsAndroidFeatureList.APPROXIMATE_GEOLOCATION_PERMISSION)) {
                         WebsitePreferenceBridgeJni.get()
                                 .setGeolocationSettingForOrigin(
-                                        ProfileManager.getLastUsedRegularProfile(),
+                                        mActivityTestRule.getProfile(/* incognito= */ false),
                                         ContentSettingsType.GEOLOCATION_WITH_OPTIONS,
                                         urlString,
                                         urlString,
@@ -402,14 +401,14 @@ public class PageInfoViewTest {
                                         ContentSetting.ALLOW);
                     } else {
                         WebsitePreferenceBridge.setContentSettingDefaultScope(
-                                ProfileManager.getLastUsedRegularProfile(),
+                                mActivityTestRule.getProfile(/* incognito= */ false),
                                 ContentSettingsType.GEOLOCATION,
                                 url,
                                 url,
                                 ContentSetting.ALLOW);
                     }
                     WebsitePreferenceBridge.setContentSettingDefaultScope(
-                            ProfileManager.getLastUsedRegularProfile(),
+                            mActivityTestRule.getProfile(/* incognito= */ false),
                             ContentSettingsType.NOTIFICATIONS,
                             url,
                             url,
@@ -428,7 +427,7 @@ public class PageInfoViewTest {
                     assertEquals(
                             expectBlock,
                             WebsitePreferenceBridge.getContentSettingWithEmbargo(
-                                    ProfileManager.getLastUsedRegularProfile(),
+                                    mActivityTestRule.getProfile(/* incognito= */ false),
                                     ContentSettingsType.NOTIFICATIONS,
                                     url,
                                     url));
@@ -437,12 +436,14 @@ public class PageInfoViewTest {
                         assertEquals(
                                 new GeolocationSetting(expectAllow, expectAllow),
                                 WebsitePreferenceBridge.getGeolocationSettingForOrigin(
-                                        ProfileManager.getLastUsedRegularProfile(), url, "*"));
+                                        mActivityTestRule.getProfile(/* incognito= */ false),
+                                        url,
+                                        "*"));
                     } else {
                         assertEquals(
                                 expectAllow,
                                 WebsitePreferenceBridge.getContentSettingWithEmbargo(
-                                        ProfileManager.getLastUsedRegularProfile(),
+                                        mActivityTestRule.getProfile(/* incognito= */ false),
                                         ContentSettingsType.GEOLOCATION,
                                         url,
                                         "*"));
@@ -455,13 +456,13 @@ public class PageInfoViewTest {
         ThreadUtils.runOnUiThreadBlocking(
                 () -> {
                     WebsitePreferenceBridge.setContentSettingDefaultScope(
-                            ProfileManager.getLastUsedRegularProfile(),
+                            mActivityTestRule.getProfile(/* incognito= */ false),
                             ContentSettingsType.MEDIASTREAM_MIC,
                             url,
                             url,
                             ContentSetting.DEFAULT);
                     WebsitePreferenceBridge.setContentSettingDefaultScope(
-                            ProfileManager.getLastUsedRegularProfile(),
+                            mActivityTestRule.getProfile(/* incognito= */ false),
                             ContentSettingsType.MEDIASTREAM_CAMERA,
                             url,
                             url,
@@ -473,7 +474,8 @@ public class PageInfoViewTest {
         CallbackHelper helper = new CallbackHelper();
         ThreadUtils.runOnUiThreadBlocking(
                 () -> {
-                    BrowsingDataBridge.getForProfile(ProfileManager.getLastUsedRegularProfile())
+                    BrowsingDataBridge.getForProfile(
+                                    mActivityTestRule.getProfile(/* incognito= */ false))
                             .clearBrowsingData(
                                     helper::notifyCalled,
                                     new int[] {BrowsingDataType.SITE_SETTINGS},
@@ -489,7 +491,9 @@ public class PageInfoViewTest {
                     List<ContentSettingException> exceptions = new ArrayList<>();
                     WebsitePreferenceBridgeJni.get()
                             .getContentSettingsExceptions(
-                                    ProfileManager.getLastUsedRegularProfile(), type, exceptions);
+                                    mActivityTestRule.getProfile(/* incognito= */ false),
+                                    type,
+                                    exceptions);
                     Iterator<ContentSettingException> exceptionIt = exceptions.iterator();
                     while (exceptionIt.hasNext()) {
                         ContentSettingException exception = exceptionIt.next();
@@ -908,7 +912,7 @@ public class PageInfoViewTest {
         ThreadUtils.runOnUiThreadBlocking(
                 () -> {
                     WebsitePreferenceBridge.setContentSettingDefaultScope(
-                            ProfileManager.getLastUsedRegularProfile(),
+                            mActivityTestRule.getProfile(/* incognito= */ false),
                             ContentSettingsType.SOUND,
                             url,
                             url,
@@ -936,13 +940,13 @@ public class PageInfoViewTest {
                 () -> {
                     WebsitePreferenceBridgeJni.get()
                             .setGeolocationEphemeralGrantForTesting(
-                                    ProfileManager.getLastUsedRegularProfile(),
+                                    mActivityTestRule.getProfile(/* incognito= */ false),
                                     url,
                                     new GeolocationSetting(
                                             /* approximate= */ ContentSetting.ALLOW,
                                             /* precise= */ ContentSetting.ALLOW));
                     WebsitePreferenceBridge.setContentSettingDefaultScope(
-                            ProfileManager.getLastUsedRegularProfile(),
+                            mActivityTestRule.getProfile(/* incognito= */ false),
                             ContentSettingsType.MEDIASTREAM_CAMERA,
                             url,
                             url,
@@ -974,7 +978,7 @@ public class PageInfoViewTest {
         ThreadUtils.runOnUiThreadBlocking(
                 () -> {
                     assertTrue(
-                            UserPrefs.get(ProfileManager.getLastUsedRegularProfile())
+                            UserPrefs.get(mActivityTestRule.getProfile(/* incognito= */ false))
                                     .getBoolean(IN_CONTEXT_COOKIE_CONTROLS_OPENED));
                 });
         mRenderTestRule.render(getPageInfoView(), "PageInfo_CookiesSubpage_Toggle_Off");
