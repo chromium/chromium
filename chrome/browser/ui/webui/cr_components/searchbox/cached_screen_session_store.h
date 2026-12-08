@@ -11,6 +11,7 @@
 #include <vector>
 
 #include "base/containers/flat_map.h"
+#include "components/prefs/pref_change_registrar.h"
 #include "content/public/browser/web_contents_user_data.h"
 
 namespace content {
@@ -22,8 +23,12 @@ class RetainedNativeScreenCaptureSession;
 
 // Caches the native screen capture picker sessions of the screens that the user
 // picked, one per display, so that a display can be captured again without
-// showing the picker. A session is released when it is evicted or replaced, or
-// when the `WebContents` that this store is attached to is destroyed.
+// showing the picker. Sessions are only retained and returned while search
+// content sharing is enabled
+// (`ContextualSearchService::IsContextSharingEnabled` on the owning profile's
+// prefs). A session is released when it is evicted or replaced, when content
+// sharing is disabled by policy, or when the `WebContents` that this store is
+// attached to is destroyed.
 class CachedScreenSessionStore
     : public content::WebContentsUserData<CachedScreenSessionStore> {
  public:
@@ -34,14 +39,16 @@ class CachedScreenSessionStore
   // Retains the native picker session `media_id`, which captures the display
   // `display_id`, and caches it for that display. This releases a session that
   // was cached for the display before. Returns the cached session, or nullptr
-  // if the session could not be retained, in which case the cache is unchanged.
+  // if content sharing is disabled or the session could not be retained, in
+  // which case the cache is unchanged.
   content::desktop_capture::RetainedNativeScreenCaptureSession* Retain(
       int64_t display_id,
       const content::DesktopMediaID& media_id);
 
   // Returns the session that is cached for `display_id`, or nullptr if there is
-  // none. The store owns the session, which is destroyed once it is evicted or
-  // replaced.
+  // none or content sharing is disabled. The store owns the session, which is
+  // destroyed once it is evicted, replaced, cleared, or released when content
+  // sharing is disabled.
   content::desktop_capture::RetainedNativeScreenCaptureSession* Get(
       int64_t display_id);
 
@@ -56,7 +63,7 @@ class CachedScreenSessionStore
   std::vector<int64_t> GetCachedDisplayIds() const;
 
   // Stores `session` for `display_id`, replacing any session that was cached
-  // for that display before.
+  // for that display before. Requires content sharing to be enabled.
   void SetSessionForTesting(
       int64_t display_id,
       std::unique_ptr<
@@ -68,12 +75,16 @@ class CachedScreenSessionStore
 
   explicit CachedScreenSessionStore(content::WebContents* web_contents);
 
+  bool IsContentSharingEnabled() const;
+  void OnContentSharingSettingsChanged();
+
   // The cached sessions, keyed by the id of the display that they capture.
   base::flat_map<
       int64_t,
       std::unique_ptr<
           content::desktop_capture::RetainedNativeScreenCaptureSession>>
       sessions_;
+  PrefChangeRegistrar pref_change_registrar_;
 
   WEB_CONTENTS_USER_DATA_KEY_DECL();
 };
