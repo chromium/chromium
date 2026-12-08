@@ -149,18 +149,23 @@ void CollaborationServiceImpl::StartLeaveOrDeleteFlow(
 
 void CollaborationServiceImpl::CancelAllFlows() {
   DCHECK_CALLED_ON_VALID_THREAD(thread_checker_);
-  auto it_join = join_controllers_.begin();
-  while (it_join != join_controllers_.end()) {
-    it_join->second->Cancel();
-    cancelled_controllers_.insert(std::move(it_join->second));
-    it_join = join_controllers_.erase(it_join);
-  }
-
-  auto it = collaboration_controllers_.begin();
-  while (it != collaboration_controllers_.end()) {
-    it->second->Cancel();
-    cancelled_controllers_.insert(std::move(it->second));
-    it = collaboration_controllers_.erase(it);
+  // Extract each controller and move it to `cancelled_controllers_` before
+  // calling `Cancel()`, because `Cancel()` may synchronously re-enter
+  // `StartJoinFlow()` or other flow methods and mutate the maps.
+  while (!join_controllers_.empty() || !collaboration_controllers_.empty()) {
+    std::unique_ptr<CollaborationController> controller;
+    if (!join_controllers_.empty()) {
+      auto it = join_controllers_.begin();
+      controller = std::move(it->second);
+      join_controllers_.erase(it);
+    } else {
+      auto it = collaboration_controllers_.begin();
+      controller = std::move(it->second);
+      collaboration_controllers_.erase(it);
+    }
+    CollaborationController* controller_ptr = controller.get();
+    cancelled_controllers_.insert(std::move(controller));
+    controller_ptr->Cancel();
   }
 }
 
