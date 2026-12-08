@@ -57,10 +57,7 @@
 #import "ios/chrome/test/ios_chrome_scoped_testing_local_state.h"
 #import "ios/web/public/navigation/web_state_policy_decider.h"
 #import "ios/web/public/test/fakes/fake_web_client.h"
-#import "ios/web/public/test/fakes/fake_web_frame.h"
-#import "ios/web/public/test/fakes/fake_web_frames_manager.h"
 #import "ios/web/public/test/fakes/fake_web_state.h"
-#import "ios/web/public/test/js_test_util.h"
 #import "ios/web/public/test/scoped_testing_web_client.h"
 #import "ios/web/public/test/web_task_environment.h"
 #import "ios/web/public/web_state.h"
@@ -343,11 +340,8 @@ class ActorServiceTest : public PlatformTest {
         web::WebStateID::NewUnique(), PageContextWrapperCallbackResponse(),
         true));
     service->OnActObservationsComplete(
-        task_id,
-        GetJournal(service)->CreatePendingAsyncEntry(
-            GURL(), task_id, MakeBrowserTrackUUID(task_id),
-            "TabObservationController", /*details=*/{}),
-        std::move(callback), PerformActionsResult(), std::move(contexts));
+        /*observation_id=*/0, task_id, std::move(callback),
+        PerformActionsResult(), std::move(contexts));
   }
 
   // Delivers a successful completion of the actions of `task_id` to `service`,
@@ -371,33 +365,6 @@ class ActorServiceTest : public PlatformTest {
   // Returns whether a PageContext extraction is in progress.
   bool HasPendingObservation(ActorService* service) {
     return !service->pending_observations_.empty();
-  }
-
-  // Returns an extractable WebState whose PageContext extraction never
-  // completes, so that it only ends when the extraction times out.
-  std::unique_ptr<web::FakeWebState> CreateWebStateWithHangingExtraction() {
-    // URL of a page that a PageContext extraction accepts.
-    static constexpr char kExtractableURL[] = "https://example.com";
-
-    web::test::OverrideJavaScriptFeatures(
-        profile_.get(), {PageContextExtractorJavaScriptFeature::GetInstance()});
-
-    auto web_state = std::make_unique<web::FakeWebState>();
-    web_state->SetBrowserState(profile_.get());
-    web_state->SetCurrentURL(GURL(kExtractableURL));
-    web_state->SetContentsMimeType("text/html");
-
-    auto main_frame =
-        web::FakeWebFrame::CreateMainWebFrame(GURL(kExtractableURL));
-    main_frame->set_browser_state(profile_.get());
-    main_frame->set_force_timeout(true);
-    auto frames_manager = std::make_unique<web::FakeWebFramesManager>();
-    frames_manager->AddWebFrame(std::move(main_frame));
-    web_state->SetWebFramesManager(
-        PageContextExtractorJavaScriptFeature::GetInstance()
-            ->GetSupportedContentWorld(),
-        std::move(frames_manager));
-    return web_state;
   }
 
   base::test::ScopedFeatureList scoped_feature_list_;
@@ -522,7 +489,7 @@ TEST_F(ActorServiceMockTimeTest, PerformActionsObservationTimeout) {
 
   ActorTaskId task_id = CreateTask(service);
   std::unique_ptr<web::FakeWebState> fake_web_state =
-      CreateWebStateWithHangingExtraction();
+      CreateWebStateWithHangingExtraction(profile_.get());
   service->AddControlledWebState(task_id, fake_web_state.get());
 
   base::test::TestFuture<PerformActionsResult> future;
@@ -555,7 +522,7 @@ TEST_F(ActorServiceMockTimeTest, ShutdownDropsActWithInProgressObservation) {
   browser_list->AddBrowser(test_browser.get());
 
   std::unique_ptr<web::FakeWebState> fake_web_state =
-      CreateWebStateWithHangingExtraction();
+      CreateWebStateWithHangingExtraction(profile_.get());
   web::FakeWebState* fake_web_state_ptr = fake_web_state.get();
   test_browser->GetWebStateList()->InsertWebState(std::move(fake_web_state));
   service->AddControlledWebState(task_id, fake_web_state_ptr);
@@ -572,8 +539,7 @@ TEST_F(ActorServiceMockTimeTest, ShutdownDropsActWithInProgressObservation) {
   ASSERT_FALSE(future.IsReady());
 
   service->Shutdown();
-  // `Shutdown()` released the extraction, and with it the barrier holding the
-  // journal entry.
+  // `Shutdown()` destroyed the controller and closed its journal entries.
   EXPECT_FALSE(HasPendingObservation(service));
   // Go past the extraction timeout, which would otherwise have replied.
   task_environment_.FastForwardBy(GetActorTabObservationPageContextTimeout());
@@ -1746,10 +1712,9 @@ TEST_F(ActorServiceTest, ShutdownDropsPostedActCompletion) {
   EXPECT_FALSE(future.IsReady());
 }
 
-// Tests that an act whose tab observation completes synchronously replies from
-// the act completion. Internal: a separately posted reply would hold the
-// journal entry and could run after the journal is destroyed.
-TEST_F(ActorServiceTest, ActObservationCompletingSynchronouslyRepliesDirectly) {
+// Tests that an act whose tab extraction completes synchronously still delivers
+// its observation and reply asynchronously.
+TEST_F(ActorServiceTest, ActObservationCompletingSynchronouslyRepliesAsync) {
   ActorService* service = ActorServiceFactory::GetForProfile(profile_.get());
   ASSERT_NE(nullptr, service);
 
@@ -1773,10 +1738,13 @@ TEST_F(ActorServiceTest, ActObservationCompletingSynchronouslyRepliesDirectly) {
   // Run the command, whose empty act completes and posts its completion.
   RunAlreadyPostedTasks();
   EXPECT_FALSE(future.IsReady());
-  // Run the act completion, whose observation completes and replies.
+  // Run the act completion, which starts the observation; its synchronous
+  // extraction result is posted rather than replied right away.
   RunAlreadyPostedTasks();
-  ASSERT_TRUE(future.IsReady());
+  EXPECT_TRUE(HasPendingObservation(service));
+  EXPECT_FALSE(future.IsReady());
   EXPECT_EQ(1u, future.Get().page_contexts.size());
+  EXPECT_FALSE(HasPendingObservation(service));
 
   browser_list->RemoveBrowser(test_browser.get());
 }
@@ -1954,6 +1922,7 @@ TEST_F(ActorServiceTest, InterruptTaskRepliesObservationOfTab) {
   ASSERT_NE(nullptr, future.Get().value().observation);
   EXPECT_EQ(fake_web_state_ptr->GetUniqueIdentifier(),
             future.Get().value().observation->tab_id);
+  EXPECT_FALSE(HasPendingObservation(service));
 
   browser_list->RemoveBrowser(test_browser.get());
 }
@@ -2028,7 +1997,7 @@ TEST_F(ActorServiceMockTimeTest, InterruptTaskStoppedDuringObservation) {
 
   ActorTaskId task_id = CreateTask(service);
   std::unique_ptr<web::FakeWebState> fake_web_state =
-      CreateWebStateWithHangingExtraction();
+      CreateWebStateWithHangingExtraction(profile_.get());
   service->AddControlledWebState(task_id, fake_web_state.get());
   FakeActorTaskInterventionDelegate* delegate =
       [[FakeActorTaskInterventionDelegate alloc] init];
@@ -2084,7 +2053,7 @@ TEST_F(ActorServiceMockTimeTest,
 
   ActorTaskId task_id = CreateTask(service);
   std::unique_ptr<web::FakeWebState> fake_web_state =
-      CreateWebStateWithHangingExtraction();
+      CreateWebStateWithHangingExtraction(profile_.get());
   service->AddControlledWebState(task_id, fake_web_state.get());
   FakeActorTaskInterventionDelegate* delegate =
       [[FakeActorTaskInterventionDelegate alloc] init];
@@ -2343,7 +2312,7 @@ TEST_F(ActorServiceTest, InterruptTaskForwardsDelegateError) {
 
   ActorTaskId task_id = CreateTask(service);
   std::unique_ptr<web::FakeWebState> fake_web_state =
-      CreateWebStateWithHangingExtraction();
+      CreateWebStateWithHangingExtraction(profile_.get());
   service->AddControlledWebState(task_id, fake_web_state.get());
   FakeActorTaskInterventionDelegate* delegate =
       [[FakeActorTaskInterventionDelegate alloc] init];

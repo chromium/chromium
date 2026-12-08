@@ -16,9 +16,13 @@
 #import "components/optimization_guide/proto/features/actions_data.pb.h"
 #import "components/origin_gating/core/gateable_event.h"
 #import "components/origin_gating/core/gating_decision.h"
+#import "ios/chrome/browser/intelligence/proto_wrappers/page_context_extractor_java_script_feature.h"
 #import "ios/web/public/navigation/navigation_item.h"
 #import "ios/web/public/test/fakes/fake_navigation_context.h"
+#import "ios/web/public/test/fakes/fake_web_frame.h"
+#import "ios/web/public/test/fakes/fake_web_frames_manager.h"
 #import "ios/web/public/test/fakes/fake_web_state.h"
+#import "ios/web/public/test/js_test_util.h"
 #import "net/base/apple/url_conversions.h"
 #import "url/gurl.h"
 
@@ -164,6 +168,31 @@ optimization_guide::proto::Action MakeFailingActorAction() {
   optimization_guide::proto::Action action;
   action.mutable_click();
   return action;
+}
+
+std::unique_ptr<web::FakeWebState> CreateWebStateWithHangingExtraction(
+    web::BrowserState* browser_state) {
+  // URL of a page that a PageContext extraction accepts.
+  static constexpr char kExtractableURL[] = "https://example.com";
+
+  PageContextExtractorJavaScriptFeature* extractor_feature =
+      PageContextExtractorJavaScriptFeature::GetInstance();
+  web::test::OverrideJavaScriptFeatures(browser_state, {extractor_feature});
+
+  auto web_state = std::make_unique<web::FakeWebState>();
+  web_state->SetBrowserState(browser_state);
+  web_state->SetCurrentURL(GURL(kExtractableURL));
+  web_state->SetContentsMimeType("text/html");
+
+  auto main_frame =
+      web::FakeWebFrame::CreateMainWebFrame(GURL(kExtractableURL));
+  main_frame->set_browser_state(browser_state);
+  main_frame->set_force_timeout(true);
+  auto frames_manager = std::make_unique<web::FakeWebFramesManager>();
+  frames_manager->AddWebFrame(std::move(main_frame));
+  web_state->SetWebFramesManager(extractor_feature->GetSupportedContentWorld(),
+                                 std::move(frames_manager));
+  return web_state;
 }
 
 namespace {

@@ -5,11 +5,8 @@
 #import "ios/chrome/browser/intelligence/actor/model/actor_service.h"
 
 #import <optional>
-#import <set>
 #import <utility>
 
-#import "base/barrier_callback.h"
-#import "base/base64.h"
 #import "base/check.h"
 #import "base/functional/bind.h"
 #import "base/location.h"
@@ -26,6 +23,7 @@
 #import "ios/chrome/browser/intelligence/actor/model/actor_task.h"
 #import "ios/chrome/browser/intelligence/actor/model/actor_task_background_worker.h"
 #import "ios/chrome/browser/intelligence/actor/model/posted_observer_list.h"
+#import "ios/chrome/browser/intelligence/actor/model/tab_observation_controller.h"
 #import "ios/chrome/browser/intelligence/actor/public/actor_task_intervention_delegate.h"
 #import "ios/chrome/browser/intelligence/actor/public/actor_task_lifecycle_observer.h"
 #import "ios/chrome/browser/intelligence/actor/public/actor_task_options.h"
@@ -33,13 +31,10 @@
 #import "ios/chrome/browser/intelligence/actor/public/enterprise_policy_checker.h"
 #import "ios/chrome/browser/intelligence/actor/tools/model/actor_tool_factory.h"
 #import "ios/chrome/browser/intelligence/actor/tools/model/actor_tool_request.h"
-#import "ios/chrome/browser/intelligence/actor/tools/public/actor_tool_types.h"
 #import "ios/chrome/browser/intelligence/actor/tools/utils/actor_tool_utils.h"
 #import "ios/chrome/browser/intelligence/actor/tools/utils/logging_util.h"
 #import "ios/chrome/browser/intelligence/actor/tools/utils/profile_context_resolver.h"
 #import "ios/chrome/browser/intelligence/features/features.h"
-#import "ios/chrome/browser/intelligence/proto_wrappers/page_context_wrapper.h"
-#import "ios/chrome/browser/intelligence/proto_wrappers/page_context_wrapper_config.h"
 #import "ios/chrome/browser/shared/model/browser/browser_list.h"
 #import "ios/chrome/browser/shared/model/web_state_list/browser_util.h"
 #import "ios/web/public/web_state.h"
@@ -447,50 +442,6 @@ void ActorService::DoPerformActions(
                            std::move(callback)));
 }
 
-void ActorService::StartTabObservation(ActorTaskId task_id,
-                                       web::WebState* web_state,
-                                       TabObservationCallback callback) {
-  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-  CHECK(web_state);
-  const GURL last_committed_url = web_state->GetLastCommittedURL();
-  std::unique_ptr<AggregatedJournal::PendingAsyncEntry> journal_entry =
-      journal_->CreatePendingAsyncEntry(
-          last_committed_url, task_id, MakeBrowserTrackUUID(task_id),
-          "RequestTabObservation", /*details=*/{});
-
-  // Includes Autofill annotations and paid content markers, like desktop.
-  // Cross-site frames stay excluded: they are redacted in the APC and
-  // recorded in `ScreenshotInfo.iframe_info` for server-side blackout.
-  // TODO(crbug.com/590593880): Include cross-site frames, like desktop, once
-  // `ScreenshotInfo.iframe_info` covers all grafted iframes, so the server can
-  // still black out cross-site frames in the screenshot.
-  PageContextWrapperConfigBuilder builder;
-  builder.SetDefaultRichExtraction(true);
-  builder.SetUseRichExtractionWithActionable(true);
-  builder.SetIncludeSameSiteOnly(true);
-  builder.SetExtractAutofill(true);
-  builder.SetSnapshotCachePolicy(
-      PageContextWrapperConfig::SnapshotCachePolicy::kBypassCache);
-  PageContextWrapperConfig config = builder.Build();
-
-  web::WebStateID web_state_id = web_state->GetUniqueIdentifier();
-
-  PageContextWrapper* page_context_wrapper = [[PageContextWrapper alloc]
-        initWithWebState:web_state
-                  config:config
-      completionCallback:base::BindOnce(
-                             &ActorService::OnPageContextExtractionComplete,
-                             weak_this_, web_state_id, last_committed_url,
-                             std::move(journal_entry), std::move(callback))];
-
-  pending_observations_[web_state_id] = page_context_wrapper;
-
-  [page_context_wrapper setShouldGetAnnotatedPageContent:YES];
-  [page_context_wrapper setShouldGetSnapshot:YES];
-  [page_context_wrapper populatePageContextFieldsAsyncWithTimeout:
-                            GetActorTabObservationPageContextTimeout()];
-}
-
 void ActorService::DoInterruptTask(
     ActorTaskId task_id,
     InterruptRequest request,
@@ -531,28 +482,31 @@ void ActorService::OnInterruptCompleted(
                                                 /*observation=*/nullptr));
     return;
   }
-  StartTabObservation(
-      task_id, web_state,
-      base::BindOnce(&ActorService::OnInterruptObservationComplete, weak_this_,
-                     task_id, web_state->GetUniqueIdentifier(),
-                     std::move(result).value(), std::move(callback)));
+  const uint64_t observation_id = next_observation_id_++;
+  auto [it, inserted] = pending_observations_.emplace(
+      observation_id,
+      TabObservationController::ObserveTab(
+          task_id, journal_.get(), web_state,
+          base::BindOnce(&ActorService::OnInterruptObservationComplete,
+                         weak_this_, observation_id, task_id,
+                         std::move(result).value(), std::move(callback))));
+  CHECK(inserted);
 }
 
 void ActorService::OnInterruptObservationComplete(
+    uint64_t observation_id,
     ActorTaskId task_id,
-    web::WebStateID web_state_id,
     InterruptReply reply,
     InterventionResultCallback<InterruptTaskResult> callback,
-    PageContextWrapperCallbackResponse page_context_response) {
+    std::unique_ptr<TabObservationResponse> observation) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  pending_observations_.erase(observation_id);
   if (!FindActiveTask(task_id)) {
     std::move(callback).Run(base::unexpected(InterventionError::kTaskWentAway));
     return;
   }
-  std::move(callback).Run(InterruptTaskResult(
-      std::move(reply), std::make_unique<TabObservationResponse>(
-                            web_state_id, std::move(page_context_response),
-                            /*web_state_exists=*/true)));
+  std::move(callback).Run(
+      InterruptTaskResult(std::move(reply), std::move(observation)));
 }
 
 void ActorService::DoPauseTask(ActorTaskId task_id) {
@@ -594,52 +548,6 @@ void ActorService::NotifyTaskStopped(const ActorTask& task) {
       }];
 }
 
-void ActorService::OnPageContextExtractionComplete(
-    web::WebStateID web_state_id,
-    const GURL& last_committed_url,
-    std::unique_ptr<AggregatedJournal::PendingAsyncEntry> pending_journal_entry,
-    TabObservationCallback callback,
-    PageContextWrapperCallbackResponse response) {
-  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-  pending_observations_.erase(web_state_id);
-
-  if (pending_journal_entry) {
-    if (!response.has_value() || !response.value()) {
-      pending_journal_entry->EndEntry(
-          JournalDetailsBuilder()
-              .AddError("Failed to extract page context")
-              .Build());
-    } else {
-      const optimization_guide::proto::PageContext& page_context =
-          *response.value();
-      if (page_context.has_annotated_page_content()) {
-        const auto& apc = page_context.annotated_page_content();
-        std::vector<uint8_t> buffer(apc.ByteSizeLong());
-        if (apc.SerializeToArray(buffer.data(), buffer.size())) {
-          pending_journal_entry->GetJournal().LogAnnotatedPageContent(
-              last_committed_url, pending_journal_entry->GetTaskId(), buffer);
-        }
-      }
-      if (page_context.has_tab_screenshot()) {
-        std::optional<std::vector<uint8_t>> decoded_screenshot =
-            base::Base64Decode(page_context.tab_screenshot());
-        if (decoded_screenshot.has_value()) {
-          pending_journal_entry->GetJournal().LogScreenshot(
-              last_committed_url, pending_journal_entry->GetTaskId(),
-              "image/png", *decoded_screenshot,
-              /*iframe_data=*/std::nullopt);
-        }
-      }
-      pending_journal_entry->EndEntry({});
-    }
-  }
-
-  // TODO(crbug.com/578549018): Reply a dedicated error, matching Desktop's
-  // `kWebContentsWentAway`, when the WebState is destroyed during the
-  // extraction.
-  std::move(callback).Run(std::move(response));
-}
-
 void ActorService::OnTaskStopped(ActorTaskId task_id) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   task_policy_subscriptions_.erase(task_id);
@@ -658,14 +566,13 @@ void ActorService::FinishStoppedTask(ActorTaskId task_id) {
 }
 
 void ActorService::OnActObservationsComplete(
+    uint64_t observation_id,
     ActorTaskId task_id,
-    std::unique_ptr<AggregatedJournal::PendingAsyncEntry> observation_entry,
     PerformActionsCallback callback,
     PerformActionsResult result,
     std::vector<std::unique_ptr<TabObservationResponse>> contexts) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-  // End the slice before replying so it only covers the observation.
-  observation_entry->EndEntry(/*details=*/{});
+  pending_observations_.erase(observation_id);
   if (!FindActiveTask(task_id)) {
     std::move(callback).Run(
         MakePerformActionsResult(mojom::ActionResultCode::kTaskWentAway));
@@ -709,45 +616,15 @@ void ActorService::OnActCompleted(ActorTaskId task_id,
     return;
   }
 
-  // Spans every tab observation of this batch so that each
-  // `RequestTabObservation` slice nests under it on the Browser track, as on
-  // Desktop. iOS always captures the screenshot and the APC, so the observation
-  // never skips them.
-  std::unique_ptr<AggregatedJournal::PendingAsyncEntry> observation_entry =
-      journal_->CreatePendingAsyncEntry(
-          GURL(), task_id, MakeBrowserTrackUUID(task_id),
-          "TabObservationController",
-          JournalDetailsBuilder()
-              .Add("result_code", result_code)
-              .Add("skip_async_observation_information", false)
-              .Build());
-
-  // Barrier to wait for all PageContext extractions and add them to
-  // ActionsResult.
-  auto barrier = base::BarrierCallback<std::unique_ptr<TabObservationResponse>>(
-      web_states_to_extract.size(),
-      base::BindOnce(&ActorService::OnActObservationsComplete, weak_this_,
-                     task_id, std::move(observation_entry), std::move(callback),
-                     std::move(perform_actions_result)));
-
-  for (web::WebState* web_state : web_states_to_extract) {
-    web::WebStateID id = web_state->GetUniqueIdentifier();
-    // Started directly: the observation is part of this act's reply, so no
-    // command queued meanwhile may run before it starts. Its reply is not
-    // posted, so that `Shutdown()` destroys `barrier`, whose journal entry
-    // needs `journal_`, along with the extraction.
-    StartTabObservation(
-        task_id, web_state,
-        base::BindOnce(
-            [](web::WebStateID id,
-               base::RepeatingCallback<void(
-                   std::unique_ptr<actor::TabObservationResponse>)> barrier,
-               PageContextWrapperCallbackResponse response) {
-              barrier.Run(std::make_unique<actor::TabObservationResponse>(
-                  id, std::move(response), true));
-            },
-            id, barrier));
-  }
+  const uint64_t observation_id = next_observation_id_++;
+  auto [it, inserted] = pending_observations_.emplace(
+      observation_id,
+      TabObservationController::ObserveTabs(
+          task_id, journal_.get(), web_states_to_extract, result_code,
+          base::BindOnce(&ActorService::OnActObservationsComplete, weak_this_,
+                         observation_id, task_id, std::move(callback),
+                         std::move(perform_actions_result))));
+  CHECK(inserted);
 }
 
 void ActorService::AddControlledWebStates(

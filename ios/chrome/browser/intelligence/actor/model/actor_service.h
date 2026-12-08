@@ -5,6 +5,7 @@
 #ifndef IOS_CHROME_BROWSER_INTELLIGENCE_ACTOR_MODEL_ACTOR_SERVICE_H_
 #define IOS_CHROME_BROWSER_INTELLIGENCE_ACTOR_MODEL_ACTOR_SERVICE_H_
 
+#import <cstdint>
 #import <map>
 #import <memory>
 #import <optional>
@@ -17,7 +18,6 @@
 #import "base/memory/raw_ptr.h"
 #import "base/memory/weak_ptr.h"
 #import "base/sequence_checker.h"
-#import "components/actor/core/aggregated_journal.h"
 #import "components/keyed_service/core/keyed_service.h"
 #import "components/optimization_guide/proto/features/actions_data.pb.h"
 #import "ios/chrome/browser/intelligence/actor/public/actor_types.h"
@@ -25,7 +25,6 @@
 #import "third_party/abseil-cpp/absl/container/flat_hash_set.h"
 #import "url/origin.h"
 
-@class PageContextWrapper;
 @class PostedObserverList<ObserverType>;
 @protocol ActorTaskInterventionDelegate;
 @protocol ActorTaskLifecycleObserver;
@@ -44,6 +43,7 @@ class ActorToolRequest;
 class ActorToolFactory;
 class AggregatedJournal;
 class ProfileContextResolver;
+class TabObservationController;
 struct ActorTaskOptions;
 
 // Service responsible for handling Actor requests. The normal flow is to
@@ -251,12 +251,16 @@ class ActorService : public KeyedService {
   __strong PostedObserverList<id<ActorTaskLifecycleObserver>>*
       lifecycle_observers_;
 
-  // Map of pending PageContext extractions ("observations"). Used to keep the
-  // wrapper alive while the extraction is in progress.
+  // In-progress tab observation controllers, keyed by a monotonic ID so
+  // overlapping observations are destroyed on completion or `Shutdown()`.
   // TODO(crbug.com/568339898): Move tab observation into `ActorTask` so it is
   // covered by `pending_act_`. Until then, a pause during the observation is
   // answered on the next request instead of this one.
-  std::map<web::WebStateID, PageContextWrapper*> pending_observations_;
+  std::map<uint64_t, std::unique_ptr<TabObservationController>>
+      pending_observations_;
+
+  // Monotonic key generator for `pending_observations_`.
+  uint64_t next_observation_id_ = 1;
 
   // Posts `method` with `args` as a command from `location`. Commands run in
   // call order, each as its own task, so that task logic never runs on a
@@ -293,13 +297,6 @@ class ActorService : public KeyedService {
                   ActorTaskStoppedReason reason,
                   base::OnceClosure callback);
 
-  // Starts a PageContext extraction of `web_state` for the task `task_id`.
-  // `callback` may run synchronously, and is destroyed without running if the
-  // service shuts down first.
-  void StartTabObservation(ActorTaskId task_id,
-                           web::WebState* web_state,
-                           TabObservationCallback callback);
-
   // Returns whether `Shutdown()` ran.
   bool IsShutDown() const { return !weak_this_; }
 
@@ -310,32 +307,23 @@ class ActorService : public KeyedService {
       InterventionResultCallback<InterruptTaskResult> callback,
       InterventionResult<InterruptReply> result);
 
-  // Runs `callback` with `reply` and the observation of the tab
-  // `web_state_id`, or with `kTaskWentAway` if the task stopped meanwhile.
+  // Runs `callback` with `reply` and `observation`, or with `kTaskWentAway` if
+  // the task stopped meanwhile.
   // TODO(crbug.com/568338837): Move the interrupt observation into `ActorTask`.
   // Until then, a pause during the observation is answered on the next request
   // instead of this one.
   void OnInterruptObservationComplete(
+      uint64_t observation_id,
       ActorTaskId task_id,
-      web::WebStateID web_state_id,
       InterruptReply reply,
       InterventionResultCallback<InterruptTaskResult> callback,
-      PageContextWrapperCallbackResponse page_context_response);
+      std::unique_ptr<TabObservationResponse> observation);
 
   // Returns the active task identified by `task_id`, or nullptr.
   ActorTask* FindActiveTask(ActorTaskId task_id);
 
   // Posts the lifecycle stop of `task` to lifecycle observers.
   void NotifyTaskStopped(const ActorTask& task);
-
-  // Callback for when PageContext extraction completes.
-  void OnPageContextExtractionComplete(
-      web::WebStateID web_state_id,
-      const GURL& last_committed_url,
-      std::unique_ptr<AggregatedJournal::PendingAsyncEntry>
-          pending_journal_entry,
-      TabObservationCallback callback,
-      PageContextWrapperCallbackResponse response);
 
   // Removes the stopped task from `active_tasks_`, notifies lifecycle
   // observers, and schedules its destruction.
@@ -346,8 +334,8 @@ class ActorService : public KeyedService {
 
   // Completes `PerformActions` once post-action tab observations finish.
   void OnActObservationsComplete(
+      uint64_t observation_id,
       ActorTaskId task_id,
-      std::unique_ptr<AggregatedJournal::PendingAsyncEntry> observation_entry,
       PerformActionsCallback callback,
       PerformActionsResult result,
       std::vector<std::unique_ptr<TabObservationResponse>> contexts);

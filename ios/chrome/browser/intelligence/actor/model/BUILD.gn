@@ -24,12 +24,15 @@ source_set("model") {
     "crb_protocol_observers_util.mm",
     "posted_observer_list.h",
     "posted_observer_list.mm",
+    "tab_observation_controller.h",
+    "tab_observation_controller.mm",
   ]
   public_deps = [
     "//base",
     "//components/actor/core:journal",
     "//components/sessions:session_id",
     "//ios/chrome/browser/intelligence/actor/metrics",
+    "//ios/chrome/browser/intelligence/proto_wrappers",
     "//third_party/abseil-cpp:absl",
     "//url",
   ]
@@ -62,7 +65,6 @@ source_set("model") {
     "//ios/chrome/browser/intelligence/actor/tools/utils:logging_util",
     "//ios/chrome/browser/intelligence/actor/tools/utils:profile_context_resolver",
     "//ios/chrome/browser/intelligence/features",
-    "//ios/chrome/browser/intelligence/proto_wrappers",
     "//ios/chrome/browser/optimization_guide/model",
     "//ios/chrome/browser/origin_gating/model",
     "//ios/chrome/browser/shared/model/browser",
@@ -112,6 +114,7 @@ source_set("unit_tests") {
     "actor_task_unittest.mm",
     "actor_web_state_policy_decider_unittest.mm",
     "posted_observer_list_unittest.mm",
+    "tab_observation_controller_unittest.mm",
   ]
   deps = [
     ":model",
@@ -150,6 +153,7 @@ source_set("unit_tests") {
     "//ios/chrome/browser/intelligence/features",
     "//ios/chrome/browser/intelligence/proto_wrappers",
     "//ios/chrome/browser/intelligence/proto_wrappers:page_context_extractor_feature",
+    "//ios/chrome/browser/intelligence/proto_wrappers:test_support",
     "//ios/chrome/browser/optimization_guide/model",
     "//ios/chrome/browser/origin_gating/model",
     "//ios/chrome/browser/shared/model/browser",
@@ -168,7 +172,6 @@ source_set("unit_tests") {
     "//ios/web/find_in_page",
     "//ios/web/public/js_messaging",
     "//ios/web/public/test",
-    "//ios/web/public/test:util",
     "//ios/web/public/test/fakes",
     "//testing/gmock",
     "//testing/gtest",

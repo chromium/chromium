@@ -251,14 +251,6 @@ struct InterruptTaskResult {
   std::unique_ptr<TabObservationResponse> observation;
 };
 
-// Callback for a "tab observation" (nomenclature aligned with
-// `chrome/browser/actor`). Tab is equivalent to WebState and observation is
-// equivalent to a PageContext extraction. Not an "observing" pattern. In
-// practice, this is the completion callback executed after a rich actionable
-// mode PageContextWrapper extraction.
-using TabObservationCallback =
-    base::OnceCallback<void(PageContextWrapperCallbackResponse)>;
-
 // Callback invoked with the result of a navigation confirmation query (e.g.
 // from the server-side Origin Critic model). `permission_granted` is true
 // if the navigation to the new origin is aligned with the task.

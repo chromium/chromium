@@ -28,6 +28,7 @@
 
 @class NSError;
 namespace web {
+class BrowserState;
 class FakeNavigationContext;
 class FakeWebState;
 }  // namespace web
@@ -149,6 +150,13 @@ std::unique_ptr<ActorToolRequest> MakeFailingActorToolRequest();
 
 // Creates an Action proto that will fail execution.
 optimization_guide::proto::Action MakeFailingActorAction();
+
+// Returns an extractable WebState of `browser_state` whose PageContext
+// extraction never completes, so that it only ends when the extraction times
+// out. Replaces the JavaScript features registered on `browser_state` with
+// `PageContextExtractorJavaScriptFeature`.
+std::unique_ptr<web::FakeWebState> CreateWebStateWithHangingExtraction(
+    web::BrowserState* browser_state);
 
 // Returns true if `journal` contains an entry matching `event_name` and, if
 // specified, `entry_type`.

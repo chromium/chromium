@@ -35,7 +35,9 @@ source_set("test_support") {
   ]
   deps = [
     "//components/optimization_guide/proto:optimization_guide_proto",
+    "//ios/chrome/browser/intelligence/proto_wrappers:page_context_extractor_feature",
     "//ios/web/public/navigation",
+    "//ios/web/public/test:util",
     "//net",
   ]
 }
