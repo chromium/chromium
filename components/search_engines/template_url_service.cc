@@ -402,30 +402,6 @@ bool IsGoogleAiModeUrl(GURL url) {
 
 }  // namespace
 
-// TemplateURLService::LessWithPrefix -----------------------------------------
-
-class TemplateURLService::LessWithPrefix {
- public:
-  // We want to find the set of keywords that begin with a prefix.  The STL
-  // algorithms will return the set of elements that are "equal to" the
-  // prefix, where "equal(x, y)" means "!(cmp(x, y) || cmp(y, x))".  When
-  // cmp() is the typical std::less<>, this results in lexicographic equality;
-  // we need to extend this to mark a prefix as "not less than" a keyword it
-  // begins, which will cause the desired elements to be considered "equal to"
-  // the prefix.  Note: this is still a strict weak ordering, as required by
-  // equal_range() (though I will not prove that here).
-  //
-  // Unfortunately the calling convention is not "prefix and element" but
-  // rather "two elements", so we pass the prefix as a fake "element" which has
-  // a NULL KeywordDataElement pointer.
-  bool operator()(const KeywordToTURL::value_type& elem1,
-                  const KeywordToTURL::value_type& elem2) const {
-    return (elem1.second == nullptr)
-               ? (elem2.first.compare(0, elem1.first.length(), elem1.first) > 0)
-               : (elem1.first < elem2.first);
-  }
-};
-
 // TemplateURLService::Scoper -------------------------------------------------
 
 class TemplateURLService::Scoper {
@@ -746,15 +722,10 @@ void TemplateURLService::AddMatchingKeywords(const std::u16string& prefix,
     return;
   }
 
-  // Find matching keyword range.  Searches the element map for keywords
-  // beginning with |prefix| and stores the endpoints of the resulting set in
-  // |match_range|.
-  const auto match_range(std::equal_range(
-      keyword_to_turl_.begin(), keyword_to_turl_.end(),
-      typename KeywordToTURL::value_type(prefix, nullptr), LessWithPrefix()));
-
-  // Add to vector of matching keywords.
-  for (auto i = match_range.first; i != match_range.second; ++i) {
+  // Keywords beginning with `prefix` sort contiguously from `prefix` itself.
+  // `std::equal_range()` would step through the whole map to find them.
+  for (auto i = keyword_to_turl_.lower_bound(prefix);
+       i != keyword_to_turl_.end() && i->first.starts_with(prefix); ++i) {
     if (!supports_replacement_only ||
         i->second->url_ref().SupportsReplacement(search_terms_data())) {
       turls->push_back(i->second);
