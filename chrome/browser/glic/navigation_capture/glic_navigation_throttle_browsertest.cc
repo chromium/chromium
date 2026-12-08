@@ -141,7 +141,7 @@ class GlicNavigationThrottleBrowserTest : public InProcessBrowserTest {
            {features::kGlicWebContinuityOriginatingHost.name,
             "https://example.com/"}}},
          {features::kGlic, {}}},
-        {});
+        {extensions_features::kApiGlicAccessFromWebContinuity});
 
     create_services_subscription_ =
         BrowserContextDependencyManager::GetInstance()
@@ -422,7 +422,8 @@ class GlicNavigationThrottleBrowserTestWithNoFeatures
             "https://example.com/continuity_test/"},
            {features::kGlicWebContinuityOriginatingHost.name,
             "https://example.com/"}}}},
-        {features::kGlic});
+        {features::kGlic,
+         extensions_features::kApiGlicAccessFromWebContinuity});
 
     glic_test_environment_.SetForceSigninAndModelExecutionCapability(false);
   }
@@ -460,7 +461,7 @@ class GlicNavigationThrottleBrowserTestWithPref : public InProcessBrowserTest {
           {{features::kGlicWebContinuityUrl.name,
             "https://example.com/continuity_test/"}}},
          {features::kGlic, {}}},
-        {});
+        {extensions_features::kApiGlicAccessFromWebContinuity});
 
     create_services_subscription_ =
         BrowserContextDependencyManager::GetInstance()

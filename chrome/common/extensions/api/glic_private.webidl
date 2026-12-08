@@ -48,7 +48,8 @@ dictionary GetStateParams {
 };
 
 dictionary InvokeDetails {
-  // The prompt ID to lookup from Chrome, required unless called from the promotion page.
+  // The prompt ID to lookup from Chrome, required unless called from the
+  // promotion page or web continuity.
   DOMString promptId;
 
   // The source of the invocation.
@@ -68,6 +69,12 @@ dictionary InvokeDetails {
 
   // The turn ID to focus within the conversation in Glic, optional.
   DOMString turnId;
+
+  // The destination HTTPS URL (at most 1024 characters after URL
+  // canonicalization) to navigate to when invoking Glic, optional. Valid only
+  // for "web-continuity" invocations without `promptId`; otherwise fails with
+  // "local-invalid-target-url".
+  DOMString targetUrl;
 };
 
 enum ErrorCode {
@@ -86,7 +93,9 @@ enum ErrorCode {
   "local-conversation-not-found",
   "local-no-bound-tabs",
   "local-tab-not-in-window",
-  "local-glic-access-from-page-disabled"
+  "local-glic-access-from-page-disabled",
+  "local-missing-user-gesture",
+  "local-invalid-target-url"
 };
 
 // Private API for Gemini (Glic) synchronization.

@@ -237,6 +237,10 @@ TEST_F(GlicInvokePreparationTest, HasSpecialCaseWebFre) {
     GlicInvokeOptions special_source_options(
         mojom::InvocationSource::kUniversalCart);
     EXPECT_TRUE(HasSpecialCaseWebFre(special_source_options));
+
+    GlicInvokeOptions web_continuity_options(
+        mojom::InvocationSource::kWebContinuity);
+    EXPECT_TRUE(HasSpecialCaseWebFre(web_continuity_options));
   }
 
   {

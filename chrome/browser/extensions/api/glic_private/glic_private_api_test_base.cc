@@ -43,9 +43,12 @@ void GlicPrivateApiTestBase::SetUpCommandLine(base::CommandLine* command_line) {
   // This allows us to use "real" hostnames and standard ports in URLs (i.e.,
   // without having to inject the port number into all URLs).
   int port = embedded_test_server()->port();
+  // Exclude loopback so GlicBrowserTestMixin's separate 127.0.0.1 HTTPS guest
+  // server port is not rewritten onto this server's cert.
   command_line->AppendSwitchASCII(
       network::switches::kHostResolverRules,
-      base::StringPrintf("MAP * 127.0.0.1:%d", port));
+      base::StringPrintf(
+          "MAP * 127.0.0.1:%d, EXCLUDE 127.0.0.1, EXCLUDE localhost", port));
   command_line->AppendSwitchASCII(extensions::switches::kAllowlistedExtensionID,
                                   kGlicPrivateTestExtensionId);
 
