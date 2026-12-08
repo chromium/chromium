@@ -39,8 +39,6 @@ void RegisterUserProfilePrefs(user_prefs::PrefRegistrySyncable* registry) {
                                 true);
   registry->RegisterBooleanPref(prefs::kCrossDeviceImportFinishedNonNtpSettings,
                                 false);
-  registry->RegisterBooleanPref(prefs::kDesktopSiteGlobalSettingDefaultEnabled,
-                                false);
   registry->RegisterBooleanPref(prefs::kDesktopSiteWindowSettingEnabled, false);
   registry->RegisterBooleanPref(glic::prefs::kGlicPromoAccepted, false);
   registry->RegisterBooleanPref(prefs::kHistoryAppSpecificInfoSeen, false);
@@ -110,9 +108,6 @@ base::span<const MigratedPref> GetMigratedPrefs() {
       // Added 12/2026.
       {"Chrome.ReaderMode.ActionSuppressionEndTimestamp",
        prefs::kReaderModeActionSuppressionEndTimestamp, kLong},
-      // Added 12/2026.
-      {"Chrome.RequestDesktopSiteGlobalSetting.DefaultEnabled",
-       prefs::kDesktopSiteGlobalSettingDefaultEnabled, kBoolean},
       // Added 12/2026.
       {"Chrome.SafetyCheck.LastRunTimestamp",
        safety_check::prefs::kSafetyCheckLastRunTimestamp, kLong},

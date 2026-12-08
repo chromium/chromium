@@ -20,8 +20,8 @@ import org.chromium.base.shared_preferences.SharedPreferencesManager;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.flags.ChromeSwitches;
+import org.chromium.chrome.browser.preferences.ChromePreferenceKeys;
 import org.chromium.chrome.browser.preferences.ChromeSharedPreferences;
-import org.chromium.chrome.browser.preferences.Pref;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.components.browser_ui.site_settings.SingleCategorySettingsConstants;
 import org.chromium.components.browser_ui.site_settings.WebsitePreferenceBridge;
@@ -103,12 +103,10 @@ public class DesktopSiteUtils {
      * Determines whether the desktop site global setting should be enabled by default.
      *
      * @param displaySizeInInches The device primary display size, in inches.
-     * @param profile The current {@link Profile}.
      * @param context The current context.
      * @return Whether the desktop site global setting should be default-enabled.
      */
-    static boolean shouldDefaultEnableGlobalSetting(
-            double displaySizeInInches, Profile profile, Context context) {
+    static boolean shouldDefaultEnableGlobalSetting(double displaySizeInInches, Context context) {
         // Desktop Android always requests desktop sites.
         if (DeviceInfo.isDesktop()) {
             return true;
@@ -144,14 +142,14 @@ public class DesktopSiteUtils {
 
         // Do not default-enable if the setting has already been default enabled; or the user has
         // explicitly updated the setting.
+        SharedPreferencesManager sharedPreferencesManager = ChromeSharedPreferences.getInstance();
         boolean previouslyDefaultEnabled =
-                UserPrefs.get(profile.getOriginalProfile())
-                        .getBoolean(Pref.DESKTOP_SITE_GLOBAL_SETTING_DEFAULT_ENABLED);
+                sharedPreferencesManager.readBoolean(
+                        ChromePreferenceKeys.DEFAULT_ENABLED_DESKTOP_SITE_GLOBAL_SETTING, false);
         boolean previouslyUpdatedByUser =
-                ChromeSharedPreferences.getInstance()
-                        .contains(
-                                SingleCategorySettingsConstants
-                                        .USER_ENABLED_DESKTOP_SITE_GLOBAL_SETTING_PREFERENCE_KEY);
+                sharedPreferencesManager.contains(
+                        SingleCategorySettingsConstants
+                                .USER_ENABLED_DESKTOP_SITE_GLOBAL_SETTING_PREFERENCE_KEY);
         return !previouslyDefaultEnabled && !previouslyUpdatedByUser;
     }
 
@@ -166,14 +164,15 @@ public class DesktopSiteUtils {
      */
     public static boolean maybeDefaultEnableGlobalSetting(
             double displaySizeInInches, Profile profile, Context context) {
-        if (!shouldDefaultEnableGlobalSetting(displaySizeInInches, profile, context)) {
+        if (!shouldDefaultEnableGlobalSetting(displaySizeInInches, context)) {
             return false;
         }
 
         WebsitePreferenceBridge.setCategoryEnabled(
                 profile, ContentSettingsType.REQUEST_DESKTOP_SITE, true);
-        UserPrefs.get(profile.getOriginalProfile())
-                .setBoolean(Pref.DESKTOP_SITE_GLOBAL_SETTING_DEFAULT_ENABLED, true);
+        ChromeSharedPreferences.getInstance()
+                .writeBoolean(
+                        ChromePreferenceKeys.DEFAULT_ENABLED_DESKTOP_SITE_GLOBAL_SETTING, true);
         return true;
     }
 

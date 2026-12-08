@@ -33,13 +33,6 @@ inline constexpr char kCrossDeviceImportFinishedAllSettings[] =
 inline constexpr char kCrossDeviceImportFinishedNonNtpSettings[] =
     "cross_device_import.finished_non_ntp_settings";
 
-// Boolean that is true once the request desktop site global setting has been
-// enabled by default for this profile (on large screen devices), so that it is
-// only default-enabled once. Migrated from the Android SharedPreferences key
-// "Chrome.RequestDesktopSiteGlobalSetting.DefaultEnabled".
-inline constexpr char kDesktopSiteGlobalSettingDefaultEnabled[] =
-    "desktop_site.global_setting_default_enabled";
-
 // Boolean that is true once the app-specific History page has shown its info
 // header for the first time. Migrated from the Android SharedPreferences key
 // "Chrome.History.AppSpecificInfoSeen".

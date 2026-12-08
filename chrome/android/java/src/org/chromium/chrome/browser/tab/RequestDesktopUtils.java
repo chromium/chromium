@@ -7,7 +7,6 @@ import android.content.Context;
 import android.content.res.Resources;
 
 import androidx.annotation.IntDef;
-
 import org.chromium.base.DeviceInfo;
 import org.chromium.base.metrics.RecordHistogram;
 import org.chromium.base.metrics.RecordUserAction;
@@ -16,7 +15,8 @@ import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.R;
 import org.chromium.chrome.browser.feature_engagement.TrackerFactory;
 import org.chromium.chrome.browser.page_info.SiteSettingsHelper;
-import org.chromium.chrome.browser.preferences.Pref;
+import org.chromium.chrome.browser.preferences.ChromePreferenceKeys;
+import org.chromium.chrome.browser.preferences.ChromeSharedPreferences;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.components.browser_ui.site_settings.SiteSettingsCategory;
 import org.chromium.components.browser_ui.site_settings.WebsitePreferenceBridge;
@@ -30,7 +30,6 @@ import org.chromium.components.messages.MessageDispatcher;
 import org.chromium.components.messages.MessageIdentifier;
 import org.chromium.components.messages.PrimaryActionClickBehavior;
 import org.chromium.components.ukm.UkmRecorder;
-import org.chromium.components.user_prefs.UserPrefs;
 import org.chromium.ui.modelutil.PropertyModel;
 
 import java.lang.annotation.Retention;
@@ -113,8 +112,8 @@ public class RequestDesktopUtils {
         }
 
         // Present the message only if the global setting has been default-enabled.
-        if (!UserPrefs.get(profile.getOriginalProfile())
-                .getBoolean(Pref.DESKTOP_SITE_GLOBAL_SETTING_DEFAULT_ENABLED)) {
+        if (!ChromeSharedPreferences.getInstance()
+                .contains(ChromePreferenceKeys.DEFAULT_ENABLED_DESKTOP_SITE_GLOBAL_SETTING)) {
             return false;
         }
 

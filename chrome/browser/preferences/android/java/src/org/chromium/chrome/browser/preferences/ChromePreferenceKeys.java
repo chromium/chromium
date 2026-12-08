@@ -303,6 +303,10 @@ public final class ChromePreferenceKeys {
     public static final String DEFAULT_BROWSER_PROMO_DEEP_LINK_COMPARE_OUTCOME_SOURCE =
             "Chrome.DefaultBrowserPromo.DeepLinkCompareOutcomeSource";
 
+    /** Indicates whether the desktop site global setting was enabled by default for a device. */
+    public static final String DEFAULT_ENABLED_DESKTOP_SITE_GLOBAL_SETTING =
+            "Chrome.RequestDesktopSiteGlobalSetting.DefaultEnabled";
+
     /**
      * Indicates the state of the Android-OS-provided advanced-protection setting when Chrome was
      * last opened. Used to determine whether to show on startup a message informing the user about
@@ -1027,8 +1031,7 @@ public final class ChromePreferenceKeys {
                 DEFAULT_BROWSER_PROMO_DEEP_LINK_COMPARE_OUTCOME_SOURCE,
                 DEFAULT_BROWSER_PROMO_PROMOED_COUNT,
                 DEFAULT_BROWSER_PROMO_SESSION_COUNT,
-                // Migrated 12/2026 to prefs::kDesktopSiteGlobalSettingDefaultEnabled.
-                "Chrome.RequestDesktopSiteGlobalSetting.DefaultEnabled",
+                DEFAULT_ENABLED_DESKTOP_SITE_GLOBAL_SETTING,
                 DEPRECATED_HOMEPAGE_LOCATION_POLICY,
                 DEPRECATED_HOMEPAGE_PARTNER_CUSTOMIZED_DEFAULT_URI,
                 DEVICE_LOCK_SHOW_ALERT_IF_REMOVED,

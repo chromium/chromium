@@ -37,8 +37,8 @@ import org.chromium.base.ContextUtils;
 import org.chromium.base.SysUtils;
 import org.chromium.base.shared_preferences.SharedPreferencesManager;
 import org.chromium.base.test.BaseRobolectricTestRunner;
+import org.chromium.chrome.browser.preferences.ChromePreferenceKeys;
 import org.chromium.chrome.browser.preferences.ChromeSharedPreferences;
-import org.chromium.chrome.browser.preferences.Pref;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.test.OverrideContextWrapperTestRule;
 import org.chromium.components.browser_ui.site_settings.SingleCategorySettingsConstants;
@@ -82,7 +82,6 @@ public class DesktopSiteUtilsUnitTest {
     private WindowManager.LayoutParams mLayoutParams;
     private @ContentSetting int mRdsDefaultValue;
     private boolean mWindowSetting;
-    private boolean mGlobalSettingDefaultEnabled;
     private SharedPreferencesManager mSharedPreferencesManager;
 
     private final Map<String, Integer> mContentSettingMap = new HashMap<>();
@@ -151,17 +150,6 @@ public class DesktopSiteUtilsUnitTest {
         when(mDisplay.getDisplayId()).thenReturn(Display.DEFAULT_DISPLAY);
         DisplayUtil.setCurrentSmallestScreenWidthForTesting(800);
         when(mUserPrefsJni.get(mProfile)).thenReturn(mPrefService);
-        when(mProfile.getOriginalProfile()).thenReturn(mProfile);
-        doAnswer(invocation -> mGlobalSettingDefaultEnabled)
-                .when(mPrefService)
-                .getBoolean(eq(Pref.DESKTOP_SITE_GLOBAL_SETTING_DEFAULT_ENABLED));
-        doAnswer(
-                        invocation -> {
-                            mGlobalSettingDefaultEnabled = invocation.getArgument(1);
-                            return null;
-                        })
-                .when(mPrefService)
-                .setBoolean(eq(Pref.DESKTOP_SITE_GLOBAL_SETTING_DEFAULT_ENABLED), anyBoolean());
         doAnswer(invocation -> mWindowSetting)
                 .when(mPrefService)
                 .getBoolean(eq(PrefNames.DESKTOP_SITE_WINDOW_SETTING_ENABLED));
@@ -197,6 +185,8 @@ public class DesktopSiteUtilsUnitTest {
     @After
     public void tearDown() {
         if (mSharedPreferencesManager != null) {
+            mSharedPreferencesManager.removeKey(
+                    ChromePreferenceKeys.DEFAULT_ENABLED_DESKTOP_SITE_GLOBAL_SETTING);
             mSharedPreferencesManager.removeKey(
                     SingleCategorySettingsConstants
                             .USER_ENABLED_DESKTOP_SITE_GLOBAL_SETTING_PREFERENCE_KEY);
@@ -476,7 +466,7 @@ public class DesktopSiteUtilsUnitTest {
         SysUtils.setAmountOfPhysicalMemoryKbForTesting(
                 4000 * ConversionUtils.KILOBYTES_PER_MEGABYTE);
         boolean shouldDefaultEnable =
-                DesktopSiteUtils.shouldDefaultEnableGlobalSetting(11, mProfile, mActivity);
+                DesktopSiteUtils.shouldDefaultEnableGlobalSetting(11, mActivity);
         Assert.assertTrue(
                 "Desktop site global setting should be default-enabled on desktop "
                         + "Android, even for low memory",
@@ -491,7 +481,6 @@ public class DesktopSiteUtilsUnitTest {
                 DesktopSiteUtils.shouldDefaultEnableGlobalSetting(
                         DesktopSiteUtils
                                 .DEFAULT_GLOBAL_SETTING_DEFAULT_ON_DISPLAY_SIZE_THRESHOLD_INCHES,
-                        mProfile,
                         mActivity);
         Assert.assertFalse(
                 "Desktop site global setting should not be default-enabled on devices below the "
@@ -502,7 +491,7 @@ public class DesktopSiteUtilsUnitTest {
     @Test
     public void testShouldDefaultEnableGlobalSetting_CustomScreenSizeThreshold() {
         boolean shouldDefaultEnable =
-                DesktopSiteUtils.shouldDefaultEnableGlobalSetting(11.0, mProfile, mActivity);
+                DesktopSiteUtils.shouldDefaultEnableGlobalSetting(11.0, mActivity);
         Assert.assertTrue(
                 "Desktop site global setting should be default-enabled on 10\"+ " + "devices.",
                 shouldDefaultEnable);
@@ -511,7 +500,7 @@ public class DesktopSiteUtilsUnitTest {
     @Test
     public void testShouldDefaultEnableGlobalSetting_WithSmallDisplay() {
         boolean shouldDefaultEnable =
-                DesktopSiteUtils.shouldDefaultEnableGlobalSetting(7, mProfile, mActivity);
+                DesktopSiteUtils.shouldDefaultEnableGlobalSetting(7, mActivity);
         Assert.assertFalse(
                 "Desktop site global setting should not be default-enabled", shouldDefaultEnable);
     }
@@ -523,7 +512,6 @@ public class DesktopSiteUtilsUnitTest {
                 DesktopSiteUtils.shouldDefaultEnableGlobalSetting(
                         DesktopSiteUtils
                                 .DEFAULT_GLOBAL_SETTING_DEFAULT_ON_DISPLAY_SIZE_THRESHOLD_INCHES,
-                        mProfile,
                         mActivity);
         Assert.assertFalse(
                 "Desktop site global setting should not be default-enabled on external display",
@@ -534,7 +522,6 @@ public class DesktopSiteUtilsUnitTest {
                 DesktopSiteUtils.shouldDefaultEnableGlobalSetting(
                         DesktopSiteUtils
                                 .DEFAULT_GLOBAL_SETTING_DEFAULT_ON_DISPLAY_SIZE_THRESHOLD_INCHES,
-                        mProfile,
                         mActivity);
         Assert.assertTrue(
                 "Desktop site global setting should be default-enabled on built-in display",
@@ -553,7 +540,6 @@ public class DesktopSiteUtilsUnitTest {
                 DesktopSiteUtils.shouldDefaultEnableGlobalSetting(
                         DesktopSiteUtils
                                 .DEFAULT_GLOBAL_SETTING_DEFAULT_ON_DISPLAY_SIZE_THRESHOLD_INCHES,
-                        mProfile,
                         mActivity);
         Assert.assertFalse(
                 "Desktop site global setting should not be default-enabled if it has been "
@@ -577,15 +563,18 @@ public class DesktopSiteUtilsUnitTest {
                 ContentSetting.ALLOW,
                 mRdsDefaultValue);
         Assert.assertTrue(
-                "Pref DESKTOP_SITE_GLOBAL_SETTING_DEFAULT_ENABLED should be true.",
-                mGlobalSettingDefaultEnabled);
+                "SharedPreference DEFAULT_ENABLED_DESKTOP_SITE_GLOBAL_SETTING should be true.",
+                mSharedPreferencesManager.contains(
+                                ChromePreferenceKeys.DEFAULT_ENABLED_DESKTOP_SITE_GLOBAL_SETTING)
+                        && mSharedPreferencesManager.readBoolean(
+                                ChromePreferenceKeys.DEFAULT_ENABLED_DESKTOP_SITE_GLOBAL_SETTING,
+                                false));
 
         // Verify that the desktop site global setting will be default-enabled at most once.
         boolean shouldDefaultEnable =
                 DesktopSiteUtils.shouldDefaultEnableGlobalSetting(
                         DesktopSiteUtils
                                 .DEFAULT_GLOBAL_SETTING_DEFAULT_ON_DISPLAY_SIZE_THRESHOLD_INCHES,
-                        mProfile,
                         mActivity);
         Assert.assertFalse(
                 "Desktop site global setting should not be default-enabled more than once.",
