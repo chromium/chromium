@@ -52,6 +52,8 @@
 #include "ui/base/emoji/emoji_panel_helper.h"
 #include "ui/base/l10n/l10n_util.h"
 #include "ui/base/mojom/menu_source_type.mojom.h"
+#include "ui/events/event_constants.h"
+#include "ui/events/keycodes/keyboard_codes.h"
 #include "ui/gfx/geometry/rect.h"
 #include "ui/menus/simple_menu_model.h"
 #include "ui/views/controls/menu/menu_controller.h"
@@ -1029,6 +1031,81 @@ TEST_F(OmniboxEverywhereContextMenuControllerTest,
       model->GetIndexOfCommandId(CommandId::kSendFeedback).has_value());
   EXPECT_FALSE(controller_->IsCommandIdEnabled(CommandId::kSendFeedback));
 #endif  // BUILDFLAG(GOOGLE_CHROME_BRANDING)
+}
+
+TEST_F(OmniboxEverywhereContextMenuControllerTest,
+       CustomizeKeyboardShortcutAccelerator) {
+  ASSERT_TRUE(g_browser_process);
+  PrefService* local_state = g_browser_process->local_state();
+  ASSERT_TRUE(local_state);
+  base::ScopedClosureRunner reset_prefs(base::BindOnce([]() {
+    if (g_browser_process && g_browser_process->local_state()) {
+      g_browser_process->local_state()->ClearPref(
+          omnibox_everywhere::prefs::kOmniboxEverywhereHotkey);
+      g_browser_process->local_state()->ClearPref(
+          omnibox_everywhere::prefs::kHotkeyEnabled);
+    }
+  }));
+
+  auto check_menus = [&](std::optional<ui::Accelerator> expected) {
+    auto verify_current_model = [&]() {
+      const ui::SimpleMenuModel* model = controller_->model_for_testing();
+      ASSERT_TRUE(model);
+      std::optional<size_t> index =
+          model->GetIndexOfCommandId(CommandId::kCustomizeKeyboardShortcut);
+      ASSERT_TRUE(index.has_value());
+      // Native macOS right-click context menus should not force-show the
+      // accelerator.
+      EXPECT_FALSE(model->GetForceShowAcceleratorForItemAt(*index));
+
+      ui::Accelerator actual;
+      if (expected.has_value()) {
+        EXPECT_TRUE(model->GetAcceleratorAt(*index, &actual));
+        EXPECT_EQ(actual, *expected);
+      } else {
+        EXPECT_FALSE(model->GetAcceleratorAt(*index, &actual));
+      }
+    };
+
+    controller_->ShowOverflowMenu(gfx::Rect(0, 0, 20, 20),
+                                  ui::mojom::MenuSourceType::kMouse,
+                                  base::DoNothing());
+    verify_current_model();
+
+    content::ContextMenuParams params;
+    params.is_editable = false;
+    controller_->HandleContextMenu(params);
+    verify_current_model();
+  };
+
+  // Unbound by default: no accelerator shown.
+  local_state->ClearPref(omnibox_everywhere::prefs::kOmniboxEverywhereHotkey);
+  local_state->ClearPref(omnibox_everywhere::prefs::kHotkeyEnabled);
+  check_menus(std::nullopt);
+
+  // Bound hotkey is displayed on the next menu open.
+  local_state->SetString(omnibox_everywhere::prefs::kOmniboxEverywhereHotkey,
+                         "Alt+Space");
+  check_menus(ui::Accelerator(ui::VKEY_SPACE, ui::EF_ALT_DOWN));
+
+  // Updating the hotkey updates the accelerator immediately.
+  local_state->SetString(omnibox_everywhere::prefs::kOmniboxEverywhereHotkey,
+                         "Ctrl+Shift+Space");
+  check_menus(
+      ui::Accelerator(ui::VKEY_SPACE, ui::EF_CONTROL_DOWN | ui::EF_SHIFT_DOWN));
+
+  // Disabling the hotkey hides the accelerator even while a binding is stored.
+  local_state->SetBoolean(omnibox_everywhere::prefs::kHotkeyEnabled, false);
+  check_menus(std::nullopt);
+
+  // Re-enabling restores it; clearing the binding hides it again.
+  local_state->SetBoolean(omnibox_everywhere::prefs::kHotkeyEnabled, true);
+  check_menus(
+      ui::Accelerator(ui::VKEY_SPACE, ui::EF_CONTROL_DOWN | ui::EF_SHIFT_DOWN));
+
+  local_state->SetString(omnibox_everywhere::prefs::kOmniboxEverywhereHotkey,
+                         "");
+  check_menus(std::nullopt);
 }
 
 }  // namespace omnibox_everywhere

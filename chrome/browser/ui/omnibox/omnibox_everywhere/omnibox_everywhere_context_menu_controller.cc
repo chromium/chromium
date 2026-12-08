@@ -14,6 +14,7 @@
 #include "build/build_config.h"
 #include "chrome/browser/autocomplete/aim_eligibility_service_factory.h"
 #include "chrome/browser/autocomplete/autocomplete_classifier_factory.h"
+#include "chrome/browser/browser_process.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/search_engines/ai_mode_button_service_factory.h"
 #include "chrome/browser/ui/chrome_pages.h"
@@ -78,6 +79,9 @@ bool IsFuseboxEligible(Profile* profile) {
 }
 
 }  // namespace
+
+DEFINE_CLASS_ELEMENT_IDENTIFIER_VALUE(OmniboxEverywhereContextMenuController,
+                                      kCustomizeKeyboardShortcutMenuItem);
 
 OmniboxEverywhereContextMenuController::OmniboxEverywhereContextMenuController(
     Delegate& delegate)
@@ -366,6 +370,9 @@ void OmniboxEverywhereContextMenuController::AppendSettingsContextMenu() {
   context_menu_model_->AddItemWithStringId(
       kCustomizeKeyboardShortcut,
       IDS_OMNIBOX_EVERYWHERE_STATUS_ICON_MENU_CUSTOMIZE_KEYBOARD_SHORTCUT);
+  context_menu_model_->SetElementIdentifierAt(
+      context_menu_model_->GetItemCount() - 1,
+      kCustomizeKeyboardShortcutMenuItem);
   context_menu_model_->AddItemWithStringId(
       kSettings, IDS_OMNIBOX_EVERYWHERE_STATUS_ICON_MENU_SETTINGS);
 }
@@ -425,9 +432,12 @@ void OmniboxEverywhereContextMenuController::AppendWindowControlsContextMenu() {
 #endif  // BUILDFLAG(IS_WIN)
 
 // ui::SimpleMenuModel::Delegate:
-// Supplies the platform-native emoji picker keyboard shortcut hint displayed
-// alongside the Emoji item in the right-click context menu (Win + . on Windows,
-// Cmd + Ctrl + Space on macOS).
+// Supplies keyboard shortcut hints displayed alongside menu items: the
+// platform-native emoji picker shortcut for `kEmoji` and the configured global
+// hotkey for `kCustomizeKeyboardShortcut`. `SetForceShowAcceleratorForItemAt`
+// is intentionally left unset so macOS native right-click menus omit the
+// accelerator while Views menus (the 3-dot overflow menu on Mac/Win and the
+// right-click context menu on Win) display it.
 bool OmniboxEverywhereContextMenuController::GetAcceleratorForCommandId(
     int command_id,
     ui::Accelerator* accelerator) const {
@@ -442,6 +452,15 @@ bool OmniboxEverywhereContextMenuController::GetAcceleratorForCommandId(
 #else
     return false;
 #endif
+  }
+  if (command_id == kCustomizeKeyboardShortcut) {
+    PrefService* local_state =
+        g_browser_process ? g_browser_process->local_state() : nullptr;
+    if (prefs::HasOmniboxEverywhereHotkey(local_state)) {
+      *accelerator = prefs::GetOmniboxEverywhereHotkey(local_state);
+      return true;
+    }
+    return false;
   }
   return false;
 }

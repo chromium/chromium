@@ -13,6 +13,7 @@
 #include "base/memory/weak_ptr.h"
 #include "build/build_config.h"
 #include "content/public/browser/context_menu_params.h"
+#include "ui/base/interaction/element_identifier.h"
 #include "ui/menus/simple_menu_model.h"
 #include "ui/views/context_menu_controller.h"
 #include "ui/views/controls/menu/menu_types.h"
@@ -42,6 +43,8 @@ class OmniboxEverywhereContextMenuController
     : public ui::SimpleMenuModel::Delegate,
       public views::ContextMenuController {
  public:
+  DECLARE_CLASS_ELEMENT_IDENTIFIER_VALUE(kCustomizeKeyboardShortcutMenuItem);
+
   enum CommandId {
     kUndo = 1,
     kCut = 2,

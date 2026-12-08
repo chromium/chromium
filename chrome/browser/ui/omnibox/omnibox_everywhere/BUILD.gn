@@ -67,6 +67,7 @@ source_set("omnibox_everywhere") {
     "//components/search_engines",
     "//components/user_education/common",
     "//third_party/blink/public/common:headers",
+    "//ui/base",
     "//ui/base/accelerators/global_accelerator_listener",
     "//ui/gfx",
     "//ui/views",
