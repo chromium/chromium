@@ -13851,6 +13851,10 @@ const FeatureEntry kFeatureEntries[] = {
      kOsWin | kOsMac | kOsLinux, MULTI_VALUE_TYPE(kDictationOnDeviceChoices)},
 #endif  // BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
 
+    {"block-webgl", flag_descriptions::kBlockWebGLName,
+     flag_descriptions::kBlockWebGLDescription, kOsAll,
+     FEATURE_VALUE_TYPE(features::kBlockWebGL)},
+
     // Add new entries above this line.
     // NOTE: Adding a new flag requires adding a corresponding entry to enum
     // "LoginCustomFlags" in tools/metrics/histograms/enums.xml. See "Flag

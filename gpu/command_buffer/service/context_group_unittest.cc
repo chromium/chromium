@@ -15,6 +15,8 @@
 #include "gpu/command_buffer/service/shared_image/shared_image_manager.h"
 #include "gpu/command_buffer/service/test_helper.h"
 #include "gpu/command_buffer/service/texture_manager.h"
+#include "gpu/config/gpu_feature_info.h"
+#include "gpu/config/gpu_feature_type.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "ui/gl/gl_mock.h"
 
@@ -127,6 +129,26 @@ TEST_F(ContextGroupTest, MaxTextureImageUnits13Workaround) {
             group->max_texture_image_units());
 
   group->Destroy(decoder_.get(), false);
+}
+
+TEST_F(ContextGroupTest, WebGLBlockedByGpuFeatureStatus) {
+  for (GpuFeatureStatus status :
+       {kGpuFeatureStatusBlocklisted, kGpuFeatureStatusDisabled}) {
+    GpuFeatureInfo gpu_feature_info;
+    gpu_feature_info.status_values[GPU_FEATURE_TYPE_ACCELERATED_WEBGL] = status;
+    gpu_feature_info.status_values[GPU_FEATURE_TYPE_ACCELERATED_WEBGL2] =
+        status;
+    auto group = base::MakeRefCounted<ContextGroup>(
+        gpu_preferences_, /*memory_tracker=*/nullptr,
+        /*shader_translator_cache=*/nullptr,
+        /*framebuffer_completeness_cache=*/nullptr,
+        base::MakeRefCounted<FeatureInfo>(), /*progress_reporter=*/nullptr,
+        gpu_feature_info, &shared_image_manager_);
+    EXPECT_EQ(group->Initialize(decoder_.get(), CONTEXT_TYPE_WEBGL1),
+              gpu::ContextResult::kFatalFailure);
+    EXPECT_EQ(group->Initialize(decoder_.get(), CONTEXT_TYPE_WEBGL2),
+              gpu::ContextResult::kFatalFailure);
+  }
 }
 
 TEST_F(ContextGroupTest, MultipleContexts) {

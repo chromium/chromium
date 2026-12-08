@@ -308,6 +308,8 @@ GPU_CONFIG_EXPORT BASE_DECLARE_FEATURE(kWrappedSkiaBackingExclusiveAccess);
 
 GPU_CONFIG_EXPORT BASE_DECLARE_FEATURE(kEnforceProduceDawnBufferUsage);
 
+GPU_CONFIG_EXPORT BASE_DECLARE_FEATURE(kBlockWebGL);
+
 }  // namespace features
 
 #endif  // GPU_CONFIG_GPU_FINCH_FEATURES_H_

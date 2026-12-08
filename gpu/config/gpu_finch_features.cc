@@ -935,4 +935,9 @@ BASE_FEATURE(kEnforceProduceDawnBufferUsage, base::FEATURE_ENABLED_BY_DEFAULT);
 BASE_FEATURE(kVulkanImaginationDiscardableMSAA,
              base::FEATURE_DISABLED_BY_DEFAULT);
 
+// When enabled, WebGL and WebGL2 are reported as disabled in `GpuFeatureInfo`
+// and WebGL context creation fails. WebGL does not fall back to SwiftShader, so
+// GPU compositing is unaffected.
+BASE_FEATURE(kBlockWebGL, base::FEATURE_DISABLED_BY_DEFAULT);
+
 }  // namespace features

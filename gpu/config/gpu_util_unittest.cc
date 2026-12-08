@@ -18,7 +18,9 @@
 #include "gpu/config/gpu_switches.h"
 #include "skia/buildflags.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "ui/gl/buildflags.h"
 #include "ui/gl/gl_implementation.h"
+#include "ui/gl/gl_switches.h"
 
 namespace gpu {
 
@@ -293,6 +295,84 @@ TEST(GpuUtilTest, GrContextType_GraphiteFallbackToGLWithVulkanRemaining) {
   ASSERT_EQ(gpu_preferences.fallback_gr_context_types.size(), 1u);
   EXPECT_EQ(gpu_preferences.fallback_gr_context_types[0],
             GrContextType::kVulkan);
+}
+
+TEST(GpuUtilTest, BlockWebGLDisablesWebGL) {
+  GPUInfo gpu_info;
+  base::CommandLine command_line(base::CommandLine::NO_PROGRAM);
+  {
+    GpuFeatureInfo gpu_feature_info = ComputeGpuFeatureInfo(
+        gpu_info, GpuPreferences(), &command_line, nullptr);
+    EXPECT_NE(
+        gpu_feature_info.status_values[GPU_FEATURE_TYPE_ACCELERATED_WEBGL],
+        kGpuFeatureStatusDisabled);
+    EXPECT_NE(
+        gpu_feature_info.status_values[GPU_FEATURE_TYPE_ACCELERATED_WEBGL2],
+        kGpuFeatureStatusDisabled);
+  }
+  {
+    base::test::ScopedFeatureList feature_list(features::kBlockWebGL);
+    GpuFeatureInfo gpu_feature_info = ComputeGpuFeatureInfo(
+        gpu_info, GpuPreferences(), &command_line, nullptr);
+    EXPECT_EQ(
+        gpu_feature_info.status_values[GPU_FEATURE_TYPE_ACCELERATED_WEBGL],
+        kGpuFeatureStatusDisabled);
+    EXPECT_EQ(
+        gpu_feature_info.status_values[GPU_FEATURE_TYPE_ACCELERATED_WEBGL2],
+        kGpuFeatureStatusDisabled);
+  }
+}
+
+// WebGL that already runs on software GL is not blocked by `kBlockWebGL`.
+TEST(GpuUtilTest, BlockWebGLAllowsSoftwareGL) {
+  base::test::ScopedFeatureList feature_list(features::kBlockWebGL);
+  GPUInfo gpu_info;
+  base::CommandLine command_line(base::CommandLine::NO_PROGRAM);
+  command_line.AppendSwitchASCII(switches::kUseGL,
+                                 gl::kGLImplementationANGLEName);
+  command_line.AppendSwitchASCII(switches::kUseANGLE,
+                                 gl::kANGLEImplementationSwiftShaderName);
+  GpuFeatureInfo gpu_feature_info =
+      ComputeGpuFeatureInfo(gpu_info, GpuPreferences(), &command_line, nullptr);
+  EXPECT_EQ(gpu_feature_info.status_values[GPU_FEATURE_TYPE_ACCELERATED_WEBGL],
+            kGpuFeatureStatusEnabled);
+  EXPECT_EQ(gpu_feature_info.status_values[GPU_FEATURE_TYPE_ACCELERATED_WEBGL2],
+            kGpuFeatureStatusEnabled);
+}
+
+// WebGL disabled by `kBlockWebGL` must not move the GPU process to software GL
+// (SwiftShader or WARP), which would disable GPU compositing.
+TEST(GpuUtilTest, BlockWebGLDoesNotFallBackToSoftwareGL) {
+  GpuFeatureInfo gpu_feature_info;
+  gpu_feature_info.status_values[GPU_FEATURE_TYPE_ACCELERATED_GL] =
+      kGpuFeatureStatusEnabled;
+  gpu_feature_info.status_values[GPU_FEATURE_TYPE_ACCELERATED_WEBGL] =
+      kGpuFeatureStatusDisabled;
+  {
+    base::test::ScopedFeatureList feature_list(features::kBlockWebGL);
+    EXPECT_FALSE(NeedsSoftwareGLFallback(gpu_feature_info));
+    base::CommandLine command_line(base::CommandLine::NO_PROGRAM);
+    EXPECT_FALSE(EnableSwiftShaderIfNeeded(
+        &command_line, gpu_feature_info, /*disable_software_rasterizer=*/false,
+        /*blocklist_needs_more_info=*/false));
+    EXPECT_FALSE(command_line.HasSwitch(switches::kUseGL));
+
+    // If accelerated GL itself is not enabled, software fallback still applies.
+    GpuFeatureInfo no_gl_feature_info = gpu_feature_info;
+    no_gl_feature_info.status_values[GPU_FEATURE_TYPE_ACCELERATED_GL] =
+        kGpuFeatureStatusBlocklisted;
+    EXPECT_TRUE(NeedsSoftwareGLFallback(no_gl_feature_info));
+  }
+  {
+    // Without `kBlockWebGL`, WebGL that isn't enabled still falls back.
+    EXPECT_TRUE(NeedsSoftwareGLFallback(gpu_feature_info));
+#if BUILDFLAG(ENABLE_SWIFTSHADER)
+    base::CommandLine command_line(base::CommandLine::NO_PROGRAM);
+    EXPECT_TRUE(EnableSwiftShaderIfNeeded(&command_line, gpu_feature_info,
+                                          /*disable_software_rasterizer=*/false,
+                                          /*blocklist_needs_more_info=*/false));
+#endif  // BUILDFLAG(ENABLE_SWIFTSHADER)
+  }
 }
 
 }  // namespace gpu

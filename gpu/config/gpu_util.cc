@@ -28,6 +28,7 @@
 #include "base/base_paths.h"
 #include "base/byte_size.h"
 #include "base/command_line.h"
+#include "base/feature_list.h"
 #include "base/files/file_path.h"
 #include "base/logging.h"
 #include "base/metrics/histogram_macros.h"
@@ -194,6 +195,9 @@ GpuFeatureStatus GetWebGLFeatureStatus(
     bool use_swift_shader) {
   if (use_swift_shader)
     return kGpuFeatureStatusEnabled;
+  if (base::FeatureList::IsEnabled(features::kBlockWebGL)) {
+    return kGpuFeatureStatusDisabled;
+  }
   if (blocklisted_features.count(GPU_FEATURE_TYPE_ACCELERATED_WEBGL))
     return kGpuFeatureStatusBlocklisted;
   return kGpuFeatureStatusEnabled;
@@ -204,6 +208,9 @@ GpuFeatureStatus GetWebGL2FeatureStatus(
     bool use_swift_shader) {
   if (use_swift_shader)
     return kGpuFeatureStatusEnabled;
+  if (base::FeatureList::IsEnabled(features::kBlockWebGL)) {
+    return kGpuFeatureStatusDisabled;
+  }
   if (blocklisted_features.count(GPU_FEATURE_TYPE_ACCELERATED_WEBGL2))
     return kGpuFeatureStatusBlocklisted;
   return kGpuFeatureStatusEnabled;
@@ -956,6 +963,19 @@ gl::GLDisplay* InitializeGLThreadSafe(base::CommandLine* command_line,
 }
 #endif  // BUILDFLAG(IS_ANDROID)
 
+bool NeedsSoftwareGLFallback(const GpuFeatureInfo& gpu_feature_info) {
+  // Falling back to software GL (SwiftShader or WARP) moves the whole GPU
+  // process to software and disables GPU compositing. WebGL disabled by
+  // `features::kBlockWebGL` must not trigger that; WebGL is blocked instead.
+  const bool webgl_needs_software =
+      gpu_feature_info.status_values[GPU_FEATURE_TYPE_ACCELERATED_WEBGL] !=
+          kGpuFeatureStatusEnabled &&
+      !base::FeatureList::IsEnabled(features::kBlockWebGL);
+  return webgl_needs_software ||
+         gpu_feature_info.status_values[GPU_FEATURE_TYPE_ACCELERATED_GL] !=
+             kGpuFeatureStatusEnabled;
+}
+
 bool EnableSwiftShaderIfNeeded(base::CommandLine* command_line,
                                const GpuFeatureInfo& gpu_feature_info,
                                bool disable_software_rasterizer,
@@ -974,10 +994,7 @@ bool EnableSwiftShaderIfNeeded(base::CommandLine* command_line,
           .has_value()) {
     return false;
   }
-  if (gpu_feature_info.status_values[GPU_FEATURE_TYPE_ACCELERATED_WEBGL] !=
-          kGpuFeatureStatusEnabled ||
-      gpu_feature_info.status_values[GPU_FEATURE_TYPE_ACCELERATED_GL] !=
-          kGpuFeatureStatusEnabled) {
+  if (NeedsSoftwareGLFallback(gpu_feature_info)) {
     gl::SetSoftwareWebGLCommandLineSwitches(command_line);
     return true;
   }

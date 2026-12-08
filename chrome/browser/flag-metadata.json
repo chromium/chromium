@@ -1561,6 +1561,11 @@
     "expiry_milestone": 165
   },
   {
+    "name": "block-webgl",
+    "owners": [ "jonross@chromium.org", "kylechar@chromium.org" ],
+    "expiry_milestone": 180
+  },
+  {
     "name": "blocking-focus-without-user-activation",
     "owners": [ "ffiori@microsoft.com" ],
     "expiry_milestone": 170

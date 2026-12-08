@@ -17,6 +17,7 @@
 #include "gpu/config/gpu_finch_features.h"
 #include "gpu/config/gpu_info.h"
 #include "gpu/config/gpu_info_collector.h"
+#include "gpu/config/gpu_util.h"
 #include "services/on_device_model/ml_internal_buildflags.h"
 #include "skia/buildflags.h"
 #include "ui/gl/dc_surface_solid_color_pool.h"
@@ -91,10 +92,7 @@ bool EnableWarpIfNeeded(base::CommandLine* command_line,
           .has_value()) {
     return false;
   }
-  if (gpu_feature_info.status_values[GPU_FEATURE_TYPE_ACCELERATED_WEBGL] !=
-          kGpuFeatureStatusEnabled ||
-      gpu_feature_info.status_values[GPU_FEATURE_TYPE_ACCELERATED_GL] !=
-          kGpuFeatureStatusEnabled) {
+  if (NeedsSoftwareGLFallback(gpu_feature_info)) {
     command_line->RemoveSwitch(switches::kUseGL);
     command_line->RemoveSwitch(switches::kUseANGLE);
     command_line->AppendSwitchASCII(switches::kUseGL,

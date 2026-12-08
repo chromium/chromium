@@ -95,6 +95,11 @@ GPU_CONFIG_EXPORT gl::GLDisplay* InitializeGLThreadSafe(
     GpuFeatureInfo* out_gpu_feature_info);
 #endif  // BUILDFLAG(IS_ANDROID)
 
+// Returns whether `gpu_feature_info` requires falling back to software GL
+// (SwiftShader or WARP).
+GPU_CONFIG_EXPORT bool NeedsSoftwareGLFallback(
+    const GpuFeatureInfo& gpu_feature_info);
+
 // Returns whether SwiftShader should be enabled. If true, the proper command
 // line switch to enable SwiftShader will be appended to 'command_line'.
 GPU_CONFIG_EXPORT bool EnableSwiftShaderIfNeeded(

@@ -176,6 +176,11 @@ inline constexpr char kAlignWakeUpsDescription[] =
     "Run most delayed tasks with a non-zero delay (including DOM Timers) on a "
     "periodic 125Hz tick, instead of as soon as their delay has passed.";
 
+inline constexpr char kBlockWebGLName[] = "Block WebGL";
+inline constexpr char kBlockWebGLDescription[] =
+    "Blocks web content from creating WebGL contexts. This is a security "
+    "mitigation for GPU drivers with vulnerabilities reachable from WebGL.";
+
 inline constexpr char kAndroidAppIntegrationModuleName[] =
     "Integrate with Android App Search and shows a notice card";
 inline constexpr char kAndroidAppIntegrationModuleDescription[] =
