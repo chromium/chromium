@@ -629,6 +629,8 @@ std::optional<ComposeboxAttachmentOption> AttachmentOptionForMenuItemType(
         [UIColor colorNamed:kTextSecondaryColor];
     configuration.secondaryTextProperties.numberOfLines = 0;
     cell.accessibilityHint = item.subtitle;
+  } else {
+    cell.accessibilityHint = nil;
   }
   configuration.image = item.image;
   cell.accessibilityLabel = item.title;

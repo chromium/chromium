@@ -23,6 +23,7 @@
 #import "ios/chrome/browser/composebox/ui/composebox_model_item.h"
 #import "ios/chrome/browser/composebox/ui/composebox_ui_config.h"
 #import "ios/chrome/browser/composebox/ui/composebox_ui_input_state.h"
+#import "ios/chrome/browser/shared/public/features/features.h"
 #import "ios/chrome/grit/ios_strings.h"
 #import "testing/gtest/include/gtest/gtest.h"
 #import "testing/gtest_mac.h"
@@ -526,6 +527,48 @@ TEST_F(ComposeboxMenuViewControllerTest,
           cellForItemAtIndexPath:[NSIndexPath indexPathForItem:0 inSection:0]]);
   ASSERT_TRUE(tool_cell);
   EXPECT_EQ(tool_cell.accessibilityValue, nil);
+}
+
+// Tests that reusing a `ComposeboxMenuListCell` for a tool item without a
+// subtitle clears the previous item's `accessibilityHint`.
+TEST_F(ComposeboxMenuViewControllerTest,
+       ReconfiguredListCellClearsToolSubtitleAccessibilityHint) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndEnableFeature(kPlusButtonMenuStringUpdates);
+
+  ComposeboxMenuViewController* view_controller =
+      [[ComposeboxMenuViewController alloc] init];
+  view_controller.view.frame =
+      CGRectMake(0, 0, kIPhoneScreenWidth, kTestViewHeight);
+  ComposeboxUIInputState* input_state = [[ComposeboxUIInputState alloc] init];
+  input_state.uiConfig = [ComposeboxUIConfig localFallbackUIConfig];
+  input_state.allowedTools = {ComposeboxMode::kAIM};
+
+  [view_controller setUIInputState:input_state];
+  [view_controller.view layoutIfNeeded];
+  UICollectionView* collection_view = CollectionViewForMenu(view_controller);
+  ASSERT_TRUE(collection_view);
+  [collection_view layoutIfNeeded];
+  ComposeboxMenuListCell* initial_cell =
+      base::apple::ObjCCast<ComposeboxMenuListCell>([collection_view
+          cellForItemAtIndexPath:[NSIndexPath indexPathForItem:0 inSection:0]]);
+  ASSERT_TRUE(initial_cell);
+  ASSERT_NSEQ(initial_cell.accessibilityHint,
+              l10n_util::GetNSString(IDS_IOS_COMPOSEBOX_MENU_SUBITITLE_AIM));
+
+  input_state.allowedTools = {};
+  [view_controller setUIInputState:input_state];
+  [collection_view layoutIfNeeded];
+
+  input_state.allowedTools = {ComposeboxMode::kDeepSearch};
+  [view_controller setUIInputState:input_state];
+  [collection_view layoutIfNeeded];
+
+  ComposeboxMenuListCell* reused_cell =
+      base::apple::ObjCCast<ComposeboxMenuListCell>([collection_view
+          cellForItemAtIndexPath:[NSIndexPath indexPathForItem:0 inSection:0]]);
+  ASSERT_EQ(reused_cell, initial_cell);
+  EXPECT_EQ(reused_cell.accessibilityHint, nil);
 }
 
 }  // namespace
