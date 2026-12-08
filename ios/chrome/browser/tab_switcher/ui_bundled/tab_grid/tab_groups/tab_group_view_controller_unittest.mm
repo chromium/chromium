@@ -8,7 +8,6 @@
 #import <optional>
 #import <set>
 
-#import "base/apple/foundation_util.h"
 #import "base/memory/weak_ptr.h"
 #import "components/tab_groups/tab_group_color.h"
 #import "components/tab_groups/tab_group_id.h"
@@ -130,24 +129,6 @@ using tab_groups::SharingState;
 
 namespace {
 
-// Returns the action titled `title` in `menu` or its submenus, or nil.
-UIAction* FindActionWithTitle(UIMenu* menu, NSString* title) {
-  for (UIMenuElement* element in menu.children) {
-    if (UIMenu* submenu = base::apple::ObjCCast<UIMenu>(element)) {
-      UIAction* match = FindActionWithTitle(submenu, title);
-      if (match) {
-        return match;
-      }
-      continue;
-    }
-    UIAction* action = base::apple::ObjCCast<UIAction>(element);
-    if ([action.title isEqualToString:title]) {
-      return action;
-    }
-  }
-  return nil;
-}
-
 class TabGroupViewControllerTest : public PlatformTest {
  protected:
   TabGroupViewControllerTest()
@@ -177,8 +158,8 @@ class TabGroupViewControllerTest : public PlatformTest {
   void TriggerMenuAction(int message_id) {
     UIButton* menu_button = MenuButton();
     ASSERT_TRUE(menu_button);
-    UIAction* action = FindActionWithTitle(menu_button.menu,
-                                           l10n_util::GetNSString(message_id));
+    UIAction* action = chrome_test_util::FindActionWithTitle(
+        menu_button.menu, l10n_util::GetNSString(message_id));
     ASSERT_TRUE(action);
     [action performWithSender:nil target:nil];
   }

@@ -139,5 +139,88 @@ TEST_F(UIKitTestUtilTest, ExpectUniquenessOnPredicateAndLabelHelpers) {
                           "at most 1 matching subview");
 }
 
+// Tests that `FindActionWithTitle` finds direct and nested actions, returns nil
+// when not found, and enforces uniqueness by default.
+TEST_F(UIKitTestUtilTest, FindActionWithTitle) {
+  UIAction* top_action = [UIAction actionWithTitle:@"Top"
+                                             image:nil
+                                        identifier:nil
+                                           handler:^(UIAction*){
+                                           }];
+  UIAction* nested_action = [UIAction actionWithTitle:@"Nested"
+                                                image:nil
+                                           identifier:nil
+                                              handler:^(UIAction*){
+                                              }];
+  UIAction* duplicate_first = [UIAction actionWithTitle:@"Duplicate"
+                                                  image:nil
+                                             identifier:nil
+                                                handler:^(UIAction*){
+                                                }];
+  UIAction* duplicate_second = [UIAction actionWithTitle:@"Duplicate"
+                                                   image:nil
+                                              identifier:nil
+                                                 handler:^(UIAction*){
+                                                 }];
+  UIMenu* submenu = [UIMenu menuWithTitle:@"Submenu"
+                                 children:@[ nested_action, duplicate_second ]];
+  UIMenu* root_menu =
+      [UIMenu menuWithTitle:@"Root"
+                   children:@[ top_action, duplicate_first, submenu ]];
+
+  EXPECT_EQ(FindActionWithTitle(root_menu, @"Top"), top_action);
+  EXPECT_EQ(FindActionWithTitle(root_menu, @"Nested"), nested_action);
+  EXPECT_EQ(FindActionWithTitle(root_menu, @"Missing"), nil);
+  EXPECT_EQ(
+      FindActionWithTitle(root_menu, @"Duplicate", /*expect_uniqueness=*/false),
+      duplicate_first);
+  EXPECT_NONFATAL_FAILURE(FindActionWithTitle(root_menu, @"Duplicate"),
+                          "at most 1 matching UIAction");
+}
+
+// Tests that `FindActionWithId` finds direct and nested actions by
+// accessibility identifier, returns nil when not found, and enforces uniqueness
+// by default.
+TEST_F(UIKitTestUtilTest, FindActionWithId) {
+  UIAction* top_action = [UIAction actionWithTitle:@"Top"
+                                             image:nil
+                                        identifier:nil
+                                           handler:^(UIAction*){
+                                           }];
+  top_action.accessibilityIdentifier = @"top_id";
+  UIAction* nested_action = [UIAction actionWithTitle:@"Nested"
+                                                image:nil
+                                           identifier:nil
+                                              handler:^(UIAction*){
+                                              }];
+  nested_action.accessibilityIdentifier = @"nested_id";
+  UIAction* duplicate_first = [UIAction actionWithTitle:@"First"
+                                                  image:nil
+                                             identifier:nil
+                                                handler:^(UIAction*){
+                                                }];
+  duplicate_first.accessibilityIdentifier = @"duplicate_id";
+  UIAction* duplicate_second = [UIAction actionWithTitle:@"Second"
+                                                   image:nil
+                                              identifier:nil
+                                                 handler:^(UIAction*){
+                                                 }];
+  duplicate_second.accessibilityIdentifier = @"duplicate_id";
+  UIMenu* submenu = [UIMenu menuWithTitle:@"Submenu"
+                                 children:@[ nested_action, duplicate_second ]];
+  UIMenu* root_menu =
+      [UIMenu menuWithTitle:@"Root"
+                   children:@[ top_action, duplicate_first, submenu ]];
+
+  EXPECT_EQ(FindActionWithId(root_menu, @"top_id"), top_action);
+  EXPECT_EQ(FindActionWithId(root_menu, @"nested_id"), nested_action);
+  EXPECT_EQ(FindActionWithId(root_menu, @"missing_id"), nil);
+  EXPECT_EQ(FindActionWithId(root_menu, @"duplicate_id",
+                             /*expect_uniqueness=*/false),
+            duplicate_first);
+  EXPECT_NONFATAL_FAILURE(FindActionWithId(root_menu, @"duplicate_id"),
+                          "at most 1 matching UIAction");
+}
+
 }  // namespace
 }  // namespace chrome_test_util

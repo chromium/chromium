@@ -9,7 +9,6 @@
 #import <memory>
 #import <optional>
 
-#import "base/apple/foundation_util.h"
 #import "base/functional/bind.h"
 #import "components/collaboration/test_support/mock_collaboration_service.h"
 #import "components/data_sharing/public/group_data.h"
@@ -30,6 +29,7 @@
 #import "ios/chrome/browser/tab_switcher/tab_strip/ui/context_menu/tab_strip_group_removal_commands.h"
 #import "ios/chrome/browser/tab_switcher/ui_bundled/tab_group_item.h"
 #import "ios/chrome/grit/ios_strings.h"
+#import "ios/chrome/test/app/uikit_test_util.h"
 #import "ios/chrome/test/ios_chrome_scoped_testing_local_state.h"
 #import "ios/web/public/test/web_task_environment.h"
 #import "testing/gtest/include/gtest/gtest.h"
@@ -37,28 +37,6 @@
 #import "third_party/ocmock/OCMock/OCMock.h"
 #import "third_party/ocmock/gtest_support.h"
 #import "ui/base/l10n/l10n_util_mac.h"
-
-namespace {
-
-// Returns the action titled `title` in `elements` or in their submenus, or nil.
-UIAction* FindActionWithTitle(NSArray<UIMenuElement*>* elements,
-                              NSString* title) {
-  for (UIMenuElement* element in elements) {
-    if (UIAction* action = base::apple::ObjCCast<UIAction>(element)) {
-      if ([action.title isEqualToString:title]) {
-        return action;
-      }
-    } else if (UIMenu* menu = base::apple::ObjCCast<UIMenu>(element)) {
-      if (UIAction* submenu_action =
-              FindActionWithTitle(menu.children, title)) {
-        return submenu_action;
-      }
-    }
-  }
-  return nil;
-}
-
-}  // namespace
 
 // Tests for `TabStripContextMenuHelper`.
 class TabStripContextMenuHelperTest : public PlatformTest {
@@ -135,8 +113,8 @@ class TabStripContextMenuHelperTest : public PlatformTest {
     UIContextMenuActionProvider action_provider =
         [configuration valueForKey:@"actionProvider"];
     UIMenu* menu = action_provider(@[]);
-    return FindActionWithTitle(menu.children,
-                               l10n_util::GetNSString(message_id));
+    return chrome_test_util::FindActionWithTitle(
+        menu, l10n_util::GetNSString(message_id));
   }
 
   // Checks that triggering the action titled `message_id` requests

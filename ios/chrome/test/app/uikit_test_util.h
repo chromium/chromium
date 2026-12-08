@@ -154,6 +154,25 @@ UILabel* FindLabelWithText(UIView* view,
                            bool expect_uniqueness = true,
                            const base::Location& location = FROM_HERE);
 
+// Recursively searches `menu` and its submenus for a UIAction with the given
+// `title`. Returns the first matching action, or nil if not found. Both `menu`
+// and `title` must not be nil. If `expect_uniqueness` is true, expects at most
+// one matching action (reporting failures at `location`).
+UIAction* FindActionWithTitle(UIMenu* menu,
+                              NSString* title,
+                              bool expect_uniqueness = true,
+                              const base::Location& location = FROM_HERE);
+
+// Recursively searches `menu` and its submenus for a UIAction with the given
+// `accessibility_id`. Returns the first matching action, or nil if not found.
+// Both `menu` and `accessibility_id` must not be nil. If `expect_uniqueness`
+// is true, expects at most one matching action (reporting failures at
+// `location`).
+UIAction* FindActionWithId(UIMenu* menu,
+                           NSString* accessibility_id,
+                           bool expect_uniqueness = true,
+                           const base::Location& location = FROM_HERE);
+
 }  // namespace chrome_test_util
 
 #endif  // IOS_CHROME_TEST_APP_UIKIT_TEST_UTIL_H_

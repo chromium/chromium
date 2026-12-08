@@ -57,6 +57,7 @@
 #import "ios/chrome/browser/web/model/image_fetch/image_fetch_java_script_feature.h"
 #import "ios/chrome/browser/web/model/image_fetch/image_fetch_tab_helper.h"
 #import "ios/chrome/grit/ios_strings.h"
+#import "ios/chrome/test/app/uikit_test_util.h"
 #import "ios/chrome/test/ios_chrome_scoped_testing_local_state.h"
 #import "ios/chrome/test/providers/intelligence/proto_wrappers/test_page_context_wrapper_api.h"
 #import "ios/web/public/test/fakes/fake_web_frame.h"
@@ -182,23 +183,6 @@ class DeferredCopyWebStateDelegate : public web::WebStateDelegate {
  private:
   base::OnceCallback<void(bool)> pending_callback_;
 };
-
-// Recursively locates a `UIAction` with `title` inside `menu`.
-UIAction* FindActionWithTitle(UIMenu* menu, NSString* title) {
-  for (UIMenuElement* element in menu.children) {
-    if (UIAction* action = base::apple::ObjCCast<UIAction>(element)) {
-      if ([action.title isEqualToString:title]) {
-        return action;
-      }
-    } else if (UIMenu* submenu = base::apple::ObjCCast<UIMenu>(element)) {
-      UIAction* found = FindActionWithTitle(submenu, title);
-      if (found) {
-        return found;
-      }
-    }
-  }
-  return nil;
-}
 
 // Fake `ImageFetchTabHelper` that records `GetImageData` calls and optionally
 // defers completion callbacks without executing JavaScript or network requests.
@@ -449,10 +433,10 @@ class ContextMenuConfigurationProviderTest : public PlatformTest {
   void ExtractImageSearchActions(ImageSearchActions* actions) {
     UIMenu* menu =
         GetContextMenuForParams(GetContextMenuParamsWithImageUrl(kImageUrl));
-    actions->search = FindActionWithTitle(
+    actions->search = chrome_test_util::FindActionWithTitle(
         menu, l10n_util::GetNSStringF(IDS_IOS_CONTEXT_MENU_SEARCHWEBFORIMAGE,
                                       kTestSearchEngineName));
-    actions->gemini = FindActionWithTitle(
+    actions->gemini = chrome_test_util::FindActionWithTitle(
         menu,
         l10n_util::GetNSString(IDS_IOS_GEMINI_IMAGE_CONTEXT_MENU_ENTRY_POINT));
     ASSERT_NE(actions->search, nil);
@@ -1104,7 +1088,7 @@ TEST_F(ContextMenuConfigurationProviderTest,
 
   // Tab switch while the policy check is pending: the copy still targets the
   // originating tab.
-  UIAction* copy_image = FindActionWithTitle(
+  UIAction* copy_image = chrome_test_util::FindActionWithTitle(
       GetContextMenuForParams(GetContextMenuParamsWithImageUrl(kImageUrl)),
       copy_image_title);
   ASSERT_NE(copy_image, nil);
@@ -1124,7 +1108,7 @@ TEST_F(ContextMenuConfigurationProviderTest,
   const int index = browser_->GetWebStateList()->GetIndexOfWebState(web_state);
   ASSERT_NE(WebStateList::kInvalidIndex, index);
   browser_->GetWebStateList()->ActivateWebStateAt(index);
-  copy_image = FindActionWithTitle(
+  copy_image = chrome_test_util::FindActionWithTitle(
       GetContextMenuForParams(GetContextMenuParamsWithImageUrl(kImageUrl)),
       copy_image_title);
   ASSERT_NE(copy_image, nil);
@@ -1161,11 +1145,13 @@ TEST_F(ContextMenuConfigurationProviderTest,
 
   UIMenu* crash_menu = GetContextMenuForParams(
       GetContextMenuParamsWithImageUrl("chrome://inducebrowsercrashforrealz/"));
-  EXPECT_EQ(nil, FindActionWithTitle(crash_menu, open_image_title));
+  EXPECT_EQ(
+      nil, chrome_test_util::FindActionWithTitle(crash_menu, open_image_title));
 
   UIMenu* image_menu =
       GetContextMenuForParams(GetContextMenuParamsWithImageUrl(kImageUrl));
-  EXPECT_NE(nil, FindActionWithTitle(image_menu, open_image_title));
+  EXPECT_NE(
+      nil, chrome_test_util::FindActionWithTitle(image_menu, open_image_title));
 }
 
 // Tests that `URLToLoad` is only populated for valid link URLs with web
@@ -1229,8 +1215,11 @@ TEST_F(ContextMenuConfigurationProviderTest,
                         params:params
                       scenario:kMenuScenarioHistogramContextMenuImage];
     ASSERT_TRUE(menu) << raw_url;
-    EXPECT_NE(nil, FindActionWithTitle(menu, open_image_title)) << raw_url;
-    EXPECT_NE(nil, FindActionWithTitle(menu, open_image_in_new_tab_title))
+    EXPECT_NE(nil,
+              chrome_test_util::FindActionWithTitle(menu, open_image_title))
+        << raw_url;
+    EXPECT_NE(nil, chrome_test_util::FindActionWithTitle(
+                       menu, open_image_in_new_tab_title))
         << raw_url;
   }
 
@@ -1246,8 +1235,11 @@ TEST_F(ContextMenuConfigurationProviderTest,
                         params:params
                       scenario:kMenuScenarioHistogramContextMenuImage];
     ASSERT_TRUE(menu) << raw_url;
-    EXPECT_EQ(nil, FindActionWithTitle(menu, open_image_title)) << raw_url;
-    EXPECT_EQ(nil, FindActionWithTitle(menu, open_image_in_new_tab_title))
+    EXPECT_EQ(nil,
+              chrome_test_util::FindActionWithTitle(menu, open_image_title))
+        << raw_url;
+    EXPECT_EQ(nil, chrome_test_util::FindActionWithTitle(
+                       menu, open_image_in_new_tab_title))
         << raw_url;
   }
 }
