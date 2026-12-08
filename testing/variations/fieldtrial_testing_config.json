@@ -16930,8 +16930,6 @@
     "Prerender2FallbackPrefetchSpecRules": [
         {
             "platforms": [
-                "android",
-                "android_desktop",
                 "android_webview"
             ],
             "experiments": [
@@ -16942,6 +16940,7 @@
                         "kPrerender2FallbackPrefetchUseBlockUntilHeadTimetout": "false"
                     },
                     "enable_features": [
+                        "PrefetchSchedulerBurstLimitPerPriority",
                         "Prerender2FallbackPrefetchSpecRules"
                     ]
                 }
