@@ -52,6 +52,7 @@ namespace activity_reporter {
 namespace {
 
 using ::testing::_;
+using ::testing::ElementsAre;
 
 using CrxComponents = std::vector<std::optional<update_client::CrxComponent>>;
 
@@ -163,17 +164,16 @@ class ActivityReporterImplTest : public testing::Test {
   }
 
   // Dirties `kTestPref` (with a new value each call, so the pref store has a
-  // pending write again even after a previous commit), calls `ReportActive`,
-  // and returns the completion callback that the reporter passed to
-  // `CheckForUpdate`.
+  // pending write again even after a previous commit), calls `ReportActive()`,
+  // and returns the completion callback that the reporter passed to `Update()`.
   update_client::Callback ReportActiveWithPendingWrite() {
     pref_service_.SetInteger(kTestPref,
                              pref_service_.GetInteger(kTestPref) + 1);
     EXPECT_FALSE(pref_service_.user_prefs_store()->committed());
 
     update_client::Callback completion_callback;
-    EXPECT_CALL(*mock_update_client_, CheckForUpdate(_, _, _, _, _))
-        .WillOnce([&](const std::string&,
+    EXPECT_CALL(*mock_update_client_, Update(_, _, _, _, _))
+        .WillOnce([&](const std::vector<std::string>&,
                       update_client::UpdateClient::CrxDataCallback,
                       update_client::UpdateClient::CrxStateChangeCallback, bool,
                       update_client::Callback callback) {
@@ -208,8 +208,9 @@ class ActivityReporterImplTest : public testing::Test {
   // starts the update check. The update check never completes.
   std::string ReportActiveAndGetPingFreshness() {
     std::string ping_freshness;
-    EXPECT_CALL(*mock_update_client_, CheckForUpdate(_, _, _, _, _))
-        .WillOnce([&] { ping_freshness = GetPingFreshness(); });
+    EXPECT_CALL(*mock_update_client_, Update(_, _, _, _, _)).WillOnce([&] {
+      ping_freshness = GetPingFreshness();
+    });
     activity_reporter_->ReportActive();
     return ping_freshness;
   }
@@ -236,17 +237,16 @@ class ActivityReporterImplTest : public testing::Test {
 
 TEST_F(ActivityReporterImplTest, ReportActiveThrottles) {
   int call_count = 0;
-  EXPECT_CALL(*mock_update_client_, CheckForUpdate(_, _, _, _, _))
+  EXPECT_CALL(*mock_update_client_, Update(_, _, _, _, _))
       .Times(2)
       .WillRepeatedly(
-          [&](const std::string& id,
+          [&](const std::vector<std::string>& ids,
               update_client::UpdateClient::CrxDataCallback crx_data_callback,
               update_client::UpdateClient::CrxStateChangeCallback, bool,
               update_client::Callback) {
             ++call_count;
-            EXPECT_EQ(id, kChromeActivityId);
-            std::move(crx_data_callback)
-                .Run({std::string(kChromeActivityId)}, base::DoNothing());
+            EXPECT_THAT(ids, ElementsAre(kChromeActivityId));
+            std::move(crx_data_callback).Run(ids, base::DoNothing());
           });
 
   // The first report should go through.
@@ -265,16 +265,16 @@ TEST_F(ActivityReporterImplTest, ReportActiveThrottles) {
 
 TEST_F(ActivityReporterImplTest, ReportActiveSendsComponentData) {
   base::test::TestFuture<const CrxComponents&> components_future;
-  EXPECT_CALL(*mock_update_client_, CheckForUpdate(_, _, _, _, _))
+  EXPECT_CALL(*mock_update_client_, Update(_, _, _, _, _))
       .WillOnce(
-          [&](const std::string& id,
+          [&](const std::vector<std::string>& ids,
               update_client::UpdateClient::CrxDataCallback crx_data_callback,
-              update_client::UpdateClient::CrxStateChangeCallback, bool,
-              update_client::Callback) {
-            EXPECT_EQ(id, kChromeActivityId);
+              update_client::UpdateClient::CrxStateChangeCallback,
+              bool is_foreground, update_client::Callback) {
+            EXPECT_THAT(ids, ElementsAre(kChromeActivityId));
+            EXPECT_FALSE(is_foreground);
             std::move(crx_data_callback)
-                .Run({std::string(kChromeActivityId)},
-                     components_future.GetCallback());
+                .Run(ids, components_future.GetCallback());
           });
   activity_reporter_->ReportActive();
 
@@ -293,18 +293,17 @@ TEST_F(ActivityReporterImplTest, ReportActiveSendsComponentData) {
 TEST_F(ActivityReporterImplTest, ReportActiveMarksFirstReport) {
   // The reporter must write the first-time marker before the update check
   // sends it.
-  EXPECT_CALL(*mock_update_client_, CheckForUpdate(_, _, _, _, _))
-      .WillOnce([this] {
-        EXPECT_EQ(GetDateLastActive(kChromeActivityId),
-                  update_client::kDateFirstTime);
-      });
+  EXPECT_CALL(*mock_update_client_, Update(_, _, _, _, _)).WillOnce([this] {
+    EXPECT_EQ(GetDateLastActive(kChromeActivityId),
+              update_client::kDateFirstTime);
+  });
 
   activity_reporter_->ReportActive();
 }
 
 TEST_F(ActivityReporterImplTest, ReportActiveKeepsPersistedDateLastActive) {
   persisted_data_->SetDateLastActive(std::string(kChromeActivityId), 7000);
-  EXPECT_CALL(*mock_update_client_, CheckForUpdate(_, _, _, _, _));
+  EXPECT_CALL(*mock_update_client_, Update(_, _, _, _, _));
 
   activity_reporter_->ReportActive();
   EXPECT_EQ(GetDateLastActive(kChromeActivityId), 7000);
@@ -314,7 +313,7 @@ TEST_F(ActivityReporterImplTest, ReportActiveNoMarkerWithoutPrefService) {
   // The pref service provider may return null when the first report starts.
   // The reporter must then still send it, without the first-time marker.
   provided_pref_service_ = nullptr;
-  EXPECT_CALL(*mock_update_client_, CheckForUpdate(_, _, _, _, _));
+  EXPECT_CALL(*mock_update_client_, Update(_, _, _, _, _));
 
   base::HistogramTester histogram_tester;
   activity_reporter_->ReportActive();
@@ -564,7 +563,7 @@ TEST_F(ActivityReporterImplTest,
   testing::Mock::VerifyAndClearExpectations(mock_update_client_.get());
 
   base::HistogramTester histogram_tester;
-  EXPECT_CALL(*mock_update_client_, CheckForUpdate(_, _, _, _, _)).Times(0);
+  EXPECT_CALL(*mock_update_client_, Update(_, _, _, _, _)).Times(0);
   task_environment_.FastForwardBy(base::Hours(1));
   activity_reporter_->ReportActive();
   histogram_tester.ExpectTotalCount(kPingFreshnessStateHistogram, 0);
@@ -614,7 +613,7 @@ TEST_F(ActivityReporterImplTest, IncompleteReportsThrottledNotCounted) {
 
   // A report within the throttling interval does not start an update check, so
   // it is not counted as incomplete.
-  EXPECT_CALL(*mock_update_client_, CheckForUpdate(_, _, _, _, _)).Times(0);
+  EXPECT_CALL(*mock_update_client_, Update(_, _, _, _, _)).Times(0);
   task_environment_.FastForwardBy(base::Hours(1));
   activity_reporter_->ReportActive();
   activity_reporter_.reset();
@@ -638,7 +637,7 @@ TEST_F(ActivityReporterImplTest, IncompleteReportsMultipleInFlight) {
 }
 
 TEST_F(ActivityReporterImplTest, InitialDateLastActiveStateUnknown) {
-  EXPECT_CALL(*mock_update_client_, CheckForUpdate(_, _, _, _, _));
+  EXPECT_CALL(*mock_update_client_, Update(_, _, _, _, _));
 
   base::HistogramTester histogram_tester;
   activity_reporter_->ReportActive();
@@ -651,7 +650,7 @@ TEST_F(ActivityReporterImplTest,
        InitialDateLastActiveStateFirstTimeUnpersisted) {
   persisted_data_->SetDateLastActive(std::string(kChromeActivityId),
                                      update_client::kDateFirstTime);
-  EXPECT_CALL(*mock_update_client_, CheckForUpdate(_, _, _, _, _));
+  EXPECT_CALL(*mock_update_client_, Update(_, _, _, _, _));
 
   base::HistogramTester histogram_tester;
   activity_reporter_->ReportActive();
@@ -662,7 +661,7 @@ TEST_F(ActivityReporterImplTest,
 
 TEST_F(ActivityReporterImplTest, InitialDateLastActiveStatePersisted) {
   persisted_data_->SetDateLastActive(std::string(kChromeActivityId), 7100);
-  EXPECT_CALL(*mock_update_client_, CheckForUpdate(_, _, _, _, _));
+  EXPECT_CALL(*mock_update_client_, Update(_, _, _, _, _));
 
   base::HistogramTester histogram_tester;
   activity_reporter_->ReportActive();
@@ -673,7 +672,7 @@ TEST_F(ActivityReporterImplTest, InitialDateLastActiveStatePersisted) {
 
 TEST_F(ActivityReporterImplTest, InitialDateLastActiveStateInvalid) {
   persisted_data_->SetDateLastActive(std::string(kChromeActivityId), -3);
-  EXPECT_CALL(*mock_update_client_, CheckForUpdate(_, _, _, _, _));
+  EXPECT_CALL(*mock_update_client_, Update(_, _, _, _, _));
 
   base::HistogramTester histogram_tester;
   activity_reporter_->ReportActive();
@@ -683,7 +682,7 @@ TEST_F(ActivityReporterImplTest, InitialDateLastActiveStateInvalid) {
 }
 
 TEST_F(ActivityReporterImplTest, InitialDateLastActiveStateRecordedOnce) {
-  EXPECT_CALL(*mock_update_client_, CheckForUpdate(_, _, _, _, _)).Times(2);
+  EXPECT_CALL(*mock_update_client_, Update(_, _, _, _, _)).Times(2);
 
   base::HistogramTester histogram_tester;
   activity_reporter_->ReportActive();
@@ -707,8 +706,9 @@ TEST_F(ActivityReporterImplTest, ReportActiveIgnoresLastReportInFuture) {
   clock.SetNow(base::Time::Now());
   std::unique_ptr<ActivityReporter> reporter = CreateReporter(&clock);
   int call_count = 0;
-  EXPECT_CALL(*mock_update_client_, CheckForUpdate(_, _, _, _, _))
-      .WillRepeatedly([&] { ++call_count; });
+  EXPECT_CALL(*mock_update_client_, Update(_, _, _, _, _)).WillRepeatedly([&] {
+    ++call_count;
+  });
 
   reporter->ReportActive();
   EXPECT_EQ(call_count, 1);
@@ -735,8 +735,9 @@ TEST_F(ActivityReporterImplTest, ReportActiveThrottlesAfterSmallStepBack) {
   clock.SetNow(base::Time::Now());
   std::unique_ptr<ActivityReporter> reporter = CreateReporter(&clock);
   int call_count = 0;
-  EXPECT_CALL(*mock_update_client_, CheckForUpdate(_, _, _, _, _))
-      .WillRepeatedly([&] { ++call_count; });
+  EXPECT_CALL(*mock_update_client_, Update(_, _, _, _, _)).WillRepeatedly([&] {
+    ++call_count;
+  });
 
   reporter->ReportActive();
   EXPECT_EQ(call_count, 1);

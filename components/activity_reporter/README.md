@@ -24,12 +24,14 @@ transmitted information and deduplication algorithm in more detail.
 
 When the `ActivityReporterPingFreshnessRotation` feature is enabled (it is
 disabled by default), the activity reporter replaces the `ping_freshness` value
-before each report's update check if the value has reached its max age, or if
-the time it was written is unknown or in the future. This limits how long one
-value can link the reports of a client whose update checks don't complete. The
-feature's `PingFreshnessRotationMaxAge` parameter sets the max age: 53 hours by
-default (`update_client::kPingFreshnessMaxAge`), clamped to between 24 hours and
-28 days.
+of each app id in a report's update check if the value has reached its max age,
+or if the time it was written is unknown or in the future. This limits how long
+one value can link the reports of a client whose update checks don't complete.
+The feature's `PingFreshnessRotationMaxAge` parameter sets the max age: 53 hours
+by default (`update_client::kPingFreshnessMaxAge`), clamped to between 24 hours
+and 28 days. The `ActivityReporter.PingFreshness*` histograms describe only the
+value of `kChromeActivityId`, and are recorded only for update checks that
+include it.
 
 ## Incognito Mode and Privacy
 
@@ -73,9 +75,9 @@ As a result:
 ### Impact of Incognito and Normal Browsing on Reports
 * **Single Installation Metric**: Both normal and Incognito browsing report
   under the same single application identifier (`kChromeActivityId`).
-* **Deduplication**: In-memory throttling drops subsequent reports triggered
-  within a 5-hour window, and the update server aggregates reports by calendar
-  date.
+* **Deduplication**: In-memory throttling drops subsequent reports for the same
+  app id triggered within a 5-hour window, and the update server aggregates
+  reports by calendar date.
 * **Count Aggregation**: Browsing in normal mode, Incognito mode, or a
   combination of both on the same day counts as **exactly one active user (1
   DAU)** for that installation. Using Incognito mode neither creates a separate

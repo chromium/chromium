@@ -4,14 +4,17 @@
 
 #include "components/activity_reporter/activity_reporter_impl.h"
 
+#include <algorithm>
 #include <memory>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
 #include "base/check.h"
 #include "base/check_op.h"
+#include "base/containers/flat_map.h"
 #include "base/feature_list.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback.h"
@@ -21,6 +24,7 @@
 #include "base/memory/scoped_refptr.h"
 #include "base/memory/weak_ptr.h"
 #include "base/metrics/histogram_functions.h"
+#include "base/notreached.h"
 #include "base/sequence_checker.h"
 #include "base/task/task_traits.h"
 #include "base/task/thread_pool.h"
@@ -56,7 +60,7 @@ namespace {
 // buckets 0 through 10, with an overflow bucket for larger counts.
 constexpr int kIncompleteReportsExclusiveMax = 11;
 
-// The minimum time between two reports.
+// The minimum time between two reports of the same app id.
 constexpr base::TimeDelta kMinReportInterval = base::Hours(5);
 
 // The exclusive maximum of the `ActivityReporter.PingFreshnessAge` histogram.
@@ -78,6 +82,20 @@ InitialDateLastActiveState ToState(int dla) {
     return InitialDateLastActiveState::kPersisted;
   }
   return InitialDateLastActiveState::kInvalid;
+}
+
+// Returns whether a ping freshness in `state` is due for replacement.
+bool IsRotationDue(update_client::PingFreshnessState state) {
+  switch (state) {
+    case update_client::PingFreshnessState::kNone:
+    case update_client::PingFreshnessState::kFresh:
+      return false;
+    case update_client::PingFreshnessState::kExpired:
+    case update_client::PingFreshnessState::kUnknownWriteTime:
+    case update_client::PingFreshnessState::kFutureWriteTime:
+      return true;
+  }
+  NOTREACHED();
 }
 
 class ActivityReporterImpl final : public ActivityReporter {
@@ -142,26 +160,25 @@ class ActivityReporterImpl final : public ActivityReporter {
         updater_active_callback_);
 #endif
     const base::Time now = clock_->Now();
-    // A last report time in the future means the clock moved back, so it can't
-    // throttle this report.
-    if (last_reported_ && *last_reported_ <= now &&
-        now - *last_reported_ < kMinReportInterval) {
-      // The last report was too recent; don't send another.
+    const std::vector<std::string> due_app_ids = PrepareDueReports(now);
+    if (due_app_ids.empty()) {
       return;
     }
-    if (!last_reported_) {
-      PrepareFirstReport();
-    }
-    last_reported_ = now;
+    if (std::ranges::contains(due_app_ids, kChromeActivityId)) {
 #if BUILDFLAG(IS_WIN)
-    // Recorded once per Chrome active ping sent, so that the samples are
-    // weighted by active use.
-    RecordVirtualMachineHistogramsAsync();
+      // Recorded once per Chrome active ping sent, so that the samples are
+      // weighted by active use.
+      RecordVirtualMachineHistogramsAsync();
 #endif
-    RecordAndRotatePingFreshness(now);
+      // Record the metrics before `RotatePingFreshness()` replaces the value.
+      RecordPingFreshnessMetrics(now);
+    }
+    RotatePingFreshness(due_app_ids, now);
     ++incomplete_reports_;
-    update_client_->CheckForUpdate(
-        std::string(kChromeActivityId),
+    // Unlike `CheckForUpdate()`, `Update()` takes several app ids. It installs
+    // nothing, since every component has updates disabled.
+    update_client_->Update(
+        due_app_ids,
         base::BindOnce(
             [](version_info::Channel channel, const std::string& brand,
                const std::vector<std::string>& ids,
@@ -171,90 +188,131 @@ class ActivityReporterImpl final : public ActivityReporter {
               std::vector<std::optional<update_client::CrxComponent>>
                   components;
               for (const std::string& id : ids) {
-                if (id == kChromeActivityId) {
-                  components.emplace_back(update_client::CrxComponent{
-                      .app_id = std::string(kChromeActivityId),
-                      .version = version_info::GetVersion(),
-                      .brand = brand,
-                      .updates_enabled = false,
-                      .channel =
-                          std::string(version_info::GetChannelString(channel)),
-                  });
-                } else {
-                  components.push_back(std::nullopt);
-                }
+                components.emplace_back(update_client::CrxComponent{
+                    .app_id = id,
+                    .version = version_info::GetVersion(),
+                    .brand = brand,
+                    // Must stay false, or `Update()` would try to install an
+                    // update that the server offers.
+                    .updates_enabled = false,
+                    .channel =
+                        std::string(version_info::GetChannelString(channel)),
+                });
               }
               std::move(callback).Run(components);
             },
             channel_provider_.Run(), brand_provider_.Run()),
-        base::DoNothing(), false,
-        base::BindOnce(&ActivityReporterImpl::OnCheckForUpdateComplete,
+        base::DoNothing(), /*is_foreground=*/false,
+        base::BindOnce(&ActivityReporterImpl::OnUpdateComplete,
                        weak_factory_.GetWeakPtr()));
   }
 
  private:
-  // Records `ActivityReporter.InitialDateLastActiveState`, then marks the first
-  // report of this session as the browser's first-ever active report if the
-  // browser has no persisted DateLastActive.
-  void PrepareFirstReport() {
+  // Returns the app ids to report active use under.
+  std::vector<std::string_view> GetAppIdsToReport() const {
+    return {kChromeActivityId};
+  }
+
+  // Returns the app ids that are due for a report at `now`, and records `now`
+  // as their last report time. Prepares the first report of each id that this
+  // session hasn't reported yet.
+  std::vector<std::string> PrepareDueReports(base::Time now) {
+    DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+    std::vector<std::string> due_app_ids;
+    for (const std::string_view app_id : GetAppIdsToReport()) {
+      const auto it = last_reported_.find(app_id);
+      // A last report time in the future means the clock moved back, so it
+      // can't throttle this report.
+      if (it != last_reported_.end() && it->second <= now &&
+          now - it->second < kMinReportInterval) {
+        // The last report of `app_id` was too recent; don't send another.
+        continue;
+      }
+      if (it == last_reported_.end()) {
+        PrepareFirstReport(app_id);
+      }
+      last_reported_.insert_or_assign(std::string(app_id), now);
+      due_app_ids.emplace_back(app_id);
+    }
+    return due_app_ids;
+  }
+
+  // Marks the first report of `app_id` in this session as its first-ever active
+  // report if `app_id` has no persisted DateLastActive. Also records
+  // `ActivityReporter.InitialDateLastActiveState` if `app_id` is
+  // `kChromeActivityId`.
+  void PrepareFirstReport(std::string_view app_id) {
     update_client::PersistedData* data = configurator_->GetPersistedData();
-    const std::string app_id(kChromeActivityId);
-    const int date_last_active = data->GetDateLastActive(app_id);
-    base::UmaHistogramEnumeration("ActivityReporter.InitialDateLastActiveState",
-                                  ToState(date_last_active));
+    const std::string id(app_id);
+    const int date_last_active = data->GetDateLastActive(id);
+    if (app_id == kChromeActivityId) {
+      base::UmaHistogramEnumeration(
+          "ActivityReporter.InitialDateLastActiveState",
+          ToState(date_last_active));
+    }
     if (date_last_active == update_client::kDateUnknown) {
-      // The pref store's scheduled write, or `OnCheckForUpdateComplete()` if it
-      // runs first, commits this write. If the write is lost before then, the
-      // next launch finds the date unknown and sends the same first-time ping.
-      data->SetDateLastActive(app_id, update_client::kDateFirstTime);
+      // The pref store's scheduled write, or `OnUpdateComplete()` if it runs
+      // first, commits this write. If the write is lost before then, the next
+      // launch finds the date unknown and sends the same first-time ping.
+      data->SetDateLastActive(id, update_client::kDateFirstTime);
     }
   }
 
-  // Records the state of the ping freshness at `now` and, unless its write time
-  // is unknown or in the future, its age. Then, if
-  // `features::kActivityReporterPingFreshnessRotation` is enabled, replaces a
-  // ping freshness that is expired, or whose write time is unknown or in the
-  // future, and commits the prefs.
-  void RecordAndRotatePingFreshness(base::Time now) {
+  // Records the state of the ping freshness of `kChromeActivityId` at `now`
+  // and, if it has a value whose write time is neither unknown nor in the
+  // future, its age.
+  void RecordPingFreshnessMetrics(base::Time now) const {
     DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-    update_client::PersistedData& data = *configurator_->GetPersistedData();
+    const update_client::PersistedData& data =
+        *configurator_->GetPersistedData();
     const std::string id(kChromeActivityId);
     const update_client::PingFreshnessState state =
         update_client::GetPingFreshnessState(
             data, id, now, features::GetPingFreshnessRotationMaxAge());
     base::UmaHistogramEnumeration("ActivityReporter.PingFreshnessState", state);
-    bool has_age = false;
-    bool rotate = false;
     switch (state) {
       case update_client::PingFreshnessState::kNone:
-        break;
-      case update_client::PingFreshnessState::kFresh:
-        has_age = true;
-        break;
-      case update_client::PingFreshnessState::kExpired:
-        has_age = true;
-        rotate = true;
-        break;
       case update_client::PingFreshnessState::kUnknownWriteTime:
       case update_client::PingFreshnessState::kFutureWriteTime:
-        rotate = true;
+        return;
+      case update_client::PingFreshnessState::kFresh:
+      case update_client::PingFreshnessState::kExpired:
         break;
     }
-    if (has_age) {
-      const base::TimeDelta age = now - data.GetPingFreshnessWriteTime(id);
-      base::UmaHistogramCustomCounts("ActivityReporter.PingFreshnessAge",
-                                     age.InHours(), 1,
-                                     kPingFreshnessAgeExclusiveMax.InHours(),
-                                     kPingFreshnessAgeBucketCount);
-    }
-    if (!rotate || !base::FeatureList::IsEnabled(
-                       features::kActivityReporterPingFreshnessRotation)) {
+    const base::TimeDelta age = now - data.GetPingFreshnessWriteTime(id);
+    base::UmaHistogramCustomCounts(
+        "ActivityReporter.PingFreshnessAge", age.InHours(), 1,
+        kPingFreshnessAgeExclusiveMax.InHours(), kPingFreshnessAgeBucketCount);
+  }
+
+  // Replaces the ping freshness of each id in `app_ids` that is due for
+  // rotation (see `IsRotationDue()`), then commits the prefs if it replaced
+  // any. Does nothing if `features::kActivityReporterPingFreshnessRotation` is
+  // disabled.
+  void RotatePingFreshness(const std::vector<std::string>& app_ids,
+                           base::Time now) {
+    DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+    if (!base::FeatureList::IsEnabled(
+            features::kActivityReporterPingFreshnessRotation)) {
       return;
     }
-    data.RotatePingFreshness(id);
+    update_client::PersistedData& data = *configurator_->GetPersistedData();
+    const base::TimeDelta max_age = features::GetPingFreshnessRotationMaxAge();
+    bool rotated = false;
+    for (const std::string& id : app_ids) {
+      if (!IsRotationDue(
+              update_client::GetPingFreshnessState(data, id, now, max_age))) {
+        continue;
+      }
+      data.RotatePingFreshness(id);
+      rotated = true;
+    }
+    if (!rotated) {
+      return;
+    }
 
-    // Commit the new value now, so that the next session reuses it instead of
-    // replacing it again if the browser exits before the update check
+    // Commit the new values now, so that the next session reuses them instead
+    // of replacing them again if the browser exits before the update check
     // completes.
     if (PrefService* pref_service = configurator_->GetPrefService()) {
       pref_service->CommitPendingWrite();
@@ -263,7 +321,7 @@ class ActivityReporterImpl final : public ActivityReporter {
 
   // Flushes the prefs written by the update check (even on error) so they
   // survive an early browser termination.
-  void OnCheckForUpdateComplete(update_client::Error) {
+  void OnUpdateComplete(update_client::Error) {
     DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
     CHECK_GT(incomplete_reports_, 0);
     --incomplete_reports_;
@@ -273,7 +331,8 @@ class ActivityReporterImpl final : public ActivityReporter {
   }
 
   SEQUENCE_CHECKER(sequence_checker_);
-  std::optional<base::Time> last_reported_;
+  // The time of the last report of each app id reported in this session.
+  base::flat_map<std::string, base::Time> last_reported_;
   int incomplete_reports_ = 0;
   const scoped_refptr<ActivityReporterConfigurator> configurator_;
   scoped_refptr<update_client::UpdateClient> update_client_;

@@ -66,8 +66,9 @@ chromium-metrics-reviews@google.com.
     no value yet, or when the time the value was written is unknown or in the
     future (see ActivityReporter.PingFreshnessState). Samples are truncated to
     whole hours: ages under 1 hour fall in the underflow bucket, and ages of 28
-    days or more in the overflow bucket. Emitted at most once every 5 hours in a
-    browser session.
+    days or more in the overflow bucket. Describes only the Chrome activity app
+    id, and is recorded only for update checks that include it. Emitted at most
+    once every 5 hours in a browser session.
   </summary>
 </histogram>
 
@@ -82,8 +83,9 @@ chromium-metrics-reviews@google.com.
     the ActivityReporterPingFreshnessRotation feature sets: 53 hours by default,
     clamped to between 24 hours and 28 days. When the feature is enabled, the
     reporter then replaces values that are expired, or whose write time is
-    unknown or in the future. Emitted at most once every 5 hours in a browser
-    session.
+    unknown or in the future. Describes only the Chrome activity app id, and is
+    recorded only for update checks that include it. Emitted at most once every
+    5 hours in a browser session.
   </summary>
 </histogram>
 
