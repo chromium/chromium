@@ -218,6 +218,14 @@ export const ToolbarActionMixin =
           }
           e.preventDefault();
           e.stopPropagation();
+
+          // Items that can't be reordered (e.g. popped-out pinned actions)
+          // ignore reorder keys, matching the Views toolbar. The event is
+          // still consumed so it isn't treated as plain arrow key navigation.
+          if (!this.isDraggable()) {
+            return;
+          }
+
           const delta = e.key === 'ArrowLeft' ? -1 : 1;
 
           // Notify the parent container that a keyboard reorder is occurring.

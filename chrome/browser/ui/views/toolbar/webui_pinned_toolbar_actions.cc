@@ -643,7 +643,13 @@ void WebUIPinnedToolbarActions::MovePinnedAction(actions::ActionId action_id,
 
 void WebUIPinnedToolbarActions::MovePinnedActionBy(actions::ActionId action_id,
                                                    int delta) {
-  CHECK(IsActionPinned(action_id), base::NotFatalUntil::M162);
+  // The renderer's view of which actions are pinned can lag behind the
+  // browser, e.g. if the action was unpinned while a keyboard reorder request
+  // was in flight. Popped-out (active but unpinned) actions can't be
+  // reordered, so ignore the request.
+  if (!IsActionPinned(action_id)) {
+    return;
+  }
   const auto& pinned_actions = GetVisiblePinnedActionIds();
   auto iter = std::ranges::find(pinned_actions, action_id);
   if (iter == pinned_actions.end()) {

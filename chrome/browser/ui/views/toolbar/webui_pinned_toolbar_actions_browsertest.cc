@@ -1453,6 +1453,47 @@ IN_PROC_BROWSER_TEST_F(WebUIPinnedToolbarActionsBrowserTest,
   model_->UpdatePinnedState(action2, false);
 }
 
+// A popped-out (active but unpinned) action can't be reordered. A reorder
+// request for one, e.g. from a stale renderer, must be ignored rather than
+// crash.
+IN_PROC_BROWSER_TEST_F(WebUIPinnedToolbarActionsBrowserTest,
+                       MovePinnedActionBy_IgnoresPoppedOutAction) {
+  auto* pinned_actions = GetPinnedToolbarActions();
+
+  // Ensure nothing is pinned before testing.
+  while (!pinned_actions->PinnedActionIds().empty()) {
+    model_->UpdatePinnedState(pinned_actions->PinnedActionIds().front(),
+                              /*should_pin=*/false);
+  }
+
+  actions::ActionId pinned1 = kActionClearBrowsingData;
+  actions::ActionId pinned2 = kActionPrint;
+  actions::ActionId popped_out = kActionTaskManager;
+
+  model_->UpdatePinnedState(pinned1, /*should_pin=*/true);
+  model_->UpdatePinnedState(pinned2, /*should_pin=*/true);
+  pinned_actions->UpdateActionState(popped_out, /*is_active=*/true);
+  ASSERT_TRUE(pinned_actions->IsActionPoppedOut(popped_out));
+
+  const std::vector<actions::ActionId> expected_pinned = {pinned1, pinned2};
+  ASSERT_EQ(pinned_actions->PinnedActionIds(), expected_pinned);
+
+  pinned_actions->MovePinnedActionBy(popped_out, -1);
+
+  EXPECT_EQ(pinned_actions->PinnedActionIds(), expected_pinned);
+  EXPECT_TRUE(pinned_actions->IsActionPoppedOut(popped_out));
+
+  pinned_actions->MovePinnedActionBy(popped_out, 1);
+
+  EXPECT_EQ(pinned_actions->PinnedActionIds(), expected_pinned);
+  EXPECT_TRUE(pinned_actions->IsActionPoppedOut(popped_out));
+
+  // Cleanup.
+  pinned_actions->UpdateActionState(popped_out, /*is_active=*/false);
+  model_->UpdatePinnedState(pinned1, /*should_pin=*/false);
+  model_->UpdatePinnedState(pinned2, /*should_pin=*/false);
+}
+
 class WebUIPinnedToolbarActionsAiOverlayBrowserTest
     : public WebUIPinnedToolbarActionsBrowserTest {
  public:

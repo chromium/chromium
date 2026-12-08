@@ -306,6 +306,41 @@ suite('PinnedToolbarAction', function() {
     assertEquals(1, movedByCalls[1]![1]);
   });
 
+  test('Keyboard left/right arrows do not move popped-out action', async () => {
+    let moveByCalls = 0;
+    const mockHandler = {
+      movePinnedToolbarActionBy: () => {
+        moveByCalls++;
+      },
+      invokePinnedToolbarAction: () => {},
+    };
+    BrowserProxyImpl.setInstance({toolbarUIHandler: mockHandler} as any);
+
+    action.poppedOut = true;
+    await microtasksFinished();
+
+    let reorderEvents = 0;
+    action.addEventListener('toolbar-action-keyboard-reorder', () => {
+      reorderEvents++;
+    });
+
+    const button = action.shadowRoot!.querySelector('toolbar-chip-button');
+    for (const key of ['ArrowLeft', 'ArrowRight']) {
+      const event = new KeyboardEvent('keydown', {
+        key,
+        ctrlKey: true,
+        bubbles: true,
+        cancelable: true,
+        composed: true,
+      });
+      button.dispatchEvent(event);
+      // The event is consumed so it isn't handled as arrow key navigation.
+      assertTrue(event.defaultPrevented);
+    }
+    assertEquals(0, moveByCalls);
+    assertEquals(0, reorderEvents);
+  });
+
   test('Sets aria-pressed based on highlighted state', async () => {
     const button = action.shadowRoot!.querySelector('toolbar-chip-button')!
                        .shadowRoot!.querySelector('#button')!;
