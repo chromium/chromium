@@ -1,7 +1,7 @@
 Name: smallvec
 URL: https://crates.io/crates/smallvec
-Version: 1.16.5
-Revision: 6e900059c51b7c0f5580e13e9e215a50b6be9d27
+Version: 1.16.6
+Revision: 347b5c346168f9648bf4298d6ed49deda7e18aeb
 Update Mechanism: Manual (https://crbug.com/449898466)
 License: Apache-2.0
 License File: //third_party/rust/chromium_crates_io/vendor/smallvec-v1/LICENSE-APACHE
