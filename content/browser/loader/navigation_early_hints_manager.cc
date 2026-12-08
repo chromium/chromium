@@ -228,6 +228,11 @@ class NavigationEarlyHintsManager::PreloadURLLoaderClient
   PreloadURLLoaderClient(PreloadURLLoaderClient&&) = delete;
   PreloadURLLoaderClient& operator=(PreloadURLLoaderClient&&) = delete;
 
+  void OnLoaderRegistered() {
+    loader_registered_ = true;
+    MaybeCompletePreload();
+  }
+
  private:
   // mojom::URLLoaderClient overrides:
   void OnReceiveEarlyHints(network::mojom::EarlyHintsPtr early_hints) override {
@@ -294,7 +299,9 @@ class NavigationEarlyHintsManager::PreloadURLLoaderClient
   }
 
   void MaybeCompletePreload() {
-    if (CanCompletePreload()) {
+    // A throttle can complete the request synchronously during startup. Wait
+    // until the loader is registered so completion can safely remove it.
+    if (loader_registered_ && CanCompletePreload()) {
       // Delete `this`.
       owner_->OnPreloadComplete(url_, result_);
     }
@@ -303,6 +310,7 @@ class NavigationEarlyHintsManager::PreloadURLLoaderClient
   const raw_ref<NavigationEarlyHintsManager> owner_;
   const GURL url_;
 
+  bool loader_registered_ = false;
   PreloadedResource result_;
   std::unique_ptr<mojo::DataPipeDrainer> response_body_drainer_;
 };
@@ -614,10 +622,13 @@ void NavigationEarlyHintsManager::MaybePreloadHintedResource(
       kEarlyHintsPreloadTrafficAnnotation,
       base::SingleThreadTaskRunner::GetCurrentDefault());
 
+  PreloadURLLoaderClient* client = loader_client.get();
   inflight_preloads_[request.url] = std::make_unique<InflightPreload>(
       std::move(loader), std::move(loader_client));
 
   preloaded_infos_.push_back(link->Clone());
+  // Keep this last: completion can erase the entry and destroy `client`.
+  client->OnLoaderRegistered();
 }
 
 bool NavigationEarlyHintsManager::ShouldHandleResourceHints(

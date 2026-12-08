@@ -6,6 +6,7 @@
 
 #include <memory>
 #include <optional>
+#include <vector>
 
 #include "base/byte_size.h"
 #include "base/memory/scoped_refptr.h"
@@ -13,11 +14,15 @@
 #include "base/test/bind.h"
 #include "base/unguessable_token.h"
 #include "content/browser/renderer_host/frame_tree_node.h"
+#include "content/public/browser/content_browser_client.h"
 #include "content/public/test/browser_task_environment.h"
 #include "content/public/test/test_browser_context.h"
 #include "content/public/test/test_storage_partition.h"
+#include "content/public/test/test_utils.h"
 #include "mojo/public/cpp/bindings/pending_receiver.h"
 #include "mojo/public/cpp/bindings/pending_remote.h"
+#include "mojo/public/cpp/bindings/receiver.h"
+#include "net/base/net_errors.h"
 #include "net/http/http_request_headers.h"
 #include "services/network/public/cpp/constants.h"
 #include "services/network/public/cpp/content_security_policy/content_security_policy.h"
@@ -30,6 +35,7 @@
 #include "services/network/test/test_url_loader_factory.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "third_party/blink/public/common/loader/url_loader_throttle.h"
 
 namespace content {
 
@@ -85,6 +91,30 @@ class FakeNetworkContext : public network::TestNetworkContext {
   std::vector<PreconnectRequest> preconnect_requests_;
 };
 
+class CancelOnStartThrottle : public blink::URLLoaderThrottle {
+ public:
+  void WillStartRequest(network::ResourceRequest* request,
+                        bool* defer) override {
+    delegate_->CancelWithError(net::ERR_ABORTED);
+  }
+};
+
+class CancelOnStartBrowserClient : public ContentBrowserClient {
+ public:
+  std::vector<std::unique_ptr<blink::URLLoaderThrottle>>
+  CreateURLLoaderThrottles(
+      const network::ResourceRequest& request,
+      BrowserContext* browser_context,
+      const base::RepeatingCallback<WebContents*()>& wc_getter,
+      NavigationUIData* navigation_ui_data,
+      FrameTreeNodeId frame_tree_node_id,
+      std::optional<int64_t> navigation_id) override {
+    std::vector<std::unique_ptr<blink::URLLoaderThrottle>> throttles;
+    throttles.push_back(std::make_unique<CancelOnStartThrottle>());
+    return throttles;
+  }
+};
+
 }  // namespace
 
 class NavigationEarlyHintsManagerTest : public testing::Test {
@@ -97,7 +127,7 @@ class NavigationEarlyHintsManagerTest : public testing::Test {
     network_anonymization_key_ = isolation_info.network_anonymization_key();
 
     mojo::Remote<network::mojom::URLLoaderFactory> remote;
-    loader_factory_.Clone(remote.BindNewPipeAndPassReceiver());
+    loader_factory_receiver_.Bind(remote.BindNewPipeAndPassReceiver());
     early_hints_manager_ = std::make_unique<NavigationEarlyHintsManager>(
         browser_context_, storage_partition_, FrameTreeNodeId(),
         NavigationEarlyHintsManagerParams(origin, std::move(isolation_info),
@@ -114,6 +144,8 @@ class NavigationEarlyHintsManagerTest : public testing::Test {
 
  protected:
   network::TestURLLoaderFactory& loader_factory() { return loader_factory_; }
+
+  void FlushLoaderFactory() { loader_factory_receiver_.FlushForTesting(); }
 
   NavigationEarlyHintsManager& early_hints_manager() {
     return *early_hints_manager_;
@@ -179,6 +211,8 @@ class NavigationEarlyHintsManagerTest : public testing::Test {
   TestBrowserContext browser_context_;
   TestStoragePartition storage_partition_;
   network::TestURLLoaderFactory loader_factory_;
+  mojo::Receiver<network::mojom::URLLoaderFactory> loader_factory_receiver_{
+      &loader_factory_};
   std::unique_ptr<NavigationEarlyHintsManager> early_hints_manager_;
   std::unique_ptr<FakeNetworkContext> fake_network_context_;
   net::NetworkAnonymizationKey network_anonymization_key_;
@@ -212,6 +246,24 @@ TEST_F(NavigationEarlyHintsManagerTest, SimpleResponse) {
   ASSERT_TRUE(it->second.error_code.has_value());
   EXPECT_EQ(it->second.error_code.value(), net::OK);
   EXPECT_FALSE(it->second.was_canceled);
+}
+
+TEST_F(NavigationEarlyHintsManagerTest, ThrottleCancelsPreloadOnStart) {
+  CancelOnStartBrowserClient browser_client;
+  ScopedContentBrowserClientSetting setting(&browser_client);
+  early_hints_manager().HandleEarlyHints(CreateEarlyHintWithPreload(),
+                                         CreateNavigationResourceRequest());
+
+  ASSERT_FALSE(early_hints_manager().HasInflightPreloads());
+  PreloadedResources preloads = WaitForPreloadedResources();
+  ASSERT_EQ(preloads.size(), 1u);
+  auto it = preloads.find(GURL(kPreloadPath));
+  ASSERT_NE(it, preloads.end());
+  EXPECT_THAT(it->second.error_code, testing::Optional(net::ERR_ABORTED));
+
+  // The flush acknowledgement follows any requests already sent on this pipe.
+  FlushLoaderFactory();
+  EXPECT_EQ(loader_factory().total_requests(), 0u);
 }
 
 // Tests that preloads inherit the navigation's DevTools throttling profile, so
