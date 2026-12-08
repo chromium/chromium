@@ -4149,6 +4149,69 @@ TEST_F(GLES2ImplementationTest, ReturnProgramInfoIgnoresStaleRelink) {
   EXPECT_STREQ("u", name);
 }
 
+TEST_F(GLES2ImplementationTest,
+       ReturnProgramInfoCachesInfoLogAndInvalidatesOnValidate) {
+  const GLuint kProgramId = 1;
+  constexpr std::string_view kInfoLog = "link warning: unused varying";
+  struct Payload {
+    ProgramInfoHeader header;
+    char log[32];
+  };
+
+  Payload payload = {};
+  payload.header.link_status = 1;
+  payload.header.num_attribs = 0;
+  payload.header.num_uniforms = 0;
+  payload.header.info_log_offset = offsetof(Payload, log);
+  payload.header.info_log_length = static_cast<uint32_t>(kInfoLog.size());
+  UNSAFE_TODO(memcpy(payload.log, kInfoLog.data(), kInfoLog.size()));
+
+  cmds::GLES2ReturnProgramInfo return_info;
+  return_info.return_data_header.return_data_type =
+      GLES2ReturnDataType::kES2ProgramInfo;
+  return_info.program_client_id = kProgramId;
+  return_info.link_count = 1u;
+
+  std::vector<uint8_t> buffer(sizeof(return_info) + sizeof(payload));
+  auto buffer_span = base::span(buffer);
+  buffer_span.first<sizeof(return_info)>().copy_from(
+      base::byte_span_from_ref(return_info));
+  buffer_span.subspan<sizeof(return_info)>().copy_from(
+      base::byte_span_from_ref(payload));
+
+  gl_->LinkProgram(kProgramId);
+  ClearCommands();
+
+  GpuControlClient* control_client = gl_.get();
+  control_client->OnGpuControlReturnData(buffer);
+
+  // Both GL_INFO_LOG_LENGTH and GetProgramInfoLog must hit the client cache
+  // with zero commands written to the command buffer.
+  GLint log_len = 0;
+  gl_->GetProgramiv(kProgramId, GL_INFO_LOG_LENGTH, &log_len);
+  EXPECT_EQ(static_cast<GLint>(kInfoLog.size() + 1), log_len);
+  EXPECT_TRUE(NoCommandsWritten());
+
+  char out_buf[64] = {};
+  GLsizei written = 0;
+  gl_->GetProgramInfoLog(kProgramId, sizeof(out_buf), &written, out_buf);
+  EXPECT_EQ(static_cast<GLsizei>(kInfoLog.size()), written);
+  EXPECT_EQ(kInfoLog, std::string_view(out_buf, written));
+  EXPECT_TRUE(NoCommandsWritten());
+
+  // ValidateProgram must emit the command and invalidate the cached info log.
+  gl_->ValidateProgram(kProgramId);
+  EXPECT_FALSE(NoCommandsWritten());
+  ClearCommands();
+
+  // Subsequent GetProgramInfoLog must issue exactly one flush/IPC rather than
+  // returning the stale post-link log (and must not double-flush if empty).
+  EXPECT_CALL(*command_buffer(), OnFlush()).Times(1);
+  written = 0;
+  gl_->GetProgramInfoLog(kProgramId, sizeof(out_buf), &written, out_buf);
+  EXPECT_FALSE(NoCommandsWritten());
+}
+
 #include "gpu/command_buffer/client/gles2_implementation_unittest_autogen.h"
 
 }  // namespace gles2

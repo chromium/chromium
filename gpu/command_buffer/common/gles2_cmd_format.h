@@ -92,11 +92,22 @@ struct ProgramInput {
   uint32_t name_length;      // length of the name.
 };
 
+// Maximum program info log size (in bytes, excluding NUL terminator) included
+// in GetProgramInfoCHROMIUM and cached client-side in ProgramInfoManager.
+inline constexpr uint32_t kMaxCachedProgramInfoLogLength = 64 * 1024;
+
 // The format of the bucket filled out by GetProgramInfoCHROMIUM
 struct ProgramInfoHeader {
   uint32_t link_status;
   uint32_t num_attribs;
   uint32_t num_uniforms;
+  // Offset from ProgramInfoHeader to the program info log bytes (excluding NUL
+  // terminator). 0 indicates the info log was not included (e.g., invalid
+  // program or log exceeded kMaxCachedProgramInfoLogLength). Any offset >=
+  // sizeof(ProgramInfoHeader) means the info log is present (possibly empty
+  // when info_log_length == 0).
+  uint32_t info_log_offset;
+  uint32_t info_log_length;
   // ProgramInput inputs[num_attribs + num_uniforms];
 };
 
@@ -191,14 +202,18 @@ static_assert(offsetof(ProgramInput, name_offset) == 12,
 static_assert(offsetof(ProgramInput, name_length) == 16,
               "offset of ProgramInput.name_length should be 16");
 
-static_assert(sizeof(ProgramInfoHeader) == 12,
-              "size of ProgramInfoHeader should be 12");
+static_assert(sizeof(ProgramInfoHeader) == 20,
+              "size of ProgramInfoHeader should be 20");
 static_assert(offsetof(ProgramInfoHeader, link_status) == 0,
               "offset of ProgramInfoHeader.link_status should be 0");
 static_assert(offsetof(ProgramInfoHeader, num_attribs) == 4,
               "offset of ProgramInfoHeader.num_attribs should be 4");
 static_assert(offsetof(ProgramInfoHeader, num_uniforms) == 8,
               "offset of ProgramInfoHeader.num_uniforms should be 8");
+static_assert(offsetof(ProgramInfoHeader, info_log_offset) == 12,
+              "offset of ProgramInfoHeader.info_log_offset should be 12");
+static_assert(offsetof(ProgramInfoHeader, info_log_length) == 16,
+              "offset of ProgramInfoHeader.info_log_length should be 16");
 
 static_assert(sizeof(UniformBlockInfo) == 32,
               "size of UniformBlockInfo should be 32");

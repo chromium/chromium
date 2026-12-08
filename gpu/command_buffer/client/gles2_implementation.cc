@@ -1897,6 +1897,61 @@ bool GLES2Implementation::GetProgramivHelper(GLuint program,
   return got_value;
 }
 
+bool GLES2Implementation::GetProgramInfoLogHelper(GLuint program,
+                                                  std::string* infolog) {
+  helper_->SetBucketSize(kResultBucketId, 0);
+  helper_->GetProgramInfoLog(program, kResultBucketId);
+  return GetBucketAsString(kResultBucketId, infolog);
+}
+
+void GLES2Implementation::GetProgramInfoLog(GLuint program,
+                                            GLsizei bufsize,
+                                            GLsizei* length,
+                                            char* infolog) {
+  GPU_CLIENT_SINGLE_THREAD_CHECK();
+  GPU_CLIENT_VALIDATE_DESTINATION_OPTIONAL_INITALIZATION(GLsizei, length);
+  GPU_CLIENT_LOG("[" << GetLogPrefix() << "] glGetProgramInfoLog(" << program
+                     << ", " << bufsize << ", " << static_cast<void*>(length)
+                     << ", " << static_cast<void*>(infolog) << ")");
+  TRACE_EVENT0("gpu", "GLES2Implementation::GetProgramInfoLog");
+  if (bufsize < 0) {
+    SetGLError(GL_INVALID_VALUE, "glGetProgramInfoLog", "bufsize < 0");
+    return;
+  }
+  if (share_group_->program_info_manager()->GetCachedProgramInfoLog(
+          this, program, bufsize, length, infolog)) {
+    if (bufsize > 0 && infolog) {
+      GPU_CLIENT_LOG("------\n" << infolog << "\n------");
+    }
+    CheckGLError();
+    return;
+  }
+  std::string str;
+  GLsizei max_size = 0;
+  if (GetProgramInfoLogHelper(program, &str)) {
+    if (bufsize > 0 && infolog) {
+      max_size = std::min(static_cast<size_t>(bufsize) - 1, str.size());
+      UNSAFE_TODO(memcpy(infolog, str.c_str(), max_size));
+      UNSAFE_TODO(infolog[max_size] = '\0');
+      GPU_CLIENT_LOG("------\n" << infolog << "\n------");
+    }
+  }
+  if (length != nullptr) {
+    *length = max_size;
+  }
+  CheckGLError();
+}
+
+void GLES2Implementation::ValidateProgram(GLuint program) {
+  GPU_CLIENT_SINGLE_THREAD_CHECK();
+  GPU_CLIENT_LOG("[" << GetLogPrefix() << "] glValidateProgram(" << program
+                     << ")");
+  // glValidateProgram overwrites the program info log on the service side.
+  share_group_->program_info_manager()->InvalidateCachedInfoLog(program);
+  helper_->ValidateProgram(program);
+  CheckGLError();
+}
+
 GLint GLES2Implementation::GetFragDataIndexEXTHelper(GLuint program,
                                                      const char* name) {
   typedef cmds::GetFragDataIndexEXT::Result Result;

@@ -182,6 +182,7 @@ class GLES2_IMPL_EXPORT GLES2Implementation : public GLES2Interface,
 
   void GetProgramInfoCHROMIUMHelper(GLuint program,
                                     std::vector<int8_t>* result);
+  bool GetProgramInfoLogHelper(GLuint program, std::string* infolog);
   GLint GetAttribLocationHelper(GLuint program, const char* name);
   GLint GetUniformLocationHelper(GLuint program, const char* name);
   GLint GetFragDataIndexEXTHelper(GLuint program, const char* name);

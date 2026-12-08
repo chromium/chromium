@@ -4975,6 +4975,8 @@ class STRnHandler(TypeHandler):
 
   def WriteGLES2Implementation(self, func, f):
     """Overrriden from TypeHandler."""
+    if func.GetInfo('impl_func') is False:
+      return
     code_1 = """%(return_type)s %(prefix)sImplementation::%(func_name)s(
     %(args)s) {
   GPU_CLIENT_SINGLE_THREAD_CHECK();

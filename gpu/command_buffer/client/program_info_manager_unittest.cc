@@ -89,6 +89,8 @@ class ProgramInfoManagerTest : public testing::Test {
     data->header.link_status = 1;
     data->header.num_attribs = 0;
     data->header.num_uniforms = 2;
+    data->header.info_log_offset = 0;
+    data->header.info_log_length = 0;
     data->uniforms[0].type = GL_FLOAT;
     data->uniforms[0].size = 1;
     data->uniforms[0].location_offset =
@@ -655,6 +657,108 @@ TEST_F(ProgramInfoManagerTest, UpdateProgramInfoIgnoresStaleLinkCount) {
   const Program::UniformInfo* info = program_->GetUniformInfo(0);
   ASSERT_NE(nullptr, info);
   EXPECT_EQ(static_cast<GLenum>(GL_FLOAT_MAT4), info->type);
+}
+
+TEST_F(ProgramInfoManagerTest, UpdateES2CachesInfoLog) {
+  struct ProgramES2WithLog {
+    ProgramInfoHeader header;
+    char log[16];
+  };
+  constexpr std::string_view kWarning = "warn: precision";
+
+  // Non-empty info log on successful link.
+  ProgramES2WithLog data = {};
+  data.header.link_status = 1;
+  data.header.num_attribs = 0;
+  data.header.num_uniforms = 0;
+  data.header.info_log_offset = ComputeOffset(&data, data.log);
+  data.header.info_log_length = static_cast<uint32_t>(kWarning.size());
+  UNSAFE_TODO(memcpy(data.log, kWarning.data(), kWarning.size()));
+
+  std::vector<int8_t> result(sizeof(data));
+  base::as_writable_byte_span(result).copy_from(base::byte_span_from_ref(data));
+  EXPECT_FALSE(program_->IsCached(ProgramInfoManager::kInfoLog));
+  program_->UpdateES2(result);
+  EXPECT_TRUE(program_->IsCached(ProgramInfoManager::kES2));
+  EXPECT_TRUE(program_->IsCached(ProgramInfoManager::kInfoLog));
+
+  GLint log_length = -1;
+  EXPECT_TRUE(program_->GetProgramiv(GL_INFO_LOG_LENGTH, &log_length));
+  EXPECT_EQ(static_cast<GLint>(kWarning.size() + 1), log_length);
+  EXPECT_EQ(kWarning, program_->cached_info_log());
+
+  // Empty info log on a newly linked program must return GL_INFO_LOG_LENGTH=0.
+  program_ = nullptr;
+  program_info_manager_->CreateInfo(kClientProgramId);
+  {
+    base::AutoLock auto_lock(program_info_manager_->lock_);
+    program_ = program_info_manager_->GetProgramInfo(nullptr, kClientProgramId,
+                                                     ProgramInfoManager::kNone);
+    ASSERT_NE(nullptr, program_);
+  }
+  ProgramInfoHeader empty_log_header = {};
+  empty_log_header.link_status = 1;
+  empty_log_header.info_log_offset = sizeof(ProgramInfoHeader);
+  empty_log_header.info_log_length = 0;
+  std::vector<int8_t> empty_result(sizeof(empty_log_header));
+  base::as_writable_byte_span(empty_result)
+      .copy_from(base::byte_span_from_ref(empty_log_header));
+  program_->UpdateES2(empty_result);
+  EXPECT_TRUE(program_->IsCached(ProgramInfoManager::kInfoLog));
+  log_length = -1;
+  EXPECT_TRUE(program_->GetProgramiv(GL_INFO_LOG_LENGTH, &log_length));
+  EXPECT_EQ(0, log_length);
+  EXPECT_TRUE(program_->cached_info_log().empty());
+}
+
+TEST_F(ProgramInfoManagerTest, UpdateES2CachesInfoLogOnLinkFailure) {
+  struct FailedLinkData {
+    ProgramInfoHeader header;
+    char log[32];
+  };
+  constexpr std::string_view kError = "Varying v_uv type mismatch";
+  FailedLinkData data = {};
+  data.header.link_status = 0;
+  data.header.info_log_offset = ComputeOffset(&data, data.log);
+  data.header.info_log_length = static_cast<uint32_t>(kError.size());
+  UNSAFE_TODO(memcpy(data.log, kError.data(), kError.size()));
+
+  std::vector<int8_t> result(sizeof(data));
+  base::as_writable_byte_span(result).copy_from(base::byte_span_from_ref(data));
+  program_->UpdateES2(result);
+
+  EXPECT_FALSE(program_->IsCached(ProgramInfoManager::kES2));
+  EXPECT_TRUE(program_->IsCached(ProgramInfoManager::kInfoLog));
+  GLint log_length = -1;
+  EXPECT_TRUE(program_->GetProgramiv(GL_INFO_LOG_LENGTH, &log_length));
+  EXPECT_EQ(static_cast<GLint>(kError.size() + 1), log_length);
+  EXPECT_EQ(kError, program_->cached_info_log());
+}
+
+TEST_F(ProgramInfoManagerTest, InvalidateInfoLogIgnoresStaleAsyncPush) {
+  struct ProgramES2WithLog {
+    ProgramInfoHeader header;
+    char log[16];
+  };
+  constexpr std::string_view kLinkLog = "link warning";
+  ProgramES2WithLog data = {};
+  data.header.link_status = 1;
+  data.header.info_log_offset = ComputeOffset(&data, data.log);
+  data.header.info_log_length = static_cast<uint32_t>(kLinkLog.size());
+  UNSAFE_TODO(memcpy(data.log, kLinkLog.data(), kLinkLog.size()));
+
+  std::vector<int8_t> result(sizeof(data));
+  base::as_writable_byte_span(result).copy_from(base::byte_span_from_ref(data));
+
+  // Simulate glValidateProgram() arriving before async ReturnProgramInfoData.
+  program_info_manager_->InvalidateCachedInfoLog(kClientProgramId);
+  program_info_manager_->UpdateProgramInfo(kClientProgramId, 1u, result,
+                                           ProgramInfoManager::kES2);
+
+  // ES2 link metadata may still be cached, but the stale post-link info log
+  // must NOT overwrite the invalidated post-validate state.
+  EXPECT_TRUE(program_->IsCached(ProgramInfoManager::kES2));
+  EXPECT_FALSE(program_->IsCached(ProgramInfoManager::kInfoLog));
 }
 
 }  // namespace gles2

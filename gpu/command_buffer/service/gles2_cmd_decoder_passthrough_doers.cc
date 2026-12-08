@@ -4264,11 +4264,10 @@ error::Error GLES2DecoderPassthroughImpl::DoGetProgramInfoCHROMIUM(
   GLint link_status = 0;
   api()->glGetProgramivFn(service_program, GL_LINK_STATUS, &link_status);
 
-  ProgramInfoHeader header;
+  ProgramInfoHeader header = {};
   header.link_status = link_status;
   header.num_attribs = num_attributes;
   header.num_uniforms = num_uniforms;
-  InsertValueIntoBuffer(data, header, 0);
 
   GLint active_attribute_max_length = 0;
   api()->glGetProgramivFn(service_program, GL_ACTIVE_ATTRIBUTE_MAX_LENGTH,
@@ -4344,6 +4343,34 @@ error::Error GLES2DecoderPassthroughImpl::DoGetProgramInfoCHROMIUM(
                            (buffer_block_size * uniform_index))
                               .ValueOrDie());
   }
+
+  // Include the program info log (up to kMaxCachedProgramInfoLogLength bytes)
+  // so clients can serve glGetProgramiv(GL_INFO_LOG_LENGTH) and
+  // glGetProgramInfoLog() without extra synchronous GPU round-trips.
+  GLint info_log_len = 0;
+  api()->glGetProgramivFn(service_program, GL_INFO_LOG_LENGTH, &info_log_len);
+  if (info_log_len == 0) {
+    header.info_log_offset = base::checked_cast<uint32_t>(data->size());
+    header.info_log_length = 0;
+  } else if (info_log_len > 0 && static_cast<uint32_t>(info_log_len) <=
+                                     kMaxCachedProgramInfoLogLength + 1) {
+    std::vector<char> info_log_buf(info_log_len, 0);
+    GLsizei written_len = 0;
+    api()->glGetProgramInfoLogFn(service_program, info_log_len, &written_len,
+                                 info_log_buf.data());
+    DCHECK_LE(written_len, info_log_len);
+    const uint32_t log_bytes =
+        written_len > 0 ? static_cast<uint32_t>(written_len) : 0u;
+    if (log_bytes <= kMaxCachedProgramInfoLogLength) {
+      header.info_log_offset = base::checked_cast<uint32_t>(data->size());
+      header.info_log_length = log_bytes;
+      if (log_bytes > 0) {
+        AppendStringToBuffer(data, info_log_buf.data(), log_bytes);
+      }
+    }
+  }
+
+  InsertValueIntoBuffer(data, header, 0);
 
   return error::kNoError;
 }

@@ -9,6 +9,7 @@
 #include <stdint.h>
 
 #include <string>
+#include <string_view>
 #include <unordered_map>
 #include <vector>
 
@@ -30,8 +31,17 @@ class GLES2_IMPL_EXPORT ProgramInfoManager {
 
   void DeleteInfo(GLuint program);
 
+  // Clears cached info log on glValidateProgram (glLinkProgram uses CreateInfo).
+  void InvalidateCachedInfoLog(GLuint program);
+
   bool GetProgramiv(
       GLES2Implementation* gl, GLuint program, GLenum pname, GLint* params);
+
+  bool GetCachedProgramInfoLog(GLES2Implementation* gl,
+                               GLuint program,
+                               GLsizei bufsize,
+                               GLsizei* length,
+                               char* infolog);
 
   GLint GetAttribLocation(
       GLES2Implementation* gl, GLuint program, const char* name);
@@ -92,6 +102,7 @@ class GLES2_IMPL_EXPORT ProgramInfoManager {
     kES3UniformBlocks,
     kES3TransformFeedbackVaryings,
     kES3Uniformsiv,
+    kInfoLog,
     kNone,
   };
 
@@ -104,6 +115,11 @@ class GLES2_IMPL_EXPORT ProgramInfoManager {
   friend class ProgramInfoManagerTest;
 
   FRIEND_TEST_ALL_PREFIXES(ProgramInfoManagerTest, UpdateES2);
+  FRIEND_TEST_ALL_PREFIXES(ProgramInfoManagerTest, UpdateES2CachesInfoLog);
+  FRIEND_TEST_ALL_PREFIXES(ProgramInfoManagerTest,
+                           UpdateES2CachesInfoLogOnLinkFailure);
+  FRIEND_TEST_ALL_PREFIXES(ProgramInfoManagerTest,
+                           InvalidateInfoLogIgnoresStaleAsyncPush);
   FRIEND_TEST_ALL_PREFIXES(ProgramInfoManagerTest, UpdateES3UniformBlocks);
   FRIEND_TEST_ALL_PREFIXES(ProgramInfoManagerTest,
                            UpdateES3TransformFeedbackVaryings);
@@ -216,12 +232,19 @@ class GLES2_IMPL_EXPORT ProgramInfoManager {
     // Updates the ES3 TransformFeedbackVaryings info after a successful link.
     void UpdateES3TransformFeedbackVaryings(base::span<const int8_t> result);
 
+    void UpdateCachedInfoLog(std::string_view info_log);
+    void InvalidateCachedInfoLog();
+    const std::string& cached_info_log() const { return info_log_; }
+
     bool IsCached(ProgramInfoType type) const;
 
     uint32_t link_count() const { return link_count_; }
+    uint32_t validate_count() const { return validate_count_; }
 
    private:
     bool cached_es2_;
+    bool cached_info_log_ = false;
+    std::string info_log_;
 
     GLsizei max_attrib_name_length_;
 
@@ -261,6 +284,7 @@ class GLES2_IMPL_EXPORT ProgramInfoManager {
     std::unordered_map<std::string, GLint> frag_data_indices_;
 
     uint32_t link_count_ = 0;
+    uint32_t validate_count_ = 0;
   };
 
   Program* GetProgramInfo(GLES2Implementation* gl,

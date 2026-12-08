@@ -2372,6 +2372,7 @@ _FUNCTION_INFO = {
   },
   'GetProgramInfoLog': {
     'type': 'STRn',
+    'impl_func': False,
     'expectation': False,
   },
   'GetRenderbufferParameteriv': {
@@ -3273,7 +3274,10 @@ _FUNCTION_INFO = {
     'type': 'Bind',
     'decoder_func': 'DoUseProgram',
   },
-  'ValidateProgram': {'decoder_func': 'DoValidateProgram'},
+  'ValidateProgram': {
+    'decoder_func': 'DoValidateProgram',
+    'impl_func': False,
+  },
   'VertexAttrib1f': {'decoder_func': 'DoVertexAttrib1f'},
   'VertexAttrib1fv': {
     'type': 'PUT',

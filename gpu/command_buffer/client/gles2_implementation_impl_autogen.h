@@ -1223,33 +1223,6 @@ void GLES2Implementation::GetProgramiv(GLuint program,
   });
   CheckGLError();
 }
-void GLES2Implementation::GetProgramInfoLog(GLuint program,
-                                            GLsizei bufsize,
-                                            GLsizei* length,
-                                            char* infolog) {
-  GPU_CLIENT_SINGLE_THREAD_CHECK();
-  GPU_CLIENT_VALIDATE_DESTINATION_OPTIONAL_INITALIZATION(GLsizei, length);
-  GPU_CLIENT_LOG("[" << GetLogPrefix() << "] glGetProgramInfoLog" << "("
-                     << program << ", " << bufsize << ", "
-                     << static_cast<void*>(length) << ", "
-                     << static_cast<void*>(infolog) << ")");
-  helper_->SetBucketSize(kResultBucketId, 0);
-  helper_->GetProgramInfoLog(program, kResultBucketId);
-  std::string str;
-  GLsizei max_size = 0;
-  if (GetBucketAsString(kResultBucketId, &str)) {
-    if (bufsize > 0) {
-      max_size = std::min(static_cast<size_t>(bufsize) - 1, str.size());
-      UNSAFE_TODO(memcpy(infolog, str.c_str(), max_size));
-      UNSAFE_TODO(infolog[max_size] = '\0');
-      GPU_CLIENT_LOG("------\n" << infolog << "\n------");
-    }
-  }
-  if (length != nullptr) {
-    *length = max_size;
-  }
-  CheckGLError();
-}
 void GLES2Implementation::GetRenderbufferParameteriv(GLenum target,
                                                      GLenum pname,
                                                      GLint* params) {
@@ -2826,14 +2799,6 @@ void GLES2Implementation::UseProgram(GLuint program) {
     return;
   }
   UseProgramHelper(program);
-  CheckGLError();
-}
-
-void GLES2Implementation::ValidateProgram(GLuint program) {
-  GPU_CLIENT_SINGLE_THREAD_CHECK();
-  GPU_CLIENT_LOG("[" << GetLogPrefix() << "] glValidateProgram(" << program
-                     << ")");
-  helper_->ValidateProgram(program);
   CheckGLError();
 }
 

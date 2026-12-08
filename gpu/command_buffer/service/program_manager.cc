@@ -1834,16 +1834,23 @@ void Program::GetProgramInfo(
     total_string_size += info.name.size();
   }
 
+  const std::string* log = log_info();
+  const bool include_info_log =
+      !log || log->size() <= kMaxCachedProgramInfoLogLength;
+  const uint32_t info_log_length =
+      (include_info_log && log) ? static_cast<uint32_t>(log->size()) : 0u;
+
   uint32_t num_inputs = attrib_infos_.size() + uniform_infos_.size();
   uint32_t input_size = num_inputs * sizeof(ProgramInput);
   uint32_t location_size = num_locations * sizeof(int32_t);
   uint32_t size = sizeof(ProgramInfoHeader) + input_size + location_size +
-                  total_string_size;
+                  total_string_size + info_log_length;
 
   bucket->SetSize(size);
   const uint32_t inputs_offset = sizeof(ProgramInfoHeader);
   const uint32_t locations_offset = inputs_offset + input_size;
   const uint32_t strings_offset = locations_offset + location_size;
+  const uint32_t info_log_offset = strings_offset + total_string_size;
   ProgramInfoHeader& header =
       bucket->GetDataAsSpan<ProgramInfoHeader>(0, 1u)[0];
   base::span<ProgramInput> inputs =
@@ -1856,6 +1863,8 @@ void Program::GetProgramInfo(
   header.link_status = link_status_;
   header.num_attribs = attrib_infos_.size();
   header.num_uniforms = uniform_infos_.size();
+  header.info_log_offset = include_info_log ? info_log_offset : 0u;
+  header.info_log_length = info_log_length;
 
   size_t input_index = 0;
   size_t location_index = 0;
@@ -1896,7 +1905,13 @@ void Program::GetProgramInfo(
   // NOTE: currently we do not pass fragment input infos through the program
   // info call, because they are not exposed through any getter function.
 
-  DCHECK_EQ(strings_offset + string_writer.num_written(), size);
+  if (info_log_length > 0) {
+    base::span<uint8_t> info_log_dest =
+        bucket->GetDataAsByteSpan(info_log_offset, info_log_length);
+    info_log_dest.copy_from(base::as_byte_span(*log));
+  }
+
+  DCHECK_EQ(info_log_offset + info_log_length, size);
 }
 
 bool Program::GetUniformBlocks(CommonDecoder::Bucket* bucket) const {

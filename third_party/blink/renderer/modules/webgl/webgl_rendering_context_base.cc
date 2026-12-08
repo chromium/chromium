@@ -4561,6 +4561,7 @@ ScriptValue WebGLRenderingContextBase::getProgramParameter(
 }
 
 String WebGLRenderingContextBase::getProgramInfoLog(WebGLProgram* program) {
+  TRACE_EVENT0("gpu", "WebGLRenderingContextBase::getProgramInfoLog");
   if (!ValidateWebGLProgramOrShader("getProgramInfoLog", program))
     return String();
   GLStringQuery query(ContextGL());

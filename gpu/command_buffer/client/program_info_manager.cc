@@ -11,9 +11,14 @@
 #include <string_view>
 
 #include "base/compiler_specific.h"
+#include "base/feature_list.h"
 #include "base/memory/raw_span.h"
 
 namespace {
+
+// Kill switch for caching program info logs and GL_INFO_LOG_LENGTH in
+// ProgramInfoManager.
+BASE_FEATURE(kCacheProgramInfoLog, base::FEATURE_ENABLED_BY_DEFAULT);
 
 // Loads a value from type `T` from `data` at `offset`. The location need not be
 // aligned for `T`.
@@ -257,6 +262,10 @@ bool ProgramInfoManager::Program::GetProgramiv(
     case GL_LINK_STATUS:
       *params = static_cast<GLint>(link_status_);
       return true;
+    case GL_INFO_LOG_LENGTH:
+      *params =
+          info_log_.empty() ? 0 : static_cast<GLint>(info_log_.size() + 1);
+      return true;
     case GL_ACTIVE_ATTRIBUTES:
       *params = static_cast<GLint>(attrib_infos_.size());
       return true;
@@ -402,14 +411,21 @@ bool ProgramInfoManager::Program::GetUniformsiv(
 }
 
 void ProgramInfoManager::Program::UpdateES2(base::span<const int8_t> result) {
-  if (cached_es2_) {
-    return;
-  }
-  if (result.empty()) {
+  if (result.size() < sizeof(ProgramInfoHeader)) {
     // This should only happen on a lost context.
     return;
   }
   auto header = Load<ProgramInfoHeader>(result, 0);
+  if (validate_count_ == 0 && !cached_info_log_ &&
+      header.info_log_offset >= sizeof(ProgramInfoHeader) &&
+      header.info_log_offset <= result.size() &&
+      header.info_log_length <= result.size() - header.info_log_offset) {
+    UpdateCachedInfoLog(ToStringView(
+        result.subspan(header.info_log_offset, header.info_log_length)));
+  }
+  if (cached_es2_) {
+    return;
+  }
   link_status_ = header.link_status != 0;
   if (!link_status_) {
     return;
@@ -592,6 +608,18 @@ void ProgramInfoManager::Program::UpdateES3TransformFeedbackVaryings(
   cached_es3_transform_feedback_varyings_ = true;
 }
 
+void ProgramInfoManager::Program::UpdateCachedInfoLog(
+    std::string_view info_log) {
+  info_log_.assign(info_log);
+  cached_info_log_ = true;
+}
+
+void ProgramInfoManager::Program::InvalidateCachedInfoLog() {
+  ++validate_count_;
+  cached_info_log_ = false;
+  info_log_.clear();
+}
+
 bool ProgramInfoManager::Program::IsCached(ProgramInfoType type) const {
   switch (type) {
     case kES2:
@@ -602,6 +630,8 @@ bool ProgramInfoManager::Program::IsCached(ProgramInfoType type) const {
       return cached_es3_transform_feedback_varyings_;
     case kES3Uniformsiv:
       return cached_es3_uniformsiv_;
+    case kInfoLog:
+      return cached_info_log_;
     case kNone:
       return true;
     default:
@@ -624,6 +654,47 @@ ProgramInfoManager::Program* ProgramInfoManager::GetProgramInfo(
   Program* info = &it->second;
   if (info->IsCached(type))
     return info;
+
+  if (type == kInfoLog) {
+    const uint32_t expected_link_count = info->link_count();
+    const uint32_t expected_validate_count = info->validate_count();
+    if (expected_validate_count == 0) {
+      std::vector<int8_t> result;
+      {
+        base::AutoUnlock unlock(lock_);
+        // lock_ can't be held across IPC call or else it may deadlock in
+        // pepper. http://crbug.com/418651
+        gl->GetProgramInfoCHROMIUMHelper(program, &result);
+      }
+      it = program_infos_.find(program);
+      if (it == program_infos_.end() ||
+          it->second.link_count() != expected_link_count) {
+        return nullptr;
+      }
+      info = &it->second;
+      info->UpdateES2(result);
+      return info->IsCached(kInfoLog) ? info : nullptr;
+    }
+
+    std::string log;
+    bool ok = false;
+    {
+      base::AutoUnlock unlock(lock_);
+      ok = gl->GetProgramInfoLogHelper(program, &log);
+    }
+    if (!ok || log.size() > kMaxCachedProgramInfoLogLength) {
+      return nullptr;
+    }
+    it = program_infos_.find(program);
+    if (it == program_infos_.end() ||
+        it->second.link_count() != expected_link_count ||
+        it->second.validate_count() != expected_validate_count) {
+      return nullptr;
+    }
+    info = &it->second;
+    info->UpdateCachedInfoLog(log);
+    return info;
+  }
 
   using FetchFunction =
       void (GLES2Implementation::*)(GLuint, std::vector<int8_t>*);
@@ -693,6 +764,14 @@ void ProgramInfoManager::DeleteInfo(GLuint program) {
   program_infos_.erase(program);
 }
 
+void ProgramInfoManager::InvalidateCachedInfoLog(GLuint program) {
+  base::AutoLock auto_lock(lock_);
+  auto it = program_infos_.find(program);
+  if (it != program_infos_.end()) {
+    it->second.InvalidateCachedInfoLog();
+  }
+}
+
 bool ProgramInfoManager::GetProgramiv(
     GLES2Implementation* gl, GLuint program, GLenum pname, GLint* params) {
   base::AutoLock auto_lock(lock_);
@@ -704,6 +783,12 @@ bool ProgramInfoManager::GetProgramiv(
     case GL_ACTIVE_UNIFORM_MAX_LENGTH:
     case GL_LINK_STATUS:
       type = kES2;
+      break;
+    case GL_INFO_LOG_LENGTH:
+      if (!base::FeatureList::IsEnabled(kCacheProgramInfoLog)) {
+        return false;
+      }
+      type = kInfoLog;
       break;
     case GL_ACTIVE_UNIFORM_BLOCKS:
     case GL_ACTIVE_UNIFORM_BLOCK_MAX_NAME_LENGTH:
@@ -722,6 +807,60 @@ bool ProgramInfoManager::GetProgramiv(
     return false;
   }
   return info->GetProgramiv(pname, params);
+}
+
+bool ProgramInfoManager::GetCachedProgramInfoLog(GLES2Implementation* gl,
+                                                 GLuint program,
+                                                 GLsizei bufsize,
+                                                 GLsizei* length,
+                                                 char* infolog) {
+  if (!base::FeatureList::IsEnabled(kCacheProgramInfoLog)) {
+    return false;
+  }
+  base::AutoLock auto_lock(lock_);
+  auto it = program_infos_.find(program);
+  if (it == program_infos_.end()) {
+    return false;
+  }
+  Program* info = &it->second;
+  if (info->IsCached(kInfoLog)) {
+    FillNameAndLength(bufsize, length, infolog, info->cached_info_log());
+    return true;
+  }
+  if (info->validate_count() == 0) {
+    info = GetProgramInfo(gl, program, kInfoLog);
+    if (!info) {
+      return false;
+    }
+    FillNameAndLength(bufsize, length, infolog, info->cached_info_log());
+    return true;
+  }
+
+  // ValidateProgram was called since LinkProgram: fetch the info log directly
+  // once, cache it if within bounds and still current, and always return true
+  // so the caller does not issue a duplicate IPC on failure or oversize logs.
+  const uint32_t expected_link_count = info->link_count();
+  const uint32_t expected_validate_count = info->validate_count();
+  std::string log;
+  bool ok = false;
+  {
+    base::AutoUnlock unlock(lock_);
+    ok = gl->GetProgramInfoLogHelper(program, &log);
+  }
+  if (ok) {
+    if (log.size() <= kMaxCachedProgramInfoLogLength) {
+      it = program_infos_.find(program);
+      if (it != program_infos_.end() &&
+          it->second.link_count() == expected_link_count &&
+          it->second.validate_count() == expected_validate_count) {
+        it->second.UpdateCachedInfoLog(log);
+      }
+    }
+    FillNameAndLength(bufsize, length, infolog, log);
+  } else if (length) {
+    *length = 0;
+  }
+  return true;
 }
 
 bool ProgramInfoManager::GetActiveUniformsiv(
