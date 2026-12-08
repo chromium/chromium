@@ -419,13 +419,6 @@ public final class ChromePreferenceKeys {
     public static final String HOMEPAGE_SELECTION_POLICY_STATE =
             "Chrome.Policy.HomepageSelectionPolicyState";
 
-    /** Used for get image descriptions feature, track "Just once"/"Don't ask again" choice. */
-    public static final String IMAGE_DESCRIPTIONS_JUST_ONCE_COUNT =
-            "Chrome.ImageDescriptions.JustOnceCount";
-
-    public static final String IMAGE_DESCRIPTIONS_DONT_ASK_AGAIN =
-            "Chrome.ImageDescriptions.DontAskAgain";
-
     // DYNAMIC_SHORTCUTS_ADDED used to only track the incognito launcher shortcut, thus the
     // "incognito-" prefix. The string should NOT be changed without some sort of migration.
     public static final String DYNAMIC_SHORTCUTS_ADDED = "incognito-shortcut-added";
@@ -1069,8 +1062,10 @@ public final class ChromePreferenceKeys {
                 HOMEPAGE_USE_CHROME_NTP,
                 HOMEPAGE_PARTNER_CUSTOMIZED_DEFAULT_GURL,
                 HOMEPAGE_SELECTION_POLICY_STATE,
-                IMAGE_DESCRIPTIONS_JUST_ONCE_COUNT,
-                IMAGE_DESCRIPTIONS_DONT_ASK_AGAIN,
+                // Migrated 12/2026 to prefs::kImageDescriptionsJustOnceCount.
+                "Chrome.ImageDescriptions.JustOnceCount",
+                // Migrated 12/2026 to prefs::kImageDescriptionsDontAskAgain.
+                "Chrome.ImageDescriptions.DontAskAgain",
                 // Migrated 12/2026 to prefs::kIncognitoReauthPromoCardEnabled.
                 "Chrome.IncognitoReauth.PromoCardEnabled",
                 // Migrated 12/2026 to prefs::kIncognitoReauthPromoShowCount.

@@ -51,6 +51,18 @@ inline constexpr char kHistoryAppSpecificInfoSeen[] =
 // Android SharedPreferences key "history_home_show_info".
 inline constexpr char kHistoryHomeShowInfo[] = "history.home_show_info";
 
+// Boolean that is true if the user chose "Don't ask again" in the image
+// descriptions dialog. Migrated from the Android SharedPreferences key
+// "Chrome.ImageDescriptions.DontAskAgain".
+inline constexpr char kImageDescriptionsDontAskAgain[] =
+    "image_descriptions.dont_ask_again";
+
+// Integer counting how many times the user chose "Just once" in the image
+// descriptions dialog. Migrated from the Android SharedPreferences key
+// "Chrome.ImageDescriptions.JustOnceCount".
+inline constexpr char kImageDescriptionsJustOnceCount[] =
+    "image_descriptions.just_once_count";
+
 // Boolean that is true while the Incognito reauth promo card may be shown in
 // the Incognito tab switcher. Set to false once the promo is accepted,
 // dismissed or has been shown too many times. Migrated from the Android

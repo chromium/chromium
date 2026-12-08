@@ -36,12 +36,12 @@ public interface ImageDescriptionsControllerDelegate {
 
     /**
      * Get image descriptions once. Calling this method will fetch image descriptions one time for
-     * the currently opened tab. It will not save any settings to the current profile and is
-     * considered a one-off use of the feature. The method allows for setting the "Don't ask again"
-     * option in shared prefs so users can easily fetch one-off descriptions bypassing the dialog.
+     * the currently opened tab without enabling the feature, as a one-off use. It counts one-off
+     * uses and can set the "Don't ask again" option in the original profile's prefs, so users can
+     * easily fetch one-off descriptions bypassing the dialog.
      *
-     * @param dontAskAgain  Boolean - whether or not to ask again before next one-off use.
-     * @param webContents   WebContents - The web contents of the tab to get descriptions for.
+     * @param dontAskAgain Boolean - whether or not to ask again before next one-off use.
+     * @param webContents WebContents - The web contents of the tab to get descriptions for.
      */
     void getImageDescriptionsJustOnce(boolean dontAskAgain, WebContents webContents);
 }

@@ -5,9 +5,7 @@
 package org.chromium.chrome.browser.image_descriptions;
 
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyInt;
-import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
@@ -29,17 +27,13 @@ import org.robolectric.Robolectric;
 import org.robolectric.annotation.Config;
 import org.robolectric.shadows.ShadowToast;
 
-import org.chromium.base.shared_preferences.SharedPreferencesManager;
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.chrome.browser.device.DeviceConditions;
-import org.chromium.chrome.browser.preferences.ChromePreferenceKeys;
-import org.chromium.chrome.browser.preferences.ChromeSharedPreferences;
 import org.chromium.chrome.browser.preferences.Pref;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.profiles.ProfileJni;
 import org.chromium.components.prefs.PrefService;
 import org.chromium.components.user_prefs.UserPrefs;
-import org.chromium.components.user_prefs.UserPrefsJni;
 import org.chromium.content_public.browser.test.mock.MockWebContents;
 import org.chromium.net.ConnectionType;
 import org.chromium.ui.modaldialog.ModalDialogManager;
@@ -53,19 +47,17 @@ public class ImageDescriptionsControllerUnitTest {
 
     @Mock private ImageDescriptionsController.Natives mControllerJniMock;
 
-    @Mock private UserPrefs.Natives mUserPrefsJniMock;
-
     @Mock private Profile mProfile;
+    @Mock private Profile mIncognitoProfile;
     @Mock private Profile.Natives mProfileJniMock;
 
-    @Mock private PrefService mPrefService;
+    private final PrefService mPrefService = PrefService.createForTesting();
 
     @Mock private ModalDialogManager mModalDialogManager;
 
     @Mock private MockWebContents mWebContents;
 
     private Activity mActivity;
-    private SharedPreferencesManager mManager;
     private ImageDescriptionsController mController;
     private ImageDescriptionsControllerDelegate mDelegate;
 
@@ -80,12 +72,9 @@ public class ImageDescriptionsControllerUnitTest {
         when(mProfileJniMock.fromWebContents(mWebContents)).thenReturn(mProfile);
         when(mProfile.getOriginalProfile()).thenReturn(mProfile);
 
-        UserPrefsJni.setInstanceForTesting(mUserPrefsJniMock);
-        when(mUserPrefsJniMock.get(mProfile)).thenReturn(mPrefService);
+        UserPrefs.setPrefServiceForTesting(mProfile, mPrefService);
 
         ImageDescriptionsControllerJni.setInstanceForTesting(mControllerJniMock);
-
-        resetSharedPreferences();
 
         mController = ImageDescriptionsController.getInstance();
         mDelegate = ImageDescriptionsController.getInstance().getDelegate();
@@ -96,10 +85,11 @@ public class ImageDescriptionsControllerUnitTest {
         DeviceConditions.sForceConnectionTypeForTesting = false;
     }
 
-    private void resetSharedPreferences() {
-        mManager = ChromeSharedPreferences.getInstance();
-        mManager.removeKey(ChromePreferenceKeys.IMAGE_DESCRIPTIONS_JUST_ONCE_COUNT);
-        mManager.removeKey(ChromePreferenceKeys.IMAGE_DESCRIPTIONS_DONT_ASK_AGAIN);
+    private void assertImageDescriptionsSettings(boolean enabled, boolean onlyOnWifi) {
+        Assert.assertEquals(
+                enabled, mPrefService.getBoolean(Pref.ACCESSIBILITY_IMAGE_LABELS_ENABLED_ANDROID));
+        Assert.assertEquals(
+                onlyOnWifi, mPrefService.getBoolean(Pref.ACCESSIBILITY_IMAGE_LABELS_ONLY_ON_WIFI));
     }
 
     private void simulateMenuItemClick() {
@@ -108,104 +98,104 @@ public class ImageDescriptionsControllerUnitTest {
     }
 
     @Test
-    public void testSharedPrefs_justOnceCounter() {
+    public void testUserPrefs_justOnceCounter() {
         mDelegate.getImageDescriptionsJustOnce(false, mWebContents);
-        Assert.assertEquals(
-                1, mManager.readInt(ChromePreferenceKeys.IMAGE_DESCRIPTIONS_JUST_ONCE_COUNT));
+        Assert.assertEquals(1, mPrefService.getInteger(Pref.IMAGE_DESCRIPTIONS_JUST_ONCE_COUNT));
         Assert.assertFalse(
                 "Don't ask again should only be true if our just once count is >= 3",
-                mController.shouldShowDontAskAgainOption());
+                mController.shouldShowDontAskAgainOption(mProfile));
 
         mDelegate.getImageDescriptionsJustOnce(false, mWebContents);
-        Assert.assertEquals(
-                2, mManager.readInt(ChromePreferenceKeys.IMAGE_DESCRIPTIONS_JUST_ONCE_COUNT));
+        Assert.assertEquals(2, mPrefService.getInteger(Pref.IMAGE_DESCRIPTIONS_JUST_ONCE_COUNT));
         Assert.assertFalse(
                 "Don't ask again should only be true if our just once count is >= 3",
-                mController.shouldShowDontAskAgainOption());
+                mController.shouldShowDontAskAgainOption(mProfile));
 
         mDelegate.getImageDescriptionsJustOnce(false, mWebContents);
-        Assert.assertEquals(
-                3, mManager.readInt(ChromePreferenceKeys.IMAGE_DESCRIPTIONS_JUST_ONCE_COUNT));
+        Assert.assertEquals(3, mPrefService.getInteger(Pref.IMAGE_DESCRIPTIONS_JUST_ONCE_COUNT));
         Assert.assertTrue(
                 "Don't ask again should be true since our just once count is >= 3",
-                mController.shouldShowDontAskAgainOption());
+                mController.shouldShowDontAskAgainOption(mProfile));
     }
 
     @Test
-    public void testSharedPrefs_dontAskAgain() {
+    public void testUserPrefs_dontAskAgain() {
         Assert.assertFalse(
                 "By default, dont ask again should be false",
-                mManager.readBoolean(
-                        ChromePreferenceKeys.IMAGE_DESCRIPTIONS_DONT_ASK_AGAIN, false));
+                mPrefService.getBoolean(Pref.IMAGE_DESCRIPTIONS_DONT_ASK_AGAIN));
 
         mDelegate.getImageDescriptionsJustOnce(true, mWebContents);
 
         Assert.assertTrue(
                 "After user sets dont ask again, value should stay true",
-                mManager.readBoolean(
-                        ChromePreferenceKeys.IMAGE_DESCRIPTIONS_DONT_ASK_AGAIN, false));
+                mPrefService.getBoolean(Pref.IMAGE_DESCRIPTIONS_DONT_ASK_AGAIN));
+    }
+
+    @Test
+    public void testUserPrefs_incognitoUsesOriginalProfile() {
+        when(mProfileJniMock.fromWebContents(mWebContents)).thenReturn(mIncognitoProfile);
+        when(mIncognitoProfile.getOriginalProfile()).thenReturn(mProfile);
+
+        mDelegate.getImageDescriptionsJustOnce(true, mWebContents);
+
+        Assert.assertEquals(1, mPrefService.getInteger(Pref.IMAGE_DESCRIPTIONS_JUST_ONCE_COUNT));
+        Assert.assertTrue(mPrefService.getBoolean(Pref.IMAGE_DESCRIPTIONS_DONT_ASK_AGAIN));
     }
 
     @Test
     public void testUserPrefs_userEnablesFeature() {
-        when(mPrefService.getBoolean(Pref.ACCESSIBILITY_IMAGE_LABELS_ENABLED_ANDROID))
-                .thenReturn(false);
+        mPrefService.setBoolean(Pref.ACCESSIBILITY_IMAGE_LABELS_ENABLED_ANDROID, false);
+        // The registered default.
+        mPrefService.setBoolean(Pref.ACCESSIBILITY_IMAGE_LABELS_ONLY_ON_WIFI, true);
         Assert.assertFalse(
                 "Image descriptions should be disabled by default",
                 mController.imageDescriptionsEnabled(mProfile));
 
         mDelegate.enableImageDescriptions(mProfile);
         mDelegate.setOnlyOnWifiRequirement(false, mProfile);
-        verify(mPrefService, times(1))
-                .setBoolean(Pref.ACCESSIBILITY_IMAGE_LABELS_ENABLED_ANDROID, true);
-        verify(mPrefService, times(1))
-                .setBoolean(Pref.ACCESSIBILITY_IMAGE_LABELS_ONLY_ON_WIFI, false);
+        Assert.assertTrue(mPrefService.getBoolean(Pref.ACCESSIBILITY_IMAGE_LABELS_ENABLED_ANDROID));
+        Assert.assertFalse(mPrefService.getBoolean(Pref.ACCESSIBILITY_IMAGE_LABELS_ONLY_ON_WIFI));
 
         mDelegate.setOnlyOnWifiRequirement(true, mProfile);
-        verify(mPrefService, times(1))
-                .setBoolean(Pref.ACCESSIBILITY_IMAGE_LABELS_ONLY_ON_WIFI, true);
+        Assert.assertTrue(mPrefService.getBoolean(Pref.ACCESSIBILITY_IMAGE_LABELS_ONLY_ON_WIFI));
     }
 
     @Test
     public void testUserPrefs_userDisablesFeature() {
-        when(mPrefService.getBoolean(Pref.ACCESSIBILITY_IMAGE_LABELS_ENABLED_ANDROID))
-                .thenReturn(true);
+        mPrefService.setBoolean(Pref.ACCESSIBILITY_IMAGE_LABELS_ENABLED_ANDROID, true);
         Assert.assertTrue(
                 "Image descriptions should be enabled",
                 mController.imageDescriptionsEnabled(mProfile));
 
         mDelegate.disableImageDescriptions(mProfile);
-        verify(mPrefService, times(1))
-                .setBoolean(Pref.ACCESSIBILITY_IMAGE_LABELS_ENABLED_ANDROID, false);
+        Assert.assertFalse(
+                mPrefService.getBoolean(Pref.ACCESSIBILITY_IMAGE_LABELS_ENABLED_ANDROID));
     }
 
     @Test
     public void testUserPrefs_userGetsDescriptionsJustOnce() {
-        when(mPrefService.getBoolean(Pref.ACCESSIBILITY_IMAGE_LABELS_ENABLED_ANDROID))
-                .thenReturn(false);
+        mPrefService.setBoolean(Pref.ACCESSIBILITY_IMAGE_LABELS_ENABLED_ANDROID, false);
         Assert.assertFalse(
                 "Image descriptions should be disabled by default",
                 mController.imageDescriptionsEnabled(mProfile));
 
         mDelegate.getImageDescriptionsJustOnce(false, mWebContents);
-        verify(mPrefService, never()).setBoolean(anyString(), anyBoolean());
+        assertImageDescriptionsSettings(false, false);
         verify(mControllerJniMock, times(1)).getImageDescriptionsOnce(mWebContents);
     }
 
     @Test
     public void testMenuItemSelected_featureEnabled() {
-        when(mPrefService.getBoolean(Pref.ACCESSIBILITY_IMAGE_LABELS_ENABLED_ANDROID))
-                .thenReturn(true);
-        when(mPrefService.getBoolean(Pref.ACCESSIBILITY_IMAGE_LABELS_ONLY_ON_WIFI))
-                .thenReturn(false);
+        mPrefService.setBoolean(Pref.ACCESSIBILITY_IMAGE_LABELS_ENABLED_ANDROID, true);
+        mPrefService.setBoolean(Pref.ACCESSIBILITY_IMAGE_LABELS_ONLY_ON_WIFI, false);
         Assert.assertTrue(
                 "Image descriptions should be enabled",
                 mController.imageDescriptionsEnabled(mProfile));
 
         simulateMenuItemClick();
 
-        verify(mPrefService, times(1))
-                .setBoolean(Pref.ACCESSIBILITY_IMAGE_LABELS_ENABLED_ANDROID, false);
+        Assert.assertFalse(
+                mPrefService.getBoolean(Pref.ACCESSIBILITY_IMAGE_LABELS_ENABLED_ANDROID));
         verify(mModalDialogManager, never()).showDialog(any(), anyInt());
 
         Assert.assertTrue(
@@ -217,10 +207,8 @@ public class ImageDescriptionsControllerUnitTest {
     @Test
     public void testMenuItemSelected_featureEnabled_onlyOnWifi_ethernetConnected()
             throws Exception {
-        when(mPrefService.getBoolean(Pref.ACCESSIBILITY_IMAGE_LABELS_ENABLED_ANDROID))
-                .thenReturn(true);
-        when(mPrefService.getBoolean(Pref.ACCESSIBILITY_IMAGE_LABELS_ONLY_ON_WIFI))
-                .thenReturn(true);
+        mPrefService.setBoolean(Pref.ACCESSIBILITY_IMAGE_LABELS_ENABLED_ANDROID, true);
+        mPrefService.setBoolean(Pref.ACCESSIBILITY_IMAGE_LABELS_ONLY_ON_WIFI, true);
         Assert.assertTrue(
                 "Image descriptions should be enabled",
                 mController.imageDescriptionsEnabled(mProfile));
@@ -234,8 +222,8 @@ public class ImageDescriptionsControllerUnitTest {
 
         simulateMenuItemClick();
 
-        verify(mPrefService, times(1))
-                .setBoolean(Pref.ACCESSIBILITY_IMAGE_LABELS_ENABLED_ANDROID, false);
+        Assert.assertFalse(
+                mPrefService.getBoolean(Pref.ACCESSIBILITY_IMAGE_LABELS_ENABLED_ANDROID));
         verify(mModalDialogManager, never()).showDialog(any(), anyInt());
         verify(mControllerJniMock, never()).getImageDescriptionsOnce(eq(mWebContents));
 
@@ -247,10 +235,8 @@ public class ImageDescriptionsControllerUnitTest {
 
     @Test
     public void testMenuItemSelected_featureEnabled_onlyOnWifi_noWifi() throws Exception {
-        when(mPrefService.getBoolean(Pref.ACCESSIBILITY_IMAGE_LABELS_ENABLED_ANDROID))
-                .thenReturn(true);
-        when(mPrefService.getBoolean(Pref.ACCESSIBILITY_IMAGE_LABELS_ONLY_ON_WIFI))
-                .thenReturn(true);
+        mPrefService.setBoolean(Pref.ACCESSIBILITY_IMAGE_LABELS_ENABLED_ANDROID, true);
+        mPrefService.setBoolean(Pref.ACCESSIBILITY_IMAGE_LABELS_ONLY_ON_WIFI, true);
         Assert.assertTrue(
                 "Image descriptions should be enabled",
                 mController.imageDescriptionsEnabled(mProfile));
@@ -264,7 +250,7 @@ public class ImageDescriptionsControllerUnitTest {
 
         simulateMenuItemClick();
 
-        verify(mPrefService, never()).setBoolean(any(), anyBoolean());
+        assertImageDescriptionsSettings(true, true);
         verify(mModalDialogManager, never()).showDialog(any(), anyInt());
         verify(mControllerJniMock, times(1)).getImageDescriptionsOnce(eq(mWebContents));
 
@@ -276,16 +262,15 @@ public class ImageDescriptionsControllerUnitTest {
 
     @Test
     public void testMenuItemSelected_dontAskAgainEnabled() {
-        when(mPrefService.getBoolean(Pref.ACCESSIBILITY_IMAGE_LABELS_ENABLED_ANDROID))
-                .thenReturn(false);
-        mManager.writeBoolean(ChromePreferenceKeys.IMAGE_DESCRIPTIONS_DONT_ASK_AGAIN, true);
+        mPrefService.setBoolean(Pref.ACCESSIBILITY_IMAGE_LABELS_ENABLED_ANDROID, false);
+        mPrefService.setBoolean(Pref.IMAGE_DESCRIPTIONS_DONT_ASK_AGAIN, true);
         Assert.assertFalse(
                 "Image descriptions should be disabled",
                 mController.imageDescriptionsEnabled(mProfile));
 
         simulateMenuItemClick();
 
-        verify(mPrefService, never()).setBoolean(any(), anyBoolean());
+        assertImageDescriptionsSettings(false, false);
         verify(mModalDialogManager, never()).showDialog(any(), anyInt());
         verify(mControllerJniMock, times(1)).getImageDescriptionsOnce(eq(mWebContents));
 
@@ -297,9 +282,8 @@ public class ImageDescriptionsControllerUnitTest {
 
     @Test
     public void testMenuItemSelected_featureDisabled() {
-        when(mPrefService.getBoolean(Pref.ACCESSIBILITY_IMAGE_LABELS_ENABLED_ANDROID))
-                .thenReturn(false);
-        mManager.writeBoolean(ChromePreferenceKeys.IMAGE_DESCRIPTIONS_DONT_ASK_AGAIN, false);
+        mPrefService.setBoolean(Pref.ACCESSIBILITY_IMAGE_LABELS_ENABLED_ANDROID, false);
+        mPrefService.setBoolean(Pref.IMAGE_DESCRIPTIONS_DONT_ASK_AGAIN, false);
 
         simulateMenuItemClick();
 

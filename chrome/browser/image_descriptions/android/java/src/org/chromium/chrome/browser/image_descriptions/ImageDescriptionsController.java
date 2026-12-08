@@ -9,12 +9,9 @@ import android.content.Context;
 import org.jni_zero.NativeMethods;
 
 import org.chromium.base.ResettersForTesting;
-import org.chromium.base.shared_preferences.SharedPreferencesManager;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.device.DeviceConditions;
-import org.chromium.chrome.browser.preferences.ChromePreferenceKeys;
-import org.chromium.chrome.browser.preferences.ChromeSharedPreferences;
 import org.chromium.chrome.browser.preferences.Pref;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.components.prefs.PrefService;
@@ -84,13 +81,13 @@ public class ImageDescriptionsController {
             public void getImageDescriptionsJustOnce(
                     boolean dontAskAgain, WebContents webContents) {
                 // User selected "Just Once", update counter and "Don't ask again" preference as
-                // needed.
-                getSharedPrefs()
-                        .incrementInt(ChromePreferenceKeys.IMAGE_DESCRIPTIONS_JUST_ONCE_COUNT);
-                getSharedPrefs()
-                        .writeBoolean(
-                                ChromePreferenceKeys.IMAGE_DESCRIPTIONS_DONT_ASK_AGAIN,
-                                dontAskAgain);
+                // needed. Incognito shares the original profile's choices.
+                PrefService prefs =
+                        getPrefService(Profile.fromWebContents(webContents).getOriginalProfile());
+                prefs.setInteger(
+                        Pref.IMAGE_DESCRIPTIONS_JUST_ONCE_COUNT,
+                        prefs.getInteger(Pref.IMAGE_DESCRIPTIONS_JUST_ONCE_COUNT) + 1);
+                prefs.setBoolean(Pref.IMAGE_DESCRIPTIONS_DONT_ASK_AGAIN, dontAskAgain);
 
                 ImageDescriptionsControllerJni.get().getImageDescriptionsOnce(webContents);
             }
@@ -145,7 +142,7 @@ public class ImageDescriptionsController {
         } else {
             // If descriptions are not enabled, and the user has selected "don't ask again", then do
             // a "just once" fetch. In all other cases, show the dialog to prompt the user.
-            if (dontAskAgainEnabled()) {
+            if (dontAskAgainEnabled(profile)) {
                 mDelegate.getImageDescriptionsJustOnce(true, webContents);
                 Toast.makeText(
                                 context,
@@ -158,20 +155,19 @@ public class ImageDescriptionsController {
                                 context,
                                 modalDialogManager,
                                 getDelegate(),
-                                shouldShowDontAskAgainOption(),
+                                shouldShowDontAskAgainOption(profile),
                                 webContents);
                 prompt.show();
             }
         }
     }
 
-    protected boolean dontAskAgainEnabled() {
-        return getSharedPrefs()
-                .readBoolean(ChromePreferenceKeys.IMAGE_DESCRIPTIONS_DONT_ASK_AGAIN, false);
+    protected boolean dontAskAgainEnabled(Profile profile) {
+        return getPrefService(profile).getBoolean(Pref.IMAGE_DESCRIPTIONS_DONT_ASK_AGAIN);
     }
 
-    protected boolean shouldShowDontAskAgainOption() {
-        return getSharedPrefs().readInt(ChromePreferenceKeys.IMAGE_DESCRIPTIONS_JUST_ONCE_COUNT)
+    protected boolean shouldShowDontAskAgainOption(Profile profile) {
+        return getPrefService(profile).getInteger(Pref.IMAGE_DESCRIPTIONS_JUST_ONCE_COUNT)
                 >= DONT_ASK_AGAIN_DISPLAY_LIMIT;
     }
 
@@ -193,14 +189,6 @@ public class ImageDescriptionsController {
      */
     private PrefService getPrefService(Profile profile) {
         return UserPrefs.get(profile);
-    }
-
-    /**
-     * Helper method to return SharedPreferencesManager instance.
-     * @return ChromeSharedPreferences
-     */
-    private SharedPreferencesManager getSharedPrefs() {
-        return ChromeSharedPreferences.getInstance();
     }
 
     @NativeMethods

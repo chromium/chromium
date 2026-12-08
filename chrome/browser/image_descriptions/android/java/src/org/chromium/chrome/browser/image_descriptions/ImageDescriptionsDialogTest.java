@@ -40,12 +40,9 @@ import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
 
 import org.chromium.base.ThreadUtils;
-import org.chromium.base.shared_preferences.SharedPreferencesManager;
 import org.chromium.base.test.BaseActivityTestRule;
 import org.chromium.base.test.BaseJUnit4ClassRunner;
 import org.chromium.chrome.browser.device.DeviceConditions;
-import org.chromium.chrome.browser.preferences.ChromePreferenceKeys;
-import org.chromium.chrome.browser.preferences.ChromeSharedPreferences;
 import org.chromium.chrome.browser.preferences.Pref;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.profiles.ProfileJni;
@@ -53,7 +50,6 @@ import org.chromium.components.browser_ui.modaldialog.AppModalPresenter;
 import org.chromium.components.browser_ui.widget.RadioButtonWithDescription;
 import org.chromium.components.prefs.PrefService;
 import org.chromium.components.user_prefs.UserPrefs;
-import org.chromium.components.user_prefs.UserPrefsJni;
 import org.chromium.content_public.browser.test.mock.MockWebContents;
 import org.chromium.net.ConnectionType;
 import org.chromium.ui.modaldialog.ModalDialogManager;
@@ -70,16 +66,13 @@ public class ImageDescriptionsDialogTest {
 
     @Mock private ImageDescriptionsControllerDelegate mDelegate;
 
-    @Mock private UserPrefs.Natives mUserPrefsJniMock;
-
     @Mock private Profile mProfile;
     @Mock private Profile.Natives mProfileJniMock;
 
-    @Mock private PrefService mPrefService;
+    private final PrefService mPrefService = PrefService.createForTesting();
 
     @Mock private MockWebContents mWebContents;
 
-    private SharedPreferencesManager mManager;
     private ImageDescriptionsController mController;
 
     private ModalDialogManager mModalDialogManager;
@@ -93,8 +86,7 @@ public class ImageDescriptionsDialogTest {
         when(mProfileJniMock.fromWebContents(mWebContents)).thenReturn(mProfile);
         when(mProfile.getOriginalProfile()).thenReturn(mProfile);
 
-        UserPrefsJni.setInstanceForTesting(mUserPrefsJniMock);
-        when(mUserPrefsJniMock.get(mProfile)).thenReturn(mPrefService);
+        UserPrefs.setPrefServiceForTesting(mProfile, mPrefService);
 
         ThreadUtils.runOnUiThreadBlocking(
                 () -> {
@@ -104,7 +96,6 @@ public class ImageDescriptionsDialogTest {
                                     mAppModalPresenter, ModalDialogManager.ModalDialogType.APP);
                 });
 
-        mManager = ChromeSharedPreferences.getInstance();
         mController = ImageDescriptionsController.getInstance();
         mController.setDelegateForTesting(mDelegate);
     }
@@ -120,11 +111,9 @@ public class ImageDescriptionsDialogTest {
     private void showDialog() {
         ThreadUtils.runOnUiThreadBlocking(
                 () -> {
-                    when(mPrefService.getBoolean(Pref.ACCESSIBILITY_IMAGE_LABELS_ENABLED_ANDROID))
-                            .thenReturn(false);
-                    mManager.writeInt(ChromePreferenceKeys.IMAGE_DESCRIPTIONS_JUST_ONCE_COUNT, 0);
-                    mManager.writeBoolean(
-                            ChromePreferenceKeys.IMAGE_DESCRIPTIONS_DONT_ASK_AGAIN, false);
+                    mPrefService.setBoolean(Pref.ACCESSIBILITY_IMAGE_LABELS_ENABLED_ANDROID, false);
+                    mPrefService.setInteger(Pref.IMAGE_DESCRIPTIONS_JUST_ONCE_COUNT, 0);
+                    mPrefService.setBoolean(Pref.IMAGE_DESCRIPTIONS_DONT_ASK_AGAIN, false);
                     mController.onImageDescriptionsMenuItemSelected(
                             mActivityTestRule.getActivity(), mModalDialogManager, mWebContents);
                 });
@@ -133,9 +122,8 @@ public class ImageDescriptionsDialogTest {
     private void showDialogWithDontAskAgainVisible() {
         ThreadUtils.runOnUiThreadBlocking(
                 () -> {
-                    when(mPrefService.getBoolean(Pref.ACCESSIBILITY_IMAGE_LABELS_ENABLED_ANDROID))
-                            .thenReturn(false);
-                    mManager.writeInt(ChromePreferenceKeys.IMAGE_DESCRIPTIONS_JUST_ONCE_COUNT, 5);
+                    mPrefService.setBoolean(Pref.ACCESSIBILITY_IMAGE_LABELS_ENABLED_ANDROID, false);
+                    mPrefService.setInteger(Pref.IMAGE_DESCRIPTIONS_JUST_ONCE_COUNT, 5);
                     mController.onImageDescriptionsMenuItemSelected(
                             mActivityTestRule.getActivity(), mModalDialogManager, mWebContents);
                 });
