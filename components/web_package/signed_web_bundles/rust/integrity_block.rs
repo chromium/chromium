@@ -116,10 +116,11 @@ fn parse_signature_info<'a>(
 }
 
 pub fn parse_integrity_block<'a>(input: &'a [u8]) -> Result<IntegrityBlock<'a>, ParseError> {
-    let parse_result = cbor::parse_with_config(input, cbor::Config::default())
+    let mut remaining = input;
+    let value = cbor::parse_prefix(&mut remaining)
         .map_err(|e| ParseError::format(format!("Error parsing integrity block as CBOR: {}", e)))?;
 
-    let cbor::Value::Array(top_array) = &parse_result.value else {
+    let cbor::Value::Array(top_array) = &value else {
         return Err(ParseError::format("Integrity block is not a CBOR array."));
     };
 
@@ -175,7 +176,7 @@ pub fn parse_integrity_block<'a>(input: &'a [u8]) -> Result<IntegrityBlock<'a>, 
     let attributes_cbor = cbor::write(&top_array[2]);
 
     Ok(IntegrityBlock {
-        size: parse_result.bytes_consumed,
+        size: input.len() - remaining.len(),
         web_bundle_id,
         attributes_cbor,
         signature_stack,

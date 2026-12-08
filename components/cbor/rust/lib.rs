@@ -30,7 +30,7 @@
 //! let value = cbor::Value::String("hello");
 //! let serialized = value.to_bytes();
 //! assert_eq!(serialized, vec![0x65u8, 0x68, 0x65, 0x6c, 0x6c, 0x6f]);
-//! assert_eq!(cbor::parse_with_config(serialized, cbor::Config::default()), Ok((value, 1)));
+//! assert_eq!(cbor::parse(&serialized), Ok(value));
 //! ```
 //!
 //! [1]: https://fidoalliance.org/specs/fido-v2.2-rd-20230321/fido-client-to-authenticator-protocol-v2.2-rd-20230321.html#ctap2-canonical-cbor-encoding-form
@@ -47,8 +47,8 @@ mod writer;
 
 pub use constants::MAX_DEPTH;
 pub use reader::{
-    parse_with_config, read_array_header, read_bytestring, read_bytestring_header,
-    read_complete_bytestring, Config, Error, ParseResult,
+    parse, parse_prefix, read_array_header, read_bytestring, read_bytestring_header,
+    read_complete_bytestring, Config, Error,
 };
 pub use values::{Map, MapEntry, MapKey, Value};
 pub use writer::write;

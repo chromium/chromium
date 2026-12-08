@@ -9,16 +9,6 @@ chromium::import! {
 use cbor::*;
 use rust_gtest_interop::prelude::*;
 
-fn parse_bytes<'a>(input: &'a [u8]) -> Result<Value<'a>, Error> {
-    let len = input.len();
-    let result = parse_with_config(input, Config::default())?;
-    if result.bytes_consumed < len {
-        Err(Error::ExtraneousData)
-    } else {
-        Ok(result.value)
-    }
-}
-
 #[gtest(CBORReaderRustTest, TestInputs)]
 fn test_inputs() {
     let test_cases = [
@@ -114,7 +104,7 @@ fn test_inputs() {
 
     for test in test_cases {
         let bytes = hex::decode(test.0).unwrap();
-        let result = parse_bytes(&bytes);
+        let result = parse(&bytes);
         assert_eq!(result, test.1, "{}", test.0);
         if let Ok(value) = result {
             let bytes2 = value.to_bytes();
@@ -123,7 +113,7 @@ fn test_inputs() {
         if !bytes.is_empty() {
             // All truncations of the input should fail to parse.
             for i in 0..bytes.len() - 1 {
-                let result = parse_bytes(&bytes[..i]);
+                let result = parse(&bytes[..i]);
                 assert!(result.is_err());
             }
         }
@@ -152,7 +142,7 @@ fn test_corner_cases() {
 
     for test in test_cases {
         let bytes = hex::decode(test.0).unwrap();
-        let result = parse_bytes(&bytes);
+        let result = parse(&bytes);
         assert_eq!(result, test.1, "{}", test.0);
     }
 }
@@ -160,11 +150,11 @@ fn test_corner_cases() {
 #[gtest(CBORReaderRustTest, TestMapKeyIsUnsupportedSimpleValue)]
 fn test_map_unsupported_simple_values() {
     let bytes_key = hex::decode("a1f002").unwrap();
-    let result_key = parse_bytes(&bytes_key);
+    let result_key = parse(&bytes_key);
     assert_eq!(result_key, Err(Error::IncorrectMapKeyType));
 
     let bytes_value = hex::decode("a102f0").unwrap();
-    let result_value = parse_bytes(&bytes_value);
+    let result_value = parse(&bytes_value);
     assert_eq!(result_value, Err(Error::UnsupportedSimpleValue));
 }
 
@@ -188,9 +178,7 @@ fn test_map_lookups() {
     assert_eq!(map.get(&MapKey::Int(42)), None);
 
     let bytes = hex::decode("a3010a420102182a63666f6f63626172").unwrap();
-    let parsed = parse_with_config(&bytes, Config::default()).unwrap();
-
-    let Value::Map(map) = parsed.value else {
+    let Value::Map(map) = parse(&bytes).unwrap() else {
         panic!("expected map");
     };
 
@@ -277,7 +265,7 @@ fn test_one_pass_huge_map_length_no_overflow() {
         0xBF, // Map with additional info 31 (invalid)
         0xBE, 0x3B, 0x4F, 0x2F, 0x9E,
     ];
-    let res = parse_with_config(data, Config::default());
+    let res = parse(data);
     assert_eq!(res, Err(Error::IncorrectMapKeyType));
 }
 
@@ -286,39 +274,44 @@ fn test_nesting_limits() {
     // Exact MAX_DEPTH boundary for arrays.
     let mut depth_max = vec![0x81; MAX_DEPTH];
     depth_max.push(0x01);
-    assert!(parse_with_config(&depth_max, Config::default()).is_ok());
+    assert!(parse(&depth_max).is_ok());
 
     let mut depth_over = vec![0x81; MAX_DEPTH + 1];
     depth_over.push(0x01);
-    assert_eq!(parse_with_config(&depth_over, Config::default()), Err(Error::TooMuchNesting));
+    assert_eq!(parse(&depth_over), Err(Error::TooMuchNesting));
 
     // Empty container at depth MAX_DEPTH is still allowed.
     let mut depth_max_empty = vec![0x81; MAX_DEPTH];
     depth_max_empty.push(0x80);
-    assert!(parse_with_config(&depth_max_empty, Config::default()).is_ok());
+    assert!(parse(&depth_max_empty).is_ok());
 
     // Zero nesting level allows scalars and empty containers, rejects non-empty
     // containers (even when truncated).
     let zero = Config { max_nesting_level: 0, ..Config::default() };
-    assert_eq!(
-        parse_with_config(&[0x01], zero),
-        Ok(ParseResult { value: Value::Int(1), bytes_consumed: 1 })
-    );
-    assert_eq!(
-        parse_with_config(&[0x80], zero),
-        Ok(ParseResult { value: Value::Array(Vec::new()), bytes_consumed: 1 })
-    );
-    assert_eq!(
-        parse_with_config(&[0xa0], zero),
-        Ok(ParseResult { value: Value::Map(Map::new()), bytes_consumed: 1 })
-    );
-    assert_eq!(parse_with_config(&[0x81], zero), Err(Error::TooMuchNesting));
-    assert_eq!(parse_with_config(&[0xa1], zero), Err(Error::TooMuchNesting));
+    assert_eq!(zero.parse(&[0x01]), Ok(Value::Int(1)));
+    assert_eq!(zero.parse(&[0x80]), Ok(Value::Array(Vec::new())));
+    assert_eq!(zero.parse(&[0xa0]), Ok(Value::Map(Map::new())));
+    assert_eq!(zero.parse(&[0x81]), Err(Error::TooMuchNesting));
+    assert_eq!(zero.parse(&[0xa1]), Err(Error::TooMuchNesting));
 
     // Configuring max_nesting_level above MAX_DEPTH fails immediately.
     for invalid_max in [MAX_DEPTH + 1, usize::MAX] {
         let cfg = Config { max_nesting_level: invalid_max, ..Config::default() };
-        assert_eq!(parse_with_config(&[0x01], cfg), Err(Error::TooMuchNesting));
-        assert_eq!(parse_with_config(&[], cfg), Err(Error::TooMuchNesting));
+        assert_eq!(cfg.parse(&[0x01]), Err(Error::TooMuchNesting));
+        assert_eq!(cfg.parse(&[]), Err(Error::TooMuchNesting));
     }
+}
+
+#[gtest(CBORReaderRustTest, TestParsePrefix)]
+fn test_parse_prefix() {
+    let mut data: &[u8] = &[0x01, 0x61, 0x61, 0xff];
+    assert_eq!(parse_prefix(&mut data), Ok(Value::Int(1)));
+    assert_eq!(data, &[0x61, 0x61, 0xff]);
+    assert_eq!(parse_prefix(&mut data), Ok(Value::String("a")));
+    assert_eq!(data, &[0xff]);
+
+    // Invalid CBOR leaves the slice unconsumed.
+    let mut invalid: &[u8] = &[0x82, 0x01];
+    assert_eq!(parse_prefix(&mut invalid), Err(Error::IncompleteCborData));
+    assert_eq!(invalid, &[0x82, 0x01]);
 }

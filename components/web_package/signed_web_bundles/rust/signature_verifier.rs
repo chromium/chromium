@@ -14,11 +14,9 @@ use crate::types::SignatureType;
 /// Constructs the CBOR representation of an integrity block with an empty
 /// signature array by parsing the pre-encoded attributes and serializing
 /// the top-level CBOR structure using the memory-safe CBOR writer.
-pub fn create_empty_integrity_block_cbor(attributes_cbor: &[u8]) -> Vec<u8> {
-    let attributes_value = match cbor::parse_with_config(attributes_cbor, cbor::Config::default()) {
-        Ok(parsed) => parsed.value,
-        Err(_) => cbor::Value::Map(Default::default()),
-    };
+pub fn create_empty_integrity_block_cbor(mut attributes_cbor: &[u8]) -> Vec<u8> {
+    let attributes_value = cbor::parse_prefix(&mut attributes_cbor)
+        .unwrap_or_else(|_| cbor::Value::Map(Default::default()));
 
     let top_array = cbor::Value::Array(alloc::vec![
         cbor::Value::Bytestring(MAGIC_BYTES),

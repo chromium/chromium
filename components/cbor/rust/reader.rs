@@ -92,31 +92,51 @@ impl Default for Config {
     }
 }
 
-#[repr(C)]
-#[derive(Debug, PartialEq, Clone)]
-pub struct ParseResult<'a> {
-    pub value: Value<'a>,
-    pub bytes_consumed: usize,
+impl Config {
+    /// Parses `input` as a single complete CBOR value using this configuration,
+    /// failing with `Error::ExtraneousData` if trailing bytes remain.
+    ///
+    /// Fails immediately with `Error::TooMuchNesting` without inspecting
+    /// `input` if `self.max_nesting_level > MAX_DEPTH`.
+    pub fn parse<'a>(self, mut input: &'a [u8]) -> Result<Value<'a>, Error> {
+        let value = self.parse_prefix(&mut input)?;
+        if input.is_empty() {
+            Ok(value)
+        } else {
+            Err(Error::ExtraneousData)
+        }
+    }
+
+    /// Parses a single CBOR value from the start of `data` using this
+    /// configuration, advancing `data` past the consumed bytes. Leaves `data`
+    /// unconsumed on error.
+    ///
+    /// Fails immediately with `Error::TooMuchNesting` without inspecting `data`
+    /// if `self.max_nesting_level > MAX_DEPTH`.
+    pub fn parse_prefix<'a>(self, data: &mut &'a [u8]) -> Result<Value<'a>, Error> {
+        if self.max_nesting_level > MAX_DEPTH {
+            return Err(Error::TooMuchNesting);
+        }
+        let mut remaining = *data;
+        let decoder = Decoder { allow_invalid_utf8: self.allow_invalid_utf8 };
+        let value = decoder.parse_value(&mut remaining, self.max_nesting_level)?;
+        *data = remaining;
+        Ok(value)
+    }
 }
 
-/// Parses CBOR bytes into a `Value`.
-///
-/// Returns the parsed value and the number of bytes consumed.
-///
-/// Fails immediately with `Error::TooMuchNesting` without inspecting `input`
-/// if `config.max_nesting_level > MAX_DEPTH`.
-pub fn parse_with_config<'a>(
-    mut input: &'a [u8],
-    config: Config,
-) -> Result<ParseResult<'a>, Error> {
-    if config.max_nesting_level > MAX_DEPTH {
-        return Err(Error::TooMuchNesting);
-    }
-    let orig_len = input.len();
-    let decoder = Decoder { allow_invalid_utf8: config.allow_invalid_utf8 };
-    let value = decoder.parse_value(&mut input, config.max_nesting_level)?;
-    let bytes_consumed = orig_len - input.len();
-    Ok(ParseResult { value, bytes_consumed })
+/// Parses `input` as a single complete CBOR value using the default
+/// configuration, failing with `Error::ExtraneousData` if trailing bytes
+/// remain.
+pub fn parse<'a>(input: &'a [u8]) -> Result<Value<'a>, Error> {
+    Config::default().parse(input)
+}
+
+/// Parses a single CBOR value from the start of `data` using the default
+/// configuration, advancing `data` past the consumed bytes. Leaves `data`
+/// unconsumed on error.
+pub fn parse_prefix<'a>(data: &mut &'a [u8]) -> Result<Value<'a>, Error> {
+    Config::default().parse_prefix(data)
 }
 
 // N should really be an associated const, or even replaced with `const {

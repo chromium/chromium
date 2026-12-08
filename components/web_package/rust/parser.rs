@@ -86,23 +86,13 @@ fn parse_version(decoder: &mut BundleDecoder) -> Result<(), ParseError> {
     }
 }
 
-/// Helper that parses a single complete CBOR value from `data`, ensuring all
-/// bytes are consumed.
-fn parse_exact_cbor<'a>(data: &'a [u8]) -> Result<cbor::Value<'a>, cbor::Error> {
-    match cbor::parse_with_config(data, cbor::Config::default()) {
-        Ok(res) if res.bytes_consumed == data.len() => Ok(res.value),
-        Ok(_) => Err(cbor::Error::ExtraneousData),
-        Err(err) => Err(err),
-    }
-}
-
 /// Parses a metadata section's CBOR, formatting CBOR decoder errors with the
 /// section error prefix.
 fn parse_section_cbor<'a, T>(
     data: &'a [u8],
     matcher: impl FnOnce(cbor::Value<'a>) -> Result<T, ParseError>,
 ) -> Result<T, ParseError> {
-    parse_exact_cbor(data)
+    cbor::parse(data)
         .map_err(|_| ParseError::format("Cannot parse section contents as CBOR."))
         .and_then(matcher)
 }
@@ -202,8 +192,9 @@ pub fn parse_magic_and_version(
 }
 
 fn parse_section_lengths<'a>(bytes: &'a [u8]) -> Result<Vec<cbor::Value<'a>>, ParseError> {
-    match parse_exact_cbor(bytes) {
-        // Each section is represented as a (name, length) pair, so the array length must be even.
+    match cbor::parse(bytes) {
+        // Each section is represented as a (name, length) pair, so the array
+        // length must be even.
         Ok(cbor::Value::Array(arr)) if arr.len() % 2 == 0 => Ok(arr),
         _ => Err(ParseError::format("Cannot parse section-lengths.")),
     }
@@ -263,8 +254,8 @@ fn parse_section_offsets(
                 });
             }
             // Unknown or extension sections are not read as metadata sections;
-            // if any are unrecognized but listed in "critical", parse_critical_section will fail
-            // later.
+            // if any are unrecognized but listed in "critical",
+            // parse_critical_section will fail later.
             _ => {}
         }
 
@@ -520,7 +511,7 @@ pub fn parse_response<'a>(
     let header_bytes = cbor::read_complete_bytestring(&mut decoder.slice, header_len)
         .map_err(|_| ParseError::format("Cannot read response headers."))?;
 
-    let Ok(cbor::Value::Map(map)) = parse_exact_cbor(header_bytes) else {
+    let Ok(cbor::Value::Map(map)) = cbor::parse(header_bytes) else {
         return Err(err_cannot_parse_headers());
     };
 
@@ -537,9 +528,9 @@ pub fn parse_response<'a>(
         };
 
         match k {
-            // HTTP/2 pseudo-header fields start with ':' per RFC 9113 Section 8.3.
-            // Each response's headers MUST include exactly one :status pseudo-header
-            // and MUST NOT include any other pseudo-headers.
+            // HTTP/2 pseudo-header fields start with ':' per RFC 9113 Section
+            // 8.3. Each response's headers MUST include exactly one :status
+            // pseudo-header and MUST NOT include any other pseudo-headers.
             b":status" if status_code.is_none() => {
                 status_code = Some(parse_status_code(v)?);
             }

@@ -2,10 +2,6 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-// Crubit C++ FFI integration notes:
-// TODO(crbug.com/259749095): Call `cbor::rust::parse_with_config` directly
-// and remove `ParseResult` once Crubit supports returning generic `Result`
-// tuples (`Result<(Value, usize), Error>`) directly across FFI.
 #include "components/cbor/reader.h"
 
 #include <math.h>
@@ -294,15 +290,16 @@ std::optional<Value> Reader::Read(base::span<uint8_t const> data,
     rust_config.allow_invalid_utf8 = config.allow_invalid_utf8;
     rust_config.max_nesting_level = config.max_nesting_level;
 
-    size_t ignored_num_bytes_consumed;
-    size_t& num_bytes_consumed = config.num_bytes_consumed
-                                     ? *config.num_bytes_consumed
-                                     : ignored_num_bytes_consumed;
+    rs::SliceRef<const uint8_t> remaining(data);
+    auto result = config.num_bytes_consumed
+                      ? rust_config.parse_prefix(remaining)
+                      : rust_config.parse(remaining);
 
-    auto result = cbor::rust::parse_with_config(data, rust_config);
+    if (config.num_bytes_consumed) {
+      *config.num_bytes_consumed = data.size() - remaining.size();
+    }
 
     if (!result.has_value()) {
-      num_bytes_consumed = 0;
       // The static_cast is currently safe because the enum values in
       // cbor::Reader::DecoderError are initialized by the values of
       // cbor::rust::Error.
@@ -310,15 +307,9 @@ std::optional<Value> Reader::Read(base::span<uint8_t const> data,
       return std::nullopt;
     }
 
-    if (!config.num_bytes_consumed && result->bytes_consumed < data.size()) {
-      error_code_out = DecoderError::EXTRANEOUS_DATA;
-      return std::nullopt;
-    }
-
-    num_bytes_consumed = result->bytes_consumed;
     error_code_out = DecoderError::CBOR_NO_ERROR;
 
-    return ConvertRustValueToCpp(result->value);
+    return ConvertRustValueToCpp(*result);
   }
 
   Reader reader(data);
