@@ -53,11 +53,6 @@ class POLICY_EXPORT ProfileCloudPolicyStore : public DesktopCloudPolicyStore {
       scoped_refptr<base::SequencedTaskRunner> background_task_runner,
       bool is_dasherless = false);
 
-  // override UserCloudPolicyStoreBase
-  std::unique_ptr<CloudPolicyValidatorBase> CreateValidator(
-      std::unique_ptr<enterprise_management::PolicyFetchResponse> policy,
-      CloudPolicyValidatorBase::ValidateTimestampOption option) override;
-
  private:
   // override DesktopCloudPolicyStore
   void Validate(

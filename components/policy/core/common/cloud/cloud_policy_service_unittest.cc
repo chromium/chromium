@@ -307,4 +307,39 @@ TEST_F(CloudPolicyServiceTest, ReportValidationResultWrongSignature) {
   testing::Mock::VerifyAndClearExpectations(&client_);
 }
 
+TEST_F(CloudPolicyServiceTest,
+       PropagatesRegistrationOnConnectAndClearsOnDestroy) {
+  MockCloudPolicyClient registered_client;
+  registered_client.SetDMToken("connected-dm-token");
+  registered_client.SetClientId("connected-client-id");
+  auto store = std::make_unique<MockCloudPolicyStore>(policy_type_);
+
+  {
+    CloudPolicyService service(policy_type_, std::string(), &registered_client,
+                               store.get());
+    EXPECT_EQ("connected-dm-token", store->dm_token());
+    EXPECT_EQ("connected-client-id", store->client_id());
+  }
+
+  EXPECT_TRUE(store->dm_token().empty());
+  EXPECT_TRUE(store->client_id().empty());
+}
+
+TEST_F(CloudPolicyServiceTest, PropagatesRegistrationOnStateChange) {
+  EXPECT_TRUE(store_->dm_token().empty());
+  EXPECT_TRUE(store_->client_id().empty());
+
+  client_.SetDMToken("async-dm-token");
+  client_.SetClientId("async-client-id");
+  client_.NotifyRegistrationStateChanged();
+  EXPECT_EQ("async-dm-token", store_->dm_token());
+  EXPECT_EQ("async-client-id", store_->client_id());
+
+  // Unregistering the client clears the store's registration info.
+  client_.SetDMToken(std::string());
+  client_.NotifyRegistrationStateChanged();
+  EXPECT_TRUE(store_->dm_token().empty());
+  EXPECT_TRUE(store_->client_id().empty());
+}
+
 }  // namespace policy

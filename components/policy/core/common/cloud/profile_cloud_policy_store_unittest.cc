@@ -12,12 +12,16 @@
 #include "base/logging.h"
 #include "base/run_loop.h"
 #include "base/task/single_thread_task_runner.h"
+#include "base/test/gmock_callback_support.h"
+#include "base/test/scoped_feature_list.h"
 #include "base/test/task_environment.h"
+#include "base/test/test_future.h"
 #include "components/account_id/account_id.h"
 #include "components/policy/core/common/cloud/cloud_policy_constants.h"
 #include "components/policy/core/common/cloud/mock_cloud_external_data_manager.h"
 #include "components/policy/core/common/cloud/mock_cloud_policy_store.h"
 #include "components/policy/core/common/cloud/test/policy_builder.h"
+#include "components/policy/core/common/features.h"
 #include "components/policy/core/common/policy_switches.h"
 #include "components/policy/policy_constants.h"
 #include "components/policy/proto/cloud_policy.pb.h"
@@ -493,6 +497,137 @@ TEST_F(ProfileCloudPolicyStoreTest, InvalidCachedVerificationSignature) {
   store2->Load();
   RunUntilIdle();
   store2->RemoveObserver(&observer_);
+}
+
+TEST_F(ProfileCloudPolicyStoreTest, StoreValidatesRegistration) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndEnableFeature(
+      features::kValidateRegistrationOnInitialPolicyFetch);
+  store_->SetRegistration("expected-dm-token", "expected-client-id");
+
+  // Mismatched DM token must fail validation before any policy is installed.
+  base::test::TestFuture<void> bad_token_future;
+  EXPECT_CALL(observer_,
+              OnStoreError(AllOf(
+                  Eq(store_.get()),
+                  Property(&CloudPolicyStore::status,
+                           Eq(CloudPolicyStore::STATUS_VALIDATION_ERROR)))))
+      .WillOnce(base::test::RunOnceClosure(bad_token_future.GetCallback()));
+  store_->Store(policy_.policy());
+  EXPECT_TRUE(bad_token_future.Wait());
+  Mock::VerifyAndClearExpectations(&observer_);
+  EXPECT_FALSE(store_->has_policy());
+  EXPECT_EQ(CloudPolicyValidatorBase::VALIDATION_BAD_DM_TOKEN,
+            store_->validation_status());
+
+  // Matching DM token with mismatched client/device ID must also fail
+  // validation.
+  policy_.policy_data().set_request_token("expected-dm-token");
+  policy_.Build();
+  base::test::TestFuture<void> bad_device_future;
+  EXPECT_CALL(observer_,
+              OnStoreError(AllOf(
+                  Eq(store_.get()),
+                  Property(&CloudPolicyStore::status,
+                           Eq(CloudPolicyStore::STATUS_VALIDATION_ERROR)))))
+      .WillOnce(base::test::RunOnceClosure(bad_device_future.GetCallback()));
+  store_->Store(policy_.policy());
+  EXPECT_TRUE(bad_device_future.Wait());
+  Mock::VerifyAndClearExpectations(&observer_);
+  EXPECT_FALSE(store_->has_policy());
+  EXPECT_EQ(CloudPolicyValidatorBase::VALIDATION_BAD_DEVICE_ID,
+            store_->validation_status());
+
+  // Matching both DM token and client/device ID succeeds.
+  policy_.policy_data().set_device_id("expected-client-id");
+  policy_.Build();
+  StorePolicyAndEnsureLoaded(policy_.policy());
+  EXPECT_EQ(CloudPolicyStore::STATUS_OK, store_->status());
+
+  // Loading the persisted cache on startup before any client registration is
+  // set still succeeds.
+  auto reloaded_store = std::make_unique<ProfileCloudPolicyStore>(
+      policy_file(), key_file(),
+      dm_protocol::kChromeMachineLevelUserCloudPolicyType,
+      base::SingleThreadTaskRunner::GetCurrentDefault());
+  EXPECT_TRUE(reloaded_store->dm_token().empty());
+  EXPECT_TRUE(reloaded_store->client_id().empty());
+  reloaded_store->AddObserver(&observer_);
+  base::test::TestFuture<void> reload_future;
+  EXPECT_CALL(observer_, OnStoreLoaded(reloaded_store.get()))
+      .WillOnce(base::test::RunOnceClosure(reload_future.GetCallback()));
+  reloaded_store->Load();
+  EXPECT_TRUE(reload_future.Wait());
+  EXPECT_TRUE(reloaded_store->has_policy());
+  EXPECT_EQ(CloudPolicyStore::STATUS_OK, reloaded_store->status());
+  reloaded_store->RemoveObserver(&observer_);
+}
+
+// With `kValidateRegistrationOnInitialPolicyFetch` disabled, a policy whose DM
+// token and client ID don't match the registration is accepted, as before the
+// check was added.
+TEST_F(ProfileCloudPolicyStoreTest,
+       StoreSkipsRegistrationValidationWhenFeatureDisabled) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndDisableFeature(
+      features::kValidateRegistrationOnInitialPolicyFetch);
+  store_->SetRegistration("expected-dm-token", "expected-client-id");
+  ASSERT_NE("expected-dm-token", policy_.policy_data().request_token());
+  ASSERT_NE("expected-client-id", policy_.policy_data().device_id());
+
+  StorePolicyAndEnsureLoaded(policy_.policy());
+  EXPECT_TRUE(store_->has_policy());
+  EXPECT_EQ(CloudPolicyStore::STATUS_OK, store_->status());
+}
+
+TEST_F(ProfileCloudPolicyStoreTest, DasherlessStoreValidatesRegistration) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndEnableFeature(
+      features::kValidateRegistrationOnInitialPolicyFetch);
+  auto dasherless_store = std::make_unique<ProfileCloudPolicyStore>(
+      tmp_dir_.GetPath().AppendASCII("dasherless_policy"),
+      tmp_dir_.GetPath().AppendASCII("dasherless_key"),
+      dm_protocol::GetChromeUserPolicyType(),
+      base::SingleThreadTaskRunner::GetCurrentDefault(),
+      /*is_dasherless=*/true);
+  dasherless_store->AddObserver(&observer_);
+  dasherless_store->SetRegistration("oidc-dm-token", "oidc-client-id");
+
+  UserPolicyBuilder dasherless_policy;
+  dasherless_policy.SetDefaultInitialSigningKey();
+  dasherless_policy.policy_data().set_policy_type(
+      dm_protocol::GetChromeUserPolicyType());
+  InitPolicyPayload(&dasherless_policy.payload());
+  dasherless_policy.Build();
+
+  base::test::TestFuture<void> error_future;
+  EXPECT_CALL(observer_,
+              OnStoreError(AllOf(
+                  Eq(dasherless_store.get()),
+                  Property(&CloudPolicyStore::status,
+                           Eq(CloudPolicyStore::STATUS_VALIDATION_ERROR)))))
+      .WillOnce(base::test::RunOnceClosure(error_future.GetCallback()));
+  dasherless_store->Store(dasherless_policy.policy());
+  EXPECT_TRUE(error_future.Wait());
+  Mock::VerifyAndClearExpectations(&observer_);
+  EXPECT_FALSE(dasherless_store->has_policy());
+  EXPECT_EQ(CloudPolicyValidatorBase::VALIDATION_BAD_DM_TOKEN,
+            dasherless_store->validation_status());
+
+  dasherless_policy.policy_data().set_request_token("oidc-dm-token");
+  dasherless_policy.policy_data().set_device_id("oidc-client-id");
+  dasherless_policy.Build();
+
+  base::test::TestFuture<void> loaded_future;
+  EXPECT_CALL(observer_, OnStoreLoaded(dasherless_store.get()))
+      .WillOnce(base::test::RunOnceClosure(loaded_future.GetCallback()));
+  dasherless_store->Store(dasherless_policy.policy());
+  EXPECT_TRUE(loaded_future.Wait());
+  Mock::VerifyAndClearExpectations(&observer_);
+  EXPECT_TRUE(dasherless_store->has_policy());
+  EXPECT_EQ(CloudPolicyStore::STATUS_OK, dasherless_store->status());
+
+  dasherless_store->RemoveObserver(&observer_);
 }
 
 }  // namespace policy

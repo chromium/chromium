@@ -88,37 +88,6 @@ ProfileCloudPolicyStore::CreateForExtensionInstall(
       background_task_runner, is_dasherless);
 }
 
-std::unique_ptr<CloudPolicyValidatorBase>
-ProfileCloudPolicyStore::CreateValidator(
-    std::unique_ptr<em::PolicyFetchResponse> policy_fetch_response,
-    CloudPolicyValidatorBase::ValidateTimestampOption option) {
-  std::unique_ptr<CloudPolicyValidatorBase> validator;
-  if (IsChromePolicyType(policy_type())) {
-    validator = std::make_unique<UserCloudPolicyValidator>(
-        std::move(policy_fetch_response), background_task_runner());
-  } else if (IsExtensionInstallPolicyType(policy_type())) {
-    validator = std::make_unique<ExtensionInstallCloudPolicyValidator>(
-        std::move(policy_fetch_response), background_task_runner());
-  } else {
-    NOTREACHED();
-  }
-  // TODO (crbug/1421330): Once the real policy type is available, replace this
-  // validation.
-
-  validator->ValidatePolicyType(policy_type());
-  validator->ValidateAgainstCurrentPolicy(
-      policy(), option, CloudPolicyValidatorBase::DM_TOKEN_REQUIRED,
-      CloudPolicyValidatorBase::DEVICE_ID_REQUIRED);
-  validator->ValidatePayload();
-  if (has_policy()) {
-    validator->ValidateTimestamp(
-        base::Time::FromMillisecondsSinceUnixEpoch(policy()->timestamp()),
-        option);
-  }
-  validator->ValidatePayload();
-  return validator;
-}
-
 void ProfileCloudPolicyStore::Validate(
     std::unique_ptr<em::PolicyFetchResponse> policy,
     std::unique_ptr<em::PolicySigningKey> key,

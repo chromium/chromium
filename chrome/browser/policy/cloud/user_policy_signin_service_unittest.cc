@@ -13,8 +13,10 @@
 #include "base/run_loop.h"
 #include "base/task/single_thread_task_runner.h"
 #include "base/test/bind.h"
+#include "base/test/gmock_callback_support.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/mock_callback.h"
+#include "base/test/scoped_command_line.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/test_future.h"
 #include "base/time/time.h"
@@ -51,7 +53,9 @@
 #include "components/policy/core/common/cloud/test/policy_builder.h"
 #include "components/policy/core/common/cloud/user_cloud_policy_manager.h"
 #include "components/policy/core/common/cloud/user_cloud_policy_store.h"
+#include "components/policy/core/common/features.h"
 #include "components/policy/core/common/policy_pref_names.h"
+#include "components/policy/core/common/policy_switches.h"
 #include "components/policy/core/common/schema_registry.h"
 #include "components/prefs/pref_service.h"
 #include "components/signin/public/base/consent_level.h"
@@ -94,6 +98,7 @@ namespace em = enterprise_management;
 
 using testing::_;
 using testing::AnyNumber;
+using testing::DoAll;
 using testing::Mock;
 using testing::Return;
 using testing::SaveArg;
@@ -743,6 +748,8 @@ TEST_F(UserPolicySigninServiceTest,
       test_account_id_, "dm_token", "client-id", std::vector<std::string>(),
       fetch_policy_url_loader_factory.GetSafeWeakWrapper(),
       future.GetCallback());
+  EXPECT_TRUE(mock_store_->dm_token().empty());
+  EXPECT_TRUE(mock_store_->client_id().empty());
 
   // Complete the store initialization with the registration info.
   auto data = std::make_unique<enterprise_management::PolicyData>();
@@ -767,8 +774,11 @@ TEST_F(UserPolicySigninServiceTest,
   // A task to trigger policy fetch should have been posted to the task queue.
 
   mock_store_->NotifyStoreLoaded();
-  // The client should be registered.
+  // The client should be registered and its registration propagated to the
+  // store.
   ASSERT_TRUE(manager_->IsClientRegistered());
+  EXPECT_EQ("fake token", mock_store_->dm_token());
+  EXPECT_EQ("fake client id", mock_store_->client_id());
 
   base::RunLoop().RunUntilIdle();
   Mock::VerifyAndClearExpectations(&job_creation_handler_);
@@ -1019,6 +1029,8 @@ TEST_F(UserPolicySigninServiceTest, FetchPolicyForSignedInUser) {
       test_account_id_, "dm_token", "client-id", {user_affiliation_id},
       fetch_policy_url_loader_factory.GetSafeWeakWrapper(),
       future.GetCallback());
+  EXPECT_EQ("dm_token", mock_store_->dm_token());
+  EXPECT_EQ("client-id", mock_store_->client_id());
   // The client should be registered.
   ASSERT_TRUE(manager_->IsClientRegistered());
   // A task to trigger policy fetch should have been posted to the task queue.
@@ -1048,7 +1060,149 @@ TEST_F(UserPolicySigninServiceTest, FetchPolicyForSignedInUser) {
   // `FetchPolicyForSignedInUser()` callback should be executed.
   ASSERT_TRUE(future.IsReady());
   EXPECT_TRUE(future.Get());
+
+  EXPECT_CALL(*mock_store_, Clear());
+  signin_service->ShutdownCloudPolicyManager();
+  EXPECT_TRUE(mock_store_->dm_token().empty());
+  EXPECT_TRUE(mock_store_->client_id().empty());
 }
+
+// Runs with `kValidateRegistrationOnInitialPolicyFetch` enabled and disabled.
+class UserPolicySigninServiceRegistrationValidationTest
+    : public UserPolicySigninServiceTest,
+      public testing::WithParamInterface<bool> {
+ public:
+  UserPolicySigninServiceRegistrationValidationTest() {
+    registration_validation_feature_.InitWithFeatureState(
+        features::kValidateRegistrationOnInitialPolicyFetch, GetParam());
+  }
+
+ private:
+  base::test::ScopedFeatureList registration_validation_feature_;
+};
+
+TEST_P(UserPolicySigninServiceRegistrationValidationTest,
+       FetchPolicyForSignedInUserValidatesRegistration) {
+  base::test::ScopedCommandLine scoped_command_line;
+  scoped_command_line.GetProcessCommandLine()->AppendSwitchASCII(
+      switches::kPolicyVerificationKey,
+      PolicyBuilder::GetEncodedPolicyVerificationKey());
+
+  base::ScopedTempDir temp_dir;
+  ASSERT_TRUE(temp_dir.CreateUniqueTempDir());
+  const base::FilePath profile_path =
+      temp_dir.GetPath().AppendASCII("real_store_profile");
+  ASSERT_TRUE(base::CreateDirectory(profile_path));
+
+  auto real_store = UserCloudPolicyStore::Create(
+      profile_path, base::SingleThreadTaskRunner::GetCurrentDefault());
+  real_store->LoadImmediately();
+  UserCloudPolicyStore* store_ptr = real_store.get();
+  auto real_manager = std::make_unique<UserCloudPolicyManager>(
+      std::move(real_store), /*extension_install_store=*/nullptr,
+      base::FilePath(), /*cloud_external_data_manager=*/nullptr,
+      base::SingleThreadTaskRunner::GetCurrentDefault(),
+      network::TestNetworkConnectionTracker::CreateGetter());
+
+  auto prefs = std::make_unique<sync_preferences::TestingPrefServiceSyncable>();
+  RegisterUserProfilePrefs(prefs->registry());
+
+  TestingProfile::Builder builder;
+  builder.SetPath(profile_path);
+  builder.SetPrefService(std::move(prefs));
+  builder.AddTestingFactory(
+      ChromeSigninClientFactory::GetInstance(),
+      base::BindRepeating(&signin::BuildTestSigninClient));
+  builder.SetUserCloudPolicyManager(std::move(real_manager));
+  std::unique_ptr<TestingProfile> test_profile =
+      IdentityTestEnvironmentProfileAdaptor::
+          CreateProfileForIdentityTestEnvironment(builder);
+  ASSERT_TRUE(test_profile);
+
+  UserCloudPolicyManager* manager = test_profile->GetUserCloudPolicyManager();
+  ASSERT_TRUE(manager);
+  manager->Init(&schema_registry_);
+
+  UserPolicySigninService* signin_service =
+      UserPolicySigninServiceFactory::GetForProfile(test_profile.get());
+  ASSERT_TRUE(signin_service);
+  signin_service->set_profile_can_be_managed_for_testing(true);
+
+  const AccountId fake_account_id = PolicyBuilder::GetFakeAccountIdForTesting();
+  network::TestURLLoaderFactory fetch_policy_url_loader_factory;
+
+  // First fetch returns a policy with a mismatched DM token; validation must
+  // reject it when `kValidateRegistrationOnInitialPolicyFetch` is enabled.
+  DeviceManagementService::JobForTesting job1;
+  base::test::TestFuture<void> job1_created;
+  EXPECT_CALL(job_creation_handler_, OnJobCreation)
+      .WillOnce(DoAll(SaveArg<0>(&job1),
+                      base::test::RunOnceClosure(job1_created.GetCallback())));
+  base::test::TestFuture<bool> mismatch_future;
+  signin_service->FetchPolicyForSignedInUser(
+      fake_account_id, "expected-dm-token", "expected-client-id",
+      /*user_affiliation_ids=*/{},
+      fetch_policy_url_loader_factory.GetSafeWeakWrapper(),
+      mismatch_future.GetCallback());
+  EXPECT_TRUE(job1_created.Wait());
+  Mock::VerifyAndClearExpectations(&job_creation_handler_);
+
+  UserPolicyBuilder mismatched_policy;
+  mismatched_policy.SetDefaultInitialSigningKey();
+  mismatched_policy.policy_data().set_request_token("wrong-dm-token");
+  mismatched_policy.policy_data().set_device_id("expected-client-id");
+  mismatched_policy.Build();
+
+  em::DeviceManagementResponse mismatch_response;
+  mismatch_response.mutable_policy_response()->add_responses()->CopyFrom(
+      mismatched_policy.policy());
+  device_management_service_.SendJobOKNow(&job1, mismatch_response);
+  if (!GetParam()) {
+    // With the kill switch off, the mismatched policy is accepted as before.
+    EXPECT_TRUE(mismatch_future.Get());
+    EXPECT_TRUE(store_ptr->has_policy());
+    EXPECT_EQ(CloudPolicyStore::STATUS_OK, store_ptr->status());
+    return;
+  }
+  EXPECT_FALSE(mismatch_future.Get());
+  EXPECT_FALSE(store_ptr->has_policy());
+  EXPECT_EQ(CloudPolicyStore::STATUS_VALIDATION_ERROR, store_ptr->status());
+  EXPECT_EQ(CloudPolicyValidatorBase::VALIDATION_BAD_DM_TOKEN,
+            store_ptr->validation_status());
+
+  // Subsequent refresh with matching DM token and client ID succeeds.
+  DeviceManagementService::JobForTesting job2;
+  base::test::TestFuture<void> job2_created;
+  EXPECT_CALL(job_creation_handler_, OnJobCreation)
+      .WillOnce(DoAll(SaveArg<0>(&job2),
+                      base::test::RunOnceClosure(job2_created.GetCallback())));
+  base::test::TestFuture<bool> match_future;
+  signin_service->FetchPolicyForSignedInUser(
+      fake_account_id, "expected-dm-token", "expected-client-id",
+      /*user_affiliation_ids=*/{},
+      fetch_policy_url_loader_factory.GetSafeWeakWrapper(),
+      match_future.GetCallback());
+  EXPECT_TRUE(job2_created.Wait());
+  Mock::VerifyAndClearExpectations(&job_creation_handler_);
+
+  UserPolicyBuilder matching_policy;
+  matching_policy.SetDefaultInitialSigningKey();
+  matching_policy.policy_data().set_request_token("expected-dm-token");
+  matching_policy.policy_data().set_device_id("expected-client-id");
+  matching_policy.Build();
+
+  em::DeviceManagementResponse match_response;
+  match_response.mutable_policy_response()->add_responses()->CopyFrom(
+      matching_policy.policy());
+  device_management_service_.SendJobOKNow(&job2, match_response);
+  EXPECT_TRUE(match_future.Get());
+  EXPECT_TRUE(store_ptr->has_policy());
+  EXPECT_EQ(CloudPolicyStore::STATUS_OK, store_ptr->status());
+}
+
+INSTANTIATE_TEST_SUITE_P(All,
+                         UserPolicySigninServiceRegistrationValidationTest,
+                         testing::Bool());
 
 TEST_F(UserPolicySigninServiceTest, SignOutThenSignInAgain) {
   // Explicitly forcing this call is necessary for the clearing of the primary

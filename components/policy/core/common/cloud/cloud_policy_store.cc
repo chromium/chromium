@@ -135,6 +135,19 @@ void CloudPolicyStore::SetFirstPoliciesLoaded(bool loaded) {
   first_policies_loaded_ = loaded;
 }
 
+void CloudPolicyStore::SetRegistration(const std::string& dm_token,
+                                       const std::string& client_id) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  dm_token_ = dm_token;
+  client_id_ = client_id;
+}
+
+void CloudPolicyStore::ClearRegistration() {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  dm_token_.clear();
+  client_id_.clear();
+}
+
 void CloudPolicyStore::set_policy_data_for_testing(
     std::unique_ptr<enterprise_management::PolicyData> policy) {
   // See comments in SetPolicy().

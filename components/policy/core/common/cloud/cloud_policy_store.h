@@ -171,6 +171,24 @@ class POLICY_EXPORT CloudPolicyStore {
   // Sets whether or not the first policies for this policy store were loaded.
   void SetFirstPoliciesLoaded(bool loaded);
 
+  // Sets or clears the DM token and client ID from the registered
+  // `CloudPolicyClient`. These are only used as a fallback to validate newly
+  // fetched policy blobs when no `policy_` cache is currently installed (e.g.,
+  // on the initial fetch after registration, or when the on-disk policy cache
+  // is missing or corrupted). Once `policy_` is installed,
+  // `policy_->request_token()` and `policy_->device_id()` are used instead.
+  void SetRegistration(const std::string& dm_token,
+                       const std::string& client_id);
+  void ClearRegistration();
+  const std::string& dm_token() const {
+    DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+    return dm_token_;
+  }
+  const std::string& client_id() const {
+    DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+    return client_id_;
+  }
+
   // Test helper to set |policy_|.
   void set_policy_data_for_testing(
       std::unique_ptr<enterprise_management::PolicyData> policy);
@@ -232,6 +250,13 @@ class POLICY_EXPORT CloudPolicyStore {
   std::unique_ptr<enterprise_management::PolicyData> policy_;
   // 0 for empty or absent. Set when policy is installed.
   size_t policy_value_hash_ = 0;
+
+  // DM token and client ID from the registered `CloudPolicyClient`. Only used
+  // for policy validation when `policy_` cache is not available; once `policy_`
+  // is installed, `policy_->request_token()` and `policy_->device_id()` are
+  // used instead.
+  std::string dm_token_;
+  std::string client_id_;
 
   // TODO(crbug.com/484371187): Investigate if reentrancy can be removed.
   base::ObserverList<

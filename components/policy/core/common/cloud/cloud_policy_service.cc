@@ -39,6 +39,10 @@ CloudPolicyService::CloudPolicyService(const std::string& policy_type,
   client_->AddObserver(this);
   store_->AddObserver(this);
 
+  if (client_->is_registered()) {
+    store_->SetRegistration(client_->dm_token(), client_->client_id());
+  }
+
   // Make sure we initialize |client_| from the policy data that might be
   // already present in |store_|.
   if (store_->status() == CloudPolicyStore::STATUS_OK) {
@@ -54,6 +58,7 @@ CloudPolicyService::~CloudPolicyService() {
   client_->RemovePolicyTypeToFetch(policy_type_, settings_entity_id_);
   client_->RemoveObserver(this);
   store_->RemoveObserver(this);
+  store_->ClearRegistration();
 }
 
 void CloudPolicyService::RefreshPolicy(RefreshPolicyCallback callback,
@@ -182,6 +187,15 @@ void CloudPolicyService::OnPolicyFetched(CloudPolicyClient* client) {
         << PolicyTypeLogPrefix(policy_type_, settings_entity_id_)
         << "Policy not found in response.";
     RefreshCompleted(false);
+  }
+}
+
+void CloudPolicyService::OnRegistrationStateChanged(CloudPolicyClient* client) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  if (client_->is_registered()) {
+    store_->SetRegistration(client_->dm_token(), client_->client_id());
+  } else {
+    store_->ClearRegistration();
   }
 }
 

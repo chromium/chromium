@@ -7,10 +7,12 @@
 #include <utility>
 
 #include "base/check_op.h"
+#include "base/feature_list.h"
 #include "base/task/sequenced_task_runner.h"
 #include "components/policy/core/common/cloud/cloud_external_data_manager.h"
 #include "components/policy/core/common/cloud/cloud_policy_constants.h"
 #include "components/policy/core/common/cloud/cloud_policy_util.h"
+#include "components/policy/core/common/features.h"
 #include "components/policy/core/common/policy_map.h"
 #include "components/policy/core/common/policy_proto_decoders.h"
 #include "components/policy/proto/cloud_policy.pb.h"
@@ -51,6 +53,21 @@ UserCloudPolicyStoreBase::CreateValidator(
   validator->ValidateAgainstCurrentPolicy(
       policy(), timestamp_option, CloudPolicyValidatorBase::DM_TOKEN_REQUIRED,
       CloudPolicyValidatorBase::DEVICE_ID_REQUIRED);
+  // Before a policy cache is installed, also validate against the registered
+  // client's DM token and client ID (once a cache exists, the check above
+  // validates against the cached policy instead).
+  if (!has_policy() &&
+      base::FeatureList::IsEnabled(
+          features::kValidateRegistrationOnInitialPolicyFetch)) {
+    if (!dm_token().empty()) {
+      validator->ValidateDMToken(dm_token(),
+                                 CloudPolicyValidatorBase::DM_TOKEN_REQUIRED);
+    }
+    if (!client_id().empty()) {
+      validator->ValidateDeviceId(client_id(),
+                                  CloudPolicyValidatorBase::DEVICE_ID_REQUIRED);
+    }
+  }
   validator->ValidatePayload();
   return validator;
 }

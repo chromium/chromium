@@ -37,6 +37,12 @@ POLICY_EXPORT BASE_DECLARE_FEATURE(kUseCECFlagInPolicyData);
 POLICY_EXPORT BASE_DECLARE_FEATURE(kUserPolicyCacheSizeLimit);
 POLICY_EXPORT extern const base::FeatureParam<int> kUserPolicyCacheSizeLimitMb;
 
+// When enabled, user policy fetched while no policy cache is installed yet
+// (e.g. the initial fetch after registration) is validated against the DM
+// token and client ID of the registered `CloudPolicyClient`. Kill switch for
+// crbug.com/585358690; when disabled, validation behaves as before.
+POLICY_EXPORT BASE_DECLARE_FEATURE(kValidateRegistrationOnInitialPolicyFetch);
+
 #if BUILDFLAG(IS_ANDROID)
 // Enables policy initialization for signed-in users in new entry points.
 POLICY_EXPORT BASE_DECLARE_FEATURE(
