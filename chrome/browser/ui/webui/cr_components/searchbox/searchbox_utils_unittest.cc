@@ -5,6 +5,7 @@
 #include "chrome/browser/ui/webui/cr_components/searchbox/searchbox_utils.h"
 
 #include <memory>
+#include <string>
 #include <utility>
 #include <vector>
 
@@ -15,8 +16,14 @@
 #include "base/task/sequenced_task_runner.h"
 #include "base/test/bind.h"
 #include "base/test/run_until.h"
+#include "base/test/task_environment.h"
 #include "base/test/test_future.h"
+#include "build/branding_buildflags.h"
 #include "chrome/test/base/chrome_render_view_host_test_harness.h"
+#include "components/search_engines/search_engines_test_environment.h"
+#include "components/search_engines/template_url.h"
+#include "components/search_engines/template_url_data.h"
+#include "components/search_engines/template_url_service.h"
 #include "content/public/browser/navigation_handle.h"
 #include "content/public/browser/page_navigator.h"
 #include "content/public/browser/web_contents.h"
@@ -25,6 +32,7 @@
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "ui/base/page_transition_types.h"
+#include "ui/base/ui_base_features.h"
 #include "ui/base/window_open_disposition.h"
 #include "url/gurl.h"
 
@@ -249,6 +257,41 @@ TEST_F(OpenUrlAsyncTest, WebContentsBeingDestroyedDropsCallbackImmediately) {
 
   DrainCurrentSequence();
   EXPECT_THAT(delegate_.opened_urls(), IsEmpty());
+}
+
+TEST(SearchboxUtilsTest, GetDefaultSearchProviderIcon) {
+  base::test::TaskEnvironment task_environment;
+  const std::string search_loupe =
+      features::IsRoundedIconsEnabled()
+          ? "//resources/cr_components/searchbox/icons/search_cr23.svg"
+          : "//resources/cr_components/searchbox/icons/search_cr23_old.svg";
+  EXPECT_EQ(GetDefaultSearchProviderIcon(nullptr, /*is_dark_mode=*/false),
+            search_loupe);
+  EXPECT_EQ(GetDefaultSearchProviderIcon(nullptr, /*is_dark_mode=*/true),
+            search_loupe);
+
+  search_engines::SearchEnginesTestEnvironment search_engines_test_env;
+  auto* turl_service = search_engines_test_env.template_url_service();
+  ASSERT_TRUE(turl_service);
+  turl_service->Load();
+  TemplateURLData data;
+  data.SetShortName(u"Google");
+  data.SetKeyword(u"google.com");
+  data.SetURL("https://www.google.com/search?q={searchTerms}");
+  turl_service->SetUserSelectedDefaultSearchProvider(
+      turl_service->Add(std::make_unique<TemplateURL>(data)));
+
+  // Non-branded builds don't use the Google G icons, and this DSE has no
+  // favicon, so the search loupe is used.
+  EXPECT_EQ(GetDefaultSearchProviderIcon(turl_service, /*is_dark_mode=*/false),
+            BUILDFLAG(GOOGLE_CHROME_BRANDING)
+                ? "//resources/cr_components/searchbox/icons/"
+                  "google_g_gradient.svg"
+                : search_loupe);
+  EXPECT_EQ(GetDefaultSearchProviderIcon(turl_service, /*is_dark_mode=*/true),
+            BUILDFLAG(GOOGLE_CHROME_BRANDING)
+                ? "//resources/cr_components/searchbox/icons/google_g_cr23.svg"
+                : search_loupe);
 }
 
 }  // namespace

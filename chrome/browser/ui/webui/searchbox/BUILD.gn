@@ -349,6 +349,7 @@ if (enable_webui_ntp && !is_android) {
       "//chrome/browser/ui/views/page_action:interactive_test_support",
       "//chrome/browser/ui/views/page_action:test_support",
       "//chrome/browser/ui/views/tabs/organizer",
+      "//chrome/browser/ui/webui/cr_components/searchbox",
       "//chrome/browser/ui/webui/new_tab_page/composebox/variations",
       "//chrome/browser/ui/webui/test_support",
       "//chrome/common",

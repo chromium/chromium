@@ -7,15 +7,12 @@
 #include <memory>
 #include <utility>
 
-#include "base/functional/bind.h"
 #include "base/memory/raw_ptr.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/test_future.h"
 #include "base/time/time.h"
-#include "build/branding_buildflags.h"
 #include "chrome/browser/autocomplete/chrome_autocomplete_scheme_classifier.h"
-#include "chrome/browser/search_engines/template_url_service_factory.h"
 #include "chrome/browser/ui/omnibox/omnibox_controller.h"
 #include "chrome/browser/ui/omnibox/omnibox_edit_model.h"
 #include "chrome/browser/ui/omnibox/test_omnibox_view.h"
@@ -31,7 +28,6 @@
 #include "components/omnibox/browser/test_omnibox_client.h"
 #include "components/prefs/testing_pref_service.h"
 #include "components/search_engines/template_url.h"
-#include "components/search_engines/template_url_data.h"
 #include "components/search_engines/template_url_service.h"
 #include "components/security_state/core/security_state.h"
 #include "components/variations/scoped_variations_ids_provider.h"
@@ -42,7 +38,6 @@
 #include "ui/base/clipboard/clipboard.h"
 #include "ui/base/clipboard/test/test_clipboard.h"
 #include "ui/base/models/menu_model.h"
-#include "ui/base/ui_base_features.h"
 #include "ui/gfx/geometry/point.h"
 #include "url/gurl.h"
 
@@ -332,46 +327,6 @@ TEST_F(OmniboxPopupHandlerTest, SyncsDefaultSearchProviderPlaceholder) {
   // Reset the handler to avoid dangling raw_ptr to the local
   // omnibox_controller.
   handler_.reset();
-}
-
-TEST_F(OmniboxPopupHandlerTest, GetDefaultSearchProviderIcon) {
-  const std::string search_loupe =
-      features::IsRoundedIconsEnabled()
-          ? "//resources/cr_components/searchbox/icons/search_cr23.svg"
-          : "//resources/cr_components/searchbox/icons/search_cr23_old.svg";
-  EXPECT_EQ(GetDefaultSearchProviderIcon(nullptr, /*is_dark_mode=*/false),
-            search_loupe);
-  EXPECT_EQ(GetDefaultSearchProviderIcon(nullptr, /*is_dark_mode=*/true),
-            search_loupe);
-
-  // `TemplateURLServiceFactory` returns null in unit tests unless a testing
-  // factory is set, so build a real service with Google as the DSE.
-  TemplateURLServiceFactory::GetInstance()->SetTestingFactoryAndUse(
-      profile(),
-      base::BindRepeating(&TemplateURLServiceFactory::BuildInstanceFor));
-  auto* turl_service = TemplateURLServiceFactory::GetForProfile(profile());
-  ASSERT_TRUE(turl_service);
-  turl_service->Load();
-  TemplateURLData data;
-  data.SetShortName(u"Google");
-  data.SetKeyword(u"google.com");
-  data.SetURL("https://www.google.com/search?q={searchTerms}");
-  turl_service->SetUserSelectedDefaultSearchProvider(
-      turl_service->Add(std::make_unique<TemplateURL>(data)));
-
-#if BUILDFLAG(GOOGLE_CHROME_BRANDING)
-  EXPECT_EQ(GetDefaultSearchProviderIcon(turl_service, /*is_dark_mode=*/false),
-            "//resources/cr_components/searchbox/icons/google_g_gradient.svg");
-  EXPECT_EQ(GetDefaultSearchProviderIcon(turl_service, /*is_dark_mode=*/true),
-            "//resources/cr_components/searchbox/icons/google_g_cr23.svg");
-#else
-  // Non-branded builds don't use the Google G icons, and this DSE has no
-  // favicon, so the search loupe is used.
-  EXPECT_EQ(GetDefaultSearchProviderIcon(turl_service, /*is_dark_mode=*/false),
-            search_loupe);
-  EXPECT_EQ(GetDefaultSearchProviderIcon(turl_service, /*is_dark_mode=*/true),
-            search_loupe);
-#endif
 }
 
 TEST_F(OmniboxPopupHandlerTest, OnSelectionChanged) {

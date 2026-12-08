@@ -66,6 +66,7 @@ source_set("searchbox_impl") {
   ]
   deps = [
     ":searchbox",
+    "//build:branding_buildflags",
     "//chrome/browser:browser_process",
     "//chrome/browser/autocomplete",
     "//chrome/browser/autocomplete:aim_eligibility_service",
@@ -111,6 +112,7 @@ source_set("searchbox_impl") {
     "//components/sessions",
     "//components/vector_icons",
     "//net",
+    "//ui/base",
   ]
   if (enable_lens_overlay_backend) {
     deps += [ "//chrome/browser/ui/lens:backend_logic_public" ]
@@ -164,8 +166,11 @@ source_set("unit_tests") {
     ":searchbox",
     "//base",
     "//base/test:test_support",
+    "//build:branding_buildflags",
     "//chrome/app:generated_resources",
     "//chrome/test/base:chrome_render_view_host_test_harness",
+    "//components/search_engines",
+    "//components/search_engines:test_support",
     "//content/public/browser",
     "//mojo/public/cpp/bindings",
     "//mojo/public/cpp/test_support:test_utils",
