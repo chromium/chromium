@@ -53,11 +53,13 @@ class EVENTS_EXPORT GestureRecognizer {
   virtual GestureConsumer* GetTouchLockedTarget(const TouchEvent& event) = 0;
 
   // Returns the target of the nearest active touch with source device of
-  // |source_device_id|, within
-  // GestureConfiguration::max_separation_for_gesture_touches_in_pixels of
-  // |location|, or NULL if no such point exists.
+  // `source_device_id`, within
+  // `GestureConfiguration::max_separation_for_gesture_touches_in_pixels` of
+  // `location`, or `nullptr` if no such point exists. If `helper` is non-null,
+  // only consumers that `helper` can dispatch to are considered.
   virtual GestureConsumer* GetTargetForLocation(const gfx::PointF& location,
-                                                int source_device_id) = 0;
+                                                int source_device_id,
+                                                GestureEventHelper* helper) = 0;
 
   // Cancels all touches except those targeted to |not_cancelled|. If
   // |not_cancelled| == nullptr, cancels all touches.

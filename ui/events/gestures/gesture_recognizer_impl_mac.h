@@ -35,7 +35,8 @@ class EVENTS_EXPORT GestureRecognizerImplMac : public GestureRecognizer {
   bool CleanupStateForConsumer(GestureConsumer* consumer) override;
   GestureConsumer* GetTouchLockedTarget(const TouchEvent& event) override;
   GestureConsumer* GetTargetForLocation(const gfx::PointF& location,
-                                        int source_device_id) override;
+                                        int source_device_id,
+                                        GestureEventHelper* helper) override;
   void CancelActiveTouchesExcept(GestureConsumer* not_cancelled) override;
   void CancelActiveTouchesOn(
       const std::vector<GestureConsumer*>& consumers) override;

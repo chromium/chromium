@@ -104,17 +104,20 @@ GestureConsumer* GestureRecognizerImpl::GetTouchLockedTarget(
 
 GestureConsumer* GestureRecognizerImpl::GetTargetForLocation(
     const gfx::PointF& location,
-    int source_device_id) {
+    int source_device_id,
+    GestureEventHelper* helper) {
   const float max_distance =
       GestureConfiguration::GetInstance()
           ->max_separation_for_gesture_touches_in_pixels();
 
-  gfx::PointF closest_point;
-  int closest_touch_id = 0;
+  GestureConsumer* closest_consumer = nullptr;
   double closest_distance_squared = std::numeric_limits<double>::infinity();
 
   for (const auto& consumer : consumers_) {
     if (!consumer) {
+      continue;
+    }
+    if (helper && !helper->CanDispatchToConsumer(consumer.get())) {
       continue;
     }
     GestureProviderAura* provider = consumer->provider();
@@ -122,20 +125,25 @@ GestureConsumer* GestureRecognizerImpl::GetTargetForLocation(
     for (size_t j = 0; j < pointer_state.GetPointerCount(); ++j) {
       if (source_device_id != pointer_state.GetSourceDeviceId(j))
         continue;
+      // Skip stale or colliding pointer IDs no longer owned by this consumer.
+      auto it = touch_id_target_.find(pointer_state.GetPointerId(j));
+      if (it == touch_id_target_.end() || it->second != consumer.get()) {
+        continue;
+      }
       gfx::PointF point(pointer_state.GetX(j), pointer_state.GetY(j));
       // Relative distance is all we need here, so LengthSquared() is
       // appropriate, and cheaper than Length().
       double distance_squared = (point - location).LengthSquared();
       if (distance_squared < closest_distance_squared) {
-        closest_point = point;
-        closest_touch_id = pointer_state.GetPointerId(j);
+        closest_consumer = consumer.get();
         closest_distance_squared = distance_squared;
       }
     }
   }
 
-  if (closest_distance_squared < max_distance * max_distance)
-    return touch_id_target_[closest_touch_id];
+  if (closest_distance_squared < max_distance * max_distance) {
+    return closest_consumer;
+  }
   return nullptr;
 }
 

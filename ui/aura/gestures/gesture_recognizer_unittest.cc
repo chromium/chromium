@@ -7,6 +7,7 @@
 #include <array>
 #include <list>
 #include <memory>
+#include <tuple>
 
 #include "base/command_line.h"
 #include "base/containers/heap_array.h"
@@ -24,6 +25,7 @@
 #include "ui/aura/test/test_windows.h"
 #include "ui/aura/window.h"
 #include "ui/aura/window_event_dispatcher.h"
+#include "ui/aura/window_tree_host.h"
 #include "ui/base/hit_test.h"
 #include "ui/base/ui_base_switches.h"
 #include "ui/events/event.h"
@@ -37,6 +39,7 @@
 #include "ui/events/test/events_test_utils.h"
 #include "ui/gfx/geometry/point.h"
 #include "ui/gfx/geometry/rect.h"
+#include "ui/platform_window/platform_window_init_properties.h"
 
 namespace aura {
 namespace test {
@@ -2506,17 +2509,17 @@ TEST_F(GestureRecognizerTest, GestureEventTouchLockSelectsCorrectWindow) {
 
   // Touches should now be associated with the closest touch within
   // ui::GestureConfiguration::max_separation_for_gesture_touches_in_pixels
-  target =
-      gesture_recognizer->GetTargetForLocation(gfx::PointF(11.f, 11.f), -1);
+  target = gesture_recognizer->GetTargetForLocation(gfx::PointF(11.f, 11.f), -1,
+                                                    nullptr);
   EXPECT_EQ("0", WindowIDAsString(target));
-  target =
-      gesture_recognizer->GetTargetForLocation(gfx::PointF(511.f, 11.f), -1);
+  target = gesture_recognizer->GetTargetForLocation(gfx::PointF(511.f, 11.f),
+                                                    -1, nullptr);
   EXPECT_EQ("1", WindowIDAsString(target));
-  target =
-      gesture_recognizer->GetTargetForLocation(gfx::PointF(11.f, 511.f), -1);
+  target = gesture_recognizer->GetTargetForLocation(gfx::PointF(11.f, 511.f),
+                                                    -1, nullptr);
   EXPECT_EQ("2", WindowIDAsString(target));
-  target =
-      gesture_recognizer->GetTargetForLocation(gfx::PointF(511.f, 511.f), -1);
+  target = gesture_recognizer->GetTargetForLocation(gfx::PointF(511.f, 511.f),
+                                                    -1, nullptr);
   EXPECT_EQ("3", WindowIDAsString(target));
 
   // Add a touch in the middle associated with windows[2]
@@ -2529,24 +2532,24 @@ TEST_F(GestureRecognizerTest, GestureEventTouchLockSelectsCorrectWindow) {
       ui::PointerDetails(ui::EventPointerType::kTouch, kNumWindows));
   DispatchEventUsingWindowDispatcher(&move);
 
-  target =
-      gesture_recognizer->GetTargetForLocation(gfx::PointF(250.f, 250.f), -1);
+  target = gesture_recognizer->GetTargetForLocation(gfx::PointF(250.f, 250.f),
+                                                    -1, nullptr);
   EXPECT_EQ("2", WindowIDAsString(target));
 
   // Make sure that ties are broken by distance to a current touch
   // Closer to the point in the bottom right.
-  target =
-      gesture_recognizer->GetTargetForLocation(gfx::PointF(380.f, 380.f), -1);
+  target = gesture_recognizer->GetTargetForLocation(gfx::PointF(380.f, 380.f),
+                                                    -1, nullptr);
   EXPECT_EQ("3", WindowIDAsString(target));
 
   // This touch is closer to the point in the middle
-  target =
-      gesture_recognizer->GetTargetForLocation(gfx::PointF(300.f, 300.f), -1);
+  target = gesture_recognizer->GetTargetForLocation(gfx::PointF(300.f, 300.f),
+                                                    -1, nullptr);
   EXPECT_EQ("2", WindowIDAsString(target));
 
   // A touch too far from other touches won't be locked to anything
-  target =
-      gesture_recognizer->GetTargetForLocation(gfx::PointF(1000.f, 1000.f), -1);
+  target = gesture_recognizer->GetTargetForLocation(gfx::PointF(1000.f, 1000.f),
+                                                    -1, nullptr);
   EXPECT_TRUE(target == nullptr);
 
   // Move a touch associated with windows[2] to 1000, 1000
@@ -2555,8 +2558,8 @@ TEST_F(GestureRecognizerTest, GestureEventTouchLockSelectsCorrectWindow) {
       ui::PointerDetails(ui::EventPointerType::kTouch, kNumWindows));
   DispatchEventUsingWindowDispatcher(&move2);
 
-  target =
-      gesture_recognizer->GetTargetForLocation(gfx::PointF(1000.f, 1000.f), -1);
+  target = gesture_recognizer->GetTargetForLocation(gfx::PointF(1000.f, 1000.f),
+                                                    -1, nullptr);
   EXPECT_EQ("2", WindowIDAsString(target));
 
   for (int i = 0; i < kNumWindows; ++i) {
@@ -2564,6 +2567,100 @@ TEST_F(GestureRecognizerTest, GestureEventTouchLockSelectsCorrectWindow) {
     delete windows[i];
     delete delegates[i];
   }
+}
+
+// Check that GetTargetForLocation respects a non-null GestureEventHelper and
+// never returns a consumer belonging to another root window, even when touch
+// IDs collide across roots.
+TEST_F(GestureRecognizerTest, GestureEventTouchLockScopedToHelper) {
+  host()->SetBoundsInPixels(gfx::Rect(0, 0, 300, 200));
+  TimedEvents tes;
+  GestureEventConsumeDelegate delegate1;
+  std::unique_ptr<aura::Window> window1 =
+      CreateTestWindow({.delegate = &delegate1,
+                        .parent = root_window(),
+                        .bounds = gfx::Rect(0, 0, 100, 100),
+                        .window_id = 1});
+
+  std::unique_ptr<WindowTreeHost> second_host = WindowTreeHost::Create(
+      ui::PlatformWindowInitProperties{gfx::Rect(300, 0, 200, 200)});
+  second_host->InitHost();
+  second_host->window()->Show();
+  GestureEventConsumeDelegate delegate2;
+  std::unique_ptr<aura::Window> window2 =
+      CreateTestWindow({.delegate = &delegate2,
+                        .parent = second_host->window(),
+                        .bounds = gfx::Rect(0, 0, 200, 200),
+                        .window_id = 2});
+
+  ui::GestureRecognizer* gesture_recognizer =
+      aura::Env::GetInstance()->gesture_recognizer();
+
+  // Distinct touch IDs on two roots at different root-local locations.
+  ui::TouchEvent press1(ui::EventType::kTouchPressed, gfx::Point(10, 10),
+                        tes.Now(),
+                        ui::PointerDetails(ui::EventPointerType::kTouch, 1));
+  DispatchEventUsingWindowDispatcher(&press1);
+
+  ui::TouchEvent press2(ui::EventType::kTouchPressed, gfx::Point(15, 15),
+                        tes.Now(),
+                        ui::PointerDetails(ui::EventPointerType::kTouch, 2));
+  std::ignore = second_host->dispatcher()->OnEventFromSource(&press2);
+
+  // Passing each root's GestureEventHelper returns only that root's consumer.
+  EXPECT_EQ(window1.get(),
+            gesture_recognizer->GetTargetForLocation(gfx::PointF(15.f, 15.f),
+                                                     -1, host()->dispatcher()));
+  EXPECT_EQ(window2.get(),
+            gesture_recognizer->GetTargetForLocation(
+                gfx::PointF(10.f, 10.f), -1, second_host->dispatcher()));
+
+  // Simulate a cross-root touch ID collision where root 2 overwrites touch ID 3
+  // while root 1 still tracks it on `window1b`. Call
+  // ProcessTouchEventPreDispatch() directly to bypass GetTouchLockedTarget().
+  GestureEventConsumeDelegate delegate1b;
+  std::unique_ptr<aura::Window> window1b =
+      CreateTestWindow({.delegate = &delegate1b,
+                        .parent = root_window(),
+                        .bounds = gfx::Rect(200, 0, 100, 100),
+                        .window_id = 3});
+  ui::TouchEvent colliding_press1(
+      ui::EventType::kTouchPressed, gfx::Point(220, 10), tes.Now(),
+      ui::PointerDetails(ui::EventPointerType::kTouch, 3));
+  DispatchEventUsingWindowDispatcher(&colliding_press1);
+  ASSERT_EQ(window1b.get(),
+            gesture_recognizer->GetTouchLockedTarget(colliding_press1));
+
+  ui::TouchEvent colliding_press2(
+      ui::EventType::kTouchPressed, gfx::Point(180, 180), tes.Now(),
+      ui::PointerDetails(ui::EventPointerType::kTouch, 3));
+  gesture_recognizer->ProcessTouchEventPreDispatch(&colliding_press2,
+                                                   window2.get());
+  ASSERT_EQ(window2.get(),
+            gesture_recognizer->GetTouchLockedTarget(colliding_press2));
+
+  // (120, 10) is closer to collided ID 3 on `window1b` than valid ID 1 on
+  // `window1`, so root 1 must skip ID 3 and return `window1`.
+  EXPECT_EQ(window1.get(),
+            gesture_recognizer->GetTargetForLocation(gfx::PointF(120.f, 10.f),
+                                                     -1, host()->dispatcher()));
+  EXPECT_EQ(window2.get(),
+            gesture_recognizer->GetTargetForLocation(
+                gfx::PointF(180.f, 180.f), -1, second_host->dispatcher()));
+
+  // Once `window1`'s valid pointer is released, only `window1b`'s collided ID 3
+  // remains on root 1, so root 1's lookup must return nullptr (not `window2`).
+  ui::TouchEvent release1(ui::EventType::kTouchReleased, gfx::Point(10, 10),
+                          tes.Now(),
+                          ui::PointerDetails(ui::EventPointerType::kTouch, 1));
+  DispatchEventUsingWindowDispatcher(&release1);
+  EXPECT_EQ(nullptr, gesture_recognizer->GetTargetForLocation(
+                         gfx::PointF(120.f, 10.f), -1, host()->dispatcher()));
+  EXPECT_EQ(nullptr, gesture_recognizer->GetTargetForLocation(
+                         gfx::PointF(220.f, 10.f), -1, host()->dispatcher()));
+  EXPECT_EQ(window2.get(),
+            gesture_recognizer->GetTargetForLocation(
+                gfx::PointF(180.f, 180.f), -1, second_host->dispatcher()));
 }
 
 // Check that a touch's target will not be effected by a touch on a different

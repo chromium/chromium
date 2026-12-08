@@ -4,18 +4,24 @@
 
 #include "ui/aura/window_targeter.h"
 
+#include <tuple>
 #include <utility>
 
 #include "base/memory/raw_ptr.h"
+#include "base/scoped_observation.h"
 #include "ui/aura/scoped_window_targeter.h"
 #include "ui/aura/test/aura_test_base.h"
 #include "ui/aura/test/test_window_delegate.h"
 #include "ui/aura/window.h"
+#include "ui/aura/window_event_dispatcher.h"
+#include "ui/aura/window_tree_host.h"
 #include "ui/compositor/layer.h"
 #include "ui/display/display.h"
 #include "ui/display/screen.h"
+#include "ui/events/event_target.h"
 #include "ui/events/event_utils.h"
 #include "ui/events/test/test_event_handler.h"
+#include "ui/platform_window/platform_window_init_properties.h"
 
 namespace aura {
 
@@ -405,6 +411,60 @@ TEST_F(WindowTargeterTest, LayerClipRect) {
                                ui::EF_NONE, ui::EF_NONE);
   EXPECT_EQ(root_window(),
             targeter->FindTargetForEvent(root_target, &mouse_outside));
+}
+
+// Verifies that touch proximity targeting in GestureRecognizer only considers
+// consumers in the dispatching root window, so touches at matching root-local
+// coordinates on different roots do not steal targets from each other.
+TEST_F(WindowTargeterTest, TouchProximityIgnoresOtherRootWindow) {
+  host()->SetBoundsInPixels(gfx::Rect(0, 0, 200, 200));
+  test::TestWindowDelegate delegate1;
+  std::unique_ptr<Window> window1(
+      CreateNormalWindow(1, root_window(), &delegate1));
+  window1->SetBounds(gfx::Rect(0, 0, 100, 100));
+  root_window()->Show();
+
+  std::unique_ptr<WindowTreeHost> second_host = WindowTreeHost::Create(
+      ui::PlatformWindowInitProperties{gfx::Rect(300, 0, 100, 100)});
+  second_host->InitHost();
+  second_host->window()->Show();
+  test::TestWindowDelegate delegate2;
+  std::unique_ptr<Window> window2(
+      CreateNormalWindow(2, second_host->window(), &delegate2));
+  window2->SetBounds(gfx::Rect(40, 0, 60, 100));
+
+  ui::test::TestEventHandler handler1;
+  ui::test::TestEventHandler handler2;
+  base::ScopedObservation<ui::EventTarget, ui::EventHandler> observation1(
+      &handler1);
+  observation1.Observe(window1.get());
+  base::ScopedObservation<ui::EventTarget, ui::EventHandler> observation2(
+      &handler2);
+  observation2.Observe(window2.get());
+
+  // Active touch on root 1 at root-local (20, 20).
+  ui::TouchEvent press1(ui::EventType::kTouchPressed, gfx::Point(20, 20),
+                        ui::EventTimeForNow(),
+                        ui::PointerDetails(ui::EventPointerType::kTouch, 0));
+  DispatchEventUsingWindowDispatcher(&press1);
+  ASSERT_EQ(1, handler1.num_touch_events());
+
+  // Touch on root 2 at (50, 20) hits window2 rather than snapping to window1.
+  ui::TouchEvent press2(ui::EventType::kTouchPressed, gfx::Point(50, 20),
+                        ui::EventTimeForNow(),
+                        ui::PointerDetails(ui::EventPointerType::kTouch, 1));
+  std::ignore = second_host->dispatcher()->OnEventFromSource(&press2);
+  EXPECT_EQ(1, handler1.num_touch_events());
+  EXPECT_EQ(1, handler2.num_touch_events());
+
+  // A second touch on root 2 at (20, 20) is outside window2 and at distance 0
+  // from window1's root-local touch, yet snaps to window2 (same root).
+  ui::TouchEvent press3(ui::EventType::kTouchPressed, gfx::Point(20, 20),
+                        ui::EventTimeForNow(),
+                        ui::PointerDetails(ui::EventPointerType::kTouch, 2));
+  std::ignore = second_host->dispatcher()->OnEventFromSource(&press3);
+  EXPECT_EQ(1, handler1.num_touch_events());
+  EXPECT_EQ(2, handler2.num_touch_events());
 }
 
 }  // namespace aura

@@ -35,8 +35,9 @@ GestureConsumer* GestureRecognizerImplMac::GetTouchLockedTarget(
 
 GestureConsumer* GestureRecognizerImplMac::GetTargetForLocation(
     const gfx::PointF& location,
-    int source_device_id) {
-  return NULL;
+    int source_device_id,
+    GestureEventHelper* helper) {
+  return nullptr;
 }
 
 void GestureRecognizerImplMac::CancelActiveTouchesExcept(

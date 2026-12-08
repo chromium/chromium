@@ -60,7 +60,8 @@ class EVENTS_EXPORT GestureRecognizerImpl : public GestureRecognizer,
   // Overridden from GestureRecognizer
   GestureConsumer* GetTouchLockedTarget(const TouchEvent& event) override;
   GestureConsumer* GetTargetForLocation(const gfx::PointF& location,
-                                        int source_device_id) override;
+                                        int source_device_id,
+                                        GestureEventHelper* helper) override;
   void CancelActiveTouchesExcept(GestureConsumer* not_cancelled) override;
   void CancelActiveTouchesOn(
       const std::vector<GestureConsumer*>& consumers) override;

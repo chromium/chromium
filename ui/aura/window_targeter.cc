@@ -131,7 +131,8 @@ Window* WindowTargeter::FindTargetInRootWindow(Window* root_window,
     CHECK(!gesture_recognizer->GetTouchLockedTarget(touch),
           base::NotFatalUntil::M163);
     ui::GestureConsumer* consumer = gesture_recognizer->GetTargetForLocation(
-        event.location_f(), touch.source_device_id());
+        event.location_f(), touch.source_device_id(),
+        root_window->GetHost()->dispatcher());
     if (consumer)
       return static_cast<Window*>(consumer);
 
