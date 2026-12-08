@@ -4172,7 +4172,6 @@ ci.builder(
             "minimal_symbols",
             "x64",
             "android_fastbuild",
-            "translate_kit_mock_library",
             "webview_debug_package_name",
             "webview_shell",
         ],
