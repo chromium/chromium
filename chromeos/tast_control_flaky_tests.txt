@@ -29,3 +29,6 @@ tast.oobe.Smoke.fieldtrial_testing_config_off
 # https://crbug.com/432304431
 tast.featured.FieldTrialEarlyBoot.active_trial
 
+# b/488388275
+tast.health.RunCameraFrameAnalysisRoutine
+

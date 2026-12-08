@@ -31,7 +31,4 @@ tast.network.AllowCACertificateManagement
 tast.inputs.VirtualKeyboardHandwriting.docked
 tast.inputs.VirtualKeyboardHandwriting.floating
 
-# b/488388275
-tast.health.RunCameraFrameAnalysisRoutine
-
 # READ COMMENT AT TOP BEFORE ADDING NEW TESTS HERE.
