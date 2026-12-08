@@ -6,6 +6,8 @@
 
 #include <cstdint>
 #include <memory>
+#include <set>
+#include <utility>
 #include <vector>
 
 #include "ash/public/cpp/arc_game_controls_flag.h"
@@ -26,6 +28,7 @@
 #include "components/ukm/test_ukm_recorder.h"
 #include "content/public/test/browser_task_environment.h"
 #include "services/metrics/public/cpp/ukm_builders.h"
+#include "services/metrics/public/cpp/ukm_source_id.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "ui/aura/test/test_window_delegate.h"
 #include "ui/aura/window.h"
@@ -89,6 +92,22 @@ void VerifyToggleWithMappingSourceUkmEvent(
         ukm_entries[index], value_item.first, value_item.second);
   }
 }
+
+class DeletionTrackingUkmRecorder : public ukm::TestAutoSetUkmRecorder {
+ public:
+  const std::vector<ukm::SourceId>& deleted_source_ids() const {
+    return deleted_source_ids_;
+  }
+
+  // ukm::TestAutoSetUkmRecorder:
+  void MarkSourceForDeletion(ukm::SourceId source_id) override {
+    deleted_source_ids_.push_back(source_id);
+    TestAutoSetUkmRecorder::MarkSourceForDeletion(source_id);
+  }
+
+ private:
+  std::vector<ukm::SourceId> deleted_source_ids_;
+};
 
 }  // namespace
 
@@ -1042,6 +1061,84 @@ TEST_F(ArcInputOverlayManagerTest, TestHistograms) {
         /*toggle_on=*/1},
        {ukm::builders::GameControls_ToggleWithMappingSource::kMappingSourceName,
         static_cast<int64_t>(MappingSource::kUserAdded)}});
+}
+
+TEST_F(ArcInputOverlayManagerTest, RecordMetricsMarksUkmSourcesForDeletion) {
+  DeletionTrackingUkmRecorder ukm_recorder;
+
+  RecordInputOverlayFeatureState(kRandomGamePackageName, /*enable=*/true);
+  RecordInputOverlayMappingHintState(kRandomGamePackageName, /*enable=*/false);
+  RecordInputOverlayCustomizedUsage(kRandomGamePackageName);
+  RecordInputOverlayActionReposition(kRandomGamePackageName,
+                                     RepositionType::kMouseDragRepostion,
+                                     InputOverlayWindowStateType::kNormal);
+  RecordInputOverlayMenuEntryReposition(kRandomGamePackageName,
+                                        RepositionType::kMouseDragRepostion,
+                                        InputOverlayWindowStateType::kNormal);
+  RecordInputOverlayButtonGroupReposition(kRandomGamePackageName,
+                                          RepositionType::kMouseDragRepostion,
+                                          InputOverlayWindowStateType::kNormal);
+  RecordToggleWithMappingSource(kRandomGamePackageName, /*is_feature=*/true,
+                                /*is_on=*/true, MappingSource::kDefault);
+  RecordEditingListFunctionTriggered(kRandomGamePackageName,
+                                     EditingListFunction::kAdd);
+  RecordButtonOptionsMenuFunctionTriggered(kRandomGamePackageName,
+                                           ButtonOptionsMenuFunction::kDone);
+  RecordEditDeleteMenuFunctionTriggered(kRandomGamePackageName,
+                                        EditDeleteMenuFunction::kEdit);
+  RecordPlayGameWithGameControls(kRandomGamePackageName,
+                                 /*played_with_game_controls=*/true);
+
+  std::set<ukm::SourceId> expected_source_ids;
+  for (const auto& [source_id, source] : ukm_recorder.GetSources()) {
+    expected_source_ids.insert(source_id);
+  }
+  const std::vector<ukm::SourceId>& deleted_ids =
+      ukm_recorder.deleted_source_ids();
+  const std::set<ukm::SourceId> deleted_id_set(deleted_ids.begin(),
+                                               deleted_ids.end());
+
+  EXPECT_EQ(11u, expected_source_ids.size());
+  EXPECT_EQ(expected_source_ids.size(), deleted_ids.size());
+  EXPECT_EQ(expected_source_ids, deleted_id_set);
+
+  const auto& entries = ukm_recorder.entries_for_testing();
+  EXPECT_EQ(14u, entries.size());
+  for (const auto& entry : entries) {
+    EXPECT_TRUE(deleted_id_set.contains(entry->source_id));
+  }
+
+  // Each *Reposition helper records its OperationType and WindowStateType
+  // events against one shared source ID.
+  static constexpr std::pair<const char*, const char*> kRepositionEventPairs[] =
+      {
+          {ukm::builders::GamingInputOverlay_ActionRepositionOperationType::
+               kEntryName,
+           ukm::builders::GamingInputOverlay_ActionRepositionWindowStateType::
+               kEntryName},
+          {ukm::builders::GamingInputOverlay_MenuEntryRepositionOperationType::
+               kEntryName,
+           ukm::builders::
+               GamingInputOverlay_MenuEntryRepositionWindowStateType::
+                   kEntryName},
+          {ukm::builders::
+               GamingInputOverlay_ButtonGroupRepositionOperationType::
+                   kEntryName,
+           ukm::builders::
+               GamingInputOverlay_ButtonGroupRepositionWindowStateType::
+                   kEntryName},
+      };
+  for (const auto& [operation_event_name, window_state_event_name] :
+       kRepositionEventPairs) {
+    const auto operation_entries =
+        ukm_recorder.GetEntriesByName(operation_event_name);
+    const auto window_state_entries =
+        ukm_recorder.GetEntriesByName(window_state_event_name);
+    ASSERT_EQ(1u, operation_entries.size());
+    ASSERT_EQ(1u, window_state_entries.size());
+    EXPECT_EQ(operation_entries[0]->source_id,
+              window_state_entries[0]->source_id);
+  }
 }
 
 }  // namespace arc::input_overlay

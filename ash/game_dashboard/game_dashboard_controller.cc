@@ -33,6 +33,7 @@
 #include "chromeos/ui/base/window_properties.h"
 #include "components/prefs/pref_registry_simple.h"
 #include "extensions/common/constants.h"
+#include "services/metrics/public/cpp/ukm_source_id.h"
 #include "ui/aura/window.h"
 #include "ui/aura/window_tracker.h"
 #include "ui/base/l10n/l10n_util.h"
@@ -152,6 +153,10 @@ void GameDashboardController::ShowResizeToggleMenu(aura::Window* window) {
 ukm::SourceId GameDashboardController::GetUkmSourceId(
     const std::string& app_id) const {
   return delegate_->GetUkmSourceId(app_id);
+}
+
+void GameDashboardController::RemoveUkmSourceId(ukm::SourceId source_id) const {
+  delegate_->RemoveUkmSourceId(source_id);
 }
 
 void GameDashboardController::OnWindowInitialized(aura::Window* new_window) {

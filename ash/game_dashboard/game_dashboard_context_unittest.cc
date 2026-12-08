@@ -62,6 +62,7 @@
 #include "components/ukm/test_ukm_recorder.h"
 #include "extensions/common/constants.h"
 #include "services/metrics/public/cpp/ukm_builders.h"
+#include "services/metrics/public/cpp/ukm_source_id.h"
 #include "ui/aura/client/focus_client.h"
 #include "ui/aura/window.h"
 #include "ui/base/l10n/l10n_util.h"
@@ -3716,6 +3717,41 @@ INSTANTIATE_TEST_SUITE_P(
     testing::Combine(/*is_arc_game_=*/testing::Bool(),
                      /*should_start_from_main_menu_=*/testing::Bool(),
                      /*should_stop_from_main_menu_=*/testing::Bool()));
+
+TEST_F(GameDashboardContextTest, RecordUkmMarksSourceForDeletion) {
+  CreateGameWindow(/*is_arc_window=*/true);
+  ukm::TestAutoSetUkmRecorder ukm_recorder;
+  TestGameDashboardDelegate& delegate = GetGameDashboardDelegate();
+  const ukm::SourceId expected_source_id =
+      delegate.GetUkmSourceId(TestGameDashboardDelegate::kGameAppId);
+  const size_t initial_removed_count = delegate.removed_ukm_source_ids().size();
+
+  test_api_->OpenTheMainMenu();
+  test_api_->CloseTheMainMenu();
+
+  const auto entries = ukm_recorder.GetEntriesByName(
+      BuildGameDashboardUkmEventName(kGameDashboardToggleMainMenuHistogram));
+  ASSERT_EQ(2u, entries.size());
+  EXPECT_EQ(expected_source_id, entries[0]->source_id);
+  EXPECT_EQ(expected_source_id, entries[1]->source_id);
+
+  const auto& removed_ids = delegate.removed_ukm_source_ids();
+  ASSERT_EQ(initial_removed_count + 2u, removed_ids.size());
+  EXPECT_EQ(expected_source_id, removed_ids[initial_removed_count]);
+  EXPECT_EQ(expected_source_id, removed_ids[initial_removed_count + 1]);
+
+  // When the delegate returns an invalid source ID, neither an entry nor a
+  // deletion request should be recorded.
+  delegate.set_ukm_source_id(ukm::kInvalidSourceId);
+  test_api_->OpenTheMainMenu();
+
+  EXPECT_EQ(2u, ukm_recorder
+                    .GetEntriesByName(BuildGameDashboardUkmEventName(
+                        kGameDashboardToggleMainMenuHistogram))
+                    .size());
+  EXPECT_EQ(initial_removed_count + 2u,
+            delegate.removed_ukm_source_ids().size());
+}
 
 // -----------------------------------------------------------------------------
 // GameDashboardUIStartupSequenceTest:

@@ -16,6 +16,7 @@
 #include "ash/wm/overview/overview_observer.h"
 #include "base/scoped_multi_source_observation.h"
 #include "base/scoped_observation.h"
+#include "services/metrics/public/cpp/ukm_source_id.h"
 #include "ui/aura/env.h"
 #include "ui/aura/env_observer.h"
 #include "ui/aura/window_observer.h"
@@ -88,6 +89,11 @@ class ASH_EXPORT GameDashboardController : public aura::EnvObserver,
 
   // Gets the UKM source id by `app_id`.
   ukm::SourceId GetUkmSourceId(const std::string& app_id) const;
+
+  // Marks `source_id` for deletion so UKM removes it after the next reporting
+  // cycle. `source_id` must be a valid APP_ID returned by `GetUkmSourceId()`,
+  // or `ukm::kInvalidSourceId` (which is a no-op).
+  void RemoveUkmSourceId(ukm::SourceId source_id) const;
 
   // aura::EnvObserver:
   void OnWindowInitialized(aura::Window* new_window) override;

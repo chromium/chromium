@@ -7,6 +7,7 @@
 #include <cstdint>
 
 #include "ash/game_dashboard/game_dashboard_controller.h"
+#include "base/functional/function_ref.h"
 #include "base/metrics/histogram_functions.h"
 #include "base/notreached.h"
 #include "base/strings/string_util.h"
@@ -20,6 +21,24 @@ namespace {
 
 constexpr char kGameDashboardHistogramNameRoot[] = "Ash.GameDashboard";
 constexpr char kGameDashboardHistogramUkmNameRoot[] = "GameDashboard";
+
+// Allocates a one-shot APP_ID source for `app_id`, invokes `record_callback` to
+// record a UKM event against it, and immediately marks the source for deletion
+// so it does not linger across UKM reporting cycles.
+void RecordGameDashboardUkm(
+    const std::string& app_id,
+    base::FunctionRef<void(ukm::SourceId)> record_callback) {
+  auto* controller = GameDashboardController::Get();
+  if (!controller) {
+    return;
+  }
+  const ukm::SourceId source_id = controller->GetUkmSourceId(app_id);
+  if (source_id == ukm::kInvalidSourceId) {
+    return;
+  }
+  record_callback(source_id);
+  controller->RemoveUkmSourceId(source_id);
+}
 
 }  // namespace
 
@@ -46,11 +65,12 @@ void RecordGameDashboardToggleMainMenu(
           .append(toggled_on ? kGameDashboardHistogramOn
                              : kGameDashboardHistogramOff),
       toggled_method);
-  ukm::builders::GameDashboard_ToggleMainMenu(
-      GameDashboardController::Get()->GetUkmSourceId(app_id))
-      .SetToggleOn(toggled_on)
-      .SetToggleMethod(static_cast<int64_t>(toggled_method))
-      .Record(ukm::UkmRecorder::Get());
+  RecordGameDashboardUkm(app_id, [&](ukm::SourceId source_id) {
+    ukm::builders::GameDashboard_ToggleMainMenu(source_id)
+        .SetToggleOn(toggled_on)
+        .SetToggleMethod(static_cast<int64_t>(toggled_method))
+        .Record(ukm::UkmRecorder::Get());
+  });
 }
 
 void RecordGameDashboardToolbarToggleState(const std::string& app_id,
@@ -58,10 +78,11 @@ void RecordGameDashboardToolbarToggleState(const std::string& app_id,
   base::UmaHistogramBoolean(BuildGameDashboardHistogramName(
                                 kGameDashboardToolbarToggleStateHistogram),
                             toggled_on);
-  ukm::builders::GameDashboard_ToolbarToggleState(
-      GameDashboardController::Get()->GetUkmSourceId(app_id))
-      .SetToggleOn(toggled_on)
-      .Record(ukm::UkmRecorder::Get());
+  RecordGameDashboardUkm(app_id, [&](ukm::SourceId source_id) {
+    ukm::builders::GameDashboard_ToolbarToggleState(source_id)
+        .SetToggleOn(toggled_on)
+        .Record(ukm::UkmRecorder::Get());
+  });
 }
 
 void RecordGameDashboardRecordingStartSource(const std::string& app_id,
@@ -70,10 +91,11 @@ void RecordGameDashboardRecordingStartSource(const std::string& app_id,
       BuildGameDashboardHistogramName(
           kGameDashboardRecordingStartSourceHistogram),
       menu);
-  ukm::builders::GameDashboard_RecordingStartSource(
-      GameDashboardController::Get()->GetUkmSourceId(app_id))
-      .SetSource(static_cast<int64_t>(menu))
-      .Record(ukm::UkmRecorder::Get());
+  RecordGameDashboardUkm(app_id, [&](ukm::SourceId source_id) {
+    ukm::builders::GameDashboard_RecordingStartSource(source_id)
+        .SetSource(static_cast<int64_t>(menu))
+        .Record(ukm::UkmRecorder::Get());
+  });
 }
 
 void RecordGameDashboardScreenshotTakeSource(const std::string& app_id,
@@ -82,18 +104,20 @@ void RecordGameDashboardScreenshotTakeSource(const std::string& app_id,
       BuildGameDashboardHistogramName(
           kGameDashboardScreenshotTakeSourceHistogram),
       menu);
-  ukm::builders::GameDashboard_ScreenshotTakeSource(
-      GameDashboardController::Get()->GetUkmSourceId(app_id))
-      .SetSource(static_cast<int64_t>(menu))
-      .Record(ukm::UkmRecorder::Get());
+  RecordGameDashboardUkm(app_id, [&](ukm::SourceId source_id) {
+    ukm::builders::GameDashboard_ScreenshotTakeSource(source_id)
+        .SetSource(static_cast<int64_t>(menu))
+        .Record(ukm::UkmRecorder::Get());
+  });
 }
 
 void RecordGameDashboardEditControlsWithEmptyState(const std::string& app_id,
                                                    bool is_setup) {
-  ukm::builders::GameDashboard_EditControlsWithEmptyState(
-      GameDashboardController::Get()->GetUkmSourceId(app_id))
-      .SetEmpty(is_setup)
-      .Record(ukm::UkmRecorder::Get());
+  RecordGameDashboardUkm(app_id, [&](ukm::SourceId source_id) {
+    ukm::builders::GameDashboard_EditControlsWithEmptyState(source_id)
+        .SetEmpty(is_setup)
+        .Record(ukm::UkmRecorder::Get());
+  });
 }
 
 void RecordGameDashboardToolbarClickToExpandState(const std::string& app_id,
@@ -102,10 +126,11 @@ void RecordGameDashboardToolbarClickToExpandState(const std::string& app_id,
       BuildGameDashboardHistogramName(
           kGameDashboardToolbarClickToExpandStateHistogram),
       is_expanded);
-  ukm::builders::GameDashboard_ToolbarClickToExpandState(
-      GameDashboardController::Get()->GetUkmSourceId(app_id))
-      .SetExpanded(is_expanded)
-      .Record(ukm::UkmRecorder::Get());
+  RecordGameDashboardUkm(app_id, [&](ukm::SourceId source_id) {
+    ukm::builders::GameDashboard_ToolbarClickToExpandState(source_id)
+        .SetExpanded(is_expanded)
+        .Record(ukm::UkmRecorder::Get());
+  });
 }
 
 void RecordGameDashboardToolbarNewLocation(
@@ -114,10 +139,11 @@ void RecordGameDashboardToolbarNewLocation(
   base::UmaHistogramEnumeration(BuildGameDashboardHistogramName(
                                     kGameDashboardToolbarNewLocationHistogram),
                                 location);
-  ukm::builders::GameDashboard_ToolbarNewLocation(
-      GameDashboardController::Get()->GetUkmSourceId(app_id))
-      .SetLocation(static_cast<int64_t>(location))
-      .Record(ukm::UkmRecorder::Get());
+  RecordGameDashboardUkm(app_id, [&](ukm::SourceId source_id) {
+    ukm::builders::GameDashboard_ToolbarNewLocation(source_id)
+        .SetLocation(static_cast<int64_t>(location))
+        .Record(ukm::UkmRecorder::Get());
+  });
 }
 
 void RecordGameDashboardFunctionTriggered(const std::string& app_id,
@@ -125,10 +151,11 @@ void RecordGameDashboardFunctionTriggered(const std::string& app_id,
   base::UmaHistogramEnumeration(
       BuildGameDashboardHistogramName(kGameDashboardFunctionTriggeredHistogram),
       function);
-  ukm::builders::GameDashboard_FunctionTriggered(
-      GameDashboardController::Get()->GetUkmSourceId(app_id))
-      .SetFunction(static_cast<int64_t>(function))
-      .Record(ukm::UkmRecorder::Get());
+  RecordGameDashboardUkm(app_id, [&](ukm::SourceId source_id) {
+    ukm::builders::GameDashboard_FunctionTriggered(source_id)
+        .SetFunction(static_cast<int64_t>(function))
+        .Record(ukm::UkmRecorder::Get());
+  });
 }
 
 void RecordGameDashboardWelcomeDialogNotificationToggleState(
@@ -138,10 +165,11 @@ void RecordGameDashboardWelcomeDialogNotificationToggleState(
       BuildGameDashboardHistogramName(
           kGameDashboardWelcomeDialogNotificationToggleStateHistogram),
       toggled_on);
-  ukm::builders::GameDashboard_WelcomeDialogNotificationToggleState(
-      GameDashboardController::Get()->GetUkmSourceId(app_id))
-      .SetToggleOn(toggled_on)
-      .Record(ukm::UkmRecorder::Get());
+  RecordGameDashboardUkm(app_id, [&](ukm::SourceId source_id) {
+    ukm::builders::GameDashboard_WelcomeDialogNotificationToggleState(source_id)
+        .SetToggleOn(toggled_on)
+        .Record(ukm::UkmRecorder::Get());
+  });
 }
 
 void RecordGameDashboardControlsHintToggleSource(const std::string& app_id,
@@ -154,11 +182,12 @@ void RecordGameDashboardControlsHintToggleSource(const std::string& app_id,
           .append(toggled_on ? kGameDashboardHistogramOn
                              : kGameDashboardHistogramOff),
       menu);
-  ukm::builders::GameDashboard_ControlsHintToggleSource(
-      GameDashboardController::Get()->GetUkmSourceId(app_id))
-      .SetToggleOn(toggled_on)
-      .SetSource(static_cast<int64_t>(menu))
-      .Record(ukm::UkmRecorder::Get());
+  RecordGameDashboardUkm(app_id, [&](ukm::SourceId source_id) {
+    ukm::builders::GameDashboard_ControlsHintToggleSource(source_id)
+        .SetToggleOn(toggled_on)
+        .SetSource(static_cast<int64_t>(menu))
+        .Record(ukm::UkmRecorder::Get());
+  });
 }
 
 void RecordGameDashboardControlsFeatureToggleState(const std::string& app_id,
@@ -167,10 +196,11 @@ void RecordGameDashboardControlsFeatureToggleState(const std::string& app_id,
       BuildGameDashboardHistogramName(
           kGameDashboardControlsFeatureToggleStateHistogram),
       toggled_on);
-  ukm::builders::GameDashboard_ControlsFeatureToggleState(
-      GameDashboardController::Get()->GetUkmSourceId(app_id))
-      .SetToggleOn(toggled_on)
-      .Record(ukm::UkmRecorder::Get());
+  RecordGameDashboardUkm(app_id, [&](ukm::SourceId source_id) {
+    ukm::builders::GameDashboard_ControlsFeatureToggleState(source_id)
+        .SetToggleOn(toggled_on)
+        .Record(ukm::UkmRecorder::Get());
+  });
 }
 
 }  // namespace ash

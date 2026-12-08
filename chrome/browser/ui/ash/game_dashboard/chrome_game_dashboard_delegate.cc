@@ -21,6 +21,7 @@
 #include "components/session_manager/core/session.h"
 #include "components/session_manager/core/session_manager.h"
 #include "content/public/browser/browser_context.h"
+#include "services/metrics/public/cpp/ukm_source_id.h"
 
 ChromeGameDashboardDelegate::ChromeGameDashboardDelegate() = default;
 
@@ -130,6 +131,13 @@ ukm::SourceId ChromeGameDashboardDelegate::GetUkmSourceId(
   CHECK(browser_context);
   return apps::AppPlatformMetrics::GetSourceId(
       Profile::FromBrowserContext(browser_context), app_id);
+}
+
+void ChromeGameDashboardDelegate::RemoveUkmSourceId(ukm::SourceId source_id) {
+  if (source_id == ukm::kInvalidSourceId) {
+    return;
+  }
+  apps::AppPlatformMetrics::RemoveSourceId(source_id);
 }
 
 arc::CompatModeButtonController*

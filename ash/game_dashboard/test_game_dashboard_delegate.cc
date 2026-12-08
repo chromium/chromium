@@ -4,7 +4,13 @@
 
 #include "ash/game_dashboard/test_game_dashboard_delegate.h"
 
+#include "services/metrics/public/cpp/ukm_source_id.h"
+
 namespace ash {
+
+TestGameDashboardDelegate::TestGameDashboardDelegate() = default;
+
+TestGameDashboardDelegate::~TestGameDashboardDelegate() = default;
 
 void TestGameDashboardDelegate::GetIsGame(const std::string& app_id,
                                           IsGameCallback callback) {
@@ -23,7 +29,14 @@ void TestGameDashboardDelegate::ShowResizeToggleMenu(aura::Window* window) {}
 
 ukm::SourceId TestGameDashboardDelegate::GetUkmSourceId(
     const std::string& app_id) {
-  return 123;
+  return ukm_source_id_;
+}
+
+void TestGameDashboardDelegate::RemoveUkmSourceId(ukm::SourceId source_id) {
+  if (source_id == ukm::kInvalidSourceId) {
+    return;
+  }
+  removed_ukm_source_ids_.push_back(source_id);
 }
 
 }  // namespace ash

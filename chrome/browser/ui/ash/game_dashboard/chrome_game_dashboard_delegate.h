@@ -8,6 +8,7 @@
 #include "ash/game_dashboard/game_dashboard_delegate.h"
 #include "base/memory/weak_ptr.h"
 #include "chromeos/ash/experiences/arc/mojom/app.mojom-shared.h"
+#include "services/metrics/public/cpp/ukm_source_id.h"
 
 namespace arc {
 class CompatModeButtonController;
@@ -31,6 +32,7 @@ class ChromeGameDashboardDelegate : public ash::GameDashboardDelegate {
   void RecordGameWindowOpenedEvent(aura::Window* window) override;
   void ShowResizeToggleMenu(aura::Window* window) override;
   ukm::SourceId GetUkmSourceId(const std::string& app_id) override;
+  void RemoveUkmSourceId(ukm::SourceId source_id) override;
 
  private:
   arc::CompatModeButtonController* GetCompatModeButtonController();

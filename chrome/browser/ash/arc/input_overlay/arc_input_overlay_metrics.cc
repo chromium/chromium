@@ -7,11 +7,13 @@
 #include <cstdint>
 
 #include "ash/wm/window_state.h"
+#include "base/functional/function_ref.h"
 #include "base/metrics/histogram_functions.h"
 #include "base/strings/string_util.h"
 #include "components/ukm/app_source_url_recorder.h"
-#include "services/metrics/public/cpp/delegating_ukm_recorder.h"
 #include "services/metrics/public/cpp/ukm_builders.h"
+#include "services/metrics/public/cpp/ukm_recorder.h"
+#include "services/metrics/public/cpp/ukm_source_id.h"
 #include "ui/aura/client/aura_constants.h"
 
 namespace arc::input_overlay {
@@ -27,116 +29,145 @@ class InputOverlayUkm {
  public:
   static void RecordInputOverlayFeatureState(std::string package_name,
                                              bool enable) {
-    ukm::builders::GamingInputOverlay_Feature(
-        ukm::AppSourceUrlRecorder::GetSourceIdForArcPackageName(package_name))
-        .SetFeatureStateOn(enable)
-        .Record(ukm::UkmRecorder::Get());
+    RecordForArcPackage(package_name, [&](ukm::SourceId source_id) {
+      ukm::builders::GamingInputOverlay_Feature(source_id)
+          .SetFeatureStateOn(enable)
+          .Record(ukm::UkmRecorder::Get());
+    });
   }
 
   static void RecordInputOverlayMappingHintState(std::string package_name,
                                                  bool enable) {
-    ukm::builders::GamingInputOverlay_MappingHint(
-        ukm::AppSourceUrlRecorder::GetSourceIdForArcPackageName(package_name))
-        .SetMappingHintStateOn(enable)
-        .Record(ukm::UkmRecorder::Get());
+    RecordForArcPackage(package_name, [&](ukm::SourceId source_id) {
+      ukm::builders::GamingInputOverlay_MappingHint(source_id)
+          .SetMappingHintStateOn(enable)
+          .Record(ukm::UkmRecorder::Get());
+    });
   }
 
   static void RecordInputOverlayCustomizedUsage(std::string package_name) {
-    ukm::builders::GamingInputOverlay_Customization(
-        ukm::AppSourceUrlRecorder::GetSourceIdForArcPackageName(package_name))
-        .SetCustomizationUsed(true)
-        .Record(ukm::UkmRecorder::Get());
+    RecordForArcPackage(package_name, [&](ukm::SourceId source_id) {
+      ukm::builders::GamingInputOverlay_Customization(source_id)
+          .SetCustomizationUsed(true)
+          .Record(ukm::UkmRecorder::Get());
+    });
   }
 
   static void RecordInputOverlayActionReposition(
       const std::string& package_name,
       RepositionType reposition_type,
       InputOverlayWindowStateType state_type) {
-    ukm::builders::GamingInputOverlay_ActionRepositionOperationType(
-        ukm::AppSourceUrlRecorder::GetSourceIdForArcPackageName(package_name))
-        .SetOperationType(static_cast<int64_t>(reposition_type))
-        .Record(ukm::UkmRecorder::Get());
-    ukm::builders::GamingInputOverlay_ActionRepositionWindowStateType(
-        ukm::AppSourceUrlRecorder::GetSourceIdForArcPackageName(package_name))
-        .SetWindowStateType(static_cast<int64_t>(state_type))
-        .Record(ukm::UkmRecorder::Get());
+    RecordForArcPackage(package_name, [&](ukm::SourceId source_id) {
+      ukm::builders::GamingInputOverlay_ActionRepositionOperationType(source_id)
+          .SetOperationType(static_cast<int64_t>(reposition_type))
+          .Record(ukm::UkmRecorder::Get());
+      ukm::builders::GamingInputOverlay_ActionRepositionWindowStateType(
+          source_id)
+          .SetWindowStateType(static_cast<int64_t>(state_type))
+          .Record(ukm::UkmRecorder::Get());
+    });
   }
 
   static void RecordInputOverlayMenuEntryReposition(
       const std::string& package_name,
       RepositionType reposition_type,
       InputOverlayWindowStateType state_type) {
-    ukm::builders::GamingInputOverlay_MenuEntryRepositionOperationType(
-        ukm::AppSourceUrlRecorder::GetSourceIdForArcPackageName(package_name))
-        .SetOperationType(static_cast<int64_t>(reposition_type))
-        .Record(ukm::UkmRecorder::Get());
-    ukm::builders::GamingInputOverlay_MenuEntryRepositionWindowStateType(
-        ukm::AppSourceUrlRecorder::GetSourceIdForArcPackageName(package_name))
-        .SetWindowStateType(static_cast<int64_t>(state_type))
-        .Record(ukm::UkmRecorder::Get());
+    RecordForArcPackage(package_name, [&](ukm::SourceId source_id) {
+      ukm::builders::GamingInputOverlay_MenuEntryRepositionOperationType(
+          source_id)
+          .SetOperationType(static_cast<int64_t>(reposition_type))
+          .Record(ukm::UkmRecorder::Get());
+      ukm::builders::GamingInputOverlay_MenuEntryRepositionWindowStateType(
+          source_id)
+          .SetWindowStateType(static_cast<int64_t>(state_type))
+          .Record(ukm::UkmRecorder::Get());
+    });
   }
 
   static void RecordInputOverlayButtonGroupReposition(
       const std::string& package_name,
       RepositionType reposition_type,
       InputOverlayWindowStateType state_type) {
-    ukm::builders::GamingInputOverlay_ButtonGroupRepositionOperationType(
-        ukm::AppSourceUrlRecorder::GetSourceIdForArcPackageName(package_name))
-        .SetOperationType(static_cast<int64_t>(reposition_type))
-        .Record(ukm::UkmRecorder::Get());
-    ukm::builders::GamingInputOverlay_ButtonGroupRepositionWindowStateType(
-        ukm::AppSourceUrlRecorder::GetSourceIdForArcPackageName(package_name))
-        .SetWindowStateType(static_cast<int64_t>(state_type))
-        .Record(ukm::UkmRecorder::Get());
+    RecordForArcPackage(package_name, [&](ukm::SourceId source_id) {
+      ukm::builders::GamingInputOverlay_ButtonGroupRepositionOperationType(
+          source_id)
+          .SetOperationType(static_cast<int64_t>(reposition_type))
+          .Record(ukm::UkmRecorder::Get());
+      ukm::builders::GamingInputOverlay_ButtonGroupRepositionWindowStateType(
+          source_id)
+          .SetWindowStateType(static_cast<int64_t>(state_type))
+          .Record(ukm::UkmRecorder::Get());
+    });
   }
 
   static void RecordToggleWithMappingSource(const std::string& package_name,
                                             bool is_feature,
                                             bool is_on,
                                             MappingSource source) {
-    ukm::builders::GameControls_ToggleWithMappingSource(
-        ukm::AppSourceUrlRecorder::GetSourceIdForArcPackageName(package_name))
-        .SetFunction(static_cast<int64_t>(
-            is_feature ? GameControlsToggleFunction::kFeature
-                       : GameControlsToggleFunction::kMappingHint))
-        .SetToggleOn(is_on)
-        .SetMappingSource(static_cast<int64_t>(source))
-        .Record(ukm::UkmRecorder::Get());
+    RecordForArcPackage(package_name, [&](ukm::SourceId source_id) {
+      ukm::builders::GameControls_ToggleWithMappingSource(source_id)
+          .SetFunction(static_cast<int64_t>(
+              is_feature ? GameControlsToggleFunction::kFeature
+                         : GameControlsToggleFunction::kMappingHint))
+          .SetToggleOn(is_on)
+          .SetMappingSource(static_cast<int64_t>(source))
+          .Record(ukm::UkmRecorder::Get());
+    });
   }
 
   static void RecordEditingListFunctionTriggered(
       const std::string& package_name,
       EditingListFunction function) {
-    ukm::builders::GameControls_EditingListFunctionTriggered(
-        ukm::AppSourceUrlRecorder::GetSourceIdForArcPackageName(package_name))
-        .SetFunction(static_cast<int64_t>(function))
-        .Record(ukm::UkmRecorder::Get());
+    RecordForArcPackage(package_name, [&](ukm::SourceId source_id) {
+      ukm::builders::GameControls_EditingListFunctionTriggered(source_id)
+          .SetFunction(static_cast<int64_t>(function))
+          .Record(ukm::UkmRecorder::Get());
+    });
   }
 
   static void RecordButtonOptionsMenuFunctionTriggered(
       const std::string& package_name,
       ButtonOptionsMenuFunction function) {
-    ukm::builders::GameControls_ButtonOptionsMenuFunctionTriggered(
-        ukm::AppSourceUrlRecorder::GetSourceIdForArcPackageName(package_name))
-        .SetFunction(static_cast<int64_t>(function))
-        .Record(ukm::UkmRecorder::Get());
+    RecordForArcPackage(package_name, [&](ukm::SourceId source_id) {
+      ukm::builders::GameControls_ButtonOptionsMenuFunctionTriggered(source_id)
+          .SetFunction(static_cast<int64_t>(function))
+          .Record(ukm::UkmRecorder::Get());
+    });
   }
 
   static void RecordEditDeleteMenuFunctionTriggered(
       const std::string& package_name,
       EditDeleteMenuFunction function) {
-    ukm::builders::GameControls_EditDeleteMenuFuctionTriggered(
-        ukm::AppSourceUrlRecorder::GetSourceIdForArcPackageName(package_name))
-        .SetFunction(static_cast<int64_t>(function))
-        .Record(ukm::UkmRecorder::Get());
+    RecordForArcPackage(package_name, [&](ukm::SourceId source_id) {
+      ukm::builders::GameControls_EditDeleteMenuFuctionTriggered(source_id)
+          .SetFunction(static_cast<int64_t>(function))
+          .Record(ukm::UkmRecorder::Get());
+    });
   }
 
   static void RecordPlayGameWithGameControls(const std::string& package_name,
                                              bool played_with_game_controls) {
-    ukm::builders::GameControls_PlayGameWithGameControls(
-        ukm::AppSourceUrlRecorder::GetSourceIdForArcPackageName(package_name))
-        .SetPlayedWith(played_with_game_controls)
-        .Record(ukm::UkmRecorder::Get());
+    RecordForArcPackage(package_name, [&](ukm::SourceId source_id) {
+      ukm::builders::GameControls_PlayGameWithGameControls(source_id)
+          .SetPlayedWith(played_with_game_controls)
+          .Record(ukm::UkmRecorder::Get());
+    });
+  }
+
+ private:
+  // Allocates a one-shot APP_ID source for `package_name`, invokes
+  // `record_callback` to record UKM events against it, and immediately marks
+  // the source for deletion so it does not linger across UKM reporting cycles.
+  static void RecordForArcPackage(
+      const std::string& package_name,
+      base::FunctionRef<void(ukm::SourceId)> record_callback) {
+    const ukm::SourceId source_id =
+        ukm::AppSourceUrlRecorder::GetSourceIdForArcPackageName(package_name);
+    if (source_id == ukm::kInvalidSourceId) {
+      return;
+    }
+    record_callback(source_id);
+    ukm::AppSourceUrlRecorder::MarkSourceForDeletion(source_id);
   }
 };
 

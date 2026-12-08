@@ -6,7 +6,9 @@
 
 #include "ash/constants/ash_features.h"
 #include "ash/game_dashboard/game_dashboard_controller.h"
+#include "ash/game_dashboard/test_game_dashboard_delegate.h"
 #include "ash/public/cpp/window_properties.h"
+#include "base/check_deref.h"
 #include "base/strings/stringprintf.h"
 #include "chromeos/ui/base/app_types.h"
 #include "chromeos/ui/base/window_properties.h"
@@ -41,6 +43,11 @@ bool GameDashboardTestBase::IsControllerObservingWindow(
     aura::Window* window) const {
   return GameDashboardController::Get()->window_observations_.IsObservingSource(
       window);
+}
+
+TestGameDashboardDelegate& GameDashboardTestBase::GetGameDashboardDelegate() {
+  return CHECK_DEREF(static_cast<TestGameDashboardDelegate*>(
+      GameDashboardController::Get()->delegate_.get()));
 }
 
 std::unique_ptr<aura::Window> GameDashboardTestBase::CreateAppWindow(

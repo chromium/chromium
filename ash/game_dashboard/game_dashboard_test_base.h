@@ -13,6 +13,8 @@
 
 namespace ash {
 
+class TestGameDashboardDelegate;
+
 // Base class for GameDashboard related unittests, and contains common functions
 class GameDashboardTestBase : public AshTestBase {
  public:
@@ -32,6 +34,9 @@ class GameDashboardTestBase : public AshTestBase {
  protected:
   // Returns true if the `GameDashboardController` is observing the `window`.
   bool IsControllerObservingWindow(aura::Window* window) const;
+
+  // Returns the test delegate owned by `GameDashboardController`.
+  TestGameDashboardDelegate& GetGameDashboardDelegate();
 
   // Creates an app window for the given set of `app_id`, `app_type`, and window
   // bounds.
