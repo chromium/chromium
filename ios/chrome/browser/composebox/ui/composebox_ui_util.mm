@@ -8,6 +8,10 @@
 #import "ios/chrome/browser/shared/ui/buildflags.h"
 #import "ios/chrome/browser/shared/ui/symbols/symbols.h"
 
+#if BUILDFLAG(IOS_USE_BRANDED_ASSETS)
+#import "ios/chrome/browser/shared/ui/image/image_names.h"
+#endif  // BUILDFLAG(IOS_USE_BRANDED_ASSETS)
+
 UIImage* ImageForIconResourceId(omnibox::IconResourceIds icon_id,
                                 CGFloat point_size) {
   switch (icon_id) {
@@ -46,12 +50,16 @@ UIImage* ImageForIconResourceId(omnibox::IconResourceIds icon_id,
       return SymbolWithPointSize(SymbolCheckmark, point_size);
     case omnibox::IconResourceIds::PHOTO_PRINTS:
       return SymbolWithPointSize(SymbolPhoto, point_size);
-    case omnibox::IconResourceIds::PTM_TOOL:
+    case omnibox::IconResourceIds::PTM_TOOL: {
 #if BUILDFLAG(IOS_USE_BRANDED_ASSETS)
-      return SymbolWithPointSize(SymbolCheckmarkLoop, point_size);
+      NSString* image_name =
+          point_size <= 16.0 ? kPTMTool16ptImage : kPTMTool20ptImage;
+      UIImage* image = [UIImage imageNamed:image_name];
+      return [image imageWithRenderingMode:UIImageRenderingModeAlwaysOriginal];
 #else
       return SymbolWithPointSize(SymbolSparkle, point_size);
 #endif
+    }
     case omnibox::IconResourceIds::DRIVE:
 #if BUILDFLAG(IOS_USE_BRANDED_ASSETS)
       return SymbolWithPointSize(SymbolGoogleDrive, point_size);
