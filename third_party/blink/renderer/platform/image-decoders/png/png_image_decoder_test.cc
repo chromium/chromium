@@ -10,7 +10,9 @@
 #include <memory>
 
 #include "base/compiler_specific.h"
+#include "base/containers/span.h"
 #include "base/logging.h"
+#include "base/numerics/byte_conversions.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/time/time.h"
 #include "testing/gtest/include/gtest/gtest.h"
@@ -117,11 +119,8 @@ void TestSizeByteByByte(const char* png_file,
   EXPECT_FALSE(decoder->Failed());
 }
 
-void WriteUint32(uint32_t val, uint8_t* data) {
-  data[0] = val >> 24;
-  UNSAFE_TODO(data[1]) = val >> 16;
-  UNSAFE_TODO(data[2]) = val >> 8;
-  UNSAFE_TODO(data[3]) = val;
+void WriteUint32(uint32_t val, base::span<uint8_t, 4> data) {
+  data.copy_from(base::U32ToBigEndian(val));
 }
 
 void TestRepetitionCount(const char* png_file, int expected_repetition_count) {
@@ -592,9 +591,9 @@ TEST(AnimatedPNGTests, FrameOverflowX) {
   UNSAFE_TODO(memcpy(fctl, data.data() + kFctlOffset, kFctlSize));
 
   // Set the x_offset to a value that will overflow
-  WriteUint32(4294967295, UNSAFE_TODO(fctl + 20));
+  WriteUint32(4294967295, base::span(fctl).subspan<20, 4>());
   // Correct the crc
-  WriteUint32(689600712, UNSAFE_TODO(fctl + 34));
+  WriteUint32(689600712, base::span(fctl).subspan<34, 4>());
   modified_data->Append(base::span(fctl).first(kFctlSize));
   const size_t kAfterFctl = kFctlOffset + kFctlSize;
   modified_data->Append(base::span(data).subspan(kAfterFctl));
@@ -626,9 +625,9 @@ TEST(AnimatedPNGTests, FrameOverflowY) {
   UNSAFE_TODO(memcpy(fctl, data.data() + kFctlOffset, kFctlSize));
 
   // Set the y_offset to a value that will overflow
-  WriteUint32(4294967295, UNSAFE_TODO(fctl + 24));
+  WriteUint32(4294967295, base::span(fctl).subspan<24, 4>());
   // Correct the crc
-  WriteUint32(2094185741, UNSAFE_TODO(fctl + 34));
+  WriteUint32(2094185741, base::span(fctl).subspan<34, 4>());
   modified_data->Append(base::span(fctl).first(kFctlSize));
   const size_t kAfterFctl = kFctlOffset + kFctlSize;
   modified_data->Append(base::span(data).subspan(kAfterFctl));
@@ -658,9 +657,9 @@ TEST(AnimatedPNGTests, IdatSizeMismatch) {
   uint8_t fctl[kFctlSize];
   UNSAFE_TODO(memcpy(fctl, data.data() + kFctlOffset, kFctlSize));
   // Set the height to a smaller value, so it does not fill the image.
-  WriteUint32(3, UNSAFE_TODO(fctl + 16));
+  WriteUint32(3, base::span(fctl).subspan<16, 4>());
   // Correct the crc
-  WriteUint32(3210324191, UNSAFE_TODO(fctl + 34));
+  WriteUint32(3210324191, base::span(fctl).subspan<34, 4>());
   modified_data->Append(base::span(fctl).first(kFctlSize));
   const size_t kAfterFctl = kFctlOffset + kFctlSize;
   modified_data->Append(base::span(data).subspan(kAfterFctl));
@@ -731,9 +730,9 @@ TEST(AnimatedPNGTests, VerifyFrameOutsideImageSizeFails) {
   uint8_t fctl[kFctlSize];
   UNSAFE_TODO(memcpy(fctl, data.data() + kOffsetThirdFctl, kFctlSize));
   // Modify offset and crc.
-  WriteUint32(4, UNSAFE_TODO(fctl + 20u));
-  WriteUint32(4, UNSAFE_TODO(fctl + 24u));
-  WriteUint32(3700322018, UNSAFE_TODO(fctl + 34u));
+  WriteUint32(4, base::span(fctl).subspan<20, 4>());
+  WriteUint32(4, base::span(fctl).subspan<24, 4>());
+  WriteUint32(3700322018, base::span(fctl).subspan<34, 4>());
 
   modified_data->Append(fctl);
   modified_data->Append(base::span(data).subspan(kOffsetThirdFctl + kFctlSize));
@@ -957,7 +956,7 @@ TEST(AnimatedPNGTests, MixedDataChunks) {
   UNSAFE_TODO(
       memcpy(fdat, full_data.data() + kPostIDAT + kFcTLSize, kFdATSize));
   // Modify the sequence number
-  WriteUint32(1u, UNSAFE_TODO(fdat + 8));
+  WriteUint32(1u, base::span(fdat).subspan<8, 4>());
   data->Append(fdat);
   const size_t kIENDOffset = 422u;
   data->Append(base::span(full_data).subspan(kIENDOffset));
@@ -1006,7 +1005,7 @@ TEST(AnimatedPNGTests, VerifyInvalidDisposalAndBlending) {
   uint8_t disposal_and_blending[6u];
   disposal_and_blending[0] = 7;
   disposal_and_blending[1] = 9;
-  WriteUint32(2408835439u, UNSAFE_TODO(disposal_and_blending + 2u));
+  WriteUint32(2408835439u, base::span(disposal_and_blending).subspan<2, 4>());
   data->Append(disposal_and_blending);
   data->Append(base::span(full_data).subspan(kOffsetDisposalOp + 6u));
 
@@ -1137,9 +1136,9 @@ TEST(AnimatedPNGTests, SubsetFromIHDR) {
   uint8_t fc_tl[kFcTLSize];
   UNSAFE_TODO(memcpy(fc_tl, original_data.data() + kFcTLOffset, kFcTLSize));
   // Modify to have a subset frame (yOffset 1, height 34 out of 35).
-  WriteUint32(34, UNSAFE_TODO(fc_tl + 16u));
-  WriteUint32(1, UNSAFE_TODO(fc_tl + 24u));
-  WriteUint32(3972842751, UNSAFE_TODO(fc_tl + 34u));
+  WriteUint32(34, base::span(fc_tl).subspan<16, 4>());
+  WriteUint32(1, base::span(fc_tl).subspan<24, 4>());
+  WriteUint32(3972842751, base::span(fc_tl).subspan<34, 4>());
   data->Append(fc_tl);
 
   // Append the rest of the data.
