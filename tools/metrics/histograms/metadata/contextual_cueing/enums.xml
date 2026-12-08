@@ -369,8 +369,14 @@ chromium-metrics-reviews@google.com.
     whose type the web client did not specify).
   </int>
   <int value="4" label="Closed without interaction">
-    The Glic panel or active bound tab was closed before any prompt was
-    submitted.
+    The Glic panel or active bound tab was closed (or the instance was
+    destroyed) after zero state suggestions first finished loading and before
+    any prompt was submitted.
+  </int>
+  <int value="5" label="Closed before suggestions loaded">
+    The Glic panel or active bound tab was closed (or the instance was
+    destroyed) before zero state suggestions first finished loading and before
+    any prompt was submitted. Only recorded for PageType.* slices.
   </int>
 </enum>
 

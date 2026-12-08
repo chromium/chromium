@@ -106,10 +106,13 @@ chromium-metrics-reviews@google.com.
     zero state suggestions impression while the panel is visible before a
     conversation starts (as soon as loading begins for PageType.*, and once
     suggestions arrive for BySource.*), followed by at most one outcome when the
-    user submits a prompt or closes the panel. If the source changes while the
-    same page is shown, BySource.* records Shown again for the new source, and
-    only the latest source records the outcome. Clicks on static suggestions
-    shown alongside contextual suggestions are included.
+    user submits a prompt or closes the panel. Closing before suggestions finish
+    loading is recorded as Closed before suggestions loaded (PageType.* only),
+    and closing after suggestions finish loading is recorded as Closed without
+    interaction. If the source changes while the same page is shown, BySource.*
+    records Shown again for the new source, and only the latest source records
+    the outcome. Clicks on static suggestions shown alongside contextual
+    suggestions are included.
   </summary>
   <token key="Slice" variants="ZeroStateSuggestionsSlice"/>
 </histogram>

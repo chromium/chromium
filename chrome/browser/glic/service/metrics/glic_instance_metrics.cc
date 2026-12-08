@@ -601,15 +601,26 @@ void GlicInstanceMetrics::RecordZeroStateSuggestionsInteraction(
   }
   const ZeroStateSuggestionsImpression impression =
       *std::exchange(zero_state_suggestions_impression_, std::nullopt);
+  // Closes before any source arrived for this impression are reported as
+  // kClosedBeforeSuggestionsLoaded. A same-page refetch keeps the source, so
+  // closing during it still records kClosedWithoutInteraction.
+  const ZeroStateSuggestionsInteraction recorded_interaction =
+      interaction ==
+                  ZeroStateSuggestionsInteraction::kClosedWithoutInteraction &&
+              !impression.source.has_value()
+          ? ZeroStateSuggestionsInteraction::kClosedBeforeSuggestionsLoaded
+          : interaction;
   RecordZeroStateSuggestionsSliceInteraction(
       ZeroStateSuggestionsPageTypeSlice(impression.is_new_tab_page),
-      interaction);
+      recorded_interaction);
   if (std::optional<std::string_view> by_source =
           ZeroStateSuggestionsBySourceSlice(impression.source);
       by_source && impression.source_shown_recorded) {
-    RecordZeroStateSuggestionsSliceInteraction(*by_source, interaction);
+    RecordZeroStateSuggestionsSliceInteraction(*by_source,
+                                               recorded_interaction);
   }
-  if (interaction == ZeroStateSuggestionsInteraction::kSuggestionClicked) {
+  if (recorded_interaction ==
+      ZeroStateSuggestionsInteraction::kSuggestionClicked) {
     // Called before the clicked turn is counted.
     zero_state_suggestion_click_ = ZeroStateSuggestionClick{
         .impression = impression, .turn_seq = turn_count_ + 1};

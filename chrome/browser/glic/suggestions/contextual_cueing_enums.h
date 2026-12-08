@@ -100,7 +100,8 @@ enum class ZeroStateSuggestionsInteraction {
   kTypedPrompt = 2,
   kOtherPrompt = 3,
   kClosedWithoutInteraction = 4,
-  kMaxValue = kClosedWithoutInteraction,
+  kClosedBeforeSuggestionsLoaded = 5,
+  kMaxValue = kClosedBeforeSuggestionsLoaded,
 };
 // LINT.ThenChange(/tools/metrics/histograms/metadata/contextual_cueing/enums.xml:ZeroStateSuggestionsInteraction)
 
