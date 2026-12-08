@@ -2506,6 +2506,28 @@ class FullscreenControllerKeyboardLockPromptTest
     waiter.Wait();
   }
 
+  // Waits until the page has seen a fullscreen exit that the browser started,
+  // e.g. with Esc. The browser leaves tab fullscreen before the renderer
+  // learns of it from the resize, and a requestFullscreen() call made in
+  // between resolves in the renderer without reaching the browser.
+  void WaitForPageFullscreenExit() {
+    ASSERT_EQ(true, content::EvalJs(
+                        browser()->GetTabStripModel()->GetActiveWebContents(),
+                        R"(new Promise(resolve => {
+                             // The event for entering fullscreen may still be
+                             // pending, so check again on every event.
+                             const check = () => {
+                               if (!document.fullscreenElement) {
+                                 resolve(true);
+                                 return;
+                               }
+                               document.addEventListener(
+                                   'fullscreenchange', check, {once: true});
+                             };
+                             check();
+                           }))"));
+  }
+
   // Returns a RequestPermissionsFromCurrentDocument() action that answers
   // every requested permission with `status`.
   static auto RespondWith(content::PermissionStatus status) {
@@ -2588,6 +2610,7 @@ IN_PROC_BROWSER_TEST_F(FullscreenControllerKeyboardLockPromptTest,
   ASSERT_TRUE(RequestKeyboardLock(/*esc_key_locked=*/false));
   ASSERT_TRUE(SendEscapeToExclusiveAccessManager());
   WaitForTabFullscreenExit();
+  WaitForPageFullscreenExit();
   EXPECT_FALSE(IsKeyboardLockActive());
 
   base::RunLoop run_loop;
