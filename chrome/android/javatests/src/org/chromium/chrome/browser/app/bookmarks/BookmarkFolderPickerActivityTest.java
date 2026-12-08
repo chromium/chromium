@@ -53,7 +53,6 @@ import org.chromium.chrome.browser.bookmarks.BookmarkManagerOpenerImpl;
 import org.chromium.chrome.browser.bookmarks.BookmarkModel;
 import org.chromium.chrome.browser.bookmarks.BookmarkModelObserver;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
-import org.chromium.chrome.browser.profiles.ProfileManager;
 import org.chromium.chrome.test.ChromeJUnit4ClassRunner;
 import org.chromium.chrome.test.transit.ChromeTransitTestRules;
 import org.chromium.chrome.test.transit.ReusedCtaTransitTestRule;
@@ -99,8 +98,7 @@ public class BookmarkFolderPickerActivityTest {
             ThreadUtils.runOnUiThreadBlocking(
                     () -> {
                         mBookmarkModel =
-                                BookmarkModel.getForProfile(
-                                        ProfileManager.getLastUsedRegularProfile());
+                                BookmarkModel.getForProfile(mActivityTestRule.getProfile(false));
                         mBookmarkModel.loadEmptyPartnerBookmarkShimForTesting();
                     });
 
