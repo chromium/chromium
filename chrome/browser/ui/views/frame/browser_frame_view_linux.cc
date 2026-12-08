@@ -71,16 +71,6 @@ gfx::ShadowValues BrowserFrameViewLinux::GetShadowValues(bool active) {
   return gfx::ShadowValue::MakeMdShadowValues(elevation);
 }
 
-bool BrowserFrameViewLinux::CanMaximize() const {
-  return OpaqueBrowserFrameView::CanMaximize() &&
-         browser_widget()->wm_capabilities().maximize;
-}
-
-bool BrowserFrameViewLinux::CanMinimize() const {
-  return OpaqueBrowserFrameView::CanMinimize() &&
-         browser_widget()->wm_capabilities().minimize;
-}
-
 void BrowserFrameViewLinux::PaintRestoredFrameBorder(
     gfx::Canvas* canvas) const {
 #if BUILDFLAG(IS_LINUX)
@@ -213,28 +203,14 @@ BrowserLayoutParams BrowserFrameViewLinux::GetBrowserLayoutParams() const {
   return params;
 }
 
-bool BrowserFrameViewLinux::HasVisibleCaptionButtons(
-    const std::vector<views::FrameButton>& buttons) const {
-  return std::ranges::any_of(buttons, [this](views::FrameButton button) {
-    switch (button) {
-      case views::FrameButton::kMinimize:
-        return CanMinimize();
-      case views::FrameButton::kMaximize:
-        return CanMaximize();
-      case views::FrameButton::kClose:
-        return true;
-    }
-  });
-}
-
 bool BrowserFrameViewLinux::CaptionButtonsOnLeadingEdge() const {
   auto* const provider = views::WindowButtonOrderProvider::GetInstance();
-  return HasVisibleCaptionButtons(provider->leading_buttons());
+  return !provider->leading_buttons().empty();
 }
 
 bool BrowserFrameViewLinux::CaptionButtonsOnTrailingEdge() const {
   auto* const provider = views::WindowButtonOrderProvider::GetInstance();
-  return HasVisibleCaptionButtons(provider->trailing_buttons());
+  return !provider->trailing_buttons().empty();
 }
 
 BrowserFrameViewLinux::BoundsAndMargins

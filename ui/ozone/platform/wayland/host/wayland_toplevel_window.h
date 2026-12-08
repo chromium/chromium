@@ -81,8 +81,6 @@ class WaylandToplevelWindow : public WaylandWindow,
       int32_t width,
       int32_t height,
       const WindowStates& window_states) override;
-  void HandleToplevelWmCapabilities(
-      const WindowManagerCapabilities& capabilities);
   void HandleSurfaceConfigure(uint32_t serial) override;
   void OnCloseRequest() override;
   uint32_t DispatchEvent(const PlatformEvent& event) override;

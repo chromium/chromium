@@ -482,22 +482,6 @@ void BrowserDesktopWindowTreeHostLinux::OnWindowTiledStateChanged(
   }
 }
 
-void BrowserDesktopWindowTreeHostLinux::OnWindowManagerCapabilitiesChanged(
-    ui::WindowManagerCapabilities new_capabilities) {
-  views::DesktopWindowTreeHostLinux::OnWindowManagerCapabilitiesChanged(
-      new_capabilities);
-  if (!browser_widget_ ||
-      browser_widget_->wm_capabilities() == new_capabilities) {
-    return;
-  }
-
-  browser_widget_->set_wm_capabilities(new_capabilities);
-  ScheduleRelayout();
-  if (GetWidget()->non_client_view()) {
-    GetWidget()->non_client_view()->SchedulePaint();
-  }
-}
-
 void BrowserDesktopWindowTreeHostLinux::OnNativeThemeUpdated(
     ui::NativeTheme* observed_theme) {
   views::DesktopWindowTreeHostLinux::OnNativeThemeUpdated(observed_theme);

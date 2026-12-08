@@ -379,12 +379,6 @@ int64_t WindowTreeHostPlatform::OnStateUpdate(
     OnWindowStateChanged(old.window_state, latest.window_state);
   }
 
-#if BUILDFLAG(IS_LINUX)
-  if (old.wm_capabilities != latest.wm_capabilities) {
-    OnWindowManagerCapabilitiesChanged(latest.wm_capabilities);
-  }
-#endif
-
   if (old.bounds_dip != latest.bounds_dip || old.size_px != latest.size_px ||
       old.window_scale != latest.window_scale) {
     bool origin_changed = old.bounds_dip.origin() != latest.bounds_dip.origin();

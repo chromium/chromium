@@ -26,15 +26,6 @@ void SetAppId(wl_client* client, wl_resource* resource, const char* app_id) {
   toplevel->set_app_id(app_id);
 }
 
-void ShowWindowMenu(wl_client* client,
-                    wl_resource* resource,
-                    wl_resource* seat,
-                    uint32_t serial,
-                    int32_t x,
-                    int32_t y) {
-  GetUserDataAs<MockXdgTopLevel>(resource)->ShowWindowMenu(serial, x, y);
-}
-
 void Move(wl_client* client,
           wl_resource* resource,
           wl_resource* seat,
@@ -115,8 +106,8 @@ void GetTopLevel(wl_client* client, wl_resource* resource, uint32_t id) {
                            "surface has already been constructed");
     return;
   }
-  wl_resource* xdg_toplevel_resource = wl_resource_create(
-      client, &xdg_toplevel_interface, wl_resource_get_version(resource), id);
+  wl_resource* xdg_toplevel_resource =
+      wl_resource_create(client, &xdg_toplevel_interface, 1, id);
   if (!xdg_toplevel_resource) {
     wl_client_post_no_memory(client);
     return;
@@ -187,7 +178,7 @@ const struct xdg_toplevel_interface kMockXdgToplevelImpl = {
     nullptr,           // set_parent
     &SetTitle,         // set_title
     &SetAppId,         // set_app_id
-    &ShowWindowMenu,   // show_window_menu
+    nullptr,           // show_window_menu
     &Move,             // move
     &Resize,           // resize
     &SetMaxSize,       // set_max_size

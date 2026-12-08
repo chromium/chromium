@@ -14,7 +14,6 @@
 #include "ui/base/mojom/menu_source_type.mojom-forward.h"
 #include "ui/base/mojom/window_show_state.mojom-forward.h"
 #include "ui/base/pointer/touch_ui_controller.h"
-#include "ui/base/ui_base_types.h"
 #include "ui/gfx/geometry/insets.h"
 #include "ui/views/context_menu_controller.h"
 #include "ui/views/widget/widget.h"
@@ -70,15 +69,6 @@ class BrowserWidget : public views::Widget,
   // Returns whether the frame is in a tiled state.
   bool tiled() const { return tiled_; }
   void set_tiled(bool tiled) { tiled_ = tiled; }
-
-  // Returns the window manager capabilities advertised by the compositor.
-  const ui::WindowManagerCapabilities& wm_capabilities() const {
-    return wm_capabilities_;
-  }
-  void set_wm_capabilities(
-      const ui::WindowManagerCapabilities& wm_capabilities) {
-    wm_capabilities_ = wm_capabilities;
-  }
 #endif
 
   // Initialize the frame (creates the underlying native window).
@@ -232,7 +222,6 @@ class BrowserWidget : public views::Widget,
 
 #if BUILDFLAG(IS_LINUX)
   bool tiled_ = false;
-  ui::WindowManagerCapabilities wm_capabilities_;
 #endif
 };
 

@@ -269,14 +269,6 @@ void DesktopWindowTreeHostLinux::OnWindowTiledStateChanged(
   UpdateFrameRegions();
 }
 
-void DesktopWindowTreeHostLinux::OnWindowManagerCapabilitiesChanged(
-    ui::WindowManagerCapabilities new_capabilities) {
-  wm_capabilities_ = new_capabilities;
-  if (non_client_window_event_filter_) {
-    non_client_window_event_filter_->set_wm_capabilities(new_capabilities);
-  }
-}
-
 void DesktopWindowTreeHostLinux::UpdateFrameRegions() {
   auto* widget = GetWidget();
   if (!widget || !widget->non_client_view()) {
@@ -661,7 +653,6 @@ void DesktopWindowTreeHostLinux::CreateNonClientEventFilter() {
   CHECK(!non_client_window_event_filter_, base::NotFatalUntil::M163);
   non_client_window_event_filter_ = std::make_unique<WindowEventFilterClass>(
       this, GetWmMoveResizeHandler(*platform_window()));
-  non_client_window_event_filter_->set_wm_capabilities(wm_capabilities_);
 }
 
 void DesktopWindowTreeHostLinux::DestroyNonClientEventFilter() {

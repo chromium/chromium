@@ -18,8 +18,7 @@ extern const struct zxdg_shell_v6_interface kMockZxdgShellV6Impl;
 // Manage xdg_shell object.
 class MockXdgShell : public GlobalObject {
  public:
-  static constexpr uint32_t kDefaultVersion =
-      XDG_TOPLEVEL_WM_CAPABILITIES_SINCE_VERSION;
+  static constexpr uint32_t kDefaultVersion = 3;
 
   explicit MockXdgShell(uint32_t version = kDefaultVersion);
 

@@ -6,7 +6,6 @@
 
 #include "base/command_line.h"
 #include "base/test/run_until.h"
-#include "chrome/app/chrome_command_ids.h"
 #include "chrome/browser/content_settings/host_content_settings_map_factory.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/ui/browser_window.h"
@@ -16,23 +15,18 @@
 #include "chrome/browser/ui/exclusive_access/fullscreen_controller.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
 #include "chrome/browser/ui/views/frame/browser_frame_view.h"
-#include "chrome/browser/ui/views/frame/browser_frame_view_linux.h"
 #include "chrome/browser/ui/views/frame/browser_view.h"
 #include "chrome/browser/ui/views/frame/browser_widget.h"
-#include "chrome/common/pref_names.h"
 #include "chrome/test/base/in_process_browser_test.h"
 #include "chrome/test/base/ui_test_utils.h"
 #include "components/content_settings/core/browser/host_content_settings_map.h"
 #include "components/content_settings/core/common/content_settings.h"
 #include "components/content_settings/core/common/content_settings_types.h"
-#include "components/prefs/pref_service.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/test/browser_test.h"
 #include "content/public/test/browser_test_utils.h"
 #include "ui/aura/window.h"
 #include "ui/aura/window_tree_host_platform.h"
-#include "ui/base/models/menu_model.h"
-#include "ui/base/ui_base_types.h"
 #include "ui/display/display.h"
 #include "ui/display/headless/headless_screen_manager.h"
 #include "ui/display/screen.h"
@@ -41,7 +35,6 @@
 #include "ui/gfx/switches.h"
 #include "ui/ozone/public/ozone_switches.h"
 #include "ui/platform_window/platform_window.h"
-#include "ui/views/view_utils.h"
 
 namespace {
 
@@ -400,49 +393,4 @@ IN_PROC_BROWSER_TEST_F(BrowserDesktopWindowTreeHostLinuxScreenTest,
 
   browser_view()->browser_widget()->SetInvisibleFrameInsetsForTesting(
       std::nullopt);
-}
-
-IN_PROC_BROWSER_TEST_F(BrowserDesktopWindowTreeHostLinuxTest,
-                       WmCapabilitiesUpdateFrameAndSystemMenu) {
-  browser()->GetProfile()->GetPrefs()->SetBoolean(prefs::kUseCustomChromeFrame,
-                                                  true);
-  auto* frame_view = views::AsViewClass<BrowserFrameViewLinux>(
-      browser_view()->browser_widget()->GetFrameView());
-  ASSERT_TRUE(frame_view);
-
-  ui::MenuModel* menu = browser_view()->browser_widget()->GetSystemMenuModel();
-  ASSERT_TRUE(menu);
-  auto is_menu_item_visible = [menu](int command_id) {
-    for (size_t i = 0; i < menu->GetItemCount(); ++i) {
-      if (menu->GetCommandIdAt(i) == command_id) {
-        return menu->IsVisibleAt(i);
-      }
-    }
-    ADD_FAILURE() << "Command not found in system menu: " << command_id;
-    return false;
-  };
-
-  EXPECT_TRUE(frame_view->CanMinimize());
-  EXPECT_TRUE(frame_view->CanMaximize());
-  EXPECT_TRUE(is_menu_item_visible(IDC_MINIMIZE_WINDOW));
-  EXPECT_TRUE(is_menu_item_visible(IDC_MAXIMIZE_WINDOW));
-
-  GetPlatformWindowDelegate()->OnWindowManagerCapabilitiesChanged(
-      {.window_menu = false,
-       .maximize = false,
-       .fullscreen = true,
-       .minimize = false});
-
-  EXPECT_FALSE(frame_view->CanMinimize());
-  EXPECT_FALSE(frame_view->CanMaximize());
-  EXPECT_FALSE(is_menu_item_visible(IDC_MINIMIZE_WINDOW));
-  EXPECT_FALSE(is_menu_item_visible(IDC_MAXIMIZE_WINDOW));
-
-  GetPlatformWindowDelegate()->OnWindowManagerCapabilitiesChanged(
-      ui::WindowManagerCapabilities{});
-
-  EXPECT_TRUE(frame_view->CanMinimize());
-  EXPECT_TRUE(frame_view->CanMaximize());
-  EXPECT_TRUE(is_menu_item_visible(IDC_MINIMIZE_WINDOW));
-  EXPECT_TRUE(is_menu_item_visible(IDC_MAXIMIZE_WINDOW));
 }

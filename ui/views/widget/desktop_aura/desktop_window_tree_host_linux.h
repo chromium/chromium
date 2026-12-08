@@ -99,8 +99,6 @@ class VIEWS_EXPORT DesktopWindowTreeHostLinux
   void OnWindowStateChanged(ui::PlatformWindowState old_state,
                             ui::PlatformWindowState new_state) override;
   void OnWindowTiledStateChanged(ui::WindowTiledEdges new_tiled_edges) override;
-  void OnWindowManagerCapabilitiesChanged(
-      ui::WindowManagerCapabilities new_capabilities) override;
 
   ui::X11Extension* GetX11Extension();
   const ui::X11Extension* GetX11Extension() const;
@@ -160,8 +158,6 @@ class VIEWS_EXPORT DesktopWindowTreeHostLinux
   std::unique_ptr<aura::ScopedWindowTargeter> targeter_for_modal_;
 
   uint32_t modal_dialog_counter_ = 0;
-
-  ui::WindowManagerCapabilities wm_capabilities_;
 
   base::ScopedObservation<ui::NativeTheme, ui::NativeThemeObserver>
       theme_observation_{this};

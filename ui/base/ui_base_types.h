@@ -26,22 +26,6 @@ struct WindowTiledEdges {
                          const WindowTiledEdges&) = default;
 };
 
-#if BUILDFLAG(IS_LINUX)
-// Specifies window manager capabilities advertised for a toplevel window, such
-// as Wayland's xdg_toplevel.wm_capabilities:
-// https://wayland.app/protocols/xdg-shell#xdg_toplevel:event:wm_capabilities.
-// All capabilities default to true when not advertised by the compositor.
-struct WindowManagerCapabilities {
-  bool window_menu{true};
-  bool maximize{true};
-  bool fullscreen{true};
-  bool minimize{true};
-
-  friend bool operator==(const WindowManagerCapabilities&,
-                         const WindowManagerCapabilities&) = default;
-};
-#endif  // BUILDFLAG(IS_LINUX)
-
 // MdTextButtons have various button styles that can change the button's
 // relative prominence/priority. The relative priority (least to greatest) is
 // as follows:

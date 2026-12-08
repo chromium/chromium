@@ -1539,9 +1539,6 @@ void WaylandWindow::ProcessPendingConfigureState(uint32_t serial) {
   if (pending_configure_state_.tiled_edges.has_value()) {
     state.tiled_edges = pending_configure_state_.tiled_edges.value();
   }
-  if (pending_configure_state_.wm_capabilities.has_value()) {
-    state.wm_capabilities = pending_configure_state_.wm_capabilities.value();
-  }
 
   if (state.bounds_dip.IsEmpty() &&
       GetPlatformWindowState() == PlatformWindowState::kMinimized &&

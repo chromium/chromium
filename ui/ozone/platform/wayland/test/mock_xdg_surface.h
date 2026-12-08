@@ -39,7 +39,6 @@ class MockXdgTopLevel : public ServerObject {
   MOCK_METHOD1(SetParent, void(wl_resource* parent));
   MOCK_METHOD1(SetTitle, void(const std::string& title));
   MOCK_METHOD1(SetAppId, void(const char* app_id));
-  MOCK_METHOD3(ShowWindowMenu, void(uint32_t serial, int32_t x, int32_t y));
   MOCK_METHOD1(Move, void(uint32_t serial));
   MOCK_METHOD2(Resize, void(uint32_t serial, uint32_t edges));
   MOCK_METHOD0(SetMaximized, void());

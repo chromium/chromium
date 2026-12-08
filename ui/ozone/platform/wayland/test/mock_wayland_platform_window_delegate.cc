@@ -4,7 +4,6 @@
 
 #include "ui/ozone/platform/wayland/test/mock_wayland_platform_window_delegate.h"
 
-#include "build/build_config.h"
 #include "ui/gfx/geometry/rect_conversions.h"
 #include "ui/ozone/platform/wayland/host/wayland_connection.h"
 #include "ui/ozone/platform/wayland/host/wayland_window.h"
@@ -47,12 +46,6 @@ int64_t MockWaylandPlatformWindowDelegate::OnStateUpdate(
   if (old.window_state != latest.window_state) {
     OnWindowStateChanged(old.window_state, latest.window_state);
   }
-
-#if BUILDFLAG(IS_LINUX)
-  if (old.wm_capabilities != latest.wm_capabilities) {
-    OnWindowManagerCapabilitiesChanged(latest.wm_capabilities);
-  }
-#endif
 
   if (old.bounds_dip != latest.bounds_dip || old.size_px != latest.size_px ||
       old.window_scale != latest.window_scale) {
