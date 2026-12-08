@@ -35,6 +35,7 @@
 #include "components/unexportable_keys/unexportable_key_service.h"
 #include "crypto/sign.h"
 #include "net/base/features.h"
+#include "net/base/isolation_info.h"
 #include "net/base/schemeful_site.h"
 #include "net/cert/x509_certificate.h"
 #include "net/cookies/cookie_partition_key_collection.h"
@@ -296,6 +297,18 @@ ApplyRestoredAttestationKey(
     return base::unexpected(SessionError::kSigningKeyGenerationError);
   }
   return *restored_aik;
+}
+
+// Returns whether DBSC must ignore a request made with `isolation_info`.
+// Sessions and their bound cookies are unpartitioned. A nonced `IsolationInfo`
+// (e.g. credentialless iframes or fenced frames) can neither read unpartitioned
+// cookies nor set them.
+//
+// TODO(crbug.com/353772143): Revisit when DBSC supports partitioned sessions.
+bool ShouldIgnoreNoncedRequest(const IsolationInfo& isolation_info) {
+  return isolation_info.nonce().has_value() &&
+         base::FeatureList::IsEnabled(
+             features::kDeviceBoundSessionsIgnoreNoncedRequests);
 }
 
 }  // namespace
@@ -650,6 +663,11 @@ void SessionServiceImpl::RegisterFederatedBoundSession(
 void SessionServiceImpl::StartRegistration(RegistrationParams params,
                                            RegistrationType registration_type,
                                            FetchStarter fetch_starter) {
+  // While `features::kDeviceBoundSessionsIgnoreNoncedRequests` is enabled, a
+  // nonced `isolation_info` cannot reach here because `HandleResponseHeaders()`
+  // ignores nonced requests.
+  CHECK(!ShouldIgnoreNoncedRequest(params.isolation_info));
+
   net::NetLogSource net_log_source_for_registration = net::NetLogSource(
       net::NetLogSourceType::URL_REQUEST, net::NetLog::Get()->NextID());
   params.net_log.AddEventReferencingSource(
@@ -862,7 +880,8 @@ std::optional<SessionService::DeferralParams> SessionServiceImpl::ShouldDefer(
   if (request.device_bound_session_mode() ==
           net::DeviceBoundSessionMode::kDisabled ||
       request.device_bound_session_mode() ==
-          net::DeviceBoundSessionMode::kBypassDeferral) {
+          net::DeviceBoundSessionMode::kBypassDeferral ||
+      ShouldIgnoreNoncedRequest(request.isolation_info())) {
     return std::nullopt;
   }
 
@@ -1978,6 +1997,11 @@ base::WeakPtr<RegistrationFetcher> SessionServiceImpl::RefreshSessionInternal(
     }
   }
 
+  // While `features::kDeviceBoundSessionsIgnoreNoncedRequests` is enabled, a
+  // nonced `isolation_info` cannot reach here: `ShouldDefer()` neither defers
+  // nor starts a proactive refresh for nonced requests.
+  CHECK(!ShouldIgnoreNoncedRequest(params.isolation_info));
+
   net::NetLogSource net_log_source_for_refresh = net::NetLogSource(
       net::NetLogSourceType::URL_REQUEST, net::NetLog::Get()->NextID());
   params.net_log.AddEventReferencingSource(
@@ -2192,7 +2216,8 @@ void SessionServiceImpl::MaybeStartProactiveRefresh(
 void SessionServiceImpl::HandleResponseHeaders(DbscRequest& request,
                                                HttpResponseHeaders* headers) {
   if (request.device_bound_session_mode() ==
-      net::DeviceBoundSessionMode::kDisabled) {
+          net::DeviceBoundSessionMode::kDisabled ||
+      ShouldIgnoreNoncedRequest(request.isolation_info())) {
     return;
   }
 
@@ -2229,7 +2254,8 @@ bool SessionServiceImpl::HandleGenerateKeyHeader(
     KeyBindingCallback callback) {
   // Like `ShouldDefer()`, this also skips requests that bypass deferral
   // (internal refresh requests), so they aren't held for key generation.
-  if (request.device_bound_session_mode() != DeviceBoundSessionMode::kAllowed) {
+  if (request.device_bound_session_mode() != DeviceBoundSessionMode::kAllowed ||
+      ShouldIgnoreNoncedRequest(request.isolation_info())) {
     return false;
   }
 

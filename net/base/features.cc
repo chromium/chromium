@@ -616,6 +616,9 @@ BASE_FEATURE(kDeviceBoundSessionsConcurrentKeyRestore,
 BASE_FEATURE(kDeviceBoundSessionsProactiveRefreshImprovements,
              base::FEATURE_DISABLED_BY_DEFAULT);
 
+BASE_FEATURE(kDeviceBoundSessionsIgnoreNoncedRequests,
+             base::FEATURE_ENABLED_BY_DEFAULT);
+
 BASE_FEATURE(kSpdySessionForProxyAdditionalChecks,
              base::FEATURE_ENABLED_BY_DEFAULT);
 

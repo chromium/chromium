@@ -646,6 +646,13 @@ NET_EXPORT BASE_DECLARE_FEATURE(kDeviceBoundSessionsConcurrentKeyRestore);
 NET_EXPORT BASE_DECLARE_FEATURE(
     kDeviceBoundSessionsProactiveRefreshImprovements);
 
+// Kill switch for ignoring DBSC operations (deferral, proactive refresh,
+// registration, challenge, and key generation) on requests carrying a nonced
+// `IsolationInfo` (e.g. credentialless iframes).
+//
+// TODO(crbug.com/577040284): Remove once this has shipped to Stable.
+NET_EXPORT BASE_DECLARE_FEATURE(kDeviceBoundSessionsIgnoreNoncedRequests);
+
 // Enables more checks when creating a SpdySession for proxy. These checks are
 // already applied to non-proxy SpdySession creations.
 // TODO(crbug.com/343519247): Remove this once we are sure that these checks are

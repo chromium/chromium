@@ -2,11 +2,15 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
+#include <atomic>
+
+#include "base/functional/bind.h"
 #include "base/functional/callback.h"
 #include "base/json/json_writer.h"
 #include "base/strings/escape.h"
 #include "base/strings/strcat.h"
 #include "base/strings/stringprintf.h"
+#include "base/test/metrics/histogram_tester.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/test_future.h"
 #include "chrome/browser/content_settings/cookie_settings_factory.h"
@@ -50,6 +54,7 @@
 #include "net/device_bound_sessions/test_support.h"
 #include "net/dns/mock_host_resolver.h"
 #include "net/test/embedded_test_server/embedded_test_server.h"
+#include "net/test/embedded_test_server/http_request.h"
 #include "net/test/embedded_test_server/http_response.h"
 #include "services/network/public/cpp/network_switches.h"
 #include "services/network/public/mojom/cookie_manager.mojom.h"
@@ -140,13 +145,17 @@ class DeviceBoundSessionBrowserTest : public InProcessBrowserTest {
     return WasLatestNavigationValid();
   }
 
-  // Registers a session for `GetURL("/")` and waits for it to exist.
-  void RegisterSession() {
+  // Registers a session for `GetURL("/")` and waits for it to exist. Optional
+  // `query` is appended to `/resource_triggered_dbsc_registration`.
+  void RegisterSession(std::string_view query = "") {
     base::test::TestFuture<SessionAccess> future;
     DeviceBoundSessionAccessObserver observer(
         browser()->tab_strip_model()->GetActiveWebContents(),
         future.GetRepeatingCallback<const SessionAccess&>());
-    ASSERT_TRUE(NavigateToUrl(GetURL("/resource_triggered_dbsc_registration")));
+    ASSERT_TRUE(NavigateToUrl(GetURL(
+        query.empty() ? std::string("/resource_triggered_dbsc_registration")
+                      : base::StrCat({"/resource_triggered_dbsc_registration?",
+                                      query}))));
     ASSERT_TRUE(future.Wait());
   }
 
@@ -1513,6 +1522,237 @@ IN_PROC_BROWSER_TEST_F(DeviceBoundSessionBrowserTest,
   EXPECT_THAT(
       GetCanonicalCookies(web_contents->GetBrowserContext(), iframe_url),
       testing::Contains(net::MatchesCookieWithName("auth_cookie")));
+}
+
+// `MonitorRequest()` runs on `EmbeddedTestServer`'s background IO thread,
+// while test bodies and `refresh_request_count()` / `register_request_count()`
+// run on the main test thread. Cross-thread access to the request counters
+// (`refresh_request_count_` and `register_request_count_`) is synchronized via
+// `std::atomic<int>` operations.
+class DeviceBoundSessionCredentiallessIframeBrowserTest
+    : public DeviceBoundSessionBrowserTest {
+ public:
+  void SetUpOnMainThread() override {
+    embedded_https_test_server().RegisterRequestMonitor(base::BindRepeating(
+        &DeviceBoundSessionCredentiallessIframeBrowserTest::MonitorRequest,
+        base::Unretained(this)));
+    DeviceBoundSessionBrowserTest::SetUpOnMainThread();
+  }
+
+  int refresh_request_count() const {
+    return refresh_request_count_.load(std::memory_order_relaxed);
+  }
+
+  int register_request_count() const {
+    return register_request_count_.load(std::memory_order_relaxed);
+  }
+
+  // Navigates to a same-site cross-origin COOP + COEP (cross-origin isolation)
+  // page on `sub.a.test` embedding `iframe_url` in `<iframe credentialless>`,
+  // returning the committed subframe or `nullptr` on failure.
+  content::RenderFrameHost* NavigateToCredentiallessIframe(
+      const GURL& iframe_url) {
+    if (!NavigateToUrl(
+            GetURLForHost("sub.a.test",
+                          "/set-header?Cross-Origin-Opener-Policy: same-origin&"
+                          "Cross-Origin-Embedder-Policy: credentialless"))) {
+      ADD_FAILURE() << "Embedder navigation failed";
+      return nullptr;
+    }
+    content::WebContents* const web_contents =
+        chrome_test_utils::GetActiveWebContents(this);
+    const content::EvalJsResult is_isolated =
+        content::EvalJs(web_contents, "self.crossOriginIsolated");
+    if (is_isolated != true) {
+      ADD_FAILURE() << "Embedder page is not crossOriginIsolated: "
+                    << is_isolated;
+      return nullptr;
+    }
+
+    content::TestNavigationObserver subframe_observer(iframe_url);
+    subframe_observer.WatchExistingWebContents();
+    if (const testing::AssertionResult result = content::ExecJs(
+            web_contents,
+            content::JsReplace("const f = document.createElement('iframe');"
+                               "f.credentialless = true;"
+                               "f.src = $1;"
+                               "document.body.appendChild(f);",
+                               iframe_url));
+        !result) {
+      ADD_FAILURE() << "Failed to inject credentialless iframe: " << result;
+      return nullptr;
+    }
+    subframe_observer.Wait();
+    if (!subframe_observer.last_navigation_succeeded()) {
+      ADD_FAILURE() << "Credentialless iframe navigation failed: "
+                    << iframe_url;
+      return nullptr;
+    }
+
+    content::RenderFrameHost* const subframe =
+        content::ChildFrameAt(web_contents->GetPrimaryMainFrame(), 0);
+    if (!subframe) {
+      ADD_FAILURE() << "Missing credentialless iframe";
+      return nullptr;
+    }
+    const content::EvalJsResult is_credentialless =
+        content::EvalJs(subframe, "window.credentialless");
+    if (is_credentialless != true) {
+      ADD_FAILURE() << "Subframe is not credentialless: " << is_credentialless;
+      return nullptr;
+    }
+    return subframe;
+  }
+
+ private:
+  void MonitorRequest(const net::test_server::HttpRequest& request) {
+    if (request.relative_url.starts_with("/dbsc_refresh_session")) {
+      refresh_request_count_.fetch_add(1, std::memory_order_relaxed);
+    } else if (request.relative_url.starts_with("/dbsc_register_session")) {
+      register_request_count_.fetch_add(1, std::memory_order_relaxed);
+    }
+  }
+
+  std::atomic<int> refresh_request_count_{0};
+  std::atomic<int> register_request_count_{0};
+};
+
+// Regression test for crbug.com/577040284: a same-site cross-origin page with
+// COOP + COEP (cross-origin isolation) embedding a user origin in
+// `<iframe credentialless>` must not trigger a DBSC deferral/refresh into the
+// iframe's nonced cookie jar after the first-party bound cookie expires.
+IN_PROC_BROWSER_TEST_F(DeviceBoundSessionCredentiallessIframeBrowserTest,
+                       CredentiallessIframeDoesNotTriggerDeferredRefresh) {
+  RegisterSession();
+
+  content::WebContents* const web_contents =
+      chrome_test_utils::GetActiveWebContents(this);
+  ASSERT_THAT(GetCanonicalCookies(web_contents->GetBrowserContext(),
+                                  GetURL("/ensure_authenticated")),
+              testing::Contains(net::MatchesCookieWithName("auth_cookie")));
+
+  // Expire/delete the first-party bound cookie.
+  ASSERT_TRUE(
+      content::ExecJs(web_contents, "cookieStore.delete('auth_cookie')"));
+  ASSERT_THAT(GetCanonicalCookies(web_contents->GetBrowserContext(),
+                                  GetURL("/ensure_authenticated")),
+              testing::Not(testing::Contains(
+                  net::MatchesCookieWithName("auth_cookie"))));
+
+  // Navigate to a same-site cross-origin COOP + COEP (cross-origin isolation)
+  // page embedding `a.test` in a credentialless iframe.
+  content::RenderFrameHost* const subframe =
+      NavigateToCredentiallessIframe(GetURL("/empty.html"));
+  ASSERT_NE(subframe, nullptr);
+
+  // A fetch from the credentialless iframe must stay unauthenticated and must
+  // not trigger any DBSC refresh.
+  ASSERT_EQ(content::EvalJs(subframe,
+                            "fetch('/ensure_authenticated')"
+                            ".then(resp => resp.status)"),
+            401);
+  ASSERT_EQ(refresh_request_count(), 0);
+
+  // Sanity check: a legitimate first-party navigation to `a.test` still
+  // refreshes.
+  ASSERT_TRUE(NavigateToUrl(GetURL("/ensure_authenticated")));
+
+  EXPECT_EQ(refresh_request_count(), 1);
+  EXPECT_THAT(GetCanonicalCookies(web_contents->GetBrowserContext(),
+                                  GetURL("/ensure_authenticated")),
+              testing::Contains(net::MatchesCookieWithName("auth_cookie")));
+}
+
+// Regression test for crbug.com/581394793: a same-site cross-origin page with
+// COOP + COEP (cross-origin isolation) embedding a user origin in
+// `<iframe credentialless>` must not trigger a DBSC proactive refresh into the
+// iframe's nonced cookie jar while the first-party bound cookie is inside the
+// 120s proactive refresh window.
+IN_PROC_BROWSER_TEST_F(DeviceBoundSessionCredentiallessIframeBrowserTest,
+                       CredentiallessIframeDoesNotTriggerProactiveRefresh) {
+  RegisterSession();
+
+  // Replace the bound cookie with a persistent cookie expiring in 90s (within
+  // the 120s proactive refresh window, with headroom for slow bots) while
+  // keeping the session key loaded.
+  content::WebContents* const web_contents =
+      chrome_test_utils::GetActiveWebContents(this);
+  ASSERT_TRUE(content::ExecJs(web_contents,
+                              "document.cookie = "
+                              "'auth_cookie=short_lived; Secure; "
+                              "SameSite=Strict; Path=/; Max-Age=90'"));
+  ASSERT_THAT(GetCanonicalCookies(web_contents->GetBrowserContext(),
+                                  GetURL("/ensure_authenticated")),
+              testing::Contains(
+                  net::MatchesCookieNameValue("auth_cookie", "short_lived")));
+
+  metrics::SubprocessMetricsProvider::MergeHistogramDeltasForTesting();
+  base::HistogramTester histogram_tester;
+
+  content::RenderFrameHost* const subframe =
+      NavigateToCredentiallessIframe(GetURL("/empty.html"));
+  ASSERT_NE(subframe, nullptr);
+
+  // Neither poll from the credentialless iframe should trigger a proactive
+  // refresh or authenticate the iframe's nonced partition.
+  ASSERT_EQ(content::EvalJs(subframe,
+                            "fetch('/ensure_authenticated')"
+                            ".then(resp => resp.status)"),
+            401);
+  ASSERT_EQ(content::EvalJs(subframe,
+                            "fetch('/ensure_authenticated')"
+                            ".then(resp => resp.status)"),
+            401);
+  metrics::SubprocessMetricsProvider::MergeHistogramDeltasForTesting();
+  histogram_tester.ExpectBucketCount(
+      "Net.DeviceBoundSessions.RequestDeferralDecision3",
+      /*sample=*/
+      net::device_bound_sessions::SessionUsage::
+          kInScopeProactiveRefreshAttempted,
+      /*expected_count=*/0);
+  ASSERT_EQ(refresh_request_count(), 0);
+
+  // Sanity check: a legitimate first-party navigation to `a.test` with the
+  // short-lived cookie still triggers a proactive refresh, and it is the only
+  // one.
+  ASSERT_TRUE(NavigateToUrl(GetURL("/ensure_authenticated")));
+  metrics::SubprocessMetricsProvider::MergeHistogramDeltasForTesting();
+  histogram_tester.ExpectBucketCount(
+      "Net.DeviceBoundSessions.RequestDeferralDecision3",
+      /*sample=*/
+      net::device_bound_sessions::SessionUsage::
+          kInScopeProactiveRefreshAttempted,
+      /*expected_count=*/1);
+}
+
+// Responses in `<iframe credentialless>` must not register DBSC sessions,
+// because sessions are stored in a single unpartitioned map keyed by (site, id)
+// and a nonced registration could create or overwrite a first-party session.
+IN_PROC_BROWSER_TEST_F(DeviceBoundSessionCredentiallessIframeBrowserTest,
+                       CredentiallessIframeDoesNotRegisterSession) {
+  metrics::SubprocessMetricsProvider::MergeHistogramDeltasForTesting();
+  base::HistogramTester histogram_tester;
+
+  content::RenderFrameHost* const subframe = NavigateToCredentiallessIframe(
+      GetURL("/dbsc_required?session_id=credentialless_session"));
+  ASSERT_NE(subframe, nullptr);
+
+  // Sanity check: register a legitimate first-party session afterward; waiting
+  // for it to complete also drains the key service queue (which runs
+  // same-priority tasks FIFO) for any earlier registration attempt.
+  RegisterSession("session_id=control_session");
+
+  // Every registration is charged to the site's signing quota once its key is
+  // ready, so a registration started by the iframe would have been charged
+  // before the control registration completed (producing a sample of 2).
+  metrics::SubprocessMetricsProvider::MergeHistogramDeltasForTesting();
+  histogram_tester.ExpectUniqueSample(
+      "Net.DeviceBoundSessions.SigningQuotaUnitsNeeded.Registration",
+      /*sample=*/1, /*expected_bucket_count=*/1);
+  EXPECT_EQ(register_request_count(), 1);
+  EXPECT_THAT(GetAllSessions(), testing::ElementsAre(SessionKey{
+                                    net::SchemefulSite(GetURL("/")),
+                                    SessionKey::Id("control_session")}));
 }
 
 }  // namespace

@@ -44,6 +44,7 @@
 #include "base/types/expected.h"
 #include "base/types/expected_macros.h"
 #include "base/types/optional_util.h"
+#include "base/unguessable_token.h"
 #include "base/values.h"
 #include "components/unexportable_keys/background_task_origin.h"
 #include "components/unexportable_keys/background_task_priority.h"
@@ -112,10 +113,12 @@ using ::testing::_;
 using ::testing::AllOf;
 using ::testing::ElementsAre;
 using ::testing::Eq;
+using ::testing::Field;
 using ::testing::InSequence;
 using ::testing::Invoke;
 using ::testing::IsEmpty;
 using ::testing::Not;
+using ::testing::Optional;
 using ::testing::Pair;
 using ::testing::Pointee;
 using ::testing::Property;
@@ -392,6 +395,15 @@ std::unique_ptr<URLRequest> CreateAllowedRequest(URLRequestContext* context,
       net::handles::kInvalidNetworkHandle);
   request->set_site_for_cookies(SiteForCookies::FromUrl(url));
   request->set_device_bound_session_mode(DeviceBoundSessionMode::kAllowed);
+  return request;
+}
+
+// Creates an allowed `URLRequest` for `url` carrying a nonced `IsolationInfo`.
+std::unique_ptr<URLRequest> CreateNoncedRequest(URLRequestContext* context,
+                                                const GURL& url) {
+  std::unique_ptr<URLRequest> request = CreateAllowedRequest(context, url);
+  request->set_isolation_info(
+      IsolationInfo::CreateTransient(base::UnguessableToken::Create()));
   return request;
 }
 
@@ -3410,6 +3422,96 @@ INSTANTIATE_TEST_SUITE_P(
     ::testing::Values(net::DeviceBoundSessionMode::kDisabled,
                       net::DeviceBoundSessionMode::kBypassDeferral,
                       net::DeviceBoundSessionMode::kAllowed));
+
+TEST_F(SessionServiceImplTest,
+       ShouldDeferIgnoresNoncedRequestWhenCookieMissing) {
+  AddSessionsForTesting({{kSessionId, kRefreshUrlString, kOrigin}});
+
+  const std::unique_ptr<URLRequest> request =
+      CreateNoncedRequest(context(), kTestUrl);
+  HttpRequestHeaders extra_headers;
+  DbscRequest dbsc_request(request.get());
+  ASSERT_EQ(service().ShouldDefer(dbsc_request, &extra_headers), std::nullopt);
+  EXPECT_THAT(request->device_bound_session_usage(), IsEmpty());
+}
+
+TEST_F(SessionServiceImplTest,
+       ShouldDeferIgnoresNoncedRequestForProactiveRefresh) {
+  AddSessionsForTesting({{kSessionId, kRefreshUrlString, kOrigin}});
+
+  const std::unique_ptr<URLRequest> request =
+      CreateNoncedRequest(context(), kTestUrl);
+  const std::unique_ptr<CanonicalCookie> cookie =
+      CanonicalCookie::CreateForTesting(
+          kTestUrl, "test_cookie=v; Secure; Max-Age=60", base::Time::Now(),
+          CookieSourceType::kHTTP);
+  ASSERT_NE(cookie, nullptr);
+  request->set_maybe_sent_cookies({{*cookie, CookieAccessResult()}});
+
+  RefreshTracker tracker;
+  auto scoped_test_fetcher = ScopedTestRegistrationFetcher(base::BindRepeating(
+      &RefreshTracker::Refresh, base::Unretained(&tracker)));
+  HttpRequestHeaders extra_headers;
+  DbscRequest dbsc_request(request.get());
+  ASSERT_EQ(service().ShouldDefer(dbsc_request, &extra_headers), std::nullopt);
+  EXPECT_EQ(tracker.num_pending_refreshes(), 0u);
+}
+
+TEST_F(SessionServiceImplTest, HandleResponseHeadersIgnoresNoncedRequest) {
+  const std::unique_ptr<URLRequest> request =
+      CreateNoncedRequest(context(), kTestUrl);
+  DbscRequest dbsc_request(request.get());
+
+  const scoped_refptr<HttpResponseHeaders> registration_headers =
+      HttpResponseHeaders::Builder({1, 1}, "200 OK")
+          .AddHeader("Secure-Session-Registration",
+                     "(ES256);path=\"register\";challenge=\"challenge\"")
+          .Build();
+  {
+    auto scoped_test_fetcher = ScopedTestRegistrationFetcher::CreateWithSuccess(
+        kSessionId, kRefreshUrlString, kOrigin);
+    service().HandleResponseHeaders(dbsc_request, registration_headers.get());
+  }
+  const SessionKey session_key{SchemefulSite(GURL(kOrigin)),
+                               Session::Id(kSessionId)};
+  ASSERT_EQ(service().GetSession(session_key), nullptr);
+
+  AddSessionsForTesting({{kSessionId, kRefreshUrlString, kOrigin}});
+  const Session* const session = service().GetSession(session_key);
+  ASSERT_NE(session, nullptr);
+  const scoped_refptr<HttpResponseHeaders> challenge_headers =
+      HttpResponseHeaders::Builder({1, 1}, "200 OK")
+          .AddHeader(kSessionChallengeHeaderName,
+                     base::StrCat({"\"challenge\";id=\"", kSessionId, "\""}))
+          .Build();
+  service().HandleResponseHeaders(dbsc_request, challenge_headers.get());
+  EXPECT_EQ(session->cached_challenge(), std::nullopt);
+}
+
+TEST_F(SessionServiceImplTest, IgnoreNoncedRequestsKillSwitchDisabled) {
+  AddScopedFeatureList().InitAndDisableFeature(
+      features::kDeviceBoundSessionsIgnoreNoncedRequests);
+  AddSessionsForTesting({{kSessionId, kRefreshUrlString, kOrigin}});
+
+  const std::unique_ptr<URLRequest> request =
+      CreateNoncedRequest(context(), kTestUrl);
+  HttpRequestHeaders extra_headers;
+  DbscRequest dbsc_request(request.get());
+  ASSERT_THAT(service().ShouldDefer(dbsc_request, &extra_headers),
+              Optional(Field(&SessionService::DeferralParams::session_id,
+                             Optional(Session::Id(kSessionId)))));
+
+  // With the kill switch off, the refresh for the nonced request also starts,
+  // verifying that the `CHECK` in `RefreshSessionInternal()` honors the kill
+  // switch.
+  auto scoped_test_fetcher = ScopedTestRegistrationFetcher::CreateWithSuccess(
+      kSessionId, kRefreshUrlString, kOrigin);
+  base::test::TestFuture<RefreshResult> future;
+  service().DeferRequestForRefresh(
+      dbsc_request, SessionService::DeferralParams(Session::Id(kSessionId)),
+      future.GetCallback());
+  EXPECT_EQ(future.Take(), RefreshResult::kRefreshed);
+}
 
 }  // namespace
 
@@ -8449,6 +8551,20 @@ TEST_F(SessionServiceImplPreProvisionedKeyTest,
   EXPECT_FALSE(service().HandleGenerateKeyHeader(
       dbsc_request, *CreateGenerateKeyHeaders("SessionWithAik"),
       KeyBindingCallbackNotRun()));
+}
+
+TEST_F(SessionServiceImplPreProvisionedKeyTest,
+       HandleGenerateKeyHeaderNoncedRequest) {
+  AddProviderSessionWithAttestationKey();
+
+  const std::unique_ptr<URLRequest> request =
+      CreateNoncedRequest(context(), GURL("https://provider.test"));
+  DbscRequest dbsc_request(request.get());
+
+  ASSERT_FALSE(service().HandleGenerateKeyHeader(
+      dbsc_request, *CreateGenerateKeyHeaders("SessionWithAik"),
+      KeyBindingCallbackNotRun()));
+  ExhaustProviderSigningQuota(service(), 6);
 }
 
 TEST_F(SessionServiceImplPreProvisionedKeyTest,
