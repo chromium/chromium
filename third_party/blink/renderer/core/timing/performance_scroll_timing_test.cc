@@ -153,16 +153,16 @@ TEST_F(PerformanceScrollTimingTest, GetBufferedEntriesByTypeWhenEmpty) {
 
 namespace {
 
-// Test helper: invoke AddScrollTiming with a typical hardware-derived
-// timestamp pair for the given input type. The target is intentionally
+// Test helper: invoke AddScrollTiming with typical hardware-derived
+// timestamps for the given input type. The target is intentionally
 // nullptr so the test exercises the null-target path through CanExposeNode.
 void AddScrollTimingForTest(WindowPerformance* performance,
                             ui::ScrollInputType input_type,
                             base::TimeTicks start_time,
                             base::TimeDelta duration,
                             Node* target = nullptr) {
-  performance->AddScrollTiming(start_time, start_time + duration, input_type,
-                               target);
+  performance->AddScrollTiming(start_time, start_time + duration / 2,
+                               start_time + duration, input_type, target);
 }
 
 }  // namespace
@@ -175,9 +175,10 @@ TEST_F(PerformanceScrollTimingTest, AddScrollTimingProducesEntry) {
   ASSERT_TRUE(performance);
 
   const base::TimeTicks start = base::TimeTicks::Now();
-  const base::TimeDelta duration = base::Milliseconds(42);
-  AddScrollTimingForTest(performance, ui::ScrollInputType::kWheel, start,
-                         duration);
+  const base::TimeTicks first_frame = start + base::Milliseconds(16);
+  const base::TimeTicks end = start + base::Milliseconds(42);
+  performance->AddScrollTiming(start, first_frame, end,
+                               ui::ScrollInputType::kWheel, /*target=*/nullptr);
 
   const auto entries =
       performance->getBufferedEntriesByType(performance_entry_names::kScroll);
@@ -189,21 +190,61 @@ TEST_F(PerformanceScrollTimingTest, AddScrollTimingProducesEntry) {
   // startTime is the hardware timestamp converted via the time-origin.
   EXPECT_EQ(performance->MonotonicTimeToDOMHighResTimeStamp(start),
             entry->startTime());
+  EXPECT_EQ(performance->MonotonicTimeToDOMHighResTimeStamp(first_frame),
+            entry->firstFrameTime());
   // duration matches end_time - start_time after the same conversion.
-  EXPECT_EQ(performance->MonotonicTimeToDOMHighResTimeStamp(start + duration) -
+  EXPECT_EQ(performance->MonotonicTimeToDOMHighResTimeStamp(end) -
                 performance->MonotonicTimeToDOMHighResTimeStamp(start),
             entry->duration());
   EXPECT_EQ(AtomicString("wheel"), entry->scrollSource());
   // TODO(crbug.com/504094429): replace these placeholder expectations with the
   // real metric values once subsequent CLs in the incremental landing plan add
-  // firstFrameTime, deltaX/Y, frame counts, and checkerboardTime.
-  EXPECT_EQ(0.0, entry->firstFrameTime());
+  // deltaX/Y, frame counts, and checkerboardTime.
   EXPECT_EQ(0, entry->deltaX());
   EXPECT_EQ(0, entry->deltaY());
   EXPECT_EQ(0u, entry->framesExpected());
   EXPECT_EQ(0u, entry->framesProduced());
   EXPECT_EQ(0.0, entry->checkerboardTime());
   EXPECT_EQ(nullptr, entry->target());
+}
+
+TEST_F(PerformanceScrollTimingTest, AddScrollTimingFirstFrameTimeOrdering) {
+  V8TestingScope scope;
+  auto* performance = GetPerformance(scope);
+  const base::TimeTicks base = base::TimeTicks::Now();
+
+  // One-frame scroll: first_frame_time == end_time.
+  const base::TimeTicks one_frame_end = base + base::Milliseconds(16);
+  performance->AddScrollTiming(base, one_frame_end, one_frame_end,
+                               ui::ScrollInputType::kWheel, /*target=*/nullptr);
+
+  // Sub-resolution gap: DOM timestamp precision reduction may collapse
+  // start_time < first_frame_time <= end_time to equal values.
+  const base::TimeTicks sub_res_start = base + base::Milliseconds(20);
+  const base::TimeTicks sub_res_first = sub_res_start + base::Microseconds(1);
+  const base::TimeTicks sub_res_end = sub_res_first + base::Microseconds(1);
+  performance->AddScrollTiming(sub_res_start, sub_res_first, sub_res_end,
+                               ui::ScrollInputType::kWheel, /*target=*/nullptr);
+
+  const auto entries =
+      performance->getBufferedEntriesByType(performance_entry_names::kScroll);
+  ASSERT_EQ(2u, entries.size());
+
+  ASSERT_EQ(PerformanceEntry::EntryType::kScroll, entries[0]->EntryTypeEnum());
+  const auto* one_frame =
+      static_cast<PerformanceScrollTiming*>(entries[0].Get());
+  EXPECT_EQ(performance->MonotonicTimeToDOMHighResTimeStamp(one_frame_end),
+            one_frame->firstFrameTime());
+  EXPECT_EQ(one_frame->firstFrameTime() - one_frame->startTime(),
+            one_frame->duration());
+
+  ASSERT_EQ(PerformanceEntry::EntryType::kScroll, entries[1]->EntryTypeEnum());
+  const auto* sub_res = static_cast<PerformanceScrollTiming*>(entries[1].Get());
+  EXPECT_EQ(performance->MonotonicTimeToDOMHighResTimeStamp(sub_res_first),
+            sub_res->firstFrameTime());
+  EXPECT_LE(sub_res->startTime(), sub_res->firstFrameTime());
+  EXPECT_LE(sub_res->firstFrameTime() - sub_res->startTime(),
+            sub_res->duration());
 }
 
 TEST_F(PerformanceScrollTimingTest, AddScrollTimingMapsTouchScrollSource) {
@@ -326,6 +367,7 @@ class ScrollTimingWidgetIntegrationTest : public SimTest {
                base::TimeTicks start_time = base::TimeTicks::Now()) {
     producer_->Push({
         .start_time = start_time,
+        .first_frame_time = start_time + base::Milliseconds(5),
         .end_time = start_time + base::Milliseconds(10),
         .input_type = ui::ScrollInputType::kWheel,
         .element_id = id,
@@ -375,6 +417,27 @@ class ScrollTimingWidgetIntegrationTest : public SimTest {
   ScopedScrollPerformanceTimingForTest scroll_performance_timing_{true};
   std::unique_ptr<cc::ScrollTimingBuffer> producer_;
 };
+
+TEST_F(ScrollTimingWidgetIntegrationTest, SurfacesFirstFrameTimeFromBuffer) {
+  const base::TimeTicks start = base::TimeTicks::Now();
+  const base::TimeTicks first_frame = start + base::Milliseconds(16);
+  producer_->Push({
+      .start_time = start,
+      .first_frame_time = first_frame,
+      .end_time = start + base::Milliseconds(42),
+      .input_type = ui::ScrollInputType::kWheel,
+      .element_id = ScrollerId(),
+  });
+
+  EXPECT_EQ(1, Eval(R"JS(
+    var observer = new PerformanceObserver(() => {});
+    observer.observe({type: 'scroll', buffered: true});
+    var records = observer.takeRecords();
+    records.length;
+  )JS"));
+  EXPECT_EQ(GetPerformance()->MonotonicTimeToDOMHighResTimeStamp(first_frame),
+            Eval("records[0].firstFrameTime"));
+}
 
 TEST_F(ScrollTimingWidgetIntegrationTest, ObserveImportsBeforeRegistration) {
   Publish(ScrollerId());

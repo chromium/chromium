@@ -1485,6 +1485,7 @@ AtomicString ScrollInputTypeToScrollSource(ui::ScrollInputType input_type) {
 }  // namespace
 
 void WindowPerformance::AddScrollTiming(base::TimeTicks start_time,
+                                        base::TimeTicks first_frame_time,
                                         base::TimeTicks end_time,
                                         ui::ScrollInputType input_type,
                                         Node* target) {
@@ -1494,13 +1495,18 @@ void WindowPerformance::AddScrollTiming(base::TimeTicks start_time,
     return;
   }
 
+  CHECK(!start_time.is_null());
+  CHECK(!first_frame_time.is_null());
+  CHECK(!end_time.is_null());
+  CHECK_LT(start_time, first_frame_time);
+  CHECK_LE(first_frame_time, end_time);
+
   const AtomicString scroll_source = ScrollInputTypeToScrollSource(input_type);
 
   const DOMHighResTimeStamp start_dom_time =
       MonotonicTimeToDOMHighResTimeStamp(start_time);
-  CHECK(!start_time.is_null());
-  CHECK(!end_time.is_null());
-  CHECK_GE(end_time, start_time);
+  const DOMHighResTimeStamp first_frame_dom_time =
+      MonotonicTimeToDOMHighResTimeStamp(first_frame_time);
   // Subtract clamped timestamps so duration inherits the Performance Timeline
   // time resolution.
   const DOMHighResTimeStamp duration =
@@ -1514,7 +1520,7 @@ void WindowPerformance::AddScrollTiming(base::TimeTicks start_time,
 
   PerformanceScrollTiming* entry =
       MakeGarbageCollected<PerformanceScrollTiming>(
-          start_dom_time, duration, /*first_frame_time=*/0.0,
+          start_dom_time, duration, first_frame_dom_time,
           /*delta_x=*/0, /*delta_y=*/0, scroll_source,
           /*frames_expected=*/0u, /*frames_produced=*/0u,
           /*checkerboard_time=*/0.0, exposable_target, DomWindow(),

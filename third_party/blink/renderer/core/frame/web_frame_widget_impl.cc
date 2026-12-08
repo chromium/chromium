@@ -1755,8 +1755,8 @@ bool WebFrameWidgetImpl::ReadScrollTimingRecords(bool force) {
     if (!target || &target->GetDocument() != document) {
       continue;
     }
-    performance->AddScrollTiming(record.start_time, record.end_time,
-                                 record.input_type, target);
+    performance->AddScrollTiming(record.start_time, record.first_frame_time,
+                                 record.end_time, record.input_type, target);
   }
   return true;
 }

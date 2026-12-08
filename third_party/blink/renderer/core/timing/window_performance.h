@@ -160,7 +160,12 @@ class CORE_EXPORT WindowPerformance final : public Performance,
 
   void AddContainerTiming(PerformanceContainerTiming*);
 
+  // Records a completed scroll timing entry. `start_time` is the input
+  // timestamp, while `first_frame_time` and `end_time` are the first and last
+  // movement-frame presentation timestamps; all three must be non-null with
+  // `start_time < first_frame_time <= end_time`. `target` may be null.
   void AddScrollTiming(base::TimeTicks start_time,
+                       base::TimeTicks first_frame_time,
                        base::TimeTicks end_time,
                        ui::ScrollInputType input_type,
                        Node* target);
