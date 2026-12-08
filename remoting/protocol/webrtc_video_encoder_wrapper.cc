@@ -17,19 +17,23 @@
 #include "base/logging.h"
 #include "base/memory/ptr_util.h"
 #include "base/notimplemented.h"
+#include "base/strings/strcat.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/task/bind_post_task.h"
 #include "base/task/sequenced_task_runner.h"
 #include "base/task/single_thread_task_runner.h"
 #include "base/time/time.h"
 #include "base/timer/timer.h"
+#include "base/trace_event/trace_event.h"
 #include "build/build_config.h"
 #include "remoting/base/constants.h"
+#include "remoting/base/perfetto_tracing.h"
 #include "remoting/base/session_options.h"
 #include "remoting/codec/webrtc_video_encoder_av1.h"
 #include "remoting/codec/webrtc_video_encoder_vpx.h"
 #include "remoting/protocol/video_stream_event_router.h"
 #include "remoting/protocol/webrtc_video_frame_adapter.h"
+#include "third_party/perfetto/include/perfetto/tracing/track.h"
 #include "third_party/webrtc/api/video_codecs/av1_profile.h"
 #include "third_party/webrtc/api/video_codecs/sdp_video_format.h"
 #include "third_party/webrtc/api/video_codecs/vp9_profile.h"
@@ -95,6 +99,17 @@ std::string EncodeResultToString(WebrtcVideoEncoder::EncodeResult result) {
       return "Unknown error";
   }
   NOTREACHED();
+}
+
+uint64_t TakeFrameTraceId(const webrtc::VideoFrame& frame) {
+  if (frame.video_frame_buffer()->type() !=
+      webrtc::VideoFrameBuffer::Type::kNative) {
+    return 0;
+  }
+  auto* adapter =
+      static_cast<WebrtcVideoFrameAdapter*>(frame.video_frame_buffer().get());
+  auto stats = adapter->TakeFrameStats();
+  return stats ? stats->trace_id : 0;
 }
 
 }  // namespace
@@ -262,7 +277,9 @@ int32_t WebrtcVideoEncoderWrapper::Encode(
   // frame when the encoder is busy so it can be encoded immediately after the
   // encoder finishes the current frame.
   if (encode_pending_) {
+    uint64_t dropped_trace_id = 0;
     if (pending_frame_) {
+      dropped_trace_id = TakeFrameTraceId(*pending_frame_);
       accumulated_update_rect_.Union(pending_frame_->update_rect());
 
       base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
@@ -271,6 +288,15 @@ int32_t WebrtcVideoEncoderWrapper::Encode(
                          weak_factory_.GetWeakPtr(),
                          pending_frame_->rtp_timestamp()));
     }
+    TRACE_EVENT_INSTANT(
+        "remoting.video", "WebrtcVideoEncoderWrapper::QueuePendingFrame",
+        "screen_id", screen_id_.value_or(webrtc::kInvalidScreenId),
+        "dropped_previous_pending", pending_frame_ != nullptr,
+        [&](perfetto::EventContext ctx) {
+          if (dropped_trace_id != 0) {
+            perfetto::TerminatingFlow::Global(dropped_trace_id)(ctx);
+          }
+        });
     pending_frame_ = std::make_unique<webrtc::VideoFrame>(frame);
 
     return WEBRTC_VIDEO_CODEC_OK;
@@ -302,10 +328,9 @@ int32_t WebrtcVideoEncoderWrapper::Encode(
   }
 
   if (!screen_id_.has_value()) {
-    // Save the screen_id from the first encoded frame, otherwise we won't know
-    // which screen_id this encoder is associated with due to the current WebRTC
-    // architecture.
-    screen_id_ = frame_stats_->screen_id;
+    // Save the screen_id from the incoming frame and initialize per-screen
+    // Perfetto tracks.
+    InitScreenIdAndTracks(frame_stats_->screen_id);
   }
 
   frame_stats_->encode_started_time = encode_start;
@@ -358,6 +383,13 @@ int32_t WebrtcVideoEncoderWrapper::Encode(
   if (desktop_frame->updated_region().is_empty() && !top_off_active_ &&
       !pending_key_frame_request_ &&
       (encode_start - latest_frame_encode_start_time_ < kKeepAliveInterval)) {
+    TRACE_EVENT_INSTANT(
+        "remoting.video", "WebrtcVideoEncoderWrapper::DropEmptyKeepAliveFrame",
+        "screen_id", *screen_id_, [&](perfetto::EventContext ctx) {
+          if (frame_stats_->trace_id != 0) {
+            perfetto::TerminatingFlow::Global(frame_stats_->trace_id)(ctx);
+          }
+        });
     // Drop the frame. There is no need to track the update-rect as the
     // frame being dropped is empty.
     base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
@@ -368,6 +400,15 @@ int32_t WebrtcVideoEncoderWrapper::Encode(
   }
   latest_frame_encode_start_time_ = encode_start;
 
+  TRACE_EVENT("remoting.video", "WebrtcVideoEncoderWrapper::Encode",
+              "screen_id", *screen_id_, "rtp_timestamp", rtp_timestamp_,
+              "key_frame_requested", pending_key_frame_request_,
+              [&](perfetto::EventContext ctx) {
+                if (frame_stats_->trace_id != 0) {
+                  perfetto::Flow::Global(frame_stats_->trace_id)(ctx);
+                }
+              });
+
   EncodeDesktopFrame(std::move(desktop_frame));
   return WEBRTC_VIDEO_CODEC_OK;
 }
@@ -377,6 +418,12 @@ void WebrtcVideoEncoderWrapper::SetRates(
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
 
   bitrate_kbps_ = parameters.bitrate.get_sum_kbps();
+  if (screen_id_.has_value()) {
+    TRACE_COUNTER("remoting.video",
+                  perfetto::CounterTrack("TargetBitrateKbps",
+                                         GetPerfettoScreenTrack(*screen_id_)),
+                  bitrate_kbps_);
+  }
 }
 
 void WebrtcVideoEncoderWrapper::OnRttUpdate(int64_t rtt_ms) {
@@ -395,6 +442,12 @@ webrtc::EncodedImageCallback::Result
 WebrtcVideoEncoderWrapper::ReturnEncodedFrame(
     const WebrtcVideoEncoder::EncodedFrame& frame) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  const webrtc::ScreenId screen_id =
+      frame.stats ? frame.stats->screen_id : webrtc::kInvalidScreenId;
+  TRACE_EVENT("remoting.video", "WebrtcVideoEncoderWrapper::ReturnEncodedFrame",
+              "screen_id", screen_id, "rtp_timestamp", frame.rtp_timestamp,
+              "encoded_bytes", frame.data ? frame.data->size() : 0, "key_frame",
+              frame.key_frame);
 
   // Non-null, because WebRTC registers a callback before calling Encode().
   DCHECK(encoded_callback_);
@@ -468,6 +521,31 @@ void WebrtcVideoEncoderWrapper::OnFrameEncoded(
   DCHECK(encode_pending_);
   encode_pending_ = false;
 
+  const uint64_t trace_id = frame_stats_ ? frame_stats_->trace_id : 0;
+  const webrtc::ScreenId screen_id =
+      screen_id_.value_or(webrtc::kInvalidScreenId);
+  const bool will_send =
+      encode_result == WebrtcVideoEncoder::EncodeResult::SUCCEEDED && frame &&
+      frame->data && frame->data->size() > 0;
+  const bool next_top_off_active =
+      will_send ? (frame->quantizer > kMinQuantizer)
+                : (encode_result == WebrtcVideoEncoder::EncodeResult::SUCCEEDED
+                       ? false
+                       : top_off_active_);
+  TRACE_EVENT("remoting.video", "WebrtcVideoEncoderWrapper::OnFrameEncoded",
+              "screen_id", screen_id, "encoded_bytes",
+              (frame && frame->data) ? frame->data->size() : 0, "quantizer",
+              frame ? frame->quantizer : -1, "top_off_active",
+              next_top_off_active, [&](perfetto::EventContext ctx) {
+                if (trace_id != 0) {
+                  if (will_send) {
+                    perfetto::Flow::Global(trace_id)(ctx);
+                  } else {
+                    perfetto::TerminatingFlow::Global(trace_id)(ctx);
+                  }
+                }
+              });
+
   // Transfer the cached frame stats into the encoded frame.
   if (frame) {
     // This is non-null because the |encode_pending_| flag ensures that
@@ -503,6 +581,17 @@ void WebrtcVideoEncoderWrapper::OnFrameEncoded(
     UpdateTopOffExtrapolationTimer();
     DropPendingFrame();
     return;
+  }
+
+  if (screen_id_.has_value()) {
+    TRACE_COUNTER("remoting.video",
+                  perfetto::CounterTrack("FrameQuantizer",
+                                         GetPerfettoScreenTrack(*screen_id_)),
+                  frame->quantizer);
+    TRACE_COUNTER("remoting.video",
+                  perfetto::CounterTrack("EncodedFrameBytes",
+                                         GetPerfettoScreenTrack(*screen_id_)),
+                  frame->data->size());
   }
 
   // Top-off until the best quantizer value is reached.
@@ -579,7 +668,16 @@ void WebrtcVideoEncoderWrapper::SchedulePendingFrame() {
 void WebrtcVideoEncoderWrapper::DropPendingFrame() {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   if (pending_frame_) {
+    const uint64_t dropped_trace_id = TakeFrameTraceId(*pending_frame_);
     uint32_t rtp_timestamp = pending_frame_->rtp_timestamp();
+    TRACE_EVENT_INSTANT(
+        "remoting.video", "WebrtcVideoEncoderWrapper::DropPendingFrame",
+        "screen_id", screen_id_.value_or(webrtc::kInvalidScreenId),
+        "rtp_timestamp", rtp_timestamp, [&](perfetto::EventContext ctx) {
+          if (dropped_trace_id != 0) {
+            perfetto::TerminatingFlow::Global(dropped_trace_id)(ctx);
+          }
+        });
     pending_frame_.reset();
     NotifyFrameDropped(rtp_timestamp);
   }
@@ -607,6 +705,8 @@ void WebrtcVideoEncoderWrapper::EncodeDesktopFrame(
                                                      : kMinQuantizer;
   frame_params.vpx_max_quantizer = kMaxQuantizer;
   frame_params.clear_active_map = !top_off_active_;
+  frame_params.screen_id = screen_id_.value_or(webrtc::kInvalidScreenId);
+  frame_params.trace_id = frame_stats_ ? frame_stats_->trace_id : 0;
 
   frame_params.key_frame = pending_key_frame_request_;
   pending_key_frame_request_ = false;
@@ -674,7 +774,36 @@ void WebrtcVideoEncoderWrapper::ExtrapolateFrame() {
     ntp_time_ms_ += time_since_last_frame.InMilliseconds();
   }
 
+  TRACE_EVENT("remoting.video",
+              "WebrtcVideoEncoderWrapper::ExtrapolateTopOffFrame",
+              perfetto::Flow::Global(frame_stats_->trace_id), "screen_id",
+              screen_id_.value_or(webrtc::kInvalidScreenId), "rtp_timestamp",
+              rtp_timestamp_);
+
   EncodeDesktopFrame(last_capturer_fed_frame_->Share());
+}
+
+void WebrtcVideoEncoderWrapper::InitScreenIdAndTracks(
+    webrtc::ScreenId screen_id) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  screen_id_ = screen_id;
+
+  if (bitrate_kbps_ > 0) {
+    TRACE_COUNTER("remoting.video",
+                  perfetto::CounterTrack("TargetBitrateKbps",
+                                         GetPerfettoScreenTrack(screen_id)),
+                  bitrate_kbps_);
+  }
+
+  const std::string suffix =
+      (screen_id == webrtc::kInvalidScreenId)
+          ? std::string()
+          : base::StrCat({" (screen_", base::NumberToString(screen_id), ")"});
+  std::string encoder_thread_name = base::StrCat({"CRD VideoEncoder", suffix});
+  encode_task_runner_->PostTask(
+      FROM_HERE,
+      base::BindOnce([](std::string name) { SetCurrentThreadTrackName(name); },
+                     std::move(encoder_thread_name)));
 }
 
 }  // namespace remoting::protocol

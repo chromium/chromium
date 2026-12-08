@@ -9,6 +9,7 @@
 #include "base/functional/bind.h"
 #include "base/logging.h"
 #include "base/task/sequenced_task_runner.h"
+#include "base/trace_event/trace_event.h"
 #include "remoting/base/logging.h"
 #include "remoting/protocol/webrtc_video_frame_adapter.h"
 #include "third_party/webrtc/api/video/video_frame.h"
@@ -87,6 +88,16 @@ void WebrtcVideoTrackSource::SendCapturedFrame(
     std::unique_ptr<webrtc::DesktopFrame> desktop_frame,
     std::unique_ptr<WebrtcVideoEncoder::FrameStats> frame_stats) {
   DCHECK(main_task_runner_->RunsTasksInCurrentSequence());
+  const uint64_t trace_id = frame_stats ? frame_stats->trace_id : 0;
+  const webrtc::ScreenId screen_id =
+      frame_stats ? frame_stats->screen_id : webrtc::kInvalidScreenId;
+  TRACE_EVENT("remoting.video", "WebrtcVideoTrackSource::SendCapturedFrame",
+              "screen_id", screen_id, "frame_id", frame_id_, "has_sink",
+              sink_ != nullptr, [&](perfetto::EventContext ctx) {
+                if (trace_id != 0) {
+                  perfetto::Flow::Global(trace_id)(ctx);
+                }
+              });
 
   webrtc::VideoFrame video_frame = WebrtcVideoFrameAdapter::CreateVideoFrame(
       std::move(desktop_frame), std::move(frame_stats));

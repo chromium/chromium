@@ -99,6 +99,10 @@ class WebrtcVideoEncoderWrapper : public webrtc::VideoEncoder {
   // Re-encodes the last capturer-fed frame.
   void ExtrapolateFrame();
 
+  // Initializes per-`screen_id` Perfetto counter tracks and names the dedicated
+  // `encode_task_runner_` thread track.
+  void InitScreenIdAndTracks(webrtc::ScreenId screen_id);
+
   std::unique_ptr<WebrtcVideoEncoder> encoder_
       GUARDED_BY_CONTEXT(sequence_checker_);
 

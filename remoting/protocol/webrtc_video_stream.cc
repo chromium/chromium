@@ -15,7 +15,9 @@
 #include "base/task/single_thread_task_runner.h"
 #include "base/task/thread_pool.h"
 #include "base/time/time.h"
+#include "base/trace_event/trace_event.h"
 #include "build/build_config.h"
+#include "remoting/base/perfetto_tracing.h"
 #include "remoting/protocol/desktop_capturer.h"
 #include "remoting/protocol/frame_stats.h"
 #include "remoting/protocol/host_video_stats_dispatcher.h"
@@ -23,6 +25,7 @@
 #include "remoting/protocol/webrtc_video_encoder_factory.h"
 #include "remoting/protocol/webrtc_video_frame_adapter.h"
 #include "remoting/protocol/webrtc_video_track_source.h"
+#include "third_party/perfetto/include/perfetto/tracing/track.h"
 #include "third_party/webrtc/api/media_stream_interface.h"
 #include "third_party/webrtc/api/notifier.h"
 #include "third_party/webrtc/api/peer_connection_interface.h"
@@ -64,6 +67,7 @@ struct WebrtcVideoStream::FrameStats : public WebrtcVideoEncoder::FrameStats {
     // Clear the input event timestamps, as there's no input event associated
     // with the frame stats after a reset.
     input_event_timestamps = InputEventTimestamps();
+    is_extrapolated = true;
   }
 
   // The input-event fields are only valid for the frame after an input event.
@@ -72,6 +76,8 @@ struct WebrtcVideoStream::FrameStats : public WebrtcVideoEncoder::FrameStats {
   base::TimeDelta capture_delay;
 
   uint32_t capturer_id = 0;
+
+  bool is_extrapolated = false;
 };
 
 class WebrtcVideoStream::Core : public webrtc::DesktopCapturer::Callback {
@@ -171,9 +177,28 @@ void WebrtcVideoStream::Core::OnCaptureResult(
   current_frame_stats_->capture_delay =
       base::Milliseconds(frame ? frame->capture_time_ms() : 0);
 
+  const uint64_t capturer_trace_id = capturer_->GetLastFrameTraceId();
   if (!frame || frame->size().is_empty()) {
+    if (capturer_trace_id != 0) {
+      TRACE_EVENT_INSTANT(
+          "remoting.video", "WebrtcVideoStream::DropEmptyCapturedFrame",
+          perfetto::TerminatingFlow::Global(capturer_trace_id), "screen_id",
+          screen_id_, "result", static_cast<int>(result));
+    }
     return;
   }
+
+  if (capturer_trace_id != 0) {
+    current_frame_stats_->trace_id = capturer_trace_id;
+  }
+  TRACE_EVENT("remoting.video", "WebrtcVideoStream::OnCaptureResult",
+              "screen_id", screen_id_, "width", frame->size().width(), "height",
+              frame->size().height(), "capture_time_ms",
+              frame->capture_time_ms(), [&](perfetto::EventContext ctx) {
+                if (current_frame_stats_->trace_id != 0) {
+                  perfetto::Flow::Global(current_frame_stats_->trace_id)(ctx);
+                }
+              });
 
   // TODO(sergeyu): Handle ERROR_PERMANENT result here.
 
@@ -375,6 +400,16 @@ void WebrtcVideoStream::OnEncodedFrameSent(
     webrtc::EncodedImageCallback::Result result,
     const WebrtcVideoEncoder::EncodedFrame& frame) {
   DCHECK_CALLED_ON_VALID_THREAD(thread_checker_);
+  const webrtc::ScreenId screen_id =
+      frame.stats ? frame.stats->screen_id : webrtc::kInvalidScreenId;
+  TRACE_EVENT("remoting.video", "WebrtcVideoStream::OnEncodedFrameSent",
+              "screen_id", screen_id, "encoded_bytes",
+              frame.data ? frame.data->size() : 0, "quantizer", frame.quantizer,
+              "key_frame", frame.key_frame, [&](perfetto::EventContext ctx) {
+                if (frame.stats && frame.stats->trace_id != 0) {
+                  perfetto::TerminatingFlow::Global(frame.stats->trace_id)(ctx);
+                }
+              });
 
   if (result.error != webrtc::EncodedImageCallback::Result::OK) {
     // TODO(sergeyu): Stop the stream.
@@ -382,15 +417,32 @@ void WebrtcVideoStream::OnEncodedFrameSent(
     return;
   }
 
+  // The down-cast is safe, because the |stats| object was originally created
+  // by this class and attached to the frame.
+  const auto* current_frame_stats =
+      static_cast<const FrameStats*>(frame.stats.get());
+  if (current_frame_stats) {
+    if (!current_frame_stats->is_extrapolated) {
+      TRACE_COUNTER("remoting.video",
+                    perfetto::CounterTrack(
+                        "CaptureLatencyMs",
+                        GetPerfettoScreenTrack(current_frame_stats->screen_id)),
+                    current_frame_stats->capture_delay.InMillisecondsF());
+    }
+    TRACE_COUNTER("remoting.video",
+                  perfetto::CounterTrack(
+                      "EncodeLatencyMs",
+                      GetPerfettoScreenTrack(current_frame_stats->screen_id)),
+                  (current_frame_stats->encode_ended_time -
+                   current_frame_stats->encode_started_time)
+                      .InMillisecondsF());
+  }
+
   // Exit early if we aren't able to send a FrameStats message.
   if (!video_stats_dispatcher_ || !video_stats_dispatcher_->is_connected()) {
     return;
   }
 
-  // The down-cast is safe, because the |stats| object was originally created
-  // by this class and attached to the frame.
-  const auto* current_frame_stats =
-      static_cast<const FrameStats*>(frame.stats.get());
   DCHECK(current_frame_stats);
 
   HostFrameStats stats;
@@ -491,6 +543,15 @@ void WebrtcVideoStream::SendCapturedFrame(
     std::unique_ptr<webrtc::DesktopFrame> desktop_frame,
     std::unique_ptr<WebrtcVideoEncoder::FrameStats> frame_stats) {
   DCHECK_CALLED_ON_VALID_THREAD(thread_checker_);
+  const uint64_t trace_id = frame_stats ? frame_stats->trace_id : 0;
+  const webrtc::ScreenId screen_id =
+      frame_stats ? frame_stats->screen_id : webrtc::kInvalidScreenId;
+  TRACE_EVENT("remoting.video", "WebrtcVideoStream::SendCapturedFrame",
+              "screen_id", screen_id, [&](perfetto::EventContext ctx) {
+                if (trace_id != 0) {
+                  perfetto::Flow::Global(trace_id)(ctx);
+                }
+              });
 
   // Send the captured frame to the registered sink, if any. WebRTC will route
   // this to the appropriate encoder.

@@ -4,6 +4,8 @@
 
 #include "remoting/protocol/webrtc_video_renderer_adapter.h"
 
+#include <atomic>
+#include <cstdint>
 #include <memory>
 #include <string>
 #include <utility>
@@ -21,6 +23,7 @@
 #include "base/task/single_thread_task_runner.h"
 #include "base/task/task_traits.h"
 #include "base/task/thread_pool.h"
+#include "base/trace_event/trace_event.h"
 #include "remoting/codec/utils.h"
 #include "remoting/protocol/client_video_stats_dispatcher.h"
 #include "remoting/protocol/frame_consumer.h"
@@ -40,6 +43,13 @@ namespace {
 // Maximum number of ClientFrameStats instances to keep.
 const int kMaxQueuedStats = 200;
 
+uint64_t NextAdapterTraceFlowPrefix() {
+  static std::atomic<uint32_t> next_adapter_id{1};
+  return static_cast<uint64_t>(
+             next_adapter_id.fetch_add(1, std::memory_order_relaxed))
+         << 32;
+}
+
 base::span<const uint8_t> GetYuvPlaneSpan(const uint8_t* data,
                                           int stride,
                                           int width,
@@ -57,9 +67,15 @@ base::span<const uint8_t> GetYuvPlaneSpan(const uint8_t* data,
 }
 
 std::unique_ptr<webrtc::DesktopFrame> ConvertYuvToRgb(
+    uint32_t rtp_timestamp,
+    uint64_t flow_id,
     scoped_refptr<webrtc::VideoFrameBuffer> yuv_frame,
     std::unique_ptr<webrtc::DesktopFrame> rgb_frame,
     FrameConsumer::PixelFormat pixel_format) {
+  TRACE_EVENT("remoting.video", "WebrtcVideoRendererAdapter::ConvertYuvToRgb",
+              perfetto::Flow::ProcessScoped(flow_id, "remoting.rtp"),
+              "rtp_timestamp", rtp_timestamp, "width", yuv_frame->width(),
+              "height", yuv_frame->height());
   DCHECK(rgb_frame->size().equals(
       webrtc::DesktopSize(yuv_frame->width(), yuv_frame->height())));
   CHECK_EQ(rgb_frame->pixel_format(), webrtc::FOURCC_ARGB);
@@ -113,6 +129,7 @@ WebrtcVideoRendererAdapter::WebrtcVideoRendererAdapter(
     const std::string& label,
     VideoRenderer* video_renderer)
     : label_(label),
+      trace_flow_id_prefix_(NextAdapterTraceFlowPrefix()),
       video_renderer_(video_renderer),
       task_runner_(base::SingleThreadTaskRunner::GetCurrentDefault()),
       convert_task_runner_(base::ThreadPool::CreateSequencedTaskRunner(
@@ -160,6 +177,11 @@ void WebrtcVideoRendererAdapter::SetVideoStatsChannel(
 }
 
 void WebrtcVideoRendererAdapter::OnFrame(const webrtc::VideoFrame& frame) {
+  TRACE_EVENT("remoting.video", "WebrtcVideoRendererAdapter::OnFrame",
+              perfetto::Flow::ProcessScoped(
+                  MakeTraceFlowId(frame.rtp_timestamp()), "remoting.rtp"),
+              "rtp_timestamp", frame.rtp_timestamp(), "width", frame.width(),
+              "height", frame.height());
   if (frame.timestamp_us() > webrtc::TimeMicros()) {
     // The host sets playout delay to 0, so all incoming frames are expected to
     // be rendered as so as they are received.
@@ -230,6 +252,11 @@ void WebrtcVideoRendererAdapter::HandleFrameOnMainThread(
     base::TimeTicks time_received,
     scoped_refptr<webrtc::VideoFrameBuffer> frame) {
   DCHECK(task_runner_->BelongsToCurrentThread());
+  const uint64_t flow_id = MakeTraceFlowId(rtp_timestamp);
+  TRACE_EVENT("remoting.video",
+              "WebrtcVideoRendererAdapter::HandleFrameOnMainThread",
+              perfetto::Flow::ProcessScoped(flow_id, "remoting.rtp"),
+              "rtp_timestamp", rtp_timestamp);
 
   std::unique_ptr<ClientFrameStats> stats(new ClientFrameStats());
   // TODO(sergeyu): |time_received| is not reported correctly here because the
@@ -242,7 +269,8 @@ void WebrtcVideoRendererAdapter::HandleFrameOnMainThread(
 
   convert_task_runner_->PostTaskAndReplyWithResult(
       FROM_HERE,
-      base::BindOnce(&ConvertYuvToRgb, std::move(frame), std::move(rgb_frame),
+      base::BindOnce(&ConvertYuvToRgb, rtp_timestamp, flow_id, std::move(frame),
+                     std::move(rgb_frame),
                      video_renderer_->GetFrameConsumer()->GetPixelFormat()),
       base::BindOnce(&WebrtcVideoRendererAdapter::DrawFrame,
                      weak_factory_.GetWeakPtr(), rtp_timestamp,
@@ -254,6 +282,16 @@ void WebrtcVideoRendererAdapter::DrawFrame(
     std::unique_ptr<ClientFrameStats> stats,
     std::unique_ptr<webrtc::DesktopFrame> frame) {
   DCHECK(task_runner_->BelongsToCurrentThread());
+  const uint64_t flow_id = MakeTraceFlowId(rtp_timestamp);
+  TRACE_EVENT("remoting.video", "WebrtcVideoRendererAdapter::DrawFrame",
+              "rtp_timestamp", rtp_timestamp, [&](perfetto::EventContext ctx) {
+                if (frame) {
+                  perfetto::Flow::ProcessScoped(flow_id, "remoting.rtp")(ctx);
+                } else {
+                  perfetto::TerminatingFlow::ProcessScoped(flow_id,
+                                                           "remoting.rtp")(ctx);
+                }
+              });
   if (!frame) {
     return;
   }
@@ -269,6 +307,10 @@ void WebrtcVideoRendererAdapter::FrameRendered(
     uint32_t rtp_timestamp,
     std::unique_ptr<ClientFrameStats> client_stats) {
   DCHECK(task_runner_->BelongsToCurrentThread());
+  TRACE_EVENT("remoting.video", "WebrtcVideoRendererAdapter::FrameRendered",
+              perfetto::TerminatingFlow::ProcessScoped(
+                  MakeTraceFlowId(rtp_timestamp), "remoting.rtp"),
+              "rtp_timestamp", rtp_timestamp);
 
   if (!video_stats_dispatcher_ || !video_stats_dispatcher_->is_connected()) {
     return;
@@ -313,6 +355,11 @@ void WebrtcVideoRendererAdapter::FrameRendered(
   if (frame_stats_consumer) {
     frame_stats_consumer->OnVideoFrameStats(frame_stats);
   }
+}
+
+uint64_t WebrtcVideoRendererAdapter::MakeTraceFlowId(
+    uint32_t rtp_timestamp) const {
+  return trace_flow_id_prefix_ | rtp_timestamp;
 }
 
 }  // namespace remoting::protocol

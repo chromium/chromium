@@ -6,9 +6,11 @@
 
 #include <atomic>
 #include <cstdint>
+#include <map>
 #include <memory>
 #include <set>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "base/functional/bind.h"
@@ -43,12 +45,16 @@ using ::testing::IsEmpty;
 using ::testing::Not;
 
 struct ParsedDescriptorSummary {
+  uint64_t process_track_uuid = 0;
   std::set<std::string> process_names;
   std::set<int32_t> process_pids;
   bool any_process_has_cmdline = false;
   bool process_disallows_system_track_merging = false;
   std::set<std::string> thread_names;
   std::set<std::string> event_names;
+  std::map<uint64_t, std::pair<std::string, uint64_t>> named_tracks;
+  std::map<uint64_t, size_t> named_track_descriptor_counts;
+  std::vector<std::pair<std::string, uint64_t>> counter_tracks;
 };
 
 perfetto::TraceConfig BuildTestTraceConfig() {
@@ -78,6 +84,7 @@ ParsedDescriptorSummary ParseDescriptorSummary(
       perfetto::protos::pbzero::TrackDescriptor::Decoder desc(
           packet.track_descriptor());
       if (desc.has_process()) {
+        summary.process_track_uuid = desc.uuid();
         summary.process_disallows_system_track_merging =
             desc.disallow_merging_with_system_tracks();
         perfetto::protos::pbzero::ProcessDescriptor::Decoder proc(
@@ -91,13 +98,27 @@ ParsedDescriptorSummary ParseDescriptorSummary(
         if (proc.has_cmdline()) {
           summary.any_process_has_cmdline = true;
         }
-      }
-      if (desc.has_thread()) {
+      } else if (desc.has_thread()) {
         perfetto::protos::pbzero::ThreadDescriptor::Decoder thread(
             desc.thread());
         if (thread.has_thread_name()) {
           summary.thread_names.insert(thread.thread_name().ToStdString());
         }
+      } else if (desc.has_counter()) {
+        std::string name;
+        if (desc.has_static_name()) {
+          name = desc.static_name().ToStdString();
+        } else if (desc.has_name()) {
+          name = desc.name().ToStdString();
+        }
+        summary.counter_tracks.emplace_back(std::move(name),
+                                            desc.parent_uuid());
+      } else if (desc.has_name() || desc.has_static_name()) {
+        std::string name = desc.has_name() ? desc.name().ToStdString()
+                                           : desc.static_name().ToStdString();
+        summary.named_tracks[desc.uuid()] = {std::move(name),
+                                             desc.parent_uuid()};
+        ++summary.named_track_descriptor_counts[desc.uuid()];
       }
     }
 
@@ -241,6 +262,75 @@ TEST_F(PerfettoTracingTest, SetCurrentThreadTrackNamePersistsAcrossSessions) {
   }
 }
 
+TEST_F(PerfettoTracingTest, ScreenTrackDescriptorRegistersParentForCounters) {
+  auto verify_counter_parents =
+      [](const ParsedDescriptorSummary& summary,
+         const std::set<std::string>& expected_names) {
+        ASSERT_NE(summary.process_track_uuid, 0u);
+        std::set<std::string> resolved_parent_names;
+        for (const auto& [counter_name, parent_uuid] : summary.counter_tracks) {
+          if (counter_name != "TargetBitrateKbps") {
+            continue;
+          }
+          auto it = summary.named_tracks.find(parent_uuid);
+          ASSERT_NE(it, summary.named_tracks.end())
+              << "Counter track parent_uuid " << parent_uuid
+              << " missing from trace descriptors";
+          EXPECT_EQ(it->second.second, summary.process_track_uuid);
+          EXPECT_EQ(summary.named_track_descriptor_counts.at(parent_uuid), 1u);
+          resolved_parent_names.insert(it->second.first);
+        }
+        EXPECT_EQ(resolved_parent_names, expected_names);
+      };
+
+  {
+    auto session = StartTestTraceSession();
+    TRACE_COUNTER(
+        "remoting.video",
+        perfetto::CounterTrack("TargetBitrateKbps", GetPerfettoScreenTrack(0)),
+        4000);
+    TRACE_COUNTER(
+        "remoting.video",
+        perfetto::CounterTrack("TargetBitrateKbps", GetPerfettoScreenTrack(0)),
+        4500);
+    TRACE_COUNTER(
+        "remoting.video",
+        perfetto::CounterTrack("TargetBitrateKbps", GetPerfettoScreenTrack(1)),
+        2500);
+    ParsedDescriptorSummary summary =
+        StopAndParseTestTraceSession(std::move(session));
+    verify_counter_parents(summary, {"Screen 0", "Screen 1"});
+  }
+
+  // Verify a second tracing session without reset also emits the parent
+  // descriptor exactly once.
+  {
+    auto session = StartTestTraceSession();
+    TRACE_COUNTER(
+        "remoting.video",
+        perfetto::CounterTrack("TargetBitrateKbps", GetPerfettoScreenTrack(0)),
+        3500);
+    ParsedDescriptorSummary summary =
+        StopAndParseTestTraceSession(std::move(session));
+    verify_counter_parents(summary, {"Screen 0"});
+  }
+
+  // Verify screen track registration survives ResetPerfettoTracingForTesting()
+  // and subsequent re-initialization in the same process.
+  ResetPerfettoTracingForTesting();
+  InitPerfettoTracing("CRD UnitTest Process");
+  {
+    auto session = StartTestTraceSession();
+    TRACE_COUNTER(
+        "remoting.video",
+        perfetto::CounterTrack("TargetBitrateKbps", GetPerfettoScreenTrack(0)),
+        3000);
+    ParsedDescriptorSummary summary =
+        StopAndParseTestTraceSession(std::move(session));
+    verify_counter_parents(summary, {"Screen 0"});
+  }
+}
+
 TEST(PerfettoTracingInteroperabilityTest,
      CoexistsWithBaseTracingEnvironmentInSameShard) {
   base::test::TaskEnvironment task_environment;
@@ -261,12 +351,53 @@ TEST(PerfettoTracingInteroperabilityTest,
   }
 
   // Verify `base::test::TracingEnvironment` initialized after
-  // `InitPerfettoTracing` and `ResetPerfettoTracingForTesting`.
-  {
-    InitPerfettoTracing("CRD Standalone Process");
-    ResetPerfettoTracingForTesting();
+  // `InitPerfettoTracing` and `ResetPerfettoTracingForTesting`, and that
+  // `GetPerfettoScreenTrack()` re-registers descriptors across direct
+  // `TracingEnvironment` resets without calling
+  // `ResetPerfettoTracingForTesting`.
+  InitPerfettoTracing("CRD Standalone Process");
+  ResetPerfettoTracingForTesting();
+
+  // Calling GetPerfettoScreenTrack() while uninitialized must be a safe no-op.
+  EXPECT_NE(GetPerfettoScreenTrack(0).uuid, 0u);
+
+  auto verify_screen_0_registered = [](const ParsedDescriptorSummary& summary) {
+    bool found_screen_0 = false;
+    for (const auto& [counter_name, parent_uuid] : summary.counter_tracks) {
+      if (counter_name != "TargetBitrateKbps") {
+        continue;
+      }
+      auto it = summary.named_tracks.find(parent_uuid);
+      ASSERT_NE(it, summary.named_tracks.end());
+      EXPECT_EQ(it->second.first, "Screen 0");
+      found_screen_0 = true;
+    }
+    EXPECT_TRUE(found_screen_0);
+  };
+
+  for (int attempt = 0; attempt < 2; ++attempt) {
     base::test::TracingEnvironment tracing_env;
+    auto session = StartTestTraceSession();
+    TRACE_COUNTER(
+        "remoting.video",
+        perfetto::CounterTrack("TargetBitrateKbps", GetPerfettoScreenTrack(0)),
+        2000 + attempt);
+    verify_screen_0_registered(
+        StopAndParseTestTraceSession(std::move(session)));
   }
+
+  // Also verify `TracingEnvironment` reset followed by `InitPerfettoTracing()`.
+  InitPerfettoTracing("CRD Reinit Process");
+  {
+    auto session = StartTestTraceSession();
+    TRACE_COUNTER(
+        "remoting.video",
+        perfetto::CounterTrack("TargetBitrateKbps", GetPerfettoScreenTrack(0)),
+        2500);
+    verify_screen_0_registered(
+        StopAndParseTestTraceSession(std::move(session)));
+  }
+  ResetPerfettoTracingForTesting();
 }
 
 TEST(PerfettoFrameTraceIdTest, GeneratesNonZeroProcessPrefixedIds) {

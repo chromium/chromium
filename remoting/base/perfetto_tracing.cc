@@ -10,10 +10,13 @@
 #include <utility>
 
 #include "base/check.h"
+#include "base/containers/flat_set.h"
 #include "base/logging.h"
 #include "base/no_destructor.h"
 #include "base/process/process_handle.h"
 #include "base/rand_util.h"
+#include "base/strings/strcat.h"
+#include "base/strings/string_number_conversions.h"
 #include "base/synchronization/lock.h"
 #include "base/task/task_traits.h"
 #include "base/task/thread_pool.h"
@@ -23,6 +26,7 @@
 #include "base/tracing/perfetto_platform.h"
 #include "third_party/perfetto/include/perfetto/tracing/tracing.h"
 #include "third_party/perfetto/include/perfetto/tracing/track.h"
+#include "third_party/perfetto/include/perfetto/tracing/track_event.h"
 #include "third_party/perfetto/protos/perfetto/trace/track_event/process_descriptor.gen.h"
 #include "third_party/perfetto/protos/perfetto/trace/track_event/thread_descriptor.gen.h"
 #include "third_party/perfetto/protos/perfetto/trace/track_event/track_descriptor.gen.h"
@@ -158,6 +162,73 @@ void ThreadNameObserver::OnThreadNameChanged(const char* name) {
   }
 }
 
+class ScreenTrackRegistry final : public perfetto::TrackEventSessionObserver {
+ public:
+  static ScreenTrackRegistry* GetInstance();
+
+  bool IsRegistered(int64_t screen_id, uint64_t* generation);
+  void MarkRegistered(int64_t screen_id, uint64_t generation);
+  void Reset();
+
+  // perfetto::TrackEventSessionObserver:
+  void OnSetup(const perfetto::DataSourceBase::SetupArgs&) override;
+  void OnStop(const perfetto::DataSourceBase::StopArgs&) override;
+
+ private:
+  friend class base::NoDestructor<ScreenTrackRegistry>;
+
+  ScreenTrackRegistry();
+  ~ScreenTrackRegistry() override = default;
+
+  base::Lock lock_;
+  uint64_t generation_ GUARDED_BY(lock_) = 0;
+  base::flat_set<int64_t> registered_screen_ids_ GUARDED_BY(lock_);
+};
+
+// static
+ScreenTrackRegistry* ScreenTrackRegistry::GetInstance() {
+  static base::NoDestructor<ScreenTrackRegistry> instance;
+  return instance.get();
+}
+
+ScreenTrackRegistry::ScreenTrackRegistry() {
+  // Perfetto's session observer registry outlives
+  // `perfetto::Tracing::ResetForTesting()`, so registering once ensures
+  // `registered_screen_ids_` is cleared on subsequent tracing sessions even
+  // when another test resets Perfetto directly via
+  // `base::test::TracingEnvironment`.
+  base::TrackEvent::AddSessionObserver(this);
+}
+
+bool ScreenTrackRegistry::IsRegistered(int64_t screen_id,
+                                       uint64_t* generation) {
+  base::AutoLock lock(lock_);
+  *generation = generation_;
+  return registered_screen_ids_.contains(screen_id);
+}
+
+void ScreenTrackRegistry::MarkRegistered(int64_t screen_id,
+                                         uint64_t generation) {
+  base::AutoLock lock(lock_);
+  if (generation_ == generation) {
+    registered_screen_ids_.insert(screen_id);
+  }
+}
+
+void ScreenTrackRegistry::Reset() {
+  base::AutoLock lock(lock_);
+  ++generation_;
+  registered_screen_ids_.clear();
+}
+
+void ScreenTrackRegistry::OnSetup(const perfetto::DataSourceBase::SetupArgs&) {
+  Reset();
+}
+
+void ScreenTrackRegistry::OnStop(const perfetto::DataSourceBase::StopArgs&) {
+  Reset();
+}
+
 }  // namespace
 
 void InitPerfettoTracing(std::string_view process_name) {
@@ -201,6 +272,7 @@ void InitPerfettoTracing(std::string_view process_name) {
 
   SetProcessTrackDescriptor(process_name);
   ThreadNameObserver::GetInstance()->Register();
+  ScreenTrackRegistry::GetInstance()->Reset();
 }
 
 void SetCurrentThreadTrackName(std::string_view thread_name) {
@@ -208,6 +280,28 @@ void SetCurrentThreadTrackName(std::string_view thread_name) {
     return;
   }
   SetThreadTrackDescriptor(perfetto::ThreadTrack::Current(), thread_name);
+}
+
+perfetto::Track GetPerfettoScreenTrack(int64_t screen_id) {
+  if (!perfetto::Tracing::IsInitialized()) {
+    return perfetto::NamedTrack::Global("Screen",
+                                        static_cast<uint64_t>(screen_id));
+  }
+  const perfetto::NamedTrack screen_track("Screen",
+                                          static_cast<uint64_t>(screen_id),
+                                          perfetto::ProcessTrack::Current());
+  auto* registry = ScreenTrackRegistry::GetInstance();
+  uint64_t generation = 0;
+  if (!registry->IsRegistered(screen_id, &generation)) {
+    perfetto::protos::gen::TrackDescriptor desc =
+        static_cast<const perfetto::Track&>(screen_track).Serialize();
+    desc.set_name(base::StrCat({"Screen ", base::NumberToString(screen_id)}));
+    desc.set_sibling_merge_behavior(
+        perfetto::protos::gen::TrackDescriptor::SIBLING_MERGE_BEHAVIOR_NONE);
+    base::TrackEvent::SetTrackDescriptor(screen_track, std::move(desc));
+    registry->MarkRegistered(screen_id, generation);
+  }
+  return screen_track;
 }
 
 uint64_t NextPerfettoFrameTraceId() {
@@ -224,6 +318,7 @@ uint64_t NextPerfettoFrameTraceId() {
 
 void ResetPerfettoTracingForTesting() {
   ThreadNameObserver::GetInstance()->Unregister();
+  ScreenTrackRegistry::GetInstance()->Reset();
   perfetto::Tracing::ResetForTesting();  // IN-TEST
 }
 
