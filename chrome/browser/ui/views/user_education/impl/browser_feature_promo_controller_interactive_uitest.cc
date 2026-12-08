@@ -745,11 +745,10 @@ IN_PROC_BROWSER_TEST_F(BrowserFeaturePromoControllerWithPromosUiTest,
                        PromoExemptFromUserNotActivePrecondition) {
   RunTestSequence(
       WaitForShow(kBrowserViewElementId), Check([this]() {
-        // Use a keypress that is is not an accelerator but won't open the
-        // omnibox.
-        return ui_test_utils::SendKeyPressSync(browser(),
-                                               ui::KeyboardCode::VKEY_SPACE,
-                                               false, false, false, false);
+        // Use a keypress that is not an accelerator and won't open the omnibox
+        // (including when the WebUI location bar holds initial focus).
+        return ui_test_utils::SendKeyPressSync(
+            browser(), ui::KeyboardCode::VKEY_LEFT, false, false, false, false);
       }),
       MaybeShowPromo(
           kIPHExemptFromOmniboxFeature,
