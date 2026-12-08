@@ -60,6 +60,18 @@ class GnomeDesktopResizer : public DesktopResizer {
   // BlockAndQueueDisplayChanges() was called.
   void UnblockAndFlushDisplayChanges();
 
+  // Snapshots the current monitor scales, positions, and layout before a
+  // PipeWire frame-rate update so they can be re-applied if GNOME Mutter resets
+  // them when switching virtual monitor modes. When `expected_resolution` is
+  // provided (e.g., during a temporary resolution bounce), restoration for
+  // `screen_id` waits until that final physical resolution is reported;
+  // otherwise the monitor's current mode resolution is expected.
+  // TODO(joedow): Remove this workaround once GNOME Mutter preserves temporary
+  // monitor configs across refresh-rate changes.
+  void PreserveLayoutForFrameRateChange(
+      webrtc::ScreenId screen_id,
+      std::optional<webrtc::DesktopSize> expected_resolution = std::nullopt);
+
   base::WeakPtr<GnomeDesktopResizer> GetWeakPtr();
 
  private:

@@ -652,4 +652,209 @@ TEST_F(GnomeDesktopResizerTest, SetVideoLayout_MinimumSizeClampedAndLaidOut) {
   EXPECT_EQ(display_config_.monitors, expected_monitors);
 }
 
+TEST_F(GnomeDesktopResizerTest,
+       PreserveLayoutForFrameRateChange_InPlaceRestoresScaleAndLayout) {
+  // Set up a vertical end-aligned multi-monitor layout at 2.0x scale.
+  display_config_.monitors = {
+      {kMeta0, CreateMonitorInfo(200, 0, 800, 800, 2.0)},
+      {kMeta1, CreateMonitorInfo(0, 400, 1200, 1200, 2.0)}};
+  SimulateMonitorsChangedAndWaitForPossibleNewConfig();
+
+  // Advance past `kClearPreferredConfigDelay` (5s) so any prior preferred
+  // config has expired.
+  task_environment_.FastForwardBy(base::Seconds(6));
+
+  // Snapshot before an in-place frame-rate change, then simulate Mutter
+  // resetting `kMeta0`'s scale to 1.0 and layout to horizontal start-aligned.
+  resizer_.PreserveLayoutForFrameRateChange(kMeta0ScreenId);
+  display_config_.monitors = {
+      {kMeta0, CreateMonitorInfo(0, 0, 800, 800, 1.0)},
+      {kMeta1, CreateMonitorInfo(800, 0, 1200, 1200, 2.0)}};
+  SimulateMonitorsChangedAndWaitForPossibleNewConfig();
+
+  MonitorMap expected_monitors = {
+      {kMeta0, CreateMonitorInfo(200, 0, 800, 800, 2.0)},
+      {kMeta1, CreateMonitorInfo(0, 400, 1200, 1200, 2.0)}};
+  EXPECT_EQ(display_config_.monitors, expected_monitors);
+
+  // After `kClearPreferredConfigDelay` expires, an external scale change (e.g.,
+  // via GNOME Settings) must not be reverted.
+  task_environment_.FastForwardBy(base::Seconds(6));
+  MonitorMap external_scale_change = {
+      {kMeta0, CreateMonitorInfo(0, 0, 800, 800, 1.0)},
+      {kMeta1, CreateMonitorInfo(0, 800, 1200, 1200, 2.0)}};
+  display_config_.monitors = external_scale_change;
+  SimulateMonitorsChangedAndWaitForPossibleNewConfig();
+  EXPECT_EQ(display_config_.monitors, external_scale_change);
+}
+
+TEST_F(GnomeDesktopResizerTest,
+       PreserveLayoutForFrameRateChange_WithBounceWaitsForExpectedResolution) {
+  // Set up a vertical end-aligned multi-monitor layout at 2.0x scale.
+  display_config_.monitors = {
+      {kMeta0, CreateMonitorInfo(200, 0, 800, 800, 2.0)},
+      {kMeta1, CreateMonitorInfo(0, 400, 1200, 1200, 2.0)}};
+  SimulateMonitorsChangedAndWaitForPossibleNewConfig();
+  task_environment_.FastForwardBy(base::Seconds(6));
+
+  // Snapshot with expected final resolution 800x800 before initiating a bounce.
+  resizer_.PreserveLayoutForFrameRateChange(kMeta0ScreenId,
+                                            webrtc::DesktopSize{800, 800});
+
+  // Step 1: Mutter switches `kMeta0` to a temporary bounced width (798x800) and
+  // resets scale/layout. Restoration must wait until 800x800 returns.
+  MonitorMap bounced_monitors = {
+      {kMeta0, CreateMonitorInfo(0, 0, 798, 800, 1.0)},
+      {kMeta1, CreateMonitorInfo(798, 0, 1200, 1200, 2.0)}};
+  display_config_.monitors = bounced_monitors;
+  SimulateMonitorsChangedAndWaitForPossibleNewConfig();
+  EXPECT_EQ(display_config_.monitors, bounced_monitors);
+
+  // Even if another frame-rate change fires while at the bounced 1.0x state,
+  // `try_emplace()` must preserve the original pre-bounce 2.0x snapshot.
+  resizer_.PreserveLayoutForFrameRateChange(kMeta0ScreenId,
+                                            webrtc::DesktopSize{800, 800});
+
+  // Step 2: Mutter restores `kMeta0` to 800x800. Scale (2.0x) and vertical
+  // end-aligned layout should now be restored.
+  display_config_.monitors = {
+      {kMeta0, CreateMonitorInfo(0, 0, 800, 800, 1.0)},
+      {kMeta1, CreateMonitorInfo(800, 0, 1200, 1200, 2.0)}};
+  SimulateMonitorsChangedAndWaitForPossibleNewConfig();
+
+  MonitorMap expected_monitors = {
+      {kMeta0, CreateMonitorInfo(200, 0, 800, 800, 2.0)},
+      {kMeta1, CreateMonitorInfo(0, 400, 1200, 1200, 2.0)}};
+  EXPECT_EQ(display_config_.monitors, expected_monitors);
+}
+
+TEST_F(GnomeDesktopResizerTest,
+       PreserveLayoutForFrameRateChange_AfterExternalResize) {
+  // Simulate an external resize (e.g., via GNOME Settings) so `kMeta0`'s
+  // current mode (1000x800) differs from its `CaptureStream` resolution
+  // (800x800).
+  display_config_.monitors = {
+      {kMeta0, CreateMonitorInfo(0, 0, 1000, 800, 2.0)},
+      {kMeta1, CreateMonitorInfo(500, 0, 1200, 1200, 2.0)}};
+  SimulateMonitorsChangedAndWaitForPossibleNewConfig();
+  task_environment_.FastForwardBy(base::Seconds(6));
+
+  // In-place update (no `expected_resolution`) snapshots the current 1000x800
+  // mode and restores scale/layout immediately.
+  resizer_.PreserveLayoutForFrameRateChange(kMeta0ScreenId);
+  display_config_.monitors = {
+      {kMeta0, CreateMonitorInfo(0, 0, 1000, 800, 1.0)},
+      {kMeta1, CreateMonitorInfo(1000, 0, 1200, 1200, 2.0)}};
+  SimulateMonitorsChangedAndWaitForPossibleNewConfig();
+
+  MonitorMap expected_monitors = {
+      {kMeta0, CreateMonitorInfo(0, 0, 1000, 800, 2.0)},
+      {kMeta1, CreateMonitorInfo(500, 0, 1200, 1200, 2.0)}};
+  EXPECT_EQ(display_config_.monitors, expected_monitors);
+}
+
+TEST_F(GnomeDesktopResizerTest,
+       PreserveLayoutForFrameRateChange_StaggeredLayoutPreservesCustomOffsets) {
+  // Set up a staggered horizontal layout (`kMeta1` offset vertically by 100
+  // DIPs) so `GetLayoutInfo()` returns `LayoutAlignment::kUnknown`.
+  display_config_.monitors = {
+      {kMeta0, CreateMonitorInfo(0, 0, 800, 800, 2.0)},
+      {kMeta1, CreateMonitorInfo(400, 100, 1200, 1200, 2.0)}};
+  ASSERT_EQ(display_config_.GetLayoutInfo().alignment,
+            GnomeDisplayConfig::LayoutAlignment::kUnknown);
+  SimulateMonitorsChangedAndWaitForPossibleNewConfig();
+  task_environment_.FastForwardBy(base::Seconds(6));
+
+  // Snapshot before frame-rate change, then simulate Mutter snapping layout to
+  // horizontal start-aligned at 1.0x scale.
+  resizer_.PreserveLayoutForFrameRateChange(kMeta0ScreenId);
+  display_config_.monitors = {
+      {kMeta0, CreateMonitorInfo(0, 0, 800, 800, 1.0)},
+      {kMeta1, CreateMonitorInfo(800, 0, 1200, 1200, 2.0)}};
+  SimulateMonitorsChangedAndWaitForPossibleNewConfig();
+
+  // Verify scale and exact custom staggered offset (400, 100) are preserved.
+  MonitorMap expected_monitors = {
+      {kMeta0, CreateMonitorInfo(0, 0, 800, 800, 2.0)},
+      {kMeta1, CreateMonitorInfo(400, 100, 1200, 1200, 2.0)}};
+  EXPECT_EQ(display_config_.monitors, expected_monitors);
+}
+
+TEST_F(GnomeDesktopResizerTest,
+       PreserveLayoutForFrameRateChange_SecondCallDuringStaggeredBounce) {
+  // Set up a staggered horizontal layout (`LayoutAlignment::kUnknown`).
+  display_config_.monitors = {
+      {kMeta0, CreateMonitorInfo(0, 0, 800, 800, 2.0)},
+      {kMeta1, CreateMonitorInfo(400, 100, 1200, 1200, 2.0)}};
+  ASSERT_EQ(display_config_.GetLayoutInfo().alignment,
+            GnomeDisplayConfig::LayoutAlignment::kUnknown);
+  SimulateMonitorsChangedAndWaitForPossibleNewConfig();
+  task_environment_.FastForwardBy(base::Seconds(6));
+
+  // First snapshot leaves `preferred_layout_` unset while saving exact offsets.
+  resizer_.PreserveLayoutForFrameRateChange(kMeta0ScreenId,
+                                            webrtc::DesktopSize{800, 800});
+
+  // Simulate Mutter bouncing `kMeta0` to 798x800 @ 1.0x and snapping the layout
+  // to horizontal start-aligned (`LayoutAlignment::kStart`).
+  display_config_.monitors = {
+      {kMeta0, CreateMonitorInfo(0, 0, 798, 800, 1.0)},
+      {kMeta1, CreateMonitorInfo(798, 0, 1200, 1200, 2.0)}};
+  ASSERT_EQ(display_config_.GetLayoutInfo().alignment,
+            GnomeDisplayConfig::LayoutAlignment::kStart);
+  SimulateMonitorsChangedAndWaitForPossibleNewConfig();
+
+  // A second snapshot before restore completes (e.g., concurrent FPS update on
+  // another monitor) must not capture Mutter's reset `kStart` layout into
+  // `preferred_layout_`, which would overwrite the custom offsets on restore.
+  resizer_.PreserveLayoutForFrameRateChange(kMeta1ScreenId,
+                                            webrtc::DesktopSize{1200, 1200});
+
+  // Simulate Mutter restoring `kMeta0` to 800x800 @ 1.0x (still start-aligned).
+  display_config_.monitors = {
+      {kMeta0, CreateMonitorInfo(0, 0, 800, 800, 1.0)},
+      {kMeta1, CreateMonitorInfo(800, 0, 1200, 1200, 2.0)}};
+  SimulateMonitorsChangedAndWaitForPossibleNewConfig();
+
+  // Verify scale and original staggered offset (400, 100) are preserved.
+  MonitorMap expected_monitors = {
+      {kMeta0, CreateMonitorInfo(0, 0, 800, 800, 2.0)},
+      {kMeta1, CreateMonitorInfo(400, 100, 1200, 1200, 2.0)}};
+  EXPECT_EQ(display_config_.monitors, expected_monitors);
+}
+
+TEST_F(GnomeDesktopResizerTest,
+       PreserveLayoutForFrameRateChange_UnknownScreenIdIsNoOp) {
+  task_environment_.FastForwardBy(base::Seconds(6));
+
+  resizer_.PreserveLayoutForFrameRateChange(
+      GnomeDisplayConfig::GetScreenId("Meta-99"));
+
+  // Unknown screen ID must not populate `preferred_monitors_config_`, so an
+  // external change is not reverted.
+  MonitorMap external_change = {
+      {kMeta0, CreateMonitorInfo(0, 0, 800, 800, 1.0)},
+      {kMeta1, CreateMonitorInfo(800, 0, 1200, 1200, 2.0)}};
+  display_config_.monitors = external_change;
+  SimulateMonitorsChangedAndWaitForPossibleNewConfig();
+  EXPECT_EQ(display_config_.monitors, external_change);
+}
+
+TEST_F(GnomeDesktopResizerTest,
+       PreserveLayoutForFrameRateChange_DoesNotOverwritePendingSetResolution) {
+  // Start a client-requested resize to 1000x1000 @ 1.5x on `kMeta0`.
+  resizer_.SetResolution({{1000, 1000}, GetDpiForScale(1.5)}, kMeta0ScreenId);
+
+  // A concurrent frame-rate snapshot must not overwrite the pending 1000x1000
+  // @ 1.5x target in `preferred_monitors_config_`.
+  resizer_.PreserveLayoutForFrameRateChange(kMeta0ScreenId);
+
+  display_config_.monitors = {
+      {kMeta0, CreateMonitorInfo(0, 0, 1000, 1000, 1.0)},
+      {kMeta1, CreateMonitorInfo(1000, 0, 1200, 1200, 2.0)}};
+  SimulateMonitorsChangedAndWaitForPossibleNewConfig();
+
+  EXPECT_EQ(display_config_.monitors.at(kMeta0).scale, 1.5);
+}
+
 }  // namespace remoting

@@ -453,6 +453,54 @@ void GnomeDesktopResizer::UnblockAndFlushDisplayChanges() {
   pending_requests_.clear();
 }
 
+void GnomeDesktopResizer::PreserveLayoutForFrameRateChange(
+    webrtc::ScreenId screen_id,
+    std::optional<webrtc::DesktopSize> expected_resolution) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+
+  if (current_display_config_.FindMonitor(screen_id) ==
+          current_display_config_.monitors.end() ||
+      streams_being_removed_.contains(screen_id)) {
+    return;
+  }
+
+  const bool had_preferred_config = !preferred_monitors_config_.empty();
+  for (const auto& [name, monitor] : current_display_config_.monitors) {
+    webrtc::ScreenId monitor_screen_id = GnomeDisplayConfig::GetScreenId(name);
+    if (streams_being_removed_.contains(monitor_screen_id)) {
+      continue;
+    }
+    const GnomeDisplayConfig::MonitorMode* mode = monitor.GetCurrentMode();
+    if (!mode) {
+      continue;
+    }
+    webrtc::DesktopSize target_resolution =
+        (monitor_screen_id == screen_id && expected_resolution.has_value() &&
+         !expected_resolution->is_empty())
+            ? *expected_resolution
+            : webrtc::DesktopSize{mode->width, mode->height};
+    preferred_monitors_config_.try_emplace(
+        monitor_screen_id, PreferredMonitorConfig{
+                               .expected_resolution = target_resolution,
+                               .position = {monitor.x, monitor.y},
+                               .scale = monitor.scale,
+                           });
+  }
+
+  if (!had_preferred_config && !preferred_layout_.has_value()) {
+    GnomeDisplayConfig::LayoutInfo layout_info =
+        current_display_config_.GetLayoutInfo();
+    if (layout_info.alignment !=
+        GnomeDisplayConfig::LayoutAlignment::kUnknown) {
+      preferred_layout_ = layout_info;
+    }
+  }
+
+  clear_preferred_config_timer_.Start(
+      FROM_HERE, kClearPreferredConfigDelay, this,
+      &GnomeDesktopResizer::ClearPreferredConfig);
+}
+
 void GnomeDesktopResizer::SetResolutionAndPosition(
     const ScreenResolution& resolution,
     std::optional<webrtc::DesktopVector> position,
