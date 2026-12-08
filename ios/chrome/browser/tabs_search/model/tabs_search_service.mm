@@ -28,7 +28,8 @@
 #import "ios/chrome/browser/tabs/model/tab_title_util.h"
 #import "ios/web/public/web_state.h"
 
-using base::i18n::FixedPatternStringSearchIgnoringCaseAndAccents;
+using base::i18n::FixedPatternStringSearch;
+using base::i18n::StringSearchSensitivity;
 
 TabsSearchService::TabsSearchService(
     bool is_off_the_record,
@@ -97,7 +98,8 @@ void TabsSearchService::SearchRecentlyClosed(
     const std::u16string& term,
     base::OnceCallback<void(std::vector<RecentlyClosedItemPair>)> completion) {
   DCHECK(!is_off_the_record_);
-  FixedPatternStringSearchIgnoringCaseAndAccents query_search(term);
+  FixedPatternStringSearch query_search(
+      term, StringSearchSensitivity::kCaseInsensitiveAsymmetricAccents);
 
   std::vector<RecentlyClosedItemPair> results;
   for (const auto& entry : restore_service_->entries()) {
@@ -138,7 +140,8 @@ void TabsSearchService::SearchRemoteTabs(
     return;
   }
 
-  FixedPatternStringSearchIgnoringCaseAndAccents query_search(term);
+  FixedPatternStringSearch query_search(
+      term, StringSearchSensitivity::kCaseInsensitiveAsymmetricAccents);
   auto synced_sessions =
       std::make_unique<synced_sessions::SyncedSessions>(session_sync_service_);
 
@@ -215,7 +218,8 @@ void TabsSearchService::SearchWithinBrowsers(
     const std::u16string& term,
     base::OnceCallback<void(std::vector<TabsSearchBrowserResults>)>
         completion) {
-  FixedPatternStringSearchIgnoringCaseAndAccents query_search(term);
+  FixedPatternStringSearch query_search(
+      term, StringSearchSensitivity::kCaseInsensitiveAsymmetricAccents);
 
   std::vector<TabsSearchBrowserResults> results;
 
