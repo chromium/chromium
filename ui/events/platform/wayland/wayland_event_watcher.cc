@@ -24,13 +24,15 @@ namespace ui {
 
 namespace {
 
-// Formats the |message| by removing '@' char followed by any digits until the
-// next char. Also removes new line, tab and carriage-return.
+// Formats the |message| by removing object ids ('#' or '@' followed by digits)
+// so that errors group together in crash reports. libwayland >= 1.22.91 prints
+// "interface#id", while compositors built against older libwayland may still
+// print "interface@id". Also removes new line, tab and carriage-return.
 void FormatErrorMessage(std::string* message) {
-  const re2::RE2 kInvalidChars[] = {"\n", "\r", "\t", "[@]+[0-9]+"};
+  const re2::RE2 kInvalidChars[] = {"\n", "\r", "\t", "[@#][0-9]+"};
   if (message) {
     for (const auto& pattern : kInvalidChars) {
-      re2::RE2::Replace(message, pattern, "");
+      re2::RE2::GlobalReplace(message, pattern, "");
     }
   }
 }

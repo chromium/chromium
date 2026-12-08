@@ -50,14 +50,17 @@ class WaylandEventWatcherTest : public WaylandTestSimple {
 };
 
 TEST_F(WaylandEventWatcherTest, CrashKeyResourceError) {
-  const std::string kTestErrorString = "This is a nice error.";
+  // Compositors built against libwayland < 1.22.91 print object ids as
+  // "interface@id" in their error messages.
+  const std::string kTestErrorString = "Error in zwp_text_input_v3@25.commit";
+  const std::string kExpectedErrorString = "Error in zwp_text_input_v3.commit";
 
   std::string text;
   auto callback = base::BindLambdaForTesting(
       [&text](const std::string& data) { text = data; });
 
   server_.RunAndWait(base::BindLambdaForTesting(
-      [&kTestErrorString, callback,
+      [&kTestErrorString, &kExpectedErrorString, callback,
        surface_id = window_->root_surface()->get_surface_id()](
           wl::TestWaylandServerThread* server) {
         auto* const xdg_surface = server->GetObject<wl::MockSurface>(surface_id)
@@ -65,12 +68,11 @@ TEST_F(WaylandEventWatcherTest, CrashKeyResourceError) {
                                       ->resource();
 
         // Prepare the expectation error string.
-        const std::string expected_error_code = base::StrCat(
-            {wl_resource_get_class(xdg_surface), "#",
-             NumberToString(wl_resource_get_id(xdg_surface)), ": error ",
-             NumberToString(
-                 static_cast<uint32_t>(XDG_SURFACE_ERROR_UNCONFIGURED_BUFFER)),
-             ": ", kTestErrorString});
+        const std::string expected_error_code =
+            base::StrCat({wl_resource_get_class(xdg_surface), ": error ",
+                          NumberToString(static_cast<uint32_t>(
+                              XDG_SURFACE_ERROR_UNCONFIGURED_BUFFER)),
+                          ": ", kExpectedErrorString});
 
         callback.Run(expected_error_code);
         wl_resource_post_error(xdg_surface,
@@ -86,7 +88,7 @@ TEST_F(WaylandEventWatcherTest, CrashKeyResourceError) {
 TEST_F(WaylandEventWatcherTest, CrashKeyResourceNoMemory) {
   // Prepare the expectation error string.
   const std::string expected_error_code = base::StrCat(
-      {"wl_display#1: error ",
+      {"wl_display: error ",
        NumberToString(static_cast<uint32_t>(WL_DISPLAY_ERROR_NO_MEMORY)),
        ": no memory"});
 
@@ -108,7 +110,7 @@ TEST_F(WaylandEventWatcherTest, CrashKeyResourceNoMemory) {
 
 TEST_F(WaylandEventWatcherTest, CrashKeyClientNoMemoryError) {
   const std::string expected_error_code = base::StrCat(
-      {"wl_display#1: error ",
+      {"wl_display: error ",
        NumberToString(static_cast<uint32_t>(WL_DISPLAY_ERROR_NO_MEMORY)),
        ": no memory"});
 
@@ -126,7 +128,7 @@ TEST_F(WaylandEventWatcherTest, CrashKeyClientNoMemoryError) {
 TEST_F(WaylandEventWatcherTest, CrashKeyClientImplementationError) {
   const std::string kError = "A nice error.";
   const std::string expected_error_code = base::StrCat(
-      {"wl_display#1: error ",
+      {"wl_display: error ",
        NumberToString(static_cast<uint32_t>(WL_DISPLAY_ERROR_IMPLEMENTATION)),
        ": ", kError});
 
