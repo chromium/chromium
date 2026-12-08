@@ -36,6 +36,7 @@ source_set("model") {
 source_set("unit_tests") {
   testonly = true
   sources = [
+    "page_content_cache_service_unittest.mm",
     "persist_tab_context_browser_agent_unittest.mm",
     "persist_tab_context_state_agent_unittest.mm",
   ]
@@ -43,7 +44,10 @@ source_set("unit_tests") {
     ":model",
     "//base",
     "//base/test:test_support",
+    "//components/optimization_guide/core",
     "//components/optimization_guide/proto:optimization_guide_proto_gen",
+    "//components/os_crypt/async/browser",
+    "//components/os_crypt/async/browser:test_support",
     "//components/page_content_annotations/core",
     "//ios/chrome/browser/intelligence/features",
     "//ios/chrome/browser/intelligence/persist_tab_context/metrics",
@@ -56,5 +60,6 @@ source_set("unit_tests") {
     "//ios/chrome/browser/shared/model/web_state_list",
     "//ios/web/public/test",
     "//testing/gtest",
+    "//url",
   ]
 }

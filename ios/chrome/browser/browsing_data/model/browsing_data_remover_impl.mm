@@ -7,7 +7,9 @@
 #import <set>
 #import <string>
 
+#import "base/files/file_enumerator.h"
 #import "base/files/file_path.h"
+#import "base/files/file_util.h"
 #import "base/functional/bind.h"
 #import "base/functional/callback.h"
 #import "base/functional/callback_helpers.h"
@@ -18,6 +20,8 @@
 #import "base/metrics/user_metrics.h"
 #import "base/strings/sys_string_conversions.h"
 #import "base/task/sequenced_task_runner.h"
+#import "base/task/task_traits.h"
+#import "base/task/thread_pool.h"
 #import "components/autofill/core/browser/data_manager/addresses/address_data_manager.h"
 #import "components/autofill/core/browser/data_manager/autofill_ai/entity_data_manager.h"
 #import "components/autofill/core/browser/data_manager/autofill_ai/personal_context_entity_metadata_manager.h"
@@ -60,6 +64,8 @@
 #import "ios/chrome/browser/history/model/history_service_factory.h"
 #import "ios/chrome/browser/history/model/web_history_service_factory.h"
 #import "ios/chrome/browser/https_upgrades/model/https_upgrade_service_factory.h"
+#import "ios/chrome/browser/intelligence/persist_tab_context/model/page_content_cache_service.h"
+#import "ios/chrome/browser/intelligence/persist_tab_context/model/page_content_cache_service_factory.h"
 #import "ios/chrome/browser/language/model/url_language_histogram_factory.h"
 #import "ios/chrome/browser/metrics/model/tab_usage_recorder_browser_agent.h"
 #import "ios/chrome/browser/optimization_guide/model/optimization_guide_service.h"
@@ -77,6 +83,7 @@
 #import "ios/chrome/browser/shared/model/browser/browser.h"
 #import "ios/chrome/browser/shared/model/browser/browser_list.h"
 #import "ios/chrome/browser/shared/model/browser/browser_list_factory.h"
+#import "ios/chrome/browser/shared/model/paths/paths_internal.h"
 #import "ios/chrome/browser/shared/model/profile/profile_ios.h"
 #import "ios/chrome/browser/shared/public/commands/browser_coordinator_commands.h"
 #import "ios/chrome/browser/shared/public/commands/command_dispatcher.h"
@@ -216,6 +223,33 @@ void CloseTabsHelper(base::WeakPtr<Browser> browser,
       BrowsingDataRemover::KeepActiveTabPolicy::kKeepActiveTab;
   tabs_closure_util::CloseTabs(browser->GetWebStateList(), delete_begin,
                                delete_end, tabs_info, keep_active_tab);
+}
+
+constexpr base::FilePath::CharType kPersistedTabContextsDir[] =
+    FILE_PATH_LITERAL("persisted_tab_contexts");
+constexpr base::FilePath::CharType kPageContextFilePattern[] =
+    FILE_PATH_LITERAL("page_context_*.proto");
+
+// Returns the directory where persisted tab context proto files are stored for
+// `profile`.
+base::FilePath GetPersistedTabContextsDir(ProfileIOS* profile) {
+  base::FilePath cache_directory_path;
+  ios::GetUserCacheDirectory(profile->GetStatePath(), &cache_directory_path);
+  return cache_directory_path.Append(kPersistedTabContextsDir);
+}
+
+// Deletes all `page_context_*.proto` files in `contexts_dir`.
+void PurgePersistedTabContextFiles(const base::FilePath& contexts_dir) {
+  if (!base::DirectoryExists(contexts_dir)) {
+    return;
+  }
+  base::FileEnumerator enumerator(contexts_dir, /*recursive=*/false,
+                                  base::FileEnumerator::FILES,
+                                  kPageContextFilePattern);
+  for (base::FilePath path = enumerator.Next(); !path.empty();
+       path = enumerator.Next()) {
+    base::DeleteFile(path);
+  }
 }
 
 }  // namespace
@@ -686,6 +720,24 @@ void BrowsingDataRemoverImpl::RemoveImpl(base::Time delete_begin,
                    delete_end,
                    base::BindOnce(&NetCompletionCallbackAdapter,
                                   CreatePendingTaskCompletionClosure()));
+  }
+
+  // Clear persisted tab contexts (`PageContentCacheService` SQLite store and
+  // `page_context_*.proto` files) regardless of time range so cached page text
+  // for still-open or recently closed tabs does not persist after deletion.
+  if (IsRemoveDataMaskSet(mask, BrowsingDataRemoveMask::REMOVE_HISTORY) ||
+      IsRemoveDataMaskSet(mask, BrowsingDataRemoveMask::REMOVE_CACHE)) {
+    if (PageContentCacheService* cache_service =
+            PageContentCacheServiceFactory::GetForProfile(profile_)) {
+      cache_service->DeleteAllEntries(CreatePendingTaskCompletionClosure());
+    }
+    base::ThreadPool::PostTaskAndReply(
+        FROM_HERE,
+        {base::MayBlock(), base::TaskPriority::USER_VISIBLE,
+         base::TaskShutdownBehavior::BLOCK_SHUTDOWN},
+        base::BindOnce(&PurgePersistedTabContextFiles,
+                       GetPersistedTabContextsDir(profile_)),
+        CreatePendingTaskCompletionClosure());
   }
 
   // Remove omnibox zero-suggest cache results.

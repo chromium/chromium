@@ -10,9 +10,11 @@
 #include <set>
 #include <utility>
 
+#include "base/check.h"
 #include "base/check_op.h"
 #include "base/files/file_util.h"
 #include "base/functional/bind.h"
+#include "base/functional/callback.h"
 #include "base/memory/scoped_refptr.h"
 #include "base/metrics/histogram_functions.h"
 #include "base/task/sequenced_task_runner.h"
@@ -209,6 +211,20 @@ void PageContentCache::RemovePageContentForTab(int64_t tab_id) {
             }
           },
           weak_ptr_factory_.GetWeakPtr(), tab_id, base::ElapsedTimer()));
+}
+
+void PageContentCache::DeleteAllEntries(base::OnceClosure callback) {
+  CHECK(callback);
+  if (!store_initialized_) {
+    pending_tasks_.push_back(base::BindOnce(&PageContentCache::DeleteAllEntries,
+                                            weak_ptr_factory_.GetWeakPtr(),
+                                            std::move(callback)));
+    return;
+  }
+  store_
+      .AsyncCall(base::IgnoreResult(
+          &optimization_guide::PageContentStore::DeleteAllEntries))
+      .Then(std::move(callback));
 }
 
 void PageContentCache::UpdateTabId(int64_t old_tab_id, int64_t new_tab_id) {

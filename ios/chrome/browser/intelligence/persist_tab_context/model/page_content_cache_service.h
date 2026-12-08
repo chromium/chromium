@@ -6,9 +6,11 @@
 #define IOS_CHROME_BROWSER_INTELLIGENCE_PERSIST_TAB_CONTEXT_MODEL_PAGE_CONTENT_CACHE_SERVICE_H_
 
 #include <set>
+#include <vector>
 
 #include "base/functional/callback.h"
 #include "base/memory/weak_ptr.h"
+#include "base/sequence_checker.h"
 #include "base/supports_user_data.h"
 #include "base/time/time.h"
 #include "components/keyed_service/core/keyed_service.h"
@@ -56,6 +58,12 @@ class PageContentCacheService : public KeyedService {
   // Removes content associated with the given tab.
   void RemovePageContentForTab(int64_t tab_id);
 
+  // Deletes all cached page content entries and runs `callback` once complete.
+  // `callback` must be non-null. If the cache is still initializing, queues the
+  // deletion and runs `callback` once deletion completes. If the cache is
+  // disabled, invokes `callback` immediately.
+  void DeleteAllEntries(base::OnceClosure callback);
+
   // Retrieves all tab IDs for tabs that have page contents cached.
   void GetAllTabIds(base::OnceCallback<void(std::vector<int64_t>)> callback);
 
@@ -70,6 +78,12 @@ class PageContentCacheService : public KeyedService {
   void InitializePageContentCache(os_crypt_async::OSCryptAsync* os_crypt_async,
                                   const base::FilePath& storage_path,
                                   base::TimeDelta max_context_age);
+
+  SEQUENCE_CHECKER(sequence_checker_);
+
+  // Callbacks for `DeleteAllEntries()` calls queued while `page_content_cache_`
+  // is initializing.
+  std::vector<base::OnceClosure> pending_delete_callbacks_;
 
   std::unique_ptr<page_content_annotations::PageContentCache>
       page_content_cache_;

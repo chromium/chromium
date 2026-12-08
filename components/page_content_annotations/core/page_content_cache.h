@@ -86,6 +86,12 @@ class PageContentCache {
   // stored for the tab.
   void RemovePageContentForTab(int64_t tab_id);
 
+  // Deletes all entries from the cache and runs `callback` once complete.
+  // `callback` must be non-null. If called before store initialization
+  // finishes, the deletion is queued in FIFO order. If deletion task is still
+  // queued during the shutdown the task will remain incomplete.
+  void DeleteAllEntries(base::OnceClosure callback);
+
   // Migrates any cached page content from `old_tab_id` to `new_tab_id`. Both
   // tab IDs must be positive. This should only be called when an existing tab
   // is assigned a new tab ID (e.g., during session restore or when discarding

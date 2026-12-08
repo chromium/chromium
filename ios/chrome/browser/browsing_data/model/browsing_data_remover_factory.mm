@@ -7,13 +7,16 @@
 #import <utility>
 
 #import "ios/chrome/browser/browsing_data/model/browsing_data_remover_impl.h"
+#import "ios/chrome/browser/intelligence/persist_tab_context/model/page_content_cache_service_factory.h"
 #import "ios/chrome/browser/shared/model/profile/profile_ios.h"
 
 BrowsingDataRemoverFactory::BrowsingDataRemoverFactory(PassKey key)
     : TypedProfileKeyedServiceFactoryIOS(
           std::move(key),
           "BrowsingDataRemover",
-          ProfileSelection::kOwnInstanceInIncognito) {}
+          ProfileSelection::kOwnInstanceInIncognito) {
+  DependsOn(PageContentCacheServiceFactory::GetInstance());
+}
 
 std::unique_ptr<KeyedService>
 BrowsingDataRemoverFactory::BuildServiceInstanceFor(ProfileIOS& profile) const {

@@ -4,9 +4,15 @@
 
 #import "ios/chrome/browser/browsing_data/model/browsing_data_remover_impl.h"
 
+#import <cstdint>
 #import <memory>
+#import <optional>
+#import <string>
+#import <string_view>
 
 #import "base/check_op.h"
+#import "base/files/file_path.h"
+#import "base/files/file_util.h"
 #import "base/functional/bind.h"
 #import "base/functional/callback_helpers.h"
 #import "base/json/values_util.h"
@@ -14,12 +20,18 @@
 #import "base/scoped_observation.h"
 #import "base/test/ios/wait_util.h"
 #import "base/test/metrics/histogram_tester.h"
+#import "base/test/run_until.h"
+#import "base/test/scoped_feature_list.h"
 #import "base/test/simple_test_clock.h"
+#import "base/test/test_future.h"
+#import "base/time/time.h"
 #import "components/content_settings/core/browser/host_content_settings_map.h"
 #import "components/content_settings/core/common/content_settings.h"
 #import "components/content_settings/core/common/content_settings_types.h"
 #import "components/open_from_clipboard/clipboard_recent_content.h"
 #import "components/open_from_clipboard/fake_clipboard_recent_content.h"
+#import "components/optimization_guide/core/optimization_guide_proto_util.h"
+#import "components/optimization_guide/proto/features/common_quality_data.pb.h"
 #import "components/prefs/scoped_user_pref_update.h"
 #import "components/previous_session_info/previous_session_info.h"
 #import "components/previous_session_info/previous_session_info_private.h"
@@ -28,6 +40,10 @@
 #import "ios/chrome/browser/browsing_data/model/browsing_data_remover_observer.h"
 #import "ios/chrome/browser/content_settings/model/host_content_settings_map_factory.h"
 #import "ios/chrome/browser/crash_report/model/crash_helper.h"
+#import "ios/chrome/browser/intelligence/features/features.h"
+#import "ios/chrome/browser/intelligence/persist_tab_context/model/page_content_cache_service.h"
+#import "ios/chrome/browser/intelligence/persist_tab_context/model/page_content_cache_service_factory.h"
+#import "ios/chrome/browser/shared/model/paths/paths_internal.h"
 #import "ios/chrome/browser/shared/model/prefs/pref_names.h"
 #import "ios/chrome/browser/shared/model/profile/test/test_profile_ios.h"
 #import "ios/chrome/browser/translate/model/chrome_ios_translate_client.h"
@@ -85,6 +101,17 @@ const char kOldNeverTranslateSite[] = "old.example.com";
 // URLs saved in PreviousSessionInfo.
 NSString* const kPreviousSessionURL = @"https://previous.example.com/path";
 NSString* const kCurrentSessionURL = @"https://current.example.com/path";
+
+optimization_guide::proto::PageContext CreateTestPageContext(
+    const std::string& title) {
+  optimization_guide::proto::PageContext page_context;
+  page_context.mutable_annotated_page_content()->set_version(
+      optimization_guide::kAnnotatedPageContentVersion);
+  page_context.mutable_annotated_page_content()
+      ->mutable_main_frame_data()
+      ->set_title(title);
+  return page_context;
+}
 
 // Observer used to validate that BrowsingDataRemoverImpl notifies its
 // observers.
@@ -190,6 +217,54 @@ class BrowsingDataRemoverImplTest : public PlatformTest {
     [info setReportParameterValue:kCurrentSessionURL forKey:url_key];
   }
 
+  // Enables `kPersistTabContext` with SQLite storage.
+  void EnableSQLitePageContentCache() {
+    feature_list_.InitAndEnableFeatureWithParameters(
+        kPersistTabContext, {{kPersistTabContextStorageParam, "1"}});
+  }
+
+  // Returns the `persisted_tab_contexts` directory path for `profile_`.
+  base::FilePath GetPersistedTabContextsDir() {
+    base::FilePath cache_dir;
+    ios::GetUserCacheDirectory(profile_->GetStatePath(), &cache_dir);
+    return cache_dir.Append("persisted_tab_contexts");
+  }
+
+  // Creates `filename` inside `persisted_tab_contexts` and returns its path.
+  base::FilePath CreatePersistedTabContextFile(std::string_view filename) {
+    const base::FilePath contexts_dir = GetPersistedTabContextsDir();
+    EXPECT_TRUE(base::CreateDirectory(contexts_dir));
+    const base::FilePath file_path = contexts_dir.Append(filename);
+    EXPECT_TRUE(base::WriteFile(file_path, "serialized_page_context"));
+    return file_path;
+  }
+
+  // Waits for `PageContentCacheService` initialization and caches an entry for
+  // `tab_id` recorded at `timestamp`.
+  void CachePageContentForTab(int64_t tab_id,
+                              const std::string& title,
+                              base::Time timestamp) {
+    PageContentCacheService* service =
+        PageContentCacheServiceFactory::GetForProfile(profile_.get());
+    ASSERT_TRUE(service);
+    ASSERT_TRUE(
+        base::test::RunUntil([&]() { return service->IsCacheInitialized(); }));
+    service->CachePageContent(tab_id, GURL("https://example.com/"), timestamp,
+                              timestamp, CreateTestPageContext(title));
+    ASSERT_TRUE(GetCachedPageContentForTab(tab_id).has_value());
+  }
+
+  // Queries `PageContentCacheService` for `tab_id`.
+  std::optional<optimization_guide::proto::PageContext>
+  GetCachedPageContentForTab(int64_t tab_id) {
+    base::test::TestFuture<
+        std::optional<optimization_guide::proto::PageContext>>
+        future;
+    PageContentCacheServiceFactory::GetForProfile(profile_.get())
+        ->GetPageContentForTab(tab_id, future.GetCallback());
+    return future.Take();
+  }
+
   // Removes `mask` for `time_period` and waits for the removal to complete.
   void RemoveAndWait(browsing_data::TimePeriod time_period,
                      BrowsingDataRemoveMask mask) {
@@ -198,6 +273,9 @@ class BrowsingDataRemoverImplTest : public PlatformTest {
     run_loop.Run();
   }
 
+  // Declared before `task_environment_` so feature overrides are restored only
+  // after background threads have joined.
+  base::test::ScopedFeatureList feature_list_;
   web::WebTaskEnvironment task_environment_;
   // Declared before `profile_` so that it outlives the
   // `HostContentSettingsMap` that references it.
@@ -500,4 +578,40 @@ TEST_F(BrowsingDataRemoverImplTest, KeepsPreviousSessionURLWithoutHistory) {
   PreviousSessionInfo* info = [PreviousSessionInfo sharedInstance];
   EXPECT_NSEQ(kPreviousSessionURL, info.reportParameters[url_key]);
   EXPECT_NSEQ(kCurrentSessionURL, [info reportParameterValueForKey:url_key]);
+}
+
+// Tests that `REMOVE_HISTORY` clears cached page contents from
+// `PageContentCacheService` (regardless of entry age) and purges
+// `page_context_*.proto` files from `persisted_tab_contexts`.
+TEST_F(BrowsingDataRemoverImplTest, RemovesPersistedTabContextsWithHistory) {
+  EnableSQLitePageContentCache();
+  CachePageContentForTab(/*tab_id=*/1, "cached history title",
+                         base::Time::Now() - base::Days(2));
+  const base::FilePath proto_file =
+      CreatePersistedTabContextFile("page_context_1.proto");
+  const base::FilePath other_file = CreatePersistedTabContextFile("other.txt");
+
+  RemoveAndWait(browsing_data::TimePeriod::LAST_HOUR,
+                BrowsingDataRemoveMask::REMOVE_HISTORY);
+
+  EXPECT_FALSE(GetCachedPageContentForTab(/*tab_id=*/1).has_value());
+  EXPECT_FALSE(base::PathExists(proto_file));
+  EXPECT_TRUE(base::PathExists(other_file));
+}
+
+// Tests that `REMOVE_CACHE` clears cached page contents from
+// `PageContentCacheService` (regardless of entry age) and purges
+// `page_context_*.proto` files from `persisted_tab_contexts`.
+TEST_F(BrowsingDataRemoverImplTest, RemovesPersistedTabContextsWithCache) {
+  EnableSQLitePageContentCache();
+  CachePageContentForTab(/*tab_id=*/1, "cached page title",
+                         base::Time::Now() - base::Days(2));
+  const base::FilePath proto_file =
+      CreatePersistedTabContextFile("page_context_1.proto");
+
+  RemoveAndWait(browsing_data::TimePeriod::LAST_HOUR,
+                BrowsingDataRemoveMask::REMOVE_CACHE);
+
+  EXPECT_FALSE(GetCachedPageContentForTab(/*tab_id=*/1).has_value());
+  EXPECT_FALSE(base::PathExists(proto_file));
 }

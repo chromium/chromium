@@ -32,6 +32,9 @@ namespace page_content_annotations {
 
 namespace {
 
+constexpr char kDeleteAllEntriesLatencyMetric[] =
+    "OptimizationGuide.PageContentStore.DeleteAllEntriesLatency";
+
 optimization_guide::proto::PageContext TestContent(const std::string& title) {
   optimization_guide::proto::PageContext page_context;
   page_context.mutable_annotated_page_content()->set_version(
@@ -468,6 +471,65 @@ TEST_F(PageContentCacheTest, RecordPerformanceAndLatencyMetrics) {
   histogram_tester.ExpectUniqueSample(
       "OptimizationGuide.PageContentCache.DeletePageContentOlderThanResult",
       true, 1);
+}
+
+// Tests that `DeleteAllEntries` clears all cached entries once the store is
+// initialized.
+TEST_F(PageContentCacheTest, DeleteAllEntries) {
+  base::HistogramTester histogram_tester;
+
+  GetOrCreateCache()->CachePageContent(1, GURL("https://first.example.com/"),
+                                       base::Time::Now(), base::Time::Now(),
+                                       TestContent("first title"));
+  GetOrCreateCache()->CachePageContent(2, GURL("https://second.example.com/"),
+                                       base::Time::Now(), base::Time::Now(),
+                                       TestContent("second title"));
+  ASSERT_TRUE(GetContentForTab(1).has_value());
+  ASSERT_TRUE(GetContentForTab(2).has_value());
+
+  base::test::TestFuture<void> delete_future;
+  GetOrCreateCache()->DeleteAllEntries(delete_future.GetCallback());
+  ASSERT_TRUE(delete_future.Wait());
+
+  EXPECT_FALSE(GetContentForTab(1).has_value());
+  EXPECT_FALSE(GetContentForTab(2).has_value());
+  histogram_tester.ExpectTotalCount(kDeleteAllEntriesLatencyMetric, 1);
+}
+
+// Tests that `DeleteAllEntries` queued before store initialization completes
+// clears pre-existing on-disk entries and prior queued writes while preserving
+// subsequent queued writes in FIFO order.
+TEST_F(PageContentCacheTest, DeleteAllEntriesBeforeInit) {
+  base::HistogramTester histogram_tester;
+
+  GetOrCreateCache()->CachePageContent(1, GURL("https://example.com/"),
+                                       base::Time::Now(), base::Time::Now(),
+                                       TestContent("persisted title"));
+  ASSERT_TRUE(GetContentForTab(1).has_value());
+
+  // Restart the cache so subsequent calls arrive before async `OSCryptAsync` /
+  // store initialization finishes.
+  cache_.reset();
+  FlushThreadPoolAndPumpMainThread();
+
+  base::test::TestFuture<void> delete_future;
+  GetOrCreateCache()->CachePageContent(2, GURL("https://before.example.com/"),
+                                       base::Time::Now(), base::Time::Now(),
+                                       TestContent("before delete"));
+  GetOrCreateCache()->DeleteAllEntries(delete_future.GetCallback());
+  GetOrCreateCache()->CachePageContent(3, GURL("https://after.example.com/"),
+                                       base::Time::Now(), base::Time::Now(),
+                                       TestContent("after delete"));
+  ASSERT_TRUE(delete_future.Wait());
+
+  EXPECT_FALSE(GetContentForTab(1).has_value());
+  EXPECT_FALSE(GetContentForTab(2).has_value());
+  std::optional<optimization_guide::proto::PageContext> kept_context =
+      GetContentForTab(3);
+  ASSERT_TRUE(kept_context.has_value());
+  EXPECT_EQ("after delete",
+            kept_context->annotated_page_content().main_frame_data().title());
+  histogram_tester.ExpectTotalCount(kDeleteAllEntriesLatencyMetric, 1);
 }
 
 class PageContentCacheHandlerTest : public testing::Test {
