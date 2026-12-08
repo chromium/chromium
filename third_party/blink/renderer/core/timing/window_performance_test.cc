@@ -6,6 +6,7 @@
 
 #include <algorithm>
 #include <array>
+#include <limits>
 #include <type_traits>
 
 #include "base/json/json_reader.h"
@@ -1063,6 +1064,45 @@ TEST_P(WindowPerformanceTest, OneKeyboardInteraction) {
 
   CheckEntriesAreReportedToRendererUKM({keydown_entry, keyup_entry});
   ExpectUMACounts(2, 0);
+}
+
+TEST_P(WindowPerformanceTest, KeyboardInteractionWithSentinelKeyCodes) {
+  // Key codes matching WTF::IntWithZeroKeyHashTraits<int> empty/deleted
+  // sentinels as well as 0 and -1 must not trip HashMap sentinel DCHECKs.
+  const int sentinel_key_codes[] = {
+      0,
+      -1,
+      std::numeric_limits<int>::max() - 1,
+      std::numeric_limits<int>::max(),
+  };
+
+  for (int raw_key_code : sentinel_key_codes) {
+    WebKeyboardEvent web_keydown(
+        WebInputEvent::Type::kRawKeyDown, WebInputEvent::kNoModifiers,
+        base::TimeTicks::Now() - base::Milliseconds(1));
+    web_keydown.windows_key_code = raw_key_code;
+    KeyboardEvent* keydown_event =
+        KeyboardEvent::Create(web_keydown, GetWindow());
+    keydown_event->SetTrusted(true);
+    PerformanceEventTiming* keydown_entry =
+        SimulateEventDispatch(*keydown_event, base::Milliseconds(1));
+    FastForwardBy(base::Milliseconds(3));
+    SimulateAllRenderingStages();
+
+    WebKeyboardEvent web_keyup(WebInputEvent::Type::kKeyUp,
+                               WebInputEvent::kNoModifiers,
+                               base::TimeTicks::Now() - base::Milliseconds(2));
+    web_keyup.windows_key_code = raw_key_code;
+    KeyboardEvent* keyup_event = KeyboardEvent::Create(web_keyup, GetWindow());
+    keyup_event->SetTrusted(true);
+    PerformanceEventTiming* keyup_entry =
+        SimulateEventDispatch(*keyup_event, base::Milliseconds(1));
+    FastForwardBy(base::Milliseconds(4));
+    SimulateAllRenderingStages();
+
+    EXPECT_GT(keydown_entry->interactionId(), 0u);
+    EXPECT_EQ(keydown_entry->interactionId(), keyup_entry->interactionId());
+  }
 }
 
 TEST_P(WindowPerformanceTest, HoldingDownAKey) {

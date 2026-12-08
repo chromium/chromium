@@ -136,8 +136,11 @@ class CORE_EXPORT ResponsivenessMetrics
   };
   CompositionState composition_state_ = kNonComposition;
 
-  // Matches the `keyCode()` return type.
-  using KeydownKeyType = int;
+  // Matches the `keyCode()` return type, widened to 64 bits so that arbitrary
+  // `int` values (including `INT_MAX` and `INT_MAX - 1`) cannot collide with
+  // the `IntWithZeroKeyHashTraits` empty/deleted sentinel keys.
+  using KeydownKeyType = int64_t;
+  static_assert(sizeof(int) < sizeof(KeydownKeyType));
   // Map from keyCodes to the last keydown interaction ID.
   HashMap<KeydownKeyType,
           PerformanceTimelineEntryIdInfo,
