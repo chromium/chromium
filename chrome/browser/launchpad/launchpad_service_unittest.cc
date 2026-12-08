@@ -2512,6 +2512,27 @@ class LaunchpadServiceDeadlineMockTimeTest : public testing::Test {
       : service_(&profile_, &mock_personal_context_service_) {}
   ~LaunchpadServiceDeadlineMockTimeTest() override = default;
 
+  void AdvanceToNoon20260615() {
+    base::Time target_noon;
+    ASSERT_TRUE(base::Time::FromLocalExploded(
+        {.year = 2026, .month = 6, .day_of_month = 15, .hour = 12},
+        &target_noon));
+    ASSERT_GT(target_noon, base::Time::Now());
+    task_environment_.AdvanceClock(target_noon - base::Time::Now());
+  }
+
+  void ExpectAutoTodosFetch(
+      const personal_context::proto::AutoTodosResponse& response) {
+    personal_context::proto::Any any_response;
+    response.SerializeToString(any_response.mutable_value());
+    EXPECT_CALL(
+        mock_personal_context_service_,
+        FetchContext(personal_context::proto::CONTEXT_MEMORY_FEATURE_AUTO_TODOS,
+                     _, _, _))
+        .WillOnce(RunOnceCallback<3>(personal_context::FetchContextResult(
+            base::ok(std::move(any_response)))));
+  }
+
  protected:
   content::BrowserTaskEnvironment task_environment_{
       base::test::TaskEnvironment::TimeSource::MOCK_TIME};
@@ -3767,5 +3788,263 @@ TEST_F(LaunchpadServiceCooldownEnabledTest,
               ElementsAre(Field(&LaunchpadTask::id, "task_2")));
 }
 
+TEST_F(LaunchpadServiceDeadlineMockTimeTest,
+       ExpirationTimerDropsExpiredTasksForObservers) {
+  AdvanceToNoon20260615();
+  const base::Time now = base::Time::Now();
+
+  personal_context::proto::AutoTodosResponse response;
+  auto* timed_todo = response.add_todos();
+  timed_todo->set_id("timed_task");
+  timed_todo->set_title("Timed Task");
+  timed_todo->mutable_deadline()->mutable_time()->set_seconds(
+      (now + base::Minutes(5) - base::Time::UnixEpoch()).InSeconds());
+  ExpectAutoTodosFetch(response);
+
+  testing::NiceMock<MockLaunchpadServiceObserver> observer;
+  service_.AddObserver(&observer);
+
+  base::test::TestFuture<const std::optional<std::vector<LaunchpadTask>>&>
+      gen_future;
+  service_.GenerateTasks(gen_future.GetCallback());
+  ASSERT_TRUE(gen_future.Get().has_value());
+  ASSERT_EQ(gen_future.Get()->size(), 1u);
+
+  // Before the 5-minute expiration, the service expiration timer does not
+  // fire for UI countdown ticks.
+  EXPECT_CALL(observer, OnTasksChanged(_)).Times(0);
+  task_environment_.FastForwardBy(base::Minutes(4));
+  testing::Mock::VerifyAndClearExpectations(&observer);
+
+  // At 5 minutes, the task expires and is pushed as removed.
+  EXPECT_CALL(observer, OnTasksChanged(IsEmpty()));
+  task_environment_.FastForwardBy(base::Minutes(1));
+
+  service_.RemoveObserver(&observer);
+}
+
+TEST_F(LaunchpadServiceDeadlineMockTimeTest,
+       CooldownFetchSchedulesExpirationTimer) {
+  base::test::ScopedFeatureList cooldown_features;
+  cooldown_features.InitAndEnableFeatureWithParameters(
+      features::kLaunchpad,
+      {{features::kEnableFetchTasksCooldown.name, "true"}});
+
+  AdvanceToNoon20260615();
+  const base::Time now = base::Time::Now();
+
+  personal_context::proto::AutoTodosResponse response;
+  auto* timed_todo = response.add_todos();
+  timed_todo->set_id("fetched_timed_task");
+  timed_todo->set_title("Fetched Timed Task");
+  timed_todo->mutable_deadline()->mutable_time()->set_seconds(
+      (now + base::Minutes(5) - base::Time::UnixEpoch()).InSeconds());
+  ExpectAutoTodosFetch(response);
+
+  testing::NiceMock<MockLaunchpadServiceObserver> observer;
+  service_.AddObserver(&observer);
+
+  base::test::TestFuture<std::vector<LaunchpadTask>> get_future;
+  service_.GetAllTasks(get_future.GetCallback());
+  ASSERT_EQ(get_future.Get().size(), 1u);
+
+  // At 5 minutes, the expiration timer armed by the cooldown fetch fires.
+  EXPECT_CALL(observer, OnTasksChanged(IsEmpty()));
+  task_environment_.FastForwardBy(base::Minutes(5));
+
+  service_.RemoveObserver(&observer);
+}
+
+TEST_F(LaunchpadServiceDeadlineMockTimeTest,
+       ExpirationTimerLifecycleAddRemoveUpdateMultipleAndShutdown) {
+  AdvanceToNoon20260615();
+  const base::Time now = base::Time::Now();
+
+  personal_context::proto::AutoTodosResponse response;
+  auto* first = response.add_todos();
+  first->set_id("first");
+  first->set_title("First");
+  first->mutable_deadline()->mutable_time()->set_seconds(
+      (now + base::Minutes(5) - base::Time::UnixEpoch()).InSeconds());
+  auto* second = response.add_todos();
+  second->set_id("second");
+  second->set_title("Second");
+  second->mutable_deadline()->mutable_time()->set_seconds(
+      (now + base::Minutes(10) - base::Time::UnixEpoch()).InSeconds());
+  ExpectAutoTodosFetch(response);
+
+  // Generate tasks before any observer is attached.
+  base::test::TestFuture<const std::optional<std::vector<LaunchpadTask>>&>
+      gen_future;
+  service_.GenerateTasks(gen_future.GetCallback());
+  ASSERT_TRUE(gen_future.Get().has_value());
+
+  // 1. AddObserver() arms the timer for existing tasks in `tasks_store_`.
+  testing::NiceMock<MockLaunchpadServiceObserver> observer;
+  service_.AddObserver(&observer);
+
+  // 2. Completing `first` re-arms the timer for `second` (at +10m).
+  EXPECT_CALL(observer, OnTasksChanged(_)).Times(1);
+  base::test::TestFuture<bool> complete_future;
+  service_.UpdateTaskStatus("first", LaunchpadTask::Status::kCompleted,
+                            complete_future.GetCallback());
+  EXPECT_TRUE(complete_future.Get());
+  testing::Mock::VerifyAndClearExpectations(&observer);
+
+  // At +5m (`first`'s original deadline), nothing fires because `first` is
+  // completed and `second` expires at +10m.
+  EXPECT_CALL(observer, OnTasksChanged(_)).Times(0);
+  task_environment_.FastForwardBy(base::Minutes(5));
+  testing::Mock::VerifyAndClearExpectations(&observer);
+
+  // 3. RemoveObserver() stops the timer when the last observer detaches.
+  service_.RemoveObserver(&observer);
+  EXPECT_CALL(observer, OnTasksChanged(_)).Times(0);
+  task_environment_.FastForwardBy(base::Minutes(5));
+  testing::Mock::VerifyAndClearExpectations(&observer);
+
+  // 4. Multiple active tasks + Shutdown(): re-generate with two active tasks,
+  // expire the first, verify re-arm for the second, then verify Shutdown()
+  // stops the armed timer.
+  const base::Time t2 = base::Time::Now();
+  personal_context::proto::AutoTodosResponse response2;
+  auto* t2_first = response2.add_todos();
+  t2_first->set_id("t2_first");
+  t2_first->set_title("T2 First");
+  t2_first->mutable_deadline()->mutable_time()->set_seconds(
+      (t2 + base::Minutes(3) - base::Time::UnixEpoch()).InSeconds());
+  auto* t2_second = response2.add_todos();
+  t2_second->set_id("t2_second");
+  t2_second->set_title("T2 Second");
+  t2_second->mutable_deadline()->mutable_time()->set_seconds(
+      (t2 + base::Minutes(8) - base::Time::UnixEpoch()).InSeconds());
+  ExpectAutoTodosFetch(response2);
+
+  service_.AddObserver(&observer);
+  base::test::TestFuture<const std::optional<std::vector<LaunchpadTask>>&>
+      gen_future2;
+  service_.GenerateTasks(gen_future2.GetCallback());
+  ASSERT_TRUE(gen_future2.Get().has_value());
+
+  // First expires at +3m, re-arming for `t2_second` at +8m.
+  EXPECT_CALL(
+      observer,
+      OnTasksChanged(ElementsAre(Field(&LaunchpadTask::id, "t2_second"))));
+  task_environment_.FastForwardBy(base::Minutes(3));
+  testing::Mock::VerifyAndClearExpectations(&observer);
+
+  // Shutdown() stops the armed timer before `t2_second` expires.
+  service_.Shutdown();
+  EXPECT_CALL(observer, OnTasksChanged(_)).Times(0);
+  task_environment_.FastForwardBy(base::Minutes(10));
+  service_.RemoveObserver(&observer);
+}
+
+TEST_F(LaunchpadServiceDeadlineMockTimeTest,
+       ExpirationTimerMidnightAndMultiObserver) {
+  AdvanceToNoon20260615();
+
+  personal_context::proto::AutoTodosResponse response;
+  auto* date_todo = response.add_todos();
+  date_todo->set_id("due_today");
+  date_todo->set_title("Due Today");
+  date_todo->mutable_deadline()->mutable_date()->set_year(2026);
+  date_todo->mutable_deadline()->mutable_date()->set_month(6);
+  date_todo->mutable_deadline()->mutable_date()->set_day(15);
+  ExpectAutoTodosFetch(response);
+
+  testing::NiceMock<MockLaunchpadServiceObserver> observer1;
+  testing::NiceMock<MockLaunchpadServiceObserver> observer2;
+  service_.AddObserver(&observer1);
+  service_.AddObserver(&observer2);
+
+  base::test::TestFuture<const std::optional<std::vector<LaunchpadTask>>&>
+      gen_future;
+  service_.GenerateTasks(gen_future.GetCallback());
+  ASSERT_TRUE(gen_future.Get().has_value());
+  ASSERT_EQ(gen_future.Get()->size(), 1u);
+
+  // Detaching one of two observers leaves `deadline_timer_` armed for the
+  // remaining observer until local midnight.
+  service_.RemoveObserver(&observer1);
+  EXPECT_CALL(observer1, OnTasksChanged(_)).Times(0);
+  EXPECT_CALL(observer2, OnTasksChanged(_)).Times(0);
+  task_environment_.FastForwardBy(base::Hours(11));
+  testing::Mock::VerifyAndClearExpectations(&observer1);
+  testing::Mock::VerifyAndClearExpectations(&observer2);
+
+  // Crossing local midnight expires `due_today` and notifies `observer2`.
+  EXPECT_CALL(observer1, OnTasksChanged(_)).Times(0);
+  EXPECT_CALL(observer2, OnTasksChanged(IsEmpty()));
+  task_environment_.FastForwardBy(base::Hours(1));
+
+  service_.RemoveObserver(&observer2);
+}
+
+TEST_F(LaunchpadServiceDeadlineMockTimeTest,
+       AddObserverWithPreExpiredTasksAndPostShutdown) {
+  AdvanceToNoon20260615();
+  const base::Time now = base::Time::Now();
+
+  // Generate one task expiring in +2m and another expiring in +7m without an
+  // attached observer.
+  personal_context::proto::AutoTodosResponse response;
+  auto* soon_todo = response.add_todos();
+  soon_todo->set_id("soon_task");
+  soon_todo->set_title("Soon Task");
+  soon_todo->mutable_deadline()->mutable_time()->set_seconds(
+      (now + base::Minutes(2) - base::Time::UnixEpoch()).InSeconds());
+  auto* later_todo = response.add_todos();
+  later_todo->set_id("later_task");
+  later_todo->set_title("Later Task");
+  later_todo->mutable_deadline()->mutable_time()->set_seconds(
+      (now + base::Minutes(7) - base::Time::UnixEpoch()).InSeconds());
+  ExpectAutoTodosFetch(response);
+
+  base::test::TestFuture<const std::optional<std::vector<LaunchpadTask>>&>
+      gen_future;
+  service_.GenerateTasks(gen_future.GetCallback());
+  ASSERT_TRUE(gen_future.Get().has_value());
+
+  // Advance +3m so `soon_task` is already expired in `tasks_store_` while
+  // `later_task` still has 4m remaining.
+  task_environment_.FastForwardBy(base::Minutes(3));
+
+  // AddObserver() ignores the pre-expired `soon_task` and arms for `later_task`
+  // at +4m.
+  testing::NiceMock<MockLaunchpadServiceObserver> observer;
+  service_.AddObserver(&observer);
+
+  EXPECT_CALL(observer, OnTasksChanged(_)).Times(0);
+  task_environment_.FastForwardBy(base::Minutes(3));
+  testing::Mock::VerifyAndClearExpectations(&observer);
+
+  EXPECT_CALL(observer, OnTasksChanged(IsEmpty()));
+  task_environment_.FastForwardBy(base::Minutes(1));
+  testing::Mock::VerifyAndClearExpectations(&observer);
+  service_.RemoveObserver(&observer);
+
+  // AddObserver() after Shutdown() with future tasks in `tasks_store_` is a
+  // no-op and does not arm `deadline_timer_`.
+  const base::Time t2 = base::Time::Now();
+  personal_context::proto::AutoTodosResponse response2;
+  auto* post_shutdown_todo = response2.add_todos();
+  post_shutdown_todo->set_id("post_shutdown");
+  post_shutdown_todo->set_title("Post Shutdown");
+  post_shutdown_todo->mutable_deadline()->mutable_time()->set_seconds(
+      (t2 + base::Minutes(5) - base::Time::UnixEpoch()).InSeconds());
+  ExpectAutoTodosFetch(response2);
+
+  base::test::TestFuture<const std::optional<std::vector<LaunchpadTask>>&>
+      gen_future2;
+  service_.GenerateTasks(gen_future2.GetCallback());
+  ASSERT_TRUE(gen_future2.Get().has_value());
+
+  service_.Shutdown();
+  service_.AddObserver(&observer);
+  EXPECT_CALL(observer, OnTasksChanged(_)).Times(0);
+  task_environment_.FastForwardBy(base::Minutes(10));
+  service_.RemoveObserver(&observer);
+}
 }  // namespace
 }  // namespace launchpad

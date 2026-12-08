@@ -19,6 +19,7 @@
 #include "base/observer_list.h"
 #include "base/observer_list_types.h"
 #include "base/time/time.h"
+#include "base/timer/wall_clock_timer.h"
 #include "chrome/browser/launchpad/launchpad_task.h"
 #include "chrome/browser/launchpad/tasks_store.h"
 #include "components/keyed_service/core/keyed_service.h"
@@ -186,6 +187,20 @@ class LaunchpadService : public KeyedService {
   // during notification.
   [[nodiscard]] bool NotifyTasksChanged(base::span<const LaunchpadTask> tasks);
 
+  // Arms or stops `deadline_timer_` for the earliest upcoming deadline
+  // expiration across active tasks while observers are attached.
+  void FilterExpiredAndScheduleDeadlineTimer(std::vector<LaunchpadTask>& tasks);
+  void ScheduleDeadlineTimer();
+  void ScheduleDeadlineTimerForTasks(base::span<const LaunchpadTask> tasks,
+                                     base::Time now);
+  void OnDeadlineTimerFired();
+  void OnTasksRetrievedForTimerFire(uint64_t expected_epoch,
+                                    std::vector<LaunchpadTask> stored_tasks);
+  void RunFilteredTaskCallback(TasksStore::GetAllTasksCallback callback,
+                               std::vector<LaunchpadTask> tasks);
+  void RunFetchCallbacks(std::vector<TasksStore::GetAllTasksCallback> callbacks,
+                         std::vector<LaunchpadTask> result);
+
   const raw_ref<Profile> profile_;
   const raw_ref<personal_context::PersonalContextService>
       personal_context_service_;
@@ -222,6 +237,8 @@ class LaunchpadService : public KeyedService {
   uint64_t generation_state_epoch_ = 0;
   uint64_t tasks_epoch_ = 0;
   bool is_notifying_tasks_ = false;
+  base::WallClockTimer deadline_timer_;
+  base::Time next_deadline_expiration_;
 
   base::WeakPtrFactory<LaunchpadService> fetch_weak_factory_{this};
   base::WeakPtrFactory<LaunchpadService> weak_factory_{this};

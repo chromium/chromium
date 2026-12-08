@@ -6,9 +6,12 @@
 
 #include <array>
 #include <cstddef>
+#include <optional>
 #include <tuple>
 #include <variant>
 
+#include "base/containers/span.h"
+#include "base/functional/function_ref.h"
 #include "base/time/time.h"
 #include "third_party/abseil-cpp/absl/functional/overload.h"
 
@@ -57,6 +60,70 @@ bool IsTaskDeadlineExpired(const TaskDeadline& deadline, base::Time now) {
                         },
                     },
                     deadline);
+}
+
+std::optional<base::Time> GetTaskExpirationTime(const TaskDeadline& deadline,
+                                                base::Time now) {
+  if (IsTaskDeadlineExpired(deadline, now)) {
+    return std::nullopt;
+  }
+  return std::visit(
+      absl::Overload{
+          [](const DeadlineDate& date) -> std::optional<base::Time> {
+            if (!IsValidDeadlineDate(date)) {
+              return std::nullopt;
+            }
+            // Anchor at local noon before advancing 1 day and taking
+            // `LocalMidnight()` so 23/25-hour DST transitions still land on the
+            // next calendar day's midnight. Note: `base::WallClockTimer` only
+            // recomputes its `TimeTicks` delta on `Start()` and
+            // `PowerSuspendObserver::OnResume()`, so a `DeadlineDate` timer
+            // armed before a manual timezone change without suspend/resume will
+            // fire at the previously resolved UTC instant.
+            base::Time target_noon;
+            if (!base::Time::FromLocalExploded({.year = date.year,
+                                                .month = date.month,
+                                                .day_of_month = date.day,
+                                                .hour = 12},
+                                               &target_noon)) {
+              return std::nullopt;
+            }
+            base::Time next_midnight =
+                (target_noon + base::Days(1)).LocalMidnight();
+            return IsValidTimestamp(next_midnight)
+                       ? std::optional(next_midnight)
+                       : std::nullopt;
+          },
+          [now](base::Time time) -> std::optional<base::Time> {
+            if (!IsValidTimestamp(time) || time <= now) {
+              return std::nullopt;
+            }
+            return time;
+          },
+      },
+      deadline);
+}
+
+std::optional<base::Time> GetEarliestActiveDeadlineTime(
+    base::span<const LaunchpadTask> tasks,
+    base::FunctionRef<std::optional<base::Time>(const TaskDeadline&,
+                                                base::Time)> get_time,
+    base::Time now) {
+  std::optional<base::Time> earliest;
+  for (const LaunchpadTask& task : tasks) {
+    if (task.status != LaunchpadTask::Status::kActive ||
+        !task.deadline.has_value()) {
+      continue;
+    }
+    std::optional<base::Time> candidate = get_time(*task.deadline, now);
+    if (!candidate.has_value() || *candidate <= now) {
+      continue;
+    }
+    if (!earliest.has_value() || *candidate < *earliest) {
+      earliest = candidate;
+    }
+  }
+  return earliest;
 }
 
 }  // namespace launchpad

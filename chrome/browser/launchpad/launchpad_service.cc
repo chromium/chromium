@@ -14,13 +14,16 @@
 
 #include "base/check_deref.h"
 #include "base/check_op.h"
+#include "base/containers/span.h"
 #include "base/containers/to_vector.h"
 #include "base/feature_list.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback.h"
 #include "base/functional/callback_helpers.h"
+#include "base/location.h"
 #include "base/strings/string_util.h"
 #include "base/time/time.h"
+#include "base/timer/wall_clock_timer.h"
 #include "chrome/browser/glic/actor/glic_actor_policy_checker.h"
 #include "chrome/browser/glic/host/glic.mojom.h"
 #include "chrome/browser/glic/public/glic_enabling.h"
@@ -218,10 +221,11 @@ std::optional<TaskDeadline> ParseTaskDeadline(
   }
 }
 
-void FilterExpiredTasks(std::vector<LaunchpadTask>& tasks) {
-  std::erase_if(tasks, [](const LaunchpadTask& task) {
+void FilterExpiredTasks(std::vector<LaunchpadTask>& tasks, base::Time now) {
+  std::erase_if(tasks, [now](const LaunchpadTask& task) {
     return task.status == LaunchpadTask::Status::kActive &&
-           task.deadline.has_value() && IsTaskDeadlineExpired(*task.deadline);
+           task.deadline.has_value() &&
+           IsTaskDeadlineExpired(*task.deadline, now);
   });
 }
 
@@ -267,17 +271,20 @@ void FetchAutoTodos(
       personal_context::proto::CONTEXT_MEMORY_FEATURE_AUTO_TODOS,
       request_metadata, /*options=*/{}, std::move(callback));
 }
+}  // namespace
 
-void RunFilteredTaskCallback(TasksStore::GetAllTasksCallback callback,
-                             std::vector<LaunchpadTask> tasks) {
-  FilterExpiredTasks(tasks);
+void LaunchpadService::RunFilteredTaskCallback(
+    TasksStore::GetAllTasksCallback callback,
+    std::vector<LaunchpadTask> tasks) {
+  FilterExpiredTasks(tasks, base::Time::Now());
   std::move(callback).Run(std::move(tasks));
 }
 
-void RunFetchCallbacks(base::WeakPtr<LaunchpadService> weak_this,
-                       std::vector<TasksStore::GetAllTasksCallback> callbacks,
-                       std::vector<LaunchpadTask> result) {
-  FilterExpiredTasks(result);
+void LaunchpadService::RunFetchCallbacks(
+    std::vector<TasksStore::GetAllTasksCallback> callbacks,
+    std::vector<LaunchpadTask> result) {
+  base::WeakPtr<LaunchpadService> weak_this = weak_factory_.GetWeakPtr();
+  FilterExpiredTasks(result, base::Time::Now());
   for (auto& callback : callbacks) {
     if (!weak_this) {
       return;
@@ -285,7 +292,6 @@ void RunFetchCallbacks(base::WeakPtr<LaunchpadService> weak_this,
     std::move(callback).Run(result);
   }
 }
-}  // namespace
 
 LaunchpadService::LaunchpadService(
     Profile* profile,
@@ -300,6 +306,8 @@ void LaunchpadService::Shutdown() {
   generation_metadata_.is_generating = false;
   ++generation_state_epoch_;
   ++tasks_epoch_;
+  deadline_timer_.Stop();
+  next_deadline_expiration_ = base::Time();
   fetch_weak_factory_.InvalidateWeakPtrs();
   weak_factory_.InvalidateWeakPtrs();
   local_status_overrides_.clear();
@@ -310,11 +318,19 @@ void LaunchpadService::Shutdown() {
 }
 
 void LaunchpadService::AddObserver(Observer* observer) {
+  const bool had_observers = !observers_.empty();
   observers_.AddObserver(observer);
+  if (!had_observers) {
+    ScheduleDeadlineTimer();
+  }
 }
 
 void LaunchpadService::RemoveObserver(Observer* observer) {
   observers_.RemoveObserver(observer);
+  if (observers_.empty()) {
+    deadline_timer_.Stop();
+    next_deadline_expiration_ = base::Time();
+  }
 }
 
 void LaunchpadService::GenerateTasks(GenerateTasksCallback callback) {
@@ -372,14 +388,16 @@ void LaunchpadService::GetAllTasks(TasksStore::GetAllTasksCallback callback) {
       return;
     case RequestState::kGenerating:
       tasks_store_.GetAllTasks(
-          base::BindOnce(&RunFilteredTaskCallback, std::move(callback)));
+          base::BindOnce(&LaunchpadService::RunFilteredTaskCallback,
+                         weak_factory_.GetWeakPtr(), std::move(callback)));
       return;
     case RequestState::kIdle:
       break;
   }
   if (!ShouldFetchTasks()) {
     tasks_store_.GetAllTasks(
-        base::BindOnce(&RunFilteredTaskCallback, std::move(callback)));
+        base::BindOnce(&LaunchpadService::RunFilteredTaskCallback,
+                       weak_factory_.GetWeakPtr(), std::move(callback)));
     return;
   }
 
@@ -533,7 +551,7 @@ LaunchpadService::TakePendingFetchCallbacks() {
 void LaunchpadService::ResolvePendingFetchFromCache() {
   std::vector<TasksStore::GetAllTasksCallback> fetch_callbacks =
       TakePendingFetchCallbacks();
-  tasks_store_.GetAllTasks(base::BindOnce(&RunFetchCallbacks,
+  tasks_store_.GetAllTasks(base::BindOnce(&LaunchpadService::RunFetchCallbacks,
                                           weak_factory_.GetWeakPtr(),
                                           std::move(fetch_callbacks)));
 }
@@ -575,7 +593,7 @@ bool LaunchpadService::UpdateTasksFromResult(
   } else {
     local_status_overrides_.clear();
   }
-  FilterExpiredTasks(tasks);
+  FilterExpiredTasks(tasks, base::Time::Now());
 
   tasks_store_.AddAllTasks(tasks, base::DoNothing());
   ++tasks_epoch_;
@@ -585,6 +603,7 @@ bool LaunchpadService::UpdateTasksFromResult(
 void LaunchpadService::OnGeneratedTasksStored(
     std::optional<base::Time> last_generation_time,
     std::vector<LaunchpadTask> stored_tasks) {
+  FilterExpiredAndScheduleDeadlineTimer(stored_tasks);
   CompleteTaskGeneration(std::move(stored_tasks), last_generation_time);
 }
 
@@ -601,7 +620,7 @@ void LaunchpadService::OnFetchedTasksStored(
   const uint64_t state_epoch =
       metadata_changed ? ++generation_state_epoch_ : generation_state_epoch_;
   base::WeakPtr<LaunchpadService> weak_this = weak_factory_.GetWeakPtr();
-  FilterExpiredTasks(stored_tasks);
+  FilterExpiredAndScheduleDeadlineTimer(stored_tasks);
   if (!NotifyTasksChanged(stored_tasks)) {
     return;
   }
@@ -609,8 +628,7 @@ void LaunchpadService::OnFetchedTasksStored(
     return;
   }
   if (weak_this) {
-    RunFetchCallbacks(weak_this, std::move(fetch_callbacks),
-                      std::move(stored_tasks));
+    RunFetchCallbacks(std::move(fetch_callbacks), std::move(stored_tasks));
   }
 }
 
@@ -643,10 +661,11 @@ void LaunchpadService::CompleteTaskGeneration(
   }
   if (!fetch_callbacks.empty()) {
     if (result.has_value()) {
-      RunFetchCallbacks(weak_this, std::move(fetch_callbacks), *result);
+      RunFetchCallbacks(std::move(fetch_callbacks), *result);
     } else {
-      tasks_store_.GetAllTasks(base::BindOnce(&RunFetchCallbacks, weak_this,
-                                              std::move(fetch_callbacks)));
+      tasks_store_.GetAllTasks(
+          base::BindOnce(&LaunchpadService::RunFetchCallbacks, weak_this,
+                         std::move(fetch_callbacks)));
     }
   }
   for (auto& callback : callbacks) {
@@ -682,7 +701,7 @@ void LaunchpadService::OnTaskStatusUpdated(
 void LaunchpadService::OnTasksRetrievedAfterStatusUpdate(
     TasksStore::OperationCallback callback,
     std::vector<LaunchpadTask> stored_tasks) {
-  FilterExpiredTasks(stored_tasks);
+  FilterExpiredAndScheduleDeadlineTimer(stored_tasks);
   if (!NotifyTasksChanged(stored_tasks)) {
     return;
   }
@@ -725,4 +744,79 @@ bool LaunchpadService::NotifyTasksChanged(
   return true;
 }
 
+void LaunchpadService::FilterExpiredAndScheduleDeadlineTimer(
+    std::vector<LaunchpadTask>& tasks) {
+  const base::Time now = base::Time::Now();
+  FilterExpiredTasks(tasks, now);
+  ScheduleDeadlineTimerForTasks(tasks, now);
+}
+
+void LaunchpadService::ScheduleDeadlineTimer() {
+  if (observers_.empty() || request_state_ == RequestState::kShutDown) {
+    deadline_timer_.Stop();
+    next_deadline_expiration_ = base::Time();
+    return;
+  }
+  tasks_store_.GetAllTasks(base::BindOnce(
+      [](base::WeakPtr<LaunchpadService> weak_this, uint64_t expected_epoch,
+         std::vector<LaunchpadTask> stored_tasks) {
+        if (!weak_this || weak_this->tasks_epoch_ != expected_epoch) {
+          return;
+        }
+        weak_this->ScheduleDeadlineTimerForTasks(stored_tasks,
+                                                 base::Time::Now());
+      },
+      weak_factory_.GetWeakPtr(), tasks_epoch_));
+}
+
+void LaunchpadService::ScheduleDeadlineTimerForTasks(
+    base::span<const LaunchpadTask> tasks,
+    base::Time now) {
+  if (observers_.empty() || request_state_ == RequestState::kShutDown) {
+    deadline_timer_.Stop();
+    next_deadline_expiration_ = base::Time();
+    return;
+  }
+  std::optional<base::Time> earliest_update =
+      GetEarliestActiveDeadlineTime(tasks, &GetTaskExpirationTime, now);
+  if (!earliest_update.has_value()) {
+    deadline_timer_.Stop();
+    next_deadline_expiration_ = base::Time();
+    return;
+  }
+  next_deadline_expiration_ = *earliest_update;
+  deadline_timer_.Start(FROM_HERE, *earliest_update,
+                        base::BindOnce(&LaunchpadService::OnDeadlineTimerFired,
+                                       weak_factory_.GetWeakPtr()));
+}
+
+void LaunchpadService::OnDeadlineTimerFired() {
+  if (observers_.empty() || request_state_ == RequestState::kShutDown) {
+    return;
+  }
+  tasks_store_.GetAllTasks(
+      base::BindOnce(&LaunchpadService::OnTasksRetrievedForTimerFire,
+                     weak_factory_.GetWeakPtr(), tasks_epoch_));
+}
+
+void LaunchpadService::OnTasksRetrievedForTimerFire(
+    uint64_t expected_epoch,
+    std::vector<LaunchpadTask> stored_tasks) {
+  if (observers_.empty() || request_state_ == RequestState::kShutDown ||
+      tasks_epoch_ != expected_epoch) {
+    return;
+  }
+  const base::Time now = base::Time::Now();
+  if (next_deadline_expiration_.is_null() || now < next_deadline_expiration_) {
+    ScheduleDeadlineTimerForTasks(stored_tasks, now);
+    return;
+  }
+  // TODO(crbug.com/591968638): Consider pruning expired active tasks from
+  // `tasks_store_` here instead of relying on lazy filtering on read.
+  const size_t initial_count = stored_tasks.size();
+  FilterExpiredAndScheduleDeadlineTimer(stored_tasks);
+  if (stored_tasks.size() != initial_count) {
+    std::ignore = NotifyTasksChanged(stored_tasks);
+  }
+}
 }  // namespace launchpad

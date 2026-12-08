@@ -11,6 +11,8 @@
 #include <variant>
 #include <vector>
 
+#include "base/containers/span.h"
+#include "base/functional/function_ref.h"
 #include "base/time/time.h"
 #include "url/gurl.h"
 
@@ -86,6 +88,12 @@ using TaskDeadline = std::variant<DeadlineDate, base::Time>;
 bool IsTaskDeadlineExpired(const TaskDeadline& deadline,
                            base::Time now = base::Time::Now());
 
+// Returns the next `base::Time` at which `deadline` expires after `now`, or
+// `std::nullopt` if already expired or invalid.
+std::optional<base::Time> GetTaskExpirationTime(
+    const TaskDeadline& deadline,
+    base::Time now = base::Time::Now());
+
 // Structure representing a Launchpad task stored in `TasksStore`.
 struct LaunchpadTask {
   enum class Status {
@@ -125,6 +133,14 @@ struct TasksGenerationMetadata {
   std::optional<base::Time> last_generation_time;
   bool has_error = false;
 };
+
+// Returns the earliest timestamp strictly after `now` computed by `get_time`
+// across active `tasks` that have a deadline, or `std::nullopt` if none.
+std::optional<base::Time> GetEarliestActiveDeadlineTime(
+    base::span<const LaunchpadTask> tasks,
+    base::FunctionRef<std::optional<base::Time>(const TaskDeadline&,
+                                                base::Time)> get_time,
+    base::Time now = base::Time::Now());
 
 }  // namespace launchpad
 
