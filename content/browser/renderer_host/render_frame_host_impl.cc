@@ -4781,6 +4781,10 @@ void RenderFrameHostImpl::RenderProcessGone(
     const ChildProcessTerminationInfo& info) {
   CHECK_EQ(site_instance_->group(), site_instance_group);
 
+  // Observers and callbacks run by the calls below can synchronously delete
+  // `this` (e.g. https://crbug.com/590106540). Return early if that happens.
+  base::WeakPtr<RenderFrameHostImpl> weak_self = GetWeakPtr();
+
   if (IsInBackForwardCache()) {
     EvictFromBackForwardCacheWithReason(
         info.status == base::TERMINATION_STATUS_PROCESS_CRASHED
@@ -4788,12 +4792,18 @@ void RenderFrameHostImpl::RenderProcessGone(
                   kRendererProcessCrashed
             : BackForwardCacheMetrics::NotRestoredReason::
                   kRendererProcessKilled);
+    if (!weak_self) {
+      return;
+    }
   }
 
   CancelPrerendering(PrerenderCancellationReason(
       info.status == base::TERMINATION_STATUS_PROCESS_CRASHED
           ? PrerenderFinalStatus::kRendererProcessCrashed
           : PrerenderFinalStatus::kRendererProcessKilled));
+  if (!weak_self) {
+    return;
+  }
 
   // Generate crash reports for this frame and any descendant frames hosted in
   // the crashed process before `owned_render_widget_host_->RendererExited()`
@@ -4808,11 +4818,25 @@ void RenderFrameHostImpl::RenderProcessGone(
 
   if (owned_render_widget_host_) {
     owned_render_widget_host_->RendererExited();
+    if (!weak_self) {
+      return;
+    }
   }
 
   // The renderer process is gone, so this frame can no longer be loading.
   ResetOwnedNavigationRequests(NavigationDiscardReason::kRenderProcessGone);
+  // Destroying owned NavigationRequests can drop the last SiteInstance
+  // reference and trigger renderer fast shutdown -> BFCache eviction ->
+  // restarting a queued BFCache restore -> discarding this speculative /
+  // pending-commit RenderFrameHost. There is nothing else to clean up since
+  // `this` is gone. See https://crbug.com/590106540.
+  if (!weak_self) {
+    return;
+  }
   ResetLoadingState();
+  if (!weak_self) {
+    return;
+  }
 
   // Also, clear any pending navigations that have been blocked while the
   // embedder is processing window.open() requests.  This is consistent
@@ -4820,6 +4844,12 @@ void RenderFrameHostImpl::RenderProcessGone(
   // makes sense because certain parts of `pending_navigate_`, like the
   // NavigationClient remote interface, can no longer be used.
   pending_navigate_.reset();
+  // Destroying the pending navigation can drop the last reference to a
+  // SiteInstance and trigger renderer fast shutdown, like the
+  // ResetOwnedNavigationRequests() case above.
+  if (!weak_self) {
+    return;
+  }
 
   // Any future UpdateState or UpdateTitle messages from this or a recreated
   // process should be ignored until the next commit.
@@ -4829,6 +4859,9 @@ void RenderFrameHostImpl::RenderProcessGone(
   // removal notifications after this function ends.
   if (!GetProcess()->FastShutdownStarted()) {
     CleanUpMediaStreams();
+    if (!weak_self) {
+      return;
+    }
   }
 
   ++renderer_exit_count_;
@@ -4836,10 +4869,16 @@ void RenderFrameHostImpl::RenderProcessGone(
   // When a frame's process dies, its RenderFrame no longer exists, which means
   // that its child frames must be cleaned up as well.
   ResetChildren();
+  if (!weak_self) {
+    return;
+  }
 
   // Reset state for the current RenderFrameHost once the FrameTreeNode has been
   // reset.
   RenderFrameDeleted();
+  if (!weak_self) {
+    return;
+  }
 
   // Reporting API: Send any queued reports and mark the reporting source as
   // expired so that the reporting configuration in the network service can be
@@ -4866,14 +4905,22 @@ void RenderFrameHostImpl::RenderProcessGone(
   has_committed_any_navigation_ = false;
 
 #if BUILDFLAG(IS_ANDROID)
-  // Execute any pending Samsung smart clip callbacks.
+  // Move pending Samsung smart clip callbacks out of `smart_clip_callbacks_`
+  // before running them, as running a callback may synchronously delete `this`
+  // (and `base::IDMap::iterator` holds a `raw_ptr` to `smart_clip_callbacks_`).
+  std::vector<ExtractSmartClipDataCallback> smart_clip_callbacks;
   for (base::IDMap<std::unique_ptr<ExtractSmartClipDataCallback>>::iterator
            iter(&smart_clip_callbacks_);
        !iter.IsAtEnd(); iter.Advance()) {
-    std::move(*iter.GetCurrentValue())
-        .Run(std::u16string(), std::u16string(), gfx::Rect());
+    smart_clip_callbacks.push_back(std::move(*iter.GetCurrentValue()));
   }
   smart_clip_callbacks_.Clear();
+  for (auto& callback : smart_clip_callbacks) {
+    std::move(callback).Run(std::u16string(), std::u16string(), gfx::Rect());
+  }
+  if (!weak_self) {
+    return;
+  }
 #endif  // BUILDFLAG(IS_ANDROID)
 
   // Ensure that future remote interface requests are associated with the new
@@ -5258,7 +5305,11 @@ void RenderFrameHostImpl::RenderFrameDeleted() {
   // If the current status is different than the new status, the delegate
   // needs to be notified.
   if (was_created) {
+    base::WeakPtr<RenderFrameHostImpl> weak_self = GetWeakPtr();
     delegate_->RenderFrameDeleted(this);
+    if (!weak_self) {
+      return;
+    }
   }
   TearDownMojoConnection();
 
@@ -20041,9 +20092,13 @@ void RenderFrameHostImpl::OnWebAuthSecurityChecksCompleted(
 #endif
 
 void RenderFrameHostImpl::CleanUpMediaStreams() {
+  base::WeakPtr<RenderFrameHostImpl> weak_self = GetWeakPtr();
   for (int i = 0; i < static_cast<int>(MediaStreamType::kCount); ++i) {
     while (media_stream_counts_[i] != 0) {
       OnMediaStreamRemoved(static_cast<MediaStreamType>(i));
+      if (!weak_self) {
+        return;
+      }
     }
   }
 }

@@ -4074,6 +4074,135 @@ IN_PROC_BROWSER_TEST_F(BackForwardCacheBrowserTest, ScreenReaderOn) {
   ExpectRestored(FROM_HERE);
 }
 
+namespace {
+
+// Drops DidCommitProvisionalLoad for a target URL so its speculative
+// RenderFrameHost stays in `kPendingCommit` with an owned NavigationRequest.
+class DropDidCommitForUrlInterceptor : public DidCommitNavigationInterceptor {
+ public:
+  DropDidCommitForUrlInterceptor(WebContents* web_contents,
+                                 const GURL& target_url)
+      : DidCommitNavigationInterceptor(web_contents), target_url_(target_url) {}
+
+  void WaitUntilDropped() { run_loop_.Run(); }
+
+  // DidCommitNavigationInterceptor:
+  bool WillProcessDidCommitNavigation(
+      RenderFrameHost* render_frame_host,
+      NavigationRequest* navigation_request,
+      mojom::DidCommitProvisionalLoadParamsPtr* params,
+      mojom::DidCommitProvisionalLoadInterfaceParamsPtr* interface_params)
+      override {
+    if ((*params)->url == target_url_) {
+      run_loop_.Quit();
+      return false;
+    }
+    return true;
+  }
+
+ private:
+  const GURL target_url_;
+  base::RunLoop run_loop_;
+};
+
+class DidFinishNavigationCallbackObserver : public WebContentsObserver {
+ public:
+  DidFinishNavigationCallbackObserver(
+      WebContents* web_contents,
+      base::RepeatingCallback<void(NavigationHandle*)> callback)
+      : WebContentsObserver(web_contents), callback_(std::move(callback)) {}
+
+  void DidFinishNavigation(NavigationHandle* navigation_handle) override {
+    callback_.Run(navigation_handle);
+  }
+
+ private:
+  base::RepeatingCallback<void(NavigationHandle*)> callback_;
+};
+
+}  // namespace
+
+// Regression test for https://crbug.com/590106540: when a back/forward cache
+// restore waits behind a pending-commit speculative RenderFrameHost whose
+// renderer process exits, `ResetOwnedNavigationRequests()` empties
+// `navigation_requests_` mid-`RenderProcessGone()`. Evicting the cached page
+// from a `DidFinishNavigation()` observer synchronously calls
+// `ResetNavigationRequest()` -> `DiscardSpeculativeRFHIfUnused()`, discarding
+// the doomed speculative RenderFrameHost while `RenderProcessGone()` is still
+// on the stack; `RenderProcessGone()` must return early via its `WeakPtr` guard
+// without touching freed `this`.
+IN_PROC_BROWSER_TEST_F(BackForwardCacheBrowserTest,
+                       EvictDuringRestoreDiscardsDyingSpeculativeRFHSafely) {
+  IsolateAllSitesForTesting(base::CommandLine::ForCurrentProcess());
+
+  ASSERT_TRUE(embedded_test_server()->Start());
+  GURL url_a(embedded_test_server()->GetURL("a.com", "/title1.html"));
+  GURL url_b(embedded_test_server()->GetURL("b.com", "/title1.html"));
+  GURL url_c(embedded_test_server()->GetURL("c.com", "/title1.html"));
+
+  // 1) Navigate to A, then B, so that A is stored in the back/forward cache.
+  EXPECT_TRUE(NavigateToURL(shell(), url_a));
+  RenderFrameHostImplWrapper rfh_a(current_frame_host());
+  EXPECT_TRUE(NavigateToURL(shell(), url_b));
+  ASSERT_TRUE(rfh_a->IsInBackForwardCache());
+
+  // 2) Start a cross-site navigation to C and drop its DidCommit IPC so C's
+  // speculative RenderFrameHost stays in `kPendingCommit`.
+  DropDidCommitForUrlInterceptor drop_c_commit(web_contents(), url_c);
+  shell()->LoadURL(url_c);
+  drop_c_commit.WaitUntilDropped();
+
+  FrameTreeNode* root = web_contents()->GetPrimaryFrameTree().root();
+  RenderFrameHostImpl* spec_rfh_c =
+      root->render_manager()->speculative_frame_host();
+  ASSERT_TRUE(spec_rfh_c);
+  ASSERT_EQ(RenderFrameHostImpl::LifecycleStateImpl::kPendingCommit,
+            spec_rfh_c->lifecycle_state());
+  base::WeakPtr<RenderFrameHostImpl> weak_spec_rfh_c = spec_rfh_c->GetWeakPtr();
+
+  // 3) Go back to A while `spec_rfh_c` is pending commit. The BFCache restore
+  // waits on `FrameTreeNode` with `AssociatedRenderFrameHostType::CURRENT`.
+  web_contents()->GetController().GoBack();
+  ASSERT_TRUE(root->navigation_request());
+  ASSERT_EQ(rfh_a.get(),
+            root->navigation_request()
+                ->GetRenderFrameHostRestoredFromBackForwardCache());
+
+  // 4) Simulate `spec_rfh_c`'s process crashing, and evict `rfh_a` when C's
+  // pending-commit NavigationRequest finishes inside
+  // `RenderFrameHostImpl::RenderProcessGone()`. Resetting the BFCache restore
+  // discards the doomed `spec_rfh_c`, and `RenderProcessGone()` must safely
+  // unwind without crashing.
+  bool evicted_during_c_finish = false;
+  DidFinishNavigationCallbackObserver finish_observer(
+      web_contents(),
+      base::BindLambdaForTesting([&](NavigationHandle* navigation_handle) {
+        if (!evicted_during_c_finish && navigation_handle->GetURL() == url_c) {
+          evicted_during_c_finish = true;
+          rfh_a->EvictFromBackForwardCacheWithReason(
+              BackForwardCacheMetrics::NotRestoredReason::kJavaScriptExecution);
+          EXPECT_FALSE(root->navigation_request());
+          EXPECT_FALSE(weak_spec_rfh_c);
+        }
+      }));
+
+  TestNavigationObserver restart_observer(web_contents());
+  {
+    RenderProcessHost* process = spec_rfh_c->GetProcess();
+    RenderProcessHostWatcher crash_observer(
+        process, RenderProcessHostWatcher::WATCH_FOR_PROCESS_EXIT);
+    EXPECT_TRUE(process->Shutdown(0));
+    crash_observer.Wait();
+  }
+  EXPECT_TRUE(evicted_during_c_finish);
+  EXPECT_FALSE(weak_spec_rfh_c);
+
+  // 5) The restarted back navigation loads A cleanly.
+  restart_observer.Wait();
+  EXPECT_TRUE(restart_observer.last_navigation_succeeded());
+  EXPECT_EQ(url_a, web_contents()->GetLastCommittedURL());
+}
+
 // Verify that the page will not be evicted upon accessibility events.
 IN_PROC_BROWSER_TEST_F(BackForwardCacheBrowserTest,
                        DoNotEvictOnAccessibilityEventsOrNot) {
