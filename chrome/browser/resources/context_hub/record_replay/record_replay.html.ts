@@ -53,11 +53,18 @@ ${this.recordReplayEnabled_ ? html`
         <!-- TODO(crbug.com/581992107): Use internationalized strings once GRD
              strings are added. -->
         <h3>Compiled Data</h3>
-        <cr-button class="action-button" ?disabled="${this.isCompiling_}"
-            @click="${this.onCreateSkillClick_}">
-          ${this.isCompiling_ ? 'Compiling Skill...' :
-                              'Create Skill with Gemini'}
-        </cr-button>
+        <div class="compiled-controls">
+          <cr-button id="create-skill-button" class="action-button"
+              ?disabled="${this.isCompiling_}"
+              @click="${this.onCreateSkillClick_}">
+            ${this.isCompiling_ ? 'Compiling Skill...' :
+                                'Create Skill with Gemini'}
+          </cr-button>
+          <cr-button id="export-zip-button" class="action-button"
+              @click="${this.onExportToZipClick_}">
+            Export to Zip
+          </cr-button>
+        </div>
         ${this.mesResponse_ ? html`
           <h4>MES Response</h4>
           <pre class="mes-response">${this.mesResponse_}</pre>
@@ -77,9 +84,11 @@ ${this.recordReplayEnabled_ ? html`
               <small class="action-timestamp">
                 Timestamp: ${this.formatTimestamp_(item.timestamp)}
               </small>
-              ${this.getSafeScreenshotDataUrl_(item.screenshotDataUrl) ? html`
+              ${this.getSafeScreenshotDataUrl_(item.screenshotDataUrl) ?
+                  html`
                 <img class="action-screenshot"
-                    src="${this.getSafeScreenshotDataUrl_(item.screenshotDataUrl)}"
+                    src="${this.getSafeScreenshotDataUrl_(
+                        item.screenshotDataUrl)}"
                     alt="${item.description}" loading="lazy">
               ` : ''}
             </li>

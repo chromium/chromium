@@ -53,6 +53,12 @@
   margin-bottom: 24px;
 }
 
+.compiled-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
 .compiled-data cr-button {
   margin-bottom: 8px;
 }

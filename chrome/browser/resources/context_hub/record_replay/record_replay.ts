@@ -12,7 +12,7 @@ import type {SkillRecordingSessionData} from '../context_hub.mojom-webui.js';
 
 import {getCss} from './record_replay.css.js';
 import {getHtml} from './record_replay.html.js';
-import {applyTranscriptUpdate, formatTimestamp, getSafeScreenshotDataUrl, hasRecordedArtifacts, isRecordReplayEnabled, rehydrateRecordingState} from './record_replay_utils.js';
+import {applyTranscriptUpdate, buildRecordingExportFilename, buildRecordingExportZip, formatTimestamp, getSafeScreenshotDataUrl, hasRecordedArtifacts, isRecordReplayEnabled, NO_MES_RESPONSE_TEXT, rehydrateRecordingState} from './record_replay_utils.js';
 import type {TranscriptEntry} from './record_replay_utils.js';
 
 export class RecordReplayElement extends CrLitElement {
@@ -212,18 +212,38 @@ export class RecordReplayElement extends CrLitElement {
       if (requestId !== this.compileRequestId_) {
         return;
       }
-      this.mesResponse_ = skillInstructions || 'No response returned from MES.';
+      this.mesResponse_ = skillInstructions || NO_MES_RESPONSE_TEXT;
     } catch (e) {
       if (requestId !== this.compileRequestId_) {
         return;
       }
       console.error('Failed to generate skill from recording:', e);
-      this.mesResponse_ = 'No response returned from MES.';
+      this.mesResponse_ = NO_MES_RESPONSE_TEXT;
     } finally {
       if (requestId === this.compileRequestId_) {
         this.isCompiling_ = false;
       }
     }
+  }
+
+  protected onExportToZipClick_() {
+    if (!this.hasRecordedArtifacts_() || !this.sessionData_) {
+      return;
+    }
+
+    const zipData = buildRecordingExportZip(
+        this.sessionData_, this.transcripts_, this.mesResponse_);
+    const blob = new Blob([zipData], {type: 'application/zip'});
+    const url = URL.createObjectURL(blob);
+
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = buildRecordingExportFilename(
+        this.sessionData_, this.transcripts_, this.mesResponse_);
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
   }
 }
 

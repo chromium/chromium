@@ -7,7 +7,7 @@ import 'chrome://context-hub/record_replay/record_replay.js';
 import {browserProxyFactory, PageHandlerRemote, SkillRecordingActionType} from 'chrome://context-hub/context_hub.mojom-webui.js';
 import type {PageRemote, SkillRecordingAction, SkillRecordingSessionData, SkillRecordingState} from 'chrome://context-hub/context_hub.mojom-webui.js';
 import type {RecordReplayElement} from 'chrome://context-hub/record_replay/record_replay.js';
-import {applyActionUpdate, applyTranscriptUpdate, formatTimestamp, getSafeScreenshotDataUrl, hasRecordedArtifacts, rehydrateRecordingState} from 'chrome://context-hub/record_replay/record_replay_utils.js';
+import {applyActionUpdate, applyTranscriptUpdate, buildRecordingExportFilename, buildRecordingExportZip, formatTimestamp, getSafeScreenshotDataUrl, hasRecordedArtifacts, NO_MES_RESPONSE_TEXT, rehydrateRecordingState} from 'chrome://context-hub/record_replay/record_replay_utils.js';
 import type {CrButtonElement} from 'chrome://resources/cr_elements/cr_button/cr_button.js';
 import {loadTimeData} from 'chrome://resources/js/load_time_data.js';
 import {PromiseResolver} from 'chrome://resources/js/promise_resolver.js';
@@ -414,6 +414,69 @@ suite('RecordReplay', () => {
          assertTrue(items[0]!.textContent.includes('snapshot item'));
          assertTrue(items[1]!.textContent.includes('live buffered'));
        });
+
+  test('exports recorded session as a zip download', async () => {
+    assertEquals(null, element.shadowRoot.querySelector('#export-zip-button'));
+
+    callbackRemote.onSkillRecordingStopped({
+      actions: [{
+        type: SkillRecordingActionType.kLeftClick,
+        description: 'Clicked Submit',
+        timestamp: {microseconds: 150000n},
+        currentUrl: 'https://example.com/',
+        screenshotDataUrl: 'data:image/jpeg;base64,/9j/4AAQ',
+        isLoadingScreenshot: false,
+      }],
+      transcripts: [{
+        text: 'click submit',
+        timestamp: {microseconds: 100000n},
+      }],
+      compiledPromptPreview: 'compiled preview',
+    });
+    await callbackRemote.$.flushForTesting();
+    await microtasksFinished();
+
+    const exportBtn =
+        element.shadowRoot.querySelector<CrButtonElement>('#export-zip-button');
+    assertTrue(!!exportBtn);
+
+    let createdBlob: Blob|null = null;
+    let revokedUrl: string|null = null;
+    let clickedDownload: string|null = null;
+
+    const origCreateObjectUrl = URL.createObjectURL;
+    const origRevokeObjectUrl = URL.revokeObjectURL;
+    const origAnchorClick = HTMLAnchorElement.prototype.click;
+
+    URL.createObjectURL = (obj: Blob|MediaSource) => {
+      createdBlob = obj as Blob;
+      return 'blob:test-export';
+    };
+    URL.revokeObjectURL = (url: string) => {
+      revokedUrl = url;
+    };
+    HTMLAnchorElement.prototype.click = function(this: HTMLAnchorElement) {
+      clickedDownload = this.download;
+    };
+
+    try {
+      exportBtn.click();
+      await microtasksFinished();
+    } finally {
+      URL.createObjectURL = origCreateObjectUrl;
+      URL.revokeObjectURL = origRevokeObjectUrl;
+      HTMLAnchorElement.prototype.click = origAnchorClick;
+    }
+
+    assertTrue(createdBlob !== null);
+    assertEquals('application/zip', (createdBlob as Blob).type);
+    assertTrue((createdBlob as Blob).size > 0);
+    assertEquals('blob:test-export', revokedUrl);
+    assertTrue(clickedDownload !== null);
+    assertTrue(
+        /^rnr_\d{4}-\d{2}-\d{2}_\d{2}-\d{2}-\d{2}_example-com\.zip$/.test(
+            clickedDownload as string));
+  });
 });
 
 suite('RecordReplayUtils', () => {
@@ -583,4 +646,163 @@ suite('RecordReplayUtils', () => {
         },
         stopped.transcripts));
   });
+
+  test(
+      'buildRecordingExportZip packs data, prompt, response, and screenshots',
+      () => {
+        // Parse local file headers from an uncompressed (STORE) ZIP buffer.
+        function parseStoredZip(bytes: Uint8Array): Map<string, Uint8Array> {
+          const view =
+              new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+          const decoder = new TextDecoder();
+          const files = new Map<string, Uint8Array>();
+          let offset = 0;
+          while (offset + 4 <= bytes.length &&
+                 view.getUint32(offset, true) === 0x04034b50) {
+            const compression = view.getUint16(offset + 8, true);
+            assertEquals(0, compression);
+            const size = view.getUint32(offset + 18, true);
+            const nameLen = view.getUint16(offset + 26, true);
+            const extraLen = view.getUint16(offset + 28, true);
+            const nameStart = offset + 30;
+            const dataStart = nameStart + nameLen + extraLen;
+            const name =
+                decoder.decode(bytes.subarray(nameStart, nameStart + nameLen));
+            files.set(name, bytes.subarray(dataStart, dataStart + size));
+            offset = dataStart + size;
+          }
+          // Verify central directory and EOCD signatures follow local entries.
+          assertEquals(0x02014b50, view.getUint32(offset, true));
+          assertEquals(0x06054b50, view.getUint32(bytes.length - 22, true));
+          assertEquals(files.size, view.getUint16(bytes.length - 12, true));
+          return files;
+        }
+
+        const jpegBytes = new Uint8Array([0xFF, 0xD8, 0xFF, 0xE0]);
+        const jpegBase64 = btoa(String.fromCharCode(...jpegBytes));
+        const sessionData: SkillRecordingSessionData = {
+          actions: [
+            {
+              type: SkillRecordingActionType.kLeftClick,
+              description: 'Clicked Submit',
+              timestamp: {microseconds: 150000n},
+              currentUrl: 'https://example.com/',
+              screenshotDataUrl: `data:image/jpeg;base64,${jpegBase64}`,
+              isLoadingScreenshot: false,
+            },
+            {
+              type: SkillRecordingActionType.kNavigation,
+              description: 'Navigated',
+              timestamp: {microseconds: 250000n},
+              currentUrl: 'https://example.com/done',
+              screenshotDataUrl: 'https://evil.example/not-a-data-url.jpg',
+              isLoadingScreenshot: false,
+            },
+          ],
+          transcripts: [{
+            text: 'click submit',
+            timestamp: {microseconds: 100000n},
+          }],
+          compiledPromptPreview: 'Step 1: Clicked Submit',
+        };
+        const transcripts = applyTranscriptUpdate(
+            [], [], 'click submit', {microseconds: 100000n}, true);
+
+        const zipBytes = buildRecordingExportZip(
+            sessionData, transcripts, 'Generated skill instructions');
+        const files = parseStoredZip(zipBytes);
+        const decoder = new TextDecoder();
+
+        assertEquals(4, files.size);
+        assertTrue(files.has('data.json'));
+        assertTrue(files.has('prompt.txt'));
+        assertTrue(files.has('mes_response.txt'));
+        assertTrue(files.has('action_1_screenshot.jpg'));
+        assertFalse(files.has('action_2_screenshot.jpg'));
+
+        const parsedJson = JSON.parse(decoder.decode(files.get('data.json')));
+        assertEquals(
+            '150000', parsedJson.sessionData.actions[0].timestamp.microseconds);
+        assertEquals(
+            'action_1_screenshot.jpg',
+            parsedJson.sessionData.actions[0].screenshotFile);
+        assertEquals(
+            undefined, parsedJson.sessionData.actions[0].screenshotDataUrl);
+        assertEquals(null, parsedJson.sessionData.actions[1].screenshotFile);
+        assertEquals(
+            undefined, parsedJson.sessionData.actions[1].screenshotDataUrl);
+        assertEquals('Generated skill instructions', parsedJson.mesResponse);
+        assertEquals(
+            'Step 1: Clicked Submit', decoder.decode(files.get('prompt.txt')));
+        assertEquals(
+            'Generated skill instructions',
+            decoder.decode(files.get('mes_response.txt')));
+        assertEquals(
+            Array.from(jpegBytes).join(','),
+            Array.from(files.get('action_1_screenshot.jpg')!).join(','));
+
+        // Without mesResponse, mes_response.txt is omitted.
+        const withoutMes = buildRecordingExportZip(sessionData, transcripts);
+        const filesWithoutMes = parseStoredZip(withoutMes);
+        assertFalse(filesWithoutMes.has('mes_response.txt'));
+        assertEquals(
+            undefined,
+            JSON.parse(decoder.decode(filesWithoutMes.get('data.json')))
+                .mesResponse);
+
+        // Sentinel NO_MES_RESPONSE_TEXT and whitespace-only strings are
+        // omitted from both data.json and mes_response.txt.
+        for (const ignoredMes of [NO_MES_RESPONSE_TEXT, '   \n\t  ']) {
+          const withIgnoredMes =
+              buildRecordingExportZip(sessionData, transcripts, ignoredMes);
+          const filesWithIgnoredMes = parseStoredZip(withIgnoredMes);
+          assertFalse(filesWithIgnoredMes.has('mes_response.txt'));
+          assertEquals(
+              undefined,
+              JSON.parse(decoder.decode(filesWithIgnoredMes.get('data.json')))
+                  .mesResponse);
+        }
+      });
+
+  test(
+      'buildRecordingExportFilename includes local date and title slug', () => {
+        const fixedDate = new Date(2026, 11, 4, 14, 5, 9);
+        const baseSession: SkillRecordingSessionData = {
+          actions: [{
+            type: SkillRecordingActionType.kLeftClick,
+            description: 'Clicked Submit',
+            timestamp: {microseconds: 150000n},
+            currentUrl: 'https://www.example.com/checkout?id=1',
+            screenshotDataUrl: null,
+            isLoadingScreenshot: false,
+          }],
+          transcripts: [],
+          compiledPromptPreview: '',
+        };
+
+        // Uses compiled skill heading when available.
+        assertEquals(
+            'rnr_2026-12-04_14-05-09_weekly-grocery-order.zip',
+            buildRecordingExportFilename(
+                baseSession, [], '# Weekly Grocery Order\nStep 1...',
+                fixedDate));
+
+        // Falls back to hostname (without www.) when not compiled.
+        assertEquals(
+            'rnr_2026-12-04_14-05-09_example-com.zip',
+            buildRecordingExportFilename(baseSession, [], '', fixedDate));
+
+        // Falls back to first final transcript for voice-only recordings.
+        const voiceOnly: SkillRecordingSessionData = {
+          actions: [],
+          transcripts: [],
+          compiledPromptPreview: '',
+        };
+        const transcripts = applyTranscriptUpdate(
+            [], [], 'Book flight to NYC!', {microseconds: 100000n}, true);
+        assertEquals(
+            'rnr_2026-12-04_14-05-09_book-flight-to-nyc.zip',
+            buildRecordingExportFilename(
+                voiceOnly, transcripts, '', fixedDate));
+      });
 });
