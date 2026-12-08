@@ -23,7 +23,7 @@
     "chrome://resources/*"
   ],
   "content_security_policy": {
-    "extension_pages": "script-src 'self' chrome://resources; object-src 'self';"
+    "extension_pages": "script-src 'self' chrome://resources; object-src 'self'; style-src 'self' 'unsafe-inline' chrome://resources https://fonts.googleapis.com; font-src 'self' chrome://resources https://fonts.gstatic.com;"
   },
   "externally_connectable": {
     // LINT.IfChange(AllowedOrigins)

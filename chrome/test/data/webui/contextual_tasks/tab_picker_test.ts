@@ -1186,7 +1186,7 @@ suite('TabPickerTest', () => {
     assertEquals('light', window.getComputedStyle(app).colorScheme);
     assertEquals(
         'rgb(255, 255, 255)', window.getComputedStyle(dialog).backgroundColor);
-    assertEquals('rgb(31, 31, 31)', window.getComputedStyle(item0).color);
+    assertEquals('rgb(10, 10, 10)', window.getComputedStyle(item0).color);
     assertEquals(
         'rgba(10, 10, 10, 0.08)',
         window.getComputedStyle(app.$.shareTabsTrigger).backgroundColor);
@@ -1258,6 +1258,123 @@ suite('TabPickerTest', () => {
 
     assertEquals(
         'Arial, sans-serif', window.getComputedStyle(item0).fontFamily);
+  });
+
+  test('Applies font family from font URL query param', async () => {
+    const originalUrl = window.location.href;
+    const cases: Array<{
+      query: string,
+      expectedFont: string,
+      expectedAttr: string,
+      expectedFontFamily: string,
+    }> =
+        [
+          {
+            query: '?font=google_sans',
+            expectedFont: 'google_sans',
+            expectedAttr: 'google_sans',
+            expectedFontFamily: '"Google Sans", Roboto, Arial, sans-serif',
+          },
+          {
+            query: '?font=google_sans_flex',
+            expectedFont: 'google_sans_flex',
+            expectedAttr: 'google_sans_flex',
+            expectedFontFamily: '"Google Sans Flex", Roboto, Arial, sans-serif',
+          },
+          {
+            query: '?font=arial',
+            expectedFont: 'arial',
+            expectedAttr: 'arial',
+            expectedFontFamily: 'Arial, sans-serif',
+          },
+          {
+            query: '?font=roboto',
+            expectedFont: 'roboto',
+            expectedAttr: 'roboto',
+            expectedFontFamily: 'Roboto, sans-serif',
+          },
+          {
+            query: '?cs=0',
+            expectedFont: '',
+            expectedAttr: '',
+            expectedFontFamily: 'Arial, sans-serif',
+          },
+          {
+            query: '?font=invalid',
+            expectedFont: '',
+            expectedAttr: '',
+            expectedFontFamily: 'Arial, sans-serif',
+          },
+        ];
+
+    app.remove();
+    loadTimeData.overrideValues({
+      contextualTasksSingleTabMenuItemEnabled: true,
+    });
+    let fontApp: TabPickerAppElement|undefined;
+    try {
+      for (const testCase of cases) {
+        window.history.replaceState({}, '', testCase.query);
+        testProxy.resetResolver('getRecentTabs');
+        fontApp = document.createElement('tab-picker-app');
+        document.body.appendChild(fontApp);
+        await testProxy.whenCalled('getRecentTabs');
+        fontApp.smartTabSharingVisible = true;
+        await microtasksFinished();
+
+        assertEquals(testCase.expectedFont, fontApp.font, testCase.query);
+        assertEquals(
+            testCase.expectedAttr, fontApp.getAttribute('font'),
+            testCase.query);
+
+        const singleTabItem =
+            fontApp.shadowRoot.querySelector<HTMLElement>('#singleTabItem');
+        assert(singleTabItem);
+
+        fontApp.$.shareTabsTrigger.click();
+        await microtasksFinished();
+        assertTrue(fontApp.$.tabMenu.open);
+
+        const flyoutItems =
+            fontApp.$.tabMenu.querySelectorAll<HTMLElement>('.dropdown-item');
+        assertEquals(4, flyoutItems.length);
+        const autoHeader = fontApp.$.tabMenu.querySelector<HTMLElement>(
+            '#automaticallyAddTabsHeader');
+        const manualHeader = fontApp.$.tabMenu.querySelector<HTMLElement>(
+            '#manuallyAddTabsHeader');
+        assert(autoHeader);
+        assert(manualHeader);
+
+        assertEquals(
+            testCase.expectedFontFamily,
+            window.getComputedStyle(fontApp.$.shareTabsTrigger).fontFamily,
+            testCase.query);
+        assertEquals(
+            testCase.expectedFontFamily,
+            window.getComputedStyle(singleTabItem).fontFamily, testCase.query);
+        for (const flyoutItem of flyoutItems) {
+          assertEquals(
+              testCase.expectedFontFamily,
+              window.getComputedStyle(flyoutItem).fontFamily, testCase.query);
+        }
+        assertEquals(
+            testCase.expectedFontFamily,
+            window.getComputedStyle(autoHeader).fontFamily, testCase.query);
+        assertEquals(
+            testCase.expectedFontFamily,
+            window.getComputedStyle(manualHeader).fontFamily, testCase.query);
+
+        fontApp.$.tabMenu.close();
+        fontApp.remove();
+        fontApp = undefined;
+      }
+    } finally {
+      fontApp?.remove();
+      loadTimeData.overrideValues({
+        contextualTasksSingleTabMenuItemEnabled: false,
+      });
+      window.history.replaceState({}, '', originalUrl);
+    }
   });
 
   test(

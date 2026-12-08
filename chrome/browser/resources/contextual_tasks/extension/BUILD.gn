@@ -185,6 +185,25 @@ generate_grd("build_color_scheme_grdp") {
   deps = [ ":bundle_color_scheme" ]
 }
 
+bundle_js("bundle_tab_picker_font") {
+  host = "chrome-extension://glbjnfimcajjenihimblfaponejbkoph"
+  input = rebase_path("$target_gen_dir/tsc", root_build_dir)
+  js_module_in_files = [ "tab_picker_font.js" ]
+  out_folder = "$target_gen_dir/tab_picker_font_bundled"
+  deps = [ ":build_ts" ]
+}
+
+generate_grd("build_tab_picker_font_grdp") {
+  grd_prefix = "contextual_tasks_extension"
+  out_grd = "$target_gen_dir/tab_picker_font_resources.grdp"
+  resource_path_prefix = "contextual_tasks_extension"
+  input_files_base_dir = rebase_path(target_gen_dir, root_build_dir)
+  input_files = [ "tab_picker_font_bundled/tab_picker_font.rollup.js" ]
+  resource_path_rewrites =
+      [ "tab_picker_font_bundled/tab_picker_font.rollup.js|tab_picker_font.js" ]
+  deps = [ ":bundle_tab_picker_font" ]
+}
+
 build_webui("build") {
   grd_prefix = "contextual_tasks_extension"
   grd_resource_path_prefix = "contextual_tasks_extension"
@@ -204,12 +223,14 @@ build_webui("build") {
     ":build_background_grdp",
     ":build_color_scheme_grdp",
     ":build_lens_chip_grdp",
+    ":build_tab_picker_font_grdp",
     ":build_tab_picker_grdp",
   ]
   extra_grdp_files = [
     "$target_gen_dir/background_resources.grdp",
     "$target_gen_dir/color_scheme_resources.grdp",
     "$target_gen_dir/lens_chip_resources.grdp",
+    "$target_gen_dir/tab_picker_font_resources.grdp",
     "$target_gen_dir/tab_picker_resources.grdp",
   ]
 
@@ -225,6 +246,7 @@ build_webui("build") {
     "tab_picker_app.html.ts",
     "tab_picker_app.ts",
     "tab_picker_browser_proxy.ts",
+    "tab_picker_font.ts",
   ]
 
   css_files = [
