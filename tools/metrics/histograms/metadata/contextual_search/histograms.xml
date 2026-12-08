@@ -55,10 +55,12 @@ chromium-metrics-reviews@google.com.
 
 <variants name="ContextualSearchFunnel">
   <variant name="AiModeButton"/>
+  <variant name="CanvasChip"/>
   <variant name="CreateImageChip"/>
   <variant name="DeepDiveChip"/>
   <variant name="DeepSearchChip"/>
   <variant name="PlusButton"/>
+  <variant name="PromptSuggestionChip"/>
   <variant name="RecentTabChip"/>
 </variants>
 

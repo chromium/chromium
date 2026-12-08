@@ -14,7 +14,7 @@ import {loadTimeData} from 'chrome://resources/js/load_time_data.js';
 import type {PropertyValues} from 'chrome://resources/lit/v3_0/lit.rollup.js';
 import {CrLitElement} from 'chrome://resources/lit/v3_0/lit.rollup.js';
 import type {FuseboxAction} from 'chrome://resources/mojo/components/omnibox/browser/fusebox_action.mojom-webui.js';
-import {QueryActionOverride} from 'chrome://resources/mojo/components/omnibox/browser/fusebox_action.mojom-webui.js';
+import {QueryActionOverride, SearchboxOverride} from 'chrome://resources/mojo/components/omnibox/browser/fusebox_action.mojom-webui.js';
 import {TabAttachmentSource} from 'chrome://resources/mojo/components/omnibox/browser/searchbox.mojom-webui.js';
 import {IconType} from 'chrome://resources/mojo/components/omnibox/browser/suggest_template_info.mojom-webui.js';
 
@@ -279,7 +279,12 @@ export class ActionChipsElement extends CrLitElement {
   protected onClick_(e: MouseEvent|KeyboardEvent): void {
     const index = Number((e.currentTarget as HTMLElement).dataset['index']);
     const chip = this.actionChips_[index]!;
-    switch (chip.suggestTemplateInfo.fuseboxAction?.preselectedTool) {
+    this.onActionChipClick_(chip, e);
+  }
+
+  private activateMetricsFunnel_(chip: ActionChip): void {
+    switch (chip.suggestTemplateInfo.fuseboxAction?.preselectedTool ??
+            ToolMode.kUnspecified) {
       case ToolMode.kImageGen:
         this.handler.activateMetricsFunnel('CreateImageChip');
         break;
@@ -304,7 +309,6 @@ export class ActionChipsElement extends CrLitElement {
       default:
         // Do nothing yet...
     }
-    this.onActionChipClick_(chip, e);
   }
 
   // Auxclick fires for all non-primary mouse buttons. Only handle middle clicks
@@ -340,6 +344,10 @@ export class ActionChipsElement extends CrLitElement {
             shiftKey: e.shiftKey,
           });
       return;
+    }
+    if (chip.suggestTemplateInfo.fuseboxAction?.searchboxOverride !==
+        SearchboxOverride.kUnspecified) {
+      this.activateMetricsFunnel_(chip);
     }
     const contextFiles: TabUpload[] = [];
     const tab = chip.tab;

@@ -123,11 +123,7 @@ suite('NewTabPageActionChipsTest', () => {
           ...chip,
           suggestTemplateInfo: createSuggestTemplateInfo({
             ...chip.suggestTemplateInfo,
-            fuseboxAction: fuseboxAction ? createFuseboxAction({
-              preselectedTool: ToolMode.kUnspecified,
-              preselectedModel: ModelMode.kUnspecified,
-              ...fuseboxAction,
-            }) :
+            fuseboxAction: fuseboxAction ? createFuseboxAction(fuseboxAction) :
                                            null,
           }),
         }));
@@ -219,6 +215,8 @@ suite('NewTabPageActionChipsTest', () => {
     assertEquals(1, event.detail.files.length);
     assertDeepEquals(expectedTab, event.detail.files[0]);
     assertEquals(undefined, event.detail.fuseboxAction);
+    assertEquals(
+        'RecentTabChip', await handler.whenCalled('activateMetricsFunnel'));
   });
 
   test('recent tab chip renders favicon', async () => {
@@ -356,6 +354,7 @@ suite('NewTabPageActionChipsTest', () => {
           secondaryText: '',
         },
         fuseboxAction: {
+          preselectedTool: ToolMode.kImageGen,
           queryActionOverride: QueryActionOverride.kDefault,
         },
         suggestion: 'click-direct',
@@ -368,6 +367,7 @@ suite('NewTabPageActionChipsTest', () => {
           secondaryText: '',
         },
         fuseboxAction: {
+          preselectedTool: ToolMode.kImageGen,
           queryActionOverride: QueryActionOverride.kPaste,
         },
         suggestion: 'click-paste',
@@ -386,13 +386,44 @@ suite('NewTabPageActionChipsTest', () => {
     chip0.click();
     assertEquals(
         'click-direct', (await handler.whenCalled('navigateToAim'))[0]);
+    assertEquals(0, handler.getCallCount('activateMetricsFunnel'));
 
     const whenActionChipClicked = eventToPromise<ActionChipClickEvent>(
         'action-chip-click', document.body);
     chip1.click();
     const event = await whenActionChipClicked;
     assertEquals('click-paste', event.detail.suggestion);
+    assertEquals(
+        'CreateImageChip', await handler.whenCalled('activateMetricsFunnel'));
   });
+
+  test(
+      'skips funnel activation for unspecified searchboxOverride', async () => {
+        await initializeChips({
+          actionChips: [{
+            suggestTemplateInfo: {
+              typeIcon: IconType.kBanana,
+              primaryText: 'Unsupported surface',
+              secondaryText: '',
+            },
+            fuseboxAction: {
+              preselectedTool: ToolMode.kImageGen,
+              searchboxOverride: SearchboxOverride.kUnspecified,
+            },
+            suggestion: 'unsupported-surface',
+            tab: null,
+          }],
+        });
+
+        const chip =
+            chips.shadowRoot.querySelector<HTMLDivElement>('.icon-type-banana');
+        assertTrue(!!chip);
+        const whenActionChipClicked = eventToPromise<ActionChipClickEvent>(
+            'action-chip-click', document.body);
+        chip.click();
+        await whenActionChipClicked;
+        assertEquals(0, handler.getCallCount('activateMetricsFunnel'));
+      });
 
   suite('metrics collection', () => {
     let metrics: MetricsTracker;
@@ -436,6 +467,7 @@ suite('NewTabPageActionChipsTest', () => {
         preselectedTool: ToolMode.kImageGen,
       },
       suggestion: 'Suggestion for image',
+      expectedFunnel: 'CreateImageChip',
     },
      {
        name: 'deep search',
@@ -445,6 +477,7 @@ suite('NewTabPageActionChipsTest', () => {
          preselectedTool: ToolMode.kDeepSearch,
        },
        suggestion: 'Suggestion for deep search',
+       expectedFunnel: 'DeepSearchChip',
      },
      {
        name: 'tab context',
@@ -452,6 +485,7 @@ suite('NewTabPageActionChipsTest', () => {
        iconClass: '.icon-type-favicon',
        fuseboxAction: {},
        suggestion: 'Suggestion for recent tab',
+       expectedFunnel: 'RecentTabChip',
      },
      {
        name: 'deep dive',
@@ -459,6 +493,7 @@ suite('NewTabPageActionChipsTest', () => {
        iconClass: '.icon-type-sub-arrow-right',
        fuseboxAction: {},
        suggestion: 'Suggestion for deep dive',
+       expectedFunnel: 'DeepDiveChip',
      },
      {
        name: 'canvas',
@@ -468,6 +503,7 @@ suite('NewTabPageActionChipsTest', () => {
          preselectedTool: ToolMode.kCanvas,
        },
        suggestion: 'Suggestion for canvas',
+       expectedFunnel: 'CanvasChip',
      },
      {
        name: 'conversation starter',
@@ -479,6 +515,7 @@ suite('NewTabPageActionChipsTest', () => {
          searchboxOverride: SearchboxOverride.kComposebox,
        },
        suggestion: '',
+       expectedFunnel: 'PromptSuggestionChip',
      },
      {
        name: 'brainstorm',
@@ -488,6 +525,7 @@ suite('NewTabPageActionChipsTest', () => {
          preferredInventory: SuggestInventory.kBrainstorm,
        },
        suggestion: '',
+       expectedFunnel: undefined,
      },
      {
        name: 'attach file',
@@ -497,6 +535,7 @@ suite('NewTabPageActionChipsTest', () => {
          preselectedInputSource: InputSource.kInputSourceGallery,
        },
        suggestion: '',
+       expectedFunnel: undefined,
      },
      {
        name: 'help me learn',
@@ -506,6 +545,7 @@ suite('NewTabPageActionChipsTest', () => {
          preferredInventory: SuggestInventory.kHelpMeLearn,
        },
        suggestion: '',
+       expectedFunnel: undefined,
      },
      {
        name: 'write or edit',
@@ -515,15 +555,19 @@ suite('NewTabPageActionChipsTest', () => {
          preferredInventory: SuggestInventory.kWriteOrEdit,
        },
        suggestion: '',
+       expectedFunnel: undefined,
      },
-    ].forEach(({name, iconType, iconClass, fuseboxAction, suggestion}) => {
+    ].forEach(({
+                name,
+                iconType,
+                iconClass,
+                fuseboxAction,
+                suggestion,
+                expectedFunnel,
+              }) => {
       test(`${name} chip triggers chip click event`, async () => {
-        const expectedFuseboxAction = fuseboxAction ? createFuseboxAction({
-          preselectedTool: ToolMode.kUnspecified,
-          preselectedModel: ModelMode.kUnspecified,
-          ...fuseboxAction,
-        }) :
-                                                      null;
+        const expectedFuseboxAction =
+            fuseboxAction ? createFuseboxAction(fuseboxAction) : null;
         await initializeChips({
           actionChips: [{
             suggestTemplateInfo: {
@@ -547,6 +591,13 @@ suite('NewTabPageActionChipsTest', () => {
         assertEquals(suggestion, event.detail.suggestion);
         if (expectedFuseboxAction) {
           assertDeepEquals(expectedFuseboxAction, event.detail.fuseboxAction);
+        }
+        if (expectedFunnel) {
+          assertEquals(
+              expectedFunnel,
+              await handler.whenCalled('activateMetricsFunnel'));
+        } else {
+          assertEquals(0, handler.getCallCount('activateMetricsFunnel'));
         }
         assertEquals(1, metrics.count('NewTabPage.ActionChips.Click2'));
         assertEquals(
