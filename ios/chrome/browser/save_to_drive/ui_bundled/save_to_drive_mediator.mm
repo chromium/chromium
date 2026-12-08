@@ -5,7 +5,6 @@
 #import "ios/chrome/browser/save_to_drive/ui_bundled/save_to_drive_mediator.h"
 
 #import "base/metrics/histogram_functions.h"
-#import "base/not_fatal_until.h"
 #import "base/strings/sys_string_conversions.h"
 #import "components/policy/core/common/policy_pref_names.h"
 #import "components/prefs/pref_service.h"
@@ -120,7 +119,7 @@ void StorageQuotaCompletionHelper(__weak SaveToDriveMediator* mediator,
     _authServiceObserverBridge =
         std::make_unique<AuthenticationServiceObserverBridge>(
             authenticationService, self);
-    CHECK(authenticationService->SigninEnabled(), base::NotFatalUntil::M152);
+    CHECK(authenticationService->SigninEnabled());
   }
   return self;
 }

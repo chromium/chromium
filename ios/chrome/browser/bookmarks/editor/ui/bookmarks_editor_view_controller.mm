@@ -394,7 +394,7 @@ const CGFloat kEstimatedTableSectionFooterHeight = 40;
 
 - (UITableViewCell*)tableView:(UITableView*)tableView
         cellForRowAtIndexPath:(NSIndexPath*)indexPath {
-  CHECK_EQ(tableView, self.tableView, base::NotFatalUntil::M152);
+  CHECK_EQ(tableView, self.tableView);
   UITableViewCell* cell = [super tableView:tableView
                      cellForRowAtIndexPath:indexPath];
   NSInteger type = [self.tableViewModel itemTypeForIndexPath:indexPath];
@@ -413,7 +413,7 @@ const CGFloat kEstimatedTableSectionFooterHeight = 40;
 
 - (void)tableView:(UITableView*)tableView
     didSelectRowAtIndexPath:(NSIndexPath*)indexPath {
-  CHECK_EQ(tableView, self.tableView, base::NotFatalUntil::M152);
+  CHECK_EQ(tableView, self.tableView);
   if ([self.tableViewModel itemTypeForIndexPath:indexPath] == ItemTypeFolder) {
     [self moveBookmark];
   }

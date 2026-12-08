@@ -17,7 +17,6 @@
 #import "base/memory/raw_ptr.h"
 #import "base/memory/weak_ptr.h"
 #import "base/metrics/histogram_functions.h"
-#import "base/not_fatal_until.h"
 #import "base/scoped_observation.h"
 #import "base/strings/sys_string_conversions.h"
 #import "base/trace_event/trace_event.h"
@@ -654,7 +653,7 @@ constexpr CGFloat kSnackbarFloatingBottomMargin = 10.0;
 }
 
 - (void)dealloc {
-  CHECK(!self.started, base::NotFatalUntil::M152);
+  CHECK(!self.started);
 }
 
 #pragma mark - Public

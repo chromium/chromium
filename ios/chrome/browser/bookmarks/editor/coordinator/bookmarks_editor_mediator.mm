@@ -68,11 +68,10 @@
                   profile:(ProfileIOS*)profile {
   self = [super init];
   if (self) {
-    CHECK(bookmarkModel, base::NotFatalUntil::M152);
-    CHECK(bookmarkModel->loaded(), base::NotFatalUntil::M152);
-    CHECK(bookmarkNode, base::NotFatalUntil::M152);
-    CHECK(bookmarkNode->is_url(), base::NotFatalUntil::M152)
-        << "Type: " << bookmarkNode->type();
+    CHECK(bookmarkModel);
+    CHECK(bookmarkModel->loaded());
+    CHECK(bookmarkNode);
+    CHECK(bookmarkNode->is_url()) << "Type: " << bookmarkNode->type();
     _bookmarkModel = bookmarkModel->AsWeakPtr();
     _bookmark = bookmarkNode;
     _folder = bookmarkNode->parent();
@@ -135,8 +134,8 @@
 
 // Change the folder of this editor and update the view.
 - (void)changeFolder:(const bookmarks::BookmarkNode*)folder {
-  CHECK(folder, base::NotFatalUntil::M152);
-  CHECK(folder->is_folder(), base::NotFatalUntil::M152);
+  CHECK(folder);
+  CHECK(folder->is_folder());
   [self setFolder:folder];
   [self updateFolderLabel];
 }
@@ -240,7 +239,7 @@
 
   GURL url = bookmark_utils_ios::ConvertUserDataToGURL(URLString);
   // If the URL was not valid, the `save` message shouldn't have been sent.
-  CHECK(url.is_valid(), base::NotFatalUntil::M152);
+  CHECK(url.is_valid());
 
   // Tell delegate if bookmark name or title has been changed.
   if ([self bookmark] &&

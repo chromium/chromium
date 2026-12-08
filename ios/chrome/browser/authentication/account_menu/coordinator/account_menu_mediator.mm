@@ -121,7 +121,7 @@
                                 URL:(const GURL&)url
                prepareChangeProfile:(ProceduralBlock)prepareChangeProfile
                      avatarProvider:(signin::AvatarProvider*)avatarProvider {
-  CHECK(authService->SigninEnabled(), base::NotFatalUntil::M152);
+  CHECK(authService->SigninEnabled());
   self = [super init];
   if (self) {
     CHECK(syncService);
@@ -167,7 +167,7 @@
 }
 
 - (void)dealloc {
-  CHECK(!_authenticationService, base::NotFatalUntil::M152);
+  CHECK(!_authenticationService);
 }
 
 - (void)disconnect {

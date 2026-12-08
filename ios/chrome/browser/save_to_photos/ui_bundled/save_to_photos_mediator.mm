@@ -152,8 +152,7 @@ NSString* const kGooglePhotosAppURLScheme = @"googlephotos";
     _googleOneHandler = googleOneHandler;
 
     CHECK(_identityManager->HasPrimaryAccount(signin::ConsentLevel::kSignin) ||
-              base::FeatureList::IsEnabled(kIOSSaveToPhotosSignedOut),
-          base::NotFatalUntil::M152);
+          base::FeatureList::IsEnabled(kIOSSaveToPhotosSignedOut));
     _identityManagerObserver =
         std::make_unique<signin::IdentityManagerObserverBridge>(
             _identityManager, self);
@@ -161,7 +160,7 @@ NSString* const kGooglePhotosAppURLScheme = @"googlephotos";
     _authServiceObserverBridge =
         std::make_unique<AuthenticationServiceObserverBridge>(
             authenticationService, self);
-    CHECK(authenticationService->SigninEnabled(), base::NotFatalUntil::M152);
+    CHECK(authenticationService->SigninEnabled());
   }
   return self;
 }

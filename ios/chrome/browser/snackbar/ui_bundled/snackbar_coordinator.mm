@@ -171,12 +171,12 @@
 #pragma mark - SnackbarViewDelegate
 
 - (void)snackbarViewDidTapActionButton:(SnackbarView*)snackbarView {
-  CHECK_EQ(snackbarView, _snackbarView, base::NotFatalUntil::M152);
+  CHECK_EQ(snackbarView, _snackbarView);
   [self dismissSnackbar:snackbarView animated:YES];
 }
 
 - (void)snackbarViewDidRequestDismissal:(SnackbarView*)snackbarView {
-  CHECK_EQ(snackbarView, _snackbarView, base::NotFatalUntil::M152);
+  CHECK_EQ(snackbarView, _snackbarView);
   [self dismissSnackbar:snackbarView animated:YES];
 }
 

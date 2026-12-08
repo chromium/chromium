@@ -34,9 +34,9 @@ using bookmarks::BookmarkNode;
                      parentDataSource:
                          (id<BookmarksFolderChooserParentDataSource>)
                              parentDataSource {
-  CHECK(bookmarkModel, base::NotFatalUntil::M152);
-  CHECK(bookmarkModel->loaded(), base::NotFatalUntil::M152);
-  CHECK(parentDataSource, base::NotFatalUntil::M152);
+  CHECK(bookmarkModel);
+  CHECK(bookmarkModel->loaded());
+  CHECK(parentDataSource);
 
   self = [super init];
   if (self) {
@@ -68,7 +68,7 @@ using bookmarks::BookmarkNode;
     case BookmarkStorageType::kAccount:
       return _bookmarkModel->account_mobile_node();
   }
-  NOTREACHED(base::NotFatalUntil::M152);
+  NOTREACHED();
 }
 
 - (std::vector<int64_t>)visibleFolderNodeIds {
@@ -96,7 +96,7 @@ using bookmarks::BookmarkNode;
 
 - (void)bookmarkModelLoaded {
   // The bookmark model is assumed to be loaded when this controller is created.
-  NOTREACHED(base::NotFatalUntil::M152);
+  NOTREACHED();
 }
 
 - (void)didChangeNode:(const bookmarks::BookmarkNode*)bookmarkNode {

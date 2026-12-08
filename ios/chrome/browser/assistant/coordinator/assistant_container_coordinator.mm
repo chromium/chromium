@@ -495,8 +495,7 @@ enum class TransitionState {
 - (UIViewController<AssistantContainerPresenter>*)presenter {
   if (IsUseSceneViewControllerEnabled()) {
     CHECK([self.baseViewController
-              conformsToProtocol:@protocol(AssistantContainerPresenter)],
-          base::NotFatalUntil::M152);
+        conformsToProtocol:@protocol(AssistantContainerPresenter)]);
   }
   if ([self.baseViewController
           conformsToProtocol:@protocol(AssistantContainerPresenter)]) {

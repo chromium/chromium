@@ -235,18 +235,16 @@ using bookmarks::BookmarkNode;
     }
     // If new folders are allowed, we need to offset by 1 to get the right
     // BookmarkNode from folders.
-    CHECK(folderIndex > 0, base::NotFatalUntil::M152);
+    CHECK(folderIndex > 0);
     folderIndex--;
   }
 
   int64_t folderId = 0;
   if (sectionID == SectionIdentifierAccountBookmarks) {
-    CHECK(folderIndex < _accountFolderNodeIds.size(),
-          base::NotFatalUntil::M152);
+    CHECK(folderIndex < _accountFolderNodeIds.size());
     folderId = _accountFolderNodeIds[folderIndex];
   } else {
-    CHECK(folderIndex < _localOrSyncableFolderNodeIds.size(),
-          base::NotFatalUntil::M152);
+    CHECK(folderIndex < _localOrSyncableFolderNodeIds.size());
     folderId = _localOrSyncableFolderNodeIds[folderIndex];
   }
   const BookmarkNode* folder =
@@ -301,7 +299,7 @@ using bookmarks::BookmarkNode;
 
 - (void)updateSearchResultsForSearchController:
     (UISearchController*)searchController {
-  CHECK_EQ(_searchController, searchController, base::NotFatalUntil::M152);
+  CHECK_EQ(_searchController, searchController);
   _searchTerm = searchController.searchBar.text;
 
   if (_searchTerm.length == 0) {
@@ -460,7 +458,7 @@ using bookmarks::BookmarkNode;
       }
       // The root node is not shown as a folder, so top level folders have a
       // level strictly positive.
-      CHECK(level > 0, base::NotFatalUntil::M152);
+      CHECK(level > 0);
       folderItem.indentationLevel = level - 1;
     }
     [self.tableViewModel addItem:folderItem toSectionWithIdentifier:sectionID];

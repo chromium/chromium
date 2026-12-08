@@ -101,13 +101,13 @@ typedef NS_ENUM(NSInteger, ItemType) {
                 authenticationService:(AuthenticationService*)authService
                           syncService:(syncer::SyncService*)syncService
                               browser:(Browser*)browser {
-  CHECK(bookmarkModel, base::NotFatalUntil::M152);
-  CHECK(bookmarkModel->loaded(), base::NotFatalUntil::M152);
-  CHECK(parentFolder, base::NotFatalUntil::M152);
+  CHECK(bookmarkModel);
+  CHECK(bookmarkModel->loaded());
+  CHECK(parentFolder);
   if (folder) {
-    CHECK(!bookmarkModel->is_permanent_node(folder), base::NotFatalUntil::M152);
+    CHECK(!bookmarkModel->is_permanent_node(folder));
   }
-  CHECK(browser, base::NotFatalUntil::M152);
+  CHECK(browser);
 
   UITableViewStyle style = ChromeTableViewStyle();
   self = [super initWithStyle:style];
@@ -141,7 +141,7 @@ typedef NS_ENUM(NSInteger, ItemType) {
 }
 
 - (void)dealloc {
-  CHECK(!_parentFolder, base::NotFatalUntil::M152);
+  CHECK(!_parentFolder);
 }
 
 #pragma mark - Public
@@ -189,7 +189,7 @@ typedef NS_ENUM(NSInteger, ItemType) {
 }
 
 - (void)updateParentFolder:(const BookmarkNode*)parent {
-  CHECK(parent, base::NotFatalUntil::M152);
+  CHECK(parent);
   _parentFolder = parent;
   _manuallyChangedTheFolder = YES;
   [self updateParentFolderState];
@@ -282,8 +282,8 @@ typedef NS_ENUM(NSInteger, ItemType) {
     return;
   }
   self.UIDisabled = YES;
-  CHECK(_editingExistingFolder, base::NotFatalUntil::M152);
-  CHECK(_folder, base::NotFatalUntil::M152);
+  CHECK(_editingExistingFolder);
+  CHECK(_folder);
   base::RecordAction(
       base::UserMetricsAction("MobileBookmarksFolderEditorDeletedFolder"));
   bookmark_utils_ios::NodeSet editedNodes;
@@ -300,15 +300,15 @@ typedef NS_ENUM(NSInteger, ItemType) {
     return;
   }
   self.UIDisabled = YES;
-  CHECK(_parentFolder, base::NotFatalUntil::M152);
+  CHECK(_parentFolder);
   base::RecordAction(
       base::UserMetricsAction("MobileBookmarksFolderEditorSaved"));
   NSString* folderString = _titleItem.text;
-  CHECK(folderString.length > 0, base::NotFatalUntil::M152);
+  CHECK(folderString.length > 0);
   std::u16string folderTitle = base::SysNSStringToUTF16(folderString);
 
   if (_editingExistingFolder) {
-    CHECK(_folder, base::NotFatalUntil::M152);
+    CHECK(_folder);
     // Tell delegate if folder title has been changed.
     if (_folder->GetTitle() != folderTitle) {
       [self.delegate bookmarksFolderEditorWillCommitTitleChange:self];
@@ -329,7 +329,7 @@ typedef NS_ENUM(NSInteger, ItemType) {
       _folder = bookmarksVector[0];
     }
   } else {
-    CHECK(!_folder, base::NotFatalUntil::M152);
+    CHECK(!_folder);
     _folder = _bookmarkModel->AddFolder(
         _parentFolder, _parentFolder->children().size(), folderTitle);
   }
@@ -361,7 +361,7 @@ typedef NS_ENUM(NSInteger, ItemType) {
 
 - (void)bookmarkModelLoaded {
   // The bookmark model is assumed to be loaded when this controller is created.
-  NOTREACHED(base::NotFatalUntil::M152);
+  NOTREACHED();
 }
 
 - (void)didChangeNode:(const BookmarkNode*)bookmarkNode {
@@ -381,7 +381,7 @@ typedef NS_ENUM(NSInteger, ItemType) {
     return;
   }
   if (bookmarkNode == _folder) {
-    CHECK_EQ(oldParent, _parentFolder, base::NotFatalUntil::M152);
+    CHECK_EQ(oldParent, _parentFolder);
     _parentFolder = newParent;
     [self updateParentFolderState];
   }
@@ -458,7 +458,7 @@ typedef NS_ENUM(NSInteger, ItemType) {
 
 - (void)tableView:(UITableView*)tableView
     didSelectRowAtIndexPath:(NSIndexPath*)indexPath {
-  CHECK_EQ(tableView, self.tableView, base::NotFatalUntil::M152);
+  CHECK_EQ(tableView, self.tableView);
   [tableView deselectRowAtIndexPath:indexPath animated:YES];
   if (self.UIDisabled) {
     return;

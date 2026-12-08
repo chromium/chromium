@@ -56,7 +56,7 @@
                                 parentFolderNode:
                                     (const bookmarks::BookmarkNode*)
                                         parentFolder {
-  CHECK(parentFolder, base::NotFatalUntil::M152);
+  CHECK(parentFolder);
   self = [super initWithBaseViewController:navigationController
                                    browser:browser];
   if (self) {
@@ -71,8 +71,8 @@
                                    browser:(Browser*)browser
                                 folderNode:
                                     (const bookmarks::BookmarkNode*)folder {
-  CHECK(folder, base::NotFatalUntil::M152);
-  CHECK(folder->parent(), base::NotFatalUntil::M152);
+  CHECK(folder);
+  CHECK(folder->parent());
   self = [super initWithBaseViewController:baseViewController browser:browser];
   if (self) {
     _folderNode = folder;
@@ -82,7 +82,7 @@
 }
 
 - (void)dealloc {
-  CHECK(!_viewController, base::NotFatalUntil::M152);
+  CHECK(!_viewController);
 }
 
 #pragma mark - Chrome Coordinator
@@ -110,7 +110,7 @@
   if (_baseNavigationController) {
     [_baseNavigationController pushViewController:_viewController animated:YES];
   } else {
-    CHECK(!_navigationController, base::NotFatalUntil::M152);
+    CHECK(!_navigationController);
     _navigationController = [[BookmarkNavigationController alloc]
         initWithRootViewController:_viewController];
     _navigationController.modalPresentationStyle = UIModalPresentationFormSheet;
@@ -132,7 +132,7 @@
   // Stop child coordinator before stopping `self`.
   [self stopBookmarksFolderChooserCoordinator];
 
-  CHECK(_viewController, base::NotFatalUntil::M152);
+  CHECK(_viewController);
   _viewController.UIDisabled = YES;
   if (_navigationController) {
     // If the navigation controller is already being interactively dismissed by
@@ -174,7 +174,7 @@
 #pragma mark - BookmarksFolderEditorCoordinator
 
 - (BOOL)canDismiss {
-  CHECK(_viewController, base::NotFatalUntil::M152);
+  CHECK(_viewController);
   return [_viewController canDismiss];
 }
 
@@ -215,7 +215,7 @@
     (BookmarksFolderEditorViewController*)folderEditor {
   // Deleting the folder is only allowed when the user is editing an existing
   // folder.
-  CHECK(_folderNode, base::NotFatalUntil::M152);
+  CHECK(_folderNode);
   [_delegate bookmarksFolderEditorCoordinatorShouldStop:self];
 }
 
@@ -241,8 +241,8 @@
             (BookmarksFolderChooserCoordinator*)coordinator
                                  withSelectedFolder:
                                      (const bookmarks::BookmarkNode*)folder {
-  CHECK(_folderChooserCoordinator, base::NotFatalUntil::M152);
-  CHECK(folder, base::NotFatalUntil::M152);
+  CHECK(_folderChooserCoordinator);
+  CHECK(folder);
   [self stopBookmarksFolderChooserCoordinator];
 
   [_viewController updateParentFolder:folder];
@@ -250,7 +250,7 @@
 
 - (void)bookmarksFolderChooserCoordinatorDidCancel:
     (BookmarksFolderChooserCoordinator*)coordinator {
-  CHECK(_folderChooserCoordinator, base::NotFatalUntil::M152);
+  CHECK(_folderChooserCoordinator);
   [self stopBookmarksFolderChooserCoordinator];
 }
 

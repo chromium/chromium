@@ -67,7 +67,7 @@
     _authServiceObserverBridge =
         std::make_unique<AuthenticationServiceObserverBridge>(
             authenticationService, self);
-    CHECK(authenticationService->SigninEnabled(), base::NotFatalUntil::M152);
+    CHECK(authenticationService->SigninEnabled());
   }
   return self;
 }

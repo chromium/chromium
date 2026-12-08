@@ -8,7 +8,6 @@
 
 #import "base/check.h"
 #import "base/functional/callback_helpers.h"
-#import "base/not_fatal_until.h"
 #import "base/task/bind_post_task.h"
 #import "components/password_manager/core/browser/import/import_results.h"
 #import "components/password_manager/core/browser/ui/saved_passwords_presenter.h"
@@ -114,8 +113,7 @@ bool ImportBlockedByPolicy(const PrefService* pref_service,
   _consumer = consumer;
 
   // Sign-in is required as a first step in the import flow.
-  CHECK(_identityManager->HasPrimaryAccount(signin::ConsentLevel::kSignin),
-        base::NotFatalUntil::M152);
+  CHECK(_identityManager->HasPrimaryAccount(signin::ConsentLevel::kSignin));
   [_consumer
       setUserEmail:_identityManager
                        ->GetPrimaryAccountInfo(signin::ConsentLevel::kSignin)

@@ -103,7 +103,7 @@
 }
 
 - (void)dealloc {
-  CHECK(!_mediator, base::NotFatalUntil::M152);
+  CHECK(!_mediator);
 }
 
 - (void)stopAnimated:(BOOL)animated {
@@ -440,7 +440,7 @@
 #pragma mark - AccountPickerMediatorDelegate
 
 - (void)accountPickerMediatorWantsToBeStopped:(AccountPickerMediator*)mediator {
-  CHECK_EQ(mediator, _mediator, base::NotFatalUntil::M152);
+  CHECK_EQ(mediator, _mediator);
   [self.delegate accountPickerCoordinatorWantsToBeStopped:self];
 }
 

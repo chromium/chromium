@@ -9,7 +9,7 @@
 namespace bookmarks {
 UndoManagerBridge::UndoManagerBridge(id<UndoManagerBridgeObserver> observer)
     : observer_(observer) {
-  CHECK(observer, base::NotFatalUntil::M152);
+  CHECK(observer);
 }
 
 void UndoManagerBridge::OnUndoManagerStateChange() {

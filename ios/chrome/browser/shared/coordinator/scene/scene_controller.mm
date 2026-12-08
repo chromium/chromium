@@ -584,7 +584,7 @@ UrlLoadParams UpdateParamsForDinoGame(UrlLoadParams params) {
 #pragma mark - NSObject
 
 - (void)dealloc {
-  CHECK(!self.browserLifecycleManager, base::NotFatalUntil::M152);
+  CHECK(!self.browserLifecycleManager);
 }
 
 #pragma mark - SceneStateObserver

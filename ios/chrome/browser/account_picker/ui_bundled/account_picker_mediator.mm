@@ -31,7 +31,7 @@
 }
 
 - (void)dealloc {
-  CHECK(!_authenticationService, base::NotFatalUntil::M152);
+  CHECK(!_authenticationService);
 }
 
 #pragma mark - AccountPickerMediator

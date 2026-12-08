@@ -14,8 +14,8 @@ BookmarkModelBridge::BookmarkModelBridge(
     id<BookmarkModelBridgeObserver> observer,
     bookmarks::BookmarkModel* model)
     : observer_(observer) {
-  CHECK(observer_, base::NotFatalUntil::M152);
-  CHECK(model, base::NotFatalUntil::M152);
+  CHECK(observer_);
+  CHECK(model);
   model_observation_.Observe(model);
 }
 

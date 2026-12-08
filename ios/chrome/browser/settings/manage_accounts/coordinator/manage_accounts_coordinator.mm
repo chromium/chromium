@@ -98,7 +98,7 @@ using signin_metrics::PromoAction;
 }
 
 - (void)dealloc {
-  CHECK(!_mediator, base::NotFatalUntil::M152);
+  CHECK(!_mediator);
 }
 
 - (void)start {
@@ -259,7 +259,7 @@ using signin_metrics::PromoAction;
 
 - (void)manageAccountsMediatorWantsToBeStopped:
     (ManageAccountsMediator*)manageAccountsMediator {
-  CHECK_EQ(_mediator, manageAccountsMediator, base::NotFatalUntil::M152);
+  CHECK_EQ(_mediator, manageAccountsMediator);
   [self closeSettings];
 }
 

@@ -167,7 +167,7 @@ bool IsABookmarkNodeSectionForIdentifier(
                   bookmarkModel:(bookmarks::BookmarkModel*)bookmarkModel
                   displayedNode:(const BookmarkNode*)displayedNode {
   if ((self = [super init])) {
-    CHECK(browser, base::NotFatalUntil::M152);
+    CHECK(browser);
     CHECK(displayedNode);
     CHECK(bookmarkModel);
     CHECK(bookmarkModel->loaded());
@@ -180,7 +180,7 @@ bool IsABookmarkNodeSectionForIdentifier(
 }
 
 - (void)startMediating {
-  CHECK(self.consumer, base::NotFatalUntil::M152);
+  CHECK(self.consumer);
 
   // Set up observers.
   ProfileIOS* profile = [self originalProfile];
@@ -413,10 +413,8 @@ bool IsABookmarkNodeSectionForIdentifier(
   SigninPromoViewMediator* signinPromoViewMediator =
       self.bookmarkPromoController.signinPromoViewMediator;
   if (self.promoVisible) {
-    CHECK(
-        ![self.consumer.tableViewModel
-            hasSectionForSectionIdentifier:BookmarksHomeSectionIdentifierPromo],
-        base::NotFatalUntil::M152);
+    CHECK(![self.consumer.tableViewModel
+        hasSectionForSectionIdentifier:BookmarksHomeSectionIdentifierPromo]);
     [self.consumer.tableViewModel
         insertSectionWithIdentifier:BookmarksHomeSectionIdentifierPromo
                             atIndex:0];
@@ -443,10 +441,8 @@ bool IsABookmarkNodeSectionForIdentifier(
   } else {
     [signinPromoViewMediator signinPromoViewIsHidden];
 
-    CHECK(
-        [self.consumer.tableViewModel
-            hasSectionForSectionIdentifier:BookmarksHomeSectionIdentifierPromo],
-        base::NotFatalUntil::M152);
+    CHECK([self.consumer.tableViewModel
+        hasSectionForSectionIdentifier:BookmarksHomeSectionIdentifierPromo]);
     [self.consumer.tableViewModel
         removeSectionWithIdentifier:BookmarksHomeSectionIdentifierPromo];
   }
@@ -480,7 +476,7 @@ bool IsABookmarkNodeSectionForIdentifier(
 }
 
 - (void)setCurrentlyInEditMode:(BOOL)currentlyInEditMode {
-  CHECK(self.consumer.tableView, base::NotFatalUntil::M152);
+  CHECK(self.consumer.tableView);
 
   // If not in editing mode but the tableView's editing is ON, it means the
   // table is waiting for a swipe-to-delete confirmation.  In this case, we need
@@ -528,7 +524,7 @@ bool IsABookmarkNodeSectionForIdentifier(
 // Instances of this class automatically observe the bookmark model.
 // The bookmark model has loaded.
 - (void)bookmarkModelLoaded {
-  NOTREACHED(base::NotFatalUntil::M152);
+  NOTREACHED();
 }
 
 // The node has changed, but not its children.
@@ -584,7 +580,7 @@ bool IsABookmarkNodeSectionForIdentifier(
 // `node` will be deleted from `folder`.
 - (void)willDeleteNode:(const BookmarkNode*)node
             fromFolder:(const BookmarkNode*)folder {
-  CHECK(node, base::NotFatalUntil::M152);
+  CHECK(node);
   if (self.displayedNode && self.displayedNode->HasAncestor(node)) {
     self.displayedNode = nullptr;
     [self.consumer closeThisFolder];
@@ -604,7 +600,7 @@ bool IsABookmarkNodeSectionForIdentifier(
 
 - (void)didChangeFaviconForNode:(const BookmarkNode*)bookmarkNode {
   // Only urls have favicons.
-  CHECK(bookmarkNode->is_url(), base::NotFatalUntil::M152);
+  CHECK(bookmarkNode->is_url());
 
   // Update image of corresponding cell.
   BookmarksHomeNodeItem* nodeItem = [self itemForNode:bookmarkNode];
@@ -925,7 +921,7 @@ bool IsABookmarkNodeSectionForIdentifier(
 
 // Returns YES if the user cannot turn on sync for enterprise policy reasons.
 - (BOOL)isSyncDisabledByAdministrator {
-  CHECK(self.syncService, base::NotFatalUntil::M152);
+  CHECK(self.syncService);
   bool syncDisabledPolicy = self.syncService->HasDisableReason(
       syncer::SyncService::DISABLE_REASON_ENTERPRISE_POLICY);
   bool syncTypesDisabledPolicy =

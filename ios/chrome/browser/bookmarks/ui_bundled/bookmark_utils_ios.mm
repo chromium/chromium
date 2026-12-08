@@ -145,8 +145,8 @@ NSString* TitleForBookmarkNode(const BookmarkNode* node) {
 BookmarkStorageType GetBookmarkStorageType(
     const BookmarkNode* bookmark_node,
     const bookmarks::BookmarkModel* bookmark_model) {
-  CHECK(bookmark_node, base::NotFatalUntil::M152);
-  CHECK(bookmark_model, base::NotFatalUntil::M152);
+  CHECK(bookmark_node);
+  CHECK(bookmark_model);
   return bookmark_model->IsLocalOnlyNode(*bookmark_node)
              ? BookmarkStorageType::kLocalOrSyncable
              : BookmarkStorageType::kAccount;
@@ -174,7 +174,7 @@ bool IsAccountBookmarkStorageAvailable(const bookmarks::BookmarkModel* model) {
 SnackbarMessage* CreateUndoToastWithWrapper(UndoManagerWrapper* wrapper,
                                             NSString* text,
                                             std::string user_action) {
-  CHECK(!user_action.empty(), base::NotFatalUntil::M152);
+  CHECK(!user_action.empty());
   // Create the block that will be executed if the user taps the undo button.
   SnackbarMessageAction* action = [[SnackbarMessageAction alloc] init];
   action.handler = ^{
@@ -198,8 +198,8 @@ bool UpdateBookmark(const BookmarkNode* node,
                     const GURL& url,
                     const BookmarkNode* folder,
                     bookmarks::BookmarkModel* model) {
-  CHECK(node, base::NotFatalUntil::M152);
-  CHECK(folder, base::NotFatalUntil::M152);
+  CHECK(node);
+  CHECK(folder);
   std::u16string titleString = base::SysNSStringToUTF16(title);
   if (node->GetTitle() == titleString && node->url() == url &&
       node->parent() == folder) {
@@ -211,7 +211,7 @@ bool UpdateBookmark(const BookmarkNode* node,
                   bookmarks::metrics::BookmarkEditSource::kUser);
   model->SetURL(node, url, bookmarks::metrics::BookmarkEditSource::kUser);
 
-  CHECK(!folder->HasAncestor(node), base::NotFatalUntil::M152);
+  CHECK(!folder->HasAncestor(node));
   if (node->parent() != folder) {
     model->Move(node, folder, folder->children().size());
   }
@@ -369,9 +369,9 @@ SnackbarMessage* UpdateBookmarkPositionWithUndoSnackbar(
     size_t position,
     bookmarks::BookmarkModel* model,
     ProfileIOS* profile) {
-  CHECK(node, base::NotFatalUntil::M152);
-  CHECK(folder, base::NotFatalUntil::M152);
-  CHECK(!folder->HasAncestor(node), base::NotFatalUntil::M152);
+  CHECK(node);
+  CHECK(folder);
+  CHECK(!folder->HasAncestor(node));
 
   size_t old_index = node->parent()->GetIndexOf(node).value();
   // Early return if no change in position.
@@ -413,7 +413,7 @@ SnackbarMessage* DeleteBookmarksWithUndoSnackbar(
     ProfileIOS* profile,
     const base::Location& location) {
   size_t node_count = nodes.size();
-  CHECK_GT(node_count, 0u, base::NotFatalUntil::M152);
+  CHECK_GT(node_count, 0u);
 
   UndoManagerWrapper* wrapper =
       [[UndoManagerWrapper alloc] initWithProfile:profile];
@@ -461,7 +461,7 @@ SnackbarMessage* MoveBookmarksWithUndoSnackbar(
     base::WeakPtr<AuthenticationService> authenticationService,
     raw_ptr<syncer::SyncService> syncService) {
   size_t node_count = bookmarks_to_move.size();
-  CHECK_GT(node_count, 0u, base::NotFatalUntil::M152);
+  CHECK_GT(node_count, 0u);
   bool contains_a_folder =
       std::find_if(bookmarks_to_move.begin(), bookmarks_to_move.end(),
                    [](const BookmarkNode* node) {
@@ -538,8 +538,8 @@ class FolderNodeComparator {
 
 bool FolderHasAncestorInBookmarkNodes(const BookmarkNode* folder,
                                       const NodeSet& bookmarkNodes) {
-  CHECK(folder, base::NotFatalUntil::M152);
-  CHECK(folder->is_folder(), base::NotFatalUntil::M152);
+  CHECK(folder);
+  CHECK(folder->is_folder());
   for (const BookmarkNode* node : bookmarkNodes) {
     if (folder->HasAncestor(node)) {
       return true;
@@ -574,7 +574,7 @@ void UpdateFoldersFromNode(const BookmarkNode* folder,
   bookmark_utils_ios::SortFolders(&directDescendants);
 
   auto it = std::ranges::find(*results, folder);
-  CHECK(it != results->end(), base::NotFatalUntil::M152);
+  CHECK(it != results->end());
   ++it;
   results->insert(it, directDescendants.begin(), directDescendants.end());
 
@@ -646,7 +646,7 @@ NSArray<NSNumber*>* CreateBookmarkPath(const bookmarks::BookmarkModel* model,
   while (!bookmark->is_root()) {
     [bookmarkPath addObject:[NSNumber numberWithLongLong:bookmark->id()]];
     bookmark = bookmark->parent();
-    CHECK(bookmark, base::NotFatalUntil::M152);
+    CHECK(bookmark);
   }
   return [[bookmarkPath reverseObjectEnumerator] allObjects];
 }

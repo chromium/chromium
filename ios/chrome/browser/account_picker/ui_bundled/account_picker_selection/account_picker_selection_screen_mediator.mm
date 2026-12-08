@@ -44,11 +44,10 @@
              identityManager:(signin::IdentityManager*)identityManager
        accountManagerService:(ChromeAccountManagerService*)accountManagerService
        authenticationService:(AuthenticationService*)authenticationService {
-  CHECK(authenticationService->SigninEnabled(), base::NotFatalUntil::M152);
   if ((self = [super init])) {
     CHECK(identityManager);
     CHECK(accountManagerService);
-    CHECK(authenticationService->SigninEnabled(), base::NotFatalUntil::M152);
+    CHECK(authenticationService->SigninEnabled());
     _identityManager = identityManager;
     _identityManagerObserver =
         std::make_unique<signin::IdentityManagerObserverBridge>(
@@ -65,9 +64,9 @@
 }
 
 - (void)dealloc {
-  CHECK(!_accountManagerService, base::NotFatalUntil::M152);
-  CHECK(!_identityManager, base::NotFatalUntil::M152);
-  CHECK(!_authenticationService, base::NotFatalUntil::M152);
+  CHECK(!_accountManagerService);
+  CHECK(!_identityManager);
+  CHECK(!_authenticationService);
 }
 
 - (void)disconnect {

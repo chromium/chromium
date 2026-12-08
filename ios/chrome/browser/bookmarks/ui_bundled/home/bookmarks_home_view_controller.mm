@@ -273,7 +273,7 @@ BookmarkNodeIDSet GetBookmarkNodeIDSet(
 @synthesize editingFolderCell = _editingFolderCell;
 
 - (instancetype)initWithBrowser:(Browser*)browser {
-  CHECK(browser, base::NotFatalUntil::M152);
+  CHECK(browser);
   UITableViewStyle style = ChromeTableViewStyle();
   self = [super initWithStyle:style];
   if (self) {
@@ -345,9 +345,9 @@ BookmarkNodeIDSet GetBookmarkNodeIDSet(
   // This method is only designed to be called for the view controller
   // associated with the root node.
   CHECK(_bookmarkModel->loaded());
-  CHECK([self isDisplayingBookmarkRoot], base::NotFatalUntil::M152);
+  CHECK([self isDisplayingBookmarkRoot]);
   // The displayed node is the root node, so it must still exists.
-  CHECK(self.displayedFolderNode, base::NotFatalUntil::M152);
+  CHECK(self.displayedFolderNode);
 
   NSMutableArray<BookmarksHomeViewController*>* stack = [NSMutableArray array];
   // Configure the root controller Navigationbar at this time when
@@ -380,7 +380,7 @@ BookmarkNodeIDSet GetBookmarkNodeIDSet(
     int64_t nodeID = [[path objectAtIndex:ii] longLongValue];
     const BookmarkNode* node =
         bookmark_utils_ios::FindFolderById(_bookmarkModel.get(), nodeID);
-    CHECK(node, base::NotFatalUntil::M152);
+    CHECK(node);
     // if node is an empty permanent node, stop.
     if (node->children().empty() && node->is_permanent_node()) {
       break;
@@ -617,8 +617,8 @@ BookmarkNodeIDSet GetBookmarkNodeIDSet(
 
   [self editExternalBookmarkIfSet];
 
-  CHECK(_bookmarkModel->loaded(), base::NotFatalUntil::M152);
-  CHECK([self isViewLoaded], base::NotFatalUntil::M152);
+  CHECK(_bookmarkModel->loaded());
+  CHECK([self isViewLoaded]);
 }
 
 - (void)cacheIndexPathRow {
@@ -1256,7 +1256,7 @@ BookmarkNodeIDSet GetBookmarkNodeIDSet(
     if (node->is_url()) {
       [self setContextBarState:BookmarksContextBarSingleURLSelection];
     } else {
-      CHECK_EQ(node->type(), BookmarkNode::FOLDER, base::NotFatalUntil::M152);
+      CHECK_EQ(node->type(), BookmarkNode::FOLDER);
       [self setContextBarState:BookmarksContextBarSingleFolderSelection];
     }
     return;
@@ -1292,7 +1292,7 @@ BookmarkNodeIDSet GetBookmarkNodeIDSet(
     return;
   }
 
-  NOTREACHED(base::NotFatalUntil::M152);
+  NOTREACHED();
 }
 
 - (void)handleRefreshContextBar {
@@ -1318,7 +1318,7 @@ BookmarkNodeIDSet GetBookmarkNodeIDSet(
   if (!_bookmarkModel) {
     return;
   }
-  CHECK(self.mediator.editingFolderNode, base::NotFatalUntil::M152);
+  CHECK(self.mediator.editingFolderNode);
   self.mediator.addingNewFolder = NO;
   if (newName.length > 0) {
     _bookmarkModel->SetTitle(self.mediator.editingFolderNode,
@@ -1336,9 +1336,9 @@ BookmarkNodeIDSet GetBookmarkNodeIDSet(
             (BookmarksFolderChooserCoordinator*)coordinator
                                  withSelectedFolder:
                                      (const BookmarkNode*)folder {
-  CHECK(_folderChooserCoordinator, base::NotFatalUntil::M152);
-  CHECK(folder, base::NotFatalUntil::M152);
-  CHECK(!folder->is_url(), base::NotFatalUntil::M152);
+  CHECK(_folderChooserCoordinator);
+  CHECK(folder);
+  CHECK(!folder->is_url());
 
   // Copy the list of moved nodes from BookmarksFolderChooserCoordinator before
   // `stopFolderChooserCoordinator` sets `_folderChooserCoordinator` to nil.
@@ -1366,7 +1366,7 @@ BookmarkNodeIDSet GetBookmarkNodeIDSet(
 
 - (void)bookmarksFolderChooserCoordinatorDidCancel:
     (BookmarksFolderChooserCoordinator*)coordinator {
-  CHECK(_folderChooserCoordinator, base::NotFatalUntil::M152);
+  CHECK(_folderChooserCoordinator);
   [self stopFolderChooserCoordinator];
   [self setTableViewEditing:NO];
 }
@@ -1392,7 +1392,7 @@ BookmarkNodeIDSet GetBookmarkNodeIDSet(
               didFinishEditingFolderNode:
                   (const bookmarks::BookmarkNode*)folder {
   CHECK_EQ(folderEditor, self.folderEditorCoordinator);
-  CHECK(folder, base::NotFatalUntil::M152);
+  CHECK(folder);
   [self stopBookmarksFolderEditorCoordinator];
 }
 
@@ -1411,7 +1411,7 @@ BookmarkNodeIDSet GetBookmarkNodeIDSet(
 #pragma mark - BookmarkModelBridgeObserver
 
 - (void)bookmarkModelLoaded {
-  CHECK(!self.displayedFolderNode, base::NotFatalUntil::M152);
+  CHECK(!self.displayedFolderNode);
   self.displayedFolderNode = _bookmarkModel->root_node();
 
   // If the view hasn't loaded yet, then return early. The eventual call to
@@ -1434,7 +1434,7 @@ BookmarkNodeIDSet GetBookmarkNodeIDSet(
     self.isReconstructingFromCache = YES;
   }
 
-  CHECK(self.spinnerView, base::NotFatalUntil::M152);
+  CHECK(self.spinnerView);
   __weak BookmarksHomeViewController* weakSelf = self;
   [self.spinnerView stopWaitingWithCompletion:^{
     [weakSelf spinnerCompletion];
@@ -1752,7 +1752,7 @@ BookmarkNodeIDSet GetBookmarkNodeIDSet(
 
   NSArray<BookmarksHomeViewController*>* replacementViewControllers =
       [self cachedViewControllerStack];
-  CHECK(replacementViewControllers, base::NotFatalUntil::M152);
+  CHECK(replacementViewControllers);
   [self.navigationController setViewControllers:replacementViewControllers];
 }
 
@@ -2165,8 +2165,7 @@ BookmarkNodeIDSet GetBookmarkNodeIDSet(
     return [nodeItem bookmarkNode:_bookmarkModel.get()];
   }
 
-  NOTREACHED(base::NotFatalUntil::M152) << "Unexpected item type " << item.type;
-  return nullptr;
+  NOTREACHED() << "Unexpected item type " << item.type;
 }
 
 - (BOOL)hasItemAtIndexPath:(NSIndexPath*)indexPath {
@@ -2858,7 +2857,7 @@ BookmarkNodeIDSet GetBookmarkNodeIDSet(
 
 - (void)updateSearchResultsForSearchController:
     (UISearchController*)searchController {
-  CHECK_EQ(self.searchController, searchController, base::NotFatalUntil::M152);
+  CHECK_EQ(self.searchController, searchController);
   NSString* text = searchController.searchBar.text;
   self.searchTerm = text;
 
@@ -3171,10 +3170,7 @@ BookmarkNodeIDSet GetBookmarkNodeIDSet(
   if (sectionIdentifier == BookmarksHomeSectionIdentifierBookmarks &&
       self.mediator.currentlyInEditMode) {
     const BookmarkNode* node = [self nodeAtIndexPath:indexPath];
-    CHECK(node, base::NotFatalUntil::M152);
-    if (!node) {
-      return;
-    }
+    CHECK(node);
     self.mediator.selectedNodesForEditMode.erase(node);
     [self handleSelectEditNodes:self.mediator.selectedNodesForEditMode];
   }

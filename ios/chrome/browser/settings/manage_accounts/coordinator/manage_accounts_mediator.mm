@@ -56,7 +56,7 @@
         (ChromeAccountManagerService*)accountManagerService
                       authService:(AuthenticationService*)authService
                   identityManager:(signin::IdentityManager*)identityManager {
-  CHECK(authService->SigninEnabled(), base::NotFatalUntil::M152);
+  CHECK(authService->SigninEnabled());
   self = [super init];
   if (self) {
     CHECK(accountManagerService);
@@ -76,7 +76,7 @@
 }
 
 - (void)dealloc {
-  CHECK(!_authService, base::NotFatalUntil::M152);
+  CHECK(!_authService);
 }
 
 - (void)disconnect {

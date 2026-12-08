@@ -42,7 +42,7 @@
 - (instancetype)initWithModel:(bookmarks::BookmarkModel*)model
                      observer:(TestBookmarkModelBridgeObserver*)observer {
   if ((self = [super init])) {
-    CHECK(model, base::NotFatalUntil::M152);
+    CHECK(model);
     _observer = observer;
     [_observer setOwner:self];
 

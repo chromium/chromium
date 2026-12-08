@@ -52,7 +52,7 @@
 #pragma mark UIControlEventEditingChanged
 
 - (void)textFieldDidChange:(UITextField*)textField {
-  CHECK_EQ(textField.tag, self.type, base::NotFatalUntil::M152);
+  CHECK_EQ(textField.tag, self.type);
   self.text = textField.text;
   [self.delegate textDidChangeForItem:self];
 }

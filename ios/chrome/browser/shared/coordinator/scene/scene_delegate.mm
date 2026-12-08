@@ -57,7 +57,7 @@ void SyncBreadcrumbsLog() {
 }
 
 - (void)dealloc {
-  CHECK(!_sceneState, base::NotFatalUntil::M152);
+  CHECK(!_sceneState);
 }
 
 #pragma mark - UIWindowSceneDelegate

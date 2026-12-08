@@ -165,13 +165,13 @@ enum class PresentedState {
                   syncService:SyncServiceFactory::GetForProfile(
                                   _regularProfile.get())];
     _currentPresentedState = PresentedState::NONE;
-    CHECK(_bookmarkModel, base::NotFatalUntil::M152) << [self description];
+    CHECK(_bookmarkModel) << [self description];
   }
   return self;
 }
 
 - (void)dealloc {
-  CHECK(!_regularProfile, base::NotFatalUntil::M152);
+  CHECK(!_regularProfile);
 }
 
 - (void)stop {
@@ -203,14 +203,10 @@ enum class PresentedState {
   _bookmarkModel = nullptr;
   _mediator = nil;
   _javaScriptURLTarget = JavaScriptURLTarget();
-  CHECK_EQ(PresentedState::NONE, self.currentPresentedState,
-           base::NotFatalUntil::M152);
-  CHECK(!self.bookmarkEditorCoordinator, base::NotFatalUntil::M152)
-      << [self description];
-  CHECK(!self.folderChooserCoordinator, base::NotFatalUntil::M152)
-      << [self description];
-  CHECK(!self.bookmarkNavigationController, base::NotFatalUntil::M152)
-      << [self description];
+  CHECK_EQ(PresentedState::NONE, self.currentPresentedState);
+  CHECK(!self.bookmarkEditorCoordinator) << [self description];
+  CHECK(!self.folderChooserCoordinator) << [self description];
+  CHECK(!self.bookmarkNavigationController) << [self description];
   [super stop];
 }
 
@@ -331,7 +327,7 @@ enum class PresentedState {
   if (self.currentPresentedState != PresentedState::BOOKMARK_BROWSER) {
     return;
   }
-  CHECK(self.bookmarkNavigationController, base::NotFatalUntil::M152);
+  CHECK(self.bookmarkNavigationController);
   for (UIViewController* controller in self.bookmarkNavigationController
            .viewControllers) {
     BookmarksHomeViewController* bookmarksHomeViewController =
@@ -384,8 +380,7 @@ enum class PresentedState {
   // coordinator is not notified when the bookmark browser goes away
   // (programmatically or by swipe), so stop it explicitly.
   [self stopReminderNotificationsCoordinator];
-  CHECK(self.bookmarkNavigationController, base::NotFatalUntil::M152)
-      << [self description];
+  CHECK(self.bookmarkNavigationController) << [self description];
   for (UIViewController* controller in self.bookmarkNavigationController
            .viewControllers) {
     BookmarksHomeViewController* bookmarksHomeViewController =
@@ -460,8 +455,8 @@ enum class PresentedState {
             (BookmarksFolderChooserCoordinator*)coordinator
                                  withSelectedFolder:
                                      (const bookmarks::BookmarkNode*)folder {
-  CHECK(folder, base::NotFatalUntil::M152) << [self description];
-  CHECK(_URLs, base::NotFatalUntil::M152) << [self description];
+  CHECK(folder) << [self description];
+  CHECK(_URLs) << [self description];
 
   [self stopBookmarksFolderChooserCoordinator];
 
@@ -522,7 +517,7 @@ enum class PresentedState {
   BOOL openInForegroundTab = YES;
   WebStateList* webStateList = self.browser->GetWebStateList();
   for (const GURL& url : urls) {
-    CHECK(url.is_valid(), base::NotFatalUntil::M152) << [self description];
+    CHECK(url.is_valid()) << [self description];
     // TODO(crbug.com/40508042): Force url to open in non-incognito mode. if
     // !IsURLAllowedInIncognito(url).
 
@@ -607,7 +602,7 @@ enum class PresentedState {
 }
 
 - (void)addOrEditBookmark:(URLWithTitle*)URLWithTitle {
-  CHECK(URLWithTitle, base::NotFatalUntil::M152) << [self description];
+  CHECK(URLWithTitle) << [self description];
   NSString* title = URLWithTitle.title;
   GURL URL = URLWithTitle.URL;
   if (!_bookmarkModel->loaded()) {
@@ -624,8 +619,7 @@ enum class PresentedState {
 }
 
 - (void)addBookmarksAndShowFolderChooser:(NSArray<URLWithTitle*>*)URLs {
-  CHECK(URLs.count > 0, base::NotFatalUntil::M152)
-      << "URLs are missing " << [self description];
+  CHECK(URLs.count > 0) << "URLs are missing " << [self description];
 
   if (!_bookmarkModel->loaded()) {
     return;
@@ -665,13 +659,10 @@ enum class PresentedState {
 // Stops `self.folderChooserCoordinator` and sets `currentPresentedState` to
 // `NONE.
 - (void)stopBookmarksFolderChooserCoordinator {
-  CHECK_EQ(PresentedState::FOLDER_SELECTION, self.currentPresentedState,
-           base::NotFatalUntil::M152)
+  CHECK_EQ(PresentedState::FOLDER_SELECTION, self.currentPresentedState)
       << [self description];
-  CHECK(!self.bookmarkNavigationController, base::NotFatalUntil::M152)
-      << [self description];
-  CHECK(self.folderChooserCoordinator, base::NotFatalUntil::M152)
-      << [self description];
+  CHECK(!self.bookmarkNavigationController) << [self description];
+  CHECK(self.folderChooserCoordinator) << [self description];
   self.folderChooserCoordinator.delegate = nil;
   [self.folderChooserCoordinator stop];
   self.folderChooserCoordinator = nil;
@@ -681,13 +672,10 @@ enum class PresentedState {
 // Stops `self.bookmarkEditorCoordinator` and sets `currentPresentedState` to
 // `NONE.
 - (void)stopBookmarksEditorCoordinator {
-  CHECK_EQ(PresentedState::BOOKMARK_EDITOR, self.currentPresentedState,
-           base::NotFatalUntil::M152)
+  CHECK_EQ(PresentedState::BOOKMARK_EDITOR, self.currentPresentedState)
       << [self description];
-  CHECK(self.bookmarkEditorCoordinator, base::NotFatalUntil::M152)
-      << [self description];
-  CHECK(!self.bookmarkNavigationController, base::NotFatalUntil::M152)
-      << [self description];
+  CHECK(self.bookmarkEditorCoordinator) << [self description];
+  CHECK(!self.bookmarkNavigationController) << [self description];
   self.bookmarkEditorCoordinator.delegate = nil;
   [self.bookmarkEditorCoordinator stop];
   self.bookmarkEditorCoordinator = nil;
@@ -795,11 +783,9 @@ enum class PresentedState {
 
 - (void)presentationControllerWillDismiss:
     (UIPresentationController*)presentationController {
-  CHECK_EQ(PresentedState::BOOKMARK_BROWSER, self.currentPresentedState,
-           base::NotFatalUntil::M152)
+  CHECK_EQ(PresentedState::BOOKMARK_BROWSER, self.currentPresentedState)
       << [self description];
-  CHECK(self.bookmarkNavigationController, base::NotFatalUntil::M152)
-      << [self description];
+  CHECK(self.bookmarkNavigationController) << [self description];
   for (UIViewController* controller in self.bookmarkNavigationController
            .viewControllers) {
     BookmarksHomeViewController* bookmarksHomeViewController =

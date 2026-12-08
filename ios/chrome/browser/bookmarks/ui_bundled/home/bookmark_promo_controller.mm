@@ -123,7 +123,7 @@
 }
 
 - (void)updateShouldShowSigninPromo {
-  CHECK(_browser, base::NotFatalUntil::M152);
+  CHECK(_browser);
   ProfileIOS* profile = _browser->GetProfile()->GetOriginalProfile();
   AuthenticationService* authenticationService =
       AuthenticationServiceFactory::GetForProfile(profile);
