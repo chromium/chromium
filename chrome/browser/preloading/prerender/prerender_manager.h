@@ -55,6 +55,30 @@ enum class PrerenderPredictionStatus {
 class PrerenderManager : public content::WebContentsObserver,
                          public content::WebContentsUserData<PrerenderManager> {
  public:
+  // These values are persisted to logs. Entries should not be renumbered and
+  // numeric values should never be reused.
+  //
+  // LINT.IfChange(PrewarmDecision)
+  enum class PrewarmDecision {
+    kReady = 0,
+    kAlreadyExists = 1,
+    kDisabled = 2,
+    kInHeadlessMode = 3,
+    kDebuggerAttached = 4,
+    kInvalidUrl = 5,
+    kNoTemplateUrlService = 6,
+    kNoDefaultSearchProvider = 7,
+    kNotSameOriginWithDSE = 8,
+    kInPictureInPicture = 9,
+    kInIsolatedWebApp = 10,
+    kInKioskSession = 11,
+    kLowMemory = 12,
+    kDisabledByBlackout = 13,
+    kDisabledOnStartup = 14,
+    kMaxValue = kDisabledOnStartup,
+  };
+  // LINT.ThenChange(//tools/metrics/histograms/metadata/navigation/enums.xml:PrerenderPrewarmDecision)
+
   PrerenderManager(const PrerenderManager&) = delete;
   PrerenderManager& operator=(const PrerenderManager&) = delete;
 
@@ -118,30 +142,6 @@ class PrerenderManager : public content::WebContentsObserver,
  private:
   class SearchPrerenderTask;
   class SearchPrewarmTask;
-
-  // These values are persisted to logs. Entries should not be renumbered and
-  // numeric values should never be reused.
-  //
-  // LINT.IfChange(PrewarmDecision)
-  enum class PrewarmDecision {
-    kReady = 0,
-    kAlreadyExists = 1,
-    kDisabled = 2,
-    kInHeadlessMode = 3,
-    kDebuggerAttached = 4,
-    kInvalidUrl = 5,
-    kNoTemplateUrlService = 6,
-    kNoDefaultSearchProvider = 7,
-    kNotSameOriginWithDSE = 8,
-    kInPictureInPicture = 9,
-    kInIsolatedWebApp = 10,
-    kInKioskSession = 11,
-    kLowMemory = 12,
-    kDisabledByBlackout = 13,
-    kDisabledOnStartup = 14,
-    kMaxValue = kDisabledOnStartup,
-  };
-  // LINT.ThenChange(//tools/metrics/histograms/metadata/navigation/enums.xml:PrerenderPrewarmDecision)
 
   explicit PrerenderManager(content::WebContents* web_contents);
   friend class content::WebContentsUserData<PrerenderManager>;

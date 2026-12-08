@@ -742,10 +742,9 @@ TEST_F(PrerenderManagerPrewarmTest, StartPrewarmInKioskSessionForKioskMode) {
   EXPECT_FALSE(prerender_manager()->MaybeStartPrewarmSearchResult());
 
   // Verify that the correct decision was logged.
-  // PrewarmDecision is a private enum, so we use its integer value.
-  // kInKioskSession = 11.
-  histogram_tester.ExpectUniqueSample("Prerender.Experimental.PrewarmDecision",
-                                      /*kInKioskSession=*/11, 1);
+  histogram_tester.ExpectUniqueSample(
+      "Prerender.Experimental.PrewarmDecision",
+      PrerenderManager::PrewarmDecision::kInKioskSession, 1);
 }
 #endif  // BUILDFLAG(IS_CHROMEOS)
 
@@ -773,9 +772,9 @@ TEST_F(PrerenderManagerTest, PrewarmDisableOnStartup) {
   EXPECT_FALSE(prerender_manager()->MaybeStartPrewarmSearchResult());
 
   // Verify histogram.
-  // kDisabledOnStartup = 14.
-  histogram_tester.ExpectUniqueSample("Prerender.Experimental.PrewarmDecision",
-                                      14, 1);
+  histogram_tester.ExpectUniqueSample(
+      "Prerender.Experimental.PrewarmDecision",
+      PrerenderManager::PrewarmDecision::kDisabledOnStartup, 1);
 
   // Now mark startup as complete.
   content::test::PrerenderHostRegistryObserver registry_observer(
@@ -787,7 +786,8 @@ TEST_F(PrerenderManagerTest, PrewarmDisableOnStartup) {
   registry_observer.WaitForTrigger(GetUrl("/prewarm.html"));
 
   histogram_tester.ExpectBucketCount("Prerender.Experimental.PrewarmDecision",
-                                     0, 1);  // kReady = 0
+                                     PrerenderManager::PrewarmDecision::kReady,
+                                     1);
 
   // Restore startup state.
   if (was_complete) {
