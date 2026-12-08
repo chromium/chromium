@@ -293,6 +293,53 @@ TEST(CSSSelectorGCTest, InlineSelectorListToRareDataDuringMarking) {
   EXPECT_TRUE(rare_data);
 }
 
+TEST(CSSSelectorListGCTest, ReleasesTrailingSelectorReferences) {
+  test::TaskEnvironment task_environment;
+  V8TestingScope scope;
+  scoped_refptr<QualifiedNameImpl> name_impl;
+  WeakPersistent<CSSSelectorList> weak_list;
+  WeakPersistent<CSSSelectorList> weak_copy;
+  {
+    QualifiedName name(AtomicString("x-custom-tag"));
+    name_impl = name.Impl();
+    HeapVector<CSSSelector> selectors;
+    selectors.push_back(CSSSelector(name));
+    selectors.push_back(CSSSelector(name));
+    selectors.push_back(CSSSelector(name));
+    Persistent<CSSSelectorList> list =
+        CSSSelectorList::AdoptSelectorVector(selectors);
+    Persistent<CSSSelectorList> copy = list->Copy();
+    weak_list = list;
+    weak_copy = copy;
+  }
+
+  EXPECT_FALSE(name_impl->HasOneRef());
+  ThreadState::Current()->CollectAllGarbageForTesting();
+  EXPECT_FALSE(weak_list);
+  EXPECT_FALSE(weak_copy);
+  EXPECT_TRUE(name_impl->HasOneRef());
+}
+
+TEST(CSSSelectorListGCTest, FinalizesUnparsedInvalidTrailingSelectors) {
+  test::TaskEnvironment task_environment;
+  V8TestingScope scope;
+  ScopedSerializeInvalidSelectorsInForgivingSelectorListForTest scoped_feature(
+      true);
+
+  Persistent<CSSSelectorList> outer =
+      ParseSelectorList(":is(:unknown-one, :unknown-two)");
+  ASSERT_TRUE(outer->IsValid());
+  const CSSSelectorList* inner = outer->First()->SelectorList();
+  ASSERT_TRUE(inner);
+  ASSERT_FALSE(inner->IsValid());
+  ASSERT_EQ(2u, inner->ComputeLength());
+
+  WeakPersistent<const CSSSelectorList> weak_inner = inner;
+  outer.Clear();
+  ThreadState::Current()->CollectAllGarbageForTesting();
+  EXPECT_FALSE(weak_inner);
+}
+
 TEST(CSSSelector, Specificity_Slotted) {
   test::TaskEnvironment task_environment;
   EXPECT_EQ(Specificity("::slotted(.a)"), Specificity(".a::first-line"));

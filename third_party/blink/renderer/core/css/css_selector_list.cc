@@ -52,6 +52,30 @@ CSSSelectorList* CSSSelectorList::Empty() {
   return persistent.Get();
 }
 
+CSSSelectorList::~CSSSelectorList() {
+  // `first_selector_[0]` is a regular member and is destroyed implicitly.
+  // The remaining selectors live in AdditionalBytes after this object and
+  // must be destroyed explicitly.
+  if (first_selector_[0].IsLastInSelectorList()) {
+    return;
+  }
+
+  // SAFETY: Computing the length can dereference a selector's RareData during
+  // finalization, so the array must be walked directly. `first_selector_[0]` is
+  // not last, so an element exists at position 1.
+  CSSSelector* selector = UNSAFE_BUFFERS(first_selector_ + 1);
+  for (;;) {
+    const bool is_last = selector->IsLastInSelectorList();
+    selector->~CSSSelector();
+    if (is_last) {
+      break;
+    }
+    // SAFETY: The current selector is not last, so another allocated
+    // selector follows in AdditionalBytes.
+    UNSAFE_BUFFERS(++selector);
+  }
+}
+
 CSSSelectorList* CSSSelectorList::Copy() const {
   if (IsInvalidWithoutUnparsed()) {
     return CSSSelectorList::Empty();

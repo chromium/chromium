@@ -78,6 +78,7 @@ class CORE_EXPORT CSSSelectorList : public GarbageCollected<CSSSelectorList> {
   // Do not call; for Empty() only.
   explicit CSSSelectorList(base::PassKey<CSSSelectorList>) {
     first_selector_[0].SetMatch(CSSSelector::kInvalidList);
+    first_selector_[0].SetLastInSelectorList(true);
   }
 
   // Do not call; for AdoptSelectorVector() and Copy() only. These populate
@@ -90,18 +91,16 @@ class CORE_EXPORT CSSSelectorList : public GarbageCollected<CSSSelectorList> {
   }
   CSSSelectorList(base::PassKey<CSSSelectorList>,
                   const CSSSelectorList& other,
-                  unsigned length) {
-    for (unsigned i = 0; i < length; ++i) {
+                  unsigned length)
+      : first_selector_{other.first_selector_[0]} {
+    DCHECK_GT(length, 0u);
+    for (unsigned i = 1; i < length; ++i) {
       UNSAFE_BUFFERS(new (&first_selector_[i])
                          CSSSelector(other.first_selector_[i]));
     }
   }
 
-  CSSSelectorList(CSSSelectorList&& o) {
-    UNSAFE_BUFFERS(
-        memcpy(this, o.first_selector_, ComputeLength() * sizeof(CSSSelector)));
-  }
-  ~CSSSelectorList() = default;
+  ~CSSSelectorList();
 
   static CSSSelectorList* AdoptSelectorVector(
       base::span<CSSSelector> selector_vector);
@@ -186,6 +185,8 @@ class CORE_EXPORT CSSSelectorList : public GarbageCollected<CSSSelectorList> {
 
   CSSSelectorList(const CSSSelectorList&) = delete;
   CSSSelectorList& operator=(const CSSSelectorList&) = delete;
+  CSSSelectorList(CSSSelectorList&&) = delete;
+  CSSSelectorList& operator=(CSSSelectorList&&) = delete;
 
   void Trace(Visitor* visitor) const;
 
