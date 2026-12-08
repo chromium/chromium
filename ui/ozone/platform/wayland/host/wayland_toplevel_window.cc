@@ -427,6 +427,11 @@ void WaylandToplevelWindow::Minimize() {
     return;
   }
 
+  // Cancel any in-flight activation request so its token callback cannot
+  // unminimize the window after `set_minimized` is sent.
+  activation_weak_ptr_factory_.InvalidateWeakPtrs();
+  pending_configure_activation_token_.reset();
+
   if (IsSurfaceConfigured()) {
     // Without a buffer, the toplevel is not mapped yet, and set_minimized must
     // be sent again once it is.
@@ -545,7 +550,7 @@ void WaylandToplevelWindow::Activate() {
       // until there is a press event.
       connection()->xdg_activation()->RequestNewToken(
           base::BindOnce(&WaylandToplevelWindow::ActivateWithToken,
-                         weak_ptr_factory_.GetWeakPtr()));
+                         activation_weak_ptr_factory_.GetWeakPtr()));
     }
     connection()->Flush();
   }

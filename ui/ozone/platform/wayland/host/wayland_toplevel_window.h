@@ -458,6 +458,11 @@ class WaylandToplevelWindow : public WaylandWindow,
   // delegate when the window moves to another output.
   std::optional<WaylandOutput::Id> last_preferred_entered_output_id_;
 
+  // Dedicated to in-flight xdg_activation token requests (ActivateWithToken).
+  // Invalidated on Minimize() so stale activation callbacks cannot unminimize
+  // the window.
+  base::WeakPtrFactory<WaylandToplevelWindow> activation_weak_ptr_factory_{
+      this};
   base::WeakPtrFactory<WaylandToplevelWindow> weak_ptr_factory_{this};
 };
 

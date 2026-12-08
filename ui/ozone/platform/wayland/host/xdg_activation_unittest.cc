@@ -619,6 +619,46 @@ TEST_F(XdgActivationTest, MultipleActivateCallsNoClobber) {
   SyncDisplay();
 }
 
+// Regression test for crbug.com/593609764: minimizing a window while an
+// xdg_activation token request is still in flight must cancel the pending
+// activation so the compositor does not unminimize the window when the token
+// arrives.
+TEST_F(XdgActivationTest, MinimizeCancelsPendingActivationToken) {
+  MockWaylandPlatformWindowDelegate delegate(connection_.get());
+
+  auto window = CreateWaylandWindowWithParams(
+      PlatformWindowType::kWindow, kDefaultBounds, &delegate,
+      gfx::kNullAcceleratedWidget, /*inactive=*/true);
+  const auto surface_id = window->root_surface()->get_surface_id();
+  ActivateSurface(surface_id);
+  SyncDisplay();
+
+  PostToServerAndWait([surface_id](wl::TestWaylandServerThread* server) {
+    auto* const xdg_activation = server->xdg_activation_v1();
+    auto* const surface =
+        server->GetObject<wl::MockSurface>(surface_id)->resource();
+    ASSERT_TRUE(xdg_activation);
+    EXPECT_CALL(*xdg_activation, TokenCommit(_, _)).Times(1);
+    EXPECT_CALL(*xdg_activation, Activate(_, _, _, surface)).Times(0);
+  });
+
+  // Request activation (starts an async xdg_activation token request), then
+  // immediately minimize before the token arrives.
+  window->Activate();
+  window->Minimize();
+
+  // Complete the in-flight token request on the server and verify it does not
+  // trigger xdg_activation.activate.
+  PostToServerAndWait([](wl::TestWaylandServerThread* server) {
+    auto* const xdg_activation = server->xdg_activation_v1();
+    ASSERT_TRUE(xdg_activation);
+    ASSERT_TRUE(xdg_activation->get_token());
+    xdg_activation_token_v1_send_done(xdg_activation->get_token()->resource(),
+                                      kMockStaticTestToken);
+  });
+  SyncDisplay();
+}
+
 TEST_F(XdgActivationTest, ActivateWithInitPropertiesToken) {
   MockWaylandPlatformWindowDelegate delegate(connection_.get());
 

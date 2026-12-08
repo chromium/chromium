@@ -49,6 +49,8 @@
 #include "content/public/test/browser_test.h"
 #include "content/public/test/browser_test_utils.h"
 #include "extensions/browser/background_script_executor.h"
+#include "ui/base/interaction/polling_state_observer.h"
+#include "ui/base/interaction/state_observer.h"
 #include "ui/base/mojom/window_open_disposition.mojom.h"
 #include "ui/base/test/ui_controls.h"
 #include "ui/display/display.h"
@@ -168,14 +170,19 @@ IN_PROC_BROWSER_TEST_F(GlicInstanceCoordinatorUiTest,
 
 IN_PROC_BROWSER_TEST_F(GlicInstanceCoordinatorUiTest,
                        HotkeyOpensDetachedWithMinimizedBrowser) {
+  DEFINE_LOCAL_STATE_IDENTIFIER_VALUE(ui::test::PollingStateObserver<bool>,
+                                      kIsMinimizedState);
   RunTestSequence(
-      // Glic should open attached to active browser.
+      // Ensure the browser starts active before minimizing so the hotkey would
+      // otherwise open Glic attached to it.
       SetOnIncompatibleAction(OnIncompatibleAction::kSkipTest,
                               kActivateSurfaceIncompatibilityNotice),
-      ActivateSurface(kBrowserViewElementId));
-  browser()->GetWindow()->Minimize();
-  ASSERT_TRUE(ui_test_utils::WaitForMinimized(browser()));
-  RunTestSequence(SimulateGlicHotkey(), WaitForGlicOpen());
+      ActivateSurface(kBrowserViewElementId),
+      Do([this]() { browser()->GetWindow()->Minimize(); }),
+      PollState(kIsMinimizedState,
+                [this]() { return browser()->GetWindow()->IsMinimized(); }),
+      WaitForState(kIsMinimizedState, true), SimulateGlicHotkey(),
+      WaitForGlicOpen(), CheckControllerWidgetMode(GlicWindowMode::kDetached));
 }
 
 #if BUILDFLAG(IS_WIN)
