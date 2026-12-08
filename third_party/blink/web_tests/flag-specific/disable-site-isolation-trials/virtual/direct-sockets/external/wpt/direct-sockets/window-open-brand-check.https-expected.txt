@@ -1,0 +1,7 @@
+This is a testharness.js-based test.
+[FAIL] Initial about:blank popup inherits Direct Sockets and preserves Window brand checks
+  assert_equals: TCPSocket should be exposed on child window expected "function" but got "undefined"
+[FAIL] Same-origin navigated popup preserves Direct Sockets and Window brand checks
+  assert_equals: TCPSocket should be inherited on initial about:blank expected "function" but got "undefined"
+Harness: the test ran to completion.
+
