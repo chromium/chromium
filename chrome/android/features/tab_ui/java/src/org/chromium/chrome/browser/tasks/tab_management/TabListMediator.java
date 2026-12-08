@@ -1033,6 +1033,31 @@ public class TabListMediator implements TabListNotificationHandler {
     }
 
     /**
+     * Returns the title the user set for the tab group with {@code tabGroupId}, or {@link
+     * TabGroupTitleUtils#UNSET_TAB_GROUP_TITLE} if there is none. Looks in every TabModel the
+     * {@link TabListDataProvider} observes, or in the current TabModel without a provider.
+     */
+    private String getTabGroupTitle(TabGroupId tabGroupId) {
+        TabListDataProvider dataProvider = mTabListConfig.dataProvider;
+        if (dataProvider != null) return dataProvider.getTabGroupTitle(tabGroupId);
+        return getCurrentTabModelChecked().getTabGroupTitle(tabGroupId);
+    }
+
+    /**
+     * Returns the title to show for the tab group with {@code tabGroupId}: the title the user set,
+     * or a default based on how many of its tabs aren't closing.
+     */
+    private String getDisplayableTabGroupTitle(Context context, TabGroupId tabGroupId) {
+        String title = getTabGroupTitle(tabGroupId);
+        if (!TabGroupTitleUtils.isTitleUnset(title)) return title;
+        int tabCount = 0;
+        for (Tab tab : getTabsInGroup(tabGroupId)) {
+            if (!tab.isClosing()) tabCount++;
+        }
+        return TabGroupTitleUtils.getDefaultTitle(context, tabCount);
+    }
+
+    /**
      * @param onLongPressTabItemEventListener to handle long press events on tabs.
      */
     public void setOnLongPressTabItemEventListener(
@@ -1608,18 +1633,11 @@ public class TabListMediator implements TabListNotificationHandler {
                                 && TabProperties.isTabGroupHeader(model)) {
                             String groupTitle = model.get(TabProperties.TITLE);
                             if (TextUtils.isEmpty(groupTitle)) {
-                                Token groupId = model.get(TabProperties.TAB_GROUP_HEADER_ID);
-                                TabModel tabModel = mCurrentTabModelSupplier.get();
-                                if (groupId != null && tabModel != null) {
-                                    groupTitle =
-                                            TabGroupTitleUtils.getDisplayableTitle(
-                                                    context,
-                                                    tabModel,
-                                                    TabGroupId.fromOptionalToken(groupId));
-                                }
-                            }
-                            if (groupTitle == null) {
-                                groupTitle = "";
+                                Token groupId =
+                                        assumeNonNull(model.get(TabProperties.TAB_GROUP_HEADER_ID));
+                                groupTitle =
+                                        getDisplayableTabGroupTitle(
+                                                context, TabGroupId.fromRawToken(groupId));
                             }
                             info.addAction(
                                     new AccessibilityAction(
@@ -2160,13 +2178,12 @@ public class TabListMediator implements TabListNotificationHandler {
                         }
                         return "";
                     }
-                    int numTabsInGroup = getTabCountForGroup(TabGroupId.fromRawToken(tabGroupId));
+                    TabGroupId groupId = TabGroupId.fromRawToken(tabGroupId);
+                    int numTabsInGroup = getTabCountForGroup(groupId);
                     if (numTabsInGroup == 0) return "";
-                    TabModel tabModel = getCurrentTabModelChecked();
-                    String title = tabModel.getTabGroupTitle(TabGroupId.fromRawToken(tabGroupId));
+                    String title = getTabGroupTitle(groupId);
                     Resources res = context.getResources();
-                    @TabGroupColorId
-                    int colorId = getTabGroupColor(TabGroupId.fromRawToken(tabGroupId));
+                    @TabGroupColorId int colorId = getTabGroupColor(groupId);
                     @StringRes
                     int colorDescRes =
                             TabGroupColorPickerUtils
@@ -2394,11 +2411,10 @@ public class TabListMediator implements TabListNotificationHandler {
         if (isTabGroup) {
             TabGroupId tabGroupId = tab.getTabGroupId();
             assumeNonNull(tabGroupId);
-            TabModel tabModel = getCurrentTabModelChecked();
             if (useDefault) {
-                return TabGroupTitleUtils.getDisplayableTitle(mActivity, tabModel, tabGroupId);
+                return getDisplayableTabGroupTitle(mActivity, tabGroupId);
             } else {
-                return tabModel.getTabGroupTitle(tabGroupId);
+                return getTabGroupTitle(tabGroupId);
             }
         }
 
@@ -3481,20 +3497,18 @@ public class TabListMediator implements TabListNotificationHandler {
      * @return The {@link TextResolver} resolving the action button description.
      */
     private TextResolver getActionButtonDescriptionTextResolver(Token tabGroupId) {
+        TabGroupId groupId = TabGroupId.fromRawToken(tabGroupId);
         return (context) -> {
-            if (getTabCountForGroup(TabGroupId.fromRawToken(tabGroupId)) == 0) return "";
-            TabModel tabModel = getCurrentTabModelChecked();
+            if (getTabCountForGroup(groupId) == 0) return "";
 
             Resources res = context.getResources();
-            @TabGroupColorId int colorId = getTabGroupColor(TabGroupId.fromRawToken(tabGroupId));
+            @TabGroupColorId int colorId = getTabGroupColor(groupId);
             @StringRes
             int colorDescRes =
                     TabGroupColorPickerUtils.getTabGroupColorPickerItemColorAccessibilityString(
                             colorId);
             String colorDesc = res.getString(colorDescRes);
-            String descriptionTitle =
-                    TabGroupTitleUtils.getDisplayableTitle(
-                            context, tabModel, TabGroupId.fromOptionalToken(tabGroupId));
+            String descriptionTitle = getDisplayableTabGroupTitle(context, groupId);
             if (!TabUiUtils.isDataSharingFunctionalityEnabled() || !hasCollaboration(tabGroupId)) {
                 return res.getString(
                         R.string

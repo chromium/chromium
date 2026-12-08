@@ -1277,11 +1277,13 @@ public class FlatTabListDataProviderUnitTest extends TabListDataProviderTestBase
         mOtherModelTabs.addAll(List.of(mTab3, mTab4));
         when(mOtherTabModel.getTabGroupColor(TabGroupId.fromRawToken(TAB_GROUP_ID)))
                 .thenReturn(TabGroupColorId.BLUE);
+        when(mOtherTabModel.getTabGroupTitle(groupId)).thenReturn("Work");
         setUpSortedProvider(mTabModel, mOtherTabModel);
 
         assertEquals(List.of(mTab3, mTab4), mProvider.getTabsInGroup(groupId));
         assertEquals(2, mProvider.getTabCountForGroup(groupId));
         assertEquals(TabGroupColorId.BLUE, mProvider.getTabGroupColor(groupId));
+        assertEquals("Work", mProvider.getTabGroupTitle(groupId));
         assertSame(mOtherTabModel, mProvider.getTabModelForTabGroupId(groupId));
     }
 
@@ -1295,17 +1297,20 @@ public class FlatTabListDataProviderUnitTest extends TabListDataProviderTestBase
         when(mOtherTabModel.isTabStateInitialized()).thenReturn(false);
         when(mOtherTabModel.getTabGroupColor(TabGroupId.fromRawToken(TAB_GROUP_ID)))
                 .thenReturn(TabGroupColorId.BLUE);
+        when(mOtherTabModel.getTabGroupTitle(groupId)).thenReturn("Work");
         setUpSortedProvider(mTabModel, mOtherTabModel);
 
         // The only model holding the group is still loading.
         assertTrue(mProvider.getTabsInGroup(groupId).isEmpty());
         assertEquals(0, mProvider.getTabCountForGroup(groupId));
         assertEquals(TabGroupColorId.GREY, mProvider.getTabGroupColor(groupId));
+        assertEquals("", mProvider.getTabGroupTitle(groupId));
         assertNull(mProvider.getTabModelForTabGroupId(groupId));
         // No model holds this group.
         assertTrue(mProvider.getTabsInGroup(groupId2).isEmpty());
         assertEquals(0, mProvider.getTabCountForGroup(groupId2));
         assertEquals(TabGroupColorId.GREY, mProvider.getTabGroupColor(groupId2));
+        assertEquals("", mProvider.getTabGroupTitle(groupId2));
     }
 
     // ============================================================================================

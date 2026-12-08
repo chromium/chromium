@@ -16,6 +16,7 @@ import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.tab.TabId;
 import org.chromium.chrome.browser.tabmodel.TabGroupColorUtils;
 import org.chromium.chrome.browser.tabmodel.TabGroupObserver;
+import org.chromium.chrome.browser.tabmodel.TabGroupTitleUtils;
 import org.chromium.chrome.browser.tabmodel.TabList;
 import org.chromium.chrome.browser.tabmodel.TabModel;
 import org.chromium.chrome.browser.tabmodel.TabModelObserver;
@@ -267,6 +268,23 @@ public abstract class TabListDataProvider {
             if (color != TabGroupColorUtils.INVALID_COLOR_ID) return color;
         }
         return TabGroupColorId.GREY;
+    }
+
+    /**
+     * Returns the title the user set for the tab group with {@code tabGroupId} in the observed
+     * model that holds it, or {@link TabGroupTitleUtils#UNSET_TAB_GROUP_TITLE} if none has it or no
+     * title is set. Asks each model directly instead of finding the owner first, so a single model
+     * costs one lookup.
+     *
+     * @param tabGroupId The ID of the tab group whose title to return.
+     */
+    public String getTabGroupTitle(TabGroupId tabGroupId) {
+        for (TabModel model : mAttachedTabModels) {
+            if (!model.isTabStateInitialized()) continue;
+            String title = model.getTabGroupTitle(tabGroupId);
+            if (!TabGroupTitleUtils.isTitleUnset(title)) return title;
+        }
+        return TabGroupTitleUtils.UNSET_TAB_GROUP_TITLE;
     }
 
     /** Rebuilds {@link #mItems} from the attached {@link TabModel}s. */

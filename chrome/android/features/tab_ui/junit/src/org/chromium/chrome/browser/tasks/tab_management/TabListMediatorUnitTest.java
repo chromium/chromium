@@ -9177,7 +9177,9 @@ public class TabListMediatorUnitTest {
         TabGroupItem groupItem =
                 setupGroupCardInProviderMediator(
                         TabListLayoutType.GROUPED, /* isCollapsed= */ true);
-        mTabModel.setTabGroupTitle(TabGroupId.fromRawToken(TAB_GROUP_ID), CUSTOMIZED_DIALOG_TITLE1);
+        // Only the provider's model has the title, not the current TabModel.
+        when(mTabListDataProvider.getTabGroupTitle(TabGroupId.fromRawToken(TAB_GROUP_ID)))
+                .thenReturn(CUSTOMIZED_DIALOG_TITLE1);
         assertThat(
                 mModelList.get(1).model.get(TabProperties.TITLE),
                 not(equalTo(CUSTOMIZED_DIALOG_TITLE1)));
@@ -9256,18 +9258,23 @@ public class TabListMediatorUnitTest {
         TabGroupItem groupItem =
                 setupGroupCardInProviderMediator(
                         TabListLayoutType.GROUPED, /* isCollapsed= */ true);
-        mTabModel.setTabGroupTitle(TabGroupId.fromRawToken(TAB_GROUP_ID), "");
         Tab tab3 = mTabModel.getTabById(TAB3_ID);
         Tab tab4 = mTabModel.getTabById(TAB4_ID);
         assertThat(mModelList.get(1).model.get(TabProperties.TITLE), equalTo("2 tabs"));
         // Simulates mTab2 joining the group.
-        when(mTabModel.getTabsInGroup(TabGroupId.fromOptionalToken(TAB_GROUP_ID)))
+        when(mTabListDataProvider.getTabsInGroup(TabGroupId.fromRawToken(TAB_GROUP_ID)))
                 .thenReturn(List.of(tab3, tab4, mTab2));
 
         mDataObserver.onItemUpdated(groupItem, PayloadType.GROUP_MEMBERSHIP);
 
         assertThat(mModelList.get(1).model.get(TabProperties.TITLE), equalTo("3 tabs"));
         assertEquals(2, mModelList.size());
+
+        // A closing member isn't counted in the default title.
+        when(mTab2.isClosing()).thenReturn(true);
+        mDataObserver.onItemUpdated(groupItem, PayloadType.GROUP_MEMBERSHIP);
+
+        assertThat(mModelList.get(1).model.get(TabProperties.TITLE), equalTo("2 tabs"));
     }
 
     @Test
@@ -9310,29 +9317,64 @@ public class TabListMediatorUnitTest {
     }
 
     @Test
-    public void testDataProvider_GroupCardDescriptions_UseProviderGroupColor() {
+    public void testDataProvider_GroupCardDescriptions_UseProviderGroupColorAndTitle() {
         setupGroupCardInProviderMediator(TabListLayoutType.GROUPED, /* isCollapsed= */ true);
-        // The current TabModel reports GREY, but the provider's model has the group as BLUE.
+        // The current TabModel reports GREY and no title, but the provider's model has the group
+        // as BLUE with a title.
         when(mTabListDataProvider.getTabGroupColor(TabGroupId.fromRawToken(TAB_GROUP_ID)))
                 .thenReturn(TabGroupColorId.BLUE);
+        when(mTabListDataProvider.getTabGroupTitle(TabGroupId.fromRawToken(TAB_GROUP_ID)))
+                .thenReturn(CUSTOMIZED_DIALOG_TITLE1);
         String blueDesc =
                 mResources.getString(
                         TabGroupColorPickerUtils.getTabGroupColorPickerItemColorAccessibilityString(
                                 TabGroupColorId.BLUE));
         PropertyModel groupModel = mModelList.get(1).model;
 
-        assertTrue(
+        String contentDesc =
                 groupModel
                         .get(TabProperties.CONTENT_DESCRIPTION_TEXT_RESOLVER)
                         .resolve(mContext)
-                        .toString()
-                        .contains(blueDesc));
-        assertTrue(
+                        .toString();
+        assertTrue(contentDesc.contains(blueDesc));
+        assertTrue(contentDesc.contains(CUSTOMIZED_DIALOG_TITLE1));
+        String actionButtonDesc =
                 groupModel
                         .get(TabProperties.ACTION_BUTTON_DESCRIPTION_TEXT_RESOLVER)
                         .resolve(mContext)
-                        .toString()
-                        .contains(blueDesc));
+                        .toString();
+        assertTrue(actionButtonDesc.contains(blueDesc));
+        assertTrue(actionButtonDesc.contains(CUSTOMIZED_DIALOG_TITLE1));
+    }
+
+    @Test
+    public void testDataProvider_GroupHeaderContextMenuAction_UsesProviderGroupTitle() {
+        setupGroupCardInProviderMediator(TabListLayoutType.GROUPED, /* isCollapsed= */ true);
+        // The card has no title yet, and only the provider's model has the group's title.
+        mModelList.get(1).model.set(TabProperties.TITLE, "");
+        when(mTabListDataProvider.getTabGroupTitle(TabGroupId.fromRawToken(TAB_GROUP_ID)))
+                .thenReturn(CUSTOMIZED_DIALOG_TITLE1);
+        when(mItemView1.getContext()).thenReturn(mContext);
+        when(mItemView1.getParent()).thenReturn(mRecyclerView);
+        when(mRecyclerView.getChildAdapterPosition(mItemView1)).thenReturn(1);
+        mMediator.setupAccessibilityDelegate(mTabGridAccessibilityHelper);
+
+        mMediator
+                .getAccessibilityDelegateForTesting()
+                .onInitializeAccessibilityNodeInfo(mItemView1, mAccessibilityNodeInfo);
+
+        ArgumentCaptor<AccessibilityAction> actionCaptor =
+                ArgumentCaptor.forClass(AccessibilityAction.class);
+        verify(mAccessibilityNodeInfo, atLeastOnce()).addAction(actionCaptor.capture());
+        String expectedLabel =
+                mContext.getString(
+                        R.string.tab_group_menu_accessibility_text, CUSTOMIZED_DIALOG_TITLE1);
+        assertTrue(
+                actionCaptor.getAllValues().stream()
+                        .anyMatch(
+                                a ->
+                                        a.getId() == R.id.tab_context_menu
+                                                && expectedLabel.equals(a.getLabel())));
     }
 
     @EnableFeatures(ChromeFeatureList.GLIC)
@@ -9967,6 +10009,7 @@ public class TabListMediatorUnitTest {
                 .thenAnswer(
                         invocation ->
                                 mTabModel.getTabGroupColorWithFallback(invocation.getArgument(0)));
+        when(mTabListDataProvider.getTabGroupTitle(any())).thenReturn(UNSET_TAB_GROUP_TITLE);
 
         verify(mTabListDataProvider).addObserver(mTabListDataObserverCaptor.capture());
         mDataObserver = mTabListDataObserverCaptor.getValue();

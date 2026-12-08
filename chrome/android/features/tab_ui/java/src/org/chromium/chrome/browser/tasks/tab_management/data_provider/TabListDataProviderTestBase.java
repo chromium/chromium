@@ -33,6 +33,7 @@ import org.chromium.chrome.browser.tab.TabSelectionType;
 import org.chromium.chrome.browser.tabmodel.TabGroupColorUtils;
 import org.chromium.chrome.browser.tabmodel.TabGroupObserver;
 import org.chromium.chrome.browser.tabmodel.TabGroupObserver.DidRemoveTabGroupReason;
+import org.chromium.chrome.browser.tabmodel.TabGroupTitleUtils;
 import org.chromium.chrome.browser.tabmodel.TabList;
 import org.chromium.chrome.browser.tabmodel.TabModel;
 import org.chromium.chrome.browser.tabmodel.TabModelObserver;
@@ -169,8 +170,10 @@ abstract class TabListDataProviderTestBase {
                             }
                             return count;
                         });
-        // Like TabCollectionTabModelImpl, a model reports no color for a group it doesn't hold.
+        // Like TabCollectionTabModelImpl, a model reports no color or title for a group it doesn't
+        // hold.
         when(model.getTabGroupColor(any())).thenReturn(TabGroupColorUtils.INVALID_COLOR_ID);
+        when(model.getTabGroupTitle(any())).thenReturn(TabGroupTitleUtils.UNSET_TAB_GROUP_TITLE);
         when(model.isTabMultiSelected(anyInt()))
                 .thenAnswer(
                         invocation -> {
