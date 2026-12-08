@@ -134,8 +134,7 @@ NET_ERROR(BLOCKED_BY_ORB, -32)
 // network access.
 NET_ERROR(NETWORK_ACCESS_REVOKED, -33)
 
-// The request was blocked by fingerprinting protections.
-NET_ERROR(BLOCKED_BY_FINGERPRINTING_PROTECTION, -34)
+// Error -34 was removed (BLOCKED_BY_FINGERPRINTING_PROTECTION).
 
 // The request was blocked by the Incognito Mode URL block list configured by
 // the domain administrator.
