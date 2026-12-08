@@ -11,6 +11,7 @@
 
 #include "base/containers/linked_list.h"
 #include "base/containers/span.h"
+#include "base/feature.h"
 #include "base/functional/callback.h"
 #include "base/memory/scoped_refptr.h"
 #include "base/memory/weak_ptr.h"
@@ -32,6 +33,10 @@ class StorageKey;
 }  // namespace blink
 
 namespace content {
+
+// Kill-switch for suppressing CookieChangeCause::EXPLICIT notifications to
+// Service Workers.
+CONTENT_EXPORT BASE_DECLARE_FEATURE(kCookieStoreIgnoreExplicitDeletions);
 
 class ServiceWorkerContextWrapper;
 class ServiceWorkerRegistration;

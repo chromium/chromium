@@ -7,8 +7,10 @@
 #include <algorithm>
 #include <utility>
 
+#include "base/feature_list.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
+#include "base/notreached.h"
 #include "base/sequence_checker.h"
 #include "content/browser/cookie_store/cookie_change_subscriptions.pb.h"
 #include "content/browser/renderer_host/render_frame_host_impl.h"
@@ -22,6 +24,7 @@
 #include "content/public/browser/browser_thread.h"
 #include "content/public/browser/render_process_host.h"
 #include "net/base/registry_controlled_domains/registry_controlled_domain.h"
+#include "net/cookies/cookie_change_dispatcher.h"
 #include "net/cookies/cookie_partition_key.h"
 #include "services/network/public/cpp/is_potentially_trustworthy.h"
 #include "services/network/public/mojom/network_context.mojom.h"
@@ -33,6 +36,9 @@
 #include "url/gurl.h"
 
 namespace content {
+
+BASE_FEATURE(kCookieStoreIgnoreExplicitDeletions,
+             base::FEATURE_ENABLED_BY_DEFAULT);
 
 namespace {
 
@@ -60,6 +66,46 @@ void OnFindRegistrationById(
     return;
   }
   std::move(callback).Run(std::move(mojo_subscriptions), true);
+}
+
+// Returns whether a cookie change with `cause` should be dispatched to
+// subscribed Service Workers.
+//
+// The switch is intentionally exhaustive (no `default:`), so adding a new
+// net::CookieChangeCause forces an explicit dispatch decision here.
+bool ShouldDispatchChangeToServiceWorkers(net::CookieChangeCause cause) {
+  switch (cause) {
+    case net::CookieChangeCause::INSERTED:
+    case net::CookieChangeCause::INSERTED_NO_VALUE_CHANGE_OVERWRITE:
+    case net::CookieChangeCause::UNKNOWN_DELETION:
+    case net::CookieChangeCause::EXPIRED:
+    case net::CookieChangeCause::EVICTED:
+    // Web script and Set-Cookie deletions overwrite the cookie with an
+    // already-expired one.
+    case net::CookieChangeCause::EXPIRED_OVERWRITE:
+      return true;
+
+    // Cookie overwrites generate an OVERWRITE event with the old cookie data
+    // and an INSERTED event with the new cookie data if the cookie changed, or
+    // an INSERTED_NO_CHANGE_OVERWRITE event if the overwrite did not result in
+    // an observable change. The Cookie Store API only reports new cookie
+    // information, so neither needs to be dispatched.
+    case net::CookieChangeCause::OVERWRITE:
+    case net::CookieChangeCause::INSERTED_NO_CHANGE_OVERWRITE:
+      return false;
+
+    // Out-of-band deletions (Clear Browsing Data, session-only cleanup,
+    // DevTools, extensions, WebView CookieManager) and Clear-Site-Data emit
+    // EXPLICIT. Do not wake up or notify Service Workers for them, so workers
+    // cannot recreate cleared cookies while browsing data removal is still in
+    // progress.
+    // TODO(crbug.com/594518606): EXPLICIT doesn't say who initiated the
+    // deletion, so site-initiated Clear-Site-Data is suppressed too. Only
+    // suppress user-initiated clears once they can be told apart.
+    case net::CookieChangeCause::EXPLICIT:
+      return !base::FeatureList::IsEnabled(kCookieStoreIgnoreExplicitDeletions);
+  }
+  NOTREACHED();
 }
 
 }  // namespace
@@ -573,6 +619,12 @@ void CookieStoreManager::OnStorageWiped() {
 void CookieStoreManager::OnCookieChange(const net::CookieChangeInfo& change) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
 
+  // Filter before waiting on subscription loading, so ignored changes are never
+  // queued in `subscriptions_loaded_callbacks_`.
+  if (!ShouldDispatchChangeToServiceWorkers(change.cause)) {
+    return;
+  }
+
   // Waiting for on-disk subscriptions to be loaded ensures that changes are
   // delivered to all service workers that subscribed to them in previous
   // browser sessions. Without waiting, workers might miss cookie changes.
@@ -580,17 +632,6 @@ void CookieStoreManager::OnCookieChange(const net::CookieChangeInfo& change) {
     subscriptions_loaded_callbacks_.push_back(
         base::BindOnce(&CookieStoreManager::OnCookieChange,
                        weak_factory_.GetWeakPtr(), change));
-    return;
-  }
-
-  if (change.cause == net::CookieChangeCause::OVERWRITE ||
-      change.cause == net::CookieChangeCause::INSERTED_NO_CHANGE_OVERWRITE) {
-    // Cookie overwrites generate an OVERWRITE event with the old cookie data
-    // and an INSERTED event with the new cookie data if the cookie changed and
-    // INSERTED_NO_CHANGE_OVERWRITE if the overwrite did not result in an
-    // observable change to the cookie. The Cookie Store API only reports new
-    // cookie information, so OVERWRITE events doesn't need to be dispatched to
-    // service workers or not at all if it does not result in a change.
     return;
   }
 

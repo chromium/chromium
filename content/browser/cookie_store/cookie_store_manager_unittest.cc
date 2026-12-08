@@ -5,6 +5,7 @@
 #include "content/browser/cookie_store/cookie_store_manager.h"
 
 #include <memory>
+#include <vector>
 
 #include "base/files/scoped_temp_dir.h"
 #include "base/functional/bind.h"
@@ -14,6 +15,7 @@
 #include "base/memory/scoped_refptr.h"
 #include "base/run_loop.h"
 #include "base/test/bind.h"
+#include "base/test/run_until.h"
 #include "base/test/scoped_feature_list.h"
 #include "content/browser/service_worker/embedded_worker_test_helper.h"
 #include "content/browser/service_worker/fake_embedded_worker_instance_client.h"
@@ -198,6 +200,12 @@ class CookieStoreManagerTest
   CookieStoreManagerTest()
       : task_environment_(BrowserTaskEnvironment::IO_MAINLOOP) {}
 
+  CookieStoreManagerTest(
+      const std::vector<base::test::FeatureRef>& enabled_features,
+      const std::vector<base::test::FeatureRef>& disabled_features)
+      : scoped_feature_list_(enabled_features, disabled_features),
+        task_environment_(BrowserTaskEnvironment::IO_MAINLOOP) {}
+
   void SetUp() override {
     // Use an on-disk service worker storage to test saving and loading.
     ASSERT_TRUE(user_data_directory_.CreateUniqueTempDir());
@@ -359,6 +367,67 @@ class CookieStoreManagerTest
             net::CookieSourceType::kOther));
   }
 
+  uint32_t DeleteAllCookiesExplicitly() {
+    base::RunLoop run_loop;
+    uint32_t num_deleted = 0;
+    cookie_manager_->DeleteCookies(
+        network::mojom::CookieDeletionFilter::New(),
+        base::BindLambdaForTesting([&](uint32_t deleted) {
+          num_deleted = deleted;
+          run_loop.Quit();
+        }));
+    run_loop.Run();
+    return num_deleted;
+  }
+
+  // Deletes a single cookie via CookieManager::DeleteCanonicalCookie(), the
+  // path used by DevTools, chrome.cookies.remove() and site settings. The
+  // cookie must match the stored cookie's name, domain, path and value.
+  bool DeleteCanonicalCookieExplicitly(const char* name,
+                                       const char* value,
+                                       const char* domain,
+                                       const char* path) {
+    base::RunLoop run_loop;
+    bool success = false;
+    cookie_manager_->DeleteCanonicalCookie(
+        *net::CanonicalCookie::CreateUnsafeCookieForTesting(
+            name, value, domain, path, base::Time(), base::Time(), base::Time(),
+            base::Time(),
+            /*secure=*/true,
+            /*httponly=*/false, net::CookieSameSite::NO_RESTRICTION,
+            net::COOKIE_PRIORITY_DEFAULT, net::CookieSourceType::kOther),
+        base::BindLambdaForTesting([&](bool deleted) {
+          success = deleted;
+          run_loop.Quit();
+        }));
+    run_loop.Run();
+    return success;
+  }
+
+  void SetUpCookieAndSubscriptionForExampleWorker() {
+    SetCookieStoreInitializer(base::BindLambdaForTesting([&]() {
+      EXPECT_TRUE(
+          SetSessionCookie("cookie-name", "cookie-value", "example.com", "/"));
+    }));
+
+    int64_t registration_id =
+        RegisterServiceWorker(kExampleScope, kExampleWorkerScript);
+    ASSERT_NE(registration_id, kInvalidRegistrationId);
+
+    CookieStoreSync::Subscriptions subscriptions;
+    subscriptions.emplace_back(blink::mojom::CookieChangeSubscription::New());
+    subscriptions.back()->name = "";
+    subscriptions.back()->match_type =
+        ::network::mojom::CookieMatchType::STARTS_WITH;
+    subscriptions.back()->url = GURL(kExampleScope);
+    EXPECT_TRUE(example_service_->AddSubscriptions(registration_id,
+                                                   std::move(subscriptions)));
+
+    if (reset_context_during_test()) {
+      ResetServiceWorkerContext();
+    }
+  }
+
   // Designates a closure for preparing the cookie store for the current test.
   //
   // The closure will be run immediately. If the service worker context is
@@ -487,6 +556,9 @@ class CookieStoreManagerTest
     worker_test_helper_.reset();
   }
 
+  // Declared before `task_environment_` so feature overrides are initialized
+  // before BrowserTaskEnvironment starts background threads.
+  base::test::ScopedFeatureList scoped_feature_list_;
   BrowserTaskEnvironment task_environment_;
   base::ScopedTempDir user_data_directory_;
   std::unique_ptr<CookieStoreWorkerTestHelper> worker_test_helper_;
@@ -1762,6 +1834,76 @@ TEST_P(CookieStoreManagerTest, CookieChangeForDeletion) {
             worker_test_helper_->changes()[0].cause);
 }
 
+TEST_P(CookieStoreManagerTest, CookieChangeIgnoredForExplicitDeletion) {
+  ASSERT_NO_FATAL_FAILURE(SetUpCookieAndSubscriptionForExampleWorker());
+
+  // Bulk deletion via CookieManager::DeleteCookies() emits
+  // CookieChangeCause::EXPLICIT (used by Clear Browsing Data). Service Workers
+  // must not be woken up or notified of these deletions.
+  EXPECT_EQ(1u, DeleteAllCookiesExplicitly());
+
+  // Trigger a subsequent observable cookie change on the same ordered
+  // CookieChangeListener pipe so waiting for it flushes the earlier EXPLICIT
+  // notification without using RunUntilIdle().
+  ASSERT_TRUE(SetSessionCookie("sentinel-cookie", "sentinel-value",
+                               "example.com", "/"));
+  ASSERT_TRUE(base::test::RunUntil(
+      [&]() { return !worker_test_helper_->changes().empty(); }));
+
+  ASSERT_EQ(1u, worker_test_helper_->changes().size());
+  EXPECT_EQ("sentinel-cookie", worker_test_helper_->changes()[0].cookie.Name());
+  EXPECT_EQ(net::CookieChangeCause::INSERTED,
+            worker_test_helper_->changes()[0].cause);
+}
+
+TEST_P(CookieStoreManagerTest,
+       CookieChangeIgnoredForExplicitSingleCookieDeletion) {
+  ASSERT_NO_FATAL_FAILURE(SetUpCookieAndSubscriptionForExampleWorker());
+
+  // Single-cookie deletion via CookieManager::DeleteCanonicalCookie() also
+  // emits CookieChangeCause::EXPLICIT and must not reach Service Workers.
+  EXPECT_TRUE(DeleteCanonicalCookieExplicitly("cookie-name", "cookie-value",
+                                              "example.com", "/"));
+
+  // Flush the earlier EXPLICIT notification with an observable change on the
+  // same ordered CookieChangeListener pipe.
+  ASSERT_TRUE(SetSessionCookie("sentinel-cookie", "sentinel-value",
+                               "example.com", "/"));
+  ASSERT_TRUE(base::test::RunUntil(
+      [&]() { return !worker_test_helper_->changes().empty(); }));
+
+  ASSERT_EQ(1u, worker_test_helper_->changes().size());
+  EXPECT_EQ("sentinel-cookie", worker_test_helper_->changes()[0].cookie.Name());
+  EXPECT_EQ(net::CookieChangeCause::INSERTED,
+            worker_test_helper_->changes()[0].cause);
+}
+
+// Runs with the kCookieStoreIgnoreExplicitDeletions kill switch engaged (i.e.
+// the feature disabled), which restores the legacy behavior of dispatching
+// EXPLICIT deletions to Service Workers.
+class CookieStoreManagerIgnoreExplicitDeletionsDisabledTest
+    : public CookieStoreManagerTest {
+ public:
+  CookieStoreManagerIgnoreExplicitDeletionsDisabledTest()
+      : CookieStoreManagerTest(
+            /*enabled_features=*/{},
+            /*disabled_features=*/{kCookieStoreIgnoreExplicitDeletions}) {}
+};
+
+TEST_P(CookieStoreManagerIgnoreExplicitDeletionsDisabledTest,
+       CookieChangeDispatchedForExplicitDeletion) {
+  ASSERT_NO_FATAL_FAILURE(SetUpCookieAndSubscriptionForExampleWorker());
+
+  EXPECT_EQ(1u, DeleteAllCookiesExplicitly());
+  ASSERT_TRUE(base::test::RunUntil(
+      [&]() { return !worker_test_helper_->changes().empty(); }));
+
+  ASSERT_EQ(1u, worker_test_helper_->changes().size());
+  EXPECT_EQ("cookie-name", worker_test_helper_->changes()[0].cookie.Name());
+  EXPECT_EQ(net::CookieChangeCause::EXPLICIT,
+            worker_test_helper_->changes()[0].cause);
+}
+
 TEST_P(CookieStoreManagerTest, CookieChangeForOverwrite) {
   SetCookieStoreInitializer(base::BindLambdaForTesting([&]() {
     EXPECT_TRUE(
@@ -2171,6 +2313,12 @@ TEST_P(CookieStoreManagerTest, PartitionedWorkerBlocksThirdPartyCookies) {
 INSTANTIATE_TEST_SUITE_P(
     All,
     CookieStoreManagerTest,
+    testing::Combine(testing::Bool() /* reset_context_during_test */,
+                     testing::Bool() /* block_third_party_cookies */));
+
+INSTANTIATE_TEST_SUITE_P(
+    All,
+    CookieStoreManagerIgnoreExplicitDeletionsDisabledTest,
     testing::Combine(testing::Bool() /* reset_context_during_test */,
                      testing::Bool() /* block_third_party_cookies */));
 
