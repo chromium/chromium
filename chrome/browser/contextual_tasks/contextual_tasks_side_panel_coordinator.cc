@@ -28,7 +28,6 @@
 #include "base/strings/string_number_conversions.h"
 #include "base/strings/string_util.h"
 #include "base/strings/utf_string_conversions.h"
-#include "base/time/time.h"
 #include "base/types/optional_util.h"
 #include "chrome/browser/content_settings/page_specific_content_settings_delegate.h"
 #include "chrome/browser/contextual_search/contextual_search_service_factory.h"
@@ -268,14 +267,6 @@ void RecordUserActionAndHistogram(const std::string& metric_name) {
   base::UmaHistogramBoolean(metric_name, true);
 }
 
-void ResetSessionMetrics(
-    contextual_tasks::ContextualTasksSidePanelCoordinator::WebContentsCacheItem&
-        cache_item) {
-  cache_item.link_click_count = 0;
-  cache_item.last_link_click_time_ticks = base::TimeTicks();
-  cache_item.query_submit_count = 0;
-}
-
 void RecordCacheItemSessionEndMetrics(
     contextual_tasks::ContextualTasksSidePanelCoordinator::WebContentsCacheItem&
         cache_item) {
@@ -291,7 +282,8 @@ void RecordCacheItemSessionEndMetrics(
           base::saturated_cast<int>(cache_item.query_submit_count));
     }
   }
-  ResetSessionMetrics(cache_item);
+  cache_item.link_click_count = 0;
+  cache_item.query_submit_count = 0;
 
   if (cache_item.open_time_ticks.is_null()) {
     return;
@@ -617,8 +609,6 @@ void ContextualTasksSidePanelCoordinator::Show(
     bool use_no_animation,
     std::optional<base::TimeTicks> open_time_ticks,
     std::optional<EntrySource> entry_source_override) {
-  closing_metrics_.reset();
-
   // Increment the impression count and attempt to show the HaTS survey.
   int impression_count =
       pref_service_->GetInteger(prefs::kContextualTasksNextPanelOpenCount);
@@ -751,7 +741,8 @@ void ContextualTasksSidePanelCoordinator::Show(
       it->second->first_contentful_paint_recorded = false;
       it->second->time_to_handshake_complete_recorded = false;
       it->second->has_open_session = true;
-      ResetSessionMetrics(*it->second);
+      it->second->link_click_count = 0;
+      it->second->query_submit_count = 0;
     }
   }
   UpdateWebContentsForActiveTab();
@@ -889,22 +880,12 @@ void ContextualTasksSidePanelCoordinator::Close() {
       }
 #endif
     }
-    if (!closing_metrics_.has_value()) {
-      if (WebContentsCacheItem* cache_item =
-              GetWebContentsCacheItemForWebContents(active_web_contents)) {
-        // Save the entry source and link click state so that they can be logged
-        // in `OnSurfaceStateChanged()`.
-        closing_metrics_.emplace(ClosingMetrics{
-            .entry_source = cache_item->entry_source,
-            .had_link_click = cache_item->link_click_count > 0,
-            .time_since_last_link_click =
-                cache_item->last_link_click_time_ticks.is_null()
-                    ? std::nullopt
-                    : std::make_optional(
-                          base::TimeTicks::Now() -
-                          cache_item->last_link_click_time_ticks),
-        });
-      }
+    if (WebContentsCacheItem* cache_item =
+            GetWebContentsCacheItemForWebContents(active_web_contents)) {
+      // Save the entry source and link click state so that they can be logged
+      // in `OnSurfaceStateChanged()`.
+      closing_entry_source_ = cache_item->entry_source;
+      closing_had_link_click_ = cache_item->link_click_count > 0;
     }
   }
   UpdateOpenState(/*is_open=*/false);
@@ -1492,7 +1473,8 @@ void ContextualTasksSidePanelCoordinator::TransferWebContentsFromTab(
             base::NullCallback());
     it->second->first_contentful_paint_recorded = true;
     it->second->has_open_session = true;
-    ResetSessionMetrics(*it->second);
+    it->second->link_click_count = 0;
+    it->second->query_submit_count = 0;
   }
   UpdateOpenState(/*is_open=*/true);
   SetErrorPageVisible(false);
@@ -1639,8 +1621,6 @@ void ContextualTasksSidePanelCoordinator::OnTaskChanged(
     tasks_pending_panel_rebuild_.erase(new_task_id);
     const EntrySource old_entry_source = cache_item->entry_source;
     const size_t old_link_click_count = cache_item->link_click_count;
-    const base::TimeTicks old_last_link_click_time_ticks =
-        cache_item->last_link_click_time_ticks;
     const size_t old_query_submit_count = cache_item->query_submit_count;
     const bool was_open = cache_item->is_open;
     const bool split_from_old_task =
@@ -1652,20 +1632,15 @@ void ContextualTasksSidePanelCoordinator::OnTaskChanged(
     // This will potentially kick out the existing WebContents with new_task_id
     // since only 1 WebContents per task is kept in the cache.
     size_t existing_new_task_link_clicks = 0;
-    base::TimeTicks existing_new_task_last_link_click_time_ticks;
     size_t existing_new_task_query_submits = 0;
     auto it = task_id_to_web_contents_cache_.find(new_task_id);
     if (it != task_id_to_web_contents_cache_.end()) {
       existing_new_task_link_clicks = it->second->link_click_count;
-      existing_new_task_last_link_click_time_ticks =
-          it->second->last_link_click_time_ticks;
       existing_new_task_query_submits = it->second->query_submit_count;
       MaybeDetachWebContents(it->second->web_contents.get());
     }
     if (split_from_old_task) {
       cache_item->link_click_count = existing_new_task_link_clicks;
-      cache_item->last_link_click_time_ticks =
-          existing_new_task_last_link_click_time_ticks;
       cache_item->query_submit_count = existing_new_task_query_submits;
     }
     task_id_to_web_contents_cache_[new_task_id] = std::move(cache_item);
@@ -1682,8 +1657,6 @@ void ContextualTasksSidePanelCoordinator::OnTaskChanged(
         if (auto old_it = task_id_to_web_contents_cache_.find(*old_task_id);
             old_it != task_id_to_web_contents_cache_.end() && old_it->second) {
           old_it->second->link_click_count = old_link_click_count;
-          old_it->second->last_link_click_time_ticks =
-              old_last_link_click_time_ticks;
           old_it->second->query_submit_count = old_query_submit_count;
         }
       }
@@ -1712,7 +1685,6 @@ void ContextualTasksSidePanelCoordinator::OnLinkClicked() {
   if (WebContentsCacheItem* cache_item =
           GetWebContentsCacheItemForWebContents(web_contents)) {
     cache_item->link_click_count++;
-    cache_item->last_link_click_time_ticks = base::TimeTicks::Now();
   }
 }
 
@@ -2477,12 +2449,12 @@ void ContextualTasksSidePanelCoordinator::Hide() {
 }
 
 void ContextualTasksSidePanelCoordinator::Unhide() {
-  closing_metrics_.reset();
   if (auto* cache_item = GetWebContentsCacheItemForWebContents(
           GetPanelWebContentsForActiveTab())) {
     if (!cache_item->has_open_session) {
       cache_item->has_open_session = true;
-      ResetSessionMetrics(*cache_item);
+      cache_item->link_click_count = 0;
+      cache_item->query_submit_count = 0;
     }
 #if !BUILDFLAG(IS_ANDROID)
     onboarding_controller_->SetEntryPoint(cache_item->entry_point);
@@ -2846,7 +2818,8 @@ void ContextualTasksSidePanelCoordinator::UpdateOpenState(bool is_open) {
       if (it != task_id_to_web_contents_cache_.end()) {
         if (!it->second->has_open_session) {
           it->second->has_open_session = true;
-          ResetSessionMetrics(*it->second);
+          it->second->link_click_count = 0;
+          it->second->query_submit_count = 0;
         }
         it->second->is_open = true;
       }
@@ -2864,7 +2837,8 @@ void ContextualTasksSidePanelCoordinator::UpdateOpenState(bool is_open) {
   if (it != task_id_to_web_contents_cache_.end()) {
     if (is_open && !it->second->has_open_session) {
       it->second->has_open_session = true;
-      ResetSessionMetrics(*it->second);
+      it->second->link_click_count = 0;
+      it->second->query_submit_count = 0;
     }
     it->second->is_open = is_open;
   }
@@ -3238,8 +3212,9 @@ void ContextualTasksSidePanelCoordinator::OnSurfaceStateChanged(
     onboarding_controller_->CloseBubble();
 #endif
     if (reason == ContextualTasksPanelHost::StateChangeReason::kUserAction) {
-      if (closing_metrics_.has_value()) {
-        switch (closing_metrics_->entry_source) {
+      if (closing_entry_source_.has_value()) {
+        EntrySource entry_source = *closing_entry_source_;
+        switch (entry_source) {
           case EntrySource::kLensOverlay:
             RecordUserActionAndHistogram(
                 "ContextualTasks.SidePanel.UserAction.Close.LensOverlay");
@@ -3280,20 +3255,18 @@ void ContextualTasksSidePanelCoordinator::OnSurfaceStateChanged(
                 "ContextualTasks.SidePanel.UserAction.Close.Other");
             break;
         }
+      }
+      if (closing_had_link_click_.has_value()) {
         base::UmaHistogramBoolean(
             "ContextualTasks.SidePanel.UserAction.CloseHadLinkClick",
-            closing_metrics_->had_link_click);
-        if (closing_metrics_->time_since_last_link_click.has_value()) {
-          base::UmaHistogramLongTimes100(
-              "ContextualTasks.SidePanel.TimeFromLastLinkClickToClose",
-              *closing_metrics_->time_since_last_link_click);
-        }
+            *closing_had_link_click_);
       }
       if (auto* ui_service = GetUiService()) {
         ui_service->ShowUndoSnackbar(browser_window_);
       }
     }
-    closing_metrics_.reset();
+    closing_entry_source_.reset();
+    closing_had_link_click_.reset();
   }
 
   observers_.Notify(
