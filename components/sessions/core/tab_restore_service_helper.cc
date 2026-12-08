@@ -922,6 +922,7 @@ LiveTabContext* TabRestoreServiceHelper::RestoreTabOrGroupFromWindow(
       tab_groups::TabGroupId group_id = group->group_id;
 
       // Restore the grouped tabs that belong to `group_id`.
+      LiveTabContext* destination = nullptr;
       for (size_t tab_i = 0; tab_i < window.tabs.size();) {
         const Tab& tab = *window.tabs[tab_i];
         if (!tab.group.has_value() || tab.group.value() != group_id) {
@@ -930,15 +931,10 @@ LiveTabContext* TabRestoreServiceHelper::RestoreTabOrGroupFromWindow(
         }
 
         // Restore the grouped tab.
-        LiveTab* restored_tab = nullptr;
-        LiveTabContext* new_context =
-            RestoreTab(tab, context, disposition, sessions::tab_restore::WINDOW,
-                       &restored_tab, /*is_restoring_group_or_window=*/true);
-        if (tab_i != 0) {
-          // CHECK that the context should be the same except for the first tab.
-          DCHECK_EQ(new_context, context);
-        }
-        context = new_context;
+        LiveTab* restored_tab = RestoreNextTab(
+            tab, context, &destination, disposition, tab_restore::WINDOW,
+            /*is_restoring_group_or_window=*/true);
+        context = destination;
         if (restored_tab) {
           live_tabs->push_back(restored_tab->GetWeakPtr());
         }
@@ -980,6 +976,7 @@ LiveTabContext* TabRestoreServiceHelper::RestoreTabOrGroupFromWindow(
           reconstruct_split_tabs;
 
       // Restore the split tabs that belong to `split_id`.
+      LiveTabContext* destination = nullptr;
       for (size_t tab_i = 0; tab_i < window.tabs.size();) {
         const Tab& tab = *window.tabs[tab_i];
         if (!tab.split_id.has_value() || tab.split_id.value() != split_id) {
@@ -988,10 +985,10 @@ LiveTabContext* TabRestoreServiceHelper::RestoreTabOrGroupFromWindow(
         }
 
         restored_tab_browser_id = tab.browser_id;
-        LiveTab* restored_tab = nullptr;
-        context =
-            RestoreTab(tab, context, disposition, sessions::tab_restore::WINDOW,
-                       &restored_tab, /*is_restoring_group_or_window=*/false);
+        LiveTab* restored_tab = RestoreNextTab(
+            tab, context, &destination, disposition, tab_restore::WINDOW,
+            /*is_restoring_group_or_window=*/false);
+        context = destination;
         if (restored_tab) {
           live_tabs->push_back(restored_tab->GetWeakPtr());
           restored_tab_map[tab.id] = restored_tab;
@@ -1226,7 +1223,8 @@ std::optional<std::vector<LiveTab*>> TabRestoreServiceHelper::RestoreEntryById(
         context->ShowBrowserWindow();
 
         if (disposition == ui::mojom::WindowOpenDisposition::kCurrentTab &&
-            current_context && current_context->GetActiveLiveTab()) {
+            current_context && current_context != context &&
+            current_context->GetActiveLiveTab()) {
           current_context->CloseTab();
         }
         break;
@@ -1291,9 +1289,10 @@ std::optional<std::vector<LiveTab*>> TabRestoreServiceHelper::RestoreEntryById(
           ReconstructSplits(context, reconstruct_split_tabs, restored_tab_map);
         } else {
           // 1. Restore a single tab from the group.
-          auto it = std::find_if(
-              group.tabs.begin(), group.tabs.end(),
-              [id](const std::unique_ptr<Tab>& t) { return t->id == id; });
+          auto it = std::find_if(group.tabs.begin(), group.tabs.end(),
+                                 [id](const std::unique_ptr<Tab>& t) {
+                                   return MatchesId(*t, id);
+                                 });
 
           if (it != group.tabs.end()) {
             LiveTab* restored_tab = nullptr;
@@ -1623,6 +1622,8 @@ LiveTabContext* TabRestoreServiceHelper::RestoreTab(
   LiveTab* restored_tab;
   if (disposition == ui::mojom::WindowOpenDisposition::kCurrentTab && context) {
     restored_tab = context->ReplaceRestoredTab(tab);
+    client_->OnTabRestored(
+        tab.navigations.at(tab.current_navigation_index).virtual_url());
   } else {
     // We only respect the tab's original browser if there's no disposition.
     if (disposition == ui::mojom::WindowOpenDisposition::kUnknown &&
@@ -1663,27 +1664,53 @@ LiveTabContext* TabRestoreServiceHelper::RestoreTab(
       }
     }
 
-    // Place the tab at the end if the tab index is no longer valid or
-    // we were passed a specific disposition.
-    if (tab_index < 0 || tab_index > context->GetTabCount() ||
-        disposition != ui::mojom::WindowOpenDisposition::kUnknown) {
-      tab_index = context->GetTabCount();
-    }
-
-    restored_tab = context->AddRestoredTab(
-        tab, tab_index,
-        /*select=*/disposition !=
-            ui::mojom::WindowOpenDisposition::kNewBackgroundTab,
-        is_restoring_group_or_window, session_restore_type);
+    restored_tab =
+        AddTabToContext(tab, *context, tab_index, disposition,
+                        session_restore_type, is_restoring_group_or_window);
   }
 
-  client_->OnTabRestored(
-      tab.navigations.at(tab.current_navigation_index).virtual_url());
   if (live_tab) {
     *live_tab = restored_tab;
   }
 
   return context;
+}
+
+LiveTab* TabRestoreServiceHelper::RestoreNextTab(
+    const Tab& tab,
+    LiveTabContext* initial_context,
+    LiveTabContext** destination,
+    ui::mojom::WindowOpenDisposition disposition,
+    tab_restore::Type type,
+    bool is_restoring_group_or_window) {
+  if (*destination) {
+    return AddTabToContext(tab, **destination, tab.tabstrip_index, disposition,
+                           type, is_restoring_group_or_window);
+  }
+  LiveTab* restored_tab = nullptr;
+  *destination = RestoreTab(tab, initial_context, disposition, type,
+                            &restored_tab, is_restoring_group_or_window);
+  return restored_tab;
+}
+
+LiveTab* TabRestoreServiceHelper::AddTabToContext(
+    const Tab& tab,
+    LiveTabContext& context,
+    int index,
+    ui::mojom::WindowOpenDisposition disposition,
+    tab_restore::Type type,
+    bool is_restoring_group_or_window) {
+  if (index < 0 || index > context.GetTabCount() ||
+      disposition != ui::mojom::WindowOpenDisposition::kUnknown) {
+    index = context.GetTabCount();
+  }
+  LiveTab* restored_tab = context.AddRestoredTab(
+      tab, index,
+      disposition != ui::mojom::WindowOpenDisposition::kNewBackgroundTab,
+      is_restoring_group_or_window, type);
+  client_->OnTabRestored(
+      tab.navigations.at(tab.current_navigation_index).virtual_url());
+  return restored_tab;
 }
 
 std::unique_ptr<tab_restore::Tab>
@@ -1696,7 +1723,7 @@ TabRestoreServiceHelper::RestoreOneTabFromSplit(
     std::vector<base::WeakPtr<LiveTab>>& live_tabs) {
   for (size_t i = 0; i < split.tabs.size(); i++) {
     const Tab& tab = *split.tabs[i];
-    if (tab.id == id) {
+    if (MatchesId(tab, id)) {
       LiveTab* restored_tab = nullptr;
       *context =
           RestoreTab(tab, *context, disposition, session_restore_type,
@@ -1732,15 +1759,16 @@ bool TabRestoreServiceHelper::RestoreSplitFromGroup(
     std::map<split_tabs::SplitTabId, std::vector<raw_ptr<Tab>>>
         reconstruct_split_tabs;
 
+    LiveTabContext* destination = nullptr;
     for (const auto& tab_i : group.tabs) {
       const Tab& tab = *tab_i;
       if (tab.split_id.has_value() && tab.split_id.value() == split_id) {
-        LiveTab* restored_tab = nullptr;
         // `is_restoring_group_or_window` is false here so that we can perform
         // individual tab restoration while recreating the group.
-        *context = RestoreTab(tab, *context, disposition,
-                              tab_restore::Type::GROUP, &restored_tab,
-                              /*is_restoring_group_or_window=*/false);
+        LiveTab* restored_tab = RestoreNextTab(
+            tab, *context, &destination, disposition, tab_restore::GROUP,
+            /*is_restoring_group_or_window=*/false);
+        *context = destination;
         if (restored_tab) {
           live_tabs.push_back(restored_tab->GetWeakPtr());
           restored_tab_map[tab.id] = restored_tab;

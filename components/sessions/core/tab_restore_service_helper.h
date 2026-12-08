@@ -194,6 +194,21 @@ class SESSIONS_EXPORT TabRestoreServiceHelper
                              LiveTab** live_tab,
                              bool is_restoring_group_or_window);
 
+  // The first tab chooses |destination|. Later tabs are added to that context.
+  LiveTab* RestoreNextTab(const Tab& tab,
+                          LiveTabContext* initial_context,
+                          LiveTabContext** destination,
+                          ui::mojom::WindowOpenDisposition disposition,
+                          tab_restore::Type type,
+                          bool is_restoring_group_or_window);
+
+  LiveTab* AddTabToContext(const Tab& tab,
+                           LiveTabContext& context,
+                           int index,
+                           ui::mojom::WindowOpenDisposition disposition,
+                           tab_restore::Type type,
+                           bool is_restoring_group_or_window);
+
   // Helper for `RestoreEntryById()`. Restores a single entry from `window`,
   // identified by `id`, which may be a tab, group, or split.
   LiveTabContext* RestoreTabOrGroupFromWindow(
