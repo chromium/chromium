@@ -51,7 +51,7 @@ chromium-metrics-reviews@google.com.
 </variants>
 
 <histogram name="Renderer.BrowserLaunchToRunLoopStart" units="ms"
-    expires_after="2027-04-04">
+    expires_after="2027-06-06">
   <owner>sky@chromium.org</owner>
   <owner>jam@chromium.org</owner>
   <summary>

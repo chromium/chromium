@@ -59,7 +59,7 @@ chromium-metrics-reviews@google.com.
 </histogram>
 
 <histogram name="OSCrypt.AppBoundProvider.Decrypt.ResultCode" enum="Hresult"
-    expires_after="2027-04-04">
+    expires_after="2027-06-06">
   <owner>wfh@chromium.org</owner>
   <owner>nparker@chromium.org</owner>
   <summary>
@@ -413,7 +413,7 @@ chromium-metrics-reviews@google.com.
 </histogram>
 
 <histogram name="Security.HttpsFirstMode.NavigationEvent"
-    enum="HttpsFirstModeNavigationEvent" expires_after="2027-04-01">
+    enum="HttpsFirstModeNavigationEvent" expires_after="2027-06-06">
   <owner>cthomp@chromium.org</owner>
   <owner>chrome-swan@google.com</owner>
   <summary>

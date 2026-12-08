@@ -204,7 +204,7 @@ chromium-metrics-reviews@google.com.
 </histogram>
 
 <histogram name="Cookie.DeleteAllMatchingInfoAsync.HasSingleMatchingDomain"
-    enum="Boolean" expires_after="2027-04-04">
+    enum="Boolean" expires_after="2027-06-06">
   <owner>sisidovski@chromium.org</owner>
   <owner>src/net/cookies/OWNERS</owner>
   <summary>
@@ -216,7 +216,7 @@ chromium-metrics-reviews@google.com.
 </histogram>
 
 <histogram name="Cookie.DeleteCanonicalCookie.Duration" units="microseconds"
-    expires_after="2027-04-04">
+    expires_after="2027-06-06">
   <owner>sisidovski@chromium.org</owner>
   <owner>src/net/cookies/OWNERS</owner>
   <summary>
