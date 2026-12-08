@@ -62,6 +62,7 @@ using syncer::RemoteDeviceInfo;
 
 using testing::ElementsAre;
 using testing::Field;
+using testing::HasSubstr;
 using testing::UnorderedElementsAre;
 
 class SendTabToSelfSubMenuModelTest : public ChromeRenderViewHostTestHarness {
@@ -228,12 +229,16 @@ TEST_F(SendTabToSelfSubMenuModelTest,
 }
 
 // Tests that `BuildMenu` adds the device items and the "Manage Devices" item
-// to the submenu model with the expected localized label.
+// to the submenu model with mnemonics disabled and literal accessible names
+// preserved on all device rows (including device names containing '&').
 TEST_F(SendTabToSelfSubMenuModelTest, BuildMenuAddsDevicesAndManageItem) {
   base::Time now = base::Time::Now();
   std::vector<RemoteDeviceInfo> devices;
   devices.emplace_back("Device 0", "guid0", FormFactor::kDesktop,
                        OsType::kLinux, now,
+                       /*has_high_precision_timestamp=*/false);
+  devices.emplace_back("Work & Home", "guid1", FormFactor::kPhone,
+                       OsType::kAndroid, now,
                        /*has_high_precision_timestamp=*/false);
   model()->SetTargetDeviceInfoSortedList(devices);
 
@@ -242,14 +247,28 @@ TEST_F(SendTabToSelfSubMenuModelTest, BuildMenuAddsDevicesAndManageItem) {
           web_contents(), ShareEntryPoint::kContentMenu);
   ASSERT_TRUE(submenu);
 
-  // Expect: 1 device item + 1 separator + 1 manage devices item = 3 items.
-  ASSERT_EQ(submenu->GetItemCount(), 3u);
+  // Expect: 2 device items + 1 separator + 1 manage devices item = 4 items.
+  ASSERT_EQ(submenu->GetItemCount(), 4u);
   EXPECT_EQ(submenu->GetCommandIdAt(0),
             IDC_CONTENT_CONTEXT_SEND_TAB_TO_SELF_DEVICE1);
-  EXPECT_EQ(submenu->GetTypeAt(1), ui::MenuModel::TYPE_SEPARATOR);
-  EXPECT_EQ(submenu->GetCommandIdAt(2),
+  EXPECT_FALSE(submenu->MayHaveMnemonicsAt(0));
+  EXPECT_EQ(submenu->GetAccessibleNameAt(0), submenu->GetLabelAt(0));
+
+  EXPECT_EQ(submenu->GetCommandIdAt(1),
+            IDC_CONTENT_CONTEXT_SEND_TAB_TO_SELF_DEVICE1 + 1);
+  EXPECT_FALSE(submenu->MayHaveMnemonicsAt(1));
+  EXPECT_EQ(submenu->GetAccessibleNameAt(1), submenu->GetLabelAt(1));
+  EXPECT_THAT(base::UTF16ToUTF8(submenu->GetLabelAt(1)),
+              HasSubstr("Work & Home"));
+  EXPECT_THAT(base::UTF16ToUTF8(submenu->GetAccessibleNameAt(1)),
+              HasSubstr("Work & Home"));
+
+  EXPECT_EQ(submenu->GetTypeAt(2), ui::MenuModel::TYPE_SEPARATOR);
+  EXPECT_EQ(submenu->GetCommandIdAt(3),
             IDC_CONTENT_CONTEXT_SEND_TAB_TO_SELF_MANAGE_DEVICES);
-  EXPECT_EQ(submenu->GetLabelAt(2),
+  EXPECT_TRUE(submenu->MayHaveMnemonicsAt(3));
+  EXPECT_TRUE(submenu->GetAccessibleNameAt(3).empty());
+  EXPECT_EQ(submenu->GetLabelAt(3),
             l10n_util::GetStringUTF16(
                 IDS_CONTEXT_MENU_SEND_TAB_TO_SELF_MANAGE_DEVICES));
 }
@@ -554,6 +573,7 @@ TEST_F(SendTabToSelfSubMenuModelSigninPromosTest, BuildMenuForOfferSignIn) {
   EXPECT_EQ(
       content_menu->GetLabelAt(1),
       l10n_util::GetStringUTF16(IDS_CONTEXT_MENU_SEND_TAB_TO_SELF_SIGN_IN));
+  EXPECT_TRUE(content_menu->MayHaveMnemonicsAt(1));
   EXPECT_FALSE(content_menu->GetIconAt(1).IsEmpty());
   content_menu->OnMenuWillShow(content_menu.get());
   histogram_tester.ExpectTotalCount("Sharing.SendTabToSelf.TargetDeviceCount",
@@ -567,6 +587,7 @@ TEST_F(SendTabToSelfSubMenuModelSigninPromosTest, BuildMenuForOfferSignIn) {
   EXPECT_EQ(share_menu->GetLabelAt(1),
             l10n_util::GetStringUTF16(
                 IDS_SEND_TAB_TO_SELF_SIGN_IN_PROMO_BUTTON_LABEL));
+  EXPECT_TRUE(share_menu->MayHaveMnemonicsAt(1));
 }
 
 // Tests that `BuildMenu` adds the "Not signed in" title and "Sign in to
