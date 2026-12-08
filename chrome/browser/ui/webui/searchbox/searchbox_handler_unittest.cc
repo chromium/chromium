@@ -108,6 +108,7 @@
 // OmniboxComposeboxHandler, which are dedicated to the desktop Omnibox Popup
 // and not compiled on Android.
 #if !BUILDFLAG(IS_ANDROID)
+#include "chrome/browser/contextual_tasks/active_task_context_provider.h"
 #include "chrome/browser/contextual_tasks/contextual_tasks_cookie_synchronizer.h"
 #include "chrome/browser/contextual_tasks/contextual_tasks_eligibility_manager.h"
 #include "chrome/browser/contextual_tasks/contextual_tasks_ui_service.h"
@@ -130,6 +131,7 @@
 #include "components/omnibox/common/composebox_features.h"
 #include "components/prefs/scoped_user_pref_update.h"
 #include "components/sessions/content/session_tab_helper.h"
+#include "ui/gfx/range/range.h"
 #endif
 
 namespace {
@@ -3139,6 +3141,72 @@ TEST_F(WebuiOmniboxHandlerTest, ShowAimActivityLink) {
   }
 }
 
+namespace {
+
+class MockActiveTaskContextProvider
+    : public contextual_tasks::ActiveTaskContextProvider {
+ public:
+  MockActiveTaskContextProvider() = default;
+  ~MockActiveTaskContextProvider() override = default;
+
+  MOCK_METHOD(void, AddObserver, (Observer * observer), (override));
+  MOCK_METHOD(void, RemoveObserver, (Observer * observer), (override));
+  MOCK_METHOD(void,
+              SetContextualTasksPanelController,
+              (contextual_tasks::ContextualTasksPanelController * controller),
+              (override));
+  MOCK_METHOD(void,
+              AddLocalTabUnderline,
+              (tabs::TabHandle tab_handle,
+               content::WebContents* source_web_contents),
+              (override));
+  MOCK_METHOD(void,
+              RemoveLocalTabUnderline,
+              (tabs::TabHandle tab_handle,
+               content::WebContents* source_web_contents),
+              (override));
+  MOCK_METHOD(void, ClearAllLocalTabUnderlines, (), (override));
+  MOCK_METHOD(void, RefreshContext, (), (override));
+};
+
+// A `tabs::MockTabInterface` bundled with the per-tab state that
+// `WebuiOmniboxHandler` reads, so a test can declare each tab it needs in one
+// statement.
+struct ScopedMockTab {
+  enum class Parts {
+    // A WebContents and a TabUIHelper.
+    kAll,
+    // A WebContents only.
+    kNoTabUiHelper,
+    // Neither a WebContents nor a TabUIHelper.
+    kNoContents,
+  };
+
+  // `window` is null for a tab that is not attached to any browser window.
+  ScopedMockTab(Profile* profile,
+                BrowserWindowInterface* window,
+                Parts parts = Parts::kAll) {
+    if (parts != Parts::kNoContents) {
+      contents =
+          content::WebContentsTester::CreateTestWebContents(profile, nullptr);
+    }
+    SetupMockTabInterface(tab, contents.get(), profile, window,
+                          &user_data_host);
+    if (parts == Parts::kAll) {
+      tab_ui_helper.emplace(tab);
+    }
+  }
+
+  int32_t id() const { return tab.GetHandle().raw_value(); }
+
+  ui::UnownedUserDataHost user_data_host;
+  tabs::MockTabInterface tab;
+  std::unique_ptr<content::WebContents> contents;
+  std::optional<TabUIHelper> tab_ui_helper;
+};
+
+}  // namespace
+
 class WebuiOmniboxHandlerTabScopingTest : public WebuiOmniboxHandlerTest {
  protected:
   void SetUp() override {
@@ -3188,6 +3256,27 @@ class WebuiOmniboxHandlerTabScopingTest : public WebuiOmniboxHandlerTest {
     SetupMockTabInterface(mock_tab, web_contents.get(), profile(),
                           browser_window_interface_.get());
     return web_contents;
+  }
+
+  // Sends the `QueryAutocomplete()` IPC the popup sends when the user types
+  // `text` while `tab_id` is the tab the popup believes it is showing for.
+  void QueryAutocompleteForTab(int32_t tab_id, const std::u16string& text) {
+    handler_->QueryAutocomplete(
+        /*query_id=*/1, tab_id, text, /*prevent_inline_autocomplete=*/false,
+        /*cursor_position=*/text.size(),
+        omnibox::SuggestInventory::SUGGEST_INVENTORY_DEFAULT,
+        /*is_on_focus=*/false, /*keyword=*/"",
+        searchbox::mojom::InputMethod::kKeyboard);
+  }
+
+  std::optional<std::u16string> GetSavedDraftText(
+      content::WebContents* contents) {
+    auto* state = static_cast<OmniboxState*>(
+        contents->GetUserData(OmniboxTabHelper::kOmniboxStateKey));
+    if (!state) {
+      return std::nullopt;
+    }
+    return state->model_state.user_text;
   }
 
   base::test::ScopedFeatureList scoped_feature_list_;
@@ -3244,13 +3333,29 @@ TEST_F(WebuiOmniboxHandlerTabScopingTest,
   base::test::ScopedFeatureList feature_list;
   feature_list.InitAndDisableFeature(omnibox::internal::kWebUIOmniboxFullPopup);
 
+  test_omnibox_view_->SetWindowTextAndCaretPos(u"foreground untouched", 20,
+                                               /*update_popup=*/false,
+                                               /*notify_text_changed=*/false);
+
+  // Explicit `tab_id` IPCs from an untrusted renderer must be ignored cleanly
+  // (rather than triggering a browser `DCHECK`) when full popup is disabled.
+  EXPECT_CALL(*mock_autocomplete_controller_, Start(_)).Times(0);
+  handler_->QueryAutocomplete(
+      3, mock_active_tab_.GetHandle().raw_value(), u"unexpected tab id",
+      /*prevent_inline_autocomplete=*/false, 17,
+      omnibox::SuggestInventory::SUGGEST_INVENTORY_DEFAULT,
+      /*is_on_focus=*/false, /*keyword=*/"",
+      searchbox::mojom::InputMethod::kKeyboard);
+  EXPECT_EQ(test_omnibox_view_->GetText(), u"foreground untouched");
+  testing::Mock::VerifyAndClearExpectations(mock_autocomplete_controller_);
+
   AutocompleteInput input;
   EXPECT_CALL(*mock_autocomplete_controller_, Start(_))
       .Times(1)
       .WillOnce(testing::SaveArg<0>(&input));
 
   handler_->QueryAutocomplete(
-      3, /*tab_id=*/std::nullopt, u"non full popup query",
+      4, /*tab_id=*/std::nullopt, u"non full popup query",
       /*prevent_inline_autocomplete=*/false, 20,
       omnibox::SuggestInventory::SUGGEST_INVENTORY_DEFAULT,
       /*is_on_focus=*/false, /*keyword=*/"",
@@ -3260,24 +3365,59 @@ TEST_F(WebuiOmniboxHandlerTabScopingTest,
 }
 
 TEST_F(WebuiOmniboxHandlerTabScopingTest,
+       DetachedController_MojoEntrypointsFailClosedWithoutCrash) {
+  const int32_t active_tab_id = mock_active_tab_.GetHandle().raw_value();
+  test_omnibox_view_->SetWindowTextAndCaretPos(u"foreground untouched", 20,
+                                               /*update_popup=*/false,
+                                               /*notify_text_changed=*/false);
+  EXPECT_CALL(*mock_autocomplete_controller_, Start(_)).Times(0);
+
+  handler_->DetachFromOmniboxController();
+
+  handler_->QueryAutocomplete(
+      1, /*tab_id=*/std::nullopt, u"detached focus",
+      /*prevent_inline_autocomplete=*/false, 14,
+      omnibox::SuggestInventory::SUGGEST_INVENTORY_DEFAULT,
+      /*is_on_focus=*/true, /*keyword=*/"",
+      searchbox::mojom::InputMethod::kKeyboard);
+  handler_->QueryAutocomplete(
+      2, active_tab_id, u"detached typed",
+      /*prevent_inline_autocomplete=*/false, 14,
+      omnibox::SuggestInventory::SUGGEST_INVENTORY_DEFAULT,
+      /*is_on_focus=*/false, /*keyword=*/"",
+      searchbox::mojom::InputMethod::kKeyboard);
+  {
+    base::test::ScopedFeatureList feature_list;
+    feature_list.InitAndDisableFeature(
+        omnibox::internal::kWebUIOmniboxFullPopup);
+    handler_->QueryAutocomplete(
+        3, /*tab_id=*/std::nullopt, u"detached non full",
+        /*prevent_inline_autocomplete=*/false, 17,
+        omnibox::SuggestInventory::SUGGEST_INVENTORY_DEFAULT,
+        /*is_on_focus=*/false, /*keyword=*/"",
+        searchbox::mojom::InputMethod::kKeyboard);
+  }
+  handler_->ActivateKeyword(
+      /*line=*/0, GURL("https://example.com"), base::TimeTicks::Now(),
+      searchbox::mojom::KeywordActivationMethod::kKeyboard);
+  handler_->OpenLensSearch();
+  handler_->OnFocusChanged(/*focused=*/true);
+  handler_->OnFocusChanged(/*focused=*/false);
+  auto selection = searchbox::mojom::OmniboxPopupSelection::New();
+  selection->line = 0;
+  selection->state = searchbox::mojom::SelectionLineState::kNormal;
+  selection->action_index = 0;
+  handler_->SetPopupSelection(std::move(selection));
+
+  EXPECT_EQ(test_omnibox_view_->GetText(), u"foreground untouched");
+}
+
+TEST_F(WebuiOmniboxHandlerTabScopingTest,
        QueryAutocomplete_BackgroundTabMismatched) {
   tabs::MockTabInterface mock_background_tab;
   auto background_web_contents = CreateBackgroundTab(mock_background_tab);
-
-  OmniboxEditModel::State model_state(
-      /*user_input_in_progress=*/true,
-      /*user_text=*/u"old background query",
-      /*keyword=*/u"",
-      /*keyword_placeholder=*/u"",
-      /*keyword_state=*/KeywordState::kNone,
-      /*keyword_mode_entry_method=*/
-      metrics::OmniboxEventProto_KeywordModeEntryMethod_INVALID,
-      /*focus_state=*/OmniboxFocusState::OMNIBOX_FOCUS_VISIBLE,
-      /*autocomplete_input=*/AutocompleteInput());
-  background_web_contents->SetUserData(
-      OmniboxTabHelper::kOmniboxStateKey,
-      std::make_unique<OmniboxState>(model_state, gfx::Range(0, 20),
-                                     gfx::Range::InvalidRange()));
+  OmniboxViewViews::SetUserTextForTab(background_web_contents.get(),
+                                      u"old background query");
 
   int32_t background_tab_id = mock_background_tab.GetHandle().raw_value();
 
@@ -3290,17 +3430,18 @@ TEST_F(WebuiOmniboxHandlerTabScopingTest,
                                                /*notify_text_changed=*/false);
   handler_->QueryAutocomplete(
       42, background_tab_id, u"new background query",
-      /*prevent_inline_autocomplete=*/false, 20,
+      /*prevent_inline_autocomplete=*/false, /*cursor_position=*/4,
       omnibox::SuggestInventory::SUGGEST_INVENTORY_DEFAULT,
       /*is_on_focus=*/false, /*keyword=*/"",
       searchbox::mojom::InputMethod::kKeyboard);
 
-  // Background tab state should be updated.
+  // Background tab state and mid-string caret position should be updated.
   auto* background_state = static_cast<OmniboxState*>(
       background_web_contents->GetUserData(OmniboxTabHelper::kOmniboxStateKey));
   ASSERT_TRUE(background_state);
   EXPECT_EQ(background_state->model_state.user_text, u"new background query");
   EXPECT_TRUE(background_state->model_state.user_input_in_progress);
+  EXPECT_EQ(background_state->selection, gfx::Range(4, 4));
 
   // Foreground view text should remain untouched.
   EXPECT_EQ(test_omnibox_view_->GetText(), u"foreground text");
@@ -3328,6 +3469,79 @@ TEST_F(WebuiOmniboxHandlerTabScopingTest, QueryAutocomplete_InvalidTabHandle) {
 }
 
 TEST_F(WebuiOmniboxHandlerTabScopingTest,
+       QueryAutocomplete_CrossProfileAndDetachedWindowIgnored) {
+  test_omnibox_view_->SetWindowTextAndCaretPos(u"foreground untouched", 20,
+                                               /*update_popup=*/false,
+                                               /*notify_text_changed=*/false);
+
+  Profile* otr_profile =
+      profile()->GetPrimaryOTRProfile(/*create_if_needed=*/true);
+  ASSERT_NE(otr_profile, profile());
+  TestingProfile other_profile;
+  testing::NiceMock<MockBrowserWindowInterface> otr_window;
+  testing::NiceMock<MockBrowserWindowInterface> other_profile_window;
+
+  ScopedMockTab otr_tab(otr_profile, &otr_window);
+  ScopedMockTab detached_otr_tab(otr_profile, /*window=*/nullptr);
+  ScopedMockTab other_profile_tab(&other_profile, &other_profile_window);
+  ScopedMockTab detached_same_profile_tab(profile(), /*window=*/nullptr);
+  ScopedMockTab same_window_tab(profile(), browser_window_interface_.get());
+
+  const std::vector<ScopedMockTab*> foreign_or_detached_tabs = {
+      &otr_tab, &detached_otr_tab, &other_profile_tab,
+      &detached_same_profile_tab};
+  std::vector<ScopedMockTab*> all_tabs = foreign_or_detached_tabs;
+  all_tabs.push_back(&same_window_tab);
+  const std::u16string initial_draft = u"initial draft";
+  for (ScopedMockTab* tab : all_tabs) {
+    OmniboxViewViews::SetUserTextForTab(tab->contents.get(), initial_draft);
+  }
+
+  EXPECT_CALL(*mock_autocomplete_controller_, Start(_)).Times(0);
+
+  // While the popup is attached to its window, tabs from other profiles and
+  // tabs that are not attached to any window are ignored.
+  for (ScopedMockTab* tab : foreign_or_detached_tabs) {
+    QueryAutocompleteForTab(tab->id(), u"modified query");
+  }
+
+  // While the popup is detached (`current_window == nullptr`), every tab is
+  // ignored, including same-profile ones: the popup's null window must not
+  // match a detached tab's null window.
+  webui::SetBrowserWindowInterface(web_contents_.get(), nullptr);
+  for (ScopedMockTab* tab : all_tabs) {
+    QueryAutocompleteForTab(tab->id(), u"modified while detached");
+  }
+
+  for (ScopedMockTab* tab : all_tabs) {
+    EXPECT_EQ(GetSavedDraftText(tab->contents.get()), initial_draft);
+  }
+  EXPECT_EQ(test_omnibox_view_->GetText(), u"foreground untouched");
+}
+
+TEST_F(WebuiOmniboxHandlerTabScopingTest,
+       QueryAutocomplete_SameProfileDifferentWindowAndNullContentsIgnored) {
+  test_omnibox_view_->SetWindowTextAndCaretPos(u"foreground untouched", 20,
+                                               /*update_popup=*/false,
+                                               /*notify_text_changed=*/false);
+
+  testing::NiceMock<MockBrowserWindowInterface> other_window;
+  ScopedMockTab other_window_tab(profile(), &other_window);
+  OmniboxViewViews::SetUserTextForTab(other_window_tab.contents.get(),
+                                      u"other window draft");
+  ScopedMockTab null_contents_tab(profile(), browser_window_interface_.get(),
+                                  ScopedMockTab::Parts::kNoContents);
+
+  EXPECT_CALL(*mock_autocomplete_controller_, Start(_)).Times(0);
+  QueryAutocompleteForTab(other_window_tab.id(), u"attempted overwrite");
+  QueryAutocompleteForTab(null_contents_tab.id(), u"attempted overwrite");
+
+  EXPECT_EQ(GetSavedDraftText(other_window_tab.contents.get()),
+            u"other window draft");
+  EXPECT_EQ(test_omnibox_view_->GetText(), u"foreground untouched");
+}
+
+TEST_F(WebuiOmniboxHandlerTabScopingTest,
        OnFocusChanged_IgnoredWhenPopupStateNone) {
   ASSERT_EQ(omnibox_controller_->popup_state_manager()->popup_state(),
             OmniboxPopupState::kNone);
@@ -3349,18 +3563,25 @@ TEST_F(WebuiOmniboxHandlerTabScopingTest,
   SearchboxContextData searchbox_context_data(unowned_user_data_host_);
   TabUIHelper tab_ui_helper(mock_active_tab_);
 
-  base::MockCallback<WebuiOmniboxHandler::AddTabContextCallback> callback;
-  EXPECT_CALL(callback, Run(testing::_));
-
-  const int tab_id = mock_active_tab_.GetHandle().raw_value();
+  base::test::TestFuture<base::expected<
+      base::UnguessableToken, contextual_search::ContextUploadErrorType>>
+      future;
+  const int32_t tab_id = mock_active_tab_.GetHandle().raw_value();
   handler_->AddTabContext(
       tab_id, /*delay_upload=*/false,
-      searchbox::mojom::TabAttachmentSource::kCurrentTabChip, callback.Get());
+      searchbox::mojom::TabAttachmentSource::kCurrentTabChip,
+      future.GetCallback());
 
+  ASSERT_TRUE(future.Get().has_value());
   auto context = searchbox_context_data.TakePendingContext();
   ASSERT_TRUE(context);
   EXPECT_EQ(context->invocation_source,
             lens::LensOverlayInvocationSource::kOmniboxPageAction);
+  ASSERT_EQ(context->file_infos.size(), 1u);
+  ASSERT_TRUE(context->file_infos[0]->is_tab_attachment());
+  EXPECT_EQ(context->file_infos[0]->get_tab_attachment()->tab_id, tab_id);
+  EXPECT_EQ(context->file_infos[0]->get_tab_attachment()->source,
+            searchbox::mojom::TabAttachmentSource::kCurrentTabChip);
 }
 
 TEST_F(WebuiOmniboxHandlerTabScopingTest,
@@ -3368,17 +3589,121 @@ TEST_F(WebuiOmniboxHandlerTabScopingTest,
   SearchboxContextData searchbox_context_data(unowned_user_data_host_);
   TabUIHelper tab_ui_helper(mock_active_tab_);
 
-  base::MockCallback<WebuiOmniboxHandler::AddTabContextCallback> callback;
-  EXPECT_CALL(callback, Run(testing::_));
-
-  const int tab_id = mock_active_tab_.GetHandle().raw_value();
+  base::test::TestFuture<base::expected<
+      base::UnguessableToken, contextual_search::ContextUploadErrorType>>
+      future;
+  const int32_t tab_id = mock_active_tab_.GetHandle().raw_value();
   handler_->AddTabContext(tab_id, /*delay_upload=*/false,
                           searchbox::mojom::TabAttachmentSource::kContextMenu,
-                          callback.Get());
+                          future.GetCallback());
 
+  ASSERT_TRUE(future.Get().has_value());
   auto context = searchbox_context_data.TakePendingContext();
   ASSERT_TRUE(context);
   EXPECT_FALSE(context->invocation_source.has_value());
+  ASSERT_EQ(context->file_infos.size(), 1u);
+  ASSERT_TRUE(context->file_infos[0]->is_tab_attachment());
+  EXPECT_EQ(context->file_infos[0]->get_tab_attachment()->tab_id, tab_id);
+  EXPECT_EQ(context->file_infos[0]->get_tab_attachment()->source,
+            searchbox::mojom::TabAttachmentSource::kContextMenu);
+}
+
+TEST_F(WebuiOmniboxHandlerTabScopingTest,
+       AddTabContext_RejectsInvalidCrossProfileDetachedAndIncompleteTabs) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndEnableFeature(omnibox::kContextManagementInComposebox);
+
+  SearchboxContextData searchbox_context_data(unowned_user_data_host_);
+  testing::StrictMock<MockActiveTaskContextProvider> mock_context_provider;
+  ui::ScopedUnownedUserData<contextual_tasks::ActiveTaskContextProvider>
+      context_provider_registration(unowned_user_data_host_,
+                                    mock_context_provider);
+  TabUIHelper active_tab_ui_helper(mock_active_tab_);
+
+  Profile* otr_profile =
+      profile()->GetPrimaryOTRProfile(/*create_if_needed=*/true);
+  TestingProfile other_profile;
+  testing::NiceMock<MockBrowserWindowInterface> otr_window;
+  testing::NiceMock<MockBrowserWindowInterface> other_profile_window;
+  testing::NiceMock<MockBrowserWindowInterface> other_same_profile_window;
+  BrowserWindowInterface* const own_window = browser_window_interface_.get();
+
+  ScopedMockTab otr_tab(otr_profile, &otr_window);
+  ScopedMockTab other_profile_tab(&other_profile, &other_profile_window);
+  ScopedMockTab other_window_tab(profile(), &other_same_profile_window);
+  ScopedMockTab detached_tab(profile(), /*window=*/nullptr);
+  ScopedMockTab null_contents_tab(profile(), own_window,
+                                  ScopedMockTab::Parts::kNoContents);
+  ScopedMockTab missing_helper_tab(profile(), own_window,
+                                   ScopedMockTab::Parts::kNoTabUiHelper);
+
+  auto expect_rejected = [&](std::string_view label, int32_t candidate_tab_id) {
+    SCOPED_TRACE(label);
+    const std::vector<int32_t> selected_before = handler_->GetSelectedTabIds();
+    base::test::TestFuture<base::expected<
+        base::UnguessableToken, contextual_search::ContextUploadErrorType>>
+        future;
+    handler_->AddTabContext(candidate_tab_id, /*delay_upload=*/false,
+                            searchbox::mojom::TabAttachmentSource::kContextMenu,
+                            future.GetCallback());
+    auto result = future.Take();
+    ASSERT_FALSE(result.has_value());
+    EXPECT_EQ(
+        result.error(),
+        contextual_search::ContextUploadErrorType::kBrowserProcessingError);
+    EXPECT_FALSE(searchbox_context_data.TakePendingContext());
+    EXPECT_EQ(handler_->GetSelectedTabIds(), selected_before);
+  };
+
+  expect_rejected("unallocated", 999999);
+  expect_rejected("otr", otr_tab.id());
+  expect_rejected("other_profile", other_profile_tab.id());
+  expect_rejected("other_window", other_window_tab.id());
+  expect_rejected("detached_same_profile", detached_tab.id());
+  expect_rejected("null_contents", null_contents_tab.id());
+  expect_rejected("missing_tab_ui_helper", missing_helper_tab.id());
+
+  // Positive control: while attached, the same-window valid tab succeeds and
+  // registers exactly one local tab underline.
+  const int32_t valid_id = mock_active_tab_.GetHandle().raw_value();
+  EXPECT_CALL(
+      mock_context_provider,
+      AddLocalTabUnderline(tabs::TabHandle(valid_id), web_contents_.get()))
+      .Times(1);
+  base::test::TestFuture<base::expected<
+      base::UnguessableToken, contextual_search::ContextUploadErrorType>>
+      ok_future;
+  handler_->AddTabContext(valid_id, /*delay_upload=*/false,
+                          searchbox::mojom::TabAttachmentSource::kContextMenu,
+                          ok_future.GetCallback());
+  ASSERT_TRUE(ok_future.Get().has_value());
+  testing::Mock::VerifyAndClearExpectations(&mock_context_provider);
+  auto context = searchbox_context_data.TakePendingContext();
+  ASSERT_TRUE(context);
+  ASSERT_EQ(context->file_infos.size(), 1u);
+  EXPECT_THAT(handler_->GetSelectedTabIds(), testing::ElementsAre(valid_id));
+
+  // Reject both an attached same-profile tab and a detached same-profile tab
+  // when the popup WebContents is detached (`current_window == nullptr`),
+  // preserving existing selected tabs and avoiding `nullptr == nullptr` match.
+  webui::SetBrowserWindowInterface(web_contents_.get(), nullptr);
+  expect_rejected("detached_popup_valid_tab", valid_id);
+  expect_rejected("detached_popup_and_detached_tab", detached_tab.id());
+  EXPECT_THAT(handler_->GetSelectedTabIds(), testing::ElementsAre(valid_id));
+
+  // Reattach the window so `DetachFromOmniboxController()` cleans up the
+  // window's local underline and clears `selected_tabs`, then verify that
+  // `AddTabContext` fails closed while detached from `OmniboxController`.
+  webui::SetBrowserWindowInterface(web_contents_.get(),
+                                   browser_window_interface_.get());
+  EXPECT_CALL(
+      mock_context_provider,
+      RemoveLocalTabUnderline(tabs::TabHandle(valid_id), web_contents_.get()))
+      .Times(1);
+  handler_->DetachFromOmniboxController();
+  testing::Mock::VerifyAndClearExpectations(&mock_context_provider);
+  EXPECT_TRUE(handler_->GetSelectedTabIds().empty());
+  expect_rejected("detached_controller", valid_id);
 }
 
 #endif
