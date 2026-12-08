@@ -5,10 +5,10 @@
 #import "ios/web/js_features/context_menu/context_menu_params_utils.h"
 
 #import "base/strings/sys_string_conversions.h"
-#import "base/values.h"
 #import "components/url_formatter/url_formatter.h"
 #import "ios/web/common/referrer_util.h"
 #import "ios/web/js_features/context_menu/context_menu_constants.h"
+#import "ios/web/public/js_messaging/script_message_dict_value.h"
 #import "ios/web/public/ui/context_menu_params.h"
 #import "net/base/apple/url_conversions.h"
 #import "testing/gtest/include/gtest/gtest.h"
@@ -58,15 +58,15 @@ TEST_F(ContextMenuParamsUtilsTest, EmptyParams) {
 
 // Tests the parsing of the element NSDictionary.
 TEST_F(ContextMenuParamsUtilsTest, DictionaryConstructorTest) {
-  auto element_dict =
-      base::DictValue()
-          .Set(kContextMenuElementHyperlink, kLinkUrl)
-          .Set(kContextMenuElementSource, kSrcUrl)
-          .Set(kContextMenuElementTitle, kTitle)
-          .Set(kContextMenuElementReferrerPolicy, kReferrerPolicy)
-          .Set(kContextMenuElementInnerText, kLinkText)
-          .Set(kContextMenuElementAlt, kAlt)
-          .Set(kContextMenuElementFrameIdName, "fake_frame_id");
+  ScriptMessageDictValue element_dict(@{
+    @(kContextMenuElementHyperlink) : @(kLinkUrl),
+    @(kContextMenuElementSource) : @(kSrcUrl),
+    @(kContextMenuElementTitle) : @(kTitle),
+    @(kContextMenuElementReferrerPolicy) : @(kReferrerPolicy),
+    @(kContextMenuElementInnerText) : @(kLinkText),
+    @(kContextMenuElementAlt) : @(kAlt),
+    @(kContextMenuElementFrameIdName) : @"fake_frame_id",
+  });
   std::optional<ContextMenuParams> params =
       ContextMenuParamsFromElementDictionary(element_dict);
 
@@ -87,9 +87,10 @@ TEST_F(ContextMenuParamsUtilsTest, DictionaryConstructorTest) {
 
 // Tests that parsing returns std::nullopt if frame_id is missing.
 TEST_F(ContextMenuParamsUtilsTest, DictionaryConstructorMissingFrameIdTest) {
-  auto element_dict = base::DictValue()
-                          .Set(kContextMenuElementHyperlink, kLinkUrl)
-                          .Set(kContextMenuElementSource, kSrcUrl);
+  ScriptMessageDictValue element_dict(@{
+    @(kContextMenuElementHyperlink) : @(kLinkUrl),
+    @(kContextMenuElementSource) : @(kSrcUrl),
+  });
   std::optional<ContextMenuParams> params =
       ContextMenuParamsFromElementDictionary(element_dict);
 

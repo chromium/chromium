@@ -17,16 +17,17 @@
 #import "base/ios/block_types.h"
 #import "base/memory/raw_ptr.h"
 #import "base/memory/weak_ptr.h"
+#import "base/strings/sys_string_conversions.h"
 #import "base/strings/utf_string_conversions.h"
 #import "base/test/scoped_feature_list.h"
 #import "base/test/task_environment.h"
-#import "base/values.h"
 #import "ios/web/common/features.h"
 #import "ios/web/js_features/context_menu/context_menu_constants.h"
 #import "ios/web/js_features/context_menu/context_menu_java_script_feature.h"
 #import "ios/web/js_messaging/java_script_feature_manager.h"
 #import "ios/web/public/js_messaging/content_world.h"
 #import "ios/web/public/js_messaging/script_message.h"
+#import "ios/web/public/js_messaging/script_message_value.h"
 #import "ios/web/public/test/fakes/fake_browser_state.h"
 #import "ios/web/public/test/fakes/fake_navigation_context.h"
 #import "ios/web/public/test/fakes/fake_web_frame.h"
@@ -204,13 +205,14 @@ class CRWContextMenuControllerTest : public PlatformTest {
 
   // Simulates a JS element-fetch response for `request_id`.
   void DeliverElementFetchResponse(const std::string& request_id) {
-    base::DictValue dict;
-    dict.Set("requestId", request_id);
-    dict.Set(web::kContextMenuElementFrameIdName, web::kMainFakeFrameId);
-    dict.Set(web::kContextMenuElementHyperlink, "https://example.test/link");
+    NSDictionary* dict = @{
+      @"requestId" : base::SysUTF8ToNSString(request_id),
+      @(web::kContextMenuElementFrameIdName) : @(web::kMainFakeFrameId),
+      @(web::kContextMenuElementHyperlink) : @"https://example.test/link",
+    };
 
     const GURL origin_url("https://example.test/");
-    web::ScriptMessage message(std::make_unique<base::Value>(std::move(dict)),
+    web::ScriptMessage message(web::ScriptMessageValue(dict),
                                /*is_user_interacting=*/true,
                                /*is_main_frame=*/true, origin_url,
                                url::Origin::Create(origin_url));

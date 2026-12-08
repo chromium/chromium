@@ -12,6 +12,8 @@
 #import "ios/web/public/browser_state.h"
 #import "ios/web/public/js_messaging/java_script_feature_util.h"
 #import "ios/web/public/js_messaging/script_message.h"
+#import "ios/web/public/js_messaging/script_message_dict_value.h"
+#import "ios/web/public/js_messaging/script_message_value.h"
 #import "ios/web/public/js_messaging/web_frames_manager.h"
 
 namespace {
@@ -78,17 +80,13 @@ ContextMenuJavaScriptFeature::GetScriptMessageHandlerName() const {
 void ContextMenuJavaScriptFeature::ScriptMessageReceived(
     WebState* web_state,
     const ScriptMessage& message) {
-  if (!message.legacy_body()) {
-    // Ignore malformed responses.
-    return;
-  }
-  const auto* dict = message.legacy_body()->GetIfDict();
+  const ScriptMessageDictValue* dict = message.body().GetIfDict();
   if (!dict) {
     // Ignore malformed responses.
     return;
   }
 
-  const std::string* request_id = dict->FindString("requestId");
+  std::optional<std::string> request_id = dict->FindString("requestId");
   if (!request_id || request_id->empty()) {
     // Ignore malformed responses.
     return;
