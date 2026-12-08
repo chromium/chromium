@@ -3,7 +3,10 @@
 # Use of this source code is governed by a BSD-style license that can be
 # found in the LICENSE file.
 
+import argparse
 import datetime
+import pathlib
+import tempfile
 import unittest
 import xml.dom.minidom
 import xml.etree.ElementTree as ET
@@ -315,6 +318,43 @@ class ExpiredHistogramsTest(unittest.TestCase):
     )
     self.assertEqual({common_inputs[0]}, to_add)
     self.assertEqual(set(), to_remove)
+
+  def testGenerateFileSubset(self) -> None:
+    with tempfile.TemporaryDirectory() as tmp_dir:
+      tmp = pathlib.Path(tmp_dir)
+      xml_path = tmp / 'histograms.xml'
+      xml_path.write_text(
+        '<histogram-configuration><histograms>'
+        '<histogram name="Expired.Hist" expires_after="2010-01-01" units="ms">'
+        '<owner>me@chromium.org</owner><summary>Summary.</summary>'
+        '</histogram>'
+        '<histogram name="Active.Hist" expires_after="2099-01-01" units="ms">'
+        '<owner>me@chromium.org</owner><summary>Summary.</summary>'
+        '</histogram>'
+        '</histograms></histogram-configuration>'
+      )
+      branch_path = tmp / 'MAJOR_BRANCH_DATE'
+      branch_path.write_text('MAJOR_BRANCH_DATE=2011-01-01\n')
+      mstone_path = tmp / 'VERSION'
+      mstone_path.write_text('MAJOR=63\n')
+
+      args = argparse.Namespace(
+        inputs=[str(xml_path)],
+        header_filename='subset.h',
+        namespace='test_ns',
+        output_dir=str(tmp),
+        major_branch_date_filepath=str(branch_path),
+        milestone_filepath=str(mstone_path),
+        subset=False,
+      )
+      with self.assertRaises(AssertionError):
+        generate_expired_histograms_array._GenerateFile(args)
+
+      args.subset = True
+      generate_expired_histograms_array._GenerateFile(args)
+      content = (tmp / 'subset.h').read_text()
+      self.assertIn('// Expired.Hist', content)
+      self.assertNotIn('Active.Hist', content)
 
 
 if __name__ == '__main__':

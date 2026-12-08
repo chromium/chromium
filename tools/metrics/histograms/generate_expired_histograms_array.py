@@ -293,17 +293,20 @@ def _GenerateFile(arguments: argparse.Namespace) -> None:
       arguments.output_dir: A directory to put the generated file.
       arguments.major_branch_date_filepath: File path for base date.
       arguments.milestone_filepath: File path for milestone information.
+      arguments.subset: If True, skip checking that inputs match the full set of
+        histogram XML files.
   """
-  # Assert that |--inputs| is in sync with |histogram_paths.HISTOGRAMS_XMLS| to
-  # ensure we have the most updated list of histogram descriptions. Otherwise,
-  # inform the CL owner to update the --inputs.
-  to_add, to_remove = CheckUnsyncedHistograms(arguments.inputs)
-  assert len(to_add) == 0 and len(to_remove) == 0, (
-    'The --inputs is not in sync with the most updated list of xmls. Please '
-    'update the inputs in '
-    'components/metrics/generate_expired_histograms_array.gni.\n'
-    '  add: %s\n  remove: %s' % (', '.join(to_add), ', '.join(to_remove))
-  )
+  if not arguments.subset:
+    # Assert that |--inputs| is in sync with |histogram_paths.HISTOGRAMS_XMLS|
+    # to ensure we have the most updated list of histogram descriptions.
+    # Otherwise, inform the CL owner to update the --inputs.
+    to_add, to_remove = CheckUnsyncedHistograms(arguments.inputs)
+    assert len(to_add) == 0 and len(to_remove) == 0, (
+      'The --inputs is not in sync with the most updated list of xmls. Please '
+      'update the inputs in '
+      'components/metrics/generate_expired_histograms_array.gni.\n'
+      '  add: %s\n  remove: %s' % (', '.join(to_add), ', '.join(to_remove))
+    )
 
   descriptions = merge_xml.MergeFiles(arguments.inputs)
   with open(arguments.major_branch_date_filepath, 'r') as date_file:
@@ -359,6 +362,11 @@ def _ParseArguments() -> argparse.Namespace:
     '-m',
     required=True,
     help='A path to the file with the milestone information.',
+  )
+  arg_parser.add_argument(
+    '--subset',
+    action='store_true',
+    help='Allow inputs to be a subset of all histogram and variant XML files.',
   )
   arg_parser.add_argument(
     'inputs', nargs='+', help='Paths to .xml files with histogram descriptions.'

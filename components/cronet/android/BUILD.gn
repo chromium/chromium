@@ -16,6 +16,7 @@ import("//build/util/lastchange.gni")
 import("//build/util/process_version.gni")
 import("//chrome/version.gni")
 import("//components/cronet/android/cronet_test_templates.gni")
+import("//components/metrics/generate_expired_histograms_array.gni")
 import("//testing/test.gni")
 import("//third_party/jni_zero/jni_zero.gni")
 import("//third_party/protobuf/proto_library.gni")
@@ -180,10 +181,26 @@ source_set("cronet_base_feature_unittest") {
   ]
 }
 
+generate_expired_histograms_array("cronet_expired_histograms_array") {
+  namespace = "cronet"
+  header_filename = "cronet_expired_histograms_array.h"
+  major_branch_date_filepath = "//chrome/MAJOR_BRANCH_DATE"
+  milestone_filepath = "//chrome/VERSION"
+  inputs = [
+    "//tools/metrics/histograms/metadata/cookie/histograms.xml",
+    "//tools/metrics/histograms/metadata/disk/histograms.xml",
+    "//tools/metrics/histograms/metadata/net/histograms.xml",
+    "//tools/metrics/histograms/metadata/others/histograms.xml",
+    "//tools/metrics/histograms/metadata/scheduler/histograms.xml",
+    "//tools/metrics/histograms/variants.xml",
+  ]
+}
+
 source_set("cronet_static") {
   deps = [
     ":base_feature_overrides_proto",
     ":cronet_base_feature",
+    ":cronet_expired_histograms_array",
     ":cronet_final_jni_source_set",
     ":cronet_jni_headers",
     "//base",
@@ -191,6 +208,7 @@ source_set("cronet_static") {
     "//components/cronet:cronet_version_header",
     "//components/cronet:metrics_util",
     "//components/cronet:request_context_config_proto",
+    "//components/metrics:expired_histograms_checker",
     "//components/prefs",
     "//net",
     "//third_party/boringssl",

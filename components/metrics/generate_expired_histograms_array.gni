@@ -8,10 +8,10 @@ import("//tools/metrics/histograms/histograms_xml_files.gni")
 # produce an output file and a source_set to build it.
 #
 # Parameters:
-#   inputs:
-#     List of file name to read. Each file should be a .xml file with
-#     histogram descriptions and should be a path starting with
-#     //tools/metrics/histograms/
+#   inputs (optional):
+#     List of .xml files with histogram or variant descriptions. If omitted,
+#     uses histograms_and_variants_xml_files and verifies the list is complete.
+#     When specified, passes --subset to skip the completeness check.
 #
 #   namespace (optional):
 #     Namespace in which the generated code should be scoped. If left empty,
@@ -33,7 +33,13 @@ template("generate_expired_histograms_array") {
     script = "//tools/metrics/histograms/generate_expired_histograms_array.py"
     outputs = [ header_filename ]
 
-    inputs = histograms_and_variants_xml_files + [
+    if (defined(invoker.inputs)) {
+      xml_files = invoker.inputs
+    } else {
+      xml_files = histograms_and_variants_xml_files
+    }
+
+    inputs = xml_files + [
                "//tools/metrics/histograms/setup_modules.py",
                "//tools/metrics/python_support/setup_modules_lib.py",
                "//tools/metrics/histograms/extract_histograms.py",
@@ -62,11 +68,15 @@ template("generate_expired_histograms_array") {
       args += [ "-n" + invoker.namespace ]
     }
 
+    if (defined(invoker.inputs)) {
+      args += [ "--subset" ]
+    }
+
     args += [
               "-o" + rebase_path(root_gen_dir, root_build_dir),
               "-H" + rebase_path(header_filename, root_gen_dir),
               "-d" + rebase_path(major_branch_date_filepath, root_build_dir),
               "-m" + rebase_path(milestone_filepath, root_build_dir),
-            ] + rebase_path(histograms_and_variants_xml_files, root_build_dir)
+            ] + rebase_path(xml_files, root_build_dir)
   }
 }

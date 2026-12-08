@@ -183,6 +183,26 @@ class WriteGenerateAllowlistFromHistogramsFileSanitizer(BaseActionSanitizer):
         super()._sanitize_args()
 
 
+class GenerateExpiredHistogramsArraySanitizer(BaseActionSanitizer):
+    def _sanitize_arg(self, arg: str) -> str:
+        if len(arg) > 2 and arg.startswith('-o'):
+            return '-o$(genDir)'
+        if len(arg) > 2 and arg[:2] in ('-d', '-m'):
+            return arg[:2] + self._sanitize_filepath_with_location_tag(arg[2:])
+        return self._sanitize_filepath_with_location_tag(arg)
+
+    def _sanitize_args(self):
+        # generate_expired_histograms_array.gni emits attached short flags
+        # (-o<dir>, -d<path>, -m<path>) without '=', so also rewrite via
+        # update_all_args in addition to separated -o / --output_dir forms.
+        self.args.set_flag_value('-o', '$(genDir)', throw_if_absent=False)
+        self.args.set_flag_value(
+            '--output_dir', '$(genDir)', throw_if_absent=False
+        )
+        self.args.update_all_args(self._sanitize_arg)
+        super()._sanitize_args()
+
+
 class WriteBuildFlagHeaderSanitizer(BaseActionSanitizer):
     def _sanitize_args(self):
         self.args.set_flag_value('--gen-dir', '.')
@@ -749,6 +769,11 @@ def get_action_sanitizer(
         return WriteGenerateAllowlistFromHistogramsFileSanitizer(
             target, arch, context
         )
+    if (
+        target.script
+        == "//tools/metrics/histograms/generate_expired_histograms_array.py"
+    ):
+        return GenerateExpiredHistogramsArraySanitizer(target, arch, context)
     if target.script == "//build/util/version.py":
         return VersionSanitizer(target, arch, context)
     if target.script in (

@@ -1579,6 +1579,118 @@ class TestRunGN2BPUnitTest(unittest.TestCase):
             )
         )
 
+    def test_generate_expired_histograms_array_sanitizer(self):
+        android_tc = "//build/toolchain/android:android_clang_arm64"
+        label = "//components/cronet/android:cronet_expired_histograms_array"
+        gn_desc = {
+            label: {
+                "type": "action",
+                "script": "//tools/metrics/histograms/generate_expired_histograms_array.py",
+                "toolchain": android_tc,
+                "inputs": [
+                    "//chrome/MAJOR_BRANCH_DATE",
+                    "//chrome/VERSION",
+                    "//tools/metrics/histograms/metadata/net/histograms.xml",
+                    "//tools/metrics/histograms/setup_modules.py",
+                    "//tools/metrics/histograms/variants.xml",
+                ],
+                "outputs": [
+                    "//out/Release/gen/components/cronet/android/cronet_expired_histograms_array.h",
+                ],
+                "args": [
+                    "-ncronet",
+                    "--subset",
+                    "-ogen",
+                    "-Hcomponents/cronet/android/cronet_expired_histograms_array.h",
+                    "-d../../chrome/MAJOR_BRANCH_DATE",
+                    "-m../../chrome/VERSION",
+                    "../../tools/metrics/histograms/metadata/net/histograms.xml",
+                    "../../tools/metrics/histograms/variants.xml",
+                ],
+                "deps": [],
+            },
+        }
+        gn = gn_utils.GnParser({}, {})
+        gn.parse_gn_desc(gn_desc, label)
+        gn.propagate_properties()
+
+        ctx = gen_android_bp.translation_context.TranslationContext("tot")
+        bp = gen_android_bp.soong_ast.Blueprint()
+        (mod,) = gen_android_bp.translators.create_modules_from_target(
+            bp,
+            gn,
+            label,
+            parent_gn_type=None,
+            is_test_target=False,
+            context=ctx,
+        )
+        self.assertEqual(mod.type, "cc_genrule")
+        self.assertEqual(
+            mod.out,
+            {"components/cronet/android/cronet_expired_histograms_array.h"},
+        )
+        self.assertEqual(mod.genrule_headers, {mod.name})
+        self.assertEqual(mod.genrule_srcs, set())
+        self.assertEqual(mod.srcs, set())
+        self.assertEqual(
+            mod.tool_files,
+            {
+                "chrome/MAJOR_BRANCH_DATE",
+                "chrome/VERSION",
+                "tools/metrics/histograms/generate_expired_histograms_array.py",
+                "tools/metrics/histograms/metadata/net/histograms.xml",
+                "tools/metrics/histograms/setup_modules.py",
+                "tools/metrics/histograms/variants.xml",
+            },
+        )
+        self.assertEqual(
+            mod.cmd,
+            [
+                "mkdir -p $(genDir)/components/cronet/android && ",
+                "$(location tools/metrics/histograms/generate_expired_histograms_array.py)",
+                "-ncronet",
+                "--subset",
+                "'-o$(genDir)'",
+                "-Hcomponents/cronet/android/cronet_expired_histograms_array.h",
+                "'-d$(location chrome/MAJOR_BRANCH_DATE)'",
+                "'-m$(location chrome/VERSION)'",
+                "'$(location tools/metrics/histograms/metadata/net/histograms.xml)'",
+                "'$(location tools/metrics/histograms/variants.xml)'",
+            ],
+        )
+
+        # Also verify separated -o and --output_dir / -d / -m flag forms.
+        for out_args in (["-o", "gen"], ["--output_dir", "gen"]):
+            sep_target = gn_utils.GnParser.Target(label, "action")
+            sep_target.script = "//tools/metrics/histograms/generate_expired_histograms_array.py"
+            sep_target.common.outputs.add(
+                "components/cronet/android/cronet_expired_histograms_array.h"
+            )
+            sep_target.common.args = [
+                *out_args,
+                "-d",
+                "../../chrome/MAJOR_BRANCH_DATE",
+                "-m",
+                "../../chrome/VERSION",
+                "../../tools/metrics/histograms/variants.xml",
+            ]
+            sanitizer = gen_android_bp.translators.action_sanitizers.GenerateExpiredHistogramsArraySanitizer(
+                sep_target, None, ctx
+            )
+            sanitizer.sanitize()
+            self.assertEqual(
+                sanitizer.args.get_args(),
+                [
+                    out_args[0],
+                    "$(genDir)",
+                    "-d",
+                    "$(location chrome/MAJOR_BRANCH_DATE)",
+                    "-m",
+                    "$(location chrome/VERSION)",
+                    "$(location tools/metrics/histograms/variants.xml)",
+                ],
+            )
+
 
 if __name__ == '__main__':
     # This allows you to run the file directly

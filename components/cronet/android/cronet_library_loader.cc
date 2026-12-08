@@ -27,6 +27,7 @@
 #include "base/logging/logging_settings.h"
 #include "base/message_loop/message_pump_type.h"
 #include "base/metrics/field_trial_params.h"
+#include "base/metrics/statistics_recorder.h"
 #include "base/no_destructor.h"
 #include "base/synchronization/waitable_event.h"
 #include "base/task/current_thread.h"
@@ -40,10 +41,12 @@
 #include "base/tracing/perfetto_platform.h"
 #include "build/build_config.h"
 #include "components/cronet/android/cronet_base_feature.h"
+#include "components/cronet/android/cronet_expired_histograms_array.h"
 #include "components/cronet/android/cronet_final_jni.h"
 #include "components/cronet/android/proto/base_feature_overrides.pb.h"
 #include "components/cronet/cronet_global_state.h"
 #include "components/cronet/version.h"
+#include "components/metrics/expired_histograms_checker.h"
 #include "net/android/network_change_notifier_delegate_android.h"
 #include "net/android/network_change_notifier_factory_android.h"
 #include "net/base/network_change_notifier.h"
@@ -288,6 +291,14 @@ static void JNI_CronetLibraryLoader_ExecuteSelfTests(JNIEnv* env) {
 static void JNI_CronetLibraryLoader_NativeInit(JNIEnv* env,
                                                bool initializePerfetto) {
   logging::InitLogging(logging::LoggingSettings());
+
+  // Install the record checker before starting the native thread pool or
+  // recording native histograms, unconditionally dropping expired histograms
+  // past the grace period (with no base::Feature gate or allowlist override so
+  // expired metrics cannot be reported).
+  base::StatisticsRecorder::SetRecordChecker(
+      std::make_unique<metrics::ExpiredHistogramsChecker>(
+          kExpiredHistogramsHashes, /*allowlist_str=*/""));
 
   ApplyBaseFeatureOverrides(GetBaseFeatureOverrides(env));
 

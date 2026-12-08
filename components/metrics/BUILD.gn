@@ -39,6 +39,17 @@ source_set("library_support") {
   assert_no_deps = assert_no_deps_on_rust_api_from_cpp
 }
 
+# Used by Cronet and //components/metrics to drop expired histograms without
+# pulling in the full metrics library.
+source_set("expired_histograms_checker") {
+  public = [ "expired_histograms_checker.h" ]
+  sources = [ "expired_histograms_checker.cc" ]
+
+  configs += [ "//build/config/compiler:wglobal_constructors" ]
+
+  public_deps = [ "//base" ]
+}
+
 if (!is_cronet_build && is_android) {
   generate_jni("jni_headers") {
     sources = [
@@ -170,7 +181,6 @@ if (!is_cronet_build || is_ios) {
       "entropy_state_provider.cc",
       "environment_recorder.cc",
       "expired_histogram_util.cc",
-      "expired_histograms_checker.cc",
       "field_trials_provider.cc",
       "file_metrics_provider.cc",
       "install_date_provider.cc",
@@ -233,7 +243,6 @@ if (!is_cronet_build || is_ios) {
       "entropy_state_provider.h",
       "environment_recorder.h",
       "expired_histogram_util.h",
-      "expired_histograms_checker.h",
       "field_trials_provider.h",
       "file_metrics_provider.h",
       "install_date_provider.h",
@@ -281,6 +290,7 @@ if (!is_cronet_build || is_ios) {
     configs += [ "//build/config/compiler:wglobal_constructors" ]
 
     public_deps = [
+      ":expired_histograms_checker",
       ":metrics_component",
       "//components/country_codes",
       "//components/metrics:client_info",
