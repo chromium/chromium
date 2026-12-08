@@ -18,7 +18,9 @@
 #include "chrome/browser/signin/header_modification_delegate.h"
 #include "chrome/browser/signin/header_modification_delegate_impl.h"
 #include "components/signin/core/browser/signin_header_helper.h"
+#include "components/signin/public/base/signin_buildflags.h"
 #include "components/signin/public/base/signin_switches.h"
+#include "content/public/browser/browser_context.h"
 #include "content/public/browser/browser_thread.h"
 #include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/render_process_host.h"
@@ -38,6 +40,12 @@
 #include "services/network/public/mojom/url_response_head.mojom.h"
 #include "url/origin.h"
 
+#if BUILDFLAG(ENABLE_DICE_SUPPORT) && BUILDFLAG(ENABLE_EXTENSIONS_CORE)
+#include "base/feature_list.h"
+#include "extensions/common/constants.h"
+#include "google_apis/gaia/gaia_auth_util.h"
+#endif
+
 #if BUILDFLAG(IS_ANDROID)
 #include "chrome/browser/android/tab_android.h"
 #include "chrome/browser/android/tab_web_contents_delegate_android.h"
@@ -50,7 +58,56 @@ namespace {
 // User data key for BrowserContextData.
 const void* const kBrowserContextUserDataKey = &kBrowserContextUserDataKey;
 
-// Owns all of the ProxyingURLLoaderFactorys for a given Profile.
+#if BUILDFLAG(ENABLE_DICE_SUPPORT) && BUILDFLAG(ENABLE_EXTENSIONS_CORE)
+// Header modification delegate that only removes the Dice response header from
+// Gaia responses, without any other account consistency processing.
+//
+// The Dice response header is intended for the browser only and must not be
+// exposed to renderers. It is normally removed by the signin
+// URLLoaderThrottle (navigations) and by the full proxy installed for frames
+// rendering Gaia, neither of which covers subresource
+// requests from extension contexts.
+class DiceResponseHeaderStrippingDelegate : public HeaderModificationDelegate {
+ public:
+  DiceResponseHeaderStrippingDelegate() = default;
+  DiceResponseHeaderStrippingDelegate(
+      const DiceResponseHeaderStrippingDelegate&) = delete;
+  DiceResponseHeaderStrippingDelegate& operator=(
+      const DiceResponseHeaderStrippingDelegate&) = delete;
+  ~DiceResponseHeaderStrippingDelegate() override = default;
+
+  // HeaderModificationDelegate:
+  bool ShouldInterceptNavigation(content::WebContents* contents) override {
+    return false;
+  }
+  void ProcessRequest(ChromeRequestAdapter* request_adapter,
+                      const GURL& redirect_url) override {}
+  void ProcessResponse(ResponseAdapter* response_adapter,
+                       const GURL& redirect_url) override {
+    if (!gaia::HasGaiaHost(response_adapter->GetUrl())) {
+      return;
+    }
+    const net::HttpResponseHeaders* headers = response_adapter->GetHeaders();
+    if (headers && headers->HasHeader(kDiceResponseHeader)) {
+      response_adapter->RemoveHeader(kDiceResponseHeader);
+    }
+  }
+};
+
+// Returns whether the factory loads subresources from the network.
+bool IsNetworkSubresourceFactory(
+    content::ContentBrowserClient::URLLoaderFactoryType type,
+    bool is_for_network_service) {
+  using URLLoaderFactoryType =
+      content::ContentBrowserClient::URLLoaderFactoryType;
+  return is_for_network_service &&
+         (type == URLLoaderFactoryType::kDocumentSubResource ||
+          type == URLLoaderFactoryType::kWorkerSubResource ||
+          type == URLLoaderFactoryType::kServiceWorkerSubResource);
+}
+#endif  // BUILDFLAG(ENABLE_DICE_SUPPORT) && BUILDFLAG(ENABLE_EXTENSIONS_CORE)
+
+// Owns all of the ProxyingURLLoaderFactories for a given Profile.
 class BrowserContextData : public base::SupportsUserData::Data {
  public:
   BrowserContextData(const BrowserContextData&) = delete;
@@ -62,13 +119,6 @@ class BrowserContextData : public base::SupportsUserData::Data {
                             const net::IsolationInfo& factory_isolation_info,
                             content::WebContents::Getter web_contents_getter,
                             network::URLLoaderFactoryBuilder& factory_builder) {
-    auto* self = static_cast<BrowserContextData*>(
-        profile->GetUserData(kBrowserContextUserDataKey));
-    if (!self) {
-      self = new BrowserContextData();
-      profile->SetUserData(kBrowserContextUserDataKey, base::WrapUnique(self));
-    }
-
 #if BUILDFLAG(IS_ANDROID)
     bool is_custom_tab = false;
     content::WebContents* web_contents = web_contents_getter.Run();
@@ -85,6 +135,25 @@ class BrowserContextData : public base::SupportsUserData::Data {
 #else
     auto delegate = std::make_unique<HeaderModificationDelegateImpl>(profile);
 #endif
+    StartProxyingWithDelegate(profile, std::move(delegate),
+                              factory_isolation_info,
+                              std::move(web_contents_getter), factory_builder);
+  }
+
+  static void StartProxyingWithDelegate(
+      content::BrowserContext* browser_context,
+      std::unique_ptr<HeaderModificationDelegate> delegate,
+      const net::IsolationInfo& factory_isolation_info,
+      content::WebContents::Getter web_contents_getter,
+      network::URLLoaderFactoryBuilder& factory_builder) {
+    auto* self = static_cast<BrowserContextData*>(
+        browser_context->GetUserData(kBrowserContextUserDataKey));
+    if (!self) {
+      self = new BrowserContextData();
+      browser_context->SetUserData(kBrowserContextUserDataKey,
+                                   base::WrapUnique(self));
+    }
+
     auto proxy = std::make_unique<ProxyingURLLoaderFactory>(
         std::move(delegate), factory_isolation_info,
         std::move(web_contents_getter), factory_builder,
@@ -483,16 +552,40 @@ ProxyingURLLoaderFactory::~ProxyingURLLoaderFactory() = default;
 
 // static
 void ProxyingURLLoaderFactory::MaybeProxyRequest(
+    content::BrowserContext* browser_context,
     content::RenderFrameHost* render_frame_host,
-    bool is_navigation,
+    content::ContentBrowserClient::URLLoaderFactoryType type,
+    bool is_for_network_service,
     const url::Origin& request_initiator,
     const net::IsolationInfo& factory_isolation_info,
     network::URLLoaderFactoryBuilder& factory_builder) {
   CHECK_CURRENTLY_ON(content::BrowserThread::UI, base::NotFatalUntil::M162);
+  CHECK(browser_context);
 
   // Navigation requests are handled using signin::URLLoaderThrottle.
-  if (is_navigation)
+  if (type ==
+      content::ContentBrowserClient::URLLoaderFactoryType::kNavigation) {
     return;
+  }
+
+#if BUILDFLAG(ENABLE_DICE_SUPPORT) && BUILDFLAG(ENABLE_EXTENSIONS_CORE)
+  // Subresource requests from extension contexts (extension documents and
+  // workers) do not get the full proxy installed below, which requires a frame
+  // rendering Gaia. Install a dedicated proxy that only strips the Dice
+  // response header for them.
+  if (IsNetworkSubresourceFactory(type, is_for_network_service) &&
+      request_initiator.scheme() == extensions::kExtensionScheme &&
+      base::FeatureList::IsEnabled(
+          switches::kStripDiceResponseHeaderForExtensions)) {
+    BrowserContextData::StartProxyingWithDelegate(
+        browser_context,
+        std::make_unique<DiceResponseHeaderStrippingDelegate>(),
+        factory_isolation_info,
+        base::BindRepeating([]() -> content::WebContents* { return nullptr; }),
+        factory_builder);
+    return;
+  }
+#endif  // BUILDFLAG(ENABLE_DICE_SUPPORT) && BUILDFLAG(ENABLE_EXTENSIONS_CORE)
 
   if (!render_frame_host)
     return;
@@ -502,10 +595,7 @@ void ProxyingURLLoaderFactory::MaybeProxyRequest(
   if (request_initiator != GaiaUrls::GetInstance()->gaia_origin())
     return;
 
-  auto* web_contents =
-      content::WebContents::FromRenderFrameHost(render_frame_host);
-  auto* profile =
-      Profile::FromBrowserContext(web_contents->GetBrowserContext());
+  auto* profile = Profile::FromBrowserContext(browser_context);
   if (profile->IsOffTheRecord()) {
 #if BUILDFLAG(ENABLE_BOUND_SESSION_CREDENTIALS)
     if (!BoundSessionCookieRefreshServiceFactory::GetForProfile(profile)) {
@@ -518,6 +608,8 @@ void ProxyingURLLoaderFactory::MaybeProxyRequest(
 
 #if BUILDFLAG(ENABLE_EXTENSIONS)
   // Most requests from guest web views are ignored.
+  auto* web_contents =
+      content::WebContents::FromRenderFrameHost(render_frame_host);
   if (HeaderModificationDelegateImpl::ShouldIgnoreGuestWebViewRequest(
           web_contents)) {
     return;

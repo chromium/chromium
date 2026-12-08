@@ -140,6 +140,15 @@ bool HasGaiaSchemeHostPort(const GURL& url) {
   return url::SchemeHostPort(url) == gaia_scheme_host_port;
 }
 
+bool HasGaiaHost(const GURL& url) {
+  if (!url.has_host()) {
+    return false;
+  }
+  return base::TrimString(url.host(), ".", base::TRIM_TRAILING) ==
+         base::TrimString(GaiaUrls::GetInstance()->gaia_url().host(), ".",
+                          base::TRIM_TRAILING);
+}
+
 bool ParseBinaryListAccountsData(const std::string& data,
                                  std::vector<ListedAccount>* accounts) {
   // Clear and rebuild our accounts list if one is given.

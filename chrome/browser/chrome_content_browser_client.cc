@@ -7111,7 +7111,7 @@ void ChromeContentBrowserClient::WillCreateURLLoaderFactory(
       MaybeProxyRequest(browser_context, factory_builder);
 
   signin::ProxyingURLLoaderFactory::MaybeProxyRequest(
-      frame, type == URLLoaderFactoryType::kNavigation, request_initiator,
+      browser_context, frame, type, is_for_network_service, request_initiator,
       isolation_info, factory_builder);
 
 #if BUILDFLAG(ENABLE_CAPTIVE_PORTAL_DETECTION)

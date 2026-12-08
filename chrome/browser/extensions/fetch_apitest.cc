@@ -2,12 +2,18 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
+#include <memory>
+#include <string>
+#include <string_view>
+
 #include "base/files/file_path.h"
 #include "base/functional/bind.h"
 #include "base/path_service.h"
+#include "base/strings/strcat.h"
 #include "base/strings/stringprintf.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/with_feature_override.h"
+#include "base/values.h"
 #include "chrome/browser/extensions/extension_apitest.h"
 #include "chrome/browser/extensions/user_scripts_test_util.h"
 #include "chrome/browser/profiles/profile.h"
@@ -16,6 +22,7 @@
 #include "chrome/browser/ui/navigator/browser_navigator_params.h"
 #include "chrome/common/chrome_paths.h"
 #include "chrome/test/base/ui_test_utils.h"
+#include "components/signin/public/base/signin_buildflags.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/test/browser_test.h"
 #include "content/public/test/browser_test_utils.h"
@@ -26,10 +33,12 @@
 #include "extensions/test/extension_test_message_listener.h"
 #include "extensions/test/result_catcher.h"
 #include "extensions/test/test_extension_dir.h"
+#include "google_apis/gaia/gaia_switches.h"
 #include "net/dns/mock_host_resolver.h"
 #include "net/test/embedded_test_server/embedded_test_server.h"
 #include "net/test/embedded_test_server/http_request.h"
 #include "net/test/embedded_test_server/http_response.h"
+#include "net/test/embedded_test_server/request_handler_util.h"
 #include "services/network/public/cpp/features.h"
 
 namespace extensions {
@@ -767,6 +776,133 @@ IN_PROC_BROWSER_TEST_P(ExtensionFetchHeadersTest,
 
 // Toggle `network::features::kNetworkBypassRequestForbiddenHeadersCheck`.
 INSTANTIATE_TEST_SUITE_P(All, ExtensionFetchHeadersTest, testing::Bool());
+
+#if BUILDFLAG(ENABLE_DICE_SUPPORT)
+// Tests that the Dice response header is removed from Gaia responses delivered
+// to extension contexts. The test extension fetches from both its service
+// worker (no frame) and an extension page (frame).
+class ExtensionFetchDiceHeaderStripTest : public ExtensionApiTest {
+ public:
+  void SetUp() override {
+    embedded_test_server()->RegisterRequestHandler(
+        base::BindRepeating(&HandleDiceHeaderRequest));
+    // The server must listen before `SetUpCommandLine()` to know its port.
+    ASSERT_TRUE(embedded_test_server()->InitializeAndListen());
+    ExtensionApiTest::SetUp();
+  }
+
+  void SetUpCommandLine(base::CommandLine* command_line) override {
+    ExtensionApiTest::SetUpCommandLine(command_line);
+    // Use the exact scheme, host and port of the test server, so that the
+    // responses are recognized as coming from Gaia.
+    command_line->AppendSwitchASCII(
+        ::switches::kGaiaUrl,
+        embedded_test_server()->GetURL("gaia.test", "/").spec());
+  }
+
+  void SetUpOnMainThread() override {
+    ExtensionApiTest::SetUpOnMainThread();
+    host_resolver()->AddRule("*", "127.0.0.1");
+    embedded_test_server()->StartAcceptingConnections();
+  }
+
+ protected:
+  // Dice response header value returned by the test server.
+  static constexpr char kDiceHeaderValue[] =
+      "action=SIGNIN,authuser=0,id=12345,email=user@example.com";
+
+  // Loads an MV3 extension with broad host permissions, which also cover Gaia
+  // hosts with a trailing dot.
+  const Extension* LoadTestExtension() {
+    extension_dir_.WriteManifest(R"({
+      "name": "Dice header fetch test",
+      "version": "1",
+      "manifest_version": 3,
+      "background": {"service_worker": "background.js"},
+      "host_permissions": ["<all_urls>"]
+    })");
+    extension_dir_.WriteFile(FILE_PATH_LITERAL("background.js"), "");
+    extension_dir_.WriteFile(FILE_PATH_LITERAL("page.html"), "<html></html>");
+    return LoadExtension(extension_dir_.UnpackedPath());
+  }
+
+  // Returns the Dice header of the test server response on `host`, as read by a
+  // fetch() from the extension service worker (no frame).
+  std::string FetchFromServiceWorker(const Extension& extension,
+                                     std::string_view host) {
+    base::Value result = BackgroundScriptExecutor::ExecuteScript(
+        profile(), extension.id(),
+        base::StrCat({FetchScript(host),
+                      ".then(r => chrome.test.sendScriptResult(r));"}),
+        BackgroundScriptExecutor::ResultCapture::kSendScriptResult);
+    return result.is_string() ? result.GetString() : "unexpected result";
+  }
+
+  // Same as above, from an extension page (frame).
+  std::string FetchFromExtensionPage(const Extension& extension,
+                                     std::string_view host) {
+    content::WebContents* web_contents = GetActiveWebContents();
+    if (web_contents->GetLastCommittedURL() !=
+        extension.ResolveExtensionURL("page.html")) {
+      EXPECT_TRUE(content::NavigateToURL(
+          web_contents, extension.ResolveExtensionURL("page.html")));
+    }
+    return content::EvalJs(web_contents, FetchScript(host)).ExtractString();
+  }
+
+ private:
+  // Script resolving to the Dice header value, "null" if not readable, or
+  // "error" if the fetch fails.
+  std::string FetchScript(std::string_view host) {
+    return content::JsReplace(
+        R"((async () => {
+          try {
+            const response = await fetch($1);
+            return response.headers.get('X-Chrome-ID-Consistency-Response') ??
+                'null';
+          } catch (e) {
+            return 'error';
+          }
+        })())",
+        embedded_test_server()->GetURL(host, "/dice_response_header"));
+  }
+
+  // Responds with the Dice response header on any host.
+  static std::unique_ptr<net::test_server::HttpResponse>
+  HandleDiceHeaderRequest(const net::test_server::HttpRequest& request) {
+    if (!net::test_server::ShouldHandle(request, "/dice_response_header")) {
+      return nullptr;
+    }
+    auto response = std::make_unique<net::test_server::BasicHttpResponse>();
+    response->set_content_type("text/plain");
+    response->set_content("Dice response header");
+    response->AddCustomHeader("X-Chrome-ID-Consistency-Response",
+                              kDiceHeaderValue);
+    response->AddCustomHeader("Cache-Control", "no-store");
+    return response;
+  }
+
+  TestExtensionDir extension_dir_;
+};
+
+// The non-Gaia cases check that the test server sends the Dice header and that
+// it is readable, so that the Gaia cases are meaningful.
+IN_PROC_BROWSER_TEST_F(ExtensionFetchDiceHeaderStripTest,
+                       DiceHeaderHiddenFromExtensionFetch) {
+  const Extension* extension = LoadTestExtension();
+  ASSERT_TRUE(extension);
+
+  EXPECT_EQ("null", FetchFromServiceWorker(*extension, "gaia.test"));
+  // Trailing dots in the Gaia host are ignored.
+  EXPECT_EQ("null", FetchFromServiceWorker(*extension, "gaia.test."));
+  EXPECT_EQ(kDiceHeaderValue,
+            FetchFromServiceWorker(*extension, "example.test"));
+
+  EXPECT_EQ("null", FetchFromExtensionPage(*extension, "gaia.test"));
+  EXPECT_EQ(kDiceHeaderValue,
+            FetchFromExtensionPage(*extension, "example.test"));
+}
+#endif  // BUILDFLAG(ENABLE_DICE_SUPPORT)
 
 }  // namespace
 

@@ -943,6 +943,14 @@ COMPONENT_EXPORT(SIGNIN_SWITCHES)
 BASE_DECLARE_FEATURE(kStableDeviceId);
 #endif  // BUILDFLAG(IS_CHROMEOS)
 
+#if BUILDFLAG(ENABLE_DICE_SUPPORT)
+// Killswitch for stripping the Dice response header
+// (X-Chrome-ID-Consistency-Response) from Gaia responses delivered to
+// extensions.
+COMPONENT_EXPORT(SIGNIN_SWITCHES)
+BASE_DECLARE_FEATURE(kStripDiceResponseHeaderForExtensions);
+#endif  // BUILDFLAG(ENABLE_DICE_SUPPORT)
+
 #if BUILDFLAG(IS_IOS)
 // Killswitch for the feature to prefill the email of the account to add when
 // opening the "add account" flow for an ADDSESSION header.

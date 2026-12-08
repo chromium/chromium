@@ -11,6 +11,7 @@
 #include "base/containers/unique_ptr_adapters.h"
 #include "base/functional/callback.h"
 #include "base/memory/ref_counted_delete_on_sequence.h"
+#include "content/public/browser/content_browser_client.h"
 #include "content/public/browser/web_contents.h"
 #include "mojo/public/cpp/bindings/pending_receiver.h"
 #include "mojo/public/cpp/bindings/pending_remote.h"
@@ -21,6 +22,7 @@
 #include "services/network/public/mojom/url_loader_factory.mojom.h"
 
 namespace content {
+class BrowserContext;
 class RenderFrameHost;
 }
 
@@ -51,11 +53,15 @@ class ProxyingURLLoaderFactory : public network::mojom::URLLoaderFactory {
   ~ProxyingURLLoaderFactory() override;
 
   // Called when a renderer needs a URLLoaderFactory to give this module the
-  // opportunity to install a proxy. This is only done when
-  // https://accounts.google.com is loaded in non-incognito mode.
+  // opportunity to install a proxy. This is done when
+  // https://accounts.google.com is loaded in non-incognito mode, and (header
+  // stripping only) for subresource factories of extension contexts that are
+  // bound to the network service.
   static void MaybeProxyRequest(
+      content::BrowserContext* browser_context,
       content::RenderFrameHost* render_frame_host,
-      bool is_navigation,
+      content::ContentBrowserClient::URLLoaderFactoryType type,
+      bool is_for_network_service,
       const url::Origin& request_initiator,
       const net::IsolationInfo& factory_isolation_info,
       network::URLLoaderFactoryBuilder& factory_builder);

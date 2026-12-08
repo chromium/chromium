@@ -179,6 +179,26 @@ TEST(GaiaAuthUtilTest, HasGaiaSchemeHostPort) {
   EXPECT_FALSE(HasGaiaSchemeHostPort(GURL()));
 }
 
+TEST(GaiaAuthUtilTest, HasGaiaHost) {
+  EXPECT_TRUE(HasGaiaHost(GURL("https://accounts.google.com/foo?bar=1#baz")));
+
+  // Scheme and port are ignored.
+  EXPECT_TRUE(HasGaiaHost(GURL("http://accounts.google.com/")));
+  EXPECT_TRUE(HasGaiaHost(GURL("https://accounts.google.com:123/")));
+
+  // Trailing dots are ignored.
+  EXPECT_TRUE(HasGaiaHost(GURL("https://accounts.google.com./")));
+
+  // Host mismatch should lead to false, including Google URLs.
+  EXPECT_FALSE(HasGaiaHost(GURL("https://example.com/")));
+  EXPECT_FALSE(HasGaiaHost(GURL("https://www.google.com/")));
+  EXPECT_FALSE(HasGaiaHost(GURL("https://mail.google.com/")));
+
+  // URLs without host and invalid/empty URL.
+  EXPECT_FALSE(HasGaiaHost(GURL("about:blank")));
+  EXPECT_FALSE(HasGaiaHost(GURL()));
+}
+
 TEST(GaiaAuthUtilTest, ParseBinaryListAccountsData) {
   std::vector<ListedAccount> accounts;
   ListAccountsResponse response;

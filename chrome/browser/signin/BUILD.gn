@@ -242,7 +242,10 @@ source_set("impl") {
   ]
 
   if (enable_extensions_core) {
-    deps += [ "//chrome/browser/extensions" ]
+    deps += [
+      "//chrome/browser/extensions",
+      "//extensions/common:common_constants",
+    ]
   }
 
   if (enable_dice_support) {

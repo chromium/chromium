@@ -58,7 +58,7 @@
 #include "extensions/browser/extension_registry.h"
 #include "extensions/browser/supervised_user_extensions_delegate.h"
 #include "extensions/buildflags/buildflags.h"
-#include "google_apis/gaia/gaia_urls.h"
+#include "google_apis/gaia/gaia_auth_util.h"
 #include "pdf/buildflags.h"
 #include "printing/buildflags/buildflags.h"
 #include "services/network/public/mojom/fetch_api.mojom-shared.h"
@@ -151,10 +151,7 @@ bool ChromeExtensionsAPIClient::ShouldHideResponseHeader(
   // which could allow an extension to generate a refresh token for the account.
   // Also hide the Mirror response header, which triggers browser account
   // management UI and actions.
-  // Trailing dots are ignored on both hosts, as in URLPattern::MatchesHost().
-  return base::TrimString(url.host(), ".", base::TRIM_TRAILING) ==
-             base::TrimString(GaiaUrls::GetInstance()->gaia_url().host(), ".",
-                              base::TRIM_TRAILING) &&
+  return gaia::HasGaiaHost(url) &&
          (base::EqualsCaseInsensitiveASCII(header_name,
                                            signin::kDiceResponseHeader) ||
           base::EqualsCaseInsensitiveASCII(

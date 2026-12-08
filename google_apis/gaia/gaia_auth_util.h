@@ -91,6 +91,11 @@ bool IsGoogleRobotAccountEmail(std::string_view email);
 // a GAIA origin and will in that case return false.
 COMPONENT_EXPORT(GOOGLE_APIS) bool HasGaiaSchemeHostPort(const GURL& url);
 
+// Compares the host of the |url| against the host of the GAIA url in GaiaUrls.
+// The scheme and port are ignored, and trailing dots are ignored on both hosts,
+// as in URLPattern::MatchesHost().
+COMPONENT_EXPORT(GOOGLE_APIS) bool HasGaiaHost(const GURL& url);
+
 // Parses binary proto data returned by /ListAccounts call into the given
 // ListedAccounts. An email addresses is considered valid if a passive login
 // would succeed (i.e. the user does not need to reauthenticate).
