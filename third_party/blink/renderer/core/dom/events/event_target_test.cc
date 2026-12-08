@@ -4,6 +4,9 @@
 
 #include "third_party/blink/renderer/core/dom/events/event_target.h"
 
+#include <utility>
+
+#include "third_party/abseil-cpp/absl/cleanup/cleanup.h"
 #include "third_party/blink/renderer/bindings/core/v8/js_event_listener.h"
 #include "third_party/blink/renderer/bindings/core/v8/script_evaluation_result.h"
 #include "third_party/blink/renderer/bindings/core/v8/v8_add_event_listener_options.h"
@@ -16,6 +19,7 @@
 #include "third_party/blink/renderer/core/dom/abort_controller.h"
 #include "third_party/blink/renderer/core/dom/events/add_event_listener_options_resolved.h"
 #include "third_party/blink/renderer/core/dom/events/event.h"
+#include "third_party/blink/renderer/core/dom/events/native_event_listener.h"
 #include "third_party/blink/renderer/core/dom/observable.h"
 #include "third_party/blink/renderer/core/event_type_names.h"
 #include "third_party/blink/renderer/core/events/error_event.h"
@@ -23,6 +27,7 @@
 #include "third_party/blink/renderer/core/script/classic_script.h"
 #include "third_party/blink/renderer/core/testing/core_unit_test_helper.h"
 #include "third_party/blink/renderer/platform/bindings/dom_wrapper_world.h"
+#include "third_party/blink/renderer/platform/bindings/script_forbidden_scope.h"
 #include "third_party/blink/renderer/platform/bindings/script_state.h"
 #include "third_party/blink/renderer/platform/heap/thread_state.h"
 #include "v8/include/v8.h"
@@ -56,6 +61,28 @@ class WorldRestrictedTestEvent final : public Event {
  private:
   Member<DOMWrapperWorld> world_;
   int done_dispatching_count_ = 0;
+};
+
+class DispatchInScriptForbiddenScopeListener final
+    : public NativeEventListener {
+ public:
+  DispatchInScriptForbiddenScopeListener(EventTarget* target,
+                                         AtomicString event_type)
+      : target_(target), event_type_(std::move(event_type)) {}
+
+  void Invoke(ExecutionContext*, Event*) override {
+    ScriptForbiddenScope forbid_script;
+    target_->DispatchEvent(*Event::Create(event_type_));
+  }
+
+  void Trace(Visitor* visitor) const override {
+    visitor->Trace(target_);
+    NativeEventListener::Trace(visitor);
+  }
+
+ private:
+  Member<EventTarget> target_;
+  AtomicString event_type_;
 };
 
 void RunScriptInWorld(ScriptState* script_state, const char* source) {
@@ -550,6 +577,121 @@ TEST_F(EventTargetTest, ObservableWhenSkipsCrossWorldEventsBeforeFiring) {
   window->DispatchEvent(*same_world_event);
   EXPECT_EQ(1, EvalIntInWorld(main_script_state, "window.observedRestricted"));
   EXPECT_EQ(1, same_world_event->done_dispatching_count());
+}
+
+TEST_F(EventTargetTest, ObservableWhenDoesNotFireDuringScriptForbiddenScope) {
+  GetDocument().GetSettings()->SetScriptEnabled(true);
+  LocalDOMWindow* window = GetDocument().domWindow();
+  ScriptState* script_state = ToScriptStateForMainWorld(&GetFrame());
+  ScriptState::Scope scope(script_state);
+
+  // Case 1: Native `takeUntil()` pipeline must not abort upstream subscriptions
+  // when an event fires inside `ScriptForbiddenScope`.
+  ClassicScript::CreateUnspecifiedScript(R"JS(
+    // Pre-warm DOMException and Event wrappers so native ObservableEventListener
+    // dispatch under ScriptForbiddenScope takes the Object::Clone fast path
+    // instead of hitting Function::NewInstance.
+    new AbortController().abort();
+    const warmup = () => {};
+    window.addEventListener('warmup', warmup);
+
+    globalThis.subSignal = null;
+    new Observable(subscriber => {
+      globalThis.subSignal = subscriber.signal;
+    }).takeUntil(window.when('custom')).subscribe({});
+  )JS")
+      ->RunScript(window);
+  window->DispatchEvent(*Event::Create(AtomicString("warmup")));
+
+  {
+    ScriptForbiddenScope forbid_script;
+    window->DispatchEvent(*Event::Create(AtomicString("custom")));
+  }
+
+  v8::Isolate* isolate = script_state->GetIsolate();
+  auto get_bool = [&](const char* expr) {
+    v8::Local<v8::Value> value = ClassicScript::CreateUnspecifiedScript(expr)
+                                     ->RunScriptAndReturnValue(window)
+                                     .GetSuccessValue();
+    return value->BooleanValue(isolate);
+  };
+  EXPECT_FALSE(get_bool("globalThis.subSignal.aborted"));
+
+  window->DispatchEvent(*Event::Create(AtomicString("custom")));
+  EXPECT_TRUE(get_bool("globalThis.subSignal.aborted"));
+
+  // Case 2: Regression test for crbug.com/579285865:
+  // `Observable.from(syncIterable).takeUntil(when())` reaching
+  // `ScriptIterator::CloseSync()` -> `v8::Object::Get("return")` during
+  // `ScriptForbiddenScope`.
+  window->addEventListener(
+      AtomicString("trigger"),
+      MakeGarbageCollected<DispatchInScriptForbiddenScopeListener>(
+          window, AtomicString("custom2")));
+
+  ClassicScript::CreateUnspecifiedScript(R"JS(
+    globalThis.returnGetterCalls = 0;
+    const iterable = {
+      [Symbol.iterator]() {
+        return {
+          next() {
+            window.dispatchEvent(new Event('trigger'));
+            return { done: true, value: undefined };
+          },
+          get return() {
+            globalThis.returnGetterCalls++;
+            return undefined;
+          }
+        };
+      }
+    };
+    Observable.from(iterable).takeUntil(window.when('custom2')).subscribe({});
+  )JS")
+      ->RunScript(window);
+
+  v8::Local<v8::Context> context = script_state->GetContext();
+  EXPECT_EQ(0, context->Global()
+                   ->Get(context, V8String(isolate, "returnGetterCalls"))
+                   .ToLocalChecked()
+                   ->Int32Value(context)
+                   .FromJust());
+}
+
+TEST_F(EventTargetTest, ObservableWhenDoesNotFireWhenExecutionTerminating) {
+  GetDocument().GetSettings()->SetScriptEnabled(true);
+  LocalDOMWindow* window = GetDocument().domWindow();
+  ScriptState* script_state = ToScriptStateForMainWorld(&GetFrame());
+  ScriptState::Scope scope(script_state);
+
+  ClassicScript::CreateUnspecifiedScript(R"JS(
+    new AbortController().abort();
+    window.addEventListener('warmup', () => {});
+
+    globalThis.subSignal = null;
+    new Observable(subscriber => {
+      globalThis.subSignal = subscriber.signal;
+    }).takeUntil(window.when('custom')).subscribe({});
+  )JS")
+      ->RunScript(window);
+  window->DispatchEvent(*Event::Create(AtomicString("warmup")));
+
+  v8::Isolate* isolate = script_state->GetIsolate();
+  {
+    absl::Cleanup cancel_termination = [isolate] {
+      isolate->CancelTerminateExecution();
+    };
+    v8::TryCatch try_catch(isolate);
+    isolate->TerminateExecution();
+    ClassicScript::CreateUnspecifiedScript("(() => {})()")->RunScript(window);
+    ASSERT_TRUE(isolate->IsExecutionTerminating());
+    window->DispatchEvent(*Event::Create(AtomicString("custom")));
+  }
+
+  v8::Local<v8::Value> value =
+      ClassicScript::CreateUnspecifiedScript("globalThis.subSignal.aborted")
+          ->RunScriptAndReturnValue(window)
+          .GetSuccessValue();
+  EXPECT_FALSE(value->BooleanValue(isolate));
 }
 
 }  // namespace blink

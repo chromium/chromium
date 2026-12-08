@@ -298,7 +298,15 @@ void ObservableEventListener::Invoke(ExecutionContext* execution_context,
   // is detached.
   DCHECK(script_state_->ContextIsValid());
 
-  if (!incumbent_script_state_->ContextIsValid()) {
+  // TODO(crbug.com/579285865): Share these script-listener guards and event
+  // wrapping with `JSBasedEventListener::Invoke()` via a common helper.
+  // Don't re-enter V8 if script is forbidden, execution is being terminated in
+  // this isolate (e.g., worker termination or DevTools TerminateExecution,
+  // matching `JSBasedEventListener::Invoke()`), or the incumbent context is
+  // invalid.
+  if (ScriptForbiddenScope::IsScriptForbidden() ||
+      script_state_->GetIsolate()->IsExecutionTerminating() ||
+      !incumbent_script_state_->ContextIsValid()) {
     return;
   }
 
