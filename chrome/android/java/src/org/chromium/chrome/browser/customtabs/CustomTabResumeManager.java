@@ -427,6 +427,9 @@ public class CustomTabResumeManager {
         Long rawTtlMs = mIntentDataProvider.getResumptionTabTtlMs();
         long ttlMs = rawTtlMs != null ? rawTtlMs : DEFAULT_RESUMPTION_TAB_TTL_MS;
         CipherFactory cipherFactory = mCipherFactory;
+        if (clonedState.contentsState != null) {
+            cipherFactory.ensureGcmKey();
+        }
 
         Log.i(
                 TAG,

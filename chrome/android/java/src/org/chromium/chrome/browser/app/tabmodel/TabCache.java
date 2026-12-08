@@ -116,6 +116,9 @@ public class TabCache {
         }
 
         mDirScope.getSharedPreferences().edit().putInt(fileName, tabId).apply();
+        if (isOffTheRecord && mCipherFactory != null) {
+            mCipherFactory.ensureGcmKey();
+        }
         int currClearCount = mDirScope.getClearCounter().get();
         mDirScope
                 .getTaskRunner()

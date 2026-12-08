@@ -27,6 +27,7 @@ import static org.mockito.Mockito.when;
 
 import static org.chromium.chrome.browser.url_constants.UrlConstantResolver.getOriginalNativeNtpUrl;
 
+import android.os.Bundle;
 import android.os.Looper;
 import android.os.StrictMode;
 import android.text.TextUtils;
@@ -3227,5 +3228,77 @@ public class TabPersistentStoreUnitTest {
 
         RobolectricUtil.runAllBackgroundAndUi();
         assertEquals(1, runCount.get());
+    }
+
+    @Test
+    public void testSaveTabTask_IncognitoInitializesGcmKeyBeforeBackgroundTasksDrain() {
+        mPersistentStore =
+                new TabPersistentStoreImpl(
+                        TabOrchestratorType.TABBED,
+                        mPersistencePolicy,
+                        mTabModelSelector,
+                        mTabCreatorManager,
+                        mTabWindowManager,
+                        mCipherFactory,
+                        /* isAuthoritative= */ true,
+                        /* recordLegacyTabCountMetrics= */ true);
+        mPersistentStore.setSequencedTaskRunnerForTesting(mSequencedTaskRunner);
+
+        // An incognito tab without WebContentsState must not initialize a GCM key.
+        Tab emptyIncognitoTab = mock(Tab.class);
+        when(emptyIncognitoTab.getId()).thenReturn(98);
+        when(emptyIncognitoTab.isIncognito()).thenReturn(true);
+        when(emptyIncognitoTab.getUrl()).thenReturn(new GURL(INCOGNITO_TAB_STRING_1));
+        when(emptyIncognitoTab.getUserDataHost()).thenReturn(new UserDataHost());
+        TabStateAttributesRegistry.createAttributesForTab(
+                emptyIncognitoTab,
+                TabPersistentStoreImpl.class,
+                TabCreationState.FROZEN_ON_RESTORE);
+        TabStateAttributesRegistry.getAttributesFor(emptyIncognitoTab, TabPersistentStoreImpl.class)
+                .setStateForTesting(DirtinessState.DIRTY);
+        TabStateExtractor.setTabStateForTesting(98, new TabState());
+        mPersistentStore.addTabToSaveQueue(emptyIncognitoTab);
+        verify(mSequencedTaskRunner).execute(any(), any());
+        reset(mSequencedTaskRunner);
+
+        Bundle emptyBundle = new Bundle();
+        mCipherFactory.saveToBundle(emptyBundle);
+        assertFalse(new CipherFactory().restoreFromBundle(emptyBundle));
+
+        // Reset store with a valid incognito TabState; SaveTabTask#onPreExecute() must initialize
+        // the GCM key synchronously before the mock SequencedTaskRunner runs doInBackground().
+        mPersistentStore =
+                new TabPersistentStoreImpl(
+                        TabOrchestratorType.TABBED,
+                        mPersistencePolicy,
+                        mTabModelSelector,
+                        mTabCreatorManager,
+                        mTabWindowManager,
+                        mCipherFactory,
+                        /* isAuthoritative= */ true,
+                        /* recordLegacyTabCountMetrics= */ true);
+        mPersistentStore.setSequencedTaskRunnerForTesting(mSequencedTaskRunner);
+
+        Tab incognitoTab = mock(Tab.class);
+        when(incognitoTab.getId()).thenReturn(99);
+        when(incognitoTab.isIncognito()).thenReturn(true);
+        when(incognitoTab.getUrl()).thenReturn(new GURL(INCOGNITO_TAB_STRING_1));
+        when(incognitoTab.getUserDataHost()).thenReturn(new UserDataHost());
+        TabStateAttributesRegistry.createAttributesForTab(
+                incognitoTab, TabPersistentStoreImpl.class, TabCreationState.FROZEN_ON_RESTORE);
+        TabStateAttributesRegistry.getAttributesFor(incognitoTab, TabPersistentStoreImpl.class)
+                .setStateForTesting(DirtinessState.DIRTY);
+        TabState validState = new TabState();
+        validState.contentsState =
+                new WebContentsState(
+                        ByteBuffer.allocateDirect(4),
+                        WebContentsState.CONTENTS_STATE_CURRENT_VERSION);
+        TabStateExtractor.setTabStateForTesting(99, validState);
+
+        mPersistentStore.addTabToSaveQueue(incognitoTab);
+        verify(mSequencedTaskRunner).execute(any(), any());
+        Bundle savedBundle = new Bundle();
+        mCipherFactory.saveToBundle(savedBundle);
+        assertTrue(new CipherFactory().restoreFromBundle(savedBundle));
     }
 }

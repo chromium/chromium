@@ -13,6 +13,7 @@ import android.util.Pair;
 import androidx.annotation.IntDef;
 import androidx.annotation.VisibleForTesting;
 
+import org.chromium.base.FileUtils;
 import org.chromium.base.Log;
 import org.chromium.base.ResettersForTesting;
 import org.chromium.base.StreamUtil;
@@ -35,6 +36,8 @@ import org.chromium.chrome.browser.tab.WebContentsState;
 import org.chromium.url.GURL;
 
 import java.io.BufferedOutputStream;
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
 import java.io.DataInputStream;
 import java.io.DataOutputStream;
 import java.io.EOFException;
@@ -43,22 +46,14 @@ import java.io.FileInputStream;
 import java.io.FileNotFoundException;
 import java.io.FileOutputStream;
 import java.io.FilenameFilter;
-import java.io.FilterOutputStream;
 import java.io.IOException;
-import java.io.OutputStream;
 import java.lang.annotation.Retention;
 import java.lang.annotation.RetentionPolicy;
 import java.nio.ByteBuffer;
-import java.nio.channels.Channels;
 import java.nio.channels.ClosedByInterruptException;
 import java.nio.channels.FileChannel;
 import java.nio.channels.FileChannel.MapMode;
-import java.nio.channels.WritableByteChannel;
 import java.util.Locale;
-
-import javax.crypto.Cipher;
-import javax.crypto.CipherInputStream;
-import javax.crypto.CipherOutputStream;
 
 /** Saves and restores {@link TabState} to and from files. */
 @NullMarked
@@ -87,9 +82,6 @@ public class TabStateFileManager {
             FLATBUFFER_PREFIX + SAVED_TAB_STATE_FILE_PREFIX_INCOGNITO;
 
     private static final String TAG = "TabState";
-
-    /** Checks if the TabState header is loaded properly. */
-    protected static final long KEY_CHECKER = 0;
 
     /** Overrides the Chrome channel/package name to test a variant channel-specific behaviour. */
     private static @Nullable String sChannelNameOverrideForTest;
@@ -455,15 +447,14 @@ public class TabStateFileManager {
         try {
             maybeAssertCipherFactoryPresent(encrypted, cipherFactory);
             if (encrypted) {
-                Cipher cipher = assumeNonNull(cipherFactory).getCipher(Cipher.DECRYPT_MODE);
-                if (cipher != null) {
-                    stream = new DataInputStream(new CipherInputStream(input, cipher));
+                byte[] decryptedBytes = readAndDecryptBytes(input, assumeNonNull(cipherFactory));
+                if (decryptedBytes == null) {
+                    Log.i(TAG, "Cannot decrypt legacy TabState file.");
+                    return null;
                 }
-            }
-            if (stream == null) stream = new DataInputStream(input);
-            if (encrypted && stream.readLong() != KEY_CHECKER) {
-                // Got the wrong key, skip the file
-                return null;
+                stream = new DataInputStream(new ByteArrayInputStream(decryptedBytes));
+            } else {
+                stream = new DataInputStream(input);
             }
             TabState tabState = new TabState();
             tabState.timestampMillis = stream.readLong();
@@ -471,7 +462,8 @@ public class TabStateFileManager {
 
             ByteBuffer contentsStateBuffer;
             if (encrypted) {
-                // If it's encrypted, we have to read the stream normally to apply the cipher.
+                // Encrypted payloads are already decrypted into memory, so read from the byte
+                // stream rather than memory-mapping the file.
                 byte[] state = new byte[size];
                 stream.readFully(state);
                 contentsStateBuffer = ByteBuffer.allocateDirect(size);
@@ -642,35 +634,18 @@ public class TabStateFileManager {
             File file, boolean encrypted, @Nullable CipherFactory cipherFactory)
             throws IOException {
         FileInputStream fileInputStream = null;
-        CipherInputStream cipherInputStream = null;
-        DataInputStream dataInputStream = null;
         try {
             maybeAssertCipherFactoryPresent(encrypted, cipherFactory);
             fileInputStream = new FileInputStream(file);
             FlatBufferTabStateSerializer serializer = new FlatBufferTabStateSerializer(encrypted);
             if (encrypted) {
-                Cipher cipher = assumeNonNull(cipherFactory).getCipher(Cipher.DECRYPT_MODE);
-                if (cipher == null) {
-                    Log.e(
-                            TAG,
-                            "Cannot restore encrypted TabState FlatBuffer file because cipher is"
-                                    + " null");
+                byte[] decryptedBytes =
+                        readAndDecryptBytes(fileInputStream, assumeNonNull(cipherFactory));
+                if (decryptedBytes == null) {
+                    Log.i(TAG, "Cannot decrypt TabState FlatBuffer file.");
                     return null;
                 }
-                cipherInputStream = new CipherInputStream(fileInputStream, cipher);
-                dataInputStream = new DataInputStream(cipherInputStream);
-                if (dataInputStream.readLong() != KEY_CHECKER) {
-                    Log.i(TAG, "Encryption key has changed, cannot restore incognito TabState");
-                    return null;
-                }
-                int size = dataInputStream.readInt();
-                if (size <= 0) {
-                    Log.e(TAG, "Corrupted FlatBuffer payload size: %d", size);
-                    return null;
-                }
-                byte[] res = new byte[size];
-                dataInputStream.readFully(res);
-                return serializer.deserialize(ByteBuffer.wrap(res));
+                return serializer.deserialize(ByteBuffer.wrap(decryptedBytes));
             } else {
                 FileChannel channel = fileInputStream.getChannel();
                 if (channel.size() == 0) {
@@ -680,10 +655,17 @@ public class TabStateFileManager {
                 return serializer.deserialize(res);
             }
         } finally {
-            StreamUtil.closeQuietly(dataInputStream);
-            StreamUtil.closeQuietly(cipherInputStream);
             StreamUtil.closeQuietly(fileInputStream);
         }
+    }
+
+    private static byte @Nullable [] readAndDecryptBytes(
+            FileInputStream input, CipherFactory cipherFactory) throws IOException {
+        byte[] encryptedBytes = FileUtils.readStream(input);
+        if (encryptedBytes.length == 0) {
+            throw new EOFException("Empty encrypted TabState file.");
+        }
+        return cipherFactory.decrypt(encryptedBytes);
     }
 
     public static byte[] getContentStateByteArray(final ByteBuffer buffer) {
@@ -800,29 +782,16 @@ public class TabStateFileManager {
 
         DataOutputStream dataOutputStream = null;
         FileOutputStream fileOutputStream = null;
+        ByteArrayOutputStream encryptedByteOut = null;
         try {
             maybeAssertCipherFactoryPresent(encrypted, cipherFactory);
-            fileOutputStream = new FileOutputStream(file);
-
             if (encrypted) {
-                Cipher cipher = assumeNonNull(cipherFactory).getCipher(Cipher.ENCRYPT_MODE);
-                if (cipher != null) {
-                    dataOutputStream =
-                            new DataOutputStream(
-                                    new BufferedOutputStream(
-                                            new CipherOutputStream(fileOutputStream, cipher)));
-                } else {
-                    // If cipher is null, getRandomBytes failed, which means encryption is
-                    // meaningless. Therefore, do not save anything. This will cause users
-                    // to lose Incognito state in certain cases. That is annoying, but is
-                    // better than failing to provide the guarantee of Incognito Mode.
-                    return;
-                }
+                encryptedByteOut = new ByteArrayOutputStream();
+                dataOutputStream = new DataOutputStream(encryptedByteOut);
             } else {
+                fileOutputStream = new FileOutputStream(file);
                 dataOutputStream = new DataOutputStream(new BufferedOutputStream(fileOutputStream));
             }
-
-            if (encrypted) dataOutputStream.writeLong(KEY_CHECKER);
 
             dataOutputStream.writeLong(state.timestampMillis);
             dataOutputStream.writeInt(contentsStateBytes.length);
@@ -848,6 +817,18 @@ public class TabStateFileManager {
             dataOutputStream.writeBoolean(state.tabHasSensitiveContent);
             dataOutputStream.writeBoolean(state.isPinned);
             dataOutputStream.writeUTF(state.url != null ? state.url.getSpec() : NULL_STR);
+            if (encryptedByteOut != null) {
+                dataOutputStream.flush();
+                byte[] encryptedBytes =
+                        assumeNonNull(cipherFactory).encrypt(encryptedByteOut.toByteArray());
+                if (encryptedBytes == null) {
+                    // Encryption failed; do not save anything so we never leak plaintext or
+                    // corrupt Incognito state.
+                    return;
+                }
+                fileOutputStream = new FileOutputStream(file);
+                fileOutputStream.write(encryptedBytes);
+            }
             long saveTime = SystemClock.elapsedRealtime() - startTime;
             RecordHistogram.recordTimesHistogram("Tabs.TabState.SaveTime", saveTime);
             RecordHistogram.recordTimesHistogram("Tabs.TabState.SaveTime.Legacy", saveTime);
@@ -868,14 +849,6 @@ public class TabStateFileManager {
             @Nullable CipherFactory cipherFactory,
             long startTime) {
         maybeAssertCipherFactoryPresent(encrypted, cipherFactory);
-        Cipher cipher = null;
-        if (encrypted) {
-            cipher = assumeNonNull(cipherFactory).getCipher(Cipher.ENCRYPT_MODE);
-            if (cipher == null) {
-                Log.e(TAG, "Cannot save TabState FlatBuffer file because cipher is null");
-                return;
-            }
-        }
 
         AtomicFile atomicFile = new AtomicFile(file);
         FileOutputStream fileOutputStream = null;
@@ -884,19 +857,20 @@ public class TabStateFileManager {
             FlatBufferTabStateSerializer serializer = new FlatBufferTabStateSerializer(encrypted);
             ByteBuffer data = serializer.serialize(state);
 
-            fileOutputStream = atomicFile.startWrite();
+            byte[] encryptedBytes = null;
             if (encrypted) {
-                CipherOutputStream cipherOutputStream =
-                        new CipherOutputStream(
-                                new NonClosingOutputStream(fileOutputStream),
-                                assumeNonNull(cipher));
-                DataOutputStream dataOutputStream = new DataOutputStream(cipherOutputStream);
-                dataOutputStream.writeLong(KEY_CHECKER);
-                int size = data.remaining();
-                dataOutputStream.writeInt(size);
-                WritableByteChannel channel = Channels.newChannel(dataOutputStream);
-                channel.write(data);
-                dataOutputStream.close();
+                byte[] plaintext = new byte[data.remaining()];
+                data.get(plaintext);
+                encryptedBytes = assumeNonNull(cipherFactory).encrypt(plaintext);
+                if (encryptedBytes == null) {
+                    Log.e(TAG, "Cannot save TabState FlatBuffer file because encryption failed");
+                    return;
+                }
+            }
+
+            fileOutputStream = atomicFile.startWrite();
+            if (encryptedBytes != null) {
+                fileOutputStream.write(encryptedBytes);
             } else {
                 FileChannel channel = fileOutputStream.getChannel();
                 while (data.hasRemaining()) {
@@ -915,10 +889,7 @@ public class TabStateFileManager {
             // atomicFile.finishWrite(fileOutputStream) because finishWrite() internally calls
             // FileUtils.sync(fileOutputStream) (fsync) and then closes the stream itself. If
             // fileOutputStream was already closed, fsync fails on a bad file descriptor.
-            // For the encrypted branch, fileOutputStream is wrapped in NonClosingOutputStream
-            // so that dataOutputStream / cipherOutputStream can be closed (invoking
-            // cipher.doFinal() to write out final PKCS padding) without closing the underlying
-            // fileOutputStream. If startWrite() threw an exception and fileOutputStream is null,
+            // If startWrite() threw an exception and fileOutputStream is null,
             // safelyFinishOrFailWrite and safelyFailWrite handle the null safely without
             // NullPointerException or assertion failure.
             if (success) {
@@ -947,47 +918,6 @@ public class TabStateFileManager {
             atomicFile.failWrite(fileOutputStream);
         } catch (Throwable e) {
             Log.e(TAG, "Error failing atomic write of %s", atomicFile, e);
-        }
-    }
-
-    /**
-     * An {@link OutputStream} wrapper that delegates all write and flush operations to the
-     * underlying stream, but ignores {@link #close()}. This allows wrapping streams like {@link
-     * CipherOutputStream} to be closed (which is necessary for {@link Cipher#doFinal()} and writing
-     * final padding) without closing the underlying {@link FileOutputStream} before {@link
-     * AtomicFile#finishWrite(FileOutputStream)}.
-     */
-    private static class NonClosingOutputStream extends FilterOutputStream {
-        private final OutputStream mOut;
-
-        NonClosingOutputStream(OutputStream out) {
-            super(out);
-            mOut = out;
-        }
-
-        @Override
-        public void write(int b) throws IOException {
-            mOut.write(b);
-        }
-
-        @Override
-        public void write(byte[] b) throws IOException {
-            mOut.write(b);
-        }
-
-        @Override
-        public void write(byte[] b, int off, int len) throws IOException {
-            mOut.write(b, off, len);
-        }
-
-        @Override
-        public void flush() throws IOException {
-            mOut.flush();
-        }
-
-        @Override
-        public void close() throws IOException {
-            flush();
         }
     }
 

@@ -54,6 +54,7 @@ import java.io.FileOutputStream;
 import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.nio.channels.FileChannel;
+import java.nio.file.Files;
 import java.util.Map;
 
 /** Unit tests for {@link TabStateFileManager}. */
@@ -700,6 +701,62 @@ public class TabStateFileManagerUnitTest {
                         file, /* isEncrypted= */ true, mCipherFactory);
         Assert.assertNotNull(restoredState);
         validateTestTabState(restoredState, tabGroupId, contentsState);
+    }
+
+    @Test
+    public void testSaveAndRestoreFlatBufferTabState_EncryptedTamperedAndWrongKey()
+            throws IOException {
+        File file = temporaryFolder.newFile(TabStateFileManager.FLATBUFFER_PREFIX + "tab_tamper");
+        TabState state = createTabStateWithDefaultContents();
+        TabStateFileManager.saveStateInternal(file, state, /* encrypted= */ true, mCipherFactory);
+
+        assertWrongKeyAndTamperedFailClosed(file);
+    }
+
+    @Test
+    public void testSaveAndRestoreLegacyTabState_EncryptedTamperedAndWrongKey() throws IOException {
+        File file = temporaryFolder.newFile("cryptonito_legacy_tamper");
+        TabState state = createTabStateWithDefaultContents();
+        TabStateFileManager.saveStateInternal(file, state, /* encrypted= */ true, mCipherFactory);
+
+        TabState restored =
+                TabStateFileManager.restoreTabStateInternal(
+                        file, /* isEncrypted= */ true, mCipherFactory);
+        assertNotNull(restored);
+        assertTrue(restored.isIncognito);
+        validateTestTabState(restored, null);
+
+        assertWrongKeyAndTamperedFailClosed(file);
+
+        // Empty legacy encrypted file must record IO_EXCEPTION and return null.
+        File emptyLegacyFile = temporaryFolder.newFile("cryptonito_legacy_empty");
+        HistogramWatcher histograms =
+                HistogramWatcher.newBuilder()
+                        .expectIntRecord(
+                                "Tabs.RestoreTabStateException",
+                                RestoreTabStateException.IO_EXCEPTION)
+                        .build();
+        assertNull(
+                TabStateFileManager.restoreTabStateInternal(
+                        emptyLegacyFile, /* isEncrypted= */ true, mCipherFactory));
+        histograms.assertExpected();
+    }
+
+    private void assertWrongKeyAndTamperedFailClosed(File file) throws IOException {
+        // Wrong key (distinct initialized GCM key) must fail closed.
+        CipherFactory otherCipherFactory = new CipherFactory();
+        otherCipherFactory.ensureGcmKey();
+        assertNull(
+                TabStateFileManager.restoreTabStateInternal(
+                        file, /* isEncrypted= */ true, otherCipherFactory));
+
+        // Flipping a mid-payload byte must fail GCM authentication.
+        byte[] encrypted = Files.readAllBytes(file.toPath());
+        encrypted[encrypted.length / 2] ^= 0x01;
+        Files.write(file.toPath(), encrypted);
+        assertNull(
+                TabStateFileManager.restoreTabStateInternal(
+                        file, /* isEncrypted= */ true, mCipherFactory));
     }
 
     @Test

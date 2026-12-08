@@ -1533,6 +1533,9 @@ public class TabPersistentStoreImpl implements TabPersistentStore {
         protected void onPreExecute() {
             if (mDestroyed || mTab.isDestroyed() || isCancelled()) return;
             mState = TabStateExtractor.from(mTab);
+            if (mEncrypted && mState != null && mState.contentsState != null) {
+                mCipherFactory.ensureGcmKey();
+            }
             TabStateAttributes attributes =
                     TabStateAttributesRegistry.getAttributesFor(mTab, TabPersistentStoreImpl.class);
             if (attributes != null) {

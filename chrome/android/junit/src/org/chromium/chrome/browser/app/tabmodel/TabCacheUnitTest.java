@@ -14,15 +14,12 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 import android.content.Context;
+import android.os.Bundle;
 
 import org.junit.After;
 import org.junit.Before;
-import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
-import org.mockito.Mock;
-import org.mockito.junit.MockitoJUnit;
-import org.mockito.junit.MockitoRule;
 import org.robolectric.android.util.concurrent.PausedExecutorService;
 
 import org.chromium.base.ContextUtils;
@@ -39,10 +36,6 @@ import java.io.File;
 import java.nio.ByteBuffer;
 import java.util.Set;
 
-import javax.crypto.Cipher;
-import javax.crypto.spec.IvParameterSpec;
-import javax.crypto.spec.SecretKeySpec;
-
 /** Unit tests for {@link TabCache}, {@link TabCacheManager}, and {@link TabCacheKey}. */
 @RunWith(BaseRobolectricTestRunner.class)
 public class TabCacheUnitTest {
@@ -50,22 +43,19 @@ public class TabCacheUnitTest {
     private static final String CUSTOM_DIR_A = "custom_dir_a";
     private static final String CUSTOM_DIR_B = "custom_dir_b";
 
-    @Rule public final MockitoRule mMockitoRule = MockitoJUnit.rule();
-
-    @Mock private CipherFactory mCipherFactory;
-
     private final PausedExecutorService mExecutor = new PausedExecutorService();
+    private CipherFactory mCipherFactory;
     private TabCache mTabCache;
 
     @Before
-    public void setUp() throws Exception {
+    public void setUp() {
         PostTask.setPrenativeThreadPoolExecutorForTesting(mExecutor);
         TabCacheManager.resetForTesting();
         TabCache.clearGlobalState(CACHE_DIR_NAME);
         TabCache.clearGlobalState(CUSTOM_DIR_A);
         TabCache.clearGlobalState(CUSTOM_DIR_B);
         mExecutor.runAll();
-        setupMockCipherFactory();
+        mCipherFactory = new CipherFactory();
     }
 
     @After
@@ -411,24 +401,36 @@ public class TabCacheUnitTest {
         assertFalse(fileA.exists());
     }
 
+    @Test
+    public void testSaveTab_IncognitoInitializesGcmKeyBeforeBackgroundTasksDrain() {
+        initTabCache(/* hasCipherFactory= */ true);
+
+        Tab tab = mock(Tab.class);
+        when(tab.getId()).thenReturn(21);
+        when(tab.isOffTheRecord()).thenReturn(true);
+        TabStateExtractor.setTabStateForTesting(21, createMockTabState());
+
+        TabCacheKey key = new TabCacheKey("0", /* isIncognito= */ true);
+        mTabCache.saveTab(key, tab);
+
+        // Save bundle before draining background tasks (simulating onSaveInstanceState()).
+        Bundle savedBundle = new Bundle();
+        mCipherFactory.saveToBundle(savedBundle);
+        CipherFactory restoredCipherFactory = new CipherFactory();
+        assertTrue(restoredCipherFactory.restoreFromBundle(savedBundle));
+
+        mExecutor.runAll();
+        assertTrue(getCacheFile(key.getFileName()).exists());
+
+        TabCache restoredCache = TabCacheManager.create(CACHE_DIR_NAME, restoredCipherFactory);
+        LoadedTabState loaded = restoredCache.getPreLoadedTabOrLoad(key);
+        assertNotNull(loaded);
+        assertEquals(21, loaded.tabId);
+    }
+
     private void initTabCache(boolean hasCipherFactory) {
         mTabCache =
                 TabCacheManager.create(CACHE_DIR_NAME, hasCipherFactory ? mCipherFactory : null);
-    }
-
-    private void setupMockCipherFactory() throws Exception {
-        Cipher encryptCipher = Cipher.getInstance("AES/CBC/PKCS5Padding");
-        byte[] keyBytes = new byte[16];
-        byte[] ivBytes = new byte[16];
-        SecretKeySpec keySpec = new SecretKeySpec(keyBytes, "AES");
-        IvParameterSpec ivSpec = new IvParameterSpec(ivBytes);
-        encryptCipher.init(Cipher.ENCRYPT_MODE, keySpec, ivSpec);
-
-        Cipher decryptCipher = Cipher.getInstance("AES/CBC/PKCS5Padding");
-        decryptCipher.init(Cipher.DECRYPT_MODE, keySpec, ivSpec);
-
-        when(mCipherFactory.getCipher(Cipher.ENCRYPT_MODE)).thenReturn(encryptCipher);
-        when(mCipherFactory.getCipher(Cipher.DECRYPT_MODE)).thenReturn(decryptCipher);
     }
 
     private TabState createMockTabState() {

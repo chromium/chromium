@@ -15,6 +15,8 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import android.os.Bundle;
+
 import org.junit.After;
 import org.junit.Before;
 import org.junit.Rule;
@@ -409,6 +411,55 @@ public class CustomTabResumeManagerUnitTest {
         File[] remainingFiles = storageDir.listFiles();
         assertNotNull(remainingFiles);
         assertEquals(2, remainingFiles.length);
+    }
+
+    @Test
+    public void testSaveTabStateDeferred_InitializesGcmKeyBeforeBackgroundTasksDrain() {
+        when(mIntentDataProvider.getEmbedderTabId()).thenReturn("session-gcm");
+        when(mIntentDataProvider.getMaxResumptionTabs()).thenReturn(null);
+        when(mIntentDataProvider.getResumptionTabTtlMs()).thenReturn(null);
+
+        mResumeManager.registerTabIfResumptionEnabled(mTab);
+        verify(mTab).addObserver(mTabObserverCaptor.capture());
+
+        // A TabState without WebContentsState must not initialize a GCM key.
+        TabStateExtractor.setTabStateForTesting(TEST_TAB_ID, new TabState());
+        mTabObserverCaptor.getValue().onHidden(mTab, TabHidingType.ACTIVITY_HIDDEN);
+        Bundle emptyBundle = new Bundle();
+        mCipherFactory.saveToBundle(emptyBundle);
+        assertFalse(new CipherFactory().restoreFromBundle(emptyBundle));
+        mExecutor.runAll();
+
+        TabState state = createValidTabState(3000L);
+        TabStateExtractor.setTabStateForTesting(TEST_TAB_ID, state);
+        mTabObserverCaptor.getValue().onHidden(mTab, TabHidingType.ACTIVITY_HIDDEN);
+
+        // Save bundle before draining background tasks (simulating onSaveInstanceState()).
+        Bundle savedBundle = new Bundle();
+        mCipherFactory.saveToBundle(savedBundle);
+        CipherFactory restoredCipherFactory = new CipherFactory();
+        assertTrue(restoredCipherFactory.restoreFromBundle(savedBundle));
+
+        // Drain disk write, clear in-memory cache, and restore from disk with restored key.
+        mExecutor.runAll();
+        CustomTabResumeManager.getInMemoryStateCacheForTesting().clear();
+        when(mIntentDataProvider.isRestoreTabRequested()).thenReturn(true);
+
+        Tab restoredTab =
+                mResumeManager.maybeRestoreTab(
+                        restoredCipherFactory,
+                        mProfile,
+                        mTabModelSelector,
+                        /* isOffTheRecord= */ false,
+                        mWindowAndroid,
+                        mTabDelegateFactory,
+                        "app-id");
+        assertSame(mRestoredTab, restoredTab);
+        assertEquals(
+                state.timestampMillis,
+                CustomTabResumeManager.getInMemoryStateCacheForTesting()
+                        .get("session-gcm")
+                        .timestampMillis);
     }
 
     // =========================================================================

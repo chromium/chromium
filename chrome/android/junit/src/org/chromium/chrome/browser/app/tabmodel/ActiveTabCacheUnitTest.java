@@ -39,10 +39,6 @@ import org.chromium.chrome.browser.tabmodel.TabModelSelector;
 import java.io.File;
 import java.nio.ByteBuffer;
 
-import javax.crypto.Cipher;
-import javax.crypto.spec.IvParameterSpec;
-import javax.crypto.spec.SecretKeySpec;
-
 /** Unit tests for {@link ActiveTabCache}. */
 @RunWith(BaseRobolectricTestRunner.class)
 public class ActiveTabCacheUnitTest {
@@ -56,23 +52,23 @@ public class ActiveTabCacheUnitTest {
 
     @Mock private TabModelSelector mTabModelSelector;
     @Mock private TabModel mTabModel;
-    @Mock private CipherFactory mCipherFactory;
 
     private final SettableNullableObservableSupplier<Tab> mCurrentTabSupplier =
             ObservableSuppliers.createNullable();
 
     private final PausedExecutorService mExecutor = new PausedExecutorService();
+    private CipherFactory mCipherFactory;
     private ActiveTabCache mActiveTabCache;
 
     @Before
-    public void setUp() throws Exception {
+    public void setUp() {
         PostTask.setPrenativeThreadPoolExecutorForTesting(mExecutor);
         TabCacheManager.resetForTesting();
         // Clear global state to ensure a clean start.
         ActiveTabCache.clearGlobalState();
         // Run the clear global state task.
         mExecutor.runAll();
-        setupMockCipherFactory();
+        mCipherFactory = new CipherFactory();
     }
 
     @After
@@ -348,21 +344,6 @@ public class ActiveTabCacheUnitTest {
                         WINDOW_TAG, mTabModelSelector, hasCipherFactory ? mCipherFactory : null);
         // Run the restoration tasks queued in constructor.
         mExecutor.runAll();
-    }
-
-    private void setupMockCipherFactory() throws Exception {
-        Cipher encryptCipher = Cipher.getInstance("AES/CBC/PKCS5Padding");
-        byte[] keyBytes = new byte[16];
-        byte[] ivBytes = new byte[16];
-        SecretKeySpec keySpec = new SecretKeySpec(keyBytes, "AES");
-        IvParameterSpec ivSpec = new IvParameterSpec(ivBytes);
-        encryptCipher.init(Cipher.ENCRYPT_MODE, keySpec, ivSpec);
-
-        Cipher decryptCipher = Cipher.getInstance("AES/CBC/PKCS5Padding");
-        decryptCipher.init(Cipher.DECRYPT_MODE, keySpec, ivSpec);
-
-        when(mCipherFactory.getCipher(Cipher.ENCRYPT_MODE)).thenReturn(encryptCipher);
-        when(mCipherFactory.getCipher(Cipher.DECRYPT_MODE)).thenReturn(decryptCipher);
     }
 
     private File getCacheFile(boolean incognito) {
