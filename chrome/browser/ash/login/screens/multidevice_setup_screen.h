@@ -15,6 +15,8 @@
 #include "chromeos/ash/components/quick_start/quick_start_metrics.h"
 #include "chromeos/ash/services/device_sync/group_private_key_and_better_together_metadata_status.h"
 
+class AccountId;
+
 namespace ash {
 
 class MultiDeviceSetupScreenView;
@@ -106,12 +108,14 @@ class MultiDeviceSetupScreen : public BaseScreen {
     kMaxValue = kUnknown
   };
 
-  // Inits `setup_client_` if it was not initialized before.
-  void TryInitSetupClient();
+  // Inits `setup_client_` for `account_id` if it was not initialized before.
+  void TryInitSetupClient(const AccountId& account_id);
 
   // Retrieve CryptAuth device sync better together metadata status for a
-  // granular understanding of why this screen might be skipped.
-  void GetBetterTogetherMetadataStatus();
+  // granular understanding of why this screen might be skipped. Takes the
+  // account because MaybeSkip(), which calls it, cannot read one off
+  // context().
+  void GetBetterTogetherMetadataStatus(const AccountId& account_id);
 
   // The callback |device_sync_client_| receives to either emit the
   // OobeMultideviceScreenSkippedReason metric or retrieve the group private key

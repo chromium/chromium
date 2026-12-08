@@ -7,6 +7,7 @@
 #include <string_view>
 
 #include "ash/constants/ash_switches.h"
+#include "base/check_deref.h"
 #include "base/feature_list.h"
 #include "base/logging.h"
 #include "base/memory/weak_ptr.h"
@@ -16,12 +17,15 @@
 #include "chrome/browser/ash/login/wizard_context.h"
 #include "chrome/browser/ash/multidevice_setup/multidevice_setup_client_factory.h"
 #include "chrome/browser/ash/multidevice_setup/oobe_completion_tracker_factory.h"
-#include "chrome/browser/profiles/profile_manager.h"
+#include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/ui/webui/ash/login/multidevice_setup_screen_handler.h"
+#include "chromeos/ash/components/browser_context_helper/browser_context_helper.h"
 #include "chromeos/ash/components/quick_start/quick_start_metrics.h"
 #include "chromeos/ash/services/device_sync/public/cpp/device_sync_client.h"
 #include "chromeos/ash/services/multidevice_setup/public/cpp/multidevice_setup_client.h"
 #include "chromeos/ash/services/multidevice_setup/public/cpp/oobe_completion_tracker.h"
+#include "components/account_id/account_id.h"
+#include "components/user_manager/user.h"
 
 // Enable VLOG level 1.
 #undef ENABLED_VLOG_LEVEL
@@ -33,6 +37,11 @@ namespace {
 
 constexpr const char kAcceptedSetupUserAction[] = "setup-accepted";
 constexpr const char kDeclinedSetupUserAction[] = "setup-declined";
+
+Profile& GetProfile(const AccountId& account_id) {
+  return CHECK_DEREF(Profile::FromBrowserContext(
+      BrowserContextHelper::Get()->GetBrowserContextByAccountId(account_id)));
+}
 
 }  // namespace
 
@@ -66,11 +75,11 @@ MultiDeviceSetupScreen::~MultiDeviceSetupScreen() {
   }
 }
 
-void MultiDeviceSetupScreen::TryInitSetupClient() {
+void MultiDeviceSetupScreen::TryInitSetupClient(const AccountId& account_id) {
   if (!setup_client_) {
     setup_client_ =
         multidevice_setup::MultiDeviceSetupClientFactory::GetForProfile(
-            ProfileManager::GetActiveUserProfile());
+            &GetProfile(account_id));
   }
 }
 
@@ -91,7 +100,9 @@ bool MultiDeviceSetupScreen::MaybeSkip(WizardContext& context) {
     return true;
   }
 
-  TryInitSetupClient();
+  const AccountId& account_id =
+      CHECK_DEREF(context.onboarding_user.get()).GetAccountId();
+  TryInitSetupClient(account_id);
 
   // Skip if the setup client wasn't successfully initialized.
   if (!setup_client_) {
@@ -124,7 +135,7 @@ bool MultiDeviceSetupScreen::MaybeSkip(WizardContext& context) {
   exit_callback_.Run(Result::NOT_APPLICABLE);
 
   // Determine underlying reason why the screen is being skipped.
-  GetBetterTogetherMetadataStatus();
+  GetBetterTogetherMetadataStatus(account_id);
 
   return true;
 }
@@ -141,9 +152,11 @@ void MultiDeviceSetupScreen::ShowImpl() {
 
   // Record that user was presented with setup flow to prevent spam
   // notifications from suggesting setup in the future.
+  // The context is only set while the screen is shown, which it is here.
   multidevice_setup::OobeCompletionTracker* oobe_completion_tracker =
       multidevice_setup::OobeCompletionTrackerFactory::GetForProfile(
-          ProfileManager::GetActiveUserProfile());
+          &GetProfile(
+              CHECK_DEREF(context()->onboarding_user.get()).GetAccountId()));
   CHECK(oobe_completion_tracker, base::NotFatalUntil::M161);
   oobe_completion_tracker->MarkOobeShown();
 }
@@ -169,10 +182,11 @@ void MultiDeviceSetupScreen::OnUserAction(const base::ListValue& args) {
   }
 }
 
-void MultiDeviceSetupScreen::GetBetterTogetherMetadataStatus() {
+void MultiDeviceSetupScreen::GetBetterTogetherMetadataStatus(
+    const AccountId& account_id) {
   if (!device_sync_client_) {
     device_sync_client_ = device_sync::DeviceSyncClientFactory::GetForProfile(
-        ProfileManager::GetActiveUserProfile());
+        &GetProfile(account_id));
   }
 
   device_sync_client_->GetBetterTogetherMetadataStatus(
@@ -225,10 +239,7 @@ void MultiDeviceSetupScreen::OnGetBetterTogetherMetadataStatus(
 }
 
 void MultiDeviceSetupScreen::GetGroupPrivateKeyStatus() {
-  if (!device_sync_client_) {
-    device_sync_client_ = device_sync::DeviceSyncClientFactory::GetForProfile(
-        ProfileManager::GetActiveUserProfile());
-  }
+  CHECK(device_sync_client_);
 
   device_sync_client_->GetGroupPrivateKeyStatus(
       base::BindOnce(&MultiDeviceSetupScreen::OnGetGroupPrivateKeyStatus,
