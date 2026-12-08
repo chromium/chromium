@@ -5,8 +5,12 @@
 #include "components/translate/content/browser/content_translate_driver.h"
 
 #include <memory>
+#include <string>
+#include <vector>
 
 #include "base/run_loop.h"
+#include "base/scoped_observation.h"
+#include "base/task/single_thread_task_runner.h"
 #include "base/test/bind.h"
 #include "base/test/run_until.h"
 #include "base/test/scoped_feature_list.h"
@@ -16,6 +20,7 @@
 #include "components/language/core/browser/language_model.h"
 #include "components/language/core/browser/language_prefs.h"
 #include "components/sync_preferences/testing_pref_service_syncable.h"
+#include "components/translate/content/browser/content_record_page_language.h"
 #include "components/translate/core/browser/language_state.h"
 #include "components/translate/core/browser/mock_translate_client.h"
 #include "components/translate/core/browser/mock_translate_ranker.h"
@@ -24,23 +29,30 @@
 #include "components/translate/core/browser/translate_pref_names.h"
 #include "components/translate/core/browser/translate_prefs.h"
 #include "components/translate/core/common/language_detection_details.h"
-#include "base/run_loop.h"
-#include "base/task/single_thread_task_runner.h"
-#include "base/test/scoped_feature_list.h"
 #include "components/translate/core/common/translate_constants.h"
 #include "components/translate/core/common/translate_features.h"
 #include "components/variations/scoped_variations_ids_provider.h"
+#include "content/public/browser/back_forward_cache.h"
+#include "content/public/browser/global_routing_id.h"
+#include "content/public/browser/navigation_controller.h"
+#include "content/public/browser/navigation_entry.h"
+#include "content/public/browser/render_frame_host.h"
+#include "content/public/test/back_forward_cache_util.h"
+#include "content/public/test/navigation_simulator.h"
+#include "content/public/test/render_frame_host_test_support.h"
 #include "content/public/test/test_renderer_host.h"
 #include "content/public/test/web_contents_tester.h"
 #include "mojo/public/cpp/bindings/pending_remote.h"
 #include "mojo/public/cpp/bindings/receiver.h"
 #include "mojo/public/cpp/bindings/remote.h"
+#include "net/base/net_errors.h"
 #include "pdf/buildflags.h"
 #include "services/network/public/cpp/weak_wrapper_shared_url_loader_factory.h"
 #include "services/network/test/test_url_loader_factory.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "ui/accessibility/accessibility_features.h"
+#include "url/gurl.h"
 
 #if BUILDFLAG(ENABLE_PDF)
 #include "components/pdf/browser/pdf_document_helper.h"
@@ -1397,5 +1409,314 @@ TEST_F(ContentTranslateDriverPdfTimeoutTest,
 }
 #endif  // !BUILDFLAG(IS_ANDROID)
 #endif  // BUILDFLAG(ENABLE_PDF)
+
+// Verifies that RegisterPage sent over Mojo from inactive (pending-deletion),
+// subframe, or detached RenderFrameHosts is ignored and does not overwrite the
+// active page's LanguageState, NavigationEntry language, or TranslateAgent.
+TEST_F(ContentTranslateDriverTest,
+       RegisterPageFromInactiveOrNonPrimaryFramesIgnored) {
+  content::NavigationSimulator::NavigateAndCommitFromBrowser(
+      web_contents(), GURL("https://a.example/page.html"));
+  content::WebContentsTester::For(web_contents())
+      ->SetMainFrameMimeType("text/html");
+
+  content::RenderFrameHost* const old_rfh = main_rfh();
+  const content::GlobalRenderFrameHostId old_rfh_id = old_rfh->GetGlobalId();
+  mojo::Remote<translate::mojom::ContentTranslateDriver> stale_driver_remote;
+  driver_->AddReceiver(stale_driver_remote.BindNewPipeAndPassReceiver(),
+                       old_rfh);
+
+  content::DisableBackForwardCacheForTesting(
+      web_contents(), content::BackForwardCache::DisableForTestingReason::
+                          TEST_REQUIRES_NO_CACHING);
+  content::LeaveInPendingDeletionState(old_rfh);
+
+  content::NavigationSimulator::NavigateAndCommitFromBrowser(
+      web_contents(), GURL("https://b.example/page.html"));
+  content::WebContentsTester::For(web_contents())
+      ->SetMainFrameMimeType("text/html");
+
+  content::RenderFrameHost* const pending_delete_rfh =
+      content::RenderFrameHost::FromID(old_rfh_id);
+  ASSERT_NE(pending_delete_rfh, nullptr);
+  ASSERT_NE(pending_delete_rfh, main_rfh());
+  ASSERT_FALSE(pending_delete_rfh->IsActive());
+  ASSERT_EQ(pending_delete_rfh->GetLifecycleState(),
+            content::RenderFrameHost::LifecycleState::kPendingDeletion);
+
+  // 1. Active primary main frame registration over Mojo succeeds normally.
+  mojo::Remote<translate::mojom::ContentTranslateDriver> active_driver_remote;
+  driver_->AddReceiver(active_driver_remote.BindNewPipeAndPassReceiver(),
+                       main_rfh());
+
+  MockTranslateAgent active_agent;
+  translate::LanguageDetectionDetails active_details;
+  active_details.url = GURL("https://b.example/page.html");
+  active_details.adopted_language = "de";
+  active_details.is_model_reliable = true;
+  active_driver_remote->RegisterPage(
+      active_agent.BindToNewPageRemote(), active_details,
+      /*translation_critiera_met=*/true);
+  active_driver_remote.FlushForTesting();
+
+  content::NavigationEntry* const committed_entry =
+      web_contents()->GetController().GetLastCommittedEntry();
+  ASSERT_NE(committed_entry, nullptr);
+  EXPECT_EQ(translate_manager_->GetLanguageState()->source_language(), "de");
+  EXPECT_EQ(GetPageLanguageFromNavigation(committed_entry), "de");
+  EXPECT_EQ(mock_language_model_.languages_called_count(), 1);
+
+  // 2. Late RegisterPage calls from the pending-deletion frame are ignored even
+  // if `details.url` reports the active page's URL.
+  MockTranslateAgent stale_agent;
+  translate::LanguageDetectionDetails stale_details;
+  stale_details.url = GURL("https://b.example/page.html");
+  stale_details.adopted_language = "fr";
+  stale_details.is_model_reliable = true;
+  stale_driver_remote->RegisterPage(
+      stale_agent.BindToNewPageRemote(), stale_details,
+      /*translation_critiera_met=*/true);
+  stale_driver_remote.FlushForTesting();
+
+  EXPECT_EQ(translate_manager_->GetLanguageState()->source_language(), "de");
+  EXPECT_EQ(GetPageLanguageFromNavigation(committed_entry), "de");
+  EXPECT_EQ(mock_language_model_.languages_called_count(), 1);
+
+  // 3. Subframe and detached frame receivers are also ignored.
+  content::RenderFrameHost* subframe =
+      content::RenderFrameHostTester::For(main_rfh())->AppendChild("subframe");
+  subframe = content::NavigationSimulator::NavigateAndCommitFromDocument(
+      GURL("https://sub.example/frame.html"), subframe);
+  ASSERT_NE(subframe, nullptr);
+  const content::GlobalRenderFrameHostId subframe_id = subframe->GetGlobalId();
+
+  mojo::Remote<translate::mojom::ContentTranslateDriver> subframe_driver_remote;
+  driver_->AddReceiver(subframe_driver_remote.BindNewPipeAndPassReceiver(),
+                       subframe);
+
+  MockTranslateAgent subframe_agent;
+  translate::LanguageDetectionDetails subframe_details;
+  subframe_details.url = GURL("https://sub.example/frame.html");
+  subframe_details.adopted_language = "es";
+  subframe_details.is_model_reliable = true;
+  subframe_driver_remote->RegisterPage(
+      subframe_agent.BindToNewPageRemote(), subframe_details,
+      /*translation_critiera_met=*/true);
+  subframe_driver_remote.FlushForTesting();
+
+  content::RenderFrameHostTester::For(subframe)->Detach();
+  ASSERT_EQ(content::RenderFrameHost::FromID(subframe_id), nullptr);
+
+  MockTranslateAgent detached_agent;
+  subframe_driver_remote->RegisterPage(
+      detached_agent.BindToNewPageRemote(), subframe_details,
+      /*translation_critiera_met=*/true);
+  subframe_driver_remote.FlushForTesting();
+
+  EXPECT_EQ(translate_manager_->GetLanguageState()->source_language(), "de");
+  EXPECT_EQ(GetPageLanguageFromNavigation(committed_entry), "de");
+  EXPECT_EQ(mock_language_model_.languages_called_count(), 1);
+
+  driver_->TranslatePage(/*page_seq_no=*/1, "script", "de", "en");
+  EXPECT_TRUE(
+      base::test::RunUntil([&]() { return active_agent.called_translate_; }));
+  EXPECT_FALSE(stale_agent.called_translate_);
+  EXPECT_FALSE(subframe_agent.called_translate_);
+  EXPECT_FALSE(detached_agent.called_translate_);
+}
+
+#if !BUILDFLAG(IS_ANDROID)
+// Verifies that Mojo RegisterPage enforces disjoint Reading Mode origin and URL
+// consistency across WebContents while rejecting spoofed URLs and error pages.
+TEST_F(ContentTranslateDriverTest,
+       RegisterPageValidatesReadingModeOriginAndUrl) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitWithFeatures(
+      {translate::kEnableTranslatePdf, features::kImprovedReadAloud}, {});
+  EXPECT_CALL(*mock_translate_client_, IsReadingModeOpen())
+      .WillRepeatedly(::testing::Return(true));
+
+  content::NavigationSimulator::NavigateAndCommitFromBrowser(
+      web_contents(), GURL("https://example.com/article.html"));
+  content::WebContentsTester::For(web_contents())
+      ->SetMainFrameMimeType("text/html");
+
+  struct TestLanguageDetectionObserver
+      : public TranslateDriver::LanguageDetectionObserver {
+    void OnLanguageDetermined(
+        const LanguageDetectionDetails& details) override {
+      observed_urls.push_back(details.url);
+    }
+    std::vector<GURL> observed_urls;
+  } language_observer;
+  base::ScopedObservation<TranslateDriver,
+                          TranslateDriver::LanguageDetectionObserver>
+      observation(&language_observer);
+  observation.Observe(driver_.get());
+
+  const GURL kReadingModeUrl(
+      "chrome-untrusted://read-anything-side-panel.top-chrome/");
+  std::unique_ptr<content::WebContents> side_panel_contents =
+      CreateTestWebContents();
+  content::NavigationSimulator::NavigateAndCommitFromBrowser(
+      side_panel_contents.get(), kReadingModeUrl);
+
+  mojo::Remote<translate::mojom::ContentTranslateDriver> main_driver_remote;
+  driver_->AddReceiver(main_driver_remote.BindNewPipeAndPassReceiver(),
+                       main_rfh());
+
+  mojo::Remote<translate::mojom::ContentTranslateDriver>
+      side_panel_driver_remote;
+  driver_->AddReceiver(side_panel_driver_remote.BindNewPipeAndPassReceiver(),
+                       side_panel_contents->GetPrimaryMainFrame());
+
+  // 1. First bind valid main-frame and Reading Mode agents so any unrejected
+  // negative registration below would overwrite one of the live bindings.
+  MockTranslateAgent valid_main_agent;
+  translate::LanguageDetectionDetails valid_main_details;
+  valid_main_details.url = GURL("https://example.com/article.html");
+  valid_main_details.adopted_language = "de";
+  valid_main_details.is_model_reliable = true;
+  main_driver_remote->RegisterPage(
+      valid_main_agent.BindToNewPageRemote(), valid_main_details,
+      /*translation_critiera_met=*/true);
+  main_driver_remote.FlushForTesting();
+
+  MockTranslateAgent valid_side_panel_agent;
+  translate::LanguageDetectionDetails side_panel_details;
+  side_panel_details.url = kReadingModeUrl;
+  side_panel_details.adopted_language = "it";
+  side_panel_details.is_model_reliable = true;
+  side_panel_driver_remote->RegisterPage(
+      valid_side_panel_agent.BindToNewPageRemote(), side_panel_details,
+      /*translation_critiera_met=*/true);
+  side_panel_driver_remote.FlushForTesting();
+
+  content::NavigationEntry* const committed_entry =
+      web_contents()->GetController().GetLastCommittedEntry();
+  ASSERT_NE(committed_entry, nullptr);
+  EXPECT_EQ(translate_manager_->GetLanguageState()->source_language(), "de");
+  EXPECT_EQ(GetPageLanguageFromNavigation(committed_entry), "de");
+  EXPECT_EQ(mock_language_model_.languages_called_count(), 1);
+  ASSERT_EQ(language_observer.observed_urls.size(), 1u);
+  EXPECT_EQ(language_observer.observed_urls[0],
+            GURL("https://example.com/article.html"));
+
+  // 2. Side panel receiver reporting a regular web URL must be rejected without
+  // overwriting `valid_main_agent` or `LanguageState`.
+  MockTranslateAgent mismatched_main_agent;
+  translate::LanguageDetectionDetails mismatched_main_details;
+  mismatched_main_details.url = GURL("https://example.com/article.html");
+  mismatched_main_details.adopted_language = "fr";
+  mismatched_main_details.is_model_reliable = true;
+  side_panel_driver_remote->RegisterPage(
+      mismatched_main_agent.BindToNewPageRemote(), mismatched_main_details,
+      /*translation_critiera_met=*/true);
+  side_panel_driver_remote.FlushForTesting();
+
+  // 3. Main-frame receiver reporting the Reading Mode URL must be rejected
+  // without overwriting `valid_side_panel_agent` or notifying observers.
+  MockTranslateAgent mismatched_side_panel_agent;
+  main_driver_remote->RegisterPage(
+      mismatched_side_panel_agent.BindToNewPageRemote(), side_panel_details,
+      /*translation_critiera_met=*/true);
+  main_driver_remote.FlushForTesting();
+
+  // 4. A foreign WebContents committed to an error document at the Reading Mode
+  // URL (where GetLastCommittedURL() matches kReadingModeUrl but the committed
+  // origin is opaque) must be rejected without overwriting
+  // `valid_side_panel_agent`.
+  std::unique_ptr<content::WebContents> error_contents =
+      CreateTestWebContents();
+  std::unique_ptr<content::NavigationSimulator> error_nav =
+      content::NavigationSimulator::CreateBrowserInitiated(
+          kReadingModeUrl, error_contents.get());
+  error_nav->Fail(net::ERR_FAILED);
+  error_nav->CommitErrorPage();
+  content::RenderFrameHost* const error_rfh =
+      error_contents->GetPrimaryMainFrame();
+  ASSERT_TRUE(error_rfh->IsErrorDocument());
+  ASSERT_EQ(error_rfh->GetLastCommittedURL(), kReadingModeUrl);
+
+  mojo::Remote<translate::mojom::ContentTranslateDriver> error_driver_remote;
+  driver_->AddReceiver(error_driver_remote.BindNewPipeAndPassReceiver(),
+                       error_rfh);
+  MockTranslateAgent error_agent;
+  error_driver_remote->RegisterPage(
+      error_agent.BindToNewPageRemote(), side_panel_details,
+      /*translation_critiera_met=*/true);
+  error_driver_remote.FlushForTesting();
+
+  // 5. A foreign WebContents committed to a non-Reading-Mode web origin must
+  // also be rejected.
+  std::unique_ptr<content::WebContents> other_contents =
+      CreateTestWebContents();
+  content::NavigationSimulator::NavigateAndCommitFromBrowser(
+      other_contents.get(), GURL("https://other.example/"));
+  mojo::Remote<translate::mojom::ContentTranslateDriver> other_driver_remote;
+  driver_->AddReceiver(other_driver_remote.BindNewPipeAndPassReceiver(),
+                       other_contents->GetPrimaryMainFrame());
+  MockTranslateAgent other_agent;
+  translate::LanguageDetectionDetails other_details;
+  other_details.url = GURL("https://other.example/");
+  other_details.adopted_language = "es";
+  other_details.is_model_reliable = true;
+  other_driver_remote->RegisterPage(
+      other_agent.BindToNewPageRemote(), other_details,
+      /*translation_critiera_met=*/true);
+  other_driver_remote.FlushForTesting();
+
+  // 6. Destroying Reading Mode's WebContents leaves no dangling pointer when a
+  // late message arrives on its former receiver, and does not overwrite
+  // `valid_side_panel_agent`.
+  side_panel_contents.reset();
+  MockTranslateAgent post_close_agent;
+  side_panel_driver_remote->RegisterPage(
+      post_close_agent.BindToNewPageRemote(), side_panel_details,
+      /*translation_critiera_met=*/true);
+  side_panel_driver_remote.FlushForTesting();
+
+  EXPECT_EQ(translate_manager_->GetLanguageState()->source_language(), "de");
+  EXPECT_EQ(GetPageLanguageFromNavigation(committed_entry), "de");
+  EXPECT_EQ(mock_language_model_.languages_called_count(), 1);
+  EXPECT_EQ(language_observer.observed_urls.size(), 1u);
+
+  driver_->TranslatePage(/*page_seq_no=*/1, "script", "de", "en");
+  EXPECT_TRUE(base::test::RunUntil(
+      [&]() { return valid_main_agent.called_translate_; }));
+  EXPECT_TRUE(base::test::RunUntil(
+      [&]() { return valid_side_panel_agent.called_translate_; }));
+  EXPECT_FALSE(mismatched_main_agent.called_translate_);
+  EXPECT_FALSE(mismatched_side_panel_agent.called_translate_);
+  EXPECT_FALSE(error_agent.called_translate_);
+  EXPECT_FALSE(other_agent.called_translate_);
+  EXPECT_FALSE(post_close_agent.called_translate_);
+}
+#endif  // !BUILDFLAG(IS_ANDROID)
+
+TEST_F(ContentTranslateDriverTest,
+       RegisterPageKillSwitchRestoresLegacyBehavior) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndDisableFeature(kTranslateValidateRegisterPageFrame);
+
+  content::NavigationSimulator::NavigateAndCommitFromBrowser(
+      web_contents(), GURL("https://example.com/page.html"));
+
+  mojo::Remote<translate::mojom::ContentTranslateDriver> unattributed_remote;
+  driver_->AddReceiver(unattributed_remote.BindNewPipeAndPassReceiver(),
+                       /*render_frame_host=*/nullptr);
+
+  MockTranslateAgent agent;
+  translate::LanguageDetectionDetails details;
+  details.url = GURL("https://example.com/page.html");
+  details.adopted_language = "fr";
+  details.is_model_reliable = true;
+  unattributed_remote->RegisterPage(
+      agent.BindToNewPageRemote(), details,
+      /*translation_critiera_met=*/true);
+  unattributed_remote.FlushForTesting();
+
+  EXPECT_EQ(translate_manager_->GetLanguageState()->source_language(), "fr");
+}
 
 }  // namespace translate

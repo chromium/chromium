@@ -44,6 +44,7 @@ static_library("browser") {
     "//pdf:buildflags",
     "//services/network/public/cpp",
     "//ui/accessibility:ax_base",
+    "//url",
   ]
 
   if (enable_pdf_translation) {
@@ -76,10 +77,12 @@ source_set("unit_tests") {
     "//components/translate/core/browser:test_support",
     "//components/variations:test_support",
     "//content/test:test_support",
+    "//net",
     "//pdf:buildflags",
     "//services/network:test_support",
     "//testing/gtest",
     "//ui/accessibility:ax_base",
+    "//url",
   ]
 
   if (enable_pdf_translation) {

@@ -11,9 +11,11 @@
 #include <string_view>
 #include <vector>
 
+#include "base/feature_list.h"
 #include "base/gtest_prod_util.h"
 #include "base/i18n/language_tag.h"
 #include "base/memory/raw_ptr.h"
+#include "base/memory/raw_ref.h"
 #include "base/memory/weak_ptr.h"
 #include "base/observer_list.h"
 #include "base/scoped_observation_traits.h"
@@ -22,6 +24,7 @@
 #include "components/translate/content/common/translate.mojom.h"
 #include "components/translate/core/browser/translate_driver.h"
 #include "components/translate/core/common/translate_errors.h"
+#include "content/public/browser/global_routing_id.h"
 #include "content/public/browser/web_contents_observer.h"
 #include "mojo/public/cpp/bindings/pending_receiver.h"
 #include "mojo/public/cpp/bindings/pending_remote.h"
@@ -30,6 +33,7 @@
 #include "services/metrics/public/cpp/ukm_source_id.h"
 
 namespace content {
+class RenderFrameHost;
 class WebContents;
 }  // namespace content
 
@@ -39,12 +43,13 @@ class UrlLanguageHistogram;
 
 namespace translate {
 
+BASE_DECLARE_FEATURE(kTranslateValidateRegisterPageFrame);
+
 struct LanguageDetectionDetails;
 class TranslateManager;
 
 // Content implementation of TranslateDriver.
 class ContentTranslateDriver : public TranslateDriver,
-                               public translate::mojom::ContentTranslateDriver,
                                public content::WebContentsObserver {
  public:
   class TranslationObserver : public base::CheckedObserver {
@@ -103,8 +108,6 @@ class ContentTranslateDriver : public TranslateDriver,
   // Initiates translation once the page is finished loading.
   void InitiateTranslation(const std::string& page_lang, int attempt);
 
-
-
   // TranslateDriver methods.
   void OnIsPageTranslatedChanged() override;
   void OnTranslateEnabledChanged() override;
@@ -135,15 +138,21 @@ class ContentTranslateDriver : public TranslateDriver,
                         const std::string& translated_lang,
                         TranslateErrors error_type);
 
-  // Adds a receiver in |receivers_| for the passed |receiver|.
+  // Binds `receiver` attributed to `render_frame_host` so incoming Mojo calls
+  // can validate that the sending frame remains an active primary main frame
+  // associated with this driver.
   void AddReceiver(
-      mojo::PendingReceiver<translate::mojom::ContentTranslateDriver> receiver);
+      mojo::PendingReceiver<translate::mojom::ContentTranslateDriver> receiver,
+      content::RenderFrameHost* render_frame_host);
 
   // Called when a page has been loaded and can be potentially translated.
+  // Renderer Mojo IPCs enter through `MojoReceiver` (which validates the
+  // sending frame's lifecycle and identity before forwarding here); browser
+  // tests may also invoke this method directly.
   void RegisterPage(
       mojo::PendingRemote<translate::mojom::TranslateAgent> translate_agent,
       const translate::LanguageDetectionDetails& details,
-      bool page_level_translation_criteria_met) override;
+      bool page_level_translation_criteria_met);
   // Called to trigger translation for a PDF if it has a pending translation.
   void MaybeTriggerPendingPdfTranslation();
   // Re-translates Reading Mode's PDF content to the page's current target
@@ -155,6 +164,30 @@ class ContentTranslateDriver : public TranslateDriver,
   void MaybeRetranslatePdf();
 
  private:
+  class MojoReceiver final : public translate::mojom::ContentTranslateDriver {
+   public:
+    explicit MojoReceiver(translate::ContentTranslateDriver& driver);
+    MojoReceiver(const MojoReceiver&) = delete;
+    MojoReceiver& operator=(const MojoReceiver&) = delete;
+    ~MojoReceiver() override;
+
+    void AddReceiver(mojo::PendingReceiver<
+                         translate::mojom::ContentTranslateDriver> receiver,
+                     content::GlobalRenderFrameHostId render_frame_host_id);
+
+    // translate::mojom::ContentTranslateDriver:
+    void RegisterPage(
+        mojo::PendingRemote<translate::mojom::TranslateAgent> translate_agent,
+        const translate::LanguageDetectionDetails& details,
+        bool page_level_translation_criteria_met) override;
+
+   private:
+    const raw_ref<translate::ContentTranslateDriver> driver_;
+    mojo::ReceiverSet<translate::mojom::ContentTranslateDriver,
+                      content::GlobalRenderFrameHostId>
+        receivers_;
+  };
+
   struct TranslationResult {
     bool cancelled;
     base::i18n::LanguageTag source_lang;
@@ -229,9 +262,9 @@ class ContentTranslateDriver : public TranslateDriver,
   const raw_ptr<language::UrlLanguageHistogram> language_histogram_;
 
   // ContentTranslateDriver is a singleton per web contents but multiple render
-  // frames may be contained in a single web contents. TranslateAgents get the
-  // other end of this receiver in the form of a ContentTranslateDriver.
-  mojo::ReceiverSet<translate::mojom::ContentTranslateDriver> receivers_;
+  // frames may be contained in a single web contents. `mojo_receiver_` holds
+  // the frame-attributed receivers for TranslateAgents.
+  MojoReceiver mojo_receiver_{*this};
 
   // The source and target languages of the PDF translation that's being
   // timed, while it's running.

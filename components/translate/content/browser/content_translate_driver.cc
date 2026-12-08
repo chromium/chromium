@@ -26,6 +26,7 @@
 #include "base/supports_user_data.h"
 #include "base/task/single_thread_task_runner.h"
 #include "base/time/time.h"
+#include "build/build_config.h"
 #include "components/google/core/common/google_util.h"
 #include "components/language/core/browser/url_language_histogram.h"
 #include "components/translate/content/browser/content_record_page_language.h"
@@ -38,6 +39,7 @@
 #include "components/translate/core/common/translate_features.h"
 #include "components/translate/core/common/translate_metrics.h"
 #include "content/public/browser/browser_context.h"
+#include "content/public/browser/global_routing_id.h"
 #include "content/public/browser/navigation_controller.h"
 #include "content/public/browser/navigation_details.h"
 #include "content/public/browser/navigation_entry.h"
@@ -54,8 +56,12 @@
 #include "services/metrics/public/cpp/ukm_source_id.h"
 #include "ui/accessibility/accessibility_features.h"
 #include "url/gurl.h"
+#include "url/origin.h"
 
 namespace translate {
+
+BASE_FEATURE(kTranslateValidateRegisterPageFrame,
+             base::FEATURE_ENABLED_BY_DEFAULT);
 
 using ::base::i18n::GetKnownLanguageTag;
 using ::base::i18n::GetLanguageTagFromString;
@@ -70,6 +76,36 @@ const int kMaxTranslateLoadCheckAttempts = 20;
 bool IsReadingModeSidePanel(const GURL& url) {
   return url.SchemeIs(content::kChromeUIUntrustedScheme) &&
          url.host() == kReadingModeSidePanelHost;
+}
+
+#if !BUILDFLAG(IS_ANDROID)
+bool IsReadingModeSidePanelOrigin(const url::Origin& origin) {
+  return origin.scheme() == content::kChromeUIUntrustedScheme &&
+         origin.host() == kReadingModeSidePanelHost;
+}
+#endif
+
+bool IsValidRegisterPageSender(content::WebContents* driver_web_contents,
+                               content::RenderFrameHost* sender_rfh,
+                               const GURL& reported_url) {
+  if (!driver_web_contents || !sender_rfh || !sender_rfh->IsActive() ||
+      !sender_rfh->IsInPrimaryMainFrame()) {
+    return false;
+  }
+
+  if (sender_rfh == driver_web_contents->GetPrimaryMainFrame()) {
+    return !IsReadingModeSidePanel(reported_url);
+  }
+
+#if !BUILDFLAG(IS_ANDROID)
+  // On desktop, Reading Mode's WebUI runs in a separate WebContents whose
+  // ContentTranslateDriver receiver is bound onto the host tab's driver.
+  return !sender_rfh->IsErrorDocument() &&
+         IsReadingModeSidePanelOrigin(sender_rfh->GetLastCommittedOrigin()) &&
+         IsReadingModeSidePanel(reported_url);
+#else
+  return false;
+#endif
 }
 
 class ContentTranslateDriverUserData : public base::SupportsUserData::Data {
@@ -538,9 +574,45 @@ void ContentTranslateDriver::OnSidePanelAway(int page_seq_no) {
   }
 }
 
+ContentTranslateDriver::MojoReceiver::MojoReceiver(
+    translate::ContentTranslateDriver& driver)
+    : driver_(driver) {}
+
+ContentTranslateDriver::MojoReceiver::~MojoReceiver() = default;
+
+void ContentTranslateDriver::MojoReceiver::AddReceiver(
+    mojo::PendingReceiver<translate::mojom::ContentTranslateDriver> receiver,
+    content::GlobalRenderFrameHostId render_frame_host_id) {
+  receivers_.Add(this, std::move(receiver), render_frame_host_id);
+}
+
+void ContentTranslateDriver::MojoReceiver::RegisterPage(
+    mojo::PendingRemote<translate::mojom::TranslateAgent> translate_agent,
+    const translate::LanguageDetectionDetails& details,
+    bool page_level_translation_criteria_met) {
+  if (!driver_->web_contents()) {
+    return;
+  }
+
+  content::RenderFrameHost* const sender_rfh =
+      content::RenderFrameHost::FromID(receivers_.current_context());
+  if (!IsValidRegisterPageSender(driver_->web_contents(), sender_rfh,
+                                 details.url) &&
+      base::FeatureList::IsEnabled(kTranslateValidateRegisterPageFrame)) {
+    return;
+  }
+
+  driver_->RegisterPage(std::move(translate_agent), details,
+                        page_level_translation_criteria_met);
+}
+
 void ContentTranslateDriver::AddReceiver(
-    mojo::PendingReceiver<translate::mojom::ContentTranslateDriver> receiver) {
-  receivers_.Add(this, std::move(receiver));
+    mojo::PendingReceiver<translate::mojom::ContentTranslateDriver> receiver,
+    content::RenderFrameHost* render_frame_host) {
+  mojo_receiver_.AddReceiver(std::move(receiver),
+                             render_frame_host
+                                 ? render_frame_host->GetGlobalId()
+                                 : content::GlobalRenderFrameHostId());
 }
 
 void ContentTranslateDriver::RegisterPage(
@@ -583,13 +655,11 @@ void ContentTranslateDriver::RegisterPage(
   }
 
   // Save the page language on the navigation entry so it can be synced.
-  // TODO(crbug.com/40779913): The mojo IPC coming from the renderer might
-  // race with a navigation, so the page that sent this message might already
-  // be in the pending delete state after being navigated away from.
-  // Rearchitect the renderer-browser Mojo connection to be able to explicitly
-  // determine the document/content::Page with which this language
-  // determination event is associated, thus avoiding the potential for corner
-  // cases where the detected language is attributed to the wrong page.
+  // Cross-RenderFrameHost races (such as frames in pending deletion or
+  // back-forward cache) are filtered in `MojoReceiver::RegisterPage()`.
+  // TODO(crbug.com/40779913): Associate the renderer-browser Mojo connection
+  // with a specific document/content::Page to also distinguish same-RFH
+  // cross-document navigations.
   auto* const entry = web_contents()->GetController().GetLastCommittedEntry();
   SetPageLanguageInNavigation(details.adopted_language, entry);
   for (LanguageDetectionObserver& observer : language_detection_observers()) {
