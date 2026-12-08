@@ -6,6 +6,7 @@
 
 load("@builtin//lib/gn.star", "gn")
 load("@builtin//path.star", "path")
+load("@builtin//runtime.star", "runtime")
 load("@builtin//struct.star", "module")
 load("./ar.star", "ar")
 load("./config.star", "config")
@@ -38,6 +39,23 @@ def __check_crash_diagnostics(ctx, args):
         crash_dir = ctx.fs.canonpath(crash_dir)
         ctx.actions.fix(auxiliary_log_output_dirs = [crash_dir])
 
+def __llvm_target_includes(ctx):
+    """Returns llvm-build :headers globs for files that only some targets use.
+
+    gclient also extracts runtime packages for every OS in .gclient's
+    target_os into llvm-build. Select their files by the build's target_os,
+    so clang action inputs don't depend on .gclient.
+    """
+    target_os = {"darwin": "mac", "linux": "linux", "windows": "win"}.get(runtime.os)
+    if "args.gn" in ctx.metadata:
+        target_os = gn.args(ctx).get("target_os", '"%s"' % target_os).strip('"')
+    if target_os in ["linux", "chromeos"]:
+        return ["msan_ignorelist.txt"]
+    if target_os == "win":
+        # https://crbug.com/335997052
+        return ["clang_rt.profile*.lib"]
+    return []
+
 def __filegroups(ctx):
     gn_logs_data = gn_logs.read(ctx)
 
@@ -69,10 +87,9 @@ def __filegroups(ctx):
                 # clang-<ver> is the real binary behind the clang symlinks
                 # when LLVM is built by tools/clang/scripts/build.py.
                 "bin/clang-[0-9]*",
-                "*_ignorelist.txt",
-                # https://crbug.com/335997052
-                "clang_rt.profile*.lib",
-            ],
+                "asan_ignorelist.txt",
+                "cfi_ignorelist.txt",
+            ] + __llvm_target_includes(ctx),
         },
         path.join(root, "third_party/llvm-build/Release+Asserts/bin:llddeps"): {
             "type": "glob",
