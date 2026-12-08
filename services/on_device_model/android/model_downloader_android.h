@@ -21,6 +21,7 @@ namespace on_device_model {
 // The name and version of an AICore model.
 struct AICoreModelSpec {
   std::string name;
+  // The version can be empty if the backend does not report it.
   std::string version;
 };
 

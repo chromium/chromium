@@ -247,6 +247,17 @@ chromium-metrics-reviews@google.com.
   <int value="4" label="Failed with persistent error"/>
 </enum>
 
+<!-- LINT.IfChange(OptimizationGuideAndroidConfigCompatibility) -->
+
+<enum name="OptimizationGuideAndroidConfigCompatibility">
+  <int value="0" label="Compatible"/>
+  <int value="1" label="Model name mismatch"/>
+  <int value="2" label="Model version mismatch"/>
+  <int value="3" label="Model version unavailable"/>
+</enum>
+
+<!-- LINT.ThenChange(//components/optimization_guide/core/model_execution/android/android_manifest.h:ConfigCompatibility) -->
+
 <!-- LINT.IfChange(OptimizationGuideAndroidManifestLoadResult) -->
 
 <enum name="OptimizationGuideAndroidManifestLoadResult">

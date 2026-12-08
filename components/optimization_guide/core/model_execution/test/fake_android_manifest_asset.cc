@@ -8,9 +8,9 @@
 
 #include "base/check.h"
 #include "base/check_op.h"
-#include "base/memory/scoped_refptr.h"
+#include "components/optimization_guide/core/model_execution/android/android_manifest.h"
 #include "components/optimization_guide/core/model_execution/on_device_features.h"
-#include "components/optimization_guide/core/model_execution/on_device_model_feature_adapter.h"
+#include "components/optimization_guide/proto/android_solution_config.pb.h"
 
 namespace optimization_guide {
 
@@ -22,9 +22,9 @@ void FakeAndroidManifestAsset::AddSolutionConfig(const std::string& use_case,
   auto feature = GetFeatureForUseCase(use_case);
   CHECK(feature);
   CHECK_EQ(config.feature().feature(), ToModelExecutionFeatureProto(*feature));
-  configs_.insert_or_assign(*feature,
-                            base::MakeRefCounted<OnDeviceModelFeatureAdapter>(
-                                std::move(*config.mutable_feature())));
+  proto::AndroidSolutionConfig android_config;
+  *android_config.mutable_solution_config() = std::move(config);
+  configs_.insert_or_assign(use_case, std::move(android_config));
 }
 
 AndroidManifest FakeAndroidManifestAsset::CreateManifest() const {

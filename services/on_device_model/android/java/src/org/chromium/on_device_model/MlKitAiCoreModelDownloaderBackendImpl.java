@@ -259,9 +259,8 @@ class MlKitAiCoreModelDownloaderBackendImpl implements AiCoreModelDownloaderBack
                     @Override
                     public void onSuccess(String modelName) {
                         if (!mIsDestroyed) {
-                            // Model version is not available via MLKit APIs, use "1.0" as
-                            // placeholder.
-                            responder.onAvailable(modelName, "1.0");
+                            // Model version is not available via MLKit APIs.
+                            responder.onAvailable(modelName, "");
                         }
                     }
 

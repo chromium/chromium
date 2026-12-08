@@ -13,6 +13,7 @@ if (is_android) {
 fuzzable_proto_library("optimization_guide_proto") {
   proto_in_dir = "//"
   sources = [
+    "android_solution_config.proto",
     "autocomplete_scoring_model_metadata.proto",
     "autofill_field_classification_model_metadata.proto",
     "category_classifier_metadata.proto",

@@ -14,6 +14,9 @@ public interface DownloaderResponder {
     /**
      * Called when the download has completed and the status has become available. Called at most
      * once. Not called if onUnavailable is called.
+     *
+     * @param baseModelName The name of the available model.
+     * @param baseModelVersion The model version, or an empty string if the version is unavailable.
      */
     void onAvailable(String baseModelName, String baseModelVersion);
 

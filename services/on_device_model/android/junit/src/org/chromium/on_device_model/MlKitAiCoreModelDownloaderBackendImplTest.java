@@ -201,7 +201,7 @@ public class MlKitAiCoreModelDownloaderBackendImplTest {
         backend.startDownload(responder);
 
         assertEquals("Should return correct model name", modelName, responder.mModelName);
-        assertEquals("Should return version 1.0", "1.0", responder.mModelVersion);
+        assertEquals("Should return an empty version", "", responder.mModelVersion);
     }
 
     @Test
@@ -266,7 +266,7 @@ public class MlKitAiCoreModelDownloaderBackendImplTest {
                 "Successful download should return correct model name",
                 modelName,
                 responder.mModelName);
-        assertEquals("Should return version 1.0", "1.0", responder.mModelVersion);
+        assertEquals("Should return an empty version", "", responder.mModelVersion);
     }
 
     @Test
