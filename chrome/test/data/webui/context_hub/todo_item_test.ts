@@ -11,6 +11,7 @@ import type {LaunchpadAction, SourceReference} from 'chrome://context-hub/launch
 import type {TodoItemElement} from 'chrome://context-hub/taskbox/todo_item.js';
 import type {CrActionMenuElement} from 'chrome://resources/cr_elements/cr_action_menu/cr_action_menu.js';
 import type {CrButtonElement} from 'chrome://resources/cr_elements/cr_button/cr_button.js';
+import type {CrCollapseElement} from 'chrome://resources/cr_elements/cr_collapse/cr_collapse.js';
 import type {CrIconButtonElement} from 'chrome://resources/cr_elements/cr_icon_button/cr_icon_button.js';
 import {loadTimeData} from 'chrome://resources/js/load_time_data.js';
 import {OpenWindowProxyImpl} from 'chrome://resources/js/open_window_proxy.js';
@@ -472,36 +473,141 @@ suite('TodoItem', () => {
     assertTrue(checkCircle.classList.contains('completed'));
   });
 
-  test('renders inline reference links without expansion', async () => {
-    await createItem({sourceReferences: []});
-    assertNull(query('.todo-metadata'));
+  test(
+      'renders collapsible sources collapsed by default and toggles on click',
+      async () => {
+        await createItem({sourceReferences: []});
+        assertNull(query('.todo-metadata'));
 
-    await createItem({
-      sourceReferences: [
-        createHistoryRef('chrome://settings', 'Settings'),
-        createHistoryRef('file:///etc/passwd', 'File'),
-        createGmailRef('', 'Empty Gmail'),
-        createHistoryRef('javascript:alert(1)', 'Script'),
-      ],
-    });
-    assertNull(query('.todo-metadata'));
+        await createItem({
+          sourceReferences: [
+            createHistoryRef('chrome://settings', 'Settings'),
+            createHistoryRef('file:///etc/passwd', 'File'),
+            createGmailRef('', 'Empty Gmail'),
+            createHistoryRef('javascript:alert(1)', 'Script'),
+          ],
+        });
+        assertNull(query('.todo-metadata'));
 
-    await createItem({
-      sourceReferences: [
-        createGmailRef('https://mail.google.com/1', 'Flight itinerary'),
-        createHistoryRef('https://example.com/hotel', '  '),
-        createHistoryRef('chrome://history', 'History'),
-      ],
-    });
+        await createItem({
+          sourceReferences: [
+            createGmailRef(
+                'https://mail.google.com/1',
+                'Flight itinerary and confirmation'),
+            createHistoryRef('https://example.com/hotel', '  '),
+            createHistoryRef('chrome://history', 'History'),
+          ],
+        });
 
-    const links = item.shadowRoot.querySelectorAll<HTMLAnchorElement>(
-        '.todo-metadata .reference-link');
-    assertEquals(2, links.length);
-    assertEquals('https://mail.google.com/1', links[0]!.getAttribute('href'));
-    assertEquals('Flight itinerary', links[0]!.textContent.trim());
-    assertEquals('https://example.com/hotel', links[1]!.getAttribute('href'));
-    assertEquals('https://example.com/hotel', links[1]!.textContent.trim());
-  });
+        const toggle = query<HTMLButtonElement>('.references-toggle')!;
+        const collapse = query<CrCollapseElement>('#referencesCollapse')!;
+        assertEquals('Sources (2)', toggle.textContent.trim());
+        assertEquals('false', toggle.getAttribute('aria-expanded'));
+        assertFalse(collapse.opened);
+        assertEquals('true', collapse.getAttribute('aria-hidden'));
+
+        const links = item.shadowRoot.querySelectorAll<HTMLAnchorElement>(
+            '.todo-metadata .reference-link');
+        assertEquals(2, links.length);
+        assertEquals(
+            'https://mail.google.com/1', links[0]!.getAttribute('href'));
+        assertEquals(
+            'Flight itinerary and confirmation', links[0]!.textContent.trim());
+        assertEquals(
+            'https://example.com/hotel', links[1]!.getAttribute('href'));
+        assertEquals('https://example.com/hotel', links[1]!.textContent.trim());
+        assertEquals('From:', query('.references-label')!.textContent.trim());
+
+        let parentClicks = 0;
+        item.addEventListener('click', () => {
+          parentClicks++;
+        });
+
+        toggle.click();
+        await microtasksFinished();
+        assertEquals(0, parentClicks);
+        assertEquals('true', toggle.getAttribute('aria-expanded'));
+        assertTrue(collapse.opened);
+        assertEquals('false', collapse.getAttribute('aria-hidden'));
+
+        // Blink serializes `align-items: flex-start` as `'flow-start'`.
+        assertEquals(
+            'flow-start',
+            getComputedStyle(query('.references-section')!).alignItems);
+
+        toggle.click();
+        await microtasksFinished();
+        assertEquals('false', toggle.getAttribute('aria-expanded'));
+        assertFalse(collapse.opened);
+        assertEquals('true', collapse.getAttribute('aria-hidden'));
+      });
+
+  test(
+      'resets expanded sources when task id or references change',
+      async () => {
+        await createItem({
+          id: 'task-1',
+          sourceReferences: [
+            createGmailRef('https://mail.google.com/1', 'Flight itinerary'),
+          ],
+        });
+
+        query<HTMLButtonElement>('.references-toggle')!.click();
+        await microtasksFinished();
+        assertTrue(query<CrCollapseElement>('#referencesCollapse')!.opened);
+
+        // Passing a new array with identical reference URLs and labels under
+        // the same id preserves the expanded state.
+        item.sourceReferences = [
+          createGmailRef('https://mail.google.com/1', 'Flight itinerary'),
+        ];
+        await microtasksFinished();
+        assertTrue(query<CrCollapseElement>('#referencesCollapse')!.opened);
+
+        // Changing a reference label or URL under the same id collapses the
+        // section.
+        item.sourceReferences = [
+          createGmailRef('https://mail.google.com/1', 'Updated itinerary'),
+        ];
+        await microtasksFinished();
+        assertFalse(query<CrCollapseElement>('#referencesCollapse')!.opened);
+
+        query<HTMLButtonElement>('.references-toggle')!.click();
+        await microtasksFinished();
+        assertTrue(query<CrCollapseElement>('#referencesCollapse')!.opened);
+
+        item.sourceReferences = [
+          createHistoryRef('https://example.com/flight', 'Flight itinerary'),
+        ];
+        await microtasksFinished();
+        assertFalse(query<CrCollapseElement>('#referencesCollapse')!.opened);
+
+        query<HTMLButtonElement>('.references-toggle')!.click();
+        await microtasksFinished();
+        assertTrue(query<CrCollapseElement>('#referencesCollapse')!.opened);
+
+        item.id = 'task-2';
+        await microtasksFinished();
+        assertFalse(query<CrCollapseElement>('#referencesCollapse')!.opened);
+        assertEquals(
+            'false',
+            query<HTMLButtonElement>('.references-toggle')!.getAttribute(
+                'aria-expanded'));
+
+        query<HTMLButtonElement>('.references-toggle')!.click();
+        await microtasksFinished();
+        assertTrue(query<CrCollapseElement>('#referencesCollapse')!.opened);
+
+        item.sourceReferences = [];
+        await microtasksFinished();
+        assertNull(query('.todo-metadata'));
+
+        item.sourceReferences = [
+          createHistoryRef('https://example.com/hotel', 'Hotel'),
+        ];
+        await microtasksFinished();
+        assertFalse(query<CrCollapseElement>('#referencesCollapse')!.opened);
+      });
 
   test('more menu opens and closes on dismiss or mark active', async () => {
     await createItem({

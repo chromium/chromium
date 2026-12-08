@@ -4,6 +4,7 @@
 
 import '//resources/cr_elements/cr_action_menu/cr_action_menu.js';
 import '//resources/cr_elements/cr_button/cr_button.js';
+import '//resources/cr_elements/cr_collapse/cr_collapse.js';
 import '//resources/cr_elements/cr_icon/cr_icon.js';
 import '//resources/cr_elements/cr_icon_button/cr_icon_button.js';
 import '//resources/cr_elements/icons.html.js';
@@ -46,6 +47,19 @@ function isWebUrl(url: string): boolean {
 interface SourceReferenceItem {
   label: string;
   url: string;
+}
+
+function areReferencesEqual(
+    a: SourceReferenceItem[], b: SourceReferenceItem[]): boolean {
+  if (a.length !== b.length) {
+    return false;
+  }
+  for (let i = 0; i < a.length; i++) {
+    if (a[i]!.url !== b[i]!.url || a[i]!.label !== b[i]!.label) {
+      return false;
+    }
+  }
+  return true;
 }
 
 type OpenTabAction =|{kind: 'url', label: string, url: string}|
@@ -108,6 +122,7 @@ export class TodoItemElement extends CrLitElement {
       disable_feedback: {type: Boolean},
       isRunningTask_: {type: Boolean},
       isUpdatingStatus_: {type: Boolean},
+      isReferencesExpanded_: {type: Boolean},
       references_: {type: Array},
       openTabAction_: {type: Object},
       browserTaskAction_: {type: Object},
@@ -129,6 +144,7 @@ export class TodoItemElement extends CrLitElement {
   accessor disable_feedback: boolean = false;
   protected accessor isRunningTask_: boolean = false;
   protected accessor isUpdatingStatus_: boolean = false;
+  protected accessor isReferencesExpanded_: boolean = false;
   protected accessor references_: SourceReferenceItem[] = [];
   protected accessor openTabAction_: OpenTabAction|null = null;
   protected accessor browserTaskAction_: BrowserTaskActionItem|null = null;
@@ -143,8 +159,17 @@ export class TodoItemElement extends CrLitElement {
   override willUpdate(changedProperties: PropertyValues<this>) {
     super.willUpdate(changedProperties);
 
+    let referencesChanged = false;
     if (changedProperties.has('sourceReferences')) {
-      this.references_ = this.computeReferences_();
+      const nextReferences = this.computeReferences_();
+      referencesChanged =
+          !areReferencesEqual(this.references_, nextReferences);
+      if (referencesChanged) {
+        this.references_ = nextReferences;
+      }
+    }
+    if (changedProperties.has('id') || referencesChanged) {
+      this.isReferencesExpanded_ = false;
     }
     if (changedProperties.has('actions')) {
       this.updateActions_();
@@ -249,6 +274,11 @@ export class TodoItemElement extends CrLitElement {
       return;
     }
     this.$.menu.showAt(e.currentTarget as HTMLElement);
+  }
+
+  protected onReferencesToggleClick_(e: Event) {
+    e.stopPropagation();
+    this.isReferencesExpanded_ = !this.isReferencesExpanded_;
   }
 
   private async updateTaskStatus_(status: TaskStatus) {

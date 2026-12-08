@@ -79,23 +79,69 @@
 }
 
 .todo-metadata {
-  align-items: center;
   color: var(--cr-secondary-text-color);
   display: flex;
-  flex-wrap: wrap;
+  flex-direction: column;
   font-size: 12px;
-  gap: 16px;
   line-height: 16px;
   margin-top: 8px;
   max-width: 100%;
+  width: 100%;
+}
+
+.todo-metadata-row {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  max-width: 100%;
+}
+
+.references-toggle {
+  align-items: center;
+  background: none;
+  border: none;
+  border-radius: 6px;
+  color: inherit;
+  cursor: pointer;
+  display: inline-flex;
+  font: inherit;
+  gap: 2px;
+  margin-inline-start: -6px;
+  padding: 2px 6px;
+}
+
+.references-toggle:hover {
+  background-color: var(--cr-hover-background-color);
+  color: var(--cr-primary-text-color);
+}
+
+.references-toggle:focus-visible {
+  outline: 2px solid var(--cr-focus-outline-color);
+  outline-offset: 1px;
+}
+
+.references-toggle-icon {
+  --iron-icon-height: 16px;
+  --iron-icon-width: 16px;
+  transition: transform 200ms ease-out;
+}
+
+.references-toggle[aria-expanded='true'] .references-toggle-icon {
+  transform: rotate(-180deg);
+}
+
+#referencesCollapse {
+  width: 100%;
 }
 
 .references-section {
-  align-items: center;
+  align-items: flex-start;
   display: flex;
   gap: 6px;
   max-width: 100%;
   min-width: 0;
+  padding-top: 8px;
 }
 
 .references-label {
@@ -103,7 +149,7 @@
 }
 
 .references-list {
-  align-items: center;
+  align-items: flex-start;
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
@@ -173,6 +219,12 @@
   align-items: center;
   display: flex;
   gap: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .references-toggle-icon {
+    transition: none;
+  }
 }
 
 @container (max-width: 520px) {

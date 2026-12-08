@@ -33,21 +33,37 @@ export function getHtml(this: TodoItemElement) {
               (this.feedbackMode && this.score != null) ?
           html`
         <div class="todo-metadata">
+          <div class="todo-metadata-row">
+            ${this.references_.length > 0 ? html`
+              <button type="button" class="references-toggle"
+                  aria-expanded="${this.isReferencesExpanded_}"
+                  aria-controls="referencesCollapse"
+                  @click="${this.onReferencesToggleClick_}">
+                <span>Sources (${this.references_.length})</span>
+                <cr-icon class="references-toggle-icon"
+                    icon="cr:keyboard-arrow-down">
+                </cr-icon>
+              </button>
+            ` : ''}
+            ${this.feedbackMode && this.score != null ? html`
+              <span class="score-badge">Score: ${this.score.toFixed(2)}</span>
+            ` : ''}
+          </div>
           ${this.references_.length > 0 ? html`
-            <div class="references-section">
-              <span class="references-label">From:</span>
-              <div class="references-list">
-                ${this.references_.map(item => html`
-                  <a class="reference-link" href="${item.url}" target="_blank"
-                      title="${item.label}">
-                    ${item.label}
-                  </a>
-                `)}
+            <cr-collapse id="referencesCollapse"
+                ?opened="${this.isReferencesExpanded_}">
+              <div class="references-section">
+                <span class="references-label">From:</span>
+                <div class="references-list">
+                  ${this.references_.map(item => html`
+                    <a class="reference-link" href="${item.url}" target="_blank"
+                        title="${item.label}">
+                      ${item.label}
+                    </a>
+                  `)}
+                </div>
               </div>
-            </div>
-          ` : ''}
-          ${this.feedbackMode && this.score != null ? html`
-            <span class="score-badge">Score: ${this.score.toFixed(2)}</span>
+            </cr-collapse>
           ` : ''}
         </div>
       ` : ''}
