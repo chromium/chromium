@@ -6673,24 +6673,6 @@ public class LocationBarMediatorUnitTest {
     }
 
     @Test
-    public void testEnterAiMode_entersExplicitAimModeBeforeRequestType() {
-        OmniboxCapabilities.setIsDesktopPlatformForTesting(true);
-        AutocompleteInput input = beginPopoverInputForAiModeButton();
-        doAnswer(
-                        _ -> {
-                            assertEquals(AutocompleteRequestType.SEARCH, input.getRequestType());
-                            return null;
-                        })
-                .when(mComposeboxBridge)
-                .enterExplicitAimMode();
-
-        mMediator.onActivationChipClicked(/* viaKeyboard= */ false);
-
-        verify(mComposeboxBridge).enterExplicitAimMode();
-        assertEquals(AutocompleteRequestType.AI_MODE, input.getRequestType());
-    }
-
-    @Test
     @EnableFeatures(OmniboxFeatureList.OMNIBOX_STATEFUL_AI_MODE_BUTTON)
     public void testAiModeButtonClicked_send_submits() {
         OmniboxCapabilities.setIsDesktopPlatformForTesting(true);
