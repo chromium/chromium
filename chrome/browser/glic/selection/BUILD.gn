@@ -4,6 +4,7 @@
 
 import("//build/config/ozone.gni")
 import("//chrome/common/features.gni")
+import("//components/enterprise/buildflags/buildflags.gni")
 import("//mojo/public/tools/bindings/mojom.gni")
 
 assert(!is_android)
@@ -42,6 +43,7 @@ source_set("selection") {
     "//chrome/browser/glic:selection_context",
     "//chrome/browser/selection",
     "//chrome/browser/ui/lens",
+    "//components/enterprise/buildflags",
     "//components/prefs",
     "//ui/base/unowned_user_data",
   ]
@@ -56,6 +58,7 @@ source_set("selection") {
     "//chrome/browser/content_settings:content_settings_factory",
     "//chrome/browser/dictation",
     "//chrome/browser/download",
+    "//chrome/browser/enterprise",
     "//chrome/browser/glic:mojo_bindings",
     "//chrome/browser/glic:public_types",
     "//chrome/browser/glic/common",
@@ -99,6 +102,10 @@ source_set("selection") {
     "//ui/views",
     "//ui/webui/resources:resources_grit",
   ]
+  if (enterprise_data_controls) {
+    public_deps += [ "//components/enterprise/data_controls/core/browser" ]
+    deps += [ "//chrome/browser/enterprise/data_controls" ]
+  }
 }
 
 source_set("shake_trigger") {
@@ -200,6 +207,7 @@ source_set("browser_tests") {
     "//chrome/browser/dictation",
     "//chrome/browser/dictation:test_support",
     "//chrome/browser/download",
+    "//chrome/browser/enterprise",
     "//chrome/browser/glic",
     "//chrome/browser/glic/public:provider_features",
     "//chrome/browser/glic/test_support",
@@ -220,6 +228,7 @@ source_set("browser_tests") {
     "//chrome/test:test_interfaces",
     "//chrome/test/base:browser_test_waiters",
     "//components/contextual_tasks/public",
+    "//components/enterprise/buildflags",
     "//components/input",
     "//components/lens:features",
     "//components/optimization_guide/content/browser:page_context_eligibility",
@@ -246,6 +255,10 @@ source_set("browser_tests") {
       "//ash",
       "//chrome/browser/ui:browser_command_controller",
     ]
+  }
+  if (enterprise_data_controls) {
+    deps +=
+        [ "//components/enterprise/data_controls/core/browser:test_support" ]
   }
 }
 

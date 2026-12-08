@@ -39,6 +39,7 @@
 #include "chrome/browser/glic/glic_pref_names.h"
 #include "chrome/browser/glic/glic_selection_observer.h"
 #include "chrome/browser/glic/glic_warming_checks.h"
+#include "chrome/browser/glic/host/glic.mojom.h"
 #include "chrome/browser/glic/host/glic_web_contents_warming_pool.h"
 #include "chrome/browser/glic/public/features.h"
 #include "chrome/browser/glic/public/glic_keyed_service.h"
@@ -85,6 +86,7 @@
 #include "chrome/test/base/search_test_utils.h"
 #include "chrome/test/mojom/echo.test-mojom.h"
 #include "components/contextual_tasks/public/contextual_task.h"
+#include "components/enterprise/buildflags/buildflags.h"
 #include "components/input/native_web_keyboard_event.h"
 #include "components/lens/lens_features.h"
 #include "components/optimization_guide/content/browser/no_response_ai_page_content_agent.h"
@@ -122,6 +124,7 @@
 #include "mojo/public/cpp/bindings/pending_associated_receiver.h"
 #include "mojo/public/cpp/bindings/pending_receiver.h"
 #include "mojo/public/cpp/bindings/pending_remote.h"
+#include "mojo/public/cpp/bindings/receiver.h"
 #include "mojo/public/cpp/bindings/remote.h"
 #include "mojo/public/cpp/test_support/fake_message_dispatch_context.h"
 #include "mojo/public/cpp/test_support/test_utils.h"
@@ -149,6 +152,14 @@
 #include "ash/wm/window_pin_util.h"
 #include "chrome/browser/ui/browser_command_controller.h"
 #include "ui/gfx/native_ui_types.h"
+#endif
+
+#if BUILDFLAG(ENTERPRISE_DATA_CONTROLS)
+#include "components/enterprise/data_controls/core/browser/test_utils.h"
+#endif
+
+#if BUILDFLAG(ENTERPRISE_SCREENSHOT_PROTECTION)
+#include "chrome/browser/enterprise/data_protection/data_protection_navigation_controller.h"
 #endif
 
 namespace glic {
@@ -407,6 +418,184 @@ IN_PROC_BROWSER_TEST_F(SelectionOverlayLockedFullscreenBrowserTest,
 
 }  // namespace
 #endif  // BUILDFLAG(IS_CHROMEOS)
+
+#if BUILDFLAG(ENTERPRISE_DATA_CONTROLS) || \
+    BUILDFLAG(ENTERPRISE_SCREENSHOT_PROTECTION)
+namespace {
+
+class TestCaptureRegionObserver : public mojom::CaptureRegionObserver {
+ public:
+  TestCaptureRegionObserver() = default;
+  ~TestCaptureRegionObserver() override = default;
+
+  mojo::PendingRemote<mojom::CaptureRegionObserver> BindNewPipeAndPassRemote() {
+    return receiver_.BindNewPipeAndPassRemote();
+  }
+
+  // `mojom::CaptureRegionObserver`:
+  void OnUpdate(
+      mojom::CaptureRegionResultPtr result,
+      std::optional<mojom::CaptureRegionErrorReason> reason) override {
+    last_error_reason_ = reason;
+  }
+
+  std::optional<mojom::CaptureRegionErrorReason> last_error_reason() const {
+    return last_error_reason_;
+  }
+
+ private:
+  mojo::Receiver<mojom::CaptureRegionObserver> receiver_{this};
+  std::optional<mojom::CaptureRegionErrorReason> last_error_reason_;
+};
+
+}  // namespace
+#endif  // BUILDFLAG(ENTERPRISE_DATA_CONTROLS) ||
+        // BUILDFLAG(ENTERPRISE_SCREENSHOT_PROTECTION)
+
+#if BUILDFLAG(ENTERPRISE_DATA_CONTROLS)
+namespace {
+
+constexpr char kBlockScreenshotsDataControlsRule[] = R"({
+  "sources": {
+    "urls": ["127.0.0.1"]
+  },
+  "restrictions": [
+    {"class": "SCREENSHOT", "level": "BLOCK"}
+  ]
+})";
+
+}  // namespace
+
+IN_PROC_BROWSER_TEST_F(SelectionOverlayBrowserTest,
+                       CanStartSessionBlockedByScreenshotDataControls) {
+  tabs::TabInterface* tab = CreateAndActivateTab(GetSimpleTestUrl());
+  content::WebContents* web_contents = tab->GetContents();
+  auto* controller =
+      SelectionOverlayController::FromTabWebContents(web_contents);
+  ASSERT_TRUE(controller);
+
+  data_controls::SetDataControls(tab->GetProfile()->GetPrefs(),
+                                 {kBlockScreenshotsDataControlsRule});
+
+  EXPECT_FALSE(SelectionOverlayController::IsTabEligibleForSession(*tab));
+  EXPECT_FALSE(controller->CanStartSession());
+  controller->Show(/*options=*/nullptr,
+                   ::selection::EntryPoint::kKeyboardShortcut);
+  EXPECT_EQ(controller->state(), SelectionOverlayController::State::kOff);
+}
+
+IN_PROC_BROWSER_TEST_F(
+    SelectionOverlayBrowserTest,
+    OverlayClosesWhenBlockedMidSessionByScreenshotDataControls) {
+  tabs::TabInterface* tab = CreateAndActivateTab(GetSimpleTestUrl());
+  ASSERT_OK_AND_ASSIGN(auto* instance, OpenGlicForActiveTab());
+
+  content::WebContents* web_contents = tab->GetContents();
+  auto* controller =
+      SelectionOverlayController::FromTabWebContents(web_contents);
+  ASSERT_TRUE(controller);
+  TestCaptureRegionObserver observer;
+  SelectionOverlayController::CaptureRegion(
+      tab, instance->GetSharingManagerInternal(),
+      observer.BindNewPipeAndPassRemote(), /*options=*/nullptr);
+  ASSERT_OK(RunUntilEqual(
+      [&]() { return controller->state(); },
+      SelectionOverlayController::State::kOverlay,
+      "Timeout waiting for SelectionOverlayController state to be kOverlay"));
+
+  data_controls::SetDataControls(tab->GetProfile()->GetPrefs(),
+                                 {kBlockScreenshotsDataControlsRule});
+
+  EXPECT_EQ(controller->state(), SelectionOverlayController::State::kOff);
+  ASSERT_OK(
+      RunUntilEqual([&]() { return observer.last_error_reason(); },
+                    std::optional<mojom::CaptureRegionErrorReason>(
+                        mojom::CaptureRegionErrorReason::kUnknown),
+                    "Timeout waiting for CaptureRegionErrorReason::kUnknown"));
+}
+
+IN_PROC_BROWSER_TEST_F(
+    SelectionOverlayBrowserTest,
+    OverlayClosesOnSameDocumentNavigationBlockedByScreenshotDataControls) {
+  tabs::TabInterface* tab = CreateAndActivateTab(GetSimpleTestUrl());
+  ASSERT_OK_AND_ASSIGN(auto* instance, OpenGlicForActiveTab());
+
+  static constexpr char kBlockSubpathScreenshotsRule[] = R"({
+    "sources": {
+      "urls": ["127.0.0.1/blocked"]
+    },
+    "restrictions": [
+      {"class": "SCREENSHOT", "level": "BLOCK"}
+    ]
+  })";
+  data_controls::SetDataControls(tab->GetProfile()->GetPrefs(),
+                                 {kBlockSubpathScreenshotsRule});
+
+  content::WebContents* web_contents = tab->GetContents();
+  auto* controller =
+      SelectionOverlayController::FromTabWebContents(web_contents);
+  ASSERT_TRUE(controller);
+  TestCaptureRegionObserver observer;
+  SelectionOverlayController::CaptureRegion(
+      tab, instance->GetSharingManagerInternal(),
+      observer.BindNewPipeAndPassRemote(), /*options=*/nullptr);
+  ASSERT_OK(RunUntilEqual(
+      [&]() { return controller->state(); },
+      SelectionOverlayController::State::kOverlay,
+      "Timeout waiting for SelectionOverlayController state to be kOverlay"));
+
+  ASSERT_TRUE(
+      content::ExecJs(web_contents, "history.pushState({}, '', '/blocked');"));
+
+  ASSERT_OK(RunUntilEqual(
+      [&]() { return controller->state(); },
+      SelectionOverlayController::State::kOff,
+      "Timeout waiting for SelectionOverlayController state to be kOff"));
+  ASSERT_OK(
+      RunUntilEqual([&]() { return observer.last_error_reason(); },
+                    std::optional<mojom::CaptureRegionErrorReason>(
+                        mojom::CaptureRegionErrorReason::kUnknown),
+                    "Timeout waiting for CaptureRegionErrorReason::kUnknown"));
+}
+#endif  // BUILDFLAG(ENTERPRISE_DATA_CONTROLS)
+
+#if BUILDFLAG(ENTERPRISE_SCREENSHOT_PROTECTION)
+IN_PROC_BROWSER_TEST_F(SelectionOverlayBrowserTest,
+                       OverlayClosesOnDataProtectionScreenshotAllowedUpdate) {
+  tabs::TabInterface* tab = CreateAndActivateTab(GetSimpleTestUrl());
+  ASSERT_OK_AND_ASSIGN(auto* instance, OpenGlicForActiveTab());
+
+  content::WebContents* web_contents = tab->GetContents();
+  auto* controller =
+      SelectionOverlayController::FromTabWebContents(web_contents);
+  ASSERT_TRUE(controller);
+  TestCaptureRegionObserver observer;
+  SelectionOverlayController::CaptureRegion(
+      tab, instance->GetSharingManagerInternal(),
+      observer.BindNewPipeAndPassRemote(), /*options=*/nullptr);
+  ASSERT_OK(RunUntilEqual(
+      [&]() { return controller->state(); },
+      SelectionOverlayController::State::kOverlay,
+      "Timeout waiting for SelectionOverlayController state to be kOverlay"));
+
+  auto* dp_controller = enterprise_data_protection::
+      DataProtectionNavigationController::FromWebContents(web_contents);
+  ASSERT_TRUE(dp_controller);
+  dp_controller->SetScreenshotAllowedForTesting(true);
+  EXPECT_EQ(controller->state(), SelectionOverlayController::State::kOverlay);
+
+  dp_controller->SetScreenshotAllowedForTesting(false);
+  ASSERT_OK(RunUntilEqual(
+      [&]() { return controller->state(); },
+      SelectionOverlayController::State::kOff,
+      "Timeout waiting for SelectionOverlayController state to be kOff"));
+  ASSERT_OK(
+      RunUntilEqual([&]() { return observer.last_error_reason(); },
+                    std::optional<mojom::CaptureRegionErrorReason>(
+                        mojom::CaptureRegionErrorReason::kUnknown),
+                    "Timeout waiting for CaptureRegionErrorReason::kUnknown"));
+}
+#endif  // BUILDFLAG(ENTERPRISE_SCREENSHOT_PROTECTION)
 
 namespace {
 

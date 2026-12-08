@@ -355,13 +355,14 @@ void GlicSelectionWidgetController::ShowSelectionOverlay() {
   }
 
   // When the side panel is open, let the web client start the capture session.
-  if (ShouldPanelStartSession() &&
-      controller->state() == OverlayBaseController::State::kOff) {
-    GlicInvokeOptions options(
-        Target(*tab_interface),
-        glic::mojom::InvocationSource::kCaptureRegionHotkey);
-    options.wait_for_panel_open = true;
-    glic_keyed_service_->Invoke(std::move(options));
+  if (ShouldPanelStartSession()) {
+    if (controller->CanStartSession()) {
+      GlicInvokeOptions options(
+          Target(*tab_interface),
+          glic::mojom::InvocationSource::kCaptureRegionHotkey);
+      options.wait_for_panel_open = true;
+      glic_keyed_service_->Invoke(std::move(options));
+    }
     return;
   }
   // When the side panel is not open, show the overlay directly with the
