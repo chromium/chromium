@@ -4,6 +4,8 @@
 
 #include "third_party/blink/renderer/modules/webgpu/gpu_external_texture.h"
 
+#include "base/notreached.h"
+#include "base/types/expected.h"
 #include "media/base/video_frame.h"
 #include "third_party/blink/renderer/bindings/modules/v8/v8_gpu_external_texture_descriptor.h"
 #include "third_party/blink/renderer/bindings/modules/v8/v8_gpu_texture_view_descriptor.h"
@@ -20,6 +22,22 @@
 #include "third_party/blink/renderer/platform/wtf/cross_thread_functional.h"
 
 namespace blink {
+namespace {
+
+base::expected<ExternalTextureSource, ExternalImageError>
+GetExternalTextureSource(const V8UnionHTMLVideoElementOrVideoFrame* source) {
+  switch (source->GetContentType()) {
+    case V8UnionHTMLVideoElementOrVideoFrame::ContentType::kHTMLVideoElement:
+      return GetExternalTextureSourceFromVideoElement(
+          source->GetAsHTMLVideoElement());
+    case V8UnionHTMLVideoElementOrVideoFrame::ContentType::kVideoFrame:
+      return GetExternalTextureSourceFromVideoFrame(source->GetAsVideoFrame());
+  }
+  NOTREACHED();
+}
+
+}  // namespace
+
 ExternalTextureCache::ExternalTextureCache(GPUDevice* device)
     : device_(device) {}
 
@@ -198,21 +216,12 @@ GPUExternalTexture* GPUExternalTexture::CreateExpired(
     const GPUExternalTextureDescriptor* webgpu_desc,
     ExceptionState& exception_state) {
   // Validate GPUExternalTextureDescriptor.
-  ExternalTextureSource source;
-  switch (webgpu_desc->source()->GetContentType()) {
-    case V8UnionHTMLVideoElementOrVideoFrame::ContentType::kHTMLVideoElement: {
-      HTMLVideoElement* video = webgpu_desc->source()->GetAsHTMLVideoElement();
-      source = GetExternalTextureSourceFromVideoElement(video, exception_state);
-      break;
-    }
-    case V8UnionHTMLVideoElementOrVideoFrame::ContentType::kVideoFrame: {
-      VideoFrame* frame = webgpu_desc->source()->GetAsVideoFrame();
-      source = GetExternalTextureSourceFromVideoFrame(frame, exception_state);
-      break;
-    }
-  }
-  if (!source.valid)
+  base::expected<ExternalTextureSource, ExternalImageError> source =
+      GetExternalTextureSource(webgpu_desc->source());
+  if (!source) {
+    ThrowExternalImageError(source.error(), exception_state);
     return nullptr;
+  }
 
   // Bypass importing video frame into Dawn.
   GPUExternalTexture* external_texture =
@@ -231,10 +240,12 @@ GPUExternalTexture* GPUExternalTexture::FromHTMLVideoElement(
     HTMLVideoElement* video,
     const GPUExternalTextureDescriptor* webgpu_desc,
     ExceptionState& exception_state) {
-  ExternalTextureSource source =
-      GetExternalTextureSourceFromVideoElement(video, exception_state);
-  if (!source.valid)
+  base::expected<ExternalTextureSource, ExternalImageError> source =
+      GetExternalTextureSourceFromVideoElement(video);
+  if (!source) {
+    ThrowExternalImageError(source.error(), exception_state);
     return nullptr;
+  }
 
   // Ensure that video playback remains unaffected by preventing any
   // throttling when the video is not visible on the screen.
@@ -244,8 +255,8 @@ GPUExternalTexture* GPUExternalTexture::FromHTMLVideoElement(
   }
 
   GPUExternalTexture* external_texture = GPUExternalTexture::CreateImpl(
-      cache, webgpu_desc, source.media_video_frame,
-      source.media_video_frame_unique_id, exception_state);
+      cache, webgpu_desc, source->media_video_frame,
+      source->media_video_frame_unique_id, exception_state);
 
   // WebGPU Spec requires that If the latest presented frame of video is not
   // the same frame from which texture was imported, set expired to true and
@@ -266,13 +277,15 @@ GPUExternalTexture* GPUExternalTexture::FromVideoFrame(
     VideoFrame* frame,
     const GPUExternalTextureDescriptor* webgpu_desc,
     ExceptionState& exception_state) {
-  ExternalTextureSource source =
-      GetExternalTextureSourceFromVideoFrame(frame, exception_state);
-  if (!source.valid)
+  base::expected<ExternalTextureSource, ExternalImageError> source =
+      GetExternalTextureSourceFromVideoFrame(frame);
+  if (!source) {
+    ThrowExternalImageError(source.error(), exception_state);
     return nullptr;
+  }
 
   GPUExternalTexture* external_texture = GPUExternalTexture::CreateImpl(
-      cache, webgpu_desc, source.media_video_frame, std::nullopt,
+      cache, webgpu_desc, source->media_video_frame, std::nullopt,
       exception_state);
 
   // If the webcodec video frame has been closed or destroyed, set expired to

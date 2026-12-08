@@ -4,6 +4,7 @@
 
 #include "third_party/blink/renderer/modules/webgpu/external_image_utils.h"
 
+#include "base/types/expected.h"
 #include "skia/ext/skia_utils_base.h"
 #include "third_party/blink/renderer/core/html/canvas/canvas_rendering_context_host.h"
 #include "third_party/blink/renderer/core/html/canvas/element_image.h"
@@ -22,17 +23,14 @@
 namespace blink {
 namespace {
 
-std::optional<ExternalImageSource> GetExternalImageSourceFromCanvasImageSource(
-    CanvasImageSource* source,
-    ExternalImageDstInfo dst_info,
-    ExceptionState& exception_state) {
+base::expected<ExternalImageSource, ExternalImageError>
+GetExternalImageSourceFromCanvasImageSource(CanvasImageSource* source,
+                                            ExternalImageDstInfo dst_info) {
   CHECK(!source->IsNeutered() && !source->IsPlaceholder());
 
   // Canvas element contains cross-origin data and may not be loaded
   if (source->WouldTaintOrigin()) {
-    exception_state.ThrowSecurityError(
-        "The external image is tainted by cross-origin data.");
-    return {};
+    return base::unexpected(ExternalImageError::kTaintedOrigin);
   }
 
   ExternalImageSource result;
@@ -54,8 +52,8 @@ std::optional<ExternalImageSource> GetExternalImageSourceFromCanvasImageSource(
       source->GetSourceImageForCanvas(&source_image_status, image_size);
   if (source_image_status != kNormalSourceImageStatus) {
     // Canvas back resource is broken, zero size, incomplete or invalid.
-    // but developer can do nothing. Return nullptr and issue an noop.
-    return {};
+    // but developer can do nothing. Return error and issue an noop.
+    return base::unexpected(ExternalImageError::kUnexpectedError);
   }
 
   // TODO(https://crbug.com/40278208): It would be better if
@@ -71,7 +69,7 @@ std::optional<ExternalImageSource> GetExternalImageSourceFromCanvasImageSource(
       sk_image = image->PaintImageForCurrentFrame().GetSwSkImage();
 
       if (!sk_image) {
-        return {};
+        return base::unexpected(ExternalImageError::kUnexpectedError);
       }
     }
   } else {
@@ -93,7 +91,7 @@ std::optional<ExternalImageSource> GetExternalImageSourceFromCanvasImageSource(
     sk_image = image_extractor.GetSkImage();
 
     if (!sk_image) {
-      return {};
+      return base::unexpected(ExternalImageError::kUnexpectedError);
     }
     // It is possible that some HTMLImageElement contains content which cannot
     // be decoded. e.g svg files. Using this path to handle them by converting
@@ -103,7 +101,7 @@ std::optional<ExternalImageSource> GetExternalImageSourceFromCanvasImageSource(
       auto image_info = sk_image->imageInfo();
       bitmap.allocPixels(image_info, image_info.minRowBytes());
       if (!sk_image->readPixels(bitmap.pixmap(), 0, 0)) {
-        return {};
+        return base::unexpected(ExternalImageError::kUnexpectedError);
       }
 
       sk_image = SkImages::RasterFromBitmap(bitmap);
@@ -140,25 +138,19 @@ std::optional<ExternalImageSource> GetExternalImageSourceFromCanvasImageSource(
 
   result.width = static_cast<uint32_t>(result.image->width());
   result.height = static_cast<uint32_t>(result.image->height());
-  return {result};
+  return result;
 }
 
-std::optional<ExternalImageSource>
+base::expected<ExternalImageSource, ExternalImageError>
 GetExternalImageSourceFromCanvasRenderingContextHost(
     CanvasRenderingContextHost* canvas,
-    ExternalImageDstInfo dst_info,
-    ExceptionState& exception_state) {
+    ExternalImageDstInfo dst_info) {
   if (!(canvas->IsWebGL() || canvas->IsRenderingContext2D() ||
         canvas->IsWebGPU() || canvas->IsImageBitmapRenderingContext())) {
-    exception_state.ThrowDOMException(
-        DOMExceptionCode::kOperationError,
-        "CopyExternalImageToTexture doesn't support canvas without rendering "
-        "context");
-    return {};
+    return base::unexpected(ExternalImageError::kNoRenderingContext);
   }
 
-  return GetExternalImageSourceFromCanvasImageSource(canvas, dst_info,
-                                                     exception_state);
+  return GetExternalImageSourceFromCanvasImageSource(canvas, dst_info);
 }
 
 static constexpr uint64_t kDawnBytesPerRowAlignmentBits = 8;
@@ -275,22 +267,22 @@ gfx::Rect GetSourceImageSubrect(StaticBitmapImage* image,
 }
 }  // anonymous namespace
 
-std::optional<ExternalImageSource> GetExternalImageSourceFrom(
-    HTMLVideoElement* video,
-    ExternalImageDstInfo dst_info,
-    ExceptionState& exception_state) {
-  auto external_texture_source =
-      GetExternalTextureSourceFromVideoElement(video, exception_state);
-  if (!external_texture_source.valid) {
-    return {};
+base::expected<ExternalImageSource, ExternalImageError>
+GetExternalImageSourceFrom(HTMLVideoElement* video,
+                           ExternalImageDstInfo dst_info) {
+  base::expected<ExternalTextureSource, ExternalImageError>
+      external_texture_source = GetExternalTextureSourceFromVideoElement(video);
+  if (!external_texture_source) {
+    return base::unexpected(external_texture_source.error());
   }
-  CHECK(external_texture_source.media_video_frame);
+  CHECK(external_texture_source->media_video_frame);
 
   ExternalImageSource result;
 
   // Use display size to handle rotated video frame.
-  auto natural_size = external_texture_source.media_video_frame->natural_size();
-  const auto transform = external_texture_source.media_video_frame->metadata()
+  auto natural_size =
+      external_texture_source->media_video_frame->natural_size();
+  const auto transform = external_texture_source->media_video_frame->metadata()
                              .transformation.value_or(media::kNoTransformation);
   if (transform == media::kNoTransformation ||
       transform.rotation == media::VIDEO_ROTATION_0 ||
@@ -302,28 +294,31 @@ std::optional<ExternalImageSource> GetExternalImageSourceFrom(
     result.height = static_cast<uint32_t>(natural_size.width());
   }
 
-  result.external_texture_source = std::move(external_texture_source);
-  return {result};
+  result.external_texture_source = std::move(*external_texture_source);
+  return result;
 }
 
-std::optional<ExternalImageSource> GetExternalImageSourceFrom(
-    ImageData* image_data,
-    ExternalImageDstInfo dst_info,
-    ExceptionState& exception_state) {
+base::expected<ExternalImageSource, ExternalImageError>
+GetExternalImageSourceFrom(ImageData* image_data,
+                           ExternalImageDstInfo dst_info) {
+  if (image_data->IsBufferBaseDetached()) {
+    return base::unexpected(ExternalImageError::kDetachedImageData);
+  }
+
   // TODO(https://crbug.com/40278208): Avoid extra copy.
   SkPixmap image_data_pixmap = image_data->GetSkPixmap();
   SkImageInfo info = image_data_pixmap.info().makeColorType(kN32_SkColorType);
   size_t image_pixels_size = info.computeMinByteSize();
   if (SkImageInfo::ByteSizeOverflowed(image_pixels_size)) {
-    return {};
+    return base::unexpected(ExternalImageError::kOutOfMemory);
   }
   sk_sp<SkData> image_pixels = TryAllocateSkData(image_pixels_size);
   if (!image_pixels) {
-    return {};
+    return base::unexpected(ExternalImageError::kOutOfMemory);
   }
   if (!image_data_pixmap.readPixels(info, image_pixels->writable_data(),
                                     info.minRowBytes(), 0, 0)) {
-    return {};
+    return base::unexpected(ExternalImageError::kUnexpectedError);
   }
 
   ExternalImageSource result;
@@ -331,76 +326,58 @@ std::optional<ExternalImageSource> GetExternalImageSourceFrom(
                                            gfx::HDRMetadata());
   result.width = static_cast<uint32_t>(image_data->width());
   result.height = static_cast<uint32_t>(image_data->height());
-  return {result};
+  return result;
 }
 
-std::optional<ExternalImageSource> GetExternalImageSourceFrom(
-    VideoFrame* frame,
-    ExternalImageDstInfo dst_info,
-    ExceptionState& exception_state) {
-  auto external_texture_source =
-      GetExternalTextureSourceFromVideoFrame(frame, exception_state);
-  if (!external_texture_source.valid) {
-    return {};
+base::expected<ExternalImageSource, ExternalImageError>
+GetExternalImageSourceFrom(VideoFrame* frame, ExternalImageDstInfo dst_info) {
+  base::expected<ExternalTextureSource, ExternalImageError>
+      external_texture_source = GetExternalTextureSourceFromVideoFrame(frame);
+  if (!external_texture_source) {
+    return base::unexpected(external_texture_source.error());
   }
-  CHECK(external_texture_source.media_video_frame);
+  CHECK(external_texture_source->media_video_frame);
 
   ExternalImageSource result;
-  result.external_texture_source = external_texture_source;
+  result.external_texture_source = std::move(*external_texture_source);
   result.width = frame->displayWidth();
   result.height = frame->displayHeight();
-  return {result};
+  return result;
 }
 
-std::optional<ExternalImageSource> GetExternalImageSourceFrom(
-    HTMLCanvasElement* canvas,
-    ExternalImageDstInfo dst_info,
-    ExceptionState& exception_state) {
+base::expected<ExternalImageSource, ExternalImageError>
+GetExternalImageSourceFrom(HTMLCanvasElement* canvas,
+                           ExternalImageDstInfo dst_info) {
   if (canvas->IsPlaceholder()) {
-    exception_state.ThrowDOMException(DOMExceptionCode::kInvalidStateError,
-                                      "Cannot copy from a canvas that has had "
-                                      "transferControlToOffscreen() called.");
-    return {};
+    return base::unexpected(ExternalImageError::kPlaceholderCanvas);
   }
 
-  return GetExternalImageSourceFromCanvasRenderingContextHost(canvas, dst_info,
-                                                              exception_state);
+  return GetExternalImageSourceFromCanvasRenderingContextHost(canvas, dst_info);
 }
 
-std::optional<ExternalImageSource> GetExternalImageSourceFrom(
-    OffscreenCanvas* canvas,
-    ExternalImageDstInfo dst_info,
-    ExceptionState& exception_state) {
+base::expected<ExternalImageSource, ExternalImageError>
+GetExternalImageSourceFrom(OffscreenCanvas* canvas,
+                           ExternalImageDstInfo dst_info) {
   if (canvas->IsNeutered()) {
-    exception_state.ThrowDOMException(DOMExceptionCode::kInvalidStateError,
-                                      "OffscreenCanvas has been transferred.");
-    return {};
+    return base::unexpected(ExternalImageError::kTransferredOffscreenCanvas);
   }
 
-  return GetExternalImageSourceFromCanvasRenderingContextHost(canvas, dst_info,
-                                                              exception_state);
+  return GetExternalImageSourceFromCanvasRenderingContextHost(canvas, dst_info);
 }
 
-std::optional<ExternalImageSource> GetExternalImageSourceFrom(
-    HTMLImageElement* image,
-    ExternalImageDstInfo dst_info,
-    ExceptionState& exception_state) {
-  return GetExternalImageSourceFromCanvasImageSource(image, dst_info,
-                                                     exception_state);
+base::expected<ExternalImageSource, ExternalImageError>
+GetExternalImageSourceFrom(HTMLImageElement* image,
+                           ExternalImageDstInfo dst_info) {
+  return GetExternalImageSourceFromCanvasImageSource(image, dst_info);
 }
 
-std::optional<ExternalImageSource> GetExternalImageSourceFrom(
-    ImageBitmap* image,
-    ExternalImageDstInfo dst_info,
-    ExceptionState& exception_state) {
+base::expected<ExternalImageSource, ExternalImageError>
+GetExternalImageSourceFrom(ImageBitmap* image, ExternalImageDstInfo dst_info) {
   if (image->IsNeutered()) {
-    exception_state.ThrowDOMException(DOMExceptionCode::kInvalidStateError,
-                                      "ImageBitmap has been detached.");
-    return {};
+    return base::unexpected(ExternalImageError::kDetachedImageBitmap);
   }
 
-  return GetExternalImageSourceFromCanvasImageSource(image, dst_info,
-                                                     exception_state);
+  return GetExternalImageSourceFromCanvasImageSource(image, dst_info);
 }
 
 bool CopyStaticImageBitmapToWGPUTexture(
