@@ -909,6 +909,7 @@ void HTMLCanvasElement::OnWidthOrHeightAssigned() {
     frame_dispatcher_->Reshape(new_size);
   }
 
+  const bool was_origin_clean = OriginClean();
   if (context_) {
     context_->Reshape(old_size, new_size);
   } else {
@@ -917,7 +918,9 @@ void HTMLCanvasElement::OnWidthOrHeightAssigned() {
 
   if (IsRenderingContext2D()) {
     origin_clean_ = true;
-    if (old_size == new_size) {
+    // When a tainted 2D canvas is reshaped to the same size, Reshape() drops
+    // the backing and CcLayer, so fall through to invalidate paint.
+    if (old_size == new_size && was_origin_clean) {
       return;
     }
   }
