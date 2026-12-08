@@ -44,6 +44,7 @@ import org.chromium.chrome.browser.ui.signin.ForcedSigninStatusProvider;
 import org.chromium.chrome.browser.ui.signin.R;
 import org.chromium.chrome.browser.ui.signin.SigninAndHistorySyncCoordinator.SigninFlow;
 import org.chromium.chrome.browser.ui.signin.SigninSurveyController;
+import org.chromium.chrome.browser.ui.signin.SigninUtils;
 import org.chromium.chrome.browser.ui.signin.account_picker.AccountPickerCoordinator;
 import org.chromium.chrome.browser.ui.signin.account_picker.AccountPickerDialogCoordinator;
 import org.chromium.chrome.browser.ui.signin.fullscreen_signin.FullscreenSigninCoordinator.Delegate;
@@ -352,14 +353,23 @@ class FullscreenSigninMediatorLegacy
             mAllowMetricsAndCrashUploading =
                     mPrivacyPreferencesManager.isUsageAndCrashReportingPermittedByPolicy();
             mIsSigninForcedByPolicy = ForcedSigninController.isForcedSigninPolicyEnabled();
-            mForcedSigninToken =
-                    mIsSigninForcedByPolicy
-                            ? mForcedSigninStatusProvider.showForcedSigninScreen()
-                            : TokenHolder.INVALID_TOKEN;
         } else {
             mAllowMetricsAndCrashUploading = true;
             mIsSigninForcedByPolicy = false;
         }
+
+        // The account of a sign-in deep link that isn't on the device would have to be added
+        // first. When the device doesn't allow that, this screen can't sign the user in.
+        final boolean isSelectedAccountMissing = isSelectedAccountMissing();
+        if (isSelectedAccountMissing && !mSigninManager.canAddAccount()) {
+            abortFlowBecauseAccountCantBeAdded();
+            return;
+        }
+
+        mForcedSigninToken =
+                mIsSigninForcedByPolicy
+                        ? mForcedSigninStatusProvider.showForcedSigninScreen()
+                        : TokenHolder.INVALID_TOKEN;
 
         // 2. Update the property model.
         mModel.set(FullscreenSigninProperties.IS_SIGNIN_SUPPORTED, mIsSigninSupported);
@@ -388,8 +398,23 @@ class FullscreenSigninMediatorLegacy
         logPromoShownFunnelEvent(/* isBackPress= */ false);
         // Directly start the flow to add a selected account if it is specified in the config for
         // signin and does not already exist on the device.
-        maybeStartAddingSelectedAccount();
+        if (isSelectedAccountMissing) {
+            mDelegate.addAccount(mConfig.selectedAccountEmail);
+        }
         mDelegate.onInitialLoadCompleted();
+    }
+
+    /**
+     * Ends the flow with a toast, because this screen would have to add an account and the device
+     * doesn't allow that.
+     */
+    private void abortFlowBecauseAccountCantBeAdded() {
+        // The loading spinner keeps covering the screen's content, so that nothing can be tapped
+        // while the screen fades out. It's set again here, because the model starts without it
+        // when the initial load was already complete when this mediator was created.
+        mModel.set(FullscreenSigninProperties.SHOW_INITIAL_LOAD_PROGRESS_SPINNER, true);
+        SigninUtils.showCantAddAccountToast(mContext);
+        mDelegate.abortFlow();
     }
 
     /**
@@ -505,9 +530,10 @@ class FullscreenSigninMediatorLegacy
                 mIsChild || mIsSigninForcedByPolicy || !mIsSigninSupported);
     }
 
-    private void maybeStartAddingSelectedAccount() {
+    /** Returns whether an account is selected in the config and isn't on the device. */
+    private boolean isSelectedAccountMissing() {
         if (mConfig.selectedAccountEmail == null) {
-            return;
+            return false;
         }
 
         if (!assumeNonNull(mContinueButtonProfileDataCache).getAccounts().isFulfilled()) {
@@ -520,12 +546,11 @@ class FullscreenSigninMediatorLegacy
 
         for (DisplayableProfileData account : accounts) {
             if (TextUtils.equals(account.getAccountEmail(), mConfig.selectedAccountEmail)) {
-                return;
+                return false;
             }
         }
-        String preselectedAccountEmail = getPreselectedAccountEmail();
-        if (preselectedAccountEmail == null) return;
-        mDelegate.addAccount(preselectedAccountEmail);
+        // An account that is on the device but hidden from the account list isn't missing.
+        return getPreselectedAccountEmail() != null;
     }
 
     @Override

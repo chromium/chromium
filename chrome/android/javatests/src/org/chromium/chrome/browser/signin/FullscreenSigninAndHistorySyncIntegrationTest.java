@@ -1003,6 +1003,25 @@ public class FullscreenSigninAndHistorySyncIntegrationTest {
 
     @Test
     @MediumTest
+    @EnableFeatures(SigninFeatures.DISABLE_ADD_ACCOUNT_WHEN_RESTRICTED)
+    public void testWithSelectedAccountEmail_existingAccount_addAccountDisabled() {
+        mSigninTestRule.addAccount(TestAccounts.ACCOUNT2);
+        mSigninTestRule.setAddingAccountsAllowed(false);
+        final FullscreenSigninAndHistorySyncConfig config =
+                getDefaultConfigBuilder()
+                        .selectedAccountEmail(TestAccounts.ACCOUNT2.getEmail())
+                        .build();
+
+        launchActivity(/* shouldReplaceProgressBars= */ true, config);
+
+        // The specified account is on the device, so it doesn't matter that the device doesn't
+        // allow adding accounts. The fullscreen sign-in promo is shown with the specified account.
+        onView(withId(R.id.fullscreen_signin)).check(matches(isDisplayed()));
+        waitForView(withText(TestAccounts.ACCOUNT2.getFullName()));
+    }
+
+    @Test
+    @MediumTest
     @EnableFeatures(SigninFeatures.ENABLE_ACCOUNT_PREVIEW_PREFERRED_ACCOUNT)
     public void testFullscreenSigninWithPreferredAccount_preferredAccountEnabled() {
         mSigninTestRule.addAccount(TestAccounts.ACCOUNT2);
