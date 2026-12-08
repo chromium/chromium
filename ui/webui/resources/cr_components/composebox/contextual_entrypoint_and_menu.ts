@@ -79,8 +79,15 @@ export class ContextualEntrypointAndMenuElement extends
         type: Boolean,
         attribute: 'unbounded-menu-enabled',
       },
+      // Forwarded to the entrypoint button. Reflected so that hosts can style
+      // this element the same way they style a bare entrypoint button.
+      applyContextButtonBackground: {type: Boolean, reflect: true},
+      isOblongShape: {type: Boolean, reflect: true},
       sharedTabs: {type: Array},
-      hasVirtualFocus: {type: Boolean},
+      // Forwarded to the entrypoint button, for hosts that move focus
+      // virtually, e.g. with the arrow keys in the omnibox popup. Reflected so
+      // that hosts can style this element like a bare entrypoint button.
+      hasVirtualFocus: {type: Boolean, reflect: true},
     };
   }
 
@@ -102,6 +109,8 @@ export class ContextualEntrypointAndMenuElement extends
   accessor recentTabId: number|null = null;
   accessor shareTabsFlyoutOpen: boolean = false;
   accessor unboundedMenuEnabled: boolean = false;
+  accessor applyContextButtonBackground: boolean = false;
+  accessor isOblongShape: boolean = false;
   accessor hasVirtualFocus: boolean = false;
   accessor tabSuggestionsState: TabSuggestionsState =
       TabSuggestionsState.NOT_STARTED;

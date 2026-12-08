@@ -13,6 +13,8 @@ ${hasAllowedInputs(this.inputState) ? html`
   <cr-composebox-contextual-entrypoint-button id="entrypointButton"
       exportparts="context-menu-entrypoint-icon, entrypoint-button"
       .inputState="${this.inputState}" .sharedTabs="${this.sharedTabs}"
+      .applyContextButtonBackground="${this.applyContextButtonBackground}"
+      .isOblongShape="${this.isOblongShape}"
       .restoredTabs="${this.aimThreadRestoredTabs}"
       .smartTabSharingActive="${this.smartTabSharingActive}"
       @context-menu-entrypoint-click="${this.onContextMenuEntrypointClick_}"
