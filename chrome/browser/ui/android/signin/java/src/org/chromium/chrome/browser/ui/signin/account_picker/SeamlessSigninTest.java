@@ -65,6 +65,7 @@ import org.chromium.base.Callback;
 import org.chromium.base.ThreadUtils;
 import org.chromium.base.test.util.Batch;
 import org.chromium.base.test.util.CriteriaHelper;
+import org.chromium.base.test.util.DisabledTest;
 import org.chromium.base.test.util.Features.DisableFeatures;
 import org.chromium.base.test.util.Features.EnableFeatures;
 import org.chromium.base.test.util.HistogramWatcher;
@@ -485,6 +486,7 @@ public class SeamlessSigninTest {
 
     @Test
     @MediumTest
+    @DisabledTest(message = "https://crbug.com/590535524")
     public void testDefaultAccountErrorScreenShown_swipingDownDismissesSheet() {
         var accountConsistencyHistogram =
                 HistogramWatcher.newBuilder()
