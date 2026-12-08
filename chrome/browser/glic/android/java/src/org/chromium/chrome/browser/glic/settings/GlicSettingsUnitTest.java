@@ -9,8 +9,10 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doNothing;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -57,6 +59,7 @@ import org.chromium.chrome.browser.glic.GlicUtils;
 import org.chromium.chrome.browser.glic.R;
 import org.chromium.chrome.browser.preferences.ChromePreferenceKeys;
 import org.chromium.chrome.browser.preferences.ChromeSharedPreferences;
+import org.chromium.chrome.browser.preferences.Pref;
 import org.chromium.chrome.browser.prefs.LocalStatePrefs;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.settings.SettingsNavigationFactory;
@@ -113,6 +116,8 @@ public class GlicSettingsUnitTest {
     @Mock private SettingsIndexData mSearchIndexDataMock;
     @Mock private SettingsNavigation mSettingsNavigation;
 
+    private boolean mBottomBarGlicButtonEnabled = true;
+
     @Before
     public void setUp() {
         mUserActionTester = new UserActionTester();
@@ -124,6 +129,14 @@ public class GlicSettingsUnitTest {
 
         when(mProfileMock.getOriginalProfile()).thenReturn(mProfileMock);
         when(mUserPrefsJniMock.get(mProfileMock)).thenReturn(mPrefServiceMock);
+        // Back the bottom bar GLIC button pref with a field so writes are seen by later reads,
+        // starting from its registered default.
+        doAnswer(inv -> mBottomBarGlicButtonEnabled)
+                .when(mPrefServiceMock)
+                .getBoolean(Pref.BOTTOM_BAR_GLIC_BUTTON_ENABLED);
+        doAnswer(inv -> mBottomBarGlicButtonEnabled = inv.getArgument(1))
+                .when(mPrefServiceMock)
+                .setBoolean(eq(Pref.BOTTOM_BAR_GLIC_BUTTON_ENABLED), anyBoolean());
         when(mGlicEnablingJniMock.shouldShowWebActuationToggle(any())).thenReturn(true);
         when(mGlicEnablingJniMock.shouldShowSettingsPage(any())).thenReturn(true);
         doNothing().when(mCustomTabLauncher).openUrlInCct(any(Context.class), anyString());
@@ -841,7 +854,7 @@ public class GlicSettingsUnitTest {
     @EnableFeatures(BOTTOM_BAR_WITH_GLIC_TOGGLE)
     @DisableFeatures(ChromeFeatureList.ENABLE_ANDROID_SIDE_PANEL)
     public void testGeminiShortcut_BottomBarOn_GlicButtonOff() {
-        BottomBarConfigUtils.setGlicButtonEnabled(false);
+        BottomBarConfigUtils.setGlicButtonEnabled(mProfileMock, false);
         GlicSettings fragment = launchFragmentWithGlicEnabled();
         assertGeminiShortcut(fragment, R.string.text_off);
     }
@@ -896,7 +909,7 @@ public class GlicSettingsUnitTest {
     @DisableFeatures(ChromeFeatureList.ENABLE_ANDROID_SIDE_PANEL)
     public void testGeminiShortcut_RefreshesOnResume() {
         GlicSettings fragment = launchFragmentWithGlicEnabled();
-        BottomBarConfigUtils.setGlicButtonEnabled(false);
+        BottomBarConfigUtils.setGlicButtonEnabled(mProfileMock, false);
         mActivityScenarioRule.getScenario().moveToState(State.RESUMED);
         assertGeminiShortcut(fragment, R.string.text_off);
     }
@@ -1195,12 +1208,12 @@ public class GlicSettingsUnitTest {
         assertTrue(togglePref.isChecked());
 
         togglePref.performClick();
-        assertFalse(BottomBarConfigUtils.isGlicButtonEnabled());
+        assertFalse(BottomBarConfigUtils.isGlicButtonEnabled(mProfileMock));
         assertEquals(
                 1, mUserActionTester.getActionCount("Glic.Settings.BottomBarGlicButton.Disabled"));
 
         togglePref.performClick();
-        assertTrue(BottomBarConfigUtils.isGlicButtonEnabled());
+        assertTrue(BottomBarConfigUtils.isGlicButtonEnabled(mProfileMock));
         assertEquals(
                 1, mUserActionTester.getActionCount("Glic.Settings.BottomBarGlicButton.Enabled"));
     }
@@ -1226,7 +1239,7 @@ public class GlicSettingsUnitTest {
 
         togglePref.performClick();
         assertFalse(togglePref.isChecked());
-        assertFalse(BottomBarConfigUtils.isGlicButtonEnabled());
+        assertFalse(BottomBarConfigUtils.isGlicButtonEnabled(mProfileMock));
     }
 
     @Test
@@ -1236,7 +1249,7 @@ public class GlicSettingsUnitTest {
                     + "/move_toolbar_settings_to_appearance/false")
     @DisableFeatures(ChromeFeatureList.ENABLE_ANDROID_SIDE_PANEL)
     public void testBottomBarGlicButtonToggle_DisabledByPolicy_DisabledAndUnchecked() {
-        BottomBarConfigUtils.setGlicButtonEnabled(true);
+        BottomBarConfigUtils.setGlicButtonEnabled(mProfileMock, true);
         when(mGlicEnablingJniMock.isDisabledByPolicy(any())).thenReturn(true);
         // Admin-disabled profiles never resolve GLIC as the bottom bar candidate.
         BottomBarActionEligibility.setCachedCandidateExtraActionForTesting(

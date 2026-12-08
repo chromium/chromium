@@ -34,12 +34,16 @@ import org.chromium.base.test.util.HistogramWatcher;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.preferences.ChromePreferenceKeys;
 import org.chromium.chrome.browser.preferences.ChromeSharedPreferences;
+import org.chromium.chrome.browser.preferences.Pref;
+import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.ui.bottombar.BottomBarConfigUtils.DefaultPinState;
 import org.chromium.chrome.browser.ui.bottombar.BottomBarConfigUtils.DefaultPinTransition;
 import org.chromium.chrome.browser.ui.native_page.NativePage;
 import org.chromium.components.cached_flags.CachedFlagsSharedPreferences;
 import org.chromium.components.embedder_support.util.UrlConstants;
+import org.chromium.components.prefs.PrefService;
+import org.chromium.components.user_prefs.UserPrefs;
 import org.chromium.url.JUnitTestGURLs;
 
 /** Unit tests for {@link BottomBarConfigUtils}. */
@@ -55,11 +59,20 @@ public class BottomBarConfigUtilsUnitTest {
 
     @Mock private Tab mTab;
     @Mock private NativePage mNativePage;
+    @Mock private Profile mProfile;
+    @Mock private Profile mIncognitoProfile;
+
+    private final PrefService mPrefService = PrefService.createForTesting();
 
     @Before
     public void setUp() {
         mContext = ApplicationProvider.getApplicationContext();
         when(mTab.getUrl()).thenReturn(JUnitTestGURLs.EXAMPLE_URL);
+        when(mProfile.getOriginalProfile()).thenReturn(mProfile);
+        when(mIncognitoProfile.getOriginalProfile()).thenReturn(mProfile);
+        UserPrefs.setPrefServiceForTesting(mProfile, mPrefService);
+        // Registered default of prefs::kBottomBarGlicButtonEnabled.
+        mPrefService.setBoolean(Pref.BOTTOM_BAR_GLIC_BUTTON_ENABLED, true);
     }
 
     @After
@@ -67,8 +80,6 @@ public class BottomBarConfigUtilsUnitTest {
         ChromeSharedPreferences.getInstance()
                 .removeKey(ChromePreferenceKeys.BOTTOM_BAR_DEFAULT_PIN_STATE);
         ChromeSharedPreferences.getInstance().removeKey(ChromePreferenceKeys.BOTTOM_BAR_ENABLED);
-        ChromeSharedPreferences.getInstance()
-                .removeKey(ChromePreferenceKeys.BOTTOM_BAR_GLIC_BUTTON_ENABLED);
     }
 
     @Test
@@ -789,30 +800,43 @@ public class BottomBarConfigUtilsUnitTest {
     @Test
     @EnableFeatures(ChromeFeatureList.ANDROID_BOTTOM_BAR + ":show_glic_setting_toggle/true")
     public void testIsGlicButtonEnabled() {
-        assertTrue(BottomBarConfigUtils.isGlicButtonEnabled());
+        assertTrue(BottomBarConfigUtils.isGlicButtonEnabled(mProfile));
 
-        BottomBarConfigUtils.setGlicButtonEnabled(false);
-        assertFalse(BottomBarConfigUtils.isGlicButtonEnabled());
+        BottomBarConfigUtils.setGlicButtonEnabled(mProfile, false);
+        assertFalse(BottomBarConfigUtils.isGlicButtonEnabled(mProfile));
+        assertFalse(mPrefService.getBoolean(Pref.BOTTOM_BAR_GLIC_BUTTON_ENABLED));
 
-        BottomBarConfigUtils.setGlicButtonEnabled(true);
-        assertTrue(BottomBarConfigUtils.isGlicButtonEnabled());
+        BottomBarConfigUtils.setGlicButtonEnabled(mProfile, true);
+        assertTrue(BottomBarConfigUtils.isGlicButtonEnabled(mProfile));
+        assertTrue(mPrefService.getBoolean(Pref.BOTTOM_BAR_GLIC_BUTTON_ENABLED));
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.ANDROID_BOTTOM_BAR + ":show_glic_setting_toggle/true")
+    public void testIsGlicButtonEnabled_IncognitoUsesOriginalProfile() {
+        BottomBarConfigUtils.setGlicButtonEnabled(mIncognitoProfile, false);
+        assertFalse(BottomBarConfigUtils.isGlicButtonEnabled(mProfile));
+        assertFalse(BottomBarConfigUtils.isGlicButtonEnabled(mIncognitoProfile));
+
+        BottomBarConfigUtils.setGlicButtonEnabled(mProfile, true);
+        assertTrue(BottomBarConfigUtils.isGlicButtonEnabled(mIncognitoProfile));
     }
 
     @Test
     @EnableFeatures(ChromeFeatureList.ANDROID_BOTTOM_BAR + ":show_glic_setting_toggle/true")
     public void testIsGlicButtonEnabled_ToggleShown() {
-        assertTrue(BottomBarConfigUtils.isGlicButtonEnabled());
-        BottomBarConfigUtils.setGlicButtonEnabled(false);
-        assertFalse(BottomBarConfigUtils.isGlicButtonEnabled());
-        BottomBarConfigUtils.setGlicButtonEnabled(true);
-        assertTrue(BottomBarConfigUtils.isGlicButtonEnabled());
+        assertTrue(BottomBarConfigUtils.isGlicButtonEnabled(mProfile));
+        BottomBarConfigUtils.setGlicButtonEnabled(mProfile, false);
+        assertFalse(BottomBarConfigUtils.isGlicButtonEnabled(mProfile));
+        BottomBarConfigUtils.setGlicButtonEnabled(mProfile, true);
+        assertTrue(BottomBarConfigUtils.isGlicButtonEnabled(mProfile));
     }
 
     @Test
     @EnableFeatures(ChromeFeatureList.ANDROID_BOTTOM_BAR + ":show_glic_setting_toggle/false")
     public void testIsGlicButtonEnabled_ToggleNotShown() {
-        BottomBarConfigUtils.setGlicButtonEnabled(false);
-        assertTrue(BottomBarConfigUtils.isGlicButtonEnabled());
+        BottomBarConfigUtils.setGlicButtonEnabled(mProfile, false);
+        assertTrue(BottomBarConfigUtils.isGlicButtonEnabled(mProfile));
     }
 
     @Test

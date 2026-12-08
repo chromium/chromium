@@ -82,7 +82,9 @@ public class BottomBarActionEligibility {
         // Check if GLIC is enabled for this profile.
         if (isGlicProfileEnabled) {
             sCachedCandidateExtraAction = ActionId.GLIC;
-            return BottomBarConfigUtils.isGlicButtonEnabled() ? ActionId.GLIC : ACTION_NONE;
+            return BottomBarConfigUtils.isGlicButtonEnabled(originalProfile)
+                    ? ActionId.GLIC
+                    : ACTION_NONE;
         }
 
         sCachedCandidateExtraAction = ACTION_NONE;
@@ -107,7 +109,7 @@ public class BottomBarActionEligibility {
             return;
         }
 
-        if (!BottomBarConfigUtils.isGlicButtonEnabled()) {
+        if (!BottomBarConfigUtils.isGlicButtonEnabled(originalProfile)) {
             BottomBarMetrics.recordGlicIneligibilityReason(
                     GlicIneligibilityReason.USER_DISABLED_IN_SETTINGS);
         }

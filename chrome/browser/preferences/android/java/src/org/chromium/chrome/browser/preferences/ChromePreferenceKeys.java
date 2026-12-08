@@ -121,10 +121,6 @@ public final class ChromePreferenceKeys {
     /** Whether the bottom bar is enabled by the user. Default value is true. */
     public static final String BOTTOM_BAR_ENABLED = "Chrome.BottomBar.Enabled";
 
-    /** Whether the GLIC button is enabled by the user in the bottom bar. */
-    public static final String BOTTOM_BAR_GLIC_BUTTON_ENABLED =
-            "Chrome.BottomBar.GlicButtonEnabled";
-
     /** Whether Chrome is set as the default browser. Default value is false. */
     public static final String CHROME_DEFAULT_BROWSER = "applink.chrome_default_browser";
 
@@ -392,9 +388,6 @@ public final class ChromePreferenceKeys {
     /** See CachedFeatureFlags.getLastCachedMinimalBrowserFlagsTimeMillis(). */
     public static final String FLAGS_LAST_CACHED_MINIMAL_BROWSER_FLAGS_TIME_MILLIS =
             "Chrome.Flags.LastCachedMinimalBrowserFlagsTimeMillis";
-
-    /** Whether the Glic button should be shown. */
-    public static final String GLIC_PROMO_ACCEPTED = "Chrome.Glic.PromoAccepted";
 
     /** Keys used to save settings related to homepage. */
     public static final String DEPRECATED_HOMEPAGE_CUSTOM_URI = "homepage_custom_uri";
@@ -1010,7 +1003,8 @@ public final class ChromePreferenceKeys {
                 BOOKMARKS_VISUALS_PREF,
                 BOTTOM_BAR_DEFAULT_PIN_STATE,
                 BOTTOM_BAR_ENABLED,
-                BOTTOM_BAR_GLIC_BUTTON_ENABLED,
+                // Migrated 12/2026 to prefs::kBottomBarGlicButtonEnabled.
+                "Chrome.BottomBar.GlicButtonEnabled",
                 CLIPBOARD_SHARED_URI,
                 CLIPBOARD_SHARED_URI_TIMESTAMP,
                 CLOUD_MANAGEMENT_CLIENT_ID,
@@ -1075,7 +1069,8 @@ public final class ChromePreferenceKeys {
                 FIRST_RUN_SKIPPED_BY_POLICY,
                 FIRST_CTA_START_TIMESTAMP,
                 FLAGS_LAST_CACHED_MINIMAL_BROWSER_FLAGS_TIME_MILLIS,
-                GLIC_PROMO_ACCEPTED,
+                // Migrated 12/2026 to prefs::kGlicPromoAccepted.
+                "Chrome.Glic.PromoAccepted",
                 // Migrated 12/2026 to prefs::kHistoryAppSpecificInfoSeen.
                 "Chrome.History.AppSpecificInfoSeen",
                 HOME_MODULE_CARDS_ENABLED,

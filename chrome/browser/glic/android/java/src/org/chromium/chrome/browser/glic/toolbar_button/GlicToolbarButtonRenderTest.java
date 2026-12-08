@@ -31,8 +31,6 @@ import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.glic.GlicEnabling;
 import org.chromium.chrome.browser.glic.GlicKeyedService;
 import org.chromium.chrome.browser.glic.GlicKeyedServiceFactory;
-import org.chromium.chrome.browser.preferences.ChromePreferenceKeys;
-import org.chromium.chrome.browser.preferences.ChromeSharedPreferences;
 import org.chromium.chrome.browser.toolbar.adaptive.AdaptiveToolbarButtonVariant;
 import org.chromium.chrome.browser.toolbar.adaptive.AdaptiveToolbarStatePredictor;
 import org.chromium.chrome.test.ChromeJUnit4ClassRunner;
@@ -73,11 +71,6 @@ public class GlicToolbarButtonRenderTest {
         GlicEnabling.setEnabledForTesting(true, /* forwardToNative= */ true);
         GlicKeyedServiceFactory.setForTesting(mGlicKeyedService);
         AdaptiveToolbarStatePredictor.setToolbarStateForTesting(AdaptiveToolbarButtonVariant.GLIC);
-        ThreadUtils.runOnUiThreadBlocking(
-                () -> {
-                    ChromeSharedPreferences.getInstance()
-                            .writeBoolean(ChromePreferenceKeys.GLIC_PROMO_ACCEPTED, true);
-                });
         mPage = mActivityTestRule.startOnBlankPage();
     }
 

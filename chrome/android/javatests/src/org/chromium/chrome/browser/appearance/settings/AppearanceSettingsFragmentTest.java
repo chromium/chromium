@@ -25,7 +25,6 @@ import static org.chromium.chrome.browser.appearance.settings.AppearanceSettings
 import static org.chromium.chrome.browser.appearance.settings.AppearanceSettingsFragment.PREF_TOOLBAR_SHORTCUT;
 import static org.chromium.chrome.browser.appearance.settings.AppearanceSettingsFragment.PREF_UI_THEME;
 import static org.chromium.chrome.browser.preferences.ChromePreferenceKeys.BOTTOM_BAR_ENABLED;
-import static org.chromium.chrome.browser.preferences.ChromePreferenceKeys.BOTTOM_BAR_GLIC_BUTTON_ENABLED;
 import static org.chromium.chrome.browser.preferences.ChromePreferenceKeys.HOMEPAGE_ENABLED;
 import static org.chromium.chrome.browser.preferences.ChromePreferenceKeys.TOOLBAR_TOP_ANCHORED;
 import static org.chromium.chrome.browser.preferences.ChromePreferenceKeys.UI_THEME_SETTING;
@@ -126,6 +125,7 @@ public class AppearanceSettingsFragmentTest {
     private Set<PrefObserver> mBookmarkBarSettingObserverCache;
     private SettableNonNullObservableSupplier<Boolean> mBookmarkBarSettingSupplier;
     private SettableNonNullObservableSupplier<Integer> mBookmarkBarVisibilityStateSupplier;
+    private boolean mBottomBarGlicButtonEnabled;
     private AppearanceSettingsFragment mSettings;
     private UserActionTester mUserActionTester;
 
@@ -187,6 +187,15 @@ public class AppearanceSettingsFragmentTest {
         doAnswer(i -> mBookmarkBarVisibilityStateSupplier.get())
                 .when(mPrefService)
                 .getInteger(eq(Pref.BOOKMARK_BAR_VISIBILITY_STATE));
+
+        // Back the bottom bar GLIC button pref with a field, starting from its registered default.
+        mBottomBarGlicButtonEnabled = true;
+        doAnswer(i -> mBottomBarGlicButtonEnabled)
+                .when(mPrefService)
+                .getBoolean(eq(Pref.BOTTOM_BAR_GLIC_BUTTON_ENABLED));
+        doAnswer(i -> mBottomBarGlicButtonEnabled = i.getArgument(1))
+                .when(mPrefService)
+                .setBoolean(eq(Pref.BOTTOM_BAR_GLIC_BUTTON_ENABLED), anyBoolean());
     }
 
     @After
@@ -195,7 +204,6 @@ public class AppearanceSettingsFragmentTest {
         mUserActionTester.tearDown();
         ChromeSharedPreferences.getInstance().removeKey(VERTICAL_TABS_ENABLED);
         ChromeSharedPreferences.getInstance().removeKey(BOTTOM_BAR_ENABLED);
-        ChromeSharedPreferences.getInstance().removeKey(BOTTOM_BAR_GLIC_BUTTON_ENABLED);
         AddressBarPreference.setToolbarPositionAndSource(ToolbarPositionAndSource.TOP_SETTINGS);
         ChromeSharedPreferences.getInstance().removeKey(TOOLBAR_TOP_ANCHORED);
         ChromeSharedPreferences.getInstance().removeKey(HOMEPAGE_ENABLED);
@@ -653,7 +661,7 @@ public class AppearanceSettingsFragmentTest {
 
         ThreadUtils.runOnUiThreadBlocking(glicSwitch::performClick);
 
-        Assert.assertFalse(BottomBarConfigUtils.isGlicButtonEnabled());
+        Assert.assertFalse(BottomBarConfigUtils.isGlicButtonEnabled(mProfile));
         Assert.assertEquals(
                 1, mUserActionTester.getActionCount("Glic.Settings.BottomBarGlicButton.Disabled"));
     }

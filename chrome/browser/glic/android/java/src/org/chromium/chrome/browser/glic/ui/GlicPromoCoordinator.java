@@ -26,8 +26,7 @@ import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.flags.ChromeSwitches;
 import org.chromium.chrome.browser.glic.GlicEnabling;
 import org.chromium.chrome.browser.glic.R;
-import org.chromium.chrome.browser.preferences.ChromePreferenceKeys;
-import org.chromium.chrome.browser.preferences.ChromeSharedPreferences;
+import org.chromium.chrome.browser.preferences.Pref;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.toolbar.adaptive.AdaptiveToolbarButtonVariant;
 import org.chromium.chrome.browser.toolbar.adaptive.AdaptiveToolbarPrefs;
@@ -40,6 +39,8 @@ import org.chromium.components.browser_ui.bottomsheet.BottomSheetType;
 import org.chromium.components.feature_engagement.EventConstants;
 import org.chromium.components.feature_engagement.FeatureConstants;
 import org.chromium.components.feature_engagement.Tracker;
+import org.chromium.components.prefs.PrefService;
+import org.chromium.components.user_prefs.UserPrefs;
 import org.chromium.ui.widget.ButtonCompat;
 
 import java.lang.annotation.Retention;
@@ -152,13 +153,12 @@ public class GlicPromoCoordinator {
             return null;
         }
 
-        boolean hasEvaluatedGlicPromo =
-                ChromeSharedPreferences.getInstance()
-                        .contains(ChromePreferenceKeys.GLIC_PROMO_ACCEPTED);
+        // The promo state is shared with incognito, so use the original profile's prefs.
+        PrefService prefService = UserPrefs.get(profile.getOriginalProfile());
+        boolean hasEvaluatedGlicPromo = prefService.hasPrefPath(Pref.GLIC_PROMO_ACCEPTED);
 
         if (!GlicEnabling.isEnabledByFlags() && hasEvaluatedGlicPromo) {
-            ChromeSharedPreferences.getInstance()
-                    .removeKey(ChromePreferenceKeys.GLIC_PROMO_ACCEPTED);
+            prefService.clearPref(Pref.GLIC_PROMO_ACCEPTED);
             return null;
         }
 
@@ -196,7 +196,7 @@ public class GlicPromoCoordinator {
         //    manually customized the toolbar with a different button (to avoid overriding
         //    the user's explicit preference).
         if (isGlicPinned || (shouldPinGlic && !isToolbarPinned)) {
-            enableGlicButton();
+            enableGlicButton(prefService);
             return null;
         }
 
@@ -205,15 +205,16 @@ public class GlicPromoCoordinator {
             return null;
         }
 
-        return showPromo(activity, bottomSheetController);
+        return showPromo(activity, bottomSheetController, prefService);
     }
 
     private static GlicPromoCoordinator showPromo(
-            Activity activity, BottomSheetController bottomSheetController) {
-        ChromeSharedPreferences.getInstance()
-                .writeBoolean(ChromePreferenceKeys.GLIC_PROMO_ACCEPTED, false);
+            Activity activity,
+            BottomSheetController bottomSheetController,
+            PrefService prefService) {
+        prefService.setBoolean(Pref.GLIC_PROMO_ACCEPTED, false);
 
-        Runnable onAccepted = GlicPromoCoordinator::enableGlicButton;
+        Runnable onAccepted = () -> enableGlicButton(prefService);
         Runnable onDismissed = CallbackUtils.emptyRunnable();
 
         GlicPromoCoordinator coordinator =
@@ -222,9 +223,8 @@ public class GlicPromoCoordinator {
         return coordinator;
     }
 
-    private static void enableGlicButton() {
-        ChromeSharedPreferences.getInstance()
-                .writeBoolean(ChromePreferenceKeys.GLIC_PROMO_ACCEPTED, true);
+    private static void enableGlicButton(PrefService prefService) {
+        prefService.setBoolean(Pref.GLIC_PROMO_ACCEPTED, true);
         AdaptiveToolbarPrefs.saveToolbarButtonManualOverride(AdaptiveToolbarButtonVariant.GLIC);
     }
 

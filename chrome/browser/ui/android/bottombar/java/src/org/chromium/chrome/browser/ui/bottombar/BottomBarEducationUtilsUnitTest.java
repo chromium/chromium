@@ -48,10 +48,13 @@ import org.chromium.chrome.browser.glic.GlicEnabling;
 import org.chromium.chrome.browser.glic.GlicEnablingJni;
 import org.chromium.chrome.browser.preferences.ChromePreferenceKeys;
 import org.chromium.chrome.browser.preferences.ChromeSharedPreferences;
+import org.chromium.chrome.browser.preferences.Pref;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.ui.bottombar.BottomBarConfigUtils.DefaultPinState;
 import org.chromium.components.feature_engagement.FeatureConstants;
 import org.chromium.components.feature_engagement.Tracker;
+import org.chromium.components.prefs.PrefService;
+import org.chromium.components.user_prefs.UserPrefs;
 import org.chromium.ui.text.ChromeClickableSpan;
 import org.chromium.ui.text.SpanApplier;
 import org.chromium.ui.text.SpanApplier.SpanInfo;
@@ -62,6 +65,8 @@ public class BottomBarEducationUtilsUnitTest {
     @Rule public final MockitoRule mMockitoRule = MockitoJUnit.rule();
 
     @Mock private Profile mProfile;
+
+    private final PrefService mPrefService = PrefService.createForTesting();
     @Mock private Tracker mTracker;
     @Mock private GlicEnabling.Natives mGlicEnablingJniMock;
     @Mock private Runnable mOnSettingsClicked;
@@ -73,6 +78,9 @@ public class BottomBarEducationUtilsUnitTest {
 
     @Before
     public void setUp() {
+        // Registered default of prefs::kBottomBarGlicButtonEnabled.
+        mPrefService.setBoolean(Pref.BOTTOM_BAR_GLIC_BUTTON_ENABLED, true);
+        UserPrefs.setPrefServiceForTesting(mProfile, mPrefService);
         mContext =
                 new ContextThemeWrapper(
                         ApplicationProvider.getApplicationContext(),

@@ -10,6 +10,7 @@
 #include "chrome/browser/android/preferences/pref_names.h"
 #include "chrome/browser/android/preferences/shared_preferences_migrator_android.h"
 #include "chrome/browser/android/search_permissions/search_permissions_service.h"
+#include "chrome/browser/glic/glic_pref_names.h"
 #include "chrome/browser/notifications/notification_platform_bridge_android.h"
 #include "chrome/browser/readaloud/android/prefs.h"
 #include "chrome/browser/webauthn/android/cable_module_android.h"
@@ -28,6 +29,7 @@ void RegisterPrefs(PrefRegistrySimple* registry) {
 void RegisterUserProfilePrefs(user_prefs::PrefRegistrySyncable* registry) {
   NotificationPlatformBridgeAndroid::RegisterProfilePrefs(registry);
   // Keep sorted by pref name, so that CLs adding prefs rarely conflict.
+  registry->RegisterBooleanPref(glic::prefs::kBottomBarGlicButtonEnabled, true);
   registry->RegisterBooleanPref(
       prefs::kClearBrowsingDataOtherFormsOfHistoryDialogShown, false);
   registry->RegisterBooleanPref(prefs::kCrossDeviceImportFinishedAllSettings,
@@ -37,6 +39,7 @@ void RegisterUserProfilePrefs(user_prefs::PrefRegistrySyncable* registry) {
   registry->RegisterBooleanPref(prefs::kDesktopSiteGlobalSettingDefaultEnabled,
                                 false);
   registry->RegisterBooleanPref(prefs::kDesktopSiteWindowSettingEnabled, false);
+  registry->RegisterBooleanPref(glic::prefs::kGlicPromoAccepted, false);
   registry->RegisterBooleanPref(prefs::kHistoryAppSpecificInfoSeen, false);
   registry->RegisterBooleanPref(prefs::kHistoryHomeShowInfo, true);
   registry->RegisterInt64Pref(prefs::kReaderModeActionFirstShownTimestamp, -1);
@@ -56,6 +59,9 @@ base::span<const MigratedPref> GetMigratedPrefs() {
   // about a year.
   static constexpr MigratedPref kMigratedPrefs[] = {
       // Added 12/2026.
+      {"Chrome.BottomBar.GlicButtonEnabled",
+       glic::prefs::kBottomBarGlicButtonEnabled, kBoolean},
+      // Added 12/2026.
       {"Chrome.CrossDeviceImport.FinishedAllSettings",
        prefs::kCrossDeviceImportFinishedAllSettings, kBoolean},
       // Added 12/2026. Only copied if "FinishedNonNtpSettings" is unset, see
@@ -65,6 +71,9 @@ base::span<const MigratedPref> GetMigratedPrefs() {
       // Added 12/2026.
       {"Chrome.CrossDeviceImport.FinishedNonNtpSettings",
        prefs::kCrossDeviceImportFinishedNonNtpSettings, kBoolean},
+      // Added 12/2026.
+      {"Chrome.Glic.PromoAccepted", glic::prefs::kGlicPromoAccepted, kBoolean,
+       /*copy_default_value=*/true},
       // Added 12/2026.
       {"Chrome.History.AppSpecificInfoSeen", prefs::kHistoryAppSpecificInfoSeen,
        kBoolean},

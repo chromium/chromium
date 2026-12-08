@@ -412,7 +412,7 @@ public class AppearanceSettingsFragment extends ChromeBaseSettingsFragment
         glicSwitch.setOnPreferenceChangeListener(
                 (pref, newValue) -> {
                     boolean enabled = (boolean) newValue;
-                    BottomBarConfigUtils.setGlicButtonEnabled(enabled);
+                    BottomBarConfigUtils.setGlicButtonEnabled(getProfile(), enabled);
                     RecordUserAction.record(
                             enabled
                                     ? USER_ACTION_GLIC_BUTTON_ENABLED
@@ -433,7 +433,7 @@ public class AppearanceSettingsFragment extends ChromeBaseSettingsFragment
         notifyPreferencesUpdated();
         glicSwitch.setChecked(
                 !GlicEnabling.isDisabledByPolicy(getProfile())
-                        && BottomBarConfigUtils.isGlicButtonEnabled());
+                        && BottomBarConfigUtils.isGlicButtonEnabled(getProfile()));
     }
 
     /**

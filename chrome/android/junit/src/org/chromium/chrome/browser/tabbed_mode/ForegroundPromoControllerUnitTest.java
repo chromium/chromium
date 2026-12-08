@@ -47,6 +47,7 @@ import org.chromium.chrome.browser.lifecycle.ActivityLifecycleDispatcher;
 import org.chromium.chrome.browser.lifecycle.ActivityLifecycleDispatcher.ActivityState;
 import org.chromium.chrome.browser.preferences.ChromePreferenceKeys;
 import org.chromium.chrome.browser.preferences.ChromeSharedPreferences;
+import org.chromium.chrome.browser.preferences.Pref;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.tips.TipsOptInCoordinator;
 import org.chromium.chrome.browser.tips.TipsUtils;
@@ -58,6 +59,8 @@ import org.chromium.components.browser_ui.bottomsheet.BottomSheetController;
 import org.chromium.components.feature_engagement.EventConstants;
 import org.chromium.components.feature_engagement.FeatureConstants;
 import org.chromium.components.feature_engagement.Tracker;
+import org.chromium.components.prefs.PrefService;
+import org.chromium.components.user_prefs.UserPrefs;
 import org.chromium.ui.base.TestActivity;
 
 import java.util.ArrayList;
@@ -100,6 +103,7 @@ public class ForegroundPromoControllerUnitTest {
     @Captor private ArgumentCaptor<Callback<Boolean>> mTrackerInitializedCallback;
     @Captor private ArgumentCaptor<InactivityObserver> mInactivityObserver;
 
+    private final PrefService mPrefService = PrefService.createForTesting();
     private Activity mActivity;
     private Supplier<Profile> mProfileSupplier;
     private Supplier<BottomSheetController> mBottomSheetControllerSupplier;
@@ -123,6 +127,9 @@ public class ForegroundPromoControllerUnitTest {
                 .when(mActivityLifecycleDispatcher)
                 .getCurrentActivityState();
 
+        doReturn(mProfile).when(mProfile).getOriginalProfile();
+        UserPrefs.setPrefServiceForTesting(mProfile, mPrefService);
+
         TrackerFactory.setTrackerForTests(mTracker);
         GlicEnabling.setEnabledForTesting(false);
     }
@@ -135,7 +142,6 @@ public class ForegroundPromoControllerUnitTest {
         TrackerFactory.setTrackerForTests(null);
         GlicEnabling.setEnabledForTesting(false);
         GlicNavigationUtils.setLauncher(null);
-        ChromeSharedPreferences.getInstance().removeKey(ChromePreferenceKeys.GLIC_PROMO_ACCEPTED);
         ChromeSharedPreferences.getInstance()
                 .removeKey(ChromePreferenceKeys.ADAPTIVE_TOOLBAR_CUSTOMIZATION_SETTINGS);
     }
@@ -234,7 +240,7 @@ public class ForegroundPromoControllerUnitTest {
                         .build();
         pauseActivity();
         // Showing the Glic promo marks it as evaluated; clear that so it wins again.
-        ChromeSharedPreferences.getInstance().removeKey(ChromePreferenceKeys.GLIC_PROMO_ACCEPTED);
+        mPrefService.clearPref(Pref.GLIC_PROMO_ACCEPTED);
         observer.onForegrounded(TIME_IN_BACKGROUND_MS);
         resumeActivity();
         warmStartWatcher.assertExpected();
@@ -492,7 +498,7 @@ public class ForegroundPromoControllerUnitTest {
         createController();
 
         GlicEnabling.setEnabledForTesting(true);
-        ChromeSharedPreferences.getInstance().removeKey(ChromePreferenceKeys.GLIC_PROMO_ACCEPTED);
+        mPrefService.clearPref(Pref.GLIC_PROMO_ACCEPTED);
 
         // Mock tracker wouldTriggerHelpUi to return true.
         doReturn(true)
@@ -505,9 +511,7 @@ public class ForegroundPromoControllerUnitTest {
 
         mController.maybeShowGlicPromo();
 
-        assertTrue(
-                ChromeSharedPreferences.getInstance()
-                        .readBoolean(ChromePreferenceKeys.GLIC_PROMO_ACCEPTED, false));
+        assertTrue(mPrefService.getBoolean(Pref.GLIC_PROMO_ACCEPTED));
         // Toolbar should be manually overridden to GLIC.
         assertEquals(
                 AdaptiveToolbarButtonVariant.GLIC, AdaptiveToolbarPrefs.getCustomizationSetting());
@@ -523,7 +527,7 @@ public class ForegroundPromoControllerUnitTest {
         createController();
 
         GlicEnabling.setEnabledForTesting(true);
-        ChromeSharedPreferences.getInstance().removeKey(ChromePreferenceKeys.GLIC_PROMO_ACCEPTED);
+        mPrefService.clearPref(Pref.GLIC_PROMO_ACCEPTED);
 
         // Mock tracker wouldTriggerHelpUi to return true.
         doReturn(true)
@@ -536,9 +540,7 @@ public class ForegroundPromoControllerUnitTest {
 
         mController.maybeShowGlicPromo();
 
-        assertFalse(
-                ChromeSharedPreferences.getInstance()
-                        .readBoolean(ChromePreferenceKeys.GLIC_PROMO_ACCEPTED, false));
+        assertFalse(mPrefService.getBoolean(Pref.GLIC_PROMO_ACCEPTED));
         // Toolbar should still be NEW_TAB.
         assertEquals(
                 AdaptiveToolbarButtonVariant.NEW_TAB,
@@ -555,7 +557,7 @@ public class ForegroundPromoControllerUnitTest {
         createController();
 
         GlicEnabling.setEnabledForTesting(true);
-        ChromeSharedPreferences.getInstance().removeKey(ChromePreferenceKeys.GLIC_PROMO_ACCEPTED);
+        mPrefService.clearPref(Pref.GLIC_PROMO_ACCEPTED);
 
         // Mock tracker wouldTriggerHelpUi to return false.
         doReturn(false)
@@ -568,9 +570,7 @@ public class ForegroundPromoControllerUnitTest {
 
         mController.maybeShowGlicPromo();
 
-        assertFalse(
-                ChromeSharedPreferences.getInstance()
-                        .readBoolean(ChromePreferenceKeys.GLIC_PROMO_ACCEPTED, false));
+        assertFalse(mPrefService.getBoolean(Pref.GLIC_PROMO_ACCEPTED));
         // Toolbar should still be AUTO.
         assertEquals(
                 AdaptiveToolbarButtonVariant.AUTO, AdaptiveToolbarPrefs.getCustomizationSetting());
@@ -586,7 +586,7 @@ public class ForegroundPromoControllerUnitTest {
         createController();
 
         GlicEnabling.setEnabledForTesting(true);
-        ChromeSharedPreferences.getInstance().removeKey(ChromePreferenceKeys.GLIC_PROMO_ACCEPTED);
+        mPrefService.clearPref(Pref.GLIC_PROMO_ACCEPTED);
         FeatureOverrides.overrideParam(ChromeFeatureList.GLIC, "glic-bottom-sheet-promo", false);
 
         // Mock tracker wouldTriggerHelpUi to return false.
@@ -600,9 +600,7 @@ public class ForegroundPromoControllerUnitTest {
 
         mController.maybeShowGlicPromo();
 
-        assertFalse(
-                ChromeSharedPreferences.getInstance()
-                        .readBoolean(ChromePreferenceKeys.GLIC_PROMO_ACCEPTED, false));
+        assertFalse(mPrefService.getBoolean(Pref.GLIC_PROMO_ACCEPTED));
         // Toolbar should still be AUTO.
         assertEquals(
                 AdaptiveToolbarButtonVariant.AUTO, AdaptiveToolbarPrefs.getCustomizationSetting());
@@ -618,13 +616,10 @@ public class ForegroundPromoControllerUnitTest {
         createController();
 
         GlicEnabling.setEnabledForTesting(false);
-        ChromeSharedPreferences.getInstance()
-                .writeBoolean(ChromePreferenceKeys.GLIC_PROMO_ACCEPTED, true);
+        mPrefService.setBoolean(Pref.GLIC_PROMO_ACCEPTED, true);
         assertFalse(mController.maybeShowGlicPromo());
 
-        assertFalse(
-                ChromeSharedPreferences.getInstance()
-                        .contains(ChromePreferenceKeys.GLIC_PROMO_ACCEPTED));
+        assertFalse(mPrefService.hasPrefPath(Pref.GLIC_PROMO_ACCEPTED));
     }
 
     @Test

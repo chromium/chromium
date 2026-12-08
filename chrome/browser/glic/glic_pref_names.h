@@ -292,6 +292,20 @@ inline constexpr char kGlicWayfindingCueCount[] = "glic.wayfinding.cue_count";
 inline constexpr char kGlicWayfindingLastCueTime[] =
     "glic.wayfinding.last_cue_time";
 
+#if BUILDFLAG(IS_ANDROID)
+// Boolean that records the outcome of the Glic toolbar button promo: false once
+// the promo has been shown, true once it was accepted (or the Glic toolbar
+// button was auto-pinned). Unset if the promo has not been evaluated yet.
+// Migrated from the Android SharedPreferences key "Chrome.Glic.PromoAccepted".
+inline constexpr char kGlicPromoAccepted[] = "glic.promo_accepted";
+
+// Boolean that is true if the user has enabled the Glic button in the bottom
+// bar. Migrated from the Android SharedPreferences key
+// "Chrome.BottomBar.GlicButtonEnabled".
+inline constexpr char kBottomBarGlicButtonEnabled[] =
+    "bottom_bar.glic_button_enabled";
+#endif  // BUILDFLAG(IS_ANDROID)
+
 #if BUILDFLAG(IS_MAC)
 inline constexpr char kGlicUseAltOSIcon[] = "glic.use_alt_os_icon";
 #endif

@@ -18,10 +18,13 @@ import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.preferences.ChromePreferenceKeys;
 import org.chromium.chrome.browser.preferences.ChromeSharedPreferences;
+import org.chromium.chrome.browser.preferences.Pref;
+import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.ui.native_page.NativePage;
 import org.chromium.components.embedder_support.util.UrlConstants;
 import org.chromium.components.embedder_support.util.UrlUtilities;
+import org.chromium.components.user_prefs.UserPrefs;
 import org.chromium.ui.base.DeviceFormFactor;
 
 import java.lang.annotation.Retention;
@@ -427,17 +430,23 @@ public class BottomBarConfigUtils {
         return ChromeFeatureList.sAndroidBottomBarShowGlicSettingToggle.getValue();
     }
 
-    /** Returns whether the GLIC button is enabled by the user in the bottom bar. */
-    public static boolean isGlicButtonEnabled() {
+    /**
+     * Returns whether the GLIC button is enabled by the user in the bottom bar. The setting is
+     * shared with incognito, so it is read from the original profile's prefs.
+     */
+    public static boolean isGlicButtonEnabled(Profile profile) {
         if (!isGlicSettingToggleParamEnabled()) return true;
-        return ChromeSharedPreferences.getInstance()
-                .readBoolean(ChromePreferenceKeys.BOTTOM_BAR_GLIC_BUTTON_ENABLED, true);
+        return UserPrefs.get(profile.getOriginalProfile())
+                .getBoolean(Pref.BOTTOM_BAR_GLIC_BUTTON_ENABLED);
     }
 
-    /** Sets whether the GLIC button is enabled in the bottom bar. */
-    public static void setGlicButtonEnabled(boolean enabled) {
-        ChromeSharedPreferences.getInstance()
-                .writeBoolean(ChromePreferenceKeys.BOTTOM_BAR_GLIC_BUTTON_ENABLED, enabled);
+    /**
+     * Sets whether the GLIC button is enabled in the bottom bar. The setting is shared with
+     * incognito, so it is written to the original profile's prefs.
+     */
+    public static void setGlicButtonEnabled(Profile profile, boolean enabled) {
+        UserPrefs.get(profile.getOriginalProfile())
+                .setBoolean(Pref.BOTTOM_BAR_GLIC_BUTTON_ENABLED, enabled);
     }
 
     /**

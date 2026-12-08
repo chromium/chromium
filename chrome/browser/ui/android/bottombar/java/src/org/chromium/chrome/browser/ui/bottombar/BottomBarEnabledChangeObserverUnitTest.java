@@ -66,7 +66,7 @@ public class BottomBarEnabledChangeObserverUnitTest {
         mObserver.onDestroy();
         ChromeSharedPreferences.getInstance().removeKey(ChromePreferenceKeys.BOTTOM_BAR_ENABLED);
         ChromeSharedPreferences.getInstance()
-                .removeKey(ChromePreferenceKeys.BOTTOM_BAR_GLIC_BUTTON_ENABLED);
+                .removeKey(ChromePreferenceKeys.BOTTOM_BAR_DEFAULT_PIN_STATE);
     }
 
     @Test
@@ -185,7 +185,9 @@ public class BottomBarEnabledChangeObserverUnitTest {
     @Test
     public void testIgnoresOtherKeys() {
         ChromeSharedPreferences.getInstance()
-                .writeBoolean(ChromePreferenceKeys.BOTTOM_BAR_GLIC_BUTTON_ENABLED, false);
+                .writeInt(
+                        ChromePreferenceKeys.BOTTOM_BAR_DEFAULT_PIN_STATE,
+                        BottomBarConfigUtils.DefaultPinState.KEPT_OFF);
 
         verify(mRecreateCallback, never()).run();
     }

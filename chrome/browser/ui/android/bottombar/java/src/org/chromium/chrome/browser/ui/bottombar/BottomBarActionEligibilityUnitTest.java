@@ -28,9 +28,12 @@ import org.chromium.build.annotations.NullMarked;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.glic.GlicEnabling;
 import org.chromium.chrome.browser.glic.GlicEnablingJni;
+import org.chromium.chrome.browser.preferences.Pref;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.ui.actions.ActionId;
 import org.chromium.chrome.browser.ui.bottombar.BottomBarMetrics.GlicIneligibilityReason;
+import org.chromium.components.prefs.PrefService;
+import org.chromium.components.user_prefs.UserPrefs;
 
 /** Unit tests for {@link BottomBarActionEligibility}. */
 @NullMarked
@@ -41,11 +44,16 @@ public class BottomBarActionEligibilityUnitTest {
     @Mock private Profile mProfile;
     @Mock private GlicEnabling.Natives mGlicEnablingJniMock;
 
+    private final PrefService mPrefService = PrefService.createForTesting();
+
     @Before
     public void setUp() {
         GlicEnablingJni.setInstanceForTesting(mGlicEnablingJniMock);
         when(mProfile.getOriginalProfile()).thenReturn(mProfile);
         BottomBarActionEligibility.setCachedCandidateExtraActionForTesting(null);
+        // Registered default of prefs::kBottomBarGlicButtonEnabled.
+        mPrefService.setBoolean(Pref.BOTTOM_BAR_GLIC_BUTTON_ENABLED, true);
+        UserPrefs.setPrefServiceForTesting(mProfile, mPrefService);
     }
 
     @Test
@@ -79,7 +87,7 @@ public class BottomBarActionEligibilityUnitTest {
     public void testGetCandidateExtraAction_GlicButtonDisabledByUser_ReturnsActionNone() {
         when(mGlicEnablingJniMock.isEnabledForProfile(any())).thenReturn(true);
 
-        BottomBarConfigUtils.setGlicButtonEnabled(false);
+        BottomBarConfigUtils.setGlicButtonEnabled(mProfile, false);
         assertEquals(
                 BottomBarActionEligibility.ACTION_NONE,
                 BottomBarActionEligibility.getCandidateExtraAction(mProfile));
@@ -94,7 +102,7 @@ public class BottomBarActionEligibilityUnitTest {
     public void testGetCandidateExtraAction_GlicButtonEnabledByUser_ReturnsGlic() {
         when(mGlicEnablingJniMock.isEnabledForProfile(any())).thenReturn(true);
 
-        BottomBarConfigUtils.setGlicButtonEnabled(true);
+        BottomBarConfigUtils.setGlicButtonEnabled(mProfile, true);
         assertEquals(ActionId.GLIC, BottomBarActionEligibility.getCandidateExtraAction(mProfile));
     }
 
@@ -213,7 +221,7 @@ public class BottomBarActionEligibilityUnitTest {
         BottomBarActionEligibility.getCandidateExtraAction(mProfile);
 
         when(mGlicEnablingJniMock.isEnabledForProfile(any())).thenReturn(true);
-        BottomBarConfigUtils.setGlicButtonEnabled(false);
+        BottomBarConfigUtils.setGlicButtonEnabled(mProfile, false);
         BottomBarActionEligibility.getCandidateExtraAction(mProfile);
 
         noRecordWatcher.assertExpected();
@@ -233,7 +241,7 @@ public class BottomBarActionEligibilityUnitTest {
 
         // 2. User disabled in settings -> GLIC UserDisabledInSettings recorded.
         when(mGlicEnablingJniMock.isEnabledForProfile(any())).thenReturn(true);
-        BottomBarConfigUtils.setGlicButtonEnabled(false);
+        BottomBarConfigUtils.setGlicButtonEnabled(mProfile, false);
         var glicUserDisabledWatcher =
                 HistogramWatcher.newSingleRecordWatcher(
                         "Android.BottomBar.Glic.IneligibilityReason",
@@ -242,7 +250,7 @@ public class BottomBarActionEligibilityUnitTest {
         glicUserDisabledWatcher.assertExpected();
 
         // 3. GLIC eligible -> no ineligibility reason recorded.
-        BottomBarConfigUtils.setGlicButtonEnabled(/* enabled= */ true);
+        BottomBarConfigUtils.setGlicButtonEnabled(mProfile, /* enabled= */ true);
         var glicEligibleWatcher =
                 HistogramWatcher.newBuilder()
                         .expectNoRecords("Android.BottomBar.Glic.IneligibilityReason")

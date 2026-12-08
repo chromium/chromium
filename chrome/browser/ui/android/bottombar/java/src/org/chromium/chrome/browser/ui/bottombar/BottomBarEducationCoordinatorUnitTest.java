@@ -64,6 +64,7 @@ import org.chromium.chrome.browser.glic.GlicEnabling;
 import org.chromium.chrome.browser.glic.GlicEnablingJni;
 import org.chromium.chrome.browser.preferences.ChromePreferenceKeys;
 import org.chromium.chrome.browser.preferences.ChromeSharedPreferences;
+import org.chromium.chrome.browser.preferences.Pref;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.settings.SettingsNavigationFactory;
 import org.chromium.chrome.browser.ui.actions.ActionId;
@@ -75,6 +76,8 @@ import org.chromium.components.browser_ui.widget.scrim.ScrimManager;
 import org.chromium.components.browser_ui.widget.textbubble.TextBubble;
 import org.chromium.components.feature_engagement.FeatureConstants;
 import org.chromium.components.feature_engagement.Tracker;
+import org.chromium.components.prefs.PrefService;
+import org.chromium.components.user_prefs.UserPrefs;
 import org.chromium.ui.accessibility.AccessibilityState;
 import org.chromium.ui.accessibility.FakeAccessibilityStateDelegate;
 import org.chromium.ui.base.TestActivity;
@@ -122,6 +125,8 @@ public class BottomBarEducationCoordinatorUnitTest {
     @Mock private BrowserControlsVisibilityManager mVisibilityManager;
     private BrowserStateBrowserControlsVisibilityDelegate mVisibilityDelegate;
     @Mock private Profile mProfile;
+
+    private final PrefService mPrefService = PrefService.createForTesting();
     @Mock private Tracker mTracker;
 
     private Activity mActivity;
@@ -136,6 +141,9 @@ public class BottomBarEducationCoordinatorUnitTest {
 
     @Before
     public void setUp() {
+        // Registered default of prefs::kBottomBarGlicButtonEnabled.
+        mPrefService.setBoolean(Pref.BOTTOM_BAR_GLIC_BUTTON_ENABLED, true);
+        UserPrefs.setPrefServiceForTesting(mProfile, mPrefService);
         mActivityScenarioRule.getScenario().onActivity(activity -> mActivity = activity);
         mContext = mActivity;
 

@@ -574,13 +574,13 @@ public class GlicSettings extends ChromeBaseSettingsFragment {
                 } else {
                     bottomBarButtonTogglePref.setEnabled(true);
                     bottomBarButtonTogglePref.setChecked(
-                            BottomBarConfigUtils.isGlicButtonEnabled());
+                            BottomBarConfigUtils.isGlicButtonEnabled(getProfile()));
                 }
                 if (attachListener) {
                     bottomBarButtonTogglePref.setOnPreferenceChangeListener(
                             (preference, newValue) -> {
                                 boolean enabled = (boolean) newValue;
-                                BottomBarConfigUtils.setGlicButtonEnabled(enabled);
+                                BottomBarConfigUtils.setGlicButtonEnabled(getProfile(), enabled);
                                 if (enabled) {
                                     RecordUserAction.record(
                                             "Glic.Settings.BottomBarGlicButton.Enabled");
@@ -666,7 +666,7 @@ public class GlicSettings extends ChromeBaseSettingsFragment {
     private static @StringRes int getGeminiShortcutSummaryRes(Context context, Profile profile) {
         if (GlicEnabling.isDisabledByPolicy(profile)) return R.string.text_off;
         if (BottomBarConfigUtils.isBottomBarEnabled(context)) {
-            return BottomBarConfigUtils.isGlicButtonEnabled()
+            return BottomBarConfigUtils.isGlicButtonEnabled(profile)
                     ? R.string.settings_show_gemini_shortcut_in_toolbar
                     : R.string.text_off;
         }
