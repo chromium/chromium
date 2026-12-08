@@ -58,11 +58,10 @@ function sanitizeLinks(element) {
   const unwrapElement = (el) => {
     const parent = el.parentNode;
     if (parent) {
-      // Iterate through the link's child nodes and move them to the parent.
-      // Using a spread operator to create a copy, as childNodes is a live
-      // list.
+      // Use Node.prototype.insertBefore directly so an HTMLFormElement parent
+      // with a named child (e.g. <img name="insertBefore">) cannot clobber it.
       [...el.childNodes].forEach(node => {
-        parent.insertBefore(node, el);
+        Node.prototype.insertBefore.call(parent, node, el);
       });
 
       // Remove the original anchor tag.

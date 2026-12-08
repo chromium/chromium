@@ -310,6 +310,20 @@ suite('ContentProcessing.sanitizeLinks', function() {
         assert.equal(links[0].id, 'placeholder');
         assert.isTrue(testContainer.textContent.includes('Empty'));
       });
+
+  test(
+      'sanitizeLinks should unwrap invalid links inside a form clobbering ' +
+          'insertBefore',
+      async function() {
+        const {assert} = await import('./index.js');
+        testContainer.innerHTML = '<form><img name="insertBefore">' +
+            '<a href="javascript:void(0)">First Bad</a>' +
+            '<a href="javascript:void(0)">Second Bad</a></form>';
+        sanitizeLinks(testContainer);
+        assert.equal(testContainer.querySelectorAll('a').length, 0);
+        assert.isTrue(testContainer.textContent.includes('First Bad'));
+        assert.isTrue(testContainer.textContent.includes('Second Bad'));
+      });
 });
 
 suite('ContentProcessing.removeExtraneousElementsFrom', function() {
