@@ -172,6 +172,12 @@ class CONTENT_EXPORT TouchSelectionControllerClientAura
   // Factory used for cancelling in-flight OpenMenu requests.
   base::WeakPtrFactory<TouchSelectionControllerClientAura>
       menu_request_weak_ptr_factory_{this};
+
+  // Used only to detect that `this` was destroyed during a call that can
+  // synchronously tear down the owning view, such as closing the quick menu.
+  // Never invalidated before destruction.
+  base::WeakPtrFactory<TouchSelectionControllerClientAura> weak_ptr_factory_{
+      this};
 };
 
 }  // namespace content

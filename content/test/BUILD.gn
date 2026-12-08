@@ -3852,6 +3852,7 @@ test("content_unittests") {
       "//ui/aura_extra",
       "//ui/base/dragdrop:types",
       "//ui/base/dragdrop/mojom",
+      "//ui/touch_selection",
       "//ui/wm",
     ]
   } else {

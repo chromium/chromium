@@ -56,6 +56,7 @@
 #include "content/browser/renderer_host/delegated_frame_host_client_aura.h"
 #include "content/browser/renderer_host/frame_token_message_queue.h"
 #include "content/browser/renderer_host/frame_tree.h"
+#include "content/browser/renderer_host/input/touch_selection_controller_client_aura.h"
 #include "content/browser/renderer_host/overscroll_controller.h"
 #include "content/browser/renderer_host/overscroll_controller_delegate.h"
 #include "content/browser/renderer_host/render_frame_metadata_provider_impl.h"
@@ -151,6 +152,8 @@
 #include "ui/gfx/geometry/point_conversions.h"
 #include "ui/gfx/geometry/rect.h"
 #include "ui/gfx/selection_bound.h"
+#include "ui/touch_selection/touch_selection_controller.h"
+#include "ui/touch_selection/touch_selection_menu_runner.h"
 #include "ui/wm/core/coordinate_conversion.h"
 #include "ui/wm/core/default_screen_position_client.h"
 #include "ui/wm/core/shadow_types.h"
@@ -10762,6 +10765,221 @@ TEST_F(RenderWidgetHostViewAuraTest,
   ParentHostView(view_, parent_view_);
   EXPECT_TRUE(base::test::RunUntil(
       [&]() { return widget_host_->visual_properties().size() == 2u; }));
+}
+
+namespace {
+
+class CallbackTouchSelectionMenuRunner : public ui::TouchSelectionMenuRunner {
+ public:
+  explicit CallbackTouchSelectionMenuRunner(base::RepeatingClosure on_close)
+      : on_close_(std::move(on_close)) {}
+  ~CallbackTouchSelectionMenuRunner() override = default;
+
+  bool IsMenuAvailable(const ui::TouchSelectionMenuClient* client,
+                       bool can_paste) const override {
+    return true;
+  }
+
+  void OpenMenu(base::WeakPtr<ui::TouchSelectionMenuClient> client,
+                const gfx::Rect& anchor_rect,
+                const gfx::Size& handle_image_size,
+                aura::Window* context,
+                bool can_paste) override {
+    is_running_ = true;
+    ++open_count_;
+  }
+
+  void CloseMenu() override {
+    is_running_ = false;
+    ++close_count_;
+    if (on_close_) {
+      on_close_.Run();
+    }
+  }
+
+  bool IsRunning() const override { return is_running_; }
+
+  void set_is_running(bool is_running) { is_running_ = is_running; }
+  int close_count() const { return close_count_; }
+  int open_count() const { return open_count_; }
+
+ private:
+  base::RepeatingClosure on_close_;
+  bool is_running_ = false;
+  int close_count_ = 0;
+  int open_count_ = 0;
+};
+
+void SendTouchPressAndRelease(RenderWidgetHostViewAura* view,
+                              const gfx::Point& location) {
+  ui::TouchEvent press(ui::EventType::kTouchPressed, location,
+                       ui::EventTimeForNow(),
+                       ui::PointerDetails(ui::EventPointerType::kTouch, 0));
+  view->OnTouchEvent(&press);
+  ui::TouchEvent release(ui::EventType::kTouchReleased, location,
+                         ui::EventTimeForNow(),
+                         ui::PointerDetails(ui::EventPointerType::kTouch, 0));
+  view->OnTouchEvent(&release);
+}
+
+cc::RenderFrameMetadata MakeCenterSelectionMetadata() {
+  cc::RenderFrameMetadata metadata;
+  metadata.selection.start.set_type(gfx::SelectionBound::CENTER);
+  metadata.selection.start.SetEdge(gfx::PointF(20, 10), gfx::PointF(20, 30));
+  metadata.selection.start.SetVisibleEdge(gfx::PointF(20, 10),
+                                          gfx::PointF(20, 30));
+  metadata.selection.start.set_visible(true);
+  metadata.selection.end = metadata.selection.start;
+  return metadata;
+}
+
+}  // namespace
+
+TEST_F(RenderWidgetHostViewAuraTest,
+       PopupSelectionUpdateSurvivesCloseMenuDestroy) {
+  parent_view_->SetBounds(gfx::Rect(10, 10, 400, 400));
+  parent_view_->Focus();
+  ASSERT_TRUE(parent_view_->HasFocus());
+
+  InitViewForPopup(parent_view_, gfx::Rect(10, 10, 100, 100));
+
+  aura::Window* popup_window = view_->GetNativeView();
+  TestWindowObserver observer(popup_window);
+
+  // Send a touch press and tap so TouchSelectionController enables touch
+  // handles on the next selection bounds update from frame metadata.
+  SendTouchPressAndRelease(view_, gfx::Point(20, 20));
+  view_->selection_controller()->HandleTapEvent(gfx::PointF(20, 20), 1);
+
+  CallbackTouchSelectionMenuRunner menu_runner(
+      base::BindLambdaForTesting([&]() {
+        // Closing the active quick menu triggers parent focus loss, which
+        // synchronously shuts down and destroys the popup view.
+        parent_view_->OnWindowFocused(/*gained_focus=*/nullptr,
+                                      parent_view_->GetNativeView());
+      }));
+  menu_runner.set_is_running(true);
+
+  view_->SetRenderFrameMetadata(MakeCenterSelectionMetadata());
+
+  FakeRenderWidgetHostViewAura* popup_view = view_.ExtractAsDangling();
+  widget_host_ = nullptr;  // Owned by `popup_view`.
+
+  popup_view->OnRenderFrameMetadataChangedAfterActivation(
+      base::TimeTicks::Now());
+
+  EXPECT_EQ(1, menu_runner.close_count());
+  EXPECT_TRUE(observer.destroyed());
+}
+
+// Same as above, but for INSERTION_HANDLE_MOVED: the insertion handle is
+// already shown, and a later frame moves the caret while a quick menu is
+// running.
+TEST_F(RenderWidgetHostViewAuraTest,
+       PopupInsertionHandleMovedSurvivesCloseMenuDestroy) {
+  parent_view_->SetBounds(gfx::Rect(10, 10, 400, 400));
+  parent_view_->Focus();
+  ASSERT_TRUE(parent_view_->HasFocus());
+
+  InitViewForPopup(parent_view_, gfx::Rect(10, 10, 100, 100));
+
+  aura::Window* popup_window = view_->GetNativeView();
+  TestWindowObserver observer(popup_window);
+
+  SendTouchPressAndRelease(view_, gfx::Point(20, 20));
+  view_->selection_controller()->HandleTapEvent(gfx::PointF(20, 20), 1);
+
+  CallbackTouchSelectionMenuRunner menu_runner(
+      base::BindLambdaForTesting([&]() {
+        parent_view_->OnWindowFocused(/*gained_focus=*/nullptr,
+                                      parent_view_->GetNativeView());
+      }));
+
+  // Show the insertion handle. No menu is running yet, so nothing is closed
+  // and the popup stays alive.
+  view_->SetRenderFrameMetadata(MakeCenterSelectionMetadata());
+  view_->OnRenderFrameMetadataChangedAfterActivation(base::TimeTicks::Now());
+  ASSERT_EQ(ui::TouchSelectionController::ActiveStatus::kInsertionActive,
+            view_->selection_controller()->active_status());
+  ASSERT_EQ(0, menu_runner.close_count());
+
+  // Move the caret while a quick menu is running.
+  menu_runner.set_is_running(true);
+  cc::RenderFrameMetadata moved_metadata = MakeCenterSelectionMetadata();
+  moved_metadata.selection.start.SetEdge(gfx::PointF(40, 10),
+                                         gfx::PointF(40, 30));
+  moved_metadata.selection.start.SetVisibleEdge(gfx::PointF(40, 10),
+                                                gfx::PointF(40, 30));
+  moved_metadata.selection.end = moved_metadata.selection.start;
+  view_->SetRenderFrameMetadata(moved_metadata);
+
+  FakeRenderWidgetHostViewAura* popup_view = view_.ExtractAsDangling();
+  widget_host_ = nullptr;  // Owned by `popup_view`.
+
+  popup_view->OnRenderFrameMetadataChangedAfterActivation(
+      base::TimeTicks::Now());
+
+  EXPECT_EQ(1, menu_runner.close_count());
+  EXPECT_TRUE(observer.destroyed());
+}
+
+// Same as above, but for INSERTION_HANDLE_DRAG_STOPPED, sent when the ack for
+// the end of a swipe-to-move-cursor gesture arrives while a quick menu is
+// running. The acks go through GestureEventAck(), as they do in production.
+TEST_F(RenderWidgetHostViewAuraTest,
+       PopupSwipeToMoveCursorEndSurvivesCloseMenuDestroy) {
+  parent_view_->SetBounds(gfx::Rect(10, 10, 400, 400));
+  parent_view_->Focus();
+  ASSERT_TRUE(parent_view_->HasFocus());
+
+  InitViewForPopup(parent_view_, gfx::Rect(10, 10, 100, 100));
+
+  aura::Window* popup_window = view_->GetNativeView();
+  TestWindowObserver observer(popup_window);
+
+  SendTouchPressAndRelease(view_, gfx::Point(20, 20));
+  view_->selection_controller()->HandleTapEvent(gfx::PointF(20, 20), 1);
+
+  CallbackTouchSelectionMenuRunner menu_runner(
+      base::BindLambdaForTesting([&]() {
+        parent_view_->OnWindowFocused(/*gained_focus=*/nullptr,
+                                      parent_view_->GetNativeView());
+      }));
+
+  view_->SetRenderFrameMetadata(MakeCenterSelectionMetadata());
+  view_->OnRenderFrameMetadataChangedAfterActivation(base::TimeTicks::Now());
+  ASSERT_EQ(ui::TouchSelectionController::ActiveStatus::kInsertionActive,
+            view_->selection_controller()->active_status());
+  ASSERT_EQ(0, menu_runner.close_count());
+
+  // Start the swipe-to-move-cursor gesture. No menu is running yet, so nothing
+  // is closed and the popup stays alive.
+  blink::WebGestureEvent scroll_begin =
+      blink::SyntheticWebGestureEventBuilder::Build(
+          blink::WebInputEvent::Type::kGestureScrollBegin,
+          blink::WebGestureDevice::kTouchscreen);
+  scroll_begin.data.scroll_begin.cursor_control = true;
+  view_->GestureEventAck(
+      scroll_begin, blink::mojom::InputEventResultSource::kCompositorThread,
+      blink::mojom::InputEventResultState::kConsumed);
+  ASSERT_EQ(0, menu_runner.close_count());
+
+  // End the gesture while a quick menu is running.
+  menu_runner.set_is_running(true);
+
+  FakeRenderWidgetHostViewAura* popup_view = view_.ExtractAsDangling();
+  widget_host_ = nullptr;  // Owned by `popup_view`.
+
+  blink::WebGestureEvent scroll_end =
+      blink::SyntheticWebGestureEventBuilder::Build(
+          blink::WebInputEvent::Type::kGestureScrollEnd,
+          blink::WebGestureDevice::kTouchscreen);
+  popup_view->GestureEventAck(
+      scroll_end, blink::mojom::InputEventResultSource::kCompositorThread,
+      blink::mojom::InputEventResultState::kConsumed);
+
+  EXPECT_EQ(1, menu_runner.close_count());
+  EXPECT_TRUE(observer.destroyed());
 }
 
 }  // namespace content

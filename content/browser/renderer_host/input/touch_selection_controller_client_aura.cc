@@ -6,6 +6,7 @@
 
 #include "base/functional/bind.h"
 #include "base/memory/raw_ptr.h"
+#include "base/memory/weak_ptr.h"
 #include "base/observer_list.h"
 #include "content/browser/renderer_host/render_widget_host_delegate.h"
 #include "content/browser/renderer_host/render_widget_host_impl.h"
@@ -368,7 +369,15 @@ void TouchSelectionControllerClientAura::UpdateQuickMenu() {
   // Hide the quick menu if there is any. This should happen even if the menu
   // should be shown again, in order to update its location or content.
   if (menu_is_showing) {
+    // The menu runner is shared by all windows. Closing the menu can
+    // synchronously move or blur another window, which can tear down the view
+    // that owns `this`, destroying or detaching `this`.
+    base::WeakPtr<TouchSelectionControllerClientAura> weak_this =
+        weak_ptr_factory_.GetWeakPtr();
     ui::TouchSelectionMenuRunner::GetInstance()->CloseMenu();
+    if (!weak_this || !rwhva_) {
+      return;
+    }
   } else {
     quick_menu_timer_.Stop();
   }
@@ -491,6 +500,10 @@ void TouchSelectionControllerClientAura::OnSelectionEvent(
   if (!rwhva_) {
     return;
   }
+  // UpdateQuickMenu() can synchronously destroy or detach `this`. Each branch
+  // below that uses `this` after that call must check first.
+  base::WeakPtr<TouchSelectionControllerClientAura> weak_this =
+      weak_ptr_factory_.GetWeakPtr();
   // This function (implicitly) uses active_menu_client_, so we don't go to the
   // active view for this.
   switch (event) {
@@ -499,6 +512,9 @@ void TouchSelectionControllerClientAura::OnSelectionEvent(
       [[fallthrough]];
     case ui::INSERTION_HANDLE_SHOWN:
       UpdateQuickMenu();
+      if (!weak_this || !rwhva_) {
+        return;
+      }
       env_event_observer_ = std::make_unique<EnvEventObserver>(
           rwhva_->selection_controller(), rwhva_->GetNativeView());
       break;
@@ -517,11 +533,17 @@ void TouchSelectionControllerClientAura::OnSelectionEvent(
     case ui::INSERTION_HANDLE_DRAG_STOPPED:
       handle_drag_in_progress_ = false;
       UpdateQuickMenu();
+      if (!weak_this || !rwhva_) {
+        return;
+      }
       HideMagnifier();
       break;
     case ui::SELECTION_HANDLES_MOVED:
     case ui::INSERTION_HANDLE_MOVED:
       UpdateQuickMenu();
+      if (!weak_this || !rwhva_) {
+        return;
+      }
       if (handle_drag_in_progress_) {
         ShowMagnifier();
       }
