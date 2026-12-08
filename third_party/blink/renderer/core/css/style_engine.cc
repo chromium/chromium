@@ -1223,9 +1223,9 @@ bool StyleEngine::RebuildCSSConnectedFontFaces(
 }
 
 void StyleEngine::UpdateGenericFontFamilySettings() {
-  // FIXME: we should not update generic font family settings when
-  // document is inactive.
-  DCHECK(GetDocument().IsActive());
+  if (!GetDocument().IsActive()) {
+    return;
+  }
 
   if (!font_selector_) {
     return;

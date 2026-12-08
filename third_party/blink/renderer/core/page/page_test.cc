@@ -8,10 +8,17 @@
 #include "base/unguessable_token.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/blink/public/common/features.h"
+#include "third_party/blink/public/platform/generic_font_family.h"
+#include "third_party/blink/renderer/core/css/style_engine.h"
+#include "third_party/blink/renderer/core/dom/document.h"
+#include "third_party/blink/renderer/core/frame/settings.h"
 #include "third_party/blink/renderer/core/loader/empty_clients.h"
 #include "third_party/blink/renderer/core/page/scoped_browsing_context_group_pauser.h"
+#include "third_party/blink/renderer/core/testing/dummy_page_holder.h"
+#include "third_party/blink/renderer/platform/fonts/generic_font_family_settings.h"
 #include "third_party/blink/renderer/platform/scheduler/public/dummy_schedulers.h"
 #include "third_party/blink/renderer/platform/testing/task_environment.h"
+#include "third_party/blink/renderer/platform/weborigin/kurl.h"
 
 namespace blink {
 
@@ -146,6 +153,39 @@ TEST(PageTest, CreateNonOrdinaryColorProviders) {
   ASSERT_TRUE(light_color_provider);
   ASSERT_TRUE(dark_color_provider);
   ASSERT_TRUE(forced_colors_color_provider);
+}
+
+TEST(PageTest, SettingsChangedSkipsInactiveDocument) {
+  test::TaskEnvironment task_environment;
+  auto holder =
+      DummyPageHolder::CreateAndCommitNavigation(KURL("http://example.com/"));
+  Page& page = holder->GetPage();
+  Document& document = holder->GetDocument();
+  ASSERT_TRUE(document.IsActive());
+
+  page.GetSettings().SetDNSPrefetchingEnabled(true);
+  ASSERT_TRUE(document.IsDNSPrefetchEnabled());
+
+  document.Shutdown();
+  ASSERT_FALSE(document.IsActive());
+
+  page.GetSettings().GetGenericFontFamilySettings().Update(
+      GenericFontFamily::kStandard, AtomicString("Ahem"));
+  page.GetSettings().NotifyGenericFontFamilyChange();
+  page.GetSettings().SetDNSPrefetchingEnabled(false);
+  page.GetSettings().SetLoadsImagesAutomatically(false);
+  page.GetSettings().SetAccessibilityFontScaleFactor(2.0f);
+  page.InvalidateColorScheme();
+  page.InvalidatePlatformColors();
+  page.InitialStyleChanged();
+  page.UAStyleChanged();
+
+  // Page::SettingsChanged should skip the inactive document.
+  EXPECT_TRUE(document.IsDNSPrefetchEnabled());
+
+  // Calling UpdateGenericFontFamilySettings directly on an inactive document
+  // should also early-out safely without hitting DCHECK(IsActive()).
+  document.GetStyleEngine().UpdateGenericFontFamilySettings();
 }
 
 }  // namespace blink

@@ -1,0 +1,16 @@
+Tests that closing a page resets font overrides of an OOPIF session without crashing.
+setFontFamilies: {
+    id : <number>
+    result : {
+    }
+    sessionId : <string>
+}
+setFontSizes: {
+    id : <number>
+    result : {
+    }
+    sessionId : <string>
+}
+OOPIF target destroyed
+OOPIF process is alive: 2
+
