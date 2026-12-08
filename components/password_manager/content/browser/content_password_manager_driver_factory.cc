@@ -13,6 +13,7 @@
 #include "components/password_manager/core/browser/password_manager_client.h"
 #include "content/public/browser/navigation_handle.h"
 #include "content/public/browser/render_frame_host.h"
+#include "content/public/browser/render_process_host.h"
 #include "content/public/browser/render_view_host.h"
 #include "content/public/browser/web_contents.h"
 #include "third_party/blink/public/common/features.h"
@@ -58,8 +59,10 @@ void ContentPasswordManagerDriverFactory::BindPasswordManagerDriver(
   if (!factory)
     return;
 
-  factory->GetDriverForFrame(render_frame_host)
-      ->BindPendingReceiver(std::move(pending_receiver));
+  if (ContentPasswordManagerDriver* driver =
+          factory->GetDriverForFrame(render_frame_host)) {
+    driver->BindPendingReceiver(std::move(pending_receiver));
+  }
 }
 
 ContentPasswordManagerDriver*
@@ -67,6 +70,12 @@ ContentPasswordManagerDriverFactory::GetDriverForFrame(
     content::RenderFrameHost* render_frame_host) {
   DCHECK_EQ(web_contents(),
             content::WebContents::FromRenderFrameHost(render_frame_host));
+
+  // Do not create `ContentPasswordManagerDriver`s in PDFs even when Autofill
+  // is enabled there.
+  if (render_frame_host->GetProcess()->IsPdf()) {
+    return nullptr;
+  }
 
   // A RenderFrameHost without a live RenderFrame will never call
   // RenderFrameDeleted(), and the corresponding driver would never be cleaned

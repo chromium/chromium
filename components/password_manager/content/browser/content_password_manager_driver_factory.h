@@ -24,8 +24,8 @@ namespace password_manager {
 
 class ContentPasswordManagerDriver;
 
-// Creates and owns ContentPasswordManagerDrivers. There is one
-// factory per WebContents, and one driver per RenderFrameHost.
+// Creates and owns `ContentPasswordManagerDriver`s. There is one factory per
+// `WebContents`, and at most one driver per `RenderFrameHost`.
 class ContentPasswordManagerDriverFactory
     : public content::WebContentsObserver,
       public content::WebContentsUserData<ContentPasswordManagerDriverFactory> {
@@ -42,8 +42,10 @@ class ContentPasswordManagerDriverFactory
           pending_receiver,
       content::RenderFrameHost* render_frame_host);
 
-  // Note that this may return null if the RenderFrameHost does not have a
-  // live RenderFrame (e.g. it represents a crashed RenderFrameHost).
+  // Note that this may return null if `render_frame_host` does not have a live
+  // `RenderFrame` (e.g. it represents a crashed `RenderFrameHost`), belongs to
+  // a PDF renderer process, or is nested within a fenced frame when
+  // `kFencedFramesAPIChanges` is disabled.
   ContentPasswordManagerDriver* GetDriverForFrame(
       content::RenderFrameHost* render_frame_host,
       base::PassKey<ContentPasswordManagerDriver>) {

@@ -4,12 +4,15 @@
 
 #include "components/password_manager/content/browser/content_password_manager_driver_factory.h"
 
+#include <cstddef>
 #include <memory>
 #include <optional>
 #include <utility>
 
+#include "base/check_deref.h"
 #include "base/memory/weak_ptr.h"
 #include "base/test/scoped_feature_list.h"
+#include "components/autofill/content/common/mojom/autofill_driver.mojom.h"
 #include "components/autofill/core/browser/foundations/test_autofill_client.h"
 #include "components/autofill/core/common/unique_ids.h"
 #include "components/password_manager/content/browser/content_password_manager_driver.h"
@@ -21,12 +24,14 @@
 #include "content/public/browser/render_frame_host.h"
 #include "content/public/common/content_features.h"
 #include "content/public/test/back_forward_cache_util.h"
+#include "content/public/test/mock_render_process_host.h"
 #include "content/public/test/navigation_simulator.h"
 #include "content/public/test/prerender_test_util.h"
 #include "content/public/test/test_renderer_host.h"
 #include "content/public/test/test_utils.h"
 #include "content/public/test/web_contents_tester.h"
 #include "content_password_manager_driver_factory_test_api.h"
+#include "mojo/public/cpp/bindings/associated_remote.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/blink/public/common/features.h"
 #include "url/gurl.h"
@@ -97,13 +102,8 @@ class ContentPasswordManagerDriverFactoryTest
  public:
   void SetUp() override {
     content::RenderViewHostTestHarness::SetUp();
-    factory_ = ContentPasswordManagerDriverFactoryTestApi::Create(
+    ContentPasswordManagerDriverFactory::CreateForWebContents(
         web_contents(), &password_manager_client_);
-  }
-
-  void TearDown() override {
-    factory_.reset();
-    content::RenderViewHostTestHarness::TearDown();
   }
 
   // Navigates `rfh` to `url` and returns the RenderFrameHost that committed.
@@ -115,15 +115,53 @@ class ContentPasswordManagerDriverFactoryTest
     return navigation->GetFinalRenderFrameHost();
   }
 
+  // Navigates the main frame to a document hosted in a PDF renderer process.
+  void NavigateMainFrameToPdf() {
+    auto simulator = content::NavigationSimulator::CreateBrowserInitiated(
+        GURL("https://a.test/test.pdf"), web_contents());
+    simulator->ReadyToCommit();
+    static_cast<content::MockRenderProcessHost*>(
+        simulator->GetFinalRenderFrameHost()->GetProcess())
+        ->SetIsPdf(true);
+    simulator->Commit();
+  }
+
   ContentPasswordManagerDriver* GetDriver(content::RenderFrameHost* rfh) {
-    return ContentPasswordManagerDriverFactoryTestApi::GetDriverForFrame(
-        factory_.get(), rfh);
+    return ContentPasswordManagerDriver::GetForRenderFrameHost(rfh);
+  }
+
+  size_t GetNumDrivers() const {
+    return ContentPasswordManagerDriverFactoryTestApi::num_drivers(CHECK_DEREF(
+        ContentPasswordManagerDriverFactory::FromWebContents(web_contents())));
   }
 
  private:
   StubPasswordManagerClient password_manager_client_;
-  std::unique_ptr<ContentPasswordManagerDriverFactory> factory_;
 };
+
+// Tests that no driver is created for frames in a PDF renderer process.
+TEST_F(ContentPasswordManagerDriverFactoryTest,
+       DisablePasswordManagerInPdfProcess) {
+  NavigateMainFrameToPdf();
+
+  EXPECT_EQ(GetDriver(main_rfh()), nullptr);
+  EXPECT_EQ(GetNumDrivers(), 0u);
+}
+
+// Tests that binding a `PasswordManagerDriver` receiver from a PDF renderer
+// process drops the pipe without instantiating a driver or crashing.
+TEST_F(ContentPasswordManagerDriverFactoryTest,
+       BindPasswordManagerDriverIgnoredInPdfProcess) {
+  NavigateMainFrameToPdf();
+
+  mojo::AssociatedRemote<autofill::mojom::PasswordManagerDriver> remote;
+  ContentPasswordManagerDriverFactory::BindPasswordManagerDriver(
+      remote.BindNewEndpointAndPassDedicatedReceiver(), main_rfh());
+  remote.FlushForTesting();
+
+  EXPECT_FALSE(remote.is_connected());
+  EXPECT_EQ(GetNumDrivers(), 0u);
+}
 
 // Tests that when a cross-document navigation in a subframe reuses the
 // RenderFrameHost (and hence the driver) of the previous document, the driver

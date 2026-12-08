@@ -31,8 +31,8 @@ class RenderFrameHost;
 
 namespace password_manager {
 
-// There is one ContentPasswordManagerDriver per RenderFrameHost.
-// The lifetime is managed by the ContentPasswordManagerDriverFactory.
+// There is at most one `ContentPasswordManagerDriver` per `RenderFrameHost`.
+// The lifetime is managed by the `ContentPasswordManagerDriverFactory`.
 class ContentPasswordManagerDriver final
     : public PasswordManagerDriver,
       public autofill::mojom::PasswordManagerDriver {
@@ -46,7 +46,9 @@ class ContentPasswordManagerDriver final
 
   ~ContentPasswordManagerDriver() override;
 
-  // Gets the driver for `render_frame_host`.
+  // Returns the driver for `render_frame_host`, creating it if needed; returns
+  // null if the `WebContents` has no factory or the frame cannot have a driver
+  // (see `ContentPasswordManagerDriverFactory::GetDriverForFrame()`).
   static ContentPasswordManagerDriver* GetForRenderFrameHost(
       content::RenderFrameHost* render_frame_host);
 

@@ -49,6 +49,7 @@
 #include "components/autofill/content/browser/content_autofill_client.h"
 #include "components/autofill/content/browser/content_autofill_driver.h"
 #include "components/autofill/content/common/mojom/autofill_agent.mojom.h"
+#include "components/autofill/content/common/mojom/autofill_driver.mojom.h"
 #include "components/autofill/core/browser/foundations/test_autofill_manager_waiter.h"
 #include "components/autofill/core/browser/logging/log_manager.h"
 #include "components/autofill/core/browser/logging/log_receiver.h"
@@ -104,11 +105,13 @@
 #include "content/public/common/content_switches.h"
 #include "content/public/common/url_constants.h"
 #include "content/public/test/mock_navigation_handle.h"
+#include "content/public/test/mock_render_process_host.h"
 #include "content/public/test/navigation_simulator.h"
 #include "content/public/test/prerender_test_util.h"
 #include "content/public/test/web_contents_tester.h"
 #include "extensions/buildflags/buildflags.h"
 #include "mojo/public/cpp/bindings/associated_receiver.h"
+#include "mojo/public/cpp/bindings/associated_remote.h"
 #include "mojo/public/cpp/bindings/pending_associated_receiver.h"
 #include "mojo/public/cpp/bindings/pending_receiver.h"
 #include "net/base/net_errors.h"
@@ -2976,6 +2979,27 @@ TEST_F(ChromePasswordManagerClientTest,
   web_contents()->SetDelegate(nullptr);
 }
 #endif  //  !BUILDFLAG(IS_ANDROID)
+
+// Verifies that binding `PasswordGenerationDriver` from a PDF renderer process
+// closes the pipe, keeping `CHECK(driver)` in generation handlers safe.
+TEST_F(ChromePasswordManagerClientTest,
+       BindPasswordGenerationDriverIgnoredInPdfProcess) {
+  auto simulator = content::NavigationSimulator::CreateBrowserInitiated(
+      GURL("https://www.example.com/test.pdf"), web_contents());
+  simulator->ReadyToCommit();
+  static_cast<content::MockRenderProcessHost*>(
+      simulator->GetFinalRenderFrameHost()->GetProcess())
+      ->SetIsPdf(true);
+  simulator->Commit();
+
+  mojo::AssociatedRemote<autofill::mojom::PasswordGenerationDriver>
+      generation_driver;
+  ChromePasswordManagerClient::BindPasswordGenerationDriver(
+      generation_driver.BindNewEndpointAndPassDedicatedReceiver(), main_rfh());
+  generation_driver.FlushForTesting();
+
+  EXPECT_FALSE(generation_driver.is_connected());
+}
 
 #if BUILDFLAG(IS_ANDROID)
 TEST_F(ChromePasswordManagerClientTest,

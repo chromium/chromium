@@ -387,6 +387,14 @@ void ChromePasswordManagerClient::BindPasswordGenerationDriver(
   if (!tab_helper) {
     return;
   }
+  // The `PasswordGenerationDriver` handlers that use a driver `CHECK` that
+  // `rfh` has a `ContentPasswordManagerDriver`. Drop the binding if the factory
+  // refuses to create one (e.g. PDF renderer processes or unsupported fenced
+  // frames).
+  if (!password_manager::ContentPasswordManagerDriver::GetForRenderFrameHost(
+          rfh)) {
+    return;
+  }
   tab_helper->password_generation_driver_receivers_.Bind(rfh,
                                                          std::move(receiver));
 }
@@ -1704,7 +1712,8 @@ void ChromePasswordManagerClient::AutomaticGenerationAvailable(
       password_manager::ContentPasswordManagerDriver::GetForRenderFrameHost(
           &rfh);
   // This method is called over Mojo via a RenderFrameHostReceiverSet; the
-  // current target frame must be live.
+  // current target frame must be live and have a driver (verified in
+  // `BindPasswordGenerationDriver()`).
   CHECK(driver);
   // This guards against possibility that generation was available on page load
   // but later became unavailable due to inability to save passwords.
@@ -1801,7 +1810,8 @@ void ChromePasswordManagerClient::PresaveGeneratedPassword(
 #endif  // !BUILDFLAG(IS_ANDROID)
 
   // This method is called over Mojo via a RenderFrameHostReceiverSet; the
-  // current target frame must be live.
+  // current target frame must be live and have a driver (verified in
+  // `BindPasswordGenerationDriver()`).
   CHECK(driver);
   password_manager_.OnPresaveGeneratedPassword(
       driver,
@@ -1825,7 +1835,8 @@ void ChromePasswordManagerClient::PasswordNoLongerGenerated(
       password_manager::ContentPasswordManagerDriver::GetForRenderFrameHost(
           &rfh);
   // This method is called over Mojo via a RenderFrameHostReceiverSet; the
-  // current target frame must be live.
+  // current target frame must be live and have a driver (verified in
+  // `BindPasswordGenerationDriver()`).
   CHECK(driver);
   password_manager_.OnPasswordNoLongerGenerated(
       driver,
@@ -1864,7 +1875,8 @@ void ChromePasswordManagerClient::ShowPasswordEditingPopup(
       password_manager::ContentPasswordManagerDriver::GetForRenderFrameHost(
           &rfh);
   // This method is called over Mojo via a RenderFrameHostReceiverSet; the
-  // current target frame must be live.
+  // current target frame must be live and have a driver (verified in
+  // `BindPasswordGenerationDriver()`).
   CHECK(driver);
 
   gfx::RectF element_bounds_in_screen_space =
