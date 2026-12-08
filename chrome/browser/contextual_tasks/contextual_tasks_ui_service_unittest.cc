@@ -6362,6 +6362,173 @@ TEST_F(ContextualTasksUiServiceTest,
 }
 
 TEST_F(ContextualTasksUiServiceTest,
+       AddRequiredSidePanelUrlChanges_UsesPanelControllerViewportSize) {
+  NiceMock<MockBrowserWindowInterface> browser;
+  NiceMock<MockContextualTasksPanelController> panel_controller(&browser);
+  ON_CALL(panel_controller, GetContentViewportSize())
+      .WillByDefault(Return(gfx::Size(440, 720)));
+
+  std::unique_ptr<content::WebContents> panel_contents =
+      content::WebContentsTester::CreateTestWebContents(
+          profile_.get(), content::SiteInstance::Create(profile_.get()));
+  webui::SetBrowserWindowInterface(panel_contents.get(), &browser);
+  service_for_nav_->SetIsWebContentsInSidePanelForTesting(true);
+  ON_CALL(*aim_eligibility_service_, IsAimUrl(_, _))
+      .WillByDefault(Return(true));
+
+  const GURL url("https://www.google.com/search?udm=50&q=test");
+  EXPECT_TRUE(service_for_nav_->ShouldAddRequiredSidePanelUrlChanges(
+      CreateOpenUrlParams(url, /*is_renderer_initiated=*/true),
+      panel_contents.get()));
+
+  const GURL updated_url =
+      ContextualTasksUiService::AddRequiredSidePanelUrlChanges(
+          url, panel_contents.get());
+  std::string biw_val;
+  std::string bih_val;
+  ASSERT_TRUE(net::GetValueForKeyInQuery(updated_url, "biw", &biw_val));
+  ASSERT_TRUE(net::GetValueForKeyInQuery(updated_url, "bih", &bih_val));
+  EXPECT_EQ(biw_val, "440");
+  EXPECT_EQ(bih_val, "720");
+
+  // Presence of biw/bih prevents redirect loops even if the live viewport size
+  // changes slightly after layout or resize.
+  EXPECT_FALSE(service_for_nav_->ShouldAddRequiredSidePanelUrlChanges(
+      CreateOpenUrlParams(updated_url, /*is_renderer_initiated=*/true),
+      panel_contents.get()));
+
+  ON_CALL(panel_controller, GetContentViewportSize())
+      .WillByDefault(Return(gfx::Size(444, 712)));
+  EXPECT_FALSE(service_for_nav_->ShouldAddRequiredSidePanelUrlChanges(
+      CreateOpenUrlParams(updated_url, /*is_renderer_initiated=*/true),
+      panel_contents.get()));
+  EXPECT_EQ(updated_url,
+            ContextualTasksUiService::AddRequiredSidePanelUrlChanges(
+                updated_url, panel_contents.get()));
+}
+
+TEST_F(ContextualTasksUiServiceTest,
+       AddRequiredSidePanelUrlChanges_MissingBiwOrBihTriggersUpdate) {
+  NiceMock<MockBrowserWindowInterface> browser;
+  NiceMock<MockContextualTasksPanelController> panel_controller(&browser);
+  ON_CALL(panel_controller, GetContentViewportSize())
+      .WillByDefault(Return(gfx::Size(440, 720)));
+
+  std::unique_ptr<content::WebContents> panel_contents =
+      content::WebContentsTester::CreateTestWebContents(
+          profile_.get(), content::SiteInstance::Create(profile_.get()));
+  webui::SetBrowserWindowInterface(panel_contents.get(), &browser);
+  service_for_nav_->SetIsWebContentsInSidePanelForTesting(true);
+  ON_CALL(*aim_eligibility_service_, IsAimUrl(_, _))
+      .WillByDefault(Return(true));
+
+  const GURL base_url =
+      ContextualTasksUiService::AddRequiredSidePanelUrlChanges(
+          GURL("https://www.google.com/search?udm=50&q=test"),
+          panel_contents.get());
+
+  // Remove only `bih` and verify it is restored while preserving existing
+  // `biw`.
+  const GURL missing_bih = net::AppendOrReplaceQueryParameter(
+      net::AppendOrReplaceQueryParameter(base_url, "bih", std::nullopt), "biw",
+      "410");
+  EXPECT_TRUE(service_for_nav_->ShouldAddRequiredSidePanelUrlChanges(
+      CreateOpenUrlParams(missing_bih, /*is_renderer_initiated=*/true),
+      panel_contents.get()));
+  const GURL restored_bih =
+      ContextualTasksUiService::AddRequiredSidePanelUrlChanges(
+          missing_bih, panel_contents.get());
+  std::string biw_val;
+  std::string bih_val;
+  ASSERT_TRUE(net::GetValueForKeyInQuery(restored_bih, "biw", &biw_val));
+  ASSERT_TRUE(net::GetValueForKeyInQuery(restored_bih, "bih", &bih_val));
+  EXPECT_EQ(biw_val, "410");
+  EXPECT_EQ(bih_val, "720");
+
+  // Remove only `biw` and verify it is restored while preserving existing
+  // `bih`.
+  const GURL missing_biw = net::AppendOrReplaceQueryParameter(
+      net::AppendOrReplaceQueryParameter(base_url, "biw", std::nullopt), "bih",
+      "650");
+  EXPECT_TRUE(service_for_nav_->ShouldAddRequiredSidePanelUrlChanges(
+      CreateOpenUrlParams(missing_biw, /*is_renderer_initiated=*/true),
+      panel_contents.get()));
+  const GURL restored_biw =
+      ContextualTasksUiService::AddRequiredSidePanelUrlChanges(
+          missing_biw, panel_contents.get());
+  ASSERT_TRUE(net::GetValueForKeyInQuery(restored_biw, "biw", &biw_val));
+  ASSERT_TRUE(net::GetValueForKeyInQuery(restored_biw, "bih", &bih_val));
+  EXPECT_EQ(biw_val, "440");
+  EXPECT_EQ(bih_val, "650");
+}
+
+TEST_F(ContextualTasksUiServiceTest,
+       AddRequiredSidePanelUrlChanges_FallsBackToWebContentsSize) {
+  std::unique_ptr<content::WebContents> panel_contents =
+      content::WebContentsTester::CreateTestWebContents(
+          profile_.get(), content::SiteInstance::Create(profile_.get()));
+  service_for_nav_->SetIsWebContentsInSidePanelForTesting(true);
+  ON_CALL(*aim_eligibility_service_, IsAimUrl(_, _))
+      .WillByDefault(Return(true));
+
+  const GURL url("https://www.google.com/search?udm=50&q=test");
+
+  // When both panel controller size and `WebContents` size are empty, biw/bih
+  // are omitted.
+  const GURL empty_size_url =
+      ContextualTasksUiService::AddRequiredSidePanelUrlChanges(
+          url, panel_contents.get());
+  std::string val;
+  EXPECT_FALSE(net::GetValueForKeyInQuery(empty_size_url, "biw", &val));
+  EXPECT_FALSE(net::GetValueForKeyInQuery(empty_size_url, "bih", &val));
+
+  // When `WebContents` has a non-empty size, biw/bih use that fallback size.
+  panel_contents->Resize(gfx::Rect(0, 0, 500, 800));
+  const GURL resized_url =
+      ContextualTasksUiService::AddRequiredSidePanelUrlChanges(
+          url, panel_contents.get());
+  ASSERT_TRUE(net::GetValueForKeyInQuery(resized_url, "biw", &val));
+  EXPECT_EQ(val, "500");
+  ASSERT_TRUE(net::GetValueForKeyInQuery(resized_url, "bih", &val));
+  EXPECT_EQ(val, "800");
+}
+
+TEST_F(ContextualTasksUiServiceTest,
+       AddRequiredSidePanelUrlChanges_ForcedParamsOverrideViewportWithoutLoop) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndEnableFeatureWithParameters(
+      kContextualTasks,
+      {{"contextual-tasks-forced-embedded-page-params", "biw=320&bih=500"}});
+
+  NiceMock<MockBrowserWindowInterface> browser;
+  NiceMock<MockContextualTasksPanelController> panel_controller(&browser);
+  ON_CALL(panel_controller, GetContentViewportSize())
+      .WillByDefault(Return(gfx::Size(440, 720)));
+
+  std::unique_ptr<content::WebContents> panel_contents =
+      content::WebContentsTester::CreateTestWebContents(
+          profile_.get(), content::SiteInstance::Create(profile_.get()));
+  webui::SetBrowserWindowInterface(panel_contents.get(), &browser);
+  service_for_nav_->SetIsWebContentsInSidePanelForTesting(true);
+  ON_CALL(*aim_eligibility_service_, IsAimUrl(_, _))
+      .WillByDefault(Return(true));
+
+  const GURL url("https://www.google.com/search?udm=50&q=test");
+  const GURL updated_url =
+      ContextualTasksUiService::AddRequiredSidePanelUrlChanges(
+          url, panel_contents.get());
+  std::string val;
+  ASSERT_TRUE(net::GetValueForKeyInQuery(updated_url, "biw", &val));
+  EXPECT_EQ(val, "320");
+  ASSERT_TRUE(net::GetValueForKeyInQuery(updated_url, "bih", &val));
+  EXPECT_EQ(val, "500");
+
+  EXPECT_FALSE(service_for_nav_->ShouldAddRequiredSidePanelUrlChanges(
+      CreateOpenUrlParams(updated_url, /*is_renderer_initiated=*/true),
+      panel_contents.get()));
+}
+
+TEST_F(ContextualTasksUiServiceTest,
        HandleSidePanelExternalNavigation_BrowserDestroyedBeforeTaskRuns) {
   base::test::ScopedFeatureList scoped_feature_list;
   scoped_feature_list.InitAndEnableFeature(kContextualTasksClobberActiveTab);

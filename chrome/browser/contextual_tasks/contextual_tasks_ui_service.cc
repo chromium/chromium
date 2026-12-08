@@ -106,6 +106,7 @@
 #include "third_party/omnibox_proto/chrome_aim_entry_point.pb.h"
 #include "ui/base/mojom/window_open_disposition.mojom.h"
 #include "ui/base/page_transition_types.h"
+#include "ui/gfx/geometry/size.h"
 #include "url/origin.h"
 
 #if !BUILDFLAG(IS_ANDROID)
@@ -330,6 +331,30 @@ bool ShouldResetZeroStateForAskGoogleEntryPoint(
 
   return (is_omnibox_action || is_updated_entry_point) &&
          ContextualTasksUI::IsZeroState(url, service);
+}
+
+// Returns the content viewport size in DIPs for `source_contents`. For
+// non-tab `WebContents`, queries `ContextualTasksPanelController` first so
+// initial loads have dimensions before layout, then falls back to
+// `WebContents::GetSize()`.
+gfx::Size GetViewportSizeForCommonSearchParams(
+    content::WebContents* source_contents) {
+  if (!source_contents) {
+    return gfx::Size();
+  }
+  if (tabs::TabInterface::MaybeGetFromContents(source_contents) == nullptr) {
+    if (BrowserWindowInterface* browser_window =
+            webui::GetBrowserWindowInterface(source_contents)) {
+      if (auto* controller =
+              ContextualTasksPanelController::From(browser_window)) {
+        const gfx::Size panel_size = controller->GetContentViewportSize();
+        if (!panel_size.IsEmpty()) {
+          return panel_size;
+        }
+      }
+    }
+  }
+  return source_contents->GetSize();
 }
 
 void LoadUrlInSidePanel(content::WebContents* web_contents, const GURL& url) {
@@ -2238,8 +2263,11 @@ ContextualTasksUiService::GetCommonSearchParamsMapForContextualTasks(
     country_code = "US";
   }
 
-  auto params = lens::GetCommonSearchParametersMap(country_code, is_dark_mode,
-                                                   is_side_panel);
+  const gfx::Size viewport_size =
+      is_side_panel ? GetViewportSizeForCommonSearchParams(source_contents)
+                    : gfx::Size();
+  auto params = lens::GetCommonSearchParametersMap(
+      country_code, is_dark_mode, is_side_panel, viewport_size);
   if (contextual_tasks::ShouldForceCountryCodeUS()) {
     params["gl"] = "us";
   }
