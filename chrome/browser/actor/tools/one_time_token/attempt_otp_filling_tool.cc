@@ -605,6 +605,10 @@ void AttemptOtpFillingTool::Invoke(ToolResultCallback callback) {
       tool_delegate()
           .GetActorOneTimeTokenFillingService()
           .GetLoginContextOrigin();
+  std::optional<url::Origin> login_form_origin =
+      tool_delegate()
+          .GetActorOneTimeTokenFillingService()
+          .GetLoginContextFormOrigin();
   bool should_use_strong_matching =
       tool_delegate()
           .GetActorOneTimeTokenFillingService()
@@ -631,7 +635,8 @@ void AttemptOtpFillingTool::Invoke(ToolResultCallback callback) {
       AttemptOtpFillingToolEvent::kCancelledDuringLoginFlowVerification;
   actor_login_flow_verifier_->VerifyIsActorLoginFlow(
       otp_frame->GetFrameTreeNodeId(), otp_frame->GetLastCommittedOrigin(),
-      main_frame_origin, context_origin, should_use_strong_matching,
+      main_frame_origin, std::move(context_origin),
+      std::move(login_form_origin), should_use_strong_matching,
       base::BindOnce(
           [](base::WeakPtr<autofill::ActorOneTimeTokenFillingService> service)
               -> std::optional<autofill::ActorLoginContext> {

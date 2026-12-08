@@ -2843,10 +2843,13 @@ TEST_P(ActorLoginCredentialFillerTest,
         execution_order.push_back("attempt_login_done");
         attempt_login_future.SetValue(result);
       });
+  url::Origin captured_login_form_origin;
   std::vector<int> captured_frame_ids;
   auto on_frame_filling_started_cb =
-      base::BindLambdaForTesting([&](base::span<const int> global_frame_ids) {
+      base::BindLambdaForTesting([&](const url::Origin& login_form_origin,
+                                     base::span<const int> global_frame_ids) {
         execution_order.push_back("frame_filling_started");
+        captured_login_form_origin = login_form_origin;
         captured_frame_ids.assign(global_frame_ids.begin(),
                                   global_frame_ids.end());
       });
@@ -2861,6 +2864,7 @@ TEST_P(ActorLoginCredentialFillerTest,
   EXPECT_THAT(execution_order,
               ElementsAre("frame_filling_started", "fill_field", "fill_field",
                           "attempt_login_done"));
+  EXPECT_EQ(captured_login_form_origin, origin);
   EXPECT_THAT(captured_frame_ids, ElementsAre(mock_driver_.GetFrameId()));
 }
 
@@ -2874,6 +2878,10 @@ TEST_P(ActorLoginCredentialFillerTest,
   PasswordForm exact_match =
       CreateSavedPasswordForm(origin.GetURL(), kTestUsername);
   exact_match.match_type = affiliations::MatchType::kExact;
+  const url::Origin iframe_origin =
+      url::Origin::Create(GURL("https://login.example.com/login"));
+  const FormData iframe_form_data =
+      CreateSigninFormData(iframe_origin.GetURL());
   FakeFormFetcher& exact_match_fetcher = form_fetcher_;
   exact_match_fetcher.SetBestMatches({exact_match});
 
@@ -2886,11 +2894,17 @@ TEST_P(ActorLoginCredentialFillerTest,
   MockStubPasswordManagerDriver iframe_driver_1;
   ON_CALL(iframe_driver_1, GetFrameId).WillByDefault(Return(101));
   ON_CALL(iframe_driver_1, IsInPrimaryMainFrame).WillByDefault(Return(false));
+  ON_CALL(iframe_driver_1, HasCrossOriginAncestor).WillByDefault(Return(true));
+  ON_CALL(iframe_driver_1, IsDirectChildOfPrimaryMainFrame)
+      .WillByDefault(Return(true));
   ON_CALL(iframe_driver_1, CheckViewAreaVisible)
       .WillByDefault(WithArg<1>(&PostResponse<true>));
   MockStubPasswordManagerDriver iframe_driver_2;
   ON_CALL(iframe_driver_2, GetFrameId).WillByDefault(Return(102));
   ON_CALL(iframe_driver_2, IsInPrimaryMainFrame).WillByDefault(Return(false));
+  ON_CALL(iframe_driver_2, HasCrossOriginAncestor).WillByDefault(Return(true));
+  ON_CALL(iframe_driver_2, IsDirectChildOfPrimaryMainFrame)
+      .WillByDefault(Return(true));
   ON_CALL(iframe_driver_2, CheckViewAreaVisible)
       .WillByDefault(WithArg<1>(&PostResponse<true>));
   MockStubPasswordManagerDriver iframe_driver_3;
@@ -2902,23 +2916,28 @@ TEST_P(ActorLoginCredentialFillerTest,
   std::vector<std::unique_ptr<PasswordFormManager>> form_managers;
 
   // The main frame manager is added first but it is affiliated, so the iframe
-  // manager 1 (which is exact match) will be preferred as reference.
+  // manager 1 (which is exact match) will be preferred as reference. The
+  // filled iframes have a different (same-site) origin than the main frame, so
+  // that the reported login form origin can only come from a filled frame.
   form_managers.push_back(CreateFormManagerWithParsedForm(
       origin, form_data, mock_driver_, affiliated_match_fetcher));
   form_managers.push_back(CreateFormManagerWithParsedForm(
-      origin, form_data, iframe_driver_1, exact_match_fetcher));
+      iframe_origin, iframe_form_data, iframe_driver_1, exact_match_fetcher));
   form_managers.push_back(CreateFormManagerWithParsedForm(
-      origin, form_data, iframe_driver_2, exact_match_fetcher));
+      iframe_origin, iframe_form_data, iframe_driver_2, exact_match_fetcher));
   form_managers.push_back(CreateFormManagerWithParsedForm(
       origin, form_data, iframe_driver_3, affiliated_match_fetcher));
 
   EXPECT_CALL(mock_form_cache_, GetFormManagers)
       .WillRepeatedly(Return(base::span(form_managers)));
 
-  base::test::TestFuture<std::vector<int>> frame_filling_started_future;
+  base::test::TestFuture<url::Origin, std::vector<int>>
+      frame_filling_started_future;
   auto on_frame_filling_started_cb =
-      base::BindLambdaForTesting([&](base::span<const int> global_frame_ids) {
+      base::BindLambdaForTesting([&](const url::Origin& login_form_origin,
+                                     base::span<const int> global_frame_ids) {
         frame_filling_started_future.SetValue(
+            login_form_origin,
             std::vector<int>(global_frame_ids.begin(), global_frame_ids.end()));
       });
 
@@ -2929,8 +2948,9 @@ TEST_P(ActorLoginCredentialFillerTest,
       /*on_login_done_cb=*/base::DoNothing());
 
   filler.AttemptLogin(&mock_password_manager_);
+  EXPECT_EQ(frame_filling_started_future.Get<0>(), iframe_origin);
   EXPECT_THAT(
-      frame_filling_started_future.Get(),
+      frame_filling_started_future.Get<1>(),
       ElementsAre(iframe_driver_1.GetFrameId(), iframe_driver_2.GetFrameId()));
 }
 
@@ -3117,6 +3137,60 @@ TEST_P(ActorLoginCredentialFillerReauthTest, DoesntFillIfReauthFails) {
       AddAttemptLoginDetails(EqualsAttemptLoginDetails(expected_details)));
   // Destroy the filler, because it sends logs in the destructor.
   filler.reset();
+}
+
+TEST_P(ActorLoginCredentialFillerReauthTest,
+       DoesNotInvokeFrameFillingStartedCallbackWhenFormsDisappearDuringReauth) {
+  const url::Origin origin = url::Origin::Create(GURL(kLoginUrl));
+  const Credential credential =
+      CreateTestCredential(kTestUsername, origin.GetURL(), origin);
+  const FormData form_data = CreateSigninFormData(origin.GetURL());
+
+  SetSavedCredential(&form_fetcher_, origin.GetURL(), kTestUsername,
+                     kTestPassword);
+
+  std::vector<std::unique_ptr<PasswordFormManager>> form_managers;
+  form_managers.push_back(CreateFormManagerWithParsedForm(origin, form_data));
+
+  bool frame_filling_started_called = false;
+  auto on_frame_filling_started_cb =
+      base::BindLambdaForTesting([&](const url::Origin& login_form_origin,
+                                     base::span<const int> global_frame_ids) {
+        frame_filling_started_called = true;
+      });
+
+  base::test::TestFuture<LoginStatusResultOrError> future;
+  ON_CALL(mock_is_task_in_focus_, Run).WillByDefault(Return(true));
+  ActorLoginCredentialFiller filler(
+      origin, credential, should_store_permission(), &mock_client_,
+      mqls_logger(), base::TimeTicks::Now(), mock_is_task_in_focus_.Get(),
+      std::move(on_frame_filling_started_cb), future.GetCallback());
+
+  EXPECT_CALL(mock_form_cache_, GetFormManagers)
+      .WillRepeatedly(
+          [&]() -> base::span<const std::unique_ptr<PasswordFormManager>> {
+            return base::span(form_managers);
+          });
+
+  MockDeviceAuthenticator* weak_device_authenticator =
+      SetUpDeviceAuthenticatorToRequireReauth(mock_client_,
+                                              is_refactor_enabled());
+  EXPECT_CALL(*weak_device_authenticator, AuthenticateWithMessage)
+      .WillOnce([&](const std::u16string&,
+                    base::OnceCallback<void(bool)> on_reauth_completed) {
+        base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+            FROM_HERE, base::BindLambdaForTesting(
+                           [&, cb = std::move(on_reauth_completed)]() mutable {
+                             form_managers.clear();
+                             std::move(cb).Run(true);
+                           }));
+      });
+
+  filler.AttemptLogin(&mock_password_manager_);
+  const LoginStatusResultOrError& result = future.Get();
+  ASSERT_TRUE(result.has_value());
+  EXPECT_EQ(result.value(), LoginStatusResult::kErrorNoFillableFields);
+  EXPECT_FALSE(frame_filling_started_called);
 }
 
 INSTANTIATE_TEST_SUITE_P(All,

@@ -8,6 +8,7 @@
 #include <ostream>
 #include <utility>
 
+#include "base/feature_list.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback.h"
 #include "base/notreached.h"
@@ -19,6 +20,8 @@
 #include "url/origin.h"
 
 namespace actor {
+
+BASE_FEATURE(kActorOtpVerifyLoginFormOrigin, base::FEATURE_ENABLED_BY_DEFAULT);
 
 namespace {
 
@@ -69,11 +72,17 @@ void ActorLoginFlowVerifier::VerifyIsActorLoginFlow(
     const url::Origin& otp_frame_origin,
     const url::Origin& main_frame_origin,
     std::optional<url::Origin> context_origin,
+    std::optional<url::Origin> login_form_origin,
     bool should_use_strong_matching,
     base::OnceCallback<std::optional<autofill::ActorLoginContext>()>
         consume_context_callback,
     base::OnceCallback<void(Result)> callback) {
-  if (!context_origin.has_value()) {
+  // TODO(crbug.com/587347066): When `kActorOtpVerifyLoginFormOrigin` is
+  // removed, always return early if `login_form_origin` is missing and pass it
+  // on unwrapped, like `context_origin`.
+  if (!context_origin.has_value() ||
+      (!login_form_origin.has_value() &&
+       base::FeatureList::IsEnabled(kActorOtpVerifyLoginFormOrigin))) {
     base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
         FROM_HERE,
         base::BindOnce(std::move(callback), Result::kNoActorLoginContext));
@@ -89,7 +98,7 @@ void ActorLoginFlowVerifier::VerifyIsActorLoginFlow(
       base::BindOnce(&ActorLoginFlowVerifier::OnMainFrameOriginMatchEvaluated,
                      weak_ptr_factory_.GetWeakPtr(), otp_frame_id,
                      otp_frame_origin, *context_origin,
-                     should_use_strong_matching,
+                     std::move(login_form_origin), should_use_strong_matching,
                      std::move(consume_context_callback), std::move(callback)));
 }
 
@@ -97,6 +106,7 @@ void ActorLoginFlowVerifier::OnMainFrameOriginMatchEvaluated(
     content::FrameTreeNodeId otp_frame_id,
     const url::Origin& otp_frame_origin,
     const url::Origin& context_origin,
+    std::optional<url::Origin> login_form_origin,
     bool should_use_strong_matching,
     base::OnceCallback<std::optional<autofill::ActorLoginContext>()>
         consume_context_callback,
@@ -117,19 +127,22 @@ void ActorLoginFlowVerifier::OnMainFrameOriginMatchEvaluated(
     return;
   }
 
-  // Last check: verify OTP form origin and main frame origin are related.
-  // We need to make sure that we don't skip user confirmation for OTPs that do
-  // not belong to actor login flows. Actor login fills credentials in all
-  // iframes that it considers trustworthy because it doesn't know which one
-  // contains the correct login form. It also uses 2 different trust levels
-  // (based on user permission type), both are based on iframe's and main
-  // frame's origins. This method needs to match the same trust levels, hence
-  // the `should_use_strong_matching` parameter. To avoid checking each filled
-  // frame, we try to match the OTP form's origin with the origin of the main
-  // frame where actor login flow started and rely on the fact that affiliations
-  // are transitive.
+  // Compare the OTP form's origin with the login form's origin (the frame that
+  // received the password), not with the main frame's origin. They can differ:
+  // e.g. the main frame www.example.com embeds a login form from
+  // login.example.com. If the OTP form is in the main frame, comparing against
+  // the main frame always gives an exact match and skips the strong-matching
+  // check for "Always allow" credentials.
+  // TODO(crbug.com/587347066): When `kActorOtpVerifyLoginFormOrigin` is
+  // removed, `login_form_origin` arrives unwrapped. Use it directly here and
+  // drop `expected_otp_origin` and the `context_origin` parameter.
+  const url::Origin& expected_otp_origin =
+      (login_form_origin.has_value() &&
+       base::FeatureList::IsEnabled(kActorOtpVerifyLoginFormOrigin))
+          ? *login_form_origin
+          : context_origin;
   domain_relation_checker_.Check(
-      context_origin, otp_frame_origin,
+      expected_otp_origin, otp_frame_origin,
       base::BindOnce(&ActorLoginFlowVerifier::OnOtpFrameOriginMatchEvaluated,
                      weak_ptr_factory_.GetWeakPtr(), otp_frame_id,
                      should_use_strong_matching,

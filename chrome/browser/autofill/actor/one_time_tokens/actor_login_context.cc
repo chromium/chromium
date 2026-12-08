@@ -14,7 +14,18 @@ ActorLoginContext::ActorLoginContext(
     url::Origin origin,
     bool should_use_strong_matching,
     base::flat_map<content::FrameTreeNodeId, int> navigations_per_frame)
+    : ActorLoginContext(origin,
+                        origin,
+                        should_use_strong_matching,
+                        std::move(navigations_per_frame)) {}
+
+ActorLoginContext::ActorLoginContext(
+    url::Origin origin,
+    url::Origin login_form_origin,
+    bool should_use_strong_matching,
+    base::flat_map<content::FrameTreeNodeId, int> navigations_per_frame)
     : origin(std::move(origin)),
+      login_form_origin(std::move(login_form_origin)),
       should_use_strong_matching(should_use_strong_matching),
       navigations_per_frame(std::move(navigations_per_frame)) {}
 

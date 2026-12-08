@@ -17,8 +17,16 @@ namespace autofill {
 // the same login flow.
 struct ActorLoginContext {
   ActorLoginContext();
+  // Sets `login_form_origin` to `origin`.
+  // TODO(crbug.com/585388010): Remove this constructor and pass
+  // `login_form_origin` explicitly in tests.
   ActorLoginContext(
       url::Origin origin,
+      bool should_use_strong_matching,
+      base::flat_map<content::FrameTreeNodeId, int> navigations_per_frame);
+  ActorLoginContext(
+      url::Origin origin,
+      url::Origin login_form_origin,
       bool should_use_strong_matching,
       base::flat_map<content::FrameTreeNodeId, int> navigations_per_frame);
   ActorLoginContext(const ActorLoginContext&);
@@ -27,7 +35,12 @@ struct ActorLoginContext {
   ActorLoginContext& operator=(ActorLoginContext&&);
   ~ActorLoginContext();
 
+  // The main-frame request origin where the actor login flow started.
   url::Origin origin;
+  // The origin of the frame where password filling occurred. Differs from
+  // `origin` when credentials are filled into a child iframe (Actor Login
+  // only fills same-site frames).
+  url::Origin login_form_origin;
   bool should_use_strong_matching = false;
   // Maps `FrameTreeNodeId` to its specific navigation count, the main frame
   // is part of this map as well.

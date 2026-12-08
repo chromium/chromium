@@ -17,6 +17,7 @@
 #include "base/test/gmock_callback_support.h"
 #include "base/test/gmock_expected_support.h"
 #include "base/test/metrics/histogram_tester.h"
+#include "base/test/run_until.h"
 #include "base/test/test_future.h"
 #include "base/time/time.h"
 #include "chrome/browser/actor/actor_keyed_service.h"
@@ -27,6 +28,7 @@
 #include "chrome/browser/autofill/actor/one_time_tokens/actor_login_context.h"
 #include "chrome/browser/autofill/actor/one_time_tokens/actor_one_time_token_filling_service.h"
 #include "chrome/browser/autofill/gmail_otp_backend_factory.h"
+#include "chrome/browser/password_manager/factories/profile_password_store_factory.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/tabs/tab_enums.h"
@@ -38,9 +40,19 @@
 #include "components/autofill/core/common/autofill_prefs.h"
 #include "components/keyed_service/content/browser_context_dependency_manager.h"
 #include "components/keyed_service/core/keyed_service.h"
+#include "components/keyed_service/core/service_access_type.h"
 #include "components/one_time_tokens/core/browser/fake_gmail_otp_backend.h"
 #include "components/one_time_tokens/core/browser/one_time_token.h"
 #include "components/one_time_tokens/core/browser/user_data_processing_consent_states.h"
+#include "components/password_manager/content/browser/content_password_manager_driver.h"
+#include "components/password_manager/core/browser/password_form.h"
+#include "components/password_manager/core/browser/password_form_cache.h"
+#include "components/password_manager/core/browser/password_form_manager.h"
+#include "components/password_manager/core/browser/password_manager_interface.h"
+#include "components/password_manager/core/browser/password_manager_test_utils.h"
+#include "components/password_manager/core/browser/password_store/password_form_converters.h"
+#include "components/password_manager/core/browser/password_store/test_password_store.h"
+#include "components/password_manager/core/browser/password_string.h"
 #include "components/prefs/pref_service.h"
 #include "components/tabs/public/tab_interface.h"
 #include "components/ukm/test_ukm_recorder.h"
@@ -269,6 +281,7 @@ IN_PROC_BROWSER_TEST_F(AttemptOtpFillingToolBrowserTest,
       .GetExecutionEngine()
       .GetActorOneTimeTokenFillingService()
       .OnPasswordFillingStarted(web_contents(), url::Origin::Create(url),
+                                url::Origin::Create(url),
                                 /*should_use_strong_matching=*/true, {});
   SetExpectedOtp("1234");
 
@@ -319,6 +332,7 @@ IN_PROC_BROWSER_TEST_F(AttemptOtpFillingToolBrowserTest,
       .GetExecutionEngine()
       .GetActorOneTimeTokenFillingService()
       .OnPasswordFillingStarted(web_contents(), url::Origin::Create(url),
+                                url::Origin::Create(url),
                                 /*should_use_strong_matching=*/true, {});
 
   ActResultFuture result;
@@ -351,6 +365,7 @@ IN_PROC_BROWSER_TEST_F(AttemptOtpFillingToolBrowserTest,
       .GetExecutionEngine()
       .GetActorOneTimeTokenFillingService()
       .OnPasswordFillingStarted(web_contents(), url::Origin::Create(url),
+                                url::Origin::Create(url),
                                 /*should_use_strong_matching=*/true, {});
   SetExpectedOtp(std::nullopt);
 
@@ -383,6 +398,7 @@ IN_PROC_BROWSER_TEST_F(AttemptOtpFillingToolBrowserTest,
       .GetExecutionEngine()
       .GetActorOneTimeTokenFillingService()
       .OnPasswordFillingStarted(web_contents(), url::Origin::Create(url),
+                                url::Origin::Create(url),
                                 /*should_use_strong_matching=*/true, {});
 
   base::SingleThreadTaskRunner::GetCurrentDefault()->PostDelayedTask(
@@ -431,6 +447,7 @@ IN_PROC_BROWSER_TEST_F(AttemptOtpFillingToolBrowserTest,
       .GetExecutionEngine()
       .GetActorOneTimeTokenFillingService()
       .OnPasswordFillingStarted(web_contents(), url::Origin::Create(url),
+                                url::Origin::Create(url),
                                 /*should_use_strong_matching=*/true, {});
   SetExpectedOtp("1234");
 
@@ -649,6 +666,7 @@ IN_PROC_BROWSER_TEST_F(AttemptOtpFillingToolBrowserTest,
       .GetExecutionEngine()
       .GetActorOneTimeTokenFillingService()
       .OnPasswordFillingStarted(web_contents(), url::Origin::Create(url),
+                                url::Origin::Create(url),
                                 /*should_use_strong_matching=*/true, {});
 
   std::unique_ptr<ToolRequest> request =
@@ -685,6 +703,7 @@ IN_PROC_BROWSER_TEST_F(
       .GetExecutionEngine()
       .GetActorOneTimeTokenFillingService()
       .OnPasswordFillingStarted(web_contents(), url::Origin::Create(login_url),
+                                url::Origin::Create(login_url),
                                 /*should_use_strong_matching=*/false, {});
 
   std::unique_ptr<ToolRequest> request =
@@ -734,6 +753,7 @@ IN_PROC_BROWSER_TEST_F(
       .GetExecutionEngine()
       .GetActorOneTimeTokenFillingService()
       .OnPasswordFillingStarted(web_contents(), url::Origin::Create(login_url),
+                                url::Origin::Create(login_url),
                                 /*should_use_strong_matching=*/true, {});
 
   std::unique_ptr<ToolRequest> request =
@@ -770,6 +790,7 @@ IN_PROC_BROWSER_TEST_F(
       .GetExecutionEngine()
       .GetActorOneTimeTokenFillingService()
       .OnPasswordFillingStarted(web_contents(), url::Origin::Create(login_url),
+                                url::Origin::Create(login_url),
                                 /*should_use_strong_matching=*/true, {});
 
   std::unique_ptr<ToolRequest> request =
@@ -807,6 +828,7 @@ IN_PROC_BROWSER_TEST_F(
       .GetExecutionEngine()
       .GetActorOneTimeTokenFillingService()
       .OnPasswordFillingStarted(web_contents(), url::Origin::Create(login_url),
+                                url::Origin::Create(login_url),
                                 /*should_use_strong_matching=*/false, {});
 
   std::unique_ptr<ToolRequest> request =
@@ -848,6 +870,7 @@ IN_PROC_BROWSER_TEST_F(
       .GetExecutionEngine()
       .GetActorOneTimeTokenFillingService()
       .OnPasswordFillingStarted(web_contents(), url::Origin::Create(url1),
+                                url::Origin::Create(url1),
                                 /*should_use_strong_matching=*/true, {});
 
   // 3. First navigation (count becomes 1).
@@ -909,6 +932,7 @@ IN_PROC_BROWSER_TEST_F(
       .GetExecutionEngine()
       .GetActorOneTimeTokenFillingService()
       .OnPasswordFillingStarted(web_contents(), url::Origin::Create(main_url),
+                                url::Origin::Create(main_url),
                                 /*should_use_strong_matching=*/true,
                                 {iframe_id});
 
@@ -974,6 +998,7 @@ IN_PROC_BROWSER_TEST_F(AttemptOtpFillingToolBrowserTest,
       .GetExecutionEngine()
       .GetActorOneTimeTokenFillingService()
       .OnPasswordFillingStarted(web_contents(), url::Origin::Create(main_url),
+                                url::Origin::Create(main_url),
                                 /*should_use_strong_matching=*/false,
                                 {iframe_id});
 
@@ -992,6 +1017,128 @@ IN_PROC_BROWSER_TEST_F(AttemptOtpFillingToolBrowserTest,
   EXPECT_TRUE(HasJournalEntryWithDetails(
       "AttemptOtpFillingTool::OnActorLoginFlowChecked",
       "is_actor_login=true;"));
+}
+
+// Uses a real `AttemptLoginTool` fill (instead of calling
+// `OnPasswordFillingStarted` directly), so the login context is recorded by the
+// real password filling code.
+class AttemptOtpFillingToolEndToEndBrowserTest
+    : public AttemptOtpFillingToolBrowserTest {
+ protected:
+  void SetUpBrowserContextKeyedServices(
+      content::BrowserContext* context) override {
+    AttemptOtpFillingToolBrowserTest::SetUpBrowserContextKeyedServices(context);
+    ProfilePasswordStoreFactory::GetInstance()->SetTestingFactory(
+        context, base::BindRepeating(&password_manager::BuildPasswordStore<
+                                     content::BrowserContext,
+                                     password_manager::TestPasswordStore>));
+  }
+
+  password_manager::TestPasswordStore& password_store() {
+    auto* store = static_cast<password_manager::TestPasswordStore*>(
+        ProfilePasswordStoreFactory::GetForProfile(
+            GetProfile(), ServiceAccessType::IMPLICIT_ACCESS)
+            .get());
+    CHECK(store);
+    return *store;
+  }
+};
+
+// A credential with "Always allow" is filled by the real `AttemptLoginTool`
+// into a same-site iframe (`login.example.com`) on `portal.example.com`. An OTP
+// field in the main frame must not be filled silently.
+IN_PROC_BROWSER_TEST_F(
+    AttemptOtpFillingToolEndToEndBrowserTest,
+    SubframeAttemptLoginStrongMatch_WeakMatchNotAllowed_MainFrameOtpRequiresConfirmation) {
+  const GURL main_url = embedded_https_test_server().GetURL(
+      "portal.example.com", "/actor/otp_page.html");
+  const GURL login_iframe_url = embedded_https_test_server().GetURL(
+      "login.example.com", "/actor/sign_in_page.html");
+
+  // 1. Save a credential for the iframe's site with persistent ("Always
+  //    allow") actor login permission.
+  password_manager::PasswordForm saved_form;
+  saved_form.scheme = password_manager::PasswordForm::Scheme::kHtml;
+  saved_form.url = login_iframe_url;
+  saved_form.signon_realm = login_iframe_url.GetWithEmptyPath().spec();
+  saved_form.username_value = u"testuser";
+  saved_form.password_value = password_manager::PasswordString(u"testpass");
+  saved_form.actor_login_approved = true;
+  password_store().AddLogin(
+      password_manager::FromPasswordForm(std::move(saved_form)));
+
+  // 2. Load the main page and embed a visible same-site login iframe.
+  ASSERT_TRUE(content::NavigateToURL(web_contents(), main_url));
+  ASSERT_TRUE(content::ExecJs(
+      web_contents(),
+      "const f = document.createElement('iframe'); f.id = 'iframe'; "
+      "f.style = 'width: 400px; height: 400px;'; "
+      "document.body.prepend(f);"));
+  ASSERT_TRUE(
+      content::NavigateIframeToURL(web_contents(), "iframe", login_iframe_url));
+  ASSERT_NO_FATAL_FAILURE(WaitForTabObservation());
+
+  content::RenderFrameHost* iframe_host =
+      content::ChildFrameAt(web_contents()->GetPrimaryMainFrame(), 0);
+  ASSERT_TRUE(iframe_host);
+
+  // Wait until the password manager has parsed the iframe's login form and
+  // fetched the saved credential for it.
+  auto* driver =
+      password_manager::ContentPasswordManagerDriver::GetForRenderFrameHost(
+          iframe_host);
+  ASSERT_TRUE(driver);
+  ASSERT_TRUE(base::test::RunUntil([&]() {
+    for (const auto& manager : driver->GetPasswordManager()
+                                   ->GetPasswordFormCache()
+                                   ->GetFormManagers()) {
+      if (manager->GetDriver().get() == driver &&
+          manager->GetParsedObservedForm() &&
+          !manager->GetBestMatches().empty()) {
+        return true;
+      }
+    }
+    return false;
+  }));
+  // Actor Login only fills visible login forms.
+  ASSERT_EQ(true, content::EvalJs(iframe_host,
+                                  "(() => { const r = document.getElementById("
+                                  "'username').getBoundingClientRect(); "
+                                  "return r.width > 0 && r.height > 0; })()"));
+
+  // 3. Fill the credential with the real `AttemptLoginTool`.
+  ActResultFuture login_result;
+  actor_task().Act(ToRequestList(MakeAttemptLoginRequest(*active_tab())),
+                   login_result.GetCallback());
+  ExpectOkResult(login_result);
+  EXPECT_EQ("testuser", content::EvalJs(
+                            iframe_host,
+                            "document.getElementById('username').value"));
+
+  // 4. Try to fill the OTP field in the main frame.
+  ASSERT_OK_AND_ASSIGN(DomNode otp_field,
+                       GetDomNodeOnPage(*main_frame(), "#otp"));
+  std::unique_ptr<ToolRequest> otp_request =
+      std::make_unique<AttemptOtpFillingToolRequest>(
+          ActorSurfaceHandle::From(active_tab()->GetHandle()),
+          std::vector<PageTarget>{otp_field},
+          /*for_signin=*/true);
+  SeedTestServerAffiliation("portal.example.com");
+  SetExpectedOtp("1234", "sender@portal.example.com");
+
+  ActResultFuture otp_result;
+  actor_task().Act(ToRequestList(std::move(otp_request)),
+                   otp_result.GetCallback());
+  ExpectErrorResult(otp_result, mojom::ActionResultCode::kOtpUnableToFill);
+
+  EXPECT_TRUE(HasJournalEntryWithDetails(
+      "AttemptOtpFillingTool::OnActorLoginFlowChecked",
+      "result=PslMatchDisallowed;is_actor_login=false;"));
+  EXPECT_TRUE(HasJournalEntryWithDetails(
+      "AttemptOtpFillingTool::OnOtpRetrieved",
+      "status=Requesting to show the confirmation dialog;"));
+  EXPECT_EQ("", content::EvalJs(web_contents(),
+                                "document.getElementById('otp').value"));
 }
 
 }  // namespace

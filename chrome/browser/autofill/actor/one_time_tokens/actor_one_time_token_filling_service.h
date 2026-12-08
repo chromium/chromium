@@ -84,8 +84,12 @@ class ActorOneTimeTokenFillingService {
   // Called once before filling starts.
   // `web_contents`: The WebContents where the login filling attempt is
   //     happening. May be null, in which case this is a no-op.
-  // `origin`: The request origin of the credential being filled. This
-  //     parameter is pass-through and stored directly in `ActorLoginContext`.
+  // `origin`: The request origin (primary main frame) of the credential being
+  //     filled. This parameter is pass-through and stored directly in
+  //     `ActorLoginContext`.
+  // `login_form_origin`: The origin of the frame where password filling is
+  //     occurring. Stored directly in `ActorLoginContext` to verify subsequent
+  //     OTP frame origins.
   // `should_use_strong_matching`: Whether strong matching (exact origin match
   //     or strong affiliations) is required when verifying if subsequent OTP
   //     forms belong to this flow. This parameter is pass-through and stored
@@ -94,14 +98,15 @@ class ActorOneTimeTokenFillingService {
   //     filling will occur. Passed as `int` rather than `FrameTreeNodeId`
   //     because these IDs are extracted in `components/password_manager`,
   //     which cannot depend on `content::FrameTreeNodeId`. Unlike the prior
-  //     parameters (`origin` and `should_use_strong_matching`), frames are
-  //     actively tracked by observing navigations in this class and do not rely
-  //     on the prior parameters. Note that navigation counting for these frames
-  //     does not take into account whether a frame's origin changes across
-  //     navigations.
+  //     parameters (`origin`, `login_form_origin`, and
+  //     `should_use_strong_matching`), frames are actively tracked by observing
+  //     navigations in this class and do not rely on the prior parameters. Note
+  //     that navigation counting for these frames does not take into account
+  //     whether a frame's origin changes across navigations.
   virtual void OnPasswordFillingStarted(
       content::WebContents* web_contents,
       const url::Origin& origin,
+      const url::Origin& login_form_origin,
       bool should_use_strong_matching,
       base::span<const int> global_frame_ids) = 0;
 
@@ -112,8 +117,11 @@ class ActorOneTimeTokenFillingService {
   // ensures that OTP tracking is only used once per actor login attempt.
   virtual std::optional<ActorLoginContext> ConsumeLoginContext() = 0;
 
-  // Returns the origin of the active login context, if any.
+  // Returns the main-frame origin of the active login context, if any.
   virtual std::optional<url::Origin> GetLoginContextOrigin() const = 0;
+
+  // Returns the filled login form origin of the active login context, if any.
+  virtual std::optional<url::Origin> GetLoginContextFormOrigin() const = 0;
 
   // Returns whether strong matching should be used for the active login
   // context, or false if no active login context exists.
