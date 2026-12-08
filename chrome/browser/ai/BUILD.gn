@@ -119,6 +119,7 @@ source_set("impl") {
     "//components/passage_embeddings/core",
     "//components/site_engagement/content",
     "//pdf:buildflags",
+    "//services/on_device_model/public/cpp",
     "//services/on_device_model/public/cpp:buildflags",
     "//skia",
     "//third_party/protobuf:protobuf_lite",
@@ -207,7 +208,10 @@ source_set("unit_tests") {
       "decision_model_prompt_builder_unittest.cc",
       "decision_model_schema_compiler_unittest.cc",
     ]
-    deps += [ "//services/on_device_model/public/cpp/test_support" ]
+    deps += [
+      "//services/on_device_model/public/cpp",
+      "//services/on_device_model/public/cpp/test_support",
+    ]
   }
   deps += [
     ":ai",

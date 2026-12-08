@@ -48,6 +48,7 @@
 #include "mojo/public/cpp/bindings/message.h"
 #include "services/on_device_model/public/cpp/capabilities.h"
 #include "services/on_device_model/public/cpp/features.h"
+#include "services/on_device_model/public/cpp/tool_validation.h"
 #include "third_party/blink/public/common/features_generated.h"
 #include "third_party/blink/public/mojom/ai/ai_common.mojom-shared.h"
 #include "third_party/blink/public/mojom/ai/ai_language_model.mojom-shared.h"
@@ -894,6 +895,38 @@ std::optional<std::string_view> AILanguageModel::GetInvalidToolRoleError(
   return std::nullopt;
 }
 
+// static
+std::optional<std::string> AILanguageModel::GetInvalidToolsError(
+    base::span<const blink::mojom::AILanguageModelToolDeclarationPtr> tools) {
+  if (tools.empty()) {
+    return std::nullopt;
+  }
+  if (tools.size() > on_device_model::kMaxToolCount) {
+    return base::StrCat({"Tool count exceeds maximum of ",
+                         base::NumberToString(on_device_model::kMaxToolCount),
+                         "."});
+  }
+  on_device_model::ToolDeclarationValidator validator;
+  for (const auto& tool : tools) {
+    if (!tool) {
+      return "Tool declaration must not be null.";
+    }
+    if (tool->description.empty()) {
+      return "Tool description cannot be empty.";
+    }
+    const std::string* type = tool->input_schema.FindString("type");
+    if (!type || *type != "object") {
+      return "Tool inputSchema 'type' must be 'object'.";
+    }
+    auto result =
+        validator.Add(tool->name, tool->description, tool->input_schema);
+    if (!result.has_value()) {
+      return std::move(result).error();
+    }
+  }
+  return std::nullopt;
+}
+
 AILanguageModel::AILanguageModel(
     AIContextBoundObjectSet& context_bound_object_set,
     on_device_model::mojom::SessionParamsPtr session_params,
@@ -956,6 +989,15 @@ void AILanguageModel::Initialize(
     bool include_thoughts,
     mojo::PendingRemote<blink::mojom::AIManagerCreateLanguageModelClient>
         create_client) {
+  if (GetInvalidToolsError(tools).has_value()) {
+    mojo::Remote<blink::mojom::AIManagerCreateLanguageModelClient>
+        client_remote(std::move(create_client));
+    on_device_ai::SendClientRemoteError(
+        client_remote,
+        blink::mojom::AIManagerCreateClientError::kUnableToCreateSession);
+    return;
+  }
+
   tools_ = std::move(tools);
   thinking_effort_ = thinking_effort;
   include_thoughts_ = include_thoughts;

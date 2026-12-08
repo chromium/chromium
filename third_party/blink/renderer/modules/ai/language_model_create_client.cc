@@ -5,10 +5,12 @@
 #include "third_party/blink/renderer/modules/ai/language_model_create_client.h"
 
 #include <optional>
+#include <string>
 
 #include "base/feature_list.h"
 #include "base/task/sequenced_task_runner.h"
 #include "base/values.h"
+#include "services/on_device_model/public/cpp/tool_validation.h"
 #include "third_party/blink/public/platform/platform.h"
 #include "third_party/blink/renderer/bindings/modules/v8/v8_language_model_message.h"
 #include "third_party/blink/renderer/bindings/modules/v8/v8_language_model_message_content.h"
@@ -25,7 +27,6 @@
 #include "third_party/blink/renderer/modules/ai/ai_interface_proxy.h"
 #include "third_party/blink/renderer/modules/ai/ai_utils.h"
 #include "third_party/blink/renderer/modules/ai/language_model_prompt_builder.h"
-#include "third_party/blink/renderer/platform/wtf/hash_set.h"
 #include "third_party/blink/renderer/platform/wtf/text/strcat.h"
 
 namespace blink {
@@ -76,31 +77,54 @@ ValidationResult ValidateAndConvertToolDeclarations(
     return result;
   }
 
+  if (tools.size() > on_device_model::kMaxToolCount) {
+    result.error_message =
+        StrCat({"Tool count exceeds maximum of ",
+                String::Number(on_device_model::kMaxToolCount), "."});
+    return result;
+  }
+
   v8::Isolate* isolate = script_state->GetIsolate();
   v8::Local<v8::Context> context = script_state->GetContext();
 
-  HashSet<String> tool_names;
+  on_device_model::ToolDeclarationValidator validator;
 
   for (const auto& tool : tools) {
-    // Validate name is not empty.
-    if (tool->name().empty()) {
+    // Fail fast on name and description limits before serializing V8 schemas.
+    const std::string name_utf8 = tool->name().Utf8();
+    if (name_utf8.empty()) {
       result.error_message = "Tool name cannot be empty.";
       return result;
     }
+    if (!on_device_model::IsValidToolName(name_utf8)) {
+      if (name_utf8.size() > on_device_model::kMaxToolNameLength) {
+        result.error_message = StrCat(
+            {"Tool name exceeds maximum length of ",
+             String::Number(on_device_model::kMaxToolNameLength), " bytes."});
+      } else {
+        result.error_message =
+            "Tool name must match ^[a-zA-Z_][a-zA-Z0-9_.-]*$.";
+      }
+      return result;
+    }
 
-    // Validate description is not empty.
-    if (tool->description().empty()) {
+    const std::string description_utf8 = tool->description().Utf8();
+    if (description_utf8.empty()) {
       result.error_message =
           StrCat({"Tool description cannot be empty for tool: ", tool->name()});
       return result;
     }
-
-    // Check for duplicate names.
-    if (tool_names.Contains(tool->name())) {
-      result.error_message = StrCat({"Duplicate tool name: ", tool->name()});
+    if (description_utf8.size() > on_device_model::kMaxToolDescriptionLength) {
+      result.error_message =
+          StrCat({"Tool description exceeds maximum length of ",
+                  String::Number(on_device_model::kMaxToolDescriptionLength),
+                  " bytes."});
       return result;
     }
-    tool_names.insert(tool->name());
+    if (description_utf8.find('\0') != std::string::npos) {
+      result.error_message = "Tool description must not contain NUL bytes.";
+      return result;
+    }
 
     // Validate inputSchema is an object and not null.
     const ScriptObject& input_schema_obj = tool->inputSchema();
@@ -204,11 +228,29 @@ ValidationResult ValidateAndConvertToolDeclarations(
       return result;
     }
 
+    base::DictValue input_schema = std::move(*converted_value).TakeDict();
+    // Re-check `type` on the converted dictionary so stateful getters/Proxies
+    // cannot pass the V8 check above and then produce a non-"object" schema.
+    const std::string* converted_type = input_schema.FindString("type");
+    if (!converted_type || *converted_type != "object") {
+      result.error_message =
+          StrCat({"Tool inputSchema 'type' must be 'object' for tool: ",
+                  tool->name()});
+      return result;
+    }
+
+    if (auto validation =
+            validator.Add(name_utf8, description_utf8, input_schema);
+        !validation.has_value()) {
+      result.error_message = String::FromUtf8(validation.error());
+      return result;
+    }
+
     // Conversion: Create mojo tool declaration.
     auto mojo_tool = mojom::blink::AILanguageModelToolDeclaration::New();
     mojo_tool->name = tool->name();
     mojo_tool->description = tool->description();
-    mojo_tool->input_schema = std::move(*converted_value).TakeDict();
+    mojo_tool->input_schema = std::move(input_schema);
     result.mojo_tools.push_back(std::move(mojo_tool));
   }
 

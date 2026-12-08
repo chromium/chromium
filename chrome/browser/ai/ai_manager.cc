@@ -933,8 +933,10 @@ void AIManager::CanCreateLanguageModel(
     }
     // Tool use capability is signaled by the presence of tool declarations.
     if (options->tools.has_value() && !options->tools->empty()) {
-      // Check if tool declarations are used without the feature flag.
-      if (!base::FeatureList::IsEnabled(blink::features::kAIPromptAPIToolUse)) {
+      // Check if tool declarations are used without the feature flag or fail
+      // validation.
+      if (!base::FeatureList::IsEnabled(blink::features::kAIPromptAPIToolUse) ||
+          AILanguageModel::GetInvalidToolsError(*options->tools).has_value()) {
         std::move(callback).Run(blink::mojom::ModelAvailabilityCheckResult::
                                     kUnavailableModelAdaptationNotAvailable);
         return;
@@ -1006,6 +1008,12 @@ void AIManager::CreateLanguageModel(
           AILanguageModel::GetInvalidToolRoleError(options->initial_prompts)) {
     receivers_.ReportBadMessage(*error);
     return;
+  }
+  if (options->tools.has_value()) {
+    if (auto error = AILanguageModel::GetInvalidToolsError(*options->tools)) {
+      receivers_.ReportBadMessage(*error);
+      return;
+    }
   }
 
   CheckAndLogEligibility(

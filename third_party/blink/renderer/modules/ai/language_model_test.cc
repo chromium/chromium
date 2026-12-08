@@ -14,6 +14,7 @@
 #include "mojo/public/cpp/bindings/pending_remote.h"
 #include "mojo/public/cpp/bindings/receiver.h"
 #include "mojo/public/cpp/bindings/remote.h"
+#include "services/on_device_model/public/cpp/tool_validation.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/blink/public/mojom/ai/ai_language_model.mojom-blink.h"
 #include "third_party/blink/public/mojom/ai/ai_manager.mojom-blink-test-utils.h"
@@ -34,6 +35,7 @@
 #include "third_party/blink/renderer/bindings/modules/v8/v8_language_model_expected.h"
 #include "third_party/blink/renderer/bindings/modules/v8/v8_language_model_message.h"
 #include "third_party/blink/renderer/bindings/modules/v8/v8_language_model_message_content.h"
+#include "third_party/blink/renderer/bindings/modules/v8/v8_language_model_message_type.h"
 #include "third_party/blink/renderer/bindings/modules/v8/v8_language_model_prompt_options.h"
 #include "third_party/blink/renderer/bindings/modules/v8/v8_language_model_sampling_mode.h"
 #include "third_party/blink/renderer/bindings/modules/v8/v8_language_model_thinking_effort.h"
@@ -59,12 +61,14 @@
 #include "third_party/blink/renderer/modules/ai/language_model_tool_success.h"
 #include "third_party/blink/renderer/platform/bindings/exception_code.h"
 #include "third_party/blink/renderer/platform/bindings/exception_state.h"
+#include "third_party/blink/renderer/platform/bindings/to_blink_string.h"
 #include "third_party/blink/renderer/platform/graphics/unaccelerated_static_bitmap_image.h"
 #include "third_party/blink/renderer/platform/testing/runtime_enabled_features_test_helpers.h"
 #include "third_party/blink/renderer/platform/testing/task_environment.h"
 #include "third_party/blink/renderer/platform/testing/testing_platform_support.h"
 #include "third_party/blink/renderer/platform/testing/unit_test_helpers.h"
 #include "third_party/blink/renderer/platform/wtf/functional.h"
+#include "third_party/blink/renderer/platform/wtf/text/strcat.h"
 #include "third_party/skia/include/core/SkSurface.h"
 
 namespace blink {
@@ -314,6 +318,97 @@ LanguageModelMessage* CreateToolResponseMessage(
           std::move(content_sequence)));
   return message;
 }
+
+// Minimal recursive converter for the literal test schemas below. It performs
+// no cycle detection or recursion-depth limiting and does not replicate full
+// production V8-to-base::Value conversion semantics; extend it before reusing
+// in tests with cyclic objects or stateful getters.
+std::unique_ptr<base::Value> ConvertV8ValueForTest(
+    v8::Local<v8::Value> value,
+    v8::Local<v8::Context> context) {
+  v8::Isolate* isolate = v8::Isolate::GetCurrent();
+  if (value->IsString()) {
+    return std::make_unique<base::Value>(
+        ToBlinkString<String>(isolate, value.As<v8::String>(),
+                              ExternalMode::kDoNotExternalize)
+            .Utf8());
+  }
+  if (value->IsBoolean()) {
+    return std::make_unique<base::Value>(value.As<v8::Boolean>()->Value());
+  }
+  if (value->IsNumber()) {
+    return std::make_unique<base::Value>(value.As<v8::Number>()->Value());
+  }
+  if (value->IsArray()) {
+    v8::Local<v8::Array> arr = value.As<v8::Array>();
+    base::ListValue list;
+    for (uint32_t i = 0; i < arr->Length(); ++i) {
+      v8::Local<v8::Value> elem;
+      if (!arr->Get(context, i).ToLocal(&elem)) {
+        return nullptr;
+      }
+      auto converted = ConvertV8ValueForTest(elem, context);
+      if (!converted) {
+        return nullptr;
+      }
+      list.Append(std::move(*converted));
+    }
+    return std::make_unique<base::Value>(std::move(list));
+  }
+  if (value->IsObject()) {
+    v8::Local<v8::Object> obj = value.As<v8::Object>();
+    v8::Local<v8::Array> keys;
+    if (!obj->GetOwnPropertyNames(context).ToLocal(&keys)) {
+      return nullptr;
+    }
+    base::DictValue dict;
+    for (uint32_t i = 0; i < keys->Length(); ++i) {
+      v8::Local<v8::Value> key_val;
+      if (!keys->Get(context, i).ToLocal(&key_val) || !key_val->IsString()) {
+        return nullptr;
+      }
+      v8::Local<v8::Value> prop_val;
+      if (!obj->Get(context, key_val).ToLocal(&prop_val)) {
+        return nullptr;
+      }
+      if (prop_val->IsUndefined()) {
+        continue;
+      }
+      auto converted = ConvertV8ValueForTest(prop_val, context);
+      if (!converted) {
+        return nullptr;
+      }
+      dict.Set(ToBlinkString<String>(isolate, key_val.As<v8::String>(),
+                                     ExternalMode::kDoNotExternalize)
+                   .Utf8(),
+               std::move(*converted));
+    }
+    return std::make_unique<base::Value>(std::move(dict));
+  }
+  return std::make_unique<base::Value>();
+}
+
+class RecursiveV8ValueConverter : public WebV8ValueConverter {
+ public:
+  void SetDateAllowed(bool val) override {}
+  void SetRegExpAllowed(bool val) override {}
+  v8::Local<v8::Value> ToV8Value(base::ValueView value,
+                                 v8::Local<v8::Context> context) override {
+    return v8::Object::New(v8::Isolate::GetCurrent());
+  }
+  std::unique_ptr<base::Value> FromV8Value(
+      v8::Local<v8::Value> value,
+      v8::Local<v8::Context> context) override {
+    return ConvertV8ValueForTest(value, context);
+  }
+};
+
+class ToolValidationTestingPlatform : public TestingPlatformSupport {
+ public:
+  std::unique_ptr<WebV8ValueConverter> CreateWebV8ValueConverter() override {
+    return std::make_unique<RecursiveV8ValueConverter>();
+  }
+};
 
 }  // namespace
 
@@ -1287,11 +1382,10 @@ TEST_F(LanguageModelTest, ResponseConstraintGetterCallsDestroyOrAbort) {
         ExceptionState exception_state(isolate);
         switch (method) {
           case Method::kPrompt:
-            EXPECT_TRUE(
-                language_model
-                    ->prompt(script_state, CreateStringPrompt("Hello"), options,
-                             exception_state)
-                    .IsEmpty());
+            EXPECT_TRUE(language_model
+                            ->prompt(script_state, CreateStringPrompt("Hello"),
+                                     options, exception_state)
+                            .IsEmpty());
             break;
           case Method::kPromptStreaming:
             EXPECT_EQ(language_model->promptStreaming(
@@ -1313,8 +1407,9 @@ TEST_F(LanguageModelTest, ResponseConstraintGetterCallsDestroyOrAbort) {
           V8DOMException::ToWrappable(isolate, try_catch.Exception());
       ASSERT_TRUE(dom_exception);
       EXPECT_EQ(static_cast<DOMExceptionCode>(dom_exception->code()),
-                action == Action::kDestroy ? DOMExceptionCode::kInvalidStateError
-                                           : DOMExceptionCode::kAbortError);
+                action == Action::kDestroy
+                    ? DOMExceptionCode::kInvalidStateError
+                    : DOMExceptionCode::kAbortError);
       try_catch.Reset();
 
       test::RunPendingTasks();
@@ -1363,10 +1458,10 @@ TEST_F(LanguageModelTest, CreateRejectsNonDictToolInputSchema) {
       BindRepeating(&MockAIManager::Bind, Unretained(&mock_ai_manager)));
 
   v8::Local<v8::Array> array_schema = v8::Array::New(isolate);
-  ASSERT_TRUE(array_schema
-                  ->Set(context, V8String(isolate, "type"),
-                        V8String(isolate, "object"))
-                  .FromJust());
+  ASSERT_TRUE(
+      array_schema
+          ->Set(context, V8String(isolate, "type"), V8String(isolate, "object"))
+          .FromJust());
 
   auto* expected_output = LanguageModelExpected::Create();
   expected_output->setType(
@@ -1936,6 +2031,207 @@ TEST_F(LanguageModelTest, ThinkingEffortUseCounterAndMetrics) {
   EXPECT_TRUE(TakeUseCounted(WebFeature::kLanguageModel_Prompt_ThinkingEffort));
   EXPECT_FALSE(
       TakeUseCounted(WebFeature::kLanguageModel_Create_ThinkingEffort));
+
+  scope.GetExecutionContext()->GetBrowserInterfaceBroker().SetBinderForTesting(
+      mojom::blink::AIManager::Name_, {});
+}
+
+TEST_F(LanguageModelTest, CreateValidatesToolDeclarations) {
+  ScopedTestingPlatformSupport<ToolValidationTestingPlatform> platform;
+  ScopedAIPromptAPIForTest scoped_prompt_api(true);
+  ScopedAIPromptAPIToolUseForTest scoped_tool_use(true);
+  V8TestingScope scope;
+  ScriptState* script_state = scope.GetScriptState();
+  v8::Isolate* isolate = scope.GetIsolate();
+  v8::Local<v8::Context> context = scope.GetContext();
+
+  MockAIManager mock_ai_manager;
+  scope.GetExecutionContext()->GetBrowserInterfaceBroker().SetBinderForTesting(
+      mojom::blink::AIManager::Name_,
+      BindRepeating(&MockAIManager::Bind, Unretained(&mock_ai_manager)));
+
+  auto parse_object = [&](const char* json) {
+    return v8::JSON::Parse(context, V8String(isolate, json))
+        .ToLocalChecked()
+        .As<v8::Object>();
+  };
+
+  auto make_tool = [&](const String& name, const String& description,
+                       v8::Local<v8::Object> schema) {
+    auto* tool = LanguageModelToolDeclaration::Create();
+    tool->setName(name);
+    tool->setDescription(description);
+    tool->setInputSchema(ScriptObject(isolate, schema));
+    return tool;
+  };
+
+  auto make_options =
+      [&](HeapVector<Member<LanguageModelToolDeclaration>> tools) {
+        auto* options = LanguageModelCreateOptions::Create();
+        auto* expected_tool_call = LanguageModelExpected::Create();
+        expected_tool_call->setType(
+            V8LanguageModelMessageType::Enum::kToolCall);
+        options->setExpectedOutputs({expected_tool_call});
+        options->setTools(std::move(tools));
+        return options;
+      };
+
+  auto expect_rejected_with_type_error =
+      [&](HeapVector<Member<LanguageModelToolDeclaration>> tools,
+          const char* case_name) {
+        SCOPED_TRACE(case_name);
+        mock_ai_manager.last_create_options_.reset();
+        DummyExceptionStateForTesting exception_state;
+        auto promise = LanguageModel::create(
+            script_state, make_options(std::move(tools)), exception_state);
+        ASSERT_FALSE(exception_state.HadException());
+
+        ScriptPromiseTester tester(script_state, promise);
+        tester.WaitUntilSettled();
+        ASSERT_TRUE(tester.IsRejected());
+        v8::Local<v8::Value> err = tester.Value().V8Value();
+        ASSERT_TRUE(err->IsNativeError());
+        v8::Local<v8::Value> name_val =
+            err.As<v8::Object>()
+                ->Get(context, V8String(isolate, "name"))
+                .ToLocalChecked();
+        EXPECT_EQ(ToBlinkString<String>(isolate, name_val.As<v8::String>(),
+                                        ExternalMode::kDoNotExternalize),
+                  "TypeError");
+        EXPECT_FALSE(mock_ai_manager.last_create_options_);
+      };
+
+  // Valid tool succeeds and reaches AIManager::CreateLanguageModel.
+  {
+    HeapVector<Member<LanguageModelToolDeclaration>> tools;
+    tools.push_back(make_tool(
+        "get_weather-v1.0", "Fetch weather.",
+        parse_object(
+            R"({"type":"object","properties":{"city":{"type":"string"}},"required":["city"]})")));
+    DummyExceptionStateForTesting exception_state;
+    auto promise = LanguageModel::create(
+        script_state, make_options(std::move(tools)), exception_state);
+    ASSERT_FALSE(exception_state.HadException());
+    ScriptPromiseTester tester(script_state, promise);
+    tester.WaitUntilSettled();
+    EXPECT_TRUE(tester.IsFulfilled());
+    ASSERT_TRUE(mock_ai_manager.last_create_options_);
+    ASSERT_TRUE(mock_ai_manager.last_create_options_->tools.has_value());
+    EXPECT_EQ(mock_ai_manager.last_create_options_->tools->size(), 1u);
+  }
+
+  // Invalid tool name (space / leading digit / control token / >64B).
+  for (const String& bad_name : {
+           String("bad name"),
+           String("1leading_digit"),
+           String("foo<|turn|>bar"),
+           String::FromUtf8(
+               std::string(on_device_model::kMaxToolNameLength + 1, 'a')),
+       }) {
+    HeapVector<Member<LanguageModelToolDeclaration>> tools;
+    tools.push_back(
+        make_tool(bad_name, "Desc", parse_object(R"({"type":"object"})")));
+    expect_rejected_with_type_error(std::move(tools), bad_name.Utf8().c_str());
+  }
+
+  // Duplicate tool names.
+  {
+    HeapVector<Member<LanguageModelToolDeclaration>> tools;
+    tools.push_back(
+        make_tool("dup", "Desc 1", parse_object(R"({"type":"object"})")));
+    tools.push_back(
+        make_tool("dup", "Desc 2", parse_object(R"({"type":"object"})")));
+    expect_rejected_with_type_error(std::move(tools), "duplicate_name");
+  }
+
+  // Oversized description and embedded NUL in description.
+  {
+    HeapVector<Member<LanguageModelToolDeclaration>> tools;
+    tools.push_back(
+        make_tool("long_desc",
+                  String::FromUtf8(std::string(
+                      on_device_model::kMaxToolDescriptionLength + 1, 'd')),
+                  parse_object(R"({"type":"object"})")));
+    expect_rejected_with_type_error(std::move(tools), "long_description");
+  }
+  {
+    std::string desc_with_nul("hello");
+    desc_with_nul.push_back('\0');
+    desc_with_nul.append("world");
+    HeapVector<Member<LanguageModelToolDeclaration>> tools;
+    tools.push_back(make_tool("nul_desc", String::FromUtf8(desc_with_nul),
+                              parse_object(R"({"type":"object"})")));
+    expect_rejected_with_type_error(std::move(tools), "nul_description");
+  }
+
+  // Tool count exceeding kMaxToolCount.
+  {
+    HeapVector<Member<LanguageModelToolDeclaration>> tools;
+    for (size_t i = 0; i <= on_device_model::kMaxToolCount; ++i) {
+      tools.push_back(make_tool(StrCat({"tool_", String::Number(i)}), "Desc",
+                                parse_object(R"({"type":"object"})")));
+    }
+    expect_rejected_with_type_error(std::move(tools), "too_many_tools");
+  }
+
+  // Invalid property name (Lark breakout attempt).
+  {
+    HeapVector<Member<LanguageModelToolDeclaration>> tools;
+    tools.push_back(make_tool(
+        "bad_prop", "Desc",
+        parse_object(
+            R"({"type":"object","properties":{"bad prop":{"type":"string"}}})")));
+    expect_rejected_with_type_error(std::move(tools), "invalid_property_name");
+  }
+
+  // `properties` passed as a JS Array (passes V8 IsObject(), rejected by
+  // ToolDeclarationValidator).
+  {
+    HeapVector<Member<LanguageModelToolDeclaration>> tools;
+    tools.push_back(
+        make_tool("array_props", "Desc",
+                  parse_object(R"({"type":"object","properties":[]})")));
+    expect_rejected_with_type_error(std::move(tools), "properties_is_array");
+  }
+
+  // Excessive schema depth (> kMaxToolSchemaDepth).
+  {
+    std::string deep = R"({"type":"object","examples":)";
+    for (size_t i = 0; i < on_device_model::kMaxToolSchemaDepth; ++i) {
+      deep += "[";
+    }
+    deep += "1";
+    for (size_t i = 0; i < on_device_model::kMaxToolSchemaDepth; ++i) {
+      deep += "]";
+    }
+    deep += "}";
+    HeapVector<Member<LanguageModelToolDeclaration>> tools;
+    tools.push_back(
+        make_tool("deep_schema", "Desc", parse_object(deep.c_str())));
+    expect_rejected_with_type_error(std::move(tools), "excessive_depth");
+  }
+
+  // Oversized enum string.
+  {
+    std::string long_enum(on_device_model::kMaxToolSchemaEnumStringLength + 1,
+                          'e');
+    std::string schema_json =
+        R"({"type":"object","properties":{"mode":{"type":"string","enum":[")" +
+        long_enum + R"("]}}})";
+    HeapVector<Member<LanguageModelToolDeclaration>> tools;
+    tools.push_back(
+        make_tool("long_enum", "Desc", parse_object(schema_json.c_str())));
+    expect_rejected_with_type_error(std::move(tools), "long_enum_string");
+  }
+
+  // Invalid `required` entry.
+  {
+    HeapVector<Member<LanguageModelToolDeclaration>> tools;
+    tools.push_back(
+        make_tool("bad_required", "Desc",
+                  parse_object(R"({"type":"object","required":[123]})")));
+    expect_rejected_with_type_error(std::move(tools), "non_string_required");
+  }
 
   scope.GetExecutionContext()->GetBrowserInterfaceBroker().SetBinderForTesting(
       mojom::blink::AIManager::Name_, {});

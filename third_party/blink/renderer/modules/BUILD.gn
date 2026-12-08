@@ -774,6 +774,7 @@ source_set("unit_tests") {
     "//services/device/public/cpp:test_support",
     "//services/metrics/public/cpp:ukm_builders",
     "//services/network:test_support",
+    "//services/on_device_model/public/cpp",
     "//skia",
     "//testing/gmock",
     "//testing/gtest",

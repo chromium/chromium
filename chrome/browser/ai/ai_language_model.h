@@ -8,10 +8,12 @@
 #include <cstdint>
 #include <deque>
 #include <optional>
+#include <string>
 #include <string_view>
 
 #include "base/containers/flat_set.h"
 #include "base/containers/queue.h"
+#include "base/containers/span.h"
 #include "base/functional/callback_forward.h"
 #include "base/memory/weak_ptr.h"
 #include "base/types/expected.h"
@@ -150,6 +152,11 @@ class AILanguageModel : public AIContextBoundObject,
   // assistant role or a tool response outside the user role.
   static std::optional<std::string_view> GetInvalidToolRoleError(
       const std::vector<blink::mojom::AILanguageModelPromptPtr>& prompts);
+
+  // Returns an error message if any tool declaration violates Prompt API or
+  // on-device model tool limits.
+  static std::optional<std::string> GetInvalidToolsError(
+      base::span<const blink::mojom::AILanguageModelToolDeclarationPtr> tools);
 
   // Format the initial prompts, gets the token count, updates the session,
   // and reports to `create_client`. `thinking_effort` is the default for
