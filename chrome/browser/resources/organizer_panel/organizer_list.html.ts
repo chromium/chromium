@@ -16,8 +16,7 @@ export function getHtml(this: OrganizerListElement) {
     ` : ''}
     <organizer-list-section .delegate="${item}"
         .searchQuery="${this.searchQuery}"
-        @hidden-changed="${this.onSectionHiddenChanged_}"
-        @expanded-changed="${this.onSectionExpandedChanged_}">
+        @hidden-changed="${this.onSectionHiddenChanged_}">
     </organizer-list-section>
   `)}
 </div>

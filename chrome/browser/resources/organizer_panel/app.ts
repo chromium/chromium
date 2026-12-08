@@ -20,6 +20,7 @@ import {ForeignTabsDelegate} from './delegates/foreign_tabs_delegate.js';
 import {OpenTabsDelegate} from './delegates/open_tabs_delegate.js';
 import {RecentTabsDelegate} from './delegates/recent_tabs_delegate.js';
 import {TabGroupsDelegate} from './delegates/tab_groups_delegate.js';
+import {KeyArrowNavigationService} from './keyboard_arrow_navigation_service.js';
 import type {OrganizerListElement} from './organizer_list.js';
 import type {OrganizerListSectionDelegate} from './organizer_list_section_delegate.js';
 import type {BrowserProxy} from './organizer_panel.mojom-webui.js';
@@ -79,6 +80,8 @@ export class OrganizerPanelAppElement extends CrLitElement {
   // Generation identifier used to associate showUI() callbacks with the current
   // show/hide cycle.
   private loadGeneration_: number = 0;
+  private keyArrowNavigationService_: KeyArrowNavigationService =
+      new KeyArrowNavigationService(this, () => this.getNavigableElements_());
   private onKeydown_: (e: KeyboardEvent) => void = (e: KeyboardEvent) => {
     if (e.key === 'Tab') {
       const path = e.composedPath();
@@ -133,6 +136,7 @@ export class OrganizerPanelAppElement extends CrLitElement {
   override connectedCallback() {
     super.connectedCallback();
     ColorChangeUpdater.forDocument().start();
+    this.keyArrowNavigationService_.startListening();
     this.addEventListener('keydown', this.onKeydown_);
     window.addEventListener('focus', this.onWindowFocused_);
     window.addEventListener('contextmenu', this.onContextMenu_);
@@ -146,6 +150,7 @@ export class OrganizerPanelAppElement extends CrLitElement {
 
   override disconnectedCallback() {
     super.disconnectedCallback();
+    this.keyArrowNavigationService_.stopListening();
     this.removeEventListener('keydown', this.onKeydown_);
     window.removeEventListener('focus', this.onWindowFocused_);
     window.removeEventListener('contextmenu', this.onContextMenu_);
@@ -159,6 +164,14 @@ export class OrganizerPanelAppElement extends CrLitElement {
   override firstUpdated(changedProperties: PropertyValues<this>) {
     super.firstUpdated(changedProperties);
     this.notifyShowUiWhenReady_(() => this.$.list.waitForSectionsLoaded());
+  }
+
+  private getNavigableElements_(): HTMLElement[] {
+    const listElements = this.$.list.getNavigableElements();
+    if (listElements.length === 0) {
+      return [];
+    }
+    return [this.$.searchField.getSearchInput(), ...listElements];
   }
 
   private getCloseButton_(): HTMLElement|null {

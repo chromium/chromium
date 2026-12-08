@@ -4,7 +4,7 @@
 
 import {KeyArrowNavigationService} from 'chrome://organizer-panel.top-chrome/organizer_panel.js';
 import {getDeepActiveElement} from 'chrome://resources/js/util.js';
-import {assertArrayEquals, assertEquals, assertFalse} from 'chrome://webui-test/chai_assert.js';
+import {assertEquals, assertFalse} from 'chrome://webui-test/chai_assert.js';
 
 suite('KeyArrowNavigationServiceTest', () => {
   let service: KeyArrowNavigationService;
@@ -65,17 +65,10 @@ suite('KeyArrowNavigationServiceTest', () => {
 
     service = new KeyArrowNavigationService(rootElement, () => items);
     service.startListening();
-    service.rebuildNavigationElements();
   });
 
   teardown(() => {
     service.stopListening();
-  });
-
-  test('Initializes with navigable elements', () => {
-    const elementIds =
-        service.getElementsForTesting().map((el: HTMLElement) => el.id);
-    assertArrayEquals(['item1', 'item2', 'item3'], elementIds);
   });
 
   test('Moves focus down and up with arrow keys', () => {
@@ -145,20 +138,6 @@ suite('KeyArrowNavigationServiceTest', () => {
     assertEquals('dialogBtn', getDeepActiveElement()!.id);
   });
 
-  test(
-      'rebuildNavigationElements clamps focus index if elements shrink', () => {
-        items[2]!.focus();
-        assertEquals(2, service.getElementsForTesting().indexOf(items[2]!));
-
-        // Shrink items list
-        items.pop();
-        items.pop();
-        service.rebuildNavigationElements();
-
-        assertEquals(1, service.getElementsForTesting().length);
-        assertEquals(items[0], service.getElementAtFocusIndexForTesting());
-      });
-
   test('Ignores arrow keys with modifier keys', () => {
     items[0]!.focus();
     assertEquals('item1', getDeepActiveElement()!.id);
@@ -178,5 +157,15 @@ suite('KeyArrowNavigationServiceTest', () => {
           dispatchArrowEvent(items[0]!, 'ArrowUp', modifiers).defaultPrevented);
       assertEquals('item1', getDeepActiveElement()!.id);
     }
+  });
+
+  test('Ignores arrow keys during IME composition', () => {
+    items[0]!.focus();
+    assertEquals('item1', getDeepActiveElement()!.id);
+
+    assertFalse(dispatchArrowEvent(items[0]!, 'ArrowDown', {
+                  isComposing: true,
+                }).defaultPrevented);
+    assertEquals('item1', getDeepActiveElement()!.id);
   });
 });

@@ -165,118 +165,15 @@ suite('OrganizerListTest', () => {
             sections[1]!.$.header.$.menuButton, getDeepActiveElement());
       });
 
-  test('arrow keys linearly traverse headers and items', async () => {
-    list.sectionDelegates = [
-      new TestSectionDelegate(
-          'Section 1',
-          [
-            {title: ['Item 1A']},
-            {title: ['Item 1B']},
-          ]),
-      new TestSectionDelegate(
-          'Section 2',
-          [
-            {title: ['Item 2A']},
-          ]),
-    ];
-    await microtasksFinished();
-
-    const sections = list.getVisibleSections();
-    assertEquals(2, sections.length);
-    const sec1Items = sections[0]!.getVisibleItems();
-    assertEquals(2, sec1Items.length);
-    const sec2Items = sections[1]!.getVisibleItems();
-    assertEquals(1, sec2Items.length);
-
-    // Focus first section header
-    list.focusFirstSection();
-    assertEquals(
-        sections[0]!.$.header.$.expandButton.$.icon, getDeepActiveElement());
-
-    // Down arrow -> Item 1A
-    sections[0]!.$.header.$.expandButton.dispatchEvent(
-        new KeyboardEvent('keydown', {
-          key: 'ArrowDown',
-          bubbles: true,
-          composed: true,
-        }));
-    await microtasksFinished();
-    assertEquals(
-        sec1Items[0]!.$.crUrlListItem.getFocusableElement(),
-        getDeepActiveElement());
-
-    // Down arrow -> Item 1B
-    sec1Items[0]!.dispatchEvent(new KeyboardEvent('keydown', {
-      key: 'ArrowDown',
-      bubbles: true,
-      composed: true,
-    }));
-    await microtasksFinished();
-    assertEquals(
-        sec1Items[1]!.$.crUrlListItem.getFocusableElement(),
-        getDeepActiveElement());
-
-    // Down arrow -> Section 2 header
-    sec1Items[1]!.dispatchEvent(new KeyboardEvent('keydown', {
-      key: 'ArrowDown',
-      bubbles: true,
-      composed: true,
-    }));
-    await microtasksFinished();
-    assertEquals(
-        sections[1]!.$.header.$.expandButton.$.icon, getDeepActiveElement());
-
-    // Up arrow from Section 2 header focuses Item 1B (the item directly above
-    // it!)
-    sections[1]!.$.header.$.expandButton.dispatchEvent(
-        new KeyboardEvent('keydown', {
-          key: 'ArrowUp',
-          bubbles: true,
-          composed: true,
-        }));
-    await microtasksFinished();
-    assertEquals(
-        sec1Items[1]!.$.crUrlListItem.getFocusableElement(),
-        getDeepActiveElement());
-
-    // Up arrow -> Item 1A
-    sec1Items[1]!.dispatchEvent(new KeyboardEvent('keydown', {
-      key: 'ArrowUp',
-      bubbles: true,
-      composed: true,
-    }));
-    await microtasksFinished();
-    assertEquals(
-        sec1Items[0]!.$.crUrlListItem.getFocusableElement(),
-        getDeepActiveElement());
-
-    // Up arrow -> Section 1 header
-    sec1Items[0]!.dispatchEvent(new KeyboardEvent('keydown', {
-      key: 'ArrowUp',
-      bubbles: true,
-      composed: true,
-    }));
-    await microtasksFinished();
-    assertEquals(
-        sections[0]!.$.header.$.expandButton.$.icon, getDeepActiveElement());
-  });
-
   test(
-      'arrow keys navigate across list even when focus is on inner buttons',
+      'getNavigableElements includes visible headers and expanded items',
       async () => {
+        const sec1Delegate = new TestSectionDelegate('Section 1', [
+          {title: ['Item 1A']},
+          {title: ['Item 1B']},
+        ]);
         list.sectionDelegates = [
-          new TestSectionDelegate(
-              'Section 1',
-              [
-                {
-                  title: ['Item 1A'],
-                  hoveredActionButton: {
-                    icon: 'cr:close',
-                    ariaLabel: 'Close tab',
-                  },
-                },
-                {title: ['Item 1B']},
-              ]),
+          sec1Delegate,
           new TestSectionDelegate(
               'Section 2',
               [
@@ -285,108 +182,42 @@ suite('OrganizerListTest', () => {
         ];
         await microtasksFinished();
 
-        const sections = list.getVisibleSections();
+        const sections =
+            list.shadowRoot.querySelectorAll('organizer-list-section');
+        assertEquals(2, sections.length);
         const sec1Items = sections[0]!.getVisibleItems();
         const sec2Items = sections[1]!.getVisibleItems();
+        assertDeepEquals(
+            [
+              sections[0]!.$.header,
+              sec1Items[0]!,
+              sec1Items[1]!,
+              sections[1]!.$.header,
+              sec2Items[0]!,
+            ],
+            list.getNavigableElements());
 
-        // 1. Focus Section 1 menu button (within section header)
-        sections[0]!.$.header.focusMenuButton();
-        assertEquals(
-            sections[0]!.$.header.$.menuButton, getDeepActiveElement());
-
-        // ArrowDown from menu button moves to Item 1A
-        sections[0]!.$.header.$.menuButton.dispatchEvent(
-            new KeyboardEvent('keydown', {
-              key: 'ArrowDown',
-              bubbles: true,
-              composed: true,
-            }));
-        await microtasksFinished();
-        assertEquals(
-            sec1Items[0]!.$.crUrlListItem.getFocusableElement(),
-            getDeepActiveElement());
-
-        // ArrowUp from menu button moves to previous item (wraps to Section 2
-        // Item 2A)
-        sections[0]!.$.header.focusMenuButton();
-        assertEquals(
-            sections[0]!.$.header.$.menuButton, getDeepActiveElement());
-
-        sections[0]!.$.header.$.menuButton.dispatchEvent(
-            new KeyboardEvent('keydown', {
-              key: 'ArrowUp',
-              bubbles: true,
-              composed: true,
-            }));
-        await microtasksFinished();
-        assertEquals(
-            sec2Items[0]!.$.crUrlListItem.getFocusableElement(),
-            getDeepActiveElement());
-
-        // 2. Focus Item 1A action button (within section item)
-        sec1Items[0]!.focus();
-        sec1Items[0]!.focusActionButton();
-        const actionBtn = sec1Items[0]!.shadowRoot.querySelector<HTMLElement>(
-            '#actionButton')!;
-        assertEquals(actionBtn, getDeepActiveElement());
-
-        // ArrowDown from action button moves to Item 1B
-        actionBtn.dispatchEvent(new KeyboardEvent('keydown', {
-          key: 'ArrowDown',
-          bubbles: true,
-          composed: true,
-        }));
-        await microtasksFinished();
-        assertEquals(
-            sec1Items[1]!.$.crUrlListItem.getFocusableElement(),
-            getDeepActiveElement());
-
-        // ArrowUp from action button moves to Section 1 header
-        sec1Items[0]!.focus();
-        sec1Items[0]!.focusActionButton();
-        assertEquals(actionBtn, getDeepActiveElement());
-
-        actionBtn.dispatchEvent(new KeyboardEvent('keydown', {
-          key: 'ArrowUp',
-          bubbles: true,
-          composed: true,
-        }));
-        await microtasksFinished();
-        assertEquals(
-            sections[0]!.$.header.$.expandButton.$.icon,
-            getDeepActiveElement());
-      });
-
-  test(
-      'collapsing a section removes its items from arrow navigation',
-      async () => {
-        list.sectionDelegates = [
-          new TestSectionDelegate('Section 1', [{title: ['Item 1A']}]),
-          new TestSectionDelegate('Section 2', [{title: ['Item 2A']}]),
-        ];
-        await microtasksFinished();
-
-        const sections = list.getVisibleSections();
+        // Collapsing Section 1 removes its items from navigable elements.
         sections[0]!.$.header.$.expandButton.click();
         await microtasksFinished();
+        assertDeepEquals(
+            [
+              sections[0]!.$.header,
+              sections[1]!.$.header,
+              sec2Items[0]!,
+            ],
+            list.getNavigableElements());
 
-        list.focusFirstSection();
-        assertEquals(
-            sections[0]!.$.header.$.expandButton.$.icon,
-            getDeepActiveElement());
-
-        // Since Section 1 is collapsed, ArrowDown from Section 1 header goes
-        // directly to Section 2 header
-        sections[0]!.$.header.$.expandButton.dispatchEvent(
-            new KeyboardEvent('keydown', {
-              key: 'ArrowDown',
-              bubbles: true,
-              composed: true,
-            }));
+        // Hiding Section 1 removes it from navigable elements.
+        sec1Delegate.shouldHide = () => true;
+        sections[0]!.requestUpdate();
         await microtasksFinished();
-        assertEquals(
-            sections[1]!.$.header.$.expandButton.$.icon,
-            getDeepActiveElement());
+        assertDeepEquals(
+            [
+              sections[1]!.$.header,
+              sec2Items[0]!,
+            ],
+            list.getNavigableElements());
       });
 
   test(

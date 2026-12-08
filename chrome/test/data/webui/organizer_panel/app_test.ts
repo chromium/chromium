@@ -853,4 +853,87 @@ suite('OrganizerPanelAppTest', () => {
     assertEquals(lastSection.$.header.$.menuButton, getDeepActiveElement());
     assertEquals(app.$.list, app.shadowRoot.activeElement);
   });
+
+  function dispatchArrowKey(
+      target: HTMLElement, key: 'ArrowUp'|'ArrowDown'): KeyboardEvent {
+    const event = new KeyboardEvent('keydown', {
+      key,
+      bubbles: true,
+      composed: true,
+      cancelable: true,
+    });
+    target.dispatchEvent(event);
+    return event;
+  }
+
+  test('arrow keys loop between search field and list boundaries', async () => {
+    const sections = app.$.list.getVisibleSections();
+    sections[0]!.expanded = true;
+    sections[0]!.items = [{title: ['Item 1A']}];
+    sections[2]!.expanded = true;
+    sections[2]!.items = [{title: ['Item 2A']}];
+    await microtasksFinished();
+
+    const searchInput = app.$.searchField.getSearchInput();
+    const sec2Items = sections[2]!.getVisibleItems();
+    const lastItem = sec2Items[sec2Items.length - 1]!;
+
+    searchInput.focus();
+    assertEquals(searchInput, getDeepActiveElement());
+
+    // Down arrow from search input focuses the first section header below it.
+    assertTrue(dispatchArrowKey(searchInput, 'ArrowDown').defaultPrevented);
+    await microtasksFinished();
+    assertEquals(
+        sections[0]!.$.header.$.expandButton.$.icon, getDeepActiveElement());
+
+    // Up arrow from the first section header returns to the search input.
+    assertTrue(dispatchArrowKey(sections[0]!.$.header.$.expandButton, 'ArrowUp')
+                   .defaultPrevented);
+    await microtasksFinished();
+    assertEquals(searchInput, getDeepActiveElement());
+
+    // Up arrow from search input wraps to the bottom item of the list.
+    assertTrue(dispatchArrowKey(searchInput, 'ArrowUp').defaultPrevented);
+    await microtasksFinished();
+    assertEquals(
+        lastItem.$.crUrlListItem.getFocusableElement(), getDeepActiveElement());
+
+    // Down arrow from the bottom item wraps back to the search input.
+    assertTrue(dispatchArrowKey(lastItem, 'ArrowDown').defaultPrevented);
+    await microtasksFinished();
+    assertEquals(searchInput, getDeepActiveElement());
+  });
+
+  test(
+      'arrow keys do not navigate when list has no visible sections',
+      async () => {
+        SearchApiProxyImpl.setInstance(new TestSearchApiProxy());
+        const sections = app.$.list.getVisibleSections();
+        sections[0]!.items = [{title: ['Item 1A']}];
+        await microtasksFinished();
+
+        const searchInput = app.$.searchField.getSearchInput();
+        app.$.searchField.setValue('NoMatch');
+        await microtasksFinished();
+
+        searchInput.focus();
+        assertFalse(
+            dispatchArrowKey(searchInput, 'ArrowDown').defaultPrevented);
+        assertEquals(searchInput, getDeepActiveElement());
+        assertFalse(dispatchArrowKey(searchInput, 'ArrowUp').defaultPrevented);
+        assertEquals(searchInput, getDeepActiveElement());
+      });
+
+  test('arrow keys on close button do not enter navigation loop', () => {
+    const closeBtn = app.shadowRoot.querySelector<HTMLElement>('#closeButton')!;
+    assertTrue(!!closeBtn);
+    closeBtn.focus();
+    assertEquals(closeBtn, getDeepActiveElement());
+
+    assertFalse(dispatchArrowKey(closeBtn, 'ArrowDown').defaultPrevented);
+    assertEquals(closeBtn, getDeepActiveElement());
+    assertFalse(dispatchArrowKey(closeBtn, 'ArrowUp').defaultPrevented);
+    assertEquals(closeBtn, getDeepActiveElement());
+  });
 });
