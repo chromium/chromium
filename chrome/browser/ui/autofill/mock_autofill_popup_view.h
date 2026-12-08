@@ -29,7 +29,7 @@ class MockAutofillPopupView : public AutofillPopupView {
               HandleKeyPressEvent,
               (const input::NativeWebKeyboardEvent&),
               (override));
-  MOCK_METHOD(void,
+  MOCK_METHOD(bool,
               OnSuggestionsChanged,
               (bool prefer_prev_arrow_side),
               (override));

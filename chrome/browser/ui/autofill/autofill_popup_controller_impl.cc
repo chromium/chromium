@@ -334,7 +334,10 @@ void AutofillPopupControllerImpl::Show(
   barrier_for_accepting_.reset();
 
   if (view_) {
-    OnSuggestionsChanged();
+    if (!OnSuggestionsChanged(
+            controller_common_.prefer_prev_arrow_side_on_suggestions_update)) {
+      return;
+    }
   } else {
     bool has_parent = parent_controller_ && parent_controller_->get();
     is_tabbed_popup_ = controller_common_.show_tabbed_popup;
@@ -589,11 +592,9 @@ const std::vector<Suggestion>& AutofillPopupControllerImpl::GetSuggestions()
   return filter_ ? filtered_suggestions_ : non_filtered_suggestions_;
 }
 
-void AutofillPopupControllerImpl::OnSuggestionsChanged(
+bool AutofillPopupControllerImpl::OnSuggestionsChanged(
     bool prefer_prev_arrow_side) {
-  if (view_) {
-    view_->OnSuggestionsChanged(prefer_prev_arrow_side);
-  }
+  return view_ && view_->OnSuggestionsChanged(prefer_prev_arrow_side);
 }
 
 void AutofillPopupControllerImpl::UpdateFilteredSuggestions() {

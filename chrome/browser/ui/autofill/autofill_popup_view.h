@@ -85,7 +85,7 @@ class AutofillPopupView {
   // insufficient size). If `prefer_prev_arrow_side` is `true`, the view takes
   // prev arrow side as the first preferred when recalculating the popup
   // position (potentially changed due to the change of the content).
-  virtual void OnSuggestionsChanged(bool prefer_prev_arrow_side) = 0;
+  virtual bool OnSuggestionsChanged(bool prefer_prev_arrow_side) = 0;
 
   // Returns true if the autofill popup overlaps with the
   // picture-in-picture window.

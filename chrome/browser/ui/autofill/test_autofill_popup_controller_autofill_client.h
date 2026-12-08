@@ -30,6 +30,8 @@ class TestAutofillPopupControllerAutofillClient
       : TestContentAutofillClient(web_contents) {
     ON_CALL(popup_view_, CreateSubPopupView)
         .WillByDefault(::testing::Return(sub_popup_view_.GetWeakPtr()));
+    ON_CALL(popup_view_, OnSuggestionsChanged)
+        .WillByDefault(::testing::Return(true));
   }
 
   ~TestAutofillPopupControllerAutofillClient() override { DoHide(); }

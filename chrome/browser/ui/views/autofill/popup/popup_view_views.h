@@ -311,7 +311,7 @@ class PopupViewViews : public PopupBaseView,
 
   // AutofillPopupView:
   bool HandleKeyPressEvent(const input::NativeWebKeyboardEvent& event) override;
-  void OnSuggestionsChanged(bool prefer_prev_arrow_side) override;
+  bool OnSuggestionsChanged(bool prefer_prev_arrow_side) override;
 
   // PopupBaseView:
   [[nodiscard]] bool DoUpdateBoundsAndRedrawPopup() override;

@@ -921,7 +921,7 @@ bool PopupViewViews::RemoveSelectedCell() {
   return true;
 }
 
-void PopupViewViews::OnSuggestionsChanged(bool prefer_prev_arrow_side) {
+bool PopupViewViews::OnSuggestionsChanged(bool prefer_prev_arrow_side) {
   // New suggestions invalidate this scheduling (if it's running), cancel it.
   open_sub_popup_timer_.Stop();
   SetRowWithOpenSubPopup(std::nullopt);
@@ -930,16 +930,19 @@ void PopupViewViews::OnSuggestionsChanged(bool prefer_prev_arrow_side) {
 
   // Updating bounds and redrawing popup can cause the popup to hide.
   if (!DoUpdateBoundsAndRedrawPopup(prefer_prev_arrow_side)) {
-    return;
+    return false;
   }
 
   MaybeAnnouncePasswordRecoveryPopup();
   MaybeAnnounceLoadingState();
   MaybeAnnounceA11yOverride();
   if (!MaybeA11yFocusInformationalSuggestion()) {
-    return;
+    return false;
   }
   ShowIPHFeaturePromos();
+  // Check `controller_` in case the accessibility events or IPH promo above
+  // hid the popup (which clears `controller_` before destroying the view).
+  return controller_ != nullptr;
 }
 
 bool PopupViewViews::OverlapsWithPictureInPictureWindow() const {

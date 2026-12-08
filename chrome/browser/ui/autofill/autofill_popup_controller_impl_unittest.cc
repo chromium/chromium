@@ -754,6 +754,7 @@ TEST_F(AutofillPopupControllerImplTest,
   EXPECT_CALL(*client().popup_view(), OnSuggestionsChanged).WillOnce([&](bool) {
     content::RenderFrameHostTester::For(child_rfh)->Detach();
     EXPECT_EQ(weak_child.AsRenderFrameHostIfValid(), nullptr);
+    return true;
   });
 
   FocusWebContentsOnFrame(child_rfh);

@@ -182,7 +182,8 @@ class AutofillPopupControllerImpl : public AutofillPopupController {
   // Notifies the view that the suggestions provided by the controller changed.
   // If `prefer_prev_arrow_side` is `true`, the view takes prev arrow side as
   // the first preferred when recalculating the popup position.
-  void OnSuggestionsChanged(bool prefer_prev_arrow_side);
+  // Returns whether the popup remains shown.
+  bool OnSuggestionsChanged(bool prefer_prev_arrow_side);
 
   void UpdateFilteredSuggestions();
 
