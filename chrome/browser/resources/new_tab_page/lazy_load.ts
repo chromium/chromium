@@ -95,6 +95,8 @@ export {MostRelevantTabResumptionProxyImpl} from './modules/most_relevant_tab_re
 export {IconContainerElement} from './modules/tab_groups/icon_container.js';
 export {COLOR_NEW_TAB_PAGE_MODULE_TAB_GROUPS_DOT_PREFIX, COLOR_NEW_TAB_PAGE_MODULE_TAB_GROUPS_PREFIX, colorIdToString, tabGroupsDescriptor, TabGroupsModuleElement} from './modules/tab_groups/module.js';
 export {TabGroupsProxyImpl} from './modules/tab_groups/tab_groups_proxy.js';
+export type {WidgetAutoScrollConfig} from './modules/widget_auto_scroller.js';
+export {computeAutoScrollDelta, findScrollContainer, WidgetAutoScroller} from './modules/widget_auto_scroller.js';
 export type {OnboardingPreset, OnboardingPresetClickDetail} from './modules/widget_platform/onboarding_banner.js';
 export {OnboardingBannerElement} from './modules/widget_platform/onboarding_banner.js';
 export {findBestOrder, isSameOrder, placeGridItems, reconcileOrder, simulateSlotDistance, WidgetDragController} from './modules/widget_platform/widget_drag_controller.js';

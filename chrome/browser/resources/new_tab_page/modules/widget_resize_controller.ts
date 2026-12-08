@@ -4,6 +4,8 @@
 
 import {EventTracker} from 'chrome://resources/js/event_tracker.js';
 
+import {findScrollContainer, WidgetAutoScroller} from './widget_auto_scroller.js';
+
 export const MAX_WIDGET_COL_SPAN = 4;
 export const MAX_WIDGET_ROW_SPAN = 3;
 
@@ -95,8 +97,21 @@ interface ResizeDragState {
 export class WidgetResizeController {
   private host_: WidgetResizeHost;
   private dragState_: ResizeDragState|null = null;
-  private autoScrollRafId_: number|null = null;
   private eventTracker_: EventTracker = new EventTracker();
+  private autoScroller_: WidgetAutoScroller = new WidgetAutoScroller(
+      {
+        edgePx: AUTO_SCROLL_EDGE_PX,
+        minStepPx: AUTO_SCROLL_MIN_PX_PER_FRAME,
+        maxStepPx: AUTO_SCROLL_MAX_PX_PER_FRAME,
+        minDragPx: AUTO_SCROLL_MIN_DRAG_PX,
+        bottomBufferPx: AUTO_SCROLL_BOTTOM_BUFFER_PX,
+      },
+      () => {
+        if (this.dragState_) {
+          this.updateSpanFromPointer_(
+              this.dragState_.lastX, this.dragState_.lastY);
+        }
+      });
 
   constructor(host: WidgetResizeHost) {
     this.host_ = host;
@@ -126,7 +141,7 @@ export class WidgetResizeController {
         DEFAULT_GRID_GAP_PX;
     const cols = this.host_.getColSpan();
     const rows = this.host_.getRowSpan();
-    const scrollContainer = this.findScrollContainer_();
+    const scrollContainer = findScrollContainer(hostEl);
 
     this.dragState_ = {
       handle,
@@ -143,6 +158,7 @@ export class WidgetResizeController {
       scrollContainer,
       startScrollTop: scrollContainer ? scrollContainer.scrollTop : 0,
     };
+    this.autoScroller_.start(scrollContainer, e.clientY);
     this.host_.onResizingChanged(true);
     this.eventTracker_.add(window, 'blur', () => this.endResize());
   }
@@ -160,7 +176,7 @@ export class WidgetResizeController {
     drag.lastX = e.clientX;
     drag.lastY = e.clientY;
     this.updateSpanFromPointer_(e.clientX, e.clientY);
-    this.maybeStartAutoScroll_();
+    this.autoScroller_.update(e.clientY);
   }
 
   onPointerEnd(e: PointerEvent) {
@@ -172,7 +188,7 @@ export class WidgetResizeController {
   }
 
   endResize() {
-    this.stopAutoScroll_();
+    this.autoScroller_.stop();
     this.eventTracker_.removeAll();
     const drag = this.dragState_;
     if (!drag) {
@@ -187,27 +203,6 @@ export class WidgetResizeController {
 
   destroy() {
     this.endResize();
-  }
-
-  private findScrollContainer_(): HTMLElement|null {
-    let current: Node|null = this.host_.element;
-    while (current) {
-      let next: Node|null = current.parentElement;
-      if (!next) {
-        const root = current.getRootNode();
-        next = root instanceof ShadowRoot ? root.host : null;
-      }
-      if (next instanceof HTMLElement) {
-        const overflowY = getComputedStyle(next).overflowY;
-        if (overflowY === 'auto' || overflowY === 'scroll') {
-          return next;
-        }
-      }
-      current = next;
-    }
-    return document.scrollingElement instanceof HTMLElement ?
-        document.scrollingElement :
-        null;
   }
 
   private updateSpanFromPointer_(clientX: number, clientY: number) {
@@ -231,74 +226,5 @@ export class WidgetResizeController {
       maxColSpan: this.host_.getMaxColSpan(),
     });
     this.host_.onSpanChanged(span);
-  }
-
-  private getAutoScrollDelta_(): number {
-    const drag = this.dragState_;
-    const container = drag?.scrollContainer;
-    if (!drag || !container) {
-      return 0;
-    }
-    const rect = container.getBoundingClientRect();
-    const bottomEdge = Math.min(rect.bottom, window.innerHeight);
-    const topEdge = Math.max(rect.top, 0);
-    if (drag.lastY > bottomEdge - AUTO_SCROLL_EDGE_PX &&
-        (drag.lastY - drag.startY > AUTO_SCROLL_MIN_DRAG_PX ||
-         drag.lastY >= bottomEdge - AUTO_SCROLL_BOTTOM_BUFFER_PX)) {
-      const ratio = Math.min(
-          1,
-          (drag.lastY - (bottomEdge - AUTO_SCROLL_EDGE_PX)) /
-              AUTO_SCROLL_EDGE_PX);
-      return Math.max(
-          AUTO_SCROLL_MIN_PX_PER_FRAME,
-          Math.ceil(AUTO_SCROLL_MAX_PX_PER_FRAME * ratio));
-    }
-    if (drag.lastY < topEdge + AUTO_SCROLL_EDGE_PX && container.scrollTop > 0 &&
-        drag.startY - drag.lastY > AUTO_SCROLL_MIN_DRAG_PX) {
-      const ratio = Math.min(
-          1,
-          (topEdge + AUTO_SCROLL_EDGE_PX - drag.lastY) / AUTO_SCROLL_EDGE_PX);
-      return -Math.max(
-          AUTO_SCROLL_MIN_PX_PER_FRAME,
-          Math.ceil(AUTO_SCROLL_MAX_PX_PER_FRAME * ratio));
-    }
-    return 0;
-  }
-
-  private maybeStartAutoScroll_() {
-    if (this.autoScrollRafId_ !== null) {
-      return;
-    }
-    if (this.getAutoScrollDelta_() !== 0) {
-      this.autoScrollRafId_ =
-          requestAnimationFrame(() => this.onAutoScrollFrame_());
-    }
-  }
-
-  private onAutoScrollFrame_() {
-    this.autoScrollRafId_ = null;
-    const drag = this.dragState_;
-    const container = drag?.scrollContainer;
-    if (!drag || !container) {
-      return;
-    }
-    const delta = this.getAutoScrollDelta_();
-    if (delta === 0) {
-      return;
-    }
-    const prevScrollTop = container.scrollTop;
-    container.scrollTop += delta;
-    if (container.scrollTop !== prevScrollTop) {
-      this.updateSpanFromPointer_(drag.lastX, drag.lastY);
-      this.autoScrollRafId_ =
-          requestAnimationFrame(() => this.onAutoScrollFrame_());
-    }
-  }
-
-  private stopAutoScroll_() {
-    if (this.autoScrollRafId_ !== null) {
-      cancelAnimationFrame(this.autoScrollRafId_);
-      this.autoScrollRafId_ = null;
-    }
   }
 }

@@ -306,6 +306,94 @@ suite('NewTabPageModulesModuleWrapperTest', () => {
         });
 
     test(
+        'pointer resize auto-scrolls near the bottom edge and updates row span',
+        async () => {
+          const scroller = document.createElement('div');
+          scroller.style.overflowY = 'auto';
+          scroller.style.height = '280px';
+          scroller.style.width = '300px';
+
+          const moduleWrapper = createModuleWrapper({
+            descriptor: new ModuleDescriptor('foo', initNullModule),
+            element: createElement(),
+            initialized: false,
+            impressed: false,
+          });
+          moduleWrapper.widgetPlatformEnabled = true;
+          moduleWrapper.style.width = '220px';
+          moduleWrapper.style.height = '276px';
+          scroller.appendChild(moduleWrapper);
+
+          const spacer = document.createElement('div');
+          spacer.style.height = '1200px';
+          scroller.appendChild(spacer);
+          document.body.appendChild(scroller);
+          await microtasksFinished();
+
+          const origRaf = window.requestAnimationFrame;
+          const origCancelRaf = window.cancelAnimationFrame;
+          let nextRafId = 1;
+          const rafCallbacks = new Map<number, FrameRequestCallback>();
+          window.requestAnimationFrame = (cb: FrameRequestCallback) => {
+            const id = nextRafId++;
+            rafCallbacks.set(id, cb);
+            return id;
+          };
+          window.cancelAnimationFrame = (id: number) => {
+            rafCallbacks.delete(id);
+          };
+
+          try {
+            const bottomEdge = Math.min(
+                scroller.getBoundingClientRect().bottom, window.innerHeight);
+            const startY = bottomEdge - 50;
+            const edgeY = bottomEdge - 5;
+
+            const handle = moduleWrapper.shadowRoot.querySelector<HTMLElement>(
+                '#resizeHandle')!;
+            handle.dispatchEvent(new PointerEvent('pointerdown', {
+              button: 0,
+              buttons: 1,
+              pointerId: 1,
+              clientX: 220,
+              clientY: startY,
+            }));
+            await microtasksFinished();
+
+            // Move into the bottom auto-scroll edge zone; the pointer delta
+            // alone (45px) is below the 2-row snap threshold (~86px).
+            handle.dispatchEvent(new PointerEvent('pointermove', {
+              buttons: 1,
+              pointerId: 1,
+              clientX: 220,
+              clientY: edgeY,
+            }));
+            await microtasksFinished();
+            assertEquals(1, moduleWrapper.rowSpan);
+            assertEquals(0, scroller.scrollTop);
+            assertTrue(rafCallbacks.size > 0);
+
+            // Step auto-scroll frames until accumulated scroll delta snaps the
+            // widget to 2 rows via WidgetResizeController's onScroll callback.
+            for (let i = 0; i < 6 && rafCallbacks.size > 0; i++) {
+              const callbacks = Array.from(rafCallbacks.values());
+              rafCallbacks.clear();
+              callbacks.forEach(cb => cb(0));
+            }
+            await microtasksFinished();
+            assertTrue(scroller.scrollTop > 0);
+            assertEquals(2, moduleWrapper.rowSpan);
+
+            handle.dispatchEvent(new PointerEvent('pointerup', {pointerId: 1}));
+            await microtasksFinished();
+            assertEquals(0, rafCallbacks.size);
+          } finally {
+            window.requestAnimationFrame = origRaf;
+            window.cancelAnimationFrame = origCancelRaf;
+          }
+        });
+
+    test(
         'calculateSnappedSpan snaps at 30% threshold and clamps bounds', () => {
           // Growing from 1x1 (stepX=232, stepY=288 => 30% is ~70px / ~86px).
           // Below 30% stays 1x1; past 30% snaps to 2x2.

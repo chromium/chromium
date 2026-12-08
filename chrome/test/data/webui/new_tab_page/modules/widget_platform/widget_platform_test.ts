@@ -4,10 +4,11 @@
 
 import type {ModuleInstance, ModuleWrapperElement, WidgetOrderChangedEvent, WidgetPlatformElement} from 'chrome://new-tab-page/lazy_load.js';
 import {ModuleDescriptor} from 'chrome://new-tab-page/lazy_load.js';
-import {newTabPageProxyFactory, PageHandlerRemote, WindowProxy} from 'chrome://new-tab-page/new_tab_page.js';
+import type {CrA11yAnnouncerMessagesSentEvent} from 'chrome://new-tab-page/new_tab_page.js';
+import {getAnnouncerInstance, newTabPageProxyFactory, PageHandlerRemote, WindowProxy} from 'chrome://new-tab-page/new_tab_page.js';
 import {assertDeepEquals, assertEquals, assertFalse, assertNotEquals, assertTrue} from 'chrome://webui-test/chai_assert.js';
 import {FakeMediaQueryList} from 'chrome://webui-test/fake_media_query_list.js';
-import {microtasksFinished} from 'chrome://webui-test/test_util.js';
+import {eventToPromise, microtasksFinished} from 'chrome://webui-test/test_util.js';
 
 import {createElement, initNullModule, installMock} from '../../test_support.js';
 
@@ -36,6 +37,11 @@ suite('NewTabPageModulesWidgetPlatformTest', () => {
     windowProxy.setResultMapperFor(
         'clearTimeout',
         (id: number|null) => window.clearTimeout(id ?? undefined));
+
+    // TODO(crbug.com/592754522): Stub ariaNotify() so force-accessibility
+    // Linux builds (ATK < 2.50) do not hit a DCHECK in AXTree when layout
+    // changes occur between announcements.
+    getAnnouncerInstance().$.messages.ariaNotify = () => {};
   });
 
   teardown(() => {
@@ -441,6 +447,67 @@ suite('NewTabPageModulesWidgetPlatformTest', () => {
     assertEquals('', cardA.style.order);
   });
 
+  test('announces a committed reorder', async () => {
+    const grid = await createGrid(['a', 'b', 'c'], 1280);
+    const emitted = trackOrderChanges(grid);
+    const announced =
+        eventToPromise('cr-a11y-announcer-messages-sent', document.body);
+
+    const {x, y} = await liftCardOver(grid, 'a', 'b');
+    await finishPointerDrag(grid, x, y);
+
+    assertDeepEquals([['b', 'a', 'c']], emitted);
+    const announcementEvent: CrA11yAnnouncerMessagesSentEvent = await announced;
+    assertDeepEquals(['Widget moved'], announcementEvent.detail.messages);
+  });
+
+  test('does not announce a no-op or cancelled drop', async () => {
+    const grid = await createGrid(['a', 'b', 'c'], 1280);
+    const emitted = trackOrderChanges(grid);
+    const announcements: string[] = [];
+    const announcer = getAnnouncerInstance();
+    const originalAnnounce = announcer.announce;
+    announcer.announce = (message: string) => {
+      announcements.push(message);
+    };
+
+    try {
+      // Drop `a` back into its own slot.
+      const cardA = getCard(grid, 'a');
+      const rectA = cardA.getBoundingClientRect();
+      const x = rectA.left + rectA.width / 2;
+      const y = rectA.top + rectA.height / 2;
+      cardA.dispatchEvent(new PointerEvent('pointerdown', {
+        isPrimary: true,
+        button: 0,
+        bubbles: true,
+        composed: true,
+        clientX: x,
+        clientY: y,
+      }));
+      window.dispatchEvent(new PointerEvent('pointermove', {
+        button: 0,
+        clientX: x + 20,
+        clientY: y + 20,
+      }));
+      await flushAnimationFrame();
+      assertTrue(cardA.hasAttribute('drag-floating'));
+      await finishPointerDrag(grid, x + 20, y + 20);
+      assertFalse(cardA.hasAttribute('drag-floating'));
+
+      // Cancel a drag of `a` over `b`.
+      const cancelled = await liftCardOver(grid, 'a', 'b');
+      assertDeepEquals(['b', 'a', 'c'], getVisualOrder(grid));
+      await finishPointerDrag(grid, cancelled.x, cancelled.y, 'pointercancel');
+      assertDeepEquals(['a', 'b', 'c'], getVisualOrder(grid));
+
+      assertDeepEquals([], emitted);
+      assertDeepEquals([], announcements);
+    } finally {
+      announcer.announce = originalAnnounce;
+    }
+  });
+
   test('renders the parent order if a drop is not applied', async () => {
     const grid = await createGrid(['a', 'b', 'c'], 1280);
     const emitted = trackOrderChanges(grid, /* apply= */ false);
@@ -452,6 +519,38 @@ suite('NewTabPageModulesWidgetPlatformTest', () => {
     assertDeepEquals([['b', 'a', 'c']], emitted);
     assertDeepEquals(['a', 'b', 'c'], getVisualOrder(grid));
   });
+
+  test(
+      'preserves visual order while parent asynchronously applies a drop',
+      async () => {
+        const grid = await createGrid(['a', 'b', 'c'], 1280);
+        const emitted = trackOrderChanges(grid, /* apply= */ false);
+
+        const {x, y} = await liftCardOver(grid, 'a', 'b');
+        window.dispatchEvent(new PointerEvent('pointerup', {
+          button: 0,
+          clientX: x,
+          clientY: y,
+          pointerId: 0,
+        }));
+        // First `updateComplete` lets `settleDrop_` finish and schedule the
+        // `draggedKey_ = null` render; second waits for that render while the
+        // parent still has not pushed the reordered `moduleInstances`.
+        await grid.updateComplete;
+        await grid.updateComplete;
+        assertDeepEquals([['b', 'a', 'c']], emitted);
+        assertFalse(getCard(grid, 'a').hasAttribute('drag-floating'));
+        assertDeepEquals(['b', 'a', 'c'], getVisualOrder(grid));
+
+        // Once the parent applies the new order, inline `order` styles clear.
+        const order = emitted[0]!;
+        grid.moduleInstances = [...grid.moduleInstances].sort(
+            (a, b) => order.indexOf(a.descriptor.id) -
+                order.indexOf(b.descriptor.id));
+        await microtasksFinished();
+        assertDeepEquals(['b', 'a', 'c'], getVisualOrder(grid));
+        assertEquals('', getCard(grid, 'a').style.order);
+      });
 
   test('dropping back into the same slot does not change order', async () => {
     const grid = await createGrid(['a', 'b', 'c'], 1280);
@@ -484,6 +583,59 @@ suite('NewTabPageModulesWidgetPlatformTest', () => {
     assertDeepEquals([], emitted);
     assertDeepEquals(['a', 'b', 'c'], getVisualOrder(grid));
   });
+
+  test(
+      'does not scroll container to top when lifting a bottom-row card',
+      async () => {
+        const scroller = document.createElement('div');
+        scroller.style.height = '360px';
+        scroller.style.overflow = 'auto';
+        document.body.appendChild(scroller);
+
+        const grid = document.createElement('ntp-widget-platform');
+        grid.containerWidth = 1280;
+        grid.disabledModules = {all: false, ids: []};
+        grid.moduleInstances =
+            ['a', 'b', 'c', 'd'].map(id => createInstance(id));
+        scroller.appendChild(grid);
+        await microtasksFinished();
+
+        // Scroll to the bottom so only the second row (`d`) overflows.
+        scroller.scrollTop = scroller.scrollHeight;
+        const initialScrollTop = scroller.scrollTop;
+        assertTrue(initialScrollTop > 100);
+
+        const cardD = getCard(grid, 'd');
+        const rectD = cardD.getBoundingClientRect();
+        const x = rectD.left + rectD.width / 2;
+        const y = rectD.top + rectD.height / 2;
+
+        cardD.dispatchEvent(new PointerEvent('pointerdown', {
+          isPrimary: true,
+          button: 0,
+          bubbles: true,
+          composed: true,
+          clientX: x,
+          clientY: y,
+        }));
+        window.dispatchEvent(new PointerEvent('pointermove', {
+          button: 0,
+          clientX: x + 10,
+          clientY: y,
+        }));
+        // Force a layout read immediately before Lit inserts
+        // `.drag-placeholder`: the locked `minHeight` must keep `scrollTop`
+        // from clamping back to 0.
+        assertNearPx(initialScrollTop, scroller.scrollTop);
+        assertTrue(!!grid.$.grid.style.minHeight);
+
+        await flushAnimationFrame();
+        assertNearPx(initialScrollTop, scroller.scrollTop);
+
+        await finishPointerDrag(grid, x + 10, y);
+        assertEquals('', grid.$.grid.style.minHeight);
+        assertNearPx(initialScrollTop, scroller.scrollTop);
+      });
 
   test(
       'only module elements can be dragged, not grid gaps or frame',

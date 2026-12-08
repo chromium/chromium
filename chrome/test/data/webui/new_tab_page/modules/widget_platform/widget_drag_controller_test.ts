@@ -2,8 +2,8 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-import type {DragState, WidgetDragHost} from 'chrome://new-tab-page/lazy_load.js';
-import {findBestOrder, isSameOrder, placeGridItems, reconcileOrder, simulateSlotDistance, WidgetDragController} from 'chrome://new-tab-page/lazy_load.js';
+import type {DragState, WidgetAutoScrollConfig, WidgetDragHost} from 'chrome://new-tab-page/lazy_load.js';
+import {computeAutoScrollDelta, findBestOrder, findScrollContainer, isSameOrder, placeGridItems, reconcileOrder, simulateSlotDistance, WidgetAutoScroller, WidgetDragController} from 'chrome://new-tab-page/lazy_load.js';
 import {WindowProxy} from 'chrome://new-tab-page/new_tab_page.js';
 import {assertDeepEquals, assertEquals, assertFalse, assertTrue} from 'chrome://webui-test/chai_assert.js';
 import {FakeMediaQueryList} from 'chrome://webui-test/fake_media_query_list.js';
@@ -15,6 +15,8 @@ import {installMock} from '../../test_support.js';
 const COLUMN_WIDTH = 300;
 const GAP_WIDTH = 8;
 const ROW_HEIGHT = 200;
+// Delay of the timer that processes a drag frame if rAF is stalled.
+const FRAME_FALLBACK_MS = 50;
 
 suite('NewTabPageModulesWidgetDragControllerTest', () => {
   suite('SlotMath', () => {
@@ -127,6 +129,278 @@ suite('NewTabPageModulesWidgetDragControllerTest', () => {
           ['a', 'c', 'd'], reconcileOrder(['a', 'b', 'c'], ['c', 'd', 'a']));
       assertDeepEquals(['b', 'a'], reconcileOrder(['b', 'a'], ['a', 'b']));
     });
+  });
+
+  suite('WidgetAutoScroller', () => {
+    const config: WidgetAutoScrollConfig = {
+      edgePx: 40,
+      minStepPx: 4,
+      maxStepPx: 16,
+    };
+
+    // Delta for a pointer at `clientY` in a container spanning 0px to 500px.
+    function delta(
+        clientY: number, scrollTop: number = 100, startY: number = 250,
+        deltaConfig: WidgetAutoScrollConfig = config): number {
+      return computeAutoScrollDelta({
+        clientY,
+        startY,
+        topEdge: 0,
+        bottomEdge: 500,
+        scrollTop,
+        config: deltaConfig,
+      });
+    }
+
+    function assertNearPx(expected: number, actual: number) {
+      assertTrue(
+          Math.abs(actual - expected) <= 1,
+          `Expected ${actual} to be within 1px of ${expected}`);
+    }
+
+    async function flushAnimationFrame() {
+      await new Promise(resolve => requestAnimationFrame(resolve));
+      await microtasksFinished();
+    }
+
+    // Creates a 200px tall scroll container at the top of the viewport that
+    // holds 1000px of content.
+    function createScrollContainer(): HTMLElement {
+      const container = document.createElement('div');
+      container.style.position = 'fixed';
+      container.style.left = '0';
+      container.style.top = '0';
+      container.style.width = '100px';
+      container.style.height = '200px';
+      container.style.overflowY = 'scroll';
+      const content = document.createElement('div');
+      content.style.height = '1000px';
+      container.appendChild(content);
+      document.body.appendChild(container);
+      return container;
+    }
+
+    // Returns a pointer position 1px above the visible bottom edge of
+    // `container`, where auto-scroll steps are the largest.
+    function getBottomEdgeY(container: HTMLElement): number {
+      return Math.min(
+                 container.getBoundingClientRect().bottom, window.innerHeight) -
+          1;
+    }
+
+    setup(() => {
+      document.body.innerHTML = window.trustedTypes!.emptyHTML;
+    });
+
+    test('computeAutoScrollDelta scrolls down near the bottom edge', () => {
+      // The step grows with the distance into the 40px edge zone, starting at
+      // the minimum step and capped at the maximum one.
+      assertEquals(0, delta(460));
+      assertEquals(4, delta(461));
+      assertEquals(8, delta(480));
+      assertEquals(16, delta(500));
+      assertEquals(16, delta(600));
+      // Scrolling down does not depend on the current scroll position.
+      assertEquals(8, delta(480, /* scrollTop= */ 0));
+    });
+
+    test('computeAutoScrollDelta scrolls up near the top edge', () => {
+      assertEquals(0, delta(40));
+      assertEquals(-4, delta(39));
+      assertEquals(-8, delta(20));
+      assertEquals(-16, delta(0));
+      assertEquals(-16, delta(-100));
+    });
+
+    test('computeAutoScrollDelta does not scroll away from the edges', () => {
+      assertEquals(0, delta(250));
+      assertEquals(0, delta(41));
+      assertEquals(0, delta(459));
+      assertEquals(
+          0, delta(500, 100, 250, {edgePx: 0, minStepPx: 4, maxStepPx: 16}));
+      assertEquals(
+          0, delta(0, 100, 250, {edgePx: -10, minStepPx: 4, maxStepPx: 16}));
+    });
+
+    test('computeAutoScrollDelta does not scroll up at the top', () => {
+      assertEquals(0, delta(20, /* scrollTop= */ 0));
+      assertEquals(0, delta(-100, /* scrollTop= */ 0));
+    });
+
+    test('computeAutoScrollDelta honors minDragPx and bottomBufferPx', () => {
+      const dragConfig: WidgetAutoScrollConfig = {
+        ...config,
+        minDragPx: 4,
+        bottomBufferPx: 8,
+      };
+      // Downward: the pointer must have moved down by more than 4px...
+      assertEquals(0, delta(472, 100, /* startY= */ 470, dragConfig));
+      assertEquals(0, delta(474, 100, /* startY= */ 470, dragConfig));
+      assertEquals(6, delta(475, 100, /* startY= */ 470, dragConfig));
+      // ...unless it is within 8px of the bottom edge.
+      assertEquals(0, delta(491, 100, /* startY= */ 491, dragConfig));
+      assertEquals(13, delta(492, 100, /* startY= */ 492, dragConfig));
+      // Upward: the pointer must have moved up by more than 4px.
+      assertEquals(0, delta(20, 100, /* startY= */ 22, dragConfig));
+      assertEquals(0, delta(20, 100, /* startY= */ 24, dragConfig));
+      assertEquals(-8, delta(20, 100, /* startY= */ 25, dragConfig));
+      // Without `minDragPx`, the bottom buffer has no effect.
+      const bufferConfig: WidgetAutoScrollConfig = {
+        ...config,
+        bottomBufferPx: 8,
+      };
+      assertEquals(8, delta(480, 100, /* startY= */ 480, bufferConfig));
+    });
+
+    test('findScrollContainer finds a scroller across shadow roots', () => {
+      const scroller = document.createElement('div');
+      scroller.style.overflowY = 'auto';
+      const shadowHost = document.createElement('div');
+      const wrapper = document.createElement('div');
+      const element = document.createElement('div');
+      wrapper.appendChild(element);
+      shadowHost.attachShadow({mode: 'open'}).appendChild(wrapper);
+      scroller.appendChild(shadowHost);
+      document.body.appendChild(scroller);
+
+      assertEquals(scroller, findScrollContainer(element));
+      assertEquals(scroller, findScrollContainer(shadowHost));
+
+      scroller.style.overflowY = 'scroll';
+      assertEquals(scroller, findScrollContainer(element));
+    });
+
+    test('findScrollContainer falls back to the scrolling element', () => {
+      const clipper = document.createElement('div');
+      clipper.style.overflowY = 'hidden';
+      const element = document.createElement('div');
+      clipper.appendChild(element);
+      document.body.appendChild(clipper);
+
+      assertTrue(!!document.scrollingElement);
+      assertEquals(document.scrollingElement, findScrollContainer(element));
+    });
+
+    test('scrolls the container while the pointer is at an edge', async () => {
+      const container = createScrollContainer();
+      let scrollCount = 0;
+      const scroller = new WidgetAutoScroller(config, () => scrollCount++);
+
+      // Nothing scrolls before the interaction starts or away from the edges.
+      scroller.update(getBottomEdgeY(container));
+      scroller.start(container, 0);
+      scroller.update(getBottomEdgeY(container) - 100);
+      await flushAnimationFrame();
+      assertEquals(0, container.scrollTop);
+      assertEquals(0, scrollCount);
+
+      // The container keeps scrolling every frame without further updates.
+      scroller.update(getBottomEdgeY(container));
+      assertEquals(0, container.scrollTop);
+      await flushAnimationFrame();
+      assertNearPx(16, container.scrollTop);
+      assertEquals(1, scrollCount);
+      await flushAnimationFrame();
+      assertNearPx(32, container.scrollTop);
+      assertEquals(2, scrollCount);
+
+      // Moving to the top edge scrolls back up, until the top is reached.
+      scroller.update(0);
+      await flushAnimationFrame();
+      assertNearPx(16, container.scrollTop);
+      assertEquals(3, scrollCount);
+      await flushAnimationFrame();
+      await flushAnimationFrame();
+      assertEquals(0, container.scrollTop);
+      const finalScrollCount = scrollCount;
+      await flushAnimationFrame();
+      assertEquals(0, container.scrollTop);
+      assertEquals(finalScrollCount, scrollCount);
+
+      scroller.stop();
+    });
+
+    test('stop() ends the scrolling', async () => {
+      const container = createScrollContainer();
+      let scrollCount = 0;
+      const scroller = new WidgetAutoScroller(config, () => scrollCount++);
+      scroller.start(container, 0);
+      scroller.update(getBottomEdgeY(container));
+      await flushAnimationFrame();
+      assertEquals(1, scrollCount);
+      const scrollTop = container.scrollTop;
+
+      // Stopping cancels the already scheduled frame.
+      scroller.stop();
+      await flushAnimationFrame();
+      assertEquals(scrollTop, container.scrollTop);
+      assertEquals(1, scrollCount);
+
+      // Later updates are ignored until the next start().
+      scroller.update(getBottomEdgeY(container));
+      await flushAnimationFrame();
+      assertEquals(scrollTop, container.scrollTop);
+      assertEquals(1, scrollCount);
+
+      // Starting without a container does not scroll either.
+      scroller.start(null, 0);
+      scroller.update(getBottomEdgeY(container));
+      await flushAnimationFrame();
+      assertEquals(scrollTop, container.scrollTop);
+      assertEquals(1, scrollCount);
+    });
+
+    test('stop() from onScroll ends the scrolling', async () => {
+      const container = createScrollContainer();
+      let scrollCount = 0;
+      const scroller: WidgetAutoScroller =
+          new WidgetAutoScroller(config, () => {
+            scrollCount++;
+            scroller.stop();
+          });
+      scroller.start(container, 0);
+      scroller.update(getBottomEdgeY(container));
+      await flushAnimationFrame();
+      assertEquals(1, scrollCount);
+      const scrollTop = container.scrollTop;
+
+      await flushAnimationFrame();
+      assertEquals(scrollTop, container.scrollTop);
+      assertEquals(1, scrollCount);
+    });
+
+    test(
+        'uses viewport bounds when container is the root scrolling element',
+        async () => {
+          const root = document.scrollingElement as HTMLElement;
+          assertTrue(!!root);
+          // Absolutely positioned tall content gives the root scroller overflow
+          // while leaving `document.documentElement`'s own border-box height at
+          // 0px.
+          const tall = document.createElement('div');
+          tall.style.position = 'absolute';
+          tall.style.top = '0';
+          tall.style.height = '3000px';
+          tall.style.width = '1px';
+          document.body.appendChild(tall);
+          root.scrollTop = 0;
+
+          let scrollCount = 0;
+          const scroller = new WidgetAutoScroller(config, () => scrollCount++);
+          try {
+            scroller.start(root, 100);
+            // Pointer near the middle of the viewport must NOT trigger downward
+            // auto-scroll even though `root.getBoundingClientRect().bottom` is
+            // 0.
+            scroller.update(Math.floor(window.innerHeight / 2));
+            await flushAnimationFrame();
+            assertEquals(0, root.scrollTop);
+            assertEquals(0, scrollCount);
+          } finally {
+            scroller.stop();
+            root.scrollTop = 0;
+          }
+        });
   });
 
   suite('Controller', () => {
@@ -266,6 +540,23 @@ suite('NewTabPageModulesWidgetDragControllerTest', () => {
       pointer(window, 'pointermove', 250, 100);
       pointer(getCard('a').querySelector('button')!, 'pointerdown', 150, 100);
       pointer(window, 'pointermove', 250, 100);
+      await flushAnimationFrame();
+
+      assertEquals(null, controller.activeKey);
+      assertEquals(0, states.length);
+      assertEquals('', document.body.style.cursor);
+    });
+
+    test('does not drag from interactive custom elements', async () => {
+      const tagNames =
+          ['cr-checkbox', 'cr-toggle', 'cr-search-field', 'cr-input'];
+      for (const tagName of tagNames) {
+        const control = document.createElement(tagName);
+        getCard('a').appendChild(control);
+        pointer(control, 'pointerdown', 150, 100);
+        pointer(window, 'pointermove', 250, 100);
+        pointer(window, 'pointerup', 250, 100);
+      }
       await flushAnimationFrame();
 
       assertEquals(null, controller.activeKey);
@@ -423,6 +714,8 @@ suite('NewTabPageModulesWidgetDragControllerTest', () => {
       assertEquals('dropping', states.at(-1)!.dragPhase);
       assertEquals('a', controller.activeKey);
 
+      // Forget the frame fallback timer that was cleared while dragging.
+      windowProxy.resetResolver('clearTimeout');
       controller.abort();
       assertEquals(1, windowProxy.getCallCount('clearTimeout'));
       assertEquals(42, windowProxy.getArgs('clearTimeout')[0]);
@@ -438,5 +731,125 @@ suite('NewTabPageModulesWidgetDragControllerTest', () => {
       await microtasksFinished();
       assertDeepEquals([], commits);
     });
+
+    suite('FrameFallback', () => {
+      // Callbacks of the pending frame fallback timers, by timer ID. These
+      // timers only fire when a test fires them.
+      let timers: Map<number, () => void>;
+
+      setup(() => {
+        timers = new Map();
+        // Negative IDs cannot collide with those of real timers.
+        let nextTimerId = -1;
+        windowProxy.setResultMapperFor(
+            'setTimeout', (callback: () => void, duration: number) => {
+              if (duration !== FRAME_FALLBACK_MS) {
+                return window.setTimeout(callback, duration);
+              }
+              timers.set(nextTimerId, callback);
+              return nextTimerId--;
+            });
+        windowProxy.setResultMapperFor('clearTimeout', (id: number|null) => {
+          if (id === null || !timers.delete(id)) {
+            window.clearTimeout(id ?? undefined);
+          }
+        });
+      });
+
+      function fireTimer() {
+        assertEquals(1, timers.size);
+        const [id, callback] = [...timers][0]!;
+        timers.delete(id);
+        callback();
+      }
+
+      test('clears the fallback timer once the frame ran', async () => {
+        await liftA(COLUMN_WIDTH + GAP_WIDTH, 0);
+        assertDeepEquals(['b', 'a', 'c', 'd'], controller.previewOrder);
+        assertEquals(1, windowProxy.getCallCount('setTimeout'));
+        assertEquals(
+            FRAME_FALLBACK_MS, windowProxy.getArgs('setTimeout')[0][1]);
+        assertEquals(0, timers.size);
+      });
+
+      test('processes drag frames on a timer if rAF is stalled', () => {
+        // Stall animation frames: none of the requested callbacks ever runs.
+        const originalRequestAnimationFrame = window.requestAnimationFrame;
+        const originalCancelAnimationFrame = window.cancelAnimationFrame;
+        let nextFrameId = 1;
+        const cancelledFrameIds: number[] = [];
+        window.requestAnimationFrame = () => nextFrameId++;
+        window.cancelAnimationFrame = (id: number) => {
+          cancelledFrameIds.push(id);
+        };
+
+        try {
+          pointer(getCard('a'), 'pointerdown', 150, 100);
+          pointer(window, 'pointermove', 150 + COLUMN_WIDTH + GAP_WIDTH, 100);
+          // The card is lifted, but the frame reordering it did not run yet.
+          assertEquals('a', controller.activeKey);
+          assertDeepEquals(['a', 'b', 'c', 'd'], controller.previewOrder);
+          assertEquals(1, timers.size);
+
+          // Further moves do not schedule another frame or timer.
+          pointer(window, 'pointermove', 150 + COLUMN_WIDTH + GAP_WIDTH, 101);
+          assertEquals(1, timers.size);
+
+          // The timer processes the frame in place of the stalled rAF.
+          fireTimer();
+          assertDeepEquals(['b', 'a', 'c', 'd'], controller.previewOrder);
+          assertEquals(1, cancelledFrameIds.length);
+          assertEquals(0, timers.size);
+
+          // The next move schedules a new frame, whose timer is cleared when
+          // the drag is torn down.
+          pointer(window, 'pointermove', 150, 100);
+          assertEquals(1, timers.size);
+          controller.abort();
+          assertEquals(0, timers.size);
+          assertEquals(null, controller.activeKey);
+          assertDeepEquals([], commits);
+        } finally {
+          controller.destroy();
+          window.requestAnimationFrame = originalRequestAnimationFrame;
+          window.cancelAnimationFrame = originalCancelAnimationFrame;
+        }
+      });
+
+      test('clears the fallback timer when the drag ends', async () => {
+        await liftA(10, 0);
+        pointer(window, 'pointermove', 150 + COLUMN_WIDTH + GAP_WIDTH, 100);
+        assertEquals(1, timers.size);
+
+        // Dropping processes the pending frame right away.
+        pointer(window, 'pointerup', 150 + COLUMN_WIDTH + GAP_WIDTH, 100);
+        assertEquals(0, timers.size);
+        assertDeepEquals(['b', 'a', 'c', 'd'], controller.previewOrder);
+      });
+    });
+
+    test(
+        'applies floating attributes and pointer transform synchronously',
+        async () => {
+          const cardA = getCard('a');
+          pointer(cardA, 'pointerdown', 150, 100);
+          pointer(window, 'pointermove', 170, 110);
+
+          // `drag-floating` and the initial transform are set synchronously on
+          // lift before any animation frame runs.
+          assertTrue(cardA.hasAttribute('drag-floating'));
+          assertEquals('translate3d(20px, 10px, 0px)', cardA.style.transform);
+
+          // Subsequent pointer moves update the transform immediately.
+          pointer(window, 'pointermove', 200, 130);
+          assertEquals('translate3d(50px, 30px, 0px)', cardA.style.transform);
+
+          pointer(window, 'pointerup', 200, 130);
+          await microtasksFinished();
+          assertFalse(cardA.hasAttribute('drag-floating'));
+          assertFalse(cardA.hasAttribute('dropping'));
+          assertFalse(cardA.hasAttribute('lifted'));
+          assertEquals('', cardA.style.transform);
+        });
   });
 });

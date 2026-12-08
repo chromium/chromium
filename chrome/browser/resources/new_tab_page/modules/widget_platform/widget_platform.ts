@@ -4,6 +4,7 @@
 
 import '../module_wrapper.js';
 
+import {getInstance as getAnnouncerInstance} from 'chrome://resources/cr_elements/cr_a11y_announcer/cr_a11y_announcer.js';
 import {EventTracker} from 'chrome://resources/js/event_tracker.js';
 import type {PropertyValues} from 'chrome://resources/lit/v3_0/lit.rollup.js';
 import {CrLitElement} from 'chrome://resources/lit/v3_0/lit.rollup.js';
@@ -110,6 +111,10 @@ export class WidgetPlatformElement extends CrLitElement {
   // Entries rendered in DOM order while dragging. Frozen at lift time (only
   // syncing additions and removals) so Lit never moves the lifted live card.
   private stableEntries_: RenderEntry[] = [];
+  // Order held in CSS `order` between drop completion and the parent's async
+  // Lit re-render of `moduleInstances`, preventing a 1-frame snap back to the
+  // pre-drag DOM order.
+  private pendingCommitOrder_: string[]|null = null;
 
   private activeColumnCount_: number = 0;
   private eventTracker_: EventTracker = new EventTracker();
@@ -144,6 +149,7 @@ export class WidgetPlatformElement extends CrLitElement {
     super.disconnectedCallback();
     this.eventTracker_.removeAll();
     this.dragController_.destroy();
+    this.pendingCommitOrder_ = null;
   }
 
   override willUpdate(changedProperties: PropertyValues<this>) {
@@ -151,6 +157,7 @@ export class WidgetPlatformElement extends CrLitElement {
 
     if (changedProperties.has('moduleInstances') ||
         changedProperties.has('disabledModules')) {
+      this.pendingCommitOrder_ = null;
       this.rebuildVisibleEntries_();
       this.dragController_.syncVisibleKeys(
           this.visibleEntries_.map(entry => entry.key));
@@ -263,7 +270,7 @@ export class WidgetPlatformElement extends CrLitElement {
   }
 
   private syncCardOrderStyles_() {
-    const order = this.dragPreviewOrder_;
+    const order = this.dragPreviewOrder_ ?? this.pendingCommitOrder_;
     const cards = this.shadowRoot.querySelectorAll<HTMLElement>('.grid-item');
     for (const card of cards) {
       const idx = order ? order.indexOf(card.dataset['moduleId'] ?? '') : -1;
@@ -352,6 +359,7 @@ export class WidgetPlatformElement extends CrLitElement {
 
   private onDragStateChanged_(state: DragState) {
     if (this.draggedKey_ === null && state.draggedKey !== null) {
+      this.pendingCommitOrder_ = null;
       // Freeze the DOM order at lift time so Lit never moves the lifted card.
       this.stableEntries_ = [...this.visibleEntries_];
     }
@@ -362,7 +370,6 @@ export class WidgetPlatformElement extends CrLitElement {
     this.dragPreviewOrder_ = state.previewOrder;
     if (state.draggedKey === null) {
       this.stableEntries_ = [];
-      this.syncCardOrderStyles_();
     }
   }
 
@@ -386,7 +393,23 @@ export class WidgetPlatformElement extends CrLitElement {
     const nextIds = [...ids];
     const currentIds = [...new Set(idByKey.values())];
     if (!isSameOrder(nextIds, currentIds)) {
+      this.pendingCommitOrder_ = order;
+      void this.clearPendingCommitOrder_(order);
       this.fire('widget-order-changed', {moduleIds: nextIds});
+      // TODO(crbug.com/584876177): Localize before launch.
+      getAnnouncerInstance().announce('Widget moved');
+    }
+  }
+
+  private async clearPendingCommitOrder_(order: string[]) {
+    // Allow `<ntp-modules>`'s Lit update microtask to pass the reordered
+    // `moduleInstances` back down. If the parent did not apply the reorder,
+    // clear the held CSS `order` so the rendered DOM order shows again.
+    await this.updateComplete;
+    await Promise.resolve();
+    if (this.pendingCommitOrder_ === order) {
+      this.pendingCommitOrder_ = null;
+      this.syncCardOrderStyles_();
     }
   }
 

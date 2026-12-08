@@ -6,6 +6,7 @@ import {EventTracker} from 'chrome://resources/js/event_tracker.js';
 import {isRTL} from 'chrome://resources/js/util.js';
 
 import {WindowProxy} from '../../window_proxy.js';
+import {findScrollContainer, WidgetAutoScroller} from '../widget_auto_scroller.js';
 import type {WidgetSpan} from '../widget_resize_controller.js';
 
 /**
@@ -23,13 +24,25 @@ const DRAG_SWITCH_PX = 28;
 const FLIP_DURATION_MS = 220;
 const FLIP_EASING = 'cubic-bezier(0.2, 0, 0, 1)';
 const DROP_SETTLE_MS = 170;
+// Distance from the scroll container edge that triggers auto-scroll on drag.
 const AUTO_SCROLL_EDGE_PX = 72;
+// Minimum and maximum scroll steps per animation frame during edge auto-scroll.
+const AUTO_SCROLL_MIN_PX_PER_FRAME = 1;
+const AUTO_SCROLL_MAX_PX_PER_FRAME = 12;
+// Minimum vertical pointer movement from pointerdown before edge auto-scroll
+// starts, so initiating a drag near the top or bottom edge does not scroll.
+const AUTO_SCROLL_MIN_DRAG_PX = 12;
+// Drag frames are normally processed in requestAnimationFrame() callbacks. If
+// one does not run within this delay (e.g. because rendering is throttled), a
+// timer processes the frame instead.
+const FRAME_FALLBACK_MS = 50;
 
 // Interactive elements inside slotted modules that keep normal pointer clicks
 // instead of initiating a card drag.
 const INTERACTIVE_SELECTOR =
     'a, button, input, textarea, select, cr-button, cr-icon-button, ' +
-    'cr-chip, cr-action-menu, cr-dialog, [role="button"], [role="link"], ' +
+    'cr-chip, cr-action-menu, cr-dialog, cr-checkbox, cr-toggle, ' +
+    'cr-search-field, cr-input, [role="button"], [role="link"], ' +
     '[role="menuitem"], [role="tab"], [contenteditable="true"]';
 
 export type DragPhase = 'idle'|'lifting'|'lifted'|'dropping';
@@ -89,14 +102,18 @@ interface ActiveDragSession {
   spans: Map<string, WidgetSpan>;
   rowHeight: number;
   gridLeft: number;
-  // Top of the grid in document coordinates, so it survives auto-scrolling.
+  // Closest scrolling ancestor of the grid, or null to track the window.
+  scrollContainer: HTMLElement|null;
+  // Top of the grid in the scrolled content's coordinates, so it survives
+  // auto-scrolling.
   gridTopDoc: number;
   // Inputs of the last slot simulation, used to skip redundant frames.
   lastPx: number;
   lastPy: number;
-  lastScrollY: number;
+  lastScrollTop: number;
   rafId: number;
-  scrollRafId: number;
+  // Timer that processes the frame scheduled as `rafId` if that is stalled.
+  frameFallbackTimer: number;
   liftRafId: number;
   dropTimer: number;
   disarmClick: (() => void)|null;
@@ -246,6 +263,7 @@ export class WidgetDragController {
   private flipAnimations_: Set<Animation> = new Set();
   private savedBodyCursor_: string|null = null;
   private savedBodyUserSelect_: string|null = null;
+  private savedGridMinHeight_: string|null = null;
   private dragSession_: ActiveDragSession|null = null;
   private draggedKey_: string|null = null;
   private dragPhase_: DragPhase = 'idle';
@@ -253,6 +271,14 @@ export class WidgetDragController {
   private draggedColSpan_: number = 1;
   private draggedRowSpan_: number = 1;
   private previewOrder_: string[]|null = null;
+  private autoScroller_: WidgetAutoScroller = new WidgetAutoScroller(
+      {
+        edgePx: AUTO_SCROLL_EDGE_PX,
+        minStepPx: AUTO_SCROLL_MIN_PX_PER_FRAME,
+        maxStepPx: AUTO_SCROLL_MAX_PX_PER_FRAME,
+        minDragPx: AUTO_SCROLL_MIN_DRAG_PX,
+      },
+      () => this.scheduleDragFrame_());
 
   constructor(host: WidgetDragHost) {
     this.host_ = host;
@@ -318,12 +344,13 @@ export class WidgetDragController {
       spans: new Map(),
       rowHeight: 0,
       gridLeft: 0,
+      scrollContainer: null,
       gridTopDoc: 0,
       lastPx: NaN,
       lastPy: NaN,
-      lastScrollY: NaN,
+      lastScrollTop: NaN,
       rafId: 0,
-      scrollRafId: 0,
+      frameFallbackTimer: 0,
       liftRafId: 0,
       dropTimer: 0,
       disarmClick: null,
@@ -397,6 +424,7 @@ export class WidgetDragController {
       }
       this.clearCardFloatingStyles_(session.card);
     }
+    this.setGridMinHeight_(null);
     this.flipRects_ = null;
     this.cancelFlipAnimations_();
     this.setBodyDragging_(false);
@@ -405,6 +433,7 @@ export class WidgetDragController {
 
   destroy() {
     this.abort();
+    this.autoScroller_.stop();
   }
 
   private notifyState_() {
@@ -470,7 +499,26 @@ export class WidgetDragController {
     }
   }
 
+  private setGridMinHeight_(heightPx: number|null) {
+    const grid = this.host_.getGrid();
+    if (heightPx !== null) {
+      if (this.savedGridMinHeight_ === null) {
+        this.savedGridMinHeight_ = grid.style.minHeight;
+      }
+      grid.style.minHeight = `${heightPx}px`;
+    } else if (this.savedGridMinHeight_ !== null) {
+      grid.style.minHeight = this.savedGridMinHeight_;
+      this.savedGridMinHeight_ = null;
+    }
+  }
+
   private clearCardFloatingStyles_(card: HTMLElement) {
+    // Remove floating/dropping attributes before clearing inline positioning so
+    // the card never exists as `position: fixed` with `left: auto` or starts a
+    // reverse transform transition before Lit flushes its async update.
+    card.removeAttribute('dropping');
+    card.removeAttribute('lifted');
+    card.removeAttribute('drag-floating');
     card.style.left = '';
     card.style.top = '';
     card.style.width = '';
@@ -491,11 +539,15 @@ export class WidgetDragController {
         return;
       }
       this.startLift_(session);
+      this.scheduleDragFrame_();
+      return;
     }
+    // Track the cursor immediately on the compositor layer so the card never
+    // lags a frame behind pointer movement while slot simulation waits for
+    // the next animation frame.
+    this.applyDragTransform_(session);
     this.scheduleDragFrame_();
-    if (!session.scrollRafId) {
-      session.scrollRafId = requestAnimationFrame(() => this.autoScroll_());
-    }
+    this.autoScroller_.update(session.py);
   }
 
   private onDragPointerUp_(e: PointerEvent) {
@@ -519,12 +571,15 @@ export class WidgetDragController {
     session.offY = session.sy - rect.top;
 
     // Measure everything the per-frame slot simulation needs once, before any
-    // style is written. Card spans, the row height and the grid's document
-    // position do not change while cards are merely reordered.
+    // style is written. Card spans, the row height and the grid's position
+    // in the scrolled content do not change while cards are merely reordered.
     session.isRtl = isRTL();
-    const gridRect = this.host_.getGrid().getBoundingClientRect();
+    const grid = this.host_.getGrid();
+    const gridRect = grid.getBoundingClientRect();
     session.gridLeft = gridRect.left;
-    session.gridTopDoc = gridRect.top + window.scrollY;
+    session.scrollContainer = findScrollContainer(grid);
+    session.gridTopDoc = gridRect.top + this.getScrollTop_(session);
+    this.autoScroller_.start(session.scrollContainer, session.sy);
     session.spans =
         this.host_.getCardSpans(Math.max(1, this.host_.getActiveColumnCount()));
     session.rowHeight = this.host_.getRowHeight();
@@ -532,10 +587,18 @@ export class WidgetDragController {
     this.draggedColSpan_ = dragSpan?.colSpan ?? 1;
     this.draggedRowSpan_ = dragSpan?.rowSpan ?? 1;
 
+    // Lock the grid's minimum height before taking the card out of flow so
+    // removing the card (before Lit inserts `.drag-placeholder`) or a tighter
+    // drag preview never collapses the grid and clamps the scroll container.
+    this.setGridMinHeight_(gridRect.height);
+
     // Lift the actual live module card directly under the cursor so Shadow
-    // DOM contents, images, and state remain intact without cloning. Its size
-    // is locked since `<ntp-module-wrapper>` fills its container (`100%`),
-    // which would be the viewport once the card is `position: fixed`.
+    // DOM contents, images, and state remain intact without cloning. Apply
+    // `drag-floating` synchronously before `left`/`top` so the card is already
+    // `position: fixed` (never `position: relative` shifted by viewport coords)
+    // before Lit flushes, and lock its size since `<ntp-module-wrapper>` fills
+    // its container (`100%`).
+    card.toggleAttribute('drag-floating', true);
     card.style.left = `${rect.left}px`;
     card.style.top = `${rect.top}px`;
     card.style.width = `${rect.width}px`;
@@ -573,8 +636,30 @@ export class WidgetDragController {
     }
     session.rafId = requestAnimationFrame(() => {
       session.rafId = 0;
+      this.clearFrameFallbackTimer_(session);
       this.updateDragFrame_();
     });
+    session.frameFallbackTimer = WindowProxy.getInstance().setTimeout(() => {
+      session.frameFallbackTimer = 0;
+      if (!session.rafId) {
+        return;
+      }
+      cancelAnimationFrame(session.rafId);
+      session.rafId = 0;
+      this.updateDragFrame_();
+    }, FRAME_FALLBACK_MS);
+  }
+
+  private clearFrameFallbackTimer_(session: ActiveDragSession) {
+    if (session.frameFallbackTimer) {
+      WindowProxy.getInstance().clearTimeout(session.frameFallbackTimer);
+      session.frameFallbackTimer = 0;
+    }
+  }
+
+  private getScrollTop_(session: ActiveDragSession): number {
+    return session.scrollContainer ? session.scrollContainer.scrollTop :
+                                     window.scrollY;
   }
 
   /**
@@ -590,14 +675,14 @@ export class WidgetDragController {
     }
 
     // Nothing to do unless the pointer or the page moved since the last frame.
-    const scrollY = window.scrollY;
+    const scrollTop = this.getScrollTop_(session);
     if (session.px === session.lastPx && session.py === session.lastPy &&
-        scrollY === session.lastScrollY) {
+        scrollTop === session.lastScrollTop) {
       return;
     }
     session.lastPx = session.px;
     session.lastPy = session.py;
-    session.lastScrollY = scrollY;
+    session.lastScrollTop = scrollTop;
 
     this.applyDragTransform_(session);
 
@@ -605,7 +690,7 @@ export class WidgetDragController {
     const gx = session.px - session.offX + session.startRect.width / 2 -
         session.gridLeft;
     const gy = session.py - session.offY + session.startRect.height / 2 -
-        (session.gridTopDoc - scrollY);
+        (session.gridTopDoc - scrollTop);
     const nextOrder = findBestOrder(
         this.previewOrder_, session.key,
         Math.max(1, this.host_.getActiveColumnCount()), gx, gy, session.spans,
@@ -618,37 +703,13 @@ export class WidgetDragController {
     }
   }
 
-  private autoScroll_() {
-    const session = this.dragSession_;
-    if (!session) {
-      return;
-    }
-    session.scrollRafId = 0;
-    if (!session.started) {
-      return;
-    }
-    const vh = window.innerHeight;
-    const dy = session.py < AUTO_SCROLL_EDGE_PX ?
-        -Math.ceil((AUTO_SCROLL_EDGE_PX - session.py) / 6) :
-        session.py > vh - AUTO_SCROLL_EDGE_PX ?
-        Math.ceil((session.py - (vh - AUTO_SCROLL_EDGE_PX)) / 6) :
-        0;
-    if (dy !== 0) {
-      window.scrollBy(0, dy);
-      this.scheduleDragFrame_();
-      session.scrollRafId = requestAnimationFrame(() => this.autoScroll_());
-    }
-  }
-
   private cancelDragFrames_(session: ActiveDragSession) {
     if (session.rafId) {
       cancelAnimationFrame(session.rafId);
       session.rafId = 0;
     }
-    if (session.scrollRafId) {
-      cancelAnimationFrame(session.scrollRafId);
-      session.scrollRafId = 0;
-    }
+    this.clearFrameFallbackTimer_(session);
+    this.autoScroller_.stop();
     if (session.liftRafId) {
       cancelAnimationFrame(session.liftRafId);
       session.liftRafId = 0;
@@ -717,6 +778,10 @@ export class WidgetDragController {
     }
     const dest = placeholder.getBoundingClientRect();
     this.dragPhase_ = 'dropping';
+    // Apply `dropping` synchronously and flush style before setting the settle
+    // transform so the CSS `transition: transform` is active on this frame.
+    session.card.toggleAttribute('dropping', true);
+    session.card.getBoundingClientRect();
     this.notifyState_();
     session.card.style.transform =
         `translate3d(${dest.left - session.startRect.left}px, ` +
@@ -741,6 +806,7 @@ export class WidgetDragController {
         null;
 
     this.clearCardFloatingStyles_(session.card);
+    this.setGridMinHeight_(null);
     this.clearDragState_();
 
     // The host owns the order: ask it to apply the dropped order.

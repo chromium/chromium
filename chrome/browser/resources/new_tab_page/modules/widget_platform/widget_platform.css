@@ -31,6 +31,7 @@
   grid-template-columns:
       repeat(var(--ntp-grid-cols, 1), var(--ntp-grid-column-width, 312px));
   justify-content: center;
+  overflow-anchor: none;
   position: relative;
 }
 
