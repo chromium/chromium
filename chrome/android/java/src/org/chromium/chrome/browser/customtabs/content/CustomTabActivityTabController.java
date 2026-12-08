@@ -55,6 +55,7 @@ import org.chromium.chrome.browser.customtabs.HiddenTabHolder.HiddenTab;
 import org.chromium.chrome.browser.customtabs.PageLoadMetricsObserver;
 import org.chromium.chrome.browser.customtabs.TwaOfflineDataProvider;
 import org.chromium.chrome.browser.customtabs.apptabs.AppTabsPlaceholder;
+import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.lifecycle.ActivityLifecycleDispatcher;
 import org.chromium.chrome.browser.lifecycle.PauseResumeWithNativeObserver;
 import org.chromium.chrome.browser.profiles.Profile;
@@ -62,12 +63,14 @@ import org.chromium.chrome.browser.profiles.ProfileProvider;
 import org.chromium.chrome.browser.tab.RedirectHandlerTabHelper;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.tab.TabAssociatedApp;
+import org.chromium.chrome.browser.tab.TabBuilder;
 import org.chromium.chrome.browser.tab.TabCreationState;
 import org.chromium.chrome.browser.tab.TabHidingType;
 import org.chromium.chrome.browser.tab.TabId;
 import org.chromium.chrome.browser.tab.TabLaunchType;
 import org.chromium.chrome.browser.tab.TabObserver;
 import org.chromium.chrome.browser.tab.TabSelectionType;
+import org.chromium.chrome.browser.tab.TabState;
 import org.chromium.chrome.browser.tab.TabStateAttributes;
 import org.chromium.chrome.browser.tabmodel.AsyncTabParams;
 import org.chromium.chrome.browser.tabmodel.TabClosureParams;
@@ -76,6 +79,7 @@ import org.chromium.chrome.browser.tabmodel.TabModelInitializer;
 import org.chromium.chrome.browser.tabmodel.TabModelSelector;
 import org.chromium.chrome.browser.tabmodel.TabModelSelectorBase;
 import org.chromium.chrome.browser.translate.TranslateBridge;
+import org.chromium.content_public.browser.LoadUrlParams;
 import org.chromium.content_public.browser.WebContents;
 import org.chromium.ui.base.ActivityWindowAndroid;
 import org.chromium.ui.base.WindowAndroid;
@@ -397,6 +401,129 @@ public class CustomTabActivityTabController implements PauseResumeWithNativeObse
             requestFocus(selectedTab);
         }
         saveState();
+    }
+
+    /**
+     * Restores a frozen app {@link Tab} from pre-loaded {@code tabState} (or {@code fallbackUrl})
+     * into this activity's regular {@link TabModel}, brings it to the foreground, and persists the
+     * updated activity metadata.
+     *
+     * @param tabId The ID of the persisted {@link Tab}.
+     * @param tabState Deserialized {@link TabState} loaded on a background thread, or {@code null}.
+     * @param fallbackUrl URL from {@code tab_state_app} used if {@code tabState} cannot be
+     *     restored.
+     * @param clientPackageName Verified client package name to associate with the restored tab.
+     * @return The restored {@link Tab}, or {@code null} if restoration could not proceed.
+     */
+    public @Nullable Tab restoreFrozenAppTab(
+            @TabId int tabId,
+            @Nullable TabState tabState,
+            @Nullable String fallbackUrl,
+            @Nullable String clientPackageName) {
+        if (mIntentDataProvider.isOffTheRecord()) {
+            return null;
+        }
+        ProfileProvider profileProvider = mProfileProviderSupplier.get();
+        if (profileProvider == null) {
+            return null;
+        }
+        Profile profile = profileProvider.getOriginalProfile();
+        if (profile.shutdownStarted()) {
+            return null;
+        }
+
+        TabModel regularModel = mTabFactory.getTabModelSelector().getModel(/* incognito= */ false);
+        if (regularModel.getTabById(tabId) != null) {
+            return null;
+        }
+
+        boolean hasRestorableTabState =
+                tabState != null
+                        && tabState.contentsState != null
+                        && tabState.contentsState.getMetadata() != null;
+        if (!hasRestorableTabState && TextUtils.isEmpty(fallbackUrl)) {
+            return null;
+        }
+
+        Tab tab =
+                createRestoredAppTab(
+                        profile,
+                        tabId,
+                        hasRestorableTabState ? tabState : null,
+                        fallbackUrl,
+                        /* deferContentView= */ ChromeFeatureList.sLoadAllTabsAtStartup.isEnabled(),
+                        clientPackageName);
+
+        // Clear any stale opener relationship so Back treats the restored tab as an independent
+        // app tab rather than a child of an unrelated tab in this TabModel.
+        tab.setParentId(Tab.INVALID_TAB_ID);
+        // Re-apply clientPackageName after TabImpl#initialize() may have overwritten it with
+        // tabState.openerAppId (setPreInitializeAction() sets it first so
+        // CustomTabNavigationDelegate sees it during initialize() when deferContentView is true).
+        if (clientPackageName != null) {
+            TabAssociatedApp.from(tab).setAppId(clientPackageName);
+        }
+        // Mark dirty before addTab()/setIndex(), because setIndex() triggers
+        // TabImpl#restoreIfNeeded() which sets isBeingRestored() and causes TabStateAttributes to
+        // ignore subsequent setDirty() calls for FROZEN_ON_RESTORE tabs.
+        TabStateAttributes.setDirty(tab);
+
+        mTabObserverRegistrar.registerTabObserver(mCustomTabObserver);
+        mTabObserverRegistrar.registerTabObserver(mTabNavigationEventObserver);
+        registerClientDataHeaderObserver(tab);
+        mCustomTabObserver.setLongPressLinkSelectText(tab, mIntentDataProvider.isAuthTab());
+
+        @TabCreationState
+        int creationState =
+                hasRestorableTabState
+                        ? TabCreationState.FROZEN_ON_RESTORE
+                        : TabCreationState.FROZEN_FOR_LAZY_LOAD;
+        regularModel.addTab(
+                tab, regularModel.getCount(), TabLaunchType.FROM_RESTORE, creationState);
+        int tabIndex = regularModel.indexOf(tab);
+        if (tabIndex != TabModel.INVALID_TAB_INDEX && regularModel.index() != tabIndex) {
+            regularModel.setIndex(tabIndex, TabSelectionType.FROM_USER);
+        }
+        if (!mIntentDataProvider.isWebappOrWebApkActivity()) {
+            requestFocus(tab);
+        }
+        saveState();
+        return tab;
+    }
+
+    @VisibleForTesting
+    Tab createRestoredAppTab(
+            Profile profile,
+            @TabId int tabId,
+            @Nullable TabState tabState,
+            @Nullable String fallbackUrl,
+            boolean deferContentView,
+            @Nullable String clientPackageName) {
+        TabBuilder builder;
+        if (tabState != null && tabState.contentsState != null) {
+            if (!TextUtils.isEmpty(fallbackUrl)) {
+                tabState.contentsState.setFallbackUrlForRestorationFailure(fallbackUrl);
+            }
+            builder = TabBuilder.createFromFrozenState(profile).setTabState(tabState);
+        } else {
+            builder =
+                    TabBuilder.createForLazyLoad(
+                                    profile,
+                                    new LoadUrlParams(assertNonNull(fallbackUrl)),
+                                    /* title= */ null)
+                            .setLaunchType(TabLaunchType.FROM_RESTORE);
+        }
+        builder.setContentViewDeferred(deferContentView)
+                .setId(tabId)
+                .setWindow(mWindowAndroid)
+                .setDelegateFactory(mCustomTabDelegateFactory)
+                .setInitiallyHidden(true);
+        if (clientPackageName != null) {
+            String appId = clientPackageName;
+            builder.setPreInitializeAction(
+                    preInitTab -> TabAssociatedApp.from(preInitTab).setAppId(appId));
+        }
+        return builder.build();
     }
 
     public void setUpInitialTab(@Nullable Tab hiddenTab) {

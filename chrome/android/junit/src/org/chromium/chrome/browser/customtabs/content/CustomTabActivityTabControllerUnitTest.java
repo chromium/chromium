@@ -17,6 +17,7 @@ import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.Mockito.clearInvocations;
 import static org.mockito.Mockito.doAnswer;
@@ -49,6 +50,8 @@ import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
 
 import org.chromium.base.test.BaseRobolectricTestRunner;
+import org.chromium.base.test.util.Features.DisableFeatures;
+import org.chromium.base.test.util.Features.EnableFeatures;
 import org.chromium.chrome.browser.IntentHandler;
 import org.chromium.chrome.browser.app.tabmodel.AsyncTabParamsManagerSingleton;
 import org.chromium.chrome.browser.autofill.AndroidAutofillAvailabilityStatus;
@@ -61,18 +64,28 @@ import org.chromium.chrome.browser.customtabs.CustomTabResumeManager;
 import org.chromium.chrome.browser.customtabs.HiddenTabHolder.HiddenTab;
 import org.chromium.chrome.browser.customtabs.apptabs.AppTabsPlaceholder;
 import org.chromium.chrome.browser.flags.ActivityType;
+import org.chromium.chrome.browser.flags.ChromeFeatureList;
+import org.chromium.chrome.browser.price_tracking.PriceTrackingFeatures;
 import org.chromium.chrome.browser.privacy.settings.PrivacyPreferencesManagerImpl;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.tab.Tab;
+import org.chromium.chrome.browser.tab.TabAssociatedApp;
 import org.chromium.chrome.browser.tab.TabCreationState;
 import org.chromium.chrome.browser.tab.TabHidingType;
 import org.chromium.chrome.browser.tab.TabLaunchType;
 import org.chromium.chrome.browser.tab.TabObserver;
 import org.chromium.chrome.browser.tab.TabSelectionType;
+import org.chromium.chrome.browser.tab.TabState;
+import org.chromium.chrome.browser.tab.TabStateAttributes;
+import org.chromium.chrome.browser.tab.TabStateAttributes.DirtinessState;
+import org.chromium.chrome.browser.tab.TabStateAttributesRegistry;
+import org.chromium.chrome.browser.tab.TabTestUtils;
+import org.chromium.chrome.browser.tab.WebContentsState;
 import org.chromium.chrome.browser.tabmodel.AsyncTabParams;
 import org.chromium.chrome.browser.tabmodel.TabClosureParams;
 import org.chromium.chrome.browser.tabmodel.TabModel;
 import org.chromium.chrome.browser.tabmodel.TabModelSelector;
+import org.chromium.chrome.browser.tabmodel.TabPersistentStoreImpl;
 import org.chromium.chrome.browser.tabmodel.TabRemover;
 import org.chromium.chrome.browser.tabmodel.TabReparentingParams;
 import org.chromium.components.prefs.PrefService;
@@ -82,6 +95,7 @@ import org.chromium.net.NetId;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
 
 /** Tests for {@link CustomTabActivityTabController}. */
@@ -1285,5 +1299,209 @@ public class CustomTabActivityTabControllerUnitTest {
             observer.onActivityAttachmentChanged(savedTab, null);
             verify(savedTab).removeObserver(observer);
         }
+    }
+
+    @Test
+    @DisableFeatures(ChromeFeatureList.LOAD_ALL_TABS_AT_STARTUP)
+    public void
+            restoreFrozenAppTab_loadAllTabsAtStartupDisabled_restoresLazyTabAddsSelectsAndSaves() {
+        PriceTrackingFeatures.setIsSignedInAndSyncEnabledForTesting(
+                /* isSignedInAndSyncEnabled= */ false);
+        PriceTrackingFeatures.setPriceAnnotationsEnabledForTesting(/* enabled= */ false);
+        TabTestUtils.mockTabJni();
+
+        when(env.tabModel.getCount()).thenReturn(1);
+        when(env.tabModel.indexOf(any(Tab.class))).thenReturn(1);
+        when(env.tabModel.index()).thenReturn(0);
+
+        Tab restored =
+                mTabController.restoreFrozenAppTab(
+                        /* tabId= */ 42,
+                        /* tabState= */ null,
+                        "https://frozen42.example.com/",
+                        "com.example.client");
+
+        assertNotNull(restored);
+        assertTrue(restored.isFrozen());
+        assertEquals(42, restored.getId());
+        assertEquals(Tab.INVALID_TAB_ID, restored.getParentId());
+        assertEquals("com.example.client", TabAssociatedApp.getAppId(restored));
+        verify(mTabController)
+                .createRestoredAppTab(
+                        any(Profile.class),
+                        eq(42),
+                        isNull(),
+                        eq("https://frozen42.example.com/"),
+                        /* deferContentView= */ eq(false),
+                        eq("com.example.client"));
+        verify(mTabController, never()).updateIntentInTab(eq(restored), anyBoolean());
+        verify(env.tabObserverRegistrar).registerTabObserver(env.customTabObserver);
+        verify(env.tabObserverRegistrar).registerTabObserver(env.navigationEventObserver);
+        verify(env.tabModel)
+                .addTab(
+                        eq(restored),
+                        eq(1),
+                        eq(TabLaunchType.FROM_RESTORE),
+                        eq(TabCreationState.FROZEN_FOR_LAZY_LOAD));
+        verify(env.tabModel).setIndex(1, TabSelectionType.FROM_USER);
+        verify(env.tabModelOrchestrator).saveState();
+        restored.destroy();
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.LOAD_ALL_TABS_AT_STARTUP)
+    public void restoreFrozenAppTab_loadAllTabsAtStartupEnabled_defersContentViewAndSkipsResume() {
+        env.resumeManager = mock(CustomTabResumeManager.class);
+        mTabController = spy(env.createTabController());
+        Tab restoredTab = env.prepareTab();
+        doReturn(restoredTab)
+                .when(mTabController)
+                .createRestoredAppTab(
+                        any(Profile.class),
+                        eq(42),
+                        isNull(),
+                        eq("https://frozen42.example.com/"),
+                        /* deferContentView= */ eq(true),
+                        eq("com.example.client"));
+        when(env.tabModel.getCount()).thenReturn(1);
+        when(env.tabModel.indexOf(restoredTab)).thenReturn(1);
+        when(env.tabModel.index()).thenReturn(0);
+
+        Tab restored =
+                mTabController.restoreFrozenAppTab(
+                        /* tabId= */ 42,
+                        /* tabState= */ null,
+                        "https://frozen42.example.com/",
+                        "com.example.client");
+
+        assertEquals(restoredTab, restored);
+        assertEquals("com.example.client", TabAssociatedApp.getAppId(restored));
+        verify(restoredTab).setParentId(Tab.INVALID_TAB_ID);
+        verify(env.resumeManager, never()).registerTabIfResumptionEnabled(any());
+        verify(env.resumeManager).requestFocus(restoredTab);
+        verify(env.tabModel)
+                .addTab(
+                        eq(restoredTab),
+                        eq(1),
+                        eq(TabLaunchType.FROM_RESTORE),
+                        eq(TabCreationState.FROZEN_FOR_LAZY_LOAD));
+        verify(env.tabModel).setIndex(1, TabSelectionType.FROM_USER);
+        verify(env.tabModelOrchestrator).saveState();
+    }
+
+    @Test
+    @DisableFeatures(ChromeFeatureList.LOAD_ALL_TABS_AT_STARTUP)
+    public void restoreFrozenAppTab_withValidTabState_usesFrozenOnRestoreAndClearsParentId() {
+        PriceTrackingFeatures.setIsSignedInAndSyncEnabledForTesting(
+                /* isSignedInAndSyncEnabled= */ false);
+        PriceTrackingFeatures.setPriceAnnotationsEnabledForTesting(/* enabled= */ false);
+        TabTestUtils.mockTabJni();
+
+        TabState tabState = new TabState();
+        tabState.parentId = 99;
+        tabState.openerAppId = "com.stale.app";
+        WebContentsState contentsState = mock(WebContentsState.class);
+        when(contentsState.getMetadata())
+                .thenReturn(
+                        new WebContentsState.WebContentsStateMetadata(
+                                "Title", "https://frozen43.example.com/", false));
+        when(contentsState.getVirtualUrlFromState()).thenReturn("https://frozen43.example.com/");
+        when(contentsState.getDisplayTitleFromState()).thenReturn("Title");
+        tabState.contentsState = contentsState;
+
+        when(env.tabModel.getCount()).thenReturn(1);
+        when(env.tabModel.indexOf(any(Tab.class))).thenReturn(1);
+        when(env.tabModel.index()).thenReturn(0);
+        AtomicReference<Tab> addedTab = new AtomicReference<>();
+        doAnswer(
+                        inv -> {
+                            addedTab.set(inv.getArgument(0));
+                            return null;
+                        })
+                .when(env.tabModel)
+                .addTab(any(Tab.class), anyInt(), anyInt(), anyInt());
+        AtomicBoolean dirtyBeforeSetIndex = new AtomicBoolean();
+        doAnswer(
+                        inv -> {
+                            Tab tab = addedTab.get();
+                            assertNotNull(tab);
+                            TabStateAttributes attrs =
+                                    TabStateAttributesRegistry.getAttributesFor(
+                                            tab, TabPersistentStoreImpl.class);
+                            dirtyBeforeSetIndex.set(
+                                    attrs != null
+                                            && attrs.getDirtinessState() == DirtinessState.DIRTY);
+                            return null;
+                        })
+                .when(env.tabModel)
+                .setIndex(1, TabSelectionType.FROM_USER);
+
+        Tab restored =
+                mTabController.restoreFrozenAppTab(
+                        /* tabId= */ 43,
+                        tabState,
+                        "https://frozen43.example.com/",
+                        "com.example.client");
+
+        assertNotNull(restored);
+        assertTrue(restored.isFrozen());
+        assertEquals(43, restored.getId());
+        assertEquals(Tab.INVALID_TAB_ID, restored.getParentId());
+        assertEquals("com.example.client", TabAssociatedApp.getAppId(restored));
+        assertTrue(dirtyBeforeSetIndex.get());
+        verify(contentsState).setFallbackUrlForRestorationFailure("https://frozen43.example.com/");
+        verify(env.tabModel)
+                .addTab(
+                        eq(restored),
+                        eq(1),
+                        eq(TabLaunchType.FROM_RESTORE),
+                        eq(TabCreationState.FROZEN_ON_RESTORE));
+        verify(env.tabModel).setIndex(1, TabSelectionType.FROM_USER);
+        verify(env.tabModelOrchestrator).saveState();
+        restored.destroy();
+    }
+
+    @Test
+    public void restoreFrozenAppTab_invalidPreconditions_returnsNull() {
+        // Missing both TabState and fallback URL returns null.
+        assertNull(
+                mTabController.restoreFrozenAppTab(
+                        /* tabId= */ 44,
+                        /* tabState= */ null,
+                        /* fallbackUrl= */ "",
+                        "com.example.client"));
+
+        // Shutting-down profile returns null.
+        when(env.profileProvider.getOriginalProfile().shutdownStarted()).thenReturn(true);
+        assertNull(
+                mTabController.restoreFrozenAppTab(
+                        /* tabId= */ 44,
+                        /* tabState= */ null,
+                        "https://frozen44.example.com/",
+                        "com.example.client"));
+        when(env.profileProvider.getOriginalProfile().shutdownStarted()).thenReturn(false);
+
+        // Tab ID already live in regular TabModel returns null.
+        Tab existingTab = mock(Tab.class);
+        when(env.tabModel.getTabById(44)).thenReturn(existingTab);
+        assertNull(
+                mTabController.restoreFrozenAppTab(
+                        /* tabId= */ 44,
+                        /* tabState= */ null,
+                        "https://frozen44.example.com/",
+                        "com.example.client"));
+        when(env.tabModel.getTabById(44)).thenReturn(null);
+
+        // Off-the-record CCT returns null.
+        when(env.intentDataProvider.isOffTheRecord()).thenReturn(true);
+        assertNull(
+                mTabController.restoreFrozenAppTab(
+                        /* tabId= */ 44,
+                        /* tabState= */ null,
+                        "https://frozen44.example.com/",
+                        "com.example.client"));
+
+        verify(env.tabModel, never()).addTab(any(), anyInt(), anyInt(), anyInt());
+        verify(env.tabModelOrchestrator, never()).saveState();
     }
 }

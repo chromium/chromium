@@ -41,10 +41,12 @@ import java.io.File;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.function.BooleanSupplier;
 
 /**
@@ -92,6 +94,16 @@ public class CustomTabAppTabModelOrchestrator {
             new HashMap<>();
     private final Map<TabModelSelector, TabModelSelectorObserver> mTabStateInitObservers =
             new HashMap<>();
+
+    /**
+     * Lifecycle: Initialized each time #createTabModel() is called to create a new
+     * CustomTabsAppTabModel instance and passed to it for the UI. It is reused by #switchToTab
+     * after returning from Tab switcher UI, to get the right TabState to unfreeze if the chosen tab
+     * is from persisted disk state. Reset after use in #switchToTab or at #destroy.
+     */
+    // TODO(crbug.com/590128325): Consider the case where multiple Tab switcher UI screens run at
+    // the same time, updating the underlying TabModel.
+    private final Map<@TabId Integer, PersistedAppTabState> mPersistedTabs = new HashMap<>();
 
     private boolean mTornDown;
     private int mPersistedStateGeneration;
@@ -274,6 +286,14 @@ public class CustomTabAppTabModelOrchestrator {
                                                     activeTabId);
                                             return;
                                         }
+                                        Set<@TabId Integer> liveTabIds = collectLiveTabIds();
+                                        mPersistedTabs.clear();
+                                        for (PersistedAppTabState persistedTab : persistedTabs) {
+                                            if (!liveTabIds.contains(persistedTab.tabId)) {
+                                                mPersistedTabs.put(
+                                                        persistedTab.tabId, persistedTab);
+                                            }
+                                        }
                                         promise.fulfill(
                                                 CustomTabAppTabModel.create(
                                                         regularProfile,
@@ -284,31 +304,57 @@ public class CustomTabAppTabModelOrchestrator {
                         });
     }
 
+    private Set<@TabId Integer> collectLiveTabIds() {
+        Set<@TabId Integer> liveTabIds = new HashSet<>();
+        for (TabModelSelector selector : mActivityTabModelSelectors) {
+            TabModel regularModel = selector.getModel(/* incognito= */ false);
+            if (regularModel.isOffTheRecord()) {
+                continue;
+            }
+            for (Tab tab : regularModel) {
+                if (tab != null
+                        && !tab.isOffTheRecord()
+                        && !tab.isClosing()
+                        && !tab.isDestroyed()) {
+                    liveTabIds.add(tab.getId());
+                }
+            }
+        }
+        return liveTabIds;
+    }
+
     /**
-     * Switches {@code targetActivity} to display the live tab identified by {@code tabId}:
+     * Switches {@code targetActivity} to display the tab identified by {@code tabId}:
      *
      * <ul>
      *   <li>If {@code tabId} is already in {@code targetActivity}, brings it to the foreground.
      *   <li>If {@code tabId} is live in another Custom Tab activity managed by this orchestrator,
      *       reparents that activity's regular {@link TabModel} into {@code targetActivity}, brings
      *       the selected {@link Tab} to the foreground, and closes the other activity.
+     *   <li>Otherwise, looks up {@code tabId} in the persisted tabs cached by {@link
+     *       #createTabModel}, restores the frozen tab into {@code targetActivity}'s regular {@link
+     *       TabModel}, brings it to the foreground, and asynchronously removes its entry from
+     *       {@code tab_state_app}.
      * </ul>
      *
      * @param targetActivity The active Custom Tab activity receiving the selected tab.
      * @param tabId The ID of the selected {@link Tab}.
-     * @return {@code true} if the tab was found and switched/moved; {@code false} otherwise.
+     * @return {@code true} if the tab was found and switched/moved/restored; {@code false}
+     *     otherwise.
      */
     public boolean switchToTab(BaseCustomTabActivity targetActivity, @TabId int tabId) {
         ThreadUtils.assertOnUiThread();
         if (mTornDown
                 || !isActivityReady(targetActivity)
-                || !mActivities.contains(targetActivity)) {
+                || !mActivities.contains(targetActivity)
+                || tabId == Tab.INVALID_TAB_ID) {
             return false;
         }
 
         // Selected tab is already in the current active CCT activity.
         Tab tabInTarget = findLiveRegularTab(targetActivity, tabId);
         if (tabInTarget != null) {
+            mPersistedTabs.clear();
             targetActivity.getCustomTabActivityTabController().selectTab(tabInTarget);
             return true;
         }
@@ -320,15 +366,75 @@ public class CustomTabAppTabModelOrchestrator {
             }
             Tab tabInSource = findLiveRegularTab(sourceActivity, tabId);
             if (tabInSource != null) {
+                mPersistedTabs.clear();
                 moveTabsFromActivity(sourceActivity, targetActivity, tabInSource);
                 return true;
             }
         }
 
-        // TODO(crbug.com/590128325): Restore a frozen tab persisted in tab_state_app asynchronously
-        // on getOrCreateTaskRunner() so reads serialize behind pending retire/merge tasks, and
-        // remove its entry from tab_state_app once restored.
-        return false;
+        // Selected tab is a frozen persisted tab cached by loadTabModelAsync().
+        PersistedAppTabState persistedTab = mPersistedTabs.get(tabId);
+        if (persistedTab == null) {
+            return false;
+        }
+        Tab restoredTab =
+                targetActivity
+                        .getCustomTabActivityTabController()
+                        .restoreFrozenAppTab(
+                                tabId, persistedTab.tabState, persistedTab.url, mClientPackageName);
+        if (restoredTab == null) {
+            return false;
+        }
+        mPersistedTabs.clear();
+        scheduleRemoveTabFromAppMetadata(tabId);
+        return true;
+    }
+
+    /**
+     * Asynchronously removes {@code tabId} from {@link
+     * CustomTabTabPersistencePolicy#APP_METADATA_FILE_NAME} on the shared metadata task runner.
+     */
+    private void scheduleRemoveTabFromAppMetadata(@TabId int tabId) {
+        ThreadUtils.assertOnUiThread();
+        mPersistedStateGeneration++;
+        getOrCreateTaskRunner().execute(() -> removeTabFromAppMetadataOnBackgroundThread(tabId));
+    }
+
+    @WorkerThread
+    private void removeTabFromAppMetadataOnBackgroundThread(@TabId int tabId) {
+        ThreadUtils.assertOnBackgroundThread();
+        File stateDir =
+                TabStateDirectory.getCustomTabAppStateDirectory(mClientPackageName, mAccountId);
+        File appMetadataFile =
+                new File(stateDir, CustomTabTabPersistencePolicy.APP_METADATA_FILE_NAME);
+        if (!appMetadataFile.exists()) {
+            return;
+        }
+        LinkedHashMap<@TabId Integer, String> remainingTabs = new LinkedHashMap<>();
+        if (!TabMetadataFileManager.readRegularTabsFromMetadataFile(appMetadataFile, remainingTabs)
+                || remainingTabs.remove(tabId) == null) {
+            return;
+        }
+        if (remainingTabs.isEmpty()) {
+            if (appMetadataFile.delete()) {
+                return;
+            }
+            Log.e(TAG, "Failed to delete empty app metadata file: %s", appMetadataFile);
+        }
+        writeTabsToAppMetadataFile(appMetadataFile, remainingTabs);
+    }
+
+    private static boolean writeTabsToAppMetadataFile(
+            File appMetadataFile, LinkedHashMap<@TabId Integer, String> tabs) {
+        TabModelMetadata normalMetadata =
+                new TabModelMetadata(tabs.isEmpty() ? TabModel.INVALID_TAB_INDEX : tabs.size() - 1);
+        for (Map.Entry<@TabId Integer, String> entry : tabs.entrySet()) {
+            normalMetadata.ids.add(entry.getKey());
+            normalMetadata.urls.add(entry.getValue());
+        }
+        TabModelMetadata incognitoMetadata = new TabModelMetadata(TabModel.INVALID_TAB_INDEX);
+        return TabMetadataFileManager.saveListToFile(
+                appMetadataFile, new TabModelSelectorMetadata(normalMetadata, incognitoMetadata));
     }
 
     private static boolean isActivityReady(BaseCustomTabActivity activity) {
@@ -534,6 +640,7 @@ public class CustomTabAppTabModelOrchestrator {
         mActivities.clear();
         mActivityTabModelSelectors.clear();
         mSelectorObservers.clear();
+        mPersistedTabs.clear();
         mTornDown = true;
     }
 
@@ -646,20 +753,7 @@ public class CustomTabAppTabModelOrchestrator {
         }
         if (filesToDelete.isEmpty()) return;
 
-        TabModelMetadata normalMetadata =
-                new TabModelMetadata(
-                        mergedRegularTabs.isEmpty()
-                                ? TabModel.INVALID_TAB_INDEX
-                                : mergedRegularTabs.size() - 1);
-        for (Map.Entry<@TabId Integer, String> entry : mergedRegularTabs.entrySet()) {
-            normalMetadata.ids.add(entry.getKey());
-            normalMetadata.urls.add(entry.getValue());
-        }
-
-        TabModelMetadata incognitoMetadata = new TabModelMetadata(TabModel.INVALID_TAB_INDEX);
-
-        if (!TabMetadataFileManager.saveListToFile(
-                appMetadataFile, new TabModelSelectorMetadata(normalMetadata, incognitoMetadata))) {
+        if (!writeTabsToAppMetadataFile(appMetadataFile, mergedRegularTabs)) {
             return;
         }
 
