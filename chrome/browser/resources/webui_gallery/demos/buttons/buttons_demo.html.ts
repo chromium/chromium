@@ -77,5 +77,41 @@ export function getHtml(this: ButtonsDemoElement) {
   <cr-expand-button no-hover>
     With no hover effect on entire row
   </cr-expand-button>
+</div>
+
+<h1>cr-segmented-button</h1>
+<div class="demos">
+  <cr-checkbox ?checked="${this.showIcons_}"
+      @change="${this.onShowIconsChange_}">
+    Show icons
+  </cr-checkbox>
+  <cr-checkbox ?checked="${this.hideCheckmark_}"
+      @change="${this.onHideCheckmarkChange_}">
+    Hide checkmark
+  </cr-checkbox>
+  <cr-segmented-button group-aria-label="Section"
+      ?hide-checkmark="${this.hideCheckmark_}"
+      selected="${this.selectedOption_}"
+      @selected-changed="${this.onSegmentedButtonSelectedChanged_}">
+    <cr-segmented-button-option name="search">
+      ${this.showIcons_ ? html`
+        <cr-icon slot="prefix-icon" icon="cr:search"></cr-icon>
+      ` : ''}
+      Search
+    </cr-segmented-button-option>
+    <cr-segmented-button-option name="history">
+      ${this.showIcons_ ? html`
+        <cr-icon slot="prefix-icon" icon="cr:history"></cr-icon>
+      ` : ''}
+      History
+    </cr-segmented-button-option>
+    <cr-segmented-button-option name="bookmarks">
+      ${this.showIcons_ ? html`
+        <cr-icon slot="prefix-icon" icon="cr:star-filled"></cr-icon>
+      ` : ''}
+      Bookmarks
+    </cr-segmented-button-option>
+  </cr-segmented-button>
+  <div>Selected option: ${this.selectedOption_}</div>
 </div>`;
 }

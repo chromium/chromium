@@ -9,7 +9,7 @@
  * #css_wrapper_metadata_end */
 
 #button {
-  border-radius: var(--cr-segmented-button-height);
+  border-radius: var(--cr-segmented-button-height, 44px);
   box-sizing: border-box;
   color: var(--color-segmented-button-foreground-unchecked,
       var(--cr-fallback-color-on-surface-subtle));
@@ -35,7 +35,7 @@
 }
 
 #button #overlay {
-  border-radius: var(--cr-segmented-button-height);
+  border-radius: var(--cr-segmented-button-height, 44px);
   box-sizing: border-box;
   height: 100%;
   left: 0;
@@ -50,7 +50,8 @@
 }
 
 #button:focus-visible #overlay {
-  border: 2px var(--color-segmented-button-border) solid;
+  border: 2px var(--color-segmented-button-border,
+      var(--cr-fallback-color-tonal-outline)) solid;
 }
 
 cr-ripple {
@@ -67,15 +68,26 @@ cr-ripple {
 }
 
 #button ::slotted(.cr-icon) {
+  --cr-icon-button-margin-start: 0;
   --cr-icon-color: var(--color-segmented-button-foreground-unchecked,
       var(--cr-fallback-color-on-surface-subtle));
-  --cr-icon-button-margin-start: 0;
   --cr-icon-ripple-margin: 8px;
   --cr-icon-ripple-size: 16px;
   --cr-icon-size: 16px;
 }
 
-:host([checked]) #prefixIcon,
+:host([checked]) #button ::slotted(.cr-icon) {
+  --cr-icon-color: var(--color-segmented-button-foreground-checked,
+      var(--cr-fallback-color-on-primary));
+}
+
+#button ::slotted(cr-icon[slot=prefix-icon]) {
+  --iron-icon-height: 16px;
+  --iron-icon-width: 16px;
+  flex-shrink: 0;
+  margin-inline-end: 8px;
+}
+
 #checkmark {
   display: none;
   flex-shrink: 0;
@@ -90,6 +102,15 @@ cr-ripple {
   width: 16px;
 }
 
+:host([checked]):host-context(cr-segmented-button[hide-checkmark]) #checkmark,
+:host([checked]) #prefixIcon {
+  display: none;
+}
+
+:host([checked]):host-context(cr-segmented-button[hide-checkmark]) #prefixIcon {
+  display: contents;
+}
+
 #content {
   line-height: 16px;
   max-height: 100%;
@@ -100,12 +121,13 @@ cr-ripple {
 
 /* Drop the icons when there is not enough room to show them alongside the
  * label (either in a narrow side panel or when text-size-adjust boosts the
- * font size). The 16px icon and its 8px margin take a fixed 24px, while the
- * longest English label ("Device") is ~5.3ch wide; unlike em, ch resolves
- * against the computed font metrics and therefore scales with
+ * font size). The 16px icon and its 8px margin take a fixed 24px, while ch
+ * resolves against the computed font metrics and therefore scales with
  * text-size-adjust. */
 @container (max-width: calc(24px + 6ch)) {
   :host([checked]) #checkmark,
+  :host([checked]):host-context(cr-segmented-button[hide-checkmark])
+      #prefixIcon,
   #prefixIcon {
     display: none;
   }

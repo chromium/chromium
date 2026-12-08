@@ -9,6 +9,11 @@ import {CrLitElement} from '//resources/lit/v3_0/lit.rollup.js';
 import {getCss} from './cr_segmented_button.css.js';
 import {getHtml} from './cr_segmented_button.html.js';
 
+/**
+ * A 'hide-checkmark' attribute can be set on <cr-segmented-button> to hide
+ * the checkmark on the checked <cr-segmented-button-option> and keep its
+ * prefix icon visible instead.
+ */
 export class CrSegmentedButtonElement extends CrLitElement {
   static get is() {
     return 'cr-segmented-button';
@@ -28,13 +33,11 @@ export class CrSegmentedButtonElement extends CrLitElement {
         type: String,
         notify: true,
       },
-      selectableElements: {type: String},
       groupAriaLabel: {type: String},
     };
   }
 
   accessor selected: string|undefined;
-  accessor selectableElements: string = 'cr-segmented-button-option';
   accessor groupAriaLabel: string = '';
 
   protected onSelectedChanged_(e: CustomEvent<{value: string}>) {

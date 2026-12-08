@@ -4,14 +4,17 @@
 
 /* #css_wrapper_metadata_start
  * #type=style-lit
+ * #import=../cr_hidden_style_lit.css.js
  * #import=../cr_shared_vars.css.js
  * #scheme=relative
+ * #include=cr-hidden-style-lit
  * #css_wrapper_metadata_end */
 
 :host {
   --cr-segmented-button-height: 44px;
   --cr-segmented-button-width: 100%;
   --cr-segmented-button-padding: 2px;
+  display: block;
 }
 
 cr-radio-group {

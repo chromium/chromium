@@ -16,6 +16,12 @@ import {getHtml} from './cr_segmented_button_option.html.js';
 const CrSegmentedButtonOptionElementBase =
     CrRippleMixin(CrRadioButtonMixinLit(CrLitElement));
 
+export interface CrSegmentedButtonOptionElement {
+  $: {
+    button: HTMLElement,
+  };
+}
+
 export class CrSegmentedButtonOptionElement extends
     CrSegmentedButtonOptionElementBase {
   static get is() {
@@ -32,7 +38,7 @@ export class CrSegmentedButtonOptionElement extends
 
   // Overridden from CrRippleMixin
   override createRipple() {
-    this.rippleContainer = this.shadowRoot.querySelector('#button');
+    this.rippleContainer = this.$.button;
     return super.createRipple();
   }
 }

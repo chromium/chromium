@@ -14,3 +14,7 @@ cr-expand-button {
   padding: 0 12px;
   width: 45%;
 }
+
+cr-segmented-button {
+  --cr-segmented-button-width: 320px;
+}
