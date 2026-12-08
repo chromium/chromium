@@ -1053,26 +1053,45 @@ TEST_F(OmniboxContextMenuControllerTest,
 
 TEST_F(OmniboxContextMenuControllerTest,
        HandleDriveUploadResponse_SuccessTransitionsState) {
+  SearchboxContextData searchbox_context_data(
+      browser_window_interface_.GetUnownedUserDataHost());
   auto* omnibox_controller =
       OmniboxContextMenuController::GetOmniboxController(web_contents_.get());
   ASSERT_TRUE(omnibox_controller);
   ASSERT_EQ(omnibox_controller->popup_state_manager()->popup_state(),
             OmniboxPopupState::kNone);
 
+  const base::UnguessableToken expected_token =
+      base::UnguessableToken::Create();
+  const GURL expected_icon_url(
+      "https://drive-thirdparty.googleusercontent.com/16/type/image/jpeg");
   auto response = searchbox::mojom::DriveUploadResponse::New();
   auto file = searchbox::mojom::DriveFile::New();
-  file->token = base::UnguessableToken::Create();
-  file->file_name = "test.txt";
-  file->mime_type = "text/plain";
+  file->token = expected_token;
+  file->file_name = "photo.jpg";
+  file->mime_type = "image/jpeg";
+  file->icon_url = expected_icon_url;
   response->files.push_back(std::move(file));
 
   OmniboxContextMenuController::HandleDriveUploadResponse(
       /*was_ai_mode_open=*/false, web_contents_->GetWeakPtr(),
       std::move(response));
 
-  // If upload is successful, state should transition to `kAim`.
+  // If upload is successful, state should transition to `kAim` and pending
+  // context should include the Drive file chip metadata without image data.
   EXPECT_EQ(omnibox_controller->popup_state_manager()->popup_state(),
             OmniboxPopupState::kAim);
+  auto pending_context = searchbox_context_data.TakePendingContext();
+  ASSERT_TRUE(pending_context);
+  ASSERT_EQ(1u, pending_context->file_infos.size());
+  ASSERT_TRUE(pending_context->file_infos[0]->is_file_attachment());
+  const auto& attachment =
+      pending_context->file_infos[0]->get_file_attachment();
+  EXPECT_EQ(expected_token, attachment->uuid);
+  EXPECT_EQ("photo.jpg", attachment->name);
+  EXPECT_EQ("image/jpeg", attachment->mime_type);
+  EXPECT_FALSE(attachment->image_data_url.has_value());
+  EXPECT_EQ(expected_icon_url, attachment->icon_url);
 }
 
 TEST_F(OmniboxContextMenuControllerTest, BuildMenu_IsIdempotent_LegacyApi) {

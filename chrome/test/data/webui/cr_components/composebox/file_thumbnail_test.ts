@@ -138,26 +138,45 @@ suite('ComposeboxFileThumbnailTest', () => {
     assertEquals(icon.getAttribute('auto-src'), iconUrl);
   });
 
-  test('display image without visual source as document chip', async () => {
-    const iconUrl =
-        'https://drive-thirdparty.googleusercontent.com/32/type/image/jpeg';
-    fileThumbnailElement.file = createFile(0, {
-      type: 'image/jpeg',
-      objectUrl: null,
-      dataUrl: undefined,
-      thumbnailUrl: undefined,
-      iconUrl,
-    });
-    await microtasksFinished();
+  [{
+    label: 'image',
+    name: 'photo.jpg',
+    type: 'image/jpeg',
+    iconUrl:
+        'https://drive-thirdparty.googleusercontent.com/32/type/image/jpeg',
+  },
+   {
+     label: 'video',
+     name: 'clip.mp4',
+     type: 'video/mp4',
+     iconUrl:
+         'https://drive-thirdparty.googleusercontent.com/32/type/video/mp4',
+   }].forEach(({label, name, type, iconUrl}) => {
+    test(
+        `display ${label} without visual source as document chip`, async () => {
+          fileThumbnailElement.file = createFile(0, {
+            name,
+            type,
+            objectUrl: null,
+            dataUrl: undefined,
+            iconUrl,
+          });
+          await microtasksFinished();
 
-    assertEquals(
-        null, fileThumbnailElement.shadowRoot.querySelector('#imgChip'));
-    assertTrue(
-        !!fileThumbnailElement.shadowRoot.querySelector('#documentChip'));
-    const icon =
-        fileThumbnailElement.shadowRoot.querySelector('.document-icon');
-    assertTrue(!!icon);
-    assertEquals(icon.getAttribute('auto-src'), iconUrl);
+          assertEquals(
+              null, fileThumbnailElement.shadowRoot.querySelector('#imgChip'));
+          assertTrue(
+              !!fileThumbnailElement.shadowRoot.querySelector('#documentChip'));
+          const title =
+              fileThumbnailElement.shadowRoot.querySelector('#documentTitle');
+          assertTrue(!!title);
+          assertEquals(name, title.textContent.trim());
+          const icon =
+              fileThumbnailElement.shadowRoot.querySelector('.document-icon');
+          assertTrue(!!icon);
+          assertEquals('IMG', icon.tagName);
+          assertEquals(icon.getAttribute('auto-src'), iconUrl);
+        });
   });
 
   test('display tab file', async () => {
@@ -464,20 +483,6 @@ function createThumbnailElement(isAndroid: boolean):
         assertTrue(!!title);
         assertEquals(name, title.textContent.trim());
       });
-    });
-
-    test('display HEIF image with thumbnailUrl as image', async () => {
-      // Arrange.
-      fileThumbnailElement.file = createFile(1, {
-        name: 'photo.heic',
-        type: 'image/heic',
-        thumbnailUrl: 'https://example.com/thumbnail.png',
-      });
-      await microtasksFinished();
-
-      // Assert the server-provided thumbnail is shown.
-      assertTrue(
-          !!fileThumbnailElement.shadowRoot.querySelector('.img-thumbnail'));
     });
 
     test('display video file', async () => {

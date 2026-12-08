@@ -2822,7 +2822,6 @@ export const ComposeboxEmbedderMixin =
                     mimeType,
                     isDeletable: true,
                     selectionTime: new Date(),
-                    thumbnailUrl: null,
                   },
                   bigBuffer);
             } catch (e) {
@@ -2867,7 +2866,6 @@ export const ComposeboxEmbedderMixin =
             uuid: uuid,
             name: fileInfo.fileName,
             dataUrl: fileInfo.imageDataUrl ?? null,
-            thumbnailUrl: fileInfo.thumbnailUrl ?? null,
             objectUrl: null,
             type: fileInfo.mimeType || (fileInfo.imageDataUrl ? 'image' : ''),
             inputType: fileInfo.imageDataUrl ? InputType.kLensImage :
@@ -2909,14 +2907,17 @@ export const ComposeboxEmbedderMixin =
           const composeboxFiles: Map<UnguessableToken, ComposeboxFile> =
               new Map();
           for (const file of driveUploads) {
+            // Drive photos and videos intentionally omit visual sources
+            // (`dataUrl`/`objectUrl`) so they render as file chips with Drive
+            // Picker's `iconUrl` instead of fetching authenticated Drive
+            // thumbnails.
             const attachment = ComposeboxFile.createFromFile(
                 file.token, {name: file.fileName, type: file.mimeType},
                 ContextUploadStatus.kNotUploaded, {
-                  dataUrl: file.thumbnailUrl ?? null,
+                  dataUrl: null,
                   objectUrl: null,
                   iconName: null,
                   supportsUnimodal: true,
-                  thumbnailUrl: file.thumbnailUrl ?? null,
                   iconUrl: file.iconUrl ?? null,
                 });
             composeboxFiles.set(file.token, attachment);

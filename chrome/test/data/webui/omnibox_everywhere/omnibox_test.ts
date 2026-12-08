@@ -5096,7 +5096,6 @@ suite('OmniboxEverywhereAppTest', () => {
       imageDataUrl: 'data:image/png;base64,image_data',
       isDeletable: true,
       selectionTime: new Date(),
-      thumbnailUrl: null,
     };
     testProxy.page.addFileContext(mockToken, fileInfo as SelectedFileInfo);
     await testProxy.page.$.flushForTesting();
@@ -6105,7 +6104,6 @@ suite('OmniboxEverywhereContextMenuTest', () => {
             fileName: 'test_image.png',
             mimeType: 'image/png',
             imageDataUrl: 'data:image/png;base64,AAAA',
-            thumbnailUrl: null,
             isDeletable: true,
             selectionTime: new Date(),
           },
@@ -6136,7 +6134,6 @@ suite('OmniboxEverywhereContextMenuTest', () => {
             fileName: 'large_image.png',
             mimeType: 'image/png',
             imageDataUrl: 'data:image/png;base64,AAAA',
-            thumbnailUrl: null,
             isDeletable: true,
             selectionTime: new Date(),
           },
@@ -6176,7 +6173,6 @@ suite('OmniboxEverywhereContextMenuTest', () => {
             fileName: 'eleventh_image.png',
             mimeType: 'image/png',
             imageDataUrl: null,
-            thumbnailUrl: null,
             isDeletable: true,
             selectionTime: new Date(),
           },
@@ -6248,7 +6244,6 @@ suite('OmniboxEverywhereContextMenuTest', () => {
               fileName: 'screenshot.png',
               mimeType: 'image/png',
               imageDataUrl: 'data:image/png;base64,AAAA',
-              thumbnailUrl: null,
               isDeletable: true,
               selectionTime: new Date(),
             });
@@ -7048,7 +7043,6 @@ suite('OmniboxEverywhereContextMenuTest', () => {
                     token: {high: 1n, low: 2n},
                     mimeType: 'application/pdf',
                     fileName: 'doc.pdf',
-                    thumbnailUrl: null,
                     iconUrl: null,
                   }],
                   error: null,
@@ -7191,7 +7185,6 @@ suite('OmniboxEverywhereContextMenuTest', () => {
             imageDataUrl: null,
             isDeletable: true,
             selectionTime: new Date(0),
-            thumbnailUrl: null,
           });
           await microtasksFinished();
           assertTrue(fullscreenBtn.disabled);

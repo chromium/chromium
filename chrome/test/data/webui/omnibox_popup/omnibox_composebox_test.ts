@@ -238,7 +238,6 @@ suite('OmniboxComposeboxTest', () => {
       mimeType: 'image/png',
       isDeletable: true,
       selectionTime: new Date(),
-      thumbnailUrl: null,
     };
 
     // Simulate Mojo Callback: Page interface callback router.
@@ -349,7 +348,6 @@ suite('OmniboxComposeboxTest', () => {
           name: 'test.pdf',
           mimeType: 'application/pdf',
           imageDataUrl: null,  // Non-image
-          thumbnailUrl: null,
           errorType: null,
           iconUrl: 'https://example.com/icon.png',
         },
@@ -379,6 +377,55 @@ suite('OmniboxComposeboxTest', () => {
     assertEquals('https://example.com/icon.png', addedFile.iconUrl);
     assertTrue(clearMatchesPassed);
   });
+
+  test(
+      'Add Drive image and video attachments omit visual sources', async () => {
+        const photoToken = 'mock-drive-photo-token';
+        const videoToken = 'mock-drive-video-token';
+        const photoIconUrl =
+            'https://drive-thirdparty.googleusercontent.com/16/type/image/jpeg';
+        const videoIconUrl =
+            'https://drive-thirdparty.googleusercontent.com/16/type/video/mp4';
+        omniboxComposebox.addSearchContext({
+          input: '',
+          attachments: [
+            {
+              fileAttachment: {
+                uuid: photoToken,
+                name: 'photo.jpg',
+                mimeType: 'image/jpeg',
+                imageDataUrl: null,
+                errorType: null,
+                iconUrl: photoIconUrl,
+              },
+            },
+            {
+              fileAttachment: {
+                uuid: videoToken,
+                name: 'clip.mp4',
+                mimeType: 'video/mp4',
+                imageDataUrl: null,
+                errorType: null,
+                iconUrl: videoIconUrl,
+              },
+            },
+          ],
+          toolMode: 0,
+          modelMode: 0,
+        });
+        await microtasksFinished();
+
+        for (const [token, expectedIconUrl] of [
+                 [photoToken, photoIconUrl],
+                 [videoToken, videoIconUrl],
+        ] as const) {
+          const addedFile = omniboxComposebox.attachedContext.get(token);
+          assertTrue(!!addedFile);
+          assertEquals(null, addedFile.dataUrl);
+          assertEquals(null, addedFile.objectUrl);
+          assertEquals(expectedIconUrl, addedFile.iconUrl);
+        }
+      });
 
   test('Add Tab Attachment via addSearchContext', async () => {
     const mockToken = 'mock-tab-token';
@@ -842,7 +889,6 @@ suite('OmniboxComposeboxTest', () => {
           name: 'huge.zip',
           mimeType: 'application/zip',
           imageDataUrl: null,
-          thumbnailUrl: null,
           errorType:
               ContextUploadErrorType
                   .kBrowserProcessingFileTooLargeError,  // Validation error.
@@ -874,7 +920,6 @@ suite('OmniboxComposeboxTest', () => {
               name: 'test.txt',
               mimeType: 'text/plain',
               imageDataUrl: null,
-              thumbnailUrl: null,
               errorType: ContextUploadErrorType
                              .kBrowserProcessingUnsupportedFileTypeError,
               iconUrl: null,
@@ -1108,7 +1153,6 @@ suite('OmniboxComposeboxTest', () => {
               name: 'photo.png',
               mimeType: 'image/png',
               imageDataUrl: 'data:image/png;base64,abc',
-              thumbnailUrl: null,
               errorType: null,
               iconUrl: null,
             },
@@ -1146,7 +1190,6 @@ suite('OmniboxComposeboxTest', () => {
               name: 'doc.pdf',
               mimeType: 'application/pdf',
               imageDataUrl: null,
-              thumbnailUrl: null,
               errorType: null,
               iconUrl: null,
             },
@@ -1338,7 +1381,6 @@ suite('OmniboxComposeboxTest', () => {
       imageDataUrl: null,
       isDeletable: true,
       selectionTime: new Date(),
-      thumbnailUrl: null,
     };
 
     testProxy.page.addFileContext(testToken, testFileInfo);
@@ -1366,7 +1408,6 @@ suite('OmniboxComposeboxTest', () => {
           imageDataUrl: null,
           isDeletable: true,
           selectionTime: new Date(),
-          thumbnailUrl: null,
         };
 
         testProxy.page.addFileContext(testToken, testFileInfo);
@@ -2023,7 +2064,6 @@ suite('OmniboxComposeboxTest', () => {
         mimeType: 'application/pdf',
         isDeletable: true,
         selectionTime: new Date(),
-        thumbnailUrl: null,
       };
       testProxy.page.addFileContext(sharedToken, testFileInfo);
       await testProxy.page.$.flushForTesting();
@@ -2098,7 +2138,6 @@ suite('OmniboxComposeboxTest', () => {
         mimeType: 'application/pdf',
         isDeletable: true,
         selectionTime: new Date(),
-        thumbnailUrl: null,
       };
       testProxy.page.addFileContext(sharedToken, testFileInfo);
       await testProxy.page.$.flushForTesting();
@@ -2787,7 +2826,6 @@ suite('OmniboxComposeboxTest', () => {
         imageDataUrl: thumbnailUrl,
         isDeletable: true,
         selectionTime: new Date(),
-        thumbnailUrl: null,
       } as SelectedFileInfo);
       await testProxy.page.$.flushForTesting();
       await microtasksFinished();
@@ -2855,7 +2893,6 @@ suite('OmniboxComposeboxTest', () => {
         imageDataUrl: thumbnailUrl,
         isDeletable: true,
         selectionTime: new Date(),
-        thumbnailUrl: null,
       } as SelectedFileInfo);
       await testProxy.page.$.flushForTesting();
       await microtasksFinished();
@@ -2910,7 +2947,6 @@ suite('OmniboxComposeboxTest', () => {
         imageDataUrl: thumbnailUrl,
         isDeletable: true,
         selectionTime: new Date(),
-        thumbnailUrl: null,
       } as SelectedFileInfo);
       await testProxy.page.$.flushForTesting();
       await microtasksFinished();
@@ -2969,7 +3005,6 @@ suite('OmniboxComposeboxTest', () => {
             imageDataUrl: thumbnailUrl,
             isDeletable: true,
             selectionTime: new Date(),
-            thumbnailUrl: null,
           } as SelectedFileInfo);
           await testProxy.page.$.flushForTesting();
           await microtasksFinished();

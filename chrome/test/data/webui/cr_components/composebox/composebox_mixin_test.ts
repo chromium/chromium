@@ -1313,20 +1313,42 @@ suite('ComposeboxMixinTest', () => {
   });
 
   test('addDriveUploads adds files to composebox', async () => {
-    const token = {high: 1n, low: 1n} as unknown as UnguessableToken;
-    element.addDriveUploads([{
-      token,
-      mimeType: 'image/png',
-      fileName: 'file.png',
-      thumbnailUrl: 'thumb',
-      iconUrl: 'icon',
-    }]);
+    const photoToken = {high: 1n, low: 1n} as unknown as UnguessableToken;
+    const videoToken = {high: 1n, low: 2n} as unknown as UnguessableToken;
+    const photoIconUrl =
+        'https://drive-thirdparty.googleusercontent.com/16/type/image/png';
+    const videoIconUrl =
+        'https://drive-thirdparty.googleusercontent.com/16/type/video/mp4';
+    element.addDriveUploads([
+      {
+        token: photoToken,
+        mimeType: 'image/png',
+        fileName: 'file.png',
+        iconUrl: photoIconUrl,
+      },
+      {
+        token: videoToken,
+        mimeType: 'video/mp4',
+        fileName: 'clip.mp4',
+        iconUrl: videoIconUrl,
+      },
+    ]);
 
     await microtasksFinished();
-    assertTrue(element.attachedContext.has(token));
-    const file = element.attachedContext.get(token)!;
-    assertEquals('file.png', file.name);
-    assertEquals('image/png', file.type);
+    assertTrue(element.attachedContext.has(photoToken));
+    assertTrue(element.attachedContext.has(videoToken));
+    const photo = element.attachedContext.get(photoToken)!;
+    assertEquals('file.png', photo.name);
+    assertEquals('image/png', photo.type);
+    assertEquals(null, photo.dataUrl);
+    assertEquals(null, photo.objectUrl);
+    assertEquals(photoIconUrl, photo.iconUrl);
+    const video = element.attachedContext.get(videoToken)!;
+    assertEquals('clip.mp4', video.name);
+    assertEquals('video/mp4', video.type);
+    assertEquals(null, video.dataUrl);
+    assertEquals(null, video.objectUrl);
+    assertEquals(videoIconUrl, video.iconUrl);
     assertFalse(element.showDropdown);
   });
 
@@ -1354,7 +1376,6 @@ suite('ComposeboxMixinTest', () => {
         token,
         mimeType: 'image/png',
         fileName: 'file.png',
-        thumbnailUrl: 'thumb',
         iconUrl: 'icon',
       }],
       mode: 0,
@@ -1508,7 +1529,6 @@ suite('ComposeboxMixinTest', () => {
           fileName: 'test.png',
           mimeType: 'image/png',
           imageDataUrl: 'data:image/png;base64,AAAA',
-          thumbnailUrl: null,
           isDeletable: true,
           selectionTime: new Date(),
         };
