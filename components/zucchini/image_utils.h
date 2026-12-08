@@ -75,13 +75,11 @@ struct ReferenceTypeTraits {
 // always aggregated into the same container, and so during iteration we'd have
 // |type| already.
 struct Reference {
+  friend bool operator==(const Reference&, const Reference&) = default;
+
   offset_t location;
   offset_t target;
 };
-
-inline bool operator==(const Reference& a, const Reference& b) {
-  return a.location == b.location && a.target == b.target;
-}
 
 // Interface for extracting References through member function GetNext().
 // This is used by Disassemblers to extract references from an image file.
@@ -167,12 +165,9 @@ struct Equivalence {
 
   offset_t src_end() const { return src_offset + length; }
   offset_t dst_end() const { return dst_offset + length; }
-};
 
-inline bool operator==(const Equivalence& a, const Equivalence& b) {
-  return a.src_offset == b.src_offset && a.dst_offset == b.dst_offset &&
-         a.length == b.length;
-}
+  friend bool operator==(const Equivalence&, const Equivalence&) = default;
+};
 
 // Same as Equivalence, but with a similarity score. This is only used when
 // generating the patch.
@@ -244,9 +239,7 @@ struct Element : public BufferRegion {
 
   BufferRegion region() const { return {offset, size}; }
 
-  friend bool operator==(const Element& a, const Element& b) {
-    return a.exe_type == b.exe_type && a.offset == b.offset && a.size == b.size;
-  }
+  friend bool operator==(const Element&, const Element&) = default;
 
   ExecutableType exe_type;
 };

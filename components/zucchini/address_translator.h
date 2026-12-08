@@ -7,7 +7,6 @@
 
 #include <stdint.h>
 
-#include <tuple>
 #include <vector>
 
 #include "base/memory/raw_ptr.h"
@@ -97,10 +96,7 @@ class AddressTranslator {
                                  : fake_offset_begin + rva;
     }
     bool HasDanglingRva() const { return rva_size > offset_size; }
-    friend bool operator==(const Unit& a, const Unit& b) {
-      return std::tie(a.offset_begin, a.offset_size, a.rva_begin, a.rva_size) ==
-             std::tie(b.offset_begin, b.offset_size, b.rva_begin, b.rva_size);
-    }
+    friend bool operator==(const Unit&, const Unit&) = default;
 
     offset_t offset_begin;
     offset_t offset_size;

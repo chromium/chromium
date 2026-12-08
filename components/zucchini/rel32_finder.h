@@ -209,10 +209,7 @@ class Rel32FinderArm : public Rel32Finder {
     ADDR_TYPE type;
 
     // For testing.
-    bool operator==(const Result& other) const {
-      return location == other.location && target_rva == other.target_rva &&
-             type == other.type;
-    }
+    friend bool operator==(const Result&, const Result&) = default;
   };
 
   Rel32FinderArm(ConstBufferView image, const AddressTranslator& translator);

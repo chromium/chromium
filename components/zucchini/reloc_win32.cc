@@ -5,7 +5,6 @@
 #include "components/zucchini/reloc_win32.h"
 
 #include <algorithm>
-#include <tuple>
 #include <utility>
 
 #include "base/compiler_specific.h"
@@ -24,11 +23,6 @@ RelocUnitWin32::RelocUnitWin32(uint8_t type_in,
                                offset_t location_in,
                                rva_t target_rva_in)
     : type(type_in), location(location_in), target_rva(target_rva_in) {}
-
-bool operator==(const RelocUnitWin32& a, const RelocUnitWin32& b) {
-  return std::tie(a.type, a.location, a.target_rva) ==
-         std::tie(b.type, b.location, b.target_rva);
-}
 
 /******** RelocRvaReaderWin32 ********/
 

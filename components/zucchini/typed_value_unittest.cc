@@ -28,6 +28,18 @@ TEST(TypedIdTest, Comparison) {
   EXPECT_FALSE(ValueA(0) == ValueA(42));
   EXPECT_FALSE(ValueA(0) != ValueA(0));
   EXPECT_TRUE(ValueA(0) != ValueA(42));
+  EXPECT_TRUE(ValueA(0) < ValueA(42));
+  EXPECT_FALSE(ValueA(0) < ValueA(0));
+  EXPECT_FALSE(ValueA(42) < ValueA(0));
+  EXPECT_TRUE(ValueA(42) > ValueA(0));
+  EXPECT_FALSE(ValueA(0) > ValueA(0));
+  EXPECT_FALSE(ValueA(0) > ValueA(42));
+  EXPECT_TRUE(ValueA(0) <= ValueA(42));
+  EXPECT_TRUE(ValueA(0) <= ValueA(0));
+  EXPECT_FALSE(ValueA(42) <= ValueA(0));
+  EXPECT_TRUE(ValueA(42) >= ValueA(0));
+  EXPECT_TRUE(ValueA(0) >= ValueA(0));
+  EXPECT_FALSE(ValueA(0) >= ValueA(42));
 }
 
 TEST(TypedIdTest, StrongType) {

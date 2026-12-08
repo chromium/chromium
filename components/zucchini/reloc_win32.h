@@ -36,7 +36,8 @@ namespace zucchini {
 struct RelocUnitWin32 {
   RelocUnitWin32();
   RelocUnitWin32(uint8_t type_in, offset_t location_in, rva_t target_rva_in);
-  friend bool operator==(const RelocUnitWin32& a, const RelocUnitWin32& b);
+  friend bool operator==(const RelocUnitWin32&,
+                         const RelocUnitWin32&) = default;
 
   uint8_t type;
   offset_t location;
