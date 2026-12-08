@@ -171,15 +171,27 @@ source_set("browser_prefs") {
   }
 }
 
+source_set("deprecated_preference") {
+  visibility = [ ":unit_tests" ]
+  sources = [
+    "deprecated_preference.cc",
+    "deprecated_preference.h",
+  ]
+  public_deps = [ "//base" ]
+  deps = [ "//components/prefs" ]
+}
+
 source_set("unit_tests") {
   testonly = true
   sources = [
     "browser_prefs_unittest.mm",
+    "deprecated_preference_unittest.cc",
     "pref_backed_boolean_unittest.mm",
     "pref_backed_string_unittest.mm",
   ]
   deps = [
     ":browser_prefs",
+    ":deprecated_preference",
     ":pref_names",
     ":prefs",
     "//base",
