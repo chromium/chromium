@@ -19,6 +19,7 @@
 #include "ui/base/metadata/metadata_impl_macros.h"
 #include "ui/chromeos/styles/cros_tokens_color_mappings.h"
 #include "ui/compositor/layer.h"
+#include "ui/gfx/geometry/rounded_corners_f.h"
 #include "ui/views/accessibility/view_accessibility.h"
 #include "ui/views/background.h"
 #include "ui/views/controls/label.h"
@@ -56,10 +57,11 @@ PlaylistView::PlaylistView(focus_mode_util::SoundType type,
   // Set the `playlist_image_button_` background color and the opacity for the
   // initial loading state.
   SetCanProcessEventsWithinSubtree(false);
-  playlist_image_button_->SetBackground(views::CreateRoundedRectBackground(
-      cros_tokens::kCrosSysOnSurface, kLoadingBackgroundCornerRadius));
-  playlist_image_button_->SetPaintToLayer();
-  playlist_image_button_->layer()->SetFillsBoundsOpaquely(false);
+  playlist_image_button_->SetPaintToLayer(ui::LAYER_SOLID_COLOR);
+  playlist_image_button_->SetBackground(
+      views::CreateLayerBasedRoundedBackground(
+          cros_tokens::kCrosSysOnSurface,
+          gfx::RoundedCornersF(kLoadingBackgroundCornerRadius)));
   playlist_image_button_->layer()->SetOpacity(kLoadingLayerOpacity);
 
   title_label_ = AddChildView(std::make_unique<views::Label>());
@@ -74,10 +76,10 @@ PlaylistView::PlaylistView(focus_mode_util::SoundType type,
 
   // Set the `title_label_` background color and the opacity for the initial
   // loading state.
-  title_label_->SetBackground(views::CreateRoundedRectBackground(
-      cros_tokens::kCrosSysOnSurface, kLoadingBackgroundCornerRadius));
-  title_label_->SetPaintToLayer();
-  title_label_->layer()->SetFillsBoundsOpaquely(false);
+  title_label_->SetPaintToLayer(ui::LAYER_SOLID_COLOR);
+  title_label_->SetBackground(views::CreateLayerBasedRoundedBackground(
+      cros_tokens::kCrosSysOnSurface,
+      gfx::RoundedCornersF(kLoadingBackgroundCornerRadius)));
   title_label_->layer()->SetOpacity(kLoadingLayerOpacity);
 }
 
