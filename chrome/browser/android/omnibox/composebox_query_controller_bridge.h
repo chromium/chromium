@@ -169,10 +169,6 @@ class ComposeboxQueryControllerBridge
       std::unique_ptr<ComposeboxQueryController::CreateSearchUrlRequestInfo>
           search_url_request_info,
       base::OnceCallback<void(GURL)> callback);
-  contextual_search::ContextualSearchContextController* query_controller()
-      const {
-    return session_handle_->GetController();
-  }
 
   raw_ptr<Profile> profile_;
   // The WebContents of the active tab where the search query was initiated.

@@ -207,14 +207,14 @@ ComposeboxQueryControllerBridge::ComposeboxQueryControllerBridge(
       std::make_unique<contextual_tasks::QueryContextualizer>(tasks_service,
                                                               this);
 
-  query_controller()->AddObserver(this);
+  session_handle_->GetController()->AddObserver(this);
 }
 
 ComposeboxQueryControllerBridge::~ComposeboxQueryControllerBridge() {
   // Query controller is accessed through a weak ptr, possible that during
   // shutdown it's already gone.
   contextual_search::ContextualSearchContextController* controller =
-      query_controller();
+      session_handle_->GetController();
   if (controller) {
     controller->RemoveObserver(this);
   }
