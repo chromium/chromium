@@ -10,11 +10,14 @@
 #include <vector>
 
 #include "base/auto_reset.h"
+#include "base/check.h"
 #include "base/command_line.h"
 #include "base/functional/bind.h"
 #include "base/lazy_instance.h"
 #include "base/location.h"
 #include "base/memory/ptr_util.h"
+#include "base/memory/stack_allocated.h"
+#include "base/memory/weak_ptr.h"
 #include "base/observer_list.h"
 #include "base/strings/string_util.h"
 #include "base/strings/utf_string_conversions.h"
@@ -628,6 +631,70 @@ void PageSpecificContentSettings::SiteDataObserver::WebContentsDestroyed() {
   web_contents_ = nullptr;
 }
 
+// Defers location bar updates until the outermost PageSpecificContentSettings
+// mutation finishes so synchronous delegate_->UpdateLocationBar() cannot
+// destroy `this` (or a parent/synced PageSpecificContentSettings) mid-method.
+class PageSpecificContentSettings::ScopedLocationBarUpdateGuard {
+  STACK_ALLOCATED();
+
+ public:
+  ScopedLocationBarUpdateGuard() {
+    CHECK_CURRENTLY_ON(BrowserThread::UI);
+    if (!current_scope_) {
+      current_scope_ = this;
+    }
+  }
+
+  ~ScopedLocationBarUpdateGuard() {
+    CHECK_CURRENTLY_ON(BrowserThread::UI);
+    CHECK(current_scope_);
+    if (current_scope_ != this) {
+      return;
+    }
+    current_scope_ = nullptr;
+    for (const base::WeakPtr<PageSpecificContentSettings>& pscs :
+         pending_updates_) {
+      if (pscs) {
+        pscs->DoLocationBarUpdate();
+      }
+    }
+  }
+
+  ScopedLocationBarUpdateGuard(const ScopedLocationBarUpdateGuard&) = delete;
+  ScopedLocationBarUpdateGuard& operator=(const ScopedLocationBarUpdateGuard&) =
+      delete;
+
+  // Returns true if an active guard deferred the update for `pscs` (queuing
+  // `pscs` once to flush when the outermost guard exits). Returns false if no
+  // guard is active and the caller should flush immediately.
+  static bool DeferUpdateIfActive(PageSpecificContentSettings* pscs) {
+    CHECK_CURRENTLY_ON(BrowserThread::UI);
+    if (!current_scope_) {
+      return false;
+    }
+    // Deduplicate pending instances while preserving call order. We use a
+    // vector instead of a set because base::WeakPtr intentionally omits
+    // ordering and hashing operators (invalidated weak pointers would break set
+    // invariants), and this list typically holds only 1 to 2 entries.
+    auto& pending = current_scope_->pending_updates_;
+    if (std::ranges::none_of(pending, [pscs](const auto& entry) {
+          return entry.get() == pscs;
+        })) {
+      pending.push_back(pscs->weak_factory_.GetWeakPtr());
+    }
+    return true;
+  }
+
+ private:
+  static constinit ScopedLocationBarUpdateGuard* current_scope_;
+  std::vector<base::WeakPtr<PageSpecificContentSettings>> pending_updates_;
+};
+
+// static
+constinit PageSpecificContentSettings::ScopedLocationBarUpdateGuard*
+    PageSpecificContentSettings::ScopedLocationBarUpdateGuard::current_scope_ =
+        nullptr;
+
 PageSpecificContentSettings::PendingUpdates::PendingUpdates() = default;
 
 PageSpecificContentSettings::PendingUpdates::~PendingUpdates() = default;
@@ -988,6 +1055,7 @@ void PageSpecificContentSettings::OnContentBlocked(ContentSettingsType type) {
 
   ContentSettingsStatus& status = content_settings_status_[type];
   if (!status.blocked) {
+    ScopedLocationBarUpdateGuard location_bar_update_guard;
     status.blocked = true;
     if (!is_updating_synced_pscs_) {
       base::AutoReset<bool> auto_reset(&is_updating_synced_pscs_, true);
@@ -1050,6 +1118,7 @@ void PageSpecificContentSettings::OnContentAllowed(ContentSettingsType type) {
   }
 
   if (access_changed) {
+    ScopedLocationBarUpdateGuard location_bar_update_guard;
     if (!is_updating_synced_pscs_ && synced_pccs) {
       base::AutoReset<bool> auto_reset(&is_updating_synced_pscs_, true);
       synced_pccs->OnContentAllowed(type);
@@ -1102,6 +1171,7 @@ void PageSpecificContentSettings::OnCookiesAccessed(
     return;
   }
 
+  ScopedLocationBarUpdateGuard location_bar_update_guard;
   bool blocked = details.blocked_by_policy;
   auto& model =
       blocked ? blocked_browsing_data_model_ : allowed_browsing_data_model_;
@@ -1141,6 +1211,7 @@ void PageSpecificContentSettings::OnServiceWorkerAccessed(
     content::AllowServiceWorkerResult allowed_result,
     content::Page* originating_page) {
   DCHECK(scope.is_valid());
+  ScopedLocationBarUpdateGuard location_bar_update_guard;
   originating_page = originating_page ? originating_page : &page();
   auto& model = allowed_result ? allowed_browsing_data_model_
                                : blocked_browsing_data_model_;
@@ -1167,6 +1238,7 @@ void PageSpecificContentSettings::OnServiceWorkerAccessed(
 void PageSpecificContentSettings::OnInterestGroupJoined(
     const url::Origin& api_origin,
     bool blocked_by_policy) {
+  ScopedLocationBarUpdateGuard location_bar_update_guard;
   if (blocked_by_policy) {
     // TODO(crbug.com/40066162): Report the COOKIES content setting type as
     // having been blocked when the UI is updated to better reflect site data.
@@ -1198,6 +1270,7 @@ void PageSpecificContentSettings::OnBrowsingDataAccessed(
     BrowsingDataModel::StorageType storage_type,
     bool blocked,
     content::Page* originating_page) {
+  ScopedLocationBarUpdateGuard location_bar_update_guard;
   originating_page = originating_page ? originating_page : &page();
   auto& model =
       blocked ? blocked_browsing_data_model_ : allowed_browsing_data_model_;
@@ -1287,6 +1360,7 @@ void PageSpecificContentSettings::OnMediaStreamPermissionSet(
     return;
   }
 
+  ScopedLocationBarUpdateGuard location_bar_update_guard;
   media_stream_access_origin_ = request_origin;
 
   if (new_microphone_camera_state.Has(kMicrophoneAccessed)) {
@@ -1333,7 +1407,14 @@ void PageSpecificContentSettings::OnMediaStreamPermissionSet(
 
     microphone_camera_state_ = new_microphone_camera_state;
 
-    MaybeUpdateLocationBar();
+    // The PiP window does not support blocked media indicators. Skip updating
+    // its location bar for blocked media so deferred updates do not show a
+    // blocked icon from the opener's synced state.
+    if (!microphone_camera_state_.HasAny(
+            {kMicrophoneBlocked, kCameraBlocked}) ||
+        !delegate_->IsPiPWindow(GetWebContents())) {
+      MaybeUpdateLocationBar();
+    }
   }
 
   // The PiP window does not support blocked indicators, hence there is no need
@@ -1359,6 +1440,7 @@ void PageSpecificContentSettings::RemovePermissionUsageObserver(
 }
 
 void PageSpecificContentSettings::ClearPopupsBlocked() {
+  ScopedLocationBarUpdateGuard location_bar_update_guard;
   ContentSettingsStatus& status =
       content_settings_status_[ContentSettingsType::POPUPS];
   status.blocked = false;
@@ -1399,6 +1481,7 @@ void PageSpecificContentSettings::OnContentSettingChanged(
     }
   }
 
+  ScopedLocationBarUpdateGuard location_bar_update_guard;
   ContentSettingsStatus& status = content_settings_status_[content_type];
   auto* info = PermissionSettingsRegistry::GetInstance()->Get(content_type);
 
@@ -1670,6 +1753,7 @@ bool PageSpecificContentSettings::IsInUse(ContentSettingsType type) const {
 void PageSpecificContentSettings::SetRequestedSensorIsAvailable(
     bool is_available) {
   if (!any_requested_sensor_is_available_ && is_available) {
+    ScopedLocationBarUpdateGuard location_bar_update_guard;
     any_requested_sensor_is_available_ = true;
     MaybeUpdateLocationBar();
     MaybeUpdateParent(
@@ -1678,6 +1762,7 @@ void PageSpecificContentSettings::SetRequestedSensorIsAvailable(
 }
 
 void PageSpecificContentSettings::OnSensorStarted() {
+  ScopedLocationBarUpdateGuard location_bar_update_guard;
   active_available_sensors_++;
   if (active_available_sensors_ == 1) {
     MaybeUpdateLocationBar();
@@ -1687,6 +1772,7 @@ void PageSpecificContentSettings::OnSensorStarted() {
 
 void PageSpecificContentSettings::OnSensorStopped() {
   CHECK_GT(active_available_sensors_, 0);
+  ScopedLocationBarUpdateGuard location_bar_update_guard;
   active_available_sensors_--;
   if (active_available_sensors_ == 0) {
     MaybeUpdateLocationBar();
@@ -1866,11 +1952,24 @@ void PageSpecificContentSettings::MaybeNotifySiteDataObservers(
 }
 
 void PageSpecificContentSettings::MaybeUpdateLocationBar() {
-  if (IsEmbeddedPage())
+  if (IsEmbeddedPage() || IsPagePrerendering()) {
     return;
-  if (IsPagePrerendering())
+  }
+  if (ScopedLocationBarUpdateGuard::DeferUpdateIfActive(this)) {
     return;
+  }
+  DoLocationBarUpdate();
+}
+
+void PageSpecificContentSettings::DoLocationBarUpdate() {
+  // delegate_->UpdateLocationBar() can synchronously trigger a navigation or
+  // early RenderFrameHost swap that destroys `this`.
+  base::WeakPtr<PageSpecificContentSettings> weak_this =
+      weak_factory_.GetWeakPtr();
   delegate_->UpdateLocationBar();
+  if (!weak_this) {
+    return;
+  }
 
   for (PermissionUsageObserver& observer : permission_usage_observers_) {
     observer.OnPermissionUsageChange();

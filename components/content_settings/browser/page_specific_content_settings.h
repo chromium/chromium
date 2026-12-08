@@ -535,6 +535,19 @@ class PageSpecificContentSettings
 
  private:
   friend class content::PageUserData<PageSpecificContentSettings>;
+  // Stack-allocated guard that defers and deduplicates MaybeUpdateLocationBar()
+  // calls until the outermost guard goes out of scope, then flushes them
+  // synchronously via WeakPtr.
+  //
+  // Instantiate this at the start of any method that calls
+  // MaybeUpdateLocationBar() (directly or transitively) and still touches
+  // `this`, local guards (such as `base::AutoReset`), `originating_page`,
+  // `MaybeUpdateParent()`, `NotifyDelegate()`, or
+  // `MaybeNotifySiteDataObservers()` afterward. Delegate::UpdateLocationBar()
+  // can synchronously trigger a navigation that destroys `this`. Methods that
+  // only call MaybeUpdateLocationBar() as their final tail call do not need
+  // this guard.
+  class ScopedLocationBarUpdateGuard;
 
   struct PendingUpdates {
     PendingUpdates();
@@ -599,9 +612,14 @@ class PageSpecificContentSettings
   // notify observers directly and rely on the outermost page to do so.
   void MaybeNotifySiteDataObservers(const AccessDetails& access_details);
 
-  // Tells the delegate to update the location bar. This method is a no-op if
-  // the page is currently prerendering or is embedded.
+  // Tells the delegate to update the location bar, or defers the update until
+  // the outermost ScopedLocationBarUpdateGuard exits. This method is a no-op
+  // if the page is currently prerendering or is embedded.
   void MaybeUpdateLocationBar();
+
+  // Synchronously updates the location bar via the delegate and notifies
+  // permission usage observers if `this` survives the delegate call.
+  void DoLocationBarUpdate();
 
   content::WebContents* GetWebContents() const;
 

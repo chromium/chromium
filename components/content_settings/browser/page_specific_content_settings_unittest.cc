@@ -8,6 +8,7 @@
 #include <string>
 #include <variant>
 
+#include "base/memory/weak_ptr.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/time/time.h"
@@ -62,6 +63,12 @@ class MockSiteDataObserver
   MOCK_METHOD(void, OnStatefulBounceDetected, ());
 };
 
+class MockPermissionUsageObserver
+    : public PageSpecificContentSettings::PermissionUsageObserver {
+ public:
+  MOCK_METHOD(void, OnPermissionUsageChange, (), (override));
+};
+
 class MockPageSpecificContentSettingsDelegate
     : public TestPageSpecificContentSettingsDelegate {
  public:
@@ -79,6 +86,10 @@ class MockPageSpecificContentSettingsDelegate
   MOCK_METHOD(content::WebContents*,
               MaybeGetSyncedWebContentsForPictureInPicture,
               (content::WebContents * web_contents));
+  MOCK_METHOD(bool,
+              IsPiPWindow,
+              (content::WebContents * web_contents),
+              (override));
 };
 
 blink::StorageKey CreateUnpartitionedStorageKey(const GURL& url) {
@@ -1975,4 +1986,135 @@ TEST_F(PageSpecificContentSettingsTest, Sensors) {
 }
 
 #endif  // !BUILDFLAG(IS_IOS)
+
+TEST_F(PageSpecificContentSettingsTest,
+       OnCookiesAccessedLocationBarUpdateDestroysSelf) {
+  MockPageSpecificContentSettingsDelegate* mock_delegate =
+      InstallMockDelegate();
+  const GURL url("https://example.com");
+  NavigateAndCommit(url);
+
+  PageSpecificContentSettings* pscs = PageSpecificContentSettings::GetForFrame(
+      web_contents()->GetPrimaryMainFrame());
+  ASSERT_TRUE(pscs);
+  base::WeakPtr<PageSpecificContentSettings> weak_pscs = pscs->AsWeakPtr();
+
+  MockSiteDataObserver site_data_observer(web_contents());
+  MockPermissionUsageObserver permission_observer;
+  pscs->AddPermissionUsageObserver(&permission_observer);
+
+  EXPECT_CALL(site_data_observer, OnSiteDataAccessed)
+      .WillOnce([&](const AccessDetails&) { EXPECT_TRUE(weak_pscs); });
+  EXPECT_CALL(*mock_delegate, UpdateLocationBar()).WillOnce([&]() {
+    PageSpecificContentSettings::DeleteForPage(
+        web_contents()->GetPrimaryPage());
+  });
+  EXPECT_CALL(permission_observer, OnPermissionUsageChange()).Times(0);
+
+  std::unique_ptr<net::CanonicalCookie> cookie =
+      net::CanonicalCookie::CreateForTesting(url, "A=B", base::Time::Now(),
+                                             net::CookieSourceType::kOther);
+  ASSERT_TRUE(cookie);
+  GetHandle()->OnCookiesAccessed(web_contents()->GetPrimaryMainFrame(),
+                                 {content::CookieAccessDetails::Type::kChange,
+                                  url,
+                                  url,
+                                  {{*cookie}},
+                                  /*blocked_by_policy=*/false});
+
+  EXPECT_FALSE(weak_pscs);
+}
+
+TEST_F(PageSpecificContentSettingsTest,
+       OnContentBlockedLocationBarUpdateDestroysSelf) {
+  MockPageSpecificContentSettingsDelegate* mock_delegate =
+      InstallMockDelegate();
+  NavigateAndCommit(GURL("https://example.com"));
+
+  PageSpecificContentSettings* pscs = PageSpecificContentSettings::GetForFrame(
+      web_contents()->GetPrimaryMainFrame());
+  ASSERT_TRUE(pscs);
+  base::WeakPtr<PageSpecificContentSettings> weak_pscs = pscs->AsWeakPtr();
+
+  MockPermissionUsageObserver permission_observer;
+  pscs->AddPermissionUsageObserver(&permission_observer);
+
+  EXPECT_CALL(*mock_delegate, OnContentBlocked(ContentSettingsType::POPUPS))
+      .WillOnce([&]() { EXPECT_TRUE(weak_pscs); });
+  EXPECT_CALL(*mock_delegate, UpdateLocationBar()).WillOnce([&]() {
+    PageSpecificContentSettings::DeleteForPage(
+        web_contents()->GetPrimaryPage());
+  });
+  EXPECT_CALL(permission_observer, OnPermissionUsageChange()).Times(0);
+
+  pscs->OnContentBlocked(ContentSettingsType::POPUPS);
+
+  EXPECT_FALSE(weak_pscs);
+}
+
+TEST_F(PageSpecificContentSettingsTest,
+       PiPBlockedMediaDoesNotUpdatePiPLocationBar) {
+  MockPageSpecificContentSettingsDelegate* opener_delegate =
+      InstallMockDelegate();
+
+  std::unique_ptr<content::WebContents> pip_web_contents =
+      CreateTestWebContents();
+  PageSpecificContentSettings::CreateForWebContents(
+      pip_web_contents.get(),
+      std::make_unique<
+          testing::NiceMock<MockPageSpecificContentSettingsDelegate>>(
+          prefs(), settings_map()));
+  auto* pip_delegate = static_cast<MockPageSpecificContentSettingsDelegate*>(
+      PageSpecificContentSettings::GetDelegateForWebContents(
+          pip_web_contents.get()));
+
+  ON_CALL(*opener_delegate,
+          MaybeGetSyncedWebContentsForPictureInPicture(web_contents()))
+      .WillByDefault(testing::Return(pip_web_contents.get()));
+  ON_CALL(*pip_delegate,
+          MaybeGetSyncedWebContentsForPictureInPicture(pip_web_contents.get()))
+      .WillByDefault(testing::Return(web_contents()));
+  ON_CALL(*pip_delegate, IsPiPWindow(pip_web_contents.get()))
+      .WillByDefault(testing::Return(true));
+
+  const GURL url("https://example.com");
+  NavigateAndCommit(url);
+  content::WebContentsTester::For(pip_web_contents.get())
+      ->NavigateAndCommit(url);
+
+  PageSpecificContentSettings* opener_pscs =
+      PageSpecificContentSettings::GetForFrame(
+          web_contents()->GetPrimaryMainFrame());
+  PageSpecificContentSettings* pip_pscs =
+      PageSpecificContentSettings::GetForFrame(
+          pip_web_contents->GetPrimaryMainFrame());
+  ASSERT_TRUE(opener_pscs);
+  ASSERT_TRUE(pip_pscs);
+
+  // Blocked media synced from PiP updates the opener location bar, not the PiP
+  // window (which does not support blocked media indicators).
+  EXPECT_CALL(*opener_delegate, UpdateLocationBar()).Times(1);
+  EXPECT_CALL(*pip_delegate, UpdateLocationBar()).Times(0);
+  pip_pscs->OnMediaStreamPermissionSet(
+      url, {PageSpecificContentSettings::kMicrophoneAccessed,
+            PageSpecificContentSettings::kMicrophoneBlocked});
+  EXPECT_TRUE(opener_pscs->GetMicrophoneCameraState().Has(
+      PageSpecificContentSettings::kMicrophoneBlocked));
+  testing::Mock::VerifyAndClearExpectations(opener_delegate);
+  testing::Mock::VerifyAndClearExpectations(pip_delegate);
+
+  // Allowed media still updates both the opener and PiP location bars.
+  NavigateAndCommit(url);
+  content::WebContentsTester::For(pip_web_contents.get())
+      ->NavigateAndCommit(url);
+  pip_pscs = PageSpecificContentSettings::GetForFrame(
+      pip_web_contents->GetPrimaryMainFrame());
+  ASSERT_TRUE(pip_pscs);
+
+  EXPECT_CALL(*opener_delegate, UpdateLocationBar()).Times(1);
+  EXPECT_CALL(*pip_delegate, UpdateLocationBar()).Times(1);
+  pip_pscs->OnMediaStreamPermissionSet(
+      url, {PageSpecificContentSettings::kCameraAccessed});
+}
+
 }  // namespace content_settings
