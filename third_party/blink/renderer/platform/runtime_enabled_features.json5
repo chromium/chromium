@@ -6245,6 +6245,11 @@
       status: "experimental",
     },
     {
+      // Kill switch for https://crbug.com/589094220.
+      name: "StyleImageCacheSetAfterFetch",
+      status: "stable",
+    },
+    {
       // When enabled, a StyleImage/FontResource cached on a (potentially
       // shared) StyleSheetContents is keyed on the requesting document's
       // ResourceFetcher, so a second document that shares the stylesheet

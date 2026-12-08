@@ -4,6 +4,9 @@
 
 #include "third_party/blink/renderer/core/css/style_image_cache.h"
 
+#include "base/functional/callback.h"
+#include "base/strings/string_number_conversions.h"
+#include "base/test/bind.h"
 #include "third_party/blink/renderer/core/css/style_engine.h"
 #include "third_party/blink/renderer/core/dom/document.h"
 #include "third_party/blink/renderer/core/dom/element.h"
@@ -13,7 +16,12 @@
 #include "third_party/blink/renderer/core/style/computed_style.h"
 #include "third_party/blink/renderer/core/style/style_fetched_image.h"
 #include "third_party/blink/renderer/core/testing/page_test_base.h"
+#include "third_party/blink/renderer/platform/bindings/dom_wrapper_world.h"
+#include "third_party/blink/renderer/platform/heap/collection_support/heap_vector.h"
+#include "third_party/blink/renderer/platform/heap/persistent.h"
 #include "third_party/blink/renderer/platform/heap/thread_state.h"
+#include "third_party/blink/renderer/platform/loader/fetch/fetch_parameters.h"
+#include "third_party/blink/renderer/platform/loader/fetch/resource_fetcher.h"
 #include "third_party/blink/renderer/platform/testing/unit_test_helpers.h"
 #include "third_party/blink/renderer/platform/testing/url_test_helpers.h"
 
@@ -33,6 +41,10 @@ class StyleImageCacheTest : public PageTestBase {
   const HeapHashMap<String, WeakMember<ImageResourceContent>>&
   FetchedImageMap() {
     return GetDocument().GetStyleEngine().style_image_cache_.fetched_image_map_;
+  }
+  ImageResourceContent* CacheImageContent(FetchParameters& params) {
+    return GetDocument().GetStyleEngine().style_image_cache_.CacheImageContent(
+        GetDocument().Fetcher(), params);
   }
 };
 
@@ -180,9 +192,21 @@ TEST_F(StyleImageCacheTest, WeakReferenceGC) {
 
 class StyleImageCacheFrameClientTest : public EmptyLocalFrameClient {
  public:
+  // Runs `callback` the next time a URL loader is created, i.e. synchronously
+  // inside ImageResourceContent::Fetch().
+  void SetOnCreateURLLoader(base::OnceClosure callback) {
+    on_create_url_loader_ = std::move(callback);
+  }
+
   std::unique_ptr<URLLoader> CreateURLLoaderForTesting() override {
+    if (on_create_url_loader_) {
+      std::move(on_create_url_loader_).Run();
+    }
     return URLLoaderMockFactory::GetSingletonInstance()->CreateURLLoader();
   }
+
+ private:
+  base::OnceClosure on_create_url_loader_;
 };
 
 class StyleImageCacheWithLoadingTest : public StyleImageCacheTest {
@@ -197,10 +221,12 @@ class StyleImageCacheWithLoadingTest : public StyleImageCacheTest {
     auto setting_overrider = [](Settings& settings) {
       settings.SetLoadsImagesAutomatically(true);
     };
-    PageTestBase::SetupPageWithClients(
-        nullptr, MakeGarbageCollected<StyleImageCacheFrameClientTest>(),
-        setting_overrider);
+    frame_client_ = MakeGarbageCollected<StyleImageCacheFrameClientTest>();
+    PageTestBase::SetupPageWithClients(nullptr, frame_client_,
+                                       setting_overrider);
   }
+
+  Persistent<StyleImageCacheFrameClientTest> frame_client_;
 };
 
 TEST_F(StyleImageCacheWithLoadingTest, DuplicateBackgroundImageURLs) {
@@ -310,6 +336,49 @@ TEST_F(StyleImageCacheWithLoadingTest, DifferingCORSModesImageURLs) {
   ImageResourceContent* rule2_image =
       target->ComputedStyleRef().MaskLayers().GetImage()->CachedImage();
   EXPECT_NE(rule1_image, rule2_image);
+}
+
+// ImageResourceContent::Fetch() can synchronously run code that caches more
+// images for the same document, e.g. when it lays out an SVG image. Those
+// inserts can rehash fetched_image_map_, so CacheImageContent() must not hold
+// a reference into the map across Fetch(). crbug.com/589094220
+TEST_F(StyleImageCacheWithLoadingTest, CacheImageContentReenteredDuringFetch) {
+  constexpr int kInnerCount = 24;
+  const KURL outer_url = url_test_helpers::ToKURL("http://test.com/outer.png");
+  url_test_helpers::RegisterMockedURLLoad(
+      outer_url, test::CoreTestDataPath(kTestResourceFilename),
+      kTestResourceMimeType);
+  Vector<KURL> inner_urls;
+  for (int i = 0; i < kInnerCount; ++i) {
+    inner_urls.push_back(url_test_helpers::ToKURL(
+        "http://test.com/inner" + base::NumberToString(i) + ".png"));
+    url_test_helpers::RegisterMockedURLLoad(
+        inner_urls.back(), test::CoreTestDataPath(kTestResourceFilename),
+        kTestResourceMimeType);
+  }
+
+  Persistent<GCedHeapVector<Member<ImageResourceContent>>> inner_images =
+      MakeGarbageCollected<GCedHeapVector<Member<ImageResourceContent>>>();
+  frame_client_->SetOnCreateURLLoader(base::BindLambdaForTesting([&]() {
+    for (const KURL& url : inner_urls) {
+      FetchParameters params(ResourceRequest(url),
+                             ResourceLoaderOptions(nullptr));
+      inner_images->push_back(CacheImageContent(params));
+    }
+  }));
+
+  FetchParameters outer_params(ResourceRequest(outer_url),
+                               ResourceLoaderOptions(nullptr));
+  ImageResourceContent* outer_image = CacheImageContent(outer_params);
+  url_test_helpers::ServeAsynchronousRequests();
+
+  ASSERT_TRUE(outer_image);
+  ASSERT_EQ(inner_images->size(), static_cast<wtf_size_t>(kInnerCount));
+  EXPECT_EQ(outer_image, FetchedImageMap().at(outer_url.GetString()));
+  for (int i = 0; i < kInnerCount; ++i) {
+    EXPECT_EQ(inner_images->at(i),
+              FetchedImageMap().at(inner_urls[i].GetString()));
+  }
 }
 
 }  // namespace blink
