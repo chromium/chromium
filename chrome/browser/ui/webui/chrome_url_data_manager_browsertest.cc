@@ -2,13 +2,9 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#include <algorithm>
 #include <memory>
-#include <string_view>
 #include <utility>
 
-#include "base/test/scoped_run_loop_timeout.h"
-#include "base/test/test_timeouts.h"
 #include "build/branding_buildflags.h"
 #include "build/build_config.h"
 #include "chrome/browser/profiles/profile.h"
@@ -16,8 +12,6 @@
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
 #include "chrome/browser/ui/ui_features.h"
 #include "chrome/browser/ui/webui/theme_source.h"
-#include "chrome/browser/ui/webui/web_ui_all_urls_browser_test.h"
-#include "chrome/browser/ui/webui/webui_urls_for_test.h"
 #include "chrome/common/url_constants.h"
 #include "chrome/common/webui_url_constants.h"
 #include "chrome/test/base/in_process_browser_test.h"
@@ -164,85 +158,3 @@ IN_PROC_BROWSER_TEST_F(ChromeURLDataManagerTest, DifferentSchemeNotServiced) {
   EXPECT_NE(net::OK, observer.net_error());
 }
 
-#if BUILDFLAG(IS_CHROMEOS)
-class PrefService;
-#endif
-
-// URLs known to be slow to load leading to test flakiness.
-static constexpr const char* const kSlowChromeUrls[] = {
-#if BUILDFLAG(IS_LINUX)
-    "chrome://prefs-internals",
-#else
-    // Placeholder entry to prevent zero-sized array which causes template
-    // instantiation failures with std::ranges algorithms in
-    // std::ranges::contains.
-    "",
-#endif
-};
-
-class ChromeURLDataManagerWebUITrustedTypesTest
-    : public WebUIAllUrlsBrowserTest {
- public:
-  void CheckNoTrustedTypesViolation(std::string_view url) {
-    std::unique_ptr<base::test::ScopedRunLoopTimeout> timeout;
-    if (std::ranges::contains(kSlowChromeUrls, url)) {
-      timeout = std::make_unique<base::test::ScopedRunLoopTimeout>(
-          FROM_HERE, GetSlowTestTimeout());
-    }
-
-    const std::string kMessageFilter =
-        "*Creating a TrustedTypePolicy * violates the following Content "
-        "Security Policy directive *";
-    content::WebContents* content =
-        browser()->tab_strip_model()->GetActiveWebContents();
-    content::WebContentsConsoleObserver console_observer(content);
-    console_observer.SetPattern(kMessageFilter);
-
-    ASSERT_TRUE(embedded_test_server()->Start());
-    ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), GURL(url)));
-    ASSERT_TRUE(content::WaitForLoadStop(content));
-    EXPECT_TRUE(console_observer.messages().empty());
-  }
-
-  void CheckTrustedTypesEnabled() {
-    content::WebContents* content =
-        browser()->tab_strip_model()->GetActiveWebContents();
-    const char kIsTrustedTypesEnabled[] =
-        "(function isTrustedTypesEnabled() {"
-        "  try {"
-        "    document.body.innerHTML = 'foo';"
-        "  } catch(e) {"
-        "    return true;"
-        "  }"
-        "  return false;"
-        "})();";
-
-    EXPECT_EQ(true, EvalJs(content, kIsTrustedTypesEnabled,
-                           content::EXECUTE_SCRIPT_DEFAULT_OPTIONS,
-                           1 /* world_id */));
-  }
-
- private:
-  // `BrowserTestBase::ProxyRunTestOnMainThreadLoop()` uses a reduced timeout
-  // which can cause some of these tests to be flaky.
-  static base::TimeDelta GetSlowTestTimeout() {
-    return TestTimeouts::test_launcher_timeout();
-  }
-};
-
-// Verify that there's no Trusted Types violation and that Trusted Types checks
-// are enabled in any `kChromeUrls`.
-IN_PROC_BROWSER_TEST_P(ChromeURLDataManagerWebUITrustedTypesTest,
-                       NoTrustedTypesViolation) {
-  ASSERT_NO_FATAL_FAILURE(CheckNoTrustedTypesViolation(GetParam()));
-#if !BUILDFLAG(IS_MAC)
-  // TODO(crbug.com/488078915): Re-enable this check on MacOS.
-  CheckTrustedTypesEnabled();
-#endif
-  WaitBeforeNavigation();
-}
-
-INSTANTIATE_TEST_SUITE_P(,
-                         ChromeURLDataManagerWebUITrustedTypesTest,
-                         testing::ValuesIn(GetChromeUrlsForTest()),
-                         WebUIAllUrlsBrowserTest::ParamInfoToString);

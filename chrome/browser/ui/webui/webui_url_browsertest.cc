@@ -2,10 +2,16 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
+#include <algorithm>
+#include <memory>
+#include <optional>
 #include <string>
 #include <string_view>
 
+#include "base/functional/bind.h"
 #include "base/strings/string_util.h"
+#include "base/test/scoped_run_loop_timeout.h"
+#include "base/test/test_timeouts.h"
 #include "build/build_config.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
 #include "chrome/browser/ui/webui/web_ui_all_urls_browser_test.h"
@@ -93,55 +99,117 @@ static const char* const kConsoleErrorUrls[] = {
 #endif
 };
 
-class WebUIUrlNoConsoleErrorsTest : public WebUIAllUrlsBrowserTest {
+// URLs known to be slow to load leading to test flakiness.
+static constexpr const char* const kSlowChromeUrls[] = {
+#if BUILDFLAG(IS_LINUX)
+    "chrome://prefs-internals",
+#else
+    // Placeholder entry to prevent zero-sized array which causes template
+    // instantiation failures with std::ranges algorithms in
+    // std::ranges::contains.
+    "",
+#endif
+};
+
+bool ShouldCheckConsoleErrors(std::string_view url) {
+  if (std::ranges::contains(kConsoleErrorUrls, url)) {
+    return false;
+  }
+#if BUILDFLAG(IS_CHROMEOS)
+  // TODO(crbug.com/544452049): Re-enable console error checks on ChromeOS.
+  // The failing URLs are:
+  // - new_tab_page
+  // - newtab
+  return false;
+#else
+  return true;
+#endif
+}
+
+class WebUIUrlChecksTest : public WebUIAllUrlsBrowserTest {
  public:
-  void CheckNoConsoleErrors(std::string_view url) {
-    for (const char* broken_url : kConsoleErrorUrls) {
-      if (url == broken_url) {
-        return;
-      }
+  void CheckUrl(std::string_view url) {
+    std::unique_ptr<base::test::ScopedRunLoopTimeout> timeout;
+    if (std::ranges::contains(kSlowChromeUrls, url)) {
+      timeout = std::make_unique<base::test::ScopedRunLoopTimeout>(
+          FROM_HERE, TestTimeouts::test_launcher_timeout());
     }
-    auto console_error_filter =
-        [](const content::WebContentsConsoleObserver::Message& message) {
-          return message.log_level == blink::mojom::ConsoleMessageLevel::kError;
-        };
+
     content::WebContents* content =
         browser()->tab_strip_model()->GetActiveWebContents();
-    // Watches for any network load errors.
-    content::DevToolsInspectorLogWatcher log_watcher(content);
-    // Watches for console errors.
-    content::WebContentsConsoleObserver console_observer(content);
-    console_observer.SetFilter(base::BindRepeating(console_error_filter));
 
-    ASSERT_TRUE(embedded_test_server()->Start());
-    ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), GURL(url)));
-    ASSERT_TRUE(content::WaitForLoadStop(content));
-    EXPECT_TRUE(console_observer.messages().empty());
-    log_watcher.FlushAndStopWatching();
-    EXPECT_EQ(log_watcher.last_message(), "");
+    // Observe Trusted Types violations and console/network errors during the
+    // page load, and tear down all observers before probing Trusted Types
+    // enforcement (which intentionally triggers a Trusted Types error).
+    {
+      const std::string kTrustedTypesMessageFilter =
+          "*Creating a TrustedTypePolicy * violates the following Content "
+          "Security Policy directive *";
+      content::WebContentsConsoleObserver trusted_types_observer(content);
+      trusted_types_observer.SetPattern(kTrustedTypesMessageFilter);
+
+      const bool check_console_errors = ShouldCheckConsoleErrors(url);
+      std::optional<content::DevToolsInspectorLogWatcher> log_watcher;
+      std::optional<content::WebContentsConsoleObserver> console_observer;
+      if (check_console_errors) {
+        auto console_error_filter =
+            [](const content::WebContentsConsoleObserver::Message& message) {
+              return message.log_level ==
+                     blink::mojom::ConsoleMessageLevel::kError;
+            };
+        // Watches for any network load errors.
+        log_watcher.emplace(content);
+        // Watches for console errors.
+        console_observer.emplace(content);
+        console_observer->SetFilter(base::BindRepeating(console_error_filter));
+      }
+
+      ASSERT_TRUE(embedded_test_server()->Start());
+      ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), GURL(url)));
+      ASSERT_TRUE(content::WaitForLoadStop(content));
+
+      EXPECT_TRUE(trusted_types_observer.messages().empty());
+      if (check_console_errors) {
+        EXPECT_TRUE(console_observer->messages().empty());
+        log_watcher->FlushAndStopWatching();
+        EXPECT_EQ(log_watcher->last_message(), "");
+      }
+    }
+
+    // TODO(crbug.com/488078915): Re-enable TrustedTypesEnabled check on macOS.
+#if !BUILDFLAG(IS_MAC)
+    // Verify that Trusted Types checks are actually enabled for all
+    // `kChromeUrls`.
+    const char kIsTrustedTypesEnabled[] =
+        "(function isTrustedTypesEnabled() {"
+        "  try {"
+        "    document.body.innerHTML = 'foo';"
+        "  } catch(e) {"
+        "    return true;"
+        "  }"
+        "  return false;"
+        "})();";
+
+    EXPECT_EQ(true, EvalJs(content, kIsTrustedTypesEnabled,
+                           content::EXECUTE_SCRIPT_DEFAULT_OPTIONS,
+                           1 /* world_id */));
+#endif
   }
 };
 
-// Verify that there's no console errors when loading any `kChromeUrls`.
-// Note: If one test case fails, move the failing WebUI URL to the
-// untested list in webui_urls_for_test.h or to the list of failures
-// in this file. DO NOT globally disable all tests in this suite, this
-// causes valuable test coverage to be lost for new and existing UIs.
-// TODO(crbug.com/544452049): Re-enable this test.
-// The failing URLs are
-// - new_tab_page
-// - newtab
-#if BUILDFLAG(IS_CHROMEOS)
-#define MAYBE_NoConsoleErrors DISABLED_NoConsoleErrors
-#else
-#define MAYBE_NoConsoleErrors NoConsoleErrors
-#endif
-IN_PROC_BROWSER_TEST_P(WebUIUrlNoConsoleErrorsTest, MAYBE_NoConsoleErrors) {
-  CheckNoConsoleErrors(GetParam());
+// Verify that loading each URL in `kChromeUrls` has no Trusted Types
+// violations, no console/network errors (except known exclusions), and has
+// Trusted Types enabled.
+// Note: If one test case fails console error checks, move the failing WebUI
+// URL to the untested list in webui_urls_for_test.h or to `kConsoleErrorUrls`
+// in this file. DO NOT globally disable all tests in this suite, as this causes
+// valuable test coverage to be lost for new and existing UIs.
+IN_PROC_BROWSER_TEST_P(WebUIUrlChecksTest, TrustedTypesAndNoConsoleErrors) {
+  CheckUrl(GetParam());
   WaitBeforeNavigation();
 }
 
 INSTANTIATE_TEST_SUITE_P(,
-                         WebUIUrlNoConsoleErrorsTest,
+                         WebUIUrlChecksTest,
                          testing::ValuesIn(GetChromeUrlsForTest()),
                          WebUIAllUrlsBrowserTest::ParamInfoToString);
