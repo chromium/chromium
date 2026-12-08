@@ -9,9 +9,11 @@
 #include "base/android/jni_android.h"
 #include "base/functional/callback_helpers.h"
 #include "base/memory/raw_ptr.h"
+#include "base/test/bind.h"
 #include "base/test/mock_callback.h"
 #include "components/media_router/browser/android/media_router_android_bridge.h"
 #include "components/media_router/browser/test/test_helper.h"
+#include "components/media_router/common/route_request_result.h"
 #include "content/public/browser/presentation_service_delegate.h"
 #include "content/public/test/browser_task_environment.h"
 #include "testing/gmock/include/gmock/gmock.h"
@@ -213,6 +215,39 @@ TEST_F(MediaRouterAndroidTest, OnRouteMediaSourceUpdated) {
 
   EXPECT_EQ(nullptr, router_->FindRouteBySource(source_id));
   EXPECT_NE(nullptr, router_->FindRouteBySource(source_id2));
+}
+
+TEST_F(MediaRouterAndroidTest, OnRouteCreated_ReentrantTerminateRoute) {
+  constexpr char kRouteId[] = "route-id";
+  constexpr char kSinkId[] = "sink-id";
+  constexpr char kSourceId[] = "source-id";
+  constexpr int kRouteRequestId = 1;
+
+  MockMediaRoutesObserver routes_observer(router_.get());
+  {
+    testing::InSequence seq;
+    EXPECT_CALL(*mock_bridge_, CreateRoute(kSourceId, kSinkId, _, _, nullptr,
+                                           kRouteRequestId));
+    EXPECT_CALL(routes_observer, OnRoutesUpdated(testing::SizeIs(1)));
+    EXPECT_CALL(*mock_bridge_, TerminateRoute(kRouteId))
+        .WillOnce([this](const auto& route_id) {
+          router_->OnRouteTerminated(route_id);
+        });
+    EXPECT_CALL(routes_observer, OnRoutesUpdated(testing::IsEmpty()));
+  }
+
+  router_->CreateRoute(
+      kSourceId, kSinkId, url::Origin(), nullptr,
+      base::BindLambdaForTesting([this](mojom::RoutePresentationConnectionPtr,
+                                        const RouteRequestResult& result) {
+        ASSERT_TRUE(result.route());
+        router_->TerminateRoute(result.route()->media_route_id());
+      }),
+      base::TimeDelta());
+  router_->OnRouteCreated(kRouteId, kSinkId, kRouteRequestId,
+                          /*is_local=*/true);
+
+  EXPECT_TRUE(router_->GetCurrentRoutes().empty());
 }
 
 }  // namespace media_router
