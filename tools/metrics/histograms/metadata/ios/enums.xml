@@ -1059,6 +1059,7 @@ chromium-metrics-reviews@google.com.
   <int value="15" label="Contextual Cue Chip"/>
   <int value="16" label="Contextual Cue Infobar"/>
   <int value="17" label="Contextual Cue Edit Prompt"/>
+  <int value="18" label="Magic Stack Tip"/>
   <int value="100" label="Unknown"/>
 </enum>
 

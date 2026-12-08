@@ -8,6 +8,8 @@
 #import <Foundation/Foundation.h>
 #import <UIKit/UIKit.h>
 
+#import "url/gurl.h"
+
 namespace gemini {
 
 // The different entrypoints from which Gemini was opened.
@@ -48,6 +50,8 @@ enum class EntryPoint {
   ContextualCueInfobar = 16,
   // Gemini was opened via "Edit prompt" in the contextual cue settings sheet.
   ContextualCueEditPrompt = 17,
+  // Gemini was opened from the Magic Stack tip.
+  MagicStackTip = 18,
   // The entry point is unknown.
   Unknown = 100,
   kMaxValue = Unknown,
@@ -271,6 +275,10 @@ enum class GeminiFirstRunType {
 // this to YES to inform the user via a snackbar that they are on a different
 // account.
 @property(nonatomic, assign) BOOL isMismatchedAccount;
+
+// An optional HTTPS target URL to open in a new tab once account eligibility
+// passes. Empty by default so existing entry points act on the active tab.
+@property(nonatomic, assign) GURL targetURL;
 
 // Initializes with the given entry point.
 - (instancetype)initWithEntryPoint:(gemini::EntryPoint)entryPoint;
