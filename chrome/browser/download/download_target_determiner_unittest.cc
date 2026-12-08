@@ -38,6 +38,8 @@
 #include "chrome/browser/download/download_prompt_status.h"
 #include "chrome/browser/download/download_stats.h"
 #include "chrome/browser/history/history_service_factory.h"
+#include "chrome/browser/signin/identity_manager_factory.h"
+#include "chrome/browser/signin/identity_test_environment_profile_adaptor.h"
 #include "chrome/browser/supervised_user/child_accounts/child_account_service_factory.h"
 #include "chrome/browser/supervised_user/supervised_user_test_util.h"
 #include "chrome/common/buildflags.h"
@@ -58,6 +60,7 @@
 #include "components/safe_browsing/content/common/file_type_policies/file_type_policies_test_util.h"
 #include "components/safe_browsing/core/common/features.h"
 #include "components/safe_browsing/core/common/safe_browsing_prefs.h"
+#include "components/supervised_user/core/browser/supervised_user_test_environment.h"
 #include "components/sync_preferences/testing_pref_service_syncable.h"
 #include "components/user_manager/scoped_user_manager.h"
 #include "content/public/browser/download_item_utils.h"
@@ -412,9 +415,11 @@ class DownloadTargetDeterminerTest : public ChromeRenderViewHostTestHarness {
  protected:
   // ChromeRenderViewHostTestHarness overrides.
   TestingProfile::TestingFactories GetTestingFactories() const override {
-    return {TestingProfile::TestingFactory{
-        HistoryServiceFactory::GetInstance(),
-        HistoryServiceFactory::GetDefaultFactory()}};
+    return IdentityTestEnvironmentProfileAdaptor::
+        GetIdentityTestEnvironmentFactoriesWithAppendedFactories(
+            {TestingProfile::TestingFactory{
+                HistoryServiceFactory::GetInstance(),
+                HistoryServiceFactory::GetDefaultFactory()}});
   }
 
  private:
@@ -2144,7 +2149,8 @@ TEST_F(DownloadTargetDeterminerTest, BlockDownloadsForSupervisedUser) {
   };
 
   ChildAccountServiceFactory::GetForProfile(profile());
-  profile()->SetIsSupervisedProfile();
+  supervised_user::SupervisedUserTestEnvironment::EnableSupervisedAccount(
+      IdentityManagerFactory::GetForProfile(profile()));
   supervised_user_test_util::SetManualFilterForHost(profile(), "example.com",
                                                     /*allowlist=*/false);
 
@@ -2172,7 +2178,8 @@ TEST_F(DownloadTargetDeterminerTest,
       EXPECT_EMPTY};
 
   ChildAccountServiceFactory::GetForProfile(profile());
-  profile()->SetIsSupervisedProfile();
+  supervised_user::SupervisedUserTestEnvironment::EnableSupervisedAccount(
+      IdentityManagerFactory::GetForProfile(profile()));
   supervised_user_test_util::SetManualFilterForHost(profile(), "blocked.com",
                                                     /*allowlist=*/false);
   supervised_user_test_util::SetManualFilterForHost(
