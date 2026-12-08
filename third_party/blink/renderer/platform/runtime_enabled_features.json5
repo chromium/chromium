@@ -7378,10 +7378,6 @@
       status: "experimental",
     },
     {
-      name: "SvgStyleElementReflectTypeAndMedia",
-      status: "stable",
-    },
-    {
       name: "SvgSupportMediaFragments",
       status: "experimental",
     },
