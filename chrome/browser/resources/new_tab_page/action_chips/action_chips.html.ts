@@ -18,10 +18,7 @@ export function getHtml(this: ActionChipsElement) {
         <div class="chip-button-wrapper">
           <button class="action-chip" data-index="${index}"
               title="${this.getChipTitle_(item)}" @click="${this.onClick_}"
-              @auxclick="${this.onAuxclick_}"
-              @contextmenu="${this.disablementContextMenuEnabled_ ?
-                  this.onContextmenu_ :
-                  nothing}">
+              @auxclick="${this.onAuxclick_}">
             <div
                 class="action-chip-icon-container ${
                     this.getAdditionalIconClasses_(item)}">
@@ -58,10 +55,5 @@ export function getHtml(this: ActionChipsElement) {
     </div>
   ` : nothing}
 </div>
-<cr-action-menu id="actionMenu">
-  <button class="dropdown-item" @click="${this.onDisableSuggestionClick_}">
-    ${this.i18n('disableSuggestion')}
-  </button>
-</cr-action-menu>
 <!--_html_template_end_-->`;
 }

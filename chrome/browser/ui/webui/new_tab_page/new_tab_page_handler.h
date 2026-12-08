@@ -151,7 +151,6 @@ class NewTabPageHandler : public new_tab_page::mojom::PageHandler,
   void SetModulesOrder(const std::vector<std::string>& module_ids) override;
   void GetModulesOrder(GetModulesOrderCallback callback) override;
   void UpdateModulesLoadable() override;
-  void UpdateActionChipsVisibility() override;
   void OnAppRendered(double time) override;
   void OnOneGoogleBarRendered(double time) override;
   void OnCustomizeDialogAction(
@@ -218,7 +217,6 @@ class NewTabPageHandler : public new_tab_page::mojom::PageHandler,
                         std::optional<std::string> body);
 
   ntp_tiles::TileType GetTileType() const;
-  bool IsActionChipsVisible() const;
   bool IsShortcutsVisible() const;
   void MaybeLaunchInteractionSurvey(std::string_view interaction,
                                     const std::string& module_id,

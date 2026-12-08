@@ -101,7 +101,6 @@ suite('NewTabPageActionChipsTest', () => {
     windowTimestampStart: number;
     windowTimestampEnd: number;
     prefersReducedMotion: boolean;
-    disablementContextMenuEnabled: boolean;
     isAndroid: boolean;
     ntpSmallActionChipsEnabled: boolean;
     ntpSmallActionChipsUncappedWidthEnabled: boolean;
@@ -114,7 +113,6 @@ suite('NewTabPageActionChipsTest', () => {
       windowTimestampStart: Date.now().valueOf(),
       windowTimestampEnd: Date.now().valueOf() + 1,
       prefersReducedMotion: false,
-      disablementContextMenuEnabled: true,
       isAndroid: false,
       ntpSmallActionChipsEnabled: false,
       ntpSmallActionChipsUncappedWidthEnabled: false,
@@ -144,8 +142,6 @@ suite('NewTabPageActionChipsTest', () => {
     loadTimeData.overrideValues({
       addTabUploadDelayOnActionChipClick: true,
       isAndroid: options.isAndroid,
-      ntpNextDisablementContextMenuEnabled:
-          options.disablementContextMenuEnabled,
       ntpSmallActionChipsEnabled: options.ntpSmallActionChipsEnabled,
       ntpSmallActionChipsUncappedWidthEnabled:
           options.ntpSmallActionChipsUncappedWidthEnabled,
@@ -872,78 +868,6 @@ suite('NewTabPageActionChipsTest', () => {
           chips.shadowRoot.querySelectorAll<HTMLButtonElement>('.action-chip');
       assertEquals(2, allChips.length);
     });
-
-    test('does not show context menu when killswitch is disabled', async () => {
-      loadTimeData.overrideValues({
-        ntpNextShowSimplificationUIEnabled: true,
-      });
-      await initializeChips({
-        disablementContextMenuEnabled: false,
-      });
-      chips.showBackground = true;
-      await microtasksFinished();
-
-      const container = chips.shadowRoot.querySelector<HTMLElement>(
-          '.action-chips-container');
-      assertTrue(!!container);
-
-      const actionMenu = chips.$.actionMenu;
-
-      container.dispatchEvent(
-          new MouseEvent('contextmenu', {cancelable: true}));
-      await microtasksFinished();
-
-      assertFalse(actionMenu.open);
-
-      const allChips =
-          chips.shadowRoot.querySelectorAll<HTMLButtonElement>('.action-chip');
-      const firstChip = allChips[0]!;
-      firstChip.dispatchEvent(
-          new MouseEvent('contextmenu', {cancelable: true}));
-      await microtasksFinished();
-
-      assertFalse(actionMenu.open);
-    });
-
-    test(
-        'disables action chips when context menu option is clicked',
-        async () => {
-          await initializeChips({});
-          const allChips = chips.shadowRoot.querySelectorAll<HTMLButtonElement>(
-              '.action-chip');
-          assertEquals(3, allChips.length);
-
-          const firstChip = allChips[0]!;
-          const actionMenu = chips.$.actionMenu;
-
-          firstChip.dispatchEvent(
-              new MouseEvent('contextmenu', {cancelable: true}));
-          await microtasksFinished();
-
-          const disableButton =
-              actionMenu.querySelector<HTMLButtonElement>('.dropdown-item');
-          assertTrue(!!disableButton);
-
-          const whenActionChipsDisabled =
-              eventToPromise<CustomEvent<{message: string, undo: () => void}>>(
-                  'action-chips-disabled', chips);
-
-          disableButton.click();
-          await microtasksFinished();
-
-          const event = await whenActionChipsDisabled;
-          assertEquals(
-              event.detail.message,
-              loadTimeData.getString('actionChipsUndoDisablementToastMessage'));
-          assertTrue(!!event.detail.undo);
-
-          assertEquals(1, handler.getCallCount('setActionChipsVisibility'));
-          assertFalse(handler.getArgs('setActionChipsVisibility')[0]);
-
-          event.detail.undo();
-          assertEquals(2, handler.getCallCount('setActionChipsVisibility'));
-          assertTrue(handler.getArgs('setActionChipsVisibility')[1]);
-        });
   });
 
   suite('ReducedMotion', () => {
