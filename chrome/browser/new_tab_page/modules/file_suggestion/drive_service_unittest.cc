@@ -6,6 +6,7 @@
 
 #include "base/barrier_closure.h"
 #include "base/hash/hash.h"
+#include "base/i18n/language_tag.h"
 #include "base/json/json_reader.h"
 #include "base/test/gmock_callback_support.h"
 #include "base/test/metrics/histogram_tester.h"
@@ -48,7 +49,8 @@ class DriveServiceTest : public testing::Test {
         base::MakeRefCounted<network::WeakWrapperSharedURLLoaderFactory>(
             &test_url_loader_factory_),
         identity_test_env.identity_manager(),
-        &mock_segmentation_platform_service_, "en-US");
+        &mock_segmentation_platform_service_,
+        base::i18n::GetKnownLanguageTag("en-US"));
     identity_test_env.MakePrimaryAccountAvailable(
         "example@google.com", signin::ConsentLevel::kSignin);
   }

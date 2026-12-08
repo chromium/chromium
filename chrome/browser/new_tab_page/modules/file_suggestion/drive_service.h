@@ -9,6 +9,7 @@
 #include <optional>
 #include <string>
 
+#include "base/i18n/language_tag.h"
 #include "base/memory/raw_ptr.h"
 #include "base/sequence_checker.h"
 #include "base/time/time.h"
@@ -51,7 +52,7 @@ class DriveService : public KeyedService {
       signin::IdentityManager* identity_manager,
       segmentation_platform::SegmentationPlatformService*
           segmentation_platform_service,
-      const std::string& application_locale);
+      const base::i18n::LanguageTag& application_locale);
   ~DriveService() override;
 
   using GetFilesCallback =
@@ -81,7 +82,7 @@ class DriveService : public KeyedService {
   raw_ptr<signin::IdentityManager> identity_manager_;
   raw_ptr<segmentation_platform::SegmentationPlatformService>
       segmentation_platform_service_;
-  std::string application_locale_;
+  base::i18n::LanguageTag application_locale_;
   std::optional<std::string> cached_json_;
   base::Time cached_json_time_;
   std::string cached_json_token_;

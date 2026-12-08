@@ -12,6 +12,7 @@
 #include <utility>
 
 #include "base/hash/hash.h"
+#include "base/i18n/language_tag.h"
 #include "base/i18n/number_formatting.h"
 #include "base/json/json_reader.h"
 #include "base/metrics/field_trial_params.h"
@@ -200,7 +201,7 @@ DriveService::DriveService(
     signin::IdentityManager* identity_manager,
     segmentation_platform::SegmentationPlatformService*
         segmentation_platform_service,
-    const std::string& application_locale)
+    const base::i18n::LanguageTag& application_locale)
     : url_loader_factory_(std::move(url_loader_factory)),
       identity_manager_(identity_manager),
       segmentation_platform_service_(segmentation_platform_service),
@@ -301,7 +302,8 @@ void DriveService::OnTokenReceived(GoogleServiceAuthError error,
   url_loader_->SetRetryOptions(0, network::SimpleURLLoader::RETRY_NEVER);
   const int kNumFilesRequested = 6;
   url_loader_->AttachStringForUpload(
-      base::StringPrintf(kRequestBody, kPlatform, application_locale_.c_str(),
+      base::StringPrintf(kRequestBody, kPlatform,
+                         std::string(application_locale_.tag_string()).c_str(),
                          base::GetFieldTrialParamValueByFeature(
                              ntp_features::kNtpDriveModule,
                              ntp_features::kNtpDriveModuleExperimentGroupParam)
