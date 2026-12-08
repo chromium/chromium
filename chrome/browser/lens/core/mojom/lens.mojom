@@ -167,10 +167,6 @@ interface LensPageHandler {
   // for CopyText.
   CopyImage(CenterRotatedBox region);
 
-  // Crops the current screenshot to the given region and downloads it as a PNG
-  // file.
-  SaveAsImage(CenterRotatedBox region);
-
   // When called, the C++ coordinator closes the preselection toast bubble.
   ClosePreselectionBubble();
 
