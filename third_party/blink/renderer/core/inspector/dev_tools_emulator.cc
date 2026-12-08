@@ -31,6 +31,10 @@
 
 namespace blink {
 
+// Temporarily overrides renderer-wide settings for mobile emulation.
+// Runtime flags toggled here that guard IDL bindings need per-context
+// binding installation (e.g. browser_process_read_write_access), since
+// emulation can be enabled after shared V8 templates have been cached.
 class DevToolsEmulator::ScopedGlobalOverrides
     : public RefCounted<ScopedGlobalOverrides> {
  public:

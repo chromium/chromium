@@ -1,4 +1,8 @@
 Tests that disabling device emulation restores back to original values.
+Before emulation: window.orientation PASS
+Before emulation: window.onorientationchange PASS
+Before emulation: body.onorientationchange PASS
+Before emulation: frameset.onorientationchange PASS
 Emulating device: 1200x1000x1
 Loading page with viewport=w=320
 Device:
@@ -36,5 +40,13 @@ doc.docElem.scrollHeight = 1000px
 doc.body.clientHeight = 266px
 doc.body.offsetHeight = 1000px
 doc.body.scrollHeight = 1000px
+During emulation: window.orientation PASS
+During emulation: window.onorientationchange PASS
+During emulation: body.onorientationchange PASS
+During emulation: frameset.onorientationchange PASS
 Original metrics restored correctly.
+After emulation: window.orientation PASS
+After emulation: window.onorientationchange PASS
+After emulation: body.onorientationchange PASS
+After emulation: frameset.onorientationchange PASS
 

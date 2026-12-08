@@ -5254,6 +5254,10 @@
     {
       name: "OrientationEvent",
       status: {"Android": "stable"},
+      // Install bindings per context because DevTools mobile emulation can
+      // toggle the renderer-wide flag after shared templates are cached.
+      // Emulation does not set a browser override.
+      browser_process_read_write_access: true,
     },
     {
       name: "OriginAPI",
