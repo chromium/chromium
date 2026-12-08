@@ -94,17 +94,17 @@ void OmahaService::Start(
   // callbacks run on the correct sequence.
   NSUserDefaults* defaults = [NSUserDefaults standardUserDefaults];
   backend_.AsyncCall(&OmahaBackend::Start)
-      .WithArgs(
-          OmahaPersistentState::LoadFrom(defaults),
-          base::BindOnce(&network::SharedURLLoaderFactory::Create,
-                         shared_url_loader_factory->Clone()),
-          base::BindPostTask(
-              base::SequencedTaskRunner::GetCurrentDefault(),
-              base::BindRepeating(&OmahaService::OnPingReceived,
-                                  weak_ptr_factory_.GetWeakPtr())),
-          base::BindPostTask(
-              base::SequencedTaskRunner::GetCurrentDefault(),
-              base::BindRepeating(&OmahaPersistentState::SaveTo, defaults)));
+      .WithArgs(OmahaPersistentState::LoadFrom(defaults),
+                base::BindOnce(&network::SharedURLLoaderFactory::Create,
+                               shared_url_loader_factory->Clone()),
+                base::BindPostTask(
+                    base::SequencedTaskRunner::GetCurrentDefault(),
+                    base::BindRepeating(&OmahaService::OnPingReceived,
+                                        weak_ptr_factory_.GetWeakPtr())),
+                base::BindPostTask(
+                    base::SequencedTaskRunner::GetCurrentDefault(),
+                    base::BindRepeating(&OmahaService::SavePersistentState,
+                                        weak_ptr_factory_.GetWeakPtr())));
 }
 
 bool OmahaService::HasStarted() const {
@@ -172,4 +172,9 @@ void OmahaService::NotifyCallback(const UpgradeRecommendedDetails& details) {
       upgrade_recommended_callback_.Run(details);
     }
   }
+}
+
+void OmahaService::SavePersistentState(const OmahaPersistentState& state) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  OmahaPersistentState::SaveTo([NSUserDefaults standardUserDefaults], state);
 }

@@ -18,6 +18,7 @@
 #include "ios/chrome/browser/upgrade/model/upgrade_recommended_details.h"
 
 class OmahaBackend;
+struct OmahaPersistentState;
 class PrefService;
 
 namespace network {
@@ -76,6 +77,9 @@ class OmahaService {
 
   // Forward `details` to the callbacks.
   void NotifyCallback(const UpgradeRecommendedDetails& details);
+
+  // Called when the backend needs to save its state.
+  void SavePersistentState(const OmahaPersistentState& state);
 
   // OmahaService is sequence-bound.
   SEQUENCE_CHECKER(sequence_checker_);
