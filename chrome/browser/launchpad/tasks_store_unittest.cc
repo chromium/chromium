@@ -5,6 +5,7 @@
 #include "chrome/browser/launchpad/tasks_store.h"
 
 #include <cstddef>
+#include <optional>
 #include <utility>
 #include <variant>
 #include <vector>
@@ -21,6 +22,9 @@
 
 namespace launchpad {
 namespace {
+
+using UpdateStatusFuture =
+    base::test::TestFuture<std::optional<LaunchpadTask::Status>>;
 
 class TasksStoreTest : public ::testing::Test {
  protected:
@@ -215,16 +219,17 @@ TEST_F(TasksStoreTest, UpdateTaskStatusUpdatesStatusAndPreservesOrder) {
   EXPECT_TRUE(add_future.Get());
 
   // Updating task_2 should preserve its non-status fields and LRU order.
-  base::test::TestFuture<TasksStore::UpdateStatusResult> complete_future;
+  UpdateStatusFuture complete_future;
   store_.UpdateTaskStatus("task_2", LaunchpadTask::Status::kCompleted,
                           complete_future.GetCallback());
-  EXPECT_EQ(complete_future.Get(), TasksStore::UpdateStatusResult::kUpdated);
+  EXPECT_EQ(complete_future.Get(), LaunchpadTask::Status::kActive);
 
-  // Re-applying the same status reports `kUnchanged` without altering order.
-  base::test::TestFuture<TasksStore::UpdateStatusResult> noop_future;
+  // Re-applying the same status returns the unchanged status without altering
+  // order.
+  UpdateStatusFuture noop_future;
   store_.UpdateTaskStatus("task_2", LaunchpadTask::Status::kCompleted,
                           noop_future.GetCallback());
-  EXPECT_EQ(noop_future.Get(), TasksStore::UpdateStatusResult::kUnchanged);
+  EXPECT_EQ(noop_future.Get(), LaunchpadTask::Status::kCompleted);
 
   base::test::TestFuture<std::vector<LaunchpadTask>> get_future;
   store_.GetAllTasks(get_future.GetCallback());
@@ -240,10 +245,10 @@ TEST_F(TasksStoreTest, UpdateTaskStatusUpdatesStatusAndPreservesOrder) {
   EXPECT_EQ(tasks[1].actions.size(), 1u);
 
   // Transition through dismissed and back to active.
-  base::test::TestFuture<TasksStore::UpdateStatusResult> dismiss_future;
+  UpdateStatusFuture dismiss_future;
   store_.UpdateTaskStatus("task_2", LaunchpadTask::Status::kDismissed,
                           dismiss_future.GetCallback());
-  EXPECT_EQ(dismiss_future.Get(), TasksStore::UpdateStatusResult::kUpdated);
+  EXPECT_EQ(dismiss_future.Get(), LaunchpadTask::Status::kCompleted);
 
   base::test::TestFuture<std::vector<LaunchpadTask>> get_dismissed_future;
   store_.GetAllTasks(get_dismissed_future.GetCallback());
@@ -251,10 +256,10 @@ TEST_F(TasksStoreTest, UpdateTaskStatusUpdatesStatusAndPreservesOrder) {
   EXPECT_EQ(get_dismissed_future.Get()[1].status,
             LaunchpadTask::Status::kDismissed);
 
-  base::test::TestFuture<TasksStore::UpdateStatusResult> reactivate_future;
+  UpdateStatusFuture reactivate_future;
   store_.UpdateTaskStatus("task_2", LaunchpadTask::Status::kActive,
                           reactivate_future.GetCallback());
-  EXPECT_EQ(reactivate_future.Get(), TasksStore::UpdateStatusResult::kUpdated);
+  EXPECT_EQ(reactivate_future.Get(), LaunchpadTask::Status::kDismissed);
 
   base::test::TestFuture<std::vector<LaunchpadTask>> get_active_future;
   store_.GetAllTasks(get_active_future.GetCallback());
@@ -264,12 +269,11 @@ TEST_F(TasksStoreTest, UpdateTaskStatusUpdatesStatusAndPreservesOrder) {
   EXPECT_EQ(get_active_future.Get()[1].status, LaunchpadTask::Status::kActive);
 }
 
-TEST_F(TasksStoreTest, UpdateTaskStatusReturnsNotFoundForEmptyOrMissingId) {
-  base::test::TestFuture<TasksStore::UpdateStatusResult> empty_store_future;
+TEST_F(TasksStoreTest, UpdateTaskStatusReturnsNulloptForEmptyOrMissingId) {
+  UpdateStatusFuture empty_store_future;
   store_.UpdateTaskStatus("task_1", LaunchpadTask::Status::kCompleted,
                           empty_store_future.GetCallback());
-  EXPECT_EQ(empty_store_future.Get(),
-            TasksStore::UpdateStatusResult::kNotFound);
+  EXPECT_EQ(empty_store_future.Get(), std::nullopt);
 
   LaunchpadTask task1;
   task1.id = "task_1";
@@ -279,15 +283,15 @@ TEST_F(TasksStoreTest, UpdateTaskStatusReturnsNotFoundForEmptyOrMissingId) {
   store_.AddAllTasks(tasks_to_add, add_future.GetCallback());
   EXPECT_TRUE(add_future.Get());
 
-  base::test::TestFuture<TasksStore::UpdateStatusResult> empty_id_future;
+  UpdateStatusFuture empty_id_future;
   store_.UpdateTaskStatus("", LaunchpadTask::Status::kCompleted,
                           empty_id_future.GetCallback());
-  EXPECT_EQ(empty_id_future.Get(), TasksStore::UpdateStatusResult::kNotFound);
+  EXPECT_EQ(empty_id_future.Get(), std::nullopt);
 
-  base::test::TestFuture<TasksStore::UpdateStatusResult> missing_id_future;
+  UpdateStatusFuture missing_id_future;
   store_.UpdateTaskStatus("unknown_task", LaunchpadTask::Status::kDismissed,
                           missing_id_future.GetCallback());
-  EXPECT_EQ(missing_id_future.Get(), TasksStore::UpdateStatusResult::kNotFound);
+  EXPECT_EQ(missing_id_future.Get(), std::nullopt);
 
   base::test::TestFuture<std::vector<LaunchpadTask>> get_future;
   store_.GetAllTasks(get_future.GetCallback());

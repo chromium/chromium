@@ -5,7 +5,10 @@
 #ifndef CHROME_BROWSER_LAUNCHPAD_TASKS_STORE_H_
 #define CHROME_BROWSER_LAUNCHPAD_TASKS_STORE_H_
 
+#include <functional>
+#include <optional>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "base/containers/lru_cache.h"
@@ -18,15 +21,9 @@ namespace launchpad {
 // In-memory store for `LaunchpadTask` items backed by `base::LRUCache`.
 class TasksStore {
  public:
-  enum class UpdateStatusResult {
-    kUpdated,
-    kUnchanged,
-    kNotFound,
-  };
-
   using OperationCallback = base::OnceCallback<void(bool success)>;
-  using UpdateStatusCallback =
-      base::OnceCallback<void(UpdateStatusResult result)>;
+  using UpdateStatusCallback = base::OnceCallback<void(
+      std::optional<LaunchpadTask::Status> previous_status)>;
   using GetAllTasksCallback =
       base::OnceCallback<void(std::vector<LaunchpadTask>)>;
 
@@ -42,10 +39,10 @@ class TasksStore {
                    OperationCallback callback);
 
   // Updates the status of the task with `task_id` in the store without
-  // changing its LRU order. Invokes `callback` with `kUpdated` if the status
-  // changed, `kUnchanged` if the task already had `status`, or `kNotFound` if
-  // `task_id` is empty or not in the store.
-  void UpdateTaskStatus(const std::string& task_id,
+  // changing its LRU order. Invokes `callback` with the task's prior status
+  // (which equals `status` if unchanged), or `std::nullopt` if `task_id` is
+  // empty or not in the store.
+  void UpdateTaskStatus(std::string_view task_id,
                         LaunchpadTask::Status status,
                         UpdateStatusCallback callback);
 
@@ -57,7 +54,7 @@ class TasksStore {
   void GetAllTasks(GetAllTasksCallback callback) const;
 
  private:
-  base::LRUCache<std::string, LaunchpadTask> entries_;
+  base::LRUCache<std::string, LaunchpadTask, std::less<>> entries_;
 };
 
 }  // namespace launchpad

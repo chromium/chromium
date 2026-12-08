@@ -680,22 +680,20 @@ void LaunchpadService::OnTaskStatusUpdated(
     const std::string& task_id,
     LaunchpadTask::Status status,
     TasksStore::OperationCallback callback,
-    TasksStore::UpdateStatusResult result) {
-  switch (result) {
-    case TasksStore::UpdateStatusResult::kNotFound:
-      std::move(callback).Run(false);
-      return;
-    case TasksStore::UpdateStatusResult::kUnchanged:
-      std::move(callback).Run(true);
-      return;
-    case TasksStore::UpdateStatusResult::kUpdated:
-      ++tasks_epoch_;
-      local_status_overrides_.insert_or_assign(task_id, status);
-      tasks_store_.GetAllTasks(
-          base::BindOnce(&LaunchpadService::OnTasksRetrievedAfterStatusUpdate,
-                         weak_factory_.GetWeakPtr(), std::move(callback)));
-      return;
+    std::optional<LaunchpadTask::Status> previous_status) {
+  if (!previous_status.has_value()) {
+    std::move(callback).Run(false);
+    return;
   }
+  if (*previous_status == status) {
+    std::move(callback).Run(true);
+    return;
+  }
+  ++tasks_epoch_;
+  local_status_overrides_.insert_or_assign(task_id, status);
+  tasks_store_.GetAllTasks(
+      base::BindOnce(&LaunchpadService::OnTasksRetrievedAfterStatusUpdate,
+                     weak_factory_.GetWeakPtr(), std::move(callback)));
 }
 
 void LaunchpadService::OnTasksRetrievedAfterStatusUpdate(

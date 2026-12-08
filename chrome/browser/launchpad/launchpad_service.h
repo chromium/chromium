@@ -169,10 +169,11 @@ class LaunchpadService : public KeyedService {
 
   // Handles completion of a local cache status mutation and refreshes
   // observers when the status changed.
-  void OnTaskStatusUpdated(const std::string& task_id,
-                           LaunchpadTask::Status status,
-                           TasksStore::OperationCallback callback,
-                           TasksStore::UpdateStatusResult result);
+  void OnTaskStatusUpdated(
+      const std::string& task_id,
+      LaunchpadTask::Status status,
+      TasksStore::OperationCallback callback,
+      std::optional<LaunchpadTask::Status> previous_status);
   void OnTasksRetrievedAfterStatusUpdate(
       TasksStore::OperationCallback callback,
       std::vector<LaunchpadTask> stored_tasks);
