@@ -471,17 +471,20 @@ void ContextualSearchboxHandler::GetTabPreview(int32_t tab_id,
     return;
   }
 
-  const tabs::TabHandle handle = tabs::TabHandle(tab_id);
-  tabs::TabInterface* const tab = handle.Get();
-  if (!tab || tab->GetProfile() != profile_) {
+  tabs::TabInterface* const tab = GetTabForProfile(tab_id);
+  if (!tab) {
     std::move(callback).Run(std::nullopt);
     return;
   }
 
   lens::TabContextualizationController* tab_context_controller =
       lens::TabContextualizationController::From(tab);
-
   content::WebContents* web_contents = tab->GetContents();
+  if (!tab_context_controller || !web_contents) {
+    std::move(callback).Run(std::nullopt);
+    return;
+  }
+
   tab_context_controller->CaptureScreenshot(
       CreateTabPreviewEncodingOptions(web_contents),
       base::BindOnce(&ContextualSearchboxHandler::OnPreviewReceived,
@@ -491,6 +494,10 @@ void ContextualSearchboxHandler::GetTabPreview(int32_t tab_id,
 void ContextualSearchboxHandler::OnPreviewReceived(
     GetTabPreviewCallback callback,
     const SkBitmap& preview_bitmap) {
+  if (!IsContextualSearchTabSharingEligible()) {
+    std::move(callback).Run(std::nullopt);
+    return;
+  }
   std::move(callback).Run(
       preview_bitmap.isNull()
           ? std::nullopt
@@ -515,14 +522,23 @@ ContextualSearchboxHandler::CreateTabPreviewEncodingOptions(
 void ContextualSearchboxHandler::WaitForTabFaviconLoad(
     int32_t tab_id,
     WaitForTabFaviconLoadCallback callback) {
-  const tabs::TabHandle handle = tabs::TabHandle(tab_id);
-  tabs::TabInterface* const tab = handle.Get();
-  if (!tab || tab->GetProfile() != profile_) {
+  if (!IsContextualSearchTabSharingEligible()) {
     std::move(callback).Run(std::nullopt);
     return;
   }
-
-  tab_favicon_helper_->WaitForTabFaviconLoad(tab_id, std::move(callback));
+  tab_favicon_helper_->WaitForTabFaviconLoad(
+      tab_id, profile_,
+      base::BindOnce(
+          [](base::WeakPtr<ContextualSearchboxHandler> self,
+             WaitForTabFaviconLoadCallback callback,
+             const std::optional<GURL>& favicon_data_url) {
+            if (!self || !self->IsContextualSearchTabSharingEligible()) {
+              std::move(callback).Run(std::nullopt);
+              return;
+            }
+            std::move(callback).Run(favicon_data_url);
+          },
+          weak_ptr_factory_.GetWeakPtr(), std::move(callback)));
 }
 
 // Helper class that observes the WebContents of the active tab for navigation.
@@ -630,13 +646,15 @@ ContextualSearchboxHandler::ContextualSearchboxHandler(
               web_contents,
               this,
               screenshare_delegate)) {
-  if (auto* aim_eligibility_service =
-          AimEligibilityServiceFactory::GetForProfile(profile)) {
-    aim_eligibility_subscription_ =
-        aim_eligibility_service->RegisterEligibilityChangedCallback(
-            base::BindRepeating(
-                &ContextualSearchboxHandler::OnAimEligibilityChanged,
-                weak_ptr_factory_.GetWeakPtr()));
+  if (profile) {
+    if (auto* aim_eligibility_service =
+            AimEligibilityServiceFactory::GetForProfile(profile)) {
+      aim_eligibility_subscription_ =
+          aim_eligibility_service->RegisterEligibilityChangedCallback(
+              base::BindRepeating(
+                  &ContextualSearchboxHandler::OnAimEligibilityChanged,
+                  weak_ptr_factory_.GetWeakPtr()));
+    }
   }
   InitializeInputStateModel();
   tab_favicon_helper_ = std::make_unique<ContextualSearchboxTabFaviconHelper>();
@@ -647,13 +665,16 @@ ContextualSearchboxHandler::ContextualSearchboxHandler(
   ObserveEmbeddingWindowTabs();
 
   contextual_tasks_context_service_ =
-      contextual_tasks::ContextualTasksContextServiceFactory::GetForProfile(
-          profile);
+      profile ? contextual_tasks::ContextualTasksContextServiceFactory::
+                    GetForProfile(profile)
+              : nullptr;
   if (contextual_tasks_context_service_ && IsSmartTabSharingActive()) {
     contextual_tasks_context_service_->EnsureObservingPageEmbeddingsService();
   }
   contextual_tasks_service_ =
-      contextual_tasks::ContextualTasksServiceFactory::GetForProfile(profile);
+      profile ? contextual_tasks::ContextualTasksServiceFactory::GetForProfile(
+                    profile)
+              : nullptr;
   // It is safe to use base::Unretained(this) here because `desktop_delegate_`
   // is owned by `this` and will be destroyed when `this` is destroyed,
   // cancelling any pending callbacks.
@@ -869,7 +890,7 @@ void ContextualSearchboxHandler::UpdateTabLoadStopObservers(
     if (!tab_info->is_loading) {
       continue;
     }
-    tabs::TabInterface* tab = tabs::TabHandle(tab_info->tab_id).Get();
+    tabs::TabInterface* tab = GetTabForProfile(tab_info->tab_id);
     if (!tab || !tab->GetContents()) {
       continue;
     }
@@ -1340,9 +1361,10 @@ void ContextualSearchboxHandler::ContinueAddTabContext(
     AddTabContextCallback callback) {
   // TODO(crbug.com/458050417): Move more of the tab context logic to
   // ContextualSessionHandle.
-  const tabs::TabHandle handle = tabs::TabHandle(tab_id);
-  tabs::TabInterface* const tab = handle.Get();
-  if (!tab || tab->GetProfile() != profile_) {
+  tabs::TabInterface* const tab = GetTabForProfile(tab_id);
+  lens::TabContextualizationController* const tab_contextualization_controller =
+      tab ? lens::TabContextualizationController::From(tab) : nullptr;
+  if (!tab || !tab_contextualization_controller) {
     if (contextual_search::
             ContextualSearchSessionHandle* contextual_session_handle =
                 GetContextualSessionHandle()) {
@@ -1369,8 +1391,6 @@ void ContextualSearchboxHandler::ContinueAddTabContext(
     }
   }
 
-  lens::TabContextualizationController* tab_contextualization_controller =
-      lens::TabContextualizationController::From(tab);
   auto* contextual_session_handle = GetContextualSessionHandle();
   auto fetch = std::make_unique<TabContextFetch>();
   fetch->tab_id = tab_id;
@@ -1435,8 +1455,18 @@ void ContextualSearchboxHandler::AddTabContext(
     return;
   }
 
-  if (!contextual_search::ContextualSearchService::IsContextSharingEnabled(
+  if (!profile_ ||
+      !contextual_search::ContextualSearchService::IsContextSharingEnabled(
           profile_->GetPrefs())) {
+    std::move(callback).Run(base::unexpected(
+        contextual_search::ContextUploadErrorType::kBrowserProcessingError));
+    return;
+  }
+  // Validate before mutating session state or minting a token;
+  // `ContinueAddTabContext()` re-checks for subclass callers that mint their
+  // own token directly.
+  tabs::TabInterface* const tab = GetTabForProfile(tab_id);
+  if (!tab || !lens::TabContextualizationController::From(tab)) {
     std::move(callback).Run(base::unexpected(
         contextual_search::ContextUploadErrorType::kBrowserProcessingError));
     return;
@@ -1910,6 +1940,11 @@ bool ContextualSearchboxHandler::IsContextualSearchTabSharingEligible() const {
   // panel composebox) can override this to enforce custom or dynamic
   // eligibility.
   return true;
+}
+
+tabs::TabInterface* ContextualSearchboxHandler::GetTabForProfile(
+    int32_t tab_id) {
+  return contextual_tasks::GetTabForProfile(tab_id, profile_);
 }
 
 void ContextualSearchboxHandler::RecordTabAddedMetric(
@@ -2531,7 +2566,7 @@ void ContextualSearchboxHandler::ReleaseTabContextFetchResources(
   }
   auto* tab_contextualization_controller =
       lens::TabContextualizationController::From(
-          tabs::TabHandle(fetch.tab_id).Get());
+          GetTabForProfile(fetch.tab_id));
   if (tab_contextualization_controller) {
     tab_contextualization_controller->CancelPageContextRequest(context_token);
   }

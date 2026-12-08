@@ -298,12 +298,14 @@ class ContextualSearchboxHandler
 
   virtual bool SessionHandleHasPreviousSubmittedThreadContext();
 
-  // Continues the process of adding tab context for a given `tab_id`.
-  // This method is used when a `context_token` has already been generated
-  // (e.g., by a composebox handler's AddTabContext) and the tab context needs
-  // to be associated with that specific token. This differs from
+  // Continues the process of adding tab context for a given `tab_id` belonging
+  // to `profile_`. This method is used when a `context_token` has already been
+  // generated (e.g., by a composebox handler's AddTabContext) and the tab
+  // context needs to be associated with that specific token. This differs from
   // `AddTabContext` since `AddTabContext` generates a new context token
-  // associated with a session handle.
+  // associated with a session handle. If `tab_id` does not resolve to a
+  // contextualizable tab in `profile_`, removes `context_token` from the
+  // session handle and fails via `callback`.
   void ContinueAddTabContext(int32_t tab_id,
                              bool delay_upload,
                              base::UnguessableToken context_token,
@@ -500,6 +502,9 @@ class ContextualSearchboxHandler
   // return a cached value captured at initialization to prevent jarring UI
   // state changes mid-session.
   virtual bool IsContextualSearchTabSharingEligible() const;
+
+  // Resolves `tab_id` and returns the tab only if it belongs to `profile_`.
+  tabs::TabInterface* GetTabForProfile(int32_t tab_id);
 
   base::WeakPtr<contextual_search::InputStateModel>
   GetOrCreateInputStateModel();

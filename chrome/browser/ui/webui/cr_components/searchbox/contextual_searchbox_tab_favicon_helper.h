@@ -5,6 +5,7 @@
 #ifndef CHROME_BROWSER_UI_WEBUI_CR_COMPONENTS_SEARCHBOX_CONTEXTUAL_SEARCHBOX_TAB_FAVICON_HELPER_H_
 #define CHROME_BROWSER_UI_WEBUI_CR_COMPONENTS_SEARCHBOX_CONTEXTUAL_SEARCHBOX_TAB_FAVICON_HELPER_H_
 
+#include <cstdint>
 #include <memory>
 #include <optional>
 #include <string>
@@ -13,6 +14,8 @@
 #include "base/functional/callback.h"
 #include "base/memory/weak_ptr.h"
 #include "url/gurl.h"
+
+class Profile;
 
 class ContextualSearchboxTabFaviconHelper {
  public:
@@ -23,10 +26,13 @@ class ContextualSearchboxTabFaviconHelper {
       const ContextualSearchboxTabFaviconHelper&) = delete;
   ~ContextualSearchboxTabFaviconHelper();
 
-  // Waits for the tab with `tab_id` to finish loading its favicon and
-  // returns its base64 data URL via `callback`.
+  // Waits for the tab with `tab_id` in `expected_profile` to finish loading
+  // its favicon and passes its base64 data URL to `callback`, or
+  // `std::nullopt` if the tab cannot be resolved in `expected_profile`,
+  // closes, or times out.
   void WaitForTabFaviconLoad(
       int32_t tab_id,
+      const Profile* expected_profile,
       base::OnceCallback<void(const std::optional<GURL>&)> callback);
 
  private:

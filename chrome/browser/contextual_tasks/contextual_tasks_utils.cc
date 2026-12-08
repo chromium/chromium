@@ -463,6 +463,15 @@ void RecordTabAddedMetric(
   }
 }
 
+tabs::TabInterface* GetTabForProfile(int32_t tab_id,
+                                     const Profile* expected_profile) {
+  if (!expected_profile) {
+    return nullptr;
+  }
+  tabs::TabInterface* const tab = tabs::TabHandle(tab_id).Get();
+  return (tab && tab->GetProfile() == expected_profile) ? tab : nullptr;
+}
+
 #if !BUILDFLAG(IS_ANDROID)
 void RemoveTabUnderline(int32_t tab_id,
                         BrowserWindowInterface* browser_window_interface,

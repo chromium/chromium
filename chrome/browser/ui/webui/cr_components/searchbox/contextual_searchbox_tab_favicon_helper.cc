@@ -11,6 +11,7 @@
 #include "base/memory/raw_ptr.h"
 #include "base/task/sequenced_task_runner.h"
 #include "base/timer/timer.h"
+#include "chrome/browser/contextual_tasks/contextual_tasks_utils.h"
 #include "components/favicon/content/content_favicon_driver.h"
 #include "components/favicon/core/favicon_driver_observer.h"
 #include "components/tabs/public/tab_interface.h"
@@ -143,9 +144,10 @@ ContextualSearchboxTabFaviconHelper::~ContextualSearchboxTabFaviconHelper() =
 
 void ContextualSearchboxTabFaviconHelper::WaitForTabFaviconLoad(
     int32_t tab_id,
+    const Profile* expected_profile,
     base::OnceCallback<void(const std::optional<GURL>&)> callback) {
-  const tabs::TabHandle handle = tabs::TabHandle(tab_id);
-  tabs::TabInterface* const tab = handle.Get();
+  tabs::TabInterface* const tab =
+      contextual_tasks::GetTabForProfile(tab_id, expected_profile);
   if (!tab || !tab->GetContents()) {
     std::move(callback).Run(std::nullopt);
     return;

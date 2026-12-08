@@ -525,19 +525,22 @@ void ContextualTasksExtensionHandler::WaitForTabFaviconLoad(
     std::move(callback).Run(std::nullopt);
     return;
   }
+  Profile* profile =
+      Profile::FromBrowserContext(render_frame_host().GetBrowserContext());
   tab_favicon_helper_.WaitForTabFaviconLoad(
-      tab_id, base::BindOnce(
-                  [](base::WeakPtr<ContextualTasksExtensionHandler> self,
-                     int32_t tab_id, WaitForTabFaviconLoadCallback callback,
-                     const std::optional<GURL>& favicon_data_url) {
-                    std::move(callback).Run(
-                        (self && favicon_data_url.has_value() &&
-                         IsTabSharable(self->render_frame_host(), tab_id,
-                                       /*allow_empty_url=*/false))
-                            ? favicon_data_url
-                            : std::nullopt);
-                  },
-                  weak_ptr_factory_.GetWeakPtr(), tab_id, std::move(callback)));
+      tab_id, profile,
+      base::BindOnce(
+          [](base::WeakPtr<ContextualTasksExtensionHandler> self,
+             int32_t tab_id, WaitForTabFaviconLoadCallback callback,
+             const std::optional<GURL>& favicon_data_url) {
+            std::move(callback).Run(
+                (self && favicon_data_url.has_value() &&
+                 IsTabSharable(self->render_frame_host(), tab_id,
+                               /*allow_empty_url=*/false))
+                    ? favicon_data_url
+                    : std::nullopt);
+          },
+          weak_ptr_factory_.GetWeakPtr(), tab_id, std::move(callback)));
 #else
   std::move(callback).Run(std::nullopt);
 #endif
