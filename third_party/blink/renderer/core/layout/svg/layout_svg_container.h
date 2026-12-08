@@ -84,9 +84,10 @@ class LayoutSVGContainer : public LayoutSVGModelObject {
     return content_.ObjectBoundingBox();
   }
 
-  gfx::RectF ComputeContentVisualOverflowRectIncludingFilters() const {
+  gfx::RectF ComputeContentVisualOverflowRect(
+      SVGContentContainer::OverflowRectOption option) const {
     NOT_DESTROYED();
-    return content_.ComputeVisualOverflowRectIncludingFilters();
+    return content_.ComputeVisualOverflowRect(option);
   }
 
  protected:

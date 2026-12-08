@@ -70,9 +70,9 @@ gfx::RectF LayoutSVGForeignObject::DecoratedBoundingBox() const {
 
 gfx::RectF LayoutSVGForeignObject::VisualRectInLocalSVGCoordinates() const {
   NOT_DESTROYED();
-  PhysicalOffset offset = PhysicalLocation();
-  PhysicalSize size = StitchedSize();
-  return gfx::RectF(offset.left, offset.top, size.width, size.height);
+  PhysicalRect rect = VisualOverflowRect();
+  rect.Move(PhysicalLocation());
+  return gfx::RectF(rect);
 }
 
 AffineTransform LayoutSVGForeignObject::LocalToSVGParentTransform() const {

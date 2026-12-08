@@ -15,6 +15,29 @@ class LayoutSVGForeignObjectTest : public RenderingTest {
       : RenderingTest(MakeGarbageCollected<SingleChildLocalFrameClient>()) {}
 };
 
+TEST_F(LayoutSVGForeignObjectTest, VisibleOverflowOutsideViewport) {
+  SetBodyInnerHTML(R"HTML(
+    <style>body { margin: 0 }</style>
+    <svg width='100' height='100' style='overflow: visible'>
+      <foreignObject id='foreign' x='0' y='-9' width='1' height='1'
+                     style='overflow: visible'>
+        <div style='margin-top: 9px; width: 50px; height: 8px'></div>
+      </foreignObject>
+      <foreignObject id='clipped' x='0' y='-9' width='1' height='1'
+                     style='overflow: hidden'>
+        <div style='margin-top: 9px; width: 50px; height: 8px'></div>
+      </foreignObject>
+    </svg>
+  )HTML");
+
+  const auto& foreign = *GetLayoutObjectByElementId("foreign");
+  EXPECT_EQ(gfx::RectF(0, -9, 50, 17),
+            foreign.VisualRectInLocalSVGCoordinates());
+  EXPECT_EQ(
+      gfx::RectF(0, -9, 1, 1),
+      GetLayoutObjectByElementId("clipped")->VisualRectInLocalSVGCoordinates());
+}
+
 TEST_F(LayoutSVGForeignObjectTest, DivInForeignObject) {
   SetBodyInnerHTML(R"HTML(
     <style>body { margin: 0 }</style>

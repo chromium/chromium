@@ -218,7 +218,8 @@ PhysicalRect LayoutSVGRoot::ComputeContentsVisualOverflow() const {
   if (ClipsToContentBox()) {
     return PhysicalRect();
   }
-  gfx::RectF content_visual_rect = VisualRectInLocalSVGCoordinates();
+  gfx::RectF content_visual_rect = content_.ComputeVisualOverflowRect(
+      SVGContentContainer::OverflowRectOption::kExcludeFilters);
   content_visual_rect =
       local_to_border_box_transform_.MapRect(content_visual_rect);
   // Condition the visual overflow rect to avoid being clipped/culled
@@ -232,8 +233,8 @@ PhysicalRect LayoutSVGRoot::ComputeContentsVisualOverflow() const {
 
 PhysicalRect LayoutSVGRoot::VisualOverflowRectIncludingFilters() const {
   NOT_DESTROYED();
-  gfx::RectF content_visual_rect =
-      content_.ComputeVisualOverflowRectIncludingFilters();
+  gfx::RectF content_visual_rect = content_.ComputeVisualOverflowRect(
+      SVGContentContainer::OverflowRectOption::kIncludeFilters);
   content_visual_rect =
       local_to_border_box_transform_.MapRect(content_visual_rect);
   PhysicalRect rect = PhysicalRect::EnclosingRect(content_visual_rect);

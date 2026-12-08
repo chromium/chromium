@@ -33,7 +33,8 @@ class SVGContentContainer {
   const gfx::RectF& DecoratedBoundingBox() const {
     return decorated_bounding_box_;
   }
-  gfx::RectF ComputeVisualOverflowRectIncludingFilters() const;
+  enum class OverflowRectOption { kExcludeFilters, kIncludeFilters };
+  gfx::RectF ComputeVisualOverflowRect(OverflowRectOption option) const;
   void MarkBoundsDirtyFromRemovedChild() {
     bounds_dirty_from_removed_child_ = true;
   }

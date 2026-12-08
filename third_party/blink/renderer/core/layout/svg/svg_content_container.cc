@@ -35,23 +35,25 @@ bool UpdateSVGLayoutIfNeeded(LayoutObject* child,
   return child->HasViewportDependence();
 }
 
-gfx::RectF ComputeVisualOverflowRectIncludingFilters(
-    const LayoutObject& object) {
+gfx::RectF ComputeVisualOverflowRect(
+    const LayoutObject& object,
+    SVGContentContainer::OverflowRectOption option) {
   gfx::RectF bounds;
   if (auto* container = DynamicTo<LayoutSVGContainer>(&object)) {
-    bounds = container->ComputeContentVisualOverflowRectIncludingFilters();
+    bounds = container->ComputeContentVisualOverflowRect(option);
   } else {
     bounds = object.DecoratedBoundingBox();
     for (LayoutObject* child = object.SlowFirstChild(); child;
          child = child->NextSibling()) {
       if (child->IsSVGInline()) {
-        gfx::RectF child_bounds =
-            ComputeVisualOverflowRectIncludingFilters(*child);
+        gfx::RectF child_bounds = ComputeVisualOverflowRect(*child, option);
         bounds.Union(child_bounds);
       }
     }
   }
-  return SVGLayoutSupport::ApplyFiltersToRect(object, bounds);
+  return option == SVGContentContainer::OverflowRectOption::kIncludeFilters
+             ? SVGLayoutSupport::ApplyFiltersToRect(object, bounds)
+             : bounds;
 }
 
 bool LayoutMarkerResourcesIfNeeded(LayoutObject& layout_object,
@@ -225,8 +227,8 @@ bool SVGContentContainer::UpdateBoundingBoxes() {
   return changed;
 }
 
-gfx::RectF SVGContentContainer::ComputeVisualOverflowRectIncludingFilters()
-    const {
+gfx::RectF SVGContentContainer::ComputeVisualOverflowRect(
+    OverflowRectOption option) const {
   gfx::RectF visual_overflow;
   for (LayoutObject* current = children_.FirstChild(); current;
        current = current->NextSibling()) {
@@ -236,7 +238,7 @@ gfx::RectF SVGContentContainer::ComputeVisualOverflowRectIncludingFilters()
     const gfx::Transform transform =
         TransformHelper::LocalToSVGParentTransform3D(*current);
     gfx::RectF child_bounds =
-        ::blink::ComputeVisualOverflowRectIncludingFilters(*current);
+        ::blink::ComputeVisualOverflowRect(*current, option);
     visual_overflow.Union(transform.MapRect(child_bounds));
   }
   return visual_overflow;
