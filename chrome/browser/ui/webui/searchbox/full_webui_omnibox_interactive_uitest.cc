@@ -2338,6 +2338,54 @@ class FullWebUIOmniboxInteractiveTest
         WaitForPopupTransitionLockout(), WaitForPopupActive());
   }
 
+  // Verifies that navigating from the omnibox focuses the page. On Windows,
+  // hiding the `kOmniboxPopupDesktopWidget` popup doesn't reactivate the
+  // browser window by itself, and an inactive window skips focusing the page.
+  void RunNavigateMovesFocusToWebContentsTest() {
+    ASSERT_TRUE(embedded_test_server()->Start());
+    const GURL url_a = embedded_test_server()->GetURL("/title1.html");
+    const GURL url_b = embedded_test_server()->GetURL("/title2.html");
+
+    auto is_page_focused = [this]() {
+      auto* browser_view = BrowserView::GetBrowserViewForBrowser(browser());
+      return browser_view->GetFocusManager()->GetFocusedView() ==
+             browser_view->GetActiveContentsWebView();
+    };
+
+    auto navigate_from_omnibox = [&](const GURL& target_url) {
+      return Steps(
+          FocusOmniboxAndWaitForPopupReady(), WaitForPopupActive(),
+          InputWebUIText(target_url.spec()),
+          // Wait for autocomplete results for `target_url` before pressing
+          // Return.
+          WaitForJsConditionAt(
+              kPopupWebView, kPopupSearchbox,
+              base::StringPrintf(
+                  "(el) => !!el && el.dropdownIsVisible && el.result?.input "
+                  "=== '%s'",
+                  target_url.spec().c_str())),
+          InAnyContext(SendKeyPress(kPopupWebView, ui::VKEY_RETURN, ui::EF_NONE)
+                           .SetMustRemainVisible(false)),
+          PollUntil(
+              [this, target_url]() {
+                return browser()
+                           ->tab_strip_model()
+                           ->GetActiveWebContents()
+                           ->GetLastCommittedURL() == target_url;
+              },
+              "WaitForNavigationCommitted"),
+          WaitForPopupState(OmniboxPopupState::kNone),
+          WaitForBrowserWidgetActive(), CheckEditModelFocus(false),
+          CheckNativeOmniboxViewUnfocused(),
+          CheckResult(is_page_focused, true, "PageFocusedAfterNavigation"));
+    };
+
+    RunTestSequence(
+        WaitForBrowserActive(), InstrumentTab(kTab1, 0),
+        WaitForWebContentsReady(kTab1), navigate_from_omnibox(url_a),
+        UninstrumentWebContents(kPopupWebView), navigate_from_omnibox(url_b));
+  }
+
   // Waits until the active tab's find session searches for `text` and has
   // found at least one match.
   auto WaitForFindMatch(const std::u16string& text) {
@@ -9195,6 +9243,16 @@ IN_PROC_BROWSER_TEST_P(FullWebUIOmniboxDesktopWidgetEnabledInteractiveTest,
 IN_PROC_BROWSER_TEST_P(FullWebUIOmniboxDesktopWidgetDisabledInteractiveTest,
                        FindBarFocusRestoreOnTabSwitch) {
   RunFindBarFocusRestoreOnTabSwitchTest();
+}
+
+IN_PROC_BROWSER_TEST_P(FullWebUIOmniboxDesktopWidgetEnabledInteractiveTest,
+                       NavigateMovesFocusToWebContents) {
+  RunNavigateMovesFocusToWebContentsTest();
+}
+
+IN_PROC_BROWSER_TEST_P(FullWebUIOmniboxDesktopWidgetDisabledInteractiveTest,
+                       NavigateMovesFocusToWebContents) {
+  RunNavigateMovesFocusToWebContentsTest();
 }
 
 INSTANTIATE_TEST_SUITE_P(All,

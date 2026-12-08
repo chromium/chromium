@@ -21,6 +21,7 @@
 #include "base/task/single_thread_task_runner.h"
 #include "base/time/time.h"
 #include "base/trace_event/trace_event.h"
+#include "build/build_config.h"
 #include "chrome/browser/ui/omnibox/omnibox_controller.h"
 #include "chrome/browser/ui/omnibox/omnibox_next_features.h"
 #include "chrome/browser/ui/omnibox/omnibox_popup_state_manager.h"
@@ -51,6 +52,10 @@
 
 #if BUILDFLAG(IS_MAC)
 #include "chrome/browser/ui/views/omnibox/omnibox_popup_native_widget_mac.h"
+#endif
+
+#if BUILDFLAG(IS_WIN)
+#include "chrome/browser/ui/ui_features.h"
 #endif
 
 namespace omnibox {
@@ -185,8 +190,7 @@ void OmniboxPopupPresenterBase::Show() {
           FROM_HERE,
           base::BindOnce(&OmniboxPopupPresenterBase::OnVisualStateReady,
                          visual_state_weak_factory_.GetWeakPtr(),
-                         show_request_time,
-                         result_ready_time,
+                         show_request_time, result_ready_time,
                          /*from_fallback=*/true,
                          /*success=*/false),
           timeout.value());
@@ -351,6 +355,9 @@ void OmniboxPopupPresenterBase::Hide() {
     // we need to destroy the widget to prevent the external code from
     // re-showing the widget.
     const bool was_open = is_open_;
+#if BUILDFLAG(IS_WIN)
+    const bool was_active = widget_->IsActive();
+#endif
     const bool hidden_externally = was_open && !widget_->IsVisible();
     is_open_ = false;
     widget_->Hide();
@@ -370,6 +377,20 @@ void OmniboxPopupPresenterBase::Hide() {
       base::AutoReset<bool> destroying(&is_destroying_widget_, true);
       ReleaseWidget();
     }
+
+#if BUILDFLAG(IS_WIN)
+    // Hiding an active desktop widget may not synchronously return activation
+    // to its parent, so reactivate the browser window now.
+    if (was_active &&
+        base::FeatureList::IsEnabled(features::kOmniboxPopupDesktopWidget)) {
+      if (views::Widget* browser_widget = GetBrowserWidget();
+          browser_widget && !browser_widget->IsClosed() &&
+          browser_widget->IsVisible() && !browser_widget->IsMinimized() &&
+          !browser_widget->IsActive()) {
+        browser_widget->Activate();
+      }
+    }
+#endif
 
     if ((was_open || was_deferred) && pool_client_) {
       pool_client_->OnPopupHidden();
