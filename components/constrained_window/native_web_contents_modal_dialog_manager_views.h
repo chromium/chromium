@@ -5,9 +5,9 @@
 #ifndef COMPONENTS_CONSTRAINED_WINDOW_NATIVE_WEB_CONTENTS_MODAL_DIALOG_MANAGER_VIEWS_H_
 #define COMPONENTS_CONSTRAINED_WINDOW_NATIVE_WEB_CONTENTS_MODAL_DIALOG_MANAGER_VIEWS_H_
 
-#include <set>
-
 #include "base/memory/raw_ptr.h"
+#include "base/memory/weak_ptr.h"
+#include "base/scoped_observation.h"
 #include "components/web_modal/modal_dialog_host.h"
 #include "components/web_modal/single_web_contents_dialog_manager.h"
 #include "ui/gfx/native_ui_types.h"
@@ -17,10 +17,14 @@ namespace views {
 class Widget;
 }
 
+namespace web_modal {
+class WebContentsModalDialogHost;
+}
+
 namespace constrained_window {
 
 // Class for parenting a tab-modal views dialog off of a views browser.
-class NativeWebContentsModalDialogManagerViews
+class NativeWebContentsModalDialogManagerViews final
     : public web_modal::SingleWebContentsDialogManager,
       public web_modal::ModalDialogHostObserver,
       public views::WidgetObserver {
@@ -35,10 +39,6 @@ class NativeWebContentsModalDialogManagerViews
       const NativeWebContentsModalDialogManagerViews&) = delete;
 
   ~NativeWebContentsModalDialogManagerViews() override;
-
-  // Sets up this object to manage the |dialog_|. Registers for closing events
-  // in order to notify the delegate.
-  void ManageDialog();
 
   // web_modal::SingleWebContentsDialogManager:
   void Show() override;
@@ -67,22 +67,22 @@ class NativeWebContentsModalDialogManagerViews
   void HostChanged(web_modal::WebContentsModalDialogHost* new_host) override;
   gfx::NativeWindow dialog() override;
 
- protected:
-  web_modal::SingleWebContentsDialogManagerDelegate* native_delegate() {
-    return native_delegate_;
-  }
-
-  static views::Widget* GetWidget(gfx::NativeWindow dialog);
-
  private:
   void WidgetClosing(views::Widget* widget);
 
   raw_ptr<web_modal::SingleWebContentsDialogManagerDelegate> native_delegate_;
   gfx::NativeWindow dialog_;
-  raw_ptr<web_modal::WebContentsModalDialogHost> host_ = nullptr;
   bool host_destroying_ = false;
-  std::set<raw_ptr<views::Widget>> observed_widgets_;
-  std::set<raw_ptr<views::Widget>> shown_widgets_;
+#if defined(USE_AURA)
+  bool widget_shown_ = false;
+#endif
+  base::ScopedObservation<views::Widget, views::WidgetObserver>
+      widget_observation_{this};
+  base::ScopedObservation<web_modal::WebContentsModalDialogHost,
+                          web_modal::ModalDialogHostObserver>
+      host_observation_{this};
+  base::WeakPtrFactory<NativeWebContentsModalDialogManagerViews> weak_factory_{
+      this};
 };
 
 }  // namespace constrained_window
