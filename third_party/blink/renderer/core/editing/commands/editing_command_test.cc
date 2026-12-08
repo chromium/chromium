@@ -10,11 +10,11 @@
 #include "third_party/blink/public/mojom/input/focus_type.mojom-blink.h"
 #include "third_party/blink/public/platform/web_policy_container.h"
 #include "third_party/blink/public/web/web_navigation_params.h"
+#include "third_party/blink/public/web/web_view_observer.h"
 #include "third_party/blink/renderer/core/clipboard/system_clipboard.h"
 #include "third_party/blink/renderer/core/dom/document_fragment.h"
 #include "third_party/blink/renderer/core/dom/events/native_event_listener.h"
 #include "third_party/blink/renderer/core/dom/focus_params.h"
-#include "third_party/blink/renderer/core/dom/shadow_root.h"
 #include "third_party/blink/renderer/core/dom/static_range.h"
 #include "third_party/blink/renderer/core/editing/commands/editing_command_type.h"
 #include "third_party/blink/renderer/core/editing/commands/editor_command.h"
@@ -26,20 +26,18 @@
 #include "third_party/blink/renderer/core/editing/set_selection_options.h"
 #include "third_party/blink/renderer/core/editing/testing/editing_test_base.h"
 #include "third_party/blink/renderer/core/event_type_names.h"
-#include "third_party/blink/renderer/core/execution_context/execution_context_lifecycle_observer.h"
-#include "third_party/blink/renderer/core/frame/local_dom_window.h"
+#include "third_party/blink/renderer/core/exported/web_view_impl.h"
 #include "third_party/blink/renderer/core/frame/local_frame.h"
+#include "third_party/blink/renderer/core/frame/local_frame_view.h"
 #include "third_party/blink/renderer/core/frame/settings.h"
 #include "third_party/blink/renderer/core/html/html_html_element.h"
 #include "third_party/blink/renderer/core/html/html_iframe_element.h"
-#include "third_party/blink/renderer/core/svg_names.h"
 #include "third_party/blink/renderer/core/testing/mock_policy_container_host.h"
 #include "third_party/blink/renderer/core/testing/sim/sim_request.h"
 #include "third_party/blink/renderer/core/testing/sim/sim_test.h"
 #include "third_party/blink/renderer/platform/bindings/exception_state.h"
 #include "third_party/blink/renderer/platform/heap/garbage_collected.h"
 #include "third_party/blink/renderer/platform/loader/static_data_navigation_body_loader.h"
-#include "third_party/blink/renderer/platform/testing/runtime_enabled_features_test_helpers.h"
 #include "third_party/blink/renderer/platform/testing/unit_test_helpers.h"
 #include "third_party/blink/renderer/platform/wtf/text/wtf_string.h"
 
@@ -361,22 +359,17 @@ class CallbackEventListener final : public NativeEventListener {
   base::RepeatingClosure callback_;
 };
 
-class ContextDestroyObserver final
-    : public GarbageCollected<ContextDestroyObserver>,
-      public ExecutionContextLifecycleObserver {
+class MainFrameLayoutObserver final : public WebViewObserver {
  public:
-  ContextDestroyObserver(ExecutionContext* context, base::OnceClosure callback)
-      : ExecutionContextLifecycleObserver(context),
-        callback_(std::move(callback)) {}
+  MainFrameLayoutObserver(WebView* web_view, base::OnceClosure callback)
+      : WebViewObserver(web_view), callback_(std::move(callback)) {}
 
-  void ContextDestroyed() override {
+  void OnDestruct() override {}
+
+  void DidUpdateMainFrameLayout() override {
     if (callback_) {
       std::move(callback_).Run();
     }
-  }
-
-  void Trace(Visitor* visitor) const override {
-    ExecutionContextLifecycleObserver::Trace(visitor);
   }
 
  private:
@@ -385,77 +378,39 @@ class ContextDestroyObserver final
 
 class EditingCommandSubframeTest : public SimTest {
  public:
-  void TearDown() override {
-    if (subframe_ && subframe_->IsLoading()) {
-      subframe_->Loader().StopAllLoaders(/*abort_client=*/true);
-    }
-    observer_ = nullptr;
-    subframe_ = nullptr;
-    SimTest::TearDown();
-  }
+  void SetUp() override {
+    SimTest::SetUp();
 
-  void SetUpSubframeWithUseRebuildCallback(base::OnceClosure on_use_rebuilt) {
     SimRequest main_resource("https://example.com/", "text/html");
     LoadURL("https://example.com/");
 
     main_resource.Complete(
-        "<!doctype html><body>"
-        "<svg width='9' height='9'><defs><rect id='r1' width='2' height='2'/>"
-        "<rect id='r2' width='2' height='2'/></defs>"
-        "<use id='target_use' href='#r1'/></svg>"
-        "<iframe id='subframe'></iframe></body>");
+        "<!doctype html><body><iframe id='subframe'></iframe></body>");
     Compositor().BeginFrame();
 
     subframe_ = To<LocalFrame>(
         To<HTMLIFrameElement>(GetElementById("subframe"))->ContentFrame());
-    ASSERT_TRUE(subframe_);
-
-    Element* use = GetElementById("target_use");
-    ShadowRoot* root = use->UserAgentShadowRoot();
-    ASSERT_TRUE(root);
-    auto* nested_frame = MakeGarbageCollected<HTMLIFrameElement>(GetDocument());
-    root->AppendChild(nested_frame);
-    auto* nested_window = To<LocalDOMWindow>(nested_frame->contentWindow());
-    ASSERT_TRUE(nested_window);
-    observer_ = MakeGarbageCollected<ContextDestroyObserver>(
-        nested_window, std::move(on_use_rebuilt));
-    Compositor().BeginFrame();
+    ASSERT_NE(subframe_, nullptr);
   }
 
-  void ScheduleUseRebuild() {
-    GetElementById("target_use")
-        ->setAttribute(svg_names::kHrefAttr, AtomicString("#r2"));
+  void TearDown() override {
+    if (subframe_ && subframe_->IsLoading()) {
+      subframe_->Loader().StopAllLoaders(/*abort_client=*/true);
+    }
+    subframe_ = nullptr;
+    SimTest::TearDown();
   }
 
   LocalFrame& Subframe() const { return *subframe_; }
 
  private:
-  // `SetUpSubframeWithUseRebuildCallback()` injects a synthetic `<iframe>` into
-  // a `<use>` shadow tree to trigger navigation during layout updates, which
-  // dispatches unload events inside `Document::UpdateUseShadowTreesIfNeeded()`.
-  ScopedOmitBlurEventWhenScriptForbiddenForTest
-      omit_blur_when_script_forbidden_{false};
   Persistent<LocalFrame> subframe_;
-  Persistent<ContextDestroyObserver> observer_;
 };
 
 }  // namespace
 
 TEST_F(EditingCommandSubframeTest,
        InsertHtmlNoOpWhenFrameNavigatesDuringLayout) {
-  bool did_navigate = false;
-  SetUpSubframeWithUseRebuildCallback(base::BindLambdaForTesting([&]() {
-    did_navigate = true;
-    CommitHtmlNavigation(Subframe(), KURL("https://example.com/next.html"),
-                         "<body contenteditable>next</body>");
-    Document* next_doc = Subframe().GetDocument();
-    Subframe().Selection().SetSelection(
-        SelectionInDomTree::Builder()
-            .SelectAllChildren(*next_doc->body())
-            .Build(),
-        SetSelectionOptions::Builder().SetDoNotSetFocus(true).Build());
-  }));
-
   Document& initial_doc = *Subframe().GetDocument();
   initial_doc.setDesignMode("on");
   initial_doc.body()->SetInnerHTMLWithoutTrustedTypes("initial");
@@ -468,7 +423,20 @@ TEST_F(EditingCommandSubframeTest,
 
   const EditorCommand command = Subframe().GetEditor().CreateCommand(
       "InsertHTML", EditorCommandSource::kDom);
-  ScheduleUseRebuild();
+  bool did_navigate = false;
+  MainFrameLayoutObserver layout_observer(
+      &WebView(), base::BindLambdaForTesting([&]() {
+        did_navigate = true;
+        CommitHtmlNavigation(Subframe(), KURL("https://example.com/next.html"),
+                             "<body contenteditable>next</body>");
+        Document* next_doc = Subframe().GetDocument();
+        Subframe().Selection().SetSelection(
+            SelectionInDomTree::Builder()
+                .SelectAllChildren(*next_doc->body())
+                .Build(),
+            SetSelectionOptions::Builder().SetDoNotSetFocus(true).Build());
+      }));
+  GetDocument().View()->SetNeedsLayout();
   EXPECT_FALSE(command.Execute("<b id='inserted'>inserted</b>"));
   EXPECT_TRUE(did_navigate);
   Document* next_doc = Subframe().GetDocument();
@@ -480,18 +448,6 @@ TEST_F(EditingCommandSubframeTest,
 
 TEST_F(EditingCommandSubframeTest,
        QueryCommandValueEmptyWhenFrameNavigatesDuringLayout) {
-  SetUpSubframeWithUseRebuildCallback(base::BindLambdaForTesting([&]() {
-    CommitHtmlNavigation(
-        Subframe(), KURL("https://example.com/next.html"),
-        "<body contenteditable style='color: rgb(1, 2, 3)'>styled</body>");
-    Document* next_doc = Subframe().GetDocument();
-    Subframe().Selection().SetSelection(
-        SelectionInDomTree::Builder()
-            .SelectAllChildren(*next_doc->body())
-            .Build(),
-        SetSelectionOptions::Builder().SetDoNotSetFocus(true).Build());
-  }));
-
   Document& initial_doc = *Subframe().GetDocument();
   initial_doc.setDesignMode("on");
   initial_doc.body()->SetInnerHTMLWithoutTrustedTypes("initial");
@@ -504,7 +460,19 @@ TEST_F(EditingCommandSubframeTest,
 
   const EditorCommand command = Subframe().GetEditor().CreateCommand(
       "ForeColor", EditorCommandSource::kDom);
-  ScheduleUseRebuild();
+  MainFrameLayoutObserver layout_observer(
+      &WebView(), base::BindLambdaForTesting([&]() {
+        CommitHtmlNavigation(
+            Subframe(), KURL("https://example.com/next.html"),
+            "<body contenteditable style='color: rgb(1, 2, 3)'>styled</body>");
+        Document* next_doc = Subframe().GetDocument();
+        Subframe().Selection().SetSelection(
+            SelectionInDomTree::Builder()
+                .SelectAllChildren(*next_doc->body())
+                .Build(),
+            SetSelectionOptions::Builder().SetDoNotSetFocus(true).Build());
+      }));
+  GetDocument().View()->SetNeedsLayout();
   EXPECT_EQ(String(), command.Value());
   EXPECT_EQ(KURL("https://example.com/next.html"),
             Subframe().GetDocument()->Url());
@@ -512,14 +480,14 @@ TEST_F(EditingCommandSubframeTest,
 
 TEST_F(EditingCommandSubframeTest,
        FindStringNoOpWhenFrameNavigatesDuringLayout) {
-  SetUpSubframeWithUseRebuildCallback(base::BindLambdaForTesting([&]() {
-    CommitHtmlNavigation(Subframe(), KURL("https://example.com/next.html"),
-                         "<body>sample-text</body>");
-  }));
-
   const EditorCommand command = Subframe().GetEditor().CreateCommand(
       "FindString", EditorCommandSource::kDom);
-  ScheduleUseRebuild();
+  MainFrameLayoutObserver layout_observer(
+      &WebView(), base::BindLambdaForTesting([&]() {
+        CommitHtmlNavigation(Subframe(), KURL("https://example.com/next.html"),
+                             "<body>sample-text</body>");
+      }));
+  GetDocument().View()->SetNeedsLayout();
   EXPECT_FALSE(command.Execute("sample-text"));
   EXPECT_EQ(KURL("https://example.com/next.html"),
             Subframe().GetDocument()->Url());
