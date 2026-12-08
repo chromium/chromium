@@ -5593,6 +5593,12 @@ inline constexpr char kAndroidUseDisplayTopologyDescription[] =
     "displays. The browser obtains this infromation on startup and uses it for "
     "Window Management API and better window placement on other screens.";
 
+inline constexpr char kAndroidWebUiTabGroupsPaneName[] =
+    "WebUI Tab Groups Pane";
+inline constexpr char kAndroidWebUiTabGroupsPaneDescription[] =
+    "Replaces the native Tab Groups pane in the Android tab switcher with a "
+    "WebUI implementation.";
+
 inline constexpr char kAndroidWindowManagementWebApiName[] =
     "Window Management Web API";
 inline constexpr char kAndroidWindowManagementWebApiDescription[] =

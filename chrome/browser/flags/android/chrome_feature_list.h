@@ -88,6 +88,7 @@ BASE_DECLARE_FEATURE(kAndroidThemeResourceProvider);
 BASE_DECLARE_FEATURE(kAndroidToolbarCaptureOnDesktop);
 BASE_DECLARE_FEATURE(kAndroidToolbarScrollAblation);
 BASE_DECLARE_FEATURE(kAndroidVerticalTabs);
+BASE_DECLARE_FEATURE(kAndroidWebUiTabGroupsPane);
 BASE_DECLARE_FEATURE(kAndroidXRUsesSurfaceControl);
 BASE_DECLARE_FEATURE(kAndroidXrImmersivePlayer);
 BASE_DECLARE_FEATURE(kAndroidZoomImmersive);

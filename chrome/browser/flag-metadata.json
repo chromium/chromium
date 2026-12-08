@@ -711,6 +711,14 @@
     "expiry_milestone": 170
   },
   {
+    "name": "android-webui-tab-groups-pane",
+    "owners": [
+      "madhavpruthi@google.com",
+      "clank-tab-dev@google.com"
+    ],
+    "expiry_milestone": 170
+  },
+  {
     "name": "android-window-management-web-api",
     "owners": [
       "renkens@google.com",

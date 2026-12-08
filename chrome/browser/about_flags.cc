@@ -7771,6 +7771,11 @@ const FeatureEntry kFeatureEntries[] = {
                                     kAndroidVerticalTabsVariations,
                                     "AndroidVerticalTabs")},
 
+    {"android-webui-tab-groups-pane",
+     flag_descriptions::kAndroidWebUiTabGroupsPaneName,
+     flag_descriptions::kAndroidWebUiTabGroupsPaneDescription, kOsAndroid,
+     FEATURE_VALUE_TYPE(chrome::android::kAndroidWebUiTabGroupsPane)},
+
     {"price-insights", commerce::flag_descriptions::kPriceInsightsName,
      commerce::flag_descriptions::kPriceInsightsDescription, kOsAndroid,
      FEATURE_VALUE_TYPE(commerce::kPriceInsights)},
