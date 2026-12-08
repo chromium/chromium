@@ -2278,6 +2278,42 @@ TEST_P(ViewTransitionTest, NavigationCaptureClipsLargeParticipant) {
   EXPECT_TRUE(navigation_snapshot_state_->IsValid());
 }
 
+TEST_P(ViewTransitionTest,
+       ViewTransitionEndPiercesIsolationWhenPropertiesCleared) {
+  SetHtmlInnerHTML(R"HTML(
+    <style>
+      #vt { width: 100px; height: 100px; view-transition-name: vt; }
+      #iso { contain: paint; width: 100px; height: 100px; }
+      #child { opacity: 0.5; width: 50px; height: 50px; }
+    </style>
+    <div id="vt"><div id="iso"><div id="child"></div></div></div>
+  )HTML");
+
+  const auto* child_effect = GetDocument()
+                                 .getElementById(AtomicString("child"))
+                                 ->GetLayoutObject()
+                                 ->FirstFragment()
+                                 .PaintProperties()
+                                 ->Effect();
+  ScriptState* script_state = GetScriptState();
+  ScriptState::Scope scope(script_state);
+  auto* transition = ViewTransitionSupplement::startViewTransition(
+      script_state, GetDocument(), ASSERT_NO_EXCEPTION);
+  UpdateAllLifecyclePhasesAndFinishDirectives();
+  test::RunPendingTasks();
+  UpdateAllLifecyclePhasesForTest();
+  ASSERT_TRUE(child_effect->SelfOrAncestorParticipatesInViewTransition());
+
+  GetDocument()
+      .getElementById(AtomicString("vt"))
+      ->setAttribute(html_names::kStyleAttr,
+                     AtomicString("view-transition-name: none"));
+  transition->skipTransition();
+  test::RunPendingTasks();
+  UpdateAllLifecyclePhasesForTest();
+  EXPECT_FALSE(child_effect->SelfOrAncestorParticipatesInViewTransition());
+}
+
 // The root's snapshot ID is only known after the participants are discovered,
 // so the capture frame must update the LayoutView's paint properties after
 // that, even if the root is the only participant.

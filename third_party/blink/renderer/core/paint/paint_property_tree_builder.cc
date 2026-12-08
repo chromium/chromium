@@ -4783,6 +4783,10 @@ void PaintPropertyTreeBuilder::InitPaintProperties() {
            properties->Effect()->HasCanvasDrawableState()) ||
           (properties->Filter() && properties->Filter()->Filter() &&
            properties->Filter()->Filter()->OriginTainted()) ||
+          (properties->ViewTransitionEffect() &&
+           properties->ViewTransitionEffect()
+               ->SelfOrAncestorParticipatesInViewTransition()) ||
+          properties->ViewTransitionScopeRootEffect() ||
           reference_filter_nodes != kReferenceFilterNone) {
         context_.force_subtree_update_reasons |=
             PaintPropertyTreeBuilderContext::kSubtreeUpdateIsolationPiercing;
