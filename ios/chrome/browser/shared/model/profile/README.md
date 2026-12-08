@@ -314,3 +314,16 @@ class OtherFeatureServiceTest : public PlatformTest {
   std::unique_ptr<TestProfileIOS> profile_;
 };
 ```
+
+### `LocalState`
+
+Tests that need `LocalState` should use `IOSChromeScopedTestingLocalState`. It
+must be declared before the first `TestProfileIOS` or `TestProfileManagerIOS` so
+that `LocalState` is initialized before profiles are created and outlives their
+destruction.
+
+### Profile `PrefService`
+
+`TestProfileIOS` creates a `sync_preferences::TestingPrefServiceSyncable` with
+profile and `KeyedService` prefs registered automatically (accessible via
+`GetPrefs()` or `GetTestingPrefService()`).
