@@ -13,9 +13,7 @@ mode values.
 
 > [!NOTE] Synced from the live Figma file on 2026-12-03. Scope is limited to
 > Chrome Desktop (`desktop/*`) tokens. The file's Gemini tokens (`gem/*`,
-> `gemini/*`) are intentionally excluded. `desktop/ref/secondary/secondary-12`
-> is `#ffffff` in Figma, which looks like a Figma error (Chromium uses
-> `#002238`).
+> `gemini/*`) are intentionally excluded.
 
 - **Color values** are from the `baseline/light` mode of the `🎨 Colors`
   collection, with aliases resolved. The collection also has `baseline/dark`,
@@ -32,51 +30,51 @@ mode values.
 
 ## Summary Table of Contents
 
-- [1. Colors](#1-colors) (`243` entries)
-  - [desktop/sys/base-colors](#desktopsysbase-colors) (`6`)
-  - [desktop/sys/component-colors](#desktopsyscomponent-colors) (`8`)
-  - [desktop/sys/container-colors](#desktopsyscontainer-colors) (`3`)
-  - [desktop/sys/doNotUse](#desktopsysdonotuse) (`3`)
-  - [desktop/sys/error-colors](#desktopsyserror-colors) (`4`)
-  - [desktop/sys/mode string](#desktopsysmode-string) (`1`)
-  - [desktop/sys/outline-colors](#desktopsysoutline-colors) (`3`)
-  - [desktop/sys/primary-colors](#desktopsysprimary-colors) (`3`)
-  - [desktop/sys/secondary-colors](#desktopsyssecondary-colors) (`2`)
-  - [desktop/sys/state-colors](#desktopsysstate-colors) (`17`)
-  - [desktop/sys/static-colors](#desktopsysstatic-colors) (`2`)
-  - [desktop/sys/surface-colors](#desktopsyssurface-colors) (`16`)
-  - [desktop/sys/tertiary-colors](#desktopsystertiary-colors) (`5`)
-  - [desktop/ref/error](#desktopreferror) (`13`)
-  - [desktop/ref/neutral](#desktoprefneutral) (`19`)
-  - [desktop/ref/neutral-variant](#desktoprefneutral-variant) (`15`)
-  - [desktop/ref/primary](#desktoprefprimary) (`13`)
-  - [desktop/ref/secondary](#desktoprefsecondary) (`17`)
-  - [desktop/ref/tertiary](#desktopreftertiary) (`13`)
-  - [desktop/ref/transparencies](#desktopreftransparencies) (`23`)
-  - [desktop/admin/bubble](#desktopadminbubble) (`1`)
-  - [desktop/admin/g](#desktopadming) (`4`)
-  - [desktop/admin/illo](#desktopadminillo) (`20`)
-  - [desktop/admin/ntp](#desktopadminntp) (`11`)
-  - [desktop/admin/settings](#desktopadminsettings) (`1`)
-  - [desktop/admin/tab-groups/bookmarks-bar](#desktopadmintab-groupsbookmarks-bar)
+- [1. Colors](#1_colors) (`243` entries)
+  - [desktop/sys/base-colors](#desktop_sys_base_colors) (`6`)
+  - [desktop/sys/component-colors](#desktop_sys_component_colors) (`8`)
+  - [desktop/sys/container-colors](#desktop_sys_container_colors) (`3`)
+  - [desktop/sys/doNotUse](#desktop_sys_donotuse) (`3`)
+  - [desktop/sys/error-colors](#desktop_sys_error_colors) (`4`)
+  - [desktop/sys/mode string](#desktop_sys_mode-string) (`1`)
+  - [desktop/sys/outline-colors](#desktop_sys_outline_colors) (`3`)
+  - [desktop/sys/primary-colors](#desktop_sys_primary_colors) (`3`)
+  - [desktop/sys/secondary-colors](#desktop_sys_secondary_colors) (`2`)
+  - [desktop/sys/state-colors](#desktop_sys_state_colors) (`17`)
+  - [desktop/sys/static-colors](#desktop_sys_static_colors) (`2`)
+  - [desktop/sys/surface-colors](#desktop_sys_surface_colors) (`16`)
+  - [desktop/sys/tertiary-colors](#desktop_sys_tertiary_colors) (`5`)
+  - [desktop/ref/error](#desktop_ref_error) (`13`)
+  - [desktop/ref/neutral](#desktop_ref_neutral) (`19`)
+  - [desktop/ref/neutral-variant](#desktop_ref_neutral_variant) (`15`)
+  - [desktop/ref/primary](#desktop_ref_primary) (`13`)
+  - [desktop/ref/secondary](#desktop_ref_secondary) (`17`)
+  - [desktop/ref/tertiary](#desktop_ref_tertiary) (`13`)
+  - [desktop/ref/transparencies](#desktop_ref_transparencies) (`23`)
+  - [desktop/admin/bubble](#desktop_admin_bubble) (`1`)
+  - [desktop/admin/g](#desktop_admin_g) (`4`)
+  - [desktop/admin/illo](#desktop_admin_illo) (`20`)
+  - [desktop/admin/ntp](#desktop_admin_ntp) (`11`)
+  - [desktop/admin/settings](#desktop_admin_settings) (`1`)
+  - [desktop/admin/tab-groups/bookmarks-bar](#desktop_admin_tab_groups_bookmarks_bar)
     (`8`)
-  - [desktop/admin/tab-groups/tab-strip](#desktopadmintab-groupstab-strip)
+  - [desktop/admin/tab-groups/tab-strip](#desktop_admin_tab_groups_tab_strip)
     (`12`)
-- [2. Chrome typography](#2-chrome-typography) (`35` entries)
-  - [desktop/font](#desktopfont) (`2`)
-  - [desktop/font_weight](#desktopfontweight) (`3`)
-  - [desktop/font_size](#desktopfontsize) (`15`)
-  - [desktop/line_height](#desktoplineheight) (`15`)
-- [3. Shape](#3-shape) (`34` entries)
-  - [desktop/corner-radius](#desktopcorner-radius) (`12`)
-  - [desktop/spacing](#desktopspacing) (`22`)
-- [4. Elevation](#4-elevation) (`50` entries)
-  - [desktop/elevation/1/elevation/1](#desktopelevation1elevation1) (`10`)
-  - [desktop/elevation/1/elevation/2](#desktopelevation1elevation2) (`10`)
-  - [desktop/elevation/1/elevation/3](#desktopelevation1elevation3) (`10`)
-  - [desktop/elevation/1/elevation/4](#desktopelevation1elevation4) (`10`)
-  - [desktop/elevation/1/elevation/5](#desktopelevation1elevation5) (`10`)
-- [5. Styles](#5-styles) (`34` entries)
+- [2. Chrome typography](#2_chrome-typography) (`35` entries)
+  - [desktop/font](#desktop_font) (`2`)
+  - [desktop/font_weight](#desktop_font_weight) (`3`)
+  - [desktop/font_size](#desktop_font_size) (`15`)
+  - [desktop/line_height](#desktop_line_height) (`15`)
+- [3. Shape](#3_shape) (`34` entries)
+  - [desktop/corner-radius](#desktop_corner_radius) (`12`)
+  - [desktop/spacing](#desktop_spacing) (`22`)
+- [4. Elevation](#4_elevation) (`50` entries)
+  - [desktop/elevation/1/elevation/1](#desktop_elevation_1_elevation_1) (`10`)
+  - [desktop/elevation/1/elevation/2](#desktop_elevation_1_elevation_2) (`10`)
+  - [desktop/elevation/1/elevation/3](#desktop_elevation_1_elevation_3) (`10`)
+  - [desktop/elevation/1/elevation/4](#desktop_elevation_1_elevation_4) (`10`)
+  - [desktop/elevation/1/elevation/5](#desktop_elevation_1_elevation_5) (`10`)
+- [5. Styles](#5_styles) (`34` entries)
   - [Text Styles](#text-styles) (`27`)
   - [Effect Styles](#effect-styles) (`5`)
   - [Paint Styles](#paint-styles) (`2`)
@@ -312,7 +310,7 @@ Variables from the `🎨 Colors` collection (243 active variables; the 5
 | :------------------------------------ | :----------------- | :-------- |
 | `desktop/ref/secondary/secondary-0`   | `#000000`          | `#000000` |
 | `desktop/ref/secondary/secondary-10`  | `#001d35`          | `#001d35` |
-| `desktop/ref/secondary/secondary-12`  | `#ffffff`          | `#ffffff` |
+| `desktop/ref/secondary/secondary-12`  | `#002238`          | `#002238` |
 | `desktop/ref/secondary/secondary-15`  | `#002845`          | `#002845` |
 | `desktop/ref/secondary/secondary-20`  | `#003355`          | `#003355` |
 | `desktop/ref/secondary/secondary-25`  | `#003f66`          | `#003f66` |
