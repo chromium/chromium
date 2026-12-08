@@ -8,6 +8,7 @@
 #include <utility>
 
 #include "base/functional/bind.h"
+#include "base/i18n/language_tag.h"
 #include "base/logging.h"
 #include "base/memory/ref_counted.h"
 #include "base/memory/ref_counted_memory.h"
@@ -17,8 +18,10 @@
 #include "base/time/time.h"
 #include "build/build_config.h"
 #include "chrome/browser/browser_process.h"
+#include "chrome/browser/global_features.h"
 #include "chrome/browser/ui/webui/print_preview/print_preview_utils.h"
 #include "chrome/common/printing/printer_capabilities.h"
+#include "components/application_locale_storage/application_locale_storage.h"
 #include "components/device_event_log/device_event_log.h"
 #include "content/public/browser/browser_task_traits.h"
 #include "content/public/browser/browser_thread.h"
@@ -74,7 +77,7 @@ void ReportFetchCapabilitiesTime(base::TimeTicks start_time) {
 
 // static
 PrinterList LocalPrinterHandlerDefault::EnumeratePrintersOnBlockingTaskRunner(
-    const std::string& locale) {
+    const base::i18n::LanguageTag& locale) {
 #if BUILDFLAG(IS_WIN)
   // Blocking is needed here because Windows printer drivers are oftentimes
   // not thread-safe and have to be accessed on the UI thread.
@@ -103,7 +106,7 @@ PrinterList LocalPrinterHandlerDefault::EnumeratePrintersOnBlockingTaskRunner(
 base::DictValue
 LocalPrinterHandlerDefault::FetchCapabilitiesOnBlockingTaskRunner(
     const std::string& device_name,
-    const std::string& locale) {
+    const base::i18n::LanguageTag& locale) {
   scoped_refptr<PrintBackend> print_backend(
       PrintBackend::CreateInstance(locale));
 
@@ -141,7 +144,7 @@ LocalPrinterHandlerDefault::FetchCapabilitiesOnBlockingTaskRunner(
 
 // static
 std::string LocalPrinterHandlerDefault::GetDefaultPrinterOnBlockingTaskRunner(
-    const std::string& locale) {
+    const base::i18n::LanguageTag& locale) {
 #if BUILDFLAG(IS_WIN)
   // Blocking is needed here because Windows printer drivers are oftentimes
   // not thread-safe and have to be accessed on the UI thread.
@@ -197,7 +200,9 @@ void LocalPrinterHandlerDefault::GetDefaultPrinter(DefaultPrinterCallback cb) {
   task_runner_->PostTaskAndReplyWithResult(
       FROM_HERE,
       base::BindOnce(&GetDefaultPrinterOnBlockingTaskRunner,
-                     g_browser_process->GetApplicationLocale()),
+                     g_browser_process->GetFeatures()
+                         ->application_locale_storage()
+                         ->GetTag()),
       std::move(cb));
 }
 
@@ -225,7 +230,9 @@ void LocalPrinterHandlerDefault::StartGetPrinters(
   task_runner_->PostTaskAndReplyWithResult(
       FROM_HERE,
       base::BindOnce(&EnumeratePrintersOnBlockingTaskRunner,
-                     g_browser_process->GetApplicationLocale()),
+                     g_browser_process->GetFeatures()
+                         ->application_locale_storage()
+                         ->GetTag()),
       base::BindOnce(&ConvertPrinterListForCallback, std::move(callback),
                      std::move(done_callback)));
 }
@@ -259,7 +266,9 @@ void LocalPrinterHandlerDefault::StartGetCapability(
   task_runner_->PostTaskAndReplyWithResult(
       FROM_HERE,
       base::BindOnce(&FetchCapabilitiesOnBlockingTaskRunner, device_name,
-                     g_browser_process->GetApplicationLocale()),
+                     g_browser_process->GetFeatures()
+                         ->application_locale_storage()
+                         ->GetTag()),
       std::move(cb));
 }
 

@@ -105,10 +105,8 @@ std::optional<::printing::PrinterSemanticCapsAndDefaults>
 FetchCapabilitiesOnBlockingTaskRunner(
     const base::i18n::LanguageTag& application_locale,
     const std::string& printer_id) {
-  // TODO(crbug.com/537371481): Migrate PrintBackend::CreateInstance() to take
-  // a base::i18n::LanguageTag for type safety.
-  auto print_backend = ::printing::PrintBackend::CreateInstance(
-      std::string(application_locale.tag_string()));
+  auto print_backend =
+      ::printing::PrintBackend::CreateInstance(application_locale);
   base::ScopedBlockingCall scoped_blocking_call(FROM_HERE,
                                                 base::BlockingType::MAY_BLOCK);
 

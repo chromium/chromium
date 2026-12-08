@@ -10,12 +10,15 @@
 #include <errno.h>
 #include <pthread.h>
 
+#include <optional>
 #include <string>
 #include <string_view>
+#include <utility>
 
 #include "base/compiler_specific.h"
 #include "base/feature_list.h"
 #include "base/files/file_util.h"
+#include "base/i18n/language_tag.h"
 #include "base/logging.h"
 #include "base/memory/raw_ptr_exclusion.h"
 #include "base/memory/scoped_refptr.h"
@@ -57,11 +60,12 @@ int CaptureCupsDestCallback(void* data, unsigned flags, cups_dest_t* dest) {
 
 }  // namespace
 
-PrintBackendCUPS::PrintBackendCUPS(const GURL& print_server_url,
-                                   http_encryption_t encryption,
-                                   bool blocking,
-                                   const std::string& locale)
-    : locale_(locale),
+PrintBackendCUPS::PrintBackendCUPS(
+    const GURL& print_server_url,
+    http_encryption_t encryption,
+    bool blocking,
+    std::optional<base::i18n::LanguageTag> locale)
+    : locale_(std::move(locale)),
       print_server_url_(print_server_url),
       cups_encryption_(encryption),
       blocking_(blocking) {}
@@ -228,8 +232,9 @@ mojom::ResultCode PrintBackendCUPS::GetPrinterSemanticCapsAndDefaults(
   }
 
   ScopedDestination dest = GetNamedDest(printer_name);
-  return ParsePpdCapabilities(dest.get(), locale_, printer_capabilities,
-                              printer_info)
+  return ParsePpdCapabilities(
+             dest.get(), locale_ ? locale_->tag_string() : std::string_view(),
+             printer_capabilities, printer_info)
              ? mojom::ResultCode::kSuccess
              : mojom::ResultCode::kFailed;
 }
@@ -273,12 +278,12 @@ bool PrintBackendCUPS::IsValidPrinter(const std::string& printer_name) {
 
 // static
 scoped_refptr<PrintBackend> PrintBackend::CreateInstanceImpl(
-    const std::string& locale) {
+    std::optional<base::i18n::LanguageTag> locale) {
   if (base::FeatureList::IsEnabled(features::kCupsIppPrintingBackend)) {
     return base::MakeRefCounted<PrintBackendCupsIpp>(CupsConnection::Create());
   }
   return base::MakeRefCounted<PrintBackendCUPS>(
-      GURL(), HTTP_ENCRYPT_NEVER, /*cups_blocking=*/false, locale);
+      GURL(), HTTP_ENCRYPT_NEVER, /*cups_blocking=*/false, std::move(locale));
 }
 
 int PrintBackendCUPS::GetDests(cups_dest_t** dests) {

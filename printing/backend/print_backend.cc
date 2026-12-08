@@ -8,6 +8,7 @@
 #include <string>
 #include <utility>
 
+#include "base/i18n/language_tag.h"
 #include "base/memory/scoped_refptr.h"
 #include "build/build_config.h"
 
@@ -267,9 +268,10 @@ PrintBackend::~PrintBackend() = default;
 
 // static
 scoped_refptr<PrintBackend> PrintBackend::CreateInstance(
-    const std::string& locale) {
-  return g_print_backend_for_test ? g_print_backend_for_test
-                                  : PrintBackend::CreateInstanceImpl(locale);
+    std::optional<base::i18n::LanguageTag> locale) {
+  return g_print_backend_for_test
+             ? g_print_backend_for_test
+             : PrintBackend::CreateInstanceImpl(std::move(locale));
 }
 
 // static

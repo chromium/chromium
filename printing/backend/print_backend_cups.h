@@ -8,10 +8,12 @@
 #include <cups/cups.h>
 
 #include <memory>
+#include <optional>
 #include <string>
 
 #include "base/component_export.h"
 #include "base/files/file_path.h"
+#include "base/i18n/language_tag.h"
 #include "printing/backend/cups_deleters.h"
 #include "printing/backend/print_backend.h"
 #include "printing/mojom/print.mojom.h"
@@ -26,7 +28,7 @@ class PrintBackendCUPS : public PrintBackend {
   PrintBackendCUPS(const GURL& print_server_url,
                    http_encryption_t encryption,
                    bool blocking,
-                   const std::string& locale);
+                   std::optional<base::i18n::LanguageTag> locale);
 
   // These static functions are exposed here for use in the tests.
   COMPONENT_EXPORT(PRINT_BACKEND)
@@ -65,7 +67,7 @@ class PrintBackendCUPS : public PrintBackend {
   // Wrapper around cupsGetNamedDest().
   ScopedDestination GetNamedDest(const std::string& printer_name);
 
-  const std::string locale_;
+  const std::optional<base::i18n::LanguageTag> locale_;
   const GURL print_server_url_;
   http_encryption_t cups_encryption_;
   const bool blocking_;

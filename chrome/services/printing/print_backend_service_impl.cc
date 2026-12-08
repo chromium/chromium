@@ -15,6 +15,7 @@
 #include "base/check.h"
 #include "base/containers/heap_array.h"
 #include "base/containers/span.h"
+#include "base/i18n/tag_converters.h"
 #include "base/logging.h"
 #include "base/memory/raw_ptr.h"
 #include "base/notreached.h"
@@ -445,7 +446,8 @@ void PrintBackendServiceImpl::Init(const std::string& locale) {
   // Common initialization for production and testing should instead reside in
   // `InitCommon()`.
   InitializeProcessForPrinting();
-  print_backend_ = PrintBackend::CreateInstance(locale);
+  print_backend_ = PrintBackend::CreateInstance(
+      base::i18n::GetLanguageTagFromString(locale));
 #if BUILDFLAG(IS_LINUX)
   // Test framework already initializes the UI, so this should not go in
   // `InitCommon()`.  Additionally, low-level Linux UI is not needed when tests

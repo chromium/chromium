@@ -14,6 +14,7 @@
 #include "base/compiler_specific.h"
 #include "base/containers/heap_array.h"
 #include "base/functional/bind.h"
+#include "base/i18n/tag_converters.h"
 #include "base/memory/free_deleter.h"
 #include "base/notimplemented.h"
 #include "base/strings/string_number_conversions.h"
@@ -103,13 +104,14 @@ void PrintingContextWin::AskUserForSettings(int max_pages,
 mojom::ResultCode PrintingContextWin::UseDefaultSettings() {
   DCHECK(!in_print_job_);
 
-  scoped_refptr<PrintBackend> backend =
-      PrintBackend::CreateInstance(delegate_->GetAppLocale());
+  scoped_refptr<PrintBackend> backend = PrintBackend::CreateInstance(
+      base::i18n::GetLanguageTagFromString(delegate_->GetAppLocale()));
   std::string default_printer_name;
   mojom::ResultCode result =
       backend->GetDefaultPrinterName(default_printer_name);
-  if (result != mojom::ResultCode::kSuccess)
+  if (result != mojom::ResultCode::kSuccess) {
     return result;
+  }
 
   std::wstring default_printer = base::UTF8ToWide(default_printer_name);
   if (!default_printer.empty()) {

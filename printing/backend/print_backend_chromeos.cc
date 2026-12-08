@@ -4,6 +4,9 @@
 
 #include "printing/backend/print_backend.h"
 
+#include <optional>
+
+#include "base/i18n/language_tag.h"
 #include "base/memory/ref_counted.h"
 #include "base/notreached.h"
 #include "printing/buildflags/buildflags.h"
@@ -74,7 +77,7 @@ bool PrintBackendChromeOS::IsValidPrinter(const std::string& printer_name) {
 
 // static
 scoped_refptr<PrintBackend> PrintBackend::CreateInstanceImpl(
-    const std::string& /*locale*/) {
+    std::optional<base::i18n::LanguageTag> /*locale*/) {
 #if BUILDFLAG(USE_CUPS)
   return base::MakeRefCounted<PrintBackendCupsIpp>(CupsConnection::Create());
 #else

@@ -10,11 +10,13 @@
 #include <wrl/client.h>
 
 #include <memory>
+#include <optional>
 #include <utility>
 #include <vector>
 
 #include "base/compiler_specific.h"
 #include "base/containers/heap_array.h"
+#include "base/i18n/language_tag.h"
 #include "base/logging.h"
 #include "base/memory/free_deleter.h"
 #include "base/numerics/safe_conversions.h"
@@ -618,7 +620,7 @@ void PrintBackendWin::SetPrintableAreaLoadedCallbackForTesting(
 
 // static
 scoped_refptr<PrintBackend> PrintBackend::CreateInstanceImpl(
-    const std::string& /*locale*/) {
+    std::optional<base::i18n::LanguageTag> /*locale*/) {
   return base::MakeRefCounted<PrintBackendWin>();
 }
 

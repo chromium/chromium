@@ -75,6 +75,7 @@ source_set("lib") {
     ]
 
     deps += [
+      "//base/i18n:language_tag",
       "//chrome/common/printing",
       "//components/crash/core/common",
       "//components/printing/common",

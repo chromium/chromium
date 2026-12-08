@@ -13,6 +13,7 @@
 #include <vector>
 
 #include "base/component_export.h"
+#include "base/i18n/language_tag.h"
 #include "base/memory/ref_counted.h"
 #include "base/memory/scoped_refptr.h"
 #include "build/build_config.h"
@@ -357,7 +358,8 @@ class COMPONENT_EXPORT(PRINT_BACKEND) PrintBackend
   virtual bool IsValidPrinter(const std::string& printer_name) = 0;
 
   // Allocates a print backend.
-  static scoped_refptr<PrintBackend> CreateInstance(const std::string& locale);
+  static scoped_refptr<PrintBackend> CreateInstance(
+      std::optional<base::i18n::LanguageTag> locale);
 
   // Test method to override the print backend for testing.  Caller should
   // retain ownership.
@@ -371,7 +373,7 @@ class COMPONENT_EXPORT(PRINT_BACKEND) PrintBackend
 
   // Provide the actual backend for CreateInstance().
   static scoped_refptr<PrintBackend> CreateInstanceImpl(
-      const std::string& locale);
+      std::optional<base::i18n::LanguageTag> locale);
 };
 
 }  // namespace printing

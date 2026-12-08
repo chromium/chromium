@@ -4,6 +4,8 @@
 
 #include "printing/backend/print_backend.h"
 
+#include <optional>
+
 #include "base/logging.h"
 #include "base/memory/scoped_refptr.h"
 #include "printing/mojom/print.mojom.h"
@@ -20,7 +22,7 @@ namespace printing {
 class PrintBackendTest : public testing::Test {
  public:
   void SetUp() override {
-    print_backend_ = PrintBackend::CreateInstance(/*locale=*/"");
+    print_backend_ = PrintBackend::CreateInstance(/*locale=*/std::nullopt);
   }
 
   PrintBackend* GetPrintBackend() { return print_backend_.get(); }

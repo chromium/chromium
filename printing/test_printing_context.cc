@@ -5,6 +5,7 @@
 #include "printing/test_printing_context.h"
 
 #include <memory>
+#include <optional>
 #include <utility>
 
 #include "base/check.h"
@@ -120,7 +121,7 @@ mojom::ResultCode TestPrintingContext::AskUserForSettingsImpl(
     // Pretend the user selected the default printer and used the default
     // settings for it.
     scoped_refptr<PrintBackend> print_backend =
-        PrintBackend::CreateInstance(/*locale=*/std::string());
+        PrintBackend::CreateInstance(/*locale=*/std::nullopt);
     std::string printer_name;
     if (print_backend->GetDefaultPrinterName(printer_name) !=
         mojom::ResultCode::kSuccess) {
@@ -144,11 +145,12 @@ mojom::ResultCode TestPrintingContext::UseDefaultSettings() {
     return mojom::ResultCode::kFailed;
 
   scoped_refptr<PrintBackend> print_backend =
-      PrintBackend::CreateInstance(/*locale=*/std::string());
+      PrintBackend::CreateInstance(/*locale=*/std::nullopt);
   std::string printer_name;
   mojom::ResultCode result = print_backend->GetDefaultPrinterName(printer_name);
-  if (result != mojom::ResultCode::kSuccess)
+  if (result != mojom::ResultCode::kSuccess) {
     return result;
+  }
   auto found = device_settings_.find(printer_name);
   if (found == device_settings_.end())
     return mojom::ResultCode::kFailed;

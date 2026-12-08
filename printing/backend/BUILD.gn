@@ -36,7 +36,10 @@ component("backend") {
   cflags = []
   defines = [ "IS_PRINT_BACKEND_IMPL" ]
 
-  public_deps = [ "//printing/buildflags" ]
+  public_deps = [
+    "//base/i18n:language_tag",
+    "//printing/buildflags",
+  ]
   deps = [
     "//base",
     "//build:chromeos_buildflags",

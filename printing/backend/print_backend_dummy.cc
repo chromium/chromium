@@ -8,6 +8,9 @@
 
 #include "printing/backend/print_backend.h"
 
+#include <optional>
+
+#include "base/i18n/language_tag.h"
 #include "printing/mojom/print.mojom.h"
 
 namespace printing {
@@ -55,7 +58,7 @@ class DummyPrintBackend : public PrintBackend {
 
 // static
 scoped_refptr<PrintBackend> PrintBackend::CreateInstanceImpl(
-    const std::string& /*locale*/) {
+    std::optional<base::i18n::LanguageTag> /*locale*/) {
   return base::MakeRefCounted<DummyPrintBackend>();
 }
 

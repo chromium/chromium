@@ -24,7 +24,11 @@
 
 namespace base {
 class TaskRunner;
+
+namespace i18n {
+class LanguageTag;
 }
+}  // namespace base
 
 namespace content {
 class WebContents;
@@ -57,12 +61,12 @@ class LocalPrinterHandlerDefault : public PrinterHandler {
 
  private:
   static PrinterList EnumeratePrintersOnBlockingTaskRunner(
-      const std::string& locale);
+      const base::i18n::LanguageTag& locale);
   static base::DictValue FetchCapabilitiesOnBlockingTaskRunner(
       const std::string& device_name,
-      const std::string& locale);
+      const base::i18n::LanguageTag& locale);
   static std::string GetDefaultPrinterOnBlockingTaskRunner(
-      const std::string& locale);
+      const base::i18n::LanguageTag& locale);
 
 #if BUILDFLAG(ENABLE_OOP_PRINTING)
   void OnDidGetDefaultPrinterNameFromPrintBackendService(

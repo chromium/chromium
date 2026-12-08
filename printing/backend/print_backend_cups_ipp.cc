@@ -7,9 +7,11 @@
 #include <cups/cups.h>
 
 #include <memory>
+#include <optional>
 #include <utility>
 #include <vector>
 
+#include "base/i18n/language_tag.h"
 #include "base/logging.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/strings/string_util.h"
@@ -124,7 +126,7 @@ bool PrintBackendCupsIpp::IsValidPrinter(const std::string& printer_name) {
 #if BUILDFLAG(IS_MAC)
 // static
 scoped_refptr<PrintBackend> PrintBackend::CreateInstanceImpl(
-    const std::string& locale) {
+    std::optional<base::i18n::LanguageTag> /*locale*/) {
   return base::MakeRefCounted<PrintBackendCupsIpp>(CupsConnection::Create());
 }
 #endif  // BUILDFLAG(IS_MAC)

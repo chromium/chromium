@@ -176,7 +176,12 @@ source_set("impl") {
     ]
   } else {
     sources += [ "local_printer_handler_default.cc" ]
-    deps += [ "//chrome/browser/resources/print_preview:resources" ]
+    deps += [
+      "//base/i18n:language_tag",
+      "//chrome/browser:global_features",
+      "//chrome/browser/resources/print_preview:resources",
+      "//components/application_locale_storage",
+    ]
   }
 }
 
