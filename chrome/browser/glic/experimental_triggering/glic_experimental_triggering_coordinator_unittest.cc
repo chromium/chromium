@@ -1852,6 +1852,66 @@ TEST_F(GlicExperimentalTriggeringCoordinatorOptInTest,
   EXPECT_EQ(*results[0].device_opt_in_result, DeviceOptInResult::kAccepted);
 }
 
+TEST_F(GlicExperimentalTriggeringCoordinatorOptInTest,
+       ResentOptInWhenUnavailable_CancelsPendingOptInAndCleansUpHandler) {
+  std::vector<ExperimentalTriggeringResponse> async_results;
+  auto record =
+      base::BindLambdaForTesting([&](ExperimentalTriggeringResponse response) {
+        if (response.device_opt_in_result.has_value()) {
+          async_results.push_back(std::move(response));
+        }
+      });
+
+  EXPECT_FALSE(
+      SendRequestWithCallback(CreateRequest(DeviceOptInRequest{}), record)
+          .has_value());
+  ASSERT_EQ(coordinator_->GetUpdatesHandlerMapSizeForTesting(), 1u);
+
+  policy::ScopedManagementServiceOverrideForTesting browser_management(
+      policy::ManagementServiceFactory::GetForProfile(profile_),
+      policy::EnterpriseManagementAuthority::CLOUD);
+  profile_->GetPrefs()->SetInteger(
+      glic::prefs::kGlicSparkPolicySettings,
+      static_cast<int>(glic::prefs::GlicSparkPolicyState::kDisabled));
+
+  auto sync_response =
+      SendRequestWithCallback(CreateRequest(DeviceOptInRequest{}), record);
+  ASSERT_TRUE(sync_response.has_value());
+  ASSERT_TRUE(sync_response->device_opt_in_result.has_value());
+  EXPECT_EQ(*sync_response->device_opt_in_result, DeviceOptInResult::kFailed);
+  EXPECT_EQ(coordinator_->GetUpdatesHandlerMapSizeForTesting(), 0u);
+
+  // Flush the pending opt-in callback and verify no duplicate response fires.
+  base::RunLoop run_loop;
+  base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+      FROM_HERE, run_loop.QuitClosure());
+  run_loop.Run();
+
+  EXPECT_TRUE(async_results.empty());
+}
+
+TEST_F(GlicExperimentalTriggeringCoordinatorOptInTest,
+       PendingOptInAcceptedWhenUnavailable_SendsFailedAndCleansUpHandler) {
+  base::test::TestFuture<ExperimentalTriggeringResponse> result_future;
+  EXPECT_FALSE(SendRequestWithCallback(CreateRequest(DeviceOptInRequest{}),
+                                       result_future.GetRepeatingCallback())
+                   .has_value());
+  ASSERT_EQ(coordinator_->GetUpdatesHandlerMapSizeForTesting(), 1u);
+
+  policy::ScopedManagementServiceOverrideForTesting browser_management(
+      policy::ManagementServiceFactory::GetForProfile(profile_),
+      policy::EnterpriseManagementAuthority::CLOUD);
+  profile_->GetPrefs()->SetInteger(
+      glic::prefs::kGlicSparkPolicySettings,
+      static_cast<int>(glic::prefs::GlicSparkPolicyState::kDisabled));
+
+  ASSERT_TRUE(result_future.Wait());
+  auto result = result_future.Take();
+  ASSERT_TRUE(result.device_opt_in_result.has_value());
+  EXPECT_EQ(*result.device_opt_in_result, DeviceOptInResult::kFailed);
+  EXPECT_EQ(coordinator_->GetUpdatesHandlerMapSizeForTesting(), 0u);
+}
+
 TEST_F(GlicExperimentalTriggeringCoordinatorTest,
        RecordsInitialMessageDeliveryLatency) {
   base::HistogramTester histogram_tester;
@@ -4300,6 +4360,64 @@ TEST_F(GlicExperimentalTriggeringCoordinatorCannotActOnWebTest,
   EXPECT_TRUE(feature_request_response->task_update->metadata.empty());
 }
 
+TEST_F(GlicExperimentalTriggeringCoordinatorCannotActOnWebTest,
+       OnProtoMessage_DeviceOptIn_OmittedVersionRejectedWhenUnavailable) {
+  components_sharing_message::GlicExperimentalTriggering proto;
+  proto.set_context_id(kTestContextId);
+  proto.mutable_task_metadata()->set_sender_sequence_number(7);
+  proto.mutable_request()->mutable_device_opt_in_request();
+  ASSERT_FALSE(proto.has_glic_experimental_triggering_version());
+
+  auto response = SendProtoMessage(proto);
+  ASSERT_TRUE(response.has_value());
+  EXPECT_FALSE(response->device_opt_in_result.has_value());
+  ASSERT_TRUE(response->task_update.has_value());
+  EXPECT_EQ(response->task_update->state, TaskUpdate::State::kFailed);
+  EXPECT_EQ(response->task_update->data,
+            "Rejected: version mismatch or unavailable.");
+  EXPECT_THAT(response->task_update->metadata,
+              ElementsAre(Pair("chrome_error_code", "ET_CANNOT_ACT_ON_WEB")));
+  EXPECT_EQ(coordinator_->GetUpdatesHandlerMapSizeForTesting(), 0u);
+  histogram_tester_.ExpectUniqueSample(
+      "Glic.ExperimentalTriggering.IncomingMessageResult."
+      "BrowserActuatorTransport",
+      GlicExperimentalTriggeringIncomingMessageResult::
+          kVersionMismatchOrUnavailable,
+      1);
+
+  // When disabled by Spark policy on a managed profile, the unversioned
+  // opt-in request is still rejected without misattributing to
+  // `ET_CANNOT_ACT_ON_WEB`.
+  policy::ScopedManagementServiceOverrideForTesting browser_management(
+      policy::ManagementServiceFactory::GetForProfile(profile_),
+      policy::EnterpriseManagementAuthority::CLOUD);
+  profile_->GetPrefs()->SetInteger(
+      glic::prefs::kGlicSparkPolicySettings,
+      static_cast<int>(glic::prefs::GlicSparkPolicyState::kDisabled));
+
+  auto spark_response = SendProtoMessage(proto);
+  ASSERT_TRUE(spark_response.has_value());
+  EXPECT_FALSE(spark_response->device_opt_in_result.has_value());
+  ASSERT_TRUE(spark_response->task_update.has_value());
+  EXPECT_EQ(spark_response->task_update->state, TaskUpdate::State::kFailed);
+  EXPECT_TRUE(spark_response->task_update->metadata.empty());
+  EXPECT_EQ(coordinator_->GetUpdatesHandlerMapSizeForTesting(), 0u);
+}
+
+TEST_F(GlicExperimentalTriggeringCoordinatorCannotActOnWebTest,
+       DeviceOptIn_RejectedWhenUnavailable) {
+  auto response = SendRequest(CreateRequest(DeviceOptInRequest{}));
+  ASSERT_TRUE(response.has_value());
+  ASSERT_TRUE(response->device_opt_in_result.has_value());
+  EXPECT_EQ(*response->device_opt_in_result, DeviceOptInResult::kFailed);
+  EXPECT_EQ(coordinator_->GetUpdatesHandlerMapSizeForTesting(), 0u);
+  histogram_tester_.ExpectUniqueSample(
+      "Glic.ExperimentalTriggering.IncomingMessageResult.SharingMessage",
+      GlicExperimentalTriggeringIncomingMessageResult::
+          kVersionMismatchOrUnavailable,
+      1);
+}
+
 TEST_F(GlicExperimentalTriggeringCoordinatorWithTabTest,
        ExecuteActions_SuccessAndStop) {
   auto* user_data = optimization_guide::DocumentIdentifierUserData::
@@ -5638,6 +5756,38 @@ TEST_F(GlicExperimentalTriggeringCoordinatorBackgroundOptInTest,
   auto result = update_future.Take();
   EXPECT_FALSE(is_background_opt_in_notification_showing());
   EXPECT_EQ(result.device_opt_in_result, DeviceOptInResult::kDeclined);
+  EXPECT_EQ(coordinator_->GetUpdatesHandlerMapSizeForTesting(), 0u);
+}
+
+TEST_F(GlicExperimentalTriggeringCoordinatorBackgroundOptInTest,
+       DeferredOptInFailsWhenTriggeringBecomesUnavailable) {
+  base::test::TestFuture<ExperimentalTriggeringResponse> update_future;
+  EXPECT_FALSE(SendOptInRequest(update_future).has_value());
+  EXPECT_TRUE(is_background_opt_in_notification_showing());
+
+  // Even if the user's opt-in prefs become satisfied while backgrounded,
+  // unavailability must fail the deferred request instead of accepting it.
+  // Call OptIn() before disabling Spark policy since OptIn() enables it.
+  OptIn();
+  policy::ScopedManagementServiceOverrideForTesting browser_management(
+      policy::ManagementServiceFactory::GetForProfile(profile_),
+      policy::EnterpriseManagementAuthority::CLOUD);
+  profile_->GetPrefs()->SetInteger(
+      glic::prefs::kGlicSparkPolicySettings,
+      static_cast<int>(glic::prefs::GlicSparkPolicyState::kDisabled));
+  auto* glic_service =
+      GlicKeyedServiceFactory::GetGlicKeyedService(profile_, /*create=*/false);
+  ASSERT_TRUE(glic_service);
+  ASSERT_EQ(glic_service->enabling().GetExperimentalTriggeringState(),
+            syncer::DeviceInfo::GlicExperimentalTriggeringState::kUnavailable);
+  ASSERT_EQ(glic_service->enabling().GetRequiredExperimentalOptIn(),
+            RequiredExperimentalOptIn::kNotNeeded);
+
+  ForegroundChrome();
+
+  auto result = update_future.Take();
+  EXPECT_FALSE(is_background_opt_in_notification_showing());
+  EXPECT_EQ(result.device_opt_in_result, DeviceOptInResult::kFailed);
   EXPECT_EQ(coordinator_->GetUpdatesHandlerMapSizeForTesting(), 0u);
 }
 
