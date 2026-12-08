@@ -34,9 +34,12 @@ interface PageHandlerFactory {
 // The WebUI renderer (caller) uses this to interact with the browser
 // process (callee).
 interface PageHandler {
-  // Returns stored Launchpad tasks along with generation state and completion
+  // Returns Launchpad tasks along with generation state and completion
   // metadata, or empty tasks and default metadata when `LaunchpadService` is
-  // unavailable.
+  // unavailable. When `kEnableFetchTasksCooldown` is enabled (disabled by
+  // default) and the local cooldown has elapsed, fetches tasks from the
+  // server and pushes updated tasks and changed metadata via
+  // `Page.OnTasksChanged` and `Page.OnTasksGenerationStateChanged`.
   [RuntimeFeature=launchpad.mojom.features.kLaunchpad]
   GetTasks()
       => (array<LaunchpadTask> tasks, TasksGenerationMetadata metadata);
@@ -49,9 +52,9 @@ interface PageHandler {
   GenerateTasks() => (bool success);
 
   // Updates the `status` of the Launchpad task identified by `task_id`.
-  // Returns `false` if `task_id` is empty, not found, task generation is in
-  // flight, or `LaunchpadService` is unavailable. When the status changes,
-  // updated tasks are pushed via `Page.OnTasksChanged`.
+  // Returns `false` if `task_id` is empty, not found, a task fetch or
+  // generation is in flight, or `LaunchpadService` is unavailable. When the
+  // status changes, updated tasks are pushed via `Page.OnTasksChanged`.
   [RuntimeFeature=launchpad.mojom.features.kLaunchpad]
   UpdateTaskStatus(string task_id, TaskStatus status) => (bool success);
 

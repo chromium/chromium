@@ -13,6 +13,7 @@
 #include <vector>
 
 #include "base/check_deref.h"
+#include "base/check_op.h"
 #include "base/containers/to_vector.h"
 #include "base/feature_list.h"
 #include "base/functional/bind.h"
@@ -26,6 +27,7 @@
 #include "chrome/browser/glic/public/glic_invoke_options.h"
 #include "chrome/browser/glic/public/glic_keyed_service.h"
 #include "chrome/browser/glic/public/glic_passkeys.h"
+#include "chrome/browser/launchpad/features.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/common/chrome_features.h"
 #include "components/personal_context/core/personal_context_service.h"
@@ -266,6 +268,23 @@ void FetchAutoTodos(
       request_metadata, /*options=*/{}, std::move(callback));
 }
 
+void RunFilteredTaskCallback(TasksStore::GetAllTasksCallback callback,
+                             std::vector<LaunchpadTask> tasks) {
+  FilterExpiredTasks(tasks);
+  std::move(callback).Run(std::move(tasks));
+}
+
+void RunFetchCallbacks(base::WeakPtr<LaunchpadService> weak_this,
+                       std::vector<TasksStore::GetAllTasksCallback> callbacks,
+                       std::vector<LaunchpadTask> result) {
+  FilterExpiredTasks(result);
+  for (auto& callback : callbacks) {
+    if (!weak_this) {
+      return;
+    }
+    std::move(callback).Run(result);
+  }
+}
 }  // namespace
 
 LaunchpadService::LaunchpadService(
@@ -281,9 +300,13 @@ void LaunchpadService::Shutdown() {
   generation_metadata_.is_generating = false;
   ++generation_state_epoch_;
   ++tasks_epoch_;
+  fetch_weak_factory_.InvalidateWeakPtrs();
   weak_factory_.InvalidateWeakPtrs();
+  local_status_overrides_.clear();
   std::vector<GenerateTasksCallback> generate_callbacks =
       std::exchange(pending_generate_callbacks_, {});
+  std::vector<TasksStore::GetAllTasksCallback> fetch_callbacks =
+      std::exchange(pending_fetch_callbacks_, {});
 }
 
 void LaunchpadService::AddObserver(Observer* observer) {
@@ -308,6 +331,10 @@ void LaunchpadService::GenerateTasks(GenerateTasksCallback callback) {
   if (request_state_ == RequestState::kGenerating) {
     return;
   }
+
+  // Cancel any in-flight fetch so a stale read response cannot overwrite the
+  // manual regeneration.
+  fetch_weak_factory_.InvalidateWeakPtrs();
 
   request_state_ = RequestState::kGenerating;
   generation_metadata_.is_generating = true;
@@ -337,17 +364,37 @@ const TasksGenerationMetadata& LaunchpadService::GetGenerationMetadata() const {
 }
 
 void LaunchpadService::GetAllTasks(TasksStore::GetAllTasksCallback callback) {
-  if (request_state_ == RequestState::kShutDown) {
+  switch (request_state_) {
+    case RequestState::kShutDown:
+      return;
+    case RequestState::kFetching:
+      pending_fetch_callbacks_.push_back(std::move(callback));
+      return;
+    case RequestState::kGenerating:
+      tasks_store_.GetAllTasks(
+          base::BindOnce(&RunFilteredTaskCallback, std::move(callback)));
+      return;
+    case RequestState::kIdle:
+      break;
+  }
+  if (!ShouldFetchTasks()) {
+    tasks_store_.GetAllTasks(
+        base::BindOnce(&RunFilteredTaskCallback, std::move(callback)));
     return;
   }
-  // TODO(b/586300169): Read from server cache when implemented.
-  tasks_store_.GetAllTasks(base::BindOnce(
-      [](TasksStore::GetAllTasksCallback callback,
-         std::vector<LaunchpadTask> tasks) {
-        FilterExpiredTasks(tasks);
-        std::move(callback).Run(std::move(tasks));
-      },
-      std::move(callback)));
+
+  request_state_ = RequestState::kFetching;
+  pending_fetch_callbacks_.push_back(std::move(callback));
+
+  base::ScopedClosureRunner dropped_cleanup(
+      base::BindOnce(&LaunchpadService::ResolvePendingFetchFromCache,
+                     fetch_weak_factory_.GetWeakPtr()));
+  FetchAutoTodos(
+      *personal_context_service_,
+      personal_context::proto::AutoTodosRequest::FETCH_MODE_CACHE_OR_GENERATE,
+      base::BindOnce(&LaunchpadService::OnTasksFetched,
+                     fetch_weak_factory_.GetWeakPtr(),
+                     std::move(dropped_cleanup)));
 }
 
 void LaunchpadService::GetAllTasksWithMetadata(
@@ -384,7 +431,8 @@ void LaunchpadService::UpdateTaskStatus(
   tasks_store_.UpdateTaskStatus(
       task_id, status,
       base::BindOnce(&LaunchpadService::OnTaskStatusUpdated,
-                     weak_factory_.GetWeakPtr(), std::move(callback)));
+                     weak_factory_.GetWeakPtr(), task_id, status,
+                     std::move(callback)));
 }
 
 bool LaunchpadService::RunTask(const std::string& prompt,
@@ -418,7 +466,7 @@ bool LaunchpadService::RunTask(const std::string& prompt,
 
 // static
 bool LaunchpadService::CanActOnWeb(Profile* profile) {
-  if (!profile || !base::FeatureList::IsEnabled(features::kGlicActor) ||
+  if (!profile || !base::FeatureList::IsEnabled(::features::kGlicActor) ||
       !glic::GlicEnabling::IsEnabledForProfile(profile)) {
     return false;
   }
@@ -428,32 +476,110 @@ bool LaunchpadService::CanActOnWeb(Profile* profile) {
          glic_service->actor_policy_checker().CanActOnWeb();
 }
 
+bool LaunchpadService::ShouldFetchTasks() const {
+  CHECK_EQ(request_state_, RequestState::kIdle);
+  if (!base::FeatureList::IsEnabled(features::kLaunchpad) ||
+      !features::kEnableFetchTasksCooldown.Get()) {
+    return false;
+  }
+  if (last_fetch_time_.is_null()) {
+    return true;
+  }
+  const base::TimeDelta elapsed = base::TimeTicks::Now() - last_fetch_time_;
+  return elapsed >= features::kFetchTasksCooldown.Get();
+}
+
 void LaunchpadService::OnTasksGenerated(
     base::ScopedClosureRunner dropped_cleanup,
     personal_context::FetchContextResult result) {
   std::ignore = dropped_cleanup.Release();
-  personal_context::proto::AutoTodosResponse response;
-  if (!result.response.has_value() ||
-      !response.ParseFromString(result.response->value())) {
+  std::optional<base::Time> last_generation_time;
+  if (!UpdateTasksFromResult(result, /*apply_local_overrides=*/false,
+                             &last_generation_time)) {
     CompleteTaskGeneration(std::nullopt, std::nullopt);
     return;
   }
 
-  // Clear previously cached tasks as we perform a fresh regeneration on each
-  // trigger.
+  tasks_store_.GetAllTasks(
+      base::BindOnce(&LaunchpadService::OnGeneratedTasksStored,
+                     weak_factory_.GetWeakPtr(), last_generation_time));
+}
+
+void LaunchpadService::OnTasksFetched(
+    base::ScopedClosureRunner dropped_cleanup,
+    personal_context::FetchContextResult result) {
+  std::ignore = dropped_cleanup.Release();
+  std::optional<base::Time> last_generation_time;
+  if (!UpdateTasksFromResult(result, /*apply_local_overrides=*/true,
+                             &last_generation_time)) {
+    ResolvePendingFetchFromCache();
+    return;
+  }
+
+  tasks_store_.GetAllTasks(
+      base::BindOnce(&LaunchpadService::OnFetchedTasksStored,
+                     fetch_weak_factory_.GetWeakPtr(), last_generation_time));
+}
+
+std::vector<TasksStore::GetAllTasksCallback>
+LaunchpadService::TakePendingFetchCallbacks() {
+  if (request_state_ == RequestState::kFetching) {
+    request_state_ = RequestState::kIdle;
+  }
+  fetch_weak_factory_.InvalidateWeakPtrs();
+  return std::exchange(pending_fetch_callbacks_, {});
+}
+
+void LaunchpadService::ResolvePendingFetchFromCache() {
+  std::vector<TasksStore::GetAllTasksCallback> fetch_callbacks =
+      TakePendingFetchCallbacks();
+  tasks_store_.GetAllTasks(base::BindOnce(&RunFetchCallbacks,
+                                          weak_factory_.GetWeakPtr(),
+                                          std::move(fetch_callbacks)));
+}
+
+bool LaunchpadService::UpdateTasksFromResult(
+    const personal_context::FetchContextResult& result,
+    bool apply_local_overrides,
+    std::optional<base::Time>* out_last_generation_time) {
+  if (!result.response.has_value()) {
+    return false;
+  }
+  personal_context::proto::AutoTodosResponse response;
+  if (!response.ParseFromString(result.response->value())) {
+    return false;
+  }
+
+  last_fetch_time_ = base::TimeTicks::Now();
+
+  // Clear previously cached tasks as we perform a fresh replacement on each
+  // fetch.
   tasks_store_.Clear(base::DoNothing());
 
-  std::optional<base::Time> last_generation_time =
-      ExtractLastGenerationTime(response);
+  *out_last_generation_time = ExtractLastGenerationTime(response);
   std::vector<LaunchpadTask> tasks =
       base::ToVector(response.todos(), &ToLaunchpadTask);
+
+  if (apply_local_overrides) {
+    if (!local_status_overrides_.empty()) {
+      base::flat_map<std::string, LaunchpadTask::Status> retained_overrides;
+      for (LaunchpadTask& task : tasks) {
+        if (auto it = local_status_overrides_.find(task.id);
+            it != local_status_overrides_.end()) {
+          task.status = it->second;
+          retained_overrides.emplace(task.id, it->second);
+        }
+      }
+      local_status_overrides_ = std::move(retained_overrides);
+    }
+  } else {
+    local_status_overrides_.clear();
+  }
   FilterExpiredTasks(tasks);
 
   tasks_store_.AddAllTasks(tasks, base::DoNothing());
   ++tasks_epoch_;
-  tasks_store_.GetAllTasks(
-      base::BindOnce(&LaunchpadService::OnGeneratedTasksStored,
-                     weak_factory_.GetWeakPtr(), last_generation_time));
+  return true;
 }
 
 void LaunchpadService::OnGeneratedTasksStored(
@@ -462,11 +588,39 @@ void LaunchpadService::OnGeneratedTasksStored(
   CompleteTaskGeneration(std::move(stored_tasks), last_generation_time);
 }
 
+void LaunchpadService::OnFetchedTasksStored(
+    std::optional<base::Time> last_generation_time,
+    std::vector<LaunchpadTask> stored_tasks) {
+  std::vector<TasksStore::GetAllTasksCallback> fetch_callbacks =
+      TakePendingFetchCallbacks();
+  const bool metadata_changed =
+      generation_metadata_.last_generation_time != last_generation_time ||
+      generation_metadata_.has_error;
+  generation_metadata_.last_generation_time = last_generation_time;
+  generation_metadata_.has_error = false;
+  const uint64_t state_epoch =
+      metadata_changed ? ++generation_state_epoch_ : generation_state_epoch_;
+  base::WeakPtr<LaunchpadService> weak_this = weak_factory_.GetWeakPtr();
+  FilterExpiredTasks(stored_tasks);
+  if (!NotifyTasksChanged(stored_tasks)) {
+    return;
+  }
+  if (metadata_changed && !NotifyGenerationStateChanged(state_epoch)) {
+    return;
+  }
+  if (weak_this) {
+    RunFetchCallbacks(weak_this, std::move(fetch_callbacks),
+                      std::move(stored_tasks));
+  }
+}
+
 void LaunchpadService::CompleteTaskGeneration(
     std::optional<std::vector<LaunchpadTask>> result,
     std::optional<base::Time> last_generation_time) {
   std::vector<GenerateTasksCallback> callbacks =
       std::exchange(pending_generate_callbacks_, {});
+  std::vector<TasksStore::GetAllTasksCallback> fetch_callbacks =
+      std::exchange(pending_fetch_callbacks_, {});
   base::WeakPtr<LaunchpadService> weak_this = weak_factory_.GetWeakPtr();
   if (request_state_ == RequestState::kGenerating) {
     request_state_ = RequestState::kIdle;
@@ -484,6 +638,17 @@ void LaunchpadService::CompleteTaskGeneration(
       return;
     }
   }
+  if (!weak_this) {
+    return;
+  }
+  if (!fetch_callbacks.empty()) {
+    if (result.has_value()) {
+      RunFetchCallbacks(weak_this, std::move(fetch_callbacks), *result);
+    } else {
+      tasks_store_.GetAllTasks(base::BindOnce(&RunFetchCallbacks, weak_this,
+                                              std::move(fetch_callbacks)));
+    }
+  }
   for (auto& callback : callbacks) {
     if (!weak_this) {
       break;
@@ -493,6 +658,8 @@ void LaunchpadService::CompleteTaskGeneration(
 }
 
 void LaunchpadService::OnTaskStatusUpdated(
+    const std::string& task_id,
+    LaunchpadTask::Status status,
     TasksStore::OperationCallback callback,
     TasksStore::UpdateStatusResult result) {
   switch (result) {
@@ -504,6 +671,7 @@ void LaunchpadService::OnTaskStatusUpdated(
       return;
     case TasksStore::UpdateStatusResult::kUpdated:
       ++tasks_epoch_;
+      local_status_overrides_.insert_or_assign(task_id, status);
       tasks_store_.GetAllTasks(
           base::BindOnce(&LaunchpadService::OnTasksRetrievedAfterStatusUpdate,
                          weak_factory_.GetWeakPtr(), std::move(callback)));

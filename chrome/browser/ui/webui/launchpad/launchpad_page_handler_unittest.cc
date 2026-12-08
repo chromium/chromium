@@ -15,6 +15,7 @@
 #include "base/memory/raw_ptr.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/test/gmock_callback_support.h"
+#include "base/test/gmock_move_support.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/test_future.h"
 #include "base/time/time.h"
@@ -117,8 +118,12 @@ personal_context::proto::Any SerializeAutoTodosResponse(
 
 class LaunchpadPageHandlerTest : public ChromeRenderViewHostTestHarness {
  protected:
-  void SetUp() override {
+  virtual void InitFeatures() {
     feature_list_.InitAndEnableFeature(launchpad::features::kLaunchpad);
+  }
+
+  void SetUp() override {
+    InitFeatures();
 
     profile_manager_ = std::make_unique<TestingProfileManager>(
         TestingBrowserProcess::GetGlobal());
@@ -233,6 +238,16 @@ class LaunchpadPageHandlerTest : public ChromeRenderViewHostTestHarness {
         profile_manager_->profile_manager(), &glic_profile_manager_,
         /*contextual_cueing_service=*/nullptr,
         /*actor_keyed_service=*/nullptr);
+  }
+};
+
+class LaunchpadPageHandlerCooldownEnabledTest
+    : public LaunchpadPageHandlerTest {
+ protected:
+  void InitFeatures() override {
+    feature_list_.InitAndEnableFeatureWithParameters(
+        launchpad::features::kLaunchpad,
+        {{launchpad::features::kEnableFetchTasksCooldown.name, "true"}});
   }
 };
 
@@ -564,6 +579,109 @@ TEST_F(LaunchpadPageHandlerTest,
   GetTasksFuture get_future;
   remote_->GetTasks(get_future.GetCallback());
   EXPECT_FALSE(get_future.Get<1>().last_generation_time.has_value());
+}
+
+TEST_F(LaunchpadPageHandlerCooldownEnabledTest,
+       GetTasks_ColdStartFetchesWhenCooldownEnabled) {
+  EXPECT_CALL(
+      *mock_personal_context_service_,
+      FetchContext(personal_context::proto::CONTEXT_MEMORY_FEATURE_AUTO_TODOS,
+                   _, _, _))
+      .WillOnce(RunOnceCallback<3>(personal_context::FetchContextResult(
+          base::ok(SerializeAutoTodosResponse(
+              personal_context::proto::AutoTodosResponse())))));
+  EXPECT_CALL(mock_page_, OnTasksChanged(testing::IsEmpty()));
+
+  GetTasksFuture get_future;
+  remote_->GetTasks(get_future.GetCallback());
+  EXPECT_TRUE(get_future.Get<0>().empty());
+  const launchpad::TasksGenerationMetadata& metadata = get_future.Get<1>();
+  EXPECT_FALSE(metadata.is_generating);
+  EXPECT_FALSE(metadata.last_generation_time.has_value());
+  EXPECT_FALSE(metadata.has_error);
+  mock_page_.Flush();
+}
+
+TEST_F(LaunchpadPageHandlerCooldownEnabledTest,
+       GetTasks_ReturnsPostGenerationMetadataWhenSupersededByGenerateTasks) {
+  personal_context::FetchContextCallback fetch_callback;
+  personal_context::FetchContextCallback generate_callback;
+  {
+    testing::InSequence seq;
+    EXPECT_CALL(
+        *mock_personal_context_service_,
+        FetchContext(personal_context::proto::CONTEXT_MEMORY_FEATURE_AUTO_TODOS,
+                     _, _, _))
+        .WillOnce(MoveArg<3>(&fetch_callback));
+    EXPECT_CALL(
+        *mock_personal_context_service_,
+        FetchContext(personal_context::proto::CONTEXT_MEMORY_FEATURE_AUTO_TODOS,
+                     _, _, _))
+        .WillOnce(MoveArg<3>(&generate_callback));
+  }
+
+  GetTasksFuture get_future;
+  remote_->GetTasks(get_future.GetCallback());
+  remote_.FlushForTesting();
+  EXPECT_FALSE(get_future.IsReady());
+  ASSERT_TRUE(fetch_callback);
+
+  GenerateTasksFuture generate_future;
+  remote_->GenerateTasks(generate_future.GetCallback());
+  remote_.FlushForTesting();
+  ASSERT_TRUE(generate_callback);
+
+  personal_context::proto::AutoTodosResponse response;
+  response.mutable_last_generation_time()->set_seconds(1700000500);
+  const base::Time expected_generation_time =
+      base::Time::UnixEpoch() + base::Seconds(1700000500);
+  response.add_todos()->set_id("task_new");
+  std::move(generate_callback)
+      .Run(personal_context::FetchContextResult(
+          base::ok(SerializeAutoTodosResponse(response))));
+
+  EXPECT_TRUE(generate_future.Get());
+  ASSERT_EQ(1u, get_future.Get<0>().size());
+  EXPECT_EQ("task_new", get_future.Get<0>()[0].id);
+  EXPECT_FALSE(get_future.Get<1>().is_generating);
+  EXPECT_EQ(expected_generation_time, get_future.Get<1>().last_generation_time);
+  EXPECT_FALSE(get_future.Get<1>().has_error);
+
+  // Stale fetch completes afterwards and is ignored.
+  EXPECT_CALL(mock_page_, OnTasksChanged(_)).Times(0);
+  EXPECT_CALL(mock_page_, OnTasksGenerationStateChanged(_)).Times(0);
+  personal_context::proto::AutoTodosResponse stale_response;
+  stale_response.add_todos()->set_id("task_stale");
+  std::move(fetch_callback)
+      .Run(personal_context::FetchContextResult(
+          base::ok(SerializeAutoTodosResponse(stale_response))));
+  mock_page_.Flush();
+}
+
+TEST_F(LaunchpadPageHandlerCooldownEnabledTest,
+       GetTasks_ServiceShutDownMidFetchResolvesWithDefaults) {
+  personal_context::FetchContextCallback fetch_callback;
+  EXPECT_CALL(
+      *mock_personal_context_service_,
+      FetchContext(personal_context::proto::CONTEXT_MEMORY_FEATURE_AUTO_TODOS,
+                   _, _, _))
+      .WillOnce(MoveArg<3>(&fetch_callback));
+
+  GetTasksFuture get_future;
+  remote_->GetTasks(get_future.GetCallback());
+  remote_.FlushForTesting();
+  EXPECT_FALSE(get_future.IsReady());
+  ASSERT_TRUE(fetch_callback);
+
+  launchpad::LaunchpadService* service =
+      LaunchpadServiceFactory::GetForProfile(profile());
+  ASSERT_TRUE(service);
+  service->Shutdown();
+
+  EXPECT_TRUE(get_future.Get<0>().empty());
+  EXPECT_FALSE(get_future.Get<1>().is_generating);
+  EXPECT_FALSE(get_future.Get<1>().last_generation_time.has_value());
+  EXPECT_FALSE(get_future.Get<1>().has_error);
 }
 
 TEST_F(LaunchpadPageHandlerTest, NullServiceHandledGracefully) {

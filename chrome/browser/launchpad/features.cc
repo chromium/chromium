@@ -4,9 +4,23 @@
 
 #include "chrome/browser/launchpad/features.h"
 
+#include "base/time/time.h"
+
 namespace launchpad::features {
 
 // The maximum number of tasks stored in the in-memory `TasksStore`.
 BASE_FEATURE_PARAM(size_t, kMaxTasksCacheSize, &kLaunchpad, 150);
+
+// Enables cooldown-based server fetches when reading tasks via `GetAllTasks()`.
+BASE_FEATURE_PARAM(bool, kEnableFetchTasksCooldown, &kLaunchpad, false);
+
+// Cooldown duration during which `LaunchpadService::GetAllTasks()` reads
+// from the client in-memory cache. When no fetch has occurred yet or at least
+// this duration has elapsed since the last successful fetch or generation,
+// tasks are fetched from server-side storage.
+BASE_FEATURE_PARAM(base::TimeDelta,
+                   kFetchTasksCooldown,
+                   &kLaunchpad,
+                   base::Minutes(3));
 
 }  // namespace launchpad::features

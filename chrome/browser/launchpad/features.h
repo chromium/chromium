@@ -8,12 +8,15 @@
 #include <cstddef>
 
 #include "base/metrics/field_trial_params.h"
+#include "base/time/time.h"
 #include "chrome/browser/launchpad/mojom/features.mojom-features.h"
 
 namespace launchpad::features {
 
 using launchpad::mojom::features::kLaunchpad;
 BASE_DECLARE_FEATURE_PARAM(size_t, kMaxTasksCacheSize);
+BASE_DECLARE_FEATURE_PARAM(bool, kEnableFetchTasksCooldown);
+BASE_DECLARE_FEATURE_PARAM(base::TimeDelta, kFetchTasksCooldown);
 
 }  // namespace launchpad::features
 
