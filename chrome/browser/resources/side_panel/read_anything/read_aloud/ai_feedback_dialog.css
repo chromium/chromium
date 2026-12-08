@@ -71,3 +71,9 @@
 .reason-checkbox:hover {
   background-color: var(--cr-hover-background-color);
 }
+
+@media print {
+  :host {
+    display: none;
+  }
+}

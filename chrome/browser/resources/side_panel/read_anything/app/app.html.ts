@@ -116,5 +116,11 @@ export function getHtml(this: AppElement) {
 <language-toast id="languageToast" show-errors
     .numAvailableVoices="${this.availableVoices_.length}">
 </language-toast>
+${this.showAiFeedbackDialog_ ? html`
+  <ai-feedback-dialog class="notranslate" translate="no"
+      @ai-feedback-submitted="${this.onAiFeedbackSubmitted_}"
+      @close="${this.onAiFeedbackDialogClose_}">
+  </ai-feedback-dialog>
+` : ''}
 <!--_html_template_end_-->`;
 }

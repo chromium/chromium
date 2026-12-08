@@ -7,6 +7,7 @@ import '/strings.m.js';
 import '//read-anything-side-panel.top-chrome/shared/sp_empty_state.js';
 import '//resources/cr_elements/cr_button/cr_button.js';
 import '//resources/cr_elements/cr_toast/cr_toast.js';
+import '../read_aloud/ai_feedback_dialog.js';
 import '../read_aloud/ai_playback_header.js';
 import '../read_aloud/language_toast.js';
 
@@ -29,6 +30,7 @@ import {LineFocusType} from '../content/read_anything_types.js';
 import type {LineFocusMovement, LineFocusStyle} from '../content/read_anything_types.js';
 import {SelectionController} from '../content/selection_controller.js';
 import {RATE_OPTIONS} from '../menus/rate_menu.js';
+import type {AiFeedbackSubmittedDetail} from '../read_aloud/ai_feedback_dialog.js';
 import {AiPlaybackController} from '../read_aloud/ai_playback_controller.js';
 import type {AiPlaybackListener} from '../read_aloud/ai_playback_controller.js';
 import {AiFeedbackState} from '../read_aloud/ai_playback_types.js';
@@ -118,6 +120,7 @@ export class AppElement extends AppElementBase implements SpeechListener,
       isHidingContentForTranslation_: {type: Boolean},
       isAiPlaybackActive_: {type: Boolean},
       aiFeedbackState_: {type: String},
+      showAiFeedbackDialog_: {type: Boolean},
     };
   }
 
@@ -132,6 +135,7 @@ export class AppElement extends AppElementBase implements SpeechListener,
   protected accessor isReadAnythingPinned_: boolean = false;
   protected accessor isAiPlaybackActive_: boolean = false;
   protected accessor aiFeedbackState_: AiFeedbackState = AiFeedbackState.NONE;
+  protected accessor showAiFeedbackDialog_: boolean = false;
   protected readonly isAiPlaybackUiEnabled_: boolean;
   private isReadAnythingImprovedUiEnabled_: boolean = false;
 
@@ -232,8 +236,7 @@ export class AppElement extends AppElementBase implements SpeechListener,
     this.isReadAnythingImprovedUiEnabled_ =
         this.visualBrowserProxy_.isReadAnythingImprovedUiEnabled();
     this.isAiPlaybackUiEnabled_ = this.aiPlaybackController_.isEnabled();
-    this.isAiPlaybackActive_ = this.aiPlaybackController_.isActive();
-    this.aiFeedbackState_ = this.aiPlaybackController_.getFeedbackState();
+    this.onAiPlaybackStateChange();
   }
 
   override connectedCallback() {
@@ -528,8 +531,11 @@ export class AppElement extends AppElementBase implements SpeechListener,
   private onPresentationStateReceived_(
       presentationState: ReadAnythingWebUiOwner) {
     this.presentationState_ = presentationState;
-    this.logger_.setHidden(
-        presentationState === ReadAnythingWebUiOwner.kController);
+    const isHidden = presentationState === ReadAnythingWebUiOwner.kController;
+    this.logger_.setHidden(isHidden);
+    if (isHidden) {
+      this.aiPlaybackController_.closeFeedbackDialog();
+    }
   }
 
   protected onLanguageMenuOpen_() {
@@ -847,6 +853,8 @@ export class AppElement extends AppElementBase implements SpeechListener,
   onAiPlaybackStateChange(): void {
     this.isAiPlaybackActive_ = this.aiPlaybackController_.isActive();
     this.aiFeedbackState_ = this.aiPlaybackController_.getFeedbackState();
+    this.showAiFeedbackDialog_ =
+        this.aiPlaybackController_.isFeedbackDialogOpen();
   }
 
   protected onAiPlaybackToggle_() {
@@ -860,8 +868,27 @@ export class AppElement extends AppElementBase implements SpeechListener,
 
   protected onAiThumbsDownClick_(event: Event) {
     event.stopPropagation();
-    // TODO(crbug.com/519191810): Open <ai-feedback-dialog> to collect negative
-    // feedback reasons before submitting.
+    this.aiPlaybackController_.openFeedbackDialog();
+  }
+
+  protected onAiFeedbackDialogClose_(event: Event) {
+    event.stopPropagation();
+    if (!(event.currentTarget instanceof Element) ||
+        !event.currentTarget.isConnected) {
+      return;
+    }
+    this.aiPlaybackController_.closeFeedbackDialog();
+  }
+
+  protected onAiFeedbackSubmitted_(
+      event: CustomEvent<AiFeedbackSubmittedDetail>) {
+    event.stopPropagation();
+    if (!(event.currentTarget instanceof Element) ||
+        !event.currentTarget.isConnected) {
+      return;
+    }
+    this.aiPlaybackController_.submitNegativeFeedback(
+        event.detail.reasons, event.detail.otherText);
   }
 
   protected onHighlightChange_(

@@ -2861,7 +2861,7 @@ void ReadAnythingAppController::SendAiPlaybackFeedback(
                        std::ranges::contains(reasons, "offensive-content"),
                        std::ranges::contains(reasons, "technical-issue"));
   // LINT.ThenChange(
-  //     //chrome/browser/resources/side_panel/read_anything/read_aloud/ai_feedback_dialog.ts:AiNegativeFeedbackReason,
+  //     //chrome/browser/resources/side_panel/read_anything/read_aloud/ai_playback_types.ts:AiNegativeFeedbackReason,
   //     //chrome/common/read_anything/read_anything.mojom:AiPlaybackNegativeFeedbackReasons
   // )
   if (*mojo_reasons == MojoReasons()) {

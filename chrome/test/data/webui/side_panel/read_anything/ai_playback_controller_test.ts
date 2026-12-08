@@ -2,7 +2,7 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-import {AiFeedbackState} from 'chrome-untrusted://read-anything-side-panel.top-chrome/read_anything.js';
+import {AiFeedbackState, AiNegativeFeedbackReason} from 'chrome-untrusted://read-anything-side-panel.top-chrome/read_anything.js';
 import type {AiPlaybackController, AiPlaybackListener} from 'chrome-untrusted://read-anything-side-panel.top-chrome/read_anything.js';
 import {assertDeepEquals, assertEquals, assertFalse, assertTrue} from 'chrome-untrusted://webui-test/chai_assert.js';
 
@@ -119,30 +119,81 @@ suite('AiPlaybackController', () => {
     assertEquals(0, audioBrowserProxy.getCallCount('sendAiPlaybackFeedback'));
   });
 
-  test('ignores positive feedback when inactive', () => {
+  test('ignores feedback actions when inactive', () => {
     initController(/*experimentalPlaybackUiEnabled=*/ false);
     controller.submitPositiveFeedback();
+    controller.openFeedbackDialog();
     assertEquals(AiFeedbackState.NONE, controller.getFeedbackState());
+    assertFalse(controller.isFeedbackDialogOpen());
     assertEquals(0, stateChangeCount);
     assertEquals(0, audioBrowserProxy.getCallCount('sendAiPlaybackFeedback'));
 
     initController(/*experimentalPlaybackUiEnabled=*/ true);
     controller.submitPositiveFeedback();
+    controller.openFeedbackDialog();
     assertEquals(AiFeedbackState.NONE, controller.getFeedbackState());
+    assertFalse(controller.isFeedbackDialogOpen());
     assertEquals(0, stateChangeCount);
     assertEquals(0, audioBrowserProxy.getCallCount('sendAiPlaybackFeedback'));
   });
 
-  test('toggle and reset clear feedback state', () => {
+  test('toggle and reset clear feedback state and open dialog', () => {
     initController(/*experimentalPlaybackUiEnabled=*/ true);
     controller.toggle(/*hasContent=*/ true);
     controller.submitPositiveFeedback();
+    controller.openFeedbackDialog();
+    assertTrue(controller.isFeedbackDialogOpen());
     controller.toggle(/*hasContent=*/ true);
     assertEquals(AiFeedbackState.NONE, controller.getFeedbackState());
+    assertFalse(controller.isFeedbackDialogOpen());
 
     controller.toggle(/*hasContent=*/ true);
     controller.submitPositiveFeedback();
+    controller.openFeedbackDialog();
+    assertTrue(controller.isFeedbackDialogOpen());
     controller.reset();
     assertEquals(AiFeedbackState.NONE, controller.getFeedbackState());
+    assertFalse(controller.isFeedbackDialogOpen());
+  });
+
+  test('opens dialog, submits negative feedback, and closes', async () => {
+    initController(/*experimentalPlaybackUiEnabled=*/ true);
+    controller.toggle(/*hasContent=*/ true);
+    stateChangeCount = 0;
+
+    // Closing or submitting while closed is a no-op.
+    controller.closeFeedbackDialog();
+    controller.submitNegativeFeedback([AiNegativeFeedbackReason.BAD_VOICE], '');
+    assertEquals(0, stateChangeCount);
+    assertEquals(0, audioBrowserProxy.getCallCount('sendAiPlaybackFeedback'));
+
+    controller.openFeedbackDialog();
+    assertTrue(controller.isFeedbackDialogOpen());
+
+    // Thumbs up and reasonless negative payloads are ignored while open.
+    controller.submitPositiveFeedback();
+    controller.submitNegativeFeedback([], 'ignored until wired');
+    assertEquals(AiFeedbackState.NONE, controller.getFeedbackState());
+    assertEquals(0, audioBrowserProxy.getCallCount('sendAiPlaybackFeedback'));
+
+    controller.submitNegativeFeedback(
+        [AiNegativeFeedbackReason.BAD_VOICE], 'Needs clearer pacing');
+    assertFalse(controller.isFeedbackDialogOpen());
+    assertEquals(AiFeedbackState.THUMBS_DOWN, controller.getFeedbackState());
+    assertDeepEquals(
+        [false, [AiNegativeFeedbackReason.BAD_VOICE], 'Needs clearer pacing'],
+        await audioBrowserProxy.whenCalled('sendAiPlaybackFeedback'));
+
+    // Duplicate submit after submit is ignored.
+    controller.submitNegativeFeedback(
+        [AiNegativeFeedbackReason.NOT_ENGAGING], 'duplicate');
+    assertEquals(1, audioBrowserProxy.getCallCount('sendAiPlaybackFeedback'));
+
+    // Reopening and closing without submitting preserves feedback state.
+    controller.openFeedbackDialog();
+    assertTrue(controller.isFeedbackDialogOpen());
+    controller.closeFeedbackDialog();
+    assertFalse(controller.isFeedbackDialogOpen());
+    assertEquals(AiFeedbackState.THUMBS_DOWN, controller.getFeedbackState());
   });
 });

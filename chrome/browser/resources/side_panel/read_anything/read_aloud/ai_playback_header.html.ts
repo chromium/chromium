@@ -28,7 +28,7 @@ export function getHtml(this: AiPlaybackHeaderElement) {
       iron-icon="${this.isThumbsDownSelected_() ? 'cr:thumb-down-filled' :
                                                   'cr:thumb-down'}"
       title="$i18n{aiPlaybackFeedbackNotUseful}"
-      aria-label="$i18n{aiPlaybackFeedbackNotUseful}"
+      aria-label="$i18n{aiPlaybackFeedbackNotUseful}" aria-haspopup="dialog"
       @click="${this.onThumbsDownClick_}">
   </cr-icon-button>
 </span>

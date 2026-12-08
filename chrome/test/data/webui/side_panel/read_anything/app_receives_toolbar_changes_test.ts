@@ -5,11 +5,11 @@
 import 'chrome-untrusted://read-anything-side-panel.top-chrome/read_anything.js';
 
 import type {CrIconButtonElement} from '//resources/cr_elements/cr_icon_button/cr_icon_button.js';
-import type {AiPlaybackHeaderElement, AppElement, ContentController, LanguageToastElement, LineFocusController, SpeechController, VoiceLanguageController, VoiceNotificationManager} from 'chrome-untrusted://read-anything-side-panel.top-chrome/read_anything.js';
-import {AiFeedbackState, Colors, ContentType, HighlightGranularity, LetterSpacing, LineFocus, LineFocusMovement, LineFocusStyle, LineSpacing, ReadAloudSettingsChange, ReadAnythingSettingsChange, ReadAnythingWebUiOwner, ToolbarEvent} from 'chrome-untrusted://read-anything-side-panel.top-chrome/read_anything.js';
+import type {AiFeedbackDialogElement, AiPlaybackHeaderElement, AppElement, ContentController, LanguageToastElement, LineFocusController, SpeechController, VoiceLanguageController, VoiceNotificationManager} from 'chrome-untrusted://read-anything-side-panel.top-chrome/read_anything.js';
+import {AiFeedbackState, AiNegativeFeedbackReason, Colors, ContentType, HighlightGranularity, LetterSpacing, LineFocus, LineFocusMovement, LineFocusStyle, LineSpacing, ReadAloudSettingsChange, ReadAnythingSettingsChange, ReadAnythingWebUiOwner, ToolbarEvent} from 'chrome-untrusted://read-anything-side-panel.top-chrome/read_anything.js';
 import {assertArrayEquals, assertDeepEquals, assertEquals, assertFalse, assertLT, assertNotEquals, assertTrue} from 'chrome-untrusted://webui-test/chai_assert.js';
 import {keyDownOn} from 'chrome-untrusted://webui-test/keyboard_mock_interactions.js';
-import {hasStyle, microtasksFinished, whenCheck} from 'chrome-untrusted://webui-test/test_util.js';
+import {eventToPromise, hasStyle, microtasksFinished, whenCheck} from 'chrome-untrusted://webui-test/test_util.js';
 
 import type {AppTestFlags} from './common.js';
 import {assertFontsEqual, createAndSetVoices, createSpeechSynthesisVoice, emitEvent, getLineFocusPadding, setContent, setupAppTestEnvironment, setupBasicSpeech, stubAnimationFrame} from './common.js';
@@ -1332,6 +1332,21 @@ suite('AppReceivesToolbarChanges', () => {
         return button;
       }
 
+      function getFeedbackDialog(): AiFeedbackDialogElement|null {
+        return app.shadowRoot.querySelector<AiFeedbackDialogElement>(
+            'ai-feedback-dialog');
+      }
+
+      async function openFeedbackDialog(): Promise<AiFeedbackDialogElement> {
+        const thumbsDown = getFeedbackButton('#thumbsDown');
+        thumbsDown.focus();
+        thumbsDown.click();
+        await microtasksFinished();
+        const dialog = getFeedbackDialog();
+        assertTrue(!!dialog);
+        return dialog;
+      }
+
       test('shows header and recalculates line focus on toggle', async () => {
         await drawContent();
 
@@ -1544,18 +1559,78 @@ suite('AppReceivesToolbarChanges', () => {
           });
 
       test(
-          'thumbs down is a no-op until feedback dialog is wired', async () => {
+          'thumbs down opens dialog, submits negative feedback, and restores ' +
+              'focus',
+          async () => {
             await drawContentAndEnableAiPlayback();
             const header = getAiPlaybackHeader();
             assertTrue(!!header);
             const thumbsDown = getFeedbackButton('#thumbsDown');
 
-            thumbsDown.click();
+            const dialog = await openFeedbackDialog();
+            const checkbox = dialog.shadowRoot.querySelector<HTMLElement>(
+                `cr-checkbox[data-reason="${
+                    AiNegativeFeedbackReason.BAD_VOICE}"]`);
+            assertTrue(!!checkbox);
+            checkbox.click();
             await microtasksFinished();
-            assertEquals(AiFeedbackState.NONE, header.feedbackState);
+            const submitButton =
+                dialog.shadowRoot.querySelector<HTMLElement>('#submitButton');
+            assertTrue(!!submitButton);
+            submitButton.click();
+            await microtasksFinished();
+            assertFalse(!!getFeedbackDialog());
+            assertEquals(AiFeedbackState.THUMBS_DOWN, header.feedbackState);
+            assertEquals(thumbsDown, header.shadowRoot.activeElement);
+            assertDeepEquals(
+                [false, [AiNegativeFeedbackReason.BAD_VOICE], ''],
+                await audioBrowserProxy.whenCalled('sendAiPlaybackFeedback'));
+
+            audioBrowserProxy.resetResolver('sendAiPlaybackFeedback');
+            const reopenedDialog = await openFeedbackDialog();
+            const cancelButton =
+                reopenedDialog.shadowRoot.querySelector<HTMLElement>(
+                    '#cancelButton');
+            assertTrue(!!cancelButton);
+            const whenCancelledClosed = eventToPromise('close', reopenedDialog);
+            cancelButton.click();
+            await whenCancelledClosed;
+            await microtasksFinished();
+            assertFalse(!!getFeedbackDialog());
+            assertEquals(AiFeedbackState.THUMBS_DOWN, header.feedbackState);
+            assertEquals(thumbsDown, header.shadowRoot.activeElement);
             assertEquals(
                 0, audioBrowserProxy.getCallCount('sendAiPlaybackFeedback'));
           });
+
+      test('toggle off, loading, and hiding dismiss open dialog', async () => {
+        await drawContentAndEnableAiPlayback();
+
+        const firstDialog = await openFeedbackDialog();
+        emitEvent(app, ToolbarEvent.AI_PLAYBACK_TOGGLE);
+        await microtasksFinished();
+        assertFalse(!!getFeedbackDialog());
+
+        // A late close event from the detached dialog does not close a
+        // newly opened dialog.
+        emitEvent(app, ToolbarEvent.AI_PLAYBACK_TOGGLE);
+        await microtasksFinished();
+        const secondDialog = await openFeedbackDialog();
+        firstDialog.fire('close');
+        await microtasksFinished();
+        assertEquals(secondDialog, getFeedbackDialog());
+
+        app.showLoading();
+        await microtasksFinished();
+        assertFalse(!!getFeedbackDialog());
+
+        await drawContentAndEnableAiPlayback();
+        await openFeedbackDialog();
+        visualBrowserProxy.onPresentationStateReceived.callListeners(
+            ReadAnythingWebUiOwner.kController);
+        await microtasksFinished();
+        assertFalse(!!getFeedbackDialog());
+      });
     });
   });
 });

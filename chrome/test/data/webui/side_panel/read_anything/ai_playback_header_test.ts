@@ -75,6 +75,7 @@ suite('AiPlaybackHeader', () => {
     assertEquals(usefulLabel, thumbsUp.getAttribute('title'));
     assertEquals(notUsefulLabel, thumbsDown.getAttribute('aria-label'));
     assertEquals(notUsefulLabel, thumbsDown.getAttribute('title'));
+    assertEquals('dialog', thumbsDown.getAttribute('aria-haspopup'));
 
     function assertFeedbackButtons(upSelected: boolean, downSelected: boolean) {
       assertEquals(
