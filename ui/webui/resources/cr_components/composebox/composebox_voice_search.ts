@@ -502,10 +502,11 @@ export class ComposeboxVoiceSearchElement extends
     }
 
     if (e.type === 'blur') {
-      // If permission prompt is open currently, ignore the blur event,
-      // as the blur is from the permission prompt, and need voice search
-      // to stay open during prompt.
-      if (this.isPermissionPromptOpen) {
+      // Ignore blur when a permission prompt is open (focus moved to the
+      // prompt) or when an error is already displayed (`State.ERROR_RECEIVED`,
+      // so losing focus does not call `onStopClick_()` / record
+      // `STOP_BUTTON_CLICKED`).
+      if (this.isPermissionPromptOpen || this.state_ === State.ERROR_RECEIVED) {
         return;
       }
 
@@ -514,7 +515,8 @@ export class ComposeboxVoiceSearchElement extends
       // (~15ms). This way, it is certain that this blur event is not due to
       // a permission prompt popping up.
       this.blurTimeoutId_ = WindowProxy.getInstance().setTimeout(() => {
-        if (!this.isPermissionPromptOpen) {
+        if (!this.isPermissionPromptOpen &&
+            this.state_ !== State.ERROR_RECEIVED) {
           this.onStopClick_();
         }
         this.blurTimeoutId_ = null;
@@ -606,7 +608,10 @@ export class ComposeboxVoiceSearchElement extends
         'Host surface must handle voice-permission-changed to resize for PEPC');
     if (isOpened) {
       this.clearTimer_();
-    } else {
+    } else if (
+        this.state_ >= State.STARTED && this.state_ <= State.RESULT_RECEIVED) {
+      // Only restart the idle timer while actively listening so errors (e.g.,
+      // permission denied) persist until the user interacts with the UI.
       this.resetIdleTimer_();
     }
   }
@@ -984,6 +989,11 @@ export class ComposeboxVoiceSearchElement extends
       return;
     }
     WindowProxy.getInstance().clearTimeout(this.timerId_);
+    this.timerId_ = null;
+    if (this.blurTimeoutId_ !== null) {
+      WindowProxy.getInstance().clearTimeout(this.blurTimeoutId_);
+      this.blurTimeoutId_ = null;
+    }
     if (this.androidSpeechRecognition_) {
       AudioProcessor.resetExternalLevel();
     }
@@ -1125,6 +1135,7 @@ export class ComposeboxVoiceSearchElement extends
     this.detailedError = null;
     this.hasMultilineTranscript = false;
     this.transcriptLines = MIN_TRANSCRIPT_LINES;
+    this.isPermissionPromptOpen = false;
     this.androidPreviousTranscript_ = '';
     this.androidRestartsWithoutResult_ = 0;
     if (this.androidSpeechRecognition_) {
@@ -1132,6 +1143,10 @@ export class ComposeboxVoiceSearchElement extends
     }
     WindowProxy.getInstance().clearTimeout(this.timerId_);
     this.timerId_ = null;
+    if (this.blurTimeoutId_ !== null) {
+      WindowProxy.getInstance().clearTimeout(this.blurTimeoutId_);
+      this.blurTimeoutId_ = null;
+    }
   }
 
   protected onLinkClick_(e: Event) {

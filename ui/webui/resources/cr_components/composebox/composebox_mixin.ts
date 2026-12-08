@@ -181,6 +181,7 @@ export const ComposeboxEmbedderMixin =
             tabStateUnificationEnabled: {type: Boolean},
             transcript: {type: String},
             hasVoiceSearchError: {type: Boolean},
+            isVoicePermissionPromptOpen: {type: Boolean},
             voiceSearchCoherenceEnabled: {type: Boolean},
             isListening: {type: Boolean, reflect: true},
             tabFaviconChipsToCoinsEnabled: {type: Boolean},
@@ -240,8 +241,9 @@ export const ComposeboxEmbedderMixin =
         accessor recentTabId: number|null = null;
         // If voice search error scrim is showing:
         accessor hasVoiceSearchError: boolean = false;
-        // Voice search is listening if there is no error and voice search
-        // overlay is open (and active).
+        accessor isVoicePermissionPromptOpen: boolean = false;
+        // Voice search is listening if there is no error, no permission prompt
+        // is showing, and voice search overlay is open (and active).
         accessor isListening: boolean = false;
         accessor voiceSearchCoherenceEnabled: boolean = false;
 
@@ -637,11 +639,17 @@ export const ComposeboxEmbedderMixin =
             this.updateInputPlaceholder();
           }
 
-          // Listening is true if there is no error and voice search is open.
+          if (changedProperties.has('inVoiceSearchMode') &&
+              !this.inVoiceSearchMode) {
+            this.isVoicePermissionPromptOpen = false;
+          }
+          // Listening is true if there is no error, no permission prompt, and
+          // voice search is open.
           if (changedProperties.has('inVoiceSearchMode') ||
-              changedProperties.has('hasVoiceSearchError')) {
-            this.isListening =
-                this.inVoiceSearchMode && !this.hasVoiceSearchError;
+              changedProperties.has('hasVoiceSearchError') ||
+              changedProperties.has('isVoicePermissionPromptOpen')) {
+            this.isListening = this.inVoiceSearchMode &&
+                !this.hasVoiceSearchError && !this.isVoicePermissionPromptOpen;
           }
 
           if (!this.hasUpdated) {
@@ -811,6 +819,7 @@ export const ComposeboxEmbedderMixin =
               this.shadowRoot?.querySelector<SearchAnimatedGlowElement>(
                   '#animatedSearchElement');
 
+          this.isVoicePermissionPromptOpen = e.detail.isOpened;
           if (e.detail.isOpened) {
             // Update composebox height/width defaults to be larger
             // for permission prompt showing.
@@ -831,18 +840,12 @@ export const ComposeboxEmbedderMixin =
             if (e.detail.height > 0 && e.detail.width > 0) {
               this.fire('voice-permission-prompt-changed', e.detail);
             }
-            // Not listening if no permission granted. Needed to turn off
-            // animation.
-            this.isListening = false;
 
             // Hide the audio wave animation.
             if (audioAnimation) {
               audioAnimation.classList.add(PERMISSION_PROMPT_CSS_CLASS);
             }
           } else {
-            // Listening is set as `true` if permission is granted.
-            this.isListening =
-                this.inVoiceSearchMode && !this.hasVoiceSearchError;
             this.fire('voice-permission-prompt-changed', e.detail);
 
             if (audioAnimation) {
@@ -3303,6 +3306,8 @@ export const ComposeboxEmbedderMixin =
 
         voiceSearchEndCleanup() {
           this.inVoiceSearchMode = false;
+          this.hasVoiceSearchError = false;
+          this.isVoicePermissionPromptOpen = false;
           this.animationState = GlowAnimationState.VOICE_EXITED;
           this.transcript = '';
         }
@@ -3347,7 +3352,7 @@ export const ComposeboxEmbedderMixin =
         }
 
         onVoiceSearchError(e: CustomEvent<boolean>) {
-          this.hasVoiceSearchError = true;
+          this.hasVoiceSearchError = !e.detail;
           // For contextual tasks composebox voice metrics:
           if (e.detail) {
             // An error that canceled voice search.
@@ -3597,6 +3602,7 @@ export interface ComposeboxEmbedderMixinInterface extends I18nMixinLitInterface,
   haveReceivedSynchronousAutocompleteResponse: boolean;
   lensSendRawFileMediaTypesEnabled: boolean;
   hasVoiceSearchError: boolean;
+  isVoicePermissionPromptOpen: boolean;
   isListening: boolean;
   voiceSearchCoherenceEnabled: boolean;
   energyEffectEnabled: boolean;

@@ -2579,6 +2579,23 @@ suite('ComposeboxMixinTest', () => {
     assertFalse(element.isListening);
   });
 
+  test(
+      'isVoicePermissionPromptOpen reactively updates isListening',
+      async () => {
+        element.inVoiceSearchMode = true;
+        element.hasVoiceSearchError = false;
+        await element.updateComplete;
+        assertTrue(element.isListening);
+
+        element.isVoicePermissionPromptOpen = true;
+        await element.updateComplete;
+        assertFalse(element.isListening);
+
+        element.isVoicePermissionPromptOpen = false;
+        await element.updateComplete;
+        assertTrue(element.isListening);
+      });
+
   test('handleFuseboxAction maps state and preserves hint', async () => {
     const request = createFuseboxActionRequest(
         {

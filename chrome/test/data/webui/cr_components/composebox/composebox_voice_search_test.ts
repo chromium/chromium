@@ -1980,4 +1980,111 @@ suite('ComposeboxVoiceSearch', () => {
         androidVoiceSearch.voiceModeEndCleanupForTesting();
         AudioProcessor.setSimulate(false);
       });
+
+  test(
+      'permission prompt pauses isListening across updates and preserves ' +
+          'denied error when prompt closes',
+      async () => {
+        loadTimeData.overrideValues({androidSpeechRecognition: true});
+        await createComposeboxElement();
+        const callbackRouterRemote =
+            ComposeboxProxyImpl.getInstance()
+                .searchboxCallbackRouter.$.bindNewPipeAndPassRemote();
+
+        windowProxy.getArgs('setTimeout').length = 0;
+        const voiceSearchElement = await openVoiceSearchUI();
+        // Run the 0ms `addOutsideListeners_()` callback so the window `blur`
+        // listener is attached.
+        windowProxy.getArgs('setTimeout')[1][0]();
+        assertTrue(composeboxElement.isListening);
+
+        // A premature `blur` just before `onPermissionPromptChanged(true)`
+        // schedules a 100ms timeout, which is cancelled once the prompt opens.
+        let stopped = false;
+        composeboxElement.addEventListener(
+            'recording-stopped', () => stopped = true);
+        windowProxy.getArgs('setTimeout').length = 0;
+        windowProxy.resetResolver('clearTimeout');
+        window.dispatchEvent(new Event('blur'));
+        await microtasksFinished();
+        assertEquals(1, windowProxy.getArgs('setTimeout').length);
+        assertEquals(100, windowProxy.getArgs('setTimeout')[0][1]);
+        assertFalse(stopped);
+        assertTrue(composeboxElement.inVoiceSearchMode);
+
+        // Showing a permission prompt cancels the blur timeout, pauses
+        // isListening, and keeps it paused even if other voice state
+        // properties update while the prompt is open.
+        callbackRouterRemote.onPermissionPromptChanged(
+            true, {width: 0, height: 0});
+        await callbackRouterRemote.$.flushForTesting();
+        await composeboxElement.updateComplete;
+        assertTrue(voiceSearchElement.isPermissionPromptOpen);
+        assertFalse(composeboxElement.isListening);
+        assertTrue(windowProxy.getCallCount('clearTimeout') >= 1);
+
+        composeboxElement.hasVoiceSearchError = true;
+        await composeboxElement.updateComplete;
+        composeboxElement.hasVoiceSearchError = false;
+        await composeboxElement.updateComplete;
+        assertFalse(composeboxElement.isListening);
+
+        // Closing the permission prompt when granted resumes isListening.
+        callbackRouterRemote.onPermissionPromptChanged(
+            false, {width: 0, height: 0});
+        await callbackRouterRemote.$.flushForTesting();
+        await composeboxElement.updateComplete;
+        assertFalse(voiceSearchElement.isPermissionPromptOpen);
+        assertTrue(composeboxElement.isListening);
+        mockSpeechRecognition.onaudiostart!(new Event('audiostart'));
+        await microtasksFinished();
+        assertFalse(stopped);
+        assertTrue(composeboxElement.inVoiceSearchMode);
+
+        // Re-open permission prompt and deny permission: NOT_ALLOWED fires
+        // before onPermissionPromptChanged(false). Closing the prompt must keep
+        // the permission error visible, keep isListening false, and not start
+        // an idle timer that would auto-dismiss the error.
+        callbackRouterRemote.onPermissionPromptChanged(
+            true, {width: 0, height: 0});
+        await callbackRouterRemote.$.flushForTesting();
+        await composeboxElement.updateComplete;
+        assertFalse(composeboxElement.isListening);
+
+        windowProxy.resetResolver('setTimeout');
+        windowProxy.getArgs('setTimeout').length = 0;
+        mockSpeechRecognition.onerror!
+            ({error: 'not-allowed'} as SpeechRecognitionErrorEvent);
+        mockSpeechRecognition.onend!();
+        await microtasksFinished();
+        await composeboxElement.updateComplete;
+
+        callbackRouterRemote.onPermissionPromptChanged(
+            false, {width: 0, height: 0});
+        await callbackRouterRemote.$.flushForTesting();
+        await composeboxElement.updateComplete;
+
+        assertTrue(composeboxElement.inVoiceSearchMode);
+        assertTrue(composeboxElement.hasVoiceSearchError);
+        assertFalse(composeboxElement.isListening);
+        assertEquals(
+            VoiceSearchError.NOT_ALLOWED,
+            voiceSearchElement.getErrorForTesting());
+        assertEquals(0, windowProxy.getArgs('setTimeout').length);
+
+        // Blur while an error is shown does not stop voice search.
+        window.dispatchEvent(new Event('blur'));
+        await microtasksFinished();
+        assertFalse(stopped);
+        assertEquals(0, windowProxy.getArgs('setTimeout').length);
+
+        // Resetting while a prompt is open clears `isPermissionPromptOpen`.
+        callbackRouterRemote.onPermissionPromptChanged(
+            true, {width: 0, height: 0});
+        await callbackRouterRemote.$.flushForTesting();
+        assertTrue(voiceSearchElement.isPermissionPromptOpen);
+        voiceSearchElement.voiceModeEndCleanupForTesting();
+        assertFalse(voiceSearchElement.isPermissionPromptOpen);
+        AudioProcessor.setSimulate(false);
+      });
 });
