@@ -203,6 +203,7 @@ class DictationKeyedService : public KeyedService,
                                                 base::TimeTicks trigger_time);
 
   void OnPrefChanged();
+  void OnOnDevicePrefChanged();
   void NotifyAvailabilityChangedIfNeeded();
   void NotifyDictationTabChanged(tabs::TabInterface* tab);
   void UpdateHotkeyManager();
@@ -214,6 +215,7 @@ class DictationKeyedService : public KeyedService,
   bool HasCompletedOnboarding() const;
   bool HasTabIndicator() const;
   bool IsDisabledByPolicy() const;
+  bool IsOnDevicePrefEnabled() const;
   void MaybeRegisterOptimizationTypes();
 
   // Forwards session state changes to `hotkey_manager_`, and notifies

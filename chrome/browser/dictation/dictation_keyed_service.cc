@@ -43,8 +43,10 @@
 #include "components/optimization_guide/core/hints/optimization_guide_decider.h"
 #include "components/optimization_guide/core/hints/optimization_guide_decision.h"
 #include "components/optimization_guide/core/hints/optimization_metadata.h"
+#include "components/optimization_guide/core/model_execution/model_broker_client.h"
 #include "components/optimization_guide/proto/dictation_metadata.pb.h"
 #include "components/optimization_guide/proto/hints.pb.h"
+#include "components/optimization_guide/public/mojom/model_broker.mojom-shared.h"
 #include "components/prefs/pref_service.h"
 #include "components/tabs/public/tab_interface.h"
 #include "content/public/browser/device_service.h"
@@ -149,6 +151,10 @@ DictationKeyedService::DictationKeyedService(Profile* profile)
   pref_change_registrar_.Add(
       prefs::kVoiceTypingSettings,
       base::BindRepeating(&DictationKeyedService::OnPrefChanged,
+                          base::Unretained(this)));
+  pref_change_registrar_.Add(
+      prefs::kVoiceTypingOnDeviceEnabled,
+      base::BindRepeating(&DictationKeyedService::OnOnDevicePrefChanged,
                           base::Unretained(this)));
   // `kDictation` is implicitly enabled by virtue of DictationKeyedService being
   // created (`CHECK`ed above).
@@ -555,6 +561,28 @@ void DictationKeyedService::OnPrefChanged() {
   NotifyAvailabilityChangedIfNeeded();
 }
 
+void DictationKeyedService::OnOnDevicePrefChanged() {
+  if (IsDisabledByPolicy() || !IsOnDevicePrefEnabled()) {
+    return;
+  }
+  OptimizationGuideKeyedService* opt_guide =
+      OptimizationGuideKeyedServiceFactory::GetForProfile(profile_);
+  if (!opt_guide) {
+    return;
+  }
+  std::unique_ptr<optimization_guide::ModelBrokerClient> model_broker_client =
+      opt_guide->CreateModelBrokerClient();
+  if (!model_broker_client) {
+    return;
+  }
+  // TODO(crbug.com/565835493): Temporary workaround to download in foreground
+  // (kUserBlocking priority). Switch to kBestEffort background download once
+  // manifest broker exposes a best-effort request API before teamfood launch.
+  model_broker_client->RequestAssetsFor(
+      optimization_guide::mojom::OnDeviceFeature::
+          kSpeechRecognitionSmallExpertModel);
+}
+
 void DictationKeyedService::DidInstallConnector() {
   UpdateHotkeyManager();
   NotifyAvailabilityChangedIfNeeded();
@@ -604,6 +632,11 @@ bool DictationKeyedService::HasTabIndicator() const {
 bool DictationKeyedService::IsDisabledByPolicy() const {
   return profile_->GetPrefs()->GetInteger(prefs::kVoiceTypingSettings) ==
          kVoiceTypingSettingsDisabled;
+}
+
+bool DictationKeyedService::IsOnDevicePrefEnabled() const {
+  return base::FeatureList::IsEnabled(kDictationOnDeviceSetting) &&
+         profile_->GetPrefs()->GetBoolean(prefs::kVoiceTypingOnDeviceEnabled);
 }
 
 void DictationKeyedService::MaybeRegisterOptimizationTypes() {
