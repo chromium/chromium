@@ -1046,7 +1046,7 @@ TEST_F(NodeTest, ToStringDisallowedAssignmentRecalc) {
   Element* element = GetElementById("element");
   element->setAttribute(html_names::kSlotAttr, AtomicString("slot"));
 
-  SlotAssignmentRecalcForbiddenScope forbidden_scope(GetDocument());
+  SlotAssignmentRecalcForbiddenScope forbidden_scope;
   element->ToString();
 }
 #endif

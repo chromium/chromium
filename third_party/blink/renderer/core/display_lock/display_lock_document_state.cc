@@ -12,6 +12,7 @@
 #include "third_party/blink/renderer/core/dom/document.h"
 #include "third_party/blink/renderer/core/dom/element.h"
 #include "third_party/blink/renderer/core/dom/flat_tree_traversal.h"
+#include "third_party/blink/renderer/core/dom/slot_assignment_recalc_forbidden_scope.h"
 #include "third_party/blink/renderer/core/dom/slot_assignment_recalc_in_progress_scope.h"
 #include "third_party/blink/renderer/core/frame/web_feature.h"
 #include "third_party/blink/renderer/core/inspector/console_message.h"
@@ -203,7 +204,7 @@ bool DisplayLockDocumentState::ActivatableDisplayLocksForced(
 
 bool DisplayLockDocumentState::ShouldDeferTopLayerCheck() const {
   return SlotAssignmentRecalcInProgressScope::IsActive() ||
-         (document_->IsSlotAssignmentRecalcForbidden() &&
+         (SlotAssignmentRecalcForbiddenScope::IsForbidden() &&
           document_->IsSlotAssignmentDirty());
 }
 

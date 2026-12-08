@@ -2,6 +2,7 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
+#include "base/test/gtest_util.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/blink/renderer/core/css/properties/longhands.h"
 #include "third_party/blink/renderer/core/css/style_engine.h"
@@ -12,6 +13,7 @@
 #include "third_party/blink/renderer/core/dom/node_traversal.h"
 #include "third_party/blink/renderer/core/dom/shadow_root.h"
 #include "third_party/blink/renderer/core/dom/slot_assignment_engine.h"
+#include "third_party/blink/renderer/core/dom/slot_assignment_recalc_forbidden_scope.h"
 #include "third_party/blink/renderer/core/dom/text.h"
 #include "third_party/blink/renderer/core/frame/local_frame_view.h"
 #include "third_party/blink/renderer/core/html/custom/custom_element_registry_assignment.h"
@@ -741,6 +743,35 @@ TEST_F(SlotAssignmentTest,
   EXPECT_NE(nullptr, other->GetLayoutObject());
 
   GetDocument().View()->UpdateAllLifecyclePhasesForTest();
+}
+
+using SlotAssignmentDeathTest = SlotAssignmentTest;
+
+// Verifies that SlotAssignmentRecalcForbiddenScope is global across documents,
+// so a forbidden scope entered by one document also forbids slot assignment
+// recalc in another document.
+TEST_F(SlotAssignmentDeathTest, ForbiddenScopeIsGlobalAcrossDocuments) {
+  auto other_page_holder =
+      std::make_unique<DummyPageHolder>(gfx::Size(800, 600));
+  Document& other_doc = other_page_holder->GetDocument();
+  other_doc.body()->SetHTMLUnsafeWithoutTrustedTypes(R"HTML(
+    <div id="host">
+      <template shadowrootmode="open">
+        <slot></slot>
+      </template>
+      <div id="child"></div>
+    </div>
+  )HTML");
+  Element* child = other_doc.getElementById(AtomicString("child"));
+  ASSERT_NE(nullptr, child);
+  EXPECT_TRUE(other_doc.IsSlotAssignmentDirty());
+
+  EXPECT_CHECK_DEATH_WITH(
+      {
+        SlotAssignmentRecalcForbiddenScope forbid_slot_recalc;
+        (void)child->AssignedSlot();
+      },
+      "recalc-forbidden");
 }
 
 }  // namespace blink

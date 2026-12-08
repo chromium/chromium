@@ -276,6 +276,7 @@ blink_core_sources_dom = [
   "slot_assignment.h",
   "slot_assignment_engine.cc",
   "slot_assignment_engine.h",
+  "slot_assignment_recalc_forbidden_scope.cc",
   "slot_assignment_recalc_forbidden_scope.h",
   "slot_assignment_recalc_in_progress_scope.cc",
   "slot_assignment_recalc_in_progress_scope.h",

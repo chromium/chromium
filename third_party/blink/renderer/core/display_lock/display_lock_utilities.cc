@@ -1186,7 +1186,7 @@ void DisplayLockUtilities::NotifyStyleWasSkippedForContainer(const Node& node) {
       return;
     }
   }
-  SlotAssignmentRecalcForbiddenScope forbid_slot_recalc(document);
+  SlotAssignmentRecalcForbiddenScope forbid_slot_recalc;
   for (Node& ancestor : FlatTreeTraversal::InclusiveAncestorsOf(node)) {
     if (&ancestor == interleaving_root) {
       break;

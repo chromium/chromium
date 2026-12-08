@@ -73,6 +73,7 @@
 #include "third_party/blink/renderer/core/dom/shadow_root.h"
 #include "third_party/blink/renderer/core/dom/slot_assignment.h"
 #include "third_party/blink/renderer/core/dom/slot_assignment_engine.h"
+#include "third_party/blink/renderer/core/dom/slot_assignment_recalc_forbidden_scope.h"
 #include "third_party/blink/renderer/core/dom/slot_assignment_recalc_in_progress_scope.h"
 #include "third_party/blink/renderer/core/dom/static_node_list.h"
 #include "third_party/blink/renderer/core/dom/template_content_document_fragment.h"
@@ -2912,7 +2913,7 @@ String Node::ToString() const {
     DumpAttributeDesc(*this, html_names::kStyleAttr, builder);
   }
 #if DCHECK_IS_ON()
-  if (!GetDocument().IsSlotAssignmentRecalcForbidden() &&
+  if (!SlotAssignmentRecalcForbiddenScope::IsForbidden() &&
       !SlotAssignmentRecalcInProgressScope::IsActive() && IsEditable(*this)) {
     builder.Append(" (editable)");
   }

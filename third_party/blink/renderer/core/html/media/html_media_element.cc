@@ -68,6 +68,7 @@
 #include "third_party/blink/renderer/core/dom/events/event.h"
 #include "third_party/blink/renderer/core/dom/events/event_queue.h"
 #include "third_party/blink/renderer/core/dom/shadow_root.h"
+#include "third_party/blink/renderer/core/dom/slot_assignment_recalc_forbidden_scope.h"
 #include "third_party/blink/renderer/core/execution_context/agent.h"
 #include "third_party/blink/renderer/core/fileapi/url_file_api.h"
 #include "third_party/blink/renderer/core/frame/csp/content_security_policy.h"
@@ -990,6 +991,7 @@ void HTMLMediaElement::RemovedFrom(ContainerNode& insertion_point) {
     if (RuntimeEnabledFeatures::ContentVisibilityMediaPlaybackEnabled()) {
       if (auto* view = insertion_point.GetDocument().View()) {
         view->UnregisterFromLifecycleNotifications(this);
+        view->CancelOneShotPostLifecycleNotification(this);
       }
     }
   }
@@ -3623,11 +3625,21 @@ void HTMLMediaElement::UpdateContentVisibilityState() {
 
   bool should_mute = false;
   if (isConnected()) {
-    // DOM mutation notifications (InsertedInto, RemovedFrom) run under
-    // SlotAssignmentRecalcForbiddenScope, where the flat-tree traversal below
-    // is not allowed. DidFinishPostLifecycleSteps recomputes the state once
-    // the tree is stable again.
-    if (GetDocument().IsSlotAssignmentRecalcForbidden()) {
+    // DOM mutation notifications (InsertedInto, RemovedFrom) and
+    // DisplayLockedStateChanged (during an ancestor frame's
+    // RunPostLifecycleSteps) run under SlotAssignmentRecalcForbiddenScope,
+    // where the flat-tree traversal below is not allowed.
+    // DidFinishPostLifecycleSteps recomputes the state once the tree is stable
+    // again; if this frame can be render-throttled (e.g. display-locked), the
+    // regular observer is suppressed, so request a one-shot kFireWhenThrottled
+    // notification.
+    if (SlotAssignmentRecalcForbiddenScope::IsForbidden()) {
+      if (LocalFrameView* frame_view = GetDocument().View();
+          frame_view && frame_view->CanThrottleRendering()) {
+        frame_view->RequestOneShotPostLifecycleNotification(
+            this, LocalFrameView::PostLifecycleNotificationBehavior::
+                      kFireWhenThrottled);
+      }
       return;
     }
     // A Picture-in-Picture video is presented in its own window, so a skipped

@@ -210,7 +210,7 @@ mojom::blink::AnchorElementMetricsPtr CreateAnchorElementMetrics(
   }
 
   ScriptForbiddenScope forbid_script;
-  SlotAssignmentRecalcForbiddenScope forbid_slot_recalc(document);
+  SlotAssignmentRecalcForbiddenScope forbid_slot_recalc;
 
   const KURL anchor_href = anchor_element.Href();
   if (!anchor_href.ProtocolIsInHttpFamily()) {

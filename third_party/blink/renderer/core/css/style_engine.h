@@ -164,8 +164,7 @@ class CORE_EXPORT StyleEngine final : public GarbageCollected<StyleEngine>,
 
    public:
     explicit DOMRemovalScope(StyleEngine& engine)
-        : forbid_slot_recalc_(engine.GetDocument()),
-          in_removal_(&engine.in_dom_removal_, true) {}
+        : in_removal_(&engine.in_dom_removal_, true) {}
 
    private:
     // Recalculating slot assignment during DOM/flat-tree removal can reassign

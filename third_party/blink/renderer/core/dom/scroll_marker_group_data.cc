@@ -563,8 +563,7 @@ Element* ScrollMarkerGroupData::ChooseMarkerRecursively() {
     return nullptr;
   }
   // Verify that the flat tree walks below do not recalculate slot assignments.
-  SlotAssignmentRecalcForbiddenScope forbid_slot_assignment_recalc(
-      scroll_markers.front()->GetDocument());
+  SlotAssignmentRecalcForbiddenScope forbid_slot_assignment_recalc;
 
   HeapVector<Member<Element>> scroll_marker_targets;
   HeapVector<Member<Node>> nearest_ancestor_scroll_container;

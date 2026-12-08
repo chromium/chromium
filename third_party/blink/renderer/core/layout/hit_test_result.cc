@@ -101,8 +101,7 @@ bool HasImageSourceURL(const Node& node) {
 // focus change during the same mouse press.
 std::optional<PositionWithAffinity> PositionForDisplayLock(
     const LayoutObject& layout_object) {
-  SlotAssignmentRecalcForbiddenScope forbid_slot_recalc(
-      layout_object.GetDocument());
+  SlotAssignmentRecalcForbiddenScope forbid_slot_recalc;
   const Element* locked =
       DisplayLockUtilities::LockedInclusiveAncestorPreventingPaint(
           layout_object);

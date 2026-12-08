@@ -563,7 +563,7 @@ void ContainerNode::InsertBefore(const VectorOf<Node>& new_children,
   // 5. Insert node into parent before reference child.
   NodeVector post_insertion_notification_targets;
   {
-    SlotAssignmentRecalcForbiddenScope forbid_slot_recalc(GetDocument());
+    SlotAssignmentRecalcForbiddenScope forbid_slot_recalc;
     ChildListMutationScope mutation(*this);
     InsertNodeVector(new_children, ref_child, AdoptAndInsertBefore(),
                      post_insertion_notification_targets);
@@ -613,7 +613,7 @@ Node* ContainerNode::InsertBefore(Node* new_child,
   // 5. Insert node into parent before reference child.
   NodeVector post_insertion_notification_targets;
   {
-    SlotAssignmentRecalcForbiddenScope forbid_slot_recalc(GetDocument());
+    SlotAssignmentRecalcForbiddenScope forbid_slot_recalc;
     ChildListMutationScope mutation(*this);
     InsertNodeVector(targets, ref_child, AdoptAndInsertBefore(),
                      post_insertion_notification_targets);
@@ -822,7 +822,7 @@ void ContainerNode::ReplaceChild(const VectorOf<Node>& new_children,
       return;
     }
 
-    SlotAssignmentRecalcForbiddenScope forbid_slot_recalc(GetDocument());
+    SlotAssignmentRecalcForbiddenScope forbid_slot_recalc;
 
     // 10. Adopt node into parent’s node document.
     // 14. Insert node into parent before reference child with the suppress
@@ -902,7 +902,7 @@ Node* ContainerNode::ReplaceChild(Node* new_child,
         needs_recheck = true;
     }
 
-    SlotAssignmentRecalcForbiddenScope forbid_slot_recalc(GetDocument());
+    SlotAssignmentRecalcForbiddenScope forbid_slot_recalc;
 
     // 13. Let nodes be node’s children if node is a DocumentFragment node, and
     // a list containing solely node otherwise.
@@ -1096,6 +1096,7 @@ bool ContainerNode::RemoveChildInternal(Node& old_child,
   Node* prev = old_child.previousSibling();
   Node* next = old_child.nextSibling();
   {
+    SlotAssignmentRecalcForbiddenScope forbid_slot_recalc;
     StyleEngine::DOMRemovalScope style_scope(engine);
     RemoveBetween(prev, next, old_child);
     NotifyNodeRemoved(old_child);
@@ -1214,6 +1215,7 @@ void ContainerNode::RemoveChildren() {
     StyleEngine::DetachLayoutTreeScope detach_scope(engine);
     bool has_element_child = false;
     {
+      SlotAssignmentRecalcForbiddenScope forbid_slot_recalc;
       StyleEngine::DOMRemovalScope style_scope(engine);
       EventDispatchForbiddenScope assert_no_event_dispatch;
       ScriptForbiddenScope forbid_script;
@@ -1266,7 +1268,7 @@ void ContainerNode::AppendChildren(const VectorOf<Node>& new_children,
 
   NodeVector post_insertion_notification_targets;
   {
-    SlotAssignmentRecalcForbiddenScope forbid_slot_recalc(GetDocument());
+    SlotAssignmentRecalcForbiddenScope forbid_slot_recalc;
     ChildListMutationScope mutation(*this);
     InsertNodeVector(new_children, nullptr, AdoptAndAppendChild(),
                      post_insertion_notification_targets);
@@ -1298,7 +1300,7 @@ Node* ContainerNode::AppendChild(Node* new_child,
 
   NodeVector post_insertion_notification_targets;
   {
-    SlotAssignmentRecalcForbiddenScope forbid_slot_recalc(GetDocument());
+    SlotAssignmentRecalcForbiddenScope forbid_slot_recalc;
     ChildListMutationScope mutation(*this);
     InsertNodeVector(targets, nullptr, AdoptAndAppendChild(),
                      post_insertion_notification_targets);

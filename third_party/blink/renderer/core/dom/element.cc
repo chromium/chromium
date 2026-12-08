@@ -4652,7 +4652,7 @@ void Element::SetIsInCanvasSubtree(
   if (propagation_behavior == CanvasSubtreePropagation::kOnlyIfChanged &&
       value == IsInCanvasSubtree()) {
 #if DCHECK_IS_ON()
-    if (!GetDocument().IsSlotAssignmentRecalcForbidden() &&
+    if (!SlotAssignmentRecalcForbiddenScope::IsForbidden() &&
         !SlotAssignmentRecalcInProgressScope::IsActive()) {
       VerifySubtreeIsInCanvas(value);
     }
@@ -6734,7 +6734,7 @@ void Element::RebuildOverscrollAreaLayoutTree(
   // Iterates DOMSortedElements() directly; callers must forbid slot assignment
   // recalc and script execution so overscroll_members_ cannot be mutated across
   // the loop.
-  DCHECK(GetDocument().IsSlotAssignmentRecalcForbidden());
+  DCHECK(SlotAssignmentRecalcForbiddenScope::IsForbidden());
   DCHECK(ScriptForbiddenScope::IsScriptForbidden());
   for (Element* overscroll_area :
        overscroll_area_tracker->DOMSortedElements()) {
@@ -6755,7 +6755,7 @@ void Element::AttachOverscrollPseudoElements(AttachContext& context) {
     return;
   }
 
-  DCHECK(GetDocument().IsSlotAssignmentRecalcForbidden());
+  DCHECK(SlotAssignmentRecalcForbiddenScope::IsForbidden());
   DCHECK(ScriptForbiddenScope::IsScriptForbidden());
   for (Element* overscroll_area :
        overscroll_area_tracker->DOMSortedElements()) {
@@ -6776,7 +6776,7 @@ void Element::DetachOverscrollPseudoElements(bool performing_reattach) {
   // DetachLayoutTree() can run outside style/layout or DOM removal (e.g.
   // display-lock teardown) while slot assignment is dirty; forbid
   // recalculation and script across DOMSortedElements() iteration.
-  SlotAssignmentRecalcForbiddenScope forbid_slot_recalc(GetDocument());
+  SlotAssignmentRecalcForbiddenScope forbid_slot_recalc;
   ScriptForbiddenScope forbid_script;
   for (Element* overscroll_area :
        overscroll_area_tracker->DOMSortedElements()) {
@@ -7246,7 +7246,7 @@ void Element::UpdateAncestorWithDirAuto(UpdateAncestorTraversal traversal) {
 
 ShadowRoot& Element::CreateAndAttachShadowRoot(ShadowRootMode type,
                                                SlotAssignmentMode mode) {
-  SlotAssignmentRecalcForbiddenScope forbid_slot_recalc(GetDocument());
+  SlotAssignmentRecalcForbiddenScope forbid_slot_recalc;
   EventDispatchForbiddenScope assert_no_event_dispatch;
   ScriptForbiddenScope forbid_script;
 

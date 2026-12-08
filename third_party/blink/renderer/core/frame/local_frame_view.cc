@@ -828,7 +828,7 @@ void LocalFrameView::PerformLayout() {
 
   const bool has_subtree_layout_roots = HasSubtreeLayoutRoots();
 
-  SlotAssignmentRecalcForbiddenScope forbid_slot_recalc(*document);
+  SlotAssignmentRecalcForbiddenScope forbid_slot_recalc;
   if (!has_subtree_layout_roots) {
     Node* body = document->body();
     if (IsA<HTMLFrameSetElement>(body) && body->GetLayoutObject()) {
@@ -1166,8 +1166,7 @@ void LocalFrameView::RunPostLifecycleSteps() {
     InvalidationDisallowedScope invalidation_disallowed(*this);
     AllowThrottlingScope allow_throttling(*this);
     {
-      SlotAssignmentRecalcForbiddenScope forbid_slot_recalc(
-          *frame_->GetDocument());
+      SlotAssignmentRecalcForbiddenScope forbid_slot_recalc;
       RunAccessibilitySteps();
       RunIntersectionObserverSteps();
       if (mobile_friendliness_checker_) {
@@ -2270,7 +2269,7 @@ void LocalFrameView::UpdateDocumentDraggableRegions() const {
 
   Vector<DraggableRegionValue> new_regions;
   {
-    SlotAssignmentRecalcForbiddenScope forbid_slot_recalc(*document);
+    SlotAssignmentRecalcForbiddenScope forbid_slot_recalc;
     CollectDraggableRegions(*layout_view, new_regions);
   }
   if (new_regions == document->DraggableRegions()) {
@@ -3218,17 +3217,14 @@ bool LocalFrameView::RunStyleAndLayoutLifecyclePhases(
     return false;
 
   // Now we can run post layout steps in preparation for further phases.
-  ForAllNonThrottledLocalFrameViews([](LocalFrameView& frame_view) {
-    frame_view.PerformScrollAnchoringAdjustments();
-  });
-
   {
-    SlotAssignmentRecalcForbiddenScope forbid_slot_recalc(
-        *frame_->GetDocument());
+    SlotAssignmentRecalcForbiddenScope forbid_slot_recalc;
+    ForAllNonThrottledLocalFrameViews([](LocalFrameView& frame_view) {
+      frame_view.PerformScrollAnchoringAdjustments();
+    });
     ExecutePendingSnapUpdates();
+    ExecutePendingScrollMarkerSelectionUpdates();
   }
-
-  ExecutePendingScrollMarkerSelectionUpdates();
 
   ProcessDeferredScrollEvents();
 
@@ -3263,6 +3259,7 @@ bool LocalFrameView::RunCompositingInputsLifecyclePhase(
   // TODO(pdr): This descendant dependent treewalk should be integrated into
   // the prepaint tree walk.
   {
+    SlotAssignmentRecalcForbiddenScope forbid_slot_recalc;
 #if DCHECK_IS_ON()
     SetIsUpdatingDescendantDependentFlags(true);
 #endif
@@ -3330,6 +3327,7 @@ bool LocalFrameView::RunPrePaintLifecyclePhase(
       kPostOrder);
 
   {
+    SlotAssignmentRecalcForbiddenScope forbid_slot_recalc;
     SCOPED_UMA_AND_UKM_TIMER(GetMetricsAggregator(),
                              LocalFrameMetricsAggregator::kPrePaint);
 
@@ -3376,6 +3374,7 @@ void LocalFrameView::RunPaintLifecyclePhase(PaintBenchmarkMode benchmark_mode) {
 
   bool needed_full_update = false;
   {
+    SlotAssignmentRecalcForbiddenScope forbid_slot_recalc;
     // paint_controller will be constructed when PaintTree repaints, and will
     // be destructed after PushPaintArtifactToCompositor.
     std::optional<PaintController> paint_controller;
@@ -4603,7 +4602,7 @@ void LocalFrameView::PropagateFrameRectsInternal() {
 
 void LocalFrameView::PropagateFrameRectsRecursively() {
   CHECK(RuntimeEnabledFeatures::AvoidEmbeddedContentViewLocationEnabled());
-  SlotAssignmentRecalcForbiddenScope forbid_slot_recalc(*frame_->GetDocument());
+  SlotAssignmentRecalcForbiddenScope forbid_slot_recalc;
   if (NeedsFrameRectPropagation()) {
     PropagateFrameRects();
   }

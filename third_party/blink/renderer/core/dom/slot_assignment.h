@@ -58,8 +58,9 @@ class ShadowRoot;
 //     FocusedElementChangeObservers run.
 // R4. Recalc does not dirty slot assignment and does not re-enter recalc.
 // R5. Recalc is never triggered while the tree is unstable: in the middle of
-//     a DOM mutation, during layout-tree detach, or during style, layout, or
-//     paint (see SlotAssignmentRecalcForbiddenScope).
+//     a DOM mutation, during layout-tree detach, or during style, layout,
+//     compositing inputs, pre-paint, paint, or intersection observation,
+//     across any document (see SlotAssignmentRecalcForbiddenScope).
 // R6. No partial staleness. Side effects run only after every dirty shadow
 //     root they can reach has its assignment data recomputed.
 // R7. The flat tree is not read while assignment data is being recomputed

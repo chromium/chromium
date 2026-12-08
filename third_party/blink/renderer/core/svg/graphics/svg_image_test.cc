@@ -15,6 +15,7 @@
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/blink/public/common/scheme_registry.h"
 #include "third_party/blink/public/platform/scheduler/test/renderer_scheduler_test_support.h"
+#include "third_party/blink/renderer/core/dom/slot_assignment_recalc_forbidden_scope.h"
 #include "third_party/blink/renderer/core/frame/local_dom_window.h"
 #include "third_party/blink/renderer/core/frame/local_frame_view.h"
 #include "third_party/blink/renderer/core/frame/visual_viewport.h"
@@ -1322,6 +1323,23 @@ TEST_F(SVGImageTest, DeferredShutdownDetachesChromeClientImmediately) {
   chrome_client->SetDidEncounterXSL();
 
   test::RunPendingTasks();
+}
+
+TEST_F(SVGImageTest, AllowedDuringOuterSlotAssignmentRecalcForbiddenScope) {
+  static constexpr char kUseDocument[] = R"SVG(
+    <svg xmlns="http://www.w3.org/2000/svg" width="100" height="100">
+      <defs>
+        <rect id="r" width="100" height="100" fill="green"/>
+      </defs>
+      <use href="#r"/>
+    </svg>
+  )SVG";
+  Load(base::span_from_cstring(kUseDocument), /*should_pause=*/false);
+
+  SlotAssignmentRecalcForbiddenScope outer_forbid;
+  ASSERT_TRUE(SlotAssignmentRecalcForbiddenScope::IsForbidden());
+  PumpFrame();
+  EXPECT_TRUE(SlotAssignmentRecalcForbiddenScope::IsForbidden());
 }
 
 }  // namespace blink

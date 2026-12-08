@@ -2012,13 +2012,6 @@ class CORE_EXPORT Document : public ContainerNode,
 
   bool IsSlotAssignmentDirty() const;
 
-  unsigned& SlotAssignmentRecalcForbiddenRecursionDepth() {
-    return slot_assignment_recalc_forbidden_recursion_depth_;
-  }
-  bool IsSlotAssignmentRecalcForbidden() const {
-    return slot_assignment_recalc_forbidden_recursion_depth_ > 0;
-  }
-
   // Queues `control` to have its suggested (autofill preview) value cleared,
   // because it entered a canvas subtree. That can run script, so it can't be
   // done where controls enter a canvas subtree (e.g. during slot assignment
@@ -3222,8 +3215,6 @@ class CORE_EXPORT Document : public ContainerNode,
   // the document to record UKM.
   std::unique_ptr<ukm::UkmRecorder> ukm_recorder_;
   const int64_t ukm_source_id_;
-
-  unsigned slot_assignment_recalc_forbidden_recursion_depth_ = 0;
 
   Member<DOMFeaturePolicy> policy_;
 

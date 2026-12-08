@@ -2807,7 +2807,7 @@ void Document::UpdateStyleAndLayoutTreeForThisDocument() {
   // least after InStyleRecalc() check below in order to avoid superfluous
   // check, which would be the cause of web tests timeout when dcheck is on.
 
-  SlotAssignmentRecalcForbiddenScope forbid_slot_recalc(*this);
+  SlotAssignmentRecalcForbiddenScope forbid_slot_recalc;
 
   if (InStyleRecalc()) {
     NOTREACHED() << "We should not re-enter style recalc for the same document";
@@ -3547,7 +3547,7 @@ void Document::Shutdown() {
   }
 
   {
-    SlotAssignmentRecalcForbiddenScope forbid_slot_recalc(*this);
+    SlotAssignmentRecalcForbiddenScope forbid_slot_recalc;
     DetachLayoutTree();
   }
   layout_view_ = nullptr;

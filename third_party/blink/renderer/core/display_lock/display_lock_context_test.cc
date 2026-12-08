@@ -5637,7 +5637,7 @@ TEST_F(DisplayLockContextTest,
   slot_host->GetShadowRoot()->AppendChild(
       GetDocument().CreateRawElement(html_names::kSlotTag));
   {
-    SlotAssignmentRecalcForbiddenScope forbid(GetDocument());
+    SlotAssignmentRecalcForbiddenScope forbid;
     GetDocument().AddToTopLayer(pop);
   }
   ASSERT_FALSE(SubtreeHasTopLayerElement(lock->GetDisplayLockContext()));
@@ -5666,7 +5666,7 @@ TEST_F(DisplayLockContextTest,
   UpdateAllLifecyclePhasesForTest();
 
   pop->setAttribute(html_names::kSlotAttr, AtomicString("other"));
-  SlotAssignmentRecalcForbiddenScope forbid(GetDocument());
+  SlotAssignmentRecalcForbiddenScope forbid;
   GetDocument()
       .GetDisplayLockDocumentState()
       .UpdateTopLayerElementAncestorLocks();
@@ -5708,7 +5708,7 @@ TEST_F(DisplayLockContextTest,
   child->SetInlineStyleProperty(CSSPropertyID::kColor, "green");
   pop->setAttribute(html_names::kSlotAttr, AtomicString("locked"));
   {
-    SlotAssignmentRecalcForbiddenScope forbid(GetDocument());
+    SlotAssignmentRecalcForbiddenScope forbid;
     GetDocument().AddToTopLayer(pop);
   }
   ASSERT_FALSE(SubtreeHasTopLayerElement(lock->GetDisplayLockContext()));
