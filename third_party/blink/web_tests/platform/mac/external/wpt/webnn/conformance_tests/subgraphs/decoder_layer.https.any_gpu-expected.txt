@@ -1,0 +1,25 @@
+This is a testharness.js-based test.
+[FAIL] [required] attention float32 runtime mask of the largest finite float32
+  promise_test: Unhandled rejection with value: object "UnknownError: Failed to execute 'build' on 'MLGraphBuilder': Model allocation error."
+[FAIL] [required] attention float32 constant mask of the largest finite float32
+  promise_test: Unhandled rejection with value: object "UnknownError: Failed to execute 'build' on 'MLGraphBuilder': Model allocation error."
+[FAIL] [required] attention float16 constant mask -1e4
+  promise_test: Unhandled rejection with value: object "UnknownError: Failed to execute 'build' on 'MLGraphBuilder': Model allocation error."
+[FAIL] [required] attention float16 float32 mask -1e4 cast to float16 in graph
+  promise_test: Unhandled rejection with value: object "UnknownError: Failed to execute 'build' on 'MLGraphBuilder': Model allocation error."
+[FAIL] [required] grouped-query attention rank 5 float32 mask of the largest finite float32
+  promise_test: Unhandled rejection with value: object "UnknownError: Failed to execute 'build' on 'MLGraphBuilder': Model allocation error."
+[FAIL] [required] grouped-query attention rank 5 float16 mask -1e4
+  promise_test: Unhandled rejection with value: object "UnknownError: Failed to execute 'build' on 'MLGraphBuilder': Model allocation error."
+[FAIL] [required] rmsNorm decomposed float32
+  promise_test: Unhandled rejection with value: object "UnknownError: Failed to execute 'build' on 'MLGraphBuilder': Model allocation error."
+[FAIL] [required] rmsNorm decomposed float16 input and output with float32 statistics
+  promise_test: Unhandled rejection with value: object "UnknownError: Failed to execute 'build' on 'MLGraphBuilder': Model allocation error."
+[FAIL] [required] key cache sliding carry two turns float16
+  promise_test: Unhandled rejection with value: object "UnknownError: Failed to execute 'build' on 'MLGraphBuilder': Model allocation error."
+[FAIL] [required] key cache sliding carry two turns float32
+  promise_test: Unhandled rejection with value: object "UnknownError: Failed to execute 'build' on 'MLGraphBuilder': Model allocation error."
+[FAIL] [required] key cache sliding carry then attention scores float16
+  promise_test: Unhandled rejection with value: object "UnknownError: Failed to execute 'build' on 'MLGraphBuilder': Model allocation error."
+Harness: the test ran to completion.
+

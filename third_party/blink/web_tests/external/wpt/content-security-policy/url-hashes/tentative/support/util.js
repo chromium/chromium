@@ -142,7 +142,8 @@ function url_string_test({name, csp, script_url, expected, frame = "iframe",
     }
 
     const result = await load_frame(t, get_support_url(test_type, frame,
-        full_policy, params));
+        full_policy, params),
+        {expected});
     assert_result(result, expected, {blocked_url});
   }, name);
 }
