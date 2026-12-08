@@ -15,6 +15,7 @@
 #include "base/strings/string_util.h"
 #include "base/task/thread_pool/thread_pool_instance.h"
 #include "base/test/bind.h"
+#include "base/test/test_future.h"
 #include "base/test/test_reg_util_win.h"
 #include "base/win/registry.h"
 #include "chrome/browser/profiles/profile_attributes_entry.h"
@@ -139,6 +140,16 @@ class WebAppHandlerRegistrationUtilsWinTest : public testing::Test {
     ASSERT_TRUE(base::PathExists(registered_launcher_path));
     EXPECT_EQ(registered_launcher_path.BaseName(),
               base::FilePath(expected_user_visible_app_name.append(L".exe")));
+  }
+
+  // Runs `CheckAndUpdateExternalInstallations()` for `app_id()` from
+  // `profile_path` and waits for the result.
+  Result CheckAndUpdateExternalInstallationsAndWait(
+      const base::FilePath& profile_path) {
+    base::test::TestFuture<Result> future;
+    CheckAndUpdateExternalInstallations(profile_path, app_id(),
+                                        future.GetCallback());
+    return future.Get();
   }
 
  private:
@@ -399,6 +410,102 @@ TEST_F(WebAppHandlerRegistrationUtilsWinTest, GetProgIdOwnership) {
       testing_profile_manager()->CreateTestingProfile("Profile 2");
   EXPECT_EQ(GetProgIdOwnership(prog_id, profile2->GetPath(), app_id()),
             State::kOwnedByOther);
+}
+
+// A ProgID that another app owns does not count as an installation of the app,
+// and it is not renamed.
+TEST_F(WebAppHandlerRegistrationUtilsWinTest,
+       CheckAndUpdateExternalInstallationsSkipsProgIdOwnedByOtherApp) {
+  const std::wstring prog_id = GetProgIdForApp(profile()->GetPath(), app_id());
+  const std::optional<base::FilePath> other_launcher_path =
+      CreateAppLauncherFile(L"other (Default)", L"",
+                            GetOsIntegrationResourcesDirectoryForApp(
+                                profile()->GetPath(), kAppId2, GURL()));
+  ASSERT_TRUE(other_launcher_path.has_value());
+  ASSERT_TRUE(ShellUtil::AddApplicationClass(
+      prog_id,
+      GetAppLauncherCommand(kAppId2, other_launcher_path.value(),
+                            profile()->GetPath()),
+      L"other (Default)", std::wstring(), base::FilePath()));
+
+  Profile* profile2 =
+      testing_profile_manager()->CreateTestingProfile("Profile 2");
+  EXPECT_EQ(GetAppNameExtensionForNextInstall(app_id(), profile2->GetPath()),
+            std::wstring());
+  EXPECT_EQ(CheckAndUpdateExternalInstallationsAndWait(profile2->GetPath()),
+            Result::kOk);
+
+  EXPECT_EQ(ShellUtil::GetAppName(prog_id), L"other (Default)");
+  EXPECT_EQ(ShellUtil::GetApplicationPathForProgId(prog_id),
+            other_launcher_path.value());
+  EXPECT_TRUE(base::PathExists(other_launcher_path.value()));
+}
+
+// A rename updates only the file handler ProgIDs that the app owns. It does not
+// create a deleted key again, or change a ProgID of another app.
+TEST_F(WebAppHandlerRegistrationUtilsWinTest,
+       CheckAndUpdateExternalInstallationsUpdatesOnlyOwnedFileHandlerProgIds) {
+  const base::FilePath profile_path = profile()->GetPath();
+  RegisterApp(app_id(), app_name(), std::wstring(), profile_path);
+  const std::wstring prog_id = GetProgIdForApp(profile_path, app_id());
+  const std::wstring owned_prog_id =
+      GetProgIdForAppFileHandler(profile_path, app_id(), {".txt"});
+  const std::wstring deleted_prog_id =
+      GetProgIdForAppFileHandler(profile_path, app_id(), {".doc"});
+  const std::wstring other_prog_id =
+      GetProgIdForAppFileHandler(profile_path, app_id(), {".md"});
+  ASSERT_TRUE(ShellUtil::AddApplicationClass(
+      owned_prog_id,
+      GetAppLauncherCommand(app_id(),
+                            ShellUtil::GetApplicationPathForProgId(prog_id),
+                            profile_path),
+      app_name(), std::wstring(), base::FilePath()));
+  ASSERT_NO_FATAL_FAILURE(WriteProgIdKey(
+      other_prog_id, L"a.exe --profile-directory=Default --app-id=other"));
+  ASSERT_TRUE(ShellUtil::RegisterFileHandlerProgIdsForAppId(
+      prog_id, {owned_prog_id, deleted_prog_id, other_prog_id}));
+
+  Profile* profile2 =
+      testing_profile_manager()->CreateTestingProfile("Profile 2");
+  RegisterApp(app_id(), app_name(), L" (Profile 2)", profile2->GetPath());
+  EXPECT_EQ(CheckAndUpdateExternalInstallationsAndWait(profile2->GetPath()),
+            Result::kOk);
+
+  TestRegisteredApp(app_id(), app_name(), L" (Default)", profile_path);
+  EXPECT_EQ(ShellUtil::GetAppName(owned_prog_id), L"app_name (Default)");
+  EXPECT_EQ(GetProgIdOwnership(deleted_prog_id, profile_path, app_id()),
+            ProgIdOwnershipState::kUnregistered);
+  EXPECT_EQ(GetProgIdOwnership(other_prog_id, profile_path, app_id()),
+            ProgIdOwnershipState::kOwnedByOther);
+  EXPECT_TRUE(ShellUtil::GetAppName(other_prog_id).empty());
+}
+
+// An external installation with no app name is not renamed.
+TEST_F(WebAppHandlerRegistrationUtilsWinTest,
+       CheckAndUpdateExternalInstallationsSkipsEmptyAppName) {
+  RegisterApp(app_id(), app_name(), std::wstring(), profile()->GetPath());
+  const std::wstring prog_id = GetProgIdForApp(profile()->GetPath(), app_id());
+  const base::FilePath launcher_path =
+      ShellUtil::GetApplicationPathForProgId(prog_id);
+  base::win::RegKey application_key(
+      HKEY_CURRENT_USER,
+      base::StrCat(
+          {ShellUtil::kRegClasses, L"\\", prog_id, ShellUtil::kRegApplication})
+          .c_str(),
+      KEY_SET_VALUE);
+  ASSERT_EQ(application_key.DeleteValue(ShellUtil::kRegApplicationName),
+            ERROR_SUCCESS);
+  ASSERT_TRUE(ShellUtil::GetAppName(prog_id).empty());
+
+  Profile* profile2 =
+      testing_profile_manager()->CreateTestingProfile("Profile 2");
+  RegisterApp(app_id(), app_name(), L" (Profile 2)", profile2->GetPath());
+  EXPECT_EQ(CheckAndUpdateExternalInstallationsAndWait(profile2->GetPath()),
+            Result::kOk);
+
+  EXPECT_TRUE(ShellUtil::GetAppName(prog_id).empty());
+  EXPECT_EQ(ShellUtil::GetApplicationPathForProgId(prog_id), launcher_path);
+  EXPECT_TRUE(base::PathExists(launcher_path));
 }
 
 }  // namespace web_app
