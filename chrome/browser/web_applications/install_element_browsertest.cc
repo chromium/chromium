@@ -10,7 +10,6 @@
 #include "base/test/run_until.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/test_future.h"
-#include "base/test/with_feature_override.h"
 #include "chrome/browser/content_settings/host_content_settings_map_factory.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
@@ -29,7 +28,6 @@
 #include "chrome/browser/web_applications/web_app_helpers.h"
 #include "chrome/browser/web_applications/web_app_provider.h"
 #include "chrome/browser/web_applications/web_install_service_impl.h"
-#include "chrome/common/chrome_features.h"
 #include "chrome/common/chrome_paths.h"
 #include "chrome/test/base/ui_test_utils.h"
 #include "components/content_settings/core/browser/cookie_settings.h"
@@ -180,11 +178,9 @@ class InstallElementBrowserTestBase : public WebAppBrowserTestBase {
   std::unique_ptr<content::WebContentsConsoleObserver> console_observer_;
 };
 
-class InstallElementBrowserTest : public InstallElementBrowserTestBase,
-                                  public base::test::WithFeatureOverride {
+class InstallElementBrowserTest : public InstallElementBrowserTestBase {
  public:
-  InstallElementBrowserTest()
-      : base::test::WithFeatureOverride(features::kWebAppInstallDialog) {}
+  InstallElementBrowserTest() = default;
 
   void AcceptInstallDialog(views::Widget* widget) {
     ASSERT_NE(widget, nullptr);
@@ -192,39 +188,35 @@ class InstallElementBrowserTest : public InstallElementBrowserTestBase,
     ASSERT_NE(dialog_delegate, nullptr);
 
     views::test::WidgetDestroyedWaiter destroyed(widget);
-    if (!IsParamFeatureEnabled()) {
-      dialog_delegate->AcceptDialog();
-    } else {
-      dialog_delegate->AcceptDialog();
-      if (ui::ElementTracker::GetElementTracker()->GetElementInAnyContext(
-              WebAppInstallFlowDialogDelegate::kOptionsViewId)) {
-        dialog_delegate->AcceptDialog();
-      }
-      views::View* progress_view =
-          views::ElementTrackerViews::GetInstance()->GetFirstMatchingView(
-              WebAppInstallProgressView::kProgressBarId,
-              views::ElementTrackerViews::GetContextForWidget(widget));
-      if (progress_view) {
-        views::ProgressBar* progress_bar =
-            views::AsViewClass<views::ProgressBar>(progress_view);
-        if (progress_bar) {
-          ASSERT_TRUE(base::test::RunUntil([progress_bar]() -> bool {
-            return (progress_bar->GetValue() >= 0.9);
-          }));
-        }
-      }
-      WebAppProvider::GetForWebApps(browser()->GetProfile())
-          ->command_manager()
-          .AwaitAllCommandsCompleteForTesting();
+    dialog_delegate->AcceptDialog();
+    if (ui::ElementTracker::GetElementTracker()->GetElementInAnyContext(
+            WebAppInstallFlowDialogDelegate::kOptionsViewId)) {
       dialog_delegate->AcceptDialog();
     }
+    views::View* progress_view =
+        views::ElementTrackerViews::GetInstance()->GetFirstMatchingView(
+            WebAppInstallProgressView::kProgressBarId,
+            views::ElementTrackerViews::GetContextForWidget(widget));
+    if (progress_view) {
+      views::ProgressBar* progress_bar =
+          views::AsViewClass<views::ProgressBar>(progress_view);
+      if (progress_bar) {
+        ASSERT_TRUE(base::test::RunUntil([progress_bar]() -> bool {
+          return progress_bar->GetValue() >= 0.9;
+        }));
+      }
+    }
+    WebAppProvider::GetForWebApps(browser()->GetProfile())
+        ->command_manager()
+        .AwaitAllCommandsCompleteForTesting();
+    dialog_delegate->AcceptDialog();
     destroyed.Wait();
   }
 };
 
 // Test installing current document (no attributes).
 // <install></install>
-IN_PROC_BROWSER_TEST_P(InstallElementBrowserTest, Install) {
+IN_PROC_BROWSER_TEST_F(InstallElementBrowserTest, Install) {
   // Setup histogram tester before navigation so it captures the WebDX feature
   // counter recorded when the <install> element is parsed on page load.
   base::HistogramTester histograms;
@@ -275,7 +267,7 @@ IN_PROC_BROWSER_TEST_P(InstallElementBrowserTest, Install) {
                                1);
 }
 
-IN_PROC_BROWSER_TEST_P(InstallElementBrowserTest,
+IN_PROC_BROWSER_TEST_F(InstallElementBrowserTest,
                        InstallurlAlone_ReturnsInvalidData) {
   base::HistogramTester histograms;
 
@@ -299,7 +291,7 @@ IN_PROC_BROWSER_TEST_P(InstallElementBrowserTest,
 
 // Test that current document install succeeds even when permission is denied,
 // since current document installs bypass permission.
-IN_PROC_BROWSER_TEST_P(InstallElementBrowserTest, Install_DenyPermission) {
+IN_PROC_BROWSER_TEST_F(InstallElementBrowserTest, Install_DenyPermission) {
   // Navigate to a page with <install> elements.
   const GURL current_document_url =
       embedded_https_test_server().GetURL(kInstallElementPageStartUrl);
@@ -351,7 +343,7 @@ IN_PROC_BROWSER_TEST_P(InstallElementBrowserTest, Install_DenyPermission) {
 
 // Happy-path install via the manifest attribute: the app installs, launches,
 // and full success UMA/UKM are recorded.
-IN_PROC_BROWSER_TEST_P(InstallElementBrowserTest, InstallWithManifest) {
+IN_PROC_BROWSER_TEST_F(InstallElementBrowserTest, InstallWithManifest) {
   // Set up the histogram tester before navigation so it captures the WebDX
   // feature counter recorded when the <install> element is parsed.
   base::HistogramTester histograms;
@@ -419,7 +411,7 @@ IN_PROC_BROWSER_TEST_P(InstallElementBrowserTest, InstallWithManifest) {
 
 // Install via a manifest that declares its own id, validated against the
 // manifestid attribute.
-IN_PROC_BROWSER_TEST_P(InstallElementBrowserTest, InstallWithManifestAndId) {
+IN_PROC_BROWSER_TEST_F(InstallElementBrowserTest, InstallWithManifestAndId) {
   base::HistogramTester histograms;
 
   ASSERT_TRUE(ui_test_utils::NavigateToURL(
@@ -481,7 +473,7 @@ IN_PROC_BROWSER_TEST_P(InstallElementBrowserTest, InstallWithManifestAndId) {
             ukm::SourceIdType::APP_ID);
 }
 
-IN_PROC_BROWSER_TEST_P(InstallElementBrowserTest, InstallWithRelativeManifest) {
+IN_PROC_BROWSER_TEST_F(InstallElementBrowserTest, InstallWithRelativeManifest) {
   ASSERT_TRUE(ui_test_utils::NavigateToURL(
       browser(),
       embedded_https_test_server().GetURL(kInstallElementPageStartUrl)));
@@ -511,7 +503,7 @@ IN_PROC_BROWSER_TEST_P(InstallElementBrowserTest, InstallWithRelativeManifest) {
       app_id, WebAppFilter::LaunchableFromInstallApi()));
 }
 
-IN_PROC_BROWSER_TEST_P(InstallElementBrowserTest,
+IN_PROC_BROWSER_TEST_F(InstallElementBrowserTest,
                        InstallWithManifestAndRelativeId) {
   ASSERT_TRUE(ui_test_utils::NavigateToURL(
       browser(),
@@ -651,7 +643,7 @@ IN_PROC_BROWSER_TEST_F(InstallElementCrossOriginManifestBrowserTest,
 }
 
 // The user declines the install dialog, so no app is installed.
-IN_PROC_BROWSER_TEST_P(InstallElementBrowserTest,
+IN_PROC_BROWSER_TEST_F(InstallElementBrowserTest,
                        InstallWithManifest_UserDenies) {
   base::HistogramTester histograms;
 
@@ -701,7 +693,7 @@ IN_PROC_BROWSER_TEST_P(InstallElementBrowserTest,
 
 // The <install> element provides consent through its own trusted gesture, so a
 // blocked Web Install content setting does not prevent the install.
-IN_PROC_BROWSER_TEST_P(InstallElementBrowserTest,
+IN_PROC_BROWSER_TEST_F(InstallElementBrowserTest,
                        InstallWithManifest_IgnoresDeniedPermission) {
   base::HistogramTester histograms;
 
@@ -737,7 +729,7 @@ IN_PROC_BROWSER_TEST_P(InstallElementBrowserTest,
 
 // Clicking the element for an already-installed app launches it through a
 // launch dialog instead of reinstalling, recording kSuccessAlreadyInstalled.
-IN_PROC_BROWSER_TEST_P(InstallElementBrowserTest,
+IN_PROC_BROWSER_TEST_F(InstallElementBrowserTest,
                        InstallWithManifest_AlreadyInstalled) {
   // There should be no apps installed initially.
   EXPECT_EQ(provider().registrar_unsafe().GetAppIds().size(), 0u);
@@ -806,7 +798,7 @@ IN_PROC_BROWSER_TEST_P(InstallElementBrowserTest,
 // An app installed then uninstalled without reloading the page reinstalls
 // fresh on the next click: the app is gone, so the install dialog shows and a
 // normal install (kSuccess) runs rather than a launch.
-IN_PROC_BROWSER_TEST_P(InstallElementBrowserTest,
+IN_PROC_BROWSER_TEST_F(InstallElementBrowserTest,
                        InstallWithManifest_AlreadyInstalledThenUninstalled) {
   ASSERT_TRUE(ui_test_utils::NavigateToURL(
       browser(),
@@ -866,7 +858,7 @@ IN_PROC_BROWSER_TEST_P(InstallElementBrowserTest,
 // The manifest path must not surface a permission prompt: the element's trusted
 // user gesture provides consent (triggered_from_element skip branch in
 // WebInstallServiceImpl::OnManifestParsed).
-IN_PROC_BROWSER_TEST_P(InstallElementBrowserTest,
+IN_PROC_BROWSER_TEST_F(InstallElementBrowserTest,
                        ManifestInstallDoesNotPromptForPermission) {
   ASSERT_TRUE(ui_test_utils::NavigateToURL(
       browser(),
@@ -894,7 +886,7 @@ IN_PROC_BROWSER_TEST_P(InstallElementBrowserTest,
 
 // Unresolvable manifest URL: fetch fails, parsed manifest is null -> kDataError
 // -> invalid-data.
-IN_PROC_BROWSER_TEST_P(InstallElementBrowserTest, InvalidManifestUrl) {
+IN_PROC_BROWSER_TEST_F(InstallElementBrowserTest, InvalidManifestUrl) {
   ASSERT_TRUE(ui_test_utils::NavigateToURL(
       browser(),
       embedded_https_test_server().GetURL(kInstallElementPageStartUrl)));
@@ -906,7 +898,7 @@ IN_PROC_BROWSER_TEST_P(InstallElementBrowserTest, InvalidManifestUrl) {
 
 // Manifest URL resolves to a non-manifest resource (HTML): parsing fails ->
 // kDataError -> invalid-data.
-IN_PROC_BROWSER_TEST_P(InstallElementBrowserTest, ManifestParseFailure) {
+IN_PROC_BROWSER_TEST_F(InstallElementBrowserTest, ManifestParseFailure) {
   ASSERT_TRUE(ui_test_utils::NavigateToURL(
       browser(),
       embedded_https_test_server().GetURL(kInstallElementPageStartUrl)));
@@ -920,7 +912,7 @@ IN_PROC_BROWSER_TEST_P(InstallElementBrowserTest, ManifestParseFailure) {
 
 // manifestid set without a manifest attribute is rejected in Blink
 // (HTMLInstallElement::OnActivated) -> invalid-data.
-IN_PROC_BROWSER_TEST_P(InstallElementBrowserTest, ManifestIdOnly) {
+IN_PROC_BROWSER_TEST_F(InstallElementBrowserTest, ManifestIdOnly) {
   ASSERT_TRUE(ui_test_utils::NavigateToURL(
       browser(),
       embedded_https_test_server().GetURL(kInstallElementPageStartUrl)));
@@ -934,7 +926,7 @@ IN_PROC_BROWSER_TEST_P(InstallElementBrowserTest, ManifestIdOnly) {
 
 // A manifest whose declared id does not match the manifestid attribute is
 // rejected with kManifestIdMismatch -> kDataError -> invalid-data.
-IN_PROC_BROWSER_TEST_P(InstallElementBrowserTest, ManifestIdMismatch) {
+IN_PROC_BROWSER_TEST_F(InstallElementBrowserTest, ManifestIdMismatch) {
   ASSERT_TRUE(ui_test_utils::NavigateToURL(
       browser(),
       embedded_https_test_server().GetURL(kInstallElementPageStartUrl)));
@@ -955,7 +947,7 @@ IN_PROC_BROWSER_TEST_P(InstallElementBrowserTest, ManifestIdMismatch) {
   EXPECT_TRUE(provider().registrar_unsafe().GetAppIds().empty());
 }
 
-IN_PROC_BROWSER_TEST_P(InstallElementBrowserTest, ManifestWithoutIcons) {
+IN_PROC_BROWSER_TEST_F(InstallElementBrowserTest, ManifestWithoutIcons) {
   ASSERT_TRUE(ui_test_utils::NavigateToURL(
       browser(),
       embedded_https_test_server().GetURL(kInstallElementPageStartUrl)));
@@ -964,8 +956,7 @@ IN_PROC_BROWSER_TEST_P(InstallElementBrowserTest, ManifestWithoutIcons) {
   views::AnyWidgetObserver observer{views::test::AnyWidgetTestPasskey{}};
   observer.set_shown_callback(
       base::BindLambdaForTesting([&dialog_shown](views::Widget* widget) {
-        if (widget->GetName() == "WebAppSimpleInstallDialog" ||
-            widget->GetName() == "WebAppInstallFlowDialog" ||
+        if (widget->GetName() == "WebAppInstallFlowDialog" ||
             widget->GetName() == "WebInstallLaunchDialog") {
           dialog_shown = true;
         }
@@ -981,11 +972,9 @@ IN_PROC_BROWSER_TEST_P(InstallElementBrowserTest, ManifestWithoutIcons) {
 }
 
 class InstallElementAndApiInteractionBrowserTest
-    : public InstallElementBrowserTestBase,
-      public base::test::WithFeatureOverride {
+    : public InstallElementBrowserTestBase {
  public:
-  InstallElementAndApiInteractionBrowserTest()
-      : base::test::WithFeatureOverride(features::kWebAppInstallDialog) {
+  InstallElementAndApiInteractionBrowserTest() {
     additional_features_.InitAndEnableFeature(
         blink::features::kWebAppInstallation);
   }
@@ -996,7 +985,7 @@ class InstallElementAndApiInteractionBrowserTest
 
 // Regression test for crbug.com/487568011: an element install must not cause a
 // later navigator install on the same document to bypass permission checks.
-IN_PROC_BROWSER_TEST_P(InstallElementAndApiInteractionBrowserTest,
+IN_PROC_BROWSER_TEST_F(InstallElementAndApiInteractionBrowserTest,
                        InstallApiRespectsPermissionsAfterElementInstall) {
   const GURL requesting_page =
       embedded_https_test_server().GetURL(kInstallElementPageStartUrl);
@@ -1036,10 +1025,5 @@ IN_PROC_BROWSER_TEST_P(InstallElementAndApiInteractionBrowserTest,
   EXPECT_FALSE(provider().registrar_unsafe().AppMatches(
       api_app_id, WebAppFilter::LaunchableFromInstallApi()));
 }
-
-INSTANTIATE_FEATURE_OVERRIDE_TEST_SUITE(InstallElementBrowserTest);
-
-INSTANTIATE_FEATURE_OVERRIDE_TEST_SUITE(
-    InstallElementAndApiInteractionBrowserTest);
 
 }  // namespace web_app

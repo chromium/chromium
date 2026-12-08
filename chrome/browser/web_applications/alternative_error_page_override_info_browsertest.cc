@@ -5,8 +5,6 @@
 #include <string_view>
 
 #include "base/strings/utf_string_conversions.h"
-#include "base/test/scoped_feature_list.h"
-#include "base/test/with_feature_override.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/ui/web_applications/test/web_app_browsertest_util.h"
 #include "chrome/browser/ui/web_applications/web_app_browsertest_base.h"
@@ -15,7 +13,6 @@
 #include "chrome/browser/web_applications/test/web_app_test_utils.h"
 #include "chrome/browser/web_applications/web_app_provider.h"
 #include "chrome/browser/web_applications/web_app_registrar.h"
-#include "chrome/common/chrome_features.h"
 #include "chrome/test/base/in_process_browser_test.h"
 #include "chrome/test/base/ui_test_utils.h"
 #include "components/url_formatter/url_formatter.h"
@@ -31,11 +28,9 @@
 
 // Class to test browser error page display info.
 class AlternativeErrorPageOverrideInfoBrowserTest
-    : public base::test::WithFeatureOverride,
-      public web_app::WebAppBrowserTestBase {
+    : public web_app::WebAppBrowserTestBase {
  public:
-  AlternativeErrorPageOverrideInfoBrowserTest()
-      : base::test::WithFeatureOverride(::features::kWebAppInstallDialog) {}
+  AlternativeErrorPageOverrideInfoBrowserTest() = default;
 
   // Helper function to prepare PWA and retrieve information from the
   // alternative error page function.
@@ -75,7 +70,7 @@ class AlternativeErrorPageOverrideInfoBrowserTest
 };
 
 // Testing url outside the scope of an installed app.
-IN_PROC_BROWSER_TEST_P(AlternativeErrorPageOverrideInfoBrowserTest,
+IN_PROC_BROWSER_TEST_F(AlternativeErrorPageOverrideInfoBrowserTest,
                        NoManifest) {
   ASSERT_TRUE(embedded_test_server()->Start());
   const GURL app_url = embedded_test_server()->GetURL("/simple.html");
@@ -95,7 +90,7 @@ IN_PROC_BROWSER_TEST_P(AlternativeErrorPageOverrideInfoBrowserTest,
 }
 
 // Testing manifest with app short name.
-IN_PROC_BROWSER_TEST_P(AlternativeErrorPageOverrideInfoBrowserTest,
+IN_PROC_BROWSER_TEST_F(AlternativeErrorPageOverrideInfoBrowserTest,
                        ManifestWithAppShortName) {
   ASSERT_TRUE(embedded_test_server()->Start());
   content::mojom::AlternativeErrorPageOverrideInfoPtr info = GetErrorPageInfo(
@@ -109,7 +104,7 @@ IN_PROC_BROWSER_TEST_P(AlternativeErrorPageOverrideInfoBrowserTest,
 }
 
 // Testing app manifest with no app short name.
-IN_PROC_BROWSER_TEST_P(AlternativeErrorPageOverrideInfoBrowserTest,
+IN_PROC_BROWSER_TEST_F(AlternativeErrorPageOverrideInfoBrowserTest,
                        ManifestWithNoAppShortName) {
   ASSERT_TRUE(embedded_test_server()->Start());
   content::mojom::AlternativeErrorPageOverrideInfoPtr info = GetErrorPageInfo(
@@ -123,7 +118,7 @@ IN_PROC_BROWSER_TEST_P(AlternativeErrorPageOverrideInfoBrowserTest,
 }
 
 // Testing app manifest with no app short name or app name.
-IN_PROC_BROWSER_TEST_P(AlternativeErrorPageOverrideInfoBrowserTest,
+IN_PROC_BROWSER_TEST_F(AlternativeErrorPageOverrideInfoBrowserTest,
                        ManifestWithNoAppShortNameOrAppName) {
   ASSERT_TRUE(embedded_test_server()->Start());
   content::mojom::AlternativeErrorPageOverrideInfoPtr info = GetErrorPageInfo(
@@ -138,7 +133,7 @@ IN_PROC_BROWSER_TEST_P(AlternativeErrorPageOverrideInfoBrowserTest,
 
 // Testing app manifest with no app short name or app name, and HTML page
 // has no title
-IN_PROC_BROWSER_TEST_P(AlternativeErrorPageOverrideInfoBrowserTest,
+IN_PROC_BROWSER_TEST_F(AlternativeErrorPageOverrideInfoBrowserTest,
                        ManifestWithNoAppShortNameOrAppNameOrTitle) {
   ASSERT_TRUE(embedded_test_server()->Start());
   const GURL app_url = embedded_test_server()->GetURL("/title1.html");
@@ -162,7 +157,7 @@ IN_PROC_BROWSER_TEST_P(AlternativeErrorPageOverrideInfoBrowserTest,
 }
 
 // Testing manifest with icon.
-IN_PROC_BROWSER_TEST_P(AlternativeErrorPageOverrideInfoBrowserTest,
+IN_PROC_BROWSER_TEST_F(AlternativeErrorPageOverrideInfoBrowserTest,
                        ManifestWithIcon) {
   ASSERT_TRUE(embedded_test_server()->Start());
   const GURL app_url = embedded_test_server()->GetURL(
@@ -208,7 +203,7 @@ IN_PROC_BROWSER_TEST_P(AlternativeErrorPageOverrideInfoBrowserTest,
 }
 
 // Testing subframe navigation inside an installed app scope.
-IN_PROC_BROWSER_TEST_P(AlternativeErrorPageOverrideInfoBrowserTest,
+IN_PROC_BROWSER_TEST_F(AlternativeErrorPageOverrideInfoBrowserTest,
                        SubframeNavigation) {
   EXPECT_TRUE(embedded_test_server()->Start());
   const GURL app_url = embedded_test_server()->GetURL(
@@ -231,6 +226,3 @@ IN_PROC_BROWSER_TEST_P(AlternativeErrorPageOverrideInfoBrowserTest,
   // Subframes should not use web app alternative error pages.
   EXPECT_FALSE(info);
 }
-
-INSTANTIATE_FEATURE_OVERRIDE_TEST_SUITE(
-    AlternativeErrorPageOverrideInfoBrowserTest);

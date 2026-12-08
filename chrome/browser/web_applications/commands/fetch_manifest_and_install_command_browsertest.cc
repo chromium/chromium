@@ -10,7 +10,6 @@
 #include <string>
 #include <utility>
 
-#include "base/feature_list.h"
 #include "base/memory/raw_ptr.h"
 #include "base/numerics/safe_conversions.h"
 #include "base/run_loop.h"
@@ -45,7 +44,6 @@
 #include "chrome/browser/web_applications/web_app_registry_update.h"
 #include "chrome/browser/web_applications/web_app_sync_bridge.h"
 #include "chrome/browser/web_applications/web_app_tab_helper.h"
-#include "chrome/common/chrome_features.h"
 #include "chrome/test/base/ui_test_utils.h"
 #include "components/services/app_service/public/cpp/app_launch_util.h"
 #include "components/webapps/browser/banners/app_banner_manager.h"
@@ -384,12 +382,8 @@ IN_PROC_BROWSER_TEST_F(FetchManifestAndInstallCommandTest,
       install_future;
   web_app::SetInstalledCallbackForTesting(install_future.GetCallback());
 
-  const std::string dialog_widget_name =
-      base::FeatureList::IsEnabled(features::kWebAppInstallDialog)
-          ? "WebAppInstallFlowDialog"
-          : "WebAppSimpleInstallDialog";
   views::NamedWidgetShownWaiter waiter(views::test::AnyWidgetTestPasskey{},
-                                       dialog_widget_name);
+                                       "WebAppInstallFlowDialog");
   ASSERT_TRUE(content::ExecJs(web_contents, "callStashedPrompt();"));
   views::Widget* widget = waiter.WaitIfNeededAndGet();
   ASSERT_NE(widget, nullptr);

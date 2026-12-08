@@ -49,7 +49,6 @@ class TwoClientWebAppsIntegrationTestBase
   base::AutoReset<bool> multi_user_window_manager_resetter_;
 #endif  // BUIDLFLAG(IS_CHROMEOS)
 
-  base::test::ScopedFeatureList feature_overrides_;
   WebAppIntegrationTestDriver helper_;
 };
 

@@ -12,8 +12,6 @@
 #include "base/metrics/crc32.h"
 #include "base/strings/string_util.h"
 #include "base/test/metrics/histogram_tester.h"
-#include "base/test/scoped_feature_list.h"
-#include "base/test/with_feature_override.h"
 #include "base/threading/thread_restrictions.h"
 #include "build/build_config.h"
 #include "chrome/browser/profiles/profile.h"
@@ -26,7 +24,6 @@
 #include "chrome/browser/web_applications/test/web_app_icon_waiter.h"
 #include "chrome/browser/web_applications/test/web_app_install_test_utils.h"
 #include "chrome/browser/web_applications/test/web_app_test_utils.h"
-#include "chrome/common/chrome_features.h"
 #include "chrome/common/chrome_isolated_world_ids.h"
 #include "chrome/test/base/in_process_browser_test.h"
 #include "chrome/test/base/ui_test_utils.h"
@@ -146,11 +143,9 @@ class WebAppOfflineTestBase : public InProcessBrowserTest {
       override_registration_;
 };
 
-class WebAppOfflinePageTest : public base::test::WithFeatureOverride,
-                              public WebAppOfflineTestBase {
+class WebAppOfflinePageTest : public WebAppOfflineTestBase {
  public:
-  WebAppOfflinePageTest()
-      : base::test::WithFeatureOverride(features::kWebAppInstallDialog) {}
+  WebAppOfflinePageTest() = default;
 
   void SyncHistograms() {
     content::FetchHistogramsFromChildProcesses();
@@ -174,7 +169,7 @@ class WebAppOfflinePageTest : public base::test::WithFeatureOverride,
 // display the default offline page rather than the dino.
 // When the exact same conditions are applied with the feature flag disabled
 // expect that the default offline page is not shown.
-IN_PROC_BROWSER_TEST_P(WebAppOfflinePageTest, WebAppOfflinePageIsDisplayed) {
+IN_PROC_BROWSER_TEST_F(WebAppOfflinePageTest, WebAppOfflinePageIsDisplayed) {
   ASSERT_TRUE(embedded_test_server()->Start());
   content::WebContents* web_contents =
       browser()->GetTabStripModel()->GetActiveWebContents();
@@ -190,7 +185,7 @@ IN_PROC_BROWSER_TEST_P(WebAppOfflinePageTest, WebAppOfflinePageIsDisplayed) {
 
 // When a web app with a manifest and service worker that doesn't handle being
 // offline it should display the default offline page rather than the dino.
-IN_PROC_BROWSER_TEST_P(WebAppOfflinePageTest,
+IN_PROC_BROWSER_TEST_F(WebAppOfflinePageTest,
                        WebAppOfflineWithEmptyServiceWorker) {
   ASSERT_TRUE(embedded_test_server()->Start());
   content::WebContents* web_contents =
@@ -207,7 +202,7 @@ IN_PROC_BROWSER_TEST_P(WebAppOfflinePageTest,
 
 // When a web app with a manifest and service worker that handles being offline
 // it should not display the default offline page.
-IN_PROC_BROWSER_TEST_P(WebAppOfflinePageTest, WebAppOfflineWithServiceWorker) {
+IN_PROC_BROWSER_TEST_F(WebAppOfflinePageTest, WebAppOfflineWithServiceWorker) {
   ASSERT_TRUE(embedded_test_server()->Start());
   content::WebContents* web_contents =
       browser()->GetTabStripModel()->GetActiveWebContents();
@@ -222,7 +217,7 @@ IN_PROC_BROWSER_TEST_P(WebAppOfflinePageTest, WebAppOfflineWithServiceWorker) {
 }
 
 // Default offline page icon test.
-IN_PROC_BROWSER_TEST_P(WebAppOfflinePageTest, WebAppOfflinePageIconShowing) {
+IN_PROC_BROWSER_TEST_F(WebAppOfflinePageTest, WebAppOfflinePageIconShowing) {
   ASSERT_TRUE(embedded_test_server()->Start());
   content::WebContents* web_contents =
       browser()->GetTabStripModel()->GetActiveWebContents();
@@ -306,7 +301,7 @@ IN_PROC_BROWSER_TEST_P(WebAppOfflinePageTest, WebAppOfflinePageIconShowing) {
           .ExtractBool());
 }
 
-IN_PROC_BROWSER_TEST_P(WebAppOfflinePageTest,
+IN_PROC_BROWSER_TEST_F(WebAppOfflinePageTest,
                        SubframeErrorDoesNotAffectMainFrame) {
   EXPECT_TRUE(embedded_test_server()->Start());
 
@@ -344,7 +339,7 @@ IN_PROC_BROWSER_TEST_P(WebAppOfflinePageTest,
   EXPECT_FALSE(icon_own_prop);
 }
 
-IN_PROC_BROWSER_TEST_P(WebAppOfflinePageTest, WebAppOfflineMetricsNavigation) {
+IN_PROC_BROWSER_TEST_F(WebAppOfflinePageTest, WebAppOfflineMetricsNavigation) {
   ASSERT_TRUE(embedded_test_server()->Start());
   content::WebContents* web_contents =
       browser()->GetTabStripModel()->GetActiveWebContents();
@@ -371,7 +366,7 @@ IN_PROC_BROWSER_TEST_P(WebAppOfflinePageTest, WebAppOfflineMetricsNavigation) {
               ElementsAre(base::Bucket(/* min= */ 1, /* count= */ 1)));
 }
 
-IN_PROC_BROWSER_TEST_P(WebAppOfflinePageTest, WebAppOfflineMetricsBackOnline) {
+IN_PROC_BROWSER_TEST_F(WebAppOfflinePageTest, WebAppOfflineMetricsBackOnline) {
   ASSERT_TRUE(embedded_test_server()->Start());
   content::WebContents* web_contents =
       browser()->GetTabStripModel()->GetActiveWebContents();
@@ -407,7 +402,7 @@ IN_PROC_BROWSER_TEST_P(WebAppOfflinePageTest, WebAppOfflineMetricsBackOnline) {
 // Reloading the offline error page while still offline attaches a fresh
 // observer; the previous observer must log kNewNavigation rather than
 // kNetworkReestablished.
-IN_PROC_BROWSER_TEST_P(WebAppOfflinePageTest,
+IN_PROC_BROWSER_TEST_F(WebAppOfflinePageTest,
                        WebAppOfflineMetricsReloadWhileStillOffline) {
   ASSERT_TRUE(embedded_test_server()->Start());
   content::WebContents* web_contents =
@@ -450,7 +445,7 @@ IN_PROC_BROWSER_TEST_P(WebAppOfflinePageTest,
                           base::Bucket(/* min= */ 1, /* count= */ 1)));
 }
 
-IN_PROC_BROWSER_TEST_P(WebAppOfflinePageTest, WebAppOfflineMetricsPwaClosing) {
+IN_PROC_BROWSER_TEST_F(WebAppOfflinePageTest, WebAppOfflineMetricsPwaClosing) {
   ASSERT_TRUE(embedded_test_server()->Start());
   content::WebContents* web_contents =
       browser()->GetTabStripModel()->GetActiveWebContents();
@@ -476,7 +471,7 @@ IN_PROC_BROWSER_TEST_P(WebAppOfflinePageTest, WebAppOfflineMetricsPwaClosing) {
               ElementsAre(base::Bucket(/* min= */ 2, /* count= */ 1)));
 }
 
-IN_PROC_BROWSER_TEST_P(
+IN_PROC_BROWSER_TEST_F(
     WebAppOfflinePageTest,
     WebContentsDestroyedBeforeOfflinePageCommitsDoesNotCrashOrLog) {
   ASSERT_TRUE(embedded_test_server()->Start());
@@ -508,21 +503,14 @@ IN_PROC_BROWSER_TEST_P(
   histogram()->ExpectTotalCount(kHistogramClosingReason, 0);
 }
 
-INSTANTIATE_FEATURE_OVERRIDE_TEST_SUITE(WebAppOfflinePageTest);
-
 class WebAppOfflineDarkModeTest
     : public WebAppOfflineTestBase,
-      public testing::WithParamInterface<
-          std::tuple<bool, blink::mojom::PreferredColorScheme>> {
+      public testing::WithParamInterface<blink::mojom::PreferredColorScheme> {
  public:
-  WebAppOfflineDarkModeTest() {
-    scoped_feature_list_.InitWithFeatureState(features::kWebAppInstallDialog,
-                                              GetInstallDialogEnabled());
-  }
+  WebAppOfflineDarkModeTest() = default;
 
-  bool GetInstallDialogEnabled() const { return std::get<0>(GetParam()); }
   blink::mojom::PreferredColorScheme GetColorScheme() const {
-    return std::get<1>(GetParam());
+    return GetParam();
   }
 
   void SetUp() override {
@@ -555,9 +543,6 @@ class WebAppOfflineDarkModeTest
       command_line->AppendSwitch(switches::kForceDarkMode);
     }
   }
-
- private:
-  base::test::ScopedFeatureList scoped_feature_list_;
 };
 
 // Testing offline page in dark mode for a web app with a manifest and no
@@ -686,18 +671,10 @@ IN_PROC_BROWSER_TEST_P(WebAppOfflineDarkModeTest,
 INSTANTIATE_TEST_SUITE_P(
     All,
     WebAppOfflineDarkModeTest,
-    testing::Combine(
-        testing::Bool(),
-        testing::Values(blink::mojom::PreferredColorScheme::kDark,
-                        blink::mojom::PreferredColorScheme::kLight)),
-    [](const testing::TestParamInfo<
-        std::tuple<bool, blink::mojom::PreferredColorScheme>>& info) {
-      return base::StrCat(
-          {std::get<0>(info.param) ? "InstallDialogEnabled"
-                                   : "InstallDialogDisabled",
-           "_",
-           std::get<1>(info.param) == blink::mojom::PreferredColorScheme::kDark
-               ? "Dark"
-               : "Light"});
+    testing::Values(blink::mojom::PreferredColorScheme::kDark,
+                    blink::mojom::PreferredColorScheme::kLight),
+    [](const testing::TestParamInfo<blink::mojom::PreferredColorScheme>& info) {
+      return info.param == blink::mojom::PreferredColorScheme::kDark ? "Dark"
+                                                                     : "Light";
     });
 }  // namespace web_app

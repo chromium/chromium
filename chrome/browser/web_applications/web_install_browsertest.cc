@@ -8,7 +8,6 @@
 #include "base/test/scoped_feature_list.h"
 #include "base/test/scoped_run_loop_timeout.h"
 #include "base/test/test_future.h"
-#include "base/test/with_feature_override.h"
 #include "chrome/browser/banners/test_app_banner_manager_desktop.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/ui/browser_commands.h"
@@ -30,7 +29,6 @@
 #include "chrome/browser/web_applications/web_app_tab_helper.h"
 #include "chrome/browser/web_applications/web_contents/web_app_data_retriever.h"
 #include "chrome/browser/web_applications/web_install_service_impl.h"
-#include "chrome/common/chrome_features.h"
 #include "chrome/test/base/in_process_browser_test.h"
 #include "chrome/test/base/ui_test_utils.h"
 #include "components/ukm/test_ukm_recorder.h"
@@ -155,11 +153,9 @@ class WebInstallCurrentDocumentBrowserTestBase : public WebAppBrowserTestBase {
 };
 
 class WebInstallCurrentDocumentBrowserTest
-    : public WebInstallCurrentDocumentBrowserTestBase,
-      public base::test::WithFeatureOverride {
+    : public WebInstallCurrentDocumentBrowserTestBase {
  public:
-  WebInstallCurrentDocumentBrowserTest()
-      : base::test::WithFeatureOverride(features::kWebAppInstallDialog) {
+  WebInstallCurrentDocumentBrowserTest() {
     scoped_feature_list_.InitAndEnableFeature(
         blink::features::kWebAppInstallation);
   }
@@ -168,7 +164,7 @@ class WebInstallCurrentDocumentBrowserTest
   base::test::ScopedFeatureList scoped_feature_list_;
 };
 
-IN_PROC_BROWSER_TEST_P(WebInstallCurrentDocumentBrowserTest, Install_NoParams) {
+IN_PROC_BROWSER_TEST_F(WebInstallCurrentDocumentBrowserTest, Install_NoParams) {
   ASSERT_TRUE(ui_test_utils::NavigateToURL(
       browser(), embedded_https_test_server().GetURL(kTestPageWithId)));
 
@@ -256,7 +252,7 @@ IN_PROC_BROWSER_TEST_P(WebInstallCurrentDocumentBrowserTest, Install_NoParams) {
   EXPECT_EQ(0u, ukm_entries.size());
 }
 
-IN_PROC_BROWSER_TEST_P(WebInstallCurrentDocumentBrowserTest,
+IN_PROC_BROWSER_TEST_F(WebInstallCurrentDocumentBrowserTest,
                        UserDeclinesInstallDialog) {
   ASSERT_TRUE(ui_test_utils::NavigateToURL(
       browser(), embedded_https_test_server().GetURL(kTestPageWithId)));
@@ -294,7 +290,7 @@ IN_PROC_BROWSER_TEST_P(WebInstallCurrentDocumentBrowserTest,
 // document's manifest identifies the broader-scope parent app. Ensure the
 // manifest app is installed rather than launching the child app selected by
 // URL-scope matching.
-IN_PROC_BROWSER_TEST_P(WebInstallCurrentDocumentBrowserTest,
+IN_PROC_BROWSER_TEST_F(WebInstallCurrentDocumentBrowserTest,
                        NestedScopeInstallsManifestApp) {
   const GURL current_document_url =
       embedded_https_test_server().GetURL(kNestedScopeCurrentDocument);
@@ -327,7 +323,7 @@ IN_PROC_BROWSER_TEST_P(WebInstallCurrentDocumentBrowserTest,
 // When both nested-scope apps are installed, launch the app identified by the
 // current document's manifest rather than the narrower-scope child selected by
 // URL-scope matching.
-IN_PROC_BROWSER_TEST_P(WebInstallCurrentDocumentBrowserTest,
+IN_PROC_BROWSER_TEST_F(WebInstallCurrentDocumentBrowserTest,
                        NestedScopeLaunchesManifestApp) {
   const GURL current_document_url =
       embedded_https_test_server().GetURL(kNestedScopeCurrentDocument);
@@ -364,7 +360,7 @@ IN_PROC_BROWSER_TEST_P(WebInstallCurrentDocumentBrowserTest,
 // Out-of-scope current document: discovering apps by the document URL yields
 // zero matches, so the picker is seeded with the installed_app_id resolved
 // from the manifest id, launching the app rather than an AbortError.
-IN_PROC_BROWSER_TEST_P(WebInstallCurrentDocumentBrowserTest,
+IN_PROC_BROWSER_TEST_F(WebInstallCurrentDocumentBrowserTest,
                        OutOfScopeLinkingPageLaunchesInstalledApp) {
   const webapps::ManifestId manifest_id(
       embedded_https_test_server().GetURL(kScopedAppManifestId));
@@ -404,7 +400,7 @@ IN_PROC_BROWSER_TEST_P(WebInstallCurrentDocumentBrowserTest,
       web_app::WebInstallServiceResult::kSuccessAlreadyInstalled, 1);
 }
 
-IN_PROC_BROWSER_TEST_P(WebInstallCurrentDocumentBrowserTest,
+IN_PROC_BROWSER_TEST_F(WebInstallCurrentDocumentBrowserTest,
                        UserAcceptsOpenDialog) {
   GURL current_doc_url = embedded_https_test_server().GetURL(kTestPageWithId);
 
@@ -453,7 +449,7 @@ IN_PROC_BROWSER_TEST_P(WebInstallCurrentDocumentBrowserTest,
                                1);
 }
 
-IN_PROC_BROWSER_TEST_P(WebInstallCurrentDocumentBrowserTest,
+IN_PROC_BROWSER_TEST_F(WebInstallCurrentDocumentBrowserTest,
                        UserCancelsOpenDialog) {
   GURL current_doc_url = embedded_https_test_server().GetURL(kTestPageWithId);
 
@@ -491,7 +487,7 @@ IN_PROC_BROWSER_TEST_P(WebInstallCurrentDocumentBrowserTest,
                                1);
 }
 
-IN_PROC_BROWSER_TEST_P(WebInstallCurrentDocumentBrowserTest,
+IN_PROC_BROWSER_TEST_F(WebInstallCurrentDocumentBrowserTest,
                        IntentPickerAfterTabSwitching) {
   GURL current_doc_url = embedded_https_test_server().GetURL(kTestPageWithId);
 
@@ -556,7 +552,7 @@ IN_PROC_BROWSER_TEST_P(WebInstallCurrentDocumentBrowserTest,
 using WebInstallNotSupportedDialogBrowserTest =
     WebInstallCurrentDocumentBrowserTest;
 
-IN_PROC_BROWSER_TEST_P(WebInstallNotSupportedDialogBrowserTest,
+IN_PROC_BROWSER_TEST_F(WebInstallNotSupportedDialogBrowserTest,
                        NotSupportedDialogInIncognito_CurrentDocument) {
   // Open incognito window and navigate to a page with a valid manifest.
   BrowserWindowInterface* incognito_browser = CreateIncognitoBrowser();
@@ -612,7 +608,7 @@ IN_PROC_BROWSER_TEST_P(WebInstallNotSupportedDialogBrowserTest,
                                1);
 }
 
-IN_PROC_BROWSER_TEST_P(WebInstallNotSupportedDialogBrowserTest,
+IN_PROC_BROWSER_TEST_F(WebInstallNotSupportedDialogBrowserTest,
                        NotSupportedDialogAfterTabSwitching) {
   // Open incognito window and navigate to a page with a valid manifest.
   BrowserWindowInterface* incognito_browser = CreateIncognitoBrowser();
@@ -683,7 +679,7 @@ class WebInstallGuestModeTest : public WebInstallCurrentDocumentBrowserTest {
 #endif  // BUILDFLAG(IS_CHROMEOS)
 };
 
-IN_PROC_BROWSER_TEST_P(WebInstallGuestModeTest,
+IN_PROC_BROWSER_TEST_F(WebInstallGuestModeTest,
                        NotSupportedDialogInGuestMode_CurrentDocument) {
   // Open a new guest mode window.
 #if BUILDFLAG(IS_CHROMEOS)
@@ -776,7 +772,7 @@ class WebInstallPolicyDisabledTest
   testing::NiceMock<policy::MockConfigurationPolicyProvider> policy_provider_;
 };
 
-IN_PROC_BROWSER_TEST_P(WebInstallPolicyDisabledTest,
+IN_PROC_BROWSER_TEST_F(WebInstallPolicyDisabledTest,
                        NotSupportedDialogInstallPolicy) {
   // Verify the policy is disabled from startup
   ASSERT_FALSE(
@@ -845,7 +841,7 @@ using WebInstallCurrentDocumentBrowserTestManifestErrors =
 // Test that closing the web contents during manifest retrieval doesn't cause
 // crashes or leaks. The WebInstallServiceImpl and its data retrievers should
 // be cleaned up gracefully.
-IN_PROC_BROWSER_TEST_P(WebInstallCurrentDocumentBrowserTestManifestErrors,
+IN_PROC_BROWSER_TEST_F(WebInstallCurrentDocumentBrowserTestManifestErrors,
                        WebContentsClosedDuringManifestRetrieval) {
   ASSERT_TRUE(ui_test_utils::NavigateToURL(
       browser(), embedded_https_test_server().GetURL(kTestPageWithId)));
@@ -870,7 +866,7 @@ IN_PROC_BROWSER_TEST_P(WebInstallCurrentDocumentBrowserTestManifestErrors,
 // Spam-calling navigator.install() while dynamically adding/removing the
 // manifest link tag must not crash or hang: every call settles cleanly with a
 // well-defined outcome.
-IN_PROC_BROWSER_TEST_P(WebInstallCurrentDocumentBrowserTest,
+IN_PROC_BROWSER_TEST_F(WebInstallCurrentDocumentBrowserTest,
                        SpamInstallWithDynamicManifest) {
   // Start on a page without a manifest.
   GURL test_url = embedded_https_test_server().GetURL("/simple.html");
@@ -944,7 +940,7 @@ IN_PROC_BROWSER_TEST_P(WebInstallCurrentDocumentBrowserTest,
 
 // Test that spam-calling navigator.install() while navigating between pages
 // with and without manifests doesn't cause crashes or unexpected behavior.
-IN_PROC_BROWSER_TEST_P(WebInstallCurrentDocumentBrowserTest,
+IN_PROC_BROWSER_TEST_F(WebInstallCurrentDocumentBrowserTest,
                        SpamInstallWithNavigationBetweenPages) {
   base::AutoReset<web_app::InstallDialogTestResponse> auto_accept_pwa =
       web_app::SetPwaInstallationAutoRespondForTesting(
@@ -1000,7 +996,7 @@ IN_PROC_BROWSER_TEST_P(WebInstallCurrentDocumentBrowserTest,
 // Regression test for the install_in_progress_ guard. Install #1 sits at
 // the install dialog (no auto-accept), keeping the flag set; install #2
 // hits the early-return guard and rejects with AbortError.
-IN_PROC_BROWSER_TEST_P(WebInstallCurrentDocumentBrowserTest,
+IN_PROC_BROWSER_TEST_F(WebInstallCurrentDocumentBrowserTest,
                        ConcurrentInstallsRejected) {
   ASSERT_TRUE(ui_test_utils::NavigateToURL(
       browser(), embedded_https_test_server().GetURL(kTestPageWithId)));
@@ -1037,7 +1033,7 @@ IN_PROC_BROWSER_TEST_P(WebInstallCurrentDocumentBrowserTest,
 // Verifies the install_in_progress_ guard resets after install #1 finishes,
 // letting a second install on the same document proceed past the guard. A
 // kInstallInProgress count on install #2 would mean the flag never reset.
-IN_PROC_BROWSER_TEST_P(WebInstallCurrentDocumentBrowserTest,
+IN_PROC_BROWSER_TEST_F(WebInstallCurrentDocumentBrowserTest,
                        InstallInProgressResets) {
   ASSERT_TRUE(ui_test_utils::NavigateToURL(
       browser(), embedded_https_test_server().GetURL(kTestPageWithId)));
@@ -1108,15 +1104,5 @@ IN_PROC_BROWSER_TEST_P(WebInstallCurrentDocumentBrowserTest,
       kInstallResultUma, web_app::WebInstallServiceResult::kInstallInProgress,
       0);
 }
-
-INSTANTIATE_FEATURE_OVERRIDE_TEST_SUITE(WebInstallCurrentDocumentBrowserTest);
-INSTANTIATE_FEATURE_OVERRIDE_TEST_SUITE(
-    WebInstallNotSupportedDialogBrowserTest);
-INSTANTIATE_FEATURE_OVERRIDE_TEST_SUITE(WebInstallGuestModeTest);
-#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
-INSTANTIATE_FEATURE_OVERRIDE_TEST_SUITE(WebInstallPolicyDisabledTest);
-#endif  // BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
-INSTANTIATE_FEATURE_OVERRIDE_TEST_SUITE(
-    WebInstallCurrentDocumentBrowserTestManifestErrors);
 
 }  // namespace web_app

@@ -31,7 +31,6 @@
 #include "chrome/browser/web_applications/web_app_registrar.h"
 #include "chrome/browser/web_applications/web_app_sync_bridge.h"
 #include "chrome/browser/web_applications/web_app_utils.h"
-#include "chrome/common/chrome_features.h"
 #include "chrome/test/base/ui_test_utils.h"
 #include "content/public/test/browser_test.h"
 #include "content/public/test/test_utils.h"
@@ -70,9 +69,7 @@ class TwoClientWebAppsSyncTest
     : public WebAppsSyncTestBase,
       public testing::WithParamInterface<SyncTest::SetupSyncMode> {
  public:
-  TwoClientWebAppsSyncTest() : WebAppsSyncTestBase(TWO_CLIENT) {
-    feature_overrides_.InitAndEnableFeature(features::kWebAppInstallDialog);
-  }
+  TwoClientWebAppsSyncTest() : WebAppsSyncTestBase(TWO_CLIENT) {}
 
   TwoClientWebAppsSyncTest(const TwoClientWebAppsSyncTest&) = delete;
   TwoClientWebAppsSyncTest& operator=(const TwoClientWebAppsSyncTest&) = delete;
@@ -120,7 +117,6 @@ class TwoClientWebAppsSyncTest
   }
 
  private:
-  base::test::ScopedFeatureList feature_overrides_;
   // OS integration is needed to be able to launch web applications. This
   // override ensures OS integration doesn't leave any traces.
   std::unique_ptr<web_app::OsIntegrationTestOverrideImpl::BlockingRegistration>

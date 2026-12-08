@@ -30,7 +30,6 @@
 #include "chrome/browser/web_applications/web_app_command_manager.h"
 #include "chrome/browser/web_applications/web_app_provider.h"
 #include "chrome/browser/webapps/installable/ml_promotion_browsertest_base.h"
-#include "chrome/common/chrome_features.h"
 #include "components/segmentation_platform/public/constants.h"
 #include "components/segmentation_platform/public/input_context.h"
 #include "components/segmentation_platform/public/testing/mock_segmentation_platform_service.h"
@@ -174,10 +173,9 @@ class MLPromotionBrowserTest : public MLPromotionBrowserTestBase {
     scoped_feature_list_.InitWithFeaturesAndParameters(
         /*enabled_features=*/
         {base::test::FeatureRefAndParams(
-             webapps::features::kWebAppsEnableMLModelForPromotion,
-             {{features::kWebAppsMLGuardrailResultReportProb.name, "1.0"},
-              {features::kWebAppsMLModelUserDeclineReportProb.name, "1.0"}}),
-         base::test::FeatureRefAndParams(::features::kWebAppInstallDialog, {})},
+            webapps::features::kWebAppsEnableMLModelForPromotion,
+            {{features::kWebAppsMLGuardrailResultReportProb.name, "1.0"},
+             {features::kWebAppsMLModelUserDeclineReportProb.name, "1.0"}})},
         /*disabled_features=*/{});
   }
   ~MLPromotionBrowserTest() override = default;
@@ -693,34 +691,16 @@ IN_PROC_BROWSER_TEST_F(MLPromotionBrowserTest,
 
   // Since the site is not installable, the diy install dialog shows up for
   // universal install.
-  std::string dialog_name =
-      base::FeatureList::IsEnabled(::features::kWebAppInstallDialog)
-          ? "WebAppInstallFlowDialog"
-          : "WebAppDiyInstallDialog";
-  std::optional<base::AutoReset<web_app::InstallDialogTestResponse>>
-      auto_accept;
-  std::optional<web_app::WebAppTestInstallWithOsHooksObserver> install_observer;
-  std::optional<views::NamedWidgetShownWaiter> waiter;
-
-  if (dialog_name == "WebAppInstallFlowDialog") {
-    auto_accept.emplace(web_app::SetPwaInstallationAutoRespondForTesting(
-        web_app::InstallDialogTestResponse::kAcceptAndLaunch));
-    install_observer.emplace(profile());
-    install_observer->BeginListening();
-  } else {
-    waiter.emplace(views::test::AnyWidgetTestPasskey{}, dialog_name);
-  }
+  base::AutoReset<web_app::InstallDialogTestResponse> auto_accept =
+      web_app::SetPwaInstallationAutoRespondForTesting(
+          web_app::InstallDialogTestResponse::kAcceptAndLaunch);
+  web_app::WebAppTestInstallWithOsHooksObserver install_observer(profile());
+  install_observer.BeginListening();
 
   ExpectTrainingResult(TrainingRequestId(1ll), MlInstallResponse::kAccepted);
   task_runner_->RunPendingTasks();
 
-  if (auto_accept) {
-    install_observer->Wait();
-  } else {
-    views::Widget* widget = waiter->WaitIfNeededAndGet();
-    views::test::AcceptDialog(widget);
-    provider().command_manager().AwaitAllCommandsCompleteForTesting();
-  }
+  install_observer.Wait();
 
   EXPECT_FALSE(provider().registrar_unsafe().is_empty());
   webapps::AppId app_id = provider().registrar_unsafe().GetAppIds()[0];
@@ -772,12 +752,8 @@ IN_PROC_BROWSER_TEST_F(MLPromotionBrowserTest,
       MLInstallabilityPromoter::kShowInstallPromptLabel, TrainingRequestId(2ll),
       web_contents());
 
-  std::string dialog_name =
-      base::FeatureList::IsEnabled(::features::kWebAppInstallDialog)
-          ? "WebAppInstallFlowDialog"
-          : "WebAppSimpleInstallDialog";
   views::NamedWidgetShownWaiter waiter(views::test::AnyWidgetTestPasskey{},
-                                       dialog_name);
+                                       "WebAppInstallFlowDialog");
   chrome::ExecuteCommand(browser(), IDC_INSTALL_PWA);
   views::Widget* widget = waiter.WaitIfNeededAndGet();
   EXPECT_TRUE(widget != nullptr);
@@ -863,19 +839,7 @@ class MLPromotionInstallDialogBrowserTest
   ~MLPromotionInstallDialogBrowserTest() = default;
 
  protected:
-  const std::string GetDialogName() {
-    if (base::FeatureList::IsEnabled(::features::kWebAppInstallDialog)) {
-      return "WebAppInstallFlowDialog";
-    }
-    switch (GetParam()) {
-      case InstallDialogState::kSimpleInstallDialog:
-        return "WebAppSimpleInstallDialog";
-      case InstallDialogState::kDetailedInstallDialog:
-        return "WebAppDetailedInstallDialog";
-      case InstallDialogState::kCreateShortcutDialog:
-        return "CreateShortcutConfirmationView";
-    }
-  }
+  const std::string GetDialogName() const { return "WebAppInstallFlowDialog"; }
 
   const GURL GetUrlBasedOnDialogState() {
     switch (GetParam()) {

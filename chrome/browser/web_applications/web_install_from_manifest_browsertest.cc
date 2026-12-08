@@ -21,7 +21,6 @@
 #include "base/test/scoped_feature_list.h"
 #include "base/test/simple_test_clock.h"
 #include "base/test/test_future.h"
-#include "base/test/with_feature_override.h"
 #include "base/threading/thread_restrictions.h"
 #include "base/time/time.h"
 #include "build/build_config.h"
@@ -55,7 +54,6 @@
 #include "chrome/browser/web_applications/web_app_sync_bridge.h"
 #include "chrome/browser/web_applications/web_app_utils.h"
 #include "chrome/browser/web_applications/web_install_service_impl.h"
-#include "chrome/common/chrome_features.h"
 #include "chrome/common/chrome_paths.h"
 #include "chrome/test/base/ui_test_utils.h"
 #include "components/content_settings/core/browser/cookie_settings.h"
@@ -149,11 +147,11 @@ constexpr webapps::WebappInstallSource kInstallSource =
     webapps::WebappInstallSource::WEB_INSTALL;
 constexpr apps::LaunchSource kLaunchSource =
     apps::LaunchSource::kFromWebInstallApi;
-constexpr char kInstallDialogWidgetName[] = "WebAppSimpleInstallDialog";
+constexpr char kInstallDialogWidgetName[] = "WebAppInstallFlowDialog";
 
 // Records whether a named widget is ever shown. Construct it before firing the
-// install and query `shown()` afterwards. Defaults to watching the simple
-// install dialog.
+// install and query `shown()` afterwards. Defaults to watching the install
+// flow dialog.
 class WebInstallDialogShownWatcher {
  public:
   explicit WebInstallDialogShownWatcher(
@@ -185,40 +183,14 @@ constexpr char kVariantedInstallTypeUma[] =
 constexpr char kRequestingPageUkm[] = "ResultByRequestingPage";
 constexpr char kInstalledAppUkm[] = "ResultByInstalledApp";
 
-// How the fixture should set features::kWebAppInstallDialog.
-enum class InstallDialogFeature {
-  kDisabled,
-  kUnspecified,
-  kEnabled,
-};
-
 // Browser tests for the navigator.install({manifest: ...}) flow.
 // These require a real renderer because manifest parsing uses the
 // ManifestManager mojo interface via ParseManifestFromStringJob.
 class WebInstallFromManifestBrowserTest : public WebAppBrowserTestBase {
  public:
-  explicit WebInstallFromManifestBrowserTest(
-      InstallDialogFeature install_dialog_feature =
-          InstallDialogFeature::kDisabled) {
-    switch (install_dialog_feature) {
-      case InstallDialogFeature::kDisabled:
-        scoped_feature_list_.InitWithFeatures(
-            {blink::features::kWebAppInstallation},
-            {features::kWebAppInstallDialog});
-        break;
-      case InstallDialogFeature::kUnspecified:
-        // Leave kWebAppInstallDialog at its default so
-        // WithFeatureOverride can enable or disable it.
-        scoped_feature_list_.InitAndEnableFeature(
-            blink::features::kWebAppInstallation);
-        break;
-      case InstallDialogFeature::kEnabled:
-        scoped_feature_list_.InitWithFeatures(
-            {blink::features::kWebAppInstallation,
-             features::kWebAppInstallDialog},
-            {});
-        break;
-    }
+  WebInstallFromManifestBrowserTest() {
+    scoped_feature_list_.InitAndEnableFeature(
+        blink::features::kWebAppInstallation);
   }
 
   void SetUpOnMainThread() override {
@@ -1505,19 +1477,10 @@ IN_PROC_BROWSER_TEST_F(WebInstallFromManifestBrowserTest,
       app_id, WebAppFilter::LaunchableFromInstallApi()));
 }
 
-// Enables kWebAppInstallDialog and captures Show() after the dialog is fully
-// prepared.
-class WebInstallFlowDialogBrowserTest
-    : public WebInstallFromManifestBrowserTest {
- public:
-  WebInstallFlowDialogBrowserTest()
-      : WebInstallFromManifestBrowserTest(InstallDialogFeature::kEnabled) {}
-};
-
 // The install API is page-scoped. A cross-document navigation before the
 // captured show runs must cancel the install and not show the dialog over
 // the new page.
-IN_PROC_BROWSER_TEST_F(WebInstallFlowDialogBrowserTest,
+IN_PROC_BROWSER_TEST_F(WebInstallFromManifestBrowserTest,
                        InstallAPI_CrossDocumentNavigation_DoesNotShow) {
   NavigateToValidUrl();
   SetPermissionResponse(/*permission_granted=*/true);
@@ -1531,7 +1494,7 @@ IN_PROC_BROWSER_TEST_F(WebInstallFlowDialogBrowserTest,
   // Capture the dialog show after the command's last page check.
   base::OnceClosure captured_show;
   auto capture = CaptureInstallDialogShowForTesting(&captured_show);
-  WebInstallDialogShownWatcher dialog_watcher("WebAppInstallFlowDialog");
+  WebInstallDialogShownWatcher dialog_watcher;
   base::HistogramTester histograms;
 
   ASSERT_TRUE(FireInstallFromManifestNoResolve(manifest_url));
@@ -1562,7 +1525,7 @@ IN_PROC_BROWSER_TEST_F(WebInstallFlowDialogBrowserTest,
 
 // The install prompt allows same-origin navigations. A same-origin navigation
 // before the captured show runs should continue to show the dialog.
-IN_PROC_BROWSER_TEST_F(WebInstallFlowDialogBrowserTest,
+IN_PROC_BROWSER_TEST_F(WebInstallFromManifestBrowserTest,
                        InstallPrompt_SameOriginNavigation_Shows) {
   const GURL test_url =
       embedded_https_test_server().GetURL("/banners/manifest_test_page.html");
@@ -1571,7 +1534,7 @@ IN_PROC_BROWSER_TEST_F(WebInstallFlowDialogBrowserTest,
   // Capture the dialog show so a same-origin navigation can land first.
   base::OnceClosure captured_show;
   auto capture = CaptureInstallDialogShowForTesting(&captured_show);
-  WebInstallDialogShownWatcher dialog_watcher("WebAppInstallFlowDialog");
+  WebInstallDialogShownWatcher dialog_watcher;
   base::AutoReset<InstallDialogTestResponse> auto_accept =
       SetPwaInstallationAutoRespondForTesting(
           InstallDialogTestResponse::kAcceptAndLaunch);
@@ -1604,7 +1567,7 @@ IN_PROC_BROWSER_TEST_F(WebInstallFlowDialogBrowserTest,
 // The install prompt aborts cross-origin navigations. A cross-origin
 // navigation before the captured show runs must cancel the install and not
 // show the dialog over the new page.
-IN_PROC_BROWSER_TEST_F(WebInstallFlowDialogBrowserTest,
+IN_PROC_BROWSER_TEST_F(WebInstallFromManifestBrowserTest,
                        InstallPrompt_CrossOriginNavigation_DoesNotShow) {
   // Start on a.test so the later navigation to b.test is both cross-origin
   // and cross-site.
@@ -1615,7 +1578,7 @@ IN_PROC_BROWSER_TEST_F(WebInstallFlowDialogBrowserTest,
   // Capture the dialog show after the command's last page check.
   base::OnceClosure captured_show;
   auto capture = CaptureInstallDialogShowForTesting(&captured_show);
-  WebInstallDialogShownWatcher dialog_watcher("WebAppInstallFlowDialog");
+  WebInstallDialogShownWatcher dialog_watcher;
   base::HistogramTester histograms;
 
   base::test::TestFuture<const webapps::AppId&, webapps::InstallResultCode>
@@ -1794,6 +1757,9 @@ IN_PROC_BROWSER_TEST_F(WebInstallFromManifestBrowserTest,
   EXPECT_FALSE(ErrorExists());
 
   // The app was launched via the Web Install API, not reinstalled.
+  // Drain the launch command scheduled on dialog accept before waiting for
+  // page loads so the newly opened app window is included.
+  provider().command_manager().AwaitAllCommandsCompleteForTesting();
   test::CompletePageLoadForAllWebContents();
   histograms.ExpectBucketCount("WebApp.LaunchSource", kLaunchSource, 1);
 
@@ -1907,6 +1873,9 @@ IN_PROC_BROWSER_TEST_F(WebInstallFromManifestBrowserTest,
   EXPECT_FALSE(ErrorExists());
 
   // The app was launched via the Web Install API, not reinstalled.
+  // Drain the launch command scheduled on dialog accept before waiting for
+  // page loads so the newly opened app window is included.
+  provider().command_manager().AwaitAllCommandsCompleteForTesting();
   test::CompletePageLoadForAllWebContents();
   histograms.ExpectBucketCount("WebApp.LaunchSource", kLaunchSource, 1);
 
@@ -3053,16 +3022,7 @@ INSTANTIATE_TEST_SUITE_P(
     testing::Values(NotLaunchableFromInstallApi::kNoOSIntegration,
                     NotLaunchableFromInstallApi::kDisplayModeBrowser));
 
-class WebInstallFromManifestInstallDialogFeatureBrowserTest
-    : public base::test::WithFeatureOverride,
-      public WebInstallFromManifestBrowserTest {
- public:
-  WebInstallFromManifestInstallDialogFeatureBrowserTest()
-      : base::test::WithFeatureOverride(features::kWebAppInstallDialog),
-        WebInstallFromManifestBrowserTest(InstallDialogFeature::kUnspecified) {}
-};
-
-IN_PROC_BROWSER_TEST_P(WebInstallFromManifestInstallDialogFeatureBrowserTest,
+IN_PROC_BROWSER_TEST_F(WebInstallFromManifestBrowserTest,
                        AlreadyInstalled_LaunchDialogClosesOnTabSwitch) {
   const GURL install_url = embedded_https_test_server().GetURL(kTestPageWithId);
   const webapps::AppId app_id =
@@ -3100,7 +3060,7 @@ IN_PROC_BROWSER_TEST_P(WebInstallFromManifestInstallDialogFeatureBrowserTest,
       app_id, WebAppFilter::LaunchableFromInstallApi()));
 }
 
-IN_PROC_BROWSER_TEST_P(WebInstallFromManifestInstallDialogFeatureBrowserTest,
+IN_PROC_BROWSER_TEST_F(WebInstallFromManifestBrowserTest,
                        ManifestInstall_FromPWAWindow) {
   const GURL caller_url =
       embedded_https_test_server().GetURL("/banners/manifest_test_page.html");
@@ -3136,13 +3096,8 @@ IN_PROC_BROWSER_TEST_P(WebInstallFromManifestInstallDialogFeatureBrowserTest,
 
 #if BUILDFLAG(IS_MAC)
 // Regression test for crbug.com/572892450.
-IN_PROC_BROWSER_TEST_P(WebInstallFromManifestInstallDialogFeatureBrowserTest,
+IN_PROC_BROWSER_TEST_F(WebInstallFromManifestBrowserTest,
                        FlowDialogSurvivesGracePeriod_FromPWAWindow) {
-  // Test is only relevant to the new flow dialog.
-  if (!base::FeatureList::IsEnabled(features::kWebAppInstallDialog)) {
-    GTEST_SKIP();
-  }
-
   // Install and launch the caller PWA in an app-shim-hosted window.
   BrowserWindowInterface* app_browser =
       web_app::InstallWebAppFromPageGetBrowser(
@@ -3163,7 +3118,7 @@ IN_PROC_BROWSER_TEST_P(WebInstallFromManifestInstallDialogFeatureBrowserTest,
   // Invoke `navigator.install` from the PWA.
   SetPermissionResponse(/*permission_granted=*/true, app_contents);
   views::NamedWidgetShownWaiter widget_waiter(
-      views::test::AnyWidgetTestPasskey{}, "WebAppInstallFlowDialog");
+      views::test::AnyWidgetTestPasskey{}, kInstallDialogWidgetName);
 
   ASSERT_TRUE(FireInstallFromManifestNoResolve(
       embedded_https_test_server().GetURL(kValidManifestWithId),
@@ -3197,7 +3152,7 @@ IN_PROC_BROWSER_TEST_P(WebInstallFromManifestInstallDialogFeatureBrowserTest,
 }
 #endif  // BUILDFLAG(IS_MAC)
 
-IN_PROC_BROWSER_TEST_P(WebInstallFromManifestInstallDialogFeatureBrowserTest,
+IN_PROC_BROWSER_TEST_F(WebInstallFromManifestBrowserTest,
                        AlreadyInstalled_UserAcceptsLaunchDialog_FromPWAWindow) {
   const GURL install_url = embedded_https_test_server().GetURL(kTestPageWithId);
   const GURL manifest_url =
@@ -3226,6 +3181,9 @@ IN_PROC_BROWSER_TEST_P(WebInstallFromManifestInstallDialogFeatureBrowserTest,
   EXPECT_TRUE(ResultExists(app_web_contents));
   EXPECT_FALSE(ErrorExists(app_web_contents));
 
+  // Drain the launch command scheduled on dialog accept before waiting for
+  // page loads so the newly opened app window is included.
+  provider().command_manager().AwaitAllCommandsCompleteForTesting();
   test::CompletePageLoadForAllWebContents();
   histograms.ExpectBucketCount("WebApp.LaunchSource", kLaunchSource, 1);
   histograms.ExpectTotalCount("WebApp.Install.Source.Success", 0);
@@ -3234,9 +3192,6 @@ IN_PROC_BROWSER_TEST_P(WebInstallFromManifestInstallDialogFeatureBrowserTest,
   EXPECT_TRUE(provider().registrar_unsafe().AppMatches(
       app_id, WebAppFilter::LaunchableFromInstallApi()));
 }
-
-INSTANTIATE_FEATURE_OVERRIDE_TEST_SUITE(
-    WebInstallFromManifestInstallDialogFeatureBrowserTest);
 
 ///////////////////////////////////////////////////////////////////////////////
 // Install dialog contents.
