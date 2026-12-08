@@ -30,11 +30,14 @@
 
 #include "third_party/blink/renderer/modules/indexeddb/inspector_indexed_db_agent.h"
 
+#include <cmath>
 #include <memory>
 #include <utility>
 
 #include "base/memory/raw_ptr.h"
+#include "base/numerics/safe_conversions.h"
 #include "base/types/expected.h"
+#include "third_party/blink/public/common/indexeddb/indexeddb_key.h"
 #include "third_party/blink/renderer/bindings/core/v8/script_controller.h"
 #include "third_party/blink/renderer/bindings/core/v8/v8_binding_for_core.h"
 #include "third_party/blink/renderer/bindings/core/v8/v8_union_string_stringsequence.h"
@@ -585,47 +588,69 @@ class DatabaseLoader final
 };
 
 static std::unique_ptr<IDBKey> IdbKeyFromInspectorObject(
-    protocol::IndexedDB::Key* key) {
-  std::unique_ptr<IDBKey> idb_key;
-
+    protocol::IndexedDB::Key* key,
+    size_t depth = 0) {
   if (!key) {
     return nullptr;
   }
   String type = key->getType();
 
-  if (type == String::FromLiteral<"number">()) {
+  if (type == protocol::IndexedDB::Key::TypeEnum::Number) {
     if (!key->hasNumber()) {
       return nullptr;
     }
-    idb_key = IDBKey::CreateNumber(key->getNumber(0));
-  } else if (type == String::FromLiteral<"string">()) {
+    double number = key->getNumber(0);
+    if (std::isnan(number)) {
+      return nullptr;
+    }
+    return IDBKey::CreateNumber(number);
+  }
+  if (type == protocol::IndexedDB::Key::TypeEnum::String) {
     if (!key->hasString()) {
       return nullptr;
     }
-    idb_key = IDBKey::CreateString(key->getString(String()));
-  } else if (type == String::FromLiteral<"date">()) {
+    return IDBKey::CreateString(key->getString(String()));
+  }
+  if (type == protocol::IndexedDB::Key::TypeEnum::Date) {
     if (!key->hasDate()) {
       return nullptr;
     }
-    idb_key = IDBKey::CreateDate(key->getDate(0));
-  } else if (type == String::FromLiteral<"array">()) {
-    IDBKey::KeyArray key_array;
-    auto* array = key->getArray(nullptr);
-    if (array) {
-      for (const std::unique_ptr<protocol::IndexedDB::Key>& elem : *array) {
-        key_array.emplace_back(IdbKeyFromInspectorObject(elem.get()));
-      }
+    double date = key->getDate(0);
+    if (!std::isfinite(date)) {
+      return nullptr;
     }
-    idb_key = IDBKey::CreateArray(std::move(key_array));
-  } else {
-    return nullptr;
+    return IDBKey::CreateDate(date);
   }
-
-  return idb_key;
+  if (type == protocol::IndexedDB::Key::TypeEnum::Array) {
+    if (depth >= IndexedDBKey::kMaximumDepth) {
+      return nullptr;
+    }
+    auto* array = key->getArray(nullptr);
+    if (!array || array->size() > IndexedDBKey::kMaximumArraySize) {
+      return nullptr;
+    }
+    IDBKey::KeyArray key_array;
+    key_array.ReserveInitialCapacity(
+        base::checked_cast<wtf_size_t>(array->size()));
+    for (const std::unique_ptr<protocol::IndexedDB::Key>& elem : *array) {
+      std::unique_ptr<IDBKey> subkey =
+          IdbKeyFromInspectorObject(elem.get(), depth + 1);
+      if (!subkey) {
+        return nullptr;
+      }
+      key_array.emplace_back(std::move(subkey));
+    }
+    return IDBKey::CreateArray(std::move(key_array));
+  }
+  return nullptr;
 }
 
 static IDBKeyRange* IdbKeyRangeFromKeyRange(
     protocol::IndexedDB::KeyRange* key_range) {
+  if (!key_range) {
+    return nullptr;
+  }
+
   std::unique_ptr<IDBKey> idb_lower =
       IdbKeyFromInspectorObject(key_range->getLower(nullptr));
   if (key_range->hasLower() && !idb_lower) {
@@ -635,6 +660,12 @@ static IDBKeyRange* IdbKeyRangeFromKeyRange(
   std::unique_ptr<IDBKey> idb_upper =
       IdbKeyFromInspectorObject(key_range->getUpper(nullptr));
   if (key_range->hasUpper() && !idb_upper) {
+    return nullptr;
+  }
+
+  // IDBKeyRange requires an omitted bound to be open.
+  if ((!idb_lower && !key_range->getLowerOpen()) ||
+      (!idb_upper && !key_range->getUpperOpen())) {
     return nullptr;
   }
 
@@ -987,11 +1018,10 @@ void InspectorIndexedDBAgent::requestData(
     int page_size,
     std::unique_ptr<protocol::IndexedDB::KeyRange> key_range,
     std::unique_ptr<RequestDataCallback> request_callback) {
-  IDBKeyRange* idb_key_range =
-      key_range ? IdbKeyRangeFromKeyRange(&*key_range) : nullptr;
+  IDBKeyRange* idb_key_range = IdbKeyRangeFromKeyRange(key_range.get());
   if (key_range && !idb_key_range) {
     request_callback->sendFailure(
-        protocol::Response::ServerError("Can not parse key range."));
+        protocol::Response::InvalidParams("Can not parse key range."));
     return;
   }
   base::expected<ExecutionContext*, protocol::Response> context_or_response =
@@ -1247,7 +1277,7 @@ void InspectorIndexedDBAgent::deleteObjectStoreEntries(
   IDBKeyRange* idb_key_range = IdbKeyRangeFromKeyRange(key_range.get());
   if (!idb_key_range) {
     request_callback->sendFailure(
-        protocol::Response::ServerError("Can not parse key range"));
+        protocol::Response::InvalidParams("Can not parse key range."));
     return;
   }
   base::expected<ExecutionContext*, protocol::Response> context_or_response =

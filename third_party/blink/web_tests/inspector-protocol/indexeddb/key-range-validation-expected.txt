@@ -1,0 +1,32 @@
+Tests that IndexedDB commands validate keys and key ranges.
+Incomplete KeyRange bounds are rejected:
+missing upper bound with upperOpen=false: error -32602: Can not parse key range.
+missing lower bound with lowerOpen=false: error -32602: Can not parse key range.
+missing both bounds with lowerOpen=false and upperOpen=false: error -32602: Can not parse key range.
+missing both bounds with lowerOpen=true and upperOpen=true: error -32602: Can not parse key range.
+Malformed keys are rejected:
+unknown key type: error -32602: Can not parse key range.
+number key without number: error -32602: Can not parse key range.
+string key without string: error -32602: Can not parse key range.
+date key without date: error -32602: Can not parse key range.
+array key without array: error -32602: Can not parse key range.
+array key with a malformed element: error -32602: Can not parse key range.
+array key with an element of unknown type: error -32602: Can not parse key range.
+nested array key with a malformed element: error -32602: Can not parse key range.
+array key with a null element: error -32602: Invalid parameters
+deleteObjectStoreEntries rejections:
+missing upper bound with upperOpen=false: error -32602: Can not parse key range.
+missing lower bound with lowerOpen=false: error -32602: Can not parse key range.
+missing lower bound with lowerOpen=false and upperOpen=true: error -32602: Can not parse key range.
+missing both bounds with lowerOpen=true and upperOpen=true: error -32602: Can not parse key range.
+array key with a malformed element: error -32602: Can not parse key range.
+array key with a null element: error -32602: Invalid parameters
+Valid key ranges:
+valid lower bound with upperOpen=true: keys [4]
+valid upper bound with lowerOpen=true: keys [1, 4]
+valid empty array upper bound: keys [1, 4]
+valid nested array upper bound: keys [1, 4]
+valid range matching no entries: success
+valid range deleting key 4: success
+entries after deletion: keys [1]
+
