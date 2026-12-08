@@ -29,6 +29,7 @@
 #include "components/tabs/public/tab_interface.h"
 #include "content/public/browser/visibility.h"
 #include "mojo/public/cpp/bindings/pending_receiver.h"
+#include "net/base/net_errors.h"
 
 class Profile;
 namespace content {
@@ -192,8 +193,11 @@ class Host : public GlicSharingManagerProvider {
 
     // Called when the client failed to become usable. Unlike
     // WebUiStateChanged() this describes the cause rather than the panel, and
-    // it is reported in both the webview and no-webview worlds.
-    virtual void ClientLoadErrorOccurred(ClientLoadErrorReason reason) {}
+    // it is reported in both the webview and no-webview worlds. `net_error` is
+    // populated when the failure came from a committed guest navigation error
+    // page.
+    virtual void ClientLoadErrorOccurred(ClientLoadErrorReason reason,
+                                         std::optional<net::Error> net_error) {}
 
     // Called when the client load state changes.
     virtual void ClientLoadStateChanged(ClientLoadState state) {}
@@ -472,7 +476,9 @@ class Host : public GlicSharingManagerProvider {
   // Informs the host that the client failed to become usable, and why.
   // Repeated errors are not deduplicated; an error after a reload is a
   // genuinely new event.
-  void ClientLoadErrorOccurred(ClientLoadErrorReason reason);
+  void ClientLoadErrorOccurred(
+      ClientLoadErrorReason reason,
+      std::optional<net::Error> net_error = std::nullopt);
 
   // Called when the web client changes its mode.
   void OnInteractionModeChange(mojom::WebClientMode new_mode);

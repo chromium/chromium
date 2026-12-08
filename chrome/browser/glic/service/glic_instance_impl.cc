@@ -89,6 +89,7 @@
 #include "content/public/browser/web_contents_delegate.h"
 #include "mojo/public/cpp/bindings/callback_helpers.h"
 #include "mojo/public/cpp/bindings/pending_remote.h"
+#include "net/base/net_errors.h"
 #include "net/base/url_util.h"
 #include "third_party/abseil-cpp/absl/functional/overload.h"
 #include "ui/base/l10n/l10n_util.h"
@@ -2009,10 +2010,12 @@ void GlicInstanceImpl::WebUiStateChanged(mojom::WebUiState state) {
   instance_metrics_.OnWebUiStateChanged(state);
 }
 
-void GlicInstanceImpl::ClientLoadErrorOccurred(ClientLoadErrorReason reason) {
+void GlicInstanceImpl::ClientLoadErrorOccurred(
+    ClientLoadErrorReason reason,
+    std::optional<net::Error> net_error) {
   TRACE_EVENT_INSTANT("glic", "GlicInstanceImpl::ClientLoadErrorOccurred",
                       perfetto::Flow::FromPointer(this), "reason", reason);
-  instance_metrics_.OnClientLoadError(reason);
+  instance_metrics_.OnClientLoadError(reason, net_error);
 }
 
 void GlicInstanceImpl::ContextAccessIndicatorChanged(bool enabled) {

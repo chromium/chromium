@@ -574,6 +574,48 @@ TEST_F(GlicWebClientManagerNavigationTest,
             mojom::GuestPageType::kHttpClientError);
 }
 
+TEST_F(GlicWebClientManagerNavigationTest, ForwardsNetErrorCodeToDelegate) {
+  class RecordingDelegate : public GlicWebClientManager::Delegate {
+   public:
+    void OnGuestNavigated(const GURL& url,
+                          bool is_api_allowed,
+                          mojom::GuestPageType page_type,
+                          net::Error net_error) override {
+      last_page_type_ = page_type;
+      last_net_error_ = net_error;
+    }
+
+    std::optional<mojom::GuestPageType> last_page_type() const {
+      return last_page_type_;
+    }
+    std::optional<net::Error> last_net_error() const { return last_net_error_; }
+
+   private:
+    std::optional<mojom::GuestPageType> last_page_type_;
+    std::optional<net::Error> last_net_error_;
+  } delegate;
+
+  GlicWebClientManager manager;
+  manager.SetDelegate(&delegate);
+  manager.AttachGuestContents(web_contents());
+
+  const GURL guest_url("https://gemini.google.com/app");
+  content::NavigationSimulator::NavigateAndCommitFromBrowser(web_contents(),
+                                                             guest_url);
+  EXPECT_EQ(delegate.last_page_type(), mojom::GuestPageType::kRegular);
+  EXPECT_EQ(delegate.last_net_error(), net::OK);
+
+  content::NavigationSimulator::NavigateAndFailFromBrowser(
+      web_contents(), guest_url, net::ERR_NAME_NOT_RESOLVED);
+  EXPECT_EQ(delegate.last_page_type(), mojom::GuestPageType::kLoadError);
+  EXPECT_EQ(delegate.last_net_error(), net::ERR_NAME_NOT_RESOLVED);
+
+  content::NavigationSimulator::NavigateAndFailFromBrowser(
+      web_contents(), guest_url, net::ERR_INTERNET_DISCONNECTED);
+  EXPECT_EQ(delegate.last_page_type(), mojom::GuestPageType::kOffline);
+  EXPECT_EQ(delegate.last_net_error(), net::ERR_INTERNET_DISCONNECTED);
+}
+
 TEST_F(GlicWebClientManagerNavigationTest,
        DidStartNavigationResetsLastCommittedPageTypeAndIgnoresLateOnload) {
   base::test::ScopedFeatureList ssr_loader;

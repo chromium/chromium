@@ -61,6 +61,7 @@
 #include "content/public/browser/web_contents.h"
 #include "content/public/test/browser_test.h"
 #include "content/public/test/test_launcher.h"
+#include "net/base/net_errors.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "url/gurl.h"
@@ -86,7 +87,8 @@ class ClientLoadErrorCounter : public Host::Observer {
  public:
   explicit ClientLoadErrorCounter(Host& host) { observation_.Observe(&host); }
 
-  void ClientLoadErrorOccurred(ClientLoadErrorReason reason) override {
+  void ClientLoadErrorOccurred(ClientLoadErrorReason reason,
+                               std::optional<net::Error> net_error) override {
     ++count_;
   }
 
@@ -564,12 +566,12 @@ IN_PROC_BROWSER_TEST_F(GlicProviderSwitchNoticePanelBrowserTest,
 
   manager->OnGuestNavigated(GURL("https://example.com/"),
                             /*is_api_allowed=*/true,
-                            mojom::GuestPageType::kSignInRequired);
+                            mojom::GuestPageType::kSignInRequired, net::OK);
   EXPECT_EQ(manager->error_type(),
             mojom::ErrorPanelType::kProviderSwitchNoticeGeicToGemini);
   manager->OnGuestNavigated(GURL("https://example.com/"),
                             /*is_api_allowed=*/true,
-                            mojom::GuestPageType::kDisabledByAdmin);
+                            mojom::GuestPageType::kDisabledByAdmin, net::OK);
   EXPECT_EQ(manager->error_type(),
             mojom::ErrorPanelType::kProviderSwitchNoticeGeicToGemini);
   EXPECT_EQ(errors.count(), 0);
@@ -581,11 +583,11 @@ IN_PROC_BROWSER_TEST_F(GlicProviderSwitchNoticePanelBrowserTest,
 
   manager->OnGuestNavigated(GURL("https://example.com/"),
                             /*is_api_allowed=*/true,
-                            mojom::GuestPageType::kSignInRequired);
+                            mojom::GuestPageType::kSignInRequired, net::OK);
   EXPECT_OK(WaitForOverlayErrorPanel(mojom::ErrorPanelType::kSignIn, instance));
   manager->OnGuestNavigated(GURL("https://example.com/"),
                             /*is_api_allowed=*/true,
-                            mojom::GuestPageType::kDisabledByAdmin);
+                            mojom::GuestPageType::kDisabledByAdmin, net::OK);
   EXPECT_OK(WaitForOverlayErrorPanel(
       mojom::ErrorPanelType::kDisabledByAdminWithLink, instance));
 }

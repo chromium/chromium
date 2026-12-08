@@ -22,6 +22,7 @@
 #include "content/public/browser/navigation_handle.h"
 #include "content/public/browser/web_contents_observer.h"
 #include "mojo/public/cpp/bindings/pending_receiver.h"
+#include "net/base/net_errors.h"
 #include "ui/events/keycodes/keyboard_codes.h"
 #include "url/gurl.h"
 
@@ -119,10 +120,13 @@ class GlicWebClientManager : public PrimaryMainFrameNavigationTracker {
     // The guest contents started navigating.
     virtual void OnGuestNavigationStarted() {}
     // The guest contents finished navigating, or a primary main frame
-    // navigation was blocked before commit.
+    // navigation was blocked before commit. `net_error` is
+    // `navigation_handle->GetNetErrorCode()` for committed navigations and
+    // `net::OK` for pre-commit blocked navigations.
     virtual void OnGuestNavigated(const GURL& url,
                                   bool is_api_allowed,
-                                  mojom::GuestPageType page_type) {}
+                                  mojom::GuestPageType page_type,
+                                  net::Error net_error) {}
     // The guest main frame completed its onload event for a regular allowed
     // page (when kGlicShowLoaderUntilMainPageOnload is enabled).
     virtual void OnGuestMainPageLoaded() {}

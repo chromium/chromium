@@ -26,6 +26,7 @@
 #include "chrome/browser/glic/host/host.h"
 #include "chrome/browser/glic/public/glic_instance.h"
 #include "content/public/browser/web_contents_observer.h"
+#include "net/base/net_errors.h"
 #include "ui/gfx/geometry/size.h"
 
 class Profile;
@@ -183,7 +184,8 @@ class GlicWebContentsManagerImpl : public GlicWebContentsManager,
   void OnGuestNavigationStarted() override;
   void OnGuestNavigated(const GURL& url,
                         bool is_api_allowed,
-                        mojom::GuestPageType page_type) override;
+                        mojom::GuestPageType page_type,
+                        net::Error net_error) override;
   void OnGuestMainPageLoaded() override;
   void OnGuestProcessGone(base::TerminationStatus status) override;
   void OnWebClientCreated() override;
@@ -219,7 +221,8 @@ class GlicWebContentsManagerImpl : public GlicWebContentsManager,
   // that still know which cause applies. Requiring both means a new error path
   // cannot be added without deciding how it is reported.
   void SetErrorState(mojom::ErrorPanelType error_type,
-                     ClientLoadErrorReason reason);
+                     ClientLoadErrorReason reason,
+                     std::optional<net::Error> net_error = std::nullopt);
 
   // Clears any active error state from the overlay UI and updates display
   // state.
@@ -363,8 +366,10 @@ class GlicWebContentsManagerImpl : public GlicWebContentsManager,
   bool MaybeShowProviderChangePanel();
   // Shows an error from a guest navigation, unless a provider change panel
   // takes priority.
-  void SetGuestNavigationErrorState(mojom::ErrorPanelType error_type,
-                                    ClientLoadErrorReason reason);
+  void SetGuestNavigationErrorState(
+      mojom::ErrorPanelType error_type,
+      ClientLoadErrorReason reason,
+      std::optional<net::Error> net_error = std::nullopt);
   // Whether a non-transient error panel (e.g. sign-in, disabled by admin, or a
   // provider change panel) is showing. Transient errors don't block the guest.
   bool HasNonTransientError() const;
@@ -385,6 +390,9 @@ class GlicWebContentsManagerImpl : public GlicWebContentsManager,
   // to the Host so failures during warming are not silently lost. Cleared by
   // `ClearErrorState()`.
   std::optional<ClientLoadErrorReason> error_reason_;
+  // Network error code associated with `error_reason_` when the error came from
+  // a committed guest navigation error page. Cleared by `ClearErrorState()`.
+  std::optional<net::Error> error_net_error_;
   base::CallbackListSubscription error_type_subscription_;
 
   GlicWebClientManager web_client_manager_;

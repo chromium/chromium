@@ -29,6 +29,7 @@
 #include "chrome/browser/glic/service/metrics/glic_metrics_session_manager.h"
 #include "chrome/browser/glic/service/metrics/metrics_types.h"
 #include "chrome/browser/glic/suggestions/contextual_cueing_enums.h"
+#include "net/base/net_errors.h"
 #include "url/gurl.h"
 
 class PrefService;
@@ -297,9 +298,12 @@ class GlicInstanceMetrics : public GlicInstanceMetricsBackwardsCompatibility {
   void OnWebUiStateChanged(mojom::WebUiState state);
 
   // Called when the client failed to become usable. Records the
-  // Glic.ClientError structured metrics event, joined to the in-flight
-  // invocation if there is one.
-  void OnClientLoadError(ClientLoadErrorReason reason);
+  // Glic.ClientLoadError structured metrics event, joined to the in-flight
+  // invocation if there is one. When `net_error` is present and non-`net::OK`,
+  // records it as a positive `NetErrorCodes` value
+  // (`-static_cast<int>(*net_error)`).
+  void OnClientLoadError(ClientLoadErrorReason reason,
+                         std::optional<net::Error> net_error = std::nullopt);
 
   // Called when the client is ready to show.
   void OnClientReady();

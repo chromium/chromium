@@ -48,6 +48,7 @@
 #include "components/tabs/public/tab_interface.h"
 #include "components/ukm/test_ukm_recorder.h"
 #include "content/public/test/browser_task_environment.h"
+#include "net/base/net_errors.h"
 #include "services/metrics/public/cpp/ukm_builders.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
@@ -4921,6 +4922,45 @@ TEST_F(GlicInstanceMetricsTest,
               static_cast<int>(c.structured_reason));
     EXPECT_EQ(GetIntMetric(*events[0], "InvocationId"),
               static_cast<int64_t>(kInvocationId));
+    EXPECT_EQ(GetIntMetric(*events[0], "NetError"), std::nullopt);
+  }
+}
+
+TEST_F(GlicInstanceMetricsTest, OnClientLoadErrorRecordsPositiveNetErrorCode) {
+  using StructuredReason =
+      metrics::structured::events::v2::glic::GlicClientLoadErrorReason;
+
+  {
+    ScopedStructuredEventCapture capture;
+    metrics_.OnClientLoadError(ClientLoadErrorReason::kGuestLoadFailed,
+                               net::ERR_NAME_NOT_RESOLVED);
+    auto events = capture.GetEvents("ClientLoadError");
+    ASSERT_EQ(events.size(), 1u);
+    EXPECT_EQ(GetIntMetric(*events[0], "Reason"),
+              static_cast<int>(StructuredReason::GUEST_LOAD_FAILED));
+    EXPECT_EQ(GetIntMetric(*events[0], "NetError"),
+              -static_cast<int>(net::ERR_NAME_NOT_RESOLVED));
+  }
+
+  {
+    ScopedStructuredEventCapture capture;
+    metrics_.OnClientLoadError(ClientLoadErrorReason::kOffline,
+                               net::ERR_INTERNET_DISCONNECTED);
+    auto events = capture.GetEvents("ClientLoadError");
+    ASSERT_EQ(events.size(), 1u);
+    EXPECT_EQ(GetIntMetric(*events[0], "Reason"),
+              static_cast<int>(StructuredReason::OFFLINE));
+    EXPECT_EQ(GetIntMetric(*events[0], "NetError"),
+              -static_cast<int>(net::ERR_INTERNET_DISCONNECTED));
+  }
+
+  {
+    ScopedStructuredEventCapture capture;
+    metrics_.OnClientLoadError(ClientLoadErrorReason::kGuestLoadFailed,
+                               net::OK);
+    auto events = capture.GetEvents("ClientLoadError");
+    ASSERT_EQ(events.size(), 1u);
+    EXPECT_EQ(GetIntMetric(*events[0], "NetError"), std::nullopt);
   }
 }
 

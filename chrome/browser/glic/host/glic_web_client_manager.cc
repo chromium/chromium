@@ -669,7 +669,7 @@ void GlicWebClientManager::OnGuestNavigationBlocked(
   metrics_->OnGuestNavigation(page_type, /*is_api_allowed=*/false);
   if (delegate_) {
     delegate_->OnGuestNavigated(blocked_url, /*is_api_allowed=*/false,
-                                page_type);
+                                page_type, net::OK);
   }
   UnsetWebClient(GlicWebClientLifecycleEvent::kDisconnectedOnNavigation);
 }
@@ -928,7 +928,8 @@ void GlicWebClientManager::OnPrimaryNavigationFinished(
   // show the guest contents.
   if (delegate_) {
     delegate_->OnGuestNavigated(guest_main_frame->GetLastCommittedURL(),
-                                is_api_allowed, page_type);
+                                is_api_allowed, page_type,
+                                navigation_handle->GetNetErrorCode());
   }
   UnsetWebClient(GlicWebClientLifecycleEvent::kDisconnectedOnNavigation);
 }

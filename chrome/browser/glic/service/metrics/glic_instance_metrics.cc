@@ -9,6 +9,7 @@
 #include <cmath>
 #include <cstddef>
 #include <memory>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -52,6 +53,7 @@
 #include "components/tabs/public/tab_interface.h"
 #include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/web_contents.h"
+#include "net/base/net_errors.h"
 #include "services/metrics/public/cpp/metrics_utils.h"
 #include "services/metrics/public/cpp/ukm_builders.h"
 #include "services/metrics/public/cpp/ukm_recorder.h"
@@ -1531,11 +1533,16 @@ void GlicInstanceMetrics::SetActiveInvocationId(
   input_focused_for_current_invocation_ = false;
 }
 
-void GlicInstanceMetrics::OnClientLoadError(ClientLoadErrorReason reason) {
+void GlicInstanceMetrics::OnClientLoadError(
+    ClientLoadErrorReason reason,
+    std::optional<net::Error> net_error) {
   CancelNativeFreWait();
 #if BUILDFLAG(STRUCTURED_METRICS_ENABLED)
   metrics::structured::events::v2::glic::ClientLoadError event;
   event.SetReason(ToStructuredClientLoadErrorReason(reason));
+  if (net_error.has_value() && *net_error != net::OK) {
+    event.SetNetError(-static_cast<int>(*net_error));
+  }
   if (active_invocation_id_.has_value()) {
     event.SetInvocationId(*active_invocation_id_);
     event.SetElapsedMs((base::TimeTicks::Now() - active_invocation_start_time_)

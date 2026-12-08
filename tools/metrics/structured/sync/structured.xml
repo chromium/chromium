@@ -4158,6 +4158,17 @@
         Absent when InvocationId is absent.
       </summary>
     </metric>
+    <metric name="NetError" type="int">
+      <summary>
+        Positive net::Error code (-navigation_handle->GetNetErrorCode(),
+        matching the NetErrorCodes enum) when a guest primary-main-frame
+        navigation committed an error page: always set for GUEST_LOAD_FAILED
+        and OFFLINE, and set (typically ERR_HTTP_RESPONSE_CODE_FAILURE) for
+        GUEST_HTTP_CLIENT_ERROR and GUEST_HTTP_SERVER_ERROR when an empty-body
+        HTTP error response committed an error page. Absent for non-error-page
+        HTTP responses and non-navigation load errors.
+      </summary>
+    </metric>
   </event>
 
   <event name="FreImpression">
