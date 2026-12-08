@@ -52,7 +52,8 @@
 #include "media/mojo/mojom/audio_input_stream.mojom.h"
 #include "media/mojo/mojom/audio_processing.mojom.h"
 #include "media/mojo/services/mojo_video_encoder_metrics_provider_service.h"
-#include "mojo/public/cpp/bindings/self_owned_receiver.h"
+#include "mojo/public/cpp/bindings/pending_receiver.h"
+#include "mojo/public/cpp/bindings/receiver.h"
 #include "services/metrics/public/cpp/ukm_source_id.h"
 #include "services/network/public/mojom/network_context.mojom.h"
 #include "services/network/public/mojom/socket_factory.mojom.h"
@@ -94,43 +95,14 @@ static const char* kPassthroughSwitches[]{
     switches::kCastStreamingForceEnableHardwareVp8,
     switches::kCastStreamingForceEnableHardwareVp9};
 
-mojo::SelfOwnedReceiverRef<media::mojom::VideoCaptureHost>
-CreateVideoCaptureHostOnIO(
-    const std::string& device_id,
-    blink::mojom::MediaStreamType type,
-    mojo::PendingReceiver<media::mojom::VideoCaptureHost> receiver) {
-  CHECK_CURRENTLY_ON(BrowserThread::IO, base::NotFatalUntil::M161);
-  return mojo::MakeSelfOwnedReceiver(
-      std::make_unique<SingleClientVideoCaptureHost>(
-          device_id, type,
-          base::BindRepeating(&content::VideoCaptureDeviceLauncher::
-                                  CreateDeviceLauncherFromMediaStreamManager)),
-      std::move(receiver));
-}
-
-void PauseVideoCaptureHostOnIO(
-    mojo::SelfOwnedReceiverRef<media::mojom::VideoCaptureHost> host,
-    base::UnguessableToken device_id,
-    base::OnceClosure on_paused_callback) {
-  CHECK_CURRENTLY_ON(BrowserThread::IO, base::NotFatalUntil::M161);
-  if (host) {
-    host->impl()->Pause(device_id);
-    std::move(on_paused_callback).Run();
-  }
-}
-
-void ResumeVideoCaptureHostOnIO(
-    mojo::SelfOwnedReceiverRef<media::mojom::VideoCaptureHost> host,
-    base::UnguessableToken device_id,
-    base::UnguessableToken session_id,
-    media::VideoCaptureParams params,
-    base::OnceClosure on_resumed_callback) {
-  CHECK_CURRENTLY_ON(BrowserThread::IO, base::NotFatalUntil::M161);
-  if (host) {
-    host->impl()->Resume(device_id, session_id, params);
-    std::move(on_resumed_callback).Run();
-  }
-}
+// The Audio Service's CreateLoopbackStream() API requires an observer, but
+// CastMirroringServiceHost does not care about any of the events. The Audio
+// Service closes the stream when the observer disconnects, which is used to
+// revoke tab audio capture (see RevokeCaptureCapabilities()).
+class NoopAudioInputStreamObserver final : public AudioInputStreamObserver {
+ public:
+  void DidStartRecording() final {}
+};
 
 blink::mojom::MediaStreamType ConvertVideoStreamType(
     content::DesktopMediaID::Type type) {
@@ -186,12 +158,76 @@ std::optional<gfx::Size> GetScreenResolution() {
 
 }  // namespace
 
+// Unlike a self-owned receiver, this lets the browser close the Mirroring
+// Service's connection (and stop capture) at any time, regardless of whether
+// the Mirroring Service cooperates. At most one connection is open at a time.
+class CastMirroringServiceHost::VideoCaptureHostHolder {
+ public:
+  VideoCaptureHostHolder() = default;
+  VideoCaptureHostHolder(const VideoCaptureHostHolder&) = delete;
+  VideoCaptureHostHolder& operator=(const VideoCaptureHostHolder&) = delete;
+  ~VideoCaptureHostHolder() = default;
+
+  // Binds `receiver` to a new host capturing `device_id`, closing any
+  // previously bound host first.
+  void Bind(const std::string& device_id,
+            blink::mojom::MediaStreamType type,
+            mojo::PendingReceiver<media::mojom::VideoCaptureHost> receiver) {
+    CHECK_CURRENTLY_ON(BrowserThread::IO, base::NotFatalUntil::M161);
+    Reset();
+    host_ = std::make_unique<SingleClientVideoCaptureHost>(
+        device_id, type,
+        base::BindRepeating(&content::VideoCaptureDeviceLauncher::
+                                CreateDeviceLauncherFromMediaStreamManager));
+    receiver_ =
+        std::make_unique<mojo::Receiver<media::mojom::VideoCaptureHost>>(
+            host_.get(), std::move(receiver));
+    // Unretained is safe because `this` owns `receiver_`.
+    receiver_->set_disconnect_handler(
+        base::BindOnce(&VideoCaptureHostHolder::Reset, base::Unretained(this)));
+  }
+
+  // Closes the connection, if any. Destroying the host stops capture and
+  // notifies the Mirroring Service's observer that capture has ended.
+  void Reset() {
+    CHECK_CURRENTLY_ON(BrowserThread::IO, base::NotFatalUntil::M161);
+    receiver_.reset();
+    host_.reset();
+  }
+
+  void Pause(const base::UnguessableToken& device_id,
+             base::OnceClosure on_paused_callback) {
+    CHECK_CURRENTLY_ON(BrowserThread::IO, base::NotFatalUntil::M161);
+    if (host_) {
+      host_->Pause(device_id);
+      std::move(on_paused_callback).Run();
+    }
+  }
+
+  void Resume(const base::UnguessableToken& device_id,
+              const base::UnguessableToken& session_id,
+              const media::VideoCaptureParams& params,
+              base::OnceClosure on_resumed_callback) {
+    CHECK_CURRENTLY_ON(BrowserThread::IO, base::NotFatalUntil::M161);
+    if (host_) {
+      host_->Resume(device_id, session_id, params);
+      std::move(on_resumed_callback).Run();
+    }
+  }
+
+ private:
+  // `receiver_` is declared after `host_` so it is destroyed first.
+  std::unique_ptr<SingleClientVideoCaptureHost> host_;
+  std::unique_ptr<mojo::Receiver<media::mojom::VideoCaptureHost>> receiver_;
+};
+
 CastMirroringServiceHost::CastMirroringServiceHost(
     content::DesktopMediaID source_media_id)
     : source_media_id_(source_media_id),
       gpu_client_(nullptr, base::OnTaskRunnerDeleter(nullptr)),
       tab_switching_ui_enabled_(IsAccessCodeCastTabSwitchingUIEnabled(
-          source_media_id.web_contents_id)) {
+          source_media_id.web_contents_id)),
+      video_capture_host_(content::GetIOThreadTaskRunner({})) {
   DETACH_FROM_SEQUENCE(sequence_checker_);
   // Observe the target WebContents for Tab mirroring.
   if (source_media_id_.type == content::DesktopMediaID::TYPE_WEB_CONTENTS)
@@ -332,27 +368,19 @@ void CastMirroringServiceHost::BindGpu(
 
 void CastMirroringServiceHost::GetVideoCaptureHost(
     mojo::PendingReceiver<media::mojom::VideoCaptureHost> receiver) {
-  content::GetIOThreadTaskRunner({})->PostTaskAndReplyWithResult(
-      FROM_HERE,
-      base::BindOnce(&CreateVideoCaptureHostOnIO, source_media_id_.ToString(),
-                     ConvertVideoStreamType(source_media_id_.type),
-                     std::move(receiver)),
-      // Setting the video capture host inside of the
-      // CastMirroringServiceHost class is handled by the browser thread.
-      base::BindOnce(&CastMirroringServiceHost::SetVideoCaptureHost,
-                     weak_factory_for_ui_.GetWeakPtr()));
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  // IO thread tasks run in order, so a later RevokeCaptureCapabilities() always
+  // closes this connection, even if it is posted before this one is bound.
+  video_capture_host_.AsyncCall(&VideoCaptureHostHolder::Bind)
+      .WithArgs(source_media_id_.ToString(),
+                ConvertVideoStreamType(source_media_id_.type),
+                std::move(receiver));
 }
 
 void CastMirroringServiceHost::GetVideoEncoderMetricsProvider(
     mojo::PendingReceiver<media::mojom::VideoEncoderMetricsProvider> receiver) {
   media::MojoVideoEncoderMetricsProviderService::Create(ukm::NoURLSourceId(),
                                                         std::move(receiver));
-}
-
-void CastMirroringServiceHost::SetVideoCaptureHost(
-    mojo::SelfOwnedReceiverRef<media::mojom::VideoCaptureHost>
-        video_capture_host) {
-  video_capture_host_ = video_capture_host;
 }
 
 void CastMirroringServiceHost::GetSocketFactory(
@@ -416,18 +444,14 @@ void CastMirroringServiceHost::CreateAudioStreamForTab(
   mojo::MessagePipe pipe_to_audio_service;
   mojo::MessagePipe pipe_to_mirroring_service;
 
-  // The Audio Service's CreateLoopbackStream() API requires an observer, but
-  // CastMirroringServiceHost does not care about any of the events. Also, the
-  // Audio Service requires that something has to be bound to the receive end of
-  // the message pipe or it will kill the stream. Thus, a dummy is provided
-  // here.
-  class DummyObserver final : public AudioInputStreamObserver {
-    void DidStartRecording() final {}
-  };
+  // The Audio Service requires that something has to be bound to the receive
+  // end of the observer message pipe or it will kill the stream. The observer
+  // is kept in `tab_audio_stream_observers_` so the stream can be revoked.
   mojo::MessagePipe observer_pipe;
-  mojo::MakeSelfOwnedReceiver(std::make_unique<DummyObserver>(),
-                              mojo::PendingReceiver<AudioInputStreamObserver>(
-                                  std::move(observer_pipe.handle1)));
+  tab_audio_stream_observers_.Add(
+      std::make_unique<NoopAudioInputStreamObserver>(),
+      mojo::PendingReceiver<AudioInputStreamObserver>(
+          std::move(observer_pipe.handle1)));
 
   // The following insane glob of code asks the Audio Service to create a
   // loopback stream using the |group_id| as the selector for the tab's audio
@@ -520,11 +544,16 @@ void CastMirroringServiceHost::WebContentsDestroyed() {
 }
 
 void CastMirroringServiceHost::StopMirroringSession() {
+  RevokeCaptureCapabilities();
   mirroring_service_.reset();
   web_contents_audio_muter_.reset();
   audio_stream_factory_.reset();
   gpu_client_.reset();
-  video_capture_host_ = nullptr;
+}
+
+void CastMirroringServiceHost::RevokeCaptureCapabilities() {
+  video_capture_host_.AsyncCall(&VideoCaptureHostHolder::Reset);
+  tab_audio_stream_observers_.Clear();
 }
 
 void CastMirroringServiceHost::ShowCaptureIndicator() {
@@ -654,11 +683,6 @@ void CastMirroringServiceHost::SwitchMirroringSourceTab(
   source_media_id_ = media_id;
   source_media_id_.web_contents_id.disable_local_echo = true;
 
-  // Drop the reference to the VideoCaptureHost, since the weak_ptr will be
-  // invalidated. A new VideoCaptureHost will be created for the new source tab
-  // by the Mirroring Service.
-  video_capture_host_ = nullptr;
-
   // Observe the target WebContents for tab mirroring.
   CHECK_EQ(source_media_id_.type, content::DesktopMediaID::TYPE_WEB_CONTENTS,
            base::NotFatalUntil::M161);
@@ -668,6 +692,15 @@ void CastMirroringServiceHost::SwitchMirroringSourceTab(
   web_contents_audio_muter_.reset();
 
   mirroring_service_->SwitchMirroringSourceTab();
+
+  // Close the Mirroring Service's video and audio capture connections for the
+  // old source, so that it can't keep capturing the old source if it is
+  // compromised. This happens in the same task as the switch, before any new
+  // connection for the new source can be requested. The switch request is sent
+  // first so the Mirroring Service normally tears down the old capture itself
+  // before it learns that the connections were closed, rather than treating
+  // the closed audio stream as a fatal error.
+  RevokeCaptureCapabilities();
 }
 
 void CastMirroringServiceHost::DestroyOffscreenTab() {
@@ -695,18 +728,15 @@ void CastMirroringServiceHost::OpenOffscreenTab(
 
 void CastMirroringServiceHost::Pause(base::OnceClosure on_paused_callback) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-  content::GetIOThreadTaskRunner({})->PostTask(
-      FROM_HERE, base::BindOnce(&PauseVideoCaptureHostOnIO, video_capture_host_,
-                                ignored_token_, std::move(on_paused_callback)));
+  video_capture_host_.AsyncCall(&VideoCaptureHostHolder::Pause)
+      .WithArgs(ignored_token_, std::move(on_paused_callback));
 }
 
 void CastMirroringServiceHost::Resume(base::OnceClosure on_resumed_callback) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-  content::GetIOThreadTaskRunner({})->PostTask(
-      FROM_HERE,
-      base::BindOnce(&ResumeVideoCaptureHostOnIO, video_capture_host_,
-                     ignored_token_, ignored_token_, ignored_params_,
-                     std::move(on_resumed_callback)));
+  video_capture_host_.AsyncCall(&VideoCaptureHostHolder::Resume)
+      .WithArgs(ignored_token_, ignored_token_, ignored_params_,
+                std::move(on_resumed_callback));
 }
 
 void CastMirroringServiceHost::GetMirroringStats(

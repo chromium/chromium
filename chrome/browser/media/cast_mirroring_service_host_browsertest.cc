@@ -154,6 +154,8 @@ class MockVideoCaptureObserver final
 
   void RequestRefreshFrame() { host_->RequestRefreshFrame(device_id_); }
 
+  bool is_host_connected() const { return host_.is_connected(); }
+
  private:
   mojo::Remote<media::mojom::VideoCaptureHost> host_;
   mojo::Receiver<media::mojom::VideoCaptureObserver> receiver_{this};
@@ -317,6 +319,27 @@ class CastMirroringServiceHostBrowserTest
         std::move(video_capture_host));
   }
 
+  // Takes ownership of the current video capture connection, so that a test
+  // can hold on to it like a compromised Mirroring Service would.
+  std::unique_ptr<MockVideoCaptureObserver> TakeVideoFrameReceiver() {
+    return std::move(video_frame_receiver_);
+  }
+
+  // Waits until `receiver`'s capture ends and its connection is closed.
+  void WaitForVideoCaptureRevoked(MockVideoCaptureObserver& receiver) {
+    base::RunLoop run_loop;
+    EXPECT_CALL(receiver,
+                OnStateChangedCall(media::mojom::VideoCaptureState::ENDED))
+        .WillOnce(InvokeWithoutArgs(&run_loop, &base::RunLoop::Quit));
+    run_loop.Run();
+    EXPECT_TRUE(
+        base::test::RunUntil([&] { return !receiver.is_host_connected(); }));
+  }
+
+  mojo::Remote<media::mojom::AudioInputStream>& audio_stream() {
+    return audio_stream_;
+  }
+
   void StartVideoCapturing() {
     base::RunLoop run_loop;
     EXPECT_CALL(*video_frame_receiver_,
@@ -406,6 +429,12 @@ class CastMirroringServiceHostBrowserTest
     EXPECT_TRUE(stream);
     EXPECT_TRUE(client_receiver);
     EXPECT_TRUE(data_pipe);
+    // Hold on to every end of the stream, like the Mirroring Service does, so
+    // the stream stays open until the browser closes it.
+    audio_stream_.reset();
+    audio_stream_.Bind(std::move(stream));
+    audio_stream_client_receiver_ = std::move(client_receiver);
+    audio_data_pipe_ = std::move(data_pipe);
     OnAudioStreamCreated();
   }
 
@@ -416,6 +445,11 @@ class CastMirroringServiceHostBrowserTest
   std::unique_ptr<CastMirroringServiceHost> host_;
   std::unique_ptr<MockVideoCaptureObserver> video_frame_receiver_;
   std::unique_ptr<MockCastMessageChannel> outbound_channel_receiver_;
+
+  mojo::Remote<media::mojom::AudioInputStream> audio_stream_;
+  mojo::PendingReceiver<media::mojom::AudioInputStreamClient>
+      audio_stream_client_receiver_;
+  media::mojom::ReadWriteAudioDataPipePtr audio_data_pipe_;
 };
 
 IN_PROC_BROWSER_TEST_F(CastMirroringServiceHostBrowserTest, CaptureTabVideo) {
@@ -524,6 +558,61 @@ IN_PROC_BROWSER_TEST_F(CastMirroringServiceHostBrowserTestTabSwitcher,
   StartVideoCapturing();
   SwitchTabSource();
   GetVideoCaptureHost();
+  StartVideoCapturing();
+  StopMirroring();
+}
+
+// Switching the source tab must close the video capture connection for the
+// old tab, even if the Mirroring Service keeps its end of the connection.
+// Regression test for https://crbug.com/581979270.
+IN_PROC_BROWSER_TEST_F(CastMirroringServiceHostBrowserTestTabSwitcher,
+                       SwitchTabSourceRevokesPreviousVideoCapture) {
+  EnableAccessCodeCast();
+  StartTabMirroring();
+  GetVideoCaptureHost();
+  StartVideoCapturing();
+  std::unique_ptr<MockVideoCaptureObserver> old_tab_receiver =
+      TakeVideoFrameReceiver();
+
+  SwitchTabSource();
+  WaitForVideoCaptureRevoked(*old_tab_receiver);
+
+  // The new source tab can still be captured.
+  GetVideoCaptureHost();
+  StartVideoCapturing();
+  StopMirroring();
+}
+
+// Switching the source tab must close the audio loopback stream for the old
+// tab, even if the Mirroring Service keeps its end of the stream.
+// Regression test for https://crbug.com/581979270.
+IN_PROC_BROWSER_TEST_F(CastMirroringServiceHostBrowserTestTabSwitcher,
+                       SwitchTabSourceRevokesPreviousAudioCapture) {
+  EnableAccessCodeCast();
+  StartTabMirroring();
+  CreateAudioLoopbackStream();
+  audio_stream().FlushForTesting();
+  ASSERT_TRUE(audio_stream().is_connected());
+
+  SwitchTabSource();
+  EXPECT_TRUE(
+      base::test::RunUntil([&] { return !audio_stream().is_connected(); }));
+  StopMirroring();
+}
+
+// Requesting a new video capture connection closes the previous one, so the
+// Mirroring Service can't accumulate connections to the current source.
+IN_PROC_BROWSER_TEST_F(CastMirroringServiceHostBrowserTest,
+                       NewVideoCaptureHostRevokesPreviousOne) {
+  StartTabMirroring();
+  GetVideoCaptureHost();
+  StartVideoCapturing();
+  std::unique_ptr<MockVideoCaptureObserver> first_receiver =
+      TakeVideoFrameReceiver();
+
+  GetVideoCaptureHost();
+  WaitForVideoCaptureRevoked(*first_receiver);
+
   StartVideoCapturing();
   StopMirroring();
 }

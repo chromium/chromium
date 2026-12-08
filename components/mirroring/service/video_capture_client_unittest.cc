@@ -9,6 +9,7 @@
 #include "base/memory/unsafe_shared_memory_region.h"
 #include "base/run_loop.h"
 #include "base/test/mock_callback.h"
+#include "base/test/run_until.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/task_environment.h"
 #include "components/mirroring/service/fake_video_capture_host.h"
@@ -85,6 +86,10 @@ class VideoCaptureClientTest : public ::testing::Test,
   base::TimeDelta last_frame_timestamp() const { return last_frame_timestamp_; }
   void ResetClientAndHost() {
     client_.reset();
+    ResetHost();
+  }
+
+  void ResetHost() {
     if (host_impl_) {
       EXPECT_CALL(*host_impl_, OnStopped()).Times(::testing::AnyNumber());
       host_impl_.reset();
@@ -280,6 +285,147 @@ TEST_P(VideoCaptureClientTest,
   second_host_impl.FlushForTesting();
 
   ResetClientAndHost();
+}
+
+// The browser revokes the old host before it tells the Mirroring Service to
+// switch sources, so the old host may report ENDED before
+// SwitchVideoCaptureHost() is called. Capture must still restart on the new
+// host. Regression test for https://crbug.com/581979270.
+TEST_P(VideoCaptureClientTest, HostEndedBeforeSwitchRestartsCaptureOnNewHost) {
+  StartCapturing();
+
+  client()->OnStateChanged(media::mojom::VideoCaptureResult::NewState(
+      media::mojom::VideoCaptureState::ENDED));
+  EXPECT_FALSE(client()->CanResume());
+
+  mojo::PendingRemote<media::mojom::VideoCaptureHost> second_host;
+  FakeVideoCaptureHost second_host_impl(
+      second_host.InitWithNewPipeAndPassReceiver());
+  EXPECT_CALL(second_host_impl, RequestRefreshFrame(_))
+      .Times(::testing::AnyNumber());
+  EXPECT_CALL(second_host_impl, OnStopped()).Times(::testing::AnyNumber());
+  base::RunLoop started_loop;
+  second_host_impl.set_on_started_callback(started_loop.QuitClosure());
+
+  client()->SwitchVideoCaptureHost(std::move(second_host));
+  started_loop.Run();
+  EXPECT_TRUE(client()->CanResume());
+
+  ResetClientAndHost();
+  second_host_impl.FlushForTesting();
+}
+
+// Same as above, but capture was paused when the old host ended, so capture
+// must not start on the new host.
+TEST_P(VideoCaptureClientTest, HostEndedWhilePausedBeforeSwitchDoesNotStart) {
+  StartCapturing();
+
+  base::RunLoop pause_loop;
+  EXPECT_CALL(*host_impl(), OnPaused())
+      .WillOnce(InvokeWithoutArgs(&pause_loop, &base::RunLoop::Quit));
+  client()->Pause();
+  pause_loop.Run();
+
+  client()->OnStateChanged(media::mojom::VideoCaptureResult::NewState(
+      media::mojom::VideoCaptureState::ENDED));
+
+  mojo::PendingRemote<media::mojom::VideoCaptureHost> second_host;
+  FakeVideoCaptureHost second_host_impl(
+      second_host.InitWithNewPipeAndPassReceiver());
+  base::MockOnceClosure on_second_started;
+  EXPECT_CALL(on_second_started, Run()).Times(0);
+  second_host_impl.set_on_started_callback(on_second_started.Get());
+
+  client()->SwitchVideoCaptureHost(std::move(second_host));
+  EXPECT_FALSE(client()->CanResume());
+  second_host_impl.FlushForTesting();
+
+  EXPECT_CALL(second_host_impl, OnStopped()).Times(::testing::AnyNumber());
+  ResetClientAndHost();
+}
+
+// If the browser revokes the old host before it processes Start(), the host
+// never reports ENDED; its connection to the observer just closes. Capture must
+// still restart on the new host.
+TEST_P(VideoCaptureClientTest, ObserverDisconnectAfterSwitchRestartsCapture) {
+  StartCapturing();
+
+  mojo::PendingRemote<media::mojom::VideoCaptureHost> second_host;
+  FakeVideoCaptureHost second_host_impl(
+      second_host.InitWithNewPipeAndPassReceiver());
+  EXPECT_CALL(second_host_impl, RequestRefreshFrame(_))
+      .Times(::testing::AnyNumber());
+  EXPECT_CALL(second_host_impl, OnStopped()).Times(::testing::AnyNumber());
+  base::RunLoop started_loop;
+  second_host_impl.set_on_started_callback(started_loop.QuitClosure());
+
+  client()->SwitchVideoCaptureHost(std::move(second_host));
+  host_impl()->CloseObserverWithoutEnded();
+  started_loop.Run();
+  EXPECT_TRUE(client()->CanResume());
+
+  ResetClientAndHost();
+  second_host_impl.FlushForTesting();
+}
+
+// Same as above, but the observer connection closes before
+// SwitchVideoCaptureHost() is called.
+TEST_P(VideoCaptureClientTest, ObserverDisconnectBeforeSwitchRestartsCapture) {
+  StartCapturing();
+
+  host_impl()->CloseObserverWithoutEnded();
+  ASSERT_TRUE(base::test::RunUntil([&] { return !client()->CanResume(); }));
+
+  mojo::PendingRemote<media::mojom::VideoCaptureHost> second_host;
+  FakeVideoCaptureHost second_host_impl(
+      second_host.InitWithNewPipeAndPassReceiver());
+  EXPECT_CALL(second_host_impl, RequestRefreshFrame(_))
+      .Times(::testing::AnyNumber());
+  EXPECT_CALL(second_host_impl, OnStopped()).Times(::testing::AnyNumber());
+  base::RunLoop started_loop;
+  second_host_impl.set_on_started_callback(started_loop.QuitClosure());
+
+  client()->SwitchVideoCaptureHost(std::move(second_host));
+  started_loop.Run();
+  EXPECT_TRUE(client()->CanResume());
+
+  ResetClientAndHost();
+  second_host_impl.FlushForTesting();
+}
+
+// A parameter restart requested after the browser revoked the old host, but
+// before SwitchVideoCaptureHost() arrives, must not restart on the old host.
+// Capture restarts on the new host with the new parameters instead.
+TEST_P(VideoCaptureClientTest, RestartWithParamsAfterHostRevokedUsesNewHost) {
+  StartCapturing();
+
+  host_impl()->CloseObserverWithoutEnded();
+  ResetHost();
+  ASSERT_TRUE(base::test::RunUntil([&] { return !client()->CanResume(); }));
+
+  media::VideoCaptureParams new_params;
+  new_params.requested_format = media::VideoCaptureFormat(
+      gfx::Size(640, 360), 15.0f, media::PIXEL_FORMAT_I420);
+  client()->RestartWithParams(
+      new_params, base::BindRepeating(&VideoCaptureClientTest::OnFrameReady,
+                                      base::Unretained(this)));
+
+  mojo::PendingRemote<media::mojom::VideoCaptureHost> second_host;
+  FakeVideoCaptureHost second_host_impl(
+      second_host.InitWithNewPipeAndPassReceiver());
+  EXPECT_CALL(second_host_impl, RequestRefreshFrame(_))
+      .Times(::testing::AnyNumber());
+  EXPECT_CALL(second_host_impl, OnStopped()).Times(::testing::AnyNumber());
+  base::RunLoop started_loop;
+  second_host_impl.set_on_started_callback(started_loop.QuitClosure());
+
+  client()->SwitchVideoCaptureHost(std::move(second_host));
+  started_loop.Run();
+  EXPECT_EQ(second_host_impl.GetVideoCaptureParams().requested_format,
+            new_params.requested_format);
+
+  ResetClientAndHost();
+  second_host_impl.FlushForTesting();
 }
 
 INSTANTIATE_TEST_SUITE_P(All,

@@ -478,6 +478,11 @@ class COMPONENT_EXPORT(MIRRORING_SERVICE) OpenscreenSessionHost final
   // Ensures that this class is accessed on a single sequence.
   SEQUENCE_CHECKER(sequence_checker_);
 
+  // Used for audio capture error callbacks. Invalidated whenever audio capture
+  // stops, to drop errors from the stopped capturer, such as when the browser
+  // closes the old source's audio stream on a tab switch.
+  base::WeakPtrFactory<OpenscreenSessionHost> audio_capture_weak_factory_{this};
+
   // Used in callbacks executed on task runners, such as by RtpStream.
   base::WeakPtrFactory<OpenscreenSessionHost> weak_factory_{this};
 };

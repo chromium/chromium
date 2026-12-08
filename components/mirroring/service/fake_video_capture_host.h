@@ -91,6 +91,10 @@ class FakeVideoCaptureHost : public media::mojom::VideoCaptureHost {
 
   void FlushForTesting() { receiver_.FlushForTesting(); }
 
+  // Closes the connection to the observer without reporting ENDED, as happens
+  // when the browser revokes a host before it processes Start().
+  void CloseObserverWithoutEnded() { observer_.reset(); }
+
  private:
   mojo::Receiver<media::mojom::VideoCaptureHost> receiver_;
   mojo::Remote<media::mojom::VideoCaptureObserver> observer_;

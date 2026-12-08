@@ -72,6 +72,10 @@ class COMPONENT_EXPORT(MIRRORING_SERVICE) VideoCaptureClient
   void OnNewCaptureVersion(
       const media::CaptureVersion& capture_version) override;
 
+  // Switches to a new host. If the current host is still capturing, capture
+  // restarts on `host` once the current host reports STOPPED/ENDED. If the
+  // current host already ended capture unexpectedly (e.g. because the browser
+  // revoked it), capture restarts on `host` right away.
   void SwitchVideoCaptureHost(
       mojo::PendingRemote<media::mojom::VideoCaptureHost> host);
 
@@ -101,6 +105,14 @@ class COMPONENT_EXPORT(MIRRORING_SERVICE) VideoCaptureClient
 
   scoped_refptr<media::VideoFrame> ConvertNv12FrameToI420(
       const media::VideoFrame& frame);
+
+  // Starts capture again on `video_capture_host_` after the previous capture
+  // session ended, keeping frame timestamps monotonic.
+  void RestartCapture(FrameDeliverCallback deliver_callback);
+
+  // Called when the host's end of `receiver_` closes without the host having
+  // reported STOPPED/ENDED. Handled the same as ENDED.
+  void OnObserverDisconnected();
 
   media::VideoCaptureParams params_;
   mojo::Remote<media::mojom::VideoCaptureHost> video_capture_host_;
@@ -148,6 +160,8 @@ class COMPONENT_EXPORT(MIRRORING_SERVICE) VideoCaptureClient
 
   // Frame delivery callback to install when an in-flight parameter restart
   // completes, while `frame_deliver_callback_` is cleared to drop stale frames.
+  // Also holds the active callback when the host ends capture unexpectedly, so
+  // that SwitchVideoCaptureHost() can restart capture on the new host.
   FrameDeliverCallback pending_deliver_callback_;
 
   // Represents the timestamp for the last frame sent to be delivered through

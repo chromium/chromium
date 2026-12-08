@@ -13,6 +13,7 @@
 #include "base/gtest_prod_util.h"
 #include "base/sequence_checker.h"
 #include "base/task/sequenced_task_runner.h"
+#include "base/threading/sequence_bound.h"
 #include "base/unguessable_token.h"
 #include "build/build_config.h"
 #include "chrome/browser/media/mirroring_service_host.h"
@@ -24,13 +25,14 @@
 #include "content/public/browser/web_contents_observer.h"
 #include "extensions/buildflags/buildflags.h"
 #include "media/capture/mojom/video_capture.mojom.h"
+#include "media/mojo/mojom/audio_input_stream.mojom.h"
 #include "media/mojo/mojom/audio_stream_factory.mojom.h"
 #include "mojo/public/cpp/bindings/associated_remote.h"
 #include "mojo/public/cpp/bindings/pending_receiver.h"
 #include "mojo/public/cpp/bindings/pending_remote.h"
 #include "mojo/public/cpp/bindings/receiver.h"
 #include "mojo/public/cpp/bindings/remote.h"
-#include "mojo/public/cpp/bindings/self_owned_receiver.h"
+#include "mojo/public/cpp/bindings/unique_receiver_set.h"
 #include "ui/gfx/geometry/size.h"
 
 namespace content {
@@ -85,6 +87,10 @@ class CastMirroringServiceHost final : public MirroringServiceHost,
                            TestGetClampedResolution);
   friend class CastMirroringServiceHostFactory;
 
+  // Owns, on the IO thread, the browser end of the VideoCaptureHost given to
+  // the Mirroring Service. Defined in the .cc file.
+  class VideoCaptureHostHolder;
+
   static content::DesktopMediaID BuildMediaIdForWebContents(
       content::WebContents* contents);
 
@@ -125,6 +131,13 @@ class CastMirroringServiceHost final : public MirroringServiceHost,
   // Stops the mirroring session and releases its resources.
   void StopMirroringSession();
 
+  // Closes every video and audio capture connection previously handed to the
+  // Mirroring Service. This must happen before the browser changes the
+  // mirroring source or stops the session, so that a compromised Mirroring
+  // Service cannot keep capturing the old source by holding on to its end of
+  // the connections.
+  void RevokeCaptureCapabilities();
+
   // Registers the media stream to show a capture indicator icon on the
   // tabstrip. For desktop mirroring on ChromeOS, instead registers the capture
   // with the system screen security UI (see ShowDesktopCaptureNotification()).
@@ -162,10 +175,6 @@ class CastMirroringServiceHost final : public MirroringServiceHost,
   void OpenOffscreenTab(content::BrowserContext* context,
                         const GURL& presentation_url,
                         const std::string& presentation_id);
-
-  // Sets the current session's video_capture_client_.
-  void SetVideoCaptureHost(
-      mojo::SelfOwnedReceiverRef<media::mojom::VideoCaptureHost>);
 
   // Send request to current video capture host to pause the stream, if
   // active. media::mojom::VideoCaptureHost implementations `device_id` is
@@ -218,11 +227,18 @@ class CastMirroringServiceHost final : public MirroringServiceHost,
 
   SEQUENCE_CHECKER(sequence_checker_);
 
-  // Used to pause and resume the current mirroring session.
-  mojo::SelfOwnedReceiverRef<media::mojom::VideoCaptureHost>
-      video_capture_host_;
+  // The single VideoCaptureHost connection handed to the Mirroring Service.
+  // Lives on the IO thread. Used to pause and resume the current mirroring
+  // session, and reset to revoke capture of the current source.
+  base::SequenceBound<VideoCaptureHostHolder> video_capture_host_;
   base::UnguessableToken ignored_token_ = base::UnguessableToken::Create();
   const media::VideoCaptureParams ignored_params_;
+
+  // Observers for the tab audio loopback streams handed to the Mirroring
+  // Service. The Audio Service closes a loopback stream when its observer
+  // disconnects, so clearing this set revokes tab audio capture.
+  mojo::UniqueReceiverSet<media::mojom::AudioInputStreamObserver>
+      tab_audio_stream_observers_;
 
   // Notes on order: `offscreen_tab_` needs to be defined after
   // `video_capture_host_`. This guarantees that during class destruction

@@ -16,16 +16,19 @@
 #include "base/functional/callback.h"
 #include "base/functional/callback_helpers.h"
 #include "base/run_loop.h"
+#include "base/task/sequenced_task_runner.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/scoped_command_line.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/task_environment.h"
 #include "base/time/time.h"
 #include "base/values.h"
+#include "components/mirroring/service/audio_capturing_callback.h"
 #include "components/mirroring/service/fake_socket_factory.h"
 #include "components/mirroring/service/fake_video_capture_host.h"
 #include "components/mirroring/service/mirror_settings.h"
 #include "components/mirroring/service/mirroring_features.h"
+#include "media/base/audio_capturer_source.h"
 #include "media/base/audio_codecs.h"
 #include "media/base/media_switches.h"
 #include "media/base/video_codecs.h"
@@ -768,6 +771,51 @@ class OpenscreenSessionHostTest : public mojom::ResourceProvider,
     ASSERT_NE(session_host_->state_, OpenscreenSessionHost::State::kStopped);
   }
 
+  // Simulates the old source's audio stream failing right before a source
+  // switch, as happens when the browser closes it as part of the switch, then
+  // switches the source tab. The stale error must not stop the session.
+  void SwitchSourceTabAfterOldAudioStreamFails() {
+    ASSERT_TRUE(session_host_->audio_capturing_callback_);
+    static_cast<media::AudioCapturerSource::CaptureCallback*>(
+        session_host_->audio_capturing_callback_.get())
+        ->OnCaptureError(media::AudioCapturerSource::ErrorCode::kSocketError,
+                         "Socket closed unexpectedly");
+    EXPECT_CALL(*this, OnError(_)).Times(0);
+    SwitchSourceTab();
+    ASSERT_NE(session_host_->state_, OpenscreenSessionHost::State::kStopped);
+    ASSERT_TRUE(session_host_->audio_capturing_callback_);
+  }
+
+  // Queues an audio capture error and then stops audio capture, as happens on
+  // any audio teardown path while the browser closes the stream. The queued
+  // error must be dropped rather than stop the session.
+  void StopCapturingAudioWithQueuedError() {
+    ASSERT_TRUE(session_host_->audio_capturing_callback_);
+    static_cast<media::AudioCapturerSource::CaptureCallback*>(
+        session_host_->audio_capturing_callback_.get())
+        ->OnCaptureError(media::AudioCapturerSource::ErrorCode::kSocketError,
+                         "Socket closed unexpectedly");
+    session_host_->StopCapturingAudio();
+
+    // Run the queued error task, if any, which was posted before this one.
+    base::RunLoop run_loop;
+    base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+        FROM_HERE, run_loop.QuitClosure());
+    run_loop.Run();
+    ASSERT_NE(session_host_->state_, OpenscreenSessionHost::State::kStopped);
+  }
+
+  // Switches the source tab after the session stopped. The switch must be
+  // ignored rather than crash or notify the observer.
+  void SwitchSourceTabAfterSessionStopped() {
+    ASSERT_EQ(session_host_->state_, OpenscreenSessionHost::State::kStopped);
+    EXPECT_CALL(*this, OnSourceChanged()).Times(0);
+    session_host_->SwitchSourceTab();
+    // Flush the observer pipe so that an unexpected OnSourceChanged() is seen.
+    session_observer_receiver_.FlushForTesting();
+    ASSERT_EQ(session_host_->state_, OpenscreenSessionHost::State::kStopped);
+  }
+
   void PushFatalAudioCaptureError() {
     ASSERT_TRUE(session_host_->state_ !=
                 OpenscreenSessionHost::State::kStopped);
@@ -1326,6 +1374,40 @@ TEST_F(OpenscreenSessionHostTest, SwitchSourceTabFromMirroring) {
   SwitchSourceTab();
   StartRemoting();
   RemotingStarted();
+  StopSession();
+}
+
+// The browser can't tell whether the session already stopped (e.g. on an audio
+// capture error) when it asks to switch the source tab, so a switch request for
+// a stopped session must be ignored. Regression test for
+// https://crbug.com/581979270.
+TEST_F(OpenscreenSessionHostTest, SwitchSourceTabAfterSessionStoppedIsIgnored) {
+  CreateSession(SessionType::AUDIO_AND_VIDEO);
+  StartSession();
+  PushFatalAudioCaptureError();
+  SwitchSourceTabAfterSessionStopped();
+}
+
+// The browser closes the old tab's audio stream when it switches the source
+// tab, so an audio capture error from the old stream may be queued when the
+// switch arrives. It must not stop the session. Regression test for
+// https://crbug.com/581979270.
+TEST_F(OpenscreenSessionHostTest, SwitchSourceTabIgnoresOldAudioStreamError) {
+  CreateSession(SessionType::AUDIO_AND_VIDEO);
+  StartSession();
+  SendRemotingCapabilities();
+  SwitchSourceTabAfterOldAudioStreamFails();
+  StopSession();
+}
+
+// Any audio teardown path must drop a capture error queued by the stopped
+// capturer, since the browser may have closed its stream. Regression test for
+// https://crbug.com/581979270.
+TEST_F(OpenscreenSessionHostTest, StopCapturingAudioDropsQueuedError) {
+  CreateSession(SessionType::AUDIO_AND_VIDEO);
+  StartSession();
+  EXPECT_CALL(*this, OnError(_)).Times(0);
+  StopCapturingAudioWithQueuedError();
   StopSession();
 }
 

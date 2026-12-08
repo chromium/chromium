@@ -66,6 +66,18 @@ void VideoCaptureClient::Start(FrameDeliverCallback deliver_callback,
 
   video_capture_host_->Start(DeviceId(), SessionId(), params_,
                              receiver_.BindNewPipeAndPassRemote());
+  // If the host goes away without reporting ENDED (e.g. the browser revokes
+  // it before it processes Start()), treat that as ENDED so capture can
+  // restart on the next host instead of stalling.
+  receiver_.set_disconnect_handler(base::BindOnce(
+      &VideoCaptureClient::OnObserverDisconnected, base::Unretained(this)));
+}
+
+void VideoCaptureClient::OnObserverDisconnected() {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  DVLOG(1) << __func__;
+  OnStateChanged(media::mojom::VideoCaptureResult::NewState(
+      media::mojom::VideoCaptureState::ENDED));
 }
 
 void VideoCaptureClient::Stop() {
@@ -112,10 +124,32 @@ void VideoCaptureClient::SwitchVideoCaptureHost(
     mojo::PendingRemote<media::mojom::VideoCaptureHost> host) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   DVLOG(2) << __func__;
-  switching_video_capture_host_ = true;
   video_capture_host_.reset();
   video_capture_host_.Bind(std::move(host));
   CHECK(video_capture_host_);
+
+  if (receiver_.is_bound()) {
+    // Capture restarts on the new host once the old host reports
+    // STOPPED/ENDED, which it does when its connection is closed above.
+    switching_video_capture_host_ = true;
+    return;
+  }
+
+  // The old host already ended capture, e.g. because the browser revoked it
+  // before this switch arrived. Restart now if capture was active.
+  switching_video_capture_host_ = false;
+  if (!stop_requested_ && !pending_deliver_callback_.is_null()) {
+    RestartCapture(std::move(pending_deliver_callback_));
+  }
+}
+
+void VideoCaptureClient::RestartCapture(FrameDeliverCallback deliver_callback) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  first_frame_ref_time_ = base::TimeTicks();
+  // Advance past `last_timestamp_` so restarted capturers that reset frame
+  // timestamps to zero do not collide with the last enqueued RTP timestamp.
+  accumulated_time_ = last_timestamp_ + base::Milliseconds(1);
+  Start(std::move(deliver_callback), std::move(error_callback_));
 }
 
 void VideoCaptureClient::RestartWithParams(
@@ -136,11 +170,14 @@ void VideoCaptureClient::RestartWithParams(
     if (!switching_video_capture_host_ && !stop_requested_) {
       Stop();
     }
-  } else {
+  } else if (video_capture_host_.is_connected()) {
     first_frame_ref_time_ = base::TimeTicks();
     accumulated_time_ = last_timestamp_ + base::Milliseconds(1);
     Start(std::move(pending_deliver_callback_), std::move(error_callback_));
   }
+  // Otherwise the host is gone (e.g. revoked by the browser), and capture
+  // restarts with `pending_deliver_callback_` once SwitchVideoCaptureHost()
+  // provides a new host.
 }
 
 bool VideoCaptureClient::CanResume() const {
@@ -177,12 +214,14 @@ void VideoCaptureClient::OnStateChanged(
         pending_deliver_callback_.Reset();
         frame_deliver_callback_.Reset();
         if (should_restart && !deliver_cb.is_null()) {
-          first_frame_ref_time_ = base::TimeTicks();
-          // Advance past `last_timestamp_` so restarted capturers that reset
-          // frame timestamps to zero do not collide with the last enqueued RTP
-          // timestamp.
-          accumulated_time_ = last_timestamp_ + base::Milliseconds(1);
-          Start(std::move(deliver_cb), std::move(error_callback_));
+          RestartCapture(std::move(deliver_cb));
+        } else if (!should_restart && !stop_requested_ &&
+                   !deliver_cb.is_null()) {
+          // The host ended capture without being asked to. The browser does
+          // this when it revokes capture of the old source ahead of a source
+          // switch, and the SwitchVideoCaptureHost() call may arrive after
+          // this. Keep the callbacks so capture can restart on the new host.
+          pending_deliver_callback_ = std::move(deliver_cb);
         } else {
           error_callback_.Reset();
         }
