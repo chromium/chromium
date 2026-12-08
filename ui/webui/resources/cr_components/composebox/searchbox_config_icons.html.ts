@@ -186,8 +186,8 @@ const ptmToolDiv = document.createElement('div');
 ptmToolDiv.innerHTML = getTrustedHTML`
 <svg>
   <!-- IconResourceIds::PTM_TOOL (proto ID: 109) -->
-  <!-- Full-color PNGs can't be tinted, so CSS picks one per theme. -->
-  <g id="109" viewBox="0 0 32 32">
+  <!-- Full-color SVGs can't be tinted, so CSS picks one per theme. -->
+  <g id="109" viewBox="0 0 140 140">
     <style>
       .ptm-tool-light {
         display: var(--cr-composebox-ptm-tool-light-display, inline);
@@ -204,11 +204,11 @@ ptmToolDiv.innerHTML = getTrustedHTML`
         }
       }
     </style>
-    <image class="ptm-tool-light" width="32" height="32"
-        href="//resources/cr_components/searchbox/icons/ptm_tool_light_32.png">
+    <image class="ptm-tool-light" width="140" height="140"
+        href="//resources/cr_components/searchbox/icons/ptm_tool_light.svg">
     </image>
-    <image class="ptm-tool-dark" width="32" height="32"
-        href="//resources/cr_components/searchbox/icons/ptm_tool_dark_32.png">
+    <image class="ptm-tool-dark" width="140" height="140"
+        href="//resources/cr_components/searchbox/icons/ptm_tool_dark.svg">
     </image>
   </g>
 </svg>`;
