@@ -131,7 +131,7 @@ WebrtcVideoRendererAdapter::~WebrtcVideoRendererAdapter() {
 
 void WebrtcVideoRendererAdapter::SetMediaStream(
     webrtc::scoped_refptr<webrtc::MediaStreamInterface> media_stream) {
-  DCHECK_EQ(media_stream->id(), label());
+  label_ = media_stream->id();
 
   if (video_track_) {
     video_track_->RemoveSink(this);
@@ -151,10 +151,11 @@ void WebrtcVideoRendererAdapter::SetMediaStream(
 }
 
 void WebrtcVideoRendererAdapter::SetVideoStatsChannel(
+    const std::string& stream_name,
     std::unique_ptr<MessagePipe> message_pipe) {
   // Expect that the host also creates video_stats data channel.
   video_stats_dispatcher_ =
-      std::make_unique<ClientVideoStatsDispatcher>(label_, this);
+      std::make_unique<ClientVideoStatsDispatcher>(stream_name, this);
   video_stats_dispatcher_->Init(std::move(message_pipe), this);
 }
 

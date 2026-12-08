@@ -156,8 +156,8 @@ void WebrtcConnectionToHost::OnWebrtcTransportIncomingDataChannel(
   } else if (name.starts_with(kVideoStatsChannelNamePrefix)) {
     std::string video_stream_label =
         name.substr(strlen(kVideoStatsChannelNamePrefix));
-    GetOrCreateVideoAdapter(video_stream_label)
-        ->SetVideoStatsChannel(std::move(pipe));
+    GetOrCreateVideoAdapter()->SetVideoStatsChannel(video_stream_label,
+                                                    std::move(pipe));
   } else {
     LOG(WARNING) << "Received unknown incoming data channel " << name;
   }
@@ -166,7 +166,12 @@ void WebrtcConnectionToHost::OnWebrtcTransportIncomingDataChannel(
 void WebrtcConnectionToHost::OnWebrtcTransportMediaStreamAdded(
     webrtc::scoped_refptr<webrtc::MediaStreamInterface> stream) {
   if (stream->GetVideoTracks().size() > 0) {
-    GetOrCreateVideoAdapter(stream->id())->SetMediaStream(stream);
+    if (video_adapter_ && !video_adapter_->label().empty() &&
+        video_adapter_->label() != stream->id()) {
+      LOG(WARNING) << "Received multiple media streams. Ignoring all except "
+                      "the last one.";
+    }
+    GetOrCreateVideoAdapter()->SetMediaStream(stream);
   } else if (stream->GetAudioTracks().size() > 0) {
     audio_adapter_ =
         std::make_unique<WebrtcAudioSinkAdapter>(stream, audio_consumer_);
@@ -221,15 +226,10 @@ void WebrtcConnectionToHost::NotifyIfChannelsReady() {
   SetState(CONNECTED, ErrorCode::OK);
 }
 
-WebrtcVideoRendererAdapter* WebrtcConnectionToHost::GetOrCreateVideoAdapter(
-    const std::string& label) {
-  if (!video_adapter_ || video_adapter_->label() != label) {
-    if (video_adapter_) {
-      LOG(WARNING) << "Received multiple media streams. Ignoring all except "
-                      "the last one.";
-    }
-    video_adapter_ =
-        std::make_unique<WebrtcVideoRendererAdapter>(label, video_renderer_);
+WebrtcVideoRendererAdapter* WebrtcConnectionToHost::GetOrCreateVideoAdapter() {
+  if (!video_adapter_) {
+    video_adapter_ = std::make_unique<WebrtcVideoRendererAdapter>(
+        std::string(), video_renderer_);
   }
   return video_adapter_.get();
 }

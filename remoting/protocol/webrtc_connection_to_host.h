@@ -89,7 +89,7 @@ class WebrtcConnectionToHost : public ConnectionToHost,
 
   void NotifyIfChannelsReady();
 
-  WebrtcVideoRendererAdapter* GetOrCreateVideoAdapter(const std::string& label);
+  WebrtcVideoRendererAdapter* GetOrCreateVideoAdapter();
 
   void CloseChannels();
 

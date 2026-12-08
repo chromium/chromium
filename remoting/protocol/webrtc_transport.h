@@ -161,7 +161,8 @@ class WebrtcTransport : public Transport,
   // which do not want to mock out WebRTC, we provide this mechanism to allow
   // for polling faster (which should mean the teardown work completing faster)
   // or to zero out the interval and prevent hangs due to PostDelayedTask.
-  static void SetDataChannelPollingIntervalForTests(
+  // Returns the previous polling interval.
+  static base::TimeDelta SetDataChannelPollingIntervalForTests(
       base::TimeDelta data_channel_state_polling_interval);
 
   // Replaces the watchdog that monitors the thread join process when the peer

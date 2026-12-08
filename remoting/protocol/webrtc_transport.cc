@@ -5,6 +5,8 @@
 #include "remoting/protocol/webrtc_transport.h"
 
 #include <algorithm>
+#include <atomic>
+#include <cstdint>
 #include <memory>
 #include <string>
 #include <string_view>
@@ -87,8 +89,8 @@ constexpr base::TimeDelta kWaitForDataChannelsClosedTimeout = base::Seconds(5);
 // that the connection is failed.
 constexpr base::TimeDelta kCloseAfterDisconnectTimeout = base::Seconds(10);
 
-base::TimeDelta data_channel_state_polling_interval =
-    kDefaultDataChannelStatePollingInterval;
+constinit std::atomic<int64_t> data_channel_state_polling_interval_us{
+    kDefaultDataChannelStatePollingInterval.InMicroseconds()};
 
 #if !defined(NDEBUG)
 // Command line switch used to disable signature verification.
@@ -668,9 +670,10 @@ void WebrtcTransport::RequestSdpRestart() {
 }
 
 // static
-void WebrtcTransport::SetDataChannelPollingIntervalForTests(
+base::TimeDelta WebrtcTransport::SetDataChannelPollingIntervalForTests(
     base::TimeDelta new_polling_interval) {
-  data_channel_state_polling_interval = new_polling_interval;
+  return base::Microseconds(data_channel_state_polling_interval_us.exchange(
+      new_polling_interval.InMicroseconds(), std::memory_order_relaxed));
 }
 
 // static
@@ -717,7 +720,8 @@ void WebrtcTransport::ClosePeerConnection(
       base::BindOnce(&ClosePeerConnection, std::move(control_data_channel),
                      std::move(event_data_channel),
                      std::move(peer_connection_wrapper), start_time),
-      data_channel_state_polling_interval);
+      base::Microseconds(data_channel_state_polling_interval_us.load(
+          std::memory_order_relaxed)));
 }
 
 void WebrtcTransport::Close(ErrorCode error,

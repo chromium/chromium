@@ -68,8 +68,15 @@ static_library("test_support") {
     sources += [
       "video_pipeline_client_components.cc",
       "video_pipeline_client_components.h",
+      "video_pipeline_runner.cc",
+      "video_pipeline_runner.h",
       "video_pipeline_telemetry.cc",
       "video_pipeline_telemetry.h",
+    ]
+
+    deps += [
+      "//base/test:test_support",
+      "//remoting/protocol:test_support",
     ]
   }
 
@@ -84,6 +91,7 @@ if (enable_remoting_host) {
 
     sources = [
       "video_pipeline_client_components_unittest.cc",
+      "video_pipeline_runner_unittest.cc",
       "video_pipeline_telemetry_unittest.cc",
     ]
 

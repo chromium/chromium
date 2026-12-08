@@ -7,6 +7,7 @@
 
 #include <list>
 #include <memory>
+#include <string>
 
 #include "base/memory/raw_ptr.h"
 #include "base/memory/scoped_refptr.h"
@@ -53,7 +54,8 @@ class WebrtcVideoRendererAdapter
 
   void SetMediaStream(
       webrtc::scoped_refptr<webrtc::MediaStreamInterface> media_stream);
-  void SetVideoStatsChannel(std::unique_ptr<MessagePipe> message_pipe);
+  void SetVideoStatsChannel(const std::string& stream_name,
+                            std::unique_ptr<MessagePipe> message_pipe);
 
   // webrtc::VideoSinkInterface implementation.
   void OnFrame(const webrtc::VideoFrame& frame) override;
