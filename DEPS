@@ -446,7 +446,7 @@ vars = {
   # Three lines of non-changing comments so that
   # the commit queue can handle CLs rolling feed
   # and whatever else without interference from each other.
-  'dawn_revision': 'e25e34c4945083ba7e8034a5e9d3b6c40a5c41a0',
+  'dawn_revision': '180f72c21685e3f33bf2e7448b028d5f7a3254c2',
   # Three lines of non-changing comments so that
   # the commit queue can handle CLs rolling feed
   # and whatever else without interference from each other.
@@ -3952,7 +3952,7 @@ deps = {
 
   'src/ios_internal':  {
       'url': Var('chrome_git') + '/chrome/ios_internal.git' + '@' +
-        '2a4459a1fce3979fcd4fa15dedd22fc18a9a9445',
+        '40c30eea133b4b506d928519d591794e494f3ec3',
       'condition': 'checkout_ios and checkout_src_internal',
   },
 
