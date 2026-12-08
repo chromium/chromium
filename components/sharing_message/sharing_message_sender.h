@@ -30,6 +30,7 @@ enum MessageType : int;
 }  // namespace sharing_message
 
 namespace syncer {
+class DeviceInfo;
 class LocalDeviceInfoProvider;
 class SyncService;
 }  // namespace syncer
@@ -160,9 +161,24 @@ class SharingMessageSender : public syncer::SyncServiceObserver {
       std::unique_ptr<components_sharing_message::ResponseMessage> response,
       SendAckCallback callback);
 
-  // Populates sender device metadata (for non-ack messages) and dispatches
+  // Sends `pending_message` immediately if `SHARING_MESSAGE` sync is active and
+  // (for non-ack messages) `local_device_info` is non-null; otherwise queues
+  // it. For non-ack messages, `local_device_info` must be the current result of
+  // `local_device_info_provider_->GetLocalDeviceInfo()` (ignored for ack
+  // messages).
+  void SendOrQueueMessage(
+      std::unique_ptr<PendingOutgoingMessage> pending_message,
+      const syncer::DeviceInfo* local_device_info);
+
+  // Delegates ack messages to `DoSendAckMessage()`; otherwise populates sender
+  // device metadata from non-null `local_device_info` and dispatches
   // `pending_message` to `channel_sender_`.
-  void DoSendMessage(std::unique_ptr<PendingOutgoingMessage> pending_message);
+  void DoSendMessage(std::unique_ptr<PendingOutgoingMessage> pending_message,
+                     const syncer::DeviceInfo* local_device_info);
+
+  // Dispatches an ack `pending_message` to `channel_sender_`.
+  void DoSendAckMessage(
+      std::unique_ptr<PendingOutgoingMessage> pending_message);
 
   // Invoked when `local_device_info_provider_` finishes initializing.
   void OnLocalDeviceInfoInitialized();

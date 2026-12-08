@@ -5,6 +5,7 @@
 #include "components/sharing_message/pending_outgoing_message.h"
 
 #include <utility>
+#include <variant>
 
 #include "base/check.h"
 #include "base/memory/ptr_util.h"
@@ -32,6 +33,10 @@ PendingOutgoingMessage::CreatePendingAckMessage(
     SendTarget target,
     SendAckCallback ack_callback) {
   CHECK(message.has_ack_message());
+  CHECK(std::holds_alternative<
+            components_sharing_message::FCMChannelConfiguration>(target) ||
+        std::holds_alternative<
+            components_sharing_message::ServerChannelConfiguration>(target));
   return base::WrapUnique(new PendingOutgoingMessage(
       /*message_guid=*/std::string(), kSharingAckMessageTTL, std::move(message),
       std::move(target), std::move(ack_callback)));

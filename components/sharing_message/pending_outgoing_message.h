@@ -27,7 +27,8 @@ class PendingOutgoingMessage {
                    components_sharing_message::ServerChannelConfiguration>;
   using SendAckCallback = base::OnceCallback<void(SharingSendMessageResult)>;
 
-  // Creates a pending regular message tracked under `message_guid`.
+  // Creates a pending regular message tracked under `message_guid`. `message`
+  // must not be an ack message.
   static std::unique_ptr<PendingOutgoingMessage> CreatePendingMessage(
       std::string message_guid,
       base::TimeDelta time_to_live,
@@ -35,7 +36,8 @@ class PendingOutgoingMessage {
       SendTarget target);
 
   // Creates a pending ack message that reports its send result via
-  // `ack_callback`.
+  // `ack_callback`. `message` must be an ack message, and `target` must be an
+  // `FCMChannelConfiguration` or a `ServerChannelConfiguration`.
   static std::unique_ptr<PendingOutgoingMessage> CreatePendingAckMessage(
       components_sharing_message::SharingMessage message,
       SendTarget target,

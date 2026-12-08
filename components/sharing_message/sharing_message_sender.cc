@@ -5,6 +5,7 @@
 #include "components/sharing_message/sharing_message_sender.h"
 
 #include <utility>
+#include <variant>
 #include <vector>
 
 #include "base/check.h"
@@ -25,6 +26,7 @@
 #include "components/sync/protocol/unencrypted_sharing_message.pb.h"
 #include "components/sync/service/sync_service.h"
 #include "components/sync/service/sync_user_settings.h"
+#include "components/sync_device_info/device_info.h"
 #include "components/sync_device_info/device_name_util.h"
 #include "components/sync_device_info/local_device_info_provider.h"
 #include "third_party/abseil-cpp/absl/functional/overload.h"
@@ -61,6 +63,34 @@ SharingChannelSender::SendMessageCallback WrapSendAckCallback(
          SharingSendMessageResult result, std::optional<std::string> message_id,
          SharingChannelType channel_type) { std::move(callback).Run(result); },
       std::move(callback));
+}
+
+// Dispatches `message` to `channel_sender` according to the `target` variant.
+// `time_to_live` is ignored for `ServerChannelConfiguration` targets.
+void SendMessageToChannel(
+    SharingChannelSender& channel_sender,
+    const sharing_message::PendingOutgoingMessage::SendTarget& target,
+    base::TimeDelta time_to_live,
+    components_sharing_message::SharingMessage message,
+    SharingChannelSender::SendMessageCallback on_sent) {
+  std::visit(
+      absl::Overload{
+          [&](const SharingTargetDeviceInfo& device) {
+            channel_sender.SendFcmMessageToDevice(
+                device, time_to_live, std::move(message), std::move(on_sent));
+          },
+          [&](const components_sharing_message::FCMChannelConfiguration&
+                  fcm_channel) {
+            channel_sender.SendMessageToFcmTarget(fcm_channel, time_to_live,
+                                                  std::move(message),
+                                                  std::move(on_sent));
+          },
+          [&](const components_sharing_message::ServerChannelConfiguration&
+                  server_channel) {
+            channel_sender.SendMessageToServerTarget(
+                server_channel, std::move(message), std::move(on_sent));
+          }},
+      target);
 }
 
 }  // namespace
@@ -321,9 +351,9 @@ base::OnceClosure SharingMessageSender::SendMessageToTarget(
     return base::NullCallback();
   }
 
-  const bool is_local_device_info_ready =
-      local_device_info_provider_->GetLocalDeviceInfo() != nullptr;
-  if (!is_local_device_info_ready &&
+  const syncer::DeviceInfo* local_device_info =
+      local_device_info_provider_->GetLocalDeviceInfo();
+  if (!local_device_info &&
       !base::FeatureList::IsEnabled(
           kSharingPostponeSendingUntilLocalDeviceInfoReady)) {
     InvokeSendMessageCallback(message_guid,
@@ -346,29 +376,10 @@ base::OnceClosure SharingMessageSender::SendMessageToTarget(
                      /*response=*/nullptr),
       response_timeout);
 
-  std::unique_ptr<PendingOutgoingMessage> pending_message =
-      PendingOutgoingMessage::CreatePendingMessage(
-          message_guid, response_timeout, std::move(message),
-          std::move(target));
-  const bool is_sharing_message_sync_active =
-      sync_service_->GetActiveDataTypes().Has(syncer::SHARING_MESSAGE);
-  // `is_local_device_info_ready` can still be false here when the
-  // `kSharingPostponeSendingUntilLocalDeviceInfoReady` kill switch is enabled.
-  if (!is_local_device_info_ready || !is_sharing_message_sync_active) {
-    pending_outgoing_messages_.push_back(std::move(pending_message));
-    if (!is_local_device_info_ready && !local_device_info_ready_subscription_) {
-      local_device_info_ready_subscription_ =
-          local_device_info_provider_->RegisterOnInitializedCallback(
-              base::BindRepeating(
-                  &SharingMessageSender::OnLocalDeviceInfoInitialized,
-                  weak_ptr_factory_.GetWeakPtr()));
-    }
-    if (!is_sharing_message_sync_active) {
-      MaybeRunStartSyncFlare();
-    }
-  } else {
-    DoSendMessage(std::move(pending_message));
-  }
+  SendOrQueueMessage(PendingOutgoingMessage::CreatePendingMessage(
+                         message_guid, response_timeout, std::move(message),
+                         std::move(target)),
+                     local_device_info);
 
   return base::BindOnce(&SharingMessageSender::InvokeSendMessageCallback,
                         weak_ptr_factory_.GetWeakPtr(), message_guid,
@@ -387,74 +398,94 @@ void SharingMessageSender::SendAckMessageToTarget(
     return;
   }
 
-  std::unique_ptr<PendingOutgoingMessage> pending_message =
-      PendingOutgoingMessage::CreatePendingAckMessage(
-          CreateAckSharingMessage(std::move(original_message_id),
-                                  std::move(response)),
-          std::move(target), std::move(callback));
-  if (!sync_service_->GetActiveDataTypes().Has(syncer::SHARING_MESSAGE)) {
-    pending_outgoing_messages_.push_back(std::move(pending_message));
-    MaybeRunStartSyncFlare();
+  SendOrQueueMessage(PendingOutgoingMessage::CreatePendingAckMessage(
+                         CreateAckSharingMessage(std::move(original_message_id),
+                                                 std::move(response)),
+                         std::move(target), std::move(callback)),
+                     /*local_device_info=*/nullptr);
+}
+
+void SharingMessageSender::SendOrQueueMessage(
+    std::unique_ptr<PendingOutgoingMessage> pending_message,
+    const syncer::DeviceInfo* local_device_info) {
+  CHECK(pending_message);
+  CHECK(sync_service_);
+  CHECK(!IsSyncDisabledForSharing(sync_service_));
+
+  // Ack messages do not require local `DeviceInfo` data and do not need to wait
+  // for it.
+  const bool waiting_for_local_device_info =
+      !pending_message->IsAckMessage() && !local_device_info;
+  const bool waiting_for_sync =
+      !sync_service_->GetActiveDataTypes().Has(syncer::SHARING_MESSAGE);
+  if (!waiting_for_local_device_info && !waiting_for_sync) {
+    DoSendMessage(std::move(pending_message), local_device_info);
     return;
   }
 
-  DoSendMessage(std::move(pending_message));
+  pending_outgoing_messages_.push_back(std::move(pending_message));
+  if (waiting_for_local_device_info && !local_device_info_ready_subscription_) {
+    local_device_info_ready_subscription_ =
+        local_device_info_provider_->RegisterOnInitializedCallback(
+            base::BindRepeating(
+                &SharingMessageSender::OnLocalDeviceInfoInitialized,
+                weak_ptr_factory_.GetWeakPtr()));
+  }
+  if (waiting_for_sync) {
+    MaybeRunStartSyncFlare();
+  }
 }
 
 void SharingMessageSender::DoSendMessage(
-    std::unique_ptr<PendingOutgoingMessage> pending_message) {
+    std::unique_ptr<PendingOutgoingMessage> pending_message,
+    const syncer::DeviceInfo* local_device_info) {
   CHECK(pending_message);
-  const base::TimeDelta time_to_live = pending_message->time_to_live();
-  SendTarget target = pending_message->target();
-  components_sharing_message::SharingMessage message;
-  SharingChannelSender::SendMessageCallback on_sent;
+
   if (pending_message->IsAckMessage()) {
-    on_sent = WrapSendAckCallback(pending_message->TakeAckCallback());
-    message = PendingOutgoingMessage::TakeMessage(std::move(pending_message));
-  } else {
-    auto metadata_iter =
-        message_metadata_.find(pending_message->message_guid());
-    if (metadata_iter == message_metadata_.end() ||
-        !metadata_iter->second.callback) {
-      // The message was already cancelled or timed out while queued.
-      return;
-    }
-
-    const syncer::DeviceInfo* local_device_info =
-        local_device_info_provider_->GetLocalDeviceInfo();
-    CHECK(local_device_info);
-
-    TRACE_EVENT_BEGIN("sharing", "Sharing.DoSendMessage",
-                      perfetto::Track(metadata_iter->second.trace_id));
-
-    on_sent = base::BindOnce(
-        &SharingMessageSender::OnMessageSent, weak_ptr_factory_.GetWeakPtr(),
-        pending_message->message_guid(), metadata_iter->second.type);
-
-    message = PendingOutgoingMessage::TakeMessage(std::move(pending_message));
-    message.set_sender_guid(local_device_info->guid());
-    message.set_sender_device_name(
-        syncer::GetDeviceDisplayName(local_device_info));
+    DoSendAckMessage(std::move(pending_message));
+    return;
   }
 
-  std::visit(
-      absl::Overload{
-          [&](const SharingTargetDeviceInfo& device) {
-            channel_sender_->SendFcmMessageToDevice(
-                device, time_to_live, std::move(message), std::move(on_sent));
-          },
-          [&](const components_sharing_message::FCMChannelConfiguration&
-                  fcm_channel) {
-            channel_sender_->SendMessageToFcmTarget(fcm_channel, time_to_live,
-                                                    std::move(message),
-                                                    std::move(on_sent));
-          },
-          [&](const components_sharing_message::ServerChannelConfiguration&
-                  server_channel) {
-            channel_sender_->SendMessageToServerTarget(
-                server_channel, std::move(message), std::move(on_sent));
-          }},
-      target);
+  CHECK(local_device_info);
+
+  auto metadata_iter = message_metadata_.find(pending_message->message_guid());
+  if (metadata_iter == message_metadata_.end() ||
+      !metadata_iter->second.callback) {
+    // The message was already cancelled or timed out while queued.
+    return;
+  }
+
+  TRACE_EVENT_BEGIN("sharing", "Sharing.DoSendMessage",
+                    perfetto::Track(metadata_iter->second.trace_id));
+
+  const base::TimeDelta time_to_live = pending_message->time_to_live();
+  const SendTarget target = pending_message->target();
+  SharingChannelSender::SendMessageCallback on_sent = base::BindOnce(
+      &SharingMessageSender::OnMessageSent, weak_ptr_factory_.GetWeakPtr(),
+      pending_message->message_guid(), metadata_iter->second.type);
+  components_sharing_message::SharingMessage message =
+      PendingOutgoingMessage::TakeMessage(std::move(pending_message));
+  message.set_sender_guid(local_device_info->guid());
+  message.set_sender_device_name(
+      syncer::GetDeviceDisplayName(local_device_info));
+
+  SendMessageToChannel(*channel_sender_, target, time_to_live,
+                       std::move(message), std::move(on_sent));
+}
+
+void SharingMessageSender::DoSendAckMessage(
+    std::unique_ptr<PendingOutgoingMessage> pending_message) {
+  CHECK(pending_message);
+  CHECK(pending_message->IsAckMessage());
+
+  const base::TimeDelta time_to_live = pending_message->time_to_live();
+  const SendTarget target = pending_message->target();
+  SharingChannelSender::SendMessageCallback on_sent =
+      WrapSendAckCallback(pending_message->TakeAckCallback());
+  SendMessageToChannel(
+      *channel_sender_, target, time_to_live,
+      PendingOutgoingMessage::TakeMessage(std::move(pending_message)),
+      std::move(on_sent));
 }
 
 void SharingMessageSender::OnLocalDeviceInfoInitialized() {
@@ -477,9 +508,9 @@ void SharingMessageSender::MaybeSendPendingMessages() {
     return;
   }
 
-  const bool is_local_device_info_ready =
-      local_device_info_provider_->GetLocalDeviceInfo() != nullptr;
-  if (is_local_device_info_ready) {
+  const syncer::DeviceInfo* local_device_info =
+      local_device_info_provider_->GetLocalDeviceInfo();
+  if (local_device_info) {
     local_device_info_ready_subscription_ = {};
   }
 
@@ -490,11 +521,11 @@ void SharingMessageSender::MaybeSendPendingMessages() {
     // Non-ack messages need local `DeviceInfo` to populate sender metadata; ack
     // messages reply directly to the sender's channel and can be sent once Sync
     // is active.
-    if (!pending_message->IsAckMessage() && !is_local_device_info_ready) {
+    if (!pending_message->IsAckMessage() && !local_device_info) {
       pending_outgoing_messages_.push_back(std::move(pending_message));
       continue;
     }
-    DoSendMessage(std::move(pending_message));
+    DoSendMessage(std::move(pending_message), local_device_info);
   }
 }
 
