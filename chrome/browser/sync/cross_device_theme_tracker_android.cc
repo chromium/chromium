@@ -4,16 +4,20 @@
 
 #include "chrome/browser/sync/cross_device_theme_tracker_android.h"
 
+#include <optional>
+
 #include "base/android/jni_android.h"
 #include "base/android/jni_string.h"
 #include "chrome/browser/ntp_customization/jni_headers/CrossDeviceThemeTracker_jni.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/sync/cross_device_theme_tracker_factory.h"
 #include "chrome/browser/themes/theme_service_utils.h"
+#include "chrome/browser/themes/theme_service_utils_android.h"
 #include "third_party/jni_zero/default_conversions.h"
 #include "third_party/jni_zero/jni_zero.h"
 #include "third_party/jni_zero/system_jni/List_jni.h"
 #include "third_party/skia/include/core/SkColor.h"
+#include "ui/base/mojom/themes.mojom-shared.h"
 
 using base::android::AttachCurrentThread;
 
@@ -72,6 +76,8 @@ CrossDeviceThemeTrackerAndroid::CreateJavaTheme(
 
   const sync_pb::ThemeAndroidSpecifics& specifics = theme_info.theme;
 
+  // TODO(crbug.com/488439751): Handle each theme type with an early return
+  // instead of passing flags across the three sections below.
   // 1. Extract background data if present.
   bool has_background = specifics.has_ntp_background();
   std::string bg_url;
@@ -92,7 +98,11 @@ CrossDeviceThemeTrackerAndroid::CreateJavaTheme(
   }
 
   // 2. Extract color data if present.
-  bool has_chrome_color = specifics.has_chrome_color_info();
+  // Ignore unknown Chrome color IDs from newer clients so Java doesn't crash,
+  // falling back to `user_color_theme` below when present.
+  bool has_chrome_color = specifics.has_chrome_color_info() &&
+                          IsValidAndroidChromeColorId(
+                              specifics.chrome_color_info().theme_color_id());
   int32_t chrome_color_id = 0;
   bool is_color_daily_refresh = false;
 
@@ -106,11 +116,23 @@ CrossDeviceThemeTrackerAndroid::CreateJavaTheme(
         color_info.has_last_daily_update_timestamp_unix_epoch_millis();
   } else if (specifics.has_user_color_theme() &&
              specifics.user_color_theme().has_color()) {
-    has_user_color = true;
     const sync_pb::UserColorTheme& user_color = specifics.user_color_theme();
-    custom_colors = GenerateAndroidCustomThemeColors(
-        static_cast<SkColor>(user_color.color()),
-        ProtoEnumToBrowserColorVariant(user_color.browser_color_variant()));
+    const SkColor seed_color = static_cast<SkColor>(user_color.color());
+    const ui::mojom::BrowserColorVariant variant =
+        ProtoEnumToBrowserColorVariant(user_color.browser_color_variant());
+    // A preset that is also an Android Chrome color becomes that Chrome color.
+    // An Android Chrome color has no background image, so a theme with an image
+    // keeps the color it came with.
+    std::optional<int> android_chrome_color_id =
+        has_background ? std::nullopt
+                       : GetAndroidChromeColorIdForSeed(seed_color, variant);
+    if (android_chrome_color_id.has_value()) {
+      has_chrome_color = true;
+      chrome_color_id = *android_chrome_color_id;
+    } else {
+      has_user_color = true;
+      custom_colors = GenerateAndroidCustomThemeColors(seed_color, variant);
+    }
   }
 
   // 3. Send extracted info up to Java.

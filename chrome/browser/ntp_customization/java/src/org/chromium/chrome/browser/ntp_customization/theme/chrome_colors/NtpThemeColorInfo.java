@@ -53,7 +53,8 @@ public class NtpThemeColorInfo {
         int NUM_ENTRIES = 10;
     }
 
-    // LINT.ThenChange(//tools/metrics/histograms/metadata/new_tab_page/enums.xml:NtpThemeColorId)
+    // LINT.ThenChange(//chrome/browser/themes/theme_service_utils_android.cc:AndroidChromeColorIdToDynamicColorId,
+    // //tools/metrics/histograms/metadata/new_tab_page/enums.xml:NtpThemeColorId)
 
     public @NtpThemeColorId int id;
     // Used as Google logo color.
