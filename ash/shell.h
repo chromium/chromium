@@ -12,7 +12,6 @@
 #include <utility>
 #include <vector>
 
-#include "ash/accelerators/modifier_key_combo_recorder.h"
 #include "ash/accessibility/accessibility_event_handler_manager.h"
 #include "ash/ash_export.h"
 #include "ash/constants/ash_features.h"
@@ -189,6 +188,7 @@ class MediaControllerImpl;
 class MediaNotificationProvider;
 class MessageCenterAshImpl;
 class MessageCenterController;
+class ModifierKeyComboRecorder;
 class MouseCursorEventFilter;
 class MouseKeysController;
 class MouseShakeToLocateController;
