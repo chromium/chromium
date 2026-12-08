@@ -220,6 +220,14 @@ void OverlayProcessorWin::ProcessForOverlays(
   DebugLogAfterDelegation(status, *candidates, *root_damage_rect);
 
   frame_has_forced_dcomp_surface_ = false;
+
+#if EXPENSIVE_DCHECKS_ARE_ON()
+  DCHECK(std::ranges::adjacent_find(*candidates, std::ranges::greater_equal{},
+                                    &OverlayCandidate::plane_z_order) ==
+         candidates->end())
+      << "overlay candidates must be sorted with strictly increasing "
+         "plane_z_order";
+#endif
 }
 
 DelegationStatus OverlayProcessorWin::ProcessOverlaysForDelegation(

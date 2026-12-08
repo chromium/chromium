@@ -201,6 +201,11 @@ class VIZ_SERVICE_EXPORT DCLayerOverlayProcessor final
     // at the end of processing overlays. This vector stores indices of damages
     // in |surface_damage_rect_list| that can be removed.
     std::vector<size_t> damages_to_be_removed;
+
+    // Separately track max overlay and underlay counts so we know what z-order
+    // to assign candidates as we process them.
+    int next_overlay_z_order = 1;
+    int next_underlay_z_order = -1;
   };
   using RenderPassCurrentFrameStateMap =
       base::flat_map<raw_ptr<AggregatedRenderPass>,

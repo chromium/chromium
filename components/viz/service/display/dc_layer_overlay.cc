@@ -1132,7 +1132,7 @@ void DCLayerOverlayProcessor::UpdateDCLayerOverlays(
   // Underlays are less efficient, so attempt regular overlays first. We can
   // only check for occlusion within a render pass.
   if (is_overlay) {
-    dc_layer.plane_z_order = 1;
+    dc_layer.plane_z_order = current_frame_state.next_overlay_z_order++;
     ProcessForOverlay(render_pass, it, previous_frame_state,
                       current_frame_state);
   } else {
@@ -1141,7 +1141,7 @@ void DCLayerOverlayProcessor::UpdateDCLayerOverlays(
     // composition visual tree. The z-orders are assigned relative to other
     // underlays in its render pass, not relative to the total number of
     // underlays across all render passes.
-    dc_layer.plane_z_order = -1 - overlay_data.promoted_overlays.size();
+    dc_layer.plane_z_order = current_frame_state.next_underlay_z_order--;
     // Give this underlay video an explicitly opaque background. This avoids
     // letting users see through the video hole punch if a video swap chain
     // contains transparent pixels. This can happen with MF surfaces where we
