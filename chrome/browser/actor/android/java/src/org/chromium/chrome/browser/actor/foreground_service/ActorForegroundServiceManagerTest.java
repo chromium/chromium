@@ -184,6 +184,7 @@ public class ActorForegroundServiceManagerTest {
 
     @After
     public void tearDown() {
+        ProfileManager.resetForTesting();
         ActorMetrics.resetForTesting();
     }
 
