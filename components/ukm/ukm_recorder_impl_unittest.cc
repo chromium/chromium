@@ -8,6 +8,7 @@
 
 #include "base/functional/bind.h"
 #include "base/metrics/metrics_hashes.h"
+#include "base/test/metrics/histogram_tester.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/task_environment.h"
 #include "base/time/time.h"
@@ -34,7 +35,7 @@ class TestUkmRecorderImpl : public UkmRecorderImpl {
   TestUkmRecorderImpl() = default;
   ~TestUkmRecorderImpl() override = default;
 
-  using UkmRecorderImpl::PruneOldSources;
+  using UkmRecorderImpl::AddEntry;
   using UkmRecorderImpl::RecordNavigation;
   using UkmRecorderImpl::StoreRecordingsInReport;
   using UkmRecorderImpl::UpdateSourceURL;
@@ -1140,48 +1141,49 @@ TEST(UkmRecorderImplTest,
       ConvertToSourceId(6, SourceIdType::NAVIGATION_ID)));
 }
 
-TEST(UkmRecorderImplTest, PruneOldSourcesIgnoresMissingIds) {
-  base::test::TaskEnvironment task_environment(
-      base::test::TaskEnvironment::TimeSource::MOCK_TIME);
+TEST(UkmRecorderImplTest, SerializedCountFCPHistogram) {
+  base::test::TaskEnvironment task_environment;
+  base::HistogramTester histogram_tester;
 
   TestUkmRecorderImpl impl;
   impl.EnableRecording();
   impl.UpdateRecording({MSBB});
+  impl.SetSamplingForTesting(1);
 
-  const GURL kUrl("https://example.com/");
-  const SourceId id1 = ConvertToSourceId(1, SourceIdType::NAVIGATION_ID);
-  const SourceId id2 = ConvertToSourceId(2, SourceIdType::NAVIGATION_ID);
-  const SourceId id3 = ConvertToSourceId(3, SourceIdType::NAVIGATION_ID);
-  const SourceId missing1 = ConvertToSourceId(100, SourceIdType::NAVIGATION_ID);
-  const SourceId missing2 = ConvertToSourceId(101, SourceIdType::NAVIGATION_ID);
+  const SourceId source_id = ConvertToSourceId(1, SourceIdType::NAVIGATION_ID);
+  impl.UpdateSourceURL(source_id, GURL("https://example.com/"));
 
-  impl.UpdateSourceURL(id1, kUrl);
-  task_environment.FastForwardBy(base::Seconds(10));
-  impl.UpdateSourceURL(id2, kUrl);
-  task_environment.FastForwardBy(base::Seconds(10));
-  impl.UpdateSourceURL(id3, kUrl);
-  task_environment.FastForwardBy(base::Seconds(30));
+  auto add_entry = [&](SourceId id, uint64_t event_hash, uint64_t metric_hash,
+                       int64_t value) {
+    auto entry = mojom::UkmEntry::New();
+    entry->source_id = id;
+    entry->event_hash = event_hash;
+    entry->metrics[metric_hash] = value;
+    impl.AddEntry(std::move(entry));
+  };
 
-  // Partial-prune branch (num_prune_required=1 < pruning_set.size()=4) with
-  // missing IDs.
-  EXPECT_EQ(50, impl.PruneOldSources(/*max_kept_sources=*/2,
-                                     {id1, id2, missing1, missing2}));
-  EXPECT_EQ(2u, impl.sources_for_testing().size());
-  EXPECT_FALSE(impl.sources_for_testing().contains(id1));
-  EXPECT_TRUE(impl.sources_for_testing().contains(id2));
-  EXPECT_TRUE(impl.sources_for_testing().contains(id3));
+  // Two PageLoad entries with FCP, one without FCP.
+  add_entry(
+      source_id, builders::PageLoad::kEntryNameHash,
+      builders::PageLoad::kPaintTiming_NavigationToFirstContentfulPaintNameHash,
+      100);
+  add_entry(
+      source_id, builders::PageLoad::kEntryNameHash,
+      builders::PageLoad::kPaintTiming_NavigationToFirstContentfulPaintNameHash,
+      101);
+  add_entry(source_id, builders::PageLoad::kEntryNameHash,
+            builders::PageLoad::kNet_CacheBytes2NameHash, 512);
+  // DocumentCreated entry (not serialized) and non-PageLoad entry.
+  add_entry(ConvertToSourceId(2, SourceIdType::NAVIGATION_ID),
+            builders::DocumentCreated::kEntryNameHash,
+            builders::DocumentCreated::kNavigationSourceIdNameHash, source_id);
+  add_entry(source_id, builders::Memory_Experimental::kEntryNameHash,
+            builders::Memory_Experimental::kArrayBufferNameHash, 64);
 
-  // Prune-all branch (num_prune_required=2 >= pruning_set.size()=2) with a
-  // missing ID.
-  EXPECT_EQ(40, impl.PruneOldSources(/*max_kept_sources=*/0, {id2, missing1}));
-  EXPECT_EQ(1u, impl.sources_for_testing().size());
-  EXPECT_TRUE(impl.sources_for_testing().contains(id3));
+  Report report;
+  impl.StoreRecordingsInReport(&report);
 
-  // Prune-all and partial-prune branches with only missing IDs are safe no-ops.
-  EXPECT_EQ(0, impl.PruneOldSources(/*max_kept_sources=*/0, {missing1}));
-  EXPECT_EQ(0,
-            impl.PruneOldSources(/*max_kept_sources=*/0, {missing1, missing2}));
-  EXPECT_EQ(1u, impl.sources_for_testing().size());
-  EXPECT_TRUE(impl.sources_for_testing().contains(id3));
+  EXPECT_EQ(4, report.entries_size());
+  histogram_tester.ExpectUniqueSample("UKM.Entries.SerializedCountFCP", 2, 1);
 }
 }  // namespace ukm

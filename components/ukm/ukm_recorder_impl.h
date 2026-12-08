@@ -30,7 +30,6 @@
 #include "services/metrics/public/cpp/ukm_source_id.h"
 #include "services/metrics/public/mojom/ukm_interface.mojom-forward.h"
 #include "third_party/abseil-cpp/absl/container/flat_hash_map.h"
-#include "ukm_consent_state.h"
 #include "url/gurl.h"
 
 namespace metrics {
@@ -188,12 +187,6 @@ class COMPONENT_EXPORT(UKM_RECORDER) UkmRecorderImpl : public UkmRecorder {
   // Writes recordings into a report proto, and clears recordings.
   void StoreRecordingsInReport(Report* report);
 
-  // Prunes data after storing records in the report. Returns the time elapsed
-  // in seconds from the moment the newest truncated source was created to the
-  // moment it was discarded from memory, if pruning happened  due to number
-  // of sources exceeding the max threshold.
-  int PruneData(std::set<SourceId>& source_ids_seen);
-
   // Deletes Sources, Events and Web Features with these source_ids.
   void PurgeDataBySourceIds(const std::unordered_set<SourceId>& source_ids);
 
@@ -213,12 +206,10 @@ class COMPONENT_EXPORT(UKM_RECORDER) UkmRecorderImpl : public UkmRecorder {
     return recordings_.webdx_features;
   }
 
-  // Keep only newest |max_kept_sources| sources when the number of sources
-  // in recordings_ exceeds this threshold. We only consider the set of ids
-  // contained in |pruning_set|. Returns the age of newest truncated
-  // source in seconds.
-  int PruneOldSources(size_t max_kept_sources,
-                      const std::set<SourceId>& pruning_set);
+  // Keep only the newest |max_kept_sources| sources when the number of sources
+  // in |recordings_.sources| exceeds this threshold. Returns the age of the
+  // newest truncated source in seconds, or 0 if no sources were pruned.
+  int PruneOldSources(size_t max_kept_sources);
 
   // UkmRecorder:
   void AddEntry(mojom::UkmEntryPtr entry) override;
@@ -278,6 +269,8 @@ class COMPONENT_EXPORT(UKM_RECORDER) UkmRecorderImpl : public UkmRecorder {
 
   struct EventAggregate {
     EventAggregate();
+    EventAggregate(EventAggregate&&) noexcept;
+    EventAggregate& operator=(EventAggregate&&) noexcept;
     ~EventAggregate();
 
     // Fills the proto message from the struct.
@@ -388,7 +381,7 @@ class COMPONENT_EXPORT(UKM_RECORDER) UkmRecorderImpl : public UkmRecorder {
     std::unordered_set<std::string> carryover_urls_allowlist;
 
     // Aggregate information for collected event metrics.
-    std::map<uint64_t, EventAggregate> event_aggregations;
+    absl::flat_hash_map<uint64_t, EventAggregate> event_aggregations;
 
     // Aggregated counters about Sources recorded in the current log.
     struct SourceCounts {
