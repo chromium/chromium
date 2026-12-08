@@ -14,7 +14,6 @@ wpt_internal/*
 virtual/ico-cpp/wpt_internal/*
 virtual/digital-credentials-fake-ui/wpt_internal/*
 virtual/threaded/wpt_internal/*
-virtual/background-fetch-service-worker-allowed/wpt_internal/*
 virtual/stable/wpt_internal/*
 virtual/forced-high-contrast-colors/wpt_internal/*
 virtual/trust-tokens/wpt_internal/*
