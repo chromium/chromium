@@ -14,6 +14,8 @@ static_library("home_modules") {
     "ephemeral_home_module_backend.h",
     "ephemeral_module_utils.cc",
     "ephemeral_module_utils.h",
+    "gemini_ephemeral_module.cc",
+    "gemini_ephemeral_module.h",
     "home_modules_card_registry.cc",
     "home_modules_card_registry.h",
     "price_tracking_notification_promo.cc",
@@ -109,6 +111,7 @@ source_set("unit_tests") {
   sources = [
     "card_selection_signals_unittest.cc",
     "ephemeral_home_module_backend_unittest.cc",
+    "gemini_ephemeral_module_unittest.cc",
     "price_tracking_notification_promo_unittest.cc",
     "rank_fetcher_helper_unittest.cc",
     "send_tab_notification_promo_unittest.cc",

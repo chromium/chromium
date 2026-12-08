@@ -36,6 +36,7 @@
 *FieldTrialRecorderTest.*
 *FrequentFeatureUserModelTest.*
 *FuseboxPromoTest.*
+*GeminiEphemeralModuleTest.*
 *HistogramSignalHandlerTest.*
 *HistoryDelegateImplTest.*
 *HistorySyncPromoTest.*
