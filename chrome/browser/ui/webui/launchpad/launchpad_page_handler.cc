@@ -95,17 +95,9 @@ void LaunchpadPageHandler::GetTasks(GetTasksCallback callback) {
     return;
   }
 
-  const launchpad::TasksGenerationMetadata metadata =
-      service->GetGenerationMetadata();
-  service->GetAllTasks(base::BindOnce(
-      [](GetTasksCallback callback, launchpad::TasksGenerationMetadata metadata,
-         std::vector<launchpad::LaunchpadTask> tasks) {
-        std::move(callback).Run(std::move(tasks), std::move(metadata));
-      },
-      mojo::WrapCallbackWithDefaultInvokeIfNotRun(
-          std::move(callback), std::vector<launchpad::LaunchpadTask>(),
-          metadata),
-      metadata));
+  service->GetAllTasksWithMetadata(mojo::WrapCallbackWithDefaultInvokeIfNotRun(
+      std::move(callback), std::vector<launchpad::LaunchpadTask>(),
+      launchpad::TasksGenerationMetadata()));
 }
 
 void LaunchpadPageHandler::GenerateTasks(GenerateTasksCallback callback) {

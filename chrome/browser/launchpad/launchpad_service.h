@@ -5,12 +5,14 @@
 #ifndef CHROME_BROWSER_LAUNCHPAD_LAUNCHPAD_SERVICE_H_
 #define CHROME_BROWSER_LAUNCHPAD_LAUNCHPAD_SERVICE_H_
 
+#include <cstdint>
 #include <optional>
 #include <string>
 #include <vector>
 
 #include "base/containers/span.h"
 #include "base/functional/callback_forward.h"
+#include "base/functional/callback_helpers.h"
 #include "base/memory/raw_ref.h"
 #include "base/memory/weak_ptr.h"
 #include "base/observer_list.h"
@@ -49,15 +51,21 @@ class LaunchpadService : public KeyedService {
   LaunchpadService& operator=(const LaunchpadService&) = delete;
   ~LaunchpadService() override;
 
+  // KeyedService:
+  void Shutdown() override;
+
   void AddObserver(Observer* observer);
   void RemoveObserver(Observer* observer);
 
   using GenerateTasksCallback = base::OnceCallback<void(
       const std::optional<std::vector<LaunchpadTask>>&)>;
+  using GetAllTasksWithMetadataCallback =
+      base::OnceCallback<void(const std::vector<LaunchpadTask>&,
+                              const TasksGenerationMetadata&)>;
 
   // Generates tasks, saves them in `tasks_store_`, and invokes `callback` on
-  // completion (whether successful or not), unless `LaunchpadService` is
-  // destroyed first.
+  // completion (whether successful or not), unless `LaunchpadService` is shut
+  // down or destroyed first.
   // While the UI normally disables generation buttons during an active request,
   // concurrent calls coalesce onto the in-flight request and receive its result
   // to handle edge cases (e.g. multiple open surfaces, IPC state races, or
@@ -72,13 +80,20 @@ class LaunchpadService : public KeyedService {
   const TasksGenerationMetadata& GetGenerationMetadata() const;
 
   // Retrieves tasks currently stored in `tasks_store_`, filtering out any
-  // active tasks whose deadline has locally expired.
+  // active tasks whose deadline has locally expired. Callbacks are dropped
+  // without invocation if `LaunchpadService` is shut down first.
   // TODO(b/586300169): Read from server cache when implemented.
-  void GetAllTasks(TasksStore::GetAllTasksCallback callback) const;
+  void GetAllTasks(TasksStore::GetAllTasksCallback callback);
+
+  // Same as `GetAllTasks()`, but also supplies the generation metadata read at
+  // completion time.
+  void GetAllTasksWithMetadata(GetAllTasksWithMetadataCallback callback);
 
   // Updates the status of the task identified by `task_id` in `tasks_store_`,
   // notifies observers via `OnTasksChanged()` if the status changed, and
-  // invokes `callback` with whether the update succeeded.
+  // invokes `callback` with whether the update succeeded (returning `false`
+  // when `task_id` is empty, not found, generation is in flight, during an
+  // `OnTasksChanged()` notification, or after `Shutdown()`).
   void UpdateTaskStatus(const std::string& task_id,
                         LaunchpadTask::Status status,
                         TasksStore::OperationCallback callback);
@@ -93,8 +108,15 @@ class LaunchpadService : public KeyedService {
   static bool CanActOnWeb(Profile* profile);
 
  private:
-  // Handles the async response from the AutoTodos fetch.
-  void OnTasksFetched(personal_context::FetchContextResult result);
+  enum class RequestState {
+    kIdle,
+    kGenerating,
+    kShutDown,
+  };
+
+  // Handles the async response from `GenerateTasks()`.
+  void OnTasksGenerated(base::ScopedClosureRunner dropped_cleanup,
+                        personal_context::FetchContextResult result);
 
   // Completes `GenerateTasks()` after newly generated tasks are stored.
   void OnGeneratedTasksStored(std::optional<base::Time> last_generation_time,
@@ -113,6 +135,16 @@ class LaunchpadService : public KeyedService {
       TasksStore::OperationCallback callback,
       std::vector<LaunchpadTask> stored_tasks);
 
+  // Notifies observers of updated `generation_metadata_` while
+  // `generation_state_epoch_` matches `expected_epoch`. Returns false if `this`
+  // was shut down or destroyed during notification.
+  [[nodiscard]] bool NotifyGenerationStateChanged(uint64_t expected_epoch);
+
+  // Notifies observers of updated `tasks` while guarding `UpdateTaskStatus()`
+  // against reentrancy. Returns false if `this` was shut down or destroyed
+  // during notification.
+  [[nodiscard]] bool NotifyTasksChanged(base::span<const LaunchpadTask> tasks);
+
   const raw_ref<Profile> profile_;
   const raw_ref<personal_context::PersonalContextService>
       personal_context_service_;
@@ -128,7 +160,14 @@ class LaunchpadService : public KeyedService {
   // surfaces or IPC races before the UI disables the button) onto one fetch.
   std::vector<GenerateTasksCallback> pending_generate_callbacks_;
 
-  base::ObserverList<Observer, /*check_empty=*/true> observers_;
+  // Reentrant: observers may call `GenerateTasks()` or `GetAllTasks()` from
+  // `OnTasksChanged()`.
+  base::ReentrantObserverList<Observer, /*check_empty=*/true> observers_;
+
+  RequestState request_state_ = RequestState::kIdle;
+  uint64_t generation_state_epoch_ = 0;
+  uint64_t tasks_epoch_ = 0;
+  bool is_notifying_tasks_ = false;
 
   base::WeakPtrFactory<LaunchpadService> weak_factory_{this};
 };
