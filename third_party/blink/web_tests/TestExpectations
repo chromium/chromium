@@ -2579,7 +2579,6 @@ crbug.com/594085693 [ Linux ] external/wpt/window-management/always-on-top.tenta
 crbug.com/593819836 external/wpt/webvtt/rendering/cues-with-video/processing-model/selectors/cue_function/id_outline_nested_objects.html [ Failure ]
 crbug.com/593636758 external/wpt/css/filter-effects/filter-url-cross-origin-iframe-012.tentative.sub.html [ Failure ]
 crbug.com/593636758 virtual/scalefactor200/external/wpt/css/filter-effects/filter-url-cross-origin-iframe-012.tentative.sub.html [ Failure ]
-crbug.com/593581897 [ Mac ] external/wpt/shadow-dom/focus-navigation/focus-nested-unassignable-slots.html [ Timeout ]
 crbug.com/593589816 [ Android ] external/wpt/webdriver/tests/bidi/network/before_request_sent/before_request_sent.py [ Failure ]
 crbug.com/593253442 external/wpt/webdriver/tests/bidi/log/entry_added/text_tentative.py [ Failure ]
 crbug.com/593138629 external/wpt/html/semantics/scripting-1/the-template-element/template-for/template-for-navigateerror-dynamic-markup-insertion.html [ Crash ]
