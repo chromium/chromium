@@ -944,8 +944,8 @@ void ReadAnythingUntrustedPageHandler::OnCopy() {
     return;
   }
 
-  if (main_observer_ && main_observer_->web_contents()) {
-    main_observer_->web_contents()->Copy();
+  if (tab_->GetContents()) {
+    tab_->GetContents()->Copy();
   }
 }
 
@@ -1114,8 +1114,7 @@ void ReadAnythingUntrustedPageHandler::OnTranslationRequested() {
   // while reading mode is open, ContentTranslateDriver dispatches the
   // translation to both the tab's and the side panel's TranslateAgent. See
   // ContentTranslateDriver::GetTranslateAgents().
-  content::WebContents* main_contents =
-      main_observer_ ? main_observer_->web_contents() : nullptr;
+  content::WebContents* main_contents = tab_->GetContents();
   if (!main_contents) {
     return;
   }
@@ -1311,8 +1310,7 @@ void ReadAnythingUntrustedPageHandler::OnAiPlaybackFeedback(
     }
   }
 
-  content::WebContents* contents =
-      main_observer_ ? main_observer_->web_contents() : nullptr;
+  content::WebContents* contents = tab_->GetContents();
   if (!contents || !chrome::CanSubmitFeedback(profile_)) {
     return;
   }
@@ -1727,8 +1725,7 @@ void ReadAnythingUntrustedPageHandler::OnDistillationStatus(
         "Accessibility.ReadAnything.WordsDistilledAfterOmnibox", word_count, 1,
         kMaxWordsDistilled, kWordsDistilledBuckets);
 
-    content::WebContents* web_contents =
-        main_observer_ ? main_observer_->web_contents() : nullptr;
+    content::WebContents* web_contents = tab_->GetContents();
     if (web_contents && web_contents->GetPrimaryMainFrame()) {
       ukm::builders::Accessibility_ReadAnything_OmniboxEntryPointDistillation(
           web_contents->GetPrimaryMainFrame()->GetPageUkmSourceId())
