@@ -33,6 +33,7 @@
 #include <memory>
 #include <utility>
 
+#include "base/feature_list.h"
 #include "base/memory/ptr_util.h"
 #include "mojo/public/cpp/bindings/pending_remote.h"
 #include "net/storage_access_api/status.h"
@@ -78,6 +79,12 @@
 #include "third_party/blink/renderer/platform/wtf/functional.h"
 
 namespace blink {
+
+namespace {
+
+BASE_FEATURE(kStrictFreezeSharedWorker, base::FEATURE_ENABLED_BY_DEFAULT);
+
+}  // namespace
 
 WebSharedWorkerImpl::WebSharedWorkerImpl(
     const blink::SharedWorkerToken& token,
@@ -412,7 +419,12 @@ void WebSharedWorkerImpl::Freeze() {
   if (asked_to_terminate_ || !worker_thread_) {
     return;
   }
-  worker_thread_->Freeze(true /* is_in_back_forward_cache */);
+  // SharedWorkerGlobalScope does not implement back/forward cache eviction or
+  // buffer-limit accounting, so freeze using strict loader deferral rather than
+  // kBufferIncoming.
+  const bool is_in_back_forward_cache =
+      !base::FeatureList::IsEnabled(kStrictFreezeSharedWorker);
+  worker_thread_->Freeze(is_in_back_forward_cache);
 }
 
 void WebSharedWorkerImpl::Resume() {

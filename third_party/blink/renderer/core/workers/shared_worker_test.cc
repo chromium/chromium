@@ -1,0 +1,392 @@
+// Copyright 2026 The Chromium Authors
+// Use of this source code is governed by a BSD-style license that can be
+// found in the LICENSE file.
+
+#include "third_party/blink/renderer/core/workers/shared_worker.h"
+
+#include <memory>
+#include <optional>
+#include <set>
+#include <string>
+#include <tuple>
+#include <utility>
+#include <vector>
+
+#include "base/functional/callback.h"
+#include "base/functional/callback_helpers.h"
+#include "base/run_loop.h"
+#include "base/test/bind.h"
+#include "mojo/public/cpp/bindings/pending_receiver.h"
+#include "mojo/public/cpp/bindings/pending_remote.h"
+#include "mojo/public/cpp/bindings/receiver.h"
+#include "mojo/public/cpp/bindings/remote.h"
+#include "services/network/public/cpp/permissions_policy/permissions_policy.h"
+#include "services/network/public/cpp/permissions_policy/permissions_policy_declaration.h"
+#include "services/network/public/mojom/ip_address_space.mojom-blink.h"
+#include "services/network/public/mojom/permissions_policy/permissions_policy_feature.mojom-blink.h"
+#include "services/network/public/mojom/url_response_head.mojom.h"
+#include "testing/gmock/include/gmock/gmock.h"
+#include "testing/gtest/include/gtest/gtest.h"
+#include "third_party/blink/public/common/loader/worker_main_script_load_parameters.h"
+#include "third_party/blink/public/common/messaging/message_port_descriptor.h"
+#include "third_party/blink/public/common/tokens/tokens.h"
+#include "third_party/blink/public/mojom/devtools/console_message.mojom-blink.h"
+#include "third_party/blink/public/mojom/fetch/fetch_api_request.mojom-blink.h"
+#include "third_party/blink/public/mojom/use_counter/metrics/web_feature.mojom-blink.h"
+#include "third_party/blink/public/mojom/worker/shared_worker_exception_details.mojom-blink.h"
+#include "third_party/blink/public/mojom/worker/shared_worker_host.mojom-blink.h"
+#include "third_party/blink/public/platform/task_type.h"
+#include "third_party/blink/public/platform/web_fetch_client_settings_object.h"
+#include "third_party/blink/public/platform/web_policy_container.h"
+#include "third_party/blink/public/web/web_shared_worker.h"
+#include "third_party/blink/public/web/web_shared_worker_client.h"
+#include "third_party/blink/renderer/bindings/core/v8/v8_union_sharedworkeroptions_string.h"
+#include "third_party/blink/renderer/bindings/core/v8/v8_union_trustedscripturl_usvstring.h"
+#include "third_party/blink/renderer/core/dom/events/event.h"
+#include "third_party/blink/renderer/core/dom/events/native_event_listener.h"
+#include "third_party/blink/renderer/core/event_type_names.h"
+#include "third_party/blink/renderer/core/exported/web_shared_worker_impl.h"
+#include "third_party/blink/renderer/core/frame/local_dom_window.h"
+#include "third_party/blink/renderer/core/frame/local_frame.h"
+#include "third_party/blink/renderer/core/inspector/console_message.h"
+#include "third_party/blink/renderer/core/inspector/console_message_storage.h"
+#include "third_party/blink/renderer/core/loader/empty_clients.h"
+#include "third_party/blink/renderer/core/loader/worker_fetch_context.h"
+#include "third_party/blink/renderer/core/testing/mock_policy_container_host.h"
+#include "third_party/blink/renderer/core/testing/page_test_base.h"
+#include "third_party/blink/renderer/core/workers/shared_worker_global_scope.h"
+#include "third_party/blink/renderer/core/workers/shared_worker_thread.h"
+#include "third_party/blink/renderer/core/workers/worker_or_worklet_global_scope.h"
+#include "third_party/blink/renderer/platform/bindings/exception_state.h"
+#include "third_party/blink/renderer/platform/heap/garbage_collected.h"
+#include "third_party/blink/renderer/platform/heap/persistent.h"
+#include "third_party/blink/renderer/platform/heap/thread_state.h"
+#include "third_party/blink/renderer/platform/loader/fetch/loader_freeze_mode.h"
+#include "third_party/blink/renderer/platform/loader/fetch/resource_fetcher.h"
+#include "third_party/blink/renderer/platform/loader/fetch/resource_fetcher_properties.h"
+#include "third_party/blink/renderer/platform/testing/runtime_enabled_features_test_helpers.h"
+#include "third_party/blink/renderer/platform/testing/unit_test_helpers.h"
+#include "third_party/blink/renderer/platform/weborigin/kurl.h"
+#include "third_party/blink/renderer/platform/weborigin/reporting_disposition.h"
+#include "third_party/blink/renderer/platform/weborigin/security_origin.h"
+
+namespace blink {
+
+
+namespace {
+
+class TestSharedWorkerHost final : public mojom::blink::SharedWorkerHost {
+ public:
+  mojo::PendingRemote<mojom::blink::SharedWorkerHost>
+  BindNewPipeAndPassRemote() {
+    return receiver_.BindNewPipeAndPassRemote();
+  }
+
+  void FlushForTesting() { receiver_.FlushForTesting(); }
+
+  void WaitUntilConnected() {
+    if (connected_) {
+      return;
+    }
+    base::RunLoop run_loop;
+    connected_closure_ = run_loop.QuitClosure();
+    run_loop.Run();
+  }
+
+  void WaitUntilFeatureUsed(mojom::blink::WebFeature feature) {
+    if (used_features_.contains(feature)) {
+      return;
+    }
+    expected_feature_ = feature;
+    base::RunLoop run_loop;
+    feature_used_closure_ = run_loop.QuitClosure();
+    run_loop.Run();
+  }
+
+  bool HasUsedFeature(mojom::blink::WebFeature feature) const {
+    return used_features_.contains(feature);
+  }
+
+  // mojom::blink::SharedWorkerHost:
+  void OnConnected(int connection_request_id) override {
+    connected_ = true;
+    if (connected_closure_) {
+      std::move(connected_closure_).Run();
+    }
+  }
+  void OnContextClosed() override {}
+  void OnReadyForInspection(
+      mojo::PendingRemote<mojom::blink::DevToolsAgent>,
+      mojo::PendingReceiver<mojom::blink::DevToolsAgentHost>) override {}
+  void OnScriptLoadFailed(const String& error_message) override {}
+  void OnFeatureUsed(mojom::blink::WebFeature feature) override {
+    used_features_.insert(feature);
+    if (expected_feature_ == feature && feature_used_closure_) {
+      std::move(feature_used_closure_).Run();
+    }
+  }
+  void OnReportException(
+      mojom::blink::SharedWorkerExceptionDetailsPtr details) override {}
+  void SetPermissionsPolicyHeader(
+      const Vector<network::ParsedPermissionsPolicyDeclaration>& headers)
+      override {
+    headers_ = headers;
+  }
+
+  const std::optional<Vector<network::ParsedPermissionsPolicyDeclaration>>&
+  headers() const {
+    return headers_;
+  }
+
+ private:
+  bool connected_ = false;
+  base::OnceClosure connected_closure_;
+  std::set<mojom::blink::WebFeature> used_features_;
+  std::optional<mojom::blink::WebFeature> expected_feature_;
+  base::OnceClosure feature_used_closure_;
+  std::optional<Vector<network::ParsedPermissionsPolicyDeclaration>> headers_;
+  mojo::Receiver<mojom::blink::SharedWorkerHost> receiver_{this};
+};
+
+class TestSharedWorkerClient final : public WebSharedWorkerClient {
+ public:
+  void WorkerContextDestroyed() override {
+    if (destroyed_closure_) {
+      std::move(destroyed_closure_).Run();
+    }
+  }
+
+  void WaitUntilWorkerDestroyed() {
+    base::RunLoop run_loop;
+    destroyed_closure_ = run_loop.QuitClosure();
+    run_loop.Run();
+  }
+
+ private:
+  base::OnceClosure destroyed_closure_;
+};
+
+}  // namespace
+
+class WebSharedWorkerMixedContentUseCounterTest : public testing::Test {
+ protected:
+  void TearDown() override {
+    if (worker_) {
+      worker_->TerminateWorkerContext();
+      client_.WaitUntilWorkerDestroyed();
+      worker_.reset();
+    }
+  }
+
+  void StartWorker(const KURL& script_url,
+                   const KURL& constructor_url,
+                   bool is_constructor_secure_context) {
+    const WebSecurityOrigin constructor_origin(
+        SecurityOrigin::Create(constructor_url));
+    const WebSecurityOrigin origin_from_browser(
+        SecurityOrigin::Create(script_url));
+
+    auto load_params = std::make_unique<WorkerMainScriptLoadParameters>();
+    auto head = network::mojom::URLResponseHead::New();
+    net::HttpResponseHeaders::Builder builder(net::HttpVersion(1, 1), "200 OK");
+    builder.AddHeader("Content-Type", "text/javascript");
+    head->headers = builder.Build();
+    head->headers->GetMimeType(&head->mime_type);
+    load_params->response_head = std::move(head);
+
+    mojo::PendingReceiver<network::mojom::URLLoader> loader;
+    mojo::Remote<network::mojom::URLLoaderClient> loader_client;
+    load_params->url_loader_client_endpoints =
+        network::mojom::URLLoaderClientEndpoints::New(
+            loader.InitWithNewPipeAndPassRemote(),
+            loader_client.BindNewPipeAndPassReceiver());
+    loader_client->OnComplete(network::URLLoaderCompletionStatus(net::OK));
+
+    mojo::ScopedDataPipeProducerHandle producer_handle;
+    CHECK_EQ(
+        mojo::CreateDataPipe(1u, producer_handle, load_params->response_body),
+        MOJO_RESULT_OK);
+    producer_handle.reset();
+
+    mojo::PendingRemote<mojom::blink::BrowserInterfaceBroker>
+        browser_interface_broker;
+    std::ignore = browser_interface_broker.InitWithNewPipeAndPassReceiver();
+
+    auto policy_container = std::make_unique<WebPolicyContainer>(
+        WebPolicyContainerPolicies(),
+        mock_policy_container_host_.BindNewEndpointAndPassDedicatedRemote());
+
+    worker_ = WebSharedWorker::CreateAndStart(
+        SharedWorkerToken(), script_url, mojom::blink::ScriptType::kClassic,
+        network::mojom::CredentialsMode::kSameOrigin, WebString(),
+        constructor_origin, origin_from_browser, is_constructor_secure_context,
+        WebString("user-agent"), UserAgentMetadata(),
+        /*content_security_policies=*/{},
+        WebFetchClientSettingsObject(
+            WebPolicyContainerPolicies(), constructor_url,
+            mojom::InsecureRequestsPolicy::kDoNotUpgrade),
+        /*outside_settings_reporter=*/mojo::NullRemote(),
+        base::UnguessableToken::Create(),
+        /*content_settings=*/mojo::NullRemote(),
+        std::move(browser_interface_broker),
+        /*pause_worker_context_on_start=*/false, std::move(load_params),
+        std::move(policy_container),
+        base::MakeRefCounted<EmptyWebWorkerFetchContext>(),
+        host_.BindNewPipeAndPassRemote(), &client_, ukm::kInvalidSourceId,
+        /*require_cross_site_request_for_cookies=*/false,
+        net::StorageAccessApiStatus::kNone,
+        /*coep_reporting_observer=*/mojo::NullReceiver(),
+        /*dip_reporting_observer=*/mojo::NullReceiver(),
+        /*cross_origin_isolated=*/false,
+        network::PermissionsPolicyFeaturesBitset());
+
+    MessagePortDescriptorPair port_pair;
+    worker_->Connect(1, port_pair.TakePort0());
+    host_.WaitUntilConnected();
+  }
+
+  template <typename Func>
+  void RunOnWorkerThread(Func&& func,
+                         TaskType task_type = TaskType::kInternalDefault) {
+    base::RunLoop run_loop;
+    base::OnceClosure quit_closure = run_loop.QuitClosure();
+    SharedWorkerThread* worker_thread =
+        static_cast<WebSharedWorkerImpl*>(worker_.get())
+            ->GetWorkerThreadForTesting();
+    ASSERT_TRUE(worker_thread);
+    worker_thread->GetTaskRunner(task_type)->PostTask(
+        FROM_HERE, base::BindLambdaForTesting([&]() {
+          base::ScopedClosureRunner quit_runner(std::move(quit_closure));
+          auto* global_scope =
+              To<SharedWorkerGlobalScope>(worker_thread->GlobalScope());
+          ASSERT_TRUE(global_scope);
+          func(*global_scope);
+        }));
+    run_loop.Run();
+  }
+
+  test::TaskEnvironment task_environment_;
+  MockPolicyContainerHost mock_policy_container_host_;
+  TestSharedWorkerHost host_;
+  TestSharedWorkerClient client_;
+  std::unique_ptr<WebSharedWorker> worker_;
+};
+
+TEST_F(WebSharedWorkerMixedContentUseCounterTest,
+       CountsMixedContentFetchInHttpsSharedWorker) {
+  StartWorker(KURL("https://example.com/worker.js"),
+              KURL("https://example.com/"),
+              /*is_constructor_secure_context=*/true);
+
+  RunOnWorkerThread([](SharedWorkerGlobalScope& global_scope) {
+    auto& fetch_context =
+        static_cast<WorkerFetchContext&>(global_scope.Fetcher()->Context());
+    fetch_context.ShouldBlockFetchByMixedContentCheck(
+        mojom::blink::RequestContextType::FETCH,
+        network::mojom::blink::IPAddressSpace::kUnknown, std::nullopt,
+        KURL("https://helper.example/data.txt"),
+        ReportingDisposition::kSuppressReporting, String());
+    fetch_context.ShouldBlockFetchByMixedContentCheck(
+        mojom::blink::RequestContextType::FETCH,
+        network::mojom::blink::IPAddressSpace::kUnknown, std::nullopt,
+        KURL("http://127.0.0.1/data.txt"),
+        ReportingDisposition::kSuppressReporting, String());
+  });
+  test::RunPendingTasks();
+  host_.FlushForTesting();
+  EXPECT_FALSE(host_.HasUsedFeature(WebFeature::kMixedContentInSharedWorker));
+
+  RunOnWorkerThread([](SharedWorkerGlobalScope& global_scope) {
+    auto& fetch_context =
+        static_cast<WorkerFetchContext&>(global_scope.Fetcher()->Context());
+    fetch_context.ShouldBlockFetchByMixedContentCheck(
+        mojom::blink::RequestContextType::FETCH,
+        network::mojom::blink::IPAddressSpace::kUnknown, std::nullopt,
+        KURL("http://helper.example/data.txt"),
+        ReportingDisposition::kSuppressReporting, String());
+  });
+  host_.WaitUntilFeatureUsed(WebFeature::kMixedContentInSharedWorker);
+  EXPECT_TRUE(host_.HasUsedFeature(WebFeature::kMixedContentInSharedWorker));
+}
+
+TEST_F(WebSharedWorkerMixedContentUseCounterTest,
+       CountsMixedContentWebSocketInHttpsSharedWorker) {
+  StartWorker(KURL("https://example.com/worker.js"),
+              KURL("https://example.com/"),
+              /*is_constructor_secure_context=*/true);
+
+  RunOnWorkerThread([](SharedWorkerGlobalScope& global_scope) {
+    auto& fetch_context =
+        static_cast<WorkerFetchContext&>(global_scope.Fetcher()->Context());
+    fetch_context.ShouldBlockWebSocketByMixedContentCheck(
+        KURL("wss://helper.example/socket"),
+        network::mojom::blink::IPAddressSpace::kUnknown);
+  });
+  test::RunPendingTasks();
+  host_.FlushForTesting();
+  EXPECT_FALSE(host_.HasUsedFeature(WebFeature::kMixedContentInSharedWorker));
+
+  RunOnWorkerThread([](SharedWorkerGlobalScope& global_scope) {
+    auto& fetch_context =
+        static_cast<WorkerFetchContext&>(global_scope.Fetcher()->Context());
+    fetch_context.ShouldBlockWebSocketByMixedContentCheck(
+        KURL("ws://helper.example/socket"),
+        network::mojom::blink::IPAddressSpace::kUnknown);
+  });
+  host_.WaitUntilFeatureUsed(WebFeature::kMixedContentInSharedWorker);
+  EXPECT_TRUE(host_.HasUsedFeature(WebFeature::kMixedContentInSharedWorker));
+}
+
+TEST_F(WebSharedWorkerMixedContentUseCounterTest,
+       DoesNotCountInHttpSharedWorker) {
+  StartWorker(KURL("http://example.com/worker.js"), KURL("http://example.com/"),
+              /*is_constructor_secure_context=*/false);
+
+  RunOnWorkerThread([](SharedWorkerGlobalScope& global_scope) {
+    auto& fetch_context =
+        static_cast<WorkerFetchContext&>(global_scope.Fetcher()->Context());
+    fetch_context.ShouldBlockFetchByMixedContentCheck(
+        mojom::blink::RequestContextType::FETCH,
+        network::mojom::blink::IPAddressSpace::kUnknown, std::nullopt,
+        KURL("http://helper.example/data.txt"),
+        ReportingDisposition::kSuppressReporting, String());
+    fetch_context.ShouldBlockWebSocketByMixedContentCheck(
+        KURL("ws://helper.example/socket"),
+        network::mojom::blink::IPAddressSpace::kUnknown);
+  });
+  test::RunPendingTasks();
+  host_.FlushForTesting();
+  EXPECT_FALSE(host_.HasUsedFeature(WebFeature::kMixedContentInSharedWorker));
+}
+
+TEST_F(WebSharedWorkerMixedContentUseCounterTest,
+       FreezeUsesStrictLoaderFreezeModeAndResumeRestoresExecution) {
+  StartWorker(KURL("https://example.com/worker.js"),
+              KURL("https://example.com/"),
+              /*is_constructor_secure_context=*/true);
+
+  worker_->Freeze();
+
+  // TaskType::kInternalTest runs inside the worker's nested freeze loop.
+  RunOnWorkerThread(
+      [](SharedWorkerGlobalScope& global_scope) {
+        EXPECT_TRUE(global_scope.IsContextFrozenOrPaused());
+        EXPECT_FALSE(global_scope.is_in_back_forward_cache());
+        EXPECT_EQ(LoaderFreezeMode::kStrict,
+                  global_scope.GetLoaderFreezeMode());
+        EXPECT_EQ(LoaderFreezeMode::kStrict,
+                  global_scope.Fetcher()->GetProperties().FreezeMode());
+      },
+      TaskType::kInternalTest);
+
+  worker_->Resume();
+  RunOnWorkerThread([](SharedWorkerGlobalScope& global_scope) {
+    EXPECT_FALSE(global_scope.IsContextFrozenOrPaused());
+    EXPECT_FALSE(global_scope.is_in_back_forward_cache());
+    EXPECT_EQ(LoaderFreezeMode::kNone, global_scope.GetLoaderFreezeMode());
+    EXPECT_EQ(LoaderFreezeMode::kNone,
+              global_scope.Fetcher()->GetProperties().FreezeMode());
+  });
+}
+
+}  // namespace blink
