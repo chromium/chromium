@@ -3357,7 +3357,7 @@ deps = {
       'packages': [
         {
           'package': 'skia/tools/goldctl/windows-amd64',
-          'version': 'GrjvUlq5a7ZcWywt1CoSQzGu3n-QGz0slXwjhmfxxfsC',
+          'version': 'ImsargU5L2sE43OVUCQJ6FR5EKnHw1jD8UntMggpwm0C',
         },
       ],
       'dep_type': 'cipd',
