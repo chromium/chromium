@@ -44,9 +44,10 @@ public final class UiRestriction {
      *
      * <p>This method is only for restricting multi-window tests on {@link
      * DeviceFormFactor#DESKTOP_FREEFORM}. To avoid confusion in production code, we don't add it as
-     * an API of {@link DeviceInfo}.
+     * an API of {@link DeviceInfo}. It is public so that test support code which must agree with
+     * the restriction, such as {@code SimulatedDisplayRule}, can use the same check.
      */
-    static boolean isDesktopFreeform() {
+    public static boolean isDesktopFreeform() {
         if (sIsDesktopFreeform == null) {
             var packageManager = ContextUtils.getApplicationContext().getPackageManager();
             sIsDesktopFreeform =

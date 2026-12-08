@@ -1,0 +1,146 @@
+// Copyright 2026 The Chromium Authors
+// Use of this source code is governed by a BSD-style license that can be
+// found in the LICENSE file.
+
+package org.chromium.chrome.browser.multidisplay;
+
+import android.app.UiAutomation;
+import android.content.Context;
+import android.hardware.display.DisplayManager;
+import android.os.ParcelFileDescriptor;
+import android.view.Display;
+
+import androidx.test.platform.app.InstrumentationRegistry;
+
+import org.chromium.base.ContextUtils;
+import org.chromium.base.test.util.CriteriaHelper;
+import org.chromium.base.test.util.CriteriaNotSatisfiedException;
+import org.chromium.build.annotations.Nullable;
+
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.UncheckedIOException;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Objects;
+
+/**
+ * Utilities for the tests of {@code SimulatedDisplayRule}. They read and change device state with
+ * their own shell commands and platform calls, independently of the rule, so that the tests do not
+ * check the rule against itself.
+ */
+final class SimulatedDisplayRuleTestUtils {
+    static final String OVERLAY_SETTING = "overlay_display_devices";
+    static final String MIRROR_SETTING = "mirror_built_in_display";
+    static final String TOPOLOGY_SETTING = "include_default_display_in_topology";
+    private static final String OVERLAY_DISPLAY_NAME_PREFIX = "Overlay #";
+
+    /** Everything the rule may change, captured at one moment. */
+    static final class Snapshot {
+        final @Nullable String mOverlaySetting;
+        final @Nullable String mMirrorSetting;
+        final @Nullable String mTopologySetting;
+
+        Snapshot() {
+            mOverlaySetting = globalSetting(OVERLAY_SETTING);
+            mMirrorSetting = secureSetting(MIRROR_SETTING);
+            mTopologySetting = secureSetting(TOPOLOGY_SETTING);
+        }
+
+        @Override
+        public boolean equals(@Nullable Object other) {
+            if (!(other instanceof Snapshot)) return false;
+            Snapshot that = (Snapshot) other;
+            return Objects.equals(mOverlaySetting, that.mOverlaySetting)
+                    && Objects.equals(mMirrorSetting, that.mMirrorSetting)
+                    && Objects.equals(mTopologySetting, that.mTopologySetting);
+        }
+
+        @Override
+        public int hashCode() {
+            return Objects.hash(mOverlaySetting, mMirrorSetting, mTopologySetting);
+        }
+
+        @Override
+        public String toString() {
+            return "{overlay="
+                    + mOverlaySetting
+                    + ", mirror="
+                    + mMirrorSetting
+                    + ", topology="
+                    + mTopologySetting
+                    + "}";
+        }
+    }
+
+    private SimulatedDisplayRuleTestUtils() {}
+
+    /**
+     * Runs {@code command} on the device through {@link UiAutomation#executeShellCommand}, blocks
+     * until it closes stdout (normally when it exits), and returns its stdout with surrounding
+     * whitespace removed. There is no timeout.
+     *
+     * <p>Only stdout comes back, so a caller that needs to know whether a command worked reads the
+     * state back afterwards. The command is split on whitespace and not passed through a shell, so
+     * shell arguments must not be quoted and cannot contain spaces.
+     */
+    static String shell(String command) {
+        UiAutomation uiAutomation = InstrumentationRegistry.getInstrumentation().getUiAutomation();
+        ParcelFileDescriptor descriptor = uiAutomation.executeShellCommand(command);
+        try (InputStream in = new ParcelFileDescriptor.AutoCloseInputStream(descriptor)) {
+            ByteArrayOutputStream out = new ByteArrayOutputStream();
+            byte[] buffer = new byte[4096];
+            int count;
+            while ((count = in.read(buffer)) != -1) {
+                out.write(buffer, 0, count);
+            }
+            return out.toString(StandardCharsets.UTF_8.name()).trim();
+        } catch (IOException e) {
+            throw new UncheckedIOException("Failed to read the output of: " + command, e);
+        }
+    }
+
+    static int currentUser() {
+        return Integer.parseInt(shell("am get-current-user"));
+    }
+
+    static @Nullable String globalSetting(String name) {
+        return toValue(shell("settings get global " + name));
+    }
+
+    static @Nullable String secureSetting(String name) {
+        return toValue(shell("settings get --user " + currentUser() + " secure " + name));
+    }
+
+    static DisplayManager displayManager() {
+        Context context = ContextUtils.getApplicationContext();
+        return context.getSystemService(DisplayManager.class);
+    }
+
+    /** The overlay displays that {@link DisplayManager} reports. */
+    static List<Display> overlayDisplays() {
+        List<Display> displays = new ArrayList<>();
+        for (Display display : displayManager().getDisplays()) {
+            if (display.getName().startsWith(OVERLAY_DISPLAY_NAME_PREFIX)) displays.add(display);
+        }
+        return displays;
+    }
+
+    /** Waits until {@link #overlayDisplays} has {@code count} entries. */
+    static void waitForOverlayDisplayCount(int count) {
+        CriteriaHelper.pollInstrumentationThread(
+                () -> {
+                    List<Display> displays = overlayDisplays();
+                    if (displays.size() != count) {
+                        throw new CriteriaNotSatisfiedException(
+                                "Expected " + count + " overlay displays, found " + displays);
+                    }
+                });
+    }
+
+    private static @Nullable String toValue(String output) {
+        return "null".equals(output) ? null : output;
+    }
+}

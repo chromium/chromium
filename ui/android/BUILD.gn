@@ -769,11 +769,16 @@ android_library("multidisplay_test_support_java") {
   testonly = true
   sources = [
     "javatests/src/org/chromium/ui/test/util/multidisplay/DisplaySpec.java",
+    "javatests/src/org/chromium/ui/test/util/multidisplay/SimulatedDisplayRule.java",
   ]
   deps = [
+    ":ui_java_test_support",
     "//base:base_java",
+    "//base:base_java_test_support",
     "//build/android:build_java",
     "//third_party/androidx:androidx_annotation_annotation_java",
+    "//third_party/androidx:androidx_test_monitor_java",
+    "//third_party/junit",
   ]
 }
 
@@ -877,6 +882,7 @@ robolectric_library("ui_android_junit_tests") {
     "junit/src/org/chromium/ui/shadows/ShadowAppCompatResourcesTest.java",
     "junit/src/org/chromium/ui/test/util/WindowInsetsTestUtilsUnitTest.java",
     "junit/src/org/chromium/ui/test/util/multidisplay/DisplaySpecTest.java",
+    "junit/src/org/chromium/ui/test/util/multidisplay/SimulatedDisplayRuleTest.java",
     "junit/src/org/chromium/ui/text/SpanApplierTest.java",
     "junit/src/org/chromium/ui/theme/FillInContextThemeWrapperUnitTest.java",
     "junit/src/org/chromium/ui/theme/ThemeResourceWrapperJavaUnitTest.java",

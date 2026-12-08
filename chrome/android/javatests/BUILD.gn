@@ -1011,6 +1011,20 @@ android_library("chrome_test_java_org.chromium.chrome.browser.metrics") {
   ]
 }
 
+android_library("chrome_test_java_org.chromium.chrome.browser.multidisplay") {
+  resources_package = "org.chromium.chrome"
+
+  sources = [
+    "src/org/chromium/chrome/browser/multidisplay/SimulatedDisplayRuleScopeTest.java",
+    "src/org/chromium/chrome/browser/multidisplay/SimulatedDisplayRuleTestUtils.java",
+  ]
+
+  deps = [
+    ":chrome_test_java_helper",
+    "//ui/android:multidisplay_test_support_java",
+  ]
+}
+
 android_library("chrome_test_java_org.chromium.chrome.browser.native_page") {
   resources_package = "org.chromium.chrome"
 

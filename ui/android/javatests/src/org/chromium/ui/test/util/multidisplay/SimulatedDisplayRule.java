@@ -1,0 +1,400 @@
+// Copyright 2026 The Chromium Authors
+// Use of this source code is governed by a BSD-style license that can be
+// found in the LICENSE file.
+
+package org.chromium.ui.test.util.multidisplay;
+
+import android.accessibilityservice.AccessibilityServiceInfo;
+import android.app.UiAutomation;
+import android.hardware.display.DisplayManager;
+import android.hardware.display.DisplayTopology;
+import android.os.Build;
+import android.os.ParcelFileDescriptor;
+import android.text.TextUtils;
+import android.util.SparseArray;
+import android.view.Display;
+import android.view.accessibility.AccessibilityWindowInfo;
+
+import androidx.test.platform.app.InstrumentationRegistry;
+
+import org.junit.rules.TestRule;
+import org.junit.runner.Description;
+import org.junit.runners.model.Statement;
+
+import org.chromium.base.ContextUtils;
+import org.chromium.base.Log;
+import org.chromium.base.test.util.CriteriaHelper;
+import org.chromium.base.test.util.CriteriaNotSatisfiedException;
+import org.chromium.build.annotations.NullMarked;
+import org.chromium.build.annotations.Nullable;
+import org.chromium.ui.test.util.UiRestriction;
+
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.UncheckedIOException;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
+/**
+ * A JUnit rule that creates real simulated displays on desktop Android, using the OS overlay
+ * display mechanism.
+ *
+ * <p>Tests that use it must carry {@code @Restriction(DeviceFormFactor.DESKTOP_FREEFORM)} and
+ * {@code @MinAndroidSdkLevel(Build.VERSION_CODES.CINNAMON_BUN)}. The rule never skips: on any other
+ * device it throws an error asking for those annotations.
+ *
+ * <p>When its scope starts, the rule removes leftover overlay displays, turns display mirroring off
+ * and includes the default display in the display topology. When the scope ends, it removes overlay
+ * displays and puts the settings back as it found them.
+ *
+ * <p>Declared with {@code @Rule}, the scope is one test method. Declared with {@code @ClassRule},
+ * the scope is the whole class, and the class should be {@code @Batch(Batch.PER_CLASS)}, since an
+ * unbatched method runs in its own process anyway.
+ */
+@NullMarked
+public class SimulatedDisplayRule implements TestRule {
+    /** Prefix of the name the OS gives every overlay display. */
+    static final String OVERLAY_DISPLAY_NAME_PREFIX = "Overlay #";
+
+    static final String OVERLAY_SETTING = "overlay_display_devices";
+    static final String MIRROR_SETTING = "mirror_built_in_display";
+    static final String TOPOLOGY_SETTING = "include_default_display_in_topology";
+
+    static final String UNSUPPORTED_DEVICE_MESSAGE =
+            "SimulatedDisplayRule needs an Android 17 (API 37) or later desktop device with"
+                    + " freeform windows. Annotate the test class with"
+                    + " @Restriction(DeviceFormFactor.DESKTOP_FREEFORM) and"
+                    + " @MinAndroidSdkLevel(Build.VERSION_CODES.CINNAMON_BUN) so that it is"
+                    + " skipped on other devices.";
+
+    private static final String TAG = "SimDisplayRule";
+
+    /** Value of the setting while the rule is active. Mirroring off. */
+    private static final String MIRROR_VALUE = "0";
+
+    /** Value of the setting while the rule is active. Default display in the topology. */
+    private static final String TOPOLOGY_VALUE = "1";
+
+    /** Unscaled timeout of every wait. One move in the spike took 11.5 s. */
+    private static final long WAIT_TIMEOUT_MS = 15000;
+
+    private static final long CHECK_INTERVAL_MS = 50;
+
+    /** Unscaled time to wait for the OS to show a home screen on a new display. */
+    private static final long HOME_SCREEN_TIMEOUT_MS = 5000;
+
+    /** Secure settings the rule changed, mapped to the recorded value. Null means unset. */
+    private final Map<String, @Nullable String> mRecordedSettings = new LinkedHashMap<>();
+
+    /** Whether the rule's scope is running. */
+    private boolean mActive;
+
+    /** Whether setup touched device state, so teardown has work to do. */
+    private boolean mSetUpStarted;
+
+    private int mUserId;
+
+    /** Creates a rule that checks the device it runs on. */
+    public SimulatedDisplayRule() {}
+
+    @Override
+    public Statement apply(Statement base, Description description) {
+        boolean isClassScope = description.getMethodName() == null;
+        return new Statement() {
+            @Override
+            public void evaluate() throws Throwable {
+                evaluateInScope(base, isClassScope);
+            }
+        };
+    }
+
+    private void evaluateInScope(Statement base, boolean isClassScope) throws Throwable {
+        if (mActive) {
+            throw new IllegalStateException(
+                    "This SimulatedDisplayRule is already active. The same instance cannot be"
+                            + " applied in two scopes at once.");
+        }
+        mActive = true;
+        Log.i(TAG, "Starting, scope=%s", isClassScope ? "class" : "method");
+        Throwable failure = null;
+        try {
+            if (!isDeviceSupported()) {
+                throw new AssertionError(UNSUPPORTED_DEVICE_MESSAGE);
+            }
+            setUp();
+            base.evaluate();
+        } catch (Throwable t) {
+            failure = t;
+        }
+        Throwable cleanupFailure = tearDown();
+        mActive = false;
+        Log.i(TAG, "Finished, scope=%s", isClassScope ? "class" : "method");
+        if (failure != null) {
+            if (cleanupFailure != null) failure.addSuppressed(cleanupFailure);
+            throw failure;
+        }
+        if (cleanupFailure != null) throw cleanupFailure;
+    }
+
+    private void setUp() {
+        mSetUpStarted = true;
+        mUserId = readCurrentUser();
+
+        removeLeftoverOverlays();
+        recordAndSetSecureSetting(MIRROR_SETTING, MIRROR_VALUE);
+        recordAndSetSecureSetting(TOPOLOGY_SETTING, TOPOLOGY_VALUE);
+    }
+
+    /** Undoes setup in reverse order: displays, settings. Returns the failure, if any. */
+    private @Nullable Throwable tearDown() {
+        if (!mSetUpStarted) return null;
+        Throwable failure = null;
+        failure = runCleanupStep(failure, this::removeAllDisplays);
+        failure = runCleanupStep(failure, this::restoreSecureSettings);
+        mRecordedSettings.clear();
+        mSetUpStarted = false;
+        return failure;
+    }
+
+    private void removeLeftoverOverlays() {
+        List<Integer> leftovers = getOverlayDisplayIds();
+        String value = readGlobalSetting(OVERLAY_SETTING);
+        if (leftovers.isEmpty() && value == null) return;
+        Log.w(TAG, "Removing leftover overlay displays %s, setting=%s", leftovers, value);
+        // A leftover display may have been added just now, with its home screen still starting.
+        for (int id : leftovers) waitForHomeScreen(id);
+        runShellCommand("settings delete global " + OVERLAY_SETTING);
+        waitForDisplaysGone(leftovers);
+    }
+
+    private void removeAllDisplays() {
+        List<Integer> ids = getOverlayDisplayIds();
+        runShellCommand("settings delete global " + OVERLAY_SETTING);
+        waitForDisplaysGone(ids);
+    }
+
+    private void recordAndSetSecureSetting(String name, String value) {
+        mRecordedSettings.put(name, readSecureSetting(name));
+        runShellCommand("settings put --user " + mUserId + " secure " + name + " " + value);
+        String readBack = readSecureSetting(name);
+        if (!value.equals(readBack)) {
+            throw new AssertionError(
+                    "Failed to set secure setting "
+                            + name
+                            + " to "
+                            + value
+                            + ": it is "
+                            + readBack);
+        }
+    }
+
+    private void restoreSecureSettings() {
+        List<String> names = new ArrayList<>(mRecordedSettings.keySet());
+        Collections.reverse(names);
+        List<String> failures = new ArrayList<>();
+        for (String name : names) {
+            String recorded = mRecordedSettings.get(name);
+            if (recorded == null) {
+                runShellCommand("settings delete --user " + mUserId + " secure " + name);
+            } else {
+                runShellCommand(
+                        "settings put --user " + mUserId + " secure " + name + " " + recorded);
+            }
+            String readBack = readSecureSetting(name);
+            if (!TextUtils.equals(recorded, readBack)) {
+                failures.add(name + " is " + readBack + ", expected " + recorded);
+            }
+        }
+        mRecordedSettings.clear();
+        if (!failures.isEmpty()) {
+            throw new AssertionError("Failed to restore secure settings: " + failures);
+        }
+    }
+
+    /**
+     * Waits until none of {@code displayIds}, nor any overlay display, is left.
+     *
+     * <p>{@link DisplayManager#getDisplay} stops returning a display as soon as the OS removes it,
+     * but {@link DisplayManager#getDisplays()} lists it until this process receives the removal
+     * event, so both are checked.
+     */
+    private void waitForDisplaysGone(List<Integer> displayIds) {
+        DisplayManager displayManager = getDisplayManager();
+        waitFor(
+                () -> {
+                    List<String> remaining = new ArrayList<>();
+                    for (int id : displayIds) {
+                        if (displayManager.getDisplay(id) != null) {
+                            remaining.add(id + " in DisplayManager");
+                        }
+                        if (isInTopology(id)) remaining.add(id + " in the topology");
+                        if (isListed(id)) remaining.add(id + " in DisplayManager.getDisplays()");
+                    }
+                    for (int id : getOverlayDisplayIds()) {
+                        if (!displayIds.contains(id)) {
+                            remaining.add("overlay " + id + " in DisplayManager");
+                        }
+                    }
+                    if (!remaining.isEmpty()) {
+                        throw new CriteriaNotSatisfiedException(
+                                "Displays were not removed: " + remaining);
+                    }
+                });
+    }
+
+    /** Whether {@link DisplayManager#getDisplays()} still lists the display. */
+    private boolean isListed(int displayId) {
+        for (Display display : getDisplayManager().getDisplays()) {
+            if (display.getDisplayId() == displayId) return true;
+        }
+        return false;
+    }
+
+    private List<Integer> getOverlayDisplayIds() {
+        List<Integer> ids = new ArrayList<>();
+        for (Display display : getDisplayManager().getDisplays()) {
+            if (isOverlayDisplay(display)) ids.add(display.getDisplayId());
+        }
+        return ids;
+    }
+
+    private boolean isInTopology(int displayId) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.CINNAMON_BUN) return false;
+        DisplayTopology topology = getDisplayManager().getDisplayTopology();
+        return topology != null && topology.getAbsoluteBounds().indexOfKey(displayId) >= 0;
+    }
+
+    private @Nullable String readSecureSetting(String name) {
+        return toSettingValue(
+                runShellCommand("settings get --user " + mUserId + " secure " + name));
+    }
+
+    private static boolean isDeviceSupported() {
+        return Build.VERSION.SDK_INT >= Build.VERSION_CODES.CINNAMON_BUN
+                && UiRestriction.isDesktopFreeform();
+    }
+
+    private static @Nullable Throwable runCleanupStep(@Nullable Throwable failure, Runnable step) {
+        try {
+            step.run();
+        } catch (Throwable t) {
+            if (failure == null) return t;
+            failure.addSuppressed(t);
+        }
+        return failure;
+    }
+
+    /**
+     * Waits until an application window (the home screen) appears on the new display.
+     *
+     * <p>Removing a display while that home activity is still being created crashes the launcher on
+     * some images, and a second crash within a short time shows a crash dialog that blocks window
+     * transitions on every display until it is dismissed.
+     *
+     * <p>Windows on other displays are read with {@link UiAutomation#getWindowsOnAllDisplays()},
+     * which needs {@link AccessibilityServiceInfo#FLAG_RETRIEVE_INTERACTIVE_WINDOWS}; the flag is
+     * set only for the wait. Not every image starts a home screen on an external display, so this
+     * logs a warning instead of failing when none appears.
+     */
+    private static void waitForHomeScreen(int displayId) {
+        UiAutomation uiAutomation = InstrumentationRegistry.getInstrumentation().getUiAutomation();
+        AccessibilityServiceInfo info = uiAutomation.getServiceInfo();
+        int originalFlags = info.flags;
+        boolean setFlag =
+                (originalFlags & AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS) == 0;
+        if (setFlag) {
+            info.flags = originalFlags | AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS;
+            uiAutomation.setServiceInfo(info);
+        }
+        try {
+            CriteriaHelper.pollInstrumentationThread(
+                    () -> {
+                        if (!hasApplicationWindow(uiAutomation, displayId)) {
+                            throw new CriteriaNotSatisfiedException(
+                                    "No home screen window on display " + displayId);
+                        }
+                    },
+                    HOME_SCREEN_TIMEOUT_MS,
+                    CHECK_INTERVAL_MS);
+        } catch (CriteriaHelper.TimeoutException e) {
+            Log.w(TAG, "No home screen window appeared on display %d; continuing", displayId);
+        } finally {
+            if (setFlag) {
+                AccessibilityServiceInfo restored = uiAutomation.getServiceInfo();
+                restored.flags = originalFlags;
+                uiAutomation.setServiceInfo(restored);
+            }
+        }
+    }
+
+    private static boolean hasApplicationWindow(UiAutomation uiAutomation, int displayId) {
+        SparseArray<List<AccessibilityWindowInfo>> windows = uiAutomation.getWindowsOnAllDisplays();
+        List<AccessibilityWindowInfo> onDisplay = windows.get(displayId);
+        if (onDisplay == null) return false;
+        for (AccessibilityWindowInfo window : onDisplay) {
+            if (window.getType() == AccessibilityWindowInfo.TYPE_APPLICATION) return true;
+        }
+        return false;
+    }
+
+    private static boolean isOverlayDisplay(Display display) {
+        return display.getName().startsWith(OVERLAY_DISPLAY_NAME_PREFIX);
+    }
+
+    private static int readCurrentUser() {
+        String output = runShellCommand("am get-current-user");
+        try {
+            return Integer.parseInt(output);
+        } catch (NumberFormatException e) {
+            throw new AssertionError("Unexpected output of am get-current-user: " + output, e);
+        }
+    }
+
+    private static @Nullable String readGlobalSetting(String name) {
+        return toSettingValue(runShellCommand("settings get global " + name));
+    }
+
+    /** The settings command prints "null" for an unset value. */
+    private static @Nullable String toSettingValue(String output) {
+        return "null".equals(output) ? null : output;
+    }
+
+    private static DisplayManager getDisplayManager() {
+        return ContextUtils.getApplicationContext().getSystemService(DisplayManager.class);
+    }
+
+    private static void waitFor(Runnable criteria) {
+        CriteriaHelper.pollInstrumentationThread(criteria, WAIT_TIMEOUT_MS, CHECK_INTERVAL_MS);
+    }
+
+    /**
+     * Runs {@code command} on the device through {@link UiAutomation#executeShellCommand}, blocks
+     * until it closes stdout (normally when it exits), and returns its stdout with surrounding
+     * whitespace removed. There is no timeout.
+     *
+     * <p>Only stdout comes back, so a caller that needs to know whether a command worked reads the
+     * state back afterwards. The command is split on whitespace and not passed through a shell, so
+     * shell arguments must not be quoted and cannot contain spaces.
+     */
+    private static String runShellCommand(String command) {
+        Log.i(TAG, "Running: %s", command);
+        UiAutomation uiAutomation = InstrumentationRegistry.getInstrumentation().getUiAutomation();
+        ParcelFileDescriptor descriptor = uiAutomation.executeShellCommand(command);
+        try (InputStream in = new ParcelFileDescriptor.AutoCloseInputStream(descriptor)) {
+            ByteArrayOutputStream out = new ByteArrayOutputStream();
+            byte[] buffer = new byte[4096];
+            int count;
+            while ((count = in.read(buffer)) != -1) {
+                out.write(buffer, 0, count);
+            }
+            return out.toString(StandardCharsets.UTF_8.name()).trim();
+        } catch (IOException e) {
+            throw new UncheckedIOException("Failed to read the output of: " + command, e);
+        }
+    }
+}
