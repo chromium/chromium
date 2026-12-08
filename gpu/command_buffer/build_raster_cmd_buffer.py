@@ -222,6 +222,7 @@ _FUNCTION_INFO = {
     'impl_func': False,
     'result': ['GLenum'],
     'client_test': False,
+    'expectation': False,
   },
   'GetGraphicsResetStatusKHR': {
     'type': 'NoCommand',

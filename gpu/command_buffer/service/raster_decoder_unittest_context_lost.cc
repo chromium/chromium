@@ -43,8 +43,7 @@ class RasterDecoderOOMTest : public RasterDecoderManualInitTest {
       EXPECT_CALL(*gl_, GetError()).WillRepeatedly(Return(GL_NO_ERROR));
     }
 
-    // RasterDecoder::HandleGetError merges driver error state with decoder
-    // error state.  Return GL_OUT_OF_MEMORY from decoder.
+    // Return GL_OUT_OF_MEMORY from decoder error state.
     GetDecoder()->SetOOMErrorForTest();
 
     cmds::GetError cmd;
@@ -114,24 +113,8 @@ class RasterDecoderLostContextTest : public RasterDecoderManualInitTest {
     InitDecoder(init);
   }
 
-  void DoGetErrorWithContextLost(GLenum reset_status) {
-    DCHECK(context_->HasExtension("GL_KHR_robustness"));
-    // Once context loss has occurred, driver will always return
-    // GL_CONTEXT_LOST_KHR.
-    EXPECT_CALL(*gl_, GetError()).WillRepeatedly(Return(GL_CONTEXT_LOST_KHR));
-    EXPECT_CALL(*gl_, GetGraphicsResetStatusARB())
-        .WillOnce(Return(reset_status));
-    cmds::GetError cmd;
-    cmd.Init(shared_memory_id_, shared_memory_offset_);
-    EXPECT_EQ(error::kLostContext, ExecuteCmd(cmd));
-    EXPECT_EQ(static_cast<GLuint>(GL_NO_ERROR), *GetSharedMemoryAs<GLenum*>());
-  }
-
   void ClearCurrentDecoderError() {
     DCHECK(decoder_->WasContextLost());
-    EXPECT_CALL(*gl_, GetError())
-        .WillOnce(Return(GL_CONTEXT_LOST_KHR))
-        .RetiresOnSaturation();
     cmds::GetError cmd;
     cmd.Init(shared_memory_id_, shared_memory_offset_);
     EXPECT_EQ(error::kLostContext, ExecuteCmd(cmd));
@@ -249,22 +232,6 @@ TEST_P(RasterDecoderLostContextTest, LostFromResetAfterMakeCurrent) {
   // We didn't process commands, so we need to clear the decoder error,
   // so that we can shut down cleanly.
   ClearCurrentDecoderError();
-}
-
-TEST_P(RasterDecoderLostContextTest, LoseGuiltyFromGLError) {
-  Init(/*has_robustness=*/true);
-  DoGetErrorWithContextLost(GL_GUILTY_CONTEXT_RESET_KHR);
-  EXPECT_TRUE(decoder_->WasContextLost());
-  EXPECT_TRUE(decoder_->WasContextLostByRobustnessExtension());
-  EXPECT_EQ(error::kGuilty, GetContextLostReason());
-}
-
-TEST_P(RasterDecoderLostContextTest, LoseInnocentFromGLError) {
-  Init(/*has_robustness=*/true);
-  DoGetErrorWithContextLost(GL_INNOCENT_CONTEXT_RESET_KHR);
-  EXPECT_TRUE(decoder_->WasContextLost());
-  EXPECT_TRUE(decoder_->WasContextLostByRobustnessExtension());
-  EXPECT_EQ(error::kInnocent, GetContextLostReason());
 }
 
 INSTANTIATE_TEST_SUITE_P(Service,
@@ -407,7 +374,6 @@ TEST_P(RasterDecoderReadbackResetTest,
   *Result() = 0;
   std::ranges::fill(Pixels(), 0xAA);
 
-  EXPECT_CALL(*gl_, GetError()).WillRepeatedly(Return(GL_NO_ERROR));
   EXPECT_CALL(*gl_, GetGraphicsResetStatusARB()).Times(0);
 
   ExpectHealthyNonDelivery(mailbox);

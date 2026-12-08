@@ -15,23 +15,13 @@
 #include "gpu/command_buffer/service/logger.h"
 #include "ui/gl/gl_bindings.h"
 
-namespace gpu {
-namespace gles2 {
-namespace {
-GLenum GetErrorHelper() {
-  // Skip calling glGetError if no context is bound - this should only happen
-  // when GL is not used e.g. with Graphite.
-  if (gl::g_current_gl_driver) {
-    gl::GLApi* const api = gl::g_current_gl_context;
-    return api->glGetErrorFn();
-  }
-  return GL_NO_ERROR;
-}
-}  // namespace
+namespace gpu::gles2 {
 
 class ErrorStateImpl : public ErrorState {
  public:
-  explicit ErrorStateImpl(ErrorStateClient* client, Logger* logger);
+  ErrorStateImpl(ErrorStateClient* client,
+                 Logger* logger,
+                 bool check_real_gl_errors);
 
   ErrorStateImpl(const ErrorStateImpl&) = delete;
   ErrorStateImpl& operator=(const ErrorStateImpl&) = delete;
@@ -76,29 +66,48 @@ class ErrorStateImpl : public ErrorState {
                          const char* function_name) override;
 
  private:
+  GLenum GetRealGLError() const;
   GLenum GetErrorHandleContextLoss();
 
   // The last error message set.
   std::string last_error_;
   // Current GL error bits.
-  uint32_t error_bits_;
+  uint32_t error_bits_ = 0;
 
   raw_ptr<ErrorStateClient> client_;
   raw_ptr<Logger> logger_;
+  const bool check_real_gl_errors_;
 };
 
 ErrorState::ErrorState() = default;
 
 ErrorState::~ErrorState() = default;
 
-ErrorState* ErrorState::Create(ErrorStateClient* client, Logger* logger) {
-  return new ErrorStateImpl(client, logger);
+ErrorState* ErrorState::Create(ErrorStateClient* client,
+                               Logger* logger,
+                               bool check_real_gl_errors) {
+  return new ErrorStateImpl(client, logger, check_real_gl_errors);
 }
 
-ErrorStateImpl::ErrorStateImpl(ErrorStateClient* client, Logger* logger)
-    : error_bits_(0), client_(client), logger_(logger) {}
+ErrorStateImpl::ErrorStateImpl(ErrorStateClient* client,
+                               Logger* logger,
+                               bool check_real_gl_errors)
+    : client_(client),
+      logger_(logger),
+      check_real_gl_errors_(check_real_gl_errors) {}
 
 ErrorStateImpl::~ErrorStateImpl() = default;
+
+GLenum ErrorStateImpl::GetRealGLError() const {
+  // Skip calling glGetError when this ErrorState is configured not to query
+  // real GL errors (e.g. RasterDecoderImpl) or when no context is bound, so we
+  // do not drain GL errors from an unrelated context (such as WebGL).
+  if (check_real_gl_errors_ && gl::g_current_gl_driver) {
+    gl::GLApi* const api = gl::g_current_gl_context;
+    return api->glGetErrorFn();
+  }
+  return GL_NO_ERROR;
+}
 
 uint32_t ErrorStateImpl::GetGLError() {
   // Check the GL error first, then our wrapped error.
@@ -120,7 +129,7 @@ uint32_t ErrorStateImpl::GetGLError() {
 }
 
 GLenum ErrorStateImpl::GetErrorHandleContextLoss() {
-  GLenum error = GetErrorHelper();
+  GLenum error = GetRealGLError();
   if (error == GL_CONTEXT_LOST_KHR) {
     client_->OnContextLostError();
     // Do not expose GL_CONTEXT_LOST_KHR, as the version of the robustness
@@ -217,7 +226,7 @@ void ErrorStateImpl::ClearRealGLErrors(
     const char* filename, int line, const char* function_name) {
   // Clears and logs all current gl errors.
   GLenum error;
-  while ((error = GetErrorHelper()) != GL_NO_ERROR) {
+  while ((error = GetRealGLError()) != GL_NO_ERROR) {
     if (error != GL_CONTEXT_LOST_KHR && error != GL_OUT_OF_MEMORY) {
       // GL_OUT_OF_MEMORY can legally happen on lost device.
       logger_->LogMessage(
@@ -230,5 +239,4 @@ void ErrorStateImpl::ClearRealGLErrors(
   }
 }
 
-}  // namespace gles2
-}  // namespace gpu
+}  // namespace gpu::gles2

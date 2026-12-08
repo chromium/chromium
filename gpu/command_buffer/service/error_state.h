@@ -12,8 +12,7 @@
 #include "base/compiler_specific.h"
 #include "gpu/gpu_gles2_export.h"
 
-namespace gpu {
-namespace gles2 {
+namespace gpu::gles2 {
 
 class Logger;
 
@@ -70,7 +69,9 @@ class GPU_GLES2_EXPORT ErrorState {
 
   virtual ~ErrorState();
 
-  static ErrorState* Create(ErrorStateClient* client, Logger* logger);
+  static ErrorState* Create(ErrorStateClient* client,
+                            Logger* logger,
+                            bool check_real_gl_errors = true);
 
   virtual uint32_t GetGLError() = 0;
 
@@ -122,7 +123,6 @@ class GPU_GLES2_EXPORT ErrorState {
   ErrorState();
 };
 
-}  // namespace gles2
-}  // namespace gpu
+}  // namespace gpu::gles2
 
 #endif  // GPU_COMMAND_BUFFER_SERVICE_ERROR_STATE_H_

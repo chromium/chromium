@@ -35,6 +35,7 @@
 #include "gpu/command_buffer/common/mailbox.h"
 #include "gpu/command_buffer/common/raster_cmd_format.h"
 #include "gpu/command_buffer/common/shared_image_usage.h"
+#include "gpu/command_buffer/service/error_state.h"
 #include "gpu/command_buffer/service/query_manager.h"
 #include "gpu/command_buffer/service/raster_decoder_unittest_base.h"
 #include "gpu/command_buffer/service/shared_context_state.h"
@@ -296,7 +297,7 @@ class RasterDecoderOOPTest : public testing::Test, public DecoderClient {
     auto decoder = RasterDecoder::Create(
         this, command_buffer_service_.get(), &outputter_, gpu_feature_info_,
         GpuPreferences(), /*memory_tracker=*/nullptr, &shared_image_manager_,
-        context_state_, /*is_priviliged=*/true);
+        context_state_, /*is_privileged=*/true);
     CHECK_EQ(decoder->Initialize(), ContextResult::kSuccess);
     return decoder;
   }
@@ -1335,6 +1336,114 @@ TEST_F(RasterDecoderOOPTest, MakeCurrentAndDestroyWithGrContextTypeNone) {
   decoder->Destroy(/*have_context=*/true);
 }
 
+TEST_F(RasterDecoderOOPTest,
+       NonGLRasterDecoderGetErrorDoesNotDrainCurrentGLContextError) {
+  gpu::GpuDriverBugWorkarounds workarounds;
+  scoped_refptr<gl::GLShareGroup> share_group = new gl::GLShareGroup();
+  scoped_refptr<gl::GLSurface> surface =
+      gl::init::CreateOffscreenGLSurface(display_, gfx::Size());
+  scoped_refptr<gl::GLContext> context = gl::init::CreateGLContext(
+      share_group.get(), surface.get(), gl::GLContextAttribs());
+  ASSERT_TRUE(context->MakeCurrent(surface.get()));
+
+  auto none_context_state = base::MakeRefCounted<SharedContextState>(
+      std::move(context),
+      /*use_virtualized_gl_contexts=*/false, base::DoNothing(),
+      GrContextType::kNone);
+  ASSERT_TRUE(
+      none_context_state->InitializeSkia(GpuPreferences(), workarounds));
+  ASSERT_TRUE(none_context_state->InitializeGL(GpuPreferences(), workarounds,
+                                               gpu_feature_info_));
+
+  FakeCommandBufferServiceBase command_buffer_service;
+  std::unique_ptr<RasterDecoder> decoder = RasterDecoder::Create(
+      this, &command_buffer_service, &outputter_, gpu_feature_info_,
+      GpuPreferences(), /*memory_tracker=*/nullptr, &shared_image_manager_,
+      none_context_state, /*is_privileged=*/true);
+  ASSERT_EQ(decoder->Initialize(), ContextResult::kSuccess);
+
+  int32_t shm_id = 0;
+  scoped_refptr<gpu::Buffer> shm_buffer =
+      command_buffer_service.CreateTransferBufferHelper(1024, &shm_id);
+  ASSERT_TRUE(shm_buffer);
+
+  // Make an unrelated GL context current and leave a pending GL error on it.
+  ASSERT_TRUE(context_state_->MakeCurrent(nullptr));
+  ASSERT_EQ(static_cast<GLenum>(GL_NO_ERROR),
+            gl::g_current_gl_context->glGetErrorFn());
+  gl::g_current_gl_context->glEnableFn(GL_INVALID_ENUM);
+
+  auto execute_get_error = [&]() -> GLenum {
+    cmds::GetError cmd;
+    cmd.Init(shm_id, 0);
+    int entries_processed = 0;
+    EXPECT_EQ(error::kNoError,
+              decoder->DoCommands(1, &cmd, ComputeNumEntries(sizeof(cmd)),
+                                  &entries_processed));
+    auto* result =
+        static_cast<GLenum*>(shm_buffer->GetDataAddress(0, sizeof(GLenum)));
+    EXPECT_NE(result, nullptr);
+    return result ? *result : GL_NO_ERROR;
+  };
+
+  // A non-GL RasterDecoder must not call glGetError() on whatever GL context
+  // happens to be current on the thread.
+  EXPECT_EQ(static_cast<GLenum>(GL_NO_ERROR), execute_get_error());
+  EXPECT_EQ(static_cast<GLenum>(GL_INVALID_ENUM),
+            gl::g_current_gl_context->glGetErrorFn());
+
+  // Wrapped errors recorded on the non-GL RasterDecoder's ErrorState must still
+  // be returned by HandleGetError.
+  ERRORSTATE_SET_GL_ERROR(decoder->GetErrorState(), GL_INVALID_OPERATION,
+                          "test", "synthesized raster error");
+  EXPECT_EQ(static_cast<GLenum>(GL_INVALID_OPERATION), execute_get_error());
+  EXPECT_EQ(static_cast<GLenum>(GL_NO_ERROR), execute_get_error());
+
+  ASSERT_TRUE(decoder->MakeCurrent());
+  decoder->Destroy(/*have_context=*/true);
+}
+
+TEST_F(RasterDecoderOOPTest, GLRasterDecoderGetErrorDoesNotCallRealGLGetError) {
+  auto decoder = CreateDecoder();
+  ASSERT_TRUE(decoder->MakeCurrent());
+
+  int32_t shm_id = 0;
+  scoped_refptr<gpu::Buffer> shm_buffer =
+      command_buffer_service_->CreateTransferBufferHelper(1024, &shm_id);
+  ASSERT_TRUE(shm_buffer);
+
+  // Leave a pending GL error on the current GL context.
+  ASSERT_EQ(static_cast<GLenum>(GL_NO_ERROR),
+            gl::g_current_gl_context->glGetErrorFn());
+  gl::g_current_gl_context->glEnableFn(GL_INVALID_ENUM);
+
+  auto execute_get_error = [&]() -> GLenum {
+    cmds::GetError cmd;
+    cmd.Init(shm_id, 0);
+    int entries_processed = 0;
+    EXPECT_EQ(error::kNoError,
+              decoder->DoCommands(1, &cmd, ComputeNumEntries(sizeof(cmd)),
+                                  &entries_processed));
+    auto* result =
+        static_cast<GLenum*>(shm_buffer->GetDataAddress(0, sizeof(GLenum)));
+    EXPECT_NE(result, nullptr);
+    return result ? *result : GL_NO_ERROR;
+  };
+
+  // Even on GL, RasterDecoder must not call real glGetError().
+  EXPECT_EQ(static_cast<GLenum>(GL_NO_ERROR), execute_get_error());
+  EXPECT_EQ(static_cast<GLenum>(GL_INVALID_ENUM),
+            gl::g_current_gl_context->glGetErrorFn());
+
+  // Wrapped errors recorded on ErrorState must still be returned.
+  ERRORSTATE_SET_GL_ERROR(decoder->GetErrorState(), GL_INVALID_OPERATION,
+                          "test", "synthesized gl raster error");
+  EXPECT_EQ(static_cast<GLenum>(GL_INVALID_OPERATION), execute_get_error());
+  EXPECT_EQ(static_cast<GLenum>(GL_NO_ERROR), execute_get_error());
+
+  decoder->Destroy(/*have_context=*/true);
+}
+
 namespace {
 
 class TestFontBufferClient : public ClientFontManager::Client {
@@ -1523,7 +1632,7 @@ class RasterDecoderGaneshGLReadbackTest : public testing::Test,
     decoder_ = RasterDecoder::Create(
         this, command_buffer_service_.get(), &outputter_, gpu_feature_info,
         gpu_preferences, /*memory_tracker=*/nullptr, &shared_image_manager_,
-        context_state_, /*is_priviliged=*/true);
+        context_state_, /*is_privileged=*/true);
     ASSERT_EQ(decoder_->Initialize(), ContextResult::kSuccess);
     ASSERT_TRUE(decoder_->MakeCurrent());
     decoder_->BeginDecoding();

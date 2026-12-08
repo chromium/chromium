@@ -205,9 +205,6 @@ void RasterDecoderTestBase::TearDown() {
 }
 
 GLint RasterDecoderTestBase::GetGLError() {
-  EXPECT_CALL(*gl_, GetError())
-      .WillOnce(Return(GL_NO_ERROR))
-      .RetiresOnSaturation();
   cmds::GetError cmd;
   cmd.Init(shared_memory_id_, shared_memory_offset_);
   EXPECT_EQ(error::kNoError, ExecuteCmd(cmd));

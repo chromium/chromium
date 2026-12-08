@@ -13,7 +13,6 @@
 #define GPU_COMMAND_BUFFER_SERVICE_RASTER_DECODER_UNITTEST_1_AUTOGEN_H_
 
 TEST_P(RasterDecoderTest1, GetErrorValidArgs) {
-  EXPECT_CALL(*gl_, GetError());
   SpecializedSetup<cmds::GetError, 0>(true);
   cmds::GetError cmd;
   cmd.Init(shared_memory_id_, shared_memory_offset_);
@@ -22,7 +21,6 @@ TEST_P(RasterDecoderTest1, GetErrorValidArgs) {
 }
 
 TEST_P(RasterDecoderTest1, GetErrorInvalidArgsBadSharedMemoryId) {
-  EXPECT_CALL(*gl_, GetError()).Times(0);
   SpecializedSetup<cmds::GetError, 0>(false);
   cmds::GetError cmd;
   cmd.Init(kInvalidSharedMemoryId, shared_memory_offset_);
