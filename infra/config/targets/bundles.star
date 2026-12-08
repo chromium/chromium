@@ -557,6 +557,8 @@ targets.bundle(
         # https://crbug.com/40204012#comment5
         "cc_unittests",
         "viz_unittests",
+        # Covers physical ARM64/Widevine/MediaCodec hardware paths.
+        "media_unittests",
     ],
 )
 
