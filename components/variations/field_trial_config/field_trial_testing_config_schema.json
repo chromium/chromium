@@ -5,7 +5,6 @@
 // LINT.IfChange
 {
   "type_name": "FieldTrialTestingConfig",
-  "system-headers": [ "optional" ] ,
   "headers": [ "base/containers/span.h", "components/variations/proto/study.pb.h" ],
   "schema": [{
     "field": "studies",
@@ -35,21 +34,13 @@
               },
               {
                 "field": "is_low_end_device",
-                "type": "class",
-                "ctype": "std::optional<bool>",
-                "javatype": "Boolean",
-                "default": "std::nullopt",
-                "java_default": "null",
-                "optional": "True"
+                "type": "optional_bool",
+                "optional": true
               },
               {
                 "field": "disable_benchmarking",
-                "type": "class",
-                "ctype": "std::optional<bool>",
-                "javatype": "Boolean",
-                "default": "std::nullopt",
-                "java_default": "null",
-                "optional": "True"
+                "type": "optional_bool",
+                "optional": true
               },
               {
                 "field": "min_os_version",
@@ -108,4 +99,5 @@
     }
   }]
 }
-// LINT.ThenChange(/testing/variations/PRESUBMIT.py)
+// LINT.ThenChange(/testing/variations/PRESUBMIT.py,
+//                 /tools/variations/fieldtrial_to_struct.py)

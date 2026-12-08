@@ -16,34 +16,58 @@ import sys
 
 from collections import OrderedDict
 
-VALID_EXPERIMENT_KEYS = [
-  'name',
+# LINT.IfChange
+VALID_STUDY_CONFIG_KEYS = [
+  'platforms',
+  'form_factors',
+  'is_low_end_device',
+  'experiments',
+]
+
+SUPPORTED_PLATFORMS = [
+  'android',
+  'android_desktop',
+  'android_webview',
+  'chromeos',
+  'fuchsia',
+  'ios',
+  'linux',
+  'mac',
+  'windows',
+]
+
+SUPPORTED_FORM_FACTORS = [
+  'desktop',
+  'phone',
+  'tablet',
+]
+
+STRING_EXPERIMENT_KEYS = [
   'forcing_flag',
-  'params',
+  'min_os_version',
+]
+
+STRING_LIST_EXPERIMENT_KEYS = [
   'enable_features',
   'disable_features',
-  'min_os_version',
-  'disable_benchmarking',
   'hardware_classes',
   'exclude_hardware_classes',
   'hardware_manufacturers',
   'exclude_hardware_manufacturers',
-  '//0',
-  '//1',
-  '//2',
-  '//3',
-  '//4',
-  '//5',
-  '//6',
-  '//7',
-  '//8',
-  '//9',
 ]
+
+COMMENT_EXPERIMENT_KEYS = [f'//{i}' for i in range(10)]
+
+VALID_EXPERIMENT_KEYS = (
+  ['name', 'params', 'disable_benchmarking']
+  + STRING_EXPERIMENT_KEYS
+  + STRING_LIST_EXPERIMENT_KEYS
+  + COMMENT_EXPERIMENT_KEYS
+)
 
 FIELDTRIAL_CONFIG_FILE_NAME = 'fieldtrial_testing_config.json'
 
 
-# LINT.IfChange
 def PrettyPrint(contents):
   """Pretty prints a fieldtrial configuration.
 
@@ -64,7 +88,7 @@ def PrettyPrint(contents):
   #         {
   #             'platforms': [sorted platforms]
   #             'form_factors': [sorted form factors; optional]
-  #             'is_low_end_device': "'true' or 'false'; optional"
+  #             'is_low_end_device': "true or false (bool); optional"
   #             'experiments': [
   #                 {
   #                     name: ...
@@ -73,7 +97,7 @@ def PrettyPrint(contents):
   #                     enable_features: [sorted features]
   #                     disable_features: [sorted features]
   #                     min_os_version: "version string"
-  #                     disable_benchmarking: "'true' or 'false'; optional"
+  #                     disable_benchmarking: "true or false (bool); optional"
   #                     hardware_classes: [sorted classes]
   #                     exclude_hardware_classes: [sorted classes]
   #                     hardware_manufacturers: [sorted manufacturers]
@@ -162,7 +186,8 @@ def PrettyPrint(contents):
   )
 
 
-# LINT.ThenChange(/components/variations/field_trial_config/field_trial_testing_config_schema.json)
+# LINT.ThenChange(/components/variations/field_trial_config/field_trial_testing_config_schema.json,
+#                 /tools/variations/fieldtrial_to_struct.py)
 
 
 def ValidateData(json_data, file_path, message_type):
@@ -213,10 +238,34 @@ def _ValidateEntry(study, study_configs, create_message_fn):
   return []
 
 
+def _ValidateStringEnumList(
+  values, field_name, allowed_values, create_message_fn
+):
+  """Validates that |values| is a list of strings in |allowed_values|."""
+  if not isinstance(values, list):
+    return create_message_fn('Expecting list for %s', field_name)
+  for value in values:
+    if not isinstance(value, str):
+      return create_message_fn(
+        'Expecting string for %s, got %s',
+        field_name.removesuffix('s'),
+        type(value),
+      )
+  unsupported = sorted(set(values).difference(allowed_values))
+  if unsupported:
+    return create_message_fn(
+      'Unsupported %s %s', field_name.replace('_', ' '), unsupported
+    )
+  return []
+
+
 def _ValidateStudyConfig(study_config, create_message_fn):
   """Validates one config in a configuration entry."""
   if not isinstance(study_config, dict):
     return create_message_fn('Expecting dict for experiment config')
+  for key in study_config.keys():
+    if key not in VALID_STUDY_CONFIG_KEYS:
+      return create_message_fn('Key[%s] is not a valid key', key)
   if 'experiments' not in study_config:
     return create_message_fn('Missing valid experiments for experiment config')
   if not isinstance(study_config['experiments'], list):
@@ -233,30 +282,34 @@ def _ValidateStudyConfig(study_config, create_message_fn):
       return warnings
   if 'platforms' not in study_config:
     return create_message_fn('Missing valid platforms for experiment config')
-  if not isinstance(study_config['platforms'], list):
-    return create_message_fn('Expecting list for platforms')
-  supported_platforms = [
-    'android',
-    'android_desktop',
-    'android_webview',
-    'chromeos',
-    'fuchsia',
-    'ios',
-    'linux',
-    'mac',
-    'windows',
-  ]
-  experiment_platforms = study_config['platforms']
-  unsupported_platforms = list(
-    set(experiment_platforms).difference(supported_platforms)
+  warnings = _ValidateStringEnumList(
+    study_config['platforms'],
+    'platforms',
+    SUPPORTED_PLATFORMS,
+    create_message_fn,
   )
-  if unsupported_platforms:
-    return create_message_fn('Unsupported platforms %s', unsupported_platforms)
+  if warnings:
+    return warnings
+  if 'form_factors' in study_config:
+    warnings = _ValidateStringEnumList(
+      study_config['form_factors'],
+      'form_factors',
+      SUPPORTED_FORM_FACTORS,
+      create_message_fn,
+    )
+    if warnings:
+      return warnings
+  if 'is_low_end_device' in study_config and not isinstance(
+    study_config['is_low_end_device'], bool
+  ):
+    return create_message_fn('Expecting bool for is_low_end_device')
   return []
 
 
 def _ValidateExperimentGroup(experiment_group, create_message_fn):
   """Validates one group of one config in a configuration entry."""
+  if not isinstance(experiment_group, dict):
+    return create_message_fn('Expecting dict for experiment')
   name = experiment_group.get('name', '')
   if not name or not isinstance(name, str):
     return create_message_fn('Missing valid name for experiment')
@@ -273,6 +326,26 @@ def _ValidateExperimentGroup(experiment_group, create_message_fn):
     for key, value in iter(params.items()):
       if not isinstance(key, str) or not isinstance(value, str):
         return _CreateGroupMessage('Invalid param (%s: %s)', key, value)
+  if 'disable_benchmarking' in experiment_group and not isinstance(
+    experiment_group['disable_benchmarking'], bool
+  ):
+    return _CreateGroupMessage('Expecting bool for disable_benchmarking')
+  for key in STRING_EXPERIMENT_KEYS:
+    if key in experiment_group and not isinstance(experiment_group[key], str):
+      return _CreateGroupMessage('Expecting str for %s', key)
+  for key in STRING_LIST_EXPERIMENT_KEYS:
+    if key in experiment_group:
+      value = experiment_group[key]
+      if not isinstance(value, list) or not all(
+        isinstance(item, str) for item in value
+      ):
+        return _CreateGroupMessage('Expecting list of str for %s', key)
+  for index in range(10):
+    comment_key = '//' + str(index)
+    if comment_key in experiment_group and not isinstance(
+      experiment_group[comment_key], str
+    ):
+      return _CreateGroupMessage('Expecting str for %s', comment_key)
   for key in experiment_group.keys():
     if key not in VALID_EXPERIMENT_KEYS:
       return _CreateGroupMessage('Key[%s] is not a valid key', key)

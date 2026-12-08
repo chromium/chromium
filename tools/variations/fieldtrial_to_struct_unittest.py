@@ -115,7 +115,7 @@ class FieldTrialToStruct(unittest.TestCase):
     'Trial1': [
       {
         'platforms': ['windows', 'ios', 'android_desktop'],
-        'is_low_end_device': 'true',
+        'is_low_end_device': True,
         'experiments': [
           {
             'name': 'Group1',
@@ -158,7 +158,7 @@ class FieldTrialToStruct(unittest.TestCase):
                   ],
                   'enable_features': ['A', 'B'],
                   'disable_features': ['C'],
-                  'is_low_end_device': 'true',
+                  'is_low_end_device': True,
                   'form_factors': [],
                 },
                 {
@@ -170,7 +170,7 @@ class FieldTrialToStruct(unittest.TestCase):
                   ],
                   'enable_features': ['D', 'E'],
                   'disable_features': ['F'],
-                  'is_low_end_device': 'true',
+                  'is_low_end_device': True,
                   'form_factors': [],
                 },
                 {
@@ -235,7 +235,7 @@ class FieldTrialToStruct(unittest.TestCase):
                   ],
                   'enable_features': ['A', 'B'],
                   'disable_features': ['C'],
-                  'is_low_end_device': 'true',
+                  'is_low_end_device': True,
                   'form_factors': [],
                 },
                 {
@@ -250,7 +250,7 @@ class FieldTrialToStruct(unittest.TestCase):
                   ],
                   'enable_features': ['D', 'E'],
                   'disable_features': ['F'],
-                  'is_low_end_device': 'true',
+                  'is_low_end_device': True,
                   'form_factors': [],
                 },
                 {
@@ -379,6 +379,7 @@ class FieldTrialToStruct(unittest.TestCase):
                 {
                   'name': 'Group2',
                   'platforms': ['Study::PLATFORM_WINDOWS'],
+                  'disable_benchmarking': False,
                   'form_factors': [],
                 },
               ],
@@ -432,6 +433,109 @@ class FieldTrialToStruct(unittest.TestCase):
         expected_cc = expected.read()
         self.assertEqual(expected_cc, test_cc)
     os.unlink(cc_filename)
+
+  def _MakeConfig(self, **study_config):
+    entry = {
+      'platforms': ['windows'],
+      'experiments': [{'name': 'Group1'}],
+      **study_config,
+    }
+    return {'BadTrial': [entry]}
+
+  def test_RejectsNonBoolIsLowEndDevice(self):
+    for bad_value in ('true', '/* injected */ true', 1):
+      with self.assertRaisesRegex(ValueError, 'is_low_end_device'):
+        fieldtrial_to_struct.ConfigToStudies(
+          self._MakeConfig(is_low_end_device=bad_value), ['windows']
+        )
+
+  def test_RejectsNonBoolDisableBenchmarking(self):
+    for bad_value in ('false', '[]() { return false; }()', 0):
+      with self.assertRaisesRegex(ValueError, 'disable_benchmarking'):
+        fieldtrial_to_struct.ConfigToStudies(
+          self._MakeConfig(
+            experiments=[{'name': 'Group1', 'disable_benchmarking': bad_value}]
+          ),
+          ['windows'],
+        )
+
+  def test_RejectsInvalidFormFactors(self):
+    for bad_ff in (
+      ['desktop, /* injected */'],
+      ['smartwatch'],
+      [123],
+      'desktop',
+    ):
+      with self.assertRaises(ValueError):
+        fieldtrial_to_struct.ConfigToStudies(
+          self._MakeConfig(form_factors=bad_ff), ['windows']
+        )
+
+  def test_RejectsInvalidPlatforms(self):
+    for bad_platforms in (['win32'], [123], 'windows', [{}]):
+      with self.assertRaises(ValueError):
+        fieldtrial_to_struct.ConfigToStudies(
+          self._MakeConfig(platforms=bad_platforms), ['windows']
+        )
+    with self.assertRaisesRegex(ValueError, 'Unsupported platform'):
+      fieldtrial_to_struct._PlatformEnumValue('windows, /* injected */')
+
+  def test_RejectsMalformedTrialStructures(self):
+    bad_configs = (
+      [],
+      {123: [{'platforms': ['windows'], 'experiments': [{'name': 'G'}]}]},
+      {'BadTrial': {}},
+      {'BadTrial': ['not_a_dict']},
+      {'BadTrial': [{'platforms': ['windows']}]},
+      {'BadTrial': [{'platforms': ['windows'], 'experiments': 'not_a_list'}]},
+      self._MakeConfig(experiments=['not_dict']),
+      self._MakeConfig(experiments=[{'name': 5}]),
+    )
+    for config in bad_configs:
+      with self.subTest(config=config):
+        with self.assertRaises(ValueError):
+          fieldtrial_to_struct.ConfigToStudies(config, ['windows'])
+
+  def test_RejectsInvalidOptionalExperimentFields(self):
+    bad_experiments = (
+      {'name': 'G', 'forcing_flag': False},
+      {'name': 'G', 'forcing_flag': None},
+      {'name': 'G', 'min_os_version': 0},
+      {'name': 'G', 'params': []},
+      {'name': 'G', 'params': {'k': 1}},
+      {'name': 'G', 'params': {1: 'v'}},
+      {'name': 'G', 'enable_features': ''},
+      {'name': 'G', 'disable_features': [123]},
+      {'name': 'G', 'hardware_classes': {}},
+      {'name': 'G', 'disable_benchmarking': None},
+    )
+    for bad_experiment in bad_experiments:
+      with self.subTest(bad_experiment=bad_experiment):
+        with self.assertRaises(ValueError):
+          fieldtrial_to_struct.ConfigToStudies(
+            self._MakeConfig(experiments=[bad_experiment]), ['windows']
+          )
+
+  def test_ValidatesNonMatchingPlatformAndEmptyExperiments(self):
+    # Invalid fields must be rejected even when the study targets a different
+    # platform or has an empty experiments list.
+    bad_configs = (
+      self._MakeConfig(
+        platforms=['linux'], is_low_end_device='true', experiments=[]
+      ),
+      self._MakeConfig(
+        platforms=['linux'],
+        experiments=[{'name': 'Group1', 'disable_benchmarking': 'false'}],
+      ),
+      self._MakeConfig(
+        platforms=['linux'], form_factors=['smartwatch'], experiments=[]
+      ),
+      self._MakeConfig(is_low_end_device=None, experiments=[]),
+    )
+    for config in bad_configs:
+      with self.subTest(config=config):
+        with self.assertRaises(ValueError):
+          fieldtrial_to_struct.ConfigToStudies(config, ['windows'])
 
 
 if __name__ == '__main__':

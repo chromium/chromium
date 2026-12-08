@@ -340,6 +340,149 @@ class ValidateStudyConfigTest(unittest.TestCase):
       'testing/variations/README.md',
     )
 
+  def testValidOptionalAndFilterFieldsPass(self):
+    for is_low_end in (True, False):
+      for disable_bench in (True, False):
+        data = {
+          'Study1': [
+            {
+              'platforms': ['linux'],
+              'form_factors': ['desktop', 'phone', 'tablet'],
+              'is_low_end_device': is_low_end,
+              'experiments': [
+                {
+                  '//0': 'Note',
+                  'name': 'group1',
+                  'forcing_flag': 'my-flag',
+                  'min_os_version': '1.0',
+                  'disable_benchmarking': disable_bench,
+                  'enable_features': ['FeatureA'],
+                  'disable_features': ['FeatureB'],
+                  'hardware_classes': ['board1'],
+                  'exclude_hardware_classes': ['board2'],
+                  'hardware_manufacturers': ['VendorA'],
+                  'exclude_hardware_manufacturers': ['VendorB'],
+                }
+              ],
+            }
+          ]
+        }
+        result = PRESUBMIT.ValidateData(
+          data, 'fieldtrial_testing_config.json', MockOutputApi.PresubmitError
+        )
+        self.assertEqual(result, [])
+
+  def testRejectsNonBoolIsLowEndDevice(self):
+    for bad_val in ('true', '/* injected_low_end */ true', 1):
+      config = {
+        'platforms': ['linux'],
+        'is_low_end_device': bad_val,
+        'experiments': [{'name': 'group1'}],
+      }
+      result = PRESUBMIT._ValidateStudyConfig(config, self._create_message)
+      self.assertEqual(result, 'Expecting bool for is_low_end_device')
+
+  def testRejectsNonBoolDisableBenchmarking(self):
+    for bad_val in ('false', '[]() { return false; }()', 1):
+      config = {
+        'platforms': ['linux'],
+        'experiments': [{'name': 'group1', 'disable_benchmarking': bad_val}],
+      }
+      result = PRESUBMIT._ValidateStudyConfig(config, self._create_message)
+      self.assertEqual(
+        result, 'Expecting bool for disable_benchmarking in Group[group1]'
+      )
+
+  def testRejectsInvalidFormFactors(self):
+    cases = [
+      (['smartwatch'], 'Unsupported form factors'),
+      (['desktop, /* inj */'], 'Unsupported form factors'),
+      ('desktop', 'Expecting list for form_factors'),
+      ([123], 'Expecting string for form_factor'),
+    ]
+    for bad_ff, expected in cases:
+      with self.subTest(bad_ff=bad_ff):
+        result = PRESUBMIT._ValidateStudyConfig(
+          {
+            'platforms': ['linux'],
+            'form_factors': bad_ff,
+            'experiments': [{'name': 'group1'}],
+          },
+          self._create_message,
+        )
+        self.assertIn(expected, result)
+
+  def testRejectsInvalidPlatformsAndStudyConfigKeys(self):
+    cases = [
+      (
+        {'platforms': [{}], 'experiments': [{'name': 'group1'}]},
+        'Expecting string for platform',
+      ),
+      (
+        {'platforms': [123], 'experiments': [{'name': 'group1'}]},
+        'Expecting string for platform',
+      ),
+      (
+        {'platforms': 'linux', 'experiments': [{'name': 'group1'}]},
+        'Expecting list for platforms',
+      ),
+      (
+        {'platforms': ['win32'], 'experiments': [{'name': 'group1'}]},
+        'Unsupported platforms',
+      ),
+      (
+        {
+          'platforms': ['linux'],
+          'experiments': [{'name': 'group1'}],
+          'unexpected_key': True,
+        },
+        'Key[unexpected_key] is not a valid key',
+      ),
+    ]
+    for config, expected in cases:
+      with self.subTest(config=config):
+        result = PRESUBMIT._ValidateStudyConfig(config, self._create_message)
+        self.assertIn(expected, result)
+
+  def testRejectsMalformedExperimentFields(self):
+    result = PRESUBMIT._ValidateStudyConfig(
+      {'platforms': ['linux'], 'experiments': ['not_a_dict']},
+      self._create_message,
+    )
+    self.assertEqual(result, 'Expecting dict for experiment')
+
+    bad_experiments = [
+      ({'name': 'g', 'forcing_flag': 123}, 'Expecting str for forcing_flag'),
+      (
+        {'name': 'g', 'min_os_version': True},
+        'Expecting str for min_os_version',
+      ),
+      (
+        {'name': 'g', 'enable_features': 'FeatureA'},
+        'Expecting list of str for enable_features',
+      ),
+      (
+        {'name': 'g', 'enable_features': ['FeatureA', 1]},
+        'Expecting list of str for enable_features',
+      ),
+      (
+        {'name': 'g', 'hardware_classes': 'board'},
+        'Expecting list of str for hardware_classes',
+      ),
+      (
+        {'name': 'g', 'hardware_classes': [True]},
+        'Expecting list of str for hardware_classes',
+      ),
+      ({'name': 'g', '//0': 123}, 'Expecting str for //0'),
+    ]
+    for exp, expected in bad_experiments:
+      with self.subTest(exp=exp):
+        result = PRESUBMIT._ValidateStudyConfig(
+          {'platforms': ['linux'], 'experiments': [exp]},
+          self._create_message,
+        )
+        self.assertIn(expected, result)
+
 
 if __name__ == '__main__':
   unittest.main()

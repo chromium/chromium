@@ -22,6 +22,7 @@ try:
 finally:
   sys.path.pop(0)
 
+# LINT.IfChange
 _platforms = [
   'android',
   'android_desktop',
@@ -40,22 +41,40 @@ _form_factors = [
   'tablet',
 ]
 
+_STRING_EXPERIMENT_KEYS = (
+  'forcing_flag',
+  'min_os_version',
+)
+
+_STRING_LIST_EXPERIMENT_KEYS = (
+  'hardware_classes',
+  'exclude_hardware_classes',
+  'hardware_manufacturers',
+  'exclude_hardware_manufacturers',
+  'enable_features',
+  'disable_features',
+)
+# LINT.ThenChange(/components/variations/field_trial_config/field_trial_testing_config_schema.json,
+#                 /testing/variations/PRESUBMIT.py)
+
 
 # Convert a platform argument to the matching Platform enum value in
 # components/variations/proto/study.proto.
 def _PlatformEnumValue(platform):
-  assert platform in _platforms
+  if not isinstance(platform, str) or platform not in _platforms:
+    raise ValueError(f'Unsupported platform: {platform!r}')
   return 'Study::PLATFORM_' + platform.upper()
 
 
 def _FormFactorEnumValue(form_factor):
-  assert form_factor in _form_factors
+  if not isinstance(form_factor, str) or form_factor not in _form_factors:
+    raise ValueError(f'Unsupported form factor: {form_factor!r}')
   return 'Study::' + form_factor.upper()
 
 
 def _Load(filename):
   """Loads a JSON file into a Python object and return this object."""
-  with open(filename, 'r') as handle:
+  with open(filename, 'r', encoding='utf-8') as handle:
     result = json.loads(json_comment_eater.Nom(handle.read()))
   return result
 
@@ -68,68 +87,73 @@ def _LoadFieldTrialConfig(filename, platforms):
 
 
 def _CreateExperiment(
-  experiment_data, platforms, form_factors, is_low_end_device
+  experiment_data, platform_enums, form_factor_enums, is_low_end_device
 ):
   """Creates an experiment dictionary with all necessary information.
 
   Args:
     experiment_data: An experiment json config.
-    platforms: A list of platforms for this trial. This should be
-      a subset of |_platforms|.
-    form_factors: A list of form factors for this trial. This should be
-      a subset of |_form_factors|.
-    is_low_end_device: An optional parameter. This can either be True or
-      False. None if not specified.
+    platform_enums: A list of C++ Study::Platform enum values for this trial.
+    form_factor_enums: A list of C++ Study::FormFactor enum values for this
+      trial.
+    is_low_end_device: An optional validated bool (True/False), or None if not
+      specified.
 
   Returns:
     An experiment dict.
   """
+  if not isinstance(experiment_data, dict):
+    raise ValueError(
+      f'Expected dict for experiment config, got {experiment_data!r}'
+    )
+  name = experiment_data.get('name')
+  if not isinstance(name, str):
+    raise ValueError(f'Expected str for experiment name, got {name!r}')
   experiment = {
-    'name': experiment_data['name'],
-    'platforms': [_PlatformEnumValue(p) for p in platforms],
-    'form_factors': [_FormFactorEnumValue(f) for f in form_factors],
+    'name': name,
+    'platforms': list(platform_enums),
+    'form_factors': list(form_factor_enums),
   }
   if is_low_end_device is not None:
-    experiment['is_low_end_device'] = str(is_low_end_device).lower()
-  forcing_flags_data = experiment_data.get('forcing_flag')
-  if forcing_flags_data:
-    experiment['forcing_flag'] = forcing_flags_data
-  min_os_version_data = experiment_data.get('min_os_version')
-  if min_os_version_data:
-    experiment['min_os_version'] = min_os_version_data
-  disable_benchmark_data = experiment_data.get('disable_benchmarking')
-  if disable_benchmark_data:
+    experiment['is_low_end_device'] = is_low_end_device
+  for key in _STRING_EXPERIMENT_KEYS:
+    if key in experiment_data:
+      value = experiment_data[key]
+      if not isinstance(value, str):
+        raise ValueError(f'Expected str for {key}, got {value!r}')
+      if value:
+        experiment[key] = value
+  if 'disable_benchmarking' in experiment_data:
+    disable_benchmark_data = experiment_data['disable_benchmarking']
+    if not isinstance(disable_benchmark_data, bool):
+      raise ValueError(
+        'Expected bool for disable_benchmarking, got '
+        f'{disable_benchmark_data!r}'
+      )
     experiment['disable_benchmarking'] = disable_benchmark_data
-  hardware_classes_data = experiment_data.get('hardware_classes')
-  if hardware_classes_data:
-    experiment['hardware_classes'] = hardware_classes_data
-  exclude_hardware_classes_data = experiment_data.get(
-    'exclude_hardware_classes'
-  )
-  if exclude_hardware_classes_data:
-    experiment['exclude_hardware_classes'] = exclude_hardware_classes_data
-  hardware_manufacturers_data = experiment_data.get('hardware_manufacturers')
-  if hardware_manufacturers_data:
-    experiment['hardware_manufacturers'] = hardware_manufacturers_data
-  exclude_hardware_manufacturers_data = experiment_data.get(
-    'exclude_hardware_manufacturers'
-  )
-  if exclude_hardware_manufacturers_data:
-    experiment['exclude_hardware_manufacturers'] = (
-      exclude_hardware_manufacturers_data
-    )
-  params_data = experiment_data.get('params')
-  if params_data:
-    experiment['params'] = [
-      {'key': param, 'value': params_data[param]}
-      for param in sorted(params_data.keys())
-    ]
-  enable_features_data = experiment_data.get('enable_features')
-  if enable_features_data:
-    experiment['enable_features'] = enable_features_data
-  disable_features_data = experiment_data.get('disable_features')
-  if disable_features_data:
-    experiment['disable_features'] = disable_features_data
+  for key in _STRING_LIST_EXPERIMENT_KEYS:
+    if key in experiment_data:
+      value = experiment_data[key]
+      if not isinstance(value, list) or not all(
+        isinstance(item, str) for item in value
+      ):
+        raise ValueError(f'Expected list of str for {key}, got {value!r}')
+      if value:
+        experiment[key] = value
+  if 'params' in experiment_data:
+    params_data = experiment_data['params']
+    if not isinstance(params_data, dict):
+      raise ValueError(f'Expected dict for params, got {params_data!r}')
+    for key, value in params_data.items():
+      if not isinstance(key, str) or not isinstance(value, str):
+        raise ValueError(
+          f'Expected str key and value for params, got {key!r}: {value!r}'
+        )
+    if params_data:
+      experiment['params'] = [
+        {'key': param, 'value': params_data[param]}
+        for param in sorted(params_data.keys())
+      ]
   return experiment
 
 
@@ -140,20 +164,54 @@ def _CreateTrial(study_name, experiment_configs, platforms):
   and picks out the applicable experiments based off of the valid platforms
   and device type settings if specified.
   """
+  if not isinstance(study_name, str):
+    raise ValueError(f'Expected str for study name, got {study_name!r}')
+  if not isinstance(experiment_configs, list):
+    raise ValueError(
+      f'Expected list for study {study_name!r}, got {experiment_configs!r}'
+    )
   experiments = []
   for config in experiment_configs:
-    platform_intersection = [p for p in platforms if p in config['platforms']]
-
-    if platform_intersection:
-      experiments += [
-        _CreateExperiment(
-          e,
-          platform_intersection,
-          config.get('form_factors', []),
-          config.get('is_low_end_device'),
+    if not isinstance(config, dict):
+      raise ValueError(
+        f'Expected dict for study config in {study_name!r}, got {config!r}'
+      )
+    config_platforms = config.get('platforms')
+    if not isinstance(config_platforms, list):
+      raise ValueError(f'Expected list for platforms, got {config_platforms!r}')
+    for p in config_platforms:
+      _PlatformEnumValue(p)
+    form_factors = config.get('form_factors', [])
+    if not isinstance(form_factors, list):
+      raise ValueError(f'Expected list for form_factors, got {form_factors!r}')
+    form_factor_enums = [_FormFactorEnumValue(f) for f in form_factors]
+    if 'is_low_end_device' in config:
+      is_low_end_device = config['is_low_end_device']
+      if not isinstance(is_low_end_device, bool):
+        raise ValueError(
+          f'Expected bool for is_low_end_device, got {is_low_end_device!r}'
         )
-        for e in config['experiments']
-      ]
+    else:
+      is_low_end_device = None
+    config_experiments = config.get('experiments')
+    if not isinstance(config_experiments, list):
+      raise ValueError(
+        f'Expected list for experiments, got {config_experiments!r}'
+      )
+
+    platform_enums = [
+      _PlatformEnumValue(p) for p in platforms if p in config_platforms
+    ]
+
+    for e in config_experiments:
+      experiment = _CreateExperiment(
+        e,
+        platform_enums,
+        form_factor_enums,
+        is_low_end_device,
+      )
+      if platform_enums:
+        experiments.append(experiment)
   return {
     'name': study_name,
     'experiments': experiments,
@@ -161,6 +219,11 @@ def _CreateTrial(study_name, experiment_configs, platforms):
 
 
 def _GenerateTrials(config, platforms):
+  if not isinstance(config, dict):
+    raise ValueError(f'Expected dict for fieldtrial config, got {config!r}')
+  for study_name in config:
+    if not isinstance(study_name, str):
+      raise ValueError(f'Expected str for study name, got {study_name!r}')
   for study_name in sorted(config.keys()):
     study = _CreateTrial(study_name, config[study_name], platforms)
     # To avoid converting studies with empty experiments (e.g. the study doesn't
