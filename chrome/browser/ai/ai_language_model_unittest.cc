@@ -3564,7 +3564,8 @@ TEST_F(AILanguageModelWithFeatureConfigTest,
        CanCreateAndCreateWithManifestGemma4) {
   base::test::ScopedFeatureList scoped_feature_list;
   scoped_feature_list.InitAndEnableFeatureWithParameters(
-      kAIApiFoundationalModel, {{"model_version", "v4"}});
+      on_device_model::features::kAIApiFoundationalModel,
+      {{"model_version", "v4"}});
 
   fake_broker_->client().RequestAssetsFor("prompt_api_gemma4");
   ASSERT_TRUE(base::test::RunUntil([&] {
@@ -3590,7 +3591,8 @@ TEST_F(AILanguageModelWithFeatureConfigTest,
 TEST_F(AILanguageModelWithFeatureConfigTest, CanCreateBeforeDownloadGemma4) {
   base::test::ScopedFeatureList scoped_feature_list;
   scoped_feature_list.InitAndEnableFeatureWithParameters(
-      kAIApiFoundationalModel, {{"model_version", "v4"}});
+      on_device_model::features::kAIApiFoundationalModel,
+      {{"model_version", "v4"}});
 
   ASSERT_TRUE(fake_broker_);
 

@@ -8,7 +8,6 @@
 
 #include "base/base_paths.h"
 #include "base/check_is_test.h"
-#include "base/feature_list.h"
 #include "base/files/file_path.h"
 #include "base/logging.h"
 #include "base/path_service.h"
@@ -80,11 +79,10 @@ std::unique_ptr<ChromeMLHolder> ChromeMLHolder::Create(
     return {};
   }
 
-  ChromeMLBackendMode mode = ChromeMLBackendMode::kLiteRtLmSession;
-  if (base::FeatureList::IsEnabled(
-          on_device_model::features::kOnDeviceModelConversationBackend)) {
-    mode = ChromeMLBackendMode::kLiteRtLmConversation;
-  }
+  ChromeMLBackendMode mode =
+      on_device_model::features::IsConversationBackendEnabled()
+          ? ChromeMLBackendMode::kLiteRtLmConversation
+          : ChromeMLBackendMode::kLiteRtLmSession;
 
   const ChromeMLAPI* api = get_api_v2(mode);
   if (!api) {

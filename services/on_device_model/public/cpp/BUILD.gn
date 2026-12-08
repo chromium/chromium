@@ -53,6 +53,7 @@ component("types") {
 source_set("unit_tests") {
   testonly = true
   sources = [
+    "features_unittest.cc",
     "model_assets_unittest.cc",
     "tool_validation_unittest.cc",
   ]

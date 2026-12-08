@@ -4,7 +4,29 @@
 
 #include "services/on_device_model/public/cpp/features.h"
 
+#include "base/feature_list.h"
+#include "base/metrics/field_trial_params.h"
+
 namespace on_device_model::features {
+
+namespace {
+
+constexpr base::FeatureParam<ConversationModel>::Option
+    kConversationModelOptions[] = {
+        {ConversationModel::kAll, "all"},
+        {ConversationModel::kLegacy, "legacy"},
+        {ConversationModel::kGemma4, "gemma4"},
+};
+
+}  // namespace
+
+BASE_FEATURE(kAIApiFoundationalModel, base::FEATURE_DISABLED_BY_DEFAULT);
+
+bool IsGemma4Enabled() {
+  return base::FeatureList::IsEnabled(kAIApiFoundationalModel) &&
+         base::GetFieldTrialParamValueByFeature(kAIApiFoundationalModel,
+                                                "model_version") == "v4";
+}
 
 BASE_FEATURE(kUseFakeChromeML, base::FEATURE_DISABLED_BY_DEFAULT);
 
@@ -14,6 +36,24 @@ BASE_FEATURE(kOnDeviceModelCpuBackend, base::FEATURE_ENABLED_BY_DEFAULT);
 
 BASE_FEATURE(kOnDeviceModelConversationBackend,
              base::FEATURE_DISABLED_BY_DEFAULT);
+
+const base::FeatureParam<ConversationModel> kOnDeviceModelConversationModel{
+    &kOnDeviceModelConversationBackend, "model", ConversationModel::kAll,
+    &kConversationModelOptions};
+
+bool IsConversationBackendEnabled() {
+  if (!base::FeatureList::IsEnabled(kOnDeviceModelConversationBackend)) {
+    return false;
+  }
+  switch (kOnDeviceModelConversationModel.Get()) {
+    case ConversationModel::kAll:
+      return true;
+    case ConversationModel::kLegacy:
+      return !IsGemma4Enabled();
+    case ConversationModel::kGemma4:
+      return IsGemma4Enabled();
+  }
+}
 
 BASE_FEATURE(kOnDeviceModelGpuProgramCache, base::FEATURE_ENABLED_BY_DEFAULT);
 

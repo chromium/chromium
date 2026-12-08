@@ -13,13 +13,13 @@
 #include "base/test/scoped_feature_list.h"
 #include "base/test/task_environment.h"
 #include "base/test/test_future.h"
-#include "chrome/browser/ai/features.h"
 #include "chrome/browser/context_hub/memory_bank/memory_bank_entry.h"
 #include "chrome/browser/context_hub/test/test_image_caption_model_broker.h"
 #include "components/image_fetcher/core/mock_image_fetcher.h"
 #include "components/optimization_guide/core/model_execution/model_broker_client.h"
 #include "components/optimization_guide/public/mojom/model_broker.mojom.h"
 #include "net/traffic_annotation/network_traffic_annotation_test_helper.h"
+#include "services/on_device_model/public/cpp/features.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "ui/gfx/geometry/size.h"
@@ -126,7 +126,8 @@ TEST_F(ImageCaptionJobTest,
        FoundationalModelExperimentalUseCase_SubscribesToExperimentalUseCase) {
   base::test::ScopedFeatureList scoped_feature_list;
   scoped_feature_list.InitAndEnableFeatureWithParameters(
-      kAIApiFoundationalModel, {{"model_version", "v4"}});
+      on_device_model::features::kAIApiFoundationalModel,
+      {{"model_version", "v4"}});
   model_broker_.SetDefaultUseCase("prompt_api");
   model_broker_.SetExperimentalUseCase("v4", "prompt_api_gemma4");
   model_broker_.set_available_use_case("prompt_api_gemma4");

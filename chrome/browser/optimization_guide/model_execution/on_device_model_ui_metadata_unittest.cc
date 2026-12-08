@@ -5,9 +5,9 @@
 #include "chrome/browser/optimization_guide/model_execution/on_device_model_ui_metadata.h"
 
 #include "base/test/scoped_feature_list.h"
-#include "chrome/browser/ai/features.h"
 #include "components/optimization_guide/core/model_execution/on_device_model_names.h"
 #include "media/base/media_switches.h"
+#include "services/on_device_model/public/cpp/features.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/blink/public/common/features_generated.h"
@@ -27,14 +27,16 @@ TEST(OnDeviceModelUiMetadataTest, GeneralPurposeModels) {
     // Enabling kAIApiFoundationalModel without `model_version=v4` keeps
     // kGemma4 hidden (consistent with AIManager falling back to Nano V3).
     base::test::ScopedFeatureList without_version;
-    without_version.InitAndEnableFeature(kAIApiFoundationalModel);
+    without_version.InitAndEnableFeature(
+        on_device_model::features::kAIApiFoundationalModel);
     EXPECT_FALSE(
         GetOnDeviceModelUiMetadata(OnDeviceBaseModel::kGemma4).has_value());
   }
 
   base::test::ScopedFeatureList feature_list;
-  feature_list.InitAndEnableFeatureWithParameters(kAIApiFoundationalModel,
-                                                  {{"model_version", "v4"}});
+  feature_list.InitAndEnableFeatureWithParameters(
+      on_device_model::features::kAIApiFoundationalModel,
+      {{"model_version", "v4"}});
 
   auto gemma4 = GetOnDeviceModelUiMetadata(OnDeviceBaseModel::kGemma4);
   ASSERT_TRUE(gemma4.has_value());

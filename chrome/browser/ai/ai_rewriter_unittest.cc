@@ -19,7 +19,6 @@
 #include "base/test/test_future.h"
 #include "base/types/expected.h"
 #include "chrome/browser/ai/ai_test_utils.h"
-#include "chrome/browser/ai/features.h"
 #include "chrome/browser/optimization_guide/mock_optimization_guide_keyed_service.h"
 #include "components/optimization_guide/core/model_execution/configs/substitution_builder.h"
 #include "components/optimization_guide/core/model_execution/manifest_broker/test/fake_manifest_broker.h"
@@ -781,7 +780,8 @@ class AIRewriterWithFeatureConfigTest : public AIRewriterTest {
 TEST_F(AIRewriterWithFeatureConfigTest, CanCreateAndCreateWithManifestGemma4) {
   base::test::ScopedFeatureList scoped_feature_list;
   scoped_feature_list.InitAndEnableFeatureWithParameters(
-      kAIApiFoundationalModel, {{"model_version", "v4"}});
+      on_device_model::features::kAIApiFoundationalModel,
+      {{"model_version", "v4"}});
 
   fake_broker_->client().RequestAssetsFor("rewriter_gemma4");
   ASSERT_TRUE(base::test::RunUntil([&] {
@@ -804,7 +804,8 @@ TEST_F(AIRewriterWithFeatureConfigTest, CanCreateAndCreateWithManifestGemma4) {
 TEST_F(AIRewriterWithFeatureConfigTest, CanCreateBeforeDownloadGemma4) {
   base::test::ScopedFeatureList scoped_feature_list;
   scoped_feature_list.InitAndEnableFeatureWithParameters(
-      kAIApiFoundationalModel, {{"model_version", "v4"}});
+      on_device_model::features::kAIApiFoundationalModel,
+      {{"model_version", "v4"}});
 
   // Assets are requested for writing_assistance_api, but since gemma4 is the
   // configured model_version, we should get kDownloadable for gemma4.

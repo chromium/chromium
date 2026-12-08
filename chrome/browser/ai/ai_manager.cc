@@ -38,7 +38,6 @@
 #include "chrome/browser/ai/ai_semantic_embedder_service_launcher.h"
 #include "chrome/browser/ai/ai_summarizer.h"
 #include "chrome/browser/ai/ai_writer.h"
-#include "chrome/browser/ai/features.h"
 #include "chrome/browser/ai/semantic_embedder_spaces.h"
 #include "chrome/browser/browser_process.h"
 #include "chrome/browser/optimization_guide/model_execution/optimization_guide_global_state.h"
@@ -381,9 +380,10 @@ void Insert(LanguageSet& set, const std::vector<AILanguageCodePtr>& languages) {
 template <typename FeatureConfigProto>
 std::optional<std::string> GetExperimentalUseCaseByModelVersion(
     const FeatureConfigProto& feature_config) {
-  if (base::FeatureList::IsEnabled(kAIApiFoundationalModel)) {
+  if (base::FeatureList::IsEnabled(
+          on_device_model::features::kAIApiFoundationalModel)) {
     std::string model_version = base::GetFieldTrialParamValueByFeature(
-        kAIApiFoundationalModel, kModelVersionParam);
+        on_device_model::features::kAIApiFoundationalModel, kModelVersionParam);
     auto it = feature_config.experimental_use_cases().find(model_version);
     if (it != feature_config.experimental_use_cases().end()) {
       return it->second;

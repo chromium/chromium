@@ -4,15 +4,13 @@
 
 #include "chrome/browser/optimization_guide/model_execution/on_device_model_ui_metadata.h"
 
-#include <string_view>
 #include <utility>
 #include <vector>
 
 #include "base/feature_list.h"
-#include "base/metrics/field_trial_params.h"
-#include "chrome/browser/ai/features.h"
 #include "chrome/grit/generated_resources.h"
 #include "media/base/media_switches.h"
+#include "services/on_device_model/public/cpp/features.h"
 #include "third_party/blink/public/common/features_generated.h"
 #include "ui/base/l10n/l10n_util.h"
 
@@ -20,16 +18,10 @@ namespace optimization_guide {
 
 namespace {
 
-bool IsGemma4VersionEnabled(std::string_view expected_version) {
-  return base::FeatureList::IsEnabled(kAIApiFoundationalModel) &&
-         base::GetFieldTrialParamValueByFeature(
-             kAIApiFoundationalModel, "model_version") == expected_version;
-}
-
 bool IsModelEnabled(OnDeviceBaseModel base_model,
                     OnDeviceModelCategory category) {
   if (base_model == OnDeviceBaseModel::kGemma4) {
-    return IsGemma4VersionEnabled("v4");
+    return on_device_model::features::IsGemma4Enabled();
   }
 
   switch (category) {

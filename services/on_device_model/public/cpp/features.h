@@ -13,6 +13,16 @@
 
 namespace on_device_model::features {
 
+// Feature flag for enabling foundational models in the AI API, requires the
+// field param "model_version" to specify the model version. Example:
+// --enable-features=AIApiFoundationalModel:model_version/v4
+COMPONENT_EXPORT(ON_DEVICE_MODEL_CPP)
+BASE_DECLARE_FEATURE(kAIApiFoundationalModel);
+
+// Returns whether Gemma 4 is enabled via kAIApiFoundationalModel.
+COMPONENT_EXPORT(ON_DEVICE_MODEL_CPP)
+bool IsGemma4Enabled();
+
 // Whether the fake implementation is used in the OnDeviceModelService.
 COMPONENT_EXPORT(ON_DEVICE_MODEL_CPP)
 BASE_DECLARE_FEATURE(kUseFakeChromeML);
@@ -25,10 +35,28 @@ BASE_DECLARE_FEATURE(kOnDeviceModelForceCpuBackend);
 COMPONENT_EXPORT(ON_DEVICE_MODEL_CPP)
 BASE_DECLARE_FEATURE(kOnDeviceModelCpuBackend);
 
+// Controls which models use the conversation API when
+// kOnDeviceModelConversationBackend is enabled.
+enum class ConversationModel {
+  kAll,
+  kLegacy,
+  kGemma4,
+};
+
 // Whether the on-device model should use the conversation API for LiteRT-LM.
 // Enabling this feature implies usage of the LiteRT-LM backend framework.
 COMPONENT_EXPORT(ON_DEVICE_MODEL_CPP)
 BASE_DECLARE_FEATURE(kOnDeviceModelConversationBackend);
+
+COMPONENT_EXPORT(ON_DEVICE_MODEL_CPP)
+extern const base::FeatureParam<ConversationModel>
+    kOnDeviceModelConversationModel;
+
+// Returns whether the conversation API should be used based on
+// kOnDeviceModelConversationBackend, kOnDeviceModelConversationModel, and
+// whether Gemma 4 is enabled.
+COMPONENT_EXPORT(ON_DEVICE_MODEL_CPP)
+bool IsConversationBackendEnabled();
 
 // Whether the GPU program cache is enabled for the on-device model.
 COMPONENT_EXPORT(ON_DEVICE_MODEL_CPP)
