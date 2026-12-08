@@ -38,6 +38,7 @@ class UrlFetcherDownloader : public CrxDownloader {
   FRIEND_TEST_ALL_PREFIXES(UrlFetcherDownloaderTest,
                            CancelBeforeDownloadDirCreated);
   FRIEND_TEST_ALL_PREFIXES(UrlFetcherDownloaderTest, CancelTwice);
+  FRIEND_TEST_ALL_PREFIXES(UrlFetcherDownloaderTest, NoNetworkFetcher);
 
   // Overrides for CrxDownloader.
   ~UrlFetcherDownloader() override;

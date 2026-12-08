@@ -22,6 +22,10 @@ class GURL;
 
 namespace base {
 class FilePath;
+#if BUILDFLAG(IS_WIN)
+template <typename T>
+class AutoReset;
+#endif
 }
 
 namespace updater {
@@ -38,6 +42,12 @@ class NetworkFetcherFactory : public update_client::NetworkFetcherFactory {
   NetworkFetcherFactory& operator=(const NetworkFetcherFactory&) = delete;
 
   std::unique_ptr<update_client::NetworkFetcher> Create() const override;
+
+#if BUILDFLAG(IS_WIN)
+  // Makes factories constructed while the returned object is alive behave as
+  // if WinHTTP failed to open a session: their `Create()` returns null.
+  static base::AutoReset<bool> FailSessionForTesting();
+#endif  // BUILDFLAG(IS_WIN)
 
  protected:
   ~NetworkFetcherFactory() override;

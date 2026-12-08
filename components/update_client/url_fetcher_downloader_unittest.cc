@@ -7,8 +7,10 @@
 #include <memory>
 #include <string>
 #include <utility>
+#include <vector>
 
 #include "base/containers/flat_map.h"
+#include "base/files/file_path.h"
 #include "base/files/file_util.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
@@ -35,6 +37,7 @@ namespace update_client {
 namespace {
 
 constexpr char kUrl[] = "http://localhost/download/test.crx";
+constexpr char kOtherUrl[] = "http://localhost/download/other.crx";
 constexpr char kHash[] =
     "6fc4b93fd11134de1300c2c0bb88c12b644a4ec0fd7c9b12cb7cc067667bde87";
 
@@ -97,6 +100,16 @@ class CompletingOnCancelNetworkFetcherFactory : public NetworkFetcherFactory {
   ~CompletingOnCancelNetworkFetcherFactory() override = default;
 
   base::RepeatingClosure on_start_;
+};
+
+// A factory that fails to create network fetchers.
+class NullNetworkFetcherFactory : public NetworkFetcherFactory {
+ public:
+  // NetworkFetcherFactory:
+  std::unique_ptr<NetworkFetcher> Create() const override { return nullptr; }
+
+ private:
+  ~NullNetworkFetcherFactory() override = default;
 };
 
 }  // namespace
@@ -264,6 +277,37 @@ TEST_F(UrlFetcherDownloaderTest, CancelTwice) {
 
   EXPECT_EQ(1, num_complete_calls_);
   EXPECT_EQ(std::to_underlying(CrxDownloaderError::CANCELLED), result_.error);
+}
+
+// A factory that fails to create network fetchers fails the download once,
+// after trying every URL, without leaking the download directories.
+TEST_F(UrlFetcherDownloaderTest, NoNetworkFetcher) {
+  auto downloader = base::MakeRefCounted<UrlFetcherDownloader>(
+      /*successor=*/nullptr, base::MakeRefCounted<NullNetworkFetcherFactory>(),
+      "UrlFetcherDownloaderTest");
+
+  base::RunLoop run_loop;
+  downloader->StartDownload({GURL(kUrl), GURL(kOtherUrl)}, kHash,
+                            base::DoNothing(), RecordingCallback(run_loop));
+  run_loop.Run();
+  ExpectNoFurtherCompletion();
+
+  EXPECT_EQ(1, num_complete_calls_);
+  EXPECT_EQ(std::to_underlying(CrxDownloaderError::NO_NETWORK_FETCHER),
+            result_.error);
+  // The downloader doesn't treat this error as handled, so it tries each URL.
+  const std::vector<CrxDownloader::DownloadMetrics> metrics =
+      downloader->download_metrics();
+  ASSERT_EQ(2u, metrics.size());
+  EXPECT_EQ(GURL(kUrl), metrics[0].url);
+  EXPECT_EQ(GURL(kOtherUrl), metrics[1].url);
+  for (const CrxDownloader::DownloadMetrics& attempt : metrics) {
+    EXPECT_EQ(std::to_underlying(CrxDownloaderError::NO_NETWORK_FETCHER),
+              attempt.error);
+  }
+  // `download_dir_` holds the directory of the last attempt.
+  ASSERT_FALSE(downloader->download_dir_.empty());
+  EXPECT_FALSE(base::DirectoryExists(downloader->download_dir_));
 }
 
 }  // namespace update_client

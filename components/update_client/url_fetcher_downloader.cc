@@ -6,6 +6,7 @@
 
 #include <stdint.h>
 
+#include <memory>
 #include <utility>
 
 #include "base/files/file_path.h"
@@ -68,6 +69,11 @@ void UrlFetcherDownloader::StartURLFetch(const GURL& url) {
 
   file_path_ = download_dir_.AppendUTF8(url.ExtractFileName());
   network_fetcher_ = network_fetcher_factory_->Create();
+  if (!network_fetcher_) {
+    // The completion path reports this as NO_NETWORK_FETCHER.
+    OnNetworkFetcherComplete(/*net_error=*/-1, /*content_size=*/-1);
+    return;
+  }
   cancel_callback_ = network_fetcher_->DownloadToFile(
       url, file_path_,
       base::BindRepeating(&UrlFetcherDownloader::OnResponseStarted, this),
@@ -92,7 +98,8 @@ void UrlFetcherDownloader::Cancel(CancelMode /*mode*/) {
 }
 
 // The single completion path of a download. Every outcome ends here: success,
-// a network or HTTP error, a missing download directory, or a cancellation.
+// a network or HTTP error, a missing download directory or network fetcher, or
+// a cancellation.
 void UrlFetcherDownloader::OnNetworkFetcherComplete(int net_error,
                                                     int64_t content_size) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
@@ -109,6 +116,8 @@ void UrlFetcherDownloader::OnNetworkFetcherComplete(int net_error,
     error = std::to_underlying(CrxDownloaderError::CANCELLED);
   } else if (download_dir_.empty()) {
     error = std::to_underlying(CrxDownloaderError::NO_DOWNLOAD_DIR);
+  } else if (!network_fetcher_) {
+    error = std::to_underlying(CrxDownloaderError::NO_NETWORK_FETCHER);
   } else if (!net_error && response_code_ == 200) {
     error = 0;
   } else if (response_code_ != -1) {

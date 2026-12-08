@@ -61,6 +61,10 @@ enum class CrxDownloaderError {
   // The Windows Delivery Optimization queue contains too many update client
   // downloads. Same encoding as BITS_TOO_MANY_JOBS.
   DO_TOO_MANY_DOWNLOADS = 0x0201,
+  // The network fetcher factory failed to create a fetcher. The value is
+  // outside the ranges of HTTP status codes and libcurl's `CURLcode`, which
+  // `UrlFetcherDownloader` reports as download errors too.
+  NO_NETWORK_FETCHER = 1001,
   // Errors 11XX are reserved for Mac background downloader errors.
   MAC_BG_CANNOT_CREATE_DOWNLOAD_CACHE = 1101,
   MAC_BG_MOVE_TO_CACHE_FAIL = 1102,

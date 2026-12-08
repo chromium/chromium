@@ -51,6 +51,10 @@
 #include "net/http/http_status_code.h"
 #endif
 
+#if BUILDFLAG(IS_WIN)
+#include "base/auto_reset.h"
+#endif
+
 namespace updater {
 namespace {
 
@@ -150,6 +154,18 @@ TEST_F(NetworkFetcherFactoryTest, CreatesMultipleIndependentFetchers) {
   EXPECT_NE(fetcher2, nullptr);
   EXPECT_NE(fetcher1.get(), fetcher2.get());
 }
+
+#if BUILDFLAG(IS_WIN)
+TEST_F(NetworkFetcherFactoryTest, ReturnsNullIfSessionFails) {
+  const base::AutoReset<bool> fail_session =
+      NetworkFetcherFactory::FailSessionForTesting();
+  auto factory = base::MakeRefCounted<NetworkFetcherFactory>(
+      /*policy_service_proxy_configuration=*/std::nullopt,
+      /*event_logger=*/nullptr);
+  ASSERT_NE(factory, nullptr);
+  EXPECT_EQ(factory->Create(), nullptr);
+}
+#endif  // BUILDFLAG(IS_WIN)
 
 // Tests for LoggingNetworkFetcher.
 class LoggingNetworkFetcherTest : public ::testing::Test {

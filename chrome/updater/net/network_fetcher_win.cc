@@ -13,7 +13,9 @@
 #include <string>
 #include <utility>
 
+#include "base/auto_reset.h"
 #include "base/check.h"
+#include "base/check_is_test.h"
 #include "base/containers/flat_map.h"
 #include "base/files/file_path.h"
 #include "base/functional/bind.h"
@@ -44,6 +46,11 @@
 
 namespace updater {
 namespace {
+
+// While true, newly constructed factories act as if `WinHttpOpen()` failed.
+// It is global so that `FailSessionForTesting()` can set it before a factory
+// exists.
+constinit bool g_fail_session_for_testing = false;
 
 decltype(&GetNetworkConnectivityHint) GetGetNetworkConnectivityHint() {
   HMODULE hmod = LoadLibraryW(L"IPHLPAPI.DLL");
@@ -309,19 +316,26 @@ class NetworkFetcherFactory::Impl {
     } else {
       user_state_ = proto::NetworkEvent_UserState_LOGGED_IN;
     }
-    session_handle_ = base::MakeRefCounted<winhttp::SharedHInternet>(
-        winhttp::CreateSessionHandle(base::SysUTF8ToWide(GetUpdaterUserAgent()),
-                                     proxy_configuration_->access_type(),
-                                     proxy_configuration_->proxy(),
-                                     proxy_configuration_->proxy_bypass()));
-    VLOG_IF(2, !session_handle_) << "Failed to create a winhttp session.";
+    winhttp::ScopedHInternet session;
+    if (g_fail_session_for_testing) {
+      CHECK_IS_TEST();
+    } else {
+      session = winhttp::CreateSessionHandle(
+          base::SysUTF8ToWide(GetUpdaterUserAgent()),
+          proxy_configuration_->access_type(), proxy_configuration_->proxy(),
+          proxy_configuration_->proxy_bypass());
+      VPLOG_IF(2, !session.is_valid()) << "Failed to create a winhttp session";
+    }
+    session_handle_ =
+        base::MakeRefCounted<winhttp::SharedHInternet>(std::move(session));
   }
 
   std::unique_ptr<update_client::NetworkFetcher> Create() {
-    return session_handle_ ? std::make_unique<NetworkFetcher>(
-                                 session_handle_, proxy_configuration_,
-                                 user_state_, event_logger_)
-                           : nullptr;
+    return session_handle_->handle()
+               ? std::make_unique<NetworkFetcher>(session_handle_,
+                                                  proxy_configuration_,
+                                                  user_state_, event_logger_)
+               : nullptr;
   }
 
  private:
@@ -342,7 +356,16 @@ NetworkFetcherFactory::~NetworkFetcherFactory() = default;
 std::unique_ptr<update_client::NetworkFetcher> NetworkFetcherFactory::Create()
     const {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-  return std::make_unique<LoggingNetworkFetcher>(impl_->Create());
+  std::unique_ptr<update_client::NetworkFetcher> fetcher = impl_->Create();
+  if (!fetcher) {
+    return nullptr;
+  }
+  return std::make_unique<LoggingNetworkFetcher>(std::move(fetcher));
+}
+
+// static
+base::AutoReset<bool> NetworkFetcherFactory::FailSessionForTesting() {
+  return base::AutoReset<bool>(&g_fail_session_for_testing, true);
 }
 
 }  // namespace updater

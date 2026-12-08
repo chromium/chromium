@@ -91,6 +91,7 @@ class NetworkFetcher {
 class NetworkFetcherFactory
     : public base::RefCountedThreadSafe<NetworkFetcherFactory> {
  public:
+  // Returns a new fetcher, or null if creating one fails.
   virtual std::unique_ptr<NetworkFetcher> Create() const = 0;
 
  protected:
