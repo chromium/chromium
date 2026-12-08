@@ -468,7 +468,14 @@ void View::SetBoundsRect(const gfx::Rect& bounds) {
   // Notify interested Views that visible bounds within the root view may have
   // changed.
   if (descendants_to_notify_) {
-    for (views::View* i : *descendants_to_notify_) {
+    // This list may be modified or freed during callbacks, so make a copy.
+    // Use an inlined vector on the stack to avoid heap allocation where
+    // possible. Empirically, the maximum number of children notified is around
+    // 16 (FrameView, BrowserView, NonClientView), so give a nice cushion in
+    // case that increases slightly over time.
+    absl::InlinedVector<View*, 32> to_notify(descendants_to_notify_->begin(),
+                                             descendants_to_notify_->end());
+    for (views::View* i : to_notify) {
       i->OnVisibleBoundsChangedImpl();
     }
   }
