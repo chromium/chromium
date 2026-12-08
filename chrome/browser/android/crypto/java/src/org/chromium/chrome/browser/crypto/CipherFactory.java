@@ -279,11 +279,12 @@ public class CipherFactory {
      * Restores the encryption key from the given PersistableBundle. Expected to be called when an
      * Activity is being restored after a device reboot or app update.
      *
-     * @param persistentState PersistableBundle containing the Activity's previous state.
+     * @param persistentState PersistableBundle containing the Activity's previous state, or null if
+     *     none was saved.
      * @return True if the GCM key was restored from the PersistableBundle or matched the key
      *     already in use.
      */
-    public boolean restoreFromPersistableBundle(PersistableBundle persistentState) {
+    public boolean restoreFromPersistableBundle(@Nullable PersistableBundle persistentState) {
         if (persistentState == null) return false;
 
         int[] intGcmKey = persistentState.getIntArray(PERSISTENT_BUNDLE_KEY_GCM);
