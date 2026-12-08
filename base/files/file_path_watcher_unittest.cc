@@ -1691,6 +1691,41 @@ TEST_F(FilePathWatcherTest, InotifyLimitInUpdateRecursive) {
   }
 }
 
+// Re-pointing the watched symlink rescans the whole tree. When a directory was
+// moved onto another one in the meantime, the rescan finds the moved
+// directory's watch under its new path while it is still tracked under the old
+// one.
+TEST_F(FilePathWatcherTest, RecursiveWatchSymlinkTargetDirectoryOverwrite) {
+  FilePath real_root(temp_dir_.GetPath().AppendASCII("real_root"));
+  FilePath dst_dir(real_root.AppendASCII("a").AppendASCII("dst"));
+  FilePath src_dir(real_root.AppendASCII("b").AppendASCII("src"));
+  FilePath watched_link(temp_dir_.GetPath().AppendASCII("watched_link"));
+  FilePath replacement_link(
+      temp_dir_.GetPath().AppendASCII("replacement_link"));
+  ASSERT_TRUE(CreateDirectory(dst_dir));
+  ASSERT_TRUE(CreateDirectory(src_dir));
+  ASSERT_TRUE(CreateSymbolicLink(real_root, watched_link));
+
+  FilePathWatcher watcher;
+  TestDelegate delegate;
+  ASSERT_TRUE(
+      SetupWatchWithChangeInfo(watched_link, &watcher, &delegate,
+                               {.type = FilePathWatcher::Type::kRecursive,
+                                .report_modified_path = true}));
+
+  ASSERT_TRUE(CreateSymbolicLink(real_root, replacement_link));
+  ASSERT_TRUE(Move(replacement_link, watched_link));
+  ASSERT_TRUE(Move(src_dir, dst_dir));
+  FilePath watched_dst_dir = watched_link.AppendASCII("a").AppendASCII("dst");
+  delegate.RunUntilEventsMatch(testing::Contains(HasPath(watched_dst_dir)));
+  delegate.SpinAndDiscardAllReceivedEvents();
+
+  // `dst_dir` is still watched.
+  ASSERT_TRUE(WriteFile(dst_dir.AppendASCII("file"), "content"));
+  delegate.RunUntilEventsMatch(
+      testing::Contains(HasPath(watched_dst_dir.AppendASCII("file"))));
+}
+
 #endif  // BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS)
 
 // TODO(fxbug.dev/60109): enable BUILDFLAG(IS_FUCHSIA) when implemented.
@@ -1902,6 +1937,131 @@ TEST_F(FilePathWatcherTest, ReturnWatchedPath_NonRecursiveInRootFolder) {
   ASSERT_TRUE(DeleteFile(file));
   event_expecter.AddExpectedEventForPath(watched_folder);
   delegate.RunUntilEventsMatch(event_expecter);
+}
+
+// Siblings such as "sub-1" sort between "sub" and "sub/child". Moving
+// "sub/child" outside the watched directory must still remove its watch.
+TEST_F(FilePathWatcherTest, RecursiveWatchClearsChildWithSiblingPrefix) {
+  FilePath watched_dir(temp_dir_.GetPath().AppendASCII("watched_dir"));
+  FilePath child(watched_dir.AppendASCII("sub").AppendASCII("child"));
+  FilePath sibling(watched_dir.AppendASCII("sub-1"));
+  FilePath moved_out(temp_dir_.GetPath().AppendASCII("moved_out"));
+  ASSERT_TRUE(CreateDirectory(child));
+  ASSERT_TRUE(CreateDirectory(sibling));
+
+  FilePathWatcher watcher;
+  TestDelegate delegate;
+  ASSERT_TRUE(
+      SetupWatchWithChangeInfo(watched_dir, &watcher, &delegate,
+                               {.type = FilePathWatcher::Type::kRecursive,
+                                .report_modified_path = true}));
+
+  ASSERT_TRUE(Move(child, moved_out));
+  delegate.RunUntilEventsMatch(testing::Contains(HasPath(child)));
+  delegate.SpinAndDiscardAllReceivedEvents();
+
+  // Write to the moved-out directory before the sibling so any leaked watch
+  // queues its event first. Only the sibling's file event should arrive.
+  ASSERT_TRUE(WriteFile(moved_out.AppendASCII("file"), "content"));
+  FilePath sibling_file(sibling.AppendASCII("file"));
+  ASSERT_TRUE(WriteFile(sibling_file, "content"));
+  delegate.RunUntilEventsMatch(testing::Contains(HasPath(sibling_file)));
+  EXPECT_THAT(
+      delegate.events(),
+      testing::AllOf(
+          testing::Each(testing::Not(HasErrored())),
+          testing::Not(testing::Contains(HasPath(child.AppendASCII("file"))))));
+}
+
+// Trailing separators on the watched path must not keep recursive watch
+// cleanup from removing children such as ".child" that sort before '/'.
+TEST_F(FilePathWatcherTest, RecursiveWatchClearsChildWithTrailingSeparators) {
+  FilePath watched_dir(temp_dir_.GetPath().AppendASCII("watched_dir"));
+  FilePath child(watched_dir.AppendASCII(".child"));
+  FilePath keep_dir(watched_dir.AppendASCII("keep"));
+  FilePath moved_out(temp_dir_.GetPath().AppendASCII("moved_out"));
+  ASSERT_TRUE(CreateDirectory(child));
+  ASSERT_TRUE(CreateDirectory(keep_dir));
+
+  FilePath watched_path(watched_dir.value() + FILE_PATH_LITERAL("//"));
+  FilePathWatcher watcher;
+  TestDelegate delegate;
+  ASSERT_TRUE(
+      SetupWatchWithChangeInfo(watched_path, &watcher, &delegate,
+                               {.type = FilePathWatcher::Type::kRecursive,
+                                .report_modified_path = true}));
+
+  ASSERT_TRUE(Move(child, moved_out));
+  delegate.RunUntilEventsMatch(testing::Contains(HasPath(child)));
+  delegate.SpinAndDiscardAllReceivedEvents();
+
+  // Write to the moved-out directory before `keep_dir` so any leaked watch
+  // queues its event first. Only `keep_dir`'s file event should arrive.
+  ASSERT_TRUE(WriteFile(moved_out.AppendASCII("file"), "content"));
+  FilePath keep_file(keep_dir.AppendASCII("file"));
+  ASSERT_TRUE(WriteFile(keep_file, "content"));
+  delegate.RunUntilEventsMatch(testing::Contains(HasPath(keep_file)));
+  EXPECT_THAT(
+      delegate.events(),
+      testing::AllOf(
+          testing::Each(testing::Not(HasErrored())),
+          testing::Not(testing::Contains(HasPath(child.AppendASCII("file"))))));
+}
+
+// Each move replaces an empty directory, so the moved directory keeps its watch
+// under a new path. Siblings such as "p.d-1" sort between a directory and its
+// children.
+TEST_F(FilePathWatcherTest,
+       RecursiveWatchMoveOverwriteWithLexicographicSiblings) {
+  FilePath watched_dir(temp_dir_.GetPath().AppendASCII("watched_dir"));
+  FilePath p_dir(watched_dir.AppendASCII("p.d"));
+  FilePath p_sibling_dir(watched_dir.AppendASCII("p.d-1"));
+  FilePath x_dir(p_dir.AppendASCII("x.d"));
+  FilePath x_sibling_dir(p_dir.AppendASCII("x.d-1.e"));
+  FilePath y_dir(x_dir.AppendASCII("y.d"));
+  FilePath z_dir(p_dir.AppendASCII("z.d"));
+  FilePath w_dir(p_dir.AppendASCII("w.e"));
+  FilePath nested_dir(x_dir.AppendASCII("n.d"));
+  ASSERT_TRUE(CreateDirectory(p_sibling_dir));
+  ASSERT_TRUE(CreateDirectory(x_sibling_dir));
+  ASSERT_TRUE(CreateDirectory(y_dir));
+  ASSERT_TRUE(CreateDirectory(z_dir));
+
+  auto watcher = std::make_unique<FilePathWatcher>();
+  TestDelegate delegate;
+  ASSERT_TRUE(
+      SetupWatchWithChangeInfo(watched_dir, watcher.get(), &delegate,
+                               {.type = FilePathWatcher::Type::kRecursive,
+                                .report_modified_path = true}));
+
+  ASSERT_TRUE(Move(y_dir, z_dir));
+  delegate.RunUntilEventsMatch(testing::Contains(HasPath(z_dir)));
+  delegate.SpinAndDiscardAllReceivedEvents();
+  ASSERT_TRUE(Move(z_dir, x_dir));
+  delegate.RunUntilEventsMatch(testing::Contains(HasPath(x_dir)));
+  delegate.SpinAndDiscardAllReceivedEvents();
+  ASSERT_TRUE(Move(x_sibling_dir, w_dir));
+  delegate.RunUntilEventsMatch(testing::Contains(HasPath(w_dir)));
+  delegate.SpinAndDiscardAllReceivedEvents();
+  ASSERT_TRUE(CreateDirectory(nested_dir));
+  delegate.RunUntilEventsMatch(testing::Contains(HasPath(nested_dir)));
+  delegate.SpinAndDiscardAllReceivedEvents();
+
+  FilePath nested_file(nested_dir.AppendASCII("file"));
+  FilePath renamed_file(w_dir.AppendASCII("file"));
+  FilePath sibling_file(p_sibling_dir.AppendASCII("file"));
+  ASSERT_TRUE(WriteFile(nested_file, "content"));
+  ASSERT_TRUE(WriteFile(renamed_file, "content"));
+  ASSERT_TRUE(WriteFile(sibling_file, "content"));
+  delegate.RunUntilEventsMatch(testing::AllOf(
+      testing::Each(testing::Not(HasErrored())),
+      testing::IsSupersetOf({HasPath(nested_file), HasPath(renamed_file),
+                             HasPath(sibling_file)})));
+
+  watcher.reset();
+#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS)
+  EXPECT_FALSE(FilePathWatcher::HasWatchesForTest());
+#endif
 }
 
 #endif  // BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS) ||
