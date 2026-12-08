@@ -22,6 +22,7 @@
 #include "third_party/blink/renderer/core/timing/dom_window_performance.h"
 #include "third_party/blink/renderer/core/timing/third_party_script_detector.h"
 #include "third_party/blink/renderer/core/timing/timing_utils.h"
+#include "third_party/blink/renderer/core/workers/worker_global_scope.h"
 #include "third_party/blink/renderer/platform/bindings/source_location.h"
 #include "third_party/blink/renderer/platform/heap/garbage_collected.h"
 #include "third_party/blink/renderer/platform/heap/persistent.h"
@@ -1011,7 +1012,11 @@ void AnimationFrameTimingMonitor::Will(
   }
   KURL url(probe_data.source_url);
   if (url.IsEmpty() || url.IsNull()) {
-    url = ToExecutionContext(&probe_data.script_state)->Url();
+    ExecutionContext* context = ToExecutionContext(&probe_data.script_state);
+    auto* worker_scope = DynamicTo<WorkerGlobalScope>(context);
+    if (!worker_scope || worker_scope->IsUrlValid()) {
+      url = context->Url();
+    }
   }
 
   pending_script_info_ = PendingScriptInfo{

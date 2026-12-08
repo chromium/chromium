@@ -28,6 +28,7 @@
 #include "third_party/blink/renderer/bindings/core/v8/v8_trusted_script.h"
 #include "third_party/blink/renderer/bindings/core/v8/v8_trusted_script_url.h"
 #include "third_party/blink/renderer/bindings/core/v8/v8_window.h"
+#include "third_party/blink/renderer/bindings/core/v8/worker_or_worklet_script_controller.h"
 #include "third_party/blink/renderer/core/dom/attr.h"
 #include "third_party/blink/renderer/core/dom/attribute.h"
 #include "third_party/blink/renderer/core/dom/element.h"
@@ -47,6 +48,7 @@
 #include "third_party/blink/renderer/core/trustedtypes/trusted_html.h"
 #include "third_party/blink/renderer/core/trustedtypes/trusted_script.h"
 #include "third_party/blink/renderer/core/trustedtypes/trusted_script_url.h"
+#include "third_party/blink/renderer/core/workers/worker_or_worklet_global_scope.h"
 #include "third_party/blink/renderer/platform/bindings/script_forbidden_scope.h"
 #include "third_party/blink/renderer/platform/bindings/source_location.h"
 #include "third_party/blink/renderer/platform/bindings/v8_dom_wrapper.h"
@@ -780,12 +782,25 @@ void ThreadDebuggerCommonImpl::installAdditionalCommandLineAPI(
       v8::SideEffectType::kHasNoSideEffect);
 
   v8::Isolate* isolate = v8::Isolate::GetCurrent();
+  ScriptState* script_state = ScriptState::From(isolate, context);
+  if (auto* worker_or_worklet = DynamicTo<WorkerOrWorkletGlobalScope>(
+          ExecutionContext::From(script_state));
+      worker_or_worklet &&
+      (!worker_or_worklet->ScriptController() ||
+       !worker_or_worklet->ScriptController()->IsReadyToEvaluate())) {
+    // On workers, V8ScriptRunner::CompileAndRunScript() requires
+    // PrepareForEvaluation() to have been called, which happens in
+    // WorkerGlobalScope::Initialize(). DevTools can evaluate on a worker
+    // context as soon as contextCreated fires, before Initialize() completes,
+    // so skip installing `monitorEvents()`/`unmonitorEvents()` in that case,
+    // matching the early return below when script evaluation is blocked.
+    return;
+  }
   ScriptEvaluationResult result =
       ClassicScript::CreateUnspecifiedScript(
           "(function(e) { console.log(e.type, e); })",
           ScriptSourceLocationType::kInternal)
-          ->RunScriptOnScriptStateAndReturnValue(
-              ScriptState::From(isolate, context));
+          ->RunScriptOnScriptStateAndReturnValue(script_state);
   if (result.GetResultType() != ScriptEvaluationResult::ResultType::kSuccess) {
     // On pages where scripting is disabled or CSP sandbox directive is used,
     // this can be blocked and thus early exited here.

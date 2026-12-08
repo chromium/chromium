@@ -273,7 +273,7 @@ class CORE_EXPORT WorkerGlobalScope
   // match the actual worker type.
   virtual WorkerToken GetWorkerToken() const = 0;
 
-  bool IsUrlValid() { return url_.IsValid(); }
+  bool IsUrlValid() const { return url_.IsValid(); }
 
   bool HasRunWorkerScript() {
     return script_eval_state_ == ScriptEvalState::kEvaluated;

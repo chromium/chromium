@@ -70,6 +70,7 @@
 #include "third_party/blink/renderer/core/inspector/console_message.h"
 #include "third_party/blink/renderer/core/inspector/console_message_storage.h"
 #include "third_party/blink/renderer/core/inspector/thread_debugger_common_impl.h"
+#include "third_party/blink/renderer/core/inspector/worker_thread_debugger.h"
 #include "third_party/blink/renderer/core/loader/empty_clients.h"
 #include "third_party/blink/renderer/core/loader/worker_fetch_context.h"
 #include "third_party/blink/renderer/core/loader/worker_resource_timing_notifier_impl.h"
@@ -78,6 +79,7 @@
 #include "third_party/blink/renderer/core/messaging/message_port.h"
 #include "third_party/blink/renderer/core/offscreencanvas/offscreen_canvas.h"
 #include "third_party/blink/renderer/core/page/page.h"
+#include "third_party/blink/renderer/core/probe/core_probes.h"
 #include "third_party/blink/renderer/core/script/script.h"
 #include "third_party/blink/renderer/core/testing/page_test_base.h"
 #include "third_party/blink/renderer/core/testing/wait_for_event.h"
@@ -417,8 +419,7 @@ class DedicatedWorkerMessagingProxyForTest
     StartWorker(/*source_code=*/"", std::move(params));
   }
 
-  void StartWorker(
-      const String& source_code,
+  void StartWorkerWithoutEvaluatingScript(
       std::unique_ptr<GlobalScopeCreationParams> params = nullptr) {
     if (!params) {
       params = CreateGlobalScopeCreationParamsForTest();
@@ -429,6 +430,12 @@ class DedicatedWorkerMessagingProxyForTest
             WorkerBackingThreadStartupData::HeapLimitMode::kDefault,
             WorkerBackingThreadStartupData::AtomicsWaitMode::kAllow),
         base::UnguessableToken::Create());
+  }
+
+  void StartWorker(
+      const String& source_code,
+      std::unique_ptr<GlobalScopeCreationParams> params = nullptr) {
+    StartWorkerWithoutEvaluatingScript(std::move(params));
 
     // `DedicatedWorkerGlobalScope::Initialize()` is called upon worker
     // top-level script evaluation.
@@ -3186,5 +3193,65 @@ TEST_P(DedicatedWorkerCspSandboxedOpaqueOriginTest,
 INSTANTIATE_TEST_SUITE_P(All,
                          DedicatedWorkerCspSandboxedOpaqueOriginTest,
                          testing::Bool());
+
+TEST_F(DedicatedWorkerTest, EvaluateScriptBlockBeforeWorkerUrlInitialized) {
+  ASSERT_TRUE(RuntimeEnabledFeatures::LongAnimationFrameWorkerEnabled());
+  WorkerMessagingProxy()->StartWorkerWithoutEvaluatingScript();
+
+  RunOnWorkerThread(CrossThreadBindOnce([](ExecutionContext* context) {
+    auto* global_scope = To<DedicatedWorkerGlobalScope>(context);
+    ASSERT_FALSE(global_scope->IsUrlValid());
+    ASSERT_FALSE(global_scope->ScriptController()->IsReadyToEvaluate());
+    ScriptState* script_state =
+        global_scope->ScriptController()->GetScriptState();
+    ASSERT_TRUE(script_state);
+    ScriptState::Scope scope(script_state);
+    // Regression test for AnimationFrameTimingMonitor receiving an empty
+    // source URL before WorkerGlobalScope::Initialize() sets a valid URL.
+    // Must not call WorkerGlobalScope::Url() and hit CHECK(url_.IsValid()).
+    const KURL empty_url;
+    probe::EvaluateScriptBlock probe_scope(*script_state, empty_url,
+                                           /*is_module=*/false,
+                                           /*sanitize=*/false);
+  }));
+}
+
+TEST_F(DedicatedWorkerTest,
+       InstallAdditionalCommandLineAPIBeforeWorkerInitialized) {
+  ASSERT_TRUE(RuntimeEnabledFeatures::LongAnimationFrameWorkerEnabled());
+  WorkerMessagingProxy()->StartWorkerWithoutEvaluatingScript();
+
+  RunOnWorkerThread(CrossThreadBindOnce([](ExecutionContext* context) {
+    auto* global_scope = To<DedicatedWorkerGlobalScope>(context);
+    ASSERT_FALSE(global_scope->IsUrlValid());
+    ASSERT_FALSE(global_scope->ScriptController()->IsReadyToEvaluate());
+    ScriptState* script_state =
+        global_scope->ScriptController()->GetScriptState();
+    ASSERT_TRUE(script_state);
+    ScriptState::Scope scope(script_state);
+
+    v8::Isolate* isolate = global_scope->GetIsolate();
+    v8::Local<v8::Context> v8_context = script_state->GetContext();
+    v8::MicrotasksScope microtasks(v8_context,
+                                   v8::MicrotasksScope::kDoNotRunMicrotasks);
+    WorkerThreadDebugger* debugger = WorkerThreadDebugger::From(isolate);
+    ASSERT_TRUE(debugger);
+
+    // Regression test for DevTools installing the command-line API on a worker
+    // immediately after contextCreated, before WorkerGlobalScope::Initialize()
+    // sets a valid URL and calls PrepareForEvaluation(). Must not crash in
+    // AnimationFrameTimingMonitor or V8ScriptRunner::CompileAndRunScript().
+    v8::Local<v8::Object> command_line_api = v8::Object::New(isolate);
+    static_cast<v8_inspector::V8InspectorClient*>(debugger)
+        ->installAdditionalCommandLineAPI(v8_context, command_line_api);
+
+    EXPECT_TRUE(command_line_api
+                    ->Has(v8_context, V8String(isolate, "getEventListeners"))
+                    .FromMaybe(false));
+    EXPECT_FALSE(
+        command_line_api->Has(v8_context, V8String(isolate, "monitorEvents"))
+            .FromMaybe(true));
+  }));
+}
 
 }  // namespace blink
