@@ -43,7 +43,6 @@ class PrefetchHandleImpl::PrefetchContainerObserverForCallback final
   void OnDeterminedHead(const PrefetchContainer& prefetch_container) override;
   void OnPrefetchCompletedOrFailed(
       const PrefetchContainer& prefetch_container) override;
-  void OnPrefetchStale(const PrefetchContainer& prefetch_container) override;
 
  private:
   base::RepeatingCallback<void(const network::mojom::URLResponseHead&)>
@@ -72,13 +71,6 @@ void PrefetchHandleImpl::PrefetchContainerObserverForCallback::
 
 void PrefetchHandleImpl::PrefetchContainerObserverForCallback::
     OnWillBeDestroyed(const PrefetchContainer& prefetch_container) {}
-
-void PrefetchHandleImpl::PrefetchContainerObserverForCallback::OnPrefetchStale(
-    const PrefetchContainer& prefetch_container) {
-  // Nothing to do here: `PrefetchHandleImpl::is_stale_` shares
-  // `PrefetchContainer::GetStalenessAtomicState()`, which is already updated
-  // by `PrefetchContainer` before notifying `OnPrefetchStale()`.
-}
 
 void PrefetchHandleImpl::PrefetchContainerObserverForCallback::
     OnGotInitialEligibility(const PrefetchContainer& prefetch_container) {}

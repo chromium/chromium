@@ -7,6 +7,7 @@
 #include <string>
 
 #include "base/byte_size.h"
+#include "base/check.h"
 #include "base/check_deref.h"
 #include "base/check_is_test.h"
 #include "base/debug/crash_logging.h"
@@ -2425,11 +2426,8 @@ void PrefetchContainer::RecordPrefetchContainerServedCountHistogram() {
 // longer than TTL so `PrefetchContainer` is destroyed before that.
 void PrefetchContainer::OnStale() {
   CHECK_CURRENTLY_ON(BrowserThread::UI, base::NotFatalUntil::M163);
-  if (is_stale_notified_->IsStale()) {
-    return;
-  }
+  CHECK(is_in_dtor_ || IsPrefetchStale(), base::NotFatalUntil::M163);
   is_stale_notified_->SetStale();
-  NotifyObservers(&PrefetchContainerObserver::OnPrefetchStale);
 }
 
 }  // namespace content

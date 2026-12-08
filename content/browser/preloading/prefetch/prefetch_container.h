@@ -303,13 +303,12 @@ class CONTENT_EXPORT PrefetchContainer
   bool IsPrefetchStale() const override;
 
   // Returns the thread-safe `PrefetchStalenessAtomicState` whose `IsStale()`
-  // becomes `true` in `OnStale()` right before notifying `OnPrefetchStale()` to
-  // observers. The returned state can outlive `this`, is set to stale at the
-  // latest on `this`'s destruction, and can be read on any thread (e.g. for
-  // deduplication off the UI thread), while `IsPrefetchStale()` can be called
-  // only on the UI thread. This method itself can be called on any thread
-  // while `this` is alive, provided non-UI callers externally synchronize
-  // against UI-thread destruction of `this`.
+  // becomes `true` in `OnStale()`. The returned state can outlive `this`, is
+  // set to stale at the latest on `this`'s destruction, and can be read on any
+  // thread (e.g. for deduplication off the UI thread), while
+  // `IsPrefetchStale()` can be called only on the UI thread. This method itself
+  // can be called on any thread while `this` is alive, provided non-UI callers
+  // externally synchronize against UI-thread destruction of `this`.
   //
   // Note: this can be different from `IsPrefetchStale()` because the
   // expiration of `PrefetchCacheableDuration()` makes `IsPrefetchStale()`
@@ -689,8 +688,7 @@ class CONTENT_EXPORT PrefetchContainer
       const network::mojom::URLResponseHead& head);
   void NotifyPrefetchRequestComplete();
 
-  // Notifies observers when the prefetch becomes stale, if not already
-  // notified.
+  // Updates `is_stale_notified_` when the prefetch becomes stale (or on dtor).
   void OnStale();
 
   // ----------------------------------------------------------------
@@ -878,10 +876,8 @@ class CONTENT_EXPORT PrefetchContainer
   // True iff the destructor was called.
   bool is_in_dtor_ = false;
 
-  // Tracks (via `IsStale()`) whether `OnPrefetchStale()` has already been
-  // notified to observers. Per `PrefetchContainerObserver` at-most-once
-  // contract, this latch prevents duplicate notifications across multiple
-  // failure transitions and dtor.
+  // Holds the monotonic cross-thread staleness state, marked stale in
+  // `OnStale()` on failure transitions or in the dtor.
   // TODO(crbug.com/551306029): Eventually this should be the same as the return
   // value of `PrefetchContainer::IsPrefetchStale()`. After that, rename this to
   // `is_stale_` and make `PrefetchContainer::IsPrefetchStale()` refer to
