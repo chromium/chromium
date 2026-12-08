@@ -4,7 +4,6 @@
 
 #include "chrome/browser/ui/webui/signin/signout_confirmation/signout_confirmation_ui.h"
 
-#include "base/feature_list.h"
 #include "base/functional/bind.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
@@ -14,7 +13,6 @@
 #include "chrome/grit/generated_resources.h"
 #include "chrome/grit/signin_signout_confirmation_resources.h"
 #include "chrome/grit/signin_signout_confirmation_resources_map.h"
-#include "components/sync/base/features.h"
 #include "content/public/browser/navigation_controller.h"
 #include "content/public/browser/web_ui_data_source.h"
 #include "ui/webui/webui_util.h"
@@ -30,9 +28,6 @@ SignoutConfirmationUI::SignoutConfirmationUI(content::WebUI* web_ui)
   // Set up the chrome://signout-confirmation source.
   content::WebUIDataSource* source = content::WebUIDataSource::CreateAndAdd(
       Profile::FromWebUI(web_ui), chrome::kChromeUISignoutConfirmationHost);
-
-  source->AddBoolean("isUnoPhase2FollowUpEnabled",
-                     base::FeatureList::IsEnabled(syncer::kUnoPhase2FollowUp));
 
   webui::SetupWebUIDataSource(
       source, kSigninSignoutConfirmationResources,

@@ -69,7 +69,8 @@ class SignoutConfirmationHandler
   // are displayed inside the prompt itself.
   ChromeSignoutConfirmationPromptVariant variant_;
 
-  // Used in the case of
+  // Used in the cases of
+  // `ChromeSignoutConfirmationPromptVariant::kUnsyncedData` and
   // `ChromeSignoutConfirmationPromptVariant::kUnsyncedDataWithReauthButton` to
   // show the count of data that would be lost if the user signs out.
   size_t unsynced_data_count_;

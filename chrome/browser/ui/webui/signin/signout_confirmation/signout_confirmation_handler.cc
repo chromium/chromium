@@ -6,7 +6,7 @@
 
 #include <vector>
 
-#include "base/feature_list.h"
+#include "base/check_op.h"
 #include "base/functional/bind.h"
 #include "base/i18n/number_formatting.h"
 #include "chrome/browser/profiles/profile.h"
@@ -17,7 +17,6 @@
 #include "chrome/grit/generated_resources.h"
 #include "components/signin/public/base/signin_pref_names.h"
 #include "components/strings/grit/components_strings.h"
-#include "components/sync/base/features.h"
 #include "components/sync_bookmarks/constants.h"
 #include "extensions/buildflags/buildflags.h"
 #include "ui/base/l10n/l10n_util.h"
@@ -67,25 +66,19 @@ std::string ComputeDialogSubtitle(
       return l10n_util::GetStringUTF8(
           IDS_CHROME_SIGNOUT_CONFIRMATION_PROMPT_NO_UNSYNCED_DATA_BODY);
     case ChromeSignoutConfirmationPromptVariant::kUnsyncedData:
-      if (base::FeatureList::IsEnabled(syncer::kUnoPhase2FollowUp)) {
-        CHECK_GT(unsynced_data_count, 0u);
-        return l10n_util::GetPluralStringFUTF8(
-            IDS_CHROME_SIGNOUT_CONFIRMATION_PROMPT_UNSYNCED_BODY_WITH_COUNT,
-            unsynced_data_count);
-      }
-      return l10n_util::GetStringUTF8(
-          IDS_CHROME_SIGNOUT_CONFIRMATION_PROMPT_UNSYNCED_BODY);
+      CHECK_GT(unsynced_data_count, 0u);
+      return l10n_util::GetPluralStringFUTF8(
+          IDS_CHROME_SIGNOUT_CONFIRMATION_PROMPT_UNSYNCED_BODY_WITH_COUNT,
+          unsynced_data_count);
     case ChromeSignoutConfirmationPromptVariant::kUnsyncedDataWithReauthButton:
-      if (base::FeatureList::IsEnabled(syncer::kUnoPhase2FollowUp) &&
-          unsynced_data_count > 0) {
+      if (unsynced_data_count > 0) {
         return l10n_util::GetPluralStringFUTF8(
             IDS_CHROME_SIGNOUT_CONFIRMATION_PROMPT_VERIFY_BODY_WITH_COUNT,
             unsynced_data_count);
       }
-      // UnoPhase2FollowUp is not enabled, or the bookmark limit was exceeded
-      // (i.e. `unsynced_data_count` is 0). This is because BOOKMARKS are
-      // disabled in this state and therefore not counted towards
-      // `unsynced_data_count`.
+      // The bookmark limit was exceeded (i.e. `unsynced_data_count` is 0). This
+      // is because BOOKMARKS are disabled in this state and therefore not
+      // counted towards `unsynced_data_count`.
       return l10n_util::GetStringUTF8(
           IDS_CHROME_SIGNOUT_CONFIRMATION_PROMPT_VERIFY_BODY);
     case ChromeSignoutConfirmationPromptVariant::kProfileWithParentalControls:

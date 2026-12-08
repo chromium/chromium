@@ -36,10 +36,7 @@ export function getHtml(this: SignoutConfirmationAppElement) {
     </cr-button>
     <cr-button id="acceptButton"
         class="action-button
-        ${
-            this.isUnoPhase2FollowUpEnabled_ && this.data_.hasUnsyncedData ?
-            'delete-button' :
-            ''}"
+            ${this.data_.hasUnsyncedData ? 'delete-button' : ''}"
         @click="${this.onAcceptButtonClick_}">
       ${this.data_.acceptButtonLabel}
     </cr-button>
