@@ -2243,7 +2243,23 @@ void NativeWidgetNSWindowBridge::OrderChildren() {
   if (!window.visible || !window.onActiveSpace) {
     return;
   }
+  // The calls below can re-enter (e.g. a visibility observer creating or
+  // closing a child widget, or closing this window), which can modify
+  // `child_windows_`, destroy children, or destroy `this`. Iterate over a
+  // snapshot of weak pointers, and re-validate everything on each iteration.
+  base::WeakPtr<NativeWidgetNSWindowBridge> weak_self = factory_.GetWeakPtr();
+  std::vector<base::WeakPtr<NativeWidgetNSWindowBridge>> weak_child_windows;
+  weak_child_windows.reserve(child_windows_.size());
   for (NativeWidgetNSWindowBridge* child : child_windows_) {
+    weak_child_windows.push_back(child->factory_.GetWeakPtr());
+  }
+  for (const auto& child : weak_child_windows) {
+    if (!weak_self) {
+      return;
+    }
+    if (!child || child->parent_ != this) {
+      continue;
+    }
     if (!child->wants_to_be_visible())
       continue;
     NSWindow* child_window = child->window_;
