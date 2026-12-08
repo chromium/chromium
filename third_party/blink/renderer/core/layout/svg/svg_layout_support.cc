@@ -61,8 +61,10 @@ struct SearchCandidate {
   double distance;
 };
 
-gfx::RectF SVGLayoutSupport::ApplyFiltersToRect(const LayoutObject& object,
-                                                const gfx::RectF& rect) {
+namespace svg_layout_support {
+
+gfx::RectF ApplyFiltersToRect(const LayoutObject& object,
+                              const gfx::RectF& rect) {
   if (!object.Style().HasFilter()) {
     return rect;
   }
@@ -106,7 +108,7 @@ static gfx::RectF MapToSVGRootIncludingFilter(
   gfx::RectF visual_rect = local_visual_rect;
   const LayoutObject* parent = &object;
   for (; !parent->IsSVGRoot(); parent = parent->Parent()) {
-    visual_rect = SVGLayoutSupport::ApplyFiltersToRect(*parent, visual_rect);
+    visual_rect = ApplyFiltersToRect(*parent, visual_rect);
     visual_rect = TransformHelper::LocalToSVGParentTransform3D(*parent).MapRect(
         visual_rect);
   }
@@ -135,12 +137,11 @@ static const LayoutSVGRoot& ComputeTransformToSVGRoot(
   return svg_root;
 }
 
-bool SVGLayoutSupport::MapToVisualRectInAncestorSpace(
-    const LayoutObject& object,
-    const LayoutBoxModelObject* ancestor,
-    const gfx::RectF& local_visual_rect,
-    PhysicalRect& result_rect,
-    VisualRectFlags visual_rect_flags) {
+bool MapToVisualRectInAncestorSpace(const LayoutObject& object,
+                                    const LayoutBoxModelObject* ancestor,
+                                    const gfx::RectF& local_visual_rect,
+                                    PhysicalRect& result_rect,
+                                    VisualRectFlags visual_rect_flags) {
   gfx::Transform root_border_box_transform;
   bool filter_skipped = false;
   const LayoutSVGRoot& svg_root = ComputeTransformToSVGRoot(
@@ -177,16 +178,16 @@ bool SVGLayoutSupport::MapToVisualRectInAncestorSpace(
                                                  visual_rect_flags);
 }
 
-void SVGLayoutSupport::MapLocalToAncestor(const LayoutObject* object,
-                                          const LayoutBoxModelObject* ancestor,
-                                          TransformState& transform_state,
-                                          MapCoordinatesFlags flags) {
-  if (object == ancestor) {
+void MapLocalToAncestor(const LayoutObject& object,
+                        const LayoutBoxModelObject* ancestor,
+                        TransformState& transform_state,
+                        MapCoordinatesFlags flags) {
+  if (&object == ancestor) {
     return;
   }
-  LayoutObject* parent = object->Parent();
+  LayoutObject* parent = object.Parent();
   gfx::Transform transform =
-      TransformHelper::LocalToSVGParentTransform3D(*object);
+      TransformHelper::LocalToSVGParentTransform3D(object);
 
   // At the SVG/HTML boundary (aka LayoutSVGRoot), we apply the
   // localToBorderBoxTransform to map an element from SVG viewport coordinates
@@ -209,10 +210,10 @@ void SVGLayoutSupport::MapLocalToAncestor(const LayoutObject* object,
   parent->MapLocalToAncestor(ancestor, transform_state, flags);
 }
 
-void SVGLayoutSupport::MapAncestorToLocal(const LayoutObject& object,
-                                          const LayoutBoxModelObject* ancestor,
-                                          TransformState& transform_state,
-                                          MapCoordinatesFlags flags) {
+void MapAncestorToLocal(const LayoutObject& object,
+                        const LayoutBoxModelObject* ancestor,
+                        TransformState& transform_state,
+                        MapCoordinatesFlags flags) {
   // |object| is either a LayoutSVGModelObject or a LayoutSVGBlock here. In
   // the former case, |object| can never be an ancestor while in the latter
   // the caller is responsible for doing the ancestor check. Because of this,
@@ -230,14 +231,14 @@ void SVGLayoutSupport::MapAncestorToLocal(const LayoutObject& object,
   transform_state.ApplyTransform(local_to_svg_root);
 }
 
-bool SVGLayoutSupport::IsOverflowHidden(const LayoutObject& object) {
+bool IsOverflowHidden(const LayoutObject& object) {
   // LayoutSVGRoot should never query for overflow state - it should always clip
   // itself to the initial viewport size.
   DCHECK(!object.IsDocumentElement());
   return IsOverflowHidden(object.Style());
 }
 
-bool SVGLayoutSupport::IsOverflowHidden(const ComputedStyle& style) {
+bool IsOverflowHidden(const ComputedStyle& style) {
   // There is nothing to scroll within an SVG viewport, so all non-'visible'
   // overflow values ('auto', 'scroll', 'hidden', and 'clip') clip the content
   // to the viewport, just like on the outermost <svg> and in Gecko. Only
@@ -251,10 +252,9 @@ bool SVGLayoutSupport::IsOverflowHidden(const ComputedStyle& style) {
           RuntimeEnabledFeatures::SvgOverflowAutoClipsViewportEnabled());
 }
 
-void SVGLayoutSupport::AdjustWithClipPathAndMask(
-    const LayoutObject& layout_object,
-    const gfx::RectF& object_bounding_box,
-    gfx::RectF& visual_rect) {
+void AdjustWithClipPathAndMask(const LayoutObject& layout_object,
+                               const gfx::RectF& object_bounding_box,
+                               gfx::RectF& visual_rect) {
   SVGResourceClient* client = SVGResources::GetClient(layout_object);
   if (!client)
     return;
@@ -268,9 +268,8 @@ void SVGLayoutSupport::AdjustWithClipPathAndMask(
   }
 }
 
-gfx::RectF SVGLayoutSupport::ExtendTextBBoxWithStroke(
-    const LayoutObject& layout_object,
-    const gfx::RectF& text_bounds) {
+gfx::RectF ExtendTextBBoxWithStroke(const LayoutObject& layout_object,
+                                    const gfx::RectF& text_bounds) {
   DCHECK(layout_object.IsSVGText() || layout_object.IsSVGInline());
   gfx::RectF bounds = text_bounds;
   const ComputedStyle& style = layout_object.Style();
@@ -285,9 +284,8 @@ gfx::RectF SVGLayoutSupport::ExtendTextBBoxWithStroke(
   return bounds;
 }
 
-gfx::RectF SVGLayoutSupport::ComputeVisualRectForText(
-    const LayoutObject& layout_object,
-    const gfx::RectF& text_bounds) {
+gfx::RectF ComputeVisualRectForText(const LayoutObject& layout_object,
+                                    const gfx::RectF& text_bounds) {
   DCHECK(layout_object.IsSVGText() || layout_object.IsSVGInline());
   gfx::RectF visual_rect = ExtendTextBBoxWithStroke(layout_object, text_bounds);
   if (const ShadowList* text_shadow = layout_object.Style().TextShadow()) {
@@ -296,10 +294,9 @@ gfx::RectF SVGLayoutSupport::ComputeVisualRectForText(
   return visual_rect;
 }
 
-DashArray SVGLayoutSupport::ResolveSVGDashArray(
-    const SVGDashArray* svg_dash_array,
-    const ComputedStyle& style,
-    const SVGViewportResolver& viewport_resolver) {
+DashArray ResolveSVGDashArray(const SVGDashArray* svg_dash_array,
+                              const ComputedStyle& style,
+                              const SVGViewportResolver& viewport_resolver) {
   DashArray dash_array;
   if (svg_dash_array) {
     for (const Length& dash_length : *svg_dash_array) {
@@ -310,10 +307,10 @@ DashArray SVGLayoutSupport::ResolveSVGDashArray(
   return dash_array;
 }
 
-void SVGLayoutSupport::ApplyStrokeStyleToStrokeData(StrokeData& stroke_data,
-                                                    const ComputedStyle& style,
-                                                    const LayoutObject& object,
-                                                    float dash_scale_factor) {
+void ApplyStrokeStyleToStrokeData(StrokeData& stroke_data,
+                                  const ComputedStyle& style,
+                                  const LayoutObject& object,
+                                  float dash_scale_factor) {
   DCHECK(object.GetNode());
   DCHECK(object.GetNode()->IsSVGElement());
 
@@ -338,54 +335,39 @@ void SVGLayoutSupport::ApplyStrokeStyleToStrokeData(StrokeData& stroke_data,
   stroke_data.SetLineDash(dash_array, dash_offset);
 }
 
-bool SVGLayoutSupport::IsLayoutableTextNode(const LayoutObject* object) {
-  DCHECK(object->IsText());
+bool IsLayoutableTextNode(const LayoutObject& object) {
+  DCHECK(object.IsText());
   // <br> is marked as text, but is not handled by the SVG layout code-path.
   const auto* svg_inline_text = DynamicTo<LayoutSVGInlineText>(object);
   return svg_inline_text && !svg_inline_text->HasEmptyText();
 }
 
-bool SVGLayoutSupport::WillIsolateBlendingDescendantsForStyle(
-    const ComputedStyle& style) {
+bool WillIsolateBlendingDescendantsForStyle(const ComputedStyle& style) {
   return style.HasGroupingProperty(style.BoxReflect());
 }
 
-bool SVGLayoutSupport::WillIsolateBlendingDescendantsForObject(
-    const LayoutObject* object) {
-  if (object->IsSVGHiddenContainer())
+bool WillIsolateBlendingDescendantsForObject(const LayoutObject& object) {
+  if (object.IsSVGHiddenContainer()) {
     return false;
-  if (!object->IsSVGRoot() && !object->IsSVGContainer())
+  }
+  if (!object.IsSVGRoot() && !object.IsSVGContainer()) {
     return false;
-  return WillIsolateBlendingDescendantsForStyle(object->Style());
+  }
+  return WillIsolateBlendingDescendantsForStyle(object.Style());
 }
 
-bool SVGLayoutSupport::IsIsolationRequired(const LayoutObject* object) {
+bool IsIsolationRequired(const LayoutObject& object) {
   return WillIsolateBlendingDescendantsForObject(object) &&
-         object->HasNonIsolatedBlendingDescendants();
+         object.HasNonIsolatedBlendingDescendants();
 }
 
-AffineTransform SubtreeContentTransformScope::current_content_transformation_;
-
-SubtreeContentTransformScope::SubtreeContentTransformScope(
-    const AffineTransform& subtree_content_transformation)
-    : saved_content_transformation_(current_content_transformation_) {
-  current_content_transformation_.PostConcat(subtree_content_transformation);
-}
-
-SubtreeContentTransformScope::~SubtreeContentTransformScope() {
-  current_content_transformation_ = saved_content_transformation_;
-}
-
-float SVGLayoutSupport::CalculateScreenFontSizeScalingFactor(
-    const LayoutObject* layout_object) {
-  DCHECK(layout_object);
-
+float CalculateScreenFontSizeScalingFactor(const LayoutObject& layout_object) {
   // FIXME: trying to compute a device space transform at record time is wrong.
   // All clients should be updated to avoid relying on this information, and the
   // method should be removed.
   gfx::Transform local_to_svg_root;
-  if (layout_object->Parent()) {
-    ComputeTransformToSVGRoot(*layout_object, local_to_svg_root, nullptr);
+  if (layout_object.Parent()) {
+    ComputeTransformToSVGRoot(layout_object, local_to_svg_root, nullptr);
   }
   AffineTransform ctm =
       AffineTransform::FromTransform(local_to_svg_root) *
@@ -413,7 +395,7 @@ static inline double DistanceToChildLayoutObject(LayoutObject* child,
 }
 
 static SearchCandidate SearchTreeForFindClosestLayoutSVGText(
-    const LayoutObject* layout_object,
+    const LayoutObject& layout_object,
     const gfx::PointF& point) {
   // Try to find the closest LayoutSVGText.
   SearchCandidate closest_text;
@@ -422,7 +404,7 @@ static SearchCandidate SearchTreeForFindClosestLayoutSVGText(
 
   // Find the closest LayoutSVGText on this tree level, and also collect any
   // containers that could contain LayoutSVGTexts that are closer.
-  for (LayoutObject* child = layout_object->SlowLastChild(); child;
+  for (LayoutObject* child = layout_object.SlowLastChild(); child;
        child = child->PreviousSibling()) {
     if (child->IsSVGText()) {
       double distance = DistanceToChildLayoutObject(child, point);
@@ -433,7 +415,7 @@ static SearchCandidate SearchTreeForFindClosestLayoutSVGText(
       continue;
     }
 
-    if (child->IsSVGContainer() && !layout_object->IsSVGHiddenContainer()) {
+    if (child->IsSVGContainer() && !layout_object.IsSVGHiddenContainer()) {
       double distance = DistanceToChildLayoutObject(child, point);
       if (distance > closest_text.distance)
         continue;
@@ -460,7 +442,7 @@ static SearchCandidate SearchTreeForFindClosestLayoutSVGText(
             point);
 
     SearchCandidate candidate_text = SearchTreeForFindClosestLayoutSVGText(
-        candidate_layout_object, candidate_local_point);
+        *candidate_layout_object, candidate_local_point);
 
     if (candidate_text.distance < closest_text.distance)
       closest_text = candidate_text;
@@ -469,11 +451,24 @@ static SearchCandidate SearchTreeForFindClosestLayoutSVGText(
   return closest_text;
 }
 
-LayoutObject* SVGLayoutSupport::FindClosestLayoutSVGText(
-    const LayoutObject* layout_object,
-    const gfx::PointF& point) {
+LayoutObject* FindClosestLayoutSVGText(const LayoutObject& layout_object,
+                                       const gfx::PointF& point) {
   return SearchTreeForFindClosestLayoutSVGText(layout_object, point)
       .layout_object;
+}
+
+}  // namespace svg_layout_support
+
+AffineTransform SubtreeContentTransformScope::current_content_transformation_;
+
+SubtreeContentTransformScope::SubtreeContentTransformScope(
+    const AffineTransform& subtree_content_transformation)
+    : saved_content_transformation_(current_content_transformation_) {
+  current_content_transformation_.PostConcat(subtree_content_transformation);
+}
+
+SubtreeContentTransformScope::~SubtreeContentTransformScope() {
+  current_content_transformation_ = saved_content_transformation_;
 }
 
 }  // namespace blink

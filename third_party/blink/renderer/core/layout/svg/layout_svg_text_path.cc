@@ -70,7 +70,7 @@ bool LayoutSVGTextPath::IsChildAllowed(LayoutObject* child,
                                        const ComputedStyle&) const {
   NOT_DESTROYED();
   if (child->IsText())
-    return SVGLayoutSupport::IsLayoutableTextNode(child);
+    return svg_layout_support::IsLayoutableTextNode(*child);
 
   return child->IsSVGInline() && !child->IsSVGTextPath();
 }

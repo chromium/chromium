@@ -212,7 +212,7 @@ bool LayoutSVGForeignObject::NodeAtPointFromSVG(
 
   if (result.GetHitTestRequest().IsHitTestVisualOverflow()) [[unlikely]] {
     gfx::RectF bounds =
-        SVGLayoutSupport::ApplyFiltersToRect(*this, DecoratedBoundingBox());
+        svg_layout_support::ApplyFiltersToRect(*this, DecoratedBoundingBox());
     if (local_location->Intersects(bounds)) {
       UpdateHitTestResult(result, PhysicalOffset::FromPointFRound(
                                       local_location->TransformedPoint()));

@@ -400,7 +400,7 @@ PositionWithAffinity LayoutSVGRoot::PositionForPoint(
   absolute_point =
       local_to_border_box_transform_.Inverse().MapPoint(absolute_point);
   LayoutObject* closest_descendant =
-      SVGLayoutSupport::FindClosestLayoutSVGText(this, absolute_point);
+      svg_layout_support::FindClosestLayoutSVGText(*this, absolute_point);
 
   if (!closest_descendant)
     return LayoutReplaced::PositionForPoint(point);

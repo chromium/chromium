@@ -181,7 +181,8 @@ void LayoutSVGBlock::MapLocalToAncestor(const LayoutBoxModelObject* ancestor,
   // Convert from local HTML coordinates to local SVG coordinates.
   transform_state.Move(PhysicalLocation());
   // Apply other mappings on local SVG coordinates.
-  SVGLayoutSupport::MapLocalToAncestor(this, ancestor, transform_state, flags);
+  svg_layout_support::MapLocalToAncestor(*this, ancestor, transform_state,
+                                         flags);
 }
 
 void LayoutSVGBlock::MapAncestorToLocal(const LayoutBoxModelObject* ancestor,
@@ -192,7 +193,8 @@ void LayoutSVGBlock::MapAncestorToLocal(const LayoutBoxModelObject* ancestor,
     return;
   }
   // Map to local SVG coordinates.
-  SVGLayoutSupport::MapAncestorToLocal(*this, ancestor, transform_state, flags);
+  svg_layout_support::MapAncestorToLocal(*this, ancestor, transform_state,
+                                         flags);
   // Convert from local SVG coordinates to local HTML coordinates.
   transform_state.Move(PhysicalLocation());
 }
@@ -208,7 +210,7 @@ bool LayoutSVGBlock::MapToVisualRectInAncestorSpaceInternal(
   // Convert from local HTML coordinates to local SVG coordinates.
   rect.Move(PhysicalLocation());
   // Apply other mappings on local SVG coordinates.
-  bool retval = SVGLayoutSupport::MapToVisualRectInAncestorSpace(
+  bool retval = svg_layout_support::MapToVisualRectInAncestorSpace(
       *this, ancestor, gfx::RectF(rect), rect, visual_rect_flags);
   transform_state.SetQuad(gfx::QuadF(gfx::RectF(rect)));
   return retval;

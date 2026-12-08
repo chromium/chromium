@@ -518,7 +518,7 @@ PhysicalRect LayoutBoxModelObject::ApplyFiltersToRect(
     float_rect = layer->MapRectForFilter(float_rect);
   } else {
     CHECK(IsSVGChild());
-    float_rect = SVGLayoutSupport::ApplyFiltersToRect(*this, float_rect);
+    float_rect = svg_layout_support::ApplyFiltersToRect(*this, float_rect);
   }
   return PhysicalRect::EnclosingRect(float_rect);
 }

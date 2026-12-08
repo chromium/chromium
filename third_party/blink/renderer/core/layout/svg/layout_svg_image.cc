@@ -253,7 +253,7 @@ bool LayoutSVGImage::NodeAtPoint(HitTestResult& result,
       hit_rules.can_hit_bounding_box) {
     gfx::RectF bounds = object_bounding_box_;
     if (is_visual_overflow) [[unlikely]] {
-      bounds = SVGLayoutSupport::ApplyFiltersToRect(*this, bounds);
+      bounds = svg_layout_support::ApplyFiltersToRect(*this, bounds);
     }
     if (local_location->Intersects(bounds)) {
       UpdateHitTestResult(result, PhysicalOffset::FromPointFRound(

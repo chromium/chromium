@@ -1964,8 +1964,9 @@ static bool NeedsEffectIgnoringClipPathAnd2DScale(
   if (!is_css_isolated_group && !object.IsSVG())
     return false;
 
-  if (object.IsSVG() && SVGLayoutSupport::IsIsolationRequired(&object))
+  if (object.IsSVG() && svg_layout_support::IsIsolationRequired(object)) {
     return true;
+  }
 
   if (is_css_isolated_group) {
     const auto* layer = To<LayoutBoxModelObject>(object).Layer();
@@ -3047,8 +3048,9 @@ static bool NeedsOverflowClip(const LayoutObject& object) {
   }
 
   if (object.IsSVGViewportContainer() &&
-      SVGLayoutSupport::IsOverflowHidden(object))
+      svg_layout_support::IsOverflowHidden(object)) {
     return true;
+  }
 
   if (!object.IsBox())
     return false;

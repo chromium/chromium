@@ -204,7 +204,7 @@ PhysicalRect VisualRectInDocument(const LayoutObject& object,
   }
   if (object.IsSVG() || IsA<LayoutSVGInline>(object)) {
     PhysicalRect rect;
-    SVGLayoutSupport::MapToVisualRectInAncestorSpace(
+    svg_layout_support::MapToVisualRectInAncestorSpace(
         object, object.View(), object.VisualRectInLocalSVGCoordinates(), rect,
         flags);
     return rect;

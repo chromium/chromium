@@ -899,6 +899,7 @@ _CONFIG = [
             'shadow_element_utils::.+',
             'style_change_extra_data::.+',
             'style_change_reason::.+',
+            'svg_layout_support::.+',
             'svg_path_parser::.+',
             'touch_action_util::.+',
             'trace_event::.+',

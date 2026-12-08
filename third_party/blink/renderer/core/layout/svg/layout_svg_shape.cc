@@ -258,8 +258,8 @@ gfx::RectF LayoutSVGShape::StrokeBoundingBox() const {
     return ApproximateStrokeBoundingBox(fill_bounding_box_);
   }
   StrokeData stroke_data;
-  SVGLayoutSupport::ApplyStrokeStyleToStrokeData(stroke_data, Style(), *this,
-                                                 DashScaleFactor());
+  svg_layout_support::ApplyStrokeStyleToStrokeData(stroke_data, Style(), *this,
+                                                   DashScaleFactor());
   // Reset the dash pattern.
   //
   // "...set box to be the union of box and the tightest rectangle in
@@ -295,8 +295,8 @@ bool LayoutSVGShape::ShapeDependentStrokeContains(
     }
 
     StrokeData stroke_data;
-    SVGLayoutSupport::ApplyStrokeStyleToStrokeData(stroke_data, Style(), *this,
-                                                   DashScaleFactor());
+    svg_layout_support::ApplyStrokeStyleToStrokeData(stroke_data, Style(),
+                                                     *this, DashScaleFactor());
 
     stroke_path_cache_ =
         std::make_unique<Path>(path->StrokePath(stroke_data, root_transform));
@@ -587,7 +587,7 @@ bool LayoutSVGShape::NodeAtPoint(HitTestResult& result,
     gfx::RectF bounds;
     if (result.GetHitTestRequest().IsHitTestVisualOverflow()) [[unlikely]] {
       bounds =
-          SVGLayoutSupport::ApplyFiltersToRect(*this, DecoratedBoundingBox());
+          svg_layout_support::ApplyFiltersToRect(*this, DecoratedBoundingBox());
     } else if (hit_rules.can_hit_bounding_box) {
       bounds = ObjectBoundingBox();
     }
@@ -609,7 +609,7 @@ bool LayoutSVGShape::HitTestShape(const HitTestRequest& request,
 
   if (is_visual_overflow) [[unlikely]] {
     gfx::RectF bounds =
-        SVGLayoutSupport::ApplyFiltersToRect(*this, DecoratedBoundingBox());
+        svg_layout_support::ApplyFiltersToRect(*this, DecoratedBoundingBox());
     if (!local_location.Intersects(bounds)) {
       return false;
     }

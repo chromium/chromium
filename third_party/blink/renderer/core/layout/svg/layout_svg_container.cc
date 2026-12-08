@@ -178,9 +178,9 @@ void LayoutSVGContainer::StyleDidChange(
 
   const bool had_isolation =
       old_style &&
-      SVGLayoutSupport::WillIsolateBlendingDescendantsForStyle(*old_style);
+      svg_layout_support::WillIsolateBlendingDescendantsForStyle(*old_style);
   const bool will_isolate_blending_descendants =
-      SVGLayoutSupport::WillIsolateBlendingDescendantsForStyle(new_style);
+      svg_layout_support::WillIsolateBlendingDescendantsForStyle(new_style);
   const bool isolation_changed =
       had_isolation != will_isolate_blending_descendants;
 
@@ -220,7 +220,7 @@ void LayoutSVGContainer::DescendantIsolationRequirementsChanged(
       break;
   }
   if (!IsSVGHiddenContainer() &&
-      SVGLayoutSupport::WillIsolateBlendingDescendantsForStyle(Style())) {
+      svg_layout_support::WillIsolateBlendingDescendantsForStyle(Style())) {
     SetNeedsPaintPropertyUpdate();
     return;
   }
@@ -259,7 +259,7 @@ bool LayoutSVGContainer::NodeAtPoint(HitTestResult& result,
     bool is_visual_overflow =
         result.GetHitTestRequest().IsHitTestVisualOverflow();
     gfx::RectF bounds = is_visual_overflow
-                            ? SVGLayoutSupport::ApplyFiltersToRect(
+                            ? svg_layout_support::ApplyFiltersToRect(
                                   *this, DecoratedBoundingBox())
                             : ObjectBoundingBox();
 

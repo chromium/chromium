@@ -186,7 +186,7 @@ void PrepareStrokeGeometry(const TextPainter::SvgTextPaintState& state,
   }
 
   StrokeData stroke_data;
-  SVGLayoutSupport::ApplyStrokeStyleToStrokeData(
+  svg_layout_support::ApplyStrokeStyleToStrokeData(
       stroke_data, style, layout_parent, stroke_scale_factor);
   if (stroke_scale_factor != 1) {
     stroke_data.SetThickness(stroke_data.Thickness() * stroke_scale_factor);

@@ -33,7 +33,7 @@ bool LayoutSVGTSpan::IsChildAllowed(LayoutObject* child,
   NOT_DESTROYED();
   // Always allow text (except empty textnodes and <br>).
   if (child->IsText())
-    return SVGLayoutSupport::IsLayoutableTextNode(child);
+    return svg_layout_support::IsLayoutableTextNode(*child);
 
   return child->IsSVGInline() && !child->IsSVGTextPath();
 }

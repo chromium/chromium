@@ -196,7 +196,7 @@ bool SVGGeometryElement::isPointInStroke(const DOMPointInit* point) const {
   }
 
   StrokeData stroke_data;
-  SVGLayoutSupport::ApplyStrokeStyleToStrokeData(
+  svg_layout_support::ApplyStrokeStyleToStrokeData(
       stroke_data, style, layout_shape, PathLengthScaleFactor());
 
   // Path::StrokeContains will reject points with a non-finite component.

@@ -39,7 +39,7 @@ namespace blink {
 // Most layoutObjects in the SVG layout tree will inherit from this class
 // but not all. (e.g. LayoutSVGForeignObject, LayoutSVGBlock) thus methods
 // required by SVG layoutObjects need to be declared on LayoutObject, but shared
-// logic can go in this class or in SVGLayoutSupport.
+// logic can go in this class or in svg_layout_support.
 
 class LayoutSVGModelObject : public LayoutObject {
  public:

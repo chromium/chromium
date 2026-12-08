@@ -178,7 +178,7 @@ float LayoutSVGInlineText::ComputeFontScale(const LayoutObject& layout_object) {
     return 1;
   }
   const float scaling_factor =
-      SVGLayoutSupport::CalculateScreenFontSizeScalingFactor(&layout_object);
+      svg_layout_support::CalculateScreenFontSizeScalingFactor(layout_object);
   return !scaling_factor ? 1 : scaling_factor;
 }
 

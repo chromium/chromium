@@ -52,7 +52,7 @@ gfx::RectF ComputeVisualOverflowRect(
     }
   }
   return option == SVGContentContainer::OverflowRectOption::kIncludeFilters
-             ? SVGLayoutSupport::ApplyFiltersToRect(object, bounds)
+             ? svg_layout_support::ApplyFiltersToRect(object, bounds)
              : bounds;
 }
 
@@ -251,8 +251,9 @@ bool SVGContentContainer::ComputeHasNonIsolatedBlendingDescendants() const {
       return true;
     }
     if (child->HasNonIsolatedBlendingDescendants() &&
-        !SVGLayoutSupport::WillIsolateBlendingDescendantsForObject(child))
+        !svg_layout_support::WillIsolateBlendingDescendantsForObject(*child)) {
       return true;
+    }
   }
   return false;
 }

@@ -27,8 +27,8 @@ TEST_F(SVGLayoutSupportTest, FindClosestLayoutSVGText) {
   UpdateAllLifecyclePhasesForTest();
 
   constexpr gfx::PointF kBelowT3(220, 250);
-  LayoutObject* hit_text = SVGLayoutSupport::FindClosestLayoutSVGText(
-      GetLayoutBoxByElementId("svg"), kBelowT3);
+  LayoutObject* hit_text = svg_layout_support::FindClosestLayoutSVGText(
+      *GetLayoutBoxByElementId("svg"), kBelowT3);
   EXPECT_EQ("t3", To<Element>(hit_text->GetNode())->GetIdAttribute());
 }
 
@@ -83,11 +83,10 @@ TEST_F(SVGLayoutSupportTest, SharedReferenceFilterMapsRectPerElement) {
   ASSERT_TRUE(big->Style().HasReferenceFilter());
   EXPECT_EQ(big->Style().Filter().at(0), tiny->Style().Filter().at(0));
 
-  EXPECT_EQ(gfx::RectF(0, 0, 200, 100),
-            SVGLayoutSupport::ApplyFiltersToRect(*big,
-                                                 gfx::RectF(0, 0, 200, 200)));
-  EXPECT_EQ(gfx::RectF(0, 0, 1, 1),
-            SVGLayoutSupport::ApplyFiltersToRect(*tiny, gfx::RectF(0, 0, 1, 2)));
+  EXPECT_EQ(gfx::RectF(0, 0, 200, 100), svg_layout_support::ApplyFiltersToRect(
+                                            *big, gfx::RectF(0, 0, 200, 200)));
+  EXPECT_EQ(gfx::RectF(0, 0, 1, 1), svg_layout_support::ApplyFiltersToRect(
+                                        *tiny, gfx::RectF(0, 0, 1, 2)));
 }
 
 TEST_F(SVGLayoutSupportTest, ForeignObjectWithReferenceFilterMapsRect) {
@@ -113,9 +112,8 @@ TEST_F(SVGLayoutSupportTest, ForeignObjectWithReferenceFilterMapsRect) {
   const LayoutObject* fo = GetLayoutObjectByElementId("fo");
   ASSERT_TRUE(fo);
   ASSERT_TRUE(fo->HasLayer());
-  EXPECT_EQ(gfx::RectF(60, 30, 80, 80),
-            SVGLayoutSupport::ApplyFiltersToRect(*fo,
-                                                 fo->DecoratedBoundingBox()));
+  EXPECT_EQ(gfx::RectF(60, 30, 80, 80), svg_layout_support::ApplyFiltersToRect(
+                                            *fo, fo->DecoratedBoundingBox()));
 }
 
 class SVGLayoutSupport3DTransformTest : public SVGLayoutSupportTest {
@@ -192,15 +190,15 @@ TEST_F(SVGLayoutSupportTest, IsOverflowHiddenAuto) {
       *GetLayoutObjectByElementId("inner-visible");
   {
     ScopedSvgOverflowAutoClipsViewportForTest enabled(true);
-    EXPECT_TRUE(SVGLayoutSupport::IsOverflowHidden(inner_auto));
-    EXPECT_TRUE(SVGLayoutSupport::IsOverflowHidden(inner_overlay));
-    EXPECT_FALSE(SVGLayoutSupport::IsOverflowHidden(inner_visible));
+    EXPECT_TRUE(svg_layout_support::IsOverflowHidden(inner_auto));
+    EXPECT_TRUE(svg_layout_support::IsOverflowHidden(inner_overlay));
+    EXPECT_FALSE(svg_layout_support::IsOverflowHidden(inner_visible));
   }
   {
     ScopedSvgOverflowAutoClipsViewportForTest disabled(false);
-    EXPECT_FALSE(SVGLayoutSupport::IsOverflowHidden(inner_auto));
-    EXPECT_FALSE(SVGLayoutSupport::IsOverflowHidden(inner_overlay));
-    EXPECT_FALSE(SVGLayoutSupport::IsOverflowHidden(inner_visible));
+    EXPECT_FALSE(svg_layout_support::IsOverflowHidden(inner_auto));
+    EXPECT_FALSE(svg_layout_support::IsOverflowHidden(inner_overlay));
+    EXPECT_FALSE(svg_layout_support::IsOverflowHidden(inner_visible));
   }
 }
 

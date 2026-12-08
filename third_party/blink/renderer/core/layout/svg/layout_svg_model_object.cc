@@ -55,7 +55,8 @@ void LayoutSVGModelObject::MapLocalToAncestor(
     TransformState& transform_state,
     MapCoordinatesFlags flags) const {
   NOT_DESTROYED();
-  SVGLayoutSupport::MapLocalToAncestor(this, ancestor, transform_state, flags);
+  svg_layout_support::MapLocalToAncestor(*this, ancestor, transform_state,
+                                         flags);
 }
 
 void LayoutSVGModelObject::MapAncestorToLocal(
@@ -63,7 +64,8 @@ void LayoutSVGModelObject::MapAncestorToLocal(
     TransformState& transform_state,
     MapCoordinatesFlags flags) const {
   NOT_DESTROYED();
-  SVGLayoutSupport::MapAncestorToLocal(*this, ancestor, transform_state, flags);
+  svg_layout_support::MapAncestorToLocal(*this, ancestor, transform_state,
+                                         flags);
 }
 
 void LayoutSVGModelObject::QuadsInAncestorInternal(
@@ -85,8 +87,8 @@ void LayoutSVGModelObject::AddOutlineRects(OutlineRectCollector& collector,
   NOT_DESTROYED();
   gfx::RectF visual_rect = VisualRectInLocalSVGCoordinates();
   bool was_empty = visual_rect.IsEmpty();
-  SVGLayoutSupport::AdjustWithClipPathAndMask(*this, ObjectBoundingBox(),
-                                              visual_rect);
+  svg_layout_support::AdjustWithClipPathAndMask(*this, ObjectBoundingBox(),
+                                                visual_rect);
   // If visual rect is clipped away then don't add it.
   if (!was_empty && visual_rect.IsEmpty())
     return;
@@ -116,7 +118,7 @@ bool LayoutSVGModelObject::MapToVisualRectInAncestorSpaceInternal(
   PhysicalRect rect = PhysicalRect::FastAndLossyFromRectF(
       transform_state.LastPlanarQuad().BoundingBox());
   // Apply other mappings on local SVG coordinates.
-  bool retval = SVGLayoutSupport::MapToVisualRectInAncestorSpace(
+  bool retval = svg_layout_support::MapToVisualRectInAncestorSpace(
       *this, ancestor, gfx::RectF(rect), rect, visual_rect_flags);
   transform_state.SetQuad(gfx::QuadF(gfx::RectF(rect)));
   return retval;

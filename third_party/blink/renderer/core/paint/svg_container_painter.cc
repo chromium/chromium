@@ -93,7 +93,7 @@ void SVGContainerPainter::Paint(const PaintInfo& paint_info) {
   {
     std::optional<ScopedPaintChunkProperties> scoped_paint_chunk_properties;
     if (layout_svg_container_.IsSVGViewportContainer() &&
-        SVGLayoutSupport::IsOverflowHidden(layout_svg_container_)) {
+        svg_layout_support::IsOverflowHidden(layout_svg_container_)) {
       // TODO(crbug.com/814815): The condition should be a DCHECK, but for now
       // we may paint the object for filters during PrePaint before the
       // properties are ready.

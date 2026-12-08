@@ -294,7 +294,7 @@ static void WriteStyle(StringBuilder& ts, const LayoutObject& object) {
           ValueForLength(style.StrokeDashOffset(), viewport_resolver, style);
       double stroke_width = ValueForLength(
           style.StrokeWidth(), viewport_resolver, style.EffectiveZoom());
-      DashArray dash_array = SVGLayoutSupport::ResolveSVGDashArray(
+      DashArray dash_array = svg_layout_support::ResolveSVGDashArray(
           style.StrokeDashArray(), style, viewport_resolver);
 
       WriteIfNotDefault(ts, "opacity", style.StrokeOpacity(), 1.0f);

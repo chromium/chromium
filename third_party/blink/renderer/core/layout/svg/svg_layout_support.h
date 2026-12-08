@@ -43,71 +43,71 @@ class SVGViewportResolver;
 class StrokeData;
 class TransformState;
 
-class CORE_EXPORT SVGLayoutSupport {
-  STATIC_ONLY(SVGLayoutSupport);
+namespace svg_layout_support {
 
- public:
-  // Helper function determining whether overflow is hidden.
-  static bool IsOverflowHidden(const LayoutObject&);
-  static bool IsOverflowHidden(const ComputedStyle&);
+// Helper function determining whether overflow is hidden.
+CORE_EXPORT bool IsOverflowHidden(const LayoutObject&);
+bool IsOverflowHidden(const ComputedStyle&);
 
-  // Adjusts the visual rect with clipper and masker in local coordinates.
-  static void AdjustWithClipPathAndMask(const LayoutObject& layout_object,
-                                        const gfx::RectF& object_bounding_box,
-                                        gfx::RectF& visual_rect);
+// Adjusts the visual rect with clipper and masker in local coordinates.
+void AdjustWithClipPathAndMask(const LayoutObject& layout_object,
+                               const gfx::RectF& object_bounding_box,
+                               gfx::RectF& visual_rect);
 
-  // Add any contribution from 'stroke' to a text content bounding rect.
-  static gfx::RectF ExtendTextBBoxWithStroke(const LayoutObject&,
-                                             const gfx::RectF& text_bounds);
+// Add any contribution from 'stroke' to a text content bounding rect.
+gfx::RectF ExtendTextBBoxWithStroke(const LayoutObject&,
+                                    const gfx::RectF& text_bounds);
 
-  // Compute the visual rect for the a text content LayoutObject.
-  static gfx::RectF ComputeVisualRectForText(const LayoutObject&,
-                                             const gfx::RectF& text_bounds);
+// Compute the visual rect for the a text content LayoutObject.
+gfx::RectF ComputeVisualRectForText(const LayoutObject&,
+                                    const gfx::RectF& text_bounds);
 
-  // Important functions used by nearly all SVG layoutObjects centralizing
-  // coordinate transformations / visual rect calculations
-  // Applies the object's filters to the given rect.
-  static gfx::RectF ApplyFiltersToRect(const LayoutObject&, const gfx::RectF&);
-  static bool MapToVisualRectInAncestorSpace(
-      const LayoutObject&,
-      const LayoutBoxModelObject* ancestor,
-      const gfx::RectF& local_visual_rect,
-      PhysicalRect& result_rect,
-      VisualRectFlags);
-  static void MapLocalToAncestor(const LayoutObject*,
-                                 const LayoutBoxModelObject* ancestor,
-                                 TransformState&,
-                                 MapCoordinatesFlags);
-  static void MapAncestorToLocal(const LayoutObject&,
-                                 const LayoutBoxModelObject* ancestor,
-                                 TransformState&,
-                                 MapCoordinatesFlags);
+// Important functions used by nearly all SVG layoutObjects centralizing
+// coordinate transformations / visual rect calculations
+// Applies the object's filters to the given rect.
+CORE_EXPORT gfx::RectF ApplyFiltersToRect(const LayoutObject&,
+                                          const gfx::RectF&);
+CORE_EXPORT bool MapToVisualRectInAncestorSpace(
+    const LayoutObject&,
+    const LayoutBoxModelObject* ancestor,
+    const gfx::RectF& local_visual_rect,
+    PhysicalRect& result_rect,
+    VisualRectFlags);
+void MapLocalToAncestor(const LayoutObject&,
+                        const LayoutBoxModelObject* ancestor,
+                        TransformState&,
+                        MapCoordinatesFlags);
+void MapAncestorToLocal(const LayoutObject&,
+                        const LayoutBoxModelObject* ancestor,
+                        TransformState&,
+                        MapCoordinatesFlags);
 
-  // Shared between SVG layoutObjects and resources.
-  static void ApplyStrokeStyleToStrokeData(StrokeData&,
-                                           const ComputedStyle&,
-                                           const LayoutObject&,
-                                           float dash_scale_factor);
+// Shared between SVG layoutObjects and resources.
+void ApplyStrokeStyleToStrokeData(StrokeData&,
+                                  const ComputedStyle&,
+                                  const LayoutObject&,
+                                  float dash_scale_factor);
 
-  static DashArray ResolveSVGDashArray(const SVGDashArray*,
-                                       const ComputedStyle&,
-                                       const SVGViewportResolver&);
+DashArray ResolveSVGDashArray(const SVGDashArray*,
+                              const ComputedStyle&,
+                              const SVGViewportResolver&);
 
-  // Helper method for determining if a LayoutObject marked as text (isText()==
-  // true) can/will be laid out as part of a <text>.
-  static bool IsLayoutableTextNode(const LayoutObject*);
+// Helper method for determining if a LayoutObject marked as text (isText()==
+// true) can/will be laid out as part of a <text>.
+bool IsLayoutableTextNode(const LayoutObject&);
 
-  // Determines whether a svg node should isolate or not based on ComputedStyle.
-  static bool WillIsolateBlendingDescendantsForStyle(const ComputedStyle&);
-  static bool WillIsolateBlendingDescendantsForObject(const LayoutObject*);
-  static bool IsIsolationRequired(const LayoutObject*);
+// Determines whether a svg node should isolate or not based on ComputedStyle.
+bool WillIsolateBlendingDescendantsForStyle(const ComputedStyle&);
+bool WillIsolateBlendingDescendantsForObject(const LayoutObject&);
+bool IsIsolationRequired(const LayoutObject&);
 
-  static float CalculateScreenFontSizeScalingFactor(const LayoutObject*);
+float CalculateScreenFontSizeScalingFactor(const LayoutObject&);
 
-  // This returns a LayoutSVGText or nullptr.
-  static LayoutObject* FindClosestLayoutSVGText(const LayoutObject*,
-                                                const gfx::PointF&);
-};
+// This returns a LayoutSVGText or nullptr.
+CORE_EXPORT LayoutObject* FindClosestLayoutSVGText(const LayoutObject&,
+                                                   const gfx::PointF&);
+
+}  // namespace svg_layout_support
 
 class SubtreeContentTransformScope {
   STACK_ALLOCATED();

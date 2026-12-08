@@ -95,7 +95,7 @@ bool LayoutSVGText::IsChildAllowed(LayoutObject* child,
                                    const ComputedStyle&) const {
   NOT_DESTROYED();
   return child->IsSVGInline() ||
-         (child->IsText() && SVGLayoutSupport::IsLayoutableTextNode(child));
+         (child->IsText() && svg_layout_support::IsLayoutableTextNode(*child));
 }
 
 void LayoutSVGText::AddChild(LayoutObject* child, LayoutObject* before_child) {
@@ -300,7 +300,7 @@ gfx::RectF LayoutSVGText::StrokeBoundingBox() const {
   if (box.IsEmpty()) {
     return gfx::RectF();
   }
-  return SVGLayoutSupport::ExtendTextBBoxWithStroke(*this, box);
+  return svg_layout_support::ExtendTextBBoxWithStroke(*this, box);
 }
 
 gfx::RectF LayoutSVGText::DecoratedBoundingBox() const {
@@ -315,7 +315,7 @@ gfx::RectF LayoutSVGText::VisualRectInLocalSVGCoordinates() const {
   if (box.IsEmpty()) {
     return gfx::RectF();
   }
-  return SVGLayoutSupport::ComputeVisualRectForText(*this, box);
+  return svg_layout_support::ComputeVisualRectForText(*this, box);
 }
 
 void LayoutSVGText::QuadsInAncestorInternal(

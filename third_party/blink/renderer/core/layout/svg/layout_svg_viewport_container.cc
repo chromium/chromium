@@ -98,7 +98,7 @@ bool LayoutSVGViewportContainer::NodeAtPoint(
     HitTestPhase phase) {
   NOT_DESTROYED();
   // Respect the viewport clip which is in parent coordinates.
-  if (SVGLayoutSupport::IsOverflowHidden(*this) &&
+  if (svg_layout_support::IsOverflowHidden(*this) &&
       !result.GetHitTestRequest().IsHitTestVisualOverflow()) {
     TransformedHitTestLocation local_transformed_hit_location(
         hit_test_location, LocalSVGTransform());
@@ -136,8 +136,8 @@ void LayoutSVGViewportContainer::StyleDidChange(
   LayoutSVGTransformableContainer::StyleDidChange(diff, old_style, new_style,
                                                   style_change_context);
 
-  if (old_style && (SVGLayoutSupport::IsOverflowHidden(*old_style) !=
-                    SVGLayoutSupport::IsOverflowHidden(new_style))) {
+  if (old_style && (svg_layout_support::IsOverflowHidden(*old_style) !=
+                    svg_layout_support::IsOverflowHidden(new_style))) {
     // See NeedsOverflowClip() in PaintPropertyTreeBuilder for the reason.
     SetNeedsPaintPropertyUpdate();
   }

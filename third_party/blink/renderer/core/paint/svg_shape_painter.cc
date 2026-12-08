@@ -155,7 +155,7 @@ void SVGShapePainter::PaintShape(const PaintInfo& paint_info) {
           stroke_flags.setAntiAlias(should_anti_alias);
 
           StrokeData stroke_data;
-          SVGLayoutSupport::ApplyStrokeStyleToStrokeData(
+          svg_layout_support::ApplyStrokeStyleToStrokeData(
               stroke_data, style, layout_svg_shape_,
               layout_svg_shape_.DashScaleFactor());
           stroke_data.SetupPaint(&stroke_flags);
@@ -310,8 +310,9 @@ void SVGShapePainter::PaintMarker(const PaintInfo& paint_info,
 
   canvas->save();
   canvas->concat(transform.ToSkM44());
-  if (SVGLayoutSupport::IsOverflowHidden(marker))
+  if (svg_layout_support::IsOverflowHidden(marker)) {
     canvas->clipRect(gfx::RectFToSkRect(marker.Viewport()));
+  }
   PaintRecordBuilder builder(
       paint_info.context,
       paint_info.context.GetPaintController().CurrentFrameOrigin());
