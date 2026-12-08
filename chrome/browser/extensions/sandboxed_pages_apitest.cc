@@ -633,6 +633,89 @@ IN_PROC_BROWSER_TEST_F(SandboxedPagesTest, CaseInsensitiveSandboxedPagePath) {
   }
 }
 
+// Verifies that requesting a sandboxed page using a canonically equivalent
+// Unicode normalization form (e.g. NFD "cafe\xcc\x81.html" when the manifest
+// lists NFC "caf\xc3\xa9.html", or vice versa) is still recognized as a
+// sandboxed page.
+// Regression test for https://crbug.com/548024704.
+IN_PROC_BROWSER_TEST_F(SandboxedPagesTest, UnicodeNormalizedSandboxedPagePath) {
+  // NFC (U+00E9) and NFD ('e' + U+0301) spellings of "café.html" and
+  // "résumé.html".
+  static constexpr char kNfcFile[] = "caf\xc3\xa9.html";
+  static constexpr char kNfdFile[] = "cafe\xcc\x81.html";
+  static constexpr char kNfdUpperFile[] = "CAFE\xcc\x81.html";
+  static constexpr char kNfdManifestFile[] = "re\xcc\x81sume\xcc\x81.html";
+  static constexpr char kNfcRequestFile[] = "r\xc3\xa9sum\xc3\xa9.html";
+
+  static constexpr char kManifest[] =
+      R"({
+           "name": "Unicode normalized sandboxed page test",
+           "version": "0.1",
+           "manifest_version": 3,
+           "sandbox": {
+             "pages": ["caf\u00e9.html", "re\u0301sume\u0301.html"]
+           }
+         })";
+  static constexpr char kSandboxedHtml[] =
+      R"(<html>
+           <head><meta charset="utf-8"></head>
+           <body>Sandboxed Unicode Page</body>
+         </html>)";
+
+  TestExtensionDir test_dir;
+  test_dir.WriteManifest(kManifest);
+  // Write the alternate-normalization files first so that on byte-preserving
+  // filesystems (like Linux) the files exist to be loaded, while on
+  // normalization-insensitive filesystems (macOS APFS/HFS+) the canonical
+  // manifest spelling is written second.
+  test_dir.WriteFile(base::FilePath::FromUTF8Unsafe(kNfdUpperFile).value(),
+                     kSandboxedHtml);
+  test_dir.WriteFile(base::FilePath::FromUTF8Unsafe(kNfdFile).value(),
+                     kSandboxedHtml);
+  test_dir.WriteFile(base::FilePath::FromUTF8Unsafe(kNfcFile).value(),
+                     kSandboxedHtml);
+  test_dir.WriteFile(base::FilePath::FromUTF8Unsafe(kNfcRequestFile).value(),
+                     kSandboxedHtml);
+  test_dir.WriteFile(base::FilePath::FromUTF8Unsafe(kNfdManifestFile).value(),
+                     kSandboxedHtml);
+
+  const Extension* extension = LoadExtension(test_dir.UnpackedPath());
+  ASSERT_TRUE(extension);
+
+  content::WebContents* web_contents = GetActiveWebContents();
+
+  static constexpr const char* kTestPaths[] = {
+      // NFD spelling of NFC manifest entry.
+      "cafe%CC%81.html",
+      // Uppercase NFD spelling of lowercase NFC manifest entry.
+      "CAFE%CC%81.html",
+      // NFC spelling of NFD manifest entry.
+      "r%C3%A9sum%C3%A9.html",
+  };
+
+  for (const char* path : kTestPaths) {
+    SCOPED_TRACE(path);
+    // Deliberately construct the URL directly rather than using
+    // Extension::GetResourceURL() to exercise the raw navigation path.
+    GURL url(extension->url().spec() + path);
+    ASSERT_TRUE(content::NavigateToURL(web_contents, url));
+
+    // Verify that the page loaded successfully and is properly sandboxed: it
+    // should have an opaque ("null") origin, no access to extension APIs, and
+    // not be hosted in a trusted extension process.
+    content::RenderFrameHost* frame_host = web_contents->GetPrimaryMainFrame();
+    ASSERT_TRUE(frame_host);
+    EXPECT_FALSE(frame_host->IsErrorDocument());
+    EXPECT_EQ("Sandboxed Unicode Page",
+              content::EvalJs(web_contents, "document.body.innerText"));
+    EXPECT_EQ("null", frame_host->GetLastCommittedOrigin().Serialize());
+    EXPECT_EQ("undefined",
+              content::EvalJs(web_contents, "typeof chrome.runtime"));
+    EXPECT_FALSE(ProcessMap::Get(profile())->Contains(
+        extension->id(), frame_host->GetProcess()->GetID()));
+  }
+}
+
 // Pages that are sandboxed with the HTML5 `sandbox` attribute are treated
 // differently from pages specified in the "sandbox" attribute in the manifest.
 // These pages *do* get extension APIs.

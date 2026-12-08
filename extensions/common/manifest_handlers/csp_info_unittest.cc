@@ -142,6 +142,47 @@ TEST_F(CSPInfoUnitTest, SandboxedPages) {
   EXPECT_TRUE(
       SandboxedPageInfo::IsSandboxedPage(extension_utf8.get(), "/Café.html"));
 
+  // Regression test for https://crbug.com/548024704.
+  // Unicode normalization variants (NFC vs NFD) should match for sandboxed
+  // pages, since filesystems like APFS/HFS+ treat canonically equivalent
+  // spellings as the same file.
+  // NFD form of "café.html": "cafe" + U+0301 (combining acute accent).
+  static constexpr char kCafeNfdPath[] = "/cafe\xcc\x81.html";
+  static constexpr char kCafeNfdUpperPath[] = "/CAFE\xcc\x81.html";
+  static constexpr char kCafeNfdEncodedPath[] = "/cafe%CC%81.html";
+  EXPECT_EQ(kDefaultSandboxedPageCSP, CSPInfo::GetResourceContentSecurityPolicy(
+                                          extension_utf8.get(), kCafeNfdPath));
+  EXPECT_TRUE(
+      SandboxedPageInfo::IsSandboxedPage(extension_utf8.get(), kCafeNfdPath));
+  EXPECT_TRUE(SandboxedPageInfo::IsSandboxedPage(extension_utf8.get(),
+                                                 kCafeNfdUpperPath));
+  EXPECT_TRUE(SandboxedPageInfo::IsSandboxedPage(extension_utf8.get(),
+                                                 kCafeNfdEncodedPath));
+
+  // Also test the reverse: NFD in manifest, NFC in request.
+  static constexpr char kManifestUtf8NfdSandboxed[] =
+      R"({
+           "name": "UTF-8 NFD Sandboxed Page Test",
+           "manifest_version": 3,
+           "version": "0.1",
+           "sandbox": {
+             "pages": ["cafe\u0301.html"]
+           }
+         })";
+  ManifestData manifest_data_utf8_nfd(
+      base::test::ParseJsonDict(kManifestUtf8NfdSandboxed));
+  scoped_refptr<const Extension> extension_utf8_nfd =
+      LoadAndExpectSuccess(manifest_data_utf8_nfd);
+  static constexpr char kCafeNfcPath[] = "/caf\xc3\xa9.html";
+  static constexpr char kCafeNfcEncodedPath[] = "/caf%C3%A9.html";
+  EXPECT_EQ(kDefaultSandboxedPageCSP,
+            CSPInfo::GetResourceContentSecurityPolicy(extension_utf8_nfd.get(),
+                                                      kCafeNfcPath));
+  EXPECT_TRUE(SandboxedPageInfo::IsSandboxedPage(extension_utf8_nfd.get(),
+                                                 kCafeNfcPath));
+  EXPECT_TRUE(SandboxedPageInfo::IsSandboxedPage(extension_utf8_nfd.get(),
+                                                 kCafeNfcEncodedPath));
+
   const Testcase testcases[] = {
       Testcase("sandboxed_pages_invalid_1.json",
                errors::kInvalidSandboxedPagesList),

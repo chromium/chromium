@@ -11,6 +11,8 @@
 #include <string_view>
 
 #include "base/i18n/case_conversion.h"
+#include "base/i18n/icubridge/icu_bridge.h"
+#include "base/i18n/icubridge/normalizer.h"
 #include "base/strings/escape.h"
 #include "base/strings/pattern.h"
 #include "base/strings/strcat.h"
@@ -665,17 +667,29 @@ bool URLPattern::MatchesPath(std::string_view test, bool case_sensitive) const {
                               base::ToLowerASCII(raw_path_for_matching_));
   }
 
-  // Non-ASCII path: Try unescaped UTF-8 matching using Unicode case folding,
-  // provided both strings are valid UTF-8. If either string contains invalid
-  // UTF-8 byte sequences (such as unescaped non-UTF-8 percent-encoded bytes),
-  // base::UTF8ToUTF16() would replace those invalid bytes with U+FFFD, causing
-  // different invalid byte sequences (e.g. %E1 and %E2) to falsely match.
+  // Non-ASCII path: Try unescaped UTF-8 matching using Unicode canonical
+  // caseless matching (equivalent to Unicode Standard D145: NFD -> case fold
+  // -> NFC), provided both strings are valid UTF-8. Canonical normalization
+  // handles canonically equivalent spellings (e.g. NFC vs NFD on macOS
+  // APFS/HFS+). If either string contains invalid UTF-8 byte sequences (such as
+  // unescaped non-UTF-8 percent-encoded bytes), base::UTF8ToUTF16() would
+  // replace those invalid bytes with U+FFFD, causing different invalid byte
+  // sequences (e.g. %E1 and %E2) to falsely match.
   std::u16string test_u16;
   std::u16string pattern_u16;
   if (base::UTF8ToUTF16(unescaped_test, &test_u16) &&
       base::UTF8ToUTF16(utf8_path_for_matching_, &pattern_u16)) {
-    test_u16 = base::i18n::FoldCase(test_u16);
-    pattern_u16 = base::i18n::FoldCase(pattern_u16);
+    const auto& normalizer = base::i18n::IcuBridge::GetInstance().normalizer();
+    using NormalizationForm =
+        base::i18n::IcuBridge::Normalizer::NormalizationForm;
+    auto canonicalize = [&normalizer](std::u16string_view str) {
+      std::u16string nfd = normalizer.Normalize(NormalizationForm::NFD, str);
+      std::u16string folded = base::i18n::FoldCase(nfd);
+      return normalizer.Normalize(NormalizationForm::NFC, folded);
+    };
+
+    test_u16 = canonicalize(test_u16);
+    pattern_u16 = canonicalize(pattern_u16);
 
     // Check again for the /* ending with the unescaped, canonical case
     // variants.

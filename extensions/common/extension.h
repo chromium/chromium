@@ -196,7 +196,8 @@ class Extension final : public base::RefCountedThreadSafe<Extension> {
 
   // Returns true if the resource matches a pattern in the pattern_set. If
   // `case_sensitive` is false, matching is performed case-insensitively using
-  // Unicode case folding.
+  // Unicode canonical caseless matching (Unicode normalization and case
+  // folding).
   bool ResourceMatches(const URLPatternSet& pattern_set,
                        std::string_view resource,
                        bool case_sensitive) const;

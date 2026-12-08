@@ -1430,6 +1430,42 @@ TEST(ExtensionURLPatternTest, CaseInsensitiveMatch) {
       utf_pattern.MatchesPath("/caf%C3%A9.html", /*case_sensitive=*/false));
   EXPECT_TRUE(
       utf_pattern.MatchesPath("/CAF%C3%89.html", /*case_sensitive=*/false));
+
+  // Unicode canonical normalization (NFC vs NFD) should match when
+  // case_sensitive = false, and remain distinct when case_sensitive = true.
+  // NFD "cafe\xcc\x81.html" ('e' + U+0301) vs NFC "caf\xc3\xa9.html" (U+00E9).
+  EXPECT_FALSE(utf_pattern.MatchesPath("/cafe\xcc\x81.html"));
+  EXPECT_FALSE(utf_pattern.MatchesPath("/cafe%CC%81.html"));
+  EXPECT_TRUE(
+      utf_pattern.MatchesPath("/cafe\xcc\x81.html", /*case_sensitive=*/false));
+  EXPECT_TRUE(
+      utf_pattern.MatchesPath("/cafe%CC%81.html", /*case_sensitive=*/false));
+  EXPECT_TRUE(
+      utf_pattern.MatchesPath("/CAFE\xcc\x81.html", /*case_sensitive=*/false));
+  EXPECT_TRUE(
+      utf_pattern.MatchesPath("/CAFE%CC%81.html", /*case_sensitive=*/false));
+
+  // Reverse direction: NFD in pattern, NFC in test path.
+  URLPattern nfd_pattern(URLPattern::SCHEME_EXTENSION);
+  EXPECT_EQ(URLPattern::ParseResult::kSuccess,
+            nfd_pattern.Parse("chrome-extension://*/cafe\xcc\x81.html"));
+  EXPECT_FALSE(nfd_pattern.MatchesPath("/caf\xc3\xa9.html"));
+  EXPECT_TRUE(
+      nfd_pattern.MatchesPath("/caf\xc3\xa9.html", /*case_sensitive=*/false));
+  EXPECT_TRUE(
+      nfd_pattern.MatchesPath("/caf%C3%A9.html", /*case_sensitive=*/false));
+  EXPECT_TRUE(
+      nfd_pattern.MatchesPath("/CAF%C3%89.html", /*case_sensitive=*/false));
+
+  // Wildcard "/*" suffix with NFC pattern and NFD test path.
+  URLPattern wildcard_nfc_pattern(URLPattern::SCHEME_EXTENSION);
+  EXPECT_EQ(URLPattern::ParseResult::kSuccess,
+            wildcard_nfc_pattern.Parse("chrome-extension://*/caf\xc3\xa9/*"));
+  EXPECT_FALSE(wildcard_nfc_pattern.MatchesPath("/cafe\xcc\x81"));
+  EXPECT_TRUE(wildcard_nfc_pattern.MatchesPath("/cafe\xcc\x81",
+                                               /*case_sensitive=*/false));
+  EXPECT_TRUE(wildcard_nfc_pattern.MatchesPath("/cafe%CC%81/sub.html",
+                                               /*case_sensitive=*/false));
 }
 
 TEST(ExtensionURLPatternTest, PercentEncodedPathMatchesWildcardSuffix) {

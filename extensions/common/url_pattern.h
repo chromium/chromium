@@ -161,7 +161,8 @@ class URLPattern {
 
   // Returns true if this instance matches the specified URL. Always returns
   // false for invalid URLs. If `case_sensitive` is false, path matching is done
-  // case-insensitively using Unicode case folding.
+  // case-insensitively using Unicode canonical caseless matching (Unicode
+  // normalization and case folding).
   bool MatchesURL(const GURL& test) const;
   bool MatchesURL(const GURL& test, bool case_sensitive) const;
 
@@ -179,7 +180,8 @@ class URLPattern {
   bool MatchesHost(const GURL& test) const;
 
   // Returns true if `test` matches our path. If `case_sensitive` is false, path
-  // matching is done case-insensitively using Unicode case folding.
+  // matching is done case-insensitively using Unicode canonical caseless
+  // matching (Unicode normalization and case folding).
   bool MatchesPath(std::string_view test) const;
   bool MatchesPath(std::string_view test, bool case_sensitive) const;
 

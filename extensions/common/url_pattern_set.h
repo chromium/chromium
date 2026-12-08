@@ -125,7 +125,8 @@ class URLPatternSet {
   bool ContainsPattern(const URLPattern& pattern) const;
 
   // Test if the extent contains a URL. If `case_sensitive` is false, path
-  // matching is done case-insensitively using Unicode case folding.
+  // matching is done case-insensitively using Unicode canonical caseless
+  // matching (Unicode normalization and case folding).
   bool MatchesURL(const GURL& url) const;
   bool MatchesURL(const GURL& url, bool case_sensitive) const;
 
