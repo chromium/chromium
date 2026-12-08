@@ -10,6 +10,10 @@
 #include "base/i18n/rtl.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/test/bind.h"
+#include "base/test/scoped_feature_list.h"
+#include "base/test/task_environment.h"
+#include "base/time/time.h"
+#include "chrome/browser/ui/autofill/autofill_suggestion_controller.h"
 #include "chrome/browser/ui/passwords/password_generation_popup_controller.h"
 #include "chrome/browser/ui/passwords/password_generation_popup_view.h"
 #include "chrome/grit/generated_resources.h"
@@ -18,6 +22,7 @@
 #include "components/autofill/core/common/password_generation_util.h"
 #include "components/autofill/core/common/unique_ids.h"
 #include "components/input/native_web_keyboard_event.h"
+#include "components/password_manager/core/browser/features/password_features.h"
 #include "components/password_manager/core/browser/password_form.h"
 #include "components/password_manager/core/browser/password_generation_frame_helper.h"
 #include "components/password_manager/core/browser/password_string.h"
@@ -110,6 +115,10 @@ class MockPasswordGenerationPopupView : public PasswordGenerationPopupView {
 class PasswordGenerationPopupControllerImplTest
     : public ChromeRenderViewHostTestHarness {
  public:
+  PasswordGenerationPopupControllerImplTest()
+      : ChromeRenderViewHostTestHarness(
+            base::test::TaskEnvironment::TimeSource::MOCK_TIME) {}
+
   void SetUp() override;
   void TearDown() override;
 
@@ -148,6 +157,14 @@ class PasswordGenerationPopupControllerImplTest
         PasswordGenerationPopupController::GenerationUIState::kOfferGeneration,
         is_manually_triggered);
     return controller;
+  }
+
+  void PaintPopupAndWaitForThreshold(
+      PasswordGenerationPopupController* controller) {
+    controller->OnPopupPainted();
+    task_environment()->FastForwardBy(
+        autofill::AutofillSuggestionController::
+            kIgnoreEarlyClicksOnSuggestionsDuration);
   }
 
   bool SimulateKeyPress(
@@ -225,6 +242,7 @@ TEST_F(PasswordGenerationPopupControllerImplTest,
 
   EXPECT_CALL(driver(), PreviewGenerationSuggestion(password));
   controller->Show(PasswordGenerationPopupController::kOfferGeneration);
+  PaintPopupAndWaitForThreshold(popup_controller);
 
   EXPECT_CALL(driver(), GeneratedPasswordAccepted(
                             _, autofill::FieldRendererId(100), password));
@@ -326,6 +344,8 @@ TEST_F(PasswordGenerationPopupControllerImplTest, DestroyInPasswordAccepted) {
           /*previous=*/nullptr, ui_data().bounds, ui_data(), weak_driver(),
           /*observer=*/nullptr, web_contents(), main_rfh());
 
+  PaintPopupAndWaitForThreshold(controller.get());
+
   // Destroying the controller in GeneratedPasswordAccepted() should not cause a
   // crash.
   EXPECT_CALL(driver(),
@@ -347,6 +367,7 @@ TEST_F(PasswordGenerationPopupControllerImplTest,
           driver->AsWeakPtr(), /*observer=*/nullptr, web_contents(),
           main_rfh());
   driver.reset();
+  PaintPopupAndWaitForThreshold(controller.get());
 
   controller->PasswordAccepted();
   EXPECT_FALSE(controller);
@@ -412,6 +433,8 @@ TEST_F(PasswordGenerationPopupControllerImplTest,
       PasswordGenerationPopupControllerImpl::GetOrCreate(
           /*previous=*/nullptr, ui_data().bounds, ui_data(), weak_driver(),
           /*observer=*/nullptr, web_contents(), main_rfh());
+
+  PaintPopupAndWaitForThreshold(controller.get());
 
   EXPECT_CALL(driver(),
               GeneratedPasswordAccepted(_, autofill::FieldRendererId(100), _));
@@ -624,6 +647,7 @@ TEST_F(PasswordGenerationPopupControllerImplTest,
        ReturnKeyOnAcceptButtonAcceptsPasswordAndAdvancesFocus) {
   base::WeakPtr<PasswordGenerationPopupControllerImpl> controller =
       ShowOfferGenerationPopup();
+  PaintPopupAndWaitForThreshold(controller.get());
 
   // Enter popup via Down arrow to select Accept button.
   EXPECT_TRUE(SimulateKeyPress(controller, ui::VKEY_DOWN));
@@ -781,6 +805,175 @@ TEST_F(PasswordGenerationPopupControllerImplTest,
       ShowOfferGenerationPopup(/*is_manually_triggered=*/false);
   EXPECT_FALSE(controller->accept_button_selected_for_testing());
   EXPECT_FALSE(controller->cancel_button_selected_for_testing());
+}
+
+TEST_F(PasswordGenerationPopupControllerImplTest,
+       AcceptBlockedBeforePopupPainted) {
+  base::WeakPtr<PasswordGenerationPopupControllerImpl> controller =
+      ShowOfferGenerationPopup();
+  PasswordGenerationPopupController* const popup_controller = controller.get();
+
+  testing::MockFunction<void()> check;
+  {
+    testing::InSequence s;
+    EXPECT_CALL(check, Call);
+    EXPECT_CALL(driver(),
+                GeneratedPasswordAccepted(_, autofill::FieldRendererId(100),
+                                          popup_controller->password()));
+  }
+
+  // No matter how long painting takes, the threshold only starts counting once
+  // the popup has been painted.
+  task_environment()->FastForwardBy(base::Seconds(2));
+  popup_controller->PasswordAccepted();
+  ASSERT_TRUE(controller);
+
+  popup_controller->OnPopupPainted();
+  popup_controller->PasswordAccepted();
+  ASSERT_TRUE(controller);
+
+  task_environment()->FastForwardBy(
+      autofill::AutofillSuggestionController::
+          kIgnoreEarlyClicksOnSuggestionsDuration);
+  check.Call();
+  popup_controller->PasswordAccepted();
+  EXPECT_FALSE(controller);
+}
+
+TEST_F(PasswordGenerationPopupControllerImplTest,
+       AcceptBlockedBeforeThresholdAndAllowedAfter) {
+  base::WeakPtr<PasswordGenerationPopupControllerImpl> controller =
+      ShowOfferGenerationPopup();
+  PasswordGenerationPopupController* const popup_controller = controller.get();
+
+  testing::MockFunction<void()> check;
+  {
+    testing::InSequence s;
+    EXPECT_CALL(check, Call);
+    EXPECT_CALL(driver(),
+                GeneratedPasswordAccepted(_, autofill::FieldRendererId(100),
+                                          popup_controller->password()));
+  }
+
+  popup_controller->OnPopupPainted();
+  popup_controller->PasswordAccepted();
+  ASSERT_TRUE(controller);
+
+  task_environment()->FastForwardBy(base::Milliseconds(100));
+  popup_controller->PasswordAccepted();
+  ASSERT_TRUE(controller);
+
+  task_environment()->FastForwardBy(
+      autofill::AutofillSuggestionController::
+          kIgnoreEarlyClicksOnSuggestionsDuration -
+      base::Milliseconds(101));
+  popup_controller->PasswordAccepted();
+  ASSERT_TRUE(controller);
+
+  task_environment()->FastForwardBy(base::Milliseconds(1));
+  check.Call();
+  popup_controller->PasswordAccepted();
+  EXPECT_FALSE(controller);
+}
+
+TEST_F(PasswordGenerationPopupControllerImplTest,
+       KeyboardReturnBlockedBeforeThresholdAndAllowedAfter) {
+  base::WeakPtr<PasswordGenerationPopupControllerImpl> controller =
+      ShowOfferGenerationPopup();
+  PasswordGenerationPopupController* const popup_controller = controller.get();
+
+  popup_controller->OnPopupPainted();
+  EXPECT_TRUE(SimulateKeyPress(controller, ui::VKEY_DOWN));
+  EXPECT_TRUE(controller->accept_button_selected_for_testing());
+
+  testing::MockFunction<void()> check;
+  {
+    testing::InSequence s;
+    EXPECT_CALL(check, Call);
+    EXPECT_CALL(driver(),
+                GeneratedPasswordAccepted(_, autofill::FieldRendererId(100),
+                                          popup_controller->password()));
+    EXPECT_CALL(driver(), FocusNextFieldAfterPasswords());
+  }
+
+  // Early Return key press is consumed without accepting the password.
+  EXPECT_TRUE(SimulateKeyPress(controller, ui::VKEY_RETURN));
+  ASSERT_TRUE(controller);
+
+  task_environment()->FastForwardBy(
+      autofill::AutofillSuggestionController::
+          kIgnoreEarlyClicksOnSuggestionsDuration);
+  check.Call();
+  EXPECT_TRUE(SimulateKeyPress(controller, ui::VKEY_RETURN));
+  EXPECT_FALSE(controller);
+}
+
+TEST_F(PasswordGenerationPopupControllerImplTest, ReShowResetsAcceptBarrier) {
+  base::WeakPtr<PasswordGenerationPopupControllerImpl> controller =
+      ShowOfferGenerationPopup();
+  PasswordGenerationPopupController* const popup_controller = controller.get();
+
+  PaintPopupAndWaitForThreshold(popup_controller);
+
+  // Re-showing the popup resets the barrier until painted again and the
+  // threshold elapses.
+  EXPECT_TRUE(controller->Show(
+      PasswordGenerationPopupController::GenerationUIState::kOfferGeneration));
+
+  testing::MockFunction<void()> check;
+  {
+    testing::InSequence s;
+    EXPECT_CALL(check, Call);
+    EXPECT_CALL(driver(),
+                GeneratedPasswordAccepted(_, autofill::FieldRendererId(100),
+                                          popup_controller->password()));
+  }
+
+  task_environment()->FastForwardBy(base::Seconds(2));
+  popup_controller->PasswordAccepted();
+  ASSERT_TRUE(controller);
+
+  popup_controller->OnPopupPainted();
+  popup_controller->PasswordAccepted();
+  ASSERT_TRUE(controller);
+
+  task_environment()->FastForwardBy(
+      autofill::AutofillSuggestionController::
+          kIgnoreEarlyClicksOnSuggestionsDuration);
+  check.Call();
+  popup_controller->PasswordAccepted();
+  EXPECT_FALSE(controller);
+}
+
+TEST_F(PasswordGenerationPopupControllerImplTest,
+       AcceptAllowedImmediatelyWhenFeatureDisabled) {
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitAndDisableFeature(
+      features::kPasswordGenerationIgnoreEarlyAccepts);
+
+  base::WeakPtr<PasswordGenerationPopupControllerImpl> controller =
+      ShowOfferGenerationPopup();
+  PasswordGenerationPopupController* const popup_controller = controller.get();
+
+  EXPECT_CALL(driver(),
+              GeneratedPasswordAccepted(_, autofill::FieldRendererId(100),
+                                        popup_controller->password()));
+  popup_controller->PasswordAccepted();
+  EXPECT_FALSE(controller);
+}
+
+TEST_F(PasswordGenerationPopupControllerImplTest,
+       DisableThresholdForTestingAllowsImmediateAccept) {
+  base::WeakPtr<PasswordGenerationPopupControllerImpl> controller =
+      ShowOfferGenerationPopup();
+  PasswordGenerationPopupController* const popup_controller = controller.get();
+  controller->DisableThresholdForTesting(true);
+
+  EXPECT_CALL(driver(),
+              GeneratedPasswordAccepted(_, autofill::FieldRendererId(100),
+                                        popup_controller->password()));
+  popup_controller->PasswordAccepted();
+  EXPECT_FALSE(controller);
 }
 
 }  // namespace password_manager

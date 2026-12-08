@@ -14,6 +14,10 @@
 
 class PasswordGenerationPopupController;
 
+namespace gfx {
+class Canvas;
+}  // namespace gfx
+
 class PasswordGenerationPopupViewViews : public autofill::PopupBaseView,
                                          public PasswordGenerationPopupView {
   METADATA_HEADER(PasswordGenerationPopupViewViews, autofill::PopupBaseView)
@@ -47,7 +51,8 @@ class PasswordGenerationPopupViewViews : public autofill::PopupBaseView,
   // Creates all the children views and adds them into layout.
   void CreateLayoutAndChildren();
 
-  // views:Views implementation.
+  // views::View implementation.
+  void OnPaint(gfx::Canvas* canvas) override;
   gfx::Size CalculatePreferredSize(
       const views::SizeBounds& available_size) const override;
 

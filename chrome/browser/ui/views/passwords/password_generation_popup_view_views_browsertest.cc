@@ -50,6 +50,7 @@ class MockPasswordGenerationPopupController
   // PasswordGenerationPopupController:
   MOCK_METHOD(void, PasswordAccepted, (), (override));
   MOCK_METHOD(void, PasswordRejected, (), (override));
+  MOCK_METHOD(void, OnPopupPainted, (), (override));
   MOCK_METHOD(std::u16string, GetPrimaryAccountEmail, (), (override));
   MOCK_METHOD(GenerationUIState, state, (), (const, override));
   MOCK_METHOD(bool, accept_button_selected, (), (const, override));

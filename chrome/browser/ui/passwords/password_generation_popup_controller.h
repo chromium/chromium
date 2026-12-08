@@ -29,6 +29,11 @@ class PasswordGenerationPopupController
   // Called by the view when the password was rejected.
   virtual void PasswordRejected() = 0;
 
+  // Starts the time measurement that prevents accepting the generated password
+  // too early. If the time measurement is already ongoing or has been made,
+  // this method is a no-op.
+  virtual void OnPopupPainted() = 0;
+
   // Returns the email of current primary account. Returns empty string if no
   // account is signed in.
   virtual std::u16string GetPrimaryAccountEmail() = 0;

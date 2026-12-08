@@ -3,6 +3,7 @@
 // found in the LICENSE file.
 
 #include "base/command_line.h"
+#include "base/memory/weak_ptr.h"
 #include "base/run_loop.h"
 #include "base/strings/stringprintf.h"
 #include "base/strings/utf_string_conversions.h"
@@ -15,6 +16,7 @@
 #include "chrome/browser/password_manager/password_manager_uitest_util.h"
 #include "chrome/browser/password_manager/passwords_navigation_observer.h"
 #include "chrome/browser/profiles/profile.h"
+#include "chrome/browser/ui/passwords/password_generation_popup_controller_impl.h"
 #include "chrome/browser/ui/passwords/password_generation_popup_observer.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
 #include "chrome/test/base/in_process_browser_test.h"
@@ -170,7 +172,16 @@ class PasswordGenerationInteractiveTest
         ->ForwardKeyboardEvent(event);
   }
 
+  void DisableAcceptThreshold() {
+    auto* client = ChromePasswordManagerClient::FromWebContents(WebContents());
+    if (base::WeakPtr<PasswordGenerationPopupControllerImpl> controller =
+            client->generation_popup_controller()) {
+      controller->DisableThresholdForTesting(true);
+    }
+  }
+
   void NavigateToAndAcceptSuggestedPassword() {
+    DisableAcceptThreshold();
     // Down arrow from the unentered state selects the accept button first.
     SendKeyToPopup(ui::VKEY_DOWN);
     SendKeyToPopup(ui::VKEY_RETURN);
@@ -295,6 +306,7 @@ IN_PROC_BROWSER_TEST_F(PasswordGenerationInteractiveTest,
   EXPECT_TRUE(GenerationPopupShowing());
   // When manually triggered, Accept button is selected on show; accept
   // directly.
+  DisableAcceptThreshold();
   SendKeyToPopup(ui::VKEY_RETURN);
 
   // Wait until the password is filled.

@@ -23,7 +23,9 @@
 #include "build/build_config.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/signin/identity_manager_factory.h"
+#include "chrome/browser/ui/autofill/autofill_suggestion_controller.h"
 #include "chrome/browser/ui/autofill/autofill_suggestion_controller_utils.h"
+#include "chrome/browser/ui/autofill/next_idle_barrier.h"
 #include "chrome/browser/ui/passwords/password_generation_popup_controller.h"
 #include "chrome/browser/ui/passwords/password_generation_popup_observer.h"
 #include "chrome/browser/ui/passwords/password_generation_popup_view.h"
@@ -260,6 +262,15 @@ void PasswordGenerationPopupControllerImpl::PasswordAccepted() {
     return;
   }
 
+  // Ignore clicks or key presses immediately after the popup was shown. This
+  // helps prevent accidental or clickjacked acceptances.
+  if (base::FeatureList::IsEnabled(
+          password_manager::features::kPasswordGenerationIgnoreEarlyAccepts) &&
+      (!barrier_for_accepting_ || !barrier_for_accepting_->value()) &&
+      !disable_threshold_for_testing_) {
+    return;
+  }
+
   base::WeakPtr<PasswordGenerationPopupControllerImpl> weak_this = GetWeakPtr();
   if (driver_) {
     // See https://crbug.com/40053471 for when `driver_` might be null due to a
@@ -285,6 +296,17 @@ void PasswordGenerationPopupControllerImpl::PasswordRejected() {
     driver_->GeneratedPasswordRejected();
   }
   HideImpl();
+}
+
+void PasswordGenerationPopupControllerImpl::OnPopupPainted() {
+  if (state_ == kOfferGeneration && !barrier_for_accepting_ &&
+      base::FeatureList::IsEnabled(
+          password_manager::features::kPasswordGenerationIgnoreEarlyAccepts)) {
+    barrier_for_accepting_ =
+        autofill::NextIdleBarrier::CreateNextIdleBarrierWithDelay(
+            autofill::AutofillSuggestionController::
+                kIgnoreEarlyClicksOnSuggestionsDuration);
+  }
 }
 
 void PasswordGenerationPopupControllerImpl::GeneratePasswordValue(
@@ -335,6 +357,8 @@ bool PasswordGenerationPopupControllerImpl::Show(GenerationUIState state,
       fullscreen_blocker_ = std::move(*fullscreen_blocker);
     }
   }
+
+  barrier_for_accepting_.reset();
 
   if (!view_) {
     view_ = PasswordGenerationPopupView::Create(GetWeakPtr());

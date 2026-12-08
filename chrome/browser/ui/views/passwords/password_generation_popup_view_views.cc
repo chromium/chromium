@@ -479,6 +479,13 @@ void PasswordGenerationPopupViewViews::
   GetViewAccessibility().SetIsInvisible(!controller_);
 }
 
+void PasswordGenerationPopupViewViews::OnPaint(gfx::Canvas* canvas) {
+  views::View::OnPaint(canvas);
+  if (controller_) {
+    controller_->OnPopupPainted();
+  }
+}
+
 gfx::Size PasswordGenerationPopupViewViews::CalculatePreferredSize(
     const views::SizeBounds& available_size) const {
   if (controller_->state() ==

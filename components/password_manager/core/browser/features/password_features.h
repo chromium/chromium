@@ -173,6 +173,10 @@ BASE_DECLARE_FEATURE(kPasswordFormClientsideClassifier);
 // showing or accepting password generation popups.
 BASE_DECLARE_FEATURE(kPasswordGenerationDropFullscreenAndCheckPointerLock);
 
+// Kill switch for ignoring early accepts of password generation popups until
+// the popup has been painted and the minimum display duration has elapsed.
+BASE_DECLARE_FEATURE(kPasswordGenerationIgnoreEarlyAccepts);
+
 // Enables logging the content of chrome://password-manager-internals to the
 // terminal.
 BASE_DECLARE_FEATURE(kPasswordManagerLogToTerminal);

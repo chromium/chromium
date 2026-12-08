@@ -8,6 +8,7 @@
 #include <stddef.h>
 
 #include <memory>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -17,6 +18,7 @@
 #include "base/memory/weak_ptr.h"
 #include "base/scoped_observation.h"
 #include "build/build_config.h"
+#include "chrome/browser/ui/autofill/next_idle_barrier.h"
 #include "chrome/browser/ui/autofill/popup_controller_common.h"
 #include "chrome/browser/ui/passwords/password_generation_popup_controller.h"
 #include "components/autofill/core/browser/ui/popup_open_enums.h"
@@ -135,6 +137,9 @@ class PasswordGenerationPopupControllerImpl
 #if defined(UNIT_TEST)
   PasswordGenerationPopupView* view() const { return view_; }
   void SetViewForTesting(PasswordGenerationPopupView* view) { view_ = view; }
+  void DisableThresholdForTesting(bool disable_threshold) {
+    disable_threshold_for_testing_ = disable_threshold;
+  }
   void SelectAcceptButtonForTesting() {
     SelectElement(PasswordGenerationPopupElement::kAcceptButton);
   }
@@ -184,6 +189,7 @@ class PasswordGenerationPopupControllerImpl
   // PasswordGenerationPopupController implementation:
   void PasswordAccepted() override;
   void PasswordRejected() override;
+  void OnPopupPainted() override;
   std::u16string GetPrimaryAccountEmail() override;
   GenerationUIState state() const override;
   bool accept_button_selected() const override;
@@ -247,6 +253,14 @@ class PasswordGenerationPopupControllerImpl
 
   // Fullscreen block held while the popup is showing.
   base::ScopedClosureRunner fullscreen_blocker_;
+
+  // Whether a sufficient amount of time has passed since the popup was painted.
+  // Used to safeguard against accidental or clickjacked acceptances.
+  std::optional<autofill::NextIdleBarrier> barrier_for_accepting_;
+
+  // Override to suppress minimum show thresholds in tests that cannot mock
+  // time (e.g. interactive UI tests).
+  bool disable_threshold_for_testing_ = false;
 
   base::ScopedObservation<zoom::ZoomController, zoom::ZoomObserver>
       zoom_observation_{this};
