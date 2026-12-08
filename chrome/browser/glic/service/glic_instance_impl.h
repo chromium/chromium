@@ -462,8 +462,10 @@ class GlicInstanceImpl : public GlicInstance,
     raw_ptr<tabs::TabInterface> tab;
     base::CallbackListSubscription destruction_subscription;
     base::CallbackListSubscription tab_activation_subscription;
+    base::CallbackListSubscription tab_deactivation_subscription;
     base::CallbackListSubscription tab_detach_subscription;
     base::Time last_active_time;
+    bool had_focus_on_tab_deactivation = false;
   };
 
   void NotifyVisibilityChange();
@@ -500,7 +502,11 @@ class GlicInstanceImpl : public GlicInstance,
       mojom::FreOverride fre_override = mojom::FreOverride::kUnspecified);
   void OnBoundTabDestroyed(tabs::TabInterface* tab);
   void OnBoundTabActivated(tabs::TabInterface* tab);
+  void OnBoundTabWillDeactivate(tabs::TabInterface* tab);
   void OnBoundTabActivatedAsync(base::WeakPtr<tabs::TabInterface> tab);
+  void ReshowSidePanelForActivatedTab(tabs::TabInterface& tab,
+                                      bool prefer_peek,
+                                      bool focus_on_show);
   bool ShouldDoAutomaticActivation() const;
   void OnZeroStateSuggestionsFetched(
       mojom::ZeroStateSuggestionsPtr suggestions,

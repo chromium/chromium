@@ -5,6 +5,7 @@
 #include "chrome/browser/glic/public/widget/glic_side_panel_coordinator_desktop_android.h"
 
 #include "base/android/jni_android.h"
+#include "base/test/test_timeouts.h"
 #include "chrome/browser/actor/actor_keyed_service_factory.h"
 #include "chrome/browser/actor/actor_task.h"
 #include "chrome/browser/glic/android/glic_helper_android.h"
@@ -300,6 +301,58 @@ IN_PROC_BROWSER_TEST_F(GlicSidePanelCoordinatorDesktopAndroidBrowserTest,
             GlicSidePanelCoordinator::State::kShown);
 
   EXPECT_EQ(entry->last_open_trigger(), SidePanelOpenTrigger::kTabChanged);
+}
+
+IN_PROC_BROWSER_TEST_F(GlicSidePanelCoordinatorDesktopAndroidBrowserTest,
+                       FocusRestoredOnTabSwitchBack) {
+  tabs::TabInterface* first_tab = GetTabListInterface()->GetActiveTab();
+  ASSERT_TRUE(
+      content::NavigateToURL(first_tab->GetContents(), GetSimpleTestUrl()));
+  ASSERT_OK_AND_ASSIGN(GlicInstanceImpl * instance, OpenGlicForActiveTab());
+  ASSERT_OK(WaitForGlicClient(instance));
+  ASSERT_OK(WaitUntilGuestIsShowing(instance));
+  ASSERT_OK(FocusGlic(instance));
+
+  CreateAndActivateTab(GetSimpleTestUrl());
+  ASSERT_OK(WaitForSidePanelState(
+      first_tab, GlicSidePanelCoordinator::State::kBackgrounded));
+  ASSERT_OK(RunUntilEqual<bool>(
+      [&]() { return instance->HasFocus(); }, false,
+      "Expected Glic to lose focus when its tab is backgrounded"));
+
+  ActivateTab(first_tab);
+  ASSERT_OK(WaitForSidePanelState(first_tab,
+                                  GlicSidePanelCoordinator::State::kShown));
+  ASSERT_OK(WaitForActiveEmbedderToMatchTab(instance, first_tab));
+  ASSERT_OK(RunUntilEqual<bool>(
+      [&]() { return instance->HasFocus(); }, true,
+      "Expected Glic to regain focus when its tab is activated again"));
+}
+
+IN_PROC_BROWSER_TEST_F(GlicSidePanelCoordinatorDesktopAndroidBrowserTest,
+                       FocusNotStolenOnTabSwitchBack) {
+  tabs::TabInterface* first_tab = GetTabListInterface()->GetActiveTab();
+  ASSERT_TRUE(
+      content::NavigateToURL(first_tab->GetContents(), GetSimpleTestUrl()));
+  ASSERT_OK_AND_ASSIGN(GlicInstanceImpl * instance, OpenGlicForActiveTab());
+  ASSERT_OK(WaitForGlicClient(instance));
+  ASSERT_OK(WaitUntilGuestIsShowing(instance));
+
+  first_tab->GetContents()->Focus();
+  ASSERT_OK(
+      RunUntilEqual<bool>([&]() { return instance->HasFocus(); }, false,
+                          "Expected Glic to lose focus to the tab contents"));
+
+  CreateAndActivateTab(GetSimpleTestUrl());
+  ASSERT_OK(WaitForSidePanelState(
+      first_tab, GlicSidePanelCoordinator::State::kBackgrounded));
+
+  ActivateTab(first_tab);
+  ASSERT_OK(WaitForSidePanelState(first_tab,
+                                  GlicSidePanelCoordinator::State::kShown));
+  ASSERT_OK(WaitForActiveEmbedderToMatchTab(instance, first_tab));
+  WaitForDuration(TestTimeouts::tiny_timeout());
+  EXPECT_FALSE(instance->HasFocus());
 }
 
 }  // namespace glic

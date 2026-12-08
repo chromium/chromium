@@ -160,11 +160,8 @@ bool GlicSidePanelUi::IsShowingOrBackgrounded() const {
 void GlicSidePanelUi::Focus() {
   // When daisy chaining focus request is lost when opening a new tab.
   // Wait a little for things to settle.
-  base::SequencedTaskRunner::GetCurrentDefault()->PostDelayedTask(
-      FROM_HERE,
-      base::BindOnce(&GlicSidePanelUi::SetFocusDelayed,
-                     weak_ptr_factory_.GetWeakPtr()),
-      base::Milliseconds(50));
+  focus_timer_.Start(FROM_HERE, base::Milliseconds(50), this,
+                     &GlicSidePanelUi::SetFocusDelayed);
 }
 
 void GlicSidePanelUi::SetFocusDelayed() {
@@ -372,6 +369,7 @@ void GlicSidePanelUi::OnBrowserWindowActivated(BrowserWindowInterface* bwi) {
 }
 
 void GlicSidePanelUi::OnBrowserWindowDeactivated(BrowserWindowInterface* bwi) {
+  focus_timer_.Stop();
   delegate_->OnEmbedderWindowActivationChanged(false);
 }
 

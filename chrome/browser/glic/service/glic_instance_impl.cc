@@ -9,6 +9,7 @@
 #include <memory>
 #include <optional>
 #include <sstream>
+#include <utility>
 
 #include "base/auto_reset.h"
 #include "base/feature_list.h"
@@ -93,6 +94,7 @@
 #include "net/base/net_errors.h"
 #include "net/base/url_util.h"
 #include "third_party/abseil-cpp/absl/functional/overload.h"
+#include "ui/base/base_window.h"
 #include "ui/base/l10n/l10n_util.h"
 #include "url/url_constants.h"
 
@@ -186,6 +188,28 @@ GetSaasUsageReportingController(Profile* profile) {
 constexpr char kPromotionPagePath[] = "/chrome/ai-innovations/gemini-in-chrome";
 constexpr char kSourceParam[] = "source";
 constexpr char kZssSource[] = "zss";
+
+bool ShouldPreferPeekOnTabActivation(tabs::TabInterface& tab) {
+  auto* coordinator = GlicSidePanelCoordinator::GetForTab(&tab);
+  return !coordinator ||
+         coordinator->state() == GlicSidePanelCoordinator::State::kPeek;
+}
+
+// An automatic reshow must not take focus, unless the panel held focus when
+// the user left this tab. Skip when peeking, in a Split View (where clicking
+// into the inactive split page activates the tab), or in an inactive window,
+// where focusing the panel would expand, steal click focus, or activate the
+// window.
+bool ShouldRestoreFocusOnTabActivation(tabs::TabInterface& tab,
+                                       bool had_focus_on_tab_deactivation,
+                                       bool prefer_peek) {
+  if (!had_focus_on_tab_deactivation || prefer_peek || tab.IsSplit()) {
+    return false;
+  }
+  BrowserWindowInterface* browser = tab.GetBrowserWindowInterface();
+  ui::BaseWindow* window = browser ? browser->GetWindow() : nullptr;
+  return window && window->IsActive();
+}
 }  // namespace
 
 // static
@@ -616,6 +640,16 @@ void GlicInstanceImpl::Show(ShowOptions options) {
     // the stale failure. This is a no-op for a page whose client is up.
     if (options.invocation_source != mojom::InvocationSource::kReshowInactive) {
       host_.ReloadIfNeeded();
+    } else if (options.focus_on_show) {
+      // An automatic reshow that asks for focus (returning to a tab whose
+      // panel held focus) still gets it when the embedder was activated
+      // before this call. Explicit invocations are left alone here so that
+      // invoking Glic at an open panel does not take focus from the page.
+      // TODO(b/594438480): Audit GlicInvokeOptions callers and honor
+      // `focus_on_show` here for every invocation source.
+      if (auto* active_embedder = GetActiveEmbedderForKey(new_key)) {
+        active_embedder->Focus();
+      }
     }
     return;
   }
@@ -752,6 +786,9 @@ void GlicInstanceImpl::CloseInternal(EmbedderKey key,
 }
 
 void GlicInstanceImpl::OnEmbedderClosed(EmbedderKey key) {
+  if (auto* entry = GetEmbedderEntry(key)) {
+    entry->had_focus_on_tab_deactivation = false;
+  }
   if (instance_metrics_.ResetShownState(key)) {
     instance_metrics_.OnClose(IsActiveEmbedder(key));
   }
@@ -1722,12 +1759,23 @@ void GlicInstanceImpl::OnBoundTabDestroyed(tabs::TabInterface* tab) {
 
 void GlicInstanceImpl::OnBoundTabActivated(tabs::TabInterface* tab) {
   if (!ShouldDoAutomaticActivation()) {
+    if (auto* entry = GetEmbedderEntry(GetEmbedderKeyForTab(tab))) {
+      entry->had_focus_on_tab_deactivation = false;
+    }
     return;
   }
   base::SingleThreadTaskRunner::GetCurrentDefault()->PostTask(
       FROM_HERE,
       base::BindOnce(&GlicInstanceImpl::OnBoundTabActivatedAsync,
                      weak_ptr_factory_.GetWeakPtr(), tab->GetWeakPtr()));
+}
+
+void GlicInstanceImpl::OnBoundTabWillDeactivate(tabs::TabInterface* tab) {
+  EmbedderKey key = GetEmbedderKeyForTab(tab);
+  if (auto* entry = GetEmbedderEntry(key)) {
+    entry->had_focus_on_tab_deactivation =
+        IsActiveEmbedder(key) && entry->embedder && entry->embedder->HasFocus();
+  }
 }
 
 void GlicInstanceImpl::OnBoundTabActivatedAsync(
@@ -1739,23 +1787,36 @@ void GlicInstanceImpl::OnBoundTabActivatedAsync(
   if (!tab || !tab->IsActivated()) {
     return;
   }
-  auto* embedder = GetEmbedderForTab(tab.get());
-  if (embedder && embedder->IsShowingOrBackgrounded()) {
-    // Ensure that the side panel in this tab becomes the active embedder.
-    SidePanelShowOptions side_panel_options{*tab};
-    side_panel_options.suppress_opening_animation = true;
-    if (auto* coordinator = GlicSidePanelCoordinator::GetForTab(tab.get())) {
-      side_panel_options.prefer_peek =
-          coordinator->state() == GlicSidePanelCoordinator::State::kPeek;
-    } else {
-      side_panel_options.prefer_peek = true;
-    }
-    side_panel_options.open_trigger = SidePanelOpenTrigger::kTabChanged;
-    ShowOptions show_options{side_panel_options};
-    show_options.invocation_source = mojom::InvocationSource::kReshowInactive;
-    show_options.propagate_to_group = false;
-    Show(show_options);
+  EmbedderKey key = GetEmbedderKeyForTab(tab.get());
+  auto* entry = GetEmbedderEntry(key);
+  if (!entry) {
+    return;
   }
+  const bool had_focus_on_tab_deactivation =
+      std::exchange(entry->had_focus_on_tab_deactivation, false);
+  auto* embedder = entry->embedder.get();
+  if (!embedder || !embedder->IsShowingOrBackgrounded()) {
+    return;
+  }
+
+  const bool prefer_peek = ShouldPreferPeekOnTabActivation(*tab);
+  const bool should_focus = ShouldRestoreFocusOnTabActivation(
+      *tab, had_focus_on_tab_deactivation, prefer_peek);
+  ReshowSidePanelForActivatedTab(*tab, prefer_peek, should_focus);
+}
+
+void GlicInstanceImpl::ReshowSidePanelForActivatedTab(tabs::TabInterface& tab,
+                                                      bool prefer_peek,
+                                                      bool focus_on_show) {
+  SidePanelShowOptions side_panel_options{tab};
+  side_panel_options.suppress_opening_animation = true;
+  side_panel_options.prefer_peek = prefer_peek;
+  side_panel_options.open_trigger = SidePanelOpenTrigger::kTabChanged;
+  ShowOptions show_options{side_panel_options};
+  show_options.invocation_source = mojom::InvocationSource::kReshowInactive;
+  show_options.propagate_to_group = false;
+  show_options.focus_on_show = focus_on_show;
+  Show(show_options);
 }
 
 void GlicInstanceImpl::SwitchConversation(
@@ -1892,6 +1953,9 @@ GlicInstanceImpl::EmbedderEntry& GlicInstanceImpl::BindTab(
                           weak_ptr_factory_.GetWeakPtr()));
   new_entry.tab_activation_subscription = tab->RegisterDidActivate(
       base::BindRepeating(&GlicInstanceImpl::OnBoundTabActivated,
+                          weak_ptr_factory_.GetWeakPtr()));
+  new_entry.tab_deactivation_subscription = tab->RegisterWillDeactivate(
+      base::BindRepeating(&GlicInstanceImpl::OnBoundTabWillDeactivate,
                           weak_ptr_factory_.GetWeakPtr()));
 
   if (pin_on_bind && ShouldPinOnBind(profile_)) {

@@ -9,6 +9,7 @@
 
 #include "base/memory/weak_ptr.h"
 #include "base/time/time.h"
+#include "base/timer/timer.h"
 #include "chrome/browser/glic/common/local_hotkey_manager.h"
 #include "chrome/browser/glic/common/panel_focus_dependent_hotkey_manager.h"
 #include "chrome/browser/glic/common/panel_visibility_dependent_hotkey_manager.h"
@@ -121,6 +122,7 @@ class GlicSidePanelUi
       panel_focus_dependent_hotkey_manager_;
   base::CallbackListSubscription activation_subscription_;
   base::CallbackListSubscription deactivation_subscription_;
+  base::OneShotTimer focus_timer_;
 
   base::ScopedObservation<Host, Host::Observer> host_observation_{this};
   ScopedModalDialogManagerDelegate scoped_modal_dialog_delegate_{this};
