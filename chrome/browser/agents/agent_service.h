@@ -24,14 +24,14 @@ namespace agents {
 
 // Profile-scoped service that tracks enabled extensions declaring the `agent`
 // manifest key, exposing one `Agent` per extension and notifying observers when
-// agents are added or removed. Disabled, blocked, and uninstalled extensions
-// are omitted.
+// agents are added, removed, or updated. Disabled, blocked, and uninstalled
+// extensions are omitted.
 class AgentService : public KeyedService,
                      public extensions::ExtensionRegistryObserver {
  public:
   class Observer : public base::CheckedObserver {
    public:
-    // Called when an agent is added or removed.
+    // Called when an agent is added, removed, or updated.
     virtual void OnAgentsChanged() = 0;
   };
 
@@ -47,6 +47,12 @@ class AgentService : public KeyedService,
   // The returned pointer is invalidated when an agent is added or removed.
   const Agent* GetAgent(const extensions::ExtensionId& extension_id) const;
 
+  // Replaces the conversations for the agent backed by `extension_id`, and
+  // notifies observers if they changed. Returns false if there is no such
+  // agent.
+  bool SetConversations(const extensions::ExtensionId& extension_id,
+                        std::vector<Agent::Conversation> conversations);
+
   // Replaces the agents and notifies observers. Extensions loaded or unloaded
   // afterwards still add and remove agents.
   void SetAgentsForTesting(std::vector<Agent> agents);
@@ -57,6 +63,9 @@ class AgentService : public KeyedService,
  private:
   // Adds an agent for `extension`, keeping `agents_` sorted.
   void AddAgent(const extensions::Extension& extension);
+  // Like GetAgent(), but mutable. Private so that agents can't be changed
+  // without notifying observers.
+  Agent* GetMutableAgent(const extensions::ExtensionId& extension_id);
 
   // KeyedService:
   void Shutdown() override;

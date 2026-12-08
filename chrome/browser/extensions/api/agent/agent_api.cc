@@ -1,0 +1,183 @@
+// Copyright 2026 The Chromium Authors
+// Use of this source code is governed by a BSD-style license that can be
+// found in the LICENSE file.
+
+#include "chrome/browser/extensions/api/agent/agent_api.h"
+
+#include <algorithm>
+#include <cmath>
+#include <cstddef>
+#include <cstdint>
+#include <optional>
+#include <string>
+#include <string_view>
+#include <utility>
+#include <vector>
+
+#include "base/containers/flat_set.h"
+#include "base/i18n/rtl.h"
+#include "base/notreached.h"
+#include "base/strings/string_number_conversions.h"
+#include "base/strings/string_util.h"
+#include "base/strings/utf_string_conversions.h"
+#include "base/time/time.h"
+#include "base/types/expected.h"
+#include "base/types/expected_macros.h"
+#include "chrome/browser/agents/agent.h"
+#include "chrome/browser/agents/agent_service.h"
+#include "chrome/browser/agents/agent_service_factory.h"
+#include "chrome/browser/profiles/profile.h"
+#include "chrome/common/extensions/api/agent.h"
+#include "extensions/common/error_utils.h"
+
+namespace extensions {
+
+namespace {
+
+constexpr size_t kMaxConversations = 100;
+constexpr size_t kMaxIdLength = 256;
+constexpr size_t kMaxTextLength = 256;
+// Largest timestamp representable by an ECMAScript Date (in milliseconds).
+constexpr int64_t kMaxDateMs = 8'640'000'000'000'000;
+
+constexpr char kAgentsNotAvailableError[] = "Agents are not available.";
+constexpr char kTooManyConversationsError[] =
+    "Too many conversations: maximum is *.";
+constexpr char kEmptyIdError[] = "ID must not be empty.";
+constexpr char kDuplicateIdError[] = "Duplicate ID: *.";
+constexpr char kTextTooLongError[] = "* is limited to * characters.";
+constexpr char kEmptyTitleError[] = "Title must not be empty.";
+constexpr char kControlCharacterError[] =
+    "* must not contain control characters.";
+constexpr char kInvalidLastActivityTimeError[] =
+    "lastActivityTime must be between 0 and * milliseconds.";
+
+// Validates an ID chosen by the agent. IDs are opaque and never rendered, so
+// unlike display text they are not sanitized.
+base::expected<std::string, std::string> ParseId(std::string_view input) {
+  if (input.empty()) {
+    return base::unexpected(kEmptyIdError);
+  }
+  // Count UTF-16 code units, like `SanitizeText()` and JavaScript's
+  // `String.length`.
+  if (base::UTF8ToUTF16(input).size() > kMaxIdLength) {
+    return base::unexpected(ErrorUtils::FormatErrorMessage(
+        kTextTooLongError, "ID", base::NumberToString(kMaxIdLength)));
+  }
+  return base::ok(std::string(input));
+}
+
+base::expected<std::u16string, std::string> SanitizeText(
+    std::string_view input,
+    std::string_view field_name) {
+  std::u16string text = base::UTF8ToUTF16(input);
+  if (text.size() > kMaxTextLength) {
+    return base::unexpected(ErrorUtils::FormatErrorMessage(
+        kTextTooLongError, field_name, base::NumberToString(kMaxTextLength)));
+  }
+  // Collapse whitespace before rejecting control characters so whitespace
+  // controls such as \t, \n, \r, \v, \f, and U+0085 are normalized to spaces
+  // rather than rejected.
+  text = base::CollapseWhitespace(text,
+                                  /*trim_sequences_with_line_breaks=*/false);
+  if (std::ranges::any_of(
+          text, [](char16_t c) { return base::IsUnicodeControl(c); })) {
+    return base::unexpected(
+        ErrorUtils::FormatErrorMessage(kControlCharacterError, field_name));
+  }
+  base::i18n::EnsureTerminatedDirectionalFormatting(&text);
+  return text;
+}
+
+agents::Agent::Conversation::Status ToConversationStatus(
+    api::agent::ConversationStatus status) {
+  switch (status) {
+    case api::agent::ConversationStatus::kOngoing:
+      return agents::Agent::Conversation::Status::kOngoing;
+    case api::agent::ConversationStatus::kNeedsHumanInput:
+      return agents::Agent::Conversation::Status::kNeedsHumanInput;
+    case api::agent::ConversationStatus::kFinished:
+      return agents::Agent::Conversation::Status::kFinished;
+    case api::agent::ConversationStatus::kFailed:
+      return agents::Agent::Conversation::Status::kFailed;
+    case api::agent::ConversationStatus::kNone:
+      break;
+  }
+  NOTREACHED();
+}
+
+base::expected<agents::Agent::Conversation, std::string> ParseConversation(
+    const api::agent::Conversation& input) {
+  ASSIGN_OR_RETURN(std::string id, ParseId(input.id));
+  ASSIGN_OR_RETURN(std::u16string title, SanitizeText(input.title, "Title"));
+  if (title.empty()) {
+    return base::unexpected(kEmptyTitleError);
+  }
+
+  std::u16string subtitle;
+  if (input.subtitle) {
+    ASSIGN_OR_RETURN(subtitle, SanitizeText(*input.subtitle, "Subtitle"));
+  }
+
+  if (!std::isfinite(input.last_activity_time) ||
+      input.last_activity_time < 0 || input.last_activity_time > kMaxDateMs) {
+    return base::unexpected(ErrorUtils::FormatErrorMessage(
+        kInvalidLastActivityTimeError, base::NumberToString(kMaxDateMs)));
+  }
+
+  agents::Agent::Conversation conversation;
+  conversation.id = std::move(id);
+  conversation.title = std::move(title);
+  conversation.subtitle = std::move(subtitle);
+  conversation.status = ToConversationStatus(input.status);
+  conversation.last_activity_time =
+      base::Time::FromMillisecondsSinceUnixEpoch(input.last_activity_time);
+  return conversation;
+}
+
+}  // namespace
+
+AgentSetConversationsFunction::AgentSetConversationsFunction() = default;
+AgentSetConversationsFunction::~AgentSetConversationsFunction() = default;
+
+ExtensionFunction::ResponseAction AgentSetConversationsFunction::Run() {
+  EXTENSION_FUNCTION_VALIDATE(extension());
+  std::optional<api::agent::SetConversations::Params> params =
+      api::agent::SetConversations::Params::Create(args());
+  EXTENSION_FUNCTION_VALIDATE(params);
+
+  agents::AgentService* service = agents::AgentServiceFactory::GetForProfile(
+      Profile::FromBrowserContext(browser_context()));
+  if (!service) {
+    return RespondNow(Error(kAgentsNotAvailableError));
+  }
+
+  if (params->conversations.size() > kMaxConversations) {
+    return RespondNow(Error(kTooManyConversationsError,
+                            base::NumberToString(kMaxConversations)));
+  }
+
+  std::vector<agents::Agent::Conversation> conversations;
+  conversations.reserve(params->conversations.size());
+  base::flat_set<std::string_view> ids;
+  for (const api::agent::Conversation& input : params->conversations) {
+    base::expected<agents::Agent::Conversation, std::string> conversation =
+        ParseConversation(input);
+    if (!conversation.has_value()) {
+      return RespondNow(Error(std::move(conversation.error())));
+    }
+    if (!ids.insert(input.id).second) {
+      return RespondNow(Error(kDuplicateIdError, input.id));
+    }
+    conversations.push_back(std::move(*conversation));
+  }
+
+  // AgentService decides which extensions are agents. Don't assume every
+  // enabled extension with the `agent` key is one.
+  if (!service->SetConversations(extension_id(), std::move(conversations))) {
+    return RespondNow(Error(kAgentsNotAvailableError));
+  }
+  return RespondNow(NoArguments());
+}
+
+}  // namespace extensions

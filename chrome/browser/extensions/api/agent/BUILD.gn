@@ -1,0 +1,25 @@
+# Copyright 2026 The Chromium Authors
+# Use of this source code is governed by a BSD-style license that can be
+# found in the LICENSE file.
+
+import("//extensions/buildflags/buildflags.gni")
+
+assert(enable_extensions_core)
+
+source_set("agent") {
+  sources = [
+    "agent_api.cc",
+    "agent_api.h",
+  ]
+
+  public_deps = [ "//extensions/browser" ]
+
+  deps = [
+    "//base",
+    "//base:i18n",
+    "//chrome/browser/agents",
+    "//chrome/browser/profiles:profile",
+    "//chrome/common/extensions/api",
+    "//extensions/common",
+  ]
+}

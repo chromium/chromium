@@ -37,7 +37,13 @@ struct Agent {
     Conversation& operator=(Conversation&&);
     ~Conversation();
 
-    base::Time date;
+    friend bool operator==(const Conversation&, const Conversation&) = default;
+
+    // Identifies the conversation among its agent's conversations. Chosen by
+    // the agent.
+    std::string id;
+    // When the conversation last had activity, such as a new message.
+    base::Time last_activity_time;
     std::u16string title;
     std::u16string subtitle;
     Status status = Status::kOngoing;

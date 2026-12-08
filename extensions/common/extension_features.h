@@ -151,7 +151,8 @@ BASE_DECLARE_FEATURE(kApiDesktopAndroidNativeMessagingBypassExtensionAllowlist);
 // `chrome.sidebar` API.
 BASE_DECLARE_FEATURE(kApiSidebar);
 
-// Controls the availability of the `agent` manifest key.
+// Controls the availability of the `agent` manifest key and the `chrome.agent`
+// API.
 BASE_DECLARE_FEATURE(kApiAgent);
 
 ///////////////////////////////////////////////////////////////////////////////

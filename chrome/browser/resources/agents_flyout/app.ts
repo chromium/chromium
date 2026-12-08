@@ -116,10 +116,10 @@ export class AgentsFlyoutAppElement extends CrLitElement {
     }
   }
 
-  // Returns whether `date` should be shown. The browser leaves the date unset
-  // if the agent didn't provide a valid one. A finite base::Time can still be
-  // outside the range of a JS Date, in which case it decodes to an invalid
-  // Date.
+  // Returns whether `date` should be shown. The browser leaves a conversation's
+  // last activity time unset if it is null or infinite. A finite base::Time can
+  // still be outside the range of a JS Date, in which case it decodes to an
+  // invalid Date.
   protected hasDate_(date: Date|null): date is Date {
     return !!date && !Number.isNaN(date.getTime());
   }

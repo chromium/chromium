@@ -20,8 +20,9 @@ enum ConversationStatus {
 // extension and are untrusted. The page must render the strings only as text
 // (through Lit bindings), never as HTML or URLs.
 struct Conversation {
-  // Unset if the agent didn't provide a valid date.
-  mojo_base.mojom.JSTime? date;
+  // When the conversation last had activity. Unset if the time is null or
+  // infinite.
+  mojo_base.mojom.JSTime? last_activity_time;
   string title;
   string subtitle;
   ConversationStatus status;

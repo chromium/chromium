@@ -39,9 +39,10 @@ agents_flyout::mojom::AgentPtr ToMojo(const agents::Agent& agent) {
   mojo_agent->extension_id = agent.extension_id;
   for (const agents::Agent::Conversation& conversation : agent.conversations) {
     mojo_agent->conversations.push_back(agents_flyout::mojom::Conversation::New(
-        conversation.date.is_null() || conversation.date.is_inf()
+        conversation.last_activity_time.is_null() ||
+                conversation.last_activity_time.is_inf()
             ? std::nullopt
-            : std::make_optional(conversation.date),
+            : std::make_optional(conversation.last_activity_time),
         base::UTF16ToUTF8(conversation.title),
         base::UTF16ToUTF8(conversation.subtitle), ToMojo(conversation.status)));
   }

@@ -16,7 +16,7 @@ import {TestPageHandler} from './test_page_handler.js';
 function createConversation(overrides: Partial<Conversation> = {}):
     Conversation {
   return {
-    date: new Date(),
+    lastActivityTime: new Date(),
     title: 'Title',
     subtitle: 'Subtitle',
     status: ConversationStatus.kOngoing,
@@ -186,8 +186,8 @@ suite('AgentsFlyoutApp', function() {
     const otherDay = new Date(2020, 0, 15, 10, 30);
     await createApp([createAgent({
       conversations: [
-        createConversation({date: today}),
-        createConversation({date: otherDay}),
+        createConversation({lastActivityTime: today}),
+        createConversation({lastActivityTime: otherDay}),
       ],
     })]);
 
@@ -206,11 +206,10 @@ suite('AgentsFlyoutApp', function() {
   test('HidesInvalidDates', async function() {
     await createApp([createAgent({
       conversations: [
-        // The browser leaves the date unset if the agent didn't provide a
-        // valid one.
-        createConversation({date: null}),
+        // The browser leaves the time unset if it is null or infinite.
+        createConversation({lastActivityTime: null}),
         // An invalid Date.
-        createConversation({date: new Date(NaN)}),
+        createConversation({lastActivityTime: new Date(NaN)}),
       ],
     })]);
     assertEquals(2, app.shadowRoot.querySelectorAll('.conversation').length);

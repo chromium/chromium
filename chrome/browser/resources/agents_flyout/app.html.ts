@@ -24,8 +24,8 @@ ${this.agent_?.conversations.length ? html`
           <div class="title">${item.title}</div>
           <div class="subtitle">${item.subtitle}</div>
         </div>
-        ${this.hasDate_(item.date) ? html`
-          <div class="date">${this.formatDate_(item.date)}</div>
+        ${this.hasDate_(item.lastActivityTime) ? html`
+          <div class="date">${this.formatDate_(item.lastActivityTime)}</div>
         ` : nothing}
       </li>
     `)}

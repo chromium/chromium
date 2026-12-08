@@ -49,6 +49,20 @@ const Agent* AgentService::GetAgent(
   return it == agents_.end() ? nullptr : &*it;
 }
 
+bool AgentService::SetConversations(
+    const extensions::ExtensionId& extension_id,
+    std::vector<Agent::Conversation> conversations) {
+  Agent* agent = GetMutableAgent(extension_id);
+  if (!agent) {
+    return false;
+  }
+  if (agent->conversations != conversations) {
+    agent->conversations = std::move(conversations);
+    observers_.Notify(&Observer::OnAgentsChanged);
+  }
+  return true;
+}
+
 void AgentService::SetAgentsForTesting(std::vector<Agent> agents) {
   std::ranges::sort(agents, {}, &Agent::extension_id);
   agents_ = std::move(agents);
@@ -67,6 +81,11 @@ void AgentService::AddAgent(const extensions::Extension& extension) {
   agents_.insert(std::ranges::lower_bound(agents_, extension.id(), {},
                                           &Agent::extension_id),
                  CreateAgent(extension));
+}
+
+Agent* AgentService::GetMutableAgent(
+    const extensions::ExtensionId& extension_id) {
+  return const_cast<Agent*>(GetAgent(extension_id));
 }
 
 void AgentService::Shutdown() {

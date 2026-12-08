@@ -10,7 +10,8 @@ Browser-side scaffolding for agents in Chrome, gated behind
   WebDriver BiDi sessions of a single agent and evaluates their ACL requests.
 - `AgentService` (`agent_service.h`): Profile-scoped `KeyedService` that tracks
   enabled extensions declaring the `agent` manifest key, exposing one `Agent`
-  per extension and notifying observers when the list changes.
+  per extension and notifying observers when agents are added, removed, or
+  updated.
 
 ## Trying it out
 
