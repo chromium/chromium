@@ -633,14 +633,13 @@ class DnsTransactionImpl final : public DnsTransaction {
   AttemptResult MakeAttempt() {
     DCHECK(MoreAttemptsAllowed());
 
-    DnsConfig config = session_->config();
     switch (attempt_mode_) {
       case DnsTransactionFactory::AttemptMode::kHttp:
-        DCHECK(!config.doh_config.servers().empty());
+        DCHECK(!session_->config().doh_config.servers().empty());
         RecordAttemptUma(DnsAttemptType::kHttp);
         return MakeHTTPAttempt();
       case DnsTransactionFactory::AttemptMode::kClassic:
-        DCHECK_GT(config.nameservers.size(), 0u);
+        DCHECK_GT(session_->config().nameservers.size(), 0u);
         return MakeClassicDnsAttempt();
       case DnsTransactionFactory::AttemptMode::kPlatform:
         return MakePlatformAttempt();
