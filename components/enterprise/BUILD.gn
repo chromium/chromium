@@ -207,6 +207,7 @@ source_set("unit_tests") {
 
   sources = [
     "browser/identifiers/profile_id_service_unittest.cc",
+    "browser/reporting/browser_histogram/browser_histogram_event_controller_unittest.cc",
     "browser/reporting/browser_launch/browser_launch_event_controller_unittest.cc",
     "browser/reporting/chrome_profile_request_generator_unittest.cc",
     "browser/reporting/pref_url_list_matcher_unittest.cc",

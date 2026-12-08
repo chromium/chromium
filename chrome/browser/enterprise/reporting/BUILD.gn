@@ -36,6 +36,7 @@ source_set("unit_tests") {
     "//chrome/test/base:testing_browser_process",
     "//components/enterprise:test_support",
     "//components/enterprise/common/proto:extensions_workflow_events_proto_gen",
+    "//components/metrics:metrics_pref_names",
     "//components/policy/core/common:test_support",
     "//components/prefs:test_support",
     "//components/profile_metrics",
