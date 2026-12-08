@@ -71,7 +71,8 @@ class PlatformRuntimeHost {
   void OnRequestTimedOut() VALID_CONTEXT_REQUIRED(sequence_checker_);
 
   // Common recovery for a service that crashed or hung: tear it down and
-  // schedule a relaunch under `launch_backoff_`.
+  // schedule a relaunch under `launch_backoff_`, unless there have been too
+  // many failures in a row.
   void HandleServiceFailure() VALID_CONTEXT_REQUIRED(sequence_checker_);
 
   void Publish(net::HttpRequestHeaders headers)
@@ -86,6 +87,9 @@ class PlatformRuntimeHost {
       GUARDED_BY_CONTEXT(sequence_checker_);
 
   ServiceLauncher service_launcher_ GUARDED_BY_CONTEXT(sequence_checker_);
+
+  // Failures since the service last replied or the component last changed.
+  int consecutive_failures_ GUARDED_BY_CONTEXT(sequence_checker_) = 0;
 
   mojo::Remote<mojom::PlatformRuntimeService> service_
       GUARDED_BY_CONTEXT(sequence_checker_);

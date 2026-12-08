@@ -47,6 +47,14 @@ constexpr net::BackoffEntry::Policy kLaunchBackoffPolicy = {
 // outstanding forever and silently stall every subsequent refresh.
 constexpr base::TimeDelta kProcessHeadersTimeout = base::Seconds(30);
 
+// How many failed launches, crashes or hangs in a row, without a single reply
+// in between, before the host stops relaunching the service until the
+// component changes. On Windows a library that cannot be loaded crashes the
+// utility process before it can reply, and that is not going to change
+// without a new component, so there is no point crashing it every few minutes
+// for the rest of the session.
+constexpr int kMaxConsecutiveFailures = 3;
+
 }  // namespace
 
 PlatformRuntimeHost::PlatformRuntimeHost()
@@ -70,6 +78,7 @@ void PlatformRuntimeHost::OnComponentReady(const base::FilePath& library_path) {
   }
 
   library_path_ = library_path;
+  consecutive_failures_ = 0;
   launch_backoff_.Reset();
   retry_timer_.Stop();
   refresh_timer_.Stop();
@@ -142,6 +151,7 @@ void PlatformRuntimeHost::OnHeadersReceived(
   }
 
   // Clear any accumulated failure backoff now that the service replied.
+  consecutive_failures_ = 0;
   launch_backoff_.Reset();
   // Schedule the next periodic refresh.
   refresh_timer_.Reset();
@@ -171,6 +181,10 @@ void PlatformRuntimeHost::HandleServiceFailure() {
   refresh_timer_.Stop();
   runtime_.reset();
   service_.reset();
+  if (++consecutive_failures_ >= kMaxConsecutiveFailures) {
+    // Wait for OnComponentReady() to supply a new component.
+    return;
+  }
   launch_backoff_.InformOfRequest(/*succeeded=*/false);
   retry_timer_.Start(
       FROM_HERE, launch_backoff_.GetTimeUntilRelease(),
