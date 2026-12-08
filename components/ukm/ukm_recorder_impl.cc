@@ -22,6 +22,7 @@
 #include "base/metrics/histogram_functions.h"
 #include "base/metrics/histogram_macros.h"
 #include "base/metrics/metrics_hashes.h"
+#include "base/numerics/safe_conversions.h"
 #include "base/rand_util.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/strings/string_split.h"
@@ -194,9 +195,11 @@ std::string WebDXFeaturesToStringForDebug(const std::set<int32_t>& features) {
 
 UkmRecorderImpl::UkmRecorderImpl()
     : sampling_seed_(static_cast<uint32_t>(base::RandUint64())) {
-  max_kept_sources_ =
-      static_cast<size_t>(base::GetFieldTrialParamByFeatureAsInt(
-          kUkmFeature, "MaxKeptSources", max_kept_sources_));
+  // Use a local FeatureParam rather than BASE_FEATURE_PARAM (constinit)
+  // because kUkmFeature is defined in another component (dllimport on Windows).
+  const base::FeatureParam<size_t> kMaxKeptSources{
+      &kUkmFeature, "MaxKeptSources", max_kept_sources_};
+  max_kept_sources_ = kMaxKeptSources.Get();
 }
 
 UkmRecorderImpl::~UkmRecorderImpl() = default;
@@ -742,62 +745,72 @@ bool UkmRecorderImpl::ShouldDropEntry(mojom::UkmEntry* entry) {
 
 int UkmRecorderImpl::PruneOldSources(size_t max_kept_sources,
                                      const std::set<SourceId>& pruning_set) {
-  long num_prune_required = recordings_.sources.size() - max_kept_sources;
-  // In either case here, nothing to be done.
-  if (num_prune_required <= 0 || pruning_set.size() == 0)
+  if (recordings_.sources.size() <= max_kept_sources || pruning_set.empty()) {
     return 0;
+  }
+  const size_t num_prune_required =
+      recordings_.sources.size() - max_kept_sources;
 
   // We can prune everything, so let's do that directly.
-  if (static_cast<unsigned long>(num_prune_required) >= pruning_set.size()) {
-    base::TimeTicks pruned_sources_age = base::TimeTicks();
+  if (num_prune_required >= pruning_set.size()) {
+    base::TimeTicks newest_pruned_time = base::TimeTicks::Min();
+    bool pruned_any = false;
     for (const auto& source_id : pruning_set) {
-      auto creation_time = recordings_.sources[source_id]->creation_time();
-      if (creation_time > pruned_sources_age)
-        pruned_sources_age = creation_time;
-
-      recordings_.sources.erase(source_id);
+      auto it = recordings_.sources.find(source_id);
+      if (it == recordings_.sources.end()) {
+        continue;
+      }
+      newest_pruned_time =
+          std::max(newest_pruned_time, it->second->creation_time());
+      recordings_.sources.erase(it);
+      pruned_any = true;
     }
-    base::TimeDelta age_delta = base::TimeTicks::Now() - pruned_sources_age;
-    // Technically the age we return here isn't quite right, this is the age of
-    // the newest element of the pruned set, while we actually want the age of
-    // the last one kept. However it's very unlikely to make a difference in
-    // practice as if all are pruned here, it is very likely we'll need to prune
-    // from the seen set next. Since it would be logically quite a bit more
-    // complex to get this exactly right, it's ok for this to be very slightly
-    // off in an edge case just to keep complexity down.
-    return age_delta.InSeconds();
+    if (!pruned_any) {
+      return 0;
+    }
+    base::TimeDelta age_delta = base::TimeTicks::Now() - newest_pruned_time;
+    return base::saturated_cast<int>(
+        std::max<int64_t>(0, age_delta.InSeconds()));
   }
 
   // In this case we cannot prune everything, so we will select only the oldest
   // sources to prune.
 
-  // Build a list of timestamp->source pairs for all source we consider for
+  // Build a list of timestamp->source pairs for all sources we consider for
   // pruning.
   std::vector<std::pair<base::TimeTicks, SourceId>> timestamp_source_id_pairs;
   timestamp_source_id_pairs.reserve(pruning_set.size());
   for (const auto& source_id : pruning_set) {
-    auto creation_time = recordings_.sources[source_id]->creation_time();
-    timestamp_source_id_pairs.emplace_back(
-        std::make_pair(creation_time, source_id));
+    auto it = recordings_.sources.find(source_id);
+    if (it != recordings_.sources.end()) {
+      timestamp_source_id_pairs.emplace_back(it->second->creation_time(),
+                                             source_id);
+    }
+  }
+  if (timestamp_source_id_pairs.empty()) {
+    return 0;
   }
 
-  // Partially sort so that the last |num_prune_required| elements are the
-  // newest.
-  std::nth_element(timestamp_source_id_pairs.begin(),
-                   timestamp_source_id_pairs.end() - num_prune_required,
+  const size_t num_to_prune =
+      std::min(num_prune_required, timestamp_source_id_pairs.size());
+  // Partition so the |num_to_prune| oldest sources are in
+  // [begin, newest_pruned_it], with the newest pruned source at
+  // |newest_pruned_it|, and the remaining newer sources follow it.
+  const auto newest_pruned_it =
+      timestamp_source_id_pairs.begin() + (num_to_prune - 1);
+  std::nth_element(timestamp_source_id_pairs.begin(), newest_pruned_it,
                    timestamp_source_id_pairs.end());
 
-  // Actually prune |num_prune_required| sources.
-  for (int i = 0; i < num_prune_required; i++) {
-    auto source_id = timestamp_source_id_pairs[i].second;
-    recordings_.sources.erase(source_id);
+  // Actually prune |num_to_prune| oldest sources.
+  for (size_t i = 0; i < num_to_prune; ++i) {
+    recordings_.sources.erase(timestamp_source_id_pairs[i].second);
   }
 
   base::TimeDelta pruned_sources_age =
-      base::TimeTicks::Now() -
-      (timestamp_source_id_pairs.end() - (num_prune_required + 1))->first;
+      base::TimeTicks::Now() - newest_pruned_it->first;
 
-  return pruned_sources_age.InSeconds();
+  return base::saturated_cast<int>(
+      std::max<int64_t>(0, pruned_sources_age.InSeconds()));
 }
 
 void UkmRecorderImpl::UpdateSourceURL(SourceId source_id,

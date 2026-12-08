@@ -8,7 +8,9 @@
 
 #include "base/functional/bind.h"
 #include "base/metrics/metrics_hashes.h"
+#include "base/test/scoped_feature_list.h"
 #include "base/test/task_environment.h"
+#include "base/time/time.h"
 #include "components/metrics/metrics_reporting_choice_service.h"
 #include "components/ukm/scheme_constants.h"
 #include "components/ukm/test_ukm_recorder.h"
@@ -32,7 +34,10 @@ class TestUkmRecorderImpl : public UkmRecorderImpl {
   TestUkmRecorderImpl() = default;
   ~TestUkmRecorderImpl() override = default;
 
+  using UkmRecorderImpl::PruneOldSources;
   using UkmRecorderImpl::RecordNavigation;
+  using UkmRecorderImpl::StoreRecordingsInReport;
+  using UkmRecorderImpl::UpdateSourceURL;
 
   bool ShouldUseMetricsConsentRestructure() const override {
     return metrics::MetricsReportingChoiceService::
@@ -982,5 +987,201 @@ TEST(UkmRecorderImplTest, StoreDownsamplingParametersInReport) {
   EXPECT_THAT(report.downsampling_rates(),
               testing::Contains(MatchesDownsamplingRate(
                   base::HashMetricName("My.OtherEvent"), 30)));
+}
+
+TEST(UkmRecorderImplTest, PruneOldSources) {
+  struct SourceSpec {
+    int64_t raw_id;
+    int created_at_sec;
+  };
+  struct TestCase {
+    const char* name;
+    const char* max_kept_sources;
+    std::vector<SourceSpec> sources;
+    int flush_at_sec;
+    int expected_age_sec;
+    std::vector<int64_t> expected_kept_raw_ids;  // In ascending SourceId order.
+  };
+
+  const GURL kUrl("https://example.com/");
+  const std::vector<TestCase> kCases = {
+      {"Empty", "3", {}, 0, 0, {}},
+      {"BelowLimit", "3", {{1, 0}, {2, 10}}, 20, 0, {1, 2}},
+      {"AtLimit", "3", {{1, 0}, {2, 10}, {3, 20}}, 30, 0, {1, 2, 3}},
+      // K = 7 > M / 2 = 5 with non-monotonic IDs; newest pruned is 80 @ 60s.
+      {"MajorityUnsorted",
+       "3",
+       {{50, 0},
+        {10, 10},
+        {90, 20},
+        {30, 30},
+        {70, 40},
+        {20, 50},
+        {80, 60},
+        {40, 70},
+        {60, 80},
+        {100, 90}},
+       95,
+       35,
+       {40, 60, 100}},
+      // K = 2 < M / 2 = 3 with descending IDs; newest pruned is 50 @ 10s.
+      {"MinorityDescending",
+       "4",
+       {{60, 0}, {50, 10}, {40, 20}, {30, 30}, {20, 40}, {10, 50}},
+       57,
+       47,
+       {10, 20, 30, 40}},
+      // K = 1; single oldest is 30 @ 0s.
+      {"PruneOne",
+       "4",
+       {{30, 0}, {10, 10}, {50, 20}, {20, 30}, {40, 40}},
+       45,
+       45,
+       {10, 20, 40, 50}},
+      // K = M - 1; newest pruned is 20 @ 30s, keeps only 40 @ 40s.
+      {"KeepOne",
+       "1",
+       {{30, 0}, {10, 10}, {50, 20}, {20, 30}, {40, 40}},
+       45,
+       15,
+       {40}},
+      // MaxKeptSources = 0; prunes all, newest pruned is 20 @ 20s.
+      {"PruneAll", "0", {{30, 0}, {10, 10}, {20, 20}}, 32, 12, {}},
+      // Duplicate creation_time straddling K - 1 breaks ties by SourceId:
+      // 50@0s and {20, 30}@10s evicted; 40@10s and 10@20s kept.
+      {"DuplicateTimestampsTieBreak",
+       "2",
+       {{50, 0}, {40, 10}, {20, 10}, {30, 10}, {10, 20}},
+       25,
+       15,
+       {10, 40}},
+  };
+
+  for (const auto& tc : kCases) {
+    SCOPED_TRACE(tc.name);
+    base::test::ScopedFeatureList feature_list;
+    feature_list.InitAndEnableFeatureWithParameters(
+        kUkmFeature, {{"MaxKeptSources", tc.max_kept_sources}});
+    base::test::TaskEnvironment task_environment(
+        base::test::TaskEnvironment::TimeSource::MOCK_TIME);
+
+    TestUkmRecorderImpl impl;
+    impl.EnableRecording();
+    impl.UpdateRecording({MSBB});
+
+    int elapsed_sec = 0;
+    for (const auto& src : tc.sources) {
+      ASSERT_GE(src.created_at_sec, elapsed_sec);
+      if (src.created_at_sec > elapsed_sec) {
+        task_environment.FastForwardBy(
+            base::Seconds(src.created_at_sec - elapsed_sec));
+        elapsed_sec = src.created_at_sec;
+      }
+      impl.UpdateSourceURL(
+          ConvertToSourceId(src.raw_id, SourceIdType::NAVIGATION_ID), kUrl);
+    }
+    ASSERT_GE(tc.flush_at_sec, elapsed_sec);
+    if (tc.flush_at_sec > elapsed_sec) {
+      task_environment.FastForwardBy(
+          base::Seconds(tc.flush_at_sec - elapsed_sec));
+    }
+
+    Report report;
+    impl.StoreRecordingsInReport(&report);
+
+    EXPECT_EQ(static_cast<int>(tc.sources.size()), report.sources_size());
+    EXPECT_EQ(static_cast<int>(tc.expected_kept_raw_ids.size()),
+              report.source_counts().deferred_sources());
+    EXPECT_EQ(tc.expected_age_sec,
+              report.source_counts().pruned_sources_age_seconds());
+    std::vector<SourceId> expected_kept_ids;
+    for (int64_t raw_id : tc.expected_kept_raw_ids) {
+      expected_kept_ids.push_back(
+          ConvertToSourceId(raw_id, SourceIdType::NAVIGATION_ID));
+    }
+    std::vector<SourceId> actual_kept_ids;
+    for (const auto& [id, _] : impl.sources_for_testing()) {
+      actual_kept_ids.push_back(id);
+    }
+    EXPECT_EQ(expected_kept_ids, actual_kept_ids);
+  }
+}
+
+TEST(UkmRecorderImplTest,
+     PruneOldSourcesNegativeMaxKeptSourcesFallsBackToDefault) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndEnableFeatureWithParameters(kUkmFeature,
+                                                  {{"MaxKeptSources", "-1"}});
+  base::test::TaskEnvironment task_environment(
+      base::test::TaskEnvironment::TimeSource::MOCK_TIME);
+
+  TestUkmRecorderImpl impl;
+  impl.EnableRecording();
+  impl.UpdateRecording({MSBB});
+
+  const GURL kUrl("https://example.com/");
+  for (int i = 1; i <= 105; ++i) {
+    impl.UpdateSourceURL(ConvertToSourceId(i, SourceIdType::NAVIGATION_ID),
+                         kUrl);
+    task_environment.FastForwardBy(base::Seconds(1));
+  }
+
+  // Negative MaxKeptSources is rejected by FeatureParam<size_t>, falling back
+  // to the default of 100 (evicting the 5 oldest; newest pruned is #5 at t=4s,
+  // flush at t=105s -> age 101s).
+  Report report;
+  impl.StoreRecordingsInReport(&report);
+  EXPECT_EQ(100, report.source_counts().deferred_sources());
+  EXPECT_EQ(101, report.source_counts().pruned_sources_age_seconds());
+  EXPECT_EQ(100u, impl.sources_for_testing().size());
+  EXPECT_FALSE(impl.sources_for_testing().contains(
+      ConvertToSourceId(5, SourceIdType::NAVIGATION_ID)));
+  EXPECT_TRUE(impl.sources_for_testing().contains(
+      ConvertToSourceId(6, SourceIdType::NAVIGATION_ID)));
+}
+
+TEST(UkmRecorderImplTest, PruneOldSourcesIgnoresMissingIds) {
+  base::test::TaskEnvironment task_environment(
+      base::test::TaskEnvironment::TimeSource::MOCK_TIME);
+
+  TestUkmRecorderImpl impl;
+  impl.EnableRecording();
+  impl.UpdateRecording({MSBB});
+
+  const GURL kUrl("https://example.com/");
+  const SourceId id1 = ConvertToSourceId(1, SourceIdType::NAVIGATION_ID);
+  const SourceId id2 = ConvertToSourceId(2, SourceIdType::NAVIGATION_ID);
+  const SourceId id3 = ConvertToSourceId(3, SourceIdType::NAVIGATION_ID);
+  const SourceId missing1 = ConvertToSourceId(100, SourceIdType::NAVIGATION_ID);
+  const SourceId missing2 = ConvertToSourceId(101, SourceIdType::NAVIGATION_ID);
+
+  impl.UpdateSourceURL(id1, kUrl);
+  task_environment.FastForwardBy(base::Seconds(10));
+  impl.UpdateSourceURL(id2, kUrl);
+  task_environment.FastForwardBy(base::Seconds(10));
+  impl.UpdateSourceURL(id3, kUrl);
+  task_environment.FastForwardBy(base::Seconds(30));
+
+  // Partial-prune branch (num_prune_required=1 < pruning_set.size()=4) with
+  // missing IDs.
+  EXPECT_EQ(50, impl.PruneOldSources(/*max_kept_sources=*/2,
+                                     {id1, id2, missing1, missing2}));
+  EXPECT_EQ(2u, impl.sources_for_testing().size());
+  EXPECT_FALSE(impl.sources_for_testing().contains(id1));
+  EXPECT_TRUE(impl.sources_for_testing().contains(id2));
+  EXPECT_TRUE(impl.sources_for_testing().contains(id3));
+
+  // Prune-all branch (num_prune_required=2 >= pruning_set.size()=2) with a
+  // missing ID.
+  EXPECT_EQ(40, impl.PruneOldSources(/*max_kept_sources=*/0, {id2, missing1}));
+  EXPECT_EQ(1u, impl.sources_for_testing().size());
+  EXPECT_TRUE(impl.sources_for_testing().contains(id3));
+
+  // Prune-all and partial-prune branches with only missing IDs are safe no-ops.
+  EXPECT_EQ(0, impl.PruneOldSources(/*max_kept_sources=*/0, {missing1}));
+  EXPECT_EQ(0,
+            impl.PruneOldSources(/*max_kept_sources=*/0, {missing1, missing2}));
+  EXPECT_EQ(1u, impl.sources_for_testing().size());
+  EXPECT_TRUE(impl.sources_for_testing().contains(id3));
 }
 }  // namespace ukm
