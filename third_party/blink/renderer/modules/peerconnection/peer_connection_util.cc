@@ -6,6 +6,7 @@
 
 #include <cmath>
 
+#include "base/feature_list.h"
 #include "base/notreached.h"
 #include "base/time/time.h"
 #include "third_party/blink/renderer/core/dom/dom_high_res_time_stamp.h"
@@ -15,11 +16,20 @@
 #include "third_party/blink/renderer/core/timing/performance.h"
 #include "third_party/blink/renderer/core/timing/worker_global_scope_performance.h"
 #include "third_party/blink/renderer/core/workers/worker_global_scope.h"
+#include "third_party/blink/renderer/modules/mediastream/media_timestamp_clamper.h"
 #include "third_party/blink/renderer/platform/wtf/casting.h"
 #include "third_party/blink/renderer/platform/wtf/text/ascii_ctype.h"
 #include "third_party/blink/renderer/platform/wtf/wtf_size_t.h"
 
 namespace blink {
+
+// Encoded frame timestamps must not share clamping state with
+// `performance.now()`, so they use the dedicated media clamper, like media
+// timestamps elsewhere.
+BASE_FEATURE(kRTCEncodedFrameDedicatedMediaTimestampClamper,
+             base::FEATURE_ENABLED_BY_DEFAULT);
+BASE_FEATURE(kRTCEncodedFrameCoarsenTimeOrigin,
+             base::FEATURE_ENABLED_BY_DEFAULT);
 
 namespace {
 
@@ -42,9 +52,9 @@ DOMHighResTimeStamp RTCEncodedFrameTimestampFromUnixRealClock(
     ExecutionContext* context,
     base::TimeDelta time_since_unix_epoch) {
   Performance* performance = GetPerformanceFromExecutionContext(context);
-  return Performance::ClampTimeResolution(
-      time_since_unix_epoch - base::Milliseconds(performance->timeOrigin()),
-      performance->CrossOriginIsolatedCapability());
+  return CalculateRTCEncodedFrameTimeDelta(
+      context,
+      time_since_unix_epoch - base::Milliseconds(performance->timeOrigin()));
 }
 
 }  // namespace
@@ -62,9 +72,19 @@ DOMHighResTimeStamp RTCEncodedFrameTimestampFromCaptureTimeInfo(
     ExecutionContext* context,
     CaptureTimeInfo capture_time_info) {
   switch (capture_time_info.clock_type) {
-    case CaptureTimeInfo::ClockType::kTimeTicks:
-      return RTCTimeStampFromTimeTicks(
-          context, base::TimeTicks() + capture_time_info.capture_time);
+    case CaptureTimeInfo::ClockType::kTimeTicks: {
+      const base::TimeTicks capture_time =
+          base::TimeTicks() + capture_time_info.capture_time;
+      if (base::FeatureList::IsEnabled(
+              kRTCEncodedFrameDedicatedMediaTimestampClamper)) {
+        Performance* performance = GetPerformanceFromExecutionContext(context);
+        return MediaMonotonicTimeToRelativeTimeDelta(
+                   performance->GetTimeOriginInternal(), capture_time,
+                   performance->CrossOriginIsolatedCapability())
+            .InMillisecondsF();
+      }
+      return RTCTimeStampFromTimeTicks(context, capture_time);
+    }
     case CaptureTimeInfo::ClockType::kNtpRealClock:
       base::TimeDelta time_since_unix_epoch =
           capture_time_info.capture_time - kNtpUnixEpochOffset;
@@ -80,6 +100,13 @@ base::TimeDelta RTCEncodedFrameTimestampToCaptureTime(
   Performance* performance = GetPerformanceFromExecutionContext(context);
   switch (clock_type) {
     case CaptureTimeInfo::ClockType::kTimeTicks:
+      if (base::FeatureList::IsEnabled(kRTCEncodedFrameCoarsenTimeOrigin)) {
+        // Coarsen the time origin before adding the page-supplied timestamp.
+        return ClampPerformanceTimeResolutionAsTimeDelta(
+                   performance->GetTimeOriginInternal().since_origin(),
+                   performance->CrossOriginIsolatedCapability()) +
+               base::Milliseconds(timestamp);
+      }
       return (performance->GetTimeOriginInternal() +
               base::Milliseconds(timestamp))
           .since_origin();
@@ -92,9 +119,16 @@ base::TimeDelta RTCEncodedFrameTimestampToCaptureTime(
 DOMHighResTimeStamp CalculateRTCEncodedFrameTimeDelta(
     ExecutionContext* context,
     base::TimeDelta time_delta) {
-  return Performance::ClampTimeResolution(
-      time_delta, GetPerformanceFromExecutionContext(context)
-                      ->CrossOriginIsolatedCapability());
+  const bool is_cross_origin_isolated =
+      GetPerformanceFromExecutionContext(context)
+          ->CrossOriginIsolatedCapability();
+  if (base::FeatureList::IsEnabled(
+          kRTCEncodedFrameDedicatedMediaTimestampClamper)) {
+    return ClampMediaTimeResolutionAsTimeDelta(time_delta,
+                                               is_cross_origin_isolated)
+        .InMillisecondsF();
+  }
+  return Performance::ClampTimeResolution(time_delta, is_cross_origin_isolated);
 }
 
 double ToLinearAudioLevel(uint8_t audio_level_dbov) {

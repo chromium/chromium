@@ -7,6 +7,7 @@
 
 #include <stdint.h>
 
+#include "base/feature_list.h"
 #include "base/time/time.h"
 #include "third_party/blink/renderer/core/dom/dom_high_res_time_stamp.h"
 #include "third_party/blink/renderer/core/execution_context/execution_context.h"
@@ -14,6 +15,15 @@
 #include "third_party/blink/renderer/platform/wtf/text/wtf_string.h"
 
 namespace blink {
+
+// Kill switch for coarsening encoded frame timestamps with the dedicated media
+// `TimeClamper`.
+MODULES_EXPORT BASE_DECLARE_FEATURE(
+    kRTCEncodedFrameDedicatedMediaTimestampClamper);
+
+// Kill switch for coarsening the time origin with Performance's `TimeClamper`
+// in `RTCEncodedFrameTimestampToCaptureTime()`.
+MODULES_EXPORT BASE_DECLARE_FEATURE(kRTCEncodedFrameCoarsenTimeOrigin);
 
 // This structure represents a capture time as a timestamp together with the
 // type of clock from where there timestamp comes.
@@ -36,11 +46,18 @@ struct CaptureTimeInfo {
   ClockType clock_type;
 };
 
-// Returns a DOMHighResTimeStamp relative to Performance.timeOrigin.
+// Returns a DOMHighResTimeStamp relative to Performance.timeOrigin, coarsened
+// with the same clamper as `performance.now()`. Use this only for trusted
+// clock readings (e.g. `base::TimeTicks::Now()` or a packet receive time). For
+// a timestamp that a page or peer can choose, use
+// `RTCEncodedFrameTimestampFromCaptureTimeInfo()`.
 MODULES_EXPORT DOMHighResTimeStamp RTCTimeStampFromTimeTicks(ExecutionContext*,
                                                              base::TimeTicks);
 
-// Returns a DOMHighResTimeStamp relative to Performance.timeOrigin.
+// Returns a DOMHighResTimeStamp relative to Performance.timeOrigin for an
+// encoded frame capture time. Capture times can be chosen by a page or peer,
+// so they are coarsened with the dedicated media clamper and do not share
+// clamping state with `performance.now()`.
 MODULES_EXPORT DOMHighResTimeStamp
 RTCEncodedFrameTimestampFromCaptureTimeInfo(ExecutionContext*, CaptureTimeInfo);
 

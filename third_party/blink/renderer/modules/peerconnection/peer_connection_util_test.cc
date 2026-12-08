@@ -8,11 +8,15 @@
 #include <ctime>
 #include <vector>
 
+#include "base/test/scoped_feature_list.h"
 #include "base/time/time.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/blink/renderer/bindings/core/v8/v8_binding_for_testing.h"
 #include "third_party/blink/renderer/core/dom/dom_high_res_time_stamp.h"
 #include "third_party/blink/renderer/core/timing/dom_window_performance.h"
+#include "third_party/blink/renderer/core/timing/performance.h"
+#include "third_party/blink/renderer/core/timing/time_clamper.h"
+#include "third_party/blink/renderer/modules/mediastream/media_timestamp_clamper.h"
 #include "third_party/blink/renderer/platform/testing/task_environment.h"
 
 namespace blink {
@@ -27,6 +31,34 @@ base::TimeTicks GetTimeOriginTimeTicks(V8TestingScope& v8_scope) {
 DOMHighResTimeStamp GetTimeOriginNtp(V8TestingScope& v8_scope) {
   return DOMWindowPerformance::performance(v8_scope.GetWindow())->timeOrigin() +
          2208988800000.0;
+}
+
+constexpr base::TimeDelta kNtpUnixEpochOffset =
+    base::Milliseconds(2208988800000);
+constexpr base::TimeDelta kSampleUnixTime = base::Seconds(1'700'000'000);
+constexpr DOMHighResTimeStamp kSampleCaptureTimeMs = 123.456;
+constexpr base::TimeTicks kOffGridTimeOrigin =
+    base::TimeTicks() + base::Seconds(100) + base::Microseconds(37);
+constexpr int kNumBuckets = 64;
+
+// Returns a value in the middle of the `bucket`-th clamping bucket after 10 s.
+base::TimeDelta MidBucketOffset(int bucket) {
+  static constexpr base::TimeDelta kResolution =
+      base::Microseconds(TimeClamper::kCoarseResolutionMicroseconds);
+  return base::Seconds(10) + bucket * kResolution + kResolution / 2;
+}
+
+Performance* GetPerformance(V8TestingScope& v8_scope) {
+  return DOMWindowPerformance::performance(v8_scope.GetWindow());
+}
+
+// Sets an off-grid time origin and converts `kSampleCaptureTimeMs` back to a
+// `kTimeTicks` capture time.
+base::TimeDelta SampleCaptureTimeWithOffGridOrigin(V8TestingScope& v8_scope) {
+  GetPerformance(v8_scope)->ResetTimeOriginForTesting(kOffGridTimeOrigin);
+  return RTCEncodedFrameTimestampToCaptureTime(
+      v8_scope.GetExecutionContext(), kSampleCaptureTimeMs,
+      CaptureTimeInfo::ClockType::kTimeTicks);
 }
 
 }  // namespace
@@ -166,6 +198,104 @@ TEST(PeerConnectionUtilTest, IsValidRid) {
   EXPECT_FALSE(IsValidRid(String(u"(╯°□°)╯︵ ┻━┻")));
   EXPECT_TRUE(IsValidRid(String(std::string(16, 'a'))));
   EXPECT_FALSE(IsValidRid(String(std::string(17, 'a'))));
+}
+
+TEST(PeerConnectionUtilTest, EncodedFrameTimestampsUseDedicatedMediaClamper) {
+  test::TaskEnvironment task_environment;
+  V8TestingScope v8_scope;
+  ExecutionContext* context = v8_scope.GetExecutionContext();
+  Performance* performance = GetPerformance(v8_scope);
+  const base::TimeTicks time_origin = performance->GetTimeOriginInternal();
+
+  // Checks that the dedicated media clamper is used instead of Performance's.
+  // Each TimeClamper derives a pseudorandom rounding threshold per 100 us
+  // bucket from its own secret, so for a value in the middle of a bucket two
+  // clampers round in opposite directions with probability 1/2. With
+  // Performance's clamper, all 64 buckets below would match. With the
+  // dedicated clamper, they all match only with probability 2^-64.
+  int diff_count = 0;
+  for (int bucket = 0; bucket < kNumBuckets; ++bucket) {
+    const base::TimeDelta offset = MidBucketOffset(bucket);
+    const DOMHighResTimeStamp delta =
+        CalculateRTCEncodedFrameTimeDelta(context, offset);
+    EXPECT_EQ(delta, ClampMediaTimeResolutionAsTimeDelta(
+                         offset, /*cross_origin_isolated_capability=*/false)
+                         .InMillisecondsF());
+    if (delta != Performance::ClampTimeResolution(
+                     offset, /*cross_origin_isolated_capability=*/false)) {
+      ++diff_count;
+    }
+    EXPECT_EQ(
+        RTCEncodedFrameTimestampFromCaptureTimeInfo(
+            context, {.capture_time = offset,
+                      .clock_type = CaptureTimeInfo::ClockType::kTimeTicks}),
+        MediaMonotonicTimeToRelativeTimeDelta(
+            time_origin, base::TimeTicks() + offset,
+            /*cross_origin_isolated_capability=*/false)
+            .InMillisecondsF());
+    const base::TimeDelta unix_time = kSampleUnixTime + offset;
+    EXPECT_EQ(
+        RTCEncodedFrameTimestampFromCaptureTimeInfo(
+            context, {.capture_time = unix_time + kNtpUnixEpochOffset,
+                      .clock_type = CaptureTimeInfo::ClockType::kNtpRealClock}),
+        ClampMediaTimeResolutionAsTimeDelta(
+            unix_time - base::Milliseconds(performance->timeOrigin()),
+            /*cross_origin_isolated_capability=*/false)
+            .InMillisecondsF());
+  }
+  EXPECT_GT(diff_count, 0);
+}
+
+TEST(PeerConnectionUtilTest,
+     EncodedFrameTimestampsUsePerformanceClamperWhenFlagDisabled) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndDisableFeature(
+      kRTCEncodedFrameDedicatedMediaTimestampClamper);
+  test::TaskEnvironment task_environment;
+  V8TestingScope v8_scope;
+  ExecutionContext* context = v8_scope.GetExecutionContext();
+  Performance* performance = GetPerformance(v8_scope);
+
+  for (int bucket = 0; bucket < kNumBuckets; ++bucket) {
+    const base::TimeDelta offset = MidBucketOffset(bucket);
+    EXPECT_EQ(CalculateRTCEncodedFrameTimeDelta(context, offset),
+              Performance::ClampTimeResolution(
+                  offset, /*cross_origin_isolated_capability=*/false));
+    EXPECT_EQ(
+        RTCEncodedFrameTimestampFromCaptureTimeInfo(
+            context, {.capture_time = offset,
+                      .clock_type = CaptureTimeInfo::ClockType::kTimeTicks}),
+        RTCTimeStampFromTimeTicks(context, base::TimeTicks() + offset));
+    const base::TimeDelta unix_time = kSampleUnixTime + offset;
+    EXPECT_EQ(
+        RTCEncodedFrameTimestampFromCaptureTimeInfo(
+            context, {.capture_time = unix_time + kNtpUnixEpochOffset,
+                      .clock_type = CaptureTimeInfo::ClockType::kNtpRealClock}),
+        Performance::ClampTimeResolution(
+            unix_time - base::Milliseconds(performance->timeOrigin()),
+            /*cross_origin_isolated_capability=*/false));
+  }
+}
+
+TEST(PeerConnectionUtilTest, EncodedFrameTimestampToCaptureTimeCoarsensOrigin) {
+  test::TaskEnvironment task_environment;
+  V8TestingScope v8_scope;
+  EXPECT_EQ(SampleCaptureTimeWithOffGridOrigin(v8_scope),
+            ClampPerformanceTimeResolutionAsTimeDelta(
+                kOffGridTimeOrigin.since_origin(),
+                /*cross_origin_isolated_capability=*/false) +
+                base::Milliseconds(kSampleCaptureTimeMs));
+}
+
+TEST(PeerConnectionUtilTest,
+     EncodedFrameTimestampToCaptureTimeUsesRawOriginWhenFlagDisabled) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndDisableFeature(kRTCEncodedFrameCoarsenTimeOrigin);
+  test::TaskEnvironment task_environment;
+  V8TestingScope v8_scope;
+  EXPECT_EQ(SampleCaptureTimeWithOffGridOrigin(v8_scope),
+            (kOffGridTimeOrigin + base::Milliseconds(kSampleCaptureTimeMs))
+                .since_origin());
 }
 
 }  // namespace blink
