@@ -424,6 +424,7 @@ void LensSearchController::IssueTextSearchRequest(
       lens_selection_type = lens::MULTIMODAL_SUGGEST_TYPEAHEAD;
     }
     CHECK(query_router_);
+    lens_session_metrics_logger_->OnSearchPerformed();
     query_router_->SendContextualTextQuery(
         /*query_start_time=*/base::Time::Now(), query_text, lens_selection_type,
         additional_query_parameters, invocation_source);
