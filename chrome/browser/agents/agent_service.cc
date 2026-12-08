@@ -98,9 +98,18 @@ bool AgentService::NotifyFlyoutAction(
   if (!agent) {
     return false;
   }
+  // Only kChatAboutTab carries a tab.
+  if (action.tab_id && action.type != FlyoutAction::Type::kChatAboutTab) {
+    return false;
+  }
   switch (action.type) {
     case FlyoutAction::Type::kNewConversation:
     case FlyoutAction::Type::kChatAboutTab:
+      // These don't name a conversation or shortcut. Observers forward a
+      // non-empty `id` to the agent, so don't let one through unvalidated.
+      if (!action.id.empty()) {
+        return false;
+      }
       break;
     case FlyoutAction::Type::kOpenConversation:
       if (!std::ranges::contains(agent->conversations, action.id,

@@ -49,10 +49,10 @@ class AgentService : public KeyedService,
 
     Type type = Type::kNewConversation;
     // The agent-provided ID of the conversation or shortcut, for
-    // kOpenConversation and kOpenShortcut.
+    // kOpenConversation and kOpenShortcut. Must be empty for other types.
     std::string id;
     // The extension API ID of the tab to chat about, for kChatAboutTab. Unset
-    // if there is no such tab.
+    // if there is no such tab. Must be unset for other types.
     std::optional<int> tab_id;
   };
 
@@ -92,8 +92,8 @@ class AgentService : public KeyedService,
 
   // Notifies observers that the user took `action` in the flyout of the agent
   // backed by `extension_id`. Returns false without notifying if there is no
-  // such agent, or if `action` names a conversation or shortcut the agent
-  // doesn't have.
+  // such agent, if `action` names a conversation or shortcut the agent doesn't
+  // have, or if `action` sets a field that its type doesn't use.
   bool NotifyFlyoutAction(const extensions::ExtensionId& extension_id,
                           const FlyoutAction& action);
 

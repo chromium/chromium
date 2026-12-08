@@ -439,6 +439,18 @@ TEST_F(AgentServiceTest, NotifyFlyoutAction) {
       id, {.type = FlyoutAction::Type::kOpenConversation, .id = "s"}));
   EXPECT_FALSE(service->NotifyFlyoutAction(
       id, {.type = FlyoutAction::Type::kOpenShortcut, .id = "c"}));
+  // Fields that the action's type doesn't use are rejected.
+  EXPECT_FALSE(service->NotifyFlyoutAction(
+      id, {.type = FlyoutAction::Type::kNewConversation, .id = "c"}));
+  EXPECT_FALSE(service->NotifyFlyoutAction(
+      id, {.type = FlyoutAction::Type::kChatAboutTab, .id = "c", .tab_id = 1}));
+  EXPECT_FALSE(service->NotifyFlyoutAction(
+      id, {.type = FlyoutAction::Type::kNewConversation, .tab_id = 1}));
+  EXPECT_FALSE(service->NotifyFlyoutAction(
+      id,
+      {.type = FlyoutAction::Type::kOpenConversation, .id = "c", .tab_id = 1}));
+  EXPECT_FALSE(service->NotifyFlyoutAction(
+      id, {.type = FlyoutAction::Type::kOpenShortcut, .id = "s", .tab_id = 1}));
 
   EXPECT_THAT(
       observer.actions,

@@ -19,6 +19,7 @@ export function getHtml(this: AgentsFlyoutAppElement) {
 </div>
 ${this.agent_?.conversations.length ? html`
   <ul id="conversations">
+    <!-- TODO(erikchen): Support keyboard navigation. -->
     ${this.agent_.conversations.map((item, index) => html`
       <li class="conversation" data-index="${index}"
           @click="${this.onConversationClick_}">

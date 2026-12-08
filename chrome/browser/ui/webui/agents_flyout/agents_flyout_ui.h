@@ -53,6 +53,7 @@ class AgentsFlyoutUI : public TopChromeWebUIController,
 
   // Shows the WebUI in its embedder (e.g. a bubble), if any.
   void ShowUI();
+  // Closes the WebUI's embedder (e.g. the bubble), if any.
   void CloseUI();
   // Returns the extension API ID of the active tab in the window hosting this
   // WebUI, if any.

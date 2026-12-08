@@ -41,14 +41,14 @@ class AgentsFlyoutPageHandler : public agents_flyout::mojom::PageHandler {
                     const std::string& shortcut_id) override;
 
  private:
-  mojo::Receiver<agents_flyout::mojom::PageHandler> receiver_;
-  // Owns the WebUI, which owns this.
-  const raw_ref<Profile> profile_;
   // Forwards `action` to the agent backed by `extension_id`, then closes the
   // WebUI.
   void NotifyFlyoutActionAndClose(const std::string& extension_id,
                                   agents::AgentService::FlyoutAction action);
 
+  mojo::Receiver<agents_flyout::mojom::PageHandler> receiver_;
+  // Owns the WebUI, which owns this.
+  const raw_ref<Profile> profile_;
   // Shows the WebUI in its embedder, if any.
   base::RepeatingClosure show_ui_callback_;
   // Closes the WebUI in its embedder, if any.
