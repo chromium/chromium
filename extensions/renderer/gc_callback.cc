@@ -80,22 +80,39 @@ void GCCallback::OnObjectGC(const v8::WeakCallbackInfo<GCCallback>& data) {
 }
 
 void GCCallback::RunCallback() {
-  fallback_.Reset();
+  // Capture the callback and delete `this` before invoking it. If the callback
+  // synchronously invalidates the `ScriptContext`, `OnContextInvalidated()`
+  // would otherwise fire through the still-live `WeakPtr` and double-free
+  // `this` (or leave `context_` dangling).
   if (!v8_callback_.IsEmpty()) {
-    v8::Isolate* isolate = context_->isolate();
+    ScriptContext* context = context_;
+    v8::Isolate* isolate = context->isolate();
     v8::HandleScope handle_scope(isolate);
-    context_->SafeCallFunction(
-        v8::Local<v8::Function>::New(isolate, v8_callback_), 0, nullptr);
-  } else if (closure_callback_) {
-    std::move(closure_callback_).Run();
+    v8::Local<v8::Function> callback =
+        v8::Local<v8::Function>::New(isolate, v8_callback_);
+    // Intentionally delete `this` before running the callback; see above.
+    delete this;
+    context->SafeCallFunction(callback, 0, nullptr);
+    return;
+  }
+  if (closure_callback_) {
+    base::OnceClosure closure = std::move(closure_callback_);
+    // Intentionally delete `this` before running the callback; see above.
+    delete this;
+    std::move(closure).Run();
+    return;
   }
   delete this;
 }
 
 void GCCallback::OnContextInvalidated() {
-  if (!fallback_.is_null())
-    std::move(fallback_).Run();
+  base::OnceClosure fallback = std::move(fallback_);
+  // Intentionally delete `this` before running `fallback` so a queued
+  // `RunCallback()` or re-entrant teardown cannot double-free `this`.
   delete this;
+  if (!fallback.is_null()) {
+    std::move(fallback).Run();
+  }
 }
 
 }  // namespace extensions
