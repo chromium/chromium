@@ -15,7 +15,6 @@
 #include "base/strings/strcat.h"
 #include "base/task/thread_pool.h"
 #include "base/task/thread_pool/thread_pool_instance.h"
-#include "base/trace_event/named_trigger.h"  // no-presubmit-check
 #include "base/trace_event/trace_event.h"
 
 namespace base::android {
@@ -219,7 +218,6 @@ void SelfCompactionManager::StartCompaction(
     compaction_last_started_ = base::TimeTicks::Now();
     metric = state->MakeCompactionMetric(compaction_last_started_);
     TRACE_EVENT0("base", "StartCompaction");
-    base::trace_event::EmitNamedTrigger("start-self-compaction");
     process_compacted_metadata_.emplace(
         "PreFreezeBackgroundMemoryTrimmer.ProcessCompacted",
         /*is_compacted=*/1, base::SampleMetadataScope::kProcess);

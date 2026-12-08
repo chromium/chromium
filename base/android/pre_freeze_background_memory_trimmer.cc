@@ -29,7 +29,6 @@
 #include "base/task/thread_pool.h"
 #include "base/task/thread_pool/thread_pool_instance.h"
 #include "base/time/time.h"
-#include "base/trace_event/named_trigger.h"  // no-presubmit-check
 #include "base/trace_event/trace_event.h"
 
 namespace base::android {
