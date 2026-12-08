@@ -26,22 +26,29 @@ import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
 import org.mockito.quality.Strictness;
 
+import org.chromium.base.Callback;
 import org.chromium.base.ContextUtils;
+import org.chromium.base.FeatureOverrides;
 import org.chromium.base.supplier.ObservableSuppliers;
 import org.chromium.base.supplier.SettableMonotonicObservableSupplier;
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.base.test.RobolectricUtil;
+import org.chromium.base.test.util.Features.DisableFeatures;
+import org.chromium.base.test.util.Features.EnableFeatures;
 import org.chromium.base.test.util.HistogramWatcher;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.omnibox.OmniboxMetrics.FocusResultedInNavigationTypes;
 import org.chromium.chrome.browser.omnibox.fusebox.ComposeboxQueryControllerBridge;
 import org.chromium.chrome.browser.omnibox.suggestions.AutocompleteController;
 import org.chromium.chrome.browser.profiles.Profile;
+import org.chromium.components.contextual_search.InputState;
+import org.chromium.components.contextual_search.InputStateBuilder;
 import org.chromium.components.metrics.OmniboxEventProtosIntDef.PageClassification;
 import org.chromium.components.omnibox.AutocompleteInput;
 import org.chromium.components.omnibox.AutocompleteInput.AutocompleteState;
 import org.chromium.components.omnibox.AutocompleteRequestType;
 import org.chromium.components.omnibox.OmniboxCapabilities;
+import org.chromium.components.omnibox.OmniboxFeatureList;
 import org.chromium.components.omnibox.ToolModeProtoIntDef.ToolMode;
 import org.chromium.url.GURL;
 import org.chromium.url.JUnitTestGURLs;
@@ -59,12 +66,19 @@ public class FuseboxSessionStateUnitTest {
     @Mock private ComposeboxQueryControllerBridge mComposeboxQueryControllerBridge;
     @Mock private AutocompleteController mAutocompleteController;
     @Mock private Runnable mRunnable;
+    @Mock private Callback<@FulfillmentMode Integer> mFulfillmentModeObserver;
 
     private SettableMonotonicObservableSupplier<Profile> mProfileSupplier;
+    private SettableMonotonicObservableSupplier<InputState> mInputStateSupplier;
 
     @Before
     public void setUp() {
         mProfileSupplier = ObservableSuppliers.createMonotonic(mProfile);
+        mInputStateSupplier = ObservableSuppliers.createMonotonic();
+        lenient()
+                .doReturn(mInputStateSupplier)
+                .when(mComposeboxQueryControllerBridge)
+                .getInputStateSupplier();
         lenient()
                 .doReturn(new FuseboxSessionState())
                 .when(mLocationBarDataProvider)
@@ -441,6 +455,122 @@ public class FuseboxSessionStateUnitTest {
         activate(session);
 
         assertFalse(session.isInitialInputForOtherPage(JUnitTestGURLs.URL_1));
+    }
+
+    @Test
+    @DisableFeatures({
+        OmniboxFeatureList.DYNAMIC_AIM_FULFILLMENT,
+        OmniboxFeatureList.DYNAMIC_AIM_FULFILLMENT_ANDROID_OMNIBOX
+    })
+    public void testFulfillmentMode_dynamicDisabled_followsRequestType() {
+        FuseboxSessionState session = FuseboxSessionState.from(mLocationBarDataProvider);
+        activate(session);
+        RobolectricUtil.runAllBackgroundAndUi();
+        mInputStateSupplier.set(new InputStateBuilder().withWillFulfillInAim(false).build());
+
+        assertEquals(FulfillmentMode.SRP, (int) session.getFulfillmentModeSupplier().get());
+
+        session.getAutocompleteInput().setRequestType(AutocompleteRequestType.IMAGE_GENERATION);
+        assertEquals(FulfillmentMode.AIM, (int) session.getFulfillmentModeSupplier().get());
+
+        session.getAutocompleteInput().setRequestType(AutocompleteRequestType.SEARCH);
+        assertEquals(FulfillmentMode.SRP, (int) session.getFulfillmentModeSupplier().get());
+    }
+
+    @Test
+    @EnableFeatures(OmniboxFeatureList.DYNAMIC_AIM_FULFILLMENT)
+    @DisableFeatures(OmniboxFeatureList.DYNAMIC_AIM_FULFILLMENT_ANDROID_OMNIBOX)
+    public void testFulfillmentMode_missingAndroidFlag_followsRequestType() {
+        FuseboxSessionState session = FuseboxSessionState.from(mLocationBarDataProvider);
+        activate(session);
+        RobolectricUtil.runAllBackgroundAndUi();
+        mInputStateSupplier.set(new InputStateBuilder().withWillFulfillInAim(false).build());
+
+        session.getAutocompleteInput().setRequestType(AutocompleteRequestType.IMAGE_GENERATION);
+        assertEquals(FulfillmentMode.AIM, (int) session.getFulfillmentModeSupplier().get());
+    }
+
+    @Test
+    @EnableFeatures({
+        OmniboxFeatureList.DYNAMIC_AIM_FULFILLMENT,
+        OmniboxFeatureList.DYNAMIC_AIM_FULFILLMENT_ANDROID_OMNIBOX
+    })
+    public void testFulfillmentMode_dynamicEnabled_tracksInputStateAndRequestType() {
+        FuseboxSessionState session = FuseboxSessionState.from(mLocationBarDataProvider);
+        activate(session);
+        RobolectricUtil.runAllBackgroundAndUi();
+
+        // SEARCH never fulfills in AIM even if InputState defaults to true.
+        mInputStateSupplier.set(new InputStateBuilder().withWillFulfillInAim(true).build());
+        assertEquals(FulfillmentMode.SRP, (int) session.getFulfillmentModeSupplier().get());
+
+        // SRP-routed tool stays SRP until native flips willFulfillInAim to true.
+        mInputStateSupplier.set(new InputStateBuilder().withWillFulfillInAim(false).build());
+        session.getAutocompleteInput().setRequestType(AutocompleteRequestType.IMAGE_GENERATION);
+        assertEquals(FulfillmentMode.SRP, (int) session.getFulfillmentModeSupplier().get());
+
+        mInputStateSupplier.set(new InputStateBuilder().withWillFulfillInAim(true).build());
+        assertEquals(FulfillmentMode.AIM, (int) session.getFulfillmentModeSupplier().get());
+
+        session.deactivate();
+        assertEquals(FulfillmentMode.SRP, (int) session.getFulfillmentModeSupplier().get());
+        assertFalse(mInputStateSupplier.hasObservers());
+    }
+
+    @Test
+    @EnableFeatures({
+        OmniboxFeatureList.DYNAMIC_AIM_FULFILLMENT,
+        OmniboxFeatureList.DYNAMIC_AIM_FULFILLMENT_ANDROID_OMNIBOX
+    })
+    public void testFulfillmentMode_dynamicEnabled_nullInputStateIsSrp() {
+        FuseboxSessionState session = FuseboxSessionState.from(mLocationBarDataProvider);
+        activate(session);
+        RobolectricUtil.runAllBackgroundAndUi();
+
+        session.getAutocompleteInput().setRequestType(AutocompleteRequestType.AI_MODE);
+        assertEquals(FulfillmentMode.SRP, (int) session.getFulfillmentModeSupplier().get());
+    }
+
+    @Test
+    @DisableFeatures({
+        OmniboxFeatureList.DYNAMIC_AIM_FULFILLMENT,
+        OmniboxFeatureList.DYNAMIC_AIM_FULFILLMENT_ANDROID_OMNIBOX
+    })
+    public void testFulfillmentMode_preNativeAimRefreshesToSrpOnNullBridge() {
+        mProfileSupplier = ObservableSuppliers.createMonotonic();
+        ComposeboxQueryControllerBridge.setInstanceForTesting(null);
+        FuseboxSessionState session = FuseboxSessionState.from(mLocationBarDataProvider);
+        session.getAutocompleteInput().setRequestType(AutocompleteRequestType.AI_MODE);
+        assertEquals(FulfillmentMode.AIM, (int) session.getFulfillmentModeSupplier().get());
+
+        activate(session);
+        FeatureOverrides.overrideFlag(OmniboxFeatureList.DYNAMIC_AIM_FULFILLMENT, true);
+        FeatureOverrides.overrideFlag(
+                OmniboxFeatureList.DYNAMIC_AIM_FULFILLMENT_ANDROID_OMNIBOX, true);
+        mProfileSupplier.set(mProfile);
+        RobolectricUtil.runAllBackgroundAndUi();
+
+        assertEquals(FulfillmentMode.SRP, (int) session.getFulfillmentModeSupplier().get());
+    }
+
+    @Test
+    @EnableFeatures({
+        OmniboxFeatureList.DYNAMIC_AIM_FULFILLMENT,
+        OmniboxFeatureList.DYNAMIC_AIM_FULFILLMENT_ANDROID_OMNIBOX
+    })
+    public void testDestroy_detachesInputStateObserverWithoutNotifyingFulfillment() {
+        FuseboxSessionState session = FuseboxSessionState.from(mLocationBarDataProvider);
+        activate(session);
+        RobolectricUtil.runAllBackgroundAndUi();
+        mInputStateSupplier.set(new InputStateBuilder().withWillFulfillInAim(true).build());
+        session.getAutocompleteInput().setRequestType(AutocompleteRequestType.AI_MODE);
+        assertEquals(FulfillmentMode.AIM, (int) session.getFulfillmentModeSupplier().get());
+
+        session.getFulfillmentModeSupplier().addSyncObserver(mFulfillmentModeObserver);
+        session.destroy();
+
+        assertFalse(mInputStateSupplier.hasObservers());
+        verify(mFulfillmentModeObserver, never()).onResult(anyInt());
     }
 
     private void activate(FuseboxSessionState session) {

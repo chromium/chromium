@@ -32,7 +32,10 @@ source_set("common") {
   public_deps = [ "//third_party/omnibox_proto" ]
 
   if (is_android) {
-    deps += [ ":jni_headers" ]
+    deps += [
+      ":features",
+      ":jni_headers",
+    ]
   }
 }
 
@@ -49,7 +52,10 @@ if (is_android) {
 
   java_cpp_features("java_features_srcjar") {
     visibility = [ ":*" ]
-    sources = [ "//components/omnibox/common/omnibox_features.cc" ]
+    sources = [
+      "//components/omnibox/common/composebox_features.cc",
+      "//components/omnibox/common/omnibox_features.cc",
+    ]
     class_name = "org.chromium.components.omnibox.OmniboxFeatureList"
   }
 

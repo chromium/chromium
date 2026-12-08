@@ -10,6 +10,9 @@ import org.chromium.base.Callback;
 import org.chromium.base.ResettersForTesting;
 import org.chromium.base.UserData;
 import org.chromium.base.supplier.MonotonicObservableSupplier;
+import org.chromium.base.supplier.NonNullObservableSupplier;
+import org.chromium.base.supplier.ObservableSuppliers;
+import org.chromium.base.supplier.SettableNonNullObservableSupplier;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.omnibox.fusebox.ComposeboxQueryControllerBridge;
@@ -18,6 +21,7 @@ import org.chromium.chrome.browser.omnibox.fusebox.FuseboxAttachmentModelList.Fu
 import org.chromium.chrome.browser.omnibox.fusebox.FuseboxMetrics;
 import org.chromium.chrome.browser.omnibox.suggestions.AutocompleteController;
 import org.chromium.chrome.browser.profiles.Profile;
+import org.chromium.components.contextual_search.InputState;
 import org.chromium.components.embedder_support.util.UrlConstants;
 import org.chromium.components.embedder_support.util.UrlUtilities;
 import org.chromium.components.metrics.OmniboxEventProtosIntDef.PageClassification;
@@ -25,6 +29,7 @@ import org.chromium.components.omnibox.AutocompleteInput;
 import org.chromium.components.omnibox.AutocompleteInput.AutocompleteState;
 import org.chromium.components.omnibox.AutocompleteRequestType;
 import org.chromium.components.omnibox.OmniboxCapabilities;
+import org.chromium.components.omnibox.OmniboxFeatures;
 import org.chromium.components.omnibox.OmniboxFocusReason;
 import org.chromium.components.omnibox.PageClassificationUtils;
 import org.chromium.components.omnibox.TextSelection;
@@ -70,6 +75,9 @@ public class FuseboxSessionState implements UserData {
             };
     private final Callback<@AutocompleteRequestType Integer> mOnRequestTypeChanged =
             this::onRequestTypeChanged;
+    private final Callback<InputState> mOnInputStateChanged = _ -> updateFulfillmentMode();
+    private final SettableNonNullObservableSupplier<@FulfillmentMode Integer>
+            mFulfillmentModeSupplier = ObservableSuppliers.createNonNull(FulfillmentMode.SRP);
 
     /**
      * Details about the user input in the Omnibox. Retained to allow session reconstruction, for
@@ -279,6 +287,12 @@ public class FuseboxSessionState implements UserData {
                 // The request type may have been applied before the bridge existed (e.g. when the
                 // NTP requests a specific tool), so make sure native knows about it.
                 onRequestTypeChanged(mAutocompleteInput.getRequestType());
+                mComposeBoxQueryControllerBridge
+                        .getInputStateSupplier()
+                        .addSyncObserverAndCallIfNonNull(mOnInputStateChanged);
+            } else {
+                // Re-evaluate post-native in case pre-native AIM read the default-off flag.
+                updateFulfillmentMode();
             }
         }
 
@@ -337,6 +351,9 @@ public class FuseboxSessionState implements UserData {
         }
 
         if (mComposeBoxQueryControllerBridge != null) {
+            mComposeBoxQueryControllerBridge
+                    .getInputStateSupplier()
+                    .removeObserver(mOnInputStateChanged);
             mComposeBoxQueryControllerBridge.destroy();
             mComposeBoxQueryControllerBridge = null;
         }
@@ -375,6 +392,28 @@ public class FuseboxSessionState implements UserData {
                             requestType, /* hasAttachments= */ false);
             mComposeBoxQueryControllerBridge.setActiveTool(toolMode);
         }
+        updateFulfillmentMode();
+    }
+
+    private void updateFulfillmentMode() {
+        mFulfillmentModeSupplier.set(computeFulfillmentMode());
+    }
+
+    private @FulfillmentMode int computeFulfillmentMode() {
+        if (!ToolModeUtils.isAimRequest(mAutocompleteInput.getRequestType())) {
+            return FulfillmentMode.SRP;
+        }
+        // MutableFlagWithSafeDefault is safe: defaults off pre-native, re-checked on profile load.
+        if (!OmniboxFeatures.isDynamicAimFulfillmentEnabled()) {
+            return FulfillmentMode.AIM;
+        }
+        if (mComposeBoxQueryControllerBridge == null) {
+            return FulfillmentMode.SRP;
+        }
+        InputState inputState = mComposeBoxQueryControllerBridge.getInputStateSupplier().get();
+        return inputState != null && inputState.willFulfillInAim
+                ? FulfillmentMode.AIM
+                : FulfillmentMode.SRP;
     }
 
     /** Returns whether the Fusebox session is active. */
@@ -429,6 +468,16 @@ public class FuseboxSessionState implements UserData {
     /** Returns the current {@link FuseboxAttachmentModelList} for this session. */
     public @Nullable FuseboxAttachmentModelList getFuseboxAttachmentModelList() {
         return mFuseboxAttachmentModelList;
+    }
+
+    /**
+     * Returns an observable supplier for the submit {@link FulfillmentMode} ({@link
+     * FulfillmentMode#SRP} or {@link FulfillmentMode#AIM}). Unlike {@link
+     * AutocompleteInput#getRequestType()}, which tracks the selected input mode or tool, this
+     * reflects where the query will actually be fulfilled.
+     */
+    public NonNullObservableSupplier<@FulfillmentMode Integer> getFulfillmentModeSupplier() {
+        return mFulfillmentModeSupplier;
     }
 
     private static boolean canStripTrailingSlash(GURL url) {

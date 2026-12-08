@@ -10,6 +10,7 @@ import android.os.Build;
 import androidx.annotation.ChecksSdkIntAtLeast;
 import androidx.annotation.IntDef;
 
+import org.chromium.base.MutableFlagWithSafeDefault;
 import org.chromium.base.ResettersForTesting;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
@@ -322,6 +323,17 @@ public class OmniboxFeatures {
                     OmniboxFeatureList.OMNIBOX_STATEFUL_AI_MODE_BUTTON,
                     FeatureState.DISABLED_IN_PROD);
 
+    private static final MutableFlagWithSafeDefault sDynamicAimFulfillment =
+            OmniboxFeatureMap.getInstance()
+                    .mutableFlagWithSafeDefault(
+                            OmniboxFeatureList.DYNAMIC_AIM_FULFILLMENT, /* defaultValue= */ false);
+
+    private static final MutableFlagWithSafeDefault sDynamicAimFulfillmentAndroidOmnibox =
+            OmniboxFeatureMap.getInstance()
+                    .mutableFlagWithSafeDefault(
+                            OmniboxFeatureList.DYNAMIC_AIM_FULFILLMENT_ANDROID_OMNIBOX,
+                            /* defaultValue= */ false);
+
     public static final IntCachedFeatureParam sTouchDownTriggerMaxPrefetchesPerSession =
             newIntParam(
                     sTouchDownTriggerForPrefetch,
@@ -443,6 +455,12 @@ public class OmniboxFeatures {
     /** Returns whether the AI Mode button stays visible in AI Mode and doubles as send button. */
     public static boolean isStatefulAiModeButtonEnabled() {
         return OmniboxCapabilities.isDesktopPlatform() && sOmniboxStatefulAiModeButton.isEnabled();
+    }
+
+    /** Returns whether dynamic AI Mode fulfillment routing is enabled for the Android Omnibox. */
+    public static boolean isDynamicAimFulfillmentEnabled() {
+        return sDynamicAimFulfillment.isEnabled()
+                && sDynamicAimFulfillmentAndroidOmnibox.isEnabled();
     }
 
     private static @Nullable Boolean sDebounceKeyboardVisibilityForTesting;

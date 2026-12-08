@@ -31,6 +31,7 @@ android_library("java") {
     "java/src/org/chromium/chrome/browser/omnibox/ChromeAutocompleteProviderClient.java",
     "java/src/org/chromium/chrome/browser/omnibox/ChromeAutocompleteSchemeClassifier.java",
     "java/src/org/chromium/chrome/browser/omnibox/DeferredIMEWindowInsetApplicationCallback.java",
+    "java/src/org/chromium/chrome/browser/omnibox/FulfillmentMode.java",
     "java/src/org/chromium/chrome/browser/omnibox/FuseboxGuidedTourController.java",
     "java/src/org/chromium/chrome/browser/omnibox/FuseboxSessionState.java",
     "java/src/org/chromium/chrome/browser/omnibox/GlifGradientUtil.java",

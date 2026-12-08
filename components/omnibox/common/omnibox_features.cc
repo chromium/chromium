@@ -11,6 +11,7 @@
 #if BUILDFLAG(IS_ANDROID)
 #include "base/android/feature_map.h"
 #include "base/no_destructor.h"
+#include "components/omnibox/common/composebox_features.h"  // nogncheck
 #include "components/omnibox/common/jni_headers/OmniboxFeatureMap_jni.h"
 #endif
 
@@ -770,7 +771,9 @@ static int64_t JNI_OmniboxFeatureMap_GetNativeMap(JNIEnv* env) {
       &kOmniboxVoicePlateIntent,
       &kOmniboxNativeVectorIcons,
       &kOmniboxFuseboxNativeIcons,
-      &kOmniboxStatefulAiModeButton};
+      &kOmniboxStatefulAiModeButton,
+      &kDynamicAimFulfillment,
+      &kDynamicAimFulfillmentAndroidOmnibox};
   static base::NoDestructor<base::android::FeatureMap> kFeatureMap(
       kFeaturesExposedToJava);
   return reinterpret_cast<int64_t>(kFeatureMap.get());

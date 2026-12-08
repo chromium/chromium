@@ -381,6 +381,10 @@ public class LocationBarMediatorUnitTest {
         ComposeboxQueryControllerBridge.setInstanceForTesting(mComposeboxBridge);
         ComposeboxQueryControllerBridgeJni.setInstanceForTesting(mComposeboxBridgeJni);
         lenient().doReturn(true).when(mComposeboxBridgeJni).isFuseboxEligibleForProfile(any());
+        lenient()
+                .doReturn(ObservableSuppliers.createMonotonic())
+                .when(mComposeboxBridge)
+                .getInputStateSupplier();
 
         mUrlBarData =
                 UrlBarData.create(
