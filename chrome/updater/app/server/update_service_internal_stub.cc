@@ -90,14 +90,30 @@ UpdateServiceInternalStub::UpdateServiceInternalStub(
     UpdaterScope scope,
     base::RepeatingClosure task_start_listener,
     base::RepeatingClosure task_end_listener)
+    : UpdateServiceInternalStub(std::move(impl),
+                                scope,
+                                std::move(task_start_listener),
+                                std::move(task_end_listener),
+                                base::RepeatingClosure()) {}
+
+UpdateServiceInternalStub::UpdateServiceInternalStub(
+    scoped_refptr<updater::UpdateServiceInternal> impl,
+    UpdaterScope scope,
+    base::RepeatingClosure task_start_listener,
+    base::RepeatingClosure task_end_listener,
+    base::RepeatingClosure endpoint_created_listener_for_testing)
     : filter_(std::make_unique<UpdateServiceInternalStubUntrusted>(this)),
       server_(CreateEndpointOptions(scope),
               MakeImplProvider(this, filter_.get())),
-      impl_(impl),
-      task_start_listener_(task_start_listener),
-      task_end_listener_(task_end_listener) {
+      impl_(std::move(impl)),
+      task_start_listener_(std::move(task_start_listener)),
+      task_end_listener_(std::move(task_end_listener)) {
   server_.set_disconnect_handler(base::BindRepeating(
       [] { VLOG(1) << "UpdateServiceInternal client disconnected."; }));
+  if (endpoint_created_listener_for_testing) {
+    server_.set_on_server_endpoint_created_callback(
+        endpoint_created_listener_for_testing);
+  }
   server_.StartServer();
 }
 

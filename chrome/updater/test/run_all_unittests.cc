@@ -28,6 +28,8 @@
 #include "third_party/abseil-cpp/absl/cleanup/cleanup.h"
 
 #if BUILDFLAG(IS_WIN)
+#include <objbase.h>
+
 #include <shlobj.h>
 
 #include <memory>
@@ -199,6 +201,19 @@ int main(int argc, char** argv) {
   auto scoped_com_initializer =
       std::make_unique<base::win::ScopedCOMInitializer>(
           base::win::ScopedCOMInitializer::kMTA);
+  CHECK(scoped_com_initializer->Succeeded());
+
+  // Hold a baseline COM server process reference for the lifetime of the test
+  // process. The test binary links WRL's `Module<OutOfProc>` (used by
+  // `app_server_win.cc` and `ipc_unittest.cc`), whose `DecrementObjectCount()`
+  // calls `::CoReleaseServerProcess()`. Without this baseline ref, any batched
+  // test that constructs and destroys a WRL `RuntimeClass` drops the COM server
+  // process refcount to 0, causing COM to call `::CoSuspendClassObjects()` and
+  // break later tests in the same batch that register COM class objects (such
+  // as `UpdaterIPCTestCase.AllRpcsComplete` and
+  // `UpdaterIPCInternalTestCase.AllIpcsComplete`).
+  ::CoAddRefServerProcess();
+  absl::Cleanup release_com_server_process = [] { ::CoReleaseServerProcess(); };
 
   // Failing to disable COM exception handling is a critical error.
   CHECK(SUCCEEDED(updater::DisableCOMExceptionHandling()))

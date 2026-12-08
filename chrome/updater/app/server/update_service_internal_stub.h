@@ -7,6 +7,8 @@
 
 #include <memory>
 
+#include "base/functional/callback.h"
+#include "base/gtest_prod_util.h"
 #include "base/memory/scoped_refptr.h"
 #include "base/sequence_checker.h"
 #include "chrome/updater/mojom/updater_service_internal.mojom.h"
@@ -38,6 +40,16 @@ class UpdateServiceInternalStub : public mojom::UpdateServiceInternal {
   void Hello(HelloCallback callback) override;
 
  private:
+  FRIEND_TEST_ALL_PREFIXES(UpdaterIPCInternalTestCase, AllIpcsComplete);
+  // Creates an `UpdateServiceInternalStub` and invokes a callback when the
+  // server endpoint is created. This is useful for tests.
+  UpdateServiceInternalStub(
+      scoped_refptr<updater::UpdateServiceInternal> impl,
+      UpdaterScope scope,
+      base::RepeatingClosure task_start_listener,
+      base::RepeatingClosure task_end_listener,
+      base::RepeatingClosure endpoint_created_listener_for_testing);
+
   // `filter_` must outlive `server_`.
   std::unique_ptr<mojom::UpdateServiceInternal> filter_;
   named_mojo_ipc_server::NamedMojoIpcServer<mojom::UpdateServiceInternal>

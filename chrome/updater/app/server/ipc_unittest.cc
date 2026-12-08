@@ -15,6 +15,7 @@
 #include "base/functional/bind.h"
 #include "base/functional/callback.h"
 #include "base/functional/callback_helpers.h"
+#include "base/memory/ptr_util.h"
 #include "base/memory/scoped_refptr.h"
 #include "base/run_loop.h"
 #include "base/test/bind.h"
@@ -46,6 +47,8 @@
 
 #if BUILDFLAG(IS_WIN)
 #include <wrl/module.h>
+
+#include "third_party/abseil-cpp/absl/cleanup/cleanup.h"
 #endif  // BUILDFLAG(IS_WIN)
 
 namespace updater {
@@ -409,30 +412,29 @@ TEST_F(UpdaterIPCTestCase, AllRpcsComplete) {
         std::move(callback).Run("json");
       });
 
+  // Create a stub and wait for the endpoint to be created before launching the
+  // client process.
+  base::RunLoop run_loop;
+  auto service_stub = base::WrapUnique(new UpdateServiceStub(
+      mock_service, UpdaterScope::kUser, base::DoNothing(), base::DoNothing(),
+      run_loop.QuitClosure()));
+  run_loop.Run();
+
 #if BUILDFLAG(IS_WIN)
   ASSERT_HRESULT_SUCCEEDED(
       Microsoft::WRL::Module<Microsoft::WRL::OutOfProc>::GetModule()
           .RegisterObjects(L"ActiveUser"));
+  absl::Cleanup unregister_objects = [] {
+    EXPECT_HRESULT_SUCCEEDED(
+        Microsoft::WRL::Module<Microsoft::WRL::OutOfProc>::GetModule()
+            .UnregisterObjects());
+  };
 #endif  // BUILDFLAG(IS_WIN)
-
-  // Create a stub and wait for the endpoint to be created before launching the
-  // client process.
-  base::RunLoop run_loop;
-  auto service_stub = std::unique_ptr<UpdateServiceStub>(new UpdateServiceStub(
-      mock_service, UpdaterScope::kUser, base::DoNothing(), base::DoNothing(),
-      run_loop.QuitClosure()));
-  run_loop.Run();
 
   base::Process child_process = base::SpawnMultiProcessTestChild(
       kClientProcessName, base::GetMultiProcessTestChildBaseCommandLine(),
       /*options=*/{});
   EXPECT_EQ(WaitForProcessExit(child_process), 0);
-
-#if BUILDFLAG(IS_WIN)
-  EXPECT_HRESULT_SUCCEEDED(
-      Microsoft::WRL::Module<Microsoft::WRL::OutOfProc>::GetModule()
-          .UnregisterObjects());
-#endif  // BUILDFLAG(IS_WIN)
 }
 
 MULTIPROCESS_TEST_MAIN(UpdateServiceClient) {
@@ -448,6 +450,7 @@ MULTIPROCESS_TEST_MAIN(UpdateServiceClient) {
   {
     base::RunLoop run_loop;
     client_proxy->GetVersion(base::BindOnce([](const base::Version& version) {
+                               ASSERT_TRUE(version.IsValid());
                                EXPECT_EQ(version, base::Version("9"));
                              }).Then(run_loop.QuitClosure()));
     run_loop.Run();
@@ -555,7 +558,7 @@ MULTIPROCESS_TEST_MAIN(UpdateServiceClient) {
     run_loop.Run();
   }
 
-  return 0;
+  return testing::Test::HasFailure() ? 1 : 0;
 }
 
 class FakeUpdateServiceInternal : public UpdateServiceInternal {
@@ -595,15 +598,25 @@ TEST_F(UpdaterIPCInternalTestCase, AllIpcsComplete) {
   EXPECT_CALL(on_ipc_callback, Run(FakeUpdateServiceInternal::FuncTag::kRun));
   EXPECT_CALL(on_ipc_callback, Run(FakeUpdateServiceInternal::FuncTag::kHello));
 
+  // Create a stub and wait for the endpoint to be created before launching the
+  // client process.
+  base::RunLoop run_loop;
+  auto service_stub = base::WrapUnique(new UpdateServiceInternalStub(
+      base::MakeRefCounted<FakeUpdateServiceInternal>(on_ipc_callback.Get()),
+      UpdaterScope::kUser, base::DoNothing(), base::DoNothing(),
+      run_loop.QuitClosure()));
+  run_loop.Run();
+
 #if BUILDFLAG(IS_WIN)
   ASSERT_HRESULT_SUCCEEDED(
       Microsoft::WRL::Module<Microsoft::WRL::OutOfProc>::GetModule()
           .RegisterObjects(L"InternalUser"));
+  absl::Cleanup unregister_objects = [] {
+    EXPECT_HRESULT_SUCCEEDED(
+        Microsoft::WRL::Module<Microsoft::WRL::OutOfProc>::GetModule()
+            .UnregisterObjects());
+  };
 #endif  // BUILDFLAG(IS_WIN)
-
-  auto service_stub = std::make_unique<UpdateServiceInternalStub>(
-      base::MakeRefCounted<FakeUpdateServiceInternal>(on_ipc_callback.Get()),
-      UpdaterScope::kUser, base::DoNothing(), base::DoNothing());
 
   base::Process child_process = base::SpawnMultiProcessTestChild(
       kClientProcessName, base::GetMultiProcessTestChildBaseCommandLine(),
@@ -617,12 +630,6 @@ TEST_F(UpdaterIPCInternalTestCase, AllIpcsComplete) {
       &mode));
   EXPECT_EQ(mode, 0666);
 #endif  // BUILDFLAG(IS_LINUX)
-
-#if BUILDFLAG(IS_WIN)
-  EXPECT_HRESULT_SUCCEEDED(
-      Microsoft::WRL::Module<Microsoft::WRL::OutOfProc>::GetModule()
-          .UnregisterObjects());
-#endif  // BUILDFLAG(IS_WIN)
 }
 
 MULTIPROCESS_TEST_MAIN(UpdateServiceInternalClient) {
@@ -645,7 +652,7 @@ MULTIPROCESS_TEST_MAIN(UpdateServiceInternalClient) {
     client_proxy->Hello(wait_for_response_run_loop.QuitClosure());
     wait_for_response_run_loop.Run();
   }
-  return 0;
+  return testing::Test::HasFailure() ? 1 : 0;
 }
 
 }  // namespace updater
