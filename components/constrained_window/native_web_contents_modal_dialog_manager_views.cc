@@ -4,8 +4,6 @@
 
 #include "components/constrained_window/native_web_contents_modal_dialog_manager_views.h"
 
-#include <memory>
-
 #include "base/check.h"
 #include "components/constrained_window/constrained_window_views.h"
 #include "components/web_modal/web_contents_modal_dialog_host.h"
@@ -87,44 +85,28 @@ void NativeWebContentsModalDialogManagerViews::Show() {
 
   const bool should_activate =
       host_observation_.GetSource()->ShouldActivateDialog();
-  {
-#if defined(USE_AURA)
-    std::unique_ptr<wm::SuspendChildWindowVisibilityAnimations> suspend;
-    if (widget_shown_) {
-      suspend = std::make_unique<wm::SuspendChildWindowVisibilityAnimations>(
-          widget->GetNativeWindow()->parent());
-    }
-    widget_shown_ = true;
-#endif
-    if (should_activate) {
-      widget->Show();
-    } else {
-      widget->ShowInactive();
-    }
+  if (should_activate) {
+    widget->Show();
+  } else {
+    widget->ShowInactive();
   }
   if (!weak_this) {
     return;
   }
 
+  // Don't re-animate when switching tabs. This is set only after the initial
+  // Show() call above and then sticks for subsequent Show() calls.
+  widget->SetVisibilityAnimationTransition(views::Widget::ANIMATE_HIDE);
+
   if (should_activate) {
     Focus();
-    if (!weak_this) {
-      return;
-    }
   }
-
-#if !defined(USE_AURA)
-  // Don't re-animate when switching tabs. Note this is done on Mac only after
-  // the initial Show() call above, and then "sticks" for later calls.
-  // TODO(tapted): Consolidate this codepath with Aura.
-  widget->SetVisibilityAnimationTransition(views::Widget::ANIMATE_HIDE);
-#endif
 }
 
 void NativeWebContentsModalDialogManagerViews::Hide() {
   views::Widget* widget = widget_observation_.GetSource();
 #if defined(USE_AURA)
-  auto suspend = std::make_unique<wm::SuspendChildWindowVisibilityAnimations>(
+  wm::SuspendChildWindowVisibilityAnimations suspend(
       widget->GetNativeWindow()->parent());
 #endif
   widget->Hide();

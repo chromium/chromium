@@ -67,6 +67,10 @@ source_set("unit_tests") {
     "//ui/views",
     "//ui/views:test_support",
   ]
+
+  if (use_aura) {
+    deps += [ "//ui/wm" ]
+  }
 }
 
 source_set("browser_tests") {

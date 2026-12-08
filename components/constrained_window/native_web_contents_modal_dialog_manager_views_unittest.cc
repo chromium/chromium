@@ -36,6 +36,11 @@
 #include "ui/views/widget/widget_observer.h"
 #include "ui/views/window/dialog_delegate.h"
 
+#if defined(USE_AURA)
+#include "ui/wm/core/window_animations.h"
+#include "ui/wm/core/window_properties.h"
+#endif
+
 namespace constrained_window {
 
 namespace {
@@ -383,6 +388,50 @@ TEST_F(NativeWebContentsModalDialogManagerViewsTest,
   deleting_delegate.manager->Show();
   EXPECT_TRUE(widget->IsVisible());
 }
+
+#if defined(USE_AURA)
+// Initial Show() keeps show animations enabled, then disables show animations
+// for subsequent Show() calls (e.g., tab switches) while preserving hide
+// animations for Close().
+TEST_F(NativeWebContentsModalDialogManagerViewsTest,
+       ShowDisablesShowAnimationAfterFirstShow) {
+  auto delegate = std::make_unique<views::DialogDelegate>();
+  delegate->SetOwnershipOfNewWidget(
+      views::Widget::InitParams::CLIENT_OWNS_WIDGET);
+  delegate->SetModalType(ui::mojom::ModalType::kChild);
+
+  std::unique_ptr<views::Widget> widget = base::WrapUnique(
+      CreateWebModalDialogViews(delegate.get(), web_contents()));
+
+  DeletingDialogManagerDelegate deleting_delegate(web_contents());
+  deleting_delegate.manager =
+      std::make_unique<NativeWebContentsModalDialogManagerViews>(
+          widget->GetNativeWindow(), &deleting_delegate);
+  deleting_delegate.manager->HostChanged(dialog_host());
+
+  EXPECT_TRUE(wm::HasWindowVisibilityAnimationTransition(
+      widget->GetNativeWindow(), wm::ANIMATE_SHOW));
+  EXPECT_TRUE(wm::HasWindowVisibilityAnimationTransition(
+      widget->GetNativeWindow(), wm::ANIMATE_HIDE));
+
+  deleting_delegate.manager->Show();
+  EXPECT_TRUE(widget->IsVisible());
+  EXPECT_FALSE(wm::HasWindowVisibilityAnimationTransition(
+      widget->GetNativeWindow(), wm::ANIMATE_SHOW));
+  EXPECT_TRUE(wm::HasWindowVisibilityAnimationTransition(
+      widget->GetNativeWindow(), wm::ANIMATE_HIDE));
+
+  deleting_delegate.manager->Hide();
+  EXPECT_FALSE(widget->IsVisible());
+
+  deleting_delegate.manager->Show();
+  EXPECT_TRUE(widget->IsVisible());
+  EXPECT_FALSE(wm::HasWindowVisibilityAnimationTransition(
+      widget->GetNativeWindow(), wm::ANIMATE_SHOW));
+  EXPECT_TRUE(wm::HasWindowVisibilityAnimationTransition(
+      widget->GetNativeWindow(), wm::ANIMATE_HIDE));
+}
+#endif
 
 }  // namespace
 

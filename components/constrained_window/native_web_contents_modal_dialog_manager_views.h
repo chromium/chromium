@@ -73,9 +73,6 @@ class NativeWebContentsModalDialogManagerViews final
   raw_ptr<web_modal::SingleWebContentsDialogManagerDelegate> native_delegate_;
   gfx::NativeWindow dialog_;
   bool host_destroying_ = false;
-#if defined(USE_AURA)
-  bool widget_shown_ = false;
-#endif
   base::ScopedObservation<views::Widget, views::WidgetObserver>
       widget_observation_{this};
   base::ScopedObservation<web_modal::WebContentsModalDialogHost,
