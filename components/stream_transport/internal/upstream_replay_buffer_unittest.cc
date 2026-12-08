@@ -244,6 +244,45 @@ TEST_F(UpstreamReplayBufferTest, PruneExpiredEvictsBeforeContainsChecks) {
   EXPECT_NE(buffer.Find(2), nullptr);
 }
 
+TEST_F(UpstreamReplayBufferTest, AckThroughDropsInOrderAndIgnoresLowerAck) {
+  UpstreamReplayBuffer buffer = MakeBuffer();
+  const auto env3 = MakeEnvelope(3);
+  const auto env4 = MakeEnvelope(4);
+  for (int seq = 1; seq <= 4; ++seq) {
+    buffer.Add(MakeEnvelope(seq));
+  }
+
+  // Non-positive ack is ignored.
+  buffer.AckThrough(0);
+  buffer.AckThrough(-3);
+  EXPECT_EQ(buffer.GetStats().buffered_entries, 4u);
+  histograms_.ExpectTotalCount(kEvictionReasonHistogram, 0);
+
+  // Ack through 2 drops seqs 1..2 without bumping `evicted_entries`.
+  buffer.AckThrough(2);
+  ExpectStats(buffer, /*entries=*/2, env3.ByteSizeLong() + env4.ByteSizeLong(),
+              /*oldest=*/3, /*newest=*/4, /*evicted=*/0);
+  EXPECT_EQ(buffer.GetStats().acked_through_sequence_number, 2);
+  histograms_.ExpectUniqueSample(kEvictionReasonHistogram,
+                                 UpstreamReplayEvictionReason::kAcked, 2);
+
+  // Lower/equal ack and adding an already-acked seq are ignored.
+  buffer.AckThrough(1);
+  buffer.AckThrough(2);
+  buffer.Add(MakeEnvelope(2));
+  EXPECT_EQ(buffer.GetStats().acked_through_sequence_number, 2);
+  EXPECT_EQ(buffer.GetStats().buffered_entries, 2u);
+  EXPECT_EQ(buffer.GetStats().oldest_sequence_number, 3);
+
+  // Acking past the end empties the buffer and clears oldest/newest.
+  buffer.AckThrough(10);
+  ExpectStats(buffer, /*entries=*/0, /*bytes=*/0, /*oldest=*/0, /*newest=*/0,
+              /*evicted=*/0);
+  EXPECT_EQ(buffer.GetStats().acked_through_sequence_number, 10);
+  histograms_.ExpectUniqueSample(kEvictionReasonHistogram,
+                                 UpstreamReplayEvictionReason::kAcked, 4);
+}
+
 TEST_F(UpstreamReplayBufferTest, IgnoresNonPositiveSequenceAndMaintainsOrder) {
   UpstreamReplayBuffer buffer = MakeBuffer();
 
@@ -483,7 +522,7 @@ TEST_F(UpstreamReplayBufferTest,
   EXPECT_EQ(buffer.ClassifyMissing(5), Unavailable::REASON_NOT_BUFFERED);
 }
 
-TEST_F(UpstreamReplayBufferTest, OversizedTrackingIsBounded) {
+TEST_F(UpstreamReplayBufferTest, OversizedTrackingIsBoundedAndPrunedOnAck) {
   UpstreamReplayBuffer buffer = MakeBuffer({.max_bytes = 8});
 
   constexpr int64_t kTotal =
@@ -504,6 +543,11 @@ TEST_F(UpstreamReplayBufferTest, OversizedTrackingIsBounded) {
   EXPECT_EQ(buffer.ClassifyMissing(5), Unavailable::REASON_NOT_BUFFERED);
   EXPECT_EQ(buffer.ClassifyMissing(6), Unavailable::REASON_OVERSIZED);
   EXPECT_EQ(buffer.ClassifyMissing(kTotal), Unavailable::REASON_OVERSIZED);
+
+  // `AckThrough()` prunes tracked oversized seqs up through the watermark.
+  buffer.AckThrough(10);
+  EXPECT_EQ(buffer.ClassifyMissing(10), Unavailable::REASON_NOT_BUFFERED);
+  EXPECT_EQ(buffer.ClassifyMissing(11), Unavailable::REASON_OVERSIZED);
 }
 
 }  // namespace

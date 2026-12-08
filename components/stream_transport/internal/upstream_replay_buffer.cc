@@ -66,7 +66,7 @@ void UpstreamReplayBuffer::Add(
     const browser_actuator::ActuatorUpstreamMessage& envelope) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   const int64_t seq = envelope.client_sequence_number();
-  if (seq <= 0) {
+  if (seq <= 0 || seq <= acked_through_sequence_number_) {
     return;
   }
 
@@ -201,6 +201,25 @@ const UpstreamReplayBuffer::Entry* UpstreamReplayBuffer::FindEntry(
   return nullptr;
 }
 
+void UpstreamReplayBuffer::AckThrough(int64_t sequence_number) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  if (sequence_number <= acked_through_sequence_number_) {
+    return;
+  }
+  acked_through_sequence_number_ = sequence_number;
+  oversized_sequences_.erase(oversized_sequences_.begin(),
+                             oversized_sequences_.upper_bound(sequence_number));
+
+  while (!entries_.empty() &&
+         entries_.front().envelope.client_sequence_number() <=
+             sequence_number) {
+    CHECK_GE(total_bytes_, entries_.front().byte_size);
+    total_bytes_ -= entries_.front().byte_size;
+    entries_.pop_front();
+    RecordUpstreamReplayEviction(UpstreamReplayEvictionReason::kAcked);
+  }
+}
+
 browser_actuator::ControlCommand::UpstreamUnavailable::Reason
 UpstreamReplayBuffer::ClassifyMissing(int64_t sequence_number) const {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
@@ -225,6 +244,7 @@ UpstreamReplayBuffer::Stats UpstreamReplayBuffer::GetStats() const {
     stats.newest_sequence_number =
         entries_.back().envelope.client_sequence_number();
   }
+  stats.acked_through_sequence_number = acked_through_sequence_number_;
   stats.evicted_entries = evicted_entries_;
   return stats;
 }

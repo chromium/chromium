@@ -230,6 +230,16 @@ void TransportChannelImpl::OnStreamMessage(const std::string& message) {
     return;
   }
 
+  // Apply the server's upstream consumption ack before sequencing so even
+  // out-of-order envelopes advance the replay buffer watermark promptly, while
+  // still rejecting envelopes with invalid downstream sequence numbers.
+  if (DownstreamMessageSequencer::IsValidSequenceNumber(
+          downstream->sequence_number()) &&
+      downstream->has_last_consumed_upstream_sequence_number()) {
+    session->AckUpstreamThrough(
+        downstream->last_consumed_upstream_sequence_number());
+  }
+
   const int64_t sequence_number = downstream->sequence_number();
   std::optional<browser_actuator::ActuatorDownstreamMessage> dropped_copy;
   if (!observers_.empty()) {

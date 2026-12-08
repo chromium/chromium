@@ -68,6 +68,7 @@ chromium-metrics-reviews@google.com.
   <int value="1" label="ByteCap"/>
   <int value="2" label="Age"/>
   <int value="3" label="Oversized"/>
+  <int value="4" label="Acked"/>
 </enum>
 
 <!-- LINT.ThenChange(//components/stream_transport/internal/metrics_utils.h:UpstreamReplayEvictionReason) -->

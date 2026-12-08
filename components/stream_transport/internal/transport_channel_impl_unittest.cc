@@ -1682,5 +1682,61 @@ TEST_F(TransportChannelImplNoAuthTest,
   EXPECT_EQ(observer.received[1].second.resend_attempt(), 2);
 }
 
+TEST_F(TransportChannelImplTest,
+       DownstreamEnvelopeAckThroughAppliesBeforeSequencingAndOnlyMovesForward) {
+  TransportSessionImpl* session = GetSessionRegistryImpl()->CreateSession(
+      "s1", InitIngressSource::kUnspecified);
+  ASSERT_NE(session, nullptr);
+
+  // Send 4 upstream messages so seqs 1..4 are buffered.
+  const auto command = MakeStartSessionAckCommand();
+  for (int i = 0; i < 4; ++i) {
+    channel_->SendUpstreamMessage(
+        "s1", PayloadType::kControl, command,
+        /*responding_to_sequence_number=*/std::nullopt);
+  }
+  ASSERT_EQ(session->replay_buffer_for_testing().GetStats().buffered_entries,
+            4u);
+
+  auto serialized_downstream_with_ack = [](std::string_view session_id,
+                                           int64_t seq, int64_t ack_seq) {
+    browser_actuator::WatchSessionsResponse response;
+    browser_actuator::ActuatorDownstreamMessage* message =
+        response.mutable_actuator_downstream_message();
+    message->set_session_id(std::string(session_id));
+    message->set_sequence_number(seq);
+    message->set_last_consumed_upstream_sequence_number(ack_seq);
+    return response.SerializeAsString();
+  };
+
+  // Out-of-order downstream envelope (seq 3 before seq 1) still applies ack=2.
+  fake_client_->Dispatch(
+      serialized_downstream_with_ack("s1", /*seq=*/3, /*ack_seq=*/2));
+  EXPECT_EQ(session->last_seen_sequence_number(), -1);
+  UpstreamReplayBuffer::Stats stats =
+      session->replay_buffer_for_testing().GetStats();
+  EXPECT_EQ(stats.buffered_entries, 2u);
+  EXPECT_EQ(stats.oldest_sequence_number, 3);
+  EXPECT_EQ(stats.newest_sequence_number, 4);
+  EXPECT_EQ(stats.acked_through_sequence_number, 2);
+
+  // Lower ack (1) does not move the watermark backward.
+  fake_client_->Dispatch(
+      serialized_downstream_with_ack("s1", /*seq=*/1, /*ack_seq=*/1));
+  EXPECT_EQ(session->last_seen_sequence_number(), 1);
+  stats = session->replay_buffer_for_testing().GetStats();
+  EXPECT_EQ(stats.acked_through_sequence_number, 2);
+  EXPECT_EQ(stats.buffered_entries, 2u);
+
+  // Unknown session and invalid downstream seq (-1) are ignored.
+  fake_client_->Dispatch(
+      serialized_downstream_with_ack("unknown", /*seq=*/1, /*ack_seq=*/99));
+  fake_client_->Dispatch(
+      serialized_downstream_with_ack("s1", /*seq=*/-1, /*ack_seq=*/4));
+  stats = session->replay_buffer_for_testing().GetStats();
+  EXPECT_EQ(stats.acked_through_sequence_number, 2);
+  EXPECT_EQ(stats.buffered_entries, 2u);
+}
+
 }  // namespace
 }  // namespace stream_transport

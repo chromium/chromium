@@ -228,9 +228,10 @@ chromium-metrics-reviews@google.com.
   <owner>anushamuley@google.com</owner>
   <owner>src/components/stream_transport/OWNERS</owner>
   <summary>
-    Records why an upstream envelope was evicted from UpstreamReplayBuffer (or
-    skipped on insert because it exceeded a cap). Recorded once per evicted or
-    rejected envelope when kBrowserActuatorUpstreamReplay is enabled.
+    Records why an upstream envelope was removed from UpstreamReplayBuffer (due
+    to count/byte/age caps or server acknowledgment via AckThrough) or rejected
+    on insert because it exceeded a cap. Recorded once per removed or rejected
+    envelope when kBrowserActuatorUpstreamReplay is enabled.
   </summary>
 </histogram>
 

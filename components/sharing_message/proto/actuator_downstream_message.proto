@@ -51,6 +51,7 @@ message ActuatorDownstreamTypedPayload {
 
 // Information sent from OnePlatform or the server down to the Chrome client
 // over the active session stream or FCM.
+// Next ID: 5
 message ActuatorDownstreamMessage {
   // Unique identifier for the active agent session or task.
   string session_id = 1;
@@ -61,4 +62,9 @@ message ActuatorDownstreamMessage {
 
   // Typed payloads with the intended target feature handler in Chrome.
   repeated ActuatorDownstreamTypedPayload typed_payloads = 3;
+
+  // Every upstream `client_sequence_number` <= this value has been consumed by
+  // libchrome_transport: decrypted and delivered to the agent, or skipped
+  // (tombstone or resend timeout). Unset when nothing has been consumed yet.
+  optional int64 last_consumed_upstream_sequence_number = 4;
 }

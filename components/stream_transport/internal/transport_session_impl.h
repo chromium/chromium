@@ -207,6 +207,11 @@ class TransportSessionImpl : public TransportSession,
   // `[from_sequence_number, client_sequence_number_]` (capped per request).
   void HandleResendUpstream(int64_t from_sequence_number);
 
+  // Advances the session's replay buffer acknowledgment watermark through
+  // `sequence_number`, dropping acknowledged buffered envelopes and pruning
+  // any queued resends at or below `sequence_number`. Only moves forward.
+  void AckUpstreamThrough(int64_t sequence_number);
+
   UpstreamReplayBuffer& replay_buffer_for_testing() {
     DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
     return replay_buffer_;

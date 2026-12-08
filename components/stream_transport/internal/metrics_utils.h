@@ -95,9 +95,10 @@ inline void RecordInitIngressSource(InitIngressSource ingress_source) {
                                 ingress_source);
 }
 
-// Why an upstream envelope was evicted from `UpstreamReplayBuffer` (or skipped
-// on insert because it exceeded a cap). These values are persisted to logs.
-// Entries should not be renumbered and numeric values should never be reused.
+// Why an upstream envelope was removed from `UpstreamReplayBuffer` (due to
+// caps, age, or server acknowledgment via `AckThrough()`) or rejected on insert
+// because it exceeded a cap. These values are persisted to logs. Entries should
+// not be renumbered and numeric values should never be reused.
 //
 // LINT.IfChange(UpstreamReplayEvictionReason)
 enum class UpstreamReplayEvictionReason {
@@ -105,7 +106,8 @@ enum class UpstreamReplayEvictionReason {
   kByteCap = 1,
   kAge = 2,
   kOversized = 3,
-  kMaxValue = kOversized,
+  kAcked = 4,
+  kMaxValue = kAcked,
 };
 // LINT.ThenChange(//tools/metrics/histograms/metadata/stream_transport/enums.xml:StreamTransportUpstreamReplayEvictionReason)
 

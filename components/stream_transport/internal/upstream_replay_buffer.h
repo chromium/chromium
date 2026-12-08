@@ -48,6 +48,7 @@ class UpstreamReplayBuffer {
     // `0` when `buffered_entries == 0` (valid sequence numbers are positive).
     int64_t oldest_sequence_number = 0;
     int64_t newest_sequence_number = 0;
+    int64_t acked_through_sequence_number = 0;
     size_t evicted_entries = 0;
   };
 
@@ -82,7 +83,8 @@ class UpstreamReplayBuffer {
   UpstreamReplayBuffer& operator=(const UpstreamReplayBuffer&) = delete;
 
   // Prunes expired entries and inserts or replaces `envelope`, evicting the
-  // oldest entries to hold the count and byte caps. Ignores non-positive seqs.
+  // oldest entries to hold the count and byte caps. Ignores non-positive seqs
+  // and seqs at or below the ack watermark.
   void Add(const browser_actuator::ActuatorUpstreamMessage& envelope);
 
   // Prunes expired entries from the buffer using the current clock reading.
@@ -99,6 +101,10 @@ class UpstreamReplayBuffer {
   // pointer is invalidated by any subsequent mutating call on the buffer.
   const browser_actuator::ActuatorUpstreamMessage* Find(
       int64_t sequence_number) const;
+
+  // Drops buffered entries with `client_sequence_number <= sequence_number` and
+  // advances the ack watermark monotonically; ignores values <= current.
+  void AckThrough(int64_t sequence_number);
 
   // Best-effort reason a missing `sequence_number` is absent:
   // `REASON_OVERSIZED` if tracked as oversized, `REASON_EVICTED` if `<=
@@ -139,6 +145,12 @@ class UpstreamReplayBuffer {
   const raw_ref<const base::TickClock> clock_;
   base::circular_deque<Entry> entries_ GUARDED_BY_CONTEXT(sequence_checker_);
   size_t total_bytes_ GUARDED_BY_CONTEXT(sequence_checker_) = 0;
+  // Highest `client_sequence_number` acknowledged via `AckThrough()`, or 0 if
+  // none have been acknowledged yet. Advances monotonically; no entry in
+  // `entries_` or `oversized_sequences_` has a sequence number
+  // `<= acked_through_sequence_number_`.
+  int64_t acked_through_sequence_number_ GUARDED_BY_CONTEXT(sequence_checker_) =
+      0;
   size_t evicted_entries_ GUARDED_BY_CONTEXT(sequence_checker_) = 0;
   // Highest `client_sequence_number` evicted due to count/byte/age caps, or 0
   // if none have been evicted yet.

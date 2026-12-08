@@ -2196,5 +2196,94 @@ TEST(TransportSessionImplTest,
       "StreamTransport.UpstreamReplay.ResendQueueTruncated", true, 1);
 }
 
+TEST(TransportSessionImplTest, AckUpstreamThroughPrunesBufferAndQueuedResends) {
+  ResendSessionHarness h;
+  h.SendSeqs(1, 11);
+
+  // Request from 1 covers 1..11: 1..8 in flight, 9..11 queued.
+  h.session->HandleResendUpstream(/*from_sequence_number=*/1);
+  ASSERT_EQ(h.dispatched.size(), 8u);
+  ASSERT_EQ(h.session->queued_resends_for_testing(), 3u);
+
+  // Ack through 10 drops 1..10 from buffer and prunes queued 9..10 (plus
+  // attempt counters for 1..10), leaving only seq 11 queued.
+  h.session->AckUpstreamThrough(10);
+  const auto stats = h.session->replay_buffer_for_testing().GetStats();
+  EXPECT_EQ(stats.buffered_entries, 1u);
+  EXPECT_EQ(stats.oldest_sequence_number, 11);
+  EXPECT_EQ(stats.acked_through_sequence_number, 10);
+  EXPECT_EQ(h.session->queued_resends_for_testing(), 1u);
+
+  // Completing an in-flight resend (seq 1) drains only seq 11.
+  std::move(h.dispatched[0].callback).Run(200);
+  ASSERT_EQ(h.dispatched.size(), 9u);
+  EXPECT_EQ(h.dispatched[8].envelope.client_sequence_number(), 11);
+  EXPECT_EQ(h.dispatched[8].envelope.resend_attempt(), 1);
+
+  // Re-request unacked seq 11 (counter kept -> 2) and acked seq 1 (counter
+  // pruned -> restarts at 1).
+  std::move(h.dispatched[1].callback).Run(200);
+  std::move(h.dispatched[8].callback).Run(200);
+  h.session->HandleResendUpstream(/*from_sequence_number=*/11);
+  h.session->HandleResendUpstream(/*from_sequence_number=*/1);
+  ASSERT_EQ(h.dispatched.size(), 11u);
+  EXPECT_EQ(h.dispatched[9].envelope.client_sequence_number(), 11);
+  EXPECT_EQ(h.dispatched[9].envelope.resend_attempt(), 2);
+  EXPECT_EQ(h.dispatched[10].envelope.client_sequence_number(), 1);
+  EXPECT_EQ(h.dispatched[10].envelope.resend_attempt(), 1);
+}
+
+TEST(TransportSessionImplTest,
+     AckUpstreamThroughPrunesQueuedTombstonesWhenFeatureDisabled) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndDisableFeature(kBrowserActuatorUpstreamReplay);
+  ResendSessionHarness h;
+  h.SendSeqs(1, 11, /*buffer=*/false);
+
+  h.session->HandleResendUpstream(/*from_sequence_number=*/1);
+  ASSERT_EQ(h.dispatched.size(), 8u);
+  ASSERT_EQ(h.session->queued_resends_for_testing(), 3u);
+
+  // Ack through 10 still prunes queued tombstones 9 and 10, leaving only 11.
+  h.session->AckUpstreamThrough(10);
+  EXPECT_EQ(h.session->queued_resends_for_testing(), 1u);
+  EXPECT_EQ(h.session->replay_buffer_for_testing()
+                .GetStats()
+                .acked_through_sequence_number,
+            0);
+
+  std::move(h.dispatched[0].callback).Run(200);
+  ASSERT_EQ(h.dispatched.size(), 9u);
+  EXPECT_EQ(h.dispatched[8].envelope.client_sequence_number(), 11);
+}
+
+TEST(TransportSessionImplTest, AckUpstreamThroughClampsToClientSequenceNumber) {
+  ResendSessionHarness h;
+
+  // Before any upstream message is sent, an over-ack clamps to 0.
+  h.session->AckUpstreamThrough(50);
+  EXPECT_EQ(h.session->replay_buffer_for_testing()
+                .GetStats()
+                .acked_through_sequence_number,
+            0);
+
+  h.SendSeqs(1, 3);
+  ASSERT_EQ(h.session->replay_buffer_for_testing().GetStats().buffered_entries,
+            3u);
+
+  // An ack beyond `client_sequence_number_` clamps to 3, clears 1..3, and
+  // still allows seq 4 to be buffered.
+  h.session->AckUpstreamThrough(100);
+  auto stats = h.session->replay_buffer_for_testing().GetStats();
+  EXPECT_EQ(stats.buffered_entries, 0u);
+  EXPECT_EQ(stats.acked_through_sequence_number, 3);
+
+  h.SendSeqs(4, 4);
+  stats = h.session->replay_buffer_for_testing().GetStats();
+  EXPECT_EQ(stats.buffered_entries, 1u);
+  EXPECT_EQ(stats.oldest_sequence_number, 4);
+  EXPECT_EQ(stats.newest_sequence_number, 4);
+}
+
 }  // namespace
 }  // namespace stream_transport

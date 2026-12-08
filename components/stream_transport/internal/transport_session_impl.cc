@@ -136,6 +136,26 @@ struct TransportSessionImpl::ResendEnvelope {
   std::optional<UpstreamReplayTombstoneReason> tombstone_reason;
 };
 
+void TransportSessionImpl::AckUpstreamThrough(int64_t sequence_number) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  if (sequence_number > client_sequence_number_) {
+    DLOG(WARNING) << "Clamping upstream ack sequence number " << sequence_number
+                  << " to current client sequence number "
+                  << client_sequence_number_;
+    sequence_number = client_sequence_number_;
+  }
+  if (sequence_number <= 0) {
+    return;
+  }
+  resend_attempts_.erase(resend_attempts_.begin(),
+                         resend_attempts_.upper_bound(sequence_number));
+  resend_queue_.erase(resend_queue_.begin(),
+                      resend_queue_.upper_bound(sequence_number));
+  if (base::FeatureList::IsEnabled(kBrowserActuatorUpstreamReplay)) {
+    replay_buffer_.AckThrough(sequence_number);
+  }
+}
+
 void TransportSessionImpl::HandleResendUpstream(int64_t from_sequence_number) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   last_activity_time_ = base::TimeTicks::Now();
