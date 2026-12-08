@@ -1879,6 +1879,87 @@ class CheckNoDownstreamDepsTest(unittest.TestCase):
             'Expected %d items, found %d: %s' % (0, len(msgs), msgs))
 
 
+class CheckNoWholeChromeTestDataTest(unittest.TestCase):
+
+    def _Check(self, new_lines, path='chrome/test/BUILD.gn'):
+        input_api = MockInputApi()
+        input_api.files = [MockAffectedFile(path, new_lines, [])]
+        return PRESUBMIT.CheckNoWholeChromeTestData(input_api, MockOutputApi())
+
+    def testWholeChromeTestDataInBrowserBuildGnErrors(self):
+        results = self._Check(
+            ['  data = [ "//chrome/test/data/" ]'],
+            path='chrome/browser/foo/BUILD.gn',
+        )
+        self.assertEqual(1, len(results))
+        self.assertEqual('error', results[0].type)
+        self.assertEqual(
+            ['chrome/browser/foo/BUILD.gn:1: "//chrome/test/data/"'],
+            results[0].items,
+        )
+
+    def testWholeChromeTestDataWithoutTrailingSlashErrors(self):
+        results = self._Check(
+            ['  data = [ "//chrome/test/data" ]'],
+            path='ash/foo/BUILD.gn',
+        )
+        self.assertEqual(1, len(results))
+        self.assertEqual('error', results[0].type)
+        self.assertEqual(
+            ['ash/foo/BUILD.gn:1: "//chrome/test/data"'],
+            results[0].items,
+        )
+
+    def testRelativeDataDirInChromeTestBuildGnErrors(self):
+        results = self._Check(
+            ['  data = [ "data/" ]'],
+            path='chrome/test/BUILD.gn',
+        )
+        self.assertEqual(1, len(results))
+        self.assertEqual('error', results[0].type)
+
+    def testRelativeDataDirOutsideChromeTestBuildGnIsAllowed(self):
+        self.assertEqual(
+            [],
+            self._Check(
+                ['  data = [ "data/" ]'],
+                path='chrome/browser/foo/BUILD.gn',
+            ),
+        )
+
+    def testWebuiDirInChromeTestDataBuildGnErrors(self):
+        results = self._Check(
+            ['  data += [ "webui/" ]'],
+            path='chrome/test/data/BUILD.gn',
+        )
+        self.assertEqual(1, len(results))
+        self.assertEqual('error', results[0].type)
+
+    def testSpecificSubdirOrFileIsAllowed(self):
+        self.assertEqual(
+            [],
+            self._Check(
+                [
+                    '  data = [',
+                    '    "//chrome/test/data/simple.html",',
+                    '    "//chrome/test/data/banners/",',
+                    '    "data/extensions/",',
+                    '  ]',
+                ],
+                path='chrome/test/BUILD.gn',
+            ),
+        )
+
+    def testCommentIsIgnored(self):
+        self.assertEqual(
+            [],
+            self._Check(
+                ['  # Do not add "//chrome/test/data/" or "data/" here.'],
+                path='chrome/test/BUILD.gn',
+            ),
+        )
+
+
 class AndroidDebuggableBuildTest(unittest.TestCase):
 
     def testCheckAndroidDebuggableBuild(self):

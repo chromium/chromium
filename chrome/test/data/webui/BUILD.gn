@@ -163,6 +163,14 @@ source_set("browser_tests") {
       "webview/webui_webview_browsertest.cc",
     ]
 
+    # Runtime data read directly from disk by webui_webview_browsertest.cc.
+    data += [
+      "//chrome/test/data/webui/guest_view_shared/eval_post_message.html",
+      "//chrome/test/data/webui/inject_comm_channel.js",
+      "//chrome/test/data/webui/inject_comm_channel_2.js",
+      "//chrome/test/data/webui/webview_execute_script.js",
+    ]
+
     deps += [
       "//chrome/browser/actor",
       "//chrome/browser/engagement",

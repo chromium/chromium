@@ -180,5 +180,8 @@ source_set("browser_tests") {
     "//url",
   ]
 
-  data = [ "//chrome/test/data/" ]
+  data = [
+    "//chrome/test/data/chromeos/app_mode/",
+    "//chrome/test/data/title3.html",
+  ]
 }

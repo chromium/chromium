@@ -109,3 +109,112 @@ def CheckNoNewTestSources(input_api, output_api):
       items=new_sources,
     )
   ]
+
+
+_TEST_DATA_DIR = 'chrome/test/data'
+_TEST_DATA_JSON = 'chrome/test/data/test_data_without_webui.json'
+_TEST_DATA_IGNORED_ENTRIES = frozenset(
+  {
+    'BUILD.gn',
+    'DIR_METADATA',
+    'OWNERS',
+    'firefox3_searchplugins/',
+    'pdf_private/',
+    'test_data_without_webui.json',
+    'webui/',
+  }
+)
+
+
+def CheckChromeTestDataJsonInSync(input_api, output_api):
+  """Checks chrome/test/data/ top-level entries against test_data_without_webui.json."""
+  added_entries = set()
+  deleted_entries = set()
+  json_content = None
+  json_modified = False
+
+  for f in input_api.AffectedFiles(include_deletes=True):
+    local_path = f.LocalPath().replace('\\', '/')
+    if local_path == _TEST_DATA_JSON and f.Action() != 'D':
+      json_content = '\n'.join(f.NewContents())
+      json_modified = True
+      continue
+    if not local_path.startswith(_TEST_DATA_DIR + '/'):
+      continue
+    rel = local_path[len(_TEST_DATA_DIR) + 1 :]
+    entry = rel.split('/', 1)[0] + '/' if '/' in rel else rel
+    if entry in _TEST_DATA_IGNORED_ENTRIES:
+      continue
+    if f.Action() == 'A':
+      added_entries.add(entry)
+    elif f.Action() == 'D':
+      deleted_entries.add(entry)
+
+  if not added_entries and not deleted_entries and not json_modified:
+    return []
+
+  if json_content is None:
+    json_path = input_api.os_path.join(
+      input_api.PresubmitLocalPath(), 'data', 'test_data_without_webui.json'
+    )
+    json_content = input_api.ReadFile(json_path)
+
+  try:
+    parsed = input_api.json.loads(json_content)
+  except ValueError as e:
+    return [
+      output_api.PresubmitError(f'Invalid JSON in {_TEST_DATA_JSON}: {e}')
+    ]
+
+  directories = parsed.get('directories', [])
+  files = parsed.get('files', [])
+  excluded = parsed.get('excluded', [])
+  included_entries = set(directories) | set(files)
+  accounted_entries = included_entries | set(excluded)
+  results = []
+
+  disallowed = sorted(included_entries & {'webui/', 'webui'})
+  if disallowed:
+    results.append(
+      output_api.PresubmitError(
+        f'Do not add "webui/" to "directories" or "files" in '
+        f'{_TEST_DATA_JSON}. Doing so causes `gn analyze` to run unrelated '
+        'tests when chrome/test/data/webui/ files change.',
+        items=disallowed,
+      )
+    )
+
+  missing = sorted(added_entries - accounted_entries)
+  if missing:
+    results.append(
+      output_api.PresubmitError(
+        f'New top-level entries under {_TEST_DATA_DIR}/ are not listed in '
+        f'{_TEST_DATA_JSON}. Please add them to "directories"/"files" in '
+        f'{_TEST_DATA_JSON} so that desktop/ChromeOS tests can access them at '
+        'runtime on the bots, or to "excluded" if they are only listed in a '
+        'specific test target\'s `data` list.',
+        items=missing,
+      )
+    )
+
+  stale = []
+  for entry in sorted(deleted_entries & accounted_entries):
+    if entry.endswith('/'):
+      dir_path = input_api.os_path.join(
+        input_api.PresubmitLocalPath(), 'data', entry.rstrip('/')
+      )
+      if not input_api.os_path.exists(dir_path):
+        stale.append(entry)
+    else:
+      stale.append(entry)
+  if stale:
+    results.append(
+      output_api.PresubmitError(
+        f'Deleted top-level entries under {_TEST_DATA_DIR}/ are still listed '
+        f'in {_TEST_DATA_JSON}. Please remove them to avoid broken test runs '
+        'on the bots.',
+        items=stale,
+      )
+    )
+
+  return results

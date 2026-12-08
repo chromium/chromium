@@ -99,6 +99,4 @@ source_set("browser_tests") {
     "//ui/base",
     "//url",
   ]
-
-  data = [ "//chrome/test/data" ]
 }

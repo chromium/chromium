@@ -234,5 +234,151 @@ class CheckNoNewTestSourcesTest(unittest.TestCase):
     )
 
 
+class CheckChromeTestDataJsonInSyncTest(unittest.TestCase):
+  def _MakeInputApi(
+    self, affected_files, directories=(), files=(), excluded=()
+  ):
+    import json
+
+    input_api = MockInputApi()
+    input_api.presubmit_local_path = 'chrome/test'
+    json_lines = json.dumps(
+      {
+        'directories': list(directories),
+        'files': list(files),
+        'excluded': list(excluded),
+      },
+      indent=2,
+    ).splitlines()
+    all_files = list(affected_files)
+    all_files.append(
+      MockAffectedFile(
+        'chrome/test/data/test_data_without_webui.json', json_lines, json_lines
+      )
+    )
+    input_api.files = all_files
+    return input_api
+
+  def testNewUnlistedTopLevelFileErrors(self):
+    input_api = self._MakeInputApi(
+      [
+        MockAffectedFile('chrome/test/data/new_file.html', [''], [], action='A')
+      ],
+      files=['simple.html'],
+    )
+    results = PRESUBMIT.CheckChromeTestDataJsonInSync(
+      input_api, MockOutputApi()
+    )
+    self.assertEqual(1, len(results))
+    self.assertEqual('error', results[0].type)
+    self.assertEqual(['new_file.html'], results[0].items)
+
+  def testNewListedTopLevelFileIsAllowed(self):
+    input_api = self._MakeInputApi(
+      [
+        MockAffectedFile('chrome/test/data/new_file.html', [''], [], action='A')
+      ],
+      files=['new_file.html'],
+    )
+    self.assertEqual(
+      [], PRESUBMIT.CheckChromeTestDataJsonInSync(input_api, MockOutputApi())
+    )
+
+  def testNewFileInExistingListedSubdirIsAllowed(self):
+    input_api = self._MakeInputApi(
+      [
+        MockAffectedFile(
+          'chrome/test/data/banners/new.html', [''], [], action='A'
+        )
+      ],
+      directories=['banners/'],
+    )
+    self.assertEqual(
+      [], PRESUBMIT.CheckChromeTestDataJsonInSync(input_api, MockOutputApi())
+    )
+
+  def testNewFileInNewUnlistedSubdirErrors(self):
+    input_api = self._MakeInputApi(
+      [
+        MockAffectedFile(
+          'chrome/test/data/new_dir/foo.html', [''], [], action='A'
+        )
+      ],
+      directories=['banners/'],
+    )
+    results = PRESUBMIT.CheckChromeTestDataJsonInSync(
+      input_api, MockOutputApi()
+    )
+    self.assertEqual(1, len(results))
+    self.assertEqual('error', results[0].type)
+    self.assertEqual(['new_dir/'], results[0].items)
+
+  def testNewFileInWebuiSubdirIsIgnored(self):
+    input_api = self._MakeInputApi(
+      [
+        MockAffectedFile(
+          'chrome/test/data/webui/foo/bar_test.ts', [''], [], action='A'
+        )
+      ],
+      directories=['banners/'],
+    )
+    self.assertEqual(
+      [], PRESUBMIT.CheckChromeTestDataJsonInSync(input_api, MockOutputApi())
+    )
+
+  def testDeletedTopLevelFileStillListedErrors(self):
+    input_api = self._MakeInputApi(
+      [
+        MockAffectedFile('chrome/test/data/old_file.html', [], [''], action='D')
+      ],
+      files=['old_file.html'],
+    )
+    results = PRESUBMIT.CheckChromeTestDataJsonInSync(
+      input_api, MockOutputApi()
+    )
+    self.assertEqual(1, len(results))
+    self.assertEqual('error', results[0].type)
+    self.assertEqual(['old_file.html'], results[0].items)
+
+  def testAddingWebuiToJsonErrors(self):
+    input_api = self._MakeInputApi([], directories=['banners/', 'webui/'])
+    results = PRESUBMIT.CheckChromeTestDataJsonInSync(
+      input_api, MockOutputApi()
+    )
+    self.assertEqual(1, len(results))
+    self.assertEqual('error', results[0].type)
+    self.assertEqual(['webui/'], results[0].items)
+
+  def testNewExcludedTopLevelDirIsAllowed(self):
+    input_api = self._MakeInputApi(
+      [
+        MockAffectedFile(
+          'chrome/test/data/android_only/foo.html', [''], [], action='A'
+        )
+      ],
+      directories=['banners/'],
+      excluded=['android_only/', 'webui/'],
+    )
+    self.assertEqual(
+      [], PRESUBMIT.CheckChromeTestDataJsonInSync(input_api, MockOutputApi())
+    )
+
+  def testDeletedExcludedTopLevelFileStillListedErrors(self):
+    input_api = self._MakeInputApi(
+      [
+        MockAffectedFile(
+          'chrome/test/data/old_excluded.html', [], [''], action='D'
+        )
+      ],
+      excluded=['old_excluded.html', 'webui/'],
+    )
+    results = PRESUBMIT.CheckChromeTestDataJsonInSync(
+      input_api, MockOutputApi()
+    )
+    self.assertEqual(1, len(results))
+    self.assertEqual('error', results[0].type)
+    self.assertEqual(['old_excluded.html'], results[0].items)
+
+
 if __name__ == '__main__':
   unittest.main()

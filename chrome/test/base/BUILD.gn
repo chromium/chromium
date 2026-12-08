@@ -1401,6 +1401,11 @@ if (!is_android) {
     if (is_chromeos) {
       sources += [ "ash/web_ui_browser_test_browsertest.cc" ]
       deps += [ ":cros_web_ui_browser_test" ]
+      data = [
+        "//chrome/test/data/webui/chromeos/async.js",
+        "//chrome/test/data/webui/chromeos/runtime_error.js",
+        "//chrome/test/data/webui/chromeos/sample_downloads.js",
+      ]
     }
   }
 }

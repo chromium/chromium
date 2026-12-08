@@ -1,0 +1,47 @@
+# Copyright 2026 The Chromium Authors
+# Use of this source code is governed by a BSD-style license that can be
+# found in the LICENSE file.
+
+import("//build/config/gclient_args.gni")
+
+assert(!is_android)
+
+# Runtime test data under //chrome/test/data/ excluding
+# //chrome/test/data/webui/.
+#
+# NOTE: Do not add "//chrome/test/data/" or "webui/" here or in
+# test_data_without_webui.json. Most WebUI test files are compiled and packed
+# into webui_test_resources.pak via build_webui_tests() or generate_grd().
+# Excluding webui/ avoids unnecessarily running unrelated tests (e.g.
+# Linux/Mac/Win tests on ChromeOS-only WebUI test edits, and vice versa) via
+# `gn analyze`.
+#
+# Tests that read un-packed files from //chrome/test/data/webui/ at runtime
+# should list only those specific files in their own `data` list.
+#
+# Any new top-level files or subdirectories added directly under
+# //chrome/test/data/ should be listed in test_data_without_webui.json:
+# - under "directories" or "files" if needed at runtime by desktop/ChromeOS
+#   tests, or
+# - under "excluded" if they are only listed in a specific test target's `data`
+#   list (or not needed at runtime on desktop/ChromeOS).
+group("test_data_without_webui") {
+  testonly = true
+
+  visibility = [
+    "//chrome/test:browser_tests",
+    "//chrome/test:interactive_ui_tests",
+    "//chrome/test:unit_tests",
+  ]
+
+  _test_data = read_file("test_data_without_webui.json", "json")
+  not_needed(_test_data, [ "excluded" ])
+  data = _test_data.directories + _test_data.files
+
+  if (checkout_src_internal) {
+    data += [
+      "firefox3_searchplugins/",
+      "pdf_private/",
+    ]
+  }
+}

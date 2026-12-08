@@ -3675,6 +3675,62 @@ def CheckNoUpstreamDepsOnClank(input_api, output_api):
         return []
 
 
+def CheckNoWholeChromeTestData(input_api, output_api):
+    """Prevents adding //chrome/test/data/ or webui/ as a whole in GN files.
+
+    Adding the entire //chrome/test/data/ (or //chrome/test/data/webui/)
+    directory to `data` causes `gn analyze` to run unrelated tests whenever
+    platform-specific WebUI test files under chrome/test/data/webui/ change.
+    """
+    if not _HasGnFiles(input_api):
+        return []
+
+    def _StripComment(line):
+        in_string = False
+        escaped = False
+        for i, c in enumerate(line):
+            if escaped:
+                escaped = False
+            elif c == '\\':
+                escaped = True
+            elif c == '"':
+                in_string = not in_string
+            elif c == '#' and not in_string:
+                return line[:i]
+        return line
+
+    violations = []
+    for f in input_api.AffectedFiles(include_deletes=False):
+        local_path = f.LocalPath().replace('\\', '/')
+        if not local_path.endswith(('.gn', '.gni')):
+            continue
+        disallowed = {'//chrome/test/data/', '//chrome/test/data'}
+        if local_path == 'chrome/test/BUILD.gn':
+            disallowed.add('data/')
+        elif local_path == 'chrome/test/data/BUILD.gn':
+            disallowed.update({'webui/', 'webui'})
+
+        for line_num, line in f.ChangedContents():
+            code = _StripComment(line)
+            for token in input_api.re.findall(r'"([^"]*)"', code):
+                if token in disallowed:
+                    violations.append(f'{local_path}:{line_num}: "{token}"')
+
+    if not violations:
+        return []
+    return [
+        output_api.PresubmitError(
+            'Do not add "//chrome/test/data/" (or "data/" / "webui/") as a '
+            'whole in GN files. Doing so causes `gn analyze` to run unrelated '
+            'tests when chrome/test/data/webui/ files change. List only the '
+            'specific files or subdirectories needed in `data` (or use '
+            '//chrome/test/data:test_data_without_webui for desktop '
+            'mega-targets).',
+            items=sorted(violations),
+        )
+    ]
+
+
 def CheckNoProductionCodeUsingTestOnlyFunctions(input_api, output_api):
     """Attempts to prevent use of functions intended only for testing in
     non-testing code. For now this is just a best-effort implementation

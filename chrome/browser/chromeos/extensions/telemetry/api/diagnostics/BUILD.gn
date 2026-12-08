@@ -57,8 +57,6 @@ source_set("browser_tests") {
     "//testing/gtest",
     "//third_party/abseil-cpp:absl",
   ]
-
-  data = [ "//chrome/test/data" ]
 }
 
 source_set("unit_tests") {

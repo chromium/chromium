@@ -135,7 +135,10 @@ source_set("browser_tests") {
     "//url",
   ]
 
-  data = [ "//chrome/test/data" ]
+  data = [
+    "//chrome/test/data/simple.html",
+    "//chrome/test/data/ssl/google.html",
+  ]
 }
 
 source_set("unit_tests") {

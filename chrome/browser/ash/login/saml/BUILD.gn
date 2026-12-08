@@ -131,6 +131,10 @@ static_library("test_support") {
     "//testing/gtest",
     "//url",
   ]
+
+  data = [
+    "//chrome/test/data/webui/gaia_auth_host/saml_with_password_attributes.xml",
+  ]
 }
 
 source_set("browser_tests") {
