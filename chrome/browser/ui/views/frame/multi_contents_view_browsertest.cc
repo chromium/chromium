@@ -25,12 +25,14 @@
 #include "chrome/browser/ui/tabs/tab_model.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
 #include "chrome/browser/ui/ui_features.h"
+#include "chrome/browser/ui/views/frame/browser_view.h"
 #include "chrome/browser/ui/views/frame/contents_separator.h"
 #include "chrome/browser/ui/views/frame/custom_floating_corner.h"
 #include "chrome/browser/ui/views/frame/multi_contents_drop_target_view.h"
 #include "chrome/browser/ui/views/frame/multi_contents_view_delegate.h"
 #include "chrome/browser/ui/views/frame/multi_contents_view_drop_target_controller.h"
 #include "chrome/browser/ui/views/frame/multi_contents_view_mini_toolbar.h"
+#include "chrome/browser/ui/views/interaction/browser_elements_views.h"
 #include "chrome/browser/ui/views/tabs/dragging/tab_drag_controller.h"
 #include "chrome/browser/ui/views/test/split_view_browser_test_mixin.h"
 #include "chrome/common/pref_names.h"
@@ -290,6 +292,38 @@ IN_PROC_BROWSER_TEST_F(MultiContentsViewBrowserTest,
             browser()->GetTabStripModel()->GetWebContentsAt(0)->GetURL());
   EXPECT_EQ(GURL(url::kAboutBlankURL),
             browser()->GetTabStripModel()->GetWebContentsAt(1)->GetURL());
+}
+
+IN_PROC_BROWSER_TEST_F(
+    MultiContentsViewBrowserTest,
+    HandleDropTargetViewLinkDrop_IncognitoSingletonRedirectDoesNotSplit) {
+  BrowserWindowInterface* incognito = CreateIncognitoBrowser();
+  MultiContentsView* incognito_mcv =
+      BrowserView::GetBrowserViewForBrowser(incognito)->multi_contents_view();
+  MultiContentsDropTargetView* incognito_drop_target =
+      BrowserElementsViews::From(incognito)
+          ->GetViewAs<MultiContentsDropTargetView>(
+              MultiContentsDropTargetView::kMultiContentsDropTargetElementId);
+  ASSERT_TRUE(incognito_drop_target);
+
+  ui::OSExchangeData data;
+  data.SetURL(GURL(chrome::kChromeUISettingsURL), u"Settings");
+  gfx::PointF point = {10, 10};
+  ui::DropTargetEvent event(data, point, point, ui::DragDropTypes::DRAG_LINK);
+
+  for (auto side : {MultiContentsDropTargetView::DropSide::START,
+                    MultiContentsDropTargetView::DropSide::END}) {
+    incognito_drop_target->Show(
+        side, MultiContentsDropTargetView::DropTargetState::kFull,
+        MultiContentsDropTargetView::DragType::kLink);
+    auto drop_cb = incognito_drop_target->GetDropCallback(event);
+    ui::mojom::DragOperation output_drag_op = ui::mojom::DragOperation::kNone;
+    std::move(drop_cb).Run(event, output_drag_op, nullptr);
+
+    EXPECT_EQ(ui::mojom::DragOperation::kNone, output_drag_op);
+    EXPECT_FALSE(incognito_mcv->IsInSplitView());
+    EXPECT_EQ(1, incognito->GetTabStripModel()->count());
+  }
 }
 
 IN_PROC_BROWSER_TEST_F(MultiContentsViewBrowserTest,

@@ -5,6 +5,7 @@
 #include "chrome/browser/ui/views/frame/multi_contents_view_drop_target_controller.h"
 
 #include <algorithm>
+#include <optional>
 
 #include "base/callback_list.h"
 #include "base/check_deref.h"
@@ -236,14 +237,18 @@ void MultiContentsViewDropTargetController::DoDrop(
     return;
   }
   CHECK(drop_target_view_->side().has_value());
-  MultiContentsDropTargetView::DropSide side =
+  const MultiContentsDropTargetView::DropSide side =
       drop_target_view_->side().value();
+  const std::optional<MultiContentsDropTargetView::DropTargetState> state =
+      drop_target_view_->state();
   HideDropTarget(/*suppress_animation=*/true);
-  drop_delegate_->HandleLinkDrop(side, event);
+  if (!drop_delegate_->HandleLinkDrop(side, event)) {
+    output_drag_op = ui::mojom::DragOperation::kNone;
+    return;
+  }
   output_drag_op = ui::mojom::DragOperation::kLink;
 
-  if (drop_target_view_->state() !=
-      MultiContentsDropTargetView::DropTargetState::kNudgeToFull) {
+  if (state != MultiContentsDropTargetView::DropTargetState::kNudgeToFull) {
     return;
   }
   prefs_->SetInteger(prefs::kSplitViewDragAndDropNudgeUsedCount,

@@ -54,8 +54,9 @@ class MultiContentsViewDropTargetController final
    public:
     virtual ~DropDelegate() = default;
 
-    // Handles links that are dropped on the view.
-    virtual void HandleLinkDrop(MultiContentsDropTargetView::DropSide side,
+    // Handles links that are dropped on the view. Returns whether a new split
+    // view was created.
+    virtual bool HandleLinkDrop(MultiContentsDropTargetView::DropSide side,
                                 const ui::DropTargetEvent& event) = 0;
 
     // Handles tabs that are dropped on the view.
