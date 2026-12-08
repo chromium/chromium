@@ -581,4 +581,47 @@ TEST_F(AutoscrollControllerTest,
   EXPECT_EQ(0u, main_widget_host.AutoscrollEndCount());
   EXPECT_EQ(1u, child_widget_host.AutoscrollEndCount());
 }
+
+// The browser can tell a widget to leave middle click autoscroll. That only
+// stops an autoscroll that started in the local root of that widget.
+TEST_F(AutoscrollControllerTest, BrowserStopsMiddleClickAutoscrollOfWidget) {
+  WebView().MainFrameViewWidget()->Resize(gfx::Size(800, 600));
+  SimRequest request("https://example.com/test.html", "text/html");
+  LoadURL("https://example.com/test.html");
+  request.Complete(R"HTML(
+    <!DOCTYPE html>
+    <iframe></iframe>
+  )HTML");
+  Compositor().BeginFrame();
+
+  WebRemoteFrameImpl* remote_frame = frame_test_helpers::CreateRemote();
+  frame_test_helpers::SwapRemoteFrame(MainFrame().FirstChild(), remote_frame);
+  WebLocalFrameImpl* local_child =
+      WebViewHelper().CreateLocalChild(*remote_frame);
+  LocalFrame* child_frame = local_child->GetFrame();
+  child_frame->View()->UpdateAllLifecyclePhasesForTest();
+
+  AutoscrollController& controller = GetAutoscrollController();
+  controller.StartMiddleClickAutoscroll(
+      child_frame, child_frame->GetDocument()->GetLayoutView(), gfx::PointF(),
+      gfx::PointF());
+  ASSERT_TRUE(controller.MiddleClickAutoscrollInProgress());
+
+  auto* child_widget = static_cast<frame_test_helpers::TestWebFrameWidget*>(
+      local_child->FrameWidgetImpl());
+  mojom::blink::FrameWidgetInputHandler& main_input_handler =
+      GetWebFrameWidget();
+  mojom::blink::FrameWidgetInputHandler& child_input_handler = *child_widget;
+
+  // The autoscroll did not start in the main frame's widget.
+  main_input_handler.StopMiddleClickAutoscroll();
+  EXPECT_TRUE(controller.MiddleClickAutoscrollInProgress());
+
+  child_input_handler.StopMiddleClickAutoscroll();
+  EXPECT_FALSE(controller.MiddleClickAutoscrollInProgress());
+
+  base::RunLoop().RunUntilIdle();
+  EXPECT_EQ(0u, GetWebFrameWidget().WidgetHost().AutoscrollEndCount());
+  EXPECT_EQ(1u, child_widget->WidgetHost().AutoscrollEndCount());
+}
 }  // namespace blink

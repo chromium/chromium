@@ -150,7 +150,7 @@ void MockRenderWidgetHostDelegate::CancelAutoscroll(
   auto* view_base = static_cast<RenderWidgetHostViewBase*>(view);
   if (auto* rwhi =
           RenderWidgetHostImpl::From(view_base->GetRenderWidgetHost())) {
-    rwhi->AutoscrollEnd();
+    rwhi->CancelAutoscroll();
   }
 }
 

@@ -893,6 +893,9 @@ class CONTENT_EXPORT RenderWidgetHostImpl
       ) override;
   bool IsAutoscrollInProgress() override;
   void OnAutoscrollTargetResolved(bool success);
+  // Ends the autoscroll of this widget and tells its renderer to leave middle
+  // click autoscroll. For an autoscroll that the browser ends itself.
+  void CancelAutoscroll();
   void SetMouseCapture(bool capture) override;
   void SetAutoscrollSelectionActiveInMainFrame(
       bool autoscroll_selection) override;
@@ -1281,6 +1284,11 @@ class CONTENT_EXPORT RenderWidgetHostImpl
       blink::mojom::IntrinsicSizingInfoPtr sizing_info) override;
   void AutoscrollStart(const gfx::PointF& position) override;
   void AutoscrollFling(const gfx::Vector2dF& velocity) override;
+
+  // Tells the renderer to leave middle click autoscroll. The renderer does not
+  // know otherwise that the browser ended its autoscroll or did not accept it,
+  // and it would stay in autoscroll until its next mouse press.
+  void StopMiddleClickAutoscrollInRenderer();
 
   // When the RenderWidget is destroyed and recreated, this resets states in the
   // browser to match the clean start for the renderer side.

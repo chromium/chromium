@@ -8733,7 +8733,7 @@ void WebContentsImpl::CancelAutoscroll(input::RenderWidgetHostViewInput* view) {
   auto* view_base = static_cast<RenderWidgetHostViewBase*>(view);
   auto* rwhi = RenderWidgetHostImpl::From(view_base->GetRenderWidgetHost());
   if (rwhi) {
-    rwhi->AutoscrollEnd();
+    rwhi->CancelAutoscroll();
   }
 }
 

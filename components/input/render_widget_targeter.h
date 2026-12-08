@@ -235,10 +235,14 @@ class RenderWidgetTargeter final {
 
   // |target_location|, if set, is the location in |target|'s coordinate space.
   // Dispatches |request| if its root view is still valid, and drains any queued
-  // requests in |requests_|.
-  void FoundTarget(RenderWidgetHostViewInput* target,
-                   const std::optional<gfx::PointF>& target_location,
-                   TargetingRequest* request);
+  // requests in |requests_|. `ended_autoscroll_view` is the view whose
+  // autoscroll was ended by |request|. Its widget is told after |request| is
+  // dispatched.
+  void FoundTarget(
+      RenderWidgetHostViewInput* target,
+      const std::optional<gfx::PointF>& target_location,
+      TargetingRequest* request,
+      base::WeakPtr<RenderWidgetHostViewInput> ended_autoscroll_view = nullptr);
 
   // Callback when the hit testing timer fires, to resume event processing
   // without further waiting for a response to the last targeting request.
@@ -259,9 +263,11 @@ class RenderWidgetTargeter final {
       RenderWidgetHostViewInput* target,
       TargetingRequest* request) const;
 
-  // Ends the autoscroll that is in progress and tells the delegate, so that
-  // the widget that started the autoscroll ends it as well.
-  void EndAutoscroll();
+  // Tells the delegate to cancel the autoscroll of `ended_autoscroll_view`, if
+  // it is still alive. Called once the event that ended the autoscroll has been
+  // dispatched.
+  void CancelEndedAutoscroll(
+      base::WeakPtr<RenderWidgetHostViewInput> ended_autoscroll_view);
 
   base::TimeDelta async_hit_test_timeout_delay() {
     return async_hit_test_timeout_delay_;

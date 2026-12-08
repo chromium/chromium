@@ -104,6 +104,7 @@ class PLATFORM_EXPORT FrameWidgetInputHandlerImpl
   void WaitForPageScaleAnimationForTesting(
       WaitForPageScaleAnimationForTestingCallback callback) override;
   void MoveCaret(const gfx::Point& point) override;
+  void StopMiddleClickAutoscroll() override;
 
 #if BUILDFLAG(IS_IOS)
   void StartAutoscrollForSelectionToPoint(const gfx::PointF& point) override;

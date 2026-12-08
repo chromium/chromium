@@ -3619,16 +3619,23 @@ void RenderWidgetHostImpl::UpdateFullscreenGrantCount() {
 }
 
 void RenderWidgetHostImpl::AutoscrollStart(const gfx::PointF& position) {
+  // The renderer entered autoscroll before sending this. Tell it when the
+  // browser does not accept the autoscroll, or it would stay in autoscroll. A
+  // hidden child frame widget does not leave autoscroll on its own, because
+  // hiding it does not change the visibility of its page.
   if (!view_ || !GetInputEventRouter() || IsHidden()) {
+    StopMiddleClickAutoscrollInRenderer();
     return;
   }
   if (!std::isfinite(position.x()) || !std::isfinite(position.y())) {
+    StopMiddleClickAutoscrollInRenderer();
     return;
   }
 
   input::RenderWidgetTargeter::AutoscrollStatus status =
       GetInputEventRouter()->SetAutoScrollInProgress(GetView(), true);
   if (status == input::RenderWidgetTargeter::AutoscrollStatus::kFailed) {
+    StopMiddleClickAutoscrollInRenderer();
     return;
   }
 
@@ -3746,6 +3753,23 @@ void RenderWidgetHostImpl::AutoscrollEnd() {
 
   GetRenderInputRouter()->ForwardGestureEventWithLatencyInfo(cancel_event,
                                                              ui::LatencyInfo());
+}
+
+void RenderWidgetHostImpl::CancelAutoscroll() {
+  // AutoscrollEnd() can forward a GestureFlingCancel, which can synchronously
+  // destroy `this`.
+  base::WeakPtr<RenderWidgetHostImpl> weak_this = weak_factory_.GetWeakPtr();
+  AutoscrollEnd();
+  if (!weak_this) {
+    return;
+  }
+  StopMiddleClickAutoscrollInRenderer();
+}
+
+void RenderWidgetHostImpl::StopMiddleClickAutoscrollInRenderer() {
+  if (auto* input_handler = GetFrameWidgetInputHandler()) {
+    input_handler->StopMiddleClickAutoscroll();
+  }
 }
 
 void RenderWidgetHostImpl::OnAutoscrollTargetResolved(bool success) {

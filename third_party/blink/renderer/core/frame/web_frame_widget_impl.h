@@ -1061,6 +1061,7 @@ class CORE_EXPORT WebFrameWidgetImpl
   void WaitForPageScaleAnimationForTesting(
       WaitForPageScaleAnimationForTestingCallback callback) override;
   void MoveCaret(const gfx::Point& point_in_dips) override;
+  void StopMiddleClickAutoscroll() override;
 
 #if BUILDFLAG(IS_IOS)
   void StartAutoscrollForSelectionToPoint(

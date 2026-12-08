@@ -154,6 +154,7 @@
 #include "third_party/blink/renderer/core/layout/layout_text.h"
 #include "third_party/blink/renderer/core/loader/document_loader.h"
 #include "third_party/blink/renderer/core/loader/interactive_detector.h"
+#include "third_party/blink/renderer/core/page/autoscroll_controller.h"
 #include "third_party/blink/renderer/core/page/context_menu_controller.h"
 #include "third_party/blink/renderer/core/page/drag_actions.h"
 #include "third_party/blink/renderer/core/page/drag_data.h"
@@ -5635,6 +5636,16 @@ void WebFrameWidgetImpl::MoveCaret(const gfx::Point& point_in_dips) {
   }
   focused_frame->MoveCaretSelection(
       widget_base_->DIPsToRoundedBlinkSpace(point_in_dips));
+}
+
+void WebFrameWidgetImpl::StopMiddleClickAutoscroll() {
+  LocalFrame* local_root = local_root_ ? local_root_->GetFrame() : nullptr;
+  if (!local_root || !local_root->GetPage()) {
+    return;
+  }
+  local_root->GetPage()
+      ->GetAutoscrollController()
+      .StopMiddleClickAutoscrollStartedIn(local_root);
 }
 
 #if BUILDFLAG(IS_IOS)

@@ -5149,6 +5149,118 @@ TEST_F(RenderWidgetHostInputEventRouterTest, AutoscrollEndsOnNextMouseDown) {
   rwhier()->OnRenderWidgetHostViewInputDestroyed(child.view.get());
 }
 
+// The press that ends an autoscroll is dispatched before the widget is told
+// that its autoscroll ended. The renderer is told to leave autoscroll at the
+// same time as the widget, and it has to get the press before that.
+TEST_F(RenderWidgetHostInputEventRouterTest,
+       AutoscrollIsCancelledAfterMouseDownIsDispatched) {
+  ChildViewState child = MakeChildView(view_root_.get());
+
+  blink::WebMouseEvent middle_down_event(
+      blink::WebInputEvent::Type::kMouseDown,
+      blink::WebInputEvent::kNoModifiers,
+      blink::WebInputEvent::GetStaticTimeStampForTests());
+  middle_down_event.button = blink::WebPointerProperties::Button::kMiddle;
+  view_root_->SetHittestResult(child.view.get(), false);
+  rwhier()->RouteMouseEvent(view_root_.get(), &middle_down_event,
+                            ui::LatencyInfo());
+  static_cast<blink::mojom::FrameWidgetHost*>(child.widget_host.get())
+      ->AutoscrollStart(gfx::PointF());
+  ASSERT_TRUE(child.widget_host->IsAutoscrollInProgress());
+
+  class MouseDownObserver : public RenderWidgetHost::InputEventObserver {
+   public:
+    explicit MouseDownObserver(RenderWidgetHostImpl* host) : host_(host) {}
+    void OnInputEvent(const RenderWidgetHost& host,
+                      const blink::WebInputEvent& event,
+                      InputEventSource source) override {
+      if (event.GetType() == blink::WebInputEvent::Type::kMouseDown) {
+        autoscroll_in_progress_at_mouse_down_ = host_->IsAutoscrollInProgress();
+      }
+    }
+    const raw_ptr<RenderWidgetHostImpl> host_;
+    std::optional<bool> autoscroll_in_progress_at_mouse_down_;
+  } observer(child.widget_host.get());
+  child.widget_host->AddInputEventObserver(&observer);
+
+  blink::WebMouseEvent left_down_event(
+      blink::WebInputEvent::Type::kMouseDown,
+      blink::WebInputEvent::kNoModifiers,
+      blink::WebInputEvent::GetStaticTimeStampForTests());
+  left_down_event.button = blink::WebPointerProperties::Button::kLeft;
+  rwhier()->RouteMouseEvent(view_root_.get(), &left_down_event,
+                            ui::LatencyInfo());
+  child.widget_host->RemoveInputEventObserver(&observer);
+
+  EXPECT_EQ(true, observer.autoscroll_in_progress_at_mouse_down_);
+  EXPECT_FALSE(child.widget_host->IsAutoscrollInProgress());
+
+  rwhier()->OnRenderWidgetHostViewInputDestroyed(child.view.get());
+}
+
+// An event that is routed while the press that ends an autoscroll is being
+// dispatched does not tell the widget that its autoscroll ended. Only the
+// press does, after its own dispatch.
+TEST_F(RenderWidgetHostInputEventRouterTest,
+       AutoscrollIsNotCancelledByEventRoutedDuringMouseDownDispatch) {
+  ChildViewState child = MakeChildView(view_root_.get());
+
+  blink::WebMouseEvent middle_down_event(
+      blink::WebInputEvent::Type::kMouseDown,
+      blink::WebInputEvent::kNoModifiers,
+      blink::WebInputEvent::GetStaticTimeStampForTests());
+  middle_down_event.button = blink::WebPointerProperties::Button::kMiddle;
+  view_root_->SetHittestResult(child.view.get(), false);
+  rwhier()->RouteMouseEvent(view_root_.get(), &middle_down_event,
+                            ui::LatencyInfo());
+  static_cast<blink::mojom::FrameWidgetHost*>(child.widget_host.get())
+      ->AutoscrollStart(gfx::PointF());
+  ASSERT_TRUE(child.widget_host->IsAutoscrollInProgress());
+
+  // Routes a mouse move from inside the dispatch of the first mouse press.
+  class ReentrantObserver : public RenderWidgetHost::InputEventObserver {
+   public:
+    ReentrantObserver(RenderWidgetHostImpl* host,
+                      base::RepeatingClosure route_event)
+        : host_(host), route_event_(std::move(route_event)) {}
+    void OnInputEvent(const RenderWidgetHost& host,
+                      const blink::WebInputEvent& event,
+                      InputEventSource source) override {
+      if (event.GetType() != blink::WebInputEvent::Type::kMouseDown ||
+          autoscroll_in_progress_after_reentry_) {
+        return;
+      }
+      route_event_.Run();
+      autoscroll_in_progress_after_reentry_ = host_->IsAutoscrollInProgress();
+    }
+    const raw_ptr<RenderWidgetHostImpl> host_;
+    base::RepeatingClosure route_event_;
+    std::optional<bool> autoscroll_in_progress_after_reentry_;
+  } observer(child.widget_host.get(), base::BindLambdaForTesting([&]() {
+               blink::WebMouseEvent move_event(
+                   blink::WebInputEvent::Type::kMouseMove,
+                   blink::WebInputEvent::kNoModifiers,
+                   blink::WebInputEvent::GetStaticTimeStampForTests());
+               rwhier()->RouteMouseEvent(view_root_.get(), &move_event,
+                                         ui::LatencyInfo());
+             }));
+  child.widget_host->AddInputEventObserver(&observer);
+
+  blink::WebMouseEvent left_down_event(
+      blink::WebInputEvent::Type::kMouseDown,
+      blink::WebInputEvent::kNoModifiers,
+      blink::WebInputEvent::GetStaticTimeStampForTests());
+  left_down_event.button = blink::WebPointerProperties::Button::kLeft;
+  rwhier()->RouteMouseEvent(view_root_.get(), &left_down_event,
+                            ui::LatencyInfo());
+  child.widget_host->RemoveInputEventObserver(&observer);
+
+  EXPECT_EQ(true, observer.autoscroll_in_progress_after_reentry_);
+  EXPECT_FALSE(child.widget_host->IsAutoscrollInProgress());
+
+  rwhier()->OnRenderWidgetHostViewInputDestroyed(child.view.get());
+}
+
 // The press that ends an autoscroll goes to the autoscrolling view. When it is
 // a middle click, it does not let that view start another autoscroll.
 TEST_F(RenderWidgetHostInputEventRouterTest,

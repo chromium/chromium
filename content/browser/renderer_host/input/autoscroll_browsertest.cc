@@ -7,13 +7,20 @@
 #include "base/feature_list.h"
 #include "build/build_config.h"
 #include "components/input/render_widget_host_input_event_router.h"
+#include "content/browser/renderer_host/render_widget_host_impl.h"
 #include "content/browser/web_contents/web_contents_impl.h"
+#include "content/public/browser/render_frame_host.h"
+#include "content/public/browser/render_widget_host_view.h"
 #include "content/public/common/content_switches.h"
 #include "content/public/test/browser_test.h"
 #include "content/public/test/browser_test_utils.h"
 #include "content/public/test/content_browser_test.h"
 #include "content/public/test/content_browser_test_utils.h"
+#include "content/public/test/hit_test_region_observer.h"
+#include "content/public/test/test_utils.h"
 #include "content/shell/browser/shell.h"
+#include "net/dns/mock_host_resolver.h"
+#include "net/test/embedded_test_server/embedded_test_server.h"
 #include "third_party/blink/public/common/input/synthetic_web_input_event_builders.h"
 #include "ui/events/base_event_utils.h"
 
@@ -30,6 +37,26 @@ const std::string kAutoscrollDataURL = R"HTML(
   </style>
   <div class=spacer></div>
   <script>
+    document.title='ready';
+  </script>)HTML";
+
+// The same page, which also records where it gets clicks.
+const std::string kAutoscrollClickDataURL = R"HTML(
+  <!DOCTYPE html>
+  <meta name='viewport' content='width=device-width'/>
+  <style>
+  html, body {
+    margin: 0;
+  }
+  .spacer { height: 10000px; }
+  </style>
+  <div class=spacer></div>
+  <script>
+    window.clickXs = [];
+    document.addEventListener('click', (e) => {
+      window.clickXs.push(e.clientX);
+      document.title='clicked';
+    });
     document.title='ready';
   </script>)HTML";
 }  // namespace
@@ -401,6 +428,166 @@ IN_PROC_BROWSER_TEST_F(AutoscrollBrowserTest,
   move_down.SetPositionInScreen(180, 180);
   GetWidgetHost()->ForwardMouseEvent(move_down);
   WaitForScroll(observer);
+}
+
+// When the browser ends an autoscroll itself, it tells the renderer to leave
+// autoscroll. A renderer that stayed in autoscroll would swallow the next
+// click.
+IN_PROC_BROWSER_TEST_F(AutoscrollBrowserTest,
+                       CancelFromBrowserEndsAutoscrollInRenderer) {
+  LoadURL(kAutoscrollClickDataURL);
+
+  SimulateMiddleClick(10, 10, blink::WebInputEvent::kNoModifiers);
+  ASSERT_TRUE(GetWidgetHost()->IsAutoscrollInProgress());
+
+  GetWidgetHost()->CancelAutoscroll();
+  EXPECT_FALSE(GetWidgetHost()->IsAutoscrollInProgress());
+
+  std::u16string clicked_title(u"clicked");
+  TitleWatcher watcher(shell()->web_contents(), clicked_title);
+  SimulateMouseClickAt(shell()->web_contents(),
+                       blink::WebInputEvent::kNoModifiers,
+                       blink::WebMouseEvent::Button::kLeft, gfx::Point(50, 50));
+  EXPECT_EQ(clicked_title, watcher.WaitAndGetTitle());
+}
+
+// The mouse press that ends an autoscroll is sent to the renderer before the
+// browser tells the renderer to leave autoscroll. The renderer then uses that
+// press to leave autoscroll and does not treat it as a click. Only the second
+// click is a click.
+IN_PROC_BROWSER_TEST_F(AutoscrollBrowserTest,
+                       MousePressThatEndsAutoscrollIsNotAClick) {
+  LoadURL(kAutoscrollClickDataURL);
+
+  SimulateMiddleClick(10, 10, blink::WebInputEvent::kNoModifiers);
+  ASSERT_TRUE(GetWidgetHost()->IsAutoscrollInProgress());
+
+  SimulateMouseClickAt(shell()->web_contents(),
+                       blink::WebInputEvent::kNoModifiers,
+                       blink::WebMouseEvent::Button::kLeft, gfx::Point(50, 50));
+  EXPECT_FALSE(GetWidgetHost()->IsAutoscrollInProgress());
+  SimulateMouseClickAt(
+      shell()->web_contents(), blink::WebInputEvent::kNoModifiers,
+      blink::WebMouseEvent::Button::kLeft, gfx::Point(150, 150));
+
+  // The renderer handles the clicks in order, so once it has seen the second
+  // click, it is done with the first. Input acks are not used here: an ack for
+  // the earlier middle click can arrive late and be mistaken for one of these.
+  EXPECT_EQ("second", EvalJs(shell(), R"(
+    new Promise(resolve => {
+      const isSecond = (x) => x > 100;
+      const done = () => resolve(window.clickXs.map(
+          (x) => isSecond(x) ? 'second' : 'first').join(','));
+      if (window.clickXs.some(isSecond)) {
+        done();
+        return;
+      }
+      document.addEventListener('click', (e) => {
+        if (isSecond(e.clientX)) {
+          done();
+        }
+      });
+    })
+  )"));
+}
+
+// Middle click autoscroll in a cross-site child frame.
+class AutoscrollOOPIFBrowserTest : public AutoscrollBrowserTest {
+ public:
+  void SetUpCommandLine(base::CommandLine* command_line) override {
+    AutoscrollBrowserTest::SetUpCommandLine(command_line);
+    IsolateAllSitesForTesting(command_line);
+  }
+
+  void SetUpOnMainThread() override {
+    AutoscrollBrowserTest::SetUpOnMainThread();
+    host_resolver()->AddRule("*", "127.0.0.1");
+    SetupCrossSiteRedirector(embedded_test_server());
+    ASSERT_TRUE(embedded_test_server()->Start());
+  }
+
+ protected:
+  // Loads a page with a cross-site child frame that can be scrolled and that
+  // counts the clicks it gets. Returns the child frame.
+  RenderFrameHost* LoadPageWithChildFrame() {
+    EXPECT_TRUE(NavigateToURL(
+        shell(), embedded_test_server()->GetURL(
+                     "a.com", "/cross_site_iframe_factory.html?a.com(b.com)")));
+    RenderFrameHost* child =
+        ChildFrameAt(shell()->web_contents()->GetPrimaryMainFrame(), 0);
+    EXPECT_TRUE(child->IsCrossProcessSubframe());
+    EXPECT_TRUE(ExecJs(child, R"(
+      document.body.style.height = '10000px';
+      window.clicks = 0;
+      document.addEventListener('click', () => { ++window.clicks; });
+    )"));
+    WaitForHitTestData(child);
+    return child;
+  }
+
+  // Sends a click straight to the widget of `child`, without hit testing, and
+  // waits until the renderer has handled it.
+  void ClickInChildAndWaitForAck(RenderFrameHost* child,
+                                 blink::WebMouseEvent::Button button) {
+    auto* host =
+        RenderWidgetHostImpl::From(child->GetView()->GetRenderWidgetHost());
+    InputMsgWatcher up_watcher(host, blink::WebInputEvent::Type::kMouseUp);
+    const int down_modifiers = button == blink::WebMouseEvent::Button::kMiddle
+                                   ? blink::WebInputEvent::kMiddleButtonDown
+                                   : blink::WebInputEvent::kLeftButtonDown;
+    blink::WebMouseEvent down_event =
+        blink::SyntheticWebMouseEventBuilder::Build(
+            blink::WebInputEvent::Type::kMouseDown, 10, 10, down_modifiers);
+    blink::WebMouseEvent up_event = blink::SyntheticWebMouseEventBuilder::Build(
+        blink::WebInputEvent::Type::kMouseUp, 10, 10,
+        blink::WebInputEvent::kNoModifiers);
+    for (blink::WebMouseEvent* event : {&down_event, &up_event}) {
+      event->button = button;
+      event->click_count = 1;
+      event->SetTimeStamp(ui::EventTimeForNow());
+      event->SetPositionInScreen(10, 10);
+      host->ForwardMouseEvent(*event);
+    }
+    up_watcher.WaitForAck();
+    // The renderer sent AutoscrollStart while it handled the press. This round
+    // trip on the same channel makes sure the browser has handled it too.
+    EXPECT_TRUE(ExecJs(child, "true"));
+  }
+};
+
+// The browser declines an autoscroll that a child frame starts without a middle
+// click that the browser sent to it, and tells the renderer to leave
+// autoscroll. A renderer that stayed in autoscroll would swallow the next
+// click.
+IN_PROC_BROWSER_TEST_F(AutoscrollOOPIFBrowserTest,
+                       DeclinedAutoscrollEndsAutoscrollInRenderer) {
+  RenderFrameHost* child = LoadPageWithChildFrame();
+  auto* host =
+      RenderWidgetHostImpl::From(child->GetView()->GetRenderWidgetHost());
+
+  ClickInChildAndWaitForAck(child, blink::WebMouseEvent::Button::kMiddle);
+  EXPECT_FALSE(host->IsAutoscrollInProgress());
+
+  ClickInChildAndWaitForAck(child, blink::WebMouseEvent::Button::kLeft);
+  EXPECT_EQ(1, EvalJs(child, "window.clicks"));
+}
+
+// Hiding a child frame widget does not end autoscroll in its renderer. The
+// browser declines an autoscroll that a hidden child frame starts, and tells
+// the renderer to leave autoscroll.
+IN_PROC_BROWSER_TEST_F(AutoscrollOOPIFBrowserTest,
+                       AutoscrollFromHiddenChildEndsAutoscrollInRenderer) {
+  RenderFrameHost* child = LoadPageWithChildFrame();
+  auto* host =
+      RenderWidgetHostImpl::From(child->GetView()->GetRenderWidgetHost());
+
+  host->WasHidden();
+  ClickInChildAndWaitForAck(child, blink::WebMouseEvent::Button::kMiddle);
+  EXPECT_FALSE(host->IsAutoscrollInProgress());
+  host->WasShown(/*record_tab_switch_time_request=*/std::nullopt);
+
+  ClickInChildAndWaitForAck(child, blink::WebMouseEvent::Button::kLeft);
+  EXPECT_EQ(1, EvalJs(child, "window.clicks"));
 }
 #endif  // !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_IOS)
 

@@ -470,6 +470,19 @@ void FrameWidgetInputHandlerImpl::MoveCaret(const gfx::Point& point) {
       main_thread_frame_widget_input_handler_, point));
 }
 
+void FrameWidgetInputHandlerImpl::StopMiddleClickAutoscroll() {
+  // This goes through the same queue as input events. The browser can send it
+  // right after the mouse press that ends an autoscroll, and the renderer has
+  // to handle that press first.
+  RunOnMainThread(base::BindOnce(
+      [](base::WeakPtr<mojom::blink::FrameWidgetInputHandler> handler) {
+        if (handler) {
+          handler->StopMiddleClickAutoscroll();
+        }
+      },
+      main_thread_frame_widget_input_handler_));
+}
+
 #if BUILDFLAG(IS_IOS)
 void FrameWidgetInputHandlerImpl::StartAutoscrollForSelectionToPoint(
     const gfx::PointF& point) {

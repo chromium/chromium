@@ -103,6 +103,9 @@ class CORE_EXPORT AutoscrollController final
   void HandleMouseReleaseForMiddleClickAutoscroll(LocalFrame*,
                                                   bool is_middle_button);
   void StopMiddleClickAutoscroll(LocalFrame*);
+  // Stops middle click autoscroll if it started in `local_root`. A page can
+  // have several local roots, and only one of them was told to stop.
+  void StopMiddleClickAutoscrollStartedIn(LocalFrame* local_root);
   bool MiddleClickAutoscrollInProgress() const;
 
  private:

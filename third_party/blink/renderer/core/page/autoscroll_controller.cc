@@ -390,6 +390,13 @@ void AutoscrollController::StopMiddleClickAutoscroll(LocalFrame* frame) {
   vertical_autoscroll_layout_box_ = nullptr;
 }
 
+void AutoscrollController::StopMiddleClickAutoscrollStartedIn(
+    LocalFrame* local_root) {
+  if (local_root && MiddleClickAutoscrollLocalRoot() == local_root) {
+    StopMiddleClickAutoscroll(local_root);
+  }
+}
+
 bool AutoscrollController::MiddleClickAutoscrollInProgress() const {
   return autoscroll_type_ == kAutoscrollForMiddleClick;
 }
