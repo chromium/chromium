@@ -1102,8 +1102,14 @@ ci.builder(
             "x86-64",
         ],
         per_test_modifications = {
-            "blink_web_tests": targets.remove(
-                reason = "TODO: crbug.com/346921029 - fix broken tests.",
+            "blink_web_tests": targets.mixin(
+                swarming = targets.swarming(
+                    # Shadow Win10 Tests x64; Blink baselines depend on the CPU.
+                    dimensions = {
+                        "cpu": "x86-64-Sapphire_Rapids_GCE",
+                    },
+                    shards = 12,
+                ),
             ),
             "grit_python_unittests": targets.remove(
                 reason = "TODO: crbug.com/346921029 - fix broken tests.",
