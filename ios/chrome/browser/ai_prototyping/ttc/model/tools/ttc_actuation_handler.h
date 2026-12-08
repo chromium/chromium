@@ -18,6 +18,7 @@
 #import "components/ttc/app/public/tool_types.h"
 #import "ios/chrome/browser/ai_prototyping/ttc/model/ttc_journal.h"
 #import "ios/chrome/browser/intelligence/actor/public/actor_types.h"
+#import "ios/chrome/browser/intelligence/actor/public/enterprise_policy_checker.h"
 
 class Browser;
 @class TtcTaskInterventionHandler;
@@ -134,6 +135,9 @@ class TtcActuationHandler {
 
   // The `ActorService` instance used to create tasks and perform actions.
   raw_ptr<actor::ActorService> actor_service_ = nullptr;
+
+  // Explicit opt-out policy checker for TTC actor tasks.
+  actor::NullEnterprisePolicyChecker policy_checker_;
 
   // The `ActorTaskId` owned by this handler for the current session, or a null
   // `ActorTaskId` when no task is active.

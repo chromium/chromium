@@ -44,6 +44,7 @@ class ActorTaskBackgroundWorker;
 class ActorToolRequest;
 class ActorToolFactory;
 class AggregatedJournal;
+class EnterprisePolicyChecker;
 class ProfileContextResolver;
 struct ActorTaskOptions;
 
@@ -84,7 +85,9 @@ class ActorService : public KeyedService {
   // KeyedService:
   void Shutdown() override;
 
-  // Creates a new task configured with `options`.
+  // Creates a new task configured with `options`. Fails closed (returning a
+  // null task ID) if `options.policy_checker` is null or disallows web
+  // actuation.
   ActorTaskId CreateTask(ActorTaskOptions options);
 
   // Enqueues `actions` for the active task identified by `task_id` with
@@ -221,6 +224,12 @@ class ActorService : public KeyedService {
   // profile, on at least some URLs. Returns false after `Shutdown()`.
   bool CanActOnWeb() const;
 
+  // Returns the enterprise policy checker owned by this service, or nullptr
+  // after `Shutdown()`.
+  // TODO(crbug.com/556861715): Remove once the concrete policy checker moves to
+  // its provider.
+  EnterprisePolicyChecker* policy_checker();
+
   // Returns a weak pointer to this service instance, which is null after
   // `Shutdown()`.
   base::WeakPtr<ActorService> GetWeakPtr() {
@@ -243,8 +252,9 @@ class ActorService : public KeyedService {
   // Enterprise policy checker for this profile.
   std::unique_ptr<ActorEnterprisePolicyCheckerIOS> policy_checker_;
 
-  // Subscription for enterprise policy changes to the actuation capability.
-  base::CallbackListSubscription can_act_on_web_subscription_;
+  // Per-task subscriptions to enterprise policy actuation-capability updates.
+  std::map<ActorTaskId, base::CallbackListSubscription>
+      task_policy_subscriptions_;
 
   // Map of active tasks, keyed by their task ID.
   std::map<ActorTaskId, std::unique_ptr<ActorTask>> active_tasks_;
@@ -368,8 +378,8 @@ class ActorService : public KeyedService {
       ActorTask* task,
       const std::vector<std::unique_ptr<ActorToolRequest>>& actions);
 
-  // Stops all active tasks when enterprise policy disables web actuation.
-  void OnCanActOnWebChanged(bool can_act_on_web);
+  // Stops `task_id` when its enterprise policy checker disables web actuation.
+  void OnTaskCanActOnWebChanged(ActorTaskId task_id, bool can_act_on_web);
 
   // Ensures the service is only used on the sequence it was created on.
   SEQUENCE_CHECKER(sequence_checker_);

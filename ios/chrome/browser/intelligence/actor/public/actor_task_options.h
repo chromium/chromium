@@ -7,13 +7,18 @@
 
 #import <string>
 
+#import "base/memory/weak_ptr.h"
 #import "components/actor/core/task_source_info.h"
 
 namespace actor {
 
+class EnterprisePolicyChecker;
+
 // Configuration options passed to `ActorService::CreateTask()`.
 struct ActorTaskOptions {
-  ActorTaskOptions(std::string title, TaskSourceInfo source_info);
+  ActorTaskOptions(std::string title,
+                   TaskSourceInfo source_info,
+                   base::WeakPtr<EnterprisePolicyChecker> policy_checker);
   ActorTaskOptions(const ActorTaskOptions&) = delete;
   ActorTaskOptions& operator=(const ActorTaskOptions&) = delete;
   ActorTaskOptions(ActorTaskOptions&& other) noexcept;
@@ -25,6 +30,10 @@ struct ActorTaskOptions {
 
   // Identifies the client requesting the task.
   TaskSourceInfo source_info;
+
+  // Gates web actuation and URL origin checks for this task; null or
+  // invalidated checkers fail closed.
+  base::WeakPtr<EnterprisePolicyChecker> policy_checker;
 
   // Whether the task is permitted to act on incognito WebStates.
   bool allow_incognito_web_states = false;

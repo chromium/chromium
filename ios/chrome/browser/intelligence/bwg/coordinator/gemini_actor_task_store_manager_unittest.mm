@@ -16,6 +16,7 @@
 #import "ios/chrome/browser/intelligence/actor/public/actor_task_lifecycle_observer.h"
 #import "ios/chrome/browser/intelligence/actor/public/actor_task_options.h"
 #import "ios/chrome/browser/intelligence/actor/public/actor_types.h"
+#import "ios/chrome/browser/intelligence/actor/public/enterprise_policy_checker.h"
 #import "ios/chrome/browser/intelligence/actor/util/actor_test_utils.h"
 #import "ios/chrome/browser/intelligence/bwg/coordinator/gemini_actor_task_store.h"
 #import "ios/chrome/browser/intelligence/features/features.h"
@@ -188,11 +189,13 @@ class GeminiActorTaskStoreManagerServiceTest : public PlatformTest {
 
   actor::ActorTaskId CreateGeminiTask() {
     return actor_service_->CreateTask(actor::ActorTaskOptions(
-        kTaskTitle, SourceFor(actor::TaskSourceInfo::Client::kGlic)));
+        kTaskTitle, SourceFor(actor::TaskSourceInfo::Client::kGlic),
+        policy_checker_.GetWeakPtr()));
   }
 
   base::test::ScopedFeatureList scoped_feature_list_;
   web::WebTaskEnvironment task_environment_;
+  actor::NullEnterprisePolicyChecker policy_checker_;
   std::unique_ptr<TestProfileIOS> profile_;
   raw_ptr<actor::ActorService> actor_service_ = nullptr;
   GeminiActorTaskStoreManager* manager_;

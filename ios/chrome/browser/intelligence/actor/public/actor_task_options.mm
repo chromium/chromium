@@ -9,9 +9,13 @@
 
 namespace actor {
 
-ActorTaskOptions::ActorTaskOptions(std::string title,
-                                   TaskSourceInfo source_info)
-    : title(std::move(title)), source_info(std::move(source_info)) {}
+ActorTaskOptions::ActorTaskOptions(
+    std::string title,
+    TaskSourceInfo source_info,
+    base::WeakPtr<EnterprisePolicyChecker> policy_checker)
+    : title(std::move(title)),
+      source_info(std::move(source_info)),
+      policy_checker(std::move(policy_checker)) {}
 
 ActorTaskOptions::ActorTaskOptions(ActorTaskOptions&& other) noexcept = default;
 

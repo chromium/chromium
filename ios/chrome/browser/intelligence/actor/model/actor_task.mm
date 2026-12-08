@@ -187,7 +187,7 @@ ActorTask::ActorTask(ActorTaskId task_id,
                      ActorToolFactory* tool_factory,
                      const ProfileContextResolver* profile_context_resolver,
                      BrowserList* browser_list,
-                     const ActorEnterprisePolicyCheckerIOS* policy_checker,
+                     base::WeakPtr<EnterprisePolicyChecker> policy_checker,
                      base::OnceClosure on_stopped)
     : task_id_(task_id),
       browser_list_(browser_list),
@@ -197,7 +197,7 @@ ActorTask::ActorTask(ActorTaskId task_id,
       journal_(journal),
       tool_factory_(tool_factory),
       profile_context_resolver_(profile_context_resolver),
-      policy_checker_(policy_checker),
+      policy_checker_(std::move(policy_checker)),
       on_stopped_(std::move(on_stopped)) {
   CHECK(journal);
   CHECK(tool_factory);

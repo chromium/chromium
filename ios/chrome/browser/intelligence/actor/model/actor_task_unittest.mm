@@ -34,6 +34,7 @@
 #import "ios/chrome/browser/intelligence/actor/public/actor_task_intervention_delegate.h"
 #import "ios/chrome/browser/intelligence/actor/public/actor_task_updates_observer.h"
 #import "ios/chrome/browser/intelligence/actor/public/actor_types.h"
+#import "ios/chrome/browser/intelligence/actor/public/enterprise_policy_checker.h"
 #import "ios/chrome/browser/intelligence/actor/test/controllable_actor_tool.h"
 #import "ios/chrome/browser/intelligence/actor/test/fake_actor_task_intervention_delegate.h"
 #import "ios/chrome/browser/intelligence/actor/tools/model/actor_tool_factory.h"
@@ -329,7 +330,7 @@ class ActorTaskTest : public PlatformTest {
         /*allow_incognito_web_states=*/false, journal_.get(),
         tool_factory_.get(), profile_context_resolver_.get(),
         BrowserListFactory::GetForProfile(profile_.get()),
-        /*policy_checker=*/nullptr, base::DoNothing());
+        policy_checker_.GetWeakPtr(), base::DoNothing());
   }
 
   void TearDown() override {
@@ -402,6 +403,7 @@ class ActorTaskTest : public PlatformTest {
   base::test::ScopedFeatureList scoped_feature_list_;
   web::WebTaskEnvironment task_environment_{
       base::test::TaskEnvironment::TimeSource::MOCK_TIME};
+  NullEnterprisePolicyChecker policy_checker_;
   std::unique_ptr<TestProfileIOS> profile_;
   std::unique_ptr<AggregatedJournal> journal_;
   std::unique_ptr<ActorToolFactory> tool_factory_;
@@ -1380,7 +1382,7 @@ TEST_F(ActorTaskTest, KeepRenderProcessAliveFollowsControlState) {
       /*allow_incognito_web_states=*/false, journal_.get(), tool_factory_.get(),
       profile_context_resolver_.get(),
       BrowserListFactory::GetForProfile(profile_.get()),
-      /*policy_checker=*/nullptr, base::DoNothing());
+      policy_checker_.GetWeakPtr(), base::DoNothing());
   scoped_task->Act({}, "update", base::DoNothing());
   scoped_task->AddControlledWebState(web_state3.get());
   EXPECT_TRUE(web_state3->keep_render_process_alive());
@@ -1649,7 +1651,7 @@ TEST_F(ActorTaskTest, DestructorFinalizesBackgroundTask) {
       /*allow_incognito_web_states=*/false, journal_.get(), tool_factory_.get(),
       profile_context_resolver_.get(),
       BrowserListFactory::GetForProfile(profile_.get()),
-      /*policy_checker=*/nullptr, base::DoNothing());
+      policy_checker_.GetWeakPtr(), base::DoNothing());
   task->background_worker()->SetContext(context);
   EXPECT_FALSE(context.completed);
 
@@ -1810,7 +1812,7 @@ TEST_F(ActorTaskTest,
       /*allow_incognito_web_states=*/false, journal_.get(), tool_factory_.get(),
       profile_context_resolver_.get(),
       BrowserListFactory::GetForProfile(profile_.get()),
-      /*policy_checker=*/nullptr, base::DoNothing());
+      policy_checker_.GetWeakPtr(), base::DoNothing());
 
   auto web_state = std::make_unique<web::FakeWebState>();
   task->AddControlledWebState(web_state.get());
@@ -3163,7 +3165,7 @@ TEST_F(ActorTaskTest, TtcTaskSourceKeepsTabHelperInactive) {
       /*allow_incognito_web_states=*/false, journal_.get(), tool_factory_.get(),
       profile_context_resolver_.get(),
       BrowserListFactory::GetForProfile(profile_.get()),
-      /*policy_checker=*/nullptr, base::DoNothing());
+      policy_checker_.GetWeakPtr(), base::DoNothing());
 
   auto web_state = std::make_unique<web::FakeWebState>();
   ActorTabHelper::CreateForWebState(web_state.get());

@@ -46,10 +46,10 @@ class WebState;
 
 namespace actor {
 
-class ActorEnterprisePolicyCheckerIOS;
 class ActorToolFactory;
 class ActorToolRequest;
 class AggregatedJournal;
+class EnterprisePolicyChecker;
 class ProfileContextResolver;
 
 // A class representing a task managed by `ActorService`. A task should live for
@@ -81,7 +81,7 @@ class ActorTask : public web::WebStateObserver,
             ActorToolFactory* tool_factory,
             const ProfileContextResolver* profile_context_resolver,
             BrowserList* browser_list,
-            const ActorEnterprisePolicyCheckerIOS* policy_checker,
+            base::WeakPtr<EnterprisePolicyChecker> policy_checker,
             base::OnceClosure on_stopped);
   ~ActorTask() override;
 
@@ -106,8 +106,8 @@ class ActorTask : public web::WebStateObserver,
   // Returns the unique identifier of the task.
   ActorTaskId task_id() const { return task_id_; }
 
-  // Returns the enterprise policy checker associated with this task
-  const ActorEnterprisePolicyCheckerIOS* policy_checker() const {
+  // Returns the enterprise policy checker associated with this task.
+  const base::WeakPtr<EnterprisePolicyChecker>& policy_checker() const {
     return policy_checker_;
   }
 
@@ -450,8 +450,8 @@ class ActorTask : public web::WebStateObserver,
   // `ActorService`, which is guaranteed to outlive this `ActorTask`.
   raw_ptr<const ProfileContextResolver> profile_context_resolver_;
 
-  // Enterprise policy checker owned by `ActorService`.
-  raw_ptr<const ActorEnterprisePolicyCheckerIOS> policy_checker_;
+  // Enterprise policy checker gating this task. Fails closed when invalidated.
+  base::WeakPtr<EnterprisePolicyChecker> policy_checker_;
 
   // Set of web states actively controlled (observed and/or being actuated on)
   // by this task.

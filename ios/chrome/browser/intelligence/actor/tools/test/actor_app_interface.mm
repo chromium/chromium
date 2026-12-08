@@ -4,9 +4,11 @@
 
 #import "ios/chrome/browser/intelligence/actor/tools/test/actor_app_interface.h"
 
+#import <memory>
 #import <vector>
 
 #import "base/functional/bind.h"
+#import "base/memory/weak_ptr.h"
 #import "base/no_destructor.h"
 #import "base/strings/sys_string_conversions.h"
 #import "base/test/ios/wait_util.h"
@@ -24,6 +26,7 @@
 #import "ios/chrome/browser/intelligence/actor/public/actor_control_state.h"
 #import "ios/chrome/browser/intelligence/actor/public/actor_task_intervention_delegate.h"
 #import "ios/chrome/browser/intelligence/actor/public/actor_task_options.h"
+#import "ios/chrome/browser/intelligence/actor/public/enterprise_policy_checker.h"
 #import "ios/chrome/browser/intelligence/actor/test/fake_actor_task_intervention_delegate.h"
 #import "ios/chrome/browser/intelligence/actor/tools/model/actor_tool_request.h"
 #import "ios/chrome/browser/intelligence/actor/tools/model/page_stability_java_script_feature.h"
@@ -54,6 +57,25 @@ constexpr autofill::FormRendererId kSimulatedFormRendererId(12345);
 std::vector<actor::ActorTaskId>& GetCreatedTaskIds() {
   static base::NoDestructor<std::vector<actor::ActorTaskId>> task_ids;
   return *task_ids;
+}
+
+// Returns storage for the opt-out policy checker used by EG test tasks. Reset
+// in `stopAllTasks` so `WeakPtrFactory` state does not outlive test runs.
+std::unique_ptr<actor::NullEnterprisePolicyChecker>& GetPolicyCheckerStorage() {
+  static base::NoDestructor<std::unique_ptr<actor::NullEnterprisePolicyChecker>>
+      policy_checker;
+  return *policy_checker;
+}
+
+// Returns a weak pointer to the opt-out policy checker for EG test tasks.
+base::WeakPtr<actor::EnterprisePolicyChecker> GetPolicyChecker() {
+  std::unique_ptr<actor::NullEnterprisePolicyChecker>& policy_checker =
+      GetPolicyCheckerStorage();
+  if (!policy_checker) {
+    policy_checker = std::make_unique<actor::NullEnterprisePolicyChecker>();
+  }
+
+  return policy_checker->GetWeakPtr();
 }
 
 // Returns the intervention delegate for tests. Retained statically because
@@ -128,7 +150,8 @@ autofill::AutofillDriverIOS* GetMainFrameAutofillDriver() {
   actor::ActorTaskId task_id = service->CreateTask(actor::ActorTaskOptions(
       "EG Test Task",
       actor::TaskSourceInfo(actor::TaskSourceInfo::Client::kTest,
-                            /*id=*/std::nullopt)));
+                            /*id=*/std::nullopt),
+      GetPolicyChecker()));
   GetCreatedTaskIds().push_back(task_id);
   service->SetTaskInterventionDelegate(task_id, GetTestInterventionDelegate());
 
@@ -180,7 +203,8 @@ autofill::AutofillDriverIOS* GetMainFrameAutofillDriver() {
   actor::ActorTaskId task_id = service->CreateTask(actor::ActorTaskOptions(
       "EG Test Tasks",
       actor::TaskSourceInfo(actor::TaskSourceInfo::Client::kTest,
-                            /*id=*/std::nullopt)));
+                            /*id=*/std::nullopt),
+      GetPolicyChecker()));
   GetCreatedTaskIds().push_back(task_id);
   service->SetTaskInterventionDelegate(task_id, GetTestInterventionDelegate());
 
@@ -383,6 +407,7 @@ autofill::AutofillDriverIOS* GetMainFrameAutofillDriver() {
     }
   }
   GetCreatedTaskIds().clear();
+  GetPolicyCheckerStorage().reset();
 }
 
 + (int32_t)currentWindowID {

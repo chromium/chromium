@@ -13,7 +13,8 @@
 
 namespace actor {
 class ActorService;
-}
+class EnterprisePolicyChecker;
+}  // namespace actor
 
 class WebStateList;
 
@@ -24,8 +25,11 @@ class WebStateList;
 @interface GeminiActuationHandler
     : NSObject <GeminiActuationDelegate, GeminiChatMessageHandler>
 
-// Initialize the handler with the ActorService, WebStateList and Browser ID.
+// Initializes the handler with `actorService`, `policyChecker`, `webStateList`,
+// and `browserId`. Fails closed if `policyChecker` is null or destroyed.
 - (instancetype)initWithActorService:(actor::ActorService*)actorService
+                       policyChecker:
+                           (actor::EnterprisePolicyChecker*)policyChecker
                         webStateList:(WebStateList*)webStateList
                            browserId:(SessionID)browserId
     NS_DESIGNATED_INITIALIZER;

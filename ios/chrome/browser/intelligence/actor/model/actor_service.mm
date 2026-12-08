@@ -31,6 +31,7 @@
 #import "ios/chrome/browser/intelligence/actor/public/actor_task_lifecycle_observer.h"
 #import "ios/chrome/browser/intelligence/actor/public/actor_task_options.h"
 #import "ios/chrome/browser/intelligence/actor/public/actor_types.h"
+#import "ios/chrome/browser/intelligence/actor/public/enterprise_policy_checker.h"
 #import "ios/chrome/browser/intelligence/actor/tools/model/actor_tool_factory.h"
 #import "ios/chrome/browser/intelligence/actor/tools/model/actor_tool_request.h"
 #import "ios/chrome/browser/intelligence/actor/tools/public/actor_tool_types.h"
@@ -153,8 +154,6 @@ ActorService::ActorService(ProfileIOS* profile)
   CHECK(tool_factory_);
   CHECK(profile_context_resolver_);
   weak_this_ = weak_ptr_factory_.GetWeakPtr();
-  can_act_on_web_subscription_ = policy_checker_->AddCanActOnWebChangedCallback(
-      base::BindRepeating(&ActorService::OnCanActOnWebChanged, weak_this_));
   if (optimization_guide::OptimizationGuideDecider* optimization_guide_decider =
           profile_context_resolver_->GetOptimizationGuideDecider()) {
     optimization_guide_decider->RegisterOptimizationTypes(
@@ -174,7 +173,7 @@ void ActorService::Shutdown() {
   // No command, reply or lifecycle notification runs after `Shutdown()`:
   // queued and pending ones are dropped, as are the ones issued afterwards.
   weak_ptr_factory_.InvalidateWeakPtrsAndDoom();
-  can_act_on_web_subscription_ = {};
+  task_policy_subscriptions_.clear();
   [lifecycle_observers_ removeAllObservers];
   pending_observations_.clear();
   // TODO(crbug.com/568342921): Gracefully cleanup tasks.
@@ -188,7 +187,9 @@ ActorTaskId ActorService::CreateTask(ActorTaskOptions options) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   CHECK(IsActorEnabled());
   CHECK(!IsShutDown());
-  if (!CanActOnWeb()) {
+  const bool can_act_on_web =
+      options.policy_checker && options.policy_checker->CanActOnWeb();
+  if (!can_act_on_web) {
     journal_->Log(GURL(), ActorTaskId(), "ActorService::CreateTask",
                   JournalDetailsBuilder()
                       .AddError("Blocked by enterprise policy")
@@ -199,14 +200,19 @@ ActorTaskId ActorService::CreateTask(ActorTaskOptions options) {
   }
 
   const ActorTaskId task_id = next_task_id_.GenerateNextId();
+  base::CallbackListSubscription policy_subscription =
+      options.policy_checker->AddCanActOnWebChangedCallback(base::BindRepeating(
+          &ActorService::OnTaskCanActOnWebChanged, weak_this_, task_id));
   BrowserList* browser_list = profile_context_resolver_->GetBrowserList();
   auto task = std::make_unique<ActorTask>(
       task_id, options.title, options.source_info,
       options.allow_incognito_web_states, journal_.get(), tool_factory_.get(),
-      profile_context_resolver_.get(), browser_list, policy_checker_.get(),
+      profile_context_resolver_.get(), browser_list,
+      std::move(options.policy_checker),
       base::BindOnce(&ActorService::OnTaskStopped, weak_this_, task_id));
 
   active_tasks_[task_id] = std::move(task);
+  task_policy_subscriptions_[task_id] = std::move(policy_subscription);
   // Extracted so the posted block captures only `TaskSourceInfo` instead of
   // the full `options` struct.
   const TaskSourceInfo source = std::move(options.source_info);
@@ -382,6 +388,11 @@ bool ActorService::CanActOnWeb() const {
   return policy_checker_ && policy_checker_->CanActOnWeb();
 }
 
+EnterprisePolicyChecker* ActorService::policy_checker() {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  return policy_checker_.get();
+}
+
 #pragma mark - Private
 
 ActorTask* ActorService::FindActiveTask(ActorTaskId task_id) {
@@ -408,7 +419,10 @@ void ActorService::DoPerformActions(
     return;
   }
 
-  if (!CanActOnWeb()) {
+  const base::WeakPtr<EnterprisePolicyChecker>& policy_checker =
+      task->policy_checker();
+  const bool can_act_on_web = policy_checker && policy_checker->CanActOnWeb();
+  if (!can_act_on_web) {
     constexpr mojom::ActionResultCode kRejectionCode =
         mojom::ActionResultCode::kActionsBlockedByEnterprisePolicy;
     LogActRejection(*journal_, task_id, "ActorService::PerformActions",
@@ -645,6 +659,7 @@ void ActorService::OnPageContextExtractionComplete(
 
 void ActorService::OnTaskStopped(ActorTaskId task_id) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  task_policy_subscriptions_.erase(task_id);
   auto node = active_tasks_.extract(task_id);
   CHECK(!node.empty());
   const ActorTask& task = *node.mapped();
@@ -777,13 +792,14 @@ void ActorService::AddControlledWebStates(
   }
 }
 
-void ActorService::OnCanActOnWebChanged(bool can_act_on_web) {
+void ActorService::OnTaskCanActOnWebChanged(ActorTaskId task_id,
+                                            bool can_act_on_web) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   if (can_act_on_web) {
     return;
   }
 
-  for (const auto& [task_id, task] : active_tasks_) {
+  if (FindActiveTask(task_id)) {
     StopTask(task_id, ActorTaskStoppedReason::kBrowserFailure);
   }
 }

@@ -47,5 +47,16 @@ source_set("actor_task_options") {
     "actor_task_options.h",
     "actor_task_options.mm",
   ]
-  public_deps = [ "//components/actor/core" ]
+  public_deps = [
+    "//base",
+    "//components/actor/core",
+  ]
+}
+
+source_set("enterprise_policy_checker") {
+  sources = [
+    "enterprise_policy_checker.h",
+    "enterprise_policy_checker.mm",
+  ]
+  public_deps = [ "//base" ]
 }

@@ -12,6 +12,7 @@
 #import <vector>
 
 #import "base/functional/bind.h"
+#import "base/memory/weak_ptr.h"
 #import "base/strings/stringprintf.h"
 #import "base/strings/to_string.h"
 #import "base/test/bind.h"
@@ -34,7 +35,6 @@
 #import "components/prefs/pref_service.h"
 #import "components/sync_preferences/testing_pref_service_syncable.h"
 #import "ios/chrome/app/background_task/features.h"
-#import "ios/chrome/browser/intelligence/actor/model/actor_enterprise_policy_checker_ios.h"
 #import "ios/chrome/browser/intelligence/actor/model/actor_service_factory.h"
 #import "ios/chrome/browser/intelligence/actor/model/actor_task.h"
 #import "ios/chrome/browser/intelligence/actor/model/actor_task_background_worker.h"
@@ -42,7 +42,9 @@
 #import "ios/chrome/browser/intelligence/actor/public/actor_task_lifecycle_observer.h"
 #import "ios/chrome/browser/intelligence/actor/public/actor_task_options.h"
 #import "ios/chrome/browser/intelligence/actor/public/actor_task_updates_observer.h"
+#import "ios/chrome/browser/intelligence/actor/public/enterprise_policy_checker.h"
 #import "ios/chrome/browser/intelligence/actor/test/fake_actor_task_intervention_delegate.h"
+#import "ios/chrome/browser/intelligence/actor/test/fake_enterprise_policy_checker.h"
 #import "ios/chrome/browser/intelligence/actor/tools/model/actor_tool_factory.h"
 #import "ios/chrome/browser/intelligence/actor/tools/model/actor_tool_request.h"
 #import "ios/chrome/browser/intelligence/actor/tools/utils/profile_context_resolver.h"
@@ -269,10 +271,21 @@ class ActorServiceTest : public PlatformTest {
   }
 
  protected:
+  // Creates a non-incognito task attributed to `TestSource()` using
+  // `policy_checker`.
+  ActorTaskId CreateTaskWithPolicyChecker(
+      ActorService* service,
+      base::WeakPtr<EnterprisePolicyChecker> policy_checker,
+      const std::string& title = "Test Task") {
+    return service->CreateTask(
+        ActorTaskOptions(title, TestSource(), std::move(policy_checker)));
+  }
+
   // Creates a non-incognito task attributed to `TestSource()`.
   ActorTaskId CreateTask(ActorService* service,
                          const std::string& title = "Test Task") {
-    return service->CreateTask(ActorTaskOptions(title, TestSource()));
+    return CreateTaskWithPolicyChecker(
+        service, null_policy_checker_.GetWeakPtr(), title);
   }
 
   PerformActionsResult PerformActions(
@@ -399,6 +412,7 @@ class ActorServiceTest : public PlatformTest {
 
   base::test::ScopedFeatureList scoped_feature_list_;
   web::WebTaskEnvironment task_environment_;
+  NullEnterprisePolicyChecker null_policy_checker_;
   web::ScopedTestingWebClient web_client_;
   std::unique_ptr<TestProfileIOS> profile_;
 };
@@ -783,7 +797,8 @@ TEST_F(ActorServiceTest, CreateTask_Incognito_Crashes) {
   ActorService* service = ActorServiceFactory::GetForProfile(profile_.get());
   ASSERT_NE(nullptr, service);
 
-  ActorTaskOptions options("Test Task", TestSource());
+  ActorTaskOptions options("Test Task", TestSource(),
+                           null_policy_checker_.GetWeakPtr());
   options.allow_incognito_web_states = true;
   EXPECT_DEATH_IF_SUPPORTED(service->CreateTask(std::move(options)), "");
 }
@@ -2686,25 +2701,37 @@ TEST_F(ActorServiceTest, ObserversRemovedBeforeStopDeliveryAreNotNotified) {
   EXPECT_EQ(0, scoped_observer.stateChangeCount);
 }
 
-// Test that `CreateTask()` returns a null ID and creates no task when web
-// actuation is disabled by enterprise policy.
-TEST_F(ActorServiceTest, Create_BlockedByEnterprisePolicy) {
-  profile_->GetPrefs()->SetInteger(prefs::kGeminiActOnWebSettings,
-                                   kPolicyDisabled);
-
+// Tests that `CreateTask()` returns a null ID and creates no task when passed a
+// null policy checker weak pointer.
+TEST_F(ActorServiceTest, CreateTaskRejectedWhenPolicyCheckerIsNull) {
   ActorService* service = ActorServiceFactory::GetForProfile(profile_.get());
   ASSERT_NE(nullptr, service);
 
-  ActorTaskId task_id = CreateTask(service);
+  ActorTaskId task_id = CreateTaskWithPolicyChecker(service, nullptr);
   EXPECT_TRUE(task_id.is_null());
   EXPECT_EQ(std::nullopt, service->GetActiveTaskState());
 }
 
-// Tests that `CanActOnWeb()` follows the enterprise policy and returns false
-// after `Shutdown()`.
+// Tests that `CreateTask()` returns a null ID and creates no task when its
+// policy checker reports that acting on the web is disallowed.
+TEST_F(ActorServiceTest,
+       CreateTaskRejectedWhenPolicyCheckerDisallowsActuation) {
+  ActorService* service = ActorServiceFactory::GetForProfile(profile_.get());
+  ASSERT_NE(nullptr, service);
+
+  FakeEnterprisePolicyChecker policy_checker(/*can_act_on_web=*/false);
+  ActorTaskId task_id =
+      CreateTaskWithPolicyChecker(service, policy_checker.GetWeakPtr());
+  EXPECT_TRUE(task_id.is_null());
+  EXPECT_EQ(std::nullopt, service->GetActiveTaskState());
+}
+
+// Tests that `CanActOnWeb()` and `policy_checker()` follow the enterprise
+// policy and reset after `Shutdown()`.
 TEST_F(ActorServiceTest, CanActOnWebFollowsEnterprisePolicy) {
   ActorService* service = ActorServiceFactory::GetForProfile(profile_.get());
   ASSERT_NE(nullptr, service);
+  EXPECT_NE(nullptr, service->policy_checker());
   EXPECT_TRUE(service->CanActOnWeb());
 
   profile_->GetPrefs()->SetInteger(prefs::kGeminiActOnWebSettings,
@@ -2715,63 +2742,153 @@ TEST_F(ActorServiceTest, CanActOnWebFollowsEnterprisePolicy) {
   EXPECT_TRUE(service->CanActOnWeb());
 
   service->Shutdown();
+  EXPECT_EQ(nullptr, service->policy_checker());
   EXPECT_FALSE(service->CanActOnWeb());
 }
 
-// Tests that a managed profile cannot create tasks until an admin enables the
-// enterprise policy.
+// Tests that a managed profile cannot create tasks with the service policy
+// checker until an admin enables the enterprise policy.
 TEST_F(ActorServiceTest, ManagedProfileRequiresPolicyEnabledByAdmin) {
   policy::ScopedManagementServiceOverrideForTesting management_override(
       policy::BrowserManagementServiceFactory::GetForProfile(profile_.get()),
       policy::EnterpriseManagementAuthority::CLOUD);
   ActorService* service = ActorServiceFactory::GetForProfile(profile_.get());
   ASSERT_NE(nullptr, service);
+  ASSERT_NE(nullptr, service->policy_checker());
 
   EXPECT_FALSE(service->CanActOnWeb());
-  EXPECT_TRUE(CreateTask(service).is_null());
+  EXPECT_TRUE(CreateTaskWithPolicyChecker(
+                  service, service->policy_checker()->GetWeakPtr())
+                  .is_null());
 
   profile_->GetTestingPrefService()->SetManagedPref(
       prefs::kGeminiActOnWebSettings, base::Value(kPolicyEnabled));
 
   EXPECT_TRUE(service->CanActOnWeb());
-  EXPECT_FALSE(CreateTask(service).is_null());
+  EXPECT_FALSE(CreateTaskWithPolicyChecker(
+                   service, service->policy_checker()->GetWeakPtr())
+                   .is_null());
 }
 
-// Test that disabling web actuation via enterprise policy stops all active
-// tasks.
-TEST_F(ActorServiceTest, CanActOnWebChanged_StopsActiveTasksWhenDisabled) {
+// Tests that a policy checker flipping to disabled stops only the task bound to
+// that checker (with `kBrowserFailure`) and leaves sibling tasks active.
+TEST_F(ActorServiceTest, PolicyCheckerDisablingStopsOnlyAssociatedTask) {
   ActorService* service = ActorServiceFactory::GetForProfile(profile_.get());
   ASSERT_NE(nullptr, service);
 
-  ActorTaskId task_id = CreateTask(service);
-  ASSERT_FALSE(task_id.is_null());
-  ASSERT_TRUE(HasTask(service, task_id));
+  FakeEnterprisePolicyChecker first_checker(/*can_act_on_web=*/true);
+  FakeEnterprisePolicyChecker second_checker(/*can_act_on_web=*/true);
+  ActorTaskId first_task_id = CreateTaskWithPolicyChecker(
+      service, first_checker.GetWeakPtr(), "First Task");
+  ActorTaskId second_task_id = CreateTaskWithPolicyChecker(
+      service, second_checker.GetWeakPtr(), "Second Task");
+  ASSERT_FALSE(first_task_id.is_null());
+  ASSERT_FALSE(second_task_id.is_null());
 
-  profile_->GetPrefs()->SetInteger(prefs::kGeminiActOnWebSettings,
-                                   kPolicyDisabled);
+  std::optional<ActorTaskStoppedReason> first_stop_reason;
+  auto recording_task = std::make_unique<MockActorTask>(
+      first_task_id, "First Task", /*allow_incognito_web_states=*/false,
+      GetJournal(service), GetToolFactory(service),
+      GetProfileContextResolver(service),
+      BrowserListFactory::GetForProfile(profile_.get()),
+      MakeOnStoppedCallback(service, first_task_id), /*stop_called=*/nullptr);
+  recording_task->RecordStopReason(&first_stop_reason);
+  SwapTask(service, first_task_id, std::move(recording_task));
+
+  first_checker.SetCanActOnWeb(false);
 
   EXPECT_TRUE(
-      base::test::RunUntil([&]() { return !HasTask(service, task_id); }));
+      base::test::RunUntil([&]() { return !HasTask(service, first_task_id); }));
+  EXPECT_EQ(ActorTaskStoppedReason::kBrowserFailure, first_stop_reason);
+  EXPECT_TRUE(HasTask(service, second_task_id));
+
+  PerformActionsResult second_result = PerformActions(service, second_task_id);
+  EXPECT_TRUE(second_result.action_results.empty());
 }
 
-// Test that `PerformActions()` rejects with `kActionsBlockedByEnterprisePolicy`
-// when web actuation is disabled by enterprise policy.
-TEST_F(ActorServiceTest, PerformActions_RejectedWhenBlockedByEnterprisePolicy) {
-  profile_->GetPrefs()->SetInteger(prefs::kGeminiActOnWebSettings,
-                                   kPolicyDisabled);
-
+// Tests that two active tasks sharing the same policy checker both stop with
+// `kBrowserFailure` when that checker flips to disabled.
+TEST_F(ActorServiceTest, SharedPolicyCheckerDisablingStopsAllAssociatedTasks) {
   ActorService* service = ActorServiceFactory::GetForProfile(profile_.get());
   ASSERT_NE(nullptr, service);
 
-  const ActorTaskId task_id(1);
-  SwapTask(
-      service, task_id,
-      std::make_unique<ActorTask>(
-          task_id, "Test Task", TestSource(),
-          /*allow_incognito_web_states=*/false, GetJournal(service),
-          GetToolFactory(service), GetProfileContextResolver(service),
-          BrowserListFactory::GetForProfile(profile_.get()),
-          /*policy_checker=*/nullptr, MakeOnStoppedCallback(service, task_id)));
+  FakeEnterprisePolicyChecker shared_checker(/*can_act_on_web=*/true);
+  ActorTaskId first_task_id = CreateTaskWithPolicyChecker(
+      service, shared_checker.GetWeakPtr(), "First Task");
+  ActorTaskId second_task_id = CreateTaskWithPolicyChecker(
+      service, shared_checker.GetWeakPtr(), "Second Task");
+  ASSERT_FALSE(first_task_id.is_null());
+  ASSERT_FALSE(second_task_id.is_null());
+
+  std::optional<ActorTaskStoppedReason> first_stop_reason;
+  auto first_recording_task = std::make_unique<MockActorTask>(
+      first_task_id, "First Task", /*allow_incognito_web_states=*/false,
+      GetJournal(service), GetToolFactory(service),
+      GetProfileContextResolver(service),
+      BrowserListFactory::GetForProfile(profile_.get()),
+      MakeOnStoppedCallback(service, first_task_id), /*stop_called=*/nullptr);
+  first_recording_task->RecordStopReason(&first_stop_reason);
+  SwapTask(service, first_task_id, std::move(first_recording_task));
+
+  std::optional<ActorTaskStoppedReason> second_stop_reason;
+  auto second_recording_task = std::make_unique<MockActorTask>(
+      second_task_id, "Second Task", /*allow_incognito_web_states=*/false,
+      GetJournal(service), GetToolFactory(service),
+      GetProfileContextResolver(service),
+      BrowserListFactory::GetForProfile(profile_.get()),
+      MakeOnStoppedCallback(service, second_task_id), /*stop_called=*/nullptr);
+  second_recording_task->RecordStopReason(&second_stop_reason);
+  SwapTask(service, second_task_id, std::move(second_recording_task));
+
+  shared_checker.SetCanActOnWeb(false);
+
+  EXPECT_TRUE(base::test::RunUntil([&]() {
+    return !HasTask(service, first_task_id) &&
+           !HasTask(service, second_task_id);
+  }));
+  EXPECT_EQ(ActorTaskStoppedReason::kBrowserFailure, first_stop_reason);
+  EXPECT_EQ(ActorTaskStoppedReason::kBrowserFailure, second_stop_reason);
+}
+
+// Tests that `PerformActions()` rejects with
+// `kActionsBlockedByEnterprisePolicy` when a live task's policy checker
+// disallows actuation before the queued command runs.
+TEST_F(ActorServiceTest,
+       PerformActionsRejectedWhenPolicyCheckerDisallowsActuation) {
+  ActorService* service = ActorServiceFactory::GetForProfile(profile_.get());
+  ASSERT_NE(nullptr, service);
+
+  FakeEnterprisePolicyChecker policy_checker(/*can_act_on_web=*/true);
+  ActorTaskId task_id =
+      CreateTaskWithPolicyChecker(service, policy_checker.GetWeakPtr());
+  ASSERT_FALSE(task_id.is_null());
+
+  base::test::TestFuture<PerformActionsResult> future;
+  service->PerformActions(task_id, /*actions=*/{}, "Update",
+                          /*added_writable_mainframe_origins=*/{},
+                          future.GetCallback());
+  policy_checker.SetCanActOnWeb(false);
+
+  PerformActionsResult result = future.Take();
+  ASSERT_EQ(1u, result.action_results.size());
+  EXPECT_EQ(mojom::ActionResultCode::kActionsBlockedByEnterprisePolicy,
+            result.action_results[0].tool_result.code());
+}
+
+// Tests that `PerformActions()` fails closed with
+// `kActionsBlockedByEnterprisePolicy` after the task's policy checker is
+// destroyed and its weak pointer is invalidated.
+TEST_F(ActorServiceTest, PerformActionsFailsClosedWhenPolicyCheckerDestroyed) {
+  ActorService* service = ActorServiceFactory::GetForProfile(profile_.get());
+  ASSERT_NE(nullptr, service);
+
+  auto policy_checker =
+      std::make_unique<FakeEnterprisePolicyChecker>(/*can_act_on_web=*/true);
+  ActorTaskId task_id =
+      CreateTaskWithPolicyChecker(service, policy_checker->GetWeakPtr());
+  ASSERT_FALSE(task_id.is_null());
+
+  policy_checker.reset();
 
   PerformActionsResult result = PerformActions(service, task_id);
   ASSERT_EQ(1u, result.action_results.size());

@@ -21,7 +21,7 @@
 #import "components/origin_gating/core/decision.h"
 #import "components/origin_gating/core/gateable_event.h"
 #import "components/origin_gating/core/gating_decision.h"
-#import "ios/chrome/browser/intelligence/actor/model/actor_enterprise_policy_checker_ios.h"
+#import "ios/chrome/browser/intelligence/actor/public/enterprise_policy_checker.h"
 #import "ios/chrome/browser/intelligence/features/features.h"
 #import "net/base/schemeful_site.h"
 #import "net/base/url_util.h"
@@ -56,12 +56,12 @@ bool IsUrlSensitiveFromCommandLine(const GURL& url) {
 }  // namespace
 
 ActorOriginGatingCheckerDelegateIOS::ActorOriginGatingCheckerDelegateIOS(
-    const ActorEnterprisePolicyCheckerIOS* policy_checker,
+    base::WeakPtr<EnterprisePolicyChecker> policy_checker,
     optimization_guide::OptimizationGuideDecider* optimization_guide_decider,
     IsHintsComponentLoadedCallback is_hints_component_loaded_callback,
     NavigationConfirmationCallback confirm_navigation_callback,
     UserConfirmationDialogCallback user_confirmation_callback)
-    : policy_checker_(policy_checker),
+    : policy_checker_(std::move(policy_checker)),
       optimization_guide_decider_(optimization_guide_decider),
       is_hints_component_loaded_callback_(
           std::move(is_hints_component_loaded_callback)),
@@ -116,14 +116,12 @@ void ActorOriginGatingCheckerDelegateIOS::DoesOriginRequireUserConfirmation(
 void ActorOriginGatingCheckerDelegateIOS::EvaluateEnterprisePolicy(
     const GURL& destination,
     EvaluateEnterprisePolicyCallback callback) const {
-  // Parity with Desktop when unmanaged: return kNoDecision.
-  // (https://source.chromium.org/chromium/chromium/src/+/main:chrome/browser/actor/execution_engine.cc;l=1000;drc=5302cb43248b6963cf081a371207f808e73c3d77)
   if (!policy_checker_) {
-    std::move(callback).Run(
-        DecisionWithMetadata{.decision = origin_gating::Decision::kNoDecision,
-                             .bypass_cache = true});
+    std::move(callback).Run(DecisionWithMetadata{
+        .decision = origin_gating::Decision::kBlocked, .bypass_cache = true});
     return;
   }
+
   origin_gating::Decision decision = origin_gating::Decision::kNoDecision;
   switch (policy_checker_->Evaluate(destination)) {
     case EnterprisePolicyUrlBlockReason::kNotBlocked:

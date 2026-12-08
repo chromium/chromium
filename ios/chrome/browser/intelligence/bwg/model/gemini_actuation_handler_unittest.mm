@@ -19,7 +19,9 @@
 #import "ios/chrome/browser/intelligence/actor/model/actor_service_factory.h"
 #import "ios/chrome/browser/intelligence/actor/model/actor_tab_helper.h"
 #import "ios/chrome/browser/intelligence/actor/public/actor_task_lifecycle_observer.h"
+#import "ios/chrome/browser/intelligence/actor/public/enterprise_policy_checker.h"
 #import "ios/chrome/browser/intelligence/actor/test/fake_actor_task_intervention_delegate.h"
+#import "ios/chrome/browser/intelligence/actor/test/fake_enterprise_policy_checker.h"
 #import "ios/chrome/browser/intelligence/actor/util/actor_test_utils.h"
 #import "ios/chrome/browser/intelligence/bwg/model/gemini_actuation_data_types.h"
 #import "ios/chrome/browser/intelligence/bwg/model/gemini_chat_message_data_types.h"
@@ -149,8 +151,14 @@ class GeminiActuationHandlerTest : public PlatformTest {
 
  protected:
   GeminiActuationHandler* CreateHandler() {
+    return CreateHandlerWithPolicyChecker(&policy_checker_);
+  }
+
+  GeminiActuationHandler* CreateHandlerWithPolicyChecker(
+      actor::EnterprisePolicyChecker* policy_checker) {
     GeminiActuationHandler* handler = [[GeminiActuationHandler alloc]
         initWithActorService:actor_service_
+               policyChecker:policy_checker
                 webStateList:browser_->GetWebStateList()
                    browserId:ActorBrowserAgent::FromBrowser(browser_.get())
                                  ->browser_id()];
@@ -326,6 +334,7 @@ class GeminiActuationHandlerTest : public PlatformTest {
 
   base::test::TaskEnvironment task_environment_;
   base::test::ScopedFeatureList scoped_feature_list_;
+  actor::NullEnterprisePolicyChecker policy_checker_;
   std::unique_ptr<TestProfileIOS> profile_;
   raw_ptr<actor::ActorService> actor_service_;
   id<ActorOverlayCommands> mock_actor_overlay_handler_;
@@ -2520,5 +2529,71 @@ TEST_F(GeminiActuationHandlerTest,
   actor::FlushCurrentSequence();
   EXPECT_FALSE(replacement_future.IsReady());
   [handler disconnect];
+}
+
+// Tests that `dispatchCreateTaskRequest:` fails closed when `policyChecker` is
+// null.
+TEST_F(GeminiActuationHandlerTest,
+       DispatchCreateTaskRequestFailsClosedWithoutPolicyChecker) {
+  GeminiActuationHandler* handler = CreateHandlerWithPolicyChecker(nullptr);
+  SendChatMessage(handler);
+  GeminiCreateTaskRequest* request =
+      [[GeminiCreateTaskRequest alloc] initWithTitle:kTestTaskTitle
+                                      conversationID:kTestConversationID];
+
+  EXPECT_FALSE(DispatchCreateTaskRequest(handler, request));
+  EXPECT_EQ(std::nullopt, actor_service_->GetActiveTaskState());
+}
+
+// Tests that `dispatchCreateTaskRequest:` fails closed if a non-null
+// `policyChecker` passed at init is destroyed before task creation.
+TEST_F(GeminiActuationHandlerTest,
+       DispatchCreateTaskRequestFailsClosedWhenPolicyCheckerDestroyed) {
+  auto policy_checker = std::make_unique<actor::FakeEnterprisePolicyChecker>(
+      /*can_act_on_web=*/true);
+  GeminiActuationHandler* handler =
+      CreateHandlerWithPolicyChecker(policy_checker.get());
+  SendChatMessage(handler);
+  policy_checker.reset();
+
+  GeminiCreateTaskRequest* request =
+      [[GeminiCreateTaskRequest alloc] initWithTitle:kTestTaskTitle
+                                      conversationID:kTestConversationID];
+
+  EXPECT_FALSE(DispatchCreateTaskRequest(handler, request));
+  EXPECT_EQ(std::nullopt, actor_service_->GetActiveTaskState());
+}
+
+// Tests that `dispatchCreateTaskRequest:` rejects task creation when the
+// handler's policy checker disallows actuation.
+TEST_F(GeminiActuationHandlerTest,
+       DispatchCreateTaskRequestRejectedWhenPolicyCheckerDisallowsActuation) {
+  actor::FakeEnterprisePolicyChecker policy_checker(/*can_act_on_web=*/false);
+  GeminiActuationHandler* handler =
+      CreateHandlerWithPolicyChecker(&policy_checker);
+  SendChatMessage(handler);
+  GeminiCreateTaskRequest* request =
+      [[GeminiCreateTaskRequest alloc] initWithTitle:kTestTaskTitle
+                                      conversationID:kTestConversationID];
+
+  EXPECT_FALSE(DispatchCreateTaskRequest(handler, request));
+  EXPECT_EQ(std::nullopt, actor_service_->GetActiveTaskState());
+}
+
+// Tests that a task created through `GeminiActuationHandler` stops when its
+// policy checker flips to disabled.
+TEST_F(GeminiActuationHandlerTest,
+       ActiveTaskStopsWhenPolicyCheckerDisablesActuation) {
+  actor::FakeEnterprisePolicyChecker policy_checker(/*can_act_on_web=*/true);
+  GeminiActuationHandler* handler =
+      CreateHandlerWithPolicyChecker(&policy_checker);
+  actor::ActorTaskId task_id = CreateTask(handler);
+  ASSERT_FALSE(task_id.is_null());
+  ASSERT_NE(std::nullopt, actor_service_->GetActiveTaskState());
+
+  policy_checker.SetCanActOnWeb(false);
+
+  EXPECT_TRUE(base::test::RunUntil(
+      [&]() { return actor_service_->GetActiveTaskState() == std::nullopt; }));
 }
 }  // namespace

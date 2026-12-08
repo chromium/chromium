@@ -4,6 +4,8 @@
 
 #import "ios/chrome/browser/intelligence/actor/model/actor_enterprise_policy_checker_ios.h"
 
+#import <utility>
+
 #import "base/check.h"
 #import "base/functional/bind.h"
 #import "base/values.h"
@@ -53,6 +55,8 @@ ActorEnterprisePolicyCheckerIOS::ActorEnterprisePolicyCheckerIOS(
 
 ActorEnterprisePolicyCheckerIOS::~ActorEnterprisePolicyCheckerIOS() = default;
 
+#pragma mark - EnterprisePolicyChecker
+
 bool ActorEnterprisePolicyCheckerIOS::CanActOnWeb() const {
   return IsActuationEnabledBySettings() ||
          !pref_service_->GetList(prefs::kGeminiActOnWebAllowedForURLs).empty();
@@ -82,6 +86,11 @@ base::CallbackListSubscription
 ActorEnterprisePolicyCheckerIOS::AddCanActOnWebChangedCallback(
     CanActOnWebChangedCallback callback) {
   return can_act_on_web_callbacks_.Add(std::move(callback));
+}
+
+base::WeakPtr<EnterprisePolicyChecker>
+ActorEnterprisePolicyCheckerIOS::GetWeakPtr() {
+  return weak_ptr_factory_.GetWeakPtr();
 }
 
 #pragma mark - Private

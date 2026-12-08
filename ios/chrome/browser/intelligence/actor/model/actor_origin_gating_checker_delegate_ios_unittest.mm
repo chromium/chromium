@@ -13,7 +13,6 @@
 #import "base/test/scoped_feature_list.h"
 #import "base/test/task_environment.h"
 #import "base/test/test_future.h"
-#import "base/values.h"
 #import "components/actor/core/actor_switches.h"
 #import "components/optimization_guide/core/hints/mock_optimization_guide_decider.h"
 #import "components/optimization_guide/core/hints/optimization_guide_decision.h"
@@ -22,13 +21,9 @@
 #import "components/origin_gating/core/decision.h"
 #import "components/origin_gating/core/gateable_event.h"
 #import "components/origin_gating/core/origin_gating_checker.h"
-#import "components/policy/core/common/management/management_service.h"
-#import "components/prefs/pref_registry_simple.h"
-#import "components/prefs/testing_pref_service.h"
-#import "components/signin/public/identity_manager/identity_test_environment.h"
-#import "ios/chrome/browser/intelligence/actor/model/actor_enterprise_policy_checker_ios.h"
+#import "ios/chrome/browser/intelligence/actor/public/enterprise_policy_checker.h"
+#import "ios/chrome/browser/intelligence/actor/test/fake_enterprise_policy_checker.h"
 #import "ios/chrome/browser/intelligence/features/features.h"
-#import "ios/chrome/browser/shared/model/prefs/pref_names.h"
 #import "testing/gmock/include/gmock/gmock.h"
 #import "testing/gtest/include/gtest/gtest.h"
 #import "testing/platform_test.h"
@@ -37,8 +32,6 @@
 
 namespace actor {
 namespace {
-
-constexpr int kPolicyEnabled = 0;
 
 using DecisionWithMetadata =
     origin_gating::OriginGatingChecker::Delegate::DecisionWithMetadata;
@@ -55,7 +48,7 @@ class ActorOriginGatingCheckerDelegateIOSTest : public PlatformTest {
   std::unique_ptr<ActorOriginGatingCheckerDelegateIOS>
   CreateDelegateWithMockDecider() {
     return std::make_unique<ActorOriginGatingCheckerDelegateIOS>(
-        /*policy_checker=*/nullptr, &mock_decider_,
+        null_policy_checker_.GetWeakPtr(), &mock_decider_,
         base::BindRepeating([]() { return true; }),
         /*confirm_navigation_callback=*/base::NullCallback(),
         /*user_confirmation_callback=*/base::NullCallback());
@@ -91,10 +84,11 @@ class ActorOriginGatingCheckerDelegateIOSTest : public PlatformTest {
   }
 
   base::test::TaskEnvironment task_environment_;
+  NullEnterprisePolicyChecker null_policy_checker_;
   testing::StrictMock<optimization_guide::MockOptimizationGuideDecider>
       mock_decider_;
   ActorOriginGatingCheckerDelegateIOS delegate_{
-      /*policy_checker=*/nullptr,
+      null_policy_checker_.GetWeakPtr(),
       /*optimization_guide_decider=*/nullptr,
       /*is_hints_component_loaded_callback=*/base::NullCallback(),
       /*confirm_navigation_callback=*/base::NullCallback(),
@@ -182,7 +176,7 @@ TEST_F(ActorOriginGatingCheckerDelegateIOSTest,
       .Times(0);
 
   ActorOriginGatingCheckerDelegateIOS delegate(
-      /*policy_checker=*/nullptr, &mock_decider_,
+      null_policy_checker_.GetWeakPtr(), &mock_decider_,
       base::BindRepeating([]() { return false; }),
       /*confirm_navigation_callback=*/base::NullCallback(),
       /*user_confirmation_callback=*/base::NullCallback());
@@ -374,10 +368,10 @@ TEST_F(ActorOriginGatingCheckerDelegateIOSTest,
   EXPECT_TRUE(future.Get());
 }
 
-// Test that evaluating enterprise policy returns kNoDecision and bypasses
-// cache.
+// Tests that evaluating enterprise policy with `NullEnterprisePolicyChecker`
+// returns `kNoDecision` and bypasses cache.
 TEST_F(ActorOriginGatingCheckerDelegateIOSTest,
-       EvaluateEnterprisePolicy_Unmanaged_ReturnsNoDecisionAndBypassesCache) {
+       EvaluateEnterprisePolicyNullPolicyCheckerReturnsNoDecision) {
   base::test::TestFuture<DecisionWithMetadata> future;
   delegate_.EvaluateEnterprisePolicy(GURL(kSameOriginUrl1),
                                      future.GetCallback());
@@ -387,30 +381,61 @@ TEST_F(ActorOriginGatingCheckerDelegateIOSTest,
   EXPECT_TRUE(result.bypass_cache);
 }
 
-// Test that evaluating enterprise policy with an active policy checker maps
+// Tests that evaluating enterprise policy with a null `WeakPtr` fails closed
+// and bypasses cache.
+TEST_F(ActorOriginGatingCheckerDelegateIOSTest,
+       EvaluateEnterprisePolicyNullWeakPtrFailsClosed) {
+  ActorOriginGatingCheckerDelegateIOS delegate_without_policy(
+      /*policy_checker=*/nullptr, /*optimization_guide_decider=*/nullptr,
+      /*is_hints_component_loaded_callback=*/base::NullCallback(),
+      /*confirm_navigation_callback=*/base::NullCallback(),
+      /*user_confirmation_callback=*/base::NullCallback());
+
+  base::test::TestFuture<DecisionWithMetadata> future;
+  delegate_without_policy.EvaluateEnterprisePolicy(GURL(kSameOriginUrl1),
+                                                   future.GetCallback());
+
+  const DecisionWithMetadata result = future.Get();
+  EXPECT_EQ(result.decision, origin_gating::Decision::kBlocked);
+  EXPECT_TRUE(result.bypass_cache);
+}
+
+// Tests that evaluating enterprise policy after the policy checker is destroyed
+// fails closed and bypasses cache.
+TEST_F(ActorOriginGatingCheckerDelegateIOSTest,
+       EvaluateEnterprisePolicyDestroyedCheckerFailsClosed) {
+  auto policy_checker = std::make_unique<NullEnterprisePolicyChecker>();
+  ActorOriginGatingCheckerDelegateIOS delegate(
+      policy_checker->GetWeakPtr(), /*optimization_guide_decider=*/nullptr,
+      /*is_hints_component_loaded_callback=*/base::NullCallback(),
+      /*confirm_navigation_callback=*/base::NullCallback(),
+      /*user_confirmation_callback=*/base::NullCallback());
+
+  policy_checker.reset();
+
+  base::test::TestFuture<DecisionWithMetadata> future;
+  delegate.EvaluateEnterprisePolicy(GURL(kSameOriginUrl1),
+                                    future.GetCallback());
+
+  const DecisionWithMetadata result = future.Get();
+  EXPECT_EQ(result.decision, origin_gating::Decision::kBlocked);
+  EXPECT_TRUE(result.bypass_cache);
+}
+
+// Tests that evaluating enterprise policy with an active policy checker maps
 // `kNotBlocked`, `kExplicitlyAllowed`, and `kExplicitlyBlocked` to the
 // corresponding `origin_gating::Decision` values and bypasses cache.
 TEST_F(ActorOriginGatingCheckerDelegateIOSTest,
-       EvaluateEnterprisePolicy_WithPolicyChecker_MapsDecisions) {
-  TestingPrefServiceSimple pref_service;
-  pref_service.registry()->RegisterIntegerPref(prefs::kGeminiActOnWebSettings,
-                                               kPolicyEnabled);
-  pref_service.registry()->RegisterListPref(
-      prefs::kGeminiActOnWebAllowedForURLs);
-  pref_service.registry()->RegisterListPref(
-      prefs::kGeminiActOnWebBlockedForURLs);
-
-  pref_service.SetList(prefs::kGeminiActOnWebBlockedForURLs,
-                       base::ListValue().Append("blocked.example.com"));
-  pref_service.SetList(prefs::kGeminiActOnWebAllowedForURLs,
-                       base::ListValue().Append("allowed.example.com"));
-
-  policy::ManagementService management_service({});
-  signin::IdentityTestEnvironment identity_test_env;
-  ActorEnterprisePolicyCheckerIOS policy_checker(
-      &pref_service, &management_service, identity_test_env.identity_manager());
+       EvaluateEnterprisePolicyWithPolicyCheckerMapsDecisions) {
+  FakeEnterprisePolicyChecker policy_checker;
+  policy_checker.SetDecisionForUrl(
+      GURL("https://allowed.example.com"),
+      EnterprisePolicyUrlBlockReason::kExplicitlyAllowed);
+  policy_checker.SetDecisionForUrl(
+      GURL("https://blocked.example.com"),
+      EnterprisePolicyUrlBlockReason::kExplicitlyBlocked);
   ActorOriginGatingCheckerDelegateIOS delegate_with_policy(
-      &policy_checker, /*optimization_guide_decider=*/nullptr,
+      policy_checker.GetWeakPtr(), /*optimization_guide_decider=*/nullptr,
       /*is_hints_component_loaded_callback=*/base::NullCallback(),
       /*confirm_navigation_callback=*/base::NullCallback(),
       /*user_confirmation_callback=*/base::NullCallback());
@@ -435,7 +460,7 @@ TEST_F(ActorOriginGatingCheckerDelegateIOSTest,
     EXPECT_TRUE(result.bypass_cache);
   }
 
-  // 3. Blocklisted URL -> KBlocked.
+  // 3. Blocklisted URL -> kBlocked.
   {
     base::test::TestFuture<DecisionWithMetadata> future;
     delegate_with_policy.EvaluateEnterprisePolicy(
@@ -470,7 +495,7 @@ TEST_F(ActorOriginGatingCheckerDelegateIOSTest,
        OnNoVerdict_ConfirmationRequired_BlocksExecution) {
   bool callback_called = false;
   ActorOriginGatingCheckerDelegateIOS delegate(
-      /*policy_checker=*/nullptr,
+      null_policy_checker_.GetWeakPtr(),
       /*optimization_guide_decider=*/nullptr,
       /*is_hints_component_loaded_callback=*/base::NullCallback(),
       base::BindRepeating(
@@ -540,7 +565,7 @@ TEST_F(ActorOriginGatingCheckerDelegateIOSTest,
   base::test::TestFuture<url::Origin, NavigationConfirmationDecisionCallback>
       confirmation_future;
   ActorOriginGatingCheckerDelegateIOS delegate(
-      /*policy_checker=*/nullptr,
+      null_policy_checker_.GetWeakPtr(),
       /*optimization_guide_decider=*/nullptr,
       /*is_hints_component_loaded_callback=*/base::NullCallback(),
       confirmation_future.GetRepeatingCallback<
@@ -570,7 +595,7 @@ TEST_F(ActorOriginGatingCheckerDelegateIOSTest,
 TEST_F(ActorOriginGatingCheckerDelegateIOSTest,
        OnNoVerdict_ConfirmationRejectedByCritic_BlocksExecution) {
   ActorOriginGatingCheckerDelegateIOS delegate(
-      /*policy_checker=*/nullptr,
+      null_policy_checker_.GetWeakPtr(),
       /*optimization_guide_decider=*/nullptr,
       /*is_hints_component_loaded_callback=*/base::NullCallback(),
       base::BindRepeating([](const url::Origin& origin,
@@ -598,7 +623,7 @@ TEST_F(ActorOriginGatingCheckerDelegateIOSTest,
   base::test::TestFuture<url::Origin, UserConfirmationDialogDecisionCallback>
       user_prompt_future;
   ActorOriginGatingCheckerDelegateIOS delegate(
-      /*policy_checker=*/nullptr,
+      null_policy_checker_.GetWeakPtr(),
       /*optimization_guide_decider=*/nullptr,
       /*is_hints_component_loaded_callback=*/base::NullCallback(),
       /*confirm_navigation_callback=*/base::NullCallback(),
@@ -632,7 +657,7 @@ TEST_F(ActorOriginGatingCheckerDelegateIOSTest,
   base::test::TestFuture<url::Origin, UserConfirmationDialogDecisionCallback>
       user_prompt_future;
   ActorOriginGatingCheckerDelegateIOS delegate(
-      /*policy_checker=*/nullptr,
+      null_policy_checker_.GetWeakPtr(),
       /*optimization_guide_decider=*/nullptr,
       /*is_hints_component_loaded_callback=*/base::NullCallback(),
       /*confirm_navigation_callback=*/base::NullCallback(),
@@ -673,7 +698,7 @@ TEST_F(
   base::test::TestFuture<url::Origin, UserConfirmationDialogDecisionCallback>
       user_prompt_future;
   ActorOriginGatingCheckerDelegateIOS delegate(
-      /*policy_checker=*/nullptr,
+      null_policy_checker_.GetWeakPtr(),
       /*optimization_guide_decider=*/nullptr,
       /*is_hints_component_loaded_callback=*/base::NullCallback(),
       base::BindRepeating(

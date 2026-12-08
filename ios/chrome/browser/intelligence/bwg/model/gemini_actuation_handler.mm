@@ -19,6 +19,7 @@
 #import "base/location.h"
 #import "base/memory/raw_ptr.h"
 #import "base/memory/scoped_refptr.h"
+#import "base/memory/weak_ptr.h"
 #import "base/notreached.h"
 #import "base/strings/sys_string_conversions.h"
 #import "base/task/sequenced_task_runner.h"
@@ -30,6 +31,7 @@
 #import "ios/chrome/browser/intelligence/actor/public/actor_task_lifecycle_observer.h"
 #import "ios/chrome/browser/intelligence/actor/public/actor_task_options.h"
 #import "ios/chrome/browser/intelligence/actor/public/actor_types.h"
+#import "ios/chrome/browser/intelligence/actor/public/enterprise_policy_checker.h"
 #import "ios/chrome/browser/intelligence/actor/tools/public/actor_tool_types.h"
 #import "ios/chrome/browser/intelligence/bwg/model/gemini_actuation_data_types.h"
 #import "ios/chrome/browser/intelligence/bwg/model/gemini_chat_message_data_types.h"
@@ -476,6 +478,9 @@ ResponseCompletionBlock<ResponseType> MakeAsyncCompletion(
   // The ActorService to use for actuating tasks.
   raw_ptr<actor::ActorService> _actorService;
 
+  // The enterprise policy checker gating Gemini web actuation.
+  base::WeakPtr<actor::EnterprisePolicyChecker> _policyChecker;
+
   // The WebStateList to obtain the active WebState.
   raw_ptr<WebStateList> _webStateList;
 
@@ -500,11 +505,14 @@ ResponseCompletionBlock<ResponseType> MakeAsyncCompletion(
 #pragma mark - Public
 
 - (instancetype)initWithActorService:(actor::ActorService*)actorService
+                       policyChecker:
+                           (actor::EnterprisePolicyChecker*)policyChecker
                         webStateList:(WebStateList*)webStateList
                            browserId:(SessionID)browserId {
   self = [super init];
   if (self) {
     _actorService = actorService;
+    _policyChecker = policyChecker ? policyChecker->GetWeakPtr() : nullptr;
     _webStateList = webStateList;
     _browserId = browserId;
     if (_actorService) {
@@ -520,6 +528,7 @@ ResponseCompletionBlock<ResponseType> MakeAsyncCompletion(
     [self stopAllTasksWithReason:actor::ActorTaskStoppedReason::kShutdown];
     _actorService = nullptr;
   }
+  _policyChecker.reset();
   _webStateList = nullptr;
   _taskToWebStateIDMap.clear();
   _conversationToTaskIDMap.clear();
@@ -572,8 +581,10 @@ ResponseCompletionBlock<ResponseType> MakeAsyncCompletion(
   // Wraps `completionBlock` so every path answers asynchronously on the
   // dispatching sequence.
   completionBlock = MakeAsyncCompletion(completionBlock);
-  if (!request || request.conversationID.length == 0 || !_webStateList ||
-      !_actorService) {
+  const bool canDispatchCreateTask =
+      request && request.conversationID.length > 0 && _webStateList &&
+      _actorService && _policyChecker;
+  if (!canDispatchCreateTask) {
     AnswerCreateTask(completionBlock, NO);
     return;
   }
@@ -694,8 +705,10 @@ ResponseCompletionBlock<ResponseType> MakeAsyncCompletion(
 // Creates an actor task for `request`, attaching the target WebState, and
 // returns whether it succeeded.
 - (BOOL)createTaskForRequest:(GeminiCreateTaskRequest*)request {
-  if (!_webStateList || !_actorService || !_lastPromptedWebStateID.valid() ||
-      request.conversationID.length == 0) {
+  const bool canCreateTask = _webStateList && _actorService && _policyChecker &&
+                             _lastPromptedWebStateID.valid() &&
+                             request.conversationID.length > 0;
+  if (!canCreateTask) {
     return NO;
   }
 
@@ -714,7 +727,8 @@ ResponseCompletionBlock<ResponseType> MakeAsyncCompletion(
   std::string sourceID = base::SysNSStringToUTF8(request.conversationID);
   actor::ActorTaskId taskID = _actorService->CreateTask(actor::ActorTaskOptions(
       base::SysNSStringToUTF8(request.title),
-      actor::TaskSourceInfo(actor::TaskSourceInfo::Client::kGlic, sourceID)));
+      actor::TaskSourceInfo(actor::TaskSourceInfo::Client::kGlic, sourceID),
+      _policyChecker));
   if (taskID.is_null()) {
     return NO;
   }

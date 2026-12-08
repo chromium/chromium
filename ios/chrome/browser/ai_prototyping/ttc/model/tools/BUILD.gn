@@ -36,6 +36,7 @@ source_set("tools") {
     "//components/ttc/app/public",
     "//ios/chrome/browser/ai_prototyping/ttc/model:journal",
     "//ios/chrome/browser/intelligence/actor/public:actor_types",
+    "//ios/chrome/browser/intelligence/actor/public:enterprise_policy_checker",
   ]
   frameworks = [
     "Foundation.framework",
@@ -61,6 +62,7 @@ source_set("unit_tests") {
     "//ios/chrome/browser/intelligence/actor/model",
     "//ios/chrome/browser/intelligence/actor/public:actor_task_options",
     "//ios/chrome/browser/intelligence/actor/public:actor_types",
+    "//ios/chrome/browser/intelligence/actor/public:enterprise_policy_checker",
     "//ios/chrome/browser/intelligence/actor/util:test_support",
     "//ios/chrome/browser/intelligence/features",
     "//ios/chrome/browser/shared/model/browser",

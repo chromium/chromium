@@ -17,7 +17,6 @@
 #import "base/test/scoped_command_line.h"
 #import "base/test/scoped_feature_list.h"
 #import "base/test/test_future.h"
-#import "base/values.h"
 #import "base/version.h"
 #import "components/actor/core/actor_switches.h"
 #import "components/actor/core/aggregated_journal.h"
@@ -42,12 +41,13 @@
 #import "components/password_manager/core/browser/actor_login/actor_login_types.h"
 #import "components/prefs/pref_service.h"
 #import "components/safe_browsing/core/common/safe_browsing_prefs.h"
-#import "ios/chrome/browser/intelligence/actor/model/actor_enterprise_policy_checker_ios.h"
 #import "ios/chrome/browser/intelligence/actor/model/actor_task.h"
 #import "ios/chrome/browser/intelligence/actor/model/actor_web_state_policy_decider.h"
 #import "ios/chrome/browser/intelligence/actor/public/actor_types.h"
+#import "ios/chrome/browser/intelligence/actor/public/enterprise_policy_checker.h"
 #import "ios/chrome/browser/intelligence/actor/test/controllable_actor_tool.h"
 #import "ios/chrome/browser/intelligence/actor/test/fake_actor_task_intervention_delegate.h"
+#import "ios/chrome/browser/intelligence/actor/test/fake_enterprise_policy_checker.h"
 #import "ios/chrome/browser/intelligence/actor/tools/model/actor_task_form_filling_handler.h"
 #import "ios/chrome/browser/intelligence/actor/tools/model/actor_tool_factory.h"
 #import "ios/chrome/browser/intelligence/actor/tools/model/actor_tool_request.h"
@@ -61,12 +61,9 @@
 #import "ios/chrome/browser/optimization_guide/model/optimization_guide_service.h"
 #import "ios/chrome/browser/optimization_guide/model/optimization_guide_service_factory.h"
 #import "ios/chrome/browser/origin_gating/model/origin_gating_service_factory.h"
-#import "ios/chrome/browser/policy/model/browser_management_service.h"
-#import "ios/chrome/browser/policy/model/browser_management_service_factory.h"
 #import "ios/chrome/browser/shared/model/browser/browser_list.h"
 #import "ios/chrome/browser/shared/model/browser/browser_list_factory.h"
 #import "ios/chrome/browser/shared/model/browser/test/test_browser.h"
-#import "ios/chrome/browser/shared/model/prefs/pref_names.h"
 #import "ios/chrome/browser/shared/model/profile/test/test_profile_ios.h"
 #import "ios/chrome/browser/shared/model/web_state_list/web_state_list.h"
 #import "ios/chrome/browser/signin/model/identity_manager_factory.h"
@@ -189,7 +186,7 @@ class ActorEngineTest : public PlatformTest {
         /*allow_incognito_web_states=*/false, journal_.get(),
         tool_factory_.get(), profile_context_resolver_.get(),
         BrowserListFactory::GetForProfile(profile_.get()),
-        /*policy_checker=*/nullptr, base::DoNothing());
+        policy_checker_.GetWeakPtr(), base::DoNothing());
     engine_ = std::make_unique<ActorEngine>(&execution_updates_delegate_,
                                             task_.get());
   }
@@ -260,6 +257,7 @@ class ActorEngineTest : public PlatformTest {
 
   base::test::ScopedFeatureList scoped_feature_list_;
   web::WebTaskEnvironment task_environment_;
+  NullEnterprisePolicyChecker policy_checker_;
   std::unique_ptr<TestProfileIOS> profile_;
   std::unique_ptr<AggregatedJournal> journal_;
   std::unique_ptr<ActorToolFactory> tool_factory_;
@@ -1652,26 +1650,18 @@ TEST_F(ActorEngineOriginGatingTest, Act_PageActionMissingTabFails) {
   EXPECT_EQ(GetState(), ActorEngine::State::kFailed);
 }
 
-// Tests that `OriginGatingChecker` blocks a URL listed in
-// `GeminiActOnWebBlockedForURLs` with `DecisionSource::kEnterprisePolicy`.
+// Tests that `OriginGatingChecker` blocks a URL rejected by the task's
+// enterprise policy checker with `DecisionSource::kEnterprisePolicy`.
 TEST_F(ActorEngineOriginGatingTest, BlocksUrlBlockedByEnterprisePolicy) {
-  ActorEnterprisePolicyCheckerIOS policy_checker(
-      profile_->GetPrefs(),
-      policy::BrowserManagementServiceFactory::GetForProfile(profile_.get()),
-      IdentityManagerFactory::GetForProfile(profile_.get()));
-  profile_->GetPrefs()->SetList(
-      prefs::kGeminiActOnWebBlockedForURLs,
-      base::ListValue().Append("blocked.example.com"));
-  ASSERT_TRUE(base::test::RunUntil([&]() {
-    return policy_checker.Evaluate(GURL("https://blocked.example.com")) ==
-           EnterprisePolicyUrlBlockReason::kExplicitlyBlocked;
-  }));
+  FakeEnterprisePolicyChecker policy_checker;
+  policy_checker.SetDefaultUrlBlockReason(
+      EnterprisePolicyUrlBlockReason::kExplicitlyBlocked);
 
   ActorTask task(ActorTaskId(2), "Policy Task", TestSource(),
                  /*allow_incognito_web_states=*/false, journal_.get(),
                  tool_factory_.get(), profile_context_resolver_.get(),
                  BrowserListFactory::GetForProfile(profile_.get()),
-                 &policy_checker, base::DoNothing());
+                 policy_checker.GetWeakPtr(), base::DoNothing());
   origin_gating::OriginGatingChecker* checker =
       task.engine().GetOriginGatingChecker();
   ASSERT_NE(checker, nullptr);
@@ -1704,23 +1694,15 @@ TEST_F(ActorEngineOriginGatingTest,
   actor::SetSafetyListsForTesting(actor::SafetyListManager::GetInstance(),
                                   mock_rules_json);
 
-  ActorEnterprisePolicyCheckerIOS policy_checker(
-      profile_->GetPrefs(),
-      policy::BrowserManagementServiceFactory::GetForProfile(profile_.get()),
-      IdentityManagerFactory::GetForProfile(profile_.get()));
-  profile_->GetPrefs()->SetList(
-      prefs::kGeminiActOnWebAllowedForURLs,
-      base::ListValue().Append("internal.example.com"));
-  ASSERT_TRUE(base::test::RunUntil([&]() {
-    return policy_checker.Evaluate(GURL("https://internal.example.com")) ==
-           EnterprisePolicyUrlBlockReason::kExplicitlyAllowed;
-  }));
+  FakeEnterprisePolicyChecker policy_checker;
+  policy_checker.SetDefaultUrlBlockReason(
+      EnterprisePolicyUrlBlockReason::kExplicitlyAllowed);
 
   ActorTask task(ActorTaskId(2), "Policy Task", TestSource(),
                  /*allow_incognito_web_states=*/false, journal_.get(),
                  tool_factory_.get(), profile_context_resolver_.get(),
                  BrowserListFactory::GetForProfile(profile_.get()),
-                 &policy_checker, base::DoNothing());
+                 policy_checker.GetWeakPtr(), base::DoNothing());
   origin_gating::OriginGatingChecker* checker =
       task.engine().GetOriginGatingChecker();
   ASSERT_NE(checker, nullptr);

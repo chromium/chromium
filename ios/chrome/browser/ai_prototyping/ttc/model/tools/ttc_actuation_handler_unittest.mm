@@ -26,6 +26,7 @@
 #import "ios/chrome/browser/intelligence/actor/model/actor_service_factory.h"
 #import "ios/chrome/browser/intelligence/actor/public/actor_task_options.h"
 #import "ios/chrome/browser/intelligence/actor/public/actor_types.h"
+#import "ios/chrome/browser/intelligence/actor/public/enterprise_policy_checker.h"
 #import "ios/chrome/browser/intelligence/actor/util/actor_test_utils.h"
 #import "ios/chrome/browser/intelligence/features/features.h"
 #import "ios/chrome/browser/shared/model/browser/browser_list.h"
@@ -110,6 +111,7 @@ class TtcActuationHandlerTest : public PlatformTest {
 
   web::WebTaskEnvironment task_environment_;
   base::test::ScopedFeatureList scoped_feature_list_;
+  actor::NullEnterprisePolicyChecker policy_checker_;
   std::unique_ptr<TestProfileIOS> profile_;
   std::unique_ptr<TestBrowser> browser_;
 };
@@ -313,7 +315,8 @@ TEST_F(TtcActuationHandlerTest,
       actor_service->CreateTask(actor::ActorTaskOptions(
           "Other Task",
           actor::TaskSourceInfo(actor::TaskSourceInfo::Client::kGlic,
-                                /*id=*/std::nullopt)));
+                                /*id=*/std::nullopt),
+          policy_checker_.GetWeakPtr()));
   ASSERT_FALSE(other_task_id.is_null());
   actor::FlushCurrentSequence();
 

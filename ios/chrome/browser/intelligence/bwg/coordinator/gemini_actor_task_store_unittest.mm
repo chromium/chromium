@@ -19,6 +19,7 @@
 #import "ios/chrome/browser/intelligence/actor/model/actor_service.h"
 #import "ios/chrome/browser/intelligence/actor/model/actor_service_factory.h"
 #import "ios/chrome/browser/intelligence/actor/public/actor_task_options.h"
+#import "ios/chrome/browser/intelligence/actor/public/enterprise_policy_checker.h"
 #import "ios/chrome/browser/intelligence/actor/tools/model/actor_form_suggestion.h"
 #import "ios/chrome/browser/intelligence/actor/tools/model/actor_form_suggestion_favicon_data_source.h"
 #import "ios/chrome/browser/intelligence/actor/ui/actuation_worklog_constants.h"
@@ -210,8 +211,8 @@ class GeminiActorTaskStoreTest : public PlatformTest {
   }
 
   actor::ActorTaskId CreateTask() {
-    return actor_service_->CreateTask(
-        actor::ActorTaskOptions(kTaskTitle, TestSource()));
+    return actor_service_->CreateTask(actor::ActorTaskOptions(
+        kTaskTitle, TestSource(), policy_checker_.GetWeakPtr()));
   }
 
   // Adds `observer_` and delivers the registration posted by the task.
@@ -294,6 +295,7 @@ class GeminiActorTaskStoreTest : public PlatformTest {
 
   base::test::ScopedFeatureList scoped_feature_list_;
   web::WebTaskEnvironment task_environment_;
+  actor::NullEnterprisePolicyChecker policy_checker_;
   std::unique_ptr<TestProfileIOS> profile_;
   raw_ptr<actor::ActorService> actor_service_ = nullptr;
   actor::ActorTaskId task_id_;

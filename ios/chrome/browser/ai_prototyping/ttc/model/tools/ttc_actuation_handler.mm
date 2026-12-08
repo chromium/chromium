@@ -459,7 +459,8 @@ bool TtcActuationHandler::EnsureTaskCreated() {
     task_id_ = actor_service_->CreateTask(actor::ActorTaskOptions(
         kTtcTaskTitle,
         actor::TaskSourceInfo(actor::TaskSourceInfo::Client::kTtc,
-                              /*id=*/std::nullopt)));
+                              /*id=*/std::nullopt),
+        policy_checker_.GetWeakPtr()));
     if (task_id_.is_null()) {
       return false;
     }

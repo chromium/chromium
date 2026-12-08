@@ -32,6 +32,7 @@ source_set("model") {
     "//components/actor/core:journal",
     "//components/sessions:session_id",
     "//ios/chrome/browser/intelligence/actor/metrics",
+    "//ios/chrome/browser/intelligence/actor/public:enterprise_policy_checker",
     "//third_party/abseil-cpp:absl",
     "//url",
   ]
@@ -153,6 +154,8 @@ source_set("unit_tests") {
     "//ios/chrome/browser/intelligence/actor/public:actor_task_options",
     "//ios/chrome/browser/intelligence/actor/public:actor_task_ui_protocols",
     "//ios/chrome/browser/intelligence/actor/public:actor_types",
+    "//ios/chrome/browser/intelligence/actor/public:enterprise_policy_checker",
+    "//ios/chrome/browser/intelligence/actor/test:fake_enterprise_policy_checker",
     "//ios/chrome/browser/intelligence/actor/test:test_support",
     "//ios/chrome/browser/intelligence/actor/tools/model:actor_tool_factory",
     "//ios/chrome/browser/intelligence/actor/tools/model:actor_tool_interface",
