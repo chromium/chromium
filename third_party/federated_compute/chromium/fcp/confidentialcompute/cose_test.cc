@@ -27,6 +27,22 @@
 #include "google/protobuf/struct.pb.h"
 #include "gtest/gtest.h"
 
+#if defined(ADDRESS_SANITIZER)
+#include <sanitizer/allocator_interface.h>
+
+#include <algorithm>
+#include <array>
+#include <atomic>
+#include <cstddef>
+#include <cstdint>
+#include <utility>
+
+#include "absl/cleanup/cleanup.h"
+#include "base/compiler_specific.h"
+#include "base/containers/span.h"
+#include "openssl/mem.h"
+#endif
+
 namespace fcp::confidential_compute {
 namespace {
 
@@ -185,9 +201,9 @@ TEST(SymmetricKeyTest, EncodeFull) {
 }
 
 TEST(SymmetricKeyTest, EncodeAlgorithm) {
-  // Multi-byte positive values are supported.
+  // Multi-byte positive values are not supported.
   EXPECT_THAT(SymmetricKey{.algorithm = 24}.Encode(),
-              IsOkAndHolds("\xa2\x01\x04\x03\x18\x18"));
+              IsCode(absl::StatusCode::kUnimplemented));
 
   // Inline unsigned ints are supported (0..23).
   EXPECT_THAT(SymmetricKey{.algorithm = 23}.Encode(),
@@ -221,10 +237,9 @@ TEST(SymmetricKeyTest, EncodeAlgorithm) {
   EXPECT_THAT(SymmetricKey{.algorithm = -4294967296}.Encode(),
               IsOkAndHolds("\xa2\x01\x04\x03\x3a\xff\xff\xff\xff"));
 
-  // Eight byte negative ints are supported.
+  // Eight byte negative ints are not supported.
   EXPECT_THAT(SymmetricKey{.algorithm = -4294967297}.Encode(),
-              IsOkAndHolds(absl::string_view(
-                  "\xa2\x01\x04\x03\x3b\x00\x00\x00\x01\x00\x00\x00\x00", 13)));
+              IsCode(absl::StatusCode::kUnimplemented));
 }
 
 TEST(SymmetricKeyTest, EncodeK) {
@@ -234,8 +249,94 @@ TEST(SymmetricKeyTest, EncodeK) {
   EXPECT_THAT(SymmetricKey{.k = std::string(23, 'x')}.Encode(),
               IsOkAndHolds("\xa2\x01\x04\x20\x57" + std::string(23, 'x')));
   EXPECT_THAT(SymmetricKey{.k = std::string(24, 'x')}.Encode(),
-              IsOkAndHolds("\xa2\x01\x04\x20\x58\x18xxxxxxxxxxxxxxxxxxxxxxxx"));
+              IsCode(absl::StatusCode::kUnimplemented));
 }
+
+#if defined(ADDRESS_SANITIZER)
+constexpr std::array<uint8_t, 16> kSentinelKeyBytes = {
+    0x9f, 0x3b, 0x71, 0x2c, 0xe4, 0x58, 0x0a, 0xd6,
+    0x63, 0x1e, 0xb9, 0x47, 0x82, 0xf5, 0x0d, 0xc1,
+};
+
+std::atomic<bool> g_scan_freed_memory{false};
+// Freed allocations that were large enough to hold the sentinel and were
+// therefore scanned for it.
+std::atomic<size_t> g_scanned_frees{0};
+// Scanned allocations that still contained the sentinel when they were freed.
+std::atomic<size_t> g_uncleansed_frees{0};
+
+void NoopMallocHook(const volatile void*, size_t) {}
+
+void KeyResidueFreeHook(const volatile void* ptr) {
+  // __sanitizer_get_allocated_size() requires a pointer the allocator owns.
+  if (!g_scan_freed_memory.load(std::memory_order_acquire) ||
+      !__sanitizer_get_ownership(ptr)) {
+    return;
+  }
+  const size_t size = __sanitizer_get_allocated_size(ptr);
+  if (size < kSentinelKeyBytes.size()) {
+    return;
+  }
+  g_scanned_frees.fetch_add(1, std::memory_order_relaxed);
+  // SAFETY: `__sanitizer_get_allocated_size` returns the valid allocated size
+  // of `ptr` before ASAN frees or poisons it.
+  auto bytes = UNSAFE_BUFFERS(base::span<const uint8_t>(
+      reinterpret_cast<const uint8_t*>(const_cast<const void*>(ptr)), size));
+  if (!std::ranges::search(bytes, kSentinelKeyBytes).empty()) {
+    g_uncleansed_frees.fetch_add(1, std::memory_order_relaxed);
+  }
+}
+
+// Installs `KeyResidueFreeHook` once per process (sanitizer hooks cannot be
+// uninstalled) and returns whether it is installed.
+bool InstallKeyResidueFreeHook() {
+  static const int installed = __sanitizer_install_malloc_and_free_hooks(
+      NoopMallocHook, KeyResidueFreeHook);
+  return installed != 0;
+}
+
+// Chromium-specific: checks that encoding a key the way
+// MessageEncryptor::EncryptInternal does frees no heap buffer that still
+// contains the key.
+TEST(SymmetricKeyTest, EncodeDoesNotLeakKeyIntoFreedHeap) {
+  ASSERT_TRUE(InstallKeyResidueFreeHook());
+  g_scanned_frees.store(0, std::memory_order_relaxed);
+  g_uncleansed_frees.store(0, std::memory_order_relaxed);
+
+  {
+    // Declared first so that scanning stops only once everything below has
+    // been destroyed, and before the expectations after this block run.
+    absl::Cleanup stop_scan = []() {
+      g_scan_freed_memory.store(false, std::memory_order_release);
+    };
+    g_scan_freed_memory.store(true, std::memory_order_release);
+
+    SymmetricKey key{
+        .algorithm = -65538,
+        .key_ops = {kCoseKeyOpDecrypt},
+        .k = std::string(kSentinelKeyBytes.begin(), kSentinelKeyBytes.end()),
+    };
+    absl::Cleanup cleanse_key = [&key]() {
+      OPENSSL_cleanse(key.k.data(), key.k.size());
+    };
+
+    // Like MessageEncryptor::EncryptInternal, move the string out of the
+    // returned StatusOr and cleanse it before it is destroyed.
+    absl::StatusOr<std::string> encoded = key.Encode();
+    ASSERT_OK(encoded);
+    std::string serialized = *std::move(encoded);
+    absl::Cleanup cleanse_serialized = [&serialized]() {
+      OPENSSL_cleanse(serialized.data(), serialized.size());
+    };
+  }
+
+  // Guards against passing only because the hook no longer sees the frees.
+  EXPECT_GT(g_scanned_frees.load(std::memory_order_acquire), 0u);
+  EXPECT_EQ(g_uncleansed_frees.load(std::memory_order_acquire), 0u)
+      << "SymmetricKey::Encode freed heap buffer(s) still containing key "
+         "material";
+}
+#endif  // defined(ADDRESS_SANITIZER)
 
 TEST(SymmetricKeyTest, DecodeEmpty) {
   absl::StatusOr<SymmetricKey> key = SymmetricKey::Decode("\xa1\x01\x04");

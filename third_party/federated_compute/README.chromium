@@ -19,6 +19,11 @@ Local Modifications:
   These files wire up //components/cbor (which Chromium uses) instead of
   libcppbor.
 
+  The exception is SymmetricKey::Encode(), which is kept identical to
+  upstream's hand-written encoder. Routing it through //components/cbor
+  would copy the key material into intermediate buffers that are freed
+  without being cleansed.
+
 - fcp/client/cache/file_backed_resource_cache.h
   fcp/client/secagg_runner.cc
 

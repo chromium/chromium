@@ -10,3 +10,10 @@ include_rules = [
   "+components/cbor",
   "+protostore",
 ]
+
+specific_include_rules = {
+  "cose_test.cc": [
+    "+base/compiler_specific.h",
+    "+openssl/mem.h",
+  ],
+}

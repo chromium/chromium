@@ -999,28 +999,80 @@ absl::StatusOr<std::string> ReleaseToken::Encode() const {
 template struct cose_internal::BaseCwt<OkpKey>;
 template struct cose_internal::BaseCwt<Ec2Key>;
 
-absl::StatusOr<std::string> SymmetricKey::Encode() const {
-  cbor::Value::MapValue map;
-  map.emplace(CoseKeyParameter::kKty, CoseKeyType::kSymmetric);
-  if (algorithm) {
-    map.emplace(CoseKeyParameter::kAlg, *algorithm);
+// Encodes an integer as a CBOR integer, using the deterministic CBOR format
+// (RFC 8994 Section 4.2.1). Not all ranges are currently supported.
+static absl::Status EncodeInt(int64_t value, std::string& output) {
+  if (value > 0x17 || value < -0x0100000000) {
+    return absl::UnimplementedError("unsupported int range");
   }
-  if (!key_ops.empty()) {
-    cbor::Value::ArrayValue array;
-    for (int64_t key_op : key_ops) {
-      array.emplace_back(key_op);
+  if (value >= 0) {
+    output.push_back(value);  // inlined unsigned int
+  } else {
+    uint64_t n = -1 - value;
+    if (n <= 0x17) {
+      output.push_back(0x20 + n);  // inlined negative int
+    } else if (n <= 0xff) {
+      output.push_back(0x38);  // 1-byte negative int
+      output.push_back(n);
+    } else if (n <= 0xffff) {
+      output.push_back(0x39);  // 2-byte negative int
+      output.push_back((n >> 8) & 0xff);
+      output.push_back(n & 0xff);
+    } else {
+      output.push_back(0x3a);  // 4-byte negative int
+      output.push_back((n >> 24) & 0xff);
+      output.push_back((n >> 16) & 0xff);
+      output.push_back((n >> 8) & 0xff);
+      output.push_back(n & 0xff);
     }
-    map.emplace(CoseKeyParameter::kKeyOps, std::move(array));
   }
+  return absl::OkStatus();
+}
+
+// SymmetricKey encoding is hand-implemented to allow MessageEncryptor to
+// function without a dependency on CBOR. See RFC 8949 for the encoding format.
+absl::StatusOr<std::string> SymmetricKey::Encode() const {
+  std::string output;
+  output.reserve(30);  // Expected size with one key_op and a 128-bit key.
+  int num_entries = 1 + algorithm.has_value() + !key_ops.empty() + !k.empty();
+  output.push_back(0xa0 + num_entries);  // Map with num_entries elements.
+
+  // Add the key type (kty) entry to the map.
+  output.push_back(0x01);  // kty (1)
+  output.push_back(0x04);  // symmetric (4)
+
+  // Add the algorithm entry to the map if it is set.
+  if (algorithm) {
+    output.push_back(0x03);  // alg (3)
+    ABSL_RETURN_IF_ERROR(EncodeInt(*algorithm, output));
+  }
+
+  // Add the key_ops entry to the map if it is non-empty.
+  if (!key_ops.empty()) {
+    // Since there shouldn't be many key_ops, don't both supporting larger
+    // arrays, which use a different encoding.
+    if (key_ops.size() > 0x17) {
+      return absl::UnimplementedError("too many key_ops");
+    }
+    output.push_back(0x04);                   // key_ops (4)
+    output.push_back(0x80 + key_ops.size());  // array with size key_ops.size()
+    for (int64_t key_op : key_ops) {
+      ABSL_RETURN_IF_ERROR(EncodeInt(key_op, output));
+    }
+  }
+
+  // Add the key material entry to the map if it is non-empty.
   if (!k.empty()) {
-    map.emplace(CoseKeyParameter::kSymmetricK, base::as_byte_span(k));
+    // All keys are currently 16 bytes or less; don't bother supporting larger
+    // keys, which use a different encoding.
+    if (k.size() > 0x17) {
+      return absl::UnimplementedError("k is too large");
+    }
+    output.push_back(0x20);             // k (-1)
+    output.push_back(0x40 + k.size());  // bstr with size k.size()
+    absl::StrAppend(&output, k);
   }
-  std::optional<std::vector<uint8_t>> encoded_key =
-      cbor::Writer::Write(map);
-  if (!encoded_key) {
-    return absl::InternalError("failed to encode SymmetricKey");
-  }
-  return std::string(encoded_key->begin(), encoded_key->end());
+  return output;
 }
 
 }  // namespace fcp::confidential_compute
