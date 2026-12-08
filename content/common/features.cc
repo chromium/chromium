@@ -867,8 +867,11 @@ BASE_FEATURE(kServiceWorkerSuppressTimeoutWhenPaymentWindowOpen,
 BASE_FEATURE(kServiceWorkerClientUrlIsCreationUrl,
              base::FEATURE_ENABLED_BY_DEFAULT);
 
-// Kill switch for crbug.com/499449324.
-BASE_FEATURE(kServiceWorkerOptionalTimeoutIterator,
+// Kill switch for crbug.com/499449324. When enabled, `ServiceWorkerVersion`
+// stores request timeout metadata directly on `InflightRequest` and scans
+// `inflight_requests_` in `OnTimeoutTimer()` instead of maintaining a
+// secondary `request_timeouts_` set with back-iterators.
+BASE_FEATURE(kServiceWorkerInlineRequestTimeouts,
              base::FEATURE_ENABLED_BY_DEFAULT);
 
 // If enabled, the browser process verifies that the URL of a main script

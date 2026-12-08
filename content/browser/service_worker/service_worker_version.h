@@ -120,6 +120,17 @@ FORWARD_DECLARE_TEST(ServiceWorkerVersionTest,
                      DefaultTimeoutRequestDoesNotAffectMaxTimeoutRequest);
 FORWARD_DECLARE_TEST(ServiceWorkerVersionTest, Doom);
 FORWARD_DECLARE_TEST(ServiceWorkerVersionTest, SetStatus_ReentrantSkipWaiting);
+FORWARD_DECLARE_TEST(ServiceWorkerVersionTest,
+                     FinishRequestWithFetchCount_ReentrantOnNoWork);
+FORWARD_DECLARE_TEST(ServiceWorkerVersionTest,
+                     FinishRequestWithFetchCount_ReentrantStopWorker);
+FORWARD_DECLARE_TEST(ServiceWorkerVersionTest,
+                     OnTimeoutTimer_DeterministicOrderAndReentrantMutation);
+FORWARD_DECLARE_TEST(ServiceWorkerVersionTest,
+                     OnTimeoutTimer_ReentrantStopWorker);
+FORWARD_DECLARE_TEST(ServiceWorkerVersionTest,
+                     OnTimeoutTimer_ReentrantSyncStopWorker);
+FORWARD_DECLARE_TEST(ServiceWorkerVersionTest, LegacyRequestTimeoutsKillSwitch);
 }  // namespace service_worker_version_unittest
 
 FORWARD_DECLARE_TEST(ServiceWorkerRegistryTest, ScriptResponseTime);
@@ -923,6 +934,24 @@ class CONTENT_EXPORT ServiceWorkerVersion
   FRIEND_TEST_ALL_PREFIXES(
       service_worker_version_unittest::ServiceWorkerVersionTest,
       SetStatus_ReentrantSkipWaiting);
+  FRIEND_TEST_ALL_PREFIXES(
+      service_worker_version_unittest::ServiceWorkerVersionTest,
+      FinishRequestWithFetchCount_ReentrantOnNoWork);
+  FRIEND_TEST_ALL_PREFIXES(
+      service_worker_version_unittest::ServiceWorkerVersionTest,
+      FinishRequestWithFetchCount_ReentrantStopWorker);
+  FRIEND_TEST_ALL_PREFIXES(
+      service_worker_version_unittest::ServiceWorkerVersionTest,
+      OnTimeoutTimer_DeterministicOrderAndReentrantMutation);
+  FRIEND_TEST_ALL_PREFIXES(
+      service_worker_version_unittest::ServiceWorkerVersionTest,
+      OnTimeoutTimer_ReentrantStopWorker);
+  FRIEND_TEST_ALL_PREFIXES(
+      service_worker_version_unittest::ServiceWorkerVersionTest,
+      OnTimeoutTimer_ReentrantSyncStopWorker);
+  FRIEND_TEST_ALL_PREFIXES(
+      service_worker_version_unittest::ServiceWorkerVersionTest,
+      LegacyRequestTimeoutsKillSwitch);
   FRIEND_TEST_ALL_PREFIXES(ServiceWorkerRegistryTest, ScriptResponseTime);
   FRIEND_TEST_ALL_PREFIXES(ServiceWorkerBrowserTest,
                            WarmUpAndStartServiceWorker);
@@ -931,20 +960,20 @@ class CONTENT_EXPORT ServiceWorkerVersion
   FRIEND_TEST_ALL_PREFIXES(ServiceWorkerFetchDispatcherBrowserTest,
                            FetchEventTimeout);
 
-  // Contains timeout info for InflightRequest.
+  // Contains timeout info for `InflightRequest`. Used by `OnTimeoutTimer()` to
+  // snapshot expired requests, and as the element type of `request_timeouts_`
+  // when `features::kServiceWorkerInlineRequestTimeouts` is disabled.
   struct CONTENT_EXPORT InflightRequestTimeoutInfo {
     InflightRequestTimeoutInfo(ServiceWorkerRequestId id,
-                               ServiceWorkerMetrics::EventType event_type,
                                const base::TimeTicks& expiration_time,
                                TimeoutBehavior timeout_behavior);
     ~InflightRequestTimeoutInfo();
-    // Compares |expiration_time|, or |id| if |expiration_time| is the same.
+    // Compares `expiration_time`, or `id` if `expiration_time` is the same.
     bool operator<(const InflightRequestTimeoutInfo& other) const;
 
-    const ServiceWorkerRequestId id;
-    const base::TimeTicks expiration_time;
-    const ServiceWorkerMetrics::EventType event_type;
-    const TimeoutBehavior timeout_behavior;
+    ServiceWorkerRequestId id;
+    base::TimeTicks expiration_time;
+    TimeoutBehavior timeout_behavior;
   };
 
   // Keeps track of the status of each request, which starts at StartRequest()
@@ -958,19 +987,27 @@ class CONTENT_EXPORT ServiceWorkerVersion
     InflightRequest(StatusCallback error_callback,
                     base::Time time,
                     const base::TimeTicks& time_ticks,
-                    ServiceWorkerMetrics::EventType event_type);
+                    ServiceWorkerMetrics::EventType event_type,
+                    const base::TimeTicks& expiration_time,
+                    TimeoutBehavior timeout_behavior);
     ~InflightRequest();
 
     StatusCallback error_callback;
     base::Time start_time;
     base::TimeTicks start_time_ticks;
     ServiceWorkerMetrics::EventType event_type;
+    // Time at which this request times out. `base::TimeTicks::Max()`
+    // (`is_max()`) indicates the request never times out and is preserved by
+    // `SetAllRequestExpirations()`; a null `base::TimeTicks` (`is_null()`)
+    // temporarily disables timeout while DevTools is attached.
+    base::TimeTicks expiration_time;
+    TimeoutBehavior timeout_behavior;
     // When true, FinishRequestWithFetchCount() will check for a stale
     // registration and schedule a soft update (spec step 8).
     bool soft_update_on_completion = false;
-    // Points to this request's entry in |request_timeouts_|. Please invalidate
-    // this when the corresponding entry is removed from `request_timeouts_`.
-    // TODO(crbug.com/499449324): Refactor this code by simplifying ownerships.
+    // Points to this request's entry in `request_timeouts_` when
+    // `features::kServiceWorkerInlineRequestTimeouts` is disabled.
+    // TODO(crbug.com/499449324): Remove once the kill switch is removed.
     std::optional<std::set<InflightRequestTimeoutInfo>::iterator> timeout_iter;
   };
 
@@ -986,7 +1023,6 @@ class CONTENT_EXPORT ServiceWorkerVersion
   // The following methods all rely on the internal |tick_clock_| for the
   // current time.
   void RestartTick(base::TimeTicks* time) const;
-  bool RequestExpired(const base::TimeTicks& expiration_time) const;
   base::TimeDelta GetTickDuration(const base::TimeTicks& time) const;
 
   // EmbeddedWorkerInstance::Listener overrides:
@@ -1136,7 +1172,7 @@ class CONTENT_EXPORT ServiceWorkerVersion
 
   // The caller of MaybeTimeoutRequest must increase reference count of |this|
   // to avoid it deleted during the execution.
-  bool MaybeTimeoutRequest(const InflightRequestTimeoutInfo& info);
+  bool MaybeTimeoutRequest(ServiceWorkerRequestId request_id);
   void SetAllRequestExpirations(const base::TimeTicks& expiration_time);
 
   // Sets |stale_time_| if this worker is stale, causing an update to eventually
@@ -1278,10 +1314,9 @@ class CONTENT_EXPORT ServiceWorkerVersion
   ServiceWorkerRequestId::Generator request_id_generator_;
   InflightRequestMap inflight_requests_;
 
-  // Keeps track of in-flight requests for timeout purposes. Requests are sorted
-  // by their expiration time (soonest to expire at the beginning of the
-  // set). The timeout timer periodically checks |request_timeouts_| for entries
-  // that should time out.
+  // Legacy timeout index used only when
+  // `features::kServiceWorkerInlineRequestTimeouts` is disabled.
+  // TODO(crbug.com/499449324): Remove once the kill switch is removed.
   std::set<InflightRequestTimeoutInfo> request_timeouts_;
 
   // Container for pending external requests for this service worker.
