@@ -76,7 +76,10 @@ source_set("impl") {
 
 source_set("unit_tests") {
   testonly = true
-  sources = [ "enterprise_memory_limit_evaluator_unittest.cc" ]
+  sources = [
+    "enterprise_memory_limit_evaluator_unittest.cc",
+    "enterprise_memory_limit_pref_observer_unittest.cc",
+  ]
 
   if (is_chromeos) {
     sources += [
@@ -90,9 +93,16 @@ source_set("unit_tests") {
     ":memory",
     "//base",
     "//base/test:test_support",
+    "//chrome/browser/resource_coordinator",
+    "//chrome/browser/resource_coordinator:utils",
+    "//chrome/common:constants",
     "//components/memory_pressure",
+    "//components/performance_manager",
+    "//components/performance_manager/test_support",
+    "//components/performance_manager/test_support:test_support_common",
     "//components/prefs:test_support",
     "//content/test:test_support",
+    "//testing/gmock",
     "//testing/gtest",
   ]
 }

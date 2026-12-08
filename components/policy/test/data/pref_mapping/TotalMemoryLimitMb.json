@@ -2,7 +2,8 @@
   {
     "os": [
       "win",
-      "mac"
+      "mac",
+      "linux"
     ],
     "simple_policy_pref_mapping_test": {
       "pref_name": "total_memory_limit_mb",

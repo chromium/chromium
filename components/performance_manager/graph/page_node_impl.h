@@ -205,6 +205,11 @@ class PageNodeImpl
     SetHadUserEdits(had_user_edits);
   }
 
+  void SetLastVisibilityChangeTimeForTesting(base::TimeTicks time) {
+    DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+    visibility_change_time_ = time;
+  }
+
   // Functions meant to be called by a FrameNodeImpl:
   void AddFrame(base::PassKey<FrameNodeImpl>, FrameNodeImpl* frame_node);
   void TraceFrame(base::PassKey<FrameNodeImpl>, FrameNodeImpl* frame_node);

@@ -5,6 +5,9 @@
 #ifndef CHROME_BROWSER_MEMORY_ENTERPRISE_MEMORY_LIMIT_PREF_OBSERVER_H_
 #define CHROME_BROWSER_MEMORY_ENTERPRISE_MEMORY_LIMIT_PREF_OBSERVER_H_
 
+#include <cstdint>
+#include <memory>
+
 #include "base/memory/raw_ptr.h"
 #include "base/sequence_checker.h"
 #include "chrome/browser/memory/enterprise_memory_limit_evaluator.h"
@@ -28,6 +31,9 @@ class EnterpriseMemoryLimitPrefObserver {
   // Should only be called by RegisterLocalState() in
   // chrome/browser/prefs/browser_prefs.cc.
   static void RegisterPrefs(PrefRegistrySimple* registry);
+
+  bool IsRunningForTesting() const;
+  uint64_t GetLimitMbForTesting() const;
 
  private:
   // Gets the value of the TotalMemoryLimitMb preference and updates the

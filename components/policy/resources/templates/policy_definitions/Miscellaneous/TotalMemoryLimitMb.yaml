@@ -5,6 +5,8 @@ desc: |-
         If the policy is set, browser will begin to discard tabs to save memory once the limitation is exceeded. However, there is no guarantee that the browser is always running under the limit. Any value under 1024 will be rounded up to 1024.
 
         If this policy is not set, the browser will only begin attempts to save memory once it has detected that the amount of physical memory on its machine is low.
+
+        On <ph name="LINUX_OS_NAME">Linux</ph>, memory usage is measured as the total private memory footprint across processes (matching <ph name="PRODUCT_NAME">$1<ex>Google Chrome</ex></ph> Task Manager). On <ph name="MS_WIN_NAME">Microsoft® Windows®</ph> and <ph name="MAC_OS_NAME">macOS</ph>, it is measured as the sum of per-process resident set sizes.
 example_value: 2048
 features:
   dynamic_refresh: true
@@ -18,4 +20,5 @@ schema:
 supported_on:
 - chrome.win:79-
 - chrome.mac:79-
+- chrome.linux:161-
 tags: []

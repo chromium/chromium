@@ -214,14 +214,12 @@ void ChromeBrowserMainExtraPartsPerformanceManager::CreatePoliciesAndDecorators(
 
   graph->PassToGraph(FormInteractionTabHelper::CreateGraphObserver());
 
-#if URGENT_DISCARDING_FROM_PERFORMANCE_MANAGER()
   if (!base::FeatureList::IsEnabled(
           performance_manager::features::kDisableTabDiscarding)) {
     graph->PassToGraph(
         std::make_unique<
             performance_manager::policies::UrgentPageDiscardingPolicy>());
   }
-#endif  // URGENT_DISCARDING_FROM_PERFORMANCE_MANAGER()
 
   // The freezing policy isn't enabled on Android yet as it doesn't play well
   // with the freezing logic already in place in renderers. This logic should be

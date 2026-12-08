@@ -507,5 +507,24 @@ source_set("browser_tests") {
     if (is_win) {
       sources += [ "mechanisms/termination_target_setter_browsertest.cc" ]
     }
+
+    if (is_win || is_mac || is_linux) {
+      sources += [ "policies/enterprise_memory_limit_browsertest.cc" ]
+      deps += [
+        "//chrome/browser:browser_process",
+        "//chrome/browser/memory",
+        "//chrome/browser/policy:test_support",
+        "//chrome/browser/resource_coordinator",
+        "//chrome/browser/ui/tabs:tab_strip",
+        "//chrome/common:constants",
+        "//components/memory_pressure",
+        "//components/performance_manager",
+        "//components/performance_manager/test_support",
+        "//components/policy:generated",
+        "//components/policy/core/common",
+        "//components/prefs",
+        "//net:test_support",
+      ]
+    }
   }
 }

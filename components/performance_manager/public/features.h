@@ -19,12 +19,6 @@ namespace performance_manager::features {
 
 #if !BUILDFLAG(IS_ANDROID)
 
-#if BUILDFLAG(IS_LINUX)
-#define URGENT_DISCARDING_FROM_PERFORMANCE_MANAGER() false
-#else
-#define URGENT_DISCARDING_FROM_PERFORMANCE_MANAGER() true
-#endif
-
 // When enabled removes the rate limit on reporting tab processes to resourced.
 #if BUILDFLAG(IS_CHROMEOS)
 BASE_DECLARE_FEATURE(kUnthrottledTabProcessReporting);

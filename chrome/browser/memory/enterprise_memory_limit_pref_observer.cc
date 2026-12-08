@@ -4,6 +4,9 @@
 
 #include "chrome/browser/memory/enterprise_memory_limit_pref_observer.h"
 
+#include <algorithm>
+
+#include "base/check_is_test.h"
 #include "base/functional/bind.h"
 #include "build/build_config.h"
 #include "chrome/browser/resource_coordinator/utils.h"
@@ -17,7 +20,7 @@
 namespace memory {
 
 namespace {
-const int kMinimalResidentSetLimitMb = 1024;
+const int kMinimalMemoryLimitMb = 1024;
 }  // namespace
 
 EnterpriseMemoryLimitPrefObserver::EnterpriseMemoryLimitPrefObserver(
@@ -49,7 +52,7 @@ EnterpriseMemoryLimitPrefObserver::~EnterpriseMemoryLimitPrefObserver() {
 }
 
 bool EnterpriseMemoryLimitPrefObserver::PlatformIsSupported() {
-#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC)
+#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
   return true;
 #else
   return false;
@@ -60,7 +63,19 @@ bool EnterpriseMemoryLimitPrefObserver::PlatformIsSupported() {
 void EnterpriseMemoryLimitPrefObserver::RegisterPrefs(
     PrefRegistrySimple* registry) {
   registry->RegisterIntegerPref(prefs::kTotalMemoryLimitMb,
-                                kMinimalResidentSetLimitMb);
+                                kMinimalMemoryLimitMb);
+}
+
+bool EnterpriseMemoryLimitPrefObserver::IsRunningForTesting() const {
+  CHECK_IS_TEST();
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  return evaluator_->IsRunning();
+}
+
+uint64_t EnterpriseMemoryLimitPrefObserver::GetLimitMbForTesting() const {
+  CHECK_IS_TEST();
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  return evaluator_->memory_limit_mb_for_testing();  // IN-TEST
 }
 
 void EnterpriseMemoryLimitPrefObserver::GetPref() {
@@ -69,10 +84,11 @@ void EnterpriseMemoryLimitPrefObserver::GetPref() {
       pref_service_->FindPreference(prefs::kTotalMemoryLimitMb);
 
   if (pref->IsManaged()) {
-    if (!evaluator_->IsRunning())
+    if (!evaluator_->IsRunning()) {
       evaluator_->Start();
-    evaluator_->SetResidentSetLimitMb(
-        std::max(pref->GetValue()->GetInt(), kMinimalResidentSetLimitMb));
+    }
+    evaluator_->SetMemoryLimitMb(
+        std::max(pref->GetValue()->GetInt(), kMinimalMemoryLimitMb));
   } else if (evaluator_->IsRunning()) {
     evaluator_->Stop();
   }
