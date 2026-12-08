@@ -4,6 +4,10 @@
 
 #include "third_party/blink/renderer/modules/encoding/text_decoder.h"
 
+#include <array>
+#include <cstdint>
+
+#include "base/containers/span.h"
 #include "base/test/scoped_feature_list.h"
 #include "build/build_config.h"
 #include "testing/gtest/include/gtest/gtest.h"
@@ -18,6 +22,15 @@
 #include "third_party/blink/renderer/platform/testing/task_environment.h"
 #include "third_party/blink/renderer/platform/wtf/text/string_impl.h"
 #include "third_party/blink/renderer/platform/wtf/text/text_encoding.h"
+
+#ifdef V8_ENABLE_SANDBOX
+#include "base/compiler_specific.h"
+#include "third_party/blink/public/common/features.h"
+#include "third_party/blink/renderer/core/typed_arrays/dom_shared_array_buffer.h"
+#include "third_party/blink/renderer/platform/wtf/allocator/partitions.h"
+#include "third_party/blink/renderer/platform/wtf/vector.h"
+#include "v8/include/v8-initialization.h"
+#endif
 
 namespace blink {
 namespace {
@@ -58,6 +71,83 @@ TEST(TextDecoderTest, TransformerOversizedBufferThrowsRangeError) {
   transformer->Transform(v8_buffer, /*controller=*/nullptr, exception_state);
   EXPECT_TRUE(exception_state.HadException());
   EXPECT_EQ(ESErrorType::kRangeError, exception_state.CodeAs<ESErrorType>());
+}
+#endif
+
+#ifdef V8_ENABLE_SANDBOX
+// Regression test for crbug.com/592811513.
+TEST(TextDecoderTest, V8SandboxBuffersAreDetectedAndDecodedSafely) {
+  base::test::ScopedFeatureList feature_list(
+      features::kSimdutfTextCodecUtf8Decode);
+  test::TaskEnvironment task_environment;
+  V8TestingScope scope;
+
+  DOMArrayBuffer* ab = DOMArrayBuffer::Create(512, 1);
+  DOMSharedArrayBuffer* sab = DOMSharedArrayBuffer::Create(512, 1);
+  EXPECT_TRUE(Partitions::IsInV8Sandbox(ab->ByteSpan()));
+  EXPECT_TRUE(Partitions::IsInV8Sandbox(sab->ByteSpanMaybeShared()));
+
+  // Out-of-sandbox stack and WTF::Vector buffers must remain eligible for
+  // simdutf decoding.
+  std::array<uint8_t, 512> stack_buf{};
+  Vector<uint8_t> heap_buf(512, 'a');
+  EXPECT_FALSE(Partitions::IsInV8Sandbox(stack_buf));
+  EXPECT_FALSE(Partitions::IsInV8Sandbox(heap_buf));
+  EXPECT_FALSE(Partitions::IsInV8Sandbox({}));
+
+  // Verify boundary interval checks against the actual V8 sandbox range.
+  v8::VirtualAddressSpace* sandbox = v8::V8::GetSandboxAddressSpace();
+  ASSERT_TRUE(sandbox);
+  const auto* sandbox_start = reinterpret_cast<const uint8_t*>(sandbox->base());
+  const auto* sandbox_end =
+      reinterpret_cast<const uint8_t*>(sandbox->base() + sandbox->size());
+  // SAFETY: `IsInV8Sandbox()` only compares pointer addresses and does not
+  // dereference the span.
+  UNSAFE_BUFFERS({
+    EXPECT_TRUE(Partitions::IsInV8Sandbox({sandbox_start, 1u}));
+    EXPECT_TRUE(Partitions::IsInV8Sandbox({sandbox_start - 4, 8u}));
+    EXPECT_FALSE(Partitions::IsInV8Sandbox({sandbox_start - 4, 4u}));
+    EXPECT_TRUE(Partitions::IsInV8Sandbox({sandbox_end - 1, 1u}));
+    EXPECT_FALSE(Partitions::IsInV8Sandbox({sandbox_end, 1u}));
+  });
+
+  // Verify decoding a >=256-byte V8-sandbox ArrayBuffer (Latin-1 and UTF-16)
+  // produces accurate output via the scalar fallback path.
+  DummyExceptionStateForTesting exception_state;
+  TextDecoder* decoder = TextDecoder::Create(
+      "utf-8", TextDecoderOptions::Create(), exception_state);
+  ASSERT_FALSE(exception_state.HadException());
+
+  base::span<uint8_t> span = ab->ByteSpan();
+  for (size_t i = 0; i < span.size(); i += 2) {
+    span[i] = 0xC3u;
+    span[i + 1] = 0xA9u;
+  }
+  v8::Local<v8::String> decoded =
+      decoder->decode(scope.GetIsolate(), span, exception_state)
+          .ToLocalChecked();
+  ASSERT_FALSE(exception_state.HadException());
+  String result = ToCoreString(scope.GetIsolate(), decoded);
+  EXPECT_EQ(result.length(), 256u);
+  EXPECT_TRUE(result.Is8Bit());
+  EXPECT_EQ(result[0], u'\u00E9');
+
+  // 16-bit UTF-16 case: 3-byte BMP U+4E16 (0xE4 0xB8 0x96) repeated.
+  DOMArrayBuffer* utf16_ab = DOMArrayBuffer::Create(510, 1);
+  base::span<uint8_t> utf16_span = utf16_ab->ByteSpan();
+  for (size_t i = 0; i < utf16_span.size(); i += 3) {
+    utf16_span[i] = 0xE4u;
+    utf16_span[i + 1] = 0xB8u;
+    utf16_span[i + 2] = 0x96u;
+  }
+  v8::Local<v8::String> utf16_decoded =
+      decoder->decode(scope.GetIsolate(), utf16_span, exception_state)
+          .ToLocalChecked();
+  ASSERT_FALSE(exception_state.HadException());
+  String utf16_result = ToCoreString(scope.GetIsolate(), utf16_decoded);
+  EXPECT_EQ(utf16_result.length(), 170u);
+  EXPECT_FALSE(utf16_result.Is8Bit());
+  EXPECT_EQ(utf16_result[0], u'\u4E16');
 }
 #endif
 

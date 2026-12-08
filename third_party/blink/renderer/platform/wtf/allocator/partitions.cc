@@ -30,13 +30,18 @@
 
 #include "third_party/blink/renderer/platform/wtf/allocator/partitions.h"
 
+#include <cstdint>
+
 #include "base/allocator/partition_alloc_features.h"
 #include "base/allocator/partition_alloc_support.h"
+#include "base/check.h"
+#include "base/check_op.h"
 #include "base/compiler_specific.h"
 #include "base/debug/alias.h"
 #include "base/feature_list.h"
 #include "base/memory/aligned_memory.h"
 #include "base/no_destructor.h"
+#include "base/numerics/checked_math.h"
 #include "base/strings/safe_sprintf.h"
 #include "base/task/sequenced_task_runner.h"
 #include "base/thread_annotations.h"
@@ -70,6 +75,8 @@ bool Partitions::initialized_ = false;
 partition_alloc::PartitionRoot* Partitions::fast_malloc_root_ = nullptr;
 partition_alloc::PartitionRoot* Partitions::array_buffer_root_ = nullptr;
 partition_alloc::PartitionRoot* Partitions::buffer_root_ = nullptr;
+uintptr_t Partitions::v8_sandbox_base_ = 0;
+uintptr_t Partitions::v8_sandbox_end_ = 0;
 
 namespace {
 
@@ -193,6 +200,14 @@ void Partitions::InitializeArrayBufferPartition() {
       }());
 
   array_buffer_root_ = array_buffer_allocator->root();
+}
+
+// static
+void Partitions::SetV8SandboxAddressRange(uintptr_t base, size_t size) {
+  CHECK_EQ(v8_sandbox_end_, 0u);
+  CHECK_GT(size, 0u);
+  v8_sandbox_base_ = base;
+  v8_sandbox_end_ = base::CheckAdd(base, size).ValueOrDie();
 }
 
 // static

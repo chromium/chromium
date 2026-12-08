@@ -31,7 +31,10 @@
 #ifndef THIRD_PARTY_BLINK_RENDERER_PLATFORM_WTF_ALLOCATOR_PARTITIONS_H_
 #define THIRD_PARTY_BLINK_RENDERER_PLATFORM_WTF_ALLOCATOR_PARTITIONS_H_
 
+#include <cstdint>
+
 #include "base/check.h"
+#include "base/containers/span.h"
 #include "base/memory/scoped_refptr.h"
 #include "base/numerics/checked_math.h"
 #include "third_party/blink/renderer/platform/wtf/wtf_export.h"
@@ -55,6 +58,7 @@ class WTF_EXPORT Partitions {
   // Should be called on the thread which is or will become the main one.
   static void Initialize();
   static void InitializeArrayBufferPartition();
+  static void SetV8SandboxAddressRange(uintptr_t base, size_t size);
   static void StartMemoryReclaimer(
       scoped_refptr<base::SequencedTaskRunner> task_runner);
 
@@ -74,6 +78,16 @@ class WTF_EXPORT Partitions {
   ALWAYS_INLINE static partition_alloc::PartitionRoot* BufferPartition() {
     DCHECK(initialized_);
     return buffer_root_;
+  }
+
+  // Returns true if `bytes` overlaps the V8 sandbox virtual address space.
+  static bool IsInV8Sandbox(base::span<const uint8_t> bytes) {
+    if (v8_sandbox_end_ == 0 || bytes.empty()) {
+      return false;
+    }
+    const uintptr_t start = reinterpret_cast<uintptr_t>(bytes.data());
+    const uintptr_t end = base::CheckAdd(start, bytes.size()).ValueOrDie();
+    return start < v8_sandbox_end_ && end > v8_sandbox_base_;
   }
 
   static size_t TotalSizeOfCommittedPages();
@@ -116,6 +130,8 @@ class WTF_EXPORT Partitions {
   static partition_alloc::PartitionRoot* fast_malloc_root_;
   static partition_alloc::PartitionRoot* array_buffer_root_;
   static partition_alloc::PartitionRoot* buffer_root_;
+  static uintptr_t v8_sandbox_base_;
+  static uintptr_t v8_sandbox_end_;
 };
 
 }  // namespace blink

@@ -44,6 +44,7 @@
 #include "base/strings/string_util.h"
 #include "base/types/to_address.h"
 #include "third_party/blink/public/common/features.h"
+#include "third_party/blink/renderer/platform/wtf/allocator/partitions.h"
 #include "third_party/blink/renderer/platform/wtf/text/atomic_string.h"
 #include "third_party/blink/renderer/platform/wtf/text/character_names.h"
 #include "third_party/blink/renderer/platform/wtf/text/string_buffer.h"
@@ -608,7 +609,13 @@ String TextCodecUtf8::Decode(base::span<const uint8_t> bytes,
               kDecodeMetricsSubsampleProbability));
 
   const bool do_flush = flush != FlushBehavior::kDoNotFlush;
-  if (bytes.size() >= kSimdutfMinInputBytes && IsSimdutfEnabled()) {
+  // TODO(crbug.com/592811513): Do not pass V8 sandbox memory directly to
+  // simdutf until simdutf supports bounded output decoding or the input is
+  // copied out of the sandbox; under the V8 sandbox threat model, in-sandbox
+  // buffers can be concurrently modified during simdutf's multi-pass
+  // validate/length/convert sequence.
+  if (bytes.size() >= kSimdutfMinInputBytes && IsSimdutfEnabled() &&
+      !Partitions::IsInV8Sandbox(bytes)) {
     if (std::optional<String> decoded = TryDecodeWithSimdutf(bytes, do_flush)) {
       return *std::move(decoded);
     }

@@ -102,11 +102,13 @@
 #include "third_party/blink/renderer/platform/scheduler/public/thread_scheduler.h"
 #include "third_party/blink/renderer/platform/weborigin/kurl.h"
 #include "third_party/blink/renderer/platform/weborigin/reporting_disposition.h"
+#include "third_party/blink/renderer/platform/wtf/allocator/partitions.h"
 #include "third_party/blink/renderer/platform/wtf/sanitizers.h"
 #include "third_party/blink/renderer/platform/wtf/stack_util.h"
 #include "third_party/blink/renderer/platform/wtf/text/strcat.h"
 #include "third_party/blink/renderer/platform/wtf/text/wtf_string.h"
 #include "tools/v8_context_snapshot/buildflags.h"
+#include "v8/include/v8-initialization.h"
 #include "v8/include/v8-profiler.h"
 #include "v8/include/v8.h"
 
@@ -974,6 +976,11 @@ void V8Initializer::InitializeIsolateHolder(
 
 void V8Initializer::InitializeInSandboxAllocator() {
 #ifdef V8_ENABLE_SANDBOX
+  v8::VirtualAddressSpace* sandbox_address_space =
+      v8::V8::GetSandboxAddressSpace();
+  CHECK(sandbox_address_space);
+  Partitions::SetV8SandboxAddressRange(sandbox_address_space->base(),
+                                       sandbox_address_space->size());
   v8::V8::SetInSandboxAllocator(std::make_shared<InSandboxAllocator>());
 #endif
 }
