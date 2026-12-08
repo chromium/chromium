@@ -1004,7 +1004,7 @@ GlicWebContentsManagerImpl::CurrentClientLoadErrorReason() const {
     return ClientLoadErrorReason::kClientError;
   }
   if (guest_state_ == GuestState::kGuestError) {
-    return ClientLoadErrorReason::kUnknown;
+    return ClientLoadErrorReason::kGuestErrorPage;
   }
   return std::nullopt;
 }

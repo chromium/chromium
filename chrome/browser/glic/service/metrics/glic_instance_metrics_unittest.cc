@@ -4907,6 +4907,8 @@ TEST_F(GlicInstanceMetricsTest,
        StructuredReason::GUEST_ORIGIN_BLOCKED_NON_HTTP},
       {ClientLoadErrorReason::kGuestOriginBlockedGoogleDomain,
        StructuredReason::GUEST_ORIGIN_BLOCKED_GOOGLE_DOMAIN},
+      {ClientLoadErrorReason::kGuestErrorPage,
+       StructuredReason::GUEST_ERROR_PAGE},
   };
 
   constexpr uint64_t kInvocationId = 42;

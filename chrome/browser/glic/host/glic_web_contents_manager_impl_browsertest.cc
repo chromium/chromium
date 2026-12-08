@@ -2059,8 +2059,8 @@ IN_PROC_BROWSER_TEST_F(GlicWebContentsManagerImplBrowserTest,
   EXPECT_EQ(instance->host().client_load_error_reason(), kExpectedCrashReason);
 
   // Navigating to an in-page guest error (/sorry/) enters `kGuestError`, keeps
-  // the host in `ClientLoadState::kError` with `kUnknown` as the active cause,
-  // and does not emit an additional `ClientLoadErrorOccurred` event.
+  // the host in `ClientLoadState::kError` with `kGuestErrorPage` as the active
+  // cause, and does not emit an additional `ClientLoadErrorOccurred` event.
   const int error_count_before_guest_error = observer.error_count();
   ASSERT_TRUE(content::NavigateToURL(
       manager->guest_contents(),
@@ -2069,7 +2069,7 @@ IN_PROC_BROWSER_TEST_F(GlicWebContentsManagerImplBrowserTest,
             GlicWebContentsManagerImpl::GuestState::kGuestError);
   EXPECT_EQ(instance->host().client_load_state(), ClientLoadState::kError);
   EXPECT_EQ(instance->host().client_load_error_reason(),
-            ClientLoadErrorReason::kUnknown);
+            ClientLoadErrorReason::kGuestErrorPage);
   EXPECT_EQ(observer.error_count(), error_count_before_guest_error);
 }
 IN_PROC_BROWSER_TEST_F(GlicWebContentsManagerImplBrowserTest,

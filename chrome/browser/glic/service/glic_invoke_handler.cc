@@ -187,6 +187,8 @@ std::string_view ClientLoadErrorReasonToDiagnosticString(
       return "GUEST_ORIGIN_BLOCKED_NON_HTTP";
     case ClientLoadErrorReason::kGuestOriginBlockedGoogleDomain:
       return "GUEST_ORIGIN_BLOCKED_GOOGLE_DOMAIN";
+    case ClientLoadErrorReason::kGuestErrorPage:
+      return "GUEST_ERROR_PAGE";
   }
   NOTREACHED();
 }

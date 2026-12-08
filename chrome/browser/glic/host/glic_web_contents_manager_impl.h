@@ -305,7 +305,7 @@ class GlicWebContentsManagerImpl : public GlicWebContentsManager,
 
   // Returns the active `ClientLoadErrorReason` when the client is stuck in a
   // load failure state (`GuestState::kGuestError` maps to
-  // `ClientLoadErrorReason::kUnknown`), or `std::nullopt` otherwise.
+  // `ClientLoadErrorReason::kGuestErrorPage`), or `std::nullopt` otherwise.
   std::optional<ClientLoadErrorReason> CurrentClientLoadErrorReason() const;
 
   // Reports `CurrentClientLoadErrorReason()` to the Host.

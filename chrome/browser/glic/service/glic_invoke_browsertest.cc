@@ -4422,10 +4422,9 @@ IN_PROC_BROWSER_TEST_F(GlicInvokeBrowserTest,
   EXPECT_EQ(error_future.Get(), GlicInvokeError::kClientLoadError);
 }
 
-// Transitioning directly from `kSignIn` to `kUnknown` (such as `/sorry/`
-// `kGuestError`) overwrites the prior reason rather than misclassifying the
-// failure as `kSignInRequired`, and `ClearClientLoadFailed()` withdraws the
-// failure.
+// Transitioning directly from `kSignIn` to `kUnknown` overwrites the prior
+// reason rather than misclassifying the failure as `kSignInRequired`, and
+// `ClearClientLoadFailed()` withdraws the failure.
 IN_PROC_BROWSER_TEST_F(GlicInvokeBrowserTest,
                        UnknownFailureOverwritesPriorSignInReason) {
   tabs::TabInterface* tab = GetTabListInterface()->GetActiveTab();
