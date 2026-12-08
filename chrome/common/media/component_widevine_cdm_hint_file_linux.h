@@ -66,10 +66,10 @@ class Version;
 
 // Returns the directory containing a Widevine CDM selected by Component
 // Update the last time it ran. If there are no CDM updates, it may be the
-// bundled CDM directory (if it exists). If the hint file exists and is valid,
-// returns the CDM base_path with the value loaded from the file. Otherwise
-// returns empty base::FilePath(). This function does not verify that the path
-// returned exists or not.
+// bundled CDM directory (if it exists). If the hint file points to an existing
+// bundled or Component Update version directory (or any existing directory in
+// Chrome for Testing), returns it with symlinks resolved. Otherwise returns an
+// empty base::FilePath().
 [[nodiscard]] base::FilePath GetHintedWidevineCdmDirectory();
 
 // Returns the version of the bundled Widevine CDM that existed when the hint

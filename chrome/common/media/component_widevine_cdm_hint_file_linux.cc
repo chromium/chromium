@@ -20,11 +20,41 @@
 #include "build/branding_buildflags.h"
 #include "chrome/common/chrome_paths.h"
 
+#if BUILDFLAG(IS_CHROMEOS)
+#include "third_party/cros_system_api/constants/imageloader.h"
+#include "third_party/widevine/cdm/widevine_cdm_common.h"
+#endif
+
 namespace {
 
 // Fields used inside the hint file.
 const char kPath[] = "Path";
 const char kLastBundledVersion[] = "LastBundledVersion";
+
+// Returns whether canonicalized `cdm_dir` is the bundled Widevine directory or
+// a Component Update version directory.
+bool IsAllowedCdmDirectory(const base::FilePath& cdm_dir) {
+  if constexpr (BUILDFLAG(CHROME_FOR_TESTING)) {
+    // Chrome for Testing can install components anywhere.
+    return true;
+  }
+
+#if BUILDFLAG(IS_CHROMEOS)
+  // kWidevineCdmBaseDirectory must match kImageLoaderComponentName in
+  // widevine_cdm_component_installer.cc.
+  const base::FilePath component_updated_cdm_base_dir =
+      base::FilePath(imageloader::kImageloaderMountBase)
+          .AppendASCII(kWidevineCdmBaseDirectory);
+#else
+  const base::FilePath component_updated_cdm_base_dir =
+      base::PathService::CheckedGet(chrome::DIR_COMPONENT_UPDATED_WIDEVINE_CDM);
+#endif
+  const base::FilePath bundled_dir =
+      base::PathService::CheckedGet(chrome::DIR_BUNDLED_WIDEVINE_CDM);
+  return cdm_dir == base::MakeAbsoluteFilePath(bundled_dir) ||
+         cdm_dir.DirName() ==
+             base::MakeAbsoluteFilePath(component_updated_cdm_base_dir);
+}
 
 // Returns the hint file contents as a base::DictValue. Returned result may be
 // an empty dictionary if the hint file does not exist or is formatted
@@ -105,13 +135,18 @@ base::FilePath GetHintedWidevineCdmDirectory() {
 
   auto* path_str = dict.FindString(kPath);
   if (!path_str) {
-    DVLOG(1) << "CDM hint file missing " << kPath;
+    DVLOG(1) << "CDM hint file missing '" << kPath << "' entry.";
     return base::FilePath();
   }
 
-  const base::FilePath path(*path_str);
-  DLOG_IF(ERROR, path.empty())
-      << "CDM hint file path " << *path_str << " is invalid.";
+  const base::FilePath path =
+      base::MakeAbsoluteFilePath(base::FilePath(*path_str));
+  if (path.empty() || !base::DirectoryExists(path) ||
+      !IsAllowedCdmDirectory(path)) {
+    DLOG(ERROR) << "Hinted CDM path " << *path_str << " is not allowed.";
+    return base::FilePath();
+  }
+
   DVLOG(1) << __func__ << " returns " << path;
   return path;
 }
