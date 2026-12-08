@@ -452,6 +452,7 @@ public class TabListMediatorUnitTest {
 
     @Captor ArgumentCaptor<TabUnderlineManager.Observer> mTabUnderlineObserverCaptor;
     @Captor ArgumentCaptor<TabListDataObserver> mTabListDataObserverCaptor;
+    @Captor ArgumentCaptor<MultiThumbnailMetadata> mMultiThumbnailMetadataCaptor;
 
     private final SettableMonotonicObservableSupplier<TabModel> mCurrentTabModelSupplier =
             ObservableSuppliers.createMonotonic();
@@ -9416,6 +9417,115 @@ public class TabListMediatorUnitTest {
         assertEquals(TAB_GROUP_ID, metadataCaptor.getValue().tabGroupId);
         assertEquals(List.of(TAB4_ID), metadataCaptor.getValue().actingTabIds);
         assertEquals(Integer.valueOf(COLOR_2), metadataCaptor.getValue().tabGroupColor);
+    }
+
+    @Test
+    public void testDataProvider_GroupCard_UsesProviderIncognito() {
+        // Only the provider says incognito; the current TabModel doesn't.
+        when(mTabListDataProvider.isIncognitoBranded()).thenReturn(true);
+        when(mTabListDataProvider.getProfile()).thenReturn(mProfile);
+
+        setupGroupCardInProviderMediator(TabListLayoutType.GROUPED, /* isCollapsed= */ true);
+        PropertyModel groupModel = mModelList.get(1).model;
+
+        // Group menu: created on bind, with the incognito Profile's collaboration service.
+        verify(mTabListDataProvider).getProfile();
+        // Color dot.
+        assertTrue(
+                groupModel
+                        .get(TabProperties.TAB_GROUP_COLOR_VIEW_PROVIDER)
+                        .isIncognitoForTesting());
+        // Thumbnail.
+        groupModel
+                .get(TabProperties.THUMBNAIL_FETCHER)
+                .fetch(new Size(100, 100), /* isSelected= */ false, d -> {});
+        verify(mThumbnailProvider, atLeastOnce())
+                .getTabThumbnailWithCallback(
+                        mMultiThumbnailMetadataCaptor.capture(), any(), anyBoolean(), any());
+        assertTrue(mMultiThumbnailMetadataCaptor.getValue().isIncognito);
+    }
+
+    @Test
+    @EnableFeatures({ChromeFeatureList.DATA_SHARING})
+    public void testDataProvider_SharedGroupDescription_UsesProviderIncognito() {
+        when(mProfile.isOffTheRecord()).thenReturn(false);
+        when(mTabGroupSyncFeaturesJniMock.isTabGroupSyncEnabled(mProfile)).thenReturn(true);
+        when(mProfile.getOriginalProfile()).thenReturn(mProfile);
+        setupSyncedGroup(/* isShared= */ true);
+        // Only the provider says incognito, so the shared group isn't described as shared.
+        when(mTabListDataProvider.isIncognitoBranded()).thenReturn(true);
+        when(mTabListDataProvider.getProfile()).thenReturn(mProfile);
+
+        setupGroupCardInProviderMediator(TabListLayoutType.GROUPED, /* isCollapsed= */ true);
+
+        String expected =
+                mResources.getString(
+                        R.string
+                                .accessibility_open_tab_group_overflow_menu_with_group_name_with_color,
+                        TabGroupTitleUtils.getDefaultTitle(mActivity, /* numRelatedTabs= */ 2),
+                        mResources.getString(
+                                TabGroupColorPickerUtils
+                                        .getTabGroupColorPickerItemColorAccessibilityString(
+                                                TabGroupColorId.GREY)));
+        assertThat(
+                mModelList
+                        .get(1)
+                        .model
+                        .get(TabProperties.ACTION_BUTTON_DESCRIPTION_TEXT_RESOLVER)
+                        .resolve(mContext),
+                equalTo(expected));
+    }
+
+    @Test
+    public void testDataProvider_UpdateLayout_UsesProviderIncognito() {
+        setUpProviderMediator(TabListLayoutType.GROUPED, /* supportsModifierMultiSelect= */ false);
+        mMediator.resetWithListOfTabs(
+                List.of(mTab1, mTab2), /* tabGroupSyncIds= */ null, /* quickMode= */ false);
+        mDataObserver.onDataReset(List.of(createTabItem(TAB1_ID), createTabItem(TAB2_ID)));
+        addSpecialItem(1, UiType.PRICE_MESSAGE, PRICE_MESSAGE);
+        doAnswer(
+                        invocation -> {
+                            int position = invocation.getArgument(0);
+                            int itemType = mModelList.get(position).type;
+                            if (itemType == UiType.PRICE_MESSAGE) {
+                                return mGridLayoutManager.getSpanCount();
+                            }
+                            return 1;
+                        })
+                .when(mSpanSizeLookup)
+                .getSpanSize(anyInt());
+        setPriceTrackingEnabledForTesting(true);
+        PriceTrackingFeatures.setIsSignedInAndSyncEnabledForTesting(true);
+        PriceTrackingUtilities.SHARED_PREFERENCES_MANAGER.writeBoolean(
+                PriceTrackingUtilities.PRICE_WELCOME_MESSAGE_CARD, true);
+        // Only the provider says incognito, so the price message isn't moved.
+        when(mTabListDataProvider.isIncognitoBranded()).thenReturn(true);
+
+        mMediator.updateLayout();
+
+        assertThat(mModelList.lastIndexForMessageItemFromType(PRICE_MESSAGE), equalTo(1));
+    }
+
+    @Test
+    public void testDataProvider_RecordPriceAnnotationsEnabledMetrics_UsesProviderIncognito() {
+        setUpProviderMediator(TabListLayoutType.GROUPED, /* supportsModifierMultiSelect= */ false);
+        setPriceTrackingEnabledForTesting(true);
+        PriceTrackingFeatures.setIsSignedInAndSyncEnabledForTesting(true);
+        // Last recorded a day ago, so only incognito keeps it from recording now.
+        ChromeSharedPreferences.getInstance()
+                .writeLong(
+                        ChromePreferenceKeys.PRICE_TRACKING_ANNOTATIONS_ENABLED_METRICS_TIMESTAMP,
+                        System.currentTimeMillis() - TimeUnit.DAYS.toMillis(1));
+        // Only the provider says incognito.
+        when(mTabListDataProvider.isIncognitoBranded()).thenReturn(true);
+        HistogramWatcher watcher =
+                HistogramWatcher.newBuilder()
+                        .expectNoRecords("Commerce.PriceDrop.AnnotationsEnabled")
+                        .build();
+
+        mMediator.recordPriceAnnotationsEnabledMetrics();
+
+        watcher.assertExpected();
     }
 
     @Test

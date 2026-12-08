@@ -12,6 +12,7 @@ import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.spy;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -84,6 +85,7 @@ public class TabListGroupMenuCoordinatorUnitTest {
     private Activity mActivity;
     private View mView;
     private SavedTabGroup mSavedTabGroup;
+    private boolean mIsIncognito;
 
     @Before
     public void setUp() {
@@ -111,6 +113,7 @@ public class TabListGroupMenuCoordinatorUnitTest {
                         new TabListGroupMenuCoordinator(
                                 mOnItemClickedCallback,
                                 () -> mTabModel,
+                                () -> mIsIncognito,
                                 mTabGroupSyncService,
                                 mCollaborationService,
                                 mActivity));
@@ -193,7 +196,7 @@ public class TabListGroupMenuCoordinatorUnitTest {
         assertListMenuItemsAre(modelList, menuIds);
 
         modelList = new ModelList();
-        when(mTabModel.isIncognitoBranded()).thenReturn(true);
+        mIsIncognito = true;
         mMenuCoordinator.setTabGroupSyncServiceForTesting(mTabGroupSyncService);
         when(mServiceStatus.isAllowedToJoin()).thenReturn(false);
         mMenuCoordinator.buildMenuActionItems(modelList, TAB_GROUP_TOKEN);
@@ -234,7 +237,7 @@ public class TabListGroupMenuCoordinatorUnitTest {
         assertListMenuItemsAre(modelList, menuIds);
 
         modelList = new ModelList();
-        when(mTabModel.isIncognitoBranded()).thenReturn(true);
+        mIsIncognito = true;
         mMenuCoordinator.buildMenuActionItems(modelList, TAB_GROUP_TOKEN);
 
         // Incognito so is not synced so not deletable or shareable.
@@ -242,7 +245,7 @@ public class TabListGroupMenuCoordinatorUnitTest {
         assertListMenuItemsAre(modelList, menuIds);
 
         modelList = new ModelList();
-        when(mTabModel.isIncognitoBranded()).thenReturn(false);
+        mIsIncognito = false;
         when(mServiceStatus.isAllowedToJoin()).thenReturn(true);
         mMenuCoordinator.buildMenuActionItems(modelList, TAB_GROUP_TOKEN);
 
@@ -325,7 +328,7 @@ public class TabListGroupMenuCoordinatorUnitTest {
         }
 
         modelList = new ModelList();
-        when(mTabModel.isIncognitoBranded()).thenReturn(true);
+        mIsIncognito = true;
         mMenuCoordinator.buildMenuActionItems(modelList, TAB_GROUP_TOKEN);
 
         for (int i = 0; i < modelList.size(); i++) {
@@ -336,6 +339,40 @@ public class TabListGroupMenuCoordinatorUnitTest {
                     R.style.TextAppearance_DensityAdaptive_TextLarge_Primary_Baseline_Light,
                     propertyModel.get(ListMenuItemProperties.TEXT_APPEARANCE_ID));
         }
+    }
+
+    @Test
+    public void testShowMenu_IncognitoFromSupplier() {
+        // The TabModel stays non-incognito, so the menu must ask the supplier.
+        mIsIncognito = true;
+
+        mMenuCoordinator.showMenu(mViewRectProvider, TAB_GROUP_TOKEN, /* focusable= */ true);
+        verify(mMenuCoordinator)
+                .createAndShowMenu(
+                        any(),
+                        any(),
+                        anyBoolean(),
+                        anyBoolean(),
+                        anyInt(),
+                        anyInt(),
+                        any(),
+                        /* isIncognito= */ eq(true));
+        mMenuCoordinator.destroyMenuForTesting();
+
+        mMenuCoordinator
+                .getTabGroupActionListener(TAB_GROUP_TOKEN)
+                .run(mView, TAB_ID, /* triggeringMotion= */ null);
+        verify(mMenuCoordinator, times(2))
+                .createAndShowMenu(
+                        any(),
+                        any(),
+                        anyBoolean(),
+                        anyBoolean(),
+                        anyInt(),
+                        anyInt(),
+                        any(),
+                        /* isIncognito= */ eq(true));
+        mMenuCoordinator.dismiss();
     }
 
     private void assertListMenuItemsAre(ModelList modelList, List<Integer> menuIds) {

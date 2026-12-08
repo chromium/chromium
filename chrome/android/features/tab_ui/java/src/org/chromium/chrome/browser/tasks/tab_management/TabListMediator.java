@@ -969,6 +969,26 @@ public class TabListMediator implements TabListNotificationHandler {
     }
 
     /**
+     * Returns whether the tabs shown are incognito branded, from the {@link TabListDataProvider}'s
+     * TabModels, or from the current TabModel without a provider.
+     */
+    private boolean isIncognitoBranded() {
+        TabListDataProvider dataProvider = mTabListConfig.dataProvider;
+        if (dataProvider != null) return dataProvider.isIncognitoBranded();
+        return getCurrentTabModelChecked().isIncognitoBranded();
+    }
+
+    /**
+     * Returns the Profile of the tabs shown, from the {@link TabListDataProvider}'s TabModels, or
+     * from the current TabModel without a provider. Null when there is no Profile yet.
+     */
+    private @Nullable Profile getProfile() {
+        TabListDataProvider dataProvider = mTabListConfig.dataProvider;
+        if (dataProvider != null) return dataProvider.getProfile();
+        return getCurrentTabModelChecked().getProfile();
+    }
+
+    /**
      * Returns the tab with {@code tabId}, or null if there is none. Looks in every TabModel the
      * {@link TabListDataProvider} observes, or in the current TabModel without a provider.
      */
@@ -1785,19 +1805,18 @@ public class TabListMediator implements TabListNotificationHandler {
 
     private TabActionListener getTabGroupOverflowMenuClickListener(Token tabGroupId) {
         if (mTabListGroupMenuCoordinator == null) {
-            TabModel tabModel = getCurrentTabModelChecked();
-            boolean isIncognito = tabModel.isIncognitoBranded();
+            boolean isIncognito = isIncognitoBranded();
             TabGroupSyncService tabGroupSyncService = isIncognito ? null : mTabGroupSyncService;
             assert mCollaborationService != null;
             CollaborationService collaborationService =
                     isIncognito
-                            ? CollaborationServiceFactory.getForProfile(
-                                    assumeNonNull(tabModel.getProfile()))
+                            ? CollaborationServiceFactory.getForProfile(assumeNonNull(getProfile()))
                             : mCollaborationService;
             mTabListGroupMenuCoordinator =
                     new TabListGroupMenuCoordinator(
                             mOnTabGroupMenuItemClickedCallback,
                             this::getCurrentTabModelChecked,
+                            this::isIncognitoBranded,
                             tabGroupSyncService,
                             collaborationService,
                             mActivity);
@@ -2606,7 +2625,7 @@ public class TabListMediator implements TabListNotificationHandler {
         }
         if (mOriginalProfile == null
                 || !PriceTrackingUtilities.isPriceWelcomeMessageCardEnabled(mOriginalProfile)
-                || getCurrentTabModelChecked().isIncognitoBranded()) {
+                || isIncognitoBranded()) {
             return;
         }
         assert mGridLayoutManager != null;
@@ -2639,7 +2658,7 @@ public class TabListMediator implements TabListNotificationHandler {
     @VisibleForTesting
     void recordPriceAnnotationsEnabledMetrics() {
         if (!mTabListConfig.supportsMessageCards
-                || getCurrentTabModelChecked().isIncognitoBranded()
+                || isIncognitoBranded()
                 || !mTabListConfig.supportsTabGroups
                 || mOriginalProfile == null
                 || !PriceTrackingFeatures.isPriceAnnotationsEligible(mOriginalProfile)) {
@@ -3163,7 +3182,7 @@ public class TabListMediator implements TabListNotificationHandler {
                 QuickDeleteAnimationGradientDrawable.getAnimationsIntersectionHeight(tabGridHeight);
         QuickDeleteAnimationGradientDrawable gradientDrawable =
                 QuickDeleteAnimationGradientDrawable.createQuickDeleteWipeAnimationDrawable(
-                        mActivity, tabGridHeight, getCurrentTabModelChecked().isIncognitoBranded());
+                        mActivity, tabGridHeight, isIncognitoBranded());
 
         ObjectAnimator wipeAnimation = gradientDrawable.createWipeAnimator(tabGridHeight);
 
@@ -3532,8 +3551,7 @@ public class TabListMediator implements TabListNotificationHandler {
      * @return Whether the tab group has an active, valid collaboration ID.
      */
     private boolean hasCollaboration(Token tabGroupId) {
-        TabModel tabModel = getCurrentTabModelChecked();
-        if (tabModel.isIncognitoBranded()) return false;
+        if (isIncognitoBranded()) return false;
 
         TabGroupSyncService tabGroupSyncService = null;
         if (mOriginalProfile != null
@@ -3637,7 +3655,6 @@ public class TabListMediator implements TabListNotificationHandler {
                             ? Collections.emptyList()
                             : getTabsInGroup(TabGroupId.fromRawToken(tabGroupId));
             if (tabGroupId != null && !groupTabs.isEmpty()) {
-                TabModel tabModel = getCurrentTabModelChecked();
                 @TabGroupColorId
                 int tabGroupColor = getTabGroupColor(TabGroupId.fromRawToken(tabGroupId));
                 List<Integer> actingTabIds = new ArrayList<>();
@@ -3656,10 +3673,7 @@ public class TabListMediator implements TabListNotificationHandler {
                 }
                 metadata =
                         MultiThumbnailMetadata.createMetadataForTabGroup(
-                                tabGroupId,
-                                tabModel.isIncognitoBranded(),
-                                tabGroupColor,
-                                actingTabIds);
+                                tabGroupId, isIncognitoBranded(), tabGroupColor, actingTabIds);
             } else {
                 metadata = MultiThumbnailMetadata.createMetadataForSingleTab(tabId);
             }
@@ -3680,7 +3694,7 @@ public class TabListMediator implements TabListNotificationHandler {
             urlList.add(savedTab.url);
         }
 
-        boolean isIncognito = getCurrentTabModelChecked().isIncognitoBranded();
+        boolean isIncognito = isIncognitoBranded();
         ThumbnailFetcher newFetcher =
                 new ThumbnailFetcher(
                         mThumbnailProvider,
@@ -3876,7 +3890,7 @@ public class TabListMediator implements TabListNotificationHandler {
 
         @Nullable TabGroupColorViewProvider provider = model.get(TAB_GROUP_COLOR_VIEW_PROVIDER);
         if (provider == null) {
-            boolean isIncognitoBranded = getCurrentTabModelChecked().isIncognitoBranded();
+            boolean isIncognitoBranded = isIncognitoBranded();
             provider =
                     new TabGroupColorViewProvider(
                             mActivity,
@@ -3931,8 +3945,7 @@ public class TabListMediator implements TabListNotificationHandler {
                         null,
                         Snackbar.TYPE_NOTIFICATION,
                         Snackbar.UMA_TAB_PICKER_LIMIT_REACHED);
-        TabModel tabModel = getCurrentTabModelChecked();
-        boolean isIncognito = tabModel.isIncognitoBranded();
+        boolean isIncognito = isIncognitoBranded();
         snackbar.setBackgroundColor(ChromeColors.getInverseBgColor(mActivity, isIncognito));
 
         int textAppearanceResId =

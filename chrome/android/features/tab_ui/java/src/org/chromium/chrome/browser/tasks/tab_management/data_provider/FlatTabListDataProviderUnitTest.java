@@ -107,6 +107,8 @@ public class FlatTabListDataProviderUnitTest extends TabListDataProviderTestBase
         mProvider.requestDataReset();
 
         assertResetWithItems();
+        assertFalse(mProvider.isIncognitoBranded());
+        assertNull(mProvider.getProfile());
     }
 
     @Test
@@ -962,6 +964,36 @@ public class FlatTabListDataProviderUnitTest extends TabListDataProviderTestBase
         // Like an incognito model before its first tab: off the record, but no Profile yet.
         when(mTabModel.getProfile()).thenReturn(mProfile);
         when(mOtherTabModel.isOffTheRecord()).thenReturn(true);
+
+        assertThrows(AssertionError.class, () -> setUpSortedProvider(mTabModel, mOtherTabModel));
+    }
+
+    @Test
+    public void testMultipleModels_IncognitoModels_IsIncognitoBrandedAndGetProfile() {
+        // The first is like an incognito model before its first tab: no Profile yet.
+        when(mTabModel.isOffTheRecord()).thenReturn(true);
+        when(mTabModel.isIncognitoBranded()).thenReturn(true);
+        when(mOtherTabModel.isOffTheRecord()).thenReturn(true);
+        when(mOtherTabModel.isIncognitoBranded()).thenReturn(true);
+        when(mOtherTabModel.getProfile()).thenReturn(mProfile);
+        setUpSortedProvider(mTabModel, mOtherTabModel);
+
+        assertTrue(mProvider.isIncognitoBranded());
+        assertEquals(mProfile, mProvider.getProfile());
+
+        // Still answers once the provider stops observing the models.
+        mProvider.stop();
+        assertTrue(mProvider.isIncognitoBranded());
+        assertEquals(mProfile, mProvider.getProfile());
+    }
+
+    @Test
+    public void testMultipleModels_DifferentIncognitoBranding_Asserts() {
+        // Both off the record, but only one uses the incognito look (like an ephemeral Custom Tab
+        // next to an incognito tab).
+        when(mTabModel.isOffTheRecord()).thenReturn(true);
+        when(mOtherTabModel.isOffTheRecord()).thenReturn(true);
+        when(mOtherTabModel.isIncognitoBranded()).thenReturn(true);
 
         assertThrows(AssertionError.class, () -> setUpSortedProvider(mTabModel, mOtherTabModel));
     }

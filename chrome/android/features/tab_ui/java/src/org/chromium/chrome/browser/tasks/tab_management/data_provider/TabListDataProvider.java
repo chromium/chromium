@@ -188,6 +188,32 @@ public abstract class TabListDataProvider {
     }
 
     /**
+     * Returns whether the TabModels this provider shows tabs from are incognito branded or false
+     * when there are none. {@link #haveSameProfile} asserts that all of them give the same answer,
+     * so the first model answers for all of them.
+     */
+    public boolean isIncognitoBranded() {
+        // The provider only attaches to models between requestDataReset() and stop(), but the
+        // mediator also asks while the list is hidden, so read the supplier's list instead.
+        List<TabModel> models = mTabModelListSupplier.get();
+        return !models.isEmpty() && models.get(0).isIncognitoBranded();
+    }
+
+    /**
+     * Returns the Profile of the TabModels this provider shows tabs from, or null when none has one
+     * yet (e.g. an incognito model with no tabs). {@link #haveSameProfile} asserts that every model
+     * with a Profile has the same one.
+     */
+    public @Nullable Profile getProfile() {
+        // Reads the supplier's list for the same reason as isIncognitoBranded().
+        for (TabModel model : mTabModelListSupplier.get()) {
+            Profile profile = model.getProfile();
+            if (profile != null) return profile;
+        }
+        return null;
+    }
+
+    /**
      * Returns the tab with {@code tabId} from the observed models, skipping models whose tab state
      * isn't initialized yet, or null if none has it.
      *
@@ -907,17 +933,21 @@ public abstract class TabListDataProvider {
     }
 
     /**
-     * Returns whether every model in {@code models} has the same off-the-record state, and every
-     * model that has a profile has the same one.
+     * Returns whether every model in {@code models} has the same off-the-record and incognito
+     * branded state, and every model that has a profile has the same one.
      */
     private static boolean haveSameProfile(List<TabModel> models) {
         if (models.isEmpty()) return true;
         // An incognito model has no profile until its first tab is created, but it already reports
         // that it's off the record, so compare that for every model and skip the null profile.
         boolean offTheRecord = models.get(0).isOffTheRecord();
+        // Some off-the-record models don't use the incognito look (e.g. ephemeral Custom Tabs), so
+        // compare that too.
+        boolean incognitoBranded = models.get(0).isIncognitoBranded();
         Profile profile = null;
         for (TabModel model : models) {
             if (model.isOffTheRecord() != offTheRecord) return false;
+            if (model.isIncognitoBranded() != incognitoBranded) return false;
             Profile modelProfile = model.getProfile();
             if (modelProfile == null) continue;
             if (profile == null) {

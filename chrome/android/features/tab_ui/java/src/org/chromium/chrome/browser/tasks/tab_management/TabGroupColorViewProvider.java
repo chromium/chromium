@@ -305,4 +305,8 @@ public class TabGroupColorViewProvider implements Destroyable {
     EitherGroupId getTabGroupIdForTesting() {
         return mGroupId;
     }
+
+    boolean isIncognitoForTesting() {
+        return mIsIncognito;
+    }
 }
