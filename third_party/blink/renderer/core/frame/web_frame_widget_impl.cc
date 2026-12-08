@@ -2964,31 +2964,11 @@ void WebFrameWidgetImpl::InitializeCompositing(
         initial_frame_sink_client,
     CrossVariantMojoReceiver<mojom::blink::RenderInputRouterClientInterfaceBase>
         initial_viz_rir_client) {
-  InitializeCompositingInternal(screen_infos, settings, nullptr);
-  widget_base_->SetInitialFrameSink(std::move(initial_frame_sink),
-                                    std::move(initial_frame_sink_client),
-                                    std::move(initial_viz_rir_client));
-}
-
-void WebFrameWidgetImpl::InitializeCompositingFromPreviousWidget(
-    const display::ScreenInfos& screen_infos,
-    const cc::LayerTreeSettings* settings,
-    WebFrameWidget& previous_widget) {
-  InitializeCompositingInternal(screen_infos, settings, &previous_widget);
-}
-
-void WebFrameWidgetImpl::InitializeCompositingInternal(
-    const display::ScreenInfos& screen_infos,
-    const cc::LayerTreeSettings* settings,
-    WebFrameWidget* previous_widget) {
   DCHECK(View()->does_composite());
   DCHECK(!non_composited_client_);  // Assure only one initialize is called.
   widget_base_->InitializeCompositing(
       *GetPage()->GetPageScheduler(), screen_infos, settings,
-      input_handler_weak_ptr_factory_.GetWeakPtr(),
-      previous_widget ? static_cast<WebFrameWidgetImpl*>(previous_widget)
-                            ->widget_base_.get()
-                      : nullptr);
+      input_handler_weak_ptr_factory_.GetWeakPtr());
   ResetScrollTimingForNewDocument();
 
   probe::DidInitializeFrameWidget(local_root_->GetFrame());
@@ -2999,6 +2979,10 @@ void WebFrameWidgetImpl::InitializeCompositingInternal(
   // sense to move LinkHighlight from Page to WidgetBase so initialization is
   // per-widget. See also: https://crbug.com/1344531.
   GetPage()->DidInitializeCompositing(*AnimationHost());
+
+  widget_base_->SetInitialFrameSink(std::move(initial_frame_sink),
+                                    std::move(initial_frame_sink_client),
+                                    std::move(initial_viz_rir_client));
 }
 
 void WebFrameWidgetImpl::InitializeNonCompositing(

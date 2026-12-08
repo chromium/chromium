@@ -70,7 +70,7 @@ class WidgetBaseInputHandlerTest : public testing::Test {
     display::ScreenInfo screen_info;
     display::ScreenInfos screen_infos(screen_info);
     widget_base_->InitializeCompositing(*page_scheduler_, screen_infos, nullptr,
-                                        nullptr, nullptr);
+                                        nullptr);
   }
 
  protected:

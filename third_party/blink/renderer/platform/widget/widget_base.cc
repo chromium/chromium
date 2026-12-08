@@ -218,8 +218,7 @@ void WidgetBase::InitializeCompositing(
     const display::ScreenInfos& screen_infos,
     const cc::LayerTreeSettings* settings,
     base::WeakPtr<mojom::blink::FrameWidgetInputHandler>
-        frame_widget_input_handler,
-    WidgetBase* previous_widget) {
+        frame_widget_input_handler) {
   DCHECK(!initialized_);
 
   widget_scheduler_ = page_scheduler.CreateWidgetScheduler(this);
@@ -233,43 +232,24 @@ void WidgetBase::InitializeCompositing(
   auto* compositing_thread_scheduler =
       ThreadScheduler::CompositorThreadScheduler();
 
-  if (previous_widget) {
-    CHECK(previous_widget->layer_tree_view_);
-    CHECK(!settings);
-    AssertAreCompatible(*this, *previous_widget);
+  layer_tree_view_ = std::make_unique<LayerTreeView>(this, widget_scheduler_);
 
-    // Preserve `previous_widget`'s `screen_infos_` until `UpdateScreenInfo`
-    // below so that any screen change since `previous_widget` was last updated
-    // is detected.
-    screen_infos_ =
-        ShouldUpdateCompositorMemoryPolicyOnScreenChange(
-            previous_widget->screen_infos_.current(), screen_infos.current())
-            ? previous_widget->screen_infos_
-            : screen_infos;
-
-    // `screen_infos` is applied to this LayerTreeView below.
-    previous_widget->DisconnectLayerTreeView(this, /*delay_release=*/false);
-    CHECK(layer_tree_view_);
-  } else {
-    layer_tree_view_ = std::make_unique<LayerTreeView>(this, widget_scheduler_);
-
-    std::optional<cc::LayerTreeSettings> default_settings;
-    if (!settings) {
-      const display::ScreenInfo& screen_info = screen_infos.current();
-      default_settings = GenerateLayerTreeSettings(
-          compositing_thread_scheduler, is_embedded_, is_for_scalable_page_,
-          screen_info.rect.size(), screen_info.device_scale_factor);
-      settings = &default_settings.value();
-    }
-    layer_tree_view_->Initialize(
-        *settings, main_thread_compositor_task_runner_,
-        compositing_thread_scheduler
-            ? compositing_thread_scheduler->DefaultTaskRunner()
-            : nullptr,
-        cc::CategorizedWorkerPool::GetOrCreate(
-            &BlinkCategorizedWorkerPoolDelegate::Get()));
-    screen_infos_ = screen_infos;
+  std::optional<cc::LayerTreeSettings> default_settings;
+  if (!settings) {
+    const display::ScreenInfo& screen_info = screen_infos.current();
+    default_settings = GenerateLayerTreeSettings(
+        compositing_thread_scheduler, is_embedded_, is_for_scalable_page_,
+        screen_info.rect.size(), screen_info.device_scale_factor);
+    settings = &default_settings.value();
   }
+  layer_tree_view_->Initialize(
+      *settings, main_thread_compositor_task_runner_,
+      compositing_thread_scheduler
+          ? compositing_thread_scheduler->DefaultTaskRunner()
+          : nullptr,
+      cc::CategorizedWorkerPool::GetOrCreate(
+          &BlinkCategorizedWorkerPoolDelegate::Get()));
+  screen_infos_ = screen_infos;
 
   max_render_buffer_bounds_sw_ =
       LayerTreeHost()->GetSettings().max_render_buffer_bounds_for_sw;
@@ -337,7 +317,7 @@ void WidgetBase::Shutdown(bool delay_release) {
   if (widget_input_handler_manager_)
     widget_input_handler_manager_->ClearClient();
 
-  DisconnectLayerTreeView(nullptr, delay_release);
+  DisconnectLayerTreeView(delay_release);
 
   // The `widget_scheduler_` must be deleted last because the
   // `widget_input_handler_manager_` may request to post a task on the
@@ -398,12 +378,10 @@ void WidgetBase::Shutdown(bool delay_release) {
   }
 }
 
-void WidgetBase::DisconnectLayerTreeView(WidgetBase* new_widget,
-                                         bool delay_release) {
+void WidgetBase::DisconnectLayerTreeView(bool delay_release) {
   will_be_destroyed_ = true;
 
   if (!layer_tree_view_) {
-    CHECK(!new_widget);
     return;
   }
 
@@ -419,24 +397,17 @@ void WidgetBase::DisconnectLayerTreeView(WidgetBase* new_widget,
     AnimationHost()->RemoveAnimationTimeline(ScrollAnimationTimeline());
   }
 
-  if (new_widget) {
-    // Reattach to `new_widget`.
-    layer_tree_view_->ClearPreviousDelegateAndReattachIfNeeded(
-        new_widget, widget_scheduler_);
-    new_widget->layer_tree_view_ = std::move(layer_tree_view_);
-    layer_tree_view_ = nullptr;
-  } else if (delay_release) {
+  if (delay_release) {
 #if BUILDFLAG(IS_ANDROID)
     CHECK(!Platform::Current()
                ->IsSynchronousCompositingEnabledForAndroidWebView());
 #endif
     CHECK(base::FeatureList::IsEnabled(
         blink::features::kDelayLayerTreeViewDeletionOnLocalSwap));
-    // Detach the LayerTreeView now without attaching it to anything else. The
-    // actual release of the LayerTreeView and its resources will happen later,
-    // see also the task posted in `Shutdown()`.
-    layer_tree_view_->ClearPreviousDelegateAndReattachIfNeeded(nullptr,
-                                                               nullptr);
+    // Detach the LayerTreeView now. The actual release of the LayerTreeView and
+    // its resources will happen later, see also the task posted in
+    // `Shutdown()`.
+    layer_tree_view_->ClearDelegate();
   } else {
     // Disconnect and release now.
     layer_tree_view_->Disconnect();
@@ -1165,26 +1136,6 @@ void WidgetBase::ScheduleAnimationForWebTests() {
   client_->ScheduleAnimationForWebTests();
 }
 
-std::unique_ptr<cc::RenderFrameMetadataObserver>
-WidgetBase::CreateRenderFrameObserver() {
-  mojo::PendingRemote<cc::mojom::blink::RenderFrameMetadataObserver>
-      render_frame_metadata_observer_remote;
-  mojo::PendingRemote<cc::mojom::blink::RenderFrameMetadataObserverClient>
-      render_frame_metadata_client_remote;
-  mojo::PendingReceiver<cc::mojom::blink::RenderFrameMetadataObserverClient>
-      render_frame_metadata_observer_client_receiver =
-          render_frame_metadata_client_remote.InitWithNewPipeAndPassReceiver();
-  auto render_frame_metadata_observer =
-      std::make_unique<RenderFrameMetadataObserverImpl>(
-          render_frame_metadata_observer_remote
-              .InitWithNewPipeAndPassReceiver(),
-          std::move(render_frame_metadata_client_remote));
-  widget_host_->RegisterRenderFrameMetadataObserver(
-      std::move(render_frame_metadata_observer_client_receiver),
-      std::move(render_frame_metadata_observer_remote));
-  return render_frame_metadata_observer;
-}
-
 void WidgetBase::SetCompositorVisible(bool visible) {
   if (never_composited_)
     return;
@@ -1295,14 +1246,6 @@ void WidgetBase::ShowVirtualKeyboard() {
 
 void WidgetBase::UpdateTextInputState() {
   UpdateTextInputStateInternal(false, false);
-}
-
-// static
-void WidgetBase::AssertAreCompatible(const WidgetBase& a, const WidgetBase& b) {
-  CHECK_EQ(a.is_embedded_, b.is_embedded_);
-  CHECK_EQ(a.is_for_scalable_page_, b.is_for_scalable_page_);
-  CHECK_EQ(a.main_thread_compositor_task_runner_,
-           b.main_thread_compositor_task_runner_);
 }
 
 bool WidgetBase::CanComposeInline() {

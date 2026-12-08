@@ -99,9 +99,6 @@ void LayerTreeView::Initialize(
     layer_tree_host_ =
         cc::LayerTreeHost::CreateThreaded(std::move(compositor_thread), std::move(params));
   }
-
-  first_source_frame_for_current_delegate_ =
-      layer_tree_host_->SourceFrameNumber();
 }
 
 void LayerTreeView::Disconnect() {
@@ -114,21 +111,18 @@ void LayerTreeView::Disconnect() {
   delegate_ = nullptr;
 }
 
-void LayerTreeView::ClearPreviousDelegateAndReattachIfNeeded(
-    LayerTreeViewDelegate* delegate,
-    scoped_refptr<scheduler::WidgetScheduler> scheduler) {
-  // Reset state tied to the previous `delegate_`.
+void LayerTreeView::ClearDelegate() {
+  // Reset state tied to `delegate_`.
   layer_tree_host_->WaitForProtectedSequenceCompletion();
 
-  if (!delegate) {
-    // If we're not reattaching to a new delegate, ensure that the LayerTreeHost
-    // is no longer visible. Note that this should be done before calling
-    // `LayerTreeHost::DetachInputDelegateAndRenderFrameObserver()` to avoid
-    // having a gap in time in the compositor where the LayerTreeHost is already
-    // detached but is still marked as visible. This is done to stop the compositor from producing frames which require an input delegate. See also
-    // https://crbug.com/41496745 for more details.
-    layer_tree_host_->SetVisible(false);
-  }
+  // Ensure that the LayerTreeHost is no longer visible. Note that this should
+  // be done before calling
+  // `LayerTreeHost::DetachInputDelegateAndRenderFrameObserver()` to avoid
+  // having a gap in time in the compositor where the LayerTreeHost is already
+  // detached but is still marked as visible. This is done to stop the
+  // compositor from producing frames which require an input delegate. See also
+  // https://crbug.com/41496745 for more details.
+  layer_tree_host_->SetVisible(false);
   layer_tree_host_->DetachInputDelegateAndRenderFrameObserver();
   layer_tree_host_->StopDeferringCommits();
   for (uint32_t i = 0;
@@ -138,48 +132,11 @@ void LayerTreeView::ClearPreviousDelegateAndReattachIfNeeded(
         cc::EventListenerProperties::kNone);
   }
 
-  delegate_ = delegate;
-  CHECK_GE(layer_tree_host_->SourceFrameNumber(),
-           first_source_frame_for_current_delegate_)
-      << "SourceFrameNumber() must be monotonically increasing";
-  first_source_frame_for_current_delegate_ =
-      layer_tree_host_->SourceFrameNumber();
-  widget_scheduler_ = std::move(scheduler);
+  delegate_ = nullptr;
+  widget_scheduler_ = nullptr;
 
-  // Invalidate weak ptrs so callbacks from the previous delegate are dropped.
+  // Invalidate weak ptrs so callbacks from the delegate are dropped.
   weak_factory_for_delegate_.InvalidateWeakPtrs();
-
-  if (!delegate) {
-    return;
-  }
-
-  switch (frame_sink_state_) {
-    case FrameSinkState::kNoFrameSink:
-      // No frame sink, the LTH should issue a request which will set both the
-      // frame sink and RenderFrameObserver.
-      break;
-    case FrameSinkState::kRequestBufferedInvisible:
-      // The frame sink request was buffered because it was made when the LTH
-      // was invisible. It will be issued when the LTH is made visible.
-      break;
-    case FrameSinkState::kRequestPending:
-      // If the request was pending, it targeted the previous delegate and we
-      // cancelled it by invalidating the weak pointers above. Re-issue it
-      // targeting the new delegate.
-      DidFailToInitializeLayerTreeFrameSink();
-      break;
-    case FrameSinkState::kInitializing:
-      // The LTH is initializing a new FrameSink which can be reused but we need
-      // a new RenderFrameObserver associated with the new delegate.
-    case FrameSinkState::kInitialized:
-      // The LTH has an initialized FrameSink which can be reused but we need a
-      // new RenderFrameObserver associated with the new delegate.
-      if (auto render_frame_observer = delegate_->CreateRenderFrameObserver()) {
-        layer_tree_host_->SetRenderFrameObserver(
-            std::move(render_frame_observer));
-      }
-      break;
-  }
 }
 
 void LayerTreeView::SetVisible(bool visible) {
@@ -393,24 +350,21 @@ void LayerTreeView::WillCommit(const cc::CommitState&) {
 void LayerTreeView::DidCommit(int source_frame_number,
                               base::TimeTicks commit_start_time,
                               base::TimeTicks commit_finish_time) {
-  if (!delegate_ ||
-      source_frame_number < first_source_frame_for_current_delegate_) {
+  if (!delegate_) {
     return;
   }
   delegate_->DidCommitCompositorFrame(commit_start_time, commit_finish_time);
 }
 
 void LayerTreeView::DidCommitAndDrawFrame(int source_frame_number) {
-  if (!delegate_ ||
-      source_frame_number < first_source_frame_for_current_delegate_) {
+  if (!delegate_) {
     return;
   }
   delegate_->DidCommitAndDrawCompositorFrame();
 }
 
 void LayerTreeView::DidCompletePageScaleAnimation(int source_frame_number) {
-  if (!delegate_ ||
-      source_frame_number < first_source_frame_for_current_delegate_) {
+  if (!delegate_) {
     return;
   }
   delegate_->DidCompletePageScaleAnimation();
@@ -483,8 +437,7 @@ void LayerTreeView::DidObserveFirstScrollDelay(
     int source_frame_number,
     base::TimeDelta first_scroll_delay,
     base::TimeTicks first_scroll_timestamp) {
-  if (!delegate_ ||
-      source_frame_number < first_source_frame_for_current_delegate_) {
+  if (!delegate_) {
     return;
   }
   delegate_->DidObserveFirstScrollDelay(first_scroll_delay,

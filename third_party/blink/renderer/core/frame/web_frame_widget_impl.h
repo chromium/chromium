@@ -483,10 +483,6 @@ class CORE_EXPORT WebFrameWidgetImpl
       CrossVariantMojoReceiver<
           mojom::blink::RenderInputRouterClientInterfaceBase>
           initial_viz_rir_client) override;
-  void InitializeCompositingFromPreviousWidget(
-      const display::ScreenInfos& screen_infos,
-      const cc::LayerTreeSettings* settings,
-      WebFrameWidget& previous_widget) override;
   void SetCompositorVisible(bool visible) override;
   void WarmUpCompositor() override;
   gfx::Size Size() override;
@@ -1134,10 +1130,6 @@ class CORE_EXPORT WebFrameWidgetImpl
   Page* GetPage() const;
 
   mojom::blink::FrameWidgetHost* GetAssociatedFrameWidgetHost() const;
-
-  void InitializeCompositingInternal(const display::ScreenInfos& screen_infos,
-                                     const cc::LayerTreeSettings* settings,
-                                     WebFrameWidget* previous_widget);
 
   // Notifies RenderWidgetHostImpl that the frame widget has painted something.
   void DidMeaningfulLayout(WebMeaningfulLayout layout_type);

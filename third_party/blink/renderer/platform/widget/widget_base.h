@@ -106,8 +106,7 @@ class PLATFORM_EXPORT WidgetBase : public mojom::blink::Widget,
       const display::ScreenInfos& screen_infos,
       const cc::LayerTreeSettings* settings,
       base::WeakPtr<mojom::blink::FrameWidgetInputHandler>
-          frame_widget_input_handler,
-      WidgetBase* previous_widget);
+          frame_widget_input_handler);
 
   void SetInitialFrameSink(
       CrossVariantMojoRemote<
@@ -216,8 +215,6 @@ class PLATFORM_EXPORT WidgetBase : public mojom::blink::Widget,
   void RunPaintBenchmark(int repeat_count,
                          cc::PaintBenchmarkResult& result) override;
   void ScheduleAnimationForWebTests() override;
-  std::unique_ptr<cc::RenderFrameMetadataObserver> CreateRenderFrameObserver()
-      override;
 
   std::unique_ptr<cc::LayerTreeFrameSink> CreateUnboundedFrameSink(
       CrossVariantMojoRemote<
@@ -434,8 +431,6 @@ class PLATFORM_EXPORT WidgetBase : public mojom::blink::Widget,
   float GetOriginalDeviceScaleFactor() const;
 
  private:
-  static void AssertAreCompatible(const WidgetBase& a, const WidgetBase& b);
-
   bool CanComposeInline();
   void UpdateTextInputStateInternal(bool show_virtual_keyboard,
                                     bool immediate_request);
@@ -483,14 +478,13 @@ class PLATFORM_EXPORT WidgetBase : public mojom::blink::Widget,
       NewLayerTreeFrameSinkParams params,
       scoped_refptr<gpu::GpuChannelHost> gpu_channel_host);
 
-  // This will do exactly one of these, depending on the params:
-  // - Detaches the LayerTreeView and attaches it to `new_widget`, if set
+  // This will do exactly one of these, depending on `delay_release`:
   // - Detaches the LayerTreeView without releasing its resources (instead
   //   this will be done asynchronously after a delay), if `delay_release` is
   //   true
   // - Disconnects and releases the LayerTreeView's resources synchronously,
   //   if `delay_release` is false
-  void DisconnectLayerTreeView(WidgetBase* new_widget, bool delay_release);
+  void DisconnectLayerTreeView(bool delay_release);
 
   // Indicates that we are never visible, so never produce graphical output.
   const bool never_composited_;

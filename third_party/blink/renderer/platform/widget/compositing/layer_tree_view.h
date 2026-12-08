@@ -64,11 +64,9 @@ class PLATFORM_EXPORT LayerTreeView
   // destroyed.
   void Disconnect();
 
-  // Drops any references back to the current delegate and attaches to
-  // `delegate` if non-null.
-  void ClearPreviousDelegateAndReattachIfNeeded(
-      LayerTreeViewDelegate* delegate,
-      scoped_refptr<scheduler::WidgetScheduler> scheduler);
+  // Drops any references back to the delegate without releasing compositor
+  // resources, for when the destruction of this class is delayed.
+  void ClearDelegate();
 
   cc::AnimationHost* animation_host() { return animation_host_.get(); }
 
@@ -76,12 +74,6 @@ class PLATFORM_EXPORT LayerTreeView
   void SetShouldWarmUp();
 
   // cc::LayerTreeHostDelegate implementation.
-  // NOTE: LayerTreeView allows re-attaching itself to a different delegate.
-  // Since the compositor is threaded, we could receive callbacks from the host
-  // which are tied to content committed by the previous delegate.
-  //
-  // Ensure such callbacks have a `source_frame_number` to ensure callbacks
-  // associated with the previous delegate are safely discarded.
   void WillBeginMainFrame() override;
   void DidBeginMainFrame() override;
   void WillUpdateLayers() override;
@@ -170,10 +162,10 @@ class PLATFORM_EXPORT LayerTreeView
   scoped_refptr<scheduler::WidgetScheduler> widget_scheduler_;
   const std::unique_ptr<cc::AnimationHost> animation_host_;
 
-  // The delegate_ becomes null when Disconnect() is called. After that, the
-  // class should do nothing in calls from the LayerTreeHost, and just wait to
-  // be destroyed. It is not expected to be used at all after Disconnect()
-  // outside of handling/dropping LayerTreeHost client calls.
+  // The delegate_ becomes null when Disconnect() or ClearDelegate() is called.
+  // After that, the class should do nothing in calls from the LayerTreeHost,
+  // and just wait to be destroyed. It is not expected to be used at all after
+  // that outside of handling/dropping LayerTreeHost client calls.
   raw_ptr<LayerTreeViewDelegate> delegate_;
   std::unique_ptr<cc::LayerTreeHost> layer_tree_host_;
 
@@ -197,11 +189,6 @@ class PLATFORM_EXPORT LayerTreeView
       Vector<base::OnceCallback<void(gfx::CALayerResult error_code)>>>>
       core_animation_error_code_callbacks_;
 #endif
-
-  // Tracks the source frame number for the first main frame when a new
-  // delegate is bound to this view. This is used to safely ignore redundant
-  // callbacks which are tied to content produced by the previous delegate.
-  int first_source_frame_for_current_delegate_ = 0;
 
   base::WeakPtrFactory<LayerTreeView> weak_factory_{this};
   base::WeakPtrFactory<LayerTreeView> weak_factory_for_delegate_{this};
