@@ -24,15 +24,6 @@ inline constexpr char kSearchCameraResultHistogramName[] =
 inline constexpr char kLensRegionSearchCaptureResultHistogramName[] =
     "Search.RegionSearch.Lens.Result";
 
-// Histogram for recording the viewport proportion in relation to region
-// selected for the Lens Region Search feature.
-inline constexpr char kLensRegionSearchRegionViewportProportionHistogramName[] =
-    "Search.RegionSearch.Lens.RegionViewportProportion";
-
-// Histogram for recording the aspect ratio of the captured region.
-inline constexpr char kLensRegionSearchRegionAspectRatioHistogramName[] =
-    "Search.RegionSearch.Lens.RegionAspectRatio";
-
 // LINT.IfChange(CameraOpenEntryPoint)
 enum class CameraOpenEntryPoint {
   OMNIBOX = 0,
@@ -98,24 +89,6 @@ enum class AmbientSearchEntryPoint {
   kMaxValue = COMPOSE_BOX
 };
 // LINT.ThenChange(//tools/metrics/histograms/metadata/search/enums.xml:AmbientSearchEntryPoint)
-
-// The aspect ratios are defined as:
-//  SQUARE: [0.8, 1.2]
-//  WIDE: (1.2, 1.7]
-//  VERY_WIDE: (1.7, infinity)
-//  TALL: [0.3, 0.8)
-//  VERY_TALL: [0, 0.3)
-// LINT.IfChange(LensRegionSearchAspectRatio)
-enum class LensRegionSearchAspectRatio {
-  UNDEFINED = 0,
-  SQUARE = 1,
-  WIDE = 2,
-  VERY_WIDE = 3,
-  TALL = 4,
-  VERY_TALL = 5,
-  kMaxValue = VERY_TALL
-};
-// LINT.ThenChange(//tools/metrics/histograms/metadata/search/enums.xml:LensRegionSearchAspectRatio)
 
 // LINT.IfChange(LensRegionSearchCaptureResult)
 enum class LensRegionSearchCaptureResult {

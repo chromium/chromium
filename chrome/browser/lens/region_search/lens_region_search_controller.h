@@ -75,18 +75,6 @@ class LensRegionSearchController : public content::WebContentsObserver {
   // closed reason.
   void CloseWithReason(views::Widget::ClosedReason reason);
 
-  // Calculates the percentage that the image area takes up in the screen area.
-  // This value is calculated as double and then floored to the nearest integer.
-  static int CalculateViewportProportionFromAreas(int screen_height,
-                                                  int screen_width,
-                                                  int image_width,
-                                                  int image_height);
-  // Returns an enum representing the aspect ratio of the image as defined in
-  // lens_metrics.h.
-  static lens::LensRegionSearchAspectRatio GetAspectRatioFromSize(
-      int image_height,
-      int image_width);
-
   // content::WebContentsObserver:
   void WebContentsDestroyed() override;
   void OnVisibilityChanged(content::Visibility visibility) override;
@@ -111,14 +99,10 @@ class LensRegionSearchController : public content::WebContentsObserver {
                             bool use_fullscreen_capture);
   void OnRegionSelectionCompleted(
       const image_editor::RegionSelectionResult& result);
-  void HandleCaptureSuccessForSearch(const gfx::Image& image,
-                                     const gfx::Rect& screen_bounds);
+  void HandleCaptureSuccessForSearch(const gfx::Image& image);
   void HandleCaptureFailure();
 
   void RecordCaptureResult(lens::LensRegionSearchCaptureResult result);
-
-  void RecordRegionSizeRelatedMetrics(gfx::Rect screen_bounds,
-                                      gfx::Size region_size);
 
   // Callback to be called when the region selection flow is closed.
   RegionSelectionFlowClosedCallback region_selection_flow_closed_callback_;
