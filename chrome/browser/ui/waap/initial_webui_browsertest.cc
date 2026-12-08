@@ -741,6 +741,46 @@ IN_PROC_BROWSER_TEST_F(InitialWebUINavigationBrowserTest,
                                      /*sample=*/1, 1);
 }
 
+class InitialWebUINonReloadToolbarBrowserTest : public InProcessBrowserTest {
+ public:
+  InitialWebUINonReloadToolbarBrowserTest() {
+    scoped_feature_list_.InitWithFeatures(
+        {features::kInitialWebUI, features::kWebUIHomeButton,
+         features::kSkipIPCChannelPausingForNonGuests,
+         features::kWebUIInProcessResourceLoadingV2},
+        {features::kWebUIToolbar, features::kWebUIReloadButton});
+  }
+
+ private:
+  base::test::ScopedFeatureList scoped_feature_list_;
+};
+
+// Verifies that when a non-reload WebUI toolbar element is enabled without
+// `kWebUIReloadButton`, both `WebUIToolbarWebView` and Views `ReloadButton` are
+// created, but only the WebUI toolbar reports InitialWebUI metrics.
+IN_PROC_BROWSER_TEST_F(InitialWebUINonReloadToolbarBrowserTest,
+                       RecordsCreationOnceForNonReloadWebUIToolbar) {
+  ASSERT_TRUE(features::IsWebUIToolbarEnabled());
+  ASSERT_FALSE(features::IsWebUIReloadButtonEnabled());
+  base::HistogramTester histogram_tester;
+
+  BrowserWindowCreateParams params(browser()->GetProfile(),
+                                   /*from_user_gesture=*/true);
+  BrowserWindowInterface* new_browser =
+      CreateBrowserWindowForTesting(std::move(params));
+  ASSERT_TRUE(InitialWebUIWindowMetricsManager::From(new_browser));
+  AddBlankTabAndShow(new_browser);
+
+  auto* toolbar_button_provider = ToolbarButtonProvider::From(new_browser);
+  ASSERT_TRUE(toolbar_button_provider);
+  EXPECT_TRUE(toolbar_button_provider->GetWebUIToolbarViewForTesting());
+  EXPECT_TRUE(toolbar_button_provider->GetReloadButton());
+
+  // Bucket 1 corresponds to `InitialWebUIView::kReloadButton`.
+  histogram_tester.ExpectBucketCount("InitialWebUI.View.Creation",
+                                     /*sample=*/1, 1);
+}
+
 // Verifies the `NewWindowCreationSource` that each window creation entry point
 // assigns to the window it creates.
 class InitialWebUIWindowCreationSourceBrowserTest

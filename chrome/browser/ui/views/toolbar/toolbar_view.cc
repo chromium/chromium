@@ -117,7 +117,6 @@
 #include "chrome/browser/ui/views/toolbar/webui_back_forward_control.h"
 #include "chrome/browser/ui/views/toolbar/webui_toolbar_web_view.h"
 #include "chrome/browser/ui/views/zoom/zoom_view_controller.h"
-#include "chrome/browser/ui/waap/initial_webui_window_metrics_manager.h"
 #include "chrome/browser/ui/web_applications/app_browser_controller.h"
 #include "chrome/browser/ui/window_feature_controller/window_feature_controller.h"
 #include "chrome/browser/web_applications/link_capturing_features.h"
@@ -451,15 +450,7 @@ void ToolbarView::Init() {
   }
 
   if (!features::IsWebUIReloadButtonEnabled()) {
-    // TODO(crbug.com/548363252): Align `IsWebUIToolbarEnabled()` and
-    // `IsWebUIReloadButtonEnabled()` metrics gating so `OnCreated()` is not
-    // called by both `WebUIToolbarWebView` and `ReloadButton` when another
-    // WebUI toolbar element is enabled without `kWebUIReloadButton`.
-    auto* window_manager = InitialWebUIWindowMetricsManager::From(browser_);
-    reload_ = AddChildView(std::make_unique<ReloadButton>(
-        browser_->GetProfile(),
-        chrome::BrowserCommandController::From(browser_),
-        window_manager ? &window_manager->GetMetricsDispatcher() : nullptr));
+    reload_ = AddChildView(std::make_unique<ReloadButton>(browser_));
   }
 
   if (!features::IsWebUIHomeButtonEnabled()) {

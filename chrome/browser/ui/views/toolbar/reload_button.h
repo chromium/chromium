@@ -19,6 +19,7 @@
 #include "ui/menus/simple_menu_model.h"
 #include "ui/views/metadata/view_factory.h"
 
+class BrowserWindowInterface;
 class CommandUpdater;
 class InitialWebUIMetricsDispatcher;
 class Profile;
@@ -38,6 +39,11 @@ class ReloadButton : public ToolbarButton, public ReloadControl {
   METADATA_HEADER(ReloadButton, ToolbarButton)
 
  public:
+  // Constructs a `ReloadButton` for a browser window. `browser` is used to
+  // resolve the profile, command updater, and (when `WebUIToolbarWebView` is
+  // not enabled) InitialWebUI metrics dispatcher, and is not retained.
+  explicit ReloadButton(BrowserWindowInterface* browser);
+
   // `profile` is null when the button is hosted outside a browser window, for
   // example in the ChromeOS login screen captive portal dialog. No WaaP UI
   // metrics are recorded in that case.

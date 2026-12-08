@@ -427,11 +427,7 @@ bool WebUIToolbarConfig::ShouldCrashOnJavascriptErrorInDevelopmentBuild()
 }
 
 bool WebUIToolbarConfig::IsInitialWebUI() const {
-  // Kept gated on `kWebUIReloadButton` to preserve existing behavior
-  // (`kInitialWebUI` is checked in `WebUIConfigMap::GetInitialWebUIConfig()`).
-  // TODO(crbug.com/548363252): Return true once Initial WebUI gating is aligned
-  // with `IsWebUIToolbarEnabled()`.
-  return base::FeatureList::IsEnabled(features::kWebUIReloadButton);
+  return true;
 }
 
 void WebUIToolbarUI::BindInterface(

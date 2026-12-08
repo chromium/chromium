@@ -577,8 +577,6 @@ WebUIToolbarWebView::WebUIToolbarWebView(
     // The BrowserWindowInterface is already attached to `web_contents` here
     // (either by `InitialWebUIManager` or `ConfigureToolbarWebContents()`), so
     // the dispatcher can resolve this window's metrics manager.
-    // TODO(crbug.com/548363252): Align `IsWebUIToolbarEnabled()` and
-    // `IsWebUIReloadButtonEnabled()` metrics gating with `ToolbarView`.
     InitialWebUIMetricsDispatcher::GetOrCreateForWebContents(web_contents)
         ->OnCreated();
   }

@@ -9,7 +9,6 @@
 
 #include "build/build_config.h"
 #include "chrome/app/chrome_command_ids.h"
-#include "chrome/browser/ui/browser_command_controller.h"
 #include "chrome/browser/ui/browser_commands.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/views/frame/browser_view.h"
@@ -70,10 +69,7 @@ WebAppNavigationButtonContainer::WebAppNavigationButtonContainer(
 
   const auto* app_controller = web_app::AppBrowserController::From(browser_);
   if (app_controller->HasReloadButton()) {
-    reload_button_ = AddChildView(std::make_unique<ReloadButton>(
-        browser_->GetProfile(),
-        chrome::BrowserCommandController::From(browser_),
-        /*metrics_dispatcher=*/nullptr));
+    reload_button_ = AddChildView(std::make_unique<ReloadButton>(browser_));
     reload_button_->set_tag(IDC_RELOAD);
     ConfigureWebAppToolbarButton(reload_button_, toolbar_button_provider);
     views::SetHitTestComponent(reload_button_, static_cast<int>(HTCLIENT));

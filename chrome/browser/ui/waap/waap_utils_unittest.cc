@@ -133,17 +133,37 @@ TEST_F(IsForInitialWebUITest, OnlyPlatformFeatureEnabled) {
 }
 
 #if !BUILDFLAG(IS_ANDROID)
-TEST_F(IsForInitialWebUITest, WebUIToolbarFlagWithoutReloadButton) {
-  // Even if `kWebUIToolbar` enables `WebUIToolbarConfig`, `IsInitialWebUI()`
-  // stays gated on `kWebUIReloadButton`.
-  base::test::ScopedFeatureList feature_list;
-  feature_list.InitWithFeatures(
-      {features::kInitialWebUI, features::kWebUIToolbar},
-      {features::kWebUIReloadButton});
-
+TEST_F(IsForInitialWebUITest, AlignsWithIsWebUIToolbarEnabled) {
   const GURL url(std::string(content::kChromeUIScheme) + "://" +
                  kInitialWebUIHost);
-  EXPECT_FALSE(IsForInitialWebUI(profile(), url));
+  auto expect_is_initial_webui = [&](bool expected) {
+    EXPECT_EQ(expected, IsForInitialWebUI(profile(), url));
+    std::unique_ptr<content::SecurityPrincipal> principal =
+        content::SecurityPrincipal::CreateForTesting(profile(), url);
+    EXPECT_EQ(expected, IsForInitialWebUI(profile(), *principal));
+  };
+
+  {
+    base::test::ScopedFeatureList feature_list;
+    feature_list.InitWithFeatures(
+        {features::kInitialWebUI, features::kWebUIToolbar},
+        {features::kWebUIReloadButton});
+    expect_is_initial_webui(true);
+  }
+  {
+    base::test::ScopedFeatureList feature_list;
+    feature_list.InitWithFeatures(
+        {features::kInitialWebUI, features::kWebUIHomeButton},
+        {features::kWebUIToolbar, features::kWebUIReloadButton});
+    expect_is_initial_webui(true);
+  }
+  {
+    base::test::ScopedFeatureList feature_list;
+    feature_list.InitWithFeatures(
+        {features::kWebUIToolbar},
+        {features::kInitialWebUI, features::kWebUIReloadButton});
+    expect_is_initial_webui(false);
+  }
 }
 #endif  // !BUILDFLAG(IS_ANDROID)
 

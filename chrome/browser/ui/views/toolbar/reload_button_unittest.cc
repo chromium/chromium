@@ -8,6 +8,7 @@
 
 #include "base/run_loop.h"
 #include "base/test/metrics/histogram_tester.h"
+#include "base/test/scoped_feature_list.h"
 #include "base/time/time.h"
 #include "chrome/browser/command_updater.h"
 #include "chrome/browser/command_updater_impl.h"
@@ -22,6 +23,7 @@
 #include "chrome/test/base/testing_profile.h"
 #include "chrome/test/views/chrome_test_views_delegate.h"
 #include "chrome/test/views/chrome_views_test_base.h"
+#include "content/public/common/content_features.h"
 #include "content/public/test/test_renderer_host.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
@@ -558,4 +560,29 @@ TEST_F(ReloadButtonWindowMetricsTest, RecordsNewWindowPaintsThroughDispatcher) {
       "InitialWebUI.NewWindow.AllSources.WithoutExistingWindow."
       "ReloadButton.FirstContentfulPaint.FromConstructor3",
       latency, 1);
+}
+
+TEST_F(ReloadButtonWindowMetricsTest,
+       BrowserWindowConstructorGatesDispatcherOnWebUIToolbar) {
+  {
+    base::test::ScopedFeatureList feature_list;
+    feature_list.InitWithFeatures(
+        {features::kInitialWebUI, features::kWebUIHomeButton},
+        {features::kWebUIToolbar, features::kWebUIReloadButton});
+    base::HistogramTester histogram_tester;
+
+    ReloadButton button(&browser_window_);
+
+    histogram_tester.ExpectTotalCount("InitialWebUI.View.Creation", 0);
+  }
+  {
+    base::test::ScopedFeatureList feature_list;
+    feature_list.InitAndDisableFeature(features::kInitialWebUI);
+    base::HistogramTester histogram_tester;
+
+    ReloadButton button(&browser_window_);
+
+    histogram_tester.ExpectUniqueSample("InitialWebUI.View.Creation",
+                                        /*sample=*/1, 1);
+  }
 }

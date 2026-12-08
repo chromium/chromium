@@ -14,11 +14,15 @@
 #include "chrome/browser/external_protocol/external_protocol_handler.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/themes/theme_properties.h"
+#include "chrome/browser/ui/browser_command_controller.h"
 #include "chrome/browser/ui/browser_element_identifiers.h"
+#include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/ui_features.h"
 #include "chrome/browser/ui/view_ids.h"
 #include "chrome/browser/ui/waap/initial_webui_metrics_dispatcher.h"
+#include "chrome/browser/ui/waap/initial_webui_window_metrics_manager.h"
 #include "chrome/browser/ui/waap/waap_ui_metrics_recorder.h"
+#include "chrome/common/chrome_features.h"
 #include "chrome/grit/browser_resources.h"
 #include "chrome/grit/generated_resources.h"
 #include "components/vector_icons/vector_icons.h"
@@ -51,9 +55,26 @@ static constexpr views::SingleAnimatedImageContainer::AnimationBoundary
 static constexpr base::TimeDelta kIconAnimationTime = base::Milliseconds(300);
 static constexpr gfx::Tween::Type kIconAnimationTween =
     gfx::Tween::Type::FAST_OUT_SLOW_IN_3;
+
+InitialWebUIMetricsDispatcher* GetMetricsDispatcherForBrowser(
+    BrowserWindowInterface* browser) {
+  // When `WebUIToolbarWebView` is enabled, it owns InitialWebUI metrics for
+  // this window; omit the dispatcher here so Views `ReloadButton` does not
+  // duplicate creation and paint metrics.
+  if (features::IsWebUIToolbarEnabled()) {
+    return nullptr;
+  }
+  auto* metrics_manager = InitialWebUIWindowMetricsManager::From(browser);
+  return metrics_manager ? &metrics_manager->GetMetricsDispatcher() : nullptr;
+}
 }  // namespace
 
 // ReloadButton ---------------------------------------------------------------
+
+ReloadButton::ReloadButton(BrowserWindowInterface* browser)
+    : ReloadButton(browser->GetProfile(),
+                   chrome::BrowserCommandController::From(browser),
+                   GetMetricsDispatcherForBrowser(browser)) {}
 
 ReloadButton::ReloadButton(Profile* profile,
                            CommandUpdater* command_updater,
