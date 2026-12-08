@@ -20,7 +20,7 @@ limitations under the License.
 #include <string>
 
 #include "absl/strings/string_view.h"  // from @com_google_absl
-#include "third_party/zlib/contrib/minizip/ioapi.h"
+#include "third_party/minizip/src/ioapi.h"
 
 namespace tflite {
 namespace metadata {

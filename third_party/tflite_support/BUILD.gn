@@ -146,9 +146,9 @@ static_library("tflite_support") {
     "//third_party/flatbuffers",
     "//third_party/libyuv",
     "//third_party/libzip",
+    "//third_party/minizip",
     "//third_party/tensorflow-text",
     "//third_party/tflite",
-    "//third_party/zlib:minizip",
   ]
 
   public_deps = [
