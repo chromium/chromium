@@ -1702,12 +1702,7 @@ void LayoutObject::MarkContainerChainForLayout(bool schedule_relayout) {
       return;
     }
 
-    // Don't mark the outermost object of an unrooted subtree. That object will
-    // be marked when the subtree is added to the document.
     LayoutObject* container = object->Container();
-    if (!container && !IsA<LayoutView>(object))
-      return;
-
     if (!last->IsTextOrSVGChild() && last->Style().HasOutOfFlowPosition()) {
       object = last->ContainingBox();
       container = object->Container();
@@ -1877,24 +1872,16 @@ static inline bool ShouldInvalidateBeyond(LayoutObject* o) {
 
 inline void LayoutObject::InvalidateContainerIntrinsicLogicalWidths() {
   NOT_DESTROYED();
-
-  LayoutObject* o = Container();
-  while (o &&
-         (!o->IntrinsicLogicalWidthsDirty() || ShouldInvalidateBeyond(o))) {
-    LayoutObject* container = o->Container();
-
-    // Don't invalidate the outermost object of an unrooted subtree. That object
-    // will be invalidated when the subtree is added to the document.
-    if (!container && !IsA<LayoutView>(o))
-      break;
-
-    o->intrinsic_logical_widths_dirty_ = true;
+  LayoutObject* object = Container();
+  while (object && (!object->IntrinsicLogicalWidthsDirty() ||
+                    ShouldInvalidateBeyond(object))) {
+    object->intrinsic_logical_widths_dirty_ = true;
     // A positioned object has no effect on the min/max width of its containing
     // block ever. We can optimize this case and not go up any further.
-    if (o->Style().HasOutOfFlowPosition()) {
+    if (object->Style().HasOutOfFlowPosition()) {
       break;
     }
-    o = container;
+    object = object->Container();
   }
 }
 
