@@ -789,6 +789,26 @@ public class BottomSheetSigninAndHistorySyncIntegrationTest {
 
     @Test
     @MediumTest
+    @EnableFeatures(SigninFeatures.DISABLE_ADD_ACCOUNT_WHEN_RESTRICTED)
+    public void testWithNoAccount_addAccountDisabled_showsToast() {
+        mSigninTestRule.setAddingAccountsAllowed(false);
+        mBaseActivityTestRule.startOnBlankPage();
+
+        launchActivity(
+                NoAccountSigninMode.BOTTOM_SHEET,
+                WithAccountSigninMode.DEFAULT_ACCOUNT_BOTTOM_SHEET,
+                HistorySyncConfig.OptInMode.NONE);
+
+        // This is a Toast, so need to use RootSpec.anyRoot().
+        waitForView(
+                withText(R.string.signin_cant_add_account_toast_message),
+                ViewElement.rootSpecOption(RootSpec.anyRoot()));
+        ApplicationTestUtils.waitForActivityState(mActivity, Stage.DESTROYED);
+        assertNull(mSigninTestRule.getPrimaryAccount());
+    }
+
+    @Test
+    @MediumTest
     public void testWithNoAccount_dismissBottomSheet_backPress() {
         mBaseActivityTestRule.startOnBlankPage();
         launchActivity(

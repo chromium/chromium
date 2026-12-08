@@ -245,6 +245,7 @@ robolectric_library("junit") {
     "junit/src/org/chromium/chrome/browser/ui/signin/AiTierPillUtilsTest.java",
     "junit/src/org/chromium/chrome/browser/ui/signin/AiTierRingDimensTest.java",
     "junit/src/org/chromium/chrome/browser/ui/signin/BottomSheetSigninAndHistorySyncConfigTest.java",
+    "junit/src/org/chromium/chrome/browser/ui/signin/BottomSheetSigninAndHistorySyncCoordinatorTest.java",
     "junit/src/org/chromium/chrome/browser/ui/signin/ForcedSigninControllerTest.java",
     "junit/src/org/chromium/chrome/browser/ui/signin/FullscreenSigninAndHistorySyncCoordinatorTest.java",
     "junit/src/org/chromium/chrome/browser/ui/signin/FullscreenSigninPromoLauncherTest.java",
