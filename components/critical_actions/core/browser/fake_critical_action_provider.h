@@ -6,6 +6,7 @@
 #define COMPONENTS_CRITICAL_ACTIONS_CORE_BROWSER_FAKE_CRITICAL_ACTION_PROVIDER_H_
 
 #include <cstddef>
+#include <cstdint>
 #include <vector>
 
 #include "base/functional/callback.h"
@@ -39,6 +40,11 @@ class FakeCriticalActionProvider : public CriticalActionProvider {
 
   size_t request_count() const { return callbacks_.size(); }
 
+  // The visit IDs of each `GetCriticalActions()` request, in request order.
+  const std::vector<std::vector<int64_t>>& requested_visit_ids() const {
+    return requested_visit_ids_;
+  }
+
   // Completes the `index`-th GetCriticalActions() request with `entries`.
   void ResolveCallback(size_t index, std::vector<CriticalActionEntry> entries);
 
@@ -48,6 +54,7 @@ class FakeCriticalActionProvider : public CriticalActionProvider {
 
  private:
   std::vector<Callback> callbacks_;
+  std::vector<std::vector<int64_t>> requested_visit_ids_;
   base::OnceClosure on_request_;
   base::WeakPtrFactory<FakeCriticalActionProvider> weak_ptr_factory_{this};
 };

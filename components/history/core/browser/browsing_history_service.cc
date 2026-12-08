@@ -8,6 +8,7 @@
 
 #include <algorithm>
 #include <map>
+#include <optional>
 #include <string>
 #include <utility>
 
@@ -25,6 +26,7 @@
 #include "base/strings/utf_string_conversions.h"
 #include "base/time/default_clock.h"
 #include "base/time/time.h"
+#include "base/timer/elapsed_timer.h"
 #include "base/types/optional_ref.h"
 #include "base/values.h"
 #include "build/build_config.h"
@@ -168,6 +170,15 @@ struct BrowsingHistoryService::QueryHistoryState
   std::u16string search_text;
   QueryOptions original_options;
   base::TimeTicks query_start_time;
+  // How long the current query pass spent fetching results, from
+  // `query_start_time` until all history sources replied or timed out. Set
+  // once fetching is done, and reset once the History.BrowsingHistory.*Duration
+  // metrics are recorded.
+  // TODO(crbug.com/593385543): `QueryHistoryInternal()` restarts
+  //   `query_start_time` when it's called again after local history is used up
+  //   (to query Web History, or to return right away), so for that pass this
+  //   doesn't include the local query.
+  std::optional<base::TimeDelta> fetch_duration;
 
   QuerySourceStatus local_status = UNINITIALIZED;
   // Should always be sorted in reverse chronological order.
@@ -1042,11 +1053,68 @@ void BrowsingHistoryService::AssembleAndReturnResults(
     return;
   }
 
-  std::vector<HistoryEntry> results;
-  bool group_visits =
-      base::FeatureList::IsEnabled(kBrowsingHistorySimilarVisitsGrouping);
+  // All history sources have replied or timed out, so fetching is done. Saved
+  // for the History.BrowsingHistory.*Duration metrics, which are recorded once
+  // the results are combined, after the critical actions lookup below.
+  if (!state->query_start_time.is_null()) {
+    state->fetch_duration = base::TimeTicks::Now() - state->query_start_time;
+    state->query_start_time = base::TimeTicks();
+  }
 
-  if (group_visits) {
+  if (critical_action_provider_ &&
+      base::FeatureList::IsEnabled(
+          critical_actions::features::kCriticalActionHistory)) {
+    // Look up critical actions before combining visits, while each local
+    // result still has its own visit ID, so that combining can depend on
+    // which visits have critical actions. Remote (Web History) results have
+    // no local visit IDs, so they have no critical actions. Local results that
+    // combining holds back for the next page are looked up again with that
+    // page, and only the actions of returned results are attached.
+    std::vector<int64_t> visit_ids;
+    for (const HistoryEntry& entry : state->local_results) {
+      visit_ids.insert(visit_ids.end(), entry.all_visit_ids.begin(),
+                       entry.all_visit_ids.end());
+    }
+    if (!visit_ids.empty()) {
+      critical_actions::CriticalActionQueryOptions options;
+      options.visit_ids = std::move(visit_ids);
+      critical_action_provider_->GetCriticalActions(
+          options,
+          base::BindOnce(&BrowsingHistoryService::OnCriticalActionsComplete,
+                         critical_actions_weak_factory_.GetWeakPtr(),
+                         std::move(state), base::ElapsedTimer()));
+      return;
+    }
+  }
+
+  CombineAndReturnResults(std::move(state), /*actions_by_visit_id=*/{},
+                          /*queried_critical_actions=*/false);
+}
+
+void BrowsingHistoryService::OnCriticalActionsComplete(
+    scoped_refptr<QueryHistoryState> state,
+    base::ElapsedTimer timer,
+    std::vector<critical_actions::CriticalActionEntry> raw_actions) {
+  if (!driver_) {
+    return;
+  }
+
+  base::UmaHistogramTimes("HistoryPage.CriticalActionsQueryTime",
+                          timer.Elapsed());
+
+  CombineAndReturnResults(
+      std::move(state),
+      critical_actions::GroupCriticalActionsByVisitId(raw_actions),
+      /*queried_critical_actions=*/true);
+}
+
+void BrowsingHistoryService::CombineAndReturnResults(
+    scoped_refptr<QueryHistoryState> state,
+    const critical_actions::CriticalActionsByVisitId& actions_by_visit_id,
+    bool queried_critical_actions) {
+  const base::ElapsedTimer combine_timer;
+  std::vector<HistoryEntry> results;
+  if (base::FeatureList::IsEnabled(kBrowsingHistorySimilarVisitsGrouping)) {
     results = GroupSimilarVisits(state.get());
   } else {
     // Always merge: Web History does not deduplicate, local results may
@@ -1054,6 +1122,7 @@ void BrowsingHistoryService::AssembleAndReturnResults(
     // entries held back from the previous page may duplicate new results.
     MergeDuplicateResults(state.get(), &results);
   }
+  const base::TimeDelta combine_duration = combine_timer.Elapsed();
 
   // A page that made no progress would only make the driver ask for the same
   // thing again. Hold it back and retry Web History with backoff. Checked
@@ -1068,54 +1137,23 @@ void BrowsingHistoryService::AssembleAndReturnResults(
 
   RecordResultsMetrics(results, clock_->Now());
 
-  // Recorded here so that it only covers the main history query, not the
-  // (conditional) critical actions lookup that may follow, which is recorded
-  // separately in HistoryPage.CriticalActionsQueryTime.
-  if (!state->query_start_time.is_null()) {
+  // Fetching and combining are timed separately, and the query duration is
+  // recorded as their sum, so that it never includes the critical actions
+  // lookup that ran between them (recorded separately in
+  // HistoryPage.CriticalActionsQueryTime). Like the results metrics above,
+  // they're only recorded for pages returned to the driver, not for pages
+  // superseded by a new query during the lookup.
+  if (state->fetch_duration) {
+    base::UmaHistogramTimes("History.BrowsingHistory.FetchDuration",
+                            *state->fetch_duration);
+    // Usually well under 1 ms, so recorded in microseconds.
+    base::UmaHistogramMicrosecondsTimes(
+        "History.BrowsingHistory.CombineDuration", combine_duration);
     base::UmaHistogramTimes("History.BrowsingHistory.QueryDuration",
-                            base::TimeTicks::Now() - state->query_start_time);
-    state->query_start_time = base::TimeTicks();
+                            *state->fetch_duration + combine_duration);
+    state->fetch_duration.reset();
   }
 
-  if (critical_action_provider_ &&
-      base::FeatureList::IsEnabled(
-          critical_actions::features::kCriticalActionHistory)) {
-    std::vector<int64_t> visit_ids;
-    for (const HistoryEntry& entry : results) {
-      visit_ids.insert(visit_ids.end(), entry.all_visit_ids.begin(),
-                       entry.all_visit_ids.end());
-    }
-    if (!visit_ids.empty()) {
-      critical_actions::CriticalActionQueryOptions options;
-      options.visit_ids = std::move(visit_ids);
-      critical_action_provider_->GetCriticalActions(
-          options,
-          base::BindOnce(&BrowsingHistoryService::OnCriticalActionsComplete,
-                         critical_actions_weak_factory_.GetWeakPtr(),
-                         std::move(state), std::move(results),
-                         base::ElapsedTimer()));
-      return;
-    }
-  }
-
-  ReturnResultsToDriver(std::move(state), results,
-                        /*queried_critical_actions=*/false);
-}
-
-void BrowsingHistoryService::OnCriticalActionsComplete(
-    scoped_refptr<QueryHistoryState> state,
-    std::vector<HistoryEntry> results,
-    base::ElapsedTimer timer,
-    std::vector<critical_actions::CriticalActionEntry> raw_actions) {
-  if (!driver_) {
-    return;
-  }
-
-  base::UmaHistogramTimes("HistoryPage.CriticalActionsQueryTime",
-                          timer.Elapsed());
-
-  critical_actions::CriticalActionsByVisitId actions_by_visit_id =
-      critical_actions::GroupCriticalActionsByVisitId(raw_actions);
   if (!actions_by_visit_id.empty()) {
     for (HistoryEntry& entry : results) {
       for (VisitID visit_id : entry.all_visit_ids) {
@@ -1132,8 +1170,7 @@ void BrowsingHistoryService::OnCriticalActionsComplete(
     }
   }
 
-  ReturnResultsToDriver(std::move(state), results,
-                        /*queried_critical_actions=*/true);
+  ReturnResultsToDriver(std::move(state), results, queried_critical_actions);
 }
 
 void BrowsingHistoryService::ReturnResultsToDriver(

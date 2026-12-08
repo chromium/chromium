@@ -18,6 +18,7 @@ FakeCriticalActionProvider::~FakeCriticalActionProvider() = default;
 void FakeCriticalActionProvider::GetCriticalActions(
     const CriticalActionQueryOptions& options,
     Callback callback) {
+  requested_visit_ids_.push_back(options.visit_ids);
   callbacks_.push_back(std::move(callback));
   if (on_request_) {
     std::move(on_request_).Run();

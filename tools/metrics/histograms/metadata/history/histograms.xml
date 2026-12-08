@@ -93,15 +93,57 @@ chromium-metrics-reviews@google.com.
   </token>
 </histogram>
 
+<histogram name="History.BrowsingHistory.CombineDuration" units="microseconds"
+    expires_after="2027-11-01">
+  <owner>kutylbeky@google.com</owner>
+  <owner>polonium@google.com</owner>
+  <component>1456716</component>
+  <summary>
+    Records the time BrowsingHistoryService takes to combine the fetched local
+    and remote results of a browsing history query pass into History entries, by
+    merging or grouping same-day visits to the same or similar pages. Recorded
+    once per page of results returned to the BrowsingHistoryDriver (initial
+    load, search, or continuation). Not recorded for passes that end in a Web
+    History retry, or that are superseded by a new query before they return.
+    Logged across Desktop, Android, and iOS. Only recorded on clients with
+    high-resolution clocks.
+  </summary>
+</histogram>
+
+<histogram name="History.BrowsingHistory.FetchDuration" units="ms"
+    expires_after="2027-11-01">
+  <owner>kutylbeky@google.com</owner>
+  <owner>polonium@google.com</owner>
+  <component>1456716</component>
+  <summary>
+    Records the time a browsing history query pass in BrowsingHistoryService
+    (initial load, search, or continuation) spends fetching results, until the
+    queried history sources (the local history database and Web History) have
+    replied or timed out. When a pass uses up local history, the timer restarts
+    before Web History is queried, so the local query time isn't included for
+    that pass (if Web History isn't queried, the recorded time is close to 0).
+    Recorded once per page of results returned to the BrowsingHistoryDriver. Not
+    recorded for passes that end in a Web History retry, or that are superseded
+    by a new query before they return. Logged across Desktop, Android, and iOS.
+  </summary>
+</histogram>
+
 <histogram name="History.BrowsingHistory.QueryDuration" units="ms"
     expires_after="2027-09-01">
   <owner>wylieb@chromium.org</owner>
   <owner>chrome-collections@google.com</owner>
   <summary>
-    Records the roundtrip duration (in milliseconds) from initiating a browsing
-    history query pass in BrowsingHistoryService (on initial load, search, or
-    continuation pagination) to delivering the assembled results to the
-    BrowsingHistoryDriver. Logged across Desktop, Android, and iOS.
+    Records the time (in milliseconds) a browsing history query pass in
+    BrowsingHistoryService (on initial load, search, or continuation pagination)
+    spends fetching results plus the time it spends combining them into History
+    entries, i.e. History.BrowsingHistory.FetchDuration +
+    History.BrowsingHistory.CombineDuration. The critical actions lookup, which
+    runs between the two, is not included (it's recorded separately in
+    HistoryPage.CriticalActionsQueryTime). Recorded once per page of results
+    returned to the BrowsingHistoryDriver. Not recorded for passes that end in a
+    Web History retry, or that are superseded by a new query before they return.
+    Before M161, it was also recorded for passes superseded during the critical
+    actions lookup. Logged across Desktop, Android, and iOS.
   </summary>
 </histogram>
 
@@ -2042,8 +2084,10 @@ chromium-metrics-reviews@google.com.
   <summary>
     Records the time (in milliseconds) taken to query and retrieve critical
     actions from the local database for history visits. Recorded each time
-    BrowsingHistoryService assembles a batch of history results with local visit
-    IDs and completes fetching their corresponding critical actions.
+    BrowsingHistoryService fetches a batch of history results with local visit
+    IDs and completes fetching their corresponding critical actions. The lookup
+    runs on the batch's local visits before they're combined into History
+    entries.
   </summary>
 </histogram>
 

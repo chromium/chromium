@@ -77,8 +77,10 @@ namespace {
 using ::testing::AllOf;
 using ::testing::Each;
 using ::testing::ElementsAre;
+using ::testing::ElementsAreArray;
 using ::testing::Field;
 using ::testing::IsEmpty;
+using ::testing::ResultOf;
 using ::testing::UnorderedElementsAre;
 
 const char kUrl1[] = "http://www.one.com";
@@ -98,6 +100,13 @@ const HistoryEntry::EntryType kBoth = HistoryEntry::COMBINED_ENTRY;
 
 Time OffsetToTimeWithBaseline(base::Time baseline_time, int64_t hour_offset) {
   return baseline_time + base::Hours(hour_offset);
+}
+
+// Returns how many History.BrowsingHistory.CombineDuration samples to expect
+// for `page_count` returned pages. It's recorded in microseconds, which clients
+// without a high-resolution clock skip.
+int ExpectedCombineDurationCount(int page_count) {
+  return base::TimeTicks::IsHighResolution() ? page_count : 0;
 }
 
 struct TestResult {
@@ -1002,6 +1011,29 @@ TEST_F(BrowsingHistoryServiceRetryTest, RetryOnRemoteFailurePagingRemote) {
                                  }));
 }
 
+// A page that's held back to retry Web History isn't returned to the driver, so
+// its durations are only recorded once a retry returns it.
+TEST_F(BrowsingHistoryServiceRetryTest, RetryRecordsDurationsOnceReturned) {
+  AddHistory({{kUrl1, 1, kRemote}, {kUrl2, 2, kRemote}, {kUrl3, 3, kRemote}});
+  QueryHistory(2);
+  base::HistogramTester histogram_tester;
+
+  web_history()->SetupFakeResponse(false, 0);
+  ContinueQueryExpectingNoResult();
+  histogram_tester.ExpectTotalCount("History.BrowsingHistory.QueryDuration", 0);
+  histogram_tester.ExpectTotalCount("History.BrowsingHistory.FetchDuration", 0);
+  histogram_tester.ExpectTotalCount("History.BrowsingHistory.CombineDuration",
+                                    0);
+
+  web_history()->SetupFakeResponse(true, net::HTTP_OK);
+  FastForwardBy(base::Seconds(2));
+  ASSERT_EQ(2U, driver()->GetQueryResults().size());
+  histogram_tester.ExpectTotalCount("History.BrowsingHistory.QueryDuration", 1);
+  histogram_tester.ExpectTotalCount("History.BrowsingHistory.FetchDuration", 1);
+  histogram_tester.ExpectTotalCount("History.BrowsingHistory.CombineDuration",
+                                    ExpectedCombineDurationCount(1));
+}
+
 // Retry delays start at 2s and double each time, each shortened by up to 20%.
 TEST_F(BrowsingHistoryServiceRetryTest, RetryBacksOffWhileWebHistoryFails) {
   AddHistory({{kUrl1, 1, kRemote}, {kUrl2, 2, kRemote}, {kUrl3, 3, kRemote}});
@@ -1796,15 +1828,24 @@ TEST_F(BrowsingHistoryServiceTest, QueryDurationHistogram) {
   AddHistory({{kUrl1, 1, kLocal}, {kUrl2, 2, kLocal}, {kUrl3, 3, kLocal}});
 
   histogram_tester.ExpectTotalCount("History.BrowsingHistory.QueryDuration", 0);
+  histogram_tester.ExpectTotalCount("History.BrowsingHistory.FetchDuration", 0);
+  histogram_tester.ExpectTotalCount("History.BrowsingHistory.CombineDuration",
+                                    0);
 
   // Initial query with max_count = 2 to leave remaining entries for
   // continuation.
   QueryHistory(2);
   histogram_tester.ExpectTotalCount("History.BrowsingHistory.QueryDuration", 1);
+  histogram_tester.ExpectTotalCount("History.BrowsingHistory.FetchDuration", 1);
+  histogram_tester.ExpectTotalCount("History.BrowsingHistory.CombineDuration",
+                                    ExpectedCombineDurationCount(1));
 
   // Continuation query to fetch the remaining history entry.
   ContinueQuery();
   histogram_tester.ExpectTotalCount("History.BrowsingHistory.QueryDuration", 2);
+  histogram_tester.ExpectTotalCount("History.BrowsingHistory.FetchDuration", 2);
+  histogram_tester.ExpectTotalCount("History.BrowsingHistory.CombineDuration",
+                                    ExpectedCombineDurationCount(2));
 }
 
 TEST_F(BrowsingHistoryServiceTest, NoSyncedDevicesWhenFeatureDisabled) {
@@ -2237,9 +2278,27 @@ std::vector<std::string> GetCriticalActionIds(const HistoryEntry& entry) {
   return ids;
 }
 
+// Matches an entry at `time` that represents the visits with `visit_ids`
+// (newest first) and lists the critical actions with `action_ids`.
+testing::Matcher<const HistoryEntry&> IsEntry(
+    Time time,
+    std::vector<VisitID> visit_ids,
+    std::vector<std::string> action_ids) {
+  return AllOf(Field("time", &HistoryEntry::time, time),
+               Field("all_visit_ids", &HistoryEntry::all_visit_ids,
+                     ElementsAreArray(visit_ids)),
+               ResultOf("critical action IDs", &GetCriticalActionIds,
+                        ElementsAreArray(action_ids)));
+}
+
 class BrowsingHistoryServiceCriticalActionsTest
     : public BrowsingHistoryServiceTest {
  protected:
+  BrowsingHistoryServiceCriticalActionsTest() = default;
+  explicit BrowsingHistoryServiceCriticalActionsTest(
+      base::test::TaskEnvironment::TimeSource time_source)
+      : BrowsingHistoryServiceTest(time_source) {}
+
   void SetUp() override {
     feature_list_.InitAndEnableFeature(
         critical_actions::features::kCriticalActionHistory);
@@ -2308,6 +2367,16 @@ class BrowsingHistoryServiceCriticalActionsTest
     base::test::TestFuture<void> future;
     driver()->SetQueryCompleteCallback(future.GetCallback());
     service()->QueryHistory(std::u16string(), options);
+    EXPECT_TRUE(future.Wait());
+    EXPECT_EQ(previous_count + 1, driver()->GetQueryResults().size());
+    return driver()->GetQueryResults().back();
+  }
+
+  TestBrowsingHistoryDriver::QueryResult ContinueQueryAndWait() {
+    size_t previous_count = driver()->GetQueryResults().size();
+    base::test::TestFuture<void> future;
+    driver()->SetQueryCompleteCallback(future.GetCallback());
+    driver()->RunContinuation();
     EXPECT_TRUE(future.Wait());
     EXPECT_EQ(previous_count + 1, driver()->GetQueryResults().size());
     return driver()->GetQueryResults().back();
@@ -2494,6 +2563,91 @@ TEST_F(BrowsingHistoryServiceCriticalActionsTest,
               ElementsAre("action-2", "action-1"));
 }
 
+// Tests that a page's critical actions are looked up once, for all of its local
+// visits, including the ones that are combined into another visit's entry.
+TEST_F(BrowsingHistoryServiceCriticalActionsTest,
+       CriticalActionsLookedUpOnceForAllLocalVisits) {
+  critical_actions::FakeCriticalActionProvider fake_provider;
+  ResetService(driver(), local_history(), web_history(), sync(),
+               device_info_tracker(), &fake_provider);
+
+  // Newest first: kUrl2@3, kUrl1@2 and kUrl1@1, which are combined into one
+  // entry, and a remote visit to kUrl3@0.
+  const Time t1 = OffsetToTime(1);
+  const Time t2 = OffsetToTime(2);
+  const Time t3 = OffsetToTime(3);
+  const VisitID url1_visit1 = AddVisitAndGetId(GURL(kUrl1), t1);
+  const VisitID url1_visit2 = AddVisitAndGetId(GURL(kUrl1), t2);
+  const VisitID url2_visit = AddVisitAndGetId(GURL(kUrl2), t3);
+  AddHistory({{kUrl3, 0, kRemote}});
+
+  base::test::TestFuture<void> request_future;
+  fake_provider.SetOnRequestCallback(request_future.GetCallback());
+  QueryOptions options = ActorAndUserOptions();
+  options.duplicate_policy = QueryOptions::KEEP_ALL_DUPLICATES;
+  service()->QueryHistory(std::u16string(), options);
+  ASSERT_TRUE(request_future.Wait());
+  // The remote visit has no local visit ID.
+  EXPECT_THAT(
+      fake_provider.requested_visit_ids(),
+      ElementsAre(UnorderedElementsAre(url1_visit1, url1_visit2, url2_visit)));
+
+  // The critical action of the older kUrl1 visit is listed under the combined
+  // entry.
+  fake_provider.ResolveCallback(
+      0, {CreateCriticalActionEntry("url1-visit1-action", t1 + base::Seconds(5),
+                                    url1_visit1)});
+  ASSERT_EQ(1u, driver()->GetQueryResults().size());
+  EXPECT_TRUE(driver()->GetQueryResults()[0].second.queried_critical_actions);
+  EXPECT_THAT(driver()->GetQueryResults()[0].first,
+              ElementsAre(IsEntry(t3, {url2_visit}, {}),
+                          IsEntry(t2, {url1_visit2, url1_visit1},
+                                  {"url1-visit1-action"}),
+                          IsEntry(OffsetToTime(0), {}, {})));
+}
+
+// Tests that when a URL's same-day visits span two pages, each page lists only
+// the critical actions of its own visits, and records its durations once.
+TEST_F(BrowsingHistoryServiceCriticalActionsTest,
+       CriticalActionsAttachedOnceAcrossPages) {
+  base::HistogramTester histogram_tester;
+  // Newest first: kUrl1@3, kUrl2@2, kUrl1@1.
+  const Time t1 = OffsetToTime(1);
+  const Time t2 = OffsetToTime(2);
+  const Time t3 = OffsetToTime(3);
+  const VisitID url1_visit1 = AddVisitAndGetId(GURL(kUrl1), t1);
+  const VisitID url2_visit = AddVisitAndGetId(GURL(kUrl2), t2);
+  const VisitID url1_visit3 = AddVisitAndGetId(GURL(kUrl1), t3);
+  critical_action_service()->AddCriticalAction(CreateCriticalActionEntry(
+      "url1-visit1-action", t1 + base::Seconds(5), url1_visit1));
+  critical_action_service()->AddCriticalAction(CreateCriticalActionEntry(
+      "url1-visit3-action", t3 + base::Seconds(5), url1_visit3));
+
+  QueryOptions options = ActorAndUserOptions();
+  options.duplicate_policy = QueryOptions::KEEP_ALL_DUPLICATES;
+  options.max_count = 2;
+  TestBrowsingHistoryDriver::QueryResult page1 = QueryHistoryAndWait(options);
+  EXPECT_TRUE(page1.second.queried_critical_actions);
+  EXPECT_THAT(page1.first,
+              ElementsAre(IsEntry(t3, {url1_visit3}, {"url1-visit3-action"}),
+                          IsEntry(t2, {url2_visit}, {})));
+  histogram_tester.ExpectTotalCount("HistoryPage.CriticalActionsQueryTime", 1);
+  histogram_tester.ExpectTotalCount("History.BrowsingHistory.QueryDuration", 1);
+  histogram_tester.ExpectTotalCount("History.BrowsingHistory.FetchDuration", 1);
+  histogram_tester.ExpectTotalCount("History.BrowsingHistory.CombineDuration",
+                                    ExpectedCombineDurationCount(1));
+
+  TestBrowsingHistoryDriver::QueryResult page2 = ContinueQueryAndWait();
+  EXPECT_TRUE(page2.second.queried_critical_actions);
+  EXPECT_THAT(page2.first,
+              ElementsAre(IsEntry(t1, {url1_visit1}, {"url1-visit1-action"})));
+  histogram_tester.ExpectTotalCount("HistoryPage.CriticalActionsQueryTime", 2);
+  histogram_tester.ExpectTotalCount("History.BrowsingHistory.QueryDuration", 2);
+  histogram_tester.ExpectTotalCount("History.BrowsingHistory.FetchDuration", 2);
+  histogram_tester.ExpectTotalCount("History.BrowsingHistory.CombineDuration",
+                                    ExpectedCombineDurationCount(2));
+}
+
 // Only verifies that BrowsingHistoryService deduplicates the fetched actions;
 // the deduplication rules are covered by critical_action_history_utils
 // tests.
@@ -2516,6 +2670,7 @@ TEST_F(BrowsingHistoryServiceCriticalActionsTest,
   critical_actions::FakeCriticalActionProvider fake_provider;
   ResetService(driver(), local_history(), /*web_history=*/nullptr,
                /*sync_service=*/nullptr, device_info_tracker(), &fake_provider);
+  base::HistogramTester histogram_tester;
 
   const VisitID visit_id1 = AddVisitAndGetId(GURL(kUrl1), OffsetToTime(1));
   const VisitID visit_id2 = AddVisitAndGetId(GURL(kUrl2), OffsetToTime(2));
@@ -2551,10 +2706,14 @@ TEST_F(BrowsingHistoryServiceCriticalActionsTest,
   ASSERT_EQ(2u, driver()->GetQueryResults()[0].first.size());
   EXPECT_THAT(GetCriticalActionIds(driver()->GetQueryResults()[0].first[0]),
               ElementsAre("fresh-action"));
+
+  // Only the returned page records its durations.
+  histogram_tester.ExpectTotalCount("History.BrowsingHistory.QueryDuration", 1);
+  histogram_tester.ExpectTotalCount("History.BrowsingHistory.FetchDuration", 1);
 }
 
 TEST_F(BrowsingHistoryServiceCriticalActionsTest,
-       QueryDurationRecordedBeforeCriticalActionsFetch) {
+       QueryDurationRecordedAfterCombiningVisits) {
   critical_actions::FakeCriticalActionProvider fake_provider;
   ResetService(driver(), local_history(), /*web_history=*/nullptr,
                /*sync_service=*/nullptr, device_info_tracker(), &fake_provider);
@@ -2570,18 +2729,75 @@ TEST_F(BrowsingHistoryServiceCriticalActionsTest,
   ASSERT_EQ(1u, fake_provider.request_count());
   EXPECT_TRUE(driver()->GetQueryResults().empty());
 
-  // The query duration must already be recorded, so that it excludes the
-  // critical actions lookup and has the same semantics regardless of whether
-  // `kCriticalActionHistory` is enabled.
-  histogram_tester.ExpectTotalCount("History.BrowsingHistory.QueryDuration", 1);
+  // Visits are combined only after the critical actions lookup, so the query
+  // duration isn't recorded yet. Neither are the fetch and combine durations,
+  // which, like it, are recorded once per page returned to the driver.
+  histogram_tester.ExpectTotalCount("History.BrowsingHistory.QueryDuration", 0);
+  histogram_tester.ExpectTotalCount("History.BrowsingHistory.FetchDuration", 0);
+  histogram_tester.ExpectTotalCount("History.BrowsingHistory.CombineDuration",
+                                    0);
   histogram_tester.ExpectTotalCount("HistoryPage.CriticalActionsQueryTime", 0);
 
-  // Completing the critical actions lookup must not record it again.
+  // Once the lookup completes, visits are combined and the query duration is
+  // recorded exactly once, as fetching plus combining, without the lookup.
   fake_provider.ResolveCallback(
       0, {CreateCriticalActionEntry("action-1", OffsetToTime(1), visit_id)});
   ASSERT_EQ(1u, driver()->GetQueryResults().size());
   histogram_tester.ExpectTotalCount("History.BrowsingHistory.QueryDuration", 1);
+  histogram_tester.ExpectTotalCount("History.BrowsingHistory.FetchDuration", 1);
+  histogram_tester.ExpectTotalCount("History.BrowsingHistory.CombineDuration",
+                                    ExpectedCombineDurationCount(1));
   histogram_tester.ExpectTotalCount("HistoryPage.CriticalActionsQueryTime", 1);
+}
+
+// Uses mock time, so that tests can control how long the critical actions
+// lookup takes.
+class BrowsingHistoryServiceCriticalActionsMockTimeTest
+    : public BrowsingHistoryServiceCriticalActionsTest {
+ protected:
+  BrowsingHistoryServiceCriticalActionsMockTimeTest()
+      : BrowsingHistoryServiceCriticalActionsTest(
+            base::test::TaskEnvironment::TimeSource::MOCK_TIME) {}
+};
+
+// Tests that the fetch, combine and query durations don't include the critical
+// actions lookup, which runs between fetching and combining.
+TEST_F(BrowsingHistoryServiceCriticalActionsMockTimeTest,
+       QueryDurationExcludesCriticalActionsLookup) {
+  critical_actions::FakeCriticalActionProvider fake_provider;
+  ResetService(driver(), local_history(), /*web_history=*/nullptr,
+               /*sync_service=*/nullptr, device_info_tracker(), &fake_provider);
+  base::HistogramTester histogram_tester;
+
+  const VisitID visit_id = AddVisitAndGetId(GURL(kUrl1), OffsetToTime(1));
+
+  base::test::TestFuture<void> request_future;
+  fake_provider.SetOnRequestCallback(request_future.GetCallback());
+  service()->QueryHistory(std::u16string(), ActorAndUserOptions());
+  ASSERT_TRUE(request_future.Wait());
+
+  // The lookup replies only after a while.
+  constexpr base::TimeDelta kLookupTime = base::Seconds(5);
+  task_environment().AdvanceClock(kLookupTime);
+  fake_provider.ResolveCallback(
+      0, {CreateCriticalActionEntry("action-1", OffsetToTime(1), visit_id)});
+  ASSERT_EQ(1u, driver()->GetQueryResults().size());
+
+  histogram_tester.ExpectUniqueTimeSample(
+      "HistoryPage.CriticalActionsQueryTime", kLookupTime, 1);
+  histogram_tester.ExpectTotalCount("History.BrowsingHistory.FetchDuration", 1);
+  EXPECT_LT(
+      histogram_tester.GetTotalSum("History.BrowsingHistory.FetchDuration"),
+      kLookupTime.InMilliseconds());
+  histogram_tester.ExpectTotalCount("History.BrowsingHistory.CombineDuration",
+                                    ExpectedCombineDurationCount(1));
+  EXPECT_LT(
+      histogram_tester.GetTotalSum("History.BrowsingHistory.CombineDuration"),
+      kLookupTime.InMicroseconds());
+  histogram_tester.ExpectTotalCount("History.BrowsingHistory.QueryDuration", 1);
+  EXPECT_LT(
+      histogram_tester.GetTotalSum("History.BrowsingHistory.QueryDuration"),
+      kLookupTime.InMilliseconds());
 }
 
 TEST_F(BrowsingHistoryServiceCriticalActionsTest,

@@ -24,6 +24,7 @@
 #include "base/timer/elapsed_timer.h"
 #include "base/timer/timer.h"
 #include "base/values.h"
+#include "components/critical_actions/core/browser/critical_action_history_utils.h"
 #include "components/critical_actions/core/browser/critical_action_types.h"
 #include "components/history/core/browser/history_service.h"
 #include "components/history/core/browser/history_service_observer.h"
@@ -329,17 +330,26 @@ class BrowsingHistoryService : public HistoryServiceObserver,
       base::OnceCallback<void(base::Time)> callback,
       HistoryLastVisitResult result);
 
-  // Merges/groups the query results from the local history database and the
-  // history server, fetches critical actions if applicable, and returns the
-  // assembled results to the `BrowsingHistoryDriver`.
+  // Fetches critical actions for the local results in `state` if applicable,
+  // then combines the results and returns them to the `BrowsingHistoryDriver`
+  // (see `CombineAndReturnResults()`).
   void AssembleAndReturnResults(scoped_refptr<QueryHistoryState> state);
 
-  // Callback invoked when critical actions for `results` have been fetched.
+  // Callback invoked when critical actions for the local results in `state`
+  // have been fetched. `timer` was started right before the fetch.
   void OnCriticalActionsComplete(
       scoped_refptr<QueryHistoryState> state,
-      std::vector<HistoryEntry> results,
       base::ElapsedTimer timer,
       std::vector<critical_actions::CriticalActionEntry> raw_actions);
+
+  // Merges/groups the query results from the local history database and the
+  // history server (see `GroupSimilarVisits()` and `MergeDuplicateResults()`),
+  // attaches `actions_by_visit_id` to them, and returns them to the
+  // `BrowsingHistoryDriver`, unless Web History should be retried.
+  void CombineAndReturnResults(
+      scoped_refptr<QueryHistoryState> state,
+      const critical_actions::CriticalActionsByVisitId& actions_by_visit_id,
+      bool queried_critical_actions);
 
   // Sends the assembled `results` (with any critical actions attached) to
   // `driver_`.
