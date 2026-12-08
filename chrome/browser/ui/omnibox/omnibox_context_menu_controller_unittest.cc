@@ -777,7 +777,7 @@ TEST_F(OmniboxContextMenuControllerTest,
       "ContextualTasksForceEntryPointEligibility,"
       "ContextualTasksContext<ContextualTasksContextStudy."
       "ContextualTasksContextGroup:ContextualTasksContextSmartTabSharing/true",
-      "AimUsePecApi");
+      /*disable_features=*/"");
 
   FakeContextualSearchboxHandler fake_handler(profile_.get(),
                                               web_contents_.get());
@@ -794,7 +794,10 @@ TEST_F(OmniboxContextMenuControllerTest,
 
   // 1. Set Smart Tab Sharing active
   fake_handler.active_ = true;
-  controller()->RebuildMenu();
+  omnibox::InputState state;
+  state.allowed_input_types.push_back(
+      omnibox::InputType::INPUT_TYPE_BROWSER_TAB);
+  controller()->OnGetInputState(state);
 
   // 2. Verify: Toggle is in main menu
   EXPECT_TRUE(controller()
@@ -836,7 +839,7 @@ TEST_F(OmniboxContextMenuControllerTest,
       "ContextualTasksForceEntryPointEligibility,"
       "ContextualTasksContext<ContextualTasksContextStudy."
       "ContextualTasksContextGroup:ContextualTasksContextSmartTabSharing/true",
-      "AimUsePecApi");
+      /*disable_features=*/"");
 
   FakeContextualSearchboxHandler fake_handler(profile_.get(),
                                               web_contents_.get());
@@ -853,7 +856,10 @@ TEST_F(OmniboxContextMenuControllerTest,
 
   // 1. Set Smart Tab Sharing inactive
   fake_handler.active_ = false;
-  controller()->RebuildMenu();
+  omnibox::InputState state;
+  state.allowed_input_types.push_back(
+      omnibox::InputType::INPUT_TYPE_BROWSER_TAB);
+  controller()->OnGetInputState(state);
 
   // 2. Verify: Toggle is NOT in main menu
   EXPECT_FALSE(controller()
@@ -903,7 +909,7 @@ TEST_F(OmniboxContextMenuControllerTest,
       "ContextualTasksForceEntryPointEligibility,"
       "ContextualTasksContext<ContextualTasksContextStudy."
       "ContextualTasksContextGroup:ContextualTasksContextSmartTabSharing/true",
-      "AimUsePecApi");
+      /*disable_features=*/"");
 
   FakeContextualSearchboxHandler fake_handler(profile_.get(),
                                               web_contents_.get());
@@ -918,7 +924,10 @@ TEST_F(OmniboxContextMenuControllerTest,
   controller()->SetMockTabs(mock_tabs);
 
   fake_handler.active_ = false;
-  controller()->RebuildMenu();
+  omnibox::InputState state;
+  state.allowed_input_types.push_back(
+      omnibox::InputType::INPUT_TYPE_BROWSER_TAB);
+  controller()->OnGetInputState(state);
 
   ui::SimpleMenuModel* submenu = controller()->shared_tabs_menu_model();
   ASSERT_TRUE(submenu);
@@ -951,7 +960,7 @@ TEST_F(OmniboxContextMenuControllerTest,
       "WebUIOmniboxAimPopup:Omnibox_ShowContextMenuHeaders/false,"
       "ContextualTasksContext<ContextualTasksContextStudy."
       "ContextualTasksContextGroup:ContextualTasksContextSmartTabSharing/true",
-      "AimUsePecApi");
+      /*disable_features=*/"");
   ASSERT_FALSE(omnibox::kShowContextMenuHeaders.Get());
 
   FakeContextualSearchboxHandler fake_handler(profile_.get(),
@@ -967,7 +976,10 @@ TEST_F(OmniboxContextMenuControllerTest,
   controller()->SetMockTabs(mock_tabs);
 
   fake_handler.active_ = false;
-  controller()->RebuildMenu();
+  omnibox::InputState state;
+  state.allowed_input_types.push_back(
+      omnibox::InputType::INPUT_TYPE_BROWSER_TAB);
+  controller()->OnGetInputState(state);
 
   ui::SimpleMenuModel* submenu = controller()->shared_tabs_menu_model();
   ASSERT_TRUE(submenu);
@@ -983,10 +995,9 @@ TEST_F(OmniboxContextMenuControllerTest,
 TEST_F(OmniboxContextMenuControllerTest,
        SmartTabSharingToggleLayoutWhenDisabled) {
   base::test::ScopedFeatureList feature_list;
-  feature_list.InitWithFeatures(
-      {omnibox::kContextManagementInComposebox,
-       omnibox::kContextManagementInOmnibox},
-      {contextual_tasks::kContextualTasksContext, omnibox::kAimUsePecApi});
+  feature_list.InitWithFeatures({omnibox::kContextManagementInComposebox,
+                                 omnibox::kContextManagementInOmnibox},
+                                {contextual_tasks::kContextualTasksContext});
 
   FakeContextualSearchboxHandler fake_handler(profile_.get(),
                                               web_contents_.get());
@@ -1002,7 +1013,10 @@ TEST_F(OmniboxContextMenuControllerTest,
   controller()->SetMockTabs(mock_tabs);
 
   // Rebuild menu
-  controller()->RebuildMenu();
+  omnibox::InputState state;
+  state.allowed_input_types.push_back(
+      omnibox::InputType::INPUT_TYPE_BROWSER_TAB);
+  controller()->OnGetInputState(state);
 
   // 1. Verify: Toggle is NOT in main menu
   EXPECT_FALSE(controller()
@@ -1029,7 +1043,7 @@ TEST_F(OmniboxContextMenuControllerTest,
   base::test::ScopedFeatureList feature_list;
   feature_list.InitWithFeatures({omnibox::kContextManagementInComposebox,
                                  omnibox::kContextManagementInOmnibox},
-                                {omnibox::kAimUsePecApi});
+                                /*disabled_features=*/{});
 
   FakeContextualSearchboxHandler fake_handler(profile_.get(),
                                               web_contents_.get());
@@ -1045,7 +1059,10 @@ TEST_F(OmniboxContextMenuControllerTest,
 
   // Disable tab context.
   controller()->SetTabContextEnabled(false);
-  controller()->RebuildMenu();
+  omnibox::InputState state;
+  state.allowed_input_types.push_back(
+      omnibox::InputType::INPUT_TYPE_BROWSER_TAB);
+  controller()->OnGetInputState(state);
 
   // Verify submenu is present.
   EXPECT_NE(std::nullopt, controller()->menu_model()->GetIndexOfCommandId(
@@ -1147,39 +1164,7 @@ TEST_F(OmniboxContextMenuControllerTest,
   EXPECT_EQ(expected_icon_url, attachment->icon_url);
 }
 
-TEST_F(OmniboxContextMenuControllerTest, BuildMenu_IsIdempotent_LegacyApi) {
-  base::test::ScopedFeatureList feature_list;
-  feature_list.InitAndDisableFeature(omnibox::kAimUsePecApi);
-
-  std::vector<OmniboxContextMenuController::TabInfo> mock_tabs;
-  OmniboxContextMenuController::TabInfo tab1;
-  tab1.tab_id = 1;
-  tab1.title = u"Tab 1";
-  tab1.url = GURL("https://example.com/1");
-  mock_tabs.push_back(tab1);
-
-  OmniboxContextMenuController::TabInfo tab2;
-  tab2.tab_id = 2;
-  tab2.title = u"Tab 2";
-  tab2.url = GURL("https://example.com/2");
-  mock_tabs.push_back(tab2);
-
-  // Set mock tabs after construction and build the initial menu with them.
-  controller()->SetMockTabs(mock_tabs);
-  controller()->BuildMenu();
-
-  size_t initial_count = controller()->menu_model()->GetItemCount();
-  EXPECT_GT(initial_count, 0u);
-
-  // Calling BuildMenu again should reset and rebuild without duplicating items.
-  controller()->BuildMenu();
-  EXPECT_EQ(controller()->menu_model()->GetItemCount(), initial_count);
-
-  controller()->BuildMenu();
-  EXPECT_EQ(controller()->menu_model()->GetItemCount(), initial_count);
-}
-
-TEST_F(OmniboxContextMenuControllerTest, BuildMenu_IsIdempotent_PecApi) {
+TEST_F(OmniboxContextMenuControllerTest, BuildMenu_IsIdempotent) {
   base::test::ScopedFeatureList feature_list;
   feature_list.InitWithFeatures(
       {omnibox::kAimUsePecApi, omnibox::kContextManagementInComposebox,
