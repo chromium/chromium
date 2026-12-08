@@ -1008,7 +1008,8 @@ std::optional<FeatureConfig> GetClientSideFeatureConfig(
 
   if (kIPHFuseboxPlusButtonHintFeature.name == feature->name) {
     // Shows the IPH callout on the fusebox (+) button for users who have
-    // not yet engaged with the fusebox attachment menu.
+    // not yet engaged with the fusebox attachment menu (at most 3 times in
+    // its lifetime, with a 7-day cooldown between impressions).
     FeatureConfig config;
     config.valid = true;
     config.availability = kAlwaysAvailable;
@@ -1016,6 +1017,9 @@ std::optional<FeatureConfig> GetClientSideFeatureConfig(
     config.trigger = EventConfig(
         "fusebox_plus_button_hint_trigger", Comparator(LESS_THAN, 3),
         /*window=*/k10YearsInDays, /*storage=*/k10YearsInDays);
+    config.event_configs.insert(
+        EventConfig("fusebox_plus_button_hint_trigger", Comparator(EQUAL, 0),
+                    /*window=*/7, /*storage=*/k10YearsInDays));
     config.used =
         EventConfig("fusebox_attachment_popup_used", Comparator(EQUAL, 0),
                     /*window=*/k10YearsInDays, /*storage=*/k10YearsInDays);
@@ -1897,7 +1901,8 @@ std::optional<FeatureConfig> GetClientSideFeatureConfig(
   }
   if (kIPHTabPickerSelectTabsFeature.name == feature->name) {
     // Shows an educational callout inside the Tab Picker prompting first-time
-    // users to select one or more tabs to attach to their query.
+    // users to select one or more tabs to attach to their query (at most 3
+    // times in its lifetime, with a 7-day cooldown between impressions).
     FeatureConfig config;
     config.valid = true;
     config.availability = kAlwaysAvailable;
@@ -1905,6 +1910,9 @@ std::optional<FeatureConfig> GetClientSideFeatureConfig(
     config.trigger = EventConfig("tab_picker_select_tabs_iph_triggered",
                                  Comparator(LESS_THAN, 3), kMaxStoragePeriod,
                                  kMaxStoragePeriod);
+    config.event_configs.insert(EventConfig(
+        "tab_picker_select_tabs_iph_triggered", Comparator(EQUAL, 0),
+        /*window=*/7, /*storage=*/kMaxStoragePeriod));
     config.used =
         EventConfig("fusebox_tab_picker_tab_attached", Comparator(EQUAL, 0),
                     kMaxStoragePeriod, kMaxStoragePeriod);
