@@ -324,6 +324,35 @@ TEST_P(MediaStreamCaptureIndicatorObserverMethodTest, StopMediaCapturing) {
   ::testing::Mock::VerifyAndClear(observer());
 }
 
+TEST_P(MediaStreamCaptureIndicatorObserverMethodTest,
+       StopMediaCapturingWithNullStopCallback) {
+  const ObserverMethodTestParam& param = GetParam();
+  const auto media_type =
+      MediaStreamCaptureIndicator::GetMediaType(param.stream_type);
+  content::WebContents* source = web_contents();
+
+  std::unique_ptr<content::MediaStreamUI> ui =
+      indicator()->RegisterMediaStream(source, CreateFakeDevice(param));
+
+  (observer()->*(param.observer_method))(source, true);
+  ui->OnStarted(base::RepeatingClosure(),
+                content::MediaStreamUI::SourceCallback(),
+                /*label=*/std::string(), /*screen_capture_ids=*/{},
+                content::MediaStreamUI::StateChangeCallback());
+  EXPECT_TRUE((indicator()->*(param.accessor_method))(web_contents()));
+  ::testing::Mock::VerifyAndClear(observer());
+
+  // StopMediaCapturing should safely skip a null stop_callback without
+  // crashing and leave the indicator active until |ui| is destroyed.
+  indicator()->StopMediaCapturing(source, media_type);
+  EXPECT_TRUE((indicator()->*(param.accessor_method))(web_contents()));
+
+  (observer()->*(param.observer_method))(source, false);
+  ui.reset();
+  EXPECT_FALSE((indicator()->*(param.accessor_method))(web_contents()));
+  ::testing::Mock::VerifyAndClear(observer());
+}
+
 TEST_P(MediaStreamCaptureIndicatorObserverMethodTest, CloseActiveWebContents) {
   const ObserverMethodTestParam& param = GetParam();
   content::WebContents* source = web_contents();
