@@ -265,12 +265,13 @@ source_set("gemini_actuation_policy_checker") {
     "//base",
     "//components/policy/core/browser",
     "//components/prefs",
+    "//components/signin/public/identity_manager",
     "//ios/chrome/browser/intelligence/actor/public:enterprise_policy_checker",
   ]
   deps = [
     "//components/policy/core/common",
     "//components/signin/public/base",
-    "//components/signin/public/identity_manager",
+    "//ios/chrome/browser/intelligence/bwg/utils:feature_availability",
     "//ios/chrome/browser/intelligence/features",
     "//ios/chrome/browser/shared/model/prefs:pref_names",
     "//url",

@@ -565,17 +565,33 @@ bool ActorDisablesInputDuringActuation() {
 const char kActorToolsEnabledByDefaultForEnterpriseParam[] =
     "EnabledByDefaultForEnterprise";
 
-// Mirrors the desktop `kGlicActorEnterprisePrefDefault` parameter in
-// chrome/common/chrome_features.cc. Its forced-disabled state is not needed
-// here while `kActorTools` is disabled by default.
+// Mirrors the enabled/disabled defaults of desktop's
+// `kGlicActorEnterprisePrefDefault` parameter in
+// chrome/common/chrome_features.cc. The forced-disabled state is a separate
+// parameter on `kActorTools` so existing Finch configs setting
+// `EnabledByDefaultForEnterprise` remain compatible.
 BASE_FEATURE_PARAM(bool,
                    kActorEnabledByDefaultForEnterprise,
                    &kActorTools,
                    kActorToolsEnabledByDefaultForEnterpriseParam,
                    false);
 
+const char kActorToolsForceDisabledForEnterpriseParam[] =
+    "ForceDisabledForEnterprise";
+
+BASE_FEATURE_PARAM(bool,
+                   kActorForceDisabledForEnterprise,
+                   &kActorTools,
+                   kActorToolsForceDisabledForEnterpriseParam,
+                   false);
+
+bool IsActorForceDisabledForEnterprise() {
+  return IsActorEnabled() && kActorForceDisabledForEnterprise.Get();
+}
+
 bool IsActorEnabledByDefaultForEnterprise() {
-  return IsActorEnabled() && kActorEnabledByDefaultForEnterprise.Get();
+  return IsActorEnabled() && !kActorForceDisabledForEnterprise.Get() &&
+         kActorEnabledByDefaultForEnterprise.Get();
 }
 
 BASE_FEATURE(kActorSuppressDialogs, base::FEATURE_ENABLED_BY_DEFAULT);

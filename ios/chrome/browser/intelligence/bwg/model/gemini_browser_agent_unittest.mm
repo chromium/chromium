@@ -12,6 +12,7 @@
 #import <string_view>
 
 #import "base/apple/foundation_util.h"
+#import "base/check.h"
 #import "base/functional/bind.h"
 #import "base/run_loop.h"
 #import "base/strings/stringprintf.h"
@@ -31,6 +32,9 @@
 #import "components/policy/core/common/management/scoped_management_service_override_for_testing.h"
 #import "components/signin/public/base/consent_level.h"
 #import "components/signin/public/base/signin_metrics.h"
+#import "components/signin/public/identity_manager/account_capabilities_test_mutator.h"
+#import "components/signin/public/identity_manager/account_info.h"
+#import "components/signin/public/identity_manager/identity_test_utils.h"
 #import "components/signin/public/identity_manager/primary_account_change_event.h"
 #import "components/sync_preferences/testing_pref_service_syncable.h"
 #import "ios/chrome/browser/favicon/model/favicon_service_factory.h"
@@ -123,6 +127,19 @@ constexpr char kLiveDormantReasonHistogram[] = "IOS.Gemini.Live.DormantReason";
 // Policy integer values for `prefs::kGeminiActOnWebSettings`.
 constexpr int kGeminiActOnWebSettingsEnabled = 0;
 constexpr int kGeminiActOnWebSettingsDisabled = 1;
+
+// Updates `can_use_model_execution_features` on the primary signed-in account
+// of `identity_manager`. Assumes `identity_manager` is non-null and signed in.
+void SetModelExecutionCapability(signin::IdentityManager* identity_manager,
+                                 bool enabled) {
+  CHECK(identity_manager);
+  AccountInfo account_info = identity_manager->FindExtendedAccountInfo(
+      identity_manager->GetPrimaryAccountInfo(signin::ConsentLevel::kSignin));
+  CHECK(!account_info.IsEmpty());
+  AccountCapabilitiesTestMutator mutator(&account_info);
+  mutator.set_can_use_model_execution_features(enabled);
+  signin::UpdateAccountInfoForAccount(identity_manager, account_info);
+}
 
 // Test web state that allows intercepting TakeSnapshot calls.
 class TestWebState : public web::FakeWebState {
@@ -2159,6 +2176,8 @@ class GeminiBrowserAgentActuationTest : public PlatformTest {
         ->AddIdentity(identity);
     AuthenticationServiceFactory::GetForProfile(profile_)->SignIn(
         identity, signin_metrics::AccessPoint::kStartPage);
+    SetModelExecutionCapability(IdentityManagerFactory::GetForProfile(profile_),
+                                true);
 
     ios::provider::ResetGemini();
     browser_ = CreateBrowserWithGeminiBrowserAgent();
@@ -2263,4 +2282,17 @@ TEST_F(GeminiBrowserAgentActuationTest,
 
   ASSERT_TRUE(ios::provider::GetLastStartupConfiguration());
   EXPECT_FALSE(IsActuationModeEnabled());
+}
+
+// Tests that Gemini is configured again when the primary account's adult
+// model-execution capability changes.
+TEST_F(GeminiBrowserAgentActuationTest,
+       UpdatesActuationModeWhenModelExecutionCapabilityChanges) {
+  signin::IdentityManager* identity_manager =
+      IdentityManagerFactory::GetForProfile(profile_);
+  SetModelExecutionCapability(identity_manager, false);
+  EXPECT_FALSE(IsActuationModeEnabled());
+
+  SetModelExecutionCapability(identity_manager, true);
+  EXPECT_TRUE(IsActuationModeEnabled());
 }

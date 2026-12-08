@@ -262,6 +262,16 @@ extern const char kActorToolsEnabledByDefaultForEnterpriseParam[];
 // users.
 bool IsActorEnabledByDefaultForEnterprise();
 
+// Feature parameter for `kActorTools` that force-disables enterprise web
+// actuation, overriding both `kActorToolsEnabledByDefaultForEnterpriseParam`
+// and an explicit admin `GeminiActOnWebSettings` enable policy without
+// affecting unmanaged consumer accounts.
+extern const char kActorToolsForceDisabledForEnterpriseParam[];
+
+// Returns whether enterprise web actuation is force-disabled via feature
+// parameter.
+bool IsActorForceDisabledForEnterprise();
+
 // Feature flag controlling Actor origin gating.
 BASE_DECLARE_FEATURE(kActorOriginGating);
 
