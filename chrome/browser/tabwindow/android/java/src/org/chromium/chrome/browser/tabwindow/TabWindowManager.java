@@ -251,6 +251,12 @@ public interface TabWindowManager {
     /** Returns whether the tab with the given id can safely be deleted. */
     boolean canTabThumbnailBeDeleted(@TabId int tabId);
 
+    /**
+     * Returns whether tab state and thumbnail cleanup can safely run (archived tab model
+     * initialized and no window recreation or reload pending).
+     */
+    boolean isCleanupReady();
+
     /** Sets the given archived {@link TabModelSelector} singleton instance. */
     void setArchivedTabModelSelector(@Nullable TabModelSelector archivedTabModelSelector);
 

@@ -2315,6 +2315,56 @@ public class TabWindowManagerImplUnitTest {
     }
 
     @Test
+    public void testIsCleanupReady() {
+        // False while archived selector is missing or uninitialized.
+        assertFalse(mSubject.isCleanupReady());
+
+        MockTabModelSelector archivedSelector =
+                new MockTabModelSelector(
+                        mProfile, mIncognitoProfile, 0, 0, null, TabModelType.ARCHIVED);
+        mSubject.setArchivedTabModelSelector(archivedSelector);
+        assertFalse(mSubject.isCleanupReady());
+
+        ActivityController<Activity> activityController0 = createActivity();
+        MockTabModelSelector selector0 = requestMockSelector(activityController0.get(), 0);
+        assertFalse(mSubject.isCleanupReady());
+
+        // False while a window selector is uninitialized even after archive initializes.
+        archivedSelector.markTabStateInitialized();
+        assertFalse(mSubject.isCleanupReady());
+
+        // True once all selectors are initialized and no recreation is pending.
+        selector0.markTabStateInitialized();
+        assertTrue(mSubject.isCleanupReady());
+
+        // False while a window recreation timer is pending (Activity#recreate()).
+        activityController0.recreate();
+        ShadowLooper.runUiThreadTasks();
+        assertFalse(mSubject.isCleanupReady());
+
+        // False while the recreated window selector is uninitialized; true once initialized.
+        MockTabModelSelector recreatedSelector0 = requestMockSelector(activityController0.get(), 0);
+        assertFalse(mSubject.isCleanupReady());
+        recreatedSelector0.markTabStateInitialized();
+        assertTrue(mSubject.isCleanupReady());
+
+        // False while a recreation timer triggered by notifyActivityRecreating() is pending.
+        mSubject.notifyActivityRecreating(activityController0.get());
+        destroyActivity(activityController0);
+        ShadowLooper.runUiThreadTasks();
+        assertFalse(mSubject.isCleanupReady());
+
+        ActivityController<Activity> activityController1 = createActivity();
+        MockTabModelSelector replacementSelector0 =
+                requestMockSelector(activityController1.get(), 0);
+        assertFalse(mSubject.isCleanupReady());
+        replacementSelector0.markTabStateInitialized();
+        assertTrue(mSubject.isCleanupReady());
+
+        destroyActivity(activityController1);
+    }
+
+    @Test
     public void
             testStaggeredMultiWindowRecreation_TransitionsExpiredWindowThenResetsOnLastExpiry() {
         MockTabModelSelector archivedSelector = setupRecreateSubject();

@@ -675,22 +675,21 @@ public class TabWindowManagerImpl implements TabWindowManager {
 
     @Override
     public boolean canTabStateBeDeleted(@TabId int tabId) {
-        boolean isPossiblyAnArchivedTab = isPossiblyAnArchivedTab();
         RecordHistogram.recordBooleanHistogram(
-                "Tabs.TabStateCleanupAbortedByArchive", isPossiblyAnArchivedTab);
-        return !isPossiblyAnArchivedTab
-                && !hasPendingWindowRecreationOrReload()
-                && getTabByIdInternal(tabId) == null;
+                "Tabs.TabStateCleanupAbortedByArchive", isPossiblyAnArchivedTab());
+        return isCleanupReady() && getTabByIdInternal(tabId) == null;
     }
 
     @Override
     public boolean canTabThumbnailBeDeleted(@TabId int tabId) {
-        boolean isPossiblyAnArchivedTab = isPossiblyAnArchivedTab();
         RecordHistogram.recordBooleanHistogram(
-                "Tabs.TabThumbnailCleanupAbortedByArchive", isPossiblyAnArchivedTab);
-        return !isPossiblyAnArchivedTab
-                && !hasPendingWindowRecreationOrReload()
-                && getTabByIdInternal(tabId) == null;
+                "Tabs.TabThumbnailCleanupAbortedByArchive", isPossiblyAnArchivedTab());
+        return isCleanupReady() && getTabByIdInternal(tabId) == null;
+    }
+
+    @Override
+    public boolean isCleanupReady() {
+        return !isPossiblyAnArchivedTab() && !hasPendingWindowRecreationOrReload();
     }
 
     @Override

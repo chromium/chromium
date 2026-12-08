@@ -7236,6 +7236,36 @@ chromium-metrics-reviews@google.com.
   </summary>
 </histogram>
 
+<histogram name="Android.ThumbnailCache.Disk.OrphanFileCount" units="files"
+    expires_after="2027-12-01">
+  <owner>hitarthkothari@google.com</owner>
+  <owner>clank-tab-dev@google.com</owner>
+  <summary>
+    Records the number of orphaned tab thumbnail files (both ETC1 and JPEG)
+    eligible for deletion whenever TabbedModeTabPersistencePolicy runs
+    persistent-data cleanup (on startup tab-restore completion and permanent
+    window deletion via cleanupInstanceState()) with an initialized,
+    non-destroyed TabContentManager attached. Recorded only when
+    TabWindowManager#isCleanupReady() is true (archived and window tab model
+    selectors initialized and no window recreation pending).
+  </summary>
+</histogram>
+
+<histogram name="Android.ThumbnailCache.Disk.TotalFileCount" units="files"
+    expires_after="2027-12-01">
+  <owner>hitarthkothari@google.com</owner>
+  <owner>clank-tab-dev@google.com</owner>
+  <summary>
+    Records the total number of tab thumbnail files (both ETC1 and JPEG) found
+    on disk whenever TabbedModeTabPersistencePolicy runs persistent-data cleanup
+    (on startup tab-restore completion and permanent window deletion via
+    cleanupInstanceState()) with an initialized, non-destroyed TabContentManager
+    attached. Recorded only when TabWindowManager#isCleanupReady() is true
+    (archived and window tab model selectors initialized and no window
+    recreation pending).
+  </summary>
+</histogram>
+
 <histogram name="Android.ThumbnailCache.InMemoryCacheEntries"
     units="thumbnails" expires_after="2027-07-07">
   <owner>ckitagawa@chromium.org</owner>
