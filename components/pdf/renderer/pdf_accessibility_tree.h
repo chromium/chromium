@@ -10,6 +10,8 @@
 #include <optional>
 #include <vector>
 
+#include "base/callback_list.h"
+#include "base/functional/callback_forward.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/weak_ptr.h"
 #include "components/pdf/common/pdf_accessibility.mojom.h"
@@ -149,7 +151,7 @@ class PdfAccessibilityTree : public ui::AXTreeSource<const ui::AXNode*,
 
   // content::RenderFrameObserver:
   void AccessibilityModeChanged(const ui::AXMode& mode) override;
-  void OnDestruct() override {}
+  void OnDestruct() override;
 
   // blink::WebLocalFrameObserver:
   void OnFrameDetached() override {}
@@ -182,12 +184,14 @@ class PdfAccessibilityTree : public ui::AXTreeSource<const ui::AXNode*,
   void DoSetAccessibilityViewportInfo(
       const chrome_pdf::AccessibilityViewportInfo& viewport_info);
   void DoSetAccessibilityDocInfo(
-      std::unique_ptr<chrome_pdf::AccessibilityDocInfo> doc_info);
+      std::unique_ptr<chrome_pdf::AccessibilityDocInfo> doc_info,
+      uint64_t doc_info_generation);
   void DoSetAccessibilityPageInfo(
       const chrome_pdf::AccessibilityPageInfo& page_info,
       const std::vector<chrome_pdf::AccessibilityTextRunInfo>& text_runs,
       const std::vector<chrome_pdf::AccessibilityCharInfo>& chars,
-      const chrome_pdf::AccessibilityPageObjects& page_objects);
+      const chrome_pdf::AccessibilityPageObjects& page_objects,
+      uint64_t doc_info_generation);
 
   // Given a 0-based page index and 0-based character index within a page,
   // find the node ID of the associated static text AXNode, and the character
@@ -232,6 +236,13 @@ class PdfAccessibilityTree : public ui::AXTreeSource<const ui::AXNode*,
 
   void ResetStatusNodeAttributes();
 
+  void PostAfterAXLayoutClean(base::OnceClosure callback);
+  void ClearPendingAccessibilityReload();
+  void CancelPendingAsyncUpdates();
+  void SchedulePendingAccessibilityLoad(bool reload);
+  void OnAccessibilityTreeSerialized();
+  void RetryPendingAccessibilityLoad();
+
   // Handles an accessibility change only if there is a valid
   // `RenderAccessibility` for the frame. `LoadAccessibility()` will be
   // triggered in `PdfViewWebPlugin` when `always_load_or_reload_accessibility`
@@ -242,19 +253,14 @@ class PdfAccessibilityTree : public ui::AXTreeSource<const ui::AXNode*,
   // contents.
   void MarkPluginContainerDirty();
 
-  // Let our dependent objects know about our lifetime; `set_this`, if true,
-  // sets `this` in our dependents; nullptr otherwise.
-  // Returns true on successful update.
+  // Let our dependent objects know about our lifetime. When `set_this` is true,
+  // attaches `this` to both dependent objects and returns true on success.
+  // When `set_this` is false, detaches `this` from them and returns false.
   bool UpdateDependentObjects(bool set_this);
 
   void BindAccessibilityImageProvider(
       mojo::PendingAssociatedReceiver<mojom::PdfAccessibilityImageProvider>
           receiver);
-
-  // Returns a weak pointer for an instance of this class.
-  base::WeakPtr<PdfAccessibilityTree> GetWeakPtr() {
-    return weak_ptr_factory_.GetWeakPtr();
-  }
 
   ui::AXTreeData tree_data_;
   ui::AXTree tree_;
@@ -343,9 +349,31 @@ class PdfAccessibilityTree : public ui::AXTreeSource<const ui::AXNode*,
   bool had_image_only_page_ = false;
 #endif  // BUILDFLAG(ENABLE_SCREEN_AI_SERVICE)
 
+  // Monotonic load generation incremented in SetAccessibilityDocInfo() and
+  // recorded when DoSetAccessibilityDocInfo() applies it, so stale PageInfo
+  // callbacks from an older or dropped DocInfo are ignored.
+  uint64_t issued_doc_info_generation_ = 0;
+  uint64_t applied_doc_info_generation_ = 0;
+
+  // Pending load/reload when the plugin container is not yet in the AX tree
+  // (e.g. display:none/aria-modal). True => LoadOrReloadAccessibility().
+  std::optional<bool> pending_accessibility_reload_;
+  base::CallbackListSubscription serialization_observer_subscription_;
+
   mojo::AssociatedReceiver<mojom::PdfAccessibilityImageProvider>
       image_provider_receiver_{this};
 
+  // Cancellable weak pointer factories: kept separate from `weak_ptr_factory_`
+  // so cancelling queued async updates, retries, or status resets never
+  // invalidates object-lifetime weak pointers (e.g.
+  // mojom::PdfAccessibilityImageProvider). `retry_weak_ptr_factory_` also
+  // tracks whether a pending reload retry task is in flight so dropped
+  // callbacks automatically unblock future retries.
+  base::WeakPtrFactory<PdfAccessibilityTree> async_updates_weak_ptr_factory_{
+      this};
+  base::WeakPtrFactory<PdfAccessibilityTree> retry_weak_ptr_factory_{this};
+  base::WeakPtrFactory<PdfAccessibilityTree> status_reset_weak_ptr_factory_{
+      this};
   base::WeakPtrFactory<PdfAccessibilityTree> weak_ptr_factory_{this};
 };
 

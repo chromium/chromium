@@ -39,14 +39,15 @@ bool IsDocumentLayoutCleanInternal(const Document& doc,
          !layout_view->DescendantNeedsPaintPropertyUpdate();
 }
 
-FrameTreeState GetFrameTreeState(const AXObjectCacheImpl& cache,
+FrameTreeState GetFrameTreeState(const Document& doc,
+                                 const AXObjectCacheImpl* cache,
                                  bool check_invalidation_disallowed = true) {
-  const LocalFrame* frame = cache.GetDocument().GetFrame();
-  const LocalFrameView* main_view = cache.GetDocument().View();
+  const LocalFrame* frame = doc.GetFrame();
+  const LocalFrameView* main_view = doc.View();
   if (!frame || !main_view) {
     return FrameTreeState::kDetached;
   }
-  bool clean = !main_view->IsUpdatingLifecycle();
+  bool clean = true;
   for (const LocalFrame* curr = frame; curr;
        curr = DynamicTo<LocalFrame>(curr->Tree().Parent())) {
     const LocalFrameView* view = curr->View();
@@ -59,8 +60,11 @@ FrameTreeState GetFrameTreeState(const AXObjectCacheImpl& cache,
       clean = false;
     }
   }
-  if (clean) {
-    if (const Document* popup_doc = cache.GetPopupDocumentIfShowing();
+  if (clean && main_view->IsUpdatingLifecycle()) {
+    clean = false;
+  }
+  if (clean && cache) {
+    if (const Document* popup_doc = cache->GetPopupDocumentIfShowing();
         popup_doc && (!IsDocumentLayoutCleanInternal(
                           *popup_doc, check_invalidation_disallowed) ||
                       popup_doc->View()->IsUpdatingLifecycle())) {
@@ -89,9 +93,17 @@ bool AXPostLayoutCallbackQueue::IsDocumentLayoutClean(const Document& doc) {
 }
 
 // static
+bool AXPostLayoutCallbackQueue::IsFrameTreeLayoutClean(const Document& doc) {
+  return GetFrameTreeState(
+             doc, To<AXObjectCacheImpl>(doc.ExistingAXObjectCache())) ==
+         FrameTreeState::kCleanLayout;
+}
+
+// static
 bool AXPostLayoutCallbackQueue::IsFrameTreeLayoutClean(
     const AXObjectCacheImpl& cache) {
-  return GetFrameTreeState(cache) == FrameTreeState::kCleanLayout;
+  return GetFrameTreeState(cache.GetDocument(), &cache) ==
+         FrameTreeState::kCleanLayout;
 }
 
 void AXPostLayoutCallbackQueue::Enqueue(base::OnceClosure callback,
@@ -115,7 +127,8 @@ void AXPostLayoutCallbackQueue::DidFinishPostLifecycleSteps(
   // observers, so ignore InvalidationDisallowed() here; PostDrainTask() runs
   // asynchronously after the scope exits and Drain() re-checks full IsReady().
   if (!view.IsDisplayLockThrottled() &&
-      GetFrameTreeState(*cache_, /*check_invalidation_disallowed=*/false) !=
+      GetFrameTreeState(cache_->GetDocument(), cache_.Get(),
+                        /*check_invalidation_disallowed=*/false) !=
           FrameTreeState::kDetached &&
       (HasUnthrottled() || IsReady(/*allow_unthrottle=*/false,
                                    /*check_invalidation_disallowed=*/false))) {
@@ -176,7 +189,8 @@ bool AXPostLayoutCallbackQueue::IsReady(
       cache_->lifecycle().GetState() !=
           AXObjectCacheLifecycle::kDeferTreeUpdates ||
       cache_->IsFrozen() || cache_->IsDirty() ||
-      GetFrameTreeState(*cache_, check_invalidation_disallowed) !=
+      GetFrameTreeState(cache_->GetDocument(), cache_.Get(),
+                        check_invalidation_disallowed) !=
           FrameTreeState::kCleanLayout) {
     return false;
   }
@@ -200,8 +214,9 @@ void AXPostLayoutCallbackQueue::Schedule(bool after_flush,
   Page* page = cache_->GetDocument().GetPage();
   CHECK(view && page);
 
-  const FrameTreeState frame_state = GetFrameTreeState(
-      *cache_, /*check_invalidation_disallowed=*/!in_post_lifecycle);
+  const FrameTreeState frame_state =
+      GetFrameTreeState(cache_->GetDocument(), cache_.Get(),
+                        /*check_invalidation_disallowed=*/!in_post_lifecycle);
   const bool blocked_by_lock_or_detach =
       view->IsDisplayLockThrottled() ||
       frame_state == FrameTreeState::kDetached;
@@ -260,12 +275,15 @@ bool AXPostLayoutCallbackQueue::FlushUnthrottled() {
            cache_->CanProcessPostLayoutCallbacks() && !cache_->IsFrozen() &&
            !cache_->GetDocument().View()->IsDisplayLockThrottled();
   };
-  const FrameTreeState state = GetFrameTreeState(*cache_);
+  const FrameTreeState state =
+      GetFrameTreeState(cache_->GetDocument(), cache_.Get());
   if (!can_flush(state) ||
       !cache_->FlushLifecycleAndCommitAXUpdates(
           /*update_lifecycles=*/state != FrameTreeState::kCleanLayout,
-          /*commit_when_in_flight=*/false,
-          [&] { return can_flush(GetFrameTreeState(*cache_)); })) {
+          /*commit_when_in_flight=*/false, [&] {
+            return can_flush(
+                GetFrameTreeState(cache_->GetDocument(), cache_.Get()));
+          })) {
     return false;
   }
   flush_on_drain_ = false;

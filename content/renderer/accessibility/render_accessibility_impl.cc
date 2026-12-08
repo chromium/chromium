@@ -13,8 +13,11 @@
 #include "base/check.h"
 #include "base/debug/crash_logging.h"
 #include "base/functional/bind.h"
+#include "base/functional/callback.h"
+#include "base/location.h"
 #include "base/metrics/histogram_macros.h"
 #include "base/task/common/task_annotator.h"
+#include "base/task/single_thread_task_runner.h"
 #include "base/timer/elapsed_timer.h"
 #include "build/build_config.h"
 #include "content/public/renderer/render_thread.h"
@@ -123,6 +126,7 @@ RenderAccessibilityImpl::~RenderAccessibilityImpl() {
 
 void RenderAccessibilityImpl::DidCreateNewDocument() {
   weak_factory_for_actions_.InvalidateWeakPtrs();
+  weak_factory_for_serialization_observers_.InvalidateWeakPtrs();
   const WebDocument& document = GetMainDocument();
   DCHECK(!document.IsNull());
   ax_context_ = std::make_unique<WebAXContext>(document, accessibility_mode_);
@@ -152,6 +156,7 @@ void RenderAccessibilityImpl::DidCommitProvisionalLoad(
   ax_context_->OnSerializationCancelled();
   weak_factory_for_pending_events_.InvalidateWeakPtrs();
   weak_factory_for_actions_.InvalidateWeakPtrs();
+  weak_factory_for_serialization_observers_.InvalidateWeakPtrs();
 
   loading_stage_ = LoadingStage::kPreload;
 }
@@ -636,12 +641,26 @@ bool RenderAccessibilityImpl::SendAccessibilitySerialization(
     MaybeSendUKM();
   }
 
+  if (!serialization_observers_.empty() &&
+      !weak_factory_for_serialization_observers_.HasWeakPtrs()) {
+    render_frame_->GetTaskRunner(blink::TaskType::kInternalDefault)
+        ->PostTask(FROM_HERE,
+                   base::BindOnce(
+                       &RenderAccessibilityImpl::NotifySerializationObservers,
+                       weak_factory_for_serialization_observers_.GetWeakPtr()));
+  }
+
   return true;
 }
 
 void RenderAccessibilityImpl::OnSerializationReceived() {
   DCHECK(ax_context_);
   ax_context_->OnSerializationReceived();
+}
+
+void RenderAccessibilityImpl::NotifySerializationObservers() {
+  weak_factory_for_serialization_observers_.InvalidateWeakPtrs();
+  serialization_observers_.Notify();
 }
 
 void RenderAccessibilityImpl::OnGetImageData(const ui::AXActionTarget* target,
@@ -695,6 +714,12 @@ void RenderAccessibilityImpl::ConnectionClosed() {
 void RenderAccessibilityImpl::SetPluginAXTreeActionTargetAdapter(
     PluginAXTreeActionTargetAdapter* adapter) {
   plugin_action_target_adapter_ = adapter;
+}
+
+base::CallbackListSubscription
+RenderAccessibilityImpl::AddSerializationObserver(
+    base::RepeatingClosure callback) {
+  return serialization_observers_.Add(std::move(callback));
 }
 
 void RenderAccessibilityImpl::MaybeSendUKM() {

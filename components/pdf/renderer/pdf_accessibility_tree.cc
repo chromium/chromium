@@ -40,6 +40,7 @@
 #include "pdf/pdf_accessibility_action_handler.h"
 #include "pdf/pdf_accessibility_image_fetcher.h"
 #include "third_party/blink/public/common/associated_interfaces/associated_interface_registry.h"
+#include "third_party/blink/public/web/web_document.h"
 #include "third_party/blink/public/web/web_element.h"
 #include "third_party/blink/public/web/web_local_frame.h"
 #include "third_party/blink/public/web/web_plugin_container.h"
@@ -468,10 +469,9 @@ void PdfAccessibilityTree::SetAccessibilityViewportInfo(
     chrome_pdf::AccessibilityViewportInfo viewport_info) {
   // This call may trigger layout, and ultimately self-deletion; see
   // crbug.com/1274376 for details.
-  base::SingleThreadTaskRunner::GetCurrentDefault()->PostTask(
-      FROM_HERE,
-      base::BindOnce(&PdfAccessibilityTree::DoSetAccessibilityViewportInfo,
-                     GetWeakPtr(), std::move(viewport_info)));
+  PostAfterAXLayoutClean(base::BindOnce(
+      &PdfAccessibilityTree::DoSetAccessibilityViewportInfo,
+      async_updates_weak_ptr_factory_.GetWeakPtr(), std::move(viewport_info)));
 }
 
 void PdfAccessibilityTree::DoSetAccessibilityViewportInfo(
@@ -484,8 +484,7 @@ void PdfAccessibilityTree::DoSetAccessibilityViewportInfo(
   offset_ = gfx::PointF(viewport_info.offset).OffsetFromOrigin();
   selection_ = viewport_info.selection;
 
-  auto obj = GetPluginContainerAXObject();
-  if (obj && tree_.size() > 1) {
+  if (tree_.size() > 1) {
     ui::AXNode* root = tree_.root();
     ui::AXNodeData root_data = root->data();
     root_data.relative_bounds.transform = MakeTransformFromViewInfo();
@@ -498,23 +497,38 @@ void PdfAccessibilityTree::DoSetAccessibilityViewportInfo(
 void PdfAccessibilityTree::SetAccessibilityDocInfo(
     std::unique_ptr<chrome_pdf::AccessibilityDocInfo> doc_info) {
   CHECK(doc_info);
+  const uint64_t generation = ++issued_doc_info_generation_;
   // This call may trigger layout, and ultimately self-deletion; see
   // crbug.com/1274376 for details.
-  base::SingleThreadTaskRunner::GetCurrentDefault()->PostTask(
-      FROM_HERE,
+  PostAfterAXLayoutClean(
       base::BindOnce(&PdfAccessibilityTree::DoSetAccessibilityDocInfo,
-                     GetWeakPtr(), std::move(doc_info)));
+                     async_updates_weak_ptr_factory_.GetWeakPtr(),
+                     std::move(doc_info), generation));
 }
 
 void PdfAccessibilityTree::DoSetAccessibilityDocInfo(
-    std::unique_ptr<chrome_pdf::AccessibilityDocInfo> doc_info) {
+    std::unique_ptr<chrome_pdf::AccessibilityDocInfo> doc_info,
+    uint64_t doc_info_generation) {
   CHECK(doc_info);
+  if (doc_info_generation != issued_doc_info_generation_) {
+    return;
+  }
   auto obj = GetPluginContainerAXObject();
   if (!obj) {
+    if (features::IsAccessibilityAsyncActionsEnabled()) {
+      SchedulePendingAccessibilityLoad(/*reload=*/true);
+    }
     return;
+  }
+  if (UpdateDependentObjects(/*set_this=*/true)) {
+    // Reattaching the plugin tree source and rebuilding from this latest
+    // DocInfo satisfies any pending reload queued by AccessibilityModeChanged()
+    // or a previously hidden container, so cancel the redundant reload.
+    ClearPendingAccessibilityReload();
   }
 
   ClearAccessibilityNodes();
+  applied_doc_info_generation_ = doc_info_generation;
   page_count_ = doc_info->page_count;
   is_tagged_ = doc_info->is_tagged;
   doc_structure_tree_root_ = std::move(doc_info->structure_tree_root);
@@ -581,13 +595,14 @@ void PdfAccessibilityTree::SetAccessibilityPageInfo(
     std::vector<chrome_pdf::AccessibilityTextRunInfo> text_runs,
     std::vector<chrome_pdf::AccessibilityCharInfo> chars,
     chrome_pdf::AccessibilityPageObjects page_objects) {
+  const uint64_t generation = issued_doc_info_generation_;
   // This call may trigger layout, and ultimately self-deletion; see
   // crbug.com/1274376 for details.
-  base::SingleThreadTaskRunner::GetCurrentDefault()->PostTask(
-      FROM_HERE,
+  PostAfterAXLayoutClean(
       base::BindOnce(&PdfAccessibilityTree::DoSetAccessibilityPageInfo,
-                     GetWeakPtr(), std::move(page_info), std::move(text_runs),
-                     std::move(chars), std::move(page_objects)));
+                     async_updates_weak_ptr_factory_.GetWeakPtr(),
+                     std::move(page_info), std::move(text_runs),
+                     std::move(chars), std::move(page_objects), generation));
 }
 
 #if BUILDFLAG(ENABLE_SCREEN_AI_SERVICE)
@@ -621,7 +636,16 @@ void PdfAccessibilityTree::DoSetAccessibilityPageInfo(
     const chrome_pdf::AccessibilityPageInfo& page_info,
     const std::vector<chrome_pdf::AccessibilityTextRunInfo>& text_runs,
     const std::vector<chrome_pdf::AccessibilityCharInfo>& chars,
-    const chrome_pdf::AccessibilityPageObjects& page_objects) {
+    const chrome_pdf::AccessibilityPageObjects& page_objects,
+    uint64_t doc_info_generation) {
+  // Ignore page info if DocInfo has not created the root yet or if a newer
+  // DocInfo was issued but has not been applied (e.g. dropped while hidden or
+  // while accessibility was off).
+  if (!doc_node_ || doc_info_generation != applied_doc_info_generation_ ||
+      applied_doc_info_generation_ != issued_doc_info_generation_) {
+    return;
+  }
+
   // Outdated calls are ignored.
   uint32_t page_index = page_info.page_index;
   if (page_index != next_page_index_)
@@ -629,6 +653,9 @@ void PdfAccessibilityTree::DoSetAccessibilityPageInfo(
 
   auto obj = GetPluginContainerAXObject();
   if (!obj) {
+    if (features::IsAccessibilityAsyncActionsEnabled()) {
+      SchedulePendingAccessibilityLoad(/*reload=*/true);
+    }
     return;
   }
 
@@ -656,6 +683,7 @@ void PdfAccessibilityTree::DoSetAccessibilityPageInfo(
         !IsDataFromPluginValid(text_runs, chars, page_objects);
   }
   if (invalid_plugin_message_received_) {
+    status_reset_weak_ptr_factory_.InvalidateWeakPtrs();
     if (tree_.root()) {
       tree_.Destroy();
       banner_node_.reset();
@@ -734,10 +762,14 @@ void PdfAccessibilityTree::SetFinalStatusMessage() {
 
     // Reset the status node's attributes after a delay. This delay allows
     // screen reader to deliver the user the notification message set above.
+    status_reset_weak_ptr_factory_.InvalidateWeakPtrs();
     base::SingleThreadTaskRunner::GetCurrentDefault()->PostDelayedTask(
         FROM_HERE,
-        base::BindOnce(&PdfAccessibilityTree::ResetStatusNodeAttributes,
-                       GetWeakPtr()),
+        base::BindOnce(
+            &PdfAccessibilityTree::PostAfterAXLayoutClean,
+            status_reset_weak_ptr_factory_.GetWeakPtr(),
+            base::BindOnce(&PdfAccessibilityTree::ResetStatusNodeAttributes,
+                           status_reset_weak_ptr_factory_.GetWeakPtr())),
         kDelayBeforeResettingStatusNode);
   }
 }
@@ -769,9 +801,7 @@ void PdfAccessibilityTree::AddPageContent(
 
 void PdfAccessibilityTree::UnserializeNodes() {
   auto obj = GetPluginContainerAXObject();
-  if (!obj) {
-    return;
-  }
+  CHECK(obj);
 
   doc_node_->relative_bounds.transform = MakeTransformFromViewInfo();
 
@@ -810,11 +840,7 @@ void PdfAccessibilityTree::SetStatusMessage(int message_id) {
 }
 
 void PdfAccessibilityTree::ResetStatusNodeAttributes() {
-  auto obj = GetPluginContainerAXObject();
-  if (!obj) {
-    return;
-  }
-
+  CHECK(doc_node_);
   CHECK(status_node_);
   CHECK(status_node_text_);
   // Clear out its live region and name attributes as it is no longer necessary
@@ -1006,6 +1032,7 @@ bool PdfAccessibilityTree::FindCharacterOffset(
 }
 
 void PdfAccessibilityTree::ClearAccessibilityNodes() {
+  status_reset_weak_ptr_factory_.InvalidateWeakPtrs();
   next_page_index_ = 0;
   doc_node_.reset();
   status_node_.reset();
@@ -1034,9 +1061,23 @@ PdfAccessibilityTree::GetPluginContainerAXObject() {
     return blink::WebAXObject(force_plugin_ax_object_for_testing_);
   }
 
-  const blink::WebAXObject& obj =
-      blink::WebAXObject::FromWebNode(plugin_container_->GetElement());
-  if (obj.IsDetached()) {
+  blink::WebElement element = plugin_container_->GetElement();
+  if (element.IsNull()) {
+    return std::nullopt;
+  }
+
+  const bool update_layout = !features::IsAccessibilityAsyncActionsEnabled();
+  if (!update_layout) {
+    blink::WebDocument document = element.GetDocument();
+    if (!blink::WebAXObject::IsLayoutClean(document) ||
+        blink::WebAXObject::IsDirty(document)) {
+      return std::nullopt;
+    }
+  }
+
+  blink::WebAXObject obj =
+      blink::WebAXObject::FromWebNode(element, update_layout);
+  if (obj.IsDetached() || (!update_layout && !obj.IsIncludedInTree())) {
     return std::nullopt;
   }
   return obj;
@@ -1142,13 +1183,19 @@ std::unique_ptr<ui::AXActionTarget> PdfAccessibilityTree::CreateActionTarget(
 }
 
 void PdfAccessibilityTree::AccessibilityModeChanged(const ui::AXMode& mode) {
-  if (mode.is_mode_off()) {
+  CHECK(render_frame());
+  if (mode.is_mode_off() || !render_frame()->GetRenderAccessibility()) {
+    CancelPendingAsyncUpdates();
     UpdateDependentObjects(/*set_this=*/false);
     return;
   }
 
   MaybeHandleAccessibilityChange(
       /*always_load_or_reload_accessibility=*/true);
+}
+
+void PdfAccessibilityTree::OnDestruct() {
+  CancelPendingAsyncUpdates();
 }
 
 void PdfAccessibilityTree::WasHidden() {
@@ -1219,16 +1266,94 @@ PdfAccessibilityTree::GetImageInfo(int32_t ax_node_id) const {
   return it->second;
 }
 
+void PdfAccessibilityTree::PostAfterAXLayoutClean(base::OnceClosure callback) {
+  if (!features::IsAccessibilityAsyncActionsEnabled()) {
+    base::SingleThreadTaskRunner::GetCurrentDefault()->PostTask(
+        FROM_HERE, std::move(callback));
+    return;
+  }
+  if (!render_frame() || !render_frame()->GetRenderAccessibility()) {
+    return;
+  }
+  blink::WebDocument document =
+      plugin_container_ ? plugin_container_->GetDocument()
+                        : render_frame()->GetWebFrame()->GetDocument();
+  CHECK(!document.IsNull());
+  blink::WebAXObject::RunAfterLayoutClean(document, std::move(callback),
+                                          /*allow_unthrottle=*/false);
+}
+
+void PdfAccessibilityTree::ClearPendingAccessibilityReload() {
+  pending_accessibility_reload_.reset();
+  retry_weak_ptr_factory_.InvalidateWeakPtrs();
+  serialization_observer_subscription_ = {};
+}
+
+void PdfAccessibilityTree::CancelPendingAsyncUpdates() {
+  status_reset_weak_ptr_factory_.InvalidateWeakPtrs();
+  async_updates_weak_ptr_factory_.InvalidateWeakPtrs();
+  ClearPendingAccessibilityReload();
+}
+
+void PdfAccessibilityTree::SchedulePendingAccessibilityLoad(bool reload) {
+  content::RenderAccessibility* render_accessibility =
+      render_frame() ? render_frame()->GetRenderAccessibility() : nullptr;
+  if (!plugin_container_ || !render_accessibility) {
+    return;
+  }
+  const bool was_pending = pending_accessibility_reload_.has_value();
+  pending_accessibility_reload_ =
+      pending_accessibility_reload_.value_or(false) || reload;
+  if (!was_pending) {
+    serialization_observer_subscription_ =
+        render_accessibility->AddSerializationObserver(base::BindRepeating(
+            &PdfAccessibilityTree::OnAccessibilityTreeSerialized,
+            async_updates_weak_ptr_factory_.GetWeakPtr()));
+    PostAfterAXLayoutClean(
+        base::BindOnce(&PdfAccessibilityTree::RetryPendingAccessibilityLoad,
+                       retry_weak_ptr_factory_.GetWeakPtr()));
+  }
+}
+
+void PdfAccessibilityTree::OnAccessibilityTreeSerialized() {
+  if (!pending_accessibility_reload_.has_value() ||
+      retry_weak_ptr_factory_.HasWeakPtrs()) {
+    return;
+  }
+  PostAfterAXLayoutClean(
+      base::BindOnce(&PdfAccessibilityTree::RetryPendingAccessibilityLoad,
+                     retry_weak_ptr_factory_.GetWeakPtr()));
+}
+
+void PdfAccessibilityTree::RetryPendingAccessibilityLoad() {
+  retry_weak_ptr_factory_.InvalidateWeakPtrs();
+  if (!pending_accessibility_reload_.has_value()) {
+    return;
+  }
+  if (!UpdateDependentObjects(/*set_this=*/true)) {
+    // Stay passively subscribed to serialization updates without re-enqueueing
+    // onto RunAfterLayoutClean() on an already-clean document.
+    return;
+  }
+  const bool reload = *pending_accessibility_reload_;
+  ClearPendingAccessibilityReload();
+  reload ? action_handler_->LoadOrReloadAccessibility()
+         : action_handler_->EnableAccessibility();
+}
+
 void PdfAccessibilityTree::MaybeHandleAccessibilityChange(
     bool always_load_or_reload_accessibility) {
-  // This call ensures Blink accessibility always knows about us after it gets
-  // created for any reason e.g. mode changes, startup, etc.
+  if (!render_frame() || !render_frame()->GetRenderAccessibility()) {
+    return;
+  }
+  if (features::IsAccessibilityAsyncActionsEnabled() && plugin_container_) {
+    SchedulePendingAccessibilityLoad(always_load_or_reload_accessibility);
+    return;
+  }
   if (UpdateDependentObjects(/*set_this=*/true)) {
-    if (always_load_or_reload_accessibility) {
-      action_handler_->LoadOrReloadAccessibility();
-    } else {
-      action_handler_->EnableAccessibility();
-    }
+    always_load_or_reload_accessibility
+        ? action_handler_->LoadOrReloadAccessibility()
+        : action_handler_->EnableAccessibility();
   }
 }
 
@@ -1239,38 +1364,40 @@ void PdfAccessibilityTree::MarkPluginContainerDirty() {
     return;
   }
 
-  const blink::WebAXObject& obj =
-      blink::WebAXObject::FromWebNode(plugin_container_->GetElement());
-  if (obj.IsDetached()) {
-    return;
+  if (auto obj = GetPluginContainerAXObject()) {
+    obj->AddDirtyObjectToSerializationQueue(ax::mojom::EventFrom::kNone,
+                                            ax::mojom::Action::kNone,
+                                            std::vector<ui::AXEventIntent>());
   }
-
-  obj.AddDirtyObjectToSerializationQueue(ax::mojom::EventFrom::kNone,
-                                         ax::mojom::Action::kNone,
-                                         std::vector<ui::AXEventIntent>());
 }
 
 bool PdfAccessibilityTree::UpdateDependentObjects(bool set_this) {
-  bool success = true;
-
   // TODO(accessibility): remove this dependency.
   content::RenderAccessibility* render_accessibility =
       render_frame() ? render_frame()->GetRenderAccessibility() : nullptr;
-  if (render_accessibility) {
-    render_accessibility->SetPluginAXTreeActionTargetAdapter(
-        set_this ? this : nullptr);
-  } else {
-    success = false;
+
+  if (!set_this) {
+    if (render_accessibility) {
+      render_accessibility->SetPluginAXTreeActionTargetAdapter(nullptr);
+    }
+    if (plugin_container_) {
+      if (blink::WebDocument document = plugin_container_->GetDocument();
+          !document.IsNull()) {
+        blink::WebAXObject::ClearPluginTreeSourceIfMatches(document, this);
+      }
+    } else if (!force_plugin_ax_object_for_testing_.IsDetached()) {
+      force_plugin_ax_object_for_testing_.SetPluginTreeSource(nullptr);
+    }
+    return false;
   }
 
   auto obj = GetPluginContainerAXObject();
-  if (obj && !obj->IsDetached()) {
-    obj->SetPluginTreeSource(set_this ? this : nullptr);
-  } else {
-    success &= !force_plugin_ax_object_for_testing_.IsDetached();
+  if (!render_accessibility || !obj) {
+    return false;
   }
-
-  return success;
+  render_accessibility->SetPluginAXTreeActionTargetAdapter(this);
+  obj->SetPluginTreeSource(this);
+  return true;
 }
 
 void PdfAccessibilityTree::BindAccessibilityImageProvider(

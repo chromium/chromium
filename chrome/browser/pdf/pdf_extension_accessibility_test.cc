@@ -42,6 +42,7 @@
 #include "components/prefs/pref_service.h"
 #include "components/zoom/zoom_controller.h"
 #include "content/public/browser/ax_inspect_factory.h"
+#include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/test/accessibility_notification_waiter.h"
 #include "content/public/test/browser_test.h"
@@ -596,6 +597,84 @@ IN_PROC_BROWSER_TEST_F(PDFExtensionAccessibilityTest,
                                                 "Page 1");
 }
 #endif
+
+class PDFExtensionAccessibilityAsyncActionsTest
+    : public PDFExtensionAccessibilityTest {
+ protected:
+  std::vector<base::test::FeatureRefAndParams> GetEnabledFeatures()
+      const override {
+    std::vector<base::test::FeatureRefAndParams> enabled =
+        PDFExtensionAccessibilityTest::GetEnabledFeatures();
+    enabled.push_back({features::kAccessibilityAsyncActions, {}});
+    return enabled;
+  }
+
+  void AppendHiddenPdfIframe(WebContents* contents, bool enable_screen_reader) {
+    ASSERT_TRUE(
+        content::ExecJs(contents,
+                        "const f = document.createElement('iframe');"
+                        "f.style.display = 'none';"
+                        "f.src = '/cross-site/1.com/pdf/test-bookmarks.pdf';"
+                        "document.body.appendChild(f);"));
+    ASSERT_TRUE(content::WaitForLoadStop(contents));
+    ASSERT_TRUE(EnsurePDFHasLoadedInFirstChildWithValidFrameTree(
+        contents, {.wait_for_hit_test_data = false}));
+    if (enable_screen_reader) {
+      EnableScreenReader();
+    }
+    content::RenderFrameHost* child =
+        content::ChildFrameAt(contents->GetPrimaryMainFrame(), 0);
+    ASSERT_TRUE(child);
+    // Sync with `child` (and any nested PDF frames) on the associated frame
+    // channel so `SetMode()` from `EnableScreenReader()` has been processed
+    // before the caller removes or reveals the iframe.
+    std::vector<content::RenderFrameHost*> child_frames;
+    child->ForEachRenderFrameHost(
+        [&child_frames](content::RenderFrameHost* rfh) {
+          if (rfh->IsRenderFrameLive()) {
+            child_frames.push_back(rfh);
+          }
+        });
+    ASSERT_FALSE(child_frames.empty());
+    for (content::RenderFrameHost* rfh : child_frames) {
+      ASSERT_EQ("complete", content::EvalJs(rfh, "document.readyState"));
+    }
+  }
+};
+
+// Regression test for https://crbug.com/580855300: OOPIF PDF loaded in
+// display:none must cleanly tear down if removed before reveal, and cleanly
+// materialize its full AX tree once revealed with display:block.
+IN_PROC_BROWSER_TEST_F(PDFExtensionAccessibilityAsyncActionsTest,
+                       PdfAccessibilityDisplayNoneThenUnhideInOOPIF) {
+  ASSERT_TRUE(ui_test_utils::NavigateToURL(
+      browser(), embedded_test_server()->GetURL("/title1.html")));
+  WebContents* contents = GetActiveWebContents();
+
+  // Part A: append a display:none OOPIF PDF, enable accessibility while hidden,
+  // and remove it before ever revealing it (must not DCHECK or UAF).
+  ASSERT_NO_FATAL_FAILURE(
+      AppendHiddenPdfIframe(contents, /*enable_screen_reader=*/true));
+  ASSERT_TRUE(
+      content::ExecJs(contents, "document.querySelector('iframe').remove();"));
+  ASSERT_TRUE(content::WaitForLoadStop(contents));
+
+  // Part B: append a display:none OOPIF PDF with screen reader already enabled,
+  // let plugin initialize while hidden, then reveal via display:block and
+  // verify the full PDF accessibility tree materializes.
+  ASSERT_NO_FATAL_FAILURE(
+      AppendHiddenPdfIframe(contents, /*enable_screen_reader=*/false));
+  ASSERT_TRUE(content::ExecJs(
+      contents, "document.querySelector('iframe').style.display = 'block';"));
+  ASSERT_TRUE(EnsurePDFHasLoadedInFirstChildWithValidFrameTree(contents));
+  WaitForAccessibilityTreeToContainNodeWithName(contents,
+                                                "2 Second Section\r\n");
+
+  ui::AXTreeUpdate ax_tree = GetAccessibilityTreeSnapshotForPdf(contents);
+  std::string ax_tree_dump =
+      DumpPdfAccessibilityTree(ax_tree, /*skip_status_subtree=*/true);
+  ASSERT_MULTILINE_STREQ(kExpectedPDFAXTree, ax_tree_dump);
+}
 
 // This test suite does a simple text-extraction based on the accessibility
 // internals, breaking lines & paragraphs where appropriate.  Unlike

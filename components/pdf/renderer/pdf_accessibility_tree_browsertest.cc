@@ -15,9 +15,11 @@
 #include <string_view>
 
 #include "base/containers/span.h"
+#include "base/functional/bind.h"
 #include "base/functional/callback.h"
 #include "base/location.h"
 #include "base/memory/raw_ptr.h"
+#include "base/memory/raw_ref.h"
 #include "base/path_service.h"
 #include "base/run_loop.h"
 #include "base/strings/string_util.h"
@@ -35,13 +37,22 @@
 #include "content/public/renderer/render_accessibility.h"
 #include "content/public/renderer/render_frame.h"
 #include "content/public/test/render_view_test.h"
+#include "mojo/public/cpp/bindings/receiver_set.h"
 #include "pdf/accessibility_structs.h"
 #include "pdf/pdf_accessibility_action_handler.h"
 #include "pdf/pdf_accessibility_image_fetcher.h"
 #include "pdf/pdf_features.h"
+#include "third_party/blink/public/common/metrics/document_update_reason.h"
+#include "third_party/blink/public/mojom/page/page_visibility_state.mojom-shared.h"
+#include "third_party/blink/public/mojom/render_accessibility.mojom.h"
+#include "third_party/blink/public/platform/browser_interface_broker_proxy.h"
+#include "third_party/blink/public/web/web_ax_context.h"
 #include "third_party/blink/public/web/web_ax_object.h"
+#include "third_party/blink/public/web/web_document.h"
 #include "third_party/blink/public/web/web_element.h"
+#include "third_party/blink/public/web/web_frame_widget.h"
 #include "third_party/blink/public/web/web_local_frame.h"
+#include "third_party/blink/public/web/web_plugin_container.h"
 #include "third_party/blink/public/web/web_settings.h"
 #include "third_party/blink/public/web/web_view.h"
 #include "third_party/skia/include/core/SkBitmap.h"
@@ -51,23 +62,20 @@
 #include "ui/accessibility/ax_event_generator.h"
 #include "ui/accessibility/ax_mode.h"
 #include "ui/accessibility/ax_node.h"
+#include "ui/accessibility/ax_node_data.h"
 #include "ui/accessibility/ax_node_id_forward.h"
 #include "ui/accessibility/ax_tree_data.h"
 #include "ui/accessibility/ax_tree_id.h"
 #include "ui/accessibility/ax_tree_manager.h"
+#include "ui/accessibility/ax_tree_update.h"
 #include "ui/base/l10n/l10n_util.h"
 #include "ui/base/resource/resource_bundle.h"
 #include "ui/gfx/geometry/point.h"
 #include "ui/gfx/geometry/rect_conversions.h"
 #include "ui/gfx/geometry/rect_f.h"
-#include "ui/strings/grit/auto_image_annotation_strings.h"
-
-#if BUILDFLAG(ENABLE_SCREEN_AI_SERVICE)
-#include "ui/accessibility/ax_node_data.h"
-#include "ui/accessibility/ax_tree_id.h"
-#include "ui/accessibility/ax_tree_update.h"
 #include "ui/gfx/geometry/transform.h"
-#endif  // BUILDFLAG(ENABLE_SCREEN_AI_SERVICE)
+#include "ui/strings/grit/auto_image_annotation_strings.h"
+#include "v8/include/v8-object.h"
 
 namespace pdf {
 
@@ -396,19 +404,23 @@ class TestPdfAccessibilityActionHandler
   ~TestPdfAccessibilityActionHandler() override = default;
 
   // chrome_pdf::PdfAccessibilityActionHandler:
-  void EnableAccessibility() override {}
+  void EnableAccessibility() override { ++enable_count_; }
   void HandleAccessibilityAction(
       const chrome_pdf::AccessibilityActionData& action_data) override {
     received_action_data_ = action_data;
   }
-  void LoadOrReloadAccessibility() override {}
+  void LoadOrReloadAccessibility() override { ++load_or_reload_count_; }
 
   chrome_pdf::AccessibilityActionData received_action_data() {
     return received_action_data_;
   }
+  int enable_count() const { return enable_count_; }
+  int load_or_reload_count() const { return load_or_reload_count_; }
 
  private:
   chrome_pdf::AccessibilityActionData received_action_data_;
+  int enable_count_ = 0;
+  int load_or_reload_count_ = 0;
 };
 
 class TestPdfAccessibilityImageFetcher
@@ -594,6 +606,105 @@ void CheckGridTable(
   }
 }
 
+class FakeRenderAccessibilityHost final
+    : public blink::mojom::RenderAccessibilityHost {
+ public:
+  explicit FakeRenderAccessibilityHost(
+      const blink::BrowserInterfaceBrokerProxy& broker)
+      : broker_(broker) {
+    broker_->SetBinderForTesting(
+        blink::mojom::RenderAccessibilityHost::Name_,
+        base::BindRepeating(&FakeRenderAccessibilityHost::Bind,
+                            base::Unretained(this)));
+  }
+  ~FakeRenderAccessibilityHost() override {
+    broker_->SetBinderForTesting(blink::mojom::RenderAccessibilityHost::Name_,
+                                 {});
+  }
+
+  void HandleAXEvents(const ui::AXUpdatesAndEvents& updates_and_events,
+                      const ui::AXLocationAndScrollUpdates&,
+                      uint32_t,
+                      HandleAXEventsCallback callback) override {
+    for (const ui::AXTreeUpdate& update : updates_and_events.updates) {
+      for (const ui::AXNodeData& node : update.nodes) {
+        if (node.role == ax::mojom::Role::kPdfRoot) {
+          saw_pdf_root_ = true;
+        }
+      }
+    }
+    std::move(callback).Run();
+  }
+  void HandleAXLocationChanges(const ui::AXLocationAndScrollUpdates&,
+                               uint32_t) override {}
+
+  bool saw_pdf_root() const { return saw_pdf_root_; }
+  void reset_saw_pdf_root() { saw_pdf_root_ = false; }
+
+ private:
+  void Bind(mojo::ScopedMessagePipeHandle handle) {
+    receivers_.Add(this,
+                   mojo::PendingReceiver<blink::mojom::RenderAccessibilityHost>(
+                       std::move(handle)));
+  }
+  bool saw_pdf_root_ = false;
+  raw_ref<const blink::BrowserInterfaceBrokerProxy> broker_;
+  mojo::ReceiverSet<blink::mojom::RenderAccessibilityHost> receivers_;
+};
+
+class TestWebPluginContainer final : public blink::WebPluginContainer {
+ public:
+  explicit TestWebPluginContainer(blink::WebElement element)
+      : element_(std::move(element)) {}
+  ~TestWebPluginContainer() = default;
+
+  blink::WebElement GetElement() override { return element_; }
+  blink::WebDocument GetDocument() override { return element_.GetDocument(); }
+  void DispatchProgressEvent(const blink::WebString&,
+                             bool,
+                             uint64_t,
+                             uint64_t,
+                             const blink::WebString&) override {}
+  void EnqueueMessageEvent(const blink::WebDOMMessageEvent&) override {}
+  void Invalidate() override {}
+  void ScheduleAnimation() override {}
+  void ReportGeometry() override {}
+  v8::Local<v8::Object> V8ObjectForElement() override { return {}; }
+  void LoadFrameRequest(const blink::WebURLRequest&,
+                        const blink::WebString&) override {}
+  bool IsRectTopmost(const gfx::Rect&) override { return false; }
+  void RequestTouchEventType(TouchEventRequestType) override {}
+  void SetWantsWheelEvents(bool) override {}
+  gfx::Point RootFrameToLocalPoint(const gfx::Point&) override { return {}; }
+  gfx::Point LocalToRootFramePoint(const gfx::Point&) override { return {}; }
+  blink::WebPlugin* Plugin() override { return nullptr; }
+  void SetPlugin(blink::WebPlugin*) override {}
+  void UsePluginAsFindHandler() override {}
+  void ReportFindInPageMatchCount(int, int, bool) override {}
+  void ReportFindInPageSelection(int, int, bool) override {}
+  float PageScaleFactor() override { return 1.0f; }
+  float LayoutZoomFactor() override { return 1.0f; }
+  void SetCcLayer(cc::Layer*) override {}
+  void RequestFullscreen() override {}
+  bool IsFullscreenElement() const override { return false; }
+  void CancelFullscreen() override {}
+  bool WasTargetForLastMouseEvent() override { return false; }
+  bool IsMouseLocked() override { return false; }
+  bool LockMouse(bool) override { return false; }
+  void UnlockMouse() override {}
+
+ private:
+  blink::WebElement element_;
+};
+
+constexpr char kPdfIframeHtml[] =
+    "<iframe id='pdf_frame' srcdoc=\"<div id='plugin'>p</div>\"></iframe>";
+constexpr char kHiddenWrapPluginHtml[] =
+    "<div id='wrap' style='content-visibility: hidden'>"
+    "<div id='plugin'>p</div></div>";
+constexpr char kHiddenEmbedHtml[] =
+    "<embed id='hidden_embed' type='application/pdf' style='display:none'>";
+
 }  // namespace
 
 class PdfAccessibilityTreeTest : public content::RenderViewTest {
@@ -605,6 +716,8 @@ class PdfAccessibilityTreeTest : public content::RenderViewTest {
 
   void SetUp() override {
     content::RenderViewTest::SetUp();
+
+    fake_ax_host_.emplace(GetMainRenderFrame()->GetBrowserInterfaceBroker());
 
     base::FilePath pak_dir;
     base::PathService::Get(base::DIR_ASSETS, &pak_dir);
@@ -626,10 +739,11 @@ class PdfAccessibilityTreeTest : public content::RenderViewTest {
   void TearDown() override {
     // Ensure we clean up the PDF accessibility tree before the page closes
     // since we directly set a plugin container.
-    if (!IsSkipped()) {
+    if (!IsSkipped() && pdf_accessibility_tree_) {
       pdf_accessibility_tree_->ForcePluginAXObjectForTesting(
           blink::WebAXObject());
     }
+    fake_ax_host_.reset();
     content::RenderViewTest::TearDown();
   }
 
@@ -651,6 +765,124 @@ class PdfAccessibilityTreeTest : public content::RenderViewTest {
     constexpr base::TimeDelta kDelay = base::Seconds(1);
     task_environment_.AdvanceClock(kDelay);
     task_environment_.RunUntilIdle();
+  }
+
+  [[nodiscard]] testing::AssertionResult DrainPostLayoutCallbacks(
+      const blink::WebDocument& document) {
+    if (document.IsNull()) {
+      return testing::AssertionFailure() << "Document is null";
+    }
+    if (!blink::WebAXObject::IsLayoutClean(document)) {
+      return testing::AssertionFailure() << "Document layout is not clean";
+    }
+    if (blink::WebAXObject::IsDirty(document)) {
+      return testing::AssertionFailure() << "Document AX is dirty";
+    }
+    base::test::TestFuture<void> future;
+    blink::WebAXObject::RunAfterLayoutClean(document, future.GetCallback(),
+                                            /*allow_unthrottle=*/false);
+    // Drain ready tasks in bounded turns without hanging forever if the
+    // callback was dropped (e.g. missing active AXObjectCache) or stayed parked
+    // on dirty/throttled state.
+    for (int i = 0; i < 4 && !future.IsReady(); ++i) {
+      WaitForThreadTasks();
+    }
+    if (!future.IsReady()) {
+      return testing::AssertionFailure()
+             << "Post-layout callback was dropped or stayed parked";
+    }
+    return testing::AssertionSuccess();
+  }
+
+  [[nodiscard]] testing::AssertionResult PumpLayoutAndAX(
+      blink::WebAXContext* ax_context,
+      const blink::WebDocument& document) {
+    if (!ax_context || !ax_context->HasActiveDocument()) {
+      return testing::AssertionFailure()
+             << "ax_context is null or has no active document";
+    }
+    // RenderViewTest has no compositor BeginFrame driver, so re-pump layout
+    // and AX if queued Blink tasks (e.g. HTMLPlugInElement or DisplayLock
+    // updates) dirty the tree again before draining post-layout callbacks.
+    bool clean = false;
+    for (int pass = 0; pass < 4; ++pass) {
+      GetWebFrameWidget()->UpdateAllLifecyclePhases(
+          blink::DocumentUpdateReason::kTest);
+      ax_context->UpdateAXForAllDocuments();
+      // Flush any posted serialization-observer notifications and async Blink
+      // tasks before draining Blink's FIFO callback queue.
+      WaitForThreadTasks();
+      if (blink::WebAXObject::IsLayoutClean(document) &&
+          !blink::WebAXObject::IsDirty(document)) {
+        clean = true;
+        break;
+      }
+    }
+    if (!clean) {
+      return testing::AssertionFailure()
+             << "Document stayed dirty after PumpLayoutAndAX()";
+    }
+    if (features::IsAccessibilityAsyncActionsEnabled()) {
+      return DrainPostLayoutCallbacks(document);
+    }
+    WaitForThreadTasks();
+    return testing::AssertionSuccess();
+  }
+
+  struct FrameAXEnv {
+    raw_ptr<content::RenderFrame> render_frame = nullptr;
+    blink::WebDocument doc;
+    std::unique_ptr<blink::WebAXContext> ax_context;
+  };
+
+  FrameAXEnv InitFrameWithAX(content::RenderFrame* render_frame,
+                             blink::WebLocalFrame* web_frame) {
+    render_frame->SetAccessibilityModeForTest(ui::kAXModeComplete);
+    blink::WebDocument doc = web_frame->GetDocument();
+    auto ax_context =
+        std::make_unique<blink::WebAXContext>(doc, ui::kAXModeComplete);
+    EXPECT_TRUE(PumpLayoutAndAX(ax_context.get(), doc));
+    return {render_frame, doc, std::move(ax_context)};
+  }
+
+  FrameAXEnv LoadMainFrameWithAX(std::string_view html) {
+    LoadHTML(html);
+    return InitFrameWithAX(GetMainRenderFrame(), GetMainFrame());
+  }
+
+  FrameAXEnv LoadChildIframeWithAX(std::string_view html) {
+    LoadHTML(html);
+    blink::WebFrame* first_child = GetMainFrame()->FirstChild();
+    CHECK(first_child);
+    blink::WebLocalFrame* child = first_child->ToWebLocalFrame();
+    CHECK(child);
+    return InitFrameWithAX(content::RenderFrame::FromWebFrame(child), child);
+  }
+
+  [[nodiscard]] testing::AssertionResult PumpLayoutAndAX(
+      const FrameAXEnv& env) {
+    return PumpLayoutAndAX(env.ax_context.get(), env.doc);
+  }
+
+  void EnsureSinglePageData() {
+    if (text_runs_.empty()) {
+      text_runs_.emplace_back(FirstTextRun());
+      text_runs_.emplace_back(SecondTextRun());
+      chars_.insert(chars_.end(), std::begin(kDummyCharsData),
+                    std::end(kDummyCharsData));
+      page_info_.text_run_count = text_runs_.size();
+      page_info_.char_count = chars_.size();
+    }
+    page_count_ = 1;
+    page_info_.page_index = 0;
+  }
+
+  void PopulateSinglePageAndSend(PdfAccessibilityTree* tree) {
+    EnsureSinglePageData();
+    tree->SetAccessibilityDocInfo(CreateAccessibilityDocInfo());
+    tree->SetAccessibilityViewportInfo(viewport_info_);
+    tree->SetAccessibilityPageInfo(page_info_, text_runs_, chars_,
+                                   page_objects_);
   }
 
  protected:
@@ -974,6 +1206,7 @@ class PdfAccessibilityTreeTest : public content::RenderViewTest {
   std::vector<chrome_pdf::AccessibilityTextRunInfo> text_runs_;
   std::vector<chrome_pdf::AccessibilityCharInfo> chars_;
   chrome_pdf::AccessibilityPageObjects page_objects_;
+  std::optional<FakeRenderAccessibilityHost> fake_ax_host_;
   std::unique_ptr<TestPdfAccessibilityTree> pdf_accessibility_tree_;
   TestPdfAccessibilityActionHandler action_handler_;
   TestPdfAccessibilityImageFetcher image_fetcher_;
@@ -15507,5 +15740,550 @@ TEST_F(PdfOcrTest, NoFeatureNotificationAfterReloadWithAccessiblePage) {
 }
 
 #endif  // BUILDFLAG(ENABLE_SCREEN_AI_SERVICE)
+
+class PdfAccessibilityTreeAsyncActionsTest : public PdfAccessibilityTreeTest {
+ public:
+  PdfAccessibilityTreeAsyncActionsTest() {
+    feature_list_.InitAndEnableFeature(features::kAccessibilityAsyncActions);
+  }
+
+ private:
+  base::test::ScopedFeatureList feature_list_;
+};
+
+// Regression test for crbug.com/580855300: when a PDF iframe is display:none
+// and style-dirty, AccessibilityModeChanged and DocInfo/PageInfo must defer
+// without forcing layout or hitting
+// LocalFrameView::updateLifecyclePhasesInternal() reentrance, and materialize
+// completely once revealed via display:block.
+TEST_F(PdfAccessibilityTreeAsyncActionsTest,
+       DisplayNoneDeferralModeDocInfoAndUnhide) {
+  FrameAXEnv env = LoadChildIframeWithAX(kPdfIframeHtml);
+  TestWebPluginContainer container(env.doc.GetElementById("plugin"));
+  ASSERT_FALSE(container.GetElement().IsNull());
+  PdfAccessibilityTree hidden_pdf_tree(env.render_frame, &action_handler_,
+                                       &image_fetcher_, &container);
+  ASSERT_TRUE(DrainPostLayoutCallbacks(env.doc));
+
+  // Hide the iframe with display:none, flush parent, and leave child dirty.
+  ExecuteJavaScriptForTests(
+      "document.getElementById('pdf_frame').style.display = 'none';");
+  GetWebFrameWidget()->UpdateAllLifecyclePhases(
+      blink::DocumentUpdateReason::kTest);
+  ExecuteJavaScriptForTests(
+      "document.getElementById('pdf_frame').contentDocument"
+      ".getElementById('plugin').style.width = '240px';");
+  WaitForThreadTasks();
+
+  // While hidden/dirty, queue DocInfo, ViewportInfo, PageInfo, and mode change.
+  PopulateSinglePageAndSend(&hidden_pdf_tree);
+  hidden_pdf_tree.AccessibilityModeChanged(ui::kAXModeComplete);
+  WaitForThreadTasks();
+  EXPECT_EQ(nullptr, hidden_pdf_tree.GetRoot());
+
+  // Un-hide the iframe and pump lifecycle + AX.
+  ExecuteJavaScriptForTests(
+      "document.getElementById('pdf_frame').style.display = 'block';");
+  ASSERT_TRUE(PumpLayoutAndAX(env));
+
+  const ui::AXNode* root_node = hidden_pdf_tree.GetRoot();
+  ASSERT_NE(nullptr, root_node);
+  EXPECT_EQ(ax::mojom::Role::kPdfRoot, root_node->GetRole());
+  EXPECT_EQ(2u, root_node->GetChildCount());
+  EXPECT_EQ(0, action_handler_.load_or_reload_count());
+}
+
+// Disabling accessibility while an iframe is display:none cancels async
+// updates parked in the post-layout queue; destroying an attached main-frame
+// tree while its plugin element is hidden with display:none clears
+// PluginTreeSource cleanly before subsequent serialization (child iframes in
+// this fixture do not have FakeRenderAccessibilityHost bound).
+TEST_F(PdfAccessibilityTreeAsyncActionsTest,
+       DisplayNoneModeOffCancelsQueuedUpdatesAndTeardownClearsSource) {
+  // Part 1: Hide the iframe BEFORE creating the tree so initial setup defers,
+  // then queue DocInfo and turn accessibility mode off while keeping the tree
+  // alive.
+  {
+    FrameAXEnv env = LoadChildIframeWithAX(kPdfIframeHtml);
+    ExecuteJavaScriptForTests(
+        "document.getElementById('pdf_frame').style.display = 'none';");
+    GetWebFrameWidget()->UpdateAllLifecyclePhases(
+        blink::DocumentUpdateReason::kTest);
+    WaitForThreadTasks();
+
+    TestWebPluginContainer container(env.doc.GetElementById("plugin"));
+    ASSERT_FALSE(container.GetElement().IsNull());
+    auto hidden_pdf_tree = std::make_unique<PdfAccessibilityTree>(
+        env.render_frame, &action_handler_, &image_fetcher_, &container);
+    WaitForThreadTasks();
+    EXPECT_EQ(0, action_handler_.enable_count());
+
+    hidden_pdf_tree->SetAccessibilityDocInfo(CreateAccessibilityDocInfo());
+    hidden_pdf_tree->AccessibilityModeChanged(ui::AXMode());
+
+    // Revealing the frame while the tree is still alive must NOT materialize
+    // the canceled DocInfo or trigger Enable/LoadOrReload callbacks.
+    ExecuteJavaScriptForTests(
+        "document.getElementById('pdf_frame').style.display = 'block';");
+    ASSERT_TRUE(PumpLayoutAndAX(env));
+    EXPECT_EQ(nullptr, hidden_pdf_tree->GetRoot());
+    EXPECT_EQ(0, action_handler_.enable_count());
+    EXPECT_EQ(0, action_handler_.load_or_reload_count());
+  }
+
+  // Part 2: Attach a live tree first so Blink's AXObjectCache holds this tree
+  // source, then hide the plugin element (so GetPluginContainerAXObject() is
+  // unavailable during teardown), destroy the tree, reveal the element, and
+  // serialize to confirm the destructor cleared the plugin tree source.
+  FrameAXEnv main_env = LoadMainFrameWithAX(R"HTML(
+      <embed id="plugin" type="application/pdf"
+             style="width: 100px; height: 100px;">
+  )HTML");
+  TestWebPluginContainer main_container(main_env.doc.GetElementById("plugin"));
+  ASSERT_FALSE(main_container.GetElement().IsNull());
+  fake_ax_host_->reset_saw_pdf_root();
+  auto attached_pdf_tree = std::make_unique<PdfAccessibilityTree>(
+      main_env.render_frame, &action_handler_, &image_fetcher_,
+      &main_container);
+  PopulateSinglePageAndSend(attached_pdf_tree.get());
+  ASSERT_TRUE(DrainPostLayoutCallbacks(main_env.doc));
+  ASSERT_TRUE(PumpLayoutAndAX(main_env));
+  ASSERT_NE(nullptr, attached_pdf_tree->GetRoot());
+  EXPECT_TRUE(fake_ax_host_->saw_pdf_root());
+
+  ExecuteJavaScriptForTests(
+      "document.getElementById('plugin').style.display = 'none';");
+  ASSERT_TRUE(PumpLayoutAndAX(main_env));
+  attached_pdf_tree.reset();
+
+  fake_ax_host_->reset_saw_pdf_root();
+  ExecuteJavaScriptForTests(
+      "document.getElementById('plugin').style.display = 'block';");
+  ASSERT_TRUE(PumpLayoutAndAX(main_env));
+  EXPECT_FALSE(fake_ax_host_->saw_pdf_root());
+}
+
+// Ignored display:none <embed> is rejected by GetPluginContainerAXObject(),
+// defers attachment and incoming payloads while hidden, and attaches once
+// revealed via display:block.
+TEST_F(PdfAccessibilityTreeAsyncActionsTest,
+       DisplayNoneEmbedDefersUntilRevealed) {
+  FrameAXEnv env = LoadMainFrameWithAX(kHiddenEmbedHtml);
+  blink::WebElement hidden_elem = env.doc.GetElementById("hidden_embed");
+  ASSERT_FALSE(hidden_elem.IsNull());
+
+  blink::WebAXObject hidden_ax =
+      blink::WebAXObject::FromWebNode(hidden_elem, /*update_layout=*/false);
+  ASSERT_FALSE(hidden_ax.IsDetached());
+  EXPECT_FALSE(hidden_ax.IsIncludedInTree());
+
+  TestWebPluginContainer hidden_container(hidden_elem);
+  PdfAccessibilityTree pdf_tree(env.render_frame, &action_handler_,
+                                &image_fetcher_, &hidden_container);
+  ASSERT_TRUE(DrainPostLayoutCallbacks(env.doc));
+  EXPECT_EQ(0, action_handler_.enable_count());
+  EXPECT_EQ(0, action_handler_.load_or_reload_count());
+
+  fake_ax_host_->reset_saw_pdf_root();
+  PopulateSinglePageAndSend(&pdf_tree);
+  ASSERT_TRUE(DrainPostLayoutCallbacks(env.doc));
+  EXPECT_EQ(nullptr, pdf_tree.GetRoot());
+  EXPECT_FALSE(fake_ax_host_->saw_pdf_root());
+
+  // Reveal the <embed>: serialization observer wakes reload, and fresh plugin
+  // payloads materialize and stitch the PDF accessibility tree cleanly.
+  ExecuteJavaScriptForTests(
+      "document.getElementById('hidden_embed').style.display = 'block';");
+  ASSERT_TRUE(PumpLayoutAndAX(env));
+  EXPECT_EQ(0, action_handler_.enable_count());
+  EXPECT_EQ(1, action_handler_.load_or_reload_count());
+
+  PopulateSinglePageAndSend(&pdf_tree);
+  ASSERT_TRUE(DrainPostLayoutCallbacks(env.doc));
+  ASSERT_TRUE(PumpLayoutAndAX(env));
+  ASSERT_NE(nullptr, pdf_tree.GetRoot());
+  EXPECT_EQ(2u, pdf_tree.GetRoot()->GetChildCount());
+  EXPECT_TRUE(fake_ax_host_->saw_pdf_root());
+}
+
+// When a plugin element is pruned behind an active aria-modal="true" dialog on
+// a clean document, initial attachment defers and removing the modal wakes
+// EnableAccessibility() via RenderAccessibility::AddSerializationObserver().
+TEST_F(PdfAccessibilityTreeAsyncActionsTest,
+       HiddenBehindAriaModalEnablesOnReveal) {
+  web_view_->GetSettings()->SetAriaModalPrunesAXTree(true);
+  FrameAXEnv env = LoadMainFrameWithAX(R"HTML(
+      <div id="modal" role="dialog" aria-modal="true">
+        <button id="modal_btn">OK</button>
+      </div>
+      <div id="plugin">p</div>
+  )HTML");
+  ExecuteJavaScriptForTests("document.getElementById('modal_btn').focus();");
+  ASSERT_TRUE(PumpLayoutAndAX(env));
+
+  TestWebPluginContainer container(env.doc.GetElementById("plugin"));
+  ASSERT_FALSE(container.GetElement().IsNull());
+  PdfAccessibilityTree pdf_tree(env.render_frame, &action_handler_,
+                                &image_fetcher_, &container);
+  ASSERT_TRUE(DrainPostLayoutCallbacks(env.doc));
+  EXPECT_EQ(0, action_handler_.enable_count());
+  EXPECT_EQ(0, action_handler_.load_or_reload_count());
+
+  ExecuteJavaScriptForTests("document.getElementById('modal').remove();");
+  ASSERT_TRUE(PumpLayoutAndAX(env));
+  EXPECT_EQ(1, action_handler_.enable_count());
+  EXPECT_EQ(0, action_handler_.load_or_reload_count());
+}
+
+// ViewportInfo arriving while hidden still updates root transform & selection.
+TEST_F(PdfAccessibilityTreeAsyncActionsTest,
+       ViewportUpdateWhileHiddenUpdatesTransformAndSelection) {
+  FrameAXEnv env = LoadMainFrameWithAX(
+      R"HTML(<div id="wrap"><div id="plugin">p</div></div>)HTML");
+  TestWebPluginContainer container(env.doc.GetElementById("plugin"));
+  PdfAccessibilityTree pdf_tree(env.render_frame, &action_handler_,
+                                &image_fetcher_, &container);
+  PopulateSinglePageAndSend(&pdf_tree);
+  ASSERT_TRUE(DrainPostLayoutCallbacks(env.doc));
+  ASSERT_NE(nullptr, pdf_tree.GetRoot());
+
+  ExecuteJavaScriptForTests(
+      "document.getElementById('wrap').style.contentVisibility = 'hidden';");
+  ASSERT_TRUE(PumpLayoutAndAX(env));
+  EXPECT_FALSE(blink::WebAXObject::FromWebNode(container.GetElement(),
+                                               /*update_layout=*/false)
+                   .IsIncludedInTree());
+
+  viewport_info_.zoom = 2.5;
+  viewport_info_.selection.start = {0, 0};
+  viewport_info_.selection.end = {0, 5};
+  pdf_tree.SetAccessibilityViewportInfo(viewport_info_);
+  ASSERT_TRUE(DrainPostLayoutCallbacks(env.doc));
+
+  const ui::AXNodeData& root_data = pdf_tree.GetRoot()->data();
+  ASSERT_TRUE(root_data.relative_bounds.transform);
+  EXPECT_FLOAT_EQ(2.5f, root_data.relative_bounds.transform->rc(0, 0));
+  EXPECT_NE(ui::kInvalidAXNodeID,
+            pdf_tree.tree_data_for_testing().sel_anchor_object_id);
+  EXPECT_EQ(5, pdf_tree.tree_data_for_testing().sel_focus_offset);
+}
+
+// Synchronous callers of GetPluginContainerAXObject() (e.g. ShowContextMenu())
+// bail out cleanly when Blink layout or AX is dirty without flushing layout.
+TEST_F(PdfAccessibilityTreeAsyncActionsTest,
+       ShowContextMenuUnderDirtyLayoutDoesNotCrash) {
+  {
+    FrameAXEnv env =
+        LoadMainFrameWithAX(R"HTML(<div id="plugin">PDF Plugin</div>)HTML");
+    TestWebPluginContainer container(env.doc.GetElementById("plugin"));
+    PdfAccessibilityTree pdf_tree(env.render_frame, &action_handler_,
+                                  &image_fetcher_, &container);
+    PopulateSinglePageAndSend(&pdf_tree);
+    ASSERT_TRUE(DrainPostLayoutCallbacks(env.doc));
+    ASSERT_NE(nullptr, pdf_tree.GetRoot());
+
+    ExecuteJavaScriptForTests(
+        "document.getElementById('plugin').style.width = '300px';");
+    EXPECT_FALSE(blink::WebAXObject::IsLayoutClean(env.doc));
+    EXPECT_FALSE(pdf_tree.ShowContextMenu());
+    EXPECT_FALSE(blink::WebAXObject::IsLayoutClean(env.doc));
+
+    ASSERT_TRUE(PumpLayoutAndAX(env));
+    ExecuteJavaScriptForTests(
+        "document.getElementById('plugin').setAttribute('aria-label', "
+        "'Updated');");
+    EXPECT_TRUE(blink::WebAXObject::IsDirty(env.doc));
+    EXPECT_FALSE(pdf_tree.ShowContextMenu());
+
+    ASSERT_TRUE(PumpLayoutAndAX(env));
+    EXPECT_TRUE(pdf_tree.ShowContextMenu());
+  }
+
+  // Same-process iframe: dirtying the parent frame or hiding the iframe with
+  // display:none must also make IsLayoutClean() return false and prevent
+  // ShowContextMenu() from synchronously flushing layout.
+  FrameAXEnv iframe_env = LoadChildIframeWithAX(
+      "<div id='spacer' style='height:10px'></div>"
+      "<iframe id='pdf_frame' srcdoc=\"<div id='plugin'>p</div>\"></iframe>");
+  TestWebPluginContainer iframe_container(
+      iframe_env.doc.GetElementById("plugin"));
+  ASSERT_FALSE(iframe_container.GetElement().IsNull());
+  TestPdfAccessibilityActionHandler iframe_action_handler;
+  PdfAccessibilityTree iframe_pdf_tree(iframe_env.render_frame,
+                                       &iframe_action_handler, &image_fetcher_,
+                                       &iframe_container);
+  PopulateSinglePageAndSend(&iframe_pdf_tree);
+  ASSERT_TRUE(DrainPostLayoutCallbacks(iframe_env.doc));
+  ASSERT_NE(nullptr, iframe_pdf_tree.GetRoot());
+  EXPECT_TRUE(blink::WebAXObject::IsLayoutClean(iframe_env.doc));
+  EXPECT_TRUE(iframe_pdf_tree.ShowContextMenu());
+
+  // 1. Dirty parent layout (with parent style clean via getComputedStyle on a
+  // non-layout property so the child Document's own NeedsLayoutTreeUpdate()
+  // does not see the parent's dirty layout).
+  ASSERT_TRUE(PumpLayoutAndAX(iframe_env));
+  EXPECT_TRUE(blink::WebAXObject::IsLayoutClean(iframe_env.doc));
+  ExecuteJavaScriptForTests(
+      "var s = document.getElementById('spacer');"
+      "s.style.height = '80px';"
+      "getComputedStyle(s).color;");
+  EXPECT_FALSE(
+      blink::WebAXObject::IsLayoutClean(GetMainFrame()->GetDocument()));
+  EXPECT_FALSE(blink::WebAXObject::IsLayoutClean(iframe_env.doc));
+  EXPECT_FALSE(iframe_pdf_tree.ShowContextMenu());
+  EXPECT_FALSE(
+      blink::WebAXObject::IsLayoutClean(GetMainFrame()->GetDocument()));
+
+  // 2. Hide iframe with display:none and flush parent lifecycle: the child
+  // LocalFrameView is detached so IsLayoutClean() and ShowContextMenu() both
+  // return false.
+  ASSERT_TRUE(PumpLayoutAndAX(iframe_env));
+  ExecuteJavaScriptForTests(
+      "var f = document.getElementById('pdf_frame');"
+      "f.style.display = 'none';"
+      "getComputedStyle(f).color;");
+  EXPECT_FALSE(blink::WebAXObject::IsLayoutClean(iframe_env.doc));
+  EXPECT_FALSE(iframe_pdf_tree.ShowContextMenu());
+  GetWebFrameWidget()->UpdateAllLifecyclePhases(
+      blink::DocumentUpdateReason::kTest);
+  WaitForThreadTasks();
+  EXPECT_FALSE(blink::WebAXObject::IsLayoutClean(iframe_env.doc));
+  EXPECT_FALSE(iframe_pdf_tree.ShowContextMenu());
+
+  // 3. Reveal iframe and pump layout/AX: ShowContextMenu() succeeds again.
+  ExecuteJavaScriptForTests(
+      "document.getElementById('pdf_frame').style.display = 'block';");
+  ASSERT_TRUE(PumpLayoutAndAX(iframe_env));
+  EXPECT_TRUE(blink::WebAXObject::IsLayoutClean(iframe_env.doc));
+  EXPECT_TRUE(iframe_pdf_tree.ShowContextMenu());
+}
+
+// A loaded PDF preserves its plugin tree source across content-visibility:
+// hidden -> visible rebuilds of the <embed> AXObject.
+TEST_F(PdfAccessibilityTreeAsyncActionsTest,
+       LoadedPdfSurvivesContentVisibilityHideAndReveal) {
+  FrameAXEnv env = LoadMainFrameWithAX(R"HTML(
+      <div id="wrap">
+        <embed id="plugin" type="application/pdf"
+               style="width: 100px; height: 100px;">
+      </div>
+  )HTML");
+  TestWebPluginContainer container(env.doc.GetElementById("plugin"));
+  PdfAccessibilityTree pdf_tree(env.render_frame, &action_handler_,
+                                &image_fetcher_, &container);
+  PopulateSinglePageAndSend(&pdf_tree);
+  ASSERT_TRUE(DrainPostLayoutCallbacks(env.doc));
+  ASSERT_TRUE(PumpLayoutAndAX(env));
+  ASSERT_NE(nullptr, pdf_tree.GetRoot());
+  EXPECT_TRUE(fake_ax_host_->saw_pdf_root());
+
+  ExecuteJavaScriptForTests(
+      "document.getElementById('wrap').style.contentVisibility = 'hidden';");
+  ASSERT_TRUE(PumpLayoutAndAX(env));
+
+  // Even while the <embed> is out of the AX tree, firing the 1-second status
+  // reset timer must still clear loaded-status attributes in `tree_` so stale
+  // live-region attributes do not linger when the embed returns.
+  task_environment_.AdvanceClock(base::Seconds(1));
+  WaitForThreadTasks();
+  ASSERT_TRUE(DrainPostLayoutCallbacks(env.doc));
+  const ui::AXNode* status_node =
+      pdf_tree.GetRoot()->GetChildAtIndex(0)->GetChildAtIndex(0);
+  EXPECT_FALSE(
+      status_node->HasStringAttribute(ax::mojom::StringAttribute::kName));
+  EXPECT_FALSE(
+      status_node->HasStringAttribute(ax::mojom::StringAttribute::kLiveStatus));
+
+  fake_ax_host_->reset_saw_pdf_root();
+  ExecuteJavaScriptForTests(
+      "document.getElementById('wrap').style.contentVisibility = 'visible';");
+  ASSERT_TRUE(PumpLayoutAndAX(env));
+  EXPECT_TRUE(fake_ax_host_->saw_pdf_root());
+}
+
+TEST_F(PdfAccessibilityTreeAsyncActionsTest,
+       PageInfoAfterHiddenDocInfoAndRevealDoesNotCrash) {
+  FrameAXEnv env = LoadMainFrameWithAX(kHiddenWrapPluginHtml);
+  TestWebPluginContainer container(env.doc.GetElementById("plugin"));
+  PdfAccessibilityTree pdf_tree(env.render_frame, &action_handler_,
+                                &image_fetcher_, &container);
+  ASSERT_TRUE(DrainPostLayoutCallbacks(env.doc));
+
+  // DocInfo arrives while hidden -> dropped (doc_node_ stays null).
+  page_count_ = 1;
+  pdf_tree.SetAccessibilityDocInfo(CreateAccessibilityDocInfo());
+  ASSERT_TRUE(DrainPostLayoutCallbacks(env.doc));
+  ASSERT_EQ(nullptr, pdf_tree.GetRoot());
+
+  // Reveal container and send PageInfo(0) before a reload completes.
+  ExecuteJavaScriptForTests(
+      "document.getElementById('wrap').style.contentVisibility = 'visible';");
+  GetWebFrameWidget()->UpdateAllLifecyclePhases(
+      blink::DocumentUpdateReason::kTest);
+  env.ax_context->UpdateAXForAllDocuments();
+
+  EnsureSinglePageData();
+  pdf_tree.SetAccessibilityPageInfo(page_info_, text_runs_, chars_,
+                                    page_objects_);
+  ASSERT_TRUE(DrainPostLayoutCallbacks(env.doc));
+  EXPECT_EQ(nullptr, pdf_tree.GetRoot());
+}
+
+TEST_F(PdfAccessibilityTreeAsyncActionsTest,
+       QueuedStatusResetBehindReloadIsCanceled) {
+  FrameAXEnv env =
+      LoadMainFrameWithAX(R"HTML(<div id="plugin">PDF Plugin</div>)HTML");
+  TestWebPluginContainer container(env.doc.GetElementById("plugin"));
+  PdfAccessibilityTree pdf_tree(env.render_frame, &action_handler_,
+                                &image_fetcher_, &container);
+  PopulateSinglePageAndSend(&pdf_tree);
+  ASSERT_TRUE(DrainPostLayoutCallbacks(env.doc));
+  ASSERT_NE(nullptr, pdf_tree.GetRoot());
+
+  // Dirty layout so Blink holds queued callbacks, enqueue a reload DocInfo,
+  // then let the 1s status reset timer fire behind the reload DocInfo.
+  ExecuteJavaScriptForTests(
+      "document.getElementById('plugin').style.width = '300px';");
+  pdf_tree.SetAccessibilityDocInfo(CreateAccessibilityDocInfo());
+  task_environment_.AdvanceClock(base::Seconds(1));
+  WaitForThreadTasks();
+
+  ASSERT_TRUE(PumpLayoutAndAX(env));
+  const ui::AXNode* root = pdf_tree.GetRoot();
+  ASSERT_NE(nullptr, root);
+  const ui::AXNode* status_node = root->GetChildAtIndex(0)->GetChildAtIndex(0);
+  EXPECT_EQ(l10n_util::GetStringUTF8(IDS_PDF_LOADING_TO_A11Y_TREE),
+            status_node->GetStringAttribute(ax::mojom::StringAttribute::kName));
+  EXPECT_EQ("polite", status_node->GetStringAttribute(
+                          ax::mojom::StringAttribute::kLiveStatus));
+}
+
+// With `allow_unthrottle = false`, a PDF opened in a background (hidden) page
+// with dirty layout intentionally defers loading its accessibility tree until
+// the page becomes visible, then builds cleanly once revealed.
+TEST_F(PdfAccessibilityTreeAsyncActionsTest,
+       BackgroundHiddenPageDefersPdfTreeUntilRevealed) {
+  FrameAXEnv env =
+      LoadMainFrameWithAX(R"HTML(<div id="plugin">PDF Plugin</div>)HTML");
+  TestWebPluginContainer container(env.doc.GetElementById("plugin"));
+
+  web_view_->SetVisibilityState(blink::mojom::PageVisibilityState::kHidden,
+                                /*is_initial_state=*/false);
+  ExecuteJavaScriptForTests(
+      "document.getElementById('plugin').style.width = '300px';");
+
+  PdfAccessibilityTree pdf_tree(env.render_frame, &action_handler_,
+                                &image_fetcher_, &container);
+  PopulateSinglePageAndSend(&pdf_tree);
+  WaitForThreadTasks();
+  EXPECT_EQ(0, action_handler_.enable_count());
+  EXPECT_EQ(nullptr, pdf_tree.GetRoot());
+
+  web_view_->SetVisibilityState(blink::mojom::PageVisibilityState::kVisible,
+                                /*is_initial_state=*/false);
+  ASSERT_TRUE(PumpLayoutAndAX(env));
+  EXPECT_EQ(1, action_handler_.enable_count());
+  ASSERT_NE(nullptr, pdf_tree.GetRoot());
+  EXPECT_EQ(2u, pdf_tree.GetRoot()->GetChildCount());
+}
+
+// Regression test for Print Preview reload across accessibility mode off/on:
+// after an N1-page document finishes loading (next_page_index_ == page_count_
+// == N1), toggling accessibility off while a reload with N2 > N1 pages drops
+// its DocInfo, then toggling accessibility back on while a PageInfo(N1) from
+// the newer load queues behind RetryPendingAccessibilityLoad must NOT hit
+// CHECK_LT(page_index, page_count_).
+TEST_F(PdfAccessibilityTreeAsyncActionsTest,
+       StalePageInfoAfterModeToggleAndReloadDoesNotCrash) {
+  FrameAXEnv env =
+      LoadMainFrameWithAX(R"HTML(<div id="plugin">PDF Plugin</div>)HTML");
+  TestWebPluginContainer container(env.doc.GetElementById("plugin"));
+  PdfAccessibilityTree pdf_tree(env.render_frame, &action_handler_,
+                                &image_fetcher_, &container);
+  PopulateSinglePageAndSend(&pdf_tree);
+  ASSERT_TRUE(DrainPostLayoutCallbacks(env.doc));
+  ASSERT_NE(nullptr, pdf_tree.GetRoot());
+  ASSERT_EQ(2u, pdf_tree.GetRoot()->GetChildCount());
+
+  // Toggle accessibility OFF, then reload with N2 = 2 > N1 = 1 pages while
+  // accessibility is off (DocInfo is dropped by PostAfterAXLayoutClean()).
+  env.render_frame->SetAccessibilityModeForTest(ui::AXMode());
+  page_count_ = 2;
+  pdf_tree.SetAccessibilityDocInfo(CreateAccessibilityDocInfo());
+
+  // Dirty layout so RetryPendingAccessibilityLoad waits for the first clean
+  // frame after mode turns back ON, then deliver PageInfo(N1 = 1) during that
+  // wait so it queues right behind RetryPendingAccessibilityLoad.
+  ExecuteJavaScriptForTests(
+      "document.getElementById('plugin').style.width = '300px';");
+  env.render_frame->SetAccessibilityModeForTest(ui::kAXModeComplete);
+  page_info_.page_index = 1;
+  pdf_tree.SetAccessibilityPageInfo(page_info_, text_runs_, chars_,
+                                    page_objects_);
+
+  ASSERT_TRUE(PumpLayoutAndAX(env));
+  EXPECT_EQ(1, action_handler_.load_or_reload_count());
+  // The stale PageInfo(1) must be ignored instead of crashing or mutating the
+  // old 1-page tree; a subsequent reload DocInfo + pages applies cleanly.
+  ASSERT_NE(nullptr, pdf_tree.GetRoot());
+  EXPECT_EQ(2u, pdf_tree.GetRoot()->GetChildCount());
+
+  page_count_ = 2;
+  pdf_tree.SetAccessibilityDocInfo(CreateAccessibilityDocInfo());
+  pdf_tree.SetAccessibilityViewportInfo(viewport_info_);
+  page_info_.page_index = 0;
+  pdf_tree.SetAccessibilityPageInfo(page_info_, text_runs_, chars_,
+                                    page_objects_);
+  page_info_.page_index = 1;
+  pdf_tree.SetAccessibilityPageInfo(page_info_, text_runs_, chars_,
+                                    page_objects_);
+  ASSERT_TRUE(DrainPostLayoutCallbacks(env.doc));
+  ASSERT_NE(nullptr, pdf_tree.GetRoot());
+  EXPECT_EQ(3u, pdf_tree.GetRoot()->GetChildCount());
+}
+
+class PdfAccessibilityTreeAsyncActionsDisabledTest
+    : public PdfAccessibilityTreeTest {
+ public:
+  PdfAccessibilityTreeAsyncActionsDisabledTest() {
+    feature_list_.InitAndDisableFeature(features::kAccessibilityAsyncActions);
+  }
+
+ private:
+  base::test::ScopedFeatureList feature_list_;
+};
+
+TEST_F(PdfAccessibilityTreeAsyncActionsDisabledTest,
+       AsyncUpdatesKillSwitchFallsBackToLegacy) {
+  FrameAXEnv env =
+      LoadMainFrameWithAX(R"HTML(<div id="plugin">PDF Plugin</div>)HTML");
+  TestWebPluginContainer container(env.doc.GetElementById("plugin"));
+  PdfAccessibilityTree pdf_tree(env.render_frame, &action_handler_,
+                                &image_fetcher_, &container);
+  ExecuteJavaScriptForTests(
+      "document.getElementById('plugin').style.width = '300px';");
+  PopulateSinglePageAndSend(&pdf_tree);
+  WaitForThreadTasks();
+
+  ASSERT_NE(nullptr, pdf_tree.GetRoot());
+  EXPECT_EQ(2u, pdf_tree.GetRoot()->GetChildCount());
+}
+
+TEST_F(PdfAccessibilityTreeAsyncActionsDisabledTest,
+       DisplayNoneEmbedAttachesOnLegacyPath) {
+  FrameAXEnv env = LoadMainFrameWithAX(kHiddenEmbedHtml);
+  TestWebPluginContainer container(env.doc.GetElementById("hidden_embed"));
+  PdfAccessibilityTree pdf_tree(env.render_frame, &action_handler_,
+                                &image_fetcher_, &container);
+  EXPECT_EQ(1, action_handler_.enable_count());
+
+  ExecuteJavaScriptForTests(
+      "document.getElementById('hidden_embed').style.display = 'block';");
+  PopulateSinglePageAndSend(&pdf_tree);
+  WaitForThreadTasks();
+
+  ASSERT_NE(nullptr, pdf_tree.GetRoot());
+  EXPECT_EQ(2u, pdf_tree.GetRoot()->GetChildCount());
+}
 
 }  // namespace pdf
