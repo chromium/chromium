@@ -1131,5 +1131,28 @@ TEST_F(
 #endif  // BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_IOS)
 }
 
+TEST_F(BookmarkUtilsTest, MakeTitleUnique) {
+  std::unique_ptr<BookmarkModel> model(TestBookmarkClient::CreateModel());
+  const BookmarkNode* bar = model->bookmark_bar_node();
+  const GURL url("https://example.com/");
+  const GURL other_url("https://other.example.com/");
+
+  model->AddURL(bar, 0, u"Title", other_url);
+  std::u16string title = u"Title";
+  MakeTitleUnique(bar, url, &title);
+  EXPECT_EQ(u"Title", title);
+
+  model->AddURL(bar, 1, u"Title", url);
+  model->AddURL(bar, 2, u"Title (2)", url);
+  title = u"Title";
+  MakeTitleUnique(bar, url, &title);
+  EXPECT_EQ(u"Title (1)", title);
+
+  model->AddURL(bar, 3, u"Title (1)", url);
+  title = u"Title";
+  MakeTitleUnique(bar, url, &title);
+  EXPECT_EQ(u"Title (3)", title);
+}
+
 }  // namespace
 }  // namespace bookmarks

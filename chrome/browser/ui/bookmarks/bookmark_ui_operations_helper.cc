@@ -12,13 +12,8 @@
 #include "base/files/file_path.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback.h"
-#include "base/i18n/case_conversion.h"
 #include "base/metrics/histogram_functions.h"
 #include "base/notreached.h"
-#include "base/strings/string_split.h"
-#include "base/strings/string_util.h"
-#include "base/strings/stringprintf.h"
-#include "base/strings/utf_string_conversions.h"
 #include "base/task/single_thread_task_runner.h"
 #include "chrome/browser/bookmarks/bookmark_merged_surface_service.h"
 #include "chrome/browser/bookmarks/bookmark_parent_folder.h"
@@ -30,8 +25,7 @@
 #include "components/bookmarks/browser/bookmark_node_data.h"
 #include "components/bookmarks/browser/bookmark_utils.h"
 #include "components/bookmarks/browser/scoped_group_bookmark_actions.h"
-#include "ui/base/clipboard/clipboard.h"
-#include "ui/base/data_transfer_policy/data_transfer_endpoint.h"
+#include "ui/base/clipboard/clipboard_buffer.h"
 #include "ui/base/dragdrop/mojom/drag_drop_types.mojom.h"
 
 using ::bookmarks::BookmarkModel;
@@ -41,50 +35,6 @@ using ::chrome::BookmarkReorderDropTarget;
 using ::ui::mojom::DragOperation;
 
 namespace {
-
-std::unique_ptr<BookmarkNodeData> BookmarkNodeDataFromText(
-    std::u16string_view text) {
-  std::vector<std::u16string_view> lines = base::SplitStringPiece(
-      text, u"\r\n", base::TRIM_WHITESPACE, base::SPLIT_WANT_NONEMPTY);
-  if (lines.empty()) {
-    return nullptr;
-  }
-
-  auto data = std::make_unique<BookmarkNodeData>();
-  for (std::u16string_view line : lines) {
-    GURL url{std::u16string(line)};
-    if (!url.is_valid()) {
-      return nullptr;
-    }
-
-    BookmarkNodeData::Element element;
-    element.is_url = true;
-    element.url = url;
-    element.title = base::UTF8ToUTF16(url.spec());
-    data->elements.push_back(std::move(element));
-  }
-
-  return data->is_valid() ? std::move(data) : nullptr;
-}
-
-// Runs `callback` with bookmark data parsed from clipboard text. If there is no
-// valid plain-text URL data, null is passed to the callback.
-void GetBookmarkNodeDataFromClipboard(
-    bool notify_if_restricted,
-    base::OnceCallback<void(std::unique_ptr<BookmarkNodeData>)> callback) {
-  ui::DataTransferEndpoint data_dst =
-      ui::DataTransferEndpoint(ui::EndpointType::kDefault,
-                               {.notify_if_restricted = notify_if_restricted});
-  ui::Clipboard::GetForCurrentThread()->ReadText(
-      ui::ClipboardBuffer::kCopyPaste, std::move(data_dst),
-      base::BindOnce(
-          [](base::OnceCallback<void(std::unique_ptr<BookmarkNodeData>)>
-                 callback,
-             std::u16string text) {
-            std::move(callback).Run(BookmarkNodeDataFromText(text));
-          },
-          std::move(callback)));
-}
 
 // This traces node up to root, determines if it is a descendant of one of
 // selected nodes.
@@ -241,7 +191,8 @@ void BookmarkUIOperationsHelper::CanPasteFromClipboard(
           std::move(callback).Run(true);
           return;
         }
-        GetBookmarkNodeDataFromClipboard(
+        BookmarkNodeData::ReadFromTextClipboard(
+            ui::ClipboardBuffer::kCopyPaste,
             /*notify_if_restricted=*/false,
             base::BindOnce(
                 [](base::OnceCallback<void(bool)> callback,
@@ -273,10 +224,8 @@ void BookmarkUIOperationsHelper::OnReadBookmarkData(
     base::OnceClosure callback,
     std::unique_ptr<bookmarks::BookmarkNodeData> bookmark_data) {
   if (!bookmark_data) {
-    ui::DataTransferEndpoint data_dst = ui::DataTransferEndpoint(
-        ui::EndpointType::kDefault, {.notify_if_restricted = true});
-    ui::Clipboard::GetForCurrentThread()->ReadText(
-        ui::ClipboardBuffer::kCopyPaste, std::move(data_dst),
+    BookmarkNodeData::ReadFromTextClipboard(
+        ui::ClipboardBuffer::kCopyPaste, /*notify_if_restricted=*/true,
         base::BindOnce(&BookmarkUIOperationsHelper::OnReadTextComplete,
                        weak_ptr_factory_.GetWeakPtr(), index,
                        std::move(callback)));
@@ -302,9 +251,7 @@ void BookmarkUIOperationsHelper::OnReadBookmarkData(
 void BookmarkUIOperationsHelper::OnReadTextComplete(
     size_t index,
     base::OnceClosure callback,
-    std::u16string text) {
-  std::unique_ptr<BookmarkNodeData> bookmark_data =
-      BookmarkNodeDataFromText(text);
+    std::unique_ptr<BookmarkNodeData> bookmark_data) {
   if (!bookmark_data) {
     std::move(callback).Run();
     return;
@@ -333,32 +280,10 @@ void BookmarkUIOperationsHelper::MakeTitleUnique(const GURL& url,
                                                  std::u16string* title) const {
   const TargetParent* parent = target_parent();
   CHECK(parent);
-  std::unordered_set<std::u16string> titles;
-  std::u16string original_title_lower = base::i18n::ToLower(*title);
-  const size_t children_size = parent->GetChildrenCount();
-  for (size_t i = 0; i < children_size; i++) {
-    const BookmarkNode* node = parent->GetNodeAtIndex(i);
-    if (node->is_url() && (url == node->url()) &&
-        base::StartsWith(base::i18n::ToLower(node->GetTitle()),
-                         original_title_lower, base::CompareCase::SENSITIVE)) {
-      titles.insert(node->GetTitle());
-    }
-  }
-
-  if (titles.find(*title) == titles.end()) {
-    return;
-  }
-
-  for (size_t i = 0; i < titles.size(); i++) {
-    const std::u16string new_title(*title +
-                                   base::ASCIIToUTF16(base::StringPrintf(
-                                       " (%lu)", (unsigned long)(i + 1))));
-    if (titles.find(new_title) == titles.end()) {
-      *title = new_title;
-      return;
-    }
-  }
-  NOTREACHED();
+  bookmarks::MakeTitleUnique(
+      parent->GetChildrenCount(),
+      [parent](size_t index) { return parent->GetNodeAtIndex(index); }, url,
+      title);
 }
 
 }  // namespace internal

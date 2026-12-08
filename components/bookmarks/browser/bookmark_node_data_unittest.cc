@@ -774,6 +774,44 @@ TEST_F(BookmarkNodeDataTest, ReadFromClipboard_MultipleURLs) {
 }
 #endif
 
+TEST_F(BookmarkNodeDataTest, FromText) {
+  EXPECT_EQ(nullptr, BookmarkNodeData::FromText(u""));
+  EXPECT_EQ(nullptr, BookmarkNodeData::FromText(u"   \r\n  "));
+  EXPECT_EQ(nullptr, BookmarkNodeData::FromText(u"https://a.com/\nnot a url"));
+
+  std::unique_ptr<BookmarkNodeData> data = BookmarkNodeData::FromText(
+      u"  https://a.example.com/  \r\n\nhttp://b.example.com/path ");
+  ASSERT_TRUE(data);
+  ASSERT_EQ(2u, data->size());
+  EXPECT_TRUE(data->elements[0].is_url);
+  EXPECT_EQ(GURL("https://a.example.com/"), data->elements[0].url);
+  EXPECT_EQ(u"https://a.example.com/", data->elements[0].title);
+  EXPECT_EQ(GURL("http://b.example.com/path"), data->elements[1].url);
+  EXPECT_EQ(u"http://b.example.com/path", data->elements[1].title);
+}
+
+TEST_F(BookmarkNodeDataTest, ReadFromTextClipboard) {
+#if BUILDFLAG(IS_APPLE)
+  // `SetUp()` skips `TestClipboard` on Apple for `NSPasteboard` tests, but
+  // `ReadFromTextClipboard()` uses `ui::Clipboard` on all platforms.
+  ui::TestClipboard::CreateForCurrentThread();
+#endif
+  {
+    ui::ScopedClipboardWriter scw(ui::ClipboardBuffer::kCopyPaste);
+    scw.WriteText(u"https://a.example.com/\nhttps://b.example.com/");
+  }
+
+  base::test::TestFuture<std::unique_ptr<BookmarkNodeData>> future;
+  BookmarkNodeData::ReadFromTextClipboard(ui::ClipboardBuffer::kCopyPaste,
+                                          /*notify_if_restricted=*/false,
+                                          future.GetCallback());
+  std::unique_ptr<BookmarkNodeData> data = future.Take();
+  ASSERT_TRUE(data);
+  ASSERT_EQ(2u, data->size());
+  EXPECT_EQ(GURL("https://a.example.com/"), data->elements[0].url);
+  EXPECT_EQ(GURL("https://b.example.com/"), data->elements[1].url);
+}
+
 #if !BUILDFLAG(IS_APPLE)
 TEST_F(BookmarkNodeDataTest, ReadFromPickle_Legacy_DeeplyNested_Rejected) {
   constexpr size_t kDepth = 600;

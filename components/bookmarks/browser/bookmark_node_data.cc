@@ -5,16 +5,20 @@
 #include "components/bookmarks/browser/bookmark_node_data.h"
 
 #include <algorithm>
+#include <memory>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
 #include "base/containers/span.h"
 #include "base/functional/bind.h"
+#include "base/functional/callback.h"
 #include "base/logging.h"
 #include "base/memory/raw_ptr.h"
 #include "base/numerics/safe_conversions.h"
 #include "base/pickle.h"
+#include "base/strings/string_split.h"
 #include "base/strings/utf_string_conversions.h"
 #include "build/build_config.h"
 #include "components/bookmarks/browser/bookmark_utils.h"
@@ -22,6 +26,8 @@
 #include "ui/base/clipboard/clipboard.h"
 #include "ui/base/clipboard/clipboard_url_info.h"
 #include "ui/base/clipboard/scoped_clipboard_writer.h"
+#include "ui/base/data_transfer_policy/data_transfer_endpoint.h"
+#include "url/gurl.h"
 
 namespace bookmarks {
 
@@ -331,6 +337,51 @@ bool BookmarkNodeData::ReadFromTuple(const GURL& url,
 
   CHECK(is_valid());
   return true;
+}
+
+// static
+std::unique_ptr<BookmarkNodeData> BookmarkNodeData::FromText(
+    std::u16string_view text) {
+  std::vector<std::u16string_view> lines = base::SplitStringPiece(
+      text, u"\r\n", base::TRIM_WHITESPACE, base::SPLIT_WANT_NONEMPTY);
+  if (lines.empty()) {
+    return nullptr;
+  }
+
+  auto data = std::make_unique<BookmarkNodeData>();
+  for (std::u16string_view line : lines) {
+    GURL url(line);
+    if (!url.is_valid()) {
+      return nullptr;
+    }
+
+    Element element;
+    element.is_url = true;
+    element.url = std::move(url);
+    element.title = base::UTF8ToUTF16(element.url.spec());
+    data->elements.push_back(std::move(element));
+  }
+
+  return data;
+}
+
+// static
+void BookmarkNodeData::ReadFromTextClipboard(
+    ui::ClipboardBuffer buffer,
+    bool notify_if_restricted,
+    base::OnceCallback<void(std::unique_ptr<BookmarkNodeData>)> callback) {
+  ui::DataTransferEndpoint data_dst(
+      ui::EndpointType::kDefault,
+      {.notify_if_restricted = notify_if_restricted});
+  ui::Clipboard::GetForCurrentThread()->ReadText(
+      buffer, std::move(data_dst),
+      base::BindOnce(
+          [](base::OnceCallback<void(std::unique_ptr<BookmarkNodeData>)>
+                 callback,
+             std::u16string text) {
+            std::move(callback).Run(BookmarkNodeData::FromText(text));
+          },
+          std::move(callback)));
 }
 
 #if !BUILDFLAG(IS_APPLE)

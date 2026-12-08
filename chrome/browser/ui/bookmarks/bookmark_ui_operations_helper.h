@@ -110,7 +110,7 @@ class BookmarkUIOperationsHelper {
 
   void OnReadTextComplete(size_t index,
                           base::OnceClosure callback,
-                          std::u16string text);
+                          std::unique_ptr<bookmarks::BookmarkNodeData> data);
 
   static void CopyOrCutToClipboard(
       bookmarks::BookmarkModel* model,

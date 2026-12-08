@@ -8,10 +8,13 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#include <memory>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "base/files/file_path.h"
+#include "base/functional/callback_forward.h"
 #include "base/memory/raw_ptr.h"
 #include "base/time/time.h"
 #include "build/build_config.h"
@@ -139,6 +142,19 @@ struct BookmarkNodeData {
   // non-empty), or null on failure.
   static void ReadFromClipboard(
       ui::ClipboardBuffer buffer,
+      base::OnceCallback<void(std::unique_ptr<BookmarkNodeData>)> callback);
+
+  // Parses newline-delimited valid URLs from `text` into bookmark data.
+  // Returns null if `text` is empty or any non-empty line is not a valid URL.
+  static std::unique_ptr<BookmarkNodeData> FromText(std::u16string_view text);
+
+  // Reads plain text from `buffer` and parses it via `FromText()`. Passes null
+  // to `callback` if the clipboard does not contain valid plain-text URLs.
+  // `notify_if_restricted` controls whether to notify the user if clipboard
+  // access is restricted by policy.
+  static void ReadFromTextClipboard(
+      ui::ClipboardBuffer buffer,
+      bool notify_if_restricted,
       base::OnceCallback<void(std::unique_ptr<BookmarkNodeData>)> callback);
 
 #if defined(TOOLKIT_VIEWS)

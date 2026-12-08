@@ -26,6 +26,7 @@ specific_include_rules = {
   ],
   "bookmark_node_data.*": [
     "+ui/base/clipboard",
+    "+ui/base/data_transfer_policy",
     "+ui/base/dragdrop",
   ],
   "bookmark_pasteboard_helper_mac.*": [
