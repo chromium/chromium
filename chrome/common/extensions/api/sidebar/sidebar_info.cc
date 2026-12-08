@@ -8,9 +8,11 @@
 #include <optional>
 #include <utility>
 
-#include "base/check.h"
+#include "base/values.h"
 #include "chrome/common/extensions/api/sidebar.h"
 #include "extensions/common/constants.h"
+#include "extensions/common/error_utils.h"
+#include "extensions/common/install_warning.h"
 #include "extensions/common/manifest.h"
 #include "extensions/common/manifest_constants.h"
 #include "url/gurl.h"
@@ -24,39 +26,61 @@ const char* SidebarInfo::kManifestDataKey = SidebarManifestKeys::kSidebar;
 
 namespace {
 
-std::unique_ptr<SidebarInfo> ParseFromDictionary(const Extension& extension,
+std::unique_ptr<SidebarInfo> ParseFromDictionary(Extension& extension,
                                                  std::u16string* error) {
-  SidebarManifestKeys manifest_keys;
-  if (!SidebarManifestKeys::ParseFromDictionary(
-          extension.manifest()->available_values(), manifest_keys, *error)) {
+  // Read the key by hand, because the generated `SidebarManifestKeys` parser
+  // fails the load when "default_path" has the wrong type.
+  const base::DictValue* sidebar =
+      extension.manifest()->available_values().FindDict(
+          SidebarManifestKeys::kSidebar);
+  if (!sidebar) {
+    *error = ErrorUtils::FormatErrorMessageUTF16(
+        manifest_errors::kInvalidManifestKey, SidebarManifestKeys::kSidebar);
     return nullptr;
   }
 
-  CHECK(manifest_keys.sidebar.has_value());
   // `default_path` is optional. Return an empty `SidebarInfo` when omitted.
-  const std::optional<std::string>& default_path =
-      manifest_keys.sidebar->default_path;
-  if (!default_path.has_value()) {
-    return std::make_unique<SidebarInfo>();
+  auto info = std::make_unique<SidebarInfo>();
+  const base::Value* default_path =
+      sidebar->Find(api::sidebar::SidebarManifestKey::kDefaultPath);
+  if (!default_path) {
+    return info;
   }
 
+  // A "default_path" that is not a string, or that does not resolve to an
+  // extension resource, only adds a warning. The extension still loads, with
+  // a sidebar that has no default page.
+  std::optional<GURL> url;
+  if (default_path->is_string()) {
+    url = ResolveSidebarPath(extension, default_path->GetString());
+  }
+  if (!url) {
+    extension.AddInstallWarning(
+        InstallWarning(manifest_errors::kSidebarManifestDefaultPathInvalid,
+                       SidebarManifestKeys::kSidebar,
+                       api::sidebar::SidebarManifestKey::kDefaultPath));
+    return info;
+  }
+
+  info->default_url = std::move(*url);
+  return info;
+}
+
+}  // namespace
+
+std::optional<GURL> ResolveSidebarPath(const Extension& extension,
+                                       std::string_view path) {
   // `GetResourceURL()` returns an invalid URL for a path that resolves outside
   // the extension origin or to an unsafe file path. The scheme check also
   // rejects `blob:` and `filesystem:` URLs, which share the extension origin.
   // Other forms, such as "../panel.html", resolve to a URL inside the
   // extension, so storing the resolved URL keeps them harmless.
-  GURL url = extension.GetResourceURL(*default_path);
+  GURL url = extension.GetResourceURL(path);
   if (!url.is_valid() || !url.SchemeIs(kExtensionScheme)) {
-    *error = manifest_errors::kSidebarManifestDefaultPathInvalid;
-    return nullptr;
+    return std::nullopt;
   }
-
-  auto info = std::make_unique<SidebarInfo>();
-  info->default_url = std::move(url);
-  return info;
+  return url;
 }
-
-}  // namespace
 
 SidebarInfo::SidebarInfo() = default;
 

@@ -5,7 +5,9 @@
 #ifndef CHROME_COMMON_EXTENSIONS_API_SIDEBAR_SIDEBAR_INFO_H_
 #define CHROME_COMMON_EXTENSIONS_API_SIDEBAR_SIDEBAR_INFO_H_
 
+#include <optional>
 #include <string>
+#include <string_view>
 
 #include "base/containers/span.h"
 #include "extensions/common/extension.h"
@@ -33,6 +35,12 @@ struct SidebarInfo : public Extension::ManifestData {
   // the extension origin and only stores a valid `chrome-extension://` URL.
   GURL default_url;
 };
+
+// Resolves the sidebar page `path` against the origin of `extension`. Returns
+// the resolved `chrome-extension://` URL, or `std::nullopt` if `path` does not
+// resolve to a valid resource URL of `extension`.
+std::optional<GURL> ResolveSidebarPath(const Extension& extension,
+                                       std::string_view path);
 
 // Parses the "sidebar" manifest key.
 class SidebarManifestHandler : public ManifestHandler {
