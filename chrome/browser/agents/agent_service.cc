@@ -17,6 +17,7 @@
 #include "extensions/common/extension.h"
 #include "extensions/common/extension_set.h"
 #include "extensions/common/manifest_handlers/manifest_url_handlers.h"
+#include "extensions/common/manifest_handlers/options_page_info.h"
 #include "ui/base/models/image_model.h"
 #include "ui/gfx/geometry/size.h"
 #include "ui/gfx/image/image.h"
@@ -33,6 +34,10 @@ Agent CreateAgent(const extensions::Extension& extension) {
   agent.title = base::UTF8ToUTF16(extension.short_name());
   agent.website_url =
       extensions::ManifestURL::GetManifestHomePageURL(&extension);
+  // Agents without a homepage open their options page instead.
+  if (!agent.website_url.is_valid()) {
+    agent.website_url = extensions::OptionsPageInfo::GetOptionsPage(&extension);
+  }
   return agent;
 }
 

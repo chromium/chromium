@@ -159,6 +159,32 @@ TEST_F(AgentServiceTest, PopulatesFromEnabledAgentExtensions) {
                       testing::Field(&Agent::website_url, GURL()))));
 }
 
+TEST_F(AgentServiceTest, WebsiteUrlFallsBackToOptionsPage) {
+  scoped_refptr<const extensions::Extension> options_only =
+      extensions::ExtensionBuilder("Options Agent")
+          .SetManifestKey("agent", base::DictValue())
+          .SetManifestKey("options_page", "options.html")
+          .Build();
+  scoped_refptr<const extensions::Extension> homepage_and_options =
+      extensions::ExtensionBuilder("Homepage Agent")
+          .SetManifestKey("agent", base::DictValue())
+          .SetManifestKey("homepage_url", "https://example.com/")
+          .SetManifestKey("options_page", "options.html")
+          .Build();
+  LoadExtension(options_only);
+  LoadExtension(homepage_and_options);
+
+  AgentService* service = AgentServiceFactory::GetForProfile(&profile_);
+  ASSERT_NE(nullptr, service);
+  const Agent* agent = service->GetAgent(options_only->id());
+  ASSERT_NE(nullptr, agent);
+  EXPECT_EQ(options_only->ResolveExtensionURL("options.html"),
+            agent->website_url);
+  agent = service->GetAgent(homepage_and_options->id());
+  ASSERT_NE(nullptr, agent);
+  EXPECT_EQ(GURL("https://example.com/"), agent->website_url);
+}
+
 TEST_F(AgentServiceTest, UpdatesAndNotifiesOnLoadAndUnload) {
   AgentService* service = AgentServiceFactory::GetForProfile(&profile_);
   ASSERT_NE(nullptr, service);

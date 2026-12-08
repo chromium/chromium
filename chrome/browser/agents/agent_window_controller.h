@@ -30,7 +30,7 @@ class AgentWindowController {
 
   // Opens the website of the agent backed by `extension_id` in a new
   // foreground tab. Does nothing if there is no such agent or its website URL
-  // is not a valid http(s) URL.
+  // is neither a valid http(s) URL nor a page of the agent's own extension.
   // TODO(erikchen): Temporary entry point for prototyping. Agents will open in
   // the side panel instead.
   void OpenAgentWebsite(const extensions::ExtensionId& extension_id);

@@ -8,6 +8,7 @@
 #include "chrome/browser/agents/agent_service.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "content/public/browser/page_navigator.h"
+#include "extensions/common/constants.h"
 #include "ui/base/mojom/window_open_disposition.mojom.h"
 #include "ui/base/page_transition_types.h"
 
@@ -32,10 +33,16 @@ AgentWindowController::~AgentWindowController() = default;
 void AgentWindowController::OpenAgentWebsite(
     const extensions::ExtensionId& extension_id) {
   const Agent* agent = agent_service_->GetAgent(extension_id);
-  // The URL is agent-provided. Only allow web URLs so an agent can't trigger
-  // chrome://, file:// or external protocol navigations.
-  if (!agent || !agent->website_url.is_valid() ||
-      !agent->website_url.SchemeIsHTTPOrHTTPS()) {
+  if (!agent || !agent->website_url.is_valid()) {
+    return;
+  }
+  // The URL is agent-provided. Only allow web URLs and the agent's own
+  // extension pages, so an agent can't trigger chrome://, file://, other
+  // extensions' or external protocol navigations.
+  const GURL& url = agent->website_url;
+  const bool is_own_extension_page =
+      url.SchemeIs(extensions::kExtensionScheme) && url.host() == extension_id;
+  if (!url.SchemeIsHTTPOrHTTPS() && !is_own_extension_page) {
     return;
   }
   // Open as a browser-initiated navigation, like the Home button, so the tab

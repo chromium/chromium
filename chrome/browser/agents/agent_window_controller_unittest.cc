@@ -4,6 +4,7 @@
 
 #include "chrome/browser/agents/agent_window_controller.h"
 
+#include <string>
 #include <utility>
 #include <vector>
 
@@ -77,6 +78,19 @@ TEST_F(AgentWindowControllerTest, OpenAgentWebsiteOpensNewForegroundTab) {
   }
 }
 
+TEST_F(AgentWindowControllerTest, OpenAgentWebsiteOpensOwnExtensionPage) {
+  const GURL url(std::string("chrome-extension://") + kExtensionId +
+                 "/options.html");
+  AgentService service(&profile_);
+  SetUpAgent(service, url);
+
+  testing::NiceMock<MockBrowserWindowInterface> browser;
+  AgentWindowController controller(browser, service);
+
+  EXPECT_CALL(browser, OpenURL(IsAgentWebsiteNavigation(url), _));
+  controller.OpenAgentWebsite(kExtensionId);
+}
+
 TEST_F(AgentWindowControllerTest, OpenAgentWebsiteIgnoresUnknownAgent) {
   AgentService service(&profile_);
   testing::NiceMock<MockBrowserWindowInterface> browser;
@@ -86,11 +100,11 @@ TEST_F(AgentWindowControllerTest, OpenAgentWebsiteIgnoresUnknownAgent) {
   controller.OpenAgentWebsite(kExtensionId);
 }
 
-TEST_F(AgentWindowControllerTest, OpenAgentWebsiteIgnoresNonWebUrls) {
+TEST_F(AgentWindowControllerTest, OpenAgentWebsiteIgnoresDisallowedUrls) {
   for (const char* url :
        {"", "http://", "chrome://settings/", "file:///etc/passwd",
         "javascript:alert(1)", "mailto:user@example.com",
-        "chrome-extension://aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/page.html",
+        "chrome-extension://bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/page.html",
         "blob:https://example.com/0f6a1e2c-5b1d-4a38-9a5e-3f1c2b7d8e90"}) {
     SCOPED_TRACE(url);
     AgentService service(&profile_);
