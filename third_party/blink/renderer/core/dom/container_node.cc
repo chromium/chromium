@@ -1367,7 +1367,7 @@ void ContainerNode::ParserAppendChildInDocumentFragment(Node* new_child) {
   // TODO(sky): This has to happen for every add. It seems like it should be
   // better factored.
   ChildListMutationScope(*this).ChildAdded(*new_child);
-  probe::DidInsertDOMNode(this);
+  probe::DidInsertDOMNode(new_child);
 }
 
 void ContainerNode::ParserFinishedBuildingDocumentFragment(

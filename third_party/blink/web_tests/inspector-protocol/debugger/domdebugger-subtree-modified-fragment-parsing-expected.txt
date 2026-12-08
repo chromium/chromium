@@ -1,0 +1,7 @@
+Tests subtree-modified DOM breakpoints together with fragment parsing via innerHTML.
+Setting innerHTML on a detached element
+Detached innerHTML: <div><span>a</span></div>
+Setting innerHTML on an attached element
+Paused: DOM subtree-modified
+Attached innerHTML: <div><span>b</span></div>
+

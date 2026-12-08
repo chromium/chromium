@@ -605,6 +605,11 @@ bool InspectorDOMDebuggerAgent::HasBreakpoint(Node* node, int type) const {
 }
 
 uint32_t InspectorDOMDebuggerAgent::FindBreakpointMask(Node* node) const {
+  // Callers pass parent nodes, which are null for tree roots. A null key is
+  // the empty value of |dom_breakpoints_| and must not be looked up.
+  if (!node) {
+    return 0;
+  }
   auto it = dom_breakpoints_.find(node);
   return it != dom_breakpoints_.end() ? it->value : 0;
 }
