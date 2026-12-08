@@ -27,6 +27,8 @@ TEST(CriticalActionsFeaturesTest, DefaultParamsWhenFeatureEnabled) {
   EXPECT_TRUE(IsChatLinkoutsEnabled());
   EXPECT_FALSE(IsActionLevelChatLinkoutsEnabled());
   EXPECT_EQ(kMaxTaskToAnchorCacheCapacity.Get(), 200);
+  EXPECT_EQ(kMaxPendingDeletions.Get(), 100);
+  EXPECT_EQ(kMaxPendingVisitIds.Get(), 100'000);
 }
 
 TEST(CriticalActionsFeaturesTest,
@@ -57,6 +59,16 @@ TEST(CriticalActionsFeaturesTest, MaxTaskToAnchorCacheCapacityOverride) {
       kCriticalActionHistory, {{"max_task_to_anchor_cache_capacity", "500"}});
 
   EXPECT_EQ(kMaxTaskToAnchorCacheCapacity.Get(), 500);
+}
+
+TEST(CriticalActionsFeaturesTest, MaxPendingDeletionsOverride) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndEnableFeatureWithParameters(
+      kCriticalActionHistory,
+      {{"max_pending_deletions", "7"}, {"max_pending_visit_ids", "42"}});
+
+  EXPECT_EQ(kMaxPendingDeletions.Get(), 7);
+  EXPECT_EQ(kMaxPendingVisitIds.Get(), 42);
 }
 
 }  // namespace

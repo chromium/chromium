@@ -30,6 +30,17 @@ extern const base::FeatureParam<int> kMaxTaskToCriticalActionIdsCacheCapacity;
 // Maximum number of task-to-anchor entries retained in the LRU cache.
 extern const base::FeatureParam<int> kMaxTaskToAnchorCacheCapacity;
 
+// Maximum number of deletion requests that `CriticalActionBackend` queues
+// while opening the database is blocked by a busy lock. 0 disables queueing.
+extern const base::FeatureParam<int> kMaxPendingDeletions;
+inline constexpr int kDefaultMaxPendingDeletions = 100;
+
+// Maximum total number of visit IDs across the deletion requests that
+// `CriticalActionBackend` queues while opening the database is blocked by a
+// busy lock. 0 disables queueing deletions by visit ID.
+extern const base::FeatureParam<int> kMaxPendingVisitIds;
+inline constexpr int kDefaultMaxPendingVisitIds = 100'000;
+
 // Parameter controlling whether to replace "Review Gemini Activity" with
 // "Go to Gemini chat" in the history menu. Prefer `IsChatLinkoutsEnabled()`
 // over reading `.Get()` directly so `kCriticalActionHistory` is also checked.

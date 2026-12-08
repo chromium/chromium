@@ -38,6 +38,18 @@ const base::FeatureParam<int> kMaxTaskToCriticalActionIdsCacheCapacity{
 const base::FeatureParam<int> kMaxTaskToAnchorCacheCapacity{
     &kCriticalActionHistory, "max_task_to_anchor_cache_capacity", 200};
 
+// Deletions are only queued during the busy lock retry window (at most ~40s),
+// so these defaults only bound memory: 100'000 visit IDs take ~800 KB.
+// TODO(crbug.com/585093572): Record how many deletions are queued and dropped
+// to tune these values.
+const base::FeatureParam<int> kMaxPendingDeletions{&kCriticalActionHistory,
+                                                   "max_pending_deletions",
+                                                   kDefaultMaxPendingDeletions};
+
+const base::FeatureParam<int> kMaxPendingVisitIds{&kCriticalActionHistory,
+                                                  "max_pending_visit_ids",
+                                                  kDefaultMaxPendingVisitIds};
+
 // LINT.IfChange(IsChatLinkoutsEnabled)
 const base::FeatureParam<bool> kEnableChatLinkouts{
     &kCriticalActionHistory, "enable_chat_linkouts", true};

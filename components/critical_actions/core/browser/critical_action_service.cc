@@ -48,7 +48,14 @@ CriticalActionService::CriticalActionService(
     const base::FilePath& db_path,
     scoped_refptr<base::SequencedTaskRunner> backend_task_runner,
     history::HistoryService* history_service)
-    : backend_(backend_task_runner, db_path),
+    : backend_(
+          backend_task_runner,
+          db_path,
+          // Read on this sequence rather than on the backend sequence, like
+          // the cache capacities below. Negative values are treated as 0,
+          // which disables queueing.
+          base::saturated_cast<size_t>(features::kMaxPendingDeletions.Get()),
+          base::saturated_cast<size_t>(features::kMaxPendingVisitIds.Get())),
       navigation_cache_(features::kMaxNavigationCacheCapacity.Get()),
       redirect_metrics_recorder_(
           features::kMaxVisitToActionsCacheCapacity.Get()),

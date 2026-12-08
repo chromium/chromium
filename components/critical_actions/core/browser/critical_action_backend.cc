@@ -4,9 +4,12 @@
 
 #include "components/critical_actions/core/browser/critical_action_backend.h"
 
+#include <cstddef>
 #include <cstdint>
 #include <memory>
+#include <string>
 #include <utility>
+#include <variant>
 #include <vector>
 
 #include "base/check.h"
@@ -16,6 +19,7 @@
 #include "base/logging.h"
 #include "base/time/time.h"
 #include "components/critical_actions/core/browser/critical_action_database.h"
+#include "third_party/abseil-cpp/absl/functional/overload.h"
 
 namespace critical_actions {
 
@@ -27,8 +31,12 @@ static_assert(kMaxInitRetries < 30, "1 << init_retry_count_ must not overflow");
 
 }  // namespace
 
-CriticalActionBackend::CriticalActionBackend(const base::FilePath& db_path)
+CriticalActionBackend::CriticalActionBackend(const base::FilePath& db_path,
+                                             size_t max_pending_deletions,
+                                             size_t max_pending_visit_ids)
     : db_path_(db_path),
+      max_pending_deletions_(max_pending_deletions),
+      max_pending_visit_ids_(max_pending_visit_ids),
       busy_timeout_(CriticalActionDatabase::kDefaultBusyTimeout) {
   // Detach from the construction sequence since the backend is designed to run
   // on a separate background task runner sequence.
@@ -37,6 +45,8 @@ CriticalActionBackend::CriticalActionBackend(const base::FilePath& db_path)
 
 CriticalActionBackend::~CriticalActionBackend() {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  // E.g. the service shuts down while a busy lock retry is pending.
+  DropPendingDeletions();
 }
 
 void CriticalActionBackend::SetBusyTimeoutForTesting(
@@ -55,6 +65,9 @@ void CriticalActionBackend::TryInit(bool advance_backoff) {
       db_ = std::move(db);
       init_retry_count_ = 0;
       early_retry_used_ = false;
+      // Run deletions that arrived while opening was blocked before returning
+      // to the operation (if any) that opened the database.
+      ReplayPendingDeletions();
       return;
     case CriticalActionDatabase::InitStatus::kBusyTimeout:
       if (!advance_backoff) {
@@ -74,10 +87,12 @@ void CriticalActionBackend::TryInit(bool advance_backoff) {
       }
       LOG(ERROR) << "Failed to initialize CriticalActionDatabase after "
                  << init_retry_count_ << " busy retries";
+      DropPendingDeletions();
       return;
     case CriticalActionDatabase::InitStatus::kError:
       init_retry_timer_.Stop();
       LOG(ERROR) << "Failed to initialize CriticalActionDatabase";
+      DropPendingDeletions();
       return;
   }
 }
@@ -118,6 +133,113 @@ bool CriticalActionBackend::EnsureInitialized(
   last_busy_failure_ticks_ = now;
   TryInit(/*advance_backoff=*/false);
   return db_ != nullptr;
+}
+
+void CriticalActionBackend::DeleteOrQueue(DeletionRequest request) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  if (EnsureInitialized(CreateIfMissing::kNo)) {
+    RunDeletion(request);
+    return;
+  }
+  // Without a pending busy lock retry, either there is no database file (so
+  // there is nothing to delete) or opening failed for good this session.
+  if (!init_retry_timer_.IsRunning()) {
+    return;
+  }
+
+  const DeleteByVisitIds* visits = std::get_if<DeleteByVisitIds>(&request);
+  const size_t visit_id_count = visits ? visits->visit_ids.size() : 0;
+  // `PendingVisitIdCount()` never exceeds `max_pending_visit_ids_`, so the
+  // subtraction cannot wrap around.
+  if (visit_id_count > max_pending_visit_ids_ - PendingVisitIdCount()) {
+    DVLOG(1) << "Dropping critical action deletion: too many pending visit "
+                "IDs";
+    return;
+  }
+  // A visit ID deletion is merged into an immediately preceding visit ID
+  // deletion, which keeps the order of all queued deletions and does not add a
+  // request. This happens e.g. when several entries are removed from
+  // chrome://history at once, which deletes their visits one entry at a time.
+  if (visits && !pending_deletions_.empty()) {
+    if (auto* last_visits =
+            std::get_if<DeleteByVisitIds>(&pending_deletions_.back())) {
+      last_visits->visit_ids.insert(last_visits->visit_ids.end(),
+                                    visits->visit_ids.begin(),
+                                    visits->visit_ids.end());
+      return;
+    }
+  }
+  if (pending_deletions_.size() >= max_pending_deletions_) {
+    DVLOG(1) << "Dropping critical action deletion: too many pending "
+                "deletions";
+    return;
+  }
+  pending_deletions_.push_back(std::move(request));
+}
+
+void CriticalActionBackend::RunDeletion(const DeletionRequest& request) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  CHECK(db_);
+  // Thread-safety analysis cannot see that `sequence_checker_` is held inside
+  // the lambdas, so they use `db` rather than `db_`.
+  CriticalActionDatabase& db = *db_;
+  std::visit(absl::Overload{
+                 [&db](const DeleteById& by_id) {
+                   if (!db.DeleteCriticalAction(by_id.critical_action_id)) {
+                     LOG(WARNING) << "Failed to delete critical action: id="
+                                  << by_id.critical_action_id;
+                   }
+                 },
+                 [&db](const DeleteInTimeRange& range) {
+                   if (!db.DeleteCriticalActionsInTimeRange(range.start_time,
+                                                            range.end_time)) {
+                     LOG(WARNING)
+                         << "Failed to delete critical actions in time "
+                            "range: start_time="
+                         << range.start_time << ", end_time=" << range.end_time;
+                   }
+                 },
+                 [&db](const DeleteByVisitIds& visits) {
+                   if (!db.DeleteCriticalActionsByVisitIds(visits.visit_ids)) {
+                     LOG(WARNING)
+                         << "Failed to delete critical actions by visit IDs";
+                   }
+                 },
+             },
+             request);
+}
+
+void CriticalActionBackend::ReplayPendingDeletions() {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  CHECK(db_);
+  std::vector<DeletionRequest> pending = std::exchange(pending_deletions_, {});
+  for (const DeletionRequest& request : pending) {
+    RunDeletion(request);
+  }
+}
+
+void CriticalActionBackend::DropPendingDeletions() {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  DVLOG_IF(1, !pending_deletions_.empty())
+      << "Dropping " << pending_deletions_.size()
+      << " pending critical action deletions";
+  pending_deletions_.clear();
+}
+
+size_t CriticalActionBackend::PendingVisitIdCount() const {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  size_t count = 0;
+  for (const DeletionRequest& request : pending_deletions_) {
+    if (const auto* visits = std::get_if<DeleteByVisitIds>(&request)) {
+      count += visits->visit_ids.size();
+    }
+  }
+  return count;
+}
+
+size_t CriticalActionBackend::GetPendingDeletionCountForTesting() const {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  return pending_deletions_.size();
 }
 
 void CriticalActionBackend::AddCriticalAction(
@@ -173,17 +295,11 @@ std::vector<CriticalActionEntry> CriticalActionBackend::GetCriticalActions(
 }
 
 void CriticalActionBackend::DeleteCriticalAction(
-    std::string_view critical_action_id) {
+    std::string critical_action_id) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   VLOG(1) << "CriticalActionBackend::DeleteCriticalAction: id="
           << critical_action_id;
-  if (!EnsureInitialized(CreateIfMissing::kNo)) {
-    return;
-  }
-  if (!db_->DeleteCriticalAction(critical_action_id)) {
-    LOG(WARNING) << "Failed to delete critical action: id="
-                 << critical_action_id;
-  }
+  DeleteOrQueue(DeleteById{std::move(critical_action_id)});
 }
 
 void CriticalActionBackend::DeleteCriticalActionsInTimeRange(
@@ -192,26 +308,19 @@ void CriticalActionBackend::DeleteCriticalActionsInTimeRange(
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   VLOG(1) << "CriticalActionBackend::DeleteCriticalActionsInTimeRange: "
           << "start_time=" << start_time << ", end_time=" << end_time;
-  if (!EnsureInitialized(CreateIfMissing::kNo)) {
-    return;
-  }
-  if (!db_->DeleteCriticalActionsInTimeRange(start_time, end_time)) {
-    LOG(WARNING) << "Failed to delete critical actions in time range: "
-                 << "start_time=" << start_time << ", end_time=" << end_time;
-  }
+  DeleteOrQueue(DeleteInTimeRange{start_time, end_time});
 }
 
 void CriticalActionBackend::DeleteCriticalActionsByVisitIds(
-    const std::vector<int64_t>& visit_ids) {
+    std::vector<int64_t> visit_ids) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   VLOG(1) << "CriticalActionBackend::DeleteCriticalActionsByVisitIds: "
           << "count=" << visit_ids.size();
-  if (!EnsureInitialized(CreateIfMissing::kNo)) {
+  // Nothing to delete, so don't open the database or queue a request.
+  if (visit_ids.empty()) {
     return;
   }
-  if (!db_->DeleteCriticalActionsByVisitIds(visit_ids)) {
-    LOG(WARNING) << "Failed to delete critical actions by visit IDs";
-  }
+  DeleteOrQueue(DeleteByVisitIds{std::move(visit_ids)});
 }
 
 }  // namespace critical_actions
