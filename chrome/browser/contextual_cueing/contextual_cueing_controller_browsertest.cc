@@ -248,6 +248,28 @@ class ContextualCueingControllerBrowserTestBase : public SigninBrowserTestBase,
     default_target_eligible_ = eligible;
   }
 
+  [[nodiscard]] bool NavigateToNewTabWithDefaultTargetDeferred(
+      const GURL& url) {
+    set_default_target_eligible(false);
+    const bool navigated = ui_test_utils::NavigateToURLWithDisposition(
+        browser(), url, ui::mojom::WindowOpenDisposition::kNewForegroundTab,
+        ui_test_utils::BROWSER_TEST_WAIT_FOR_LOAD_STOP);
+    set_default_target_eligible(true);
+    return navigated;
+  }
+
+  [[nodiscard]] bool ShowSidePanelAndWait(SidePanelEntryId entry_id) {
+    auto* side_panel_ui = SidePanelUI::From(browser());
+    if (!side_panel_ui) {
+      return false;
+    }
+    side_panel_ui->Show(entry_id);
+    return base::test::RunUntil([&]() {
+      return side_panel_ui->IsSidePanelEntryShowing(
+          SidePanelEntryKey(entry_id));
+    });
+  }
+
   MockBrowserUserEducationInterface* mock_user_education_interface() {
     return static_cast<MockBrowserUserEducationInterface*>(
         BrowserUserEducationInterface::From(browser()));
@@ -2038,6 +2060,129 @@ IN_PROC_BROWSER_TEST_F(ContextualCueingControllerBrowserTest,
   run_loop.Run();
 
   EXPECT_TRUE(observer.GetCurrentPageActionState().showing);
+}
+
+IN_PROC_BROWSER_TEST_F(
+    ContextualCueingControllerBrowserTest,
+    PersistentTargetWinsWhenSidePanelOpenAndNonPersistentCompetes) {
+  auto* service =
+      ContextualCueingServiceFactory::GetForProfile(browser()->GetProfile());
+  ASSERT_TRUE(service);
+  // Seed one quiet impression on kTestSource so the unshown non-persistent
+  // kGlic target has a higher UCB score and would win if non-persistent
+  // targets were not filtered before UCB selection.
+  service->OnCueShown(GURL("https://seed.example.com"),
+                      CueTargetType::kTestSource, /*record_ucb_stats=*/true,
+                      CueIntrusiveness::kQuiet);
+  ASSERT_GT(service->GetUcbScore(CueTargetType::kGlic),
+            service->GetUcbScore(CueTargetType::kTestSource));
+
+  ASSERT_TRUE(NavigateToNewTabWithDefaultTargetDeferred(
+      GURL("https://www.activetab.com/side-panel-persistent-wins")));
+  cue_target()->eligible = true;
+
+  // Also register a non-persistent UCB-overriding target to confirm side-panel
+  // filtering runs before both OverridesUcbScoring() and UCB scoring.
+  auto override_non_persistent_target = std::make_unique<TestCueTarget>();
+  override_non_persistent_target->is_persistent = false;
+  override_non_persistent_target->eligible = true;
+  override_non_persistent_target->overrides_ucb_scoring = true;
+  override_non_persistent_target->requires_model_execution = false;
+  override_non_persistent_target->generate_result =
+      MakeCompleteResponse().contextual_cues(0);
+  contextual_cueing_controller()->RegisterCueTarget(
+      CueTargetType::kAbaSearchJourney,
+      std::move(override_non_persistent_target));
+
+  auto persistent_target = std::make_unique<TestCueTarget>();
+  persistent_target->is_persistent = true;
+  persistent_target->eligible = true;
+  persistent_target->requires_model_execution = false;
+  persistent_target->generate_result =
+      MakeCompleteResponse().contextual_cues(0);
+  contextual_cueing_controller()->RegisterCueTarget(
+      CueTargetType::kTestSource, std::move(persistent_target));
+
+  ASSERT_TRUE(ShowSidePanelAndWait(SidePanelEntryId::kBookmarks));
+
+  base::HistogramTester histogram_tester;
+  ukm::TestAutoSetUkmRecorder ukm_recorder;
+  contextual_cueing_controller()->EvaluateCues();
+  optimization_guide::RetryForHistogramUntilCountReached(
+      &histogram_tester, "ContextualCueing.V2.Decision", 1);
+
+  histogram_tester.ExpectUniqueSample("ContextualCueing.V2.Decision",
+                                      ContextualCueingDecision::kSuccess, 1);
+  VerifyProactiveCueDecision(ukm_recorder, ContextualCueingDecision::kSuccess);
+  EXPECT_EQ(contextual_cueing_controller()->GetShowingCueTargetType(),
+            CueTargetType::kTestSource);
+  EXPECT_EQ(service->GetStatsForTarget(CueTargetType::kGlic).impressions, 0);
+}
+
+IN_PROC_BROWSER_TEST_F(
+    ContextualCueingControllerBrowserTest,
+    NonPersistentTargetBlockedBySidePanelWhenPersistentTargetIneligible) {
+  ASSERT_TRUE(NavigateToNewTabWithDefaultTargetDeferred(
+      GURL("https://www.activetab.com/side-panel-persistent-ineligible")));
+  cue_target()->eligible = true;
+
+  // Register an ineligible persistent target so IsAllowedToShowCue() bypasses
+  // its early side-panel check and reaches OnAllEligibilityChecksComplete().
+  auto persistent_target = std::make_unique<TestCueTarget>();
+  persistent_target->is_persistent = true;
+  persistent_target->eligible = false;
+  contextual_cueing_controller()->RegisterCueTarget(
+      CueTargetType::kTestSource, std::move(persistent_target));
+
+  ASSERT_TRUE(ShowSidePanelAndWait(SidePanelEntryId::kBookmarks));
+
+  base::HistogramTester histogram_tester;
+  ukm::TestAutoSetUkmRecorder ukm_recorder;
+  contextual_cueing_controller()->EvaluateCues();
+  optimization_guide::RetryForHistogramUntilCountReached(
+      &histogram_tester, "ContextualCueing.V2.Decision", 1);
+
+  histogram_tester.ExpectUniqueSample(
+      "ContextualCueing.V2.Decision",
+      ContextualCueingDecision::kSidePanelShowing, 1);
+  VerifyProactiveCueDecision(ukm_recorder,
+                             ContextualCueingDecision::kSidePanelShowing);
+  EXPECT_EQ(contextual_cueing_controller()->GetShowingCueTargetType(),
+            std::nullopt);
+}
+
+IN_PROC_BROWSER_TEST_F(
+    ContextualCueingControllerBrowserTest,
+    SidePanelOpenWithAllTargetsIneligibleRecordsTargetNotEligible) {
+  ASSERT_TRUE(NavigateToNewTabWithDefaultTargetDeferred(
+      GURL("https://www.activetab.com/side-panel-all-ineligible")));
+  // Keep IsEligible() true so both targets run CheckEligibility() and reach
+  // OnAllEligibilityChecksComplete() with eligible=false under loud evaluation.
+  cue_target()->eligible = true;
+  cue_target()->eligible_intrusiveness = CueIntrusiveness::kQuiet;
+
+  auto persistent_target = std::make_unique<TestCueTarget>();
+  persistent_target->is_persistent = true;
+  persistent_target->eligible = true;
+  persistent_target->eligible_intrusiveness = CueIntrusiveness::kQuiet;
+  contextual_cueing_controller()->RegisterCueTarget(
+      CueTargetType::kTestSource, std::move(persistent_target));
+
+  ASSERT_TRUE(ShowSidePanelAndWait(SidePanelEntryId::kBookmarks));
+
+  base::HistogramTester histogram_tester;
+  ukm::TestAutoSetUkmRecorder ukm_recorder;
+  contextual_cueing_controller()->EvaluateCues();
+  optimization_guide::RetryForHistogramUntilCountReached(
+      &histogram_tester, "ContextualCueing.V2.Decision", 1);
+
+  histogram_tester.ExpectUniqueSample(
+      "ContextualCueing.V2.Decision",
+      ContextualCueingDecision::kTargetFeatureNotEligible, 1);
+  VerifyProactiveCueDecision(
+      ukm_recorder, ContextualCueingDecision::kTargetFeatureNotEligible);
+  EXPECT_EQ(contextual_cueing_controller()->GetShowingCueTargetType(),
+            std::nullopt);
 }
 
 IN_PROC_BROWSER_TEST_F(ContextualCueingControllerBrowserTest,
