@@ -16,9 +16,6 @@
 # To disable on public builder only, modify chromeos/tast_control.gni.template
 # (for now)
 
-# b/241122961
-tast.policy.BlockThirdPartyCookies
-
 # https://crbug.com/394821952
 tast.ui.WebUIJSErrors
 tast.ui.WebUIJSErrors.field_trial_off
