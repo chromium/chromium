@@ -13,6 +13,7 @@
 #include "base/base64.h"
 #include "base/callback_list.h"
 #include "base/command_line.h"
+#include "base/feature_list.h"
 #include "base/files/file_path.h"
 #include "base/files/file_util.h"
 #include "base/files/scoped_temp_dir.h"
@@ -1149,13 +1150,20 @@ class FullWebUIOmniboxInteractiveTestBase
   }
 
   // Clicks the app menu button, which takes activation from the popup like a
-  // user's click, and chooses `menu_item` from the "Find and edit" submenu.
+  // user's click, and chooses `menu_item` from the submenu holding Find and
+  // edit commands ("Find, edit, and more tools" when `kChroMenuSearch` is
+  // enabled, otherwise "Find and edit").
   auto ChooseFindAndEditCommand(ui::ElementIdentifier menu_item) {
-    return Steps(
-        MoveMouseTo(kToolbarAppMenuButtonElementId), ClickMouse(),
-        InAnyContext(Steps(SelectMenuItem(AppMenuModel::kFindAndEditMenuItem),
-                           SelectMenuItem(menu_item),
-                           WaitForHide(AppMenuModel::kFindAndEditMenuItem))));
+    const ui::ElementIdentifier submenu_item =
+        base::FeatureList::IsEnabled(features::kAppMenuGlowUp) &&
+                base::FeatureList::IsEnabled(features::kChroMenuSearch)
+            ? AppMenuModel::kMoreToolsMenuItem
+            : AppMenuModel::kFindAndEditMenuItem;
+    return Steps(MoveMouseTo(kToolbarAppMenuButtonElementId), ClickMouse(),
+                 InAnyContext(Steps(
+                     WaitForShow(submenu_item), ScrollIntoView(submenu_item),
+                     SelectMenuItem(submenu_item), SelectMenuItem(menu_item),
+                     WaitForHide(submenu_item))));
   }
 
   // Synthesizes a double click on the WebUI toolbar WebView at the current
