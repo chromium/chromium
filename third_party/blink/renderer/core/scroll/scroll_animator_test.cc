@@ -28,6 +28,7 @@
 #include "third_party/blink/renderer/core/scroll/scroll_animator.h"
 
 #include "base/task/single_thread_task_runner.h"
+#include "base/test/bind.h"
 #include "base/test/test_mock_time_task_runner.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
@@ -47,9 +48,10 @@
 
 namespace blink {
 
+using testing::_;
+using testing::AnyNumber;
 using testing::AtLeast;
 using testing::Return;
-using testing::_;
 
 namespace {
 
@@ -779,6 +781,72 @@ TEST(ScrollAnimatorTest, CancellingCompositorAnimation) {
                 kRunningOnCompositorButNeedsUpdate);
   EXPECT_EQ(250, scroll_animator->DesiredTargetOffset().x());
   EXPECT_EQ(0, scroll_animator->DesiredTargetOffset().y());
+  Reset(*scroll_animator);
+
+  // Forced GC in order to finalize objects depending on the mock object.
+  ThreadState::Current()->CollectAllGarbageForTesting();
+}
+
+// Test that a user scroll that arrives after the compositor finished the
+// animation, but before the finish event reaches the main thread, still runs.
+TEST(ScrollAnimatorTest, UserScrollBeforeCompositorAnimationFinishedEvent) {
+  test::TaskEnvironment task_environment;
+  auto* scrollable_area =
+      MakeGarbageCollected<MockScrollableAreaForAnimatorTest>(
+          true, ScrollOffset(), ScrollOffset(1000, 1000));
+  scoped_refptr<base::TestMockTimeTaskRunner> task_runner =
+      base::MakeRefCounted<base::TestMockTimeTaskRunner>();
+  TestScrollAnimator* scroll_animator =
+      MakeGarbageCollected<TestScrollAnimator>(scrollable_area,
+                                               task_runner->GetMockTickClock());
+
+  EXPECT_CALL(*scrollable_area, UpdateScrollOffset(_, _, _)).Times(AnyNumber());
+  EXPECT_CALL(*scrollable_area, RegisterForAnimation()).Times(AnyNumber());
+  EXPECT_CALL(*scrollable_area, ScheduleAnimation())
+      .Times(AtLeast(1))
+      .WillRepeatedly(Return(true));
+
+  scroll_animator->UserScroll(ui::ScrollGranularity::kScrollByLine,
+                              ScrollOffset(100, 0), cc::ScrollSourceType::kNone,
+                              ScrollableArea::ScrollCallback());
+  task_runner->FastForwardBy(base::Milliseconds(50));
+  scroll_animator->SetShouldSendToCompositor(true);
+  scroll_animator->UpdateCompositorAnimations();
+  EXPECT_EQ(
+      scroll_animator->run_state_,
+      ScrollAnimatorCompositorCoordinator::RunState::kRunningOnCompositor);
+
+  // The compositor finishes the animation.
+  task_runner->FastForwardBy(base::Seconds(1));
+  scroll_animator->SetCurrentOffset(ScrollOffset(100, 0));
+
+  // A new scroll arrives before the finish event.
+  bool finished = false;
+  scroll_animator->UserScroll(
+      ui::ScrollGranularity::kScrollByLine, ScrollOffset(-100, 0),
+      cc::ScrollSourceType::kNone,
+      ScrollableArea::ScrollCallback(base::BindLambdaForTesting(
+          [&](ScrollableArea::ScrollCompletionMode) { finished = true; })));
+  EXPECT_EQ(scroll_animator->run_state_,
+            ScrollAnimatorCompositorCoordinator::RunState::
+                kRunningOnCompositorButNeedsUpdate);
+
+  // The finish event of the first animation must not drop the new scroll.
+  scroll_animator->NotifyCompositorAnimationFinished(0);
+  EXPECT_FALSE(finished);
+  EXPECT_EQ(scroll_animator->run_state_,
+            ScrollAnimatorCompositorCoordinator::RunState::
+                kWaitingToSendToCompositor);
+  EXPECT_TRUE(scroll_animator->HasRunningAnimation());
+  EXPECT_EQ(0, scroll_animator->DesiredTargetOffset().x());
+
+  scroll_animator->UpdateCompositorAnimations();
+  EXPECT_EQ(
+      scroll_animator->run_state_,
+      ScrollAnimatorCompositorCoordinator::RunState::kRunningOnCompositor);
+
+  scroll_animator->NotifyCompositorAnimationFinished(0);
+  EXPECT_TRUE(finished);
   Reset(*scroll_animator);
 
   // Forced GC in order to finalize objects depending on the mock object.

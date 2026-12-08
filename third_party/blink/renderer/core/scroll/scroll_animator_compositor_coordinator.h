@@ -184,6 +184,8 @@ class CORE_EXPORT ScrollAnimatorCompositorCoordinator
                            UserScrollCallBackAtAnimationFinishOnMainThread);
   FRIEND_TEST_ALL_PREFIXES(ScrollAnimatorTest,
                            UserScrollCallBackAtAnimationFinishOnCompositor);
+  FRIEND_TEST_ALL_PREFIXES(ScrollAnimatorTest,
+                           UserScrollBeforeCompositorAnimationFinishedEvent);
   FRIEND_TEST_ALL_PREFIXES(ScrollAnchorTest, ClampAdjustsAnchorAnimation);
   // TODO(crbug.com/1313270): Remove this when ScrollAnchorTest runs on Fuchsia.
   FRIEND_TEST_ALL_PREFIXES(DISABLED_ScrollAnchorTest,

@@ -188,9 +188,14 @@ void ScrollAnimatorCompositorCoordinator::CompositorAnimationFinished(
     case RunState::kWaitingToSendToCompositor:
     case RunState::kWaitingToCancelOnCompositorButNewScroll:
       break;
+    case RunState::kRunningOnCompositorButNeedsUpdate:
+      // A new target arrived after the compositor finished the animation but
+      // before the finish event got here. Nothing runs on the compositor
+      // anymore, so the new target is sent as a new animation.
+      run_state_ = RunState::kWaitingToSendToCompositor;
+      break;
     case RunState::kRunningOnCompositor:
     case RunState::kRunningOnCompositorButNeedsAdjustment:
-    case RunState::kRunningOnCompositorButNeedsUpdate:
     case RunState::kRunningOnCompositorButNeedsTakeover:
     case RunState::kWaitingToCancelOnCompositor:
       run_state_ = RunState::kPostAnimationCleanup;

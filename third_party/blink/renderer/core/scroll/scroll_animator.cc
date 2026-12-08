@@ -374,15 +374,23 @@ void ScrollAnimator::UpdateCompositorAnimations() {
 void ScrollAnimator::NotifyCompositorAnimationAborted(int group_id) {
   // An animation aborted by the compositor is treated as a finished
   // animation.
-  ScrollAnimatorCompositorCoordinator::CompositorAnimationFinished(group_id);
-  if (on_finish_)
-    std::move(on_finish_).Run(ScrollableArea::ScrollCompletionMode::kFinished);
+  NotifyCompositorAnimationFinished(group_id);
 }
 
 void ScrollAnimator::NotifyCompositorAnimationFinished(int group_id) {
+  const bool needed_update =
+      run_state_ == RunState::kRunningOnCompositorButNeedsUpdate;
   ScrollAnimatorCompositorCoordinator::CompositorAnimationFinished(group_id);
-  if (on_finish_)
+  if (needed_update && run_state_ == RunState::kWaitingToSendToCompositor) {
+    // The old animation is done; animate to the new target from the current
+    // offset, as if the finish event had arrived before the new target.
+    animation_curve_.reset();
+    start_time_ = tick_clock_->NowTicks();
+  }
+  // `on_finish_` belongs to the pending animation, if any.
+  if (on_finish_ && !HasRunningAnimation()) {
     std::move(on_finish_).Run(ScrollableArea::ScrollCompletionMode::kFinished);
+  }
 }
 
 void ScrollAnimator::CancelAnimation() {
