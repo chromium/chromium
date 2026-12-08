@@ -45,13 +45,15 @@ net::ProxyServer::Scheme ParseProvisioningDomainProxyProtocol(
 // Supported variable placeholders:
 //   - `${profile_id}`
 //   - `${accept_language}`
+//   - `${is_isolated_mode}`
 //
 // If a `kVariable` header contains unsupported/unrecognized variable
 // placeholders, it will be dropped.
 net::HttpRequestHeaders ResolveExtraHeadersWithValues(
     const std::vector<ProxyExtraHeader>& extra_headers,
     const std::string& profile_id,
-    const std::string& accept_languages);
+    const std::string& accept_languages,
+    bool is_isolated_mode);
 
 // Parses a single "ProxyProvisioningDomains" policy entry dictionary into
 // a ProvisioningDomainConfig struct.

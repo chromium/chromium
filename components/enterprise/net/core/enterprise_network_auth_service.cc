@@ -157,12 +157,14 @@ EnterpriseNetworkAuthService::EnterpriseNetworkAuthService(
     PrefService* pref_service,
     enterprise::ProfileIdService* profile_id_service,
     version_info::Channel channel,
-    GetURLLoaderFactoryCallback url_loader_factory_callback)
+    GetURLLoaderFactoryCallback url_loader_factory_callback,
+    bool is_isolated_mode)
     : identity_manager_(identity_manager),
       pref_service_(pref_service),
       profile_id_service_(profile_id_service),
       channel_(channel),
-      url_loader_factory_callback_(std::move(url_loader_factory_callback)) {
+      url_loader_factory_callback_(std::move(url_loader_factory_callback)),
+      is_isolated_mode_(is_isolated_mode) {
   CHECK(identity_manager_);
   CHECK(pref_service_);
   CHECK(profile_id_service_);
@@ -355,7 +357,7 @@ net::HttpRequestHeaders EnterpriseNetworkAuthService::ResolveExtraHeaders(
     accept_languages = pref_service_->GetString("intl.accept_languages");
   }
   return enterprise_net::ResolveExtraHeadersWithValues(
-      extra_headers, profile_id, accept_languages);
+      extra_headers, profile_id, accept_languages, is_isolated_mode_);
 }
 
 void EnterpriseNetworkAuthService::ClearPendingTokenFetches() {

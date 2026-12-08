@@ -248,6 +248,10 @@ TEST(ResolveExtraHeadersTest, ExpandsPlaceholdersAndEnforcesTypes) {
                        ProxyExtraHeader::HeaderType::kVariable),
       ProxyExtraHeader(kTestHeaderKeyLanguages, "${accept_language}",
                        ProxyExtraHeader::HeaderType::kVariable),
+      ProxyExtraHeader("X-Isolated-Placeholder", "${is_isolated_mode}",
+                       ProxyExtraHeader::HeaderType::kVariable),
+      ProxyExtraHeader("X-Isolated-Camel-Placeholder", "${isIsolatedMode}",
+                       ProxyExtraHeader::HeaderType::kVariable),
 
       // kVariable header with direct variable names (expanded)
       ProxyExtraHeader("X-Profile-Camel", "profileId",
@@ -257,6 +261,10 @@ TEST(ResolveExtraHeadersTest, ExpandsPlaceholdersAndEnforcesTypes) {
       ProxyExtraHeader("X-Lang-Camel", "acceptLanguage",
                        ProxyExtraHeader::HeaderType::kVariable),
       ProxyExtraHeader("X-Lang-Snake", "accept_language",
+                       ProxyExtraHeader::HeaderType::kVariable),
+      ProxyExtraHeader("X-Isolated-Camel", "isIsolatedMode",
+                       ProxyExtraHeader::HeaderType::kVariable),
+      ProxyExtraHeader("X-Isolated-Snake", "is_isolated_mode",
                        ProxyExtraHeader::HeaderType::kVariable),
 
       // kVariable header with static value (kept)
@@ -269,7 +277,8 @@ TEST(ResolveExtraHeadersTest, ExpandsPlaceholdersAndEnforcesTypes) {
   };
 
   net::HttpRequestHeaders headers = ResolveExtraHeadersWithValues(
-      extra_headers, kTestProfileId, kTestAcceptLanguages);
+      extra_headers, kTestProfileId, kTestAcceptLanguages,
+      /*is_isolated_mode=*/false);
 
   ExpectHeader(headers, kTestHeaderKeyResourceKey, "static_value");
   ExpectHeader(headers, "X-Constant-Literal-Placeholder",
@@ -277,12 +286,24 @@ TEST(ResolveExtraHeadersTest, ExpandsPlaceholdersAndEnforcesTypes) {
   ExpectHeader(headers, kTestHeaderKeyProfileId,
                "profile_" + std::string(kTestProfileId));
   ExpectHeader(headers, kTestHeaderKeyLanguages, kTestAcceptLanguages);
+  ExpectHeader(headers, "X-Isolated-Placeholder", "false");
+  ExpectHeader(headers, "X-Isolated-Camel-Placeholder", "false");
   ExpectHeader(headers, "X-Profile-Camel", kTestProfileId);
   ExpectHeader(headers, "X-Profile-Snake", kTestProfileId);
   ExpectHeader(headers, "X-Lang-Camel", kTestAcceptLanguages);
   ExpectHeader(headers, "X-Lang-Snake", kTestAcceptLanguages);
+  ExpectHeader(headers, "X-Isolated-Camel", "false");
+  ExpectHeader(headers, "X-Isolated-Snake", "false");
   ExpectHeader(headers, "X-Variable-Static", "hello");
   EXPECT_FALSE(headers.HasHeader("X-Variable-Unknown"));
+
+  net::HttpRequestHeaders isolated_headers = ResolveExtraHeadersWithValues(
+      extra_headers, kTestProfileId, kTestAcceptLanguages,
+      /*is_isolated_mode=*/true);
+  ExpectHeader(isolated_headers, "X-Isolated-Placeholder", "true");
+  ExpectHeader(isolated_headers, "X-Isolated-Camel-Placeholder", "true");
+  ExpectHeader(isolated_headers, "X-Isolated-Camel", "true");
+  ExpectHeader(isolated_headers, "X-Isolated-Snake", "true");
 }
 
 TEST(ParseProxyProvisioningDomainPolicyTest, ParsesValidPolicyDict) {
@@ -413,7 +434,8 @@ TEST(ParseProxyProvisioningDomainPolicyTest,
   EXPECT_EQ(policy->extra_headers, expected_headers);
 
   net::HttpRequestHeaders resolved = ResolveExtraHeadersWithValues(
-      policy->extra_headers, kTestProfileId, kTestAcceptLanguages);
+      policy->extra_headers, kTestProfileId, kTestAcceptLanguages,
+      /*is_isolated_mode=*/false);
 
   ExpectHeader(resolved, "x-resource-key", "arbitrary-resource-key-value");
   ExpectHeader(resolved, "x-profile-id", kTestProfileId);

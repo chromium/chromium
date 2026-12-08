@@ -11,6 +11,7 @@
 #include <vector>
 
 #include "base/functional/callback.h"
+#include "base/functional/callback_helpers.h"
 #include "base/scoped_observation.h"
 #include "base/strings/string_util.h"
 #include "base/strings/utf_string_conversions.h"
@@ -215,7 +216,8 @@ class EnterpriseProxyServiceTest : public testing::Test {
     identity_test_env_.WaitForRefreshTokensLoaded();
     auth_service_ = std::make_unique<EnterpriseNetworkAuthService>(
         identity_test_env_.identity_manager(), &pref_service_,
-        &profile_id_service_, version_info::Channel::UNKNOWN);
+        &profile_id_service_, version_info::Channel::UNKNOWN,
+        base::NullCallback(), is_isolated_mode_);
   }
 
   void TearDown() override {
@@ -278,6 +280,8 @@ class EnterpriseProxyServiceTest : public testing::Test {
   std::unique_ptr<ScopedExtraAllowedDomainsForTesting> scoped_allowed_domains_;
   // User agent passed to the service by `CreateService()`.
   std::optional<std::string> user_agent_;
+  // Whether the service represents an enterprise isolated mode profile.
+  bool is_isolated_mode_ = false;
 };
 
 TEST_F(EnterpriseProxyServiceTest, InitializesAndRegistersPrefs) {
@@ -2125,6 +2129,153 @@ TEST_F(EnterpriseProxyServiceTest,
   EXPECT_FALSE(service_observer.IsObserving());
   EXPECT_EQ(1, overlay_observer.destroyed_count());
   EXPECT_FALSE(overlay_observer.IsObserving());
+}
+
+class EnterpriseProxyServiceIsolatedModeTest
+    : public EnterpriseProxyServiceAuthChallengeTest,
+      public testing::WithParamInterface<bool> {
+ protected:
+  EnterpriseProxyServiceIsolatedModeTest() { is_isolated_mode_ = GetParam(); }
+};
+
+TEST_P(EnterpriseProxyServiceIsolatedModeTest,
+       PvdFetchExpandsIsIsolatedModePlaceholder) {
+  base::ListValue extra_headers;
+  extra_headers.Append(base::DictValue()
+                           .Set("key", "x-is-isolated-mode")
+                           .Set("value", "${is_isolated_mode}"));
+
+  base::ListValue policy_domains;
+  policy_domains.Append(CreateDomainPolicyEntry(
+      kTestDomain2, "profile_bearer_token", "cloud_secure_gateway",
+      std::move(extra_headers)));
+  pref_service_.SetList(kProxyProvisioningDomains, std::move(policy_domains));
+
+  identity_test_env_.WaitForAccessTokenRequestIfNecessaryAndRespondWithToken(
+      "bearer_token_abc", base::Time::Max());
+
+  ASSERT_EQ(1, test_url_loader_factory_.NumPending());
+  const network::ResourceRequest& request =
+      test_url_loader_factory_.GetPendingRequest(0)->request;
+  EXPECT_EQ(GetParam() ? "true" : "false",
+            request.headers.GetHeader("x-is-isolated-mode").value_or(""));
+
+  ASSERT_TRUE(test_url_loader_factory_.SimulateResponseForPendingRequest(
+      "https://domain2.example.com/.well-known/pvd", kValidPvdJson2));
+  ASSERT_FALSE(service_->IsRefreshInProgress());
+  ASSERT_EQ(1u, service_->GetProvisioningDomainConfigs().size());
+  EXPECT_EQ(ProvisioningDomainProxyConfig::State::kValid,
+            service_->GetProvisioningDomainConfigs()[0].state);
+}
+
+TEST_P(EnterpriseProxyServiceIsolatedModeTest,
+       CredentialsExpandIsIsolatedModePlaceholder) {
+  constexpr char kPvdIsolatedModeJson[] = R"({
+    "identifier": "domain2.example.com",
+    "proxies": [
+      {
+        "protocol": "https-connect",
+        "identity": "proxy2",
+        "proxy": "proxy2.example.com:443",
+        "google_chrome": {
+          "auth": {
+            "type": "profile_bearer_token",
+            "scope": "cloud_secure_gateway"
+          },
+          "extra_headers": [
+            {
+              "key": "x-is-isolated-mode",
+              "value": "${is_isolated_mode}",
+              "type": "variable"
+            }
+          ]
+        }
+      }
+    ],
+    "proxy-match": [
+      {
+        "proxies": ["proxy2"],
+        "domains": ["*.example.com"]
+      }
+    ]
+  })";
+
+  SetUpDomainAndSimulateResponse(kTestDomain2, kPvdIsolatedModeJson);
+  EnterpriseProxyService::ProxyAuthChallengeMatch match =
+      Classify(CreateProxyAuthChallengeInfo("proxy2.example.com"),
+               GURL("https://foo.example.com/test"));
+  ASSERT_EQ(Decision::kNeedsCredentials, match.decision);
+
+  AuthChallengeFuture future;
+  service_->FetchProxyAuthCredentials(std::move(match), future.GetCallback());
+  identity_test_env_.WaitForAccessTokenRequestIfNecessaryAndRespondWithToken(
+      "access_token", base::Time::Max());
+
+  ASSERT_TRUE(future.Get<1>().has_value());
+  EXPECT_EQ(
+      GetParam() ? u"x-is-isolated-mode=true" : u"x-is-isolated-mode=false",
+      future.Get<1>()->username());
+}
+
+INSTANTIATE_TEST_SUITE_P(All,
+                         EnterpriseProxyServiceIsolatedModeTest,
+                         testing::Bool());
+
+TEST_F(EnterpriseProxyServiceTest, IsolatedModeSkipsPrefCacheReadAndWrite) {
+  // First, populate the pref cache from a regular profile.
+  CreateService();
+  SetPolicyDomains({kTestDomain1});
+  ASSERT_TRUE(
+      base::test::RunUntil([&]() { return service_->IsRefreshInProgress(); }));
+  ASSERT_TRUE(test_url_loader_factory_.SimulateResponseForPendingRequest(
+      "https://domain1.example.com/.well-known/pvd", kValidPvdJson1));
+  ASSERT_FALSE(service_->IsRefreshInProgress());
+  ASSERT_FALSE(service_->GetDynamicRoutingConfig().routing_rules.empty());
+
+  const base::DictValue regular_cache =
+      pref_service_.GetDict(kProvisioningDomainProxyConfigs).Clone();
+  ASSERT_EQ(1u, regular_cache.size());
+
+  // Tear down the regular service and spin up an Isolated Mode service sharing
+  // the same PrefService (simulating OTR OverlayUserPrefStore fallthrough).
+  service_.reset();
+  auth_service_ = std::make_unique<EnterpriseNetworkAuthService>(
+      identity_test_env_.identity_manager(), &pref_service_,
+      &profile_id_service_, version_info::Channel::UNKNOWN,
+      base::NullCallback(), /*is_isolated_mode=*/true);
+  CreateService();
+
+  // Even before the fetch completes, Isolated Mode must not restore the
+  // regular profile's cached routing rules.
+  EXPECT_TRUE(service_->GetDynamicRoutingConfig().routing_rules.empty());
+
+  ASSERT_TRUE(
+      base::test::RunUntil([&]() { return service_->IsRefreshInProgress(); }));
+  ASSERT_TRUE(test_url_loader_factory_.SimulateResponseForPendingRequest(
+      "https://domain1.example.com/.well-known/pvd", "", net::HTTP_FORBIDDEN));
+  ASSERT_FALSE(service_->IsRefreshInProgress());
+
+  // After a failed initial fetch, Isolated Mode still has no routing rules and
+  // has not modified the pref cache.
+  EXPECT_TRUE(service_->GetDynamicRoutingConfig().routing_rules.empty());
+  EXPECT_EQ(regular_cache,
+            pref_service_.GetDict(kProvisioningDomainProxyConfigs));
+
+  // Changing policy to a different domain and completing a valid fetch must
+  // neither prune the existing entry nor write the new entry to the cache.
+  SetPolicyDomains({kTestDomain2});
+  ASSERT_TRUE(
+      base::test::RunUntil([&]() { return service_->IsRefreshInProgress(); }));
+  ASSERT_TRUE(test_url_loader_factory_.SimulateResponseForPendingRequest(
+      "https://domain2.example.com/.well-known/pvd", kValidPvdJson2));
+  ASSERT_FALSE(service_->IsRefreshInProgress());
+
+  ASSERT_EQ(1u, service_->GetProvisioningDomainConfigs().size());
+  EXPECT_EQ(ProvisioningDomainProxyConfig::State::kValid,
+            service_->GetProvisioningDomainConfigs()[0].state);
+  EXPECT_FALSE(service_->GetDynamicRoutingConfig().routing_rules.empty());
+  EXPECT_EQ(regular_cache,
+            pref_service_.GetDict(kProvisioningDomainProxyConfigs));
 }
 
 }  // namespace

@@ -69,7 +69,8 @@ EnterpriseNetworkAuthServiceFactory::BuildServiceInstanceForBrowserContext(
   }
   Profile* profile = Profile::FromBrowserContext(context);
   Profile* original_profile = profile;
-  if (profile->IsEnterpriseIsolatedModeProfile()) {
+  const bool is_isolated_mode = profile->IsEnterpriseIsolatedModeProfile();
+  if (is_isolated_mode) {
     if (!enterprise_isolated_mode::IsolatedModeMilestone2Enabled(profile)) {
       return nullptr;
     }
@@ -92,5 +93,6 @@ EnterpriseNetworkAuthServiceFactory::BuildServiceInstanceForBrowserContext(
       IdentityManagerFactory::GetForProfile(original_profile),
       profile->GetPrefs(),
       enterprise::ProfileIdServiceFactory::GetForProfile(profile),
-      chrome::GetChannel(), std::move(url_loader_factory_callback));
+      chrome::GetChannel(), std::move(url_loader_factory_callback),
+      /*is_isolated_mode=*/is_isolated_mode);
 }

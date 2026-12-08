@@ -95,7 +95,8 @@ class EnterpriseNetworkAuthService : public KeyedService,
       enterprise::ProfileIdService* profile_id_service,
       version_info::Channel channel,
       GetURLLoaderFactoryCallback url_loader_factory_callback =
-          base::NullCallback());
+          base::NullCallback(),
+      bool is_isolated_mode = false);
   EnterpriseNetworkAuthService(const EnterpriseNetworkAuthService&) = delete;
   EnterpriseNetworkAuthService& operator=(const EnterpriseNetworkAuthService&) =
       delete;
@@ -131,10 +132,15 @@ class EnterpriseNetworkAuthService : public KeyedService,
                                 AccessTokenCallback callback);
 
   // Resolves extra headers specified by `extra_headers` using identity and user
-  // preferences. Supported variable placeholders: `${profile_id}` and
-  // `${accept_language}`. Unsupported `kVariable` headers are dropped.
+  // preferences. Supported variable placeholders: `${profile_id}`,
+  // `${accept_language}`, and `${is_isolated_mode}`. Unsupported `kVariable`
+  // headers are dropped.
   virtual net::HttpRequestHeaders ResolveExtraHeaders(
       const std::vector<ProxyExtraHeader>& extra_headers) const;
+
+  // Returns whether this service belongs to an enterprise isolated mode
+  // profile.
+  bool is_isolated_mode() const { return is_isolated_mode_; }
 
   // Returns the number of currently active in-flight token fetch requests.
   size_t GetPendingTokenFetchCountForTesting() const {
@@ -199,6 +205,7 @@ class EnterpriseNetworkAuthService : public KeyedService,
   const raw_ptr<enterprise::ProfileIdService> profile_id_service_;
   const version_info::Channel channel_;
   GetURLLoaderFactoryCallback url_loader_factory_callback_;
+  const bool is_isolated_mode_ = false;
 
   // Set when an account managed-status check timed out transiently so
   // `OnExtendedAccountInfoUpdated()` can trigger a single immediate refresh

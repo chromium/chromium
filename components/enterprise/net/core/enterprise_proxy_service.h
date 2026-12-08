@@ -265,11 +265,11 @@ class EnterpriseProxyService
   // challenge, grouping callbacks for duplicate requests to the same proxy.
   struct PendingAuthRequest;
 
-  // Resolves variable placeholders (e.g. `${profile_id}`, `${accept_language}`)
-  // in the proxy endpoint extra headers and formats them as URL-escaped query
-  // parameters to be used as the Basic Auth username. Adds `user_agent_`, if
-  // set, as `x-user-agent`, replacing any PvD entry for that key regardless of
-  // its casing.
+  // Resolves variable placeholders (e.g. `${profile_id}`, `${accept_language}`,
+  // `${is_isolated_mode}`) in the proxy endpoint extra headers and formats them
+  // as URL-escaped query parameters to be used as the Basic Auth username. Adds
+  // `user_agent_`, if set, as `x-user-agent`, replacing any PvD entry for that
+  // key regardless of its casing.
   std::string BuildBasicAuthUsername(
       const std::vector<ProxyExtraHeader>& proxy_headers) const;
 

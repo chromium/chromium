@@ -510,6 +510,12 @@ void EnterpriseProxyService::UpdateManagerRefreshStateAndCache(
     refreshing_managers_.erase(domain_manager);
   }
 
+  // Isolated Mode uses an ephemeral OTR overlay pref store; skip writing to
+  // the persisted config cache.
+  if (auth_service_->is_isolated_mode()) {
+    return;
+  }
+
   // Only persist valid or refresh-needed states; do not overwrite previously
   // cached configurations with in-flight fetches or failure states.
   const ProvisioningDomainProxyConfig::State state = domain_manager->state();
@@ -634,20 +640,28 @@ void EnterpriseProxyService::RecreateProvisioningDomainManagers(
   provisioning_domain_observations_.RemoveAllObservations();
   provisioning_domain_managers_.clear();
 
-  const base::DictValue& cached_configs_dict =
-      pref_service_->GetDict(kProvisioningDomainProxyConfigs);
+  // Isolated Mode uses an OTR OverlayUserPrefStore that falls through to the
+  // regular profile's prefs; skip reading or pruning the persisted cache so
+  // Isolated Mode does not inherit the regular profile's cached routes.
+  const bool is_isolated_mode = auth_service_->is_isolated_mode();
+  const base::DictValue* cached_configs_dict =
+      is_isolated_mode
+          ? nullptr
+          : &pref_service_->GetDict(kProvisioningDomainProxyConfigs);
 
   std::set<std::string> active_policy_hashes;
 
   for (const auto& domain_val : policy_domains) {
     const base::DictValue* matching_cached_config =
-        FindMatchingCachedConfig(domain_val, &cached_configs_dict);
+        FindMatchingCachedConfig(domain_val, cached_configs_dict);
     auto manager = std::make_unique<ProxyProvisioningDomainManager>(
         domain_val, matching_cached_config, auth_service_,
         url_loader_factory_callback_);
-    std::string policy_hash = ComputePolicyHash(manager->policy());
-    if (!policy_hash.empty()) {
-      active_policy_hashes.insert(policy_hash);
+    if (!is_isolated_mode) {
+      std::string policy_hash = ComputePolicyHash(manager->policy());
+      if (!policy_hash.empty()) {
+        active_policy_hashes.insert(std::move(policy_hash));
+      }
     }
     ProxyProvisioningDomainManager* manager_ptr = manager.get();
     provisioning_domain_observations_.AddObservation(manager_ptr);
@@ -663,10 +677,12 @@ void EnterpriseProxyService::RecreateProvisioningDomainManagers(
   }
 
   // Prune cache entries for policy hashes that are no longer configured.
-  ScopedDictPrefUpdate update(pref_service_, kProvisioningDomainProxyConfigs);
-  update->EraseIf([&](const auto& entry) {
-    return !active_policy_hashes.contains(entry.first);
-  });
+  if (!is_isolated_mode) {
+    ScopedDictPrefUpdate update(pref_service_, kProvisioningDomainProxyConfigs);
+    update->EraseIf([&](const auto& entry) {
+      return !active_policy_hashes.contains(entry.first);
+    });
+  }
 
   const net::ProxyConfig::DynamicRoutingConfig new_routing_config =
       GetDynamicRoutingConfig();

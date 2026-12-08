@@ -578,6 +578,8 @@ TEST_F(EnterpriseNetworkAuthServiceTest,
                        ProxyExtraHeader::HeaderType::kVariable),
       ProxyExtraHeader("X-Variable-Lang", "${accept_language}",
                        ProxyExtraHeader::HeaderType::kVariable),
+      ProxyExtraHeader("X-Variable-Isolated", "${is_isolated_mode}",
+                       ProxyExtraHeader::HeaderType::kVariable),
       ProxyExtraHeader("X-Variable-Unsupported", "${unsupported_var}",
                        ProxyExtraHeader::HeaderType::kVariable),
   };
@@ -602,7 +604,22 @@ TEST_F(EnterpriseNetworkAuthServiceTest,
   ASSERT_TRUE(val4.has_value());
   EXPECT_EQ("en-US,ja", *val4);
 
+  std::optional<std::string> val5 = resolved.GetHeader("X-Variable-Isolated");
+  ASSERT_TRUE(val5.has_value());
+  EXPECT_EQ("false", *val5);
+
   EXPECT_FALSE(resolved.HasHeader("X-Variable-Unsupported"));
+
+  EnterpriseNetworkAuthService isolated_auth_service(
+      identity_test_env_.identity_manager(), &pref_service, &profile_id_service,
+      version_info::Channel::UNKNOWN, base::NullCallback(),
+      /*is_isolated_mode=*/true);
+  net::HttpRequestHeaders isolated_resolved =
+      isolated_auth_service.ResolveExtraHeaders(extra_headers);
+  std::optional<std::string> isolated_val =
+      isolated_resolved.GetHeader("X-Variable-Isolated");
+  ASSERT_TRUE(isolated_val.has_value());
+  EXPECT_EQ("true", *isolated_val);
 }
 
 class MockNetworkAuthObserver : public EnterpriseNetworkAuthService::Observer {

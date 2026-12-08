@@ -82,6 +82,8 @@ constexpr char kProfileIdPlaceholder[] = "${profile_id}";
 constexpr char kProfileIdCamelPlaceholder[] = "${profileId}";
 constexpr char kAcceptLanguagePlaceholder[] = "${accept_language}";
 constexpr char kAcceptLanguageCamelPlaceholder[] = "${acceptLanguage}";
+constexpr char kIsIsolatedModePlaceholder[] = "${is_isolated_mode}";
+constexpr char kIsIsolatedModeCamelPlaceholder[] = "${isIsolatedMode}";
 
 // Auth type string values.
 constexpr char kAuthNone[] = "none";
@@ -690,12 +692,17 @@ net::ProxyServer::Scheme ParseProvisioningDomainProxyProtocol(
 net::HttpRequestHeaders ResolveExtraHeadersWithValues(
     const std::vector<ProxyExtraHeader>& extra_headers,
     const std::string& profile_id,
-    const std::string& accept_languages) {
+    const std::string& accept_languages,
+    bool is_isolated_mode) {
+  const std::string_view is_isolated_mode_str =
+      is_isolated_mode ? "true" : "false";
   std::initializer_list<PlaceholderReplacement> replacements = {
       {kProfileIdPlaceholder, profile_id},
       {kProfileIdCamelPlaceholder, profile_id},
       {kAcceptLanguagePlaceholder, accept_languages},
       {kAcceptLanguageCamelPlaceholder, accept_languages},
+      {kIsIsolatedModePlaceholder, is_isolated_mode_str},
+      {kIsIsolatedModeCamelPlaceholder, is_isolated_mode_str},
   };
 
   net::HttpRequestHeaders headers;
@@ -713,6 +720,9 @@ net::HttpRequestHeaders ResolveExtraHeadersWithValues(
       } else if (normalized_val == "acceptlanguage" ||
                  normalized_val == "accept_language") {
         expanded_value = accept_languages;
+      } else if (normalized_val == "isisolatedmode" ||
+                 normalized_val == "is_isolated_mode") {
+        expanded_value = is_isolated_mode_str;
       } else {
         ExpandPlaceholders(&expanded_value, replacements);
         // Drop header if it contains unsupported or unrecognized variable
