@@ -3766,6 +3766,53 @@ TEST_P(PageContextWrapperTest, PopulatePageContext_RichExtraction_Visibility) {
   ASSERT_EQ(child4.children_nodes_size(), 0);
 }
 
+// Tests that `visibility:collapse` hides content like `visibility:hidden`, so
+// text the user can't see isn't sent as page content (matching Blink, which
+// only extracts `visibility:visible` content).
+TEST_P(PageContextWrapperTest,
+       PopulatePageContext_RichExtraction_VisibilityCollapse) {
+  if (!IsRefactored()) {
+    GTEST_SKIP() << "Visibility logic is improved in the refactored version";
+  }
+
+  auto page_structure = HtmlPage(
+      "RichExtraction_VisibilityCollapse",
+      RawHtml("<div style='visibility:collapse'>Collapsed div text</div>"),
+      RawHtml("<table>"
+              "<tr style='visibility:collapse'><td>Collapsed row text</td></tr>"
+              "<tr><td>Visible row text</td></tr>"
+              "</table>"),
+      RawHtml("<input type='text' value='collapsed input' "
+              "style='visibility:collapse'>"),
+      RawHtml("<div style='visibility:collapse'><p "
+              "style='visibility:visible'>Visible paragraph in collapsed "
+              "div</p></div>"));
+
+  std::string main_html = page_helper_->Build(page_structure);
+  web::test::LoadHtml(base::SysUTF8ToNSString(main_html),
+                      test_server_.GetURL(kMainPagePath), web_state());
+
+  PageContextWrapperConfig config =
+      PageContextWrapperConfigBuilder().SetUseRichExtraction(true).Build();
+
+  PageContextWrapperCallbackResponse response = RunPageContextWrapperWithConfig(
+      web_state(), config, ^(PageContextWrapper* wrapper) {
+        wrapper.shouldGetAnnotatedPageContent = YES;
+      });
+
+  ASSERT_TRUE(response.has_value());
+  const auto& root_node =
+      response.value()->annotated_page_content().root_node();
+
+  std::vector<std::string> annotated_texts;
+  AppendAnnotatedText(root_node, annotated_texts);
+  EXPECT_THAT(annotated_texts,
+              testing::UnorderedElementsAre("Visible row text",
+                                            "Visible paragraph in collapsed "
+                                            "div"));
+  EXPECT_EQ(FindFirstFormControlNode(root_node), nullptr);
+}
+
 // Tests that styles in a same-origin iframe are computed correctly.
 TEST_P(PageContextWrapperTest,
        PopulatePageContext_RichExtraction_Visibility_OnSameOriginIframe) {

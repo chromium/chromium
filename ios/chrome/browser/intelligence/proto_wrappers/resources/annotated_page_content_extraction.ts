@@ -599,7 +599,6 @@ const ATTR_DISPLAY_TABLE_HEADER_GROUP = 'table-header-group';
 const ATTR_DISPLAY_TABLE_FOOTER_GROUP = 'table-footer-group';
 const ATTR_DISPLAY_TABLE_ROW_GROUP = 'table-row-group';
 const ATTR_DISPLAY_TABLE_CAPTION = 'table-caption';
-const ATTR_VISIBILITY_HIDDEN = 'hidden';
 const ATTR_VISIBILITY_VISIBLE = 'visible';
 const ATTR_TRANSFORM_UPPERCASE = 'uppercase';
 const ATTR_TRANSFORM_LOWERCASE = 'lowercase';
@@ -2126,7 +2125,7 @@ function getNodeInteractionInfo(
       safeHasAttribute(element, ATTR_KEY_HREF) :
       safeTabIndex(element) >= 0;
 
-  if (!isDisabled && style?.visibility === ATTR_VISIBILITY_VISIBLE &&
+  if (!isDisabled && isVisibilityVisible(style) &&
       (isImplicitlyFocusable || safeHasAttribute(element, ATTR_KEY_TABINDEX) ||
        safeIsContentEditable(element))) {
     interactionInfo.isFocusable = true;
@@ -4629,6 +4628,18 @@ function maybeGenerateContentNode(
 }
 
 /**
+ * Checks if `style` makes the element's own content visible. Matches Blink's
+ * `IsVisible()`, which only treats `visibility: visible` as visible, so both
+ * `hidden` and `collapse` (which renders like `hidden` outside of tables) are
+ * invisible.
+ * @param style The computed style of the element, if any.
+ * @return True if the element's own content is visible.
+ */
+function isVisibilityVisible(style?: CSSStyleDeclaration): boolean {
+  return style?.visibility === ATTR_VISIBILITY_VISIBLE;
+}
+
+/**
  * Checks if a node should be accepted for extraction.
  * @param node The node to check.
  * @param styleCache The style cache to use for computing styles.
@@ -4656,7 +4667,7 @@ function shouldAcceptNode(node: Node, styleCache?: StyleCache): number {
       // corresponding LayoutObject in blink.
       return NodeFilter.FILTER_REJECT;
     }
-    if (style.visibility === ATTR_VISIBILITY_HIDDEN) {
+    if (!isVisibilityVisible(style)) {
       // Strictly skip invisible leaf nodes.
       if (TAGS_TO_STRICTLY_REJECT_IF_HIDDEN.includes(tagName)) {
         return NodeFilter.FILTER_REJECT;
@@ -4675,7 +4686,7 @@ function shouldAcceptNode(node: Node, styleCache?: StyleCache): number {
     }
     const style = getComputedStyleForElement(parent, styleCache);
     if (!style || style.display === ATTR_DISPLAY_NONE ||
-        style.visibility === ATTR_VISIBILITY_HIDDEN) {
+        !isVisibilityVisible(style)) {
       return NodeFilter.FILTER_REJECT;
     }
   }
@@ -4803,7 +4814,7 @@ function generateAndPushContentNode(
   // Re-check visibility for stack logic.
   const element = node as Element;
   const style = getComputedStyleForElement(element, styleCache);
-  const isVisible = style?.visibility === ATTR_VISIBILITY_VISIBLE;
+  const isVisible = isVisibilityVisible(style);
 
   ancestorStack.push({
     domNode: node,
