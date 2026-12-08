@@ -835,6 +835,7 @@ constexpr CGFloat kAdditionalBorderMargin = 4;
         break;
       case AppBarPosition::kBottom:
         arrowDirection = BubbleArrowDirectionDown;
+        alignment = BubbleAlignmentBottomOrTrailing;
         break;
       case AppBarPosition::kNone:
         if ([self isVerticalBarColumnActive]) {
@@ -1013,6 +1014,7 @@ constexpr CGFloat kAdditionalBorderMargin = 4;
         break;
       case AppBarPosition::kBottom:
         arrowDirection = BubbleArrowDirectionDown;
+        alignment = BubbleAlignmentBottomOrTrailing;
         break;
       case AppBarPosition::kNone:
         if ([self isVerticalBarColumnActive]) {
