@@ -119,30 +119,33 @@ class CookieControlsUserBypassTest : public ChromeRenderViewHostTestHarness {
       bool repeated_activation,
       blink::mojom::EngagementLevel site_engagement_level,
       ThirdPartySiteDataAccessType site_data_access_type) {
-    auto entries = ukm_recorder_->GetEntriesByName(
-        "ThirdPartyCookies.CookieControlsActivated");
-    ASSERT_EQ(1u, entries.size());
-    auto* entry = entries.front().get();
+    {
+      auto entries = ukm_recorder_->GetEntriesByName(
+          "ThirdPartyCookies.CookieControlsActivated");
+      ASSERT_EQ(1u, entries.size());
+      auto* entry = entries.front().get();
 
-    ukm_recorder_->ExpectEntryMetric(entry, "FedCmInitiated", fed_cm_initiated);
-    ukm_recorder_->ExpectEntryMetric(entry, "StorageAccessAPIRequested",
-                                     storage_access_api_requested);
-    ukm_recorder_->ExpectEntryMetric(entry, "PageRefreshCount",
-                                     page_refresh_count);
-    ukm_recorder_->ExpectEntryMetric(entry, "RepeatedActivation",
-                                     repeated_activation);
-    ukm_recorder_->ExpectEntryMetric(
-        entry, "SiteEngagementLevel",
-        static_cast<uint64_t>(site_engagement_level));
-    ukm_recorder_->ExpectEntryMetric(
-        entry, "ThirdPartySiteDataAccessType",
-        static_cast<uint64_t>(site_data_access_type));
+      ukm_recorder_->ExpectEntryMetric(entry, "FedCmInitiated",
+                                       fed_cm_initiated);
+      ukm_recorder_->ExpectEntryMetric(entry, "StorageAccessAPIRequested",
+                                       storage_access_api_requested);
+      ukm_recorder_->ExpectEntryMetric(entry, "PageRefreshCount",
+                                       page_refresh_count);
+      ukm_recorder_->ExpectEntryMetric(entry, "RepeatedActivation",
+                                       repeated_activation);
+      ukm_recorder_->ExpectEntryMetric(
+          entry, "SiteEngagementLevel",
+          static_cast<uint64_t>(site_engagement_level));
+      ukm_recorder_->ExpectEntryMetric(
+          entry, "ThirdPartySiteDataAccessType",
+          static_cast<uint64_t>(site_data_access_type));
 
-    // Ideally we would check the associated URL directly, but that is
-    // evidently non-trivial, so we settle for making sure the right ID was
-    // used.
-    EXPECT_EQ(web_contents()->GetPrimaryMainFrame()->GetPageUkmSourceId(),
-              entry->source_id);
+      // Ideally we would check the associated URL directly, but that is
+      // evidently non-trivial, so we settle for making sure the right ID was
+      // used.
+      EXPECT_EQ(web_contents()->GetPrimaryMainFrame()->GetPageUkmSourceId(),
+                entry->source_id);
+    }
 
     // Reset the recorder, tests should check every UKM report they expect.
     ukm_recorder_ = std::make_unique<ukm::TestAutoSetUkmRecorder>();

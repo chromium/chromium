@@ -158,14 +158,16 @@ void PageResourceMonitorUnitTest::WaitForMetrics() {
 void PageResourceMonitorUnitTest::WaitForMetricsAndTestBackgroundStates(
     std::map<ukm::SourceId, PageMeasurementBackgroundState> expected_states) {
   WaitForMetrics();
-  auto entries = test_ukm_recorder()->GetEntriesByName(
-      ukm::builders::PerformanceManager_PageResourceUsage2::kEntryName);
-  // Expect 1 entry per page.
-  EXPECT_EQ(entries.size(), expected_states.size());
-  for (const ukm::mojom::UkmEntry* entry : entries) {
-    test_ukm_recorder()->ExpectEntryMetric(
-        entry, "BackgroundState",
-        static_cast<int64_t>(expected_states.at(entry->source_id)));
+  {
+    auto entries = test_ukm_recorder()->GetEntriesByName(
+        ukm::builders::PerformanceManager_PageResourceUsage2::kEntryName);
+    // Expect 1 entry per page.
+    EXPECT_EQ(entries.size(), expected_states.size());
+    for (const ukm::mojom::UkmEntry* entry : entries) {
+      test_ukm_recorder()->ExpectEntryMetric(
+          entry, "BackgroundState",
+          static_cast<int64_t>(expected_states.at(entry->source_id)));
+    }
   }
   ResetUkmRecorder();
 }

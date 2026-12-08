@@ -269,22 +269,24 @@ class EmbeddedPermissionPromptInteractiveTest
       permissions::ElementAnchoredBubbleVariant variant,
       int screen_counter) {
     return Steps(Do([=, this] {
-      auto entries = ukm_recorder_->GetEntriesByName(UkmEntry::kEntryName);
-      CHECK_EQ(entries.size(), 1U);
+      {
+        auto entries = ukm_recorder_->GetEntriesByName(UkmEntry::kEntryName);
+        CHECK_EQ(entries.size(), 1U);
 
-      ukm_recorder_->ExpectEntryMetric(entries[0],
-                                       UkmEntry::kPermissionTypeName,
-                                       static_cast<int64_t>(permission));
-      ukm_recorder_->ExpectEntryMetric(entries[0],
-                                       UkmEntry::kScreenPermissionTypeName,
-                                       static_cast<int64_t>(screen_permission));
-      ukm_recorder_->ExpectEntryMetric(entries[0], UkmEntry::kActionName,
-                                       static_cast<int64_t>(action));
-      ukm_recorder_->ExpectEntryMetric(entries[0], UkmEntry::kVariantName,
-                                       static_cast<int64_t>(variant));
-      ukm_recorder_->ExpectEntryMetric(entries[0],
-                                       UkmEntry::kPreviousScreensName,
-                                       static_cast<int64_t>(screen_counter));
+        ukm_recorder_->ExpectEntryMetric(entries[0],
+                                         UkmEntry::kPermissionTypeName,
+                                         static_cast<int64_t>(permission));
+        ukm_recorder_->ExpectEntryMetric(
+            entries[0], UkmEntry::kScreenPermissionTypeName,
+            static_cast<int64_t>(screen_permission));
+        ukm_recorder_->ExpectEntryMetric(entries[0], UkmEntry::kActionName,
+                                         static_cast<int64_t>(action));
+        ukm_recorder_->ExpectEntryMetric(entries[0], UkmEntry::kVariantName,
+                                         static_cast<int64_t>(variant));
+        ukm_recorder_->ExpectEntryMetric(entries[0],
+                                         UkmEntry::kPreviousScreensName,
+                                         static_cast<int64_t>(screen_counter));
+      }
       ukm_recorder_ = std::make_unique<ukm::TestAutoSetUkmRecorder>();
     }));
   }

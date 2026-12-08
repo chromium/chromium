@@ -729,9 +729,7 @@ TEST_F(WatchTimeRecorderTest, TestFinalizeNoDuplication) {
   ExpectZeroRebuffers({});
   ExpectNoUkmWatchTime();
 
-  const auto& empty_entries =
-      test_recorder_->GetEntriesByName(UkmEntry::kEntryName);
-  EXPECT_EQ(0u, empty_entries.size());
+  EXPECT_EQ(0u, test_recorder_->GetEntriesByName(UkmEntry::kEntryName).size());
 
   // Verify UKM is logged at destruction time.
   ResetMetricRecorders();
@@ -814,9 +812,7 @@ TEST_F(WatchTimeRecorderTest, FinalizeWithoutWatchTime) {
   ExpectZeroRebuffers({});
   ExpectNoUkmWatchTime();
 
-  const auto& empty_entries =
-      test_recorder_->GetEntriesByName(UkmEntry::kEntryName);
-  EXPECT_EQ(0u, empty_entries.size());
+  EXPECT_EQ(0u, test_recorder_->GetEntriesByName(UkmEntry::kEntryName).size());
 
   // Destructing the recorder should generate a UKM report though.
   ResetMetricRecorders();
@@ -1310,14 +1306,16 @@ TEST_F(WatchTimeRecorderTest, BasicUkmMediaStreamType) {
     wtr_.reset();
     base::RunLoop().RunUntilIdle();
 
-    const auto& entries =
-        test_recorder_->GetEntriesByName(UkmEntry::kEntryName);
-    ASSERT_EQ(1u, entries.size());
+    {
+      const auto& entries =
+          test_recorder_->GetEntriesByName(UkmEntry::kEntryName);
+      ASSERT_EQ(1u, entries.size());
 
-    // Check that the media stream type is set correctly.
-    for (const ukm::mojom::UkmEntry* entry : entries) {
-      EXPECT_UKM(UkmEntry::kMediaStreamTypeName,
-                 static_cast<int64_t>(media_stream_type));
+      // Check that the media stream type is set correctly.
+      for (const ukm::mojom::UkmEntry* entry : entries) {
+        EXPECT_UKM(UkmEntry::kMediaStreamTypeName,
+                   static_cast<int64_t>(media_stream_type));
+      }
     }
     ResetMetricRecorders();
   }

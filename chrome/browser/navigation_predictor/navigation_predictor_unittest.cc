@@ -330,8 +330,7 @@ class MetricsBuilder {
   ukm::TestAutoSetUkmRecorder ukm_recorder_;
   std::vector<blink::mojom::AnchorElementMetricsPtr> metrics_;
   std::vector<blink::mojom::AnchorElementEnteredViewportPtr> entered_viewport_;
-  std::vector<raw_ptr<const ukm::mojom::UkmEntry, DanglingUntriaged>>
-      ukm_entries_;
+  std::vector<raw_ptr<const ukm::mojom::UkmEntry>> ukm_entries_;
 };
 
 TEST_F(NavigationPredictorTest,

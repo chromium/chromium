@@ -606,9 +606,8 @@ void SaveUpdatePasswordMessageDelegateTest::VerifyUkmMetrics(
     PasswordFormMetricsRecorder::BubbleDismissalReason
         expected_dismissal_reason,
     bool update_password) {
-  const std::vector<raw_ptr<const ukm::mojom::UkmEntry, DanglingUntriaged>>&
-      entries = ukm_recorder.GetEntriesByName(
-          ukm::builders::PasswordForm::kEntryName);
+  const std::vector<raw_ptr<const ukm::mojom::UkmEntry>>& entries =
+      ukm_recorder.GetEntriesByName(ukm::builders::PasswordForm::kEntryName);
   EXPECT_EQ(1u, entries.size());
   for (const ukm::mojom::UkmEntry* entry : entries) {
     EXPECT_EQ(ukm_source_id_, entry->source_id);
@@ -2479,8 +2478,8 @@ TEST_F(SaveUpdatePasswordMessageDelegateTest,
       password_manager::metrics_util::PasswordChangeRecoveryFlowState::
           kPrimaryPasswordUpdated,
       1);
-  const std::vector<raw_ptr<const ukm::mojom::UkmEntry, DanglingUntriaged>>&
-      entries = test_ukm_recorder.GetEntriesByName(
+  const std::vector<raw_ptr<const ukm::mojom::UkmEntry>>& entries =
+      test_ukm_recorder.GetEntriesByName(
           ukm::builders::PasswordManager_ChangeRecovery::kEntryName);
   test_ukm_recorder.ExpectEntryMetric(
       entries[0],

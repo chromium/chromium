@@ -37,8 +37,7 @@ using ChallengeRequestUkm =
     ukm::builders::Payments_ThreeDSecure_ChallengeRequest;
 using ChallengeResponseUkm =
     ukm::builders::Payments_ThreeDSecure_ChallengeResponse;
-using UkmEntries =
-    std::vector<raw_ptr<const ukm::mojom::UkmEntry, DanglingUntriaged>>;
+using UkmEntries = std::vector<raw_ptr<const ukm::mojom::UkmEntry>>;
 
 constexpr char kChallengeRequestHistogram[] =
     "Payments.ThreeDSecure.ChallengeRequest";
