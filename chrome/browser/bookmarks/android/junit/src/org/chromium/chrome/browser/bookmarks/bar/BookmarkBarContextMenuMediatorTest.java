@@ -10,7 +10,6 @@ import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doReturn;
-import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 
 import android.app.Activity;
@@ -31,7 +30,6 @@ import org.chromium.base.test.util.Features.DisableFeatures;
 import org.chromium.base.test.util.Features.EnableFeatures;
 import org.chromium.base.test.util.HistogramWatcher;
 import org.chromium.chrome.R;
-import org.chromium.chrome.browser.bookmarks.BookmarkModel;
 import org.chromium.chrome.browser.bookmarks.FakeBookmarkModel;
 import org.chromium.chrome.browser.bookmarks.bar.BookmarkBarContextMenuMetrics.BookmarkBarContextMenuAction;
 import org.chromium.chrome.browser.bookmarks.bar.BookmarkBarContextMenuMetrics.BookmarkBarContextMenuEntrypoint;
@@ -69,19 +67,18 @@ public class BookmarkBarContextMenuMediatorTest {
     @Mock private Tab mCurrentTab;
     @Mock private Runnable mDismissRunnable;
     @Mock private BookmarkBarContextMenuDelegate mContextMenuDelegate;
+    @Mock private Profile mProfile;
 
     private Activity mActivity;
     private FakeBookmarkModel mBookmarkModel;
     private BookmarkBarContextMenuMediator mMediator;
-    private Profile mProfile;
 
     @Before
     public void setUp() {
         mActivityScenarioRule.getScenario().onActivity((activity) -> mActivity = activity);
 
         mBookmarkModel = FakeBookmarkModel.createModel();
-        BookmarkModel.setInstanceForTesting(mBookmarkModel);
-        mProfile = mock(Profile.class);
+        doReturn(JUnitTestGURLs.URL_1).when(mCurrentTab).getUrl();
 
         mMediator =
                 new BookmarkBarContextMenuMediator(
@@ -164,7 +161,6 @@ public class BookmarkBarContextMenuMediatorTest {
     })
     public void testBookmarkItem_Incognito() {
         doReturn(true).when(mProfile).isOffTheRecord();
-        doReturn(JUnitTestGURLs.URL_1).when(mCurrentTab).getUrl();
 
         BookmarkId bookmarkId =
                 mBookmarkModel.addBookmark(
@@ -260,7 +256,6 @@ public class BookmarkBarContextMenuMediatorTest {
 
     @Test
     public void testFolder_JavascriptBookmarks() {
-        doReturn(JUnitTestGURLs.URL_1).when(mCurrentTab).getUrl();
         BookmarkId folderId =
                 addFolder(
                         "Folder",
@@ -287,7 +282,6 @@ public class BookmarkBarContextMenuMediatorTest {
 
     @Test
     public void testDesktopRootFolder_DisabledActions() {
-        doReturn(JUnitTestGURLs.URL_1).when(mCurrentTab).getUrl();
         ModelList list =
                 buildItemMenu(
                         mBookmarkModel.getDesktopFolderId(),
@@ -303,7 +297,6 @@ public class BookmarkBarContextMenuMediatorTest {
     @Test
     @EnableFeatures(ChromeFeatureList.BOOKMARKS_BAR_NTP)
     public void testDesktopRootFolder_DisabledActions_NtpFeatureEnabled() {
-        doReturn(JUnitTestGURLs.URL_1).when(mCurrentTab).getUrl();
         ModelList list =
                 buildItemMenu(
                         mBookmarkModel.getDesktopFolderId(),
@@ -475,7 +468,6 @@ public class BookmarkBarContextMenuMediatorTest {
 
     @Test
     public void testClickAddPage() {
-        doReturn(JUnitTestGURLs.URL_1).when(mCurrentTab).getUrl();
         BookmarkId folderId = addFolder("My Special Folder");
         clickAndVerifyDismiss(
                 buildItemMenu(folderId, BookmarkBarContextMenuEntrypoint.BOOKMARK_BAR_FOLDER),
@@ -715,19 +707,16 @@ public class BookmarkBarContextMenuMediatorTest {
     }
 
     private ModelList buildBookmarkItemMenu(String title, GURL url) {
-        doReturn(JUnitTestGURLs.URL_1).when(mCurrentTab).getUrl();
         return buildItemMenu(
                 addBookmark(title, url), BookmarkBarContextMenuEntrypoint.BOOKMARK_BAR_ITEM);
     }
 
     private ModelList buildFolderMenu(String title, GURL... childUrls) {
-        doReturn(JUnitTestGURLs.URL_1).when(mCurrentTab).getUrl();
         return buildItemMenu(
                 addFolder(title, childUrls), BookmarkBarContextMenuEntrypoint.BOOKMARK_BAR_FOLDER);
     }
 
     private ModelList buildEmptySpaceMenu() {
-        doReturn(JUnitTestGURLs.URL_1).when(mCurrentTab).getUrl();
         return mMediator.buildBookmarksBarEmptySpaceContextMenuModelList(mBookmarkModel);
     }
 
@@ -891,8 +880,6 @@ public class BookmarkBarContextMenuMediatorTest {
 
     @Test
     public void testRecordMetrics_EmptySpace() {
-        doReturn(JUnitTestGURLs.URL_1).when(mCurrentTab).getUrl();
-
         var histogramWatcher =
                 HistogramWatcher.newBuilder()
                         .expectIntRecord(

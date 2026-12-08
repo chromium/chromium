@@ -166,12 +166,11 @@ public class BookmarkBarButtonTest {
 
     @Test
     public void testOnLongClick_FiresLongClickListener() {
-        View.OnLongClickListener longClickListener = Mockito.mock(View.OnLongClickListener.class);
-        when(longClickListener.onLongClick(mButton)).thenReturn(true);
-        mButton.setOnLongClickListener(longClickListener);
+        when(mLongClickListener.onLongClick(mButton)).thenReturn(true);
+        mButton.setOnLongClickListener(mLongClickListener);
 
         assertTrue(mButton.performLongClick());
-        verify(longClickListener).onLongClick(mButton);
+        verify(mLongClickListener).onLongClick(mButton);
         verify(mClickCallback, never()).onClickWithMeta(anyInt(), anyInt());
     }
 
