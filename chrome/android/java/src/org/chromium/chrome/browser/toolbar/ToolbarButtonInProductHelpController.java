@@ -14,11 +14,11 @@ import org.chromium.build.annotations.NullMarked;
 import org.chromium.chrome.R;
 import org.chromium.chrome.browser.bookmarks.PowerBookmarkUtils;
 import org.chromium.chrome.browser.commerce.ShoppingServiceFactory;
-import org.chromium.chrome.browser.download.DownloadUtils;
 import org.chromium.chrome.browser.feature_engagement.TrackerFactory;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.ntp_customization.theme.NtpCustomizationPromoManager;
 import org.chromium.chrome.browser.offlinepages.OfflinePageBridge;
+import org.chromium.chrome.browser.offlinepages.OfflinePageUtils;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.tab.CurrentTabObserver;
 import org.chromium.chrome.browser.tab.Tab;
@@ -233,7 +233,7 @@ public class ToolbarButtonInProductHelpController {
         if (tab == null) return;
         if (DeviceFormFactor.isWindowOnTablet(mWindowAndroid)
                 || (mIsInOverviewModeSupplier.get() != null && mIsInOverviewModeSupplier.get())
-                || !DownloadUtils.isAllowedToDownloadPage(tab)) {
+                || !OfflinePageUtils.isAllowedToDownloadPage(tab)) {
             return;
         }
 

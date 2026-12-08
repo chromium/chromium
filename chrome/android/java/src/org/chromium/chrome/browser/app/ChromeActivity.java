@@ -131,7 +131,6 @@ import org.chromium.chrome.browser.desktop_site.DesktopSiteUtils;
 import org.chromium.chrome.browser.device.DeviceClassManager;
 import org.chromium.chrome.browser.devtools.DevToolsWindowAndroid;
 import org.chromium.chrome.browser.download.DownloadManagerService;
-import org.chromium.chrome.browser.download.DownloadUtils;
 import org.chromium.chrome.browser.download.items.OfflineContentAggregatorNotificationBridgeUiFactory;
 import org.chromium.chrome.browser.ephemeraltab.EphemeralTabCoordinator;
 import org.chromium.chrome.browser.ephemeraltab.EphemeralTabCoordinatorSupplier;
@@ -3617,8 +3616,8 @@ public abstract class ChromeActivity extends AsyncInitializationActivity
 
         if (id == R.id.offline_page_id) {
             RecordUserAction.record("MobileMenuDownloadPage");
-            if (DownloadUtils.isAllowedToDownloadPage(currentTab)) {
-                DownloadUtils.downloadOfflinePage(this, currentTab, /* fromAppMenu= */ true);
+            if (OfflinePageUtils.isAllowedToDownloadPage(currentTab)) {
+                OfflinePageUtils.downloadOfflinePage(this, currentTab, /* fromAppMenu= */ true);
                 return true;
             }
             return false;
@@ -3626,8 +3625,8 @@ public abstract class ChromeActivity extends AsyncInitializationActivity
 
         if (id == R.id.download_page_id) {
             RecordUserAction.record("MobileMenuItemDownloadPage");
-            if (DownloadUtils.isAllowedToDownloadPage(currentTab)) {
-                DownloadUtils.downloadOfflinePage(this, currentTab, /* fromAppMenu= */ true);
+            if (OfflinePageUtils.isAllowedToDownloadPage(currentTab)) {
+                OfflinePageUtils.downloadOfflinePage(this, currentTab, /* fromAppMenu= */ true);
                 return true;
             }
             return false;

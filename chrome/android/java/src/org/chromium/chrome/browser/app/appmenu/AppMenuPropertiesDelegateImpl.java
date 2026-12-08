@@ -45,7 +45,6 @@ import org.chromium.chrome.browser.accessibility.PageZoomMenuItemViewBinder;
 import org.chromium.chrome.browser.bookmarks.BookmarkModel;
 import org.chromium.chrome.browser.bookmarks.PowerBookmarkUtils;
 import org.chromium.chrome.browser.commerce.ShoppingServiceFactory;
-import org.chromium.chrome.browser.download.DownloadUtils;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.incognito.IncognitoUtils;
 import org.chromium.chrome.browser.layouts.LayoutStateProvider;
@@ -53,6 +52,7 @@ import org.chromium.chrome.browser.layouts.LayoutType;
 import org.chromium.chrome.browser.multiwindow.MultiWindowModeStateDispatcher;
 import org.chromium.chrome.browser.multiwindow.MultiWindowUtils;
 import org.chromium.chrome.browser.night_mode.WebContentsDarkModeController;
+import org.chromium.chrome.browser.offlinepages.OfflinePageUtils;
 import org.chromium.chrome.browser.open_in_app.OpenInAppMenuItemProvider;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.readaloud.ReadAloudController;
@@ -350,7 +350,7 @@ public abstract class AppMenuPropertiesDelegateImpl implements AppMenuProperties
     @VisibleForTesting(otherwise = VisibleForTesting.PROTECTED)
     @Contract("null -> false")
     public boolean shouldEnableDownloadPage(@Nullable Tab currentTab) {
-        return DownloadUtils.isAllowedToDownloadPage(currentTab);
+        return OfflinePageUtils.isAllowedToDownloadPage(currentTab);
     }
 
     /**
