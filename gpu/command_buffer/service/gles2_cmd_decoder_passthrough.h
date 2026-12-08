@@ -561,6 +561,11 @@ class GPU_GLES2_EXPORT GLES2DecoderPassthroughImpl : public GLES2Decoder {
                                   GLuint texture_client_id,
                                   const char* function_name);
 
+  // Checks whether the texture with client id `texture_client_id` is a shared
+  // image with SHARED_IMAGE_USAGE_GLES2_WRITE.
+  bool CheckSharedImageTextureWriteUsage(GLuint texture_client_id,
+                                         const char* function_name);
+
   PassthroughProgramCache* get_passthrough_program_cache() const;
 
   int commands_to_process_;

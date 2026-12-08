@@ -9,7 +9,9 @@
 
 #include "base/compiler_specific.h"
 #include "base/containers/span.h"
+#include "base/debug/dump_without_crashing.h"
 #include "base/functional/callback.h"
+#include "base/functional/callback_helpers.h"
 #include "base/test/bind.h"
 #include "base/test/scoped_feature_list.h"
 #include "gpu/command_buffer/common/shared_image_info.h"
@@ -1755,6 +1757,110 @@ TEST_P(GLES2DecoderPassthroughSharedImageReadAccessTest,
   DoFramebufferTexture2D(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_TEXTURE_2D,
                          kSharedImageClientId, 0);
   EXPECT_EQ(GL_NO_ERROR, GetGLError());
+}
+
+TEST_P(GLES2DecoderPassthroughSharedImageReadAccessTest,
+       ReadOnlySharedImageFBOAndCopyDestTriggersDwC) {
+  static int dump_count = 0;
+  dump_count = 0;
+  base::debug::ResetDumpWithoutCrashingThrottlingForTesting();
+  base::debug::SetDumpWithoutCrashingFunction([] { ++dump_count; });
+  base::ScopedClosureRunner reset_dwc(base::BindOnce(
+      [] { base::debug::SetDumpWithoutCrashingFunction(nullptr); }));
+
+  constexpr GLuint kReadOnlyClientId = kNewClientId + 2;
+  Mailbox read_only_mailbox = Mailbox::Generate();
+  auto backing = AllocateTextureAndCreateSharedImage(
+      read_only_mailbox, viz::SinglePlaneFormat::kRGBA_8888,
+      gfx::Size(kWidth, kHeight), gfx::ColorSpace(), kTopLeft_GrSurfaceOrigin,
+      kPremul_SkAlphaType, {SHARED_IMAGE_USAGE_GLES2_READ});
+  backing->SetCleared();
+  auto read_only_si =
+      GetSharedImageManager()->Register(std::move(backing), &memory_tracker_);
+
+  auto& import_cmd = *GetImmediateAs<
+      cmds::CreateAndTexStorage2DSharedImageINTERNALImmediate>();
+  import_cmd.Init(kReadOnlyClientId, read_only_mailbox.name);
+  EXPECT_EQ(error::kNoError,
+            ExecuteImmediateCmd(import_cmd, sizeof(read_only_mailbox.name)));
+  EXPECT_EQ(GL_NO_ERROR, GetGLError());
+
+  // Attaching a read-only shared image to a color attachment triggers DwC.
+  GenHelper<cmds::GenFramebuffersImmediate>(kClientFramebufferId);
+  DoBindFramebuffer(GL_FRAMEBUFFER, kClientFramebufferId);
+  cmds::FramebufferTexture2D fb_cmd;
+  fb_cmd.Init(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D,
+              kReadOnlyClientId, 0);
+  EXPECT_EQ(error::kNoError, ExecuteCmd(fb_cmd));
+  // TODO(crbug.com/586662561): Add a failure check here once we restrict the
+  // usage permanently.
+  EXPECT_EQ(1, dump_count);
+
+  // Binding any shared image (read-only or writable) to a PLS plane is
+  // rejected.
+  if (IsES3() &&
+      feature_info()->feature_flags().angle_shader_pixel_local_storage) {
+    cmds::FramebufferTexturePixelLocalStorageANGLE pls_cmd;
+    pls_cmd.Init(0, kReadOnlyClientId, 0, 0, 0);
+    EXPECT_EQ(error::kNoError, ExecuteCmd(pls_cmd));
+    EXPECT_EQ(GL_INVALID_OPERATION, GetGLError());
+
+    pls_cmd.Init(0, kSharedImageClientId, 0, 0, 0);
+    EXPECT_EQ(error::kNoError, ExecuteCmd(pls_cmd));
+    EXPECT_EQ(GL_INVALID_OPERATION, GetGLError());
+  }
+
+  // Copying into a read-only shared image triggers DwC.
+  base::debug::ResetDumpWithoutCrashingThrottlingForTesting();
+  cmds::CopySubTextureCHROMIUM copy_sub_cmd;
+  copy_sub_cmd.Init(kClientTextureId, 0, GL_TEXTURE_2D, kReadOnlyClientId, 0, 0,
+                    0, 0, 0, kWidth, kHeight, GL_FALSE, GL_FALSE, GL_FALSE);
+  EXPECT_EQ(error::kNoError, ExecuteCmd(copy_sub_cmd));
+  // TODO(crbug.com/586662561): Add a failure check here once we restrict the
+  // usage permanently.
+  EXPECT_EQ(2, dump_count);
+
+  base::debug::ResetDumpWithoutCrashingThrottlingForTesting();
+  cmds::CopyTextureCHROMIUM copy_cmd;
+  copy_cmd.Init(kClientTextureId, 0, GL_TEXTURE_2D, kReadOnlyClientId, 0,
+                GL_RGBA, GL_UNSIGNED_BYTE, GL_FALSE, GL_FALSE, GL_FALSE);
+  EXPECT_EQ(error::kNoError, ExecuteCmd(copy_cmd));
+  // TODO(crbug.com/586662561): Add a failure check here once we restrict the
+  // usage permanently.
+  EXPECT_EQ(3, dump_count);
+
+  DoDeleteTexture(kReadOnlyClientId);
+}
+
+TEST_P(GLES2DecoderPassthroughSharedImageReadAccessTest,
+       UnclearedReadOnlySharedImageTriggersDwCOnImport) {
+  static int dump_count = 0;
+  dump_count = 0;
+  base::debug::ResetDumpWithoutCrashingThrottlingForTesting();
+  base::debug::SetDumpWithoutCrashingFunction([] { ++dump_count; });
+  base::ScopedClosureRunner reset_dwc(base::BindOnce(
+      [] { base::debug::SetDumpWithoutCrashingFunction(nullptr); }));
+
+  constexpr GLuint kReadOnlyClientId = kNewClientId + 2;
+  Mailbox read_only_mailbox = Mailbox::Generate();
+  auto backing = AllocateTextureAndCreateSharedImage(
+      read_only_mailbox, viz::SinglePlaneFormat::kRGBA_8888,
+      gfx::Size(kWidth, kHeight), gfx::ColorSpace(), kTopLeft_GrSurfaceOrigin,
+      kPremul_SkAlphaType, {SHARED_IMAGE_USAGE_GLES2_READ});
+  ASSERT_FALSE(backing->IsCleared());
+  auto read_only_si =
+      GetSharedImageManager()->Register(std::move(backing), &memory_tracker_);
+
+  auto& import_cmd = *GetImmediateAs<
+      cmds::CreateAndTexStorage2DSharedImageINTERNALImmediate>();
+  import_cmd.Init(kReadOnlyClientId, read_only_mailbox.name);
+  EXPECT_EQ(error::kNoError,
+            ExecuteImmediateCmd(import_cmd, sizeof(read_only_mailbox.name)));
+  // TODO(crbug.com/586662561): Add a failure check here once we restrict the
+  // usage permanently.
+  EXPECT_GE(dump_count, 1);
+
+  DoDeleteTexture(kReadOnlyClientId);
 }
 
 }  // namespace gles2
