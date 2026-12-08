@@ -8,12 +8,15 @@
 #include <stdint.h>
 
 #include <map>
+#include <optional>
 #include <set>
+#include <utility>
 
 #include "base/android/jni_weak_ref.h"
 #include "base/android/scoped_java_ref.h"
 #include "base/memory/ref_counted.h"
 #include "base/memory/ref_counted_delete_on_sequence.h"
+#include "base/memory/weak_ptr.h"
 #include "base/synchronization/lock.h"
 #include "base/thread_annotations.h"
 #include "base/values.h"
@@ -29,6 +32,7 @@
 #include "mojo/public/cpp/bindings/pending_receiver.h"
 #include "mojo/public/cpp/bindings/receiver_set.h"
 #include "third_party/blink/public/common/tokens/tokens.h"
+#include "url/origin.h"
 
 namespace content {
 
@@ -71,22 +75,13 @@ class CONTENT_EXPORT GinJavaBridgeDispatcherHost
   void RenderFrameCreated(RenderFrameHost* render_frame_host) override;
   void RenderFrameDeleted(RenderFrameHost* render_frame_host) override;
   void ReadyToCommitNavigation(NavigationHandle* navigation_handle) override;
+  void DidFinishNavigation(NavigationHandle* navigation_handle) override;
   void WebContentsDestroyed() override;
   void PrimaryMainDocumentElementAvailable() override;
 
   // GinJavaMethodInvocationHelper::DispatcherDelegate
   JavaObjectWeakGlobalRef GetObjectWeakRef(
       GinJavaBoundObject::ObjectID object_id) override;
-
-  // Run on the background thread.
-  void OnInvokeMethod(const GlobalRenderFrameHostId& routing_id,
-                      GinJavaBoundObject::ObjectID object_id,
-                      const std::string& method_name,
-                      const base::ListValue& arguments,
-                      base::ListValue* result,
-                      mojom::GinJavaBridgeError* error_code);
-  void OnObjectWrapperDeleted(const GlobalRenderFrameHostId& routing_id,
-                              GinJavaBoundObject::ObjectID object_id);
 
   // mojom::GinJavaBridgeHost overrides:
   void GetObject(int32_t object_id,
@@ -105,35 +100,68 @@ class CONTENT_EXPORT GinJavaBridgeDispatcherHost
  private:
   friend class base::RefCountedDeleteOnSequence<GinJavaBridgeDispatcherHost>;
   friend class base::DeleteHelper<GinJavaBridgeDispatcherHost>;
+  class DocumentHost;
+
+  struct PendingInitialEmptyDocument {
+    PendingInitialEmptyDocument(blink::DocumentToken document_token,
+                                url::Origin previous_origin,
+                                bool was_unowned_main_frame);
+    PendingInitialEmptyDocument(PendingInitialEmptyDocument&&);
+    PendingInitialEmptyDocument& operator=(PendingInitialEmptyDocument&&);
+    ~PendingInitialEmptyDocument();
+
+    blink::DocumentToken document_token;
+    url::Origin previous_origin;
+    // Needed for legacy SDK <= M WebViews
+    // (`reuse_global_for_unowned_main_frame`), where Blink reuses an unowned
+    // main frame's initial empty document DOMWindow across cross-origin first
+    // navigations.
+    bool was_unowned_main_frame = false;
+  };
 
   typedef std::map<GinJavaBoundObject::ObjectID,
                    scoped_refptr<GinJavaBoundObject>> ObjectMap;
 
   ~GinJavaBridgeDispatcherHost() override;
 
-  // Run on background thread.
-  void BindNewHostOnBackgroundThread(
-      GlobalRenderFrameHostId routing_id,
-      mojo::PendingReceiver<mojom::GinJavaBridgeHost> host);
-  void ClearAllReceivers();
-  void ObjectDisconnected();
-
   // Run on the UI thread.
+  DocumentHost& GetOrCreateDocumentHost(RenderFrameHost* frame_host);
   void SendHostForDocument(RenderFrameHost* frame_host,
                            const blink::DocumentToken& document_token);
   void EnsureHostForCurrentDocument(RenderFrameHost* frame_host);
+  void RemoveDocument(const blink::DocumentToken& document_token);
+  void OnInitialEmptyDocumentReplaced(
+      GlobalRenderFrameHostId frame_id,
+      const blink::DocumentToken& document_token,
+      url::Origin previous_origin,
+      bool was_unowned_main_frame);
   mojom::GinJavaBridge* GetJavaBridge(RenderFrameHost* frame_host,
                                       bool should_create);
-
-  // Run on the UI thread.
   WebContentsImpl* web_contents() const;
   void RemoteDisconnected(const content::GlobalRenderFrameHostId& routing_id);
+
+  // Run on the background thread.
+  void BindNewHostOnBackgroundThread(
+      const blink::DocumentToken& document_token,
+      mojo::PendingReceiver<mojom::GinJavaBridgeHost> host);
+  void RemoveDocumentOnBackgroundThread(
+      const blink::DocumentToken& document_token);
+  void ClearAllReceivers();
+  void ObjectDisconnected();
+  void OnInvokeMethod(const blink::DocumentToken& document_token,
+                      GinJavaBoundObject::ObjectID object_id,
+                      const std::string& method_name,
+                      const base::ListValue& arguments,
+                      base::ListValue* result,
+                      mojom::GinJavaBridgeError* error_code);
+  void OnObjectWrapperDeleted(const blink::DocumentToken& document_token,
+                              GinJavaBoundObject::ObjectID object_id);
 
   // Run on any thread.
   GinJavaBoundObject::ObjectID FindOrAddObject(
       const base::android::JavaRef<jobject>& object,
       const base::android::JavaRef<jclass>& safe_annotation_clazz,
-      std::optional<GlobalRenderFrameHostId> holder);
+      std::optional<blink::DocumentToken> holder);
   scoped_refptr<GinJavaBoundObject> FindObject(
       GinJavaBoundObject::ObjectID object_id);
   scoped_refptr<GinJavaBoundObject> FindObjectLocked(
@@ -145,8 +173,8 @@ class CONTENT_EXPORT GinJavaBridgeDispatcherHost
       EXCLUSIVE_LOCKS_REQUIRED(objects_lock_);
   void RemoveFromRetainedObjectSetLocked(const JavaObjectWeakGlobalRef& ref)
       EXCLUSIVE_LOCKS_REQUIRED(objects_lock_);
-  void DeleteObjectForRouteLocked(const GlobalRenderFrameHostId& routing_id,
-                                  GinJavaBoundObject::ObjectID object_id)
+  void DeleteObjectForDocumentLocked(const blink::DocumentToken& document_token,
+                                     GinJavaBoundObject::ObjectID object_id)
       EXCLUSIVE_LOCKS_REQUIRED(objects_lock_);
 
   // The following objects are used only on the UI thread.
@@ -156,6 +184,20 @@ class CONTENT_EXPORT GinJavaBridgeDispatcherHost
   };
   typedef std::map<std::string, NamedObject> NamedObjectMap;
   NamedObjectMap named_objects_;
+  std::map<GlobalRenderFrameHostId,
+           mojo::AssociatedRemote<mojom::GinJavaBridge>>
+      remotes_;
+  // Holds DocumentTokens created in ReadyToCommitNavigation for pending-commit
+  // navigations until DidFinishNavigation either transfers ownership to
+  // DocumentUserData (if the navigation committed) or removes them (if
+  // aborted).
+  std::map<int64_t, blink::DocumentToken> pending_commit_tokens_;
+  // Temporarily holds the DocumentToken across DocumentAssociatedData
+  // replacement when an initial empty document commits a navigation, until
+  // DidFinishNavigation determines whether the DOMWindow was reused
+  // (same-origin, or cross-origin on legacy SDK <= M WebViews) or replaced.
+  std::map<GlobalRenderFrameHostId, PendingInitialEmptyDocument>
+      pending_initial_empty_documents_;
 
   // The following objects are used on both threads, so locking must be used.
 
@@ -176,17 +218,16 @@ class CONTENT_EXPORT GinJavaBridgeDispatcherHost
   // The following objects are only used on the background thread.
   bool allow_object_contents_inspection_ = true;
 
-  mojo::ReceiverSet<mojom::GinJavaBridgeHost, GlobalRenderFrameHostId>
-      receivers_;
+  mojo::ReceiverSet<mojom::GinJavaBridgeHost, blink::DocumentToken> receivers_;
   mojo::ReceiverSet<
       mojom::GinJavaBridgeRemoteObject,
-      std::pair<GlobalRenderFrameHostId, GinJavaBoundObject::ObjectID>>
+      std::pair<blink::DocumentToken, GinJavaBoundObject::ObjectID>>
       object_receivers_;
-  std::map<GlobalRenderFrameHostId,
-           mojo::AssociatedRemote<mojom::GinJavaBridge>>
-      remotes_;
 
   const bool mojo_skip_clear_on_main_document_;
+
+  // Only accessed/invalidated on the UI thread.
+  base::WeakPtrFactory<GinJavaBridgeDispatcherHost> weak_factory_{this};
 };
 
 }  // namespace content

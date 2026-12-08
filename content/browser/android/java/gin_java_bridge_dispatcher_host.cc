@@ -5,6 +5,7 @@
 #include "content/browser/android/java/gin_java_bridge_dispatcher_host.h"
 
 #include <utility>
+#include <vector>
 
 #include "base/android/jni_android.h"
 #include "base/android/scoped_java_ref.h"
@@ -20,12 +21,14 @@
 #include "content/browser/web_contents/web_contents_impl.h"
 #include "content/common/android/gin_java_bridge_value.h"
 #include "content/public/browser/browser_thread.h"
+#include "content/public/browser/document_user_data.h"
 #include "content/public/browser/navigation_handle.h"
 #include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/render_process_host.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/common/content_features.h"
 #include "mojo/public/cpp/bindings/pending_remote.h"
+#include "third_party/blink/public/common/web_preferences/web_preferences.h"
 #include "third_party/jni_zero/jni_zero.h"
 
 #if !BUILDFLAG(IS_ANDROID)
@@ -33,6 +36,104 @@
 #endif
 
 namespace content {
+
+class GinJavaBridgeDispatcherHost::DocumentHost
+    : public DocumentUserData<GinJavaBridgeDispatcherHost::DocumentHost> {
+ public:
+  ~DocumentHost() override {
+    CHECK_CURRENTLY_ON(BrowserThread::UI);
+    if (!dispatcher_host_) {
+      return;
+    }
+    auto& rfhi = static_cast<RenderFrameHostImpl&>(render_frame_host());
+    bool is_replacing_initial_empty_document =
+        rfhi.IsRenderFrameLive() && !rfhi.IsPendingDeletion() &&
+        !rfhi.IsInBackForwardCache() && rfhi.is_initial_empty_document();
+    if (is_replacing_initial_empty_document) {
+      CHECK(preserved_tokens_.empty());
+      if (primary_token_) {
+        dispatcher_host_->OnInitialEmptyDocumentReplaced(
+            rfhi.GetGlobalId(), *primary_token_, rfhi.GetLastCommittedOrigin(),
+            was_initially_unowned_main_frame_);
+      }
+      return;
+    }
+    if (primary_token_) {
+      dispatcher_host_->RemoveDocument(*primary_token_);
+    }
+    for (const auto& token : preserved_tokens_) {
+      dispatcher_host_->RemoveDocument(token);
+    }
+  }
+
+  const std::optional<blink::DocumentToken>& primary_token() const {
+    CHECK_CURRENTLY_ON(BrowserThread::UI);
+    return primary_token_;
+  }
+
+  void SetPrimaryToken(const blink::DocumentToken& token) {
+    CHECK_CURRENTLY_ON(BrowserThread::UI);
+    CHECK_EQ(token, render_frame_host().GetDocumentToken());
+    if (primary_token_) {
+      preserved_tokens_.push_back(*primary_token_);
+    }
+    primary_token_ = token;
+  }
+
+  void AddPreservedToken(const blink::DocumentToken& token) {
+    CHECK_CURRENTLY_ON(BrowserThread::UI);
+    preserved_tokens_.push_back(token);
+  }
+
+ private:
+  friend class DocumentUserData<GinJavaBridgeDispatcherHost::DocumentHost>;
+
+  DocumentHost(RenderFrameHost* rfh,
+               base::WeakPtr<GinJavaBridgeDispatcherHost> dispatcher_host)
+      : DocumentUserData(rfh),
+        dispatcher_host_(std::move(dispatcher_host)),
+        was_initially_unowned_main_frame_(
+            !rfh->GetParentOrOuterDocument() && dispatcher_host_ &&
+            dispatcher_host_->web_contents() &&
+            !dispatcher_host_->web_contents()->HasOpener()) {
+    CHECK_CURRENTLY_ON(BrowserThread::UI);
+  }
+
+  base::WeakPtr<GinJavaBridgeDispatcherHost> dispatcher_host_;
+  // Captured at creation time for legacy SDK <= M WebViews
+  // (`reuse_global_for_unowned_main_frame`), where Blink reuses an unowned
+  // main frame's initial empty document DOMWindow across cross-origin first
+  // navigations.
+  const bool was_initially_unowned_main_frame_;
+  // The token for the current document, if any.
+  std::optional<blink::DocumentToken> primary_token_;
+  // Any previous values of primary_token_ that have been associated with this
+  // DocumentHost and replaced through same-origin navigations or on SDK <= M.
+  // Captured so they can be removed from the dispatcher host on destruction.
+  std::vector<blink::DocumentToken> preserved_tokens_;
+
+  DOCUMENT_USER_DATA_KEY_DECL();
+};
+
+DOCUMENT_USER_DATA_KEY_IMPL(GinJavaBridgeDispatcherHost::DocumentHost);
+
+GinJavaBridgeDispatcherHost::PendingInitialEmptyDocument::
+    PendingInitialEmptyDocument(blink::DocumentToken document_token,
+                                url::Origin previous_origin,
+                                bool was_unowned_main_frame)
+    : document_token(document_token),
+      previous_origin(std::move(previous_origin)),
+      was_unowned_main_frame(was_unowned_main_frame) {}
+
+GinJavaBridgeDispatcherHost::PendingInitialEmptyDocument::
+    PendingInitialEmptyDocument(PendingInitialEmptyDocument&&) = default;
+
+GinJavaBridgeDispatcherHost::PendingInitialEmptyDocument&
+GinJavaBridgeDispatcherHost::PendingInitialEmptyDocument::operator=(
+    PendingInitialEmptyDocument&&) = default;
+
+GinJavaBridgeDispatcherHost::PendingInitialEmptyDocument::
+    ~PendingInitialEmptyDocument() = default;
 
 GinJavaBridgeDispatcherHost::GinJavaBridgeDispatcherHost(
     WebContents* web_contents,
@@ -51,6 +152,18 @@ GinJavaBridgeDispatcherHost::GinJavaBridgeDispatcherHost(
 
 GinJavaBridgeDispatcherHost::~GinJavaBridgeDispatcherHost() = default;
 
+GinJavaBridgeDispatcherHost::DocumentHost&
+GinJavaBridgeDispatcherHost::GetOrCreateDocumentHost(
+    RenderFrameHost* frame_host) {
+  CHECK_CURRENTLY_ON(BrowserThread::UI);
+  if (auto* document_host = DocumentHost::GetForCurrentDocument(frame_host)) {
+    return *document_host;
+  }
+  DocumentHost::CreateForCurrentDocument(frame_host,
+                                         weak_factory_.GetWeakPtr());
+  return *DocumentHost::GetForCurrentDocument(frame_host);
+}
+
 void GinJavaBridgeDispatcherHost::SendHostForDocument(
     RenderFrameHost* frame_host,
     const blink::DocumentToken& document_token) {
@@ -60,8 +173,7 @@ void GinJavaBridgeDispatcherHost::SendHostForDocument(
       FROM_HERE,
       base::BindOnce(
           &GinJavaBridgeDispatcherHost::BindNewHostOnBackgroundThread,
-          scoped_refptr<GinJavaBridgeDispatcherHost>(this),
-          frame_host->GetGlobalId(),
+          scoped_refptr<GinJavaBridgeDispatcherHost>(this), document_token,
           host_remote.InitWithNewPipeAndPassReceiver()));
   GetJavaBridge(frame_host, /*should_create=*/true)
       ->SetHost(document_token, std::move(host_remote));
@@ -81,14 +193,72 @@ void GinJavaBridgeDispatcherHost::EnsureHostForCurrentDocument(
           RenderFrameHostImpl::LifecycleStateImpl::kPendingCommit) {
     return;
   }
-  SendHostForDocument(frame_host, frame_host->GetDocumentToken());
+  DocumentHost& document_host = GetOrCreateDocumentHost(frame_host);
+  if (!document_host.primary_token()) {
+    document_host.SetPrimaryToken(frame_host->GetDocumentToken());
+    SendHostForDocument(frame_host, *document_host.primary_token());
+  }
+}
+
+void GinJavaBridgeDispatcherHost::RemoveDocument(
+    const blink::DocumentToken& document_token) {
+  CHECK_CURRENTLY_ON(BrowserThread::UI);
+  JavaBridgeThread::GetTaskRunner()->PostTask(
+      FROM_HERE,
+      base::BindOnce(
+          &GinJavaBridgeDispatcherHost::RemoveDocumentOnBackgroundThread,
+          scoped_refptr<GinJavaBridgeDispatcherHost>(this), document_token));
+}
+
+void GinJavaBridgeDispatcherHost::OnInitialEmptyDocumentReplaced(
+    GlobalRenderFrameHostId frame_id,
+    const blink::DocumentToken& document_token,
+    url::Origin previous_origin,
+    bool was_unowned_main_frame) {
+  CHECK_CURRENTLY_ON(BrowserThread::UI);
+  PendingInitialEmptyDocument pending_initial_document(
+      document_token, std::move(previous_origin), was_unowned_main_frame);
+  // Leaves pending_initial_document unmoved if inserted is false.
+  auto [it, inserted] = pending_initial_empty_documents_.try_emplace(
+      frame_id, std::move(pending_initial_document));
+  if (!inserted) {
+    RemoveDocument(it->second.document_token);
+    it->second = std::move(pending_initial_document);
+  }
 }
 
 void GinJavaBridgeDispatcherHost::BindNewHostOnBackgroundThread(
-    GlobalRenderFrameHostId routing_id,
+    const blink::DocumentToken& document_token,
     mojo::PendingReceiver<mojom::GinJavaBridgeHost> host) {
   CHECK(JavaBridgeThread::CurrentlyOn(), base::NotFatalUntil::M159);
-  receivers_.Add(this, std::move(host), routing_id);
+  receivers_.Add(this, std::move(host), document_token);
+}
+
+void GinJavaBridgeDispatcherHost::RemoveDocumentOnBackgroundThread(
+    const blink::DocumentToken& document_token) {
+  CHECK(JavaBridgeThread::CurrentlyOn());
+  for (const auto& [receiver_id, token] : receivers_.GetAllContexts()) {
+    if (*token == document_token) {
+      receivers_.Remove(receiver_id);
+    }
+  }
+  for (const auto& [receiver_id, context] :
+       object_receivers_.GetAllContexts()) {
+    if (context->first == document_token) {
+      object_receivers_.Remove(receiver_id);
+    }
+  }
+  base::AutoLock locker(objects_lock_);
+  for (auto iter = objects_.begin(); iter != objects_.end();) {
+    scoped_refptr<GinJavaBoundObject> object = iter->second;
+    object->RemoveHolder(document_token);
+    if (!object->IsNamed() && !object->HasHolders()) {
+      RemoveFromRetainedObjectSetLocked(object->GetWeakRef());
+      iter = objects_.erase(iter);
+    } else {
+      ++iter;
+    }
+  }
 }
 
 void GinJavaBridgeDispatcherHost::ClearAllReceivers() {
@@ -151,7 +321,19 @@ void GinJavaBridgeDispatcherHost::RenderFrameCreated(
 
 void GinJavaBridgeDispatcherHost::RenderFrameDeleted(
     RenderFrameHost* render_frame_host) {
-  remotes_.erase(render_frame_host->GetGlobalId());
+  CHECK_CURRENTLY_ON(BrowserThread::UI);
+  const GlobalRenderFrameHostId frame_id = render_frame_host->GetGlobalId();
+  remotes_.erase(frame_id);
+  if (DocumentHost::GetForCurrentDocument(render_frame_host)) {
+    // Clean up DocumentHost in case of a renderer crash
+    DocumentHost::DeleteForCurrentDocument(render_frame_host);
+  }
+  auto it = pending_initial_empty_documents_.find(frame_id);
+  if (it != pending_initial_empty_documents_.end()) {
+    const blink::DocumentToken token = it->second.document_token;
+    pending_initial_empty_documents_.erase(it);
+    RemoveDocument(token);
+  }
 }
 
 void GinJavaBridgeDispatcherHost::ReadyToCommitNavigation(
@@ -166,10 +348,88 @@ void GinJavaBridgeDispatcherHost::ReadyToCommitNavigation(
   if (named_objects_.empty() || !frame_host->IsRenderFrameLive()) {
     return;
   }
-  SendHostForDocument(frame_host, navigation_request->GetDocumentToken());
+  const blink::DocumentToken document_token =
+      navigation_request->GetDocumentToken();
+  auto [it, inserted] = pending_commit_tokens_.emplace(
+      navigation_request->GetNavigationId(), document_token);
+  if (!inserted) {
+    RemoveDocument(it->second);
+    it->second = document_token;
+  }
+  SendHostForDocument(frame_host, document_token);
+}
+
+void GinJavaBridgeDispatcherHost::DidFinishNavigation(
+    NavigationHandle* navigation_handle) {
+  CHECK_CURRENTLY_ON(BrowserThread::UI);
+  std::optional<blink::DocumentToken> committed_token;
+  if (auto it =
+          pending_commit_tokens_.find(navigation_handle->GetNavigationId());
+      it != pending_commit_tokens_.end()) {
+    committed_token = it->second;
+    pending_commit_tokens_.erase(it);
+  }
+
+  if (!navigation_handle->HasCommitted()) {
+    if (committed_token) {
+      RemoveDocument(*committed_token);
+    }
+    return;
+  }
+  if (navigation_handle->IsSameDocument() ||
+      navigation_handle->IsPageActivation()) {
+    CHECK(!committed_token);
+    return;
+  }
+
+  RenderFrameHost* rfh = navigation_handle->GetRenderFrameHost();
+  if (committed_token) {
+    DocumentHost& document_host = GetOrCreateDocumentHost(rfh);
+    if (document_host.primary_token()) {
+      document_host.AddPreservedToken(*committed_token);
+    } else {
+      document_host.SetPrimaryToken(*committed_token);
+    }
+  }
+
+  // When performing a same-origin navigation from an initial empty document
+  // (or when `reuse_global_for_unowned_main_frame` is enabled for legacy
+  // WebView apps targeting SDK <= M), Blink reuses the DOMWindow and script
+  // context, so we must preserve any already-injected bindings until the next
+  // navigation.
+  auto it = pending_initial_empty_documents_.find(rfh->GetGlobalId());
+  if (it == pending_initial_empty_documents_.end()) {
+    return;
+  }
+  PendingInitialEmptyDocument pending_initial = std::move(it->second);
+  pending_initial_empty_documents_.erase(it);
+
+  const url::Origin& previous_origin = pending_initial.previous_origin;
+  const url::Origin& new_origin = rfh->GetLastCommittedOrigin();
+  const bool same_origin = (new_origin == previous_origin);
+  // Legacy SDK <= M WebViews set `reuse_global_for_unowned_main_frame`, which
+  // grants universal access to an unowned main frame's initial empty document
+  // so Blink reuses its DOMWindow even across a cross-origin first navigation.
+  const bool unowned_main_frame_window_reused =
+      pending_initial.was_unowned_main_frame && previous_origin.opaque() &&
+      !previous_origin.GetTupleOrPrecursorTupleIfOpaque().IsValid() &&
+      web_contents() &&
+      web_contents()
+          ->GetOrCreateWebPreferences()
+          .reuse_global_for_unowned_main_frame;
+  if (same_origin || unowned_main_frame_window_reused) {
+    DocumentHost& document_host = GetOrCreateDocumentHost(rfh);
+    document_host.AddPreservedToken(pending_initial.document_token);
+  } else {
+    // This is done by the DocumentHost destructor for all navigations that
+    // are not from an initial empty document.
+    RemoveDocument(pending_initial.document_token);
+  }
 }
 
 void GinJavaBridgeDispatcherHost::WebContentsDestroyed() {
+  pending_commit_tokens_.clear();
+  pending_initial_empty_documents_.clear();
   JavaBridgeThread::GetTaskRunner()->PostTask(
       FROM_HERE,
       base::BindOnce(&GinJavaBridgeDispatcherHost::ClearAllReceivers, this));
@@ -178,7 +438,7 @@ void GinJavaBridgeDispatcherHost::WebContentsDestroyed() {
 GinJavaBoundObject::ObjectID GinJavaBridgeDispatcherHost::FindOrAddObject(
     const base::android::JavaRef<jobject>& object,
     const base::android::JavaRef<jclass>& safe_annotation_clazz,
-    std::optional<GlobalRenderFrameHostId> holder) {
+    std::optional<blink::DocumentToken> holder) {
   // Can be called on any thread. Calls come from the UI thread via
   // AddNamedObject, and from the background thread, when injected Java
   // object's method returns a Java object.
@@ -227,10 +487,11 @@ GinJavaBridgeDispatcherHost::FindObjectLocked(
 JavaObjectWeakGlobalRef GinJavaBridgeDispatcherHost::GetObjectWeakRef(
     GinJavaBoundObject::ObjectID object_id) {
   scoped_refptr<GinJavaBoundObject> object = FindObject(object_id);
-  if (object.get())
+  if (object.get()) {
     return object->GetWeakRef();
-  else
+  } else {
     return JavaObjectWeakGlobalRef();
+  }
 }
 
 void GinJavaBridgeDispatcherHost::RemoveFromRetainedObjectSetLocked(
@@ -262,7 +523,6 @@ void GinJavaBridgeDispatcherHost::AddNamedObject(
     }
   }
 
-  const bool was_empty = named_objects_.empty();
   if (iter != named_objects_.end()) {
     RemoveNamedObject(iter->first);
   }
@@ -278,7 +538,7 @@ void GinJavaBridgeDispatcherHost::AddNamedObject(
   web_contents()
       ->GetPrimaryMainFrame()
       ->ForEachRenderFrameHostImplIncludingSpeculative(
-          [&name, object_id, &matcher, was_empty,
+          [&name, object_id, &matcher,
            this](RenderFrameHostImpl* render_frame_host) {
             if (!render_frame_host->IsRenderFrameLive()) {
               return;
@@ -286,9 +546,7 @@ void GinJavaBridgeDispatcherHost::AddNamedObject(
 
             GetJavaBridge(render_frame_host, /*should_create=*/true)
                 ->AddNamedObject(name, object_id, matcher);
-            if (was_empty) {
-              EnsureHostForCurrentDocument(render_frame_host);
-            }
+            EnsureHostForCurrentDocument(render_frame_host);
           });
 }
 
@@ -296,8 +554,9 @@ void GinJavaBridgeDispatcherHost::RemoveNamedObject(
     const std::string& name) {
   CHECK_CURRENTLY_ON(BrowserThread::UI, base::NotFatalUntil::M159);
   NamedObjectMap::iterator iter = named_objects_.find(name);
-  if (iter == named_objects_.end())
+  if (iter == named_objects_.end()) {
     return;
+  }
 
   // |name| may come from |named_objects_|. Make a copy of name so that if
   // |name| is from |named_objects_| it'll be valid after the remove below.
@@ -391,14 +650,13 @@ scoped_refptr<GinJavaBoundObject> GinJavaBridgeDispatcherHost::FindObjectLocked(
 }
 
 void GinJavaBridgeDispatcherHost::OnInvokeMethod(
-    const GlobalRenderFrameHostId& routing_id,
+    const blink::DocumentToken& document_token,
     GinJavaBoundObject::ObjectID object_id,
     const std::string& method_name,
     const base::ListValue& arguments,
     base::ListValue* wrapped_result,
     content::mojom::GinJavaBridgeError* error_code) {
   CHECK(JavaBridgeThread::CurrentlyOn(), base::NotFatalUntil::M159);
-  CHECK(routing_id, base::NotFatalUntil::M159);
   scoped_refptr<GinJavaBoundObject> object = FindObject(object_id);
   if (!object.get()) {
     wrapped_result->Append(base::Value());
@@ -417,7 +675,7 @@ void GinJavaBridgeDispatcherHost::OnInvokeMethod(
   } else if (!result->GetObjectResult().is_null()) {
     GinJavaBoundObject::ObjectID returned_object_id =
         FindOrAddObject(result->GetObjectResult(),
-                        result->GetSafeAnnotationClass(), routing_id);
+                        result->GetSafeAnnotationClass(), document_token);
     wrapped_result->Append(base::Value::FromUniquePtrValue(
         GinJavaBridgeValue::CreateObjectIDValue(returned_object_id)));
   } else {
@@ -425,16 +683,17 @@ void GinJavaBridgeDispatcherHost::OnInvokeMethod(
   }
 }
 
-void GinJavaBridgeDispatcherHost::DeleteObjectForRouteLocked(
-    const GlobalRenderFrameHostId& routing_id,
+void GinJavaBridgeDispatcherHost::DeleteObjectForDocumentLocked(
+    const blink::DocumentToken& document_token,
     GinJavaBoundObject::ObjectID object_id) {
   objects_lock_.AssertAcquired();
   auto iter = objects_.find(object_id);
-  if (iter == objects_.end())
+  if (iter == objects_.end()) {
     return;
+  }
   scoped_refptr<GinJavaBoundObject> object = iter->second;
   if (!object->IsNamed()) {
-    object->RemoveHolder(routing_id);
+    object->RemoveHolder(document_token);
     if (!object->HasHolders()) {
       RemoveFromRetainedObjectSetLocked(object->GetWeakRef());
       objects_.erase(iter);
@@ -443,25 +702,24 @@ void GinJavaBridgeDispatcherHost::DeleteObjectForRouteLocked(
 }
 
 void GinJavaBridgeDispatcherHost::OnObjectWrapperDeleted(
-    const GlobalRenderFrameHostId& routing_id,
+    const blink::DocumentToken& document_token,
     GinJavaBoundObject::ObjectID object_id) {
   CHECK(JavaBridgeThread::CurrentlyOn());
-  CHECK(routing_id, base::NotFatalUntil::M159);
   base::AutoLock locker(objects_lock_);
-  DeleteObjectForRouteLocked(routing_id, object_id);
+  DeleteObjectForDocumentLocked(document_token, object_id);
 }
 
 void GinJavaBridgeDispatcherHost::GetObject(
     int32_t object_id,
     mojo::PendingReceiver<mojom::GinJavaBridgeRemoteObject> receiver) {
   CHECK(JavaBridgeThread::CurrentlyOn());
+  const blink::DocumentToken& document_token = receivers_.current_context();
   if (object_receivers_.empty()) {
     object_receivers_.set_disconnect_handler(base::BindRepeating(
         &GinJavaBridgeDispatcherHost::ObjectDisconnected, this));
   }
-  GlobalRenderFrameHostId routing_id = receivers_.current_context();
   object_receivers_.Add(this, std::move(receiver),
-                        std::make_pair(routing_id, object_id));
+                        std::make_pair(document_token, object_id));
 
   // Add a holder reference because the object may become unnamed
   // yet the renderer can still hold a reference to it. See
@@ -469,14 +727,14 @@ void GinJavaBridgeDispatcherHost::GetObject(
   base::AutoLock locker(objects_lock_);
   scoped_refptr<GinJavaBoundObject> object = FindObjectLocked(object_id);
   if (object) {
-    object->AddHolder(routing_id);
+    object->AddHolder(document_token);
   }
 }
 
 void GinJavaBridgeDispatcherHost::ObjectWrapperDeleted(int32_t object_id) {
   CHECK(JavaBridgeThread::CurrentlyOn());
-  GlobalRenderFrameHostId routing_id = receivers_.current_context();
-  OnObjectWrapperDeleted(routing_id, object_id);
+  const blink::DocumentToken& document_token = receivers_.current_context();
+  OnObjectWrapperDeleted(document_token, object_id);
 }
 
 void GinJavaBridgeDispatcherHost::GetMethods(GetMethodsCallback callback) {
@@ -511,20 +769,19 @@ void GinJavaBridgeDispatcherHost::InvokeMethod(const std::string& method_name,
                                                base::ListValue arguments,
                                                InvokeMethodCallback callback) {
   CHECK(JavaBridgeThread::CurrentlyOn());
+  const auto& [document_token, object_id] = object_receivers_.current_context();
+
   base::ListValue wrapped_result;
   content::mojom::GinJavaBridgeError error_code;
-  OnInvokeMethod(object_receivers_.current_context().first,
-                 object_receivers_.current_context().second, method_name,
-                 arguments, &wrapped_result, &error_code);
+  OnInvokeMethod(document_token, object_id, method_name, arguments,
+                 &wrapped_result, &error_code);
   std::move(callback).Run(error_code, std::move(wrapped_result));
 }
 
 void GinJavaBridgeDispatcherHost::ObjectDisconnected() {
   CHECK(JavaBridgeThread::CurrentlyOn());
-  GlobalRenderFrameHostId routing_id =
-      object_receivers_.current_context().first;
-  OnObjectWrapperDeleted(routing_id,
-                         object_receivers_.current_context().second);
+  const auto& [document_token, object_id] = object_receivers_.current_context();
+  OnObjectWrapperDeleted(document_token, object_id);
 }
 
 }  // namespace content

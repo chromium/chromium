@@ -25,8 +25,8 @@ GinJavaBoundObject* GinJavaBoundObject::CreateNamed(
 GinJavaBoundObject* GinJavaBoundObject::CreateTransient(
     const JavaObjectWeakGlobalRef& ref,
     const base::android::JavaRef<jclass>& safe_annotation_clazz,
-    const GlobalRenderFrameHostId& holder) {
-  std::set<GlobalRenderFrameHostId> holders;
+    const blink::DocumentToken& holder) {
+  std::set<blink::DocumentToken> holders;
   holders.insert(holder);
   return new GinJavaBoundObject(ref, safe_annotation_clazz, holders);
 }
@@ -37,13 +37,12 @@ GinJavaBoundObject::GinJavaBoundObject(
     : ref_(ref),
       names_count_(1),
       are_methods_set_up_(false),
-      safe_annotation_clazz_(safe_annotation_clazz) {
-}
+      safe_annotation_clazz_(safe_annotation_clazz) {}
 
 GinJavaBoundObject::GinJavaBoundObject(
     const JavaObjectWeakGlobalRef& ref,
     const base::android::JavaRef<jclass>& safe_annotation_clazz,
-    const std::set<GlobalRenderFrameHostId>& holders)
+    const std::set<blink::DocumentToken>& holders)
     : ref_(ref),
       names_count_(0),
       holders_(holders),
@@ -57,8 +56,7 @@ std::set<std::string> GinJavaBoundObject::GetMethodNames() {
   EnsureMethodsAreSetUp();
   std::set<std::string> result;
   for (JavaMethodMap::const_iterator it = methods_.begin();
-       it != methods_.end();
-       ++it) {
+       it != methods_.end(); ++it) {
     result.insert(it->first);
   }
   return result;
@@ -69,9 +67,8 @@ bool GinJavaBoundObject::HasMethod(const std::string& method_name) {
   return methods_.contains(method_name);
 }
 
-const JavaMethod* GinJavaBoundObject::FindMethod(
-    const std::string& method_name,
-    size_t num_parameters) {
+const JavaMethod* GinJavaBoundObject::FindMethod(const std::string& method_name,
+                                                 size_t num_parameters) {
   EnsureMethodsAreSetUp();
 
   // Get all methods with the correct name.

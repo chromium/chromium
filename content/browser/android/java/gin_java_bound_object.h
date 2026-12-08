@@ -17,7 +17,7 @@
 #include "base/memory/ref_counted.h"
 #include "content/browser/android/java/java_method.h"
 #include "content/common/content_export.h"
-#include "content/public/browser/global_routing_id.h"
+#include "third_party/blink/public/common/tokens/tokens.h"
 
 namespace content {
 
@@ -32,7 +32,7 @@ class CONTENT_EXPORT GinJavaBoundObject
   static GinJavaBoundObject* CreateTransient(
       const JavaObjectWeakGlobalRef& ref,
       const base::android::JavaRef<jclass>& safe_annotation_clazz,
-      const GlobalRenderFrameHostId& holder);
+      const blink::DocumentToken& holder);
 
   // The following methods can be called on any thread.
   JavaObjectWeakGlobalRef& GetWeakRef() { return ref_; }
@@ -47,10 +47,10 @@ class CONTENT_EXPORT GinJavaBoundObject
   void AddName() { ++names_count_; }
   void RemoveName() { --names_count_; }
   bool HasHolders() const { return !holders_.empty(); }
-  void AddHolder(const GlobalRenderFrameHostId& holder) {
+  void AddHolder(const blink::DocumentToken& holder) {
     holders_.insert(holder);
   }
-  void RemoveHolder(const GlobalRenderFrameHostId& holder) {
+  void RemoveHolder(const blink::DocumentToken& holder) {
     holders_.erase(holder);
   }
 
@@ -72,7 +72,7 @@ class CONTENT_EXPORT GinJavaBoundObject
   GinJavaBoundObject(
       const JavaObjectWeakGlobalRef& ref,
       const base::android::JavaRef<jclass>& safe_annotation_clazz,
-      const std::set<GlobalRenderFrameHostId>& holders);
+      const std::set<blink::DocumentToken>& holders);
   ~GinJavaBoundObject();
 
   // The following methods are called on the background thread.
@@ -83,7 +83,7 @@ class CONTENT_EXPORT GinJavaBoundObject
   // An object must be kept in retained_object_set_ either if it has
   // names or if it has a non-empty holders set.
   int names_count_;
-  std::set<GlobalRenderFrameHostId> holders_;
+  std::set<blink::DocumentToken> holders_;
 
   // The following fields are accessed on the background thread.
   using JavaMethodMap = std::multimap<std::string, std::unique_ptr<JavaMethod>>;
