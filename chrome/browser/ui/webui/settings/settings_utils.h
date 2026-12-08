@@ -52,6 +52,48 @@ bool IsLocalNetworkAccessSettingEnabled();
 bool IsSmartCardReadersContentSettingEnabled(Profile* profile);
 #endif
 
+// Returns whether Settings shows the Intrusive ads site setting.
+bool IsAdsContentSettingEnabled();
+
+// Returns whether Settings shows the toggle on the Sound site setting that
+// lets Chrome choose when sites can play sound.
+bool IsBlockAutoplayContentSettingEnabled();
+
+// Returns whether Settings shows the Payment handlers site setting.
+bool IsPaymentHandlerContentSettingEnabled();
+
+// Returns whether Settings shows the Third-party sign-in site setting.
+bool IsFederatedIdentityApiContentSettingEnabled();
+
+// Returns whether Settings shows the site settings that need experimental web
+// platform features, such as Bluetooth scanning.
+bool AreExperimentalWebPlatformFeaturesEnabled();
+
+// Returns whether Settings shows the Bluetooth devices site setting.
+bool IsBluetoothDevicesContentSettingEnabled();
+
+// Returns whether Settings shows the Scrolling and zooming shared tabs site
+// setting.
+bool IsCapturedSurfaceControlContentSettingEnabled();
+
+// Returns whether Settings shows the Keyboard override site setting.
+bool IsKeyboardLockContentSettingEnabled();
+
+// Returns whether Settings shows the Web app installations site setting.
+bool IsWebAppInstallationContentSettingEnabled();
+
+#if BUILDFLAG(IS_CHROMEOS)
+// Returns whether Settings shows the Advanced printer features site setting to
+// `profile`, which must not be null. Only Isolated Web Apps can use advanced
+// printer features, so they must be enabled for `profile`.
+bool IsWebPrintingContentSettingEnabled(Profile* profile);
+#endif
+
+// Returns the string resource ID of the title Settings shows for the sensors
+// site setting, which depends on whether sites can use more than motion
+// sensors.
+int GetSensorsSiteSettingTitleId();
+
 // Returns whether Settings shows the "Allow Chrome sign-in" toggle to
 // `profile`. Only available on DICE platforms.
 bool IsSigninAvailable(const Profile* profile);

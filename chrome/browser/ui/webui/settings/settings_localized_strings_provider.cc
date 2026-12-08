@@ -108,7 +108,6 @@
 #include "components/signin/public/base/signin_switches.h"
 #include "components/strings/grit/components_branded_strings.h"
 #include "components/strings/grit/components_strings.h"
-#include "components/subresource_filter/core/browser/subresource_filter_features.h"
 #include "components/subscription_eligibility/subscription_eligibility_service.h"
 #include "components/supervised_user/core/common/features.h"
 #include "components/sync/base/features.h"
@@ -122,7 +121,6 @@
 #include "content/public/common/content_features.h"
 #include "content/public/common/content_switches.h"
 #include "crypto/crypto_buildflags.h"
-#include "media/base/media_switches.h"
 #include "net/base/url_util.h"
 #include "net/net_buildflags.h"
 #include "services/device/public/cpp/device_features.h"
@@ -4213,10 +4211,7 @@ void AddSiteSettingsStrings(content::WebUIDataSource* html_source,
        base::FeatureList::IsEnabled(features::kGenericSensorExtraClasses)
            ? IDS_SETTINGS_SITE_SETTINGS_MOTION_AND_LIGHT_SENSORS_BLOCKED_EXCEPTIONS
            : IDS_SETTINGS_SITE_SETTINGS_MOTION_SENSORS_BLOCKED_EXCEPTIONS},
-      {"siteSettingsSensors",
-       base::FeatureList::IsEnabled(features::kGenericSensorExtraClasses)
-           ? IDS_SITE_SETTINGS_TYPE_MOTION_AND_LIGHT_SENSORS
-           : IDS_SITE_SETTINGS_TYPE_MOTION_SENSORS},
+      {"siteSettingsSensors", settings_utils::GetSensorsSiteSettingTitleId()},
       {"siteSettingsSensorsMidSentence",
        base::FeatureList::IsEnabled(features::kGenericSensorExtraClasses)
            ? IDS_SITE_SETTINGS_TYPE_MOTION_AND_LIGHT_SENSORS_MID_SENTENCE
@@ -4224,34 +4219,32 @@ void AddSiteSettingsStrings(content::WebUIDataSource* html_source,
   };
   html_source->AddLocalizedStrings(kSensorsLocalizedStrings);
 
-  html_source->AddBoolean(
-      "enableSafeBrowsingSubresourceFilter",
-      base::FeatureList::IsEnabled(
-          subresource_filter::kSafeBrowsingSubresourceFilter));
+  html_source->AddBoolean("enableSafeBrowsingSubresourceFilter",
+                          settings_utils::IsAdsContentSettingEnabled());
 
   html_source->AddBoolean(
       "enableBlockAutoplayContentSetting",
-      base::FeatureList::IsEnabled(media::kAutoplayDisableSettings));
+      settings_utils::IsBlockAutoplayContentSettingEnabled());
 
   html_source->AddBoolean(
       "enablePaymentHandlerContentSetting",
-      base::FeatureList::IsEnabled(features::kServiceWorkerPaymentApps));
+      settings_utils::IsPaymentHandlerContentSettingEnabled());
 
   html_source->AddBoolean(
       "enableHandTrackingContentSetting",
       settings_utils::IsHandTrackingContentSettingEnabled());
 
-  html_source->AddBoolean("enableFederatedIdentityApiContentSetting",
-                          base::FeatureList::IsEnabled(features::kFedCm));
+  html_source->AddBoolean(
+      "enableFederatedIdentityApiContentSetting",
+      settings_utils::IsFederatedIdentityApiContentSettingEnabled());
 
-  base::CommandLine& cmd = *base::CommandLine::ForCurrentProcess();
   html_source->AddBoolean(
       "enableExperimentalWebPlatformFeatures",
-      cmd.HasSwitch(::switches::kEnableExperimentalWebPlatformFeatures));
+      settings_utils::AreExperimentalWebPlatformFeaturesEnabled());
 
-  html_source->AddBoolean("enableWebBluetoothNewPermissionsBackend",
-                          base::FeatureList::IsEnabled(
-                              features::kWebBluetoothNewPermissionsBackend));
+  html_source->AddBoolean(
+      "enableWebBluetoothNewPermissionsBackend",
+      settings_utils::IsBluetoothDevicesContentSettingEnabled());
 
   html_source->AddBoolean(
       "enablePersistentPermissions",

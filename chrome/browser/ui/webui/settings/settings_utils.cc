@@ -5,6 +5,7 @@
 #include "chrome/browser/ui/webui/settings/settings_utils.h"
 
 #include "base/check.h"
+#include "base/command_line.h"
 #include "base/feature_list.h"
 #include "chrome/browser/extensions/extension_tab_util.h"
 #include "chrome/browser/metrics/critical_user_journeys/features.h"
@@ -16,9 +17,12 @@
 #include "chrome/browser/ui/interaction/browser_elements.h"
 #include "chrome/browser/ui/webui/webui_embedding_context.h"
 #include "chrome/browser/universal_optout/universal_optout_service_factory.h"
+#include "components/permissions/features.h"
 #include "components/prefs/pref_service.h"
 #include "components/search_engines/template_url_service.h"
 #include "components/signin/public/base/signin_buildflags.h"
+#include "components/strings/grit/components_strings.h"
+#include "components/subresource_filter/core/browser/subresource_filter_features.h"
 #include "components/universal_optout/features.h"
 #include "components/universal_optout/prefs.h"
 #include "components/universal_optout/universal_optout_service.h"
@@ -26,7 +30,11 @@
 #include "content/public/browser/isolated_web_apps_policy.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/browser/web_ui.h"
+#include "content/public/common/content_features.h"
+#include "content/public/common/content_switches.h"
 #include "device/vr/buildflags/buildflags.h"
+#include "media/base/media_switches.h"
+#include "services/device/public/cpp/device_features.h"
 #include "services/network/public/cpp/features.h"
 #include "third_party/blink/public/common/features.h"
 #include "ui/base/interaction/element_tracker.h"
@@ -115,6 +123,59 @@ bool IsSmartCardReadersContentSettingEnabled(Profile* profile) {
          content::AreIsolatedWebAppsEnabled(profile);
 }
 #endif
+
+bool IsAdsContentSettingEnabled() {
+  return base::FeatureList::IsEnabled(
+      subresource_filter::kSafeBrowsingSubresourceFilter);
+}
+
+bool IsBlockAutoplayContentSettingEnabled() {
+  return base::FeatureList::IsEnabled(media::kAutoplayDisableSettings);
+}
+
+bool IsPaymentHandlerContentSettingEnabled() {
+  return base::FeatureList::IsEnabled(features::kServiceWorkerPaymentApps);
+}
+
+bool IsFederatedIdentityApiContentSettingEnabled() {
+  return base::FeatureList::IsEnabled(features::kFedCm);
+}
+
+bool AreExperimentalWebPlatformFeaturesEnabled() {
+  return base::CommandLine::ForCurrentProcess()->HasSwitch(
+      switches::kEnableExperimentalWebPlatformFeatures);
+}
+
+bool IsBluetoothDevicesContentSettingEnabled() {
+  return base::FeatureList::IsEnabled(
+      features::kWebBluetoothNewPermissionsBackend);
+}
+
+bool IsCapturedSurfaceControlContentSettingEnabled() {
+  return base::FeatureList::IsEnabled(blink::features::kCapturedSurfaceControl);
+}
+
+bool IsKeyboardLockContentSettingEnabled() {
+  return base::FeatureList::IsEnabled(
+      permissions::features::kKeyboardLockPrompt);
+}
+
+bool IsWebAppInstallationContentSettingEnabled() {
+  return base::FeatureList::IsEnabled(blink::features::kWebAppInstallation);
+}
+
+#if BUILDFLAG(IS_CHROMEOS)
+bool IsWebPrintingContentSettingEnabled(Profile* profile) {
+  CHECK(profile);
+  return content::AreIsolatedWebAppsEnabled(profile);
+}
+#endif
+
+int GetSensorsSiteSettingTitleId() {
+  return base::FeatureList::IsEnabled(features::kGenericSensorExtraClasses)
+             ? IDS_SITE_SETTINGS_TYPE_MOTION_AND_LIGHT_SENSORS
+             : IDS_SITE_SETTINGS_TYPE_MOTION_SENSORS;
+}
 
 bool IsSigninAvailable(const Profile* profile) {
   CHECK(profile);

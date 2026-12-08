@@ -7,8 +7,10 @@
 #include <memory>
 #include <string>
 
+#include "base/command_line.h"
 #include "base/files/file_path.h"
 #include "base/functional/bind.h"
+#include "base/test/scoped_command_line.h"
 #include "base/test/scoped_feature_list.h"
 #include "build/build_config.h"
 #include "chrome/browser/search_engines/template_url_service_factory.h"
@@ -18,17 +20,23 @@
 #include "components/metrics/metrics_state_manager.h"
 #include "components/metrics/startup_visibility.h"
 #include "components/metrics/test/test_enabled_state_provider.h"
+#include "components/permissions/features.h"
 #include "components/prefs/pref_service.h"
 #include "components/search_engines/template_url.h"
 #include "components/search_engines/template_url_data.h"
 #include "components/search_engines/template_url_service.h"
 #include "components/signin/public/base/signin_buildflags.h"
+#include "components/strings/grit/components_strings.h"
+#include "components/subresource_filter/core/browser/subresource_filter_features.h"
 #include "components/universal_optout/features.h"
 #include "components/universal_optout/prefs.h"
 #include "components/variations/service/test_variations_service.h"
 #include "content/public/common/content_features.h"
+#include "content/public/common/content_switches.h"
 #include "content/public/test/browser_task_environment.h"
 #include "device/vr/buildflags/buildflags.h"
+#include "media/base/media_switches.h"
+#include "services/device/public/cpp/device_features.h"
 #include "services/network/public/cpp/features.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/blink/public/common/features.h"
@@ -280,6 +288,147 @@ TEST(SettingsUtilsTest, IsSmartCardReadersContentSettingEnabledWithoutFeature) {
   EXPECT_FALSE(IsSmartCardReadersContentSettingEnabled(&profile));
 }
 #endif
+
+TEST(SettingsUtilsTest, IsAdsContentSettingEnabled) {
+  base::test::ScopedFeatureList feature_list(
+      subresource_filter::kSafeBrowsingSubresourceFilter);
+  EXPECT_TRUE(IsAdsContentSettingEnabled());
+}
+
+TEST(SettingsUtilsTest, IsAdsContentSettingEnabledWithoutFeature) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndDisableFeature(
+      subresource_filter::kSafeBrowsingSubresourceFilter);
+  EXPECT_FALSE(IsAdsContentSettingEnabled());
+}
+
+TEST(SettingsUtilsTest, IsBlockAutoplayContentSettingEnabled) {
+  base::test::ScopedFeatureList feature_list(media::kAutoplayDisableSettings);
+  EXPECT_TRUE(IsBlockAutoplayContentSettingEnabled());
+}
+
+TEST(SettingsUtilsTest, IsBlockAutoplayContentSettingEnabledWithoutFeature) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndDisableFeature(media::kAutoplayDisableSettings);
+  EXPECT_FALSE(IsBlockAutoplayContentSettingEnabled());
+}
+
+TEST(SettingsUtilsTest, IsPaymentHandlerContentSettingEnabled) {
+  base::test::ScopedFeatureList feature_list(
+      features::kServiceWorkerPaymentApps);
+  EXPECT_TRUE(IsPaymentHandlerContentSettingEnabled());
+}
+
+TEST(SettingsUtilsTest, IsPaymentHandlerContentSettingEnabledWithoutFeature) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndDisableFeature(features::kServiceWorkerPaymentApps);
+  EXPECT_FALSE(IsPaymentHandlerContentSettingEnabled());
+}
+
+TEST(SettingsUtilsTest, IsFederatedIdentityApiContentSettingEnabled) {
+  base::test::ScopedFeatureList feature_list(features::kFedCm);
+  EXPECT_TRUE(IsFederatedIdentityApiContentSettingEnabled());
+}
+
+TEST(SettingsUtilsTest,
+     IsFederatedIdentityApiContentSettingEnabledWithoutFeature) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndDisableFeature(features::kFedCm);
+  EXPECT_FALSE(IsFederatedIdentityApiContentSettingEnabled());
+}
+
+TEST(SettingsUtilsTest, AreExperimentalWebPlatformFeaturesEnabled) {
+  base::test::ScopedCommandLine command_line;
+  ASSERT_FALSE(AreExperimentalWebPlatformFeaturesEnabled());
+
+  command_line.GetProcessCommandLine()->AppendSwitch(
+      switches::kEnableExperimentalWebPlatformFeatures);
+  EXPECT_TRUE(AreExperimentalWebPlatformFeaturesEnabled());
+}
+
+TEST(SettingsUtilsTest, IsBluetoothDevicesContentSettingEnabled) {
+  base::test::ScopedFeatureList feature_list(
+      features::kWebBluetoothNewPermissionsBackend);
+  EXPECT_TRUE(IsBluetoothDevicesContentSettingEnabled());
+}
+
+TEST(SettingsUtilsTest, IsBluetoothDevicesContentSettingEnabledWithoutFeature) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndDisableFeature(
+      features::kWebBluetoothNewPermissionsBackend);
+  EXPECT_FALSE(IsBluetoothDevicesContentSettingEnabled());
+}
+
+TEST(SettingsUtilsTest, IsCapturedSurfaceControlContentSettingEnabled) {
+  base::test::ScopedFeatureList feature_list(
+      blink::features::kCapturedSurfaceControl);
+  EXPECT_TRUE(IsCapturedSurfaceControlContentSettingEnabled());
+}
+
+TEST(SettingsUtilsTest,
+     IsCapturedSurfaceControlContentSettingEnabledWithoutFeature) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndDisableFeature(blink::features::kCapturedSurfaceControl);
+  EXPECT_FALSE(IsCapturedSurfaceControlContentSettingEnabled());
+}
+
+TEST(SettingsUtilsTest, IsKeyboardLockContentSettingEnabled) {
+  base::test::ScopedFeatureList feature_list(
+      permissions::features::kKeyboardLockPrompt);
+  EXPECT_TRUE(IsKeyboardLockContentSettingEnabled());
+}
+
+TEST(SettingsUtilsTest, IsKeyboardLockContentSettingEnabledWithoutFeature) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndDisableFeature(
+      permissions::features::kKeyboardLockPrompt);
+  EXPECT_FALSE(IsKeyboardLockContentSettingEnabled());
+}
+
+TEST(SettingsUtilsTest, IsWebAppInstallationContentSettingEnabled) {
+  base::test::ScopedFeatureList feature_list(
+      blink::features::kWebAppInstallation);
+  EXPECT_TRUE(IsWebAppInstallationContentSettingEnabled());
+}
+
+TEST(SettingsUtilsTest,
+     IsWebAppInstallationContentSettingEnabledWithoutFeature) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndDisableFeature(blink::features::kWebAppInstallation);
+  EXPECT_FALSE(IsWebAppInstallationContentSettingEnabled());
+}
+
+#if BUILDFLAG(IS_CHROMEOS)
+TEST(SettingsUtilsTest, IsWebPrintingContentSettingEnabled) {
+  base::test::ScopedFeatureList feature_list(features::kIsolatedWebApps);
+  content::BrowserTaskEnvironment task_environment;
+  TestingProfile profile;
+  EXPECT_TRUE(IsWebPrintingContentSettingEnabled(&profile));
+}
+
+// Only Isolated Web Apps can use advanced printer features.
+TEST(SettingsUtilsTest, IsWebPrintingContentSettingEnabledWithoutFeature) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndDisableFeature(features::kIsolatedWebApps);
+  content::BrowserTaskEnvironment task_environment;
+  TestingProfile profile;
+  EXPECT_FALSE(IsWebPrintingContentSettingEnabled(&profile));
+}
+#endif
+
+TEST(SettingsUtilsTest, GetSensorsSiteSettingTitleId) {
+  base::test::ScopedFeatureList feature_list(
+      features::kGenericSensorExtraClasses);
+  EXPECT_EQ(IDS_SITE_SETTINGS_TYPE_MOTION_AND_LIGHT_SENSORS,
+            GetSensorsSiteSettingTitleId());
+}
+
+TEST(SettingsUtilsTest, GetSensorsSiteSettingTitleIdWithoutExtraClasses) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndDisableFeature(features::kGenericSensorExtraClasses);
+  EXPECT_EQ(IDS_SITE_SETTINGS_TYPE_MOTION_SENSORS,
+            GetSensorsSiteSettingTitleId());
+}
 
 TEST(SettingsUtilsTest, FixupAndValidateStartupPage) {
   EXPECT_FALSE(FixupAndValidateStartupPage(std::string(), nullptr));

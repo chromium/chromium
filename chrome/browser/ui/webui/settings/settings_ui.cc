@@ -131,7 +131,6 @@
 #include "components/optimization_guide/core/optimization_guide_features.h"
 #include "components/password_manager/core/common/password_manager_features.h"
 #include "components/performance_manager/public/features.h"
-#include "components/permissions/features.h"
 #include "components/personal_context/core/personal_context_eligibility_service.h"
 #include "components/personal_context/core/personal_context_types.h"
 #include "components/pref_registry/pref_registry_syncable.h"
@@ -147,7 +146,6 @@
 #include "components/subscription_eligibility/subscription_eligibility_service.h"
 #include "components/sync/base/features.h"
 #include "components/wallet/core/browser/walletable_permission_utils.h"
-#include "content/public/browser/isolated_web_apps_policy.h"
 #include "content/public/browser/url_data_source.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/browser/web_ui.h"
@@ -156,7 +154,6 @@
 #include "crypto/crypto_buildflags.h"
 #include "printing/buildflags/buildflags.h"
 #include "services/device/public/cpp/device_features.h"
-#include "third_party/blink/public/common/features.h"
 #include "third_party/blink/public/public_buildflags.h"
 #include "ui/base/interaction/element_identifier.h"
 #include "ui/webui/tracked_element/tracked_element_handler_document_singleton.h"
@@ -408,7 +405,7 @@ SettingsUI::SettingsUI(content::WebUI* web_ui)
 
   html_source->AddBoolean(
       "enableKeyboardLockPrompt",
-      base::FeatureList::IsEnabled(permissions::features::kKeyboardLockPrompt));
+      settings_utils::IsKeyboardLockContentSettingEnabled());
 
 #if BUILDFLAG(ENABLE_COMPOSE)
   const bool compose_enabled = ComposeEnabling::IsEnabledForProfile(profile);
@@ -503,7 +500,7 @@ SettingsUI::SettingsUI(content::WebUI* web_ui)
 
   html_source->AddBoolean(
       "enableCapturedSurfaceControl",
-      base::FeatureList::IsEnabled(blink::features::kCapturedSurfaceControl));
+      settings_utils::IsCapturedSurfaceControlContentSettingEnabled());
 
 #if BUILDFLAG(ENABLE_SMART_CARD)
   html_source->AddBoolean(
@@ -512,8 +509,9 @@ SettingsUI::SettingsUI(content::WebUI* web_ui)
 #endif
 
 #if BUILDFLAG(IS_CHROMEOS)
-  html_source->AddBoolean("enableWebPrintingContentSetting",
-                          content::AreIsolatedWebAppsEnabled(profile));
+  html_source->AddBoolean(
+      "enableWebPrintingContentSetting",
+      settings_utils::IsWebPrintingContentSettingEnabled(profile));
 #endif
 
 #if BUILDFLAG(IS_WIN) && BUILDFLAG(GOOGLE_CHROME_BRANDING)
@@ -534,7 +532,7 @@ SettingsUI::SettingsUI(content::WebUI* web_ui)
 
   html_source->AddBoolean(
       "enableWebAppInstallation",
-      base::FeatureList::IsEnabled(blink::features::kWebAppInstallation));
+      settings_utils::IsWebAppInstallationContentSettingEnabled());
 
   html_source->AddBoolean("enableLocalNetworkAccessSetting",
                           settings_utils::IsLocalNetworkAccessSettingEnabled());
