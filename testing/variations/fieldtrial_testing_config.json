@@ -11582,6 +11582,21 @@
             ]
         }
     ],
+    "HeliosModelQualityClientID": [
+        {
+            "platforms": [
+                "ios"
+            ],
+            "experiments": [
+                {
+                    "name": "Enabled",
+                    "enable_features": [
+                        "GeminiModelQualityClientID"
+                    ]
+                }
+            ]
+        }
+    ],
     "HeliosZeroStateSuggestionsExpansion": [
         {
             "platforms": [
@@ -12168,21 +12183,6 @@
                     "name": "Enabled",
                     "enable_features": [
                         "GeminiHostExperimentIDs"
-                    ]
-                }
-            ]
-        }
-    ],
-    "IOSGeminiModelQualityClientID": [
-        {
-            "platforms": [
-                "ios"
-            ],
-            "experiments": [
-                {
-                    "name": "Enabled",
-                    "enable_features": [
-                        "GeminiModelQualityClientID"
                     ]
                 }
             ]
