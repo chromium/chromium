@@ -4768,6 +4768,16 @@ void RenderFrameHostImpl::RenderProcessGone(
     const ChildProcessTerminationInfo& info) {
   CHECK_EQ(site_instance_->group(), site_instance_group);
 
+  // Mark this RenderFrameHost as needing replacement before running any code
+  // below that might call out to observers or the embedder.  These callouts
+  // shouldn't start a new navigation in this frame, but if one does, the
+  // navigation should be treated as recovering from a crash rather than as a
+  // navigation from an initial RenderFrameHost that has never been live, so
+  // that it doesn't do an early RenderFrameHost swap when
+  // ShouldSkipEarlyCommitPendingForCrashedFrame() is true.  See
+  // https://crbug.com/40052076.
+  must_be_replaced_for_crash_ = true;
+
   // Observers and callbacks run by the calls below can synchronously delete
   // `this` (e.g. https://crbug.com/590106540). Return early if that happens.
   base::WeakPtr<RenderFrameHostImpl> weak_self = GetWeakPtr();
@@ -4888,7 +4898,6 @@ void RenderFrameHostImpl::RenderProcessGone(
   SetInheritedBaseUrl(GURL());
   renderer_url_info_ = RendererURLInfo();
 
-  must_be_replaced_for_crash_ = true;
   has_committed_any_navigation_ = false;
 
 #if BUILDFLAG(IS_ANDROID)

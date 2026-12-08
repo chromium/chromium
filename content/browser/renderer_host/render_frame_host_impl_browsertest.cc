@@ -1813,6 +1813,60 @@ IN_PROC_BROWSER_TEST_F(
           .IsTestFeatureForBrowserProcessReadWriteAccessOriginTrialEnabled());
 }
 
+namespace {
+
+// Records whether the primary main frame was already marked as needing
+// replacement for a crash when RenderFrameDeleted() was called for it due to
+// its renderer process going away.
+class RecordMustBeReplacedForCrashObserver : public WebContentsObserver {
+ public:
+  explicit RecordMustBeReplacedForCrashObserver(WebContents* web_contents)
+      : WebContentsObserver(web_contents) {}
+
+  // WebContentsObserver:
+  void RenderFrameDeleted(RenderFrameHost* render_frame_host) override {
+    if (render_frame_host != web_contents()->GetPrimaryMainFrame() ||
+        render_frame_host->GetProcess()->IsInitializedAndNotDead()) {
+      return;
+    }
+    must_be_replaced_for_crash_ =
+        static_cast<RenderFrameHostImpl*>(render_frame_host)
+            ->must_be_replaced_for_crash();
+  }
+
+  std::optional<bool> must_be_replaced_for_crash() const {
+    return must_be_replaced_for_crash_;
+  }
+
+ private:
+  std::optional<bool> must_be_replaced_for_crash_;
+};
+
+}  // namespace
+
+// Check that when a frame's renderer process goes away, the RenderFrameHost is
+// already marked as needing replacement for a crash by the time
+// RenderProcessGone() calls out to observers like RenderFrameDeleted().
+IN_PROC_BROWSER_TEST_F(RenderFrameHostImplBrowserTest,
+                       MarkedAsCrashedBeforeRenderFrameDeleted) {
+  EXPECT_TRUE(NavigateToURL(
+      shell(), embedded_test_server()->GetURL("a.test", "/title1.html")));
+  RenderFrameHostImpl* rfh = static_cast<RenderFrameHostImpl*>(
+      shell()->web_contents()->GetPrimaryMainFrame());
+  EXPECT_FALSE(rfh->must_be_replaced_for_crash());
+  RecordMustBeReplacedForCrashObserver observer(shell()->web_contents());
+
+  // Crash the main frame's process.
+  RenderProcessHost* process = rfh->GetProcess();
+  RenderProcessHostWatcher crash_observer(
+      process, RenderProcessHostWatcher::WATCH_FOR_PROCESS_EXIT);
+  process->Shutdown(0);
+  crash_observer.Wait();
+
+  ASSERT_TRUE(observer.must_be_replaced_for_crash().has_value());
+  EXPECT_TRUE(observer.must_be_replaced_for_crash().value());
+}
+
 // Check that the RuntimeFeatureStateDocumentData is not altered when we receive
 // a OriginTrialStateHost IPC that contains an invalid token.
 IN_PROC_BROWSER_TEST_F(RenderFrameHostImplWithTokensBrowserTest,
