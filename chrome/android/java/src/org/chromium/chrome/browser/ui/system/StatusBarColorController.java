@@ -254,6 +254,11 @@ public class StatusBarColorController
                     }
 
                     @Override
+                    public void onSSLStateUpdated(Tab tab) {
+                        updateStatusBarColor();
+                    }
+
+                    @Override
                     public void onContentChanged(Tab tab) {
                         final boolean newShouldUpdateStatusBarColorForNtp = isStandardNtp();
                         // Also update the status bar color if the content was previously an NTP,

@@ -9,40 +9,61 @@ import static org.junit.Assert.assertEquals;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.content.res.ColorStateList;
+import android.graphics.Color;
+import android.widget.ImageView;
 
+import androidx.core.widget.ImageViewCompat;
 import androidx.test.core.app.ApplicationProvider;
 import androidx.test.filters.LargeTest;
 import androidx.test.runner.lifecycle.Stage;
 
+import org.hamcrest.Matchers;
 import org.junit.Assert;
 import org.junit.Before;
 import org.junit.Rule;
 import org.junit.Test;
+import org.junit.rules.RuleChain;
 import org.junit.runner.RunWith;
 
 import org.chromium.base.ContextUtils;
 import org.chromium.base.ThreadUtils;
 import org.chromium.base.test.util.ApplicationTestUtils;
 import org.chromium.base.test.util.CommandLineFlags;
+import org.chromium.base.test.util.Criteria;
 import org.chromium.base.test.util.CriteriaHelper;
 import org.chromium.base.test.util.DisableIf;
 import org.chromium.base.test.util.DisabledTest;
 import org.chromium.base.test.util.Feature;
 import org.chromium.base.test.util.Restriction;
 import org.chromium.cc.input.BrowserControlsState;
+import org.chromium.chrome.R;
 import org.chromium.chrome.browser.ChromeTabbedActivity;
 import org.chromium.chrome.browser.app.ChromeActivity;
 import org.chromium.chrome.browser.browserservices.intents.BrowserServicesIntentDataProvider;
+import org.chromium.chrome.browser.browserservices.ui.controller.CurrentPageVerifier.VerificationStatus;
 import org.chromium.chrome.browser.flags.ChromeSwitches;
+import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.tab.TabTestUtils;
 import org.chromium.chrome.browser.tab.TabWebContentsDelegateAndroid;
+import org.chromium.chrome.browser.test.MockCertVerifierRuleAndroid;
+import org.chromium.chrome.browser.toolbar.LocationBarModel;
+import org.chromium.chrome.browser.ui.desktop_windowing.AppHeaderUtils;
+import org.chromium.chrome.browser.ui.system.StatusBarColorController;
 import org.chromium.chrome.test.ChromeActivityTestRule;
 import org.chromium.chrome.test.ChromeJUnit4ClassRunner;
 import org.chromium.chrome.test.transit.page.WebappPageStation;
 import org.chromium.chrome.test.util.browser.webapps.WebApkIntentDataProviderBuilder;
+import org.chromium.components.browser_ui.styles.ChromeColors;
 import org.chromium.components.permissions.PermissionDialogController;
+import org.chromium.components.security_state.ConnectionSecurityLevel;
+import org.chromium.components.security_state.SecurityStateModel;
+import org.chromium.content_public.browser.LoadUrlParams;
+import org.chromium.content_public.browser.test.util.JavaScriptUtils;
+import org.chromium.net.NetError;
 import org.chromium.net.test.EmbeddedTestServer;
 import org.chromium.ui.base.DeviceFormFactor;
+import org.chromium.ui.base.PageTransition;
 import org.chromium.ui.modaldialog.ModalDialogManager;
 import org.chromium.ui.test.util.DeviceRestriction;
 
@@ -54,7 +75,14 @@ import java.util.concurrent.TimeoutException;
 public final class WebApkActivityTest {
     private static final String TEST_WEBAPK_PACKAGE_NAME = "org.chromium.webapk.for.testing";
 
-    @Rule public final WebApkActivityTestRule mActivityTestRule = new WebApkActivityTestRule();
+    public final WebApkActivityTestRule mActivityTestRule = new WebApkActivityTestRule();
+
+    public final MockCertVerifierRuleAndroid mCertVerifierRule =
+            new MockCertVerifierRuleAndroid(/* result= */ 0);
+
+    @Rule
+    public final RuleChain mRuleChain =
+            RuleChain.emptyRuleChain().around(mActivityTestRule).around(mCertVerifierRule);
 
     @Before
     public void setUp() {
@@ -98,6 +126,284 @@ public final class WebApkActivityTest {
                 page.runJsTo("window.top.location = '" + outOfScopeUrl + "'")
                         .arriveAt(WebappPageStation.at(outOfScopeUrl).initFrom(page).build());
         WebappActivityTestRule.assertToolbarShownMaybeHideable(page.getActivity());
+    }
+
+    /**
+     * Verifies that navigating an out-of-scope WebAPK tab onto a committed page where theming is
+     * disallowed falls back from the manifest theme color to the default browser theme, including
+     * after leaving a non-interstitial error page, and restores the manifest theme color on a valid
+     * out-of-scope page.
+     */
+    @Test
+    @LargeTest
+    @Feature({"WebApk"})
+    public void testOutOfScopeDangerousPageUsesDefaultThemeColor() throws Exception {
+        final long timeoutMs = 10000L;
+        final int intentThemeColor = Color.rgb(0x22, 0x44, 0x66);
+        BrowserServicesIntentDataProvider intentDataProvider =
+                new WebApkIntentDataProviderBuilder(
+                                TEST_WEBAPK_PACKAGE_NAME, getTestServerUrl("scope_a/page_1.html"))
+                        .setScope(getTestServerUrl("scope_a/"))
+                        .setToolbarColor(Integer.toUnsignedLong(intentThemeColor))
+                        .build();
+        WebappActivity webApkActivity = mActivityTestRule.startWebApkActivity(intentDataProvider);
+        assertEquals(
+                BrowserControlsState.HIDDEN,
+                WebappActivityTestRule.getToolbarShowState(webApkActivity));
+
+        int defaultThemeColor =
+                ThreadUtils.runOnUiThreadBlocking(
+                        () -> {
+                            Assert.assertTrue(
+                                    webApkActivity
+                                            .getIntentDataProvider()
+                                            .getColorProvider()
+                                            .hasCustomToolbarColor());
+                            assertEquals(
+                                    intentThemeColor,
+                                    webApkActivity
+                                            .getIntentDataProvider()
+                                            .getColorProvider()
+                                            .getToolbarColor());
+                            return ChromeColors.getDefaultThemeColor(
+                                    webApkActivity, /* isIncognito= */ false);
+                        });
+        Assert.assertNotEquals(defaultThemeColor, intentThemeColor);
+
+        Tab tab = ThreadUtils.runOnUiThreadBlocking(webApkActivity::getActivityTab);
+        LocationBarModel locationBarModel =
+                ThreadUtils.runOnUiThreadBlocking(
+                        () -> webApkActivity.getToolbarManager().getLocationBarModelForTesting());
+        StatusBarColorController statusBarColorController =
+                ThreadUtils.runOnUiThreadBlocking(
+                        () -> webApkActivity.getToolbarManager().getStatusBarColorController());
+        int expectedDangerIconColor =
+                ThreadUtils.runOnUiThreadBlocking(
+                        () -> webApkActivity.getColor(R.color.default_red));
+
+        EmbeddedTestServer server = mActivityTestRule.getEmbeddedTestServerRule().getServer();
+        try {
+            // 1. Navigate out of scope (distinct host so a fresh TLS handshake runs) to a
+            // certificate interstitial: Chrome owns the error page, so theming stays allowed and
+            // the intent theme color remains active.
+            ThreadUtils.runOnUiThreadBlocking(
+                    () -> mCertVerifierRule.setResult(NetError.ERR_CERT_AUTHORITY_INVALID));
+            String badCertUrl = server.getURLWithHostName("localhost", "/defaultresponse");
+            ThreadUtils.runOnUiThreadBlocking(
+                    () -> tab.loadUrl(new LoadUrlParams(badCertUrl, PageTransition.LINK)));
+
+            CriteriaHelper.pollUiThread(
+                    () -> {
+                        Criteria.checkThat(
+                                webApkActivity.getCurrentPageVerifier().getState().status,
+                                Matchers.is(VerificationStatus.FAILURE));
+                        Criteria.checkThat(tab.isShowingErrorPage(), Matchers.is(true));
+                        Criteria.checkThat(tab.isLoading(), Matchers.is(false));
+                        Criteria.checkThat(
+                                SecurityStateModel.getSecurityLevelForWebContents(
+                                        tab.getWebContents()),
+                                Matchers.is(ConnectionSecurityLevel.DANGEROUS));
+                        Criteria.checkThat(tab.isThemingAllowed(), Matchers.is(true));
+                        Criteria.checkThat(
+                                WebappActivityTestRule.getToolbarShowState(webApkActivity),
+                                Matchers.not(BrowserControlsState.HIDDEN));
+                    },
+                    timeoutMs,
+                    CriteriaHelper.DEFAULT_POLLING_INTERVAL);
+            pollForIntentThemeColor(
+                    webApkActivity,
+                    locationBarModel,
+                    statusBarColorController,
+                    intentThemeColor,
+                    timeoutMs);
+
+            // 2. Proceed past the interstitial: theming is now disallowed, so toolbar, status bar,
+            // and security icon tint must drop the intent theme color.
+            CriteriaHelper.pollInstrumentationThread(
+                    () -> {
+                        try {
+                            String ready =
+                                    JavaScriptUtils.executeJavaScriptAndWaitForResult(
+                                            tab.getWebContents(),
+                                            "document.readyState === 'complete'"
+                                                    + " && typeof"
+                                                    + " window.certificateErrorPageController"
+                                                    + " !== 'undefined'");
+                            Criteria.checkThat(ready, Matchers.is("true"));
+                        } catch (TimeoutException e) {
+                            Criteria.checkThat(
+                                    "Interstitial readiness check timed out",
+                                    false,
+                                    Matchers.is(true));
+                        }
+                    },
+                    timeoutMs,
+                    CriteriaHelper.DEFAULT_POLLING_INTERVAL);
+            JavaScriptUtils.executeJavaScriptAndWaitForResult(
+                    tab.getWebContents(), "window.certificateErrorPageController.proceed()");
+            pollForCommittedDangerousTheme(
+                    webApkActivity,
+                    tab,
+                    locationBarModel,
+                    statusBarColorController,
+                    defaultThemeColor,
+                    expectedDangerIconColor,
+                    timeoutMs);
+
+            // 3. Navigate to a non-interstitial network error page and back to the already-bypassed
+            // URL (no interstitial), verifying error-page exit still drops the intent theme color.
+            // Keep mCertVerifierRule rejecting certs so an in-flight favicon fetch for badCertUrl
+            // cannot succeed and trigger SSLManager::DidStartResourceResponse() to revoke the
+            // remembered localhost exception; sending plain HTTP to the HTTPS server triggers a
+            // non-interstitial network error without invoking the cert verifier.
+            String networkErrorUrl =
+                    server.getURL("/close-socket").replaceFirst("^https://", "http://");
+            ThreadUtils.runOnUiThreadBlocking(
+                    () -> tab.loadUrl(new LoadUrlParams(networkErrorUrl, PageTransition.LINK)));
+            CriteriaHelper.pollUiThread(
+                    () -> {
+                        Criteria.checkThat(tab.isShowingErrorPage(), Matchers.is(true));
+                        Criteria.checkThat(tab.isLoading(), Matchers.is(false));
+                        Criteria.checkThat(
+                                SecurityStateModel.getSecurityLevelForWebContents(
+                                        tab.getWebContents()),
+                                Matchers.is(ConnectionSecurityLevel.NONE));
+                        Criteria.checkThat(tab.isThemingAllowed(), Matchers.is(true));
+                    },
+                    timeoutMs,
+                    CriteriaHelper.DEFAULT_POLLING_INTERVAL);
+            pollForIntentThemeColor(
+                    webApkActivity,
+                    locationBarModel,
+                    statusBarColorController,
+                    intentThemeColor,
+                    timeoutMs);
+
+            ThreadUtils.runOnUiThreadBlocking(
+                    () -> tab.loadUrl(new LoadUrlParams(badCertUrl, PageTransition.LINK)));
+            pollForCommittedDangerousTheme(
+                    webApkActivity,
+                    tab,
+                    locationBarModel,
+                    statusBarColorController,
+                    defaultThemeColor,
+                    expectedDangerIconColor,
+                    timeoutMs);
+
+            // 4. Navigate to a valid out-of-scope page and confirm the intent theme color restores.
+            ThreadUtils.runOnUiThreadBlocking(() -> mCertVerifierRule.setResult(0));
+            String validOutOfScopeUrl = server.getURL("/defaultresponse");
+            ThreadUtils.runOnUiThreadBlocking(
+                    () -> tab.loadUrl(new LoadUrlParams(validOutOfScopeUrl, PageTransition.LINK)));
+            CriteriaHelper.pollUiThread(
+                    () -> {
+                        Criteria.checkThat(tab.isShowingErrorPage(), Matchers.is(false));
+                        Criteria.checkThat(tab.isLoading(), Matchers.is(false));
+                        Criteria.checkThat(tab.isThemingAllowed(), Matchers.is(true));
+                        Criteria.checkThat(
+                                webApkActivity.getCurrentPageVerifier().getState().status,
+                                Matchers.is(VerificationStatus.FAILURE));
+                    },
+                    timeoutMs,
+                    CriteriaHelper.DEFAULT_POLLING_INTERVAL);
+            pollForIntentThemeColor(
+                    webApkActivity,
+                    locationBarModel,
+                    statusBarColorController,
+                    intentThemeColor,
+                    timeoutMs);
+        } finally {
+            ThreadUtils.runOnUiThreadBlocking(() -> mCertVerifierRule.setResult(0));
+        }
+    }
+
+    private static void pollForIntentThemeColor(
+            WebappActivity activity,
+            LocationBarModel locationBarModel,
+            StatusBarColorController statusBarColorController,
+            int intentThemeColor,
+            long timeoutMs) {
+        CriteriaHelper.pollUiThread(
+                () -> {
+                    Criteria.checkThat(
+                            statusBarColorController.getStatusBarColorWithoutStatusIndicator(),
+                            Matchers.is(intentThemeColor));
+                    if (!AppHeaderUtils.isAppInDesktopWindow(
+                            activity.getRootUiCoordinatorForTesting()
+                                    .getDesktopWindowStateManager())) {
+                        Criteria.checkThat(
+                                locationBarModel.getPrimaryColor(), Matchers.is(intentThemeColor));
+                    }
+                },
+                timeoutMs,
+                CriteriaHelper.DEFAULT_POLLING_INTERVAL);
+    }
+
+    private static void pollForCommittedDangerousTheme(
+            WebappActivity activity,
+            Tab tab,
+            LocationBarModel locationBarModel,
+            StatusBarColorController statusBarColorController,
+            int defaultThemeColor,
+            int expectedDangerIconColor,
+            long timeoutMs) {
+        CriteriaHelper.pollUiThread(
+                () -> {
+                    int securityLevel =
+                            SecurityStateModel.getSecurityLevelForWebContents(tab.getWebContents());
+                    int verificationStatus = activity.getCurrentPageVerifier().getState().status;
+                    String stateDiag =
+                            String.format(
+                                    "url=%s err=%s loading=%s sec=%d theming=%s status=%d",
+                                    tab.getUrl().getSpec(),
+                                    tab.isShowingErrorPage(),
+                                    tab.isLoading(),
+                                    securityLevel,
+                                    tab.isThemingAllowed(),
+                                    verificationStatus);
+                    Criteria.checkThat(stateDiag, tab.isShowingErrorPage(), Matchers.is(false));
+                    Criteria.checkThat(stateDiag, tab.isLoading(), Matchers.is(false));
+                    Criteria.checkThat(
+                            stateDiag,
+                            securityLevel,
+                            Matchers.is(ConnectionSecurityLevel.DANGEROUS));
+                    Criteria.checkThat(stateDiag, tab.isThemingAllowed(), Matchers.is(false));
+                    Criteria.checkThat(
+                            stateDiag, verificationStatus, Matchers.is(VerificationStatus.FAILURE));
+
+                    int primaryColor = locationBarModel.getPrimaryColor();
+                    boolean usingBrandColor = locationBarModel.isUsingBrandColor();
+                    int securityIconColorRes = locationBarModel.getSecurityIconColorStateList();
+                    int statusBarColor =
+                            statusBarColorController.getStatusBarColorWithoutStatusIndicator();
+                    ImageView securityIcon = activity.findViewById(R.id.security_icon);
+                    ColorStateList iconTint =
+                            securityIcon != null
+                                    ? ImageViewCompat.getImageTintList(securityIcon)
+                                    : null;
+                    int actualIconColor = iconTint != null ? iconTint.getDefaultColor() : 0;
+                    String diag =
+                            String.format(
+                                    "default=#%08X primary=#%08X usingBrand=%s"
+                                            + " iconRes=%d(expected=%d)"
+                                            + " iconTint=#%08X(expected=#%08X) statusBar=#%08X",
+                                    defaultThemeColor,
+                                    primaryColor,
+                                    usingBrandColor,
+                                    securityIconColorRes,
+                                    R.color.default_red,
+                                    actualIconColor,
+                                    expectedDangerIconColor,
+                                    statusBarColor);
+                    Criteria.checkThat(diag, primaryColor, Matchers.is(defaultThemeColor));
+                    Criteria.checkThat(diag, usingBrandColor, Matchers.is(false));
+                    Criteria.checkThat(
+                            diag, securityIconColorRes, Matchers.is(R.color.default_red));
+                    Criteria.checkThat(diag, actualIconColor, Matchers.is(expectedDangerIconColor));
+                    Criteria.checkThat(diag, statusBarColor, Matchers.is(defaultThemeColor));
+                },
+                timeoutMs,
+                CriteriaHelper.DEFAULT_POLLING_INTERVAL);
     }
 
     /**

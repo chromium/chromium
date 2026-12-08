@@ -45,6 +45,7 @@ import org.chromium.chrome.browser.browserservices.intents.WebappIcon;
 import org.chromium.chrome.browser.customtabs.CustomTabIntentDataProvider;
 import org.chromium.chrome.browser.customtabs.IncognitoCustomTabIntentDataProvider;
 import org.chromium.chrome.browser.customtabs.content.CustomTabActivityTabProvider;
+import org.chromium.chrome.browser.customtabs.content.TabCreationMode;
 import org.chromium.chrome.browser.customtabs.content.TabObserverRegistrar;
 import org.chromium.chrome.browser.customtabs.features.toolbar.BrowserServicesThemeColorProvider.ThemeColorSource;
 import org.chromium.chrome.browser.document.ChromeLauncherActivity;
@@ -156,6 +157,7 @@ public class BrowserServicesThemeColorProviderUnitTest {
 
     @Test
     public void testCCTOpenedByChromeNoIntentColor_UsePageTheme() {
+        when(tab.isThemingAllowed()).thenReturn(true);
         var intentDataProvider =
                 buildCctIntentDataProvider(
                         COLOR_SCHEME_LIGHT,
@@ -172,6 +174,7 @@ public class BrowserServicesThemeColorProviderUnitTest {
 
     @Test
     public void testFullscreenWebApp_UseDefaultTheme() {
+        when(tab.isThemingAllowed()).thenReturn(true);
         BrowserServicesIntentDataProvider webAppIntentDataProvider =
                 mock(BrowserServicesIntentDataProvider.class);
         when(webAppIntentDataProvider.isOpenedByChrome()).thenReturn(false);
@@ -186,6 +189,7 @@ public class BrowserServicesThemeColorProviderUnitTest {
 
     @Test
     public void testUseTabThemeColor() {
+        when(tab.isThemingAllowed()).thenReturn(true);
         var intentDataProvider =
                 buildCctIntentDataProvider(
                         COLOR_SCHEME_LIGHT,
@@ -347,6 +351,7 @@ public class BrowserServicesThemeColorProviderUnitTest {
 
     @Test
     public void testSSLStateUpdateRecomputesTheme() {
+        when(tab.isThemingAllowed()).thenReturn(true);
         when(mCustomTabActivityTabProvider.get()).thenReturn(tab);
         when(mToolbarThemeColorProvider.getToolbarBackgroundColor(eq(tab))).thenReturn(LIGHT_COLOR);
         var intentDataProvider =
@@ -374,6 +379,52 @@ public class BrowserServicesThemeColorProviderUnitTest {
                 themeColorProvider.getThemeColor());
         assertEquals(
                 "Should refresh the color scheme when the SSL state changes",
+                BrandedColorScheme.APP_DEFAULT,
+                themeColorProvider.getBrandedColorScheme());
+    }
+
+    @Test
+    public void testAttachedToInitialTabRecomputesIntentTheme() {
+        var colorParams =
+                new CustomTabColorSchemeParams.Builder().setToolbarColor(DARK_COLOR).build();
+        var intentDataProvider =
+                buildCctIntentDataProvider(
+                        COLOR_SCHEME_LIGHT,
+                        colorParams,
+                        /* isOpenedByChrome= */ false,
+                        /* isIncognito= */ false);
+        var tabProvider = new CustomTabActivityTabProvider(/* speculatedUrl= */ null);
+        var tabObserverRegistrar = new TabObserverRegistrar();
+        tabObserverRegistrar.associateWithActivity(mActivityLifecycleDispatcher, tabProvider);
+        var themeColorProvider =
+                new BrowserServicesThemeColorProvider(
+                        mContext,
+                        intentDataProvider,
+                        mToolbarThemeColorProvider,
+                        tabProvider,
+                        tabObserverRegistrar,
+                        mActivityLifecycleDispatcher,
+                        mDesktopWindowStateManager);
+
+        assertEquals(
+                "Should use the intent toolbar color before the initial tab is attached",
+                DARK_COLOR,
+                themeColorProvider.getThemeColor());
+        assertEquals(
+                "Should use the branded color scheme before the initial tab is attached",
+                BrandedColorScheme.DARK_BRANDED_THEME,
+                themeColorProvider.getBrandedColorScheme());
+
+        int defaultColor = ChromeColors.getDefaultThemeColor(mContext, /* isIncognito= */ false);
+        when(tab.isThemingAllowed()).thenReturn(false);
+        tabProvider.setInitialTab(tab, TabCreationMode.HIDDEN);
+
+        assertEquals(
+                "Should fall back to default color when initial tab disallows theming",
+                defaultColor,
+                themeColorProvider.getThemeColor());
+        assertEquals(
+                "Should fall back to default color scheme when initial tab disallows theming",
                 BrandedColorScheme.APP_DEFAULT,
                 themeColorProvider.getBrandedColorScheme());
     }

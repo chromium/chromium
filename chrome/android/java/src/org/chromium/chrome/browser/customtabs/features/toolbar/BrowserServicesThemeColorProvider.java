@@ -91,6 +91,11 @@ public class BrowserServicesThemeColorProvider extends ThemeColorProvider
     private final CustomTabTabObserver mTabObserver =
             new CustomTabTabObserver() {
                 @Override
+                protected void onAttachedToInitialTab(Tab tab) {
+                    updateTheme();
+                }
+
+                @Override
                 protected void onObservingDifferentTab(Tab tab) {
                     updateTheme();
                 }
@@ -175,6 +180,10 @@ public class BrowserServicesThemeColorProvider extends ThemeColorProvider
             BrowserServicesIntentDataProvider intentDataProvider,
             boolean useTabThemeColor,
             @Nullable Tab tab) {
+        if (tab != null && !tab.isThemingAllowed()) {
+            return ThemeColorSource.BROWSER_DEFAULT;
+        }
+
         if (intentDataProvider.isOpenedByChrome()) {
             if (intentDataProvider.getColorProvider().hasCustomToolbarColor()) {
                 return ThemeColorSource.INTENT;

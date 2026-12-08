@@ -50,6 +50,7 @@ public class CustomTabStatusBarColorProviderTest {
 
         when(mColorProvider.getToolbarColor()).thenReturn(USER_PROVIDED_COLOR);
         when(mColorProvider.hasCustomToolbarColor()).thenReturn(true);
+        when(mTab.isThemingAllowed()).thenReturn(true);
     }
 
     @Test

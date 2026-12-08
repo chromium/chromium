@@ -1764,6 +1764,69 @@ public class TabUnitTest {
         verify(mObserver).onUrlUpdated(mTab);
     }
 
+    @Test
+    @DisableFeatures(ChromeFeatureList.ANDROID_SETTINGS_URL)
+    public void testDidFinishNavigationInPrimaryMainFrame_NotifiesSSLStateWhenThemingChanges() {
+        mTab.setNativePtrForTesting(1);
+        mTab.updateAttachment(mWindowAndroid, mDelegateFactory);
+        when(mWebContents.getNavigationController()).thenReturn(mNavigationController);
+        mTab.setWebContentsForTesting(mWebContents);
+        TabWebContentsObserver tabWebContentsObserver = TabWebContentsObserver.from(mTab);
+        tabWebContentsObserver.initWebContents(mWebContents);
+
+        // No notification when leaving an error page does not change isThemingAllowed().
+        mTab.setIsShowingErrorPage(true);
+        when(mSecurityStateModelNatives.getSecurityLevelForWebContents(mWebContents))
+                .thenReturn(ConnectionSecurityLevel.NONE);
+        NavigationHandle normalNavigation = mock(NavigationHandle.class);
+        when(normalNavigation.hasCommitted()).thenReturn(true);
+        when(normalNavigation.getUrl()).thenReturn(new GURL("https://example.com"));
+        when(normalNavigation.isErrorPage()).thenReturn(false);
+
+        tabWebContentsObserver
+                .getWebContentsObserverForTesting()
+                .didFinishNavigationInPrimaryMainFrame(normalNavigation);
+        verify(mObserver, never()).onSSLStateUpdated(mTab);
+
+        // Leaving an error page notifies observers after updating the flag when theming changes.
+        mTab.setIsShowingErrorPage(true);
+        when(mSecurityStateModelNatives.getSecurityLevelForWebContents(mWebContents))
+                .thenReturn(ConnectionSecurityLevel.DANGEROUS);
+        doAnswer(
+                        invocation -> {
+                            assertFalse(mTab.isShowingErrorPage());
+                            assertFalse(mTab.isThemingAllowed());
+                            return null;
+                        })
+                .when(mObserver)
+                .onSSLStateUpdated(mTab);
+
+        tabWebContentsObserver
+                .getWebContentsObserverForTesting()
+                .didFinishNavigationInPrimaryMainFrame(normalNavigation);
+        verify(mObserver, times(1)).onSSLStateUpdated(mTab);
+
+        // Entering an error page notifies observers once theming becomes allowed again.
+        clearInvocations(mObserver);
+        doAnswer(
+                        invocation -> {
+                            assertTrue(mTab.isShowingErrorPage());
+                            assertTrue(mTab.isThemingAllowed());
+                            return null;
+                        })
+                .when(mObserver)
+                .onSSLStateUpdated(mTab);
+        NavigationHandle errorNavigation = mock(NavigationHandle.class);
+        when(errorNavigation.hasCommitted()).thenReturn(true);
+        when(errorNavigation.getUrl()).thenReturn(new GURL("https://example.com"));
+        when(errorNavigation.isErrorPage()).thenReturn(true);
+
+        tabWebContentsObserver
+                .getWebContentsObserverForTesting()
+                .didFinishNavigationInPrimaryMainFrame(errorNavigation);
+        verify(mObserver, times(1)).onSSLStateUpdated(mTab);
+    }
+
     private void handleDidFinishNavigation(TabImpl tab, GURL url) {
         handleDidFinishNavigation(
                 tab, url, /* isRendererInitiated= */ false, /* initiatorOrigin= */ null);

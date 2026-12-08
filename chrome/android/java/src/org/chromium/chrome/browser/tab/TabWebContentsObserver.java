@@ -358,7 +358,19 @@ public class TabWebContentsObserver extends TabWebContentsUserData {
                     navigation.isPdf(),
                     navigation.isRendererInitiated(),
                     navigation.getInitiatorOrigin());
-            mTab.setIsShowingErrorPage(navigation.isErrorPage());
+            boolean isErrorPage = navigation.isErrorPage();
+            if (mTab.isShowingErrorPage() != isErrorPage) {
+                boolean wasThemingAllowed = mTab.isThemingAllowed();
+                mTab.setIsShowingErrorPage(isErrorPage);
+                // Re-notify observers if the error-page transition changed whether theming is
+                // allowed, since security-state updates for the commit arrive before this flag.
+                if (wasThemingAllowed != mTab.isThemingAllowed()) {
+                    observers.rewind();
+                    while (observers.hasNext()) {
+                        observers.next().onSSLStateUpdated(mTab);
+                    }
+                }
+            }
 
             // TODO(crbug.com/40264745) remove this call. onUrlUpdated should have been called
             // by NotifyNavigationStateChanged, which is always called before didFinishNavigation

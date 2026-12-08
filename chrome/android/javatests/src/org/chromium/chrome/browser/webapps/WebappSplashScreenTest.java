@@ -23,6 +23,7 @@ import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 
+import org.chromium.base.ThreadUtils;
 import org.chromium.base.task.PostTask;
 import org.chromium.base.task.TaskTraits;
 import org.chromium.base.test.util.CommandLineFlags;
@@ -62,12 +63,15 @@ public class WebappSplashScreenTest {
     public void testThemeColorWhenNotSpecified() {
         mActivityTestRule.startWebappActivityAndWaitForSplashScreen();
 
-        Tab tab = mActivityTestRule.getActivity().getActivityTab();
+        int baseStatusBarColor =
+                ThreadUtils.runOnUiThreadBlocking(
+                        () -> {
+                            Tab tab = mActivityTestRule.getActivity().getActivityTab();
+                            return mActivityTestRule.getActivity().getBaseStatusBarColor(tab);
+                        });
 
         // UNDEFINED_STATUS_BAR_COLOR signals we're using the tab's theme color.
-        Assert.assertEquals(
-                UNDEFINED_STATUS_BAR_COLOR,
-                mActivityTestRule.getActivity().getBaseStatusBarColor(tab));
+        Assert.assertEquals(UNDEFINED_STATUS_BAR_COLOR, baseStatusBarColor);
     }
 
     @Test

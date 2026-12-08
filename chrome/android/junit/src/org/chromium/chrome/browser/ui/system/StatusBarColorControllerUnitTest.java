@@ -57,12 +57,14 @@ import org.chromium.chrome.browser.ntp_customization.theme.chrome_colors.NtpThem
 import org.chromium.chrome.browser.ntp_customization.theme_sync.data.NtpBackgroundDataColor;
 import org.chromium.chrome.browser.ntp_customization.theme_sync.data.PlatformType;
 import org.chromium.chrome.browser.tab.Tab;
+import org.chromium.chrome.browser.tab.TabObserver;
 import org.chromium.chrome.browser.tasks.tab_management.TabUiThemeUtil;
 import org.chromium.chrome.browser.theme.TopUiThemeColorProvider;
 import org.chromium.chrome.browser.ui.desktop_windowing.AppHeaderUtils;
 import org.chromium.chrome.browser.ui.system.StatusBarColorController.StatusBarColorProvider;
 import org.chromium.chrome.browser.ui.theme.ChromeSemanticColorUtils;
 import org.chromium.components.browser_ui.desktop_windowing.DesktopWindowStateManager;
+import org.chromium.components.browser_ui.styles.ChromeColors;
 import org.chromium.ui.base.TestActivity;
 import org.chromium.ui.edge_to_edge.EdgeToEdgeSystemBarColorHelper;
 import org.chromium.ui.util.ColorUtils;
@@ -427,6 +429,27 @@ public class StatusBarColorControllerUnitTest {
         mStatusBarColorController.onScrimColorChanged(Color.TRANSPARENT);
         verify(mSystemBarColorHelper)
                 .setStatusBarColor(Color.WHITE, /* forceLightIconColor= */ false);
+    }
+
+    @Test
+    public void testOnSSLStateUpdatedRecomputesStatusBarColorOnTablet() {
+        when(mStatusBarColorProvider.getBaseStatusBarColor(mNtpTab)).thenReturn(Color.BLUE);
+        initialize(/* isTablet= */ true, /* isInDesktopWindow= */ false);
+        mActivityTabProvider.setForTesting(mNtpTab);
+        RobolectricUtil.runAllBackgroundAndUiIncludingDelayed();
+
+        ArgumentCaptor<TabObserver> tabObserverCaptor = ArgumentCaptor.forClass(TabObserver.class);
+        verify(mNtpTab).addObserver(tabObserverCaptor.capture());
+        assertEquals(
+                Color.BLUE, mStatusBarColorController.getStatusBarColorWithoutStatusIndicator());
+
+        when(mStatusBarColorProvider.getBaseStatusBarColor(mNtpTab))
+                .thenReturn(StatusBarColorController.DEFAULT_STATUS_BAR_COLOR);
+        tabObserverCaptor.getValue().onSSLStateUpdated(mNtpTab);
+
+        assertEquals(
+                ChromeColors.getDefaultThemeColor(mActivity, /* isIncognito= */ false),
+                mStatusBarColorController.getStatusBarColorWithoutStatusIndicator());
     }
 
     private void initialize(boolean isTablet, boolean isInDesktopWindow) {
