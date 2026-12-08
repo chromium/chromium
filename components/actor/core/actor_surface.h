@@ -11,7 +11,7 @@
 #include "components/actor/core/actor_surface_handle.h"
 
 #if !BUILDFLAG(IS_IOS)
-#include "components/tabs/public/tab_interface.h"
+#include "components/tabs/public/tab_interface.h"  // nogncheck
 
 namespace content {
 class WebContents;
