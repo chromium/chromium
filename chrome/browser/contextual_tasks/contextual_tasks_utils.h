@@ -146,10 +146,12 @@ void RecordTabAddedMetric(
 
 #if !BUILDFLAG(IS_ANDROID)
 // Captures page context for the given `tab_id` and uploads it to
-// `session_handle`. Creates a context token on `session_handle`, initiates
-// async page context extraction via TabContextualizationController, underlines
-// the tab strip if enabled, and on completion checks that the token is still an
-// uploaded context token before starting the upload.
+// `session_handle` if the tab matches `expected_profile` (exact pointer
+// identity; fails closed if `expected_profile` is null). Creates a context
+// token on `session_handle`, initiates async page context extraction via
+// TabContextualizationController, underlines the tab strip if enabled, and on
+// completion checks that the token is still an uploaded context token before
+// starting the upload.
 // If `user_data` is provided, marks the created token's upload as started
 // before invoking `GetPageContext()` and notifies `user_data` with a terminal
 // validation failure if `GetPageContext()` completes without page content.
@@ -162,16 +164,21 @@ base::expected<base::UnguessableToken,
                contextual_search::ContextUploadErrorType>
 CaptureAndUploadTabContext(
     int32_t tab_id,
+    const Profile* expected_profile,
     contextual_search::ContextualSearchSessionHandle* session_handle,
     base::RepeatingClosure on_context_uploaded = base::DoNothing(),
     BrowserWindowInterface* browser_window_interface = nullptr,
     ContextualTasksWebContentsUserData* user_data = nullptr);
 
 // Removes the local tab underline for `tab_id` if context management is
-// enabled. When `source_web_contents` belongs to the Contextual Tasks side
-// panel, only that panel's local underline for `tab_id` is removed.
+// enabled, `expected_profile` is non-null, and any resolved live tab matches
+// `expected_profile` (closed tab handles still clear stale underlines on
+// `browser_window_interface`). When `source_web_contents` belongs to the
+// Contextual Tasks side panel, only that panel's local underline for `tab_id`
+// is removed.
 void RemoveTabUnderline(
     int32_t tab_id,
+    const Profile* expected_profile,
     BrowserWindowInterface* browser_window_interface = nullptr,
     content::WebContents* source_web_contents = nullptr);
 #endif

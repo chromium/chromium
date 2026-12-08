@@ -75,6 +75,7 @@
 #include "components/sessions/content/session_tab_helper.h"
 #include "components/sessions/core/session_id.h"
 #include "components/signin/public/identity_manager/identity_manager.h"
+#include "components/tabs/public/tab_handle_factory.h"
 #include "components/tabs/public/tab_interface.h"
 #include "content/public/browser/page.h"
 #include "content/public/browser/page_user_data.h"
@@ -243,17 +244,19 @@ void RemoveAttachedTabUnderline(
     return;
   }
   content::WebContents* source_web_contents = &user_data.GetWebContents();
+  const Profile* const profile = browser_window_interface->GetProfile();
   if (std::optional<int32_t> open_tab_handle_id =
           FindOpenTabHandleForSessionTabId(*session_tab_id,
                                            browser_window_interface)) {
-    contextual_tasks::RemoveTabUnderline(
-        *open_tab_handle_id, browser_window_interface, source_web_contents);
+    contextual_tasks::RemoveTabUnderline(*open_tab_handle_id, profile,
+                                         browser_window_interface,
+                                         source_web_contents);
     return;
   }
   if (std::optional<int32_t> tab_handle_id =
           user_data.GetTabHandleForSessionTabId(*session_tab_id)) {
     contextual_tasks::RemoveTabUnderline(
-        *tab_handle_id, browser_window_interface, source_web_contents);
+        *tab_handle_id, profile, browser_window_interface, source_web_contents);
   }
 }
 #endif
@@ -2540,7 +2543,9 @@ void ContextualTasksWebContentsUserData::DeleteContext(
 
 void ContextualTasksWebContentsUserData::DeleteTabContext(int32_t tab_id) {
   std::optional<int32_t> session_tab_id;
-  tabs::TabInterface* const tab = tabs::TabHandle(tab_id).Get();
+  Profile* const profile =
+      Profile::FromBrowserContext(GetWebContents().GetBrowserContext());
+  tabs::TabInterface* const tab = GetTabForProfile(tab_id, profile);
   if (tab && tab->GetContents()) {
     SessionID session_id =
         sessions::SessionTabHelper::IdForTab(tab->GetContents());
@@ -2584,10 +2589,10 @@ void ContextualTasksWebContentsUserData::DeleteTabContext(int32_t tab_id) {
     return;
   }
 #if !BUILDFLAG(IS_ANDROID)
-  contextual_tasks::RemoveTabUnderline(tab_id, GetBrowserWindowInterface(),
-                                       &GetWebContents());
-  RemoveAttachedTabUnderline(*session_tab_id, *this,
-                             GetBrowserWindowInterface());
+  auto* const browser_window_interface = GetBrowserWindowInterface();
+  contextual_tasks::RemoveTabUnderline(
+      tab_id, profile, browser_window_interface, &GetWebContents());
+  RemoveAttachedTabUnderline(*session_tab_id, *this, browser_window_interface);
 #endif
   if (is_attached && attached_tab->url.is_valid()) {
     dismissed_implicit_urls_.insert(attached_tab->url);
@@ -2985,7 +2990,10 @@ void ContextualTasksWebContentsUserData::OnManualTabContextAdded(
 
 std::optional<tabs::TabHandle>
 ContextualTasksWebContentsUserData::GetAutoSuggestedTabHandle() const {
-  return (implicit_tab_ && implicit_tab_->handle.Get())
+  const Profile* const profile = Profile::FromBrowserContext(
+      const_cast<content::WebContents&>(GetWebContents()).GetBrowserContext());
+  return (implicit_tab_ &&
+          GetTabForProfile(implicit_tab_->handle.raw_value(), profile))
              ? std::make_optional(implicit_tab_->handle)
              : std::nullopt;
 }
@@ -3166,6 +3174,16 @@ ContextualTasksWebContentsUserData::ResolveAndRecordTabHandleForSessionTabId(
                                            GetBrowserWindowInterface())) {
     RecordTabIdMapping(*open_tab_handle_id, session_tab_id);
     return open_tab_handle_id;
+  }
+  const int32_t mapped_handle =
+      tabs::SessionMappedTabHandleFactory::GetInstance().GetHandleForSessionId(
+          session_tab_id);
+  const Profile* const profile =
+      Profile::FromBrowserContext(GetWebContents().GetBrowserContext());
+  if (mapped_handle != tabs::TabHandle::NullValue &&
+      GetTabForProfile(mapped_handle, profile)) {
+    RecordTabIdMapping(mapped_handle, session_tab_id);
+    return mapped_handle;
   }
   return std::nullopt;
 }

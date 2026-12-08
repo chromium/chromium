@@ -952,6 +952,7 @@ source_set("unit_tests") {
     "//components/permissions",
     "//components/permissions:test_support",
     "//components/search_engines:test_support",
+    "//components/tabs:public",
     "//components/tabs:test_support",
     "//components/variations:test_support",
     "//components/vector_icons",

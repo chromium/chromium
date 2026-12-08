@@ -534,6 +534,61 @@ TEST_F(ActiveTaskContextProviderImplTest, LocalTabUnderlines) {
 }
 
 TEST_F(ActiveTaskContextProviderImplTest,
+       AddLocalTabUnderlineIgnoresInvalidDetachedAndCrossWindowTabs) {
+  // `AddLocalTabUnderline()` is a no-op for a null source, so pass a live
+  // source `WebContents` to exercise the tab checks.
+  tabs::TabInterface* own_tab = CreateMockTab();
+  content::WebContents* const source_contents = own_tab->GetContents();
+
+  MockBrowserWindowInterface other_window;
+  std::unique_ptr<content::WebContents> cross_window_contents =
+      content::WebContentsTester::CreateTestWebContents(profile_.get(),
+                                                        nullptr);
+  tabs::MockTabInterface cross_window_tab;
+  ON_CALL(cross_window_tab, GetContents())
+      .WillByDefault(Return(cross_window_contents.get()));
+  ON_CALL(cross_window_tab, GetBrowserWindowInterface())
+      .WillByDefault(Return(&other_window));
+
+  std::unique_ptr<content::WebContents> detached_contents =
+      content::WebContentsTester::CreateTestWebContents(profile_.get(),
+                                                        nullptr);
+  tabs::MockTabInterface detached_tab;
+  ON_CALL(detached_tab, GetContents())
+      .WillByDefault(Return(detached_contents.get()));
+  ON_CALL(detached_tab, GetBrowserWindowInterface())
+      .WillByDefault(Return(nullptr));
+
+  int32_t closed_handle_id = tabs::TabHandle::NullValue;
+  {
+    tabs::MockTabInterface closed_tab;
+    closed_handle_id = closed_tab.GetHandle().raw_value();
+  }
+
+  EXPECT_CALL(observer_, OnContextTabsChanged(_)).Times(0);
+  provider_->AddLocalTabUnderline(tabs::TabHandle::Null(), source_contents);
+  provider_->AddLocalTabUnderline(tabs::TabHandle(closed_handle_id),
+                                  source_contents);
+  provider_->AddLocalTabUnderline(cross_window_tab.GetHandle(),
+                                  source_contents);
+  provider_->AddLocalTabUnderline(detached_tab.GetHandle(), source_contents);
+
+  // Navigating rejected tabs must not fire navigation-observer updates on
+  // `provider_`.
+  content::WebContentsTester::For(cross_window_contents.get())
+      ->NavigateAndCommit(GURL("https://example.com/cross"));
+  content::WebContentsTester::For(detached_contents.get())
+      ->NavigateAndCommit(GURL("https://example.com/detached"));
+  testing::Mock::VerifyAndClearExpectations(&observer_);
+
+  // Positive control: a same-window tab is underlined without leaking any of
+  // the rejected handles into the active underline set.
+  std::set<tabs::TabHandle> expected_tabs = {own_tab->GetHandle()};
+  EXPECT_CALL(observer_, OnContextTabsChanged(expected_tabs)).Times(1);
+  provider_->AddLocalTabUnderline(own_tab->GetHandle(), source_contents);
+}
+
+TEST_F(ActiveTaskContextProviderImplTest,
        PrimaryPageChangedClearsLocalUnderlines) {
   base::test::ScopedFeatureList scoped_feature_list;
   scoped_feature_list.InitAndEnableFeature(

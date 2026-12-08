@@ -645,7 +645,7 @@ void ContextualTasksExtensionHandler::AddTabContext(
 
   const bool should_attach_tab = tab_contents && session_id.is_valid();
   auto result = contextual_tasks::CaptureAndUploadTabContext(
-      tab_id, session_handle,
+      tab_id, profile, session_handle,
       /*on_context_uploaded=*/
       base::BindRepeating(
           [](base::WeakPtr<contextual_tasks::ContextualTasksWebContentsUserData>

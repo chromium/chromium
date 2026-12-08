@@ -474,20 +474,26 @@ tabs::TabInterface* GetTabForProfile(int32_t tab_id,
 
 #if !BUILDFLAG(IS_ANDROID)
 void RemoveTabUnderline(int32_t tab_id,
+                        const Profile* expected_profile,
                         BrowserWindowInterface* browser_window_interface,
                         content::WebContents* source_web_contents) {
-  if (base::FeatureList::IsEnabled(omnibox::kContextManagementInComposebox) ||
-      IsContextualTasksSidePanelRearchitectureEnabled()) {
-    const tabs::TabHandle handle = tabs::TabHandle(tab_id);
-    tabs::TabInterface* const tab = handle.Get();
-    auto* browser_window =
-        browser_window_interface
-            ? browser_window_interface
-            : (tab ? tab->GetBrowserWindowInterface() : nullptr);
-    if (browser_window) {
-      if (auto* provider = ActiveTaskContextProvider::From(browser_window)) {
-        provider->RemoveLocalTabUnderline(handle, source_web_contents);
-      }
+  if (!expected_profile ||
+      (!base::FeatureList::IsEnabled(omnibox::kContextManagementInComposebox) &&
+       !IsContextualTasksSidePanelRearchitectureEnabled())) {
+    return;
+  }
+  const tabs::TabHandle handle = tabs::TabHandle(tab_id);
+  tabs::TabInterface* const tab = handle.Get();
+  if (tab && tab->GetProfile() != expected_profile) {
+    return;
+  }
+  auto* browser_window =
+      browser_window_interface
+          ? browser_window_interface
+          : (tab ? tab->GetBrowserWindowInterface() : nullptr);
+  if (browser_window && browser_window->GetProfile() == expected_profile) {
+    if (auto* provider = ActiveTaskContextProvider::From(browser_window)) {
+      provider->RemoveLocalTabUnderline(handle, source_web_contents);
     }
   }
 }
@@ -496,6 +502,7 @@ base::expected<base::UnguessableToken,
                contextual_search::ContextUploadErrorType>
 CaptureAndUploadTabContext(
     int32_t tab_id,
+    const Profile* expected_profile,
     contextual_search::ContextualSearchSessionHandle* session_handle,
     base::RepeatingClosure on_context_uploaded,
     BrowserWindowInterface* browser_window_interface,
@@ -505,8 +512,7 @@ CaptureAndUploadTabContext(
         contextual_search::ContextUploadErrorType::kBrowserProcessingError);
   }
 
-  const tabs::TabHandle handle = tabs::TabHandle(tab_id);
-  tabs::TabInterface* const tab = handle.Get();
+  tabs::TabInterface* const tab = GetTabForProfile(tab_id, expected_profile);
   if (!tab) {
     return base::unexpected(
         contextual_search::ContextUploadErrorType::kBrowserProcessingError);
@@ -541,7 +547,8 @@ CaptureAndUploadTabContext(
                                    : tab->GetBrowserWindowInterface()) {
       if (auto* provider = ActiveTaskContextProvider::From(browser_window)) {
         provider->AddLocalTabUnderline(
-            handle, user_data ? &user_data->GetWebContents() : nullptr);
+            tab->GetHandle(),
+            user_data ? &user_data->GetWebContents() : nullptr);
       }
     }
   }
@@ -568,8 +575,12 @@ CaptureAndUploadTabContext(
              base::WeakPtr<ContextualTasksWebContentsUserData> user_data,
              base::UnguessableToken context_token) {
             if (user_data) {
-              RemoveTabUnderline(tab_id, user_data->GetBrowserWindowInterface(),
-                                 &user_data->GetWebContents());
+              RemoveTabUnderline(
+                  tab_id,
+                  Profile::FromBrowserContext(
+                      user_data->GetWebContents().GetBrowserContext()),
+                  user_data->GetBrowserWindowInterface(),
+                  &user_data->GetWebContents());
               user_data->DeleteContext(context_token);
               user_data->NotifyExtensionFramesTabContextUpdated();
             }

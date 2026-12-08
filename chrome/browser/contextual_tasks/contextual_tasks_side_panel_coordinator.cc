@@ -3149,9 +3149,9 @@ void ContextualTasksSidePanelCoordinator::AttachTabsToTask(
           weak_ptr_factory_.GetWeakPtr(),
           panel_contents ? panel_contents->GetWeakPtr() : nullptr);
 
-      auto result = CaptureAndUploadTabContext(tab_handle_id, session_handle,
-                                               std::move(on_context_uploaded),
-                                               browser_window_, user_data);
+      auto result = CaptureAndUploadTabContext(
+          tab_handle_id, browser_window_->GetProfile(), session_handle,
+          std::move(on_context_uploaded), browser_window_, user_data);
       base::UnguessableToken token =
           result.has_value() ? *result : session_handle->CreateContextToken();
       if (!result.has_value() && active_task_context_provider_) {

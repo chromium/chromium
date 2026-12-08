@@ -353,6 +353,12 @@ class ContextualTasksWebContentsUserData
   // Unblocks `url` and clears `implicit_tab_` when manually attaching a tab.
   void OnManualTabContextAdded(const GURL& url, SessionID tab_session_id);
   std::optional<tabs::TabHandle> GetAutoSuggestedTabHandle() const;
+  void SetAutoSuggestedTabForTesting(tabs::TabHandle handle) {
+    implicit_tab_ = ImplicitTab{
+        .token = base::UnguessableToken::Create(),
+        .handle = handle,
+    };
+  }
   void RemoveImplicitTabContext();
   void PreservePreStagedContext();
 
@@ -399,9 +405,10 @@ class ContextualTasksWebContentsUserData
   std::optional<int32_t> GetTabHandleForSessionTabId(
       int32_t session_tab_id) const;
   // Resolves `session_tab_id` to its `TabHandle` ID by checking existing tab ID
-  // mappings and scanning open tabs in the browser window (recording the
-  // mapping if a matching open tab is found). Returns `std::nullopt` if no
-  // matching tab handle exists.
+  // mappings, scanning open tabs in the browser window, and falling back to
+  // `SessionMappedTabHandleFactory` for live tabs in the same `Profile`
+  // (recording the mapping when found). Returns `std::nullopt` if no matching
+  // tab handle exists.
   std::optional<int32_t> ResolveAndRecordTabHandleForSessionTabId(
       int32_t session_tab_id);
   const base::flat_map<int32_t, int32_t>& tab_handle_to_session_id() const {
