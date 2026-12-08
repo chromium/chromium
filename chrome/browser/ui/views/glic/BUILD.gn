@@ -42,6 +42,7 @@ source_set("glic") {
       "//chrome/browser/ui/views/frame:browser_view_header",
       "//chrome/browser/ui/views/tabs:tab_strip_button",
       "//ui/base/metadata",
+      "//ui/compositor",
       "//ui/gfx/geometry",
       "//ui/views",
     ]

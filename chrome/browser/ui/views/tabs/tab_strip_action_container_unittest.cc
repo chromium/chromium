@@ -11,12 +11,14 @@
 #include <vector>
 
 #include "base/check_deref.h"
+#include "base/i18n/rtl.h"
 #include "base/location.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/scoped_refptr.h"
 #include "base/run_loop.h"
 #include "base/task/single_thread_task_runner.h"
 #include "base/test/bind.h"
+#include "base/test/icu_test_util.h"
 #include "base/test/run_until.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/time/time.h"
@@ -55,6 +57,8 @@
 #include "content/public/test/web_contents_tester.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "third_party/skia/include/core/SkBitmap.h"
+#include "third_party/skia/include/core/SkColor.h"
 #include "ui/base/l10n/l10n_util.h"
 #include "ui/base/models/image_model.h"
 #include "ui/base/mojom/menu_source_type.mojom.h"
@@ -67,6 +71,8 @@
 #include "ui/gfx/animation/slide_animation.h"
 #include "ui/gfx/geometry/insets.h"
 #include "ui/gfx/geometry/rect.h"
+#include "ui/gfx/geometry/transform.h"
+#include "ui/gfx/image/image.h"
 #include "ui/gfx/scoped_animation_duration_scale_mode.h"
 #include "ui/gfx/vector_icon_types.h"
 #include "ui/views/animation/ink_drop.h"
@@ -76,6 +82,7 @@
 #include "ui/views/animation/test/ink_drop_impl_test_api.h"
 #include "ui/views/controls/button/button.h"
 #include "ui/views/controls/button/label_button.h"
+#include "ui/views/controls/image_view.h"
 #include "ui/views/test/views_test_utils.h"
 #include "ui/views/view.h"
 #include "ui/views/view_utils.h"
@@ -1500,6 +1507,28 @@ class TabStripActionContainerWayfindingTest
     gfx::AnimationTestApi(&GetCueAnimation(button)).Step(cue_start_ + elapsed);
   }
 
+  // Whether the button's own icon is see-through, as while the cue's icons
+  // turn.
+  static bool IsIconHidden(const glic::TabStripGlicButton* button) {
+    const std::optional<ui::ImageModel>& model =
+        button->GetImageModel(views::Button::STATE_NORMAL);
+    if (!model || !model->IsImage()) {
+      return false;
+    }
+    const SkBitmap* icon = model->GetImage().ToSkBitmap();
+    if (icon->empty()) {
+      return false;
+    }
+    for (int y = 0; y < icon->height(); ++y) {
+      for (int x = 0; x < icon->width(); ++x) {
+        if (SkColorGetA(icon->getColor(x, y)) != 0) {
+          return false;
+        }
+      }
+    }
+    return true;
+  }
+
   static bool IsHighlighted(glic::TabStripGlicButton* button) {
     return views::InkDrop::Get(button->ink_drop_view())
                ->GetInkDrop()
@@ -1556,6 +1585,85 @@ TEST_F(TabStripActionContainerWayfindingTest, MAYBE(ReopeningGlicStopsCue)) {
   EXPECT_EQ(button->GetOpenHighlightOpacityForTesting(), 1.0f);
 }
 
+TEST_F(TabStripActionContainerWayfindingTest, MAYBE(CueEndsOnNormalIcon)) {
+  glic::TabStripGlicButton* button = ShowGlicButton();
+  container_->SetGlicPanelIsOpen(true);
+  CloseGlicAndCue(button);
+  EXPECT_TRUE(IsIconHidden(button));
+
+  // Mid-turn, both icons show and turn as the open one fades out.
+  StepCueTo(button, base::Milliseconds(100));
+  glic::WayfindingCue* cue = button->wayfinding_cue_for_testing();
+  views::View* spark = &cue->spark_for_testing();
+  views::View* open_spark = &cue->open_spark_for_testing();
+  EXPECT_TRUE(spark->GetVisible());
+  EXPECT_TRUE(open_spark->GetVisible());
+  EXPECT_FALSE(spark->layer()->transform().IsIdentity());
+  EXPECT_FALSE(open_spark->layer()->transform().IsIdentity());
+  EXPECT_GT(spark->layer()->opacity(), 0.0f);
+  EXPECT_LT(open_spark->layer()->opacity(), 1.0f);
+
+  // Just after the 350ms turn, the button's own icon is back while the
+  // highlight is still fading.
+  StepCueTo(button, base::Milliseconds(360));
+  EXPECT_FALSE(spark->GetVisible());
+  EXPECT_FALSE(open_spark->GetVisible());
+  EXPECT_FALSE(IsIconHidden(button));
+  EXPECT_TRUE(GetCueAnimation(button).is_animating());
+
+  StepCueTo(button, base::Seconds(1));
+  EXPECT_FALSE(IsIconHidden(button));
+}
+
+TEST_F(TabStripActionContainerWayfindingTest,
+       MAYBE(CueWithReducedMotionEndsOnNormalIcon)) {
+  auto reduced_motion =
+      gfx::AnimationTestApi::SetPrefersReducedMotionForTesting(true);
+  glic::TabStripGlicButton* button = ShowGlicButton();
+  container_->SetGlicPanelIsOpen(true);
+  CloseGlicAndCue(button);
+
+  // Mid-crossfade, both icons stay upright.
+  StepCueTo(button, base::Milliseconds(100));
+  glic::WayfindingCue* cue = button->wayfinding_cue_for_testing();
+  EXPECT_TRUE(cue->spark_for_testing().layer()->transform().IsIdentity());
+  EXPECT_TRUE(cue->open_spark_for_testing().layer()->transform().IsIdentity());
+
+  StepCueTo(button, base::Seconds(1));
+  EXPECT_FALSE(GetCueAnimation(button).is_animating());
+  EXPECT_FALSE(IsIconHidden(button));
+}
+
+TEST_F(TabStripActionContainerWayfindingTest, MAYBE(CueIconsSitOverIconInRtl)) {
+  base::test::ScopedRestoreICUDefaultLocale rtl_locale("he");
+  ASSERT_TRUE(base::i18n::IsRTL());
+  glic::TabStripGlicButton* button = ShowGlicButton();
+  container_->SetGlicPanelIsOpen(true);
+  CloseGlicAndCue(button);
+
+  // In RTL the button's icon shows at its right end, so the cue's icons must
+  // too.
+  glic::WayfindingCue* cue = button->wayfinding_cue_for_testing();
+  EXPECT_GT(cue->spark_for_testing().GetMirroredBounds().CenterPoint().x(),
+            button->width() / 2);
+  EXPECT_GT(cue->open_spark_for_testing().GetMirroredBounds().CenterPoint().x(),
+            button->width() / 2);
+}
+
+TEST_F(TabStripActionContainerWayfindingTest,
+       MAYBE(ReopeningGlicShowsIconAgain)) {
+  glic::TabStripGlicButton* button = ShowGlicButton();
+  container_->SetGlicPanelIsOpen(true);
+  CloseGlicAndCue(button);
+  StepCueTo(button, base::Milliseconds(100));
+
+  container_->SetGlicPanelIsOpen(true);
+  EXPECT_FALSE(IsIconHidden(button));
+  glic::WayfindingCue* cue = button->wayfinding_cue_for_testing();
+  EXPECT_FALSE(cue->spark_for_testing().GetVisible());
+  EXPECT_FALSE(cue->open_spark_for_testing().GetVisible());
+}
+
 TEST_F(TabStripActionContainerWayfindingTest,
        MAYBE(ClosingWithoutCueEndsHighlightAfterATask)) {
   glic::TabStripGlicButton* button = ShowGlicButton();
@@ -1597,6 +1705,13 @@ TEST_F(TabStripActionContainerWayfindingTest,
 
   container_->PlayGlicWayfindingCue();
   EXPECT_TRUE(IsHighlighted(button));
+  // The icons still turn from the open icon, a vector icon, not the normal
+  // one.
+  EXPECT_TRUE(
+      views::AsViewClass<views::ImageView>(
+          &button->wayfinding_cue_for_testing()->open_spark_for_testing())
+          ->GetImageModel()
+          .IsVectorIcon());
 }
 
 TEST_F(TabStripActionContainerWayfindingTest, MAYBE(ContextMenuStopsCue)) {

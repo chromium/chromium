@@ -48,12 +48,15 @@
 #include "chrome/grit/generated_resources.h"
 #include "components/prefs/pref_service.h"
 #include "components/vector_icons/vector_icons.h"
+#include "third_party/skia/include/core/SkBitmap.h"
+#include "third_party/skia/include/core/SkColor.h"
 #include "ui/base/l10n/l10n_util.h"
 #include "ui/base/metadata/metadata_header_macros.h"
 #include "ui/base/resource/resource_bundle.h"
 #include "ui/base/ui_base_features.h"
 #include "ui/color/color_variant.h"
 #include "ui/compositor/layer.h"
+#include "ui/gfx/image/image_skia.h"
 #include "ui/gfx/vector_icon_types.h"
 #include "ui/menus/simple_menu_model.h"
 #include "ui/views/animation/animation_builder.h"
@@ -61,6 +64,7 @@
 #include "ui/views/background.h"
 #include "ui/views/controls/button/button.h"
 #include "ui/views/controls/button/label_button.h"
+#include "ui/views/controls/image_view.h"
 #include "ui/views/controls/menu/menu_item_view.h"
 #include "ui/views/controls/menu/menu_model_adapter.h"
 #include "ui/views/interaction/element_tracker_views.h"
@@ -389,8 +393,16 @@ class GlicButton : public GlicBaseShim<T>,
   // Shows where Gemini lives, see `WayfindingCue`.
   void PlayWayfindingCue() {
     StopWayfindingCue();
-    // The cue starts from the open look: keep its highlight, then apply the
-    // close under it.
+    // The cue starts from the open look: copy its icon and keep its
+    // highlight, then apply the close under them.
+    auto* image_view =
+        static_cast<views::ImageView*>(this->image_container_view());
+    // If the close was already applied, the button shows its normal icon.
+    const ui::ImageModel open_icon =
+        pending_panel_closed_ || glic_panel_is_open_
+            ? image_view->GetImageModel()
+            : GetIconForHighlight(icon_size_);
+    const gfx::Size open_icon_size = image_view->GetImageBounds().size();
     keep_open_highlight_ = true;
     if (pending_panel_closed_) {
       ApplyPendingPanelClosed();
@@ -398,11 +410,31 @@ class GlicButton : public GlicBaseShim<T>,
       // The close was already applied, so turn the highlight back on.
       UpdateTextAndBackgroundColors();
     }
+    const ui::ImageModel icon = image_view->GetImageModel();
+    const gfx::Size icon_size = image_view->GetImageBounds().size();
+    // Both icons turn on their own layers, the open one on top, while the
+    // button's own icon is hidden. The button can drop its icon's layer at
+    // any time, which would lose the turn for a frame.
+    // The image view is a direct child, so its bounds are already in this
+    // view's unmirrored coordinates.
+    const gfx::Rect icon_bounds = image_view->bounds();
+    AddOrUpdateWayfindingSpark(wayfinding_spark_, icon, icon_size, icon_bounds);
+    AddOrUpdateWayfindingSpark(wayfinding_open_spark_, open_icon,
+                               open_icon_size, icon_bounds);
     if (!wayfinding_cue_) {
       wayfinding_cue_ = std::make_unique<WayfindingCue>(
-          this, base::BindRepeating(&GlicButton<T>::FadeOpenHighlight,
-                                    base::Unretained(this)));
+          this, wayfinding_spark_.get(), wayfinding_open_spark_.get(),
+          base::BindRepeating(&GlicButton<T>::FadeOpenHighlight,
+                              base::Unretained(this)),
+          base::BindRepeating(&GlicButton<T>::EndWayfindingSparkTurn,
+                              base::Unretained(this)));
     }
+    SkBitmap transparent;
+    transparent.allocN32Pixels(icon_size.width(), icon_size.height());
+    transparent.eraseColor(SK_ColorTRANSPARENT);
+    hidden_icon_ = ui::ImageModel::FromImageSkia(
+        gfx::ImageSkia::CreateFrom1xBitmap(transparent));
+    UpdateIcon();
     wayfinding_cue_->Play();
     views::ElementTrackerViews::GetInstance()->NotifyCustomEvent(
         kGlicWayfindingCuePlayedEventId, this);
@@ -679,7 +711,8 @@ class GlicButton : public GlicBaseShim<T>,
   }
 
   void UpdateIcon() override {
-    const ui::ImageModel model = glic_panel_is_open_
+    const ui::ImageModel model = !hidden_icon_.IsEmpty() ? hidden_icon_
+                                 : glic_panel_is_open_
                                      ? GetIconForHighlight(icon_size_)
                                      : GetNormalIcon(icon_size_);
 
@@ -763,8 +796,13 @@ class GlicButton : public GlicBaseShim<T>,
   std::optional<views::Button::ScopedAnchorHighlight> menu_anchor_higlight_;
 
   // The Ask Gemini Wayfinding cue, which shows where Gemini lives after the
-  // user leaves its panel. Created the first time it plays.
+  // user leaves its panel, and the open icon it turns away. Created the first
+  // time the cue plays.
   std::unique_ptr<WayfindingCue> wayfinding_cue_;
+  raw_ptr<views::ImageView> wayfinding_spark_ = nullptr;
+  raw_ptr<views::ImageView> wayfinding_open_spark_ = nullptr;
+  // Shown in place of the button's icon while the cue's icons turn.
+  ui::ImageModel hidden_icon_;
   // Whether the panel closed but the button still shows it open, see
   // `SetGlicPanelIsOpen()`.
   bool pending_panel_closed_ = false;
@@ -793,6 +831,26 @@ class GlicButton : public GlicBaseShim<T>,
     if (ShouldApplyCustomThemeFallback()) {
       UpdateColors();
     }
+  }
+
+  // Shows `icon` at `bounds` on `spark`, an icon the Wayfinding cue turns,
+  // first adding it as a hidden child on its own layer if needed.
+  void AddOrUpdateWayfindingSpark(raw_ptr<views::ImageView>& spark,
+                                  const ui::ImageModel& icon,
+                                  const gfx::Size& icon_size,
+                                  const gfx::Rect& bounds) {
+    if (!spark) {
+      auto new_spark = std::make_unique<views::ImageView>();
+      new_spark->SetProperty(views::kViewIgnoredByLayoutKey, true);
+      new_spark->SetCanProcessEventsWithinSubtree(false);
+      new_spark->SetPaintToLayer();
+      new_spark->layer()->SetFillsBoundsOpaquely(false);
+      new_spark->SetVisible(false);
+      spark = this->AddChildView(std::move(new_spark));
+    }
+    spark->SetImage(icon);
+    spark->SetImageSize(icon_size);
+    spark->SetBoundsRect(bounds);
   }
 
   // Stops the Wayfinding cue, if it's playing, and undoes what it changed.
@@ -844,6 +902,13 @@ class GlicButton : public GlicBaseShim<T>,
     for (ui::Layer* layer : layers) {
       layer->SetOpacity(1.0f);
     }
+  }
+
+  // The cue's icons are done turning, or the cue stopped, so show the button's
+  // own icon again.
+  void EndWayfindingSparkTurn() {
+    hidden_icon_ = ui::ImageModel();
+    UpdateIcon();
   }
 
   void NotifyClick(const ui::Event& event) override {

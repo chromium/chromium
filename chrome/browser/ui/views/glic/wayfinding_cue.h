@@ -18,14 +18,22 @@ class View;
 namespace glic {
 
 // The Ask Gemini button's Wayfinding cue: the button's Gemini-open highlight
-// fades out.
+// fades out while its icon turns from the open icon to the normal one. Under
+// reduced motion the icons don't turn.
 class WayfindingCue : public gfx::AnimationDelegate {
  public:
-  // `host` is the button the cue plays on; it must be non-null and outlive the
-  // cue. The cue fades out the button's Gemini-open highlight by calling
-  // `open_highlight_fade` with its opacity, ending at 0.
+  // `host` is the button the cue plays on. The cue turns the button's icon
+  // from `open_spark`, the icon it shows while Gemini is open, to `spark`, its
+  // normal icon. Both need layers, and are hidden again before `on_turned`
+  // runs, when the turn ends or the cue stops. `host`, `spark` and
+  // `open_spark` must be non-null and outlive the cue. It fades out the
+  // button's Gemini-open highlight by calling `open_highlight_fade` with its
+  // opacity, ending at 0.
   WayfindingCue(views::View* host,
-                base::RepeatingCallback<void(float)> open_highlight_fade);
+                views::View* spark,
+                views::View* open_spark,
+                base::RepeatingCallback<void(float)> open_highlight_fade,
+                base::RepeatingClosure on_turned);
   WayfindingCue(const WayfindingCue&) = delete;
   WayfindingCue& operator=(const WayfindingCue&) = delete;
   ~WayfindingCue() override;
@@ -36,6 +44,8 @@ class WayfindingCue : public gfx::AnimationDelegate {
   void Stop();
 
   gfx::LinearAnimation& animation_for_testing() { return animation_; }
+  views::View& spark_for_testing() { return *spark_; }
+  views::View& open_spark_for_testing() { return *open_spark_; }
 
  private:
   // gfx::AnimationDelegate:
@@ -43,10 +53,17 @@ class WayfindingCue : public gfx::AnimationDelegate {
   void AnimationEnded(const gfx::Animation* animation) override;
 
   base::TimeDelta GetElapsed() const;
+  // Hides the turning icons and runs `on_turned_`.
+  void EndTurn();
+  void UpdateSparks();
   void UpdateOpenHighlight();
 
   const raw_ref<views::View> host_;
+  const raw_ref<views::View> spark_;
+  const raw_ref<views::View> open_spark_;
   const base::RepeatingCallback<void(float)> open_highlight_fade_;
+  const base::RepeatingClosure on_turned_;
+  bool turning_ = false;
   gfx::LinearAnimation animation_;
 };
 
