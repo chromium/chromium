@@ -1,0 +1,3 @@
+# Agentic review opt-in goes here, not in the parent directory. See
+# chrome/browser/background/DIR_METADATA for why.
+agentic_review {}

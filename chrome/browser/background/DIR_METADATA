@@ -1,1 +1,4 @@
 mixins: "//extensions/COMMON_METADATA"
+# No `agentic_review` here. AI review opts in a CL when any ancestor directory
+# of a changed file opts in, so an opt-in here would also cover the glic/ and
+# omnibox_everywhere/ subdirectories, which other teams own.
