@@ -28,7 +28,7 @@
 #import "components/signin/public/identity_manager/identity_test_environment.h"
 #import "components/strings/grit/components_strings.h"
 #import "ios/chrome/browser/policy/model/browser_policy_connector_ios.h"
-#import "ios/chrome/browser/shared/model/prefs/browser_prefs.h"
+#import "ios/chrome/browser/shared/model/prefs/local_state_prefs.h"
 #import "services/network/public/cpp/shared_url_loader_factory.h"
 #import "services/network/test/test_network_connection_tracker.h"
 #import "testing/gmock/include/gmock/gmock.h"

@@ -86,7 +86,7 @@ source_set("test_support") {
     "//ios/chrome/browser/profile/model:ios_thread",
     "//ios/chrome/browser/promos_manager/model:test_support",
     "//ios/chrome/browser/shared/model/application_context",
-    "//ios/chrome/browser/shared/model/prefs:browser_prefs",
+    "//ios/chrome/browser/shared/model/prefs:local_state_prefs",
     "//ios/chrome/browser/shared/ui/chrome_overlay_window",
     "//ios/chrome/browser/shared/ui/util",
     "//ios/chrome/browser/signin/model",

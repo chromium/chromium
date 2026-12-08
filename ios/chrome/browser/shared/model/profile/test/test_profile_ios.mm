@@ -27,7 +27,7 @@
 #import "components/user_prefs/user_prefs.h"
 #import "ios/chrome/browser/prefs/model/ios_chrome_pref_service_factory.h"
 #import "ios/chrome/browser/profile/model/keyed_service_factories.h"
-#import "ios/chrome/browser/shared/model/prefs/browser_prefs.h"
+#import "ios/chrome/browser/shared/model/prefs/profile_prefs.h"
 #import "ios/chrome/browser/shared/model/profile/internal/profile_dependency_manager_ios.h"
 #import "ios/chrome/browser/shared/model/profile/internal/profile_keyed_service_factory_ios.h"
 #import "ios/chrome/browser/shared/model/profile/internal/refcounted_profile_keyed_service_factory_ios.h"

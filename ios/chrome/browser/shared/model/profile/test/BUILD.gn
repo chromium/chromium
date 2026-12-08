@@ -25,7 +25,7 @@ source_set("test") {
     "//ios/chrome/browser/prefs/model",
     "//ios/chrome/browser/profile/model:keyed_service_factories",
     "//ios/chrome/browser/shared/model/application_context",
-    "//ios/chrome/browser/shared/model/prefs:browser_prefs",
+    "//ios/chrome/browser/shared/model/prefs:profile_prefs",
     "//ios/chrome/browser/shared/model/profile",
     "//ios/chrome/browser/shared/model/profile:profile_keyed_service_factory",
     "//ios/chrome/browser/shared/model/profile/internal",

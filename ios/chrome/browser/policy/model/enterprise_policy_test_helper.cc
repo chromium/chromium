@@ -16,7 +16,8 @@
 #include "ios/chrome/browser/policy/model/configuration_policy_handler_list_factory.h"
 #include "ios/chrome/browser/policy/model/profile_policy_connector.h"
 #include "ios/chrome/browser/prefs/model/ios_chrome_pref_service_factory.h"
-#include "ios/chrome/browser/shared/model/prefs/browser_prefs.h"
+#include "ios/chrome/browser/shared/model/prefs/local_state_prefs.h"
+#include "ios/chrome/browser/shared/model/prefs/profile_prefs.h"
 #include "ios/chrome/browser/shared/model/profile/test/test_profile_ios.h"
 #include "services/network/public/cpp/shared_url_loader_factory.h"
 

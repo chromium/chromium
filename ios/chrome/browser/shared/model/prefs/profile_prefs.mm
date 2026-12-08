@@ -1,72 +1,46 @@
-// Copyright 2015 The Chromium Authors
+// Copyright 2026 The Chromium Authors
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#import "ios/chrome/browser/shared/model/prefs/browser_prefs.h"
+#import "ios/chrome/browser/shared/model/prefs/profile_prefs.h"
 
-#import <utility>
+#import <array>
 
-#import "base/apple/foundation_util.h"
-#import "base/json/values_util.h"
-#import "base/strings/sys_string_conversions.h"
-#import "base/threading/thread_restrictions.h"
-#import "base/time/time.h"
-#import "base/values.h"
 #import "components/autofill/core/common/autofill_prefs.h"
-#import "components/breadcrumbs/core/breadcrumbs_status.h"
 #import "components/browsing_data/core/pref_names.h"
 #import "components/collaboration/public/pref_names.h"
-#import "components/commerce/core/pref_names.h"
 #import "components/commerce/core/prefs.h"
-#import "components/component_updater/component_updater_service.h"
 #import "components/content_settings/core/browser/host_content_settings_map.h"
 #import "components/contextual_search/contextual_search_service.h"
-#import "components/enterprise/browser/groups/groups_prefs.h"
 #import "components/enterprise/browser/identifiers/identifiers_prefs.h"
 #import "components/enterprise/browser/reporting/prefs.h"
-#import "components/enterprise/client_certificates/core/prefs.h"
 #import "components/enterprise/connectors/core/connectors_prefs.h"
 #import "components/enterprise/data_controls/core/browser/prefs.h"
-#import "components/enterprise/idle/idle_pref_names.h"
 #import "components/enterprise/isolated_mode/prefs.h"
 #import "components/enterprise/net/core/prefs.h"
-#import "components/feature_engagement/public/pref_names.h"
 #import "components/feed/core/v2/public/ios/pref_names.h"
 #import "components/handoff/handoff_manager.h"
 #import "components/history/core/common/pref_names.h"
 #import "components/image_fetcher/core/cache/image_cache.h"
 #import "components/language/core/browser/language_prefs.h"
-#import "components/language/core/browser/pref_names.h"
 #import "components/lens/lens_overlay_permission_utils.h"
 #import "components/metrics/demographics/user_demographics.h"
-#import "components/metrics/metrics_pref_names.h"
 #import "components/metrics/metrics_reporting_choice_service.h"
-#import "components/network_time/network_time_tracker.h"
 #import "components/ntp_tiles/custom_links_manager_impl.h"
-#import "components/ntp_tiles/most_visited_sites.h"
 #import "components/ntp_tiles/popular_sites_impl.h"
 #import "components/ntp_tiles/pref_names.h"
 #import "components/omnibox/browser/aim_eligibility_service.h"
-#import "components/omnibox/browser/omnibox_pref_names.h"
-#import "components/omnibox/browser/omnibox_prefs.h"
 #import "components/omnibox/browser/zero_suggest_provider.h"
-#import "components/optimization_guide/core/delivery/prefs.h"
 #import "components/optimization_guide/core/feature_registry/feature_registration.h"
 #import "components/optimization_guide/core/hints/prefs.h"
-#import "components/optimization_guide/core/model_execution/on_device_prefs.h"
-#import "components/optimization_guide/core/model_quality/model_quality_prefs.h"
 #import "components/password_manager/core/browser/password_manager.h"
-#import "components/password_manager/core/common/password_manager_pref_names.h"
 #import "components/payments/core/payment_prefs.h"
 #import "components/personal_context/core/personal_context_prefs.h"
 #import "components/policy/core/browser/browser_policy_connector.h"
 #import "components/policy/core/browser/url_list/url_blocklist_manager.h"
 #import "components/policy/core/browser/url_list/url_list_policy_pref_names.h"
-#import "components/policy/core/common/local_test_policy_provider.h"
 #import "components/policy/core/common/policy_pref_names.h"
-#import "components/policy/core/common/policy_statistics_collector.h"
 #import "components/pref_registry/pref_registry_syncable.h"
-#import "components/prefs/pref_service.h"
 #import "components/proxy_config/pref_proxy_config_tracker_impl.h"
 #import "components/regional_capabilities/regional_capabilities_prefs.h"
 #import "components/safe_browsing/core/common/safe_browsing_prefs.h"
@@ -74,17 +48,11 @@
 #import "components/saved_tab_groups/public/pref_names.h"
 #import "components/search_engines/template_url_prepopulate_data.h"
 #import "components/segmentation_platform/embedder/default_model/device_switcher_result_dispatcher.h"
-#import "components/segmentation_platform/embedder/home_modules/home_modules_card_registry.h"
-#import "components/segmentation_platform/embedder/home_modules/tips_manager/tips_manager.h"
 #import "components/segmentation_platform/public/segmentation_platform_service.h"
 #import "components/send_tab_to_self/pref_names.h"
-#import "components/sessions/core/session_id_generator.h"
 #import "components/sharing_message/sharing_sync_preference.h"
-#import "components/signin/core/browser/active_primary_accounts_metrics_recorder.h"
-#import "components/signin/public/base/signin_pref_names.h"
 #import "components/signin/public/base/signin_prefs.h"
 #import "components/signin/public/browser/account_switching_promo_prefs.h"
-#import "components/signin/public/identity_manager/identity_manager.h"
 #import "components/strings/grit/components_locale_settings.h"
 #import "components/subscription_eligibility/subscription_eligibility_prefs.h"
 #import "components/supervised_user/core/browser/supervised_user_metrics_service.h"
@@ -101,14 +69,9 @@
 #import "components/translate/core/browser/translate_prefs.h"
 #import "components/unified_consent/unified_consent_service.h"
 #import "components/universal_optout/prefs.h"
-#import "components/update_client/update_client.h"
 #import "components/variations/service/variations_service.h"
 #import "components/web_distiller/core/distilled_page_prefs.h"
-#import "components/web_resource/web_resource_pref_names.h"
-#import "components/webui/chrome_urls/pref_names.h"
-#import "components/webui/flags/pref_service_flags_storage.h"
 #import "ios/chrome/app/spotlight/spotlight_util.h"
-#import "ios/chrome/app/variations_app_state_agent.h"
 #import "ios/chrome/browser/authentication/history_sync/model/history_sync_utils.h"
 #import "ios/chrome/browser/authentication/ui_bundled/signin/signin_coordinator.h"
 #import "ios/chrome/browser/authentication/ui_bundled/signin_promo_view_mediator.h"
@@ -119,48 +82,31 @@
 #import "ios/chrome/browser/content_suggestions/price_tracking_promo/model/price_tracking_promo_prefs.h"
 #import "ios/chrome/browser/content_suggestions/shop_card/model/shop_card_prefs.h"
 #import "ios/chrome/browser/cross_platform_promos/model/cross_platform_promos_service.h"
-#import "ios/chrome/browser/download/model/auto_deletion/auto_deletion_service.h"
 #import "ios/chrome/browser/drive/model/drive_policy.h"
 #import "ios/chrome/browser/enterprise/data_protection/public/pref_names.h"
 #import "ios/chrome/browser/first_run/model/first_run.h"
-#import "ios/chrome/browser/incognito_reauth/ui_bundled/incognito_reauth_scene_agent.h"
 #import "ios/chrome/browser/intelligence/bwg/utils/gemini_prefs.h"
 #import "ios/chrome/browser/level_up/model/level_up_service.h"
-#import "ios/chrome/browser/memory/model/memory_debugger_manager.h"
 #import "ios/chrome/browser/metrics/model/constants.h"
-#import "ios/chrome/browser/metrics/model/ios_chrome_metrics_service_client.h"
-#import "ios/chrome/browser/ntp/model/set_up_list_prefs.h"
 #import "ios/chrome/browser/ntp/shared/metrics/feed_metrics_constants.h"
 #import "ios/chrome/browser/ntp_tiles/model/tab_resumption/tab_resumption_prefs.h"
 #import "ios/chrome/browser/photos/model/photos_policy.h"
 #import "ios/chrome/browser/policy/model/policy_util.h"
 #import "ios/chrome/browser/prerender/model/prerender_pref.h"
-#import "ios/chrome/browser/push_notification/model/push_notification_prefs.h"
 #import "ios/chrome/browser/push_notification/model/push_notification_service.h"
-#import "ios/chrome/browser/reader_mode/model/constants.h"
 #import "ios/chrome/browser/safety_check/model/ios_chrome_safety_check_manager_constants.h"
-#import "ios/chrome/browser/shared/model/application_context/application_context.h"
 #import "ios/chrome/browser/shared/model/prefs/deprecated_preference.h"
 #import "ios/chrome/browser/shared/model/prefs/pref_names.h"
-#import "ios/chrome/browser/shared/model/profile/profile_attributes_storage_ios.h"
-#import "ios/chrome/browser/shared/public/features/features.h"
-#import "ios/chrome/browser/tips_notifications/model/tips_notification_client.h"
-#import "ios/chrome/browser/upgrade/model/upgrade_constants.h"
 #import "ios/chrome/browser/voice/model/voice_search_prefs_registration.h"
 #import "ios/chrome/browser/web/model/font_size/font_size_tab_helper.h"
-#import "ios/chrome/common/app_group/app_group_constants.h"
 #import "ios/components/cookie_util/cookie_constants.h"
-#import "ios/web/common/features.h"
-#import "ui/base/l10n/l10n_util.h"
-
-#if !BUILDFLAG(IS_IOS_MACCATALYST)
-#import "ios/chrome/browser/default_browser/default_status/model/default_browser_api_monitor.h"
-#endif  // !BUILDFLAG(IS_IOS_MACCATALYST)
+#import "third_party/skia/include/core/SkColor.h"
+#import "ui/base/l10n/localized_strings.h"
 
 namespace {
 
 // Deprecated profile prefs. Year+ old items should be pruned periodically.
-constexpr auto kDeprecatedProfilePrefs = std::to_array<DeprecatedPreference>({
+constexpr auto kDeprecatedPreferences = std::to_array<DeprecatedPreference>({
     // Deprecated 04/2026.
     {
         .kind = PreferenceKind::kString,
@@ -284,292 +230,7 @@ constexpr auto kDeprecatedProfilePrefs = std::to_array<DeprecatedPreference>({
     },
 });
 
-// Deprecated local state prefs. Year+ old items should be pruned periodically.
-constexpr auto kDeprecatedLocalStatePrefs =
-    std::to_array<DeprecatedPreference>({
-        // Deprecated 01/2026.
-        {
-            .kind = PreferenceKind::kList,
-            .name = "ios.home_customization.magic_stack"
-                    ".safety_check.notifications_shown",
-        },
-        {
-            .kind = PreferenceKind::kList,
-            .name = "ios.bottom_omnibox_by_default",
-        },
-
-        // Deprecated 02/2026.
-        {
-            .kind = PreferenceKind::kBoolean,
-            .name = "ios.parcel_tracking.policy_enabled",
-        },
-
-        // Deprecated 05/2026.
-        {
-            .kind = PreferenceKind::kTime,
-            .name = "ios.next_sso_recall_time",
-        },
-
-        // Deprecated 07/2026.
-        {
-            .kind = PreferenceKind::kInteger,
-            .name = "user_experience_metrics.reporting_level",
-        },
-        {
-            .kind = PreferenceKind::kBoolean,
-            .name = "user_experience_metrics.consent_migration_done",
-        },
-        {
-            .kind = PreferenceKind::kBoolean,
-            .name = "user_experience_metrics.consent_restructure_feature_state",
-        },
-        {
-            .kind = PreferenceKind::kTime,
-            .name = "management.platform.last_log_time",
-        },
-
-        // Deprecated 08/2026.
-        {
-            .kind = PreferenceKind::kTime,
-            .name = "ios.waiting_for_multi_profile_forced_migration_timestamp",
-        },
-
-        // Deprecated 10/2026.
-        {
-            .kind = PreferenceKind::kList,
-            .name = "ios.welcomeback.eligible_items",
-        },
-
-        // Deprecated 11/2026.
-        {
-            .kind = PreferenceKind::kUint64,
-            .name = "private_metrics.puma.client_id.rc",
-        },
-    });
-
 }  // namespace
-
-void RegisterLocalStatePrefs(PrefRegistrySimple* registry) {
-  autofill::prefs::RegisterLocalStatePrefs(registry);
-  breadcrumbs::RegisterPrefs(registry);
-  ProfileAttributesStorageIOS::RegisterPrefs(registry);
-  chrome_urls::RegisterPrefs(registry);
-  client_certificates::RegisterLocalStatePrefs(registry);
-  enterprise_groups::RegisterLocalStatePrefs(registry);
-  enterprise_reporting::RegisterLocalStatePrefs(registry);
-  flags_ui::PrefServiceFlagsStorage::RegisterPrefs(registry);
-  signin::IdentityManager::RegisterLocalStatePrefs(registry);
-  IOSChromeMetricsServiceClient::RegisterPrefs(registry);
-  network_time::NetworkTimeTracker::RegisterPrefs(registry);
-  omnibox::RegisterLocalStatePrefs(registry);
-  policy::BrowserPolicyConnector::RegisterPrefs(registry);
-  policy::LocalTestPolicyProvider::RegisterLocalStatePrefs(registry);
-  policy::PolicyStatisticsCollector::RegisterPrefs(registry);
-  PrefProxyConfigTrackerImpl::RegisterPrefs(registry);
-  segmentation_platform::TipsManager::RegisterLocalPrefs(registry);
-  segmentation_platform::home_modules::HomeModulesCardRegistry::
-      RegisterLocalStatePrefs(registry);
-  sessions::SessionIdGenerator::RegisterPrefs(registry);
-  set_up_list_prefs::RegisterPrefs(registry);
-  signin::ActivePrimaryAccountsMetricsRecorder::RegisterLocalStatePrefs(
-      registry);
-  update_client::RegisterPrefs(registry);
-  variations::VariationsService::RegisterPrefs(registry);
-  component_updater::RegisterComponentUpdateServicePrefs(registry);
-  segmentation_platform::SegmentationPlatformService::RegisterLocalStatePrefs(
-      registry);
-  optimization_guide::prefs::RegisterLocalStatePrefs(registry);
-  optimization_guide::model_execution::prefs::RegisterLocalStatePrefs(registry);
-  optimization_guide::RegisterModelQualityLocalStatePrefs(registry);
-  PushNotificationService::RegisterLocalStatePrefs(registry);
-  TipsNotificationClient::RegisterLocalStatePrefs(registry);
-  auto_deletion::AutoDeletionService::RegisterLocalStatePrefs(registry);
-  push_notification_prefs::RegisterLocalStatePrefs(registry);
-  feature_engagement::RegisterLocalStatePrefs(registry);
-
-#if !BUILDFLAG(IS_IOS_MACCATALYST)
-  DefaultBrowserAPIMonitor::RegisterLocalStatePrefs(registry);
-#endif  // !BUILDFLAG(IS_IOS_MACCATALYST)
-
-  // Preferences related to the profile manager.
-  registry->RegisterStringPref(prefs::kLastUsedProfile, std::string());
-  registry->RegisterBooleanPref(prefs::kLegacyProfileHidden, false);
-  registry->RegisterDictionaryPref(prefs::kLegacyProfileMap);
-  registry->RegisterDictionaryPref(prefs::kSceneSessionIdentifierMap);
-  registry->RegisterStringPref(prefs::kLastConnectedSceneIdentifier, "");
-
-  [MemoryDebuggerManager registerLocalState:registry];
-  [IncognitoReauthSceneAgent registerLocalState:registry];
-  [VariationsAppStateAgent registerLocalState:registry];
-
-  // Preferences related to the application context.
-  registry->RegisterStringPref(language::prefs::kApplicationLocale,
-                               std::string());
-  registry->RegisterBooleanPref(prefs::kEulaAccepted, false);
-  registry->RegisterBooleanPref(metrics::prefs::kMetricsReportingEnabled,
-                                false);
-  registry->RegisterTimePref(prefs::kAgeMismatchSignoutTimestamp, base::Time());
-
-  registry->RegisterDictionaryPref(prefs::kOverflowMenuDestinationUsageHistory,
-                                   PrefRegistry::LOSSY_PREF);
-  registry->RegisterTimePref(enterprise_idle::prefs::kLastActiveTimestamp,
-                             base::Time(), PrefRegistry::LOSSY_PREF);
-  registry->RegisterListPref(prefs::kOverflowMenuNewDestinations,
-                             PrefRegistry::LOSSY_PREF);
-  registry->RegisterListPref(prefs::kOverflowMenuDestinationsOrder);
-  registry->RegisterListPref(prefs::kOverflowMenuHiddenDestinations);
-  registry->RegisterDictionaryPref(prefs::kOverflowMenuDestinationBadgeData);
-  registry->RegisterDictionaryPref(prefs::kOverflowMenuActionsOrder);
-  registry->RegisterBooleanPref(
-      prefs::kOverflowMenuDestinationUsageHistoryEnabled, true);
-
-  // Preferences related to Enterprise policies.
-  registry->RegisterListPref(prefs::kRestrictAccountsToPatterns);
-  registry->RegisterIntegerPref(prefs::kBrowserSigninPolicy,
-                                static_cast<int>(BrowserSigninMode::kEnabled));
-  registry->RegisterBooleanPref(prefs::kSigninAllowedOnDevice, true);
-  registry->RegisterBooleanPref(prefs::kAppStoreRatingPolicyEnabled, true);
-
-  registry->RegisterBooleanPref(prefs::kLensCameraAssistedSearchPolicyAllowed,
-                                true);
-
-  // Registers prefs to count the remaining number of times autofill branding
-  // animation should perform. Defaults to 2, which is the maximum number of
-  // times a user should see autofill branding animation after installation.
-  registry->RegisterIntegerPref(
-      prefs::kAutofillBrandingIconAnimationRemainingCount, 2);
-  // Register other autofill branding prefs.
-  registry->RegisterIntegerPref(prefs::kAutofillBrandingIconDisplayCount, 0);
-
-  registry->RegisterIntegerPref(
-      prefs::kIosCredentialProviderPromoLastActionTaken, -1);
-  registry->RegisterTimePref(prefs::kIosCredentialProviderPromoDisplayTime,
-                             base::Time());
-
-  registry->RegisterBooleanPref(prefs::kIosCredentialProviderPromoStopPromo,
-                                false);
-
-  registry->RegisterIntegerPref(prefs::kIosCredentialProviderPromoSource, 0);
-
-  registry->RegisterBooleanPref(prefs::kIosCredentialProviderPromoPolicyEnabled,
-                                true);
-
-  registry->RegisterTimePref(prefs::kIosSuccessfulLoginWithExistingPassword,
-                             base::Time());
-
-  registry->RegisterTimePref(prefs::kIosDefaultBrowserBlueDotPromoFirstDisplay,
-                             base::Time());
-
-  registry->RegisterIntegerPref(prefs::kIosDefaultBrowserPromoLastAction, -1);
-  registry->RegisterIntegerPref(prefs::kIosDefaultBrowserPromoLastActionSurface,
-                                0);
-
-  registry->RegisterIntegerPref(
-      prefs::kIosDefaultBrowserPromoOpportunityFirstTimeCohort, 0);
-
-  // Preferences related to the new Safety Check Manager.
-  registry->RegisterStringPref(
-      prefs::kIosSafetyCheckManagerUpdateCheckResult,
-      NameForSafetyCheckState(UpdateChromeSafetyCheckState::kDefault),
-      PrefRegistry::LOSSY_PREF);
-  registry->RegisterStringPref(
-      prefs::kIosSafetyCheckManagerSafeBrowsingCheckResult,
-      NameForSafetyCheckState(SafeBrowsingSafetyCheckState::kDefault),
-      PrefRegistry::LOSSY_PREF);
-  registry->RegisterTimePref(prefs::kIosSafetyCheckManagerLastRunTime,
-                             base::Time(), PrefRegistry::LOSSY_PREF);
-  // TODO(crbug.com/40930653): Remove this Pref when Settings Safety Check is
-  // refactored to use the new Safety Check Manager.
-  registry->RegisterTimePref(prefs::kIosSettingsSafetyCheckLastRunTime,
-                             base::Time());
-
-  registry->RegisterStringPref(kIOSChromeNextVersionKey, std::string());
-  registry->RegisterStringPref(kIOSChromeUpgradeURLKey, std::string());
-  registry->RegisterTimePref(kLastInfobarDisplayTimeKey, base::Time());
-
-  // Preferences related to the Docking Promo feature (used only if
-  // `kIOSDockingPromoForEligibleUsersOnly` is enabled).
-  registry->RegisterBooleanPref(prefs::kIosDockingPromoEligibilityMet, false);
-
-  registry->RegisterTimePref(prefs::kLensLastOpened, base::Time());
-
-  // Register pref used to determine if OS Lockdown Mode is enabled.
-  registry->RegisterBooleanPref(prefs::kOSLockdownModeEnabled, false);
-
-  // Register pref used to determine if Browser Lockdown Mode is enabled.
-  registry->RegisterBooleanPref(prefs::kBrowserLockdownModeEnabled, false);
-
-  registry->RegisterTimePref(
-      prefs::kIosSafetyCheckNotificationFirstPresentTimestamp, base::Time());
-
-  // Preferences related to the Safety Check Notifications feature.
-  registry->RegisterIntegerPref(prefs::kIosSafetyCheckNotificationsLastSent,
-                                -1);
-  registry->RegisterIntegerPref(
-      prefs::kIosSafetyCheckNotificationsLastTriggered, -1);
-
-  password_manager::PasswordManager::RegisterLocalPrefs(registry);
-
-  // Prefs used to skip too frequent identity confirmation snackbar prompt.
-  registry->RegisterTimePref(prefs::kIdentityConfirmationSnackbarLastPromptTime,
-                             base::Time());
-
-  registry->RegisterIntegerPref(
-      prefs::kIdentityConfirmationSnackbarDisplayCount, 0);
-
-  // Register pref storing whether the Incognito interstitial for third-party
-  // intents is enabled.
-  registry->RegisterBooleanPref(prefs::kIncognitoInterstitialEnabled, false);
-
-  registry->RegisterIntegerPref(prefs::kAddressBarSettingsNewBadgeShownCount,
-                                0);
-
-  registry->RegisterIntegerPref(prefs::kBWGSettingsNewBadgeShownCount, 0);
-
-  registry->RegisterIntegerPref(
-      prefs::kProminenceNotificationAlertImpressionCount, 0);
-
-  registry->RegisterIntegerPref(prefs::kChromeDataRegionSetting, 0);
-
-  registry->RegisterBooleanPref(prefs::kYoutubeIncognitoHasBeenShown, false);
-
-  registry->RegisterBooleanPref(prefs::kHasSwitchedAccountsViaWebFlow, false);
-
-  // Pref used to force multi-profile migration.
-  registry->RegisterBooleanPref(prefs::kMultiProfileForcedMigrationDone, false);
-
-  registry->RegisterTimePref(
-      prefs::kSigninStartupPromoLastShownTimeWithRandomOffset, base::Time());
-
-  // Prefs for managing the logging of install attribution.
-  registry->RegisterIntegerPref(prefs::kIOSGMOSKOLastAttributionPlacementID, 0);
-  registry->RegisterTimePref(prefs::kIOSGMOSKOPlacementIDNextLogDate,
-                             base::Time());
-  registry->RegisterIntegerPref(prefs::kIOSGMOSKOLastAttributionWindowType, 0);
-  registry->RegisterIntegerPref(prefs::kIOSAppPreviewLastAttributionPlacementID,
-                                0);
-  registry->RegisterTimePref(prefs::kIOSAppPreviewPlacementIDNextLogDate,
-                             base::Time());
-  registry->RegisterIntegerPref(prefs::kIOSAppPreviewLastAttributionWindowType,
-                                0);
-
-  registry->RegisterTimePref(prefs::kLastRecordedActiveDay, base::Time());
-  registry->RegisterIntegerPref(prefs::kLastRecordedActiveDaysInPast28Days, -1);
-
-  registry->RegisterBooleanPref(prefs::kMigrateWidgetsPrefs, false);
-
-  registry->RegisterTimePref(prefs::kLensOverlayLastPresented, base::Time());
-
-  registry->RegisterBooleanPref(prefs::kWidgetsForMultiProfile, false);
-
-  registry->RegisterTimePref(prefs::kIosGeolocationSystemPromptLastShownTime,
-                             base::Time());
-
-  registry->RegisterListPref(prefs::kFirstRunDeferredScreens);
-
-  // Register deprecated prefs.
-  RegisterDeprecatedPreferences(registry, kDeprecatedLocalStatePrefs);
-}
 
 void RegisterProfilePrefs(user_prefs::PrefRegistrySyncable* registry) {
   autofill::prefs::RegisterProfilePrefs(registry);
@@ -952,15 +613,11 @@ void RegisterProfilePrefs(user_prefs::PrefRegistrySyncable* registry) {
   signin::RegisterAccountSwitchingPromoProfilePrefs(registry);
 
   // Register deprecated prefs.
-  RegisterDeprecatedPreferences(registry, kDeprecatedProfilePrefs);
-}
-
-void MigrateObsoleteLocalStatePrefs(PrefService* prefs) {
-  MigrateAndClearDeprecatedPreferences(prefs, kDeprecatedLocalStatePrefs);
+  RegisterDeprecatedPreferences(registry, kDeprecatedPreferences);
 }
 
 void MigrateObsoleteProfilePrefs(PrefService* prefs) {
-  MigrateAndClearDeprecatedPreferences(prefs, kDeprecatedProfilePrefs);
+  MigrateAndClearDeprecatedPreferences(prefs, kDeprecatedPreferences);
 
   // Check MigrateDeprecatedAutofillPrefs() to see if this is safe to remove.
   autofill::prefs::MigrateDeprecatedAutofillPrefs(prefs);
@@ -968,31 +625,4 @@ void MigrateObsoleteProfilePrefs(PrefService* prefs) {
   // Added 06/2026.
   syncer::ClearAccountKeyedPrefValue(
       prefs, autofill::prefs::kAutofillAiOptInStatus, {});
-}
-
-void MigrateObsoleteUserDefault() {
-  NSUserDefaults* defaults = [NSUserDefaults standardUserDefaults];
-
-  // Added 03/2026
-  [defaults removeObjectForKey:@"fre_timestamp_migration_done"];
-  [defaults removeObjectForKey:@"promo_interest_event_migration_done"];
-  [defaults removeObjectForKey:@"promo_impressions_migration_done"];
-  [defaults removeObjectForKey:@"lastSignificantUserEvent"];
-  [defaults removeObjectForKey:@"lastSignificantUserEventMadeForIOS"];
-  [defaults removeObjectForKey:@"lastSignificantUserEventAllTabs"];
-  [defaults removeObjectForKey:@"lastSignificantUserEventStaySafe"];
-
-  // Added 04/2026
-  [defaults removeObjectForKey:@"displayedPromoCount"];
-  [defaults removeObjectForKey:@"genericPromoInteractionCount"];
-  [defaults removeObjectForKey:@"tailoredPromoInteractionCount"];
-  [defaults removeObjectForKey:@"userHasInteractedWithFullscreenPromo"];
-  [defaults removeObjectForKey:@"userHasInteractedWithTailoredFullscreenPromo"];
-  [defaults removeObjectForKey:@"userHasInteractedWithFirstRunPromo"];
-  [defaults removeObjectForKey:@"lastTimeUserInteractedWithFullscreenPromo"];
-
-  // Added 06/2026.
-  NSUserDefaults* app_group_defaults = app_group::GetGroupUserDefaults();
-  [app_group_defaults removeObjectForKey:@"SuggestedItems"];
-  [app_group_defaults removeObjectForKey:@"SuggestedItemsLastModificationDate"];
 }

@@ -5,7 +5,7 @@
 #import "ios/chrome/test/ios_chrome_scoped_testing_local_state.h"
 
 #import "base/types/pass_key.h"
-#import "ios/chrome/browser/shared/model/prefs/browser_prefs.h"
+#import "ios/chrome/browser/shared/model/prefs/local_state_prefs.h"
 #import "ios/chrome/test/testing_application_context.h"
 #import "testing/gtest/include/gtest/gtest.h"
 
