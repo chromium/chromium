@@ -1964,12 +1964,32 @@ public class StripLayoutHelper
     /** Updates the current active tab. */
     private void updateActivatedTab(int newFocusedTabId, int previouslyFocusedTabId) {
         StripLayoutTab previouslyFocusedTab = findTabById(previouslyFocusedTabId);
-        if (previouslyFocusedTab != null) {
-            mTabDelegate.setIsTabActivated(previouslyFocusedTab, /* isActivated= */ false);
-        }
         StripLayoutTab newFocusedTab = findTabById(newFocusedTabId);
-        if (newFocusedTab != null) {
-            mTabDelegate.setIsTabActivated(newFocusedTab, /* isActivated= */ true);
+        if (previouslyFocusedTab != null
+                && newFocusedTab != null
+                && previouslyFocusedTab != newFocusedTab
+                && StripLayoutUtils.areTabsInSameSplit(previouslyFocusedTab, newFocusedTab)) {
+            // Both foreground halves are already activated.
+            return;
+        }
+        setIsTabActivated(previouslyFocusedTab, /* isActivated= */ false);
+        setIsTabActivated(newFocusedTab, /* isActivated= */ true);
+    }
+
+    private void setIsTabActivated(@Nullable StripLayoutTab tab, boolean isActivated) {
+        if (tab == null) return;
+        mTabDelegate.setIsTabActivated(tab, isActivated);
+        StripLayoutTab partner = StripLayoutUtils.findSplitPartner(mStripTabs, tab);
+        if (partner != null) {
+            mTabDelegate.setIsTabActivated(partner, isActivated);
+        }
+    }
+
+    private void setIsTabHovered(StripLayoutTab tab, boolean isHovered) {
+        mTabDelegate.setIsTabHovered(tab, isHovered);
+        StripLayoutTab partner = StripLayoutUtils.findSplitPartner(mStripTabs, tab);
+        if (partner != null) {
+            mTabDelegate.setIsTabHovered(partner, isHovered);
         }
     }
 
@@ -1991,10 +2011,31 @@ public class StripLayoutHelper
     }
 
     private void syncSplitTabVisualState(List<Tab> tabs) {
+        int activeTabId = getActiveTabId();
+        Tab activeTab = getTabById(activeTabId);
+        SplitTabId activeSplitId = activeTab != null ? activeTab.getSplitTabId() : null;
+        Tab hoveredTab = mLastHoveredTab != null ? getTabById(mLastHoveredTab.getTabId()) : null;
+        SplitTabId hoveredSplitId = hoveredTab != null ? hoveredTab.getSplitTabId() : null;
+
         for (Tab tab : tabs) {
             StripLayoutTab stripTab = findTabById(tab.getId());
             if (stripTab == null) continue;
             syncSplitTabPosition(stripTab, tab);
+            SplitTabId splitId = stripTab.getSplitTabId();
+
+            boolean shouldBeActivated =
+                    stripTab.getTabId() == activeTabId
+                            || (activeSplitId != null && activeSplitId.equals(splitId));
+            if (stripTab.getIsActivated() != shouldBeActivated) {
+                mTabDelegate.setIsTabActivated(stripTab, shouldBeActivated);
+            }
+
+            boolean shouldBeHovered =
+                    stripTab == mLastHoveredTab
+                            || (hoveredSplitId != null && hoveredSplitId.equals(splitId));
+            if (stripTab.getIsHovered() != shouldBeHovered) {
+                mTabDelegate.setIsTabHovered(stripTab, shouldBeHovered);
+            }
         }
     }
 
@@ -2038,13 +2079,24 @@ public class StripLayoutHelper
         mUpdateHost.requestUpdate();
 
         Tab tab = getTabById(id);
-        setAccessibilityDescription(stripTab, tab);
+        updateSelectionAccessibilityDescription(stripTab, tab);
         if (prevId != Tab.INVALID_TAB_ID) {
-            setAccessibilityDescription(findTabById(prevId), getTabById(prevId));
+            updateSelectionAccessibilityDescription(findTabById(prevId), getTabById(prevId));
         }
 
         attemptToQueueGlicIph(tab);
         attemptToQueueVerticalTabsPromoIph(tab);
+    }
+
+    private void updateSelectionAccessibilityDescription(
+            @Nullable StripLayoutTab stripTab, @Nullable Tab tab) {
+        setAccessibilityDescription(stripTab, tab);
+        if (stripTab != null) {
+            StripLayoutTab partner = StripLayoutUtils.findSplitPartner(mStripTabs, stripTab);
+            if (partner != null) {
+                setAccessibilityDescription(partner, getTabById(partner.getTabId()));
+            }
+        }
     }
 
     /**
@@ -2478,14 +2530,12 @@ public class StripLayoutHelper
     }
 
     private void updateTabContainersAndDividers() {
-        int hoveredId = mLastHoveredTab != null ? mLastHoveredTab.getTabId() : Tab.INVALID_TAB_ID;
-
         StripLayoutView[] viewsOnStrip = StripLayoutUtils.getViewsOnStrip(mStripViews);
         for (int i = 0; i < viewsOnStrip.length; ++i) {
             if (!(viewsOnStrip[i] instanceof StripLayoutTab currTab)) continue;
 
             // 1. Set container visibility. Handled in a separate animation for hovered tabs.
-            if (hoveredId != currTab.getTabId()) {
+            if (!currTab.getIsHovered()) {
                 StripLayoutTabDelegate.updateTabVisibility(currTab);
             }
             boolean currContainerHidden = StripLayoutTabDelegate.isTabHidden(currTab);
@@ -3302,12 +3352,27 @@ public class StripLayoutHelper
     }
 
     private boolean clearLastHoveredView() {
+        return clearLastHoveredView(/* nextHoveredTab= */ null);
+    }
+
+    private boolean clearLastHoveredView(@Nullable StripLayoutTab nextHoveredTab) {
         if (mLastHoveredTab == null && mLastHoveredGroupTitle == null) {
             return false;
         }
         if (mLastHoveredTab != null) {
-            mTabDelegate.setIsTabHovered(mLastHoveredTab, false);
+            StripLayoutTab oldHoveredTab = mLastHoveredTab;
             mLastHoveredTab = null;
+            boolean isSameSplit =
+                    nextHoveredTab != null
+                            && oldHoveredTab != nextHoveredTab
+                            && StripLayoutUtils.areTabsInSameSplit(oldHoveredTab, nextHoveredTab);
+            if (isSameSplit) {
+                // Keep both split halves hovered across the inner seam; only clear close-button
+                // hover on the previously hovered pane.
+                oldHoveredTab.setCloseHovered(/* closeHovered= */ false);
+            } else {
+                setIsTabHovered(oldHoveredTab, /* isHovered= */ false);
+            }
         }
         mLastHoveredGroupTitle = null;
         // Hide hover card view.
@@ -3332,23 +3397,22 @@ public class StripLayoutHelper
     void updateLastHoveredView(@Nullable StripLayoutView hoveredView) {
         if (hoveredView == null) return;
 
-        clearLastHoveredView();
+        // Do not apply tab hover state during strip animations (e.g. post-closure resize) or when
+        // hovering into a view hidden behind the model selector button.
+        boolean canHoverNewView =
+                (mRunningAnimator == null || !mRunningAnimator.isRunning())
+                        && !isViewCompletelyHidden(hoveredView);
+        StripLayoutTab nextHoveredTab =
+                canHoverNewView && hoveredView instanceof StripLayoutTab tab ? tab : null;
 
-        // Do nothing if attempting to update the hover state of a tab while a tab strip animation
-        // is running. This is to avoid applying the tab hover state during animations triggered for
-        // some actions on the strip, for example, resizing the strip after tab closure, that might
-        // cause the hover state to show / stick undesirably.
-        if (mRunningAnimator != null && mRunningAnimator.isRunning()) return;
-
-        // Do nothing if hovering into a drawn tab that is for example, hidden behind the model
-        // selector button.
-        if (isViewCompletelyHidden(hoveredView)) return;
+        clearLastHoveredView(nextHoveredTab);
+        if (!canHoverNewView) return;
 
         float width;
-        if (hoveredView instanceof StripLayoutTab hoveredTab) {
-            mLastHoveredTab = hoveredTab;
-            mTabDelegate.setIsTabHovered(hoveredTab, true);
-            width = hoveredTab.getWidth();
+        if (nextHoveredTab != null) {
+            mLastHoveredTab = nextHoveredTab;
+            setIsTabHovered(nextHoveredTab, /* isHovered= */ true);
+            width = nextHoveredTab.getWidth();
         } else if (hoveredView instanceof StripLayoutGroupTitle hoveredGroupTitle) {
             mLastHoveredGroupTitle = hoveredGroupTitle;
             width = hoveredGroupTitle.getPaddedWidth();

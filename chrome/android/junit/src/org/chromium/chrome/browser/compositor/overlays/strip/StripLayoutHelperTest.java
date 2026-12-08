@@ -8555,6 +8555,71 @@ public class StripLayoutHelperTest {
     }
 
     @Test
+    public void testSplitView_PartnerActivationAndHover() {
+        initializeTest(/* tabIndex= */ 1, /* numTabs= */ 4);
+        resizeStripAndUpdateLayout(STRIP_WIDTH);
+
+        Tab tab1 = mModel.getTabAt(1);
+        Tab tab2 = mModel.getTabAt(2);
+        SplitTabId splitId = SplitTabId.fromRawToken(new Token(78L, 89L));
+        SplitTabData splitData = addSplitTabs(tab1, tab2, splitId);
+        resizeStripAndUpdateLayout(STRIP_WIDTH);
+
+        StripLayoutTab[] stripTabs = mStripLayoutHelper.getStripLayoutTabsForTesting();
+        assertTrue(stripTabs[1].getIsActivated());
+        assertTrue(stripTabs[2].getIsActivated());
+
+        // Switching focus to the partner pane keeps both halves activated.
+        mModel.setIndex(2);
+        mStripLayoutHelper.tabSelected(TIMESTAMP, tab2.getId(), tab1.getId());
+        assertTrue(stripTabs[1].getIsActivated());
+        assertTrue(stripTabs[2].getIsActivated());
+
+        // Selecting an outside tab deactivates both halves, and hovering either highlights both
+        // while keeping the hovered partner visible across layout passes.
+        mModel.setIndex(0);
+        mStripLayoutHelper.tabSelected(TIMESTAMP, mModel.getTabAt(0).getId(), tab2.getId());
+        resizeStripAndUpdateLayout(STRIP_WIDTH);
+        stripTabs = mStripLayoutHelper.getStripLayoutTabsForTesting();
+        assertFalse(stripTabs[1].getIsActivated());
+        assertFalse(stripTabs[2].getIsActivated());
+
+        mStripLayoutHelper.updateLastHoveredView(stripTabs[1]);
+        assertTrue(stripTabs[1].getIsHovered());
+        assertTrue(stripTabs[2].getIsHovered());
+        mStripLayoutHelper.updateLayout(TIMESTAMP);
+        assertTrue(StripLayoutTabDelegate.isTabVisible(stripTabs[2]));
+
+        // Moving hover across the inner seam keeps both halves hovered without dropping to NORMAL.
+        stripTabs[1].setCloseHovered(/* closeHovered= */ true);
+        mStripLayoutHelper.updateLastHoveredView(stripTabs[2]);
+        assertFalse(stripTabs[1].isCloseHovered());
+        assertTrue(stripTabs[1].getIsHovered());
+        assertTrue(stripTabs[2].getIsHovered());
+        assertEquals(StripLayoutTabDelegate.VisualState.HOVERED, stripTabs[1].getVisualState());
+        assertEquals(StripLayoutTabDelegate.VisualState.HOVERED, stripTabs[2].getVisualState());
+
+        mStripLayoutHelper.onHoverExit(/* inTabStrip= */ false);
+        assertFalse(stripTabs[1].getIsHovered());
+        assertFalse(stripTabs[2].getIsHovered());
+
+        // Unsplitting while active deactivates the non-active former partner.
+        mModel.setIndex(1);
+        mStripLayoutHelper.tabSelected(TIMESTAMP, tab1.getId(), mModel.getTabAt(0).getId());
+        assertTrue(stripTabs[1].getIsActivated());
+        assertTrue(stripTabs[2].getIsActivated());
+
+        when(tab1.getSplitTabId()).thenReturn(null);
+        when(tab2.getSplitTabId()).thenReturn(null);
+        when(mModel.getSplitTabData(splitId)).thenReturn(null);
+        mStripLayoutHelper
+                .getTabModelObserverForTesting()
+                .onSplitTabRemoved(splitId, splitData.tabs);
+        assertTrue(stripTabs[1].getIsActivated());
+        assertFalse(stripTabs[2].getIsActivated());
+    }
+
+    @Test
     public void testSplitView_WidthUnderNormalAndCompressedStrip() {
         initializeTest(/* tabIndex= */ 1, /* numTabs= */ 4);
 
