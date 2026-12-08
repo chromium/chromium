@@ -74,6 +74,7 @@
 #         mesa_ge_21.0
 #         mesa_ge_23.2
 #         mesa_ge_24.2
+#         mesa_ge_25.0
 #         nvidia_ge_31.0.15.4601 nvidia_lt_31.0.15.4601
 #         nvidia_ge_32.0.15.8180 nvidia_lt_32.0.15.8180
 #         nvidia_ge_32.0.16.1074 nvidia_lt_32.0.16.1074
@@ -229,6 +230,11 @@ crbug.com/angleproject/40096838 [ android android-pixel-10 angle-opengles imagin
 # Disabled on PowerVR in ANGLE (crbug.com/586988689)
 crbug.com/592220846 [ android android-pixel-10 angle-opengles imagination-technologies passthrough ] WebglExtension_OES_shader_multisample_interpolation [ Skip ]
 crbug.com/592220846 [ android android-pixel-11-pro-xl angle-opengles passthrough ] WebglExtension_OES_shader_multisample_interpolation [ Skip ]
+# Disabled on Mesa >= 25.0 in ANGLE (crbug.com/594075916)
+crbug.com/594075916 [ linux angle-opengl mesa_ge_25.0 passthrough ] WebglExtension_OES_shader_multisample_interpolation [ Skip ]
+crbug.com/594075916 [ linux angle-opengles mesa_ge_25.0 passthrough ] WebglExtension_OES_shader_multisample_interpolation [ Skip ]
+crbug.com/594075916 [ chromeos angle-opengl mesa_ge_25.0 passthrough ] WebglExtension_OES_shader_multisample_interpolation [ Skip ]
+crbug.com/594075916 [ chromeos angle-opengles mesa_ge_25.0 passthrough ] WebglExtension_OES_shader_multisample_interpolation [ Skip ]
 
 # This test uses H.264 and the ChromeOS and Fuchsia bots aren't compiled with
 # proprietary codecs.

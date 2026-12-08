@@ -242,6 +242,7 @@ TAG_HEADER = """\
 #         mesa_ge_21.0
 #         mesa_ge_23.2
 #         mesa_ge_24.2
+#         mesa_ge_25.0
 #         nvidia_ge_31.0.15.4601 nvidia_lt_31.0.15.4601
 #         nvidia_ge_32.0.15.8180 nvidia_lt_32.0.15.8180
 #         nvidia_ge_32.0.16.1074 nvidia_lt_32.0.16.1074
