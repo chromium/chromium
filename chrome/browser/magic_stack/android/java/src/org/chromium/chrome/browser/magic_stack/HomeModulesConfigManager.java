@@ -45,10 +45,15 @@ public class HomeModulesConfigManager {
 
     // TODO(crbug.com/579838538): Make the preference keys profile-scoped. Until then, all
     // profiles share the same values, but a change only notifies the listeners of the instance
-    // that made it. The pre-native instance is created without a profile, so it will need to know
-    // the profile whose keys it reads, e.g. from ProfileManager#getLastUsedProfileBaseName().
+    // that made it. The pre-native instance only gets its profile in initForProfile() once native
+    // has added that profile, so until then it will need to know the profile whose keys it reads,
+    // e.g. from ProfileManager#getLastUsedProfileBaseName().
     private final SharedPreferencesManager mSharedPreferencesManager;
     private final ObserverList<HomeModulesStateListener> mHomepageStateListeners;
+
+    // The original profile. Null for the pre-native instance until it is moved to its profile, and
+    // always null when AndroidMultiprofile is disabled.
+    private @Nullable Profile mProfile;
 
     /**
      * Returns the HomeModulesConfigManager of a profile.
@@ -65,14 +70,30 @@ public class HomeModulesConfigManager {
     private static PreNativeProfileKeyedMap<HomeModulesConfigManager> createProfileMap() {
         return new PreNativeProfileKeyedMap<>(
                 ProfileKeyedMap.ProfileSelection.REDIRECTED_TO_ORIGINAL,
-                unusedProfile -> new HomeModulesConfigManager(),
+                HomeModulesConfigManager::new,
+                HomeModulesConfigManager::initForProfile,
                 ProfileKeyedMap.noRequiredCleanupAction());
     }
 
+    /**
+     * @param profile The original profile of this instance, or null for the pre-native instance, or
+     *     for the single instance when AndroidMultiprofile is disabled, see {@link
+     *     PreNativeProfileKeyedMap}.
+     */
     @VisibleForTesting
-    HomeModulesConfigManager() {
+    HomeModulesConfigManager(@Nullable Profile profile) {
         mSharedPreferencesManager = ChromeSharedPreferences.getInstance();
         mHomepageStateListeners = new ObserverList<>();
+        if (profile != null) initForProfile(profile);
+    }
+
+    /**
+     * Does the profile-dependent setup, from the constructor, or when the pre-native instance is
+     * moved to its profile.
+     */
+    private void initForProfile(Profile profile) {
+        assert mProfile == null;
+        mProfile = profile;
     }
 
     /**
@@ -156,5 +177,9 @@ public class HomeModulesConfigManager {
                     sProfileMap.destroy();
                     sProfileMap = createProfileMap();
                 });
+    }
+
+    @Nullable Profile getProfileForTesting() {
+        return mProfile;
     }
 }

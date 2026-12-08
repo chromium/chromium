@@ -94,7 +94,7 @@ public class HomeModulesMediatorUnitTest {
         registerModule(1, ModuleType.PRICE_CHANGE);
         registerModule(2, ModuleType.SAFETY_HUB);
 
-        mHomeModulesConfigManager = new HomeModulesConfigManager();
+        mHomeModulesConfigManager = new HomeModulesConfigManager(mProfile);
         mMediator =
                 new HomeModulesMediator(
                         mProfile,

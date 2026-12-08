@@ -5,6 +5,7 @@
 package org.chromium.chrome.browser.profiles;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNotSame;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertSame;
@@ -15,6 +16,7 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import org.junit.After;
+import org.junit.Assume;
 import org.junit.Before;
 import org.junit.Rule;
 import org.junit.Test;
@@ -23,16 +25,21 @@ import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
 
+import org.chromium.base.Callback;
 import org.chromium.base.lifetime.Destroyable;
+import org.chromium.base.lifetime.LifetimeAssert;
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.base.test.util.Features.DisableFeatures;
 import org.chromium.base.test.util.Features.EnableFeatures;
+import org.chromium.build.BuildConfig;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.preferences.ChromePreferenceKeys;
 import org.chromium.chrome.browser.preferences.ChromeSharedPreferences;
 
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
 import java.util.List;
 
 /** Unit tests for {@link PreNativeProfileKeyedMap}. */
@@ -51,6 +58,7 @@ public class PreNativeProfileKeyedMapTest {
 
     private final List<Object> mDestroyedObjects = new ArrayList<>();
     private final List<@Nullable Profile> mFactoryProfiles = new ArrayList<>();
+    private final List<Profile> mProfileInitializedProfiles = new ArrayList<>();
 
     private PreNativeProfileKeyedMap<Object> mMap;
 
@@ -65,7 +73,9 @@ public class PreNativeProfileKeyedMapTest {
         when(mIncognitoProfile.getOriginalProfile()).thenReturn(mProfile);
         when(mOtherProfile.getBaseName()).thenReturn(OTHER_PROFILE);
         when(mOtherProfile.getOriginalProfile()).thenReturn(mOtherProfile);
-        mMap = new PreNativeProfileKeyedMap<>(this::createObject, mDestroyedObjects::add);
+        mMap =
+                new PreNativeProfileKeyedMap<>(
+                        this::createObject, this::recordProfileInitialized, mDestroyedObjects::add);
     }
 
     @After
@@ -119,6 +129,7 @@ public class PreNativeProfileKeyedMapTest {
 
         assertSame(preNativeInstance, mMap.getForProfile(mProfile));
         assertTrue(mDestroyedObjects.isEmpty());
+        assertEquals(List.of(mProfile), mProfileInitializedProfiles);
     }
 
     @Test
@@ -163,6 +174,7 @@ public class PreNativeProfileKeyedMapTest {
 
         assertSame(object, mMap.getForProfile(mProfile));
         assertEquals(List.of(mProfile), mFactoryProfiles);
+        assertTrue(mProfileInitializedProfiles.isEmpty());
     }
 
     @Test
@@ -174,6 +186,28 @@ public class PreNativeProfileKeyedMapTest {
         ProfileManager.onProfileDestroyed(mProfile);
 
         assertEquals(List.of(preNativeInstance), mDestroyedObjects);
+    }
+
+    @Test
+    public void testOnProfileInitializedActionGetsMovedInstance() {
+        List<Object> profileInitializedObjects = new ArrayList<>();
+        List<Object> requestedObjects = new ArrayList<>();
+        mMap.destroy();
+        mMap =
+                new PreNativeProfileKeyedMap<>(
+                        this::createObject,
+                        (object, profile) -> {
+                            profileInitializedObjects.add(object);
+                            requestedObjects.add(mMap.getForProfile(profile));
+                        },
+                        mDestroyedObjects::add);
+        Object preNativeInstance = mMap.getForProfile(null);
+
+        ProfileManager.onProfileAdded(mProfile);
+
+        assertEquals(List.of(preNativeInstance), profileInitializedObjects);
+        // The pre-native instance is already in the map when the action is called.
+        assertEquals(List.of(preNativeInstance), requestedObjects);
     }
 
     @Test
@@ -237,6 +271,7 @@ public class PreNativeProfileKeyedMapTest {
         assertEquals(1, mFactoryProfiles.size());
         assertNull(mFactoryProfiles.get(0));
         assertTrue(mDestroyedObjects.isEmpty());
+        assertTrue(mProfileInitializedProfiles.isEmpty());
     }
 
     @Test
@@ -255,6 +290,43 @@ public class PreNativeProfileKeyedMapTest {
         mMap.destroy();
 
         assertEquals(List.of(singleInstance), mDestroyedObjects);
+        assertTrue(mProfileInitializedProfiles.isEmpty());
+    }
+
+    @Test
+    public void testLifetimeAssertIsDisabledWithDestroyAction() {
+        Assume.assumeTrue(BuildConfig.ENABLE_ASSERTS);
+
+        List<@Nullable LifetimeAssert> lifetimeAsserts =
+                createLifetimeAssertsInFactoryAndAction(mDestroyedObjects::add);
+
+        // Created for the pre-native instance, and when it is moved to its profile.
+        assertEquals(Arrays.asList(null, null), lifetimeAsserts);
+    }
+
+    @Test
+    public void testLifetimeAssertIsEnabledWithoutDestroyAction() {
+        Assume.assumeTrue(BuildConfig.ENABLE_ASSERTS);
+
+        List<@Nullable LifetimeAssert> lifetimeAsserts =
+                createLifetimeAssertsInFactoryAndAction(/* destroyAction= */ null);
+
+        assertEquals(2, lifetimeAsserts.size());
+        for (LifetimeAssert lifetimeAssert : lifetimeAsserts) {
+            assertNotNull(lifetimeAssert);
+            LifetimeAssert.destroy(lifetimeAssert);
+        }
+    }
+
+    @Test
+    @DisableFeatures(ChromeFeatureList.ANDROID_MULTIPROFILE)
+    public void testLifetimeAssertIsDisabledForSingleInstanceWithDestroyAction() {
+        Assume.assumeTrue(BuildConfig.ENABLE_ASSERTS);
+
+        List<@Nullable LifetimeAssert> lifetimeAsserts =
+                createLifetimeAssertsInFactoryAndAction(mDestroyedObjects::add);
+
+        assertEquals(Collections.singletonList(null), lifetimeAsserts);
     }
 
     private void testPreNativeInstanceImpl(@Nullable String lastUsedProfile, boolean expectMoved) {
@@ -270,6 +342,7 @@ public class PreNativeProfileKeyedMapTest {
         } else {
             assertNotSame(preNativeInstance, profileObject);
         }
+        assertEquals(expectMoved ? List.of(mProfile) : List.of(), mProfileInitializedProfiles);
     }
 
     private void testOffTheRecordProfileRequestImpl(
@@ -287,6 +360,8 @@ public class PreNativeProfileKeyedMapTest {
         }
         assertSame(preNativeInstance, mMap.getForProfile(mProfile));
         assertTrue(mDestroyedObjects.isEmpty());
+        // The pre-native instance is moved to the original profile in both cases.
+        assertEquals(List.of(mProfile), mProfileInitializedProfiles);
     }
 
     private void testEarlierObserverImpl(Profile addedProfile, boolean expectMoved) {
@@ -309,9 +384,11 @@ public class PreNativeProfileKeyedMapTest {
         if (expectMoved) {
             assertSame(preNativeInstance, requestedObjects.get(0));
             assertTrue(mDestroyedObjects.isEmpty());
+            assertEquals(List.of(addedProfile), mProfileInitializedProfiles);
         } else {
             assertNotSame(preNativeInstance, requestedObjects.get(0));
             assertEquals(List.of(preNativeInstance), mDestroyedObjects);
+            assertTrue(mProfileInitializedProfiles.isEmpty());
         }
     }
 
@@ -319,7 +396,38 @@ public class PreNativeProfileKeyedMapTest {
         mMap.destroy();
         mMap =
                 new PreNativeProfileKeyedMap<>(
-                        profileSelection, this::createObject, mDestroyedObjects::add);
+                        profileSelection,
+                        this::createObject,
+                        this::recordProfileInitialized,
+                        mDestroyedObjects::add);
+    }
+
+    private void recordProfileInitialized(Object object, Profile profile) {
+        mProfileInitializedProfiles.add(profile);
+    }
+
+    private List<@Nullable LifetimeAssert> createLifetimeAssertsInFactoryAndAction(
+            @Nullable Callback<Object> destroyAction) {
+        // A LifetimeAssert is null when it's created while LifetimeAssert is disabled.
+        List<@Nullable LifetimeAssert> lifetimeAsserts = new ArrayList<>();
+        mMap.destroy();
+        mMap =
+                new PreNativeProfileKeyedMap<>(
+                        profile -> {
+                            lifetimeAsserts.add(LifetimeAssert.create(new Object()));
+                            return new Object();
+                        },
+                        (object, profile) ->
+                                lifetimeAsserts.add(LifetimeAssert.create(new Object())),
+                        destroyAction);
+        mMap.getForProfile(null);
+        ProfileManager.onProfileAdded(mProfile);
+
+        // LifetimeAssert is enabled again afterwards.
+        LifetimeAssert createdAfter = LifetimeAssert.create(new Object());
+        assertNotNull(createdAfter);
+        LifetimeAssert.destroy(createdAfter);
+        return lifetimeAsserts;
     }
 
     private Object createObject(@Nullable Profile profile) {

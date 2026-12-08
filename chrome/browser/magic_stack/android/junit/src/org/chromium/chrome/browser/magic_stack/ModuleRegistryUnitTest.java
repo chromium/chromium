@@ -64,7 +64,7 @@ public class ModuleRegistryUnitTest {
 
     @Before
     public void setUp() {
-        mHomeModulesConfigManager = new HomeModulesConfigManager();
+        mHomeModulesConfigManager = new HomeModulesConfigManager(mProfile);
         mModuleRegistry = new ModuleRegistry(mActivityLifecycleDispatcher);
         verify(mActivityLifecycleDispatcher).register(mLifecycleObserverArgumentCaptor.capture());
     }
