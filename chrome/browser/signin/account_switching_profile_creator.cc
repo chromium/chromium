@@ -5,7 +5,6 @@
 #include "chrome/browser/signin/account_switching_profile_creator.h"
 
 #include <memory>
-#include <optional>
 #include <string>
 #include <utility>
 #include <vector>
@@ -26,7 +25,6 @@
 #include "chrome/browser/profiles/profile_manager_observer.h"
 #include "chrome/browser/profiles/profile_observer.h"
 #include "chrome/browser/profiles/profiles_state.h"
-#include "chrome/browser/search_engine_choice/search_engine_choice_dialog_service.h"
 #include "chrome/browser/signin/chrome_signin_client_factory.h"
 #include "chrome/browser/signin/dice_intercepted_session_startup_helper.h"
 #include "chrome/browser/signin/dice_signed_in_profile_creator.h"
@@ -38,8 +36,6 @@
 #include "chrome/browser/ui/signin/signin_view_controller.h"
 #include "chrome/common/pref_names.h"
 #include "components/prefs/pref_service.h"
-#include "components/search_engines/choice_made_location.h"
-#include "components/search_engines/template_url_data.h"
 #include "components/signin/public/base/consent_level.h"
 #include "components/signin/public/base/signin_client.h"
 #include "components/signin/public/base/signin_metrics.h"
@@ -93,11 +89,9 @@ class AccountSwitchingProfileCreationFlow : public ProfileObserver,
       const CoreAccountId& target_account_id,
       const std::u16string& profile_name,
       SkColor default_profile_color,
-      std::optional<search_engines::ChoiceData> search_engine_choice_data,
       AccountSwitchingProfileCreationCallback callback)
       : target_account_id_(target_account_id),
         default_profile_color_(default_profile_color),
-        search_engine_choice_data_(std::move(search_engine_choice_data)),
         callback_(std::move(callback)) {
     ProfileManager* profile_manager = g_browser_process->profile_manager();
     CHECK(profile_manager);
@@ -118,7 +112,7 @@ class AccountSwitchingProfileCreationFlow : public ProfileObserver,
         base::BindOnce(
             &AccountSwitchingProfileCreationFlow::OnNewSignedInProfileCreated,
             weak_ptr_factory_.GetWeakPtr()),
-        kAccessPoint);
+        kAccessPoint, ChromeSigninUserChoice::kSignin);
   }
 
   AccountSwitchingProfileCreationFlow(
@@ -157,20 +151,6 @@ class AccountSwitchingProfileCreationFlow : public ProfileObserver,
     CHECK(new_profile->IsRegularProfile());
     new_profile_ = new_profile->GetWeakPtr();
     profile_observation_.Observe(new_profile);
-
-    // Inherit the default search provider and search engine choice metadata
-    // from the source profile, matching `DiceWebSigninInterceptor`.
-    SearchEngineChoiceDialogService::UpdateProfileFromChoiceData(
-        *new_profile, search_engine_choice_data_);
-
-    CoreAccountInfo primary_account =
-        IdentityManagerFactory::GetForProfile(new_profile)
-            ->GetPrimaryAccountInfo(ConsentLevel::kSignin);
-    if (!primary_account.IsEmpty()) {
-      SigninPrefs(*new_profile->GetPrefs())
-          .SetChromeSigninInterceptionUserChoice(
-              primary_account.gaia, ChromeSigninUserChoice::kSignin);
-    }
 
     session_startup_helper_ =
         std::make_unique<DiceInterceptedSessionStartupHelper>(
@@ -247,7 +227,6 @@ class AccountSwitchingProfileCreationFlow : public ProfileObserver,
 
   const CoreAccountId target_account_id_;
   const SkColor default_profile_color_;
-  const std::optional<search_engines::ChoiceData> search_engine_choice_data_;
   AccountSwitchingProfileCreationCallback callback_;
 
   base::WeakPtr<Profile> new_profile_;
@@ -348,16 +327,12 @@ void StartAccountSwitchingProfileCreation(
       storage.GetProfileAttributesWithPath(source_profile->GetPath());
   SkColor default_profile_color = GenerateNewProfileColor(source_entry).color;
 
-  std::optional<search_engines::ChoiceData> search_engine_choice_data =
-      SearchEngineChoiceDialogService::GetChoiceDataFromProfile(
-          *source_profile);
-
   // `AccountSwitchingProfileCreationFlow` manages its own lifetime and deletes
   // itself once `callback` is invoked (including on profile deletion or
   // shutdown).
-  new AccountSwitchingProfileCreationFlow(
-      source_profile, target_account_id, profile_name, default_profile_color,
-      std::move(search_engine_choice_data), std::move(callback));
+  new AccountSwitchingProfileCreationFlow(source_profile, target_account_id,
+                                          profile_name, default_profile_color,
+                                          std::move(callback));
 }
 
 }  // namespace signin

@@ -18,13 +18,11 @@
 #include "base/scoped_observation.h"
 #include "base/time/time.h"
 #include "base/timer/timer.h"
-#include "chrome/browser/search_engine_choice/search_engine_choice_dialog_service.h"
 #include "chrome/browser/signin/web_signin_interceptor.h"
 #include "chrome/browser/ui/webui/signin/signin_utils.h"
 #include "components/keyed_service/core/keyed_service.h"
 #include "components/policy/core/browser/cloud/user_cloud_management_status_fetcher.h"
 #include "components/policy/core/browser/signin/profile_separation_policies.h"
-#include "components/search_engines/template_url_data.h"
 #include "components/signin/core/browser/account_preview_data_service.h"
 #include "components/signin/public/base/signin_metrics.h"
 #include "components/signin/public/base/signin_prefs.h"
@@ -284,25 +282,6 @@ class DiceWebSigninInterceptor : public KeyedService,
   FRIEND_TEST_ALL_PREFIXES(ManagedProfileRequiredNavigationThrottleTest,
                            CancelsWithInterstitialWhenForcedInterception);
 
-  // Profile presets that will be passed from the previous profile to the newly
-  // created one during sign in intercept.
-  struct ProfilePresets {
-    // This constructor is needed to be able to set just the profile theme until
-    // the `SearchEngineChoice` feature is enabled.
-    explicit ProfilePresets(SkColor profile_color);
-
-    ~ProfilePresets();
-
-    ProfilePresets(ProfilePresets&&);
-    ProfilePresets& operator=(ProfilePresets&&);
-
-    ProfilePresets(const ProfilePresets&) = delete;
-    ProfilePresets& operator=(ProfilePresets&) = delete;
-
-    SkColor profile_color = SK_ColorTRANSPARENT;
-    std::optional<search_engines::ChoiceData> search_engine_choice_data;
-  };
-
   // Cancels any current outgoing signin interception and resets `state_` to its
   // initial state. Any pending incoming session startup in
   // `session_startup_helper_` / `session_startup_bubble_handles_` is
@@ -377,11 +356,10 @@ class DiceWebSigninInterceptor : public KeyedService,
       SigninInterceptionResult result,
       const GaiaId& gaia_id);
 
-  // A non `std::nullopt` `profile_presets` will be applied to the
-  // `new_profile` when the function is called.
-  void OnNewSignedInProfileCreated(
-      std::optional<ProfilePresets> profile_presets,
-      Profile* new_profile);
+  // A non `std::nullopt` `profile_color` will be applied to the `new_profile`
+  // when the function is called.
+  void OnNewSignedInProfileCreated(std::optional<SkColor> profile_color,
+                                   Profile* new_profile);
 
   void ProceedWithProfileCreation(const AccountInfo& account_info,
                                   SkColor profile_color);

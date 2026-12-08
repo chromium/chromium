@@ -19,7 +19,10 @@
 #include "chrome/browser/profiles/profile_avatar_icon_util.h"
 #include "chrome/browser/profiles/profile_manager.h"
 #include "chrome/browser/profiles/profile_metrics.h"
+#include "chrome/browser/search_engine_choice/search_engine_choice_dialog_service.h"
 #include "chrome/browser/signin/identity_manager_factory.h"
+#include "components/signin/public/base/consent_level.h"
+#include "components/signin/public/identity_manager/account_info.h"
 #include "components/signin/public/identity_manager/accounts_mutator.h"
 #include "components/signin/public/identity_manager/identity_manager.h"
 
@@ -98,12 +101,14 @@ DiceSignedInProfileCreator::DiceSignedInProfileCreator(
     const std::u16string& local_profile_name,
     std::optional<size_t> icon_index,
     base::OnceCallback<void(Profile*)> callback,
-    signin_metrics::AccessPoint access_point)
+    signin_metrics::AccessPoint access_point,
+    ChromeSigninUserChoice chrome_signin_user_choice)
     : source_profile_(source_profile->GetWeakPtr()),
       initiator_account_id_(initiator_account_id),
       secondary_account_ids_(std::move(secondary_account_ids)),
       is_new_profile_(true),
       access_point_(access_point),
+      chrome_signin_user_choice_(chrome_signin_user_choice),
       callback_(std::move(callback)) {
   CHECK(!initiator_account_id_.empty());
   ProfileAttributesStorage& storage =
@@ -226,6 +231,25 @@ void DiceSignedInProfileCreator::OnNewProfileTokensLoaded(
           signin::ConsentLevel::kSignin)) {
     new_profile_identity_manager->GetPrimaryAccountMutator()->SetPrimaryAccount(
         initiator_account_id_, signin::ConsentLevel::kSignin, access_point_);
+  }
+
+  if (is_new_profile_) {
+    if (chrome_signin_user_choice_ != ChromeSigninUserChoice::kNoChoice) {
+      CoreAccountInfo primary_account =
+          new_profile_identity_manager->GetPrimaryAccountInfo(
+              signin::ConsentLevel::kSignin);
+      if (!primary_account.IsEmpty()) {
+        SigninPrefs(*new_profile->GetPrefs())
+            .SetChromeSigninInterceptionUserChoice(primary_account.gaia,
+                                                   chrome_signin_user_choice_);
+      }
+    }
+
+    // The new profile inherits the default search provider and search engine
+    // choice metadata from the source profile.
+    SearchEngineChoiceDialogService::UpdateProfileFromChoiceData(
+        *new_profile, SearchEngineChoiceDialogService::GetChoiceDataFromProfile(
+                          *source_profile_));
   }
 
   if (callback_) {

@@ -44,8 +44,6 @@
 #include "chrome/browser/profiles/profile_manager.h"
 #include "chrome/browser/profiles/profile_metrics.h"
 #include "chrome/browser/profiles/profiles_state.h"
-#include "chrome/browser/search_engine_choice/search_engine_choice_dialog_service.h"
-#include "chrome/browser/search_engines/template_url_service_factory.h"
 #include "chrome/browser/signin/account_preview_data_service_factory.h"
 #include "chrome/browser/signin/chrome_signin_pref_names.h"
 #include "chrome/browser/signin/dice_intercepted_session_startup_helper.h"
@@ -82,9 +80,6 @@
 #include "components/pref_registry/pref_registry_syncable.h"
 #include "components/prefs/pref_service.h"
 #include "components/prefs/scoped_user_pref_update.h"
-#include "components/search_engines/search_engine_choice/search_engine_choice_utils.h"
-#include "components/search_engines/template_url_data.h"
-#include "components/search_engines/template_url_service.h"
 #include "components/signin/public/base/consent_level.h"
 #include "components/signin/public/base/signin_metrics.h"
 #include "components/signin/public/base/signin_pref_names.h"
@@ -587,16 +582,6 @@ DiceWebSigninInterceptor::~DiceWebSigninInterceptor() = default;
 
 DiceWebSigninInterceptor::ResetableState::ResetableState() = default;
 DiceWebSigninInterceptor::ResetableState::~ResetableState() = default;
-
-DiceWebSigninInterceptor::ProfilePresets::ProfilePresets(SkColor profile_color)
-    : profile_color(profile_color) {}
-
-DiceWebSigninInterceptor::ProfilePresets::ProfilePresets(ProfilePresets&&) =
-    default;
-DiceWebSigninInterceptor::ProfilePresets&
-DiceWebSigninInterceptor::ProfilePresets::operator=(ProfilePresets&&) = default;
-
-DiceWebSigninInterceptor::ProfilePresets::~ProfilePresets() = default;
 
 // static
 void DiceWebSigninInterceptor::RegisterProfilePrefs(
@@ -1808,7 +1793,7 @@ void DiceWebSigninInterceptor::OnProfileSwitchChoice(
 }
 
 void DiceWebSigninInterceptor::OnNewSignedInProfileCreated(
-    std::optional<ProfilePresets> profile_presets,
+    std::optional<SkColor> profile_color,
     Profile* new_profile) {
   CHECK(state_->dice_signed_in_profile_creator_, base::NotFatalUntil::M162);
   state_->dice_signed_in_profile_creator_.reset();
@@ -1818,11 +1803,11 @@ void DiceWebSigninInterceptor::OnNewSignedInProfileCreated(
     return;
   }
 
-  // The profile presets are defined only when the profile has just been created
-  // (with interception type kMultiUser or kEnterprise). If the profile is not
-  // new (kProfileSwitch) or if it is a guest profile, then the presets are not
+  // `profile_color` is set only when the profile has just been created (with
+  // interception type kMultiUser or kEnterprise). If the profile is not new
+  // (kProfileSwitch) or if it is a guest profile, then the theme color is not
   // updated.
-  bool is_new_profile = profile_presets.has_value();
+  bool is_new_profile = profile_color.has_value();
   if (is_new_profile) {
     ProfileMetrics::LogProfileAddNewUser(
         ProfileMetrics::ADD_NEW_USER_SIGNIN_INTERCEPTION);
@@ -1830,25 +1815,7 @@ void DiceWebSigninInterceptor::OnNewSignedInProfileCreated(
       // Apply the new color to the profile.
       ThemeServiceFactory::GetForProfile(new_profile)
           ->SetUserColorAndBrowserColorVariant(
-              profile_presets->profile_color,
-              ui::mojom::BrowserColorVariant::kTonalSpot);
-
-      // The new profile inherits the default search provider and the search
-      // engine choice timestamp from the previous profile.
-      SearchEngineChoiceDialogService::UpdateProfileFromChoiceData(
-          *new_profile, profile_presets->search_engine_choice_data);
-    }
-
-    // Set the ChromeSignin setting to always signin following accepting the
-    // signin intercept and being signed in.
-
-    CoreAccountInfo account_info =
-        IdentityManagerFactory::GetForProfile(new_profile)
-            ->GetPrimaryAccountInfo(signin::ConsentLevel::kSignin);
-    if (!account_info.IsEmpty()) {
-      SigninPrefs(*new_profile->GetPrefs())
-          .SetChromeSigninInterceptionUserChoice(
-              account_info.gaia, ChromeSigninUserChoice::kSignin);
+              *profile_color, ui::mojom::BrowserColorVariant::kTonalSpot);
     }
 
     // Management consent recorded from the interception prompt only applies to
@@ -1875,21 +1842,16 @@ void DiceWebSigninInterceptor::ProceedWithProfileCreation(
     SkColor profile_color) {
   std::u16string profile_name =
       profiles::GetDefaultNameForNewSignedInProfile(account_info);
-  ProfilePresets profile_presets(profile_color);
-  profile_presets.search_engine_choice_data =
-      SearchEngineChoiceDialogService::GetChoiceDataFromProfile(*profile_);
-
   CHECK(!state_->dice_signed_in_profile_creator_, base::NotFatalUntil::M162);
   // Unretained is fine because the profile creator is owned by this.
   state_->dice_signed_in_profile_creator_ =
       std::make_unique<DiceSignedInProfileCreator>(
           profile_, state_->account_id_, state_->secondary_accounts_,
           profile_name, profiles::GetPlaceholderAvatarIndex(),
-          base::BindOnce(
-              &DiceWebSigninInterceptor::OnNewSignedInProfileCreated,
-              base::Unretained(this),
-              std::optional<ProfilePresets>(std::move(profile_presets))),
-          signin_metrics::AccessPoint::kSigninInterceptFirstRunExperience);
+          base::BindOnce(&DiceWebSigninInterceptor::OnNewSignedInProfileCreated,
+                         base::Unretained(this), profile_color),
+          signin_metrics::AccessPoint::kSigninInterceptFirstRunExperience,
+          ChromeSigninUserChoice::kSignin);
 }
 
 void DiceWebSigninInterceptor::ProceedWithProfileSwitch(

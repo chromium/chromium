@@ -405,8 +405,8 @@ class DiceWebSigninInterceptorTest : public testing::Test {
          base::BindRepeating(&BuildChromeSigninClientWithURLLoader,
                              &test_url_loader_factory_)});
 
-    // TemplateURLService is required by ProceedWithProfileCreation which copies
-    // search engine choice presets, otherwise it crashes in unit tests.
+    // TemplateURLService is required by DiceSignedInProfileCreator which copies
+    // search engine choice data for newly created profiles.
     factories.push_back(
         {TemplateURLServiceFactory::GetInstance(),
          base::BindRepeating(&TemplateURLServiceFactory::BuildInstanceFor)});

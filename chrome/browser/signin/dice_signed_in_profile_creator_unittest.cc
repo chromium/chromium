@@ -23,12 +23,19 @@
 #include "chrome/browser/profiles/profile_manager.h"
 #include "chrome/browser/profiles/profile_manager_observer.h"
 #include "chrome/browser/profiles/profile_metrics.h"
+#include "chrome/browser/search_engines/template_url_service_factory.h"
 #include "chrome/browser/signin/identity_manager_factory.h"
 #include "chrome/browser/signin/identity_test_environment_profile_adaptor.h"
 #include "chrome/test/base/fake_profile_manager.h"
 #include "chrome/test/base/testing_browser_process.h"
 #include "chrome/test/base/testing_profile.h"
+#include "components/search_engines/search_engine_choice/search_engine_choice_service.h"
+#include "components/search_engines/search_engine_choice/search_engine_choice_utils.h"
+#include "components/search_engines/template_url.h"
+#include "components/search_engines/template_url_data.h"
+#include "components/search_engines/template_url_service.h"
 #include "components/signin/public/base/signin_metrics.h"
+#include "components/signin/public/base/signin_prefs.h"
 #include "components/signin/public/identity_manager/identity_manager.h"
 #include "components/signin/public/identity_manager/identity_test_environment.h"
 #include "content/public/test/browser_task_environment.h"
@@ -48,6 +55,9 @@ std::unique_ptr<TestingProfile> BuildTestingProfile(
   profile_builder.SetDelegate(delegate);
   profile_builder.SetCreateMode(create_mode);
   profile_builder.SetPath(path);
+  profile_builder.AddTestingFactory(
+      TemplateURLServiceFactory::GetInstance(),
+      base::BindRepeating(&TemplateURLServiceFactory::BuildInstanceFor));
   std::unique_ptr<TestingProfile> profile =
       IdentityTestEnvironmentProfileAdaptor::
           CreateProfileForIdentityTestEnvironment(profile_builder);
@@ -551,4 +561,144 @@ TEST_F(DiceSignedInProfileCreatorTest,
   histogram_tester.ExpectTotalCount("Profile.DeleteProfileAction", 0);
   EXPECT_TRUE(IdentityManagerFactory::GetForProfile(profile())
                   ->HasAccountWithRefreshToken(secondary_info.GetAccountId()));
+}
+
+TEST_F(DiceSignedInProfileCreatorTest, CreatePropagatesSearchEngineChoiceData) {
+  AccountInfo account_info =
+      identity_test_env()->MakeAccountAvailable("bob@example.com");
+
+  search_engines::MarkSearchEngineChoiceCompletedForTesting(
+      *profile()->GetPrefs());
+  const auto original_metadata =
+      search_engines::GetChoiceCompletionMetadata(*profile()->GetPrefs());
+  ASSERT_TRUE(original_metadata.has_value());
+
+  TemplateURLService* source_template_url_service =
+      TemplateURLServiceFactory::GetForProfile(profile());
+  TemplateURLData custom_dse;
+  custom_dse.SetShortName(u"Custom Search");
+  custom_dse.SetKeyword(u"custom");
+  custom_dse.SetURL("https://custom.example.com/search?q={searchTerms}");
+  TemplateURL* added_dse = source_template_url_service->Add(
+      std::make_unique<TemplateURL>(custom_dse));
+  source_template_url_service->SetUserSelectedDefaultSearchProvider(added_dse);
+
+  base::RunLoop loop;
+  std::unique_ptr<DiceSignedInProfileCreator> creator =
+      std::make_unique<DiceSignedInProfileCreator>(
+          profile(), account_info.GetAccountId(), std::vector<CoreAccountId>{},
+          kProfileTestName, /*icon_index=*/std::nullopt,
+          base::BindOnce(&DiceSignedInProfileCreatorTest::OnProfileCreated,
+                         base::Unretained(this), loop.QuitClosure()),
+          signin_metrics::AccessPoint::kSigninInterceptFirstRunExperience);
+  loop.Run();
+
+  ASSERT_TRUE(signed_in_profile());
+  const auto new_metadata = search_engines::GetChoiceCompletionMetadata(
+      *signed_in_profile()->GetPrefs());
+  ASSERT_TRUE(new_metadata.has_value());
+  EXPECT_EQ(
+      new_metadata->timestamp.ToDeltaSinceWindowsEpoch().InSeconds(),
+      original_metadata->timestamp.ToDeltaSinceWindowsEpoch().InSeconds());
+  EXPECT_EQ(new_metadata->version, original_metadata->version);
+  EXPECT_EQ(new_metadata->serialized_program,
+            original_metadata->serialized_program);
+
+  TemplateURLService* new_template_url_service =
+      TemplateURLServiceFactory::GetForProfile(signed_in_profile());
+  ASSERT_TRUE(new_template_url_service->GetDefaultSearchProvider());
+  EXPECT_EQ(new_template_url_service->GetDefaultSearchProvider()->url(),
+            custom_dse.url());
+}
+
+TEST_F(DiceSignedInProfileCreatorTest,
+       LoadExistingProfileDoesNotOverwriteSearchEngineChoiceData) {
+  AccountInfo account_info =
+      identity_test_env()->MakeAccountAvailable("bob@example.com");
+
+  search_engines::MarkSearchEngineChoiceCompletedForTesting(
+      *profile()->GetPrefs());
+  TemplateURLService* source_template_url_service =
+      TemplateURLServiceFactory::GetForProfile(profile());
+  TemplateURLData source_dse;
+  source_dse.SetShortName(u"Source Search");
+  source_dse.SetKeyword(u"source");
+  source_dse.SetURL("https://source.example.com/search?q={searchTerms}");
+  TemplateURL* added_dse = source_template_url_service->Add(
+      std::make_unique<TemplateURL>(source_dse));
+  source_template_url_service->SetUserSelectedDefaultSearchProvider(added_dse);
+
+  ProfileAttributesStorage& storage =
+      profile_manager()->GetProfileAttributesStorage();
+  const base::FilePath existing_profile_path =
+      profile_manager()->GenerateNextProfileDirectoryPath();
+  ProfileAttributesInitParams params;
+  params.profile_path = existing_profile_path;
+  params.profile_name = kProfileTestName;
+  storage.AddProfile(std::move(params));
+
+  base::RunLoop loop;
+  std::unique_ptr<DiceSignedInProfileCreator> creator =
+      std::make_unique<DiceSignedInProfileCreator>(
+          profile(), account_info.GetAccountId(), std::vector<CoreAccountId>{},
+          existing_profile_path,
+          base::BindOnce(&DiceSignedInProfileCreatorTest::OnProfileCreated,
+                         base::Unretained(this), loop.QuitClosure()),
+          signin_metrics::AccessPoint::kSigninInterceptFirstRunExperience);
+  loop.Run();
+
+  ASSERT_TRUE(signed_in_profile());
+  EXPECT_FALSE(search_engines::GetChoiceCompletionMetadata(
+                   *signed_in_profile()->GetPrefs())
+                   .has_value());
+  TemplateURLService* existing_template_url_service =
+      TemplateURLServiceFactory::GetForProfile(signed_in_profile());
+  ASSERT_TRUE(existing_template_url_service->GetDefaultSearchProvider());
+  EXPECT_NE(existing_template_url_service->GetDefaultSearchProvider()->url(),
+            source_dse.url());
+}
+
+TEST_F(DiceSignedInProfileCreatorTest,
+       CreateSetsChromeSigninUserChoiceWhenProvided) {
+  AccountInfo account_info =
+      identity_test_env()->MakeAccountAvailable("bob@example.com");
+
+  base::RunLoop loop;
+  std::unique_ptr<DiceSignedInProfileCreator> creator =
+      std::make_unique<DiceSignedInProfileCreator>(
+          profile(), account_info.GetAccountId(), std::vector<CoreAccountId>{},
+          kProfileTestName, profiles::GetPlaceholderAvatarIndex(),
+          base::BindOnce(&DiceSignedInProfileCreatorTest::OnProfileCreated,
+                         base::Unretained(this), loop.QuitClosure()),
+          signin_metrics::AccessPoint::kSigninInterceptFirstRunExperience,
+          ChromeSigninUserChoice::kSignin);
+  loop.Run();
+
+  ASSERT_TRUE(signed_in_profile());
+  EXPECT_EQ(
+      SigninPrefs(*signed_in_profile()->GetPrefs())
+          .GetChromeSigninInterceptionUserChoice(account_info.GetGaiaId()),
+      ChromeSigninUserChoice::kSignin);
+}
+
+TEST_F(DiceSignedInProfileCreatorTest,
+       CreateLeavesChromeSigninUserChoiceUnsetByDefault) {
+  AccountInfo account_info =
+      identity_test_env()->MakeAccountAvailable("bob@example.com");
+
+  base::RunLoop loop;
+  std::unique_ptr<DiceSignedInProfileCreator> creator =
+      std::make_unique<DiceSignedInProfileCreator>(
+          profile(), account_info.GetAccountId(), std::vector<CoreAccountId>{},
+          kProfileTestName, profiles::GetPlaceholderAvatarIndex(),
+          base::BindOnce(&DiceSignedInProfileCreatorTest::OnProfileCreated,
+                         base::Unretained(this), loop.QuitClosure()),
+          signin_metrics::AccessPoint::kSigninInterceptFirstRunExperience);
+  loop.Run();
+
+  ASSERT_TRUE(signed_in_profile());
+  EXPECT_EQ(
+      SigninPrefs(*signed_in_profile()->GetPrefs())
+          .GetChromeSigninInterceptionUserChoice(account_info.GetGaiaId()),
+      ChromeSigninUserChoice::kNoChoice);
 }
