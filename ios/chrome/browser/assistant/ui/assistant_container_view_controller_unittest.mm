@@ -995,4 +995,45 @@ TEST_F(AssistantContainerViewControllerTest,
               last_accessibility_argument_);
 }
 
+// Tests that the container accessibility identifier updates synchronously for
+// non-animated transitions, is cleared while an animation is in flight, and
+// updates once the animation completes.
+TEST_F(AssistantContainerViewControllerTest,
+       DefersDetentAccessibilityIdentifierUntilAnimationCompletes) {
+  [view_controller_ setDetents:{AssistantContainerDetent::kMinimized,
+                                AssistantContainerDetent::kMedium,
+                                AssistantContainerDetent::kLarge}];
+
+  [view_controller_ animateToDetent:AssistantContainerDetent::kMinimized
+                           duration:0.0
+                              curve:UIViewAnimationCurveEaseInOut];
+  EXPECT_NSEQ(kAssistantContainerDetentMinimizedIdentifier,
+              view_controller_.assistantContainerView.accessibilityIdentifier);
+
+  [view_controller_ animateToDetent:AssistantContainerDetent::kLarge
+                           duration:0.3
+                              curve:UIViewAnimationCurveEaseInOut];
+  EXPECT_TRUE(view_controller_.isAnimating);
+  EXPECT_EQ(nil,
+            view_controller_.assistantContainerView.accessibilityIdentifier);
+
+  view_controller_.isAnimating = NO;
+  EXPECT_NSEQ(kAssistantContainerDetentLargeIdentifier,
+              view_controller_.assistantContainerView.accessibilityIdentifier);
+
+  // A zero-duration detent update during an in-flight animation (e.g., initial
+  // presentation) keeps the identifier deferred until the animation completes.
+  view_controller_.isAnimating = YES;
+  [view_controller_ animateToDetent:AssistantContainerDetent::kMedium
+                           duration:0.0
+                              curve:UIViewAnimationCurveEaseInOut];
+  EXPECT_TRUE(view_controller_.isAnimating);
+  EXPECT_EQ(nil,
+            view_controller_.assistantContainerView.accessibilityIdentifier);
+
+  view_controller_.isAnimating = NO;
+  EXPECT_NSEQ(kAssistantContainerDetentMediumIdentifier,
+              view_controller_.assistantContainerView.accessibilityIdentifier);
+}
+
 }  // namespace

@@ -308,6 +308,15 @@ AccessibilityNotificationPoster DefaultAccessibilityNotificationPoster() {
 
   [self notifyDelegateOfDetentChangeIfNeeded:detentIdentifier];
 
+  // For zero-duration updates, apply the layout immediately without changing
+  // `isAnimating`, so an in-flight animation (such as initial presentation)
+  // keeps `isAnimating` YES until its own completion finishes.
+  if (duration <= 0) {
+    [self executeAlongsideAnimationWithPercentage:targetPercentage];
+    [self updateLayoutStateCutoutRadius];
+    return;
+  }
+
   // The shift converts an animation curve to animation options.
   // `UIViewAnimationOptionBeginFromCurrentState` ensures that if an animation
   // is already running, the new animation smoothly interrupts it from its
@@ -320,13 +329,6 @@ AccessibilityNotificationPoster DefaultAccessibilityNotificationPoster() {
         [_assistantContainerView.grabberButton accessibilityElementIsFocused];
   }
   self.isAnimating = YES;
-
-  if (duration <= 0) {
-    [self executeAlongsideAnimationWithPercentage:targetPercentage];
-    [self updateLayoutStateCutoutRadius];
-    [self didCompleteDetentAnimationWithDetent:detentIdentifier];
-    return;
-  }
 
   __weak __typeof(self) weakSelf = self;
   [UIView animateWithDuration:duration
@@ -565,6 +567,7 @@ AccessibilityNotificationPoster DefaultAccessibilityNotificationPoster() {
   }
   _isAnimating = isAnimating;
   [self updateInteractionEnabledState];
+  [self updateAccessibilityIdentifier];
 }
 
 - (UIView*)dimmingView {
@@ -730,9 +733,14 @@ AccessibilityNotificationPoster DefaultAccessibilityNotificationPoster() {
 }
 
 // Updates the accessibility identifier of the container view based on the
-// current detent.
+// current detent. Clears the identifier while animating so tests waiting on a
+// detent identifier do not interact before the transition settles.
 - (void)updateAccessibilityIdentifier {
   if (!_assistantContainerView) {
+    return;
+  }
+  if (self.isAnimating) {
+    _assistantContainerView.accessibilityIdentifier = nil;
     return;
   }
   AssistantContainerDetent detent =
