@@ -7,15 +7,19 @@
 #include <numeric>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <tuple>
 #include <utility>
 #include <vector>
 
 #include "base/functional/bind.h"
 #include "base/functional/callback.h"
+#include "base/i18n/rtl.h"
+#include "base/i18n/test/scoped_rtl_for_testing.h"
 #include "base/memory/weak_ptr.h"
 #include "base/run_loop.h"
 #include "base/strings/string_split.h"
+#include "base/strings/string_util.h"
 #include "base/strings/to_string.h"
 #include "base/test/bind.h"
 #include "base/test/metrics/histogram_tester.h"
@@ -58,6 +62,7 @@
 #include "third_party/skia/include/core/SkBitmap.h"
 #include "third_party/skia/include/core/SkColor.h"
 #include "ui/accessibility/ax_enums.mojom.h"
+#include "ui/base/interaction/element_identifier.h"
 #include "ui/base/interaction/element_tracker.h"
 #include "ui/base/l10n/l10n_util.h"
 #include "ui/base/models/image_model.h"
@@ -74,6 +79,8 @@
 #include "ui/gfx/geometry/size.h"
 #include "ui/gfx/image/image_skia.h"
 #include "ui/gfx/range/range.h"
+#include "ui/gfx/text_constants.h"
+#include "ui/gfx/text_elider.h"
 #include "ui/views/accessibility/ax_update_notifier.h"
 #include "ui/views/accessibility/view_accessibility.h"
 #include "ui/views/bubble/bubble_dialog_delegate_view.h"
@@ -81,6 +88,7 @@
 #include "ui/views/controls/button/button.h"
 #include "ui/views/controls/button/md_text_button.h"
 #include "ui/views/controls/image_view.h"
+#include "ui/views/controls/label.h"
 #include "ui/views/controls/textfield/textfield.h"
 #include "ui/views/focus/focus_manager.h"
 #include "ui/views/interaction/element_tracker_views.h"
@@ -188,8 +196,8 @@ class WebAppInstallDialogBrowserTest
   void ShowUi(const std::string& name) override {
     InstallOsType os_type = GetOsType();
     InstallDialogType dialog_type = GetDialogType();
-    auto install_info = WebAppInstallInfo::CreateWithStartUrlForTesting(
-        GURL("https://example.com"));
+    auto install_info =
+        WebAppInstallInfo::CreateWithStartUrlForTesting(start_url_);
     install_info->title = u"Test App";
     auto icon = ::shortcuts::GenerateBitmap(kIconSize, u"A");
     install_info->icon_bitmaps.any[kIconSize] = icon;
@@ -214,7 +222,7 @@ class WebAppInstallDialogBrowserTest
       folder_image_model = ui::ImageModel::FromVectorIcon(
           vector_icons::kFolderChromeRefreshOldIcon, ui::kColorIcon,
           kLargeImageSize);
-      folder_label = u"Test Folder";
+      folder_label = folder_label_override_.value_or(u"Test Folder");
     }
 
     delegate_ = WebAppInstallFlowDialogDelegate::Show(
@@ -336,6 +344,8 @@ class WebAppInstallDialogBrowserTest
   TestWebAppScreenshotFetcher screenshot_fetcher_;
   base::WeakPtr<views::Widget> widget_ = nullptr;
   base::WeakPtr<WebAppInstallFlowDialogDelegate> delegate_ = nullptr;
+  GURL start_url_{"https://example.com"};
+  std::optional<std::u16string> folder_label_override_;
 
  private:
   base::test::ScopedFeatureList feature_list_;
@@ -1270,5 +1280,182 @@ IN_PROC_BROWSER_TEST_F(WebAppInstallDialogBehaviorTest,
 }
 
 }  // namespace
+
+// Regression tests for origin formatting, directionality, and elision in the
+// install options step (crbug.com/578335203). Kept as a separate fixture from
+// `WebAppInstallDialogBrowserTest` so it does not match the Skia Gold CI
+// filter.
+class WebAppInstallDialogOriginTest : public WebAppInstallDialogBrowserTest {
+ protected:
+  views::Label* GetOriginLabel(ui::ElementIdentifier id) {
+    EXPECT_TRUE(widget_);
+    if (!widget_) {
+      return nullptr;
+    }
+    widget_->LayoutRootViewIfNecessary();
+    views::Label* origin_label =
+        views::ElementTrackerViews::GetInstance()
+            ->GetFirstMatchingViewAs<views::Label>(
+                id,
+                views::ElementTrackerViews::GetContextForWidget(widget_.get()),
+                /*require_visible=*/true);
+    EXPECT_NE(origin_label, nullptr);
+    return origin_label;
+  }
+
+  void ExpectOriginLabel(views::Label* label,
+                         std::u16string_view expected_text) {
+    ASSERT_NE(label, nullptr);
+    EXPECT_EQ(label->GetText(), expected_text);
+    EXPECT_EQ(label->GetDirectionalityMode(),
+              gfx::DirectionalityMode::DIRECTIONALITY_AS_URL);
+    EXPECT_EQ(label->GetTextDirectionForTesting(), base::i18n::LEFT_TO_RIGHT);
+    EXPECT_EQ(label->GetElideBehavior(), gfx::ELIDE_HEAD);
+    EXPECT_FALSE(label->GetMultiLine());
+  }
+
+  void ExpectOptionsLayoutWithinDialogBounds(views::Label* origin_label) {
+    ASSERT_TRUE(widget_);
+    ASSERT_NE(origin_label, nullptr);
+    widget_->LayoutRootViewIfNecessary();
+
+    views::View* options_view =
+        views::ElementTrackerViews::GetInstance()->GetFirstMatchingView(
+            WebAppInstallFlowDialogDelegate::kOptionsViewId,
+            views::ElementTrackerViews::GetContextForWidget(widget_.get()),
+            /*require_visible=*/true);
+    ASSERT_NE(options_view, nullptr);
+
+    EXPECT_LE(origin_label->width(),
+              WebAppInstallOptionsView::kMaxColumnLabelWidth);
+    ASSERT_FALSE(options_view->children().empty());
+    views::View* row_view = options_view->children().front();
+    ASSERT_EQ(row_view->children().size(), 3u);
+    EXPECT_TRUE(options_view->GetContentsBounds().Contains(row_view->bounds()));
+    for (const views::View* child : row_view->children()) {
+      EXPECT_EQ(child->GetVisibleBounds(), child->GetLocalBounds());
+    }
+  }
+
+  void CloseDialog() {
+    ASSERT_TRUE(widget_);
+    views::test::WidgetDestroyedWaiter destruction_waiter(widget_.get());
+    widget_->widget_delegate()->AsDialogDelegate()->CancelDialog();
+    destruction_waiter.Wait();
+    widget_.reset();
+    delegate_.reset();
+  }
+};
+
+IN_PROC_BROWSER_TEST_P(WebAppInstallDialogOriginTest,
+                       DistinctRtlIdnOriginsInInstallOptions) {
+  // Distinct RTL IDN origins must render as distinct punycode strings.
+  start_url_ = GURL("https://xn--ngbc5azd.eg/launch");
+  ShowUi("InstallOptions");
+  views::Label* origin_label_a =
+      GetOriginLabel(WebAppInstallOptionsView::kOriginLabelId);
+  ASSERT_NE(origin_label_a, nullptr);
+  ExpectOriginLabel(origin_label_a, u"xn--ngbc5azd.eg");
+  const std::u16string display_text_a(
+      origin_label_a->GetDisplayTextForTesting());
+  EXPECT_EQ(display_text_a, u"xn--ngbc5azd.eg");
+  ExpectOptionsLayoutWithinDialogBounds(origin_label_a);
+  CloseDialog();
+
+  start_url_ = GURL("https://eg.xn--ngbc5azd/launch");
+  ShowUi("InstallOptions");
+  views::Label* origin_label_b =
+      GetOriginLabel(WebAppInstallOptionsView::kOriginLabelId);
+  ASSERT_NE(origin_label_b, nullptr);
+  ExpectOriginLabel(origin_label_b, u"eg.xn--ngbc5azd");
+  const std::u16string display_text_b(
+      origin_label_b->GetDisplayTextForTesting());
+  EXPECT_EQ(display_text_b, u"eg.xn--ngbc5azd");
+  EXPECT_NE(display_text_a, display_text_b);
+  ExpectOptionsLayoutWithinDialogBounds(origin_label_b);
+  CloseDialog();
+
+  // Multi-label mixed-RTL origin in an RTL UI locale: verify Intro and
+  // InstallOptions keep LTR URL directionality and head-elide to preserve the
+  // trailing registrable domain.
+  base::i18n::ScopedRTLForTesting rtl_for_testing(/*rtl=*/true);
+  ASSERT_TRUE(base::i18n::IsRTL());
+
+  start_url_ =
+      GURL("https://xn--mgb.google.com.xn--mgb.yen.summa.sbs/webapp.html");
+  ShowUi("Intro");
+  ExpectOriginLabel(GetOriginLabel(kSimpleInstallDialogAppInfoLabel),
+                    u"xn--mgb.google.com.xn--mgb.yen.summa.sbs");
+
+  ASSERT_TRUE(widget_);
+  widget_->widget_delegate()->AsDialogDelegate()->AcceptDialog();
+
+  views::Label* mixed_rtl_label =
+      GetOriginLabel(WebAppInstallOptionsView::kOriginLabelId);
+  ASSERT_NE(mixed_rtl_label, nullptr);
+  ExpectOriginLabel(mixed_rtl_label,
+                    u"xn--mgb.google.com.xn--mgb.yen.summa.sbs");
+  const std::u16string_view mixed_rtl_display =
+      mixed_rtl_label->GetDisplayTextForTesting();
+  EXPECT_TRUE(base::StartsWith(mixed_rtl_display, gfx::kEllipsisUTF16));
+  EXPECT_TRUE(base::EndsWith(mixed_rtl_display, u"summa.sbs"));
+  ExpectOptionsLayoutWithinDialogBounds(mixed_rtl_label);
+  CloseDialog();
+}
+
+IN_PROC_BROWSER_TEST_P(WebAppInstallDialogOriginTest,
+                       LongHostHeadElisionInInstallOptions) {
+  // Long subdomain paired with a long localized Mac folder label must
+  // head-elide while keeping all three columns within dialog bounds.
+  folder_label_override_ = u"Aplicativos Canary do Google Chrome";
+  start_url_ = GURL(
+      "https://"
+      "aaaaaaaaaaaaaaaaaaaaa-accounts-google-com-aaaaaaaaaaaaaaaaaaaaa."
+      "attacker-evil.test/app");
+  ShowUi("InstallOptions");
+  views::Label* long_subdomain_label =
+      GetOriginLabel(WebAppInstallOptionsView::kOriginLabelId);
+  ASSERT_NE(long_subdomain_label, nullptr);
+  ExpectOriginLabel(
+      long_subdomain_label,
+      u"aaaaaaaaaaaaaaaaaaaaa-accounts-google-com-aaaaaaaaaaaaaaaaaaaaa."
+      u"attacker-evil.test");
+  const std::u16string_view long_subdomain_display =
+      long_subdomain_label->GetDisplayTextForTesting();
+  EXPECT_TRUE(base::StartsWith(long_subdomain_display, gfx::kEllipsisUTF16));
+  EXPECT_TRUE(base::EndsWith(long_subdomain_display, u"attacker-evil.test"));
+  ExpectOptionsLayoutWithinDialogBounds(long_subdomain_label);
+  folder_label_override_.reset();
+  CloseDialog();
+
+  // Long 63-char single-label domain must head-elide to preserve the TLD.
+  start_url_ = GURL(
+      "https://"
+      "accounts-google-com-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.com/app");
+  ShowUi("InstallOptions");
+  views::Label* single_label_domain =
+      GetOriginLabel(WebAppInstallOptionsView::kOriginLabelId);
+  ASSERT_NE(single_label_domain, nullptr);
+  ExpectOriginLabel(
+      single_label_domain,
+      u"accounts-google-com-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.com");
+  const std::u16string_view single_label_display =
+      single_label_domain->GetDisplayTextForTesting();
+  EXPECT_TRUE(base::StartsWith(single_label_display, gfx::kEllipsisUTF16));
+  EXPECT_TRUE(base::EndsWith(single_label_display, u".com"));
+  ExpectOptionsLayoutWithinDialogBounds(single_label_domain);
+  CloseDialog();
+}
+
+INSTANTIATE_TEST_SUITE_P(
+    /* prefix */,
+    WebAppInstallDialogOriginTest,
+    testing::Combine(testing::Values(InstallOsType::kCros, InstallOsType::kMac),
+                     testing::Values(InstallDialogType::kSimple)),
+    [](const testing::TestParamInfo<WebAppInstallDialogTestParams>& info) {
+      std::string os_type = base::ToString(std::get<0>(info.param));
+      std::string dialog_type = base::ToString(std::get<1>(info.param));
+      return os_type + "_" + dialog_type;
+    });
 
 }  // namespace web_app

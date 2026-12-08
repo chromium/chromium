@@ -5,17 +5,18 @@
 #include "chrome/browser/ui/views/web_apps/web_app_install_options_view.h"
 
 #include <memory>
+#include <utility>
 
 #include "base/feature_list.h"
 #include "base/memory/ptr_util.h"
 #include "chrome/app/vector_icons/vector_icons.h"
 #include "chrome/browser/ui/views/chrome_typography.h"
 #include "chrome/browser/ui/views/web_apps/web_app_install_flow_dialog_delegate.h"
+#include "chrome/browser/ui/views/web_apps/web_app_views_utils.h"
 #include "chrome/browser/web_applications/icons/icon_masker.h"
 #include "chrome/common/chrome_features.h"
 #include "chrome/grit/browser_resources.h"
 #include "chrome/grit/generated_resources.h"
-#include "components/url_formatter/elide_url.h"
 #include "components/vector_icons/vector_icons.h"
 #include "third_party/skia/include/core/SkBitmap.h"
 #include "ui/base/l10n/l10n_util.h"
@@ -30,7 +31,7 @@
 #include "ui/gfx/image/image_skia.h"
 #include "ui/gfx/image/image_skia_operations.h"
 #include "ui/gfx/shadow_value.h"
-#include "ui/gfx/text_elider.h"
+#include "ui/gfx/text_constants.h"
 #include "ui/views/border.h"
 #include "ui/views/controls/button/checkbox.h"
 #include "ui/views/controls/image_view.h"
@@ -41,11 +42,11 @@
 #include "ui/views/view.h"
 #include "ui/views/view_class_properties.h"
 #include "url/gurl.h"
-#include "url/origin.h"
 
 namespace web_app {
 
 DEFINE_CLASS_ELEMENT_IDENTIFIER_VALUE(WebAppInstallOptionsView, kViewId);
+DEFINE_CLASS_ELEMENT_IDENTIFIER_VALUE(WebAppInstallOptionsView, kOriginLabelId);
 DEFINE_CLASS_ELEMENT_IDENTIFIER_VALUE(WebAppInstallOptionsView,
                                       kCreateShortcutCheckboxId);
 DEFINE_CLASS_ELEMENT_IDENTIFIER_VALUE(WebAppInstallOptionsView,
@@ -103,7 +104,9 @@ views::Builder<views::BoxLayoutView> CreateIconWithLabelView(
   auto label_builder = views::Builder<views::Label>()
                            .SetText(label_text)
                            .SetTextContext(CONTEXT_DIALOG_BODY_TEXT_SMALL)
-                           .SetTextStyle(views::style::STYLE_SECONDARY);
+                           .SetTextStyle(views::style::STYLE_SECONDARY)
+                           .SetMaximumWidthSingleLine(
+                               WebAppInstallOptionsView::kMaxColumnLabelWidth);
 
   return views::Builder<views::BoxLayoutView>()
       .SetOrientation(views::BoxLayout::Orientation::kVertical)
@@ -126,15 +129,14 @@ views::Builder<views::BoxLayoutView> CreateIconWithUrlView(
     image_builder.CopyAddressTo(icon_view_out);
   }
 
-  const gfx::FontList& font_list = views::TypographyProvider::Get().GetFont(
-      CONTEXT_DIALOG_BODY_TEXT_SMALL, views::style::STYLE_SECONDARY);
-  std::u16string display_text =
-      url_formatter::ElideHost(start_url, font_list, image_size.width());
-
-  auto label_builder = views::Builder<views::Label>()
-                           .SetText(display_text)
-                           .SetTextContext(CONTEXT_DIALOG_BODY_TEXT_SMALL)
-                           .SetTextStyle(views::style::STYLE_SECONDARY);
+  auto label_builder =
+      views::Builder<views::Label>(
+          CreateOriginLabelFromStartUrl(start_url, /*is_primary_text=*/false))
+          .SetHorizontalAlignment(gfx::ALIGN_CENTER)
+          .SetMaximumWidthSingleLine(
+              WebAppInstallOptionsView::kMaxColumnLabelWidth)
+          .SetProperty(views::kElementIdentifierKey,
+                       WebAppInstallOptionsView::kOriginLabelId);
 
   return views::Builder<views::BoxLayoutView>()
       .SetOrientation(views::BoxLayout::Orientation::kVertical)

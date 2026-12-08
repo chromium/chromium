@@ -30,8 +30,16 @@ class WebAppInstallOptionsView : public views::View {
   METADATA_HEADER(WebAppInstallOptionsView, views::View)
  public:
   DECLARE_CLASS_ELEMENT_IDENTIFIER_VALUE(kViewId);
+  DECLARE_CLASS_ELEMENT_IDENTIFIER_VALUE(kOriginLabelId);
   DECLARE_CLASS_ELEMENT_IDENTIFIER_VALUE(kCreateShortcutCheckboxId);
   DECLARE_CLASS_ELEMENT_IDENTIFIER_VALUE(kPinToTaskbarCheckboxId);
+
+  // Maximum single-line width for each icon label in the 3-column horizontal
+  // row (app icon/origin, arrow, launcher/folder). Derived from the 448dp
+  // modal dialog budget: 448dp - 40dp (INSETS_DIALOG) - 20dp (view insets) =
+  // 388dp; minus 64dp (Mac arrow) and 2 * 16dp
+  // (DISTANCE_RELATED_CONTROL_HORIZONTAL) = 292dp / 2 = 146dp per column.
+  static constexpr int kMaxColumnLabelWidth = 146;
 
   // Encapsulates the parameters required to construct a
   // WebAppInstallOptionsView.

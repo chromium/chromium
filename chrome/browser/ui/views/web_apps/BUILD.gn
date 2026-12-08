@@ -462,13 +462,13 @@ source_set("web_app_install_options_view") {
     "//url",
   ]
   deps = [
+    ":web_apps",
     "//chrome/app:generated_resources",
     "//chrome/app/vector_icons",
     "//chrome/browser:resources",
     "//chrome/browser/ui/views:layout_provider",
     "//chrome/browser/web_applications",
     "//chrome/common:chrome_features",
-    "//components/url_formatter",
     "//components/vector_icons",
     "//skia",
     "//ui/base/metadata",

@@ -44,7 +44,8 @@ std::unique_ptr<views::Label> CreateOriginLabelFromStartUrl(
           url_formatter::SchemeDisplay::OMIT_HTTP_AND_HTTPS),
       CONTEXT_DIALOG_BODY_TEXT_SMALL,
       is_primary_text ? views::style::STYLE_PRIMARY
-                      : views::style::STYLE_SECONDARY);
+                      : views::style::STYLE_SECONDARY,
+      gfx::DirectionalityMode::DIRECTIONALITY_AS_URL);
 
   origin_label->SetHorizontalAlignment(gfx::ALIGN_LEFT);
 
