@@ -52,6 +52,8 @@ class WEB_ENGINE_EXPORT WebEngineContentBrowserClient final
       const std::optional<url::Origin>& request_initiator_origin,
       NonNetworkURLLoaderFactoryMap* factories) override;
   bool ShouldEnableStrictSiteIsolation() override;
+  bool IsClipboardPasteAllowed(
+      content::RenderFrameHost* render_frame_host) override;
   void AppendExtraCommandLineSwitches(base::CommandLine* command_line,
                                       int child_process_id) override;
   base::i18n::LanguageTag GetApplicationLocale() override;

@@ -31,6 +31,8 @@
 #include "content/public/browser/navigation_handle.h"
 #include "content/public/browser/navigation_throttle_registry.h"
 #include "content/public/browser/network_service_instance.h"
+#include "content/public/browser/render_frame_host.h"
+#include "content/public/browser/web_contents.h"
 #include "content/public/common/content_switches.h"
 #include "fuchsia_web/common/fuchsia_dir_scheme.h"
 #include "fuchsia_web/common/init_logging.h"
@@ -276,6 +278,17 @@ bool WebEngineContentBrowserClient::ShouldEnableStrictSiteIsolation() {
   static bool enable_strict_isolation =
       base::FeatureList::IsEnabled(kSitePerProcess);
   return enable_strict_isolation;
+}
+
+bool WebEngineContentBrowserClient::IsClipboardPasteAllowed(
+    content::RenderFrameHost* render_frame_host) {
+  // Require browser-observed recent user interaction, mirroring the first
+  // prong of ChromeContentBrowserClient::IsClipboardPasteAllowed(). WebEngine
+  // has no CLIPBOARD_READ_WRITE grant flow, so there is no permission-based
+  // prong to mirror.
+  content::WebContents* web_contents =
+      content::WebContents::FromRenderFrameHost(render_frame_host);
+  return web_contents && web_contents->HasRecentInteraction();
 }
 
 void WebEngineContentBrowserClient::AppendExtraCommandLineSwitches(

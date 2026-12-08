@@ -554,6 +554,7 @@ test("web_engine_browsertests") {
     "browser/accessibility_browsertest.cc",
     "browser/autoplay_browsertest.cc",
     "browser/client_hints_browsertest.cc",
+    "browser/clipboard_browsertest.cc",
     "browser/content_directory_browsertest.cc",
     "browser/context_impl_browsertest.cc",
     "browser/fake_navigation_policy_provider.cc",
