@@ -67,16 +67,18 @@ void WorkerDevToolsManager::WorkerCreated(
       parent_id = frame_devtools_host->GetId();
     }
   }
-  hosts_[host] = base::MakeRefCounted<DedicatedWorkerDevToolsAgentHost>(
+  auto agent_host = base::MakeRefCounted<DedicatedWorkerDevToolsAgentHost>(
       process_id,
       /*url=*/GURL(), /*name=*/"", host->GetToken().value(), parent_id,
       parent_frame_id,
       /*destroyed_callback=*/base::DoNothing());
+  hosts_[host] = agent_host;
   base::UmaHistogramCounts1000("Worker.DevTools.AgentHost.Size", hosts_.size());
 
   devtools_instrumentation::ThrottleWorkerMainScriptFetch(
-      host->GetToken().value(), ancestor_render_frame_host_id,
-      std::move(throttle_handle));
+      agent_host.get(),
+      parent_worker_host ? GetDevToolsHost(parent_worker_host) : nullptr,
+      ancestor_render_frame_host_id, std::move(throttle_handle));
 }
 
 void WorkerDevToolsManager::WorkerDestroyed(const DedicatedWorkerHost* host) {

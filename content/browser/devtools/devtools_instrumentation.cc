@@ -58,6 +58,7 @@
 #include "content/public/browser/file_select_listener.h"
 #include "devtools_agent_host_impl.h"
 #include "devtools_instrumentation.h"
+#include "ipc/constants.mojom.h"
 #include "mojo/public/cpp/bindings/pending_remote.h"
 #include "net/base/features.h"
 #include "net/base/load_flags.h"
@@ -1695,12 +1696,10 @@ void ThrottleServiceWorkerMainScriptFetch(
 }
 
 void ThrottleWorkerMainScriptFetch(
-    const base::UnguessableToken& devtools_worker_token,
+    DedicatedWorkerDevToolsAgentHost* agent_host,
+    DedicatedWorkerDevToolsAgentHost* parent_worker_agent_host,
     const GlobalRenderFrameHostId& ancestor_render_frame_host_id,
     scoped_refptr<DevToolsThrottleHandle> throttle_handle) {
-  DedicatedWorkerDevToolsAgentHost* agent_host =
-      WorkerDevToolsManager::GetInstance().GetDevToolsHostFromToken(
-          devtools_worker_token);
   if (!agent_host) {
     return;
   }
@@ -1715,14 +1714,12 @@ void ThrottleWorkerMainScriptFetch(
   DispatchToAgents(ftn, &protocol::TargetHandler::AddWorkerThrottle, agent_host,
                    throttle_handle);
 
-  if (agent_host->GetParentId() !=
-      ftn->current_frame_host()->GetDevToolsFrameToken().ToString()) {
-    if (auto parent_host =
-            DevToolsAgentHostImpl::GetForId(agent_host->GetParentId())) {
-      DispatchToAgents(parent_host.get(),
-                       &protocol::TargetHandler::AddWorkerThrottle, agent_host,
-                       throttle_handle);
-    }
+  // Use the agent host of the parent worker that the browser holds. Do not
+  // find the parent worker by its ID in the global agent host map.
+  if (parent_worker_agent_host) {
+    DispatchToAgents(parent_worker_agent_host,
+                     &protocol::TargetHandler::AddWorkerThrottle, agent_host,
+                     throttle_handle);
   }
 }
 
@@ -1894,11 +1891,34 @@ void ApplyExtraHeadersForWebSocket(
       apply_overrides(GetDevToolsAgentHostForNetworkOverrides(ftn));
     }
   }
-  if (devtools_worker_token && !devtools_worker_token->is_empty()) {
-    scoped_refptr<DevToolsAgentHostImpl> worker_agent_host =
-        DevToolsAgentHostImpl::GetForId(devtools_worker_token->ToString());
-    apply_overrides(worker_agent_host.get());
+  if (!devtools_worker_token || devtools_worker_token->is_empty()) {
+    return;
   }
+  // `frame_id` identifies the type of the worker. See the declaration. Find a
+  // worker only among the workers of its type. The renderer chooses the token
+  // of a dedicated worker, so that token can be equal to the token of a shared
+  // worker or of a service worker, and to the ID of another agent host.
+  if (frame_id.frame_routing_id != IPC::mojom::kRoutingIdNone) {
+    // A dedicated worker. Find it in the browser-owned WorkerDevToolsManager
+    // and not in the global agent host map.
+    apply_overrides(
+        WorkerDevToolsManager::GetInstance().GetDevToolsHostFromToken(
+            *devtools_worker_token));
+    return;
+  }
+  // A shared worker or a service worker. Its token is the ID of its agent
+  // host. Do not apply the overrides of an agent host of a different type.
+  scoped_refptr<DevToolsAgentHostImpl> worker_agent_host =
+      DevToolsAgentHostImpl::GetForId(devtools_worker_token->ToString());
+  if (!worker_agent_host) {
+    return;
+  }
+  const std::string type = worker_agent_host->GetType();
+  if (type != DevToolsAgentHost::kTypeSharedWorker &&
+      type != DevToolsAgentHost::kTypeServiceWorker) {
+    return;
+  }
+  apply_overrides(worker_agent_host.get());
 }
 
 DevtoolsOverriddenOutputParams ApplyNetworkRequestOverrides(
@@ -2193,16 +2213,36 @@ WillCreateURLLoaderFactoryParams::ForSharedWorker(SharedWorkerHost* host) {
 
 WillCreateURLLoaderFactoryParams
 WillCreateURLLoaderFactoryParams::ForWorkerMainScript(
-    DevToolsAgentHostImpl* agent_host,
+    network::mojom::RequestDestination request_destination,
+    const DedicatedWorkerHost* creator_worker,
     const base::UnguessableToken& worker_token,
     RenderFrameHostImpl& ancestor_render_frame_host) {
-  if (agent_host &&
-      agent_host->GetParentId() !=
-          ancestor_render_frame_host.GetDevToolsFrameToken().ToString()) {
-    if (auto parent_host =
-            DevToolsAgentHostImpl::GetForId(agent_host->GetParentId())) {
+  // Use the agent host of the parent worker that the browser holds. Do not
+  // find the parent worker by its ID in the global agent host map.
+  if (creator_worker) {
+    if (DedicatedWorkerDevToolsAgentHost* parent_host =
+            DedicatedWorkerDevToolsAgentHost::GetFor(creator_worker)) {
       return WillCreateURLLoaderFactoryParams(
-          parent_host.get(), worker_token,
+          parent_host, worker_token,
+          ancestor_render_frame_host.GetProcess()->GetDeprecatedID(),
+          ancestor_render_frame_host.GetProcess()->GetStoragePartition());
+    }
+  }
+  // The agent host of a frame that is not a local root is the agent host of
+  // its local root. For a dedicated worker of such a frame, use that agent host
+  // with the worker token. A shared worker always uses the parameters of the
+  // frame.
+  // A dedicated worker of a local root uses the frame token (see below), so
+  // the token is different for the two types of frame. This difference is
+  // existing behavior and not a goal. This function keeps it.
+  const bool is_dedicated_worker =
+      request_destination == network::mojom::RequestDestination::kWorker;
+  if (is_dedicated_worker && !creator_worker &&
+      !ancestor_render_frame_host.is_local_root()) {
+    if (DevToolsAgentHostImpl* local_root_host =
+            RenderFrameDevToolsAgentHost::GetFor(&ancestor_render_frame_host)) {
+      return WillCreateURLLoaderFactoryParams(
+          local_root_host, worker_token,
           ancestor_render_frame_host.GetProcess()->GetDeprecatedID(),
           ancestor_render_frame_host.GetProcess()->GetStoragePartition());
     }

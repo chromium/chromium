@@ -284,7 +284,6 @@ void WorkerScriptFetcher::CreateAndStart(
     scoped_refptr<network::SharedURLLoaderFactory> url_loader_factory_override,
     StoragePartitionImpl* storage_partition,
     const std::string& storage_domain,
-    DevToolsAgentHostImpl* devtools_agent_host,
     const base::UnguessableToken& devtools_worker_token,
     bool require_cross_site_request_for_cookies,
     net::StorageAccessApiStatus storage_access_api_status,
@@ -295,7 +294,6 @@ void WorkerScriptFetcher::CreateAndStart(
   CHECK_CURRENTLY_ON(BrowserThread::UI, base::NotFatalUntil::M160);
   CHECK(client_security_state, base::NotFatalUntil::M160);
   CHECK(storage_partition, base::NotFatalUntil::M160);
-  CHECK(devtools_agent_host, base::NotFatalUntil::M160);
   DCHECK(request_destination == network::mojom::RequestDestination::kWorker ||
          request_destination ==
              network::mojom::RequestDestination::kSharedWorker)
@@ -431,16 +429,16 @@ void WorkerScriptFetcher::CreateAndStart(
   WorkerScriptFetcher::CreateScriptLoader(
       worker_process_id, worker_token, request_initiator_storage_key,
       initial_request_url, ancestor_render_frame_host,
-      creator_render_frame_host, trusted_isolation_info,
+      creator_render_frame_host, creator_worker, trusted_isolation_info,
       std::move(client_security_state), std::move(resource_request),
       std::move(factory_bundle_for_browser),
       std::move(subresource_loader_factories),
       std::move(service_worker_context), service_worker_handle,
       std::move(blob_url_loader_factory),
-      std::move(url_loader_factory_override), devtools_agent_host,
-      devtools_worker_token, require_cross_site_request_for_cookies,
-      worker_network_restrictions_id, creator_network_restrictions_id,
-      std::move(creator_policies), std::move(callback));
+      std::move(url_loader_factory_override), devtools_worker_token,
+      require_cross_site_request_for_cookies, worker_network_restrictions_id,
+      creator_network_restrictions_id, std::move(creator_policies),
+      std::move(callback));
 }
 
 void WorkerScriptFetcher::CreateScriptLoader(
@@ -450,6 +448,7 @@ void WorkerScriptFetcher::CreateScriptLoader(
     const GURL& initial_request_url,
     RenderFrameHostImpl& ancestor_render_frame_host,
     RenderFrameHostImpl* creator_render_frame_host,
+    const DedicatedWorkerHost* creator_worker,
     const net::IsolationInfo& trusted_isolation_info,
     network::mojom::ClientSecurityStatePtr client_security_state,
     std::unique_ptr<network::ResourceRequest> resource_request,
@@ -461,7 +460,6 @@ void WorkerScriptFetcher::CreateScriptLoader(
     ServiceWorkerMainResourceHandle* service_worker_handle,
     scoped_refptr<network::SharedURLLoaderFactory> blob_url_loader_factory,
     scoped_refptr<network::SharedURLLoaderFactory> url_loader_factory_override,
-    DevToolsAgentHostImpl* devtools_agent_host,
     const base::UnguessableToken& devtools_worker_token,
     bool require_cross_site_request_for_cookies,
     const base::UnguessableToken& worker_network_restrictions_id,
@@ -469,7 +467,6 @@ void WorkerScriptFetcher::CreateScriptLoader(
     std::optional<PolicyContainerPolicies> creator_policies,
     WorkerScriptFetcher::CompletionCallback callback) {
   CHECK_CURRENTLY_ON(BrowserThread::UI, base::NotFatalUntil::M160);
-  CHECK(devtools_agent_host, base::NotFatalUntil::M160);
   CHECK(client_security_state, base::NotFatalUntil::M160);
   TRACE_EVENT("loading", "WorkerScriptFetcher::CreateScriptLoader");
 
@@ -560,7 +557,8 @@ void WorkerScriptFetcher::CreateScriptLoader(
             factory_process->GetDeprecatedID(), request_initiator,
             net::IsolationInfo(), source_id, &bypass_redirect_checks),
         devtools_instrumentation::WillCreateURLLoaderFactoryParams::
-            ForWorkerMainScript(devtools_agent_host, devtools_worker_token,
+            ForWorkerMainScript(resource_request->destination, creator_worker,
+                                devtools_worker_token,
                                 ancestor_render_frame_host));
 
     factory_bundle_for_browser_info->set_bypass_redirect_checks(

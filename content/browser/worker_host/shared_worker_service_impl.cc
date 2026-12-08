@@ -23,7 +23,6 @@
 #include "base/timer/elapsed_timer.h"
 #include "content/browser/agent_cluster_key.h"
 #include "content/browser/cross_origin_storage/cross_origin_storage_types.h"
-#include "content/browser/devtools/shared_worker_devtools_agent_host.h"
 #include "content/browser/isolated_origin_util.h"
 #include "content/browser/isolation_context.h"
 #include "content/browser/loader/file_url_loader_factory.h"
@@ -846,8 +845,7 @@ SharedWorkerHost* SharedWorkerServiceImpl::CreateWorker(
       network::mojom::RequestDestination::kSharedWorker, file_url_support,
       service_worker_context_, service_worker_handle_raw,
       std::move(blob_url_loader_factory), url_loader_factory_override_,
-      storage_partition_, storage_domain,
-      SharedWorkerDevToolsAgentHost::GetFor(host), host->GetDevToolsToken(),
+      storage_partition_, storage_domain, host->GetDevToolsToken(),
       host->RequiresCrossSiteRequestForCookies(), storage_access_api_status,
       host->network_restrictions_id(), creator.GetNetworkRestrictionsID(),
       host->creator_policies().Clone(),

@@ -1,0 +1,6 @@
+Tests the frameId of Fetch.requestPaused for the main script of a worker.
+Dedicated worker of the main frame: main frame
+Dedicated worker of the child frame: worker target
+Shared worker of the main frame: main frame
+Shared worker of the child frame: child frame
+

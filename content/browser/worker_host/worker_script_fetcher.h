@@ -47,7 +47,6 @@ inline bool IsSandboxedToOpaqueOrigin(const PolicyContainerPolicies& policies) {
   return (policies.sandbox_flags & network::mojom::WebSandboxFlags::kOrigin) ==
          network::mojom::WebSandboxFlags::kOrigin;
 }
-class DevToolsAgentHostImpl;
 class RenderFrameHostImpl;
 class ServiceWorkerContextWrapper;
 class ServiceWorkerMainResourceHandle;
@@ -153,7 +152,6 @@ class WorkerScriptFetcher : public network::mojom::URLLoaderClient {
           url_loader_factory_override,
       StoragePartitionImpl* storage_partition,
       const std::string& storage_domain,
-      DevToolsAgentHostImpl* devtools_agent_host,
       const base::UnguessableToken& devtools_worker_token,
       bool require_cross_site_request_for_cookies,
       net::StorageAccessApiStatus storage_access_api_status,
@@ -221,6 +219,7 @@ class WorkerScriptFetcher : public network::mojom::URLLoaderClient {
       const GURL& initial_request_url,
       RenderFrameHostImpl& ancestor_render_frame_host,
       RenderFrameHostImpl* creator_render_frame_host,
+      const DedicatedWorkerHost* creator_worker,
       const net::IsolationInfo& trusted_isolation_info,
       network::mojom::ClientSecurityStatePtr client_security_state,
       std::unique_ptr<network::ResourceRequest> resource_request,
@@ -233,7 +232,6 @@ class WorkerScriptFetcher : public network::mojom::URLLoaderClient {
       scoped_refptr<network::SharedURLLoaderFactory> blob_url_loader_factory,
       scoped_refptr<network::SharedURLLoaderFactory>
           url_loader_factory_override,
-      DevToolsAgentHostImpl* devtools_agent_host,
       const base::UnguessableToken& devtools_worker_token,
       bool require_cross_site_request_for_cookies,
       const base::UnguessableToken& worker_network_restrictions_id,

@@ -1,0 +1,7 @@
+Tests Fetch.requestPaused and the parent worker session for the main script of a nested dedicated worker.
+Parent worker session got Network.requestWillBeSent
+Header of the parent worker session: parent-worker-value
+Nested worker target type: worker
+Parent of the nested worker is the parent worker: true
+frameId of Fetch.requestPaused is the nested worker: true
+

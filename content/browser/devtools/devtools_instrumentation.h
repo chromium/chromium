@@ -85,6 +85,7 @@ namespace content {
 class BackForwardCacheCanStoreDocumentResult;
 class BackForwardCacheCanStoreTreeResult;
 class BrowserContext;
+class DedicatedWorkerDevToolsAgentHost;
 class DedicatedWorkerHost;
 class DevToolsAgentHostImpl;
 class FileSelectListener;
@@ -162,7 +163,12 @@ DevtoolsOverriddenOutputParams ApplyEmulationOverrides(
 // handshake request. This is needed because WebSocket connections bypass the
 // normal URLLoader path where ApplyNetworkRequestOverrides is called.
 // Headers are only applied by sessions whose client may attach to `url`.
-void ApplyExtraHeadersForWebSocket(
+// The arguments are those of WebSocketConnectorImpl:
+// - Frame: `frame_id` is the frame, and `devtools_worker_token` is nullopt.
+// - Dedicated worker: `frame_id` is the ancestor frame.
+// - Shared worker or service worker: the frame routing ID of `frame_id` is
+//   IPC::mojom::kRoutingIdNone.
+CONTENT_EXPORT void ApplyExtraHeadersForWebSocket(
     const GlobalRenderFrameHostId& frame_id,
     const std::optional<base::UnguessableToken>& devtools_worker_token,
     const GURL& url,
@@ -194,8 +200,12 @@ class WillCreateURLLoaderFactoryParams final {
   static std::optional<WillCreateURLLoaderFactoryParams> ForSharedWorker(
       SharedWorkerHost* host);
 
+  // `request_destination` is kWorker for a dedicated worker and kSharedWorker
+  // for a shared worker. `creator_worker` is the parent dedicated worker of a
+  // nested dedicated worker. It is null for all other workers.
   static WillCreateURLLoaderFactoryParams ForWorkerMainScript(
-      DevToolsAgentHostImpl* agent_host,
+      network::mojom::RequestDestination request_destination,
+      const DedicatedWorkerHost* creator_worker,
       const base::UnguessableToken& worker_token,
       RenderFrameHostImpl& ancestor_render_frame_host);
 
@@ -448,8 +458,11 @@ void ThrottleServiceWorkerMainScriptFetch(
 // starting the worker. This function is called when DedicatedWorkerHost, which
 // is the representation of a worker in the browser process, is created.
 // `throttle_handle` controls when the script fetch resumes.
+// `parent_worker_agent_host` is the agent host of the parent dedicated worker
+// of a nested dedicated worker. It is null for all other workers.
 void ThrottleWorkerMainScriptFetch(
-    const base::UnguessableToken& devtools_worker_token,
+    DedicatedWorkerDevToolsAgentHost* agent_host,
+    DedicatedWorkerDevToolsAgentHost* parent_worker_agent_host,
     const GlobalRenderFrameHostId& ancestor_render_frame_host_id,
     scoped_refptr<DevToolsThrottleHandle> throttle_handle);
 

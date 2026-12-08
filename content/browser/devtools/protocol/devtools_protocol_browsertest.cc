@@ -33,6 +33,7 @@
 #include "base/strings/safe_sprintf.h"
 #include "base/strings/strcat.h"
 #include "base/strings/string_number_conversions.h"
+#include "base/strings/string_util.h"
 #include "base/strings/string_view_util.h"
 #include "base/strings/stringprintf.h"
 #include "base/synchronization/lock.h"
@@ -46,13 +47,16 @@
 #include "base/test/test_future.h"
 #include "base/test/values_test_util.h"
 #include "base/thread_annotations.h"
+#include "base/unguessable_token.h"
 #include "base/uuid.h"
 #include "base/values.h"
 #include "build/build_config.h"
 #include "components/download/public/common/download_file_factory.h"
 #include "components/download/public/common/download_file_impl.h"
 #include "components/download/public/common/download_task_runner.h"
+#include "content/browser/devtools/dedicated_worker_devtools_agent_host.h"
 #include "content/browser/devtools/devtools_agent_host_impl.h"
+#include "content/browser/devtools/devtools_instrumentation.h"
 #include "content/browser/devtools/devtools_io_context.h"
 #include "content/browser/devtools/devtools_session.h"
 #include "content/browser/devtools/devtools_stream_file.h"
@@ -62,6 +66,7 @@
 #include "content/browser/devtools/protocol/system_info.h"
 #include "content/browser/devtools/protocol/tracing_handler.h"
 #include "content/browser/devtools/render_frame_devtools_agent_host.h"
+#include "content/browser/devtools/shared_worker_devtools_agent_host.h"
 #include "content/browser/download/download_manager_impl.h"
 #include "content/browser/host_zoom_map_impl.h"
 #include "content/browser/preloading/preloading_decider.h"
@@ -80,6 +85,7 @@
 #include "content/public/browser/devtools_external_agent_proxy.h"
 #include "content/public/browser/devtools_external_agent_proxy_delegate.h"
 #include "content/public/browser/download_manager.h"
+#include "content/public/browser/global_routing_id.h"
 #include "content/public/browser/javascript_dialog_manager.h"
 #include "content/public/browser/navigation_controller.h"
 #include "content/public/browser/navigation_entry.h"
@@ -116,6 +122,7 @@
 #include "content/shell/browser/shell_content_browser_client.h"
 #include "content/shell/browser/shell_download_manager_delegate.h"
 #include "content/test/content_browser_test_utils_internal.h"
+#include "ipc/constants.mojom.h"
 #include "media/media_buildflags.h"
 #include "mojo/public/cpp/bindings/clone_traits.h"
 #include "net/base/features.h"
@@ -123,6 +130,7 @@
 #include "net/dns/mock_host_resolver.h"
 #include "net/dns/public/secure_dns_mode.h"
 #include "net/dns/public/util.h"
+#include "net/http/http_request_headers.h"
 #include "net/test/embedded_test_server/controllable_http_response.h"
 #include "net/test/embedded_test_server/http_request.h"
 #include "net/test/embedded_test_server/install_default_websocket_handlers.h"
@@ -2965,6 +2973,172 @@ IN_PROC_BROWSER_TEST_F(DevToolsNetworkOverridesPolicyTest,
   EXPECT_EQ("1", headers->at("X-Test"));
   ASSERT_TRUE(headers->contains("Referer"));
   EXPECT_EQ(injected_referrer.spec(), headers->at("Referer"));
+}
+
+namespace {
+
+// A protocol client that attaches to an agent host of any type.
+class AgentHostProtocolClient : public TestDevToolsProtocolClient {
+ public:
+  void AttachToAgentHost(scoped_refptr<DevToolsAgentHost> agent_host) {
+    agent_host_ = std::move(agent_host);
+    ASSERT_TRUE(agent_host_->AttachClient(this));
+  }
+
+  // Makes the session inject the header `name` into requests.
+  void SetExtraHeader(const std::string& name) {
+    SendCommandSync("Network.enable");
+    ASSERT_FALSE(error());
+    base::DictValue headers;
+    headers.Set(name, "1");
+    base::DictValue params;
+    params.Set("headers", std::move(headers));
+    SendCommandSync("Network.setExtraHTTPHeaders", std::move(params));
+    ASSERT_FALSE(error());
+  }
+};
+
+// Returns the first agent host of type `type`, or nullptr.
+scoped_refptr<DevToolsAgentHost> FindAgentHostOfType(const std::string& type) {
+  for (const auto& host : DevToolsAgentHost::GetOrCreateAll()) {
+    if (host->GetType() == type) {
+      return host;
+    }
+  }
+  return nullptr;
+}
+
+// Returns the names of the X-Frame, X-Dedicated and X-Shared headers that
+// ApplyExtraHeadersForWebSocket() adds for the given arguments.
+std::string GetAppliedWebSocketHeaders(
+    const GlobalRenderFrameHostId& frame_id,
+    const std::optional<base::UnguessableToken>& devtools_worker_token) {
+  net::HttpRequestHeaders headers;
+  devtools_instrumentation::ApplyExtraHeadersForWebSocket(
+      frame_id, devtools_worker_token,
+      GURL("ws://a.test/echo-with-no-extension"), &headers);
+  std::vector<std::string> names;
+  for (const char* name : {"X-Frame", "X-Dedicated", "X-Shared"}) {
+    if (headers.HasHeader(name)) {
+      names.push_back(name);
+    }
+  }
+  return base::JoinString(names, ",");
+}
+
+}  // namespace
+
+// The arguments of a WebSocket must select only the agent hosts of the frame
+// or worker that makes the connection. The renderer chooses the token of a
+// dedicated worker, so that token can be equal to the ID of a different agent
+// host. This is a C++ test because a protocol client cannot set the worker
+// token of a WebSocket.
+IN_PROC_BROWSER_TEST_F(DevToolsNetworkOverridesPolicyTest,
+                       ExtraHeadersForWebSocketSelectTargetByWorkerType) {
+  ASSERT_TRUE(NavigateToURL(
+      shell(), embedded_test_server()->GetURL("a.test", "/title1.html")));
+  constexpr char kStartWorkerJs[] = R"(
+    new Promise(resolve => {
+      window.dedicatedWorker = new Worker('/workers/worker_common.js');
+      window.dedicatedWorker.onmessage = e => resolve(e.data);
+      window.dedicatedWorker.postMessage('ping');
+    })
+  )";
+  constexpr char kStartSharedWorkerJs[] = R"(
+    new Promise(resolve => {
+      window.sharedWorker = new SharedWorker('/workers/worker_common.js');
+      window.sharedWorker.port.onmessage = e => resolve(e.data);
+      window.sharedWorker.port.postMessage('ping');
+    })
+  )";
+  ASSERT_EQ("pong", EvalJs(shell()->web_contents(), kStartWorkerJs));
+  ASSERT_EQ("pong", EvalJs(shell()->web_contents(), kStartSharedWorkerJs));
+
+  // Attach a session to the frame and to each worker. Each session injects a
+  // different header.
+  base::DictValue frame_extra_headers;
+  frame_extra_headers.Set("X-Frame", "1");
+  AttachRestrictedSessionWithExtraHeaders(std::move(frame_extra_headers));
+
+  // The renderer connects the agent of a dedicated worker only after the
+  // frame session enables auto-attach.
+  base::DictValue auto_attach_params;
+  auto_attach_params.Set("autoAttach", true);
+  auto_attach_params.Set("waitForDebuggerOnStart", false);
+  auto_attach_params.Set("flatten", true);
+  SendCommandSync("Target.setAutoAttach", std::move(auto_attach_params));
+  ASSERT_FALSE(error());
+  WaitForNotification("Target.attachedToTarget", true);
+
+  scoped_refptr<DevToolsAgentHost> dedicated_worker_host =
+      FindAgentHostOfType(DevToolsAgentHost::kTypeDedicatedWorker);
+  ASSERT_TRUE(dedicated_worker_host);
+  AgentHostProtocolClient dedicated_worker_client;
+  dedicated_worker_client.AttachToAgentHost(dedicated_worker_host);
+  base::ScopedClosureRunner detach_dedicated_worker_client(
+      base::BindLambdaForTesting([&dedicated_worker_client] {
+        dedicated_worker_client.DetachProtocolClient();
+      }));
+  dedicated_worker_client.SetExtraHeader("X-Dedicated");
+
+  scoped_refptr<DevToolsAgentHost> shared_worker_host =
+      FindAgentHostOfType(DevToolsAgentHost::kTypeSharedWorker);
+  ASSERT_TRUE(shared_worker_host);
+  AgentHostProtocolClient shared_worker_client;
+  shared_worker_client.AttachToAgentHost(shared_worker_host);
+  base::ScopedClosureRunner detach_shared_worker_client(
+      base::BindLambdaForTesting([&shared_worker_client] {
+        shared_worker_client.DetachProtocolClient();
+      }));
+  shared_worker_client.SetExtraHeader("X-Shared");
+
+  RenderFrameHostImpl* main_frame = static_cast<RenderFrameHostImpl*>(
+      shell()->web_contents()->GetPrimaryMainFrame());
+  const base::UnguessableToken frame_token =
+      main_frame->GetDevToolsFrameToken();
+  const base::UnguessableToken dedicated_worker_token =
+      static_cast<DedicatedWorkerDevToolsAgentHost*>(
+          dedicated_worker_host.get())
+          ->devtools_worker_token();
+  const base::UnguessableToken shared_worker_token =
+      static_cast<SharedWorkerDevToolsAgentHost*>(shared_worker_host.get())
+          ->devtools_worker_token();
+  // WebSocketConnectorImpl uses the ID of the ancestor frame for a dedicated
+  // worker, and no frame routing ID for a shared worker or a service worker.
+  const GlobalRenderFrameHostId frame_id = main_frame->GetGlobalId();
+  const GlobalRenderFrameHostId no_frame_id(main_frame->GetProcess()->GetID(),
+                                            IPC::mojom::kRoutingIdNone);
+  // A frame routing ID that identifies no frame, so that the frame adds no
+  // header. The arguments still have the shape of a dedicated worker.
+  const GlobalRenderFrameHostId unknown_frame_id(
+      main_frame->GetProcess()->GetID(),
+      main_frame->GetProcess()->GetNextRoutingID());
+  ASSERT_FALSE(RenderFrameHostImpl::FromID(unknown_frame_id));
+
+  // A frame, a dedicated worker and a shared worker get their own overrides.
+  // A dedicated worker also gets the overrides of its ancestor frame.
+  EXPECT_EQ("X-Frame", GetAppliedWebSocketHeaders(frame_id, std::nullopt));
+  EXPECT_EQ("X-Frame,X-Dedicated",
+            GetAppliedWebSocketHeaders(frame_id, dedicated_worker_token));
+  EXPECT_EQ("X-Shared",
+            GetAppliedWebSocketHeaders(no_frame_id, shared_worker_token));
+
+  // A dedicated worker does not get the overrides of a shared worker or of a
+  // frame that has an ID equal to the token of the dedicated worker.
+  EXPECT_EQ("X-Frame",
+            GetAppliedWebSocketHeaders(frame_id, shared_worker_token));
+  EXPECT_EQ("X-Frame", GetAppliedWebSocketHeaders(frame_id, frame_token));
+  EXPECT_EQ("X-Dedicated", GetAppliedWebSocketHeaders(unknown_frame_id,
+                                                      dedicated_worker_token));
+  EXPECT_EQ("",
+            GetAppliedWebSocketHeaders(unknown_frame_id, shared_worker_token));
+  EXPECT_EQ("", GetAppliedWebSocketHeaders(unknown_frame_id, frame_token));
+
+  // A shared worker or a service worker does not get the overrides of a
+  // dedicated worker or of a frame that has an ID equal to its token.
+  EXPECT_EQ("",
+            GetAppliedWebSocketHeaders(no_frame_id, dedicated_worker_token));
+  EXPECT_EQ("", GetAppliedWebSocketHeaders(no_frame_id, frame_token));
 }
 
 IN_PROC_BROWSER_TEST_F(DevToolsNetworkOverridesPolicyTest,
