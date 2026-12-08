@@ -148,6 +148,7 @@
 #include "components/signin/public/base/signin_buildflags.h"
 #include "components/signin/public/base/signin_metrics.h"
 #include "components/signin/public/base/signin_pref_names.h"
+#include "components/signin/public/base/signin_prefs.h"
 #include "components/signin/public/base/signin_switches.h"
 #include "components/signin/public/identity_manager/account_capabilities.h"
 #include "components/signin/public/identity_manager/account_capabilities_test_mutator.h"
@@ -3141,6 +3142,68 @@ IN_PROC_BROWSER_TEST_F(ProfilePickerCreationFlowBrowserTest,
         "ProfilePicker.FirstProfileTime.FirstWebContentsFinishReason",
         metrics::StartupProfilingFinishReason::kDone, 1);
   }
+}
+
+namespace {
+
+// Signs `profile` in to an account tagged `kSwitchedTo`.
+void SignInToSwitchedToAccount(Profile* profile) {
+  GaiaId gaia_id = signin::SetPrimaryAccount(
+                       IdentityManagerFactory::GetForProfile(profile),
+                       "target@gmail.com", signin::ConsentLevel::kSignin)
+                       .gaia;
+  SigninPrefs(*profile->GetPrefs())
+      .SetAccountSwitchingTag(gaia_id,
+                              SigninPrefs::AccountSwitchingTag::kSwitchedTo,
+                              base::Time::Now());
+}
+
+}  // namespace
+
+IN_PROC_BROWSER_TEST_F(ProfilePickerCreationFlowBrowserTest,
+                       OpenProfileRecordsAccountSwitchingTag) {
+  base::HistogramTester histogram_tester;
+  base::FilePath other_path = CreateNewProfileWithoutBrowser();
+  Profile* other_profile =
+      g_browser_process->profile_manager()->GetProfileByPath(other_path);
+  ASSERT_NE(other_profile, nullptr);
+  SignInToSwitchedToAccount(other_profile);
+
+  ProfilePicker::Show(ProfilePicker::Params::FromEntryPoint(
+      ProfilePicker::EntryPoint::kProfileMenuManageProfiles));
+  WaitForLoadStop(GURL("chrome://profile-picker"));
+  BrowserAddedWaiter browser_waiter(2u, BrowserAddedWaiter::ReturnMode::kNew);
+  OpenProfileFromPicker(other_path, /*open_edit_profile=*/false);
+  // Attempt to open the profile twice within the same picker (simulating a
+  // double click) to verify the `!HasFlowExited()` guard prevents duplicate
+  // samples.
+  OpenProfileFromPicker(other_path, /*open_edit_profile=*/false);
+  browser_waiter.Wait();
+  WaitForPickerClosed();
+  histogram_tester.ExpectUniqueSample(
+      "Signin.AccountSwitching.ProfilePickerSelection",
+      SigninPrefs::AccountSwitchingTag::kSwitchedTo, 1);
+}
+
+IN_PROC_BROWSER_TEST_F(ProfilePickerCreationFlowBrowserTest,
+                       OpenProfileRecordsAccountSwitchingTagForSettings) {
+  base::HistogramTester histogram_tester;
+  base::FilePath other_path = CreateNewProfileWithoutBrowser();
+  Profile* other_profile =
+      g_browser_process->profile_manager()->GetProfileByPath(other_path);
+  ASSERT_NE(other_profile, nullptr);
+  SignInToSwitchedToAccount(other_profile);
+
+  ProfilePicker::Show(ProfilePicker::Params::FromEntryPoint(
+      ProfilePicker::EntryPoint::kProfileMenuManageProfiles));
+  WaitForLoadStop(GURL("chrome://profile-picker"));
+  BrowserAddedWaiter browser_waiter(2u, BrowserAddedWaiter::ReturnMode::kNew);
+  OpenProfileFromPicker(other_path, /*open_edit_profile=*/true);
+  browser_waiter.Wait();
+  WaitForPickerClosed();
+  histogram_tester.ExpectUniqueSample(
+      "Signin.AccountSwitching.ProfilePickerSelection",
+      SigninPrefs::AccountSwitchingTag::kSwitchedTo, 1);
 }
 
 // The param is whether `kReplaceManageProfileWithDialog` is enabled.

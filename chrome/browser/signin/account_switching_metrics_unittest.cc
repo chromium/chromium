@@ -368,5 +368,33 @@ TEST_F(AccountSwitchingMetricsTest,
             SigninPrefs::AccountSwitchingTag::kSwitchedTo);
 }
 
+TEST_F(AccountSwitchingMetricsTest, RecordsPickedAndDeletedWithTagBucket) {
+  base::HistogramTester histogram_tester;
+  const GaiaId original_gaia_id = SignIn("original@gmail.com");
+  MaybeRecordAccountSwitchingProfilePicked(profile_.get());
+  MaybeRecordAccountSwitchingProfileDeleted(profile_.get());
+  histogram_tester.ExpectTotalCount(
+      "Signin.AccountSwitching.ProfilePickerSelection", 0);
+  histogram_tester.ExpectTotalCount("Signin.AccountSwitching.ProfileDeleted",
+                                    0);
+
+  for (const SigninPrefs::AccountSwitchingTag tag :
+       {SigninPrefs::AccountSwitchingTag::kSwitchedFrom,
+        SigninPrefs::AccountSwitchingTag::kSwitchedTo,
+        SigninPrefs::AccountSwitchingTag::kSwitchedBack}) {
+    SetTag(original_gaia_id, tag);
+    MaybeRecordAccountSwitchingProfilePicked(profile_.get());
+    MaybeRecordAccountSwitchingProfileDeleted(profile_.get());
+    histogram_tester.ExpectBucketCount(
+        "Signin.AccountSwitching.ProfilePickerSelection", tag, 1);
+    histogram_tester.ExpectBucketCount("Signin.AccountSwitching.ProfileDeleted",
+                                       tag, 1);
+  }
+  histogram_tester.ExpectTotalCount(
+      "Signin.AccountSwitching.ProfilePickerSelection", 3);
+  histogram_tester.ExpectTotalCount("Signin.AccountSwitching.ProfileDeleted",
+                                    3);
+}
+
 }  // namespace
 }  // namespace signin

@@ -36,6 +36,7 @@
 #include "chrome/browser/profiles/profile_window.h"
 #include "chrome/browser/search_engine_choice/search_engine_choice_dialog_service.h"
 #include "chrome/browser/search_engine_choice/search_engine_choice_dialog_service_factory.h"
+#include "chrome/browser/signin/account_switching_metrics.h"
 #include "chrome/browser/signin/identity_manager_factory.h"
 #include "chrome/browser/signin/signin_hats_util.h"
 #include "chrome/browser/signin/signin_util.h"
@@ -941,6 +942,13 @@ void ProfilePickerFlowController::OnSwitchToProfileComplete(
     RecordProfilePickerAction(
         open_edit_profile ? ProfilePickerAction::kLaunchExistingProfileToEdit
                           : ProfilePickerAction::kLaunchExistingProfile);
+    // Skip repeated picks (e.g. double clicks). Like
+    // `ProfileActivityMetricsRecorder`, attribute forced Incognito windows to
+    // the original profile.
+    if (!HasFlowExited()) {
+      signin::MaybeRecordAccountSwitchingProfilePicked(
+          profile->GetOriginalProfile());
+    }
   }
 
   MaybeOpenPageInBrowser(browser, selected_profile_target_url_,

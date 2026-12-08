@@ -28,6 +28,14 @@ void MaybeRecordAccountSwitchingProfileActive(Profile* profile);
 void MaybeRecordAccountSwitchingSessionDuration(Profile* profile,
                                                 base::TimeDelta session_length);
 
+// Records that `profile` was opened from the Profile Picker if its primary
+// account carries a tag.
+void MaybeRecordAccountSwitchingProfilePicked(Profile* profile);
+
+// Records that `profile` is being deleted if its primary account carries a tag.
+// Must be called while the primary account of `profile` is still set.
+void MaybeRecordAccountSwitchingProfileDeleted(Profile* profile);
+
 // Tag writers for a successful promo-initiated switch from `original_gaia_id`
 // to `target_gaia_id`. They clear the previous tags of the profiles they write
 // to. Call them after `target_gaia_id` is set as the primary account so failed

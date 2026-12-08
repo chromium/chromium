@@ -292,6 +292,7 @@ class SigninPrefs {
   // any other untagged account clears all switching tags of the profile.
   // These values are persisted to disk through prefs and logs; they should not
   // be renumbered or reused.
+  // LINT.IfChange(AccountSwitchingTag)
   enum class AccountSwitchingTag {
     // Default value for accounts without a Smart Account Switching role.
     kNone = 0,
@@ -307,6 +308,7 @@ class SigninPrefs {
 
     kMaxValue = kSwitchedBack,
   };
+  // LINT.ThenChange(//tools/metrics/histograms/metadata/signin/enums.xml:AccountSwitchingTag)
 
   // Smart Account Switching tag of `gaia_id` and the time of the switch that
   // set it. `tag` must not be `kNone` and `switch_time` must not be null.

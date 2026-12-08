@@ -78,6 +78,14 @@ bool IsValidSwitch(const GaiaId& original_gaia_id,
          original_gaia_id != target_gaia_id && !switch_time.is_null();
 }
 
+// Records the tag of `profile` as a sample of `histogram`, if tagged.
+void MaybeRecordTagEnumeration(std::string_view histogram, Profile* profile) {
+  SigninPrefs::AccountSwitchingTag tag = GetSwitchState(profile).tag;
+  if (tag != SigninPrefs::AccountSwitchingTag::kNone) {
+    base::UmaHistogramEnumeration(histogram, tag);
+  }
+}
+
 }  // namespace
 #endif  // BUILDFLAG(ENABLE_DICE_SUPPORT)
 
@@ -111,6 +119,19 @@ void MaybeRecordAccountSwitchingSessionDuration(
       base::StrCat(
           {"Profile.SessionDuration.AccountSwitching", GetTagSuffix(tag)}),
       session_length, base::Milliseconds(1), base::Hours(24), 50);
+#endif  // BUILDFLAG(ENABLE_DICE_SUPPORT)
+}
+
+void MaybeRecordAccountSwitchingProfilePicked(Profile* profile) {
+#if BUILDFLAG(ENABLE_DICE_SUPPORT)
+  MaybeRecordTagEnumeration("Signin.AccountSwitching.ProfilePickerSelection",
+                            profile);
+#endif  // BUILDFLAG(ENABLE_DICE_SUPPORT)
+}
+
+void MaybeRecordAccountSwitchingProfileDeleted(Profile* profile) {
+#if BUILDFLAG(ENABLE_DICE_SUPPORT)
+  MaybeRecordTagEnumeration("Signin.AccountSwitching.ProfileDeleted", profile);
 #endif  // BUILDFLAG(ENABLE_DICE_SUPPORT)
 }
 

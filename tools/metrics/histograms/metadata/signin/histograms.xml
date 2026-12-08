@@ -987,6 +987,30 @@ to monitor/debug fetching OAuth2 Token issues. -->
   <token key="AccountSwitchingTag" variants="AccountSwitchingTag"/>
 </histogram>
 
+<histogram name="Signin.AccountSwitching.ProfileDeleted"
+    enum="AccountSwitchingTag" expires_after="2027-11-26">
+  <owner>pmeuleman@chromium.org</owner>
+  <owner>rsult@google.com</owner>
+  <owner>chrome-signin-desktop-team@google.com</owner>
+  <summary>
+    Smart Account Switching tag of the primary account, recorded on Desktop when
+    a loaded tagged profile is deleted (including non-user-initiated deletions).
+    Signed-out and untagged profiles are not recorded.
+  </summary>
+</histogram>
+
+<histogram name="Signin.AccountSwitching.ProfilePickerSelection"
+    enum="AccountSwitchingTag" expires_after="2027-11-26">
+  <owner>pmeuleman@chromium.org</owner>
+  <owner>rsult@google.com</owner>
+  <owner>chrome-signin-desktop-team@google.com</owner>
+  <summary>
+    Smart Account Switching tag of the primary account, recorded on Desktop when
+    a user opens an existing tagged profile from the Profile Picker. Incognito
+    windows count towards the original profile.
+  </summary>
+</histogram>
+
 <histogram name="Signin.AccountSwitchingPromo.Events"
     enum="AccountSwitchingPromoEvent" expires_after="2027-04-01">
   <owner>arthurmilchior@chromium.org</owner>

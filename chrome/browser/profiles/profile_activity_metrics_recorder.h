@@ -15,15 +15,18 @@
 #include "base/time/time.h"
 #include "chrome/browser/metrics/desktop_session_duration/desktop_session_duration_tracker.h"
 #include "chrome/browser/profiles/profile.h"
+#include "chrome/browser/profiles/profile_manager_observer.h"
 #include "chrome/browser/profiles/profile_observer.h"
 #include "chrome/browser/ui/browser_window/public/browser_collection_observer.h"
 
 class BrowserWindowInterface;
 class GlobalBrowserCollection;
+class ProfileManager;
 
 class ProfileActivityMetricsRecorder
     : public BrowserCollectionObserver,
       public metrics::DesktopSessionDurationTracker::Observer,
+      public ProfileManagerObserver,
       public ProfileObserver {
  public:
   ProfileActivityMetricsRecorder(const ProfileActivityMetricsRecorder&) =
@@ -34,6 +37,9 @@ class ProfileActivityMetricsRecorder
   // tracking/recording.
   static void Initialize();
 
+  // Starts observing `profile_manager` for profile lifecycle events.
+  static void ObserveProfileManager(ProfileManager* profile_manager);
+
   // Cleans up any global state for testing.
   static void CleanupForTesting();
 
@@ -43,6 +49,10 @@ class ProfileActivityMetricsRecorder
   // metrics::DesktopSessionDurationTracker::Observer overrides:
   void OnSessionEnded(base::TimeDelta session_length,
                       base::TimeTicks session_end) override;
+
+  // ProfileManagerObserver:
+  void OnProfileMarkedForPermanentDeletion(Profile* profile) override;
+  void OnProfileManagerDestroying() override;
 
   // ProfileObserver:
   void OnProfileWillBeDestroyed(Profile* profile) override;
@@ -70,6 +80,8 @@ class ProfileActivityMetricsRecorder
   base::ScopedObservation<GlobalBrowserCollection,
                           BrowserCollectionObserver>::LeakedDanglingUntriaged
       browser_collection_observation_{this};
+  base::ScopedObservation<ProfileManager, ProfileManagerObserver>
+      profile_manager_observation_{this};
   base::ScopedObservation<Profile, ProfileObserver> profile_observation_{this};
 };
 

@@ -129,6 +129,16 @@ void ProfileActivityMetricsRecorder::Initialize() {
 }
 
 // static
+void ProfileActivityMetricsRecorder::ObserveProfileManager(
+    ProfileManager* profile_manager) {
+  if (!g_profile_activity_metrics_recorder || !profile_manager) {
+    return;
+  }
+  g_profile_activity_metrics_recorder->profile_manager_observation_.Observe(
+      profile_manager);
+}
+
+// static
 void ProfileActivityMetricsRecorder::CleanupForTesting() {
   CHECK(g_profile_activity_metrics_recorder, base::NotFatalUntil::M162);
   delete g_profile_activity_metrics_recorder;
@@ -195,6 +205,15 @@ void ProfileActivityMetricsRecorder::OnSessionEnded(
   profile_observation_.Reset();
   running_session_profile_ = nullptr;
   last_session_end_ = base::TimeTicks::Now();
+}
+
+void ProfileActivityMetricsRecorder::OnProfileMarkedForPermanentDeletion(
+    Profile* profile) {
+  signin::MaybeRecordAccountSwitchingProfileDeleted(profile);
+}
+
+void ProfileActivityMetricsRecorder::OnProfileManagerDestroying() {
+  profile_manager_observation_.Reset();
 }
 
 void ProfileActivityMetricsRecorder::OnProfileWillBeDestroyed(

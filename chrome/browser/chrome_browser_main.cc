@@ -1601,6 +1601,13 @@ void ChromeBrowserMainParts::PreProfileInit() {
       ->GetDeleteProfileHelper()
       .CleanUpDeletedProfiles();
 
+#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN)
+  // `ProfileManager` is not yet created during `PreCreateThreadsImpl()` when
+  // `ProfileActivityMetricsRecorder::Initialize()` runs.
+  ProfileActivityMetricsRecorder::ObserveProfileManager(
+      g_browser_process->profile_manager());
+#endif
+
   // Inject the publisher dependency to AppService.
   publisher_host_factory_resetter_ =
       apps::AppServiceProxyFactory::GetInstance()->SetPublisherHostFactory(
