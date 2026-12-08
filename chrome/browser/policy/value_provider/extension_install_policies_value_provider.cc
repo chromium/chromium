@@ -180,8 +180,8 @@ struct PolicyEntryData {
     base::DictValue val_dict;
     val_dict.Set("action", ActionToString(action_));
     val_dict.Set("reasons", ReasonsToListValue(value_->FindList("reasons")));
-    if (const auto* risk_levels = value_->FindDict("risk_levels")) {
-      val_dict.Set("risk_levels", RiskLevelsToValue(risk_levels));
+    if (const auto* risk_levels = value_->FindDict("evaluated_risk_levels")) {
+      val_dict.Set("evaluated_risk_levels", RiskLevelsToValue(risk_levels));
     }
     return val_dict;
   }

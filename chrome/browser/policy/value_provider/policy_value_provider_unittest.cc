@@ -450,6 +450,50 @@ TEST_F(ExtensionInstallPoliciesValueProviderTest,
                 IDS_POLICY_EXTENSION_INSTALL_IGNORED_BY_INSTALLATION_MODE));
 }
 
+TEST_F(ExtensionInstallPoliciesValueProviderTest, EvaluatedRiskLevels) {
+  SetPolicy(
+      policy_map_, "extension_id",
+      base::Value(base::DictValue().Set(
+          "1.2.3",
+          base::DictValue()
+              .Set("action", em::ExtensionInstallPolicy::ACTION_BLOCK)
+              .Set("reasons",
+                   base::ListValue().Append(
+                       em::ExtensionInstallPolicy::REASON_RISK_SCORE))
+              .Set(
+                  "evaluated_risk_levels",
+                  base::DictValue()
+                      .Set("low_provider", em::RiskLevel::RISK_LEVEL_LOW)
+                      .Set("medium_provider", em::RiskLevel::RISK_LEVEL_MEDIUM)
+                      .Set("high_provider", em::RiskLevel::RISK_LEVEL_HIGH)))));
+
+  EXPECT_CALL(*policy_service_,
+              GetPolicies(PolicyNamespace(POLICY_DOMAIN_EXTENSION_INSTALL,
+                                          std::string())))
+      .WillRepeatedly(ReturnRef(policy_map_));
+
+  const base::Value expected_value(
+      base::DictValue()
+          .Set("action", "block")
+          .Set("reasons", base::ListValue().Append("risk_score"))
+          .Set("evaluated_risk_levels", base::DictValue()
+                                            .Set("low_provider", "low")
+                                            .Set("medium_provider", "medium")
+                                            .Set("high_provider", "high")));
+
+  ExtensionInstallPoliciesValueProvider provider(profile_.get(),
+                                                 &mock_service_);
+  VerifyPolicyValue(provider.GetValues(), kExtensionInstallPoliciesId,
+                    "extension_id@1.2.3", expected_value);
+
+  PolicyGroupMojoMap mojo_values = provider.GetValuesMojo();
+  ASSERT_TRUE(mojo_values.contains(kExtensionInstallPoliciesId));
+  const mojom::PolicyGroupPtr& group =
+      mojo_values.at(kExtensionInstallPoliciesId);
+  ASSERT_TRUE(group->policies.contains("extension_id@1.2.3"));
+  EXPECT_EQ(group->policies.at("extension_id@1.2.3")->value, expected_value);
+}
+
 TEST_F(ExtensionInstallPoliciesValueProviderTest,
        MismatchedAndConflictOnlyVersions) {
   // Primary machine entry covers 1.0.0 and 2.0.0 (plus a malformed non-dict
