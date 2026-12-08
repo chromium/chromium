@@ -11,6 +11,7 @@
 #include "build/build_config.h"
 #include "cc/base/features.h"
 #include "components/input/cursor_manager.h"
+#include "components/input/features.h"
 #include "components/input/render_widget_host_input_event_router.h"
 #include "components/viz/common/frame_sinks/copy_output_result.h"
 #include "content/browser/renderer_host/render_frame_host_impl.h"
@@ -3853,6 +3854,33 @@ class UnboundedElementCursorBrowserTest : public UnboundedElementBrowserTest {
     RunUntilInputProcessed(target->GetRenderWidgetHost());
   }
 
+#if defined(USE_AURA) && !BUILDFLAG(IS_CASTOS)
+  // Returns the CursorClient attached to `root_window`, installing a
+  // RecordingCursorClient in `owned_cursor_client` on ChromeOS where
+  // content_shell does not install one by default.
+  aura::client::CursorClient* GetOrInstallCursorClient(
+      aura::Window* root_window,
+      std::unique_ptr<RecordingCursorClient>& owned_cursor_client) {
+    aura::client::CursorClient* cursor_client =
+        aura::client::GetCursorClient(root_window);
+#if BUILDFLAG(IS_CHROMEOS)
+    if (!cursor_client) {
+      owned_cursor_client =
+          std::make_unique<RecordingCursorClient>(root_window);
+      cursor_client = owned_cursor_client.get();
+    }
+#endif
+    return cursor_client;
+  }
+
+  static ui::Cursor CreateTopHotspotCustomCursor() {
+    SkBitmap bitmap;
+    bitmap.allocN32Pixels(64, 64);
+    bitmap.eraseColor(SK_ColorBLUE);
+    return ui::Cursor::NewCustom(std::move(bitmap), gfx::Point(32, 0), 1.0f);
+  }
+#endif  // defined(USE_AURA) && !BUILDFLAG(IS_CASTOS)
+
   // Reset in TearDownOnMainThread(): the views and frame go away with the
   // renderer before the fixture is destroyed.
   void TearDownOnMainThread() override {
@@ -4198,6 +4226,173 @@ IN_PROC_BROWSER_TEST_P(UnboundedElementCursorBrowserTest,
   RunUntilInputProcessed(iframe_->GetRenderWidgetHost());
   EXPECT_EQ(ui::mojom::CursorType::kIBeam, cursor_client->GetCursor().type());
 }
+
+class UnboundedElementCustomCursorContainmentBrowserTest
+    : public UnboundedElementCursorBrowserTest {
+ public:
+  void SetUpCommandLine(base::CommandLine* command_line) override {
+    UnboundedElementCursorBrowserTest::SetUpCommandLine(command_line);
+    // Initialized here (after UnboundedElementBrowserTest::SetUp() initializes
+    // its ScopedFeatureList, and before BrowserTestBase launches threads) so
+    // ScopedFeatureList teardown obeys strict LIFO order.
+    containment_feature_list_.InitAndEnableFeature(
+        input::features::kCustomCursorViewportContainment);
+  }
+
+ private:
+  base::test::ScopedFeatureList containment_feature_list_;
+};
+
+IN_PROC_BROWSER_TEST_P(UnboundedElementCustomCursorContainmentBrowserTest,
+                       AuraCursorClientAllowsInteriorCustomCursorOverSurface) {
+  ASSERT_NO_FATAL_FAILURE(OpenSurfaceFromMainFrame());
+  ASSERT_TRUE(ExecJs(primary_main_frame_host(), R"(
+    document.getElementById('main_target').style.cursor =
+        "url(\"data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' " +
+        "width='64' height='64'><rect width='64' height='64' fill='green'/>" +
+        "</svg>\") 32 32, auto";
+  )"));
+
+  aura::Window* surface_window = window_->GetNativeWindow();
+  ASSERT_TRUE(surface_window);
+  aura::Window* surface_root = surface_window->GetRootWindow();
+  ASSERT_TRUE(surface_root);
+  std::unique_ptr<RecordingCursorClient> owned_surface_cursor_client;
+  aura::client::CursorClient* surface_cursor_client =
+      GetOrInstallCursorClient(surface_root, owned_surface_cursor_client);
+  ASSERT_TRUE(surface_cursor_client);
+
+  // Hover at (25, 25) in surface-local coordinates = (325, 325) in root_view_
+  // coordinates. Even though surface-local (25, 25) is smaller than hotspot
+  // (32, 32), root-relative (325, 325) fully contains the 64x64 cursor.
+  const gfx::Point interior_point = MainFrameSurfaceScreenPoint();
+  ui::test::EventGenerator surface_generator(surface_root);
+  surface_generator.MoveMouseTo(interior_point);
+  RunUntilInputProcessed(primary_main_frame_host()->GetRenderWidgetHost());
+  ASSERT_TRUE(base::test::RunUntil([&] {
+    return last_displayed_cursor() == ui::mojom::CursorType::kCustom;
+  }));
+
+  surface_cursor_client->SetCursor(ui::Cursor(ui::mojom::CursorType::kPointer));
+  surface_generator.MoveMouseTo(interior_point + gfx::Vector2d(1, 1));
+  RunUntilInputProcessed(primary_main_frame_host()->GetRenderWidgetHost());
+  EXPECT_EQ(ui::mojom::CursorType::kCustom,
+            surface_cursor_client->GetCursor().type());
+}
+
+IN_PROC_BROWSER_TEST_P(
+    UnboundedElementCustomCursorContainmentBrowserTest,
+    AuraCursorClientSuppressesEdgeCustomCursorAndDragOverSurface) {
+  ASSERT_NO_FATAL_FAILURE(LoadCrossSiteIframePage());
+
+  // Open an unbounded element near the top edge of root_view_ (top: 5px) with a
+  // 64x64 custom cursor (hotspot 32, 32).
+  ASSERT_TRUE(ExecJs(primary_main_frame_host(), R"(
+    const edgeTarget = document.createElement('div');
+    edgeTarget.id = 'edge_target';
+    edgeTarget.setAttribute('unbounded', '');
+    edgeTarget.style.cssText =
+        'position:absolute; top:5px; left:300px; width:50px; height:50px; ' +
+        'cursor: url("data:image/svg+xml,<svg xmlns=\'http://www.w3.org/2000/svg\' ' +
+        'width=\'64\' height=\'64\'><rect width=\'64\' height=\'64\' fill=\'green\'/>' +
+        '</svg>") 32 32, auto;';
+    document.body.appendChild(edgeTarget);
+    edgeTarget.showUnboundedElement();
+  )"));
+  UnboundedSurfaceWindow* edge_window = GetActiveWindow();
+  ASSERT_TRUE(edge_window);
+  window_ = edge_window->GetWeakPtr();
+  MainThreadFrameObserver edge_frame_observer(
+      primary_main_frame_host()->GetRenderWidgetHost());
+  edge_frame_observer.Wait();
+
+  aura::Window* edge_surface_root = window_->GetNativeWindow()->GetRootWindow();
+  ASSERT_TRUE(edge_surface_root);
+  std::unique_ptr<RecordingCursorClient> owned_edge_cursor_client;
+  aura::client::CursorClient* edge_cursor_client =
+      GetOrInstallCursorClient(edge_surface_root, owned_edge_cursor_client);
+  ASSERT_TRUE(edge_cursor_client);
+
+  // First hover an interior point on edgeTarget (y=40, where y - hotspot.y = 8)
+  // to verify the asynchronous SVG custom cursor decoded and reached the
+  // browser before testing suppression near the top edge.
+  ui::test::EventGenerator edge_generator(edge_surface_root);
+  edge_generator.MoveMouseTo(root_view_->GetViewBounds().origin() +
+                             gfx::Vector2d(325, 40));
+  RunUntilInputProcessed(primary_main_frame_host()->GetRenderWidgetHost());
+  ASSERT_TRUE(base::test::RunUntil([&] {
+    return last_displayed_cursor() == ui::mojom::CursorType::kCustom;
+  }));
+  edge_generator.MoveMouseTo(root_view_->GetViewBounds().origin() +
+                             gfx::Vector2d(325, 41));
+  RunUntilInputProcessed(primary_main_frame_host()->GetRenderWidgetHost());
+  ASSERT_EQ(ui::mojom::CursorType::kCustom,
+            edge_cursor_client->GetCursor().type());
+
+  // Moving to y=20 causes the 64x64 cursor (hotspot 32, 32) to extend above y=0
+  // and must transition both CursorManager and Aura's CursorClient to kPointer.
+  edge_generator.MoveMouseTo(root_view_->GetViewBounds().origin() +
+                             gfx::Vector2d(325, 20));
+  RunUntilInputProcessed(primary_main_frame_host()->GetRenderWidgetHost());
+  EXPECT_EQ(ui::mojom::CursorType::kPointer, last_displayed_cursor());
+  EXPECT_EQ(ui::mojom::CursorType::kPointer,
+            edge_cursor_client->GetCursor().type());
+
+  // Pressing on the unbounded surface with a top-hotspot custom cursor (valid
+  // at y=20) and dragging upward across y=0 must also update CursorClient to
+  // kPointer via WindowEventDispatcher::mouse_pressed_handler().
+  primary_main_frame_host()->GetRenderWidgetHost()->SetCursor(
+      CreateTopHotspotCustomCursor());
+  edge_generator.PressLeftButton();
+  EXPECT_EQ(ui::mojom::CursorType::kCustom, last_displayed_cursor());
+  EXPECT_EQ(ui::mojom::CursorType::kCustom,
+            edge_cursor_client->GetCursor().type());
+
+  edge_generator.MoveMouseTo(root_view_->GetViewBounds().origin() +
+                             gfx::Vector2d(325, -10));
+  EXPECT_EQ(ui::mojom::CursorType::kPointer, last_displayed_cursor());
+  EXPECT_EQ(ui::mojom::CursorType::kPointer,
+            edge_cursor_client->GetCursor().type());
+  edge_generator.ReleaseLeftButton();
+}
+
+IN_PROC_BROWSER_TEST_P(
+    UnboundedElementCustomCursorContainmentBrowserTest,
+    AuraCursorClientSuppressesCustomCursorOnCapturedRootDrag) {
+  ASSERT_NO_FATAL_FAILURE(LoadCrossSiteIframePage());
+
+  // Verify that dragging upward above y=0 while mouse capture is held on
+  // root_view_ updates Aura's CursorClient to kPointer immediately.
+  aura::Window* root_native_view = root_view_->GetNativeView();
+  aura::Window* main_root_window = root_native_view->GetRootWindow();
+  ASSERT_TRUE(main_root_window);
+  std::unique_ptr<RecordingCursorClient> owned_main_cursor_client;
+  aura::client::CursorClient* main_cursor_client =
+      GetOrInstallCursorClient(main_root_window, owned_main_cursor_client);
+  ASSERT_TRUE(main_cursor_client);
+
+  ui::test::EventGenerator main_generator(main_root_window);
+  main_generator.MoveMouseTo(root_view_->GetViewBounds().origin() +
+                             gfx::Vector2d(200, 10));
+  primary_main_frame_host()->GetRenderWidgetHost()->SetCursor(
+      CreateTopHotspotCustomCursor());
+  main_generator.PressLeftButton();
+  ASSERT_TRUE(root_native_view->HasCapture());
+  EXPECT_EQ(ui::mojom::CursorType::kCustom, last_displayed_cursor());
+  EXPECT_EQ(ui::mojom::CursorType::kCustom,
+            main_cursor_client->GetCursor().type());
+
+  main_generator.MoveMouseTo(root_view_->GetViewBounds().origin() +
+                             gfx::Vector2d(200, -10));
+  EXPECT_EQ(ui::mojom::CursorType::kPointer, last_displayed_cursor());
+  EXPECT_EQ(ui::mojom::CursorType::kPointer,
+            main_cursor_client->GetCursor().type());
+  main_generator.ReleaseLeftButton();
+}
+
+INSTANTIATE_TEST_SUITE_P(All,
+                         UnboundedElementCustomCursorContainmentBrowserTest,
+                         testing::Bool());
 #endif  // defined(USE_AURA) && !BUILDFLAG(IS_CASTOS)
 
 INSTANTIATE_TEST_SUITE_P(All,

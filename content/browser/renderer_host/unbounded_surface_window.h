@@ -144,6 +144,8 @@ class CONTENT_EXPORT UnboundedSurfaceWindow {
   // leave or window destruction. No-op while the pointer is locked.
   void SetViewUnderCursorOverride(RenderWidgetHostViewBase* target_view);
   void ClearViewUnderCursorOverride();
+  void UpdateCursorPositionOverrideFromScreenPoint(
+      const gfx::PointF& screen_point);
 
   raw_ptr<Delegate> delegate_ = nullptr;
 };

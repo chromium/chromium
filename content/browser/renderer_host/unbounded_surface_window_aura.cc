@@ -9,6 +9,7 @@
 #include "base/feature_list.h"
 #include "base/memory/ptr_util.h"
 #include "base/task/single_thread_task_runner.h"
+#include "components/input/cursor_manager.h"
 #include "components/input/native_web_keyboard_event.h"
 #include "components/viz/common/frame_sinks/copy_output_request.h"
 #include "components/viz/common/frame_sinks/copy_output_result.h"
@@ -235,12 +236,21 @@ gfx::NativeCursor UnboundedSurfaceWindowAura::GetCursor(
   // changes, and the owner view caches the last one it received (also for its
   // child frames, through CursorManager), so hand out that cursor rather than
   // the default arrow. This also yields kNone while the pointer is locked.
-  if (!parent_view_) {
+  if (!parent_view_ || parent_view_->destroy_pending() || !window_) {
     return gfx::NativeCursor();
+  }
+  const gfx::Point point_in_parent =
+      point + (GetBounds().origin() - parent_view_->GetViewBounds().origin());
+  if (!parent_view_->IsPointerLocked()) {
+    if (input::CursorManager* cursor_manager = parent_view_->GetCursorManager();
+        cursor_manager && cursor_manager->HasViewUnderCursorOverride()) {
+      cursor_manager->UpdateCursorPositionOverride(
+          gfx::PointF(point_in_parent));
+    }
   }
   // `parent_view_` is always the RenderWidgetHostViewAura given to Create().
   return static_cast<RenderWidgetHostViewAura*>(parent_view_.get())
-      ->GetCursor(point);
+      ->GetCursor(point_in_parent);
 }
 
 int UnboundedSurfaceWindowAura::GetNonClientComponent(

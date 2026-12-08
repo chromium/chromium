@@ -726,16 +726,8 @@ void UnboundedSurfaceWindowMac::RouteMouseEvent(NSEvent* ns_event) {
 }
 
 void UnboundedSurfaceWindowMac::RouteWheelEvent(NSEvent* ns_event) {
-  blink::WebMouseWheelEvent web_event = input::WebMouseWheelEventBuilder::Build(
-      ns_event, objc_storage_->window.contentView);
-  RenderWidgetHostViewBase* target_view = GetTargetView();
-  if (!target_view || !target_view->host()) {
-    return;
-  }
-  if (!TransformEventCoordinatesToView(target_view, web_event)) {
-    return;
-  }
-  target_view->ProcessMouseWheelEvent(web_event, ui::LatencyInfo());
+  RouteMouseWheelEvent(input::WebMouseWheelEventBuilder::Build(
+      ns_event, objc_storage_->window.contentView));
 }
 
 void UnboundedSurfaceWindowMac::DisplayCursor(const ui::Cursor& cursor) {

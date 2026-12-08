@@ -111,23 +111,45 @@ RenderWidgetHostViewBase* UnboundedSurfaceWindow::PrepareEventForTargetView(
   return target_view;
 }
 
+void UnboundedSurfaceWindow::UpdateCursorPositionOverrideFromScreenPoint(
+    const gfx::PointF& screen_point) {
+  if (!parent_view_ || parent_view_->destroy_pending() ||
+      parent_view_->IsPointerLocked()) {
+    return;
+  }
+  auto* root_view =
+      static_cast<RenderWidgetHostViewBase*>(parent_view_->GetRootView());
+  if (!root_view || root_view->destroy_pending()) {
+    return;
+  }
+  if (input::CursorManager* cursor_manager = root_view->GetCursorManager()) {
+    cursor_manager->UpdateCursorPositionOverride(
+        screen_point - root_view->GetViewBounds().OffsetFromOrigin());
+  }
+}
+
 void UnboundedSurfaceWindow::RouteMouseEvent(
     const blink::WebMouseEvent& event) {
   if (event.GetType() == blink::WebInputEvent::Type::kMouseLeave) {
     ClearViewUnderCursorOverride();
+  } else {
+    UpdateCursorPositionOverrideFromScreenPoint(event.PositionInScreen());
+    if (event.GetType() == blink::WebInputEvent::Type::kMouseMove) {
+      if (RenderWidgetHostViewBase* target_view = GetTargetView()) {
+        SetViewUnderCursorOverride(target_view);
+      }
+    }
   }
   blink::WebMouseEvent web_event = event;
   if (RenderWidgetHostViewBase* target_view =
           PrepareEventForTargetView(web_event)) {
-    if (web_event.GetType() == blink::WebInputEvent::Type::kMouseMove) {
-      SetViewUnderCursorOverride(target_view);
-    }
     target_view->ProcessMouseEvent(web_event, ui::LatencyInfo());
   }
 }
 
 void UnboundedSurfaceWindow::RouteMouseWheelEvent(
     const blink::WebMouseWheelEvent& event) {
+  UpdateCursorPositionOverrideFromScreenPoint(event.PositionInScreen());
   blink::WebMouseWheelEvent web_event = event;
   if (RenderWidgetHostViewBase* target_view =
           PrepareEventForTargetView(web_event)) {
