@@ -2212,8 +2212,6 @@ TEST_F(RuleFeatureSetTest,
 }
 
 TEST_F(RuleFeatureSetTest, NeedsHasInvalidationForPseudoClass) {
-  ScopedCSSMediaElementPseudosForTest scoped_media_pseudos(true);
-
   EXPECT_FALSE(NeedsHasInvalidationForPseudoStateChange());
   EXPECT_FALSE(NeedsHasInvalidationForPseudoClass(CSSSelector::kPseudoActive));
   EXPECT_FALSE(NeedsHasInvalidationForPseudoClass(CSSSelector::kPseudoHover));

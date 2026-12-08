@@ -2840,7 +2840,6 @@ TEST_P(HTMLMediaElementTest,
 TEST_P(HTMLMediaElementTest,
        PseudoClassesAndPausedStatePreservedAfterDocumentMove) {
   ScopedDocumentPictureInPictureAPIForTest scoped_feature(false);
-  ScopedCSSMediaElementPseudosForTest scoped_pseudos(true);
 
   const char* origin = "https://a.com";
   SetSecurityOrigin(origin);
@@ -3984,8 +3983,6 @@ TEST_P(HTMLMediaElementTest, AddTrackCrash) {
 }
 
 TEST_P(HTMLMediaElementTest, PlayingAndPausedPseudo) {
-  ScopedCSSMediaElementPseudosForTest scoped_pseudos(true);
-
   // Initially paused.
   EXPECT_TRUE(Media()->matches(AtomicString(":paused")));
   EXPECT_FALSE(Media()->matches(AtomicString(":playing")));
@@ -4002,8 +3999,6 @@ TEST_P(HTMLMediaElementTest, PlayingAndPausedPseudo) {
 }
 
 TEST_P(HTMLMediaElementTest, SeekingPseudo) {
-  ScopedCSSMediaElementPseudosForTest scoped_pseudos(true);
-
   // Set the element up to be seekable to 0.5.
   Media()->SetSrc(SrcSchemeToURL(TestURLScheme::kHttp));
   test::RunPendingTasks();
@@ -4024,8 +4019,6 @@ TEST_P(HTMLMediaElementTest, SeekingPseudo) {
 }
 
 TEST_P(HTMLMediaElementTest, BufferingAndStalledPseudoTransitions) {
-  ScopedCSSMediaElementPseudosForTest scoped_pseudos(true);
-
   // Insert the element and some style so that there's a need to recalculate
   // style.
   Media()->GetDocument().body()->AppendChild(Media());
@@ -4161,8 +4154,6 @@ TEST_P(HTMLMediaElementTest, BufferingAndStalledPseudoTransitions) {
 }
 
 TEST_P(HTMLMediaElementTest, BufferingAndStalledPseudoClearedByLoad) {
-  ScopedCSSMediaElementPseudosForTest scoped_pseudos(true);
-
   // Insert the element and some style so that there's a need to recalculate
   // style.
   Media()->GetDocument().body()->AppendChild(Media());
@@ -4209,8 +4200,6 @@ TEST_P(HTMLMediaElementTest, BufferingAndStalledPseudoClearedByLoad) {
 }
 
 TEST_P(HTMLMediaElementTest, MutedPseudo) {
-  ScopedCSSMediaElementPseudosForTest scoped_pseudos(true);
-
   EXPECT_FALSE(Media()->matches(AtomicString(":muted")));
 
   Media()->setMuted(true);
@@ -4221,8 +4210,6 @@ TEST_P(HTMLMediaElementTest, MutedPseudo) {
 }
 
 TEST_P(HTMLMediaElementTest, VolumeLockedPseudo) {
-  ScopedCSSMediaElementPseudosForTest scoped_pseudos(true);
-
   // :volume-locked never matches so this test isn't very interesting:
   EXPECT_FALSE(Media()->matches(AtomicString(":volume-locked")));
 }

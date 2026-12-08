@@ -3074,22 +3074,18 @@ bool SelectorChecker::CheckPseudoClass(const SelectorCheckingContext& context,
     case CSSSelector::kPseudoPictureInPicture:
       return PictureInPictureController::IsElementInPictureInPicture(&element);
     case CSSSelector::kPseudoPlaying: {
-      DCHECK(RuntimeEnabledFeatures::CSSMediaElementPseudosEnabled());
       auto* media_element = DynamicTo<HTMLMediaElement>(element);
       return media_element && !media_element->paused();
     }
     case CSSSelector::kPseudoPaused: {
-      DCHECK(RuntimeEnabledFeatures::CSSMediaElementPseudosEnabled());
       auto* media_element = DynamicTo<HTMLMediaElement>(element);
       return media_element && media_element->paused();
     }
     case CSSSelector::kPseudoSeeking: {
-      DCHECK(RuntimeEnabledFeatures::CSSMediaElementPseudosEnabled());
       auto* media_element = DynamicTo<HTMLMediaElement>(element);
       return media_element && media_element->seeking();
     }
     case CSSSelector::kPseudoBuffering: {
-      DCHECK(RuntimeEnabledFeatures::CSSMediaElementPseudosEnabled());
       probe::ForcePseudoState(&element, CSSSelector::kPseudoBuffering,
                               &force_pseudo_state);
       if (force_pseudo_state) {
@@ -3099,7 +3095,6 @@ bool SelectorChecker::CheckPseudoClass(const SelectorCheckingContext& context,
       return media_element && media_element->MatchesBufferingPseudo();
     }
     case CSSSelector::kPseudoStalled: {
-      DCHECK(RuntimeEnabledFeatures::CSSMediaElementPseudosEnabled());
       probe::ForcePseudoState(&element, CSSSelector::kPseudoStalled,
                               &force_pseudo_state);
       if (force_pseudo_state) {
@@ -3109,12 +3104,10 @@ bool SelectorChecker::CheckPseudoClass(const SelectorCheckingContext& context,
       return media_element && media_element->MatchesStalledPseudo();
     }
     case CSSSelector::kPseudoMuted: {
-      DCHECK(RuntimeEnabledFeatures::CSSMediaElementPseudosEnabled());
       auto* media_element = DynamicTo<HTMLMediaElement>(element);
       return media_element && media_element->muted();
     }
     case CSSSelector::kPseudoVolumeLocked:
-      DCHECK(RuntimeEnabledFeatures::CSSMediaElementPseudosEnabled());
       // :volume-locked never matches, but is supported so that it's possible to
       // write cross-browser styles without guarding use of :volume-locked with
       // @supports selector(:volume-locked) or other feature detection.

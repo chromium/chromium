@@ -889,17 +889,6 @@ CSSSelector::PseudoType CSSSelector::NameToPseudoType(
     return CSSSelector::kPseudoUnknown;
   }
 
-  if ((match->type == CSSSelector::kPseudoPlaying ||
-       match->type == CSSSelector::kPseudoPaused ||
-       match->type == CSSSelector::kPseudoSeeking ||
-       match->type == CSSSelector::kPseudoBuffering ||
-       match->type == CSSSelector::kPseudoStalled ||
-       match->type == CSSSelector::kPseudoMuted ||
-       match->type == CSSSelector::kPseudoVolumeLocked) &&
-      !RuntimeEnabledFeatures::CSSMediaElementPseudosEnabled()) {
-    return CSSSelector::kPseudoUnknown;
-  }
-
   if (match->type == CSSSelector::kPseudoPermissionGranted &&
       !RuntimeEnabledFeatures::GeolocationElementEnabled(
           document ? document->GetExecutionContext() : nullptr) &&
