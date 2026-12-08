@@ -26,6 +26,8 @@ import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.actor.ActorKeyedService;
 import org.chromium.chrome.browser.actor.ActorKeyedServiceFactory;
 import org.chromium.chrome.browser.actor.ActorUtils;
+import org.chromium.chrome.browser.glic.settings.GlicNavigationUtils;
+import org.chromium.chrome.browser.glic.settings.GlicSettingsPage;
 import org.chromium.chrome.browser.glic.ui.GlicMicPermissionDialogCoordinator;
 import org.chromium.chrome.browser.glic.ui.GlicUiUtils;
 import org.chromium.chrome.browser.profiles.Profile;
@@ -104,6 +106,54 @@ public class GlicHelper {
     }
 
     /**
+     * Shows a snackbar indicating camera access for Gemini is off, with a "Manage" action button.
+     *
+     * @param windowAndroid The window hosting the activity.
+     * @param openGlicSettings Whether the action opens Gemini settings at the camera toggle (the
+     *     user declined Chrome's camera dialog) rather than Chrome's Android app settings (Android
+     *     won't prompt for the camera permission anymore).
+     */
+    @CalledByNative
+    static void showCameraDisabledSnackbar(WindowAndroid windowAndroid, boolean openGlicSettings) {
+        Activity activity = windowAndroid.getActivity().get();
+        SnackbarManager snackbarManager = getSnackbarManager(activity);
+        if (activity == null
+                || activity.isFinishing()
+                || activity.isDestroyed()
+                || snackbarManager == null) {
+            return;
+        }
+
+        SnackbarController controller =
+                new SnackbarController() {
+                    @Override
+                    public void onAction(@Nullable Object actionData) {
+                        if (openGlicSettings) {
+                            GlicNavigationUtils.showGlicSettings(
+                                    activity,
+                                    GlicSettingsPage.MAIN,
+                                    GlicNavigationUtils.FIELD_CAMERA_PERMISSION);
+                        } else {
+                            GlicUiUtils.openAppDetailsSettings(
+                                    ContextUtils.getApplicationContext());
+                        }
+                    }
+
+                    @Override
+                    public void onDismissNoAction(@Nullable Object actionData) {}
+                };
+        snackbarManager.showSnackbar(
+                Snackbar.make(
+                                activity.getString(R.string.glic_camera_disabled_snackbar),
+                                controller,
+                                Snackbar.TYPE_ACTION,
+                                Snackbar.UMA_GLIC)
+                        .setAction(
+                                activity.getString(R.string.glic_camera_disabled_snackbar_action),
+                                null));
+    }
+
+    /**
      * Shows a Chrome-owned modal dialog asking the user for microphone permission for Gemini.
      *
      * <p>This is a pre-prompt shown before the Android OS permission dialog so that the user
@@ -179,18 +229,37 @@ public class GlicHelper {
     static void requestMicOsPermission(
             WindowAndroid windowAndroid,
             @JniType("base::OnceCallback<void(bool)>&&") Callback<Boolean> callback) {
-        if (windowAndroid.hasPermission(Manifest.permission.RECORD_AUDIO)) {
+        requestOsPermission(windowAndroid, Manifest.permission.RECORD_AUDIO, callback);
+    }
+
+    /**
+     * Requests the Android CAMERA permission. Android shows its prompt, or denies right away if it
+     * won't show it anymore.
+     *
+     * @param windowAndroid The window hosting the activity.
+     * @param callback Run with whether the permission is granted.
+     */
+    @CalledByNative
+    static void requestCameraOsPermission(
+            WindowAndroid windowAndroid,
+            @JniType("base::OnceCallback<void(bool)>&&") Callback<Boolean> callback) {
+        requestOsPermission(windowAndroid, Manifest.permission.CAMERA, callback);
+    }
+
+    private static void requestOsPermission(
+            WindowAndroid windowAndroid, String permission, Callback<Boolean> callback) {
+        if (windowAndroid.hasPermission(permission)) {
             callback.onResult(true);
             return;
         }
         Activity activity = windowAndroid.getActivity().get();
-        if (activity == null) {
+        if (activity == null || activity.isFinishing() || activity.isDestroyed()) {
             callback.onResult(false);
             return;
         }
-        MicOsPermissionRequest request = new MicOsPermissionRequest(activity, callback);
+        OsPermissionRequest request = new OsPermissionRequest(activity, callback);
         windowAndroid.requestPermissions(
-                new String[] {Manifest.permission.RECORD_AUDIO},
+                new String[] {permission},
                 (permissions, grantResults) ->
                         request.finish(
                                 grantResults.length > 0
@@ -198,13 +267,13 @@ public class GlicHelper {
     }
 
     /**
-     * Runs the callback for a mic permission request once. Android never answers the request if the
+     * Runs the callback for an OS permission request once. Android never answers the request if the
      * activity is destroyed while its prompt is up, so that counts as denied.
      */
-    private static class MicOsPermissionRequest implements ActivityStateListener {
+    private static class OsPermissionRequest implements ActivityStateListener {
         private @Nullable Callback<Boolean> mCallback;
 
-        MicOsPermissionRequest(Activity activity, Callback<Boolean> callback) {
+        OsPermissionRequest(Activity activity, Callback<Boolean> callback) {
             mCallback = callback;
             ApplicationStatus.registerStateListenerForActivity(this, activity);
         }

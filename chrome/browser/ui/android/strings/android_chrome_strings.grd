@@ -8269,6 +8269,12 @@ To change this setting, <ph name="BEGIN_LINK">BEGIN_LINK</ph>delete the Chrome d
       <message name="IDS_GLIC_MIC_DISABLED_SNACKBAR" desc="Snackbar message shown when the microphone is disabled and unable to prompt user for permission.">
         Enable mic to use voice
       </message>
+      <message name="IDS_GLIC_CAMERA_DISABLED_SNACKBAR" desc="Snackbar message shown when the user tries to take a photo for Gemini after declining camera access, either in Chrome's camera dialog or in Android's permission prompt (when Android won't ask again). Shown with a Manage button that opens Gemini settings or Chrome's Android app settings.">
+        Gemini and Chrome need permission to use your camera
+      </message>
+      <message name="IDS_GLIC_CAMERA_DISABLED_SNACKBAR_ACTION" desc="Button on the snackbar shown when Gemini can't use the camera because the user declined camera access. Opens the settings page where the user can allow the camera. [CHAR_LIMIT=10]">
+        Manage
+      </message>
       <message name="IDS_SETTINGS_GLIC_PERMISSIONS_CAMERA_TOGGLE" desc="Title of the setting in Gemini in Chrome settings that lets Gemini use the device camera, for example to take a photo to share in a chat. [CHAR_LIMIT=32]">
         Camera
       </message>

@@ -76,6 +76,25 @@ class MicPermissionUi {
   virtual void ShowCameraPermissionDialog(
       ui::WindowAndroid* window_android,
       base::OnceCallback<void(CameraDialogResult)> callback);
+
+  // Returns whether the Android CAMERA permission is granted.
+  virtual bool HasCameraOsPermission(ui::WindowAndroid* window_android);
+
+  // Returns whether Android can still show its CAMERA permission prompt. It
+  // stops showing it after the user denies it twice.
+  virtual bool CanRequestCameraOsPermission(ui::WindowAndroid* window_android);
+
+  // Requests the Android CAMERA permission. Runs `callback` with whether it was
+  // granted.
+  virtual void RequestCameraOsPermission(
+      ui::WindowAndroid* window_android,
+      base::OnceCallback<void(bool)> callback);
+
+  // Shows a snackbar saying camera access is off. Its action opens Gemini
+  // settings at the camera toggle if `open_glic_settings`, or Chrome's Android
+  // app settings otherwise.
+  virtual void ShowCameraDisabledSnackbar(ui::WindowAndroid* window_android,
+                                          bool open_glic_settings);
 };
 
 }  // namespace glic

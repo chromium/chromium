@@ -24,6 +24,7 @@ namespace glic {
 namespace {
 
 constexpr char kRecordAudioPermission[] = "android.permission.RECORD_AUDIO";
+constexpr char kCameraPermission[] = "android.permission.CAMERA";
 
 std::optional<bool> g_window_visible_override_for_testing;
 
@@ -103,6 +104,38 @@ void MicPermissionUi::ShowCameraPermissionDialog(
             std::move(callback)));
   } else {
     std::move(callback).Run(CameraDialogResult::kDismissed);
+  }
+}
+
+bool MicPermissionUi::HasCameraOsPermission(ui::WindowAndroid* window_android) {
+  return window_android && window_android->HasPermission(kCameraPermission);
+}
+
+bool MicPermissionUi::CanRequestCameraOsPermission(
+    ui::WindowAndroid* window_android) {
+  return window_android &&
+         window_android->CanRequestPermission(kCameraPermission);
+}
+
+void MicPermissionUi::RequestCameraOsPermission(
+    ui::WindowAndroid* window_android,
+    base::OnceCallback<void(bool)> callback) {
+  if (window_android && window_android->GetJavaObject()) {
+    Java_GlicHelper_requestCameraOsPermission(jni_zero::AttachCurrentThread(),
+                                              window_android->GetJavaObject(),
+                                              std::move(callback));
+  } else {
+    std::move(callback).Run(false);
+  }
+}
+
+void MicPermissionUi::ShowCameraDisabledSnackbar(
+    ui::WindowAndroid* window_android,
+    bool open_glic_settings) {
+  if (window_android && window_android->GetJavaObject()) {
+    Java_GlicHelper_showCameraDisabledSnackbar(jni_zero::AttachCurrentThread(),
+                                               window_android->GetJavaObject(),
+                                               open_glic_settings);
   }
 }
 
