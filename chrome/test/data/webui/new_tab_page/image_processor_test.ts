@@ -12,6 +12,7 @@ suite('NewTabPageImageProcessorTest', () => {
   setup(() => {
     loadTimeData.overrideValues({
       lensBypassCompressionForC2pa: true,
+      lensDesktopImageUploadParamsEnabled: false,
     });
   });
 
@@ -39,6 +40,42 @@ suite('NewTabPageImageProcessorTest', () => {
     assertLE(imageWidth, 100);
     assertLE(imageHeight, 100);
   });
+
+  test(
+      'processFile downscales by max area when upload params are enabled',
+      async () => {
+        loadTimeData.overrideValues({
+          lensDesktopImageUploadParamsEnabled: true,
+          lensDesktopImageUploadJpegQuality: 70,
+          lensDesktopNtpImageUploadMaxArea: 10000,
+        });
+
+        // The area-based limit preserves the aspect ratio, so the longest edge
+        // can exceed the square root of the max area.
+        const originalFile = await generateTestImageFile(100, 400, 'image/png');
+        const {imageWidth, imageHeight} = await processFile(originalFile);
+
+        assertEquals(imageWidth, 200);
+        assertEquals(imageHeight, 50);
+      });
+
+  test(
+      'processFile will not downscale images under max area when upload ' +
+          'params are enabled',
+      async () => {
+        loadTimeData.overrideValues({
+          lensDesktopImageUploadParamsEnabled: true,
+          lensDesktopImageUploadJpegQuality: 70,
+          lensDesktopNtpImageUploadMaxArea: 10000,
+        });
+
+        // The longest edge limit is ignored when the area limit is used.
+        const originalFile = await generateTestImageFile(100, 100, 'image/png');
+        const {imageWidth, imageHeight} = await processFile(originalFile, 50);
+
+        assertEquals(imageWidth, 100);
+        assertEquals(imageHeight, 100);
+      });
 
   test('returns original file when processed file is larger', async () => {
     // IMAGE_FILE is more efficient as a PNG than JPEG.
