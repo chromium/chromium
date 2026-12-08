@@ -10526,7 +10526,10 @@
             ],
             "experiments": [
                 {
-                    "name": "Enabled_20261102",
+                    "name": "Enabled_20261119",
+                    "params": {
+                        "use_train_enterprise_copy": "true"
+                    },
                     "enable_features": [
                         "GlicNativeFreAndroid"
                     ]

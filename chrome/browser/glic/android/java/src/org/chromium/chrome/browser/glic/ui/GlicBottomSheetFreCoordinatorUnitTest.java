@@ -159,6 +159,10 @@ public class GlicBottomSheetFreCoordinatorUnitTest {
 
     @Test
     public void testEnterpriseCardSpans() {
+        FeatureOverrides.overrideParam(
+                ChromeFeatureList.GLIC_NATIVE_FRE_ANDROID,
+                ChromeFeatureList.GLIC_NATIVE_FRE_ANDROID_USE_TRAIN_ENTERPRISE_COPY,
+                false);
         GlicBottomSheetFreCoordinator coordinator =
                 createCoordinator(/* isEnterpriseAccount= */ true);
         TextViewWithClickableSpans bodyView =
