@@ -259,6 +259,34 @@ ci_builder(
 )
 
 ci_builder(
+    name = "linux-ipv6-rel-dev",
+    description_html = "Validates Linux GCE dev images on IPV6_ONLY VMs.",
+    builder_spec = builder_config.builder_spec(
+        gclient_config = builder_config.gclient_config(config = "chromium"),
+        chromium_config = builder_config.chromium_config(
+            config = "chromium",
+            apply_configs = ["mb"],
+            build_config = builder_config.build_config.RELEASE,
+            target_platform = builder_config.target_platform.LINUX,
+        ),
+    ),
+    gn_args = gn_args.config(
+        configs = [
+            "gpu_tests",
+            "release_builder",
+            "remoteexec",
+            "linux",
+            "x64",
+        ],
+    ),
+    targets = targets.bundle(),
+    builderless = False,
+    # Override file-level LINUX_DEFAULT; builder:<name> already targets the OS.
+    os = None,
+    contact_team_email = "chrome-browser-infra-team@google.com",
+)
+
+ci_builder(
     name = "mac-rel-dev",
     description_html = "Run chromium tests on Mac x64.",
     builder_spec = builder_config.builder_spec(
@@ -352,6 +380,64 @@ ci_builder(
     builderless = False,
     os = os.WINDOWS_10,
     ssd = 1,
+)
+
+ci_builder(
+    name = "win-ipv6-rel-dev",
+    description_html = "Validates Windows 10 GCE dev images on IPV6_ONLY VMs.",
+    builder_spec = builder_config.builder_spec(
+        gclient_config = builder_config.gclient_config(config = "chromium"),
+        chromium_config = builder_config.chromium_config(
+            config = "chromium",
+            apply_configs = ["mb"],
+            build_config = builder_config.build_config.RELEASE,
+            target_platform = builder_config.target_platform.WIN,
+        ),
+    ),
+    gn_args = gn_args.config(
+        configs = [
+            "gpu_tests",
+            "release_builder",
+            "remoteexec",
+            "minimal_symbols",
+            "win",
+            "x64",
+        ],
+    ),
+    targets = targets.bundle(),
+    builderless = False,
+    # Override file-level LINUX_DEFAULT; builder:<name> already targets the OS.
+    os = None,
+    contact_team_email = "chrome-browser-infra-team@google.com",
+)
+
+ci_builder(
+    name = "win11-ipv6-rel-dev",
+    description_html = "Validates Windows 11 GCE dev images on IPV6_ONLY VMs.",
+    builder_spec = builder_config.builder_spec(
+        gclient_config = builder_config.gclient_config(config = "chromium"),
+        chromium_config = builder_config.chromium_config(
+            config = "chromium",
+            apply_configs = ["mb"],
+            build_config = builder_config.build_config.RELEASE,
+            target_platform = builder_config.target_platform.WIN,
+        ),
+    ),
+    gn_args = gn_args.config(
+        configs = [
+            "gpu_tests",
+            "release_builder",
+            "remoteexec",
+            "minimal_symbols",
+            "win",
+            "x64",
+        ],
+    ),
+    targets = targets.bundle(),
+    builderless = False,
+    # Override file-level LINUX_DEFAULT; builder:<name> already targets the OS.
+    os = None,
+    contact_team_email = "chrome-browser-infra-team@google.com",
 )
 
 ci_builder(
