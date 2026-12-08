@@ -24,7 +24,6 @@ import org.chromium.chrome.browser.crypto.CipherFactory;
 import org.chromium.chrome.browser.customtabs.BaseCustomTabActivity;
 import org.chromium.chrome.browser.customtabs.CustomTabTabPersistencePolicy;
 import org.chromium.chrome.browser.customtabs.CustomTabsConnection;
-import org.chromium.chrome.browser.customtabs.apptabs.AppTabsPlaceholder;
 import org.chromium.chrome.browser.customtabs.content.CustomTabActivityNavigationController.FinishReason;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.tab.Tab;
@@ -183,26 +182,26 @@ public class CustomTabAppTabModelOrchestrator {
     }
 
     /**
-     * Asynchronously constructs a new immutable {@link CustomTabAppTabModel} aggregating regular
-     * live {@link Tab}s across {@link #getActivityTabModelSelectors()} and closed {@link Tab}s
-     * listed in {@link CustomTabTabPersistencePolicy#APP_METADATA_FILE_NAME}, sorted in reverse
-     * creation order ({@link Tab#getId()} descending, most recently created first).
+     * Same as {@link #createTabModel(BooleanSupplier, int)} with a never-canceled supplier and no
+     * active tab ({@link Tab#INVALID_TAB_ID}).
      *
-     * <p>Equivalent to {@link #createTabModel(BooleanSupplier)} with a never-canceled supplier.
-     *
+     * @return A {@link Promise} fulfilled with the new {@link CustomTabAppTabModel}.
      * @throws IllegalStateException if no initialized regular {@link TabModelSelector} is
      *     registered or if the registered regular {@link TabModel}s do not share a valid regular
      *     {@link Profile}.
      */
     public Promise<CustomTabAppTabModel> createTabModel() {
-        return createTabModel(/* isCanceled= */ () -> false);
+        return createTabModel(/* isCanceled= */ () -> false, Tab.INVALID_TAB_ID);
     }
 
     /**
      * Asynchronously constructs a new immutable {@link CustomTabAppTabModel} aggregating regular
      * live {@link Tab}s across {@link #getActivityTabModelSelectors()} and closed {@link Tab}s
-     * listed in {@link CustomTabTabPersistencePolicy#APP_METADATA_FILE_NAME}, sorted in reverse
-     * creation order ({@link Tab#getId()} descending, most recently created first).
+     * listed in {@link CustomTabTabPersistencePolicy#APP_METADATA_FILE_NAME}, sorted in creation
+     * order ({@link Tab#getId()} ascending, oldest first and most recently created last). The
+     * {@link Tab} with {@code activeTabId}, if included, is exposed via {@link
+     * CustomTabAppTabModel#getCurrentTabSupplier()} and {@link CustomTabAppTabModel#index()} so the
+     * Tab Switcher can highlight it.
      *
      * <p>Persisted metadata and {@code TabState} files are read on the shared sequenced task runner
      * so reads serialize behind any pending retire or merge tasks without blocking the UI thread.
@@ -221,25 +220,31 @@ public class CustomTabAppTabModelOrchestrator {
      * @param isCanceled UI-thread supplier queried before starting and before instantiating frozen
      *     {@link Tab}s on the UI post-back. When {@code true}, skips allocating frozen {@link Tab}s
      *     and fulfills the {@link Promise} with a destroyed empty model.
+     * @param activeTabId ID of the {@link Tab} to highlight (for example, the launching Custom
+     *     Tab's current tab), or {@link Tab#INVALID_TAB_ID} for none.
+     * @return A {@link Promise} fulfilled with the new {@link CustomTabAppTabModel}, or with a
+     *     destroyed empty model if canceled or torn down.
      * @throws IllegalStateException if no initialized regular {@link TabModelSelector} is
      *     registered or if the registered regular {@link TabModel}s do not share a valid regular
      *     {@link Profile}.
      */
-    public Promise<CustomTabAppTabModel> createTabModel(BooleanSupplier isCanceled) {
+    public Promise<CustomTabAppTabModel> createTabModel(
+            BooleanSupplier isCanceled, @TabId int activeTabId) {
         ThreadUtils.assertOnUiThread();
         if (mTornDown || isCanceled.getAsBoolean()) {
             return Promise.fulfilled(CustomTabAppTabModel.createDestroyedEmpty());
         }
         Profile regularProfile = resolveRegularProfile();
         Promise<CustomTabAppTabModel> promise = new Promise<>();
-        loadTabModelAsync(regularProfile, promise, isCanceled);
+        loadTabModelAsync(regularProfile, promise, isCanceled, activeTabId);
         return promise;
     }
 
     private void loadTabModelAsync(
             Profile regularProfile,
             Promise<CustomTabAppTabModel> promise,
-            BooleanSupplier isCanceled) {
+            BooleanSupplier isCanceled,
+            @TabId int activeTabId) {
         ThreadUtils.assertOnUiThread();
         int expectedGeneration = mPersistedStateGeneration;
         getOrCreateTaskRunner()
@@ -262,14 +267,19 @@ public class CustomTabAppTabModelOrchestrator {
                                             return;
                                         }
                                         if (mPersistedStateGeneration != expectedGeneration) {
-                                            loadTabModelAsync(regularProfile, promise, isCanceled);
+                                            loadTabModelAsync(
+                                                    regularProfile,
+                                                    promise,
+                                                    isCanceled,
+                                                    activeTabId);
                                             return;
                                         }
                                         promise.fulfill(
                                                 CustomTabAppTabModel.create(
                                                         regularProfile,
                                                         mActivityTabModelSelectors,
-                                                        persistedTabs));
+                                                        persistedTabs,
+                                                        activeTabId));
                                     });
                         });
     }
@@ -328,15 +338,11 @@ public class CustomTabAppTabModelOrchestrator {
                 && activity.getTabModelSelector().isTabStateInitialized();
     }
 
-    private static boolean isLiveAppTab(Tab tab) {
-        return !tab.isClosing() && !tab.isDestroyed() && !AppTabsPlaceholder.is(tab);
-    }
-
     private static @Nullable Tab findLiveRegularTab(
             BaseCustomTabActivity activity, @TabId int tabId) {
         TabModel regularModel = activity.getTabModelSelector().getModel(/* incognito= */ false);
         Tab tab = regularModel.getTabById(tabId);
-        return tab != null && isLiveAppTab(tab) ? tab : null;
+        return CustomTabAppTabModel.isEligibleLiveRegularTab(tab) ? tab : null;
     }
 
     private void moveTabsFromActivity(
@@ -347,7 +353,7 @@ public class CustomTabAppTabModelOrchestrator {
                 sourceActivity.getTabModelSelector().getModel(/* incognito= */ false);
         List<Tab> tabsToMove = new ArrayList<>();
         for (Tab tab : sourceRegularModel) {
-            if (isLiveAppTab(tab)) {
+            if (CustomTabAppTabModel.isEligibleLiveRegularTab(tab)) {
                 tabsToMove.add(tab);
             }
         }

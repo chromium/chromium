@@ -21,10 +21,12 @@ import org.chromium.base.supplier.NonNullObservableSupplier;
 import org.chromium.base.supplier.NullableObservableSupplier;
 import org.chromium.base.supplier.ObservableSuppliers;
 import org.chromium.base.supplier.SettableNonNullObservableSupplier;
+import org.chromium.base.supplier.SettableNullableObservableSupplier;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.crypto.CipherFactory;
 import org.chromium.chrome.browser.customtabs.CustomTabTabPersistencePolicy;
+import org.chromium.chrome.browser.customtabs.apptabs.AppTabsPlaceholder;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.tab.TabBuilder;
@@ -77,14 +79,16 @@ import java.util.Set;
  *
  * <p>Aggregates live regular (non-off-the-record) {@link Tab}s from registered {@link
  * TabModelSelector}s alongside closed regular {@link Tab}s persisted in {@link
- * CustomTabTabPersistencePolicy#APP_METADATA_FILE_NAME}, sorted in reverse creation order ({@link
- * Tab#getId()} descending, most recently created first).
+ * CustomTabTabPersistencePolicy#APP_METADATA_FILE_NAME}, sorted in creation order ({@link
+ * Tab#getId()} ascending, oldest first and most recently created last) for display in the Tab
+ * Switcher. An optional active {@link Tab} is exposed via {@link #getCurrentTabSupplier()} and
+ * {@link #index()} so the Tab Switcher can highlight it.
  *
  * <p>Because this snapshot does not observe live {@link Tab} lifecycles after construction, a live
- * {@link Tab} returned by {@link #getTabAt(int)}, {@link #getTabById(int)}, or {@link #iterator()}
- * may be closed or destroyed externally while the snapshot is open (for example, by JavaScript or
- * another Custom Tab activity finishing). Callers must check {@link Tab#isDestroyed()} before
- * interacting with returned tabs.
+ * {@link Tab} returned by {@link #getTabAt(int)}, {@link #getTabById(int)}, {@link
+ * #getCurrentTabSupplier()}, or {@link #iterator()} may be closed or destroyed externally while the
+ * snapshot is open (for example, by JavaScript or another Custom Tab activity finishing). Callers
+ * must check {@link Tab#isDestroyed()} before interacting with returned tabs.
  *
  * <p>Mutating operations throw {@link UnsupportedOperationException}. Calling {@link #destroy()}
  * destroys only the dormant/frozen {@link Tab}s instantiated from {@code tab_state_app}, leaving
@@ -184,9 +188,9 @@ public class CustomTabAppTabModel implements TabModel, Destroyable {
     private final List<Tab> mUnmodifiableTabs;
     private final List<Tab> mOwnedTabs;
     private final SparseIntArray mTabIdToIndex;
-    private final NonNullObservableSupplier<List<Tab>> mForegroundTabsSupplier =
-            ObservableSuppliers.createNonNull(Collections.emptyList());
+    private final SettableNonNullObservableSupplier<List<Tab>> mForegroundTabsSupplier;
     private final SettableNonNullObservableSupplier<Integer> mTabCountSupplier;
+    private final SettableNullableObservableSupplier<Tab> mCurrentTabSupplier;
 
     private boolean mIsDestroyed;
 
@@ -232,21 +236,26 @@ public class CustomTabAppTabModel implements TabModel, Destroyable {
     /**
      * Builds an immutable {@link CustomTabAppTabModel} from live regular {@link Tab}s in {@code
      * activityTabModelSelectors} and pre-loaded closed {@link Tab}s from {@code
-     * persistedTabStates}, sorted by {@link Tab#getId()} descending (most recently created first).
+     * persistedTabStates}, sorted by {@link Tab#getId()} ascending (oldest first, most recently
+     * created last).
      *
-     * <p>Incognito / off-the-record tabs are skipped.
+     * <p>Incognito / off-the-record, closing, destroyed, and {@link AppTabsPlaceholder} tabs are
+     * skipped.
      *
      * @param profile Regular {@link Profile} shared by the app's regular {@link TabModel}s.
      * @param activityTabModelSelectors Live {@link TabModelSelector}s of active Custom Tab
      *     activities for the app/account.
      * @param persistedTabStates Closed regular tab entries deserialized from {@code tab_state_app}
      *     on a background thread.
+     * @param activeTabId ID of the {@link Tab} to expose as current (for highlighting), or {@link
+     *     Tab#INVALID_TAB_ID} for none. Ignored if no included {@link Tab} has this ID.
      * @return A newly constructed immutable {@link CustomTabAppTabModel}.
      */
     static CustomTabAppTabModel create(
             Profile profile,
             List<TabModelSelector> activityTabModelSelectors,
-            List<PersistedAppTabState> persistedTabStates) {
+            List<PersistedAppTabState> persistedTabStates,
+            @TabId int activeTabId) {
         ThreadUtils.assertOnUiThread();
         assert !profile.isOffTheRecord() : "CustomTabAppTabModel requires a regular Profile.";
         assert !profile.shutdownStarted()
@@ -262,7 +271,7 @@ public class CustomTabAppTabModel implements TabModel, Destroyable {
                 continue;
             }
             for (Tab tab : regularModel) {
-                if (tab == null || tab.isOffTheRecord() || tab.isClosing() || tab.isDestroyed()) {
+                if (!isEligibleLiveRegularTab(tab)) {
                     continue;
                 }
                 if (!seenTabIds.add(tab.getId())) {
@@ -287,14 +296,17 @@ public class CustomTabAppTabModel implements TabModel, Destroyable {
             ownedTabs.add(frozenTab);
         }
 
-        collectedTabs.sort((t1, t2) -> Integer.compare(t2.getId(), t1.getId()));
-        return new CustomTabAppTabModel(profile, collectedTabs, ownedTabs);
+        collectedTabs.sort((t1, t2) -> Integer.compare(t1.getId(), t2.getId()));
+        return new CustomTabAppTabModel(profile, collectedTabs, ownedTabs, activeTabId);
     }
 
     static CustomTabAppTabModel createDestroyedEmpty() {
         CustomTabAppTabModel model =
                 new CustomTabAppTabModel(
-                        /* profile= */ null, Collections.emptyList(), Collections.emptyList());
+                        /* profile= */ null,
+                        Collections.emptyList(),
+                        Collections.emptyList(),
+                        Tab.INVALID_TAB_ID);
         model.mIsDestroyed = true;
         return model;
     }
@@ -333,7 +345,11 @@ public class CustomTabAppTabModel implements TabModel, Destroyable {
         return fallbackTab;
     }
 
-    private CustomTabAppTabModel(@Nullable Profile profile, List<Tab> tabs, List<Tab> ownedTabs) {
+    private CustomTabAppTabModel(
+            @Nullable Profile profile,
+            List<Tab> tabs,
+            List<Tab> ownedTabs,
+            @TabId int activeTabId) {
         mProfile = profile;
         mTabs = new ArrayList<>(tabs);
         mUnmodifiableTabs = Collections.unmodifiableList(mTabs);
@@ -346,6 +362,24 @@ public class CustomTabAppTabModel implements TabModel, Destroyable {
             mTabIdToIndex.put(tabId, i);
         }
         mTabCountSupplier = ObservableSuppliers.createNonNull(mTabs.size());
+        @Nullable Tab activeTab =
+                activeTabId == Tab.INVALID_TAB_ID ? null : getTabById(activeTabId);
+        mCurrentTabSupplier = ObservableSuppliers.createNullable(activeTab);
+        mForegroundTabsSupplier =
+                ObservableSuppliers.createNonNull(
+                        activeTab != null ? List.of(activeTab) : Collections.emptyList());
+    }
+
+    /**
+     * Returns whether {@code tab} is a live, regular (non-off-the-record) {@link Tab} eligible for
+     * the app tab model: not closing, not destroyed, and not an {@link AppTabsPlaceholder}.
+     */
+    static boolean isEligibleLiveRegularTab(@Nullable Tab tab) {
+        return tab != null
+                && !tab.isOffTheRecord()
+                && !tab.isClosing()
+                && !tab.isDestroyed()
+                && !AppTabsPlaceholder.is(tab);
     }
 
     private static UnsupportedOperationException unsupported() {
@@ -364,15 +398,20 @@ public class CustomTabAppTabModel implements TabModel, Destroyable {
             return;
         }
         mIsDestroyed = true;
+        // Clear lookups and the current tab before notifying the tab count, so observers never see
+        // a stale (possibly destroyed) current tab once the count reaches 0. Destroy owned frozen
+        // tabs last.
+        mTabs.clear();
+        mTabIdToIndex.clear();
+        mCurrentTabSupplier.set(null);
+        mForegroundTabsSupplier.set(Collections.emptyList());
+        mTabCountSupplier.set(0);
         for (Tab tab : mOwnedTabs) {
             if (!tab.isDestroyed()) {
                 tab.destroy();
             }
         }
         mOwnedTabs.clear();
-        mTabs.clear();
-        mTabIdToIndex.clear();
-        mTabCountSupplier.set(0);
     }
 
     // TabList implementation.
@@ -395,7 +434,7 @@ public class CustomTabAppTabModel implements TabModel, Destroyable {
 
     @Override
     public int index() {
-        return INVALID_TAB_INDEX;
+        return indexOf(mCurrentTabSupplier.get());
     }
 
     @Override
@@ -518,7 +557,7 @@ public class CustomTabAppTabModel implements TabModel, Destroyable {
 
     @Override
     public NullableObservableSupplier<Tab> getCurrentTabSupplier() {
-        return ObservableSuppliers.alwaysNull();
+        return mCurrentTabSupplier;
     }
 
     @Override
@@ -607,7 +646,7 @@ public class CustomTabAppTabModel implements TabModel, Destroyable {
         return Collections.emptyList();
     }
 
-    // Custom Tabs do not support pinning; tabs are ordered strictly by tab ID descending.
+    // Custom Tabs do not support pinning; tabs are ordered strictly by tab ID ascending.
     @Override
     public int findFirstNonPinnedTabIndex() {
         return 0;

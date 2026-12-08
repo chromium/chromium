@@ -785,13 +785,13 @@ public class CustomTabAppTabModelOrchestratorUnitTest {
         assertTrue(model2.isDestroyed());
         assertFalse(model1.isDestroyed());
 
-        // Sorted descending by tab ID: retired tab 705, liveTab1 (701), tab 700.
+        // Sorted ascending by tab ID: tab 700, liveTab1 (701), retired tab 705.
         assertEquals(3, model1.getCount());
-        Tab ownedTab705 = model1.getTabAt(0);
-        Tab ownedTab700 = model1.getTabAt(2);
-        assertEquals(705, ownedTab705.getId());
-        assertSame(liveTab1, model1.getTabAt(1));
+        Tab ownedTab700 = model1.getTabAt(0);
+        Tab ownedTab705 = model1.getTabAt(2);
         assertEquals(700, ownedTab700.getId());
+        assertSame(liveTab1, model1.getTabAt(1));
+        assertEquals(705, ownedTab705.getId());
         assertNull(model1.getTabById(702));
         assertNull(model1.getTabById(799));
 
@@ -866,11 +866,14 @@ public class CustomTabAppTabModelOrchestratorUnitTest {
         assertEquals(List.of(selector1), appOrch.getActivityTabModelSelectors());
         int observersBeforeInit = selector2Observers.size();
 
-        // Only initialized selector1 is included initially.
-        CustomTabAppTabModel model1 = awaitTabModel(appOrch.createTabModel());
+        // Only initialized selector1 is included initially. Passing liveTab1's ID highlights it.
+        CustomTabAppTabModel model1 =
+                awaitTabModel(appOrch.createTabModel(() -> false, liveTab1.getId()));
         assertEquals(2, model1.getCount());
-        assertSame(liveTab1, model1.getTabAt(0));
-        assertEquals(700, model1.getTabAt(1).getId());
+        assertEquals(700, model1.getTabAt(0).getId());
+        assertSame(liveTab1, model1.getTabAt(1));
+        assertSame(liveTab1, model1.getCurrentTabSupplier().get());
+        assertEquals(1, model1.index());
         model1.destroy();
 
         // Mark selector2 initialized (regular tab 703 at t=5000L).
@@ -898,9 +901,10 @@ public class CustomTabAppTabModelOrchestratorUnitTest {
 
         CustomTabAppTabModel model2 = awaitTabModel(appOrch.createTabModel());
         assertEquals(3, model2.getCount());
-        assertSame(liveTab2, model2.getTabAt(0));
+        assertEquals(700, model2.getTabAt(0).getId());
         assertSame(liveTab1, model2.getTabAt(1));
-        assertEquals(700, model2.getTabAt(2).getId());
+        assertSame(liveTab2, model2.getTabAt(2));
+        assertNull(model2.getCurrentTabSupplier().get());
         model2.destroy();
 
         // Releasing mActivity1 schedules a merge; createTabModel() serializes behind it and
@@ -908,9 +912,9 @@ public class CustomTabAppTabModelOrchestratorUnitTest {
         appOrch.releaseActivity(mActivity1);
         CustomTabAppTabModel model3 = awaitTabModel(appOrch.createTabModel());
         assertEquals(2, model3.getCount());
-        assertSame(liveTab2, model3.getTabAt(0));
-        Tab ownedTab3 = model3.getTabAt(1);
+        Tab ownedTab3 = model3.getTabAt(0);
         assertEquals(700, ownedTab3.getId());
+        assertSame(liveTab2, model3.getTabAt(1));
 
         // Releasing the last activity destroys the orchestrator while caller retains model3 until
         // model3.destroy().
@@ -1140,9 +1144,10 @@ public class CustomTabAppTabModelOrchestratorUnitTest {
                 new int[] {702},
                 new String[] {"https://retired702.example.com/"});
 
-        // Start createTabModel() and let its initial background read complete (before activity2
-        // retires) while the UI post-back is still queued.
-        Promise<CustomTabAppTabModel> promise = appOrch.createTabModel();
+        // Start createTabModel() with tab 702 as the active tab and let its initial background
+        // read complete (before activity2 retires) while the UI post-back is still queued.
+        Promise<CustomTabAppTabModel> promise =
+                appOrch.createTabModel(() -> false, liveTab2.getId());
         assertTrue(promise.isPending());
         RobolectricUtil.runOneBackgroundTask();
         assertTrue(promise.isPending());
@@ -1152,14 +1157,17 @@ public class CustomTabAppTabModelOrchestratorUnitTest {
         appOrch.releaseActivity(activity2);
 
         // The UI post-back detects the generation change and re-reads after the queued retire +
-        // merge complete so tab 702 is not missed.
+        // merge complete so tab 702 is not missed. activeTabId is forwarded across the retry, so
+        // the retired (now frozen) tab 702 is still exposed as the current tab.
         CustomTabAppTabModel model = awaitTabModel(promise);
         assertEquals(2, model.getCount());
-        Tab retiredTab702 = model.getTabAt(0);
+        assertSame(liveTab1, model.getTabAt(0));
+        Tab retiredTab702 = model.getTabAt(1);
         assertEquals(702, retiredTab702.getId());
         assertEquals("Retired 702", retiredTab702.getTitle());
         assertTrue(retiredTab702.isFrozen());
-        assertSame(liveTab1, model.getTabAt(1));
+        assertSame(retiredTab702, model.getCurrentTabSupplier().get());
+        assertEquals(1, model.index());
 
         model.destroy();
         appOrch.releaseActivity(mActivity1);
@@ -1191,7 +1199,8 @@ public class CustomTabAppTabModelOrchestratorUnitTest {
 
         // Already canceled before starting: immediately returns a destroyed empty model without
         // needing an initialized selector or instantiating frozen tabs.
-        Promise<CustomTabAppTabModel> preCanceled = appOrch.createTabModel(() -> true);
+        Promise<CustomTabAppTabModel> preCanceled =
+                appOrch.createTabModel(() -> true, Tab.INVALID_TAB_ID);
         assertTrue(preCanceled.isFulfilled());
         assertTrue(preCanceled.getResult().isDestroyed());
         assertEquals(0, preCanceled.getResult().getCount());
@@ -1207,7 +1216,8 @@ public class CustomTabAppTabModelOrchestratorUnitTest {
         // Canceled while the background read is in flight: skips frozen Tab instantiation on UI
         // post-back and fulfills with a destroyed empty model.
         AtomicBoolean canceled = new AtomicBoolean(false);
-        Promise<CustomTabAppTabModel> inFlight = appOrch.createTabModel(canceled::get);
+        Promise<CustomTabAppTabModel> inFlight =
+                appOrch.createTabModel(canceled::get, Tab.INVALID_TAB_ID);
         assertTrue(inFlight.isPending());
         RobolectricUtil.runOneBackgroundTask();
         assertTrue(inFlight.isPending());
