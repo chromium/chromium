@@ -10,6 +10,7 @@
 #include "base/run_loop.h"
 #include "base/scoped_observation.h"
 #include "base/task/single_thread_task_runner.h"
+#include "base/test/scoped_feature_list.h"
 #include "base/test/test_timeouts.h"
 #include "base/threading/thread_restrictions.h"
 #include "build/build_config.h"
@@ -31,6 +32,7 @@
 #include "chrome/browser/ui/toolbar/toolbar_actions_model.h"
 #include "chrome/browser/ui/ui_features.h"
 #include "chrome/browser/ui/window_feature_controller/window_feature_controller.h"
+#include "chrome/common/chrome_features.h"
 #include "chrome/test/base/interactive_test_utils.h"
 #include "chrome/test/base/ui_test_utils.h"
 #include "components/sessions/content/session_tab_helper.h"
@@ -39,6 +41,7 @@
 #include "content/public/browser/host_zoom_map.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/browser/web_contents_observer.h"
+#include "content/public/common/content_features.h"
 #include "content/public/test/browser_test.h"
 #include "content/public/test/browser_test_utils.h"
 #include "content/public/test/download_test_observer.h"
@@ -67,6 +70,7 @@
 #include "ui/views/widget/widget.h"
 
 #if !BUILDFLAG(IS_CHROMEOS)
+#include "base/test/run_until.h"
 #include "chrome/browser/download/bubble/download_bubble_ui_controller.h"
 #include "chrome/browser/download/bubble/download_display_controller.h"
 #include "chrome/browser/ui/download/download_display.h"
@@ -94,11 +98,16 @@ class CreateAndLoadUserWebContentsObserver
 };
 
 #if !BUILDFLAG(IS_CHROMEOS)
-bool IsDownloadSurfaceVisible(BrowserWindow* window) {
-  return window->GetDownloadBubbleUIController()
-      ->GetDownloadDisplayController()
-      ->download_display_for_testing()
-      ->IsShowingDetails();
+bool WaitForDownloadSurfaceVisible(BrowserWindow* window) {
+  // With `WebUIPinnedToolbarActions` enabled, `DownloadToolbarUIController`
+  // resolves the download button anchor asynchronously before showing the
+  // download bubble.
+  return base::test::RunUntil([window]() {
+    return window->GetDownloadBubbleUIController()
+        ->GetDownloadDisplayController()
+        ->download_display_for_testing()
+        ->IsShowingDetails();
+  });
 }
 #endif
 
@@ -977,7 +986,40 @@ IN_PROC_BROWSER_TEST_F(NavigatingExtensionPopupInteractiveTest,
 // Tests that navigating an extension pop-up to a http URI that returns
 // Content-Disposition: attachment; filename=...
 // works: No navigation, but download shelf visible + download goes through.
-IN_PROC_BROWSER_TEST_F(NavigatingExtensionPopupInteractiveTest,
+class NavigatingExtensionPopupDownloadInteractiveTest
+    : public NavigatingExtensionPopupInteractiveTest,
+      public testing::WithParamInterface<bool> {
+ public:
+  NavigatingExtensionPopupDownloadInteractiveTest() {
+    if (GetParam()) {
+      feature_list_.InitWithFeatures(
+          {features::kInitialWebUI, features::kWebUIToolbar,
+           features::kWebUIPinnedToolbarActions,
+           features::kWebUIExtensionsContainer},
+          {});
+    } else {
+      feature_list_.InitWithFeatures(
+          {}, {features::kWebUIToolbar, features::kWebUIPinnedToolbarActions,
+               features::kWebUIExtensionsContainer});
+    }
+  }
+
+ private:
+  base::test::ScopedFeatureList feature_list_;
+};
+
+INSTANTIATE_TEST_SUITE_P(All,
+                         NavigatingExtensionPopupDownloadInteractiveTest,
+#if BUILDFLAG(IS_CHROMEOS)
+                         testing::Values(false),
+#else
+    testing::Bool(),
+#endif
+                         [](const testing::TestParamInfo<bool>& info) {
+                           return info.param ? "WebUIToolbar" : "Views";
+                         });
+
+IN_PROC_BROWSER_TEST_P(NavigatingExtensionPopupDownloadInteractiveTest,
                        DownloadViaPost) {
   // Setup monitoring of the downloads.
   content::DownloadTestObserverTerminal downloads_observer(
@@ -998,22 +1040,25 @@ IN_PROC_BROWSER_TEST_F(NavigatingExtensionPopupInteractiveTest,
   EXPECT_EQ(1u, downloads_observer.NumDownloadsSeenInState(
                     download::DownloadItem::COMPLETE));
 
-  base::ScopedAllowBlockingForTesting allow_blocking;
-  base::FilePath downloads_directory =
-      DownloadPrefs(browser()->GetProfile()).DownloadPath();
-  EXPECT_TRUE(base::PathExists(
-      downloads_directory.AppendASCII("download-test3-attachment.gif")));
+  {
+    base::ScopedAllowBlockingForTesting allow_blocking;
+    base::FilePath downloads_directory =
+        DownloadPrefs(browser()->GetProfile()).DownloadPath();
+    EXPECT_TRUE(base::PathExists(
+        downloads_directory.AppendASCII("download-test3-attachment.gif")));
+  }
 
   // The test verification below is applicable only to scenarios where the
   // download surface is supported - on ChromeOS, instead of the download
   // surface, there is a download notification in the right-bottom corner of the
   // screen.
 #if !BUILDFLAG(IS_CHROMEOS)
-  EXPECT_TRUE(IsDownloadSurfaceVisible(BrowserWindow::FromBrowser(browser())));
+  EXPECT_TRUE(
+      WaitForDownloadSurfaceVisible(BrowserWindow::FromBrowser(browser())));
 #endif
 }
 
-IN_PROC_BROWSER_TEST_F(NavigatingExtensionPopupInteractiveTest,
+IN_PROC_BROWSER_TEST_P(NavigatingExtensionPopupDownloadInteractiveTest,
                        DownloadViaGet) {
   // Setup monitoring of the downloads.
   content::DownloadTestObserverTerminal downloads_observer(
@@ -1034,18 +1079,21 @@ IN_PROC_BROWSER_TEST_F(NavigatingExtensionPopupInteractiveTest,
   EXPECT_EQ(1u, downloads_observer.NumDownloadsSeenInState(
                     download::DownloadItem::COMPLETE));
 
-  base::ScopedAllowBlockingForTesting allow_blocking;
-  base::FilePath downloads_directory =
-      DownloadPrefs(browser()->GetProfile()).DownloadPath();
-  EXPECT_TRUE(base::PathExists(
-      downloads_directory.AppendASCII("download-test3-attachment.gif")));
+  {
+    base::ScopedAllowBlockingForTesting allow_blocking;
+    base::FilePath downloads_directory =
+        DownloadPrefs(browser()->GetProfile()).DownloadPath();
+    EXPECT_TRUE(base::PathExists(
+        downloads_directory.AppendASCII("download-test3-attachment.gif")));
+  }
 
   // The test verification below is applicable only to scenarios where the
   // download surface is supported - on ChromeOS, instead of the download
   // surface, there is a download notification in the right-bottom corner of the
   // screen.
 #if !BUILDFLAG(IS_CHROMEOS)
-  EXPECT_TRUE(IsDownloadSurfaceVisible(BrowserWindow::FromBrowser(browser())));
+  EXPECT_TRUE(
+      WaitForDownloadSurfaceVisible(BrowserWindow::FromBrowser(browser())));
 #endif
 }
 
