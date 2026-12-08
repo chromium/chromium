@@ -4,6 +4,8 @@
 
 #include "chrome/browser/ttc/debug/ttc_debug_page_handler.h"
 
+#include <stdint.h>
+
 #include <string>
 #include <utility>
 #include <vector>
@@ -14,6 +16,19 @@
 namespace ttc {
 
 namespace {
+
+ttc_debug::mojom::Health HealthToMojo(TtcDebugSession::Health health) {
+  switch (health) {
+    case TtcDebugSession::Health::kIdle:
+      return ttc_debug::mojom::Health::kIdle;
+    case TtcDebugSession::Health::kOk:
+      return ttc_debug::mojom::Health::kOk;
+    case TtcDebugSession::Health::kWarning:
+      return ttc_debug::mojom::Health::kWarning;
+    case TtcDebugSession::Health::kError:
+      return ttc_debug::mojom::Health::kError;
+  }
+}
 
 template <typename T>
 auto ToMojoArray(const std::vector<T>& items) {
@@ -54,6 +69,30 @@ ttc_debug::mojom::SnapshotPtr TtcDebugPageHandler::ToMojo(
   result->ended = snapshot.ended;
   result->transport_connected = snapshot.transport_connected;
   result->server_session_id = snapshot.server_session_id;
+  result->chunks_sent = snapshot.chunks_sent;
+  result->bytes_sent = snapshot.bytes_sent;
+  result->frames_dropped = snapshot.frames_dropped;
+  result->server_frames = snapshot.server_frames;
+  result->audio_chunks_received = snapshot.audio_chunks_received;
+  result->audio_chunks_played = snapshot.audio_chunks_played;
+  result->speaking = snapshot.speaking;
+  result->no_response_suspected = snapshot.no_response_suspected;
+  result->no_response_detail = snapshot.no_response_detail;
+  result->last_error = snapshot.last_error;
+  result->audio_bytes = snapshot.audio_bytes;
+  result->audio_cap_bytes = snapshot.audio_cap_bytes;
+  result->audio_cap_reached = snapshot.audio_cap_reached;
+  result->open_errors = snapshot.open_errors;
+  result->open_warnings = snapshot.open_warnings;
+  result->dropped_items = snapshot.dropped_items;
+  result->frequent_events_truncated = snapshot.frequent_events_truncated;
+  result->events_truncated = snapshot.events_truncated;
+  for (size_t i = 0; i < TtcDebugSession::kStageCount; ++i) {
+    result->stages.push_back(ttc_debug::mojom::Stage::New(
+        std::string(
+            TtcDebugSession::StageName(static_cast<TtcDebugSession::Stage>(i))),
+        HealthToMojo(snapshot.stages[i].health), snapshot.stages[i].detail));
+  }
   return result;
 }
 

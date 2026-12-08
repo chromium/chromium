@@ -6,6 +6,25 @@
 // debug record of the current (or last) TTC session.
 module ttc_debug.mojom;
 
+// Health of a pipeline stage. An enum because it is a small fixed set that the
+// page maps to styles; the JSON export uses its lower-case names.
+enum Health {
+  kIdle,
+  kOk,
+  kWarning,
+  kError,
+};
+
+struct Stage {
+  // "Mic", "Encode", "Send", "Server", "Receive" or "Speaker". Set by the
+  // browser, never from outside text.
+  string name;
+  Health health;
+  // Built by the browser, but can include the last error (see
+  // Snapshot.last_error), so the page shows it only as text.
+  string detail;
+};
+
 struct Snapshot {
   // Whether there is a recorded TTC session, the current one or the last one.
   // False only if none has run since startup.
@@ -16,6 +35,34 @@ struct Snapshot {
   bool ended;
   bool transport_connected;
   string server_session_id;
+  int64 chunks_sent;
+  int64 bytes_sent;
+  int64 frames_dropped;
+  int64 server_frames;
+  int64 audio_chunks_received;
+  int64 audio_chunks_played;
+  bool speaking;
+  bool no_response_suspected;
+  // Built by the browser. The page shows it as text.
+  string no_response_detail;
+  // The last error the session reported, which may be text from the server.
+  // The page shows it only as text.
+  string last_error;
+  uint64 audio_bytes;
+  uint64 audio_cap_bytes;
+  bool audio_cap_reached;
+  array<Stage> stages;
+  // Unresolved issues, by severity.
+  int32 open_errors;
+  int32 open_warnings;
+  // Tool calls, issues and turns that weren't recorded, or were recorded
+  // without all their text, because the session reached its limits.
+  int64 dropped_items;
+  // Whether events were left out because the session reached its event
+  // limits: the frequent ones (mic and output levels, chunks sent, playback)
+  // and the others separately. The events list has no gap where they were.
+  bool frequent_events_truncated;
+  bool events_truncated;
 };
 
 struct TimelineEvent {
