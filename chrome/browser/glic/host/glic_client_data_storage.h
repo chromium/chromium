@@ -68,6 +68,11 @@ class GlicClientDataStorage {
   // prefs. Other guest URL keys' entries are not affected.
   void Clear();
 
+  // Immediately clears all stored items in memory, clears
+  // `prefs::kGlicClientDataStorage` (including entries for other guest URL
+  // keys), and notifies observers if any in-memory items were cleared.
+  void ClearAll();
+
   void AddObserver(Observer* observer);
   void RemoveObserver(Observer* observer);
 

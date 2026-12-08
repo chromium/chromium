@@ -147,6 +147,18 @@ void GlicClientDataStorage::Clear() {
   }
 }
 
+void GlicClientDataStorage::ClearAll() {
+  write_timer_.Stop();
+  const bool had_items = !storage_.empty();
+  storage_.clear();
+  pref_service_->ClearPref(prefs::kGlicClientDataStorage);
+  if (had_items) {
+    for (Observer& observer : observers_) {
+      observer.OnClientStorageCleared();
+    }
+  }
+}
+
 void GlicClientDataStorage::AddObserver(Observer* observer) {
   observers_.AddObserver(observer);
 }

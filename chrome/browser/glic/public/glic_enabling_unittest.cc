@@ -42,6 +42,7 @@
 #include "chrome/browser/glic/glic_pref_names_internal.h"
 #include "chrome/browser/glic/host/glic.mojom.h"
 #include "chrome/browser/glic/host/glic_assistant_switcher.h"
+#include "chrome/browser/glic/host/glic_client_data_storage.h"
 #include "chrome/browser/glic/host/glic_features.mojom-features.h"
 #include "chrome/browser/glic/host/glic_features.mojom.h"
 #include "chrome/browser/glic/public/features.h"
@@ -873,6 +874,56 @@ TEST_F(GlicEnablingProfileEligibilityTest, WasPreviouslyNotAllowedTest) {
   EXPECT_FALSE(GlicEnabling::WasPreviouslyNotAllowed(profile()));
 #endif
 }
+
+#if !BUILDFLAG(IS_CHROMEOS)
+TEST_F(GlicEnablingProfileEligibilityTest,
+       ClearsClientDataStorageOnSignOutAndPrimaryAccountSwitch) {
+  auto* identity_test_env = identity_test_env_adaptor_->identity_test_env();
+  AccountInfo account_info = identity_test_env->MakePrimaryAccountAvailable(
+      "user1@example.com", signin::ConsentLevel::kSignin);
+  SetGlicCapability(profile(), true);
+
+  auto* glic_service = GlicKeyedServiceFactory::GetGlicKeyedService(profile());
+  ASSERT_TRUE(glic_service);
+
+  // Store an item and flush it to prefs (simulating persisted data while the
+  // panel is closed), plus another entry under a different guest URL key.
+  glic_service->client_data_storage().SetItem("key1", "val1");
+  glic_service->client_data_storage().Flush();
+  {
+    ScopedDictPrefUpdate update(profile()->GetPrefs(),
+                                prefs::kGlicClientDataStorage);
+    update->Set("other.example.com", base::DictValue().Set("k", "v"));
+  }
+  ASSERT_FALSE(glic_service->client_data_storage().GetAll().empty());
+  ASSERT_TRUE(
+      profile()->GetPrefs()->GetUserPrefValue(prefs::kGlicClientDataStorage));
+
+  // Signing out clears both in-memory client data storage and the pref on disk.
+  signin::ClearPrimaryAccount(identity_test_env->identity_manager());
+  EXPECT_TRUE(glic_service->client_data_storage().GetAll().empty());
+  EXPECT_FALSE(
+      profile()->GetPrefs()->GetUserPrefValue(prefs::kGlicClientDataStorage));
+
+  // Signing in from signed-out does not clear data, whereas switching directly
+  // between primary accounts does.
+  glic_service->client_data_storage().SetItem("key2", "val2");
+  glic_service->client_data_storage().Flush();
+  ASSERT_FALSE(glic_service->client_data_storage().GetAll().empty());
+
+  identity_test_env->MakePrimaryAccountAvailable("user1@example.com",
+                                                 signin::ConsentLevel::kSignin);
+  EXPECT_TRUE(glic_service->client_data_storage().Contains("key2"));
+  EXPECT_TRUE(
+      profile()->GetPrefs()->GetUserPrefValue(prefs::kGlicClientDataStorage));
+
+  identity_test_env->MakePrimaryAccountAvailable("user2@example.com",
+                                                 signin::ConsentLevel::kSignin);
+  EXPECT_TRUE(glic_service->client_data_storage().GetAll().empty());
+  EXPECT_FALSE(
+      profile()->GetPrefs()->GetUserPrefValue(prefs::kGlicClientDataStorage));
+}
+#endif  // !BUILDFLAG(IS_CHROMEOS)
 
 TEST_F(GlicEnablingProfileEligibilityTest,
        IsEnabledForFirstRunProfile_Eligible) {

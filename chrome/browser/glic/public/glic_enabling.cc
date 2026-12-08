@@ -37,6 +37,7 @@
 #include "chrome/browser/glic/glic_user_status_code.h"
 #include "chrome/browser/glic/glic_user_status_fetcher.h"
 #include "chrome/browser/glic/host/glic.mojom.h"
+#include "chrome/browser/glic/host/glic_client_data_storage.h"
 #include "chrome/browser/glic/host/glic_features.mojom-features.h"
 #include "chrome/browser/glic/host/glic_synthetic_trial_manager.h"
 #include "chrome/browser/glic/public/features.h"
@@ -2024,14 +2025,24 @@ base::CallbackListSubscription GlicEnabling::RegisterProfileReadyStateChanged(
 
 void GlicEnabling::OnPrimaryAccountChanged(
     const signin::PrimaryAccountChangeEvent& event_details) {
+  const auto event_type =
+      event_details.GetEventTypeFor(signin::ConsentLevel::kSignin);
+  if (event_type == signin::PrimaryAccountChangeEvent::Type::kCleared ||
+      (event_type == signin::PrimaryAccountChangeEvent::Type::kSet &&
+       !event_details.GetPreviousState().primary_account.IsEmpty())) {
+    if (auto* service = GlicKeyedService::Get(profile_)) {
+      service->client_data_storage().ClearAll();
+    } else {
+      profile_->GetPrefs()->ClearPref(prefs::kGlicClientDataStorage);
+    }
 #if BUILDFLAG(IS_ANDROID)
-  if (event_details.GetEventTypeFor(signin::ConsentLevel::kSignin) ==
-      signin::PrimaryAccountChangeEvent::Type::kCleared) {
-    provider_spec_->GetFreStore().OnPrimaryAccountCleared(profile_);
-    profile_->GetPrefs()->ClearPref(prefs::kGlicUserEnabledActuationOnWeb);
-    profile_->GetPrefs()->ClearPref(prefs::kGlicGeolocationEnabled);
-  }
+    if (event_type == signin::PrimaryAccountChangeEvent::Type::kCleared) {
+      provider_spec_->GetFreStore().OnPrimaryAccountCleared(profile_);
+      profile_->GetPrefs()->ClearPref(prefs::kGlicUserEnabledActuationOnWeb);
+      profile_->GetPrefs()->ClearPref(prefs::kGlicGeolocationEnabled);
+    }
 #endif
+  }
   UpdateEnabledStatus();
 }
 

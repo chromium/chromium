@@ -16,6 +16,7 @@
 #include "components/prefs/pref_registry_simple.h"
 #include "components/prefs/scoped_user_pref_update.h"
 #include "components/prefs/testing_pref_service.h"
+#include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 
 namespace glic {
@@ -23,6 +24,15 @@ namespace {
 
 constexpr char kGuestUrl[] = "https://example.com/side-panel?configId=abc";
 constexpr char kOtherGuestUrl[] = "https://example.com/side-panel?configId=xyz";
+
+class MockObserver : public GlicClientDataStorage::Observer {
+ public:
+  MOCK_METHOD(void,
+              OnClientStorageItemChanged,
+              (const std::string& key, const std::optional<std::string>& value),
+              (override));
+  MOCK_METHOD(void, OnClientStorageCleared, (), (override));
+};
 
 class GlicClientDataStorageTest : public testing::Test {
  public:
@@ -246,6 +256,47 @@ TEST_F(GlicClientDataStorageTest, SizeLimitAppliesToWholePref) {
   storage.Flush();
   EXPECT_TRUE(storage.GetAll().empty());
   EXPECT_EQ(pref(), base::DictValue().Set(kClientDataStorageVersionKey, 2));
+}
+
+TEST_F(GlicClientDataStorageTest, ClearAllClearsMemoryPendingWriteAndAllPrefs) {
+  SetVersion();
+  SetEntry(kOtherGuestUrl, base::DictValue().Set("other", "value"));
+
+  GlicClientDataStorage storage(&prefs_, kGuestUrl);
+  testing::StrictMock<MockObserver> observer;
+  storage.AddObserver(&observer);
+  EXPECT_CALL(observer,
+              OnClientStorageItemChanged("k", std::optional<std::string>("v")));
+  storage.SetItem("k", "v");
+
+  // ClearAll should immediately clear both in-memory state and the entire pref
+  // (including other guest URL keys), cancel the pending write timer, and
+  // notify observers.
+  EXPECT_CALL(observer, OnClientStorageCleared());
+  storage.ClearAll();
+
+  EXPECT_TRUE(storage.GetAll().empty());
+  EXPECT_FALSE(prefs_.GetUserPrefValue(prefs::kGlicClientDataStorage));
+
+  task_environment_.FastForwardBy(base::Seconds(2));
+  EXPECT_FALSE(prefs_.GetUserPrefValue(prefs::kGlicClientDataStorage));
+
+  // ClearAll when in-memory storage is empty still clears other guest URL keys
+  // in prefs without notifying observers.
+  SetVersion();
+  SetEntry(kOtherGuestUrl, base::DictValue().Set("other", "value"));
+  storage.ClearAll();
+  EXPECT_FALSE(prefs_.GetUserPrefValue(prefs::kGlicClientDataStorage));
+
+  // Subsequent writes cleanly re-write the version key after ClearPref().
+  EXPECT_CALL(observer, OnClientStorageItemChanged(
+                            "k2", std::optional<std::string>("v2")));
+  storage.SetItem("k2", "v2");
+  storage.Flush();
+  EXPECT_EQ(pref(), base::DictValue()
+                        .Set(kClientDataStorageVersionKey, 2)
+                        .Set(kGuestUrl, base::DictValue().Set("k2", "v2")));
+  storage.RemoveObserver(&observer);
 }
 
 }  // namespace

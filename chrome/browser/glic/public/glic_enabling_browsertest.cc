@@ -16,7 +16,10 @@
 #include "chrome/browser/chrome_browser_main_extra_parts.h"
 #include "chrome/browser/glic/glic_metrics_provider.h"
 #include "chrome/browser/glic/glic_pref_names.h"
+#include "chrome/browser/glic/host/glic_client_data_storage.h"
 #include "chrome/browser/glic/public/features.h"
+#include "chrome/browser/glic/public/glic_keyed_service.h"
+#include "chrome/browser/glic/public/glic_keyed_service_factory.h"
 #include "chrome/browser/glic/test_support/glic_test_environment.h"
 #include "chrome/browser/glic/test_support/glic_test_util.h"
 #include "chrome/browser/global_features.h"
@@ -32,6 +35,7 @@
 #include "chrome/common/chrome_switches.h"
 #include "chrome/test/base/in_process_browser_test.h"
 #include "components/metrics/metrics_service.h"
+#include "components/prefs/pref_service.h"
 #include "components/signin/public/identity_manager/account_capabilities_test_mutator.h"
 #include "components/signin/public/identity_manager/identity_test_utils.h"
 #include "components/subscription_eligibility/subscription_eligibility_prefs.h"
@@ -105,6 +109,27 @@ IN_PROC_BROWSER_TEST_F(GlicEnablingTest, AttributeEntryUpdatesOnChange) {
   ASSERT_FALSE(GlicEnabling::IsEnabledAndConsentForProfile(profile()));
   EXPECT_TRUE(entry->IsGlicEligible());
 }
+
+#if !BUILDFLAG(IS_CHROMEOS)
+IN_PROC_BROWSER_TEST_F(GlicEnablingTest, ClearsClientDataStorageOnSignOut) {
+  auto* glic_service = GlicKeyedServiceFactory::GetGlicKeyedService(profile());
+  ASSERT_TRUE(glic_service);
+
+  // Verify Desktop sign-out clears active GlicClientDataStorage and prefs even
+  // when the Glic panel is closed.
+  glic_service->client_data_storage().SetItem("mru", "[\"tool\"]");
+  glic_service->client_data_storage().Flush();
+  ASSERT_FALSE(glic_service->client_data_storage().GetAll().empty());
+  ASSERT_TRUE(
+      profile()->GetPrefs()->GetUserPrefValue(prefs::kGlicClientDataStorage));
+
+  signin::ClearPrimaryAccount(IdentityManagerFactory::GetForProfile(profile()));
+
+  EXPECT_TRUE(glic_service->client_data_storage().GetAll().empty());
+  EXPECT_FALSE(
+      profile()->GetPrefs()->GetUserPrefValue(prefs::kGlicClientDataStorage));
+}
+#endif  // !BUILDFLAG(IS_CHROMEOS)
 
 class GlicEnablingTieredRolloutTest : public GlicEnablingTest {
  public:
