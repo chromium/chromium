@@ -18,6 +18,7 @@ import android.graphics.Color;
 import android.graphics.Typeface;
 import android.text.Layout;
 import android.text.Spanned;
+import android.text.TextUtils;
 import android.text.style.ForegroundColorSpan;
 import android.text.style.StyleSpan;
 import android.view.ContextThemeWrapper;
@@ -256,19 +257,66 @@ public class SuggestionViewViewBinderUnitTest {
     }
 
     @Test
-    public void line2_textDirectionChoicePreservesMaxLines() {
+    public void line1_wrapAndUnwrapTogglesFadingEdgeAndEllipsis() {
+        TextView line1 = mView.getLine1();
+        assertTrue(line1.isHorizontalFadingEdgeEnabled());
+        assertNull(line1.getEllipsize());
+
+        mModel.set(SuggestionViewProperties.TEXT_LINE_1_WRAP, true);
+        assertEquals(2, line1.getMaxLines());
+        assertEquals(TextUtils.TruncateAt.END, line1.getEllipsize());
+        assertFalse(line1.isHorizontalFadingEdgeEnabled());
+
+        mModel.set(SuggestionViewProperties.TEXT_LINE_1_WRAP, false);
+        assertEquals(1, line1.getMaxLines());
+        assertNull(line1.getEllipsize());
+        assertTrue(line1.isHorizontalFadingEdgeEnabled());
+    }
+
+    @Test
+    public void line2_urlNeverWrapsRegardlessOfPropertyOrder() {
+        TextView line2 = mView.getLine2();
         mModel.set(
                 SuggestionViewProperties.TEXT_LINE_2_CONTENT_DISPLAY_TYPE,
                 SuggestionViewProperties.TextLine2ContentDisplayType.URL);
-        mModel.set(
-                SuggestionViewProperties.TEXT_LINE_2_TEXT, colored("google.com/search", Color.RED));
-        assertEquals(1, mView.getLine2().getMaxLines());
+        mModel.set(SuggestionViewProperties.TEXT_LINE_2_WRAP, true);
+        assertEquals(1, line2.getMaxLines());
+        assertNull(line2.getEllipsize());
+        assertTrue(line2.isHorizontalFadingEdgeEnabled());
 
+        // Switching to DESCRIPTION while WRAP is already true enables wrapping.
         mModel.set(
                 SuggestionViewProperties.TEXT_LINE_2_CONTENT_DISPLAY_TYPE,
                 SuggestionViewProperties.TextLine2ContentDisplayType.DESCRIPTION);
+        assertEquals(2, line2.getMaxLines());
+        assertEquals(TextUtils.TruncateAt.END, line2.getEllipsize());
+        assertFalse(line2.isHorizontalFadingEdgeEnabled());
+
+        // Switching back to URL while WRAP remains true restores single-line fading edge.
+        mModel.set(
+                SuggestionViewProperties.TEXT_LINE_2_CONTENT_DISPLAY_TYPE,
+                SuggestionViewProperties.TextLine2ContentDisplayType.URL);
+        assertEquals(1, line2.getMaxLines());
+        assertNull(line2.getEllipsize());
+        assertTrue(line2.isHorizontalFadingEdgeEnabled());
+    }
+
+    @Test
+    public void line2_descriptionWrapAndUnwrapTogglesFadingEdgeAndEllipsis() {
+        TextView line2 = mView.getLine2();
+        mModel.set(
+                SuggestionViewProperties.TEXT_LINE_2_CONTENT_DISPLAY_TYPE,
+                SuggestionViewProperties.TextLine2ContentDisplayType.DESCRIPTION);
+
         mModel.set(SuggestionViewProperties.TEXT_LINE_2_WRAP, true);
-        assertEquals(2, mView.getLine2().getMaxLines());
+        assertEquals(2, line2.getMaxLines());
+        assertEquals(TextUtils.TruncateAt.END, line2.getEllipsize());
+        assertFalse(line2.isHorizontalFadingEdgeEnabled());
+
+        mModel.set(SuggestionViewProperties.TEXT_LINE_2_WRAP, false);
+        assertEquals(1, line2.getMaxLines());
+        assertNull(line2.getEllipsize());
+        assertTrue(line2.isHorizontalFadingEdgeEnabled());
     }
 
     private static void measureAndLayout(View view) {

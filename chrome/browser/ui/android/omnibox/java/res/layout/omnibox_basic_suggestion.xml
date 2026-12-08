@@ -17,19 +17,21 @@ found in the LICENSE file.
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:textAppearance="@style/TextAppearance.TextLarge.Primary"
-        app:leading="@dimen/text_size_large_leading"
-        android:maxLines="1"
-        android:ellipsize="end"
-        android:textAlignment="viewStart" />
+        android:singleLine="true"
+        android:ellipsize="none"
+        android:requiresFadingEdge="horizontal"
+        android:textAlignment="viewStart"
+        app:leading="@dimen/text_size_large_leading"/>
 
     <TextView
         android:id="@+id/line_2"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:textAppearance="@style/TextAppearance.TextMedium.Secondary"
-        android:maxLines="1"
         android:visibility="gone"
-        android:ellipsize="end"
-        android:textAlignment="viewStart" />
+        android:textAppearance="@style/TextAppearance.TextMedium.Secondary"
+        android:singleLine="true"
+        android:ellipsize="none"
+        android:requiresFadingEdge="horizontal"
+        android:textAlignment="viewStart"/>
 
 </org.chromium.chrome.browser.omnibox.suggestions.basic.TwoLineSuggestionView>

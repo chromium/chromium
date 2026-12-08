@@ -36,7 +36,8 @@ public class SuggestionViewViewBinder extends BaseSuggestionViewBinder<TwoLineSu
         } else if (propertyKey == SuggestionViewProperties.TEXT_LINE_1_TEXT) {
             setTextIfChanged(view.getLine1(), model.get(SuggestionViewProperties.TEXT_LINE_1_TEXT));
         } else if (propertyKey == SuggestionViewProperties.TEXT_LINE_1_WRAP) {
-            updateMaxLines(view.getLine1(), model.get(SuggestionViewProperties.TEXT_LINE_1_WRAP));
+            updateSingleLineOrWrap(
+                    view.getLine1(), model.get(SuggestionViewProperties.TEXT_LINE_1_WRAP));
         } else if (propertyKey == SuggestionViewProperties.TEXT_LINE_2_CONTENT_DISPLAY_TYPE) {
             final boolean isUrl =
                     model.get(SuggestionViewProperties.TEXT_LINE_2_CONTENT_DISPLAY_TYPE)
@@ -49,10 +50,17 @@ public class SuggestionViewViewBinder extends BaseSuggestionViewBinder<TwoLineSu
             if (line2.getTextDirection() != direction) {
                 line2.setTextDirection(direction);
             }
+            updateSingleLineOrWrap(
+                    line2, !isUrl && model.get(SuggestionViewProperties.TEXT_LINE_2_WRAP));
         } else if (propertyKey == SuggestionViewProperties.TEXT_LINE_2_TEXT) {
             bindTextLine2Text(model, view);
         } else if (propertyKey == SuggestionViewProperties.TEXT_LINE_2_WRAP) {
-            updateMaxLines(view.getLine2(), model.get(SuggestionViewProperties.TEXT_LINE_2_WRAP));
+            boolean isUrl =
+                    model.get(SuggestionViewProperties.TEXT_LINE_2_CONTENT_DISPLAY_TYPE)
+                            == TextLine2ContentDisplayType.URL;
+            updateSingleLineOrWrap(
+                    view.getLine2(),
+                    !isUrl && model.get(SuggestionViewProperties.TEXT_LINE_2_WRAP));
         }
     }
 
@@ -109,10 +117,13 @@ public class SuggestionViewViewBinder extends BaseSuggestionViewBinder<TwoLineSu
         return supplier.get();
     }
 
-    private void updateMaxLines(TextView tv, boolean allowWrapAround) {
-        int maxLines = allowWrapAround ? 2 : 1;
-        if (tv.getMaxLines() != maxLines) {
-            tv.setMaxLines(maxLines);
+    private static void updateSingleLineOrWrap(TextView tv, boolean allowWrapAround) {
+        if (tv.isHorizontalFadingEdgeEnabled() != allowWrapAround) return;
+        tv.setSingleLine(!allowWrapAround);
+        tv.setEllipsize(allowWrapAround ? TextUtils.TruncateAt.END : null);
+        tv.setHorizontalFadingEdgeEnabled(!allowWrapAround);
+        if (allowWrapAround) {
+            tv.setMaxLines(2);
         }
     }
 }
