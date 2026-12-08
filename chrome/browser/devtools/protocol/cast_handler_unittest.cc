@@ -7,7 +7,10 @@
 #include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
 #include "base/memory/raw_ptr.h"
+#include "base/test/mock_callback.h"
+#include "base/test/scoped_feature_list.h"
 #include "chrome/browser/media/router/chrome_media_router_factory.h"
+#include "chrome/browser/media/router/media_router_feature.h"
 #include "chrome/test/base/chrome_render_view_host_test_harness.h"
 #include "components/media_router/browser/media_sinks_observer.h"
 #include "components/media_router/browser/presentation/controller_presentation_service_delegate_impl.h"
@@ -78,11 +81,18 @@ class CastHandlerTest : public ChromeRenderViewHostTestHarness {
   }
 
   void TearDown() override {
+    any_sinks_observer_ = nullptr;
     handler_.reset();
     ChromeRenderViewHostTestHarness::TearDown();
   }
 
  protected:
+  std::unique_ptr<CastHandler> CreateCastHandler() {
+    // We cannot use std::make_unique<>() here because we're calling a private
+    // constructor of CastHandler.
+    return std::unique_ptr<CastHandler>(new CastHandler(web_contents()));
+  }
+
   void EnableHandler() {
     EXPECT_CALL(*router_, RegisterMediaSinksObserver(_))
         .WillRepeatedly(
@@ -93,6 +103,8 @@ class CastHandlerTest : public ChromeRenderViewHostTestHarness {
                 } else {
                   sinks_observer_ = observer;
                 }
+              } else {
+                any_sinks_observer_ = observer;
               }
               return true;
             }));
@@ -105,6 +117,7 @@ class CastHandlerTest : public ChromeRenderViewHostTestHarness {
       desktop_sinks_observer_ = nullptr;
   raw_ptr<media_router::MediaSinksObserver, DanglingUntriaged> sinks_observer_ =
       nullptr;
+  raw_ptr<media_router::MediaSinksObserver> any_sinks_observer_ = nullptr;
 };
 
 TEST_F(CastHandlerTest, SetSinkToUse) {
@@ -209,4 +222,63 @@ TEST_F(CastHandlerTest, StopCastingWithInvalidName) {
   router_->routes_observers().begin()->OnRoutesUpdated({Route1()});
   // Attempting to stop casting to a sink without a route should fail.
   EXPECT_TRUE(handler_->StopCasting(kSinkName2).IsError());
+}
+
+TEST_F(CastHandlerTest,
+       StartTabMirroringFailsWhenSinkNotCompatibleWithTabMirror) {
+  any_sinks_observer_->OnSinksUpdated({sink1}, {});
+  auto callback = std::make_unique<MockStartTabMirroringCallback>();
+  auto* callback_ptr = callback.get();
+
+  EXPECT_CALL(*router_, CreateRoute(_, _, _, _, _, _)).Times(0);
+  EXPECT_CALL(*callback_ptr, sendFailure(_));
+  handler_->StartTabMirroring(kSinkName1, std::move(callback));
+}
+
+TEST_F(CastHandlerTest,
+       StartDesktopMirroringFailsWhenSinkNotCompatibleWithDesktopMirror) {
+  any_sinks_observer_->OnSinksUpdated({sink1}, {});
+  auto callback = std::make_unique<MockStartDesktopMirroringCallback>();
+  auto* callback_ptr = callback.get();
+
+  EXPECT_CALL(*router_, CreateRoute(_, _, _, _, _, _)).Times(0);
+  EXPECT_CALL(*callback_ptr, sendFailure(_));
+  handler_->StartDesktopMirroring(kSinkName1, std::move(callback));
+}
+
+TEST_F(CastHandlerTest,
+       StartTabMirroringWhenMediaRouterDisabledSendsSingleFailure) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndDisableFeature(media_router::kMediaRouter);
+
+  std::unique_ptr<CastHandler> disabled_handler = CreateCastHandler();
+  auto callback = std::make_unique<MockStartTabMirroringCallback>();
+  auto* callback_ptr = callback.get();
+
+  EXPECT_CALL(*callback_ptr, sendFailure(_)).Times(1);
+  disabled_handler->StartTabMirroring(kSinkName1, std::move(callback));
+}
+
+TEST_F(CastHandlerTest,
+       StartPresentationFailsWhenSinkNotCompatibleWithPresentation) {
+  any_sinks_observer_->OnSinksUpdated({sink1}, {});
+  EXPECT_TRUE(handler_->SetSinkToUse(kSinkName1).IsSuccess());
+
+  const std::string presentation_url("https://example.com/");
+  content::PresentationRequest request(content::GlobalRenderFrameHostId(),
+                                       {GURL(presentation_url)}, url::Origin());
+  EXPECT_CALL(*router_, RegisterMediaSinksObserver(_)).WillOnce(Return(true));
+  EXPECT_CALL(*router_, CreateRoute(_, _, _, _, _, _)).Times(0);
+
+  base::MockCallback<content::PresentationConnectionErrorCallback> error_cb;
+  EXPECT_CALL(error_cb, Run(_));
+  media_router::ControllerPresentationServiceDelegateImpl::
+      GetOrCreateForWebContents(web_contents())
+          ->StartPresentation(request, base::DoNothing(), error_cb.Get());
+}
+
+TEST_F(CastHandlerTest,
+       EnableWithEmptyPresentationUrlSkipsPresentationObserver) {
+  EXPECT_CALL(*router_, RegisterMediaSinksObserver(_)).Times(0);
+  EXPECT_TRUE(handler_->Enable(std::string()).IsSuccess());
 }
