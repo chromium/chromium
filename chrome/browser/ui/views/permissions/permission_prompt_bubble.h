@@ -45,7 +45,7 @@ class PermissionPromptBubble : public PermissionPromptDesktop,
   // by this class; it will delete itself when a decision is made.
   views::ViewTracker prompt_bubble_tracker_;
 
-  bool parent_was_visible_when_activation_changed_;
+  bool parent_was_visible_when_activation_changed_ = false;
 
   base::ScopedClosureRunner disallowed_custom_cursors_scope_;
 

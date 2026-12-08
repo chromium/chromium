@@ -38,14 +38,31 @@ PermissionPromptBubble::~PermissionPromptBubble() {
 }
 
 void PermissionPromptBubble::ShowBubble() {
-  raw_ptr<PermissionPromptBubbleBaseView> prompt_bubble =
-      CreatePermissionPromptBubbleView(web_contents(), delegate()->GetWeakPtr(),
-                                       PermissionPromptStyle::kBubbleOnly);
-  prompt_bubble_tracker_.SetView(prompt_bubble);
-  prompt_bubble->Show();
-  prompt_bubble->GetWidget()->AddObserver(this);
+  const base::WeakPtr<PermissionPromptBubble> weak_this =
+      weak_factory_.GetWeakPtr();
+  {
+    PermissionPromptBubbleBaseView* const prompt_bubble =
+        CreatePermissionPromptBubbleView(web_contents(),
+                                         delegate()->GetWeakPtr(),
+                                         PermissionPromptStyle::kBubbleOnly);
+    prompt_bubble_tracker_.SetView(prompt_bubble);
+    prompt_bubble->Show();
+  }
+  // Showing the bubble can synchronously trigger activation, focus, or tab
+  // changes that destroy `this` (via PermissionRequestManager::DeletePrompt) or
+  // close the bubble. See crbug.com/589392169.
+  if (!weak_this) {
+    return;
+  }
+  PermissionPromptBubbleBaseView* const prompt_bubble = GetPromptBubble();
+  views::Widget* const widget =
+      prompt_bubble ? prompt_bubble->GetWidget() : nullptr;
+  if (!widget) {
+    return;
+  }
+  widget->AddObserver(this);
   parent_was_visible_when_activation_changed_ =
-      prompt_bubble->GetWidget()->GetPrimaryWindowWidget()->IsVisible();
+      widget->GetPrimaryWindowWidget()->IsVisible();
 
   disallowed_custom_cursors_scope_ =
       web_contents()->CreateDisallowCustomCursorScope(
@@ -67,11 +84,15 @@ void PermissionPromptBubble::CleanUpPromptBubble() {
           /*is_showing=*/false, gfx::Size());
     }
 
-    views::Widget* widget = GetPromptBubble()->GetWidget();
-    widget->RemoveObserver(this);
+    views::Widget* const widget = GetPromptBubble()->GetWidget();
+    if (widget) {
+      widget->RemoveObserver(this);
+    }
     prompt_bubble_tracker_.SetView(nullptr);
     disallowed_custom_cursors_scope_.RunAndReset();
-    widget->CloseWithReason(views::Widget::ClosedReason::kUnspecified);
+    if (widget) {
+      widget->CloseWithReason(views::Widget::ClosedReason::kUnspecified);
+    }
   }
 }
 
