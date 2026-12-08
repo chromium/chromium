@@ -41,9 +41,10 @@ class METRICS_EXPORT UkmSource {
     // This will always contain at least one element.
     // - For non-navigation sources, this will contain exactly one element.
     // - For navigation sources, this contains one element if there's no
-    //   redirects. If there's a redirect, this represents the whole redirect
-    //   chain (up to net::URLRequest::kMaxRedirects) in order. The last element
-    //   of the vector is the final landing page.
+    //   redirects. If there's a redirect, this represents the redirect chain
+    //   in order (capped at net::URLRequest::kMaxRedirects + 1 URLs by the
+    //   content recorder), always preserving the final landing page as the
+    //   last element.
     std::vector<GURL> urls;
 
     // This field is populated if and only if this Source represents a blink

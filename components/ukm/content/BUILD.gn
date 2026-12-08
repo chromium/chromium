@@ -31,6 +31,7 @@ source_set("unit_tests") {
     "//components/ukm:test_support",
     "//content/public/browser",
     "//content/test:test_support",
+    "//net",
     "//testing/gtest",
     "//url",
   ]

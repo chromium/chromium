@@ -4,11 +4,17 @@
 
 #include "components/ukm/content/source_url_recorder.h"
 
+#include <cstddef>
+#include <vector>
+
+#include "base/strings/stringprintf.h"
 #include "base/test/scoped_feature_list.h"
 #include "components/ukm/test_ukm_recorder.h"
+#include "content/public/browser/navigation_handle.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/test/navigation_simulator.h"
 #include "content/public/test/test_renderer_host.h"
+#include "net/url_request/url_request.h"
 #include "services/metrics/public/cpp/ukm_recorder.h"
 #include "services/metrics/public/cpp/ukm_source.h"
 #include "services/metrics/public/cpp/ukm_source_id.h"
@@ -121,6 +127,80 @@ TEST_F(SourceUrlRecorderWebContentsObserverTest, FullRedirectChain) {
     }
   }
   EXPECT_EQ(1u, navigation_type_source_count);
+}
+
+TEST_F(SourceUrlRecorderWebContentsObserverTest,
+       MaxRedirectsPreservesFinalUrl) {
+  std::vector<GURL> expected_urls;
+  expected_urls.reserve(net::URLRequest::kMaxRedirects + 1);
+  expected_urls.emplace_back("https://www.hop0.com/");
+
+  auto simulator = NavigationSimulator::CreateRendererInitiated(
+      expected_urls.front(), main_rfh());
+  simulator->Start();
+  for (int hop = 1; hop <= net::URLRequest::kMaxRedirects; ++hop) {
+    GURL redirect_url(base::StringPrintf("https://www.hop%d.com/", hop));
+    expected_urls.push_back(redirect_url);
+    simulator->Redirect(redirect_url);
+  }
+  simulator->Commit();
+
+  const GURL& final_url = expected_urls.back();
+  EXPECT_EQ(final_url, GetAssociatedURLForWebContentsDocument());
+
+  size_t navigation_type_source_count = 0;
+  for (const auto& [source_id, source] : test_ukm_recorder_.GetSources()) {
+    if (ukm::GetSourceIdType(source_id) ==
+        ukm::SourceIdObj::Type::NAVIGATION_ID) {
+      EXPECT_EQ(expected_urls, source->urls());
+      EXPECT_EQ(final_url, source->url());
+      navigation_type_source_count++;
+    }
+  }
+  EXPECT_EQ(1u, navigation_type_source_count);
+}
+
+TEST_F(SourceUrlRecorderWebContentsObserverTest,
+       RedirectChainExceedingCapPreservesFinalUrl) {
+  constexpr size_t kExpectedCap = net::URLRequest::kMaxRedirects + 1;
+
+  // Test chains exceeding the cap by 1 and 2 URLs (22 and 23 URLs, e.g. from
+  // redispatched navigations carrying prior redirects).
+  for (int total_redirects : {net::URLRequest::kMaxRedirects + 1,
+                              net::URLRequest::kMaxRedirects + 2}) {
+    SCOPED_TRACE(total_redirects);
+
+    std::vector<GURL> all_urls;
+    all_urls.reserve(total_redirects + 1);
+    all_urls.emplace_back("https://www.hop0.com/");
+
+    auto simulator = NavigationSimulator::CreateRendererInitiated(
+        all_urls.front(), main_rfh());
+    simulator->Start();
+    const ukm::SourceId nav_source_id = ukm::ConvertToSourceId(
+        simulator->GetNavigationHandle()->GetNavigationId(),
+        ukm::SourceIdType::NAVIGATION_ID);
+    for (int hop = 1; hop <= total_redirects; ++hop) {
+      GURL redirect_url(base::StringPrintf("https://www.hop%d.com/", hop));
+      all_urls.push_back(redirect_url);
+      simulator->Redirect(redirect_url);
+    }
+    simulator->Commit();
+
+    const GURL& final_url = all_urls.back();
+    EXPECT_EQ(final_url, GetAssociatedURLForWebContentsDocument());
+
+    std::vector<GURL> expected_urls(all_urls.begin(),
+                                    all_urls.begin() + (kExpectedCap - 1));
+    expected_urls.push_back(final_url);
+
+    const ukm::UkmSource* nav_source =
+        test_ukm_recorder_.GetSourceForSourceId(nav_source_id);
+    ASSERT_NE(nullptr, nav_source);
+    EXPECT_EQ(expected_urls, nav_source->urls());
+    EXPECT_EQ(kExpectedCap, nav_source->urls().size());
+    EXPECT_EQ(final_url, nav_source->url());
+  }
 }
 
 TEST_F(SourceUrlRecorderWebContentsObserverTest, IgnoreUrlInSubframe) {

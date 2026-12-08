@@ -4,8 +4,10 @@
 
 #include "components/ukm/content/source_url_recorder.h"
 
+#include <cstddef>
 #include <cstdint>
 #include <utility>
+#include <vector>
 
 #include "base/containers/flat_map.h"
 #include "base/memory/ptr_util.h"
@@ -24,12 +26,13 @@
 
 namespace ukm {
 
-// Enforce an upper bound on the max number of URLs we record per navigation
-// to prevent a report from growing unbounded in size in extreme cases. For
-// convenience, the upper bound is the same as the max number of redirects
-// supported by URLRequest which hits ERR_TOO_MANY_REDIRECTS before aborting the
-// navigation.
-constexpr size_t kMaxRedirects = net::URLRequest::kMaxRedirects;
+// Enforce an upper bound on the max number of URLs recorded per navigation to
+// prevent a report from growing unbounded in size in extreme cases. URLRequest
+// allows up to `net::URLRequest::kMaxRedirects` redirects (producing
+// `kMaxRedirects + 1` URLs including the initial URL) before failing with
+// ERR_TOO_MANY_REDIRECTS.
+constexpr size_t kMaxUrlChainLength = net::URLRequest::kMaxRedirects + 1;
+static_assert(kMaxUrlChainLength >= 2);
 
 namespace internal {
 
@@ -294,12 +297,19 @@ void SourceUrlRecorderWebContentsObserver::MaybeRecordUrl(
 
   UkmSource::NavigationData navigation_data;
   const std::vector<GURL>& url_chain = navigation_handle->GetRedirectChain();
-  // Copy over the list of the URL redirects that occurred on the way to the
-  // landing page. The landing page is the last one in the list. When there's no
-  // redirect, there is only one URL in the list.
-  navigation_data.urls.assign(
-      url_chain.begin(),
-      url_chain.begin() + std::min(url_chain.size(), kMaxRedirects));
+  // Copy the redirect chain leading to the landing page (the last element).
+  // When there is no redirect, there is only one URL in the list. If the chain
+  // exceeds `kMaxUrlChainLength` (e.g. a redispatched navigation carrying prior
+  // redirects via `LoadURLParams::redirect_chain`), keep the prefix and
+  // preserve the final landing URL at the back so `UkmSource::url()` stays
+  // accurate.
+  if (url_chain.size() <= kMaxUrlChainLength) {
+    navigation_data.urls = url_chain;
+  } else {
+    navigation_data.urls.assign(url_chain.begin(),
+                                url_chain.begin() + (kMaxUrlChainLength - 1));
+    navigation_data.urls.push_back(url_chain.back());
+  }
 
   navigation_data.is_same_document_navigation =
       navigation_handle->IsSameDocument();
