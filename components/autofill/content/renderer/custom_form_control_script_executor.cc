@@ -165,9 +165,12 @@ std::optional<std::u16string> GetStringProperty(v8::Isolate* isolate,
     return std::nullopt;
   }
   v8::Local<v8::String> str = val.As<v8::String>();
-  std::u16string utf16(str->Length(), u'\0');
-  str->Write(isolate, 0, str->Length(),
-             reinterpret_cast<uint16_t*>(utf16.data()));
+  std::optional<uint32_t> length = base::try_cast<uint32_t>(str->Length());
+  if (!length) {
+    return std::nullopt;
+  }
+  std::u16string utf16(*length, u'\0');
+  str->Write(isolate, 0, *length, reinterpret_cast<uint16_t*>(utf16.data()));
   return utf16;
 }
 
