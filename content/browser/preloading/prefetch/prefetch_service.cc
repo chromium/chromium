@@ -381,6 +381,37 @@ base::WeakPtr<PrefetchContainer> PrefetchService::AddPrefetchRequestInternal(
   CHECK(prefetch_request);
   CHECK_EQ(prefetch_request->browser_context(), GetBrowserContext());
 
+  // Force the off-the-main-thread code path for testing. This is done before
+  // conflict resolution (e.g. `Action`) below, so conflict resolution is
+  // applied to PrePrefetch-initiated prefetches consistently upon promotion to
+  // `PrefetchContainer`, both:
+  // - In production code at `AddPrefetchRequestFromPrePrefetch()`, and
+  // - In the force-OMT testing path here.
+  //
+  // `AddPrefetchRequestInternal()` is called again below with non-null
+  // `pre_prefetch_container`, so it is not intercepted again by
+  // `ShouldForceOffTheMainThreadForTesting()`.
+  //
+  // TODO(crbug.com/577560692): Currently the force-OMT path initiates
+  // PrePrefetch network requests before conflict resolution below; eventually
+  // General OMT Prefetch will apply unified deduplication before sending
+  // network requests across all cases including the force-OMT path.
+  if (ShouldForceOffTheMainThreadForTesting(  // IN-TEST
+          *prefetch_request, pre_prefetch_container.get())) {
+    std::unique_ptr<PrePrefetchContainer> forced_pre_prefetch_container =
+        PostStartPrePrefetchAndWaitForTesting(  // IN-TEST
+            std::move(prefetch_request));
+    // While theoretically `forced_pre_prefetch_container` can be null here, we
+    // `CHECK()` here just to simplify the tests, assuming such theoretical
+    // failures don't occur on the existing tests.
+    CHECK(forced_pre_prefetch_container);
+    std::unique_ptr<const PrefetchRequest> prefetch_request_of_pre_prefetch =
+        forced_pre_prefetch_container->TakePrefetchRequestOnUIThread();
+    return AddPrefetchRequestInternal(
+        std::move(prefetch_request_of_pre_prefetch),
+        std::move(forced_pre_prefetch_container));
+  }
+
   enum class Action {
     kTakeOldWithMigration,
     kReplaceOldWithNew,
@@ -568,17 +599,6 @@ PrefetchService::PostStartPrePrefetchAndWaitForTesting(  // IN-TEST
 base::WeakPtr<PrefetchContainer> PrefetchService::CreatePrefetchContainer(
     std::unique_ptr<const PrefetchRequest> prefetch_request,
     std::unique_ptr<PrePrefetchContainer> pre_prefetch_container) {
-  if (ShouldForceOffTheMainThreadForTesting(  // IN-TEST
-          *prefetch_request, pre_prefetch_container.get())) {
-    pre_prefetch_container = PostStartPrePrefetchAndWaitForTesting(  // IN-TEST
-        std::move(prefetch_request));
-    // While theoretically `pre_prefetch_container` can be null here, we
-    // `CHECK()` here just to simplify the tests, assuming such theoretical
-    // failures don't occur on the existing tests.
-    CHECK(pre_prefetch_container);
-    prefetch_request = pre_prefetch_container->TakePrefetchRequestOnUIThread();
-  }
-
   auto owned_prefetch_container = PrefetchContainer::Create(
       base::PassKey<PrefetchService>(), std::move(prefetch_request),
       std::move(pre_prefetch_container));

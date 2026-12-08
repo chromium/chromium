@@ -8800,13 +8800,13 @@ TEST_P(PrefetchServiceAddPrefetchContainerTest,
   // PrePrefetch or main-thread prefetch depending on
   // `force_off_the_main_thread`).
   //
-  // Currently the force-OMT path is triggered AFTER conflict resolution in
-  // `PrefetchService::AddPrefetchRequestInternal()`, so the expectations are
-  // the same here.
+  // The force-OMT path is triggered BEFORE conflict resolution in
+  // `PrefetchService::AddPrefetchRequestInternal()`, so `total_requests()`
+  // differs when `force_off_the_main_thread` is enabled.
 
   // 1. Scenario for `kTakeOldWithMigration`: two prefetches with the same URL
-  // are merged. Only one network request is issued and a handle with
-  // `!IsAlive()` is returned for the second request.
+  // are merged, and a handle with `!IsAlive()` is returned for the second
+  // request.
   std::unique_ptr<PrefetchHandle> handle1 =
       prefetch_service().AddPrefetchRequestWithHandle(
           CreateSpeculationRulesPrefetchRequest(document_token, kUrl,
@@ -8836,7 +8836,15 @@ TEST_P(PrefetchServiceAddPrefetchContainerTest,
   ASSERT_TRUE(handle1->IsAlive());
   ASSERT_TRUE(prefetch_container1);
   EXPECT_EQ(attempt1, prefetch_container1->request().attempt());
-  EXPECT_EQ(test_url_loader_factory_.total_requests(), 1u);
+  // For the force-OMT path: it doesn't perform deduplication before sending
+  // network requests, so we observe two network requests here. Still, the two
+  // requests are deduplicated via conflict resolution in
+  // `AddPrefetchRequestInternal()` upon promotion, leaving one merged
+  // `PrefetchContainer` with `!handle2->IsAlive()`.
+  // TODO(crbug.com/577560692): Update this to `1u` once the force-OMT path
+  // goes through unified deduplication before sending network requests.
+  EXPECT_EQ(test_url_loader_factory_.total_requests(),
+            GetParam().force_off_the_main_thread ? 2u : 1u);
 
   // 2. Scenario for `kReplaceOldWithNew`: an existing `PrefetchContainer` with
   // the same URL (`prefetch_container1`) is not servable, so a new prefetch
@@ -8867,7 +8875,10 @@ TEST_P(PrefetchServiceAddPrefetchContainerTest,
   EXPECT_NE(attempt1, prefetch_container3->request().attempt());
   EXPECT_EQ(prefetch_container3->IsConstructedFromPrePrefetch(),
             GetParam().force_off_the_main_thread);
-  EXPECT_EQ(test_url_loader_factory_.total_requests(), 2u);
+  // One new network request is observed for `handle3`; regardless of whether
+  // the force-OMT path is used, the request is not deduplicated.
+  EXPECT_EQ(test_url_loader_factory_.total_requests(),
+            GetParam().force_off_the_main_thread ? 3u : 2u);
 }
 
 // Tests behavior of concurrent prefetches.
