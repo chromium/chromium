@@ -2178,7 +2178,8 @@ void HTMLMediaElement::NoneSupported(const String& input_message) {
   current_source_node_ = nullptr;
 
   String empty_string;
-  const String& message = MediaShouldBeOpaque() ? empty_string : input_message;
+  const String& message =
+      ErrorMessageShouldBeOpaque() ? empty_string : input_message;
 
   // 4.8.12.5
   // The dedicated media source failure steps are the following steps:
@@ -2262,8 +2263,9 @@ void HTMLMediaElement::MediaLoadingFailed(WebMediaPlayer::NetworkState error,
   bool should_be_opaque = MediaShouldBeOpaque();
   if (should_be_opaque)
     error = WebMediaPlayer::kNetworkStateNetworkError;
+  bool hide_error_message = should_be_opaque || ErrorMessageShouldBeOpaque();
   String empty_string;
-  const String& message = should_be_opaque ? empty_string : input_message;
+  const String& message = hide_error_message ? empty_string : input_message;
 
   StopPeriodicTimers();
 
@@ -5654,6 +5656,14 @@ void HTMLMediaElement::RequestSaveVideoFrame() {}
 bool HTMLMediaElement::MediaShouldBeOpaque() const {
   return !IsMediaDataCorsSameOrigin() && ready_state_ < kHaveMetadata &&
          network_state_maximum_ >= NetworkState::kNetworkLoading;
+}
+
+bool HTMLMediaElement::ErrorMessageShouldBeOpaque() const {
+  if (ready_state_ < kHaveMetadata) {
+    return MediaShouldBeOpaque();
+  }
+  return web_media_player_ && !media_source_attachment_ &&
+         web_media_player_->WouldTaintOrigin();
 }
 
 void HTMLMediaElement::SetError(MediaError* error) {

@@ -514,6 +514,10 @@ class CORE_EXPORT HTMLMediaElement
   // as little information as possible about it.
   bool MediaShouldBeOpaque() const;
 
+  // Return true if MediaError.message must be omitted to avoid leaking details
+  // of a cross-origin, non-CORS media resource (including after HAVE_METADATA).
+  bool ErrorMessageShouldBeOpaque() const;
+
   void DidMoveToNewDocument(Document& old_document) override;
   virtual KURL PosterImageURL() const { return KURL(); }
 

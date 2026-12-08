@@ -697,6 +697,11 @@ class HTMLMediaElementTestBase : public testing::Test {
 
   bool MediaShouldBeOpaque() const { return Media()->MediaShouldBeOpaque(); }
 
+  void MediaLoadingFailed(WebMediaPlayer::NetworkState error,
+                          const String& message) {
+    Media()->MediaLoadingFailed(error, message);
+  }
+
   void SetError(MediaError* err) { Media()->MediaEngineError(err); }
 
   void SimulateHighMediaEngagement() {
@@ -4712,6 +4717,95 @@ TEST_P(HTMLMediaElementTest, StartPlayerLoadHandlesPlayerClearedDuringLoad) {
   test::RunPendingTasks();
 
   EXPECT_FALSE(Media()->GetWebMediaPlayer());
+}
+
+TEST_P(HTMLMediaElementTest, TaintedMediaHidesErrorMessageAfterHaveMetadata) {
+  Media()->SetSrc(SrcSchemeToURL(TestURLScheme::kHttp));
+  EXPECT_CALL(*MockMediaPlayer(), WouldTaintOrigin())
+      .WillRepeatedly(Return(true));
+  test::RunPendingTasks();
+  ASSERT_TRUE(Media()->GetWebMediaPlayer());
+
+  SetNetworkState(WebMediaPlayer::kNetworkStateLoading);
+  SetReadyState(HTMLMediaElement::kHaveMetadata);
+  EXPECT_FALSE(MediaShouldBeOpaque());
+
+  MediaLoadingFailed(WebMediaPlayer::kNetworkStateDecodeError,
+                     "Invalid top-level ISO BMFF box type GxKx");
+  ASSERT_TRUE(Media()->error());
+  EXPECT_EQ(Media()->error()->code(), MediaError::kMediaErrDecode);
+  EXPECT_TRUE(Media()->error()->message().empty());
+
+  MediaLoadingFailed(WebMediaPlayer::kNetworkStateNetworkError,
+                     "Network details");
+  ASSERT_TRUE(Media()->error());
+  EXPECT_EQ(Media()->error()->code(), MediaError::kMediaErrNetwork);
+  EXPECT_TRUE(Media()->error()->message().empty());
+}
+
+TEST_P(HTMLMediaElementTest,
+       TaintedMediaHidesFormatErrorMessageAfterHaveMetadata) {
+  Media()->SetSrc(SrcSchemeToURL(TestURLScheme::kHttp));
+  EXPECT_CALL(*MockMediaPlayer(), WouldTaintOrigin())
+      .WillRepeatedly(Return(true));
+  test::RunPendingTasks();
+  ASSERT_TRUE(Media()->GetWebMediaPlayer());
+
+  SetNetworkState(WebMediaPlayer::kNetworkStateLoading);
+  SetReadyState(HTMLMediaElement::kHaveMetadata);
+  EXPECT_FALSE(MediaShouldBeOpaque());
+
+  MediaLoadingFailed(WebMediaPlayer::kNetworkStateFormatError,
+                     "Format details");
+  ASSERT_TRUE(Media()->error());
+  EXPECT_EQ(Media()->error()->code(), MediaError::kMediaErrSrcNotSupported);
+  EXPECT_TRUE(Media()->error()->message().empty());
+}
+
+TEST_P(HTMLMediaElementTest,
+       UntaintedMediaPreservesErrorMessageAfterHaveMetadata) {
+  Media()->SetSrc(SrcSchemeToURL(TestURLScheme::kHttp));
+  EXPECT_CALL(*MockMediaPlayer(), WouldTaintOrigin())
+      .WillRepeatedly(Return(false));
+  test::RunPendingTasks();
+  ASSERT_TRUE(Media()->GetWebMediaPlayer());
+
+  SetNetworkState(WebMediaPlayer::kNetworkStateLoading);
+  SetReadyState(HTMLMediaElement::kHaveMetadata);
+  EXPECT_FALSE(MediaShouldBeOpaque());
+
+  MediaLoadingFailed(WebMediaPlayer::kNetworkStateDecodeError,
+                     "Decode details");
+  ASSERT_TRUE(Media()->error());
+  EXPECT_EQ(Media()->error()->code(), MediaError::kMediaErrDecode);
+  EXPECT_EQ(Media()->error()->message(), "Decode details");
+
+  EXPECT_CALL(*MockMediaPlayer(), GetNetworkState())
+      .WillRepeatedly(Return(WebMediaPlayer::kNetworkStateNetworkError));
+  MediaLoadingFailed(WebMediaPlayer::kNetworkStateNetworkError,
+                     "Network details");
+  ASSERT_TRUE(Media()->error());
+  EXPECT_EQ(Media()->error()->code(), MediaError::kMediaErrNetwork);
+  EXPECT_EQ(Media()->error()->message(), "Network details");
+}
+
+TEST_P(HTMLMediaElementTest, MseMediaPreservesErrorMessageAfterHaveMetadata) {
+  Media()->SetSrc(SrcSchemeToURL(TestURLScheme::kHttp));
+  test::RunPendingTasks();
+  ASSERT_TRUE(Media()->GetWebMediaPlayer());
+
+  SetMediaSourceAttachment(base::MakeRefCounted<StubMediaSourceAttachment>());
+  EXPECT_CALL(*MockMediaPlayer(), WouldTaintOrigin())
+      .WillRepeatedly(Return(true));
+
+  SetNetworkState(WebMediaPlayer::kNetworkStateLoading);
+  SetReadyState(HTMLMediaElement::kHaveMetadata);
+
+  MediaLoadingFailed(WebMediaPlayer::kNetworkStateDecodeError,
+                     "MSE decode details");
+  ASSERT_TRUE(Media()->error());
+  EXPECT_EQ(Media()->error()->code(), MediaError::kMediaErrDecode);
+  EXPECT_EQ(Media()->error()->message(), "MSE decode details");
 }
 
 }  // namespace blink
