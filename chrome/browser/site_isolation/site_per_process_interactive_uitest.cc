@@ -48,6 +48,7 @@
 #include "ui/display/display.h"
 #include "ui/display/screen.h"
 #include "ui/gfx/geometry/point.h"
+#include "ui/gfx/geometry/point_conversions.h"
 #include "ui/gfx/geometry/rect.h"
 #include "ui/gfx/geometry/vector2d.h"
 #include "url/gurl.h"
@@ -1504,18 +1505,8 @@ class SitePerProcessInteractivePDFTest
 
 // This test loads a PDF inside an OOPIF and then verifies that context menu
 // shows up at the correct position.
-// TODO(crbug.com/40897346, crbug.com/327338993): Fix flaky test.
-#if BUILDFLAG(IS_WIN) || (BUILDFLAG(IS_LINUX) && defined(ADDRESS_SANITIZER))
-#define MAYBE_ContextMenuPositionForEmbeddedPDFInCrossOriginFrame \
-  DISABLED_ContextMenuPositionForEmbeddedPDFInCrossOriginFrame
-#else
-#define MAYBE_ContextMenuPositionForEmbeddedPDFInCrossOriginFrame \
-  ContextMenuPositionForEmbeddedPDFInCrossOriginFrame
-#endif  // BUILDFLAG(IS_WIN) || (BUILDFLAG(IS_LINUX) &&
-        // defined(ADDRESS_SANITIZER))
-IN_PROC_BROWSER_TEST_F(
-    SitePerProcessInteractivePDFTest,
-    MAYBE_ContextMenuPositionForEmbeddedPDFInCrossOriginFrame) {
+IN_PROC_BROWSER_TEST_F(SitePerProcessInteractivePDFTest,
+                       ContextMenuPositionForEmbeddedPDFInCrossOriginFrame) {
   // Navigate to a page with an <iframe>.
   GURL main_url(embedded_test_server()->GetURL("a.com", "/iframe.html"));
   ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), main_url));
@@ -1541,6 +1532,19 @@ IN_PROC_BROWSER_TEST_F(
   ASSERT_TRUE(embedder_host);
   WaitUntilPdfLoaded(embedder_host);
 
+  // Compute the expectation independently of Viz before opening the menu.
+  // Include the border to translate the click from the iframe's content origin.
+  const auto expected_position_result = EvalJs(active_web_contents, R"(
+    const iframe = document.querySelector('iframe');
+    const rect = iframe.getBoundingClientRect();
+    [rect.left + iframe.clientLeft + 10, rect.top + iframe.clientTop + 20];
+  )");
+  const auto& expected_position = expected_position_result.ExtractList();
+  const gfx::Point expected_menu_position = gfx::ToRoundedPoint(gfx::PointF(
+      expected_position[0].GetDouble(), expected_position[1].GetDouble()));
+
+  content::WaitForHitTestData(iframe_host);
+
   content::RenderWidgetHostView* child_view = iframe_host->GetView();
 
   ContextMenuWaiter menu_waiter;
@@ -1563,11 +1567,8 @@ IN_PROC_BROWSER_TEST_F(
                          blink::WebInputEvent::Type::kMouseUp);
   menu_waiter.WaitForMenuOpenAndClose();
 
-  gfx::Point point_in_root_window =
-      child_view->TransformPointToRootCoordSpace(gfx::Point(10, 20));
-
-  EXPECT_EQ(point_in_root_window.x(), menu_waiter.params().x);
-  EXPECT_EQ(point_in_root_window.y(), menu_waiter.params().y);
+  EXPECT_EQ(expected_menu_position.x(), menu_waiter.params().x);
+  EXPECT_EQ(expected_menu_position.y(), menu_waiter.params().y);
 }
 
 IN_PROC_BROWSER_TEST_F(SitePerProcessInteractivePDFTest,
