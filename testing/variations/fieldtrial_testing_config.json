@@ -13850,12 +13850,13 @@
             ],
             "experiments": [
                 {
-                    "name": "EnableHybrid_20261106",
+                    "name": "EnableHybrid_20261204",
                     "params": {
                         "NtpThreadsRailHybridParam": "true"
                     },
                     "enable_features": [
-                        "NtpThreadsRail"
+                        "NtpThreadsRail",
+                        "NtpThreadsRailBrandmarkOverlay"
                     ]
                 }
             ]
