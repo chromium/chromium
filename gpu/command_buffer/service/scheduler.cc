@@ -87,6 +87,14 @@ bool RunTaskWithOrderNumber(SyncPointManager* sync_point_manager,
   return true;
 }
 
+WaitSequenceId ToWaitSequenceId(SequenceId id) {
+  return WaitSequenceId::FromUnsafeValue(id.GetUnsafeValue());
+}
+
+SequenceId FromWaitSequenceId(WaitSequenceId id) {
+  return SequenceId::FromUnsafeValue(id.GetUnsafeValue());
+}
+
 }  // namespace
 
 Scheduler::Task::Task(SequenceId sequence_id,
@@ -463,6 +471,30 @@ void SchedulerImpl::DestroySequence(SequenceId sequence_id) {
   }
 
   task_graph_.DestroySequence(sequence_id);
+}
+
+WaitSequenceId SchedulerImpl::CreateWaitSequence(
+    SchedulingPriority priority,
+    scoped_refptr<base::SingleThreadTaskRunner> task_runner) {
+  return ToWaitSequenceId(CreateSequence(priority, std::move(task_runner)));
+}
+
+void SchedulerImpl::DestroyWaitSequence(WaitSequenceId wait_sequence_id) {
+  const SequenceId sequence_id = FromWaitSequenceId(wait_sequence_id);
+  {
+    base::AutoLock auto_lock(lock());
+    Sequence* sequence = GetSequence(sequence_id);
+    CHECK(sequence);
+    CHECK(sequence->task_runner()->BelongsToCurrentThread());
+  }
+  DestroySequence(sequence_id);
+}
+
+void SchedulerImpl::WaitForSyncTokens(WaitSequenceId wait_sequence_id,
+                                      std::vector<SyncToken> sync_token_fences,
+                                      base::OnceClosure callback) {
+  ScheduleTask(Task(FromWaitSequenceId(wait_sequence_id), std::move(callback),
+                    std::move(sync_token_fences)));
 }
 
 SchedulerImpl::Sequence* SchedulerImpl::GetSequence(SequenceId sequence_id) {

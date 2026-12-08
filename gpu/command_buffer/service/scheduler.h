@@ -166,6 +166,35 @@ class GPU_COMMAND_BUFFER_SERVICE_EXPORT Scheduler {
   void ContinueTask(SequenceId sequence_id, base::OnceClosure task_closure)
       LOCKS_EXCLUDED(lock());
 
+  // Creates a reusable wait-only sequence bound to `task_runner`. Unlike
+  // CreateSequence(), wait-only sequences do not require a SequenceManager on
+  // `task_runner`'s thread (e.g., ThreadPool single-thread workers), and cannot
+  // release SyncTokens, yield, disable/enable, or expose a GetTaskRunner().
+  // Callers submit waits via WaitForSyncTokens() (which run in FIFO order on
+  // `task_runner` once their fences clear) and tear down via
+  // DestroyWaitSequence().
+  // TODO(crbug.com/586561155): Widen `task_runner` to SequencedTaskRunner once
+  // SchedulerImpl is removed (and drop the Android SingleThreadTaskRunner
+  // workaround in GpuServiceImpl::CreateVideoEncodeAcceleratorProvider).
+  virtual WaitSequenceId CreateWaitSequence(
+      SchedulingPriority priority,
+      scoped_refptr<base::SingleThreadTaskRunner> task_runner)
+      LOCKS_EXCLUDED(lock()) = 0;
+
+  // Destroys a wait-only sequence created by CreateWaitSequence(). Must be
+  // called on the wait sequence's `task_runner`. Callbacks passed to
+  // WaitForSyncTokens() that have not run yet will not run.
+  virtual void DestroyWaitSequence(WaitSequenceId wait_sequence_id)
+      LOCKS_EXCLUDED(lock()) = 0;
+
+  // Schedules `callback` to run on `wait_sequence_id`'s task runner after all
+  // `sync_token_fences` are released (or determined invalid), in FIFO order
+  // relative to earlier waits on the same `wait_sequence_id`.
+  virtual void WaitForSyncTokens(WaitSequenceId wait_sequence_id,
+                                 std::vector<SyncToken> sync_token_fences,
+                                 base::OnceClosure callback)
+      LOCKS_EXCLUDED(lock()) = 0;
+
   // If the sequence should yield so that a higher priority sequence may run.
   virtual bool ShouldYield(SequenceId sequence_id) LOCKS_EXCLUDED(lock()) = 0;
 
@@ -271,6 +300,16 @@ class GPU_COMMAND_BUFFER_SERVICE_EXPORT SchedulerImpl : public Scheduler {
       CommandBufferNamespace namespace_id,
       CommandBufferId command_buffer_id) override LOCKS_EXCLUDED(lock());
   void DestroySequence(SequenceId sequence_id) override LOCKS_EXCLUDED(lock());
+  WaitSequenceId CreateWaitSequence(
+      SchedulingPriority priority,
+      scoped_refptr<base::SingleThreadTaskRunner> task_runner) override
+      LOCKS_EXCLUDED(lock());
+  void DestroyWaitSequence(WaitSequenceId wait_sequence_id) override
+      LOCKS_EXCLUDED(lock());
+  void WaitForSyncTokens(WaitSequenceId wait_sequence_id,
+                         std::vector<SyncToken> sync_token_fences,
+                         base::OnceClosure callback) override
+      LOCKS_EXCLUDED(lock());
   scoped_refptr<base::SequencedTaskRunner> GetTaskRunner(
       SequenceId sequence_id) override LOCKS_EXCLUDED(lock());
   bool ShouldYield(SequenceId sequence_id) override LOCKS_EXCLUDED(lock());

@@ -258,7 +258,7 @@ class REQUIRES_ANDROID_API(NDK_MEDIA_CODEC_MIN_API) MEDIA_GPU_EXPORT
   scoped_refptr<base::SingleThreadTaskRunner> gpu_task_runner_;
   scoped_refptr<CommandBufferHelper> command_buffer_helper_;
   const raw_ptr<gpu::Scheduler> gpu_scheduler_;
-  gpu::SequenceId wait_sequence_id_;
+  gpu::WaitSequenceId wait_sequence_id_;
 
   std::unique_ptr<VEAEncodingLatencyMetricsHelper> metrics_helper_;
 

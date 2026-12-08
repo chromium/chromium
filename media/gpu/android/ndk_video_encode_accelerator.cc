@@ -976,8 +976,8 @@ void NdkVideoEncodeAccelerator::Destroy() {
     media_codec_.reset();
   }
   if (!wait_sequence_id_.is_null()) {
-    gpu_scheduler_->DestroySequence(wait_sequence_id_);
-    wait_sequence_id_ = gpu::SequenceId();
+    gpu_scheduler_->DestroyWaitSequence(wait_sequence_id_);
+    wait_sequence_id_ = gpu::WaitSequenceId();
   }
   metrics_helper_.reset();
   delete this;
@@ -1146,7 +1146,7 @@ void NdkVideoEncodeAccelerator::FeedInput() {
       }
       CHECK(gpu_scheduler_);
       if (wait_sequence_id_.is_null()) {
-        wait_sequence_id_ = gpu_scheduler_->CreateSequence(
+        wait_sequence_id_ = gpu_scheduler_->CreateWaitSequence(
             gpu::SchedulingPriority::kNormal,
             base::SingleThreadTaskRunner::GetCurrentDefault());
       }
@@ -1154,10 +1154,11 @@ void NdkVideoEncodeAccelerator::FeedInput() {
       auto sync_done_callback =
           base::BindOnce(&NdkVideoEncodeAccelerator::OnSyncDone,
                          weak_ptr_factory_.GetWeakPtr(), frame->unique_id());
-      gpu_scheduler_->ScheduleTask(gpu::Scheduler::Task(
-          wait_sequence_id_, std::move(sync_done_callback),
+      gpu_scheduler_->WaitForSyncTokens(
+          wait_sequence_id_,
           frame->shared_image()->GetSyncTokensForVideoFrame(
-              frame->acquire_sync_token())));
+              frame->acquire_sync_token()),
+          std::move(sync_done_callback));
       return;
     }
     case SyncState::kSyncInProgress:

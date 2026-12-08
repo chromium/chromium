@@ -12,6 +12,11 @@ namespace gpu {
 class SyncPointOrderData;
 using SequenceId = base::IdTypeU32<SyncPointOrderData>;
 
+// Distinct identifier for wait-only gpu::Scheduler sequences created via
+// Scheduler::CreateWaitSequence(), preventing misuse with full sequence APIs.
+class WaitSequenceTag;
+using WaitSequenceId = base::IdTypeU32<WaitSequenceTag>;
+
 }  // namespace gpu
 
 #endif  // GPU_COMMAND_BUFFER_SERVICE_SEQUENCE_ID_H_
