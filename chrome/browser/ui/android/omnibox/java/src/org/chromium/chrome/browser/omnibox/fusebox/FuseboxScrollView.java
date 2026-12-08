@@ -36,6 +36,10 @@ public class FuseboxScrollView extends ScrollView {
     // Set in onScroll, reset on ACTION_DOWN.
     private boolean mIsSwipingDown;
 
+    // Whether this view intercepted the current gesture for swipe-to-dismiss, bypassing
+    // ScrollView#onInterceptTouchEvent.
+    private boolean mInterceptedForSwipe;
+
     @VisibleForTesting
     final GestureDetector.SimpleOnGestureListener mGestureListener =
             new GestureDetector.SimpleOnGestureListener() {
@@ -107,16 +111,25 @@ public class FuseboxScrollView extends ScrollView {
     public boolean onInterceptTouchEvent(MotionEvent ev) {
         if (ev.getActionMasked() == MotionEvent.ACTION_DOWN) {
             mIsSwipingDown = false;
+            mInterceptedForSwipe = false;
         }
         // Claim downward swipes before a child (e.g. a horizontal carousel) does. ScrollView
         // won't claim them itself when its content doesn't scroll.
-        return handleFling(ev) || mIsSwipingDown || super.onInterceptTouchEvent(ev);
+        if (handleFling(ev) || mIsSwipingDown) {
+            mInterceptedForSwipe = true;
+            return true;
+        }
+        return super.onInterceptTouchEvent(ev);
     }
 
     @Override
     @SuppressLint("ClickableViewAccessibility")
     public boolean onTouchEvent(MotionEvent ev) {
-        return handleFling(ev) || super.onTouchEvent(ev);
+        if (handleFling(ev)) return true;
+        // Intercepted without ScrollView tracking ACTION_DOWN (e.g. non-scrollable content);
+        // forwarding multi-touch events like ACTION_POINTER_UP to ScrollView would crash.
+        if (mInterceptedForSwipe) return true;
+        return super.onTouchEvent(ev);
     }
 
     private boolean handleFling(MotionEvent ev) {
