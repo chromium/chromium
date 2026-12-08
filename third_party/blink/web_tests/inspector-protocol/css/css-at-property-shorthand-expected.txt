@@ -1,0 +1,7 @@
+Test custom property name ranges and invalid initial values in @property statements
+PropertyRuleIssue reasons: InvalidInitialValue
+CSSPropertyRule names: --before, --size
+@property --before <number>: 1;
+@property --invalid <length>: red;
+@property --renamed <length>: 10px;
+

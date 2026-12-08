@@ -332,6 +332,8 @@ class CORE_EXPORT CSSParserImpl {
                                            CSSParserTokenStream&);
   StyleRulePage* ConsumePageRule(CSSParserTokenStream&);
   StyleRuleProperty* ConsumePropertyRule(CSSParserTokenStream&);
+  bool ConsumePropertyRuleShorthand(CSSParserTokenStream&,
+                                    const RangeOffset& property_name_range);
   StyleRuleLocation* ConsumeLocationRule(CSSParserTokenStream&);
   StyleRuleNavigation* ConsumeNavigationRule(
       CSSParserTokenStream&,

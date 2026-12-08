@@ -23,8 +23,8 @@
 #include "third_party/blink/renderer/core/css/css_keyframes_rule.h"
 #include "third_party/blink/renderer/core/css/css_position_try_rule.h"
 #include "third_party/blink/renderer/core/css/css_selector.h"
+#include "third_party/blink/renderer/core/css/css_string_value.h"
 #include "third_party/blink/renderer/core/css/css_style_sheet.h"
-#include "third_party/blink/renderer/core/css/css_syntax_string_parser.h"
 #include "third_party/blink/renderer/core/css/css_unparsed_declaration_value.h"
 #include "third_party/blink/renderer/core/css/css_url_data.h"
 #include "third_party/blink/renderer/core/css/navigation_query.h"
@@ -1916,29 +1916,39 @@ StyleRuleProperty* CSSParserImpl::ConsumePropertyRule(
     return nullptr;
   }
   String name = name_token.Value().ToString();
-  stream.ConsumeIncludingWhitespace();
-  wtf_size_t prelude_offset_end = stream.LookAheadOffset();
-  if (!ConsumeEndOfPreludeForAtRuleWithBlock(stream,
-                                             CSSAtRuleID::kCSSAtRuleProperty)) {
-    return nullptr;
-  }
+  stream.Consume();
+  const wtf_size_t property_name_end = stream.Offset();
+  stream.ConsumeWhitespace();
+  if (stream.Peek().GetType() != kLeftBraceToken &&
+      RuntimeEnabledFeatures::CSSPropertyRuleShorthandEnabled()) {
+    const RangeOffset property_name_range(prelude_offset_start,
+                                          property_name_end);
+    if (!ConsumePropertyRuleShorthand(stream, property_name_range)) {
+      return nullptr;
+    }
+  } else {
+    wtf_size_t prelude_offset_end = stream.LookAheadOffset();
+    if (!ConsumeEndOfPreludeForAtRuleWithBlock(
+            stream, CSSAtRuleID::kCSSAtRuleProperty)) {
+      return nullptr;
+    }
 
-  // Parse the body.
-  CSSParserTokenStream::BlockGuard guard(stream);
+    // Parse the body.
+    CSSParserTokenStream::BlockGuard guard(stream);
+    if (observer_) {
+      observer_->StartRuleHeader(StyleRule::kProperty, prelude_offset_start);
+      observer_->EndRuleHeader(prelude_offset_end);
+      observer_->StartRuleBody(stream.Offset());
+    }
 
-  if (observer_) {
-    observer_->StartRuleHeader(StyleRule::kProperty, prelude_offset_start);
-    observer_->EndRuleHeader(prelude_offset_end);
-    observer_->StartRuleBody(stream.Offset());
-  }
+    ConsumeBlockContents(stream, StyleRule::kProperty, CSSNestingType::kNone,
+                         /*parent_rule_for_nesting=*/nullptr,
+                         /*nested_declarations_start_index=*/kNotFound,
+                         /*child_rules=*/nullptr);
 
-  ConsumeBlockContents(stream, StyleRule::kProperty, CSSNestingType::kNone,
-                       /*parent_rule_for_nesting=*/nullptr,
-                       /*nested_declarations_start_index=*/kNotFound,
-                       /*child_rules=*/nullptr);
-
-  if (observer_) {
-    observer_->EndRuleBody(stream.LookAheadOffset());
+    if (observer_) {
+      observer_->EndRuleBody(stream.LookAheadOffset());
+    }
   }
 
   StyleRuleProperty* rule = MakeGarbageCollected<StyleRuleProperty>(
@@ -2418,10 +2428,11 @@ StyleRulePositionTry* CSSParserImpl::ConsumePositionTryRule(
                                 context_->GetDocument()));
 }
 
-// Consume a type for CSS Functions; e.g. <length>, <color>, etc..
+// Consume a <css-type> (e.g. <length> or <color>) for function and mixin
+// parameters, function return types, and @property statements.
 //
 // https://drafts.csswg.org/css-mixins-1/#typedef-css-type
-static std::optional<CSSSyntaxDefinition> ConsumeFunctionType(
+static std::optional<CSSSyntaxDefinition> ConsumeCSSType(
     CSSParserTokenStream& stream) {
   // The <syntax> must generally be wrapped in type().
   if (stream.Peek().FunctionId() == CSSValueID::kType) {
@@ -2436,6 +2447,51 @@ static std::optional<CSSSyntaxDefinition> ConsumeFunctionType(
   }
   // However, a lone <syntax-component> may appear unwrapped.
   return CSSSyntaxDefinition::ConsumeComponent(stream);
+}
+
+// https://drafts.css-houdini.org/css-properties-values-api-1/#shorthand
+// @property <custom-property-name> <css-type>? [ : <declaration-value>? ]? ;
+bool CSSParserImpl::ConsumePropertyRuleShorthand(
+    CSSParserTokenStream& stream,
+    const RangeOffset& property_name_range) {
+  std::optional<CSSSyntaxDefinition> type = ConsumeCSSType(stream);
+  CSSValue* initial_value = nullptr;
+  // A colon without a following value specifies an empty initial value.
+  if (stream.Peek().GetType() == kColonToken) {
+    stream.Consume();
+    {
+      CSSParserTokenStream::Boundary boundary(stream, kSemicolonToken);
+      initial_value = AtRuleDescriptorParser::ParseAtPropertyDescriptor(
+          AtRuleDescriptorID::InitialValue, stream, *context_);
+    }
+    if (!initial_value) {
+      ConsumeErroneousAtRule(stream, CSSAtRuleID::kCSSAtRuleProperty);
+      return false;
+    }
+  }
+  const wtf_size_t prelude_offset_end = stream.LookAheadOffset();
+  if (!ConsumeEndOfPreludeForAtRuleWithoutBlock(
+          stream, CSSAtRuleID::kCSSAtRuleProperty)) {
+    return false;
+  }
+  if (type) {
+    parsed_properties_.emplace_back(
+        CSSPropertyName(CSSPropertyID::kSyntax),
+        *MakeGarbageCollected<CSSStringValue>(type->ToString()));
+  }
+  if (initial_value) {
+    parsed_properties_.emplace_back(
+        CSSPropertyName(CSSPropertyID::kInitialValue), *initial_value);
+  }
+  if (observer_) {
+    // DevTools replaces the header range on rename, so it must cover only
+    // <custom-property-name>.
+    observer_->StartRuleHeader(StyleRule::kProperty, property_name_range.start);
+    observer_->EndRuleHeader(property_name_range.end);
+    observer_->StartRuleBody(prelude_offset_end);
+    observer_->EndRuleBody(prelude_offset_end);
+  }
+  return true;
 }
 
 StyleRuleFunction* CSSParserImpl::ConsumeFunctionRule(
@@ -2467,7 +2523,7 @@ StyleRuleFunction* CSSParserImpl::ConsumeFunctionRule(
   std::optional<CSSSyntaxDefinition> return_type;
   if (stream.Peek().Id() == CSSValueID::kReturns) {
     stream.ConsumeIncludingWhitespace();  // kReturns
-    return_type = ConsumeFunctionType(stream);
+    return_type = ConsumeCSSType(stream);
     if (!return_type.has_value()) {
       ConsumeErroneousAtRule(stream, CSSAtRuleID::kCSSAtRuleFunction);
       return nullptr;
@@ -2607,7 +2663,7 @@ static bool ConsumePrivateVariable(
   AtomicString authored_name = name_token.Value().ToAtomicString();
   stream.ConsumeIncludingWhitespace();
 
-  std::optional<CSSSyntaxDefinition> type = ConsumeFunctionType(stream);
+  std::optional<CSSSyntaxDefinition> type = ConsumeCSSType(stream);
 
   if (stream.Peek().GetType() != kColonToken) {
     return false;
@@ -2885,7 +2941,7 @@ CSSParserImpl::ConsumeFunctionParameters(CSSParserTokenStream& stream) {
     }
     stream.ConsumeIncludingWhitespace();
 
-    std::optional<CSSSyntaxDefinition> type = ConsumeFunctionType(stream);
+    std::optional<CSSSyntaxDefinition> type = ConsumeCSSType(stream);
 
     CSSVariableData* default_value = nullptr;
     if (stream.Peek().GetType() == kColonToken) {

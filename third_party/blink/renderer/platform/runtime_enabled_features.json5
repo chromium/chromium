@@ -2163,6 +2163,13 @@
       status: "test",
     },
     {
+      // Allows @property to register a custom property without a descriptor block.
+      // https://drafts.css-houdini.org/css-properties-values-api-1/#shorthand
+      name: "CSSPropertyRuleShorthand",
+      depends_on: ["CSSPropertyDescriptorsOptional"],
+      status: "experimental",
+    },
+    {
       // For ::column pseudo-element for fragment styling.
       // https://github.com/flackr/carousel/blob/main/fragmentation/README.md
       name: "CSSPseudoColumn",
