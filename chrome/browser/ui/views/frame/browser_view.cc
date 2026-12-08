@@ -376,6 +376,8 @@
 #include "ash/wm/window_properties.h"
 #include "chrome/browser/ash/boca/on_task/on_task_locked_controller.h"
 #include "chrome/browser/lifetime/browser_shutdown.h"  // nogncheck
+#include "chrome/browser/platform_util.h"
+#include "chrome/browser/ui/chromeos/locked_state/locked_state_controller.h"
 #include "chrome/browser/ui/views/frame/browser_frame_view_chromeos.h"
 #include "chrome/browser/ui/views/frame/immersive_mode_controller_chromeos.h"
 #include "chrome/browser/ui/views/frame/top_controls_slide_controller_chromeos.h"
@@ -1951,7 +1953,7 @@ void BrowserView::OnActiveTabChanged(content::WebContents* old_contents,
 
     const tabs::TabInterface* active_tab =
         tabs::TabInterface::GetFromContents(new_contents);
-    if (active_tab->IsSplit()) {
+    if (ShouldShowSplitView(active_tab)) {
       ShowSplitView(/*focus_active_view=*/false);
     } else {
       if (multi_contents_view_->IsInSplitView()) {
@@ -2226,13 +2228,14 @@ void BrowserView::FullscreenStateChanged() {
       ->WindowFullscreenStateChanged();
 
   if (base::FeatureList::IsEnabled(features::kAsyncFullscreenWindowState)) {
+    const bool was_in_split_view = IsInSplitView();
     ToolbarSizeChanged(false);
     GetFrameView()->OnFullscreenStateChanged();
 
     // Reshow the split view after completing the toolbar sizing.
     const tabs::TabInterface* active_tab =
         browser_->GetTabStripModel()->GetActiveTab();
-    if (!IsFullscreen() && active_tab && active_tab->IsSplit()) {
+    if (!was_in_split_view && ShouldShowSplitView(active_tab)) {
       ShowSplitView(GetActiveContentsWebView()->HasFocus() ||
                     !GetFocusManager()->GetFocusedView());
     }
@@ -2459,6 +2462,20 @@ bool BrowserView::IsLockedFullscreen() const {
 }
 
 #endif
+
+bool BrowserView::IsExtensionLockedFullscreen() const {
+#if BUILDFLAG(IS_CHROMEOS)
+  if (features::IsUseUnifiedLockedStateControllerEnabled()) {
+    return chromeos::LockedStateController::From(browser_)
+        ->IsLockedFullscreen();
+  }
+  return platform_util::IsBrowserLockedFullscreen(browser_) &&
+         !ash::boca::OnTaskLockedController::From(browser_)
+              ->is_locked_for_on_task();
+#else
+  return false;
+#endif
+}
 
 base::CallbackListSubscription BrowserView::AddOnLinkOpeningFromGestureCallback(
     OnLinkOpeningFromGestureCallback callback) {
@@ -3446,7 +3463,7 @@ void BrowserView::OnSplitTabChanged(const SplitTabChange& change) {
     case SplitTabChange::Type::kAdded: {
       const tabs::TabInterface* active_tab =
           browser_->GetTabStripModel()->GetActiveTab();
-      if (active_tab->IsSplit()) {
+      if (ShouldShowSplitView(active_tab)) {
         ShowSplitView(GetActiveContentsWebView()->HasFocus() ||
                       !GetFocusManager()->GetFocusedView());
       }
@@ -3479,7 +3496,7 @@ void BrowserView::OnSplitTabChanged(const SplitTabChange& change) {
       const tabs::TabInterface* active_tab =
           browser_->GetTabStripModel()->GetActiveTab();
 
-      if (active_tab->GetSplit() == change.split_id) {
+      if (IsInSplitView() && active_tab->GetSplit() == change.split_id) {
         multi_contents_view_->SwapContentsInSplitView();
       }
       break;
@@ -5425,14 +5442,27 @@ bool BrowserView::MaybeShowInfoBar(WebContents* contents) {
   return true;
 }
 
+bool BrowserView::ShouldShowSplitView(const tabs::TabInterface* tab) const {
+  if (!tab || !tab->IsSplit()) {
+    return false;
+  }
+  if (auto* const exclusive_access_manager =
+          ExclusiveAccessManager::From(browser_);
+      exclusive_access_manager &&
+      exclusive_access_manager->fullscreen_controller()->IsTabFullscreen()) {
+    return false;
+  }
+  // Extension locked fullscreen restricts the user to a single tab and must not
+  // expose side-by-side split views. OnTask sessions are excluded since Boca
+  // manages its own SWA window and tab strip.
+  return !IsExtensionLockedFullscreen();
+}
+
 bool BrowserView::MaybeUpdateSplitView(content::WebContents* contents) {
   const bool current_state = multi_contents_view_->IsInSplitView();
   const tabs::TabInterface* const new_tab =
       contents ? tabs::TabInterface::GetFromContents(contents) : nullptr;
-  const bool updated_state = new_tab && new_tab->IsSplit() &&
-                             !ExclusiveAccessManager::From(browser_)
-                                  ->fullscreen_controller()
-                                  ->IsTabFullscreen();
+  const bool updated_state = ShouldShowSplitView(new_tab);
 
   if (updated_state) {
     split_tabs::SplitTabData* split_data =
@@ -5570,11 +5600,15 @@ void BrowserView::PrepareFullscreen(bool fullscreen) {
       fullscreen_control_host->OnExitFullscreen();
     }
 
-    // Clear the active web contents when exiting a tab fullscreen to prepare
-    // to reshow the split view after toolbar sizing.
+    // Clear the active web contents when exiting fullscreen to prepare to
+    // reshow the split view after toolbar sizing. Check `active_tab->IsSplit()`
+    // rather than `ShouldShowSplitView()` because `IsTabFullscreen()` is not
+    // cleared until `FullscreenStateChanged()` on non-Mac/non-Android
+    // platforms.
     const tabs::TabInterface* active_tab =
         browser_->GetTabStripModel()->GetActiveTab();
-    if (!IsInSplitView() && active_tab && active_tab->IsSplit()) {
+    if (!IsInSplitView() && active_tab && active_tab->IsSplit() &&
+        !IsExtensionLockedFullscreen()) {
       multi_contents_view_->GetActiveContentsView()->SetWebContents(nullptr);
     }
   }
@@ -5620,13 +5654,14 @@ void BrowserView::ProcessFullscreen(bool fullscreen, const int64_t display_id) {
 
   // Undo our anti-jankiness hacks and force a re-layout.
   in_process_fullscreen_ = false;
+  const bool was_in_split_view = IsInSplitView();
   ToolbarSizeChanged(false);
   GetFrameView()->OnFullscreenStateChanged();
 
   // Reshow the split view after completing the toolbar sizing.
   const tabs::TabInterface* active_tab =
       browser_->GetTabStripModel()->GetActiveTab();
-  if (!fullscreen && active_tab && active_tab->IsSplit()) {
+  if (!was_in_split_view && ShouldShowSplitView(active_tab)) {
     ShowSplitView(GetActiveContentsWebView()->HasFocus() ||
                   !GetFocusManager()->GetFocusedView());
   }

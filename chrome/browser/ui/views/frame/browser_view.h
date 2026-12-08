@@ -109,6 +109,7 @@ class AnimationRunner;
 }  // namespace gfx
 
 namespace tabs {
+class TabInterface;
 class VerticalTabStripStateController;
 }  // namespace tabs
 
@@ -879,6 +880,14 @@ class BrowserView : public BrowserWindow,
   // tabs that are already in a split-view configuration.
   bool IsTabChangeInSplitView(content::WebContents* old_contents,
                               content::WebContents* new_contents);
+
+  // Returns true if split view should be displayed for `tab`. `tab` may be
+  // null, in which case `false` is returned.
+  bool ShouldShowSplitView(const tabs::TabInterface* tab) const;
+
+  // Returns true if the browser is in ChromeOS extension locked fullscreen
+  // mode, excluding OnTask sessions (always `false` on non-ChromeOS platforms).
+  bool IsExtensionLockedFullscreen() const;
 
   void UpdateTabModalDialogHost();
 

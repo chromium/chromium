@@ -26,9 +26,12 @@
 #include "chrome/browser/ui/omnibox/omnibox_view.h"
 #include "chrome/browser/ui/tab_modal_confirm_dialog.h"
 #include "chrome/browser/ui/tabs/split_tab_metrics.h"
+#include "chrome/browser/ui/tabs/tab_enums.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
 #include "chrome/browser/ui/ui_features.h"
 #include "chrome/browser/ui/views/frame/base_tab_strip_region_view.h"
+#include "chrome/browser/ui/views/frame/contents_web_view.h"
+#include "chrome/browser/ui/views/frame/multi_contents_view.h"
 #include "chrome/browser/ui/views/frame/tab_strip_region_view.h"
 #include "chrome/browser/ui/views/frame/top_container_view.h"
 #include "chrome/browser/ui/views/location_bar/location_bar_view.h"
@@ -52,6 +55,7 @@
 #include "content/public/browser/navigation_controller.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/test/browser_test.h"
+#include "content/public/test/browser_test_utils.h"
 #include "content/public/test/test_navigation_observer.h"
 #include "content/public/test/test_utils.h"
 #include "testing/gtest/include/gtest/gtest.h"
@@ -444,38 +448,82 @@ IN_PROC_BROWSER_TEST_F(BrowserViewTest, TabFullscreenShowTopView) {
 // Test whether the split view is hidden when a tab is fullscreened.
 IN_PROC_BROWSER_TEST_F(BrowserViewTest, TabFullscreenHideSplitView) {
   // Add a second tab and create a split
-  chrome::AddTabAt(browser(), GURL(), -1, true);
+  chrome::AddTabAt(browser(), GURL(url::kAboutBlankURL), -1, true);
+  ASSERT_TRUE(content::WaitForLoadStop(
+      browser()->GetTabStripModel()->GetWebContentsAt(1)));
   browser()->GetTabStripModel()->ActivateTabAt(0);
   browser()->GetTabStripModel()->AddToNewSplit(
       {1}, split_tabs::SplitTabVisualData(),
       split_tabs::SplitTabCreatedSource::kToolbarButton);
 
   BrowserView* browser_view = BrowserView::GetBrowserViewForBrowser(browser());
+  views::test::RunScheduledLayout(browser_view);
+  // Ensure initial window creation and split-view layout configures settle on
+  // asynchronous platforms (e.g., Wayland) before toggling fullscreen.
+  ui_test_utils::CreateAsyncWidgetRequestWaiter(*browser()).Wait();
 
   // Split view should be open
   EXPECT_FALSE(browser_view->IsFullscreen());
   EXPECT_TRUE(browser_view->IsInSplitView());
 
-  // Enter into tab fullscreen mode.
   FullscreenController* controller =
       ExclusiveAccessManager::From(browser())->fullscreen_controller();
-  content::WebContents* web_contents =
-      browser()->GetTabStripModel()->GetActiveWebContents();
-  controller->EnterFullscreenModeForTab(web_contents->GetPrimaryMainFrame());
-  EXPECT_TRUE(browser_view->IsFullscreen());
 
-  // The split view should be closed.
-  EXPECT_FALSE(browser_view->IsInSplitView());
-  EXPECT_TRUE(views::test::PropertyWaiter(
-                  base::BindRepeating(&BrowserView::GetTabStripVisible,
-                                      base::Unretained(browser_view)),
-                  false)
-                  .Wait());
+  // Verify entering and exiting tab fullscreen hides and restores split view
+  // from either split pane.
+  for (int tab_index : {0, 1}) {
+    browser()->GetTabStripModel()->ActivateTabAt(tab_index);
+    content::WebContents* web_contents =
+        browser()->GetTabStripModel()->GetActiveWebContents();
+    views::test::RunScheduledLayout(browser_view);
+    // Wait for a compositor frame so any pending visual properties ACKs settle
+    // before entering fullscreen.
+    ASSERT_TRUE(content::ExecJs(
+        web_contents,
+        "new Promise(resolve => "
+        "requestAnimationFrame(() => requestAnimationFrame(resolve)))"));
 
-  // After exiting the fullscreen mode, the top view should show up again.
-  controller->ExitFullscreenModeForTab(web_contents);
-  EXPECT_FALSE(browser_view->IsFullscreen());
-  EXPECT_TRUE(browser_view->IsInSplitView());
+    // Enter into tab fullscreen mode. Wait for both the fullscreen transition
+    // and async widget requests so macOS and Wayland finish cleaning up before
+    // subsequent assertions or fullscreen transitions.
+    {
+      auto widget_waiter =
+          ui_test_utils::CreateAsyncWidgetRequestWaiter(*browser());
+      ui_test_utils::FullscreenWaiter waiter(browser(),
+                                             {.tab_fullscreen = true});
+      controller->EnterFullscreenModeForTab(
+          web_contents->GetPrimaryMainFrame());
+      waiter.Wait();
+      widget_waiter.Wait();
+    }
+    views::test::RunScheduledLayout(browser_view);
+    EXPECT_TRUE(browser_view->IsFullscreen());
+
+    // The split view should be closed.
+    EXPECT_FALSE(browser_view->IsInSplitView());
+    EXPECT_TRUE(views::test::PropertyWaiter(
+                    base::BindRepeating(&BrowserView::GetTabStripVisible,
+                                        base::Unretained(browser_view)),
+                    false)
+                    .Wait());
+
+    // After exiting the fullscreen mode, the top view should show up again.
+    {
+      auto widget_waiter =
+          ui_test_utils::CreateAsyncWidgetRequestWaiter(*browser());
+      ui_test_utils::FullscreenWaiter waiter(
+          browser(), ui_test_utils::FullscreenWaiter::kNoFullscreen);
+      controller->ExitFullscreenModeForTab(web_contents);
+      waiter.Wait();
+      widget_waiter.Wait();
+    }
+    views::test::RunScheduledLayout(browser_view);
+    EXPECT_FALSE(browser_view->IsFullscreen());
+    EXPECT_TRUE(browser_view->IsInSplitView());
+    EXPECT_EQ(web_contents, browser_view->multi_contents_view()
+                                ->GetActiveContentsView()
+                                ->web_contents());
+  }
 }
 
 // Test whether bookmark bar shows up or hides correctly for fullscreen modes.
@@ -1147,7 +1195,19 @@ class BrowserViewLockedFullscreenTestChromeOS
         chrome::BrowserCommandController::From(browser())
             ->LockedFullscreenStateChanged();
       }
+      if (!is_unified_locked_state_controller_enabled_) {
+        ash::boca::OnTaskLockedController::From(browser())
+            ->set_locked_for_on_task(false);
+      }
     }
+  }
+
+  void CreateSplitView() {
+    chrome::AddTabAt(browser(), GURL(), -1, /*foreground=*/true);
+    browser()->GetTabStripModel()->ActivateTabAt(0);
+    browser()->GetTabStripModel()->AddToNewSplit(
+        {1}, split_tabs::SplitTabVisualData(),
+        split_tabs::SplitTabCreatedSource::kToolbarButton);
   }
 
  private:
@@ -1209,6 +1269,170 @@ IN_PROC_BROWSER_TEST_P(BrowserViewLockedFullscreenTestChromeOS,
                        EnableImmersiveModeWhenLockedForOnTask) {
   PinWindow(/*trusted=*/true, /*locked_for_on_task=*/true);
   EXPECT_TRUE(ImmersiveModeController::From(browser())->IsEnabled());
+}
+
+IN_PROC_BROWSER_TEST_P(BrowserViewLockedFullscreenTestChromeOS,
+                       ExtensionLockedFullscreenHidesSplitView) {
+  CreateSplitView();
+  browser()->GetTabStripModel()->ActivateTabAt(1);
+  content::WebContents* first_contents =
+      browser()->GetTabStripModel()->GetWebContentsAt(0);
+  content::WebContents* second_contents =
+      browser()->GetTabStripModel()->GetWebContentsAt(1);
+
+  ASSERT_TRUE(browser_view()->IsInSplitView());
+  ASSERT_EQ(2u, browser_view()->GetAllVisibleContentsWebViews().size());
+
+  PinWindow(/*trusted=*/true, /*locked_for_on_task=*/false);
+  EXPECT_TRUE(browser_view()->IsFullscreen());
+  EXPECT_FALSE(browser_view()->IsInSplitView());
+  EXPECT_EQ(1u, browser_view()->GetAllVisibleContentsWebViews().size());
+  EXPECT_EQ(second_contents, browser_view()
+                                 ->multi_contents_view()
+                                 ->GetActiveContentsView()
+                                 ->web_contents());
+  EXPECT_EQ(nullptr, browser_view()
+                         ->multi_contents_view()
+                         ->GetInactiveContentsView()
+                         ->web_contents());
+
+  // Switching to the other tab in the split while locked keeps split view
+  // hidden and updates the single visible pane.
+  browser()->GetTabStripModel()->ActivateTabAt(0);
+  EXPECT_FALSE(browser_view()->IsInSplitView());
+  EXPECT_EQ(1u, browser_view()->GetAllVisibleContentsWebViews().size());
+  EXPECT_EQ(first_contents, browser_view()
+                                ->multi_contents_view()
+                                ->GetActiveContentsView()
+                                ->web_contents());
+
+  // Reordering the split while locked triggers
+  // `OnSplitTabChanged(kContentsChanged)` without flipping the single visible
+  // pane to the hidden container.
+  browser()->GetTabStripModel()->MoveWebContentsAt(0, 1,
+                                                   /*select_after_move=*/false);
+  EXPECT_FALSE(browser_view()->IsInSplitView());
+  EXPECT_EQ(1u, browser_view()->GetAllVisibleContentsWebViews().size());
+  EXPECT_EQ(first_contents, browser_view()
+                                ->multi_contents_view()
+                                ->GetActiveContentsView()
+                                ->web_contents());
+
+  UnpinWindow(/*trusted=*/true, /*locked_for_on_task=*/false);
+  EXPECT_FALSE(browser_view()->IsFullscreen());
+  EXPECT_TRUE(browser_view()->IsInSplitView());
+  EXPECT_EQ(2u, browser_view()->GetAllVisibleContentsWebViews().size());
+  EXPECT_EQ(second_contents, browser_view()
+                                 ->multi_contents_view()
+                                 ->start_contents_view_for_testing()
+                                 ->web_contents());
+  EXPECT_EQ(first_contents, browser_view()
+                                ->multi_contents_view()
+                                ->end_contents_view_for_testing()
+                                ->web_contents());
+  EXPECT_EQ(first_contents, browser_view()
+                                ->multi_contents_view()
+                                ->GetActiveContentsView()
+                                ->web_contents());
+  EXPECT_EQ(second_contents, browser_view()
+                                 ->multi_contents_view()
+                                 ->GetInactiveContentsView()
+                                 ->web_contents());
+}
+
+IN_PROC_BROWSER_TEST_P(BrowserViewLockedFullscreenTestChromeOS,
+                       SplitCreatedWhileExtensionLockedStaysHidden) {
+  chrome::AddTabAt(browser(), GURL(), -1, /*foreground=*/true);
+  browser()->GetTabStripModel()->ActivateTabAt(0);
+
+  PinWindow(/*trusted=*/true, /*locked_for_on_task=*/false);
+  browser()->GetTabStripModel()->AddToNewSplit(
+      {1}, split_tabs::SplitTabVisualData(),
+      split_tabs::SplitTabCreatedSource::kToolbarButton);
+
+  EXPECT_FALSE(browser_view()->IsInSplitView());
+  EXPECT_EQ(1u, browser_view()->GetAllVisibleContentsWebViews().size());
+
+  UnpinWindow(/*trusted=*/true, /*locked_for_on_task=*/false);
+  EXPECT_TRUE(browser_view()->IsInSplitView());
+  EXPECT_EQ(2u, browser_view()->GetAllVisibleContentsWebViews().size());
+}
+
+IN_PROC_BROWSER_TEST_P(BrowserViewLockedFullscreenTestChromeOS,
+                       ExtensionLockedFullscreenFromBrowserFullscreen) {
+  CreateSplitView();
+  content::WebContents* first_contents =
+      browser()->GetTabStripModel()->GetWebContentsAt(0);
+  content::WebContents* second_contents =
+      browser()->GetTabStripModel()->GetWebContentsAt(1);
+
+  ui_test_utils::ToggleFullscreenModeAndWait(browser());
+  ASSERT_TRUE(browser_view()->IsFullscreen());
+  ASSERT_TRUE(browser_view()->IsInSplitView());
+
+  PinWindow(/*trusted=*/true, /*locked_for_on_task=*/false);
+  EXPECT_TRUE(browser_view()->IsFullscreen());
+  EXPECT_FALSE(browser_view()->IsInSplitView());
+  EXPECT_EQ(1u, browser_view()->GetAllVisibleContentsWebViews().size());
+
+  // Unpinning restores to normal window state rather than browser fullscreen.
+  UnpinWindow(/*trusted=*/true, /*locked_for_on_task=*/false);
+  EXPECT_FALSE(browser_view()->IsFullscreen());
+  EXPECT_TRUE(browser_view()->IsInSplitView());
+  EXPECT_EQ(2u, browser_view()->GetAllVisibleContentsWebViews().size());
+  EXPECT_EQ(first_contents, browser_view()
+                                ->multi_contents_view()
+                                ->GetActiveContentsView()
+                                ->web_contents());
+  EXPECT_EQ(second_contents, browser_view()
+                                 ->multi_contents_view()
+                                 ->GetInactiveContentsView()
+                                 ->web_contents());
+}
+
+IN_PROC_BROWSER_TEST_P(BrowserViewLockedFullscreenTestChromeOS,
+                       SplitTabClosedWhileExtensionLocked) {
+  CreateSplitView();
+  content::WebContents* first_contents =
+      browser()->GetTabStripModel()->GetWebContentsAt(0);
+  content::WebContents* second_contents =
+      browser()->GetTabStripModel()->GetWebContentsAt(1);
+
+  PinWindow(/*trusted=*/true, /*locked_for_on_task=*/false);
+  ASSERT_FALSE(browser_view()->IsInSplitView());
+
+  browser()->GetTabStripModel()->CloseWebContents(second_contents,
+                                                  TabCloseTypes::CLOSE_NONE);
+  EXPECT_FALSE(browser_view()->IsInSplitView());
+  EXPECT_EQ(1u, browser_view()->GetAllVisibleContentsWebViews().size());
+  EXPECT_EQ(first_contents, browser_view()
+                                ->multi_contents_view()
+                                ->GetActiveContentsView()
+                                ->web_contents());
+
+  UnpinWindow(/*trusted=*/true, /*locked_for_on_task=*/false);
+  EXPECT_FALSE(browser_view()->IsInSplitView());
+  EXPECT_EQ(1u, browser_view()->GetAllVisibleContentsWebViews().size());
+  EXPECT_EQ(first_contents, browser_view()
+                                ->multi_contents_view()
+                                ->GetActiveContentsView()
+                                ->web_contents());
+}
+
+IN_PROC_BROWSER_TEST_P(BrowserViewLockedFullscreenTestChromeOS,
+                       OnTaskLockedKeepsSplitViewVisible) {
+  CreateSplitView();
+  ASSERT_TRUE(browser_view()->IsInSplitView());
+
+  PinWindow(/*trusted=*/true, /*locked_for_on_task=*/true);
+  EXPECT_TRUE(browser_view()->IsFullscreen());
+  EXPECT_TRUE(browser_view()->IsInSplitView());
+  EXPECT_EQ(2u, browser_view()->GetAllVisibleContentsWebViews().size());
+
+  UnpinWindow(/*trusted=*/true, /*locked_for_on_task=*/true);
+  EXPECT_FALSE(browser_view()->IsFullscreen());
+  EXPECT_TRUE(browser_view()->IsInSplitView());
+  EXPECT_EQ(2u, browser_view()->GetAllVisibleContentsWebViews().size());
 }
 
 INSTANTIATE_TEST_SUITE_P(All,

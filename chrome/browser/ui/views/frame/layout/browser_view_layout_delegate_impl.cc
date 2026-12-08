@@ -174,13 +174,13 @@ bool BrowserViewLayoutDelegateImpl::IsContentsSeparatorEnabled() const {
 }
 
 bool BrowserViewLayoutDelegateImpl::IsActiveTabSplit() const {
-  // Use the model state as this can be called during active tab change
-  // when the multi contents view hasn't been fully setup and this
-  // inconsistency would cause unnecessary re-layout of content view during
-  // tab switch.
+  // Delegate to `ShouldShowSplitView()` rather than
+  // `MultiContentsView::IsInSplitView()` so layout uses the model state during
+  // active tab changes before `MultiContentsView` is set up, while still
+  // matching hidden split-view states (tab or extension locked fullscreen).
   auto* const active_tab =
       browser_view_->browser()->GetTabStripModel()->GetActiveTab();
-  return active_tab && active_tab->IsSplit();
+  return browser_view_->ShouldShowSplitView(active_tab);
 }
 
 bool BrowserViewLayoutDelegateImpl::IsActiveTabAtLeadingWindowEdge() const {
