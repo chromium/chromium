@@ -7,8 +7,6 @@ package org.chromium.chrome.test;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 
-import static org.chromium.base.test.transit.Condition.whether;
-
 import android.app.Activity;
 import android.content.ComponentName;
 import android.content.Intent;
@@ -34,12 +32,8 @@ import org.chromium.base.DeviceInfo;
 import org.chromium.base.Holder;
 import org.chromium.base.Log;
 import org.chromium.base.ThreadUtils;
-import org.chromium.base.TriState;
-import org.chromium.base.TriStateUtils;
 import org.chromium.base.test.BaseActivityTestRule;
-import org.chromium.base.test.transit.Outcome;
-import org.chromium.base.test.transit.SimpleConditions;
-import org.chromium.base.test.transit.Triggers;
+import org.chromium.base.test.util.CallbackHelper;
 import org.chromium.base.test.util.CommandLineFlags;
 import org.chromium.base.test.util.Criteria;
 import org.chromium.base.test.util.CriteriaHelper;
@@ -53,8 +47,6 @@ import org.chromium.chrome.browser.feature_engagement.TrackerFactory;
 import org.chromium.chrome.browser.flags.ChromeSwitches;
 import org.chromium.chrome.browser.init.ChromeBrowserInitializer;
 import org.chromium.chrome.browser.multiwindow.MultiWindowUtils;
-import org.chromium.chrome.browser.ntp.IncognitoNewTabPage;
-import org.chromium.chrome.browser.ntp.NewTabPage;
 import org.chromium.chrome.browser.prefetch.settings.PreloadPagesSettingsBridge;
 import org.chromium.chrome.browser.prefetch.settings.PreloadPagesState;
 import org.chromium.chrome.browser.profiles.Profile;
@@ -64,13 +56,6 @@ import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.tab.Tab.LoadUrlResult;
 import org.chromium.chrome.browser.tab.TabLaunchType;
 import org.chromium.chrome.browser.ui.appmenu.AppMenuCoordinator;
-import org.chromium.chrome.browser.url_constants.UrlOverrideUtils;
-import org.chromium.chrome.test.transit.page.NativePageCondition;
-import org.chromium.chrome.test.transit.page.PageHitTestDataCondition;
-import org.chromium.chrome.test.transit.page.PageInteractableOrHiddenCondition;
-import org.chromium.chrome.test.transit.page.PageLoadStoppedCondition;
-import org.chromium.chrome.test.transit.page.PageLoadedCondition;
-import org.chromium.chrome.test.transit.page.PageUrlCondition;
 import org.chromium.chrome.test.util.ChromeApplicationTestUtils;
 import org.chromium.chrome.test.util.ChromeTabUtils;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetController;
@@ -94,11 +79,9 @@ import org.chromium.url.GURL;
 
 import java.util.Arrays;
 import java.util.concurrent.Callable;
-import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
-import java.util.function.Supplier;
 
 /**
  * Custom {@link BaseActivityTestRule} for test using {@link ChromeActivity}.
@@ -119,10 +102,6 @@ import java.util.function.Supplier;
 public class ChromeActivityTestRule<T extends ChromeActivity> extends BaseActivityTestRule<T> {
     // The number of ms to wait for the rendering activity to be started.
     private static final int ACTIVITY_START_TIMEOUT_MS = 1000;
-    // Matches BasePageStation#loadUrlTo().
-    private static final long TAB_LOAD_TIMEOUT_SECONDS = 10L;
-    private static final long TAB_LOAD_TIMEOUT_MS =
-            TimeUnit.SECONDS.toMillis(TAB_LOAD_TIMEOUT_SECONDS);
     private static final long DEFERRED_STARTUP_TIMEOUT_MS = 20000L;
     private static final String TAG = "TestRule";
     private static final Tracker sDisabledTracker = new TestTracker();
@@ -325,53 +304,23 @@ public class ChromeActivityTestRule<T extends ChromeActivity> extends BaseActivi
     }
 
     public static void waitForActivityCompletelyLoaded(ChromeActivity activity) {
-        PageLoadedCondition pageLoaded =
-                new PageLoadedCondition(activity::getActivityTab, TriState.NOT_SET);
-        Triggers.noopTo().withTimeout(TAB_LOAD_TIMEOUT_MS).waitFor(pageLoaded);
-        Tab tab = pageLoaded.get();
-        assertNotNull(tab);
+        CriteriaHelper.pollUiThread(
+                () -> activity.getActivityTab() != null, "Tab never selected/initialized.");
+        Tab tab = ThreadUtils.runOnUiThreadBlocking(() -> activity.getActivityTab());
 
-        if (UrlUtilities.isNtpUrl(ChromeTabUtils.getUrlStringOnUiThread(tab))
+        ChromeTabUtils.waitForTabPageLoaded(tab, (String) null);
+
+        if (tab != null
+                && UrlUtilities.isNtpUrl(ChromeTabUtils.getUrlStringOnUiThread(tab))
                 && !activity.isInOverviewMode()) {
-            waitForNtpLoaded(tab);
+            ChromeTabUtils.waitForNtpLoaded(tab);
         }
 
         assertTrue("Deferred startup never completed", waitForDeferredStartup(activity));
 
+        assertNotNull(tab);
         assertNotNull(tab.getView());
         ensureActivityFocused(activity);
-    }
-
-    // TODO(crbug.com/586569481): Remove once legacy tests that start on the NTP use a Public
-    // Transit entry point.
-    private static void waitForNtpLoaded(Tab tab) {
-        if (tab.isOffTheRecord()) {
-            NativePageCondition<IncognitoNewTabPage> nativePage =
-                    new NativePageCondition<>(IncognitoNewTabPage.class, () -> tab);
-            Triggers.noopTo()
-                    .waitFor(
-                            nativePage,
-                            SimpleConditions.uiThreadCondition(
-                                    "Incognito NTP is loaded",
-                                    nativePage,
-                                    ntp -> whether(ntp.isLoadedForTests())));
-        } else if (UrlOverrideUtils.isWebUiNtpOverrideEnabled()) {
-            Triggers.noopTo()
-                    .waitFor(
-                            SimpleConditions.uiThreadCondition(
-                                    "WebUI NTP renderer is ready",
-                                    () -> whether(ChromeTabUtils.isRendererReady(tab))));
-        } else {
-            NativePageCondition<NewTabPage> nativePage =
-                    new NativePageCondition<>(NewTabPage.class, () -> tab);
-            Triggers.noopTo()
-                    .waitFor(
-                            nativePage,
-                            SimpleConditions.uiThreadCondition(
-                                    "Regular NTP is loaded",
-                                    nativePage,
-                                    ntp -> whether(ntp.isLoadedForTests())));
-        }
     }
 
     public boolean waitForDeferredStartup() {
@@ -566,12 +515,21 @@ public class ChromeActivityTestRule<T extends ChromeActivity> extends BaseActivi
     public LoadUrlResult loadUrlInTab(String url, int pageTransition, Tab tab, long secondsToWait) {
         assertNotNull("Cannot load the URL in a null tab", tab);
         AtomicReference<LoadUrlResult> result = new AtomicReference<>();
-        Triggers.runOnUiThreadTo(
-                        () -> result.set(tab.loadUrl(new LoadUrlParams(url, pageTransition))))
-                .withTimeout(TimeUnit.SECONDS.toMillis(secondsToWait))
-                .reach(
-                        pageLoadedAndInteractable(() -> tab, TriState.NOT_SET, url)
-                                .andWaitFor(new PageLoadStoppedCondition(tab, url)));
+
+        ChromeTabUtils.waitForTabPageLoaded(
+                tab,
+                url,
+                new Runnable() {
+                    @Override
+                    public void run() {
+                        ThreadUtils.runOnUiThreadBlocking(
+                                () -> {
+                                    result.set(tab.loadUrl(new LoadUrlParams(url, pageTransition)));
+                                });
+                    }
+                },
+                secondsToWait);
+        ChromeTabUtils.waitForInteractable(tab);
         InstrumentationRegistry.getInstrumentation().waitForIdleSync();
         return result.get();
     }
@@ -584,7 +542,7 @@ public class ChromeActivityTestRule<T extends ChromeActivity> extends BaseActivi
      * @return PAGE_LOAD_FAILED if the URL could not be loaded, otherwise DEFAULT_PAGE_LOAD.
      */
     public LoadUrlResult loadUrlInTab(String url, int pageTransition, Tab tab) {
-        return loadUrlInTab(url, pageTransition, tab, TAB_LOAD_TIMEOUT_SECONDS);
+        return loadUrlInTab(url, pageTransition, tab, CallbackHelper.WAIT_TIMEOUT_SECONDS);
     }
 
     /**
@@ -612,39 +570,13 @@ public class ChromeActivityTestRule<T extends ChromeActivity> extends BaseActivi
      */
     public Tab loadUrlInNewTab(
             final String url, final boolean incognito, final @TabLaunchType int launchType) {
-        AtomicReference<Tab> createdTab = new AtomicReference<>();
         Tab tab =
-                Triggers.runOnUiThreadTo(
-                                () ->
-                                        createdTab.set(
-                                                getActivity()
-                                                        .getTabCreator(incognito)
-                                                        .launchUrl(url, launchType)))
-                        .withTimeout(TAB_LOAD_TIMEOUT_MS)
-                        .reach(
-                                pageLoadedAndInteractable(
-                                        createdTab::get, TriStateUtils.from(incognito), url));
+                ThreadUtils.runOnUiThreadBlocking(
+                        () -> getActivity().getTabCreator(incognito).launchUrl(url, launchType));
+        ChromeTabUtils.waitForTabPageLoaded(tab, url);
+        ChromeTabUtils.waitForInteractable(tab);
         InstrumentationRegistry.getInstrumentation().waitForIdleSync();
         return tab;
-    }
-
-    /**
-     * Outcome: the tab has finished loading {@code url} (if non-null) and is interactable (or
-     * hidden).
-     */
-    private static Outcome<Tab> pageLoadedAndInteractable(
-            Supplier<Tab> tabSupplier, @TriState int expectedIncognito, @Nullable String url) {
-        PageLoadedCondition pageLoaded = new PageLoadedCondition(tabSupplier, expectedIncognito);
-        Outcome<Tab> outcome =
-                Outcome.waitFor(
-                                pageLoaded,
-                                new PageInteractableOrHiddenCondition(pageLoaded),
-                                new PageHitTestDataCondition(pageLoaded))
-                        .returning(pageLoaded);
-        if (url != null) {
-            outcome = outcome.andWaitFor(new PageUrlCondition(Matchers.is(url), pageLoaded));
-        }
-        return outcome;
     }
 
     /**
