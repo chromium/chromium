@@ -156,7 +156,7 @@ export class ReadAloudModelImpl implements ReadAloudModel {
     // Filter out any segments containing the now deleted node.
     this.sentences_.forEach(sentence => {
       sentence.segments = sentence.segments.filter(
-          segment => !segment.node.domNode().isEqualNode(deletedNode));
+          segment => !segment.node.domNode().isSameNode(deletedNode));
     });
 
     // Before filtering the main sentences list, count how many sentences

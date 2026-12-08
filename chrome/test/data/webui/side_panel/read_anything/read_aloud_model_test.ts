@@ -409,6 +409,22 @@ suite('ReadAloudModel', () => {
     assertEquals('I can\'t provide. ', model.getCurrentTextContent());
   });
 
+  test('onNodeWillBeDeleted keeps other nodes with identical text', () => {
+    const paragraph1 = document.createElement('div');
+    paragraph1.textContent = 'Same text. ';
+    const paragraph2 = document.createElement('div');
+    paragraph2.textContent = 'Same text. ';
+    document.body.appendChild(paragraph1);
+    document.body.appendChild(paragraph2);
+
+    model.init(ReadAloudNode.create(document.body));
+    model.onNodeWillBeDeleted(paragraph1.firstChild!);
+
+    const segments = model.getCurrentTextSegments();
+    assertEquals(1, segments.length);
+    assertEquals(paragraph2.firstChild, segments[0]!.node.domNode());
+  });
+
   test('moveSpeechBackwards before init returns empty text', () => {
     model.moveSpeechBackwards();
     assertTextEmpty();
