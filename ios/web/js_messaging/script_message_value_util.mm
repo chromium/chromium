@@ -4,7 +4,8 @@
 
 #import "ios/web/js_messaging/script_message_value_util.h"
 
-#import "base/notreached.h"
+#import "base/debug/crash_logging.h"
+#import "base/debug/dump_without_crashing.h"
 #import "base/strings/sys_string_conversions.h"
 #import "base/values.h"
 #import "ios/web/public/js_messaging/script_message_dict_value.h"
@@ -39,7 +40,12 @@ ScriptMessageValue CreateScriptMessageValue(id element) {
   if (type_id == CFArrayGetTypeID()) {
     return ScriptMessageValue(ScriptMessageListValue(element));
   }
-  NOTREACHED();
+  // Unsupported types can come from page JavaScript, so report, don't crash.
+  SCOPED_CRASH_KEY_STRING64(
+      "ScriptMessage", "class",
+      base::SysNSStringToUTF8(NSStringFromClass([element class])));
+  base::debug::DumpWithoutCrashing();
+  return ScriptMessageValue();
 }
 
 }  // namespace web

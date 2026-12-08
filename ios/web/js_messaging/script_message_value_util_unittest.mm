@@ -7,15 +7,42 @@
 #import <Foundation/Foundation.h>
 
 #import <memory>
+#import <optional>
 
+#import "base/debug/dump_without_crashing.h"
 #import "base/values.h"
+#import "ios/web/public/js_messaging/script_message_dict_value.h"
 #import "ios/web/public/js_messaging/script_message_value.h"
 #import "testing/gtest/include/gtest/gtest.h"
 #import "testing/platform_test.h"
 
 namespace web {
 
-using ScriptMessageValueUtilTest = PlatformTest;
+namespace {
+
+// Number of times `DumpWithoutCrashing` was called during a test.
+int g_dump_without_crashing_count = 0;
+
+void CountDumpWithoutCrashing() {
+  ++g_dump_without_crashing_count;
+}
+
+}  // namespace
+
+class ScriptMessageValueUtilTest : public PlatformTest {
+ protected:
+  void SetUp() override {
+    PlatformTest::SetUp();
+    g_dump_without_crashing_count = 0;
+    base::debug::ResetDumpWithoutCrashingThrottlingForTesting();
+    base::debug::SetDumpWithoutCrashingFunction(&CountDumpWithoutCrashing);
+  }
+
+  void TearDown() override {
+    base::debug::SetDumpWithoutCrashingFunction(nullptr);
+    PlatformTest::TearDown();
+  }
+};
 
 // Tests whether the CreateScriptMessageValue function can create a
 // ScriptMessageValue object from a NSString.
@@ -89,6 +116,27 @@ TEST_F(ScriptMessageValueUtilTest, ConvertNSNullToScriptMessageValue) {
   ScriptMessageValue value = CreateScriptMessageValue([NSNull null]);
 
   EXPECT_EQ(base::Value::Type::NONE, value.type());
+}
+
+// Tests that `CreateScriptMessageValue()` converts unsupported types such as
+// `NSDate`, which WebKit produces for a JavaScript `Date`, to a NONE value and
+// reports them instead of crashing.
+TEST_F(ScriptMessageValueUtilTest, ConvertNSDateToScriptMessageValue) {
+  ScriptMessageValue value = CreateScriptMessageValue([NSDate date]);
+
+  EXPECT_EQ(base::Value::Type::NONE, value.type());
+  EXPECT_EQ(1, g_dump_without_crashing_count);
+}
+
+// Tests that an `NSDate` entry nested in an `NSDictionary` is converted to a
+// NONE value and reported when the key is looked up.
+TEST_F(ScriptMessageValueUtilTest, ConvertNestedNSDateInNSDictionary) {
+  ScriptMessageDictValue dict(@{@"key" : [NSDate date]});
+
+  std::optional<ScriptMessageValue> entry = dict.Find("key");
+  ASSERT_TRUE(entry.has_value());
+  EXPECT_EQ(base::Value::Type::NONE, entry->type());
+  EXPECT_EQ(1, g_dump_without_crashing_count);
 }
 
 }  // namespace web
