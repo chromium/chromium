@@ -4552,9 +4552,10 @@ suite('NewTabPageAppTest', () => {
       leftHandSide.style.width = `${width}px`;
     }
 
-    async function showBackgroundImageAttribution() {
+    async function showBackgroundImageAttribution(attribution2 = '') {
       const theme = createTheme();
       theme.backgroundImageAttribution1 = 'foo';
+      theme.backgroundImageAttribution2 = attribution2;
       callbackRouterRemote.setTheme(theme);
       await callbackRouterRemote.$.flushForTesting();
       await microtasksFinished();
@@ -4765,6 +4766,8 @@ suite('NewTabPageAppTest', () => {
           assertNear(
               16, parseFloat(getComputedStyle(attribution).left),
               LAYOUT_TOLERANCE_PX);
+          assertStyle(attribution, 'bottom', '16px');
+          assertStyle(attribution, 'translate', 'none');
         });
 
     test('attribution starts at the RHS when feature enabled', async () => {
@@ -4818,17 +4821,29 @@ suite('NewTabPageAppTest', () => {
         });
 
     test(
-        'attribution is centered on the customize button when feature enabled',
+        'attribution is inset 20px from the bottom when feature enabled',
         async () => {
           await setThreadsRailEnabled(true);
           await showBackgroundImageAttribution();
+          const attribution = $$(app, '#backgroundImageAttribution');
+          assertTrue(!!attribution);
+          const buttons = $$(app, '#customizeButtons');
+          assertTrue(!!buttons);
+          assertStyle(attribution, 'bottom', '20px');
+          assertStyle(attribution, 'translate', 'none');
+          assertNear(
+              buttons.getBoundingClientRect().bottom,
+              attribution.getBoundingClientRect().bottom, LAYOUT_TOLERANCE_PX);
+          const singleLineHeight = attribution.getBoundingClientRect().height;
 
-          assertCenterAligned(
-              app, {
-                'Attribution': '#backgroundImageAttribution',
-                'Customize button': ['#customizeButtons', '#customizeButton'],
-              },
-              'y');
+          await showBackgroundImageAttribution('bar');
+          assertGT(
+              attribution.getBoundingClientRect().height, singleLineHeight);
+          assertStyle(attribution, 'bottom', '20px');
+          assertStyle(attribution, 'translate', 'none');
+          assertNear(
+              buttons.getBoundingClientRect().bottom,
+              attribution.getBoundingClientRect().bottom, LAYOUT_TOLERANCE_PX);
         });
 
     test(
