@@ -7,6 +7,7 @@ per-file enums.xml=file://net/OWNERS
 
 # Prefer the below owners for histograms in this directory (or
 # chromium-metrics-reviews@google.com as a fallback).
+aymanm@google.com
 csharrison@chromium.org
 dschinazi@chromium.org
 nidhijaju@chromium.org
