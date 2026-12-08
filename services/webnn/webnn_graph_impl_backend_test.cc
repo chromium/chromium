@@ -392,7 +392,7 @@ void WebNNGraphImplBackendTest::SetUp() {
       "BuildAndComputeGraphWithTwoReshape",
       "BuildAndComputeGraphWithTwoTranspose",
       "BuildAndComputeMultipleOperatorGemm",
-      // "BuildAndComputeReluWithOnlyConstantInput",
+  // "BuildAndComputeReluWithOnlyConstantInput",
 #if !BUILDFLAG(IS_WIN)
       "BuildAndComputeReshapeConcatAndClamp",
 #endif  // !BUILDFLAG(IS_WIN)
@@ -431,6 +431,7 @@ void WebNNGraphImplBackendTest::SetUp() {
       "FuseStandaloneOperationsIntoMatmul",
       // "MultipleOutputsCanNotFuseStandaloneActivation",
       "NewGraphInputTensorIsZeroInitialized",
+      "ReusedGraphInputTensorIsZeroInitialized",
   });
 
   if (!kSupportedTests.contains(GetBaseTestName(current_test_name))) {
@@ -3943,6 +3944,108 @@ TEST_P(WebNNGraphImplBackendTest, NewGraphInputTensorIsZeroInitialized) {
 
     context()->Dispatch(create_graph_result.value()->graph_token,
                         {{"input", input.handle}}, {{"output", output.handle}});
+
+    base::test::TestFuture<mojom::ReadTensorResultPtr> read_tensor_future;
+    output.remote->ReadTensor(read_tensor_future.GetCallback());
+    mojom::ReadTensorResultPtr read_tensor_result = read_tensor_future.Take();
+    ASSERT_FALSE(read_tensor_result->is_error());
+
+    // Checked as bytes rather than floats because -0.0f compares equal to 0.
+    const mojo_base::BigBuffer buffer =
+        std::move(read_tensor_result->get_buffer());
+    ASSERT_EQ(buffer.size(), non_zero.size());
+    EXPECT_TRUE(std::ranges::all_of(base::span(buffer),
+                                    [](uint8_t byte) { return byte == 0; }));
+  }
+}
+
+// A backend or EP that pools device allocations must clear them before reuse,
+// so the renderer cannot observe a previous tensor's contents.
+TEST_P(WebNNGraphImplBackendTest, ReusedGraphInputTensorIsZeroInitialized) {
+  for (uint32_t elements :
+       {uint32_t{1}, uint32_t{1024 * 1024}, uint32_t{2 * 1024 * 1024 + 2}}) {
+    SCOPED_TRACE(elements);
+
+    // Builds a graph that copies `input_shape` into `output_shape`.
+    auto build_reshape_graph = [&](std::vector<uint32_t> input_shape,
+                                   std::vector<uint32_t> output_shape) {
+      mojo::Remote<mojom::WebNNGraphBuilder> remote =
+          BindNewGraphBuilderRemote();
+      GraphInfoBuilder builder(remote);
+      const OperandId input_operand_id =
+          builder.BuildInput("input", input_shape, OperandDataType::kFloat32);
+      const OperandId output_operand_id = builder.BuildOutput(
+          "output", output_shape, OperandDataType::kFloat32);
+      builder.BuildReshape(input_operand_id, output_operand_id);
+
+      base::test::TestFuture<
+          base::expected<mojom::CreateGraphSuccessPtr, mojom::ErrorPtr>>
+          create_graph_future;
+      remote->CreateGraph(builder.TakeGraphInfo(),
+                          create_graph_future.GetCallback());
+      return create_graph_future.Take();
+    };
+
+    auto create_device_tensor = [&] {
+      return CreateTensor(
+          context(),
+          mojom::TensorInfo::New(OperandDescriptor::UnsafeCreateForTesting(
+                                     OperandDataType::kFloat32,
+                                     std::array<uint32_t, 2>{elements, 1}),
+                                 MLTensorUsage()));
+    };
+
+    auto write_graph = build_reshape_graph({elements}, {elements, 1});
+    ASSERT_TRUE(write_graph.has_value()) << write_graph.error()->message;
+    auto read_graph = build_reshape_graph({elements, 1}, {elements});
+    ASSERT_TRUE(read_graph.has_value()) << read_graph.error()->message;
+
+    const std::vector<uint8_t> non_zero(elements * sizeof(float), 0xff);
+
+    // Fill a device tensor with a non-zero pattern through a graph, since it
+    // cannot be written directly, then free it.
+    {
+      TensorRemoteAndHandle source = CreateTensorWithValues(
+          context(),
+          mojom::TensorInfo::New(
+              OperandDescriptor::UnsafeCreateForTesting(
+                  OperandDataType::kFloat32, std::array<uint32_t, 1>{elements}),
+              MLTensorUsage{MLTensorUsageFlags::kRead,
+                            MLTensorUsageFlags::kWrite}),
+          non_zero);
+      TensorRemoteAndHandle written = create_device_tensor();
+      context()->Dispatch(write_graph.value()->graph_token,
+                          {{"input", source.handle}},
+                          {{"output", written.handle}});
+
+      base::test::TestFuture<mojom::ReadTensorResultPtr> read_source_future;
+      source.remote->ReadTensor(read_source_future.GetCallback());
+      mojom::ReadTensorResultPtr read_source_result = read_source_future.Take();
+      ASSERT_FALSE(read_source_result->is_error());
+      ASSERT_EQ(read_source_result->get_buffer().size(), non_zero.size());
+      ASSERT_TRUE(
+          std::ranges::all_of(base::span(read_source_result->get_buffer()),
+                              [](uint8_t byte) { return byte == 0xff; }));
+    }
+
+    // A new device tensor of the same size, which the backend may serve from
+    // the allocation just freed.
+    TensorRemoteAndHandle reused = create_device_tensor();
+
+    // Filled with a non-zero pattern first, so a dispatch that never wrote the
+    // output could not be mistaken for a zeroed input.
+    TensorRemoteAndHandle output = CreateTensorWithValues(
+        context(),
+        mojom::TensorInfo::New(
+            OperandDescriptor::UnsafeCreateForTesting(
+                OperandDataType::kFloat32, std::array<uint32_t, 1>{elements}),
+            MLTensorUsage{MLTensorUsageFlags::kRead,
+                          MLTensorUsageFlags::kWrite}),
+        non_zero);
+
+    context()->Dispatch(read_graph.value()->graph_token,
+                        {{"input", reused.handle}},
+                        {{"output", output.handle}});
 
     base::test::TestFuture<mojom::ReadTensorResultPtr> read_tensor_future;
     output.remote->ReadTensor(read_tensor_future.GetCallback());

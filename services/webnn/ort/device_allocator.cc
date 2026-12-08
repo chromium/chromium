@@ -41,7 +41,8 @@ const OrtMemoryInfo* GetMemoryInfo(const OrtApi* ort_api,
     return ort_api->EpDevice_MemoryInfo(ep_device,
                                         OrtDeviceMemoryType_HOST_ACCESSIBLE);
   }
-  if (ep_name == kNvTensorRTRTXExecutionProvider) {
+  if (ep_name == kNvTensorRTRTXExecutionProvider ||
+      ep_name == kWebGpuExecutionProvider) {
     return ort_api->EpDevice_MemoryInfo(ep_device, OrtDeviceMemoryType_DEFAULT);
   }
   return nullptr;
@@ -55,6 +56,16 @@ bool QueryCanAccessOnCpu(OrtAllocator* allocator) {
   CHECK(memory_info);
   return ort_api->MemoryInfoGetDeviceMemType(memory_info) ==
          OrtDeviceMemoryType_HOST_ACCESSIBLE;
+}
+
+// Returns whether `ep_name` zero-initializes every device allocation,
+// including reused buffers.
+//
+// WebGPU Plugin EP 0.3.0+ does, see
+// https://github.com/microsoft/onnxruntime/pull/32063. The minimum EP version
+// in `kKnownEPs` already guarantees this.
+bool EpZeroInitializesAllocations(std::string_view ep_name) {
+  return ep_name == kWebGpuExecutionProvider;
 }
 
 }  // namespace
@@ -100,17 +111,20 @@ scoped_refptr<DeviceAllocator> DeviceAllocator::Create(
 
   return base::MakeRefCounted<DeviceAllocator>(
       base::PassKey<DeviceAllocator>(), std::move(env),
-      std::move(trivial_session), std::move(device_allocator));
+      std::move(trivial_session), std::move(device_allocator),
+      EpZeroInitializesAllocations(ep_name));
 }
 
 DeviceAllocator::DeviceAllocator(base::PassKey<DeviceAllocator>,
                                  scoped_refptr<Environment> env,
                                  ScopedOrtSession trivial_session,
-                                 ScopedOrtAllocator device_allocator)
+                                 ScopedOrtAllocator device_allocator,
+                                 bool allocations_are_zero_initialized)
     : env_(std::move(env)),
       trivial_session_(std::move(trivial_session)),
       device_allocator_(std::move(device_allocator)),
-      can_access_on_cpu_(QueryCanAccessOnCpu(device_allocator_.get())) {}
+      can_access_on_cpu_(QueryCanAccessOnCpu(device_allocator_.get())),
+      allocations_are_zero_initialized_(allocations_are_zero_initialized) {}
 
 DeviceAllocator::~DeviceAllocator() = default;
 

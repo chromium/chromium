@@ -31,7 +31,8 @@ class DeviceAllocator final : public base::RefCounted<DeviceAllocator> {
   DeviceAllocator(base::PassKey<DeviceAllocator>,
                   scoped_refptr<Environment> env,
                   ScopedOrtSession trivial_session,
-                  ScopedOrtAllocator device_allocator);
+                  ScopedOrtAllocator device_allocator,
+                  bool allocations_are_zero_initialized);
 
   DeviceAllocator(const DeviceAllocator&) = delete;
   DeviceAllocator& operator=(const DeviceAllocator&) = delete;
@@ -42,6 +43,10 @@ class DeviceAllocator final : public base::RefCounted<DeviceAllocator> {
   // directly by the CPU. Device-only memory is not mappable, so callers must
   // consult this before taking a span over a tensor's contents.
   bool CanAccessOnCpu() const { return can_access_on_cpu_; }
+
+  bool AllocationsAreZeroInitialized() const {
+    return allocations_are_zero_initialized_;
+  }
 
   // Returns whether `tensor_info` should be allocated on the device. Tensors
   // the renderer reads or writes need CPU-reachable memory, so they stay on
@@ -68,6 +73,7 @@ class DeviceAllocator final : public base::RefCounted<DeviceAllocator> {
   ScopedOrtSession trivial_session_;
   ScopedOrtAllocator device_allocator_;
   const bool can_access_on_cpu_;
+  const bool allocations_are_zero_initialized_;
 };
 
 }  // namespace webnn::ort

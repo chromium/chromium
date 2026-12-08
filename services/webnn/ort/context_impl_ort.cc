@@ -649,15 +649,18 @@ ContextImplOrt::CreateTensorImpl(
   // Invalid values are rejected in GraphBuilder.
   CHECK(base::IsValueInRangeForNumericType<int>(size));
 
-  if (ScopedOrtStatus status = ZeroInitializeOrtTensor(
-          ort_api, env_->get(), size, tensor_allocator.get(), tensor.get());
-      status.is_valid()) {
-    // The allocation already succeeded, so a failure to clear it is a device
-    // failure. Same handling as a failed graph dispatch.
-    HandleContextLostOrCrash("Failed to initialize tensor.",
-                             ort_api->GetErrorCode(status.get()));
-    return base::unexpected(mojom::Error::New(mojom::Error::Code::kUnknownError,
-                                              "Failed to create tensor."));
+  // Skip clearing memory the EP has already zero-initialized.
+  if (!tensor_allocator || !tensor_allocator->AllocationsAreZeroInitialized()) {
+    if (ScopedOrtStatus status = ZeroInitializeOrtTensor(
+            ort_api, env_->get(), size, tensor_allocator.get(), tensor.get());
+        status.is_valid()) {
+      // The allocation already succeeded, so a failure to clear it is a device
+      // failure. Same handling as a failed graph dispatch.
+      HandleContextLostOrCrash("Failed to initialize tensor.",
+                               ort_api->GetErrorCode(status.get()));
+      return base::unexpected(mojom::Error::New(
+          mojom::Error::Code::kUnknownError, "Failed to create tensor."));
+    }
   }
 
   return base::MakeRefCounted<TensorImplOrt>(
