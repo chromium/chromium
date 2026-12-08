@@ -321,6 +321,17 @@ TEST_F(OptimizationGuideFeaturesTest, PredictionModelVersionInKillSwitch) {
   }
 }
 
+TEST_F(OptimizationGuideFeaturesTest, IsOnDeviceExecutionEnabled) {
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitAndEnableFeature(
+      features::kOptimizationGuideModelExecution);
+#if BUILDFLAG(IS_WIN) && defined(ARCH_CPU_32_BITS)
+  EXPECT_FALSE(features::IsOnDeviceExecutionEnabled());
+#else
+  EXPECT_TRUE(features::IsOnDeviceExecutionEnabled());
+#endif
+}
+
 }  // namespace
 
 }  // namespace optimization_guide

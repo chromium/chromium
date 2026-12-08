@@ -368,8 +368,13 @@ GetPredictionModelVersionsInKillSwitch() {
 }
 
 bool IsOnDeviceExecutionEnabled() {
+#if BUILDFLAG(IS_WIN) && defined(ARCH_CPU_32_BITS)
+  // 32-bit Windows is not supported (crbug.com/593097669).
+  return false;
+#else
   return base::FeatureList::IsEnabled(
       features::kOptimizationGuideModelExecution);
+#endif
 }
 
 std::optional<base::TimeDelta> GetSubframeGetAIPageContentTimeout() {
