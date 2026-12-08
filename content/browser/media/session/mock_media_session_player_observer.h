@@ -54,6 +54,7 @@ class MockMediaSessionPlayerObserver : public MediaSessionPlayerObserver {
       int player_id) const override;
   bool IsPictureInPictureAvailable(int player_id) const override;
   bool HasSufficientlyVisibleVideo(int player_id) const override;
+  bool HasHardwareSecureVideo(int player_id) const override;
   bool IsVideoFrameAvailable(int player_id) const override;
   RenderFrameHost* render_frame_host() const override;
   bool HasAudio(int player_id) const override;
@@ -97,6 +98,10 @@ class MockMediaSessionPlayerObserver : public MediaSessionPlayerObserver {
   void SetHasSufficientlyVisibleVideo(size_t player_id,
                                       bool has_sufficiently_visible_video);
 
+  // Set `has_hardware_secure_video` for `player_id`.
+  void SetHasHardwareSecureVideo(size_t player_id,
+                                 bool has_hardware_secure_video);
+
   // Simulate picture in picture availability for |player_id|.
   void SetIsPictureInPictureAvailable(size_t player_id,
                                       bool is_picture_in_picture_available);
@@ -138,6 +143,7 @@ class MockMediaSessionPlayerObserver : public MediaSessionPlayerObserver {
         media::AudioDeviceDescription::kDefaultDeviceId;
     bool supports_device_switching_ = true;
     bool has_sufficiently_visible_video_ = false;
+    bool has_hardware_secure_video_ = false;
     media::PictureInPictureEventsInfo::AutoPipInfo
         auto_picture_in_picture_info_;
     bool is_picture_in_picture_available_ = false;

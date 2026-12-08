@@ -1233,6 +1233,8 @@ MediaSessionImpl::GetMediaSessionInfoSync() {
   info->can_enter_browser_initiated_autopip =
       CanEnterBrowserInitiatedAutomaticPictureInPicture();
 
+  info->has_hardware_secure_video = HasHardwareSecureVideo();
+
   return info;
 }
 
@@ -1902,6 +1904,13 @@ void MediaSessionImpl::OnVideoFrameAvailabilityChanged() {
   RebuildAndNotifyActionsChanged();
 }
 
+void MediaSessionImpl::OnHasHardwareSecureVideoChanged() {
+  if (normal_players_.empty()) {
+    return;
+  }
+  RebuildAndNotifyMediaSessionInfoChanged();
+}
+
 void MediaSessionImpl::SetRemotePlaybackMetadata(
     media_session::mojom::RemotePlaybackMetadataPtr metadata) {
   remote_playback_metadata_ = std::move(metadata);
@@ -2212,6 +2221,16 @@ bool MediaSessionImpl::HasSufficientlyVisibleVideo() const {
   for (const auto& player : normal_players_) {
     if (player.first.observer->HasSufficientlyVisibleVideo(
             player.first.player_id)) {
+      return true;
+    }
+  }
+
+  return false;
+}
+
+bool MediaSessionImpl::HasHardwareSecureVideo() const {
+  for (const auto& player : normal_players_) {
+    if (player.first.observer->HasHardwareSecureVideo(player.first.player_id)) {
       return true;
     }
   }

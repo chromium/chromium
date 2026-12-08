@@ -9,7 +9,7 @@ import "mojo/public/mojom/base/time.mojom";
 import "ui/gfx/geometry/mojom/geometry.mojom";
 import "url/mojom/url.mojom";
 
-// Next MinVersion: 26
+// Next MinVersion: 27
 
 [Stable, Extensible]
 enum MediaPlaybackState {
@@ -248,6 +248,12 @@ struct MediaSessionInfo {
   // Indicates if this MediaSession can enter browser-initiated automatic
   // picture-in-picture.
   [MinVersion=24] bool can_enter_browser_initiated_autopip;
+
+  // Indicates if this MediaSession has any players using hardware-secure
+  // codecs for encrypted video playback. This value is renderer-reported and
+  // advisory only (e.g., for UX warnings), and must not be relied on for
+  // security or content-protection enforcement.
+  [MinVersion=26] bool has_hardware_secure_video;
 };
 
 // Contains debugging information about a MediaSession. This will be displayed

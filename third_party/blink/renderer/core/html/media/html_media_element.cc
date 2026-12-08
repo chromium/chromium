@@ -4544,6 +4544,7 @@ void HTMLMediaElement::
     media_player_observer_remote_set_->Value().Clear();
   }
 
+  is_encrypted_media_ = false;
   OnWebMediaPlayerCleared();
 }
 
@@ -5423,6 +5424,7 @@ void HTMLMediaElement::DidMediaMetadataChange(
   if (is_encrypted_media_changed) {
     UpdateVideoFrameAvailability();
   }
+  UpdateHardwareSecureVideoState();
 
   OnRemotePlaybackMetadataChange();
 }

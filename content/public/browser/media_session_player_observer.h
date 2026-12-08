@@ -103,6 +103,10 @@ class CONTENT_EXPORT MediaSessionPlayerObserver {
   // Returns if player's |player_id| video is sufficiently visible.
   virtual bool HasSufficientlyVisibleVideo(int player_id) const;
 
+  // Returns if player |player_id| is using hardware-secure codecs for
+  // encrypted video playback.
+  virtual bool HasHardwareSecureVideo(int player_id) const;
+
   // Returns true if the |player_id| has audio tracks.
   virtual bool HasAudio(int player_id) const;
 

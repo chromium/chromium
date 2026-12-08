@@ -455,6 +455,24 @@ TEST_P(MediaSessionControllersManagerTest,
   EXPECT_FALSE(observer.WaitForMeetsVisibilityThreshold(false));
 }
 
+TEST_P(MediaSessionControllersManagerTest, HardwareSecureVideo) {
+  if (!IsMediaSessionEnabled()) {
+    return;
+  }
+
+  manager_->OnMetadata(media_player_id_, true, true,
+                       media::MediaContentType::kPersistent);
+  manager_->OnHasHardwareSecureVideoChanged(media_player_id_, true);
+  EXPECT_TRUE(manager_->RequestPlay(media_player_id_));
+
+  EXPECT_TRUE(
+      media_session()->GetMediaSessionInfoSync()->has_hardware_secure_video);
+
+  manager_->OnHasHardwareSecureVideoChanged(media_player_id_, false);
+  EXPECT_FALSE(
+      media_session()->GetMediaSessionInfoSync()->has_hardware_secure_video);
+}
+
 // First bool is to indicate whether InternalMediaSession is enabled.
 // Second bool is to indicate whether AudioFocus is enabled.
 // Third bool is to indicate whether BrowserInitiatedAutomaticPictureInPicture

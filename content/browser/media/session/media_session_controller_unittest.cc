@@ -565,6 +565,19 @@ TEST_F(MediaSessionControllerTest, SufficientlyVisibleVideo) {
       controller_->get_player_id_for_testing()));
 }
 
+TEST_F(MediaSessionControllerTest, HardwareSecureVideo) {
+  EXPECT_FALSE(controller_->HasHardwareSecureVideo(
+      controller_->get_player_id_for_testing()));
+
+  controller_->OnHasHardwareSecureVideoChanged(true);
+  EXPECT_TRUE(controller_->HasHardwareSecureVideo(
+      controller_->get_player_id_for_testing()));
+
+  controller_->OnHasHardwareSecureVideoChanged(false);
+  EXPECT_FALSE(controller_->HasHardwareSecureVideo(
+      controller_->get_player_id_for_testing()));
+}
+
 TEST_F(MediaSessionControllerTest, RequestVisibility) {
   media_player_->SetExpectedVisibility(true);
   RequestVisibilityWaiter request_visibility_waiter;

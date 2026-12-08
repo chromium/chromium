@@ -82,6 +82,7 @@ class CONTENT_EXPORT MediaSessionController
   bool IsPictureInPictureAvailable(int player_id) const override;
   bool IsVideoFrameAvailable(int player_id) const override;
   bool HasSufficientlyVisibleVideo(int player_id) const override;
+  bool HasHardwareSecureVideo(int player_id) const override;
   bool HasAudio(int player_id) const override;
   bool HasVideo(int player_id) const override;
   bool IsPaused(int player_id) const override;
@@ -128,6 +129,9 @@ class CONTENT_EXPORT MediaSessionController
   // Called when video frame availability changes for the given media player.
   void OnVideoFrameAvailabilityChanged(bool available);
 
+  // Called when hardware-secure video state changes for the given media player.
+  void OnHasHardwareSecureVideoChanged(bool has_hardware_secure_video);
+
  private:
   bool IsMediaSessionNeeded() const;
 
@@ -160,6 +164,7 @@ class CONTENT_EXPORT MediaSessionController
   bool is_in_picture_in_picture_ = false;
   bool is_video_frame_available_ = false;
   bool has_sufficiently_visible_video_ = false;
+  bool has_hardware_secure_video_ = false;
   std::string audio_output_sink_id_ =
       media::AudioDeviceDescription::kDefaultDeviceId;
   bool supports_audio_output_device_switching_ = true;

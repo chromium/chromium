@@ -263,6 +263,8 @@ class CONTENT_EXPORT MediaWebContentsObserver
     void OnVideoVisibilityChanged(bool meets_visibility_threshold) override;
     void NotifyAudioStreamMonitorIfNeeded();
     void OnVideoFrameAvailabilityChanged(bool available) override;
+    void OnHasHardwareSecureVideoChanged(
+        bool has_hardware_secure_video) override;
 
    private:
     PlayerInfo* GetPlayerInfo();

@@ -788,6 +788,7 @@ class CORE_EXPORT HTMLMediaElement
 
   void UpdateControlsVisibility();
   virtual void UpdateVideoFrameAvailability() {}
+  virtual void UpdateHardwareSecureVideoState() {}
 
   TextTrackContainer& EnsureTextTrackContainer();
   void UpdateTextTrackStyleRegistration(TextTrack&);

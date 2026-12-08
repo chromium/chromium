@@ -135,6 +135,12 @@ interface MediaPlayerObserver {
 
   // Notifies the browser process of save video frame's availability.
   OnVideoFrameAvailabilityChanged(bool available);
+
+  // Notifies the browser process whether the player is using hardware-secure
+  // codecs for encrypted video playback. This value is renderer-reported and
+  // advisory only (e.g., for UX warnings), and must not be relied on for
+  // security or content-protection enforcement.
+  OnHasHardwareSecureVideoChanged(bool has_hardware_secure_video);
 };
 
 // Implemented by MediaWebContentsObserver::MediaPlayerHostImpl in the browser

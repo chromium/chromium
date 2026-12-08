@@ -184,6 +184,17 @@ void MediaSessionControllersManager::OnVideoFrameAvailabilityChanged(
   controller->OnVideoFrameAvailabilityChanged(available);
 }
 
+void MediaSessionControllersManager::OnHasHardwareSecureVideoChanged(
+    const MediaPlayerId& id,
+    bool has_hardware_secure_video) {
+  if (!IsMediaSessionEnabled()) {
+    return;
+  }
+
+  MediaSessionController* const controller = FindOrCreateController(id);
+  controller->OnHasHardwareSecureVideoChanged(has_hardware_secure_video);
+}
+
 MediaSessionController* MediaSessionControllersManager::FindOrCreateController(
     const MediaPlayerId& id) {
   auto it = controllers_map_.find(id);

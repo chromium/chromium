@@ -203,6 +203,11 @@ bool MediaSessionController::HasSufficientlyVisibleVideo(int player_id) const {
   return has_sufficiently_visible_video_;
 }
 
+bool MediaSessionController::HasHardwareSecureVideo(int player_id) const {
+  CHECK_EQ(player_id_, player_id, base::NotFatalUntil::M160);
+  return has_hardware_secure_video_;
+}
+
 void MediaSessionController::OnPlaybackPaused(bool reached_end_of_stream) {
   is_paused_ = true;
 
@@ -269,6 +274,12 @@ void MediaSessionController::OnVideoVisibilityChanged(
 void MediaSessionController::OnVideoFrameAvailabilityChanged(bool available) {
   is_video_frame_available_ = available;
   media_session_->OnVideoFrameAvailabilityChanged();
+}
+
+void MediaSessionController::OnHasHardwareSecureVideoChanged(
+    bool has_hardware_secure_video) {
+  has_hardware_secure_video_ = has_hardware_secure_video;
+  media_session_->OnHasHardwareSecureVideoChanged();
 }
 
 bool MediaSessionController::IsMediaSessionNeeded() const {

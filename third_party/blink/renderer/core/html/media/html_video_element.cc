@@ -451,6 +451,19 @@ void HTMLVideoElement::UpdateVideoFrameAvailability() {
   }
 }
 
+void HTMLVideoElement::UpdateHardwareSecureVideoState() {
+  const bool has_hardware_secure_video =
+      web_media_player_ && HasVideo() && IsEncrypted() && use_hw_secure_codecs_;
+  if (has_hardware_secure_video == last_reported_has_hardware_secure_video_) {
+    return;
+  }
+  last_reported_has_hardware_secure_video_ = has_hardware_secure_video;
+
+  for (auto& observer : GetMediaPlayerObserverRemoteSet()) {
+    observer->OnHasHardwareSecureVideoChanged(has_hardware_secure_video);
+  }
+}
+
 // TODO(zqzhang): this callback could be used to hide native controls instead of
 // using a settings. See `HTMLMediaElement::onMediaControlsEnabledChange`.
 void HTMLVideoElement::SetPersistentState(bool persistent) {
@@ -549,6 +562,9 @@ void HTMLVideoElement::ReportVisibility(bool meets_visibility_threshold) {
 }
 
 void HTMLVideoElement::OnCdmAttached(const media::CdmConfig& cdm_config) {
+  use_hw_secure_codecs_ = cdm_config.use_hw_secure_codecs;
+  UpdateHardwareSecureVideoState();
+
   if (!base::FeatureList::IsEnabled(media::kEncryptedMediaOcclusionTracking)) {
     return;
   }
@@ -1303,6 +1319,9 @@ void HTMLVideoElement::OnWebMediaPlayerCleared() {
   UpdateVideoVisibilityTracker();
 
   UpdateVideoFrameAvailability();
+
+  use_hw_secure_codecs_ = false;
+  UpdateHardwareSecureVideoState();
 }
 
 void HTMLVideoElement::RecordVideoOcclusionState(

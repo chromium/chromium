@@ -267,6 +267,7 @@ class CORE_EXPORT HTMLVideoElement final
 
   void UpdatePictureInPictureAvailability();
   void UpdateVideoFrameAvailability() override;
+  void UpdateHardwareSecureVideoState() override;
 
   void MaybeEnterImmersivePictureInPicture();
 
@@ -343,6 +344,12 @@ class CORE_EXPORT HTMLVideoElement final
 
   // True if the last reported video frame availability was true.
   bool last_reported_video_frame_availability_ : 1 = false;
+
+  // True if the attached CDM uses hardware-secure codecs.
+  bool use_hw_secure_codecs_ : 1 = false;
+
+  // True if the last reported hardware-secure video state was true.
+  bool last_reported_has_hardware_secure_video_ : 1 = false;
 
   // Used to fulfill blink::Image requests (CreateImage(),
   // GetSourceImageForCanvas(), etc). Created on demand.

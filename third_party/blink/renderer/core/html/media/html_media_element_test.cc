@@ -11,6 +11,7 @@
 #include "base/test/gtest_util.h"
 #include "base/time/time_override.h"
 #include "base/unguessable_token.h"
+#include "media/base/cdm_config.h"
 #include "media/base/media_content_type.h"
 #include "media/base/media_switches.h"
 #include "media/base/media_track.h"
@@ -456,6 +457,31 @@ class TestMediaPlayerObserver final
     received_video_frame_availability_.reset();
   }
 
+  void OnHasHardwareSecureVideoChanged(
+      bool has_hardware_secure_video) override {
+    received_has_hardware_secure_video_ = has_hardware_secure_video;
+    if (hardware_secure_video_run_loop_) {
+      hardware_secure_video_run_loop_->Quit();
+    }
+  }
+
+  void WaitForHasHardwareSecureVideo() {
+    if (received_has_hardware_secure_video_.has_value()) {
+      return;
+    }
+    hardware_secure_video_run_loop_ = std::make_unique<base::RunLoop>();
+    hardware_secure_video_run_loop_->Run();
+    hardware_secure_video_run_loop_.reset();
+  }
+
+  const std::optional<bool>& received_has_hardware_secure_video() const {
+    return received_has_hardware_secure_video_;
+  }
+
+  void ClearHasHardwareSecureVideo() {
+    received_has_hardware_secure_video_.reset();
+  }
+
   // Getters used from HTMLMediaElementTest.
   bool received_media_playing() const { return received_media_playing_; }
 
@@ -493,6 +519,8 @@ class TestMediaPlayerObserver final
   gfx::Size received_media_size_{0, 0};
   std::optional<bool> received_uses_audio_service_;
   std::optional<bool> received_video_frame_availability_;
+  std::optional<bool> received_has_hardware_secure_video_;
+  std::unique_ptr<base::RunLoop> hardware_secure_video_run_loop_;
   media_session::mojom::blink::RemotePlaybackMetadataPtr
       received_remote_playback_metadata_;
 };
@@ -814,6 +842,10 @@ class HTMLMediaElementTestBase : public testing::Test {
   void NotifyMutedStatusChange(bool muted) {
     media_->DidPlayerMutedStatusChange(muted);
     media_player_observer().WaitUntilReceivedMessage();
+  }
+
+  void NotifyCdmAttached(const media::CdmConfig& cdm_config) {
+    media_->OnCdmAttached(cdm_config);
   }
 
   bool ReceivedMessageMutedStatusChange(bool muted) {
@@ -1226,6 +1258,70 @@ TEST_P(HTMLMediaElementTest, VideoFrameAvailability) {
   media_player_observer().WaitForVideoFrameAvailability();
   EXPECT_FALSE(
       media_player_observer().received_video_frame_availability().value());
+}
+
+TEST_P(HTMLMediaElementTest, HardwareSecureVideo) {
+  if (GetParam() != MediaTestParam::kVideo) {
+    return;
+  }
+
+  WaitForPlayer();
+
+  auto* video = To<HTMLVideoElement>(Media());
+  auto* player = static_cast<MockWebMediaPlayer*>(video->GetWebMediaPlayer());
+  EXPECT_CALL(*player, HasVideo()).WillRepeatedly(Return(true));
+
+  // Software-secure (L3) encrypted playback should not report hardware-secure
+  // video.
+  NotifyMediaMetadataChanged(/*has_audio=*/true, /*has_video=*/true,
+                             media::AudioCodec::kAAC, media::VideoCodec::kH264,
+                             media::MediaContentType::kPersistent,
+                             /*is_encrypted_media=*/true);
+  media::CdmConfig sw_cdm_config;
+  sw_cdm_config.use_hw_secure_codecs = false;
+  NotifyCdmAttached(sw_cdm_config);
+  test::RunPendingTasks();
+  EXPECT_FALSE(
+      media_player_observer().received_has_hardware_secure_video().has_value());
+
+  // Attaching a hardware-secure (L1) CDM on encrypted video should notify true.
+  media::CdmConfig hw_cdm_config;
+  hw_cdm_config.use_hw_secure_codecs = true;
+  NotifyCdmAttached(hw_cdm_config);
+  media_player_observer().WaitForHasHardwareSecureVideo();
+  EXPECT_TRUE(
+      media_player_observer().received_has_hardware_secure_video().value());
+
+  // Switching to unencrypted metadata clears the hardware-secure video state.
+  media_player_observer().ClearHasHardwareSecureVideo();
+  NotifyMediaMetadataChanged(/*has_audio=*/true, /*has_video=*/true,
+                             media::AudioCodec::kAAC, media::VideoCodec::kH264,
+                             media::MediaContentType::kPersistent,
+                             /*is_encrypted_media=*/false);
+  media_player_observer().WaitForHasHardwareSecureVideo();
+  EXPECT_FALSE(
+      media_player_observer().received_has_hardware_secure_video().value());
+
+  // Switching back to encrypted metadata re-enables the hardware-secure state.
+  media_player_observer().ClearHasHardwareSecureVideo();
+  NotifyMediaMetadataChanged(/*has_audio=*/true, /*has_video=*/true,
+                             media::AudioCodec::kAAC, media::VideoCodec::kH264,
+                             media::MediaContentType::kPersistent,
+                             /*is_encrypted_media=*/true);
+  media_player_observer().WaitForHasHardwareSecureVideo();
+  EXPECT_TRUE(
+      media_player_observer().received_has_hardware_secure_video().value());
+
+  // Audio-only metadata (no video track) clears the hardware-secure state.
+  media_player_observer().ClearHasHardwareSecureVideo();
+  EXPECT_CALL(*player, HasVideo()).WillRepeatedly(Return(false));
+  NotifyMediaMetadataChanged(
+      /*has_audio=*/true, /*has_video=*/false, media::AudioCodec::kAAC,
+      media::VideoCodec::kUnknown, media::MediaContentType::kPersistent,
+      /*is_encrypted_media=*/true);
+  media_player_observer().WaitForHasHardwareSecureVideo();
+  EXPECT_FALSE(
+      media_player_observer().received_has_hardware_secure_video().value());
 }
 
 TEST_P(HTMLMediaElementTest, effectiveMediaVolume) {

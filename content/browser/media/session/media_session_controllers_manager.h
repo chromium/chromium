@@ -103,6 +103,10 @@ class CONTENT_EXPORT MediaSessionControllersManager {
   // Called when video frame availability for the player |id| has changed.
   void OnVideoFrameAvailabilityChanged(const MediaPlayerId& id, bool available);
 
+  // Called when hardware-secure video state for the player `id` has changed.
+  void OnHasHardwareSecureVideoChanged(const MediaPlayerId& id,
+                                       bool has_hardware_secure_video);
+
  private:
   using ControllersMap =
       std::map<MediaPlayerId, std::unique_ptr<MediaSessionController>>;

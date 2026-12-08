@@ -274,6 +274,14 @@ class MediaSessionImplTest : public RenderViewHostTestHarness {
     return GetMediaSession()->HasSufficientlyVisibleVideo();
   }
 
+  void OnHasHardwareSecureVideoChanged() {
+    GetMediaSession()->OnHasHardwareSecureVideoChanged();
+  }
+
+  bool HasHardwareSecureVideo() {
+    return GetMediaSession()->HasHardwareSecureVideo();
+  }
+
  private:
   std::set<MediaSessionAction> default_actions_;
 
@@ -959,6 +967,42 @@ TEST_F(MediaSessionImplTest, SufficientlyVisibleVideo_MultiplePlayers) {
 
   OnVideoVisibilityChanged();
   EXPECT_FALSE(HasSufficientlyVisibleVideo());
+}
+
+TEST_F(MediaSessionImplTest, HardwareSecureVideo_NoPlayer) {
+  OnHasHardwareSecureVideoChanged();
+
+  EXPECT_FALSE(HasHardwareSecureVideo());
+  EXPECT_FALSE(media_session::test::GetMediaSessionInfoSync(GetMediaSession())
+                   ->has_hardware_secure_video);
+}
+
+TEST_F(MediaSessionImplTest, HardwareSecureVideo_MultiplePlayers) {
+  int player1 = player_observer_->StartNewPlayer();
+  player_observer_->SetHasHardwareSecureVideo(player1, true);
+  GetMediaSession()->AddPlayer(player_observer_.get(), player1);
+
+  OnHasHardwareSecureVideoChanged();
+  EXPECT_TRUE(HasHardwareSecureVideo());
+  EXPECT_TRUE(media_session::test::GetMediaSessionInfoSync(GetMediaSession())
+                  ->has_hardware_secure_video);
+
+  // Adding a second player without hardware-secure video keeps the flag true.
+  int player2 = player_observer_->StartNewPlayer();
+  player_observer_->SetHasHardwareSecureVideo(player2, false);
+  GetMediaSession()->AddPlayer(player_observer_.get(), player2);
+
+  OnHasHardwareSecureVideoChanged();
+  EXPECT_TRUE(HasHardwareSecureVideo());
+  EXPECT_TRUE(media_session::test::GetMediaSessionInfoSync(GetMediaSession())
+                  ->has_hardware_secure_video);
+
+  // Removing player1 clears the flag when only the non-hardware-secure player
+  // remains.
+  GetMediaSession()->RemovePlayer(player_observer_.get(), player1);
+  EXPECT_FALSE(HasHardwareSecureVideo());
+  EXPECT_FALSE(media_session::test::GetMediaSessionInfoSync(GetMediaSession())
+                   ->has_hardware_secure_video);
 }
 
 TEST_F(MediaSessionImplTest, SessionInfoDontHideMetadataByDefault) {

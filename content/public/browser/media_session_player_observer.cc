@@ -42,6 +42,10 @@ bool MediaSessionPlayerObserver::HasSufficientlyVisibleVideo(
   return false;
 }
 
+bool MediaSessionPlayerObserver::HasHardwareSecureVideo(int player_id) const {
+  return false;
+}
+
 bool MediaSessionPlayerObserver::HasAudio(int player_id) const {
   return false;
 }

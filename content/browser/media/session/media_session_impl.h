@@ -368,6 +368,9 @@ class MediaSessionImpl : public MediaSession,
   // Called when any of the normal players video frame availability changes.
   CONTENT_EXPORT void OnVideoFrameAvailabilityChanged();
 
+  // Called when any of the normal players hardware-secure video state changes.
+  CONTENT_EXPORT void OnHasHardwareSecureVideoChanged();
+
   // Update the value of `remote_playback_metadata_`.
   CONTENT_EXPORT void SetRemotePlaybackMetadata(
       media_session::mojom::RemotePlaybackMetadataPtr metadata);
@@ -527,6 +530,10 @@ class MediaSessionImpl : public MediaSession,
   // Iterates over all |normal_players_| and returns true if any of the players'
   // videos is sufficiently visible, false otherwise.
   CONTENT_EXPORT bool HasSufficientlyVisibleVideo() const;
+
+  // Iterates over all `normal_players_` and returns true if any player is using
+  // hardware-secure codecs for encrypted video playback.
+  CONTENT_EXPORT bool HasHardwareSecureVideo() const;
 
   // Iterates over all |normal_players_| and returns true if any of the players'
   // videos is sufficiently visible, false otherwise.

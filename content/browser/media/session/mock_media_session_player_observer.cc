@@ -143,6 +143,13 @@ bool MockMediaSessionPlayerObserver::HasSufficientlyVisibleVideo(
   return players_[player_id].has_sufficiently_visible_video_;
 }
 
+bool MockMediaSessionPlayerObserver::HasHardwareSecureVideo(
+    int player_id) const {
+  EXPECT_GE(player_id, 0);
+  EXPECT_GT(players_.size(), static_cast<size_t>(player_id));
+  return players_[player_id].has_hardware_secure_video_;
+}
+
 bool MockMediaSessionPlayerObserver::IsVideoFrameAvailable(
     int player_id) const {
   EXPECT_GE(player_id, 0);
@@ -204,6 +211,13 @@ void MockMediaSessionPlayerObserver::SetHasSufficientlyVisibleVideo(
   EXPECT_GT(players_.size(), player_id);
   players_[player_id].has_sufficiently_visible_video_ =
       has_sufficiently_visible_video;
+}
+
+void MockMediaSessionPlayerObserver::SetHasHardwareSecureVideo(
+    size_t player_id,
+    bool has_hardware_secure_video) {
+  EXPECT_GT(players_.size(), player_id);
+  players_[player_id].has_hardware_secure_video_ = has_hardware_secure_video;
 }
 
 void MockMediaSessionPlayerObserver::SetIsPictureInPictureAvailable(
