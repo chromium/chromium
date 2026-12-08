@@ -19,6 +19,7 @@
 #include "chrome/browser/contextual_search/contextual_search_service_factory.h"
 #include "chrome/browser/enterprise/browser_management/management_service_factory.h"
 #include "chrome/browser/enterprise/util/managed_browser_utils.h"
+#include "chrome/browser/global_features.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/profiles/profile_attributes_entry.h"
 #include "chrome/browser/profiles/profile_attributes_storage.h"
@@ -26,8 +27,10 @@
 #include "chrome/browser/profiles/profile_manager.h"
 #include "chrome/browser/search_engines/template_url_service_factory.h"
 #include "chrome/browser/ui/browser_element_identifiers.h"
+#include "chrome/browser/ui/omnibox/omnibox_everywhere/omnibox_everywhere_controller.h"
 #include "chrome/browser/ui/omnibox/omnibox_everywhere/omnibox_everywhere_fre_controller.h"
 #include "chrome/browser/ui/omnibox/omnibox_everywhere/omnibox_everywhere_prefs.h"
+#include "chrome/browser/ui/omnibox/omnibox_everywhere/omnibox_everywhere_ui_manager.h"
 #include "chrome/browser/ui/omnibox/omnibox_everywhere_service.h"
 #include "chrome/browser/ui/omnibox/omnibox_everywhere_service_factory.h"
 #include "chrome/browser/ui/omnibox/omnibox_next_features.h"
@@ -473,7 +476,7 @@ void OmniboxEverywhereUI::BindInterface(
 
 void OmniboxEverywhereUI::BindInterface(
     mojo::PendingReceiver<composebox::mojom::PageHandlerFactory> receiver) {
-  if (!omnibox::IsOmniboxEverywhereEnabled(profile_)) {
+  if (!omnibox::IsOmniboxEverywhereEnabled(profile_) || !IsOwnedByUIManager()) {
     return;
   }
   if (composebox_page_factory_receiver_.is_bound()) {
@@ -518,7 +521,7 @@ void OmniboxEverywhereUI::BindInterface(
     content::RenderFrameHost* host,
     mojo::PendingReceiver<searchbox::mojom::PageHandlerFactory>
         pending_page_handler) {
-  if (!omnibox::IsOmniboxEverywhereEnabled(profile_)) {
+  if (!omnibox::IsOmniboxEverywhereEnabled(profile_) || !IsOwnedByUIManager()) {
     return;
   }
   if (searchbox_page_factory_receiver_.is_bound()) {
@@ -547,7 +550,7 @@ void OmniboxEverywhereUI::CreatePageHandler(
 void OmniboxEverywhereUI::BindInterface(
     mojo::PendingReceiver<omnibox_everywhere::mojom::PageHandlerFactory>
         receiver) {
-  if (!omnibox::IsOmniboxEverywhereEnabled(profile_)) {
+  if (!omnibox::IsOmniboxEverywhereEnabled(profile_) || !IsOwnedByUIManager()) {
     return;
   }
   if (page_factory_receiver_.is_bound()) {
@@ -682,6 +685,16 @@ void OmniboxEverywhereUI::CreateHelpBubbleHandler(
       std::move(handler), std::move(client),
       ui::TrackedElementHandlerDocumentSingleton::GetOrCreate(
           web_ui()->GetRenderFrameHost()));
+}
+
+bool OmniboxEverywhereUI::IsOwnedByUIManager() const {
+  GlobalFeatures* features = g_browser_process->GetFeatures();
+  auto* controller =
+      features ? features->omnibox_everywhere_controller() : nullptr;
+  auto* ui_manager = controller ? controller->ui_manager() : nullptr;
+  content::WebContents* popup_contents =
+      ui_manager ? ui_manager->web_contents() : nullptr;
+  return popup_contents && popup_contents == web_ui()->GetWebContents();
 }
 
 ContextualSearchboxHandler* OmniboxEverywhereUI::GetContextualSearchboxHandler()

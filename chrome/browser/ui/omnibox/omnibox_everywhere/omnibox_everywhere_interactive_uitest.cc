@@ -65,6 +65,7 @@
 #include "content/public/test/browser_test.h"
 #include "content/public/test/browser_test_utils.h"
 #include "extensions/buildflags/buildflags.h"
+#include "mojo/public/cpp/bindings/remote.h"
 #include "services/network/public/cpp/shared_url_loader_factory.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "third_party/blink/public/mojom/page/draggable_region.mojom.h"
@@ -84,6 +85,7 @@
 #include "ui/views/widget/widget_delegate.h"
 #include "ui/views/window/dialog_client_view.h"
 #include "ui/views/window/dialog_delegate.h"
+#include "ui/webui/resources/cr_components/composebox/composebox.mojom.h"
 
 #if BUILDFLAG(ENABLE_EXTENSIONS_CORE)
 #include "extensions/browser/view_type_utils.h"
@@ -810,6 +812,46 @@ IN_PROC_BROWSER_TEST_F(OmniboxEverywhereBrowserTest, VoicePermissionState) {
   EXPECT_FALSE(ui_manager.widget()->IsVisible());
   ui_manager.Shutdown();
   EXPECT_FALSE(ui_manager.widget());
+}
+
+IN_PROC_BROWSER_TEST_F(OmniboxEverywhereBrowserTest,
+                       BindsProductionHandlersOnlyInPopup) {
+  GetController()->OnInvoke(InvocationSource::kGlobalHotkey,
+                            browser()->GetProfile());
+  content::WebContents* popup_contents = GetUIManager()->web_contents();
+  ASSERT_TRUE(popup_contents);
+  ASSERT_TRUE(content::WaitForLoadStop(popup_contents));
+  ASSERT_TRUE(popup_contents->GetWebUI());
+  auto* popup_ui =
+      popup_contents->GetWebUI()->GetController()->GetAs<OmniboxEverywhereUI>();
+  ASSERT_TRUE(popup_ui);
+  EXPECT_TRUE(base::test::RunUntil(
+      [&]() { return popup_ui->omnibox_handler() != nullptr; }));
+
+  ASSERT_TRUE(ui_test_utils::NavigateToURL(
+      browser(), GURL(chrome::kChromeUIOmniboxEverywhereURL)));
+  content::WebContents* tab_contents =
+      browser()->tab_strip_model()->GetActiveWebContents();
+  ASSERT_TRUE(tab_contents->GetWebUI());
+  auto* tab_ui =
+      tab_contents->GetWebUI()->GetController()->GetAs<OmniboxEverywhereUI>();
+  ASSERT_TRUE(tab_ui);
+
+  mojo::Remote<composebox::mojom::PageHandlerFactory> composebox_factory;
+  tab_ui->BindInterface(composebox_factory.BindNewPipeAndPassReceiver());
+  composebox_factory.FlushForTesting();
+  EXPECT_FALSE(composebox_factory.is_connected());
+
+  mojo::Remote<searchbox::mojom::PageHandlerFactory> searchbox_factory;
+  tab_ui->BindInterface(tab_contents->GetPrimaryMainFrame(),
+                        searchbox_factory.BindNewPipeAndPassReceiver());
+  searchbox_factory.FlushForTesting();
+  EXPECT_FALSE(searchbox_factory.is_connected());
+
+  mojo::Remote<omnibox_everywhere::mojom::PageHandlerFactory> page_factory;
+  tab_ui->BindInterface(page_factory.BindNewPipeAndPassReceiver());
+  page_factory.FlushForTesting();
+  EXPECT_FALSE(page_factory.is_connected());
 }
 
 #if BUILDFLAG(IS_CHROMEOS)
