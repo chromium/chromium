@@ -22,18 +22,28 @@ import androidx.test.core.app.ApplicationProvider;
 import org.junit.Before;
 import org.junit.Test;
 import org.junit.runner.RunWith;
+import org.mockito.Mockito;
 import org.robolectric.annotation.Config;
 
 import org.chromium.base.DeviceInfo;
+import org.chromium.base.Token;
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.chrome.R;
+import org.chromium.chrome.browser.compositor.layouts.LayoutUpdateHost;
+import org.chromium.chrome.browser.compositor.layouts.components.TintedCompositorButton;
+import org.chromium.chrome.browser.compositor.overlays.strip.StripLayoutTab.SplitViewPosition;
 import org.chromium.chrome.browser.compositor.overlays.strip.StripLayoutTabDelegate.VisualState;
+import org.chromium.chrome.browser.layouts.components.VirtualView;
 import org.chromium.chrome.browser.ui.theme.ChromeSemanticColorUtils;
 import org.chromium.components.browser_ui.styles.ChromeColors;
 import org.chromium.components.browser_ui.styles.SemanticColorUtils;
+import org.chromium.components.split_tabs.SplitTabId;
 import org.chromium.components.tabs.TabAlert;
 import org.chromium.ui.base.LocalizationUtils;
 import org.chromium.ui.util.ColorUtils;
+
+import java.util.ArrayList;
+import java.util.List;
 
 /** Tests for {@link StripLayoutTab}. */
 @RunWith(BaseRobolectricTestRunner.class)
@@ -455,5 +465,117 @@ public class StripLayoutTabTest {
                 10f + 100f - FOLIO_FOOT_LENGTH_DP,
                 rtlTab.getTouchTargetBounds().right,
                 /* delta= */ 0.f);
+    }
+
+    @Test
+    public void testSplitViewPosition_TouchTargetsAndAnchorRectsLtrAndRtl() {
+        float halfWidth = 100f;
+        float overlap = StripLayoutUtils.TAB_OVERLAP_WIDTH_DP;
+        float expectedSeamX = 10f + halfWidth - StripLayoutTab.SPLIT_SEAM_INSET_DP;
+
+        // LTR: START is left, END is right; touch targets meet exactly at the inner seam.
+        LocalizationUtils.setRtlForTesting(false);
+        StripLayoutTab startTab = createStripLayoutTab(false);
+        StripLayoutTab endTab = createStripLayoutTab(false);
+        SplitTabId splitId = SplitTabId.fromRawToken(new Token(10L, 20L));
+        assertFalse(startTab.isSplit());
+        startTab.setSplitTabId(splitId);
+        endTab.setSplitTabId(splitId);
+        assertTrue(startTab.isSplit());
+        startTab.setSplitViewPosition(SplitViewPosition.START);
+        endTab.setSplitViewPosition(SplitViewPosition.END);
+        startTab.setDrawX(10f);
+        startTab.setWidth(halfWidth);
+        endTab.setDrawX(10f + halfWidth - overlap);
+        endTab.setWidth(halfWidth);
+        assertEquals(expectedSeamX, startTab.getTouchTargetRight(), /* delta= */ 0.001f);
+        assertEquals(expectedSeamX, endTab.getTouchTargetLeft(), /* delta= */ 0.001f);
+
+        Rect startAnchor = new Rect();
+        Rect endAnchor = new Rect();
+        startTab.getAnchorRect(startAnchor);
+        endTab.getAnchorRect(endAnchor);
+        float dpToPx = mContext.getResources().getDisplayMetrics().density;
+        assertEquals(Math.round((10f + FOLIO_FOOT_LENGTH_DP) * dpToPx), startAnchor.left);
+        assertEquals(Math.round(expectedSeamX * dpToPx), startAnchor.right);
+        assertEquals(Math.round(expectedSeamX * dpToPx), endAnchor.left);
+        assertEquals(
+                Math.round((endTab.getDrawX() + halfWidth - FOLIO_FOOT_LENGTH_DP) * dpToPx),
+                endAnchor.right);
+
+        // Clearing splitTabId resets SplitViewPosition to NONE.
+        startTab.setSplitTabId(null);
+        assertFalse(startTab.isSplit());
+        assertEquals(SplitViewPosition.NONE, startTab.getSplitViewPosition());
+
+        // RTL: END is left, START is right; touch targets and anchor rects meet at the seam.
+        LocalizationUtils.setRtlForTesting(true);
+        StripLayoutTab rtlStartTab = createStripLayoutTab(false);
+        StripLayoutTab rtlEndTab = createStripLayoutTab(false);
+        rtlStartTab.setSplitViewPosition(SplitViewPosition.START);
+        rtlEndTab.setSplitViewPosition(SplitViewPosition.END);
+        rtlEndTab.setDrawX(10f);
+        rtlEndTab.setWidth(halfWidth);
+        rtlStartTab.setDrawX(10f + halfWidth - overlap);
+        rtlStartTab.setWidth(halfWidth);
+        assertEquals(expectedSeamX, rtlEndTab.getTouchTargetRight(), /* delta= */ 0.001f);
+        assertEquals(expectedSeamX, rtlStartTab.getTouchTargetLeft(), /* delta= */ 0.001f);
+
+        rtlEndTab.getAnchorRect(endAnchor);
+        rtlStartTab.getAnchorRect(startAnchor);
+        assertEquals(Math.round(expectedSeamX * dpToPx), endAnchor.right);
+        assertEquals(Math.round(expectedSeamX * dpToPx), startAnchor.left);
+    }
+
+    @Test
+    public void testSplitTab_CloseButtonThresholdAndActiveRetention() {
+        LayoutUpdateHost updateHost = Mockito.mock(LayoutUpdateHost.class);
+        StripLayoutTabDelegate delegate = new StripLayoutTabDelegate(updateHost);
+        TintedCompositorButton newTabButton = Mockito.mock(TintedCompositorButton.class);
+        Mockito.when(newTabButton.getDrawX()).thenReturn(500f);
+
+        mNormalTab.setSplitTabId(SplitTabId.fromRawToken(new Token(30L, 40L)));
+        mNormalTab.setDrawX(50f);
+        mNormalTab.setWidth(StripLayoutTabDelegate.SPLIT_HALF_TAB_WIDTH_MEDIUM);
+        delegate.updateTabCloseButtonVisibility(
+                mNormalTab,
+                /* isLastTab= */ false,
+                /* stripLeftFadeWidth= */ 0f,
+                /* stripRightFadeWidth= */ 0f,
+                /* visibleLeftBound= */ 0f,
+                /* visibleRightBound= */ 500f,
+                newTabButton,
+                /* isFirstLayoutPass= */ true);
+        assertTrue(mNormalTab.canShowCloseButton());
+
+        // Narrower than SPLIT_HALF_TAB_WIDTH_MEDIUM hides the close button when inactive, but
+        // retains it (and exposes its virtual view) when activated.
+        mNormalTab.setWidth(StripLayoutTabDelegate.SPLIT_HALF_TAB_WIDTH_MEDIUM - 10f);
+        delegate.updateTabCloseButtonVisibility(
+                mNormalTab,
+                /* isLastTab= */ false,
+                /* stripLeftFadeWidth= */ 0f,
+                /* stripRightFadeWidth= */ 0f,
+                /* visibleLeftBound= */ 0f,
+                /* visibleRightBound= */ 500f,
+                newTabButton,
+                /* isFirstLayoutPass= */ true);
+        assertFalse(mNormalTab.canShowCloseButton());
+
+        delegate.setIsTabActivated(mNormalTab, /* isActivated= */ true);
+        delegate.updateTabCloseButtonVisibility(
+                mNormalTab,
+                /* isLastTab= */ false,
+                /* stripLeftFadeWidth= */ 0f,
+                /* stripRightFadeWidth= */ 0f,
+                /* visibleLeftBound= */ 0f,
+                /* visibleRightBound= */ 500f,
+                newTabButton,
+                /* isFirstLayoutPass= */ true);
+        assertTrue(mNormalTab.canShowCloseButton());
+
+        List<VirtualView> virtualViews = new ArrayList<>();
+        mNormalTab.getVirtualViews(virtualViews);
+        assertTrue(virtualViews.contains(mNormalTab.getCloseButton()));
     }
 }

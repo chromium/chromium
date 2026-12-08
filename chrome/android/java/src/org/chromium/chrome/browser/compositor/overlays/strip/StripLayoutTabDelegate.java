@@ -29,6 +29,10 @@ public class StripLayoutTabDelegate {
     public static final float FOLIO_DETACHED_BOTTOM_MARGIN_DP = 4.f;
 
     public static final float TAB_WIDTH_MEDIUM = 156.f;
+    // At MAX_TAB_WIDTH_DP (265dp), each split tab is 146.5dp (< TAB_WIDTH_MEDIUM), so inactive
+    // split tabs use a lower threshold derived from WML's 68dp content width + Clank padding.
+    // TODO(crbug.com/590252842): Confirm final threshold with UX.
+    public static final float SPLIT_HALF_TAB_WIDTH_MEDIUM = 116.f;
 
     private static final float CLOSE_BTN_VISIBILITY_THRESHOLD_START =
             StyleUtils.shouldApplyDesktopDensity() ? 64.f : 96.f;
@@ -76,6 +80,11 @@ public class StripLayoutTabDelegate {
         int NON_DRAG_REORDERING = 7;
     }
 
+    /** Returns the minimum tab width (in dp) at which an inactive tab shows its close button. */
+    public static float getCloseButtonWidthThreshold(StripLayoutTab tab) {
+        return tab.isSplit() ? SPLIT_HALF_TAB_WIDTH_MEDIUM : TAB_WIDTH_MEDIUM;
+    }
+
     /**
      * Constructs a new delegate to handle tab presentation logic.
      *
@@ -120,9 +129,10 @@ public class StripLayoutTabDelegate {
                         newTabButton);
 
         boolean currentCanShow = tab.canShowCloseButton();
+        float widthThreshold = getCloseButtonWidthThreshold(tab);
         boolean canShow =
                 !tab.getIsPinned()
-                        && (tab.getWidth() >= TAB_WIDTH_MEDIUM
+                        && (tab.getWidth() >= widthThreshold
                                 || (tab.getIsActivated() && isFullyVisible));
 
         // A dying tab that is not activated should not show its close button.
