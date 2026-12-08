@@ -21,9 +21,9 @@ namespace media {
 MojoDemuxerStreamImpl::MojoDemuxerStreamImpl(
     media::DemuxerStream* stream,
     mojo::PendingReceiver<mojom::DemuxerStream> receiver)
-    : receiver_(this, std::move(receiver)),
-      type_(stream->type()),
-      stream_(stream) {}
+    : type_(stream->type()),
+      stream_(stream),
+      receiver_(this, std::move(receiver)) {}
 
 MojoDemuxerStreamImpl::~MojoDemuxerStreamImpl() = default;
 

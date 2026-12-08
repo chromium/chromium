@@ -6,6 +6,7 @@
 
 #include <memory>
 
+#include "base/functional/callback_helpers.h"
 #include "base/run_loop.h"
 #include "base/task/sequenced_task_runner.h"
 #include "base/test/bind.h"
@@ -300,6 +301,39 @@ TEST_F(MojoDemuxerStreamAdapterTest, RejectInvalidVideoConfigOnConfigChanged) {
   EXPECT_EQ("Invalid VideoDecoderConfig",
             bad_message_observer.WaitForBadMessage());
   EXPECT_TRUE(mojo_stream_adapter_->video_decoder_config().IsValidConfig());
+}
+
+TEST_F(MojoDemuxerStreamAdapterTest, DestroyImplWithPendingRead) {
+  Initialize(DemuxerStream::Type::AUDIO);
+
+  base::RunLoop read_started_loop;
+  DemuxerStream::ReadCB pending_read_cb;
+  EXPECT_CALL(*stream_, OnRead(_)).WillOnce([&](DemuxerStream::ReadCB& cb) {
+    pending_read_cb = std::move(cb);
+    read_started_loop.Quit();
+  });
+
+  ReadBuffer(1, base::DoNothing());
+  read_started_loop.Run();
+
+  ASSERT_TRUE(pending_read_cb);
+  mojo_client_stream_.reset();
+  base::RunLoop().RunUntilIdle();
+
+  std::move(pending_read_cb).Run(DemuxerStream::Status::kAborted, {});
+  base::RunLoop().RunUntilIdle();
+}
+
+TEST_F(MojoDemuxerStreamAdapterTest,
+       DestroyImplDuringPrepareForTrackChangeWithPendingRead) {
+  Initialize(DemuxerStream::Type::AUDIO);
+
+  mojo_client_stream_->PrepareForTrackChange();
+  ReadBuffer(1, base::DoNothing());
+  base::RunLoop().RunUntilIdle();
+
+  mojo_client_stream_.reset();
+  base::RunLoop().RunUntilIdle();
 }
 
 }  // namespace media

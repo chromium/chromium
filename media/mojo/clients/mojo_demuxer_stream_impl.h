@@ -71,8 +71,6 @@ class MojoDemuxerStreamImpl : public mojom::DemuxerStream {
   void OnBufferReady(Status status,
                      media::DemuxerStream::DecoderBufferVector buffers);
 
-  mojo::Receiver<mojom::DemuxerStream> receiver_;
-
   const Type type_;
 
   // See constructor. We do not own |stream_|.
@@ -84,6 +82,10 @@ class MojoDemuxerStreamImpl : public mojom::DemuxerStream {
   ReadCallback pending_read_cb_;
 
   std::unique_ptr<MojoDecoderBufferWriter> mojo_decoder_buffer_writer_;
+
+  // Declared after `pending_read_cb_` so the message pipe is closed before
+  // dropping any pending Mojo ReadCallback on destruction.
+  mojo::Receiver<mojom::DemuxerStream> receiver_;
 
   base::WeakPtrFactory<MojoDemuxerStreamImpl> weak_factory_{this};
 };
