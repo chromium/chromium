@@ -37,6 +37,7 @@
 #include "chrome/browser/ui/signin/chrome_signout_confirmation_prompt.h"
 #include "chrome/browser/ui/signin/cross_device_signin_qr_bubble.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
+#include "chrome/browser/ui/tabs/tab_strip_model_observer.h"
 #include "chrome/browser/ui/ui_features.h"
 #include "chrome/browser/ui/views/frame/browser_view.h"
 #include "chrome/browser/ui/views/frame/toolbar_button_provider.h"
@@ -80,6 +81,7 @@
 #include "extensions/browser/extension_registry.h"
 #include "extensions/browser/install_verifier.h"
 #include "extensions/buildflags/buildflags.h"
+#include "google_apis/gaia/gaia_urls.h"
 #include "google_apis/gaia/google_service_auth_error.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "ui/actions/actions.h"
@@ -968,6 +970,76 @@ IN_PROC_BROWSER_TEST_F(SigninViewControllerBrowserTest,
   EXPECT_FALSE(tab_helper->IsChromeSigninInProgress());
 }
 
+// When `Navigate()` opens the sign-in tab in a different browser (e.g. when
+// called from a popup window that cannot open tabs), `DiceTabHelper` is
+// initialized on the navigated tab rather than the calling browser's active
+// tab. Regression test for crbug.com/591983579.
+IN_PROC_BROWSER_TEST_F(SigninViewControllerBrowserTest,
+                       ShowDiceAddAccountTabRedirectedToTabbedBrowser) {
+  BrowserWindowInterface* popup_browser = CreateBrowserForPopup(GetProfile());
+  ASSERT_TRUE(popup_browser);
+  // Navigate away from `about:blank` so `ShowTabOverwritingNTP()` requests a
+  // new tab (which `Navigate()` redirects to `browser()`) instead of reusing
+  // the popup's active tab.
+  ASSERT_TRUE(ui_test_utils::NavigateToURL(popup_browser,
+                                           GURL(chrome::kChromeUIVersionURL)));
+  content::WebContents* popup_contents =
+      popup_browser->GetTabStripModel()->GetActiveWebContents();
+  ASSERT_TRUE(popup_contents);
+
+  const int initial_tab_count = browser()->GetTabStripModel()->count();
+  SigninViewController::From(popup_browser)
+      ->ShowDiceAddAccountTab(signin_metrics::AccessPoint::kRecentTabs,
+                              std::string());
+
+  EXPECT_FALSE(DiceTabHelper::FromWebContents(popup_contents));
+  EXPECT_EQ(GURL(chrome::kChromeUIVersionURL), popup_contents->GetVisibleURL());
+  EXPECT_FALSE(popup_contents->GetController().GetPendingEntry());
+  EXPECT_EQ(initial_tab_count + 1, browser()->GetTabStripModel()->count());
+  content::WebContents* signin_tab =
+      browser()->GetTabStripModel()->GetActiveWebContents();
+  ASSERT_TRUE(
+      IsSigninTab(signin_tab, signin_metrics::AccessPoint::kRecentTabs));
+  ASSERT_TRUE(signin_tab->GetController().GetPendingEntry());
+  EXPECT_EQ(DiceTabHelper::FromWebContents(signin_tab)->signin_url(),
+            signin_tab->GetController().GetPendingEntry()->GetURL());
+  CloseBrowserSynchronously(popup_browser);
+}
+
+// When `Navigate()` opens the logout tab in a different browser (e.g. when
+// called from a popup window that cannot open tabs), `LogoutTabHelper` is
+// attached to the navigated tab rather than the calling browser's active tab.
+IN_PROC_BROWSER_TEST_F(SigninViewControllerBrowserTest,
+                       ShowGaiaLogoutTabRedirectedToTabbedBrowser) {
+  BrowserWindowInterface* popup_browser = CreateBrowserForPopup(GetProfile());
+  ASSERT_TRUE(popup_browser);
+  // Navigate away from `about:blank` so `ShowTabOverwritingNTP()` requests a
+  // new tab (which `Navigate()` redirects to `browser()`) instead of reusing
+  // the popup's active tab.
+  ASSERT_TRUE(ui_test_utils::NavigateToURL(popup_browser,
+                                           GURL(chrome::kChromeUIVersionURL)));
+  content::WebContents* popup_contents =
+      popup_browser->GetTabStripModel()->GetActiveWebContents();
+  ASSERT_TRUE(popup_contents);
+
+  const int initial_tab_count = browser()->GetTabStripModel()->count();
+  SigninViewController::From(popup_browser)
+      ->ShowGaiaLogoutTab(signin_metrics::SourceForRefreshTokenOperation::
+                              kUserMenu_SignOutAllAccounts);
+
+  EXPECT_FALSE(IsSignoutTab(popup_contents));
+  EXPECT_EQ(GURL(chrome::kChromeUIVersionURL), popup_contents->GetVisibleURL());
+  EXPECT_FALSE(popup_contents->GetController().GetPendingEntry());
+  EXPECT_EQ(initial_tab_count + 1, browser()->GetTabStripModel()->count());
+  content::WebContents* logout_tab =
+      browser()->GetTabStripModel()->GetActiveWebContents();
+  ASSERT_TRUE(IsSignoutTab(logout_tab));
+  ASSERT_TRUE(logout_tab->GetController().GetPendingEntry());
+  EXPECT_EQ(GaiaUrls::GetInstance()->LogOutURLWithContinueURL(GURL()),
+            logout_tab->GetController().GetPendingEntry()->GetURL());
+  CloseBrowserSynchronously(popup_browser);
+}
+
 class SigninViewControllerReauthSkipIdentifierBrowserTest
     : public SigninViewControllerBrowserTest {
  private:
@@ -1064,6 +1136,117 @@ IN_PROC_BROWSER_TEST_F(SigninViewControllerReauthSkipIdentifierBrowserTest,
   EXPECT_EQ(1, tab_strip->count());
   EXPECT_EQ(tab, tab_strip->GetActiveWebContents());
   histogram_tester.ExpectTotalCount(kHistogram, 2);
+}
+
+// When `Navigate()` does not start a navigation (e.g. the browser is scheduled
+// for deletion), `ShowDiceAddAccountTab()` returns early without crashing or
+// recording reauth metrics. Regression test for crbug.com/591983579.
+IN_PROC_BROWSER_TEST_F(SigninViewControllerReauthSkipIdentifierBrowserTest,
+                       ShowDiceAddAccountTabWhenNavigationDoesNotStart) {
+  AccountInfo account = SetPrimaryAccount();
+  identity_test_env()->UpdatePersistentErrorOfRefreshTokenForAccount(
+      account.GetAccountId(),
+      GoogleServiceAuthError::FromInvalidGaiaCredentialsReason(
+          GoogleServiceAuthError::InvalidGaiaCredentialsReason::
+              CREDENTIALS_REJECTED_BY_SERVER));
+  BrowserWindowInterface* closing_browser = CreateBrowser(GetProfile());
+  ASSERT_TRUE(closing_browser);
+
+  base::HistogramTester histogram_tester;
+  bool did_close_called = false;
+  base::CallbackListSubscription subscription =
+      closing_browser->RegisterBrowserDidClose(base::BindLambdaForTesting(
+          [&](BrowserWindowInterface* closed_browser) {
+            ASSERT_TRUE(closed_browser->IsDeleteScheduled());
+            did_close_called = true;
+            SigninViewController::From(closed_browser)
+                ->ShowDiceAddAccountTab(
+                    signin_metrics::AccessPoint::kRecentTabs,
+                    std::string(account.GetEmail()));
+          }));
+
+  const int initial_tab_count = browser()->GetTabStripModel()->count();
+  CloseBrowserSynchronously(closing_browser);
+
+  EXPECT_TRUE(did_close_called);
+  EXPECT_EQ(initial_tab_count, browser()->GetTabStripModel()->count());
+  EXPECT_FALSE(DiceTabHelper::FromWebContents(
+      browser()->GetTabStripModel()->GetActiveWebContents()));
+  histogram_tester.ExpectTotalCount("Signin.Reauth.ProceedToChallengeResult2",
+                                    0);
+  histogram_tester.ExpectTotalCount(
+      "Signin.SigninPending.ResolutionSourceStarted", 0);
+
+  // Positive control: the same call on a live browser records both metrics.
+  SigninViewController::From(browser())->ShowDiceAddAccountTab(
+      signin_metrics::AccessPoint::kRecentTabs,
+      std::string(account.GetEmail()));
+  histogram_tester.ExpectTotalCount("Signin.Reauth.ProceedToChallengeResult2",
+                                    1);
+  histogram_tester.ExpectTotalCount(
+      "Signin.SigninPending.ResolutionSourceStarted", 1);
+}
+
+// When a navigation started by `ShowDiceAddAccountTab()` is stopped
+// synchronously during `Navigate()` on a live browser with surviving tabs,
+// `Navigate()` returns a null handle and `ShowDiceAddAccountTab()` returns
+// without attaching `DiceTabHelper` or recording reauth metrics. Regression
+// test for crbug.com/591983579.
+IN_PROC_BROWSER_TEST_F(
+    SigninViewControllerReauthSkipIdentifierBrowserTest,
+    ShowDiceAddAccountTabWhenNavigationCancelledSynchronously) {
+  class InsertedTabNavigationStopper : public TabStripModelObserver {
+   public:
+    void OnTabStripModelChanged(
+        TabStripModel* tab_strip_model,
+        const TabStripModelChange& change,
+        const TabStripSelectionChange& selection) override {
+      if (change.type() != TabStripModelChange::kInserted) {
+        return;
+      }
+      for (const auto& contents : change.GetInsert()->contents) {
+        stopped_ = true;
+        contents.contents->Stop();
+      }
+    }
+
+    bool stopped() const { return stopped_; }
+
+   private:
+    bool stopped_ = false;
+  };
+
+  AccountInfo account = SetPrimaryAccount();
+  identity_test_env()->UpdatePersistentErrorOfRefreshTokenForAccount(
+      account.GetAccountId(),
+      GoogleServiceAuthError::FromInvalidGaiaCredentialsReason(
+          GoogleServiceAuthError::InvalidGaiaCredentialsReason::
+              CREDENTIALS_REJECTED_BY_SERVER));
+
+  // Navigate away from `about:blank` so `ShowTabOverwritingNTP()` inserts a new
+  // tab and triggers `OnTabStripModelChanged(kInserted)` inside `Navigate()`.
+  ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(),
+                                           GURL(chrome::kChromeUIVersionURL)));
+  TabStripModel* tab_strip = browser()->GetTabStripModel();
+  ASSERT_TRUE(tab_strip);
+  ASSERT_EQ(1, tab_strip->count());
+  InsertedTabNavigationStopper stopper;
+  tab_strip->AddObserver(&stopper);
+
+  base::HistogramTester histogram_tester;
+  SigninViewController::From(browser())->ShowDiceAddAccountTab(
+      signin_metrics::AccessPoint::kRecentTabs,
+      std::string(account.GetEmail()));
+  tab_strip->RemoveObserver(&stopper);
+
+  EXPECT_TRUE(stopper.stopped());
+  ASSERT_EQ(2, tab_strip->count());
+  EXPECT_FALSE(DiceTabHelper::FromWebContents(tab_strip->GetWebContentsAt(0)));
+  EXPECT_FALSE(DiceTabHelper::FromWebContents(tab_strip->GetWebContentsAt(1)));
+  histogram_tester.ExpectTotalCount("Signin.Reauth.ProceedToChallengeResult2",
+                                    0);
+  histogram_tester.ExpectTotalCount(
+      "Signin.SigninPending.ResolutionSourceStarted", 0);
 }
 
 #if BUILDFLAG(ENABLE_DICE_SUPPORT)

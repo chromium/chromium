@@ -319,8 +319,11 @@ class SigninViewController {
   friend class ChromeSignoutConfirmationPromptPixelTest;
 
 #if BUILDFLAG(ENABLE_DICE_SUPPORT)
-  // Shows the DICE-specific sign-in flow: opens a Gaia sign-in webpage in a new
-  // tab attached to |browser_|. |email_hint| may be empty.
+  // Shows the DICE-specific sign-in flow: reuses an existing matching sign-in
+  // tab or NTP in `browser_`, or opens a new tab (which `Navigate()` may
+  // redirect to another tabbed browser if `browser_` cannot host tabs). Does
+  // not attach sign-in tracking or record metrics if the navigation does not
+  // start or is cancelled synchronously. `email_hint` may be empty.
   // If `redirect_url` is empty, the Google search URL is used as continue_url.
   // Internal URLs such as the NTP are only supported when `signin_reason` is
   // `signin_metrics::Reason::kSigninPrimaryAccount`.
