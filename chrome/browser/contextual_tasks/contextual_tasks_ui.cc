@@ -1418,8 +1418,8 @@ void ContextualTasksUI::OnContextRetrievedForActiveTab(
     if (current_suggestion && composebox_handler_ &&
         std::ranges::contains(composebox_handler_->GetSelectedTabIds(),
                               current_suggestion->tab_id)) {
-      tabs::TabInterface* suggested_tab =
-          tabs::TabHandle(current_suggestion->tab_id).Get();
+      tabs::TabInterface* suggested_tab = contextual_tasks::GetTabForProfile(
+          current_suggestion->tab_id, GetProfile());
       if (suggested_tab && suggested_tab->GetContents() &&
           suggested_tab->GetContents()->GetLastCommittedURL() ==
               current_suggestion->url) {

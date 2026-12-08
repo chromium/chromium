@@ -29,6 +29,8 @@
 #include "base/test/test_future.h"
 #include "base/threading/thread_restrictions.h"
 #include "base/time/time.h"
+#include "build/build_config.h"
+#include "chrome/browser/browser_process.h"
 #include "chrome/browser/contextual_search/contextual_search_service_factory.h"
 #include "chrome/browser/contextual_search/contextual_search_web_contents_helper.h"
 #include "chrome/browser/contextual_tasks/active_task_context_provider.h"
@@ -38,6 +40,8 @@
 #include "chrome/browser/contextual_tasks/contextual_tasks_ui_service_factory.h"
 #include "chrome/browser/contextual_tasks/mock_contextual_tasks_panel_controller.h"
 #include "chrome/browser/contextual_tasks/smart_tab_sharing_metrics.h"
+#include "chrome/browser/profiles/profile_manager.h"
+#include "chrome/browser/profiles/profile_test_util.h"
 #include "chrome/browser/search_engines/template_url_service_factory.h"
 #include "chrome/browser/tab_list/tab_list_interface.h"
 #include "chrome/browser/ui/browser_tabstrip.h"
@@ -70,6 +74,7 @@
 #include "components/sessions/content/session_tab_helper.h"
 #include "components/sessions/core/session_id.h"
 #include "components/tabs/public/mock_tab_interface.h"
+#include "components/tabs/public/tab_handle_factory.h"
 #include "components/variations/scoped_variations_ids_provider.h"
 #include "components/variations/variations_switches.h"
 #include "content/public/browser/browser_context.h"
@@ -245,6 +250,8 @@ class TestContextualTasksComposeboxHandler
   contextual_search::InputStateModel* TakeInputStateModelForTesting() {
     return input_state_model_.get();
   }
+
+  void SetProfileForTesting(Profile* profile) { profile_ = profile; }
 
  private:
   raw_ptr<contextual_tasks::ContextualTasksService>
@@ -533,6 +540,11 @@ class ContextualTasksComposeboxHandlerTest
   }
 
  protected:
+  void SeedDelayedTabForTesting(int32_t tab_id) {
+    handler_->delayed_tabs_[base::UnguessableToken::Create()] = tab_id;
+    handler_->pending_delayed_tab_ids_.insert(tab_id);
+  }
+
   content::TestWebUI web_ui_;
   std::unique_ptr<testing::NiceMock<MockContextualTasksUI>> mock_ui_;
   contextual_tasks::ContextualTasksAutoSuggestionManager
@@ -1748,6 +1760,266 @@ IN_PROC_BROWSER_TEST_F(ContextualTasksComposeboxHandlerTest,
   ASSERT_FALSE(handler_->HasPendingQueryForTesting());
   ASSERT_EQ(handler_->GetNumContextUploading(), 0);
   ASSERT_EQ(handler_->GetNumTabsDelayed(), 0);
+}
+
+IN_PROC_BROWSER_TEST_F(ContextualTasksComposeboxHandlerTest,
+                       AddTabContext_FailsClosedWithoutMutatingState) {
+  // `AddTab()` overwrites the fixture's single-slot `mock_tab_controller_` /
+  // `mock_lens_controller_` `raw_ptr`s; save and restore them so `CloseTab()`
+  // and teardown never dangle.
+  auto* const saved_tab_controller = mock_tab_controller_.get();
+  auto* const saved_lens_controller = mock_lens_controller_.get();
+  tabs::TabInterface* active_tab =
+      TabListInterface::From(browser())->GetActiveTab();
+  ASSERT_NE(active_tab, nullptr);
+  const int32_t base_tab_id = active_tab->GetHandle().raw_value();
+  const GURL active_url = active_tab->GetContents()->GetLastCommittedURL();
+
+  const base::Uuid task_id = base::Uuid::GenerateRandomV4();
+  EXPECT_CALL(*mock_ui_, GetTaskId())
+      .WillRepeatedly(
+          testing::ReturnRefOfCopy(std::optional<base::Uuid>(task_id)));
+  EXPECT_CALL(*mock_contextual_tasks_service_ptr_,
+              AssociateTabWithTask(testing::_, testing::_))
+      .Times(0);
+
+  auto_suggestion_manager_.OnTabContextRemoved(active_url);
+  ASSERT_TRUE(auto_suggestion_manager_.IsUrlBlocklisted(active_url));
+
+  // A null `profile_` rejects a live tab for both `delay_upload` values.
+  handler_->SetProfileForTesting(nullptr);
+  for (bool delay_upload : {false, true}) {
+    SCOPED_TRACE(delay_upload ? "delay_upload" : "immediate_upload");
+    base::test::TestFuture<base::expected<
+        base::UnguessableToken, contextual_search::ContextUploadErrorType>>
+        future;
+    handler_->AddTabContext(base_tab_id, delay_upload,
+                            searchbox::mojom::TabAttachmentSource::kContextMenu,
+                            future.GetCallback());
+    auto result = future.Take();
+    ASSERT_FALSE(result.has_value());
+    EXPECT_EQ(
+        result.error(),
+        contextual_search::ContextUploadErrorType::kBrowserProcessingError);
+  }
+  handler_->SetProfileForTesting(profile());
+
+  // Null session handle rejects immediate attachment of a valid same-profile
+  // tab without removing `active_url` from the blocklist or associating tasks.
+  mock_ui_->SetSessionHandle(nullptr);
+  {
+    base::test::TestFuture<base::expected<
+        base::UnguessableToken, contextual_search::ContextUploadErrorType>>
+        future;
+    handler_->AddTabContext(base_tab_id, /*delay_upload=*/false,
+                            searchbox::mojom::TabAttachmentSource::kContextMenu,
+                            future.GetCallback());
+    auto result = future.Take();
+    ASSERT_FALSE(result.has_value());
+    EXPECT_EQ(
+        result.error(),
+        contextual_search::ContextUploadErrorType::kBrowserProcessingError);
+  }
+  mock_ui_->SetSessionHandle(session_handle_.get());
+
+  EXPECT_TRUE(auto_suggestion_manager_.IsUrlBlocklisted(active_url));
+  EXPECT_TRUE(session_handle_->GetUploadedContextTokens().empty());
+  EXPECT_TRUE(handler_->GetSelectedTabIds().empty());
+  EXPECT_EQ(handler_->GetNumTabsDelayed(), 0);
+  EXPECT_FALSE(handler_->IsAnyContextUploading());
+
+  // A same-profile tab lacking TabContextualizationController also fails
+  // immediate attachment without clearing suggestion blocklist, minting tokens,
+  // or associating the tab with the task.
+  const GURL missing_ctrl_url("https://example.com/1");
+  tabs::TabInterface* missing_ctrl_tab = AddTab(missing_ctrl_url);
+  ASSERT_NE(missing_ctrl_tab, nullptr);
+  const tabs::TabHandle missing_ctrl_handle = missing_ctrl_tab->GetHandle();
+  mock_tab_controller_ = saved_tab_controller;
+  mock_lens_controller_ = saved_lens_controller;
+  auto_suggestion_manager_.OnTabContextRemoved(missing_ctrl_url);
+  missing_ctrl_tab->GetTabFeatures()
+      ->SetTabContextualizationControllerForTesting(nullptr);
+  {
+    base::test::TestFuture<base::expected<
+        base::UnguessableToken, contextual_search::ContextUploadErrorType>>
+        future;
+    handler_->AddTabContext(missing_ctrl_handle.raw_value(),
+                            /*delay_upload=*/false,
+                            searchbox::mojom::TabAttachmentSource::kContextMenu,
+                            future.GetCallback());
+    auto result = future.Take();
+    ASSERT_FALSE(result.has_value());
+    EXPECT_EQ(
+        result.error(),
+        contextual_search::ContextUploadErrorType::kBrowserProcessingError);
+  }
+  EXPECT_TRUE(auto_suggestion_manager_.IsUrlBlocklisted(missing_ctrl_url));
+  EXPECT_TRUE(session_handle_->GetUploadedContextTokens().empty());
+
+  // Add a valid same-profile delayed tab, then close it before zero-state
+  // submission; pruning must drop it cleanly without hanging on pending upload
+  // state.
+  tabs::TabInterface* closing_tab = AddTab(GURL("https://example.com/2"));
+  ASSERT_NE(closing_tab, nullptr);
+  const tabs::TabHandle closing_handle = closing_tab->GetHandle();
+  {
+    base::test::TestFuture<base::expected<
+        base::UnguessableToken, contextual_search::ContextUploadErrorType>>
+        future;
+    handler_->AddTabContext(closing_handle.raw_value(), /*delay_upload=*/true,
+                            searchbox::mojom::TabAttachmentSource::kContextMenu,
+                            future.GetCallback());
+    ASSERT_TRUE(future.Take().has_value());
+  }
+  EXPECT_THAT(handler_->GetSelectedTabIds(),
+              testing::ElementsAre(closing_handle.raw_value()));
+  EXPECT_EQ(handler_->GetNumTabsDelayed(), 1);
+  EXPECT_TRUE(handler_->IsAnyContextUploading());
+
+  mock_tab_controller_ = saved_tab_controller;
+  mock_lens_controller_ = saved_lens_controller;
+  closing_tab->GetTabFeatures()->SetTabContextualizationControllerForTesting(
+      nullptr);
+  TabListInterface::From(browser())->CloseTab(closing_handle);
+  TabListInterface::From(browser())->CloseTab(missing_ctrl_handle);
+  EXPECT_TRUE(handler_->GetSelectedTabIds().empty());
+
+  // Exercise zero-state submission (`!task_id`) so closed delayed tabs are
+  // pruned before `IsAnyContextUploading()` can strand `pending_message_`.
+  EXPECT_CALL(*mock_ui_, GetTaskId())
+      .WillRepeatedly(testing::ReturnRefOfCopy(std::optional<base::Uuid>()));
+  EXPECT_CALL(*mock_controller_,
+              StartFileUploadFlow(testing::_, testing::_, testing::_))
+      .Times(0);
+  EXPECT_CALL(*mock_controller_, CreateClientToAimRequest(testing::_))
+      .WillOnce(testing::Return(lens::ClientToAimMessage()));
+  base::RunLoop zero_state_loop;
+  EXPECT_CALL(*mock_ui_, PostAimMessage(testing::_))
+      .WillOnce(base::test::RunClosure(zero_state_loop.QuitClosure()));
+
+  handler_->CreateAndSendQueryMessage("zero state query",
+                                      /*is_voice_search=*/false);
+  zero_state_loop.Run();
+  EXPECT_FALSE(handler_->HasPendingQueryForTesting());
+  EXPECT_EQ(handler_->GetNumTabsDelayed(), 0);
+}
+
+IN_PROC_BROWSER_TEST_F(
+    ContextualTasksComposeboxHandlerTest,
+    DelayedTabs_ActiveTaskPrunesClosedForeignAndContentlessHandles) {
+  auto* const saved_tab_controller = mock_tab_controller_.get();
+  auto* const saved_lens_controller = mock_lens_controller_.get();
+
+  BrowserWindowInterface* incognito_browser = CreateIncognitoBrowser();
+  mock_lens_controller_ = saved_lens_controller;
+  tabs::TabInterface* incognito_tab =
+      TabListInterface::From(incognito_browser)->GetActiveTab();
+  ASSERT_NE(incognito_tab, nullptr);
+  incognito_tab->GetTabFeatures()->SetTabContextualizationControllerForTesting(
+      nullptr);
+  auto incognito_ctrl =
+      std::make_unique<MockTabContextualizationController>(incognito_tab);
+  EXPECT_CALL(*incognito_ctrl, GetPageContext(testing::_)).Times(0);
+  incognito_tab->GetTabFeatures()->SetTabContextualizationControllerForTesting(
+      std::move(incognito_ctrl));
+
+  tabs::TabInterface* surviving_tab =
+      AddTab(GURL("https://example.com/survive"));
+  ASSERT_NE(surviving_tab, nullptr);
+  auto* surviving_ctrl = mock_tab_controller_.get();
+  const tabs::TabHandle surviving_handle = surviving_tab->GetHandle();
+
+  tabs::TabInterface* closing_tab = AddTab(GURL("https://example.com/closed"));
+  ASSERT_NE(closing_tab, nullptr);
+  const tabs::TabHandle closing_handle = closing_tab->GetHandle();
+  mock_tab_controller_ = saved_tab_controller;
+  mock_lens_controller_ = saved_lens_controller;
+
+  for (int32_t tab_id :
+       {surviving_handle.raw_value(), closing_handle.raw_value()}) {
+    base::test::TestFuture<base::expected<
+        base::UnguessableToken, contextual_search::ContextUploadErrorType>>
+        future;
+    handler_->AddTabContext(tab_id, /*delay_upload=*/true,
+                            searchbox::mojom::TabAttachmentSource::kContextMenu,
+                            future.GetCallback());
+    ASSERT_TRUE(future.Take().has_value());
+  }
+  closing_tab->GetTabFeatures()->SetTabContextualizationControllerForTesting(
+      nullptr);
+  TabListInterface::From(browser())->CloseTab(closing_handle);
+
+  // Directly seed a live cross-profile handle and a same-profile handle without
+  // WebContents into `delayed_tabs_` to verify defensive pruning in both
+  // `GetSelectedTabIds()` and active-task submission.
+  SeedDelayedTabForTesting(incognito_tab->GetHandle().raw_value());
+  tabs::MockTabInterface contentless_tab;
+  ON_CALL(contentless_tab, GetProfile())
+      .WillByDefault(testing::Return(profile()));
+  SeedDelayedTabForTesting(contentless_tab.GetHandle().raw_value());
+  EXPECT_THAT(handler_->GetSelectedTabIds(),
+              testing::ElementsAre(surviving_handle.raw_value()));
+
+  const base::Uuid task_id = base::Uuid::GenerateRandomV4();
+  EXPECT_CALL(*mock_ui_, GetTaskId())
+      .WillRepeatedly(
+          testing::ReturnRefOfCopy(std::optional<base::Uuid>(task_id)));
+  contextual_tasks::ContextualTask task(task_id);
+  EXPECT_CALL(
+      *mock_contextual_tasks_service_ptr_,
+      GetContextForTask(
+          task_id,
+          testing::Contains(contextual_tasks::ContextualTaskContextSource::
+                                kSubmittedContextDecorator),
+          testing::NotNull(), testing::_))
+      .WillOnce(
+          [task](const base::Uuid&,
+                 const std::set<contextual_tasks::ContextualTaskContextSource>&,
+                 std::unique_ptr<contextual_tasks::ContextDecorationParams>,
+                 base::OnceCallback<void(
+                     std::unique_ptr<contextual_tasks::ContextualTaskContext>)>
+                     callback) {
+            std::move(callback).Run(
+                std::make_unique<contextual_tasks::ContextualTaskContext>(
+                    task));
+          });
+
+  EXPECT_CALL(*surviving_ctrl, GetPageContext(testing::_))
+      .WillOnce([](MockTabContextualizationController::GetPageContextCallback
+                       callback) {
+        auto data = std::make_unique<lens::ContextualInputData>();
+        data->is_page_context_eligible = true;
+        std::move(callback).Run(std::move(data));
+      });
+  EXPECT_CALL(*mock_controller_,
+              StartFileUploadFlow(testing::_, testing::_, testing::_))
+      .WillOnce([this](const base::UnguessableToken& file_token,
+                       std::unique_ptr<lens::ContextualInputData>,
+                       std::optional<lens::ImageEncodingOptions>) {
+        PostUploadStatusChanged(
+            file_token, lens::MimeType::kUnknown,
+            contextual_search::ContextUploadStatus::kUploadSuccessful);
+      });
+  EXPECT_CALL(*mock_controller_, CreateClientToAimRequest(testing::_))
+      .WillOnce(testing::Return(lens::ClientToAimMessage()));
+  base::RunLoop submit_loop;
+  EXPECT_CALL(*mock_ui_, PostAimMessage(testing::_))
+      .WillOnce(base::test::RunClosure(submit_loop.QuitClosure()));
+
+  handler_->CreateAndSendQueryMessage("active task query",
+                                      /*is_voice_search=*/false);
+  submit_loop.Run();
+
+  EXPECT_FALSE(handler_->IsAnyContextUploading());
+  EXPECT_FALSE(handler_->HasPendingQueryForTesting());
+  EXPECT_EQ(handler_->GetNumTabsDelayed(), 0);
+
+  surviving_tab->GetTabFeatures()->SetTabContextualizationControllerForTesting(
+      nullptr);
+  TabListInterface::From(browser())->CloseTab(surviving_handle);
+  incognito_tab->GetTabFeatures()->SetTabContextualizationControllerForTesting(
+      nullptr);
 }
 
 IN_PROC_BROWSER_TEST_F(ContextualTasksComposeboxHandlerTest,
@@ -4332,6 +4604,128 @@ IN_PROC_BROWSER_TEST_F(
   ASSERT_NE(handler_, nullptr);
 
   // Clean up session handle from mock UI.
+  mock_ui_->SetSessionHandle(nullptr);
+}
+
+IN_PROC_BROWSER_TEST_F(
+    ContextualTasksComposeboxHandlerTestWithContextManagementEnabled,
+    CacheSubmittedTabsOnInit_RejectsCrossProfileMappedTab) {
+  auto* const saved_lens_controller = mock_lens_controller_.get();
+  tabs::TabInterface* same_profile_tab =
+      TabListInterface::From(browser())->GetActiveTab();
+  ASSERT_NE(same_profile_tab, nullptr);
+  const SessionID same_session_id =
+      sessions::SessionTabHelper::IdForTab(same_profile_tab->GetContents());
+
+  BrowserWindowInterface* incognito_browser = CreateIncognitoBrowser();
+  mock_lens_controller_ = saved_lens_controller;
+  tabs::TabInterface* incognito_tab =
+      TabListInterface::From(incognito_browser)->GetActiveTab();
+  ASSERT_NE(incognito_tab, nullptr);
+  const SessionID incognito_session_id =
+      sessions::SessionTabHelper::IdForTab(incognito_tab->GetContents());
+
+#if !BUILDFLAG(IS_CHROMEOS)
+  ProfileManager* profile_manager = g_browser_process->profile_manager();
+  Profile& secondary_profile = profiles::testing::CreateProfileSync(
+      profile_manager, profile_manager->GenerateNextProfileDirectoryPath());
+  BrowserWindowInterface* other_browser = CreateBrowser(&secondary_profile);
+  mock_lens_controller_ = saved_lens_controller;
+  tabs::TabInterface* other_profile_tab =
+      TabListInterface::From(other_browser)->GetActiveTab();
+  ASSERT_NE(other_profile_tab, nullptr);
+  const SessionID other_profile_session_id =
+      sessions::SessionTabHelper::IdForTab(other_profile_tab->GetContents());
+#endif
+
+  // Unmapped live tab whose `TabHandle` value collides with a closed tab's
+  // `SessionID` (and is not itself mapped in `SessionMappedTabHandleFactory`):
+  // fallback must clamp to `NullValue`.
+  std::vector<std::unique_ptr<tabs::MockTabInterface>> collided_tab_pool;
+  tabs::MockTabInterface* collided_live_tab = nullptr;
+  do {
+    auto candidate = std::make_unique<tabs::MockTabInterface>();
+    if (tabs::SessionMappedTabHandleFactory::GetInstance()
+            .GetHandleForSessionId(candidate->GetHandle().raw_value()) ==
+        tabs::TabHandle::NullValue) {
+      collided_live_tab = candidate.get();
+    }
+    collided_tab_pool.push_back(std::move(candidate));
+  } while (!collided_live_tab);
+  const SessionID collided_session_id = SessionID::FromSerializedValue(
+      collided_live_tab->GetHandle().raw_value());
+  ASSERT_EQ(
+      tabs::SessionMappedTabHandleFactory::GetInstance().GetHandleForSessionId(
+          collided_session_id.id()),
+      tabs::TabHandle::NullValue);
+
+  SessionID closed_unmapped_session_id = SessionID::NewUnique();
+  while (tabs::TabHandle(closed_unmapped_session_id.id()).Get() != nullptr) {
+    closed_unmapped_session_id = SessionID::NewUnique();
+  }
+
+  auto mock_session = std::make_unique<testing::NiceMock<
+      contextual_search::MockContextualSearchSessionHandle>>();
+  base::Time now = base::Time::Now();
+  int order = 0;
+  auto make_info = [&](const char* url, const char* title,
+                       std::optional<SessionID> session_id) {
+    contextual_search::FileInfo info;
+    if (url[0] != '\0') {
+      info.tab_url = GURL(url);
+    }
+    info.tab_title = title;
+    info.tab_session_id = session_id;
+    info.mime_type = lens::MimeType::kHtml;
+    info.selection_time = now + base::Seconds(order++);
+    return info;
+  };
+
+  std::vector<contextual_search::FileInfo> submitted_file_infos = {
+      make_info("https://example.com/same", "Same Profile", same_session_id),
+      make_info("https://example.com/otr", "Incognito", incognito_session_id),
+#if !BUILDFLAG(IS_CHROMEOS)
+      make_info("https://example.com/other", "Other Profile",
+                other_profile_session_id),
+#endif
+      make_info("https://example.com/collided", "Collided",
+                collided_session_id),
+      make_info("", "Title Only A", SessionID::InvalidValue()),
+      make_info("", "Title Only B", std::nullopt),
+      make_info("https://example.com/closed", "Closed Unmapped",
+                closed_unmapped_session_id),
+  };
+  EXPECT_CALL(*mock_session, GetSubmittedContextFileInfos())
+      .WillRepeatedly(testing::Return(submitted_file_infos));
+  mock_ui_->SetSessionHandle(mock_session.get());
+
+  std::vector<int32_t> expected_tab_ids = {
+      same_profile_tab->GetHandle().raw_value(),
+      tabs::TabHandle::NullValue,
+#if !BUILDFLAG(IS_CHROMEOS)
+      tabs::TabHandle::NullValue,
+#endif
+      tabs::TabHandle::NullValue,
+      tabs::TabHandle::NullValue,
+      tabs::TabHandle::NullValue,
+      closed_unmapped_session_id.id(),
+  };
+
+  EXPECT_CALL(mock_searchbox_page_, SetAimThreadRestoredTabs(testing::_))
+      .WillOnce([&](const std::vector<searchbox::mojom::TabInfoPtr>& tabs) {
+        std::vector<int32_t> actual_ids;
+        for (const auto& t : tabs) {
+          actual_ids.push_back(t->tab_id);
+        }
+        // Foreign mapped handles, live-handle-collided IDs, and invalid/missing
+        // IDs all clamp to `NullValue` (and distinct title-only empty-URL tabs
+        // do not erase each other).
+        EXPECT_EQ(actual_ids, expected_tab_ids);
+      });
+
+  SetUpHandler();
+  ASSERT_NE(handler_, nullptr);
+  searchbox_page_receiver_.FlushForTesting();
   mock_ui_->SetSessionHandle(nullptr);
 }
 

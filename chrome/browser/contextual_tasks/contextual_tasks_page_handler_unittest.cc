@@ -53,6 +53,9 @@
 #include "components/prefs/pref_service.h"
 #include "components/sessions/core/session_id.h"
 #include "components/tab_groups/tab_group_visual_data.h"
+#include "components/tabs/public/mock_tab_interface.h"
+#include "components/tabs/public/tab_handle_factory.h"
+#include "components/tabs/public/tab_interface.h"
 #include "components/variations/scoped_variations_ids_provider.h"
 #include "content/public/browser/navigation_controller.h"
 #include "content/public/test/navigation_simulator.h"
@@ -96,7 +99,12 @@ constexpr char kExamplePdfUrl[] = "https://example.com/file.pdf";
 class TestContextualTasksUI : public ContextualTasksUI {
  public:
   explicit TestContextualTasksUI(content::WebUI* web_ui)
-      : ContextualTasksUI(web_ui) {}
+      : ContextualTasksUI(web_ui) {
+    ON_CALL(*this, GetProfile()).WillByDefault([this]() {
+      return ContextualTasksUI::GetProfile();
+    });
+  }
+  MOCK_METHOD(Profile*, GetProfile, (), (override));
   MOCK_METHOD(void,
               PostAimMessage,
               (const lens::ClientToAimMessage& message),
@@ -1202,6 +1210,155 @@ TEST_F(ContextualTasksPageHandlerTest,
   EXPECT_EQ(restored[0].title, "History Tab");
   EXPECT_EQ(restored[0].tab_id, tab_resource.tab_id->id());
   EXPECT_TRUE(restored[0].submitted);
+}
+
+TEST_F(ContextualTasksPageHandlerTest,
+       OnWebviewMessage_UpdateThreadContextLibrary_RejectsCrossProfileTab) {
+  class SessionMappedMockTab : public tabs::MockTabInterface {
+   public:
+    using tabs::SupportsTabHandles::SetSessionId;
+  };
+
+  base::test::ScopedFeatureList local_features;
+  local_features.InitAndEnableFeature(omnibox::kContextManagementInComposebox);
+
+  TestingProfile other_profile;
+  ASSERT_NE(&other_profile, profile());
+
+  SessionMappedMockTab same_profile_tab;
+  ON_CALL(same_profile_tab, GetProfile()).WillByDefault(Return(profile()));
+  const SessionID same_session_id = SessionID::NewUnique();
+  same_profile_tab.SetSessionId(same_session_id.id());
+
+  SessionMappedMockTab cross_profile_tab;
+  ON_CALL(cross_profile_tab, GetProfile())
+      .WillByDefault(Return(&other_profile));
+  const SessionID cross_session_id = SessionID::NewUnique();
+  cross_profile_tab.SetSessionId(cross_session_id.id());
+
+  Profile* otr_profile = profile()->GetPrimaryOTRProfile(true);
+  SessionMappedMockTab otr_tab;
+  ON_CALL(otr_tab, GetProfile()).WillByDefault(Return(otr_profile));
+  const SessionID otr_session_id = SessionID::NewUnique();
+  otr_tab.SetSessionId(otr_session_id.id());
+
+  // Unmapped live tab whose `TabHandle` value equals a closed historical tab's
+  // `SessionID` (and does not collide with any mapped `SessionID` from earlier
+  // tests in the same batch): fallback must clamp to `TabHandle::NullValue`
+  // rather than exposing the live `TabHandle`.
+  std::vector<std::unique_ptr<tabs::MockTabInterface>> collided_tab_pool;
+  tabs::MockTabInterface* collided_live_tab = nullptr;
+  do {
+    auto candidate = std::make_unique<tabs::MockTabInterface>();
+    ON_CALL(*candidate, GetProfile()).WillByDefault(Return(&other_profile));
+    if (tabs::SessionMappedTabHandleFactory::GetInstance()
+            .GetHandleForSessionId(candidate->GetHandle().raw_value()) ==
+        tabs::TabHandle::NullValue) {
+      collided_live_tab = candidate.get();
+    }
+    collided_tab_pool.push_back(std::move(candidate));
+  } while (!collided_live_tab);
+  const SessionID collided_session_id = SessionID::FromSerializedValue(
+      collided_live_tab->GetHandle().raw_value());
+
+  // Ensure `unmapped_session_id` exceeds every allocated `TabHandle` above so
+  // it represents a genuinely closed session ID that aliases no live handle.
+  SessionID unmapped_session_id = SessionID::NewUnique();
+  while (tabs::TabHandle(unmapped_session_id.id()).Get() != nullptr) {
+    unmapped_session_id = SessionID::NewUnique();
+  }
+
+  const base::Uuid task_id = base::Uuid::GenerateRandomV4();
+  contextual_tasks_ui_->set_is_history_thread_loading(true);
+  contextual_tasks_ui_->SetTaskId(task_id);
+
+  lens::AimToClientMessage message;
+  auto* update = message.mutable_update_thread_context_library();
+  auto* context = update->add_contexts();
+  context->set_context_id(123);
+  context->mutable_webpage()->set_url(kExampleUrl);
+  std::vector<uint8_t> serialized(message.ByteSizeLong());
+  message.SerializeToArray(serialized.data(), serialized.size());
+
+  NiceMock<contextual_search::MockContextualSearchSessionHandle>
+      mock_session_handle;
+  EXPECT_CALL(*contextual_tasks_ui_, GetOrCreateContextualSessionHandle())
+      .WillRepeatedly(Return(&mock_session_handle));
+  EXPECT_CALL(*mock_contextual_tasks_service_,
+              SetUrlResourcesFromServer(task_id, _))
+      .Times(3);
+
+  ContextualTask task(task_id);
+  for (const auto& [url, opt_session_id] :
+       {std::pair<const char*, std::optional<SessionID>>{
+            "https://example.com/same", same_session_id},
+        {"https://example.com/cross", cross_session_id},
+        {"https://example.com/otr", otr_session_id},
+        {"https://example.com/collided", collided_session_id},
+        {"https://example.com/nullopt", std::nullopt},
+        {"https://example.com/invalid", SessionID::InvalidValue()},
+        {"https://example.com/closed", unmapped_session_id}}) {
+    UrlResource res{GURL(url), ResourceType::kWebpage};
+    res.title = url;
+    res.tab_id = opt_session_id;
+    res.has_chrome_tab_data = true;
+    task.AddUrlResource(res);
+  }
+
+  EXPECT_CALL(*mock_contextual_tasks_service_,
+              GetContextForTask(task_id, _, _, _))
+      .WillRepeatedly(
+          [&](const base::Uuid&, const std::set<ContextualTaskContextSource>&,
+              std::unique_ptr<ContextDecorationParams>,
+              base::OnceCallback<void(std::unique_ptr<ContextualTaskContext>)>
+                  callback) {
+            std::move(callback).Run(
+                std::make_unique<ContextualTaskContext>(task));
+          });
+
+  auto run_fetch_and_collect_ids = [&]() {
+    contextual_tasks_ui_->set_is_history_thread_loading(true);
+    std::vector<int32_t> restored_ui_ids;
+    EXPECT_CALL(*contextual_tasks_ui_, OnRestoredTabsFetched(_))
+        .WillOnce([&](std::vector<searchbox::mojom::TabInfoPtr> tabs) {
+          for (const auto& t : tabs) {
+            restored_ui_ids.push_back(t->tab_id);
+          }
+        });
+    page_handler_->OnWebviewMessage(serialized);
+    return restored_ui_ids;
+  };
+
+  // Regular profile resolves only `same_profile_tab`; live cross-profile, OTR,
+  // live-handle-collided, nullopt, and invalid IDs clamp to `NullValue`; only
+  // the genuinely unmapped closed session ID preserves its `SessionID`.
+  EXPECT_THAT(run_fetch_and_collect_ids(),
+              testing::ElementsAre(
+                  same_profile_tab.GetHandle().raw_value(),
+                  tabs::TabHandle::NullValue, tabs::TabHandle::NullValue,
+                  tabs::TabHandle::NullValue, tabs::TabHandle::NullValue,
+                  tabs::TabHandle::NullValue, unmapped_session_id.id()));
+
+  // Reverse direction: an OTR `ContextualTasksUI` resolves only `otr_tab` and
+  // clamps the regular-profile tab to `NullValue`.
+  EXPECT_CALL(*contextual_tasks_ui_, GetProfile())
+      .WillRepeatedly(Return(otr_profile));
+  EXPECT_THAT(run_fetch_and_collect_ids(),
+              testing::ElementsAre(
+                  tabs::TabHandle::NullValue, tabs::TabHandle::NullValue,
+                  otr_tab.GetHandle().raw_value(), tabs::TabHandle::NullValue,
+                  tabs::TabHandle::NullValue, tabs::TabHandle::NullValue,
+                  unmapped_session_id.id()));
+
+  // Null `GetProfile()` clamps every live-mapped tab to `NullValue`.
+  EXPECT_CALL(*contextual_tasks_ui_, GetProfile())
+      .WillRepeatedly(Return(nullptr));
+  EXPECT_THAT(run_fetch_and_collect_ids(),
+              testing::ElementsAre(
+                  tabs::TabHandle::NullValue, tabs::TabHandle::NullValue,
+                  tabs::TabHandle::NullValue, tabs::TabHandle::NullValue,
+                  tabs::TabHandle::NullValue, tabs::TabHandle::NullValue,
+                  unmapped_session_id.id()));
 }
 
 TEST_F(ContextualTasksPageHandlerTest,
