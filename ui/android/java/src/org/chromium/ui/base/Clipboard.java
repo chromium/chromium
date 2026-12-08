@@ -384,11 +384,13 @@ public class Clipboard {
      *
      * @param imageData The image data to be shared in |extension| format.
      * @param extension Image file extension which |imageData| encoded to.
+     * @return Whether an asynchronous write to the system clipboard was started.
      */
     @CalledByNative
     @VisibleForTesting
-    public void setImage(final byte[] imageData, final String extension) {
+    public boolean setImage(final byte[] imageData, final String extension) {
         Log.w(TAG, "Clipboard service isn't available");
+        return false;
     }
 
     /**
@@ -399,6 +401,15 @@ public class Clipboard {
     @CalledByNative
     public void setFilenames(final String[] uriList) {
         Log.w(TAG, "Clipboard service isn't available");
+    }
+
+    /**
+     * Gets the timestamp of the current primary clip on the Android clipboard, or {@link
+     * ClipboardUriMetadata#INVALID_TIMESTAMP} if no clip description is returned.
+     */
+    @CalledByNative
+    protected long getPrimaryClipTimestamp() {
+        return ClipboardUriMetadata.INVALID_TIMESTAMP;
     }
 
     /** Clears the Clipboard Primary clip. */
@@ -487,6 +498,11 @@ public class Clipboard {
         ClipboardJni.get().onPrimaryClipTimestampInvalidated(mNativeClipboard, timestamp);
     }
 
+    protected void notifyPrimaryClipUnavailable() {
+        if (mNativeClipboard == 0) return;
+        ClipboardJni.get().onPrimaryClipUnavailable(mNativeClipboard);
+    }
+
     protected void clearLocalOnlyFormats() {
         if (mNativeClipboard == 0) return;
         ClipboardJni.get().clearLocalOnlyFormats(mNativeClipboard);
@@ -507,6 +523,8 @@ public class Clipboard {
         void onPrimaryClipChanged(long nativeClipboardAndroid);
 
         void onPrimaryClipTimestampInvalidated(long nativeClipboardAndroid, long timestamp);
+
+        void onPrimaryClipUnavailable(long nativeClipboardAndroid);
 
         void clearLocalOnlyFormats(long nativeClipboardAndroid);
 

@@ -339,9 +339,17 @@ public class ClipboardImpl extends Clipboard
         return description.getTimestamp();
     }
 
+    @Override
+    protected long getPrimaryClipTimestamp() {
+        ClipDescription description = getPrimaryClipDescriptionNoException();
+        return description != null
+                ? description.getTimestamp()
+                : ClipboardUriMetadata.INVALID_TIMESTAMP;
+    }
+
     /**
-     * Returns the primary clip description, or null if unavailable. Reading can throw an uncaught
-     * exception that would crash the browser.
+     * Returns the primary clip description, or null if the clipboard is empty, access is blocked
+     * (e.g., unfocused app or OS DLP policy), or reading threw an exception.
      */
     private @Nullable ClipDescription getPrimaryClipDescriptionNoException() {
         try {
@@ -499,6 +507,8 @@ public class ClipboardImpl extends Clipboard
 
     @Override
     public boolean hasFilenames() {
+        if (getPrimaryClipDescriptionNoException() == null) return false;
+
         // getPrimaryClip() has been observed to throw unexpected exceptions for some devices (see
         // crbug/654802 and b/31501780)
         try {
@@ -649,6 +659,9 @@ public class ClipboardImpl extends Clipboard
 
     private void setImageUri(final Uri uri, boolean notifyOnSuccess, boolean isNativeWrite) {
         if (uri == null) {
+            if (isNativeWrite) {
+                onNativeImageClipWritten(ClipboardUriMetadata.INVALID_TIMESTAMP);
+            }
             showCopyToClipboardFailureMessage();
             return;
         }
@@ -692,14 +705,14 @@ public class ClipboardImpl extends Clipboard
         // timestamp. That is okay: if the timestamp is wrong here, we just keep the image
         // file (and, for native writes, local-only formats) until the next clipboard change.
         long imageTimestamp = getImageTimestamp();
-        if (clipWritten
-                && isNativeWrite
-                && imageTimestamp != ClipboardUriMetadata.INVALID_TIMESTAMP) {
+        if (isNativeWrite) {
             // The image clip lands asynchronously after CommitToAndroidClipboard() finished, so
             // its timestamp is newer than native's recorded write time. Record this clip as
             // native's own so onPrimaryClipChanged() and window focus checks do not mistake it
-            // for an external clipboard change.
-            onNativeImageClipWritten(imageTimestamp);
+            // for an external clipboard change, and clear the pending native write flag even if
+            // writing failed.
+            onNativeImageClipWritten(
+                    clipWritten ? imageTimestamp : ClipboardUriMetadata.INVALID_TIMESTAMP);
         }
 
         if (mImageFileProvider == null) {
@@ -711,11 +724,11 @@ public class ClipboardImpl extends Clipboard
     }
 
     @Override
-    public void setImage(final byte[] imageData, final String extension) {
-        if (mImageFileProvider == null) {
+    public boolean setImage(final byte[] imageData, final String extension) {
+        if (mImageFileProvider == null || imageData.length == 0) {
             // Since |mImageFileProvider| is set on very early on during process init, and if
             // setImage is called before the file provider is set, we can just drop it on the floor.
-            return;
+            return false;
         }
 
         mImageFileProvider.storeImageAndGenerateUri(
@@ -724,6 +737,7 @@ public class ClipboardImpl extends Clipboard
                 (Uri uri) -> {
                     setImageUri(uri, /* notifyOnSuccess= */ false, /* isNativeWrite= */ true);
                 });
+        return true;
     }
 
     @Override
@@ -940,7 +954,10 @@ public class ClipboardImpl extends Clipboard
 
     private void onPrimaryClipTimestampInvalidated() {
         ClipDescription clipDescription = getPrimaryClipDescriptionNoException();
-        if (clipDescription == null) return;
+        if (clipDescription == null) {
+            notifyPrimaryClipUnavailable();
+            return;
+        }
 
         long timestamp = clipDescription.getTimestamp();
         if (timestamp > getLastModifiedTimeMs()) {

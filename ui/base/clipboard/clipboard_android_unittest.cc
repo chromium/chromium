@@ -163,6 +163,78 @@ TEST_F(ClipboardAndroidTest, ClearLocalOnlyFormats) {
   EXPECT_EQ(u"", read_svg());
 }
 
+TEST_F(ClipboardAndroidTest, OnPrimaryClipUnavailableInvalidatesCache) {
+  clipboard_->Clear(ClipboardBuffer::kCopyPaste);
+  {
+    ScopedClipboardWriter writer(
+        ClipboardBuffer::kCopyPaste,
+        std::make_unique<DataTransferEndpoint>(GURL("https://example.com")));
+    SkBitmap bitmap;
+    bitmap.allocN32Pixels(1, 1);
+    writer.WriteImage(bitmap);
+  }
+  auto* android_clipboard = static_cast<ClipboardAndroid*>(clipboard_);
+  const auto seq_before =
+      clipboard_->GetSequenceNumber(ClipboardBuffer::kCopyPaste);
+
+  android_clipboard->OnPrimaryClipUnavailable();
+  const auto seq_after =
+      clipboard_->GetSequenceNumber(ClipboardBuffer::kCopyPaste);
+  EXPECT_NE(seq_before, seq_after);
+
+  // Empty read clears stale source metadata and keeps the cache out of date.
+  clipboard_->ReadText(ClipboardBuffer::kCopyPaste, /*data_dst=*/std::nullopt,
+                       base::DoNothing());
+  clipboard_->GetSource(
+      ClipboardBuffer::kCopyPaste,
+      base::BindLambdaForTesting([](std::optional<DataTransferEndpoint> src) {
+        EXPECT_FALSE(src.has_value());
+      }));
+  android_clipboard->OnPrimaryClipUnavailable();
+  EXPECT_EQ(seq_after,
+            clipboard_->GetSequenceNumber(ClipboardBuffer::kCopyPaste));
+}
+
+TEST_F(ClipboardAndroidTest, OnPrimaryClipUnavailablePreservesSvg) {
+  {
+    ScopedClipboardWriter writer(ClipboardBuffer::kCopyPaste);
+    writer.WriteSvg(u"<svg></svg>");
+  }
+  static_cast<ClipboardAndroid*>(clipboard_)->OnPrimaryClipUnavailable();
+  std::u16string svg;
+  clipboard_->ReadSvg(
+      ClipboardBuffer::kCopyPaste, /*data_dst=*/std::nullopt,
+      base::BindLambdaForTesting([&](std::u16string s) { svg = s; }));
+  EXPECT_EQ(u"<svg></svg>", svg);
+}
+
+TEST_F(ClipboardAndroidTest, OnNativeImageClipWrittenFailureInvalidatesCache) {
+  clipboard_->Clear(ClipboardBuffer::kCopyPaste);
+  {
+    ScopedClipboardWriter writer(
+        ClipboardBuffer::kCopyPaste,
+        std::make_unique<DataTransferEndpoint>(GURL("https://example.com")));
+    SkBitmap bitmap;
+    bitmap.allocN32Pixels(1, 1);
+    writer.WriteImage(bitmap);
+  }
+  static_cast<ClipboardAndroid*>(clipboard_)
+      ->OnNativeImageClipWritten(/*j_timestamp_ms=*/0);
+
+  clipboard_->GetAllAvailableFormats(
+      ClipboardBuffer::kCopyPaste, /*data_dst=*/std::nullopt,
+      base::BindLambdaForTesting([](base::flat_set<ClipboardFormatType> fmts) {
+        EXPECT_FALSE(fmts.contains(ClipboardFormatType::PngType()));
+      }));
+  clipboard_->ReadText(ClipboardBuffer::kCopyPaste, /*data_dst=*/std::nullopt,
+                       base::DoNothing());
+  clipboard_->GetSource(
+      ClipboardBuffer::kCopyPaste,
+      base::BindLambdaForTesting([](std::optional<DataTransferEndpoint> src) {
+        EXPECT_FALSE(src.has_value());
+      }));
+}
+
 TEST_F(ClipboardAndroidTest, ReentrantReadInsideGetSourceCallback) {
   const ClipboardFormatType test_format =
       ClipboardFormatType::CustomPlatformType("chromium/x-test-token");

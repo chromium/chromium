@@ -365,6 +365,8 @@ public class ClipboardTest {
 
         ClipData clipData = ClipData.newPlainText("label", "text");
         when(mMockClipboardManager.getPrimaryClip()).thenReturn(clipData);
+        when(mMockClipboardManager.getPrimaryClipDescription())
+                .thenReturn(clipData.getDescription());
         assertFalse(clipboard.hasFilenames());
         assertEquals(0, clipboard.getFilenames().length);
 
@@ -373,6 +375,8 @@ public class ClipboardTest {
         registerMockFileUri(file1);
         clipData = ClipData.newUri(cr, "label", Uri.parse(file1));
         when(mMockClipboardManager.getPrimaryClip()).thenReturn(clipData);
+        when(mMockClipboardManager.getPrimaryClipDescription())
+                .thenReturn(clipData.getDescription());
         assertTrue(clipboard.hasFilenames());
         String[][] filenames = clipboard.getFilenames();
         assertEquals(1, filenames.length);
@@ -382,6 +386,8 @@ public class ClipboardTest {
 
         clipData = createTwoFilesClipData();
         when(mMockClipboardManager.getPrimaryClip()).thenReturn(clipData);
+        when(mMockClipboardManager.getPrimaryClipDescription())
+                .thenReturn(clipData.getDescription());
         assertTrue(clipboard.hasFilenames());
         assertTwoFilesReturned(clipboard.getFilenames());
     }
@@ -394,6 +400,8 @@ public class ClipboardTest {
 
         ClipData clipData = createTwoFilesClipData();
         when(mMockClipboardManager.getPrimaryClip()).thenReturn(clipData);
+        when(mMockClipboardManager.getPrimaryClipDescription())
+                .thenReturn(clipData.getDescription());
 
         // Allowed.
         ProviderInfo otherAppInfo = createProviderInfo("com.other.app", Process.myUid() + 1);

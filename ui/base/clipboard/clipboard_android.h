@@ -45,6 +45,13 @@ class ClipboardAndroid : public Clipboard {
   void OnPrimaryClipTimestampInvalidated(JNIEnv* env,
                                          const int64_t j_timestamp_ms);
 
+  // Called by Java on window focus regain when `getPrimaryClipDescription()`
+  // returns null (e.g. cleared OS clipboard or Android OS DLP pre-check).
+  // Lazily marks the local clipboard cache out of date without reading the
+  // system clipboard or notifying `ClipboardMonitor`.
+  COMPONENT_EXPORT(UI_BASE_CLIPBOARD)
+  void OnPrimaryClipUnavailable();
+
   // Drops formats cached only in `ClipboardMap` (those without an Android
   // clipboard representation, such as SVG or source URL) when a newer clip
   // replaces the native clipboard's last write.

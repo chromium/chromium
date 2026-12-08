@@ -144,6 +144,7 @@ class ClipboardMap {
       ClipboardBuffer buffer);
   void OnPrimaryClipboardChanged();
   void OnPrimaryClipTimestampInvalidated(base::Time timestamp);
+  void OnPrimaryClipUnavailable();
   void ClearLocalOnlyFormats();
   void OnNativeImageClipWritten(base::Time timestamp);
   void Set(const ClipboardFormatType& format, std::string_view data);
@@ -187,9 +188,11 @@ class ClipboardMap {
   // Whether the Android clipboard carries custom web data, checked without
   // reading the clip data itself.
   bool HasCustomClipData(JNIEnv* env);
+  void EraseLocalOnlyFormatsLocked() EXCLUSIVE_LOCKS_REQUIRED(lock_);
 
   std::map<ClipboardFormatType, std::string> map_ GUARDED_BY(lock_);
   bool data_source_off_the_record_ GUARDED_BY(lock_) = false;
+  bool has_pending_native_image_write_ GUARDED_BY(lock_) = false;
   MapState map_state_ = MapState::kOutOfDate;
   bool has_test_custom_data_ = false;
   std::optional<std::string> test_custom_data_;
@@ -381,16 +384,33 @@ void ClipboardMap::OnPrimaryClipTimestampInvalidated(base::Time timestamp) {
   map_state_ = MapState::kOutOfDate;
 }
 
-void ClipboardMap::ClearLocalOnlyFormats() {
+void ClipboardMap::OnPrimaryClipUnavailable() {
   base::AutoLock lock(lock_);
+  if (map_state_ == MapState::kUpToDate) {
+    sequence_number_ = ClipboardSequenceNumberToken();
+    map_state_ = MapState::kOutOfDate;
+  }
+}
+
+void ClipboardMap::EraseLocalOnlyFormatsLocked() {
   std::erase_if(map_, [](const auto& entry) {
     return !IsAndroidBackedFormat(entry.first);
   });
   data_source_off_the_record_ = false;
+  has_pending_native_image_write_ = false;
+}
+
+void ClipboardMap::ClearLocalOnlyFormats() {
+  base::AutoLock lock(lock_);
+  EraseLocalOnlyFormatsLocked();
 }
 
 void ClipboardMap::OnNativeImageClipWritten(base::Time timestamp) {
-  UpdateLastModifiedTime(std::max(last_modified_time_, timestamp));
+  base::AutoLock lock(lock_);
+  has_pending_native_image_write_ = false;
+  if (!timestamp.is_null()) {
+    UpdateLastModifiedTime(std::max(last_modified_time_, timestamp));
+  }
   map_state_ = MapState::kOutOfDate;
 }
 
@@ -416,6 +436,7 @@ void ClipboardMap::CommitToAndroidClipboard(GURL data_source,
   JNIEnv* env = AttachCurrentThread();
   base::AutoLock lock(lock_);
 
+  has_pending_native_image_write_ = false;
   bool add_data_source = data_source.is_valid();
   if (mark_password_data_ &&
       map_.contains(ClipboardFormatType::PlainTextType())) {
@@ -434,8 +455,8 @@ void ClipboardMap::CommitToAndroidClipboard(GURL data_source,
         ConvertUTF8ToJavaString(env, kPngExtension);
     CHECK(image_data.obj(), base::NotFatalUntil::M163);
     // TODO(crbug.com/40187527) In unit tests, `jimageuri` is empty.
-    Java_Clipboard_setImage(env, clipboard_manager_, image_data,
-                            image_extension);
+    has_pending_native_image_write_ = Java_Clipboard_setImage(
+        env, clipboard_manager_, image_data, image_extension);
     ScopedJavaLocalRef<jstring> jimageuri =
         Java_Clipboard_getImageUriString(env, clipboard_manager_);
     JNI_Clipboard_AddMapEntry(env, &map_, ClipboardFormatType::BitmapType(),
@@ -511,6 +532,7 @@ void ClipboardMap::Clear() {
   base::AutoLock lock(lock_);
   map_.clear();
   data_source_off_the_record_ = false;
+  has_pending_native_image_write_ = false;
   filenames_.clear();
   Java_Clipboard_clear(env, clipboard_manager_);
   map_state_ = MapState::kUpToDate;
@@ -547,14 +569,16 @@ void ClipboardMap::SetLastModifiedTimeWithoutRunningCallback(base::Time time) {
 void ClipboardMap::UpdateLastModifiedTime(base::Time time) {
   last_modified_time_ = time;
   // |modified_cb_| may be null in tests.
-  if (modified_cb_)
+  if (modified_cb_) {
     modified_cb_.Run(time);
+  }
 }
 
 void ClipboardMap::UpdateFromAndroidClipboard() {
   CHECK_NE(MapState::kPreparingCommit, map_state_, base::NotFatalUntil::M163);
-  if (map_state_ == MapState::kUpToDate)
+  if (map_state_ == MapState::kUpToDate) {
     return;
+  }
 
   // Fetch the current Android clipboard state.
   lock_.AssertAcquired();
@@ -590,6 +614,30 @@ void ClipboardMap::UpdateFromAndroidClipboard() {
   map_.erase(ClipboardFormatType::PngType());
 
   ReadWebCustomData(env);
+
+  const bool has_android_data =
+      !filenames_.empty() || std::ranges::any_of(map_, [](const auto& entry) {
+        return IsAndroidBackedFormat(entry.first);
+      });
+
+  if (!has_android_data) {
+    // If `InternalSourceUrlType()` is present while Android returned no data,
+    // the prior Android-backed clip was cleared or blocked, so drop its stale
+    // local-only metadata unless an async native image write is still in
+    // flight.
+    if (!has_pending_native_image_write_ &&
+        map_.contains(ClipboardFormatType::InternalSourceUrlType())) {
+      EraseLocalOnlyFormatsLocked();
+    }
+    return;
+  }
+
+  const int64_t clip_timestamp_ms =
+      Java_Clipboard_getPrimaryClipTimestamp(env, clipboard_manager_);
+  if (clip_timestamp_ms > 0 && base::Time::FromMillisecondsSinceUnixEpoch(
+                                   clip_timestamp_ms) > last_modified_time_) {
+    EraseLocalOnlyFormatsLocked();
+  }
 
   map_state_ = MapState::kUpToDate;
 }
@@ -671,13 +719,19 @@ void ClipboardAndroid::OnPrimaryClipTimestampInvalidated(
   }
 }
 
+void ClipboardAndroid::OnPrimaryClipUnavailable() {
+  GetClipboardMap().OnPrimaryClipUnavailable();
+}
+
 void ClipboardAndroid::ClearLocalOnlyFormats() {
   GetClipboardMap().ClearLocalOnlyFormats();
 }
 
 void ClipboardAndroid::OnNativeImageClipWritten(int64_t j_timestamp_ms) {
   GetClipboardMap().OnNativeImageClipWritten(
-      base::Time::FromMillisecondsSinceUnixEpoch(j_timestamp_ms));
+      j_timestamp_ms > 0
+          ? base::Time::FromMillisecondsSinceUnixEpoch(j_timestamp_ms)
+          : base::Time());
 }
 
 int64_t ClipboardAndroid::GetLastModifiedTimeToJavaTime(JNIEnv* env) {
@@ -798,8 +852,8 @@ void ClipboardAndroid::ReadAvailableTypes(
   auto combine_types_callback = base::BindOnce(
       [](ReadAvailableTypesCallback callback,
          std::vector<std::u16string> types) {
-        // Add custom types from the system clipboard to enable pasting of custom
-        // types.
+        // Add custom types from the system clipboard to enable pasting of
+        // custom types.
         std::vector<std::u16string> custom_types =
             GetClipboardMap().GetCustomTypes();
         for (const auto& type : custom_types) {

@@ -6,6 +6,7 @@ package org.chromium.ui.base;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.clearInvocations;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -226,6 +227,24 @@ public class ClipboardAndroidTest {
         verify(mMockClipboardNatives).clearLocalOnlyFormats(nativeClipboard);
         verify(mMockClipboardNatives)
                 .onPrimaryClipTimestampInvalidated(nativeClipboard, lastModifiedMs + 100000);
+    }
+
+    @Test
+    @SmallTest
+    @UiThreadTest
+    public void windowFocusGainWithNullClipDescriptionNotifiesUnavailable() {
+        ClipboardJni.setInstanceForTesting(mMockClipboardNatives);
+        long nativeClipboard = 0x1234L;
+        ClipboardImpl clipboard = new ClipboardImpl(mMockClipboardManager);
+        clipboard.setNativePtr(nativeClipboard);
+
+        when(mMockClipboardManager.getPrimaryClipDescription()).thenReturn(null);
+        clipboard.onWindowFocusChanged(true);
+
+        verify(mMockClipboardNatives).onPrimaryClipUnavailable(nativeClipboard);
+        verify(mMockClipboardNatives, never())
+                .onPrimaryClipTimestampInvalidated(anyLong(), anyLong());
+        verify(mMockClipboardNatives, never()).clearLocalOnlyFormats(nativeClipboard);
     }
 
     @Test
