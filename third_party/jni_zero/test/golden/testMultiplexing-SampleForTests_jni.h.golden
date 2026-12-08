@@ -1123,9 +1123,9 @@ inline ::jni_zero::ScopedJavaLocalRef<jobject> Java_SampleForTests_Constructor(
 
 inline ::jni_zero::ScopedJavaLocalRef<jobject> Java_SampleForTests_addStructA(
     JNIEnv* env,
-    const ::jni_zero::JavaRef<jobject>& obj,
-    const ::jni_zero::JavaRef<jobject>& a,
-    const ::jni_zero::JavaRef<jobject>& b) {
+    ::jni_zero::JavaRef<jobject> obj,
+    ::jni_zero::JavaRef<jobject> a,
+    ::jni_zero::JavaRef<jobject> b) {
   auto _ret = ::JniWeak_org_jni_1zero_SampleForTests_addStructA__SampleForTests_InnerStructA__ImportsTinySample(
       env,
       obj.obj(),
@@ -1136,8 +1136,8 @@ inline ::jni_zero::ScopedJavaLocalRef<jobject> Java_SampleForTests_addStructA(
 
 inline ::jni_zero::ScopedJavaLocalRef<jclass> Java_SampleForTests_getClass(
     JNIEnv* env,
-    const ::jni_zero::JavaRef<jobject>& obj,
-    const ::jni_zero::JavaRef<jclass>& arg0) {
+    ::jni_zero::JavaRef<jobject> obj,
+    ::jni_zero::JavaRef<jclass> arg0) {
   auto _ret = ::JniWeak_org_jni_1zero_SampleForTests_getClass__Class(env, obj.obj(), arg0.obj());
   jclass _ret2 = static_cast<jclass>(_ret);
   return ::jni_zero::ScopedJavaLocalRef<jclass>::Adopt(env, _ret2);
@@ -1145,7 +1145,7 @@ inline ::jni_zero::ScopedJavaLocalRef<jclass> Java_SampleForTests_getClass(
 
 inline std::string Java_SampleForTests_getFirstString(
     JNIEnv* env,
-    const ::jni_zero::JavaRef<jobject>& obj,
+    ::jni_zero::JavaRef<jobject> obj,
     std::vector<const char*> const& array,
     const char* const& finalArg) {
   jni_zero::ScopedJavaLocalRef<jobject> converted_array = jni_zero::ToJniArray(
@@ -1167,8 +1167,8 @@ inline std::string Java_SampleForTests_getFirstString(
 
 inline ::jni_zero::ScopedJavaLocalRef<jthrowable> Java_SampleForTests_getThrowable(
     JNIEnv* env,
-    const ::jni_zero::JavaRef<jobject>& obj,
-    const ::jni_zero::JavaRef<jthrowable>& arg0) {
+    ::jni_zero::JavaRef<jobject> obj,
+    ::jni_zero::JavaRef<jthrowable> arg0) {
   auto _ret = ::JniWeak_org_jni_1zero_SampleForTests_getThrowable__Throwable(
       env,
       obj.obj(),
@@ -1179,13 +1179,13 @@ inline ::jni_zero::ScopedJavaLocalRef<jthrowable> Java_SampleForTests_getThrowab
 
 inline void Java_SampleForTests_iterateAndDoSomething(
     JNIEnv* env,
-    const ::jni_zero::JavaRef<jobject>& obj) {
+    ::jni_zero::JavaRef<jobject> obj) {
   ::JniWeak_org_jni_1zero_SampleForTests_iterateAndDoSomething(env, obj.obj());
 }
 
 inline int32_t Java_SampleForTests_javaMethod(
     JNIEnv* env,
-    const ::jni_zero::JavaRef<jobject>& obj,
+    ::jni_zero::JavaRef<jobject> obj,
     JniIntWrapper _jcaller,
     JniIntWrapper ret) {
   auto _ret = ::JniWeak_org_jni_1zero_SampleForTests_javaMethod__int__int(
@@ -1198,7 +1198,7 @@ inline int32_t Java_SampleForTests_javaMethod(
 
 inline std::vector<int32_t> Java_SampleForTests_jniTypesAndAnnotations(
     JNIEnv* env,
-    const ::jni_zero::JavaRef<jobject>& obj,
+    ::jni_zero::JavaRef<jobject> obj,
     MyEnum foo,
     std::vector<int32_t> const& bar,
     JniIntWrapper baz,
@@ -1222,13 +1222,13 @@ inline std::vector<int32_t> Java_SampleForTests_jniTypesAndAnnotations(
 
 inline void Java_SampleForTests_methodThatThrowsException(
     JNIEnv* env,
-    const ::jni_zero::JavaRef<jobject>& obj) {
+    ::jni_zero::JavaRef<jobject> obj) {
   ::JniWeak_org_jni_1zero_SampleForTests_methodThatThrowsException(env, obj.obj());
 }
 
 inline bool Java_SampleForTests_methodWithAnnotationParamAssignment(
     JNIEnv* env,
-    const ::jni_zero::JavaRef<jobject>& obj) {
+    ::jni_zero::JavaRef<jobject> obj) {
   auto _ret = ::JniWeak_org_jni_1zero_SampleForTests_methodWithAnnotationParamAssignment(
       env,
       obj.obj());
@@ -1237,9 +1237,9 @@ inline bool Java_SampleForTests_methodWithAnnotationParamAssignment(
 
 inline void Java_SampleForTests_methodWithGenericParams(
     JNIEnv* env,
-    const ::jni_zero::JavaRef<jobject>& obj,
-    const ::jni_zero::JavaRef<jobject>& _env,
-    const ::jni_zero::JavaRef<jobject>& bar) {
+    ::jni_zero::JavaRef<jobject> obj,
+    ::jni_zero::JavaRef<jobject> _env,
+    ::jni_zero::JavaRef<jobject> bar) {
   ::JniWeak_org_jni_1zero_SampleForTests_methodWithGenericParams__Map__LinkedList(
       env,
       obj.obj(),
@@ -1249,7 +1249,7 @@ inline void Java_SampleForTests_methodWithGenericParams(
 
 inline void Java_SampleForTests_packagePrivateJavaMethod(
     JNIEnv* env,
-    const ::jni_zero::JavaRef<jobject>& obj) {
+    ::jni_zero::JavaRef<jobject> obj) {
   ::JniWeak_org_jni_1zero_SampleForTests_packagePrivateJavaMethod(env, obj.obj());
 }
 
@@ -1331,7 +1331,7 @@ inline ::jni_zero::ScopedJavaLocalRef<jobject> Java_InnerStructA_create(
     JNIEnv* env,
     int64_t l,
     JniIntWrapper i,
-    const ::jni_zero::JavaRef<jstring>& s) {
+    ::jni_zero::JavaRef<jstring> s) {
   auto _ret = ::JniWeak_org_jni_1zero_SampleForTests_00024InnerStructA_create__long__int__String(
       env,
       l,
@@ -1340,14 +1340,14 @@ inline ::jni_zero::ScopedJavaLocalRef<jobject> Java_InnerStructA_create(
   return ::jni_zero::ScopedJavaLocalRef<jobject>::Adopt(env, _ret);
 }
 
-inline int64_t Java_InnerStructB_getKey(JNIEnv* env, const ::jni_zero::JavaRef<jobject>& obj) {
+inline int64_t Java_InnerStructB_getKey(JNIEnv* env, ::jni_zero::JavaRef<jobject> obj) {
   auto _ret = ::JniWeak_org_jni_1zero_SampleForTests_00024InnerStructB_getKey(env, obj.obj());
   return _ret;
 }
 
 inline ::jni_zero::ScopedJavaLocalRef<jstring> Java_InnerStructB_getValue(
     JNIEnv* env,
-    const ::jni_zero::JavaRef<jobject>& obj) {
+    ::jni_zero::JavaRef<jobject> obj) {
   auto _ret = ::JniWeak_org_jni_1zero_SampleForTests_00024InnerStructB_getValue(env, obj.obj());
   jstring _ret2 = static_cast<jstring>(_ret);
   return ::jni_zero::ScopedJavaLocalRef<jstring>::Adopt(env, _ret2);
@@ -1467,16 +1467,14 @@ class _CalledByNatives<::org::jni_zero::JSampleForTests> {
   }
   ::jni_zero::ScopedJavaLocalRef<::org::jni_zero::JSampleForTests_InnerStructA> addStructA(
       JNIEnv* env,
-      const ::jni_zero::JavaRef<::org::jni_zero::JSampleForTests_InnerStructA>& a,
-      const ::jni_zero::JavaRef<::org::jni_zero::extrapackage::JImportsTinySample>& b) const {
+      ::jni_zero::JavaRef<::org::jni_zero::JSampleForTests_InnerStructA> a,
+      ::jni_zero::JavaRef<::org::jni_zero::extrapackage::JImportsTinySample> b) const {
     auto this_obj = reinterpret_cast<const ::jni_zero::JavaRef<::org::jni_zero::JSampleForTests>*>(this);
     return Java_SampleForTests_addStructA(env, *this_obj, a, b)
         .As<::org::jni_zero::JSampleForTests_InnerStructA>();
   }
 
-  ::jni_zero::ScopedJavaLocalRef<jclass> getClass(
-      JNIEnv* env,
-      const ::jni_zero::JavaRef<jclass>& arg0) const {
+  ::jni_zero::ScopedJavaLocalRef<jclass> getClass(JNIEnv* env, ::jni_zero::JavaRef<jclass> arg0) const {
     auto this_obj = reinterpret_cast<const ::jni_zero::JavaRef<::org::jni_zero::JSampleForTests>*>(this);
     return Java_SampleForTests_getClass(env, *this_obj, arg0);
   }
@@ -1495,7 +1493,7 @@ class _CalledByNatives<::org::jni_zero::JSampleForTests> {
 
   ::jni_zero::ScopedJavaLocalRef<jthrowable> getThrowable(
       JNIEnv* env,
-      const ::jni_zero::JavaRef<jthrowable>& arg0) const {
+      ::jni_zero::JavaRef<jthrowable> arg0) const {
     auto this_obj = reinterpret_cast<const ::jni_zero::JavaRef<::org::jni_zero::JSampleForTests>*>(this);
     return Java_SampleForTests_getThrowable(env, *this_obj, arg0);
   }
@@ -1538,8 +1536,8 @@ class _CalledByNatives<::org::jni_zero::JSampleForTests> {
 
   void methodWithGenericParams(
       JNIEnv* env,
-      const ::jni_zero::JavaRef<::java::util::JMap<jstring, ::java::util::JMap<jstring, jstring>>>& _env,
-      const ::jni_zero::JavaRef<::java::util::JLinkedList<::java::lang::JInteger>>& bar) const {
+      ::jni_zero::JavaRef<::java::util::JMap<jstring, ::java::util::JMap<jstring, jstring>>> _env,
+      ::jni_zero::JavaRef<::java::util::JLinkedList<::java::lang::JInteger>> bar) const {
     auto this_obj = reinterpret_cast<const ::jni_zero::JavaRef<::org::jni_zero::JSampleForTests>*>(this);
     Java_SampleForTests_methodWithGenericParams(env, *this_obj, _env, bar);
   }
@@ -1558,7 +1556,7 @@ class _CalledByNativesStatics<::org::jni_zero::JSampleForTests_InnerStructA> {
       JNIEnv* env,
       int64_t l,
       JniIntWrapper i,
-      const ::jni_zero::JavaRef<jstring>& s) {
+      ::jni_zero::JavaRef<jstring> s) {
     return Java_InnerStructA_create(env, l, i, s)
         .As<::org::jni_zero::JSampleForTests_InnerStructA>();
   }

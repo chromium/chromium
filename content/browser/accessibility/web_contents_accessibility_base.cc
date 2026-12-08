@@ -543,10 +543,10 @@ ScopedJavaLocalRef<jobject> ToJavaRangesMap(
     const std::optional<absl::flat_hash_map<CppKeyType, RangePairs>>&
         text_style_map,
     void (*SetJavaMapValue)(JNIEnv*,
-                            const jni_zero::JavaRef<jobject>&,
+                            jni_zero::JavaRef<jobject>,
                             JniWrapperType,
-                            const jni_zero::JavaRef<jintArray>&,
-                            const jni_zero::JavaRef<jintArray>&),
+                            jni_zero::JavaRef<jintArray>,
+                            jni_zero::JavaRef<jintArray>),
     base::RepeatingCallback<JavaType(CppConstructableType)> to_java_map_key,
     int* ranges_count) {
   if (!text_style_map) {

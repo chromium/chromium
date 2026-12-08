@@ -29,10 +29,10 @@ class HidChooserDialogAndroid : public permissions::ChooserController::View {
   using CreateJavaDialogCallback =
       base::OnceCallback<base::android::ScopedJavaLocalRef<jobject>(
           JNIEnv*,
-          const base::android::JavaRef<jobject>&,
+          base::android::JavaRef<jobject>,
           const std::u16string&,
           JniIntWrapper,
-          const base::android::JavaRef<jobject>&,
+          base::android::JavaRef<jobject>,
           jni_zero::JniRawPtr<HidChooserDialogAndroid>)>;
 
   // Creates and shows the dialog. Returns a OnceClosure that can be called to

@@ -133,7 +133,7 @@ static ::jni_zero::ScopedJavaLocalRef<jobject> Java_SampleGenerics_Constructor__
 
 static ::jni_zero::ScopedJavaLocalRef<jobject> Java_SampleGenerics_Constructor__T2(
     JNIEnv* env,
-    const ::jni_zero::JavaRef<jobject>& mustMergeGenerics) {
+    ::jni_zero::JavaRef<jobject> mustMergeGenerics) {
   static std::atomic<jmethodID> cached_method_id(nullptr);
   jclass clazz = org_jni_1zero_SampleGenerics_clazz(env);
   CHECK_CLAZZ(env, clazz, clazz, nullptr);
@@ -150,8 +150,8 @@ static ::jni_zero::ScopedJavaLocalRef<jobject> Java_SampleGenerics_Constructor__
 
 static ::jni_zero::ScopedJavaLocalRef<jobject> Java_SampleGenerics_someMethod(
     JNIEnv* env,
-    const ::jni_zero::JavaRef<jobject>& obj,
-    const ::jni_zero::JavaRef<jobject>& someArg) {
+    ::jni_zero::JavaRef<jobject> obj,
+    ::jni_zero::JavaRef<jobject> someArg) {
   static std::atomic<jmethodID> cached_method_id(nullptr);
   jclass clazz = org_jni_1zero_SampleGenerics_clazz(env);
   CHECK_CLAZZ(env, obj.obj(), clazz, nullptr);
@@ -189,7 +189,7 @@ class _CalledByNativesStatics<::org::jni_zero::JSampleGenerics<jobject>> {
   template <typename T, typename T2>
   static ::jni_zero::ScopedJavaLocalRef<::org::jni_zero::JSampleGenerics<T>> New(
       JNIEnv* env,
-      const ::jni_zero::JavaRef<T2>& mustMergeGenerics) {
+      ::jni_zero::JavaRef<T2> mustMergeGenerics) {
     return Java_SampleGenerics_Constructor__T2(env, mustMergeGenerics)
         .template As<::org::jni_zero::JSampleGenerics<T>>();
   }
@@ -199,7 +199,7 @@ class _CalledByNativesStatics<::org::jni_zero::JSampleGenerics<jobject>> {
 template <typename T>
 class _CalledByNatives<::org::jni_zero::JSampleGenerics<T>> {
   public:
-  ::jni_zero::ScopedJavaLocalRef<T> someMethod(JNIEnv* env, const ::jni_zero::JavaRef<T>& someArg) const {
+  ::jni_zero::ScopedJavaLocalRef<T> someMethod(JNIEnv* env, ::jni_zero::JavaRef<T> someArg) const {
     auto this_obj = reinterpret_cast<const ::jni_zero::JavaRef<::org::jni_zero::JSampleGenerics<T>>*>(this);
     return Java_SampleGenerics_someMethod(env, *this_obj, someArg)
         .template As<T>();

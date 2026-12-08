@@ -306,9 +306,7 @@ static ::jni_zero::ScopedJavaLocalRef<jobject> Java_SampleForKotlinTests_Constru
   return ::jni_zero::ScopedJavaLocalRef<jobject>::Adopt(env, _ret);
 }
 
-static int32_t Java_SampleForKotlinTests_getCount(
-    JNIEnv* env,
-    const ::jni_zero::JavaRef<jobject>& obj) {
+static int32_t Java_SampleForKotlinTests_getCount(JNIEnv* env, ::jni_zero::JavaRef<jobject> obj) {
   static std::atomic<jmethodID> cached_method_id(nullptr);
   jclass clazz = org_jni_1zero_SampleForKotlinTests_clazz(env);
   CHECK_CLAZZ(env, obj.obj(), clazz, 0);
@@ -325,9 +323,9 @@ static int32_t Java_SampleForKotlinTests_getCount(
 
 static bool Java_SampleForKotlinTests_onEvent(
     JNIEnv* env,
-    const ::jni_zero::JavaRef<jobject>& obj,
+    ::jni_zero::JavaRef<jobject> obj,
     JniIntWrapper code,
-    const ::jni_zero::JavaRef<jstring>& message) {
+    ::jni_zero::JavaRef<jstring> message) {
   static std::atomic<jmethodID> cached_method_id(nullptr);
   jclass clazz = org_jni_1zero_SampleForKotlinTests_clazz(env);
   CHECK_CLAZZ(env, obj.obj(), clazz, false);
@@ -399,7 +397,7 @@ class _CalledByNatives<::org::jni_zero::JSampleForKotlinTests> {
     return Java_SampleForKotlinTests_getCount(env, *this_obj);
   }
 
-  bool onEvent(JNIEnv* env, JniIntWrapper code, const ::jni_zero::JavaRef<jstring>& message) const {
+  bool onEvent(JNIEnv* env, JniIntWrapper code, ::jni_zero::JavaRef<jstring> message) const {
     auto this_obj = reinterpret_cast<const ::jni_zero::JavaRef<::org::jni_zero::JSampleForKotlinTests>*>(this);
     return Java_SampleForKotlinTests_onEvent(env, *this_obj, code, message);
   }

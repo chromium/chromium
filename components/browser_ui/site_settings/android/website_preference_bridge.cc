@@ -195,13 +195,12 @@ ScopedJavaLocalRef<jstring> ConvertOriginToJavaString(
   }
 }
 
-typedef void (*InfoListInsertionFunction)(
-    JNIEnv*,
-    JniIntWrapper,
-    const base::android::JavaRef<jobject>&,
-    const base::android::JavaRef<jstring>&,
-    const base::android::JavaRef<jstring>&,
-    bool);
+typedef void (*InfoListInsertionFunction)(JNIEnv*,
+                                          JniIntWrapper,
+                                          base::android::JavaRef<jobject>,
+                                          base::android::JavaRef<jstring>,
+                                          base::android::JavaRef<jstring>,
+                                          bool);
 
 void GetOrigins(JNIEnv* env,
                 const JavaRef<jobject>& jbrowser_context_handle,

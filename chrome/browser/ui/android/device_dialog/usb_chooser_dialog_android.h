@@ -29,10 +29,10 @@ class UsbChooserDialogAndroid : public permissions::ChooserController::View {
   using CreateJavaDialogCallback =
       base::OnceCallback<base::android::ScopedJavaLocalRef<jobject>(
           JNIEnv*,
-          const base::android::JavaRef<jobject>&,
+          base::android::JavaRef<jobject>,
           const std::u16string&,
           JniIntWrapper,
-          const base::android::JavaRef<jobject>&,
+          base::android::JavaRef<jobject>,
           jni_zero::JniRawPtr<UsbChooserDialogAndroid>)>;
 
   // Creates and shows the dialog. Will return nullptr if the dialog was not

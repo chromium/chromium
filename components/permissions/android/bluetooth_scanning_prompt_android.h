@@ -27,10 +27,10 @@ class BluetoothScanningPromptAndroid : public content::BluetoothScanningPrompt {
   using CreateJavaDialogCallback =
       base::OnceCallback<base::android::ScopedJavaLocalRef<jobject>(
           JNIEnv*,
-          const base::android::JavaRef<jobject>&,
+          base::android::JavaRef<jobject>,
           const std::u16string&,
           JniIntWrapper,
-          const base::android::JavaRef<jobject>&,
+          base::android::JavaRef<jobject>,
           jni_zero::JniRawPtr<BluetoothScanningPromptAndroid>)>;
 
   BluetoothScanningPromptAndroid(

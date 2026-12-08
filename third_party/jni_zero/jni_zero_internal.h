@@ -7,7 +7,9 @@
 
 #include <jni.h>
 
+#include <cstdarg>
 #include <cstdint>
+#include <type_traits>
 #include <utility>  // for std::forward
 
 #include "third_party/jni_zero/compiler_specific.h"
@@ -233,6 +235,53 @@ class JniJavaCallContext {
   jclass clazz_;
   jmethodID method_id_;
 };
+
+// Combines JniJavaCallContext::InitMuxed, env->Call*MethodV, and
+// ~JniJavaCallContext into a single out-of-line variadic helper per JNI return
+// type. This avoids allocating JniJavaCallContext and spilling arguments across
+// InitMuxed at every @CalledByNative call site.
+// |index| is uint32_t (not uint16_t) because passing a promoted type as the
+// last fixed parameter before `...` is UB under va_start (-Wvarargs).
+template <bool checked, auto CallFn>
+JNI_ZERO_NEVER_INLINE auto CallInstanceMethodMuxed(JNIEnv* env,
+                                                   jobject obj,
+                                                   uint32_t index,
+                                                   ...) {
+  JniJavaCallContext<checked> call_context;
+  call_context.template InitMuxed<MethodID::TYPE_INSTANCE>(
+      env, static_cast<uint16_t>(index));
+  va_list args;
+  va_start(args, index);
+  if constexpr (std::is_void_v<decltype((env->*CallFn)(
+                    obj, call_context.method_id(), args))>) {
+    (env->*CallFn)(obj, call_context.method_id(), args);
+    va_end(args);
+  } else {
+    auto ret = (env->*CallFn)(obj, call_context.method_id(), args);
+    va_end(args);
+    return ret;
+  }
+}
+
+template <bool checked, MethodID::Type type, auto CallFn>
+JNI_ZERO_NEVER_INLINE auto CallStaticMethodMuxed(JNIEnv* env,
+                                                 uint32_t index,
+                                                 ...) {
+  JniJavaCallContext<checked> call_context;
+  call_context.template InitMuxed<type>(env, static_cast<uint16_t>(index));
+  va_list args;
+  va_start(args, index);
+  if constexpr (std::is_void_v<decltype((env->*CallFn)(
+                    call_context.clazz(), call_context.method_id(), args))>) {
+    (env->*CallFn)(call_context.clazz(), call_context.method_id(), args);
+    va_end(args);
+  } else {
+    auto ret =
+        (env->*CallFn)(call_context.clazz(), call_context.method_id(), args);
+    va_end(args);
+    return ret;
+  }
+}
 
 }  // namespace jni_zero::internal
 

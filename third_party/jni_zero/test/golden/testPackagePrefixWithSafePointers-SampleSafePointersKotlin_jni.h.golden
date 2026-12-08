@@ -186,7 +186,7 @@ namespace jni_zero::tests {
 // Native to Java functions
 static void Java_SampleSafePointersKotlin_onPtr(
     JNIEnv* env,
-    const ::jni_zero::JavaRef<jobject>& obj,
+    ::jni_zero::JavaRef<jobject> obj,
     ::jni_zero::tests::KotlinNativeObj* ptr,
     ::jni_zero::tests::KotlinNativeObj* nullablePtr) {
   static std::atomic<jmethodID> cached_method_id(nullptr);
@@ -212,7 +212,7 @@ static void Java_SampleSafePointersKotlin_onPtr(
 
 static void Java_SampleSafePointersKotlin_onUniquePtr(
     JNIEnv* env,
-    const ::jni_zero::JavaRef<jobject>& obj,
+    ::jni_zero::JavaRef<jobject> obj,
     ::jni_zero::JniUniquePtr<::jni_zero::tests::KotlinNativeObj>&& ptr) {
   static std::atomic<jmethodID> cached_method_id(nullptr);
   jclass clazz = org_jni_1zero_SampleSafePointersKotlin_clazz(env);

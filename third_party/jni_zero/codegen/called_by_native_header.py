@@ -147,7 +147,7 @@ def _param_type_cpp_non_mirror(java_type):
     if ret == 'jint' or ret == 'int32_t':
       return 'JniIntWrapper'
     return ret
-  return f'const ::jni_zero::JavaRef<{ret}>&'
+  return f'::jni_zero::JavaRef<{ret}>'
 
 
 def _param_type_cpp_mirror(java_type):
@@ -155,7 +155,7 @@ def _param_type_cpp_mirror(java_type):
     return _param_type_cpp_non_mirror(java_type)
   if java_type.enable_mirror():
     jobject_type = java_type.to_mirror_cpp()
-    return (f'const ::jni_zero::JavaRef<{jobject_type}>&')
+    return f'::jni_zero::JavaRef<{jobject_type}>'
   return _param_type_cpp_non_mirror(java_type)
 
 
@@ -303,7 +303,23 @@ def _raw_params(cbn):
   return params
 
 
-def _call_context(sb, cbn, receiver_obj, *, is_muxing):
+def _muxed_call_expr(cbn, receiver_obj, param_args):
+  checked_str = 'false' if cbn.unchecked else 'true'
+  index_var = f'::jni_zero::internal::kCbnIdx_{cbn.muxed_name}'
+  jni_fn_v = f'&JNIEnv::{_jni_function_name(cbn)}V'
+  if cbn.static:
+    method_id_type = ('TYPE_INSTANCE' if cbn.is_constructor else 'TYPE_STATIC')
+    callee = (f'::jni_zero::internal::CallStaticMethodMuxed<{checked_str}, '
+              f'::jni_zero::MethodID::{method_id_type}, {jni_fn_v}>')
+    args = ['env', index_var] + param_args
+  else:
+    callee = (f'::jni_zero::internal::CallInstanceMethodMuxed<{checked_str}, '
+              f'{jni_fn_v}>')
+    args = ['env', receiver_obj, index_var] + param_args
+  return callee, args
+
+
+def _call_context(sb, cbn, receiver_obj):
   java_class = cbn.java_class
   return_type = cbn.return_type
   checked_str = 'false' if cbn.unchecked else 'true'
@@ -311,16 +327,6 @@ def _call_context(sb, cbn, receiver_obj, *, is_muxing):
     method_id_type = 'TYPE_STATIC'
   else:
     method_id_type = 'TYPE_INSTANCE'
-
-  if is_muxing:
-    index_var = f'kCbnIdx_{cbn.muxed_name}'
-    receiver_arg = 'call_context.clazz()' if cbn.static else receiver_obj
-    sb(f'::jni_zero::internal::JniJavaCallContext<{checked_str}> '
-       f'call_context;\n')
-    with sb.statement():
-      sb(f'call_context.InitMuxed<::jni_zero::MethodID::{method_id_type}>('
-         f'env, ::jni_zero::internal::{index_var})')
-    return receiver_arg
 
   sb('static std::atomic<jmethodID> cached_method_id(nullptr);\n')
   class_accessor = header_common.class_accessor_expression(java_class)
@@ -345,7 +351,6 @@ def _call_context(sb, cbn, receiver_obj, *, is_muxing):
 
 
 def _overriding_method_definition(sb, cbn):
-  java_class = cbn.java_class
   raw_func_name = f'JniWeak_{cbn.muxed_name}'
   raw_ret_type = _raw_return_type(cbn)
 
@@ -354,20 +359,13 @@ def _overriding_method_definition(sb, cbn):
     plist.extend(_raw_params(cbn))
 
   with sb.block(after='\n'):
-    receiver_arg = _call_context(sb, cbn, 'obj', is_muxing=True)
-
     param_names = [p.cpp_name() for p in cbn.params]
-    call_args = [receiver_arg, 'call_context.method_id()'] + param_names
-
+    callee, call_args = _muxed_call_expr(cbn, 'obj', param_names)
     with sb.statement():
-      if cbn.is_constructor:
-        sb('return env->NewObject')
-        sb.param_list(call_args)
-      else:
-        if not cbn.return_type.is_void():
-          sb('return ')
-        sb(f'env->{_jni_function_name(cbn)}')
-        sb.param_list(call_args)
+      if not cbn.return_type.is_void():
+        sb('return ')
+      sb(callee)
+      sb.param_list(call_args)
 
 
 def _weak_method_definition(sb, cbn):
@@ -378,7 +376,7 @@ def _weak_method_definition(sb, cbn):
   sb.param_list(_raw_params(cbn))
 
   with sb.block(after='\n'):
-    receiver_arg = _call_context(sb, cbn, 'obj', is_muxing=False)
+    receiver_arg = _call_context(sb, cbn, 'obj')
     param_names = [p.cpp_name() for p in cbn.params]
     call_args = [receiver_arg, 'call_context.method_id()'] + param_names
 
@@ -425,31 +423,33 @@ def method_definition(sb,
   with sb.param_list() as plist:
     plist.append('JNIEnv* env')
     if not cbn.static:
-      plist.append('const ::jni_zero::JavaRef<jobject>& obj')
+      plist.append('::jni_zero::JavaRef<jobject> obj')
     plist.extend(f'{_param_type_cpp_non_mirror(p.java_type)} {p.cpp_name()}'
                  for p in cbn.params)
 
   with sb.block(after='\n'):
-    if not use_weak_called_by_natives:
-      receiver_arg = _call_context(sb, cbn, 'obj.obj()', is_muxing=is_muxing)
+    if not is_muxing:
+      receiver_arg = _call_context(sb, cbn, 'obj.obj()')
 
+    param_args = [_prep_param(sb, java_class, cbn, p) for p in cbn.params]
     if use_weak_called_by_natives:
+      callee = f'::JniWeak_{cbn.muxed_name}'
       call_args = ['env']
       if not cbn.static:
         call_args.append('obj.obj()')
+      call_args.extend(param_args)
+    elif is_muxing:
+      callee, call_args = _muxed_call_expr(cbn, 'obj.obj()', param_args)
     else:
-      call_args = [receiver_arg, 'call_context.method_id()']
-    call_args.extend(_prep_param(sb, java_class, cbn, p) for p in cbn.params)
+      callee = f'env->{_jni_function_name(cbn)}'
+      call_args = [receiver_arg, 'call_context.method_id()'] + param_args
 
     if not is_void:
       return_rvalue = '_ret'
       sb('auto _ret = ')
 
     with sb.statement():
-      if use_weak_called_by_natives:
-        sb(f'::JniWeak_{cbn.muxed_name}')
-      else:
-        sb(f'env->{_jni_function_name(cbn)}')
+      sb(callee)
       sb.param_list(call_args)
 
     for p in cbn.params:
