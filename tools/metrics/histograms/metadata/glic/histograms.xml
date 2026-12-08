@@ -3603,6 +3603,70 @@ ApiRequestType variants; see go/geic-metrics-split. -->
   <token key="GlicProvider" variants="GlicProvider"/>
 </histogram>
 
+<histogram name="Glic{GlicProvider}.NetworkWarmup.DictionariesWarmed"
+    units="dictionaries" expires_after="2027-06-01">
+  <owner>harringtond@chromium.org</owner>
+  <owner>glic-dev@google.com</owner>
+  <summary>
+    Records the number of compression dictionaries (Link:
+    rel=compression-dictionary) successfully fetched during a GlicNetworkWarmer
+    run. Logged when the entry request succeeds and all subresource fetches
+    complete. Scope: {GlicProvider}.
+  </summary>
+  <token key="GlicProvider" variants="GlicProvider"/>
+</histogram>
+
+<histogram name="Glic{GlicProvider}.NetworkWarmup.Duration" units="ms"
+    expires_after="2027-06-01">
+  <owner>harringtond@chromium.org</owner>
+  <owner>glic-dev@google.com</owner>
+  <summary>
+    Records the end-to-end duration of a GlicNetworkWarmer run from starting the
+    entry Sec-Purpose: prefetch request until completion or failure. Scope:
+    {GlicProvider}.
+  </summary>
+  <token key="GlicProvider" variants="GlicProvider"/>
+</histogram>
+
+<histogram name="Glic{GlicProvider}.NetworkWarmup.Result"
+    enum="GlicNetworkWarmupResult" expires_after="2027-06-01">
+  <owner>harringtond@chromium.org</owner>
+  <owner>glic-dev@google.com</owner>
+  <summary>
+    Records the outcome of a GlicNetworkWarmer run (success, entry fetch
+    failure, cross-origin entry redirect, no subresources found, or all
+    subresources failed). Logged once per warmup attempt upon completion. Scope:
+    {GlicProvider}.
+  </summary>
+  <token key="GlicProvider" variants="GlicProvider"/>
+</histogram>
+
+<histogram name="Glic{GlicProvider}.NetworkWarmup.SubresourcesWarmed"
+    units="resources" expires_after="2027-06-01">
+  <owner>harringtond@chromium.org</owner>
+  <owner>glic-dev@google.com</owner>
+  <summary>
+    Records the total number of subresources (preload, modulepreload, and
+    compression-dictionary) successfully warmed during a GlicNetworkWarmer run.
+    Logged when the entry request succeeds and all subresource fetches complete.
+    Scope: {GlicProvider}.
+  </summary>
+  <token key="GlicProvider" variants="GlicProvider"/>
+</histogram>
+
+<histogram name="Glic{GlicProvider}.NetworkWarmup.TotalBytesFetched" units="KB"
+    expires_after="2027-06-01">
+  <owner>harringtond@chromium.org</owner>
+  <owner>glic-dev@google.com</owner>
+  <summary>
+    Records the total network bytes received (in KB, excluding HTTP cache hits,
+    bucketed from 1 to 10,000 KB) across the entry and subresource fetches
+    during a GlicNetworkWarmer run. Logged when the entry request succeeds and
+    all subresource fetches complete. Scope: {GlicProvider}.
+  </summary>
+  <token key="GlicProvider" variants="GlicProvider"/>
+</histogram>
+
 <histogram name="Glic{GlicProvider}.Onboarding.Invoked.Status"
     enum="GlicOnboardingStatus" expires_after="2027-06-01">
   <owner>perrier@chromium.org</owner>

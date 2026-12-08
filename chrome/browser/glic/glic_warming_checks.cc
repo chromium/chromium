@@ -26,39 +26,6 @@ bool g_prewarming_enabled_for_testing = true;
 std::optional<net::NetworkChangeNotifier::ConnectionType>
     g_forced_connection_type;
 
-// Synchronously checks profile lifecycle, readiness, policy, and UI prefs.
-GlicPrewarmingChecksResult CheckProfileEligibility(Profile* profile) {
-  if (!profile || IsProfileDirectoryMarkedForDeletion(profile->GetPath())) {
-    return GlicPrewarmingChecksResult::kProfileGone;
-  }
-  if (profile->ShutdownStarted()) {
-    return GlicPrewarmingChecksResult::kBrowserShuttingDown;
-  }
-
-  switch (GlicEnabling::GetProfileReadyState(profile)) {
-    case mojom::ProfileReadyState::kReady:
-      break;
-    case mojom::ProfileReadyState::kUnknownError:
-      return GlicPrewarmingChecksResult::kProfileNotReadyUnknown;
-    case mojom::ProfileReadyState::kSignInRequired:
-      return GlicPrewarmingChecksResult::kProfileRequiresSignIn;
-    case mojom::ProfileReadyState::kIneligible:
-      return GlicPrewarmingChecksResult::kProfileNotEligible;
-    case mojom::ProfileReadyState::kDisabledByAdmin:
-      return GlicPrewarmingChecksResult::kProfileDisallowedByAdmin;
-    case mojom::ProfileReadyState::kLocationMismatch:
-      return GlicPrewarmingChecksResult::kProfileNotEligibleLocationMismatch;
-    case mojom::ProfileReadyState::kIneligibleAccount:
-      return GlicPrewarmingChecksResult::kProfileNotEligibleAccountCapabilities;
-  }
-
-  if (!profile->GetPrefs()->GetBoolean(prefs::kGlicPinnedToTabstrip)) {
-    return GlicPrewarmingChecksResult::kNotPinnedToTabstrip;
-  }
-
-  return GlicPrewarmingChecksResult::kSuccess;
-}
-
 // Synchronously checks hardware RAM and test override.
 GlicPrewarmingChecksResult CheckDeviceConstraints() {
   if (base::SysInfo::AmountOfTotalPhysicalMemory() <
@@ -109,8 +76,45 @@ void CheckNetworkAndComplete(ShouldPreloadCallback callback) {
 
 }  // namespace
 
+GlicPrewarmingChecksResult CheckPrewarmingProfileEligibility(Profile* profile) {
+  if (!profile || IsProfileDirectoryMarkedForDeletion(profile->GetPath())) {
+    return GlicPrewarmingChecksResult::kProfileGone;
+  }
+  if (profile->ShutdownStarted()) {
+    return GlicPrewarmingChecksResult::kBrowserShuttingDown;
+  }
+
+  switch (GlicEnabling::GetProfileReadyState(profile)) {
+    case mojom::ProfileReadyState::kReady:
+      break;
+    case mojom::ProfileReadyState::kUnknownError:
+      return GlicPrewarmingChecksResult::kProfileNotReadyUnknown;
+    case mojom::ProfileReadyState::kSignInRequired:
+      return GlicPrewarmingChecksResult::kProfileRequiresSignIn;
+    case mojom::ProfileReadyState::kIneligible:
+      return GlicPrewarmingChecksResult::kProfileNotEligible;
+    case mojom::ProfileReadyState::kDisabledByAdmin:
+      return GlicPrewarmingChecksResult::kProfileDisallowedByAdmin;
+    case mojom::ProfileReadyState::kLocationMismatch:
+      return GlicPrewarmingChecksResult::kProfileNotEligibleLocationMismatch;
+    case mojom::ProfileReadyState::kIneligibleAccount:
+      return GlicPrewarmingChecksResult::kProfileNotEligibleAccountCapabilities;
+  }
+
+  PrefService* prefs = profile->GetPrefs();
+  if (!prefs || !prefs->GetBoolean(prefs::kGlicPinnedToTabstrip)) {
+    return GlicPrewarmingChecksResult::kNotPinnedToTabstrip;
+  }
+
+  return GlicPrewarmingChecksResult::kSuccess;
+}
+
 void SetPrewarmingEnabledForTesting(bool enabled) {
   g_prewarming_enabled_for_testing = enabled;
+}
+
+bool IsPrewarmingEnabledForTesting() {
+  return g_prewarming_enabled_for_testing;
 }
 
 void ForceConnectionTypeForTesting(
@@ -129,7 +133,7 @@ void ShouldPreloadForProfile(Profile* profile,
   }
 
   // 1. Profile eligibility check.
-  if (auto result = CheckProfileEligibility(profile);
+  if (auto result = CheckPrewarmingProfileEligibility(profile);
       result != GlicPrewarmingChecksResult::kSuccess) {
     PostResult(std::move(callback), result);
     return;

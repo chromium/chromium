@@ -3452,6 +3452,8 @@ TEST_F(GlicEnablingWebActuationToggleGeicTest,
 
   auto* glic_service = GlicKeyedService::Get(profile());
   EXPECT_FALSE(glic_service->provider_spec().IsActuationSupported());
+  EXPECT_FALSE(
+      glic_service->provider_spec().GetNetworkWarmupFeatureParams().enabled);
   EXPECT_FALSE(glic_service->actor_policy_checker().CanActOnWeb());
   EXPECT_FALSE(glic_service->actor_policy_checker().GlicApiCanActOnWeb());
   EXPECT_EQ(glic_service->actor_policy_checker().CannotActOnWebReason(),

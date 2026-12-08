@@ -561,4 +561,5 @@ Refer to README.md for content description and update process.
  <item id="omnibox_suggestion_android_images" added_in_milestone="160" content_hash_code="0056be34" os_list="android" file_path="chrome/browser/ui/android/omnibox/java/src/org/chromium/chrome/browser/omnibox/styles/OmniboxImageSupplier.java" />
  <item id="image_annotation_manta" added_in_milestone="160" content_hash_code="05d4225b" os_list="linux,windows,chromeos,android,mac" file_path="services/image_annotation/annotator.cc" />
  <item id="proxy_config_mac_resolver" added_in_milestone="161" content_hash_code="020fdedb" os_list="mac" file_path="net/proxy_resolution/mac/mac_system_proxy_resolution_request.cc" />
+ <item id="glic_network_warmer" added_in_milestone="161" content_hash_code="05fa8850" os_list="linux,windows,android,chromeos,mac" file_path="chrome/browser/glic/host/glic_network_warmer.cc" />
 </annotations>

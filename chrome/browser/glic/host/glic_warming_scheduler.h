@@ -42,6 +42,9 @@ class GlicWarmingScheduler
     // Scenario scope to observe (defaults to kGlobal).
     performance_scenarios::ScenarioScope scope =
         performance_scenarios::ScenarioScope::kGlobal;
+
+    // When true, records Glic.WarmingScheduler.* UMA histograms.
+    bool record_metrics = true;
   };
 
   GlicWarmingScheduler();

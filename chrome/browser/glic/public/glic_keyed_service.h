@@ -58,6 +58,7 @@ class LegacyGlicActivityManager;
 class GlicActorPolicyChecker;
 class GlicEnabling;
 class GlicMetrics;
+class GlicNetworkWarmupController;
 class GlicProfileManager;
 class GlicProviderSpec;
 class GlicShareImageHandler;
@@ -359,6 +360,7 @@ class GlicKeyedService : public KeyedService, public base::SupportsUserData {
 
   GlicWarmingScheduler cold_warming_scheduler_;
   GlicWarmingScheduler gemini_web_warming_scheduler_;
+  std::unique_ptr<GlicNetworkWarmupController> network_warmup_controller_;
 
   base::OnceCallback<void()> preload_callback_;
 

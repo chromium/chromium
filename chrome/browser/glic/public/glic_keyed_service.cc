@@ -46,6 +46,7 @@
 #include "chrome/browser/glic/host/glic.mojom.h"
 #include "chrome/browser/glic/host/glic_client_data_storage.h"
 #include "chrome/browser/glic/host/glic_local_storage_migration.h"
+#include "chrome/browser/glic/host/glic_network_warmer.h"
 #include "chrome/browser/glic/host/glic_web_client_access.h"
 #include "chrome/browser/glic/host/glic_web_contents_manager.h"
 #include "chrome/browser/glic/host/host.h"
@@ -220,6 +221,8 @@ GlicKeyedService::GlicKeyedService(
       gemini_web_warming_scheduler_(GlicWarmingScheduler::Options{
           .use_performance_manager = true,
       }),
+      network_warmup_controller_(
+          std::make_unique<GlicNetworkWarmupController>(profile)),
       tab_data_observer_(std::make_unique<GlicTabDataObserver>(profile)),
       tab_favicon_observer_(std::make_unique<GlicTabFaviconObserver>(profile)) {
   CHECK(GlicEnabling::IsProfileEligible(Profile::FromBrowserContext(profile)));
@@ -290,6 +293,9 @@ void GlicKeyedService::InitializeAfterConstruction() {
   }
 #endif
   MaybeMigrateGlicLocalStorage(profile_, client_data_storage_.get());
+  if (network_warmup_controller_) {
+    network_warmup_controller_->ScheduleStartupWarmup();
+  }
 }
 
 GlicKeyedService::~GlicKeyedService() = default;
@@ -302,6 +308,7 @@ GlicKeyedService* GlicKeyedService::Get(content::BrowserContext* context) {
 void GlicKeyedService::Shutdown() {
   cold_warming_scheduler_.Cancel();
   gemini_web_warming_scheduler_.Cancel();
+  network_warmup_controller_.reset();
   if (experimental_triggering_transport_handler_factory_) {
     stream_transport::TransportService* transport_service =
         stream_transport::TransportServiceFactory::GetForProfile(profile_);
@@ -562,6 +569,10 @@ void GlicKeyedService::TryPreload(GlicWarmingTrigger trigger) {
     gemini_web_warming_scheduler_.Schedule(base::BindOnce(
         &GlicKeyedService::TryPreloadAfterDelay, GetWeakPtr(), trigger));
     return;
+  }
+
+  if (network_warmup_controller_) {
+    network_warmup_controller_->MaybeStartWarmup();
   }
 
   ShouldPreloadForProfile(

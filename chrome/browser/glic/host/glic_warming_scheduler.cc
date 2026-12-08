@@ -60,7 +60,7 @@ GlicWarmingScheduler::GlicWarmingScheduler()
 GlicWarmingScheduler::GlicWarmingScheduler(Options options)
     : performance_scenarios::MatchingScenarioObserver(options.scenario_pattern),
       options_(options),
-      metrics_(std::make_unique<Metrics>()) {
+      metrics_(options.record_metrics ? std::make_unique<Metrics>() : nullptr) {
   timer_.SetTaskRunner(
       content::GetUIThreadTaskRunner({base::TaskPriority::BEST_EFFORT}));
 }
@@ -81,7 +81,7 @@ void GlicWarmingScheduler::Schedule(base::OnceClosure task) {
     // Performance Manager observer list was unavailable for this scope (e.g.,
     // Performance Manager is uninitialized). Fall through to schedule on the
     // delay timer as a safety fallback.
-  } else {
+  } else if (metrics_) {
     metrics_->OnScheduled(SchedulingMethod::kFixedDelay);
   }
 
@@ -93,8 +93,10 @@ bool GlicWarmingScheduler::ScheduleWithPerformanceManager() {
       performance_scenarios::PerformanceScenarioObserverList::GetForScope(
           options_.scope);
   if (!observer_list) {
-    metrics_->OnScheduled(
-        SchedulingMethod::kPerformanceManagerMissingObserverListFallback);
+    if (metrics_) {
+      metrics_->OnScheduled(
+          SchedulingMethod::kPerformanceManagerMissingObserverListFallback);
+    }
     return false;
   }
 
@@ -102,10 +104,14 @@ bool GlicWarmingScheduler::ScheduleWithPerformanceManager() {
                                                    options_.scenario_pattern)) {
     // The browser is already idle. Post task to execute asynchronously
     // without re-entrancy into the caller.
-    metrics_->OnScheduled(SchedulingMethod::kPerformanceManagerImmediateIdle);
+    if (metrics_) {
+      metrics_->OnScheduled(SchedulingMethod::kPerformanceManagerImmediateIdle);
+    }
     TriggerAsynchronously();
   } else {
-    metrics_->OnScheduled(SchedulingMethod::kPerformanceManagerObserved);
+    if (metrics_) {
+      metrics_->OnScheduled(SchedulingMethod::kPerformanceManagerObserved);
+    }
     observation_.Observe(observer_list.get());
   }
   return true;
@@ -131,7 +137,9 @@ void GlicWarmingScheduler::Cancel() {
   observation_.Reset();
   timer_.Stop();
   pending_task_.Reset();
-  metrics_->Reset();
+  if (metrics_) {
+    metrics_->Reset();
+  }
   weak_ptr_factory_.InvalidateWeakPtrs();
 }
 
@@ -143,7 +151,9 @@ void GlicWarmingScheduler::OnScenarioMatchChanged(
     performance_scenarios::ScenarioScope scope,
     bool matches_pattern) {
   if (matches_pattern) {
-    metrics_->OnIdleReached();
+    if (metrics_) {
+      metrics_->OnIdleReached();
+    }
     Trigger();
   }
 }
@@ -151,7 +161,9 @@ void GlicWarmingScheduler::OnScenarioMatchChanged(
 void GlicWarmingScheduler::Trigger() {
   observation_.Reset();
   timer_.Stop();
-  metrics_->Reset();
+  if (metrics_) {
+    metrics_->Reset();
+  }
   weak_ptr_factory_.InvalidateWeakPtrs();
   if (pending_task_) {
     std::move(pending_task_).Run();

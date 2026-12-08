@@ -114,6 +114,14 @@ struct GlicTextSelectionContextMenuFeatureParams {
   bool auto_submit = false;
 };
 
+struct GlicNetworkWarmupFeatureParams {
+  bool enabled = false;
+  base::TimeDelta interval = base::Days(1);
+  base::TimeDelta startup_delay = base::Seconds(30);
+  bool allow_cellular = false;
+  bool use_performance_manager = false;
+};
+
 enum class WebActuationStringId {
   kSublabel,
   kSublabelLearnMoreAriaLabel,
@@ -285,6 +293,8 @@ class GlicProviderSpec {
       const = 0;
   virtual GlicTextSelectionContextMenuFeatureParams
   GetTextSelectionContextMenuFeatureParams() const = 0;
+  virtual GlicNetworkWarmupFeatureParams GetNetworkWarmupFeatureParams()
+      const = 0;
   // Whether this provider's guest supports server-side rendering.
   virtual bool SupportsSsr() const = 0;
   // Whether this provider's NoWebview guest loads the Glic API bundle from

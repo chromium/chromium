@@ -539,6 +539,45 @@ TEST(GlicProviderSpecImplTest, TextSelectionContextMenuFeatureParams) {
   EXPECT_FALSE(geic_params.auto_submit);
 }
 
+TEST(GlicProviderSpecImplTest, NetworkWarmupFeatureParams) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndEnableFeatureWithParameters(
+      features::kGlicNetworkWarmup,
+      {{features::kGlicNetworkWarmupIntervalParam, "12h"},
+       {features::kGlicNetworkWarmupStartupDelayParam, "45s"},
+       {features::kGlicNetworkWarmupAllowCellularParam, "true"},
+       {features::kGlicNetworkWarmupUsePerformanceManagerParam, "true"}});
+
+  GlicNetworkWarmupFeatureParams gemini_params =
+      CreateGlicProviderSpec(GlicProvider::kGemini, {})
+          ->GetNetworkWarmupFeatureParams();
+  EXPECT_TRUE(gemini_params.enabled);
+  EXPECT_EQ(gemini_params.interval, base::Hours(12));
+  EXPECT_EQ(gemini_params.startup_delay, base::Seconds(45));
+  EXPECT_TRUE(gemini_params.allow_cellular);
+  EXPECT_TRUE(gemini_params.use_performance_manager);
+
+  GlicNetworkWarmupFeatureParams geic_params =
+      CreateGlicProviderSpec(GlicProvider::kGeminiEnterprise, {})
+          ->GetNetworkWarmupFeatureParams();
+  EXPECT_FALSE(geic_params.enabled);
+  EXPECT_EQ(geic_params.interval, base::Days(1));
+  EXPECT_EQ(geic_params.startup_delay, base::Seconds(30));
+  EXPECT_FALSE(geic_params.allow_cellular);
+  EXPECT_FALSE(geic_params.use_performance_manager);
+
+  base::test::ScopedFeatureList disabled;
+  disabled.InitAndDisableFeature(features::kGlicNetworkWarmup);
+  GlicNetworkWarmupFeatureParams disabled_params =
+      CreateGlicProviderSpec(GlicProvider::kGemini, {})
+          ->GetNetworkWarmupFeatureParams();
+  EXPECT_FALSE(disabled_params.enabled);
+  EXPECT_EQ(disabled_params.interval, base::Days(1));
+  EXPECT_EQ(disabled_params.startup_delay, base::Seconds(30));
+  EXPECT_FALSE(disabled_params.allow_cellular);
+  EXPECT_FALSE(disabled_params.use_performance_manager);
+}
+
 TEST(GlicProviderSpecImplTest, CanonicalizeGuestNavigationUrl) {
   auto gemini_spec = CreateGlicProviderSpec(GlicProvider::kGemini, {});
   EXPECT_EQ(gemini_spec->CanonicalizeGuestNavigationUrl(GURL("not a url")),

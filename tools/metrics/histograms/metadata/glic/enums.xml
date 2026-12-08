@@ -1016,6 +1016,18 @@ chromium-metrics-reviews@google.com.
 
 <!-- LINT.ThenChange(//chrome/browser/glic/service/glic_invoke_preparation.h:GlicNativeFreSelection) -->
 
+<!-- LINT.IfChange(GlicNetworkWarmupResult) -->
+
+<enum name="GlicNetworkWarmupResult">
+  <int value="0" label="Success"/>
+  <int value="1" label="Entry fetch failed"/>
+  <int value="2" label="Entry redirected cross-origin"/>
+  <int value="3" label="No subresources found"/>
+  <int value="4" label="All subresources failed"/>
+</enum>
+
+<!-- LINT.ThenChange(//chrome/browser/glic/host/glic_network_warmer.h:GlicNetworkWarmupResult) -->
+
 <!-- LINT.IfChange(GlicOnboardingFunnelStep) -->
 
 <enum name="GlicOnboardingFunnelStep">

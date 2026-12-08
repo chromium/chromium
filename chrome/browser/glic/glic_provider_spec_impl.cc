@@ -387,6 +387,12 @@ class GeminiGlicProviderSpec final : public GlicProviderSpec {
         features::kGlicTextSelectionContextMenu);
   }
 
+  GlicNetworkWarmupFeatureParams GetNetworkWarmupFeatureParams()
+      const override {
+    return features::PopulateNetworkWarmupFeatureParams(
+        features::kGlicNetworkWarmup);
+  }
+
   bool SupportsSsr() const override {
     return base::FeatureList::IsEnabled(features::kGlicSsr);
   }
@@ -672,6 +678,11 @@ class GeminiEnterpriseGlicProviderSpec final : public GlicProviderSpec,
 
   GlicTextSelectionContextMenuFeatureParams
   GetTextSelectionContextMenuFeatureParams() const override {
+    return {};
+  }
+
+  GlicNetworkWarmupFeatureParams GetNetworkWarmupFeatureParams()
+      const override {
     return {};
   }
 

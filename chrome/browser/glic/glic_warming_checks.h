@@ -101,6 +101,11 @@ enum class GlicWarmingTrigger {
 using ShouldPreloadCallback =
     base::OnceCallback<void(GlicPrewarmingChecksResult)>;
 
+// Synchronously checks profile lifecycle (exists, not marked for deletion, not
+// shutting down), Glic readiness, and UI prefs (`kGlicPinnedToTabstrip`).
+// Shared by WebContents warming and network-only warming.
+GlicPrewarmingChecksResult CheckPrewarmingProfileEligibility(Profile* profile);
+
 // Evaluates profile readiness, enablement, device memory constraints, and
 // network meter status to determine if preloading is permitted for the given
 // profile and trigger.
@@ -110,6 +115,7 @@ void ShouldPreloadForProfile(Profile* profile,
 
 // Testing helpers to override prewarming behavior and network connection type.
 void SetPrewarmingEnabledForTesting(bool enabled);
+bool IsPrewarmingEnabledForTesting();
 void ForceConnectionTypeForTesting(
     std::optional<net::NetworkChangeNotifier::ConnectionType> type);
 

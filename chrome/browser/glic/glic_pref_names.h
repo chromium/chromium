@@ -177,6 +177,11 @@ inline constexpr char kGlicZoomLevel[] = "glic.zoom_level";
 inline constexpr char kGlicWindowLastDismissedTime[] =
     "glic.window.last_dimissed_time";
 
+// Time pref that records the last time GlicNetworkWarmer successfully warmed
+// the HTTP cache for this profile.
+inline constexpr char kGlicLastNetworkWarmupTime[] =
+    "glic.last_network_warmup_time";
+
 // Integer prefs for the top right corner of the previous window position.
 inline constexpr char kGlicPreviousPositionX[] = "glic.previous_bounds.x";
 inline constexpr char kGlicPreviousPositionY[] = "glic.previous_bounds.y";
