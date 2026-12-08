@@ -9,9 +9,11 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
@@ -498,6 +500,51 @@ public class CafBaseMediaRouteProviderTest {
         assertEquals("cast-route", route.sinkId);
         assertEquals("source-id", route.getSourceId());
         assertEquals("presentation-id", route.presentationId);
+        assertNull(mProvider.getPendingCreateRouteRequestInfo());
+    }
+
+    @Test
+    public void testOnSessionStarted_reentrantCloseRouteEndsSession() {
+        MediaSource mockSource = mock(MediaSource.class);
+        doReturn(mockSource).when(mProvider).getSourceFromId("source-id");
+        doReturn("source-id").when(mockSource).getSourceId();
+        doReturn(mCastSession).when(mSessionManager).getCurrentCastSession();
+        doAnswer(
+                        invocation -> {
+                            doReturn(true).when(mSessionController).isConnected();
+                            return null;
+                        })
+                .when(mSessionController)
+                .attachToCastSession(any(CastSession.class));
+        doAnswer(
+                        invocation -> {
+                            mProvider.closeRoute(invocation.getArgument(0));
+                            return null;
+                        })
+                .when(mManager)
+                .onRouteCreated(anyString(), anyString(), anyInt(), eq(mProvider), anyBoolean());
+        doAnswer(
+                        invocation -> {
+                            mProvider.onSessionEnded(mCastSession, 0);
+                            return null;
+                        })
+                .when(mSessionController)
+                .endSession();
+
+        InOrder inOrder =
+                inOrder(
+                        mSessionController,
+                        mProvider,
+                        mSessionManager,
+                        mMediaRouterHelper.getShadowImpl());
+
+        mProvider.createRoute("source-id", "cast-route", "presentation-id", "origin", 1, false, 1);
+        mProvider.onSessionStarted(mCastSession, "session-id");
+
+        inOrder.verify(mSessionController).endSession();
+        verifySessionEnd(inOrder);
+        verify(mManager).onRouteTerminated(anyString());
+        assertTrue(mProvider.mRoutes.isEmpty());
         assertNull(mProvider.getPendingCreateRouteRequestInfo());
     }
 

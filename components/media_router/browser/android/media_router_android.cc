@@ -253,13 +253,14 @@ void MediaRouterAndroid::OnRouteCreated(const MediaRoute::Id& route_id,
 
   std::unique_ptr<RouteRequestResult> result =
       RouteRequestResult::FromSuccess(route, request->presentation_id);
+  MediaRouteResponseCallback callback = std::move(request->callback);
+  route_requests_.Remove(route_request_id);
+
   auto& presentation_connections = presentation_connections_[route_id];
   presentation_connections.push_back(
       std::make_unique<PresentationConnectionProxy>(this, route_id));
-  auto& presentation_connection = *presentation_connections.back();
-  std::move(request->callback).Run(presentation_connection.Init(), *result);
-
-  route_requests_.Remove(route_request_id);
+  mojom::RoutePresentationConnectionPtr connection =
+      presentation_connections.back()->Init();
 
   active_routes_.push_back(route);
   for (auto& observer : routes_observers_) {
@@ -272,6 +273,9 @@ void MediaRouterAndroid::OnRouteCreated(const MediaRoute::Id& route_id,
     MediaRouterMetrics::RecordJoinRouteResultCode(
         result->result_code(), mojom::MediaRouteProviderId::ANDROID_CAF);
   }
+
+  // Run the callback last because it may synchronously terminate the route.
+  std::move(callback).Run(std::move(connection), *result);
 }
 
 void MediaRouterAndroid::OnRouteMediaSourceUpdated(
