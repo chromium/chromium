@@ -6,7 +6,6 @@ package org.chromium.chrome.browser.webapps;
 
 import android.content.Intent;
 import android.graphics.Color;
-import android.os.Build;
 
 import androidx.test.filters.SmallTest;
 
@@ -15,15 +14,13 @@ import org.junit.Test;
 import org.junit.runner.RunWith;
 
 import org.chromium.base.test.util.CommandLineFlags;
-import org.chromium.base.test.util.DisableIf;
 import org.chromium.base.test.util.DisabledTest;
 import org.chromium.base.test.util.Feature;
-import org.chromium.base.test.util.Features.DisableFeatures;
 import org.chromium.base.test.util.Restriction;
 import org.chromium.chrome.browser.browserservices.intents.WebappConstants;
-import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.flags.ChromeSwitches;
 import org.chromium.chrome.test.ChromeJUnit4ClassRunner;
+import org.chromium.chrome.test.util.EdgeToEdgeTestUtils;
 import org.chromium.chrome.test.util.browser.ThemeTestUtils;
 import org.chromium.content_public.browser.test.util.JavaScriptUtils;
 import org.chromium.ui.base.DeviceFormFactor;
@@ -42,12 +39,6 @@ public class WebappSplashScreenThemeColorTest {
     @Restriction({DeviceFormFactor.PHONE})
     // Customizing status bar color is disallowed for tablets.
     @Feature({"StatusBar", "Webapps"})
-    // TODO(crbug.com/428281150): Do not read color from system window bars on B+.
-    @DisableIf.Build(
-            sdk_is_greater_than = Build.VERSION_CODES.VANILLA_ICE_CREAM,
-            message = "crbug.com/428281150")
-    // TODO(crbug.com/428281344): Reads color from the window; does not work with e2e everywhere.
-    @DisableFeatures(ChromeFeatureList.EDGE_TO_EDGE_EVERYWHERE)
     public void testThemeColorWhenSpecified() {
         // This is Color.Magenta with 50% opacity.
         final int intentThemeColor = Color.argb(0x80, 0xFF, 0, 0xFF);
@@ -58,7 +49,8 @@ public class WebappSplashScreenThemeColorTest {
         mActivityTestRule.startWebappActivity(intent);
 
         final int expectedThemeColor = Color.MAGENTA;
-        ThemeTestUtils.assertStatusBarColor(mActivityTestRule.getActivity(), expectedThemeColor);
+        EdgeToEdgeTestUtils.assertStatusBarColor(
+                mActivityTestRule.getActivity(), expectedThemeColor);
     }
 
     @Test
@@ -82,7 +74,7 @@ public class WebappSplashScreenThemeColorTest {
         mActivityTestRule.startWebappActivity(intent);
 
         ThemeTestUtils.waitForThemeColor(mActivityTestRule.getActivity(), pageThemeColor);
-        ThemeTestUtils.assertStatusBarColor(mActivityTestRule.getActivity(), pageThemeColor);
+        EdgeToEdgeTestUtils.assertStatusBarColor(mActivityTestRule.getActivity(), pageThemeColor);
 
         // Setting page theme color to white is forbidden.
         JavaScriptUtils.executeJavaScriptAndWaitForResult(
@@ -90,6 +82,6 @@ public class WebappSplashScreenThemeColorTest {
                 "document.querySelector('meta').setAttribute('content', 'white');");
 
         ThemeTestUtils.waitForThemeColor(mActivityTestRule.getActivity(), intentThemeColor);
-        ThemeTestUtils.assertStatusBarColor(mActivityTestRule.getActivity(), intentThemeColor);
+        EdgeToEdgeTestUtils.assertStatusBarColor(mActivityTestRule.getActivity(), intentThemeColor);
     }
 }
