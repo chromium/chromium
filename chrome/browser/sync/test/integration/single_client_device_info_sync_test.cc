@@ -786,11 +786,12 @@ IN_PROC_BROWSER_TEST_P(
 
 IN_PROC_BROWSER_TEST_P(SingleClientDeviceInfoSyncTest,
                        ShouldSetTheOnlyClientFlagForDataType) {
-  // There is a remote client which is not interested in BOOKMARKS.
-  const DataTypeSet remote_interested_data_types =
-      Difference(DefaultInterestedDataTypes(), {syncer::BOOKMARKS});
+  constexpr char kRemoteFcmRegistrationToken[] = "fcm_token_1";
+  // Subscribe the remote client only to NIGORI so unrelated data types (e.g.,
+  // SESSIONS or PREFERENCES) committed alongside BOOKMARKS do not clear the
+  // `single_client` flags.
   InjectDeviceInfoSpecificsToServer(CreateSpecifics(
-      /*suffix=*/1, "fcm_token_1", remote_interested_data_types));
+      /*suffix=*/1, kRemoteFcmRegistrationToken, {syncer::NIGORI}));
 
   ASSERT_TRUE(SetupSync());
 
@@ -814,15 +815,21 @@ IN_PROC_BROWSER_TEST_P(SingleClientDeviceInfoSyncTest,
                   .Wait());
 
   sync_pb::ClientToServerMessage message;
-  GetFakeServer()->GetLastCommitMessage(&message);
+  ASSERT_TRUE(GetFakeServer()->GetLastCommitMessage(&message));
 
-  // Even though there is another active client, that client is not interested
-  // in the just-committed bookmark, so for the purpose of this commit, the
-  // committing client is the "single" one.
-  EXPECT_TRUE(message.commit().config_params().single_client());
-  EXPECT_TRUE(message.commit()
-                  .config_params()
-                  .single_client_with_standalone_invalidations());
+  // Confirm the remote device is factored into `config_params`. A trailing
+  // non-NIGORI commit (e.g., SESSIONS or PREFERENCES) can still land after the
+  // second BOOKMARKS commit before `GetLastCommitMessage()` runs, so do not
+  // assert that `message` contains a bookmark entry; any non-NIGORI commit
+  // exercises the same single-client behavior here.
+  const sync_pb::ClientConfigParams& config_params =
+      message.commit().config_params();
+  ASSERT_THAT(config_params.devices_fcm_registration_tokens(),
+              ElementsAre(kRemoteFcmRegistrationToken));
+  EXPECT_TRUE(config_params.single_client());
+  EXPECT_TRUE(config_params.single_client_with_standalone_invalidations());
+  EXPECT_THAT(config_params.fcm_registration_tokens_for_interested_clients(),
+              IsEmpty());
 }
 
 IN_PROC_BROWSER_TEST_P(SingleClientDeviceInfoSyncTest,
