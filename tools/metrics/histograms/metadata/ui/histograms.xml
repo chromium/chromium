@@ -1514,11 +1514,25 @@ features through Chrome Labs. -->
   <summary>URLs for which Chrome creates WebUIControllers.</summary>
 </histogram>
 
+<histogram name="WebUI.Dino.GameStart.EntryPoint" enum="DinoImpressionSource"
+    expires_after="2027-05-01">
+  <owner>amyhwang@chromium.org</owner>
+  <owner>musalmaan@chromium.org</owner>
+  <owner>yeroshkin@chromium.org</owner>
+  <owner>chrome-desktop-ui-waterloo@google.com</owner>
+  <summary>
+    Records the entry point on the first Chrome Dino game start per page load.
+    Uses the qualifying navigation source on chrome://dino, or Network Error
+    Page on offline error pages.
+  </summary>
+</histogram>
+
 <histogram name="WebUI.Dino.HasBookmark" enum="Boolean"
     expires_after="2027-05-01">
   <owner>musalmaan@chromium.org</owner>
   <owner>amyhwang@chromium.org</owner>
   <owner>yeroshkin@chromium.org</owner>
+  <owner>chrome-desktop-ui-waterloo@google.com</owner>
   <summary>
     Records whether the user profile has chrome://dino saved in its bookmark
     model. Emitted once per profile load when the BookmarkModel finishes
@@ -1531,11 +1545,58 @@ features through Chrome Labs. -->
   <owner>musalmaan@chromium.org</owner>
   <owner>amyhwang@chromium.org</owner>
   <owner>yeroshkin@chromium.org</owner>
+  <owner>chrome-desktop-ui-waterloo@google.com</owner>
   <summary>
     Records the impression source (the reason the user saw the Chrome Dino game
     page) when a primary main-frame navigation commits for chrome://dino or for
     an offline network error page (ERR_INTERNET_DISCONNECTED), regardless of
     whether the user starts playing the game.
+  </summary>
+</histogram>
+
+<histogram name="WebUI.Dino.Saver.BookmarkRetained28d" enum="Boolean"
+    expires_after="2027-05-01">
+  <owner>amyhwang@chromium.org</owner>
+  <owner>musalmaan@chromium.org</owner>
+  <owner>yeroshkin@chromium.org</owner>
+  <owner>chrome-desktop-ui-waterloo@google.com</owner>
+  <summary>
+    Whether an IPH saver still has chrome://dino bookmarked 28+ days after the
+    first save (Windows/Mac/Linux). Emitted once per profile on the first
+    profile load after day 28 when the BookmarkModel finishes loading.
+  </summary>
+</histogram>
+
+<histogram name="WebUI.Dino.Saver.DaysSinceSave.{Route}" units="days"
+    expires_after="2027-05-01">
+  <owner>amyhwang@chromium.org</owner>
+  <owner>musalmaan@chromium.org</owner>
+  <owner>yeroshkin@chromium.org</owner>
+  <owner>chrome-desktop-ui-waterloo@google.com</owner>
+  <summary>
+    Whole days since an IPH saver first saved chrome://dino (0-90, 91+ overflow,
+    negatives clamped to 0; Windows/Mac/Linux). Emitted on the first game start
+    per qualifying chrome://dino visit ({Route}; Bookmark is a subset of
+    AnyRoute).
+  </summary>
+  <token key="Route">
+    <variant name="AnyRoute"
+        summary="reached via any qualifying chrome://dino entry point"/>
+    <variant name="Bookmark"
+        summary="reached via a Bookmark Saved via Promo navigation"/>
+  </token>
+</histogram>
+
+<histogram name="WebUI.Dino.Visit.IphState" enum="DinoVisitIphState"
+    expires_after="2027-05-01">
+  <owner>amyhwang@chromium.org</owner>
+  <owner>musalmaan@chromium.org</owner>
+  <owner>yeroshkin@chromium.org</owner>
+  <owner>chrome-desktop-ui-waterloo@google.com</owner>
+  <summary>
+    Profile's Dino bookmark IPH state on qualifying chrome://dino navigations
+    (Windows/Mac/Linux; excludes reloads, back/forward, and restores).
+    Precedence (highest first): Saved, Dismissed, Shown (No Action), Not Shown.
   </summary>
 </histogram>
 
