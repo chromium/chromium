@@ -11,6 +11,7 @@
 #include "base/test/tracing/trace_test_utils.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/blink/public/common/features.h"
+#include "third_party/blink/public/common/page/v8_compile_hints_histograms.h"
 #include "third_party/blink/public/platform/scheduler/test/renderer_scheduler_test_support.h"
 #include "third_party/blink/renderer/bindings/core/v8/referrer_script_info.h"
 #include "third_party/blink/renderer/bindings/core/v8/script_cache_consumer_client.h"
@@ -18,9 +19,11 @@
 #include "third_party/blink/renderer/bindings/core/v8/v8_binding_for_core.h"
 #include "third_party/blink/renderer/bindings/core/v8/v8_binding_for_testing.h"
 #include "third_party/blink/renderer/bindings/core/v8/v8_code_cache.h"
+#include "third_party/blink/renderer/bindings/core/v8/v8_local_compile_hints_producer.h"
 #include "third_party/blink/renderer/bindings/core/v8/v8_microtasks_scope.h"
 #include "third_party/blink/renderer/core/execution_context/execution_context.h"
 #include "third_party/blink/renderer/core/frame/local_dom_window.h"
+#include "third_party/blink/renderer/core/frame/local_frame.h"
 #include "third_party/blink/renderer/core/loader/resource/script_resource.h"
 #include "third_party/blink/renderer/core/script/classic_script.h"
 #include "third_party/blink/renderer/platform/bindings/script_forbidden_scope.h"
@@ -1082,6 +1085,63 @@ TEST_F(V8ScriptRunnerTest, ScriptForbiddenScopeCheckedBeforeRecursionLimit) {
   EXPECT_EQ(get_int("callCount"), 0);
   EXPECT_EQ(get_int("errorGetterCount"), 1);
   EXPECT_FALSE(get_bool("ranInForbiddenScope"));
+}
+
+TEST_F(V8ScriptRunnerTest,
+       LocalCompileHintsProducerContinuesAfterCachedScript) {
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitAndEnableFeature(features::kLocalCompileHints);
+  V8TestingScope scope;
+  v8::Isolate* isolate = scope.GetIsolate();
+  ScriptState* script_state = scope.GetScriptState();
+  ExecutionContext* execution_context = ExecutionContext::From(script_state);
+  auto& producer = scope.GetFrame().GetV8LocalCompileHintsProducer();
+
+  ClassicScript* first_script =
+      CreateScript(CreateResource(isolate, Utf8Encoding()));
+  counter_++;
+  ClassicScript* second_script =
+      CreateScript(CreateResource(isolate, Utf8Encoding()));
+
+  v8::Local<v8::Script> compiled_first;
+  ASSERT_TRUE(V8ScriptRunner::CompileScript(
+                  script_state, *first_script,
+                  first_script->CreateScriptOrigin(isolate),
+                  v8::ScriptCompiler::kProduceCompileHints,
+                  v8::ScriptCompiler::kNoCacheBecauseCacheTooCold)
+                  .ToLocal(&compiled_first));
+  v8::Local<v8::Script> compiled_second;
+  ASSERT_TRUE(V8ScriptRunner::CompileScript(
+                  script_state, *second_script,
+                  second_script->CreateScriptOrigin(isolate),
+                  v8::ScriptCompiler::kProduceCompileHints,
+                  v8::ScriptCompiler::kNoCacheBecauseCacheTooCold)
+                  .ToLocal(&compiled_second));
+
+  producer.RecordScript(execution_context, compiled_first, first_script);
+  producer.RecordScript(execution_context, compiled_second, second_script);
+
+  // Give the first script a V8 code cache before GenerateData runs.
+  Vector<uint8_t> dummy_code_cache(16, 1);
+  first_script->CacheHandler()->SetCachedMetadata(
+      ExecutionContext::GetCodeCacheHostFromContext(execution_context),
+      TagForCodeCache(first_script->CacheHandler()), dummy_code_cache);
+  ASSERT_TRUE(V8CodeCache::HasCodeCache(first_script->CacheHandler()));
+  ASSERT_FALSE(V8CodeCache::HasCompileHints(second_script->CacheHandler()));
+
+  base::HistogramTester histogram_tester;
+  producer.GenerateData(/*final_data=*/true);
+
+  EXPECT_TRUE(V8CodeCache::HasCompileHints(second_script->CacheHandler()));
+  histogram_tester.ExpectBucketCount(
+      v8_compile_hints::kLocalCompileHintsObsoletedByCodeCacheHistogram, true,
+      1);
+  histogram_tester.ExpectBucketCount(
+      v8_compile_hints::kLocalCompileHintsObsoletedByCodeCacheHistogram, false,
+      1);
+  histogram_tester.ExpectUniqueSample(
+      v8_compile_hints::kLocalCompileHintsGeneratedHistogram,
+      v8_compile_hints::LocalCompileHintsGenerated::kFinal, 1);
 }
 
 }  // namespace

@@ -68,7 +68,7 @@ void V8LocalCompileHintsProducer::GenerateData(bool final_data) {
       // and the script became so hot that a code cache was created.
       base::UmaHistogramBoolean(kLocalCompileHintsObsoletedByCodeCacheHistogram,
                                 true);
-      return;
+      continue;
     }
     base::UmaHistogramBoolean(kLocalCompileHintsObsoletedByCodeCacheHistogram,
                               false);
