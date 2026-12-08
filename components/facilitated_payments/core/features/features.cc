@@ -47,14 +47,14 @@ BASE_FEATURE(kEnableEwalletNewAccountLinking,
 
 // When enabled, Chrome will offer a native Pix account linking flow for
 // users on Chrome, removing the Wallet app dependency.
-BASE_FEATURE(kEnablePixAccountLinkingNative, base::FEATURE_DISABLED_BY_DEFAULT);
+BASE_FEATURE(kEnablePixAccountLinkingNative, base::FEATURE_ENABLED_BY_DEFAULT);
 
 const base::FeatureParam<int> kPixAccountLinkingNativeTriggerDelaySeconds{
-    &kEnablePixAccountLinkingNative, "trigger_delay_seconds", 3};
+    &kEnablePixAccountLinkingNative, "trigger_delay_seconds", 7};
 
 #if BUILDFLAG(IS_ANDROID)
 const base::FeatureParam<std::string> kPixAccountLinkingNativePromptVariant{
-    &kEnablePixAccountLinkingNative, "prompt_variant", "VariationA"};
+    &kEnablePixAccountLinkingNative, "prompt_variant", "VariationB"};
 
 const base::FeatureParam<std::string> kVideoUrlOnPrompt{
     &kEnablePixAccountLinkingNative, "video_url_on_prompt",

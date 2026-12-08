@@ -32,7 +32,7 @@ import org.chromium.ui.widget.ButtonCompat;
 /** This class is used to show the PIX account linking prompt. */
 @NullMarked
 public class PixAccountLinkingPrompt implements FacilitatedPaymentsSequenceView {
-    private static final String VARIATION_B = "VariationB";
+    private static final String VARIATION_A = "VariationA";
     private static final String VARIATION_C = "VariationC";
 
     private LinearLayout mView;
@@ -43,9 +43,9 @@ public class PixAccountLinkingPrompt implements FacilitatedPaymentsSequenceView 
                 ChromeFeatureList.getFieldTrialParamByFeature(
                         ChromeFeatureList.ENABLE_PIX_ACCOUNT_LINKING_NATIVE, "prompt_variant");
 
-        int layoutId = R.layout.pix_account_linking_prompt;
-        if (VARIATION_B.equals(promptVariant)) {
-            layoutId = R.layout.pix_account_linking_prompt_b;
+        int layoutId = R.layout.pix_account_linking_prompt_b;
+        if (VARIATION_A.equals(promptVariant)) {
+            layoutId = R.layout.pix_account_linking_prompt;
         } else if (VARIATION_C.equals(promptVariant)) {
             layoutId = R.layout.pix_account_linking_prompt_c;
         }

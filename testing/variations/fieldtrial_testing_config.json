@@ -8844,26 +8844,6 @@
             ]
         }
     ],
-    "EnablePixAccountLinkingNative": [
-        {
-            "platforms": [
-                "android",
-                "android_desktop"
-            ],
-            "experiments": [
-                {
-                    "name": "Enabled_VariationA_Delay3s",
-                    "params": {
-                        "prompt_variant": "VariationA",
-                        "trigger_delay_seconds": "3"
-                    },
-                    "enable_features": [
-                        "EnablePixAccountLinkingNative"
-                    ]
-                }
-            ]
-        }
-    ],
     "EnableQuicV6ToV4Migration": [
         {
             "platforms": [
