@@ -129,6 +129,7 @@ class TabStripControlButton : public views::LabelButton,
  protected:
   // views::Button
   void NotifyClick(const ui::Event& event) override;
+  void StateChanged(ButtonState old_state) override;
 
   void set_paint_transparent_for_custom_image_theme(
       bool paint_transparent_for_custom_image_theme) {

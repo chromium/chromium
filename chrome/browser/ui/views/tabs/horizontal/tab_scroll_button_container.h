@@ -4,6 +4,7 @@
 #ifndef CHROME_BROWSER_UI_VIEWS_TABS_HORIZONTAL_TAB_SCROLL_BUTTON_CONTAINER_H_
 #define CHROME_BROWSER_UI_VIEWS_TABS_HORIZONTAL_TAB_SCROLL_BUTTON_CONTAINER_H_
 
+#include "base/callback_list.h"
 #include "chrome/browser/ui/views/tabs/tab_strip_control_button.h"
 #include "ui/base/interaction/element_identifier.h"
 #include "ui/gfx/animation/animation_delegate.h"
@@ -43,6 +44,7 @@ class TabScrollButtonContainer : public views::View,
 
   bool IsPositionInWindowCaption(const gfx::Point& p);
   void SetScrollView(views::ScrollView* scroll_view);
+  void UpdateButtonStates();
 
   // views::View:
   void VisibilityChanged(views::View* starting_from, bool is_visible) override;
@@ -88,6 +90,7 @@ class TabScrollButtonContainer : public views::View,
   std::unique_ptr<TabScrollButtonIPHController> iph_controller_;
   std::unique_ptr<views::ScrollView::ScopedScrollSynchronizer>
       scroll_synchronizer_;
+  base::CallbackListSubscription on_contents_scrolled_subscription_;
 };
 
 #endif  // CHROME_BROWSER_UI_VIEWS_TABS_HORIZONTAL_TAB_SCROLL_BUTTON_CONTAINER_H_

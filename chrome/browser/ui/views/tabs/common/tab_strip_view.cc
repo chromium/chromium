@@ -313,6 +313,11 @@ TabStripView::~TabStripView() {
 void TabStripView::Layout(PassKey) {
   LayoutSuperclass<views::View>(this);
   UpdateScrollViewLayers();
+  if (tab_scroll_button_container_) {
+    // ScrollView layout can update the scroll range or clamp the offset without
+    // firing scroll callbacks.
+    tab_scroll_button_container_->UpdateButtonStates();
+  }
 }
 
 views::View::Views TabStripView::GetChildrenInZOrder() {

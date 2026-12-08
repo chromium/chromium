@@ -7,6 +7,8 @@
 #include <algorithm>
 #include <cmath>
 
+#include "base/functional/bind.h"
+#include "base/i18n/rtl.h"
 #include "base/metrics/user_metrics.h"
 #include "base/metrics/user_metrics_action.h"
 #include "base/scoped_observation.h"
@@ -247,6 +249,7 @@ void TabScrollButtonContainer::VisibilityChanged(views::View* starting_from,
           this, /*invisible_by_inheritance=*/true);
       return;
     }
+    UpdateButtonStates();
     base::RecordAction(
         base::UserMetricsAction("HorizontalTabStrip.ScrollButtons.Visible"));
   } else {
@@ -283,20 +286,56 @@ bool TabScrollButtonContainer::IsPositionInWindowCaption(const gfx::Point& p) {
 }
 
 void TabScrollButtonContainer::SetScrollView(views::ScrollView* scroll_view) {
+  on_contents_scrolled_subscription_ = {};
   scroll_synchronizer_.reset();
   scroll_view_ = scroll_view;
 
   if (scroll_view == nullptr) {
+    animation_params_ = std::nullopt;
     animation_.Stop();
   } else {
     scroll_synchronizer_ = scroll_view_->EnableScrollSynchronization();
+    on_contents_scrolled_subscription_ =
+        scroll_view_->AddContentsScrolledCallback(
+            base::BindRepeating(&TabScrollButtonContainer::UpdateButtonStates,
+                                base::Unretained(this)));
+    UpdateButtonStates();
   }
+}
+
+void TabScrollButtonContainer::UpdateButtonStates() {
+  if (!scroll_view_) {
+    return;
+  }
+
+  const views::ScrollBar* scroll_bar = scroll_view_->horizontal_scroll_bar();
+  // Use the animation's target offset while animating so buttons update
+  // immediately when reaching an end and aren't re-enabled on intermediate
+  // scroll frames, clamped to the current scroll range in case layout shrinks.
+  const float raw_offset =
+      animation_.is_animating() && animation_params_.has_value()
+          ? animation_params_->target_offset
+          : scroll_view_->CurrentOffset().x();
+  const float effective_offset = std::clamp<float>(
+      raw_offset, scroll_bar->GetMinPosition(), scroll_bar->GetMaxPosition());
+
+  const bool can_scroll_to_start =
+      effective_offset > scroll_bar->GetMinPosition();
+  const bool can_scroll_to_end =
+      effective_offset < scroll_bar->GetMaxPosition();
+
+  const bool is_rtl = base::i18n::IsRTL();
+  start_scroll_button_->SetEnabled(is_rtl ? can_scroll_to_end
+                                          : can_scroll_to_start);
+  end_scroll_button_->SetEnabled(is_rtl ? can_scroll_to_start
+                                        : can_scroll_to_end);
 }
 
 void TabScrollButtonContainer::BeginScrollAnimation(bool scroll_to_start) {
   CHECK(scroll_view_);
   views::ScrollBar* scroll_bar = scroll_view_->horizontal_scroll_bar();
 
+  animation_params_ = std::nullopt;
   if (animation_.is_animating()) {
     animation_.Stop();
   }
@@ -320,7 +359,7 @@ void TabScrollButtonContainer::BeginScrollAnimation(bool scroll_to_start) {
                                     scroll_bar->GetMaxPosition());
 
   if (current_offset == target_offset) {
-    animation_params_ = std::nullopt;
+    UpdateButtonStates();
     return;
   }
 
@@ -331,6 +370,7 @@ void TabScrollButtonContainer::BeginScrollAnimation(bool scroll_to_start) {
                                       .target_offset = target_offset};
 
   animation_.Start();
+  UpdateButtonStates();
 }
 
 void TabScrollButtonContainer::AnimationProgressed(
@@ -347,16 +387,20 @@ void TabScrollButtonContainer::AnimationProgressed(
 }
 
 void TabScrollButtonContainer::AnimationEnded(const gfx::Animation* animation) {
-  if (scroll_view_) {
-    CHECK(animation_params_);
+  if (scroll_view_ && animation_params_.has_value()) {
     scroll_view_->ScrollToOffset({animation_params_->target_offset, 0.0f});
   }
   animation_params_ = std::nullopt;
+  UpdateButtonStates();
 }
 
 void TabScrollButtonContainer::AnimationCanceled(
     const gfx::Animation* animation) {
+  if (!animation_params_.has_value()) {
+    return;
+  }
   animation_params_ = std::nullopt;
+  UpdateButtonStates();
 }
 
 BEGIN_METADATA(TabScrollButtonContainer)

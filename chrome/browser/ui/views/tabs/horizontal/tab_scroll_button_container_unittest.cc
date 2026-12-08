@@ -6,7 +6,10 @@
 
 #include <memory>
 
+#include "base/i18n/rtl.h"
+#include "base/test/icu_test_util.h"
 #include "base/test/task_environment.h"
+#include "base/time/time.h"
 #include "chrome/browser/ui/browser_window/test/mock_browser_window_interface.h"
 #include "chrome/browser/ui/color/chrome_color_id.h"
 #include "chrome/browser/ui/views/tabs/tab_strip_control_button.h"
@@ -20,13 +23,20 @@
 #include "ui/color/color_provider.h"
 #include "ui/compositor/layer.h"
 #include "ui/compositor/layer_solid_color.h"
+#include "ui/events/base_event_utils.h"
+#include "ui/events/event.h"
+#include "ui/gfx/color_palette.h"
 #include "ui/views/accessibility/view_accessibility.h"
 #include "ui/views/animation/ink_drop.h"
 #include "ui/views/animation/ink_drop_highlight.h"
 #include "ui/views/animation/ink_drop_host.h"
 #include "ui/views/animation/ink_drop_impl.h"
 #include "ui/views/animation/test/ink_drop_impl_test_api.h"
+#include "ui/views/controls/scroll_view.h"
+#include "ui/views/controls/scrollbar/scroll_bar.h"
 #include "ui/views/interaction/element_tracker_views.h"
+#include "ui/views/test/button_test_api.h"
+#include "ui/views/test/views_test_utils.h"
 #include "ui/views/widget/widget.h"
 
 using TabScrollButtonContainerTest = ChromeViewsTestBase;
@@ -85,6 +95,16 @@ TEST_F(TabScrollButtonContainerTest,
             expected_active_fg_color);
   EXPECT_EQ(color_provider->GetColor(end_button->GetForegroundColor()),
             expected_active_fg_color);
+  EXPECT_EQ(start_button->GetImageModel(views::Button::STATE_DISABLED)
+                ->GetVectorIcon()
+                .color()
+                .ResolveToSkColor(color_provider),
+            SkColorSetA(expected_active_fg_color, gfx::kDisabledControlAlpha));
+  EXPECT_EQ(end_button->GetImageModel(views::Button::STATE_DISABLED)
+                ->GetVectorIcon()
+                .color()
+                .ResolveToSkColor(color_provider),
+            SkColorSetA(expected_active_fg_color, gfx::kDisabledControlAlpha));
   EXPECT_EQ(start_ink_drop_api.highlight()
                 ->layer()
                 ->AsSolidColor()
@@ -224,4 +244,162 @@ TEST_F(TabScrollButtonContainerTest,
   EXPECT_TRUE(scroll_container->IsDrawn());
   EXPECT_TRUE(start_button->GetViewAccessibility().IsAccessibilityFocusable());
   EXPECT_TRUE(end_button->GetViewAccessibility().IsAccessibilityFocusable());
+}
+
+TEST_F(TabScrollButtonContainerTest,
+       ScrollButtonsEnabledStateFollowsScrollPosition) {
+  testing::NiceMock<MockBrowserWindowInterface> browser_window_interface;
+  std::unique_ptr<views::Widget> widget =
+      CreateTestWidget(views::Widget::InitParams::CLIENT_OWNS_WIDGET);
+  views::View* root_container =
+      widget->SetContentsView(std::make_unique<views::View>());
+  auto* scroll_view =
+      root_container->AddChildView(std::make_unique<views::ScrollView>(
+          views::ScrollView::ScrollWithLayers::kEnabled));
+  scroll_view->SetHorizontalScrollBarMode(
+      views::ScrollView::ScrollBarMode::kHiddenButEnabled);
+  scroll_view->SetVerticalScrollBarMode(
+      views::ScrollView::ScrollBarMode::kDisabled);
+  auto* contents = scroll_view->SetContents(std::make_unique<views::View>());
+  contents->SetSize(gfx::Size(800, 40));
+  scroll_view->SetBounds(0, 0, 300, 40);
+  scroll_view->InvalidateLayout();
+  views::test::RunScheduledLayout(scroll_view);
+
+  TabScrollButtonContainer* scroll_container = root_container->AddChildView(
+      std::make_unique<TabScrollButtonContainer>(&browser_window_interface));
+  scroll_container->SetBounds(300, 0, 60, 40);
+  scroll_container->SetScrollView(scroll_view);
+  widget->ShowInactive();
+
+  const ui::ElementContext context =
+      views::ElementTrackerViews::GetContextForWidget(widget.get());
+  auto* start_button =
+      views::ElementTrackerViews::GetInstance()
+          ->GetFirstMatchingViewAs<TabStripControlButton>(
+              TabScrollButtonContainer::kStartScrollButton, context);
+  auto* end_button =
+      views::ElementTrackerViews::GetInstance()
+          ->GetFirstMatchingViewAs<TabStripControlButton>(
+              TabScrollButtonContainer::kEndScrollButton, context);
+  ASSERT_NE(start_button, nullptr);
+  ASSERT_NE(end_button, nullptr);
+
+  // At the start offset, only the end scroll button should be enabled.
+  EXPECT_FALSE(start_button->GetEnabled());
+  EXPECT_FALSE(start_button->GetViewAccessibility().GetIsEnabled());
+  EXPECT_TRUE(end_button->GetEnabled());
+  EXPECT_TRUE(end_button->GetViewAccessibility().GetIsEnabled());
+
+  // Disabled scroll buttons must not show an ink-drop hover highlight.
+  ui::MouseEvent mouse_enter(ui::EventType::kMouseEntered, gfx::Point(5, 5),
+                             gfx::Point(5, 5), ui::EventTimeForNow(), 0, 0);
+  start_button->OnMouseEntered(mouse_enter);
+  EXPECT_FALSE(views::InkDrop::Get(start_button)->GetHighlighted());
+  EXPECT_EQ(views::InkDrop::Get(start_button)->GetMode(),
+            views::InkDropHost::InkDropMode::OFF);
+  EXPECT_EQ(views::InkDrop::Get(end_button)->GetMode(),
+            views::InkDropHost::InkDropMode::ON);
+
+  // In the middle, both scroll buttons should be enabled.
+  scroll_view->ScrollToOffset({100.0f, 0.0f});
+  EXPECT_TRUE(start_button->GetEnabled());
+  EXPECT_TRUE(end_button->GetEnabled());
+  EXPECT_EQ(views::InkDrop::Get(start_button)->GetMode(),
+            views::InkDropHost::InkDropMode::ON);
+
+  // At the max scroll offset, only the start scroll button should be enabled.
+  const float max_pos = scroll_view->horizontal_scroll_bar()->GetMaxPosition();
+  scroll_view->ScrollToOffset({max_pos, 0.0f});
+  EXPECT_TRUE(start_button->GetEnabled());
+  EXPECT_FALSE(end_button->GetEnabled());
+  EXPECT_FALSE(end_button->GetViewAccessibility().GetIsEnabled());
+
+  // Clicking the start button when within one page of the start disables it
+  // for the target offset, then updates again when animation finishes.
+  scroll_view->ScrollToOffset({50.0f, 0.0f});
+  EXPECT_TRUE(start_button->GetEnabled());
+  EXPECT_TRUE(end_button->GetEnabled());
+  ui::MouseEvent click_event(ui::EventType::kMousePressed, gfx::Point(),
+                             gfx::Point(), ui::EventTimeForNow(),
+                             ui::EF_LEFT_MOUSE_BUTTON,
+                             ui::EF_LEFT_MOUSE_BUTTON);
+  views::test::ButtonTestApi(start_button).NotifyClick(click_event);
+  EXPECT_FALSE(start_button->GetEnabled());
+  EXPECT_TRUE(end_button->GetEnabled());
+  task_environment()->FastForwardBy(base::Milliseconds(500));
+  EXPECT_FALSE(start_button->GetEnabled());
+  EXPECT_TRUE(end_button->GetEnabled());
+  EXPECT_EQ(scroll_view->CurrentOffset().x(), 0.0f);
+
+  // Expanding contents while scrolled to the prior end re-enables end button
+  // after layout.
+  scroll_view->ScrollToOffset({max_pos, 0.0f});
+  EXPECT_FALSE(end_button->GetEnabled());
+  contents->SetSize(gfx::Size(1200, 40));
+  scroll_view->InvalidateLayout();
+  views::test::RunScheduledLayout(scroll_view);
+  scroll_container->UpdateButtonStates();
+  EXPECT_TRUE(end_button->GetEnabled());
+
+  scroll_container->SetScrollView(nullptr);
+}
+
+TEST_F(TabScrollButtonContainerTest,
+       ScrollButtonsEnabledStateFollowsScrollPositionRTL) {
+  base::test::ScopedRestoreICUDefaultLocale scoped_locale("he");
+  ASSERT_TRUE(base::i18n::IsRTL());
+
+  testing::NiceMock<MockBrowserWindowInterface> browser_window_interface;
+  std::unique_ptr<views::Widget> widget =
+      CreateTestWidget(views::Widget::InitParams::CLIENT_OWNS_WIDGET);
+  views::View* root_container =
+      widget->SetContentsView(std::make_unique<views::View>());
+  auto* scroll_view =
+      root_container->AddChildView(std::make_unique<views::ScrollView>(
+          views::ScrollView::ScrollWithLayers::kEnabled));
+  scroll_view->SetHorizontalScrollBarMode(
+      views::ScrollView::ScrollBarMode::kHiddenButEnabled);
+  scroll_view->SetVerticalScrollBarMode(
+      views::ScrollView::ScrollBarMode::kDisabled);
+  auto* contents = scroll_view->SetContents(std::make_unique<views::View>());
+  contents->SetSize(gfx::Size(800, 40));
+  scroll_view->SetBounds(0, 0, 300, 40);
+  scroll_view->InvalidateLayout();
+  views::test::RunScheduledLayout(scroll_view);
+
+  TabScrollButtonContainer* scroll_container = root_container->AddChildView(
+      std::make_unique<TabScrollButtonContainer>(&browser_window_interface));
+  scroll_container->SetScrollView(scroll_view);
+  widget->ShowInactive();
+
+  const ui::ElementContext context =
+      views::ElementTrackerViews::GetContextForWidget(widget.get());
+  auto* start_button =
+      views::ElementTrackerViews::GetInstance()
+          ->GetFirstMatchingViewAs<TabStripControlButton>(
+              TabScrollButtonContainer::kStartScrollButton, context);
+  auto* end_button =
+      views::ElementTrackerViews::GetInstance()
+          ->GetFirstMatchingViewAs<TabStripControlButton>(
+              TabScrollButtonContainer::kEndScrollButton, context);
+  ASSERT_NE(start_button, nullptr);
+  ASSERT_NE(end_button, nullptr);
+
+  // In RTL at the logical start (offset 0), the physical-right button
+  // (`end_scroll_button_`, backwards) is disabled and the physical-left button
+  // (`start_scroll_button_`, forward) is enabled.
+  EXPECT_TRUE(start_button->GetEnabled());
+  EXPECT_FALSE(end_button->GetEnabled());
+
+  scroll_view->ScrollToOffset({100.0f, 0.0f});
+  EXPECT_TRUE(start_button->GetEnabled());
+  EXPECT_TRUE(end_button->GetEnabled());
+
+  const float max_pos = scroll_view->horizontal_scroll_bar()->GetMaxPosition();
+  scroll_view->ScrollToOffset({max_pos, 0.0f});
+  EXPECT_FALSE(start_button->GetEnabled());
+  EXPECT_TRUE(end_button->GetEnabled());
+
+  scroll_container->SetScrollView(nullptr);
 }

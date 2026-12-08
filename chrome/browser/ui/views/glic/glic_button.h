@@ -58,6 +58,7 @@
 #include "ui/views/controls/menu/menu_model_adapter.h"
 #include "ui/views/layout/box_layout.h"
 #include "ui/views/layout/fill_layout.h"
+#include "ui/views/style/platform_style.h"
 #include "ui/views/view_class_properties.h"
 
 class BrowserWindowInterface;
@@ -586,6 +587,8 @@ class GlicButton : public GlicBaseShim<T>,
 
     this->SetTooltipText(tooltip);
     this->GetViewAccessibility().SetName(tooltip);
+    this->SetAppearDisabledInInactiveWidget(
+        views::PlatformStyle::kInactiveWidgetControlsAppearDisabled);
 
     SetDefaultColors();
 

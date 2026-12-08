@@ -14,15 +14,20 @@
 #include "chrome/browser/ui/views/tabs/tab_strip.h"
 #include "chrome/browser/ui/views/tabs/tab_strip_controller.h"
 #include "chrome/browser/ui/views/toolbar/toolbar_ink_drop_util.h"
+#include "third_party/skia/include/core/SkColor.h"
 #include "third_party/skia/include/core/SkPath.h"
 #include "third_party/skia/include/core/SkRRect.h"
 #include "ui/base/metadata/metadata_impl_macros.h"
+#include "ui/color/color_id.h"
+#include "ui/color/color_provider.h"
+#include "ui/gfx/color_palette.h"
 #include "ui/gfx/geometry/rounded_corners_f.h"
 #include "ui/gfx/geometry/skia_conversions.h"
 #include "ui/gfx/vector_icon_types.h"
 #include "ui/views/animation/flood_fill_ink_drop_ripple.h"
 #include "ui/views/animation/ink_drop.h"
 #include "ui/views/animation/ink_drop_highlight.h"
+#include "ui/views/animation/ink_drop_host.h"
 #include "ui/views/animation/ink_drop_state.h"
 #include "ui/views/background.h"
 #include "ui/views/controls/highlight_path_generator.h"
@@ -103,6 +108,8 @@ TabStripControlButton::TabStripControlButton(
       browser_window_interface_(browser_window_interface) {
   SetImageCentered(true);
   SetEventTargeter(std::make_unique<views::ViewTargeter>(this));
+  // Active/inactive frame appearance is handled via frame-scoped ColorIds.
+  SetAppearDisabledInInactiveWidget(false);
 
   foreground_frame_active_color_id_ = kColorTabForegroundInactiveFrameActive;
   foreground_frame_inactive_color_id_ =
@@ -200,6 +207,18 @@ void TabStripControlButton::UpdateIcon() {
   SetImageModel(views::Button::STATE_NORMAL, icon_image_model);
   SetImageModel(views::Button::STATE_HOVERED, icon_image_model);
   SetImageModel(views::Button::STATE_PRESSED, icon_image_model);
+
+  const ui::ColorProvider* const color_provider = GetColorProvider();
+  const ui::ImageModel disabled_icon_image_model =
+      color_provider
+          ? ui::ImageModel::FromVectorIcon(
+                icon_.get(),
+                SkColorSetA(color_provider->GetColor(GetForegroundColor()),
+                            gfx::kDisabledControlAlpha),
+                kIconSize)
+          : ui::ImageModel::FromVectorIcon(icon_.get(), ui::kColorIconDisabled,
+                                           kIconSize);
+  SetImageModel(views::Button::STATE_DISABLED, disabled_icon_image_model);
 }
 
 int TabStripControlButton::GetCornerRadius() const {
@@ -351,6 +370,22 @@ void TabStripControlButton::NotifyClick(const ui::Event& event) {
   LabelButton::NotifyClick(event);
   views::InkDrop::Get(this)->GetInkDrop()->AnimateToState(
       views::InkDropState::ACTION_TRIGGERED);
+}
+
+void TabStripControlButton::StateChanged(ButtonState old_state) {
+  LabelButton::StateChanged(old_state);
+  auto* const ink_drop = views::InkDrop::Get(this);
+
+  if (GetState() == STATE_DISABLED) {
+    ink_drop->SetMode(views::InkDropHost::InkDropMode::OFF);
+  } else if (old_state == STATE_DISABLED) {
+    ink_drop->SetMode(views::InkDropHost::InkDropMode::ON);
+    if (ShouldEnterHoveredState()) {
+      if (auto* impl = ink_drop->GetInkDrop()) {
+        impl->SetHovered(true);
+      }
+    }
+  }
 }
 
 bool TabStripControlButton::IsFrameCondensed() const {
