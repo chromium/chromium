@@ -361,6 +361,19 @@ public class BaseJUnit4ClassRunner extends AndroidJUnit4ClassRunner {
         return Collections.emptyList();
     }
 
+    /**
+     * Override this method to return a list of command-line flags that should be applied by default
+     * to all tests run with this test runner. Tests can opt out with
+     * {@code @CommandLineFlags.Remove}.
+     *
+     * <p>Additional flags can be added to the list using {@link #addToList}: {@code return
+     * addToList(super.getDefaultCommandLineFlags(), flag1, flag2);}
+     */
+    @CallSuper
+    protected List<String> getDefaultCommandLineFlags() {
+        return Collections.emptyList();
+    }
+
     /** Evaluate whether a FrameworkMethod is ignored based on {@code SkipCheck}s. */
     @Override
     protected boolean isIgnored(FrameworkMethod method) {
@@ -660,7 +673,8 @@ public class BaseJUnit4ClassRunner extends AndroidJUnit4ClassRunner {
         }
 
         Class<?> testClass = getTestClass().getJavaClass();
-        CommandLineFlags.reset(testClass.getAnnotations(), method.getAnnotations());
+        CommandLineFlags.reset(
+                getDefaultCommandLineFlags(), testClass.getAnnotations(), method.getAnnotations());
         TestAnimations.reset(testClass, method.getMethod());
 
         blockUnitTestsFromStartingBrowser(method);
@@ -687,7 +701,8 @@ public class BaseJUnit4ClassRunner extends AndroidJUnit4ClassRunner {
         // so all test cases in the same run have the same set of features enabled,
         // so we can set the method-level command-line flags here in onBeforeTestClass().
         Annotation[] testMethodAnnotations = getTestMethodAnnotations();
-        CommandLineFlags.reset(testClass.getAnnotations(), testMethodAnnotations);
+        CommandLineFlags.reset(
+                getDefaultCommandLineFlags(), testClass.getAnnotations(), testMethodAnnotations);
         TestAnimations.reset(testClass, null);
 
         LibraryLoader libraryLoader = LibraryLoader.getInstance();

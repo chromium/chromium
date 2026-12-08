@@ -1718,6 +1718,7 @@ public class UrlOverridingTest {
                 mTabbedActivityTestRule.getActivity().getOnBackPressedDispatcher()::onBackPressed);
         finishCallback.waitForCallback(1);
         Assert.assertTrue(navigationHandles.get(1).isPageActivation());
+        Assert.assertTrue(navigationHandles.get(1).hasCommitted());
         // Page activations should clear the RedirectHandler so future navigations aren't part of
         // the same navigation chain.
         Mockito.verify(spyHandler, Mockito.times(1)).clear();

@@ -6,6 +6,7 @@ package org.chromium.chrome.test;
 
 import org.junit.runners.model.InitializationError;
 
+import org.chromium.chrome.browser.flags.ChromeSwitches;
 import org.chromium.chrome.browser.omaha.OmahaBase;
 import org.chromium.chrome.browser.omaha.VersionNumberGetter;
 import org.chromium.components.policy.test.annotations.Policies;
@@ -35,5 +36,11 @@ public class ChromeJUnit4ClassRunner extends ContentJUnit4ClassRunner {
     @Override
     protected List<TestHook> getPreTestHooks() {
         return addToList(super.getPreTestHooks(), Policies.getRegistrationHook());
+    }
+
+    @Override
+    protected List<String> getDefaultCommandLineFlags() {
+        // Don't install preinstalled extensions (e.g. Google Docs Offline) during tests.
+        return addToList(super.getDefaultCommandLineFlags(), ChromeSwitches.DISABLE_DEFAULT_APPS);
     }
 }

@@ -168,8 +168,7 @@ public class ChromeActivityTestRule<T extends ChromeActivity> extends BaseActivi
         // Tests are run on bots that are offline by default. This might cause
         // offline UI to show and cause flakiness or failures in tests. Using this
         // switch will prevent that.
-        // TODO(crbug.com/40134877): Remove this once we disable the offline
-        // indicator for specific tests.
+        // TODO(crbug.com/591388858): Move to ChromeJUnit4ClassRunner.getDefaultCommandLineFlags().
         CommandLine.getInstance()
                 .appendSwitch(ContentSwitches.FORCE_ONLINE_CONNECTION_STATE_FOR_INDICATOR);
     }
@@ -190,6 +189,7 @@ public class ChromeActivityTestRule<T extends ChromeActivity> extends BaseActivi
         //
         // When the Activity is reused across batched tests, the switch is absent between after()
         // and the next before(), so promos evaluated in that window are not suppressed.
+        // TODO(crbug.com/591388858): Move to ChromeJUnit4ClassRunner.getDefaultCommandLineFlags().
         if (mKeepStartupPromosEnabled) return;
         CommandLine commandLine = CommandLine.getInstance();
         if (commandLine.hasSwitch(ChromeSwitches.DISABLE_STARTUP_PROMOS)) return;

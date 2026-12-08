@@ -110,10 +110,17 @@ public final class CommandLineFlags {
 
     public static void reset(
             Annotation[] classAnnotations, @Nullable Annotation[] methodAnnotations) {
+        reset(Collections.emptyList(), classAnnotations, methodAnnotations);
+    }
+
+    public static void reset(
+            List<String> defaultFlags,
+            Annotation[] classAnnotations,
+            @Nullable Annotation[] methodAnnotations) {
         Features.resetCachedFlags();
 
-        // Collect @CommandLineFlags, @EnableFeatures and @DisableFeatures.
-        List<String> flagsFromAnnotations = new ArrayList<>();
+        // Collect default flags, @CommandLineFlags, @EnableFeatures and @DisableFeatures.
+        List<String> flagsFromAnnotations = new ArrayList<>(defaultFlags);
         processAnnotationsIntoFlags(classAnnotations, flagsFromAnnotations);
         if (methodAnnotations != null) {
             processAnnotationsIntoFlags(methodAnnotations, flagsFromAnnotations);
@@ -150,7 +157,9 @@ public final class CommandLineFlags {
             String flagName = keyValue[0];
             String flagValue = keyValue.length == 1 ? "" : keyValue[1];
             String prevValue =
-                    commandLine.hasSwitch(flagName) ? commandLine.getSwitchValue(flagName) : null;
+                    commandLine.hasSwitch(flagName)
+                            ? commandLine.getSwitchValue(flagName, "")
+                            : null;
             newFlagNames.add(flagName);
             if (!flagValue.equals(prevValue)) {
                 anyChanges = true;

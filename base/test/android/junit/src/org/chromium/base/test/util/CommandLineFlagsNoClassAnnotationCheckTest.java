@@ -9,7 +9,11 @@ import org.junit.Test;
 import org.junit.runner.RunWith;
 
 import org.chromium.base.CommandLine;
+import org.chromium.base.FeatureOverrides;
 import org.chromium.base.test.BaseRobolectricTestRunner;
+
+import java.lang.annotation.Annotation;
+import java.util.List;
 
 /**
  * Unit tests for {@link CommandLineFlags} annotations. This is for testing when there is no
@@ -49,5 +53,41 @@ public class CommandLineFlagsNoClassAnnotationCheckTest {
                 "some-switch should be removed from the class level and added back, not ignored",
                 "method_value",
                 CommandLine.getInstance().getSwitchValue("some-switch"));
+    }
+
+    @Test
+    public void testDefaultFlags_appliedAndReset() {
+        CommandLineFlags.reset(List.of("default-switch"), new Annotation[0], null);
+        Assert.assertTrue(
+                "default-switch should be appended",
+                CommandLine.getInstance().hasSwitch("default-switch"));
+
+        CommandLineFlags.reset(new Annotation[0], null);
+        Assert.assertFalse(
+                "default-switch should be removed on subsequent reset without it",
+                CommandLine.getInstance().hasSwitch("default-switch"));
+    }
+
+    @Test
+    @CommandLineFlags.Remove("default-switch")
+    public void testDefaultFlags_removedByMethodAnnotation() throws Throwable {
+        Annotation[] methodAnnotations =
+                getClass().getMethod("testDefaultFlags_removedByMethodAnnotation").getAnnotations();
+        CommandLineFlags.reset(List.of("default-switch"), new Annotation[0], methodAnnotations);
+        Assert.assertFalse(
+                "default-switch should be removed by @CommandLineFlags.Remove",
+                CommandLine.getInstance().hasSwitch("default-switch"));
+    }
+
+    @Test
+    public void testDefaultFlags_idempotentResetPreservesFeatureOverrides() {
+        CommandLineFlags.reset(List.of("default-switch"), new Annotation[0], null);
+        FeatureOverrides.enable("TestFeature");
+
+        CommandLineFlags.reset(List.of("default-switch"), new Annotation[0], null);
+        Assert.assertEquals(
+                "Idempotent reset with valueless default switch should preserve FeatureOverrides",
+                Boolean.TRUE,
+                FeatureOverrides.getTestValueForFeatureStrict("TestFeature"));
     }
 }
