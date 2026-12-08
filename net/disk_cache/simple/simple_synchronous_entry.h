@@ -40,6 +40,7 @@ FORWARD_DECLARE_TEST(DiskCacheBackendTest, SimpleCacheEnumerationLongKeys);
 namespace disk_cache {
 
 class BackendFileOperations;
+class CacheFile;
 class UnboundBackendFileOperations;
 
 NET_EXPORT_PRIVATE BASE_DECLARE_FEATURE(kSimpleCachePrefetchExperiment);
@@ -64,7 +65,6 @@ class NET_EXPORT_PRIVATE SimpleEntryStat {
                           int64_t offset,
                           int stream_index) const;
   int64_t GetEOFOffsetInFile(size_t key_length, int stream_index) const;
-  int64_t GetLastEOFOffsetInFile(size_t key_length, int file_index) const;
   int64_t GetFileSize(size_t key_length, int file_index) const;
 
   base::Time last_used() const { return last_used_; }
@@ -292,8 +292,12 @@ class SimpleSynchronousEntry {
   void GetAvailableRange(const SparseRequest& in_entry_op,
                          RangeResult* out_result);
 
-  // Close all streams, and add write EOF records to streams indicated by the
-  // CRCRecord entries in |crc32s_to_write|.
+  // Close all streams, and write EOF records to streams indicated by the
+  // CRCRecord entries in `crc32s_to_write`. Each stream index in
+  // `crc32s_to_write` must be unique, stream 1 may only be present when
+  // stream 0 is also present, and on an opened entry with a non-empty
+  // stream 2, stream 2 may only be present after a successful WriteData()
+  // on stream 2.
   void Close(const SimpleEntryStat& entry_stat,
              std::unique_ptr<std::vector<CRCRecord>> crc32s_to_write,
              net::GrowableIOBuffer* stream_0_data,
@@ -372,9 +376,12 @@ class SimpleSynchronousEntry {
       SimpleEntryStat* out_entry_stat,
       std::array<SimpleStreamPrefetchData, 2>& stream_prefetch_data);
 
-  // Writes the header and key to a newly-created stream file. |index| is the
-  // index of the stream. Returns true on success; returns false and failure.
-  bool InitializeCreatedFile(BackendFileOperations* file_operations, int index);
+  // Writes the header, key, and trailing zeroed SimpleFileEOF slot to a
+  // newly-created normal stream file, and resets per-file header-check and
+  // committed-footer state for `file_index`. Returns true on success; returns
+  // false on failure.
+  bool InitializeCreatedFile(BackendFileOperations* file_operations,
+                             int file_index);
 
   // Returns a net error, including net::OK on success and net::FILE_EXISTS
   // when the entry already exists.
@@ -481,6 +488,22 @@ class SimpleSynchronousEntry {
                                         uint64_t entry_hash,
                                         BackendFileOperations* file_operations);
 
+  // Clears the committed trailing SimpleFileEOF record on `file`, zeros the
+  // new EOF slot if shrinking, resizes to `new_length`, and clears
+  // `has_committed_footer_[file_index]`. Returns `SYNC_WRITE_RESULT_SUCCESS`
+  // on success, or the specific write/truncate failure reason otherwise.
+  SyncWriteResult ClearCommittedFooterAndResize(CacheFile* file,
+                                                int file_index,
+                                                int64_t new_length);
+
+  // Commits dirty streams during Close() in explicit stream 1 -> stream 0 ->
+  // stream 2 order.
+  bool CommitStreamsForClose(BackendFileOperations* file_operations,
+                             const SimpleEntryStat& entry_stat,
+                             std::vector<CRCRecord>& crc32s_to_write,
+                             net::GrowableIOBuffer* stream_0_data,
+                             SimpleEntryCloseResults* out_results);
+
   int DoomInternal(BackendFileOperations* file_operations,
                    bool sparse_file_may_be_unchecked = false);
 
@@ -500,6 +523,15 @@ class SimpleSynchronousEntry {
   // checking the file headers. Any subsequent read will perform the check
   // before completing.
   std::array<bool, kSimpleEntryNormalFileCount> header_and_key_check_needed_ =
+      std::to_array({false, false});
+
+  // True when the corresponding open normal file may currently end with a
+  // committed SimpleFileEOF record on disk (independent of whether
+  // `header_and_key_check_needed_` has confirmed `key_` yet, or
+  // `doom_generation`). `true` is the conservative state and causes writes and
+  // Close() to clear the trailing footer before resizing; `false` guarantees
+  // the file is omitted, closed, or ends with a zeroed SimpleFileEOF slot.
+  std::array<bool, kSimpleEntryNormalFileCount> has_committed_footer_ =
       std::to_array({false, false});
 
   raw_ptr<SimpleFileTracker> file_tracker_;
