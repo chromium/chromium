@@ -2422,6 +2422,7 @@
 <translation id="3619115746895587757">カプチーノ</translation>
 <translation id="3619294456800709762">サイトはピクチャー イン ピクチャーを自動的に開始できる</translation>
 <translation id="3620136223548713675">位置情報</translation>
+<translation id="3620199734340040152">関連設定</translation>
 <translation id="3621841019087952625">後で設定</translation>
 <translation id="3623318122257816196">アクセスしたサイトに他のサイトのコンテンツ（画像、広告、テキストなど）が埋め込まれている場合があります。サイトを閲覧する際、それらのサイトがあなたに関する保存済みの情報の使用許可を要求することがあります。</translation>
 <translation id="362333465072914957">CA による証明書の発行を待機しています</translation>
@@ -2723,6 +2724,7 @@
 <translation id="3899457911440165602">証明書の削除エラー</translation>
 <translation id="3900966090527141178">パスワードをエクスポート</translation>
 <translation id="3904572359926093799">分割ビューのサイズ変更ハンドル（ドラッグ可能）</translation>
+<translation id="3908715699339898190">AI 再生</translation>
 <translation id="3909456989251621103">サーバー証明書を削除すると、その証明書は Chrome によるサーバーの識別に使用されなくなります。</translation>
 <translation id="3909701002594999354">すべてのコントロールを表示(&amp;C)</translation>
 <translation id="3909791450649380159">切り取り(&amp;T)</translation>
@@ -3722,6 +3724,7 @@
 <translation id="5020008942039547742">別のウィンドウを選択</translation>
 <translation id="5020146655450187658">オフラインです。Gemini でログインできるサイトを管理するには、インターネット接続をご確認ください。</translation>
 <translation id="5021500396464456616">このリンクを送信したユーザーにお問い合わせください</translation>
+<translation id="5022002733221273941">ページ コンテンツ</translation>
 <translation id="5024511550058813796">同期しているすべてのデバイスから履歴にアクセスして、作業の続きを行うことができます</translation>
 <translation id="5024992827689317672">データを削除しました</translation>
 <translation id="5026572062076949786">設定, カスタマイズ, 言語, プライバシー, デフォルト, 詳細設定</translation>
@@ -5906,6 +5909,7 @@
 <translation id="7425037327577270384">文書作成サポート</translation>
 <translation id="7427348830195639090">バックグラウンド ページ: <ph name="BACKGROUND_PAGE_URL" /></translation>
 <translation id="7427729970025360383">このプロフィールは管理されています</translation>
+<translation id="7428628421298269695">音声入力を使用</translation>
 <translation id="7429568074268678162"><ph name="FILENAME" /> は危害を及ぼす可能性があります。Chrome でこのファイルをチェックする、もしくは直接ダウンロードするには、パスワードを追加してください。</translation>
 <translation id="7431719494109538750">HID デバイスは見つかりませんでした</translation>
 <translation id="7431991332293347422">検索などのパーソナライズに閲覧履歴がどのように使われるかを管理します</translation>
@@ -6579,6 +6583,7 @@
 <translation id="8189257540098107776">Google パスワード マネージャーにアクセスできません</translation>
 <translation id="8191230140820435481">アプリ、拡張機能、テーマを管理する</translation>
 <translation id="8192944472786724289"><ph name="APP_NAME" /> が画面コンテンツの共有をリクエストしています。</translation>
+<translation id="8192987867137903606">音声入力を停止</translation>
 <translation id="8193195501228940758"><ph name="WEBSITE" /> を削除</translation>
 <translation id="8197673340773315084">名前やラベル（仕事、個人など）を入力</translation>
 <translation id="8198181050118789419">テーマ: <ph name="THEME_NAME" /></translation>

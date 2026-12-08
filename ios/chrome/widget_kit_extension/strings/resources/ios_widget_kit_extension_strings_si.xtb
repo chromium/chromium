@@ -3,6 +3,8 @@
 <translationbundle lang="si">
 <translation id="1149198577555059081">සොයන්න හෝ URL ටයිප් කරන්න</translation>
 <translation id="1324575488877808473">ඔබ වැඩිපුරම නැරඹූ අඩවි මෙහි බැලීමට Chrome විවෘත කරන්න.</translation>
+<translation id="1328693270000820865"><ph name="PROGRESS_PERCENTAGE" /> සම්පූර්ණයි</translation>
+<translation id="1733575483418126769">Chrome වෙත පිළිගනිමු</translation>
 <translation id="1861587787412926934">පෙරනිමි</translation>
 <translation id="2378341468609349249">මුරපද සොයන්න</translation>
 <translation id="2513892053093488070">හඬ සෙවීම</translation>
@@ -10,6 +12,7 @@
 <translation id="2542770169955243077">Chrome Dino ක්‍රීඩාව</translation>
 <translation id="2922313168575194078">Google මුරපද කළමනාකරු මත ඔබේ සුරකින ලද මුරපද සඳහා සුරක්ෂිතව සොයන්න</translation>
 <translation id="302608144225178783">ඔබගේ මුල් තිරයෙහි සිට Chrome Dino ක්‍රීඩාවට පනින්න.</translation>
+<translation id="3225461661985537006">ඔබේ පිටුසන් සහ තවත් දේ ලබා ගැනීමට පුරන්න</translation>
 <translation id="3296938369177810197">හඬ සෙවීම</translation>
 <translation id="3464120926993669599">අප්‍රසිද්ධ සෙවීම</translation>
 <translation id="3501428580460217920">Chrome තුළ නව අප්‍රකට පටිත්තක් තුළ සොයන්න හෝ සංචාලනය කරන්න.</translation>
@@ -18,12 +21,14 @@
 <translation id="3798529146539130967">ඔබේ කටහඬ භාවිතයෙන් Chrome තුළ සොයන්න.</translation>
 <translation id="405442954313519726">නව ටැබයක, අප්‍රසිද්ධ ප්‍රකාරය තුළ, ඔබගේ කටහඬ භාවිත කරමින් හෝ QR කේතයක් සමඟ සොයන්න හෝ සංචාලනය කරන්න.</translation>
 <translation id="4557098988773644458">Chrome Dino ක්‍රීඩාවට පනින්න</translation>
+<translation id="4577530973874109012">Chrome හි හොඳම දේ ලබා ගැනීමට සැකසීම අවසන් කරන්න</translation>
 <translation id="4678859075583681103">නව සෙවීමක් ආරම්භ කරන්න හෝ ඔබේ iPhone මුල් පිටුවෙන් ඔබ වැඩිපුරම පිවිසි අඩවි විවෘත කරන්න.</translation>
 <translation id="4962772945748414465">WEBSITE_PLACEHOLDER විවෘත කරන්න</translation>
 <translation id="5234725349196694896">ඔබේ ප්‍රියතම සෙවීම් යන්ත්‍රය සමග Chrome තුළ සොයන්න.</translation>
 <translation id="5277852985315196237">සොයන්න හෝ URL ටයිප් කරන්න</translation>
 <translation id="529497070985873480">Chrome Dino</translation>
 <translation id="5325847452011598583">ගිණුමක් නැත</translation>
+<translation id="5663795073875845683">උපාංග හරහා ඔබේ පටිති සහ ඉතිහාසය වෙත ප්‍රවේශ වන්න</translation>
 <translation id="5683557219437283801">හඬ සෙවීම</translation>
 <translation id="6022659036123304283">Chrome ඔබේම කර ගන්න</translation>
 <translation id="6179961764474023795">ඉක්මන් ක්‍රියා</translation>
@@ -41,11 +46,14 @@
 URL ටයිප් කරන්න</translation>
 <translation id="7317302007099170473">QR කේතය ස්කෑන් කරන්න</translation>
 <translation id="744668050028871192">සෙවීම</translation>
+<translation id="7716555760202003175">දැනටමත් එහි සිටී!</translation>
 <translation id="7730705312376865830">Chrome කෙටිමං</translation>
 <translation id="8104498668011127805">Chrome Dino ක්‍රීඩාවට පනින්න</translation>
 <translation id="8150601371542319992">Lens</translation>
 <translation id="8171952085734471362">අප්‍රසිද්ධ සෙවීම</translation>
 <translation id="8310150944719146950">ගිණුම</translation>
+<translation id="8450805861012624275">Chrome හි හොඳම දේ ලබා ගැනීමට තවත් එක් පියවරක් සම්පූර්ණ කරන්න</translation>
+<translation id="8545037963906753110">Chrome පිහිටුවීම් ප්‍රගතිය</translation>
 <translation id="8564942608461410346">ඔබගේ ප්‍රියතම සෙවීම් යන්ත්‍රය සමඟ Chrome හි සොයන්න.</translation>
 <translation id="8858765528951093286">විජට් එක සමග භාවිතා කළ ගිණුම ඉවත් කරන ලදි. වෙනස් ගිණුමක් තේරීමට, විජට් සංස්කරණය කරන්න තට්ටු කරන්න.</translation>
 <translation id="9175676375569833962">මුරපද

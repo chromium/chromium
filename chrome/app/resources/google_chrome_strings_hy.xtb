@@ -33,6 +33,7 @@
 <translation id="1278833599417554002">Վերագործարկել՝ &amp;Chrome-ը թարմացնելու համար</translation>
 <translation id="1289911795790071537">Բացել որոնումը Chrome-ով</translation>
 <translation id="1290883685122687410">Կարգավորման սխալ՝ <ph name="METAINSTALLER_EXIT_CODE" />։ <ph name="WINDOWS_ERROR" /></translation>
+<translation id="1294709357058979305">Այս պրոֆիլը «Որոնում Chrome-ի միջոցով» գործառույթի հետ օգտագործելու համար բացեք Chrome-ը և մուտք գործեք</translation>
 <translation id="1330562121671411446">Ճանաչել լեզուն</translation>
 <translation id="1333654552732143316">Գործարկել Chrome-ը</translation>
 <translation id="1341711321000856656">Դուք կարող եք դիտել գաղտնաբառերը՝ անցնելով մյուս Chrome պրոֆիլ</translation>
@@ -227,6 +228,7 @@
 <translation id="3100998948628680988">Անվանեք ձեր Chrome պրոֆիլը</translation>
 <translation id="310459126943037700">Չհաջողվեց ավարտել առաջադրանք(ներ)ը։</translation>
 <translation id="3112458742631356345">Chrome-ն արգելափակել է այս ներբեռնումը, քանի որ ֆայլը հազվադեպ է ներբեռնվում, և այն կարող է վտանգավոր լինել</translation>
+<translation id="3119234755690025886">Ցույց տալ կայքերի դյուրանցումները Chrome-ում</translation>
 <translation id="3119573284443908657">Chrome-ն արգելափակել է այս ներբեռնումը, քանի որ արխիվացված ֆայլը կարող է այլ ֆայլեր պարունակել, որոնք կարող են վնասագրեր լինել</translation>
 <translation id="3124332159330678621">Անհատականացրեք Chrome-ը՝ ձեր դիտարկիչին նոր տեսք հաղորդելու համար</translation>
 <translation id="3125851611828811913">Որոնեք և հարցեր տվեք ցանկացած տեղից, նույնիսկ եթե Chrome-ը ծալված է։ Թույլ է տալիս Chrome-ին աշխատել ֆոնային ռեժիմում։</translation>

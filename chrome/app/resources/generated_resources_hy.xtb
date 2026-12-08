@@ -723,6 +723,7 @@
 <translation id="1798726622311813209">Վարկային և դեբետային քարտեր</translation>
 <translation id="1802687198411089702">Էջը չի պատասխանում: Կարող եք սպասել կամ փակել այն:</translation>
 <translation id="1803287124763873748">Մուտք գործե՞լ հեռախոսում</translation>
+<translation id="1803357771926359311">Ձեր զրույցների պատմությունը կամ կարգավորումները հնարավոր է՝ փոխվեն։</translation>
 <translation id="1803531841600994172">Թարգմանության լեզուն</translation>
 <translation id="1803703903842028149">Վարկային և դեբետային քարտեր և IBAN համարներ</translation>
 <translation id="180441032496361123">Սեղմեք՝ <ph name="SEARCH_ENGINE_NAME" />-ն ակտիվացնելու համար</translation>
@@ -1699,6 +1700,7 @@
 <translation id="2871029453856004998">Այս հավելվածը պոտենցիալ վտանգավոր է և արգելափակվել է Google-ի կողմից</translation>
 <translation id="2871733351037274014">Էջերի նախաբեռնում</translation>
 <translation id="2871813825302180988">Այս հաշիվն արդեն օգտագործվում է այս սարքի վրա:</translation>
+<translation id="2872736500963950098">Ձեր կազմակերպությունը թարմացրել է իր կանոնները Chrome-ում Gemini Enterprise-ի համար</translation>
 <translation id="2874939134665556319">Նախորդ</translation>
 <translation id="2875698561019555027">(Chrome սխալների էջեր)</translation>
 <translation id="2876369937070532032">Ձեր այցելած որոշ էջերի URL-ներն ուղարկվում են Google-ին, երբ ձեր հաշիվը կամ սարքը վտանգված է</translation>
@@ -3319,6 +3321,7 @@
 <translation id="4593021220803146968">&amp;Անցնել <ph name="URL" /></translation>
 <translation id="4593962599442730215">Փոխել կարգավորումները</translation>
 <translation id="4595560905247879544">Հավելվածներն ու ընդլայնումները միայն կառավարիչը (<ph name="CUSTODIAN_NAME" />) կարող է փոփոխել:</translation>
+<translation id="4595827772758283031">Ձեր զրույցների պատմությունը կամ կարգավորումները հնարավոր է՝ փոխվեն</translation>
 <translation id="4598345735110653698">Կառավարել մուտքի բանալիները</translation>
 <translation id="4600978165652322776">Ցանցի սխալ է առաջացել։ Ստուգեք ինտերնետ կապը և ցանցի կարգավորումները։</translation>
 <translation id="4601095002996233687">Կասկածելի ներբեռնումների մանրակրկիտ սկանավորում։</translation>
@@ -3437,6 +3440,7 @@
 <translation id="4715631922189108923">Խմբագրել օգտանունը</translation>
 <translation id="47158868804223727">Խումբը ծավալելու կամ ծալելու համար սեղմեք դրա անվանման վրա</translation>
 <translation id="471759229191973607">Փոխել թեման</translation>
+<translation id="4721436080211542611">Ձեր կազմակերպությունը թարմացրել է իր կանոնները Chrome-ում Gemini Enterprise-ի համար և պահանջում է, որ նախքան շարունակելը վերագործարկեք դիտարկիչը։</translation>
 <translation id="4722332387043141878">Կայքերը սովորաբար օգտագործում են սարքի շարժման և լուսավորության տվիչները վիրտուալ իրականության, առողջության հետագծման և նման այլ գործառույթների համար</translation>
 <translation id="4722676601353983425">{GROUP_COUNT,plural, =1{Ջնջել խումբը}one{Ջնջել խումբը}other{Ջնջել խմբերը}}</translation>
 <translation id="4722735765955348426">Գաղտնաբառ <ph name="USERNAME" />-ի համար</translation>
@@ -4553,6 +4557,7 @@
 <translation id="5990386583461751448">Թարգմանված է</translation>
 <translation id="5991039386730545918">Էջի ձեր ընտրած գունային թեման օգտագործվում է միայն այն ժամանակ, երբ համակարգի բարձր կոնտրաստը միացված է</translation>
 <translation id="5992652489368666106">Առանց եզրագծերի</translation>
+<translation id="599463189994396731">Այստեղ ցուցադրվում են ֆայլերը, որոնք բացում եք, կամ որոնցով կիսվում են ձեզ հետ</translation>
 <translation id="5996490984199062729">Ձեր պրոֆիլը կարգավորված չէ</translation>
 <translation id="5997337190805127100">Մանրամասն կայքերի հասանելիության մասին</translation>
 <translation id="5997562608469198702">Ցույց տալ <ph name="MODEL_CATEGORY" />-ի մանրամասները</translation>
@@ -6457,6 +6462,7 @@
 <translation id="8053390638574070785">Reload This Page</translation>
 <translation id="8054517699425078995">Այս ֆայլը կարող է վնասել ձեր համակարգիչը: Ներբեռնե՞լ <ph name="FILE_NAME" />-ը:</translation>
 <translation id="8054883179223321715">Սարքը համատեղելի է միայն որոշակի կայքերի հետ</translation>
+<translation id="8056380829138945153">Ցույց տալ Google Տեսապակին և ԱԲ ռեժիմը</translation>
 <translation id="8058655154417507695">Ժամկետի սպառման տարեթիվը</translation>
 <translation id="8058859727260002063">Դուք անցաք <ph name="USER_EMAIL" /> հաշվին</translation>
 <translation id="8058986560951482265">Ցնցվող</translation>
@@ -7399,6 +7405,7 @@
 <translation id="9084064520949870008">Բացել որպես պատուհան</translation>
 <translation id="9084383457260170045">Մեկուսացված վեբ հավելվածները կարող են խելացի քարտերի ընթերցման սարքերը կառավարելու թույլտվություն խնդրել</translation>
 <translation id="9085256200913095638">Կրկնօրինակել ընտրված ներդիրը</translation>
+<translation id="9087278630667466898">Ֆայլեր դեռ չկան</translation>
 <translation id="9088234649737575428"><ph name="PLUGIN_NAME" /> փլագինն արգելափակվել է ձեռնարկության քաղաքականության համաձայն</translation>
 <translation id="90885733430013283">Wi-Fi ցանցի SSID</translation>
 <translation id="9088578317174654338">Gemini-ի ներքևի էկրանը փակվեց։</translation>
