@@ -500,6 +500,47 @@ void TabContentManager::RemoveTabThumbnail(int32_t tab_id) {
   NativeRemoveTabThumbnail(tab_id);
 }
 
+void TabContentManager::RemapTabThumbnail(int32_t old_tab_id,
+                                          int32_t new_tab_id) {
+  if (old_tab_id == new_tab_id || old_tab_id == TabAndroid::kInvalidTabId ||
+      new_tab_id == TabAndroid::kInvalidTabId) {
+    return;
+  }
+
+  auto pending_it = pending_tab_readbacks_.find(old_tab_id);
+  if (pending_it != pending_tab_readbacks_.end()) {
+    base::WeakPtr<TabContentManager> weak_this = weak_factory_.GetWeakPtr();
+    pending_it->second->StartReadback();
+    if (!weak_this) {
+      return;
+    }
+  }
+
+  auto it = in_flight_captures_.find(old_tab_id);
+  if (it != in_flight_captures_.end() && it->second) {
+    base::WeakPtr<thumbnail::ThumbnailCaptureTracker> old_tracker = it->second;
+    ThumbnailCaptureTrackerPtr new_tracker = TrackCapture(new_tab_id);
+    old_tracker->AddOnJpegFinishedCallback(base::BindOnce(
+        &TabContentManager::FinishRemapTabThumbnail, weak_factory_.GetWeakPtr(),
+        old_tab_id, new_tab_id, std::move(new_tracker)));
+  } else {
+    thumbnail_cache_.Remap(old_tab_id, new_tab_id, TrackCapture(new_tab_id));
+  }
+}
+
+void TabContentManager::FinishRemapTabThumbnail(
+    int old_tab_id,
+    int new_tab_id,
+    ThumbnailCaptureTrackerPtr new_tracker,
+    bool /*old_capture_success*/) {
+  auto it = in_flight_captures_.find(new_tab_id);
+  if (it == in_flight_captures_.end() ||
+      it->second.get() != new_tracker.get()) {
+    return;
+  }
+  thumbnail_cache_.Remap(old_tab_id, new_tab_id, std::move(new_tracker));
+}
+
 void TabContentManager::RemoveAllTabThumbnailsExceptForIds(
     std::vector<int32_t> tab_ids) {
   thumbnail_cache_.RemoveAllTabThumbnailsExceptForIds(std::move(tab_ids));

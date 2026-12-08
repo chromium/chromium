@@ -4,6 +4,7 @@
 
 #include "chrome/browser/thumbnail/cc/etc1_thumbnail_helper.h"
 
+#include "base/check_op.h"
 #include "base/files/file_enumerator.h"
 #include "base/files/file_util.h"
 #include "base/strings/string_number_conversions.h"
@@ -82,6 +83,12 @@ void ReadTask(
 void DeleteTask(base::FilePath file_path) {
   if (base::PathExists(file_path)) {
     base::DeleteFile(file_path);
+  }
+}
+
+void RenameTask(base::FilePath from_path, base::FilePath to_path) {
+  if (!base::ReplaceFile(from_path, to_path, /*error=*/nullptr)) {
+    base::DeleteFile(to_path);
   }
 }
 
@@ -192,6 +199,15 @@ void Etc1ThumbnailHelper::Delete(TabId tab_id) {
   base::FilePath file_path = GetFilePath(tab_id);
   file_task_runner_->PostTask(FROM_HERE,
                               base::BindOnce(&DeleteTask, file_path));
+}
+
+void Etc1ThumbnailHelper::Rename(TabId old_tab_id, TabId new_tab_id) {
+  CHECK(default_task_runner_->RunsTasksInCurrentSequence(),
+        base::NotFatalUntil::M163);
+  CHECK_NE(old_tab_id, new_tab_id);
+  file_task_runner_->PostTask(
+      FROM_HERE, base::BindOnce(&RenameTask, GetFilePath(old_tab_id),
+                                GetFilePath(new_tab_id)));
 }
 
 void Etc1ThumbnailHelper::DeleteAllExceptForIds(std::vector<int> tab_ids) {

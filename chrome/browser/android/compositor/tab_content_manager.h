@@ -96,6 +96,7 @@ class TabContentManager : public thumbnail::ThumbnailCacheObserver {
   void InvalidateIfChanged(int32_t tab_id, const GURL& url);
   void NativeRemoveTabThumbnail(int tab_id);
   void RemoveTabThumbnail(int32_t tab_id);
+  void RemapTabThumbnail(int32_t old_tab_id, int32_t new_tab_id);
   void RemoveAllTabThumbnailsExceptForIds(std::vector<int32_t> tab_ids);
   void OnUIResourcesWereEvicted();
   void WaitForJpegTabThumbnail(int32_t tab_id,
@@ -126,6 +127,10 @@ class TabContentManager : public thumbnail::ThumbnailCacheObserver {
   void CleanupTrackers();
   void OnTrackingFinished(int tab_id,
                           thumbnail::ThumbnailCaptureTracker* tracker);
+  void FinishRemapTabThumbnail(int old_tab_id,
+                               int new_tab_id,
+                               ThumbnailCaptureTrackerPtr new_tracker,
+                               bool old_capture_success);
   void OnTabReadback(int tab_id,
                      ThumbnailCaptureTrackerPtr tracker,
                      float thumbnail_scale,

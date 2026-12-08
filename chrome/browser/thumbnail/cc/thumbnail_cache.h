@@ -73,6 +73,10 @@ class ThumbnailCache : ThumbnailDelegate {
            const SkBitmap& bitmap,
            float thumbnail_scale);
   void Remove(TabId tab_id);
+  void Remap(TabId old_tab_id,
+             TabId new_tab_id,
+             std::unique_ptr<ThumbnailCaptureTracker, base::OnTaskRunnerDeleter>
+                 tracker);
   void RemoveAllTabThumbnailsExceptForIds(std::vector<int> tab_ids);
   Thumbnail* Get(TabId tab_id, bool force_disk_read);
 
@@ -135,6 +139,9 @@ class ThumbnailCache : ThumbnailDelegate {
   void PostWriteJpegTask(std::unique_ptr<ThumbnailCaptureTracker,
                                          base::OnTaskRunnerDeleter> tracker,
                          bool success);
+  void PostRenameJpegTask(std::unique_ptr<ThumbnailCaptureTracker,
+                                          base::OnTaskRunnerDeleter> tracker,
+                          bool success);
 
   void CompressThumbnailIfNecessary(
       TabId tab_id,

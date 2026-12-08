@@ -6,6 +6,7 @@
 
 #include <cstring>
 #include <memory>
+#include <string>
 #include <utility>
 #include <vector>
 
@@ -348,6 +349,34 @@ TEST_F(Etc1ThumbnailHelperTest, ReadAndDecompressCorruptFile) {
   loop.Run();
 
   EXPECT_FALSE(base::PathExists(corrupt_path));
+}
+
+TEST_F(Etc1ThumbnailHelperTest, RenameThumbnail) {
+  constexpr int kOldTabId = 10;
+  constexpr int kNewTabId = 20;
+  ASSERT_TRUE(base::WriteFile(GetFile(kOldTabId), "old_etc1_data"));
+  ASSERT_TRUE(base::WriteFile(GetFile(kNewTabId), "stale_etc1_data"));
+
+  GetInterface().Rename(kOldTabId, kNewTabId);
+  task_environment_.RunUntilIdle();
+
+  EXPECT_FALSE(base::PathExists(GetFile(kOldTabId)));
+  ASSERT_TRUE(base::PathExists(GetFile(kNewTabId)));
+  std::string contents;
+  ASSERT_TRUE(base::ReadFileToString(GetFile(kNewTabId), &contents));
+  EXPECT_EQ(contents, "old_etc1_data");
+}
+
+TEST_F(Etc1ThumbnailHelperTest, RenameMissingDeletesStaleTarget) {
+  constexpr int kMissingTabId = 30;
+  constexpr int kTargetTabId = 40;
+  ASSERT_FALSE(base::PathExists(GetFile(kMissingTabId)));
+  ASSERT_TRUE(base::WriteFile(GetFile(kTargetTabId), "stale_etc1_data"));
+
+  GetInterface().Rename(kMissingTabId, kTargetTabId);
+  task_environment_.RunUntilIdle();
+  EXPECT_FALSE(base::PathExists(GetFile(kMissingTabId)));
+  EXPECT_FALSE(base::PathExists(GetFile(kTargetTabId)));
 }
 
 }  // namespace thumbnail

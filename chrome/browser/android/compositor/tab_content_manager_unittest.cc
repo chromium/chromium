@@ -5,20 +5,24 @@
 #include "chrome/browser/android/compositor/tab_content_manager.h"
 
 #include <memory>
+#include <string_view>
 #include <utility>
 #include <vector>
 
 #include "base/android/jni_android.h"
+#include "base/files/file_util.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
 #include "base/memory/weak_ptr.h"
 #include "base/scoped_observation.h"
+#include "base/strings/string_number_conversions.h"
 #include "base/test/bind.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/test_future.h"
 #include "base/time/time.h"
 #include "cc/resources/ui_resource_client.h"
 #include "chrome/browser/android/tab_android.h"
+#include "chrome/browser/thumbnail/cc/thumbnail_cache.h"
 #include "chrome/test/base/testing_profile.h"
 #include "components/viz/common/frame_sinks/copy_output_result.h"
 #include "components/viz/common/surfaces/frame_sink_id.h"
@@ -174,6 +178,21 @@ class TabContentManagerTest : public ::testing::Test {
     return tab_content_manager_ != nullptr;
   }
 
+  void PrepareRemapJpegFiles(int old_tab_id,
+                             int new_tab_id,
+                             std::string_view old_contents,
+                             base::FilePath* old_jpeg,
+                             base::FilePath* new_jpeg) {
+    base::FilePath cache_dir = thumbnail::ThumbnailCache::GetCacheDirectory();
+    ASSERT_TRUE(base::CreateDirectory(cache_dir));
+    *old_jpeg = cache_dir.Append(base::NumberToString(old_tab_id))
+                    .AddExtension(".jpeg");
+    *new_jpeg = cache_dir.Append(base::NumberToString(new_tab_id))
+                    .AddExtension(".jpeg");
+    base::DeleteFile(*new_jpeg);
+    ASSERT_TRUE(base::WriteFile(*old_jpeg, old_contents));
+  }
+
   // Must precede task_environment_ so FeatureList outlives ThreadPool workers.
   base::test::ScopedFeatureList feature_list_;
   content::BrowserTaskEnvironment task_environment_{
@@ -219,6 +238,32 @@ class TabContentManagerDeferredCaptureTest : public TabContentManagerTest {
     window_->get()->DetachCompositor();
     window_.reset();
     TabContentManagerTest::TearDown();
+  }
+
+  void StartInFlightCaptureForRemap(int new_tab_id,
+                                    base::FilePath* old_jpeg,
+                                    base::FilePath* new_jpeg) {
+    base::FilePath cache_dir = thumbnail::ThumbnailCache::GetCacheDirectory();
+    *old_jpeg =
+        cache_dir.Append(base::NumberToString(kTabId)).AddExtension(".jpeg");
+    *new_jpeg = cache_dir.Append(base::NumberToString(new_tab_id))
+                    .AddExtension(".jpeg");
+    base::DeleteFile(*old_jpeg);
+    base::DeleteFile(*new_jpeg);
+
+    tab_content_manager().CaptureThumbnail(
+        tab_.get(), 1.f, /*return_bitmap=*/false,
+        /*defer_until_next_frame=*/false, base::NullCallback());
+    ASSERT_TRUE(pending_copy_callback_);
+  }
+
+  void CompletePendingCapture(SkColor color) {
+    SkBitmap captured_bitmap;
+    ASSERT_TRUE(captured_bitmap.tryAllocN32Pixels(16, 16));
+    captured_bitmap.eraseColor(color);
+    captured_bitmap.setImmutable();
+    std::move(pending_copy_callback_)
+        .Run(viz::CopyOutputBitmapWithMetadata(captured_bitmap));
   }
 
   content::RenderViewHostTestEnabler rvh_test_enabler_;
@@ -599,6 +644,109 @@ TEST_F(TabContentManagerDeferredCaptureTest,
   EXPECT_EQ(received_bitmap.height(), 2);
   EXPECT_EQ(received_bitmap.getColor(0, 0), SK_ColorRED);
   EXPECT_FALSE(tab_->GetContents()->IsBeingCaptured());
+}
+
+TEST_F(TabContentManagerTest, RemapTabThumbnailTracksAndAwaitsCompletion) {
+  constexpr int kOldTabId = 201;
+  constexpr int kNewTabId = 202;
+  base::FilePath old_jpeg;
+  base::FilePath new_jpeg;
+  ASSERT_NO_FATAL_FAILURE(PrepareRemapJpegFiles(
+      kOldTabId, kNewTabId, "jpeg_bytes", &old_jpeg, &new_jpeg));
+
+  tab_content_manager().RemapTabThumbnail(kOldTabId, kNewTabId);
+  EXPECT_TRUE(tab_content_manager().IsTabCaptureInFlightForTesting(kNewTabId));
+
+  base::test::TestFuture<bool> wait_future;
+  tab_content_manager().WaitForJpegTabThumbnail(kNewTabId,
+                                                wait_future.GetCallback());
+  EXPECT_FALSE(wait_future.IsReady());
+  EXPECT_TRUE(wait_future.Get());
+  EXPECT_FALSE(base::PathExists(old_jpeg));
+  EXPECT_TRUE(base::PathExists(new_jpeg));
+
+  tab_content_manager().NativeRemoveTabThumbnail(kNewTabId);
+  task_environment_.RunUntilIdle();
+}
+
+TEST_F(TabContentManagerTest,
+       RemapTabThumbnailFlushesDeferredReadbackWithoutWebContents) {
+  constexpr int kOldTabId = 203;
+  constexpr int kNewTabId = 204;
+  base::FilePath old_jpeg;
+  base::FilePath new_jpeg;
+  ASSERT_NO_FATAL_FAILURE(PrepareRemapJpegFiles(
+      kOldTabId, kNewTabId, "existing_jpeg", &old_jpeg, &new_jpeg));
+
+  SeedDeferredReadback(kOldTabId, base::NullCallback());
+  EXPECT_TRUE(HasPendingReadback(kOldTabId));
+
+  tab_content_manager().RemapTabThumbnail(kOldTabId, kNewTabId);
+  EXPECT_FALSE(HasPendingReadback(kOldTabId));
+
+  base::test::TestFuture<bool> wait_future;
+  tab_content_manager().WaitForJpegTabThumbnail(kNewTabId,
+                                                wait_future.GetCallback());
+  EXPECT_TRUE(wait_future.Get());
+  EXPECT_FALSE(base::PathExists(old_jpeg));
+  EXPECT_TRUE(base::PathExists(new_jpeg));
+
+  tab_content_manager().NativeRemoveTabThumbnail(kNewTabId);
+  task_environment_.RunUntilIdle();
+}
+
+TEST_F(TabContentManagerDeferredCaptureTest,
+       RemapTabThumbnailChainsBehindInFlightCapture) {
+  constexpr int kNewTabId = 205;
+  base::FilePath old_jpeg;
+  base::FilePath new_jpeg;
+  ASSERT_NO_FATAL_FAILURE(
+      StartInFlightCaptureForRemap(kNewTabId, &old_jpeg, &new_jpeg));
+  EXPECT_TRUE(tab_content_manager().IsTabCaptureInFlightForTesting(kTabId));
+
+  tab_content_manager().RemapTabThumbnail(kTabId, kNewTabId);
+  EXPECT_TRUE(tab_content_manager().IsTabCaptureInFlightForTesting(kNewTabId));
+
+  base::test::TestFuture<bool> wait_future;
+  tab_content_manager().WaitForJpegTabThumbnail(kNewTabId,
+                                                wait_future.GetCallback());
+  EXPECT_FALSE(wait_future.IsReady());
+
+  ASSERT_NO_FATAL_FAILURE(CompletePendingCapture(SK_ColorRED));
+
+  EXPECT_TRUE(wait_future.Get());
+  EXPECT_FALSE(base::PathExists(old_jpeg));
+  EXPECT_TRUE(base::PathExists(new_jpeg));
+
+  tab_content_manager().NativeRemoveTabThumbnail(kNewTabId);
+  task_environment_.RunUntilIdle();
+}
+
+TEST_F(TabContentManagerDeferredCaptureTest,
+       RemoveNewTabCancelsChainedRemapWithoutResurrecting) {
+  constexpr int kNewTabId = 206;
+  base::FilePath old_jpeg;
+  base::FilePath new_jpeg;
+  ASSERT_NO_FATAL_FAILURE(
+      StartInFlightCaptureForRemap(kNewTabId, &old_jpeg, &new_jpeg));
+
+  tab_content_manager().RemapTabThumbnail(kTabId, kNewTabId);
+  base::test::TestFuture<bool> wait_future;
+  tab_content_manager().WaitForJpegTabThumbnail(kNewTabId,
+                                                wait_future.GetCallback());
+
+  tab_content_manager().NativeRemoveTabThumbnail(kNewTabId);
+  EXPECT_FALSE(tab_content_manager().IsTabCaptureInFlightForTesting(kNewTabId));
+
+  ASSERT_NO_FATAL_FAILURE(CompletePendingCapture(SK_ColorBLUE));
+
+  EXPECT_FALSE(wait_future.Get());
+  task_environment_.RunUntilIdle();
+  EXPECT_TRUE(base::PathExists(old_jpeg));
+  EXPECT_FALSE(base::PathExists(new_jpeg));
+
+  tab_content_manager().NativeRemoveTabThumbnail(kTabId);
+  task_environment_.RunUntilIdle();
 }
 
 }  // namespace android

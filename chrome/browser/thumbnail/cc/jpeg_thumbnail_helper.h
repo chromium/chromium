@@ -43,6 +43,11 @@ class JpegThumbnailHelper {
             base::OnceCallback<void(std::optional<std::vector<uint8_t>>)>
                 post_read_task);
   void Delete(thumbnail::TabId tab_id);
+  // `post_rename_task` will run on the thread that created this
+  // JpegThumbnailHelper.
+  void Rename(thumbnail::TabId old_tab_id,
+              thumbnail::TabId new_tab_id,
+              base::OnceCallback<void(bool)> post_rename_task);
   void DeleteAllExceptForIds(std::vector<thumbnail::TabId> tab_ids);
 
  private:

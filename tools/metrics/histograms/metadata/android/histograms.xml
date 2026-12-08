@@ -7289,6 +7289,18 @@ chromium-metrics-reviews@google.com.
   </summary>
 </histogram>
 
+<histogram name="Android.ThumbnailCache.UndoRemapResult" enum="BooleanSuccess"
+    expires_after="2027-12-01">
+  <owner>hitarthkothari@google.com</owner>
+  <owner>clank-tab-dev@google.com</owner>
+  <summary>
+    Records whether renaming the cached JPEG thumbnail file from the pre-closure
+    tab ID to the restored tab ID succeeded when ThumbnailCache::Remap runs with
+    JPEG thumbnails enabled. Tabs with no pre-existing JPEG thumbnail on disk
+    also record false.
+  </summary>
+</histogram>
+
 <histogram name="Android.Toolbar.BitmapCapture" enum="ToolbarCaptureType"
     expires_after="2027-05-23">
   <owner>skym@chromium.org</owner>

@@ -745,6 +745,24 @@ public class TabContentManager {
         }
     }
 
+    /**
+     * Remaps cached thumbnail files on disk from {@code oldTabId} to {@code newTabId} when a closed
+     * tab is restored with a new ID on undo.
+     *
+     * @param oldTabId The pre-closure tab ID whose cached thumbnail should be moved.
+     * @param newTabId The newly assigned restored tab ID.
+     */
+    public void remapTabThumbnail(int oldTabId, int newTabId) {
+        if (oldTabId == newTabId
+                || oldTabId == Tab.INVALID_TAB_ID
+                || newTabId == Tab.INVALID_TAB_ID) {
+            return;
+        }
+        JniUniquePtr<NativeTabContentManager> nativePtr = mNativeTabContentManager;
+        if (nativePtr == null) return;
+        TabContentManagerJni.get().remapTabThumbnail(nativePtr, oldTabId, newTabId);
+    }
+
     public void setCaptureMinRequestTimeForTesting(int timeMs) {
         TabContentManagerJni.get()
                 .setCaptureMinRequestTimeForTesting(
@@ -806,6 +824,8 @@ public class TabContentManager {
                 int primaryTabId);
 
         void removeTabThumbnail(JniPtr<NativeTabContentManager> self, int tabId);
+
+        void remapTabThumbnail(JniPtr<NativeTabContentManager> self, int oldTabId, int newTabId);
 
         void removeAllTabThumbnailsExceptForIds(
                 JniPtr<NativeTabContentManager> self,

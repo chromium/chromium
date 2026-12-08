@@ -179,4 +179,34 @@ public class TabContentManagerUnitTest {
                         /* deferUntilNextFrame= */ eq(false),
                         any());
     }
+
+    @Test
+    public void testRemapTabThumbnail_withNative() {
+        mTabContentManager.initWithNative();
+
+        mTabContentManager.remapTabThumbnail(/* oldTabId= */ 1, /* newTabId= */ 2);
+
+        verify(mTabContentManagerJni).remapTabThumbnail(any(), eq(1), eq(2));
+    }
+
+    @Test
+    public void testRemapTabThumbnail_invalidOrSameId_noOp() {
+        mTabContentManager.initWithNative();
+
+        mTabContentManager.remapTabThumbnail(/* oldTabId= */ 1, /* newTabId= */ 1);
+        mTabContentManager.remapTabThumbnail(/* oldTabId= */ Tab.INVALID_TAB_ID, /* newTabId= */ 2);
+        mTabContentManager.remapTabThumbnail(/* oldTabId= */ 1, /* newTabId= */ Tab.INVALID_TAB_ID);
+
+        verify(mTabContentManagerJni, never()).remapTabThumbnail(any(), anyInt(), anyInt());
+    }
+
+    @Test
+    public void testRemapTabThumbnail_whenDestroyed_noOp() {
+        mTabContentManager.initWithNative();
+        mTabContentManager.destroy();
+
+        mTabContentManager.remapTabThumbnail(/* oldTabId= */ 1, /* newTabId= */ 2);
+
+        verify(mTabContentManagerJni, never()).remapTabThumbnail(any(), anyInt(), anyInt());
+    }
 }

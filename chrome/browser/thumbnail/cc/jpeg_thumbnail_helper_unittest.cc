@@ -7,6 +7,7 @@
 #include <cstring>
 #include <memory>
 #include <optional>
+#include <string>
 #include <utility>
 #include <vector>
 
@@ -234,6 +235,50 @@ TEST_F(JpegThumbnailHelperTest, DeleteAllExceptForIds) {
   EXPECT_FALSE(base::PathExists(GetFile(5)));
 
   EXPECT_TRUE(base::PathExists(etc_file));
+}
+
+TEST_F(JpegThumbnailHelperTest, RenameThumbnail) {
+  constexpr int kOldTabId = 10;
+  constexpr int kNewTabId = 20;
+  ASSERT_TRUE(base::WriteFile(GetFile(kOldTabId), "old_jpeg_data"));
+  ASSERT_TRUE(base::WriteFile(GetFile(kNewTabId), "stale_jpeg_data"));
+
+  base::RunLoop loop;
+  GetInterface().Rename(kOldTabId, kNewTabId,
+                        base::BindOnce(
+                            [](base::OnceClosure quit, bool success) {
+                              EXPECT_TRUE(success);
+                              std::move(quit).Run();
+                            },
+                            loop.QuitClosure()));
+  task_environment_.RunUntilIdle();
+  loop.Run();
+
+  EXPECT_FALSE(base::PathExists(GetFile(kOldTabId)));
+  ASSERT_TRUE(base::PathExists(GetFile(kNewTabId)));
+  std::string contents;
+  ASSERT_TRUE(base::ReadFileToString(GetFile(kNewTabId), &contents));
+  EXPECT_EQ(contents, "old_jpeg_data");
+}
+
+TEST_F(JpegThumbnailHelperTest,
+       RenameMissingDeletesStaleTargetAndRepliesFalse) {
+  constexpr int kMissingTabId = 30;
+  constexpr int kTargetTabId = 40;
+  ASSERT_FALSE(base::PathExists(GetFile(kMissingTabId)));
+  ASSERT_TRUE(base::WriteFile(GetFile(kTargetTabId), "stale_jpeg_data"));
+
+  base::RunLoop loop;
+  GetInterface().Rename(kMissingTabId, kTargetTabId,
+                        base::BindOnce(
+                            [](base::OnceClosure quit, bool success) {
+                              EXPECT_FALSE(success);
+                              std::move(quit).Run();
+                            },
+                            loop.QuitClosure()));
+  task_environment_.RunUntilIdle();
+  loop.Run();
+  EXPECT_FALSE(base::PathExists(GetFile(kTargetTabId)));
 }
 
 }  // namespace thumbnail

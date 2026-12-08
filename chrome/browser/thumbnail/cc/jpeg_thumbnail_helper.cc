@@ -7,6 +7,7 @@
 #include <algorithm>
 #include <string>
 
+#include "base/check_op.h"
 #include "base/files/file_enumerator.h"
 #include "base/files/file_path.h"
 #include "base/files/file_util.h"
@@ -80,6 +81,16 @@ void DeleteTask(base::FilePath file_path) {
   if (base::PathExists(file_path)) {
     base::DeleteFile(file_path);
   }
+}
+
+void RenameTask(base::FilePath from_path,
+                base::FilePath to_path,
+                base::OnceCallback<void(bool)> post_rename_task) {
+  bool success = base::ReplaceFile(from_path, to_path, /*error=*/nullptr);
+  if (!success) {
+    base::DeleteFile(to_path);
+  }
+  std::move(post_rename_task).Run(success);
 }
 
 void DeleteAllExceptForIdsTask(base::FilePath base_path_,
@@ -160,6 +171,21 @@ void JpegThumbnailHelper::Delete(TabId tab_id) {
   base::FilePath file_path = GetJpegFilePath(tab_id);
   file_task_runner_->PostTask(FROM_HERE,
                               base::BindOnce(&DeleteTask, file_path));
+}
+
+void JpegThumbnailHelper::Rename(
+    TabId old_tab_id,
+    TabId new_tab_id,
+    base::OnceCallback<void(bool)> post_rename_task) {
+  CHECK(default_task_runner_->RunsTasksInCurrentSequence(),
+        base::NotFatalUntil::M163);
+  CHECK_NE(old_tab_id, new_tab_id);
+  file_task_runner_->PostTask(
+      FROM_HERE,
+      base::BindOnce(&RenameTask, GetJpegFilePath(old_tab_id),
+                     GetJpegFilePath(new_tab_id),
+                     base::BindPostTask(default_task_runner_,
+                                        std::move(post_rename_task))));
 }
 
 void JpegThumbnailHelper::DeleteAllExceptForIds(std::vector<TabId> tab_ids) {

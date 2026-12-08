@@ -45,6 +45,7 @@ class Etc1ThumbnailHelper {
             base::OnceCallback<void(sk_sp<SkPixelRef>, float, const gfx::Size&)>
                 post_read_task);
   void Delete(thumbnail::TabId tab_id);
+  void Rename(thumbnail::TabId old_tab_id, thumbnail::TabId new_tab_id);
   void DeleteAllExceptForIds(std::vector<thumbnail::TabId> tab_ids);
   // `post_decompress_callback` will run on the thread that created this
   // Etc1ThumbnailHelper.

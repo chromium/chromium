@@ -1335,6 +1335,7 @@ source_set("unit_tests") {
     "//chrome/browser/search_engines",
     "//chrome/browser/sessions",
     "//chrome/browser/sync",
+    "//chrome/browser/thumbnail/cc",
     "//chrome/browser/ui/android/tab_model",
     "//chrome/browser/ui/android/tab_model:test_support",
     "//chrome/browser/ui/contextual_search",
