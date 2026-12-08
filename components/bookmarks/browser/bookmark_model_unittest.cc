@@ -3166,8 +3166,6 @@ TEST(BookmarkModelUnencryptedStorageTest, SaveExactlyOneUnencryptedFile) {
   EXPECT_FALSE(model->AccountStorageHasPendingWriteForTest());
 }
 
-// TODO(crbug.com/435317726): Remove this function once encryption is fully
-// rolled out.
 void AssertSameFileContent(const base::FilePath& unencrypted_file_path,
                            const base::FilePath& encrypted_file_path,
                            BookmarkClient* client) {
