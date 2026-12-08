@@ -174,6 +174,7 @@
 #include <stdio.h>
 #include <unistd.h>
 
+#include "base/linux_util.h"
 #include "base/nix/scoped_xdg_activation_token_injector.h"
 #include "base/posix/safe_strerror.h"
 #endif
@@ -1613,12 +1614,14 @@ void ChromeMainDelegate::InitMacCrashReporter(
   const bool initial_client =
       browser_process || install_from_dmg_relauncher_process;
 
-  crash_reporter::InitializeCrashpad(initial_client, process_type);
+  if (!command_line.HasSwitch(switches::kDisableCrashpadForTesting)) {
+    crash_reporter::InitializeCrashpad(initial_client, process_type);
 
-  if (!browser_process) {
-    std::string metrics_client_id =
-        command_line.GetSwitchValueASCII(switches::kMetricsClientID);
-    crash_keys::SetMetricsClientIdFromGUID(metrics_client_id);
+    if (!browser_process) {
+      std::string metrics_client_id =
+          command_line.GetSwitchValueASCII(switches::kMetricsClientID);
+      crash_keys::SetMetricsClientIdFromGUID(metrics_client_id);
+    }
   }
 
   // Mac Chrome is packaged with a main app bundle and a helper app bundle.
@@ -1836,6 +1839,15 @@ void ChromeMainDelegate::PreSandboxStartup() {
         v8::TryHandleWebAssemblyTrapPosix);
 #endif  // BUILDFLAG(IS_ANDROID)
   }
+#if BUILDFLAG(IS_LINUX)
+  else if (process_type.empty() &&
+           command_line.HasSwitch(switches::kDisableCrashpadForTesting)) {
+    // Populate the Linux distro cache while blocking I/O is still allowed,
+    // matching what Crashpad initialization normally does so UI-thread callers
+    // like ObsoleteSystem::IsObsoleteNowOrSoon() do not hit blocking DCHECKs.
+    base::GetLinuxDistro();
+  }
+#endif  // BUILDFLAG(IS_LINUX)
 #endif  // BUILDFLAG(IS_POSIX) && !BUILDFLAG(IS_MAC)
 
 #if BUILDFLAG(IS_ANDROID)
@@ -1993,11 +2005,13 @@ void ChromeMainDelegate::ZygoteForked() {
   // this up for the browser process in a different manner.
   const base::CommandLine* command_line =
       base::CommandLine::ForCurrentProcess();
-  std::string process_type =
-      command_line->GetSwitchValueASCII(switches::kProcessType);
-  crash_reporter::InitializeCrashpad(false, process_type);
-  crash_reporter::SetFirstChanceExceptionHandler(
-      v8::TryHandleWebAssemblyTrapPosix);
+  if (!command_line->HasSwitch(switches::kDisableCrashpadForTesting)) {
+    std::string process_type =
+        command_line->GetSwitchValueASCII(switches::kProcessType);
+    crash_reporter::InitializeCrashpad(false, process_type);
+    crash_reporter::SetFirstChanceExceptionHandler(
+        v8::TryHandleWebAssemblyTrapPosix);
+  }
 
   // Reset the command line for the newly spawned process.
   crash_keys::SetCrashKeysFromCommandLine(*command_line);

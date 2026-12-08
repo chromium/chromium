@@ -23,9 +23,10 @@
 #include "base/cpu.h"
 #endif
 
-#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS)
+#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS) || BUILDFLAG(IS_MAC)
 #include "base/base_switches.h"
 #include "base/command_line.h"
+#include "chrome/common/chrome_switches.h"
 #endif
 
 #if BUILDFLAG(IS_ANDROID)
@@ -54,6 +55,13 @@ class AllocationRecorderBrowserTest : public PlatformBrowserTest,
   }
 
   ~AllocationRecorderBrowserTest() override = default;
+
+  void SetUpCommandLine(base::CommandLine* command_line) override {
+    PlatformBrowserTest::SetUpCommandLine(command_line);
+#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS) || BUILDFLAG(IS_MAC)
+    command_line->RemoveSwitch(switches::kDisableCrashpadForTesting);
+#endif
+  }
 
   bool AllocationTraceRecorderEnabled() const { return atr_enabled_; }
 

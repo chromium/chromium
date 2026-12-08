@@ -536,6 +536,14 @@ void InProcessBrowserTest::SetUp() {
   // here.
   command_line->AppendSwitch(switches::kDisableAutoReload);
 
+#if !EXPENSIVE_TEST_LOGIC_IS_ON() && \
+    (BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS) || BUILDFLAG(IS_MAC))
+  // Skip spawning crashpad_handler processes and initializing Crash Reports
+  // databases in fast test builds. Tests verifying Crashpad behavior can remove
+  // this switch in SetUpCommandLine().
+  command_line->AppendSwitch(switches::kDisableCrashpadForTesting);
+#endif
+
   // Allow subclasses to change the command line before running any tests.
   SetUpCommandLine(command_line);
   // Add command line arguments that are used by all InProcessBrowserTests.
