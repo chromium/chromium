@@ -3153,6 +3153,7 @@ test("content_unittests") {
 
   fuzztests = [
     "ActionsParserFuzzTest.ParsesJSONCorrectly",
+    "IndexedDbLevelDbCodingFuzzTest.CanonicalizeLevelDBKeyHandlesAnyInput",
     "IndexedDbLevelDbCodingFuzzTest.CompareHandlesAnyInput",
     "ClearSiteDataHandlerFuzzerTest.ParseHeader",
   ]

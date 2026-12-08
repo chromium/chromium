@@ -5,10 +5,15 @@
 #include "content/browser/indexed_db/instance/leveldb/indexed_db_leveldb_operations.h"
 
 #include <atomic>
+#include <deque>
 #include <optional>
 #include <string_view>
+#include <utility>
+#include <vector>
 
+#include "base/check_op.h"
 #include "base/compiler_specific.h"
+#include "base/containers/span.h"
 #include "base/files/file_util.h"
 #include "base/files/important_file_writer.h"
 #include "base/json/json_reader.h"
@@ -53,6 +58,59 @@ class LDBComparator : public leveldb::Comparator {
   void FindShortestSeparator(std::string* start,
                              const leveldb::Slice& limit) const override {}
   void FindShortSuccessor(std::string* key) const override {}
+};
+
+// Wraps LevelDB's built-in Bloom filter policy so keys with non-canonical -0.0
+// doubles (e.g. copied verbatim during compaction from legacy SSTables) hash
+// identically to canonical +0.0 keys, matching `LDBComparator`.
+// Uses a distinct policy name so LevelDB automatically ignores stale
+// "leveldb.BuiltinBloomFilter2" filter blocks in pre-existing SSTables without
+// requiring an on-disk migration.
+class LDBFilterPolicy : public leveldb::FilterPolicy {
+ public:
+  LDBFilterPolicy()
+      : inner_policy_(leveldb::NewBloomFilterPolicy(/*bits_per_key=*/10)) {}
+  ~LDBFilterPolicy() override = default;
+
+  const char* Name() const override { return "idb_bloom1"; }
+
+  void CreateFilter(const leveldb::Slice* keys,
+                    int n,
+                    std::string* dst) const override {
+    CHECK_GE(n, 0);
+    // SAFETY: LevelDB's FilterPolicy contract passes `keys[0, n - 1]`.
+    auto key_span = UNSAFE_BUFFERS(base::span(keys, static_cast<size_t>(n)));
+
+    // Only allocate if a legacy -0.0 key is encountered. `std::deque` keeps
+    // element addresses stable so `canonical_slices` can point into it.
+    std::deque<std::string> owned_keys;
+    std::vector<leveldb::Slice> canonical_slices;
+    for (size_t i = 0; i < key_span.size(); ++i) {
+      if (std::optional<std::string> canonical = CanonicalizeLevelDBKey(
+              leveldb_env::MakeStringView(key_span[i]))) {
+        if (canonical_slices.empty()) {
+          canonical_slices.assign(key_span.begin(), key_span.end());
+        }
+        canonical_slices[i] = leveldb_env::MakeSlice(
+            owned_keys.emplace_back(std::move(*canonical)));
+      }
+    }
+    inner_policy_->CreateFilter(
+        canonical_slices.empty() ? keys : canonical_slices.data(), n, dst);
+  }
+
+  bool KeyMayMatch(const leveldb::Slice& key,
+                   const leveldb::Slice& filter) const override {
+    if (std::optional<std::string> canonical =
+            CanonicalizeLevelDBKey(leveldb_env::MakeStringView(key))) {
+      return inner_policy_->KeyMayMatch(leveldb_env::MakeSlice(*canonical),
+                                        filter);
+    }
+    return inner_policy_->KeyMayMatch(key, filter);
+  }
+
+ private:
+  const std::unique_ptr<const leveldb::FilterPolicy> inner_policy_;
 };
 
 static std::atomic<base::Time> g_earliest_global_sweep = base::Time::Min();
@@ -635,6 +693,11 @@ void ResetGlobalSweepAndCompactionTimesForTest() {
 const leveldb::Comparator* GetDefaultLevelDBComparator() {
   static const base::NoDestructor<LDBComparator> ldb_comparator;
   return ldb_comparator.get();
+}
+
+const leveldb::FilterPolicy* GetDefaultLevelDBFilterPolicy() {
+  static const base::NoDestructor<LDBFilterPolicy> ldb_filter_policy;
+  return ldb_filter_policy.get();
 }
 
 }  // namespace content::indexed_db

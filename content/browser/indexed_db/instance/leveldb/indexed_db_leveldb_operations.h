@@ -18,6 +18,7 @@
 #include "content/common/content_export.h"
 #include "third_party/blink/public/common/indexeddb/indexeddb_key_path.h"
 #include "third_party/leveldatabase/src/include/leveldb/comparator.h"
+#include "third_party/leveldatabase/src/include/leveldb/filter_policy.h"
 
 // Contains common operations for LevelDBTransactions and/or LevelDBDatabases.
 
@@ -210,6 +211,7 @@ void InitializeGlobalSweepAndCompactionTimes();
 CONTENT_EXPORT void ResetGlobalSweepAndCompactionTimesForTest();
 
 CONTENT_EXPORT const leveldb::Comparator* GetDefaultLevelDBComparator();
+CONTENT_EXPORT const leveldb::FilterPolicy* GetDefaultLevelDBFilterPolicy();
 
 }  // namespace content::indexed_db
 

@@ -5,6 +5,7 @@
 #include "content/browser/indexed_db/indexed_db_leveldb_coding.h"
 
 #include <array>
+#include <cmath>
 #include <iterator>
 #include <limits>
 #include <list>
@@ -496,6 +497,12 @@ void EncodeStringWithLength(const std::u16string& value, std::string* into) {
 }
 
 void EncodeDouble(double value, std::string* into) {
+  // Normalize -0.0 to +0.0 so equivalent numeric and date keys share a single
+  // byte representation, matching `CompareEncodedIDBKeys()` and the LevelDB
+  // Bloom filter.
+  if (value == 0.0) {
+    value = 0.0;
+  }
   // This always has host endianness.
   into->append(base::as_string_view(
       base::byte_span_from_ref(base::allow_nonunique_obj, value)));
@@ -1468,6 +1475,80 @@ int Compare(std::string_view a,
   return 0;
 }
 
+// Structurally walks one encoded IndexedDBKey in `slice` (a suffix of
+// `encoded_key`), skipping String and Binary payloads in O(1) via their length
+// prefixes and rewriting any -0.0 Number/Date doubles to +0.0 in place on a
+// lazily allocated copy in `out`. Returns false if `slice` is malformed.
+bool CanonicalizeEncodedIDBKey(std::string_view encoded_key,
+                               std::string_view* slice,
+                               std::optional<std::string>* out) {
+  // Encoded arrays have no closing delimiter, so tracking remaining elements
+  // iteratively avoids recursion while preserving O(1) stack usage.
+  size_t remaining = 1;
+  while (remaining > 0) {
+    --remaining;
+    unsigned char type = 0;
+    if (!DecodeByte(slice, &type)) {
+      return false;
+    }
+
+    switch (type) {
+      case kIndexedDBKeyNullTypeByte:
+      case kIndexedDBKeyMinKeyTypeByte:
+        break;
+      case kIndexedDBKeyArrayTypeByte: {
+        int64_t length = 0;
+        size_t count = 0;
+        // Each remaining element consumes at least a 1-byte type tag, so
+        // reject counts that exceed the remaining slice size.
+        if (!DecodeVarInt(slice, &length) ||
+            !base::CheckedNumeric(length).AssignIfValid(&count) ||
+            !base::CheckAdd(remaining, count).AssignIfValid(&remaining) ||
+            remaining > slice->size()) {
+          return false;
+        }
+        break;
+      }
+      case kIndexedDBKeyBinaryTypeByte:
+      case kIndexedDBKeyStringTypeByte: {
+        const size_t element_size =
+            type == kIndexedDBKeyStringTypeByte ? sizeof(char16_t) : 1;
+        int64_t length = 0;
+        size_t bytes = 0;
+        if (!DecodeVarInt(slice, &length) ||
+            !base::CheckMul(length, element_size).AssignIfValid(&bytes) ||
+            slice->size() < bytes) {
+          return false;
+        }
+        slice->remove_prefix(bytes);
+        break;
+      }
+      case kIndexedDBKeyDateTypeByte:
+      case kIndexedDBKeyNumberTypeByte: {
+        const size_t double_offset = encoded_key.size() - slice->size();
+        double value = 0.0;
+        if (!DecodeDouble(slice, &value)) {
+          return false;
+        }
+        if (value == 0.0 && std::signbit(value)) {
+          if (!out->has_value()) {
+            out->emplace(encoded_key);
+          }
+          constexpr double kPositiveZero = 0.0;
+          base::as_writable_byte_span(**out)
+              .subspan(double_offset, sizeof(double))
+              .copy_from(base::byte_span_from_ref(base::allow_nonunique_obj,
+                                                  kPositiveZero));
+        }
+        break;
+      }
+      default:
+        return false;
+    }
+  }
+  return true;
+}
+
 }  // namespace
 
 int Compare(std::string_view a,
@@ -1488,6 +1569,50 @@ int CompareKeys(std::string_view a, std::string_view b) {
 
 int CompareIndexKeys(std::string_view a, std::string_view b) {
   return Compare(a, b, /*index_keys=*/true);
+}
+
+std::optional<std::string> CanonicalizeLevelDBKey(
+    std::string_view encoded_key) {
+  std::string_view slice = encoded_key;
+  KeyPrefix prefix;
+  if (!KeyPrefix::Decode(&slice, &prefix)) {
+    return std::nullopt;
+  }
+  std::optional<KeyPrefix::Type> type = prefix.MaybeType();
+  if (!type.has_value()) {
+    return std::nullopt;
+  }
+
+  switch (*type) {
+    case KeyPrefix::GLOBAL_METADATA:
+    case KeyPrefix::DATABASE_METADATA:
+    case KeyPrefix::INVALID_TYPE:
+      return std::nullopt;
+    case KeyPrefix::OBJECT_STORE_DATA:
+    case KeyPrefix::EXISTS_ENTRY:
+    case KeyPrefix::BLOB_ENTRY:
+    case KeyPrefix::INDEX_DATA:
+      break;
+  }
+
+  std::optional<std::string> out;
+  if (!CanonicalizeEncodedIDBKey(encoded_key, &slice, &out)) {
+    return std::nullopt;
+  }
+  if (*type == KeyPrefix::INDEX_DATA && !slice.empty()) {
+    // Mirrors `IndexDataKey::Decode()`: optional sequence number followed by an
+    // optional primary key.
+    int64_t sequence_number = 0;
+    if (!DecodeVarInt(&slice, &sequence_number)) {
+      return std::nullopt;
+    }
+    if (!slice.empty() &&
+        !CanonicalizeEncodedIDBKey(encoded_key, &slice, &out)) {
+      return std::nullopt;
+    }
+  }
+
+  return out;
 }
 
 std::string IndexedDBKeyToDebugString(std::string_view key) {

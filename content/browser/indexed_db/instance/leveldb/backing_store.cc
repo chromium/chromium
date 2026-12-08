@@ -166,11 +166,9 @@ leveldb_env::Options GetLevelDBOptions() {
   // internal synchronization.
   options.block_cache = leveldb_chrome::GetSharedWebBlockCache();
 
-  // Thread-safe: static local construction, and `BloomFilterPolicy` state is
+  // Thread-safe: static local construction, and `LDBFilterPolicy` state is
   // read-only after construction.
-  static const leveldb::FilterPolicy* g_filter_policy =
-      leveldb::NewBloomFilterPolicy(10);
-  options.filter_policy = g_filter_policy;
+  options.filter_policy = GetDefaultLevelDBFilterPolicy();
 
   // Thread-safe: static local construction, and `ChromiumEnv` implements
   // internal synchronization.

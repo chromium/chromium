@@ -18,6 +18,7 @@
 #include "base/dcheck_is_on.h"
 #include "base/files/file.h"
 #include "base/files/file_util.h"
+#include "base/files/scoped_temp_dir.h"
 #include "base/functional/callback.h"
 #include "base/location.h"
 #include "base/run_loop.h"
@@ -32,6 +33,7 @@
 #include "components/services/storage/indexed_db/scopes/varint_coding.h"
 #include "components/services/storage/indexed_db/transactional_leveldb/leveldb_write_batch.h"
 #include "components/services/storage/indexed_db/transactional_leveldb/transactional_leveldb_database.h"
+#include "components/services/storage/indexed_db/transactional_leveldb/transactional_leveldb_transaction.h"
 #include "components/services/storage/public/cpp/buckets/bucket_locator.h"
 #include "components/services/storage/public/cpp/buckets/constants.h"
 #include "content/browser/indexed_db/indexed_db_external_object.h"
@@ -39,10 +41,14 @@
 #include "content/browser/indexed_db/indexed_db_value.h"
 #include "content/browser/indexed_db/instance/backing_store_test_base.h"
 #include "content/browser/indexed_db/instance/leveldb/backing_store.h"
+#include "content/browser/indexed_db/instance/leveldb/indexed_db_leveldb_operations.h"
 #include "content/browser/indexed_db/status.h"
 #include "net/base/features.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/blink/public/mojom/indexeddb/indexeddb.mojom.h"
+#include "third_party/leveldatabase/env_chromium.h"
+#include "third_party/leveldatabase/src/include/leveldb/db.h"
+#include "third_party/leveldatabase/src/include/leveldb/filter_policy.h"
 #include "url/gurl.h"
 
 using blink::IndexedDBKey;
@@ -272,6 +278,159 @@ class LevelDbBackingStoreTestWithBlobs
 
   bool IncludesFileSystemAccessHandles() override { return false; }
 };
+
+// Verifies that overwriting key +0.0 with -0.0 across transactions (with
+// SSTable flushes separating the value write from commit's BlobEntryKey write)
+// consistently returns Transaction 2's value and blob and removes Transaction
+// 1's superseded blob. Regression test for crbug.com/590240332.
+TEST_F(LevelDbBackingStoreTestWithBlobs,
+       ExternalObjectsWithEquivalentKeysAcrossTransactions) {
+  const IndexedDBKey pos_zero(0.0, blink::mojom::IDBKeyType::Number);
+  const IndexedDBKey neg_zero(-0.0, blink::mojom::IDBKeyType::Number);
+  const IndexedDBValue first("first", {CreateBlobInfo(u"first", "first")});
+  const IndexedDBValue second("second", {CreateBlobInfo(u"second", "second")});
+
+  BackingStore::Database db(*backing_store(),
+                            BackingStore::DatabaseMetadata{u"name"});
+  db.metadata().id = 1;
+
+  // Transaction 1: store under +0.0 and flush into an on-disk SSTable.
+  {
+    std::unique_ptr<indexed_db::BackingStore::Transaction> txn =
+        CreateAndBeginTransaction(db,
+                                  blink::mojom::IDBTransactionMode::ReadWrite);
+    ASSERT_TRUE(txn->PutRecord(1, pos_zero, first.Clone()).has_value());
+    CommitTransactionAndVerify(std::move(txn));
+  }
+  backing_store()->db()->CompactAll();
+
+  // Transaction 2: overwrite under -0.0, flush the value write to an SSTable
+  // before commit writes the BlobEntryKey to the active memtable.
+  {
+    std::unique_ptr<indexed_db::BackingStore::Transaction> txn =
+        CreateAndBeginTransaction(db,
+                                  blink::mojom::IDBTransactionMode::ReadWrite);
+    ASSERT_TRUE(txn->PutRecord(1, neg_zero, second.Clone()).has_value());
+    auto* leveldb_txn = static_cast<BackingStore::Transaction*>(txn.get());
+    ASSERT_TRUE(leveldb_txn->transaction()->ForceWriteChangesAndUndoLog().ok());
+    backing_store()->db()->CompactAll();
+    CommitTransactionAndVerify(std::move(txn));
+  }
+  CheckFirstNBlobsRemoved(1);
+
+  // Transaction 3: both +0.0 and -0.0 must read Transaction 2's value and blob.
+  {
+    std::unique_ptr<indexed_db::BackingStore::Transaction> txn =
+        CreateAndBeginTransaction(db,
+                                  blink::mojom::IDBTransactionMode::ReadOnly);
+    for (const IndexedDBKey& key : {pos_zero.Clone(), neg_zero.Clone()}) {
+      StatusOr<IndexedDBValue> result = txn->GetRecord(1, key);
+      ASSERT_TRUE(result.has_value());
+      EXPECT_EQ(base::span(result->bits), base::span(second.bits));
+      ASSERT_EQ(result->external_objects.size(), 1u);
+      EXPECT_EQ(result->external_objects[0].type(),
+                second.external_objects[0].type());
+    }
+    txn->Rollback();
+  }
+}
+
+// Verifies that `GetDefaultLevelDBFilterPolicy()` remains compatible with
+// pre-existing SSTables containing raw -0.0 keys (written under LevelDB's
+// built-in Bloom filter), both before and after compaction rewrites those
+// legacy keys into new SSTables. Regression test for crbug.com/590240332.
+TEST_F(LevelDbBackingStoreTest,
+       LegacyNegativeZeroSSTableReadableAfterUpgradeAndCompaction) {
+  const std::string canonical_pos_zero_key = ObjectStoreDataKey::Encode(
+      1, 1, IndexedDBKey(0.0, blink::mojom::IDBKeyType::Number));
+  std::string legacy_neg_zero_key = canonical_pos_zero_key;
+  constexpr double kNegZero = -0.0;
+  base::as_writable_byte_span(legacy_neg_zero_key)
+      .last<sizeof(double)>()
+      .copy_from_nonoverlapping(
+          base::byte_span_from_ref(base::allow_nonunique_obj, kNegZero));
+  ASSERT_NE(legacy_neg_zero_key, canonical_pos_zero_key);
+  ASSERT_EQ(CompareKeys(legacy_neg_zero_key, canonical_pos_zero_key), 0);
+
+  base::ScopedTempDir db_dir;
+  ASSERT_TRUE(db_dir.CreateUniqueTempDir());
+  const std::string db_path = db_dir.GetPath().AsUTF8Unsafe();
+  auto open_db = [&](const leveldb::FilterPolicy* filter_policy,
+                     bool create_if_missing) {
+    leveldb_env::Options options;
+    options.create_if_missing = create_if_missing;
+    options.comparator = GetDefaultLevelDBComparator();
+    options.filter_policy = filter_policy;
+    std::unique_ptr<leveldb::DB> db;
+    EXPECT_TRUE(leveldb_env::OpenDB(options, db_path, &db).ok());
+    return db;
+  };
+
+  // Step 1: Create a legacy SSTable under LevelDB's built-in Bloom filter with
+  // a raw -0.0 key and confirm canonical +0.0 lookups miss it.
+  {
+    std::unique_ptr<const leveldb::FilterPolicy> legacy_filter(
+        leveldb::NewBloomFilterPolicy(10));
+    std::unique_ptr<leveldb::DB> db =
+        open_db(legacy_filter.get(), /*create_if_missing=*/true);
+    ASSERT_TRUE(db);
+    ASSERT_TRUE(
+        db->Put(leveldb::WriteOptions(), legacy_neg_zero_key, "legacy_value")
+            .ok());
+    db->CompactRange(nullptr, nullptr);
+
+    std::string value;
+    ASSERT_TRUE(db->Get(leveldb::ReadOptions(), canonical_pos_zero_key, &value)
+                    .IsNotFound());
+  }
+
+  // Step 2: Reopen with the canonicalizing filter policy.
+  {
+    std::unique_ptr<leveldb::DB> db =
+        open_db(GetDefaultLevelDBFilterPolicy(), /*create_if_missing=*/false);
+    ASSERT_TRUE(db);
+
+    // Immediately after reopen, the stale BuiltinBloomFilter2 block must be
+    // ignored so canonical +0.0 reads find the legacy -0.0 entry.
+    std::string value;
+    ASSERT_TRUE(
+        db->Get(leveldb::ReadOptions(), canonical_pos_zero_key, &value).ok());
+    EXPECT_EQ(value, "legacy_value");
+
+    std::string sstables_before;
+    ASSERT_TRUE(db->GetProperty("leveldb.sstables", &sstables_before));
+
+    // Write keys straddling 0.0 (-1.0 and 1.0) so compaction overlaps the
+    // legacy Level-2 SSTable and rewrites the raw -0.0 key into a new
+    // "idb_bloom1" SSTable.
+    const std::string key_below = ObjectStoreDataKey::Encode(
+        1, 1, IndexedDBKey(-1.0, blink::mojom::IDBKeyType::Number));
+    const std::string key_above = ObjectStoreDataKey::Encode(
+        1, 1, IndexedDBKey(1.0, blink::mojom::IDBKeyType::Number));
+    ASSERT_TRUE(db->Put(leveldb::WriteOptions(), key_below, "below").ok());
+    ASSERT_TRUE(db->Put(leveldb::WriteOptions(), key_above, "above").ok());
+    db->CompactRange(nullptr, nullptr);
+
+    std::string sstables_after;
+    ASSERT_TRUE(db->GetProperty("leveldb.sstables", &sstables_after));
+    EXPECT_NE(sstables_after, sstables_before);
+    std::string num_level0, num_level1, num_level2;
+    ASSERT_TRUE(db->GetProperty("leveldb.num-files-at-level0", &num_level0));
+    ASSERT_TRUE(db->GetProperty("leveldb.num-files-at-level1", &num_level1));
+    ASSERT_TRUE(db->GetProperty("leveldb.num-files-at-level2", &num_level2));
+    EXPECT_EQ(num_level0, "0");
+    EXPECT_EQ(num_level1, "0");
+    EXPECT_EQ(num_level2, "1");
+
+    // Both canonical +0.0 and raw -0.0 lookups must match the compacted filter.
+    for (const std::string& lookup_key :
+         {canonical_pos_zero_key, legacy_neg_zero_key}) {
+      value.clear();
+      ASSERT_TRUE(db->Get(leveldb::ReadOptions(), lookup_key, &value).ok());
+      EXPECT_EQ(value, "legacy_value");
+    }
+  }
+}
 
 // http://crbug.com/1131151
 // Validate that recovery journal cleanup during a transaction does

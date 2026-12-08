@@ -8,7 +8,9 @@
 #include <stdint.h>
 
 #include <array>
+#include <cmath>
 #include <limits>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -16,6 +18,7 @@
 
 #include "base/base64.h"
 #include "base/containers/span.h"
+#include "base/strings/string_view_util.h"
 #include "base/test/insecure_random_generator.h"
 #include "components/services/storage/indexed_db/scopes/varint_coding.h"
 #include "testing/gtest/include/gtest/gtest.h"
@@ -492,6 +495,18 @@ static std::string WrappedEncodeDouble(double value) {
 TEST(IndexedDBLevelDBCodingTest, EncodeDouble) {
   EXPECT_EQ(8u, WrappedEncodeDouble(0).size());
   EXPECT_EQ(8u, WrappedEncodeDouble(3.14).size());
+
+  // -0.0 must encode identically to +0.0 so equivalent keys have one canonical
+  // byte representation.
+  const std::string encoded_pos_zero = WrappedEncodeDouble(0.0);
+  const std::string encoded_neg_zero = WrappedEncodeDouble(-0.0);
+  EXPECT_EQ(encoded_pos_zero, encoded_neg_zero);
+
+  std::string_view slice(encoded_neg_zero);
+  double decoded = -1.0;
+  ASSERT_TRUE(DecodeDouble(&slice, &decoded));
+  EXPECT_EQ(decoded, 0.0);
+  EXPECT_FALSE(std::signbit(decoded));
 }
 
 TEST(IndexedDBLevelDBCodingTest, DecodeDouble) {
@@ -1230,13 +1245,198 @@ TEST(IndexedDBLevelDBCodingTest, CompareEncodedIDBKeysInvalidTypeByte) {
 
 namespace {
 
+// Returns the host-endian 8-byte representation of -0.0.
+std::string MakeNegativeZeroBytes() {
+  constexpr double kNegZero = -0.0;
+  return std::string(base::as_string_view(
+      base::byte_span_from_ref(base::allow_nonunique_obj, kNegZero)));
+}
+
+// Overwrites the trailing 8-byte double payload of an encoded key with raw
+// IEEE 754 -0.0 bytes (simulating legacy keys written before `EncodeDouble()`
+// normalized -0.0 to +0.0).
+std::string WithTrailingNegativeZero(std::string encoded) {
+  base::as_writable_byte_span(encoded)
+      .last<sizeof(double)>()
+      .copy_from_nonoverlapping(base::as_byte_span(MakeNegativeZeroBytes()));
+  return encoded;
+}
+
+std::string EncodeIDBKeyToString(const IndexedDBKey& key) {
+  std::string out;
+  EncodeIDBKey(key, &out);
+  return out;
+}
+
+// Builds an encoded Array IDBKey from already-encoded element payloads so
+// tests can construct legacy arrays containing raw -0.0 or malformed elements.
+std::string EncodeRawArrayKey(std::initializer_list<std::string_view> elems) {
+  std::string encoded;
+  encoded.push_back(EncodeIDBKeyToString(CreateArrayIDBKey())[0]);
+  EncodeVarInt(static_cast<int64_t>(elems.size()), &encoded);
+  for (std::string_view elem : elems) {
+    encoded.append(elem);
+  }
+  return encoded;
+}
+
+// Returns a UTF-16 string whose UTF-16BE bytes equal `MakeNegativeZeroBytes()`.
+std::u16string MakeStringWithNegativeZeroBytes() {
+  const std::string raw = MakeNegativeZeroBytes();
+  std::string_view slice(raw);
+  std::u16string result;
+  CHECK(DecodeString(&slice, &result));
+  return result;
+}
+
+}  // namespace
+
+TEST(IndexedDBLevelDBCodingTest, CanonicalizeLevelDBKeyRewritesNegativeZero) {
+  const std::string pos_zero_num =
+      EncodeIDBKeyToString(IndexedDBKey(0.0, blink::mojom::IDBKeyType::Number));
+  const std::string neg_zero_num = WithTrailingNegativeZero(pos_zero_num);
+  const std::string pos_zero_date =
+      EncodeIDBKeyToString(IndexedDBKey(0.0, blink::mojom::IDBKeyType::Date));
+  const std::string neg_zero_date = WithTrailingNegativeZero(pos_zero_date);
+  const std::string other_num = EncodeIDBKeyToString(
+      IndexedDBKey(-1.5, blink::mojom::IDBKeyType::Number));
+
+  const std::string empty_array = EncodeIDBKeyToString(CreateArrayIDBKey());
+  const std::string bin_neg_zero =
+      EncodeIDBKeyToString(IndexedDBKey(MakeNegativeZeroBytes()));
+  const std::string str_neg_zero =
+      EncodeIDBKeyToString(IndexedDBKey(MakeStringWithNegativeZeroBytes()));
+
+  const std::string legacy_os_num =
+      ObjectStoreDataKey::Encode(1, 2, neg_zero_num);
+  const std::string canonical_os_num =
+      ObjectStoreDataKey::Encode(1, 2, pos_zero_num);
+  auto to_blob_key = [](std::string_view os_key) {
+    BlobEntryKey blob_key;
+    CHECK(BlobEntryKey::FromObjectStoreDataKey(&os_key, &blob_key));
+    return blob_key.Encode();
+  };
+
+  // Every user-key table type containing legacy -0.0 (including nested arrays
+  // mixed with Binary/String payloads whose bytes match -0.0) must rewrite
+  // only the Number/Date doubles to +0.0; canonical keys return nullopt.
+  const std::array<std::pair<std::string, std::string>, 8> key_pairs = {{
+      {legacy_os_num, canonical_os_num},
+      {ObjectStoreDataKey::Encode(1, 2, neg_zero_date),
+       ObjectStoreDataKey::Encode(1, 2, pos_zero_date)},
+      {ExistsEntryKey::Encode(1, 2, neg_zero_num),
+       ExistsEntryKey::Encode(1, 2, pos_zero_num)},
+      {to_blob_key(legacy_os_num), to_blob_key(canonical_os_num)},
+      {ObjectStoreDataKey::Encode(
+           1, 2,
+           EncodeRawArrayKey(
+               {neg_zero_num, empty_array, bin_neg_zero, str_neg_zero,
+                EncodeRawArrayKey({neg_zero_date, neg_zero_num})})),
+       ObjectStoreDataKey::Encode(
+           1, 2,
+           EncodeRawArrayKey(
+               {pos_zero_num, empty_array, bin_neg_zero, str_neg_zero,
+                EncodeRawArrayKey({pos_zero_date, pos_zero_num})}))},
+      {IndexDataKey::Encode(1, 2, 30, neg_zero_num, neg_zero_date,
+                            /*sequence_number=*/7),
+       IndexDataKey::Encode(1, 2, 30, pos_zero_num, pos_zero_date,
+                            /*sequence_number=*/7)},
+      {IndexDataKey::Encode(1, 2, 30, neg_zero_num, MinIDBKey(),
+                            /*sequence_number=*/0),
+       IndexDataKey::Encode(1, 2, 30, pos_zero_num, MinIDBKey(),
+                            /*sequence_number=*/0)},
+      {IndexDataKey::Encode(1, 2, 30, other_num, neg_zero_date,
+                            /*sequence_number=*/7),
+       IndexDataKey::Encode(1, 2, 30, other_num, pos_zero_date,
+                            /*sequence_number=*/7)},
+  }};
+  for (const auto& [legacy_key, canonical_key] : key_pairs) {
+    EXPECT_NE(legacy_key, canonical_key);
+    EXPECT_EQ(Compare(legacy_key, canonical_key, /*index_keys=*/false), 0);
+    EXPECT_EQ(CanonicalizeLevelDBKey(legacy_key), canonical_key);
+    EXPECT_EQ(CanonicalizeLevelDBKey(canonical_key), std::nullopt);
+  }
+}
+
+TEST(IndexedDBLevelDBCodingTest,
+     CanonicalizeLevelDBKeyLeavesCanonicalAndInvalidKeysUnchanged) {
+  const std::string raw_neg_zero = MakeNegativeZeroBytes();
+  const std::string neg_zero_num =
+      WithTrailingNegativeZero(EncodeIDBKeyToString(
+          IndexedDBKey(0.0, blink::mojom::IDBKeyType::Number)));
+  const std::string legacy_os_num =
+      ObjectStoreDataKey::Encode(1, 2, neg_zero_num);
+
+  // Malformed array declaring more elements than remaining bytes must fail
+  // fast without iterating `INT64_MAX` times.
+  std::string huge_array_key;
+  huge_array_key.push_back(EncodeIDBKeyToString(CreateArrayIDBKey())[0]);
+  EncodeVarInt(std::numeric_limits<int64_t>::max(), &huge_array_key);
+  huge_array_key.append(neg_zero_num);
+
+  const std::array<std::string, 11> unchanged_keys = {
+      SchemaVersionKey::Encode(),
+      DatabaseNameKey::Encode("origin", MakeStringWithNegativeZeroBytes()),
+      ObjectStoreDataKey::Encode(
+          1, 2, IndexedDBKey(-1.5, blink::mojom::IDBKeyType::Number)),
+      ObjectStoreDataKey::Encode(1, 2, CreateArrayIDBKey()),
+      ObjectStoreDataKey::Encode(1, 2, IndexedDBKey(raw_neg_zero)),
+      ObjectStoreDataKey::Encode(
+          1, 2, IndexedDBKey(MakeStringWithNegativeZeroBytes())),
+      "",
+      legacy_os_num.substr(0, 5),
+      IndexDataKey::Encode(1, 2, 30, neg_zero_num,
+                           /*encoded_primary_key=*/"\x07",
+                           /*sequence_number=*/7),
+      ObjectStoreDataKey::Encode(1, 2,
+                                 EncodeRawArrayKey({neg_zero_num, "\x07"})),
+      ObjectStoreDataKey::Encode(1, 2, huge_array_key),
+  };
+  for (const std::string& key : unchanged_keys) {
+    EXPECT_EQ(CanonicalizeLevelDBKey(key), std::nullopt);
+  }
+}
+
+namespace {
+
 // The Compare function should handle any input without crashing since bytes
 // could have been corrupted on disk.
 void CompareHandlesAnyInput(std::string a, std::string b, bool index_keys) {
   Compare(a, b, index_keys);
 }
+
+void CanonicalizeLevelDBKeyHandlesAnyInput(std::string key) {
+  std::optional<std::string> canonical = CanonicalizeLevelDBKey(key);
+  if (canonical.has_value()) {
+    EXPECT_EQ(canonical->size(), key.size());
+    EXPECT_NE(*canonical, key);
+    EXPECT_EQ(CanonicalizeLevelDBKey(*canonical), std::nullopt);
+    EXPECT_EQ(Compare(key, *canonical, /*index_keys=*/false), 0);
+  }
+}
+
+std::vector<std::string> CanonicalizeLevelDBKeySeeds() {
+  std::string neg_zero_num;
+  EncodeIDBKey(IndexedDBKey(0.0, blink::mojom::IDBKeyType::Number),
+               &neg_zero_num);
+  neg_zero_num = WithTrailingNegativeZero(std::move(neg_zero_num));
+  IndexedDBKey::KeyArray arr;
+  arr.emplace_back(u"seed");
+  arr.emplace_back(0.0, blink::mojom::IDBKeyType::Number);
+  std::string neg_zero_arr = WithTrailingNegativeZero(
+      ObjectStoreDataKey::Encode(1, 2, IndexedDBKey(std::move(arr))));
+  return {
+      ObjectStoreDataKey::Encode(1, 2, neg_zero_num),
+      std::move(neg_zero_arr),
+      IndexDataKey::Encode(1, 2, 30, neg_zero_num, neg_zero_num,
+                           /*sequence_number=*/1),
+  };
+}
 }  // namespace
 
 FUZZ_TEST(IndexedDbLevelDbCodingFuzzTest, CompareHandlesAnyInput);
+FUZZ_TEST(IndexedDbLevelDbCodingFuzzTest, CanonicalizeLevelDBKeyHandlesAnyInput)
+    .WithDomains(fuzztest::Arbitrary<std::string>().WithSeeds(
+        CanonicalizeLevelDBKeySeeds));
 
 }  // namespace content::indexed_db

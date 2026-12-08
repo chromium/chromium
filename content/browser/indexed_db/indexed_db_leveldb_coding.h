@@ -131,6 +131,13 @@ CONTENT_EXPORT int CompareKeys(std::string_view a, std::string_view b);
 
 CONTENT_EXPORT int CompareIndexKeys(std::string_view a, std::string_view b);
 
+// If `encoded_key` contains any non-canonical -0.0 double payloads (such as
+// legacy keys stored before `EncodeDouble()` normalized -0.0 to +0.0), returns
+// a copy with those -0.0 values replaced by +0.0. Returns `std::nullopt` when
+// no rewrite is needed (or if `encoded_key` is malformed).
+CONTENT_EXPORT std::optional<std::string> CanonicalizeLevelDBKey(
+    std::string_view encoded_key);
+
 // Logging support.
 std::string IndexedDBKeyToDebugString(std::string_view key);
 
