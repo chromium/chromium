@@ -142,7 +142,8 @@ TEST_F(EmailVerifierNetworkRequestManagerTest, FetchWellKnownChecksIssuer) {
 
   for (const auto& test : kCases) {
     SCOPED_TRACE(test.issuer_member ? test.issuer_member : "(absent)");
-    std::string body = R"({"issuance_endpoint": "https://idp.example/token")";
+    std::string body =
+        R"({"issuance_endpoint": "https://idp.example/token", "signing_alg_values_supported": ["Ed25519"])";
     if (test.issuer_member) {
       body += base::StrCat({R"(, "issuer": )", test.issuer_member});
     }
@@ -199,7 +200,8 @@ TEST_F(EmailVerifierNetworkRequestManagerTest, FetchWellKnownParsesBranding) {
 
   for (const auto& test : kCases) {
     SCOPED_TRACE(test.name);
-    std::string body = R"({"issuance_endpoint": "https://idp.example/token")";
+    std::string body =
+        R"({"issuance_endpoint": "https://idp.example/token", "signing_alg_values_supported": ["Ed25519"])";
     if (test.branding_member) {
       body += base::StrCat({R"(, "branding": )", test.branding_member});
     }
@@ -231,17 +233,21 @@ TEST_F(EmailVerifierNetworkRequestManagerTest,
     const char* expected_jwks_uri;
   } kCases[] = {
       {"filesystem issuance_endpoint",
-       R"({"issuance_endpoint": "filesystem:https://idp.example/temporary/token"})",
+       R"({"issuance_endpoint": "filesystem:https://idp.example/temporary/token",
+           "signing_alg_values_supported": ["Ed25519"]})",
        ParseStatus::kInvalidResponseError, ""},
       {"blob issuance_endpoint",
-       R"({"issuance_endpoint": "blob:https://idp.example/1234-5678"})",
+       R"({"issuance_endpoint": "blob:https://idp.example/1234-5678",
+           "signing_alg_values_supported": ["Ed25519"]})",
        ParseStatus::kInvalidResponseError, ""},
       {"filesystem jwks_uri",
        R"({"issuance_endpoint": "https://idp.example/token",
+           "signing_alg_values_supported": ["Ed25519"],
            "jwks_uri": "filesystem:https://idp.example/temporary/jwks"})",
        ParseStatus::kSuccess, ""},
       {"blob jwks_uri",
        R"({"issuance_endpoint": "https://idp.example/token",
+           "signing_alg_values_supported": ["Ed25519"],
            "jwks_uri": "blob:https://idp.example/1234-5678"})",
        ParseStatus::kSuccess, ""},
   };
@@ -260,6 +266,46 @@ TEST_F(EmailVerifierNetworkRequestManagerTest,
     manager_->FetchWellKnown(GURL("https://idp.example"), future.GetCallback());
     EXPECT_EQ(test.expected_status, future.Get<0>().parse_status);
     EXPECT_EQ(GURL(test.expected_jwks_uri), future.Get<1>().jwks_uri);
+  }
+}
+
+TEST_F(EmailVerifierNetworkRequestManagerTest,
+       FetchWellKnownRequiresSigningAlgValuesSupported) {
+  constexpr char kWellKnownUrl[] =
+      "https://idp.example/.well-known/email-verification";
+  struct {
+    const char* name;
+    const char* signing_alg_member;  // Raw JSON, or nullptr to omit.
+    ParseStatus expected;
+  } kCases[] = {
+      {"valid", R"(["Ed25519"])", ParseStatus::kSuccess},
+      {"absent", nullptr, ParseStatus::kInvalidResponseError},
+      {"empty list", "[]", ParseStatus::kInvalidResponseError},
+      {"not a list", R"("Ed25519")", ParseStatus::kInvalidResponseError},
+      {"non-string elements", "[123]", ParseStatus::kInvalidResponseError},
+      {"empty string element", R"([""])", ParseStatus::kInvalidResponseError},
+  };
+
+  for (const auto& test : kCases) {
+    SCOPED_TRACE(test.name);
+    std::string body = R"({"issuance_endpoint": "https://idp.example/token")";
+    if (test.signing_alg_member) {
+      body += base::StrCat(
+          {R"(, "signing_alg_values_supported": )", test.signing_alg_member});
+    }
+    body += "}";
+
+    auto head = network::CreateURLResponseHead(net::HTTP_OK);
+    head->headers->SetHeader("Content-Type", "application/json");
+    test_url_loader_factory_.AddResponse(
+        GURL(kWellKnownUrl), std::move(head), body,
+        network::URLLoaderCompletionStatus(net::OK));
+
+    base::test::TestFuture<FetchStatus,
+                           EmailVerifierNetworkRequestManager::WellKnown>
+        future;
+    manager_->FetchWellKnown(GURL("https://idp.example"), future.GetCallback());
+    EXPECT_EQ(test.expected, future.Get<0>().parse_status);
   }
 }
 

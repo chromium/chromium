@@ -655,15 +655,6 @@ void EmailVerificationRequest::Verify(
     // algorithm here (should we reject? ignore?).
   }
 
-  // `signing_alg_values_supported` is optional, and the Email Verification
-  // Protocol defaults it to Ed25519 when the issuer does not advertise
-  // anything. An issuer that does advertise algorithms, but none that are
-  // supported here, is still an error rather than a silent fallback.
-  if (!private_key && result.signing_alg_values_supported.empty()) {
-    private_key = std::make_unique<crypto::keypair::PrivateKey>(
-        crypto::keypair::PrivateKey::GenerateEd25519());
-  }
-
   if (!private_key) {
     CompleteVerifyRequest(
         std::move(callback), std::nullopt,

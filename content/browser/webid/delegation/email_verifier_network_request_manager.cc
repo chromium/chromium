@@ -93,7 +93,7 @@ void OnWellKnownParsed(
       result->FindList(kSigningAlgValuesSupportedKey);
   if (signing_alg_values_supported_list) {
     for (const auto& value : *signing_alg_values_supported_list) {
-      if (value.is_string()) {
+      if (value.is_string() && !value.GetString().empty()) {
         well_known.signing_alg_values_supported.push_back(value.GetString());
       }
     }
@@ -112,7 +112,8 @@ void OnWellKnownParsed(
     well_known.brand_icon_url = GURL();
   }
 
-  if (well_known.issuance_endpoint.is_empty()) {
+  if (well_known.issuance_endpoint.is_empty() ||
+      well_known.signing_alg_values_supported.empty()) {
     std::move(callback).Run(
         {ParseStatus::kInvalidResponseError, fetch_status.response_code},
         std::move(well_known));
