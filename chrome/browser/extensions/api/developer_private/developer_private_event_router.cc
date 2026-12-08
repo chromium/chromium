@@ -41,6 +41,7 @@
 #include "extensions/buildflags/buildflags.h"
 #include "extensions/common/command.h"
 #include "extensions/common/extension_id.h"
+#include "extensions/common/extension_set.h"
 
 #if BUILDFLAG(ENABLE_PLATFORM_APPS)
 #include "extensions/browser/app_window/app_window.h"
@@ -109,6 +110,12 @@ DeveloperPrivateEventRouter::DeveloperPrivateEventRouter(Profile* profile)
       base::BindRepeating(
           &DeveloperPrivateEventRouter::
               OnIsolatedModeForceInstalledExtensionsSettingsChanged,
+          base::Unretained(this)));
+  pref_change_registrar_.Add(
+      pref_names::kIsolatedModeUserInstalledExtensionsSettings,
+      base::BindRepeating(
+          &DeveloperPrivateEventRouter::
+              OnIsolatedModeUserInstalledExtensionsSettingsChanged,
           base::Unretained(this)));
 
   account_extension_tracker_observation_.Observe(
@@ -344,6 +351,26 @@ void DeveloperPrivateEventRouter::
     if (management->GetInstallationMode(extension.get()) ==
             ManagedInstallationMode::kForced &&
         util::CanBeIncognitoEnabled(extension.get())) {
+      BroadcastItemStateChanged(developer::EventType::kPrefsChanged,
+                                extension->id());
+    }
+  }
+}
+
+void DeveloperPrivateEventRouter::
+    OnIsolatedModeUserInstalledExtensionsSettingsChanged() {
+  if (!enterprise_isolated_mode::IsolatedModeReplacesIncognito(profile_)) {
+    return;
+  }
+  ExtensionManagement* management =
+      ExtensionManagementFactory::GetForBrowserContext(profile_);
+  const ExtensionSet extensions =
+      ExtensionRegistry::Get(profile_)->GenerateInstalledExtensionsSet();
+  for (const auto& extension : extensions) {
+    if (management->GetInstallationMode(extension.get()) !=
+            ManagedInstallationMode::kForced &&
+        util::CanBeIncognitoEnabled(extension.get()) &&
+        !util::IsAlwaysIncognitoEnabled(extension.get())) {
       BroadcastItemStateChanged(developer::EventType::kPrefsChanged,
                                 extension->id());
     }

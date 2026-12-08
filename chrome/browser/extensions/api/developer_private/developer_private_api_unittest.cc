@@ -18,6 +18,7 @@
 #include "base/memory/ref_counted.h"
 #include "base/memory/scoped_refptr.h"
 #include "base/path_service.h"
+#include "base/run_loop.h"
 #include "base/scoped_observation.h"
 #include "base/stl_util.h"
 #include "base/strings/strcat.h"
@@ -103,6 +104,7 @@
 #include "services/data_decoder/data_decoder_service.h"
 #include "services/service_manager/public/cpp/test/test_connector_factory.h"
 #include "ui/shell_dialogs/selected_file_info.h"
+#include "url/gurl.h"
 
 #if BUILDFLAG(IS_ANDROID)
 #include "base/test/android/content_uri_test_utils.h"
@@ -4013,6 +4015,72 @@ TEST_F(DeveloperPrivateApiIsolatedModeUnitTest,
   EXPECT_EQ(1u, test_observer.all_events().size());
   EXPECT_TRUE(WasItemChangedEventDispatched(
       test_observer, forced_extension->id(),
+      api::developer_private::EventType::kPrefsChanged));
+}
+
+// Verifies that updating `kIsolatedModeUserInstalledExtensionsSettings`
+// dispatches `kPrefsChanged` for incognito-capable non-force-installed
+// extensions so `chrome://extensions` refreshes the toggle and policy-lock UI
+// immediately even when they are not reloaded.
+TEST_F(DeveloperPrivateApiIsolatedModeUnitTest,
+       OnIsolatedModeUserInstalledExtensionsSettingsChanged) {
+  DeveloperPrivateAPI::Get(profile());
+  EventRouter* event_router = EventRouter::Get(profile());
+  event_router->AddEventListenerForURL(
+      api::developer_private::OnItemStateChanged::kEventName,
+      render_process_host(), GURL("chrome://extensions"));
+
+  scoped_refptr<const Extension> user_installed_extension =
+      ExtensionBuilder("user_installed")
+          .SetLocation(mojom::ManifestLocation::kInternal)
+          .AddFlags(Extension::FROM_WEBSTORE)
+          .Build();
+  registrar()->AddExtension(user_installed_extension.get());
+  // Set per-extension pref to false so `ExtensionService` skips reloading this
+  // extension, isolating the `DeveloperPrivateEventRouter` broadcast.
+  ExtensionPrefs::Get(profile())->SetIsIsolatedModeEnabled(
+      user_installed_extension->id(), false);
+
+  scoped_refptr<const Extension> forced_extension =
+      ExtensionBuilder("forced")
+          .SetLocation(mojom::ManifestLocation::kExternalPolicyDownload)
+          .AddFlags(Extension::FROM_WEBSTORE)
+          .Build();
+  registrar()->AddExtension(forced_extension.get());
+
+  scoped_refptr<const Extension> incognito_not_allowed_extension =
+      ExtensionBuilder("incognito_not_allowed")
+          .SetLocation(mojom::ManifestLocation::kInternal)
+          .SetManifestKey("incognito", "not_allowed")
+          .AddFlags(Extension::FROM_WEBSTORE)
+          .Build();
+  registrar()->AddExtension(incognito_not_allowed_extension.get());
+
+  scoped_refptr<const Extension> component_extension =
+      ExtensionBuilder("component")
+          .SetLocation(mojom::ManifestLocation::kComponent)
+          .Build();
+  registrar()->AddExtension(component_extension.get());
+
+  {
+    ExtensionManagementPrefUpdater<sync_preferences::TestingPrefServiceSyncable>
+        pref_updater(testing_pref_service());
+    pref_updater.SetIndividualExtensionAutoInstalled(
+        forced_extension->id(), extension_urls::kChromeWebstoreUpdateURL,
+        /*forced=*/true);
+  }
+  base::RunLoop().RunUntilIdle();
+
+  TestEventRouterObserver test_observer(event_router);
+  testing_pref_service()->SetManagedPref(
+      pref_names::kIsolatedModeUserInstalledExtensionsSettings,
+      base::Value(std::to_underlying(
+          IsolatedModeUserInstalledExtensionsSetting::kBlocked)));
+  base::RunLoop().RunUntilIdle();
+
+  EXPECT_EQ(1u, test_observer.all_events().size());
+  EXPECT_TRUE(WasItemChangedEventDispatched(
+      test_observer, user_installed_extension->id(),
       api::developer_private::EventType::kPrefsChanged));
 }
 

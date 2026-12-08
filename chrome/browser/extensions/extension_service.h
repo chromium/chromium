@@ -320,6 +320,12 @@ class ExtensionService : public ExtensionServiceInterface,
   // updated.
   void OnIsolatedModeForceInstalledExtensionsSettingsChanged();
 
+  // Reloads enabled, incognito-capable non-force-installed extensions whose
+  // effective Isolated Mode enablement may have changed when Isolated Mode
+  // replaces Incognito and `IsolatedModeUserInstalledExtensionsSettings` is
+  // updated.
+  void OnIsolatedModeUserInstalledExtensionsSettingsChanged();
+
   // Logs a warning if --extensions-on-chrome-urls switch is used in Google
   // Chrome.
   void LogExtensionsOnChromeUrlsSwitchWarningIfNeeded();
