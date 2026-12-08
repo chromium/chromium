@@ -752,6 +752,19 @@ void OmniboxEverywhereUIManager::OnEphemeralModelPrefChanged() {
   if (!widget_) {
     return;
   }
+  // Defer tearing down the WebContents until the current call stack unwinds so
+  // any WebUI Mojo handler mutating prefs is not destroyed mid-call.
+  ephemeral_model_rebuild_task_.Reset(base::BindOnce(
+      &OmniboxEverywhereUIManager::RebuildWidgetForEphemeralModelPrefChange,
+      weak_factory_.GetWeakPtr()));
+  base::SingleThreadTaskRunner::GetCurrentDefault()->PostTask(
+      FROM_HERE, ephemeral_model_rebuild_task_.callback());
+}
+
+void OmniboxEverywhereUIManager::RebuildWidgetForEphemeralModelPrefChange() {
+  if (!widget_) {
+    return;
+  }
   bool was_visible = IsVisible() || widget_->IsMinimized();
   Profile* profile = profile_;
   DestroyWidgetAndWebContents();
@@ -925,6 +938,7 @@ void OmniboxEverywhereUIManager::Minimize() {
 #endif  // BUILDFLAG(IS_WIN)
 
 void OmniboxEverywhereUIManager::DestroyWidgetAndWebContents() {
+  ephemeral_model_rebuild_task_.Cancel();
   capture_release_timer_.Stop();
   CancelPendingDeactivation();
   if (disclosure_dialog_widget_) {

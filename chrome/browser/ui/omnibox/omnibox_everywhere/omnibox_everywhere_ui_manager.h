@@ -339,6 +339,7 @@ class OmniboxEverywhereUIManager
                            std::optional<gfx::Rect> bounds);
   void ActivateAndFocus();
   void OnEphemeralModelPrefChanged();
+  void RebuildWidgetForEphemeralModelPrefChange();
 
 #if BUILDFLAG(IS_WIN)
   // Disables taskbar pinning if no Start Menu shortcut is available.
@@ -465,6 +466,7 @@ class OmniboxEverywhereUIManager
   // reactivate the widget after the grace period.
   base::CancelableOnceClosure deactivation_task_;
   base::CancelableOnceClosure hotkey_dropdown_deactivation_task_;
+  base::CancelableOnceClosure ephemeral_model_rebuild_task_;
   // Running while a deactivation-triggered dismissal is deferred because a
   // mouse button was held at deactivation time (potential drag onto the
   // widget). See `HandleWidgetDeactivated()`.
