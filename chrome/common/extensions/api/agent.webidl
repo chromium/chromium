@@ -52,6 +52,39 @@ dictionary Shortcut {
   required DOMString title;
 };
 
+// The kind of action the user took in the agent's menu in browser UI.
+enum FlyoutActionType {
+  // The user asked to start a new conversation.
+  "new_conversation",
+  // The user asked to start a conversation about the active tab.
+  "chat_about_tab",
+  // The user clicked a conversation.
+  "open_conversation",
+  // The user clicked a shortcut.
+  "open_shortcut"
+};
+
+// An action the user took in the agent's menu in browser UI.
+dictionary FlyoutAction {
+  required FlyoutActionType type;
+
+  // The ID of the clicked conversation or shortcut, for
+  // <code>open_conversation</code> and <code>open_shortcut</code>.
+  DOMString id;
+
+  // The ID of the active tab of the window the menu was shown in, for
+  // <code>chat_about_tab</code>. Unset if there is no such tab.
+  long tabId;
+};
+
+callback OnFlyoutActionListener = undefined (FlyoutAction action);
+
+interface OnFlyoutActionEvent : ExtensionEvent {
+  static undefined addListener(OnFlyoutActionListener listener);
+  static undefined removeListener(OnFlyoutActionListener listener);
+  static boolean hasListener(OnFlyoutActionListener listener);
+};
+
 // Use the <code>chrome.agent</code> API to surface agent state in the browser
 // UI.
 interface Agent {
@@ -65,6 +98,10 @@ interface Agent {
   // |shortcuts|: The new list of shortcuts (at most 10 entries).
   // |Returns|: Resolves once the shortcuts have been updated.
   static Promise<undefined> setShortcuts(sequence<Shortcut> shortcuts);
+
+  // Fired when the user takes an action in the calling agent's menu in
+  // browser UI. Only the agent whose menu it is receives the event.
+  static attribute OnFlyoutActionEvent onFlyoutAction;
 };
 
 partial interface Browser {

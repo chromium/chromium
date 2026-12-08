@@ -12,14 +12,18 @@ source_set("agent") {
     "agent_api.h",
   ]
 
-  public_deps = [ "//extensions/browser" ]
-
-  deps = [
+  public_deps = [
     "//base",
-    "//base:i18n",
     "//chrome/browser/agents",
     "//chrome/browser/profiles:profile",
-    "//chrome/common/extensions/api",
+    "//components/keyed_service/core",
+    "//extensions/browser",
     "//extensions/common",
+  ]
+
+  deps = [
+    "//base:i18n",
+    "//chrome/common/extensions/api",
+    "//content/public/browser",
   ]
 }

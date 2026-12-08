@@ -24,6 +24,7 @@
 #include "extensions/common/extension_id.h"
 #include "extensions/common/features/feature_channel.h"
 #include "extensions/common/install_warning.h"
+#include "extensions/test/extension_test_message_listener.h"
 #include "extensions/test/test_extension_dir.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
@@ -413,6 +414,85 @@ IN_PROC_BROWSER_TEST_F(AgentApiTest, SetShortcutsRejectsInvalidInput) {
     EXPECT_THAT(agent->shortcuts,
                 ElementsAre(Field(&Agent::Shortcut::title, u"Existing")));
   }
+}
+
+// Tests that flyout actions are dispatched to the agent's extension as
+// `chrome.agent.onFlyoutAction` events that carry a user gesture, and that
+// other agents never receive them.
+IN_PROC_BROWSER_TEST_F(AgentApiTest, OnFlyoutAction) {
+  using FlyoutAction = AgentService::FlyoutAction;
+
+  const Extension* extension = LoadAgentExtension();
+  ASSERT_TRUE(extension);
+  ASSERT_EQ("ok", ExecuteScriptInBackgroundPage(extension->id(), R"(
+    chrome.agent.onFlyoutAction.addListener(action => {
+      chrome.test.assertTrue(chrome.test.isProcessingUserGesture());
+      chrome.test.sendMessage(JSON.stringify(action));
+    });
+    chrome.test.sendScriptResult('ok');
+  )"));
+  EXPECT_EQ("ok", CallAgentFunction(extension->id(), "setConversations", R"([
+    {id: 'c1', title: 'Conversation', status: 'ongoing', lastActivityTime: 0}
+  ])"));
+  EXPECT_EQ("ok", CallAgentFunction(extension->id(), "setShortcuts", R"([
+    {id: 's1', title: 'Shortcut'}
+  ])"));
+
+  // A second agent that records every action it hears about.
+  TestExtensionDir other_dir;
+  other_dir.WriteManifest(R"({
+    "name": "Other agent",
+    "manifest_version": 3,
+    "version": "0.1",
+    "background": {"service_worker": "background.js"},
+    "agent": {}
+  })");
+  other_dir.WriteFile(FILE_PATH_LITERAL("background.js"), "");
+  const Extension* other = LoadExtension(other_dir.UnpackedPath());
+  ASSERT_TRUE(other);
+  ASSERT_NE(extension->id(), other->id());
+  ASSERT_EQ("ok", ExecuteScriptInBackgroundPage(other->id(), R"(
+    self.heardActions = [];
+    chrome.agent.onFlyoutAction.addListener(action => {
+      self.heardActions.push(action);
+      chrome.test.sendMessage('other: ' + JSON.stringify(action));
+    });
+    chrome.test.sendScriptResult('ok');
+  )"));
+
+  AgentService* service = AgentServiceFactory::GetForProfile(profile());
+  ASSERT_NE(nullptr, service);
+  const struct {
+    FlyoutAction action;
+    const char* expected_json;
+  } kCases[] = {
+      {{.type = FlyoutAction::Type::kNewConversation},
+       R"({"type":"new_conversation"})"},
+      {{.type = FlyoutAction::Type::kChatAboutTab, .tab_id = 7},
+       R"({"tabId":7,"type":"chat_about_tab"})"},
+      {{.type = FlyoutAction::Type::kOpenConversation, .id = "c1"},
+       R"({"id":"c1","type":"open_conversation"})"},
+      {{.type = FlyoutAction::Type::kOpenShortcut, .id = "s1"},
+       R"({"id":"s1","type":"open_shortcut"})"},
+  };
+  for (const auto& test_case : kCases) {
+    SCOPED_TRACE(test_case.expected_json);
+    ExtensionTestMessageListener listener(test_case.expected_json);
+    ASSERT_TRUE(service->NotifyFlyoutAction(extension->id(), test_case.action));
+    EXPECT_TRUE(listener.WaitUntilSatisfied());
+  }
+
+  // The other agent's listener works, but it only ever heard its own action.
+  ExtensionTestMessageListener other_listener(
+      R"(other: {"type":"new_conversation"})");
+  ASSERT_TRUE(service->NotifyFlyoutAction(
+      other->id(), {.type = FlyoutAction::Type::kNewConversation}));
+  EXPECT_TRUE(other_listener.WaitUntilSatisfied());
+  EXPECT_EQ(
+      R"([{"type":"new_conversation"}])",
+      ExecuteScriptInBackgroundPage(other->id(),
+                                    "chrome.test.sendScriptResult("
+                                    "JSON.stringify(self.heardActions));"));
 }
 
 // Runs `chrome.agent` function tests with `features::kAgents` disabled while

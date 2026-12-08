@@ -8,6 +8,7 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <memory>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -16,6 +17,8 @@
 
 #include "base/containers/flat_set.h"
 #include "base/i18n/rtl.h"
+#include "base/memory/scoped_refptr.h"
+#include "base/no_destructor.h"
 #include "base/notreached.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/strings/string_util.h"
@@ -28,6 +31,9 @@
 #include "chrome/browser/agents/agent_service_factory.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/common/extensions/api/agent.h"
+#include "extensions/browser/event_router.h"
+#include "extensions/browser/event_router_factory.h"
+#include "extensions/browser/extension_event_histogram_value.h"
 #include "extensions/common/error_utils.h"
 
 namespace extensions {
@@ -153,7 +159,97 @@ base::expected<agents::Agent::Shortcut, std::string> ParseShortcut(
   return shortcut;
 }
 
+api::agent::FlyoutActionType ToApiFlyoutActionType(
+    agents::AgentService::FlyoutAction::Type type) {
+  using Type = agents::AgentService::FlyoutAction::Type;
+  switch (type) {
+    case Type::kNewConversation:
+      return api::agent::FlyoutActionType::kNewConversation;
+    case Type::kChatAboutTab:
+      return api::agent::FlyoutActionType::kChatAboutTab;
+    case Type::kOpenConversation:
+      return api::agent::FlyoutActionType::kOpenConversation;
+    case Type::kOpenShortcut:
+      return api::agent::FlyoutActionType::kOpenShortcut;
+  }
+  NOTREACHED();
+}
+
 }  // namespace
+
+AgentAPI::AgentAPI(content::BrowserContext* context,
+                   agents::AgentService& agent_service)
+    : browser_context_(context) {
+  agent_service_observation_.Observe(&agent_service);
+}
+
+AgentAPI::~AgentAPI() = default;
+
+void AgentAPI::Shutdown() {
+  agent_service_observation_.Reset();
+}
+
+void AgentAPI::OnAgentsChanged() {}
+
+void AgentAPI::OnFlyoutAction(
+    const ExtensionId& extension_id,
+    const agents::AgentService::FlyoutAction& action) {
+  api::agent::FlyoutAction api_action;
+  api_action.type = ToApiFlyoutActionType(action.type);
+  if (!action.id.empty()) {
+    api_action.id = action.id;
+  }
+  api_action.tab_id = action.tab_id;
+  auto event = std::make_unique<Event>(
+      events::AGENT_ON_FLYOUT_ACTION, api::agent::OnFlyoutAction::kEventName,
+      base::MakeRefCounted<EventArgs>(
+          api::agent::OnFlyoutAction::Create(api_action)),
+      browser_context_);
+  // The action comes from a click in browser UI, like action.onClicked, so let
+  // the agent respond with APIs that require a user gesture, such as
+  // sidePanel.open().
+  event->user_gesture = EventRouter::UserGestureState::kEnabled;
+  // Only the agent whose flyout it is may learn about the action, and the IDs
+  // in it are that agent's own.
+  EventRouter::Get(browser_context_)
+      ->DispatchEventToExtension(extension_id, std::move(event));
+}
+
+// static
+AgentAPIFactory* AgentAPIFactory::GetInstance() {
+  static base::NoDestructor<AgentAPIFactory> instance;
+  return instance.get();
+}
+
+AgentAPIFactory::AgentAPIFactory()
+    : ProfileKeyedServiceFactory("AgentAPI",
+                                 ProfileSelections::BuildForRegularProfile()) {
+  DependsOn(EventRouterFactory::GetInstance());
+  DependsOn(agents::AgentServiceFactory::GetInstance());
+}
+
+AgentAPIFactory::~AgentAPIFactory() = default;
+
+std::unique_ptr<KeyedService>
+AgentAPIFactory::BuildServiceInstanceForBrowserContext(
+    content::BrowserContext* context) const {
+  // Only profiles with agents need to dispatch agent events.
+  agents::AgentService* agent_service =
+      agents::AgentServiceFactory::GetForProfile(
+          Profile::FromBrowserContext(context));
+  if (!agent_service) {
+    return nullptr;
+  }
+  return std::make_unique<AgentAPI>(context, *agent_service);
+}
+
+bool AgentAPIFactory::ServiceIsCreatedWithBrowserContext() const {
+  return true;
+}
+
+bool AgentAPIFactory::ServiceIsNULLWhileTesting() const {
+  return true;
+}
 
 AgentSetConversationsFunction::AgentSetConversationsFunction() = default;
 AgentSetConversationsFunction::~AgentSetConversationsFunction() = default;

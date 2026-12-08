@@ -5,10 +5,69 @@
 #ifndef CHROME_BROWSER_EXTENSIONS_API_AGENT_AGENT_API_H_
 #define CHROME_BROWSER_EXTENSIONS_API_AGENT_AGENT_API_H_
 
+#include <memory>
+
+#include "base/memory/raw_ptr.h"
+#include "base/no_destructor.h"
+#include "base/scoped_observation.h"
+#include "chrome/browser/agents/agent_service.h"
+#include "chrome/browser/profiles/profile_keyed_service_factory.h"
+#include "components/keyed_service/core/keyed_service.h"
 #include "extensions/browser/extension_function.h"
 #include "extensions/browser/extension_function_histogram_value.h"
+#include "extensions/common/extension_id.h"
+
+namespace content {
+class BrowserContext;
+}  // namespace content
 
 namespace extensions {
+
+// Dispatches `chrome.agent` events for the agents in `agent_service`.
+class AgentAPI : public KeyedService, public agents::AgentService::Observer {
+ public:
+  AgentAPI(content::BrowserContext* context,
+           agents::AgentService& agent_service);
+  AgentAPI(const AgentAPI&) = delete;
+  AgentAPI& operator=(const AgentAPI&) = delete;
+  ~AgentAPI() override;
+
+  // KeyedService:
+  void Shutdown() override;
+
+  // agents::AgentService::Observer:
+  void OnAgentsChanged() override;
+  void OnFlyoutAction(
+      const ExtensionId& extension_id,
+      const agents::AgentService::FlyoutAction& action) override;
+
+ private:
+  const raw_ptr<content::BrowserContext> browser_context_;
+  base::ScopedObservation<agents::AgentService, agents::AgentService::Observer>
+      agent_service_observation_{this};
+};
+
+// Creates an AgentAPI with each profile that has an agents::AgentService, so
+// that it observes the service from the start.
+class AgentAPIFactory : public ProfileKeyedServiceFactory {
+ public:
+  static AgentAPIFactory* GetInstance();
+
+  AgentAPIFactory(const AgentAPIFactory&) = delete;
+  AgentAPIFactory& operator=(const AgentAPIFactory&) = delete;
+
+ private:
+  friend base::NoDestructor<AgentAPIFactory>;
+
+  AgentAPIFactory();
+  ~AgentAPIFactory() override;
+
+  // ProfileKeyedServiceFactory:
+  std::unique_ptr<KeyedService> BuildServiceInstanceForBrowserContext(
+      content::BrowserContext* context) const override;
+  bool ServiceIsCreatedWithBrowserContext() const override;
+  bool ServiceIsNULLWhileTesting() const override;
+};
 
 // Implements `chrome.agent.setConversations()`.
 class AgentSetConversationsFunction : public ExtensionFunction {
