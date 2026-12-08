@@ -21979,7 +21979,7 @@
             ]
         }
     ],
-    "WebRTC-DataChannel-MessageInterleaving": [
+    "WebRTC-DataChannelMessageInterleaving": [
         {
             "platforms": [
                 "android",
