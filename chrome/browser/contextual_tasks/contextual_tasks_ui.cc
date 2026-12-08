@@ -238,8 +238,6 @@ std::string EntryPointToString(omnibox::ChromeAimEntryPoint entry_point) {
       return "omnibox_contextual_suggestion";
     case omnibox::DESKTOP_CHROME_COBROWSE_OMNIBOX_POPUP_BUTTON:
       return "omnibox_popup_button";
-    case omnibox::DESKTOP_CHROME_CONTEXTUAL_CUE:
-      return "contextual_cue";
     case omnibox::DESKTOP_CHROME_PAGE_CONTEXT_MENU_ASK_GOOGLE:
       return "page_context_menu";
     case omnibox::DESKTOP_CHROME_APP_MENU_ASK_GOOGLE:

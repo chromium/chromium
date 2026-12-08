@@ -37,8 +37,8 @@ enum class ContextualSearchSource {
   kContextualTasks = 3,
   kLens = 4,
   kOmniboxEverywhere = 5,
-  kContextualCue = 6,
-  kMaxValue = kContextualCue,
+  // kContextualCue = 6 (obsolete)
+  kMaxValue = kOmniboxEverywhere,
 };
 
 // LINT.ThenChange(//tools/metrics/histograms/metadata/contextual_search/histograms.xml:ContextualSearchSource,//tools/metrics/actions/actions.xml)
