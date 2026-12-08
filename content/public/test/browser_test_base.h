@@ -277,6 +277,9 @@ class BrowserTestBase : public ::testing::Test {
   // display densities.
   void EnablePixelOutput(float force_device_scale_factor = 1.f);
 
+  // Call this before SetUp() to keep the on-disk GPU shader cache enabled.
+  void EnableGpuShaderDiskCache();
+
   // Call this before SetUp() to specify whether fake media stream devices
   // should be used. True by default.
   void SetUseFakeMediaStreamDevices(bool use_fake_media_stream_devices);
@@ -363,6 +366,9 @@ class BrowserTestBase : public ::testing::Test {
   // When true, the compositor will produce pixel output that can be read back
   // for pixel tests.
   bool enable_pixel_output_ = false;
+
+  // When true, the on-disk GPU shader cache remains enabled.
+  bool enable_gpu_shader_disk_cache_ = false;
 
   // When using EnablePixelOutput, the device scale factor is forced to an
   // explicit value to ensure consistent results. This value will be passed to

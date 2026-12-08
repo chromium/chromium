@@ -552,6 +552,12 @@ void BrowserTestBase::SetUp() {
   // interference. This GPU process is launched 120 seconds after chrome starts.
   command_line->AppendSwitch(switches::kDisableGpuProcessForDX12InfoCollection);
 
+  // Disable the on-disk GPU shader cache by default to avoid per-test disk I/O
+  // against ephemeral user data directories.
+  if (!enable_gpu_shader_disk_cache_) {
+    command_line->AppendSwitch(switches::kDisableGpuShaderDiskCache);
+  }
+
   // Disable activation of accessibility from interactions with the platform's
   // accessibility integration since it leads to flaky tests.
   command_line->AppendSwitch(
@@ -1165,6 +1171,11 @@ void BrowserTestBase::PostTaskToInProcessRendererAndWait(
 void BrowserTestBase::EnablePixelOutput(float force_device_scale_factor) {
   enable_pixel_output_ = true;
   force_device_scale_factor_ = force_device_scale_factor;
+}
+
+void BrowserTestBase::EnableGpuShaderDiskCache() {
+  CHECK(!set_up_called_);
+  enable_gpu_shader_disk_cache_ = true;
 }
 
 void BrowserTestBase::SetUseFakeMediaStreamDevices(

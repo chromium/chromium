@@ -72,6 +72,7 @@ class GpuHostImplPersistentCacheTest : public ContentBrowserTest {
   GpuHostImplPersistentCacheTest()
       : gpu_service_thread_("Gpu Service"),
         cache_factory_thread_("Cache Factory") {
+    EnableGpuShaderDiskCache();
     feature_list_.InitWithFeatures(
         {features::kGpuPersistentCache, features::kSkiaGraphite,
          features::kSkiaGraphiteUsePersistentCache},
