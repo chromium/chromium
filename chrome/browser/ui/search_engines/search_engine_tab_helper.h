@@ -6,14 +6,15 @@
 #define CHROME_BROWSER_UI_SEARCH_ENGINES_SEARCH_ENGINE_TAB_HELPER_H_
 
 #include "base/scoped_observation.h"
-#include "chrome/common/open_search_description_document_handler.mojom.h"
+#include "chrome/common/open_search_description_document_handler.mojom-forward.h"
 #include "components/favicon/core/favicon_driver.h"
 #include "components/favicon/core/favicon_driver_observer.h"
 #include "components/find_in_page/find_notification_details.h"
 #include "content/public/browser/web_contents_observer.h"
 #include "mojo/public/cpp/bindings/pending_receiver.h"
-#include "mojo/public/cpp/bindings/receiver_set.h"
 #include "ui/base/unowned_user_data/scoped_unowned_user_data.h"
+
+class GURL;
 
 namespace content {
 class NavigationEntry;
@@ -26,17 +27,16 @@ class TabInterface;
 
 // Per-tab search engine manager. Handles dealing search engine processing
 // functionality.
-class SearchEngineTabHelper
-    : public content::WebContentsObserver,
-      public chrome::mojom::OpenSearchDescriptionDocumentHandler,
-      public favicon::FaviconDriverObserver {
+class SearchEngineTabHelper : public content::WebContentsObserver,
+                              public favicon::FaviconDriverObserver {
  public:
   DECLARE_USER_DATA(SearchEngineTabHelper);
 
-  // Binds to the supplied receiver if `rfh` is the outermost frame in a
-  // WebContents. Each WebContents could have multiple outermost frames, e.g.
-  // the primary main frame, prerendering main frames, and main frames stored in
-  // the back-forward cache.
+  // Binds `receiver` to a document-scoped handler if `rfh` is the active,
+  // non-error, outermost primary main frame of a tab. The handler (and its
+  // message pipe) is destroyed when the document is destroyed or commits a
+  // cross-document navigation, and notifications are only processed while the
+  // document remains the active primary main document.
   static void BindOpenSearchDescriptionDocumentHandler(
       content::RenderFrameHost* rfh,
       mojo::PendingReceiver<chrome::mojom::OpenSearchDescriptionDocumentHandler>
@@ -63,9 +63,14 @@ class SearchEngineTabHelper
       content::NavigationEntry* entry);
 
  private:
-  // chrome::mojom::OpenSearchDescriptionDocumentHandler overrides.
-  void PageHasOpenSearchDescriptionDocument(const GURL& page_url,
-                                            const GURL& osdd_url) override;
+  // Document-scoped receiver for `OpenSearchDescriptionDocumentHandler`.
+  class OpenSearchDescriptionDocumentHandlerImpl;
+
+  // Handles an OpenSearch description document notification sent by `rfh`.
+  // No-op unless `rfh` is the active primary main document of this tab.
+  void OnPageHasOpenSearchDescriptionDocument(content::RenderFrameHost& rfh,
+                                              const GURL& page_url,
+                                              const GURL& osdd_url);
 
   // favicon::FaviconDriverObserver:
   void OnFaviconUpdated(favicon::FaviconDriver* driver,
@@ -76,9 +81,6 @@ class SearchEngineTabHelper
 
   // If params has a searchable form, this tries to create a new keyword.
   void GenerateKeywordIfNecessary(content::NavigationHandle* handle);
-
-  mojo::ReceiverSet<chrome::mojom::OpenSearchDescriptionDocumentHandler>
-      osdd_handler_receivers_;
 
   base::ScopedObservation<favicon::FaviconDriver,
                           favicon::FaviconDriverObserver>

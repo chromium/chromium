@@ -5,17 +5,22 @@
 #include "chrome/browser/ui/search_engines/search_engine_tab_helper.h"
 
 #include <memory>
+#include <utility>
 
+#include "base/memory/self_deleting.h"
+#include "base/threading/thread_checker.h"
 #include "chrome/browser/favicon/favicon_utils.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/search_engines/template_url_fetcher_factory.h"
 #include "chrome/browser/search_engines/template_url_service_factory.h"
 #include "chrome/browser/ui/search_engines/edit_search_engine_controller.h"
+#include "chrome/common/open_search_description_document_handler.mojom.h"
 #include "chrome/common/url_constants.h"
 #include "components/search_engines/template_url.h"
 #include "components/search_engines/template_url_fetcher.h"
 #include "components/search_engines/template_url_service.h"
 #include "components/tabs/public/tab_interface.h"
+#include "content/public/browser/document_service.h"
 #include "content/public/browser/favicon_status.h"
 #include "content/public/browser/navigation_controller.h"
 #include "content/public/browser/navigation_entry.h"
@@ -23,10 +28,12 @@
 #include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/render_process_host.h"
 #include "content/public/browser/web_contents.h"
+#include "mojo/public/cpp/bindings/pending_receiver.h"
 #include "mojo/public/cpp/bindings/remote.h"
 #include "services/network/public/mojom/url_loader_factory.mojom.h"
 #include "third_party/blink/public/mojom/loader/referrer.mojom.h"
 #include "ui/base/page_transition_types.h"
+#include "url/gurl.h"
 
 using content::NavigationController;
 using content::NavigationEntry;
@@ -40,31 +47,91 @@ bool IsFormSubmit(NavigationEntry* entry) {
                                       ui::PAGE_TRANSITION_FORM_SUBMIT);
 }
 
+// Returns true if `rfh` is an active, non-error, outermost primary main frame.
+bool IsEligiblePrimaryMainDocument(content::RenderFrameHost* rfh) {
+  // Check `IsActive()` before `IsErrorDocument()`: `IsErrorDocument()` CHECKs
+  // that the frame is not speculative (and DCHECKs that it is not
+  // pending-commit).
+  return rfh && rfh->IsActive() && rfh->IsInPrimaryMainFrame() &&
+         !rfh->GetParentOrOuterDocumentOrEmbedder() && !rfh->IsErrorDocument();
+}
+
 }  // namespace
 
 DEFINE_USER_DATA(SearchEngineTabHelper);
+
+// Document-scoped receiver for `OpenSearchDescriptionDocumentHandler`. Because
+// it inherits from `content::DocumentService`, it is automatically destroyed
+// (closing the Mojo pipe) when the document's `RenderFrameHost` is deleted or
+// commits a cross-document navigation.
+class SearchEngineTabHelper::OpenSearchDescriptionDocumentHandlerImpl final
+    : public content::DocumentService<
+          chrome::mojom::OpenSearchDescriptionDocumentHandler> {
+ public:
+  OpenSearchDescriptionDocumentHandlerImpl(
+      content::RenderFrameHost& render_frame_host,
+      mojo::PendingReceiver<chrome::mojom::OpenSearchDescriptionDocumentHandler>
+          receiver,
+      base::SelfDeletingPassKey key)
+      : DocumentService(render_frame_host, std::move(receiver), key) {}
+
+  OpenSearchDescriptionDocumentHandlerImpl(
+      const OpenSearchDescriptionDocumentHandlerImpl&) = delete;
+  OpenSearchDescriptionDocumentHandlerImpl& operator=(
+      const OpenSearchDescriptionDocumentHandlerImpl&) = delete;
+
+ private:
+  ~OpenSearchDescriptionDocumentHandlerImpl() override = default;
+
+  // chrome::mojom::OpenSearchDescriptionDocumentHandler:
+  void PageHasOpenSearchDescriptionDocument(const GURL& page_url,
+                                            const GURL& osdd_url) override {
+    DCHECK_CALLED_ON_VALID_THREAD(thread_checker_);
+    // Look up the tab helper dynamically rather than caching it, as the tab
+    // helper may be replaced (e.g., on discard) or destroyed during the
+    // document's lifetime.
+    auto* web_contents =
+        content::WebContents::FromRenderFrameHost(&render_frame_host());
+    if (!web_contents) {
+      return;
+    }
+    tabs::TabInterface* const tab =
+        tabs::TabInterface::MaybeGetFromContents(web_contents);
+    auto* tab_helper = tab ? SearchEngineTabHelper::From(tab) : nullptr;
+    if (!tab_helper) {
+      return;
+    }
+    tab_helper->OnPageHasOpenSearchDescriptionDocument(render_frame_host(),
+                                                       page_url, osdd_url);
+  }
+};
 
 // static
 void SearchEngineTabHelper::BindOpenSearchDescriptionDocumentHandler(
     content::RenderFrameHost* rfh,
     mojo::PendingReceiver<chrome::mojom::OpenSearchDescriptionDocumentHandler>
         receiver) {
-  // Bind only for outermost main frames.
-  if (rfh->GetParentOrOuterDocument()) {
+  // Silently drop ineligible frames rather than calling `ReportBadMessage()`:
+  // non-associated `BrowserInterfaceBroker` requests can legitimately race with
+  // navigations into BFCache/pending-deletion, GuestView frames can request
+  // this interface, and deferred prerender binders execute in `GrantAll()`
+  // where `mojo::ReportBadMessage()` is unsafe.
+  if (!IsEligiblePrimaryMainDocument(rfh) || !receiver.is_valid()) {
     return;
   }
 
   auto* web_contents = content::WebContents::FromRenderFrameHost(rfh);
-  if (!web_contents) {
+  if (!web_contents || rfh != web_contents->GetPrimaryMainFrame()) {
     return;
   }
   tabs::TabInterface* const tab =
       tabs::TabInterface::MaybeGetFromContents(web_contents);
-  auto* tab_helper = tab ? SearchEngineTabHelper::From(tab) : nullptr;
-  if (!tab_helper) {
+  if (!tab || !SearchEngineTabHelper::From(tab)) {
     return;
   }
-  tab_helper->osdd_handler_receivers_.Add(tab_helper, std::move(receiver));
+
+  base::MakeSelfDeleting<OpenSearchDescriptionDocumentHandlerImpl>(
+      *rfh, std::move(receiver));
 }
 
 SearchEngineTabHelper::~SearchEngineTabHelper() = default;
@@ -127,12 +194,21 @@ SearchEngineTabHelper::SearchEngineTabHelper(tabs::TabInterface& tab,
       favicon::ContentFaviconDriver::FromWebContents(web_contents));
 }
 
-void SearchEngineTabHelper::PageHasOpenSearchDescriptionDocument(
+void SearchEngineTabHelper::OnPageHasOpenSearchDescriptionDocument(
+    content::RenderFrameHost& rfh,
     const GURL& page_url,
     const GURL& osdd_url) {
   // Checks to see if we should generate a keyword based on the OSDD, and if
   // necessary uses TemplateURLFetcher to download the OSDD and create a
   // keyword.
+
+  // Re-validate at dispatch time: `DocumentService` instances survive
+  // transitions into the back-forward cache and pending deletion, and
+  // non-associated messages can legitimately race with navigations.
+  if (!web_contents() || !IsEligiblePrimaryMainDocument(&rfh) ||
+      &rfh != web_contents()->GetPrimaryMainFrame()) {
+    return;
+  }
 
   // Make sure that the page is the current page and other basic checks.
   // When |page_url| has file: scheme, this method doesn't work because of
@@ -142,6 +218,9 @@ void SearchEngineTabHelper::PageHasOpenSearchDescriptionDocument(
     return;
   }
 
+  // `page_url` is renderer-supplied and only filters stale notifications across
+  // same-document navigations or virtual URL mismatches; sender document
+  // identity is enforced by `DocumentService` and the `rfh` checks above.
   Profile* profile =
       Profile::FromBrowserContext(web_contents()->GetBrowserContext());
   if (page_url != web_contents()->GetLastCommittedURL() ||
@@ -155,7 +234,7 @@ void SearchEngineTabHelper::PageHasOpenSearchDescriptionDocument(
   NavigationController& controller = web_contents()->GetController();
   NavigationEntry* entry = controller.GetLastCommittedEntry();
   for (int index = controller.GetLastCommittedEntryIndex();
-       (index > 0) && IsFormSubmit(entry);
+       (index > 0) && entry && IsFormSubmit(entry);
        entry = controller.GetEntryAtIndex(index)) {
     --index;
   }
@@ -170,17 +249,15 @@ void SearchEngineTabHelper::PageHasOpenSearchDescriptionDocument(
     return;
   }
 
-  auto* frame = web_contents()->GetPrimaryMainFrame();
   mojo::Remote<network::mojom::URLLoaderFactory> url_loader_factory;
-  frame->CreateNetworkServiceDefaultFactory(
+  rfh.CreateNetworkServiceDefaultFactory(
       url_loader_factory.BindNewPipeAndPassReceiver());
 
   // Download the OpenSearch description document. If this is successful, a
   // new keyword will be created when done.
   TemplateURLFetcherFactory::GetForProfile(profile)->ScheduleDownload(
-      keyword, osdd_url, entry->GetFavicon().url,
-      frame->GetLastCommittedOrigin(), url_loader_factory.get(),
-      frame->GetRoutingID(),
+      keyword, osdd_url, entry->GetFavicon().url, rfh.GetLastCommittedOrigin(),
+      url_loader_factory.get(), rfh.GetRoutingID(),
       content::GlobalRequestID::MakeBrowserInitiated().request_id);
 }
 
