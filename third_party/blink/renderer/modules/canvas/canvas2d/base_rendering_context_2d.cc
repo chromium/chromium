@@ -2313,17 +2313,14 @@ void BaseRenderingContext2D::DrawTextInternal(
   bool bidi_override = !shaped_text && computed_style &&
                        IsOverride(computed_style->GetUnicodeBidi());
 
-  // Obtain `paint_canvas` and `state` after `AccessFont`,
-  // `EnsureComputedStyle`, `ToTextDirection`, and `ResolveFilterIfNeeded`,
-  // which can synchronously execute script and reset the canvas recorder or
-  // state stack. Abort if we don't have a paint canvas (e.g. the context was
-  // lost).
+  // Resolve any pending filter after `AccessFont`, `EnsureComputedStyle`, and
+  // `ToTextDirection`, and abort early if there is no paint canvas (e.g. the
+  // context was lost). Do not keep the `PaintCanvas` pointer or state reference
+  // across text measurement below.
   ResolveFilterIfNeeded();
-  cc::PaintCanvas* paint_canvas = GetOrCreatePaintCanvas();
-  if (!paint_canvas) {
+  if (!GetOrCreatePaintCanvas()) {
     return;
   }
-  const CanvasRenderingContext2DState& state = GetState();
 
   PlainTextPainter& text_painter = host->GetPlainTextPainter();
   // Draw the item text at the correct point.
@@ -2346,6 +2343,14 @@ void BaseRenderingContext2D::DrawTextInternal(
       font_width = text_painter.ComputeSubInlineSize(text_run, run_start,
                                                      run_end, *font, &bounds);
     }
+  }
+
+  // Text measurement can trigger font loading and re-entrancy that resets the
+  // recorder or state stack. Re-fetch `paint_canvas` before recording or
+  // drawing.
+  cc::PaintCanvas* paint_canvas = GetOrCreatePaintCanvas();
+  if (!paint_canvas) {
+    return;
   }
 
   bool use_max_width = (max_width && *max_width < font_width);
@@ -2393,7 +2398,7 @@ void BaseRenderingContext2D::DrawTextInternal(
     }
 
     // Map the bounds to the canvas coordinate system and record the text.
-    exact_bounds = state.GetTransform().MapRect(exact_bounds);
+    exact_bounds = GetState().GetTransform().MapRect(exact_bounds);
     host->RecordRenderedText(text.substr(run_start, run_end - run_start),
                              exact_bounds,
                              font_data->GetFontMetrics().FloatHeight());
