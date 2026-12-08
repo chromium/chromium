@@ -48,10 +48,10 @@ class PasskeyKeychainProvider {
   //   password manager.
   // - "callback" is called once the enrollment process is finished and
   // receives the potential error as input.
-  void Enroll(NSString* gaia,
-              UINavigationController* navigation_controller,
-              UIView* navigation_item_title_view,
-              EnrollCallback callback);
+  virtual void Enroll(NSString* gaia,
+                      UINavigationController* navigation_controller,
+                      UIView* navigation_item_title_view,
+                      EnrollCallback callback);
 
   // Asynchronously fetches the shared keys and their versions for the identity
   // identified by `gaia` and invokes `callback` with the fetched keys.
@@ -73,7 +73,8 @@ class PasskeyKeychainProvider {
   // received from the "FetchKeys" function above.
   // - "gaia" is used to identify the account.
   // - "callback" is called once the keys are marked as stale.
-  void MarkKeysAsStale(NSString* gaia, KeysMarkedAsAsStaleCallback callback);
+  virtual void MarkKeysAsStale(NSString* gaia,
+                               KeysMarkedAsAsStaleCallback callback);
 
   // Asynchronously reauthenticates the identity identified by `gaia` after the
   // keys were fetched and invokes `callback` with the fetched keys and their
@@ -115,10 +116,11 @@ class PasskeyKeychainProvider {
   //   password manager.
   // - "callback" is called once the degraded recoverability fix is completed
   // and receives the potential error as input.
-  void FixDegradedRecoverability(NSString* gaia,
-                                 UINavigationController* navigation_controller,
-                                 UIView* navigation_item_title_view,
-                                 FixDegradedRecoverabilityCallback callback);
+  virtual void FixDegradedRecoverability(
+      NSString* gaia,
+      UINavigationController* navigation_controller,
+      UIView* navigation_item_title_view,
+      FixDegradedRecoverabilityCallback callback);
 
  private:
   // Folsom service.
