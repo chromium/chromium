@@ -18,7 +18,7 @@
 #include "base/strings/string_view_util.h"
 #include "base/task/single_thread_task_runner.h"
 #include "base/trace_event/trace_event.h"
-#include "mojo/public/cpp/system/data_pipe_drainer.h"
+#include "mojo/public/cpp/system/simple_watcher.h"
 #include "net/url_request/redirect_info.h"
 #include "services/network/public/cpp/features.h"
 #include "services/network/public/cpp/record_ontransfersizeupdate_utils.h"
@@ -38,6 +38,13 @@ namespace {
 
 constexpr base::TimeDelta kGracePeriodToFinishLoadingWhileInBackForwardCache =
     base::Seconds(60);
+
+// Guards pausing response body draining in MojoURLLoaderClient::BodyBuffer when
+// the per-process back-forward cache buffer limit is exceeded or the loader
+// enters strict freeze, and deferring OnComplete(net::OK) while BodyBuffer is
+// still active.
+BASE_FEATURE(kPauseBodyBufferOnBackForwardCacheLimitExceeded,
+             base::FEATURE_ENABLED_BY_DEFAULT);
 
 }  // namespace
 
@@ -137,53 +144,170 @@ class MojoURLLoaderClient::DeferredOnComplete final : public DeferredMessage {
   const base::TimeTicks complete_ipc_arrival_time_;
 };
 
-class MojoURLLoaderClient::BodyBuffer final
-    : public mojo::DataPipeDrainer::Client {
+class MojoURLLoaderClient::BodyBuffer final {
  public:
   BodyBuffer(MojoURLLoaderClient* owner,
              mojo::ScopedDataPipeConsumerHandle readable,
              mojo::ScopedDataPipeProducerHandle writable,
              scoped_refptr<base::SequencedTaskRunner> task_runner)
       : owner_(owner),
+        readable_(std::move(readable)),
+        readable_watcher_(FROM_HERE,
+                          mojo::SimpleWatcher::ArmingPolicy::MANUAL,
+                          task_runner),
         writable_(std::move(writable)),
         writable_watcher_(FROM_HERE,
                           mojo::SimpleWatcher::ArmingPolicy::MANUAL,
                           std::move(task_runner)) {
-    pipe_drainer_ =
-        std::make_unique<mojo::DataPipeDrainer>(this, std::move(readable));
+    // base::Unretained(this) is safe because `this` owns `readable_watcher_`
+    // and `writable_watcher_`, which cancel their watches on destruction.
+    readable_watcher_.Watch(
+        readable_.get(),
+        MOJO_HANDLE_SIGNAL_READABLE | MOJO_HANDLE_SIGNAL_PEER_CLOSED,
+        MOJO_WATCH_CONDITION_SATISFIED,
+        base::BindRepeating(&BodyBuffer::ReadFromPipe, base::Unretained(this)));
     writable_watcher_.Watch(
         writable_.get(),
         MOJO_HANDLE_SIGNAL_WRITABLE | MOJO_HANDLE_SIGNAL_PEER_CLOSED,
-        base::BindRepeating(&BodyBuffer::WriteBufferedBody,
-                            base::Unretained(this)));
+        MOJO_WATCH_CONDITION_SATISFIED,
+        base::BindRepeating(&BodyBuffer::OnWritable, base::Unretained(this)));
+    readable_watcher_.ArmOrNotify();
   }
 
   bool active() const { return writable_watcher_.IsWatching(); }
 
-  // mojo::DataPipeDrainer::Client
-  void OnDataAvailable(base::span<const uint8_t> data) override {
-    std::string_view chars = base::as_string_view(data);
-    DCHECK(draining_);
-    if (owner_->freeze_mode() == LoaderFreezeMode::kBufferIncoming) {
-      owner_->DidBufferLoadWhileInBackForwardCache(chars.size());
-      if (!owner_->CanContinueBufferingWhileInBackForwardCache()) {
-        owner_->EvictFromBackForwardCache(
-            mojom::blink::RendererEvictionReason::kNetworkExceedsBufferLimit);
-        return;
-      }
+  void OnFreezeModeChanged(LoaderFreezeMode previous_mode,
+                           LoaderFreezeMode mode) {
+    if (previous_mode == mode || !draining_ ||
+        !readable_watcher_.IsWatching()) {
+      return;
     }
-    buffered_body_.push(std::vector<char>(chars.begin(), chars.end()));
-    WriteBufferedBody(MOJO_RESULT_OK);
-  }
-
-  void OnDataComplete() override {
-    DCHECK(draining_);
-    draining_ = false;
-    WriteBufferedBody(MOJO_RESULT_OK);
+    if (mode == LoaderFreezeMode::kNone) {
+      if (buffered_body_.empty() ||
+          !base::FeatureList::IsEnabled(
+              kPauseBodyBufferOnBackForwardCacheLimitExceeded)) {
+        readable_watcher_.ArmOrNotify();
+      }
+    } else if (mode == LoaderFreezeMode::kBufferIncoming &&
+               (previous_mode == LoaderFreezeMode::kStrict ||
+                previous_mode == LoaderFreezeMode::kNone)) {
+      readable_watcher_.ArmOrNotify();
+    }
   }
 
  private:
-  void WriteBufferedBody(MojoResult) {
+  bool ShouldPauseReading() const {
+    if (!base::FeatureList::IsEnabled(
+            kPauseBodyBufferOnBackForwardCacheLimitExceeded)) {
+      return false;
+    }
+    if (owner_->freeze_mode() == LoaderFreezeMode::kStrict) {
+      return true;
+    }
+    if (owner_->freeze_mode() == LoaderFreezeMode::kNone &&
+        !buffered_body_.empty()) {
+      return true;
+    }
+    return false;
+  }
+
+  void ReadFromPipe(MojoResult watch_result, const mojo::HandleSignalsState&) {
+    if (watch_result == MOJO_RESULT_CANCELLED || !draining_) {
+      return;
+    }
+    if (ShouldPauseReading()) {
+      return;
+    }
+
+    base::span<const uint8_t> data;
+    MojoResult result =
+        readable_->BeginReadData(MOJO_BEGIN_READ_DATA_FLAG_NONE, data);
+    if (result == MOJO_RESULT_SHOULD_WAIT) {
+      readable_watcher_.ArmOrNotify();
+      return;
+    }
+    if (result == MOJO_RESULT_FAILED_PRECONDITION) {
+      draining_ = false;
+      readable_watcher_.Cancel();
+      readable_.reset();
+      WriteBufferedBody(/*resume_reading_on_empty=*/false);
+      return;
+    }
+    if (result != MOJO_RESULT_OK) {
+      NOTREACHED() << "Unhandled MojoResult: " << result;
+    }
+
+    if (owner_->freeze_mode() == LoaderFreezeMode::kBufferIncoming &&
+        !owner_->CanContinueBufferingWhileInBackForwardCache() &&
+        base::FeatureList::IsEnabled(
+            kPauseBodyBufferOnBackForwardCacheLimitExceeded)) {
+      // Already over the process-wide limit before reading this chunk. Leave
+      // unread bytes in `readable_` and pause draining until resumed or
+      // evicted.
+      MojoResult end_result = readable_->EndReadData(0);
+      DCHECK_EQ(MOJO_RESULT_OK, end_result);
+      owner_->EvictFromBackForwardCache(
+          mojom::blink::RendererEvictionReason::kNetworkExceedsBufferLimit);
+      return;
+    }
+
+    const size_t num_bytes = data.size();
+    std::string_view chars = base::as_string_view(data);
+    std::vector<char> chunk(chars.begin(), chars.end());
+    MojoResult end_result = readable_->EndReadData(num_bytes);
+    DCHECK_EQ(MOJO_RESULT_OK, end_result);
+
+    base::WeakPtr<BodyBuffer> weak_self = weak_factory_.GetWeakPtr();
+    bool exceeded_buffer_limit = false;
+    if (owner_->freeze_mode() == LoaderFreezeMode::kBufferIncoming) {
+      owner_->DidBufferLoadWhileInBackForwardCache(num_bytes);
+      if (!weak_self || !draining_) {
+        return;
+      }
+      exceeded_buffer_limit =
+          !owner_->CanContinueBufferingWhileInBackForwardCache();
+      if (exceeded_buffer_limit &&
+          !base::FeatureList::IsEnabled(
+              kPauseBodyBufferOnBackForwardCacheLimitExceeded)) {
+        if (owner_->freeze_mode() == LoaderFreezeMode::kBufferIncoming) {
+          owner_->EvictFromBackForwardCache(
+              mojom::blink::RendererEvictionReason::kNetworkExceedsBufferLimit);
+        }
+        if (weak_self && draining_) {
+          readable_watcher_.ArmOrNotify();
+        }
+        return;
+      }
+    }
+
+    buffered_body_.push(std::move(chunk));
+    WriteBufferedBody(/*resume_reading_on_empty=*/false);
+    // WriteBufferedBody may trigger Finish() and destroy `owner_`.
+    if (!weak_self) {
+      return;
+    }
+    if (exceeded_buffer_limit &&
+        owner_->freeze_mode() == LoaderFreezeMode::kBufferIncoming) {
+      // Keep the chunk already read in `buffered_body_`, request eviction, and
+      // leave `readable_watcher_` disarmed so remaining bytes stay intact in
+      // `readable_` if the loader resumes before eviction completes.
+      owner_->EvictFromBackForwardCache(
+          mojom::blink::RendererEvictionReason::kNetworkExceedsBufferLimit);
+      return;
+    }
+    if (draining_ && !ShouldPauseReading()) {
+      readable_watcher_.ArmOrNotify();
+    }
+  }
+
+  void OnWritable(MojoResult watch_result, const mojo::HandleSignalsState&) {
+    if (watch_result == MOJO_RESULT_CANCELLED) {
+      return;
+    }
+    WriteBufferedBody(/*resume_reading_on_empty=*/true);
+  }
+
+  void WriteBufferedBody(bool resume_reading_on_empty) {
     // Try to write all the remaining chunks in |buffered_body_|.
     while (!buffered_body_.empty()) {
       // Write the chunk at the front of |buffered_body_|.
@@ -220,16 +344,30 @@ class MojoURLLoaderClient::BodyBuffer final
       }
     }
     // We're finished if we've drained the original pipe and sent all the
-    // buffered body.
-    if (!draining_)
+    // buffered body. Otherwise, when invoked asynchronously by
+    // `writable_watcher_`, resume reading if we paused due to downstream
+    // backpressure while unfrozen.
+    if (!draining_) {
       Finish();
+    } else if (resume_reading_on_empty &&
+               owner_->freeze_mode() == LoaderFreezeMode::kNone &&
+               readable_watcher_.IsWatching() &&
+               base::FeatureList::IsEnabled(
+                   kPauseBodyBufferOnBackForwardCacheLimitExceeded)) {
+      readable_watcher_.ArmOrNotify();
+    }
   }
 
   void Finish() {
     DCHECK(!draining_);
-    // We've read and written all the data from the original pipe.
+    // We've read and written all the data from the original pipe (or the
+    // consumer pipe closed).
+    readable_watcher_.Cancel();
+    readable_.reset();
     writable_watcher_.Cancel();
     writable_.reset();
+    buffered_body_ = {};
+    offset_in_current_chunk_ = 0;
     // There might be a deferred OnComplete message waiting for us to finish
     // draining the response body, so flush the deferred messages in
     // the owner MojoURLLoaderClient.
@@ -237,14 +375,17 @@ class MojoURLLoaderClient::BodyBuffer final
   }
 
   const raw_ptr<MojoURLLoaderClient> owner_;
+  mojo::ScopedDataPipeConsumerHandle readable_;
+  mojo::SimpleWatcher readable_watcher_;
   mojo::ScopedDataPipeProducerHandle writable_;
   mojo::SimpleWatcher writable_watcher_;
-  std::unique_ptr<mojo::DataPipeDrainer> pipe_drainer_;
   // We save the received response body as a queue of chunks so that we can free
   // memory as soon as we finish sending a chunk completely.
   base::queue<std::vector<char>> buffered_body_;
   size_t offset_in_current_chunk_ = 0;
   bool draining_ = true;
+
+  base::WeakPtrFactory<BodyBuffer> weak_factory_{this};
 };
 
 MojoURLLoaderClient::MojoURLLoaderClient(
@@ -271,6 +412,7 @@ MojoURLLoaderClient::MojoURLLoaderClient(
 MojoURLLoaderClient::~MojoURLLoaderClient() = default;
 
 void MojoURLLoaderClient::Freeze(LoaderFreezeMode mode) {
+  const LoaderFreezeMode previous_mode = freeze_mode_;
   freeze_mode_ = mode;
   if (mode != LoaderFreezeMode::kBufferIncoming) {
     // Back/forward cache eviction should only be triggered when `freeze_mode_`
@@ -294,6 +436,9 @@ void MojoURLLoaderClient::Freeze(LoaderFreezeMode mode) {
         blink::BindOnce(
             &MojoURLLoaderClient::EvictFromBackForwardCacheDueToTimeout,
             weak_factory_.GetWeakPtr()));
+  }
+  if (body_buffer_) {
+    body_buffer_->OnFreezeModeChanged(previous_mode, mode);
   }
 }
 
@@ -464,8 +609,22 @@ void MojoURLLoaderClient::OnComplete(
   // Dispatch completion status to the ResourceRequestSender.
   // Except for errors, there must always be a response's body.
   DCHECK(has_received_response_body_ || status.error_code != net::OK);
+  if (body_buffer_ && status.error_code != net::OK &&
+      base::FeatureList::IsEnabled(
+          kPauseBodyBufferOnBackForwardCacheLimitExceeded)) {
+    // Stop draining immediately on error so error delivery is not blocked on
+    // consumer backpressure (including when deferred and flushed later).
+    body_buffer_.reset();
+  }
   if (NeedsStoringMessage()) {
     StoreAndDispatch(std::make_unique<DeferredOnComplete>(
+        status, complete_ipc_arrival_time));
+  } else if (body_buffer_ && body_buffer_->active() &&
+             base::FeatureList::IsEnabled(
+                 kPauseBodyBufferOnBackForwardCacheLimitExceeded)) {
+    // Wait until `body_buffer_` finishes draining into the replacement pipe;
+    // `BodyBuffer::Finish()` will flush `deferred_messages_`.
+    deferred_messages_.emplace_back(std::make_unique<DeferredOnComplete>(
         status, complete_ipc_arrival_time));
   } else {
     resource_request_sender_->OnRequestComplete(status,
