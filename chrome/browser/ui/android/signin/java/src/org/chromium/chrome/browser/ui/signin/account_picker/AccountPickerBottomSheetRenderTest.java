@@ -177,6 +177,7 @@ public class AccountPickerBottomSheetRenderTest {
                 .when(mSigninManagerMock)
                 .signin(any(), anyInt(), any());
         when(mSigninManagerMock.isSigninAllowed()).thenReturn(true);
+        when(mSigninManagerMock.canAddAccount()).thenReturn(true);
         when(mSigninManagerMock.extractDomainName(any()))
                 .thenReturn(TestAccounts.ACCOUNT1.getEmail());
         when(mAccountPreviewDataServiceMock.getPreferredAccountForSignin()).thenReturn(null);
@@ -323,6 +324,22 @@ public class AccountPickerBottomSheetRenderTest {
         buildAndShowCollapsedBottomSheet();
         expandBottomSheet();
         mRenderTestRule.render(mCoordinator.getBottomSheetViewForTesting(), "expanded_sheet");
+    }
+
+    @Test
+    @MediumTest
+    @Feature("RenderTest")
+    @Features.EnableFeatures(SigninFeatures.SMART_EMAIL_LINE_BREAKING)
+    @UseMethodParameter(NightModeTestUtils.NightModeParams.class)
+    public void testExpandedSheetViewWithAddAccountBlocked(boolean nightModeEnabled)
+            throws IOException {
+        when(mSigninManagerMock.canAddAccount()).thenReturn(false);
+        mAccountManagerTestRule.addAccount(TestAccounts.ACCOUNT1);
+        mAccountManagerTestRule.addAccount(TestAccounts.ACCOUNT2);
+        buildAndShowCollapsedBottomSheet();
+        expandBottomSheet();
+        mRenderTestRule.render(
+                mCoordinator.getBottomSheetViewForTesting(), "expanded_sheet_add_account_blocked");
     }
 
     @Test

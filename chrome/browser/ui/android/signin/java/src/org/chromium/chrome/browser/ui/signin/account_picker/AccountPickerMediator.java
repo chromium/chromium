@@ -12,6 +12,7 @@ import androidx.annotation.MainThread;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.chrome.browser.signin.services.DisplayableProfileData;
 import org.chromium.chrome.browser.signin.services.ProfileDataCache;
+import org.chromium.chrome.browser.signin.services.SigninManager;
 import org.chromium.chrome.browser.ui.signin.account_picker.AccountPickerProperties.AddAccountRowProperties;
 import org.chromium.chrome.browser.ui.signin.account_picker.AccountPickerProperties.ExistingAccountRowProperties;
 import org.chromium.chrome.browser.ui.signin.account_picker.AccountPickerProperties.ItemType;
@@ -37,15 +38,18 @@ class AccountPickerMediator implements ProfileDataCache.Observer {
     private final MVCListAdapter.ModelList mListModel;
     private final AccountPickerCoordinator.Listener mAccountPickerListener;
     private final ProfileDataCache mProfileDataCache;
+    private final SigninManager mSigninManager;
 
     @MainThread
     AccountPickerMediator(
             Context context,
             MVCListAdapter.ModelList listModel,
             AccountPickerCoordinator.Listener listener,
-            IdentityManager identityManager) {
+            IdentityManager identityManager,
+            SigninManager signinManager) {
         mListModel = listModel;
         mAccountPickerListener = listener;
+        mSigninManager = signinManager;
         mProfileDataCache = ProfileDataCache.createWithDefaultImageSize(context, identityManager);
         mProfileDataCache.addObserver(this);
         updateAccounts(getAccounts());
@@ -105,7 +109,9 @@ class AccountPickerMediator implements ProfileDataCache.Observer {
 
         // Add an "add account" row
         PropertyModel model =
-                AddAccountRowProperties.createModel(mAccountPickerListener::addAccount);
+                AddAccountRowProperties.createModel(
+                        mAccountPickerListener::addAccount,
+                        /* isEnabled= */ mSigninManager.canAddAccount());
         mListModel.add(new MVCListAdapter.ListItem(ItemType.ADD_ACCOUNT_ROW, model));
     }
 }

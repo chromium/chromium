@@ -134,6 +134,7 @@ public class AccountPickerModalDialogTest {
                 .when(mSigninManagerMock)
                 .isAccountManaged(any(), any());
         when(mSigninManagerMock.isSigninAllowed()).thenReturn(true);
+        when(mSigninManagerMock.canAddAccount()).thenReturn(true);
         when(mAccountPickerDelegateMock.getSigninFlowVariant()).thenReturn(FlowVariant.OTHER);
 
         mDeviceLockActivityLauncher = new SigninTestUtil.CustomDeviceLockActivityLauncher();

@@ -86,6 +86,7 @@ public class SigninBottomSheetCoordinatorTest {
         when(mWindowAndroidMock.getContext()).thenReturn(new WeakReference<>(mActivity));
         when(mWindowAndroidMock.getModalDialogManager()).thenReturn(mModalDialogManagerMock);
         when(mSigninManagerMock.getIdentityManager()).thenReturn(mIdentityManagerMock);
+        when(mSigninManagerMock.canAddAccount()).thenReturn(true);
 
         mStrings = new AccountPickerBottomSheetStrings.Builder("Test Title").build();
         mCoordinator = new SigninBottomSheetCoordinator(mDelegateMock, FlowVariant.OTHER);

@@ -662,7 +662,8 @@ class FullscreenSigninMediatorLegacy
                         this,
                         this::onAccountPickerDismissed,
                         mModalDialogManager,
-                        assertNonNull(identityManager));
+                        assertNonNull(identityManager),
+                        assertNonNull(mSigninManager));
         SigninMetricsUtils.logSigninFunnelEvent(
                 mAccessPoint, SigninFunnelEvent.ACCOUNT_PICKER_SHOWN);
     }

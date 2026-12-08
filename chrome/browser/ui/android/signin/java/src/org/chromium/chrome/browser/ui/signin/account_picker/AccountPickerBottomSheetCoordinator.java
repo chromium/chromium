@@ -122,6 +122,7 @@ public class AccountPickerBottomSheetCoordinator
                         mView.getAccountListView(),
                         mAccountPickerBottomSheetMediator,
                         identityManager,
+                        signinManager,
                         R.layout.account_picker_bottom_sheet_row,
                         R.layout.account_picker_bottom_sheet_new_account_row);
 

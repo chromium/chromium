@@ -6,7 +6,9 @@ package org.chromium.chrome.browser.ui.signin.account_picker;
 
 import static org.junit.Assume.assumeTrue;
 import static org.mockito.Mockito.clearInvocations;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
 import org.junit.After;
 import org.junit.Assert;
@@ -29,6 +31,7 @@ import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.profiles.FakeProfileAttributesStorage;
 import org.chromium.chrome.browser.profiles.ProfileAttributesStorage;
 import org.chromium.chrome.browser.signin.services.DisplayableProfileData;
+import org.chromium.chrome.browser.signin.services.SigninManager;
 import org.chromium.chrome.browser.ui.signin.account_picker.AccountPickerProperties.AddAccountRowProperties;
 import org.chromium.chrome.browser.ui.signin.account_picker.AccountPickerProperties.ExistingAccountRowProperties;
 import org.chromium.chrome.test.util.browser.signin.AccountManagerTestRule;
@@ -66,6 +69,7 @@ public class AccountPickerMediatorTest {
     public final AccountManagerTestRule mAccountManagerTestRule = new AccountManagerTestRule();
 
     @Mock private AccountPickerCoordinator.Listener mListenerMock;
+    @Mock private SigninManager mSigninManagerMock;
 
     private final MVCListAdapter.ModelList mModelList = new MVCListAdapter.ModelList();
     private final FakeProfileAttributesStorage mProfileAttributesStorage =
@@ -84,6 +88,7 @@ public class AccountPickerMediatorTest {
                 SigninFeatures.MAKE_IDENTITY_MANAGER_SOURCE_OF_ACCOUNTS,
                 mIsIdentityManagerSourceOfAccounts);
         ProfileAttributesStorage.setInstanceForTesting(mProfileAttributesStorage);
+        when(mSigninManagerMock.canAddAccount()).thenReturn(true);
     }
 
     @After
@@ -201,12 +206,52 @@ public class AccountPickerMediatorTest {
         checkItemForAddAccountRow(2);
     }
 
+    @Test
+    public void testAddAccountRowEnabledWhenAddingAllowed() {
+        mAccountManagerTestRule.addAccount(TestAccounts.ACCOUNT1);
+        mMediator = createMediator();
+
+        // ACCOUNT1, ADD_ACCOUNT.
+        Assert.assertEquals(2, mModelList.size());
+        Assert.assertTrue(mModelList.get(1).model.get(AddAccountRowProperties.IS_ENABLED));
+    }
+
+    @Test
+    public void testAddAccountRowDisabledWhenAddingBlocked() {
+        when(mSigninManagerMock.canAddAccount()).thenReturn(false);
+        mAccountManagerTestRule.addAccount(TestAccounts.ACCOUNT1);
+        mMediator = createMediator();
+
+        // ACCOUNT1, ADD_ACCOUNT.
+        Assert.assertEquals(2, mModelList.size());
+        Assert.assertFalse(mModelList.get(1).model.get(AddAccountRowProperties.IS_ENABLED));
+        mModelList.get(1).model.get(AddAccountRowProperties.ON_CLICK_LISTENER).onClick(null);
+        verify(mListenerMock, never()).addAccount();
+    }
+
+    @Test
+    public void testAddAccountRowUpdatedWhenAccountListChanges() {
+        mAccountManagerTestRule.addAccount(TestAccounts.ACCOUNT1);
+        mMediator = createMediator();
+        Assert.assertTrue(mModelList.get(1).model.get(AddAccountRowProperties.IS_ENABLED));
+
+        // The restriction changed while the picker is shown. The row is re-evaluated when the
+        // account list is rebuilt.
+        when(mSigninManagerMock.canAddAccount()).thenReturn(false);
+        mAccountManagerTestRule.addAccount(TestAccounts.ACCOUNT2);
+
+        // ACCOUNT1, ACCOUNT2, ADD_ACCOUNT.
+        Assert.assertEquals(3, mModelList.size());
+        Assert.assertFalse(mModelList.get(2).model.get(AddAccountRowProperties.IS_ENABLED));
+    }
+
     private AccountPickerMediator createMediator() {
         return new AccountPickerMediator(
                 RuntimeEnvironment.getApplication(),
                 mModelList,
                 mListenerMock,
-                mAccountManagerTestRule.getIdentityManager());
+                mAccountManagerTestRule.getIdentityManager(),
+                mSigninManagerMock);
     }
 
     private void checkItemForExistingAccountRow(int position, AccountInfo coreAccountInfo) {
@@ -225,6 +270,7 @@ public class AccountPickerMediatorTest {
     private void checkItemForAddAccountRow(int position) {
         MVCListAdapter.ListItem item = mModelList.get(position);
         Assert.assertEquals(AccountPickerProperties.ItemType.ADD_ACCOUNT_ROW, item.type);
+        Assert.assertTrue(item.model.get(AddAccountRowProperties.IS_ENABLED));
         item.model.get(AddAccountRowProperties.ON_CLICK_LISTENER).onClick(null);
         verify(mListenerMock).addAccount();
     }

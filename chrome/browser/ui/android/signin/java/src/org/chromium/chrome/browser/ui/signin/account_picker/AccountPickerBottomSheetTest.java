@@ -45,6 +45,7 @@ import static org.mockito.Mockito.when;
 
 import static org.chromium.base.test.transit.MoreViewMatchers.isDescendantOf;
 import static org.chromium.base.test.transit.ViewElement.displayingAtLeastOption;
+import static org.chromium.base.test.transit.ViewElement.expectDisabledOption;
 import static org.chromium.base.test.transit.ViewFinder.waitForView;
 import static org.chromium.ui.test.util.MockitoHelper.doCallback;
 import static org.chromium.ui.test.util.ViewUtils.clickOnClickableSpan;
@@ -263,6 +264,7 @@ public class AccountPickerBottomSheetTest {
         when(mSigninManagerMock.extractDomainName(TestAccounts.ACCOUNT1.getEmail()))
                 .thenReturn(DOMAIN1);
         when(mSigninManagerMock.isSigninAllowed()).thenReturn(true);
+        when(mSigninManagerMock.canAddAccount()).thenReturn(true);
         // TODO(crbug.com/469772349): Use real implementation instead of stubbing
         // AccountPickerDelegate.
         when(mAccountPickerDelegateMock.getSigninFlowVariant()).thenReturn(FlowVariant.OTHER);
@@ -570,6 +572,32 @@ public class AccountPickerBottomSheetTest {
         waitForView(withText(R.string.signin_add_account_to_device));
         onView(withId(R.id.account_picker_selected_account)).check(matches(not(isDisplayed())));
         onView(withId(R.id.account_picker_dismiss_button)).check(matches(not(isDisplayed())));
+    }
+
+    @Test
+    @MediumTest
+    public void testAddAccountRowDisabledWhenAddingBlocked() {
+        when(mSigninManagerMock.canAddAccount()).thenReturn(false);
+        final var accountConsistencyHistogram =
+                HistogramWatcher.newBuilder()
+                        .expectIntRecords(
+                                "Signin.AccountConsistencyPromoAction",
+                                AccountConsistencyPromoAction.SHOWN)
+                        .build();
+        buildAndShowCollapsedThenExpandedBottomSheet();
+
+        // isDisplayed() disambiguates from the same text in a hidden ViewFlipper child.
+        // expectDisabledOption() waits for the row and checks that it's disabled.
+        waitForView(
+                        allOf(withText(R.string.signin_add_account_to_device), isDisplayed()),
+                        expectDisabledOption())
+                .click();
+
+        // A tap on the disabled row doesn't start the add-account flow.
+        accountConsistencyHistogram.assertExpected();
+        // The row says why it's disabled.
+        onView(withText(R.string.signin_add_account_to_device_disabled_by_administrator))
+                .check(matches(isDisplayed()));
     }
 
     @Test

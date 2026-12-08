@@ -13,6 +13,7 @@ import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
 import org.chromium.build.annotations.NullMarked;
+import org.chromium.chrome.browser.signin.services.SigninManager;
 import org.chromium.chrome.browser.ui.signin.R;
 import org.chromium.chrome.browser.ui.signin.account_picker.AccountPickerCoordinator.Listener;
 import org.chromium.components.signin.identitymanager.IdentityManager;
@@ -41,6 +42,7 @@ public class AccountPickerDialogCoordinator {
      *     touch outside) without selecting an account.
      * @param modalDialogManager The {@link ModalDialogManager} used to show the dialog.
      * @param identityManager The {@link IdentityManager} used to fetch account information.
+     * @param signinManager The {@link SigninManager} for the profile.
      */
     @MainThread
     public AccountPickerDialogCoordinator(
@@ -48,7 +50,8 @@ public class AccountPickerDialogCoordinator {
             Listener listener,
             Runnable onDismissedWithoutSelection,
             ModalDialogManager modalDialogManager,
-            IdentityManager identityManager) {
+            IdentityManager identityManager,
+            SigninManager signinManager) {
         mOnDismissedWithoutSelection = onDismissedWithoutSelection;
         mDialogManager = modalDialogManager;
         mAccountPickerView = inflateAccountPickerView(context);
@@ -58,6 +61,7 @@ public class AccountPickerDialogCoordinator {
                         mAccountPickerView,
                         listener,
                         identityManager,
+                        signinManager,
                         R.layout.account_picker_dialog_row,
                         R.layout.account_picker_dialog_new_account_row);
         mModel =

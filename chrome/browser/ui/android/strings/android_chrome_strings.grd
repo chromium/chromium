@@ -3899,6 +3899,9 @@ To change this setting, <ph name="BEGIN_LINK">BEGIN_LINK</ph>delete the Chrome d
       <message name="IDS_SIGNIN_ADD_ACCOUNT_TO_DEVICE" desc="Text for adding another Google Account to device in the web sign-in flow and account picker dialog, users will be asked to add an account to his device when this text is tapped">
         Add account to device
       </message>
+      <message name="IDS_SIGNIN_ADD_ACCOUNT_TO_DEVICE_DISABLED_BY_ADMINISTRATOR" desc="Second line of the 'Add account to device' row in the list of accounts that Chrome shows when a user signs in (in the sign-in bottom sheet and in the 'Choose an account' dialog). It is shown only when the row is disabled because the device doesn't allow adding accounts (the device's administrator has blocked it), and it tells the user why the row can't be used.">
+        Turned off by your administrator
+      </message>
       <message name="IDS_SIGNIN_CANT_ADD_ACCOUNT_TOAST_MESSAGE" desc="Text of the toast shown when a user tries to sign in to Chrome but sign-in can't start, because the device doesn't allow adding accounts (the user's organization has blocked it). It can be shown on top of different screens, for example Settings (as in the screenshot) or the New Tab Page.">
         Your organization doesn’t allow additional accounts
       </message>

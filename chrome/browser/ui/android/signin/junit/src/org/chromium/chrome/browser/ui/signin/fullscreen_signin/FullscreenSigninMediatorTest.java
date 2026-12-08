@@ -185,6 +185,7 @@ public class FullscreenSigninMediatorTest {
         ProfileAttributesStorage.setInstanceForTesting(mProfileAttributesStorage);
 
         IdentityServicesProvider.setSigninManagerForTesting(mSigninManagerMock);
+        lenient().when(mSigninManagerMock.canAddAccount()).thenReturn(true);
         IdentityServicesProvider.setAccountPreviewDataServiceForTesting(
                 mAccountPreviewDataServiceMock);
         ForcedSigninStatusProvider.setInstanceForTesting(mForcedSigninStatusProviderMock);

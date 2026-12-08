@@ -5,22 +5,53 @@ Use of this source code is governed by a BSD-style license that can be
 found in the LICENSE file.
 -->
 
-<TextView
+<LinearLayout
     xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
-    android:id="@+id/account_picker_add_account_text"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:foreground="?attr/selectableItemBackground"
-    android:drawablePadding="16dp"
     android:paddingStart="16dp"
     android:paddingEnd="16dp"
     android:paddingTop="8dp"
     android:paddingBottom="8dp"
     android:gravity="center_vertical"
-    android:text="@string/signin_add_account_to_device"
-    android:textDirection="locale"
-    android:textAppearance="@style/TextAppearance.TextAccentMediumThick.Link"
-    android:clipToOutline="true"
-    app:drawableStartCompat="@drawable/ic_person_add_40dp"
-    app:drawableTint="?attr/colorPrimary" />
+    android:orientation="horizontal"
+    android:clipToOutline="true">
+
+    <ImageView
+        android:id="@+id/account_picker_add_account_icon"
+        android:layout_width="40dp"
+        android:layout_height="40dp"
+        android:layout_marginEnd="16dp"
+        android:importantForAccessibility="no"
+        android:scaleType="center"
+        android:src="@drawable/account_picker_add_account_icon"
+        app:tint="@color/default_text_color_link_tint_list" />
+
+    <LinearLayout
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_weight="1"
+        android:orientation="vertical">
+
+        <TextView
+            android:id="@+id/account_picker_add_account_text"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="@string/signin_add_account_to_device"
+            android:textDirection="locale"
+            android:textAppearance="@style/TextAppearance.TextAccentMediumThick.Link" />
+
+        <!-- Shown only when the row is disabled. -->
+        <TextView
+            android:id="@+id/account_picker_add_account_disabled_text"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:enabled="false"
+            android:text="@string/signin_add_account_to_device_disabled_by_administrator"
+            android:textDirection="locale"
+            android:textAppearance="@style/TextAppearance.TextMedium.Disabled"
+            android:visibility="gone" />
+    </LinearLayout>
+</LinearLayout>
