@@ -29,6 +29,8 @@ url::Origin GetOriginFromIdentifier(const std::string& identifier);
 // For valid GURLs, it returns an ASCII string containing the URL's scheme,
 // host, and port separated by underscores (_). In case of IPv6 hostnames, it
 // replaces colons (:) with underscores (_).
+// The default or unspecified port is encoded as "0", while an explicit port
+// of 0 is encoded as "00".
 // For valid GURLs with file schemes (file: and filesystem:), it returns
 // "file__0".
 // For invalid URLs and non standard schemes, it returns "__0".

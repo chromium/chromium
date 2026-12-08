@@ -61,7 +61,7 @@ class DatabaseIdentifier {
   GURL ToOrigin() const;
 
  private:
-  DatabaseIdentifier();
+  DatabaseIdentifier() = default;
   DatabaseIdentifier(const std::string& scheme,
                      const std::string& hostname,
                      int port,
@@ -70,14 +70,14 @@ class DatabaseIdentifier {
 
   std::string scheme_;
   std::string hostname_;
-  int port_;
-  bool is_unique_;
-  bool is_file_;
+  int port_ = url::PORT_UNSPECIFIED;
+  bool is_unique_ = true;
+  bool is_file_ = false;
 };
 
 // static
 const DatabaseIdentifier DatabaseIdentifier::UniqueFileIdentifier() {
-  return DatabaseIdentifier("", "", 0, true, true);
+  return DatabaseIdentifier("", "", url::PORT_UNSPECIFIED, true, true);
 }
 
 // static
@@ -93,11 +93,6 @@ DatabaseIdentifier DatabaseIdentifier::CreateFromOrigin(const GURL& origin) {
   int port = origin.IntPort();
   if (port == url::PORT_INVALID)
     return DatabaseIdentifier();
-
-  // We encode the default port for the specified scheme as 0. GURL
-  // canonicalizes this as an unspecified port.
-  if (port == url::PORT_UNSPECIFIED)
-    port = 0;
 
   return DatabaseIdentifier(origin.GetScheme(), origin.GetHost(), port,
                             false /* unique */, false /* file */);
@@ -136,10 +131,16 @@ DatabaseIdentifier DatabaseIdentifier::Parse(std::string_view identifier) {
     return DatabaseIdentifier();
 
   std::string_view port_str = identifier.substr(last_underscore + 1);
-  int port = 0;
+  int port = url::PORT_UNSPECIFIED;
   constexpr int kMaxPort = 65535;
-  if (!base::StringToInt(port_str, &port) || port < 0 || port > kMaxPort)
+  if (port_str == "0") {
+    port = url::PORT_UNSPECIFIED;
+  } else if (port_str == "00") {
+    port = 0;
+  } else if (!base::StringToInt(port_str, &port) || port <= 0 ||
+             port > kMaxPort || base::NumberToString(port) != port_str) {
     return DatabaseIdentifier();
+  }
 
   std::string hostname = UnescapeIPv6Hostname(identifier.substr(
       first_underscore + 1, last_underscore - first_underscore - 1));
@@ -158,12 +159,6 @@ DatabaseIdentifier DatabaseIdentifier::Parse(std::string_view identifier) {
     hostname.clear();
   }
   return DatabaseIdentifier(scheme, hostname, port, false /* unique */, false);
-}
-
-DatabaseIdentifier::DatabaseIdentifier()
-    : port_(0),
-      is_unique_(true),
-      is_file_(false) {
 }
 
 DatabaseIdentifier::DatabaseIdentifier(const std::string& scheme,
@@ -185,8 +180,20 @@ std::string DatabaseIdentifier::ToString() const {
     return "file__0";
   if (is_unique_)
     return "__0";
-  return scheme_ + "_" + EscapeIPv6Hostname(hostname_) + "_" +
-         base::NumberToString(port_);
+  // For historical reasons, the default/unspecified port is encoded as "0". An
+  // explicit port 0 is encoded as "00" so that e.g. http://example.com and
+  // http://example.com:0 do not collide. (Notably, 0 is on net's list of
+  // `kRestrictedPorts`, so this should generally be hard to reach.)
+  std::string port_str;
+  if (port_ == url::PORT_UNSPECIFIED) {
+    port_str = "0";
+  } else if (port_ == 0) {
+    port_str = "00";
+  } else {
+    port_str = base::NumberToString(port_);
+  }
+  return base::StrCat(
+      {scheme_, "_", EscapeIPv6Hostname(hostname_), "_", port_str});
 }
 
 GURL DatabaseIdentifier::ToOrigin() const {
@@ -194,8 +201,9 @@ GURL DatabaseIdentifier::ToOrigin() const {
     return GURL("file:///");
   if (is_unique_)
     return GURL();
-  if (port_ == 0)
+  if (port_ == url::PORT_UNSPECIFIED) {
     return GURL(scheme_ + "://" + hostname_);
+  }
   return GURL(scheme_ + "://" + hostname_ + ":" + base::NumberToString(port_));
 }
 
