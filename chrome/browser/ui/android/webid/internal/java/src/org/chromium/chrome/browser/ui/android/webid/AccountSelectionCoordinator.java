@@ -413,6 +413,13 @@ public class AccountSelectionCoordinator
     }
 
     private void launchCct(GURL url) {
+        if (mTab.getProfile().isOffTheRecord()) {
+            // Off-the-record tabs must not open a regular-profile Custom Tab. Dismiss so the FedCM
+            // request does not hang.
+            mMediator.onDismissed(IdentityRequestDialogDismissReason.OTHER);
+            return;
+        }
+
         Context context = mWindowAndroid.getContext().get();
         if (context == null) {
             return;

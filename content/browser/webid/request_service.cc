@@ -566,6 +566,10 @@ bool RequestService::SetupIdentityRegistryFromPopup() {
   }
   WebContents* web_contents =
       WebContents::FromRenderFrameHost(&render_frame_host());
+  if (rp_web_contents->GetBrowserContext() !=
+      web_contents->GetBrowserContext()) {
+    return false;
+  }
   IdentityRegistry::CreateForWebContents(
       web_contents, rp_request_handler->weak_ptr_factory_.GetWeakPtr(),
       rp_request_handler->config_url_);

@@ -6,6 +6,7 @@ package org.chromium.chrome.browser.ui.android.webid;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNotSame;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertSame;
@@ -47,6 +48,7 @@ import org.chromium.chrome.browser.IntentHandler;
 import org.chromium.chrome.browser.browserservices.intents.BrowserServicesIntentDataProvider;
 import org.chromium.chrome.browser.customtabs.CustomTabActivity;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
+import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.ui.android.webid.AccountSelectionProperties.HeaderProperties.HeaderType;
 import org.chromium.chrome.browser.ui.android.webid.data.Account;
@@ -85,6 +87,7 @@ public class AccountSelectionCoordinatorTest {
     private static final String IDP_FOR_DISPLAY = "idp.example";
 
     @Mock private Tab mTab;
+    @Mock private Profile mProfile;
     @Mock private WindowAndroid mWindowAndroid;
     @Mock private ModalDialogManager mModalDialogManager;
     @Mock private BottomSheetController mBottomSheetController;
@@ -114,6 +117,7 @@ public class AccountSelectionCoordinatorTest {
     @Before
     public void setUp() {
         mActivity = Robolectric.buildActivity(TestActivity.class).setup().get();
+        when(mTab.getProfile()).thenReturn(mProfile);
         when(mWindowAndroid.getContext()).thenReturn(new WeakReference<Context>(mActivity));
         when(mWindowAndroid.getActivity()).thenReturn(new WeakReference<Activity>(mActivity));
         when(mWindowAndroid.getModalDialogManager()).thenReturn(mModalDialogManager);
@@ -396,6 +400,33 @@ public class AccountSelectionCoordinatorTest {
 
         verify(mMockDelegate).setPopupComponent(popupCoordinator);
         assertSame(rpWebContents, popupCoordinator.getRpWebContents());
+    }
+
+    @Test
+    @DisableFeatures(ContentFeatures.FED_CM_NATIVE_ID_PS)
+    public void testShowModalDialogRegularTabLaunchesCct() {
+        mCoordinator.showModalDialog(new GURL("https://idp.example/login"));
+
+        Intent launchedIntent = shadowOf(mActivity).getNextStartedActivity();
+        assertNotNull(launchedIntent);
+        assertFalse(
+                launchedIntent.getBooleanExtra(IntentHandler.EXTRA_OPEN_NEW_INCOGNITO_TAB, false));
+    }
+
+    @Test
+    @DisableFeatures(ContentFeatures.FED_CM_NATIVE_ID_PS)
+    public void testShowModalDialogOtrTabDismissesWithoutLaunchingCct() {
+        when(mProfile.isOffTheRecord()).thenReturn(true);
+        assertTrue(
+                mCoordinator.showFailureDialog(
+                        mRpData, IDP_FOR_DISPLAY, mIdpMetadata, RpContext.SIGN_IN));
+
+        mCoordinator.showModalDialog(new GURL("https://idp.example/login"));
+
+        assertNull(shadowOf(mActivity).getNextStartedActivity());
+        verify(mWindowAndroid, never()).addActivityStateObserver(any());
+        assertTrue(mCoordinator.getMediator().wasDismissed());
+        verify(mMockDelegate).onDismissed(IdentityRequestDialogDismissReason.OTHER);
     }
 
     /** Shows the passive mode sheet for a new account and continues with it. */

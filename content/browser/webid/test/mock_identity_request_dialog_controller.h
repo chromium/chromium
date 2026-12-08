@@ -92,6 +92,7 @@ class MockIdentityRequestDialogController
                NativeAppResultCallback),
               (override));
   MOCK_METHOD(void, CloseModalDialog, (), (override));
+  MOCK_METHOD(WebContents*, GetRpWebContents, (), (override));
   MOCK_METHOD(void, NotifyAutofillSourceReadyForTesting, (), (override));
 
   // Request the IdP Registration permission.

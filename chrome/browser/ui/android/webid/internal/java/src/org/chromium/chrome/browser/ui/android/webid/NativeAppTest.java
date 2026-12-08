@@ -48,6 +48,7 @@ import org.chromium.blink.mojom.RpContext;
 import org.chromium.chrome.browser.browserservices.verification.ChromeOriginVerifier;
 import org.chromium.chrome.browser.browserservices.verification.ChromeOriginVerifierFactory;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
+import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.ui.android.webid.AccountSelectionProperties.HeaderProperties.HeaderType;
 import org.chromium.chrome.browser.ui.android.webid.data.Account;
@@ -90,6 +91,7 @@ public class NativeAppTest {
                     + "&is_auto_selected=false&mode=active&fields=name,email,picture";
 
     @Mock private Tab mTab;
+    @Mock private Profile mProfile;
     @Mock private WindowAndroid mWindowAndroid;
     @Mock private ModalDialogManager mModalDialogManager;
     @Mock private BottomSheetController mBottomSheetController;
@@ -104,6 +106,7 @@ public class NativeAppTest {
     @Before
     public void setUp() {
         mActivity = Robolectric.buildActivity(Activity.class).setup().get();
+        when(mTab.getProfile()).thenReturn(mProfile);
 
         mShadowActivity = Shadows.shadowOf(mActivity);
         mShadowPackageManager = Shadows.shadowOf(mActivity.getPackageManager());

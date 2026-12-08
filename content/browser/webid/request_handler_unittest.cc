@@ -24,6 +24,7 @@
 #include "base/test/run_until.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/types/expected.h"
+#include "build/build_config.h"
 #include "components/ukm/test_ukm_recorder.h"
 #include "content/browser/web_contents/web_contents_impl.h"
 #include "content/browser/webid/disconnect_request.h"
@@ -68,6 +69,11 @@
 #include "ui/gfx/image/image_unittest_util.h"
 #include "url/gurl.h"
 #include "url/origin.h"
+
+#if BUILDFLAG(IS_ANDROID)
+#include "content/public/test/test_browser_context.h"
+#include "content/public/test/web_contents_tester.h"
+#endif  // BUILDFLAG(IS_ANDROID)
 
 namespace content::webid {
 
@@ -11561,5 +11567,101 @@ TEST_F(RequestHandlerTest, ShowModalDialogRejectsNonHttpOrHttpsUrl) {
   RunTest(kDefaultRequestParameters, expectations, configuration);
   EXPECT_TRUE(dialog_controller_state_.did_show_error_dialog);
 }
+
+#if BUILDFLAG(IS_ANDROID)
+class RequestHandlerAndroidPopupTest : public RequestHandlerTest {
+ protected:
+  void StartContinuationPopup() {
+    MockConfiguration config = kConfigurationValid;
+    config.continue_on =
+        GURL(kProviderUrlFull).Resolve("/more-permissions.php");
+
+    auto dialog_controller = std::make_unique<TestDialogController>(config);
+    base::WeakPtr<TestDialogController> weak_dialog_controller =
+        dialog_controller->AsWeakPtr();
+    SetDialogController(std::move(dialog_controller));
+    EXPECT_CALL(*weak_dialog_controller, ShowModalDialog)
+        .WillOnce(Return(nullptr));
+
+    RunDontWaitForCallback(kDefaultRequestParameters, config);
+    ASSERT_FALSE(request_helper_->was_callback_called());
+  }
+
+  RequestService* SetUpPopupService(
+      WebContents* popup,
+      mojo::Remote<FederatedRequestService>& popup_remote) {
+    static_cast<TestWebContents*>(popup)->NavigateAndCommit(
+        GURL(kIdpUrl), ui::PAGE_TRANSITION_LINK);
+    RequestService* popup_service =
+        RequestService::GetOrCreateForCurrentDocument(
+            popup->GetPrimaryMainFrame());
+    auto popup_dialog_controller =
+        std::make_unique<NiceMock<MockIdentityRequestDialogController>>();
+    EXPECT_CALL(*popup_dialog_controller, GetRpWebContents())
+        .WillRepeatedly(Return(web_contents()));
+    popup_service->SetDialogControllerForTests(
+        std::move(popup_dialog_controller));
+    popup_service->BindFederatedRequestService(
+        popup_remote.BindNewPipeAndPassReceiver());
+    return popup_service;
+  }
+};
+
+TEST_F(RequestHandlerAndroidPopupTest,
+       SetupIdentityRegistryFromPopupRejectsDifferentBrowserContext) {
+  StartContinuationPopup();
+
+  TestBrowserContext other_browser_context;
+  other_browser_context.set_is_off_the_record(true);
+  std::unique_ptr<WebContents> popup = WebContentsTester::CreateTestWebContents(
+      &other_browser_context, /*instance=*/nullptr);
+  mojo::Remote<FederatedRequestService> popup_remote;
+  RequestService* popup_service = SetUpPopupService(popup.get(), popup_remote);
+
+  auto params = blink::mojom::ResolveTokenParams::NewToken(
+      base::Value("cross-context-token"));
+  base::RunLoop run_loop;
+  popup_remote->ResolveTokenRequest(
+      /*account_id=*/std::nullopt, std::move(params),
+      base::BindLambdaForTesting([&](bool success) {
+        EXPECT_FALSE(success);
+        run_loop.Quit();
+      }));
+  run_loop.Run();
+
+  EXPECT_EQ(nullptr, IdentityRegistry::FromWebContents(popup.get()));
+  EXPECT_FALSE(request_helper_->was_callback_called());
+
+  popup_service->CloseModalDialogView();
+  EXPECT_EQ(nullptr, IdentityRegistry::FromWebContents(popup.get()));
+  EXPECT_FALSE(request_helper_->was_callback_called());
+}
+
+TEST_F(RequestHandlerAndroidPopupTest,
+       SetupIdentityRegistryFromPopupAllowsSameBrowserContext) {
+  StartContinuationPopup();
+
+  std::unique_ptr<WebContents> popup(CreateTestWebContents());
+  mojo::Remote<FederatedRequestService> popup_remote;
+  SetUpPopupService(popup.get(), popup_remote);
+
+  auto params = blink::mojom::ResolveTokenParams::NewToken(
+      base::Value("same-context-token"));
+  base::RunLoop run_loop;
+  popup_remote->ResolveTokenRequest(
+      /*account_id=*/std::nullopt, std::move(params),
+      base::BindLambdaForTesting([&](bool success) {
+        EXPECT_TRUE(success);
+        run_loop.Quit();
+      }));
+  run_loop.Run();
+
+  EXPECT_NE(nullptr, IdentityRegistry::FromWebContents(popup.get()));
+  WaitForCurrentRequest(/*should_fast_forward=*/false);
+  EXPECT_EQ(RequestTokenStatus::kSuccess, request_helper_->status());
+  ASSERT_TRUE(request_helper_->token().has_value());
+  EXPECT_EQ(base::Value("same-context-token"), *request_helper_->token());
+}
+#endif  // BUILDFLAG(IS_ANDROID)
 
 }  // namespace content::webid
