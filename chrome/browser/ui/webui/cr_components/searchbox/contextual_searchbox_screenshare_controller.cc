@@ -793,9 +793,14 @@ void ContextualSearchboxScreenshareController::OnDisplaysRegionSelectCompleted(
       OnRegionSelected(std::move(callback), SkBitmap());
       return;
     case Outcome::kShareDisplayRequested:
-      // TODO(crbug.com/575410002): Reopen the native picker within the same
-      // request when the share-screen bubble is clicked.
-      OnRegionSelected(std::move(callback), SkBitmap());
+      // The user clicked the share-screen bubble on an uncached display,
+      // closing the per-display overlay. Reopen the native picker within the
+      // same request while keeping the host popup hidden
+      // (`is_picker_open_notified_` stays true).
+      is_region_overlay_open_ = false;
+      is_capturing_ = false;
+      OpenNativePicker(/*prefer_entire_screen=*/true,
+                       /*is_region_capture=*/true, std::move(callback));
       return;
   }
 }
