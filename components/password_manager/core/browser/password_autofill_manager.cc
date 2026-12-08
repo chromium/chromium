@@ -73,6 +73,7 @@
 #include "ui/base/l10n/l10n_util.h"
 #include "ui/gfx/image/image.h"
 #include "url/gurl.h"
+#include "url/origin.h"
 
 namespace password_manager {
 
@@ -218,6 +219,34 @@ bool IsNewSigninPendingSuggestion(
   }
 
   return std::ranges::find(old_suggestions, *new_it) == old_suggestions.end();
+}
+
+// Returns true if an ongoing biometric reauth should be canceled when
+// `new_fill_data` arrives. `current_fill_data` may be null, in which case
+// reauth is canceled. Always cancels on cross-origin or credential changes,
+// and skips cancellation on same-origin unchanged or empty fill data when
+// `features::kSkipBiometricReauthCancelOnUnchangedFillData` is enabled.
+bool ShouldCancelBiometricReauthForNewFillData(
+    const autofill::PasswordFormFillData* current_fill_data,
+    const autofill::PasswordFormFillData& new_fill_data) {
+  if (!current_fill_data) {
+    return true;
+  }
+  if (!url::Origin::Create(current_fill_data->url)
+           .IsSameOriginWith(url::Origin::Create(new_fill_data.url))) {
+    return true;
+  }
+  const bool is_empty_fill_data =
+      new_fill_data.preferred_login.username_value.empty() &&
+      new_fill_data.preferred_login.password_value.empty();
+  if (!is_empty_fill_data &&
+      (current_fill_data->preferred_login != new_fill_data.preferred_login ||
+       current_fill_data->additional_logins !=
+           new_fill_data.additional_logins)) {
+    return true;
+  }
+  return !base::FeatureList::IsEnabled(
+      features::kSkipBiometricReauthCancelOnUnchangedFillData);
 }
 
 }  // namespace
@@ -610,7 +639,10 @@ void PasswordAutofillManager::OnAddPasswordFillData(
 
   // If the `fill_data_` changes, then it's likely that the filling context
   // changed as well, so the biometric auth is now out of scope.
-  CancelBiometricReauthIfOngoing();
+  if (authenticator_ &&
+      ShouldCancelBiometricReauthForNewFillData(fill_data_.get(), fill_data)) {
+    CancelBiometricReauthIfOngoing();
+  }
   RequestFavicon(fill_data.url);
 
   // If there are no username or password suggestions, WebAuthn credentials

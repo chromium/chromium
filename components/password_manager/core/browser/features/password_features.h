@@ -231,6 +231,12 @@ BASE_DECLARE_FEATURE(kRestartToGainAccessToKeychain);
 // successful password change.
 BASE_DECLARE_FEATURE(kShowTabWithPasswordChangeOnSuccess);
 
+// When enabled, `PasswordAutofillManager::OnAddPasswordFillData()` does not
+// cancel an ongoing biometric authentication when the incoming fill data has
+// the same origin and identical credentials, or is empty on the same origin.
+// Kill switch.
+BASE_DECLARE_FEATURE(kSkipBiometricReauthCancelOnUnchangedFillData);
+
 #if BUILDFLAG(IS_ANDROID)
 // When enabled, Chrome doesn't trigger its own biometric re-auth before filling
 // credentials selected in Android Credential Manager, since CredMan already

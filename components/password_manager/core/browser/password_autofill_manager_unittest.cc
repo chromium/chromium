@@ -1282,6 +1282,46 @@ class PasswordAutofillManagerReauthTest
       : base::test::WithFeatureOverride(features::kDeviceReauthRefactor) {}
 
   bool IsRefactorEnabled() const { return IsParamFeatureEnabled(); }
+
+ protected:
+  device_reauth::MockDeviceAuthenticator& StartOngoingBiometricAuth(
+      TestPasswordManagerClient& client,
+      MockAutofillClient& autofill_client,
+      const autofill::PasswordFormFillData& initial_fill_data,
+      device_reauth::DeviceAuthenticator::AuthenticateCallback*
+          out_auth_callback) {
+    auto authenticator =
+        std::make_unique<device_reauth::MockDeviceAuthenticator>();
+    device_reauth::MockDeviceAuthenticator* authenticator_ptr =
+        authenticator.get();
+
+    InitializePasswordAutofillManager(&client, &autofill_client);
+    password_autofill_manager_->OnAddPasswordFillData(initial_fill_data);
+    password_autofill_manager_->ShowSuggestions(kTriggeringField);
+
+    ON_CALL(client, IsReauthBeforeFillingRequired).WillByDefault(Return(true));
+    ON_CALL(client, IsReauthBeforeFillingRequiredLegacy)
+        .WillByDefault(Return(true));
+    EXPECT_CALL(*authenticator_ptr, AuthenticateWithMessage)
+        .WillOnce([out_auth_callback](
+                      const std::u16string&,
+                      device_reauth::DeviceAuthenticator::AuthenticateCallback
+                          callback) {
+          if (out_auth_callback) {
+            *out_auth_callback = std::move(callback);
+          }
+        });
+    EXPECT_CALL(client, GetDeviceAuthenticator)
+        .WillOnce(Return(testing::ByMove(std::move(authenticator))));
+
+    password_autofill_manager_->DidAcceptSuggestion(
+        autofill::test::CreateAutofillSuggestion(
+            autofill::SuggestionType::kPasswordEntry, test_username_),
+        SuggestionPosition{.multi_index = {1}});
+    testing::Mock::VerifyAndClearExpectations(authenticator_ptr);
+    testing::Mock::VerifyAndClearExpectations(client.mock_driver());
+    return *authenticator_ptr;
+  }
 };
 
 TEST_P(PasswordAutofillManagerReauthTest, FillsSuggestionIfAuthNotAvailable) {
@@ -1644,6 +1684,208 @@ TEST_P(PasswordAutofillManagerReauthTest,
 
   EXPECT_CALL(*authenticator_ptr, Cancel());
   password_autofill_manager_->OnAddPasswordFillData(CreateTestFormFillData());
+}
+
+TEST_P(PasswordAutofillManagerReauthTest,
+       DoesNotCancelOngoingBiometricAuthOnUnchangedFillData) {
+  NiceMock<TestPasswordManagerClient> client;
+  NiceMock<MockAutofillClient> autofill_client;
+  autofill::PasswordFormFillData fill_data = CreateTestFormFillData();
+  fill_data.url = GURL("https://example.com/login");
+
+  device_reauth::DeviceAuthenticator::AuthenticateCallback auth_callback;
+  device_reauth::MockDeviceAuthenticator& authenticator =
+      StartOngoingBiometricAuth(client, autofill_client, fill_data,
+                                &auth_callback);
+
+  // Re-receiving identical fill data (e.g. from `DidFinishLoad()` or dynamic
+  // DOM mutations) should not cancel the ongoing authentication.
+  EXPECT_CALL(authenticator, Cancel).Times(0);
+  password_autofill_manager_->OnAddPasswordFillData(fill_data);
+
+  ASSERT_TRUE(auth_callback);
+  EXPECT_CALL(
+      *client.mock_driver(),
+      FillSuggestion(test_username_,
+                     PasswordString(std::u16string(test_password_)), _));
+  std::move(auth_callback).Run(/*success=*/true);
+}
+
+TEST_P(PasswordAutofillManagerReauthTest,
+       DoesNotCancelOngoingBiometricAuthOnFillDataMetadataOrPathChange) {
+  NiceMock<TestPasswordManagerClient> client;
+  NiceMock<MockAutofillClient> autofill_client;
+  autofill::PasswordFormFillData fill_data = CreateTestFormFillData();
+  fill_data.url = GURL("https://example.com/login");
+
+  device_reauth::DeviceAuthenticator::AuthenticateCallback auth_callback;
+  device_reauth::MockDeviceAuthenticator& authenticator =
+      StartOngoingBiometricAuth(client, autofill_client, fill_data,
+                                &auth_callback);
+
+  // Changes to non-credential metadata (e.g. late server predictions, form
+  // renderer IDs, or same-origin SPA path updates) should not cancel auth.
+  autofill::PasswordFormFillData updated_fill_data = fill_data;
+  updated_fill_data.url = GURL("https://example.com/login/step2");
+  updated_fill_data.form_renderer_id = autofill::FormRendererId(42);
+  updated_fill_data.username_element_renderer_id =
+      autofill::FieldRendererId(101);
+  updated_fill_data.password_element_renderer_id =
+      autofill::FieldRendererId(102);
+  updated_fill_data.wait_for_username = !fill_data.wait_for_username;
+
+  EXPECT_CALL(authenticator, Cancel).Times(0);
+  password_autofill_manager_->OnAddPasswordFillData(updated_fill_data);
+
+  ASSERT_TRUE(auth_callback);
+  EXPECT_CALL(
+      *client.mock_driver(),
+      FillSuggestion(test_username_,
+                     PasswordString(std::u16string(test_password_)), _));
+  std::move(auth_callback).Run(/*success=*/true);
+}
+
+TEST_P(PasswordAutofillManagerReauthTest,
+       DoesNotCancelOngoingBiometricAuthOnEmptyFillData) {
+  NiceMock<TestPasswordManagerClient> client;
+  NiceMock<MockAutofillClient> autofill_client;
+  autofill::PasswordFormFillData fill_data = CreateTestFormFillData();
+  fill_data.url = GURL("https://example.com/login");
+
+  device_reauth::DeviceAuthenticator::AuthenticateCallback auth_callback;
+  device_reauth::MockDeviceAuthenticator& authenticator =
+      StartOngoingBiometricAuth(client, autofill_client, fill_data,
+                                &auth_callback);
+
+  // Empty fill data (e.g. WebAuthn-only form on the same origin) does not
+  // replace `fill_data_` and should not cancel ongoing password auth.
+  autofill::PasswordFormFillData empty_fill_data;
+  empty_fill_data.url = GURL("https://example.com/login");
+
+  EXPECT_CALL(authenticator, Cancel).Times(0);
+  password_autofill_manager_->OnAddPasswordFillData(empty_fill_data);
+
+  ASSERT_TRUE(auth_callback);
+  EXPECT_CALL(
+      *client.mock_driver(),
+      FillSuggestion(test_username_,
+                     PasswordString(std::u16string(test_password_)), _));
+  std::move(auth_callback).Run(/*success=*/true);
+}
+
+TEST_P(PasswordAutofillManagerReauthTest,
+       CancelsOngoingBiometricAuthOnCrossOriginFillData) {
+  NiceMock<TestPasswordManagerClient> client;
+  NiceMock<MockAutofillClient> autofill_client;
+  autofill::PasswordFormFillData fill_data = CreateTestFormFillData();
+  fill_data.url = GURL("https://example.com/login");
+
+  device_reauth::MockDeviceAuthenticator& authenticator =
+      StartOngoingBiometricAuth(client, autofill_client, fill_data,
+                                /*out_auth_callback=*/nullptr);
+
+  autofill::PasswordFormFillData cross_origin_fill_data = fill_data;
+  cross_origin_fill_data.url = GURL("https://other.example/login");
+
+  testing::InSequence s;
+  testing::MockFunction<void()> checkpoint;
+  EXPECT_CALL(authenticator, Cancel());
+  EXPECT_CALL(checkpoint, Call());
+  password_autofill_manager_->OnAddPasswordFillData(cross_origin_fill_data);
+  checkpoint.Call();
+}
+
+TEST_P(PasswordAutofillManagerReauthTest,
+       CancelsOngoingBiometricAuthOnCrossOriginEmptyFillData) {
+  NiceMock<TestPasswordManagerClient> client;
+  NiceMock<MockAutofillClient> autofill_client;
+  autofill::PasswordFormFillData fill_data = CreateTestFormFillData();
+  fill_data.url = GURL("https://example.com/login");
+
+  device_reauth::MockDeviceAuthenticator& authenticator =
+      StartOngoingBiometricAuth(client, autofill_client, fill_data,
+                                /*out_auth_callback=*/nullptr);
+
+  autofill::PasswordFormFillData cross_origin_empty_fill_data;
+  cross_origin_empty_fill_data.url = GURL("https://other.example/login");
+
+  testing::InSequence s;
+  testing::MockFunction<void()> checkpoint;
+  EXPECT_CALL(authenticator, Cancel());
+  EXPECT_CALL(checkpoint, Call());
+  password_autofill_manager_->OnAddPasswordFillData(
+      cross_origin_empty_fill_data);
+  checkpoint.Call();
+}
+
+TEST_P(PasswordAutofillManagerReauthTest,
+       CancelsOngoingBiometricAuthOnPreferredLoginChange) {
+  NiceMock<TestPasswordManagerClient> client;
+  NiceMock<MockAutofillClient> autofill_client;
+  autofill::PasswordFormFillData fill_data = CreateTestFormFillData();
+  fill_data.url = GURL("https://example.com/login");
+
+  device_reauth::MockDeviceAuthenticator& authenticator =
+      StartOngoingBiometricAuth(client, autofill_client, fill_data,
+                                /*out_auth_callback=*/nullptr);
+
+  autofill::PasswordFormFillData updated_fill_data = fill_data;
+  updated_fill_data.preferred_login.password_value = u"updated_password";
+
+  testing::InSequence s;
+  testing::MockFunction<void()> checkpoint;
+  EXPECT_CALL(authenticator, Cancel());
+  EXPECT_CALL(checkpoint, Call());
+  password_autofill_manager_->OnAddPasswordFillData(updated_fill_data);
+  checkpoint.Call();
+}
+
+TEST_P(PasswordAutofillManagerReauthTest,
+       CancelsOngoingBiometricAuthOnAdditionalLoginsChange) {
+  NiceMock<TestPasswordManagerClient> client;
+  NiceMock<MockAutofillClient> autofill_client;
+  autofill::PasswordFormFillData fill_data = CreateTestFormFillData();
+  fill_data.url = GURL("https://example.com/login");
+
+  device_reauth::MockDeviceAuthenticator& authenticator =
+      StartOngoingBiometricAuth(client, autofill_client, fill_data,
+                                /*out_auth_callback=*/nullptr);
+
+  autofill::PasswordFormFillData updated_fill_data = fill_data;
+  autofill::PasswordAndMetadata extra_login;
+  extra_login.username_value = u"bob";
+  extra_login.password_value = u"secret";
+  updated_fill_data.additional_logins.push_back(extra_login);
+
+  testing::InSequence s;
+  testing::MockFunction<void()> checkpoint;
+  EXPECT_CALL(authenticator, Cancel());
+  EXPECT_CALL(checkpoint, Call());
+  password_autofill_manager_->OnAddPasswordFillData(updated_fill_data);
+  checkpoint.Call();
+}
+
+TEST_P(PasswordAutofillManagerReauthTest,
+       CancelsOngoingBiometricAuthOnUnchangedFillDataWhenFeatureDisabled) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndDisableFeature(
+      features::kSkipBiometricReauthCancelOnUnchangedFillData);
+
+  NiceMock<TestPasswordManagerClient> client;
+  NiceMock<MockAutofillClient> autofill_client;
+  autofill::PasswordFormFillData fill_data = CreateTestFormFillData();
+  fill_data.url = GURL("https://example.com/login");
+
+  device_reauth::MockDeviceAuthenticator& authenticator =
+      StartOngoingBiometricAuth(client, autofill_client, fill_data,
+                                /*out_auth_callback=*/nullptr);
+
+  testing::InSequence s;
+  testing::MockFunction<void()> checkpoint;
+  EXPECT_CALL(authenticator, Cancel());
+  EXPECT_CALL(checkpoint, Call());
+  password_autofill_manager_->OnAddPasswordFillData(fill_data);
+  checkpoint.Call();
 }
 
 TEST_P(PasswordAutofillManagerReauthTest,
