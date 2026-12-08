@@ -21,6 +21,10 @@ void SessionView::ObserveHotl(HotlManager& hotl_manager) {
   hotl_observation_.Observe(&hotl_manager);
 }
 
+void SessionView::StopObservingHotlForTesting() {
+  hotl_observation_.Reset();
+}
+
 void SessionView::OnSessionLifecycleChanged(SessionLifecycle lifecycle) {
   UpdateUiState();
 }

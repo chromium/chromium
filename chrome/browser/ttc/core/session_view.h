@@ -27,6 +27,7 @@ class SessionView : public SessionController::Observer, public HotlObserver {
   UiState GetUiState() const;
 
   void ObserveHotl(HotlManager& hotl_manager);
+  void StopObservingHotlForTesting();
 
   // SessionController::Observer:
   void OnSessionLifecycleChanged(SessionLifecycle lifecycle) override;

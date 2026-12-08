@@ -25,6 +25,8 @@
 #include "base/types/expected.h"
 #include "base/values.h"
 #include "build/build_config.h"
+#include "chrome/browser/actor/actor_metrics.h"
+#include "chrome/browser/actor/actor_tab_data.h"
 #include "chrome/browser/actor/actor_task.h"
 #include "chrome/browser/actor/actor_task_metadata.h"
 #include "chrome/browser/actor/tab_observation_strategy.h"
@@ -62,6 +64,7 @@
 #include "chrome/browser/ttc/core/features.h"
 #include "chrome/browser/ttc/core/get_pointer_tool.h"
 #include "chrome/browser/ttc/core/open_url_policy.h"
+#include "chrome/browser/ttc/core/page_context_util.h"
 #include "chrome/browser/ttc/core/pointer_snapshot_cache.h"
 #include "chrome/browser/ttc/core/session_controller_impl.h"
 #include "chrome/browser/ttc/core/session_journal_impl.h"
@@ -75,6 +78,7 @@
 #include "components/actor/core/journal_details_builder.h"
 #include "components/actor/core/shared_types.h"
 #include "components/lookalikes/core/lookalike_url_util.h"
+#include "components/optimization_guide/content/browser/page_content_proto_provider.h"
 #include "components/search_engines/template_url_service.h"
 #include "components/sessions/core/session_id.h"
 #include "components/tabs/public/tab_interface.h"
@@ -662,6 +666,29 @@ void ToolController::ClickElement(const base::DictValue& arguments,
     return;
   }
 
+#if !BUILDFLAG(IS_ANDROID)
+  if (base::FeatureList::IsEnabled(kTtcHotlClickConfirmation)) {
+    content::WebContents* contents =
+        session_controller_->GetVoiceFocusedWebContents();
+    tabs::TabInterface* active_tab =
+        contents ? tabs::TabInterface::MaybeGetFromContents(contents) : nullptr;
+    actor::ActorSurfaceHandle surface_handle =
+        active_tab ? actor::ActorSurfaceHandle::From(active_tab->GetHandle())
+                   : actor::ActorSurfaceHandle();
+    if (surface_handle.is_null()) {
+      std::move(callback).Run(ToolResponse::Error(
+          actor::mojom::ActionResultCode::kTabWentAway, "No active tab"));
+      return;
+    }
+    optimization_guide::GetAIPageContent(
+        contents, CreateActionablePageContentOptions(),
+        base::BindOnce(&ToolController::OnClickPageContentFetched,
+                       weak_factory_.GetWeakPtr(), surface_handle,
+                       std::move(*page_target), std::move(callback)));
+    return;
+  }
+#endif
+
   PerformActionOnTrackedContents(
       [&page_target](actor::ActorSurfaceHandle actor_surface_handle)
           -> std::unique_ptr<actor::ToolRequest> {
@@ -671,6 +698,39 @@ void ToolController::ClickElement(const base::DictValue& arguments,
       },
       std::move(callback));
 }
+
+#if !BUILDFLAG(IS_ANDROID)
+void ToolController::OnClickPageContentFetched(
+    actor::ActorSurfaceHandle surface_handle,
+    actor::PageTarget page_target,
+    ToolResponseCallback callback,
+    optimization_guide::AIPageContentResultOrError result) {
+  session_controller_->EnsureActorTaskCreated();
+  tabs::TabInterface* tab = surface_handle.GetTabHandle().Get();
+  if (!tab ||
+      tab->GetContents() != session_controller_->GetVoiceFocusedWebContents()) {
+    std::move(callback).Run(ToolResponse::Error(
+        actor::mojom::ActionResultCode::kTabWentAway, "Active tab changed"));
+    return;
+  }
+  auto* tab_data = actor::ActorTabData::From(surface_handle);
+  if (!result.has_value() || !tab_data) {
+    std::move(callback).Run(
+        ToolResponse::Error(actor::mojom::ActionResultCode::kActionsCancelled,
+                            "No target to confirm."));
+    return;
+  }
+  tab_data->DidObserveContent(*result, actor::ApcSource::kActor);
+  PerformActionOnTrackedContents(
+      [&page_target](actor::ActorSurfaceHandle actor_surface_handle)
+          -> std::unique_ptr<actor::ToolRequest> {
+        return std::make_unique<actor::ClickToolRequest>(
+            actor_surface_handle, page_target, actor::mojom::ClickType::kLeft,
+            actor::mojom::ClickCount::kSingle);
+      },
+      std::move(callback));
+}
+#endif
 
 void ToolController::CloseCurrentTab(ToolResponseCallback callback) {
   PerformActionOnTrackedContents(

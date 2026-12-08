@@ -305,7 +305,8 @@ ToolRequest MakeOpenUrlRequest(const GURL& url) {
 // answers them as `TtcActorTaskDelegate` does.
 class MockTtcActorTaskDelegate : public TtcActorTaskDelegate {
  public:
-  MockTtcActorTaskDelegate() {
+  explicit MockTtcActorTaskDelegate(SessionControllerImpl& session_controller)
+      : TtcActorTaskDelegate(session_controller) {
     ON_CALL(*this, RequestToShowUserConfirmationDialog)
         .WillByDefault([this](actor::TaskId task_id,
                               const url::Origin& navigation_origin,
@@ -337,20 +338,26 @@ class TtcSitePolicySensitiveSiteBrowserTest
                                     "https://foo.com");
   }
 
+  void TearDownOnMainThread() override {
+    mock_delegate_.reset();
+    TtcSitePolicyNavigationGatingBrowserTest::TearDownOnMainThread();
+  }
+
  protected:
   // Starts a session whose actor task uses `mock_delegate_` as its delegate.
   SessionController& StartSessionWithMockDelegate() {
     ttc_service().StartSession();
     auto& session_controller = static_cast<SessionControllerImpl&>(
         CHECK_DEREF(ttc_service().session_controller()));
+    mock_delegate_.emplace(session_controller);
     actor::ActorTask& actor_task =
         CHECK_DEREF(CHECK_DEREF(actor::ActorKeyedService::Get(profile()))
                         .GetTask(session_controller.GetActorTaskId()));
-    actor_task.SetDelegateForTesting(mock_delegate_.GetWeakPtr());
+    actor_task.SetDelegateForTesting(mock_delegate_->GetWeakPtr());
     return session_controller;
   }
 
-  testing::StrictMock<MockTtcActorTaskDelegate> mock_delegate_;
+  std::optional<testing::StrictMock<MockTtcActorTaskDelegate>> mock_delegate_;
 };
 
 // Ensures that `open_url` navigates to a sensitive site, granting the user
@@ -364,7 +371,7 @@ IN_PROC_BROWSER_TEST_F(TtcSitePolicySensitiveSiteBrowserTest,
 
   const GURL sensitive_url =
       embedded_https_test_server().GetURL("foo.com", "/title1.html");
-  EXPECT_CALL(mock_delegate_,
+  EXPECT_CALL(*mock_delegate_,
               RequestToShowUserConfirmationDialog(
                   testing::_, url::Origin::Create(sensitive_url),
                   /*for_blocklisted_origin=*/true, testing::_));
@@ -394,7 +401,7 @@ IN_PROC_BROWSER_TEST_F(TtcSitePolicySensitiveSiteBrowserTest,
       optimization_guide::DocumentIdentifierUserData::
           GetOrCreateForCurrentDocument(web_contents()->GetPrimaryMainFrame())
               ->serialized_token();
-  EXPECT_CALL(mock_delegate_,
+  EXPECT_CALL(*mock_delegate_,
               RequestToShowUserConfirmationDialog(
                   testing::_, url::Origin::Create(sensitive_url),
                   /*for_blocklisted_origin=*/true, testing::_));

@@ -26,12 +26,14 @@
 namespace ttc {
 
 ActorTaskHolder::ActorTaskHolder(SessionControllerImpl& session_controller)
-    : session_controller_(session_controller) {
+    : session_controller_(session_controller),
+      task_delegate_(session_controller) {
   // Start the task up front so that the whole session is journaled under it.
   EnsureTaskCreated();
 }
 
 ActorTaskHolder::~ActorTaskHolder() {
+  task_delegate_.Reset();
   if (!task_id_.is_null()) {
     auto* actor_service = actor::ActorKeyedService::Get(GetProfile());
     CHECK(actor_service);

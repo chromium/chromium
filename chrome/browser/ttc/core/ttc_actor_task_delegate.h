@@ -9,25 +9,34 @@
 #include <vector>
 
 #include "base/containers/flat_map.h"
+#include "base/memory/raw_ptr.h"
 #include "base/memory/weak_ptr.h"
 #include "chrome/browser/actor/actor_task_delegate.h"
 
 namespace ttc {
 
-// The ActorTaskDelegate of a TTC session's actor task.
+class SessionControllerImpl;
+
+// The `ActorTaskDelegate` of a TTC session's actor task.
 //
 // Navigation confirmation and user confirmation dialog requests are granted
 // without asking the user (see `RequestToConfirmNavigation()` and
-// `RequestToShowUserConfirmationDialog()`). The other dialog requests are only
-// made by tools that TTC doesn't expose, so they're NOTREACHED().
+// `RequestToShowUserConfirmationDialog()`). Click tool executions ask the
+// session for Human-on-the-Loop confirmation when `kTtcHotlClickConfirmation`
+// is enabled. The other dialog requests are only made by tools that TTC
+// doesn't expose, so they're `NOTREACHED()`.
 class TtcActorTaskDelegate : public actor::ActorTaskDelegate {
  public:
-  TtcActorTaskDelegate();
+  explicit TtcActorTaskDelegate(SessionControllerImpl& session_controller);
   TtcActorTaskDelegate(const TtcActorTaskDelegate&) = delete;
   TtcActorTaskDelegate& operator=(const TtcActorTaskDelegate&) = delete;
   ~TtcActorTaskDelegate() override;
 
   base::WeakPtr<TtcActorTaskDelegate> GetWeakPtr();
+
+  // Detaches from `session_controller_` and invalidates outstanding weak
+  // pointers before the owning `ActorTaskHolder` stops its actor task.
+  void Reset();
 
   // actor::ActorTaskDelegate:
   void OnTabAddedToTask(actor::TaskId task_id,
@@ -85,6 +94,8 @@ class TtcActorTaskDelegate : public actor::ActorTaskDelegate {
                          ToolValidationCallback callback) override;
 
  private:
+  raw_ptr<SessionControllerImpl> session_controller_ = nullptr;
+
   base::WeakPtrFactory<TtcActorTaskDelegate> weak_ptr_factory_{this};
 };
 
