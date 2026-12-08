@@ -1462,6 +1462,10 @@ _clang_builder(
         mixins = [
             "win10",
         ],
+        per_test_modifications = {
+            # Runs out of disk space on e4 bots with limited SSDs
+            "mini_installer_tests": "no_ssd",
+        },
     ),
     cores = "64",
     os = os.WINDOWS_DEFAULT,
@@ -1611,6 +1615,10 @@ _clang_builder(
             "x86-64",
             "win10",
         ],
+        per_test_modifications = {
+            # Runs out of disk space on e4 bots with limited SSDs
+            "mini_installer_tests": "no_ssd",
+        },
     ),
     cores = "64",
     os = os.WINDOWS_DEFAULT,

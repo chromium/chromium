@@ -1024,11 +1024,15 @@ shared_gpu.ci.linux_builder(
                     },
                 ),
             ),
-            "webgl2_conformance_gles_passthrough_tests": targets.mixin(
-                swarming = targets.swarming(
-                    shards = 30,
+            "webgl2_conformance_gles_passthrough_tests": [
+                targets.mixin(
+                    swarming = targets.swarming(
+                        shards = 30,
+                    ),
                 ),
-            ),
+                # Runs out of disk space on e4 bots with limited SSDs
+                "no_ssd",
+            ],
         },
     ),
     targets_settings = targets.settings(

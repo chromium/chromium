@@ -1344,7 +1344,8 @@
         "name": "unit_tests",
         "swarming": {
           "dimensions": {
-            "os": "Windows-10-19045"
+            "os": "Windows-10-19045",
+            "ssd": "0"
           },
           "service_account": "chromium-tester@chops-service-accounts.iam.gserviceaccount.com",
           "shards": 4
