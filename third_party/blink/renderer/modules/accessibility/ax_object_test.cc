@@ -4867,6 +4867,49 @@ TEST_F(AccessibilityTest, SerializeDisplayStyleMatchesCSSValue) {
   element->SetComputedStyle(original_style);
 }
 
+TEST_F(AccessibilityTest, SerializeCommittedTextLengthOnTextField) {
+  SetBodyInnerHTML(
+      R"HTML(<div id="target" role="textbox" contenteditable></div>)HTML");
+  GetAXObjectCache().UpdateAXForAllDocuments();
+
+  GetAXObjectCache().HandleCommitText(GetElementById("target"), 1);
+  GetAXObjectCache().UpdateAXForAllDocuments();
+
+  ScopedFreezeAXCache freeze(GetAXObjectCache());
+  const AXObject* ax_target = GetAXObjectByElementId("target");
+  ASSERT_NE(nullptr, ax_target);
+  ui::AXNodeData node_data;
+  ax_target->Serialize(&node_data, ui::kAXModeComplete);
+  ASSERT_TRUE(node_data.IsTextField());
+  EXPECT_EQ(1, node_data.GetIntAttribute(
+                   ax::mojom::blink::IntAttribute::kCommittedTextLength));
+}
+
+// The page can change the role of the element that received an IME commit
+// before the commit is serialized. kCommittedTextLength must only be
+// serialized on text fields. https://crbug.com/579983703
+TEST_F(AccessibilityTest, SerializeCommittedTextLengthAfterRoleChange) {
+  SetBodyInnerHTML(
+      R"HTML(<div id="target" role="textbox" contenteditable></div>)HTML");
+  GetAXObjectCache().UpdateAXForAllDocuments();
+
+  Element* target = GetElementById("target");
+  GetAXObjectCache().HandleCommitText(target, 1);
+  target->setAttribute(html_names::kRoleAttr, AtomicString("combobox"));
+  target->setAttribute(html_names::kContenteditableAttr, AtomicString("false"));
+  UpdateAllLifecyclePhasesForTest();
+  GetAXObjectCache().UpdateAXForAllDocuments();
+
+  ScopedFreezeAXCache freeze(GetAXObjectCache());
+  const AXObject* ax_target = GetAXObjectByElementId("target");
+  ASSERT_NE(nullptr, ax_target);
+  ui::AXNodeData node_data;
+  ax_target->Serialize(&node_data, ui::kAXModeComplete);
+  ASSERT_FALSE(node_data.IsTextField());
+  EXPECT_FALSE(node_data.HasIntAttribute(
+      ax::mojom::blink::IntAttribute::kCommittedTextLength));
+}
+
 TEST_F(AccessibilityTest, AriaAttributeLookupsAndElementInternals) {
   SetBodyInnerHTML(R"HTML(
       <style>

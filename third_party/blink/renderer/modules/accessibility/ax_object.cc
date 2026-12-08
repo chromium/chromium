@@ -3163,20 +3163,26 @@ void AXObject::SerializeTextChangeTypesAttributes(
     return;
   }
 
-  if (ime_context->committed_text_length > 0) {
-    node_data->AddIntAttribute(
-        ax::mojom::blink::IntAttribute::kCommittedTextLength,
-        ime_context->committed_text_length);
-  } else if (ime_context->has_composition) {
-    node_data->AddBoolAttribute(
-        ax::mojom::blink::BoolAttribute::kHasComposition, true);
-    if (ime_context->ime_state ==
-        mojom::blink::ImeState::kTextSuggestionSelected) {
+  // The IME context was recorded for the element focused at that time, and the
+  // page may have changed its role or contenteditable since then. Only text
+  // fields may carry the IME attributes.
+  if (node_data->IsTextField()) {
+    if (ime_context->committed_text_length > 0) {
+      node_data->AddIntAttribute(
+          ax::mojom::blink::IntAttribute::kCommittedTextLength,
+          ime_context->committed_text_length);
+    } else if (ime_context->has_composition) {
       node_data->AddBoolAttribute(
-          ax::mojom::blink::BoolAttribute::kTextSuggestionSelectedByIME, true);
+          ax::mojom::blink::BoolAttribute::kHasComposition, true);
+      if (ime_context->ime_state ==
+          mojom::blink::ImeState::kTextSuggestionSelected) {
+        node_data->AddBoolAttribute(
+            ax::mojom::blink::BoolAttribute::kTextSuggestionSelectedByIME,
+            true);
+      }
+    } else {
+      NOTREACHED();
     }
-  } else {
-    NOTREACHED();
   }
   AXObjectCache().ClearImeContext();
 }
