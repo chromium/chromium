@@ -295,9 +295,8 @@ bool ChromePdfStreamDelegate::ShouldAllowPdfFrameNavigation(
   }
 
   // The parent frame should always exist after main frame navigations are
-  // filtered out in `PdfNavigationThrottle::WillStartRequest()`. The
-  // parent frame could be the PDF extension frame, PDF embedder frame, or an
-  // unrelated frame.
+  // filtered out in `PdfNavigationThrottle`. The parent frame could be the PDF
+  // extension frame, PDF embedder frame, or an unrelated frame.
   content::RenderFrameHost* parent_frame = navigation_handle->GetParentFrame();
   CHECK(parent_frame);
 

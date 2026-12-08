@@ -4674,6 +4674,31 @@ IN_PROC_BROWSER_TEST_F(PDFExtensionBlockPdfFrameNavigationTest,
   TestBlockNavigationInContentHost(GURL());
 }
 
+// Test that after the PDF load in a full page PDF, the PDF extension frame and
+// the PDF content frame cannot navigate to about:blank.
+IN_PROC_BROWSER_TEST_F(PDFExtensionBlockPdfFrameNavigationTest,
+                       AboutBlankNavigationFullPage) {
+  const GURL pdf_url = embedded_test_server()->GetURL("/pdf/test.pdf");
+  const GURL about_blank_url(url::kAboutBlankURL);
+
+  content::RenderFrameHost* extension_host = LoadPdfGetExtensionHost(pdf_url);
+  ASSERT_TRUE(extension_host);
+  content::RenderFrameHost* content_host =
+      pdf_extension_test_util::GetOnlyPdfPluginFrame(GetActiveWebContents());
+  ASSERT_TRUE(content_host);
+
+  for (content::RenderFrameHost* host : {extension_host, content_host}) {
+    const GURL expected_url = host->GetLastCommittedURL();
+    content::TestNavigationManager nav_manager(GetActiveWebContents(),
+                                               about_blank_url);
+    ASSERT_TRUE(content::ExecJs(
+        host, content::JsReplace("location = $1", about_blank_url)));
+    ASSERT_TRUE(nav_manager.WaitForNavigationFinished());
+    ASSERT_FALSE(nav_manager.was_committed());
+    EXPECT_EQ(expected_url, host->GetLastCommittedURL());
+  }
+}
+
 // Verifies that the stream URL sent with `onShouldUpdateViewport` matches the
 // stream URL the target PDF viewer filters on.
 IN_PROC_BROWSER_TEST_F(PDFExtensionTest,

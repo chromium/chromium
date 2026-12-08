@@ -669,6 +669,14 @@ void CreateAndAddChromeThrottlesForCommitWithoutUrlLoader(
 
   glic::GlicGuestNavigationThrottle::MaybeCreateAndAdd(registry);
 
+#if BUILDFLAG(ENABLE_PDF)
+  if (auto& handle = registry.GetNavigationHandle();
+      !handle.IsSameDocument() && !handle.IsInMainFrame()) {
+    registry.AddThrottle(std::make_unique<pdf::PdfNavigationThrottle>(
+        registry, std::make_unique<ChromePdfStreamDelegate>()));
+  }
+#endif  // BUILDFLAG(ENABLE_PDF)
+
 #if !BUILDFLAG(ENABLE_EXTENSIONS_CORE) && BUILDFLAG(ENABLE_GUEST_VIEW)
   guest_view::MaybeCreateAndAddSlimWebViewNavigationThrottle(registry);
 #endif

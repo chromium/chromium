@@ -1166,4 +1166,25 @@ IN_PROC_BROWSER_TEST_F(GenericMimeHandlerBrowserTest,
                                 "document.body.style.backgroundColor"));
 }
 
+// TODO(crbug.com/592580349): Enable when `ENABLE_PDF` is false.
+#if BUILDFLAG(ENABLE_PDF)
+// Verifies that after a generic MIME handler loads, its extension frame cannot
+// navigate to about:blank.
+IN_PROC_BROWSER_TEST_F(GenericMimeHandlerBrowserTest,
+                       AboutBlankNavigationBlockedInExtensionFrame) {
+  content::RenderFrameHost* extension_frame = LoadHandlerAndGetExtensionFrame();
+  ASSERT_TRUE(extension_frame);
+
+  const GURL expected_url = extension_frame->GetLastCommittedURL();
+  const GURL about_blank_url(url::kAboutBlankURL);
+  content::TestNavigationManager nav_manager(GetActiveWebContents(),
+                                             about_blank_url);
+  ASSERT_TRUE(content::ExecJs(
+      extension_frame, content::JsReplace("location = $1", about_blank_url)));
+  ASSERT_TRUE(nav_manager.WaitForNavigationFinished());
+  ASSERT_FALSE(nav_manager.was_committed());
+  EXPECT_EQ(expected_url, extension_frame->GetLastCommittedURL());
+}
+#endif  // BUILDFLAG(ENABLE_PDF)
+
 }  // namespace extensions

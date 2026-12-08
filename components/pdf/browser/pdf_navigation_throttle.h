@@ -29,6 +29,7 @@ class PdfNavigationThrottle final : public content::NavigationThrottle {
   const char* GetNameForLogging() override;
   ThrottleCheckResult WillProcessResponse() override;
   ThrottleCheckResult WillStartRequest() override;
+  ThrottleCheckResult WillCommitWithoutUrlLoader() override;
 
  private:
   std::unique_ptr<PdfStreamDelegate> stream_delegate_;

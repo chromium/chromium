@@ -182,4 +182,16 @@ PdfNavigationThrottle::WillStartRequest() {
   return CANCEL_AND_IGNORE;
 }
 
+content::NavigationThrottle::ThrottleCheckResult
+PdfNavigationThrottle::WillCommitWithoutUrlLoader() {
+  if (navigation_handle()->IsSameDocument() ||
+      navigation_handle()->IsInMainFrame()) {
+    return PROCEED;
+  }
+
+  return stream_delegate_->ShouldAllowPdfFrameNavigation(navigation_handle())
+             ? PROCEED
+             : CANCEL_AND_IGNORE;
+}
+
 }  // namespace pdf

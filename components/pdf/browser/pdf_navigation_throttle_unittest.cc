@@ -26,6 +26,7 @@
 #include "testing/gtest/include/gtest/gtest.h"
 #include "ui/base/page_transition_types.h"
 #include "url/gurl.h"
+#include "url/url_constants.h"
 
 namespace pdf {
 
@@ -169,5 +170,37 @@ TEST_F(PdfNavigationThrottleTest, WillStartRequestOtherUrl) {
             navigation_throttle->WillStartRequest().action());
 }
 
+TEST_F(PdfNavigationThrottleTest,
+       WillCommitWithoutUrlLoaderShouldAllowPdfFrameNavigationFalse) {
+  stream_delegate_->set_should_allow_pdf_frame_navigation(false);
+  auto navigation_throttle =
+      CreateNavigationThrottle(GURL(url::kAboutBlankURL), CreateChildFrame());
+  EXPECT_EQ(content::NavigationThrottle::CANCEL_AND_IGNORE,
+            navigation_throttle->WillCommitWithoutUrlLoader().action());
+}
+
+TEST_F(PdfNavigationThrottleTest, WillCommitWithoutUrlLoaderSameDocument) {
+  stream_delegate_->set_should_allow_pdf_frame_navigation(false);
+  auto navigation_throttle =
+      CreateNavigationThrottle(GURL(url::kAboutBlankURL), CreateChildFrame());
+  navigation_handle_->set_is_same_document(true);
+  EXPECT_EQ(content::NavigationThrottle::PROCEED,
+            navigation_throttle->WillCommitWithoutUrlLoader().action());
+}
+
+TEST_F(PdfNavigationThrottleTest, WillCommitWithoutUrlLoaderMainFrame) {
+  stream_delegate_->set_should_allow_pdf_frame_navigation(false);
+  auto navigation_throttle =
+      CreateNavigationThrottle(GURL(url::kAboutBlankURL), main_rfh());
+  EXPECT_EQ(content::NavigationThrottle::PROCEED,
+            navigation_throttle->WillCommitWithoutUrlLoader().action());
+}
+
+TEST_F(PdfNavigationThrottleTest, WillCommitWithoutUrlLoaderAllowed) {
+  auto navigation_throttle =
+      CreateNavigationThrottle(GURL(url::kAboutBlankURL), CreateChildFrame());
+  EXPECT_EQ(content::NavigationThrottle::PROCEED,
+            navigation_throttle->WillCommitWithoutUrlLoader().action());
+}
 
 }  // namespace pdf
