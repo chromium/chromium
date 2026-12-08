@@ -20,6 +20,7 @@
 #include "base/metrics/histogram_functions.h"
 #include "ui/base/hit_test.h"
 #include "ui/compositor/layer.h"
+#include "ui/compositor/presentation_time_recorder.h"
 #include "ui/wm/core/coordinate_conversion.h"
 
 namespace ash {

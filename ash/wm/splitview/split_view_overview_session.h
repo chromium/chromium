@@ -5,18 +5,21 @@
 #ifndef ASH_WM_SPLITVIEW_SPLIT_VIEW_OVERVIEW_SESSION_H_
 #define ASH_WM_SPLITVIEW_SPLIT_VIEW_OVERVIEW_SESSION_H_
 
+#include <memory>
 #include <optional>
 
+#include "ash/ash_export.h"
 #include "ash/wm/overview/overview_metrics.h"
 #include "ash/wm/overview/overview_types.h"
 #include "ash/wm/window_state_observer.h"
 #include "ash/wm/wm_metrics.h"
+#include "base/memory/raw_ptr.h"
 #include "base/scoped_observation.h"
 #include "ui/aura/window_observer.h"
-#include "ui/compositor/presentation_time_recorder.h"
 
 namespace ui {
 class LocatedEvent;
+class PresentationTimeRecorder;
 }  // namespace ui
 
 namespace ash {
