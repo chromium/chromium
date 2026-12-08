@@ -40,13 +40,16 @@ namespace {
 // URLs and still find valid matches without scanning everything.
 constexpr size_t kMaxSearchMatches = 10;
 
-// Case- and accent-insensitive substring test. Page titles are routinely
-// non-ASCII, so ASCII-only lowercasing would fail to match them (e.g. a tab
-// titled "ÄPFEL" would not match the query "äpfel").
+// Case-insensitive, asymmetrically accent-sensitive substring test. Page
+// titles are routinely non-ASCII, so ASCII-only lowercasing would fail to match
+// them (e.g. a tab titled "ÄPFEL" would not match the query "äpfel"), while
+// accented queries should not match unaccented words (e.g. "café" != "cafe").
 bool ContainsCaseInsensitive(std::u16string_view haystack,
                              const std::u16string& needle) {
-  return base::i18n::StringSearchIgnoringCaseAndAccents(
-      needle, haystack, /*match_index=*/nullptr, /*match_length=*/nullptr);
+  return base::i18n::StringSearch(needle, haystack,
+                                  base::i18n::StringSearchSensitivity::
+                                      kCaseInsensitiveAsymmetricAccents)
+      .has_value();
 }
 
 void OnHistoryQueryFinished(PageMatchesCallback callback,

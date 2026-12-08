@@ -28,11 +28,11 @@ bool ContainsWhitespace(std::u16string_view text) {
 
 SearchResult Search(std::u16string_view title, const std::u16string& query) {
   SearchResult result;
-  size_t index;
-  size_t length;
-  if (base::i18n::StringSearchIgnoringCaseAndAccents(query, title, &index,
-                                                     &length)) {
-    result.matches_prefix = index == 0u;
+  if (auto match =
+          base::i18n::StringSearch(query, title,
+                                   base::i18n::StringSearchSensitivity::
+                                       kCaseInsensitiveAsymmetricAccents)) {
+    result.matches_prefix = match->match_index == 0u;
     result.contained = true;
     if (ContainsWhitespace(query)) {
       // Cannot match a word prefix if `query` contains whitespace.
@@ -43,9 +43,11 @@ SearchResult Search(std::u16string_view title, const std::u16string& query) {
                                base::WhitespaceHandling::TRIM_WHITESPACE,
                                base::SplitResult::SPLIT_WANT_NONEMPTY);
     for (auto& word : words) {
-      if (base::i18n::StringSearchIgnoringCaseAndAccents(query, word, &index,
-                                                         &length)) {
-        if (index == 0u) {
+      if (auto word_match =
+              base::i18n::StringSearch(query, word,
+                                       base::i18n::StringSearchSensitivity::
+                                           kCaseInsensitiveAsymmetricAccents)) {
+        if (word_match->match_index == 0u) {
           result.matches_word_prefix = true;
           break;
         }

@@ -9,8 +9,10 @@
 #include <string>
 #include <vector>
 
+#include "base/i18n/string_search.h"
 #include "base/memory/raw_ptr.h"
 #include "base/task/cancelable_task_tracker.h"
+#include "base/test/scoped_feature_list.h"
 #include "base/test/test_future.h"
 #include "base/time/time.h"
 #include "build/build_config.h"
@@ -498,6 +500,8 @@ TEST_F(PageSearchUtilsTest, FindMatchingTab_HonorsFilter) {
 // Page titles are routinely non-ASCII. ASCII-only lowercasing silently fails
 // to match them, so this guards the ICU-backed matcher.
 TEST_F(PageSearchUtilsTest, FindMatchingTab_MatchesNonAsciiTitles) {
+  base::test::ScopedFeatureList scoped_feature_list(
+      base::i18n::kAsymmetricDiacriticStringSearch);
   TestBrowserInstance browser_instance(profile());
   tabs::TabInterface* umlaut_tab =
       browser_instance.AddTab(GURL("https://example.com/de"), u"ÄPFEL Kaufen");
@@ -509,9 +513,17 @@ TEST_F(PageSearchUtilsTest, FindMatchingTab_MatchesNonAsciiTitles) {
   ExpectBackgroundTabMatch(FindMatchingTab(browser_instance.browser(), "äpfel"),
                            umlaut_tab);
 
-  // Accent-insensitive: an unaccented query matches an accented title.
+  // Accent-insensitive: an unaccented query matches an accented title, while
+  // an accented query matches only the accented title (not plain "Cafe Menu").
   ExpectBackgroundTabMatch(FindMatchingTab(browser_instance.browser(), "cafe"),
                            accent_tab);
+  ExpectBackgroundTabMatch(FindMatchingTab(browser_instance.browser(), "café"),
+                           accent_tab);
+
+  TestBrowserInstance plain_only(profile());
+  plain_only.AddTab(GURL("https://example.com/plain"), u"Cafe Menu");
+  EXPECT_EQ(FindMatchingTab(plain_only.browser(), "café").status,
+            TabSearchResult::Status::kNoMatch);
 }
 
 // Tab search must never cross window boundaries, even when another window
