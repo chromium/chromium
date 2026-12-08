@@ -34,6 +34,9 @@ def get_parts(config):
         uncustomized_bundle_id = config.base_bundle_id
 
     verify_options = VerifyOptions.DEEP | VerifyOptions.STRICT
+    helper_entitlements = (
+        'helper-entitlements.plist' if config.enable_memory_tagging else None
+    )
 
     parts = {
         'app': CodeSignedProduct(
@@ -61,6 +64,7 @@ def get_parts(config):
             '{0.framework_dir}/Helpers/{0.product} Helper.app'.format(config),
             '{}.helper'.format(uncustomized_bundle_id),
             options=CodeSignOptions.FULL_HARDENED_RUNTIME_OPTIONS,
+            entitlements=helper_entitlements,
             verify_options=verify_options,
         ),
         'helper-renderer-app': CodeSignedProduct(
@@ -99,6 +103,7 @@ def get_parts(config):
                 config.base_bundle_id
             ),
             options=CodeSignOptions.FULL_HARDENED_RUNTIME_OPTIONS,
+            entitlements=helper_entitlements,
             verify_options=verify_options,
         ),
         'app-mode-app': CodeSignedProduct(

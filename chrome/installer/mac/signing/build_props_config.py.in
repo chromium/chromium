@@ -24,6 +24,10 @@ class BuildPropsCodeSignConfig(CodeSignConfig):
         return @USE_STATIC_ANGLE@
 
     @property
+    def enable_memory_tagging(self):
+        return @ENABLE_MEMORY_TAGGING@
+
+    @property
     def app_product(self):
         return '@PRODUCT_FULLNAME@'
 

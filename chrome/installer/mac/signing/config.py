@@ -100,6 +100,11 @@ class CodeSignConfig(object):
         raise ConfigError('use_static_angle')
 
     @property
+    def enable_memory_tagging(self):
+        """Returns True if hardware memory tagging entitlements are enabled."""
+        return False
+
+    @property
     def identity(self):
         """Returns the code signing identity that will be used to sign the
         products, everything but PKG files.

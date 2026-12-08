@@ -48,6 +48,7 @@ if (is_android) {
   import("//build/compiled_action.gni")
   import("//build/config/apple/symbols.gni")
   import("//build/config/mac/mac_sdk.gni")
+  import("//build/config/mac/memory_tagging.gni")
   import("//build/config/mac/rules.gni")
   import("//build/util/branding.gni")
   import("//chrome/browser/buildflags.gni")
@@ -561,6 +562,29 @@ if (is_win) {
     }
   }
 
+  _mac_mte_entitlements = []
+  if (mac_enable_memory_tagging) {
+    _mac_mte_entitlements = [ "//build/config/mac/entitlements_mte.plist" ]
+    if (mac_memory_tagging_soft_mode) {
+      _mac_mte_entitlements +=
+          [ "//build/config/mac/entitlements_mte_soft_mode.plist" ]
+    }
+  }
+
+  if (mac_adhoc_codesign_mte_entitlements) {
+    # Ad-hoc signed builds exclude app-entitlements-chrome.plist, whose keys are
+    # tied to the official signing certificate.
+    compile_entitlements("app_mte_entitlements") {
+      entitlements_templates =
+          [ "app/app-entitlements.plist" ] + _mac_mte_entitlements
+      output_name = "$target_gen_dir/app-mte-entitlements.plist"
+      visibility = [
+        ":chrome_app",
+        ":chrome_app_executable",
+      ]
+    }
+  }
+
   mac_app_bundle("chrome_app") {
     output_name = chrome_product_full_name
 
@@ -601,6 +625,13 @@ if (is_win) {
     }
 
     ldflags = []
+
+    if (mac_adhoc_codesign_mte_entitlements) {
+      deps += [ ":app_mte_entitlements" ]
+      inputs = get_target_outputs(":app_mte_entitlements")
+      ldflags +=
+          [ "-Wcrl,entitlements," + rebase_path(inputs[0], root_build_dir) ]
+    }
 
     if (enable_stripping) {
       # At link time, preserve the global symbols specified in the .exports
@@ -806,12 +837,48 @@ if (is_win) {
       # certificate and will not necessarily work in any other build.
       entitlements_templates += [ "app/app-entitlements-chrome.plist" ]
     }
+    entitlements_templates += _mac_mte_entitlements
     output_name = "$target_gen_dir/app-entitlements.plist"
     substitutions = [
       "CHROMIUM_BUNDLE_ID=$chrome_mac_bundle_id",
       "CHROMIUM_TEAM_ID=$chrome_mac_team_id",
     ]
     visibility = [ "//chrome/installer/mac:copies" ]
+  }
+
+  compile_entitlements("helper_gpu_entitlements") {
+    entitlements_templates =
+        [ "app/helper-gpu-entitlements.plist" ] + _mac_mte_entitlements
+    output_name = "$target_gen_dir/helper-gpu-entitlements.plist"
+    visibility = [
+      ":chrome_helper_app_gpu",
+      ":chrome_helper_app_gpu_executable",
+      "//chrome/installer/mac:copies",
+    ]
+  }
+
+  compile_entitlements("helper_renderer_entitlements") {
+    entitlements_templates = [ "app/helper-renderer-entitlements.plist" ]
+    if (mac_enable_renderer_memory_tagging) {
+      entitlements_templates += _mac_mte_entitlements
+    }
+    output_name = "$target_gen_dir/helper-renderer-entitlements.plist"
+    visibility = [
+      ":chrome_helper_app_renderer",
+      ":chrome_helper_app_renderer_executable",
+      "//chrome/installer/mac:copies",
+    ]
+  }
+
+  if (mac_enable_memory_tagging) {
+    compile_entitlements("helper_entitlements") {
+      entitlements_templates = _mac_mte_entitlements
+      output_name = "$target_gen_dir/helper-entitlements.plist"
+      visibility = [
+        ":chrome_helper_app_*",
+        "//chrome/installer/mac:copies",
+      ]
+    }
   }
 
   template("chrome_helper_app") {
@@ -892,6 +959,25 @@ if (is_win) {
         # local and debug symbols.
         ldflags += [ "-Wl,-exported_symbols_list," +
                      rebase_path("app/app.exports", root_build_dir) ]
+      }
+
+      if (mac_adhoc_codesign_mte_entitlements) {
+        _entitlements_target = ""
+        if (invoker.helper_name_suffix == " (GPU)") {
+          _entitlements_target = ":helper_gpu_entitlements"
+        } else if (invoker.helper_name_suffix == " (Renderer)") {
+          if (mac_enable_renderer_memory_tagging) {
+            _entitlements_target = ":helper_renderer_entitlements"
+          }
+        } else {
+          _entitlements_target = ":helper_entitlements"
+        }
+        if (_entitlements_target != "") {
+          deps += [ _entitlements_target ]
+          inputs = get_target_outputs(_entitlements_target)
+          ldflags +=
+              [ "-Wcrl,entitlements," + rebase_path(inputs[0], root_build_dir) ]
+        }
       }
     }
   }

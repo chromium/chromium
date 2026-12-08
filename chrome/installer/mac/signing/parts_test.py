@@ -49,6 +49,26 @@ class TestGetParts(unittest.TestCase):
         self.assertNotIn('libGLESv2.dylib', all_parts)
         self.assertIn('libvulkan.dylib', all_parts)
 
+    def test_get_parts_memory_tagging(self):
+        default_parts = parts.get_parts(test_config.TestConfig())
+        self.assertIsNone(default_parts['helper-app'].entitlements)
+        self.assertIsNone(default_parts['helper-alerts'].entitlements)
+        self.assertIsNone(default_parts['crashpad'].entitlements)
+
+        class MemoryTaggingTestConfig(test_config.TestConfig):
+            @property
+            def enable_memory_tagging(self):
+                return True
+
+        mte_parts = parts.get_parts(MemoryTaggingTestConfig())
+        self.assertEqual(
+            'helper-entitlements.plist', mte_parts['helper-app'].entitlements
+        )
+        self.assertEqual(
+            'helper-entitlements.plist', mte_parts['helper-alerts'].entitlements
+        )
+        self.assertIsNone(mte_parts['crashpad'].entitlements)
+
     def test_get_parts_no_customize(self):
         config = model.Distribution(channel='dev').to_config(
             test_config.TestConfig()

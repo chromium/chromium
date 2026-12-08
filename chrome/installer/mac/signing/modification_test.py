@@ -27,6 +27,7 @@ def plist_read(*args):
         '/$W/app-entitlements.plist': {
             'com.apple.application-identifier': bundle_id
         },
+        '/$W/helper-entitlements.plist': {},
         '/$W/helper-renderer-entitlements.plist': {},
         '/$W/helper-gpu-entitlements.plist': {},
         '/$W/App Product Canary.app/Contents/Resources/test.signing.bundle_id.canary.manifest/Contents/Resources/test.signing.bundle_id.canary.manifest': {
@@ -787,3 +788,36 @@ class TestModification(unittest.TestCase):
         # Should be KEPT.
         self.assertEqual(len(url_types), 2)
         self.assertEqual(url_types[0]['CFBundleURLSchemes'], ['google-chrome'])
+
+    def test_distribution_with_memory_tagging(self, read_plist, **kwargs):
+        class MemoryTaggingTestConfig(test_config.TestConfig):
+            @property
+            def enable_memory_tagging(self):
+                return True
+
+        dist = model.Distribution()
+        config = dist.to_config(MemoryTaggingTestConfig())
+
+        modification.customize_distribution(self.paths, dist, config)
+
+        self.assertEqual(4, kwargs['copy_files'].call_count)
+        kwargs['copy_files'].assert_has_calls(
+            [
+                mock.call(
+                    '/$I/Product Packaging/app-entitlements.plist',
+                    '/$W/app-entitlements.plist',
+                ),
+                mock.call(
+                    '/$I/Product Packaging/helper-entitlements.plist',
+                    '/$W/helper-entitlements.plist',
+                ),
+                mock.call(
+                    '/$I/Product Packaging/helper-gpu-entitlements.plist',
+                    '/$W/helper-gpu-entitlements.plist',
+                ),
+                mock.call(
+                    '/$I/Product Packaging/helper-renderer-entitlements.plist',
+                    '/$W/helper-renderer-entitlements.plist',
+                ),
+            ]
+        )
