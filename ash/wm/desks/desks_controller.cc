@@ -37,6 +37,7 @@
 #include "ash/wm/overview/overview_grid.h"
 #include "ash/wm/overview/overview_item.h"
 #include "ash/wm/overview/scoped_overview_hide_windows.h"
+#include "ash/wm/screen_pinning_controller.h"
 #include "ash/wm/snap_group/snap_group_controller.h"
 #include "ash/wm/splitview/split_view_controller.h"
 #include "ash/wm/splitview/split_view_utils.h"
@@ -1564,6 +1565,16 @@ void DesksController::OnWindowActivating(ActivationReason reason,
   if (!window_desk || window_desk == active_desk_)
     return;
 
+  // Do not switch away from the pinned window's desk, while still allowing
+  // activation of the pinned window itself to switch to its desk.
+  if (auto* screen_pinning_controller =
+          Shell::Get()->screen_pinning_controller();
+      screen_pinning_controller && screen_pinning_controller->IsPinned() &&
+      window_desk !=
+          FindDeskOfWindow(screen_pinning_controller->pinned_window())) {
+    return;
+  }
+
   // If the identified desk is not in the set of current desks (that is, those
   // that are visible in the mini view), then we ignore the activation. This can
   // happen in cases when close all is used and the window is on a desk that is
@@ -2184,6 +2195,26 @@ void DesksController::UntrackWindowFromAllDesks(aura::Window* window) {
   }
 }
 
+const Desk* DesksController::FindDeskOfWindow(
+    const aura::Window* window) const {
+  DCHECK(window);
+
+  // Floating windows are stored in float container, their relationship with
+  // desks can be found in `FloatController::FloatedWindowInfo`.
+  const WindowState* window_state = WindowState::Get(window);
+  if (window_state && window_state->IsFloated()) {
+    return Shell::Get()->float_controller()->FindDeskOfFloatedWindow(window);
+  }
+
+  for (const auto& desk : desks_) {
+    if (std::ranges::contains(desk->windows(), window)) {
+      return desk.get();
+    }
+  }
+
+  return nullptr;
+}
+
 void DesksController::CleanUpClosedAppWindowsTask(
     std::unique_ptr<aura::WindowTracker> closing_window_tracker) {
   // We have waited long enough for these app windows to close cleanly.
@@ -2245,23 +2276,6 @@ void DesksController::NotifyFullScreenStateChangedAcrossDesksIfNeeded(
 
 void DesksController::RestackVisibleOnAllDesksWindowsOnActiveDesk() {
   active_desk_->RestackAllDeskWindows();
-}
-
-const Desk* DesksController::FindDeskOfWindow(aura::Window* window) const {
-  DCHECK(window);
-
-  // Floating windows are stored in float container, their relationship with
-  // desks can be found in `FloatController::FloatedWindowInfo`.
-  if (WindowState::Get(window)->IsFloated()) {
-    return Shell::Get()->float_controller()->FindDeskOfFloatedWindow(window);
-  }
-
-  for (const auto& desk : desks_) {
-    if (std::ranges::contains(desk->windows(), window))
-      return desk.get();
-  }
-
-  return nullptr;
 }
 
 void DesksController::ReportNumberOfWindowsPerDeskHistogram() const {

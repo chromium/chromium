@@ -4,6 +4,7 @@
 
 #include <array>
 #include <cstdlib>
+#include <memory>
 #include <sstream>
 #include <string>
 #include <vector>
@@ -59,6 +60,7 @@
 #include "ash/webui/personalization_app/proto/backdrop_wallpaper.pb.h"
 #include "ash/wm/overview/overview_controller.h"
 #include "ash/wm/window_cycle/window_cycle_controller.h"
+#include "ash/wm/window_pin_util.h"
 #include "ash/wm/window_state.h"
 #include "base/command_line.h"
 #include "base/containers/flat_map.h"
@@ -1149,6 +1151,23 @@ TEST_P(WallpaperControllerTest, Client) {
   SimulateUserLogin(kAccountId1);
 
   EXPECT_EQ(0u, client_.open_count());
+  controller_->OpenWallpaperPickerIfAllowed();
+  EXPECT_EQ(1u, client_.open_count());
+}
+
+TEST_P(WallpaperControllerTest, OpenWallpaperPickerBlockedWhilePinned) {
+  SimulateUserLogin(kAccountId1);
+
+  std::unique_ptr<aura::Window> window = CreateTestWindowInShell({});
+  PinWindow(window.get(), /*trusted=*/true);
+  ASSERT_TRUE(WindowState::Get(window.get())->IsPinned());
+
+  controller_->OpenWallpaperPickerIfAllowed();
+  EXPECT_EQ(0u, client_.open_count());
+
+  UnpinWindow(window.get());
+  ASSERT_FALSE(WindowState::Get(window.get())->IsPinned());
+
   controller_->OpenWallpaperPickerIfAllowed();
   EXPECT_EQ(1u, client_.open_count());
 }

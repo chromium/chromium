@@ -56,6 +56,7 @@
 #include "ash/wallpaper/wallpaper_window_state_manager.h"
 #include "ash/webui/personalization_app/mojom/personalization_app.mojom.h"
 #include "ash/wm/overview/overview_controller.h"
+#include "ash/wm/screen_pinning_controller.h"
 #include "base/barrier_closure.h"
 #include "base/check.h"
 #include "base/check_is_test.h"
@@ -1269,6 +1270,10 @@ void WallpaperControllerImpl::SetAnimationDuration(
 }
 
 void WallpaperControllerImpl::OpenWallpaperPickerIfAllowed() {
+  // Do not open or re-activate the wallpaper picker while a window is pinned.
+  if (Shell::Get()->screen_pinning_controller()->IsPinned()) {
+    return;
+  }
   const auto* session = GetActiveUserSession();
   if (wallpaper_controller_client_ && session &&
       CanSetUserWallpaper(session->user_info.account_id)) {

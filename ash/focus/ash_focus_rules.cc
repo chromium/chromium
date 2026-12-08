@@ -13,11 +13,13 @@
 #include "ash/session/session_controller_impl.h"
 #include "ash/shell.h"
 #include "ash/wm/container_finder.h"
+#include "ash/wm/desks/desks_controller.h"
 #include "ash/wm/desks/desks_util.h"
 #include "ash/wm/float/float_controller.h"
 #include "ash/wm/mru_window_tracker.h"
 #include "ash/wm/overview/overview_controller.h"
 #include "ash/wm/overview/overview_session.h"
+#include "ash/wm/screen_pinning_controller.h"
 #include "ash/wm/window_restore/window_restore_controller.h"
 #include "ash/wm/window_state.h"
 #include "components/app_restore/full_restore_utils.h"
@@ -164,6 +166,23 @@ bool AshFocusRules::CanActivateWindow(const aura::Window* window) const {
   int modal_container_id = Shell::GetOpenSystemModalWindowContainerId();
   if (modal_container_id >= 0) {
     return BelongsToContainerWithEqualOrGreaterId(window, modal_container_id);
+  }
+
+  // While a window is pinned, prevent activating windows on other desks so
+  // hidden windows cannot steal focus or trigger a desk switch.
+  if (auto* screen_pinning_controller =
+          Shell::Get()->screen_pinning_controller();
+      screen_pinning_controller && screen_pinning_controller->IsPinned()) {
+    if (auto* desks_controller = DesksController::Get()) {
+      const Desk* pinned_desk = desks_controller->FindDeskOfWindow(
+          screen_pinning_controller->pinned_window());
+      const Desk* allowed_desk =
+          pinned_desk ? pinned_desk : desks_controller->active_desk();
+      const Desk* window_desk = desks_controller->FindDeskOfWindow(window);
+      if (allowed_desk && window_desk && window_desk != allowed_desk) {
+        return false;
+      }
+    }
   }
 
   return true;
