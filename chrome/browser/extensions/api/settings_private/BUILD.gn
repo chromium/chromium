@@ -157,6 +157,7 @@ if (enable_extensions) {
         "//chrome/browser/nearby_sharing/common",
         "//chrome/browser/policy",
         "//chromeos/ash/components/browser_context_helper",
+        "//chromeos/ash/components/install_attributes",
         "//chromeos/ash/components/tether",
         "//chromeos/ash/components/timezone:util",
         "//chromeos/ash/experiences/arc:prefs",

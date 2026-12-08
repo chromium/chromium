@@ -103,7 +103,9 @@
 #include "chrome/browser/extensions/api/settings_private/chromeos_resolve_time_zone_by_geolocation_on_off.h"
 #include "chrome/browser/extensions/api/settings_private/generated_time_zone_pref_base.h"
 #include "chrome/browser/policy/profile_policy_connector.h"
+#include "chromeos/ash/components/browser_context_helper/browser_context_helper.h"
 #include "chromeos/ash/components/browser_context_helper/browser_context_types.h"
+#include "chromeos/ash/components/install_attributes/install_attributes.h"
 #include "chromeos/ash/components/settings/cros_settings.h"
 #include "chromeos/ash/components/settings/cros_settings_names.h"
 #include "chromeos/ash/components/tether/pref_names.h"
@@ -190,6 +192,13 @@ bool IsSettingReadOnly(const std::string& pref_name) {
     return true;
   }
 
+  // `kLocalUserFilesAllowed` mirrors the LocalUserFilesAllowed policy in the
+  // device-global Local State and is read by every user's VolumeManager. The
+  // Settings UI only displays it; it is never directly changeable by a user.
+  if (pref_name == ash::prefs::kLocalUserFilesAllowed) {
+    return true;
+  }
+
 #endif
 #if BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN) || BUILDFLAG(IS_CHROMEOS)
   // Can be changed only from C++ after successful re-auth.
@@ -200,6 +209,28 @@ bool IsSettingReadOnly(const std::string& pref_name) {
 #endif
   return false;
 }
+
+#if BUILDFLAG(IS_CHROMEOS)
+// Whether `profile` may write the device-global Local State pref
+// `kLocalStateDevicePeripheralDataAccessEnabled`. The Local State pref is
+// only authoritative on enterprise-enrolled devices (consumer devices use the
+// owner-signed CrosSetting), and only the primary regular user's non-OTR
+// profile may change it — rejecting Guest, Managed Guest, Kiosk, Child,
+// secondary, off-the-record, and non-user profiles (sign-in, lock screen).
+bool CanProfileWriteDevicePeripheralDataAccessPref(Profile* profile) {
+  if (!ash::InstallAttributes::IsInitialized() ||
+      !ash::InstallAttributes::Get()->IsEnterpriseManaged()) {
+    return false;
+  }
+  if (!profile->IsRegularProfile() || !ash::IsUserBrowserContext(profile)) {
+    return false;
+  }
+  const user_manager::User* user =
+      ash::BrowserContextHelper::Get()->GetUserByBrowserContext(profile);
+  return user && user->GetType() == user_manager::UserType::kRegular &&
+         user_manager::UserManager::Get()->IsPrimaryUser(user);
+}
+#endif  // BUILDFLAG(IS_CHROMEOS)
 
 }  // namespace
 
@@ -1813,6 +1844,16 @@ bool PrefsUtil::IsPrefUserModifiable(const std::string& pref_name) {
       FindServiceForPref(pref_name) == g_browser_process->local_state() &&
       base::FeatureList::IsEnabled(
           ash::features::kKeepUserSecureDnsOutOfLocalState)) {
+    return false;
+  }
+
+  // `kLocalStateDevicePeripheralDataAccessEnabled` lives in the device-global
+  // Local State and is pushed to pciguard/typecd for the whole device. On
+  // consumer devices the authoritative setting is the owner-signed CrosSetting
+  // `kDevicePeripheralDataAccessEnabled`, and on enrolled devices only the
+  // primary regular user's non-OTR profile may change it.
+  if (pref_name == ash::prefs::kLocalStateDevicePeripheralDataAccessEnabled &&
+      !CanProfileWriteDevicePeripheralDataAccessPref(profile_)) {
     return false;
   }
 #endif
