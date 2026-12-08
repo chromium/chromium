@@ -21,11 +21,14 @@ if (enable_devtools_frontend) {
       "//chrome/browser/profiles:profile",
       "//chrome/browser/ui/webui:theme_source",
       "//chrome/common",
+      "//components/content_settings/core/common",
       "//content/public/browser",
       "//content/public/common",
       "//net",
       "//services/network/public/cpp",
       "//third_party/blink/public:buildflags",
+      "//ui/webui",
+      "//url",
     ]
 
     # devtools_window.cc (in //chrome/browser/devtools) includes devtools_ui.h.

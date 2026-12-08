@@ -797,9 +797,9 @@ bool ClipboardPromise::RejectIfDocumentNotFocused() {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   auto* window = To<LocalDOMWindow>(GetExecutionContext());
 
-  // Trusted surfaces (WebUI, DevTools, chrome-untrusted, and Isolated Web Apps)
-  // are exempt from the focus requirement. See the corresponding browser-side
-  // check in ContentBrowserClient::IsClipboardPasteAllowed().
+  // Trusted surfaces (chrome:// WebUI, trusted local DevTools, and Isolated
+  // Web Apps) are exempt from the focus requirement. See the corresponding
+  // browser-side check in ContentBrowserClient::IsClipboardPasteAllowed().
   // Prerendering documents are excluded because WebPreferences (which carries
   // clipboard_focus_exempt from the primary main frame) is shared with the
   // prerendering page, and prerendering documents must not bind ClipboardHost.

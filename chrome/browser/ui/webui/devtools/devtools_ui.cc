@@ -14,6 +14,8 @@
 #include "chrome/browser/ui/webui/theme_source.h"
 #include "chrome/common/chrome_switches.h"
 #include "chrome/common/url_constants.h"
+#include "chrome/common/webui_url_constants.h"
+#include "components/content_settings/core/common/content_settings_types.h"
 #include "content/public/browser/browser_context.h"
 #include "content/public/browser/storage_partition.h"
 #include "content/public/browser/url_data_source.h"
@@ -21,6 +23,8 @@
 #include "content/public/browser/web_ui.h"
 #include "content/public/common/bindings_policy.h"
 #include "third_party/abseil-cpp/absl/strings/str_format.h"
+#include "ui/webui/webui_allowlist.h"
+#include "url/origin.h"
 
 // static
 GURL DevToolsUI::GetProxyURL(const std::string& frontend_url) {
@@ -87,6 +91,10 @@ DevToolsUI::DevToolsUI(content::WebUI* web_ui)
             std::move(factory), chrome::kChromeUIDevToolsRemoteHost));
     content::URLDataSource::Add(browser_context,
                                 std::make_unique<ThemeSource>(profile));
+    WebUIAllowlist::GetOrCreate(browser_context)
+        ->RegisterAutoGrantedPermission(
+            url::Origin::Create(GURL(chrome::kChromeUIDevToolsURL)),
+            ContentSettingsType::CLIPBOARD_READ_WRITE);
   }
 }
 

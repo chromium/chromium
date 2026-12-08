@@ -108,6 +108,15 @@ TEST_F(ContentSettingsRegistryTest, Properties) {
   // Check the WebsiteSettingsInfo is registered correctly.
   EXPECT_EQ(website_settings_registry()->Get(ContentSettingsType::COOKIES),
             website_settings_info);
+
+#if !BUILDFLAG(IS_IOS)
+  const ContentSettingsInfo* clipboard_info =
+      registry()->Get(ContentSettingsType::CLIPBOARD_READ_WRITE);
+  ASSERT_TRUE(clipboard_info);
+  EXPECT_THAT(
+      clipboard_info->permission_settings_info()->allowlisted_primary_schemes(),
+      ElementsAre("chrome"));
+#endif
 }
 
 TEST_F(ContentSettingsRegistryTest, Iteration) {

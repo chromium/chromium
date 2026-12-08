@@ -19,6 +19,7 @@
 #include "base/strings/stringprintf.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/test/run_until.h"
+#include "base/test/scoped_command_line.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/test_future.h"
 #include "base/threading/thread_restrictions.h"
@@ -97,6 +98,7 @@
 #include "content/public/browser/security_principal.h"
 #include "content/public/browser/site_instance.h"
 #include "content/public/browser/web_contents.h"
+#include "content/public/common/buildflags.h"
 #include "content/public/common/content_client.h"
 #include "content/public/common/content_features.h"
 #include "content/public/common/content_switches.h"
@@ -2396,6 +2398,122 @@ IN_PROC_BROWSER_TEST_F(
   EXPECT_FALSE(rfh->IsFocused());
   EXPECT_TRUE(IsClipboardPasteAllowed(rfh));
 }
+
+#if BUILDFLAG(ENABLE_DEVTOOLS_FRONTEND)
+// Verifies that local DevTools frontends have auto-granted clipboard permission
+// and may access clipboard data without frame focus.
+IN_PROC_BROWSER_TEST_F(
+    ChromeContentBrowserClientClipboardTest,
+    PasteAllowedByPermission_LocalDevToolsDoesNotRequireFrameFocus) {
+  GURL local_devtools_url("devtools://devtools/blank");
+  ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), local_devtools_url));
+  content::WebContents* web_contents =
+      browser()->tab_strip_model()->GetActiveWebContents();
+  content::RenderFrameHost* rfh = web_contents->GetPrimaryMainFrame();
+  ASSERT_FALSE(rfh->HasTransientUserActivation());
+
+  EXPECT_TRUE(web_contents->GetOrCreateWebPreferences().clipboard_focus_exempt);
+  EXPECT_EQ(
+      "granted",
+      content::EvalJs(rfh,
+                      "navigator.permissions.query({name: 'clipboard-read'})"
+                      ".then(status => status.state)",
+                      content::EXECUTE_SCRIPT_NO_USER_GESTURE));
+
+  rfh->GetRenderWidgetHost()->Blur();
+  EXPECT_FALSE(rfh->IsFocused());
+  EXPECT_TRUE(IsClipboardPasteAllowed(rfh));
+}
+
+// Verifies that remote DevTools frontends do not receive auto-granted clipboard
+// permission and are subject to the frame focus requirement even when clipboard
+// permission is explicitly granted.
+IN_PROC_BROWSER_TEST_F(
+    ChromeContentBrowserClientClipboardTest,
+    PasteAllowedByPermission_RemoteDevToolsRequiresFrameFocus) {
+  ASSERT_TRUE(embedded_test_server()->Start());
+  base::test::ScopedCommandLine scoped_command_line;
+  scoped_command_line.GetProcessCommandLine()->AppendSwitchASCII(
+      switches::kCustomDevtoolsFrontend,
+      embedded_test_server()->GetURL("/").spec());
+
+  const GURL remote_url(
+      "devtools://devtools-remote/remote/serve_rev/@12345/empty.html");
+  ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), remote_url));
+  content::WebContents* web_contents =
+      browser()->tab_strip_model()->GetActiveWebContents();
+  content::RenderFrameHost* rfh = web_contents->GetPrimaryMainFrame();
+  ASSERT_FALSE(rfh->HasTransientUserActivation());
+
+  EXPECT_FALSE(
+      web_contents->GetOrCreateWebPreferences().clipboard_focus_exempt);
+  EXPECT_EQ(
+      "prompt",
+      content::EvalJs(rfh,
+                      "navigator.permissions.query({name: 'clipboard-read'})"
+                      ".then(status => status.state)",
+                      content::EXECUTE_SCRIPT_NO_USER_GESTURE));
+
+  // Without an explicit grant, clipboard paste is disallowed even when
+  // focused.
+  rfh->GetRenderWidgetHost()->Focus();
+  EXPECT_TRUE(rfh->IsFocused());
+  EXPECT_FALSE(IsClipboardPasteAllowed(rfh));
+
+  // With an explicit grant, clipboard paste is allowed while focused, but
+  // disallowed while unfocused.
+  SetPermission(remote_url, ContentSettingsType::CLIPBOARD_READ_WRITE,
+                CONTENT_SETTING_ALLOW);
+  EXPECT_TRUE(IsClipboardPasteAllowed(rfh));
+
+  rfh->GetRenderWidgetHost()->Blur();
+  EXPECT_FALSE(rfh->IsFocused());
+  EXPECT_FALSE(IsClipboardPasteAllowed(rfh));
+  EXPECT_EQ("NotAllowedError",
+            content::EvalJs(rfh,
+                            "navigator.clipboard.readText().then("
+                            "() => 'allowed', e => e.name)",
+                            content::EXECUTE_SCRIPT_NO_USER_GESTURE));
+
+  rfh->GetRenderWidgetHost()->Focus();
+  EXPECT_TRUE(rfh->IsFocused());
+  EXPECT_TRUE(IsClipboardPasteAllowed(rfh));
+
+  SetPermission(remote_url, ContentSettingsType::CLIPBOARD_READ_WRITE,
+                CONTENT_SETTING_DEFAULT);
+}
+
+// Verifies that an untrusted DevTools document under the devtools://devtools
+// origin (e.g. a non-local path) is still subject to the frame focus
+// requirement even though devtools://devtools is in WebUIAllowlist.
+IN_PROC_BROWSER_TEST_F(
+    ChromeContentBrowserClientClipboardTest,
+    PasteAllowedByPermission_UntrustedDevToolsPathRequiresFrameFocus) {
+  const GURL untrusted_url(
+      "devtools://devtools/remote/serve_rev/@12345/empty.html");
+  ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), untrusted_url));
+  content::WebContents* web_contents =
+      browser()->tab_strip_model()->GetActiveWebContents();
+  content::RenderFrameHost* rfh = web_contents->GetPrimaryMainFrame();
+  ASSERT_FALSE(rfh->HasTransientUserActivation());
+
+  EXPECT_FALSE(
+      web_contents->GetOrCreateWebPreferences().clipboard_focus_exempt);
+
+  rfh->GetRenderWidgetHost()->Blur();
+  EXPECT_FALSE(rfh->IsFocused());
+  EXPECT_FALSE(IsClipboardPasteAllowed(rfh));
+  EXPECT_EQ("NotAllowedError",
+            content::EvalJs(rfh,
+                            "navigator.clipboard.readText().then("
+                            "() => 'allowed', e => e.name)",
+                            content::EXECUTE_SCRIPT_NO_USER_GESTURE));
+
+  rfh->GetRenderWidgetHost()->Focus();
+  EXPECT_TRUE(rfh->IsFocused());
+  EXPECT_TRUE(IsClipboardPasteAllowed(rfh));
+}
+#endif  // BUILDFLAG(ENABLE_DEVTOOLS_FRONTEND)
 
 // Browser-issued paste (e.g. macOS Edit > Paste) serves as user activation,
 // allowing clipboard access without prior activation.

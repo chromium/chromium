@@ -398,6 +398,8 @@
 #include "content/public/browser/web_contents.h"
 #include "content/public/browser/web_contents_delegate.h"
 #include "content/public/browser/web_contents_view_delegate.h"
+#include "content/public/browser/web_ui.h"
+#include "content/public/browser/web_ui_controller.h"
 #include "content/public/browser/web_ui_url_loader_factory.h"
 #include "content/public/browser/webui_config_map.h"
 #include "content/public/common/buildflags.h"
@@ -951,14 +953,28 @@ bool IsIsolatedWebAppOrigin(const url::Origin& origin) {
 #endif
 }
 
-bool IsClipboardFocusExemptOrigin(const url::Origin& main_frame_origin) {
-  // chrome-untrusted:// pages are not exempted: they render untrustworthy
-  // content and must not get more clipboard access than a standard web page
-  // with the same granted permission (see docs/webui/chrome_untrusted.md),
-  // so they fall through to the frame focus requirement.
-  return (main_frame_origin.scheme() == content::kChromeUIScheme ||
-          main_frame_origin.scheme() == content::kChromeDevToolsScheme) ||
-         IsIsolatedWebAppOrigin(main_frame_origin);
+bool IsClipboardFocusExempt(content::RenderFrameHost* main_frame) {
+  if (!main_frame) {
+    return false;
+  }
+  const url::Origin& main_frame_origin = main_frame->GetLastCommittedOrigin();
+  if (main_frame_origin.scheme() == content::kChromeUIScheme ||
+      IsIsolatedWebAppOrigin(main_frame_origin)) {
+    return true;
+  }
+  // chrome-untrusted:// pages and untrusted DevTools frontends (such as
+  // remote frontends and popups with untrusted openers) are not exempted:
+  // they render untrustworthy content and must not get more clipboard access
+  // than a standard web page with the same granted permission (see
+  // docs/webui/chrome_untrusted.md), so they fall through to the frame focus
+  // requirement.
+  if (main_frame_origin.scheme() == content::kChromeDevToolsScheme) {
+    content::WebUI* web_ui = main_frame->GetWebUI();
+    return web_ui && web_ui->GetController() &&
+           web_ui->GetController()->GetTrustPolicy() ==
+               content::WebUIController::TrustPolicy::kTrusted;
+  }
+  return false;
 }
 
 #if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX) || \
@@ -5219,8 +5235,8 @@ void ChromeContentBrowserClient::OverrideWebPreferences(
       indigo::IndigoOnboardingDialog::IsOnboardingWebContents(web_contents);
 #endif
 
-  web_prefs->clipboard_focus_exempt = IsClipboardFocusExemptOrigin(
-      web_contents->GetPrimaryMainFrame()->GetLastCommittedOrigin());
+  web_prefs->clipboard_focus_exempt =
+      IsClipboardFocusExempt(web_contents->GetPrimaryMainFrame());
 
   web_prefs->is_xslt_deprecation_banner_suppressed =
       prefs->GetBoolean(prefs::kXSLTDeprecationBannerSuppressed);
@@ -5244,8 +5260,8 @@ bool ChromeContentBrowserClient::OverrideWebPreferencesAfterNavigation(
   prefs_changed |= (web_prefs->autoplay_policy != autoplay_policy);
   web_prefs->autoplay_policy = autoplay_policy;
 
-  const bool clipboard_focus_exempt = IsClipboardFocusExemptOrigin(
-      web_contents->GetPrimaryMainFrame()->GetLastCommittedOrigin());
+  const bool clipboard_focus_exempt =
+      IsClipboardFocusExempt(web_contents->GetPrimaryMainFrame());
   prefs_changed |= web_prefs->clipboard_focus_exempt != clipboard_focus_exempt;
   web_prefs->clipboard_focus_exempt = clipboard_focus_exempt;
 
@@ -8482,19 +8498,19 @@ bool ChromeContentBrowserClient::IsClipboardPasteAllowed(
   // preventing background tabs and subframes from scraping the clipboard.
   //
   // Trusted WebUI system apps (e.g., ChromeOS Files App), Isolated Web Apps,
-  // and DevTools are exempted because they often invoke clipboard commands
-  // via context menus, background UIs, or standalone windows where the page
-  // lacks focus (including in automated browser tests).
+  // and trusted local DevTools are exempted because they often invoke clipboard
+  // commands via context menus, background UIs, or standalone windows where
+  // the page lacks focus (including in automated browser tests).
   //
-  // chrome-untrusted:// pages are not exempted: they render untrustworthy
-  // content and must not get more clipboard access than a standard web page
-  // with the same granted permission (see docs/webui/chrome_untrusted.md),
-  // so they fall through to the frame focus requirement below.
-  const url::Origin& main_frame_origin =
-      render_frame_host->GetMainFrame()->GetLastCommittedOrigin();
+  // chrome-untrusted:// pages and untrusted DevTools frontends (such as remote
+  // frontends and popups with untrusted openers) are not exempted: they render
+  // untrustworthy content and must not get more clipboard access than a
+  // standard web page with the same granted permission (see
+  // docs/webui/chrome_untrusted.md), so they fall through to the frame focus
+  // requirement below.
+  content::RenderFrameHost* main_frame = render_frame_host->GetMainFrame();
   const bool is_focused_or_is_trusted_origin =
-      IsClipboardFocusExemptOrigin(main_frame_origin) ||
-      render_frame_host->IsFocused();
+      IsClipboardFocusExempt(main_frame) || render_frame_host->IsFocused();
 
   // Paste requires either (1) user activation, ...
   if (WebContents::FromRenderFrameHost(render_frame_host)
@@ -8523,6 +8539,7 @@ bool ChromeContentBrowserClient::IsClipboardPasteAllowed(
   Profile* profile = Profile::FromBrowserContext(browser_context);
   CHECK(profile, base::NotFatalUntil::M163);
   auto* registry = extensions::ExtensionRegistry::Get(profile);
+  const url::Origin& main_frame_origin = main_frame->GetLastCommittedOrigin();
   if (main_frame_origin.scheme() == extensions::kExtensionScheme) {
     return URLHasExtensionPermission(extensions::ProcessMap::Get(profile),
                                      registry, main_frame_origin.GetURL(),
