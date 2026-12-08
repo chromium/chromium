@@ -1052,46 +1052,6 @@ chromium-metrics-reviews@google.com.
   <summary>The display type used to ask for an EGLDisplay.</summary>
 </histogram>
 
-<histogram name="GPU.EnsureWorkVisibleDuration" units="microseconds"
-    expires_after="2025-11-16">
-  <owner>alemate@chromium.org</owner>
-  <owner>magchen@chromium.org</owner>
-  <owner>oshima@chromium.org</owner>
-  <summary>
-    Records the duration of EnsureWorkVisible GPU call. Since it's blocking UI
-    thread we want to measure it, and this histogram must be active as long as
-    this call is still blocking.
-
-    Warning: This metric may include reports from clients with low-resolution
-    clocks (i.e. on Windows, ref. |TimeTicks::IsHighResolution()|). Such reports
-    will cause this metric to have an abnormal distribution.
-
-    One some clients this metric will be logged only one time out of one
-    thousand to reduce the overhead of taking the metric.
-  </summary>
-</histogram>
-
-<histogram name="GPU.EnsureWorkVisibleDurationLowRes" units="ms"
-    expires_after="2025-11-16">
-  <owner>alemate@chromium.org</owner>
-  <owner>magchen@chromium.org</owner>
-  <owner>oshima@chromium.org</owner>
-  <summary>
-    Records the duration of EnsureWorkVisible GPU call. Since it's blocking UI
-    thread we want to measure it, and this histogram must be active as long as
-    this call is still blocking.
-
-    This is a sister histogram to GPU.EnsureWorkVisibleDuration. The former is
-    our target goal. However it's custom buckets do not have enough granularity
-    to measure improvement steps. This metric will instead cap at 5s, and allow
-    the buckets to give us better visibility into the 15ms-250ms interval
-    ranges. We will use this one until we improve the blocking call.
-
-    One some clients this metric will be logged only one time out of one
-    thousand to reduce the overhead of taking the metric.
-  </summary>
-</histogram>
-
 <histogram name="GPU.EstablishGpuChannel.Browser.{InitOrRegular}AsyncLatency"
     units="ms" expires_after="2027-04-24">
   <owner>rakina@chromium.org</owner>

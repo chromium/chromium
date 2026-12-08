@@ -48,10 +48,6 @@
 
 class GURL;
 
-namespace base {
-class HistogramBase;
-}
-
 namespace gfx {
 struct GpuFenceHandle;
 }
@@ -260,8 +256,6 @@ class GPU_IPC_CLIENT_EXPORT CommandBufferProxyImpl
   }
   const gpu::CommandBufferSharedState* shared_state() const;
 
-  base::HistogramBase* GetUMAHistogramEnsureWorkVisibleDuration();
-
   // The shared memory region used to update state.
   base::UnsafeSharedMemoryRegion shared_state_shm_;
   base::WritableSharedMemoryMapping shared_state_mapping_;
@@ -343,10 +337,6 @@ class GPU_IPC_CLIENT_EXPORT CommandBufferProxyImpl
 
   gpu::Capabilities capabilities_;
   gpu::GLCapabilities gl_capabilities_;
-
-  // Cache pointer to EnsureWorkVisibleDuration custom UMA histogram.
-  raw_ptr<base::HistogramBase> uma_histogram_ensure_work_visible_duration_ =
-      nullptr;
 
   // Optional shared memory mapper to use when creating transfer buffers.
   // TODO(crbug.com/40837434) remove this member and instead let callers of

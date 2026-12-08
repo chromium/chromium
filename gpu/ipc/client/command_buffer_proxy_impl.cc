@@ -14,12 +14,8 @@
 #include "base/location.h"
 #include "base/logging.h"
 #include "base/memory/ref_counted_delete_on_sequence.h"
-#include "base/metrics/histogram.h"
-#include "base/metrics/histogram_macros.h"
 #include "base/observer_list.h"
-#include "base/rand_util.h"
 #include "base/task/sequenced_task_runner.h"
-#include "base/timer/elapsed_timer.h"
 #include "base/trace_event/trace_event.h"
 #include "build/build_config.h"
 #include "gpu/command_buffer/client/gpu_control_client.h"
@@ -585,8 +581,6 @@ void CommandBufferProxyImpl::EnsureWorkVisible() {
 
   constexpr char kEnsureWorkVisible[] = "EnsureWorkVisible";
 
-  const base::ElapsedTimer elapsed_timer;
-
   TRACE_EVENT_BEGIN("gpu,login", kEnsureWorkVisible,
                     perfetto::NamedTrack(kEnsureWorkVisible));
 
@@ -594,15 +588,6 @@ void CommandBufferProxyImpl::EnsureWorkVisible() {
 
   TRACE_EVENT_END("gpu,login", /*kEnsureWorkVisible*/
                   perfetto::NamedTrack(kEnsureWorkVisible));
-
-  if (base::ShouldRecordSubsampledMetric(0.001)) {
-    GetUMAHistogramEnsureWorkVisibleDuration()->Add(
-        elapsed_timer.Elapsed().InMicroseconds());
-
-    UMA_HISTOGRAM_CUSTOM_TIMES("GPU.EnsureWorkVisibleDurationLowRes",
-                               elapsed_timer.Elapsed(), base::Milliseconds(1),
-                               base::Seconds(5), 100);
-  }
 }
 
 gpu::CommandBufferNamespace CommandBufferProxyImpl::GetNamespaceID() const {
@@ -802,63 +787,6 @@ void CommandBufferProxyImpl::TryUpdateStateDontReportError() {
 const gpu::CommandBufferSharedState* CommandBufferProxyImpl::shared_state()
     const {
   return shared_state_mapping_.GetMemoryAs<gpu::CommandBufferSharedState>();
-}
-
-base::HistogramBase*
-CommandBufferProxyImpl::GetUMAHistogramEnsureWorkVisibleDuration() {
-  if (!uma_histogram_ensure_work_visible_duration_) {
-    // Combine two linear histograms:
-    // 1/4 ms buckets in 0..15ms = 60 buckets
-    // 1/4 s buckets in 25ms .. 30s = 120 buckets
-    // This gives good cardinality for both VSYNC intervals and 30s watchdog:
-    // 0.00 ms
-    // 0.25 ms
-    // 0.50 ms
-    // 0.75 ms
-    // 1.00 ms
-    // 1.25 ms
-    // 1.50 ms
-    // ...
-    // 14.00 ms
-    // 14.25 ms
-    // 14.50 ms
-    // 14.75 ms
-    // 15.00 ms
-    // 0.25 s
-    // 0.50 s
-    // 0.75 s
-    // 1.00 s
-    // 1.25 s
-    // 1.50 s
-    // ...
-    // 29.00 s
-    // 29.25 s
-    // 29.50 s
-    // 29.75 s
-    //
-    // Histogram values are in microseconds.
-
-    std::vector<base::HistogramBase::Sample32> intervals;
-    constexpr base::HistogramBase::Sample32 k15Milliseconds = 15 * 1000;
-    constexpr base::HistogramBase::Sample32 k30Seconds = 30 * 1000 * 1000;
-    constexpr int kFirstPartCount = 60;
-    constexpr int kSecondPartCount = 120;
-    intervals.reserve(kFirstPartCount + kSecondPartCount);
-    for (int i = 0; i <= kFirstPartCount; ++i) {
-      intervals.push_back(k15Milliseconds /
-                          static_cast<float>(kFirstPartCount) * i);
-    }
-    // 0 index was already populated by the first part.
-    for (int i = 1; i < kSecondPartCount; ++i) {
-      intervals.push_back(k30Seconds / static_cast<float>(kSecondPartCount) *
-                          i);
-    }
-    uma_histogram_ensure_work_visible_duration_ =
-        base::CustomHistogram::FactoryGet(
-            "GPU.EnsureWorkVisibleDuration", intervals,
-            base::HistogramBase::kUmaTargetedHistogramFlag);
-  }
-  return uma_histogram_ensure_work_visible_duration_;
 }
 
 void CommandBufferProxyImpl::OnGpuSyncReplyError() {
