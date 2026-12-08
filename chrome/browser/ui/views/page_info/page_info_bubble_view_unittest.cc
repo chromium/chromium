@@ -58,9 +58,9 @@
 #include "components/permissions/permission_util.h"
 #include "components/permissions/permissions_client.h"
 #include "components/prefs/testing_pref_service.h"
-#include "components/sync_preferences/testing_pref_service_syncable.h"
 #include "components/privacy_sandbox/privacy_sandbox_features.h"
 #include "components/strings/grit/components_strings.h"
+#include "components/sync_preferences/testing_pref_service_syncable.h"
 #include "components/ukm/test_ukm_recorder.h"
 #include "content/public/browser/ssl_status.h"
 #include "content/public/common/buildflags.h"
@@ -85,6 +85,8 @@
 #include "ui/accessibility/ax_node_data.h"
 #include "ui/base/l10n/l10n_util.h"
 #include "ui/events/event_utils.h"
+#include "ui/gfx/range/range.h"
+#include "ui/gfx/text_constants.h"
 #include "ui/views/accessibility/view_accessibility.h"
 #include "ui/views/controls/button/toggle_button.h"
 #include "ui/views/controls/label.h"
@@ -92,6 +94,8 @@
 #include "ui/views/test/button_test_api.h"
 #include "ui/views/test/scoped_views_test_helper.h"
 #include "ui/views/test/test_views.h"
+#include "ui/views/test/views_test_utils.h"
+#include "ui/views/view_utils.h"
 
 #if BUILDFLAG(ENABLE_PLUGINS)
 #include "chrome/browser/plugins/chrome_plugin_service_filter.h"
@@ -515,6 +519,19 @@ views::Label* GetChosenObjectDescriptionLabel(
     const views::View::Views& children) {
   views::View* labels_container = children[1];
   return static_cast<views::Label*>(labels_container->children()[1]);
+}
+
+views::Label* FindLabelWithText(views::View* root, std::u16string_view text) {
+  if (auto* label = views::AsViewClass<views::Label>(root);
+      label && label->GetText() == text) {
+    return label;
+  }
+  for (views::View* child : root->children()) {
+    if (views::Label* match = FindLabelWithText(child, text)) {
+      return match;
+    }
+  }
+  return nullptr;
 }
 
 }  // namespace
@@ -1975,4 +1992,40 @@ TEST_F(PageInfoBubbleViewTest, StorageAccessRowsUpdateAndToggleByOrigin) {
                                      embedded_b, top_level_url,
                                      ContentSettingsType::STORAGE_ACCESS));
   EXPECT_EQ(0u, api_->GetPermissionsCount());
+}
+
+TEST_F(PageInfoBubbleViewTest, StorageAccessLongOriginWrapsWithoutTruncation) {
+  constexpr std::u16string_view kRequestingDomain =
+      u"accountsgooglecomsecuresigninverificationgatewayportalmailhelps.com";
+  constexpr std::u16string_view kTld = u".com";
+  const GURL requesting_url("https://" + base::UTF16ToUTF8(kRequestingDomain));
+  const GURL embedding_url(kSecureUrl);
+
+  HostContentSettingsMapFactory::GetForProfile(web_contents_helper_->profile())
+      ->SetContentSettingDefaultScope(requesting_url, embedding_url,
+                                      ContentSettingsType::STORAGE_ACCESS,
+                                      CONTENT_SETTING_ALLOW);
+  api_->CreateView(base::RepeatingClosure(), embedding_url);
+  views::test::RunScheduledLayout(api_->bubble_delegate()->GetWidget());
+
+  ASSERT_EQ(api_->GetPermissionsCount(), 1u);
+  PermissionToggleRowView* row = api_->GetPermissionToggleRowAt(0);
+  ASSERT_NE(row, nullptr);
+
+  views::Label* origin_label = FindLabelWithText(row, kRequestingDomain);
+  ASSERT_NE(origin_label, nullptr);
+  EXPECT_TRUE(origin_label->GetAllowCharacterBreak());
+  EXPECT_EQ(origin_label->GetDirectionalityMode(),
+            gfx::DirectionalityMode::DIRECTIONALITY_AS_URL);
+  ASSERT_GT(origin_label->width(), 0);
+  // Evaluate single-line preferred width before GetHeightForWidth(), because
+  // GetPreferredSize({}) resets full_text_'s display rect.
+  EXPECT_LT(origin_label->width(), origin_label->GetPreferredSize({}).width());
+
+  origin_label->GetHeightForWidth(origin_label->width());
+  EXPECT_GT(origin_label->GetRequiredLines(), 1u);
+  const gfx::Range tld_range(kRequestingDomain.size() - kTld.size(),
+                             kRequestingDomain.size());
+  EXPECT_FALSE(origin_label->GetSubstringBounds(tld_range).empty());
+  EXPECT_FALSE(origin_label->IsDisplayTextTruncated());
 }

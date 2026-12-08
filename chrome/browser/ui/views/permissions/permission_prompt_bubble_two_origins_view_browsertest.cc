@@ -5,9 +5,13 @@
 #include "chrome/browser/ui/views/permissions/permission_prompt_bubble_two_origins_view.h"
 
 #include <memory>
+#include <string>
+#include <string_view>
 #include <vector>
 
 #include "base/containers/to_vector.h"
+#include "base/functional/bind.h"
+#include "base/functional/callback_helpers.h"
 #include "base/memory/raw_ptr.h"
 #include "base/notreached.h"
 #include "base/strings/utf_string_conversions.h"
@@ -20,8 +24,13 @@
 #include "components/tabs/public/tab_interface.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/test/browser_test.h"
+#include "ui/gfx/range/range.h"
+#include "ui/gfx/text_utils.h"
+#include "ui/views/bubble/bubble_frame_view.h"
 #include "ui/views/controls/label.h"
 #include "ui/views/controls/styled_label.h"
+#include "ui/views/view_utils.h"
+#include "ui/views/widget/widget.h"
 #include "url/gurl.h"
 
 namespace {
@@ -110,6 +119,28 @@ class TestDelegateTwoOrigins : public permissions::PermissionPrompt::Delegate {
   std::vector<raw_ptr<permissions::PermissionRequest>> raw_requests_;
   base::WeakPtrFactory<TestDelegateTwoOrigins> weak_factory_{this};
 };
+
+views::Label* FindTitleLabel(PermissionPromptBubbleBaseView* bubble) {
+  views::View* title_container = bubble->GetBubbleFrameView()->title();
+  for (views::View* child : title_container->children()) {
+    if (auto* label = views::AsViewClass<views::Label>(child)) {
+      return label;
+    }
+  }
+  return nullptr;
+}
+
+gfx::Range FindDomainTldRange(std::u16string_view text,
+                              std::u16string_view domain) {
+  constexpr std::u16string_view kTld = u".com";
+  const size_t domain_pos = text.find(domain);
+  if (domain_pos == std::u16string_view::npos || !domain.ends_with(kTld)) {
+    return gfx::Range::InvalidRange();
+  }
+  const size_t tld_start = domain_pos + domain.size() - kTld.size();
+  return gfx::Range(tld_start, tld_start + kTld.size());
+}
+
 }  // namespace
 
 class PermissionPromptBubbleTwoOriginsViewBrowserTest
@@ -183,4 +214,89 @@ IN_PROC_BROWSER_TEST_F(PermissionPromptBubbleTwoOriginsViewBrowserTest,
   EXPECT_TRUE(label_with_link);
   const auto link = base::UTF16ToUTF8(label_with_link->GetText());
   EXPECT_PRED_FORMAT2(::testing::IsSubstring, "Learn more", link);
+}
+
+IN_PROC_BROWSER_TEST_F(PermissionPromptBubbleTwoOriginsViewBrowserTest,
+                       LongHyphenFreeOriginWrapsWithoutTruncation) {
+  constexpr std::u16string_view kRequestingDomain =
+      u"accountsgooglecomsecuresigninverificationgatewayportalmailhelpsupportac"
+      u"countrecovery.com";
+  constexpr std::u16string_view kEmbeddingDomain =
+      u"myfavoritenewssitewithaverylonghyphenfreedomainnameforembeddingthirdpar"
+      u"tycontenthere.com";
+  TestDelegateTwoOrigins delegate(
+      GURL("https://" + base::UTF16ToUTF8(kRequestingDomain)),
+      GURL("https://" + base::UTF16ToUTF8(kEmbeddingDomain)),
+      {permissions::RequestType::kStorageAccess});
+  auto* bubble = CreateBubble(&delegate).release();
+  bubble->Show();
+  base::ScopedClosureRunner close_bubble(base::BindOnce(
+      &views::Widget::CloseNow, base::Unretained(bubble->GetWidget())));
+  bubble->GetWidget()->LayoutRootViewIfNecessary();
+
+  views::Label* title_label = FindTitleLabel(bubble);
+  ASSERT_NE(title_label, nullptr);
+  ASSERT_GT(title_label->width(), 0);
+  EXPECT_TRUE(title_label->GetAllowCharacterBreak());
+  EXPECT_EQ(title_label->GetMaxLines(), 0u);
+  title_label->GetHeightForWidth(title_label->width());
+  EXPECT_GT(title_label->GetRequiredLines(), 1u);
+  const gfx::Range title_tld_range =
+      FindDomainTldRange(title_label->GetText(), kRequestingDomain);
+  ASSERT_TRUE(title_tld_range.IsValid());
+  EXPECT_FALSE(title_label->GetSubstringBounds(title_tld_range).empty());
+  EXPECT_FALSE(title_label->IsDisplayTextTruncated());
+  EXPECT_EQ(title_label->GetDisplayTextForTesting(), title_label->GetText());
+
+  auto* extra_text_label = views::AsViewClass<views::Label>(
+      bubble->GetViewByID(permissions::PermissionPromptViewID::
+                              VIEW_ID_PERMISSION_PROMPT_EXTRA_TEXT));
+  ASSERT_NE(extra_text_label, nullptr);
+  ASSERT_GT(extra_text_label->width(), 0);
+  EXPECT_GT(
+      gfx::GetStringWidth(kRequestingDomain, extra_text_label->font_list()),
+      extra_text_label->width());
+  EXPECT_GT(
+      gfx::GetStringWidth(kEmbeddingDomain, extra_text_label->font_list()),
+      extra_text_label->width());
+  EXPECT_TRUE(extra_text_label->GetAllowCharacterBreak());
+  extra_text_label->GetHeightForWidth(extra_text_label->width());
+  const gfx::Range requesting_tld_range =
+      FindDomainTldRange(extra_text_label->GetText(), kRequestingDomain);
+  ASSERT_TRUE(requesting_tld_range.IsValid());
+  EXPECT_FALSE(
+      extra_text_label->GetSubstringBounds(requesting_tld_range).empty());
+  const gfx::Range embedding_tld_range =
+      FindDomainTldRange(extra_text_label->GetText(), kEmbeddingDomain);
+  ASSERT_TRUE(embedding_tld_range.IsValid());
+  EXPECT_FALSE(
+      extra_text_label->GetSubstringBounds(embedding_tld_range).empty());
+  EXPECT_FALSE(extra_text_label->IsDisplayTextTruncated());
+}
+
+IN_PROC_BROWSER_TEST_F(PermissionPromptBubbleTwoOriginsViewBrowserTest,
+                       VeryLongOriginExceedingFourLinesIsNotElided) {
+  const std::string long_host = std::string(120, 'w') + ".com";
+  TestDelegateTwoOrigins delegate(GURL("https://" + long_host),
+                                  GURL("https://embedding.com"),
+                                  {permissions::RequestType::kStorageAccess});
+  auto* bubble = CreateBubble(&delegate).release();
+  bubble->Show();
+  base::ScopedClosureRunner close_bubble(base::BindOnce(
+      &views::Widget::CloseNow, base::Unretained(bubble->GetWidget())));
+  bubble->GetWidget()->LayoutRootViewIfNecessary();
+
+  views::Label* title_label = FindTitleLabel(bubble);
+  ASSERT_NE(title_label, nullptr);
+  ASSERT_GT(title_label->width(), 0);
+  EXPECT_TRUE(title_label->GetAllowCharacterBreak());
+  EXPECT_EQ(title_label->GetMaxLines(), 0u);
+  title_label->GetHeightForWidth(title_label->width());
+  EXPECT_GT(title_label->GetRequiredLines(), 4u);
+  EXPECT_FALSE(title_label->IsDisplayTextTruncated());
+  EXPECT_EQ(title_label->GetDisplayTextForTesting(), title_label->GetText());
+  const gfx::Range tld_range =
+      FindDomainTldRange(title_label->GetText(), base::UTF8ToUTF16(long_host));
+  ASSERT_TRUE(tld_range.IsValid());
+  EXPECT_FALSE(title_label->GetSubstringBounds(tld_range).empty());
 }

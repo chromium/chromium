@@ -189,6 +189,7 @@ void PermissionPromptBubbleBaseView::CreateExtraTextLabel(
                               .SetText(extra_text)
                               .SetHorizontalAlignment(gfx::ALIGN_LEFT)
                               .SetMultiLine(true)
+                              .SetAllowCharacterBreak(true)
                               .SetID(permissions::PermissionPromptViewID::
                                          VIEW_ID_PERMISSION_PROMPT_EXTRA_TEXT)
                               .Build();

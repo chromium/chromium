@@ -30,6 +30,7 @@
 #include "ui/base/l10n/l10n_util.h"
 #include "ui/base/metadata/metadata_impl_macros.h"
 #include "ui/base/ui_base_features.h"
+#include "ui/gfx/text_constants.h"
 #include "ui/strings/grit/ui_strings.h"
 #include "ui/views/accessibility/view_accessibility.h"
 #include "ui/views/controls/button/image_button.h"
@@ -102,7 +103,11 @@ PermissionToggleRowView::PermissionToggleRowView(
       default:
         NOTREACHED();
     }
-    row_view_->AddSecondaryLabel(requesting_origin_string);
+    views::Label* requesting_origin_label =
+        row_view_->AddSecondaryLabel(requesting_origin_string);
+    requesting_origin_label->SetAllowCharacterBreak(true);
+    requesting_origin_label->SetDirectionalityMode(
+        gfx::DirectionalityMode::DIRECTIONALITY_AS_URL);
     toggle_accessible_name = l10n_util::GetStringFUTF16(
         IDS_CONCAT_TWO_STRINGS_WITH_COMMA, toggle_accessible_name,
         requesting_origin_string);

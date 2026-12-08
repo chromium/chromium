@@ -7,6 +7,7 @@
 #include <array>
 #include <memory>
 #include <optional>
+#include <string_view>
 #include <utility>
 #include <variant>
 
@@ -49,6 +50,7 @@
 #include "ui/events/keycodes/keyboard_codes.h"
 #include "ui/events/test/event_generator.h"
 #include "ui/gfx/color_palette.h"
+#include "ui/gfx/range/range.h"
 #include "ui/views/accessibility/view_accessibility.h"
 #include "ui/views/bubble/bubble_frame_view.h"
 #include "ui/views/controls/button/radio_button.h"
@@ -60,6 +62,7 @@
 #include "ui/views/interaction/element_tracker_views.h"
 #include "ui/views/layout/flex_layout_view.h"
 #include "ui/views/layout/layout_provider.h"
+#include "ui/views/test/views_test_utils.h"
 #include "ui/views/view_class_properties.h"
 #include "ui/views/view_tracker.h"
 #include "ui/views/view_utils.h"
@@ -284,6 +287,45 @@ TEST_F(PermissionPromptBubbleOneOriginViewTest,
   EXPECT_PRED_FORMAT2(::testing::IsSubstring, "microphone", title);
   EXPECT_PRED_FORMAT2(::testing::IsSubstring, "move your camera", title);
   EXPECT_PRED_FORMAT2(::testing::IsNotSubstring, "use your camera", title);
+}
+
+TEST_F(PermissionPromptBubbleOneOriginViewTest,
+       StorageAccessExtraTextWrapsLongOriginWithoutTruncation) {
+  constexpr std::u16string_view kRequestingDomain =
+      u"accountsgooglecomsecuresigninverificationgatewayportalmailhelps.com";
+  constexpr std::u16string_view kTld = u".com";
+  TestDelegate delegate(GURL("https://" + base::UTF16ToUTF8(kRequestingDomain)),
+                        {permissions::RequestType::kStorageAccess});
+  auto bubble = CreateBubble(&delegate);
+
+  const int width = views::LayoutProvider::Get()->GetDistanceMetric(
+      views::DISTANCE_BUBBLE_PREFERRED_WIDTH);
+  bubble->SetBounds(0, 0, width, bubble->GetHeightForWidth(width));
+  views::test::RunScheduledLayout(bubble.get());
+
+  auto* extra_text_label = views::AsViewClass<views::Label>(
+      bubble->GetViewByID(permissions::PermissionPromptViewID::
+                              VIEW_ID_PERMISSION_PROMPT_EXTRA_TEXT));
+  ASSERT_NE(extra_text_label, nullptr);
+  ASSERT_GT(extra_text_label->width(), 0);
+  EXPECT_TRUE(extra_text_label->GetAllowCharacterBreak());
+  extra_text_label->GetHeightForWidth(extra_text_label->width());
+  EXPECT_GT(extra_text_label->GetRequiredLines(), 1u);
+  EXPECT_FALSE(extra_text_label->IsDisplayTextTruncated());
+
+  const std::u16string_view text = extra_text_label->GetText();
+  size_t match_count = 0;
+  for (size_t pos = text.find(kRequestingDomain);
+       pos != std::u16string_view::npos;
+       pos = text.find(kRequestingDomain, pos + kRequestingDomain.size())) {
+    ++match_count;
+    const size_t tld_start = pos + kRequestingDomain.size() - kTld.size();
+    EXPECT_FALSE(
+        extra_text_label
+            ->GetSubstringBounds(gfx::Range(tld_start, tld_start + kTld.size()))
+            .empty());
+  }
+  EXPECT_GE(match_count, 1u);
 }
 
 #if !BUILDFLAG(IS_CHROMEOS)
