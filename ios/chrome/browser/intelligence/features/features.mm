@@ -1033,3 +1033,10 @@ BASE_FEATURE(kGeminiModelQualityClientID, base::FEATURE_DISABLED_BY_DEFAULT);
 bool IsGeminiModelQualityClientIDEnabled() {
   return base::FeatureList::IsEnabled(kGeminiModelQualityClientID);
 }
+
+BASE_FEATURE(kGeminiActuationScreenshotEncryption,
+             base::FEATURE_ENABLED_BY_DEFAULT);
+
+bool IsGeminiActuationScreenshotEncryptionEnabled() {
+  return base::FeatureList::IsEnabled(kGeminiActuationScreenshotEncryption);
+}

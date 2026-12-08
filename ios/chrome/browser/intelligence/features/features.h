@@ -599,4 +599,11 @@ BASE_DECLARE_FEATURE(kGeminiModelQualityClientID);
 // Returns true if `kGeminiModelQualityClientID` is enabled.
 bool IsGeminiModelQualityClientIDEnabled();
 
+// Killswitch (enabled by default) controlling Tink AEAD encryption of
+// mid-actuation screenshots sent to the Gemini backend.
+BASE_DECLARE_FEATURE(kGeminiActuationScreenshotEncryption);
+
+// Returns true if `kGeminiActuationScreenshotEncryption` is enabled.
+bool IsGeminiActuationScreenshotEncryptionEnabled();
+
 #endif  // IOS_CHROME_BROWSER_INTELLIGENCE_FEATURES_FEATURES_H_
