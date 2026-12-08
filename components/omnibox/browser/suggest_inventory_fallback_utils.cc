@@ -105,9 +105,14 @@ std::vector<AutocompleteMatch> MaybeCreateFallbackMatchesForSuggestInventory(
     }
     match.transition = ui::PAGE_TRANSITION_GENERATED;
 
+    // The sparkle shows that the query goes to AI Mode. When the query goes
+    // to the Search results page instead (e.g. Composebox SRP mode), show the
+    // plain loupe, matching the verbatim match.
     SuggestTemplateInfo suggest_template_info;
     suggest_template_info.set_type_icon(
-        SuggestTemplateInfo_IconType_SEARCH_LOOP_WITH_SPARKLE);
+        input.input_state().will_fulfill_in_aim
+            ? SuggestTemplateInfo_IconType_SEARCH_LOOP_WITH_SPARKLE
+            : SuggestTemplateInfo_IconType_SEARCH_LOOP);
     match.suggest_template = suggest_template_info;
 
     matches.push_back(std::move(match));

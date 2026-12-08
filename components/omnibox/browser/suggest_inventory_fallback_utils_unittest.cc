@@ -15,6 +15,7 @@
 #include "components/omnibox/browser/autocomplete_match_type.h"
 #include "components/omnibox/browser/mock_autocomplete_provider_client.h"
 #include "components/omnibox/browser/test_scheme_classifier.h"
+#include "components/omnibox/common/input_state.h"
 #include "components/search_engines/search_engines_test_environment.h"
 #include "components/search_engines/template_url.h"
 #include "components/search_engines/template_url_service.h"
@@ -22,6 +23,7 @@
 #include "third_party/metrics_proto/omnibox_event.pb.h"
 #include "third_party/metrics_proto/omnibox_focus_type.pb.h"
 #include "third_party/omnibox_proto/suggest_inventory.pb.h"
+#include "third_party/omnibox_proto/suggest_template_info.pb.h"
 
 namespace omnibox {
 namespace {
@@ -121,6 +123,32 @@ TEST_F(SuggestInventoryFallbackUtilsTest,
     EXPECT_EQ(match.search_terms_args->page_classification,
               OEP::NTP_COMPOSEBOX);
     EXPECT_TRUE(match.destination_url.is_valid());
+    ASSERT_TRUE(match.suggest_template);
+    EXPECT_EQ(match.suggest_template->type_icon(),
+              SuggestTemplateInfo_IconType_SEARCH_LOOP_WITH_SPARKLE);
+  }
+}
+
+TEST_F(SuggestInventoryFallbackUtilsTest,
+       MaybeCreateFallbackMatchesForSuggestInventory_SrpModeUsesPlainLoupe) {
+  client_.set_template_url_service(
+      search_engines_test_environment_.template_url_service());
+
+  AutocompleteInput input(u"", OEP::NTP_COMPOSEBOX, TestSchemeClassifier());
+  input.set_focus_type(::metrics::OmniboxFocusType::INTERACTION_FOCUS);
+  input.set_suggest_inventory(SuggestInventory::SUGGEST_INVENTORY_BRAINSTORM);
+  InputState input_state;
+  input_state.will_fulfill_in_aim = false;
+  input.set_input_state(input_state);
+
+  auto matches = MaybeCreateFallbackMatchesForSuggestInventory(
+      /*provider=*/nullptr, &client_, input, kDefaultFallbackNumSuggestions);
+
+  EXPECT_EQ(matches.size(), kDefaultFallbackNumSuggestions);
+  for (const auto& match : matches) {
+    ASSERT_TRUE(match.suggest_template);
+    EXPECT_EQ(match.suggest_template->type_icon(),
+              SuggestTemplateInfo_IconType_SEARCH_LOOP);
   }
 }
 
