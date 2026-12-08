@@ -3991,6 +3991,13 @@ class SessionRestoreWithIncompleteFileTest
     // without this switch an empty restore falls back to `OpenTabsInBrowser()`,
     // triggering a second restore in `SessionService::WindowOpened()`.
     command_line->AppendSwitch(ash::switches::kCreateBrowserOnStartupForTests);
+    // Disable ChromeOS Full Restore / Informed Restore; otherwise, if
+    // `PRE_LogsReadError` runs long enough for `FullRestoreSaveHandler`'s
+    // 2.5s timer to write `FullRestoreData`, `FullRestoreService` calls
+    // `SessionService::GetLastSession()` again during `LogsReadError`,
+    // recording a duplicate `ReadLastSessionCommands.Status` sample.
+    command_line->AppendSwitch(
+        ash::switches::kDisableWelcomeRecapForFactoryTest);
 #endif
   }
 
