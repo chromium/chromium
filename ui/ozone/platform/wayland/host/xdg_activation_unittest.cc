@@ -175,6 +175,113 @@ TEST_F(XdgActivationTest, RequestNewTokenFromBubbleUsesToplevelSurface) {
   SetPointerFocusedWindow(nullptr);
 }
 
+// Tests that the most recent press or keyboard focus serial is used: a pointer
+// press newer than the keyboard focus serial, or a wl_keyboard.enter sent after
+// the pointer has left (e.g. after a drag and drop session), even if the
+// pointer enters a window again.
+TEST_F(XdgActivationTest, RequestNewTokenUsesMostRecentSerial) {
+  MockWaylandPlatformWindowDelegate delegate(connection_.get());
+
+  PostToServerAndWait([](wl::TestWaylandServerThread* server) {
+    wl_seat_send_capabilities(
+        server->seat()->resource(),
+        WL_SEAT_CAPABILITY_KEYBOARD | WL_SEAT_CAPABILITY_POINTER);
+  });
+  ASSERT_TRUE(connection_->seat()->keyboard());
+  ASSERT_TRUE(connection_->seat()->pointer());
+
+  window_.reset();
+
+  auto window1 = CreateWaylandWindowWithParams(
+      PlatformWindowType::kWindow, kDefaultBounds, &delegate,
+      gfx::kNullAcceleratedWidget, true /*inactive*/);
+  auto window2 = CreateWaylandWindowWithParams(
+      PlatformWindowType::kWindow, kDefaultBounds, &delegate,
+      gfx::kNullAcceleratedWidget, true /*inactive*/);
+  const auto surface_id1 = window1->root_surface()->get_surface_id();
+  const auto surface_id2 = window2->root_surface()->get_surface_id();
+
+  auto request_token = [&](uint32_t expected_surface_id,
+                           uint32_t expected_serial) {
+    PostToServerAndWait([expected_surface_id,
+                         expected_serial](wl::TestWaylandServerThread* server) {
+      auto* const xdg_activation = server->xdg_activation_v1();
+      auto* const surface =
+          server->GetObject<wl::MockSurface>(expected_surface_id)->resource();
+      EXPECT_CALL(*xdg_activation, TokenSetSerial(_, _, expected_serial, _));
+      EXPECT_CALL(*xdg_activation, TokenSetSurface(_, _, surface));
+      EXPECT_CALL(*xdg_activation, TokenCommit(_, _));
+    });
+    ::testing::StrictMock<
+        base::MockCallback<base::nix::XdgActivationTokenCallback>>
+        callback;
+    EXPECT_CALL(callback, Run(std::string(kMockStaticTestToken)));
+    connection_->xdg_activation()->RequestNewToken(callback.Get());
+    PostToServerAndWait(
+        [](wl::TestWaylandServerThread* server) {
+          auto* const token = server->xdg_activation_v1()->get_token();
+          ASSERT_TRUE(token);
+          xdg_activation_token_v1_send_done(token->resource(),
+                                            kMockStaticTestToken);
+        },
+        true);
+  };
+
+  // `window2` gets keyboard focus, then `window1` gets a pointer press.
+  PostToServerAndWait([surface_id2](wl::TestWaylandServerThread* server) {
+    wl::ScopedWlArray empty({});
+    wl_keyboard_send_enter(
+        server->seat()->keyboard()->resource(), server->GetNextSerial(),
+        server->GetObject<wl::MockSurface>(surface_id2)->resource(),
+        empty.get());
+  });
+  // Serials are ordered by their (mock) receive time.
+  task_environment_.FastForwardBy(base::Milliseconds(1));
+  uint32_t serial = 0;
+  PostToServerAndWait(
+      [surface_id1, &serial](wl::TestWaylandServerThread* server) {
+        auto* const pointer = server->seat()->pointer()->resource();
+        wl_pointer_send_enter(
+            pointer, server->GetNextSerial(),
+            server->GetObject<wl::MockSurface>(surface_id1)->resource(), 0, 0);
+        serial = server->GetNextSerial();
+        wl_pointer_send_button(pointer, serial, server->GetNextTime(), BTN_LEFT,
+                               WL_POINTER_BUTTON_STATE_PRESSED);
+        wl_pointer_send_frame(pointer);
+      });
+  request_token(surface_id1, serial);
+
+  // The pointer leaves and `window2` gets keyboard focus again.
+  task_environment_.FastForwardBy(base::Milliseconds(1));
+  PostToServerAndWait(
+      [surface_id1, surface_id2, &serial](wl::TestWaylandServerThread* server) {
+        auto* const pointer = server->seat()->pointer()->resource();
+        auto* const keyboard = server->seat()->keyboard()->resource();
+        auto* const surface2 =
+            server->GetObject<wl::MockSurface>(surface_id2)->resource();
+        wl_pointer_send_leave(
+            pointer, server->GetNextSerial(),
+            server->GetObject<wl::MockSurface>(surface_id1)->resource());
+        wl_pointer_send_frame(pointer);
+        wl_keyboard_send_leave(keyboard, server->GetNextSerial(), surface2);
+        wl::ScopedWlArray empty({});
+        serial = server->GetNextSerial();
+        wl_keyboard_send_enter(keyboard, serial, surface2, empty.get());
+      });
+  request_token(surface_id2, serial);
+
+  // A later wl_pointer.enter doesn't replace the keyboard focus serial.
+  task_environment_.FastForwardBy(base::Milliseconds(1));
+  PostToServerAndWait([surface_id1](wl::TestWaylandServerThread* server) {
+    auto* const pointer = server->seat()->pointer()->resource();
+    wl_pointer_send_enter(
+        pointer, server->GetNextSerial(),
+        server->GetObject<wl::MockSurface>(surface_id1)->resource(), 0, 0);
+    wl_pointer_send_frame(pointer);
+  });
+  request_token(surface_id2, serial);
+}
+
 class XdgActivationDeferredHideTest : public XdgActivationTest {
  protected:
   void SetUp() override {

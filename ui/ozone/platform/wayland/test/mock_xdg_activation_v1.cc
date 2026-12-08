@@ -15,7 +15,10 @@ namespace {
 void SetSerial(struct wl_client* client,
                struct wl_resource* resource,
                uint32_t serial,
-               struct wl_resource* seat) {}
+               struct wl_resource* seat) {
+  GetUserDataAs<MockXdgActivationTokenV1>(resource)->SetSerial(client, resource,
+                                                               serial, seat);
+}
 
 void SetAppId(struct wl_client* client,
               struct wl_resource* resource,

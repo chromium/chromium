@@ -46,6 +46,11 @@ class MockXdgActivationV1 : public GlobalObject {
                void(struct wl_client* client,
                     struct wl_resource* resource,
                     struct wl_resource* surface));
+  MOCK_METHOD4(TokenSetSerial,
+               void(struct wl_client* client,
+                    struct wl_resource* resource,
+                    uint32_t serial,
+                    struct wl_resource* seat));
 
   MOCK_METHOD2(TokenCommit,
                void(struct wl_client* client, struct wl_resource* resource));
@@ -69,6 +74,13 @@ class MockXdgActivationTokenV1 : public ServerObject {
                   struct wl_resource* resource,
                   struct wl_resource* surface) {
     global_->TokenSetSurface(client, resource, surface);
+  }
+
+  void SetSerial(struct wl_client* client,
+                 struct wl_resource* resource,
+                 uint32_t serial,
+                 struct wl_resource* seat) {
+    global_->TokenSetSerial(client, resource, serial, seat);
   }
 
   void Commit(struct wl_client* client, struct wl_resource* resource) {

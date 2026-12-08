@@ -289,9 +289,11 @@ void WaylandKeyboard::OnEnter(void* data,
                               uint32_t serial,
                               wl_surface* surface,
                               wl_array* keys) {
+  auto* self = static_cast<WaylandKeyboard*>(data);
+  self->connection_->serial_tracker().UpdateSerial(wl::SerialType::kKeyEnter,
+                                                   serial);
   // wl_surface might have been destroyed by this time.
   if (auto* window = wl::RootWindowFromWlSurface(surface)) {
-    auto* self = static_cast<WaylandKeyboard*>(data);
     self->delegate_->OnKeyboardFocusChanged(window, /*focused=*/true);
   }
 }
@@ -303,6 +305,7 @@ void WaylandKeyboard::OnLeave(void* data,
                               wl_surface* surface) {
   // wl_surface might have been destroyed by this time.
   auto* self = static_cast<WaylandKeyboard*>(data);
+  self->connection_->serial_tracker().ResetSerial(wl::SerialType::kKeyEnter);
   if (auto* window = wl::RootWindowFromWlSurface(surface))
     self->delegate_->OnKeyboardFocusChanged(window, /*focused=*/false);
 

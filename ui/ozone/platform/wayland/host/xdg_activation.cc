@@ -204,9 +204,14 @@ void XdgActivation::TokenRequest::InitiateRequest() {
   xdg_activation_token_v1_add_listener(token_.get(), &kXdgActivationListener,
                                        this);
 
+  // The most recent serial is used. Some compositors (e.g. KWin) require it to
+  // be no older than the last user press. Others (e.g. Mutter) reject a pointer
+  // serial once the pointer has left the surface, but accept the serial of a
+  // newer wl_keyboard.enter, e.g. the one sent after a drag and drop session.
+  // wl_pointer.enter serials are not used: Mutter never accepts them.
   auto serial = connection_->serial_tracker().GetSerial(
       {wl::SerialType::kTouchPress, wl::SerialType::kMousePress,
-       wl::SerialType::kMouseEnter, wl::SerialType::kKeyPress});
+       wl::SerialType::kKeyPress, wl::SerialType::kKeyEnter});
   if (serial.has_value()) {
     xdg_activation_token_v1_set_serial(token_.get(), serial->value,
                                        connection_->seat()->wl_object());
@@ -241,6 +246,7 @@ WaylandWindow* XdgActivation::TokenRequest::DetermineRequestor(
         window = window_manager->GetCurrentTouchFocusedWindow();
         break;
       case wl::SerialType::kKeyPress:
+      case wl::SerialType::kKeyEnter:
         window = window_manager->GetCurrentKeyboardFocusedWindow();
         break;
     }

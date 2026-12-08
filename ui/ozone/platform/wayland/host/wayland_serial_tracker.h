@@ -28,7 +28,8 @@ enum class SerialType {
   kMousePress,
   kTouchPress,
   kKeyPress,
-  kMaxValue = kKeyPress
+  kKeyEnter,
+  kMaxValue = kKeyEnter
 };
 
 struct Serial {

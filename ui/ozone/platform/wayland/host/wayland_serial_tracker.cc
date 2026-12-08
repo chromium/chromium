@@ -20,6 +20,7 @@ SerialTracker::SerialTracker()
           {SerialType::kMousePress, std::nullopt},
           {SerialType::kTouchPress, std::nullopt},
           {SerialType::kKeyPress, std::nullopt},
+          {SerialType::kKeyEnter, std::nullopt},
       })) {}
 
 SerialTracker::~SerialTracker() = default;
@@ -59,6 +60,7 @@ void SerialTracker::ClearForTesting() {
   ResetSerial(SerialType::kMousePress);
   ResetSerial(SerialType::kTouchPress);
   ResetSerial(SerialType::kKeyPress);
+  ResetSerial(SerialType::kKeyEnter);
 }
 
 std::string SerialTracker::ToString() const {
@@ -77,6 +79,7 @@ std::string SerialTracker::ToString() const {
   tostring(SerialType::kMousePress, ", mouse_press: ", out);
   tostring(SerialType::kTouchPress, ", touch_press: ", out);
   tostring(SerialType::kKeyPress, ", key_press: ", out);
+  tostring(SerialType::kKeyEnter, ", key_enter: ", out);
   return out.str();
 }
 
