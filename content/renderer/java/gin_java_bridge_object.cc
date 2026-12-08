@@ -65,8 +65,9 @@ GinJavaBridgeObject::GinJavaBridgeObject(
     const base::WeakPtr<GinJavaBridgeDispatcher>& dispatcher,
     GinJavaBridgeDispatcher::ObjectID object_id)
     : dispatcher_(dispatcher), object_id_(object_id), template_cache_(isolate) {
-  dispatcher_->GetRemoteObjectHost()->GetObject(
-      object_id, remote_.BindNewPipeAndPassReceiver());
+  mojom::GinJavaBridgeHost* host = dispatcher_->GetRemoteObjectHost();
+  CHECK(host);
+  host->GetObject(object_id, remote_.BindNewPipeAndPassReceiver());
 }
 
 GinJavaBridgeObject::~GinJavaBridgeObject() = default;

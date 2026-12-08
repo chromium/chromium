@@ -26,10 +26,13 @@
 #include "content/public/browser/global_routing_id.h"
 #include "content/public/browser/web_contents_observer.h"
 #include "mojo/public/cpp/bindings/associated_remote.h"
+#include "mojo/public/cpp/bindings/pending_receiver.h"
 #include "mojo/public/cpp/bindings/receiver_set.h"
+#include "third_party/blink/public/common/tokens/tokens.h"
 
 namespace content {
 
+class RenderFrameHost;
 class WebContentsImpl;
 
 // This class handles injecting Java objects into a single WebContents /
@@ -67,6 +70,7 @@ class CONTENT_EXPORT GinJavaBridgeDispatcherHost
   // WebContentsObserver
   void RenderFrameCreated(RenderFrameHost* render_frame_host) override;
   void RenderFrameDeleted(RenderFrameHost* render_frame_host) override;
+  void ReadyToCommitNavigation(NavigationHandle* navigation_handle) override;
   void WebContentsDestroyed() override;
   void PrimaryMainDocumentElementAvailable() override;
 
@@ -115,6 +119,9 @@ class CONTENT_EXPORT GinJavaBridgeDispatcherHost
   void ObjectDisconnected();
 
   // Run on the UI thread.
+  void SendHostForDocument(RenderFrameHost* frame_host,
+                           const blink::DocumentToken& document_token);
+  void EnsureHostForCurrentDocument(RenderFrameHost* frame_host);
   mojom::GinJavaBridge* GetJavaBridge(RenderFrameHost* frame_host,
                                       bool should_create);
 

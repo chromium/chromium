@@ -6,6 +6,7 @@ module content.mojom;
 
 import "components/origin_matcher/origin_matcher.mojom";
 import "mojo/public/mojom/base/values.mojom";
+import "third_party/blink/public/mojom/tokens/tokens.mojom";
 
 // Descriptive errors raised by the gin java bridge.
 enum GinJavaBridgeError {
@@ -32,8 +33,13 @@ interface GinJavaBridge {
   // Sent from browser to renderer to remove a Java object with the given name.
   RemoveNamedObject(string name);
 
-  // Sets the associated GinJavaBridgeHost object.
-  SetHost(pending_remote<GinJavaBridgeHost> host);
+  // Sent from browser to renderer to bind the GinJavaBridgeHost for the
+  // document identified by `document_token`. Pushed eagerly by the browser
+  // before the document executes script (at frame creation or navigation
+  // commit) so the renderer communicates directly with JavaBridgeThread without
+  // blocking on the browser UI thread.
+  SetHost(blink.mojom.DocumentToken document_token,
+          pending_remote<GinJavaBridgeHost> host);
 };
 
 // Implemented in the process hosting the remote object. Allows methods to be
@@ -67,8 +73,8 @@ interface GinJavaBridgeRemoteObject {
     (GinJavaBridgeError error_code, mojo_base.mojom.ListValue result);
 };
 
-// Implemented in the process hosting the remote objects. Allows access to an
-// object graph.
+// Implemented in the browser process on JavaBridgeThread and pushed per
+// document via GinJavaBridge.SetHost. Allows access to an object graph.
 // TODO(crbug.com/40554401): This class mirrors `blink.mojom.RemoteObjectHost`
 // and should be removed once crbug.com/794320 is complete.
 interface GinJavaBridgeHost {

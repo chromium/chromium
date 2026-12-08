@@ -4,6 +4,8 @@
 
 #include "content/renderer/java/gin_java_bridge_dispatcher.h"
 
+#include <algorithm>
+#include <iterator>
 #include <utility>
 
 #include "base/auto_reset.h"
@@ -14,7 +16,7 @@
 #include "content/public/common/isolated_world_ids.h"
 #include "content/public/renderer/render_frame.h"
 #include "content/renderer/java/gin_java_bridge_object.h"
-#include "third_party/blink/public/platform/browser_interface_broker_proxy.h"
+#include "third_party/blink/public/web/web_document.h"
 #include "third_party/blink/public/web/web_local_frame.h"
 #include "third_party/blink/public/web/web_view.h"
 #include "url/origin.h"
@@ -23,9 +25,47 @@
 namespace content {
 
 GinJavaBridgeDispatcher::GinJavaBridgeDispatcher(RenderFrame* render_frame)
-    : RenderFrameObserver(render_frame) {}
+    : RenderFrameObserver(render_frame) {
+  if (render_frame && render_frame->GetWebFrame()) {
+    blink::WebDocument document = render_frame->GetWebFrame()->GetDocument();
+    if (!document.IsNull()) {
+      current_document_token_ = document.Token();
+    }
+  }
+}
 
 GinJavaBridgeDispatcher::~GinJavaBridgeDispatcher() = default;
+
+void GinJavaBridgeDispatcher::DidCreateNewDocument() {
+  if (!render_frame() || !render_frame()->GetWebFrame()) {
+    return;
+  }
+  blink::WebDocument document = render_frame()->GetWebFrame()->GetDocument();
+  if (document.IsNull()) {
+    return;
+  }
+  const blink::DocumentToken current_token = document.Token();
+  const bool token_changed = current_document_token_ != current_token;
+  current_document_token_ = current_token;
+  for (auto it = pending_hosts_.begin(); it != pending_hosts_.end(); ++it) {
+    if (it->first == current_token) {
+      // Earlier entries were pushed for previous documents or aborted commits
+      // on this frame and can no longer commit. Keep `it` until a script
+      // context activates it so script-less or JS-disabled navigations still
+      // drop stale hosts promptly.
+      pending_hosts_.erase(pending_hosts_.begin(), it);
+      return;
+    }
+  }
+  // `SetHost` and `CommitNavigation` are channel-associated, so any unmatched
+  // entries that arrived before a genuinely new DocumentToken committed can no
+  // longer commit. Only clear when the token actually changed so a renderer-
+  // local same-token document replacement (e.g. sync about:blank, javascript:
+  // URL, or XSLT) cannot drop an already-queued future commit's host.
+  if (token_changed) {
+    pending_hosts_.clear();
+  }
+}
 
 void GinJavaBridgeDispatcher::DidClearWindowObject() {
   // Accessing window object when adding properties to it may trigger
@@ -34,10 +74,7 @@ void GinJavaBridgeDispatcher::DidClearWindowObject() {
     return;
   }
   base::AutoReset<bool> flag_entry(&inside_did_clear_window_object_, true);
-  if (!named_objects_.empty()) {
-    // Ensure we have a `remote_` if we have named objects.
-    CHECK(remote_);
-  }
+  ActivatePendingHostForCurrentDocument();
 
   // Clear the template cache of any existing objects to break reference
   // cycles holding the old V8 context and window alive.
@@ -45,6 +82,10 @@ void GinJavaBridgeDispatcher::DidClearWindowObject() {
     if (object) {
       object->ClearTemplateCache();
     }
+  }
+
+  if (!remote_) {
+    return;
   }
 
   for (NamedObjectMap::const_iterator iter = named_objects_.begin();
@@ -70,7 +111,7 @@ void GinJavaBridgeDispatcher::DidClearWindowObject() {
       if (object) {
         objects_.emplace(iter->second.object_id, object);
       } else {
-        GetRemoteObjectHost()->ObjectWrapperDeleted(iter->second.object_id);
+        remote_->ObjectWrapperDeleted(iter->second.object_id);
       }
     }
   }
@@ -96,6 +137,24 @@ void GinJavaBridgeDispatcher::WillReleaseScriptContext(
       }
     }
     objects_.clear();
+    if (remote_ && remote_token_) {
+      // Preserve the host across renderer-local same-DocumentToken document
+      // replacements (e.g. javascript: URL returning a string, or XSLT) that
+      // release the main-world script context without firing a browser
+      // ReadyToCommitNavigation. DidCreateNewDocument() drops this stashed
+      // entry if a new DocumentToken commits instead, and OnDestruct() drops
+      // it if the frame is torn down.
+      bool already_pending = std::ranges::any_of(
+          pending_hosts_, [token = *remote_token_](const auto& entry) {
+            return entry.first == token;
+          });
+      if (!already_pending) {
+        pending_hosts_.emplace(pending_hosts_.begin(), *remote_token_,
+                               remote_.Unbind());
+      }
+    }
+    remote_.reset();
+    remote_token_.reset();
   }
 }
 
@@ -103,8 +162,6 @@ void GinJavaBridgeDispatcher::AddNamedObject(
     const std::string& name,
     ObjectID object_id,
     const origin_matcher::OriginMatcher& matcher) {
-  // We should already have received the `remote_` via the SetHost method.
-  CHECK(remote_);
   // Added objects only become available after page reload, so here they
   // are only added into the internal map.
   named_objects_.try_emplace(name, object_id, matcher);
@@ -118,16 +175,25 @@ void GinJavaBridgeDispatcher::RemoveNamedObject(const std::string& name) {
 }
 
 void GinJavaBridgeDispatcher::SetHost(
+    const blink::DocumentToken& document_token,
     mojo::PendingRemote<mojom::GinJavaBridgeHost> host) {
-  CHECK(!remote_);
-  CHECK(named_objects_.empty());
-  remote_.Bind(std::move(host));
+  for (auto& [pending_token, pending_host] : pending_hosts_) {
+    if (pending_token == document_token) {
+      pending_host = std::move(host);
+      return;
+    }
+  }
+  pending_hosts_.emplace_back(document_token, std::move(host));
 }
 
 GinJavaBridgeObject* GinJavaBridgeDispatcher::GetObject(ObjectID object_id) {
   auto it = objects_.find(object_id);
   if (it != objects_.end()) {
     return it->second.Get();
+  }
+
+  if (!GetRemoteObjectHost()) {
+    return nullptr;
   }
 
   GinJavaBridgeObject* object = GinJavaBridgeObject::InjectAnonymous(
@@ -148,18 +214,54 @@ void GinJavaBridgeDispatcher::OnGinJavaBridgeObjectDeleted(
   }
   objects_.erase(it);
 
-  GetRemoteObjectHost()->ObjectWrapperDeleted(object_id);
+  if (remote_) {
+    remote_->ObjectWrapperDeleted(object_id);
+  }
 }
 
 void GinJavaBridgeDispatcher::OnDestruct() {
-  // This is a self owned receiver.
+  // This is a self-owned associated receiver, so do not delete `this`; tear
+  // down held wrappers and host pipes immediately instead of waiting for the
+  // mojom::GinJavaBridge pipe to disconnect asynchronously.
+  weak_ptr_factory_.InvalidateWeakPtrs();
+  for (const auto& [id, object] : objects_) {
+    if (object) {
+      object->Detach();
+    }
+  }
+  objects_.clear();
+  pending_hosts_.clear();
+  remote_.reset();
+  remote_token_.reset();
+}
+
+void GinJavaBridgeDispatcher::ActivatePendingHostForCurrentDocument() {
+  if (pending_hosts_.empty() || !render_frame() ||
+      !render_frame()->GetWebFrame()) {
+    return;
+  }
+  blink::WebDocument document = render_frame()->GetWebFrame()->GetDocument();
+  if (document.IsNull()) {
+    return;
+  }
+  const blink::DocumentToken current_token = document.Token();
+  for (auto it = pending_hosts_.begin(); it != pending_hosts_.end(); ++it) {
+    if (it->first == current_token) {
+      remote_.reset();
+      remote_.Bind(std::move(it->second));
+      remote_token_ = current_token;
+      current_document_token_ = current_token;
+      // Earlier entries were pushed for previous documents or aborted commits
+      // on this frame and can no longer commit.
+      pending_hosts_.erase(pending_hosts_.begin(), std::next(it));
+      return;
+    }
+  }
 }
 
 mojom::GinJavaBridgeHost* GinJavaBridgeDispatcher::GetRemoteObjectHost() {
-  // Remote should always be sent because it is the first method sent to
-  // this object.
-  CHECK(remote_);
-  return remote_.get();
+  ActivatePendingHostForCurrentDocument();
+  return remote_ ? remote_.get() : nullptr;
 }
 
 }  // namespace content

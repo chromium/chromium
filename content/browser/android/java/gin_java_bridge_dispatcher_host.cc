@@ -15,13 +15,17 @@
 #include "content/browser/android/java/gin_java_bound_object_delegate.h"
 #include "content/browser/android/java/java_bridge_thread.h"
 #include "content/browser/renderer_host/agent_scheduling_group_host.h"
+#include "content/browser/renderer_host/navigation_request.h"
+#include "content/browser/renderer_host/render_frame_host_impl.h"
 #include "content/browser/web_contents/web_contents_impl.h"
 #include "content/common/android/gin_java_bridge_value.h"
 #include "content/public/browser/browser_thread.h"
+#include "content/public/browser/navigation_handle.h"
 #include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/render_process_host.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/common/content_features.h"
+#include "mojo/public/cpp/bindings/pending_remote.h"
 #include "third_party/jni_zero/jni_zero.h"
 
 #if !BUILDFLAG(IS_ANDROID)
@@ -45,7 +49,39 @@ GinJavaBridgeDispatcherHost::GinJavaBridgeDispatcherHost(
   CHECK(!retained_object_set.is_null(), base::NotFatalUntil::M159);
 }
 
-GinJavaBridgeDispatcherHost::~GinJavaBridgeDispatcherHost() {
+GinJavaBridgeDispatcherHost::~GinJavaBridgeDispatcherHost() = default;
+
+void GinJavaBridgeDispatcherHost::SendHostForDocument(
+    RenderFrameHost* frame_host,
+    const blink::DocumentToken& document_token) {
+  CHECK_CURRENTLY_ON(BrowserThread::UI);
+  mojo::PendingRemote<mojom::GinJavaBridgeHost> host_remote;
+  JavaBridgeThread::GetTaskRunner()->PostTask(
+      FROM_HERE,
+      base::BindOnce(
+          &GinJavaBridgeDispatcherHost::BindNewHostOnBackgroundThread,
+          scoped_refptr<GinJavaBridgeDispatcherHost>(this),
+          frame_host->GetGlobalId(),
+          host_remote.InitWithNewPipeAndPassReceiver()));
+  GetJavaBridge(frame_host, /*should_create=*/true)
+      ->SetHost(document_token, std::move(host_remote));
+}
+
+void GinJavaBridgeDispatcherHost::EnsureHostForCurrentDocument(
+    RenderFrameHost* frame_host) {
+  CHECK_CURRENTLY_ON(BrowserThread::UI);
+  auto* rfhi = static_cast<RenderFrameHostImpl*>(frame_host);
+  // Speculative and pending-commit RenderFrameHosts do not have a committed
+  // DocumentToken yet; they receive their host in ReadyToCommitNavigation().
+  if (named_objects_.empty() || !frame_host->IsRenderFrameLive() ||
+      rfhi->IsPendingDeletion() ||
+      rfhi->lifecycle_state() ==
+          RenderFrameHostImpl::LifecycleStateImpl::kSpeculative ||
+      rfhi->lifecycle_state() ==
+          RenderFrameHostImpl::LifecycleStateImpl::kPendingCommit) {
+    return;
+  }
+  SendHostForDocument(frame_host, frame_host->GetDocumentToken());
 }
 
 void GinJavaBridgeDispatcherHost::BindNewHostOnBackgroundThread(
@@ -82,14 +118,6 @@ mojom::GinJavaBridge* GinJavaBridgeDispatcherHost::GetJavaBridge(
         base::BindOnce(&GinJavaBridgeDispatcherHost::RemoteDisconnected,
                        base::Unretained(this), routing_id));
 
-    mojo::PendingReceiver<mojom::GinJavaBridgeHost> host_receiver;
-    bound_remote->SetHost(host_receiver.InitWithNewPipeAndPassRemote());
-    JavaBridgeThread::GetTaskRunner()->PostTask(
-        FROM_HERE,
-        base::BindOnce(
-            &GinJavaBridgeDispatcherHost::BindNewHostOnBackgroundThread, this,
-            routing_id, std::move(host_receiver)));
-
     // Initialize with all the current named objects.
     for (auto& object : named_objects_) {
       bound_remote->AddNamedObject(object.first, object.second.object_id,
@@ -104,13 +132,6 @@ mojom::GinJavaBridge* GinJavaBridgeDispatcherHost::GetJavaBridge(
 void GinJavaBridgeDispatcherHost::RemoteDisconnected(
     const content::GlobalRenderFrameHostId& routing_id) {
   remotes_.erase(routing_id);
-
-  auto* frame_host = RenderFrameHost::FromID(routing_id);
-  // If the RenderHost is still alive try to reconnect.
-  if (frame_host && frame_host->IsRenderFrameLive()) {
-    LOG(ERROR) << "Reconnecting to RenderFrame";
-    GetJavaBridge(frame_host, true);
-  }
 }
 
 WebContentsImpl* GinJavaBridgeDispatcherHost::web_contents() const {
@@ -125,12 +146,27 @@ void GinJavaBridgeDispatcherHost::RenderFrameCreated(
   }
 
   GetJavaBridge(render_frame_host, /*should_create=*/true);
-  // Named objects will be sent in GetJavaBridge when it is first connected.
+  EnsureHostForCurrentDocument(render_frame_host);
 }
 
 void GinJavaBridgeDispatcherHost::RenderFrameDeleted(
     RenderFrameHost* render_frame_host) {
   remotes_.erase(render_frame_host->GetGlobalId());
+}
+
+void GinJavaBridgeDispatcherHost::ReadyToCommitNavigation(
+    NavigationHandle* navigation_handle) {
+  CHECK_CURRENTLY_ON(BrowserThread::UI);
+  auto* navigation_request = NavigationRequest::From(navigation_handle);
+  if (navigation_request->IsSameDocument() ||
+      navigation_request->IsPageActivation()) {
+    return;
+  }
+  RenderFrameHost* frame_host = navigation_request->GetRenderFrameHost();
+  if (named_objects_.empty() || !frame_host->IsRenderFrameLive()) {
+    return;
+  }
+  SendHostForDocument(frame_host, navigation_request->GetDocumentToken());
 }
 
 void GinJavaBridgeDispatcherHost::WebContentsDestroyed() {
@@ -226,6 +262,7 @@ void GinJavaBridgeDispatcherHost::AddNamedObject(
     }
   }
 
+  const bool was_empty = named_objects_.empty();
   if (iter != named_objects_.end()) {
     RemoveNamedObject(iter->first);
   }
@@ -241,7 +278,7 @@ void GinJavaBridgeDispatcherHost::AddNamedObject(
   web_contents()
       ->GetPrimaryMainFrame()
       ->ForEachRenderFrameHostImplIncludingSpeculative(
-          [&name, object_id, &matcher,
+          [&name, object_id, &matcher, was_empty,
            this](RenderFrameHostImpl* render_frame_host) {
             if (!render_frame_host->IsRenderFrameLive()) {
               return;
@@ -249,6 +286,9 @@ void GinJavaBridgeDispatcherHost::AddNamedObject(
 
             GetJavaBridge(render_frame_host, /*should_create=*/true)
                 ->AddNamedObject(name, object_id, matcher);
+            if (was_empty) {
+              EnsureHostForCurrentDocument(render_frame_host);
+            }
           });
 }
 

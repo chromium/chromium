@@ -1329,4 +1329,37 @@ public class JavaBridgeBasicsTest {
         callback.waitForResult();
         Assert.assertEquals("\"undefined\"", result[0]);
     }
+
+    @Test
+    @SmallTest
+    @Feature({"AndroidWebView", "Android-JavaBridge"})
+    public void testJavascriptUrlDocumentReplacementPreservesInjectedObject() throws Throwable {
+        // Set a property on window to verify the replacement document gets a fresh Window/context.
+        mActivityTestRule.executeJavaScript("window.beforeReplacement = true;");
+        Assert.assertEquals(
+                "true", executeJavaScriptAndGetStringResult("String(window.beforeReplacement)"));
+
+        // A javascript: URL returning a string replaces the document in Blink while keeping the
+        // same DocumentToken (without firing browser ReadyToCommitNavigation).
+        InstrumentationRegistry.getInstrumentation()
+                .runOnMainSync(
+                        () ->
+                                mActivityTestRule
+                                        .getWebContents()
+                                        .getNavigationController()
+                                        .loadUrl(
+                                                new LoadUrlParams(
+                                                        "javascript:'<html><body>"
+                                                                + "<div id=\"marker\">replaced"
+                                                                + "</div><script>"
+                                                                + "testController.setStringValue("
+                                                                + "document.getElementById("
+                                                                + "\"marker\").textContent);"
+                                                                + "</script></body></html>'")));
+        Assert.assertEquals("replaced", mTestController.waitForStringValue());
+        Assert.assertEquals(
+                "undefined",
+                executeJavaScriptAndGetStringResult("typeof window.beforeReplacement"));
+        Assert.assertEquals("object", executeJavaScriptAndGetStringResult("typeof testController"));
+    }
 }
