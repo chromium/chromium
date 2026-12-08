@@ -73,9 +73,12 @@ class SessionController {
     // after that. Low volume is reported at most once per session, when the
     // model speaks.
     virtual void OnSpeakerVolumeWarning(SpeakerVolumeWarning warning) {}
-    // The get_pointer tool told the model that the user is pointing at
-    // `points`, in DIPs relative to the top left of the voice-focused
-    // contents.
+    // The user is taken to be pointing at `points`, in DIPs relative to the
+    // top left of the voice-focused contents. Reported when the get_pointer
+    // tool tells the model so. With speech capture, a point that comes from a
+    // word such as "this" is reported when the word is heard instead, whether
+    // or not the tool later answers with it. A report adds to those before
+    // it: a view that marks the points keeps the marks that it is showing.
     virtual void OnPointerLocationsReported(
         base::span<const gfx::Point> points) {}
     // The active tab transitioned to a restricted page that TTC cannot read or

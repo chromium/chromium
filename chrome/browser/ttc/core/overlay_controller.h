@@ -63,9 +63,10 @@ class OverlayController : public BrowserCollectionObserver,
 
   void ApplyUiState(UiState ui_state);
 
-  // Briefly marks `points` on the page, so that the user sees where the
-  // get_pointer tool took them to be pointing. They are in DIPs relative to
-  // the top left of the active tab's contents in the window the views are in.
+  // Briefly marks `points` on the page, so that the user sees where they are
+  // taken to be pointing. They are in DIPs relative to the top left of the
+  // active tab's contents in the window the views are in. The marks add to
+  // those of earlier calls that are still showing.
   void ShowPointerMarks(base::span<const gfx::Point> points);
 
   // Shows a confirmation prompt pinned to `args.tab` if that tab is active
@@ -135,8 +136,8 @@ class OverlayController : public BrowserCollectionObserver,
   base::CallbackListSubscription tab_will_detach_subscription_;
   base::CallbackListSubscription tab_will_discard_subscription_;
 
-  // The marks of the latest ShowPointerMarks() call, in `anchored_browser_`.
-  // They may have faded out.
+  // The marks that ShowPointerMarks() made, in `anchored_browser_`. Its next
+  // call drops those that have faded out.
   std::vector<std::unique_ptr<views::Widget>> pointer_marks_;
 
   // Fullscreen changes of `anchored_browser_`.

@@ -42,6 +42,7 @@ class WebContents;
 
 namespace gfx {
 class Point;
+class PointF;
 }  // namespace gfx
 
 namespace ttc {
@@ -119,8 +120,8 @@ class SessionControllerImpl : public SessionController,
   // session. Must be called before acting.
   void EnsureActorTaskCreated();
 
-  // Tells observers where the get_pointer tool reported the user to be
-  // pointing. See Observer::OnPointerLocationsReported().
+  // Tells observers where the user is taken to be pointing. See
+  // Observer::OnPointerLocationsReported().
   void NotifyPointerLocationsReported(base::span<const gfx::Point> points);
 
 #if BUILDFLAG(ENABLE_TTC_DEBUG_TOOLS)
@@ -176,6 +177,10 @@ class SessionControllerImpl : public SessionController,
   // Passes the transcripts of the current exchange on to observers.
   void NotifyTranscriptsUpdated();
   void MaybeStartSpeechMonitor();
+
+  // Called when `pointer_snapshot_cache_` starts the capture for a word that
+  // was spoken with the pointer at `point`.
+  void OnPointerSnapshotCaptureStarted(const gfx::PointF& point);
 
   // Safe because TtcKeyedService owns this object and outlives it. Gets
   // assigned on construction.

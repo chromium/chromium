@@ -21,6 +21,7 @@
 #include "base/functional/callback.h"
 #include "base/location.h"
 #include "base/run_loop.h"
+#include "base/scoped_observation.h"
 #include "base/strings/strcat.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/synchronization/waitable_event.h"
@@ -3341,20 +3342,24 @@ class ToolControllerGetPointerBrowserTest : public ToolControllerBrowserTest {
   base::test::ScopedFeatureList scoped_feature_list_;
 };
 
-// Records the points that the get_pointer tool reports to the session's
-// observers.
+// Records the points that are reported to the session's observers as where
+// the user is pointing.
 class PointerLocationsObserver : public SessionController::Observer {
  public:
+  // The points of the latest report.
   const std::vector<gfx::Point>& points() const { return points_; }
+  int report_count() const { return report_count_; }
 
   // SessionController::Observer:
   void OnPointerLocationsReported(
       base::span<const gfx::Point> points) override {
     points_.assign(points.begin(), points.end());
+    ++report_count_;
   }
 
  private:
   std::vector<gfx::Point> points_;
+  int report_count_ = 0;
 };
 
 IN_PROC_BROWSER_TEST_F(ToolControllerGetPointerBrowserTest,
@@ -3759,6 +3764,52 @@ IN_PROC_BROWSER_TEST_F(ToolControllerGetPointerSpeechCaptureBrowserTest,
   histograms.ExpectTotalCount("Actor.Tools.GetPointer.CaptureLatency", 0);
 }
 
+// The session's observers are told where a word points when it is heard, for
+// the UI to show, and not a second time when get_pointer answers with it.
+IN_PROC_BROWSER_TEST_F(ToolControllerGetPointerSpeechCaptureBrowserTest,
+                       ReportsWordLocationWhenHeard) {
+  raw_ptr<FakeSpeechSource> source = nullptr;
+  SessionControllerImpl* controller = StartSpeechSession(&source);
+  ASSERT_TRUE(controller);
+  ASSERT_TRUE(source);
+  PointerLocationsObserver observer;
+  base::ScopedObservation<SessionController, SessionController::Observer>
+      observation(&observer);
+  observation.Observe(controller);
+
+  const std::optional<gfx::Point> left = ElementCenterDip("#left");
+  const std::optional<gfx::Point> right = ElementCenterDip("#right");
+  ASSERT_TRUE(left);
+  ASSERT_TRUE(right);
+
+  // Between pixels, as an interpolated position is.
+  controller->pointer_tracker()->SetLocationOverride(
+      gfx::PointF(left->x() + 0.4f, left->y() + 0.6f));
+  source->EmitHypothesis("what is this");
+  ASSERT_TRUE(
+      base::test::RunUntil([&]() { return observer.report_count() == 1; }));
+  EXPECT_THAT(observer.points(),
+              testing::ElementsAre(gfx::Point(left->x(), left->y() + 1)));
+  ASSERT_TRUE(WaitForSnapshots(*controller->pointer_snapshot_cache(), 1u));
+
+  // Where the pointer is when the tool runs is not reported.
+  SetPointerLocation(*controller, *right);
+  base::test::TestFuture<ToolResponse> future;
+  CallGetPointer(*controller, future);
+  ToolResponse response = future.Take();
+  ASSERT_TRUE(response.Ok());
+  const base::ListValue* points = response.GetResult().FindList("points");
+  ASSERT_TRUE(points);
+  ASSERT_EQ(points->size(), 1u);
+  const base::DictValue& point = points->front().GetDict();
+  EXPECT_EQ(point.FindStr("kind"), "word");
+  EXPECT_EQ(observer.report_count(), 1);
+  // The point that was reported is the one that the tool answers with.
+  ASSERT_EQ(observer.points().size(), 1u);
+  EXPECT_EQ(point.FindInt("x"), observer.points()[0].x());
+  EXPECT_EQ(point.FindInt("y"), observer.points()[0].y());
+}
+
 // Multiple deictic words in one turn are returned in spoken order with a
 // stacked image and no single crop_region.
 IN_PROC_BROWSER_TEST_F(ToolControllerGetPointerSpeechCaptureBrowserTest,
@@ -3773,19 +3824,31 @@ IN_PROC_BROWSER_TEST_F(ToolControllerGetPointerSpeechCaptureBrowserTest,
   ASSERT_TRUE(left);
   ASSERT_TRUE(right);
 
+  PointerLocationsObserver observer;
+  base::ScopedObservation<SessionController, SessionController::Observer>
+      observation(&observer);
+  observation.Observe(controller);
+
+  // Each word is reported to the observers when it is heard.
   SetPointerLocation(*controller, *left);
   source->EmitHypothesis("compare this");
   ASSERT_TRUE(WaitForSnapshots(*controller->pointer_snapshot_cache(), 1u));
+  EXPECT_EQ(observer.report_count(), 1);
+  EXPECT_THAT(observer.points(), testing::ElementsAre(*left));
 
   SetPointerLocation(*controller, *right);
   source->EmitHypothesis("compare this with that");
   ASSERT_TRUE(WaitForSnapshots(*controller->pointer_snapshot_cache(), 2u));
+  EXPECT_EQ(observer.report_count(), 2);
+  EXPECT_THAT(observer.points(), testing::ElementsAre(*right));
 
   base::HistogramTester histograms;
   base::test::TestFuture<ToolResponse> future;
   CallGetPointer(*controller, future);
   ToolResponse response = future.Take();
   ASSERT_TRUE(response.Ok());
+  // The tool's answer reports neither word again.
+  EXPECT_EQ(observer.report_count(), 2);
 
   const base::DictValue& result = response.GetResult();
   EXPECT_FALSE(result.contains("crop_region"));
@@ -3815,10 +3878,16 @@ IN_PROC_BROWSER_TEST_F(ToolControllerGetPointerSpeechCaptureBrowserTest,
   const std::optional<gfx::Point> right = ElementCenterDip("#right");
   ASSERT_TRUE(left);
   ASSERT_TRUE(right);
+  PointerLocationsObserver observer;
+  base::ScopedObservation<SessionController, SessionController::Observer>
+      observation(&observer);
+  observation.Observe(controller);
 
   SetPointerLocation(*controller, *left);
   source->EmitHypothesis("what is this");
   ASSERT_TRUE(WaitForSnapshots(*controller->pointer_snapshot_cache(), 1u));
+  EXPECT_EQ(observer.report_count(), 1);
+  EXPECT_THAT(observer.points(), testing::ElementsAre(*left));
 
   source->EmitHypothesis("what is the");
   EXPECT_EQ(controller->pointer_snapshot_cache()->snapshot_count_for_testing(),
@@ -3830,6 +3899,10 @@ IN_PROC_BROWSER_TEST_F(ToolControllerGetPointerSpeechCaptureBrowserTest,
   CallGetPointer(*controller, future);
   ToolResponse response = future.Take();
   ASSERT_TRUE(response.Ok());
+  // The word was reported when it was heard. The tool answers with where the
+  // pointer is now, and reports that.
+  EXPECT_EQ(observer.report_count(), 2);
+  EXPECT_THAT(observer.points(), testing::ElementsAre(*right));
 
   const base::ListValue* points = response.GetResult().FindList("points");
   ASSERT_TRUE(points);

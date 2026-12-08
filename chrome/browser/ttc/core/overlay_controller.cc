@@ -155,7 +155,10 @@ void OverlayController::ApplyUiState(UiState ui_state) {
 }
 
 void OverlayController::ShowPointerMarks(base::span<const gfx::Point> points) {
-  pointer_marks_.clear();
+  // A mark hides its window once it has faded out.
+  std::erase_if(pointer_marks_, [](const std::unique_ptr<views::Widget>& mark) {
+    return !mark->IsVisible();
+  });
   tabs::TabInterface* tab =
       anchored_browser_ ? anchored_browser_->GetActiveTabInterface() : nullptr;
   if (!tab) {

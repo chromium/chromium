@@ -19,12 +19,11 @@ class Widget;
 
 namespace ttc {
 
-// Briefly shows a ring where the get_pointer tool took the user to be
-// pointing, so that they can see what the model's answer is about: around
-// `center`, in screen coordinates, on top of `parent`. The ring fades out by
-// itself, and takes neither input nor focus, so that it never gets between the
-// user and the page. Returns the window the ring is in, which is hidden once
-// the ring has faded out.
+// Briefly shows a ring where the user is taken to be pointing, so that they
+// can see where that is: around `center`, in screen coordinates, on top of
+// `parent`. The ring fades out by itself, and takes neither input nor focus,
+// so that it never gets between the user and the page. Returns the window the
+// ring is in, which is hidden once the ring has faded out.
 std::unique_ptr<views::Widget> ShowPointerMark(gfx::NativeView parent,
                                                const gfx::Point& center);
 

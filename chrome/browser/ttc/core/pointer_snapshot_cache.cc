@@ -22,6 +22,7 @@
 #include "content/public/browser/page.h"
 #include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/web_contents.h"
+#include "ui/gfx/geometry/point_f.h"
 #include "url/gurl.h"
 
 namespace ttc {
@@ -94,6 +95,11 @@ void PointerSnapshotCache::SetWebContents(content::WebContents* web_contents) {
   // runs after them.
   Observe(web_contents);
   Clear();
+}
+
+void PointerSnapshotCache::SetCaptureStartedCallback(
+    CaptureStartedCallback callback) {
+  capture_started_callback_ = std::move(callback);
 }
 
 void PointerSnapshotCache::OnWordDetected(uint64_t slot_id,
@@ -303,10 +309,24 @@ void PointerSnapshotCache::OnPageChecked(
     MaybeFlushPendingTakes();
     return;
   }
+  const gfx::PointF point = target.point;
+  const base::WeakPtr<PointerSnapshotCache> weak_this =
+      capture_weak_factory_.GetWeakPtr();
   capture_callback_.Run(
       web_contents(), std::move(target),
-      base::BindOnce(&PointerSnapshotCache::OnSnapshotCaptured,
-                     capture_weak_factory_.GetWeakPtr(), slot_id));
+      base::BindOnce(&PointerSnapshotCache::OnSnapshotCaptured, weak_this,
+                     slot_id));
+  // The capture can fail before Run() returns, e.g. for a tab that has
+  // crashed. That drops the entry, and can answer a waiting TakeSnapshots()
+  // caller, whose callback may destroy the cache.
+  if (!weak_this ||
+      !std::ranges::contains(entries_, slot_id, &Entry::slot_id)) {
+    return;
+  }
+  // Run last: the callback is the owner's code.
+  if (capture_started_callback_) {
+    capture_started_callback_.Run(point);
+  }
 }
 
 void PointerSnapshotCache::OnSnapshotCaptured(

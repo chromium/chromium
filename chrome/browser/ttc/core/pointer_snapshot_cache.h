@@ -33,6 +33,10 @@ class Page;
 class WebContents;
 }  // namespace content
 
+namespace gfx {
+class PointF;
+}  // namespace gfx
+
 namespace ttc {
 
 class PointerTracker;
@@ -63,6 +67,9 @@ class PointerSnapshotCache : public content::WebContentsObserver {
       content::WebContents*,
       actor::PointerSnapshotTarget,
       actor::PointerSnapshotCapturer::SnapshotCallback)>;
+  // Takes where the pointer was when a word was spoken, in root-widget DIPs.
+  using CaptureStartedCallback =
+      base::RepeatingCallback<void(const gfx::PointF&)>;
 
   // Production constructor. `pointer_tracker` must outlive this cache.
   // `enterprise_policy_checker` may be null and must outlive this cache if
@@ -89,6 +96,11 @@ class PointerSnapshotCache : public content::WebContentsObserver {
   // Switches the observed tab. Clears any cached or pending snapshots if the
   // WebContents changed.
   void SetWebContents(content::WebContents* web_contents);
+
+  // Has `callback` run each time the capture for a word starts, which is as
+  // soon as the page is found to be one that may be captured. It does not run
+  // for a word that gets no capture, or whose capture fails at once.
+  void SetCaptureStartedCallback(CaptureStartedCallback callback);
 
   // Called when a deictic word is detected at `word_time`. Starts a capture of
   // where the pointer was then, if it was over the page. Ignored while a
@@ -188,6 +200,7 @@ class PointerSnapshotCache : public content::WebContentsObserver {
   PageCheckCallback page_check_callback_;
   CaptureCallback capture_callback_;
   base::RepeatingClosure cancel_captures_callback_;
+  CaptureStartedCallback capture_started_callback_;
 
   // In the order the words were detected. That is the order they were spoken
   // in, unless a revised hypothesis adds a word before one already detected.

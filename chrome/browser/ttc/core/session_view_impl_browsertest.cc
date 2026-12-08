@@ -137,7 +137,8 @@ class SessionViewImplBrowserTest : public TtcInteractiveBrowserTestBase {
         .NotifyPointerLocationsReported(points);
   }
 
-  // The marks of the points reported last.
+  // The marks of the points reported, less those that had faded out when
+  // points were last reported.
   const std::vector<std::unique_ptr<views::Widget>>& GetPointerMarks() {
     auto& controller =
         static_cast<SessionControllerImpl&>(session_controller());
@@ -437,6 +438,39 @@ IN_PROC_BROWSER_TEST_F(SessionViewImplPointerMarkBrowserTest,
                     ->GetContainerBounds()
                     .origin() +
                 gfx::Vector2d(30, 18));
+}
+
+// The marks of a report add to those that are still showing, so that the user
+// who says "compare this to that" sees both.
+IN_PROC_BROWSER_TEST_F(SessionViewImplPointerMarkBrowserTest,
+                       KeepsMarksThatAreStillShowing) {
+  RunTestSequence(StartSession(), WaitForShow(TtcVoicePlate::kViewElementId));
+  const gfx::Point origin = browser()
+                                ->tab_strip_model()
+                                ->GetActiveWebContents()
+                                ->GetContainerBounds()
+                                .origin();
+
+  const gfx::Point first[] = {gfx::Point(30, 18)};
+  ReportPointerLocations(first);
+  const gfx::Point second[] = {gfx::Point(60, 40)};
+  ReportPointerLocations(second);
+
+  ASSERT_EQ(GetPointerMarks().size(), 2u);
+  EXPECT_EQ(GetPointerMarks()[0]->GetWindowBoundsInScreen().CenterPoint(),
+            origin + gfx::Vector2d(30, 18));
+  EXPECT_EQ(GetPointerMarks()[1]->GetWindowBoundsInScreen().CenterPoint(),
+            origin + gfx::Vector2d(60, 40));
+
+  // A mark that has faded out goes when the next points are reported.
+  GetPointerMarks()[0]->Hide();
+  const gfx::Point third[] = {gfx::Point(90, 60)};
+  ReportPointerLocations(third);
+  ASSERT_EQ(GetPointerMarks().size(), 2u);
+  EXPECT_EQ(GetPointerMarks()[0]->GetWindowBoundsInScreen().CenterPoint(),
+            origin + gfx::Vector2d(60, 40));
+  EXPECT_EQ(GetPointerMarks()[1]->GetWindowBoundsInScreen().CenterPoint(),
+            origin + gfx::Vector2d(90, 60));
 }
 
 IN_PROC_BROWSER_TEST_F(SessionViewImplBrowserTest, ToastShowsOnError) {

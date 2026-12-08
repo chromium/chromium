@@ -55,8 +55,9 @@ std::vector<actor::PointerLocation> ResolvePointerLocations(
     SessionControllerImpl& session_controller);
 
 // Records metrics and a journal entry for a call of the tool that took
-// `latency` and is answered with `response`, and shows the session the places
-// that `response` reports.
+// `latency` and is answered with `response`, and tells the session's observers
+// the places that `response` reports. It leaves out the places that come from
+// a spoken word, which the observers were told when the word was heard.
 void RecordGetPointerResponse(SessionControllerImpl& session_controller,
                               base::TimeDelta latency,
                               const ToolResponse& response);

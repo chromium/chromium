@@ -93,6 +93,10 @@ class PointerSnapshotCacheTest : public ChromeRenderViewHostTestHarness {
   void OnCapture(content::WebContents* contents,
                  actor::PointerSnapshotTarget target,
                  actor::PointerSnapshotCapturer::SnapshotCallback callback) {
+    if (fail_captures_at_once_) {
+      std::move(callback).Run(std::nullopt);
+      return;
+    }
     captures_.push_back({.word = std::move(target.word),
                          .point = target.point,
                          .callback = std::move(callback)});
@@ -116,6 +120,9 @@ class PointerSnapshotCacheTest : public ChromeRenderViewHostTestHarness {
   PointerTracker tracker_;
   std::unique_ptr<PointerSnapshotCache> cache_;
   bool auto_allow_page_checks_ = true;
+  // Whether a capture fails before OnCapture() returns, as the capturer's does
+  // for a tab that has crashed.
+  bool fail_captures_at_once_ = false;
   std::vector<base::OnceCallback<void(std::optional<PageRestrictionReason>)>>
       page_checks_;
   std::vector<PendingCapture> captures_;
@@ -165,6 +172,98 @@ TEST_F(PointerSnapshotCacheTest, SkipsWhenPointerUnavailableOrPageRestricted) {
   std::move(page_checks_[0]).Run(PageRestrictionReason::kSafetyPolicy);
   EXPECT_TRUE(captures_.empty());
   EXPECT_EQ(cache_->pending_count_for_testing(), 0u);
+}
+
+TEST_F(PointerSnapshotCacheTest, ReportsWhereEachCaptureStarts) {
+  std::vector<gfx::PointF> started;
+  cache_->SetCaptureStartedCallback(base::BindLambdaForTesting(
+      [&started](const gfx::PointF& point) { started.push_back(point); }));
+  const base::TimeTicks t0 = base::TimeTicks::Now();
+
+  // A word without a pointer position gets no capture.
+  cache_->OnWordDetected(/*slot_id=*/1, "this", t0);
+  EXPECT_TRUE(started.empty());
+
+  // A capture starts when the page is found to be allowed, not before.
+  tracker_.RecordSample(t0, gfx::PointF(50, 60));
+  auto_allow_page_checks_ = false;
+  cache_->OnWordDetected(/*slot_id=*/2, "this", t0);
+  ASSERT_EQ(page_checks_.size(), 1u);
+  EXPECT_TRUE(started.empty());
+  std::move(page_checks_[0]).Run(std::nullopt);
+  EXPECT_EQ(captures_.size(), 1u);
+  EXPECT_EQ(started, std::vector<gfx::PointF>{gfx::PointF(50, 60)});
+
+  // So does the capture for the next word, where the pointer was then.
+  task_environment()->FastForwardBy(base::Seconds(1));
+  const base::TimeTicks t1 = base::TimeTicks::Now();
+  tracker_.RecordSample(t1, gfx::PointF(400, 320));
+  cache_->OnWordDetected(/*slot_id=*/3, "that", t1);
+  ASSERT_EQ(page_checks_.size(), 2u);
+  std::move(page_checks_[1]).Run(std::nullopt);
+  EXPECT_EQ(captures_.size(), 2u);
+  EXPECT_EQ(started, (std::vector<gfx::PointF>{gfx::PointF(50, 60),
+                                               gfx::PointF(400, 320)}));
+}
+
+TEST_F(PointerSnapshotCacheTest, DoesNotReportAWordThatGetsNoCapture) {
+  std::vector<gfx::PointF> started;
+  cache_->SetCaptureStartedCallback(base::BindLambdaForTesting(
+      [&started](const gfx::PointF& point) { started.push_back(point); }));
+  const base::TimeTicks t0 = base::TimeTicks::Now();
+  tracker_.RecordSample(t0, gfx::PointF(50, 60));
+  auto_allow_page_checks_ = false;
+
+  // A page that may not be captured.
+  cache_->OnWordDetected(/*slot_id=*/1, "this", t0);
+  ASSERT_EQ(page_checks_.size(), 1u);
+  std::move(page_checks_[0]).Run(PageRestrictionReason::kSafetyPolicy);
+
+  // A word that is retracted before the page is checked.
+  cache_->OnWordDetected(/*slot_id=*/2, "that", t0);
+  ASSERT_EQ(page_checks_.size(), 2u);
+  cache_->OnWordRetracted(/*slot_id=*/2);
+  std::move(page_checks_[1]).Run(std::nullopt);
+  EXPECT_TRUE(captures_.empty());
+
+  // A capture that fails at once.
+  fail_captures_at_once_ = true;
+  cache_->OnWordDetected(/*slot_id=*/3, "here", t0);
+  ASSERT_EQ(page_checks_.size(), 3u);
+  std::move(page_checks_[2]).Run(std::nullopt);
+
+  EXPECT_TRUE(started.empty());
+  EXPECT_EQ(cache_->pending_count_for_testing(), 0u);
+}
+
+TEST_F(PointerSnapshotCacheTest, CanBeDestroyedWhenACaptureFailsAtOnce) {
+  bool started = false;
+  cache_->SetCaptureStartedCallback(base::BindLambdaForTesting(
+      [&started](const gfx::PointF& point) { started = true; }));
+  const base::TimeTicks t0 = base::TimeTicks::Now();
+  tracker_.RecordSample(t0, gfx::PointF(50, 60));
+  auto_allow_page_checks_ = false;
+  cache_->OnWordDetected(/*slot_id=*/1, "this", t0);
+  ASSERT_EQ(page_checks_.size(), 1u);
+
+  // A caller waits for the word's capture, and destroys the cache when it is
+  // answered.
+  bool answered = false;
+  cache_->TakeSnapshots(base::BindLambdaForTesting(
+      [this, &answered](std::vector<actor::PointerSnapshot> snapshots) {
+        EXPECT_TRUE(snapshots.empty());
+        answered = true;
+        cache_.reset();
+      }));
+  EXPECT_FALSE(answered);
+
+  // The capture fails inside the call that starts it, which answers the
+  // caller.
+  fail_captures_at_once_ = true;
+  std::move(page_checks_[0]).Run(std::nullopt);
+  EXPECT_TRUE(answered);
+  EXPECT_FALSE(cache_);
+  EXPECT_FALSE(started);
 }
 
 TEST_F(PointerSnapshotCacheTest, RetractionDropsPendingAndCompleted) {

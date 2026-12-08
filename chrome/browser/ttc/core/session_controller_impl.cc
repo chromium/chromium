@@ -55,6 +55,8 @@
 #include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/web_contents.h"
 #include "ui/gfx/geometry/point.h"
+#include "ui/gfx/geometry/point_conversions.h"
+#include "ui/gfx/geometry/point_f.h"
 #include "url/gurl.h"
 
 #if BUILDFLAG(IS_ANDROID)
@@ -167,6 +169,10 @@ SessionControllerImpl::SessionControllerImpl(
       pointer_snapshot_cache_ = std::make_unique<PointerSnapshotCache>(
           *pointer_tracker_, service.enterprise_policy_checker(),
           PointerSnapshotCacheConfigFromFeatureParams());
+      // Unretained is safe: `this` owns the cache.
+      pointer_snapshot_cache_->SetCaptureStartedCallback(base::BindRepeating(
+          &SessionControllerImpl::OnPointerSnapshotCaptureStarted,
+          base::Unretained(this)));
     }
   }
   voice_focused_contents_tracker_observation_.Observe(
@@ -559,6 +565,16 @@ void SessionControllerImpl::OnVoiceFocusedContentsChanged(
     pointer_snapshot_cache_->SetWebContents(web_contents);
   }
   conversation_->OnPageContextInvalidated();
+}
+
+void SessionControllerImpl::OnPointerSnapshotCaptureStarted(
+    const gfx::PointF& point) {
+  // The user is shown the spot when they say the word, not when the model
+  // calls get_pointer, which can be seconds later.
+  // TODO(crbug.com/594454478): Measure how often a word is reported that no
+  // get_pointer call then answers with.
+  const gfx::Point rounded_point = gfx::ToRoundedPoint(point);
+  NotifyPointerLocationsReported(base::span_from_ref(rounded_point));
 }
 
 void SessionControllerImpl::SetSpeechSourceFactoryForTesting(
