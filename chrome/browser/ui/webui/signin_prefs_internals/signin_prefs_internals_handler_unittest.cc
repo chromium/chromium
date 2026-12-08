@@ -62,6 +62,8 @@ constexpr char kCallbackId[] = "test_callback_id";
 constexpr char kIntegerKey[] = "ChromeSigninInterceptionUserChoice";
 // A registered top-level pref of type BOOLEAN.
 constexpr char kBooleanKey[] = "ExtensionsExplicitBrowserSigninEnabled";
+// A registered top-level pref of type STRING (not a timestamp).
+constexpr char kStringKey[] = "AccountSwitchingSourceAccountHash";
 // A registered top-level timestamp pref. Note that the stored key really does
 // start with a `k`, see `kChromeLastSignoutTime`.
 constexpr char kTimestampKey[] = "kChromeLastSignoutTime";
@@ -394,8 +396,9 @@ TEST_F(SigninPrefsInternalsHandlerTest, GetSupportedPrefsReportsTypes) {
   ASSERT_TRUE(pref);
   EXPECT_EQ(pref->FindInt("type"), static_cast<int>(PrefType::kInteger));
 
-  // `kString` (a STRING pref that is not a timestamp) is not covered: no such
-  // pref is registered today.
+  pref = FindDefinition(prefs, {}, kStringKey);
+  ASSERT_TRUE(pref);
+  EXPECT_EQ(pref->FindInt("type"), static_cast<int>(PrefType::kString));
 }
 
 TEST_F(SigninPrefsInternalsHandlerTest, GetSupportedPrefsPathsAreUnique) {

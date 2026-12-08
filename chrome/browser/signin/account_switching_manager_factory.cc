@@ -19,6 +19,7 @@
 #include "chrome/browser/ui/browser_window/public/profile_browser_collection.h"
 #include "chrome/browser/ui/signin/dice_migration_service_factory.h"
 #include "components/pref_registry/pref_registry_syncable.h"
+#include "components/signin/public/base/signin_prefs.h"
 
 // static
 signin::AccountSwitchingManager* AccountSwitchingManagerFactory::GetForProfile(
@@ -53,11 +54,17 @@ AccountSwitchingManagerFactory::~AccountSwitchingManagerFactory() = default;
 std::unique_ptr<KeyedService>
 AccountSwitchingManagerFactory::BuildServiceInstanceForBrowserContext(
     content::BrowserContext* context) const {
+  Profile* profile = Profile::FromBrowserContext(context);
   if (!signin::AccountSwitchingManager::IsFeatureEnabled()) {
+    // Clear any persisted switching tags when the feature is disabled or
+    // rolled back so stale tags do not keep emitting metrics without an
+    // active manager (no-op if no tags are set).
+    if (PrefService* prefs = profile->GetPrefs()) {
+      SigninPrefs(*prefs).ClearAllAccountSwitchingTags();
+    }
     return nullptr;
   }
 
-  Profile* profile = Profile::FromBrowserContext(context);
   return std::make_unique<signin::AccountSwitchingManager>(
       profile->GetPrefs(),
       g_browser_process ? g_browser_process->local_state() : nullptr,

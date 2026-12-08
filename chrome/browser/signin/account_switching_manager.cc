@@ -21,6 +21,7 @@
 #include "base/time/time.h"
 #include "base/values.h"
 #include "chrome/browser/profiles/profile.h"
+#include "chrome/browser/signin/account_switching_metrics.h"
 #include "chrome/browser/signin/chrome_signin_pref_names.h"
 #include "chrome/browser/signin/signin_ui_util.h"
 #include "chrome/browser/signin/signin_util.h"
@@ -45,6 +46,7 @@
 #include "components/signin/public/identity_manager/account_managed_status_finder.h"
 #include "components/signin/public/identity_manager/identity_manager.h"
 #include "components/signin/public/identity_manager/identity_utils.h"
+#include "components/signin/public/identity_manager/primary_account_change_event.h"
 #include "components/signin/public/identity_manager/tribool.h"
 #include "google_apis/gaia/core_account_id.h"
 
@@ -169,6 +171,7 @@ AccountSwitchingManager::AccountSwitchingManager(
       profile_metrics_service_(CHECK_DEREF(profile_metrics_service)),
       browser_collection_(browser_collection),
       profile_(profile) {
+  identity_manager_observation_.Observe(&identity_manager_.get());
   if (IsFeatureEnabled() && browser_collection_) {
     // Wait for the startup avatar greeting delay to finish, which assumes most
     // startup dependencies (refresh tokens loaded and a normal browser window
@@ -184,6 +187,7 @@ AccountSwitchingManager::AccountSwitchingManager(
 AccountSwitchingManager::~AccountSwitchingManager() = default;
 
 void AccountSwitchingManager::Shutdown() {
+  identity_manager_observation_.Reset();
   weak_ptr_factory_.InvalidateWeakPtrs();
   startup_delay_timer_.Stop();
   browser_collection_ = nullptr;
@@ -191,6 +195,16 @@ void AccountSwitchingManager::Shutdown() {
   active_promo_.reset();
   active_switch_.reset();
   close_promo_bubble_.RunAndReset();
+}
+
+void AccountSwitchingManager::OnPrimaryAccountChanged(
+    const PrimaryAccountChangeEvent& event) {
+  if (event.GetEventTypeFor(ConsentLevel::kSignin) !=
+      PrimaryAccountChangeEvent::Type::kSet) {
+    return;
+  }
+  OnAccountSwitchingPrimaryAccountSet(
+      *prefs_, event.GetCurrentState().primary_account.gaia);
 }
 
 bool AccountSwitchingManager::CanShowPromoForTesting() const {
@@ -494,6 +508,11 @@ bool AccountSwitchingManager::StartSwitching(AccountPair pair) {
               &profile_metrics_service_.get(), target_account_id,
               signin_metrics::AccessPoint::kAccountSwitchingPromo) ==
           signin_util::SwitchPrimaryAccountWithinProfileResult::kSuccess;
+      if (success) {
+        MarkInProfileAccountSwitch(*prefs_, active_switch_->primary_gaia_id,
+                                   active_switch_->target_gaia_id,
+                                   base::Time::Now());
+      }
       // TODO(crbug.com/585132769): Activate the 7-day Profile Menu switch-back
       // window when `success` is true.
       OnSwitchFinished(success);
@@ -528,6 +547,13 @@ void AccountSwitchingManager::OnNewProfileCreated(
   // Count the switch as completed once the new profile was created (even if
   // `result.new_browser` is null, e.g. window closed mid-FRE) so cooldown and
   // pair suppression still apply.
+  if (result.new_profile && result.new_profile->GetPrefs()) {
+    CHECK(active_switch_.has_value());
+    MarkNewProfileAccountSwitch(*prefs_, *result.new_profile->GetPrefs(),
+                                active_switch_->primary_gaia_id,
+                                active_switch_->target_gaia_id,
+                                base::Time::Now());
+  }
   OnSwitchFinished(static_cast<bool>(result.new_profile));
 }
 

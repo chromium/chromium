@@ -18,6 +18,7 @@
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/signin/identity_manager_factory.h"
 #include "components/signin/public/base/consent_level.h"
+#include "components/signin/public/base/gaia_id_hash.h"
 #include "components/signin/public/base/signin_prefs.h"
 #include "components/signin/public/identity_manager/identity_manager.h"
 #include "google_apis/gaia/gaia_id.h"
@@ -126,6 +127,11 @@ void MarkInProfileAccountSwitch(PrefService& prefs,
   signin_prefs.SetAccountSwitchingTag(
       target_gaia_id, SigninPrefs::AccountSwitchingTag::kSwitchedTo,
       switch_time);
+  // Store a `GaiaIdHash` rather than the raw `original_gaia_id` because this
+  // pref lives under `target_gaia_id` and is not cleaned up when
+  // `original_gaia_id` signs out.
+  signin_prefs.SetAccountSwitchingSourceAccountHash(
+      target_gaia_id, GaiaIdHash::FromGaiaId(original_gaia_id));
 #endif  // BUILDFLAG(ENABLE_DICE_SUPPORT)
 }
 
@@ -150,6 +156,41 @@ void MarkNewProfileAccountSwitch(PrefService& original_prefs,
   new_signin_prefs.SetAccountSwitchingTag(
       target_gaia_id, SigninPrefs::AccountSwitchingTag::kSwitchedTo,
       switch_time);
+  // Store a `GaiaIdHash` rather than the raw `original_gaia_id` because this
+  // pref lives under `target_gaia_id` and is not cleaned up when
+  // `original_gaia_id` signs out.
+  new_signin_prefs.SetAccountSwitchingSourceAccountHash(
+      target_gaia_id, GaiaIdHash::FromGaiaId(original_gaia_id));
+#endif  // BUILDFLAG(ENABLE_DICE_SUPPORT)
+}
+
+void OnAccountSwitchingPrimaryAccountSet(PrefService& prefs,
+                                         const GaiaId& primary_gaia_id) {
+#if BUILDFLAG(ENABLE_DICE_SUPPORT)
+  if (primary_gaia_id.empty()) {
+    return;
+  }
+  SigninPrefs signin_prefs(prefs);
+  if (signin_prefs.GetAccountSwitchingTag(primary_gaia_id) !=
+      SigninPrefs::AccountSwitchingTag::kNone) {
+    return;
+  }
+  if (std::optional<GaiaId> switched_to_gaia_id =
+          signin_prefs.FindAccountSwitchedFrom(
+              GaiaIdHash::FromGaiaId(primary_gaia_id))) {
+    std::optional<base::Time> switch_time =
+        signin_prefs.GetAccountSwitchingTime(*switched_to_gaia_id);
+    if (!switch_time || switch_time->is_null()) {
+      return;
+    }
+    // Preserve the initial switch time so `DaysSinceSwitch.SwitchedBack`
+    // shares the same Day-0 origin with `SwitchedFrom`/`SwitchedTo`.
+    signin_prefs.SetAccountSwitchingTag(
+        primary_gaia_id, SigninPrefs::AccountSwitchingTag::kSwitchedBack,
+        *switch_time);
+    return;
+  }
+  signin_prefs.ClearAllAccountSwitchingTags();
 #endif  // BUILDFLAG(ENABLE_DICE_SUPPORT)
 }
 

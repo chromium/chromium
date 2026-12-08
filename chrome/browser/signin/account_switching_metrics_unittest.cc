@@ -9,12 +9,16 @@
 #include <string>
 #include <string_view>
 
+#include "base/json/values_util.h"
 #include "base/strings/strcat.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/time/time.h"
+#include "base/values.h"
 #include "chrome/browser/signin/identity_test_environment_profile_adaptor.h"
 #include "chrome/test/base/testing_profile.h"
+#include "components/prefs/scoped_user_pref_update.h"
 #include "components/signin/public/base/consent_level.h"
+#include "components/signin/public/base/gaia_id_hash.h"
 #include "components/signin/public/base/signin_prefs.h"
 #include "components/signin/public/identity_manager/identity_test_environment.h"
 #include "components/signin/public/identity_manager/identity_test_utils.h"
@@ -30,11 +34,15 @@ constexpr char kSessionDuration[] = "Profile.SessionDuration.AccountSwitching";
 
 class AccountSwitchingMetricsTest : public testing::Test {
  protected:
-  // Makes `email` the primary account and returns its Gaia ID.
+  // Makes `email` the primary account and returns its Gaia ID. Notifies the
+  // tags like `GAIAInfoUpdateService`, which is not created in this test.
   GaiaId SignIn(std::string_view email) {
-    return adaptor_.identity_test_env()
-        ->MakePrimaryAccountAvailable(email, ConsentLevel::kSignin)
-        .GetGaiaId();
+    const GaiaId gaia_id =
+        adaptor_.identity_test_env()
+            ->MakePrimaryAccountAvailable(email, ConsentLevel::kSignin)
+            .GetGaiaId();
+    OnAccountSwitchingPrimaryAccountSet(*profile_->GetPrefs(), gaia_id);
+    return gaia_id;
   }
 
   void SignOut() { adaptor_.identity_test_env()->ClearPrimaryAccount(); }
@@ -130,25 +138,45 @@ TEST_F(AccountSwitchingMetricsTest, TagFollowsPrimaryAccount) {
   // target account.
   const GaiaId original_gaia_id = SignIn("original@gmail.com");
   const GaiaId target_gaia_id = SignIn("target@gmail.com");
+  const base::Time switch_time = base::Time::Now();
+  SigninPrefs prefs(*profile_->GetPrefs());
   MarkInProfileAccountSwitch(*profile_->GetPrefs(), original_gaia_id,
-                             target_gaia_id, base::Time::Now());
-  EXPECT_EQ(SigninPrefs(*profile_->GetPrefs())
-                .GetAccountSwitchingTag(original_gaia_id),
+                             target_gaia_id, switch_time);
+  EXPECT_EQ(prefs.GetAccountSwitchingTag(original_gaia_id),
             SigninPrefs::AccountSwitchingTag::kNone);
-  EXPECT_EQ(
-      SigninPrefs(*profile_->GetPrefs()).GetAccountSwitchingTag(target_gaia_id),
-      SigninPrefs::AccountSwitchingTag::kSwitchedTo);
+  EXPECT_EQ(prefs.GetAccountSwitchingTag(target_gaia_id),
+            SigninPrefs::AccountSwitchingTag::kSwitchedTo);
   ExpectActiveSuffix(".SwitchedTo");
 
+  task_environment_.AdvanceClock(base::Days(5));
   SignOut();
   ExpectActiveSuffix(std::nullopt);
   SignIn("target@gmail.com");
   ExpectActiveSuffix(".SwitchedTo");
+  EXPECT_EQ(prefs.GetAccountSwitchingTag(original_gaia_id),
+            SigninPrefs::AccountSwitchingTag::kNone);
+
+  // Returning to the original account transitions it to `kSwitchedBack` while
+  // preserving the original switch time.
+  SignIn("original@gmail.com");
+  EXPECT_EQ(prefs.GetAccountSwitchingTag(original_gaia_id),
+            SigninPrefs::AccountSwitchingTag::kSwitchedBack);
+  EXPECT_EQ(prefs.GetAccountSwitchingTime(original_gaia_id), switch_time);
+  ExpectActiveSuffix(".SwitchedBack");
+
+  SignIn("target@gmail.com");
+  ExpectActiveSuffix(".SwitchedTo");
+
+  // A third account permanently clears all tags and the source account hash.
+  SignIn("other@gmail.com");
+  ExpectActiveSuffix(std::nullopt);
+  EXPECT_EQ(
+      prefs.FindAccountSwitchedFrom(GaiaIdHash::FromGaiaId(original_gaia_id)),
+      std::nullopt);
   SignIn("original@gmail.com");
   ExpectActiveSuffix(std::nullopt);
-
-  SetTag(original_gaia_id, SigninPrefs::AccountSwitchingTag::kSwitchedBack);
-  ExpectActiveSuffix(".SwitchedBack");
+  SignIn("target@gmail.com");
+  ExpectActiveSuffix(std::nullopt);
 
   // Arm 2: switching to a new profile tags the original account `kSwitchedFrom`
   // in the original profile and the target account `kSwitchedTo` in the new
@@ -160,6 +188,7 @@ TEST_F(AccountSwitchingMetricsTest, TagFollowsPrimaryAccount) {
       original_profile.get());
   original_adaptor.identity_test_env()->MakePrimaryAccountAvailable(
       "original@gmail.com", ConsentLevel::kSignin);
+  SignOut();
   SignIn("target@gmail.com");
   MarkNewProfileAccountSwitch(*original_profile->GetPrefs(),
                               *profile_->GetPrefs(), original_gaia_id,
@@ -254,6 +283,86 @@ TEST_F(AccountSwitchingMetricsTest, SwitchWritersValidateInputsAndClearPrior) {
   EXPECT_EQ(other_prefs.GetAccountSwitchingTag(original_gaia_id),
             SigninPrefs::AccountSwitchingTag::kSwitchedFrom);
   EXPECT_EQ(prefs.GetAccountSwitchingTag(other_gaia_id),
+            SigninPrefs::AccountSwitchingTag::kNone);
+  EXPECT_EQ(prefs.GetAccountSwitchingTag(target_gaia_id),
+            SigninPrefs::AccountSwitchingTag::kSwitchedTo);
+}
+
+// Arm 2: in the new profile, the original account is tagged `kSwitchedBack`
+// preserving the original switch time, and a third account permanently clears
+// the tags and source account hash without affecting the original profile.
+TEST_F(AccountSwitchingMetricsTest, SignInToSourceAccountInNewProfile) {
+  TestingProfile original_profile;
+  SigninPrefs original_prefs(*original_profile.GetPrefs());
+  SigninPrefs new_prefs(*profile_->GetPrefs());
+  const base::Time switch_time = base::Time::Now();
+  const GaiaId original_gaia_id = GetTestGaiaIdForEmail("original@gmail.com");
+  const GaiaId target_gaia_id = SignIn("target@gmail.com");
+  MarkNewProfileAccountSwitch(*original_profile.GetPrefs(),
+                              *profile_->GetPrefs(), original_gaia_id,
+                              target_gaia_id, switch_time);
+  EXPECT_EQ(original_prefs.GetAccountSwitchingTag(original_gaia_id),
+            SigninPrefs::AccountSwitchingTag::kSwitchedFrom);
+  ExpectActiveSuffix(".SwitchedTo");
+  task_environment_.AdvanceClock(base::Days(5));
+
+  // An empty Gaia ID is a no-op and does not clear tags.
+  OnAccountSwitchingPrimaryAccountSet(*profile_->GetPrefs(), GaiaId());
+  EXPECT_EQ(new_prefs.GetAccountSwitchingTag(target_gaia_id),
+            SigninPrefs::AccountSwitchingTag::kSwitchedTo);
+
+  SignOut();
+  SignIn("original@gmail.com");
+  ExpectActiveSuffix(".SwitchedBack");
+  EXPECT_EQ(new_prefs.GetAccountSwitchingTime(original_gaia_id), switch_time);
+  SignIn("target@gmail.com");
+  ExpectActiveSuffix(".SwitchedTo");
+
+  SignIn("other@gmail.com");
+  ExpectActiveSuffix(std::nullopt);
+  EXPECT_EQ(new_prefs.FindAccountSwitchedFrom(
+                GaiaIdHash::FromGaiaId(original_gaia_id)),
+            std::nullopt);
+  SignIn("original@gmail.com");
+  ExpectActiveSuffix(std::nullopt);
+  SignIn("target@gmail.com");
+  ExpectActiveSuffix(std::nullopt);
+  EXPECT_EQ(original_prefs.GetAccountSwitchingTag(original_gaia_id),
+            SigninPrefs::AccountSwitchingTag::kSwitchedFrom);
+}
+
+TEST_F(AccountSwitchingMetricsTest,
+       SwitchBackSkipsTaggingWhenSwitchTimeIsMissingOrNull) {
+  const GaiaId original_gaia_id = GetTestGaiaIdForEmail("original@gmail.com");
+  const GaiaId target_gaia_id = SignIn("target@gmail.com");
+  SigninPrefs prefs(*profile_->GetPrefs());
+  MarkInProfileAccountSwitch(*profile_->GetPrefs(), original_gaia_id,
+                             target_gaia_id, base::Time::Now());
+
+  // Missing switch time on the switched-to account skips tagging.
+  {
+    ScopedDictPrefUpdate update(profile_->GetPrefs(),
+                                "signin.accounts_metadata_dict");
+    base::DictValue* target_dict = update->FindDict(target_gaia_id.ToString());
+    ASSERT_NE(target_dict, nullptr);
+    target_dict->Remove("AccountSwitchingTime");
+  }
+  OnAccountSwitchingPrimaryAccountSet(*profile_->GetPrefs(), original_gaia_id);
+  EXPECT_EQ(prefs.GetAccountSwitchingTag(original_gaia_id),
+            SigninPrefs::AccountSwitchingTag::kNone);
+  EXPECT_EQ(prefs.GetAccountSwitchingTag(target_gaia_id),
+            SigninPrefs::AccountSwitchingTag::kSwitchedTo);
+
+  // Null switch time on the switched-to account also skips tagging.
+  {
+    ScopedDictPrefUpdate update(profile_->GetPrefs(),
+                                "signin.accounts_metadata_dict");
+    base::DictValue* target_dict = update->FindDict(target_gaia_id.ToString());
+    ASSERT_NE(target_dict, nullptr);
+    target_dict->Set("AccountSwitchingTime", base::TimeToValue(base::Time()));
+  }
+  OnAccountSwitchingPrimaryAccountSet(*profile_->GetPrefs(), original_gaia_id);
+  EXPECT_EQ(prefs.GetAccountSwitchingTag(original_gaia_id),
             SigninPrefs::AccountSwitchingTag::kNone);
   EXPECT_EQ(prefs.GetAccountSwitchingTag(target_gaia_id),
             SigninPrefs::AccountSwitchingTag::kSwitchedTo);

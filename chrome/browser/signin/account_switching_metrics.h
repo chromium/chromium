@@ -34,21 +34,33 @@ void MaybeRecordAccountSwitchingSessionDuration(Profile* profile,
 // or aborted switches do not leave bogus tags and intermediate sign-out pruning
 // cannot wipe them.
 //
-// In-profile switch (Arm 1): tags `target_gaia_id` as `kSwitchedTo` in `prefs`.
-// TODO(crbug.com/585131182): Call from the in-profile switch.
+// In-profile switch (Arm 1): tags `target_gaia_id` as `kSwitchedTo` in `prefs`
+// and stores `original_gaia_id`'s `GaiaIdHash` on `target_gaia_id` so
+// `original_gaia_id` is tagged `kSwitchedBack` (preserving `switch_time`) only
+// if the user later switches back to it.
 void MarkInProfileAccountSwitch(PrefService& prefs,
                                 const GaiaId& original_gaia_id,
                                 const GaiaId& target_gaia_id,
                                 base::Time switch_time);
 
 // Switch to a new profile (Arm 2): tags `original_gaia_id` as `kSwitchedFrom`
-// in `original_prefs` and `target_gaia_id` as `kSwitchedTo` in `new_prefs`.
-// TODO(crbug.com/585132335): Call from the switch to a new profile.
+// in `original_prefs` and `target_gaia_id` as `kSwitchedTo` in `new_prefs`,
+// storing `original_gaia_id`'s `GaiaIdHash` on `target_gaia_id` so
+// `original_gaia_id` is tagged `kSwitchedBack` (preserving `switch_time`) only
+// if the user later switches back to it in the new profile.
 void MarkNewProfileAccountSwitch(PrefService& original_prefs,
                                  PrefService& new_prefs,
                                  const GaiaId& original_gaia_id,
                                  const GaiaId& target_gaia_id,
                                  base::Time switch_time);
+
+// Updates the tags in `prefs` when `primary_gaia_id` becomes the primary
+// account of a regular profile: tagged accounts keep their tag, returning to
+// the original account of an in-profile or new-profile switch tags it
+// `kSwitchedBack` (preserving `switch_time`), and any other untagged account
+// clears all tags in `prefs`, leaving an untagged profile.
+void OnAccountSwitchingPrimaryAccountSet(PrefService& prefs,
+                                         const GaiaId& primary_gaia_id);
 
 }  // namespace signin
 

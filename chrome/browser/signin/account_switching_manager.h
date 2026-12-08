@@ -13,6 +13,7 @@
 #include "base/memory/raw_ptr.h"
 #include "base/memory/raw_ref.h"
 #include "base/memory/weak_ptr.h"
+#include "base/scoped_observation.h"
 #include "base/time/time.h"
 #include "base/timer/timer.h"
 #include "chrome/browser/signin/account_switching_profile_creator.h"
@@ -20,6 +21,8 @@
 #include "components/signin/core/browser/account_preview_data_service.h"
 #include "components/signin/public/base/signin_buildflags.h"
 #include "components/signin/public/identity_manager/account_info.h"
+#include "components/signin/public/identity_manager/identity_manager.h"
+#include "components/signin/public/identity_manager/primary_account_change_event.h"
 #include "google_apis/gaia/core_account_id.h"
 #include "google_apis/gaia/gaia_id.h"
 
@@ -38,8 +41,6 @@ class ProfileMetricsService;
 }
 
 namespace signin {
-
-class IdentityManager;
 
 // Outcome of presenting the Desktop Smart Account Switching prompt bubble.
 enum class AccountSwitchingPromoResult {
@@ -67,7 +68,8 @@ enum class AccountSwitchingPromoResult {
 // single regular profile (controlled by
 // `switches::kEnableAccountPreviewSwitchingAccount`, which covers both
 // in-profile switching and creating a new profile).
-class AccountSwitchingManager : public KeyedService {
+class AccountSwitchingManager : public KeyedService,
+                                public IdentityManager::Observer {
  public:
   using ShowBubbleCallback = base::RepeatingCallback<base::ScopedClosureRunner(
       BrowserWindowInterface*,
@@ -127,6 +129,9 @@ class AccountSwitchingManager : public KeyedService {
   // KeyedService:
   void Shutdown() override;
 
+  // IdentityManager::Observer:
+  void OnPrimaryAccountChanged(const PrimaryAccountChangeEvent& event) override;
+
   bool CanShowPromoForTesting() const;
   void TriggerStartupEvaluationForTesting();
   void SetNewProfileCreationCallbackForTesting(
@@ -182,6 +187,9 @@ class AccountSwitchingManager : public KeyedService {
   // no longer depend on `Profile*`.
   raw_ptr<Profile> profile_;
   NewProfileCreationCallback new_profile_creation_callback_for_testing_;
+
+  base::ScopedObservation<IdentityManager, IdentityManager::Observer>
+      identity_manager_observation_{this};
 
   base::OneShotTimer startup_delay_timer_;
 

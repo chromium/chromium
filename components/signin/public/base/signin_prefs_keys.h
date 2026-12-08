@@ -176,10 +176,14 @@ inline constexpr std::string_view kAccountMetricsIdIsCapped =
     "AccountMetricsIdIsCapped";
 
 // Smart Account Switching tag (`SigninPrefs::AccountSwitchingTag`) of the
-// account, and the time of the promo-initiated switch that set it.
+// account, the time of the promo-initiated switch that set it, and the
+// base64-encoded `signin::GaiaIdHash` of the original account (stored on the
+// target account for both in-profile and new-profile switches).
 inline constexpr std::string_view kAccountSwitchingTag = "AccountSwitchingTag";
 inline constexpr std::string_view kAccountSwitchingTime =
     "AccountSwitchingTime";
+inline constexpr std::string_view kAccountSwitchingSourceAccountHash =
+    "AccountSwitchingSourceAccountHash";
 
 // Pref sub-dictionary key inside the main account metadata dictionary
 // to store cross-device signin promo details.

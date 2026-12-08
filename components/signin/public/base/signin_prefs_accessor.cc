@@ -492,6 +492,20 @@ bool SigninPrefsAccessor::GetBooleanPref(
   return dict ? dict->FindBool(key).value_or(false) : false;
 }
 
+void SigninPrefsAccessor::SetStringPref(
+    const GaiaId& gaia_id,
+    std::string_view key,
+    std::string_view value,
+    base::span<const std::string_view> parents) {
+  CHECK(!gaia_id.empty());
+  CheckRegisteredPrefType(base::PassKey<SigninPrefsAccessor>(), parents, key,
+                          base::Value::Type::STRING);
+  ScopedDictPrefUpdate scoped_update(&pref_service_.get(), kSigninAccountPrefs);
+  base::DictValue* dict =
+      EnsureNestedDict(*scoped_update->EnsureDict(gaia_id.ToString()), parents);
+  dict->Set(key, value);
+}
+
 void SigninPrefsAccessor::SetTimePref(
     const GaiaId& gaia_id,
     std::string_view key,

@@ -4,13 +4,16 @@
 
 #include "components/signin/public/base/signin_prefs.h"
 
+#include <string>
 #include <utility>
 
 #include "base/check.h"
 #include "base/check_op.h"
 #include "base/types/pass_key.h"
+#include "base/values.h"
 #include "components/prefs/pref_registry_simple.h"
 #include "components/prefs/pref_service.h"
+#include "components/signin/public/base/gaia_id_hash.h"
 #include "components/signin/public/base/signin_pref_names.h"
 #include "components/signin/public/base/signin_prefs_accessor.h"
 #include "components/signin/public/base/signin_prefs_keys.h"
@@ -487,9 +490,49 @@ std::optional<base::Time> SigninPrefs::GetAccountSwitchingTime(
                                signin::internal::kAccountSwitchingTime);
 }
 
+void SigninPrefs::SetAccountSwitchingSourceAccountHash(
+    const GaiaId& gaia_id,
+    const signin::GaiaIdHash& source_account_hash) {
+  CHECK(source_account_hash.IsValid());
+  accessor_.SetStringPref(gaia_id,
+                          signin::internal::kAccountSwitchingSourceAccountHash,
+                          source_account_hash.ToBase64());
+}
+
+std::optional<GaiaId> SigninPrefs::FindAccountSwitchedFrom(
+    const signin::GaiaIdHash& source_account_hash) const {
+  if (!source_account_hash.IsValid()) {
+    return std::nullopt;
+  }
+  const std::string target_hash = source_account_hash.ToBase64();
+  for (const auto [key, value] : accessor_.GetAccountPrefsDict()) {
+    if (key.empty()) {
+      continue;
+    }
+    const base::DictValue* account_dict = value.GetIfDict();
+    if (!account_dict) {
+      continue;
+    }
+    if (account_dict->FindStr(
+            signin::internal::kAccountSwitchingSourceAccountHash) !=
+        target_hash) {
+      continue;
+    }
+    const GaiaId gaia_id(key);
+    // Ignore a stray hash on an untagged or invalid entry.
+    if (GetAccountSwitchingTag(gaia_id) == AccountSwitchingTag::kNone) {
+      continue;
+    }
+    return gaia_id;
+  }
+  return std::nullopt;
+}
+
 void SigninPrefs::ClearAllAccountSwitchingTags() {
   accessor_.ClearPrefForAllAccounts(signin::internal::kAccountSwitchingTag);
   accessor_.ClearPrefForAllAccounts(signin::internal::kAccountSwitchingTime);
+  accessor_.ClearPrefForAllAccounts(
+      signin::internal::kAccountSwitchingSourceAccountHash);
 }
 
 void SigninPrefs::IncrementAvatarButtonHistorySyncPromoShownCount(

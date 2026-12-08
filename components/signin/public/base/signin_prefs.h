@@ -15,8 +15,12 @@
 #include "base/time/time.h"
 #include "build/build_config.h"
 #include "components/signin/public/base/signin_prefs_accessor.h"
+#include "google_apis/gaia/gaia_id.h"
 
-class GaiaId;
+namespace signin {
+class GaiaIdHash;
+}  // namespace signin
+
 class PrefService;
 class PrefRegistrySimple;
 class PrefChangeRegistrar;
@@ -283,6 +287,9 @@ class SigninPrefs {
   // by the tag carried by the profile's current primary account. A
   // promo-initiated switch moves the user from an original primary account to a
   // target account on the device (either in-profile or into a new profile).
+  // Returning to the original account in the switched profile tags it
+  // `kSwitchedBack` (preserving the original switch time), and signing in to
+  // any other untagged account clears all switching tags of the profile.
   // These values are persisted to disk through prefs and logs; they should not
   // be renumbered or reused.
   enum class AccountSwitchingTag {
@@ -305,15 +312,29 @@ class SigninPrefs {
   // set it. `tag` must not be `kNone` and `switch_time` must not be null.
   // `GetAccountSwitchingTag()` returns `kNone` if unset or invalid. Callers
   // starting a new switch should call `ClearAllAccountSwitchingTags()` first,
-  // so that prior tags are cleared.
+  // so that prior tags and any source account hash are cleared.
   void SetAccountSwitchingTag(const GaiaId& gaia_id,
                               AccountSwitchingTag tag,
                               base::Time switch_time);
   AccountSwitchingTag GetAccountSwitchingTag(const GaiaId& gaia_id) const;
   std::optional<base::Time> GetAccountSwitchingTime(
       const GaiaId& gaia_id) const;
-  // Clears the Smart Account Switching tags of all accounts. No-op (no pref
-  // write) if none is set.
+  // Stores the hash of the original account that a Smart Account Switching
+  // switch (in-profile or to a new profile) originated from on the switched-to
+  // `gaia_id`, so returning to the original account is tagged `kSwitchedBack`
+  // only when the switch-back occurs. Stored as a `GaiaIdHash` rather than a
+  // raw `GaiaId` because this pref lives under `gaia_id` (the switched-to
+  // account) and is not cleaned up when the original account signs out.
+  // `source_account_hash` must be valid.
+  void SetAccountSwitchingSourceAccountHash(
+      const GaiaId& gaia_id,
+      const signin::GaiaIdHash& source_account_hash);
+  // Returns the `GaiaId` of the first tagged account whose stored source
+  // account hash matches `source_account_hash`, or `std::nullopt`.
+  std::optional<GaiaId> FindAccountSwitchedFrom(
+      const signin::GaiaIdHash& source_account_hash) const;
+  // Clears the Smart Account Switching tags, switch times, and source account
+  // hashes of all accounts. No-op (no pref write) if none is set.
   void ClearAllAccountSwitchingTags();
 
   // Multi-account Smart Account Switching promo state (stored in the

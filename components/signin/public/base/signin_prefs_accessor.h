@@ -136,6 +136,13 @@ class SigninPrefsAccessor {
                       std::string_view key,
                       base::span<const std::string_view> parents = {}) const;
 
+  // Sets the string preference at `(parents, key)` for `gaia_id`, creating
+  // intermediate dictionaries if missing.
+  void SetStringPref(const GaiaId& gaia_id,
+                     std::string_view key,
+                     std::string_view value,
+                     base::span<const std::string_view> parents = {});
+
   // Sets the timestamp preference at `(parents, key)` for `gaia_id`, creating
   // intermediate dictionaries if missing.
   void SetTimePref(const GaiaId& gaia_id,

@@ -8,6 +8,7 @@
 #include <optional>
 #include <string>
 #include <utility>
+#include <vector>
 
 #include "base/callback_list.h"
 #include "base/functional/bind.h"
@@ -28,12 +29,14 @@
 #include "chrome/browser/browser_process.h"
 #include "chrome/browser/content_settings/cookie_settings_factory.h"
 #include "chrome/browser/metrics/profile_metrics_service_factory.h"
+#include "chrome/browser/prefs/browser_prefs.h"
 #include "chrome/browser/profiles/profile_attributes_entry.h"
 #include "chrome/browser/profiles/profile_attributes_storage.h"
 #include "chrome/browser/profiles/profile_manager.h"
 #include "chrome/browser/signin/account_preview_data_service_factory.h"
 #include "chrome/browser/signin/account_reconcilor_factory.h"
 #include "chrome/browser/signin/account_switching_manager_factory.h"
+#include "chrome/browser/signin/account_switching_metrics.h"
 #include "chrome/browser/signin/account_switching_profile_creator.h"
 #include "chrome/browser/signin/chrome_signin_client_factory.h"
 #include "chrome/browser/signin/chrome_signin_pref_names.h"
@@ -58,6 +61,7 @@
 #include "components/signin/core/browser/account_preview_data_service.h"
 #include "components/signin/core/browser/test_account_preview_data_service.h"
 #include "components/signin/public/base/consent_level.h"
+#include "components/signin/public/base/gaia_id_hash.h"
 #include "components/signin/public/base/signin_client.h"
 #include "components/signin/public/base/signin_metrics.h"
 #include "components/signin/public/base/signin_pref_names.h"
@@ -74,6 +78,7 @@
 #include "components/signin/public/identity_manager/tribool.h"
 #include "components/sync/base/data_type.h"
 #include "components/sync/protocol/sync_enums.pb.h"
+#include "components/sync_preferences/testing_pref_service_syncable.h"
 #include "content/public/test/browser_task_environment.h"
 #include "google_apis/gaia/core_account_id.h"
 #include "google_apis/gaia/gaia_id.h"
@@ -1029,6 +1034,59 @@ TEST_F(AccountSwitchingManagerTest, DisabledFeatureFlagsBlockPromo) {
   }
 }
 
+TEST_F(AccountSwitchingManagerTest,
+       DisabledFeatureClearsPersistedAccountSwitchingTags) {
+  const base::Time switch_time = base::Time::Now() - base::Days(3);
+  const GaiaId original_gaia_id("original_gaia");
+  const GaiaId target_gaia_id("target_gaia");
+
+  auto check_clears_tags =
+      [&](const std::vector<base::test::FeatureRef>& enabled_features,
+          const std::vector<base::test::FeatureRef>& disabled_features) {
+        base::test::ScopedFeatureList feature_list;
+        feature_list.InitWithFeatures(enabled_features, disabled_features);
+
+        auto prefs =
+            std::make_unique<sync_preferences::TestingPrefServiceSyncable>();
+        RegisterUserProfilePrefs(prefs->registry());
+        MarkInProfileAccountSwitch(*prefs, original_gaia_id, target_gaia_id,
+                                   switch_time);
+        {
+          const SigninPrefs pre_build_prefs(*prefs);
+          ASSERT_EQ(pre_build_prefs.GetAccountSwitchingTag(target_gaia_id),
+                    SigninPrefs::AccountSwitchingTag::kSwitchedTo);
+          ASSERT_EQ(pre_build_prefs.FindAccountSwitchedFrom(
+                        GaiaIdHash::FromGaiaId(original_gaia_id)),
+                    target_gaia_id);
+        }
+
+        TestingProfile::Builder builder;
+        builder.SetPrefService(std::move(prefs));
+        std::unique_ptr<TestingProfile> disabled_profile = builder.Build();
+
+        EXPECT_EQ(AccountSwitchingManagerFactory::GetForProfile(
+                      disabled_profile.get()),
+                  nullptr);
+        const SigninPrefs post_build_prefs(*disabled_profile->GetPrefs());
+        EXPECT_EQ(post_build_prefs.GetAccountSwitchingTag(target_gaia_id),
+                  SigninPrefs::AccountSwitchingTag::kNone);
+        EXPECT_EQ(post_build_prefs.GetAccountSwitchingTime(target_gaia_id),
+                  std::nullopt);
+        EXPECT_EQ(post_build_prefs.FindAccountSwitchedFrom(
+                      GaiaIdHash::FromGaiaId(original_gaia_id)),
+                  std::nullopt);
+      };
+
+  // Disabling `kEnableAccountPreviewSwitchingAccount` clears persisted tags.
+  check_clears_tags({switches::kEnableAccountPreviewData},
+                    {switches::kEnableAccountPreviewSwitchingAccount});
+
+  // Disabling `kEnableAccountPreviewData` alone also disables the manager and
+  // clears persisted tags.
+  check_clears_tags({switches::kEnableAccountPreviewSwitchingAccount},
+                    {switches::kEnableAccountPreviewData});
+}
+
 TEST_F(AccountSwitchingManagerTest, SwitchBackWindowPlaceholder) {
   // Currently inactive pending b/585132769; must not prematurely block
   // eligibility.
@@ -1590,6 +1648,73 @@ TEST_F(AccountSwitchingManagerTest,
   EXPECT_TRUE(manager_->CanShowPromoForTesting());
 }
 
+TEST_F(AccountSwitchingManagerTest, Arm1AcceptedPromoMarksAccountSwitchingTag) {
+  ASSERT_EQ(
+      switches::kAccountPreviewSwitchingAccountDesktopArm.Get(),
+      switches::AccountPreviewSwitchingAccountDesktopArm::kInProfileSwitch);
+
+  const SigninPrefs signin_prefs(*profile_->GetPrefs());
+  ASSERT_EQ(signin_prefs.GetAccountSwitchingTag(secondary_account_.GetGaiaId()),
+            SigninPrefs::AccountSwitchingTag::kNone);
+  ASSERT_EQ(signin_prefs.FindAccountSwitchedFrom(
+                GaiaIdHash::FromGaiaId(primary_account_.GetGaiaId())),
+            std::nullopt);
+
+  const base::Time switch_time = base::Time::Now();
+  ShowAndResolvePromo(AccountSwitchingPromoResult::kAccepted);
+
+  EXPECT_EQ(signin_prefs.GetAccountSwitchingTag(secondary_account_.GetGaiaId()),
+            SigninPrefs::AccountSwitchingTag::kSwitchedTo);
+  EXPECT_EQ(
+      signin_prefs.GetAccountSwitchingTime(secondary_account_.GetGaiaId()),
+      switch_time);
+  EXPECT_EQ(signin_prefs.GetAccountSwitchingTag(primary_account_.GetGaiaId()),
+            SigninPrefs::AccountSwitchingTag::kNone);
+  EXPECT_EQ(signin_prefs.FindAccountSwitchedFrom(
+                GaiaIdHash::FromGaiaId(primary_account_.GetGaiaId())),
+            secondary_account_.GetGaiaId());
+
+  // Returning to the original primary account transitions it to `kSwitchedBack`
+  // while preserving the original switch time.
+  task_environment_.AdvanceClock(base::Days(2));
+  SwitchPrimaryAccountInProfile(primary_account_);
+  EXPECT_EQ(signin_prefs.GetAccountSwitchingTag(primary_account_.GetGaiaId()),
+            SigninPrefs::AccountSwitchingTag::kSwitchedBack);
+  EXPECT_EQ(signin_prefs.GetAccountSwitchingTime(primary_account_.GetGaiaId()),
+            switch_time);
+}
+
+TEST_F(AccountSwitchingManagerTest,
+       Arm1FailedSwitchLeavesAccountSwitchingTagsUnset) {
+  ASSERT_EQ(
+      switches::kAccountPreviewSwitchingAccountDesktopArm.Get(),
+      switches::AccountPreviewSwitchingAccountDesktopArm::kInProfileSwitch);
+
+  SigninClient* signin_client =
+      ChromeSigninClientFactory::GetForProfile(profile_);
+  ASSERT_NE(signin_client, nullptr);
+  base::ScopedClosureRunner reset_signout(base::BindLambdaForTesting([&]() {
+    signin_client->set_is_clear_primary_account_allowed_for_testing(
+        SigninClient::SignoutDecision::ALLOW);
+  }));
+  signin_client->set_is_clear_primary_account_allowed_for_testing(
+      SigninClient::SignoutDecision::CLEAR_PRIMARY_ACCOUNT_DISALLOWED);
+
+  ShowAndResolvePromo(AccountSwitchingPromoResult::kAccepted);
+
+  const SigninPrefs signin_prefs(*profile_->GetPrefs());
+  EXPECT_EQ(signin_prefs.GetAccountSwitchingTag(secondary_account_.GetGaiaId()),
+            SigninPrefs::AccountSwitchingTag::kNone);
+  EXPECT_EQ(
+      signin_prefs.GetAccountSwitchingTime(secondary_account_.GetGaiaId()),
+      std::nullopt);
+  EXPECT_EQ(signin_prefs.GetAccountSwitchingTag(primary_account_.GetGaiaId()),
+            SigninPrefs::AccountSwitchingTag::kNone);
+  EXPECT_EQ(signin_prefs.FindAccountSwitchedFrom(
+                GaiaIdHash::FromGaiaId(primary_account_.GetGaiaId())),
+            std::nullopt);
+}
+
 class OnClearedPrimaryAccountObserver : public IdentityManager::Observer {
  public:
   OnClearedPrimaryAccountObserver(IdentityManager* identity_manager,
@@ -1871,6 +1996,112 @@ TEST_F(AccountSwitchingManagerTest, StartupShutdownCancelsPendingEvaluation) {
   EXPECT_FALSE(manager_->IsPromoActiveForTesting());
 }
 
+TEST_F(AccountSwitchingManagerTest,
+       OnPrimaryAccountChangedTransitionsSourceAccountToSwitchedBack) {
+  const base::Time switch_time = base::Time::Now() - base::Days(3);
+  SwitchPrimaryAccountInProfile(secondary_account_);
+  MarkInProfileAccountSwitch(*profile_->GetPrefs(),
+                             primary_account_.GetGaiaId(),
+                             secondary_account_.GetGaiaId(), switch_time);
+
+  SigninPrefs signin_prefs(*profile_->GetPrefs());
+  ASSERT_EQ(signin_prefs.GetAccountSwitchingTag(secondary_account_.GetGaiaId()),
+            SigninPrefs::AccountSwitchingTag::kSwitchedTo);
+  ASSERT_EQ(signin_prefs.GetAccountSwitchingTag(primary_account_.GetGaiaId()),
+            SigninPrefs::AccountSwitchingTag::kNone);
+
+  SwitchPrimaryAccountInProfile(primary_account_);
+
+  EXPECT_EQ(signin_prefs.GetAccountSwitchingTag(primary_account_.GetGaiaId()),
+            SigninPrefs::AccountSwitchingTag::kSwitchedBack);
+  EXPECT_EQ(signin_prefs.GetAccountSwitchingTime(primary_account_.GetGaiaId()),
+            switch_time);
+  EXPECT_EQ(signin_prefs.GetAccountSwitchingTag(secondary_account_.GetGaiaId()),
+            SigninPrefs::AccountSwitchingTag::kSwitchedTo);
+  EXPECT_EQ(
+      signin_prefs.GetAccountSwitchingTime(secondary_account_.GetGaiaId()),
+      switch_time);
+}
+
+TEST_F(AccountSwitchingManagerTest,
+       OnPrimaryAccountChangedClearsTagsForUnrelatedAccount) {
+  const base::Time switch_time = base::Time::Now() - base::Days(3);
+  SwitchPrimaryAccountInProfile(secondary_account_);
+  MarkInProfileAccountSwitch(*profile_->GetPrefs(),
+                             primary_account_.GetGaiaId(),
+                             secondary_account_.GetGaiaId(), switch_time);
+
+  SigninPrefs signin_prefs(*profile_->GetPrefs());
+  ASSERT_EQ(signin_prefs.FindAccountSwitchedFrom(
+                GaiaIdHash::FromGaiaId(primary_account_.GetGaiaId())),
+            secondary_account_.GetGaiaId());
+
+  SwitchPrimaryAccountInProfile(third_account_);
+
+  EXPECT_EQ(signin_prefs.GetAccountSwitchingTag(secondary_account_.GetGaiaId()),
+            SigninPrefs::AccountSwitchingTag::kNone);
+  EXPECT_EQ(
+      signin_prefs.GetAccountSwitchingTime(secondary_account_.GetGaiaId()),
+      std::nullopt);
+  EXPECT_EQ(signin_prefs.GetAccountSwitchingTag(primary_account_.GetGaiaId()),
+            SigninPrefs::AccountSwitchingTag::kNone);
+  EXPECT_EQ(signin_prefs.GetAccountSwitchingTag(third_account_.GetGaiaId()),
+            SigninPrefs::AccountSwitchingTag::kNone);
+  EXPECT_EQ(signin_prefs.FindAccountSwitchedFrom(
+                GaiaIdHash::FromGaiaId(primary_account_.GetGaiaId())),
+            std::nullopt);
+}
+
+TEST_F(AccountSwitchingManagerTest,
+       OnPrimaryAccountClearedPreservesAccountSwitchingTags) {
+  const base::Time switch_time = base::Time::Now() - base::Days(3);
+  SwitchPrimaryAccountInProfile(secondary_account_);
+  MarkInProfileAccountSwitch(*profile_->GetPrefs(),
+                             primary_account_.GetGaiaId(),
+                             secondary_account_.GetGaiaId(), switch_time);
+
+  PrimaryAccountMutator* mutator =
+      identity_test_env()->identity_manager()->GetPrimaryAccountMutator();
+  ASSERT_NE(mutator, nullptr);
+  ASSERT_TRUE(mutator->RemovePrimaryAccountButKeepTokens(
+      signin_metrics::ProfileSignout::kTest));
+
+  SigninPrefs signin_prefs(*profile_->GetPrefs());
+  EXPECT_EQ(signin_prefs.GetAccountSwitchingTag(secondary_account_.GetGaiaId()),
+            SigninPrefs::AccountSwitchingTag::kSwitchedTo);
+  EXPECT_EQ(
+      signin_prefs.GetAccountSwitchingTime(secondary_account_.GetGaiaId()),
+      switch_time);
+  EXPECT_EQ(signin_prefs.FindAccountSwitchedFrom(
+                GaiaIdHash::FromGaiaId(primary_account_.GetGaiaId())),
+            secondary_account_.GetGaiaId());
+}
+
+TEST_F(AccountSwitchingManagerTest,
+       OnPrimaryAccountChangedIgnoredAfterShutdown) {
+  const base::Time switch_time = base::Time::Now() - base::Days(3);
+  SwitchPrimaryAccountInProfile(secondary_account_);
+  MarkInProfileAccountSwitch(*profile_->GetPrefs(),
+                             primary_account_.GetGaiaId(),
+                             secondary_account_.GetGaiaId(), switch_time);
+
+  manager_->Shutdown();
+
+  SigninPrefs signin_prefs(*profile_->GetPrefs());
+  SwitchPrimaryAccountInProfile(primary_account_);
+  EXPECT_EQ(signin_prefs.GetAccountSwitchingTag(primary_account_.GetGaiaId()),
+            SigninPrefs::AccountSwitchingTag::kNone);
+  EXPECT_EQ(signin_prefs.GetAccountSwitchingTag(secondary_account_.GetGaiaId()),
+            SigninPrefs::AccountSwitchingTag::kSwitchedTo);
+
+  SwitchPrimaryAccountInProfile(third_account_);
+  EXPECT_EQ(signin_prefs.GetAccountSwitchingTag(secondary_account_.GetGaiaId()),
+            SigninPrefs::AccountSwitchingTag::kSwitchedTo);
+  EXPECT_EQ(signin_prefs.FindAccountSwitchedFrom(
+                GaiaIdHash::FromGaiaId(primary_account_.GetGaiaId())),
+            secondary_account_.GetGaiaId());
+}
+
 class AccountSwitchingManagerNewProfileArmTest
     : public AccountSwitchingManagerTest {
  public:
@@ -1932,6 +2163,90 @@ TEST_F(AccountSwitchingManagerNewProfileArmTest,
                 .Find("last_switch_time"),
             nullptr);
   EXPECT_FALSE(manager_->CanShowPromoForTesting());
+}
+
+TEST_F(AccountSwitchingManagerNewProfileArmTest,
+       Arm2AcceptedPromoMarksAccountSwitchingTags) {
+  AccountSwitchingProfileCreationCallback creation_callback;
+  manager_->SetNewProfileCreationCallbackForTesting(base::BindLambdaForTesting(
+      [&](const CoreAccountId&,
+          AccountSwitchingProfileCreationCallback callback) {
+        creation_callback = std::move(callback);
+      }));
+
+  const SigninPrefs original_prefs(*profile_->GetPrefs());
+  const SigninPrefs new_prefs(*other_profile_->GetPrefs());
+  ASSERT_EQ(original_prefs.GetAccountSwitchingTag(primary_account_.GetGaiaId()),
+            SigninPrefs::AccountSwitchingTag::kNone);
+  ASSERT_EQ(new_prefs.GetAccountSwitchingTag(secondary_account_.GetGaiaId()),
+            SigninPrefs::AccountSwitchingTag::kNone);
+
+  ShowAndResolvePromo(AccountSwitchingPromoResult::kAccepted);
+  ASSERT_TRUE(creation_callback);
+
+  const base::Time switch_time = base::Time::Now();
+  std::move(creation_callback)
+      .Run(AccountSwitchingProfileCreationResult(
+          other_profile_->GetWeakPtr(), mock_new_browser_.GetWeakPtr()));
+
+  EXPECT_EQ(original_prefs.GetAccountSwitchingTag(primary_account_.GetGaiaId()),
+            SigninPrefs::AccountSwitchingTag::kSwitchedFrom);
+  EXPECT_EQ(
+      original_prefs.GetAccountSwitchingTime(primary_account_.GetGaiaId()),
+      switch_time);
+  EXPECT_EQ(
+      original_prefs.GetAccountSwitchingTag(secondary_account_.GetGaiaId()),
+      SigninPrefs::AccountSwitchingTag::kNone);
+  EXPECT_EQ(new_prefs.GetAccountSwitchingTag(secondary_account_.GetGaiaId()),
+            SigninPrefs::AccountSwitchingTag::kSwitchedTo);
+  EXPECT_EQ(new_prefs.GetAccountSwitchingTime(secondary_account_.GetGaiaId()),
+            switch_time);
+  EXPECT_EQ(new_prefs.GetAccountSwitchingTag(primary_account_.GetGaiaId()),
+            SigninPrefs::AccountSwitchingTag::kNone);
+  EXPECT_EQ(new_prefs.FindAccountSwitchedFrom(
+                GaiaIdHash::FromGaiaId(primary_account_.GetGaiaId())),
+            secondary_account_.GetGaiaId());
+}
+
+TEST_F(AccountSwitchingManagerNewProfileArmTest,
+       Arm2FailedSwitchLeavesAccountSwitchingTagsUnset) {
+  AccountSwitchingProfileCreationCallback creation_callback;
+  manager_->SetNewProfileCreationCallbackForTesting(base::BindLambdaForTesting(
+      [&](const CoreAccountId&,
+          AccountSwitchingProfileCreationCallback callback) {
+        creation_callback = std::move(callback);
+      }));
+
+  ShowAndResolvePromo(AccountSwitchingPromoResult::kAccepted);
+  ASSERT_TRUE(creation_callback);
+
+  std::move(creation_callback).Run(AccountSwitchingProfileCreationResult());
+
+  const SigninPrefs original_prefs(*profile_->GetPrefs());
+  EXPECT_EQ(original_prefs.GetAccountSwitchingTag(primary_account_.GetGaiaId()),
+            SigninPrefs::AccountSwitchingTag::kNone);
+  EXPECT_EQ(
+      original_prefs.GetAccountSwitchingTime(primary_account_.GetGaiaId()),
+      std::nullopt);
+  EXPECT_EQ(
+      original_prefs.GetAccountSwitchingTag(secondary_account_.GetGaiaId()),
+      SigninPrefs::AccountSwitchingTag::kNone);
+  EXPECT_EQ(original_prefs.FindAccountSwitchedFrom(
+                GaiaIdHash::FromGaiaId(primary_account_.GetGaiaId())),
+            std::nullopt);
+
+  const SigninPrefs new_prefs(*other_profile_->GetPrefs());
+  EXPECT_EQ(new_prefs.GetAccountSwitchingTag(primary_account_.GetGaiaId()),
+            SigninPrefs::AccountSwitchingTag::kNone);
+  EXPECT_EQ(new_prefs.GetAccountSwitchingTime(primary_account_.GetGaiaId()),
+            std::nullopt);
+  EXPECT_EQ(new_prefs.GetAccountSwitchingTag(secondary_account_.GetGaiaId()),
+            SigninPrefs::AccountSwitchingTag::kNone);
+  EXPECT_EQ(new_prefs.GetAccountSwitchingTime(secondary_account_.GetGaiaId()),
+            std::nullopt);
+  EXPECT_EQ(new_prefs.FindAccountSwitchedFrom(
+                GaiaIdHash::FromGaiaId(primary_account_.GetGaiaId())),
+            std::nullopt);
 }
 
 TEST_F(AccountSwitchingManagerNewProfileArmTest,
