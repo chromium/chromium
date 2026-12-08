@@ -13,8 +13,10 @@
 #include <utility>
 #include <vector>
 
+#include "base/check_op.h"
 #include "base/command_line.h"
 #include "base/memory/raw_ptr.h"
+#include "base/numerics/safe_conversions.h"
 #include "base/stl_util.h"
 #include "base/strings/strcat.h"
 #include "base/strings/string_split.h"
@@ -33,10 +35,10 @@
 #include "ui/views/controls/tabbed_pane/tabbed_pane.h"
 #include "ui/views/controls/tabbed_pane/tabbed_pane_listener.h"
 #include "ui/views/examples/create_examples.h"
+#include "ui/views/examples/example_descriptor.h"
 #include "ui/views/examples/examples_window_internal.h"
 #include "ui/views/examples/grit/views_examples_resources.h"
 #include "ui/views/layout/box_layout.h"
-#include "ui/views/layout/fill_layout.h"
 #include "ui/views/widget/widget.h"
 #include "ui/views/widget/widget_delegate.h"
 
@@ -46,44 +48,60 @@ namespace {
 
 constexpr char kEnableExamples[] = "enable-examples";
 
-ExampleVector GetExamplesToShow(ExampleVector examples) {
-  using StringVector = std::vector<std::string>;
+// An example descriptor together with the resolved name of the example.
+struct NamedExample {
+  std::string name;
+  ExampleDescriptor descriptor;
+};
+
+using NamedExampleVector = std::vector<NamedExample>;
+
+NamedExampleVector GetExamplesToShow(ExampleVector descriptors) {
+  using StringViewVector = std::vector<std::string_view>;
   base::CommandLine* command_line = base::CommandLine::ForCurrentProcess();
 
-  std::ranges::sort(examples, {}, &ExampleBase::example_title);
+  // Resolve the names once; this requires the ResourceBundle.
+  NamedExampleVector examples;
+  examples.reserve(descriptors.size());
+  for (ExampleDescriptor& descriptor : descriptors) {
+    std::string name = descriptor.title.Get();
+    examples.push_back({std::move(name), std::move(descriptor)});
+  }
+
+  std::ranges::sort(examples, {}, &NamedExample::name);
 
   std::string enable_examples =
       command_line->GetSwitchValueASCII(kEnableExamples);
 
   if (!enable_examples.empty()) {
     // Filter examples to show based on the command line switch.
-    StringVector enabled =
-        base::SplitString(enable_examples, ";,", base::TRIM_WHITESPACE,
-                          base::SPLIT_WANT_NONEMPTY);
+    StringViewVector enabled =
+        base::SplitStringPiece(enable_examples, ";,", base::TRIM_WHITESPACE,
+                               base::SPLIT_WANT_NONEMPTY);
 
     // Transform list of examples to just the list of names.
-    StringVector example_names;
+    StringViewVector example_names;
     std::ranges::transform(examples, std::back_inserter(example_names),
-                           &ExampleBase::example_title);
+                           &NamedExample::name);
 
     std::ranges::sort(enabled);
 
     // Get an intersection of list of titles between the full list and the list
     // from the command-line.
-    StringVector valid_examples =
-        base::STLSetIntersection<StringVector>(enabled, example_names);
+    StringViewVector valid_examples =
+        base::STLSetIntersection<StringViewVector>(enabled, example_names);
 
     // If there are still example names in the list, only include the examples
     // from the list.
     if (!valid_examples.empty()) {
-      std::erase_if(examples, [&](const auto& example) {
-        return !std::ranges::contains(valid_examples, example->example_title());
+      std::erase_if(examples, [&](const NamedExample& example) {
+        return !std::ranges::contains(valid_examples, example.name);
       });
     }
   } else if (command_line->HasSwitch(kEnableExamples)) {
     std::string titles;
-    for (auto& example : examples) {
-      titles = base::StrCat({titles, "\n\t", example->example_title()});
+    for (const NamedExample& example : examples) {
+      titles = base::StrCat({titles, "\n\t", example.name});
     }
     std::cout << "By default, all examples will be shown.\n";
     std::cout << "You may want to specify the example(s) you want to run:"
@@ -109,7 +127,7 @@ class ExamplesWindowContentsView : public View, public TabbedPaneListener {
   METADATA_HEADER(ExamplesWindowContentsView, View)
 
  public:
-  explicit ExamplesWindowContentsView(ExampleVector examples) {
+  explicit ExamplesWindowContentsView(NamedExampleVector examples) {
     SetBackground(CreateSolidBackground(ui::kColorDialogBackground));
 
     auto* layout = SetLayoutManager(
@@ -126,6 +144,12 @@ class ExamplesWindowContentsView : public View, public TabbedPaneListener {
     status_label_ = AddChildView(std::make_unique<Label>());
     status_label_->SetVisible(false);
     tabbed_pane_->SetListener(this);
+
+    // TabbedPane selects the first tab when it's added, before the listener is
+    // set, so TabSelectedAt() isn't called for it. Realize it explicitly. If
+    // there are no examples, the index is TabbedPaneTabStrip::kNoSelectedTab,
+    // which RealizeExample() ignores.
+    RealizeExample(tabbed_pane_->GetSelectedTabIndex());
   }
 
   // Sets the status area (at the bottom of the window) to |status|.
@@ -134,9 +158,30 @@ class ExamplesWindowContentsView : public View, public TabbedPaneListener {
     status_label_->SetVisible(!status.empty());
   }
 
-  void TabSelectedAt(int index) override { status_label_->SetVisible(false); }
+  void TabSelectedAt(int index) override {
+    status_label_->SetVisible(false);
+    RealizeExample(base::checked_cast<size_t>(index));
+  }
 
  private:
+  // State of a single example (one tab).
+  struct ExampleSlot {
+    explicit ExampleSlot(NamedExample example) : example(std::move(example)) {}
+    ExampleSlot(ExampleSlot&&) noexcept = default;
+    ExampleSlot& operator=(ExampleSlot&&) noexcept = default;
+    ~ExampleSlot() = default;
+
+    // The example's descriptor and its resolved name, used as the tab title.
+    NamedExample example;
+
+    // Contents of the tab; owned by the TabbedPane. Holds the container of
+    // the example while the example is realized, and nothing otherwise.
+    raw_ptr<View> host = nullptr;
+
+    // Null until the example is realized.
+    std::unique_ptr<ExampleBase> instance;
+  };
+
   // View:
   gfx::Size CalculatePreferredSize(
       const SizeBounds& /*available_size*/) const override {
@@ -147,25 +192,50 @@ class ExamplesWindowContentsView : public View, public TabbedPaneListener {
   }
   gfx::Size GetMinimumSize() const override { return gfx::Size(50, 50); }
 
-  void CreateSidePanel(ExampleVector examples) {
-    for (auto& example : examples) {
-      auto tab_contents = std::make_unique<View>();
-      example->CreateExampleView(tab_contents.get());
-      example->SetContainer(
-          tabbed_pane_->AddTab(base::UTF8ToUTF16(example->example_title()),
-                               std::move(tab_contents)));
+  // Adds an empty tab for every example. The examples themselves are created
+  // lazily, when their tab is selected (see RealizeExample()).
+  void CreateSidePanel(NamedExampleVector examples) {
+    slots_.reserve(examples.size());
+    for (NamedExample& example : examples) {
+      ExampleSlot& slot = slots_.emplace_back(std::move(example));
+      auto host = std::make_unique<View>();
+      host->SetUseDefaultFillLayout(true);
+      slot.host = tabbed_pane_->AddTab(base::UTF8ToUTF16(slot.example.name),
+                                       std::move(host));
     }
-    examples_ = std::move(examples);
+  }
+
+  // Creates the example at `index` and its views, if not done already.
+  void RealizeExample(size_t index) {
+    if (index >= slots_.size()) {
+      return;
+    }
+    ExampleSlot& slot = slots_[index];
+    if (slot.instance) {
+      return;
+    }
+    slot.instance = slot.example.descriptor.create_fn.Run();
+    CHECK_EQ(slot.instance->example_title(), slot.example.name);
+    // Set the container first, so that it's available to the example while
+    // its views are created and attached. Build the example's view tree before
+    // attaching it to the host, so that the views are added to the widget in
+    // one step. Some examples (e.g. NotificationExample) observe the container
+    // and rely on OnViewAddedToWidget() being called when it is attached.
+    auto container = std::make_unique<View>();
+    slot.instance->SetContainer(container.get());
+    slot.instance->CreateExampleView(container.get());
+    slot.host->AddChildView(std::move(container));
   }
 
   raw_ptr<Label> status_label_ = nullptr;
   raw_ptr<TabbedPane> tabbed_pane_ = nullptr;
-  ExampleVector examples_;
+  std::vector<ExampleSlot> slots_;
 };
 
 class ExamplesWindowContents : public WidgetDelegate {
  public:
-  ExamplesWindowContents(base::OnceClosure on_close, ExampleVector examples)
+  ExamplesWindowContents(base::OnceClosure on_close,
+                         NamedExampleVector examples)
       : on_close_(std::move(on_close)) {
     SetHasWindowSizeControls(true);
     SetContentsView(
@@ -230,12 +300,11 @@ void ShowExamplesWindow(base::OnceClosure on_close,
   if (ExamplesWindowContents::instance()) {
     ExamplesWindowContents::instance()->GetWidget()->Activate();
   } else {
-    examples = GetExamplesToShow(std::move(examples));
     Widget* widget = new Widget;
     Widget::InitParams params(Widget::InitParams::NATIVE_WIDGET_OWNS_WIDGET,
                               Widget::InitParams::TYPE_WINDOW);
-    params.delegate =
-        new ExamplesWindowContents(std::move(on_close), std::move(examples));
+    params.delegate = new ExamplesWindowContents(
+        std::move(on_close), GetExamplesToShow(std::move(examples)));
     params.context = window_context;
     params.name = kExamplesWidgetName;
     // display::Screen::Get() can be null in minimal environments. In that case

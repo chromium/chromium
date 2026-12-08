@@ -8,21 +8,35 @@
 #include <utility>
 #include <vector>
 
+#include "base/functional/bind.h"
 #include "base/functional/callback.h"
 #include "content/public/browser/browser_context.h"
 #include "ui/views/examples/create_examples.h"
 #include "ui/views/examples/example_base.h"
+#include "ui/views/examples/example_descriptor.h"
+#include "ui/views/examples/grit/views_examples_resources.h"
 #include "ui/views/examples/webview_example.h"
 
 namespace views::examples {
 
+namespace {
+
+std::unique_ptr<ExampleBase> CreateWebViewExample(
+    content::BrowserContext* browser_context) {
+  return std::make_unique<WebViewExample>(browser_context);
+}
+
+}  // namespace
+
 void ShowExamplesWindowWithContent(base::OnceClosure on_close,
                                    content::BrowserContext* browser_context,
                                    gfx::NativeWindow window_context) {
-  ExampleVector examples;
-  examples.push_back(std::make_unique<WebViewExample>(browser_context));
-  ShowExamplesWindow(std::move(on_close), CreateExamples(std::move(examples)),
-                     window_context);
+  ExampleVector examples = CreateExampleDescriptors();
+  examples.push_back(MakeExampleDescriptor<WebViewExample>(
+      IDS_WEBVIEW_SELECT_LABEL,
+      base::BindRepeating(&CreateWebViewExample,
+                          base::Unretained(browser_context))));
+  ShowExamplesWindow(std::move(on_close), std::move(examples), window_context);
 }
 
 }  // namespace views::examples

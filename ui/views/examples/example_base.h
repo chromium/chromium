@@ -5,9 +5,7 @@
 #ifndef UI_VIEWS_EXAMPLES_EXAMPLE_BASE_H_
 #define UI_VIEWS_EXAMPLES_EXAMPLE_BASE_H_
 
-#include <memory>
 #include <string>
-#include <vector>
 
 #include "base/memory/raw_ptr.h"
 #include "ui/views/examples/views_examples_export.h"
@@ -42,8 +40,6 @@ class VIEWS_EXAMPLES_EXPORT ExampleBase {
   // The tab of the respective view in the tabbed pane owns the view.
   raw_ptr<View> container_;
 };
-
-using ExampleVector = std::vector<std::unique_ptr<ExampleBase>>;
 
 }  // namespace examples
 }  // namespace views

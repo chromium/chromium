@@ -5,14 +5,14 @@
 #ifndef UI_VIEWS_EXAMPLES_CREATE_EXAMPLES_H_
 #define UI_VIEWS_EXAMPLES_CREATE_EXAMPLES_H_
 
-#include "ui/views/examples/example_base.h"
+#include "ui/views/examples/example_descriptor.h"
 #include "ui/views/examples/views_examples_export.h"
 
 namespace views::examples {
 
-// Creates the default set of examples.
-ExampleVector VIEWS_EXAMPLES_EXPORT
-CreateExamples(ExampleVector extra_examples = ExampleVector());
+// Returns the descriptors for the default set of examples. No example is
+// instantiated by this call.
+VIEWS_EXAMPLES_EXPORT ExampleVector CreateExampleDescriptors();
 
 }  // namespace views::examples
 

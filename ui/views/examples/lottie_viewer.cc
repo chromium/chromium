@@ -9,6 +9,7 @@
 #include "base/command_line.h"
 #include "base/containers/span.h"
 #include "base/files/file_util.h"
+#include "base/functional/bind.h"
 #include "base/logging.h"
 #include "base/memory/raw_ptr.h"
 #include "base/strings/string_number_conversions.h"
@@ -24,6 +25,7 @@
 #include "ui/views/controls/animated_image_view.h"
 #include "ui/views/controls/image_view.h"
 #include "ui/views/examples/example_base.h"
+#include "ui/views/examples/example_descriptor.h"
 #include "ui/views/examples/examples_main_proc.h"
 #include "ui/views/layout/box_layout.h"
 #include "ui/views/view.h"
@@ -94,6 +96,17 @@ class LottieExample : public views::examples::ExampleBase {
   std::unique_ptr<lottie::Animation> animation_;
 };
 
+std::unique_ptr<views::examples::ExampleBase> CreateAnimatedLottieExample(
+    scoped_refptr<cc::SkottieWrapper> skottie) {
+  return std::make_unique<LottieExample>(
+      std::make_unique<lottie::Animation>(std::move(skottie)));
+}
+
+std::unique_ptr<views::examples::ExampleBase> CreateStaticLottieExample(
+    const gfx::ImageSkia& image) {
+  return std::make_unique<LottieExample>(image);
+}
+
 }  // namespace
 
 int main(int argc, char** argv) {
@@ -133,7 +146,9 @@ int main(int argc, char** argv) {
 
   views::examples::ExampleVector examples;
   if (use_animated_mode) {
-    examples.push_back(std::make_unique<LottieExample>(std::move(animation)));
+    examples.push_back(views::examples::MakeExampleDescriptor<LottieExample>(
+        "Lottie Example",
+        base::BindRepeating(&CreateAnimatedLottieExample, skottie)));
   } else {
     int frame = 0;
     std::string static_value = command_line->GetSwitchValueASCII("static");
@@ -155,7 +170,10 @@ int main(int argc, char** argv) {
       std::cerr << "Failed to render Lottie frame to ImageSkia\n";
       return 1;
     }
-    examples.push_back(std::make_unique<LottieExample>(image_skia));
+    // `image_skia` draws from `animation`, which outlives the examples window.
+    examples.push_back(views::examples::MakeExampleDescriptor<LottieExample>(
+        "Lottie Example",
+        base::BindRepeating(&CreateStaticLottieExample, image_skia)));
   }
 
   return static_cast<int>(

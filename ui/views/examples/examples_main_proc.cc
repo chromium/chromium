@@ -225,14 +225,11 @@ ExamplesExitCode ExamplesMainProc(bool under_test, ExampleVector examples) {
 #endif
 
     if (examples.empty()) {
-      views::examples::ShowExamplesWindow(run_loop.QuitClosure(),
-                                          CreateExamples(), gfx::NativeWindow(),
-                                          under_test);
-    } else {
-      views::examples::ShowExamplesWindow(run_loop.QuitClosure(),
-                                          std::move(examples),
-                                          gfx::NativeWindow(), under_test);
+      examples = CreateExampleDescriptors();
     }
+    views::examples::ShowExamplesWindow(run_loop.QuitClosure(),
+                                        std::move(examples),
+                                        gfx::NativeWindow(), under_test);
 
     run_loop.Run();
 

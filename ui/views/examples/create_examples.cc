@@ -4,10 +4,6 @@
 
 #include "ui/views/examples/create_examples.h"
 
-#include <memory>
-#include <utility>
-
-#include "build/build_config.h"
 #include "ui/views/examples/actions_example.h"
 #include "ui/views/examples/animated_image_view_example.h"
 #include "ui/views/examples/animation_example.h"
@@ -24,9 +20,11 @@
 #include "ui/views/examples/designer_example.h"
 #include "ui/views/examples/dialog_example.h"
 #include "ui/views/examples/dialog_model_example.h"
+#include "ui/views/examples/example_descriptor.h"
 #include "ui/views/examples/fade_animation.h"
 #include "ui/views/examples/flex_layout_example.h"
 #include "ui/views/examples/flex_layout_multiple_order_example.h"
+#include "ui/views/examples/grit/views_examples_resources.h"
 #include "ui/views/examples/ink_drop_example.h"
 #include "ui/views/examples/label_example.h"
 #include "ui/views/examples/link_example.h"
@@ -55,54 +53,55 @@
 
 namespace views::examples {
 
-// Creates the default set of examples.
-ExampleVector CreateExamples(ExampleVector extra_examples) {
-  ExampleVector examples = std::move(extra_examples);
-  examples.push_back(std::make_unique<ActionsExample>());
-  examples.push_back(std::make_unique<AnimatedImageViewExample>());
-  examples.push_back(std::make_unique<AnimationExample>());
-  examples.push_back(std::make_unique<AxExample>());
-  examples.push_back(std::make_unique<BadgeExample>());
-  examples.push_back(std::make_unique<BoxLayoutExample>());
-  examples.push_back(std::make_unique<BubbleExample>());
-  examples.push_back(std::make_unique<ButtonExample>());
-  examples.push_back(std::make_unique<ButtonStickerSheet>());
-  examples.push_back(std::make_unique<CheckboxExample>());
-  examples.push_back(std::make_unique<ColoredDialogExample>());
-  examples.push_back(std::make_unique<ColorsExample>());
-  examples.push_back(std::make_unique<ComboboxExample>());
-  examples.push_back(std::make_unique<DesignerExample>());
-  examples.push_back(std::make_unique<DialogExample>());
-  examples.push_back(std::make_unique<DialogModelExample>());
-  examples.push_back(std::make_unique<FadeAnimationExample>());
-  examples.push_back(std::make_unique<FlexLayoutExample>());
-  examples.push_back(std::make_unique<FlexLayoutMultipleOrderExample>());
-  examples.push_back(std::make_unique<InkDropExample>());
-  examples.push_back(std::make_unique<LabelExample>());
-  examples.push_back(std::make_unique<LinkExample>());
-  examples.push_back(std::make_unique<LoginBubbleDialogExample>());
-  examples.push_back(std::make_unique<MenuExample>());
-  examples.push_back(std::make_unique<MessageBoxExample>());
-  examples.push_back(std::make_unique<MultilineExample>());
-  examples.push_back(std::make_unique<NotificationExample>());
-  examples.push_back(std::make_unique<ProgressBarExample>());
-  examples.push_back(std::make_unique<RadioButtonExample>());
-  examples.push_back(std::make_unique<RenderTextExample>());
-  examples.push_back(std::make_unique<ScrollViewExample>());
-  examples.push_back(std::make_unique<SliderExample>());
-  examples.push_back(std::make_unique<SquareInkDropExample>());
-  examples.push_back(std::make_unique<TabbedPaneExample>());
-  examples.push_back(std::make_unique<TableExample>());
-  examples.push_back(std::make_unique<TextExample>());
-  examples.push_back(std::make_unique<TextareaExample>());
-  examples.push_back(std::make_unique<TextfieldExample>());
-  examples.push_back(std::make_unique<ToggleButtonExample>());
-  examples.push_back(std::make_unique<ThrobberExample>());
-  examples.push_back(std::make_unique<TreeViewExample>());
-  examples.push_back(std::make_unique<TypographyExample>());
-  examples.push_back(std::make_unique<VectorExample>());
-  examples.push_back(std::make_unique<WidgetExample>());
-  return examples;
+ExampleVector CreateExampleDescriptors() {
+  return {
+      MakeExampleDescriptor<ActionsExample>("Actions"),
+      MakeExampleDescriptor<AnimatedImageViewExample>("Animated Image View"),
+      MakeExampleDescriptor<AnimationExample>("Animation"),
+      MakeExampleDescriptor<AxExample>("Accessibility Features"),
+      MakeExampleDescriptor<BadgeExample>(IDS_BADGE_SELECT_LABEL),
+      MakeExampleDescriptor<BoxLayoutExample>("Box Layout"),
+      MakeExampleDescriptor<BubbleExample>("Bubble"),
+      MakeExampleDescriptor<ButtonExample>("Button"),
+      MakeExampleDescriptor<ButtonStickerSheet>("Button (Sticker Sheet)"),
+      MakeExampleDescriptor<CheckboxExample>("Checkbox"),
+      MakeExampleDescriptor<ColoredDialogExample>("Colored Dialog"),
+      MakeExampleDescriptor<ColorsExample>(IDS_THEME_SELECT_LABEL),
+      MakeExampleDescriptor<ComboboxExample>(IDS_COMBOBOX_SELECT_LABEL),
+      MakeExampleDescriptor<DesignerExample>("Designer"),
+      MakeExampleDescriptor<DialogExample>("Dialog"),
+      MakeExampleDescriptor<DialogModelExample>("Dialog Model"),
+      MakeExampleDescriptor<FadeAnimationExample>("Fade Animation"),
+      MakeExampleDescriptor<FlexLayoutExample>("Flex Layout"),
+      MakeExampleDescriptor<FlexLayoutMultipleOrderExample>(
+          "Flex Layout Multiple Order"),
+      MakeExampleDescriptor<InkDropExample>("FloodFill Ink Drop"),
+      MakeExampleDescriptor<LabelExample>(IDS_LABEL_SELECT_LABEL),
+      MakeExampleDescriptor<LinkExample>(IDS_LINK_SELECT_LABEL),
+      MakeExampleDescriptor<LoginBubbleDialogExample>(IDS_LOGIN_SELECT_LABEL),
+      MakeExampleDescriptor<MenuExample>(IDS_MENU_SELECT_LABEL),
+      MakeExampleDescriptor<MessageBoxExample>(IDS_MESSAGE_SELECT_LABEL),
+      MakeExampleDescriptor<MultilineExample>(IDS_MULTILINE_SELECT_LABEL),
+      MakeExampleDescriptor<NotificationExample>(IDS_NOTIFICATION_SELECT_LABEL),
+      MakeExampleDescriptor<ProgressBarExample>(IDS_PROGRESS_SELECT_LABEL),
+      MakeExampleDescriptor<RadioButtonExample>(IDS_RADIO_BUTTON_SELECT_LABEL),
+      MakeExampleDescriptor<RenderTextExample>(IDS_RENDER_TEXT_SELECT_LABEL),
+      MakeExampleDescriptor<ScrollViewExample>(IDS_SCROLL_VIEW_SELECT_LABEL),
+      MakeExampleDescriptor<SliderExample>(IDS_SLIDER_SELECT_LABEL),
+      MakeExampleDescriptor<SquareInkDropExample>("Square Ink Drop"),
+      MakeExampleDescriptor<TabbedPaneExample>(IDS_TABBED_PANE_SELECT_LABEL),
+      MakeExampleDescriptor<TableExample>("Table"),
+      MakeExampleDescriptor<TextExample>(IDS_TEXT_STYLE_LABEL),
+      MakeExampleDescriptor<TextareaExample>(IDS_TEXTAREA_SELECT_LABEL),
+      MakeExampleDescriptor<TextfieldExample>(IDS_TEXTFIELD_SELECT_LABEL),
+      MakeExampleDescriptor<ToggleButtonExample>(
+          IDS_TOGGLE_BUTTON_SELECT_LABEL),
+      MakeExampleDescriptor<ThrobberExample>(IDS_THROBBER_SELECT_LABEL),
+      MakeExampleDescriptor<TreeViewExample>(IDS_TREE_VIEW_SELECT_LABEL),
+      MakeExampleDescriptor<TypographyExample>(IDS_TYPOGRAPHY_SELECT_LABEL),
+      MakeExampleDescriptor<VectorExample>(IDS_VECTOR_SELECT_LABEL),
+      MakeExampleDescriptor<WidgetExample>(IDS_WIDGET_SELECT_LABEL),
+  };
 }
 
 }  // namespace views::examples
