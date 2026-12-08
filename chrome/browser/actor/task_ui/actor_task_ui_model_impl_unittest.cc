@@ -523,7 +523,7 @@ TEST_F(ActorTaskUiModelImplTest, TakeOverNotOfferedAfterTabRemovedFromTask) {
   ASSERT_TRUE(model().GetTask(id)->allowed_controls.Has(Control::kTakeOver));
 
   // The tab is still alive, as when a close tool detaches it before closing.
-  task.RemoveTab(tab.GetHandle());
+  task.RemoveActorSurface(ActorSurfaceHandle::From(tab.GetHandle()));
   EXPECT_FALSE(model().GetTask(id)->allowed_controls.Has(Control::kTakeOver));
   EXPECT_EQ(model().GetTask(id)->actor_surface_handle,
             ActorSurfaceHandle::From(tab.GetHandle()));

@@ -97,7 +97,7 @@ IN_PROC_BROWSER_TEST_F(ActorKeyedServiceBrowserTest, StopPausedTask) {
 }
 
 IN_PROC_BROWSER_TEST_F(ActorKeyedServiceBrowserTest,
-                       ObserveTabOnceCleanupOnClose) {
+                       ObserveActorSurfaceOnceCleanupOnClose) {
   TaskId task_id = actor_keyed_service()->CreateTask(
       TestTaskSourceInfo(), NoEnterprisePolicyChecker());
 
@@ -118,7 +118,7 @@ IN_PROC_BROWSER_TEST_F(ActorKeyedServiceBrowserTest,
       ActorSurfaceHandle::From(second_tab_handle);
 
   // Observe the second tab.
-  task->ObserveTabOnce(second_tab_handle);
+  task->ObserveActorSurfaceOnce(second_actor_surface_handle);
 
   // Verify it is in LastActedActorSurfaces.
   EXPECT_TRUE(

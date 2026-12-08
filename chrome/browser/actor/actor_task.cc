@@ -921,10 +921,6 @@ void ActorTask::HandleDiscardContents(tabs::TabInterface* tab,
   }
 }
 
-void ActorTask::RemoveTab(tabs::TabHandle tab_handle) {
-  RemoveActorSurface(ActorSurfaceHandle::From(tab_handle));
-}
-
 void ActorTask::RemoveActorSurface(ActorSurfaceHandle actor_surface_handle) {
   if (IsActingOnActorSurface(actor_surface_handle)) {
     // Record the tab visibility duration.
@@ -966,10 +962,6 @@ void ActorTask::RemoveActorSurface(ActorSurfaceHandle actor_surface_handle) {
       service_->NotifyTaskSurfacesChanged(*this);
     }
   }
-}
-
-void ActorTask::ObserveTabOnce(tabs::TabHandle tab_handle) {
-  ObserveActorSurfaceOnce(ActorSurfaceHandle::From(tab_handle));
 }
 
 void ActorTask::ObserveActorSurfaceOnce(
@@ -1264,14 +1256,6 @@ ActorTask::TabHandleSet ActorTask::GetTabs() const {
 
 ActorTask::TabHandleSet ActorTask::GetLastActedTabs() const {
   return ToTabHandles(GetLastActedActorSurfaces());
-}
-
-tabs::TabInterface* ActorTask::GetLastActuatedTab() const {
-  return GetLastActuatedTabHandle().Get();
-}
-
-tabs::TabHandle ActorTask::GetLastActuatedTabHandle() const {
-  return GetLastActuatedActorSurface().GetTabHandle();
 }
 
 void ActorTask::DidTabEnterActorControl(

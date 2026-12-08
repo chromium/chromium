@@ -31,6 +31,7 @@
 #include "chrome/common/actor.mojom.h"
 #include "chrome/common/chrome_features.h"
 #include "components/actor/core/actor_features.h"
+#include "components/actor/core/actor_surface_handle.h"
 #include "components/actor/core/actor_switches.h"
 #include "components/optimization_guide/content/browser/page_content_proto_util.h"
 #include "components/optimization_guide/proto/features/actions_data.pb.h"
@@ -919,7 +920,8 @@ IN_PROC_BROWSER_TEST_F(GlicExperimentalTriggeringMessageHandlerBrowserTest,
   ASSERT_TRUE(actor_service);
   actor::ActorTask* task = actor_service->GetTask(task_id.value());
   ASSERT_TRUE(task);
-  task->ObserveTabOnce(new_tab->GetHandle());
+  task->ObserveActorSurfaceOnce(
+      actor::ActorSurfaceHandle::From(new_tab->GetHandle()));
 
   // 2. Prepare and send the GetScreenshotRequest.
   // Use deterministic test vector (X9.62 uncompressed P-256 point) instead of

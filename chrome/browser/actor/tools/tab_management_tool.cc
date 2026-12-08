@@ -288,7 +288,7 @@ void TabManagementTool::UpdateTaskBeforeInvoke(
     DeprecatedToolCallback callback) const {
   if (action_ == kClose) {
     CHECK(target_tab_.has_value());
-    task.RemoveTab(*target_tab_);
+    task.RemoveActorSurface(ActorSurfaceHandle::From(*target_tab_));
   }
   std::move(callback).Run(MakeOkResult());
 }

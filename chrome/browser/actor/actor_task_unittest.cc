@@ -162,7 +162,7 @@ class ActorTaskTest : public testing::Test {
 
   void RemoveTabAndVerify(tabs::TabInterface& tab) {
     ExpectTabRemovedNotification(tab.GetHandle());
-    task_->RemoveTab(tab.GetHandle());
+    task_->RemoveActorSurface(ActorSurfaceHandle::From(tab.GetHandle()));
     EXPECT_FALSE(task_->HasTab(tab.GetHandle()));
     EXPECT_FALSE(task_->GetTabs().contains(tab.GetHandle()));
   }
@@ -710,7 +710,7 @@ TEST_F(ActorTaskTest, TabManagement) {
   RemoveTabAndVerify(mock_tab);
 }
 
-TEST_F(ActorTaskTest, ObserveTabOnceAndActing) {
+TEST_F(ActorTaskTest, ObserveActorSurfaceOnceAndActing) {
   tabs::MockTabInterface mock_tab;
 
   // Before adding, it's not acting.
@@ -722,99 +722,93 @@ TEST_F(ActorTaskTest, ObserveTabOnceAndActing) {
   // Under actor control, it is acting on the tab.
   EXPECT_TRUE(task_->IsActingOnTab(mock_tab.GetHandle()));
 
-  // Transitively verify ObserveTabOnce does not double add if already present.
-  task_->ObserveTabOnce(mock_tab.GetHandle());
+  // Transitively verify ObserveActorSurfaceOnce does not double add if already
+  // present.
+  task_->ObserveActorSurfaceOnce(
+      ActorSurfaceHandle::From(mock_tab.GetHandle()));
   EXPECT_TRUE(task_->GetLastActedActorSurfaces().contains(
       ActorSurfaceHandle::From(mock_tab.GetHandle())));
 }
 
-TEST_F(ActorTaskTest, GetLastActuatedTabPreservedAfterTaskCompleted) {
+TEST_F(ActorTaskTest, GetLastActuatedActorSurfacePreservedAfterTaskCompleted) {
   tabs::MockTabInterface mock_tab;
 
   AddTabAndVerify(mock_tab);
-  EXPECT_EQ(task_->GetLastActuatedTab(), &mock_tab);
-  EXPECT_EQ(task_->GetLastActuatedTabHandle().raw_value(),
-            mock_tab.GetHandle().raw_value());
+  EXPECT_EQ(task_->GetLastActuatedActorSurface(),
+            ActorSurfaceHandle::From(mock_tab.GetHandle()));
 
-  // Stop task. controlled_tabs_ should be cleared, but GetLastActuatedTab()
-  // should still return mock_tab.
+  // Stop task. controlled_tabs_ should be cleared, but
+  // GetLastActuatedActorSurface() should still return mock_tab's surface.
   ExpectStopNotification(ActorTask::State::kFinished);
   ExpectTabRemovedNotification(mock_tab.GetHandle());
   task_->Stop(ActorTask::StoppedReason::kTaskComplete);
 
   EXPECT_TRUE(task_->GetTabs().empty());
   EXPECT_TRUE(task_->GetLastActedActorSurfaces().empty());
-  EXPECT_EQ(task_->GetLastActuatedTab(), &mock_tab);
-  EXPECT_EQ(task_->GetLastActuatedTabHandle().raw_value(),
-            mock_tab.GetHandle().raw_value());
+  EXPECT_EQ(task_->GetLastActuatedActorSurface(),
+            ActorSurfaceHandle::From(mock_tab.GetHandle()));
 }
 
-TEST_F(ActorTaskTest, GetLastActuatedTabFiltersDestroyedTabsAfterStop) {
+TEST_F(ActorTaskTest,
+       GetLastActuatedActorSurfaceFiltersDestroyedTabsAfterStop) {
   auto mock_tab = std::make_unique<tabs::MockTabInterface>();
   tabs::TabHandle handle = mock_tab->GetHandle();
 
   AddTabAndVerify(*mock_tab);
-  EXPECT_EQ(task_->GetLastActuatedTab(), mock_tab.get());
-  EXPECT_EQ(task_->GetLastActuatedTabHandle().raw_value(), handle.raw_value());
+  EXPECT_EQ(task_->GetLastActuatedActorSurface(),
+            ActorSurfaceHandle::From(handle));
 
   ExpectStopNotification(ActorTask::State::kFinished);
   ExpectTabRemovedNotification(handle);
   task_->Stop(ActorTask::StoppedReason::kTaskComplete);
 
-  EXPECT_EQ(task_->GetLastActuatedTab(), mock_tab.get());
-  EXPECT_EQ(task_->GetLastActuatedTabHandle().raw_value(), handle.raw_value());
+  EXPECT_EQ(task_->GetLastActuatedActorSurface(),
+            ActorSurfaceHandle::From(handle));
 
   // Destroy the tab.
   mock_tab.reset();
 
   // After tab destruction, handle.Get() is null, so it shouldn't be returned.
-  EXPECT_EQ(task_->GetLastActuatedTab(), nullptr);
-  EXPECT_EQ(task_->GetLastActuatedTabHandle().Get(), nullptr);
+  EXPECT_EQ(task_->GetLastActuatedActorSurface().GetTabHandle().Get(), nullptr);
 }
 
-TEST_F(ActorTaskTest, GetLastActuatedTabWhileActingAndPaused) {
+TEST_F(ActorTaskTest, GetLastActuatedActorSurfaceWhileActingAndPaused) {
   tabs::MockTabInterface mock_tab;
 
   // Add tab to task.
   AddTabAndVerify(mock_tab);
-  EXPECT_EQ(task_->GetLastActuatedTab(), &mock_tab);
-  EXPECT_EQ(task_->GetLastActuatedTabHandle().raw_value(),
-            mock_tab.GetHandle().raw_value());
+  EXPECT_EQ(task_->GetLastActuatedActorSurface(),
+            ActorSurfaceHandle::From(mock_tab.GetHandle()));
 
   // Transition to Acting state.
   ExpectStateChangeNotification(ActorTask::State::kActing);
   task_->SetState(ActorTask::State::kActing);
-  EXPECT_EQ(task_->GetLastActuatedTab(), &mock_tab);
-  EXPECT_EQ(task_->GetLastActuatedTabHandle().raw_value(),
-            mock_tab.GetHandle().raw_value());
+  EXPECT_EQ(task_->GetLastActuatedActorSurface(),
+            ActorSurfaceHandle::From(mock_tab.GetHandle()));
 
   // Pause task from actor.
   ExpectStateChangeNotification(ActorTask::State::kPausedByActor);
   task_->Pause(/*from_actor=*/true);
-  EXPECT_EQ(task_->GetLastActuatedTab(), &mock_tab);
-  EXPECT_EQ(task_->GetLastActuatedTabHandle().raw_value(),
-            mock_tab.GetHandle().raw_value());
+  EXPECT_EQ(task_->GetLastActuatedActorSurface(),
+            ActorSurfaceHandle::From(mock_tab.GetHandle()));
 
   // Resume task.
   ExpectStateChangeNotification(ActorTask::State::kReflecting);
   task_->Resume();
-  EXPECT_EQ(task_->GetLastActuatedTab(), &mock_tab);
-  EXPECT_EQ(task_->GetLastActuatedTabHandle().raw_value(),
-            mock_tab.GetHandle().raw_value());
+  EXPECT_EQ(task_->GetLastActuatedActorSurface(),
+            ActorSurfaceHandle::From(mock_tab.GetHandle()));
 
   // Transition back to Acting state.
   ExpectStateChangeNotification(ActorTask::State::kActing);
   task_->SetState(ActorTask::State::kActing);
-  EXPECT_EQ(task_->GetLastActuatedTab(), &mock_tab);
-  EXPECT_EQ(task_->GetLastActuatedTabHandle().raw_value(),
-            mock_tab.GetHandle().raw_value());
+  EXPECT_EQ(task_->GetLastActuatedActorSurface(),
+            ActorSurfaceHandle::From(mock_tab.GetHandle()));
 
   // Pause task from user.
   ExpectStateChangeNotification(ActorTask::State::kPausedByUser);
   task_->Pause(/*from_actor=*/false);
-  EXPECT_EQ(task_->GetLastActuatedTab(), &mock_tab);
-  EXPECT_EQ(task_->GetLastActuatedTabHandle().raw_value(),
-            mock_tab.GetHandle().raw_value());
+  EXPECT_EQ(task_->GetLastActuatedActorSurface(),
+            ActorSurfaceHandle::From(mock_tab.GetHandle()));
 
   // Stop task to clean up controlled tabs before mock_tab is destroyed.
   ExpectStopNotification(ActorTask::State::kFinished);
@@ -822,27 +816,24 @@ TEST_F(ActorTaskTest, GetLastActuatedTabWhileActingAndPaused) {
   task_->Stop(ActorTask::StoppedReason::kTaskComplete);
 }
 
-TEST_F(ActorTaskTest, GetLastActuatedTabSwitchesBetweenTabs) {
+TEST_F(ActorTaskTest, GetLastActuatedActorSurfaceSwitchesBetweenTabs) {
   tabs::MockTabInterface tab_a;
   tabs::MockTabInterface tab_b;
 
   // 1. Actuate on Tab A.
   AddTabAndVerify(tab_a);
-  EXPECT_EQ(task_->GetLastActuatedTab(), &tab_a);
-  EXPECT_EQ(task_->GetLastActuatedTabHandle().raw_value(),
-            tab_a.GetHandle().raw_value());
+  EXPECT_EQ(task_->GetLastActuatedActorSurface(),
+            ActorSurfaceHandle::From(tab_a.GetHandle()));
 
   // 2. Actuate on Tab B.
   AddTabAndVerify(tab_b);
-  EXPECT_EQ(task_->GetLastActuatedTab(), &tab_b);
-  EXPECT_EQ(task_->GetLastActuatedTabHandle().raw_value(),
-            tab_b.GetHandle().raw_value());
+  EXPECT_EQ(task_->GetLastActuatedActorSurface(),
+            ActorSurfaceHandle::From(tab_b.GetHandle()));
 
   // 3. Actuate on Tab A again (which is already controlled).
   AddTabToTask(tab_a, *task_);
-  EXPECT_EQ(task_->GetLastActuatedTab(), &tab_a);
-  EXPECT_EQ(task_->GetLastActuatedTabHandle().raw_value(),
-            tab_a.GetHandle().raw_value());
+  EXPECT_EQ(task_->GetLastActuatedActorSurface(),
+            ActorSurfaceHandle::From(tab_a.GetHandle()));
 
   // 4. Stop task; the last actuated tab (Tab A) is preserved.
   ExpectStopNotification(ActorTask::State::kFinished);
@@ -851,9 +842,8 @@ TEST_F(ActorTaskTest, GetLastActuatedTabSwitchesBetweenTabs) {
   task_->Stop(ActorTask::StoppedReason::kTaskComplete);
 
   EXPECT_TRUE(task_->GetTabs().empty());
-  EXPECT_EQ(task_->GetLastActuatedTab(), &tab_a);
-  EXPECT_EQ(task_->GetLastActuatedTabHandle().raw_value(),
-            tab_a.GetHandle().raw_value());
+  EXPECT_EQ(task_->GetLastActuatedActorSurface(),
+            ActorSurfaceHandle::From(tab_a.GetHandle()));
 }
 
 TEST_F(ActorTaskTest, AdditionalTabObservations) {
@@ -1403,16 +1393,18 @@ TEST_F(ActorTaskTest, AddActorSurface_RejectsCrossProfileSurface) {
   EXPECT_FALSE(task_->HasTab(cross_profile_tab->GetHandle()));
 }
 
-TEST_F(ActorTaskTest, ObserveTabOnce_RejectsNonExistentAndCrossProfileTab) {
+TEST_F(ActorTaskTest,
+       ObserveActorSurfaceOnce_RejectsNonExistentAndCrossProfileTab) {
   tabs::TabHandle non_existent_handle(99999);
-  task_->ObserveTabOnce(non_existent_handle);
+  task_->ObserveActorSurfaceOnce(ActorSurfaceHandle::From(non_existent_handle));
   EXPECT_FALSE(task_->GetLastActedActorSurfaces().contains(
       ActorSurfaceHandle::From(non_existent_handle)));
 
   std::unique_ptr<tabs::MockTabInterface> cross_profile_tab =
       CreateCrossProfileMockTab();
 
-  task_->ObserveTabOnce(cross_profile_tab->GetHandle());
+  task_->ObserveActorSurfaceOnce(
+      ActorSurfaceHandle::From(cross_profile_tab->GetHandle()));
   EXPECT_FALSE(task_->GetLastActedActorSurfaces().contains(
       ActorSurfaceHandle::From(cross_profile_tab->GetHandle())));
 }
@@ -1481,8 +1473,9 @@ TEST_F(ActorTaskSurfaceTest, SurfaceApis) {
               ::testing::UnorderedElementsAre(actor_surface_handle));
 }
 
-TEST_F(ActorTaskSurfaceTest, ObserveTabOnceThroughSurface) {
-  task_->ObserveTabOnce(mock_tab_.GetHandle());
+TEST_F(ActorTaskSurfaceTest, ObserveActorSurfaceOnceThroughSurface) {
+  task_->ObserveActorSurfaceOnce(
+      ActorSurfaceHandle::From(mock_tab_.GetHandle()));
   EXPECT_TRUE(registry().GetForTab(mock_tab_.GetHandle()));
   EXPECT_TRUE(web_contents_->IsBeingCaptured());
 
@@ -1688,7 +1681,8 @@ TEST_F(ActorTaskTest, AddTab_RejectsTabOwnedByAnotherActiveOrPausedTask) {
             mojom::ActionResultCode::kTabOwnedByAnotherTask);
   EXPECT_FALSE(second_task->HasTab(tab.GetHandle()));
   EXPECT_TRUE(second_task->GetTabs().empty());
-  EXPECT_EQ(second_task->GetLastActuatedTabHandle(), tabs::TabHandle::Null());
+  EXPECT_EQ(second_task->GetLastActuatedActorSurface().GetTabHandle(),
+            tabs::TabHandle::Null());
 
   ExpectStateChangeNotification(ActorTask::State::kPausedByActor);
   task_->Pause(/*from_actor=*/true);

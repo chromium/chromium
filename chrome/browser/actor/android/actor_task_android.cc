@@ -10,6 +10,7 @@
 #include "base/strings/string_util.h"
 #include "chrome/browser/android/tab_android.h"
 #include "chrome/browser/profiles/profile.h"
+#include "components/actor/core/actor_surface_handle.h"
 #include "components/actor/core/task_source_info.h"
 #include "third_party/jni_zero/default_conversions.h"
 
@@ -129,7 +130,7 @@ std::vector<int32_t> ActorTaskAndroid::GetLastActedTabs() {
 }
 
 int32_t ActorTaskAndroid::GetLastActuatedTabId() {
-  auto handle = task_->GetLastActuatedTabHandle();
+  auto handle = task_->GetLastActuatedActorSurface().GetTabHandle();
   auto* tab_android = TabAndroid::FromTabHandle(handle);
   return tab_android ? tab_android->GetAndroidId() : TabAndroid::kInvalidTabId;
 }

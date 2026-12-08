@@ -41,6 +41,7 @@
 #include "chrome/test/base/testing_browser_process.h"
 #include "chrome/test/base/testing_profile.h"
 #include "chrome/test/base/testing_profile_manager.h"
+#include "components/actor/core/actor_surface_handle.h"
 #include "components/actor/core/task_id.h"
 #include "components/actor/core/task_source_info.h"
 #include "components/tabs/public/tab_interface.h"
@@ -737,14 +738,16 @@ TEST_F(GlicActuationLocalityTrackerTest,
             tab_a->tab_state.tab.GetHandle().raw_value());
 
   // Removing `tab_a` falls back to `tab_b` without waiting for state change.
-  task->RemoveTab(tab_a->tab_state.tab.GetHandle());
+  task->RemoveActorSurface(
+      actor::ActorSurfaceHandle::From(tab_a->tab_state.tab.GetHandle()));
   ASSERT_EQ(updates.size(), 4u);
   ASSERT_TRUE(updates[3]->is_local_tab());
   EXPECT_EQ(updates[3]->get_local_tab()->tab_id,
             tab_b->tab_state.tab.GetHandle().raw_value());
 
   // Removing the final tab transitions to `not_local`.
-  task->RemoveTab(tab_b->tab_state.tab.GetHandle());
+  task->RemoveActorSurface(
+      actor::ActorSurfaceHandle::From(tab_b->tab_state.tab.GetHandle()));
   ASSERT_EQ(updates.size(), 5u);
   EXPECT_TRUE(updates[4]->is_not_local());
 }

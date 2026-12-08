@@ -720,7 +720,8 @@ class GlicApiTestWithExperimentalTriggeringScreenshot : public GlicApiTest {
     if (!active_tab) {
       return base::unexpected("No active tab found in TabListInterface");
     }
-    task->ObserveTabOnce(active_tab->GetHandle());
+    task->ObserveActorSurfaceOnce(
+        actor::ActorSurfaceHandle::From(active_tab->GetHandle()));
     return task_id;
   }
 

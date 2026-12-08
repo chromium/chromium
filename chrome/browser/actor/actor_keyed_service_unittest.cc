@@ -1163,7 +1163,7 @@ TEST_F(ActorKeyedServiceTest,
   std::unique_ptr<tabs::MockTabInterface> mock_tab = CreateMockTab();
   const tabs::TabHandle tab_handle = mock_tab->GetHandle();
   task->AddTab(tab_handle, /*stop_task_on_detach=*/true, base::DoNothing());
-  task->RemoveTab(tab_handle);
+  task->RemoveActorSurface(ActorSurfaceHandle::From(tab_handle));
 
   RunTasksUntilIdle();
   EXPECT_TRUE(flow_delegate.added_tabs().empty());

@@ -312,17 +312,15 @@ class ActorTask : public base::SupportsUserData {
                        AddTabCallback callback);
   void RemoveActorSurface(ActorSurfaceHandle actor_surface_handle);
 
-  // Tab versions of the above.
+  // Tab version of AddActorSurface.
   void AddTab(tabs::TabHandle tab,
               bool stop_task_on_detach,
               AddTabCallback callback);
-  void RemoveTab(tabs::TabHandle tab);
 
   // Transient version of the above. The page will enter the same
   // simulated-visible state but only until the next call to Act. Until then it
   // will always be be included in the LastActedTabs set.
   void ObserveActorSurfaceOnce(ActorSurfaceHandle actor_surface_handle);
-  void ObserveTabOnce(tabs::TabHandle tab_handle);
 
   // Returns true if the given surface or tab is part of this task's set.
   bool HasActorSurface(ActorSurfaceHandle actor_surface_handle) const;
@@ -359,8 +357,6 @@ class ActorTask : public base::SupportsUserData {
   // Tab versions of the above.
   TabHandleSet GetTabs() const;
   TabHandleSet GetLastActedTabs() const;
-  tabs::TabInterface* GetLastActuatedTab() const;
-  tabs::TabHandle GetLastActuatedTabHandle() const;
 
   base::WeakPtr<ActorTask> GetWeakPtr();
 

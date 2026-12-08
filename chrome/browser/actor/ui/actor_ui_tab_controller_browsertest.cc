@@ -49,6 +49,7 @@
 #include "chrome/common/webui_url_constants.h"
 #include "chrome/test/base/in_process_browser_test.h"
 #include "chrome/test/base/ui_test_utils.h"
+#include "components/actor/core/actor_surface_handle.h"
 #include "components/actor/core/task_id.h"
 #include "components/contextual_tasks/public/features.h"
 #include "components/keyed_service/content/browser_context_dependency_manager.h"
@@ -268,8 +269,8 @@ IN_PROC_BROWSER_TEST_F(ActorUiTabControllerTest,
                    "Actor.Ui.ActuatingTabWebContentsAttached"));
 
   // Stop acting on the tab.
-  actor_keyed_service()->GetTask(task_id)->RemoveTab(
-      actuating_tab->GetHandle());
+  actor_keyed_service()->GetTask(task_id)->RemoveActorSurface(
+      ActorSurfaceHandle::From(actuating_tab->GetHandle()));
 
   // The UserAction shouldn't record any further changes if we reactivate the
   // previously actuating tab.

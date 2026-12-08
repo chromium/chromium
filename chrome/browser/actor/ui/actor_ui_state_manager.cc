@@ -693,7 +693,8 @@ void ActorUiStateManager::SetCursorChipForTask(TaskId task_id,
   if (!task) {
     return;
   }
-  const tabs::TabHandle target = task->GetLastActuatedTabHandle();
+  const tabs::TabHandle target =
+      task->GetLastActuatedActorSurface().GetTabHandle();
   for (tabs::TabInterface* tab : GetTabs(task_id)) {
     if (auto* tab_controller = ActorUiTabControllerInterface::From(tab)) {
       tab_controller->SetCursorChipText(tab->GetHandle() == target ? text : "");

@@ -686,7 +686,7 @@ IN_PROC_BROWSER_TEST_F(ActorKeyedServiceBrowserTest,
   ActorTask* task = actor_keyed_service()->GetTask(task_id);
   task->SetState(ActorTask::State::kActing);
 
-  task->ObserveTabOnce(tab2->GetHandle());
+  task->ObserveActorSurfaceOnce(ActorSurfaceHandle::From(tab2->GetHandle()));
 
   EXPECT_FALSE(task->GetLastActedActorSurfaces().contains(
       ActorSurfaceHandle::From(tab2->GetHandle())));

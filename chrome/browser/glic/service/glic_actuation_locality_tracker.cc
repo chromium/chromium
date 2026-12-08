@@ -25,6 +25,7 @@
 #include "chrome/browser/glic/service/glic_instance_impl.h"
 #include "chrome/browser/glic/service/glic_ui_types.h"
 #include "chrome/browser/profiles/profile.h"
+#include "components/actor/core/actor_surface_handle.h"
 #include "components/actor/core/task_id.h"
 #include "components/actor/core/task_source_info.h"
 #include "components/tabs/public/tab_interface.h"
@@ -48,7 +49,8 @@ tabs::TabInterface* ResolveLiveTabForTask(
     return handle.Get() != nullptr;
   };
 
-  const tabs::TabHandle last_handle = task.GetLastActuatedTabHandle();
+  const tabs::TabHandle last_handle =
+      task.GetLastActuatedActorSurface().GetTabHandle();
   if (is_live_controlled_tab(last_handle)) {
     return last_handle.Get();
   }
