@@ -4,10 +4,13 @@
 
 #include "chrome/browser/ui/extensions/extension_settings_overridden_dialog.h"
 
+#include <optional>
+
 #include "base/test/bind.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/time/time.h"
+#include "chrome/browser/extensions/extension_service.h"
 #include "chrome/browser/extensions/extension_service_test_base.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/ui/extensions/search_override_stack.h"
@@ -28,6 +31,10 @@
 namespace {
 
 using DialogResult = SettingsOverriddenDialogController::DialogResult;
+using extensions_features::kSearchEngineUnconditionalDialog;
+
+constexpr auto& kConfirmationTimestampPref = ExtensionSettingsOverriddenDialog::
+    kSimpleOverrideBeginConfirmationTimestamp;
 
 constexpr char kTestAcknowledgedPreference[] = "TestPreference";
 constexpr char kTestDialogResultHistogramName[] = "TestHistogramName";
@@ -268,9 +275,12 @@ TEST_F(ExtensionSettingsOverriddenDialogUnitTest,
 }
 
 // Tests that simple override extensions don't trigger the settings overridden
-// dialog.
+// dialog when the unconditional dialog feature is disabled.
 TEST_F(ExtensionSettingsOverriddenDialogUnitTest,
        SimpleOverrideExtensionDoesntTriggerDialog) {
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitAndDisableFeature(kSearchEngineUnconditionalDialog);
+
   const extensions::Extension* extension =
       AddExtension("alpha", extensions::mojom::ManifestLocation::kInternal,
                    /*include_extra_perms=*/false);
@@ -278,116 +288,116 @@ TEST_F(ExtensionSettingsOverriddenDialogUnitTest,
   ExtensionSettingsOverriddenDialog controller(
       CreateTestDialogParams(extension->id()), *profile());
   EXPECT_FALSE(controller.ShouldShow());
-  // The the extension should not be acknowledged. The latter is important to
+  // The extension should not be acknowledged. The latter is important to
   // re-assess the extension in case it updates.
   EXPECT_FALSE(IsExtensionAcknowledged(extension->id()));
 }
 
+// Tests that the first simple-override extension installed on a clean profile
+// after startup initialization triggers the dialog in both regular and
+// off-the-record profiles.
 TEST_F(ExtensionSettingsOverriddenDialogUnitTest,
        SimpleOverrideNewInstallationTriggersDialog) {
   base::test::ScopedFeatureList scoped_feature_list;
-  scoped_feature_list.InitAndEnableFeature(
-      extensions_features::kSearchEngineUnconditionalDialog);
+  scoped_feature_list.InitAndEnableFeature(kSearchEngineUnconditionalDialog);
 
-  // 1. Set the enforcement timestamp to the past.
-  profile()->GetPrefs()->SetTime(ExtensionSettingsOverriddenDialog::
-                                     kSimpleOverrideBeginConfirmationTimestamp,
-                                 base::Time::Now() - base::Days(1));
+  service()->Init();
+  EXPECT_FALSE(
+      profile()->GetPrefs()->GetTime(kConfirmationTimestampPref).is_null());
 
-  // 2. Install a simple override extension. Its install time will be "Now",
-  // which is later than the enforcement timestamp.
   const extensions::Extension* extension =
       AddExtension("simple_new", extensions::mojom::ManifestLocation::kInternal,
                    /*include_extra_perms=*/false);
 
   ExtensionSettingsOverriddenDialog controller(
       CreateTestDialogParams(extension->id()), *profile());
-
-  // Since InstallTime > EnforcementTime, it should show.
   EXPECT_TRUE(controller.ShouldShow());
+
+  Profile* otr_profile =
+      profile()->GetPrimaryOTRProfile(/*create_if_needed=*/true);
+  ExtensionSettingsOverriddenDialog otr_controller(
+      CreateTestDialogParams(extension->id()), *otr_profile);
+  EXPECT_TRUE(otr_controller.ShouldShow());
+}
+
+TEST_F(ExtensionSettingsOverriddenDialogUnitTest,
+       SimpleOverridePreservesExistingTimestampOnStartup) {
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitAndEnableFeature(kSearchEngineUnconditionalDialog);
+
+  PrefService* prefs = profile()->GetPrefs();
+  const base::Time existing_timestamp = base::Time::Now() - base::Days(2);
+  prefs->SetTime(kConfirmationTimestampPref, existing_timestamp);
+
+  service()->Init();
+  EXPECT_EQ(prefs->GetTime(kConfirmationTimestampPref), existing_timestamp);
 }
 
 TEST_F(ExtensionSettingsOverriddenDialogUnitTest,
        SimpleOverrideOldInstallationGrandfathered) {
   base::test::ScopedFeatureList scoped_feature_list;
-  scoped_feature_list.InitAndEnableFeature(
-      extensions_features::kSearchEngineUnconditionalDialog);
+  scoped_feature_list.InitAndEnableFeature(kSearchEngineUnconditionalDialog);
 
-  // 1. Install a simple override extension. Its install time is "Now".
+  service()->Init();
+
   const extensions::Extension* extension =
       AddExtension("simple_old", extensions::mojom::ManifestLocation::kInternal,
                    /*include_extra_perms=*/false);
-
-  // 2. Set the enforcement timestamp to the future.
-  profile()->GetPrefs()->SetTime(ExtensionSettingsOverriddenDialog::
-                                     kSimpleOverrideBeginConfirmationTimestamp,
-                                 base::Time::Now() + base::Days(1));
+  SetExtensionInstallTime(extension->id(), base::Time::Now() - base::Days(1));
 
   ExtensionSettingsOverriddenDialog controller(
       CreateTestDialogParams(extension->id()), *profile());
-
-  // Since InstallTime < EnforcementTime, it should NOT show.
   EXPECT_FALSE(controller.ShouldShow());
   EXPECT_FALSE(IsExtensionAcknowledged(extension->id()));
+
+  // Legacy extensions missing an install timestamp also stay grandfathered.
+  GetExtensionPrefs()->UpdateExtensionPref(
+      extension->id(), extensions::kPrefFirstInstallTime, std::nullopt);
+  EXPECT_FALSE(controller.ShouldShow());
 }
 
 TEST_F(ExtensionSettingsOverriddenDialogUnitTest,
-       SimpleOverrideFirstRunCreatesPrefAndGrandfathers) {
-  base::test::ScopedFeatureList scoped_feature_list;
-  scoped_feature_list.InitAndEnableFeature(
-      extensions_features::kSearchEngineUnconditionalDialog);
-
-  // 1. Install a simple override extension.
-  const extensions::Extension* extension = AddExtension(
-      "simple_first_run", extensions::mojom::ManifestLocation::kInternal,
-      /*include_extra_perms=*/false);
-
-  // Set the install time to the past to ensure it is strictly before the
-  // "Now" that will be generated inside ShouldShow().
-  SetExtensionInstallTime(extension->id(),
-                          base::Time::Now() - base::Seconds(10));
-
-  // 2. Ensure the preference does not exist yet.
+       SimpleOverrideClearsTimestampWhenDisabled) {
   PrefService* prefs = profile()->GetPrefs();
-  EXPECT_TRUE(prefs
-                  ->GetTime(ExtensionSettingsOverriddenDialog::
-                                kSimpleOverrideBeginConfirmationTimestamp)
-                  .is_null());
+  prefs->SetTime(kConfirmationTimestampPref, base::Time::Now() - base::Days(1));
 
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitAndDisableFeature(kSearchEngineUnconditionalDialog);
+  service()->Init();
+
+  EXPECT_TRUE(prefs->GetTime(kConfirmationTimestampPref).is_null());
+}
+
+TEST_F(ExtensionSettingsOverriddenDialogUnitTest,
+       SimpleOverrideDoesNotWriteTimestampOnCheck) {
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitAndEnableFeature(kSearchEngineUnconditionalDialog);
+
+  const extensions::Extension* extension = AddExtension(
+      "simple_no_init", extensions::mojom::ManifestLocation::kInternal,
+      /*include_extra_perms=*/false);
   ExtensionSettingsOverriddenDialog controller(
       CreateTestDialogParams(extension->id()), *profile());
-
-  // 3. It should not show (Grandfathered), because InstallTime <
-  // EnforcementTime (Now).
   EXPECT_FALSE(controller.ShouldShow());
-
-  // 4. The preference should have been created and set to the current time.
-  EXPECT_FALSE(prefs
-                   ->GetTime(ExtensionSettingsOverriddenDialog::
-                                 kSimpleOverrideBeginConfirmationTimestamp)
-                   .is_null());
+  EXPECT_TRUE(
+      profile()->GetPrefs()->GetTime(kConfirmationTimestampPref).is_null());
 }
 
 TEST_F(ExtensionSettingsOverriddenDialogUnitTest,
        NonSimpleOverrideAlwaysTriggersIgnoresTimestamp) {
   base::test::ScopedFeatureList scoped_feature_list;
-  scoped_feature_list.InitAndEnableFeature(
-      extensions_features::kSearchEngineUnconditionalDialog);
+  scoped_feature_list.InitAndEnableFeature(kSearchEngineUnconditionalDialog);
+
+  service()->Init();
 
   const extensions::Extension* extension =
       AddExtension("complex", extensions::mojom::ManifestLocation::kInternal,
                    /*include_extra_perms=*/true);
-
-  // Set the enforcement timestamp to the future. If this were a simple
-  // override, it would be grandfathered. However, for non-simple overrides,
-  // this pref should be irrelevant.
-  profile()->GetPrefs()->SetTime(ExtensionSettingsOverriddenDialog::
-                                     kSimpleOverrideBeginConfirmationTimestamp,
-                                 base::Time::Now() + base::Days(1));
+  // Grandfathering applies only to simple overrides.
+  SetExtensionInstallTime(extension->id(), base::Time::Now() - base::Days(1));
 
   ExtensionSettingsOverriddenDialog controller(
       CreateTestDialogParams(extension->id()), *profile());
-
   EXPECT_TRUE(controller.ShouldShow());
 }
 

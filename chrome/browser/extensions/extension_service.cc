@@ -62,6 +62,7 @@
 #include "chrome/browser/policy/cloud/extension_install_policy_service_factory.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/profiles/profile_manager.h"
+#include "chrome/browser/ui/extensions/extension_settings_overridden_dialog.h"
 #include "chrome/browser/ui/webui/extensions/extension_icon_source.h"
 #include "chrome/common/buildflags.h"
 #include "chrome/common/chrome_switches.h"
@@ -353,6 +354,11 @@ void ExtensionService::Init() {
   CHECK(!system_->is_ready(), base::NotFatalUntil::M161);  // Can't redo init.
   CHECK_EQ(registry_->enabled_extensions().size(), 0u,
            base::NotFatalUntil::M161);
+
+  // Initialize or clear the confirmation enforcement timestamp before any
+  // startup extension installations run.
+  ExtensionSettingsOverriddenDialog::
+      InitializeSimpleOverrideConfirmationTimestamp(*profile_);
 
   component_loader_->LoadAll();
   bool load_saved_extensions = true;

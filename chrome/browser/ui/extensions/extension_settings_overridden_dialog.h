@@ -87,6 +87,10 @@ class ExtensionSettingsOverriddenDialog
 
   static void RegisterProfilePrefs(user_prefs::PrefRegistrySyncable* registry);
 
+  // Records the enforcement start timestamp on profile startup when the
+  // unconditional dialog feature is enabled, or clears it when disabled.
+  static void InitializeSimpleOverrideConfirmationTimestamp(Profile& profile);
+
   // Returns true if the extension with the given `id` has already been
   // acknowledged.
   static bool HasAcknowledgedExtension(

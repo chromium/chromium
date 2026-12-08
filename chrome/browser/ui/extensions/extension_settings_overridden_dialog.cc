@@ -91,36 +91,24 @@ bool ShouldShowForSimpleOverrideExtension(
     const extensions::Extension& extension) {
   if (!base::FeatureList::IsEnabled(
           extensions_features::kSearchEngineUnconditionalDialog)) {
-    // If the feature is disabled, clear the timestamp. This ensures that if the
-    // feature is re-enabled later, the grandfathering timestamp will be reset
-    // to the time of re-enabling. Any extensions installed while the feature
-    // was disabled will be grandfathered.
-    PrefService* prefs = profile.GetPrefs();
-    prefs->ClearPref(ExtensionSettingsOverriddenDialog::
-                         kSimpleOverrideBeginConfirmationTimestamp);
     return false;
   }
 
-  PrefService* prefs = profile.GetPrefs();
-  base::Time enforcement_time =
-      prefs->GetTime(ExtensionSettingsOverriddenDialog::
-                         kSimpleOverrideBeginConfirmationTimestamp);
-
-  // If the preference is not set, this is the first time the new logic is
-  // running. Set the timestamp to Now.
+  // Always read from the original profile so regular and off-the-record
+  // sessions evaluate grandfathering against the same persisted timestamps.
+  Profile* original_profile = profile.GetOriginalProfile();
+  const base::Time enforcement_time = original_profile->GetPrefs()->GetTime(
+      ExtensionSettingsOverriddenDialog::
+          kSimpleOverrideBeginConfirmationTimestamp);
   if (enforcement_time.is_null()) {
-    enforcement_time = base::Time::Now();
-    prefs->SetTime(ExtensionSettingsOverriddenDialog::
-                       kSimpleOverrideBeginConfirmationTimestamp,
-                   enforcement_time);
+    return false;
   }
 
-  base::Time install_time = extensions::GetFirstInstallTime(
-      extensions::ExtensionPrefs::Get(&profile), extension.id());
+  const base::Time install_time = extensions::GetFirstInstallTime(
+      extensions::ExtensionPrefs::Get(original_profile), extension.id());
 
-  // If the extension was installed after the enforcement logic began,
-  // show the dialog.
-  return install_time >= enforcement_time;
+  // Prompt only for extensions installed at or after enforcement began.
+  return !install_time.is_null() && install_time >= enforcement_time;
 }
 
 }  // namespace
@@ -156,6 +144,25 @@ void ExtensionSettingsOverriddenDialog::RegisterProfilePrefs(
     user_prefs::PrefRegistrySyncable* registry) {
   registry->RegisterTimePref(kSimpleOverrideBeginConfirmationTimestamp,
                              base::Time());
+}
+
+// static
+void ExtensionSettingsOverriddenDialog::
+    InitializeSimpleOverrideConfirmationTimestamp(Profile& profile) {
+  CHECK(!profile.IsOffTheRecord());
+  PrefService* prefs = profile.GetPrefs();
+  if (!base::FeatureList::IsEnabled(
+          extensions_features::kSearchEngineUnconditionalDialog)) {
+    // Clear the timestamp while disabled so a future re-enable starts a fresh
+    // enforcement window and grandfathers extensions installed in the interim.
+    prefs->ClearPref(kSimpleOverrideBeginConfirmationTimestamp);
+    return;
+  }
+
+  if (prefs->GetTime(kSimpleOverrideBeginConfirmationTimestamp).is_null()) {
+    prefs->SetTime(kSimpleOverrideBeginConfirmationTimestamp,
+                   base::Time::Now());
+  }
 }
 
 // static
