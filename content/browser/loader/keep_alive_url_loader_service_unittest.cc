@@ -6,6 +6,8 @@
 
 #include <memory>
 #include <optional>
+#include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -28,15 +30,18 @@
 #include "mojo/public/cpp/bindings/receiver.h"
 #include "mojo/public/cpp/bindings/remote.h"
 #include "mojo/public/cpp/system/functions.h"
+#include "net/base/net_errors.h"
 #include "net/http/http_request_headers.h"
 #include "net/traffic_annotation/network_traffic_annotation_test_helper.h"
 #include "services/data_decoder/public/cpp/test_support/in_process_data_decoder.h"
 #include "services/network/public/cpp/content_security_policy/content_security_policy.h"
 #include "services/network/public/cpp/parsed_headers.h"
 #include "services/network/public/cpp/resource_request.h"
+#include "services/network/public/cpp/url_loader_completion_status.h"
 #include "services/network/public/cpp/wrapper_shared_url_loader_factory.h"
 #include "services/network/public/mojom/content_security_policy.mojom.h"
 #include "services/network/public/mojom/early_hints.mojom.h"
+#include "services/network/public/mojom/fetch_api.mojom-shared.h"
 #include "services/network/public/mojom/ip_address_space.mojom.h"
 #include "services/network/public/mojom/referrer_policy.mojom.h"
 #include "services/network/public/mojom/url_response_head.mojom.h"
@@ -46,7 +51,9 @@
 #include "third_party/blink/public/common/features.h"
 #include "third_party/blink/public/common/loader/url_loader_throttle.h"
 #include "third_party/blink/public/mojom/loader/fetch_later.mojom.h"
+#include "third_party/blink/public/mojom/loader/resource_load_info.mojom-shared.h"
 #include "url/gurl.h"
+#include "url/origin.h"
 
 #if BUILDFLAG(IS_MAC)
 #include "base/mac/mac_util.h"
@@ -56,9 +63,11 @@ namespace content {
 namespace {
 
 using testing::_;
+using testing::Contains;
 using testing::ElementsAre;
 using testing::Eq;
 using testing::IsEmpty;
+using testing::Not;
 using testing::SizeIs;
 using testing::WithArg;
 
@@ -383,10 +392,12 @@ class KeepAliveURLLoaderServiceTestBase : public RenderViewHostTestHarness {
   }
 
   // Asks KeepAliveURLLoaderService to bind a KeepAliveURLLoaderFactory to the
-  // given `remote_url_loader_factory`.
+  // given `remote_url_loader_factory`, and installs a `connect-src` CSP
+  // allowing `allowed_connect_src` on the main RFH.
   // More than one factory can be bound to the same service.
   void BindKeepAliveURLLoaderFactory(
-      FakeRemoteURLLoaderFactory& remote_url_loader_factory) {
+      FakeRemoteURLLoaderFactory& remote_url_loader_factory,
+      std::string_view allowed_connect_src = kTestRedirectRequestUrl) {
     mojo::Remote<network::mojom::URLLoaderFactory> factory;
     network_url_loader_factory().Clone(factory.BindNewPipeAndPassReceiver());
     auto pending_factory =
@@ -412,7 +423,7 @@ class KeepAliveURLLoaderServiceTestBase : public RenderViewHostTestHarness {
         context);
     pending_navigation_->Commit();
 
-    AddConnectSrcCSPToRFH(kTestRedirectRequestUrl);
+    AddConnectSrcCSPToRFH(allowed_connect_src);
   }
 
   network::TestURLLoaderFactory::PendingRequest* GetLastPendingRequest() {
@@ -424,12 +435,12 @@ class KeepAliveURLLoaderServiceTestBase : public RenderViewHostTestHarness {
     return *network_url_loader_factory_->pending_requests();
   }
 
-  void AddConnectSrcCSPToRFH(const std::string& allowed_url) {
+  void AddConnectSrcCSPToRFH(std::string_view allowed_url) {
     static_cast<RenderFrameHostImpl*>(main_rfh())
         ->policy_container_host()
         ->AddContentSecurityPoliciesForTesting(
             network::ParseContentSecurityPolicies(
-                "connect-src " + allowed_url,
+                base::StrCat({"connect-src ", allowed_url}),
                 network::mojom::ContentSecurityPolicyType::kEnforce,
                 network::mojom::ContentSecurityPolicySource::kMeta,
                 GURL(kTestRequestUrl)));
@@ -933,6 +944,96 @@ TEST_F(KeepAliveURLLoaderServiceTest,
   EXPECT_TRUE(params[0].headers_update_params.modified_headers.IsEmpty());
   EXPECT_TRUE(
       params[0].headers_update_params.modified_cors_exempt_headers.IsEmpty());
+}
+
+TEST_F(KeepAliveURLLoaderServiceTest, PingFromRedirectHeaderStripping) {
+  struct TestCase {
+    const char* name;
+    const char* initial_url;
+    const char* redirect_url;
+    std::optional<url::Origin> initiator;
+    const char* ping_from;
+    blink::mojom::ResourceType resource_type;
+    network::mojom::RequestMode mode;
+    bool expect_ping_from_removed;
+  } cases[] = {
+      {"https_same_origin", "https://example.test/ping",
+       "https://example.test/ping2", url::Origin::Create(GURL(kTestRequestUrl)),
+       "https://example.test/page.html", blink::mojom::ResourceType::kPing,
+       network::mojom::RequestMode::kNoCors, false},
+      {"https_cross_origin", "https://example.test/ping",
+       "https://redirect.test/ping", url::Origin::Create(GURL(kTestRequestUrl)),
+       "https://example.test/page.html", blink::mojom::ResourceType::kPing,
+       network::mojom::RequestMode::kNoCors, true},
+      {"blob_http_cross_origin", "http://example.test/ping",
+       "http://redirect.test/ping",
+       url::Origin::Create(GURL("http://example.test")),
+       "blob:http://example.test/01234567-89ab-cdef-0123-456789abcdef",
+       blink::mojom::ResourceType::kPing, network::mojom::RequestMode::kNoCors,
+       true},
+      {"http_cross_origin", "http://example.test/ping",
+       "http://redirect.test/ping",
+       url::Origin::Create(GURL("http://example.test")),
+       "http://example.test/page.html", blink::mojom::ResourceType::kPing,
+       network::mojom::RequestMode::kNoCors, false},
+      {"opaque_initiator", "http://example.test/ping",
+       "http://example.test/ping2", url::Origin(),
+       "http://example.test/page.html", blink::mojom::ResourceType::kPing,
+       network::mojom::RequestMode::kNoCors, true},
+      {"no_cors_xhr_cross_origin", "https://example.test/xhr",
+       "https://redirect.test/xhr", url::Origin::Create(GURL(kTestRequestUrl)),
+       "https://example.test/page.html", blink::mojom::ResourceType::kXhr,
+       network::mojom::RequestMode::kNoCors, true},
+      {"cors_xhr_cross_origin", "https://example.test/xhr",
+       "https://redirect.test/xhr", url::Origin::Create(GURL(kTestRequestUrl)),
+       "https://example.test/page.html", blink::mojom::ResourceType::kXhr,
+       network::mojom::RequestMode::kCors, false},
+  };
+
+  FakeRemoteURLLoaderFactory renderer_loader_factory;
+  BindKeepAliveURLLoaderFactory(
+      renderer_loader_factory,
+      "https://example.test https://redirect.test http://example.test "
+      "http://redirect.test");
+  // Detach contents so MixedContentChecker does not block http:// subcases.
+  DeleteContents();
+  base::RunLoop().RunUntilIdle();
+
+  for (const auto& test_case : cases) {
+    SCOPED_TRACE(test_case.name);
+    MockReceiverURLLoaderClient renderer_loader_client;
+    network::ResourceRequest request = CreateResourceRequest(
+        GURL(test_case.initial_url), /*keepalive=*/true, /*is_trusted=*/false,
+        network::mojom::RedirectMode::kFollow);
+    request.resource_type = static_cast<int>(test_case.resource_type);
+    request.mode = test_case.mode;
+    request.request_initiator = test_case.initiator;
+    request.headers.SetHeader(net::HttpRequestHeaders::kPingFrom,
+                              test_case.ping_from);
+
+    renderer_loader_factory.CreateLoaderAndStart(
+        request, renderer_loader_client.BindNewPipeAndPassRemote());
+    GetLastPendingRequest()->client->OnReceiveRedirect(
+        CreateRedirectInfo(GURL(test_case.redirect_url)), CreateResponseHead());
+    base::RunLoop().RunUntilIdle();
+
+    const auto& params =
+        GetLastPendingRequest()->test_url_loader->follow_redirect_params();
+    ASSERT_THAT(params, SizeIs(1));
+    if (test_case.expect_ping_from_removed) {
+      EXPECT_THAT(params[0].headers_update_params.removed_headers,
+                  Contains(net::HttpRequestHeaders::kPingFrom));
+    } else {
+      EXPECT_THAT(params[0].headers_update_params.removed_headers,
+                  Not(Contains(net::HttpRequestHeaders::kPingFrom)));
+    }
+
+    GetLastPendingRequest()->client->OnComplete(
+        network::URLLoaderCompletionStatus(net::OK));
+    base::RunLoop().RunUntilIdle();
+    renderer_loader_factory.reset_remote_url_loader();
+    renderer_loader_client.ResetReceiver();
+  }
 }
 
 TEST_F(KeepAliveURLLoaderServiceTest,

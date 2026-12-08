@@ -5,6 +5,8 @@
 #include "content/browser/loader/keep_alive_url_loader.h"
 
 #include <memory>
+#include <optional>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -49,6 +51,8 @@
 #include "services/network/public/mojom/url_request.mojom.h"
 #include "third_party/abseil-cpp/absl/container/flat_hash_map.h"
 #include "third_party/blink/public/common/features.h"
+#include "third_party/blink/public/common/loader/network_utils.h"
+#include "third_party/blink/public/mojom/loader/resource_load_info.mojom-shared.h"
 #include "url/origin.h"
 
 namespace features {
@@ -689,6 +693,30 @@ void KeepAliveURLLoader::EndReceiveRedirect(
   if (is_cross_origin) {
     headers_update_params.removed_headers.push_back(
         net::HttpRequestHeaders::kAuthorization);
+  }
+
+  // Hyperlink auditing:
+  // https://html.spec.whatwg.org/multipage/links.html#hyperlink-auditing
+  // Strip Ping-From on missing/opaque initiators or cross-origin redirects
+  // unless Ping-From is a valid http: URL. Checking kNoCors mirrors
+  // ResourceLoader (which handles Service Worker pass-through
+  // fetch(event.request) redirects), while leaving explicit CORS requests with
+  // custom Ping-From headers untouched.
+  if (resource_request_.resource_type ==
+          static_cast<int>(blink::mojom::ResourceType::kPing) ||
+      resource_request_.mode == network::mojom::RequestMode::kNoCors) {
+    if (std::optional<std::string_view> ping_from =
+            resource_request_.headers.GetHeaderView(
+                net::HttpRequestHeaders::kPingFrom);
+        ping_from.has_value() &&
+        blink::network_utils::ShouldStripPingFromOnRedirect(
+            *ping_from, resource_request_.request_initiator,
+            redirect_info.new_url)) {
+      headers_update_params.removed_headers.push_back(
+          net::HttpRequestHeaders::kPingFrom);
+      resource_request_.headers.RemoveHeader(
+          net::HttpRequestHeaders::kPingFrom);
+    }
   }
 
   if (observer_for_testing_) {

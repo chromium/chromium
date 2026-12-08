@@ -47,6 +47,7 @@
 #include "base/unguessable_token.h"
 #include "mojo/public/cpp/bindings/pending_remote.h"
 #include "net/base/load_flags.h"
+#include "net/http/http_request_headers.h"
 #include "services/metrics/public/cpp/metrics_utils.h"
 #include "services/metrics/public/cpp/ukm_builders.h"
 #include "services/network/public/cpp/cross_origin_embedder_policy.h"
@@ -57,6 +58,7 @@
 #include "services/network/public/mojom/fetch_api.mojom-blink.h"
 #include "third_party/blink/public/common/client_hints/client_hints.h"
 #include "third_party/blink/public/common/features.h"
+#include "third_party/blink/public/common/loader/network_utils.h"
 #include "third_party/blink/public/common/thread_safe_browser_interface_broker_proxy.h"
 #include "third_party/blink/public/mojom/blob/blob_registry.mojom-blink.h"
 #include "third_party/blink/public/mojom/devtools/console_message.mojom-blink.h"
@@ -100,11 +102,14 @@
 #include "third_party/blink/renderer/platform/scheduler/public/thread_scheduler.h"
 #include "third_party/blink/renderer/platform/weborigin/reporting_disposition.h"
 #include "third_party/blink/renderer/platform/weborigin/scheme_registry.h"
+#include "third_party/blink/renderer/platform/weborigin/security_origin.h"
 #include "third_party/blink/renderer/platform/wtf/allocator/allocator.h"
 #include "third_party/blink/renderer/platform/wtf/functional.h"
 #include "third_party/blink/renderer/platform/wtf/shared_buffer.h"
 #include "third_party/blink/renderer/platform/wtf/text/strcat.h"
 #include "third_party/perfetto/include/perfetto/tracing/track.h"
+#include "url/gurl.h"
+#include "url/origin.h"
 #include "url/url_constants.h"
 
 namespace blink {
@@ -582,6 +587,31 @@ bool ResourceLoader::WillFollowRedirect(
       for (const String& header :
            original_request.GetUntrustedDevToolsHeaders()) {
         removed_headers->push_back(header.Latin1());
+      }
+    }
+    // Hyperlink auditing:
+    // https://html.spec.whatwg.org/multipage/links.html#hyperlink-auditing
+    // Strip Ping-From on missing/opaque initiators or cross-origin redirects
+    // unless Ping-From is a valid http: URL. Checking kNoCors also covers
+    // Service Worker pass-through fetch(event.request) redirects, which
+    // preserve Ping-From and kNoCors while resetting request_context to FETCH,
+    // while leaving explicit CORS requests with custom Ping-From headers
+    // untouched.
+    if (original_request.GetRequestContext() ==
+            mojom::blink::RequestContextType::PING ||
+        original_request.GetMode() == network::mojom::RequestMode::kNoCors) {
+      const AtomicString& ping_from =
+          original_request.HttpHeaderField(http_names::kPingFrom);
+      if (!ping_from.IsNull()) {
+        std::optional<url::Origin> initiator =
+            requestor_origin
+                ? std::make_optional(requestor_origin->ToUrlOrigin())
+                : std::nullopt;
+        if (network_utils::ShouldStripPingFromOnRedirect(
+                ping_from.Utf8(), initiator,
+                GURL(new_url.GetString().Utf8()))) {
+          removed_headers->push_back(net::HttpRequestHeaders::kPingFrom);
+        }
       }
     }
   }

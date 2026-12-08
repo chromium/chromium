@@ -47,6 +47,10 @@ class KeepAliveRequestBrowserTestBase : public ContentBrowserTest {
       "HTTP/1.1 301 Moved Permanently\r\n"
       "Location: %s\r\n"
       "\r\n";
+  static constexpr char k307Response[] =
+      "HTTP/1.1 307 Temporary Redirect\r\n"
+      "Location: %s\r\n"
+      "\r\n";
 
   KeepAliveRequestBrowserTestBase();
   ~KeepAliveRequestBrowserTestBase() override;

@@ -57,6 +57,7 @@
 #include "third_party/blink/renderer/platform/loader/fetch/resource_request.h"
 #include "third_party/blink/renderer/platform/network/encoded_form_data.h"
 #include "third_party/blink/renderer/platform/network/parsed_content_type.h"
+#include "third_party/blink/renderer/platform/weborigin/kurl.h"
 #include "third_party/blink/renderer/platform/weborigin/referrer.h"
 #include "third_party/blink/renderer/platform/weborigin/security_origin.h"
 #include "third_party/blink/renderer/platform/weborigin/security_policy.h"
@@ -125,15 +126,20 @@ void PingLoader::SendLinkAuditPing(LocalFrame* frame,
   request.SetHttpBody(EncodedFormData::Create(base::span_from_cstring("PING")));
   request.SetHttpHeaderField(http_names::kCacheControl,
                              AtomicString("max-age=0"));
-  request.SetHttpHeaderField(http_names::kPingTo,
-                             AtomicString(destination_url.GetString()));
-  scoped_refptr<const SecurityOrigin> ping_origin =
-      SecurityOrigin::Create(ping_url);
-  if (ProtocolIs(frame->DomWindow()->Url().GetString(), "http") ||
-      frame->DomWindow()->GetSecurityOrigin()->CanAccess(ping_origin.get())) {
-    request.SetHttpHeaderField(
-        http_names::kPingFrom,
-        AtomicString(frame->DomWindow()->Url().GetString()));
+  request.SetHttpHeaderField(
+      http_names::kPingTo,
+      AtomicString(destination_url.StrippedForUseAsHref()));
+  LocalDOMWindow* window = frame->DomWindow();
+  const KURL& document_url = window->Url();
+  const SecurityOrigin* security_origin = window->GetSecurityOrigin();
+  if (!security_origin->IsOpaque() &&
+      (document_url.ProtocolIs("http") ||
+       security_origin->IsSameOriginWith(
+           SecurityOrigin::Create(ping_url).get()))) {
+    KURL ping_from = document_url;
+    ping_from.RemoveFragmentIdentifier();
+    request.SetHttpHeaderField(http_names::kPingFrom,
+                               AtomicString(ping_from.StrippedForUseAsHref()));
   }
 
   request.SetKeepalive(true);

@@ -7,6 +7,7 @@
 #include <memory>
 #include <string>
 #include <utility>
+#include <vector>
 
 #include "base/containers/span.h"
 #include "base/memory/raw_ptr.h"
@@ -14,6 +15,7 @@
 #include "base/task/single_thread_task_runner.h"
 #include "base/test/scoped_feature_list.h"
 #include "mojo/public/c/system/data_pipe.h"
+#include "net/http/http_request_headers.h"
 #include "net/http/http_response_headers.h"
 #include "services/network/public/mojom/fetch_api.mojom-blink.h"
 #include "services/network/public/mojom/url_response_head.mojom.h"
@@ -46,6 +48,7 @@
 #include "third_party/blink/renderer/platform/testing/mock_context_lifecycle_notifier.h"
 #include "third_party/blink/renderer/platform/testing/noop_url_loader.h"
 #include "third_party/blink/renderer/platform/testing/testing_platform_support.h"
+#include "third_party/blink/renderer/platform/weborigin/security_origin.h"
 #include "third_party/blink/renderer/platform/wtf/text/string_builder.h"
 
 namespace blink {
@@ -462,7 +465,10 @@ TEST_F(ResourceLoaderTest, LoadDataURL_DefersAsyncAndStream) {
 
 namespace {
 
-bool WillFollowRedirect(ResourceLoader* loader, KURL new_url) {
+bool WillFollowRedirect(
+    ResourceLoader* loader,
+    KURL new_url,
+    std::vector<std::string>* out_removed_headers = nullptr) {
   auto response_head = network::mojom::URLResponseHead::New();
   auto response =
       WebURLResponse::Create(new_url, *response_head,
@@ -470,11 +476,15 @@ bool WillFollowRedirect(ResourceLoader* loader, KURL new_url) {
   bool has_devtools_request_id = false;
   std::vector<std::string> removed_headers;
   net::HttpRequestHeaders modified_headers;
-  return loader->WillFollowRedirect(
+  bool result = loader->WillFollowRedirect(
       new_url, net::SiteForCookies(), /*new_referrer=*/String(),
       network::mojom::ReferrerPolicy::kAlways, "GET", response,
       has_devtools_request_id, &removed_headers, modified_headers,
       /*insecure_scheme_was_upgraded=*/false);
+  if (out_removed_headers) {
+    *out_removed_headers = std::move(removed_headers);
+  }
+  return result;
 }
 
 }  // namespace
@@ -678,6 +688,80 @@ TEST_F(ResourceLoaderTest, SkipsCodeCacheWhenDownloadToBlob) {
   ASSERT_TRUE(loader_factory->load_started());
   EXPECT_FALSE(loader_factory->passed_code_cache_host());
   EXPECT_FALSE(loader_factory->passed_should_fetch_code_cache());
+}
+
+TEST_F(ResourceLoaderTest, PingFromRedirect) {
+  struct TestCase {
+    const char* name;
+    const char* initial_url;
+    const char* redirect_url;
+    const char* ping_from;
+    scoped_refptr<const SecurityOrigin> requestor_origin;
+    mojom::blink::RequestContextType request_context;
+    network::mojom::RequestMode mode;
+    bool expect_removed;
+  } cases[] = {
+      {"https_same_origin", "https://a.test/ping", "https://a.test/ping2",
+       "https://a.test/page.html",
+       SecurityOrigin::Create(KURL("https://a.test")),
+       mojom::blink::RequestContextType::PING,
+       network::mojom::RequestMode::kNoCors, false},
+      {"https_cross_origin", "https://a.test/ping", "https://b.test/ping",
+       "https://a.test/page.html",
+       SecurityOrigin::Create(KURL("https://a.test")),
+       mojom::blink::RequestContextType::PING,
+       network::mojom::RequestMode::kNoCors, true},
+      {"http_cross_origin", "http://a.test/ping", "http://b.test/ping",
+       "http://a.test/page.html", SecurityOrigin::Create(KURL("http://a.test")),
+       mojom::blink::RequestContextType::PING,
+       network::mojom::RequestMode::kNoCors, false},
+      {"opaque_origin_same_url", "http://a.test/ping", "http://a.test/ping2",
+       "http://a.test/page.html", SecurityOrigin::CreateUniqueOpaque(),
+       mojom::blink::RequestContextType::PING,
+       network::mojom::RequestMode::kNoCors, true},
+      {"malformed_http_ping_from", "https://a.test/ping", "https://b.test/ping",
+       "http://", SecurityOrigin::Create(KURL("https://a.test")),
+       mojom::blink::RequestContextType::PING,
+       network::mojom::RequestMode::kNoCors, true},
+      {"no_cors_fetch_cross_origin", "https://a.test/fetch",
+       "https://b.test/fetch", "https://a.test/page.html",
+       SecurityOrigin::Create(KURL("https://a.test")),
+       mojom::blink::RequestContextType::FETCH,
+       network::mojom::RequestMode::kNoCors, true},
+      {"cors_fetch_cross_origin", "https://a.test/fetch",
+       "https://b.test/fetch", "https://a.test/page.html",
+       SecurityOrigin::Create(KURL("https://a.test")),
+       mojom::blink::RequestContextType::FETCH,
+       network::mojom::RequestMode::kCors, false},
+  };
+
+  for (const auto& test_case : cases) {
+    SCOPED_TRACE(test_case.name);
+    auto* properties = MakeGarbageCollected<TestResourceFetcherProperties>();
+    FetchContext* context = MakeGarbageCollected<MockFetchContext>();
+    auto* fetcher = MakeResourceFetcher(properties, context);
+
+    ResourceRequest request(KURL(test_case.initial_url));
+    request.SetRequestContext(test_case.request_context);
+    request.SetMode(test_case.mode);
+    request.SetRequestorOrigin(test_case.requestor_origin);
+    request.SetHttpHeaderField(http_names::kPingFrom,
+                               AtomicString(test_case.ping_from));
+
+    FetchParameters params = FetchParameters::CreateForTest(std::move(request));
+    Resource* resource = RawResource::Fetch(params, fetcher, nullptr);
+    std::vector<std::string> removed_headers;
+    EXPECT_TRUE(WillFollowRedirect(
+        resource->Loader(), KURL(test_case.redirect_url), &removed_headers));
+    if (test_case.expect_removed) {
+      EXPECT_THAT(removed_headers,
+                  testing::Contains(net::HttpRequestHeaders::kPingFrom));
+    } else {
+      EXPECT_THAT(
+          removed_headers,
+          testing::Not(testing::Contains(net::HttpRequestHeaders::kPingFrom)));
+    }
+  }
 }
 
 class ResourceLoaderSubresourceFilterCnameAliasTest

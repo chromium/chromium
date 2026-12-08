@@ -97,6 +97,7 @@ class NET_EXPORT HttpRequestHeaders {
   static constexpr char kIfRange[] = "If-Range";
   static constexpr char kIfUnmodifiedSince[] = "If-Unmodified-Since";
   static constexpr char kOrigin[] = "Origin";
+  static constexpr char kPingFrom[] = "Ping-From";
   static constexpr char kPragma[] = "Pragma";
   static constexpr char kPriority[] = "Priority";
   static constexpr char kProxyAuthorization[] = "Proxy-Authorization";

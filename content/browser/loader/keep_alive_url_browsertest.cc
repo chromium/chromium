@@ -4,6 +4,7 @@
 
 #include <memory>
 #include <optional>
+#include <string>
 #include <tuple>
 #include <vector>
 
@@ -37,6 +38,7 @@
 #include "content/public/test/content_browser_test.h"
 #include "content/public/test/content_browser_test_utils.h"
 #include "content/public/test/keep_alive_url_loader_utils.h"
+#include "content/public/test/test_navigation_observer.h"
 #include "content/public/test/test_utils.h"
 #include "content/public/test/url_loader_interceptor.h"
 #include "content/shell/browser/shell.h"
@@ -46,10 +48,13 @@
 #include "net/http/http_status_code.h"
 #include "net/test/embedded_test_server/controllable_http_response.h"
 #include "net/test/embedded_test_server/expectation_handler.h"
+#include "net/test/embedded_test_server/http_request.h"
+#include "net/test/embedded_test_server/http_response.h"
 #include "net/test/embedded_test_server/request_handler_util.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/blink/public/common/features.h"
+#include "url/gurl.h"
 #include "url/origin.h"
 #include "url/url_util.h"
 
@@ -1519,6 +1524,203 @@ IN_PROC_BROWSER_TEST_P(KeepAliveURLBrowserTest,
                             "Bearer SECRET_TOKEN")));
   request_handlers[1]->Send(k200TextResponse);
   request_handlers[1]->Done();
+}
+
+class KeepAliveLinkAuditPingBrowserTest : public FetchKeepAliveCommonTestBase {
+ protected:
+  static constexpr char kPingToHeader[] = "Ping-To";
+
+  void SetUp() override {
+    SetUseHttps();
+    FetchKeepAliveCommonTestBase::SetUp();
+  }
+
+  const FeaturesType& GetEnabledFeatures() override {
+    static const FeaturesType enabled_features =
+        GetDefaultEnabledBackForwardCacheFeaturesForTesting(
+            {{blink::features::kKeepAliveInBrowserMigration, {}}});
+    return enabled_features;
+  }
+};
+
+// Verifies that Ping-From is preserved across a same-origin 307 redirect from a
+// blob URL document, stripped on a subsequent cross-origin 307 redirect, and
+// remains stripped if redirected back to the initiating origin.
+IN_PROC_BROWSER_TEST_F(KeepAliveLinkAuditPingBrowserTest,
+                       BlobUrlRedirectStripsPingFromCrossOrigin) {
+  const char hop1_target[] = "/hop1";
+  const char hop2_target[] = "/hop2";
+  const char hop3_target[] = "/hop3";
+  auto request_handlers = RegisterRequestHandlers(
+      {kKeepAliveEndpoint, hop1_target, hop2_target, hop3_target});
+  ASSERT_TRUE(server()->Start());
+
+  const GURL initial_ping_url =
+      server()->GetURL(kPrimaryHost, kKeepAliveEndpoint);
+  const GURL hop1_url = server()->GetURL(kPrimaryHost, hop1_target);
+  const GURL hop2_url = server()->GetURL(kSecondaryHost, hop2_target);
+  const GURL hop3_url = server()->GetURL(kPrimaryHost, hop3_target);
+  const GURL dest_url = server()->GetURL(kPrimaryHost, "/title2.html");
+
+  ASSERT_TRUE(NavigateToURL(web_contents(),
+                            server()->GetURL(kPrimaryHost, "/title1.html")));
+  TestNavigationObserver blob_nav_observer(web_contents());
+  ASSERT_TRUE(ExecJs(web_contents(), JsReplace(R"(
+    const html = '<!doctype html><a id="link" href="' + $1 +
+                 '" ping="' + $2 + '">link</a>';
+    const blob = new Blob([html], {type: 'text/html'});
+    location.href = URL.createObjectURL(blob);
+  )",
+                                               dest_url, initial_ping_url)));
+  blob_nav_observer.Wait();
+  ASSERT_TRUE(
+      ExecJs(web_contents(), "document.getElementById('link').click();"));
+
+  // Initial same-origin ping preserves Ping-From (blob:https://a.test/...).
+  request_handlers[0]->WaitForRequest();
+  EXPECT_EQ(request_handlers[0]->http_request()->method_string, "POST");
+  EXPECT_THAT(request_handlers[0]->http_request()->headers,
+              Contains(Pair(kPingToHeader, dest_url.spec())));
+  auto it = request_handlers[0]->http_request()->headers.find(
+      net::HttpRequestHeaders::kPingFrom);
+  ASSERT_NE(it, request_handlers[0]->http_request()->headers.end());
+  EXPECT_THAT(it->second, testing::StartsWith("blob:https://a.test"));
+  const std::string expected_ping_from = it->second;
+  request_handlers[0]->Send(
+      base::StringPrintf(k307Response, hop1_url.spec().c_str()));
+  request_handlers[0]->Done();
+
+  // Hop 1 (same-origin): Ping-From is still preserved.
+  request_handlers[1]->WaitForRequest();
+  EXPECT_THAT(
+      request_handlers[1]->http_request()->headers,
+      Contains(Pair(net::HttpRequestHeaders::kPingFrom, expected_ping_from)));
+  request_handlers[1]->Send(
+      base::StringPrintf(k307Response, hop2_url.spec().c_str()));
+  request_handlers[1]->Done();
+
+  // Hop 2 (cross-origin): Ping-From is stripped while POST and Ping-To remain.
+  request_handlers[2]->WaitForRequest();
+  EXPECT_EQ(request_handlers[2]->http_request()->method_string, "POST");
+  EXPECT_THAT(request_handlers[2]->http_request()->headers,
+              Contains(Pair(kPingToHeader, dest_url.spec())));
+  EXPECT_THAT(
+      request_handlers[2]->http_request()->headers,
+      Not(Contains(Pair(net::HttpRequestHeaders::kPingFrom, testing::_))));
+  request_handlers[2]->Send(
+      base::StringPrintf(k307Response, hop3_url.spec().c_str()));
+  request_handlers[2]->Done();
+  loaders_observer().WaitForTotalOnReceiveRedirectProcessed(3);
+
+  // Hop 3 (bounce back to initiating origin): Ping-From remains stripped.
+  request_handlers[3]->WaitForRequest();
+  EXPECT_EQ(request_handlers[3]->http_request()->method_string, "POST");
+  EXPECT_THAT(request_handlers[3]->http_request()->headers,
+              Contains(Pair(kPingToHeader, dest_url.spec())));
+  EXPECT_THAT(
+      request_handlers[3]->http_request()->headers,
+      Not(Contains(Pair(net::HttpRequestHeaders::kPingFrom, testing::_))));
+  request_handlers[3]->Send(k200TextResponse);
+  request_handlers[3]->Done();
+}
+
+// Verifies that Ping-From is stripped on a cross-origin 307 redirect when a
+// Service Worker intercepts the ping and passes it through via
+// fetch(event.request).
+IN_PROC_BROWSER_TEST_F(KeepAliveLinkAuditPingBrowserTest,
+                       ServiceWorkerPassThroughCrossOrigin307StripsPingFrom) {
+  server()->RegisterRequestHandler(base::BindRepeating(
+      [](const net::test_server::HttpRequest& request)
+          -> std::unique_ptr<net::test_server::HttpResponse> {
+        if (request.relative_url != "/sw.js") {
+          return nullptr;
+        }
+        auto response = std::make_unique<net::test_server::BasicHttpResponse>();
+        response->set_code(net::HTTP_OK);
+        response->set_content_type("application/javascript");
+        response->set_content(R"(
+          let interceptedCount = 0;
+          self.addEventListener('activate', e => e.waitUntil(clients.claim()));
+          self.addEventListener('fetch', e => {
+            if (new URL(e.request.url).pathname === '/beacon') {
+              interceptedCount++;
+              e.respondWith(fetch(e.request));
+            }
+          });
+          self.addEventListener('message', e => {
+            e.ports[0].postMessage(interceptedCount);
+          });
+        )");
+        return response;
+      }));
+
+  const char redirect_target[] = "/ping-redirected";
+  auto request_handlers =
+      RegisterRequestHandlers({kKeepAliveEndpoint, redirect_target});
+  ASSERT_TRUE(server()->Start());
+
+  const GURL title1_url = server()->GetURL(kPrimaryHost, "/title1.html");
+  ASSERT_TRUE(NavigateToURL(web_contents(), title1_url));
+  ASSERT_EQ(true, EvalJs(web_contents(), R"(
+    (async () => {
+      await navigator.serviceWorker.register('/sw.js');
+      await navigator.serviceWorker.ready;
+      return true;
+    })();
+  )"));
+  ASSERT_TRUE(NavigateToURL(web_contents(), title1_url));
+  ASSERT_EQ(true,
+            EvalJs(web_contents(), "!!navigator.serviceWorker.controller"));
+
+  const GURL initial_ping_url =
+      server()->GetURL(kPrimaryHost, kKeepAliveEndpoint);
+  const GURL cross_origin_target =
+      server()->GetURL(kSecondaryHost, redirect_target);
+  const GURL dest_url = server()->GetURL(kPrimaryHost, "/title2.html");
+
+  TestNavigationObserver dest_nav_observer(web_contents());
+  ASSERT_TRUE(ExecJs(web_contents(), JsReplace(R"(
+    const a = document.createElement('a');
+    a.id = 'link';
+    a.href = $1;
+    a.ping = $2;
+    a.textContent = 'link';
+    document.body.appendChild(a);
+    a.click();
+  )",
+                                               dest_url, initial_ping_url)));
+
+  request_handlers[0]->WaitForRequest();
+  EXPECT_EQ(request_handlers[0]->http_request()->method_string, "POST");
+  EXPECT_THAT(request_handlers[0]->http_request()->headers,
+              Contains(Pair(kPingToHeader, dest_url.spec())));
+  EXPECT_THAT(
+      request_handlers[0]->http_request()->headers,
+      Contains(Pair(net::HttpRequestHeaders::kPingFrom, title1_url.spec())));
+
+  request_handlers[0]->Send(
+      base::StringPrintf(k307Response, cross_origin_target.spec().c_str()));
+  request_handlers[0]->Done();
+
+  request_handlers[1]->WaitForRequest();
+  EXPECT_EQ(request_handlers[1]->http_request()->method_string, "POST");
+  EXPECT_THAT(request_handlers[1]->http_request()->headers,
+              Contains(Pair(kPingToHeader, dest_url.spec())));
+  EXPECT_THAT(
+      request_handlers[1]->http_request()->headers,
+      Not(Contains(Pair(net::HttpRequestHeaders::kPingFrom, testing::_))));
+  request_handlers[1]->Send(k200TextResponse);
+  request_handlers[1]->Done();
+
+  dest_nav_observer.Wait();
+  EXPECT_EQ(1, EvalJs(web_contents(), R"(
+    new Promise(resolve => {
+      const channel = new MessageChannel();
+      channel.port1.onmessage = e => resolve(e.data);
+      navigator.serviceWorker.controller.postMessage(
+          'getCount', [channel.port2]);
+    });
+  )"));
 }
 
 }  // namespace content

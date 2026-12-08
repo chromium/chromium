@@ -4,13 +4,19 @@
 
 #include "third_party/blink/public/common/loader/network_utils.h"
 
+#include <string_view>
+
 #include "base/feature_list.h"
+#include "base/types/optional_ref.h"
 #include "media/media_buildflags.h"
 #include "net/http/http_request_headers.h"
 #include "services/network/public/cpp/constants.h"
 #include "services/network/public/mojom/fetch_api.mojom.h"
 #include "third_party/blink/public/common/buildflags.h"
 #include "third_party/blink/public/common/features.h"
+#include "url/gurl.h"
+#include "url/origin.h"
+#include "url/url_constants.h"
 
 namespace blink {
 namespace network_utils {
@@ -91,6 +97,21 @@ const char* GetAcceptHeaderForDestination(
   } else {
     return network::kDefaultAcceptHeaderValue;
   }
+}
+
+bool ShouldStripPingFromOnRedirect(
+    std::string_view ping_from,
+    base::optional_ref<const url::Origin> request_initiator,
+    const GURL& new_url) {
+  const bool is_missing_or_opaque_initiator =
+      !request_initiator.has_value() || request_initiator->opaque();
+  if (is_missing_or_opaque_initiator) {
+    return true;
+  }
+  const GURL ping_from_url(ping_from);
+  const bool is_http_ping_from =
+      ping_from_url.is_valid() && ping_from_url.SchemeIs(url::kHttpScheme);
+  return !is_http_ping_from && !request_initiator->IsSameOriginWith(new_url);
 }
 
 }  // namespace network_utils
