@@ -1435,6 +1435,23 @@ chromium-metrics-reviews@google.com.
   </summary>
 </histogram>
 
+<histogram name="WebRTC.PeerConnection.DtlsKeyExchangeGroup{Role}"
+    enum="ECDHECurves" expires_after="2027-12-01">
+<!-- ECDHECurves are defined in net/enums.xml. -->
+
+  <owner>guidou@chromium.org</owner>
+  <owner>webrtc-dev@chromium.org</owner>
+  <summary>
+    Key exchange group negotiated in the DTLS handshake when acting as a DTLS
+    {Role}, as IANA TLS Supported Groups identifier. Recorded once per
+    PeerConnection when its connection state first changes to Connected.
+  </summary>
+  <token key="Role">
+    <variant name="ClientRole"/>
+    <variant name="ServerRole"/>
+  </token>
+</histogram>
+
 <histogram name="WebRTC.PeerConnection.DtlsVersion{Role}"
     enum="WebRtcDtlsVersion" expires_after="2027-05-23">
   <owner>guidou@chromium.org</owner>
