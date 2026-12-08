@@ -62,6 +62,14 @@ mojom("mojo_bindings") {
           cpp = "::launchpad::LaunchpadAction"
         },
         {
+          mojom = "launchpad.mojom.DeadlineDate"
+          cpp = "::launchpad::DeadlineDate"
+        },
+        {
+          mojom = "launchpad.mojom.TaskDeadline"
+          cpp = "::launchpad::TaskDeadline"
+        },
+        {
           mojom = "launchpad.mojom.LaunchpadTask"
           cpp = "::launchpad::LaunchpadTask"
         },

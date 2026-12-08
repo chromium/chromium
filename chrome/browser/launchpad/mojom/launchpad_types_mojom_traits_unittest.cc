@@ -463,4 +463,78 @@ TEST(LaunchpadTypesMojomTraitsTest, RejectsInvalidLastGenerationTime) {
   }
 }
 
+TEST(LaunchpadTypesMojomTraitsTest, TaskDeadlineRoundTrip) {
+  // Unset deadline.
+  {
+    launchpad::LaunchpadTask input = MakeValidTask();
+    launchpad::LaunchpadTask output;
+    ASSERT_TRUE(
+        mojo::test::SerializeAndDeserialize<launchpad::mojom::LaunchpadTask>(
+            input, output));
+    EXPECT_EQ(std::nullopt, output.deadline);
+  }
+
+  // Date deadline (including leap day).
+  {
+    launchpad::LaunchpadTask input = MakeValidTask();
+    input.deadline =
+        launchpad::DeadlineDate{.year = 2024, .month = 2, .day = 29};
+    launchpad::LaunchpadTask output;
+    ASSERT_TRUE(
+        mojo::test::SerializeAndDeserialize<launchpad::mojom::LaunchpadTask>(
+            input, output));
+    ASSERT_TRUE(output.deadline.has_value());
+    const auto* date = std::get_if<launchpad::DeadlineDate>(&*output.deadline);
+    ASSERT_TRUE(date);
+    EXPECT_EQ((launchpad::DeadlineDate{.year = 2024, .month = 2, .day = 29}),
+              *date);
+  }
+
+  // Time deadline.
+  {
+    const base::Time expected_time =
+        base::Time::UnixEpoch() + base::Seconds(1800000000);
+    launchpad::LaunchpadTask input = MakeValidTask();
+    input.deadline = expected_time;
+    launchpad::LaunchpadTask output;
+    ASSERT_TRUE(
+        mojo::test::SerializeAndDeserialize<launchpad::mojom::LaunchpadTask>(
+            input, output));
+    ASSERT_TRUE(output.deadline.has_value());
+    const auto* time = std::get_if<base::Time>(&*output.deadline);
+    ASSERT_TRUE(time);
+    EXPECT_EQ(expected_time, *time);
+  }
+}
+
+TEST(LaunchpadTypesMojomTraitsTest, RejectsInvalidTaskDeadline) {
+  for (const launchpad::DeadlineDate& bad_date : {
+           launchpad::DeadlineDate{.year = 0, .month = 1, .day = 1},
+           launchpad::DeadlineDate{.year = 10000, .month = 1, .day = 1},
+           launchpad::DeadlineDate{.year = 2026, .month = 0, .day = 1},
+           launchpad::DeadlineDate{.year = 2026, .month = 13, .day = 1},
+           launchpad::DeadlineDate{.year = 2026, .month = 1, .day = 0},
+           launchpad::DeadlineDate{.year = 2025, .month = 2, .day = 29},
+           launchpad::DeadlineDate{.year = 2026, .month = 4, .day = 31},
+       }) {
+    launchpad::LaunchpadTask input = MakeValidTask();
+    input.deadline = bad_date;
+    launchpad::LaunchpadTask output;
+    EXPECT_FALSE(
+        mojo::test::SerializeAndDeserialize<launchpad::mojom::LaunchpadTask>(
+            input, output));
+  }
+
+  for (base::Time bad_time :
+       {base::Time(), base::Time() - base::Microseconds(1), base::Time::Min(),
+        base::Time::Max()}) {
+    launchpad::LaunchpadTask input = MakeValidTask();
+    input.deadline = bad_time;
+    launchpad::LaunchpadTask output;
+    EXPECT_FALSE(
+        mojo::test::SerializeAndDeserialize<launchpad::mojom::LaunchpadTask>(
+            input, output));
+  }
+}
+
 }  // namespace

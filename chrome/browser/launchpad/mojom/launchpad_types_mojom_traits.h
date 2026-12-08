@@ -5,6 +5,7 @@
 #ifndef CHROME_BROWSER_LAUNCHPAD_MOJOM_LAUNCHPAD_TYPES_MOJOM_TRAITS_H_
 #define CHROME_BROWSER_LAUNCHPAD_MOJOM_LAUNCHPAD_TYPES_MOJOM_TRAITS_H_
 
+#include <cstdint>
 #include <optional>
 #include <string>
 #include <variant>
@@ -165,6 +166,38 @@ struct StructTraits<launchpad::mojom::LaunchpadActionDataView,
 };
 
 template <>
+struct StructTraits<launchpad::mojom::DeadlineDateDataView,
+                    launchpad::DeadlineDate> {
+  static int32_t year(const launchpad::DeadlineDate& date) { return date.year; }
+  static int32_t month(const launchpad::DeadlineDate& date) {
+    return date.month;
+  }
+  static int32_t day(const launchpad::DeadlineDate& date) { return date.day; }
+
+  static bool Read(launchpad::mojom::DeadlineDateDataView data,
+                   launchpad::DeadlineDate* out);
+};
+
+template <>
+struct UnionTraits<launchpad::mojom::TaskDeadlineDataView,
+                   launchpad::TaskDeadline> {
+  static launchpad::mojom::TaskDeadlineDataView::Tag GetTag(
+      const launchpad::TaskDeadline& deadline);
+
+  static const launchpad::DeadlineDate& date(
+      const launchpad::TaskDeadline& deadline) {
+    return std::get<launchpad::DeadlineDate>(deadline);
+  }
+
+  static base::Time time(const launchpad::TaskDeadline& deadline) {
+    return std::get<base::Time>(deadline);
+  }
+
+  static bool Read(launchpad::mojom::TaskDeadlineDataView data,
+                   launchpad::TaskDeadline* out);
+};
+
+template <>
 struct StructTraits<launchpad::mojom::LaunchpadTaskDataView,
                     launchpad::LaunchpadTask> {
   static const std::string& id(const launchpad::LaunchpadTask& task) {
@@ -190,6 +223,10 @@ struct StructTraits<launchpad::mojom::LaunchpadTaskDataView,
   static const std::vector<launchpad::LaunchpadAction>& actions(
       const launchpad::LaunchpadTask& task) {
     return task.actions;
+  }
+  static const std::optional<launchpad::TaskDeadline>& deadline(
+      const launchpad::LaunchpadTask& task) {
+    return task.deadline;
   }
 
   static bool Read(launchpad::mojom::LaunchpadTaskDataView data,

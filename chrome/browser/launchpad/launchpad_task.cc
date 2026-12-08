@@ -1,0 +1,62 @@
+// Copyright 2026 The Chromium Authors
+// Use of this source code is governed by a BSD-style license that can be
+// found in the LICENSE file.
+
+#include "chrome/browser/launchpad/launchpad_task.h"
+
+#include <array>
+#include <cstddef>
+#include <tuple>
+#include <variant>
+
+#include "base/time/time.h"
+#include "third_party/abseil-cpp/absl/functional/overload.h"
+
+namespace launchpad {
+
+bool IsValidDeadlineDate(const DeadlineDate& date) {
+  if (date.year < 1 || date.year > 9999 || date.month < 1 || date.month > 12 ||
+      date.day < 1) {
+    return false;
+  }
+  static constexpr std::array<int, 12> kDaysInMonth = {
+      31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31,
+  };
+  int max_day = kDaysInMonth[static_cast<size_t>(date.month - 1)];
+  if (date.month == 2 &&
+      ((date.year % 4 == 0 && date.year % 100 != 0) || date.year % 400 == 0)) {
+    max_day = 29;
+  }
+  return date.day <= max_day;
+}
+
+bool IsValidTimestamp(base::Time time) {
+  return time > base::Time() && !time.is_max();
+}
+
+bool IsTaskDeadlineExpired(const TaskDeadline& deadline, base::Time now) {
+  return std::visit(absl::Overload{
+                        [now](const DeadlineDate& date) {
+                          if (!IsValidDeadlineDate(date)) {
+                            return false;
+                          }
+                          base::Time::Exploded local_today;
+                          now.LocalExplode(&local_today);
+                          if (!local_today.HasValidValues()) {
+                            return false;
+                          }
+                          return std::tie(date.year, date.month, date.day) <
+                                 std::tie(local_today.year, local_today.month,
+                                          local_today.day_of_month);
+                        },
+                        [now](base::Time time) {
+                          if (!IsValidTimestamp(time)) {
+                            return false;
+                          }
+                          return time <= now;
+                        },
+                    },
+                    deadline);
+}
+
+}  // namespace launchpad

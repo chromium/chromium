@@ -1416,5 +1416,215 @@ TEST_F(LaunchpadServiceTest,
   EXPECT_EQ(get_future.Get()[0].status, LaunchpadTask::Status::kActive);
 }
 
+class LaunchpadServiceDeadlineMockTimeTest : public testing::Test {
+ public:
+  LaunchpadServiceDeadlineMockTimeTest()
+      : service_(&profile_, &mock_personal_context_service_) {}
+  ~LaunchpadServiceDeadlineMockTimeTest() override = default;
+
+ protected:
+  content::BrowserTaskEnvironment task_environment_{
+      base::test::TaskEnvironment::TimeSource::MOCK_TIME};
+  TestingProfile profile_;
+  personal_context::MockPersonalContextService mock_personal_context_service_;
+  LaunchpadService service_;
+};
+
+TEST_F(LaunchpadServiceDeadlineMockTimeTest,
+       ParsesDeadlinesAndFiltersExpiredItemsLocally) {
+  // `TaskEnvironment::TimeSource::MOCK_TIME` starts `base::Time::Now()` at
+  // `Time::UnixEpoch()` + uptime (1970). Advance to 2026-06-15 12:00:00 local
+  // time so 2020 dates are in the past and +2h stays on the same local date.
+  base::Time target_noon;
+  ASSERT_TRUE(base::Time::FromLocalExploded(
+      {.year = 2026, .month = 6, .day_of_month = 15, .hour = 12},
+      &target_noon));
+  ASSERT_GT(target_noon, base::Time::Now());
+  task_environment_.AdvanceClock(target_noon - base::Time::Now());
+
+  const base::Time now = base::Time::Now();
+  base::Time::Exploded local_now;
+  now.LocalExplode(&local_now);
+  ASSERT_TRUE(local_now.HasValidValues());
+
+  personal_context::proto::AutoTodosResponse response;
+
+  // 1. Active date deadline (today in local time) -> preserved all day.
+  auto* todo_today = response.add_todos();
+  todo_today->set_id("due_today");
+  todo_today->set_title("Due Today");
+  todo_today->mutable_deadline()->mutable_date()->set_year(local_now.year);
+  todo_today->mutable_deadline()->mutable_date()->set_month(local_now.month);
+  todo_today->mutable_deadline()->mutable_date()->set_day(
+      local_now.day_of_month);
+
+  // 2. Expired date deadline (year 2020) -> filtered out.
+  auto* todo_past_date = response.add_todos();
+  todo_past_date->set_id("past_date");
+  todo_past_date->set_title("Past Date");
+  todo_past_date->mutable_deadline()->mutable_date()->set_year(2020);
+  todo_past_date->mutable_deadline()->mutable_date()->set_month(1);
+  todo_past_date->mutable_deadline()->mutable_date()->set_day(1);
+
+  // 3. Active time deadline (2 hours from now) -> preserved, then expires.
+  const base::Time future_time = now + base::Hours(2);
+  const base::TimeDelta since_unix = future_time - base::Time::UnixEpoch();
+  const int64_t future_secs = since_unix.InSeconds();
+  auto* todo_future_time = response.add_todos();
+  todo_future_time->set_id("future_time");
+  todo_future_time->set_title("Future Time");
+  todo_future_time->mutable_deadline()->mutable_time()->set_seconds(
+      future_secs);
+  todo_future_time->mutable_deadline()->mutable_time()->set_nanos(0);
+
+  // 4. Expired time deadline (1 second ago) -> filtered out.
+  const base::Time past_time = now - base::Seconds(1);
+  auto* todo_past_time = response.add_todos();
+  todo_past_time->set_id("past_time");
+  todo_past_time->set_title("Past Time");
+  todo_past_time->mutable_deadline()->mutable_time()->set_seconds(
+      (past_time - base::Time::UnixEpoch()).InSeconds());
+
+  // 5. Invalid date deadline (Feb 30) -> task kept without deadline.
+  auto* todo_invalid_date = response.add_todos();
+  todo_invalid_date->set_id("invalid_date");
+  todo_invalid_date->set_title("Invalid Date");
+  todo_invalid_date->mutable_deadline()->mutable_date()->set_year(2026);
+  todo_invalid_date->mutable_deadline()->mutable_date()->set_month(2);
+  todo_invalid_date->mutable_deadline()->mutable_date()->set_day(30);
+
+  // 6. Empty deadline oneof (DEADLINE_NOT_SET) -> task kept without deadline.
+  auto* todo_empty_deadline = response.add_todos();
+  todo_empty_deadline->set_id("empty_deadline");
+  todo_empty_deadline->set_title("Empty Deadline");
+  todo_empty_deadline->mutable_deadline();
+
+  // 7. Invalid kTime deadline (seconds = 0, nanos = 0) -> task kept without
+  // deadline.
+  auto* todo_invalid_time = response.add_todos();
+  todo_invalid_time->set_id("invalid_time");
+  todo_invalid_time->set_title("Invalid Time");
+  todo_invalid_time->mutable_deadline()->mutable_time()->set_seconds(0);
+  todo_invalid_time->mutable_deadline()->mutable_time()->set_nanos(0);
+
+  // 8. Completed and dismissed tasks with expired deadlines -> kept in cache
+  // and returned until brought back to active.
+  auto* todo_completed_expired = response.add_todos();
+  todo_completed_expired->set_id("completed_expired");
+  todo_completed_expired->set_title("Completed Expired");
+  todo_completed_expired->set_status(
+      personal_context::proto::AutoTodoItem::STATUS_COMPLETED);
+  todo_completed_expired->mutable_deadline()->mutable_date()->set_year(2020);
+  todo_completed_expired->mutable_deadline()->mutable_date()->set_month(1);
+  todo_completed_expired->mutable_deadline()->mutable_date()->set_day(1);
+
+  auto* todo_dismissed_expired = response.add_todos();
+  todo_dismissed_expired->set_id("dismissed_expired");
+  todo_dismissed_expired->set_title("Dismissed Expired");
+  todo_dismissed_expired->set_status(
+      personal_context::proto::AutoTodoItem::STATUS_DISMISSED);
+  todo_dismissed_expired->mutable_deadline()->mutable_date()->set_year(2020);
+  todo_dismissed_expired->mutable_deadline()->mutable_date()->set_month(1);
+  todo_dismissed_expired->mutable_deadline()->mutable_date()->set_day(1);
+
+  personal_context::proto::Any any_response;
+  response.SerializeToString(any_response.mutable_value());
+
+  EXPECT_CALL(
+      mock_personal_context_service_,
+      FetchContext(personal_context::proto::CONTEXT_MEMORY_FEATURE_AUTO_TODOS,
+                   _, _, _))
+      .WillOnce(RunOnceCallback<3>(personal_context::FetchContextResult(
+          base::ok(std::move(any_response)))));
+
+  base::test::TestFuture<const std::optional<std::vector<LaunchpadTask>>&>
+      gen_future;
+  service_.GenerateTasks(gen_future.GetCallback());
+  ASSERT_TRUE(gen_future.Get().has_value());
+  ASSERT_EQ(gen_future.Get()->size(), 7u);
+
+  EXPECT_EQ((*gen_future.Get())[0].id, "due_today");
+  ASSERT_TRUE((*gen_future.Get())[0].deadline.has_value());
+  EXPECT_EQ(std::get<DeadlineDate>(*(*gen_future.Get())[0].deadline),
+            (DeadlineDate{.year = local_now.year,
+                          .month = local_now.month,
+                          .day = local_now.day_of_month}));
+
+  EXPECT_EQ((*gen_future.Get())[1].id, "future_time");
+  ASSERT_TRUE((*gen_future.Get())[1].deadline.has_value());
+  EXPECT_EQ(std::get<base::Time>(*(*gen_future.Get())[1].deadline),
+            base::Time::UnixEpoch() + base::Seconds(future_secs));
+
+  EXPECT_EQ((*gen_future.Get())[2].id, "invalid_date");
+  EXPECT_FALSE((*gen_future.Get())[2].deadline.has_value());
+
+  EXPECT_EQ((*gen_future.Get())[3].id, "empty_deadline");
+  EXPECT_FALSE((*gen_future.Get())[3].deadline.has_value());
+
+  EXPECT_EQ((*gen_future.Get())[4].id, "invalid_time");
+  EXPECT_FALSE((*gen_future.Get())[4].deadline.has_value());
+
+  EXPECT_EQ((*gen_future.Get())[5].id, "completed_expired");
+  EXPECT_EQ((*gen_future.Get())[5].status, LaunchpadTask::Status::kCompleted);
+
+  EXPECT_EQ((*gen_future.Get())[6].id, "dismissed_expired");
+  EXPECT_EQ((*gen_future.Get())[6].status, LaunchpadTask::Status::kDismissed);
+
+  // Advance 2 hours + 1 second from local noon (~14:00): `future_time` expires
+  // locally in GetAllTasks(), while `due_today` (date-only) and non-active
+  // tasks (`completed_expired`, `dismissed_expired`) stay visible.
+  task_environment_.AdvanceClock(base::Hours(2) + base::Seconds(1));
+  base::test::TestFuture<std::vector<LaunchpadTask>> after_time_future;
+  service_.GetAllTasks(after_time_future.GetCallback());
+  const std::vector<LaunchpadTask>& after_time = after_time_future.Get();
+  EXPECT_THAT(after_time,
+              testing::Contains(Field(&LaunchpadTask::id, "due_today")));
+  EXPECT_THAT(after_time, testing::Not(testing::Contains(
+                              Field(&LaunchpadTask::id, "future_time"))));
+  EXPECT_THAT(after_time,
+              testing::Contains(Field(&LaunchpadTask::id, "invalid_date")));
+  EXPECT_THAT(after_time,
+              testing::Contains(Field(&LaunchpadTask::id, "empty_deadline")));
+  EXPECT_THAT(after_time,
+              testing::Contains(Field(&LaunchpadTask::id, "invalid_time")));
+  EXPECT_THAT(after_time, testing::Contains(
+                              Field(&LaunchpadTask::id, "completed_expired")));
+  EXPECT_THAT(after_time, testing::Contains(
+                              Field(&LaunchpadTask::id, "dismissed_expired")));
+
+  // Updating an active task filters expired active tasks from OnTasksChanged.
+  testing::NiceMock<MockLaunchpadServiceObserver> observer;
+  service_.AddObserver(&observer);
+  EXPECT_CALL(observer, OnTasksChanged(testing::Not(testing::Contains(
+                            Field(&LaunchpadTask::id, "future_time")))));
+  base::test::TestFuture<bool> update_future;
+  service_.UpdateTaskStatus("due_today", LaunchpadTask::Status::kCompleted,
+                            update_future.GetCallback());
+  EXPECT_TRUE(update_future.Get());
+
+  // Bringing an expired completed task back to active hides it from
+  // OnTasksChanged and GetAllTasks().
+  EXPECT_CALL(observer, OnTasksChanged(testing::Not(testing::Contains(
+                            Field(&LaunchpadTask::id, "completed_expired")))));
+  base::test::TestFuture<bool> reactivate_future;
+  service_.UpdateTaskStatus("completed_expired", LaunchpadTask::Status::kActive,
+                            reactivate_future.GetCallback());
+  EXPECT_TRUE(reactivate_future.Get());
+  service_.RemoveObserver(&observer);
+
+  // Advance 25 hours so local calendar date is strictly past `due_today`.
+  // `due_today` (completed) and `dismissed_expired` (dismissed) stay visible;
+  // `completed_expired` is active and expired, so it remains hidden.
+  task_environment_.AdvanceClock(base::Hours(25));
+  base::test::TestFuture<std::vector<LaunchpadTask>> after_midnight_future;
+  service_.GetAllTasks(after_midnight_future.GetCallback());
+  EXPECT_THAT(after_midnight_future.Get(),
+              ElementsAre(Field(&LaunchpadTask::id, "due_today"),
+                          Field(&LaunchpadTask::id, "invalid_date"),
+                          Field(&LaunchpadTask::id, "empty_deadline"),
+                          Field(&LaunchpadTask::id, "invalid_time"),
+                          Field(&LaunchpadTask::id, "dismissed_expired")));
+}
+
 }  // namespace
 }  // namespace launchpad

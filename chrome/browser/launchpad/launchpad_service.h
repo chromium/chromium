@@ -71,7 +71,8 @@ class LaunchpadService : public KeyedService {
   // error status for Launchpad tasks.
   const TasksGenerationMetadata& GetGenerationMetadata() const;
 
-  // Retrieves all tasks currently stored in `tasks_store_`.
+  // Retrieves tasks currently stored in `tasks_store_`, filtering out any
+  // active tasks whose deadline has locally expired.
   // TODO(b/586300169): Read from server cache when implemented.
   void GetAllTasks(TasksStore::GetAllTasksCallback callback) const;
 

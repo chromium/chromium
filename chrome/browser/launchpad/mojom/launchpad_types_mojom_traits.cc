@@ -197,6 +197,56 @@ bool StructTraits<launchpad::mojom::LaunchpadActionDataView,
 }
 
 // static
+bool StructTraits<
+    launchpad::mojom::DeadlineDateDataView,
+    launchpad::DeadlineDate>::Read(launchpad::mojom::DeadlineDateDataView data,
+                                   launchpad::DeadlineDate* out) {
+  out->year = data.year();
+  out->month = data.month();
+  out->day = data.day();
+  return launchpad::IsValidDeadlineDate(*out);
+}
+
+// static
+launchpad::mojom::TaskDeadlineDataView::Tag UnionTraits<
+    launchpad::mojom::TaskDeadlineDataView,
+    launchpad::TaskDeadline>::GetTag(const launchpad::TaskDeadline& deadline) {
+  using Tag = launchpad::mojom::TaskDeadlineDataView::Tag;
+  return std::visit(
+      absl::Overload{
+          [](const launchpad::DeadlineDate&) { return Tag::kDate; },
+          [](base::Time) { return Tag::kTime; },
+      },
+      deadline);
+}
+
+// static
+bool UnionTraits<
+    launchpad::mojom::TaskDeadlineDataView,
+    launchpad::TaskDeadline>::Read(launchpad::mojom::TaskDeadlineDataView data,
+                                   launchpad::TaskDeadline* out) {
+  switch (data.tag()) {
+    case launchpad::mojom::TaskDeadlineDataView::Tag::kDate: {
+      launchpad::DeadlineDate date;
+      if (!data.ReadDate(&date)) {
+        return false;
+      }
+      *out = date;
+      return true;
+    }
+    case launchpad::mojom::TaskDeadlineDataView::Tag::kTime: {
+      base::Time time;
+      if (!data.ReadTime(&time) || !launchpad::IsValidTimestamp(time)) {
+        return false;
+      }
+      *out = time;
+      return true;
+    }
+  }
+  return false;
+}
+
+// static
 bool StructTraits<launchpad::mojom::LaunchpadTaskDataView,
                   launchpad::LaunchpadTask>::
     Read(launchpad::mojom::LaunchpadTaskDataView data,
@@ -206,7 +256,7 @@ bool StructTraits<launchpad::mojom::LaunchpadTaskDataView,
       !data.ReadDescription(&out->description) ||
       !data.ReadStatus(&out->status) ||
       !data.ReadSourceReferences(&out->source_references) ||
-      !data.ReadActions(&out->actions)) {
+      !data.ReadActions(&out->actions) || !data.ReadDeadline(&out->deadline)) {
     return false;
   }
   const float score = data.score();
@@ -226,8 +276,7 @@ bool StructTraits<launchpad::mojom::TasksGenerationMetadataDataView,
     return false;
   }
   if (out->last_generation_time.has_value() &&
-      (*out->last_generation_time <= base::Time() ||
-       out->last_generation_time->is_max())) {
+      !launchpad::IsValidTimestamp(*out->last_generation_time)) {
     return false;
   }
   out->is_generating = data.is_generating();

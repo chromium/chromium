@@ -82,10 +82,10 @@ std::optional<base::Time> ExtractLastGenerationTime(
   }
   const base::Time timestamp =
       ProtoTimestampToTime(response.last_generation_time());
-  // Reject null and pre-Windows-epoch timestamps, which
+  // Reject null, max, and pre-Windows-epoch timestamps, which
   // `TasksGenerationMetadata` Mojom traits reject and WebUI time conversion
   // treats as absent.
-  if (timestamp <= base::Time()) {
+  if (!IsValidTimestamp(timestamp)) {
     return std::nullopt;
   }
   return timestamp;
@@ -189,6 +189,39 @@ std::optional<LaunchpadAction> ParseLaunchpadAction(
   }
 }
 
+std::optional<TaskDeadline> ParseTaskDeadline(
+    const personal_context::proto::AutoTodoItem::Deadline& deadline_proto) {
+  switch (deadline_proto.deadline_case()) {
+    case personal_context::proto::AutoTodoItem::Deadline::kDate: {
+      DeadlineDate date{
+          .year = deadline_proto.date().year(),
+          .month = deadline_proto.date().month(),
+          .day = deadline_proto.date().day(),
+      };
+      if (!IsValidDeadlineDate(date)) {
+        return std::nullopt;
+      }
+      return date;
+    }
+    case personal_context::proto::AutoTodoItem::Deadline::kTime: {
+      base::Time time = ProtoTimestampToTime(deadline_proto.time());
+      if (!IsValidTimestamp(time)) {
+        return std::nullopt;
+      }
+      return time;
+    }
+    case personal_context::proto::AutoTodoItem::Deadline::DEADLINE_NOT_SET:
+      return std::nullopt;
+  }
+}
+
+void FilterExpiredTasks(std::vector<LaunchpadTask>& tasks) {
+  std::erase_if(tasks, [](const LaunchpadTask& task) {
+    return task.status == LaunchpadTask::Status::kActive &&
+           task.deadline.has_value() && IsTaskDeadlineExpired(*task.deadline);
+  });
+}
+
 LaunchpadTask ToLaunchpadTask(
     const personal_context::proto::AutoTodoItem& todo) {
   if (todo.id().empty()) {
@@ -214,6 +247,9 @@ LaunchpadTask ToLaunchpadTask(
             ParseLaunchpadAction(action_proto)) {
       task.actions.push_back(*std::move(parsed));
     }
+  }
+  if (todo.has_deadline()) {
+    task.deadline = ParseTaskDeadline(todo.deadline());
   }
   return task;
 }
@@ -274,7 +310,13 @@ const TasksGenerationMetadata& LaunchpadService::GetGenerationMetadata() const {
 void LaunchpadService::GetAllTasks(
     TasksStore::GetAllTasksCallback callback) const {
   // TODO(b/586300169): Read from server cache when implemented.
-  tasks_store_.GetAllTasks(std::move(callback));
+  tasks_store_.GetAllTasks(base::BindOnce(
+      [](TasksStore::GetAllTasksCallback callback,
+         std::vector<LaunchpadTask> tasks) {
+        FilterExpiredTasks(tasks);
+        std::move(callback).Run(std::move(tasks));
+      },
+      std::move(callback)));
 }
 
 void LaunchpadService::UpdateTaskStatus(
@@ -357,6 +399,7 @@ void LaunchpadService::OnTasksFetched(
       ExtractLastGenerationTime(response);
   std::vector<LaunchpadTask> tasks =
       base::ToVector(response.todos(), &ToLaunchpadTask);
+  FilterExpiredTasks(tasks);
 
   tasks_store_.AddAllTasks(tasks, base::DoNothing());
   tasks_store_.GetAllTasks(
@@ -412,6 +455,7 @@ void LaunchpadService::OnTaskStatusUpdated(
 void LaunchpadService::OnTasksRetrievedAfterStatusUpdate(
     TasksStore::OperationCallback callback,
     std::vector<LaunchpadTask> stored_tasks) {
+  FilterExpiredTasks(stored_tasks);
   observers_.Notify(&Observer::OnTasksChanged, stored_tasks);
   std::move(callback).Run(true);
 }

@@ -75,6 +75,7 @@ function createTask(overrides: Partial<LaunchpadTask> = {}): LaunchpadTask {
     score: 0.5,
     sourceReferences: [],
     actions: [createHumanAction('https://example.com/action', 'Open')],
+    deadline: null,
     ...overrides,
   };
 }
