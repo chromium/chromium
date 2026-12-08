@@ -39,6 +39,7 @@ import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
 import org.mockito.quality.Strictness;
 
+import org.chromium.base.lifetime.Destroyable;
 import org.chromium.base.shared_preferences.SharedPreferencesManager;
 import org.chromium.base.test.ActivityFinisher;
 import org.chromium.base.test.util.Batch;
@@ -47,11 +48,14 @@ import org.chromium.base.test.util.CriteriaHelper;
 import org.chromium.base.test.util.Features.DisableFeatures;
 import org.chromium.base.test.util.HistogramWatcher;
 import org.chromium.base.test.util.UserActionTester;
+import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.app.tabmodel.ArchivedTabModelOrchestrator;
+import org.chromium.chrome.browser.app.tabmodel.ArchivedTabModelOrchestrator.LeaseReason;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.night_mode.NightModeUtils;
 import org.chromium.chrome.browser.night_mode.ThemeType;
 import org.chromium.chrome.browser.preferences.ChromeSharedPreferences;
+import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.tab.TabArchiverImpl.Clock;
 import org.chromium.chrome.browser.tab.state.ArchivePersistedTabData;
 import org.chromium.chrome.browser.tabmodel.TabClosureParams;
@@ -91,6 +95,7 @@ public class TabArchiverTest {
     private @Mock Tab mTab;
     private @Mock TabGroupSyncService mTabGroupSyncService;
 
+    private @Nullable Destroyable mOrchestratorLease;
     private TabArchiverImpl mTabArchiver;
     private TabModelSelector mRegularTabModelSelector;
     private TabModel mArchivedTabModel;
@@ -105,13 +110,20 @@ public class TabArchiverTest {
     public void setUp() throws Exception {
         ArchivedTabModelOrchestrator archivedTabModelOrchestrator =
                 runOnUiThreadBlocking(
-                        () ->
-                                ArchivedTabModelOrchestrator.getForProfile(
-                                        mActivityTestRule
-                                                .getActivity()
-                                                .getProfileProviderSupplier()
-                                                .get()
-                                                .getOriginalProfile()));
+                        () -> {
+                            Profile profile =
+                                    mActivityTestRule
+                                            .getActivity()
+                                            .getProfileProviderSupplier()
+                                            .get()
+                                            .getOriginalProfile();
+                            mOrchestratorLease =
+                                    ArchivedTabModelOrchestrator.acquireLease(
+                                            profile, LeaseReason.FOR_TESTING);
+                            assertNotNull(mOrchestratorLease);
+                            return ArchivedTabModelOrchestrator.getForProfile(profile);
+                        });
+        CriteriaHelper.pollUiThread(archivedTabModelOrchestrator::isTabStateInitialized);
         TabModel archivedTabModel =
                 archivedTabModelOrchestrator.getTabModelSelector().getCurrentModel();
 
@@ -174,6 +186,10 @@ public class TabArchiverTest {
                                     /* allowDialog= */ false);
                     // Remove key between tests to reset the status.
                     mSharedPrefs.removeKey(UI_THEME_SETTING);
+                    if (mOrchestratorLease != null) {
+                        mOrchestratorLease.destroy();
+                        mOrchestratorLease = null;
+                    }
                 });
     }
 

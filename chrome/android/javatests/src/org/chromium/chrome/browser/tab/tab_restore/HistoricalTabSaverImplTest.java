@@ -20,6 +20,7 @@ import org.junit.Test;
 import org.junit.runner.RunWith;
 
 import org.chromium.base.Token;
+import org.chromium.base.lifetime.Destroyable;
 import org.chromium.base.test.util.Batch;
 import org.chromium.base.test.util.CommandLineFlags;
 import org.chromium.base.test.util.CriteriaHelper;
@@ -27,8 +28,10 @@ import org.chromium.base.test.util.Features.DisableFeatures;
 import org.chromium.base.test.util.HistogramWatcher;
 import org.chromium.chrome.browser.ChromeTabbedActivity;
 import org.chromium.chrome.browser.app.tabmodel.ArchivedTabModelOrchestrator;
+import org.chromium.chrome.browser.app.tabmodel.ArchivedTabModelOrchestrator.LeaseReason;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.flags.ChromeSwitches;
+import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.recent_tabs.RecentlyClosedBulkEvent;
 import org.chromium.chrome.browser.recent_tabs.RecentlyClosedEntry;
 import org.chromium.chrome.browser.recent_tabs.RecentlyClosedGroup;
@@ -474,42 +477,69 @@ public class HistoricalTabSaverImplTest {
     public void testArchivedTabsAreExcluded() {
         final Tab newTab = mActivityTestRule.loadUrlInNewTab("about:blank", /* incognito= */ false);
 
-        ArchivedTabModelOrchestrator archivedTabModelOrchestrator =
+        Profile profile =
                 runOnUiThreadBlocking(
                         () ->
-                                ArchivedTabModelOrchestrator.getForProfile(
-                                        mActivityTestRule
-                                                .getActivity()
-                                                .getProfileProviderSupplier()
-                                                .get()
-                                                .getOriginalProfile()));
-        CriteriaHelper.pollUiThread(
-                () -> archivedTabModelOrchestrator.getTabModelSelector() != null);
+                                mActivityTestRule
+                                        .getActivity()
+                                        .getProfileProviderSupplier()
+                                        .get()
+                                        .getOriginalProfile());
+        Destroyable lease =
+                runOnUiThreadBlocking(
+                        () ->
+                                ArchivedTabModelOrchestrator.acquireLease(
+                                        profile, LeaseReason.FOR_TESTING));
+        assertThat(lease).isNotNull();
+        try {
+            ArchivedTabModelOrchestrator archivedTabModelOrchestrator =
+                    runOnUiThreadBlocking(
+                            () -> ArchivedTabModelOrchestrator.getForProfile(profile));
+            CriteriaHelper.pollUiThread(archivedTabModelOrchestrator::isTabStateInitialized);
 
-        Supplier<TabModel> archivedTabModelSupplier = archivedTabModelOrchestrator::getTabModel;
-        mHistoricalTabSaver.addSecondaryTabModelSupplier(archivedTabModelSupplier);
+            Supplier<TabModel> archivedTabModelSupplier = archivedTabModelOrchestrator::getTabModel;
+            mHistoricalTabSaver.addSecondaryTabModelSupplier(archivedTabModelSupplier);
 
-        runOnUiThreadBlocking(
-                () -> {
-                    archivedTabModelOrchestrator
-                            .getTabArchiver()
-                            .archiveAndRemoveTabs(
-                                    mTabModelSelector.getModel(false), Arrays.asList(newTab));
-                });
-        List<List<HistoricalEntry>> empty = new ArrayList<>();
-        assertEntriesAre(empty);
+            runOnUiThreadBlocking(
+                    () -> {
+                        archivedTabModelOrchestrator
+                                .getTabArchiver()
+                                .archiveAndRemoveTabs(
+                                        mTabModelSelector.getModel(false), Arrays.asList(newTab));
+                    });
+            List<List<HistoricalEntry>> empty = new ArrayList<>();
+            assertEntriesAre(empty);
 
-        runOnUiThreadBlocking(
-                () -> {
-                    archivedTabModelOrchestrator
-                            .getTabArchiver()
-                            .unarchiveAndRestoreTabs(
-                                    mActivity.getTabCreator(/* incognito= */ false),
-                                    Arrays.asList(archivedTabModelSupplier.get().getTabAt(0)),
-                                    /* updateTimestamp= */ false,
-                                    /* areTabsBeingOpened= */ false);
-                });
-        assertEntriesAre(empty);
+            runOnUiThreadBlocking(
+                    () -> {
+                        archivedTabModelOrchestrator
+                                .getTabArchiver()
+                                .unarchiveAndRestoreTabs(
+                                        mActivity.getTabCreator(/* incognito= */ false),
+                                        Arrays.asList(archivedTabModelSupplier.get().getTabAt(0)),
+                                        /* updateTimestamp= */ false,
+                                        /* areTabsBeingOpened= */ false);
+                    });
+            assertEntriesAre(empty);
+        } finally {
+            runOnUiThreadBlocking(
+                    () -> {
+                        ArchivedTabModelOrchestrator orchestrator =
+                                ArchivedTabModelOrchestrator.getIfInstantiatedForProfile(profile);
+                        if (orchestrator != null) {
+                            TabModel archivedTabModel = orchestrator.getTabModel();
+                            if (archivedTabModel != null && archivedTabModel.getCount() > 0) {
+                                archivedTabModel
+                                        .getTabRemover()
+                                        .forceCloseTabs(
+                                                TabClosureParams.closeAllTabs()
+                                                        .allowUndo(false)
+                                                        .build());
+                            }
+                        }
+                        lease.destroy();
+                    });
+        }
     }
 
     /**

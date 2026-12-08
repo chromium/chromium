@@ -21,6 +21,7 @@ import static org.hamcrest.Matchers.allOf;
 import static org.hamcrest.Matchers.not;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.Mockito.doNothing;
@@ -52,18 +53,22 @@ import org.mockito.junit.MockitoRule;
 
 import org.chromium.base.ThreadUtils;
 import org.chromium.base.Token;
+import org.chromium.base.lifetime.Destroyable;
 import org.chromium.base.test.util.Batch;
 import org.chromium.base.test.util.CriteriaHelper;
 import org.chromium.base.test.util.DisableIf;
 import org.chromium.base.test.util.DisabledTest;
 import org.chromium.base.test.util.Feature;
 import org.chromium.base.test.util.Features.DisableFeatures;
+import org.chromium.base.test.util.Features.EnableFeatures;
 import org.chromium.base.test.util.HistogramWatcher;
 import org.chromium.base.test.util.Restriction;
 import org.chromium.base.test.util.UserActionTester;
+import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.R;
 import org.chromium.chrome.browser.ChromeTabbedActivity;
 import org.chromium.chrome.browser.app.tabmodel.ArchivedTabModelOrchestrator;
+import org.chromium.chrome.browser.app.tabmodel.ArchivedTabModelOrchestrator.LeaseReason;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.layouts.LayoutTestUtils;
 import org.chromium.chrome.browser.profiles.Profile;
@@ -139,6 +144,7 @@ public class ArchivedTabsDialogCoordinatorTest {
     private final TabListEditorTestingRobot mRobot = new TabListEditorTestingRobot();
 
     private Profile mProfile;
+    private @Nullable Destroyable mOrchestratorLease;
     private ArchivedTabModelOrchestrator mArchivedTabModelOrchestrator;
     private TabModel mArchivedTabModel;
     private TabCreator mRegularTabCreator;
@@ -179,12 +185,16 @@ public class ArchivedTabsDialogCoordinatorTest {
                     mProfile = cta.getProfileProviderSupplier().get().getOriginalProfile();
                     mRegularTabCreator = cta.getTabCreator(false);
                     mRegularTabModel = cta.getTabModelSelectorSupplier().get().getModel(false);
+                    mOrchestratorLease =
+                            ArchivedTabModelOrchestrator.acquireLease(
+                                    mProfile, LeaseReason.FOR_TESTING);
+                    assertNotNull(mOrchestratorLease);
                     mArchivedTabModelOrchestrator =
                             ArchivedTabModelOrchestrator.getForProfile(mProfile);
                     mTabArchiveSettings = mArchivedTabModelOrchestrator.getTabArchiveSettings();
                     mTabArchiveSettings.setShouldShowDialogIphForTesting(false);
                 });
-        waitForArchivedTabModelsToLoad(mArchivedTabModelOrchestrator);
+        CriteriaHelper.pollUiThread(() -> mArchivedTabModelOrchestrator.isTabStateInitialized());
         mArchivedTabModel = mArchivedTabModelOrchestrator.getTabModelSelector().getModel(false);
         mUserActionTester = new UserActionTester();
     }
@@ -206,6 +216,10 @@ public class ArchivedTabsDialogCoordinatorTest {
                     if (mTabArchiveSettings != null) {
                         mTabArchiveSettings.resetSettingsForTesting();
                     }
+                    if (mOrchestratorLease != null) {
+                        mOrchestratorLease.destroy();
+                        mOrchestratorLease = null;
+                    }
                 });
     }
 
@@ -225,6 +239,60 @@ public class ArchivedTabsDialogCoordinatorTest {
                 .verifyToolbarMenuItemState("Restore all", true)
                 .verifyToolbarMenuItemState("Select items", true)
                 .verifyToolbarMenuItemState("Settings", true);
+    }
+
+    @Test
+    @MediumTest
+    @EnableFeatures(ChromeFeatureList.ARCHIVED_TABS_TEARDOWN)
+    public void testOpenDialogAfterTeardown() {
+        addArchivedTab(new GURL("https://google.com"), "test 2");
+        CriteriaHelper.pollUiThread(() -> 1 == mTabArchiveSettings.getArchivedTabCount());
+        CriteriaHelper.pollUiThread(() -> mArchivedTabModelOrchestrator.isTabStateInitialized());
+
+        ThreadUtils.runOnUiThreadBlocking(
+                () -> {
+                    assertNotNull(mOrchestratorLease);
+                    mOrchestratorLease.destroy();
+                    mOrchestratorLease = null;
+                });
+
+        try {
+            ThreadUtils.runOnUiThreadBlocking(
+                    () -> {
+                        mArchivedTabModelOrchestrator.performTeardownForTesting();
+                        mArchivedTabModel = null;
+                    });
+            assertFalse(
+                    ThreadUtils.runOnUiThreadBlocking(
+                            () -> ArchivedTabModelOrchestrator.isInstantiatedForProfile(mProfile)));
+
+            RegularTabSwitcherStation tabSwitcherStation = mInitialPage.openRegularTabSwitcher();
+            assertFalse(
+                    ThreadUtils.runOnUiThreadBlocking(
+                            () -> ArchivedTabModelOrchestrator.isInstantiatedForProfile(mProfile)));
+
+            tabSwitcherStation.expectArchiveMessageCard().openArchivedTabsDialog();
+            onView(withText("1 inactive item")).check(matches(isDisplayed()));
+            mRobot.resultRobot.verifyTabListEditorIsVisible().verifyAdapterHasItemCount(1);
+        } finally {
+            ThreadUtils.runOnUiThreadBlocking(
+                    () -> {
+                        mOrchestratorLease =
+                                ArchivedTabModelOrchestrator.acquireLease(
+                                        mProfile, LeaseReason.FOR_TESTING);
+                        assertNotNull(mOrchestratorLease);
+                        mArchivedTabModelOrchestrator =
+                                ArchivedTabModelOrchestrator.getForProfile(mProfile);
+                    });
+            CriteriaHelper.pollUiThread(
+                    () -> mArchivedTabModelOrchestrator.isTabStateInitialized());
+            ThreadUtils.runOnUiThreadBlocking(
+                    () ->
+                            mArchivedTabModel =
+                                    mArchivedTabModelOrchestrator
+                                            .getTabModelSelector()
+                                            .getModel(false));
+        }
     }
 
     @Test
@@ -1470,11 +1538,6 @@ public class ArchivedTabsDialogCoordinatorTest {
         for (TabGroupSyncService.Observer obs : mTabGroupSyncServiceObserverCaptor.getAllValues()) {
             obs.onTabGroupRemoved(syncId, TriggerSource.REMOTE);
         }
-    }
-
-    private void waitForArchivedTabModelsToLoad(
-            ArchivedTabModelOrchestrator archivedTabModelOrchestrator) {
-        CriteriaHelper.pollUiThread(() -> archivedTabModelOrchestrator.isTabModelInitialized());
     }
 
     private void dismissIphMessage(int numOfArchivedTabs) {

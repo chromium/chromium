@@ -169,23 +169,33 @@ public class ArchivedTabsTest {
     @Test
     @MediumTest
     public void testCloseAllTabsAndClickUndo() {
-        createArchivedTab();
-        RegularTabSwitcherStation tabSwitcher = mPage.openRegularTabSwitcher();
-        UndoSnackbarFacility<RegularTabSwitcherStation> undoSnackbar =
-                closeAllTabsFromTabSwitcher(tabSwitcher);
+        Destroyable lease =
+                runOnUiThreadBlocking(
+                        () ->
+                                ArchivedTabModelOrchestrator.acquireLease(
+                                        mProfile, LeaseReason.FOR_TESTING));
+        assertNotNull(lease);
+        try {
+            createArchivedTab();
+            RegularTabSwitcherStation tabSwitcher = mPage.openRegularTabSwitcher();
+            UndoSnackbarFacility<RegularTabSwitcherStation> undoSnackbar =
+                    closeAllTabsFromTabSwitcher(tabSwitcher);
 
-        CriteriaHelper.pollUiThread(() -> 0 == mArchivedTabModel.getCount());
-        CriteriaHelper.pollUiThread(() -> 0 == mTabArchiveSettings.getArchivedTabCount());
-        CriteriaHelper.pollUiThread(
-                () -> 0 == mTabArchiveSettings.getArchivedTabCountSupplier().get());
-        CriteriaHelper.pollUiThread(() -> 0 == mRegularTabModel.getCount());
+            CriteriaHelper.pollUiThread(() -> 0 == mArchivedTabModel.getCount());
+            CriteriaHelper.pollUiThread(() -> 0 == mTabArchiveSettings.getArchivedTabCount());
+            CriteriaHelper.pollUiThread(
+                    () -> 0 == mTabArchiveSettings.getArchivedTabCountSupplier().get());
+            CriteriaHelper.pollUiThread(() -> 0 == mRegularTabModel.getCount());
 
-        undoSnackbar.pressUndo();
-        CriteriaHelper.pollUiThread(() -> 1 == mArchivedTabModel.getCount());
-        CriteriaHelper.pollUiThread(() -> 1 == mTabArchiveSettings.getArchivedTabCount());
-        CriteriaHelper.pollUiThread(
-                () -> 1 == mTabArchiveSettings.getArchivedTabCountSupplier().get());
-        CriteriaHelper.pollUiThread(() -> 1 == mRegularTabModel.getCount());
+            undoSnackbar.pressUndo();
+            CriteriaHelper.pollUiThread(() -> 1 == mArchivedTabModel.getCount());
+            CriteriaHelper.pollUiThread(() -> 1 == mTabArchiveSettings.getArchivedTabCount());
+            CriteriaHelper.pollUiThread(
+                    () -> 1 == mTabArchiveSettings.getArchivedTabCountSupplier().get());
+            CriteriaHelper.pollUiThread(() -> 1 == mRegularTabModel.getCount());
+        } finally {
+            runOnUiThreadBlocking(lease::destroy);
+        }
     }
 
     @Test

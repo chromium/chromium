@@ -14,6 +14,7 @@ import androidx.test.filters.MediumTest;
 import androidx.test.runner.lifecycle.Stage;
 
 import org.hamcrest.Matchers;
+import org.junit.After;
 import org.junit.Before;
 import org.junit.Rule;
 import org.junit.Test;
@@ -21,6 +22,7 @@ import org.junit.runner.RunWith;
 
 import org.chromium.base.ContextUtils;
 import org.chromium.base.ThreadUtils;
+import org.chromium.base.lifetime.Destroyable;
 import org.chromium.base.test.util.ApplicationTestUtils;
 import org.chromium.base.test.util.Batch;
 import org.chromium.base.test.util.CallbackHelper;
@@ -32,8 +34,10 @@ import org.chromium.base.test.util.Features.EnableFeatures;
 import org.chromium.base.test.util.MinAndroidSdkLevel;
 import org.chromium.base.test.util.RequiresRestart;
 import org.chromium.base.test.util.UrlUtils;
+import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.ChromeTabbedActivity;
 import org.chromium.chrome.browser.app.tabmodel.ArchivedTabModelOrchestrator;
+import org.chromium.chrome.browser.app.tabmodel.ArchivedTabModelOrchestrator.LeaseReason;
 import org.chromium.chrome.browser.app.tabmodel.TabModelOrchestrator;
 import org.chromium.chrome.browser.app.tabwindow.TabWindowManagerSingleton;
 import org.chromium.chrome.browser.crypto.CipherFactory;
@@ -70,6 +74,7 @@ public class TabPersistentStoreIntegrationTest {
     public FreshCtaTransitTestRule mActivityTestRule =
             ChromeTransitTestRules.freshChromeTabbedActivityRule();
 
+    private @Nullable Destroyable mOrchestratorLease;
     private TabModelSelector mTabModelSelector;
     private TabPersistentStoreImpl mTabPersistentStore;
     private String mTestUrl;
@@ -88,8 +93,15 @@ public class TabPersistentStoreIntegrationTest {
                                     .get()
                                     .getOriginalProfile();
                     ArchivedTabModelOrchestrator orchestrator =
-                            ArchivedTabModelOrchestrator.getForProfile(profile);
-                    return orchestrator != null && orchestrator.isTabModelInitialized();
+                            ArchivedTabModelOrchestrator.getIfInstantiatedForProfile(profile);
+                    if (orchestrator == null || !orchestrator.isTabStateInitialized()) {
+                        return false;
+                    }
+                    mOrchestratorLease =
+                            ArchivedTabModelOrchestrator.acquireLease(
+                                    profile, LeaseReason.FOR_TESTING);
+                    assertNotNull(mOrchestratorLease);
+                    return true;
                 });
         mTabModelSelector = mActivityTestRule.getActivity().getTabModelSelector();
         mTabPersistentStore =
@@ -100,6 +112,17 @@ public class TabPersistentStoreIntegrationTest {
                                 .get()
                                 .getTabPersistentStore();
         mTestUrl = mActivityTestRule.getTestServer().getURL("/chrome/test/data/android/ok.txt");
+    }
+
+    @After
+    public void tearDown() {
+        ThreadUtils.runOnUiThreadBlocking(
+                () -> {
+                    if (mOrchestratorLease != null) {
+                        mOrchestratorLease.destroy();
+                        mOrchestratorLease = null;
+                    }
+                });
     }
 
     private void waitForFile(File file, boolean exists) {

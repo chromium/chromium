@@ -21,11 +21,14 @@ import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 
+import org.chromium.base.lifetime.Destroyable;
 import org.chromium.base.test.util.Batch;
 import org.chromium.base.test.util.CallbackHelper;
 import org.chromium.base.test.util.CriteriaHelper;
 import org.chromium.build.BuildConfig;
+import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.app.tabmodel.ArchivedTabModelOrchestrator;
+import org.chromium.chrome.browser.app.tabmodel.ArchivedTabModelOrchestrator.LeaseReason;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.tab.TabLaunchType;
@@ -60,6 +63,7 @@ public class ArchivedTabCreatorTest {
 
     private EmbeddedTestServer mTestServer;
     private Profile mProfile;
+    private @Nullable Destroyable mOrchestratorLease;
     private ArchivedTabModelOrchestrator mOrchestrator;
     private TabCreator mTabCreator;
     private WebPageStation mInitialPage;
@@ -76,6 +80,10 @@ public class ArchivedTabCreatorTest {
                                     .getProfileProviderSupplier()
                                     .get()
                                     .getOriginalProfile();
+                    mOrchestratorLease =
+                            ArchivedTabModelOrchestrator.acquireLease(
+                                    mProfile, LeaseReason.FOR_TESTING);
+                    assertNotNull(mOrchestratorLease);
                     mOrchestrator = ArchivedTabModelOrchestrator.getForProfile(mProfile);
                     mTabCreator = mOrchestrator.getArchivedTabCreatorForTesting();
                 });
@@ -86,12 +94,13 @@ public class ArchivedTabCreatorTest {
 
     @After
     public void tearDown() {
-        if (mOrchestrator == null) return;
         runOnUiThreadBlocking(
                 () -> {
-                    TabModel archivedModel = mOrchestrator.getTabModel();
-                    if (archivedModel != null) {
-                        archivedModel
+                    if (mOrchestrator != null
+                            && !mOrchestrator.isDestroyed()
+                            && mOrchestrator.getTabModel() != null) {
+                        mOrchestrator
+                                .getTabModel()
                                 .getTabRemover()
                                 .closeTabs(
                                         TabClosureParams.closeAllTabs()
@@ -99,6 +108,10 @@ public class ArchivedTabCreatorTest {
                                                 .saveToTabRestoreService(false)
                                                 .build(),
                                         /* allowDialog= */ false);
+                    }
+                    if (mOrchestratorLease != null) {
+                        mOrchestratorLease.destroy();
+                        mOrchestratorLease = null;
                     }
                 });
     }

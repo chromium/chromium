@@ -33,6 +33,7 @@ import android.os.Looper;
 
 import androidx.test.filters.MediumTest;
 
+import org.junit.After;
 import org.junit.Before;
 import org.junit.Rule;
 import org.junit.Test;
@@ -44,11 +45,16 @@ import org.mockito.junit.MockitoRule;
 import org.mockito.quality.Strictness;
 
 import org.chromium.base.ThreadUtils;
+import org.chromium.base.lifetime.Destroyable;
 import org.chromium.base.supplier.SupplierUtils;
 import org.chromium.base.test.util.CriteriaHelper;
 import org.chromium.base.test.util.DoNotBatch;
+import org.chromium.base.test.util.Features.EnableFeatures;
+import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.R;
 import org.chromium.chrome.browser.DeferredStartupHandler;
+import org.chromium.chrome.browser.app.tabmodel.ArchivedTabModelOrchestrator.LeaseReason;
+import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.tab.TabArchiveSettings;
 import org.chromium.chrome.browser.tab.TabArchiverImpl;
@@ -124,6 +130,7 @@ public class ArchivedTabModelOrchestratorTest {
 
     private Profile mProfile;
     private FakeDeferredStartupHandler mDeferredStartupHandler;
+    private @Nullable Destroyable mOrchestratorLease;
     private ArchivedTabModelOrchestrator mOrchestrator;
     private TabbedModeTabModelOrchestrator mTabbedModeOrchestrator;
     private TabModel mArchivedTabModel;
@@ -217,10 +224,22 @@ public class ArchivedTabModelOrchestratorTest {
                 });
     }
 
+    @After
+    public void tearDown() {
+        runOnUiThreadBlocking(
+                () -> {
+                    if (mOrchestratorLease != null) {
+                        mOrchestratorLease.destroy();
+                        mOrchestratorLease = null;
+                    }
+                });
+    }
+
     private void finishLoading() {
         runOnUiThreadBlocking(
                 () -> {
                     mDeferredStartupHandler.runAllTasks();
+                    mOrchestratorLease = mOrchestrator.acquireLease(LeaseReason.FOR_TESTING);
                     assertThat(mOrchestrator.areTabModelsInitialized()).isTrue();
                     mOrchestrator.getTabArchiveSettings().resetSettingsForTesting();
                     mArchivedTabModel = mOrchestrator.getTabModelSelector().getModel(false);
@@ -506,6 +525,7 @@ public class ArchivedTabModelOrchestratorTest {
 
     @Test
     @MediumTest
+    @EnableFeatures(ChromeFeatureList.ARCHIVED_TABS_TEARDOWN)
     public void testOpenArchivedTabFromHubSearch() {
         finishLoading();
         String declutterUrl = mActivityTestRule.getTestServer().getURL(TEST_PATH);
@@ -535,6 +555,18 @@ public class ArchivedTabModelOrchestratorTest {
 
         CriteriaHelper.pollUiThread(() -> 1 == mRegularTabModel.getCount());
         assertEquals(1, getTabCountOnUiThread(mArchivedTabModel));
+        CriteriaHelper.pollUiThread(() -> mOrchestrator.isTabStateInitialized());
+        runOnUiThreadBlocking(
+                () -> {
+                    if (mOrchestratorLease != null) {
+                        mOrchestratorLease.destroy();
+                        mOrchestratorLease = null;
+                    }
+                    mOrchestrator.performTeardownForTesting();
+                });
+        assertFalse(
+                runOnUiThreadBlocking(
+                        () -> ArchivedTabModelOrchestrator.isInstantiatedForProfile(mProfile)));
 
         TabSwitcherSearchStation tabSwitcherSearchStation =
                 mPage.openRegularTabSwitcher().openTabSwitcherSearch();
