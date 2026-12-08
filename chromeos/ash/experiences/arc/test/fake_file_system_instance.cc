@@ -11,6 +11,7 @@
 #include <limits>
 #include <optional>
 #include <sstream>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -77,9 +78,9 @@ constexpr base::FilePath::CharType FakeFileSystemInstance::kFakeAndroidPath[];
 
 constexpr gfx::Size FakeFileSystemInstance::kDefaultThumbnailSize;
 
-FakeFileSystemInstance::File::File(const std::string& url,
-                                   const std::string& content,
-                                   const std::string& mime_type,
+FakeFileSystemInstance::File::File(std::string_view url,
+                                   std::string_view content,
+                                   std::string_view mime_type,
                                    Seekable seekable)
     : url(url), content(content), mime_type(mime_type), seekable(seekable) {}
 

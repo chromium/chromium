@@ -28,8 +28,11 @@
 #include "base/check_deref.h"
 #include "base/check_op.h"
 #include "base/command_line.h"
+#include "base/containers/adapters.h"
 #include "base/containers/circular_deque.h"
+#include "base/containers/flat_map.h"
 #include "base/containers/map_util.h"
+#include "base/containers/span.h"
 #include "base/feature_list.h"
 #include "base/files/file.h"
 #include "base/files/file_path.h"
@@ -734,17 +737,74 @@ class TestVolume {
   const std::string& name() const { return name_; }
   const base::FilePath& root_path() const { return root_; }
 
-  static base::FilePath GetTestDataFilePath(const std::string& file_name) {
-    // Get the path to file manager's test data directory.
-    base::FilePath source_dir;
-    CHECK(base::PathService::Get(base::DIR_SRC_TEST_DATA_ROOT, &source_dir));
-    auto test_data_dir = source_dir.AppendASCII("chrome")
-                             .AppendASCII("test")
-                             .AppendASCII("data")
-                             .AppendASCII("chromeos")
-                             .AppendASCII("file_manager");
+  static const base::FilePath& GetTestDataDir() {
+    static const base::NoDestructor<base::FilePath> kTestDataDir([] {
+      base::FilePath source_dir;
+      CHECK(base::PathService::Get(base::DIR_SRC_TEST_DATA_ROOT, &source_dir));
+      return source_dir.AppendASCII("chrome")
+          .AppendASCII("test")
+          .AppendASCII("data")
+          .AppendASCII("chromeos")
+          .AppendASCII("file_manager");
+    }());
+    return *kTestDataDir;
+  }
+
+  static base::FilePath GetTestDataFilePath(std::string_view file_name) {
     // Return full test data path to the given |file_name|.
-    return test_data_dir.Append(base::FilePath::FromUTF8Unsafe(file_name));
+    return GetTestDataDir().Append(base::FilePath::FromUTF8Unsafe(file_name));
+  }
+
+  // Reads a read-only test data file from disk on first access and caches its
+  // contents in memory for subsequent entry creations.
+  static std::string_view GetTestDataFileContent(std::string_view file_name) {
+    static base::NoDestructor<base::flat_map<std::string, std::string>> cache;
+    auto it = cache->find(file_name);
+    if (it != cache->end()) {
+      return it->second;
+    }
+    base::ScopedAllowBlockingForTesting allow_blocking;
+    const base::FilePath source_path = GetTestDataFilePath(file_name);
+    std::string contents;
+    CHECK(base::ReadFileToString(source_path, &contents))
+        << "Failed reading test data file " << source_path.value();
+    return cache->emplace(std::string(file_name), std::move(contents))
+        .first->second;
+  }
+
+  // Writes a file entry directly from the cached test data bytes (or creates an
+  // empty file if `source_file_name` is empty) and sets its timestamps on the
+  // open file descriptor to avoid a separate open/close for base::TouchFile.
+  static bool WriteTestFileWithTimes(std::string_view source_file_name,
+                                     const base::FilePath& target_path,
+                                     base::Time last_modified_time) {
+    base::File outfile(target_path,
+                       base::File::FLAG_CREATE_ALWAYS | base::File::FLAG_WRITE);
+    if (!outfile.IsValid()) {
+      return false;
+    }
+    if (!source_file_name.empty()) {
+      const std::string_view contents =
+          GetTestDataFileContent(source_file_name);
+      if (!contents.empty() &&
+          !outfile.WriteAtCurrentPosAndCheck(base::as_byte_span(contents))) {
+        return false;
+      }
+    }
+    return outfile.SetTimes(last_modified_time, last_modified_time);
+  }
+
+  // Touches each directory in `dirs_to_touch` once in reverse lexicographical
+  // order so child directories are always touched before their ancestors
+  // (since every ancestor path is a strict prefix of its descendants).
+  static bool FlushDirectoryModifiedTimes(
+      const std::map<base::FilePath, base::Time>& dirs_to_touch) {
+    for (const auto& [dir_path, mtime] : base::Reversed(dirs_to_touch)) {
+      if (!base::TouchFile(dir_path, mtime, mtime)) {
+        return false;
+      }
+    }
+    return true;
   }
 
  private:
@@ -1035,8 +1095,23 @@ class LocalTestVolume : public TestVolume {
   // Adds this local volume. Returns true on success.
   virtual bool Mount(Profile* profile) = 0;
 
-  virtual void CreateEntry(const AddEntriesMessage::TestEntryInfo& entry) {
-    CreateEntryImpl(entry, root_path().AppendASCII(entry.target_path));
+  virtual base::FilePath GetTargetPath(
+      const AddEntriesMessage::TestEntryInfo& entry) const {
+    return root_path().AppendASCII(entry.target_path);
+  }
+
+  void CreateEntries(
+      const std::vector<std::unique_ptr<AddEntriesMessage::TestEntryInfo>>&
+          entries) {
+    std::map<base::FilePath, base::Time> dirs_to_touch;
+    for (const std::unique_ptr<AddEntriesMessage::TestEntryInfo>& entry :
+         entries) {
+      CreateEntryImpl(*entry, GetTargetPath(*entry), &dirs_to_touch);
+      if (::testing::Test::HasFatalFailure()) {
+        return;
+      }
+    }
+    ASSERT_TRUE(FlushDirectoryModifiedTimes(dirs_to_touch));
   }
 
   void InsertEntryOnMap(const AddEntriesMessage::TestEntryInfo& entry,
@@ -1048,25 +1123,28 @@ class LocalTestVolume : public TestVolume {
   }
 
   void CreateEntryImpl(const AddEntriesMessage::TestEntryInfo& entry,
-                       const base::FilePath& target_path) {
+                       const base::FilePath& target_path,
+                       std::map<base::FilePath, base::Time>* dirs_to_touch) {
     entries_.insert(std::make_pair(target_path, entry));
     switch (entry.entry_type) {
       case AddEntriesMessage::FILE: {
-        const base::FilePath source_path =
-            TestVolume::GetTestDataFilePath(entry.source_file_name);
-        ASSERT_TRUE(base::CopyFile(source_path, target_path))
-            << "Copy from " << source_path.value() << " to "
+        ASSERT_TRUE(WriteTestFileWithTimes(entry.source_file_name, target_path,
+                                           entry.last_modified_time))
+            << "Copy from " << entry.source_file_name << " to "
             << target_path.value() << " failed.";
         break;
       }
       case AddEntriesMessage::DIRECTORY:
         ASSERT_TRUE(base::CreateDirectory(target_path))
             << "Failed to create a directory: " << target_path.value();
+        (*dirs_to_touch)[target_path] = entry.last_modified_time;
         break;
       case AddEntriesMessage::LINK:
         ASSERT_TRUE(base::CreateSymbolicLink(
             base::FilePath(entry.source_file_name), target_path))
             << "Failed to create a symlink: " << target_path.value();
+        ASSERT_TRUE(base::TouchFile(target_path, entry.last_modified_time,
+                                    entry.last_modified_time));
         break;
       case AddEntriesMessage::TEAM_DRIVE:
         NOTREACHED() << "Can't create a team drive in a local volume: "
@@ -1078,29 +1156,27 @@ class LocalTestVolume : public TestVolume {
         NOTREACHED() << "Unsupported entry type for: " << target_path.value();
     }
 
-    ASSERT_TRUE(UpdateModifiedTime(entry, target_path));
+    ASSERT_TRUE(RecordAncestorModifiedTimes(target_path, dirs_to_touch));
   }
 
  private:
-  // Updates the ModifiedTime of the entry, and its parent directories if
-  // needed. Returns true on success.
-  bool UpdateModifiedTime(const AddEntriesMessage::TestEntryInfo& entry,
-                          const base::FilePath& path) {
-    if (!base::TouchFile(path, entry.last_modified_time,
-                         entry.last_modified_time)) {
-      return false;
-    }
-
-    // Update the modified time of parent directories because they may be
-    // also affected by the update of child items.
-    if (path.DirName() != root_path()) {
-      const auto& it = entries_.find(path.DirName());
+  // Records the ModifiedTime of parent directories up to `root_path()` so they
+  // can be restored once at the end of a batch. Returns true on success.
+  bool RecordAncestorModifiedTimes(
+      const base::FilePath& path,
+      std::map<base::FilePath, base::Time>* dirs_to_touch) {
+    base::FilePath parent = path.DirName();
+    while (parent != root_path()) {
+      if (dirs_to_touch->contains(parent)) {
+        break;
+      }
+      auto it = entries_.find(parent);
       if (it == entries_.end()) {
         return false;
       }
-      return UpdateModifiedTime(it->second, path.DirName());
+      dirs_to_touch->emplace(parent, it->second.last_modified_time);
+      parent = parent.DirName();
     }
-
     return true;
   }
 
@@ -1118,17 +1194,23 @@ class DownloadsTestVolume : public LocalTestVolume {
   ~DownloadsTestVolume() override = default;
 
   void EnsureDownloadsFolderExists() {
+    if (downloads_folder_ensured_) {
+      return;
+    }
     // When MyFiles is the volume create the Downloads folder under it.
-    auto downloads_folder = root_path().Append("Downloads");
-    auto downloads_entry = AddEntriesMessage::TestEntryInfo(
+    base::FilePath downloads_folder = root_path().Append("Downloads");
+    AddEntriesMessage::TestEntryInfo downloads_entry(
         AddEntriesMessage::DIRECTORY, "", "Downloads");
     if (!base::PathExists(downloads_folder)) {
-      CreateEntryImpl(downloads_entry, downloads_folder);
+      std::map<base::FilePath, base::Time> dirs_to_touch;
+      CreateEntryImpl(downloads_entry, downloads_folder, &dirs_to_touch);
+      ASSERT_TRUE(FlushDirectoryModifiedTimes(dirs_to_touch));
     }
 
     // Make sure that Downloads exists in the local entries_ map, in case the
     // folder in the FS has been created by a PRE_ routine.
     InsertEntryOnMap(downloads_entry, downloads_folder);
+    downloads_folder_ensured_ = true;
   }
   // Forces the content to be created inside MyFiles/Downloads when MyFiles is
   // the Volume, so tests are compatible with volume being MyFiles or Downloads.
@@ -1145,19 +1227,39 @@ class DownloadsTestVolume : public LocalTestVolume {
       return false;
     }
     EnsureDownloadsFolderExists();
-    auto* volume = VolumeManager::Get(profile);
-    return volume->RegisterDownloadsDirectoryForTesting(root_path());
+    VolumeManager* volume_manager = VolumeManager::Get(profile);
+    for (const base::WeakPtr<Volume>& mounted :
+         volume_manager->GetVolumeList()) {
+      if (mounted && mounted->type() == VOLUME_TYPE_DOWNLOADS_DIRECTORY &&
+          mounted->mount_path() == root_path()) {
+        return true;
+      }
+    }
+    return volume_manager->RegisterDownloadsDirectoryForTesting(root_path());
   }
 
-  void CreateEntry(const AddEntriesMessage::TestEntryInfo& entry) override {
-    base::FilePath target_path = GetFilePath(entry.target_path);
-    CreateEntryImpl(entry, target_path);
+  base::FilePath GetTargetPath(
+      const AddEntriesMessage::TestEntryInfo& entry) const override {
+    return GetFilePath(entry.target_path);
   }
 
-  void CreateEntryAtRoot(const AddEntriesMessage::TestEntryInfo& entry) {
-    base::FilePath target_path = root_path().Append(entry.target_path);
-    CreateEntryImpl(entry, target_path);
+  void CreateEntriesAtRoot(
+      const std::vector<std::unique_ptr<AddEntriesMessage::TestEntryInfo>>&
+          entries) {
+    std::map<base::FilePath, base::Time> dirs_to_touch;
+    for (const std::unique_ptr<AddEntriesMessage::TestEntryInfo>& entry :
+         entries) {
+      CreateEntryImpl(*entry, root_path().Append(entry->target_path),
+                      &dirs_to_touch);
+      if (::testing::Test::HasFatalFailure()) {
+        return;
+      }
+    }
+    ASSERT_TRUE(FlushDirectoryModifiedTimes(dirs_to_touch));
   }
+
+ private:
+  bool downloads_folder_ensured_ = false;
 };
 
 class AndroidFilesTestVolume : public LocalTestVolume {
@@ -1232,13 +1334,16 @@ class FakeTestVolume : public LocalTestVolume {
 
     // Note: must be kept in sync with BASIC_FAKE_ENTRY_SET defined in the
     // integration_tests/file_manager JS code.
-    CreateEntry(AddEntriesMessage::TestEntryInfo(AddEntriesMessage::FILE,
-                                                 "text.txt", "hello.txt")
-                    .SetMimeType("text/plain"));
-    CreateEntry(AddEntriesMessage::TestEntryInfo(AddEntriesMessage::DIRECTORY,
-                                                 std::string(), "A"));
-    base::RunLoop().RunUntilIdle();
-    return true;
+    std::map<base::FilePath, base::Time> dirs_to_touch;
+    AddEntriesMessage::TestEntryInfo hello(AddEntriesMessage::FILE, "text.txt",
+                                           "hello.txt");
+    hello.SetMimeType("text/plain");
+    CreateEntryImpl(hello, GetTargetPath(hello), &dirs_to_touch);
+    AddEntriesMessage::TestEntryInfo dir_a(AddEntriesMessage::DIRECTORY,
+                                           std::string(), "A");
+    CreateEntryImpl(dir_a, GetTargetPath(dir_a), &dirs_to_touch);
+    return !::testing::Test::HasFatalFailure() &&
+           FlushDirectoryModifiedTimes(dirs_to_touch);
   }
 
   bool PrepareDcimTestEntries(Profile* profile) {
@@ -1246,19 +1351,24 @@ class FakeTestVolume : public LocalTestVolume {
       return false;
     }
 
-    CreateEntry(AddEntriesMessage::TestEntryInfo(AddEntriesMessage::DIRECTORY,
-                                                 "", "DCIM"));
-    CreateEntry(AddEntriesMessage::TestEntryInfo(AddEntriesMessage::FILE,
-                                                 "image2.png", "image2.png")
-                    .SetMimeType("image/png"));
-    CreateEntry(AddEntriesMessage::TestEntryInfo(
-                    AddEntriesMessage::FILE, "image3.jpg", "DCIM/image3.jpg")
-                    .SetMimeType("image/png"));
-    CreateEntry(AddEntriesMessage::TestEntryInfo(AddEntriesMessage::FILE,
-                                                 "text.txt", "DCIM/hello.txt")
-                    .SetMimeType("text/plain"));
-    base::RunLoop().RunUntilIdle();
-    return true;
+    std::map<base::FilePath, base::Time> dirs_to_touch;
+    AddEntriesMessage::TestEntryInfo dcim(AddEntriesMessage::DIRECTORY, "",
+                                          "DCIM");
+    CreateEntryImpl(dcim, GetTargetPath(dcim), &dirs_to_touch);
+    AddEntriesMessage::TestEntryInfo image2(AddEntriesMessage::FILE,
+                                            "image2.png", "image2.png");
+    image2.SetMimeType("image/png");
+    CreateEntryImpl(image2, GetTargetPath(image2), &dirs_to_touch);
+    AddEntriesMessage::TestEntryInfo image3(AddEntriesMessage::FILE,
+                                            "image3.jpg", "DCIM/image3.jpg");
+    image3.SetMimeType("image/png");
+    CreateEntryImpl(image3, GetTargetPath(image3), &dirs_to_touch);
+    AddEntriesMessage::TestEntryInfo hello(AddEntriesMessage::FILE, "text.txt",
+                                           "DCIM/hello.txt");
+    hello.SetMimeType("text/plain");
+    CreateEntryImpl(hello, GetTargetPath(hello), &dirs_to_touch);
+    return !::testing::Test::HasFatalFailure() &&
+           FlushDirectoryModifiedTimes(dirs_to_touch);
   }
 
   bool Mount(Profile* profile) override {
@@ -1396,44 +1506,58 @@ class DriveFsTestVolume : public TestVolume {
 
   void Unmount() { integration_service_->SetEnabled(false); }
 
-  void CreateEntry(const AddEntriesMessage::TestEntryInfo& entry) {
+  void CreateEntries(
+      const std::vector<std::unique_ptr<AddEntriesMessage::TestEntryInfo>>&
+          entries) {
+    std::map<base::FilePath, base::Time> dirs_to_touch;
+    for (const std::unique_ptr<AddEntriesMessage::TestEntryInfo>& entry :
+         entries) {
+      CreateEntryImpl(*entry, &dirs_to_touch);
+      if (::testing::Test::HasFatalFailure()) {
+        return;
+      }
+    }
+    ASSERT_TRUE(FlushDirectoryModifiedTimes(dirs_to_touch));
+  }
+
+  void CreateEntryImpl(const AddEntriesMessage::TestEntryInfo& entry,
+                       std::map<base::FilePath, base::Time>* dirs_to_touch) {
     const base::FilePath target_path = GetTargetPathForTestEntry(entry);
 
     entries_.insert(std::make_pair(target_path, entry));
-    auto relative_path = GetRelativeDrivePathForTestEntry(entry);
-    auto original_name = relative_path.BaseName();
+    const base::FilePath relative_path = GetRelativeDrivePath(target_path);
+    base::FilePath original_name = relative_path.BaseName();
     switch (entry.entry_type) {
-      case AddEntriesMessage::FILE: {
+      case AddEntriesMessage::FILE:
         original_name = base::FilePath(entry.target_path).BaseName();
-        if (entry.source_file_name.empty()) {
-          ASSERT_TRUE(base::WriteFile(target_path, ""));
-          break;
-        }
-        const base::FilePath source_path =
-            TestVolume::GetTestDataFilePath(entry.source_file_name);
-        ASSERT_TRUE(base::CopyFile(source_path, target_path))
-            << "Copy from " << source_path.value() << " to "
+        ASSERT_TRUE(WriteTestFileWithTimes(entry.source_file_name, target_path,
+                                           entry.last_modified_time))
+            << "Copy from " << entry.source_file_name << " to "
             << target_path.value() << " failed.";
         break;
-      }
       case AddEntriesMessage::DIRECTORY:
         ASSERT_TRUE(base::CreateDirectory(target_path))
             << "Failed to create a directory: " << target_path.value();
+        (*dirs_to_touch)[target_path] = entry.last_modified_time;
         break;
       case AddEntriesMessage::LINK:
         ASSERT_TRUE(base::CreateSymbolicLink(
             base::FilePath(entry.source_file_name), target_path))
             << "Failed to create a symlink from " << entry.source_file_name
             << " to " << target_path.value();
+        ASSERT_TRUE(base::TouchFile(target_path, entry.last_modified_time,
+                                    entry.last_modified_time));
         break;
       case AddEntriesMessage::TEAM_DRIVE:
         ASSERT_TRUE(base::CreateDirectory(target_path))
             << "Failed to create a team drive: " << target_path.value();
+        (*dirs_to_touch)[target_path] = entry.last_modified_time;
         break;
       case AddEntriesMessage::COMPUTER:
         DCHECK(entry.folder_feature.is_machine_root);
         ASSERT_TRUE(base::CreateDirectory(target_path))
             << "Failed to create a computer: " << target_path.value();
+        (*dirs_to_touch)[target_path] = entry.last_modified_time;
         break;
     }
     drivefs::FakeMetadata metadata;
@@ -1467,7 +1591,7 @@ class DriveFsTestVolume : public TestVolume {
     metadata.can_pin = entry.can_pin;
     fake_drivefs_helper_->fake_drivefs().SetMetadata(std::move(metadata));
 
-    ASSERT_TRUE(UpdateModifiedTime(entry));
+    ASSERT_TRUE(RecordAncestorModifiedTimes(target_path, dirs_to_touch));
   }
 
   void DisplayConfirmDialog(drivefs::mojom::DialogReasonPtr reason) {
@@ -1605,28 +1729,30 @@ class DriveFsTestVolume : public TestVolume {
     return fake_drivefs_helper_->CreateFakeDriveFsListenerFactory();
   }
 
-  // Updates the ModifiedTime of the entry, and its parent directories if
-  // needed. Returns true on success.
-  bool UpdateModifiedTime(const AddEntriesMessage::TestEntryInfo& entry) {
-    const auto path = GetTargetPathForTestEntry(entry);
-    if (!base::TouchFile(path, entry.last_modified_time,
-                         entry.last_modified_time)) {
-      return false;
-    }
+  // Records the ModifiedTime of parent directories up to the Drive grand roots
+  // so they can be restored once at the end of a batch. Returns true on
+  // success.
+  bool RecordAncestorModifiedTimes(
+      const base::FilePath& path,
+      std::map<base::FilePath, base::Time>* dirs_to_touch) {
+    const base::FilePath team_drive_root = GetTeamDriveGrandRoot();
+    const base::FilePath computer_root = GetComputerGrandRoot();
+    const base::FilePath my_drive_root = GetMyDrivePath();
+    const base::FilePath shared_with_me_root = GetSharedWithMePath();
 
-    // Update the modified time of parent directories because they may be
-    // also affected by the update of child items.
-    if (path.DirName() != GetTeamDriveGrandRoot() &&
-        path.DirName() != GetComputerGrandRoot() &&
-        path.DirName() != GetMyDrivePath() &&
-        path.DirName() != GetSharedWithMePath()) {
-      const auto it = entries_.find(path.DirName());
+    base::FilePath parent = path.DirName();
+    while (parent != team_drive_root && parent != computer_root &&
+           parent != my_drive_root && parent != shared_with_me_root) {
+      if (dirs_to_touch->contains(parent)) {
+        break;
+      }
+      auto it = entries_.find(parent);
       if (it == entries_.end()) {
         return false;
       }
-      return UpdateModifiedTime(it->second);
+      dirs_to_touch->emplace(parent, it->second.last_modified_time);
+      parent = parent.DirName();
     }
-
     return true;
   }
 
@@ -1655,9 +1781,7 @@ class DriveFsTestVolume : public TestVolume {
     return GetMyDrivePath();
   }
 
-  base::FilePath GetRelativeDrivePathForTestEntry(
-      const AddEntriesMessage::TestEntryInfo& entry) {
-    const base::FilePath target_path = GetTargetPathForTestEntry(entry);
+  base::FilePath GetRelativeDrivePath(const base::FilePath& target_path) {
     base::FilePath drive_path("/");
     CHECK(mount_path().AppendRelativePath(target_path, &drive_path));
     return drive_path;
@@ -1736,17 +1860,25 @@ class DocumentsProviderTestVolume : public TestVolume {
   ~DocumentsProviderTestVolume() override = default;
 
   virtual void CreateEntry(const AddEntriesMessage::TestEntryInfo& entry) {
+    std::optional<std::string_view> file_content;
+    if (entry.entry_type == AddEntriesMessage::FILE) {
+      file_content = TestVolume::GetTestDataFileContent(entry.source_file_name);
+    }
+    const int64_t file_size =
+        file_content ? static_cast<int64_t>(file_content->size()) : 0;
+    const std::string mime_type = GetMimeType(entry);
+
     // Create and add an entry Document to the fake arc::FileSystemInstance.
     arc::FakeFileSystemInstance::Document document(
         authority_, entry.name_text, root_document_id_, entry.name_text,
-        GetMimeType(entry), GetFileSize(entry),
+        mime_type, file_size,
         entry.last_modified_time.InMillisecondsSinceUnixEpoch(),
         entry.capabilities.can_delete, entry.capabilities.can_rename,
         entry.capabilities.can_add_children,
         !entry.thumbnail_file_name.empty());
     file_system_instance_->AddDocument(document);
 
-    if (entry.entry_type != AddEntriesMessage::FILE) {
+    if (!file_content) {
       return;
     }
 
@@ -1762,10 +1894,11 @@ class DocumentsProviderTestVolume : public TestVolume {
         base::StrCat({"content://", authority_, "/document/",
                       url::EncodeUriComponent(entry.name_text)});
     arc::FakeFileSystemInstance::File file(
-        canonical_url, GetTestFileContent(entry.source_file_name),
-        GetMimeType(entry), arc::FakeFileSystemInstance::File::Seekable::NO);
+        canonical_url, *file_content, mime_type,
+        arc::FakeFileSystemInstance::File::Seekable::NO);
     if (!entry.thumbnail_file_name.empty()) {
-      file.thumbnail_content = GetTestFileContent(entry.thumbnail_file_name);
+      file.thumbnail_content =
+          TestVolume::GetTestDataFileContent(entry.thumbnail_file_name);
     }
     file_system_instance_->AddFile(file);
   }
@@ -1795,29 +1928,10 @@ class DocumentsProviderTestVolume : public TestVolume {
   }
 
  private:
-  int64_t GetFileSize(const AddEntriesMessage::TestEntryInfo& entry) {
-    if (entry.entry_type != AddEntriesMessage::FILE) {
-      return 0;
-    }
-
-    const base::FilePath source_path =
-        TestVolume::GetTestDataFilePath(entry.source_file_name);
-    return base::GetFileSize(source_path).value_or(0);
-  }
-
   std::string GetMimeType(const AddEntriesMessage::TestEntryInfo& entry) {
     return entry.entry_type == AddEntriesMessage::FILE
                ? entry.mime_type
                : arc::kAndroidDirectoryMimeType;
-  }
-
-  std::string GetTestFileContent(const std::string& test_file_name) {
-    base::ScopedAllowBlockingForTesting allow_blocking;
-    std::string contents;
-    base::FilePath path = TestVolume::GetTestDataFilePath(test_file_name);
-    CHECK(base::ReadFileToString(path, &contents))
-        << "failed reading test data file " << test_file_name;
-    return contents;
   }
 };
 
@@ -2712,10 +2826,6 @@ void FileManagerBrowserTestBase::OnCommand(const std::string& name,
     base::FilePath full_path =
         file_manager::util::GetMyFilesFolderForProfile(profile());
     full_path = full_path.AppendASCII(relative_path);
-    if (!base::PathExists(full_path)) {
-      *output = "false";
-      return;
-    }
     base::Time modification_time =
         base::Time::FromMillisecondsSinceUnixEpoch(modification_date.value());
     if (!base::TouchFile(full_path, modification_time, modification_time)) {
@@ -3006,110 +3116,131 @@ void FileManagerBrowserTestBase::OnCommand(const std::string& name,
     ASSERT_TRUE(AddEntriesMessage::ConvertJSONValue(value, &message))
         << value.DebugString();
 
-    for (size_t i = 0; i < message.entries.size(); ++i) {
-      switch (message.volume) {
-        case AddEntriesMessage::LOCAL_VOLUME:
-          local_volume_->CreateEntry(*message.entries[i]);
-          break;
-        case AddEntriesMessage::MY_FILES:
-          local_volume_->CreateEntryAtRoot(*message.entries[i]);
-          break;
-        case AddEntriesMessage::CROSTINI_VOLUME:
-          CHECK(crostini_volume_);
-          ASSERT_TRUE(crostini_volume_->Initialize(profile()));
-          crostini_volume_->CreateEntry(*message.entries[i]);
-          break;
-        case AddEntriesMessage::GUEST_OS_VOLUME_0:
-          CHECK(guest_os_volumes_.size() > 0)
-              << "Must call registerMountableGuest first";
-          guest_os_volumes_["sftp://0:1234"]->CreateEntry(*message.entries[i]);
-          break;
-        case AddEntriesMessage::DRIVE_VOLUME:
-          if (drive_volume_) {
-            drive_volume_->CreateEntry(*message.entries[i]);
-          } else {
-            CHECK_EQ(options.guest_mode, IN_GUEST_MODE)
-                << "Add entry, but no Drive volume";
+    if (message.entries.empty()) {
+      return;
+    }
+
+    switch (message.volume) {
+      case AddEntriesMessage::LOCAL_VOLUME:
+        local_volume_->CreateEntries(message.entries);
+        break;
+      case AddEntriesMessage::MY_FILES:
+        local_volume_->CreateEntriesAtRoot(message.entries);
+        break;
+      case AddEntriesMessage::CROSTINI_VOLUME:
+        CHECK(crostini_volume_);
+        ASSERT_TRUE(crostini_volume_->Initialize(profile()));
+        crostini_volume_->CreateEntries(message.entries);
+        break;
+      case AddEntriesMessage::GUEST_OS_VOLUME_0:
+        CHECK(guest_os_volumes_.size() > 0)
+            << "Must call registerMountableGuest first";
+        guest_os_volumes_["sftp://0:1234"]->CreateEntries(message.entries);
+        break;
+      case AddEntriesMessage::DRIVE_VOLUME:
+        if (drive_volume_) {
+          drive_volume_->CreateEntries(message.entries);
+        } else {
+          CHECK_EQ(options.guest_mode, IN_GUEST_MODE)
+              << "Add entry, but no Drive volume";
+        }
+        break;
+      case AddEntriesMessage::USB_VOLUME:
+        if (usb_volume_) {
+          usb_volume_->CreateEntries(message.entries);
+        } else {
+          LOG(FATAL) << "Add entry: but no USB volume.";
+        }
+        break;
+      case AddEntriesMessage::ANDROID_FILES_VOLUME:
+        if (android_files_volume_) {
+          android_files_volume_->CreateEntries(message.entries);
+        } else {
+          LOG(FATAL) << "Add entry: but no Android files volume.";
+        }
+        break;
+      case AddEntriesMessage::GENERIC_DOCUMENTS_PROVIDER_VOLUME:
+        if (generic_documents_provider_volume_) {
+          for (const std::unique_ptr<AddEntriesMessage::TestEntryInfo>& entry :
+               message.entries) {
+            generic_documents_provider_volume_->CreateEntry(*entry);
           }
-          break;
-        case AddEntriesMessage::USB_VOLUME:
-          if (usb_volume_) {
-            usb_volume_->CreateEntry(*message.entries[i]);
-          } else {
-            LOG(FATAL) << "Add entry: but no USB volume.";
+        } else {
+          LOG(FATAL) << "Add entry: but no DocumentsProvider volume.";
+        }
+        break;
+      case AddEntriesMessage::PHOTOS_DOCUMENTS_PROVIDER_VOLUME:
+        if (photos_documents_provider_volume_) {
+          for (const std::unique_ptr<AddEntriesMessage::TestEntryInfo>& entry :
+               message.entries) {
+            photos_documents_provider_volume_->CreateEntry(*entry);
           }
-          break;
-        case AddEntriesMessage::ANDROID_FILES_VOLUME:
-          if (android_files_volume_) {
-            android_files_volume_->CreateEntry(*message.entries[i]);
-          } else {
-            LOG(FATAL) << "Add entry: but no Android files volume.";
+        } else {
+          LOG(FATAL) << "Add entry: but no Photos DocumentsProvider volume.";
+        }
+        break;
+      case AddEntriesMessage::MEDIA_VIEW_AUDIO:
+        if (media_view_audio_) {
+          for (const std::unique_ptr<AddEntriesMessage::TestEntryInfo>& entry :
+               message.entries) {
+            media_view_audio_->CreateEntry(*entry);
           }
-          break;
-        case AddEntriesMessage::GENERIC_DOCUMENTS_PROVIDER_VOLUME:
-          if (generic_documents_provider_volume_) {
-            generic_documents_provider_volume_->CreateEntry(
-                *message.entries[i]);
-          } else {
-            LOG(FATAL) << "Add entry: but no DocumentsProvider volume.";
+        } else {
+          LOG(FATAL) << "Add entry: but no MediaView Audio volume.";
+        }
+        break;
+      case AddEntriesMessage::MEDIA_VIEW_IMAGES:
+        if (media_view_images_) {
+          for (const std::unique_ptr<AddEntriesMessage::TestEntryInfo>& entry :
+               message.entries) {
+            media_view_images_->CreateEntry(*entry);
           }
-          break;
-        case AddEntriesMessage::PHOTOS_DOCUMENTS_PROVIDER_VOLUME:
-          if (photos_documents_provider_volume_) {
-            photos_documents_provider_volume_->CreateEntry(*message.entries[i]);
-          } else {
-            LOG(FATAL) << "Add entry: but no Photos DocumentsProvider volume.";
+        } else {
+          LOG(FATAL) << "Add entry: but no MediaView Images volume.";
+        }
+        break;
+      case AddEntriesMessage::MEDIA_VIEW_VIDEOS:
+        if (media_view_videos_) {
+          for (const std::unique_ptr<AddEntriesMessage::TestEntryInfo>& entry :
+               message.entries) {
+            media_view_videos_->CreateEntry(*entry);
           }
-          break;
-        case AddEntriesMessage::MEDIA_VIEW_AUDIO:
-          if (media_view_audio_) {
-            media_view_audio_->CreateEntry(*message.entries[i]);
-          } else {
-            LOG(FATAL) << "Add entry: but no MediaView Audio volume.";
+        } else {
+          LOG(FATAL) << "Add entry: but no MediaView Videos volume.";
+        }
+        break;
+      case AddEntriesMessage::MEDIA_VIEW_DOCUMENTS:
+        if (media_view_documents_) {
+          for (const std::unique_ptr<AddEntriesMessage::TestEntryInfo>& entry :
+               message.entries) {
+            media_view_documents_->CreateEntry(*entry);
           }
-          break;
-        case AddEntriesMessage::MEDIA_VIEW_IMAGES:
-          if (media_view_images_) {
-            media_view_images_->CreateEntry(*message.entries[i]);
-          } else {
-            LOG(FATAL) << "Add entry: but no MediaView Images volume.";
+        } else {
+          LOG(FATAL) << "Add entry: but no MediaView Documents volume.";
+        }
+        break;
+      case AddEntriesMessage::PROVIDED_VOLUME:
+        if (file_system_provider_volume_) {
+          for (const std::unique_ptr<AddEntriesMessage::TestEntryInfo>& entry :
+               message.entries) {
+            file_system_provider_volume_->CreateEntry(profile(), *entry);
           }
-          break;
-        case AddEntriesMessage::MEDIA_VIEW_VIDEOS:
-          if (media_view_videos_) {
-            media_view_videos_->CreateEntry(*message.entries[i]);
-          } else {
-            LOG(FATAL) << "Add entry: but no MediaView Videos volume.";
-          }
-          break;
-        case AddEntriesMessage::MEDIA_VIEW_DOCUMENTS:
-          if (media_view_documents_) {
-            media_view_documents_->CreateEntry(*message.entries[i]);
-          } else {
-            LOG(FATAL) << "Add entry: but no MediaView Documents volume.";
-          }
-          break;
-        case AddEntriesMessage::PROVIDED_VOLUME:
-          if (file_system_provider_volume_) {
-            file_system_provider_volume_->CreateEntry(profile(),
-                                                      *message.entries[i]);
-          } else {
-            LOG(FATAL) << "Add entry: but no fileSystemProvider volume.";
-          }
-          break;
-        case AddEntriesMessage::SMBFS_VOLUME:
-          CHECK(smbfs_volume_);
-          ASSERT_TRUE(smbfs_volume_->Initialize(profile()));
-          smbfs_volume_->CreateEntry(*message.entries[i]);
-          break;
-        case AddEntriesMessage::MTP_VOLUME:
-          if (mtp_volume_) {
-            mtp_volume_->CreateEntry(*message.entries[i]);
-          } else {
-            LOG(FATAL) << "Add entry: but no MTP volume.";
-          }
-          break;
-      }
+        } else {
+          LOG(FATAL) << "Add entry: but no fileSystemProvider volume.";
+        }
+        break;
+      case AddEntriesMessage::SMBFS_VOLUME:
+        CHECK(smbfs_volume_);
+        ASSERT_TRUE(smbfs_volume_->Initialize(profile()));
+        smbfs_volume_->CreateEntries(message.entries);
+        break;
+      case AddEntriesMessage::MTP_VOLUME:
+        if (mtp_volume_) {
+          mtp_volume_->CreateEntries(message.entries);
+        } else {
+          LOG(FATAL) << "Add entry: but no MTP volume.";
+        }
+        break;
     }
 
     return;

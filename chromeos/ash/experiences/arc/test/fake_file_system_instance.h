@@ -10,6 +10,7 @@
 #include <map>
 #include <set>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -100,9 +101,9 @@ class FakeFileSystemInstance : public mojom::FileSystemInstance {
     // The thumbnail of a file, which can be read by OpenThumbnail().
     std::string thumbnail_content;
 
-    File(const std::string& url,
-         const std::string& content,
-         const std::string& mime_type,
+    File(std::string_view url,
+         std::string_view content,
+         std::string_view mime_type,
          Seekable seekable);
     File(const File& that);
     ~File();
