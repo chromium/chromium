@@ -6,7 +6,6 @@
 
 #import "base/apple/foundation_util.h"
 #import "base/test/ios/wait_util.h"
-#import "base/test/scoped_feature_list.h"
 #import "ios/chrome/browser/backend_promo/ui_bundled/backend_promo_custom_ui_coordinator_delegate.h"
 #import "ios/chrome/browser/backend_promo/ui_bundled/backend_promo_custom_ui_params.h"
 #import "ios/chrome/browser/backend_promo/ui_bundled/backend_promo_custom_ui_view_controller.h"
@@ -14,7 +13,6 @@
 #import "ios/chrome/browser/backend_promo/ui_bundled/backend_promo_user_action.h"
 #import "ios/chrome/browser/shared/model/browser/test/test_browser.h"
 #import "ios/chrome/browser/shared/model/profile/test/test_profile_ios.h"
-#import "ios/chrome/browser/shared/public/features/features.h"
 #import "ios/chrome/common/ui/button_stack/button_stack_configuration.h"
 #import "ios/chrome/common/ui/confirmation_alert/confirmation_alert_action_handler.h"
 #import "ios/chrome/common/ui/confirmation_alert/confirmation_alert_view_controller.h"
@@ -46,7 +44,6 @@
 class BackendPromoCustomUICoordinatorTest : public PlatformTest {
  protected:
   BackendPromoCustomUICoordinatorTest() {
-    scoped_feature_list_.InitAndEnableFeature(kIOSBackendPromoCustomUI);
     profile_ = TestProfileIOS::Builder().Build();
     browser_ = std::make_unique<TestBrowser>(profile_.get());
     base_view_controller_ = [[UIViewController alloc] init];
@@ -54,7 +51,6 @@ class BackendPromoCustomUICoordinatorTest : public PlatformTest {
     delegate_ = [[FakeBackendPromoCustomUICoordinatorDelegate alloc] init];
   }
 
-  base::test::ScopedFeatureList scoped_feature_list_;
   web::WebTaskEnvironment task_environment_;
   std::unique_ptr<TestProfileIOS> profile_;
   std::unique_ptr<TestBrowser> browser_;

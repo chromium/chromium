@@ -613,13 +613,8 @@ void RemoveSessionsFromSessionsToDiscard(const SessionIds& session_ids,
   [_state addAgent:[[PostRestoreProfileAgent alloc] init]];
   [_state addAgent:[[SearchEngineChoiceProfileAgent alloc] init]];
   [_state addAgent:[[SessionMetricsProfileAgent alloc] init]];
-
   [_state addAgent:[[SyncedSetUpProfileAgent alloc] init]];
-
-  if (IsIOSBackendPromoServiceIntegrationEnabled()) {
-    [_state addAgent:[[BackendPromoProfileAgent alloc] init]];
-  }
-
+  [_state addAgent:[[BackendPromoProfileAgent alloc] init]];
   [_state addAgent:[[HomeBackgroundCustomizationPromoProfileAgent alloc] init]];
 
   if (IsLevelUpEnabled()) {
