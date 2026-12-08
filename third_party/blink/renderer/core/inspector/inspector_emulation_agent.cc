@@ -564,6 +564,11 @@ protocol::Response InspectorEmulationAgent::setVirtualTimePolicy(
     std::optional<int> max_virtual_time_task_starvation_count,
     std::optional<double> initial_virtual_time,
     double* virtual_time_ticks_base_ms) {
+  // `Restore()` expects the stored budget to be non-negative.
+  if (virtual_time_budget_ms.value_or(0) < 0) {
+    return protocol::Response::InvalidParams("budget must be non-negative");
+  }
+
   VirtualTimeController::VirtualTimePolicy scheduler_policy =
       VirtualTimeController::VirtualTimePolicy::kPause;
   if (protocol::Emulation::VirtualTimePolicyEnum::Advance == policy) {
@@ -1146,6 +1151,11 @@ protocol::Response InspectorEmulationAgent::setAutomationOverride(
 protocol::Response
 InspectorEmulationAgent::setSmallViewportHeightDifferenceOverride(
     int difference) {
+  // The browser rejects negative browser controls heights.
+  if (difference < 0) {
+    return protocol::Response::InvalidParams("difference must be non-negative");
+  }
+
   protocol::Response response = AssertPage();
   if (!response.IsSuccess()) {
     return response;

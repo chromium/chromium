@@ -1,0 +1,4 @@
+Tests that a negative small viewport height difference is rejected.
+Error: difference must be non-negative
+Renderer alive: 2
+

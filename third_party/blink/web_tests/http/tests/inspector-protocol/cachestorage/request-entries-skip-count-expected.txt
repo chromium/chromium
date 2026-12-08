@@ -1,0 +1,6 @@
+Tests CacheStorage.requestEntries with out-of-range skipCount values.
+skipCount=0, pageSize=10: entries=1, returnCount=1
+skipCount=1, pageSize=10: entries=0, returnCount=1
+skipCount=100, pageSize=10: entries=0, returnCount=1
+skipCount=-1, pageSize=10: Error: skipCount must be non-negative
+

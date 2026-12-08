@@ -1,0 +1,4 @@
+Tests that a negative virtual time budget is rejected.
+Error: budget must be non-negative
+Renderer alive: 2
+
