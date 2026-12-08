@@ -11,6 +11,8 @@
 #import "ios/chrome/browser/contextual_panel/utils/contextual_panel_metrics.h"
 #import "ios/chrome/browser/shared/public/commands/contextual_sheet_commands.h"
 #import "ios/chrome/browser/shared/public/features/features.h"
+#import "ios/chrome/browser/shared/ui/util/layout_guide_names.h"
+#import "ios/chrome/browser/shared/ui/util/named_guide.h"
 #import "ios/chrome/browser/shared/ui/util/uikit_ui_util.h"
 #import "ios/chrome/common/ui/colors/semantic_color_names.h"
 #import "ios/chrome/common/ui/util/constraints_ui_util.h"
@@ -28,6 +30,9 @@ const CGFloat kHeightAnimationDuration = 0.3;
 
 // Radius of the 2 top corners on the sheet.
 const CGFloat kTopCornerRadius = 10;
+
+// Portion of the content area's width that the sheet takes in compact height.
+constexpr CGFloat kCompactHeightWidthMultiplier = 0.66;
 
 }  // namespace
 
@@ -90,29 +95,36 @@ const CGFloat kTopCornerRadius = 10;
     return;
   }
 
-  // Position the view inside its parent.
+  // Position the view inside its parent. Horizontally, follow the content area
+  // guide when there is one: it keeps the sheet out of the vertical bar column
+  // (iPhone Duo folded), where the vertical sidebar would cover the sheet's
+  // trailing edge, and matches the parent's width otherwise.
+  UIView* superview = self.view.superview;
+  NamedGuide* contentAreaGuide = [NamedGuide guideWithName:kContentAreaGuide
+                                                      view:superview];
+  id<LayoutGuideProvider> horizontalGuide =
+      contentAreaGuide ? contentAreaGuide : superview;
   [NSLayoutConstraint activateConstraints:@[
-    [self.view.bottomAnchor
-        constraintEqualToAnchor:self.view.superview.bottomAnchor],
+    [self.view.bottomAnchor constraintEqualToAnchor:superview.bottomAnchor],
     [self.view.centerXAnchor
-        constraintEqualToAnchor:self.view.superview.centerXAnchor],
+        constraintEqualToAnchor:horizontalGuide.centerXAnchor],
   ]];
 
   _widthConstraint = [self.view.widthAnchor
-      constraintEqualToAnchor:self.view.superview.widthAnchor];
+      constraintEqualToAnchor:horizontalGuide.widthAnchor];
   _widthConstraint.active =
       self.traitCollection.verticalSizeClass != UIUserInterfaceSizeClassCompact;
 
   _compactHeightWidthConstraint = [self.view.widthAnchor
-      constraintEqualToAnchor:self.view.superview.widthAnchor
-                   multiplier:0.66];
+      constraintEqualToAnchor:horizontalGuide.widthAnchor
+                   multiplier:kCompactHeightWidthMultiplier];
   _compactHeightWidthConstraint.active =
       self.traitCollection.verticalSizeClass == UIUserInterfaceSizeClassCompact;
 
   CGFloat initialHeight =
       (self.traitCollection.verticalSizeClass ==
        UIUserInterfaceSizeClassCompact)
-          ? self.view.superview.frame.size.height - kLargeDetentTopMargin
+          ? superview.frame.size.height - kLargeDetentTopMargin
           : [self mediumDetentHeight];
   _heightConstraint =
       [self.view.heightAnchor constraintEqualToConstant:initialHeight];

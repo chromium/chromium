@@ -43,6 +43,17 @@ source_set("public") {
   frameworks = [ "UIKit.framework" ]
 }
 
+source_set("unit_tests") {
+  testonly = true
+  sources = [ "contextual_sheet_view_controller_unittest.mm" ]
+  deps = [
+    ":ui",
+    "//ios/chrome/browser/shared/ui/util",
+    "//testing/gtest",
+  ]
+  frameworks = [ "UIKit.framework" ]
+}
+
 source_set("eg2_tests") {
   configs += [ "//build/config/ios:xctest_config" ]
   testonly = true
