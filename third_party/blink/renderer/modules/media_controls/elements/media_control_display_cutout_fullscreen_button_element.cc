@@ -44,7 +44,7 @@ void MediaControlDisplayCutoutFullscreenButtonElement::DefaultEventHandler(
         !GetDocument().GetViewportData().GetExpandIntoDisplayCutout());
     event.SetDefaultHandled();
   }
-  HTMLInputElement::DefaultEventHandler(event);
+  MediaControlInputElement::DefaultEventHandler(event);
 }
 
 const char*

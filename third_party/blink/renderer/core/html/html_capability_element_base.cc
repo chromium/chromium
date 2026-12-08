@@ -335,7 +335,7 @@ void HTMLCapabilityElementBase::MaybeRegisterCacheClient() {
 }
 
 void HTMLCapabilityElementBase::AttachLayoutTree(AttachContext& context) {
-  Element::AttachLayoutTree(context);
+  HTMLElement::AttachLayoutTree(context);
   if (fallback_mode_) {
     return;
   }

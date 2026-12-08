@@ -4,6 +4,7 @@
 
 #include "third_party/blink/renderer/modules/media_controls/elements/media_control_display_cutout_fullscreen_button_element.h"
 
+#include "base/test/metrics/histogram_tester.h"
 #include "third_party/blink/public/mojom/page/display_cutout.mojom-blink.h"
 #include "third_party/blink/renderer/bindings/core/v8/v8_touch_event_init.h"
 #include "third_party/blink/renderer/core/dom/scripted_animation_controller.h"
@@ -128,12 +129,16 @@ TEST_F(MediaControlDisplayCutoutFullscreenButtonElementTest,
 
 TEST_F(MediaControlDisplayCutoutFullscreenButtonElementTest,
        Fullscreen_ButtonTogglesDisplayCutoutFullscreen) {
+  base::HistogramTester histogram_tester;
   SimulateEnterFullscreen();
 
   EXPECT_EQ(mojom::ViewportFit::kAuto, CurrentViewportFit());
 
   display_cutout_fullscreen_button_->DispatchSimulatedClick(nullptr);
   EXPECT_EQ(mojom::ViewportFit::kCoverForcedByUserAgent, CurrentViewportFit());
+  histogram_tester.ExpectBucketCount(
+      "Media.Controls.CTR.DisplayCutoutFullscreenButton", 1 /* kInteracted */,
+      1);
 
   display_cutout_fullscreen_button_->DispatchSimulatedClick(nullptr);
   EXPECT_EQ(mojom::ViewportFit::kAuto, CurrentViewportFit());

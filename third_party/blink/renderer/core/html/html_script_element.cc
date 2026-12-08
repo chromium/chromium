@@ -261,7 +261,7 @@ void HTMLScriptElement::setAsync(bool async) {
 }
 
 void HTMLScriptElement::FinishParsingChildren() {
-  Element::FinishParsingChildren();
+  HTMLElement::FinishParsingChildren();
 
   // We normally expect the parser to finish parsing before any script gets
   // a chance to manipulate the script. However, if script parsing gets
