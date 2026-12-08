@@ -583,6 +583,66 @@ TEST_F(OmniboxPopupHandlerTest, OnPasteUpdatesEditModel) {
   handler_.reset();
 }
 
+TEST_F(OmniboxPopupHandlerTest, OnAcceptAdditionalTextSequenceGuard) {
+  auto omnibox_controller = std::make_unique<OmniboxController>(
+      std::make_unique<TestOmniboxClient>());
+  auto test_omnibox_view =
+      std::make_unique<TestOmniboxView>(omnibox_controller.get());
+  omnibox_controller->edit_model()->set_view(test_omnibox_view.get());
+  testing::NiceMock<MockOmniboxPopupPage> local_page;
+  handler_ = std::make_unique<OmniboxPopupHandler>(
+      mojo::PendingReceiver<omnibox_popup::mojom::PageHandler>(),
+      local_page.BindAndGetRemote(), web_contents(), omnibox_controller.get());
+
+  handler_->SetInputState("123", gfx::Range(3, 3),
+                          /*user_input_in_progress=*/true, /*full_url=*/"",
+                          /*is_focused=*/true, /*permanent_display_text=*/"",
+                          /*show_full_url=*/false,
+                          omnibox_popup::mojom::MatchesUpdate::kDefault,
+                          /*keyword_model=*/nullptr, /*is_tab_switch=*/false);
+  omnibox_controller->edit_model()->SetUserText(u"123");
+
+  // A call with stale sequence number 0 should be discarded.
+  handler_->OnAcceptAdditionalText("abc.com/123", /*sequence_number=*/0);
+  EXPECT_EQ(omnibox_controller->edit_model()->user_text(), u"123");
+  EXPECT_EQ(handler_->latest_selection(), gfx::Range(3, 3));
+
+  handler_.reset();
+}
+
+// Accepting the additional text in the WebUI updates the edit model's text, so
+// that e.g. switching tabs and back restores the accepted text rather than the
+// typed text.
+TEST_F(OmniboxPopupHandlerTest, OnAcceptAdditionalTextUpdatesEditModel) {
+  auto omnibox_controller = std::make_unique<OmniboxController>(
+      std::make_unique<TestOmniboxClient>());
+  auto test_omnibox_view =
+      std::make_unique<TestOmniboxView>(omnibox_controller.get());
+  OmniboxEditModel* model = omnibox_controller->edit_model();
+  model->set_view(test_omnibox_view.get());
+  testing::NiceMock<MockOmniboxPopupPage> local_page;
+  handler_ = std::make_unique<OmniboxPopupHandler>(
+      mojo::PendingReceiver<omnibox_popup::mojom::PageHandler>(),
+      local_page.BindAndGetRemote(), web_contents(), omnibox_controller.get());
+
+  model->SetUserText(u"123");
+  test_omnibox_view->SetWindowTextAndCaretPos(u"123", 3, false, false);
+
+  handler_->OnAcceptAdditionalText("abc.com/123", /*sequence_number=*/0);
+  EXPECT_EQ(model->user_text(), u"abc.com/123");
+  EXPECT_TRUE(model->user_input_in_progress());
+  EXPECT_EQ(test_omnibox_view->GetText(), u"abc.com/123");
+  EXPECT_EQ(test_omnibox_view->GetSelectionBounds(), gfx::Range(11, 11));
+  EXPECT_EQ(handler_->latest_selection(), gfx::Range(11, 11));
+
+  const OmniboxEditModel::State state = model->GetStateForTabSwitch();
+  EXPECT_EQ(state.user_text, u"abc.com/123");
+  EXPECT_TRUE(state.user_input_in_progress);
+
+  model->set_view(nullptr);
+  handler_.reset();
+}
+
 TEST_F(OmniboxPopupHandlerTest, OnCutOrCopySequenceGuard) {
   auto omnibox_controller = std::make_unique<OmniboxController>(
       std::make_unique<TestOmniboxClient>());

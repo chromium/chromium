@@ -244,6 +244,30 @@ void OmniboxPopupHandler::OnPaste(const std::string& text,
   }
 }
 
+void OmniboxPopupHandler::OnAcceptAdditionalText(const std::string& text,
+                                                 uint32_t sequence_number) {
+  if (sequence_number < current_sequence_number_) {
+    return;
+  }
+  const std::u16string u16_text = base::UTF8ToUTF16(text);
+  latest_selection_ = gfx::Range(u16_text.length());
+  show_full_url_ = false;
+
+  if (controller_ && controller_->edit_model()) {
+    // The WebUI already checked that the additional text should be accepted,
+    // so don't use `OmniboxEditModel::AcceptAdditionalText()`, whose checks
+    // read this model's selection and inline autocompletion, which can lag
+    // behind the WebUI's.
+    OmniboxEditModel* model = controller_->edit_model();
+    model->SetUserTextKeepingMatches(u16_text);
+    if (OmniboxView* view = model->view()) {
+      view->SetWindowTextAndCaretPos(u16_text, u16_text.length(),
+                                     /*update_popup=*/false,
+                                     /*notify_text_changed=*/false);
+    }
+  }
+}
+
 void OmniboxPopupHandler::RequestInputState() {
   NotifyDefaultSearchProviderChanged();
   auto* edit_model = controller_ ? controller_->edit_model() : nullptr;

@@ -9,6 +9,7 @@ import {I18nMixinLit} from '//resources/cr_elements/i18n_mixin_lit.js';
 import {assert, assertNotReachedCase} from '//resources/js/assert.js';
 import {loadTimeData} from '//resources/js/load_time_data.js';
 import {MetricsReporterImpl} from '//resources/js/metrics_reporter/metrics_reporter.js';
+import {hasKeyModifiers} from '//resources/js/util.js';
 import type {PropertyValues} from '//resources/lit/v3_0/lit.rollup.js';
 import {CrLitElement} from '//resources/lit/v3_0/lit.rollup.js';
 import {KeywordType, UrlDeemphasisMode} from '//resources/mojo/components/omnibox/browser/searchbox.mojom-webui.js';
@@ -374,8 +375,13 @@ export class SearchboxInputElement extends SearchboxInputElementBase {
     this.updateInput_(update);
   }
 
-  lastInput(): Input|null {
+  lastInput(): Input {
     return this.lastInput_;
+  }
+
+  /** Returns the additional text (see `InputUpdate.additionalText`). */
+  additionalText(): string {
+    return this.additionalText_;
   }
 
   /**
@@ -457,6 +463,34 @@ export class SearchboxInputElement extends SearchboxInputElementBase {
     const caretNotAtEnd =
         inputEl ? inputEl.selectionStart !== input.length : false;
     return this.isDeletingInput_ || this.pastedInInput_ || caretNotAtEnd;
+  }
+
+  /**
+   * Whether `e` should accept the default match's URL that the additional
+   * text shows (see `InputUpdate.additionalText`) as the input's text, like
+   * ArrowRight and End accept inline autocompletion. That's only when the
+   * default match isn't inline autocompleted (e.g. it matched the middle of a
+   * page's title), so there is no inline autocompletion to accept instead, and
+   * only when the key would otherwise do nothing: an unmodified ArrowRight or
+   * End with the caret at the end of the text.
+   */
+  shouldAcceptAdditionalText(e: KeyboardEvent): boolean {
+    // `urlEmphasisEnabled` is a prerequisite to showing `additionalText_`.
+    // Searchbox inputs that don't enable `urlEmphasisEnabled` may still have
+    // `additionalText_` present but invisible, so just checking the presence of
+    // `additionalText_` isn't sufficient.
+    if (!this.urlEmphasisEnabled || !this.additionalText_) {
+      return false;
+    }
+    // Check, e.g., a searchbox button isn't focused.
+    if (!e.composedPath().includes(this.inputElement) ||
+        this.lastInput_.inline || e.isComposing || hasKeyModifiers(e) ||
+        (e.key !== 'ArrowRight' && e.key !== 'End')) {
+      return false;
+    }
+    const input = this.inputElement;
+    return input.selectionStart === input.value.length &&
+        input.selectionEnd === input.value.length;
   }
 
   //============================================================================

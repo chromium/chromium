@@ -1236,7 +1236,7 @@ suite('SearchboxInputTest', () => {
     });
     input.inputElement.dispatchEvent(keydownEvent);
     assertTrue(keydownEvent.defaultPrevented);
-    assertEquals('king ', input.lastInput()!.text);
+    assertEquals('king ', input.lastInput().text);
     assertEquals(
         ' - en.wikipedia.org/wiki/King_Arthur',
         mirror.querySelector('#additionalText')?.textContent);
@@ -1285,7 +1285,95 @@ suite('SearchboxInputTest', () => {
     assertEquals('king Arthur - Wikipedia', mirror.textContent);
     // The input itself is unchanged.
     assertEquals('king Arthur - Wikipedia', input.inputElement.value);
-    assertEquals(' Arthur - Wikipedia', input.lastInput()!.inline);
+    assertEquals(' Arthur - Wikipedia', input.lastInput().inline);
+  });
+
+  // Returns a `KeyboardEvent` using `target` to populate `composedPath`.
+  function keydown(
+      init: KeyboardEventInit,
+      target: EventTarget = input.inputElement): KeyboardEvent {
+    const e = new KeyboardEvent('keydown', init);
+    e.composedPath = () => [target];
+    return e;
+  }
+
+  // Right and End conditionally accept the additional text.
+  test(
+      'Accepts additional text with ArrowRight or End at the end', async () => {
+        input = await createInput({urlEmphasisEnabled: true});
+        input.setInput({
+          text: '123',
+          inline: '',
+          additionalText: ' - abc.com/123',
+        });
+        await input.updateComplete;
+        input.setSelectionRange(3, 3);
+        for (const key of ['ArrowRight', 'End']) {
+          assertTrue(input.shouldAcceptAdditionalText(keydown({key})));
+        }
+
+        // Not for other keys.
+        for (const key of ['ArrowLeft', 'Home', 'a']) {
+          assertFalse(input.shouldAcceptAdditionalText(keydown({key})));
+        }
+
+        // Not with modifiers.
+        for (const modifier
+                 of [{shiftKey: true}, {ctrlKey: true}, {altKey: true},
+                     {metaKey: true}]) {
+          assertFalse(input.shouldAcceptAdditionalText(
+              keydown({key: 'ArrowRight', ...modifier})));
+        }
+
+        // Not during IME composition.
+        assertFalse(input.shouldAcceptAdditionalText(
+            keydown({key: 'End', isComposing: true})));
+
+        // Not for keys pressed outside the input, e.g. on a slotted button.
+        assertFalse(input.shouldAcceptAdditionalText(
+            keydown({key: 'ArrowRight'}, input)));
+
+        // Not when the caret isn't at the end.
+        input.setSelectionRange(2, 2);
+        assertFalse(
+            input.shouldAcceptAdditionalText(keydown({key: 'ArrowRight'})));
+
+        // Not when text is selected.
+        input.setSelectionRange(2, 3);
+        assertFalse(input.shouldAcceptAdditionalText(keydown({key: 'End'})));
+      });
+
+  test('Does not accept additional text unless shown alone', async () => {
+    input = await createInput({urlEmphasisEnabled: true});
+    function shouldAccept(): boolean {
+      const length = input.inputElement.value.length;
+      input.setSelectionRange(length, length);
+      return input.shouldAcceptAdditionalText(keydown({key: 'End'}));
+    }
+
+    // Not without additional text.
+    input.setInput({text: '123', inline: ''});
+    await input.updateComplete;
+    assertFalse(shouldAccept());
+
+    // Not with inline autocompletion, which Right and End accept instead.
+    input.setInput({
+      text: 'king',
+      inline: ' Arthur - Wikipedia',
+      additionalText: ' - en.wikipedia.org/wiki/King_Arthur',
+    });
+    await input.updateComplete;
+    assertFalse(shouldAccept());
+
+    // Not if the additional text isn't shown, i.e. without the #mirror.
+    input = await createInput({urlEmphasisEnabled: false});
+    input.setInput({
+      text: '123',
+      inline: '',
+      additionalText: ' - abc.com/123',
+    });
+    await input.updateComplete;
+    assertFalse(shouldAccept());
   });
 
   // Like the native omnibox's additional text label, additional text that
