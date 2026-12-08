@@ -1228,6 +1228,12 @@ constexpr shared_memory::SharedMemorySwitch::DescriptorKey kFDKey = 42;
 BASE_FEATURE(kTestFeatureA, base::FEATURE_DISABLED_BY_DEFAULT);
 BASE_FEATURE(kTestFeatureB, base::FEATURE_ENABLED_BY_DEFAULT);
 BASE_FEATURE(kTestFeatureC, base::FEATURE_ENABLED_BY_DEFAULT);
+BASE_FEATURE_WITH_COUNTRY_RESTRICTIONS(kTestCountryDisabledFeature,
+                                       FEATURE_DISABLED_FOR_COUNTRIES,
+                                       "us");
+BASE_FEATURE_WITH_COUNTRY_RESTRICTIONS(kTestCountryEnabledFeature,
+                                       FEATURE_ENABLED_FOR_COUNTRIES,
+                                       "us");
 
 MULTIPROCESS_TEST_MAIN(CreateTrialsInChildProcess) {
 #if BUILDFLAG(IS_POSIX) && !BUILDFLAG(IS_APPLE) && !BUILDFLAG(IS_ANDROID)
@@ -1247,11 +1253,13 @@ MULTIPROCESS_TEST_MAIN(CreateTrialsInChildProcess) {
   base::FieldTrialList::ApplyFeatureOverridesInChildProcess(feature_list.get());
   FeatureList::SetInstance(std::move(feature_list));
 
-  // Validate the expected field trial and feaure state
+  // Validate the expected field trial and feature state.
   CHECK_EQ("Group1", FieldTrialList::FindFullName("Trial1"));
   CHECK(FeatureList::IsEnabled(kTestFeatureA));
   CHECK(!FeatureList::IsEnabled(kTestFeatureB));
   CHECK(!FeatureList::IsEnabled(kTestFeatureC));
+  CHECK(!FeatureList::IsEnabled(kTestCountryDisabledFeature));
+  CHECK(FeatureList::IsEnabled(kTestCountryEnabledFeature));
   return 0;
 }
 
@@ -1265,6 +1273,7 @@ TEST_F(FieldTrialListTest, PassFieldTrialSharedMemoryOnCommandLine) {
   FieldTrial* trial = FieldTrialList::CreateFieldTrial("Trial1", "Group1");
   feature_list->RegisterFieldTrialOverride(
       kTestFeatureC.name, FeatureList::OVERRIDE_DISABLE_FEATURE, trial);
+  feature_list->SetVariationCountry("us");
   test::ScopedFeatureList scoped_feature_list2;
   scoped_feature_list2.InitWithFeatureList(std::move(feature_list));
 

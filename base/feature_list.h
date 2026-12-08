@@ -282,14 +282,20 @@ class BASE_EXPORT FeatureList {
   void InitFromCommandLine(const std::string& enable_features,
                            const std::string& disable_features);
 
-  // Initializes feature overrides through the field trial allocator, which
-  // we're using to store the feature names, their override state, and the name
-  // of the associated field trial.
+  // Initializes feature overrides and variation country through the field trial
+  // allocator, which we're using to store the feature names, their override
+  // state, the name of the associated field trial, and the variation country.
   void InitFromSharedMemory(PersistentMemoryAllocator* allocator);
 
   // Sets the `variation_country` that is used to determine whether
   // default-enabled features with country restrictions are enabled.
   void SetVariationCountry(std::string_view variation_country);
+
+  // Returns the variation country set via `SetVariationCountry()`. PassKey-
+  // gated so general callers use `BASE_FEATURE_WITH_COUNTRY_RESTRICTIONS` or
+  // `VariationsService` instead of branching on raw country strings. Valid
+  // both before and after `FinalizeInitialization()`.
+  std::string_view GetVariationCountry(PassKey<test::ScopedFeatureList>) const;
 
   // Enables runtime mutability for the given `feature` and registers the given
   // callbacks to be invoked when the feature's state changes at runtime.
@@ -447,7 +453,8 @@ class BASE_EXPORT FeatureList {
       const std::vector<FeatureOverrideInfo>& extra_overrides,
       bool replace_use_default_overrides = false);
 
-  // Loops through feature overrides and serializes them all into |allocator|.
+  // Loops through feature overrides and serializes them along with the
+  // variation country into `allocator`.
   void AddFeaturesToAllocator(PersistentMemoryAllocator* allocator);
 
   // Returns comma-separated lists of feature names (in the same format that is
@@ -648,6 +655,8 @@ class BASE_EXPORT FeatureList {
                            StoreAndRetrieveFeaturesFromSharedMemory);
   FRIEND_TEST_ALL_PREFIXES(FeatureListTest,
                            StoreAndRetrieveAssociatedFeaturesFromSharedMemory);
+  FRIEND_TEST_ALL_PREFIXES(FeatureListTest,
+                           StoreAndRetrieveVariationCountryFromSharedMemory);
   FRIEND_TEST_ALL_PREFIXES(FeatureListTest, FeatureParamBypassCache);
 
   // Allow Accessor to access GetOverrideStateByFeatureName().

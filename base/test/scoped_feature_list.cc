@@ -662,10 +662,13 @@ void ScopedFeatureList::InitWithMergedFeatures(
 
   std::string current_enabled_features;
   std::string current_disabled_features;
+  std::string current_variation_country;
   const FeatureList* feature_list = FeatureList::GetInstance();
   if (feature_list && keep_existing_states) {
     feature_list->GetFeatureOverrides(&current_enabled_features,
                                       &current_disabled_features);
+    current_variation_country =
+        std::string(feature_list->GetVariationCountry(PassKey()));
   }
 
   std::vector<FieldTrial::State> all_states =
@@ -750,6 +753,9 @@ void ScopedFeatureList::InitWithMergedFeatures(
       merged_features.disabled_feature_list, /*enable_features=*/false);
 
   auto new_feature_list = std::make_unique<FeatureList>();
+  if (!current_variation_country.empty()) {
+    new_feature_list->SetVariationCountry(current_variation_country);
+  }
   new_feature_list->InitFromCommandLine(enabled, disabled);
   InitWithFeatureList(std::move(new_feature_list));
 }

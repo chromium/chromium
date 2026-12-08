@@ -1162,6 +1162,140 @@ TEST_F(FeatureListTest, StoreAndRetrieveAssociatedFeaturesFromSharedMemory) {
   EXPECT_EQ(associated_trial2, trial2);
 }
 
+TEST_F(FeatureListTest, StoreAndRetrieveVariationCountryFromSharedMemory) {
+  auto round_trip = [](FeatureList& source) {
+    source.FinalizeInitialization();
+    base::MappedReadOnlyRegion shm =
+        base::ReadOnlySharedMemoryRegion::Create(4 << 10);
+    WritableSharedPersistentMemoryAllocator allocator(std::move(shm.mapping), 1,
+                                                      "");
+    source.AddFeaturesToAllocator(&allocator);
+
+    auto restored = std::make_unique<base::FeatureList>();
+    restored->InitFromSharedMemory(&allocator);
+    restored->FinalizeInitialization();
+    return restored;
+  };
+
+  auto check_country = [&](std::string_view country,
+                           bool expected_north_america_disabled_feature,
+                           bool expected_europe_enabled_feature) {
+    SCOPED_TRACE(country.empty() ? "empty" : std::string(country));
+    auto source = std::make_unique<base::FeatureList>();
+    if (!country.empty()) {
+      source->SetVariationCountry(country);
+    }
+    auto restored = round_trip(*source);
+    EXPECT_EQ(source->IsFeatureEnabled(kCountryDisabledNorthAmericaFeature),
+              restored->IsFeatureEnabled(kCountryDisabledNorthAmericaFeature));
+    EXPECT_EQ(source->IsFeatureEnabled(kCountryEnabledEuropeFeature),
+              restored->IsFeatureEnabled(kCountryEnabledEuropeFeature));
+    EXPECT_EQ(expected_north_america_disabled_feature,
+              restored->IsFeatureEnabled(kCountryDisabledNorthAmericaFeature));
+    EXPECT_EQ(expected_europe_enabled_feature,
+              restored->IsFeatureEnabled(kCountryEnabledEuropeFeature));
+  };
+
+  // Country codes (including uppercase normalization) and empty country
+  // round-trip cleanly even with zero overrides.
+  check_country("us", /*expected_north_america_disabled_feature=*/false,
+                /*expected_europe_enabled_feature=*/false);
+  check_country("DE", /*expected_north_america_disabled_feature=*/true,
+                /*expected_europe_enabled_feature=*/true);
+  check_country("", /*expected_north_america_disabled_feature=*/true,
+                /*expected_europe_enabled_feature=*/false);
+
+  // Explicit overrides and `OVERRIDE_USE_DEFAULT` field trials interact
+  // properly with the restored variation country.
+  {
+    SCOPED_TRACE("overrides_us");
+    test::ScopedFeatureList scoped_lists;
+    scoped_lists.InitWithEmptyFeatureAndFieldTrialLists();
+
+    FieldTrial* trial_us =
+        FieldTrialList::CreateFieldTrial("CountryTrialUS", "GroupA");
+    auto source = std::make_unique<base::FeatureList>();
+    source->SetVariationCountry("us");
+    source->RegisterOverride(kCountryEnabledEuropeFeature.name,
+                             FeatureList::OVERRIDE_ENABLE_FEATURE, nullptr);
+    source->RegisterFieldTrialOverride(kCountryDisabledNorthAmericaFeature.name,
+                                       FeatureList::OVERRIDE_USE_DEFAULT,
+                                       trial_us);
+
+    auto restored = round_trip(*source);
+    EXPECT_TRUE(restored->IsFeatureEnabled(kCountryEnabledEuropeFeature));
+    EXPECT_FALSE(
+        restored->IsFeatureEnabled(kCountryDisabledNorthAmericaFeature));
+    EXPECT_EQ(trial_us, restored->GetAssociatedFieldTrial(
+                            kCountryDisabledNorthAmericaFeature));
+  }
+
+  {
+    SCOPED_TRACE("overrides_de");
+    test::ScopedFeatureList scoped_lists;
+    scoped_lists.InitWithEmptyFeatureAndFieldTrialLists();
+
+    FieldTrial* trial_de =
+        FieldTrialList::CreateFieldTrial("CountryTrialDE", "GroupA");
+    auto source = std::make_unique<base::FeatureList>();
+    source->SetVariationCountry("de");
+    source->RegisterOverride(kCountryDisabledNorthAmericaFeature.name,
+                             FeatureList::OVERRIDE_DISABLE_FEATURE, nullptr);
+    source->RegisterFieldTrialOverride(kCountryEnabledEuropeFeature.name,
+                                       FeatureList::OVERRIDE_USE_DEFAULT,
+                                       trial_de);
+
+    auto restored = round_trip(*source);
+    EXPECT_FALSE(
+        restored->IsFeatureEnabled(kCountryDisabledNorthAmericaFeature));
+    EXPECT_TRUE(restored->IsFeatureEnabled(kCountryEnabledEuropeFeature));
+    EXPECT_EQ(trial_de,
+              restored->GetAssociatedFieldTrial(kCountryEnabledEuropeFeature));
+  }
+
+  // Oversized country string (> `kMaxCountryLength`) is skipped without
+  // truncation and evaluates identically to parent while overrides propagate.
+  {
+    SCOPED_TRACE("oversized");
+    auto source = std::make_unique<base::FeatureList>();
+    source->SetVariationCountry("oversized_country");
+    source->RegisterOverride(kCountryEnabledAsiaFeature.name,
+                             FeatureList::OVERRIDE_ENABLE_FEATURE, nullptr);
+
+    auto restored = round_trip(*source);
+    EXPECT_TRUE(
+        restored->IsFeatureEnabled(kCountryDisabledNorthAmericaFeature));
+    EXPECT_FALSE(restored->IsFeatureEnabled(kCountryEnabledEuropeFeature));
+    EXPECT_TRUE(restored->IsFeatureEnabled(kCountryEnabledAsiaFeature));
+  }
+}
+
+#if defined(GTEST_HAS_DEATH_TEST)
+TEST_F(FeatureListTest,
+       InitFromSharedMemory_DuplicateVariationCountry_DeathTest) {
+  test::ScopedFeatureList scoped_feature_list;
+  {
+    auto source = std::make_unique<base::FeatureList>();
+    source->SetVariationCountry("us");
+    scoped_feature_list.InitWithFeatureList(std::move(source));
+  }
+
+  base::MappedReadOnlyRegion shm =
+      base::ReadOnlySharedMemoryRegion::Create(4 << 10);
+  WritableSharedPersistentMemoryAllocator allocator(std::move(shm.mapping), 1,
+                                                    "");
+  FeatureList::GetInstance()->AddFeaturesToAllocator(&allocator);
+  FeatureList::GetInstance()->AddFeaturesToAllocator(&allocator);
+
+  EXPECT_DEATH_IF_SUPPORTED(
+      {
+        FeatureList restored;
+        restored.InitFromSharedMemory(&allocator);
+      },
+      "");
+}
+#endif  // defined(GTEST_HAS_DEATH_TEST)
+
 TEST_F(FeatureListTest, SetEarlyAccessInstance_AllowList) {
   test::ScopedFeatureList clear_feature_list;
   clear_feature_list.InitWithNullFeatureAndFieldTrialLists();

@@ -7,11 +7,13 @@
 #include <stddef.h>
 
 #include <algorithm>
+#include <array>
 #include <atomic>
 #include <memory>
 #include <string>
 #include <string_view>
 #include <tuple>
+#include <type_traits>
 #include <utility>
 #include <vector>
 
@@ -38,9 +40,11 @@
 #include "base/metrics/runtime_field_trial_overrides.h"
 #include "base/no_destructor.h"
 #include "base/notreached.h"
+#include "base/numerics/safe_conversions.h"
 #include "base/pickle.h"
 #include "base/strings/string_split.h"
 #include "base/strings/string_util.h"
+#include "base/strings/string_view_util.h"
 #include "base/strings/stringprintf.h"
 #include "build/build_config.h"
 
@@ -318,6 +322,26 @@ class FeatureEntry {
   uint64_t pickle_size_;
 };
 
+// An allocator entry for the variations country in shared memory.
+// Country codes in `FeatureWithCountryRestriction` are strictly two-letter
+// lowercase ASCII codes (enforced at compile time), so a small fixed-size
+// entry avoids variable-length pointer arithmetic in shared memory.
+struct VariationCountryEntry {
+  // SHA1(VariationCountryEntry): Increment this if structure changes!
+  static constexpr uint32_t kPersistentTypeId = 0x592CA88D + 1;
+
+  // Expected size for 32/64-bit check.
+  static constexpr size_t kExpectedInstanceSize = 8;
+
+  static constexpr size_t kMaxCountryLength = 7;
+
+  uint8_t length = 0;
+  std::array<char, kMaxCountryLength> country = {};
+};
+static_assert(sizeof(VariationCountryEntry) ==
+              VariationCountryEntry::kExpectedInstanceSize);
+static_assert(std::is_standard_layout_v<VariationCountryEntry>);
+
 // Splits |text| into two parts by the |separator| where the first part will be
 // returned updated in |first| and the second part will be returned as |second|.
 // This function returns false if there is more than one |separator| in |first|.
@@ -489,24 +513,48 @@ void FeatureList::InitFromSharedMemory(PersistentMemoryAllocator* allocator) {
   DCHECK(!initialized_);
 
   PersistentMemoryAllocator::Iterator iter(allocator);
-  const FeatureEntry* entry;
-  while ((entry = iter.GetNextOfObject<FeatureEntry>()) != nullptr) {
-    OverrideState override_state = entry->override_state();
+  uint32_t type_id = 0;
+  bool seen_variation_country = false;
+  while (PersistentMemoryAllocator::Reference ref = iter.GetNext(&type_id)) {
+    if (type_id == FeatureEntry::kPersistentTypeId) {
+      const FeatureEntry* entry = iter.GetAsObject<FeatureEntry>(ref);
+      if (!entry) {
+        continue;
+      }
+      OverrideState override_state = entry->override_state();
 
-    std::string_view feature_name;
-    std::string_view trial_name;
-    if (!entry->GetFeatureAndTrialName(&feature_name, &trial_name)) {
-      continue;
+      std::string_view feature_name;
+      std::string_view trial_name;
+      if (!entry->GetFeatureAndTrialName(&feature_name, &trial_name)) {
+        continue;
+      }
+
+      FieldTrial* trial = FieldTrialList::Find(trial_name);
+      RegisterOverride(feature_name, override_state, trial);
+    } else if (type_id == VariationCountryEntry::kPersistentTypeId) {
+      CHECK(!seen_variation_country);
+      seen_variation_country = true;
+      const VariationCountryEntry* entry =
+          iter.GetAsObject<VariationCountryEntry>(ref);
+      if (!entry) {
+        continue;
+      }
+      const size_t length = entry->length;
+      if (length > 0 && length <= entry->country.size()) {
+        SetVariationCountry(as_string_view(span(entry->country).first(length)));
+      }
     }
-
-    FieldTrial* trial = FieldTrialList::Find(trial_name);
-    RegisterOverride(feature_name, override_state, trial);
   }
 }
 
 void FeatureList::SetVariationCountry(std::string_view variation_country) {
   DCHECK(!initialized_);
   variation_country_ = ToLowerASCII(variation_country);
+}
+
+std::string_view FeatureList::GetVariationCountry(
+    PassKey<test::ScopedFeatureList>) const {
+  return variation_country_;
 }
 
 void FeatureList::EnableRuntimeMutability(
@@ -841,6 +889,20 @@ void FeatureList::RegisterExtraFeatureOverrides(
 
 void FeatureList::AddFeaturesToAllocator(PersistentMemoryAllocator* allocator) {
   DCHECK(initialized_);
+
+  if (!variation_country_.empty() &&
+      variation_country_.size() <= VariationCountryEntry::kMaxCountryLength) {
+    VariationCountryEntry* country_entry =
+        allocator->New<VariationCountryEntry>();
+    if (!country_entry) {
+      return;
+    }
+    country_entry->length = checked_cast<uint8_t>(variation_country_.size());
+    span(country_entry->country)
+        .first(country_entry->length)
+        .copy_from(span(variation_country_));
+    allocator->MakeIterable(country_entry);
+  }
 
   for (const auto& override : overrides_) {
     const std::string_view feature_name = override.first;

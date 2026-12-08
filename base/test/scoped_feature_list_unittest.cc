@@ -32,6 +32,12 @@ namespace {
 BASE_FEATURE(kTestFeature1, FEATURE_DISABLED_BY_DEFAULT);
 BASE_FEATURE(kTestFeature2, FEATURE_DISABLED_BY_DEFAULT);
 BASE_FEATURE(kTestFeature3, FEATURE_ENABLED_BY_DEFAULT);
+BASE_FEATURE_WITH_COUNTRY_RESTRICTIONS(kTestCountryEnabledInUs,
+                                       FEATURE_ENABLED_FOR_COUNTRIES,
+                                       "us");
+BASE_FEATURE_WITH_COUNTRY_RESTRICTIONS(kTestCountryDisabledInUs,
+                                       FEATURE_DISABLED_FOR_COUNTRIES,
+                                       "us");
 
 // Features used to test simulating runtime mutations.
 BASE_RUNTIME_MUTABLE_FEATURE(kTestRuntimeMutableFeature1,
@@ -1068,6 +1074,41 @@ TEST_F(ScopedFeatureListTest, MutateRuntimeMutableFeatureListedTwice) {
       /*features_to_enable=*/{},
       /*features_to_disable=*/{kTestRuntimeMutableFeature1,
                                kTestRuntimeMutableFeature1}));
+}
+
+TEST_F(ScopedFeatureListTest, PreservesVariationCountry) {
+  auto feature_list = std::make_unique<FeatureList>();
+  feature_list->SetVariationCountry("us");
+  ScopedFeatureList base_feature_list;
+  base_feature_list.InitWithFeatureList(std::move(feature_list));
+
+  EXPECT_TRUE(FeatureList::IsEnabled(kTestCountryEnabledInUs));
+  EXPECT_FALSE(FeatureList::IsEnabled(kTestCountryDisabledInUs));
+
+  {
+    ScopedFeatureList nested_feature_list;
+    nested_feature_list.InitAndEnableFeature(kTestFeature1);
+    EXPECT_TRUE(FeatureList::IsEnabled(kTestFeature1));
+    EXPECT_TRUE(FeatureList::IsEnabled(kTestCountryEnabledInUs));
+    EXPECT_FALSE(FeatureList::IsEnabled(kTestCountryDisabledInUs));
+  }
+
+  {
+    ScopedFeatureList nested_cmd_line;
+    nested_cmd_line.InitFromCommandLine(kTestCountryDisabledInUs.name, "");
+    EXPECT_TRUE(FeatureList::IsEnabled(kTestCountryEnabledInUs));
+    EXPECT_TRUE(FeatureList::IsEnabled(kTestCountryDisabledInUs));
+  }
+
+  {
+    ScopedFeatureList empty_feature_list;
+    empty_feature_list.InitWithEmptyFeatureAndFieldTrialLists();
+    EXPECT_FALSE(FeatureList::IsEnabled(kTestCountryEnabledInUs));
+    EXPECT_TRUE(FeatureList::IsEnabled(kTestCountryDisabledInUs));
+  }
+
+  EXPECT_TRUE(FeatureList::IsEnabled(kTestCountryEnabledInUs));
+  EXPECT_FALSE(FeatureList::IsEnabled(kTestCountryDisabledInUs));
 }
 
 }  // namespace base::test
