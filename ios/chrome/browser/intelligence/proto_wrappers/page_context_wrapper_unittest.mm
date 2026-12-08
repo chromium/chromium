@@ -8605,7 +8605,14 @@ TEST_P(PageContextWrapperTest, PopulatePageContext_AriaRole_ActionableMode) {
       "AriaRoles",
       RawHtml("  <div role=\"button\">Button</div>"
               "  <div role=\"unknown_role\" tabindex=\"0\">Unknown</div>"
-              "  <div tabindex=\"0\">No Role</div>"));
+              "  <div tabindex=\"0\">No Role</div>"
+              "  <div role=\"heading\" tabindex=\"0\">Heading</div>"
+              "  <div role=\"toolbar\" tabindex=\"0\">Toolbar</div>"
+              "  <div role=\"listbox\" tabindex=\"0\">ListBox</div>"
+              "  <div role=\"generic\" tabindex=\"0\">Generic</div>"
+              "  <div role=\"presentation\" tabindex=\"0\">Presentation</div>"
+              "  <div role=\"unknown_role toolbar\" "
+              "tabindex=\"0\">Fallback</div>"));
 
   std::string main_html = page_helper_->Build(page_structure);
   web::test::LoadHtml(base::SysUTF8ToNSString(main_html),
@@ -8626,11 +8633,12 @@ TEST_P(PageContextWrapperTest, PopulatePageContext_AriaRole_ActionableMode) {
   const auto& page_context = *response.value();
   const auto& root_node = page_context.annotated_page_content().root_node();
 
-  ASSERT_EQ(root_node.children_nodes_size(), 3);
+  ASSERT_EQ(root_node.children_nodes_size(), 9);
 
   // Button -> AX_ROLE_BUTTON.
-  EXPECT_TRUE(root_node.children_nodes(0).content_attributes().has_aria_role());
-  EXPECT_EQ(root_node.children_nodes(0).content_attributes().aria_role(),
+  const auto& button_attrs = root_node.children_nodes(0).content_attributes();
+  EXPECT_TRUE(button_attrs.has_aria_role());
+  EXPECT_EQ(button_attrs.aria_role(),
             optimization_guide::proto::AX_ROLE_BUTTON);
 
   // Unknown and missing roles leave the field unset. Check presence because
@@ -8640,6 +8648,22 @@ TEST_P(PageContextWrapperTest, PopulatePageContext_AriaRole_ActionableMode) {
       root_node.children_nodes(1).content_attributes().has_aria_role());
   EXPECT_FALSE(
       root_node.children_nodes(2).content_attributes().has_aria_role());
+
+  // Newly mapped semantic, widget, generic, presentational, and fallback roles.
+  const std::array<optimization_guide::proto::AXRole, 6> expected_roles = {
+      optimization_guide::proto::AX_ROLE_HEADING,
+      optimization_guide::proto::AX_ROLE_TOOLBAR,
+      optimization_guide::proto::AX_ROLE_LISTBOX,
+      optimization_guide::proto::AX_ROLE_GENERICCONTAINER,
+      optimization_guide::proto::AX_ROLE_NONE,
+      optimization_guide::proto::AX_ROLE_TOOLBAR,
+  };
+  for (size_t i = 0; i < expected_roles.size(); ++i) {
+    SCOPED_TRACE(i);
+    const auto& attrs = root_node.children_nodes(i + 3).content_attributes();
+    EXPECT_TRUE(attrs.has_aria_role());
+    EXPECT_EQ(attrs.aria_role(), expected_roles[i]);
+  }
 }
 
 // Tests extraction of geometry for fragmented elements (e.g. multi-line text).

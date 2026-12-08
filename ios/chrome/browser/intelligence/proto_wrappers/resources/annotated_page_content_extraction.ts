@@ -551,16 +551,11 @@ const ATTR_VALUE_CURSOR_AUTO = 'auto';
 const ATTR_VALUE_CURSOR_NOT_ALLOWED = 'not-allowed';
 const ATTR_VALUE_CURSOR_POINTER = 'pointer';
 const ATTR_VALUE_POINTER_EVENTS_NONE = 'none';
-const ATTR_VALUE_ROLE_BUTTON = 'button';
-const ATTR_VALUE_ROLE_LINK = 'link';
 const ATTR_VALUE_ROLE_CHECKBOX = 'checkbox';
-const ATTR_VALUE_ROLE_MENUITEM = 'menuitem';
 const ATTR_VALUE_ROLE_MENUITEMCHECKBOX = 'menuitemcheckbox';
 const ATTR_VALUE_ROLE_MENUITEMRADIO = 'menuitemradio';
-const ATTR_VALUE_ROLE_OPTION = 'option';
 const ATTR_VALUE_ROLE_RADIO = 'radio';
 const ATTR_VALUE_ROLE_SWITCH = 'switch';
-const ATTR_VALUE_ROLE_TAB = 'tab';
 const ATTR_VALUE_ROLE_SEARCHBOX = 'searchbox';
 const ATTR_VALUE_ROLE_TEXTBOX = 'textbox';
 const ATTR_VALUE_ROLE_COMBOBOX = 'combobox';
@@ -572,13 +567,6 @@ const ATTR_VALUE_ROLE_ARTICLE = 'article';
 const ATTR_VALUE_ROLE_REGION = 'region';
 const ATTR_VALUE_ROLE_COMPLEMENTARY = 'complementary';
 const ATTR_VALUE_ROLE_CONTENT_INFO = 'contentinfo';
-const ATTR_VALUE_ROLE_NONE = 'none';
-const ATTR_VALUE_ROLE_PRESENTATION = 'presentation';
-const ATTR_VALUE_ROLE_METER = 'meter';
-const ATTR_VALUE_ROLE_PROGRESSBAR = 'progressbar';
-const ATTR_VALUE_ROLE_SCROLLBAR = 'scrollbar';
-const ATTR_VALUE_ROLE_SLIDER = 'slider';
-const ATTR_VALUE_ROLE_SPINBUTTON = 'spinbutton';
 
 // Style values.
 const ATTR_POSITION_ABSOLUTE = 'absolute';
@@ -607,19 +595,27 @@ const ATTR_MASKING_SQUARE = 'square';
 const ATTR_WHITESPACE_NORMAL = 'normal';
 const ATTR_WHITESPACE_NOWRAP = 'nowrap';
 
-// Set of AxRoles that imply interactivity.
+// Set of AxRoles that imply interactivity (matching concrete ARIA roles in
+// Blink's `ui::IsClickable()`).
 const INTERACTIVE_AX_ROLES = new Set([
   AxRole.AX_ROLE_BUTTON,
   AxRole.AX_ROLE_LINK,
   AxRole.AX_ROLE_CHECK_BOX,
+  AxRole.AX_ROLE_DOC_BACK_LINK,
+  AxRole.AX_ROLE_DOC_BIBLIO_REF,
+  AxRole.AX_ROLE_DOC_GLOSS_REF,
+  AxRole.AX_ROLE_DOC_NOTE_REF,
+  AxRole.AX_ROLE_LIST_BOX,
+  AxRole.AX_ROLE_LIST_BOX_OPTION,
   AxRole.AX_ROLE_MENU_ITEM,
   AxRole.AX_ROLE_MENU_ITEM_CHECK_BOX,
   AxRole.AX_ROLE_MENU_ITEM_RADIO,
-  AxRole.AX_ROLE_LIST_BOX_OPTION,
   AxRole.AX_ROLE_RADIO_BUTTON,
+  AxRole.AX_ROLE_SEARCH_BOX,
   AxRole.AX_ROLE_SPIN_BUTTON,
   AxRole.AX_ROLE_SWITCH,
   AxRole.AX_ROLE_TAB,
+  AxRole.AX_ROLE_TEXT_FIELD,
 ]);
 
 const BASIC_CONTENT_ATTRIBUTES: PageContentAttributes = {
@@ -766,6 +762,143 @@ function getAnnotatedRoleForAriaRole(ariaRoleAttr: string):
   return undefined;
 }
 
+// Concrete ARIA role mappings matching Blink's `AriaRoleToInternalRole()`
+// generated from `third_party/blink/renderer/core/html/aria_properties.json5`.
+const ARIA_ROLE_TO_AX_ROLE: ReadonlyMap<string, AxRole> = new Map([
+  ['alert', AxRole.AX_ROLE_ALERT],
+  ['alertdialog', AxRole.AX_ROLE_ALERT_DIALOG],
+  ['application', AxRole.AX_ROLE_APPLICATION],
+  ['article', AxRole.AX_ROLE_ARTICLE],
+  ['banner', AxRole.AX_ROLE_BANNER],
+  ['blockquote', AxRole.AX_ROLE_BLOCKQUOTE],
+  ['button', AxRole.AX_ROLE_BUTTON],
+  ['caption', AxRole.AX_ROLE_CAPTION],
+  ['cell', AxRole.AX_ROLE_CELL],
+  ['checkbox', AxRole.AX_ROLE_CHECK_BOX],
+  ['code', AxRole.AX_ROLE_CODE],
+  ['columnheader', AxRole.AX_ROLE_COLUMN_HEADER],
+  ['combobox', AxRole.AX_ROLE_COMBO_BOX_GROUPING],
+  ['comment', AxRole.AX_ROLE_COMMENT],
+  ['complementary', AxRole.AX_ROLE_COMPLEMENTARY],
+  ['contentinfo', AxRole.AX_ROLE_CONTENT_INFO],
+  ['definition', AxRole.AX_ROLE_DEFINITION],
+  ['deletion', AxRole.AX_ROLE_CONTENT_DELETION],
+  ['dialog', AxRole.AX_ROLE_DIALOG],
+  ['directory', AxRole.AX_ROLE_LIST],
+  ['doc-abstract', AxRole.AX_ROLE_DOC_ABSTRACT],
+  ['doc-acknowledgments', AxRole.AX_ROLE_DOC_ACKNOWLEDGMENTS],
+  ['doc-afterword', AxRole.AX_ROLE_DOC_AFTERWORD],
+  ['doc-appendix', AxRole.AX_ROLE_DOC_APPENDIX],
+  ['doc-backlink', AxRole.AX_ROLE_DOC_BACK_LINK],
+  ['doc-biblioentry', AxRole.AX_ROLE_DOC_BIBLIO_ENTRY],
+  ['doc-bibliography', AxRole.AX_ROLE_DOC_BIBLIOGRAPHY],
+  ['doc-biblioref', AxRole.AX_ROLE_DOC_BIBLIO_REF],
+  ['doc-chapter', AxRole.AX_ROLE_DOC_CHAPTER],
+  ['doc-colophon', AxRole.AX_ROLE_DOC_COLOPHON],
+  ['doc-conclusion', AxRole.AX_ROLE_DOC_CONCLUSION],
+  ['doc-cover', AxRole.AX_ROLE_DOC_COVER],
+  ['doc-credit', AxRole.AX_ROLE_DOC_CREDIT],
+  ['doc-credits', AxRole.AX_ROLE_DOC_CREDITS],
+  ['doc-dedication', AxRole.AX_ROLE_DOC_DEDICATION],
+  ['doc-endnote', AxRole.AX_ROLE_DOC_ENDNOTE],
+  ['doc-endnotes', AxRole.AX_ROLE_DOC_ENDNOTES],
+  ['doc-epigraph', AxRole.AX_ROLE_DOC_EPIGRAPH],
+  ['doc-epilogue', AxRole.AX_ROLE_DOC_EPILOGUE],
+  ['doc-errata', AxRole.AX_ROLE_DOC_ERRATA],
+  ['doc-example', AxRole.AX_ROLE_DOC_EXAMPLE],
+  ['doc-footnote', AxRole.AX_ROLE_DOC_FOOTNOTE],
+  ['doc-foreword', AxRole.AX_ROLE_DOC_FOREWORD],
+  ['doc-glossary', AxRole.AX_ROLE_DOC_GLOSSARY],
+  ['doc-glossref', AxRole.AX_ROLE_DOC_GLOSS_REF],
+  ['doc-index', AxRole.AX_ROLE_DOC_INDEX],
+  ['doc-introduction', AxRole.AX_ROLE_DOC_INTRODUCTION],
+  ['doc-noteref', AxRole.AX_ROLE_DOC_NOTE_REF],
+  ['doc-notice', AxRole.AX_ROLE_DOC_NOTICE],
+  ['doc-pagebreak', AxRole.AX_ROLE_DOC_PAGE_BREAK],
+  ['doc-pagefooter', AxRole.AX_ROLE_DOC_PAGE_FOOTER],
+  ['doc-pageheader', AxRole.AX_ROLE_DOC_PAGE_HEADER],
+  ['doc-pagelist', AxRole.AX_ROLE_DOC_PAGE_LIST],
+  ['doc-part', AxRole.AX_ROLE_DOC_PART],
+  ['doc-preface', AxRole.AX_ROLE_DOC_PREFACE],
+  ['doc-prologue', AxRole.AX_ROLE_DOC_PROLOGUE],
+  ['doc-pullquote', AxRole.AX_ROLE_DOC_PULLQUOTE],
+  ['doc-qna', AxRole.AX_ROLE_DOC_QNA],
+  ['doc-subtitle', AxRole.AX_ROLE_DOC_SUBTITLE],
+  ['doc-tip', AxRole.AX_ROLE_DOC_TIP],
+  ['doc-toc', AxRole.AX_ROLE_DOC_TOC],
+  ['document', AxRole.AX_ROLE_DOCUMENT],
+  ['emphasis', AxRole.AX_ROLE_EMPHASIS],
+  ['feed', AxRole.AX_ROLE_FEED],
+  ['figure', AxRole.AX_ROLE_FIGURE],
+  ['form', AxRole.AX_ROLE_FORM],
+  ['generic', AxRole.AX_ROLE_GENERIC_CONTAINER],
+  ['graphics-document', AxRole.AX_ROLE_GRAPHICS_DOCUMENT],
+  ['graphics-object', AxRole.AX_ROLE_GRAPHICS_OBJECT],
+  ['graphics-symbol', AxRole.AX_ROLE_GRAPHICS_SYMBOL],
+  ['grid', AxRole.AX_ROLE_GRID],
+  ['gridcell', AxRole.AX_ROLE_GRID_CELL],
+  ['group', AxRole.AX_ROLE_GROUP],
+  ['heading', AxRole.AX_ROLE_HEADING],
+  ['image', AxRole.AX_ROLE_IMAGE],
+  ['img', AxRole.AX_ROLE_IMAGE],
+  ['insertion', AxRole.AX_ROLE_CONTENT_INSERTION],
+  ['link', AxRole.AX_ROLE_LINK],
+  ['list', AxRole.AX_ROLE_LIST],
+  ['listbox', AxRole.AX_ROLE_LIST_BOX],
+  ['listitem', AxRole.AX_ROLE_LIST_ITEM],
+  ['log', AxRole.AX_ROLE_LOG],
+  ['main', AxRole.AX_ROLE_MAIN],
+  ['mark', AxRole.AX_ROLE_MARK],
+  ['marquee', AxRole.AX_ROLE_MARQUEE],
+  ['math', AxRole.AX_ROLE_MATH],
+  ['menu', AxRole.AX_ROLE_MENU],
+  ['menubar', AxRole.AX_ROLE_MENU_BAR],
+  ['menuitem', AxRole.AX_ROLE_MENU_ITEM],
+  ['menuitemcheckbox', AxRole.AX_ROLE_MENU_ITEM_CHECK_BOX],
+  ['menuitemradio', AxRole.AX_ROLE_MENU_ITEM_RADIO],
+  ['meter', AxRole.AX_ROLE_METER],
+  ['navigation', AxRole.AX_ROLE_NAVIGATION],
+  ['none', AxRole.AX_ROLE_NONE],
+  ['note', AxRole.AX_ROLE_NOTE],
+  ['option', AxRole.AX_ROLE_LIST_BOX_OPTION],
+  ['paragraph', AxRole.AX_ROLE_PARAGRAPH],
+  ['presentation', AxRole.AX_ROLE_NONE],
+  ['progressbar', AxRole.AX_ROLE_PROGRESS_INDICATOR],
+  ['radio', AxRole.AX_ROLE_RADIO_BUTTON],
+  ['radiogroup', AxRole.AX_ROLE_RADIO_GROUP],
+  ['region', AxRole.AX_ROLE_REGION],
+  ['row', AxRole.AX_ROLE_ROW],
+  ['rowgroup', AxRole.AX_ROLE_ROW_GROUP],
+  ['rowheader', AxRole.AX_ROLE_ROW_HEADER],
+  ['scrollbar', AxRole.AX_ROLE_SCROLL_BAR],
+  ['search', AxRole.AX_ROLE_SEARCH],
+  ['searchbox', AxRole.AX_ROLE_SEARCH_BOX],
+  ['sectionfooter', AxRole.AX_ROLE_SECTION_FOOTER],
+  ['sectionheader', AxRole.AX_ROLE_SECTION_HEADER],
+  ['separator', AxRole.AX_ROLE_SPLITTER],
+  ['slider', AxRole.AX_ROLE_SLIDER],
+  ['spinbutton', AxRole.AX_ROLE_SPIN_BUTTON],
+  ['status', AxRole.AX_ROLE_STATUS],
+  ['strong', AxRole.AX_ROLE_STRONG],
+  ['subscript', AxRole.AX_ROLE_SUBSCRIPT],
+  ['suggestion', AxRole.AX_ROLE_SUGGESTION],
+  ['superscript', AxRole.AX_ROLE_SUPERSCRIPT],
+  ['switch', AxRole.AX_ROLE_SWITCH],
+  ['tab', AxRole.AX_ROLE_TAB],
+  ['table', AxRole.AX_ROLE_TABLE],
+  ['tablist', AxRole.AX_ROLE_TAB_LIST],
+  ['tabpanel', AxRole.AX_ROLE_TAB_PANEL],
+  ['term', AxRole.AX_ROLE_TERM],
+  ['textbox', AxRole.AX_ROLE_TEXT_FIELD],
+  ['time', AxRole.AX_ROLE_TIME],
+  ['timer', AxRole.AX_ROLE_TIMER],
+  ['toolbar', AxRole.AX_ROLE_TOOLBAR],
+  ['tooltip', AxRole.AX_ROLE_TOOLTIP],
+  ['tree', AxRole.AX_ROLE_TREE],
+  ['treegrid', AxRole.AX_ROLE_TREE_GRID],
+  ['treeitem', AxRole.AX_ROLE_TREE_ITEM],
+]);
+
 /**
  * Maps an ARIA role attribute value to its corresponding AxRole enum.
  *
@@ -776,58 +909,9 @@ function getAXRoleForAriaRole(roleString: string): AxRole {
   const roles = roleString.trim().split(SPACE_SEPARATOR);
 
   for (const role of roles) {
-    switch (role.toLowerCase()) {
-      case ATTR_VALUE_ROLE_BANNER:
-        return AxRole.AX_ROLE_BANNER;
-      case ATTR_VALUE_ROLE_BUTTON:
-        return AxRole.AX_ROLE_BUTTON;
-      case ATTR_VALUE_ROLE_CHECKBOX:
-        return AxRole.AX_ROLE_CHECK_BOX;
-      case ATTR_VALUE_ROLE_LINK:
-        return AxRole.AX_ROLE_LINK;
-      case ATTR_VALUE_ROLE_MENUITEM:
-        return AxRole.AX_ROLE_MENU_ITEM;
-      case ATTR_VALUE_ROLE_MENUITEMCHECKBOX:
-        return AxRole.AX_ROLE_MENU_ITEM_CHECK_BOX;
-      case ATTR_VALUE_ROLE_MENUITEMRADIO:
-        return AxRole.AX_ROLE_MENU_ITEM_RADIO;
-      case ATTR_VALUE_ROLE_OPTION:
-        return AxRole.AX_ROLE_LIST_BOX_OPTION;
-      case ATTR_VALUE_ROLE_RADIO:
-        return AxRole.AX_ROLE_RADIO_BUTTON;
-      case ATTR_VALUE_ROLE_SWITCH:
-        return AxRole.AX_ROLE_SWITCH;
-      case ATTR_VALUE_ROLE_TAB:
-        return AxRole.AX_ROLE_TAB;
-      case ATTR_VALUE_ROLE_NAVIGATION:
-        return AxRole.AX_ROLE_NAVIGATION;
-      case ATTR_VALUE_ROLE_SEARCH:
-        return AxRole.AX_ROLE_SEARCH;
-      case ATTR_VALUE_ROLE_MAIN:
-        return AxRole.AX_ROLE_MAIN;
-      case ATTR_VALUE_ROLE_ARTICLE:
-        return AxRole.AX_ROLE_ARTICLE;
-      case ATTR_VALUE_ROLE_REGION:
-        return AxRole.AX_ROLE_REGION;
-      case ATTR_VALUE_ROLE_COMPLEMENTARY:
-        return AxRole.AX_ROLE_COMPLEMENTARY;
-      case ATTR_VALUE_ROLE_CONTENT_INFO:
-        return AxRole.AX_ROLE_CONTENT_INFO;
-      case ATTR_VALUE_ROLE_METER:
-        return AxRole.AX_ROLE_METER;
-      case ATTR_VALUE_ROLE_PROGRESSBAR:
-        return AxRole.AX_ROLE_PROGRESS_INDICATOR;
-      case ATTR_VALUE_ROLE_SCROLLBAR:
-        return AxRole.AX_ROLE_SCROLL_BAR;
-      case ATTR_VALUE_ROLE_SLIDER:
-        return AxRole.AX_ROLE_SLIDER;
-      case ATTR_VALUE_ROLE_SPINBUTTON:
-        return AxRole.AX_ROLE_SPIN_BUTTON;
-      case ATTR_VALUE_ROLE_NONE:
-      case ATTR_VALUE_ROLE_PRESENTATION:
-        return AxRole.AX_ROLE_NONE;
-      default:
-        continue;
+    const axRole = ARIA_ROLE_TO_AX_ROLE.get(role.toLowerCase());
+    if (axRole !== undefined) {
+      return axRole;
     }
   }
   return AxRole.AX_ROLE_UNKNOWN;
