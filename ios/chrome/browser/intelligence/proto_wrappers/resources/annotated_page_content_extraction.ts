@@ -573,7 +573,6 @@ const ATTR_VALUE_ROLE_RADIO = 'radio';
 const ATTR_VALUE_ROLE_SWITCH = 'switch';
 const ATTR_VALUE_ROLE_SEARCHBOX = 'searchbox';
 const ATTR_VALUE_ROLE_TEXTBOX = 'textbox';
-const ATTR_VALUE_ROLE_COMBOBOX = 'combobox';
 const ATTR_VALUE_ROLE_BANNER = 'banner';
 const ATTR_VALUE_ROLE_NAVIGATION = 'navigation';
 const ATTR_VALUE_ROLE_SEARCH = 'search';
@@ -1103,7 +1102,6 @@ function getFormControlTypeForAriaRole(activeRole: string): FormControlType|
     case ATTR_VALUE_ROLE_SEARCHBOX:
       return FormControlType.INPUT_SEARCH;
     case ATTR_VALUE_ROLE_TEXTBOX:
-    case ATTR_VALUE_ROLE_COMBOBOX:
       return FormControlType.INPUT_TEXT;
     default:
       return undefined;
@@ -1147,8 +1145,7 @@ function ariaRoleSupportsRequired(role: string): boolean {
       normalizedRole === ATTR_VALUE_ROLE_SWITCH ||
       normalizedRole === ATTR_VALUE_ROLE_RADIO ||
       normalizedRole === ATTR_VALUE_ROLE_SEARCHBOX ||
-      normalizedRole === ATTR_VALUE_ROLE_TEXTBOX ||
-      normalizedRole === ATTR_VALUE_ROLE_COMBOBOX;
+      normalizedRole === ATTR_VALUE_ROLE_TEXTBOX;
 }
 
 /**
@@ -1167,7 +1164,6 @@ function getActiveAriaRole(roleAttr: string): string|undefined {
       case ATTR_VALUE_ROLE_MENUITEMRADIO:
       case ATTR_VALUE_ROLE_SEARCHBOX:
       case ATTR_VALUE_ROLE_TEXTBOX:
-      case ATTR_VALUE_ROLE_COMBOBOX:
         return normalizedRole;
       default:
         break;
@@ -3100,8 +3096,9 @@ function getFormControlData(
       formControlData.isChecked = inputElement.checked;
     }
     const listElement = inputElement.list;
-    formControlData.hasDatalist = Boolean(
-        listElement && getStandardTagName(listElement) === TAG_DATALIST);
+    if (listElement && getStandardTagName(listElement) === TAG_DATALIST) {
+      formControlData.hasDatalist = true;
+    }
   }
 
   // Explicit aria-autocomplete on text-entry controls (including <textarea>).

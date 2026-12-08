@@ -1314,7 +1314,7 @@ TEST_P(PageContextWrapperTest, PopulatePageContextWithAriaCustomFormControls) {
     }
   }
 
-  ASSERT_EQ(form_controls.size(), 11u);
+  ASSERT_EQ(form_controls.size(), 10u);
 
   // 1. checkbox
   // <div id="ctrl1" role="checkbox" aria-checked="true" aria-required="true"
@@ -1384,24 +1384,14 @@ TEST_P(PageContextWrapperTest, PopulatePageContextWithAriaCustomFormControls) {
     EXPECT_EQ(data.placeholder(), "Search...");
   }
 
-  // 6. combobox
-  // <div id="ctrl6" role="combobox" aria-placeholder="Select..." ...>
-  {
-    const auto& ctrl = form_controls[5];
-    const auto& data = ctrl.content_attributes().form_control_data();
-    EXPECT_EQ(data.form_control_type(),
-              optimization_guide::proto::FORM_CONTROL_TYPE_INPUT_TEXT);
-    EXPECT_FALSE(data.is_checked());
-    EXPECT_FALSE(data.is_required());
-    EXPECT_FALSE(data.is_readonly());
-    EXPECT_EQ(data.placeholder(), "Select...");
-  }
+  // Note: ctrl6 (<div role="combobox">) is intentionally not emitted as a form
+  // control, matching Blink's behavior for non-native role="combobox".
 
-  // 7. menuitemcheckbox (aria-required not supported)
+  // 6. menuitemcheckbox (aria-required not supported)
   // <div id="ctrl7" role="menuitemcheckbox" aria-required="true"
   // aria-checked="true" ...>
   {
-    const auto& ctrl = form_controls[6];
+    const auto& ctrl = form_controls[5];
     const auto& data = ctrl.content_attributes().form_control_data();
     EXPECT_EQ(data.form_control_type(),
               optimization_guide::proto::FORM_CONTROL_TYPE_INPUT_CHECKBOX);
@@ -1410,11 +1400,11 @@ TEST_P(PageContextWrapperTest, PopulatePageContextWithAriaCustomFormControls) {
     EXPECT_FALSE(data.is_readonly());
   }
 
-  // 8. menuitemradio (aria-required not supported)
+  // 7. menuitemradio (aria-required not supported)
   // <div id="ctrl8" role="menuitemradio" aria-required="true"
   // aria-checked="true" ...>
   {
-    const auto& ctrl = form_controls[7];
+    const auto& ctrl = form_controls[6];
     const auto& data = ctrl.content_attributes().form_control_data();
     EXPECT_EQ(data.form_control_type(),
               optimization_guide::proto::FORM_CONTROL_TYPE_INPUT_RADIO);
@@ -1423,10 +1413,10 @@ TEST_P(PageContextWrapperTest, PopulatePageContextWithAriaCustomFormControls) {
     EXPECT_FALSE(data.is_readonly());
   }
 
-  // 9. checkbox (aria-checked="undefined" evaluates to false)
+  // 8. checkbox (aria-checked="undefined" evaluates to false)
   // <div id="ctrl9" role="checkbox" aria-checked="undefined" ...>
   {
-    const auto& ctrl = form_controls[8];
+    const auto& ctrl = form_controls[7];
     const auto& data = ctrl.content_attributes().form_control_data();
     EXPECT_EQ(data.form_control_type(),
               optimization_guide::proto::FORM_CONTROL_TYPE_INPUT_CHECKBOX);
@@ -1435,11 +1425,11 @@ TEST_P(PageContextWrapperTest, PopulatePageContextWithAriaCustomFormControls) {
     EXPECT_FALSE(data.is_readonly());
   }
 
-  // 10. checkbox (case normalization: aria-required="TRUE",
+  // 9. checkbox (case normalization: aria-required="TRUE",
   // aria-checked="TRUE") <div id="ctrl10" role="checkbox" aria-required="TRUE"
   // aria-checked="TRUE" ...>
   {
-    const auto& ctrl = form_controls[9];
+    const auto& ctrl = form_controls[8];
     const auto& data = ctrl.content_attributes().form_control_data();
     EXPECT_EQ(data.form_control_type(),
               optimization_guide::proto::FORM_CONTROL_TYPE_INPUT_CHECKBOX);
@@ -1448,10 +1438,10 @@ TEST_P(PageContextWrapperTest, PopulatePageContextWithAriaCustomFormControls) {
     EXPECT_FALSE(data.is_readonly());
   }
 
-  // 11. textbox (case normalization: aria-readonly="TRUE")
+  // 10. textbox (case normalization: aria-readonly="TRUE")
   // <span id="ctrl11" role="textbox" aria-readonly="TRUE" ...>
   {
-    const auto& ctrl = form_controls[10];
+    const auto& ctrl = form_controls[9];
     const auto& data = ctrl.content_attributes().form_control_data();
     EXPECT_EQ(data.form_control_type(),
               optimization_guide::proto::FORM_CONTROL_TYPE_INPUT_TEXT);
@@ -1486,6 +1476,12 @@ TEST_P(PageContextWrapperTest,
           "<input name=\"non_datalist\" type=\"text\" list=\"not-a-datalist\" "
           "style=\"display:block;width:10px;height:10px;\">"
           "<input name=\"password_datalist\" type=\"password\" list=\"fruits\" "
+          "style=\"display:block;width:10px;height:10px;\">"
+          "<input name=\"range_datalist\" type=\"range\" list=\"fruits\" "
+          "aria-autocomplete=\"list\" "
+          "style=\"display:block;width:10px;height:10px;\">"
+          "<input name=\"number_autocomplete\" type=\"number\" "
+          "aria-autocomplete=\"list\" "
           "style=\"display:block;width:10px;height:10px;\">"
           "<input name=\"inline\" type=\"text\" aria-autocomplete=\"inline\" "
           "style=\"display:block;width:10px;height:10px;\">"
@@ -1572,6 +1568,12 @@ TEST_P(PageContextWrapperTest,
       {"password_datalist",
        optimization_guide::proto::FORM_CONTROL_TYPE_INPUT_PASSWORD, false,
        false, optimization_guide::proto::ARIA_AUTOCOMPLETE_UNSPECIFIED},
+      {"range_datalist",
+       optimization_guide::proto::FORM_CONTROL_TYPE_INPUT_RANGE, true, false,
+       optimization_guide::proto::ARIA_AUTOCOMPLETE_UNSPECIFIED},
+      {"number_autocomplete",
+       optimization_guide::proto::FORM_CONTROL_TYPE_INPUT_NUMBER, false, true,
+       optimization_guide::proto::ARIA_AUTOCOMPLETE_LIST},
       {"inline", optimization_guide::proto::FORM_CONTROL_TYPE_INPUT_TEXT, false,
        true, optimization_guide::proto::ARIA_AUTOCOMPLETE_INLINE},
       {"none", optimization_guide::proto::FORM_CONTROL_TYPE_INPUT_TEXT, false,
@@ -1588,8 +1590,6 @@ TEST_P(PageContextWrapperTest,
        optimization_guide::proto::ARIA_AUTOCOMPLETE_LIST},
       {"", optimization_guide::proto::FORM_CONTROL_TYPE_INPUT_SEARCH, false,
        true, optimization_guide::proto::ARIA_AUTOCOMPLETE_INLINE},
-      {"", optimization_guide::proto::FORM_CONTROL_TYPE_INPUT_TEXT, false, true,
-       optimization_guide::proto::ARIA_AUTOCOMPLETE_BOTH},
       {"", optimization_guide::proto::FORM_CONTROL_TYPE_INPUT_CHECKBOX, false,
        false, optimization_guide::proto::ARIA_AUTOCOMPLETE_UNSPECIFIED},
       {"iframe_datalist",
