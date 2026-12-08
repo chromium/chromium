@@ -8605,7 +8605,7 @@ class PrefetchServiceAddPrefetchContainerTest
         {features::kPrerender2FallbackPrefetchSpecRules}, {});
   }
 
-  base::WeakPtr<PrefetchContainer> CreateSpeculationRulesPrefetchContainer(
+  std::unique_ptr<const PrefetchRequest> CreateSpeculationRulesPrefetchRequest(
       const blink::DocumentToken& document_token,
       const GURL& prefetch_url,
       PreloadingType planned_max_preloading_type) {
@@ -8628,7 +8628,7 @@ class PrefetchServiceAddPrefetchContainerTest
 
     attempt->SetSpeculationEagerness(prefetch_type.GetEagerness());
 
-    auto prefetch_request = PrefetchRequest::CreateRendererInitiated(
+    return PrefetchRequest::CreateRendererInitiated(
         *main_rfhi(), document_token, prefetch_url, std::move(prefetch_type),
         blink::mojom::Referrer(), std::make_optional(SpeculationRulesTags()),
         /*no_vary_search_hint=*/std::nullopt,
@@ -8636,9 +8636,16 @@ class PrefetchServiceAddPrefetchContainerTest
         /*prefetch_document_manager=*/nullptr,
         PreloadPipelineInfo::Create(planned_max_preloading_type),
         attempt->GetWeakPtr());
+  }
+
+  base::WeakPtr<PrefetchContainer> CreateSpeculationRulesPrefetchContainer(
+      const blink::DocumentToken& document_token,
+      const GURL& prefetch_url,
+      PreloadingType planned_max_preloading_type) {
     return prefetch_service()
         .AddPrefetchRequestWithoutStartingPrefetchForTesting(
-            std::move(prefetch_request));
+            CreateSpeculationRulesPrefetchRequest(document_token, prefetch_url,
+                                                  planned_max_preloading_type));
   }
 
  private:
@@ -8768,6 +8775,99 @@ TEST_P(PrefetchServiceAddPrefetchContainerTest,
 
     ASSERT_EQ(attempt1, prefetch_container->request().attempt());
   }
+}
+
+TEST_P(PrefetchServiceAddPrefetchContainerTest,
+       ConflictResolutionAndUnifiedDeduplication) {
+  NavigateAndCommit(GURL("https://example.com"));
+  MakePrefetchService(
+      std::make_unique<testing::NiceMock<MockPrefetchServiceDelegate>>());
+  blink::DocumentToken document_token;
+  const GURL kUrl("https://example.com/page");
+
+  // This test checks the behavior of:
+  // - The current conflict resolution in
+  //   `PrefetchService::AddPrefetchRequestInternal()` (controlled by its
+  //   `Action`), and
+  // - The unified deduplication to be placed around
+  //   `PrefetchService::AddPrefetchRequestInternal()`.
+  //
+  // This test goes/will go through both by triggering
+  // `PrefetchService::AddPrefetchRequestWithHandle()`.
+  //
+  // The results of conflict resolution/deduplication are observed via
+  // `total_requests()` (the cumulative number of network requests, either as a
+  // PrePrefetch or main-thread prefetch depending on
+  // `force_off_the_main_thread`).
+  //
+  // Currently the force-OMT path is triggered AFTER conflict resolution in
+  // `PrefetchService::AddPrefetchRequestInternal()`, so the expectations are
+  // the same here.
+
+  // 1. Scenario for `kTakeOldWithMigration`: two prefetches with the same URL
+  // are merged. Only one network request is issued and a handle with
+  // `!IsAlive()` is returned for the second request.
+  std::unique_ptr<PrefetchHandle> handle1 =
+      prefetch_service().AddPrefetchRequestWithHandle(
+          CreateSpeculationRulesPrefetchRequest(document_token, kUrl,
+                                                PreloadingType::kPrefetch));
+  task_environment()->RunUntilIdle();
+  ASSERT_TRUE(handle1->IsAlive());
+  base::WeakPtr<PrefetchContainer> prefetch_container1;
+  {
+    std::vector<std::pair<GURL, base::WeakPtr<PrefetchContainer>>> prefetches =
+        prefetch_service().GetAllForUrlWithoutRefAndQueryForTesting(
+            PrefetchKey(document_token, kUrl));
+    ASSERT_EQ(1u, prefetches.size());
+    prefetch_container1 = prefetches[0].second;
+  }
+  ASSERT_TRUE(prefetch_container1);
+  EXPECT_EQ(prefetch_container1->IsConstructedFromPrePrefetch(),
+            GetParam().force_off_the_main_thread);
+  PreloadingAttempt* attempt1 = prefetch_container1->request().attempt();
+  EXPECT_EQ(test_url_loader_factory_.total_requests(), 1u);
+
+  std::unique_ptr<PrefetchHandle> handle2 =
+      prefetch_service().AddPrefetchRequestWithHandle(
+          CreateSpeculationRulesPrefetchRequest(document_token, kUrl,
+                                                PreloadingType::kPrefetch));
+  task_environment()->RunUntilIdle();
+  EXPECT_FALSE(handle2->IsAlive());
+  ASSERT_TRUE(handle1->IsAlive());
+  ASSERT_TRUE(prefetch_container1);
+  EXPECT_EQ(attempt1, prefetch_container1->request().attempt());
+  EXPECT_EQ(test_url_loader_factory_.total_requests(), 1u);
+
+  // 2. Scenario for `kReplaceOldWithNew`: an existing `PrefetchContainer` with
+  // the same URL (`prefetch_container1`) is not servable, so a new prefetch
+  // network request is issued while evicting the existing one.
+  MakeResponseAndWait(net::HTTP_INTERNAL_SERVER_ERROR, net::OK, kHTMLMimeType,
+                      /*use_prefetch_proxy=*/false, {}, "");
+  ASSERT_TRUE(prefetch_container1);
+  EXPECT_EQ(prefetch_container1->GetMatchResolverAction().ToServableState(),
+            PrefetchServableState::kNotServable);
+
+  std::unique_ptr<PrefetchHandle> handle3 =
+      prefetch_service().AddPrefetchRequestWithHandle(
+          CreateSpeculationRulesPrefetchRequest(document_token, kUrl,
+                                                PreloadingType::kPrefetch));
+  task_environment()->RunUntilIdle();
+  EXPECT_FALSE(handle1->IsAlive());
+  EXPECT_FALSE(prefetch_container1);
+  ASSERT_TRUE(handle3->IsAlive());
+  base::WeakPtr<PrefetchContainer> prefetch_container3;
+  {
+    std::vector<std::pair<GURL, base::WeakPtr<PrefetchContainer>>> prefetches =
+        prefetch_service().GetAllForUrlWithoutRefAndQueryForTesting(
+            PrefetchKey(document_token, kUrl));
+    ASSERT_EQ(1u, prefetches.size());
+    prefetch_container3 = prefetches[0].second;
+  }
+  ASSERT_TRUE(prefetch_container3);
+  EXPECT_NE(attempt1, prefetch_container3->request().attempt());
+  EXPECT_EQ(prefetch_container3->IsConstructedFromPrePrefetch(),
+            GetParam().force_off_the_main_thread);
+  EXPECT_EQ(test_url_loader_factory_.total_requests(), 2u);
 }
 
 // Tests behavior of concurrent prefetches.
