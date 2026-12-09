@@ -4,11 +4,13 @@
 
 package org.chromium.chrome.browser.autofill.vcn;
 
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -42,6 +44,7 @@ import org.chromium.chrome.browser.tabmodel.TabModelSelector;
 import org.chromium.components.autofill.ImageSize;
 import org.chromium.components.autofill.ImageType;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetController;
+import org.chromium.components.browser_ui.bottomsheet.BottomSheetController.ShowContentResult;
 import org.chromium.components.browser_ui.bottomsheet.ManagedBottomSheetController;
 import org.chromium.ui.base.WindowAndroid;
 import org.chromium.ui.modelutil.PropertyModel;
@@ -67,7 +70,8 @@ public final class AutofillVcnEnrollBottomSheetCoordinatorTest {
 
     @Before
     public void setUp() {
-        when(mBottomSheetController.requestShowContent(any(), anyBoolean())).thenReturn(true);
+        when(mBottomSheetController.requestShowContentWithResult(any(), anyBoolean()))
+                .thenReturn(ShowContentResult.SHOWN);
         when(mLayoutStateProvider.isLayoutVisible(LayoutType.BROWSING)).thenReturn(true);
 
         AutofillImageFetcherFactory.setInstanceForTesting(mImageFetcher);
@@ -122,11 +126,35 @@ public final class AutofillVcnEnrollBottomSheetCoordinatorTest {
 
     @Test
     public void testShow() {
-        mCoordinator.requestShowContent();
+        assertTrue(mCoordinator.requestShowContent());
 
         verify(mBottomSheetController)
-                .requestShowContent(
+                .requestShowContentWithResult(
                         any(AutofillVcnEnrollBottomSheetContent.class), /* animate= */ eq(true));
+    }
+
+    @Test
+    public void testShow_queued() {
+        when(mBottomSheetController.requestShowContentWithResult(any(), anyBoolean()))
+                .thenReturn(ShowContentResult.QUEUED);
+
+        assertFalse(mCoordinator.requestShowContent());
+
+        verify(mBottomSheetController)
+                .hideContent(
+                        any(AutofillVcnEnrollBottomSheetContent.class),
+                        /* animate= */ eq(false),
+                        eq(BottomSheetController.StateChangeReason.NONE));
+    }
+
+    @Test
+    public void testShow_failed() {
+        when(mBottomSheetController.requestShowContentWithResult(any(), anyBoolean()))
+                .thenReturn(ShowContentResult.FAILED);
+
+        assertFalse(mCoordinator.requestShowContent());
+
+        verify(mBottomSheetController, never()).hideContent(any(), anyBoolean(), anyInt());
     }
 
     @Test

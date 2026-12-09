@@ -11,11 +11,14 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
+import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.clearInvocations;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.spy;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
 import static org.robolectric.Shadows.shadowOf;
 
@@ -60,6 +63,7 @@ import org.chromium.components.autofill.ImageType;
 import org.chromium.components.autofill.VirtualCardEnrollmentLinkType;
 import org.chromium.components.autofill.payments.LegalMessageLine;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetController;
+import org.chromium.components.browser_ui.bottomsheet.BottomSheetController.ShowContentResult;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetControllerFactory;
 import org.chromium.components.browser_ui.bottomsheet.ManagedBottomSheetController;
 import org.chromium.content_public.browser.WebContents;
@@ -117,7 +121,8 @@ public final class AutofillVcnEnrollBottomSheetBridgeTest {
                                 /* height= */ 2,
                                 Config.ARGB_8888));
 
-        when(mBottomSheetController.requestShowContent(any(), anyBoolean())).thenReturn(true);
+        when(mBottomSheetController.requestShowContentWithResult(any(), anyBoolean()))
+                .thenReturn(ShowContentResult.SHOWN);
         BottomSheetControllerFactory.attach(mWindow, mBottomSheetController);
         AnchoredDialogCoordinatorProvider.attach(mWindow, mAnchoredDialogCoordinator);
         mBridge = new AutofillVcnEnrollBottomSheetBridge();
@@ -185,13 +190,37 @@ public final class AutofillVcnEnrollBottomSheetBridgeTest {
     }
 
     @Test
-    public void testCannotShowWhenBottomSheetControllerReturnsFalse() {
+    public void testCannotShowWhenBottomSheetControllerReturnsFailed() {
         when(mWebContents.isDestroyed()).thenReturn(false);
         when(mWebContents.getTopLevelNativeWindow()).thenReturn(mWindow);
-        when(mBottomSheetController.requestShowContent(any(), anyBoolean())).thenReturn(false);
+        when(mBottomSheetController.requestShowContentWithResult(any(), anyBoolean()))
+                .thenReturn(ShowContentResult.FAILED);
 
         assertFalse(requestShowContent(mWebContents));
 
+        verify(mBottomSheetController, never()).hideContent(any(), anyBoolean(), anyInt());
+        assertNull(mBridge.getCoordinatorForTesting());
+        verify(mNativeAutofillVcnEnrollBottomSheetBridge).release();
+    }
+
+    @Test
+    public void testCannotShowWhenBottomSheetControllerReturnsQueued() {
+        when(mWebContents.isDestroyed()).thenReturn(false);
+        when(mWebContents.getTopLevelNativeWindow()).thenReturn(mWindow);
+        when(mBottomSheetController.requestShowContentWithResult(any(), anyBoolean()))
+                .thenReturn(ShowContentResult.QUEUED);
+
+        assertFalse(requestShowContent(mWebContents));
+
+        verify(mBottomSheetController)
+                .requestShowContentWithResult(
+                        any(AutofillVcnEnrollBottomSheetContent.class), /* animate= */ eq(true));
+        verify(mBottomSheetController)
+                .hideContent(
+                        any(AutofillVcnEnrollBottomSheetContent.class),
+                        /* animate= */ eq(false),
+                        eq(BottomSheetController.StateChangeReason.NONE));
+        verifyNoMoreInteractions(mBottomSheetController);
         assertNull(mBridge.getCoordinatorForTesting());
         verify(mNativeAutofillVcnEnrollBottomSheetBridge).release();
     }
@@ -204,7 +233,7 @@ public final class AutofillVcnEnrollBottomSheetBridgeTest {
         requestShowContent(mWebContents);
 
         verify(mBottomSheetController)
-                .requestShowContent(
+                .requestShowContentWithResult(
                         any(AutofillVcnEnrollBottomSheetContent.class), /* animate= */ eq(true));
     }
 

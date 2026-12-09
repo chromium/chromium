@@ -11,6 +11,7 @@ import org.chromium.base.metrics.RecordHistogram;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.chrome.browser.autofill.AutofillSheetUiController;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetController;
+import org.chromium.components.browser_ui.bottomsheet.BottomSheetController.ShowContentResult;
 import org.chromium.ui.modelutil.PropertyModel;
 
 import java.lang.annotation.Retention;
@@ -87,11 +88,22 @@ import java.lang.annotation.RetentionPolicy;
     boolean requestShowContent() {
         if (!mLifecycle.canBegin()) return false;
 
-        mDidShow = mUiController.requestShowContent(mContent, /* animate= */ true);
+        @ShowContentResult
+        int result = mUiController.requestShowContentWithResult(mContent, /* animate= */ true);
+        if (result == ShowContentResult.SHOWN) {
+            mDidShow = true;
+            mLifecycle.begin(/* onEndOfLifecycle= */ this::hide);
+            return true;
+        }
 
-        if (mDidShow) mLifecycle.begin(/* onEndOfLifecycle= */ this::hide);
-
-        return mDidShow;
+        mDidShow = false;
+        if (result == ShowContentResult.QUEUED) {
+            // Retract the queued sheet because the caller tears down the bridge when not shown
+            // immediately, leaving no lifecycle observer if it stayed in the queue.
+            mUiController.hideContent(
+                    mContent, /* animate= */ false, BottomSheetController.StateChangeReason.NONE);
+        }
+        return false;
     }
 
     /** Callback for when the user hits the [accept] button. */

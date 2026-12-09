@@ -189,7 +189,7 @@ public class AutofillVcnEnrollBottomSheetRenderTest {
 
         runOnUiThreadBlocking(
                 () -> {
-                    mBottomSheetController.requestShowContent(
+                    mBottomSheetController.requestShowContentWithResult(
                             mVcnEnrollBottomSheetContent, /* animate= */ false);
                 });
         ViewGroup bottomSheetView =

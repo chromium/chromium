@@ -4,14 +4,17 @@
 
 package org.chromium.chrome.browser.autofill.vcn;
 
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
 
 import org.junit.Before;
@@ -27,6 +30,7 @@ import org.chromium.base.test.util.HistogramWatcher;
 import org.chromium.chrome.browser.autofill.AutofillSheetUiController;
 import org.chromium.chrome.browser.autofill.vcn.AutofillVcnEnrollBottomSheetMediator.VirtualCardEnrollmentBubbleResult;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetController;
+import org.chromium.components.browser_ui.bottomsheet.BottomSheetController.ShowContentResult;
 import org.chromium.ui.modelutil.PropertyModel;
 
 /** Unit test for {@link AutofillVcnEnrollBottomSheetMediator}. */
@@ -45,7 +49,8 @@ public final class AutofillVcnEnrollBottomSheetMediatorTest {
     public void setUp() {
         mModel = new PropertyModel.Builder(AutofillVcnEnrollBottomSheetProperties.ALL_KEYS).build();
         when(mLifecycle.canBegin()).thenReturn(true);
-        when(mUiController.requestShowContent(any(), anyBoolean())).thenReturn(true);
+        when(mUiController.requestShowContentWithResult(any(), anyBoolean()))
+                .thenReturn(ShowContentResult.SHOWN);
         mMediator =
                 new AutofillVcnEnrollBottomSheetMediator(
                         mContent, mDelegate, mLifecycle, mUiController, mModel);
@@ -53,10 +58,48 @@ public final class AutofillVcnEnrollBottomSheetMediatorTest {
 
     @Test
     public void testShowBottomSheet() {
-        mMediator.requestShowContent();
+        assertTrue(mMediator.requestShowContent());
 
         verify(mUiController)
-                .requestShowContent(/* content= */ eq(mContent), /* animate= */ eq(true));
+                .requestShowContentWithResult(/* content= */ eq(mContent), /* animate= */ eq(true));
+        verify(mLifecycle).begin(any());
+        verify(mUiController, never()).hideContent(any(), anyBoolean(), anyInt());
+    }
+
+    @Test
+    public void testShowBottomSheet_queued() {
+        when(mUiController.requestShowContentWithResult(any(), anyBoolean()))
+                .thenReturn(ShowContentResult.QUEUED);
+
+        assertFalse(mMediator.requestShowContent());
+
+        verify(mUiController)
+                .requestShowContentWithResult(/* content= */ eq(mContent), /* animate= */ eq(true));
+        verify(mUiController)
+                .hideContent(
+                        /* content= */ eq(mContent),
+                        /* animate= */ eq(false),
+                        eq(BottomSheetController.StateChangeReason.NONE));
+        verify(mLifecycle, never()).begin(any());
+
+        mMediator.hide();
+        verifyNoMoreInteractions(mUiController);
+    }
+
+    @Test
+    public void testShowBottomSheet_failed() {
+        when(mUiController.requestShowContentWithResult(any(), anyBoolean()))
+                .thenReturn(ShowContentResult.FAILED);
+
+        assertFalse(mMediator.requestShowContent());
+
+        verify(mUiController)
+                .requestShowContentWithResult(/* content= */ eq(mContent), /* animate= */ eq(true));
+        verify(mUiController, never()).hideContent(any(), anyBoolean(), anyInt());
+        verify(mLifecycle, never()).begin(any());
+
+        mMediator.hide();
+        verifyNoMoreInteractions(mUiController);
     }
 
     @Test
