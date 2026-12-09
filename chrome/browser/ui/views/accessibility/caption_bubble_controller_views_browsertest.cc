@@ -38,6 +38,7 @@
 #include "content/public/browser/document_user_data.h"
 #include "content/public/browser/navigation_controller.h"
 #include "content/public/browser/render_frame_host.h"
+#include "content/public/browser/render_process_host.h"
 #include "content/public/browser/weak_document_ptr.h"
 #include "content/public/browser/web_contents.h"
 #include "ui/views/controls/scroll_view.h"
@@ -51,8 +52,6 @@
 #include "components/soda/soda_installer.h"
 #include "components/strings/grit/components_strings.h"
 #include "content/public/test/browser_test.h"
-#include "content/public/test/browser_test_utils.h"
-#include "content/public/test/no_renderer_crashes_assertion.h"
 #include "content/public/test/scoped_accessibility_mode_override.h"
 #include "content/public/test/test_navigation_observer.h"
 #include "media/base/media_switches.h"
@@ -1529,17 +1528,8 @@ IN_PROC_BROWSER_TEST_P(CaptionBubbleControllerViewsTest,
   // app but the tests aren't working.
 }
 
-// TODO(https://crbug.com/592697326): Flaky on Mac.
-#if BUILDFLAG(IS_MAC)
-#define MAYBE_BackToTabButtonReloadsInactiveTab \
-  DISABLED_BackToTabButtonReloadsInactiveTab
-#else
-#define MAYBE_BackToTabButtonReloadsInactiveTab \
-  BackToTabButtonReloadsInactiveTab
-#endif
 IN_PROC_BROWSER_TEST_P(CaptionBubbleControllerViewsTest,
-                       MAYBE_BackToTabButtonReloadsInactiveTab) {
-  content::ScopedAllowRendererCrashes scoped_allow_renderer_crashes;
+                       BackToTabButtonReloadsInactiveTab) {
   ASSERT_TRUE(embedded_test_server()->Start());
   ASSERT_TRUE(ui_test_utils::NavigateToURL(
       browser(), embedded_test_server()->GetURL("/title1.html")));
@@ -1576,7 +1566,11 @@ IN_PROC_BROWSER_TEST_P(CaptionBubbleControllerViewsTest,
                                          ->GetPrimaryMainFrame()
                                          ->GetProcess());
 
-  content::CrashTab(first_tab);
+  // Shut down the background renderer cleanly (rather than crashing it) so
+  // `SadTabHelper` does not install a `SadTab` overlay that hides the `WebView`
+  // holder and cancels macOS's delayed occlusion visibility update.
+  ASSERT_TRUE(first_rfh->GetProcess()->FastShutdownIfPossible(
+      /*page_count=*/0, /*skip_unload_handlers=*/true));
   ASSERT_FALSE(first_tab->GetPrimaryMainFrame()->IsRenderFrameLive());
   first_tab->GetController().SetNeedsReload();
   ASSERT_TRUE(first_tab->GetController().NeedsReload());
@@ -1585,8 +1579,9 @@ IN_PROC_BROWSER_TEST_P(CaptionBubbleControllerViewsTest,
 
   content::TestNavigationObserver reload_observer(first_tab);
   ClickButton(GetBackToTabButton());
-  // The reload of the crashed tab is posted, and its early swap destroys the
-  // old document.
+  // The reload of the inactive tab is posted (and on Mac, may also be delayed
+  // by `WebContentsViewCocoa`'s 1s occlusion debounce), and its early swap
+  // destroys the old document.
   ASSERT_TRUE(base::test::RunUntil([&]() { return !weak_doc_context; }));
   EXPECT_EQ(0, browser()->GetTabStripModel()->active_index());
   EXPECT_FALSE(IsWidgetVisible());
