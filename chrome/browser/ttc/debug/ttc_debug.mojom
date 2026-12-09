@@ -80,10 +80,58 @@ struct TimelineEvent {
   string label;
 };
 
+// How severe an Issue is, from least to most severe.
+enum IssueSeverity {
+  kInfo,
+  kWarning,
+  kError,
+};
+
+// The part of a TTC session that an Issue is about.
+enum IssueCategory {
+  kTool,
+  kServer,
+  kTransport,
+  kAudio,
+  kPageContext,
+  kModel,
+  kActor,
+};
+
+struct EvidenceItem {
+  string key;
+  string value;
+};
+
+// A problem detected in real time.
+struct Issue {
+  // Local id, stable for the session.
+  int32 id;
+  // Identifies repeated occurrences of the same problem.
+  string key;
+  IssueSeverity severity;
+  IssueCategory category;
+  string title;
+  string detail;
+  array<EvidenceItem> evidence;
+  double first_ms;
+  double last_ms;
+  int32 count;
+  int32? turn_index;
+  int32? tool_call_id;
+  // When the issue was resolved; not set while it is open. Condition-based
+  // issues resolve once the condition clears.
+  double? resolved_ms;
+  // Whether the detail and evidence were left out because the session's issue
+  // text budget was spent.
+  bool text_dropped;
+};
+
 // Full state of a session.
 struct State {
   Snapshot snapshot;
   array<TimelineEvent> events;
+  array<Issue> issues;
 };
 
 // Implemented by the page.
@@ -100,8 +148,10 @@ interface Page {
   // Events are append-only; `first_event_index` is the index of
   // `new_events[0]` in the session's event list, so that the page can skip
   // events it already has (e.g. from OnState()) and detect gaps.
+  // `changed_issues` are the issues that are new or changed since the last
+  // update; each one replaces the page's copy with the same id.
   OnUpdate(Snapshot snapshot, uint64 first_event_index,
-           array<TimelineEvent> new_events);
+           array<TimelineEvent> new_events, array<Issue> changed_issues);
 };
 
 // Implemented by the browser, one per chrome://ttc-internals page. Serves the

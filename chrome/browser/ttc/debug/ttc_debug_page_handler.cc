@@ -30,6 +30,38 @@ ttc_debug::mojom::Health HealthToMojo(TtcDebugSession::Health health) {
   }
 }
 
+ttc_debug::mojom::IssueSeverity SeverityToMojo(
+    TtcDebugSession::IssueSeverity severity) {
+  switch (severity) {
+    case TtcDebugSession::IssueSeverity::kInfo:
+      return ttc_debug::mojom::IssueSeverity::kInfo;
+    case TtcDebugSession::IssueSeverity::kWarning:
+      return ttc_debug::mojom::IssueSeverity::kWarning;
+    case TtcDebugSession::IssueSeverity::kError:
+      return ttc_debug::mojom::IssueSeverity::kError;
+  }
+}
+
+ttc_debug::mojom::IssueCategory CategoryToMojo(
+    TtcDebugSession::IssueCategory category) {
+  switch (category) {
+    case TtcDebugSession::IssueCategory::kTool:
+      return ttc_debug::mojom::IssueCategory::kTool;
+    case TtcDebugSession::IssueCategory::kServer:
+      return ttc_debug::mojom::IssueCategory::kServer;
+    case TtcDebugSession::IssueCategory::kTransport:
+      return ttc_debug::mojom::IssueCategory::kTransport;
+    case TtcDebugSession::IssueCategory::kAudio:
+      return ttc_debug::mojom::IssueCategory::kAudio;
+    case TtcDebugSession::IssueCategory::kPageContext:
+      return ttc_debug::mojom::IssueCategory::kPageContext;
+    case TtcDebugSession::IssueCategory::kModel:
+      return ttc_debug::mojom::IssueCategory::kModel;
+    case TtcDebugSession::IssueCategory::kActor:
+      return ttc_debug::mojom::IssueCategory::kActor;
+  }
+}
+
 template <typename T>
 auto ToMojoArray(const std::vector<T>& items) {
   return base::ToVector(
@@ -104,6 +136,29 @@ ttc_debug::mojom::TimelineEventPtr TtcDebugPageHandler::ToMojo(
       event.value, event.label);
 }
 
+// static
+ttc_debug::mojom::IssuePtr TtcDebugPageHandler::ToMojo(
+    const TtcDebugSession::Issue& issue) {
+  auto result = ttc_debug::mojom::Issue::New();
+  result->id = issue.id;
+  result->key = issue.key;
+  result->severity = SeverityToMojo(issue.severity);
+  result->category = CategoryToMojo(issue.category);
+  result->title = issue.title;
+  result->detail = issue.detail;
+  for (const auto& [key, value] : issue.evidence) {
+    result->evidence.push_back(ttc_debug::mojom::EvidenceItem::New(key, value));
+  }
+  result->first_ms = issue.first_ms;
+  result->last_ms = issue.last_ms;
+  result->count = issue.count;
+  result->turn_index = issue.turn_index;
+  result->tool_call_id = issue.tool_call_id;
+  result->resolved_ms = issue.resolved_ms;
+  result->text_dropped = issue.text_dropped;
+  return result;
+}
+
 TtcDebugSession* TtcDebugPageHandler::GetSession() {
   if (!service_) {
     return nullptr;
@@ -116,6 +171,7 @@ void TtcDebugPageHandler::RequestState() {
   if (TtcDebugSession* session = GetSession()) {
     state->snapshot = ToMojo(session->GetSnapshot());
     state->events = ToMojoArray(session->events());
+    state->issues = ToMojoArray(session->issues());
   } else {
     state->snapshot = EmptySnapshot();
   }
@@ -124,7 +180,8 @@ void TtcDebugPageHandler::RequestState() {
 
 void TtcDebugPageHandler::OnDebugUpdate(const TtcDebugSession::Update& update) {
   page_->OnUpdate(ToMojo(update.snapshot), update.first_event_index,
-                  ToMojoArray(update.new_events));
+                  ToMojoArray(update.new_events),
+                  ToMojoArray(update.changed_issues));
 }
 
 void TtcDebugPageHandler::OnSessionChanged() {

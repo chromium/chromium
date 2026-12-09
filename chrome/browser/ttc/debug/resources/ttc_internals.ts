@@ -10,7 +10,7 @@
 
 import {BrowserProxy} from './browser_proxy.js';
 import {hasSession, markAllDirty, scheduleRender, setFrameCallback, state} from './state.js';
-import type {Snapshot, State, TimelineEvent} from './ttc_debug.mojom-webui.js';
+import type {Issue, Snapshot, State, TimelineEvent} from './ttc_debug.mojom-webui.js';
 import {$, el, formatClock, logError} from './util.js';
 
 // Events too frequent or too detailed for the Events list: the record's
@@ -44,9 +44,10 @@ function requestState() {
   BrowserProxy.getInstance().handler.requestState();
 }
 
-function onState({snapshot, events}: State) {
+function onState({snapshot, events, issues}: State) {
   state.awaitingState = false;
   state.events = events;
+  state.issues = new Map(issues.map(issue => [issue.id, issue]));
   setSnapshot(snapshot);
   markAllDirty();
 }
@@ -64,7 +65,8 @@ function setSnapshot(snapshot: Snapshot) {
 }
 
 function onUpdate(
-    snapshot: Snapshot, firstEventIndex: bigint, newEvents: TimelineEvent[]) {
+    snapshot: Snapshot, firstEventIndex: bigint, newEvents: TimelineEvent[],
+    changedIssues: Issue[]) {
   // The pending OnState() already includes this update.
   if (state.awaitingState) {
     return;
@@ -85,6 +87,9 @@ function onUpdate(
     if (isListedEvent(event, showFrames)) {
       dirty.events = true;
     }
+  }
+  for (const issue of changedIssues) {
+    state.issues.set(issue.id, issue);
   }
   setSnapshot(snapshot);
 }

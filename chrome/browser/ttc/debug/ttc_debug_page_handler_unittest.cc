@@ -31,6 +31,7 @@ class FakePage : public ttc_debug::mojom::Page {
   struct UpdateRecord {
     uint64_t first_event_index = 0;
     size_t new_events = 0;
+    std::vector<ttc_debug::mojom::IssuePtr> changed_issues;
   };
 
   mojo::PendingRemote<ttc_debug::mojom::Page> BindNewPipeAndPassRemote() {
@@ -48,8 +49,10 @@ class FakePage : public ttc_debug::mojom::Page {
   void OnUpdate(
       ttc_debug::mojom::SnapshotPtr snapshot,
       uint64_t first_event_index,
-      std::vector<ttc_debug::mojom::TimelineEventPtr> new_events) override {
-    updates.push_back({first_event_index, new_events.size()});
+      std::vector<ttc_debug::mojom::TimelineEventPtr> new_events,
+      std::vector<ttc_debug::mojom::IssuePtr> changed_issues) override {
+    updates.push_back(
+        {first_event_index, new_events.size(), std::move(changed_issues)});
   }
 
   int session_changes = 0;
@@ -109,6 +112,7 @@ TEST_F(TtcDebugPageHandlerTest, RequestStateWithoutSession) {
   ASSERT_TRUE(state->snapshot);
   EXPECT_FALSE(state->snapshot->has_session);
   EXPECT_TRUE(state->events.empty());
+  EXPECT_TRUE(state->issues.empty());
 }
 
 TEST_F(TtcDebugPageHandlerTest, RequestStateSendsFullState) {
@@ -132,6 +136,8 @@ TEST_F(TtcDebugPageHandlerTest, RequestStateSendsFullState) {
       state->events, [](const auto& event) { return event->kind == "error"; });
   ASSERT_NE(error, state->events.end());
   EXPECT_EQ((*error)->label, "boom");
+  EXPECT_EQ(state->issues.size(), session->issues().size());
+  EXPECT_FALSE(state->issues.empty());
 }
 
 // The handler passes the session's event index through, so that the page can
@@ -158,8 +164,62 @@ TEST_F(TtcDebugPageHandlerTest, UpdatesCarryTheirFirstEventIndex) {
   EXPECT_EQ(next, session->events().size());
 }
 
+// The handler passes the session's changed issues through, so that the page
+// learns of problems raised after it fetched the state.
+TEST_F(TtcDebugPageHandlerTest, UpdatesCarryChangedIssues) {
+  TtcDebugSession* session = service_.BeginSession(/*journal=*/nullptr);
+  CreateHandler();
+
+  session->OnError("boom");
+  FlushUpdates();
+
+  ASSERT_EQ(session->issues().size(), 1u);
+  auto with_issue = std::ranges::find_if(
+      page_.updates, [](const FakePage::UpdateRecord& update) {
+        return !update.changed_issues.empty();
+      });
+  ASSERT_NE(with_issue, page_.updates.end());
+  ASSERT_EQ(with_issue->changed_issues.size(), 1u);
+  EXPECT_EQ(with_issue->changed_issues[0]->id, session->issues()[0].id);
+  EXPECT_EQ(with_issue->changed_issues[0]->title, "Session error: boom");
+}
+
 // Every field reaches the page, with the record's names for its states.
 TEST_F(TtcDebugPageHandlerTest, ConvertsEveryField) {
+  TtcDebugSession::Issue issue;
+  issue.id = 4;
+  issue.key = "page_context_blocked";
+  issue.severity = TtcDebugSession::IssueSeverity::kError;
+  issue.category = TtcDebugSession::IssueCategory::kPageContext;
+  issue.title = "Title";
+  issue.detail = "Detail";
+  issue.evidence = {{"key", "value"}};
+  issue.first_ms = 20;
+  issue.last_ms = 21;
+  issue.count = 2;
+  issue.turn_index = 1;
+  issue.tool_call_id = 3;
+  issue.resolved = true;
+  issue.resolved_ms = 22;
+  issue.text_dropped = true;
+  ttc_debug::mojom::IssuePtr problem = TtcDebugPageHandler::ToMojo(issue);
+  EXPECT_EQ(problem->id, 4);
+  EXPECT_EQ(problem->key, "page_context_blocked");
+  EXPECT_EQ(problem->severity, ttc_debug::mojom::IssueSeverity::kError);
+  EXPECT_EQ(problem->category, ttc_debug::mojom::IssueCategory::kPageContext);
+  EXPECT_EQ(problem->title, "Title");
+  EXPECT_EQ(problem->detail, "Detail");
+  ASSERT_EQ(problem->evidence.size(), 1u);
+  EXPECT_EQ(problem->evidence[0]->key, "key");
+  EXPECT_EQ(problem->evidence[0]->value, "value");
+  EXPECT_EQ(problem->first_ms, 20);
+  EXPECT_EQ(problem->last_ms, 21);
+  EXPECT_EQ(problem->count, 2);
+  EXPECT_EQ(problem->turn_index, 1);
+  EXPECT_EQ(problem->tool_call_id, 3);
+  EXPECT_EQ(problem->resolved_ms, 22);
+  EXPECT_TRUE(problem->text_dropped);
+
   TtcDebugSession::Snapshot snapshot;
   snapshot.now_ms = 30;
   snapshot.ended = true;
