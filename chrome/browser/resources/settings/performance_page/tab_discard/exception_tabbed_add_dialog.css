@@ -60,3 +60,10 @@ cr-tabs {
   padding-inline-start: var(--cr-dialog-body-padding-horizontal, 20px);
   padding-top: 20px;
 }
+
+:host-context([settings-refresh-2026]) {
+  #inputPage {
+    padding-inline-end: var(--cr-dialog-body-padding-horizontal, 24px);
+    padding-inline-start: var(--cr-dialog-body-padding-horizontal, 24px);
+  }
+}

@@ -34,3 +34,14 @@ cr-checkbox {
   padding: 7px var(--cr-dialog-body-padding-horizontal,
       var(--cr-section-padding));
 }
+
+:host-context([settings-refresh-2026]) {
+  #emptyText {
+    padding-inline-end: var(--cr-dialog-body-padding-horizontal, 24px);
+    padding-inline-start: var(--cr-dialog-body-padding-horizontal, 24px);
+  }
+
+  cr-checkbox {
+    padding: 7px var(--cr-dialog-body-padding-horizontal, 24px);
+  }
+}
