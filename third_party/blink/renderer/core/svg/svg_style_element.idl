@@ -28,9 +28,9 @@
 
 [Exposed=Window]
 interface SVGStyleElement : SVGElement {
-    attribute DOMString type;
-    attribute DOMString media;
-    [MeasureAs=SVGStyleElementTitle] attribute DOMString title;
+    [Reflect] attribute DOMString type;
+    [Reflect] attribute DOMString media;
+    [Reflect, MeasureAs=SVGStyleElementTitle] attribute DOMString title;
 
     // SVGStyleElement includes LinkStyle
     // https://drafts.csswg.org/cssom/#the-linkstyle-interface

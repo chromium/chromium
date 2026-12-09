@@ -54,24 +54,12 @@ const AtomicString& SVGStyleElement::type() const {
   return getAttribute(svg_names::kTypeAttr);
 }
 
-void SVGStyleElement::setType(const AtomicString& type) {
-  setAttribute(svg_names::kTypeAttr, type);
-}
-
 const AtomicString& SVGStyleElement::media() const {
-  return FastGetAttribute(svg_names::kMediaAttr);
-}
-
-void SVGStyleElement::setMedia(const AtomicString& media) {
-  setAttribute(svg_names::kMediaAttr, media);
+  return getAttribute(svg_names::kMediaAttr);
 }
 
 String SVGStyleElement::title() const {
-  return FastGetAttribute(svg_names::kTitleAttr);
-}
-
-void SVGStyleElement::setTitle(const AtomicString& title) {
-  setAttribute(svg_names::kTitleAttr, title);
+  return getAttribute(svg_names::kTitleAttr);
 }
 
 void SVGStyleElement::ParseAttribute(
@@ -141,6 +129,15 @@ void SVGStyleElement::NotifyLoadedSheetAndAllCriticalSubresources(
 void SVGStyleElement::DispatchPendingEvent() {
   DispatchEvent(*Event::Create(event_type_names::kError));
 }
+
+#if DCHECK_IS_ON()
+bool SVGStyleElement::IsAnimatableAttribute(const QualifiedName& name) const {
+  if (name == svg_names::kTypeAttr) {
+    return false;
+  }
+  return SVGElement::IsAnimatableAttribute(name);
+}
+#endif
 
 void SVGStyleElement::Trace(Visitor* visitor) const {
   StyleElement::Trace(visitor);

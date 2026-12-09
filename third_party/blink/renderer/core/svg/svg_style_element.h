@@ -43,15 +43,6 @@ class SVGStyleElement final : public SVGElement, public StyleElement {
   bool disabled() const;
   void setDisabled(bool);
 
-  const AtomicString& type() const override;
-  void setType(const AtomicString&);
-
-  const AtomicString& media() const override;
-  void setMedia(const AtomicString&);
-
-  String title() const override;
-  void setTitle(const AtomicString&);
-
   void DispatchPendingEvent();
 
   void Trace(Visitor*) const override;
@@ -75,6 +66,16 @@ class SVGStyleElement final : public SVGElement, public StyleElement {
   void SetToPendingState() override {
     StyleElement::SetToPendingState(GetDocument(), *this);
   }
+
+#if DCHECK_IS_ON()
+  bool IsAnimatableAttribute(const QualifiedName&) const override;
+#endif
+
+  // StyleElement:
+  const AtomicString& type() const override;
+  const AtomicString& media() const override;
+
+  String title() const override;
 
   bool IsSameObject(const Node& node) const override { return this == &node; }
 };
