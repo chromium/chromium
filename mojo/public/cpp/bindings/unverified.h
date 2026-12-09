@@ -21,9 +21,6 @@ namespace mojo {
 // `std::move(param).Extract(...)` before the underlying value can be accessed.
 // Destroying Unverified<T> without calling Extract() is explicitly allowed and
 // will deallocate T.
-//
-// TODO(crbug.com/570738039): Consider how we treat Unverified shared memory
-// types like BigBuffer which can change post-validation.
 template <typename T>
 class Unverified final {
   static_assert(std::is_object_v<T> && !std::is_array_v<T> &&

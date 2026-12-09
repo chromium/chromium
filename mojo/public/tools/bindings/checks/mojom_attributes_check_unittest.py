@@ -218,22 +218,20 @@ class MojoBindingsCheckTest(MojomParserTestCase):
     self._testValid(
       'a.mojom',
       """
-      module a;
-      interface Helper {};
-      struct S {
-        handle<platform> h;
-        pending_remote<Helper> r;
+      module mojo.test;
+      [Native]
+      enum NativeEnum;
+      interface Helper {
+        DoWork(handle<platform> h);
       };
-      union U {
-        handle<shared_buffer> buf;
-        pending_receiver<Helper> rcv;
+      struct S {
+        pending_remote<Helper> r;
       };
       interface Foo {
         Bar([Unverified] int32 a,
             [Unverified] S s,
-            [Unverified] U u,
-            [Unverified] array<handle<platform>> arr,
-            [Unverified] map<int32, pending_remote<Helper>> m) => (int32 b);
+            [Unverified] NativeEnum e,
+            handle<platform> direct_handle) => (int32 b);
       };
     """,
     )
@@ -267,6 +265,52 @@ class MojoBindingsCheckTest(MojomParserTestCase):
           r'attribute Unverified not allowed on handle parameter '
           r'UntypedHandleInterfaceForUnitTests\.Bar\.h',
         )
+
+  def testUnverifiedDisallowedOnNestedHandles(self):
+    contents = """
+      module a;
+      struct S { handle<platform> h; };
+      interface Foo {
+        Bar([Unverified] S p);
+      };
+    """
+    self._testThrows(
+      'a.mojom',
+      contents,
+      r'attribute Unverified not allowed on handle-containing parameter '
+      r'Foo\.Bar\.p',
+    )
+
+  def testUnverifiedDisallowedOnNativeStructs(self):
+    self._testThrows(
+      'native_top.mojom',
+      """
+      module mojo.test;
+      [Native]
+      struct TestNativeStructWithAttachmentsMojom;
+      interface Foo {
+        Bar([Unverified] TestNativeStructWithAttachmentsMojom s);
+      };
+    """,
+      r'attribute Unverified not allowed on \[Native\] struct parameter '
+      r'Foo\.Bar\.s',
+    )
+    self._testThrows(
+      'native_nested.mojom',
+      """
+      module mojo.test;
+      [Native]
+      struct TestNativeStructWithAttachmentsMojom;
+      struct Wrapper {
+        TestNativeStructWithAttachmentsMojom native_s;
+      };
+      interface Foo {
+        Bar([Unverified] Wrapper w);
+      };
+    """,
+      r'attribute Unverified not allowed on \[Native\] struct-containing '
+      r'parameter Foo\.Bar\.w',
+    )
 
   def testUnverifiedDisallowedOnInterfaceEndpoints(self):
     for endpoint_kind in (

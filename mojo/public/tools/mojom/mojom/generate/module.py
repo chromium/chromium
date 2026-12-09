@@ -2052,34 +2052,20 @@ def HasUninterruptableMethods(interface):
   return False
 
 
-def ContainsHandlesOrInterfaces(kind):
-  """Check if the kind contains any handles.
-
-  This check is recursive so it checks all struct fields, containers elements,
-  etc.
-
-  Args:
-    struct: {Kind} The kind to check.
-
-  Returns:
-    {bool}: True if the kind contains handles.
-  """
+def _ContainsKind(kind, predicate):
   # We remember the types we already checked to avoid infinite recursion when
   # checking recursive (or mutually recursive) types:
   checked = set()
 
   def Check(kind):
-    if kind.spec in checked:
+    key = kind.spec if kind.spec is not None else id(kind)
+    if key in checked:
       return False
-    checked.add(kind.spec)
-    if IsStructKind(kind):
-      return any(Check(field.kind) for field in kind.fields)
-    if IsUnionKind(kind):
-      return any(Check(field.kind) for field in kind.fields)
-    if IsAnyHandleKind(kind):
+    checked.add(key)
+    if predicate(kind):
       return True
-    if IsAnyInterfaceKind(kind):
-      return True
+    if IsStructKind(kind) or IsUnionKind(kind):
+      return any(Check(field.kind) for field in kind.fields)
     if IsArrayKind(kind):
       return Check(kind.kind)
     if IsMapKind(kind):
@@ -2087,6 +2073,51 @@ def ContainsHandlesOrInterfaces(kind):
     return False
 
   return Check(kind)
+
+
+def ContainsHandles(kind):
+  """Check if the kind contains any handles (excluding interface endpoints).
+
+  This check is recursive so it checks all struct fields, union fields,
+  container elements, etc.
+
+  Args:
+    kind: {Kind} The kind to check.
+
+  Returns:
+    {bool}: True if the kind contains any handles.
+  """
+  return _ContainsKind(kind, IsAnyHandleKind)
+
+
+def ContainsHandlesOrInterfaces(kind):
+  """Check if the kind contains any handles or interfaces.
+
+  This check is recursive so it checks all struct fields, containers elements,
+  etc.
+
+  Args:
+    kind: {Kind} The kind to check.
+
+  Returns:
+    {bool}: True if the kind contains handles or interfaces.
+  """
+  return _ContainsKind(kind, IsAnyHandleOrInterfaceKind)
+
+
+def ContainsNativeStructs(kind):
+  """Check if the kind contains any native-only structs.
+
+  This check is recursive so it checks all struct fields, union fields,
+  container elements, etc.
+
+  Args:
+    kind: {Kind} The kind to check.
+
+  Returns:
+    {bool}: True if the kind contains any native-only structs.
+  """
+  return _ContainsKind(kind, lambda k: IsStructKind(k) and k.native_only)
 
 
 def ContainsNativeTypes(kind):

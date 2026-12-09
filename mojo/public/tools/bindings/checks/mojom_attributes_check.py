@@ -227,12 +227,20 @@ class Check(check.Check):
         f"{interface.mojom_name}.{method.mojom_name}.{param.mojom_name} "
         f"must not specify a value",
       )
-    # TODO(crbug.com/570738039): Consider adding support for these, the reason
-    # for dropping support was (1) a lack of a clear need and (2) the work
-    # required to manage their memory. There isn't a reason why these can't be
-    # supported when passed outside a Union/Struct/container.
+    # Handles and [Native] structs (which may attach handles via C++
+    # IPC::ParamTraits) are disallowed both at the top level and recursively
+    # within structs/unions/containers as they contain unverifiable data that
+    # could be mistakenly treated as verified. Other interface endpoints like
+    # remotes and receivers are banned at the top level (as there would be no
+    # point) but allowed recursively as (while unverifiable) they are explicitly
+    # for IPC.
+    # Note: This scan won't catch fields already filtered out by [EnableIf] so
+    # there may be platform specific codegen failure here. Until we have at
+    # least one other consumer for the stripped metadata it's not worth adding.
     if module.IsAnyHandleKind(param.kind):
       disallowed_kind = "handle"
+    elif module.IsStructKind(param.kind) and param.kind.native_only:
+      disallowed_kind = "[Native] struct"
     elif module.IsPendingRemoteKind(param.kind):
       disallowed_kind = "pending_remote"
     elif module.IsPendingReceiverKind(param.kind):
@@ -241,6 +249,10 @@ class Check(check.Check):
       disallowed_kind = "pending_associated_remote"
     elif module.IsPendingAssociatedReceiverKind(param.kind):
       disallowed_kind = "pending_associated_receiver"
+    elif module.ContainsHandles(param.kind):
+      disallowed_kind = "handle-containing"
+    elif module.ContainsNativeStructs(param.kind):
+      disallowed_kind = "[Native] struct-containing"
     else:
       assert not module.IsAnyHandleOrInterfaceKind(param.kind)
       return
