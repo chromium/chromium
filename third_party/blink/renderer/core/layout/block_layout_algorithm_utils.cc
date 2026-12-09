@@ -241,43 +241,59 @@ LogicalStaticPosition::InlineEdge InlineStaticPositionEdge(
           .ResolvedJustifySelf(normal_value_behavior, justify_items_style)
           .GetUsedPosition();
 
-  switch (align_self) {
-    case ItemPosition::kEnd:
-    case ItemPosition::kFlowEnd:
-    case ItemPosition::kLastBaseline:
-    case ItemPosition::kRight: {
-      return should_swap_inline_axis ? LogicalStaticPosition::kInlineStart
-                                     : LogicalStaticPosition::kInlineEnd;
+  const LogicalStaticPosition::InlineEdge edge = [&]() {
+    switch (align_self) {
+      case ItemPosition::kEnd:
+      case ItemPosition::kFlowEnd:
+      case ItemPosition::kLastBaseline:
+        return LogicalStaticPosition::kInlineEnd;
+      case ItemPosition::kAnchorCenter:
+      case ItemPosition::kCenter:
+        return LogicalStaticPosition::kInlineCenter;
+      case ItemPosition::kBaseline:
+      case ItemPosition::kFlowStart:
+      case ItemPosition::kStart:
+      case ItemPosition::kStretch:
+        return LogicalStaticPosition::kInlineStart;
+      case ItemPosition::kLeft:
+        return parent_writing_direction.IsLtr()
+                   ? LogicalStaticPosition::kInlineStart
+                   : LogicalStaticPosition::kInlineEnd;
+      case ItemPosition::kRight:
+        return parent_writing_direction.IsRtl()
+                   ? LogicalStaticPosition::kInlineStart
+                   : LogicalStaticPosition::kInlineEnd;
+      case ItemPosition::kSelfEnd:
+      case ItemPosition::kSelfStart: {
+        LogicalToLogical<LogicalStaticPosition::InlineEdge> logical(
+            oof_node.Style().GetWritingDirection(), parent_writing_direction,
+            LogicalStaticPosition::kInlineStart,
+            LogicalStaticPosition::kInlineEnd,
+            LogicalStaticPosition::kInlineStart,
+            LogicalStaticPosition::kInlineEnd);
+        return (align_self == ItemPosition::kSelfStart) ? logical.InlineStart()
+                                                        : logical.InlineEnd();
+      }
+      case ItemPosition::kAuto:
+      case ItemPosition::kLegacy:
+      case ItemPosition::kNormal:
+      case ItemPosition::kFlexStart:
+      case ItemPosition::kFlexEnd:
+        NOTREACHED();
     }
-    case ItemPosition::kAnchorCenter:
-    case ItemPosition::kCenter:
-      return LogicalStaticPosition::kInlineCenter;
-    case ItemPosition::kBaseline:
-    case ItemPosition::kFlowStart:
-    case ItemPosition::kLeft:
-    case ItemPosition::kStart:
-    case ItemPosition::kStretch: {
-      return should_swap_inline_axis ? LogicalStaticPosition::kInlineEnd
-                                     : LogicalStaticPosition::kInlineStart;
+  }();
+
+  if (should_swap_inline_axis) {
+    switch (edge) {
+      case LogicalStaticPosition::kInlineStart:
+        return LogicalStaticPosition::kInlineEnd;
+      case LogicalStaticPosition::kInlineCenter:
+        return LogicalStaticPosition::kInlineCenter;
+      case LogicalStaticPosition::kInlineEnd:
+        return LogicalStaticPosition::kInlineStart;
     }
-    case ItemPosition::kSelfEnd:
-    case ItemPosition::kSelfStart: {
-      LogicalToLogical<LogicalStaticPosition::InlineEdge> logical(
-          oof_node.Style().GetWritingDirection(), parent_writing_direction,
-          LogicalStaticPosition::kInlineStart,
-          LogicalStaticPosition::kInlineEnd,
-          LogicalStaticPosition::kInlineStart,
-          LogicalStaticPosition::kInlineEnd);
-      return (align_self == ItemPosition::kSelfStart) ? logical.InlineStart()
-                                                      : logical.InlineEnd();
-    }
-    case ItemPosition::kAuto:
-    case ItemPosition::kLegacy:
-    case ItemPosition::kNormal:
-    case ItemPosition::kFlexStart:
-    case ItemPosition::kFlexEnd:
-      NOTREACHED();
   }
+  return edge;
 }
 
 LogicalStaticPosition::BlockEdge BlockStaticPositionEdge(
