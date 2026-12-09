@@ -16,13 +16,37 @@
 #include "components/strings/grit/components_strings.h"
 #include "content/public/browser/web_contents.h"
 #include "ui/base/l10n/l10n_util.h"
+#include "ui/gfx/geometry/rounded_corners_f.h"
 #include "ui/views/view_utils.h"
+#include "ui/views/window/client_view.h"
 
 #if BUILDFLAG(IS_LINUX)
 #include "chrome/browser/ui/views/picture_in_picture/document_pip_frame_view_linux.h"
 #include "ui/aura/window_tree_host_platform.h"
 #include "ui/platform_window/platform_window.h"  // nogncheck
 #endif
+
+namespace {
+
+class DocumentPipClientView : public views::ClientView {
+ public:
+  DocumentPipClientView(views::Widget* widget,
+                        DocumentPipContentsView* contents_view)
+      : views::ClientView(widget, contents_view),
+        pip_contents_view_(contents_view) {}
+
+  void UpdateWindowRoundedCorners(
+      const gfx::RoundedCornersF& window_radii) override {
+    const gfx::RoundedCornersF bottom_radii(0, 0, window_radii.lower_right(),
+                                            window_radii.lower_left());
+    pip_contents_view_->SetCornerRadii(bottom_radii);
+  }
+
+ private:
+  const raw_ptr<DocumentPipContentsView> pip_contents_view_;
+};
+
+}  // namespace
 
 DocumentPipWidgetDelegate::DocumentPipWidgetDelegate(
     DocumentPipHost* host,
@@ -75,6 +99,16 @@ std::u16string DocumentPipWidgetDelegate::GetAccessibleWindowTitle() const {
     title = l10n_util::GetStringUTF16(IDS_DEFAULT_TAB_TITLE);
   }
   return AnnotateAccessibleWindowTitleForProfile(title, *host_->GetProfile());
+}
+
+views::ClientView* DocumentPipWidgetDelegate::CreateClientView(
+    views::Widget* widget) {
+  DocumentPipContentsView* const contents_view = GetDocumentPipContentsView();
+  // Hand ownership of the contents view to the ClientView, which adopts it in
+  // ViewHierarchyChanged().
+  views::View* const transferred = TransferOwnershipOfContentsView();
+  CHECK_EQ(transferred, contents_view);
+  return new DocumentPipClientView(widget, contents_view);
 }
 
 std::unique_ptr<views::FrameView> DocumentPipWidgetDelegate::CreateFrameView(

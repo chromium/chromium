@@ -43,7 +43,7 @@ class BrowserFrameViewLinuxNative : public BrowserFrameViewLinux {
 
  protected:
   // BrowserFrameViewLinux:
-  float GetRestoredCornerRadiusDip() const override;
+  gfx::RoundedCornersF GetRestoredCornerRadiiDip() const override;
   void PaintRestoredFrameBorder(gfx::Canvas* canvas) const override;
 
  private:

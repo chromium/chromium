@@ -7,6 +7,7 @@
 #include "base/check_deref.h"
 #include "base/functional/bind.h"
 #include "base/i18n/rtl.h"
+#include "chrome/browser/picture_in_picture/auto_pip_setting_overlay_view.h"
 #include "chrome/browser/themes/theme_properties.h"
 #include "chrome/browser/themes/theme_service.h"
 #include "chrome/browser/themes/theme_service_aura_linux.h"
@@ -19,6 +20,7 @@
 #include "ui/base/metadata/metadata_impl_macros.h"
 #include "ui/base/theme_provider.h"
 #include "ui/color/color_provider.h"
+#include "ui/compositor/layer.h"
 #include "ui/gfx/canvas.h"
 #include "ui/gfx/geometry/insets_f.h"
 #include "ui/gfx/geometry/rect_f.h"
@@ -71,6 +73,7 @@ void DocumentPipFrameViewLinux::UpdateFrameProvider() {
 void DocumentPipFrameViewLinux::OnThemeChanged() {
   UpdateFrameProvider();
   DocumentPipFrameView::OnThemeChanged();
+  UpdateWindowRoundedCorners();
   InvalidateLayout();
 }
 
@@ -97,13 +100,8 @@ SkRRect DocumentPipFrameViewLinux::GetRestoredClipRegion() const {
       supports_client_frame_shadow_
           ? gfx::InsetsF(RestoredMirroredFrameBorderInsets())
           : gfx::InsetsF();
-  const float radius = window_frame_provider_
-                           ? window_frame_provider_->GetTopCornerRadiusDip()
-                           : ChromeLayoutProvider::Get()->GetCornerRadiusMetric(
-                                 views::Emphasis::kHigh);
-  return views::GetRestoredClipRegion(
-      gfx::RectF(GetLocalBounds()), border,
-      gfx::RoundedCornersF(radius, radius, 0, 0));
+  return views::GetRestoredClipRegion(gfx::RectF(GetLocalBounds()), border,
+                                      GetCornerRadiiDip());
 }
 
 gfx::Rect DocumentPipFrameViewLinux::GetNonDecoratedClientAreaBoundsInScreen()
@@ -115,12 +113,30 @@ gfx::Rect DocumentPipFrameViewLinux::GetNonDecoratedClientAreaBoundsInScreen()
   return bounds;
 }
 
+void DocumentPipFrameViewLinux::UpdateWindowRoundedCorners() {
+  auto* const widget = GetWidget();
+  if (!widget || !widget->client_view() ||
+      !widget->client_view()->GetWidget()) {
+    return;
+  }
+  const gfx::RoundedCornersF radii =
+      (widget->IsMaximized() || widget->IsFullscreen()) ? gfx::RoundedCornersF()
+                                                        : GetCornerRadiiDip();
+  if (auto* overlay = auto_pip_setting_overlay()) {
+    overlay->layer()->SetRoundedCornerRadius(
+        gfx::RoundedCornersF(0, 0, radii.lower_right(), radii.lower_left()));
+    overlay->layer()->SetIsFastRoundedCorner(true);
+  }
+  widget->client_view()->UpdateWindowRoundedCorners(radii);
+}
+
 void DocumentPipFrameViewLinux::SetTiled(bool tiled) {
   if (tiled_ == tiled) {
     return;
   }
   tiled_ = tiled;
   UpdateFrameProvider();
+  UpdateWindowRoundedCorners();
   InvalidateLayout();
   SchedulePaint();
 }
@@ -168,6 +184,18 @@ gfx::Insets DocumentPipFrameViewLinux::FrameBorderInsets() const {
 
 gfx::Insets DocumentPipFrameViewLinux::ResizeBorderInsets() const {
   return FrameBorderInsets();
+}
+
+gfx::RoundedCornersF DocumentPipFrameViewLinux::GetCornerRadiiDip() const {
+  if (window_frame_provider_) {
+    return window_frame_provider_->GetCornerRadiiDip();
+  }
+  if (tiled_) {
+    return gfx::RoundedCornersF();
+  }
+  const float radius = ChromeLayoutProvider::Get()->GetCornerRadiusMetric(
+      views::Emphasis::kHigh);
+  return gfx::RoundedCornersF(radius, radius, 0, 0);
 }
 
 BEGIN_METADATA(DocumentPipFrameViewLinux)

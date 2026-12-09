@@ -91,9 +91,12 @@ gfx::ShadowValues NativeFrameViewLayoutLinux::GetShadowValues(
 }
 
 gfx::RoundedCornersF NativeFrameViewLayoutLinux::GetCornerRadii() const {
+  if (!supports_client_frame_shadow() || tiled()) {
+    return gfx::RoundedCornersF();
+  }
   auto* frame_provider = GetFrameProvider();
-  float radius = frame_provider ? frame_provider->GetTopCornerRadiusDip() : 0;
-  return gfx::RoundedCornersF(radius, radius, 0, 0);
+  return frame_provider ? frame_provider->GetCornerRadiiDip()
+                        : gfx::RoundedCornersF();
 }
 
 FrameViewLayoutLinux::ButtonLayoutParams

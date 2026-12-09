@@ -193,6 +193,10 @@ class DocumentPipFrameView : public views::FrameView,
     return top_bar_container_view_;
   }
 
+  AutoPipSettingOverlayView* auto_pip_setting_overlay() {
+    return auto_pip_setting_overlay_;
+  }
+
  private:
   friend class DocumentPipFrameViewTest;
   friend class DocumentPipFrameViewTestApi;

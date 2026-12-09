@@ -61,14 +61,20 @@ BrowserLayoutParams BrowserFrameViewLinuxNative::GetBrowserLayoutParams()
 void BrowserFrameViewLinuxNative::OnThemeChanged() {
   cache_ = std::nullopt;
   BrowserFrameViewLinux::OnThemeChanged();
+  UpdateWindowRoundedCorners();
   InvalidateLayout();
   if (GetBrowserView()) {
     GetBrowserView()->InvalidateLayout();
   }
 }
 
-float BrowserFrameViewLinuxNative::GetRestoredCornerRadiusDip() const {
-  return layout_->GetFrameProvider()->GetTopCornerRadiusDip();
+gfx::RoundedCornersF BrowserFrameViewLinuxNative::GetRestoredCornerRadiiDip()
+    const {
+  if (IsTiled() || !UseCustomFrame() ||
+      !views::Widget::IsWindowCompositingSupported()) {
+    return gfx::RoundedCornersF();
+  }
+  return layout_->GetFrameProvider()->GetCornerRadiiDip();
 }
 
 void BrowserFrameViewLinuxNative::PaintRestoredFrameBorder(

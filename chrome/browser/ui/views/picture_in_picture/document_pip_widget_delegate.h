@@ -17,6 +17,7 @@ class WebContents;
 }  // namespace content
 
 namespace views {
+class ClientView;
 class FrameView;
 class Widget;
 }  // namespace views
@@ -49,6 +50,7 @@ class DocumentPipWidgetDelegate : public views::WidgetDelegate {
   // views::WidgetDelegate:
   std::u16string GetWindowTitle() const override;
   std::u16string GetAccessibleWindowTitle() const override;
+  views::ClientView* CreateClientView(views::Widget* widget) override;
   std::unique_ptr<views::FrameView> CreateFrameView(
       views::Widget* widget) override;
   void OnWindowBeginUserBoundsChange() override;

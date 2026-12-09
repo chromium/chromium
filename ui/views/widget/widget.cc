@@ -677,11 +677,9 @@ void Widget::Init(InitParams params) {
       saved_show_state_ = ui::mojom::WindowShowState::kMinimized;
     }
 
-#if BUILDFLAG(IS_CHROMEOS)
-    // In ChromeOS, rounding window can involve rounding its client view and the
-    // contents. Therefore, wait till the contents are set.
-    // Since on ChromeOS, window can be square or rounded based on the window
-    // state, wait till window is maximized or minimized.
+#if BUILDFLAG(IS_CHROMEOS) || BUILDFLAG(IS_LINUX)
+    // Rounding a window can involve rounding its client view and contents, so
+    // wait until contents are set and initial window state is applied.
     non_client_view_->frame_view()->UpdateWindowRoundedCorners();
 #endif
   } else if (delegate) {

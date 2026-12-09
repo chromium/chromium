@@ -36,9 +36,11 @@ class PictureInPictureBrowserFrameViewLinux
   gfx::Insets RestoredMirroredFrameBorderInsets() const override;
   gfx::Insets GetInputInsets() const override;
   SkRRect GetRestoredClipRegion() const override;
+  gfx::RoundedCornersF GetWindowRoundedCorners() const override;
 
   // views::FrameView:
   gfx::Rect GetNonDecoratedClientAreaBoundsInScreen() const override;
+  void UpdateWindowRoundedCorners() override;
 
   // PictureInPictureBrowserFrameView:
   gfx::Rect GetHitRegion() const override;
@@ -66,6 +68,9 @@ class PictureInPictureBrowserFrameViewLinux
   // Returns whether the frame border and shadow are drawn, which is the case
   // unless the window is maximized or fullscreen.
   bool IsShowingFrame() const;
+
+  // Returns the corner radii for a restored window in DIPs.
+  gfx::RoundedCornersF GetRestoredCornerRadiiDip() const;
 
   // Used to draw window frame borders and shadow on Linux when GTK theme is
   // enabled, for restored and maximized/fullscreen states respectively.

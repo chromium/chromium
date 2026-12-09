@@ -58,10 +58,8 @@ SkRRect BrowserFrameViewLinux::GetRestoredClipRegion() const {
       ShouldDrawRestoredFrameShadow()
           ? gfx::InsetsF(layout_->RestoredMirroredFrameBorderInsets())
           : gfx::InsetsF();
-  float radius = GetRestoredCornerRadiusDip();
-  return views::GetRestoredClipRegion(
-      gfx::RectF(GetLocalBounds()), border,
-      gfx::RoundedCornersF(radius, radius, 0, 0));
+  return views::GetRestoredClipRegion(gfx::RectF(GetLocalBounds()), border,
+                                      GetRestoredCornerRadiiDip());
 }
 
 // static
@@ -137,7 +135,7 @@ int BrowserFrameViewLinux::NonClientHitTest(const gfx::Point& point) {
   return frame_component;
 }
 
-float BrowserFrameViewLinux::GetRestoredCornerRadiusDip() const {
+gfx::RoundedCornersF BrowserFrameViewLinux::GetRestoredCornerRadiiDip() const {
 #if BUILDFLAG(IS_LINUX)
   const bool tiled = browser_widget()->tiled();
 #else
@@ -145,10 +143,11 @@ float BrowserFrameViewLinux::GetRestoredCornerRadiusDip() const {
 #endif
   if (tiled || !UseCustomFrame() ||
       !views::Widget::IsWindowCompositingSupported()) {
-    return 0;
+    return gfx::RoundedCornersF();
   }
-  return ChromeLayoutProvider::Get()->GetCornerRadiusMetric(
+  const float radius = ChromeLayoutProvider::Get()->GetCornerRadiusMetric(
       views::Emphasis::kHigh);
+  return gfx::RoundedCornersF(radius, radius, 0, 0);
 }
 
 int BrowserFrameViewLinux::GetTranslucentTopAreaHeight() const {
@@ -245,10 +244,18 @@ BrowserFrameViewLinux::GetCaptionButtonBounds() const {
 gfx::RoundedCornersF BrowserFrameViewLinux::GetWindowRoundedCorners() const {
   if (auto* const widget = GetWidget();
       widget && !widget->IsFullscreen() && !widget->IsMaximized()) {
-    const float radius_dip = GetRestoredCornerRadiusDip();
-    return gfx::RoundedCornersF(radius_dip, radius_dip, 0, 0);
+    return GetRestoredCornerRadiiDip();
   }
   return gfx::RoundedCornersF();
+}
+
+void BrowserFrameViewLinux::UpdateWindowRoundedCorners() {
+  auto* const widget = GetWidget();
+  if (!widget || !widget->client_view() ||
+      !widget->client_view()->GetWidget()) {
+    return;
+  }
+  widget->client_view()->UpdateWindowRoundedCorners(GetWindowRoundedCorners());
 }
 
 BEGIN_METADATA(BrowserFrameViewLinux)

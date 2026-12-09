@@ -7,12 +7,15 @@
 #include <utility>
 
 #include "base/functional/bind.h"
+#include "base/i18n/rtl.h"
 #include "chrome/browser/picture_in_picture/picture_in_picture_window_manager_uma_helper.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/ui/views/frame/scrim_view.h"
 #include "content/public/browser/web_contents.h"
 #include "ui/base/metadata/metadata_impl_macros.h"
 #include "ui/compositor/compositor.h"
+#include "ui/gfx/geometry/rounded_corners_f.h"
+#include "ui/views/controls/native/native_view_host.h"
 #include "ui/views/widget/widget.h"
 
 DocumentPipContentsView::DocumentPipContentsView(
@@ -27,6 +30,18 @@ DocumentPipContentsView::~DocumentPipContentsView() = default;
 
 void DocumentPipContentsView::SetDialogScrimVisible(bool visible) {
   dialog_scrim_->SetVisible(visible);
+}
+
+void DocumentPipContentsView::SetCornerRadii(
+    const gfx::RoundedCornersF& radii) {
+  // `radii` is in physical corner order, but NativeViewHost mirrors the radii
+  // in RTL, so pre-mirror them to keep the clip aligned with the scrim layer.
+  holder()->SetNativeViewCornerRadii(
+      base::i18n::IsRTL()
+          ? gfx::RoundedCornersF(radii.upper_right(), radii.upper_left(),
+                                 radii.lower_left(), radii.lower_right())
+          : radii);
+  dialog_scrim_->SetRoundedCorners(radii);
 }
 
 void DocumentPipContentsView::OnBoundsChanged(

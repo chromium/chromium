@@ -319,6 +319,8 @@ void DesktopWindowTreeHostLinux::UpdateFrameRegions() {
     return;
   }
 
+  frame_view_linux->UpdateWindowRoundedCorners();
+
   auto* window = platform_window();
   if (window->GetPlatformWindowState() == ui::PlatformWindowState::kMinimized) {
     return;

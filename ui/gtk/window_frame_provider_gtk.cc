@@ -25,7 +25,7 @@ namespace {
 // window decorations larger than this, they will be clipped.
 constexpr int kMaxFrameSizeDip = 64;
 
-// The maximum reasonable radius of the frame top corners in DIPs.  If this
+// The maximum reasonable radius of the frame corners in DIPs.  If this
 // limit is exceeded, the corners will be drawn correctly, but the compositor
 // will get an incorrect hint as to which pixels are fully opaque.
 constexpr int kMaxCornerRadiusDip = 32;
@@ -60,13 +60,6 @@ GtkCssContext DecorationContext(bool solid_frame,
   if (!focused) {
     gtk_style_context_set_state(context, GTK_STATE_FLAG_BACKDROP);
   }
-
-  // The web contents is rendered after the frame border, so remove bottom
-  // rounded corners otherwise their borders would get covered up.
-  ApplyCssToContext(context, R"(* {
-    border-bottom-left-radius: 0;
-    border-bottom-right-radius: 0;
-  })");
 
   return context;
 }
@@ -130,36 +123,79 @@ SkBitmap PaintHeaderbar(const gfx::Size& size,
   return PaintBitmap(size, tabstrip_bounds_dip, context, scale);
 }
 
-int ComputeTopCornerRadius(ui::FrameType type, bool tiled, bool maximized) {
-  // In GTK4, there's no way to directly obtain CSS values for a context, so we
-  // need to experimentally determine the corner radius by rendering a sample.
-  // Additionally, in GTK4, the headerbar corners get clipped by the window
-  // rather than the headerbar having its own rounded corners.
-  auto context = GtkCheckVersion(4)
-                     ? DecorationContext(false, tiled, maximized, false)
-                     : HeaderContext(type, false, tiled, maximized, false);
-  ApplyCssToContext(context, R"(window, headerbar {
+int ComputeCornerRadius(GtkCssContext context, SkRRect::Corner corner) {
+  std::string css = R"(* {
     background-image: none;
     background-color: black;
     box-shadow: none;
     border: none;
-    border-bottom-left-radius: 0;
-    border-bottom-right-radius: 0;
-    border-top-right-radius: 0;
-  })");
-  gfx::Size size_dip{kMaxCornerRadiusDip, kMaxCornerRadiusDip};
-  auto bitmap =
-      GtkCheckVersion(4)
-          ? PaintBitmap(size_dip, {{0, 0}, gfx::SizeF(size_dip)}, context, 1)
-          : PaintHeaderbar(size_dip, context, 1);
+    outline-style: none;
+    outline-width: 0;
+    padding: 0;
+    margin: 0;
+    opacity: 1;
+  )";
+  if (corner != SkRRect::kUpperLeft_Corner) {
+    css += "border-top-left-radius: 0;";
+  }
+  if (corner != SkRRect::kUpperRight_Corner) {
+    css += "border-top-right-radius: 0;";
+  }
+  if (corner != SkRRect::kLowerRight_Corner) {
+    css += "border-bottom-right-radius: 0;";
+  }
+  if (corner != SkRRect::kLowerLeft_Corner) {
+    css += "border-bottom-left-radius: 0;";
+  }
+  css += "}";
+  ApplyCssToContext(context, css);
+
+  constexpr gfx::Size kSizeDip{kMaxCornerRadiusDip, kMaxCornerRadiusDip};
+  const auto bitmap =
+      PaintBitmap(kSizeDip, {{0, 0}, gfx::SizeF(kSizeDip)}, context, 1);
   CHECK_EQ(bitmap.width(), bitmap.height(), base::NotFatalUntil::M163);
-  for (int i = 0; i < bitmap.width(); ++i) {
-    if (SkColorGetA(bitmap.getColor(0, i)) == 255 &&
-        SkColorGetA(bitmap.getColor(i, 0)) == 255) {
+  const int size = bitmap.width();
+  const bool left = corner == SkRRect::kUpperLeft_Corner ||
+                    corner == SkRRect::kLowerLeft_Corner;
+  const bool upper = corner == SkRRect::kUpperLeft_Corner ||
+                     corner == SkRRect::kUpperRight_Corner;
+  const int edge_x = left ? 0 : size - 1;
+  const int edge_y = upper ? 0 : size - 1;
+  for (int i = 0; i < size; ++i) {
+    const int x = left ? i : size - 1 - i;
+    const int y = upper ? i : size - 1 - i;
+    if (SkColorGetA(bitmap.getColor(edge_x, y)) == 255 &&
+        SkColorGetA(bitmap.getColor(x, edge_y)) == 255) {
       return i;
     }
   }
-  return bitmap.width();
+  return size;
+}
+
+gfx::RoundedCornersF ComputeCornerRadii(ui::FrameType type,
+                                        bool solid_frame,
+                                        bool tiled,
+                                        bool maximized) {
+  if (solid_frame || tiled || maximized) {
+    return gfx::RoundedCornersF();
+  }
+  // In GTK4, there is no way to directly obtain CSS values for a context, so
+  // the corner radii are determined experimentally by rendering samples.
+  // Additionally, in GTK4 the headerbar corners get clipped by the window
+  // rather than the headerbar having its own rounded corners.
+  auto make_upper_context = [&]() {
+    return GtkCheckVersion(4)
+               ? DecorationContext(false, tiled, maximized, false)
+               : HeaderContext(type, false, tiled, maximized, false);
+  };
+  auto make_lower_context = [&]() {
+    return DecorationContext(false, tiled, maximized, false);
+  };
+  return gfx::RoundedCornersF(
+      ComputeCornerRadius(make_upper_context(), SkRRect::kUpperLeft_Corner),
+      ComputeCornerRadius(make_upper_context(), SkRRect::kUpperRight_Corner),
+      ComputeCornerRadius(make_lower_context(), SkRRect::kLowerRight_Corner),
+      ComputeCornerRadius(make_lower_context(), SkRRect::kLowerLeft_Corner));
 }
 
 // Returns true iff any part of the header is transparent (even a single pixel).
@@ -225,11 +261,12 @@ WindowFrameProviderGtk::WindowFrameProviderGtk(ui::FrameType type,
 
 WindowFrameProviderGtk::~WindowFrameProviderGtk() = default;
 
-int WindowFrameProviderGtk::GetTopCornerRadiusDip() {
-  if (!top_corner_radius_dip_.has_value()) {
-    top_corner_radius_dip_ = ComputeTopCornerRadius(type_, tiled_, maximized_);
+gfx::RoundedCornersF WindowFrameProviderGtk::GetCornerRadiiDip() {
+  if (!corner_radii_dip_.has_value()) {
+    corner_radii_dip_ =
+        ComputeCornerRadii(type_, solid_frame_, tiled_, maximized_);
   }
-  return *top_corner_radius_dip_;
+  return *corner_radii_dip_;
 }
 
 bool WindowFrameProviderGtk::IsTopFrameTranslucent() {
@@ -400,8 +437,10 @@ void WindowFrameProviderGtk::PaintWindowFrame(gfx::Canvas* canvas,
     gfx::RectF bounds_px =
         gfx::RectF(client_bounds_px.x(), client_bounds_px.y(), header.width(),
                    header.height());
-    float radius_px = scale * GetTopCornerRadiusDip();
-    SkVector radii[4]{{radius_px, radius_px}, {radius_px, radius_px}, {}, {}};
+    const gfx::RoundedCornersF radii_dip = GetCornerRadiiDip();
+    const float ul = scale * radii_dip.upper_left();
+    const float ur = scale * radii_dip.upper_right();
+    SkVector radii[4]{{ul, ul}, {ur, ur}, {}, {}};
     SkRRect clip;
     clip.setRectRadii(gfx::RectFToSkRect(bounds_px), radii);
     canvas->sk_canvas()->clipRRect(clip, SkClipOp::kIntersect, true);
@@ -424,14 +463,24 @@ WindowFrameProviderGtk::Asset& WindowFrameProviderGtk::GetOrCreateAsset(
                              2 * kMaxFrameSizeDip, 2 * kMaxFrameSizeDip);
   auto focused_context =
       DecorationContext(solid_frame_, tiled_, maximized_, true);
+  auto unfocused_context =
+      DecorationContext(solid_frame_, tiled_, maximized_, false);
+  if (!solid_frame_) {
+    // Clear the window background so anti-aliased rounded window contents
+    // composited over the frame corners do not blend with the GTK background
+    // color. Outer box-shadow and border rendering remain intact.
+    constexpr char kTransparentBackgroundCss[] =
+        "* { background-color: transparent; background-image: none; }";
+    ApplyCssToContext(focused_context, kTransparentBackgroundCss);
+    ApplyCssToContext(unfocused_context, kTransparentBackgroundCss);
+  }
   frame_bounds_dip.Inset(-GtkStyleContextGetPadding(focused_context));
   frame_bounds_dip.Inset(-GtkStyleContextGetBorder(focused_context));
   gfx::Size bitmap_size(BitmapSizePx(asset), BitmapSizePx(asset));
   asset.focused_bitmap = PaintBitmap(bitmap_size, gfx::RectF(frame_bounds_dip),
                                      focused_context, scale);
   asset.unfocused_bitmap = PaintBitmap(
-      bitmap_size, gfx::RectF(frame_bounds_dip),
-      DecorationContext(solid_frame_, tiled_, maximized_, false), scale);
+      bitmap_size, gfx::RectF(frame_bounds_dip), unfocused_context, scale);
 
   return asset;
 }
@@ -447,7 +496,7 @@ void WindowFrameProviderGtk::OnThemeChanged(GtkSettings* settings,
                                             GtkParamSpec* param) {
   assets_.clear();
   frame_thickness_dip_ = std::nullopt;
-  top_corner_radius_dip_ = std::nullopt;
+  corner_radii_dip_ = std::nullopt;
   top_frame_is_translucent_ = std::nullopt;
   top_area_min_height_dip_ = std::nullopt;
   top_area_padding_dip_ = std::nullopt;

@@ -1398,6 +1398,7 @@ source_set("contents_web_view") {
     "//ui/views/controls/webview",
   ]
   deps = [
+    ":multi_contents_background_view",
     ":safe_invoke",
     ":web_contents_close_handler",
     "//chrome/browser/ui/color:color_headers",
@@ -1634,7 +1635,11 @@ source_set("contents_border_controller_impl") {
 
 source_set("multi_contents_background_view") {
   public = [ "multi_contents_background_view.h" ]
-  public_deps = [ "//ui/views" ]
+  public_deps = [
+    "//base:i18n",
+    "//ui/gfx/geometry",
+    "//ui/views",
+  ]
 }
 
 source_set("multi_contents_background_view_impl") {
@@ -2255,10 +2260,12 @@ source_set("browser_tests") {
     ":browser_view_layout",
     ":browser_view_layout_delegate_impl",
     ":contents_separator",
+    ":contents_web_view",
     ":custom_corners_background",
     ":custom_floating_corner",
     ":horizontal_tab_strip_region_view",
     ":immersive_mode_controller_stub",
+    ":multi_contents_background_view",
     ":multi_contents_view",
     ":multi_contents_view_delegate",
     ":multi_contents_view_drop_target_controller",
@@ -3298,6 +3305,7 @@ source_set("contents_container_view_impl") {
     ":contents_container_outline",
     ":contents_separator",
     ":contents_web_view",
+    ":multi_contents_background_view",
     ":multi_contents_view_mini_toolbar",
     ":scrim_view",
     ":top_container_view",

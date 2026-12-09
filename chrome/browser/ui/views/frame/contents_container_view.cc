@@ -25,6 +25,7 @@
 #include "chrome/browser/ui/views/frame/contents_container_outline.h"
 #include "chrome/browser/ui/views/frame/contents_separator.h"
 #include "chrome/browser/ui/views/frame/contents_web_view.h"
+#include "chrome/browser/ui/views/frame/multi_contents_background_view.h"
 #include "chrome/browser/ui/views/frame/multi_contents_view_mini_toolbar.h"
 #include "chrome/browser/ui/views/frame/scrim_view.h"
 #include "chrome/browser/ui/views/frame/tab_modal_dialog_host.h"
@@ -226,13 +227,13 @@ void ContentsContainerView::UpdateBorderAndOverlay(bool is_in_split,
     }
   }
 
-#if BUILDFLAG(IS_CHROMEOS)
+#if BUILDFLAG(IS_CHROMEOS) || BUILDFLAG(IS_LINUX)
   if (split_changed) {
     // Ensures correct window rounded corners after updating contents rounded
     // corners in UpdateBorderRoundedCorners().
     GetWidget()->non_client_view()->frame_view()->UpdateWindowRoundedCorners();
   }
-#endif  //  BUILDFLAG(IS_CHROMEOS)
+#endif  // BUILDFLAG(IS_CHROMEOS) || BUILDFLAG(IS_LINUX)
 }
 
 void ContentsContainerView::SetBorderRoundedCornersFrom(
@@ -240,7 +241,7 @@ void ContentsContainerView::SetBorderRoundedCornersFrom(
   // Update devtools rounded corners. Note, devtools exists behind the contents
   // view so all devtools corners are rounded.
   devtools_web_view_->holder()->SetNativeViewCornerRadii(corner_radii);
-  devtools_scrim_view_->SetRoundedCorners(corner_radii);
+  devtools_scrim_view_->SetRoundedCorners(GetLayerRoundedCorners(corner_radii));
 
   const bool devtools_in_upper_left =
       devtools_web_view_->GetVisible() &&
@@ -277,7 +278,7 @@ void ContentsContainerView::SetBorderRoundedCornersFrom(
 
   contents_view_->SetBackgroundRadii(radii);
   contents_view_->holder()->SetNativeViewCornerRadii(radii);
-  contents_scrim_view_->SetRoundedCorners(corner_radii);
+  contents_scrim_view_->SetRoundedCorners(GetLayerRoundedCorners(corner_radii));
 
   if (new_tab_footer_view_) {
     new_tab_footer_view_->SetBackgroundRadii(content_lower_rounded_corners);

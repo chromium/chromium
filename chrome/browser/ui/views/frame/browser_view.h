@@ -717,6 +717,10 @@ class BrowserView : public BrowserWindow,
   views::CloseRequestResult OnWindowCloseRequested() override;
   int NonClientHitTest(const gfx::Point& point) override;
   gfx::Size GetMinimumSize() const override;
+#if BUILDFLAG(IS_LINUX)
+  void UpdateWindowRoundedCorners(
+      const gfx::RoundedCornersF& window_radii) override;
+#endif
 
   // infobars::InfoBarContainer::Delegate:
   void InfoBarContainerStateChanged(bool is_animating) override;

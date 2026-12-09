@@ -13,6 +13,7 @@
 #include "base/memory/weak_ptr.h"
 #include "chrome/browser/ui/status_bubble.h"
 #include "ui/gfx/geometry/rect.h"
+#include "ui/gfx/geometry/rounded_corners_f.h"
 #include "url/gurl.h"
 
 namespace base {
@@ -49,6 +50,10 @@ class StatusBubbleViews : public StatusBubble {
   ~StatusBubbleViews() override;
 
   views::View* base_view() { return base_view_; }
+
+  // Sets the corner radii of the contents beneath the bubble, in
+  // leading/trailing order, so the bubble can match a rounded bottom corner.
+  void SetContentsCornerRadii(const gfx::RoundedCornersF& radii);
 
   // Reposition the bubble's popup - as we are using a WS_POPUP for the bubble,
   // we have to manually position it when the browser window moves.
@@ -151,6 +156,7 @@ class StatusBubbleViews : public StatusBubble {
   std::unique_ptr<views::Widget> popup_;
 
   raw_ptr<views::View, AcrossTasksDanglingUntriaged> base_view_;
+  gfx::RoundedCornersF contents_corner_radii_;
   raw_ptr<StatusView, DanglingUntriaged> view_ = nullptr;
 
   // Manages the expansion of a status bubble to fit a long URL.

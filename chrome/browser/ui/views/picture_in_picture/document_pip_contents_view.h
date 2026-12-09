@@ -18,6 +18,7 @@ class WebContents;
 
 namespace gfx {
 class Rect;
+class RoundedCornersF;
 }  // namespace gfx
 
 class Profile;
@@ -46,6 +47,7 @@ class DocumentPipContentsView : public views::WebView {
   ~DocumentPipContentsView() override;
 
   void SetDialogScrimVisible(bool visible);
+  void SetCornerRadii(const gfx::RoundedCornersF& radii);
 
   ScrimView* dialog_scrim_for_testing() { return dialog_scrim_; }
 

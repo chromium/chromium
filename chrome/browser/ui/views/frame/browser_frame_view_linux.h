@@ -50,6 +50,9 @@ class BrowserFrameViewLinux : public OpaqueBrowserFrameView,
   bool CanMaximize() const override;
   bool CanMinimize() const override;
 
+  // views::FrameView:
+  void UpdateWindowRoundedCorners() override;
+
   // Gets the shadow metrics (radius, offset, and number of shadows).  This will
   // always return shadow values, even if shadows are not actually drawn.
   // `active` indicates if the shadow will be drawn on a focused browser window.
@@ -67,10 +70,10 @@ class BrowserFrameViewLinux : public OpaqueBrowserFrameView,
   // views::FrameView:
   int NonClientHitTest(const gfx::Point& point) override;
 
-  // Gets the radius of the top corners when the window is restored.  The
-  // returned value is in DIPs.  The result will be 0 if rounded corners are
-  // disabled (eg. if the compositor doesn't support translucency.)
-  virtual float GetRestoredCornerRadiusDip() const;
+  // Gets the corner radii when the window is restored. The returned values are
+  // in DIPs. The result will be empty if rounded corners are disabled (e.g. if
+  // the compositor doesn't support translucency).
+  virtual gfx::RoundedCornersF GetRestoredCornerRadiiDip() const;
 
  private:
   bool HasVisibleCaptionButtons(

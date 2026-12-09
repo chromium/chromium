@@ -19,13 +19,14 @@ MultiContentsBackgroundView::~MultiContentsBackgroundView() = default;
 
 void MultiContentsBackgroundView::SetRoundedCorners(
     const gfx::RoundedCornersF& radii) {
-  layer()->SetRoundedCornerRadius(radii);
+  radii_ = radii;
+  layer()->SetRoundedCornerRadius(GetUnderlayRoundedCorners(radii));
   layer()->SetIsFastRoundedCorner(!radii.IsEmpty());
 }
 
 const gfx::RoundedCornersF& MultiContentsBackgroundView::GetRoundedCorners()
     const {
-  return layer()->rounded_corner_radii();
+  return radii_;
 }
 
 void MultiContentsBackgroundView::OnThemeChanged() {

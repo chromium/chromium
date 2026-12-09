@@ -174,7 +174,9 @@ class TestFrameProvider : public ui::WindowFrameProvider {
   ~TestFrameProvider() override = default;
 
   // ui::WindowFrameProvider:
-  int GetTopCornerRadiusDip() override { return 0; }
+  gfx::RoundedCornersF GetCornerRadiiDip() override {
+    return gfx::RoundedCornersF();
+  }
   bool IsTopFrameTranslucent() override { return false; }
   gfx::Insets GetFrameThicknessDip() override { return frame_thickness_; }
   int GetTopAreaMinHeightDip() override { return top_area_min_height_; }

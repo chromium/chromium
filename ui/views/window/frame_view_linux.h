@@ -62,6 +62,7 @@ class VIEWS_EXPORT FrameViewLinux : public FrameView,
   bool IsWindowTitleVisible() const override;
   void UpdateWindowTitle() override;
   void SizeConstraintsChanged() override;
+  void UpdateWindowRoundedCorners() override;
 
   // View:
   void OnPaint(gfx::Canvas* canvas) override;

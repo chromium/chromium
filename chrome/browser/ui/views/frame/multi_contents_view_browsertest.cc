@@ -27,7 +27,9 @@
 #include "chrome/browser/ui/ui_features.h"
 #include "chrome/browser/ui/views/frame/browser_view.h"
 #include "chrome/browser/ui/views/frame/contents_separator.h"
+#include "chrome/browser/ui/views/frame/contents_web_view.h"
 #include "chrome/browser/ui/views/frame/custom_floating_corner.h"
+#include "chrome/browser/ui/views/frame/multi_contents_background_view.h"
 #include "chrome/browser/ui/views/frame/multi_contents_drop_target_view.h"
 #include "chrome/browser/ui/views/frame/multi_contents_view_delegate.h"
 #include "chrome/browser/ui/views/frame/multi_contents_view_drop_target_controller.h"
@@ -61,6 +63,7 @@
 #include "ui/base/dragdrop/os_exchange_data_provider.h"
 #include "ui/base/interaction/element_tracker.h"
 #include "ui/base/page_transition_types.h"
+#include "ui/compositor/layer.h"
 #include "ui/compositor/layer_tree_owner.h"
 #include "ui/gfx/geometry/size.h"
 #include "ui/views/controls/label.h"
@@ -1094,4 +1097,34 @@ IN_PROC_BROWSER_TEST_F(MultiContentsViewBrowserTest,
   ASSERT_EQ(browser()->tab_strip_model()->GetActiveTab(), nullptr);
   multi_contents_view()->delegate_for_testing()->ResizeWebContents(
       0.5, /*done_resizing=*/true);
+}
+
+// Background layers beneath the rounded web contents must not reach the
+// anti-aliased contents edge, or they bleed through as a light halo at
+// rounded corners.
+IN_PROC_BROWSER_TEST_F(MultiContentsViewBrowserTest,
+                       BackgroundLayersAvoidRoundedContentsEdge) {
+  const gfx::RoundedCornersF radii(0, 0, 12, 12);
+  multi_contents_view()->SetBackgroundRadii(radii);
+  EXPECT_EQ(multi_contents_view()->GetBackgroundRadii(), radii);
+
+  for (const ui::Layer* layer :
+       {multi_contents_view()->background_view_for_testing()->layer(),
+        multi_contents_view()->GetActiveContentsView()->layer()}) {
+    const gfx::RoundedCornersF& layer_radii = layer->rounded_corner_radii();
+    EXPECT_EQ(layer_radii.upper_left(), 0);
+    EXPECT_EQ(layer_radii.upper_right(), 0);
+    EXPECT_GT(layer_radii.lower_right(), radii.lower_right());
+    EXPECT_GT(layer_radii.lower_left(), radii.lower_left());
+  }
+
+  // In RTL, the leading/trailing radii map to physical layer corners.
+  base::i18n::ScopedRTLForTesting scoped_rtl(true);
+  multi_contents_view()->SetBackgroundRadii(gfx::RoundedCornersF(0, 0, 12, 0));
+  for (const ui::Layer* layer :
+       {multi_contents_view()->background_view_for_testing()->layer(),
+        multi_contents_view()->GetActiveContentsView()->layer()}) {
+    EXPECT_EQ(layer->rounded_corner_radii().lower_right(), 0);
+    EXPECT_GT(layer->rounded_corner_radii().lower_left(), 12);
+  }
 }

@@ -4873,6 +4873,38 @@ gfx::Size BrowserView::GetMinimumSize() const {
   return layout ? layout->GetMinimumSize(this) : gfx::Size();
 }
 
+#if BUILDFLAG(IS_LINUX)
+void BrowserView::UpdateWindowRoundedCorners(
+    const gfx::RoundedCornersF& window_radii) {
+  window_scrim_view_->SetRoundedCorners(window_radii);
+
+  const bool round_top = IsWindowControlsOverlayEnabled();
+  const gfx::Rect contents_bounds = multi_contents_view_->bounds();
+  const bool touches_bottom = contents_bounds.bottom() >= height();
+  const bool touches_leading = contents_bounds.x() <= 0;
+  const bool touches_trailing = contents_bounds.right() >= width();
+  const bool is_rtl = base::i18n::IsRTL();
+
+  // Express corners in leading/trailing order. NativeViewHostAura and
+  // GetLayerRoundedCorners() map them to physical corners in RTL.
+  const gfx::RoundedCornersF multi_contents_radii(
+      round_top && touches_leading
+          ? (is_rtl ? window_radii.upper_right() : window_radii.upper_left())
+          : 0,
+      round_top && touches_trailing
+          ? (is_rtl ? window_radii.upper_left() : window_radii.upper_right())
+          : 0,
+      touches_bottom && touches_trailing
+          ? (is_rtl ? window_radii.lower_left() : window_radii.lower_right())
+          : 0,
+      touches_bottom && touches_leading
+          ? (is_rtl ? window_radii.lower_right() : window_radii.lower_left())
+          : 0);
+
+  multi_contents_view_->SetBackgroundRadii(multi_contents_radii);
+}
+#endif
+
 ///////////////////////////////////////////////////////////////////////////////
 // BrowserView, views::View overrides:
 
@@ -4998,6 +5030,12 @@ void BrowserView::Layout(PassKey) {
 
   layout_deferred_while_invisible_ = false;
   last_laid_out_size_ = size();
+
+#if BUILDFLAG(IS_LINUX)
+  if (auto* const frame_view = GetFrameView()) {
+    frame_view->UpdateWindowRoundedCorners();
+  }
+#endif
 }
 
 void BrowserView::OnGestureEvent(ui::GestureEvent* event) {

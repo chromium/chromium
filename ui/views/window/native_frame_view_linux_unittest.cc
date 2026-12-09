@@ -5,25 +5,37 @@
 #include "ui/views/window/native_frame_view_linux.h"
 
 #include <memory>
+#include <optional>
 #include <utility>
 #include <vector>
 
 #include "base/functional/bind.h"
 #include "base/memory/raw_ptr.h"
+#include "base/memory/ref_counted.h"
+#include "base/memory/scoped_refptr.h"
+#include "base/memory/weak_ptr.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/skia/include/core/SkBitmap.h"
+#include "third_party/skia/include/core/SkRRect.h"
 #include "ui/gfx/canvas.h"
 #include "ui/gfx/geometry/insets.h"
 #include "ui/gfx/geometry/rect.h"
+#include "ui/gfx/geometry/rounded_corners_f.h"
 #include "ui/gfx/geometry/size.h"
 #include "ui/gfx/image/image_skia.h"
+#include "ui/linux/fake_linux_ui.h"
+#include "ui/linux/linux_ui.h"
 #include "ui/linux/nav_button_provider.h"
 #include "ui/linux/window_frame_provider.h"
+#include "ui/views/background.h"
 #include "ui/views/controls/button/image_button.h"
 #include "ui/views/test/views_test_base.h"
 #include "ui/views/test/views_test_utils.h"
 #include "ui/views/widget/widget.h"
 #include "ui/views/widget/widget_delegate.h"
+#include "ui/views/window/client_view.h"
+#include "ui/views/window/dialog_client_view.h"
+#include "ui/views/window/dialog_delegate.h"
 #include "ui/views/window/frame_buttons.h"
 #include "ui/views/window/frame_view_layout_linux.h"
 #include "ui/views/window/window_button_order_provider.h"
@@ -107,8 +119,11 @@ class TestFrameProvider : public ui::WindowFrameProvider {
   void set_frame_thickness(const gfx::Insets& thickness) {
     frame_thickness_ = thickness;
   }
+  void set_corner_radii(const gfx::RoundedCornersF& radii) {
+    corner_radii_ = radii;
+  }
 
-  int GetTopCornerRadiusDip() override { return 0; }
+  gfx::RoundedCornersF GetCornerRadiiDip() override { return corner_radii_; }
   bool IsTopFrameTranslucent() override { return false; }
   gfx::Insets GetFrameThicknessDip() override { return frame_thickness_; }
   int GetTopAreaMinHeightDip() override { return 24; }
@@ -122,8 +137,32 @@ class TestFrameProvider : public ui::WindowFrameProvider {
                         bool focused,
                         const gfx::Insets& input_insets) override {}
 
+  base::WeakPtr<TestFrameProvider> GetWeakPtr() {
+    return weak_factory_.GetWeakPtr();
+  }
+
  private:
   gfx::Insets frame_thickness_;
+  gfx::RoundedCornersF corner_radii_;
+  base::WeakPtrFactory<TestFrameProvider> weak_factory_{this};
+};
+
+class RecordingClientView : public ClientView {
+ public:
+  RecordingClientView(
+      Widget* widget,
+      View* contents_view,
+      scoped_refptr<base::RefCountedData<gfx::RoundedCornersF>> recorded_radii)
+      : ClientView(widget, contents_view),
+        recorded_radii_(std::move(recorded_radii)) {}
+
+  void UpdateWindowRoundedCorners(
+      const gfx::RoundedCornersF& window_radii) override {
+    recorded_radii_->data = window_radii;
+  }
+
+ private:
+  scoped_refptr<base::RefCountedData<gfx::RoundedCornersF>> recorded_radii_;
 };
 
 }  // namespace
@@ -145,6 +184,15 @@ class NativeFrameViewLinuxTest : public ViewsTestBase {
     widget_ = new Widget;
     Widget::InitParams params = CreateParams(Widget::InitParams::TYPE_WINDOW);
     widget_delegate_ = std::make_unique<WidgetDelegate>();
+    recorded_client_radii_ =
+        base::MakeRefCounted<base::RefCountedData<gfx::RoundedCornersF>>();
+    widget_delegate_->SetClientViewFactory(base::BindOnce(
+        [](scoped_refptr<base::RefCountedData<gfx::RoundedCornersF>> radii,
+           Widget* widget, View* contents_view) -> std::unique_ptr<ClientView> {
+          return std::make_unique<RecordingClientView>(widget, contents_view,
+                                                       std::move(radii));
+        },
+        recorded_client_radii_));
     params.delegate = widget_delegate_.get();
     params.delegate->SetCanMaximize(true);
     params.delegate->SetCanMinimize(true);
@@ -216,6 +264,8 @@ class NativeFrameViewLinuxTest : public ViewsTestBase {
   std::unique_ptr<WidgetDelegate> widget_delegate_;
   raw_ptr<TestNavButtonProvider> nav_button_provider_ = nullptr;
   std::unique_ptr<TestFrameProvider> frame_provider_;
+  scoped_refptr<base::RefCountedData<gfx::RoundedCornersF>>
+      recorded_client_radii_;
 };
 
 // Tests that leading window control buttons are positioned according to the
@@ -317,6 +367,108 @@ TEST_F(NativeFrameViewLinuxTest, ButtonImageCacheInvalidatedOnMaximizeChange) {
   widget()->Restore();
   RunLayout();
   EXPECT_EQ(count + 2, nav_button_provider_->redraw_count);
+}
+
+TEST_F(NativeFrameViewLinuxTest, CornerRadiiPropagateToClientView) {
+  const gfx::RoundedCornersF kRadii(10, 10, 12, 12);
+  frame_provider_->set_corner_radii(kRadii);
+  RunLayout();
+
+  EXPECT_EQ(kRadii, frame_view()->GetCornerRadii());
+  EXPECT_EQ(kRadii, recorded_client_radii_->data);
+  const SkRRect clip = frame_view()->GetRestoredClipRegion();
+  EXPECT_EQ(SkVector::Make(10, 10), clip.radii(SkRRect::kUpperLeft_Corner));
+  EXPECT_EQ(SkVector::Make(12, 12), clip.radii(SkRRect::kLowerLeft_Corner));
+  EXPECT_EQ(SkVector::Make(12, 12), clip.radii(SkRRect::kLowerRight_Corner));
+
+  frame_view()->SetTiled(true);
+  RunLayout();
+  EXPECT_TRUE(frame_view()->GetCornerRadii().IsEmpty());
+  EXPECT_TRUE(recorded_client_radii_->data.IsEmpty());
+
+  frame_view()->SetTiled(false);
+  RunLayout();
+  EXPECT_EQ(kRadii, recorded_client_radii_->data);
+
+  frame_view()->SetSupportsClientFrameShadow(false);
+  RunLayout();
+  EXPECT_TRUE(frame_view()->GetCornerRadii().IsEmpty());
+  EXPECT_TRUE(recorded_client_radii_->data.IsEmpty());
+
+  frame_view()->SetSupportsClientFrameShadow(true);
+  RunLayout();
+  EXPECT_EQ(kRadii, recorded_client_radii_->data);
+
+  widget()->Maximize();
+  RunLayout();
+  EXPECT_TRUE(recorded_client_radii_->data.IsEmpty());
+}
+
+TEST_F(NativeFrameViewLinuxTest, InitDialogWidgetWithLinuxUiDoesNotCrash) {
+  struct ScopedLinuxUi {
+    explicit ScopedLinuxUi(ui::LinuxUi* instance)
+        : old(ui::LinuxUi::SetInstance(instance)) {}
+    ~ScopedLinuxUi() { ui::LinuxUi::SetInstance(old); }
+    raw_ptr<ui::LinuxUi> old;
+  };
+
+  ui::FakeLinuxUi fake_linux_ui;
+  ScopedLinuxUi scoped_linux_ui(&fake_linux_ui);
+
+  const gfx::RoundedCornersF kRadii(10, 10, 12, 12);
+  frame_provider_->set_corner_radii(kRadii);
+
+  class TestDialogDelegate : public DialogDelegate {
+   public:
+    TestDialogDelegate(base::WeakPtr<TestFrameProvider> frame_provider,
+                       bool use_native_frame)
+        : frame_provider_(std::move(frame_provider)),
+          use_native_frame_(use_native_frame) {
+      set_use_custom_frame(false);
+    }
+
+    std::unique_ptr<FrameView> CreateFrameView(Widget* widget) override {
+      std::unique_ptr<FrameViewLinux> frame_view;
+      if (use_native_frame_) {
+        frame_view = std::make_unique<NativeFrameViewLinux>(
+            widget, std::make_unique<TestNavButtonProvider>(),
+            base::BindRepeating(
+                [](base::WeakPtr<TestFrameProvider> fp, bool,
+                   bool) -> ui::WindowFrameProvider* { return fp.get(); },
+                frame_provider_));
+      } else {
+        frame_view = std::make_unique<FrameViewLinux>(widget);
+      }
+      frame_view->SetSupportsClientFrameShadow(true);
+      frame_view->InitViews();
+      return frame_view;
+    }
+
+   private:
+    base::WeakPtr<TestFrameProvider> frame_provider_;
+    const bool use_native_frame_;
+  };
+
+  for (bool use_native_frame : {true, false}) {
+    auto delegate = std::make_unique<TestDialogDelegate>(
+        frame_provider_->GetWeakPtr(), use_native_frame);
+    Widget dialog_widget;
+    Widget::InitParams params =
+        CreateParams(Widget::InitParams::CLIENT_OWNS_WIDGET,
+                     Widget::InitParams::TYPE_WINDOW);
+    params.delegate = delegate.get();
+    dialog_widget.Init(std::move(params));
+
+    auto* dialog_client = delegate->GetDialogClientView();
+    ASSERT_TRUE(dialog_client);
+    ASSERT_TRUE(dialog_client->background());
+    const std::optional<gfx::RoundedCornersF> expected_radii =
+        use_native_frame
+            ? std::make_optional(gfx::RoundedCornersF(0, 0, 12, 12))
+            : std::nullopt;
+    EXPECT_EQ(expected_radii,
+              dialog_client->background()->GetRoundedCornerRadii());
+  }
 }
 
 }  // namespace views

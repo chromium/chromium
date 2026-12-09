@@ -461,6 +461,9 @@ void BrowserDesktopWindowTreeHostLinux::OnWindowStateChanged(
   }
 
   UpdateFrameHints();
+  if (old_state != new_state && GetWidget() && GetWidget()->non_client_view()) {
+    GetWidget()->non_client_view()->frame_view()->UpdateWindowRoundedCorners();
+  }
 }
 
 void BrowserDesktopWindowTreeHostLinux::OnWindowTiledStateChanged(
@@ -472,6 +475,9 @@ void BrowserDesktopWindowTreeHostLinux::OnWindowTiledStateChanged(
   browser_widget_->set_tiled(new_tiled_edges.top || new_tiled_edges.left ||
                              new_tiled_edges.bottom || new_tiled_edges.right);
   UpdateFrameHints();
+  if (GetWidget() && GetWidget()->non_client_view()) {
+    GetWidget()->non_client_view()->frame_view()->UpdateWindowRoundedCorners();
+  }
   if (SupportsClientFrameShadow()) {
     // Trigger a re-layout as the insets will change even if the bounds don't.
     ScheduleRelayout();

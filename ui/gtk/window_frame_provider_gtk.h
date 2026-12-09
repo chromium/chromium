@@ -14,6 +14,7 @@
 #include "third_party/skia/include/core/SkBitmap.h"
 #include "ui/base/glib/scoped_gsignal.h"
 #include "ui/gfx/geometry/insets.h"
+#include "ui/gfx/geometry/rounded_corners_f.h"
 #include "ui/linux/window_frame_provider.h"
 
 typedef struct _GtkParamSpec GtkParamSpec;
@@ -35,7 +36,7 @@ class COMPONENT_EXPORT(GTK) WindowFrameProviderGtk
   ~WindowFrameProviderGtk() override;
 
   // ui::WindowFrameProvider:
-  int GetTopCornerRadiusDip() override;
+  gfx::RoundedCornersF GetCornerRadiiDip() override;
   bool IsTopFrameTranslucent() override;
   gfx::Insets GetFrameThicknessDip() override;
   int GetTopAreaMinHeightDip() override;
@@ -83,7 +84,7 @@ class COMPONENT_EXPORT(GTK) WindowFrameProviderGtk
 
   // Scale-independent metrics calculated based on the bitmaps or CSS.
   std::optional<gfx::Insets> frame_thickness_dip_;
-  std::optional<int> top_corner_radius_dip_;
+  std::optional<gfx::RoundedCornersF> corner_radii_dip_;
   std::optional<bool> top_frame_is_translucent_;
   std::optional<int> top_area_min_height_dip_;
   std::optional<gfx::Insets> top_area_padding_dip_;

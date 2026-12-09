@@ -11,6 +11,7 @@ namespace gfx {
 class Canvas;
 class Insets;
 class Rect;
+class RoundedCornersF;
 }  // namespace gfx
 
 namespace ui {
@@ -19,10 +20,10 @@ class WindowFrameProvider {
  public:
   virtual ~WindowFrameProvider() = default;
 
-  // Returns the radius of the top-left and top-right corners in DIPs.  Used
-  // only as a hint to the compositor so it knows to redraw the part of the
-  // window behind the corners.
-  virtual int GetTopCornerRadiusDip() = 0;
+  // Returns the corner radii of the window in DIPs. Used both to clip the
+  // window contents and as a hint to the compositor so it knows to redraw the
+  // part of the window behind the corners.
+  virtual gfx::RoundedCornersF GetCornerRadiiDip() = 0;
 
   // Returns true iff any parts of the top frame are translucent.
   virtual bool IsTopFrameTranslucent() = 0;

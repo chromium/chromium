@@ -80,6 +80,7 @@ class ContentsWebView : public views::WebView,
   std::unique_ptr<WebContentsCloseHandler> web_contents_close_handler_;
 
   bool background_visible_ = true;
+  gfx::RoundedCornersF background_radii_;
   bool is_animating_bounds_ = false;
   const bool use_default_deadline_when_animating_;
 

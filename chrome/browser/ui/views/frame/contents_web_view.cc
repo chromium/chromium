@@ -8,6 +8,7 @@
 #include "build/build_config.h"
 #include "chrome/browser/ui/color/chrome_color_id.h"
 #include "chrome/browser/ui/views/animations/common_animation_values.h"
+#include "chrome/browser/ui/views/frame/multi_contents_background_view.h"
 #include "chrome/browser/ui/views/frame/safe_invoke/safe_invoke.h"
 #include "chrome/browser/ui/views/frame/web_contents_close_handler.h"
 #include "chrome/browser/ui/views/status_bubble_views.h"
@@ -71,18 +72,19 @@ void ContentsWebView::SetBackgroundVisible(bool background_visible) {
 }
 
 const gfx::RoundedCornersF& ContentsWebView::GetBackgroundRadii() const {
-  const ui::Layer* background_layer = layer();
-
-  CHECK(background_layer);
-  return background_layer->rounded_corner_radii();
+  return background_radii_;
 }
 
 void ContentsWebView::SetBackgroundRadii(const gfx::RoundedCornersF& radii) {
   ui::Layer* background_layer = layer();
 
   CHECK(background_layer);
-  background_layer->SetRoundedCornerRadius(radii);
+  background_radii_ = radii;
+  background_layer->SetRoundedCornerRadius(GetUnderlayRoundedCorners(radii));
   background_layer->SetIsFastRoundedCorner(true);
+  if (status_bubble_) {
+    status_bubble_->SetContentsCornerRadii(radii);
+  }
 }
 
 void ContentsWebView::SetIsAnimatingBounds(bool is_animating,
@@ -171,6 +173,7 @@ void ContentsWebView::SetWebContents(content::WebContents* web_contents) {
 
   if (!status_bubble_) {
     status_bubble_ = std::make_unique<StatusBubbleViews>(this);
+    status_bubble_->SetContentsCornerRadii(background_radii_);
     status_bubble_->Reposition();
   }
 

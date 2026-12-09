@@ -231,6 +231,9 @@ class PictureInPictureBrowserFrameView
 
  protected:
   views::View* top_bar_container_view() { return top_bar_container_view_; }
+  AutoPipSettingOverlayView* auto_pip_setting_overlay() {
+    return auto_pip_setting_overlay_;
+  }
 #if BUILDFLAG(IS_CHROMEOS)
   views::FlexLayoutView* button_container_view() const {
     return button_container_view_;

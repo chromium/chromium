@@ -539,7 +539,34 @@ void StatusView::OnPaint(gfx::Canvas* canvas) {
   const int clip_bottom = clip_left || clip_right ? shadow_thickness_pixels : 0;
   gfx::Rect clip_rect(scaled_size);
   clip_rect.Inset(gfx::Insets::TLBR(0, clip_left, clip_bottom, clip_right));
-  canvas->ClipRect(clip_rect);
+  bool clipped_to_rrect = false;
+#if BUILDFLAG(IS_LINUX)
+  if (style_ == BubbleStyle::kStandard ||
+      style_ == BubbleStyle::kStandardRight) {
+    const gfx::RoundedCornersF& base_radii =
+        status_bubble_->contents_corner_radii_;
+    const float corner_radius_dip = style_ == BubbleStyle::kStandard
+                                        ? base_radii.lower_left()
+                                        : base_radii.lower_right();
+    if (corner_radius_dip > 0) {
+      const float corner_radius_px = corner_radius_dip * scale;
+      std::array<SkVector, 4> clip_radii{};
+      const bool round_left =
+          base::i18n::IsRTL() != (style_ == BubbleStyle::kStandard);
+      clip_radii[round_left ? SkRRect::kLowerLeft_Corner
+                            : SkRRect::kLowerRight_Corner] = {corner_radius_px,
+                                                              corner_radius_px};
+      SkRRect clip_rrect;
+      clip_rrect.setRectRadii(gfx::RectToSkRect(clip_rect), clip_radii.data());
+      canvas->sk_canvas()->clipRRect(clip_rrect, SkClipOp::kIntersect,
+                                     /*doAntiAlias=*/true);
+      clipped_to_rrect = true;
+    }
+  }
+#endif
+  if (!clipped_to_rrect) {
+    canvas->ClipRect(clip_rect);
+  }
 
   gfx::RectF bubble_rect{gfx::SizeF(scaled_size)};
   // Reposition() moves the bubble down and to the left in order to overlap the
@@ -733,6 +760,17 @@ StatusBubbleViews::StatusBubbleViews(views::View* base_view)
 
 StatusBubbleViews::~StatusBubbleViews() {
   DestroyPopup();
+}
+
+void StatusBubbleViews::SetContentsCornerRadii(
+    const gfx::RoundedCornersF& radii) {
+  if (contents_corner_radii_ == radii) {
+    return;
+  }
+  contents_corner_radii_ = radii;
+  if (view_) {
+    view_->SchedulePaint();
+  }
 }
 
 void StatusBubbleViews::InitPopup() {

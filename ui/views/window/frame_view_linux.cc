@@ -226,6 +226,18 @@ void FrameViewLinux::SizeConstraintsChanged() {
   InvalidateLayout();
 }
 
+void FrameViewLinux::UpdateWindowRoundedCorners() {
+  auto* const widget = GetWidget();
+  if (!widget || !widget->client_view() ||
+      !widget->client_view()->GetWidget()) {
+    return;
+  }
+  const gfx::RoundedCornersF radii =
+      (widget->IsMaximized() || widget->IsFullscreen()) ? gfx::RoundedCornersF()
+                                                        : GetCornerRadii();
+  widget->client_view()->UpdateWindowRoundedCorners(radii);
+}
+
 void FrameViewLinux::OnPaint(gfx::Canvas* canvas) {
   if (!layout_->ShouldShowTitlebarAndBorder()) {
     return;
@@ -257,6 +269,7 @@ void FrameViewLinux::OnPaint(gfx::Canvas* canvas) {
 
 void FrameViewLinux::Layout(PassKey) {
   LayoutSuperclass<FrameView>(this);
+  UpdateWindowRoundedCorners();
 }
 
 gfx::Size FrameViewLinux::GetMaximumSize() const {
@@ -346,6 +359,7 @@ bool FrameViewLinux::IsTiled() const {
 }
 
 void FrameViewLinux::OnThemeOrButtonOrderChanged() {
+  UpdateWindowRoundedCorners();
   InvalidateLayout();
   SchedulePaint();
 }

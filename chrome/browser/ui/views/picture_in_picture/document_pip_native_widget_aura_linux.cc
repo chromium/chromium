@@ -159,6 +159,9 @@ class DocumentPipDesktopWindowTreeHostLinux
                             ui::PlatformWindowState new_state) override {
     views::DesktopWindowTreeHostLinux::OnWindowStateChanged(old_state,
                                                             new_state);
+    if (auto* frame = GetPipFrame()) {
+      frame->UpdateWindowRoundedCorners();
+    }
     UpdateFrameHints();
   }
 

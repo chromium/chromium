@@ -4,6 +4,7 @@
 
 #include "chrome/browser/ui/views/frame/picture_in_picture_browser_frame_view_linux.h"
 
+#include "chrome/browser/picture_in_picture/auto_pip_setting_overlay_view.h"
 #include "chrome/browser/themes/theme_service.h"
 #include "chrome/browser/themes/theme_service_aura_linux.h"
 #include "chrome/browser/themes/theme_service_factory.h"
@@ -12,6 +13,7 @@
 #include "chrome/browser/ui/views/frame/browser_native_widget_aura_linux.h"
 #include "chrome/browser/ui/views/frame/browser_view.h"
 #include "third_party/skia/include/core/SkRRect.h"
+#include "ui/compositor/layer.h"
 #include "ui/gfx/canvas.h"
 #include "ui/gfx/geometry/insets.h"
 #include "ui/gfx/geometry/rounded_corners_f.h"
@@ -88,16 +90,14 @@ SkRRect PictureInPictureBrowserFrameViewLinux::GetRestoredClipRegion() const {
   gfx::InsetsF border = ShouldDrawFrameShadow()
                             ? gfx::InsetsF(RestoredMirroredFrameBorderInsets())
                             : gfx::InsetsF();
-  float radius_dip = 0;
-  if (window_frame_provider_) {
-    radius_dip = window_frame_provider_->GetTopCornerRadiusDip();
-  } else {
-    radius_dip = ChromeLayoutProvider::Get()->GetCornerRadiusMetric(
-        views::Emphasis::kHigh);
-  }
-  return views::GetRestoredClipRegion(
-      gfx::RectF(GetLocalBounds()), border,
-      gfx::RoundedCornersF(radius_dip, radius_dip, 0, 0));
+  return views::GetRestoredClipRegion(gfx::RectF(GetLocalBounds()), border,
+                                      GetRestoredCornerRadiiDip());
+}
+
+gfx::RoundedCornersF
+PictureInPictureBrowserFrameViewLinux::GetWindowRoundedCorners() const {
+  return IsShowingFrame() ? GetRestoredCornerRadiiDip()
+                          : gfx::RoundedCornersF();
 }
 
 ///////////////////////////////////////////////////////////////////////////////
@@ -113,6 +113,21 @@ PictureInPictureBrowserFrameViewLinux::GetNonDecoratedClientAreaBoundsInScreen()
   }
 
   return bounds;
+}
+
+void PictureInPictureBrowserFrameViewLinux::UpdateWindowRoundedCorners() {
+  auto* const widget = GetWidget();
+  if (!widget || !widget->client_view() ||
+      !widget->client_view()->GetWidget()) {
+    return;
+  }
+  const gfx::RoundedCornersF radii = GetWindowRoundedCorners();
+  if (auto* overlay = auto_pip_setting_overlay()) {
+    overlay->layer()->SetRoundedCornerRadius(
+        gfx::RoundedCornersF(0, 0, radii.lower_right(), radii.lower_left()));
+    overlay->layer()->SetIsFastRoundedCorner(true);
+  }
+  widget->client_view()->UpdateWindowRoundedCorners(radii);
 }
 
 ///////////////////////////////////////////////////////////////////////////////
@@ -178,6 +193,7 @@ void PictureInPictureBrowserFrameViewLinux::OnPaint(gfx::Canvas* canvas) {
 void PictureInPictureBrowserFrameViewLinux::OnWidgetShowStateChanged(
     views::Widget* widget) {
   // The frame insets and the frame provider depend on the window state.
+  UpdateWindowRoundedCorners();
   InvalidateLayout();
   SchedulePaint();
 }
@@ -224,4 +240,18 @@ gfx::Insets PictureInPictureBrowserFrameViewLinux::RestoredFrameBorderInsets()
 
 bool PictureInPictureBrowserFrameViewLinux::IsShowingFrame() const {
   return !browser_widget()->IsMaximized() && !browser_widget()->IsFullscreen();
+}
+
+gfx::RoundedCornersF
+PictureInPictureBrowserFrameViewLinux::GetRestoredCornerRadiiDip() const {
+  if (browser_widget()->tiled() ||
+      !views::Widget::IsWindowCompositingSupported()) {
+    return gfx::RoundedCornersF();
+  }
+  if (window_frame_provider_) {
+    return window_frame_provider_->GetCornerRadiiDip();
+  }
+  const float radius_dip = ChromeLayoutProvider::Get()->GetCornerRadiusMetric(
+      views::Emphasis::kHigh);
+  return gfx::RoundedCornersF(radius_dip, radius_dip, 0, 0);
 }

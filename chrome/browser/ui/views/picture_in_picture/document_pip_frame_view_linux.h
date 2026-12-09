@@ -36,6 +36,7 @@ class DocumentPipFrameViewLinux : public DocumentPipFrameView {
 
   // views::FrameView:
   gfx::Rect GetNonDecoratedClientAreaBoundsInScreen() const override;
+  void UpdateWindowRoundedCorners() override;
 
   // views::View:
   void OnPaint(gfx::Canvas* canvas) override;
@@ -54,6 +55,7 @@ class DocumentPipFrameViewLinux : public DocumentPipFrameView {
  private:
   static gfx::ShadowValues GetShadowValues();
   void UpdateFrameProvider();
+  gfx::RoundedCornersF GetCornerRadiiDip() const;
 
   const raw_ref<Profile> profile_;
   const bool supports_client_frame_shadow_;
