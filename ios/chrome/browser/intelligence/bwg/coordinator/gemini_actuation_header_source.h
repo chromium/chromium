@@ -11,10 +11,15 @@
 
 @protocol ActorTaskActionHandler;
 @protocol ActorTaskDataSource;
+@protocol AssistantContainerCommands;
 
 // Header source for the actuation mode of the Gemini container, backed by the
 // active task's `ActorTaskDataSource` and `ActorTaskActionHandler`.
 @interface GeminiActuationHeaderSource : NSObject <GeminiHeaderSource>
+
+// Handler for Assistant container commands (e.g. expanding the sheet to reveal
+// a pending intervention).
+@property(nonatomic, weak) id<AssistantContainerCommands> containerHandler;
 
 // Starts observing `dataSource` (must be non-nil) for header updates and
 // routing header item actions to `actionHandler`, replacing any previously

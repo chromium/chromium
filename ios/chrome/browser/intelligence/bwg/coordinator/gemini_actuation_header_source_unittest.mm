@@ -6,6 +6,7 @@
 
 #import <UIKit/UIKit.h>
 
+#import "ios/chrome/browser/assistant/coordinator/assistant_container_commands.h"
 #import "ios/chrome/browser/assistant/ui/assistant_container_detent.h"
 #import "ios/chrome/browser/intelligence/actor/coordinator/actor_task_data_source.h"
 #import "ios/chrome/browser/intelligence/actor/ui/actuation_worklog_constants.h"
@@ -16,6 +17,8 @@
 #import "testing/gtest/include/gtest/gtest.h"
 #import "testing/gtest_mac.h"
 #import "testing/platform_test.h"
+#import "third_party/ocmock/OCMock/OCMock.h"
+#import "third_party/ocmock/gtest_support.h"
 
 namespace {
 
@@ -323,6 +326,12 @@ TEST_F(GeminiActuationHeaderSourceTest,
   }
   ASSERT_EQ(weak_data_source, nil);
 
+  id mock_container_handler =
+      OCMStrictProtocolMock(@protocol(AssistantContainerCommands));
+  source_.containerHandler = mock_container_handler;
+  [source_ didTriggerItemWithIdentifier:kActuationHeaderViewItemIdentifier];
+  EXPECT_OCMOCK_VERIFY(mock_container_handler);
+
   ExpectFallbackConfiguration(
       [source_.headerConfigurations
           configurationForDetent:AssistantContainerDetent::kMedium],
@@ -417,6 +426,71 @@ TEST_F(GeminiActuationHeaderSourceTest,
       [delegate_.lastConfigurations
           configurationForDetent:AssistantContainerDetent::kMedium],
       IntelligenceHeaderDensity::kRegular);
+}
+
+// Tests that `secondaryItems` are forwarded per detent and triggering the view
+// intervention item animates the container to medium while observing, and is a
+// no-op before observing or after stopping.
+TEST_F(GeminiActuationHeaderSourceTest,
+       TestSecondaryItemsAndViewItemTriggerExpandsToMedium) {
+  id mock_container_handler =
+      OCMStrictProtocolMock(@protocol(AssistantContainerCommands));
+  source_.containerHandler = mock_container_handler;
+
+  // Before observing, triggering the view item is a no-op.
+  [source_ didTriggerItemWithIdentifier:kActuationHeaderViewItemIdentifier];
+  EXPECT_OCMOCK_VERIFY(mock_container_handler);
+
+  IntelligenceHeaderItem* view_item = [IntelligenceHeaderItem
+      callToActionWithIdentifier:kActuationHeaderViewItemIdentifier
+                           title:@"View"
+         accessibilityIdentifier:
+             kActuationHeaderViewButtonAccessibilityIdentifier];
+  ActuationHeaderContent* minimized =
+      [[ActuationHeaderContent alloc] initWithTitle:@"Minimized Title"
+                                           subtitle:nil
+                                        primaryItem:nil
+                                     secondaryItems:@[ view_item ]];
+  ActuationHeaderContent* regular =
+      [[ActuationHeaderContent alloc] initWithTitle:@"Task Title"
+                                           subtitle:nil
+                                        primaryItem:nil];
+  ActuationHeaderContentVariants* variants =
+      [[ActuationHeaderContentVariants alloc] initWithMinimizedContent:minimized
+                                                        compactContent:regular
+                                                       expandedContent:regular];
+  FakeActuationHeaderTaskDataSource* data_source =
+      [[FakeActuationHeaderTaskDataSource alloc] init];
+  data_source.state =
+      [[ActuationWorklogState alloc] initWithActuationActive:YES
+                                               headerContent:variants
+                                                     entries:@[]
+                                                intervention:nil
+                                                 suggestions:nil
+                                     selectedSuggestionIndex:NSNotFound
+                                            suggestionsEntry:nil];
+  [source_ startObservingDataSource:data_source actionHandler:data_source];
+
+  GeminiHeaderConfigurations* pushed = delegate_.lastConfigurations;
+  EXPECT_NSEQ(
+      [pushed configurationForDetent:AssistantContainerDetent::kMinimized]
+          .secondaryItems,
+      @[ view_item ]);
+  EXPECT_EQ([pushed configurationForDetent:AssistantContainerDetent::kMedium]
+                .secondaryItems.count,
+            0u);
+
+  OCMExpect([mock_container_handler
+      animateAssistantContainerToDetent:AssistantContainerDetent::kMedium]);
+  [source_ didTriggerItemWithIdentifier:kActuationHeaderViewItemIdentifier];
+  EXPECT_OCMOCK_VERIFY(mock_container_handler);
+  EXPECT_EQ(data_source.pauseTaskCallCount, 0u);
+  EXPECT_EQ(data_source.stopTaskCallCount, 0u);
+
+  // After stopping, triggering the view item is a no-op again.
+  [source_ stopObservingDataSource];
+  [source_ didTriggerItemWithIdentifier:kActuationHeaderViewItemIdentifier];
+  EXPECT_OCMOCK_VERIFY(mock_container_handler);
 }
 
 }  // namespace

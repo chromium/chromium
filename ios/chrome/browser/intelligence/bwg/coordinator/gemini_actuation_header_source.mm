@@ -6,6 +6,7 @@
 
 #import "base/check.h"
 #import "base/notreached.h"
+#import "ios/chrome/browser/assistant/coordinator/assistant_container_commands.h"
 #import "ios/chrome/browser/assistant/ui/assistant_container_detent.h"
 #import "ios/chrome/browser/intelligence/actor/coordinator/actor_task_data_source.h"
 #import "ios/chrome/browser/intelligence/actor/ui/actuation_worklog_constants.h"
@@ -50,7 +51,7 @@ IntelligenceHeaderConfiguration* ConfigurationForDetent(
                   density:HeaderDensityForDetent(detent)
               primaryItem:content ? content.primaryItem
                                   : ActuationHeaderCloseItem()
-           secondaryItems:nil];
+           secondaryItems:content.secondaryItems];
 }
 
 }  // namespace
@@ -121,6 +122,16 @@ IntelligenceHeaderConfiguration* ConfigurationForDetent(
   }
   if ([identifier isEqualToString:kActuationHeaderCloseItemIdentifier]) {
     [_actionHandler stopTask];
+    return;
+  }
+  if ([identifier isEqualToString:kActuationHeaderViewItemIdentifier]) {
+    // Only expand while a live task data source is observed, since
+    // `containerHandler` outlives individual tasks.
+    if (_dataSource) {
+      // The medium detent fits the compact worklog and the intervention.
+      [self.containerHandler
+          animateAssistantContainerToDetent:AssistantContainerDetent::kMedium];
+    }
     return;
   }
   NOTREACHED();

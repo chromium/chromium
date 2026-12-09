@@ -86,6 +86,7 @@ source_set("actuation_header_source") {
   deps = [
     ":actuation_worklog_display_mode",
     "//base",
+    "//ios/chrome/browser/assistant/coordinator:commands",
     "//ios/chrome/browser/assistant/ui:detent",
     "//ios/chrome/browser/intelligence/actor/coordinator:actor_task_data_source",
     "//ios/chrome/browser/intelligence/actor/ui",
