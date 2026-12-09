@@ -24,6 +24,12 @@ inline constexpr NSString* const
 - (void)taskCardView:(ActuationTaskCardView*)view
     didChangeCollapsedState:(BOOL)isCollapsed;
 
+@optional
+
+// Called when a link in the subtitle is tapped. The delegate must implement
+// this to handle tapped links; otherwise they do nothing.
+- (void)taskCardView:(ActuationTaskCardView*)view didTapLinkWithURL:(NSURL*)URL;
+
 @end
 
 // Interactive card view component for agentic task interaction.
@@ -48,7 +54,9 @@ inline constexpr NSString* const
 // `attributedSubtitle`.
 @property(nonatomic, copy) NSString* subtitle;
 
-// Optional subtitle as attributed text, replacing `subtitle`.
+// Optional subtitle as attributed text, replacing `subtitle`. Ranges with
+// `NSLinkAttributeName` are shown as links and reported to the delegate when
+// tapped.
 @property(nonatomic, copy) NSAttributedString* attributedSubtitle;
 
 // Optional small print below the subtitle, as attributed text. Ranges without
