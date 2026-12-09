@@ -164,7 +164,7 @@ BASE_FEATURE_ENUM_PARAM(RebindReceiverEvent,
                         features::RebindReceiverEvent::kEverytime,
                         &kRebindReceiverEventOptions);
 
-BASE_FEATURE(kAdjustPreconnectRetryInterval, base::FEATURE_DISABLED_BY_DEFAULT);
+BASE_FEATURE(kAdjustPreconnectRetryInterval, base::FEATURE_ENABLED_BY_DEFAULT);
 BASE_FEATURE_PARAM(base::TimeDelta,
                    kPreconnectBackoffBaseTime,
                    &kAdjustPreconnectRetryInterval,
@@ -174,17 +174,17 @@ BASE_FEATURE_PARAM(double,
                    kPreconnectBackoffMultiplier,
                    &kAdjustPreconnectRetryInterval,
                    "kPreconnectBackoffMultiplier",
-                   2.0);
+                   1.2);
 BASE_FEATURE_PARAM(base::TimeDelta,
                    kPreconnectNetworkChangeInterval,
                    &kAdjustPreconnectRetryInterval,
                    "kPreconnectNetworkChangeInterval",
-                   base::Milliseconds(kPreconnectRetryDelayMs));
+                   base::Milliseconds(0));
 BASE_FEATURE_PARAM(base::TimeDelta,
                    kPreconnectInitialRetryInterval,
                    &kAdjustPreconnectRetryInterval,
                    "kPreconnectInitialRetryInterval",
-                   base::Milliseconds(kPreconnectRetryDelayMs));
+                   base::Milliseconds(0));
 
 BASE_FEATURE(kResetConnectionFailureOnSessionUsed,
              base::FEATURE_DISABLED_BY_DEFAULT);
