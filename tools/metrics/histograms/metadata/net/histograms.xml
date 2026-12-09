@@ -6589,6 +6589,31 @@ chromium-metrics-reviews@google.com.
   </summary>
 </histogram>
 
+<histogram name="Net.QuicSession.AsyncDnsJob.AttemptError.{AttemptOrder}"
+    enum="NetErrorCodes" expires_after="2027-06-06">
+  <owner>bashi@chromium.org</owner>
+  <owner>blink-network-stack@google.com</owner>
+  <summary>
+    The net error of a failed connection attempt by a
+    QuicSessionPool::EndpointConnector, for the {AttemptOrder} in the job-wide
+    attempt order. Recorded once per failed connection attempt started by a
+    QuicSessionPool::AsyncDnsJob, together with the matching
+    Net.QuicSession.AsyncDnsJob.AttemptTime.Failure.* histogram. Attempts that
+    succeeded, were superseded, were IP-pooled, or were canceled are not
+    recorded. This tells whether later attempts in a job fail with the same
+    error as the first one. Note that an attempt whose QUIC connection is closed
+    while the handshake is in progress (e.g. a handshake timeout, a packet read
+    or write error, or a close by the peer) fails with ERR_QUIC_PROTOCOL_ERROR,
+    so this histogram does not tell those causes apart. Only recorded when the
+    AsyncDnsQuicJob feature is enabled.
+  </summary>
+  <token key="AttemptOrder">
+    <variant name="First" summary="first attempt"/>
+    <variant name="Second" summary="second attempt"/>
+    <variant name="ThirdOrLater" summary="third or later attempt"/>
+  </token>
+</histogram>
+
 <histogram name="Net.QuicSession.AsyncDnsJob.AttemptsPerJob.{JobOutcome}"
     units="attempts" expires_after="2027-05-02">
   <owner>bashi@chromium.org</owner>

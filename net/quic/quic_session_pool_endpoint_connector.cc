@@ -181,29 +181,36 @@ void QuicSessionPool::EndpointConnector::OnQuicSessionCreationComplete(int rv) {
 void QuicSessionPool::EndpointConnector::RecordAttemptTime(
     std::string_view result) const {
   CHECK(attempt_);
-  CHECK(attempt_id_.has_value());
-
-  std::string_view order;
-  if (*attempt_id_ == 1) {
-    order = "First";
-  } else if (*attempt_id_ == 2) {
-    order = "Second";
-  } else {
-    order = "ThirdOrLater";
-  }
 
   std::string_view family = is_attempting_ipv6() ? "IPv6" : "IPv4";
 
   base::UmaHistogramMediumTimes(
       base::StrCat({"Net.QuicSession.AsyncDnsJob.AttemptTime.", result, ".",
-                    order, ".", family}),
+                    AttemptOrderSuffix(), ".", family}),
       base::TimeTicks::Now() - attempt_start_time_);
 }
 
+std::string_view QuicSessionPool::EndpointConnector::AttemptOrderSuffix()
+    const {
+  CHECK(attempt_id_.has_value());
+  if (*attempt_id_ == 1) {
+    return "First";
+  }
+  if (*attempt_id_ == 2) {
+    return "Second";
+  }
+  return "ThirdOrLater";
+}
+
 void QuicSessionPool::EndpointConnector::RecordAttemptFailure(int rv) {
+  CHECK_LT(rv, 0);
   CHECK(attempt_);
   CHECK(attempt_id_.has_value());
   RecordAttemptTime("Failure");
+  base::UmaHistogramSparse(
+      base::StrCat(
+          {"Net.QuicSession.AsyncDnsJob.AttemptError.", AttemptOrderSuffix()}),
+      -rv);
   last_attempt_error_ = rv;
   NetErrorDetails details;
   attempt_->PopulateNetErrorDetails(&details);

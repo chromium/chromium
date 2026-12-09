@@ -133,6 +133,10 @@ class QuicSessionPool::EndpointConnector : public QuicSessionAttempt::Delegate {
  private:
   void RecordAttemptTime(std::string_view result) const;
 
+  // Returns the histogram suffix for the job-wide order of the current
+  // attempt: "First", "Second" or "ThirdOrLater".
+  std::string_view AttemptOrderSuffix() const;
+
   // Hands the failed attempt's result and error details to the job, then
   // destroys the attempt. The job keeps the error details because the attempt
   // does not survive its own failure.

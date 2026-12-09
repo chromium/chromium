@@ -3624,6 +3624,11 @@ TEST_P(QuicSessionPoolAsyncDnsJobTest,
       "Net.QuicSession.AsyncDnsJob.AttemptsPerJob.JobFailed", 2, 1);
   histograms.ExpectTotalCount(
       "Net.QuicSession.AsyncDnsJob.AttemptTime.Canceled.Second.IPv4", 1);
+  histograms.ExpectUniqueSample(
+      "Net.QuicSession.AsyncDnsJob.AttemptError.First", -ERR_NETWORK_CHANGED,
+      1);
+  histograms.ExpectTotalCount("Net.QuicSession.AsyncDnsJob.AttemptError.Second",
+                              0);
 }
 
 // When the secondary connector fails with ERR_NETWORK_CHANGED on the slow timer
@@ -3970,6 +3975,18 @@ TEST_P(QuicSessionPoolAsyncDnsJobTest, JobFailsWithMostRecentAttemptFailure) {
   histograms.ExpectUniqueTimeSample(
       "Net.QuicSession.AsyncDnsJob.AttemptTime.Failure.ThirdOrLater.IPv6",
       base::TimeDelta(), 1);
+  // Each failed attempt records its own error under its attempt order. The
+  // first two attempts fail with ERR_QUIC_PROTOCOL_ERROR because a socket read
+  // error closes the session while the handshake is in progress.
+  histograms.ExpectUniqueSample(
+      "Net.QuicSession.AsyncDnsJob.AttemptError.First",
+      -ERR_QUIC_PROTOCOL_ERROR, 1);
+  histograms.ExpectUniqueSample(
+      "Net.QuicSession.AsyncDnsJob.AttemptError.Second",
+      -ERR_QUIC_PROTOCOL_ERROR, 1);
+  histograms.ExpectUniqueSample(
+      "Net.QuicSession.AsyncDnsJob.AttemptError.ThirdOrLater",
+      -ERR_ADDRESS_INVALID, 1);
 }
 
 // An attempt fails after the request received every signal it was promised,
@@ -4932,6 +4949,15 @@ TEST_P(QuicSessionPoolAsyncDnsJobTest,
   histograms.ExpectUniqueTimeSample(
       "Net.QuicSession.AsyncDnsJob.AttemptTime.Success.ThirdOrLater.IPv6",
       base::TimeDelta(), 1);
+  // Only the failed attempt records an error. The superseded and the
+  // successful attempts do not.
+  histograms.ExpectTotalCount("Net.QuicSession.AsyncDnsJob.AttemptError.First",
+                              0);
+  histograms.ExpectUniqueSample(
+      "Net.QuicSession.AsyncDnsJob.AttemptError.Second",
+      -ERR_QUIC_PROTOCOL_ERROR, 1);
+  histograms.ExpectTotalCount(
+      "Net.QuicSession.AsyncDnsJob.AttemptError.ThirdOrLater", 0);
 }
 
 // While DNS resolution is in flight, connectors do not cross over to the
