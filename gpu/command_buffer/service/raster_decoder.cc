@@ -2842,6 +2842,16 @@ void RasterDecoderImpl::DoRasterCHROMIUM(GLuint raster_shm_id,
       return;
     }
 
+    // Deserialized ops are flat and raise the save depth by at most one, so
+    // checking before each op keeps SkCanvas's int save counters far from
+    // overflow no matter how many saves the client sends across commands.
+    if (raster_canvas_->getSaveCount() >= kMaxRasterSaveCount) {
+      LOCAL_SET_GL_ERROR(GL_INVALID_OPERATION, "glRasterCHROMIUM",
+                         "RasterCHROMIUM: save depth limit exceeded");
+      deserialized_op->DestroyThis();
+      return;
+    }
+
     {
       std::optional<base::ScopedSafetyChecksExclusion> excluded;
       if (exclude_from_safety_checks) {

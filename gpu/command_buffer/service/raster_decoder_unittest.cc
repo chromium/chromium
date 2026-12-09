@@ -614,6 +614,40 @@ TEST_F(RasterDecoderOOPTest, StateRestoreAcrossDecoders) {
   EXPECT_FALSE(context_state_->gr_context()->abandoned());
 }
 
+// Save ops from the client deepen the canvas save stack across RasterCHROMIUM
+// commands; the pass must fail once the depth reaches kMaxRasterSaveCount.
+TEST_F(RasterDecoderOOPTest, RasterCHROMIUMCapsSaveDepth) {
+  decoder_->SetUpForRasterCHROMIUMForTest();
+
+  constexpr int kSavesPerCommand = 4096;
+  cc::PaintOpBuffer ops;
+  for (int i = 0; i < kSavesPerCommand; ++i) {
+    ops.push<cc::SaveOp>();
+  }
+  constexpr size_t kOpsShmSize = 1 << 16;
+  int32_t ops_shm_id = 0;
+  scoped_refptr<Buffer> ops_shm =
+      command_buffer_service_->CreateTransferBufferHelper(kOpsShmSize,
+                                                          &ops_shm_id);
+  cc::SimpleBufferSerializer serializer(ops_shm->as_byte_span(),
+                                        cc::PaintOp::SerializeOptions());
+  serializer.Serialize(ops);
+  ASSERT_TRUE(serializer.valid());
+
+  cmds::RasterCHROMIUM raster_cmd;
+  raster_cmd.Init(ops_shm_id, 0, serializer.written(), 0, 0, 0);
+  // The canvas starts at save count 1, so these commands stay below the cap.
+  constexpr int kCommandsBelowCap =
+      RasterDecoder::kMaxRasterSaveCount / kSavesPerCommand - 1;
+  for (int i = 0; i < kCommandsBelowCap; ++i) {
+    ASSERT_EQ(error::kNoError, ExecuteCmd(decoder_.get(), raster_cmd));
+  }
+  EXPECT_EQ(GL_NO_ERROR, GetGLError());
+
+  EXPECT_EQ(error::kNoError, ExecuteCmd(decoder_.get(), raster_cmd));
+  EXPECT_EQ(GL_INVALID_OPERATION, GetGLError());
+}
+
 TEST_F(RasterDecoderOOPTest, SharedImageProviderRejectsActiveOutputMailbox) {
   context_state_->set_need_context_state_reset(true);
   gpu::Mailbox mailbox =

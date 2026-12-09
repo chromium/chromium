@@ -39,6 +39,9 @@ namespace raster {
 class GPU_GLES2_EXPORT RasterDecoder : public DecoderContext,
                                        public CommonDecoder {
  public:
+  // Deepest SkCanvas save stack that paint ops from the client may build.
+  static constexpr int kMaxRasterSaveCount = 1 << 20;
+
   static std::unique_ptr<RasterDecoder> Create(
       DecoderClient* client,
       CommandBufferServiceBase* command_buffer_service,
