@@ -57,6 +57,25 @@ void RecordSearchEngineCountInSettingsHistogram(SearchEngineListSurface surface,
       break;
   }
 }
+
+// Returns true if `url`'s keyword is claimed by another engine that also
+// belongs to the same list (`is_in_list`).
+//
+// `HiddenFromLists()` is not used for default/picker lists because it would
+// also hide engines whose keyword is claimed by a custom, site search, or
+// extension engine (irrelevant where keywords are not displayed). Only hide an
+// engine when the keyword winner is itself shown in the same list (e.g. a
+// policy-provided or regulatory program engine reusing a prepopulated keyword),
+// to avoid showing duplicates.
+bool IsShadowedInList(const TemplateURLService& template_url_service,
+                      const TemplateURL* url,
+                      bool (TemplateURLService::*is_in_list)(const TemplateURL*)
+                          const) {
+  const TemplateURL* keyword_winner =
+      template_url_service.GetTemplateURLForKeyword(url->keyword());
+  return keyword_winner && keyword_winner != url &&
+         (template_url_service.*is_in_list)(keyword_winner);
+}
 }  // namespace
 
 CategorizedTemplateUrls::CategorizedTemplateUrls() = default;
@@ -166,14 +185,27 @@ SearchEngineSettingsDataProvider::GetCategorizedTemplateURLs(
 PrepopulatedAndRecentlyVisitedTemplateUrls SearchEngineSettingsDataProvider::
     GetPrepopulatedAndRecentlyVisitedTemplateURLs() const {
   PrepopulatedAndRecentlyVisitedTemplateUrls data;
+  const TemplateURL* default_search_provider =
+      template_url_service_->GetDefaultSearchProvider();
 
   for (TemplateURL* url : template_url_service_->GetTemplateURLs()) {
-    if (template_url_service_->HiddenFromLists(url)) {
+    // The current default search engine is always included.
+    if (url == default_search_provider) {
+      data.prepopulated_urls.push_back(url);
       continue;
     }
 
     if (template_url_service_->ShowInDefaultList(url)) {
+      if (IsShadowedInList(*template_url_service_, url,
+                           &TemplateURLService::ShowInDefaultList)) {
+        continue;
+      }
+
       data.prepopulated_urls.push_back(url);
+      continue;
+    }
+
+    if (template_url_service_->HiddenFromLists(url)) {
       continue;
     }
 
@@ -216,16 +248,8 @@ SearchEngineSettingsDataProvider::GetDefaultSearchEnginePickerData() const {
       continue;
     }
 
-    // `HiddenFromLists()` is not used here: it would also hide engines whose
-    // keyword is claimed by a custom, site search or extension engine, which
-    // is irrelevant to the picker since keywords are not displayed. Only hide
-    // an engine when the engine winning its keyword is itself shown in the
-    // picker (e.g. a policy-provided or regulatory program engine reusing a
-    // prepopulated keyword), to avoid showing duplicates.
-    const TemplateURL* keyword_winner =
-        template_url_service_->GetTemplateURLForKeyword(url->keyword());
-    if (keyword_winner && keyword_winner != url &&
-        template_url_service_->ShowInDsePickerList(keyword_winner)) {
+    if (IsShadowedInList(*template_url_service_, url,
+                         &TemplateURLService::ShowInDsePickerList)) {
       continue;
     }
 

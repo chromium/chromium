@@ -121,7 +121,7 @@ OrderTemplateUrlsByManagedAndAlphabetically::
 OrderTemplateUrlsByManagedAndAlphabetically::
     OrderTemplateUrlsByManagedAndAlphabetically(
         const OrderTemplateUrlsByManagedAndAlphabetically& other)
-    : collator_(other.collator_->clone()) {}
+    : collator_(other.collator_ ? other.collator_->clone() : nullptr) {}
 
 OrderTemplateUrlsByManagedAndAlphabetically::
     ~OrderTemplateUrlsByManagedAndAlphabetically() = default;
@@ -161,7 +161,7 @@ OrderTemplateUrlsByPrepopulatedAndManagedAndAlphabetically::
 OrderTemplateUrlsByPrepopulatedAndManagedAndAlphabetically::
     OrderTemplateUrlsByPrepopulatedAndManagedAndAlphabetically(
         const OrderTemplateUrlsByPrepopulatedAndManagedAndAlphabetically& other)
-    : collator_(other.collator_->clone()),
+    : collator_(other.collator_ ? other.collator_->clone() : nullptr),
       prepopulated_ranks_(other.prepopulated_ranks_) {}
 
 OrderTemplateUrlsByPrepopulatedAndManagedAndAlphabetically::
