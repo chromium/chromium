@@ -54,7 +54,6 @@ class MockQuotaManagerProxy : public QuotaManagerProxy {
 
   void GetBucketsForStorageKey(
       const blink::StorageKey& storage_key,
-      bool delete_expired,
       base::OnceCallback<void(QuotaErrorOr<std::set<BucketInfo>>)> callback)
       override;
 

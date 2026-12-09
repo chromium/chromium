@@ -238,16 +238,14 @@ void QuotaManagerProxy::GetBucketByNameUnsafe(
 
 void QuotaManagerProxy::GetBucketsForStorageKey(
     const blink::StorageKey& storage_key,
-    bool delete_expired,
     base::OnceCallback<void(QuotaErrorOr<std::set<BucketInfo>>)> callback) {
   MaybeRunTask(base::BindOnce(
-      [](const blink::StorageKey& storage_key, bool delete_expired,
+      [](const blink::StorageKey& storage_key,
          base::OnceCallback<void(QuotaErrorOr<std::set<BucketInfo>>)> callback,
          QuotaManagerImpl& quota_manager) {
-        quota_manager.GetBucketsForStorageKey(storage_key, std::move(callback),
-                                              delete_expired);
+        quota_manager.GetBucketsForStorageKey(storage_key, std::move(callback));
       },
-      storage_key, delete_expired,
+      storage_key,
       PostWithFallback(std::move(callback),
                        base::unexpected(QuotaError::kUnknownError))));
 }

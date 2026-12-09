@@ -130,7 +130,6 @@ void BucketManagerHost::GetBucketForDevtools(
 void BucketManagerHost::Keys(KeysCallback callback) {
   GetQuotaManagerProxy()->GetBucketsForStorageKey(
       storage_key_,
-      /*delete_expired=*/true,
       base::BindOnce(&BucketManagerHost::DidGetBuckets,
                      weak_factory_.GetWeakPtr(), std::move(callback)));
 }

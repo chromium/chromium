@@ -2,9 +2,13 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
+#include <atomic>
+
 #include "base/files/file_path.h"
 #include "base/files/file_util.h"
 #include "base/test/scoped_feature_list.h"
+#include "base/time/time.h"
+#include "base/time/time_override.h"
 #include "build/build_config.h"
 #include "components/services/storage/public/cpp/constants.h"
 #include "content/public/browser/browser_context.h"
@@ -22,11 +26,28 @@
 
 namespace content {
 
+namespace {
+
+std::atomic<base::TimeDelta> g_time_offset{base::TimeDelta()};
+
+base::Time TimeNowWithOffset() {
+  return base::subtle::TimeNowIgnoringOverride() +
+         g_time_offset.load(std::memory_order_relaxed);
+}
+
+}  // namespace
+
 class QuotaBrowserTest : public ContentBrowserTest {
  public:
   QuotaBrowserTest() {
     scoped_feature_list_.InitAndEnableFeature(
         storage::features::kStaticStorageQuota);
+  }
+
+  ~QuotaBrowserTest() override { SetClockOffset(base::TimeDelta()); }
+
+  void SetClockOffset(base::TimeDelta offset) {
+    g_time_offset.store(offset, std::memory_order_relaxed);
   }
 
   base::FilePath profile_path() {
@@ -38,6 +59,8 @@ class QuotaBrowserTest : public ContentBrowserTest {
   }
 
  private:
+  base::subtle::ScopedTimeClockOverrides time_override_{&TimeNowWithOffset,
+                                                        nullptr, nullptr};
   base::test::ScopedFeatureList scoped_feature_list_;
 };
 
@@ -252,6 +275,38 @@ IN_PROC_BROWSER_TEST_F(QuotaBrowserTest, StorageEstimateWithStaticQuota) {
   const int64_t kGBytes = 1024 * 1024 * 1024;
   EXPECT_LE(quota, 10 * kGBytes);
   EXPECT_EQ(0, quota % kGBytes);
+}
+
+IN_PROC_BROWSER_TEST_F(QuotaBrowserTest, StorageEstimateExcludesExpiredBucket) {
+  ASSERT_TRUE(embedded_test_server()->Start());
+  GURL empty_url(embedded_test_server()->GetURL("/empty.html"));
+  ASSERT_TRUE(NavigateToURL(shell(), empty_url));
+
+  // Create a bucket and write data to it via Cache Storage.
+  EXPECT_EQ(true, EvalJs(shell(), R"(
+    (async () => {
+      const bucket = await navigator.storageBuckets.open('expiring', {
+        expires: Date.now() + 60 * 60 * 1000,
+      });
+      const cache = await bucket.caches.open('c');
+      await cache.put('k', new Response('x'.repeat(1024)));
+      return true;
+    })();)"));
+
+  int64_t usage_before_expiration = EvalJs(shell(), R"(
+    navigator.storage.estimate().then((result) => result.usage);)")
+                                        .ExtractDouble();
+  EXPECT_GT(usage_before_expiration, 0);
+
+  SetClockOffset(base::Hours(2));
+
+  // navigator.storage.estimate() should exclude and delete the expired bucket.
+  int64_t usage_after_expiration = EvalJs(shell(), R"(
+    navigator.storage.estimate().then((result) => result.usage);)")
+                                       .ExtractDouble();
+  EXPECT_EQ(0, usage_after_expiration);
+  EXPECT_EQ(0, EvalJs(shell(), R"(
+    navigator.storageBuckets.keys().then((keys) => keys.length);)"));
 }
 
 }  // namespace content

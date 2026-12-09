@@ -568,29 +568,55 @@ class QuotaManagerImpl::StorageKeyGathererTask {
 // usage is not being tracked by QuotaClients yet.
 class QuotaManagerImpl::BucketDataDeleter {
  public:
-  // `callback` will be run to report the status of the deletion on task
-  // completion. `callback` will only be called while this BucketDataDeleter
-  // instance is alive. `callback` may destroy this BucketDataDeleter instance.
+  // Callbacks added via `AppendCompletionCallback()` will be run to report the
+  // status of the deletion on completion. Callbacks may destroy
+  // `QuotaManagerImpl`.
   BucketDataDeleter(QuotaManagerImpl& manager,
                     const BucketLocator& bucket,
-                    QuotaClientTypes quota_client_types,
-                    bool commit_immediately)
+                    QuotaClientTypes quota_client_types)
       : manager_(manager),
         bucket_(bucket),
-        quota_client_types_(std::move(quota_client_types)),
-        commit_immediately_(commit_immediately) {}
+        quota_client_types_(std::move(quota_client_types)) {}
 
   ~BucketDataDeleter() {
-    // `callback` is non-null if the deleter gets destroyed before completing.
-    if (callback_) {
-      std::move(callback_).Run(base::unexpected(QuotaError::kUnknownError));
+    // `callbacks_` is non-empty if the deleter gets destroyed before
+    // completing.
+    for (StatusCallback& callback : callbacks_) {
+      std::move(callback).Run(blink::mojom::QuotaStatusCode::kUnknown);
     }
   }
 
-  void Run(base::OnceCallback<void(QuotaErrorOr<mojom::BucketTableEntryPtr>)>
-               callback) {
+  void AppendCompletionCallback(StatusCallback callback) {
     DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-    callback_ = std::move(callback);
+    callbacks_.push_back(std::move(callback));
+  }
+
+  bool Covers(const QuotaClientTypes& quota_client_types) const {
+    DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+    return std::ranges::includes(quota_client_types_, quota_client_types);
+  }
+
+  // Returns true if the bucket itself will be deleted from the database when
+  // this deletion (or a queued follow-up deletion) completes.
+  bool will_delete_bucket() const {
+    DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+    return skipped_clients_ == 0 || pending_bucket_deletion_;
+  }
+
+  // Returns true if this deleter (or a queued follow-up deletion) has yet to
+  // post `DeleteBucketFromDatabase()`.
+  bool has_pending_database_deletion() const {
+    DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+    return will_delete_bucket() && !deleting_from_database_;
+  }
+
+  void MarkPendingBucketDeletion() {
+    DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+    pending_bucket_deletion_ = true;
+  }
+
+  void Run() {
+    DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
     remaining_clients_ = manager_->client_types_.size();
     UsageTracker* usage_tracker = manager_->GetUsageTracker();
 
@@ -647,33 +673,36 @@ class QuotaManagerImpl::BucketDataDeleter {
     // TODO(crbug.com/40058632): Convert back into DCHECKs once issue is
     // resolved.
     CHECK_EQ(remaining_clients_, 0u);
-    CHECK(callback_) << __func__ << " called after Complete";
+    CHECK(!callbacks_.empty()) << __func__ << " called after Complete";
 
     // Only remove the bucket from the database if we didn't skip any client
     // types.
     if (skipped_clients_ == 0 && error_count_ == 0) {
+      deleting_from_database_ = true;
       manager_->DeleteBucketFromDatabase(
-          bucket_, commit_immediately_,
-          base::BindOnce(&BucketDataDeleter::Complete,
-                         weak_factory_.GetWeakPtr()));
+          bucket_, base::BindOnce(&BucketDataDeleter::Complete,
+                                  weak_factory_.GetWeakPtr()));
       return;
     }
     if (error_count_ == 0) {
-      Complete(base::ok(nullptr));
+      Complete(blink::mojom::QuotaStatusCode::kOk);
     } else {
-      Complete(base::unexpected(QuotaError::kUnknownError));
+      Complete(blink::mojom::QuotaStatusCode::kUnknown);
     }
   }
 
-  void Complete(QuotaErrorOr<mojom::BucketTableEntryPtr> result) {
+  void Complete(blink::mojom::QuotaStatusCode status) {
     DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
     // TODO(crbug.com/40058632): Convert back into DCHECKs once issue is
     // resolved.
     CHECK_EQ(remaining_clients_, 0u);
-    CHECK(callback_);
+    CHECK(!callbacks_.empty());
 
-    // May delete `this`.
-    std::move(callback_).Run(std::move(result));
+    std::vector<StatusCallback> callbacks = std::move(callbacks_);
+    // The first callback deletes `this`.
+    for (StatusCallback& callback : callbacks) {
+      std::move(callback).Run(status);
+    }
   }
 
   SEQUENCE_CHECKER(sequence_checker_);
@@ -681,16 +710,13 @@ class QuotaManagerImpl::BucketDataDeleter {
       GUARDED_BY_CONTEXT(sequence_checker_);
   const BucketLocator bucket_;
   const QuotaClientTypes quota_client_types_;
-  // Whether the update to the database should be committed immediately (if not,
-  // it will be scheduled to be committed as part of a batch).
-  const bool commit_immediately_;
   int error_count_ GUARDED_BY_CONTEXT(sequence_checker_) = 0;
   size_t remaining_clients_ GUARDED_BY_CONTEXT(sequence_checker_) = 0;
   int skipped_clients_ GUARDED_BY_CONTEXT(sequence_checker_) = 0;
+  bool pending_bucket_deletion_ GUARDED_BY_CONTEXT(sequence_checker_) = false;
+  bool deleting_from_database_ GUARDED_BY_CONTEXT(sequence_checker_) = false;
 
-  // Running the callback may delete this instance.
-  base::OnceCallback<void(QuotaErrorOr<mojom::BucketTableEntryPtr>)> callback_
-      GUARDED_BY_CONTEXT(sequence_checker_);
+  std::vector<StatusCallback> callbacks_ GUARDED_BY_CONTEXT(sequence_checker_);
 
   base::WeakPtrFactory<BucketDataDeleter> weak_factory_
       GUARDED_BY_CONTEXT(sequence_checker_){this};
@@ -725,45 +751,36 @@ class QuotaManagerImpl::BucketSetDataDeleter {
   void Run(QuotaErrorOr<std::set<BucketInfo>> buckets) {
     DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
     if (buckets.has_value()) {
-      buckets_ = BucketInfosToBucketLocators(*buckets);
-      if (!buckets_.empty()) {
-        ScheduleBucketsDeletion();
+      std::set<BucketLocator> bucket_locators =
+          BucketInfosToBucketLocators(*buckets);
+      if (!bucket_locators.empty()) {
+        ScheduleBucketsDeletion(std::move(bucket_locators));
         return;
       }
     }
     Complete(/*success=*/buckets.has_value());
   }
 
-  void ScheduleBucketsDeletion() {
+  void ScheduleBucketsDeletion(std::set<BucketLocator> buckets) {
     DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-    for (const auto& bucket : buckets_) {
-      auto bucket_deleter = std::make_unique<BucketDataDeleter>(
-          *manager_, bucket, AllQuotaClientTypes(),
-          /*commit_immediately=*/false);
-      auto* bucket_deleter_ptr = bucket_deleter.get();
-      bucket_deleters_[bucket_deleter_ptr] = std::move(bucket_deleter);
-      // Weak pointer is used here because the callback will be invoked when
-      // `bucket_deleters_` is being destroyed during `BucketSetDataDeleter`
-      // destruction. In this case, we don't need `DidDeleteBucketData` to be
-      // called. See crbug.com/373754859
-      bucket_deleter_ptr->Run(
+    remaining_buckets_ = buckets.size();
+    for (const BucketLocator& bucket : buckets) {
+      manager_->DeleteBucketData(
+          bucket, AllQuotaClientTypes(),
           base::BindOnce(&BucketSetDataDeleter::DidDeleteBucketData,
-                         weak_factory_.GetWeakPtr(), bucket_deleter_ptr));
+                         weak_factory_.GetWeakPtr()));
     }
   }
 
-  void DidDeleteBucketData(BucketDataDeleter* deleter,
-                           QuotaErrorOr<mojom::BucketTableEntryPtr> entry) {
+  void DidDeleteBucketData(blink::mojom::QuotaStatusCode status) {
     DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+    CHECK_GT(remaining_buckets_, 0u);
 
-    DCHECK(bucket_deleters_.contains(deleter));
-    bucket_deleters_.erase(deleter);
-
-    if (!entry.has_value()) {
+    if (status != blink::mojom::QuotaStatusCode::kOk) {
       ++error_count_;
     }
 
-    if (bucket_deleters_.empty()) {
+    if (--remaining_buckets_ == 0) {
       Complete(/*success=*/error_count_ == 0);
     }
   }
@@ -779,9 +796,7 @@ class QuotaManagerImpl::BucketSetDataDeleter {
   SEQUENCE_CHECKER(sequence_checker_);
   const raw_ref<QuotaManagerImpl> manager_
       GUARDED_BY_CONTEXT(sequence_checker_);
-  std::map<BucketDataDeleter*, std::unique_ptr<BucketDataDeleter>>
-      bucket_deleters_;
-  std::set<BucketLocator> buckets_ GUARDED_BY_CONTEXT(sequence_checker_);
+  size_t remaining_buckets_ GUARDED_BY_CONTEXT(sequence_checker_) = 0;
   int error_count_ GUARDED_BY_CONTEXT(sequence_checker_) = 0;
   base::OnceCallback<void(blink::mojom::QuotaStatusCode)> callback_
       GUARDED_BY_CONTEXT(sequence_checker_);
@@ -950,7 +965,7 @@ void QuotaManagerImpl::UpdateOrCreateBucket(
                                                     /*max_bucket_count=*/0);
             },
             bucket_params),
-        base::BindOnce(&QuotaManagerImpl::DidGetBucketCheckExpiration,
+        base::BindOnce(&QuotaManagerImpl::RecreateBucketIfNecessary,
                        weak_factory_.GetWeakPtr(), bucket_params,
                        std::move(callback)));
     return;
@@ -982,9 +997,8 @@ void QuotaManagerImpl::CreateBucketForTesting(
                 storage_key, bucket_name);
           },
           storage_key, bucket_name),
-      base::BindOnce(&QuotaManagerImpl::DidGetBucket,
-                     weak_factory_.GetWeakPtr(), /*notify_update_bucket=*/true,
-                     std::move(callback)));
+      base::BindOnce(&QuotaManagerImpl::DidUpdateBucket,
+                     weak_factory_.GetWeakPtr(), std::move(callback)));
 }
 
 void QuotaManagerImpl::GetBucketByNameUnsafe(
@@ -1006,9 +1020,8 @@ void QuotaManagerImpl::GetBucketByNameUnsafe(
             return database->GetBucket(storage_key, bucket_name);
           },
           storage_key, bucket_name),
-      base::BindOnce(&QuotaManagerImpl::DidGetBucket,
-                     weak_factory_.GetWeakPtr(), /*notify_update_bucket=*/false,
-                     std::move(callback)));
+      base::BindOnce(&QuotaManagerImpl::FilterUnviableBucket,
+                     weak_factory_.GetWeakPtr(), std::move(callback)));
 }
 
 void QuotaManagerImpl::GetBucketById(
@@ -1028,9 +1041,8 @@ void QuotaManagerImpl::GetBucketById(
             return database->GetBucketById(bucket_id);
           },
           bucket_id),
-      base::BindOnce(&QuotaManagerImpl::DidGetBucket,
-                     weak_factory_.GetWeakPtr(), /*notify_update_bucket=*/false,
-                     std::move(callback)));
+      base::BindOnce(&QuotaManagerImpl::FilterUnviableBucket,
+                     weak_factory_.GetWeakPtr(), std::move(callback)));
 }
 
 void QuotaManagerImpl::GetAllStorageKeys(GetStorageKeysCallback callback) {
@@ -1068,8 +1080,8 @@ void QuotaManagerImpl::GetAllBuckets(
                      weak_factory_.GetWeakPtr(), std::move(callback)));
 }
 
-void QuotaManagerImpl::GetBucketsForHost(
-    const std::string& host,
+void QuotaManagerImpl::GetBucketsForStorageKey(
+    const StorageKey& storage_key,
     base::OnceCallback<void(QuotaErrorOr<std::set<BucketInfo>>)> callback) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   EnsureDatabaseOpened();
@@ -1077,37 +1089,6 @@ void QuotaManagerImpl::GetBucketsForHost(
   if (db_disabled_) {
     std::move(callback).Run(base::unexpected(QuotaError::kDatabaseDisabled));
     return;
-  }
-  PostTaskAndReplyWithResultForDBThread(
-      base::BindOnce(
-          [](const std::string& host, QuotaDatabase* database) {
-            CHECK(database);
-            return database->GetBucketsForHost(host);
-          },
-          host),
-      base::BindOnce(&QuotaManagerImpl::DidGetBuckets,
-                     weak_factory_.GetWeakPtr(), std::move(callback)));
-}
-
-void QuotaManagerImpl::GetBucketsForStorageKey(
-    const StorageKey& storage_key,
-    base::OnceCallback<void(QuotaErrorOr<std::set<BucketInfo>>)> callback,
-    bool delete_expired) {
-  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-  EnsureDatabaseOpened();
-
-  if (db_disabled_) {
-    std::move(callback).Run(base::unexpected(QuotaError::kDatabaseDisabled));
-    return;
-  }
-
-  base::OnceCallback<void(QuotaErrorOr<std::set<BucketInfo>>)> reply;
-  if (delete_expired) {
-    reply = base::BindOnce(&QuotaManagerImpl::DidGetBucketsCheckExpiration,
-                           weak_factory_.GetWeakPtr(), std::move(callback));
-  } else {
-    reply = base::BindOnce(&QuotaManagerImpl::DidGetBuckets,
-                           weak_factory_.GetWeakPtr(), std::move(callback));
   }
 
   PostTaskAndReplyWithResultForDBThread(
@@ -1117,7 +1098,8 @@ void QuotaManagerImpl::GetBucketsForStorageKey(
             return database->GetBucketsForStorageKey(storage_key);
           },
           storage_key),
-      std::move(reply));
+      base::BindOnce(&QuotaManagerImpl::DidGetBuckets,
+                     weak_factory_.GetWeakPtr(), std::move(callback)));
 }
 
 void QuotaManagerImpl::GetUsageInfo(GetUsageInfoCallback callback) {
@@ -1403,16 +1385,53 @@ void QuotaManagerImpl::DeleteBucketData(const BucketLocator& bucket,
                                         QuotaClientTypes quota_client_types,
                                         StatusCallback callback) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-  auto result_callback = base::BindOnce(
-      [](StatusCallback callback,
-         QuotaErrorOr<mojom::BucketTableEntryPtr> result) {
-        std::move(callback).Run(result.has_value()
-                                    ? blink::mojom::QuotaStatusCode::kOk
-                                    : blink::mojom::QuotaStatusCode::kUnknown);
-      },
-      std::move(callback));
-  DeleteBucketDataInternal(bucket, std::move(quota_client_types),
-                           std::move(result_callback));
+  EnsureDatabaseOpened();
+
+  if (db_disabled_) {
+    std::move(callback).Run(blink::mojom::QuotaStatusCode::kUnknown);
+    return;
+  }
+
+  auto iter = bucket_data_deleters_.find(bucket.id);
+  if (iter != bucket_data_deleters_.end()) {
+    BucketDataDeleter& existing = *iter->second;
+    if (existing.Covers(quota_client_types)) {
+      existing.AppendCompletionCallback(std::move(callback));
+      return;
+    }
+    if (quota_client_types == AllQuotaClientTypes()) {
+      existing.MarkPendingBucketDeletion();
+    }
+    existing.AppendCompletionCallback(base::BindOnce(
+        [](base::WeakPtr<QuotaManagerImpl> manager, const BucketLocator& bucket,
+           QuotaClientTypes quota_client_types, StatusCallback callback,
+           blink::mojom::QuotaStatusCode) {
+          if (!manager) {
+            std::move(callback).Run(blink::mojom::QuotaStatusCode::kUnknown);
+            return;
+          }
+          manager->DeleteBucketData(bucket, std::move(quota_client_types),
+                                    std::move(callback));
+        },
+        weak_factory_.GetWeakPtr(), bucket, std::move(quota_client_types),
+        std::move(callback)));
+    return;
+  }
+
+  std::unique_ptr<BucketDataDeleter> bucket_deleter =
+      std::make_unique<BucketDataDeleter>(*this, bucket,
+                                          std::move(quota_client_types));
+  // It's important that the first completion callback delete the
+  // `BucketDataDeleter` so that deferred deletions (above) enqueue a new one
+  // later.
+  bucket_deleter->AppendCompletionCallback(
+      base::IgnoreArgs<blink::mojom::QuotaStatusCode>(
+          base::BindOnce(&QuotaManagerImpl::DidDeleteBucketData,
+                         weak_factory_.GetWeakPtr(), bucket.id)));
+  bucket_deleter->AppendCompletionCallback(std::move(callback));
+  BucketDataDeleter* bucket_deleter_ptr = bucket_deleter.get();
+  bucket_data_deleters_[bucket.id] = std::move(bucket_deleter);
+  bucket_deleter_ptr->Run();
 }
 
 void QuotaManagerImpl::FindAndDeleteBucketData(const StorageKey& storage_key,
@@ -1456,9 +1475,8 @@ void QuotaManagerImpl::UpdateBucketExpiration(
             return database->UpdateBucketExpiration(bucket, expiration);
           },
           bucket, expiration),
-      base::BindOnce(&QuotaManagerImpl::DidGetBucket,
-                     weak_factory_.GetWeakPtr(),
-                     /*notify_update_bucket=*/true, std::move(callback)));
+      base::BindOnce(&QuotaManagerImpl::DidUpdateBucket,
+                     weak_factory_.GetWeakPtr(), std::move(callback)));
 }
 
 void QuotaManagerImpl::UpdateBucketPersistence(
@@ -1479,9 +1497,8 @@ void QuotaManagerImpl::UpdateBucketPersistence(
             return database->UpdateBucketPersistence(bucket, persistent);
           },
           bucket, persistent),
-      base::BindOnce(&QuotaManagerImpl::DidGetBucket,
-                     weak_factory_.GetWeakPtr(),
-                     /*notify_update_bucket=*/true, std::move(callback)));
+      base::BindOnce(&QuotaManagerImpl::DidUpdateBucket,
+                     weak_factory_.GetWeakPtr(), std::move(callback)));
 }
 
 void QuotaManagerImpl::PerformStorageCleanup(
@@ -1504,7 +1521,20 @@ void QuotaManagerImpl::DeleteHostData(const std::string& host,
     return;
   }
 
-  GetBucketsForHost(host, CreateDeleteBucketSetCallback(std::move(callback)));
+  if (db_disabled_) {
+    std::move(callback).Run(
+        blink::mojom::QuotaStatusCode::kErrorInvalidModification);
+    return;
+  }
+
+  PostTaskAndReplyWithResultForDBThread(
+      base::BindOnce(
+          [](const std::string& host, QuotaDatabase* database) {
+            CHECK(database);
+            return database->GetBucketsForHost(host);
+          },
+          host),
+      CreateDeleteBucketSetCallback(std::move(callback)));
 }
 
 void QuotaManagerImpl::DeleteStorageKeyData(
@@ -1518,8 +1548,20 @@ void QuotaManagerImpl::DeleteStorageKeyData(
     return;
   }
 
-  GetBucketsForStorageKey(storage_key,
-                          CreateDeleteBucketSetCallback(std::move(callback)));
+  if (db_disabled_) {
+    std::move(callback).Run(
+        blink::mojom::QuotaStatusCode::kErrorInvalidModification);
+    return;
+  }
+
+  PostTaskAndReplyWithResultForDBThread(
+      base::BindOnce(
+          [](const StorageKey& storage_key, QuotaDatabase* database) {
+            CHECK(database);
+            return database->GetBucketsForStorageKey(storage_key);
+          },
+          storage_key),
+      CreateDeleteBucketSetCallback(std::move(callback)));
 }
 
 base::OnceCallback<void(QuotaErrorOr<std::set<BucketInfo>>)>
@@ -2174,18 +2216,23 @@ void QuotaManagerImpl::DidGetBucketsForMediaLicenseDeletion(
                            std::move(media_license_dir_paths)));
 }
 
-void QuotaManagerImpl::DeleteBucketFromDatabase(
-    const BucketLocator& bucket,
-    bool commit_immediately,
-    base::OnceCallback<void(QuotaErrorOr<mojom::BucketTableEntryPtr>)>
-        callback) {
+void QuotaManagerImpl::DeleteBucketFromDatabase(const BucketLocator& bucket,
+                                                StatusCallback callback) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   EnsureDatabaseOpened();
 
   if (db_disabled_) {
-    std::move(callback).Run(base::unexpected(QuotaError::kDatabaseDisabled));
+    std::move(callback).Run(blink::mojom::QuotaStatusCode::kUnknown);
     return;
   }
+
+  // Commit immediately if no other in-flight bucket deletion is still waiting
+  // to delete from the database; otherwise let the commit be batched with
+  // subsequent deletions.
+  const bool commit_immediately =
+      std::ranges::none_of(bucket_data_deleters_, [](const auto& entry) {
+        return entry.second->has_pending_database_deletion();
+      });
 
   PostTaskAndReplyWithResultForDBThread(
       base::BindOnce(
@@ -2207,12 +2254,11 @@ void QuotaManagerImpl::DeleteBucketFromDatabase(
 void QuotaManagerImpl::DidEvictBucketData(
     BucketId evicted_bucket_id,
     base::RepeatingCallback<void(bool)> barrier,
-    QuotaErrorOr<mojom::BucketTableEntryPtr> entry) {
+    blink::mojom::QuotaStatusCode status) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   DCHECK(io_thread_->BelongsToCurrentThread());
 
-  if (entry.has_value()) {
-    CHECK(entry.value());
+  if (status == blink::mojom::QuotaStatusCode::kOk) {
     barrier.Run(true);
   } else {
     // We only try to evict buckets that are not in use, so basically deletion
@@ -2224,38 +2270,16 @@ void QuotaManagerImpl::DidEvictBucketData(
   }
 }
 
-void QuotaManagerImpl::DeleteBucketDataInternal(
-    const BucketLocator& bucket,
-    QuotaClientTypes quota_client_types,
-    base::OnceCallback<void(QuotaErrorOr<mojom::BucketTableEntryPtr>)>
-        callback) {
-  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-  EnsureDatabaseOpened();
-
-  if (db_disabled_) {
-    std::move(callback).Run(base::unexpected(QuotaError::kDatabaseDisabled));
-    return;
-  }
-  auto bucket_deleter = std::make_unique<BucketDataDeleter>(
-      *this, bucket, std::move(quota_client_types),
-      /*commit_immediately=*/true);
-  auto* bucket_deleter_ptr = bucket_deleter.get();
-  bucket_data_deleters_[bucket_deleter_ptr] = std::move(bucket_deleter);
-  bucket_deleter_ptr->Run(std::move(callback).Then(
-      base::BindOnce(&QuotaManagerImpl::DidDeleteBucketData,
-                     weak_factory_.GetWeakPtr(), bucket_deleter_ptr)));
-}
-
-void QuotaManagerImpl::DidDeleteBucketData(BucketDataDeleter* deleter) {
-  CHECK(bucket_data_deleters_.erase(deleter));
+void QuotaManagerImpl::DidDeleteBucketData(BucketId bucket_id) {
+  CHECK(bucket_data_deleters_.erase(bucket_id));
 }
 
 void QuotaManagerImpl::DidDeleteBucketForRecreation(
     const BucketInitParams& params,
     base::OnceCallback<void(QuotaErrorOr<BucketInfo>)> callback,
     BucketInfo bucket_info,
-    QuotaErrorOr<mojom::BucketTableEntryPtr> result) {
-  if (result.has_value()) {
+    blink::mojom::QuotaStatusCode status) {
+  if (status == blink::mojom::QuotaStatusCode::kOk) {
     UpdateOrCreateBucket(params, std::move(callback));
   } else {
     std::move(callback).Run(base::unexpected(QuotaError::kDatabaseError));
@@ -2503,8 +2527,8 @@ void QuotaManagerImpl::EvictBucketData(
                           },
                           std::move(on_eviction_done)));
 
-  for (const auto& bucket : buckets) {
-    DeleteBucketDataInternal(
+  for (const BucketLocator& bucket : buckets) {
+    DeleteBucketData(
         bucket, AllQuotaClientTypes(),
         base::BindOnce(&QuotaManagerImpl::DidEvictBucketData,
                        weak_factory_.GetWeakPtr(), bucket.id, barrier));
@@ -2680,22 +2704,25 @@ void QuotaManagerImpl::NotifyUpdatedBucket(
 }
 
 void QuotaManagerImpl::OnBucketDeleted(
-    base::OnceCallback<void(QuotaErrorOr<mojom::BucketTableEntryPtr>)> callback,
+    StatusCallback callback,
     QuotaErrorOr<mojom::BucketTableEntryPtr> result) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   if (result.has_value()) {
     const mojom::BucketTableEntryPtr& entry = result.value();
-    auto storage_key = blink::StorageKey::Deserialize(entry->storage_key);
+    std::optional<blink::StorageKey> storage_key =
+        blink::StorageKey::Deserialize(entry->storage_key);
     if (storage_key) {
       storage::BucketLocator bucket_locator(BucketId(entry->bucket_id),
                                             storage_key.value(),
                                             entry->name == kDefaultBucketName);
-      for (auto& observer : observers_) {
+      for (const auto& observer : observers_) {
         observer->OnDeleteBucket(bucket_locator);
       }
     }
   }
-  std::move(callback).Run(std::move(result));
+  std::move(callback).Run(result.has_value()
+                              ? blink::mojom::QuotaStatusCode::kOk
+                              : blink::mojom::QuotaStatusCode::kUnknown);
 }
 
 void QuotaManagerImpl::DidGetQuotaSettingsForBucketCreation(
@@ -2717,31 +2744,47 @@ void QuotaManagerImpl::DidGetQuotaSettingsForBucketCreation(
             return database->UpdateOrCreateBucket(params, max_buckets);
           },
           bucket_params, max_buckets),
-      base::BindOnce(&QuotaManagerImpl::DidGetBucketCheckExpiration,
+      base::BindOnce(&QuotaManagerImpl::RecreateBucketIfNecessary,
                      weak_factory_.GetWeakPtr(), bucket_params,
                      std::move(callback)));
 }
 
-void QuotaManagerImpl::DidGetBucket(
-    bool notify_update_bucket,
+bool QuotaManagerImpl::IsBucketViable(const BucketInfo& bucket) const {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  if (!bucket.expiration.is_null() && bucket.expiration <= base::Time::Now()) {
+    return false;
+  }
+  auto iter = bucket_data_deleters_.find(bucket.id);
+  return iter == bucket_data_deleters_.end() ||
+         !iter->second->will_delete_bucket();
+}
+
+void QuotaManagerImpl::FilterUnviableBucket(
     base::OnceCallback<void(QuotaErrorOr<BucketInfo>)> callback,
     QuotaErrorOr<BucketInfo> result) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-  if (notify_update_bucket) {
-    NotifyUpdatedBucket(result);
+  if (result.has_value() && !IsBucketViable(result.value())) {
+    std::move(callback).Run(base::unexpected(QuotaError::kNotFound));
+    return;
   }
-
   std::move(callback).Run(std::move(result));
 }
 
-void QuotaManagerImpl::DidGetBucketCheckExpiration(
+void QuotaManagerImpl::DidUpdateBucket(
+    base::OnceCallback<void(QuotaErrorOr<BucketInfo>)> callback,
+    QuotaErrorOr<BucketInfo> result) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  NotifyUpdatedBucket(result);
+  std::move(callback).Run(std::move(result));
+}
+
+void QuotaManagerImpl::RecreateBucketIfNecessary(
     const BucketInitParams& params,
     base::OnceCallback<void(QuotaErrorOr<BucketInfo>)> callback,
     QuotaErrorOr<BucketInfo> result) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-  if (result.has_value() && !result->expiration.is_null() &&
-      result->expiration <= base::Time::Now()) {
-    DeleteBucketDataInternal(
+  if (result.has_value() && !IsBucketViable(result.value())) {
+    DeleteBucketData(
         result->ToBucketLocator(), AllQuotaClientTypes(),
         base::BindOnce(&QuotaManagerImpl::DidDeleteBucketForRecreation,
                        weak_factory_.GetWeakPtr(), params, std::move(callback),
@@ -2765,17 +2808,8 @@ void QuotaManagerImpl::DidGetBucketForDeletion(
     return;
   }
 
-  auto result_callback = base::BindOnce(
-      [](StatusCallback callback,
-         QuotaErrorOr<mojom::BucketTableEntryPtr> result) {
-        std::move(callback).Run(result.has_value()
-                                    ? blink::mojom::QuotaStatusCode::kOk
-                                    : blink::mojom::QuotaStatusCode::kUnknown);
-      },
-      std::move(callback));
-  DeleteBucketDataInternal(result->ToBucketLocator(), AllQuotaClientTypes(),
-                           std::move(result_callback));
-  return;
+  DeleteBucketData(result->ToBucketLocator(), AllQuotaClientTypes(),
+                   std::move(callback));
 }
 
 void QuotaManagerImpl::DidGetBucketForUsageAndQuota(
@@ -2805,42 +2839,23 @@ void QuotaManagerImpl::DidGetBuckets(
     base::OnceCallback<void(QuotaErrorOr<std::set<BucketInfo>>)> callback,
     QuotaErrorOr<std::set<BucketInfo>> result) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-  std::move(callback).Run(std::move(result));
-}
-
-void QuotaManagerImpl::DidGetBucketsCheckExpiration(
-    base::OnceCallback<void(QuotaErrorOr<std::set<BucketInfo>>)> callback,
-    QuotaErrorOr<std::set<BucketInfo>> result) {
-  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   if (!result.has_value()) {
     std::move(callback).Run(std::move(result));
     return;
   }
 
   std::set<BucketInfo> kept_buckets;
-  std::set<BucketInfo> buckets_to_delete;
   for (const BucketInfo& bucket : result.value()) {
-    if (!bucket.expiration.is_null() &&
-        bucket.expiration <= base::Time::Now()) {
-      buckets_to_delete.insert(bucket);
-    } else {
+    if (IsBucketViable(bucket)) {
       kept_buckets.insert(bucket);
+    } else if (!bucket.expiration.is_null() &&
+               bucket.expiration <= base::Time::Now()) {
+      DeleteBucketData(bucket.ToBucketLocator(), AllQuotaClientTypes(),
+                       base::DoNothing());
     }
   }
 
-  if (buckets_to_delete.empty()) {
-    std::move(callback).Run(kept_buckets);
-    return;
-  }
-
-  base::RepeatingClosure barrier =
-      base::BarrierClosure(buckets_to_delete.size(),
-                           base::BindOnce(std::move(callback), kept_buckets));
-  for (const BucketInfo& bucket : buckets_to_delete) {
-    DeleteBucketDataInternal(
-        bucket.ToBucketLocator(), AllQuotaClientTypes(),
-        base::IgnoreArgs<QuotaErrorOr<mojom::BucketTableEntryPtr>>(barrier));
-  }
+  std::move(callback).Run(std::move(kept_buckets));
 }
 
 void QuotaManagerImpl::DidGetModifiedBetween(

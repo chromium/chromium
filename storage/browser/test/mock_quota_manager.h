@@ -79,8 +79,8 @@ class MockQuotaManager : public QuotaManager {
 
   void GetBucketsForStorageKey(
       const blink::StorageKey& storage_key,
-      base::OnceCallback<void(QuotaErrorOr<std::set<BucketInfo>>)> callback,
-      bool delete_expired = false) override;
+      base::OnceCallback<void(QuotaErrorOr<std::set<BucketInfo>>)> callback)
+      override;
 
   // Overrides QuotaManager's implementation. The internal usage data is
   // updated when `MockQuotaManagerProxy::NotifyBucketModified()` is called. The

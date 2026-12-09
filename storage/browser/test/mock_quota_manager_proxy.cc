@@ -69,11 +69,10 @@ void MockQuotaManagerProxy::GetBucketById(
 
 void MockQuotaManagerProxy::GetBucketsForStorageKey(
     const blink::StorageKey& storage_key,
-    bool delete_expired,
     base::OnceCallback<void(QuotaErrorOr<std::set<BucketInfo>>)> callback) {
   if (mock_quota_manager_) {
-    mock_quota_manager_->GetBucketsForStorageKey(
-        storage_key, std::move(callback), delete_expired);
+    mock_quota_manager_->GetBucketsForStorageKey(storage_key,
+                                                 std::move(callback));
   } else {
     std::move(callback).Run(std::set<BucketInfo>());
   }

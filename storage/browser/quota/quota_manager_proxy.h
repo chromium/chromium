@@ -120,8 +120,9 @@ class COMPONENT_EXPORT(STORAGE_BROWSER) QuotaManagerProxy
       base::OnceCallback<void(QuotaErrorOr<BucketInfo>)> callback);
 
   // Retrieves the BucketInfo of the bucket with `bucket_id` and returns it to
-  // the callback. Will return a QuotaError if a bucket does not exist or on
-  // operation failure.
+  // the callback. Will return a QuotaError if a bucket does not exist,
+  // is in the process of being deleted, has expired, or if there's a database
+  // error.
   virtual void GetBucketById(
       const BucketId& bucket_id,
       base::OnceCallback<void(QuotaErrorOr<BucketInfo>)> callback);
@@ -136,12 +137,10 @@ class COMPONENT_EXPORT(STORAGE_BROWSER) QuotaManagerProxy
       const std::string& bucket_name,
       base::OnceCallback<void(QuotaErrorOr<BucketInfo>)> callback);
 
-  // Retrieves all buckets for `storage_key` that are in the buckets table. If
-  // `delete_expired` is true, expired buckets will be filtered out of the reply
-  // and also deleted from disk.
+  // Retrieves all buckets for `storage_key` that are in the buckets table and
+  // are not expired or in the process of deletion.
   virtual void GetBucketsForStorageKey(
       const blink::StorageKey& storage_key,
-      bool delete_expired,
       base::OnceCallback<void(QuotaErrorOr<std::set<BucketInfo>>)> callback);
 
   void GetBucketsModifiedBetween(base::Time begin,

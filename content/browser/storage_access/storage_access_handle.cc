@@ -124,7 +124,6 @@ void StorageAccessHandle::Estimate(EstimateCallback callback) {
       ->GetBucketsForStorageKey(
           blink::StorageKey::CreateFirstParty(
               render_frame_host().GetStorageKey().origin()),
-          /*delete_expired=*/false,
           base::BindOnce(&StorageAccessHandle::EstimateImpl,
                          weak_factory_.GetWeakPtr(), std::move(callback)));
 }

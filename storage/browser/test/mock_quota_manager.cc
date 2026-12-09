@@ -130,11 +130,7 @@ void MockQuotaManager::GetBucketByNameUnsafe(
 
 void MockQuotaManager::GetBucketsForStorageKey(
     const blink::StorageKey& storage_key,
-    base::OnceCallback<void(QuotaErrorOr<std::set<BucketInfo>>)> callback,
-    bool delete_expired) {
-  // This parameter is not supported.
-  DCHECK(!delete_expired);
-
+    base::OnceCallback<void(QuotaErrorOr<std::set<BucketInfo>>)> callback) {
   std::set<BucketInfo> retval;
   for (const auto& it : buckets_) {
     if (it.bucket.storage_key == storage_key) {

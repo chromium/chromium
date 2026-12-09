@@ -80,6 +80,7 @@ void MockQuotaClient::GetDefaultStorageKeys(
 
 void MockQuotaClient::DeleteBucketData(const BucketLocator& bucket,
                                        DeleteBucketDataCallback callback) {
+  ++delete_bucket_data_call_count_;
   base::SingleThreadTaskRunner::GetCurrentDefault()->PostTask(
       FROM_HERE,
       base::BindOnce(&MockQuotaClient::RunDeleteBucketData,

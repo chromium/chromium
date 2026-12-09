@@ -257,19 +257,11 @@ class QuotaManagerImplTest : public testing::Test {
     return future.Take();
   }
 
-  QuotaErrorOr<std::set<BucketInfo>> GetBucketsForHost(
-      const std::string& host) {
-    base::test::TestFuture<QuotaErrorOr<std::set<BucketInfo>>> future;
-    quota_manager_impl_->GetBucketsForHost(host, future.GetCallback());
-    return future.Take();
-  }
-
   QuotaErrorOr<std::set<BucketInfo>> GetBucketsForStorageKey(
-      const StorageKey& storage_key,
-      bool delete_expired = false) {
+      const StorageKey& storage_key) {
     base::test::TestFuture<QuotaErrorOr<std::set<BucketInfo>>> future;
-    quota_manager_impl_->GetBucketsForStorageKey(
-        storage_key, future.GetCallback(), delete_expired);
+    quota_manager_impl_->GetBucketsForStorageKey(storage_key,
+                                                 future.GetCallback());
     return future.Take();
   }
 
@@ -777,13 +769,27 @@ TEST_F(QuotaManagerImplTest, GetUsageInfo) {
   RegisterClientBucketData(fs_client, kData1);
   RegisterClientBucketData(idb_client, kData2);
 
+  // Add an expired bucket and verify it is excluded from usage info and
+  // deleted.
+  BucketInitParams expired_params(ToStorageKey("http://bar.com/"), "expired");
+  expired_params.expiration = base::Time::Now() + base::Days(1);
+  ASSERT_OK_AND_ASSIGN(BucketInfo expired_bucket,
+                       UpdateOrCreateBucket(expired_params));
+  fs_client->AddBucketsData({{expired_bucket.ToBucketLocator(), 40}});
+  task_environment_.AdvanceClock(base::Days(2));
+
+  SetupQuotaManagerObserver();
   base::test::TestFuture<UsageInfoEntries> future;
   quota_manager_impl()->GetUsageInfo(future.GetCallback());
-  auto entries = future.Get();
+  UsageInfoEntries entries = future.Get();
 
   EXPECT_THAT(entries, testing::UnorderedElementsAre(
                            UsageInfo("foo.com", 10 + 15 + 30 + 35),
                            UsageInfo("bar.com", 20)));
+  if (observer_notifications_.empty()) {
+    RunUntilObserverNotifies();
+  }
+  EXPECT_EQ(fs_client->delete_bucket_data_call_count(), 1u);
 }
 
 TEST_F(QuotaManagerImplTest, UpdateUsageInfo) {
@@ -1068,29 +1074,6 @@ TEST_F(QuotaManagerImplTest, GetAllBuckets) {
   EXPECT_THAT(buckets, testing::Contains(bucket_b));
 }
 
-TEST_F(QuotaManagerImplTest, GetBucketsForHost) {
-  StorageKey host_a_storage_key_1 = ToStorageKey("http://a.com/");
-  StorageKey host_a_storage_key_2 = ToStorageKey("https://a.com:123/");
-  StorageKey host_b_storage_key = ToStorageKey("http://b.com/");
-
-  ASSERT_OK_AND_ASSIGN(
-      BucketInfo host_a_bucket_1,
-      CreateBucketForTesting(host_a_storage_key_1, kDefaultBucketName));
-
-  ASSERT_OK_AND_ASSIGN(BucketInfo host_a_bucket_2,
-                       CreateBucketForTesting(host_a_storage_key_2, "test"));
-
-  ASSERT_OK_AND_ASSIGN(
-      BucketInfo host_b_bucket,
-      CreateBucketForTesting(host_b_storage_key, kDefaultBucketName));
-
-  ASSERT_OK_AND_ASSIGN(std::set<BucketInfo> buckets,
-                       GetBucketsForHost("a.com"));
-  EXPECT_EQ(2U, buckets.size());
-  EXPECT_THAT(buckets, testing::Contains(host_a_bucket_1));
-  EXPECT_THAT(buckets, testing::Contains(host_a_bucket_2));
-}
-
 TEST_F(QuotaManagerImplTest, GetBucketsForStorageKey) {
   StorageKey storage_key_a = ToStorageKey("http://a.com/");
   StorageKey storage_key_b = ToStorageKey("http://b.com/");
@@ -1131,11 +1114,122 @@ TEST_F(QuotaManagerImplTest, GetBucketsForStorageKey_Expiration) {
 
   task_environment_.AdvanceClock(base::Days(2));
 
-  ASSERT_OK_AND_ASSIGN(
-      std::set<BucketInfo> buckets,
-      GetBucketsForStorageKey(storage_key, /*delete_expired=*/true));
+  EXPECT_THAT(GetBucketById(bucket_2.id),
+              base::test::ErrorIs(QuotaError::kNotFound));
+
+  ASSERT_OK_AND_ASSIGN(std::set<BucketInfo> buckets,
+                       GetBucketsForStorageKey(storage_key));
   ASSERT_EQ(1U, buckets.size());
   EXPECT_EQ(*buckets.begin(), bucket_1);
+}
+
+TEST_F(QuotaManagerImplTest,
+       GetBucketsForStorageKey_ConcurrentExpirationDeduplicatesDeletion) {
+  MockQuotaClient* client =
+      CreateAndRegisterClient(QuotaClientType::kIndexedDatabase);
+  StorageKey storage_key = ToStorageKey("http://a.com/");
+
+  BucketInitParams params(storage_key, "bucket_1");
+  ASSERT_OK_AND_ASSIGN(BucketInfo bucket_1, UpdateOrCreateBucket(params));
+
+  params.name = "bucket_2";
+  params.expiration = base::Time::Now() + base::Days(1);
+  ASSERT_OK_AND_ASSIGN(BucketInfo bucket_2, UpdateOrCreateBucket(params));
+
+  task_environment_.AdvanceClock(base::Days(2));
+
+  SetupQuotaManagerObserver();
+  base::test::TestFuture<QuotaErrorOr<std::set<BucketInfo>>> future_1;
+  base::test::TestFuture<QuotaErrorOr<std::set<BucketInfo>>> future_2;
+  // Calling this twice in a row shouldn't initiate deletion twice.
+  quota_manager_impl_->GetBucketsForStorageKey(storage_key,
+                                               future_1.GetCallback());
+  quota_manager_impl_->GetBucketsForStorageKey(storage_key,
+                                               future_2.GetCallback());
+
+  ASSERT_OK_AND_ASSIGN(std::set<BucketInfo> enumeration_1, future_1.Take());
+  ASSERT_OK_AND_ASSIGN(std::set<BucketInfo> enumeration_2, future_2.Take());
+  EXPECT_THAT(enumeration_1, testing::ElementsAre(bucket_1));
+  EXPECT_THAT(enumeration_2, testing::ElementsAre(bucket_1));
+
+  if (observer_notifications_.empty()) {
+    RunUntilObserverNotifies();
+  }
+  EXPECT_EQ(client->delete_bucket_data_call_count(), 1u);
+  EXPECT_THAT(GetBucketById(bucket_2.id),
+              base::test::ErrorIs(QuotaError::kNotFound));
+}
+
+TEST_F(QuotaManagerImplTest, DeleteBucketData_ConcurrentRequests) {
+  MockQuotaClient* fs_client =
+      CreateAndRegisterClient(QuotaClientType::kFileSystem);
+  MockQuotaClient* idb_client =
+      CreateAndRegisterClient(QuotaClientType::kIndexedDatabase);
+  StorageKey storage_key = ToStorageKey("http://a.com/");
+
+  ASSERT_OK_AND_ASSIGN(BucketInfo bucket_a,
+                       UpdateOrCreateBucket({storage_key, "bucket_a"}));
+  ASSERT_OK_AND_ASSIGN(BucketInfo bucket_b,
+                       UpdateOrCreateBucket({storage_key, "bucket_b"}));
+
+  // Two overlapping full deletions for the same bucket only invoke each client
+  // once; GetBucketById fails while deletion is in flight, and
+  // UpdateOrCreateBucket waits for deletion to finish and creates a new bucket.
+  base::test::TestFuture<QuotaStatusCode> full_1;
+  base::test::TestFuture<QuotaStatusCode> full_2;
+  base::test::TestFuture<QuotaErrorOr<BucketInfo>> get_during_full;
+  base::test::TestFuture<QuotaErrorOr<BucketInfo>> recreate_during_full;
+  quota_manager_impl_->DeleteBucketData(
+      bucket_a.ToBucketLocator(), AllQuotaClientTypes(), full_1.GetCallback());
+  quota_manager_impl_->GetBucketById(bucket_a.id,
+                                     get_during_full.GetCallback());
+  quota_manager_impl_->UpdateOrCreateBucket({storage_key, "bucket_a"},
+                                            recreate_during_full.GetCallback());
+  quota_manager_impl_->DeleteBucketData(
+      bucket_a.ToBucketLocator(), AllQuotaClientTypes(), full_2.GetCallback());
+  EXPECT_THAT(get_during_full.Get(),
+              base::test::ErrorIs(QuotaError::kNotFound));
+  EXPECT_EQ(full_1.Get(), QuotaStatusCode::kOk);
+  EXPECT_EQ(full_2.Get(), QuotaStatusCode::kOk);
+  EXPECT_EQ(fs_client->delete_bucket_data_call_count(), 1u);
+  EXPECT_EQ(idb_client->delete_bucket_data_call_count(), 1u);
+  EXPECT_THAT(GetBucketById(bucket_a.id),
+              base::test::ErrorIs(QuotaError::kNotFound));
+  ASSERT_OK_AND_ASSIGN(BucketInfo recreated_a, recreate_during_full.Take());
+  EXPECT_NE(recreated_a.id, bucket_a.id);
+
+  // A partial deletion does not block GetBucketById.
+  base::test::TestFuture<QuotaStatusCode> partial_only;
+  base::test::TestFuture<QuotaErrorOr<BucketInfo>> get_during_partial;
+  quota_manager_impl_->DeleteBucketData(bucket_b.ToBucketLocator(),
+                                        {QuotaClientType::kFileSystem},
+                                        partial_only.GetCallback());
+  quota_manager_impl_->GetBucketById(bucket_b.id,
+                                     get_during_partial.GetCallback());
+  EXPECT_EQ(get_during_partial.Get(), bucket_b);
+  EXPECT_EQ(partial_only.Get(), QuotaStatusCode::kOk);
+
+  // A partial deletion overlapped by a full deletion blocks GetBucketById and
+  // runs the full deletion once the partial one completes, removing the bucket
+  // from the database.
+  base::test::TestFuture<QuotaStatusCode> partial;
+  base::test::TestFuture<QuotaStatusCode> full_after_partial;
+  base::test::TestFuture<QuotaErrorOr<BucketInfo>> get_after_full_queued;
+  quota_manager_impl_->DeleteBucketData(bucket_b.ToBucketLocator(),
+                                        {QuotaClientType::kFileSystem},
+                                        partial.GetCallback());
+  quota_manager_impl_->DeleteBucketData(bucket_b.ToBucketLocator(),
+                                        AllQuotaClientTypes(),
+                                        full_after_partial.GetCallback());
+  quota_manager_impl_->GetBucketById(bucket_b.id,
+                                     get_after_full_queued.GetCallback());
+  EXPECT_THAT(get_after_full_queued.Get(),
+              base::test::ErrorIs(QuotaError::kNotFound));
+  EXPECT_EQ(partial.Get(), QuotaStatusCode::kOk);
+  EXPECT_EQ(full_after_partial.Get(), QuotaStatusCode::kOk);
+  EXPECT_EQ(idb_client->delete_bucket_data_call_count(), 2u);
+  EXPECT_THAT(GetBucketById(bucket_b.id),
+              base::test::ErrorIs(QuotaError::kNotFound));
 }
 
 TEST_F(QuotaManagerImplTest, EnforceQuota) {

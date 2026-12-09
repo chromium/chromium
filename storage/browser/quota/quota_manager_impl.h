@@ -237,19 +237,12 @@ class COMPONENT_EXPORT(STORAGE_BROWSER) QuotaManagerImpl
   void GetAllBuckets(
       base::OnceCallback<void(QuotaErrorOr<std::set<BucketInfo>>)> callback);
 
-  // Retrieves all buckets for `host` that are in the buckets table.
-  // Used for retrieving host usage data in the UsageTracker.
-  void GetBucketsForHost(
-      const std::string& host,
-      base::OnceCallback<void(QuotaErrorOr<std::set<BucketInfo>>)> callback);
-
   // Retrieves all buckets for `storage_key` that are in the buckets table.
-  // When `delete_expired` is true, the expired buckets will be filtered
-  // out of the reply and also deleted from disk.
+  // Expired or being-deleted buckets are filtered out of the reply and deleted
+  // from disk.
   virtual void GetBucketsForStorageKey(
       const blink::StorageKey& storage_key,
-      base::OnceCallback<void(QuotaErrorOr<std::set<BucketInfo>>)> callback,
-      bool delete_expired = false);
+      base::OnceCallback<void(QuotaErrorOr<std::set<BucketInfo>>)> callback);
 
   // Called by clients or webapps. Returns usage per host.
   void GetUsageInfo(GetUsageInfoCallback callback);
@@ -596,20 +589,11 @@ class COMPONENT_EXPORT(STORAGE_BROWSER) QuotaManagerImpl
       int64_t usage,
       blink::mojom::UsageBreakdownPtr bucket_usage_breakdown);
 
-  // Runs BucketDataDeleter which calls QuotaClients to clear data for the
-  // bucket. Once the task is complete, calls the QuotaDatabase to delete the
-  // bucket from the bucket table.
-  void DeleteBucketDataInternal(
-      const BucketLocator& bucket,
-      QuotaClientTypes quota_client_types,
-      base::OnceCallback<void(QuotaErrorOr<mojom::BucketTableEntryPtr>)>
-          callback);
-
   // Removes the BucketSetDataDeleter that completed its work.
   void DidDeleteBuckets(BucketSetDataDeleter* deleter);
 
   // Removes the BucketDataDeleter that completed its work.
-  void DidDeleteBucketData(BucketDataDeleter* deleter);
+  void DidDeleteBucketData(BucketId bucket_id);
 
   // Called after bucket data has been deleted from clients as well as the
   // database due to bucket expiration. This will recreate the bucket in the
@@ -618,7 +602,7 @@ class COMPONENT_EXPORT(STORAGE_BROWSER) QuotaManagerImpl
       const BucketInitParams& params,
       base::OnceCallback<void(QuotaErrorOr<BucketInfo>)> callback,
       BucketInfo bucket_info,
-      QuotaErrorOr<mojom::BucketTableEntryPtr> result);
+      blink::mojom::QuotaStatusCode status);
 
   // Called when the quota database encounters an error.
   void OnDbError(int error_code);
@@ -638,17 +622,14 @@ class COMPONENT_EXPORT(STORAGE_BROWSER) QuotaManagerImpl
 
   // Methods for eviction logic.
   void StartEviction();
-  void DeleteBucketFromDatabase(
-      const BucketLocator& bucket,
-      bool commit_immediately,
-      base::OnceCallback<void(QuotaErrorOr<mojom::BucketTableEntryPtr>)>
-          callback);
+  void DeleteBucketFromDatabase(const BucketLocator& bucket,
+                                StatusCallback callback);
 
   // `barrier` should be called with true for a successful eviction or false if
   // there's an error.
   void DidEvictBucketData(BucketId evicted_bucket_id,
                           base::RepeatingCallback<void(bool)> barrier,
-                          QuotaErrorOr<mojom::BucketTableEntryPtr> entry);
+                          blink::mojom::QuotaStatusCode status);
 
   void ReportHistogram();
   void DidGetGlobalUsageForHistogram(int64_t usage, int64_t unlimited_usage);
@@ -686,19 +667,24 @@ class COMPONENT_EXPORT(STORAGE_BROWSER) QuotaManagerImpl
   void DidRecoverOrRazeForReBootstrap(bool success);
 
   void NotifyUpdatedBucket(const QuotaErrorOr<BucketInfo>& result);
-  void OnBucketDeleted(
-      base::OnceCallback<void(QuotaErrorOr<mojom::BucketTableEntryPtr>)>
-          callback,
-      QuotaErrorOr<mojom::BucketTableEntryPtr> result);
+  void OnBucketDeleted(StatusCallback callback,
+                       QuotaErrorOr<mojom::BucketTableEntryPtr> result);
+
+  bool IsBucketViable(const BucketInfo& bucket) const;
 
   void DidGetQuotaSettingsForBucketCreation(
       const BucketInitParams& bucket_params,
       base::OnceCallback<void(QuotaErrorOr<BucketInfo>)> callback,
       const QuotaSettings& settings);
-  void DidGetBucket(bool notify_update_bucket,
-                    base::OnceCallback<void(QuotaErrorOr<BucketInfo>)> callback,
-                    QuotaErrorOr<BucketInfo> result);
-  void DidGetBucketCheckExpiration(
+  // A helper that passes along a bucket only if it's still usable (not expired
+  // and not in the process of deletion).
+  void FilterUnviableBucket(
+      base::OnceCallback<void(QuotaErrorOr<BucketInfo>)> callback,
+      QuotaErrorOr<BucketInfo> result);
+  void DidUpdateBucket(
+      base::OnceCallback<void(QuotaErrorOr<BucketInfo>)> callback,
+      QuotaErrorOr<BucketInfo> result);
+  void RecreateBucketIfNecessary(
       const BucketInitParams& params,
       base::OnceCallback<void(QuotaErrorOr<BucketInfo>)> callback,
       QuotaErrorOr<BucketInfo> result);
@@ -710,9 +696,6 @@ class COMPONENT_EXPORT(STORAGE_BROWSER) QuotaManagerImpl
   void DidGetStorageKeys(GetStorageKeysCallback callback,
                          QuotaErrorOr<std::set<blink::StorageKey>> result);
   void DidGetBuckets(
-      base::OnceCallback<void(QuotaErrorOr<std::set<BucketInfo>>)> callback,
-      QuotaErrorOr<std::set<BucketInfo>> result);
-  void DidGetBucketsCheckExpiration(
       base::OnceCallback<void(QuotaErrorOr<std::set<BucketInfo>>)> callback,
       QuotaErrorOr<std::set<BucketInfo>> result);
   void DidGetModifiedBetween(GetBucketsCallback callback,
@@ -841,10 +824,9 @@ class COMPONENT_EXPORT(STORAGE_BROWSER) QuotaManagerImpl
   const bool report_static_storage_quota_;
 
   std::unique_ptr<EvictionRoundInfoHelper> eviction_helper_;
+  std::map<BucketId, std::unique_ptr<BucketDataDeleter>> bucket_data_deleters_;
   std::map<BucketSetDataDeleter*, std::unique_ptr<BucketSetDataDeleter>>
       bucket_set_data_deleters_;
-  std::map<BucketDataDeleter*, std::unique_ptr<BucketDataDeleter>>
-      bucket_data_deleters_;
   std::unique_ptr<StorageKeyGathererTask> storage_key_gatherer_;
 
   mojo::RemoteSet<storage::mojom::QuotaManagerObserver> observers_;
