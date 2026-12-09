@@ -41,6 +41,8 @@ import org.chromium.base.IntentUtils;
 import org.chromium.base.ThreadUtils;
 import org.chromium.base.task.PostTask;
 import org.chromium.base.task.TaskTraits;
+import org.chromium.base.test.transit.Triggers;
+import org.chromium.base.test.transit.TripBuilder;
 import org.chromium.base.test.util.CallbackHelper;
 import org.chromium.base.test.util.CommandLineFlags;
 import org.chromium.base.test.util.Criteria;
@@ -69,6 +71,7 @@ import org.chromium.chrome.test.ChromeActivityTestRule;
 import org.chromium.chrome.test.ChromeJUnit4ClassRunner;
 import org.chromium.chrome.test.transit.page.BasePageStation;
 import org.chromium.chrome.test.transit.page.WebPageStation;
+import org.chromium.chrome.test.transit.page.WebappPageStation;
 import org.chromium.chrome.test.util.ChromeTabUtils;
 import org.chromium.components.webapk.lib.client.WebApkValidator;
 import org.chromium.components.webapk.proto.WebApkProto;
@@ -416,11 +419,9 @@ public class WebApkIntegrationTest {
         installWatcher.pollInstrumentationThreadUntilSatisfied();
     }
 
-    private static Tab launchOrAwaitInstalledWebApk(
-            Context context,
-            String url,
-            @Nullable Tab tabToReparent,
-            @Nullable String reparentScope) {
+    private static WebappPageStation launchOrAwaitInstalledWebApk(
+            String url, @Nullable Tab tabToReparent, @Nullable String reparentScope) {
+        TripBuilder launchTrip;
         if (!WebApkInstallService.shouldAutoLaunchAfterInstall()) {
             Intent launchIntent =
                     WebApkNavigationClient.createLaunchWebApkIntent(WEBAPK_PACKAGE, url, false);
@@ -436,17 +437,19 @@ public class WebApkIntegrationTest {
                                                 url,
                                                 scope));
             }
-            context.startActivity(launchIntent);
+            launchTrip = Triggers.startActivityTo(launchIntent);
+        } else {
+            launchTrip = Triggers.noopTo();
         }
 
-        WebappActivity webappActivity =
-                ChromeActivityTestRule.waitFor(WebappActivity.class, STARTUP_TIMEOUT);
+        WebappPageStation webappPage =
+                launchTrip
+                        .withTimeout(STARTUP_TIMEOUT)
+                        .reach(WebappPageStation.at(url).inNewWindow());
+        WebappActivity webappActivity = webappPage.getActivity();
         Assert.assertEquals(ActivityType.WEB_APK, webappActivity.getActivityType());
-
-        Tab webappTab = waitForWebApkTab(webappActivity);
-        ChromeTabUtils.waitForTabPageLoaded(webappTab, url);
         WebappActivityTestRule.waitUntilSplashHides(webappActivity);
-        return webappTab;
+        return webappPage;
     }
 
     /** Tests that sending deep link intent to WebAPK launches WebAPK Activity. */
@@ -685,7 +688,6 @@ public class WebApkIntegrationTest {
     public void testShortcutLaunchAndOutOfScopeToolbarFallback() throws Exception {
         String shortcutUrl =
                 WEBAPK_ORIGIN + "/chrome/test/data/banners/manifest_test_page.html?shortcut=1";
-        Context context = ApplicationProvider.getApplicationContext();
 
         // Use ACTION_VIEW rather than ACTION_MAIN: Android 13+ enforces <intent-filter> matching on
         // cross-app explicit intents, and H2OTransparentLauncherActivity only declares ACTION_VIEW
@@ -695,10 +697,12 @@ public class WebApkIntegrationTest {
         intent.setComponent(new ComponentName(WEBAPK_PACKAGE, LAUNCHER_ACTIVITY));
         intent.setData(Uri.parse(shortcutUrl));
         intent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-        context.startActivity(intent);
 
-        WebappActivity lastActivity =
-                ChromeActivityTestRule.waitFor(WebappActivity.class, STARTUP_TIMEOUT);
+        WebappPageStation webappPage =
+                Triggers.startActivityTo(intent)
+                        .withTimeout(STARTUP_TIMEOUT)
+                        .reach(WebappPageStation.at(shortcutUrl).inNewWindow());
+        WebappActivity lastActivity = webappPage.getActivity();
         Assert.assertEquals(ActivityType.WEB_APK, lastActivity.getActivityType());
         Assert.assertNotNull(lastActivity.getIntentDataProvider().getWebApkExtras());
         List<WebApkExtras.ShortcutItem> shortcutItems =
@@ -710,8 +714,7 @@ public class WebApkIntegrationTest {
         Assert.assertEquals(WEBAPK_ORIGIN + "/icon1.png", shortcutItems.get(0).iconUrl);
         Assert.assertEquals(shortcutUrl, lastActivity.getIntentDataProvider().getUrlToLoad());
 
-        Tab tab = waitForWebApkTab(lastActivity);
-        ChromeTabUtils.waitForTabPageLoaded(tab, shortcutUrl);
+        Tab tab = webappPage.getTab();
         WebappActivityTestRule.waitUntilSplashHides(lastActivity);
 
         waitForStandaloneDisplayMode(tab);
@@ -880,11 +883,11 @@ public class WebApkIntegrationTest {
 
             installWebApkAndWait(tabbedActivity, tab);
 
-            Tab webappTab =
+            WebappPageStation webappPage =
                     launchOrAwaitInstalledWebApk(
-                            context, pageUrl, /* tabToReparent= */ null, /* reparentScope= */ null);
+                            pageUrl, /* tabToReparent= */ null, /* reparentScope= */ null);
 
-            waitForStandaloneDisplayMode(webappTab);
+            waitForStandaloneDisplayMode(webappPage.getTab());
 
             int remainingTabCount =
                     ThreadUtils.runOnUiThreadBlocking(
@@ -937,12 +940,10 @@ public class WebApkIntegrationTest {
 
             installWebApkAndWait(tabbedActivity, tab);
 
-            Tab webappTab =
+            WebappPageStation webappPage =
                     launchOrAwaitInstalledWebApk(
-                            context,
-                            inScopeUrl2,
-                            tab,
-                            WEBAPK_ORIGIN + "/chrome/test/data/banners/");
+                            inScopeUrl2, tab, WEBAPK_ORIGIN + "/chrome/test/data/banners/");
+            Tab webappTab = webappPage.getTab();
 
             String reparentMarker =
                     JavaScriptUtils.executeJavaScriptAndWaitForResult(

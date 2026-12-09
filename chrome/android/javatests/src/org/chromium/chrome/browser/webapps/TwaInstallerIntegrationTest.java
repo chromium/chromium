@@ -37,6 +37,7 @@ import org.chromium.base.Log;
 import org.chromium.base.PackageUtils;
 import org.chromium.base.ResettersForTesting;
 import org.chromium.base.ThreadUtils;
+import org.chromium.base.test.transit.Triggers;
 import org.chromium.base.test.util.ApplicationTestUtils;
 import org.chromium.base.test.util.CallbackHelper;
 import org.chromium.base.test.util.CommandLineFlags;
@@ -65,8 +66,8 @@ import org.chromium.chrome.test.ChromeActivityTestRule;
 import org.chromium.chrome.test.ChromeJUnit4ClassRunner;
 import org.chromium.chrome.test.ChromeTabbedActivityTestRule;
 import org.chromium.chrome.test.transit.page.BasePageStation;
+import org.chromium.chrome.test.transit.page.CctPageStation;
 import org.chromium.chrome.test.transit.page.WebPageStation;
-import org.chromium.chrome.test.util.ChromeTabUtils;
 import org.chromium.components.webapps.AddToHomescreenCoordinator;
 import org.chromium.components.webapps.TwaInstaller;
 import org.chromium.components.webapps.WebappsUtils;
@@ -283,16 +284,16 @@ public class TwaInstallerIntegrationTest {
                     customTabActivity.getIntentDataProvider().getClientPackageName());
         }
 
-        CriteriaHelper.pollUiThread(
-                () -> {
-                    Tab candidateTab = customTabActivity.getActivityTab();
-                    Criteria.checkThat(candidateTab, Matchers.notNullValue());
-                    Criteria.checkThat(candidateTab.getWebContents(), Matchers.notNullValue());
-                },
-                STARTUP_TIMEOUT,
-                CriteriaHelper.DEFAULT_POLLING_INTERVAL);
-        Tab twaTab = ThreadUtils.runOnUiThreadBlocking(() -> customTabActivity.getActivityTab());
-        ChromeTabUtils.waitForTabPageLoaded(twaTab, pageUrl);
+        // Hop on by exact Activity instance: hermetic tests launch CustomTabActivity in the same
+        // task as ChromeTabbedActivity, whereas real-OS minted TWAs launch in a separate task.
+        CctPageStation twaPage =
+                Triggers.noopTo()
+                        .withTimeout(STARTUP_TIMEOUT)
+                        .reach(
+                                CctPageStation.newBuilder()
+                                        .withExpectedUrlSubstring(pageUrl)
+                                        .asEntryPoint()
+                                        .hoppingOnAt(customTabActivity));
         CriteriaHelper.pollUiThread(
                 () -> {
                     var state = customTabActivity.getCurrentPageVerifier().getState();
@@ -308,7 +309,7 @@ public class TwaInstallerIntegrationTest {
                     try {
                         String result =
                                 JavaScriptUtils.executeJavaScriptAndWaitForResult(
-                                        twaTab.getWebContents(),
+                                        twaPage.webContentsElement.value(),
                                         "window.matchMedia('(display-mode: standalone)').matches");
                         Criteria.checkThat(result, Matchers.is("true"));
                     } catch (TimeoutException e) {
