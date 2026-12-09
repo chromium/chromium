@@ -825,6 +825,13 @@ JavaScriptCompletionBlock WrapCompletionBlock(
       backForwardNavigationType:(web::BackForwardNavigationType)navigationType
        navigationInitiationType:(web::NavigationInitiationType)initiationType
                  hasUserGesture:(BOOL)hasUserGesture {
+  // Following an Universal Link does not insert an entry in the back/forward
+  // stack so navigating in the back/forward stack should not follow Universal
+  // links either (even if there is now an application that handle this link).
+  // This ensures that using the back/forward stack does not switch app which
+  // could be surprising for the user.
+  self.navigationHandler.blockUniversalLinksOnNextDecidePolicy = YES;
+
   // Save the URL of the target item.
   const GURL URL = net::GURLWithNSURL(wk_item.URL);
 
