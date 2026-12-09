@@ -14,6 +14,8 @@
 #include "base/test/task_environment.h"
 #include "base/time/time.h"
 #include "chrome/browser/ui/android/exclusive_access/exclusive_access_context_android.h"
+#include "chrome/browser/ui/exclusive_access/fullscreen_controller.h"
+#include "chrome/browser/ui/exclusive_access/fullscreen_tab_params.h"
 #include "chrome/browser/ui/ui_features.h"
 #include "chrome/test/base/chrome_render_view_host_test_harness.h"
 #include "testing/gtest/include/gtest/gtest.h"
@@ -36,7 +38,9 @@ class FakeExclusiveAccessContextAndroid : public ExclusiveAccessContextAndroid {
   void EnterFullscreen(const url::Origin& origin,
                        ExclusiveAccessBubbleType bubble_type,
                        FullscreenTabParams fullscreen_tab_params) override {
-    is_fullscreen_ = true;
+    if (!ignore_enter_fullscreen_) {
+      is_fullscreen_ = true;
+    }
   }
 
   void ExitFullscreen() override {
@@ -60,6 +64,10 @@ class FakeExclusiveAccessContextAndroid : public ExclusiveAccessContextAndroid {
     return web_contents_;
   }
 
+  void set_ignore_enter_fullscreen(bool ignore) {
+    ignore_enter_fullscreen_ = ignore;
+  }
+
   int exit_fullscreen_count() const { return exit_fullscreen_count_; }
   int force_bubble_update_count() const { return force_bubble_update_count_; }
 
@@ -67,6 +75,7 @@ class FakeExclusiveAccessContextAndroid : public ExclusiveAccessContextAndroid {
   raw_ptr<Profile> profile_;
   raw_ptr<content::WebContents> web_contents_;
   bool is_fullscreen_ = false;
+  bool ignore_enter_fullscreen_ = false;
   int exit_fullscreen_count_ = 0;
   int force_bubble_update_count_ = 0;
 };
@@ -175,6 +184,93 @@ TEST_F(ExclusiveAccessManagerAndroidTest,
   EXPECT_TRUE(context_ptr->IsFullscreen());
   EXPECT_EQ(context_ptr->exit_fullscreen_count(), 0);
   EXPECT_EQ(context_ptr->force_bubble_update_count(), 0);
+}
+
+TEST_F(ExclusiveAccessManagerAndroidTest,
+       HasExclusiveAccess_FalseWhenTabFullscreenNotEnteredInContext) {
+  auto fake_context = std::make_unique<FakeExclusiveAccessContextAndroid>(
+      profile(), web_contents());
+  FakeExclusiveAccessContextAndroid* context_ptr = fake_context.get();
+  // Simulate a cross-display requestFullscreen() refused by Android: Java skips
+  // enterPersistentFullscreenMode(), so context->IsFullscreen() stays false
+  // while native FullscreenController commits tab_fullscreen_ = true.
+  context_ptr->set_ignore_enter_fullscreen(true);
+  ExclusiveAccessManagerAndroid manager(std::move(fake_context));
+
+  FullscreenController* fullscreen_controller =
+      manager.exclusive_access_manager_for_testing().fullscreen_controller();
+
+  // sets tab_fullscreen_ = true.
+  fullscreen_controller->EnterFullscreenModeForTab(main_rfh(),
+                                                   FullscreenTabParams{});
+  ASSERT_TRUE(fullscreen_controller->IsTabFullscreen());
+  ASSERT_FALSE(context_ptr->IsFullscreen());
+
+  EXPECT_FALSE(manager.HasExclusiveAccess(/*env=*/nullptr));
+
+  // Pressing Esc hits ExitFullscreenModeForTab(), which returns early because
+  // context->IsFullscreen() is false, leaving tab_fullscreen_ = true while
+  // still reporting the key as handled. HasExclusiveAccess() must remain false
+  // so Java does not enable the back-press handler and swallow back gestures.
+  EXPECT_TRUE(manager.PreHandleEscapeKeyEvent(
+      /*env=*/nullptr, /*is_key_down=*/true, /*meta_state=*/AMETA_NONE));
+  EXPECT_TRUE(fullscreen_controller->IsTabFullscreen());
+  EXPECT_FALSE(context_ptr->IsFullscreen());
+  EXPECT_FALSE(manager.HasExclusiveAccess(/*env=*/nullptr));
+}
+
+TEST_F(ExclusiveAccessManagerAndroidTest,
+       HasExclusiveAccess_TrueWhenTabFullscreenActiveInContext) {
+  auto fake_context = std::make_unique<FakeExclusiveAccessContextAndroid>(
+      profile(), web_contents());
+  FakeExclusiveAccessContextAndroid* context_ptr = fake_context.get();
+  ExclusiveAccessManagerAndroid manager(std::move(fake_context));
+
+  FullscreenController* fullscreen_controller =
+      manager.exclusive_access_manager_for_testing().fullscreen_controller();
+  fullscreen_controller->EnterFullscreenModeForTab(main_rfh(),
+                                                   FullscreenTabParams{});
+  ASSERT_TRUE(fullscreen_controller->IsTabFullscreen());
+  ASSERT_TRUE(context_ptr->IsFullscreen());
+  EXPECT_TRUE(manager.HasExclusiveAccess(/*env=*/nullptr));
+
+  manager.ExitExclusiveAccess(/*env=*/nullptr);
+  EXPECT_FALSE(fullscreen_controller->IsTabFullscreen());
+  EXPECT_FALSE(context_ptr->IsFullscreen());
+  EXPECT_FALSE(manager.HasExclusiveAccess(/*env=*/nullptr));
+}
+
+TEST_F(ExclusiveAccessManagerAndroidTest,
+       HasExclusiveAccess_TrueAfterExitingNestedTabFullscreen) {
+  auto fake_context = std::make_unique<FakeExclusiveAccessContextAndroid>(
+      profile(), web_contents());
+  FakeExclusiveAccessContextAndroid* context_ptr = fake_context.get();
+  ExclusiveAccessManagerAndroid manager(std::move(fake_context));
+
+  FullscreenController* fullscreen_controller =
+      manager.exclusive_access_manager_for_testing().fullscreen_controller();
+
+  // 1. Enter browser immersive mode, then nested tab fullscreen.
+  manager.ToggleBrowserFullscreenMode(/*env=*/nullptr,
+                                      /*user_initiated=*/true);
+  fullscreen_controller->EnterFullscreenModeForTab(main_rfh(),
+                                                   FullscreenTabParams{});
+  ASSERT_TRUE(context_ptr->IsFullscreen());
+  ASSERT_TRUE(fullscreen_controller->IsTabFullscreen());
+  ASSERT_TRUE(fullscreen_controller->IsFullscreenForBrowser());
+  EXPECT_TRUE(manager.HasExclusiveAccess(/*env=*/nullptr));
+
+  // 2. First exit pops tab fullscreen only; browser immersive mode stays on.
+  manager.ExitExclusiveAccess(/*env=*/nullptr);
+  EXPECT_FALSE(fullscreen_controller->IsTabFullscreen());
+  EXPECT_TRUE(fullscreen_controller->IsFullscreenForBrowser());
+  EXPECT_TRUE(manager.HasExclusiveAccess(/*env=*/nullptr));
+
+  // 3. Second exit leaves browser immersive mode.
+  manager.ExitExclusiveAccess(/*env=*/nullptr);
+  EXPECT_FALSE(fullscreen_controller->IsFullscreenForBrowser());
+  EXPECT_FALSE(context_ptr->IsFullscreen());
+  EXPECT_FALSE(manager.HasExclusiveAccess(/*env=*/nullptr));
 }
 
 }  // namespace

@@ -107,6 +107,10 @@ class ExclusiveAccessManagerAndroid {
 
   void ForceActiveTab(JNIEnv* env, const jni_zero::JavaRef<jobject>& j_tab);
 
+  ExclusiveAccessManager& exclusive_access_manager_for_testing() {
+    return eam_;
+  }
+
  private:
   // Our global reference to the Java ExclusiveAccessManagerAndroid.
   base::android::ScopedJavaGlobalRef<jobject> j_eam_;

@@ -105,8 +105,15 @@ bool ExclusiveAccessManagerAndroid::IsFullscreenForBrowser(JNIEnv* env) {
 }
 
 bool ExclusiveAccessManagerAndroid::HasExclusiveAccess(JNIEnv* env) {
-  return eam_.fullscreen_controller()->IsTabFullscreen() ||
-         eam_.fullscreen_controller()->IsFullscreenForBrowser() ||
+  // Check `eac_->IsFullscreen()` (whether Java's FullscreenManager actually
+  // entered persistent fullscreen, covering both tab fullscreen and browser
+  // immersive mode) rather than `FullscreenController::IsTabFullscreen()`. If
+  // Android refuses a cross-display requestFullscreen() (e.g. when the Activity
+  // is in Android's WINDOWING_MODE_FULLSCREEN, a normal maximized non-floating
+  // window where browser controls remain visible), native keeps
+  // `tab_fullscreen_ = true` while Java never entered fullscreen, which would
+  // otherwise cause the back-press handler to swallow back gestures.
+  return eac_->IsFullscreen() ||
          eam_.pointer_lock_controller()->IsPointerLocked() ||
          eam_.keyboard_lock_controller()->IsKeyboardLockActive();
 }
