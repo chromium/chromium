@@ -5,6 +5,7 @@
 #include "ui/views/examples/examples_main_proc.h"
 
 #include <memory>
+#include <optional>
 #include <string>
 #include <utility>
 
@@ -30,6 +31,7 @@
 #include "components/viz/service/frame_sinks/frame_sink_manager_impl.h"
 #include "mojo/core/embedder/embedder.h"
 #include "ui/accessibility/platform/ax_platform_for_test.h"
+#include "ui/base/buildflags.h"
 #include "ui/base/clipboard/clipboard.h"
 #include "ui/base/ime/init/input_method_initializer.h"
 #include "ui/base/resource/resource_bundle.h"
@@ -67,6 +69,9 @@
 
 #if BUILDFLAG(IS_WIN)
 #include "ui/base/win/scoped_ole_initializer.h"
+#endif
+
+#if BUILDFLAG(ENABLE_PIXEL_DIFF_TEST_SUPPORT)
 #include "ui/views/examples/examples_skia_gold_pixel_diff.h"
 #endif
 
@@ -79,6 +84,20 @@
 #endif
 
 namespace views::examples {
+
+namespace {
+
+#if BUILDFLAG(ENABLE_PIXEL_DIFF_TEST_SUPPORT)
+bool ShouldRunPixelDiff() {
+#if BUILDFLAG(IS_WIN)
+  return true;
+#else
+  return base::CommandLine::ForCurrentProcess()->HasSwitch("verify-pixels");
+#endif
+}
+#endif
+
+}  // namespace
 
 base::LazyInstance<base::TestDiscardableMemoryAllocator>::DestructorAtExit
     g_discardable_memory_allocator = LAZY_INSTANCE_INITIALIZER;
@@ -206,26 +225,35 @@ ExamplesExitCode ExamplesMainProc(bool under_test,
 
     base::RunLoop run_loop(base::RunLoop::Type::kNestableTasksAllowed);
 
-#if BUILDFLAG(IS_WIN)
-    ExamplesSkiaGoldPixelDiff pixel_diff;
+#if BUILDFLAG(ENABLE_PIXEL_DIFF_TEST_SUPPORT)
+    std::optional<ExamplesSkiaGoldPixelDiff> pixel_diff;
+#endif
     views::AnyWidgetObserver widget_observer{
         views::test::AnyWidgetTestPasskey()};
-
     // If this app isn't a test, it shouldn't timeout.
     auto disable_timeout =
         std::make_unique<base::test::ScopedDisableRunLoopTimeout>();
 
     if (under_test) {
-      pixel_diff.Init("ViewsExamples");
-      widget_observer.set_shown_callback(
-          base::BindRepeating(&ExamplesSkiaGoldPixelDiff::OnExamplesWindowShown,
-                              base::Unretained(&pixel_diff)));
-      // Enable the timeout since we're not running in a test.
+      // Enable the timeout since we're running in a test.
       disable_timeout.reset();
-    }
-#else
-    base::test::ScopedDisableRunLoopTimeout disable_timeout;
+      views::AnyWidgetObserver::AnyWidgetCallback shown_callback =
+          base::BindRepeating([](views::Widget* widget) {
+            if (widget->GetName() == views::examples::kExamplesWidgetName) {
+              widget->Close();
+            }
+          });
+#if BUILDFLAG(ENABLE_PIXEL_DIFF_TEST_SUPPORT)
+      if (ShouldRunPixelDiff()) {
+        pixel_diff.emplace();
+        pixel_diff->Init("ViewsExamples");
+        shown_callback = base::BindRepeating(
+            &ExamplesSkiaGoldPixelDiff::OnExamplesWindowShown,
+            base::Unretained(&*pixel_diff));
+      }
 #endif
+      widget_observer.set_shown_callback(std::move(shown_callback));
+    }
 
     if (examples.empty()) {
       examples = CreateExampleDescriptors();
@@ -236,8 +264,10 @@ ExamplesExitCode ExamplesMainProc(bool under_test,
 
     run_loop.Run();
 
-#if BUILDFLAG(IS_WIN)
-    compare_result = pixel_diff.get_result();
+#if BUILDFLAG(ENABLE_PIXEL_DIFF_TEST_SUPPORT)
+    if (pixel_diff) {
+      compare_result = pixel_diff->get_result();
+    }
 #endif
 
     if (!under_test) {
