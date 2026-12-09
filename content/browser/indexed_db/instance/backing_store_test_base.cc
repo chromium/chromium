@@ -208,6 +208,10 @@ void BackingStoreTestBase::DestroyFactoryAndBackingStore() {
   bucket_context_.reset();
 }
 
+void BackingStoreTestBase::FlushBlobStorageContextForTesting() {
+  bucket_context_->blob_storage_context_.FlushForTesting();
+}
+
 BackingStore* BackingStoreTestBase::backing_store() {
   return backing_store_;
 }

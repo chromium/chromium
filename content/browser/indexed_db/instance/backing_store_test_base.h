@@ -65,6 +65,8 @@ class BackingStoreTestBase : public testing::Test {
 
   void DestroyFactoryAndBackingStore();
 
+  void FlushBlobStorageContextForTesting();
+
   // Migrates the entire backing store and attempts to verify cloning worked.
   void MigrateAndVerifyBackingStore();
 

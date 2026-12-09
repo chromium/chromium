@@ -38,8 +38,10 @@
 #include "base/no_destructor.h"
 #include "base/notreached.h"
 #include "base/numerics/byte_conversions.h"
+#include "base/rand_util.h"
 #include "base/stl_util.h"
 #include "base/strings/strcat.h"
+#include "base/strings/string_number_conversions.h"
 #include "base/strings/string_util.h"
 #include "base/strings/stringprintf.h"
 #include "base/strings/utf_string_conversions.h"
@@ -91,6 +93,10 @@
 #include "third_party/leveldatabase/leveldb_chrome.h"
 #include "third_party/perfetto/include/perfetto/tracing/track.h"
 
+#if BUILDFLAG(IS_WIN)
+#include "base/threading/platform_thread.h"
+#endif
+
 using blink::IndexedDBDatabaseMetadata;
 using blink::IndexedDBKey;
 using blink::IndexedDBKeyRange;
@@ -123,6 +129,41 @@ class AutoDidCommitTransaction {
 };
 
 namespace {
+
+// Subdirectory under `blob_path_` holding per-transaction staging directories
+// for in-flight `WriteBlobToFile()` calls. Cannot collide with database
+// directories, which are hex-encoded database IDs. Kept short to minimize
+// Windows MAX_PATH overhead.
+constexpr base::FilePath::CharType kBlobStagingDirName[] =
+    FILE_PATH_LITERAL("t");
+
+bool MoveBlobFile(const base::FilePath& from_path,
+                  const base::FilePath& to_path) {
+  if (base::Move(from_path, to_path)) {
+    return true;
+  }
+#if BUILDFLAG(IS_WIN)
+  // On Windows, `WriteBlobToFile()` invokes its callback before asynchronously
+  // closing its file handle, and antivirus/indexer scanners may briefly hold
+  // the newly written staging file open. Retry transient sharing/access errors
+  // before failing the transaction (cf. `base::ImportantFileWriter`).
+  constexpr int kMaxRetries = 5;
+  constexpr base::TimeDelta kRetryDelay = base::Milliseconds(10);
+  for (int attempt = 0; attempt < kMaxRetries; ++attempt) {
+    const base::File::Error error = base::File::GetLastFileError();
+    if (error != base::File::FILE_ERROR_IN_USE &&
+        error != base::File::FILE_ERROR_ACCESS_DENIED) {
+      return false;
+    }
+    base::PlatformThread::Sleep(kRetryDelay);
+    if (base::Move(from_path, to_path)) {
+      return true;
+    }
+  }
+#endif  // BUILDFLAG(IS_WIN)
+  return false;
+}
+
 std::string ComputeOriginIdentifier(
     const storage::BucketLocator& bucket_locator) {
   return storage::GetIdentifierFromOrigin(bucket_locator.storage_key.origin()) +
@@ -1254,6 +1295,12 @@ Status BackingStore::Initialize(bool clean_active_journal) {
                      bucket_locator_);
     INTERNAL_WRITE_ERROR(SET_UP_METADATA);
     return s;
+  }
+
+  if (!in_memory()) {
+    // Sweep any leftover staging directories from an unclean shutdown.
+    // Ignore errors in case an off-sequence write still holds a file handle.
+    base::DeletePathRecursively(blob_path_.Append(kBlobStagingDirName));
   }
 
   if (clean_active_journal) {
@@ -4092,14 +4139,19 @@ const IndexedDBDataLossInfo& BackingStore::Database::GetDataLossInfo() const {
   NOTREACHED();
 }
 
-BackingStore::Transaction::BlobWriteState::BlobWriteState() = default;
-
 BackingStore::Transaction::BlobWriteState::BlobWriteState(
     int calls_left,
-    BlobWriteCallback on_complete)
-    : calls_left(calls_left), on_complete(std::move(on_complete)) {}
+    BlobWriteCallback on_complete,
+    base::FilePath staging_dir)
+    : calls_left(calls_left),
+      on_complete(std::move(on_complete)),
+      staging_dir(std::move(staging_dir)) {}
 
-BackingStore::Transaction::BlobWriteState::~BlobWriteState() = default;
+BackingStore::Transaction::BlobWriteState::~BlobWriteState() {
+  if (!staging_dir.empty()) {
+    base::DeletePathRecursively(staging_dir);
+  }
+}
 
 BackingStore::Transaction::Transaction(
     base::WeakPtr<Database> database,
@@ -4215,19 +4267,18 @@ Status BackingStore::Transaction::HandleBlobPreTransaction() {
 
   // Because blob numbers were not incremented on the correct transaction for
   // m78 and m79, they need to be checked. See https://crbug.com/1039446
-  base::FilePath blob_path =
-      backing_store_->GetBlobFileName(database_id(), next_blob_number);
-  while (base::PathExists(blob_path)) {
-    ++next_blob_number;
-    blob_path =
-        backing_store_->GetBlobFileName(database_id(), next_blob_number);
-  }
-
   for (auto& iter : external_object_change_map_) {
     for (auto& entry : iter.second->mutable_external_objects()) {
       switch (entry.object_type()) {
         case IndexedDBExternalObject::ObjectType::kFile:
-        case IndexedDBExternalObject::ObjectType::kBlob:
+        case IndexedDBExternalObject::ObjectType::kBlob: {
+          base::FilePath blob_path =
+              backing_store_->GetBlobFileName(database_id(), next_blob_number);
+          while (base::PathExists(blob_path)) {
+            ++next_blob_number;
+            blob_path = backing_store_->GetBlobFileName(database_id(),
+                                                        next_blob_number);
+          }
           blobs_to_write_.push_back({database_id(), next_blob_number});
           CHECK(entry.is_remote_valid(), base::NotFatalUntil::M159);
           entry.set_blob_number(next_blob_number);
@@ -4238,6 +4289,7 @@ Status BackingStore::Transaction::HandleBlobPreTransaction() {
             return InternalInconsistencyStatus();
           }
           break;
+        }
         case IndexedDBExternalObject::ObjectType::kFileSystemAccessHandle:
           break;
       }
@@ -4500,6 +4552,7 @@ bool BackingStore::Transaction::WriteNewBlobs(BlobWriteCallback callback) {
   // Count how many objects we need to write by excluding all empty files and
   // blobs.
   int num_objects_to_write = 0;
+  bool has_blobs_to_write = false;
   for (const auto& iter : external_object_change_map_) {
     for (const auto& entry : iter.second->external_objects()) {
       switch (entry.object_type()) {
@@ -4507,6 +4560,7 @@ bool BackingStore::Transaction::WriteNewBlobs(BlobWriteCallback callback) {
         case IndexedDBExternalObject::ObjectType::kBlob:
           if (entry.size() != 0) {
             ++num_objects_to_write;
+            has_blobs_to_write = true;
           }
           break;
         case IndexedDBExternalObject::ObjectType::kFileSystemAccessHandle:
@@ -4522,7 +4576,20 @@ bool BackingStore::Transaction::WriteNewBlobs(BlobWriteCallback callback) {
     return false;
   }
 
-  write_state_.emplace(num_objects_to_write, std::move(callback));
+  base::FilePath staging_dir;
+  if (has_blobs_to_write) {
+    do {
+      staging_dir = backing_store_->blob_path_.Append(kBlobStagingDirName)
+                        .AppendASCII(base::StringPrintf("%016" PRIx64,
+                                                        base::RandUint64()));
+    } while (base::PathExists(staging_dir));
+    // If this directory creation fails then the WriteBlobToFile call will
+    // fail. So there is no need to special-case handle it here.
+    base::CreateDirectory(staging_dir);
+  }
+
+  write_state_.emplace(num_objects_to_write, std::move(callback),
+                       std::move(staging_dir));
 
   auto write_result_callback = base::BindRepeating(
       [](base::WeakPtr<Transaction> transaction,
@@ -4565,11 +4632,17 @@ bool BackingStore::Transaction::WriteNewBlobs(BlobWriteCallback callback) {
           if (entry.size() == 0) {
             continue;
           }
-          // If this directory creation fails then the WriteBlobToFile call
-          // will fail. So there is no need to special-case handle it here.
-          base::FilePath path = GetBlobDirectoryNameForKey(
-              backing_store_->blob_path_, database_id(), entry.blob_number());
-          base::CreateDirectory(path);
+          // Write to a unique per-transaction staging path and move into place
+          // on the bucket sequence once complete, so a late WriteBlobToFile()
+          // after Rollback() + ForceClose() cannot overwrite or delete a blob
+          // file at a reused deterministic path. See crbug.com/590240333. The
+          // basename must stay the decimal blob number
+          // (`MockBlobStorageContext::BlobWrite::GetBlobNumber()` parses it in
+          // tests).
+          base::FilePath final_path = backing_store_->GetBlobFileName(
+              database_id(), entry.blob_number());
+          base::FilePath staging_path = write_state_->staging_dir.AppendASCII(
+              base::NumberToString(entry.blob_number()));
           // TODO(dmurph): Refactor IndexedDBExternalObject to not use a
           // SharedRemote, so this code can just move the remote, instead of
           // cloning.
@@ -4585,13 +4658,16 @@ bool BackingStore::Transaction::WriteNewBlobs(BlobWriteCallback callback) {
                               ? std::nullopt
                               : std::make_optional(entry.last_modified());
 #endif
+          const bool sync_on_commit =
+              BackingStore::ShouldSyncOnCommit(durability_);
           backing_store_->bucket_context_->blob_storage_context()
-              ->WriteBlobToFile(std::move(pending_blob),
-                                backing_store_->GetBlobFileName(
-                                    database_id(), entry.blob_number()),
-                                BackingStore::ShouldSyncOnCommit(durability_),
-                                last_modified, entry.size(),
-                                write_result_callback);
+              ->WriteBlobToFile(
+                  std::move(pending_blob), staging_path, sync_on_commit,
+                  last_modified, entry.size(),
+                  base::BindOnce(&Transaction::OnBlobWrittenToStagingFile,
+                                 weak_ptr_factory_.GetWeakPtr(), staging_path,
+                                 std::move(final_path), sync_on_commit,
+                                 write_result_callback));
           break;
         }
         case IndexedDBExternalObject::ObjectType::kFileSystemAccessHandle: {
@@ -4643,9 +4719,49 @@ bool BackingStore::Transaction::WriteNewBlobs(BlobWriteCallback callback) {
   return true;
 }
 
+// static
+void BackingStore::Transaction::OnBlobWrittenToStagingFile(
+    base::WeakPtr<Transaction> transaction,
+    base::FilePath staging_path,
+    base::FilePath final_path,
+    bool sync_on_commit,
+    base::RepeatingCallback<void(storage::mojom::WriteBlobToFileResult)>
+        on_result,
+    storage::mojom::WriteBlobToFileResult result) {
+  if (!transaction || !transaction->write_state_ ||
+      transaction->write_state_->staging_dir != staging_path.DirName()) {
+    base::DeleteFile(staging_path);
+    base::DeleteFile(staging_path.DirName());
+    return;
+  }
+  if (result == storage::mojom::WriteBlobToFileResult::kSuccess) {
+    const base::FilePath final_dir = final_path.DirName();
+    if (!base::CreateDirectory(final_dir) || base::PathExists(final_path) ||
+        !MoveBlobFile(staging_path, final_path)) {
+      base::DeleteFile(staging_path);
+      result = storage::mojom::WriteBlobToFileResult::kIOError;
+    } else if (sync_on_commit) {
+#if BUILDFLAG(IS_POSIX)
+      // Sync the destination directory so strict durability commits cannot lose
+      // the rename on filesystems without global metadata ordering (e.g., F2FS,
+      // btrfs) before `Initialize()` sweeps the staging directory.
+      base::File dir(final_dir, base::File::FLAG_OPEN | base::File::FLAG_READ);
+      if (dir.IsValid()) {
+        dir.Flush();
+      }
+#endif  // BUILDFLAG(IS_POSIX)
+    }
+  }
+  on_result.Run(result);
+}
+
 void BackingStore::Transaction::Rollback() {
   CHECK(backing_store_, base::NotFatalUntil::M159);
   TRACE_EVENT0("IndexedDB", "BackingStore::Transaction::Rollback");
+
+  // Drop the blob write callback and delete the per-transaction staging
+  // directory before synchronous cleanup and usage notifications run.
+  write_state_.reset();
 
   if (committing_) {
     committing_ = false;
@@ -4658,8 +4774,6 @@ void BackingStore::Transaction::Rollback() {
   if (!external_object_change_map_.empty() && !backing_store_->in_memory()) {
     backing_store_->StartJournalCleaningTimer();
   }
-
-  write_state_.reset();
 
   if (transaction_) {
     transaction_->Rollback();

@@ -865,11 +865,23 @@ TEST_F(BackingStoreMigrationTest, Migrate) {
                     .has_value());
     CommitTransactionAndVerify(std::move(transaction));
   }
+  base::FilePath blob_file;
+  {
+    auto transaction =
+        db->CreateTransaction(blink::mojom::IDBTransactionDurability::Relaxed,
+                              blink::mojom::IDBTransactionMode::ReadOnly);
+    transaction->Begin(CreateDummyLock());
+    ASSERT_OK_AND_ASSIGN(IndexedDBValue result,
+                         transaction->GetRecord(kObjectStoreId1, key3_));
+    ASSERT_FALSE(result.external_objects.empty());
+    blob_file = result.external_objects[0].indexed_db_file_path();
+    CommitTransactionAndVerify(std::move(transaction));
+  }
   db.reset();
 
   // Delete one of the blob files before migration.
-  ASSERT_GE(blob_context_->writes().size(), 1u);
-  ASSERT_TRUE(base::DeleteFile(blob_context_->writes()[0].path));
+  ASSERT_FALSE(blob_file.empty());
+  ASSERT_TRUE(base::DeleteFile(blob_file));
 
   // Migration should still succeed despite the missing file.
   MigrateAndVerifyBackingStore();

@@ -127,14 +127,39 @@ void MockBlobStorageContext::WriteBlobToFile(
   } else if (received.size() > expected_size) {
     result = storage::mojom::WriteBlobToFileResult::kInvalidBlob;
   } else {
-    if (write_files_to_disk_) {
-      base::ImportantFileWriter::WriteFileAtomically(path, received);
-    }
     result = storage::mojom::WriteBlobToFileResult::kSuccess;
   }
 
-  base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
-      FROM_HERE, base::BindOnce(std::move(callback), result));
+  if (delay_writes_) {
+    delayed_writes_.push_back(base::BindOnce(
+        &MockBlobStorageContext::CompleteWrite, base::Unretained(this), path,
+        std::move(received), result, std::move(callback)));
+    return;
+  }
+
+  CompleteWrite(path, std::move(received), result, std::move(callback));
+}
+
+void MockBlobStorageContext::CompleteWrite(
+    const base::FilePath& path,
+    std::string data,
+    storage::mojom::WriteBlobToFileResult result,
+    WriteBlobToFileCallback callback) {
+  if (result == storage::mojom::WriteBlobToFileResult::kSuccess &&
+      write_files_to_disk_ &&
+      !base::ImportantFileWriter::WriteFileAtomically(path, data)) {
+    result = storage::mojom::WriteBlobToFileResult::kIOError;
+  }
+
+  std::move(callback).Run(result);
+}
+
+void MockBlobStorageContext::RunDelayedWrites() {
+  std::vector<base::OnceClosure> writes;
+  writes.swap(delayed_writes_);
+  for (auto& write : writes) {
+    std::move(write).Run();
+  }
 }
 
 void MockBlobStorageContext::Clone(
