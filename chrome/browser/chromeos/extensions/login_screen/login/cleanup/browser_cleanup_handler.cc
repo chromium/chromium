@@ -103,6 +103,8 @@ void BrowserCleanupHandler::RemoveBrowserHistory() {
 void BrowserCleanupHandler::OnBrowsingDataRemoverDone(
     uint64_t failed_data_types) {
   data_remover_->RemoveObserver(this);
+  data_remover_ = nullptr;
+  profile_ = nullptr;
 
   if (failed_data_types == 0) {
     std::move(callback_).Run(std::nullopt);
