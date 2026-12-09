@@ -16,6 +16,7 @@ source_set("tools") {
   deps = [
     "//base",
     "//components/actor/core",
+    "//components/actor/core:tool_declaration",
     "//components/actor/public/mojom:mojo_bindings",
     "//components/optimization_guide/proto:optimization_guide_proto",
     "//components/sessions:session_id",
@@ -56,6 +57,7 @@ source_set("unit_tests") {
     "//base",
     "//base/test:test_support",
     "//components/actor/core",
+    "//components/actor/core:tool_declaration",
     "//components/actor/public/mojom:mojo_bindings",
     "//components/optimization_guide/proto:optimization_guide_proto",
     "//components/ttc/app/public",

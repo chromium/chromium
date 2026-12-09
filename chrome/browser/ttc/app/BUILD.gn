@@ -89,6 +89,7 @@ source_set("unit_tests") {
     "//chrome/test:test_support",
     "//components/actor/core:journal",
     "//components/actor/core:task_id",
+    "//components/actor/core:tool_declaration",
     "//components/ttc/app",
     "//components/ttc/app:test_support",
     "//components/ttc/app/public",

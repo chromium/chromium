@@ -3040,9 +3040,10 @@ IN_PROC_BROWSER_TEST_F(ToolControllerBrowserTest, GetToolDefinitions) {
   // Verify the tool definitions queried from `actor::ToolRegistry`.
   for (size_t i = 0; i < expected_tools.size(); ++i) {
     SCOPED_TRACE(expected_tools[i]->declaration.name);
-    EXPECT_EQ(tools[i].name, expected_tools[i]->declaration.name);
-    EXPECT_EQ(tools[i].description, expected_tools[i]->declaration.description);
-    EXPECT_EQ(tools[i].parameters_json_schema,
+    EXPECT_EQ(tools[i].declaration.name, expected_tools[i]->declaration.name);
+    EXPECT_EQ(tools[i].declaration.description,
+              expected_tools[i]->declaration.description);
+    EXPECT_EQ(tools[i].declaration.parameters_json_schema,
               expected_tools[i]->declaration.parameters_json_schema);
     EXPECT_EQ(tools[i].behavior, ToolDefinition::Behavior::kBlocking);
     const auto expected_verbalization =
@@ -3056,13 +3057,14 @@ IN_PROC_BROWSER_TEST_F(ToolControllerBrowserTest, GetToolDefinitions) {
   // Verify the remaining legacy tool definitions that have not yet been
   // migrated to `actor::ToolRegistry`.
   const ToolDefinition& click_element = tools[expected_tools.size()];
-  EXPECT_EQ(click_element.name, "click_element");
-  EXPECT_FALSE(click_element.description.empty());
+  EXPECT_EQ(click_element.declaration.name, "click_element");
+  EXPECT_FALSE(click_element.declaration.description.empty());
   EXPECT_EQ(click_element.behavior, ToolDefinition::Behavior::kBlocking);
   EXPECT_EQ(click_element.verbalization,
             ToolDefinition::Verbalization::kSilentAction);
 
-  const base::DictValue& click_schema = click_element.parameters_json_schema;
+  const base::DictValue& click_schema =
+      click_element.declaration.parameters_json_schema;
   const std::string* click_schema_type = click_schema.FindString("type");
   ASSERT_TRUE(click_schema_type);
   EXPECT_EQ(*click_schema_type, "object");
@@ -3077,13 +3079,14 @@ IN_PROC_BROWSER_TEST_F(ToolControllerBrowserTest, GetToolDefinitions) {
   EXPECT_EQ(*click_required, base::ListValue().Append("node_id"));
 
   const ToolDefinition& set_text = tools[expected_tools.size() + 1];
-  EXPECT_EQ(set_text.name, "set_text");
-  EXPECT_FALSE(set_text.description.empty());
+  EXPECT_EQ(set_text.declaration.name, "set_text");
+  EXPECT_FALSE(set_text.declaration.description.empty());
   EXPECT_EQ(set_text.behavior, ToolDefinition::Behavior::kBlocking);
   EXPECT_EQ(set_text.verbalization,
             ToolDefinition::Verbalization::kSilentAction);
 
-  const base::DictValue& set_text_schema = set_text.parameters_json_schema;
+  const base::DictValue& set_text_schema =
+      set_text.declaration.parameters_json_schema;
   const std::string* set_text_schema_type = set_text_schema.FindString("type");
   ASSERT_TRUE(set_text_schema_type);
   EXPECT_EQ(*set_text_schema_type, "object");
@@ -3105,13 +3108,14 @@ IN_PROC_BROWSER_TEST_F(ToolControllerBrowserTest, GetToolDefinitions) {
             base::ListValue().Append("node_id").Append("text"));
 
   const ToolDefinition& select_option = tools[expected_tools.size() + 2];
-  EXPECT_EQ(select_option.name, "select_option");
-  EXPECT_FALSE(select_option.description.empty());
+  EXPECT_EQ(select_option.declaration.name, "select_option");
+  EXPECT_FALSE(select_option.declaration.description.empty());
   EXPECT_EQ(select_option.behavior, ToolDefinition::Behavior::kBlocking);
   EXPECT_EQ(select_option.verbalization,
             ToolDefinition::Verbalization::kSilentAction);
 
-  const base::DictValue& select_schema = select_option.parameters_json_schema;
+  const base::DictValue& select_schema =
+      select_option.declaration.parameters_json_schema;
   const std::string* select_schema_type = select_schema.FindString("type");
   ASSERT_TRUE(select_schema_type);
   EXPECT_EQ(*select_schema_type, "object");
@@ -3132,13 +3136,14 @@ IN_PROC_BROWSER_TEST_F(ToolControllerBrowserTest, GetToolDefinitions) {
             base::ListValue().Append("node_id").Append("text"));
 
   const ToolDefinition& scroll_page = tools[expected_tools.size() + 3];
-  EXPECT_EQ(scroll_page.name, "scroll_page");
-  EXPECT_FALSE(scroll_page.description.empty());
+  EXPECT_EQ(scroll_page.declaration.name, "scroll_page");
+  EXPECT_FALSE(scroll_page.declaration.description.empty());
   EXPECT_EQ(scroll_page.behavior, ToolDefinition::Behavior::kBlocking);
   EXPECT_EQ(scroll_page.verbalization,
             ToolDefinition::Verbalization::kSilentAction);
 
-  const base::DictValue& scroll_schema = scroll_page.parameters_json_schema;
+  const base::DictValue& scroll_schema =
+      scroll_page.declaration.parameters_json_schema;
   const std::string* scroll_schema_type = scroll_schema.FindString("type");
   ASSERT_TRUE(scroll_schema_type);
   EXPECT_EQ(*scroll_schema_type, "object");
@@ -3178,25 +3183,25 @@ IN_PROC_BROWSER_TEST_F(ToolControllerBrowserTest, GetToolDefinitions) {
 
   const ToolDefinition& close_voice_interface =
       tools[expected_tools.size() + 4];
-  EXPECT_EQ(close_voice_interface.name, "close_voice_interface");
-  EXPECT_FALSE(close_voice_interface.description.empty());
+  EXPECT_EQ(close_voice_interface.declaration.name, "close_voice_interface");
+  EXPECT_FALSE(close_voice_interface.declaration.description.empty());
   EXPECT_EQ(close_voice_interface.behavior,
             ToolDefinition::Behavior::kBlocking);
   EXPECT_EQ(close_voice_interface.verbalization,
             ToolDefinition::Verbalization::kSilentAction);
-  EXPECT_TRUE(close_voice_interface.parameters_json_schema.empty());
+  EXPECT_TRUE(close_voice_interface.declaration.parameters_json_schema.empty());
 
   if (window_tools_supported) {
     const ToolDefinition& close_window = tools[expected_tools.size() + 5];
-    EXPECT_EQ(close_window.name,
+    EXPECT_EQ(close_window.declaration.name,
               actor::CloseWindowToolRequest::kModelFacingName);
-    EXPECT_FALSE(close_window.description.empty());
+    EXPECT_FALSE(close_window.declaration.description.empty());
     EXPECT_EQ(close_window.behavior, ToolDefinition::Behavior::kBlocking);
     EXPECT_EQ(close_window.verbalization,
               ToolDefinition::Verbalization::kSilentAction);
     // TTC closes the window containing the tracked tab, so unlike the registry
     // definition this one takes no window_id.
-    EXPECT_TRUE(close_window.parameters_json_schema.empty());
+    EXPECT_TRUE(close_window.declaration.parameters_json_schema.empty());
   }
 }
 
@@ -3253,8 +3258,11 @@ IN_PROC_BROWSER_TEST_F(ToolControllerBrowserTest, GetPointerDisabledByDefault) {
   auto* session_controller = ttc_service().session_controller();
   ASSERT_TRUE(session_controller);
 
-  EXPECT_FALSE(std::ranges::contains(session_controller->GetToolDefinitions(),
-                                     "get_pointer", &ToolDefinition::name));
+  EXPECT_FALSE(std::ranges::contains(
+      session_controller->GetToolDefinitions(), "get_pointer",
+      [](const ToolDefinition& tool) -> std::string_view {
+        return tool.declaration.name;
+      }));
 
   base::test::TestFuture<ToolResponse> future;
   ToolRequest tool_request;
@@ -3419,15 +3427,17 @@ IN_PROC_BROWSER_TEST_F(ToolControllerGetPointerBrowserTest,
   ASSERT_TRUE(controller);
 
   std::vector<ToolDefinition> tools = controller->GetToolDefinitions();
-  auto get_pointer =
-      std::ranges::find(tools, "get_pointer", &ToolDefinition::name);
+  auto get_pointer = std::ranges::find(
+      tools, "get_pointer", [](const ToolDefinition& tool) -> std::string_view {
+        return tool.declaration.name;
+      });
   ASSERT_NE(get_pointer, tools.end());
-  EXPECT_FALSE(get_pointer->description.empty());
+  EXPECT_FALSE(get_pointer->declaration.description.empty());
   EXPECT_EQ(get_pointer->behavior, ToolDefinition::Behavior::kBlocking);
   EXPECT_EQ(get_pointer->verbalization,
             ToolDefinition::Verbalization::kStandard);
   // The tool takes no arguments.
-  EXPECT_THAT(get_pointer->parameters_json_schema,
+  EXPECT_THAT(get_pointer->declaration.parameters_json_schema,
               base::test::DictionaryHasValue("properties",
                                              base::Value(base::DictValue())));
 

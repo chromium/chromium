@@ -1,6 +1,7 @@
 include_rules = [
   # keep-sorted start
   "+components/actor/core/task_source_info.h",
+  "+components/actor/core/tool_declaration.h",
   "+components/actor/public/mojom",
   "+components/optimization_guide/proto/features/actions_data.pb.h",
   "+components/sessions/core",

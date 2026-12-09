@@ -8,6 +8,7 @@
 #import <vector>
 
 #import "base/values.h"
+#import "components/actor/core/tool_declaration.h"
 
 namespace {
 
@@ -39,11 +40,8 @@ namespace ttc {
 std::vector<ToolDefinition> GetDefaultToolDefinitions() {
   std::vector<ToolDefinition> tools;
 
-  ToolDefinition click_element;
-  click_element.name = kToolClickElement;
-  click_element.description =
-      "Clicks an interactive element on the current page.";
-  click_element.parameters_json_schema =
+  actor::ToolDeclaration click_element(
+      kToolClickElement, "Clicks an interactive element on the current page.",
       base::DictValue()
           .Set(kTypeKey, kObjectType)
           .Set(kPropertiesKey,
@@ -53,55 +51,51 @@ std::vector<ToolDefinition> GetDefaultToolDefinitions() {
                        .Set(kTypeKey, kIntegerType)
                        .Set(kDescriptionKey,
                             "The DOM node ID of the element to click.")))
-          .Set(kRequiredKey, base::ListValue().Append(kNodeIdKey));
-  click_element.behavior = ToolDefinition::Behavior::kBlocking;
-  click_element.verbalization = ToolDefinition::Verbalization::kSilentAction;
-  tools.push_back(std::move(click_element));
-  ToolDefinition close_current_tab;
-  close_current_tab.name = kToolCloseCurrentTab;
-  close_current_tab.description = "Closes the currently active tab.";
-  // The tool takes no arguments, so its schema is left empty.
-  close_current_tab.behavior = ToolDefinition::Behavior::kBlocking;
-  close_current_tab.verbalization =
-      ToolDefinition::Verbalization::kSilentAction;
-  tools.push_back(std::move(close_current_tab));
+          .Set(kRequiredKey, base::ListValue().Append(kNodeIdKey)),
+      {});
+  tools.emplace_back(std::move(click_element),
+                     ToolDefinition::Behavior::kBlocking,
+                     ToolDefinition::Verbalization::kSilentAction);
 
-  ToolDefinition close_session;
-  close_session.name = kToolCloseSession;
-  close_session.description = "Ends and closes the active session.";
   // The tool takes no arguments, so its schema is left empty.
-  close_session.behavior = ToolDefinition::Behavior::kBlocking;
-  close_session.verbalization = ToolDefinition::Verbalization::kSilentAction;
-  tools.push_back(std::move(close_session));
+  actor::ToolDeclaration close_current_tab(kToolCloseCurrentTab,
+                                           "Closes the currently active tab.",
+                                           base::DictValue(), {});
+  tools.emplace_back(std::move(close_current_tab),
+                     ToolDefinition::Behavior::kBlocking,
+                     ToolDefinition::Verbalization::kSilentAction);
 
-  ToolDefinition create_tab;
-  create_tab.name = kToolCreateTab;
-  create_tab.description = "Creates and opens a new tab in the browser.";
   // The tool takes no arguments, so its schema is left empty.
-  create_tab.behavior = ToolDefinition::Behavior::kBlocking;
-  create_tab.verbalization = ToolDefinition::Verbalization::kSilentAction;
-  tools.push_back(std::move(create_tab));
+  actor::ToolDeclaration close_session(kToolCloseSession,
+                                       "Ends and closes the active session.",
+                                       base::DictValue(), {});
+  tools.emplace_back(std::move(close_session),
+                     ToolDefinition::Behavior::kBlocking,
+                     ToolDefinition::Verbalization::kSilentAction);
 
-  ToolDefinition go_back;
-  go_back.name = kToolGoBack;
-  go_back.description = "Go back to the previous page in history.";
   // The tool takes no arguments, so its schema is left empty.
-  go_back.behavior = ToolDefinition::Behavior::kBlocking;
-  go_back.verbalization = ToolDefinition::Verbalization::kSilentAction;
-  tools.push_back(std::move(go_back));
+  actor::ToolDeclaration create_tab(
+      kToolCreateTab, "Creates and opens a new tab in the browser.",
+      base::DictValue(), {});
+  tools.emplace_back(std::move(create_tab), ToolDefinition::Behavior::kBlocking,
+                     ToolDefinition::Verbalization::kSilentAction);
 
-  ToolDefinition go_forward;
-  go_forward.name = kToolGoForward;
-  go_forward.description = "Go forward to the next page in history.";
   // The tool takes no arguments, so its schema is left empty.
-  go_forward.behavior = ToolDefinition::Behavior::kBlocking;
-  go_forward.verbalization = ToolDefinition::Verbalization::kSilentAction;
-  tools.push_back(std::move(go_forward));
+  actor::ToolDeclaration go_back(kToolGoBack,
+                                 "Go back to the previous page in history.",
+                                 base::DictValue(), {});
+  tools.emplace_back(std::move(go_back), ToolDefinition::Behavior::kBlocking,
+                     ToolDefinition::Verbalization::kSilentAction);
 
-  ToolDefinition open_url;
-  open_url.name = kToolOpenUrl;
-  open_url.description = "Opens a URL in the browser.";
-  open_url.parameters_json_schema =
+  // The tool takes no arguments, so its schema is left empty.
+  actor::ToolDeclaration go_forward(kToolGoForward,
+                                    "Go forward to the next page in history.",
+                                    base::DictValue(), {});
+  tools.emplace_back(std::move(go_forward), ToolDefinition::Behavior::kBlocking,
+                     ToolDefinition::Verbalization::kSilentAction);
+
+  actor::ToolDeclaration open_url(
+      kToolOpenUrl, "Opens a URL in the browser.",
       base::DictValue()
           .Set(kTypeKey, kObjectType)
           .Set(kPropertiesKey,
@@ -118,17 +112,15 @@ std::vector<ToolDefinition> GetDefaultToolDefinitions() {
                                  "If true, opens the URL in a new tab; "
                                  "otherwise, navigates the current tab.")))
           .Set(kRequiredKey,
-               base::ListValue().Append(kUrlKey).Append(kNewTabKey));
-  open_url.behavior = ToolDefinition::Behavior::kBlocking;
-  open_url.verbalization = ToolDefinition::Verbalization::kSilentAction;
-  tools.push_back(std::move(open_url));
+               base::ListValue().Append(kUrlKey).Append(kNewTabKey)),
+      {});
+  tools.emplace_back(std::move(open_url), ToolDefinition::Behavior::kBlocking,
+                     ToolDefinition::Verbalization::kSilentAction);
 
-  ToolDefinition scroll_page;
-  scroll_page.name = kToolScrollPage;
-  scroll_page.description =
+  actor::ToolDeclaration scroll_page(
+      kToolScrollPage,
       "Scrolls the current page or a scrollable element in the specified "
-      "direction.";
-  scroll_page.parameters_json_schema =
+      "direction.",
       base::DictValue()
           .Set(kTypeKey, kObjectType)
           .Set(kPropertiesKey,
@@ -162,16 +154,16 @@ std::vector<ToolDefinition> GetDefaultToolDefinitions() {
           .Set(kRequiredKey, base::ListValue()
                                  .Append(kGranularityKey)
                                  .Append(kDirectionKey)
-                                 .Append(kNodeIdKey));
-  scroll_page.behavior = ToolDefinition::Behavior::kBlocking;
-  scroll_page.verbalization = ToolDefinition::Verbalization::kSilentAction;
-  tools.push_back(std::move(scroll_page));
+                                 .Append(kNodeIdKey)),
+      {});
+  tools.emplace_back(std::move(scroll_page),
+                     ToolDefinition::Behavior::kBlocking,
+                     ToolDefinition::Verbalization::kSilentAction);
 
-  ToolDefinition select_option;
-  select_option.name = kToolSelectOption;
-  select_option.description =
-      "Selects an option in a dropdown or select element on the current page.";
-  select_option.parameters_json_schema =
+  actor::ToolDeclaration select_option(
+      kToolSelectOption,
+      "Selects an option in a dropdown or select element on the current "
+      "page.",
       base::DictValue()
           .Set(kTypeKey, kObjectType)
           .Set(kPropertiesKey,
@@ -187,16 +179,15 @@ std::vector<ToolDefinition> GetDefaultToolDefinitions() {
                             .Set(kDescriptionKey,
                                  "The value of the option to select.")))
           .Set(kRequiredKey,
-               base::ListValue().Append(kNodeIdKey).Append(kValueKey));
-  select_option.behavior = ToolDefinition::Behavior::kBlocking;
-  select_option.verbalization = ToolDefinition::Verbalization::kSilentAction;
-  tools.push_back(std::move(select_option));
+               base::ListValue().Append(kNodeIdKey).Append(kValueKey)),
+      {});
+  tools.emplace_back(std::move(select_option),
+                     ToolDefinition::Behavior::kBlocking,
+                     ToolDefinition::Verbalization::kSilentAction);
 
-  ToolDefinition set_text;
-  set_text.name = kToolSetText;
-  set_text.description =
-      "Enters text into an input or editable element on the current page.";
-  set_text.parameters_json_schema =
+  actor::ToolDeclaration set_text(
+      kToolSetText,
+      "Enters text into an input or editable element on the current page.",
       base::DictValue()
           .Set(kTypeKey, kObjectType)
           .Set(kPropertiesKey,
@@ -212,10 +203,10 @@ std::vector<ToolDefinition> GetDefaultToolDefinitions() {
                             .Set(kDescriptionKey,
                                  "The text to enter into the element.")))
           .Set(kRequiredKey,
-               base::ListValue().Append(kNodeIdKey).Append(kTextKey));
-  set_text.behavior = ToolDefinition::Behavior::kBlocking;
-  set_text.verbalization = ToolDefinition::Verbalization::kSilentAction;
-  tools.push_back(std::move(set_text));
+               base::ListValue().Append(kNodeIdKey).Append(kTextKey)),
+      {});
+  tools.emplace_back(std::move(set_text), ToolDefinition::Behavior::kBlocking,
+                     ToolDefinition::Verbalization::kSilentAction);
 
   return tools;
 }

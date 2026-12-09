@@ -26,6 +26,7 @@
 #include "base/time/time.h"
 #include "base/types/expected.h"
 #include "components/actor/core/journal_details_builder.h"
+#include "components/actor/core/tool_declaration.h"
 #include "components/optimization_guide/core/feature_registry/feature_keys.h"
 #include "components/optimization_guide/core/model_execution/optimization_guide_model_execution_error.h"
 #include "components/optimization_guide/proto/features/wire/tool_declaration.pb.h"
@@ -485,15 +486,7 @@ void TtcMesClient::SendToolSetUpdate(const std::vector<ToolDefinition>& tools) {
   auto* update = frame.mutable_toolset_update();
   for (const ToolDefinition& tool_def : tools) {
     auto* proto_tool = update->add_active_tools();
-    auto* decl = proto_tool->mutable_tool_declaration();
-    decl->set_name(tool_def.name);
-    decl->set_description(tool_def.description);
-    if (!tool_def.parameters_json_schema.empty()) {
-      std::optional<std::string> params_json =
-          base::WriteJson(tool_def.parameters_json_schema);
-      CHECK(params_json);
-      decl->set_parameters_json_schema(std::move(*params_json));
-    }
+    *proto_tool->mutable_tool_declaration() = tool_def.declaration.ToProto();
     proto_tool->set_behavior(ToProtoBehavior(tool_def.behavior));
     proto_tool->set_verbalization(ToProtoVerbalization(tool_def.verbalization));
   }

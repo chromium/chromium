@@ -19,15 +19,18 @@
 #include "base/task/sequenced_task_runner.h"
 #include "base/test/bind.h"
 #include "base/test/run_until.h"
+#include "base/values.h"
 #include "build/build_config.h"
 #include "chrome/browser/ttc/app/audio_controller_impl.h"
 #include "chrome/browser/ttc/core/session_controller.h"
 #include "chrome/browser/ttc/core/states.h"
 #include "chrome/test/base/testing_profile.h"
+#include "components/actor/core/tool_declaration.h"
 #include "components/ttc/app/public/error_codes.h"
 #include "components/ttc/app/public/page_context_types.h"
 #include "components/ttc/app/public/session_journal.h"
 #include "components/ttc/app/public/test_utils.h"
+#include "components/ttc/app/public/tool_types.h"
 #include "components/ttc/app/test_utils.h"
 #include "components/ttc/app/ttc_backend.h"
 #include "content/public/test/browser_task_environment.h"
@@ -162,9 +165,10 @@ class FakeSessionController : public SessionController {
   }
 
   void AddToolDefinition(const std::string& name) {
-    ToolDefinition tool;
-    tool.name = name;
-    tools_.push_back(std::move(tool));
+    tools_.emplace_back(
+        actor::ToolDeclaration(name, /*description=*/"", base::DictValue(), {}),
+        ToolDefinition::Behavior::kBlocking,
+        ToolDefinition::Verbalization::kSilentAction);
   }
 
  private:
@@ -544,7 +548,7 @@ TEST_F(ConversationImplTest, BackendInitializedSendsToolSetUpdate) {
   EXPECT_CALL(backend(), SendToolSetUpdate(testing::_))
       .WillOnce([&sent_tool_names](const std::vector<ToolDefinition>& tools) {
         for (const ToolDefinition& tool : tools) {
-          sent_tool_names.push_back(tool.name);
+          sent_tool_names.push_back(tool.declaration.name);
         }
       });
   conversation.OnBackendInitialized();

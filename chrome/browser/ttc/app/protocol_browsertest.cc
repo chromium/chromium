@@ -2,7 +2,9 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
+#include <algorithm>
 #include <string>
+#include <string_view>
 
 #include "base/check.h"
 #include "base/json/json_writer.h"
@@ -13,6 +15,7 @@
 #include "base/values.h"
 #include "chrome/browser/actor/actor_keyed_service.h"
 #include "chrome/browser/actor/actor_task.h"
+#include "chrome/browser/actor/tools/history_tool_request.h"
 #include "chrome/browser/actor/tools/open_url_tool_request.h"
 #include "chrome/browser/history/history_service_factory.h"
 #include "chrome/browser/optimization_guide/mock_remote_model_executor.h"
@@ -28,6 +31,7 @@
 #include "components/history/core/browser/history_types.h"
 #include "components/keyed_service/core/service_access_type.h"
 #include "components/optimization_guide/proto/features/streaming/ttc.pb.h"
+#include "components/optimization_guide/proto/features/wire/tool_declaration.pb.h"
 #include "components/ttc/app/ttc_backend.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/test/browser_test.h"
@@ -182,7 +186,27 @@ IN_PROC_BROWSER_TEST_F(TtcProtocolBrowserTest, SetupResponseSendsToolSet) {
                        "session_1");
 
   ASSERT_TRUE(tool_set_frame.IsReady());
-  EXPECT_TRUE(tool_set_frame.Get().has_toolset_update());
+  ASSERT_TRUE(tool_set_frame.Get().has_toolset_update());
+
+  const auto& active_tools =
+      tool_set_frame.Get().toolset_update().active_tools();
+  auto find_tool = [&](std::string_view name) {
+    return std::ranges::find(
+        active_tools, name,
+        [](const proto::ToolDefinition& tool) -> std::string_view {
+          return tool.tool_declaration().name();
+        });
+  };
+
+  auto open_url = find_tool(actor::OpenUrlToolRequest::kModelFacingName);
+  ASSERT_NE(open_url, active_tools.end());
+  EXPECT_TRUE(open_url->tool_declaration().has_parameters_json_schema());
+  EXPECT_FALSE(open_url->tool_declaration().parameters_json_schema().empty());
+
+  // Parameterless registry tools omit parameters_json_schema on the wire.
+  auto go_back = find_tool(actor::HistoryBackToolRequest::kModelFacingName);
+  ASSERT_NE(go_back, active_tools.end());
+  EXPECT_FALSE(go_back->tool_declaration().has_parameters_json_schema());
 
   // The session sends more frames later, e.g. when it ends.
   testing::Mock::VerifyAndClearExpectations(model_execution_session());

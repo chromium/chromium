@@ -23,6 +23,7 @@
 #import "base/strings/strcat.h"
 #import "base/strings/string_util.h"
 #import "base/strings/stringprintf.h"
+#import "components/actor/core/tool_declaration.h"
 #import "components/actor/public/mojom/actor_types.mojom.h"
 #import "components/optimization_guide/proto/features/common_quality_data.pb.h"
 #import "components/ttc/app/public/page_context_types.h"
@@ -634,7 +635,7 @@ void TtcConversation::LogToolDefinitionsSent(
   std::vector<std::string_view> tool_names;
   tool_names.reserve(tool_definitions.size());
   for (const auto& tool : tool_definitions) {
-    tool_names.push_back(tool.name);
+    tool_names.push_back(tool.declaration.name);
   }
   std::string tool_names_joined = base::JoinString(tool_names, ", ");
   std::string summary = tool_names.empty()

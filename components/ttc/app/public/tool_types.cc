@@ -10,19 +10,18 @@
 
 namespace ttc {
 
-ToolDefinition::ToolDefinition() = default;
+ToolDefinition::ToolDefinition(actor::ToolDeclaration declaration,
+                               Behavior behavior,
+                               Verbalization verbalization)
+    : declaration(std::move(declaration)),
+      behavior(behavior),
+      verbalization(verbalization) {}
 ToolDefinition::~ToolDefinition() = default;
 ToolDefinition::ToolDefinition(ToolDefinition&&) = default;
 ToolDefinition& ToolDefinition::operator=(ToolDefinition&&) = default;
 
 ToolDefinition ToolDefinition::Clone() const {
-  ToolDefinition copy;
-  copy.name = name;
-  copy.description = description;
-  copy.parameters_json_schema = parameters_json_schema.Clone();
-  copy.behavior = behavior;
-  copy.verbalization = verbalization;
-  return copy;
+  return ToolDefinition(declaration.Clone(), behavior, verbalization);
 }
 
 ToolRequest ToolRequest::Clone() const {

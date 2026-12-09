@@ -15,10 +15,13 @@
 #import "base/containers/span.h"
 #import "base/memory/raw_ptr.h"
 #import "base/test/test_future.h"
+#import "base/values.h"
+#import "components/actor/core/tool_declaration.h"
 #import "components/actor/public/mojom/actor_types.mojom.h"
 #import "components/optimization_guide/proto/features/common_quality_data.pb.h"
 #import "components/ttc/app/public/error_codes.h"
 #import "components/ttc/app/public/test_utils.h"
+#import "components/ttc/app/public/tool_types.h"
 #import "components/ttc/app/test_utils.h"
 #import "components/ttc/app/ttc_backend.h"
 #import "ios/chrome/browser/ai_prototyping/ttc/model/audio/ttc_audio_controller.h"
@@ -370,9 +373,10 @@ TEST_F(TtcConversationTest, TestBackendDidInitializeForwardsToDelegate) {
 // Tests that `SendToolSetUpdate` forwards tool definitions to the backend.
 TEST_F(TtcConversationTest, TestSendToolSetUpdateForwardsToBackend) {
   std::vector<ttc::ToolDefinition> tools;
-  ttc::ToolDefinition tool;
-  tool.name = "open_url";
-  tools.push_back(std::move(tool));
+  tools.emplace_back(
+      actor::ToolDeclaration("open_url", "", base::DictValue(), {}),
+      ttc::ToolDefinition::Behavior::kBlocking,
+      ttc::ToolDefinition::Verbalization::kSilentAction);
 
   EXPECT_CALL(*mock_backend_, SendToolSetUpdate(Not(IsEmpty()))).Times(1);
   conversation_->SendToolSetUpdate(tools);

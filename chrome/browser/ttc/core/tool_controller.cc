@@ -123,19 +123,15 @@ void OnToolCallFinished(
 // Returns the TTC definition of a tool that the actor defines.
 ToolDefinition FromActorToolDefinition(
     const actor::ToolDefinition& actor_tool) {
-  ToolDefinition tool;
-  tool.name = actor_tool.declaration.name;
-  tool.description = actor_tool.declaration.description;
-  tool.parameters_json_schema =
-      actor_tool.declaration.parameters_json_schema.Clone();
-  tool.behavior = ToolDefinition::Behavior::kBlocking;
   // The model speaks about what these tools return.
-  tool.verbalization = (actor_tool.id == actor::ToolId::kFindAndHighlight ||
-                        actor_tool.id == actor::ToolId::kGetScreenshot ||
-                        actor_tool.id == actor::ToolId::kGetPointer)
-                           ? ToolDefinition::Verbalization::kStandard
-                           : ToolDefinition::Verbalization::kSilentAction;
-  return tool;
+  const ToolDefinition::Verbalization verbalization =
+      (actor_tool.id == actor::ToolId::kFindAndHighlight ||
+       actor_tool.id == actor::ToolId::kGetScreenshot ||
+       actor_tool.id == actor::ToolId::kGetPointer)
+          ? ToolDefinition::Verbalization::kStandard
+          : ToolDefinition::Verbalization::kSilentAction;
+  return ToolDefinition(actor_tool.declaration.Clone(),
+                        ToolDefinition::Behavior::kBlocking, verbalization);
 }
 
 // Whether window management tools are offered. They only make sense where
@@ -509,12 +505,10 @@ std::vector<ToolDefinition> ToolController::GetToolDefinitions() {
   // and scroll_page definitions once MES supports rewriting dom_node_id for
   // TOCTOU checks and RunToolCall() dispatches kClick, kType,
   // kSelectOption, and kScrollPage.
-  ToolDefinition click_element;
-  click_element.name = "click_element";
-  click_element.description =
+  actor::ToolDeclaration click_element(
+      "click_element",
       "Click or toggle an interactive element (such as a button, radio "
-      "button, or checkbox) on the active webpage.";
-  click_element.parameters_json_schema =
+      "button, or checkbox) on the active webpage.",
       base::DictValue()
           .Set("type", "object")
           .Set("properties",
@@ -524,17 +518,16 @@ std::vector<ToolDefinition> ToolController::GetToolDefinitions() {
                                          .Set("description",
                                               "The numeric node ID of the "
                                               "target element (e.g. 101).")))
-          .Set("required", base::ListValue().Append("node_id"));
-  click_element.behavior = ToolDefinition::Behavior::kBlocking;
-  click_element.verbalization = ToolDefinition::Verbalization::kSilentAction;
-  tools.push_back(std::move(click_element));
+          .Set("required", base::ListValue().Append("node_id")),
+      {});
+  tools.emplace_back(std::move(click_element),
+                     ToolDefinition::Behavior::kBlocking,
+                     ToolDefinition::Verbalization::kSilentAction);
 
-  ToolDefinition set_text;
-  set_text.name = "set_text";
-  set_text.description =
-      "Replace the contents of a text input field (such as a text box or text "
-      "area) on the active webpage with the given text.";
-  set_text.parameters_json_schema =
+  actor::ToolDeclaration set_text(
+      "set_text",
+      "Replace the contents of a text input field (such as a text box or "
+      "text area) on the active webpage with the given text.",
       base::DictValue()
           .Set("type", "object")
           .Set("properties",
@@ -545,48 +538,44 @@ std::vector<ToolDefinition> ToolController::GetToolDefinitions() {
                             .Set("description",
                                  "The numeric node ID of the target input "
                                  "field (e.g. 101)."))
-                   .Set("text",
-                        base::DictValue()
-                            .Set("type", "string")
-                            .Set("description",
-                                 "The text to enter into the input field.")))
-          .Set("required", base::ListValue().Append("node_id").Append("text"));
-  set_text.behavior = ToolDefinition::Behavior::kBlocking;
-  set_text.verbalization = ToolDefinition::Verbalization::kSilentAction;
-  tools.push_back(std::move(set_text));
+                   .Set("text", base::DictValue()
+                                    .Set("type", "string")
+                                    .Set("description",
+                                         "The text to enter into the input "
+                                         "field.")))
+          .Set("required", base::ListValue().Append("node_id").Append("text")),
+      {});
+  tools.emplace_back(std::move(set_text), ToolDefinition::Behavior::kBlocking,
+                     ToolDefinition::Verbalization::kSilentAction);
 
-  ToolDefinition select_option;
-  select_option.name = "select_option";
-  select_option.description =
+  actor::ToolDeclaration select_option(
+      "select_option",
       "Select an option from a dropdown (<select>) element on the active "
-      "webpage.";
-  select_option.parameters_json_schema =
+      "webpage.",
       base::DictValue()
           .Set("type", "object")
           .Set("properties",
                base::DictValue()
-                   .Set("node_id",
-                        base::DictValue()
-                            .Set("type", "integer")
-                            .Set("description",
-                                 "The numeric node ID of the target dropdown "
-                                 "element (e.g. 101)."))
+                   .Set("node_id", base::DictValue()
+                                       .Set("type", "integer")
+                                       .Set("description",
+                                            "The numeric node ID of the target "
+                                            "dropdown element (e.g. 101)."))
                    .Set("text", base::DictValue()
                                     .Set("type", "string")
                                     .Set("description",
                                          "The text of the <option> element to "
                                          "select.")))
-          .Set("required", base::ListValue().Append("node_id").Append("text"));
-  select_option.behavior = ToolDefinition::Behavior::kBlocking;
-  select_option.verbalization = ToolDefinition::Verbalization::kSilentAction;
-  tools.push_back(std::move(select_option));
+          .Set("required", base::ListValue().Append("node_id").Append("text")),
+      {});
+  tools.emplace_back(std::move(select_option),
+                     ToolDefinition::Behavior::kBlocking,
+                     ToolDefinition::Verbalization::kSilentAction);
 
-  ToolDefinition scroll_page;
-  scroll_page.name = "scroll_page";
-  scroll_page.description =
+  actor::ToolDeclaration scroll_page(
+      "scroll_page",
       "Scrolls the page or a specific scrollable element in the given "
-      "direction by one page, or all the way to its start or end.";
-  scroll_page.parameters_json_schema =
+      "direction by one page, or all the way to its start or end.",
       base::DictValue()
           .Set("type", "object")
           .Set(
@@ -596,8 +585,8 @@ std::vector<ToolDefinition> ToolController::GetToolDefinitions() {
                        base::DictValue()
                            .Set("type", "string")
                            .Set("description",
-                                "The units to scroll by. \"page\" scrolls by "
-                                "one page of the scroller. \"document\" "
+                                "The units to scroll by. \"page\" scrolls "
+                                "by one page of the scroller. \"document\" "
                                 "scrolls to the start or end of the "
                                 "scroller.")
                            .Set("enum", base::ListValue().Append("page").Append(
@@ -611,43 +600,42 @@ std::vector<ToolDefinition> ToolController::GetToolDefinitions() {
                                             .Append("down")
                                             .Append("left")
                                             .Append("right")))
-                  .Set("node_id",
-                       base::DictValue()
-                           .Set("type", "integer")
-                           .Set("description",
-                                "The DOM node ID of the scrollable element, "
-                                "or 0 to scroll the main viewport.")))
+                  .Set("node_id", base::DictValue()
+                                      .Set("type", "integer")
+                                      .Set("description",
+                                           "The DOM node ID of the scrollable "
+                                           "element, or 0 to scroll the main "
+                                           "viewport.")))
           .Set("required", base::ListValue()
                                .Append("granularity")
                                .Append("direction")
-                               .Append("node_id"));
-  scroll_page.behavior = ToolDefinition::Behavior::kBlocking;
-  scroll_page.verbalization = ToolDefinition::Verbalization::kSilentAction;
-  tools.push_back(std::move(scroll_page));
+                               .Append("node_id")),
+      {});
+  tools.emplace_back(std::move(scroll_page),
+                     ToolDefinition::Behavior::kBlocking,
+                     ToolDefinition::Verbalization::kSilentAction);
 
-  ToolDefinition close_voice_interface;
-  close_voice_interface.name = "close_voice_interface";
-  close_voice_interface.description =
-      "Stop the current voice session and close the voice assistant. Use this "
-      "when the user asks to stop listening or says goodbye.";
   // The tool takes no arguments, so its schema is left empty.
-  close_voice_interface.behavior = ToolDefinition::Behavior::kBlocking;
-  close_voice_interface.verbalization =
-      ToolDefinition::Verbalization::kSilentAction;
-  tools.push_back(std::move(close_voice_interface));
+  actor::ToolDeclaration close_voice_interface(
+      "close_voice_interface",
+      "Stop the current voice session and close the voice assistant. Use "
+      "this when the user asks to stop listening or says goodbye.",
+      base::DictValue(), {});
+  tools.emplace_back(std::move(close_voice_interface),
+                     ToolDefinition::Behavior::kBlocking,
+                     ToolDefinition::Verbalization::kSilentAction);
 
   if (SupportsWindowManagementTools()) {
     // Defined here rather than taken from the registry: the registry's
     // close_window takes a window_id, but the model has no window IDs. TTC
     // closes the window containing the tracked tab, as enter_fullscreen does.
-    ToolDefinition close_window;
-    close_window.name =
-        std::string(actor::CloseWindowToolRequest::kModelFacingName);
-    close_window.description = "Close the active browser window.";
     // The tool takes no arguments, so its schema is left empty.
-    close_window.behavior = ToolDefinition::Behavior::kBlocking;
-    close_window.verbalization = ToolDefinition::Verbalization::kSilentAction;
-    tools.push_back(std::move(close_window));
+    actor::ToolDeclaration close_window(
+        std::string(actor::CloseWindowToolRequest::kModelFacingName),
+        "Close the active browser window.", base::DictValue(), {});
+    tools.emplace_back(std::move(close_window),
+                       ToolDefinition::Behavior::kBlocking,
+                       ToolDefinition::Verbalization::kSilentAction);
   }
 
   return tools;

@@ -14,6 +14,7 @@
 
 #include "base/functional/callback.h"
 #include "base/values.h"
+#include "components/actor/core/tool_declaration.h"
 #include "components/actor/public/mojom/actor_types.mojom-shared.h"
 
 namespace ttc {
@@ -41,7 +42,9 @@ struct ToolDefinition {
     kSilentAction,
   };
 
-  ToolDefinition();
+  ToolDefinition(actor::ToolDeclaration declaration,
+                 Behavior behavior,
+                 Verbalization verbalization);
   ~ToolDefinition();
   ToolDefinition(ToolDefinition&&);
   ToolDefinition& operator=(ToolDefinition&&);
@@ -50,11 +53,9 @@ struct ToolDefinition {
 
   ToolDefinition Clone() const;
 
-  std::string name;
-  std::string description;
-  base::DictValue parameters_json_schema;
-  Behavior behavior = Behavior::kBlocking;
-  Verbalization verbalization = Verbalization::kStandard;
+  actor::ToolDeclaration declaration;
+  Behavior behavior;
+  Verbalization verbalization;
 };
 
 // Parameters for a tool call.

@@ -45,6 +45,7 @@ source_set("model") {
   ]
   deps = [
     "//base",
+    "//components/actor/core:tool_declaration",
     "//components/actor/public/mojom:mojo_bindings",
     "//components/keyed_service/core",
     "//components/optimization_guide/core:model_execution",
@@ -89,6 +90,7 @@ source_set("unit_tests") {
     ":model",
     "//base",
     "//base/test:test_support",
+    "//components/actor/core:tool_declaration",
     "//components/actor/public/mojom:mojo_bindings",
     "//components/keyed_service/core",
     "//components/optimization_guide/proto:optimization_guide_proto",

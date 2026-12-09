@@ -1,5 +1,6 @@
 include_rules = [
   # keep-sorted start
+  "+components/actor/core/tool_declaration.h",
   "+components/actor/public/mojom",
   "+components/keyed_service/core",
   "+components/optimization_guide/core",

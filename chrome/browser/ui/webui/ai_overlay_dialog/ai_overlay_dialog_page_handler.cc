@@ -6,9 +6,11 @@
 
 #include <algorithm>
 #include <optional>
+#include <utility>
 #include <vector>
 
 #include "base/base64.h"
+#include "base/check.h"
 #include "base/command_line.h"
 #include "base/containers/span.h"
 #include "base/files/file_path.h"
@@ -38,11 +40,13 @@
 #include "chrome/common/actor/actor_constants.h"
 #include "chrome/common/chrome_render_frame.mojom.h"
 #include "chrome/common/chrome_switches.h"
+#include "components/actor/core/tool_declaration.h"
 #include "components/optimization_guide/content/browser/page_content_image_extractor.h"
 #include "components/optimization_guide/content/browser/page_content_proto_provider.h"
 #include "components/optimization_guide/content/browser/page_content_proto_util.h"
 #include "components/tabs/public/tab_interface.h"
 #include "components/ttc/app/public/page_context_types.h"
+#include "components/ttc/app/public/tool_types.h"
 #include "components/vector_icons/vector_icons.h"
 #include "components/viz/common/frame_sinks/copy_output_result.h"
 #include "content/public/browser/render_frame_host.h"
@@ -611,78 +615,68 @@ void AiOverlayDialogPageHandler::SendToolSetUpdate() {
           continue;
         }
 
-        ToolDefinition tool;
-        tool.name = *name;
-        tool.description = *desc;
-
         const base::DictValue* params = decl->FindDict("parameters");
-        if (params) {
-          tool.parameters_json_schema = params->Clone();
-        }
+        base::DictValue params_schema =
+            params ? params->Clone() : base::DictValue();
 
-        const std::string* behavior = decl->FindString("behavior");
-        if (behavior && *behavior == "NON_BLOCKING") {
-          tool.behavior = ToolDefinition::Behavior::kNonBlocking;
-        } else {
-          tool.behavior = ToolDefinition::Behavior::kBlocking;
-        }
+        const std::string* behavior_str = decl->FindString("behavior");
+        const ToolDefinition::Behavior behavior =
+            (behavior_str && *behavior_str == "NON_BLOCKING")
+                ? ToolDefinition::Behavior::kNonBlocking
+                : ToolDefinition::Behavior::kBlocking;
 
-        if (*name == "open_url" || *name == "switch_tab" ||
-            *name == "close_current_tab" || *name == "go_back" ||
-            *name == "go_forward" || *name == "reload_page" ||
-            *name == "scroll" || *name == "play_video" ||
-            *name == "pause_video" || *name == "click_element" ||
-            *name == "set_text" || *name == "select_option") {
-          tool.verbalization = ToolDefinition::Verbalization::kSilentAction;
-        } else {
-          tool.verbalization = ToolDefinition::Verbalization::kStandard;
-        }
+        const ToolDefinition::Verbalization verbalization =
+            (*name == "open_url" || *name == "switch_tab" ||
+             *name == "close_current_tab" || *name == "go_back" ||
+             *name == "go_forward" || *name == "reload_page" ||
+             *name == "scroll" || *name == "play_video" ||
+             *name == "pause_video" || *name == "click_element" ||
+             *name == "set_text" || *name == "select_option")
+                ? ToolDefinition::Verbalization::kSilentAction
+                : ToolDefinition::Verbalization::kStandard;
 
-        tools.push_back(std::move(tool));
+        tools.emplace_back(
+            actor::ToolDeclaration(*name, *desc, std::move(params_schema), {}),
+            behavior, verbalization);
       }
     }
   }
 
   // Add extra built-in action tools.
-  {
-    ToolDefinition close_tool;
-    close_tool.name = "close_voice_interface";
-    close_tool.description =
-        "Close voice interface and stop listening/speaking.";
-    close_tool.behavior = ToolDefinition::Behavior::kNonBlocking;
-    close_tool.verbalization = ToolDefinition::Verbalization::kSilentAction;
-    tools.push_back(std::move(close_tool));
-  }
-  {
-    ToolDefinition rem_tool;
-    rem_tool.name = "remember_this";
-    rem_tool.description =
-        "Save a conversational fact or note to remember for later. "
-        "Use this tool when the user asks you to remember something for "
-        "later.";
-    std::optional<base::DictValue> rem_params = base::JSONReader::ReadDict(
-        R"({"type":"OBJECT","properties":{"key":{"type":"STRING"},)"
-        R"("value":{"type":"STRING"}},"required":["key","value"]})",
-        base::JSON_PARSE_RFC);
-    if (rem_params) {
-      rem_tool.parameters_json_schema = std::move(*rem_params);
-    }
-    tools.push_back(std::move(rem_tool));
-  }
-  {
-    ToolDefinition forget_tool;
-    forget_tool.name = "forget_this";
-    forget_tool.description =
-        "Delete a remembered conversational fact or note.";
-    std::optional<base::DictValue> forget_params = base::JSONReader::ReadDict(
-        R"({"type":"OBJECT","properties":{"key":{"type":"STRING"}},)"
-        R"("required":["key"]})",
-        base::JSON_PARSE_RFC);
-    if (forget_params) {
-      forget_tool.parameters_json_schema = std::move(*forget_params);
-    }
-    tools.push_back(std::move(forget_tool));
-  }
+  actor::ToolDeclaration close_voice_interface(
+      "close_voice_interface",
+      "Close voice interface and stop listening/speaking.", base::DictValue(),
+      {});
+  tools.emplace_back(std::move(close_voice_interface),
+                     ToolDefinition::Behavior::kNonBlocking,
+                     ToolDefinition::Verbalization::kSilentAction);
+
+  std::optional<base::DictValue> rem_params = base::JSONReader::ReadDict(
+      R"({"type":"OBJECT","properties":{"key":{"type":"STRING"},)"
+      R"("value":{"type":"STRING"}},"required":["key","value"]})",
+      base::JSON_PARSE_RFC);
+  CHECK(rem_params);
+  actor::ToolDeclaration remember_this(
+      "remember_this",
+      "Save a conversational fact or note to remember for later. "
+      "Use this tool when the user asks you to remember something for "
+      "later.",
+      std::move(*rem_params), {});
+  tools.emplace_back(std::move(remember_this),
+                     ToolDefinition::Behavior::kBlocking,
+                     ToolDefinition::Verbalization::kStandard);
+
+  std::optional<base::DictValue> forget_params = base::JSONReader::ReadDict(
+      R"({"type":"OBJECT","properties":{"key":{"type":"STRING"}},)"
+      R"("required":["key"]})",
+      base::JSON_PARSE_RFC);
+  CHECK(forget_params);
+  actor::ToolDeclaration forget_this(
+      "forget_this", "Delete a remembered conversational fact or note.",
+      std::move(*forget_params), {});
+  tools.emplace_back(std::move(forget_this),
+                     ToolDefinition::Behavior::kBlocking,
+                     ToolDefinition::Verbalization::kStandard);
 
   VLOG(1) << "Sending ToolSetUpdate with " << tools.size() << " active tools";
   ttc_mes_client_->SendToolSetUpdate(tools);
