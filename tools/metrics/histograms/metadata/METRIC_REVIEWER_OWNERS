@@ -191,9 +191,6 @@ dfried@chromium.org
 nigeltao@chromium.org
 # fingerprint
 hcyang@google.com
-# fingerprinting_protection
-rizvis@google.com
-thesalsa@google.com
 # gcm
 peter@chromium.org
 rushans@google.com
@@ -546,4 +543,6 @@ alcooper@chromium.org
 # Custom: not in any subdirectory
 lyf@chromium.org
 pwnall@chromium.org
+rizvis@google.com
+thesalsa@google.com
 victorvianna@google.com

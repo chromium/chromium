@@ -80,8 +80,8 @@ MATCHER(HasActivationLevelEnabled, "") {
   return arg.activation_level == mojom::ActivationLevel::kEnabled;
 }
 
-// Class for shared test harness functionality to be used for both safe browsing
-// and fingerprinting protection browser tests.
+// Class for shared test harness functionality to be used for safe browsing
+// browser tests.
 class SubresourceFilterSharedBrowserTest : public PlatformBrowserTest {
  public:
   SubresourceFilterSharedBrowserTest();
