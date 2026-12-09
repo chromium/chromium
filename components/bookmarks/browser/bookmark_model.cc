@@ -561,6 +561,12 @@ void BookmarkModel::RemoveAllUserBookmarks(const base::Location& location) {
                                            std::move(removed_node_data.node));
   }
   EndGroupedChanges();
+
+  // Emptying permanent folders may hide them (e.g. folders hidden when empty on
+  // this form factor or, on desktop, local folders once account folders exist).
+  // Refresh after removal and undo grouping notifications so observers see the
+  // emptied tree first.
+  RefreshPermanentFolderVisibility(/*notify_observers=*/true);
 }
 
 void BookmarkModel::Move(const BookmarkNode* node,

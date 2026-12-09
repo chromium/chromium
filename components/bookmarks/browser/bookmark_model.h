@@ -209,9 +209,11 @@ class BookmarkModel : public BookmarkUndoProvider,
                        const base::Location& location);
 
   // Removes all the non-permanent bookmark nodes that are editable by the user.
-  // Observers are only notified when all nodes have been removed. There is no
-  // notification for individual node removals. `location` is used for logging
-  // purposes and investigations.
+  // Observers are notified once via `BookmarkAllUserNodesRemoved()` when all
+  // nodes have been removed (there are no notifications for individual node
+  // removals), followed by `BookmarkPermanentNodeVisibilityChanged()` for any
+  // permanent folders whose visibility changed as a result. `location` is used
+  // for logging purposes and investigations.
   void RemoveAllUserBookmarks(const base::Location& location);
 
   // Moves `node` to `new_parent` and inserts it at the given `index`.

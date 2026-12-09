@@ -70,7 +70,9 @@ using NodeTypeForUuidLookup = BookmarkModel::NodeTypeForUuidLookup;
 using base::ASCIIToUTF16;
 using base::Time;
 using testing::_;
+using testing::AllOf;
 using testing::ElementsAre;
+using testing::Eq;
 using testing::IsEmpty;
 using testing::WithArg;
 using testing::WithArgs;
@@ -349,6 +351,22 @@ void VerifyNoDuplicateIDs(BookmarkModel* model) {
   while (it.has_next()) {
     ASSERT_TRUE(ids.insert(it.Next()->id()).second);
   }
+}
+
+MATCHER(IsHiddenNode, "") {
+  if (!arg) {
+    *result_listener << "Got null bookmark node.";
+    return false;
+  }
+  if (arg->IsVisible()) {
+    *result_listener << "Got visible node.";
+    return false;
+  }
+  if (!arg->children().empty()) {
+    *result_listener << "Got node with children.";
+    return false;
+  }
+  return true;
 }
 
 class BookmarkModelTest : public testing::Test {
@@ -2184,8 +2202,122 @@ TEST_F(BookmarkModelTest, NodeVisibility_RemoveAccountPermanentFolders) {
   model()->RemoveAccountPermanentFolders();
   EXPECT_THAT(GetVisiblePermanentNodes(), ElementsAre(local_bb, local_other));
 }
+
+TEST_F(BookmarkModelTest, NodeVisibility_RemoveAllUserBookmarks) {
+  model()->AddURL(model()->bookmark_bar_node(), 0, u"Local",
+                  GURL("http://local.example.com"));
+  model()->AddURL(model()->mobile_node(), 0, u"Mobile",
+                  GURL("http://mobile.example.com"));
+  model()->CreateAccountPermanentFolders();
+  model()->AddURL(model()->account_mobile_node(), 0, u"Account Mobile",
+                  GURL("http://account-mobile.example.com"));
+
+  ASSERT_THAT(
+      GetVisiblePermanentNodes(),
+      ElementsAre(model()->bookmark_bar_node(), model()->other_node(),
+                  model()->mobile_node(), model()->account_bookmark_bar_node(),
+                  model()->account_other_node(),
+                  model()->account_mobile_node()));
+
+  testing::StrictMock<MockBookmarkModelObserver> observer;
+  base::ScopedObservation<BookmarkModel, BookmarkModelObserver> observation(
+      &observer);
+  observation.Observe(model());
+  testing::InSequence seq;
+
+  EXPECT_CALL(observer, OnWillRemoveAllUserBookmarks(_));
+  EXPECT_CALL(observer, ExtensiveBookmarkChangesBeginning());
+  EXPECT_CALL(observer, ExtensiveBookmarkChangesEnded());
+  EXPECT_CALL(observer, BookmarkAllUserNodesRemoved(_, _))
+      .WillOnce([this](const std::set<GURL>&, const base::Location&) {
+        EXPECT_TRUE(model()->bookmark_bar_node()->children().empty());
+        EXPECT_TRUE(model()->other_node()->children().empty());
+        EXPECT_TRUE(model()->mobile_node()->children().empty());
+        EXPECT_TRUE(model()->account_bookmark_bar_node()->children().empty());
+        EXPECT_TRUE(model()->account_other_node()->children().empty());
+        EXPECT_TRUE(model()->account_mobile_node()->children().empty());
+        EXPECT_THAT(GetVisiblePermanentNodes(),
+                    ElementsAre(model()->bookmark_bar_node(),
+                                model()->other_node(), model()->mobile_node(),
+                                model()->account_bookmark_bar_node(),
+                                model()->account_other_node(),
+                                model()->account_mobile_node()));
+      });
+  EXPECT_CALL(observer, GroupedBookmarkChangesBeginning());
+  EXPECT_CALL(observer, GroupedBookmarkChangesEnded());
+  EXPECT_CALL(observer, BookmarkPermanentNodeVisibilityChanged(AllOf(
+                            Eq(model()->bookmark_bar_node()), IsHiddenNode())));
+  EXPECT_CALL(observer, BookmarkPermanentNodeVisibilityChanged(
+                            AllOf(Eq(model()->other_node()), IsHiddenNode())));
+  EXPECT_CALL(observer, BookmarkPermanentNodeVisibilityChanged(
+                            AllOf(Eq(model()->mobile_node()), IsHiddenNode())));
+  EXPECT_CALL(observer,
+              BookmarkPermanentNodeVisibilityChanged(
+                  AllOf(Eq(model()->account_mobile_node()), IsHiddenNode())));
+
+  model()->RemoveAllUserBookmarks(FROM_HERE);
+
+  EXPECT_THAT(GetVisiblePermanentNodes(),
+              ElementsAre(model()->account_bookmark_bar_node(),
+                          model()->account_other_node()));
+}
 #endif  // !((BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_DESKTOP_ANDROID)) ||
         // BUILDFLAG(IS_IOS))
+
+TEST_F(BookmarkModelTest,
+       NodeVisibility_RemoveAllUserBookmarksWithoutAccountFolders) {
+  const bool is_desktop = TestBookmarkClient::IsDesktopFormFactorByDefault();
+  model()->AddURL(model()->bookmark_bar_node(), 0, u"Bar",
+                  GURL("http://bar.example.com"));
+  model()->AddURL(model()->other_node(), 0, u"Other",
+                  GURL("http://other.example.com"));
+  model()->AddURL(model()->mobile_node(), 0, u"Mobile",
+                  GURL("http://mobile.example.com"));
+
+  ASSERT_TRUE(model()->bookmark_bar_node()->IsVisible());
+  ASSERT_TRUE(model()->other_node()->IsVisible());
+  ASSERT_TRUE(model()->mobile_node()->IsVisible());
+
+  testing::StrictMock<MockBookmarkModelObserver> observer;
+  base::ScopedObservation<BookmarkModel, BookmarkModelObserver> observation(
+      &observer);
+  observation.Observe(model());
+  testing::InSequence seq;
+
+  EXPECT_CALL(observer, OnWillRemoveAllUserBookmarks(_));
+  EXPECT_CALL(observer, ExtensiveBookmarkChangesBeginning());
+  EXPECT_CALL(observer, ExtensiveBookmarkChangesEnded());
+  EXPECT_CALL(observer, BookmarkAllUserNodesRemoved(_, _))
+      .WillOnce([this](const std::set<GURL>&, const base::Location&) {
+        EXPECT_TRUE(model()->bookmark_bar_node()->children().empty());
+        EXPECT_TRUE(model()->other_node()->children().empty());
+        EXPECT_TRUE(model()->mobile_node()->children().empty());
+        EXPECT_TRUE(model()->bookmark_bar_node()->IsVisible());
+        EXPECT_TRUE(model()->other_node()->IsVisible());
+        EXPECT_TRUE(model()->mobile_node()->IsVisible());
+      });
+  EXPECT_CALL(observer, GroupedBookmarkChangesBeginning());
+  EXPECT_CALL(observer, GroupedBookmarkChangesEnded());
+  if (is_desktop) {
+    EXPECT_CALL(observer, BookmarkPermanentNodeVisibilityChanged(AllOf(
+                              Eq(model()->mobile_node()), IsHiddenNode())));
+  } else {
+    // `VisibilityComparator` in `DoneLoading()` sorts `mobile_node()` ahead of
+    // the two folders hidden when empty while preserving `bookmark_bar_node()`
+    // before `other_node()`.
+    EXPECT_CALL(observer,
+                BookmarkPermanentNodeVisibilityChanged(
+                    AllOf(Eq(model()->bookmark_bar_node()), IsHiddenNode())));
+    EXPECT_CALL(observer, BookmarkPermanentNodeVisibilityChanged(AllOf(
+                              Eq(model()->other_node()), IsHiddenNode())));
+  }
+
+  model()->RemoveAllUserBookmarks(FROM_HERE);
+
+  EXPECT_EQ(model()->bookmark_bar_node()->IsVisible(), is_desktop);
+  EXPECT_EQ(model()->other_node()->IsVisible(), is_desktop);
+  EXPECT_EQ(model()->mobile_node()->IsVisible(), !is_desktop);
+}
 
 TEST_F(BookmarkModelTest, NodeVisibility_AllBookmarksPhase0) {
   base::test::ScopedFeatureList feature_list;
