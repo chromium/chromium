@@ -4,6 +4,7 @@
 
 #include "components/password_manager/core/browser/password_manual_fallback_flow.h"
 
+#include <optional>
 #include <vector>
 
 #include "base/strings/strcat.h"
@@ -63,6 +64,7 @@ using testing::_;
 using testing::AllOf;
 using testing::ByMove;
 using testing::ElementsAre;
+using testing::Eq;
 using testing::Field;
 using testing::Matcher;
 using testing::NiceMock;
@@ -108,6 +110,10 @@ class MockAutofillClient : public TestAutofillClient {
               (const AutofillClient::PopupOpenArgs&,
                base::WeakPtr<AutofillSuggestionDelegate>),
               (override));
+  MOCK_METHOD(std::optional<AutofillClient::SuggestionUiSessionId>,
+              GetSessionIdForCurrentAutofillSuggestions,
+              (),
+              (const, override));
   MOCK_METHOD(void,
               HideSuggestions,
               (SuggestionHidingReason, std::optional<autofill::FillingProduct>),
@@ -2031,6 +2037,78 @@ INSTANTIATE_TEST_SUITE_P(
            std::get<2>(info.param) ? "_WithSearchInput" : "_NoSearchInput",
            std::get<3>(info.param) ? "_FromRootPopup" : "_FromRootpopup"});
     });
+
+TEST_F(PasswordManualFallbackFlowTest,
+       HidesPopupOnDestructionWhenSessionIdMatches) {
+  InitializeFlow();
+  ProcessPasswordStoreUpdates();
+
+  const AutofillClient::SuggestionUiSessionId kSessionId(1);
+  base::WeakPtr<AutofillSuggestionDelegate> popup_delegate;
+  EXPECT_CALL(autofill_client(), ShowAutofillSuggestions)
+      .WillOnce([&](const AutofillClient::PopupOpenArgs&,
+                    base::WeakPtr<AutofillSuggestionDelegate> delegate) {
+        popup_delegate = delegate;
+        return kSessionId;
+      });
+  flow().RunFlow(MakeFieldGlobalId(), gfx::RectF{},
+                 TextDirection::LEFT_TO_RIGHT);
+  ASSERT_TRUE(popup_delegate);
+
+  ON_CALL(autofill_client(), GetSessionIdForCurrentAutofillSuggestions)
+      .WillByDefault(Return(kSessionId));
+  // Hiding the popup must not call back into the flow that is being destroyed.
+  EXPECT_CALL(
+      autofill_client(),
+      HideSuggestions(SuggestionHidingReason::kStaleData, Eq(std::nullopt)))
+      .WillOnce([&] { EXPECT_FALSE(popup_delegate); });
+  ResetFlowAndMetricsRecorder();
+}
+
+TEST_F(PasswordManualFallbackFlowTest,
+       DoesNotHidePopupOnDestructionWhenSessionIdDiffers) {
+  InitializeFlow();
+  ProcessPasswordStoreUpdates();
+
+  const AutofillClient::SuggestionUiSessionId kSessionId(1);
+  const AutofillClient::SuggestionUiSessionId kOtherSessionId(2);
+  EXPECT_CALL(autofill_client(), ShowAutofillSuggestions)
+      .WillOnce(Return(kSessionId));
+  flow().RunFlow(MakeFieldGlobalId(), gfx::RectF{},
+                 TextDirection::LEFT_TO_RIGHT);
+
+  ON_CALL(autofill_client(), GetSessionIdForCurrentAutofillSuggestions)
+      .WillByDefault(Return(kOtherSessionId));
+  EXPECT_CALL(autofill_client(), HideSuggestions).Times(0);
+  ResetFlowAndMetricsRecorder();
+}
+
+TEST_F(PasswordManualFallbackFlowTest,
+       DoesNotHidePopupOnDestructionIfFlowWasNeverRun) {
+  InitializeFlow();
+  ProcessPasswordStoreUpdates();
+
+  EXPECT_CALL(autofill_client(), GetSessionIdForCurrentAutofillSuggestions)
+      .Times(0);
+  EXPECT_CALL(autofill_client(), HideSuggestions).Times(0);
+  ResetFlowAndMetricsRecorder();
+}
+
+TEST_F(PasswordManualFallbackFlowTest,
+       DoesNotHidePopupOnDestructionWhenNoPopupIsShown) {
+  InitializeFlow();
+  ProcessPasswordStoreUpdates();
+
+  EXPECT_CALL(autofill_client(), ShowAutofillSuggestions)
+      .WillOnce(Return(AutofillClient::SuggestionUiSessionId(1)));
+  flow().RunFlow(MakeFieldGlobalId(), gfx::RectF{},
+                 TextDirection::LEFT_TO_RIGHT);
+
+  ON_CALL(autofill_client(), GetSessionIdForCurrentAutofillSuggestions)
+      .WillByDefault(Return(std::nullopt));
+  EXPECT_CALL(autofill_client(), HideSuggestions).Times(0);
+  ResetFlowAndMetricsRecorder();
+}
 
 }  // namespace
 

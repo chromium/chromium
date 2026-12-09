@@ -1546,8 +1546,10 @@ void ChromeAutofillClient::ShowAutofillSuggestionsImpl(
     const PopupOpenArgs& open_args,
     base::WeakPtr<AutofillSuggestionDelegate> delegate,
     FieldGlobalId expected_field_id) {
-  if (expected_field_id &&
-      (!delegate || delegate->GetQueriedFieldId() != expected_field_id) &&
+  if (!delegate) {
+    return;
+  }
+  if (expected_field_id && delegate->GetQueriedFieldId() != expected_field_id &&
       base::FeatureList::IsEnabled(
           features::kAutofillCheckTriggeringFieldDoesNotChangeDuringFilling)) {
     return;
@@ -1567,6 +1569,10 @@ void ChromeAutofillClient::ShowAutofillSuggestionsImpl(
           open_args.show_tabbed_popup,
           open_args.prefer_prev_arrow_side_on_suggestions_update),
       open_args.form_control_ax_id, open_args.trigger_source);
+  // Recycling may hide and invalidate the controller.
+  if (!suggestion_controller_) {
+    return;
+  }
 
   suggestion_controller_->Show(
       session_id, open_args.suggestions, open_args.trigger_source,

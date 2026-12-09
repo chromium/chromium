@@ -1074,6 +1074,47 @@ TEST_F(ChromeAutofillClientTest,
       UpdateDataListValues(ElementsAre(Field(&SelectOption::value, u"val"))));
   client()->UpdateAutofillDataListValues(token1, options);
 }
+
+// Tests that no suggestions are shown if their delegate is destroyed before
+// the asynchronous task that shows them runs.
+TEST_F(ChromeAutofillClientTest,
+       ShowAutofillSuggestions_AbortsIfDelegateIsDestroyed) {
+  NiceMock<MockAutofillPopupController> previous_controller;
+  test_api(*client()).set_suggestion_controller(
+      previous_controller.GetWeakPtr());
+  auto delegate = std::make_unique<MockAutofillSuggestionDelegate>();
+  client()->ShowAutofillSuggestions(AutofillClient::PopupOpenArgs(),
+                                    delegate->GetWeakPtr());
+  delegate.reset();
+
+  // The previous popup is neither recycled nor replaced.
+  EXPECT_CALL(previous_controller, MayRecycle).Times(0);
+  EXPECT_CALL(previous_controller, Hide).Times(0);
+  task_environment()->RunUntilIdle();
+  EXPECT_EQ(test_api(*client()).suggestion_controller().get(),
+            &previous_controller);
+}
+
+// Tests that `Show()` is not called if recycling the previous controller
+// re-entrantly hides and invalidates it.
+TEST_F(ChromeAutofillClientTest,
+       ShowAutofillSuggestions_AbortsIfRecyclingInvalidatesController) {
+  NiceMock<MockAutofillPopupController> previous_controller;
+  test_api(*client()).set_suggestion_controller(
+      previous_controller.GetWeakPtr());
+  NiceMock<MockAutofillSuggestionDelegate> delegate;
+
+  EXPECT_CALL(previous_controller, MayRecycle).WillOnce(Return(true));
+  EXPECT_CALL(previous_controller, Recycle).WillOnce([&] {
+    previous_controller.InvalidateWeakPtrs();
+  });
+  EXPECT_CALL(previous_controller, Show).Times(0);
+
+  client()->ShowAutofillSuggestions(AutofillClient::PopupOpenArgs(),
+                                    delegate.GetWeakPtr());
+  task_environment()->RunUntilIdle();
+  EXPECT_FALSE(test_api(*client()).suggestion_controller());
+}
 #endif  // !BUILDFLAG(IS_ANDROID)
 
 TEST_F(ChromeAutofillClientTest, IsAutofillProfileEnabled_BlockedByPolicy) {

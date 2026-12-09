@@ -5,9 +5,12 @@
 #ifndef COMPONENTS_PASSWORD_MANAGER_CORE_BROWSER_PASSWORD_MANUAL_FALLBACK_FLOW_H_
 #define COMPONENTS_PASSWORD_MANAGER_CORE_BROWSER_PASSWORD_MANUAL_FALLBACK_FLOW_H_
 
+#include <optional>
+
 #include "base/functional/callback_forward.h"
 #include "base/memory/weak_ptr.h"
 #include "components/autofill/core/browser/filling/filling_product.h"
+#include "components/autofill/core/browser/foundations/autofill_client.h"
 #include "components/autofill/core/browser/suggestions/suggestion.h"
 #include "components/autofill/core/browser/suggestions/suggestion_hiding_reason.h"
 #include "components/autofill/core/browser/suggestions/suggestion_type.h"
@@ -22,10 +25,6 @@
 #include "components/password_manager/core/browser/password_cross_domain_confirmation_popup_controller.h"
 #endif  // BUILDFLAG(IS_WIN) || BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_MAC) ||
         // BUILDFLAG(IS_CHROMEOS)
-
-namespace autofill {
-class AutofillClient;
-}  // namespace autofill
 
 namespace device_reauth {
 class DeviceAuthenticator;
@@ -170,6 +169,11 @@ class PasswordManualFallbackFlow : public autofill::AutofillSuggestionDelegate,
   autofill::FieldGlobalId field_id_;
   gfx::RectF bounds_;
   base::i18n::TextDirection text_direction_;
+
+  // The ID of the last `ShowAutofillSuggestions()` call, used to hide the
+  // popup if it is still active when this flow is destroyed.
+  std::optional<autofill::AutofillClient::SuggestionUiSessionId>
+      last_session_id_;
 
   // Fetches user passwords relevant for the current domain.
   std::unique_ptr<FormFetcherImpl> form_fetcher_;

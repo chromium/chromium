@@ -5,23 +5,33 @@
 #include "chrome/browser/ui/autofill/autofill_popup_controller_impl.h"
 
 #include <optional>
+#include <utility>
 
+#include "base/i18n/rtl.h"
+#include "base/memory/weak_ptr.h"
+#include "base/test/metrics/histogram_tester.h"
 #include "base/test/metrics/user_action_tester.h"
 #include "base/test/scoped_feature_list.h"
 #include "build/build_config.h"
 #include "chrome/browser/ui/autofill/autofill_popup_controller.h"
 #include "chrome/browser/ui/autofill/autofill_popup_controller_impl_test_api.h"
+#include "chrome/browser/ui/autofill/autofill_suggestion_controller.h"
 #include "chrome/browser/ui/autofill/autofill_suggestion_controller_test_base.h"
+#include "chrome/browser/ui/autofill/popup_controller_common.h"
 #include "chrome/browser/ui/autofill/test_autofill_popup_controller_autofill_client.h"
 #include "components/autofill/core/browser/country_type.h"
+#include "components/autofill/core/browser/filling/filling_product.h"
+#include "components/autofill/core/browser/foundations/browser_autofill_manager_test_api.h"
 #include "components/autofill/core/browser/payments/constants.h"
 #include "components/autofill/core/browser/suggestions/suggestion.h"
 #include "components/autofill/core/browser/suggestions/suggestion_hiding_reason.h"
 #include "components/autofill/core/browser/suggestions/suggestion_type.h"
 #include "components/autofill/core/browser/ui/popup_interaction.h"
+#include "components/autofill/core/browser/ui/popup_open_enums.h"
 #include "components/autofill/core/browser/webdata/autocomplete/autocomplete_table_label_sensitive.h"
 #include "components/autofill/core/common/aliases.h"
 #include "components/autofill/core/common/autofill_features.h"
+#include "components/autofill/core/common/unique_ids.h"
 #include "content/public/browser/weak_document_ptr.h"
 #include "content/public/test/mock_render_process_host.h"
 #include "content/public/test/test_renderer_host.h"
@@ -35,6 +45,8 @@
 #include "ui/accessibility/ax_tree_manager_map.h"
 #include "ui/accessibility/platform/ax_platform_node_base.h"
 #include "ui/accessibility/platform/ax_platform_node_delegate.h"
+#include "ui/gfx/geometry/rect_f.h"
+#include "ui/gfx/native_ui_types.h"
 #include "ui/gfx/range/range.h"
 
 #if !BUILDFLAG(IS_CHROMEOS)
@@ -69,6 +81,31 @@ EqualsSuggestionMetadata(
       Field(&AutofillSuggestionDelegate::SuggestionMetadata::was_obscured,
             metadata.was_obscured));
 }
+
+// Simulates the popup's delegate going away while the popup is still alive.
+void DestroyDelegate(BrowserAutofillManagerForPopupTest& manager) {
+  test_api(manager).SetExternalDelegate(nullptr);
+}
+
+class TestSubPopupController : public AutofillPopupControllerImpl {
+ public:
+  TestSubPopupController(base::WeakPtr<AutofillSuggestionDelegate> delegate,
+                         content::WebContents* web_contents,
+                         PopupControllerCommon controller_common,
+                         base::WeakPtr<AutofillPopupControllerImpl> parent)
+      : AutofillPopupControllerImpl(std::move(delegate),
+                                    web_contents,
+                                    std::move(controller_common),
+                                    std::move(parent)) {}
+  ~TestSubPopupController() override = default;
+
+  MOCK_METHOD(void, Hide, (SuggestionHidingReason reason), (override));
+  MOCK_METHOD(gfx::NativeView, container_view, (), (const, override));
+
+  void DoHide(SuggestionHidingReason reason) {
+    AutofillPopupControllerImpl::Hide(reason);
+  }
+};
 
 using AutofillPopupControllerImplTest = AutofillSuggestionControllerTestBase<
     TestAutofillPopupControllerAutofillClient<>>;
@@ -496,6 +533,348 @@ TEST_F(AutofillPopupControllerImplTest, PopupForwardsSuggestionPosition) {
   sub_controller->AcceptSuggestion(
       /*index=*/0, AutofillMetrics::SuggestionAcceptedMethod::kMouse,
       /*was_obscured=*/false);
+}
+
+// Tests that opening a sub-popup hides any previously open sub-popup.
+TEST_F(AutofillPopupControllerImplTest, OpenSubPopupHidesPreviousSubPopup) {
+  NiceMock<MockAutofillPopupView> sub1_popup_view;
+  NiceMock<MockAutofillPopupView> sub2_popup_view;
+  ON_CALL(sub1_popup_view, Show).WillByDefault(Return(true));
+  ON_CALL(sub2_popup_view, Show).WillByDefault(Return(true));
+
+  EXPECT_CALL(*client().popup_view(), CreateSubPopupView)
+      .WillOnce(Return(sub1_popup_view.GetWeakPtr()))
+      .WillOnce(Return(sub2_popup_view.GetWeakPtr()));
+
+  ShowSuggestions(manager(), {SuggestionType::kAddressEntry});
+  AutofillSuggestionControllerForTest& controller =
+      client().suggestion_controller(manager());
+
+  base::WeakPtr<AutofillSuggestionController> sub1_controller =
+      controller.OpenSubPopup({0, 0, 10, 10},
+                              {Suggestion(SuggestionType::kAddressEntry)},
+                              AutoselectFirstSuggestion(false));
+  ASSERT_TRUE(sub1_controller);
+
+  EXPECT_CALL(sub1_popup_view, Hide);
+  base::WeakPtr<AutofillSuggestionController> sub2_controller =
+      controller.OpenSubPopup({0, 0, 10, 10},
+                              {Suggestion(SuggestionType::kAddressEntry)},
+                              AutoselectFirstSuggestion(false));
+  EXPECT_FALSE(sub1_controller);
+  ASSERT_TRUE(sub2_controller);
+
+  EXPECT_CALL(sub2_popup_view, Hide);
+  controller.Hide(SuggestionHidingReason::kUserAborted);
+  EXPECT_FALSE(sub2_controller);
+}
+
+// Tests that opening a sub-popup also closes the sub-popups of the previous
+// one.
+TEST_F(AutofillPopupControllerImplTest, OpenSubPopupHidesNestedSubPopups) {
+  NiceMock<MockAutofillPopupView> sub1_popup_view;
+  NiceMock<MockAutofillPopupView> sub1_child_popup_view;
+  NiceMock<MockAutofillPopupView> sub2_popup_view;
+  ON_CALL(sub1_popup_view, Show).WillByDefault(Return(true));
+  ON_CALL(sub1_child_popup_view, Show).WillByDefault(Return(true));
+  ON_CALL(sub2_popup_view, Show).WillByDefault(Return(true));
+  ON_CALL(sub1_popup_view, CreateSubPopupView)
+      .WillByDefault(Return(sub1_child_popup_view.GetWeakPtr()));
+  EXPECT_CALL(*client().popup_view(), CreateSubPopupView)
+      .WillOnce(Return(sub1_popup_view.GetWeakPtr()))
+      .WillOnce(Return(sub2_popup_view.GetWeakPtr()));
+
+  ShowSuggestions(manager(), {SuggestionType::kAddressEntry});
+  AutofillSuggestionControllerForTest& controller =
+      client().suggestion_controller(manager());
+  base::WeakPtr<AutofillSuggestionController> sub1_controller =
+      controller.OpenSubPopup({0, 0, 10, 10},
+                              {Suggestion(SuggestionType::kAddressEntry)},
+                              AutoselectFirstSuggestion(false));
+  ASSERT_TRUE(sub1_controller);
+  base::WeakPtr<AutofillSuggestionController> sub1_child_controller =
+      static_cast<AutofillPopupController&>(*sub1_controller)
+          .OpenSubPopup({0, 0, 10, 10},
+                        {Suggestion(SuggestionType::kAddressEntry)},
+                        AutoselectFirstSuggestion(false));
+  ASSERT_TRUE(sub1_child_controller);
+
+  {
+    InSequence s;
+    EXPECT_CALL(sub1_child_popup_view, Hide);
+    EXPECT_CALL(sub1_popup_view, Hide);
+  }
+  base::WeakPtr<AutofillSuggestionController> sub2_controller =
+      controller.OpenSubPopup({0, 0, 10, 10},
+                              {Suggestion(SuggestionType::kAddressEntry)},
+                              AutoselectFirstSuggestion(false));
+  EXPECT_FALSE(sub1_child_controller);
+  EXPECT_FALSE(sub1_controller);
+  EXPECT_TRUE(sub2_controller);
+}
+
+// Tests that nested sub-popups are hidden only once each, even if closing the
+// innermost one hides the root popup.
+TEST_F(AutofillPopupControllerImplTest,
+       HideSubPopupHidesNestedSubPopupsOnceIfRootHidesWhileClosing) {
+  base::HistogramTester histogram_tester;
+  NiceMock<MockAutofillPopupView> sub_popup_view;
+  NiceMock<MockAutofillPopupView> sub_child_popup_view;
+  ON_CALL(sub_popup_view, Show).WillByDefault(Return(true));
+  ON_CALL(sub_child_popup_view, Show).WillByDefault(Return(true));
+  ON_CALL(sub_popup_view, CreateSubPopupView)
+      .WillByDefault(Return(sub_child_popup_view.GetWeakPtr()));
+  EXPECT_CALL(*client().popup_view(), CreateSubPopupView)
+      .WillOnce(Return(sub_popup_view.GetWeakPtr()));
+
+  ShowSuggestions(manager(), {SuggestionType::kAddressEntry});
+  AutofillSuggestionControllerForTest& controller =
+      client().suggestion_controller(manager());
+  base::WeakPtr<AutofillSuggestionController> sub_controller =
+      controller.OpenSubPopup({0, 0, 10, 10},
+                              {Suggestion(SuggestionType::kAddressEntry)},
+                              AutoselectFirstSuggestion(false));
+  ASSERT_TRUE(sub_controller);
+  ASSERT_TRUE(static_cast<AutofillPopupController&>(*sub_controller)
+                  .OpenSubPopup({0, 0, 10, 10},
+                                {Suggestion(SuggestionType::kAddressEntry)},
+                                AutoselectFirstSuggestion(false)));
+
+  EXPECT_CALL(sub_child_popup_view, Hide).WillOnce([&controller] {
+    controller.Hide(SuggestionHidingReason::kUserAborted);
+  });
+  EXPECT_CALL(sub_popup_view, Hide);
+  controller.HideSubPopup();
+  EXPECT_FALSE(sub_controller);
+
+  // One sample for each of the two sub-popups and one for the root popup.
+  histogram_tester.ExpectBucketCount(
+      "Autofill.PopupHidingReason",
+      SuggestionHidingReason::kExpandedSuggestionCollapsedSubPopup, 2);
+  histogram_tester.ExpectBucketCount("Autofill.PopupHidingReason",
+                                     SuggestionHidingReason::kUserAborted, 1);
+}
+
+// Tests that no sub-popup is opened if closing the previous sub-popup hides the
+// parent popup as well.
+TEST_F(AutofillPopupControllerImplTest,
+       OpenSubPopupReturnsNullIfParentHidesWhileClosingPreviousSubPopup) {
+  base::HistogramTester histogram_tester;
+  ON_CALL(*client().sub_popup_view(), Show).WillByDefault(Return(true));
+  ShowSuggestions(manager(), {SuggestionType::kAddressEntry});
+  AutofillSuggestionControllerForTest& controller =
+      client().suggestion_controller(manager());
+  ASSERT_TRUE(controller.OpenSubPopup(
+      {0, 0, 10, 10}, {Suggestion(SuggestionType::kAddressEntry)},
+      AutoselectFirstSuggestion(false)));
+
+  EXPECT_CALL(*client().sub_popup_view(), Hide).WillOnce([&controller] {
+    controller.Hide(SuggestionHidingReason::kUserAborted);
+  });
+  EXPECT_FALSE(controller.OpenSubPopup(
+      {0, 0, 10, 10}, {Suggestion(SuggestionType::kAddressEntry)},
+      AutoselectFirstSuggestion(false)));
+  // A sub-popup opened regardless would fail to get a view and hide again.
+  histogram_tester.ExpectBucketCount("Autofill.PopupHidingReason",
+                                     SuggestionHidingReason::kViewDestroyed, 0);
+}
+
+// Tests that a popup whose delegate is gone opens no sub-popup.
+TEST_F(AutofillPopupControllerImplTest,
+       OpenSubPopupWithoutDelegateReturnsNull) {
+  base::HistogramTester histogram_tester;
+  ShowSuggestions(manager(), {SuggestionType::kAddressEntry});
+  AutofillSuggestionControllerForTest& controller =
+      client().suggestion_controller(manager());
+  DestroyDelegate(manager());
+
+  EXPECT_FALSE(controller.OpenSubPopup(
+      {0, 0, 10, 10}, {Suggestion(SuggestionType::kAddressEntry)},
+      AutoselectFirstSuggestion(false)));
+  // A sub-popup opened regardless would hide itself right away.
+  histogram_tester.ExpectTotalCount("Autofill.PopupHidingReason", 0);
+}
+
+// Tests that a sub-popup whose parent is gone still reports itself as a
+// sub-popup, creates no root view in `Show()`, and hides with
+// `kViewDestroyed`.
+TEST_F(AutofillPopupControllerImplTest,
+       SubPopupWithExpiredParentDoesNotCreateRootView) {
+  // The controller deletes itself asynchronously when hidden.
+  auto* sub_controller = new NiceMock<TestSubPopupController>(
+      manager().external_delegate().GetWeakPtrForTest(), web_contents(),
+      PopupControllerCommon(
+          FormGlobalId(manager().driver().GetFrameToken(), FormRendererId()),
+          FieldGlobalId(manager().driver().GetFrameToken(), FieldRendererId()),
+          gfx::RectF(), base::i18n::UNKNOWN_DIRECTION),
+      /*parent=*/base::WeakPtr<AutofillPopupControllerImpl>());
+  ON_CALL(*sub_controller, Hide)
+      .WillByDefault([sub_controller](SuggestionHidingReason reason) {
+        sub_controller->DoHide(reason);
+      });
+  base::WeakPtr<AutofillPopupController> weak_sub_controller =
+      sub_controller->GetWeakPtr();
+
+  EXPECT_EQ(test_api(*sub_controller).GetPopupLevel(), 1);
+  EXPECT_THAT(test_api(*sub_controller).GetPopupMetadata().multi_index,
+              ElementsAre(0u));
+
+  // `Show()` must not fall back to creating a root view or notify the delegate
+  // as if a root popup hid.
+  EXPECT_CALL(*sub_controller, container_view).Times(0);
+  EXPECT_CALL(manager().external_delegate(), OnSuggestionsShown).Times(0);
+  EXPECT_CALL(manager().external_delegate(), OnSuggestionsHidden).Times(0);
+  EXPECT_CALL(*sub_controller, Hide(SuggestionHidingReason::kViewDestroyed));
+  sub_controller->Show(
+      AutofillSuggestionController::GenerateSuggestionUiSessionId(),
+      {Suggestion(SuggestionType::kAddressEntry)},
+      AutofillSuggestionTriggerSource::kFormControlElementClicked,
+      AutoselectFirstSuggestion(false),
+      AutofillSuggestionsIgnoreFocusLoss(false));
+  EXPECT_FALSE(test_api(*sub_controller).view());
+  EXPECT_FALSE(weak_sub_controller);
+  task_environment()->RunUntilIdle();
+}
+
+TEST_F(AutofillPopupControllerImplTest,
+       SelectSuggestionWithoutDelegateHidesPopup) {
+  ShowSuggestions(manager(), {SuggestionType::kAddressEntry});
+  AutofillSuggestionControllerForTest& controller =
+      client().suggestion_controller(manager());
+  DestroyDelegate(manager());
+
+  base::HistogramTester histogram_tester;
+  EXPECT_CALL(controller, Hide(SuggestionHidingReason::kStaleData));
+  controller.SelectSuggestion(/*index=*/0);
+  histogram_tester.ExpectTotalCount("Autofill.PopupInteraction.PopupLevel.0",
+                                    0);
+}
+
+TEST_F(AutofillPopupControllerImplTest,
+       AcceptSuggestionWithoutDelegateHidesPopup) {
+  ShowSuggestions(manager(), {SuggestionType::kAddressEntry});
+  AutofillSuggestionControllerForTest& controller =
+      client().suggestion_controller(manager());
+  controller.OnPopupPainted();
+  task_environment()->FastForwardBy(
+      AutofillSuggestionController::kIgnoreEarlyClicksOnSuggestionsDuration);
+  DestroyDelegate(manager());
+
+  base::HistogramTester histogram_tester;
+  EXPECT_CALL(controller, Hide(SuggestionHidingReason::kStaleData));
+  controller.AcceptSuggestion(
+      /*index=*/0, AutofillMetrics::SuggestionAcceptedMethod::kMouse,
+      /*was_obscured=*/false);
+  histogram_tester.ExpectTotalCount("Autofill.SuggestionAccepted.Method", 0);
+  histogram_tester.ExpectTotalCount("Autofill.PopupInteraction.PopupLevel.0",
+                                    0);
+}
+
+TEST_F(AutofillPopupControllerImplTest,
+       RemoveSuggestionWithoutDelegateHidesPopup) {
+  ShowSuggestions(manager(), {SuggestionType::kAddressEntry});
+  AutofillSuggestionControllerForTest& controller =
+      client().suggestion_controller(manager());
+  DestroyDelegate(manager());
+
+  EXPECT_CALL(controller, Hide(SuggestionHidingReason::kStaleData));
+  EXPECT_FALSE(controller.RemoveSuggestion(/*list_index=*/0));
+}
+
+// Tests the post-removal delegate guard in `RemoveSuggestion()` in case
+// removing a suggestion destroys the delegate re-entrantly.
+TEST_F(AutofillPopupControllerImplTest,
+       RemoveSuggestionHidesPopupIfDelegateIsDestroyedOnRemoval) {
+  ShowSuggestions(manager(), {SuggestionType::kAddressEntry,
+                              SuggestionType::kAddressEntry});
+  AutofillSuggestionControllerForTest& controller =
+      client().suggestion_controller(manager());
+
+  EXPECT_CALL(manager().external_delegate(), RemoveSuggestion)
+      .WillOnce([this](const Suggestion&) {
+        DestroyDelegate(manager());
+        return true;
+      });
+  EXPECT_CALL(*client().popup_view(), OnSuggestionsChanged).Times(0);
+  EXPECT_CALL(controller, Hide(SuggestionHidingReason::kStaleData));
+  EXPECT_TRUE(controller.RemoveSuggestion(/*list_index=*/0));
+}
+
+TEST_F(AutofillPopupControllerImplTest, ShowWithoutDelegateHidesPopup) {
+  ShowSuggestions(manager(), {SuggestionType::kAddressEntry});
+  AutofillSuggestionControllerForTest& controller =
+      client().suggestion_controller(manager());
+  DestroyDelegate(manager());
+
+  EXPECT_CALL(controller, Hide(SuggestionHidingReason::kStaleData));
+  ShowSuggestions(manager(), {SuggestionType::kAddressEntry});
+}
+
+TEST_F(AutofillPopupControllerImplTest,
+       ShowHidesPopupIfDelegateIsDestroyedWhileUpdatingView) {
+  ShowSuggestions(manager(), {SuggestionType::kAddressEntry});
+  AutofillSuggestionControllerForTest& controller =
+      client().suggestion_controller(manager());
+
+  EXPECT_CALL(*client().popup_view(), OnSuggestionsChanged)
+      .WillOnce([this](bool) {
+        DestroyDelegate(manager());
+        // The view itself stays open.
+        return true;
+      });
+  EXPECT_CALL(controller, Hide(SuggestionHidingReason::kStaleData));
+  ShowSuggestions(manager(), {SuggestionType::kAddressEntry});
+}
+
+// Tests that the delegate isn't told about shown suggestions if updating the
+// view hides the popup.
+TEST_F(AutofillPopupControllerImplTest,
+       ShowDoesNotNotifyDelegateIfUpdatingViewHidesPopup) {
+  ShowSuggestions(manager(), {SuggestionType::kAddressEntry});
+  AutofillSuggestionControllerForTest& controller =
+      client().suggestion_controller(manager());
+
+  base::HistogramTester histogram_tester;
+  EXPECT_CALL(*client().popup_view(), OnSuggestionsChanged)
+      .WillOnce([&controller](bool) {
+        controller.Hide(SuggestionHidingReason::kInsufficientSpace);
+        return false;
+      });
+  EXPECT_CALL(manager().external_delegate(), OnSuggestionsShown).Times(0);
+  ShowSuggestions(manager(), {SuggestionType::kAddressEntry});
+  histogram_tester.ExpectTotalCount("Autofill.PopupInteraction.PopupLevel.0",
+                                    0);
+}
+
+TEST_F(AutofillPopupControllerImplTest,
+       UnselectSuggestionAndGetMainFillingProductWorkWithoutDelegate) {
+  ShowSuggestions(manager(), {SuggestionType::kAddressEntry});
+  AutofillSuggestionControllerForTest& controller =
+      client().suggestion_controller(manager());
+  DestroyDelegate(manager());
+
+  controller.UnselectSuggestion();
+  EXPECT_EQ(controller.GetMainFillingProduct(), FillingProduct::kNone);
+  // Neither call hides the popup.
+  EXPECT_TRUE(controller.GetUiSessionId().has_value());
+}
+
+// Tests that a popup whose delegate is gone is not recycled, even if the caller
+// passes a delegate that is gone, too.
+TEST_F(AutofillPopupControllerImplTest, MayRecycleIsFalseWithoutDelegate) {
+  ShowSuggestions(manager(), {SuggestionType::kAddressEntry});
+  AutofillSuggestionControllerForTest& controller =
+      client().suggestion_controller(manager());
+  const LocalFrameToken frame_token = controller.GetAnchorFrameToken();
+  const AutofillSuggestionTriggerSource trigger_source =
+      controller.GetSuggestionTriggerSource();
+  ASSERT_TRUE(
+      controller.MayRecycle(manager().external_delegate().GetWeakPtrForTest(),
+                            web_contents(), frame_token, trigger_source));
+
+  DestroyDelegate(manager());
+  EXPECT_FALSE(controller.MayRecycle(/*delegate=*/nullptr, web_contents(),
+                                     frame_token, trigger_source));
 }
 
 TEST_F(AutofillPopupControllerImplTest, AcceptSuggestionForwardsWasObscured) {
@@ -1082,6 +1461,58 @@ TEST_F(AutofillPopupControllerImplTest,
   test_api(static_cast<AutofillPopupControllerImpl&>(controller)).ClearState();
   EXPECT_FALSE(
       test_api(static_cast<AutofillPopupControllerImpl&>(controller)).view());
+}
+
+// Tests that regenerating the view after a tabbed state change closes the open
+// sub-popup explicitly instead of relying on the parent widget.
+TEST_F(AutofillPopupControllerImplTest,
+       ClearState_HidesSubPopupIfTabStateChanges) {
+  ON_CALL(*client().sub_popup_view(), Show).WillByDefault(Return(true));
+  ShowSuggestions(manager(), {SuggestionType::kCreditCardEntry});
+  AutofillSuggestionControllerForTest& controller =
+      client().suggestion_controller(manager());
+  base::WeakPtr<AutofillSuggestionController> sub_controller =
+      controller.OpenSubPopup({0, 0, 10, 10},
+                              {Suggestion(SuggestionType::kCreditCardEntry)},
+                              AutoselectFirstSuggestion(false));
+  ASSERT_TRUE(sub_controller);
+
+  EXPECT_CALL(*client().sub_popup_view(), Hide);
+  test_api(controller).SetShowTabbedPopup(true);
+  test_api(controller).ClearState();
+  EXPECT_FALSE(sub_controller);
+}
+
+// Tests that `GetOrCreate()` returns null when recycling closes a sub-popup
+// that re-entrantly hides the parent controller.
+TEST_F(AutofillPopupControllerImplTest,
+       RecycleReturnsNullIfClosingSubPopupHidesParent) {
+  ON_CALL(*client().sub_popup_view(), Show).WillByDefault(Return(true));
+  ShowSuggestions(manager(), {SuggestionType::kCreditCardEntry});
+  AutofillSuggestionControllerForTest& controller =
+      client().suggestion_controller(manager());
+  base::WeakPtr<AutofillSuggestionController> sub_controller =
+      controller.OpenSubPopup({0, 0, 10, 10},
+                              {Suggestion(SuggestionType::kCreditCardEntry)},
+                              AutoselectFirstSuggestion(false));
+  ASSERT_TRUE(sub_controller);
+
+  EXPECT_CALL(*client().sub_popup_view(), Hide).WillOnce([&controller] {
+    controller.Hide(SuggestionHidingReason::kUserAborted);
+  });
+  base::WeakPtr<AutofillSuggestionController> recycled =
+      AutofillSuggestionController::GetOrCreate(
+          controller.GetWeakPtr(),
+          manager().external_delegate().GetWeakPtrForTest(), web_contents(),
+          PopupControllerCommon(
+              FormGlobalId(controller.GetAnchorFrameToken(), FormRendererId()),
+              FieldGlobalId(controller.GetAnchorFrameToken(),
+                            FieldRendererId()),
+              gfx::RectF(), base::i18n::UNKNOWN_DIRECTION,
+              PopupAnchorType::kField, /*show_tabbed_popup=*/true),
+          /*form_control_ax_id=*/0, controller.GetSuggestionTriggerSource());
+  EXPECT_FALSE(sub_controller);
+  EXPECT_FALSE(recycled);
 }
 
 TEST_F(AutofillPopupControllerImplTest,

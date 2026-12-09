@@ -127,6 +127,17 @@ PasswordManualFallbackFlow::PasswordManualFallbackFlow(
 
 PasswordManualFallbackFlow::~PasswordManualFallbackFlow() {
   CancelBiometricReauthIfOngoing();
+  // Hiding the popup must not call back into `this`, which is being destroyed,
+  // possibly together with its driver (e.g. when its frame is deleted).
+  weak_ptr_factory_.InvalidateWeakPtrs();
+  // The weak pointers are gone, so the popup reports no filling product.
+  // Matching session IDs identify it as ours.
+  if (autofill_client_ && last_session_id_ &&
+      last_session_id_ ==
+          autofill_client_->GetSessionIdForCurrentAutofillSuggestions()) {
+    autofill_client_->HideSuggestions(
+        autofill::SuggestionHidingReason::kStaleData, /*product=*/std::nullopt);
+  }
   form_fetcher_->RemoveConsumer(this);
 }
 
@@ -478,8 +489,8 @@ void PasswordManualFallbackFlow::RunFlowImpl(
       std::move(suggestions),
       autofill::AutofillSuggestionTriggerSource::kManualFallbackPasswords,
       /*form_control_ax_id=*/0, autofill::PopupAnchorType::kField);
-  autofill_client_->ShowAutofillSuggestions(open_args,
-                                            weak_ptr_factory_.GetWeakPtr());
+  last_session_id_ = autofill_client_->ShowAutofillSuggestions(
+      open_args, weak_ptr_factory_.GetWeakPtr());
 }
 
 void PasswordManualFallbackFlow::MaybeAuthenticateBeforeFilling(

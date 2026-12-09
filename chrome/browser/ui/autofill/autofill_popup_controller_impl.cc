@@ -221,7 +221,7 @@ bool AutofillPopupControllerImpl::MayRecycle(
     content::WebContents* web_contents,
     const LocalFrameToken& anchor_frame_token,
     AutofillSuggestionTriggerSource trigger_source) const {
-  return delegate_.get() == delegate.get() &&
+  return delegate_ && delegate_.get() == delegate.get() &&
          container_view() == web_contents->GetNativeView() &&
          GetAnchorFrameToken() == anchor_frame_token &&
          GetSuggestionTriggerSource() == trigger_source;
@@ -263,6 +263,16 @@ void AutofillPopupControllerImpl::Show(
   trigger_source_ = trigger_source;
   suggestions_filling_product_ = GetFillingProductFromSuggestionTypes(
       base::ToVector(suggestions, &Suggestion::type));
+
+  if (!delegate_) {
+    Hide(SuggestionHidingReason::kStaleData);
+    return;
+  }
+
+  if (!web_contents_) {
+    Hide(SuggestionHidingReason::kTabGone);
+    return;
+  }
 
   if (!suggestions.empty() &&
       suggestions[0].type == SuggestionType::kDatalistEntry) {
@@ -339,7 +349,6 @@ void AutofillPopupControllerImpl::Show(
       return;
     }
   } else {
-    bool has_parent = parent_controller_ && parent_controller_->get();
     is_tabbed_popup_ = controller_common_.show_tabbed_popup;
     auto tabbed_pane_config =
         controller_common_.show_tabbed_popup
@@ -350,11 +359,15 @@ void AutofillPopupControllerImpl::Show(
                       {TabbedPaneTabType::kPayLater,
                        l10n_util::GetStringUTF16(IDS_AUTOFILL_PAY_LATER)}})
             : std::nullopt;
-    view_ = has_parent
-                ? parent_controller_->get()->CreateSubPopupView(GetWeakPtr())
-                : AutofillPopupView::Create(GetWeakPtr(),
-                                            GetSearchBarConfig(trigger_source),
-                                            std::move(tabbed_pane_config));
+    if (IsRootPopup()) {
+      view_ = AutofillPopupView::Create(GetWeakPtr(),
+                                        GetSearchBarConfig(trigger_source),
+                                        std::move(tabbed_pane_config));
+    } else if (*parent_controller_) {
+      // Without its parent, a sub-popup gets no view rather than turning into
+      // a root popup.
+      view_ = (*parent_controller_)->CreateSubPopupView(GetWeakPtr());
+    }
 
     // It is possible to fail to create the popup, in this case
     // treat the popup as hiding right away.
@@ -369,6 +382,17 @@ void AutofillPopupControllerImpl::Show(
     // We only fire the event when a new popup shows. We do not fire the
     // event when suggestions changed.
     FireControlsChangedEvent(true);
+  }
+
+  // Updating or showing the view may have hidden the popup (e.g. due to
+  // insufficient space) or destroyed the delegate. Either way, the delegate
+  // must not be told about shown suggestions.
+  if (!view_) {
+    return;
+  }
+  if (!delegate_) {
+    Hide(SuggestionHidingReason::kStaleData);
+    return;
   }
 
   if (IsRootPopup()) {
@@ -519,6 +543,11 @@ void AutofillPopupControllerImpl::AcceptSuggestion(
     return;
   }
 
+  if (!delegate_) {
+    Hide(SuggestionHidingReason::kStaleData);
+    return;
+  }
+
   NotifyUserEducationAboutAcceptedSuggestion(web_contents_.get(), suggestion);
   if (suggestion.acceptance_a11y_announcement && view_) {
     view_->AxAnnounce(*suggestion.acceptance_a11y_announcement);
@@ -636,6 +665,11 @@ bool AutofillPopupControllerImpl::RemoveSuggestion(int list_index) {
     return false;
   }
 
+  if (!delegate_) {
+    Hide(SuggestionHidingReason::kStaleData);
+    return false;
+  }
+
   if (!delegate_->RemoveSuggestion(GetSuggestions()[list_index])) {
     return false;
   }
@@ -685,6 +719,8 @@ bool AutofillPopupControllerImpl::RemoveSuggestion(int list_index) {
 
   if (HasEmptySuggestionContent()) {
     Hide(SuggestionHidingReason::kNoSuggestions);
+  } else if (!delegate_) {
+    Hide(SuggestionHidingReason::kStaleData);
   } else {
     delegate_->ClearPreviewedForm();
     should_ignore_mouse_observed_outside_item_bounds_check_ =
@@ -696,7 +732,7 @@ bool AutofillPopupControllerImpl::RemoveSuggestion(int list_index) {
 }
 
 FillingProduct AutofillPopupControllerImpl::GetMainFillingProduct() const {
-  return delegate_->GetMainFillingProduct();
+  return delegate_ ? delegate_->GetMainFillingProduct() : FillingProduct::kNone;
 }
 
 AutofillSuggestionTriggerSource
@@ -725,6 +761,7 @@ void AutofillPopupControllerImpl::ClearState() {
   // cleared to trigger popup regeneration. Otherwise, don't clear `view_` to
   // avoid unnecessary flickering from popup regeneration.
   if (is_tabbed_popup_ != controller_common_.show_tabbed_popup) {
+    HideSubPopup();
     if (view_) {
       base::WeakPtr<AutofillPopupView> view = std::move(view_);
       view->Hide();
@@ -777,7 +814,12 @@ AutofillPopupControllerImpl::CreateSubPopupView(
 }
 
 int AutofillPopupControllerImpl::GetPopupLevel() const {
-  return !IsRootPopup() ? parent_controller_->get()->GetPopupLevel() + 1 : 0;
+  if (IsRootPopup()) {
+    return 0;
+  }
+  // Parents hide their sub-popups before they go away. Should a sub-popup
+  // still outlive its parent, keep reporting it as a sub-popup.
+  return *parent_controller_ ? (*parent_controller_)->GetPopupLevel() + 1 : 1;
 }
 
 void AutofillPopupControllerImpl::FireControlsChangedEvent(bool is_show) {
@@ -869,6 +911,11 @@ void AutofillPopupControllerImpl::SelectSuggestion(int index) {
     return;
   }
 
+  if (!delegate_) {
+    Hide(SuggestionHidingReason::kStaleData);
+    return;
+  }
+
   const Suggestion& suggestion = GetSuggestionAt(index);
   if (!suggestion.IsSelectable()) {
     UnselectSuggestion();
@@ -893,7 +940,11 @@ void AutofillPopupControllerImpl::SelectSuggestion(int index) {
 }
 
 void AutofillPopupControllerImpl::UnselectSuggestion() {
-  delegate_->ClearPreviewedForm();
+  // Called from view teardown and selection-reset paths, so do not call
+  // `Hide()` here if the delegate is gone.
+  if (delegate_) {
+    delegate_->ClearPreviewedForm();
+  }
 }
 
 base::WeakPtr<AutofillSuggestionController>
@@ -901,6 +952,13 @@ AutofillPopupControllerImpl::OpenSubPopup(
     const gfx::RectF& anchor_bounds,
     std::vector<Suggestion> suggestions,
     AutoselectFirstSuggestion autoselect_first_suggestion) {
+  HideSubPopup();
+  // Closing the previous sub-popup may hide `this` as well. A popup that is
+  // hidden or has lost its WebContents or delegate gets no new sub-popup.
+  if (!view_ || !web_contents_ || !delegate_) {
+    return nullptr;
+  }
+
   PopupControllerCommon new_controller_common = controller_common_;
   new_controller_common.element_bounds = anchor_bounds;
   AutofillPopupControllerImpl* controller = new AutofillPopupControllerImpl(
@@ -917,10 +975,12 @@ AutofillPopupControllerImpl::OpenSubPopup(
 }
 
 void AutofillPopupControllerImpl::HideSubPopup() {
-  if (sub_popup_controller_) {
-    sub_popup_controller_->Hide(
+  // Reset the member first: hiding the sub-popup may hide `this` re-entrantly,
+  // which would otherwise hide the same sub-popup a second time.
+  if (base::WeakPtr<AutofillPopupControllerImpl> sub_popup =
+          std::exchange(sub_popup_controller_, nullptr)) {
+    sub_popup->Hide(
         SuggestionHidingReason::kExpandedSuggestionCollapsedSubPopup);
-    sub_popup_controller_ = nullptr;
   }
 }
 

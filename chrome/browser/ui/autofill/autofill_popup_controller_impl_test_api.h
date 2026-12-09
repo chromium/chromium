@@ -11,6 +11,7 @@
 #include "chrome/browser/ui/autofill/autofill_popup_view.h"
 #include "chrome/browser/ui/autofill/autofill_suggestion_controller.h"
 #include "chrome/browser/ui/autofill/next_idle_barrier.h"
+#include "components/autofill/core/browser/ui/autofill_suggestion_delegate.h"
 
 namespace autofill {
 
@@ -59,6 +60,12 @@ class AutofillPopupControllerImplTestApi {
 
   bool HasEmptySuggestionContent() const {
     return controller_->HasEmptySuggestionContent();
+  }
+
+  int GetPopupLevel() const { return controller_->GetPopupLevel(); }
+
+  AutofillSuggestionDelegate::SuggestionUiMetadata GetPopupMetadata() const {
+    return controller_->GetPopupMetadata();
   }
 
  private:
