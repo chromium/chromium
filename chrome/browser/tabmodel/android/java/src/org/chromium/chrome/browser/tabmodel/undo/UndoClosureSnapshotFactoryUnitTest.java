@@ -397,6 +397,8 @@ public class UndoClosureSnapshotFactoryUnitTest {
                         /* entryId= */ 42,
                         TabClosingSource.UNKNOWN,
                         /* undoCallback= */ null);
+        Runnable cleanup = mock(Runnable.class);
+        tabSnapshot.setCleanupRunnable(cleanup);
 
         SavedTabGroup group = new SavedTabGroup();
         group.title = "Archived Group";
@@ -414,6 +416,11 @@ public class UndoClosureSnapshotFactoryUnitTest {
         assertEquals(List.of("sync-id-1"), withTabs.savedTabGroupSyncIds);
         assertEquals("Archived Group", withTabs.savedGroupTitle);
         assertEquals(1, withTabs.savedGroupTabCount);
+        // Cleanup ownership transfers to the archived snapshot, disarming tabSnapshot.
+        tabSnapshot.cleanup();
+        verify(cleanup, never()).run();
+        withTabs.cleanup();
+        verify(cleanup).run();
 
         UndoClosureSnapshot withoutTabs =
                 UndoClosureSnapshotFactory.captureArchivedSavedGroups(
@@ -424,5 +431,6 @@ public class UndoClosureSnapshotFactoryUnitTest {
         assertEquals(List.of("sync-id-1"), withoutTabs.savedTabGroupSyncIds);
         assertEquals("Archived Group", withoutTabs.savedGroupTitle);
         assertEquals(1, withoutTabs.savedGroupTabCount);
+        withoutTabs.cleanup();
     }
 }

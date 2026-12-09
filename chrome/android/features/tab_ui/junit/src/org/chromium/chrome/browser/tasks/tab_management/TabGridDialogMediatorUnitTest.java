@@ -223,6 +223,7 @@ public class TabGridDialogMediatorUnitTest {
     @Mock private Supplier<RecyclerViewPosition> mRecyclerViewPositionSupplier;
     @Mock private DataSharingTabManager mDataSharingTabManager;
     @Mock private Runnable mShowColorPickerPopupRunnable;
+    @Mock private Runnable mCleanupRunnable;
     @Mock private ModalDialogManager mModalDialogManager;
     @Mock private IdentityServicesProvider mIdentityServicesProvider;
     @Mock private IdentityManager mIdentityManager;
@@ -1910,8 +1911,9 @@ public class TabGridDialogMediatorUnitTest {
     }
 
     @Test
-    public void testSnackbarController_onDismissNoAction_undoClosureSnapshot_isNoOp() {
+    public void testSnackbarController_onDismissNoAction_undoClosureSnapshot_runsCleanup() {
         UndoClosureSnapshot snapshot = createUndoClosureSnapshot();
+        snapshot.setCleanupRunnable(mCleanupRunnable);
         mMediator.setReselectableSnapshotForTesting(snapshot);
         when(mTabModel.restoreClosedTabsForUndo(
                         snapshot, /* reselect= */ false, /* tabGroupUiActionHandler= */ null))
@@ -1919,6 +1921,7 @@ public class TabGridDialogMediatorUnitTest {
 
         mMediator.onDismissNoAction(snapshot);
 
+        verify(mCleanupRunnable).run();
         verify(mTabModel, never()).commitTabClosure(anyInt());
         verify(mTabModel, never()).restoreClosedTabsForUndo(any(), anyBoolean(), any());
 
@@ -1943,7 +1946,7 @@ public class TabGridDialogMediatorUnitTest {
                                         TAB_GROUP_ID,
                                         /* wasSelected= */ true)));
 
-        dispatchUndoClosure(mTabModel, snapshot);
+        assertTrue(dispatchUndoClosure(mTabModel, snapshot, mCleanupRunnable));
 
         verifyUndoSnackbarShown(
                 TAB1_TITLE, Snackbar.UMA_TAB_CLOSE_UNDO, R.string.undo_bar_close_message, snapshot);
@@ -1952,6 +1955,7 @@ public class TabGridDialogMediatorUnitTest {
                         snapshot, /* reselect= */ true, /* tabGroupUiActionHandler= */ null))
                 .thenReturn(new int[] {TAB1_ID});
         mMediator.onAction(snapshot);
+        verify(mCleanupRunnable, never()).run();
         verify(mTabModel)
                 .restoreClosedTabsForUndo(
                         snapshot, /* reselect= */ true, /* tabGroupUiActionHandler= */ null);
@@ -2026,9 +2030,31 @@ public class TabGridDialogMediatorUnitTest {
                                         TAB_GROUP_ID,
                                         /* wasSelected= */ true)));
 
-        dispatchUndoClosure(mTabModel, snapshot);
+        assertFalse(dispatchUndoClosure(mTabModel, snapshot));
 
         verify(mSnackbarManager, never()).showSnackbar(any(Snackbar.class));
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.UNDOABLE_TAB_CLOSURE_REWORK)
+    public void testOnUndoableClosure_cannotShowSnackbar_declinesAndDoesNotRunCleanup() {
+        mModel.set(TabGridDialogProperties.IS_DIALOG_VISIBLE, true);
+        mMediator.setCurrentTabGroupIdForTesting(TAB_GROUP_ID);
+        when(mSnackbarManager.canShowSnackbar()).thenReturn(false);
+        UndoClosureSnapshot snapshot =
+                createGroupUndoClosureSnapshot(
+                        TAB_GROUP_ID,
+                        List.of(
+                                createClosedTab(
+                                        TAB1_ID,
+                                        TAB1_TITLE,
+                                        TAB_GROUP_ID,
+                                        /* wasSelected= */ true)));
+
+        assertFalse(dispatchUndoClosure(mTabModel, snapshot, mCleanupRunnable));
+
+        verify(mSnackbarManager, never()).showSnackbar(any(Snackbar.class));
+        verify(mCleanupRunnable, never()).run();
     }
 
     @Test
@@ -2060,7 +2086,7 @@ public class TabGridDialogMediatorUnitTest {
         mModel.set(TabGridDialogProperties.IS_DIALOG_VISIBLE, false);
         mMediator.setCurrentTabGroupIdForTesting(TAB_GROUP_ID);
         mMediator.setReselectableSnapshotForTesting(armedSnapshot);
-        dispatchUndoClosure(mTabModel, groupSnapshot);
+        assertFalse(dispatchUndoClosure(mTabModel, groupSnapshot));
         verify(mSnackbarManager, never()).showSnackbar(any(Snackbar.class));
         mMediator.onAction(armedSnapshot);
         verify(mTabModel)
@@ -2072,16 +2098,17 @@ public class TabGridDialogMediatorUnitTest {
         mModel.set(TabGridDialogProperties.IS_DIALOG_VISIBLE, true);
         mMediator.setCurrentTabGroupIdForTesting(null);
         mMediator.setReselectableSnapshotForTesting(armedSnapshot);
-        dispatchUndoClosure(
-                mTabModel,
-                createGroupUndoClosureSnapshot(
-                        TAB_GROUP_ID,
-                        List.of(
-                                createClosedTab(
-                                        TAB1_ID,
-                                        TAB1_TITLE,
-                                        TAB_GROUP_ID,
-                                        /* wasSelected= */ true))));
+        assertFalse(
+                dispatchUndoClosure(
+                        mTabModel,
+                        createGroupUndoClosureSnapshot(
+                                TAB_GROUP_ID,
+                                List.of(
+                                        createClosedTab(
+                                                TAB1_ID,
+                                                TAB1_TITLE,
+                                                TAB_GROUP_ID,
+                                                /* wasSelected= */ true)))));
         verify(mSnackbarManager, never()).showSnackbar(any(Snackbar.class));
         mMediator.onAction(armedSnapshot);
         verify(mTabModel)
@@ -2092,8 +2119,10 @@ public class TabGridDialogMediatorUnitTest {
         // (c) Empty tabs.
         mMediator.setCurrentTabGroupIdForTesting(TAB_GROUP_ID);
         mMediator.setReselectableSnapshotForTesting(armedSnapshot);
-        dispatchUndoClosure(
-                mTabModel, createGroupUndoClosureSnapshot(TAB_GROUP_ID, Collections.emptyList()));
+        assertFalse(
+                dispatchUndoClosure(
+                        mTabModel,
+                        createGroupUndoClosureSnapshot(TAB_GROUP_ID, Collections.emptyList())));
         verify(mSnackbarManager, never()).showSnackbar(any(Snackbar.class));
         mMediator.onAction(armedSnapshot);
         verify(mTabModel)
@@ -2103,7 +2132,7 @@ public class TabGridDialogMediatorUnitTest {
 
         // (d) Ungrouped closure.
         mMediator.setReselectableSnapshotForTesting(armedSnapshot);
-        dispatchUndoClosure(mTabModel, createUndoClosureSnapshot());
+        assertFalse(dispatchUndoClosure(mTabModel, createUndoClosureSnapshot()));
         verify(mSnackbarManager, never()).showSnackbar(any(Snackbar.class));
         mMediator.onAction(armedSnapshot);
         verify(mTabModel)
@@ -2114,16 +2143,17 @@ public class TabGridDialogMediatorUnitTest {
         // (e) Different group.
         Token otherGroupId = new Token(3L, 4L);
         mMediator.setReselectableSnapshotForTesting(armedSnapshot);
-        dispatchUndoClosure(
-                mTabModel,
-                createGroupUndoClosureSnapshot(
-                        otherGroupId,
-                        List.of(
-                                createClosedTab(
-                                        TAB3_ID,
-                                        TAB3_TITLE,
-                                        otherGroupId,
-                                        /* wasSelected= */ true))));
+        assertFalse(
+                dispatchUndoClosure(
+                        mTabModel,
+                        createGroupUndoClosureSnapshot(
+                                otherGroupId,
+                                List.of(
+                                        createClosedTab(
+                                                TAB3_ID,
+                                                TAB3_TITLE,
+                                                otherGroupId,
+                                                /* wasSelected= */ true)))));
         verify(mSnackbarManager, never()).showSnackbar(any(Snackbar.class));
         mMediator.onAction(armedSnapshot);
         verify(mTabModel)
@@ -2915,10 +2945,15 @@ public class TabGridDialogMediatorUnitTest {
                 /* undoCallback= */ null);
     }
 
-    private void dispatchUndoClosure(TabModel tabModel, UndoClosureSnapshot snapshot) {
+    private boolean dispatchUndoClosure(TabModel tabModel, UndoClosureSnapshot snapshot) {
+        return dispatchUndoClosure(tabModel, snapshot, CallbackUtils.emptyRunnable());
+    }
+
+    private boolean dispatchUndoClosure(
+            TabModel tabModel, UndoClosureSnapshot snapshot, Runnable cleanupRunnable) {
         mDispatchedSnapshots.add(snapshot);
         UndoBarCallbackHost.setPendingClosure(tabModel, snapshot);
-        UndoBarCallbackHost.dispatchPendingClosure(tabModel, CallbackUtils.emptyRunnable());
+        return UndoBarCallbackHost.dispatchPendingClosure(tabModel, cleanupRunnable);
     }
 
     private void mockTabsInGroup(Token tabGroupId, List<Tab> tabs) {

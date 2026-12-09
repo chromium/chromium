@@ -86,6 +86,8 @@ public class TabUndoBarControllerUnitTest {
     @Mock private TabGroupUiActionHandler mTabGroupUiActionHandler;
     @Mock private Tab mTab;
     @Mock private Tab mOtherTab;
+    @Mock private Runnable mCleanupRunnable;
+    @Mock private Runnable mSecondaryCleanupRunnable;
     @Captor private ArgumentCaptor<TabModelObserver> mTabModelObserverCaptor;
     @Captor private ArgumentCaptor<UndoClosureSnapshot> mSnapshotCaptor;
     @Captor private ArgumentCaptor<Boolean> mReselectCaptor;
@@ -539,10 +541,139 @@ public class TabUndoBarControllerUnitTest {
         assertEquals(2, mShownSnackbars.size());
     }
 
-    private void dispatchUndoClosure(TabModel tabModel, UndoClosureSnapshot snapshot) {
+    @Test
+    @EnableFeatures(ChromeFeatureList.UNDOABLE_TAB_CLOSURE_REWORK)
+    public void testFlagOn_CleanupRunsOnDismissNoAction_NotOnAction() {
+        assertTrue(
+                dispatchUndoClosure(
+                        mTabModel,
+                        createSnapshot(
+                                TAB_ID, "Tab 1", /* wasSelected= */ true, TabClosingSource.UNKNOWN),
+                        mCleanupRunnable));
+        verify(mCleanupRunnable, never()).run();
+
+        mController.onDismissNoAction(mShownSnackbars.get(0).getActionData());
+        verify(mCleanupRunnable).run();
+
+        when(mTabModel.restoreClosedTabsForUndo(any(), eq(true), eq(mTabGroupUiActionHandler)))
+                .thenReturn(new int[] {101});
+        assertTrue(
+                dispatchUndoClosure(
+                        mTabModel,
+                        createSnapshot(
+                                OTHER_TAB_ID,
+                                "Tab 2",
+                                /* wasSelected= */ true,
+                                TabClosingSource.UNKNOWN),
+                        mSecondaryCleanupRunnable));
+
+        mController.onAction(mShownSnackbars.get(1).getActionData());
+        verify(mSecondaryCleanupRunnable, never()).run();
+        verify(mTabModel).restoreClosedTabsForUndo(any(), eq(true), eq(mTabGroupUiActionHandler));
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.UNDOABLE_TAB_CLOSURE_REWORK)
+    public void testFlagOn_AllTabsClosureCommitted_RunsCleanupForQueuedAndShownSnapshots() {
+        doAnswer(
+                        inv -> {
+                            List<Snackbar> dismissed = new ArrayList<>(mShownSnackbars);
+                            mShownSnackbars.clear();
+                            for (Snackbar snackbar : dismissed) {
+                                mController.onDismissNoAction(snackbar.getActionData());
+                            }
+                            return null;
+                        })
+                .when(mSnackbarManager)
+                .dismissSnackbars(mController);
+
+        assertTrue(
+                dispatchUndoClosure(
+                        mTabModel,
+                        createSnapshot(
+                                TAB_ID, "Tab 1", /* wasSelected= */ true, TabClosingSource.UNKNOWN),
+                        mCleanupRunnable));
+        assertEquals(1, mShownSnackbars.size());
+
+        int throttleToken = mController.startThrottling();
+        assertTrue(
+                dispatchUndoClosure(
+                        mTabModel,
+                        createSnapshot(
+                                OTHER_TAB_ID,
+                                "Tab 2",
+                                /* wasSelected= */ false,
+                                TabClosingSource.UNKNOWN),
+                        mSecondaryCleanupRunnable));
+        assertEquals(1, mShownSnackbars.size());
+        verify(mCleanupRunnable, never()).run();
+        verify(mSecondaryCleanupRunnable, never()).run();
+
+        mObserver.allTabsClosureCommitted(/* isIncognito= */ false);
+
+        verify(mCleanupRunnable).run();
+        verify(mSecondaryCleanupRunnable).run();
+        mController.stopThrottling(throttleToken);
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.UNDOABLE_TAB_CLOSURE_REWORK)
+    public void testFlagOn_Destroy_RunsCleanupForThrottledQueuedSnapshot() {
+        mController.startThrottling();
+        assertTrue(
+                dispatchUndoClosure(
+                        mTabModel,
+                        createSnapshot(
+                                TAB_ID, "Tab 1", /* wasSelected= */ true, TabClosingSource.UNKNOWN),
+                        mCleanupRunnable));
+        assertEquals(0, mShownSnackbars.size());
+        verify(mCleanupRunnable, never()).run();
+
+        mController.destroy();
+
+        verify(mCleanupRunnable).run();
+        verify(mSnackbarManager).dismissSnackbars(mController);
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.UNDOABLE_TAB_CLOSURE_REWORK)
+    public void testFlagOn_CannotShowSnackbar_RunsCleanupImmediately() {
+        when(mSnackbarManager.canShowSnackbar()).thenReturn(false);
+
+        assertTrue(
+                dispatchUndoClosure(
+                        mTabModel,
+                        createSnapshot(
+                                TAB_ID, "Tab 1", /* wasSelected= */ true, TabClosingSource.UNKNOWN),
+                        mCleanupRunnable));
+
+        verify(mCleanupRunnable).run();
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.UNDOABLE_TAB_CLOSURE_REWORK)
+    public void testFlagOn_TabGridDialogVisible_DeclinesAndDoesNotRunCleanup() {
+        mIsDialogVisible = true;
+
+        assertFalse(
+                dispatchUndoClosure(
+                        mTabModel,
+                        createGroupSnapshot(TAB_ID, "Tab 1", /* survivesInModel= */ true),
+                        mCleanupRunnable));
+
+        assertEquals(0, mShownSnackbars.size());
+        verify(mCleanupRunnable, never()).run();
+    }
+
+    private boolean dispatchUndoClosure(TabModel tabModel, UndoClosureSnapshot snapshot) {
+        return dispatchUndoClosure(tabModel, snapshot, CallbackUtils.emptyRunnable());
+    }
+
+    private boolean dispatchUndoClosure(
+            TabModel tabModel, UndoClosureSnapshot snapshot, Runnable cleanupRunnable) {
         mDispatchedSnapshots.add(snapshot);
         UndoBarCallbackHost.setPendingClosure(tabModel, snapshot);
-        UndoBarCallbackHost.dispatchPendingClosure(tabModel, CallbackUtils.emptyRunnable());
+        return UndoBarCallbackHost.dispatchPendingClosure(tabModel, cleanupRunnable);
     }
 
     private static UndoClosureSnapshot createSnapshot(

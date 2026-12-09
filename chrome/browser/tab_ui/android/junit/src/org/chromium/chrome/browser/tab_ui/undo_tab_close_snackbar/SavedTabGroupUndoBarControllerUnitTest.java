@@ -83,6 +83,8 @@ public class SavedTabGroupUndoBarControllerUnitTest {
     @Mock private Destroyable mLease;
     @Mock private Tab mTab;
     @Mock private Tab mSecondTab;
+    @Mock private Runnable mCleanupRunnable;
+    @Mock private Runnable mSecondaryCleanupRunnable;
 
     private final List<Snackbar> mShownSnackbars = new ArrayList<>();
     private final List<UndoClosureSnapshot> mDispatchedSnapshots = new ArrayList<>();
@@ -90,6 +92,7 @@ public class SavedTabGroupUndoBarControllerUnitTest {
     private Context mContext;
     private UserDataHost mUserDataHost;
     private SavedTabGroupUndoBarController mController;
+    private boolean mIsDialogShowing = true;
     private int mAcquiredLeases;
 
     @Before
@@ -123,7 +126,7 @@ public class SavedTabGroupUndoBarControllerUnitTest {
                         },
                         mSnackbarManageable,
                         mTabGroupSyncService,
-                        () -> true);
+                        () -> mIsDialogShowing);
         assertTrue(UndoBarCallbackHost.hasCallbacks(mTabModel));
     }
 
@@ -359,10 +362,137 @@ public class SavedTabGroupUndoBarControllerUnitTest {
         verify(mLease, times(2)).destroy();
     }
 
-    private void dispatchUndoClosure(TabModel tabModel, UndoClosureSnapshot snapshot) {
+    @Test
+    @EnableFeatures(ChromeFeatureList.UNDOABLE_TAB_CLOSURE_REWORK)
+    public void testFlagOn_PendingSnapshotCleanup_OverwriteAndConsumeMismatchOrEmpty() {
+        when(mSecondTab.getId()).thenReturn(SECOND_TAB_ID);
+
+        // Overwritten pending snapshot runs cleanup.
+        assertTrue(dispatchUndoClosure(mTabModel, createSnapshot(ENTRY_ID), mCleanupRunnable));
+        verify(mCleanupRunnable, never()).run();
+
+        assertTrue(
+                dispatchUndoClosure(
+                        mTabModel, createSnapshot(ENTRY_ID), mSecondaryCleanupRunnable));
+        verify(mCleanupRunnable).run();
+        verify(mSecondaryCleanupRunnable, never()).run();
+
+        // Mismatched tabs in consumePendingSnapshot runs cleanup.
+        mController.triggerSnackbarForTab(mSecondTab);
+        verify(mSecondaryCleanupRunnable).run();
+
+        // Empty tabs in consumePendingSnapshot runs cleanup.
+        clearInvocations(mCleanupRunnable);
+        assertTrue(dispatchUndoClosure(mTabModel, createSnapshot(ENTRY_ID), mCleanupRunnable));
+        mController.triggerSnackbarForSavedTabGroup(SYNC_ID);
+        verify(mCleanupRunnable).run();
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.UNDOABLE_TAB_CLOSURE_REWORK)
+    public void testFlagOn_CannotShowSnackbar_DeclinesAndDoesNotRunCleanup() {
+        when(mSnackbarManager.canShowSnackbar()).thenReturn(false);
+
+        assertFalse(dispatchUndoClosure(mTabModel, createSnapshot(ENTRY_ID), mCleanupRunnable));
+
+        verify(mCleanupRunnable, never()).run();
+        mController.triggerSnackbarForTab(mTab);
+        assertEquals(0, mShownSnackbars.size());
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.UNDOABLE_TAB_CLOSURE_REWORK)
+    public void testFlagOn_DialogHidden_DeclinesAndDoesNotRunCleanup() {
+        mIsDialogShowing = false;
+
+        assertFalse(dispatchUndoClosure(mTabModel, createSnapshot(ENTRY_ID), mCleanupRunnable));
+
+        verify(mCleanupRunnable, never()).run();
+        mController.triggerSnackbarForTab(mTab);
+        assertEquals(0, mShownSnackbars.size());
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.UNDOABLE_TAB_CLOSURE_REWORK)
+    public void testFlagOn_Destroy_RunsCleanupOnPendingSnapshot() {
+        assertTrue(dispatchUndoClosure(mTabModel, createSnapshot(ENTRY_ID), mCleanupRunnable));
+        verify(mCleanupRunnable, never()).run();
+
+        mController.destroy();
+
+        verify(mCleanupRunnable).run();
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.UNDOABLE_TAB_CLOSURE_REWORK)
+    public void testFlagOn_CaptureArchivedSavedGroups_TransfersCleanupToDismissNoAction() {
+        assertTrue(dispatchUndoClosure(mTabModel, createSnapshot(ENTRY_ID), mCleanupRunnable));
+        mController.queueUndoBar(List.of(mTab), List.of(SYNC_ID));
+        assertEquals(1, mShownSnackbars.size());
+        verify(mCleanupRunnable, never()).run();
+
+        mController.onDismissNoAction(mShownSnackbars.get(0).getActionData());
+
+        verify(mCleanupRunnable).run();
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.UNDOABLE_TAB_CLOSURE_REWORK)
+    public void testFlagOn_MultiWindowSharedSnapshot_ClaimedSnapshotNotCleanedUpByOtherWindow() {
+        when(mSecondTab.getId()).thenReturn(SECOND_TAB_ID);
+        SavedTabGroupUndoBarController secondController =
+                new SavedTabGroupUndoBarController(
+                        mContext,
+                        mTabModelSelector,
+                        () -> mLease,
+                        mSnackbarManageable,
+                        mTabGroupSyncService,
+                        () -> true);
+        try {
+            // Close tab A -> dispatched to both controllers. Window 1 claims and shows its bar.
+            assertTrue(dispatchUndoClosure(mTabModel, createSnapshot(ENTRY_ID), mCleanupRunnable));
+            mController.triggerSnackbarForTab(mTab);
+            assertEquals(1, mShownSnackbars.size());
+            verify(mCleanupRunnable, never()).run();
+
+            // Close tab B -> Window 2 overwrites its pending reference to snapshot A without
+            // running snapshot A's cleanup. Window 1 claims snapshot B.
+            assertTrue(
+                    dispatchUndoClosure(
+                            mTabModel,
+                            createSnapshot(SECOND_TAB_ID, ENTRY_ID + 1),
+                            mSecondaryCleanupRunnable));
+            verify(mCleanupRunnable, never()).run();
+            mController.triggerSnackbarForTab(mSecondTab);
+            assertEquals(2, mShownSnackbars.size());
+
+            // Destroying Window 2 while it still holds a claimed pending snapshot must not clean
+            // up either live snapshot.
+            secondController.destroy();
+            verify(mCleanupRunnable, never()).run();
+            verify(mSecondaryCleanupRunnable, never()).run();
+
+            // Cleanup runs once Window 1's snackbars dismiss without action.
+            mController.onDismissNoAction(mShownSnackbars.get(0).getActionData());
+            verify(mCleanupRunnable).run();
+            verify(mSecondaryCleanupRunnable, never()).run();
+
+            mController.onDismissNoAction(mShownSnackbars.get(1).getActionData());
+            verify(mSecondaryCleanupRunnable).run();
+        } finally {
+            secondController.destroy();
+        }
+    }
+
+    private boolean dispatchUndoClosure(TabModel tabModel, UndoClosureSnapshot snapshot) {
+        return dispatchUndoClosure(tabModel, snapshot, CallbackUtils.emptyRunnable());
+    }
+
+    private boolean dispatchUndoClosure(
+            TabModel tabModel, UndoClosureSnapshot snapshot, Runnable cleanupRunnable) {
         mDispatchedSnapshots.add(snapshot);
         UndoBarCallbackHost.setPendingClosure(tabModel, snapshot);
-        UndoBarCallbackHost.dispatchPendingClosure(tabModel, CallbackUtils.emptyRunnable());
+        return UndoBarCallbackHost.dispatchPendingClosure(tabModel, cleanupRunnable);
     }
 
     private static UndoClosureSnapshot createSnapshot(@TabRestoreEntryId int entryId) {

@@ -41,6 +41,7 @@ public class UndoBarCallbackHostUnitTest {
     @Mock private TabModel mTabModel;
     @Mock private UndoBarCallback mCallback1;
     @Mock private UndoBarCallback mCallback2;
+    @Mock private Runnable mCleanupRunnable;
 
     private UserDataHost mUserDataHost;
 
@@ -51,7 +52,7 @@ public class UndoBarCallbackHostUnitTest {
     }
 
     @Test
-    public void testAddRemoveHasAndDispatch_fanOutAndLifecycle() {
+    public void testAddRemoveHasAndDispatch_ownershipAndLifecycle() {
         assertFalse(UndoBarCallbackHost.hasCallbacks(mTabModel));
         assertNull(mUserDataHost.getUserData(UndoBarCallbackHost.class));
 
@@ -60,18 +61,24 @@ public class UndoBarCallbackHostUnitTest {
 
         UndoBarCallbackHost.addCallback(mTabModel, mCallback2);
         assertTrue(UndoBarCallbackHost.hasCallbacks(mTabModel));
+        when(mCallback2.onUndoableClosure(any())).thenReturn(true);
 
         UndoClosureSnapshot firstSnapshot = createSnapshot(/* entryId= */ 1);
         UndoBarCallbackHost.setPendingClosure(mTabModel, firstSnapshot);
         verify(mCallback1, never()).onUndoableClosure(any());
         verify(mCallback2, never()).onUndoableClosure(any());
 
-        UndoBarCallbackHost.dispatchPendingClosure(mTabModel, CallbackUtils.emptyRunnable());
+        // mCallback1 declines (default false) and mCallback2 accepts (true).
+        assertTrue(
+                UndoBarCallbackHost.dispatchPendingClosure(
+                        mTabModel, CallbackUtils.emptyRunnable()));
         verify(mCallback1).onUndoableClosure(firstSnapshot);
         verify(mCallback2).onUndoableClosure(firstSnapshot);
 
         // A second dispatch is a no-op because the pending snapshot was cleared.
-        UndoBarCallbackHost.dispatchPendingClosure(mTabModel, CallbackUtils.emptyRunnable());
+        assertFalse(
+                UndoBarCallbackHost.dispatchPendingClosure(
+                        mTabModel, CallbackUtils.emptyRunnable()));
         verifyNoMoreInteractions(mCallback1, mCallback2);
 
         UndoBarCallbackHost.removeCallback(mTabModel, mCallback1);
@@ -79,12 +86,51 @@ public class UndoBarCallbackHostUnitTest {
 
         UndoClosureSnapshot secondSnapshot = createSnapshot(/* entryId= */ 2);
         UndoBarCallbackHost.setPendingClosure(mTabModel, secondSnapshot);
-        UndoBarCallbackHost.dispatchPendingClosure(mTabModel, CallbackUtils.emptyRunnable());
+        assertTrue(
+                UndoBarCallbackHost.dispatchPendingClosure(
+                        mTabModel, CallbackUtils.emptyRunnable()));
         verify(mCallback1, never()).onUndoableClosure(secondSnapshot);
         verify(mCallback2).onUndoableClosure(secondSnapshot);
 
         UndoBarCallbackHost.removeCallback(mTabModel, mCallback2);
         assertFalse(UndoBarCallbackHost.hasCallbacks(mTabModel));
+
+        firstSnapshot.cancelCleanup();
+        secondSnapshot.cancelCleanup();
+    }
+
+    @Test
+    public void testDispatchPendingClosure_notifiesAllCallbacksAndKeepsCleanupWhenAnyAccepts() {
+        UndoBarCallbackHost.addCallback(mTabModel, mCallback1);
+        UndoBarCallbackHost.addCallback(mTabModel, mCallback2);
+        when(mCallback1.onUndoableClosure(any())).thenReturn(true);
+
+        UndoClosureSnapshot snapshot = createSnapshot(/* entryId= */ 1);
+        UndoBarCallbackHost.setPendingClosure(mTabModel, snapshot);
+
+        assertTrue(UndoBarCallbackHost.dispatchPendingClosure(mTabModel, mCleanupRunnable));
+        verify(mCallback1).onUndoableClosure(snapshot);
+        verify(mCallback2).onUndoableClosure(snapshot);
+        verify(mCleanupRunnable, never()).run();
+
+        snapshot.cleanup();
+        verify(mCleanupRunnable).run();
+    }
+
+    @Test
+    public void testDispatchPendingClosure_allDeclineClearsCleanupWithoutRunning() {
+        UndoBarCallbackHost.addCallback(mTabModel, mCallback1);
+        UndoBarCallbackHost.addCallback(mTabModel, mCallback2);
+
+        UndoClosureSnapshot snapshot = createSnapshot(/* entryId= */ 1);
+        UndoBarCallbackHost.setPendingClosure(mTabModel, snapshot);
+
+        assertFalse(UndoBarCallbackHost.dispatchPendingClosure(mTabModel, mCleanupRunnable));
+        verify(mCallback1).onUndoableClosure(snapshot);
+        verify(mCallback2).onUndoableClosure(snapshot);
+        verify(mCleanupRunnable, never()).run();
+        snapshot.cleanup();
+        verify(mCleanupRunnable, never()).run();
     }
 
     @Test
@@ -97,21 +143,23 @@ public class UndoBarCallbackHostUnitTest {
         assertFalse(UndoBarCallbackHost.hasCallbacks(stubTabModel));
 
         UndoBarCallbackHost.setPendingClosure(stubTabModel, snapshot);
-        UndoBarCallbackHost.dispatchPendingClosure(stubTabModel, CallbackUtils.emptyRunnable());
+        assertFalse(UndoBarCallbackHost.dispatchPendingClosure(stubTabModel, mCleanupRunnable));
         UndoBarCallbackHost.removeCallback(stubTabModel, mCallback1);
         verify(mCallback1, never()).onUndoableClosure(any());
+        verify(mCleanupRunnable, never()).run();
     }
 
     @Test
     public void testPendingClosure_noAttachedHostAndNoPendingSnapshot() {
         UndoClosureSnapshot snapshot = createSnapshot(/* entryId= */ 1);
         UndoBarCallbackHost.setPendingClosure(mTabModel, snapshot);
-        UndoBarCallbackHost.dispatchPendingClosure(mTabModel, CallbackUtils.emptyRunnable());
+        assertFalse(UndoBarCallbackHost.dispatchPendingClosure(mTabModel, mCleanupRunnable));
         assertNull(mUserDataHost.getUserData(UndoBarCallbackHost.class));
 
         UndoBarCallbackHost.addCallback(mTabModel, mCallback1);
-        UndoBarCallbackHost.dispatchPendingClosure(mTabModel, CallbackUtils.emptyRunnable());
+        assertFalse(UndoBarCallbackHost.dispatchPendingClosure(mTabModel, mCleanupRunnable));
         verify(mCallback1, never()).onUndoableClosure(any());
+        verify(mCleanupRunnable, never()).run();
     }
 
     @Test
@@ -129,7 +177,9 @@ public class UndoBarCallbackHostUnitTest {
 
         assertFalse(UndoBarCallbackHost.hasCallbacks(mTabModel));
         UndoBarCallbackHost.setPendingClosure(mTabModel, pendingSnapshot);
-        UndoBarCallbackHost.dispatchPendingClosure(mTabModel, CallbackUtils.emptyRunnable());
+        assertFalse(
+                UndoBarCallbackHost.dispatchPendingClosure(
+                        mTabModel, CallbackUtils.emptyRunnable()));
         UndoBarCallbackHost.removeCallback(mTabModel, mCallback1);
         verify(mCallback1, never()).onUndoableClosure(any());
 
@@ -141,7 +191,9 @@ public class UndoBarCallbackHostUnitTest {
         assertFalse(UndoBarCallbackHost.hasCallbacks(mTabModel));
 
         UndoBarCallbackHost.addCallback(mTabModel, mCallback2);
-        UndoBarCallbackHost.dispatchPendingClosure(mTabModel, CallbackUtils.emptyRunnable());
+        assertFalse(
+                UndoBarCallbackHost.dispatchPendingClosure(
+                        mTabModel, CallbackUtils.emptyRunnable()));
         verify(mCallback1, never()).onUndoableClosure(any());
         verify(mCallback2, never()).onUndoableClosure(any());
     }
