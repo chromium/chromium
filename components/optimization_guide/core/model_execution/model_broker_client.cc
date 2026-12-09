@@ -320,13 +320,15 @@ ModelSubscriber& ModelBrokerClient::GetSubscriber(
   return GetSubscriber(ToUseCaseName(feature));
 }
 
-void ModelBrokerClient::RequestAssetsFor(const std::string& use_case) {
-  remote_->RequestAssetsFor(use_case);
+void ModelBrokerClient::RequestAssetsFor(const std::string& use_case,
+                                         mojom::AssetRequestPriority priority) {
+  remote_->RequestAssetsFor(use_case, priority);
 }
 
-void ModelBrokerClient::RequestAssetsFor(mojom::OnDeviceFeature feature) {
+void ModelBrokerClient::RequestAssetsFor(mojom::OnDeviceFeature feature,
+                                         mojom::AssetRequestPriority priority) {
   TRACE_EVENT("optimization_guide", "ModelBrokerClient::RequestAssetsFor");
-  RequestAssetsFor(ToUseCaseName(feature));
+  RequestAssetsFor(ToUseCaseName(feature), priority);
 }
 
 bool ModelBrokerClient::HasSubscriber(const std::string& use_case) {

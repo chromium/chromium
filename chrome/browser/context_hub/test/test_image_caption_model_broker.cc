@@ -175,7 +175,8 @@ void TestImageCaptionModelBroker::AddModelDownloadProgressObserver(
     mojo::PendingRemote<on_device_model::mojom::DownloadObserver> observer) {}
 
 void TestImageCaptionModelBroker::RequestAssetsFor(
-    const std::string& use_case) {}
+    const std::string& use_case,
+    optimization_guide::mojom::AssetRequestPriority priority) {}
 
 void TestImageCaptionModelBroker::CreateSession(
     mojo::PendingReceiver<on_device_model::mojom::Session> session,

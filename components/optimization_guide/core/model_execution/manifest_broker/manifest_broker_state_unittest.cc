@@ -262,6 +262,27 @@ TEST_F(ManifestBrokerStateTest, UninstallModels) {
   EXPECT_TRUE(session_future2.Take());
 }
 
+TEST_F(ManifestBrokerStateTest, RequestAssetsForBestEffortPriority) {
+  ScenarioBuilder::MinimalTestScenario(fake_.component_state());
+  fake_.component_state().SetDownloadScenario(
+      TestManifestAssetManagerComponentState::DownloadScenario::kOffline);
+  fake_.Startup();
+
+  fake_.client().RequestAssetsFor(mojom::OnDeviceFeature::kTest,
+                                  mojom::AssetRequestPriority::kBestEffort);
+  ASSERT_TRUE(base::test::RunUntil(
+      [&]() { return fake_.component_state().IsRegistered("model_A_key"); }));
+  task_environment_.RunUntilIdle();
+  EXPECT_FALSE(
+      fake_.component_state().WasOnDemandUpdateRequested("model_A_key"));
+
+  // A subsequent default (kUserBlocking) request triggers an on-demand fetch.
+  fake_.client().RequestAssetsFor(mojom::OnDeviceFeature::kTest);
+  EXPECT_TRUE(base::test::RunUntil([&]() {
+    return fake_.component_state().WasOnDemandUpdateRequested("model_A_key");
+  }));
+}
+
 TEST_F(ManifestBrokerStateTest, SetUseCaseRequested) {
   ScenarioBuilder::MinimalTestScenario(fake_.component_state());
   fake_.Startup();

@@ -909,7 +909,9 @@ class FakeModelBroker : public optimization_guide::mojom::ModelBroker {
       const std::string& use_case,
       mojo::PendingRemote<on_device_model::mojom::DownloadObserver> observer)
       override {}
-  void RequestAssetsFor(const std::string& use_case) override {
+  void RequestAssetsFor(
+      const std::string& use_case,
+      optimization_guide::mojom::AssetRequestPriority priority) override {
     request_future_.SetValue(use_case);
   }
 

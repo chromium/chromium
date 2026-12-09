@@ -117,7 +117,8 @@ class ModelBrokerImpl final : public mojom::ModelBroker {
       mojo::PendingRemote<mojom::ModelSubscriber> subscriber) override;
   void GetConfig(mojom::OnDeviceFeature feature,
                  GetConfigCallback callback) override;
-  void RequestAssetsFor(const std::string& use_case) override;
+  void RequestAssetsFor(const std::string& use_case,
+                        mojom::AssetRequestPriority priority) override;
 
   void AddModelDownloadProgressObserver(
       const std::string& use_case,
@@ -142,6 +143,7 @@ class ModelBrokerImpl final : public mojom::ModelBroker {
   // Finishes `RequestAssetsFor` after initialization is finished.
   void RequestAssetsForInternal(
       const std::string& use_case,
+      mojom::AssetRequestPriority priority,
       mojo::ReportBadMessageCallback bad_message_callback,
       const on_device_model::Capabilities& capabilities);
 

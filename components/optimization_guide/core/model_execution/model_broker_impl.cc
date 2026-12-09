@@ -21,6 +21,19 @@
 
 namespace optimization_guide {
 
+namespace {
+
+UsageTracker::Priority ToUsagePriority(mojom::AssetRequestPriority priority) {
+  switch (priority) {
+    case mojom::AssetRequestPriority::kBestEffort:
+      return UsageTracker::Priority::kBestEffort;
+    case mojom::AssetRequestPriority::kUserBlocking:
+      return UsageTracker::Priority::kUserBlocking;
+  }
+}
+
+}  // namespace
+
 ModelBrokerImpl::ModelBrokerImpl(
     UsageTracker& usage_tracker,
     EnsureInitCallback ensure_init_callback,
@@ -110,16 +123,19 @@ void ModelBrokerImpl::GetConfigInternal(
   std::move(callback).Run(mojo_base::ProtoWrapper(it->second));
 }
 
-void ModelBrokerImpl::RequestAssetsFor(const std::string& use_case) {
+void ModelBrokerImpl::RequestAssetsFor(const std::string& use_case,
+                                       mojom::AssetRequestPriority priority) {
   TRACE_EVENT("optimization_guide", "ModelBrokerImpl::RequestAssetsFor",
               perfetto::Flow::FromPointer(this));
-  ensure_init_callback_.Run(base::BindOnce(
-      &ModelBrokerImpl::RequestAssetsForInternal,
-      weak_ptr_factory_.GetWeakPtr(), use_case, mojo::GetBadMessageCallback()));
+  ensure_init_callback_.Run(
+      base::BindOnce(&ModelBrokerImpl::RequestAssetsForInternal,
+                     weak_ptr_factory_.GetWeakPtr(), use_case, priority,
+                     mojo::GetBadMessageCallback()));
 }
 
 void ModelBrokerImpl::RequestAssetsForInternal(
     const std::string& use_case,
+    mojom::AssetRequestPriority priority,
     mojo::ReportBadMessageCallback bad_message_callback,
     const on_device_model::Capabilities& capabilities) {
   TRACE_EVENT("optimization_guide", "ModelBrokerImpl::RequestAssetsForInternal",
@@ -129,8 +145,7 @@ void ModelBrokerImpl::RequestAssetsForInternal(
     std::move(bad_message_callback).Run("Unsupported use case");
     return;
   }
-  usage_tracker_->RaisePriority(use_case,
-                                UsageTracker::Priority::kUserBlocking);
+  usage_tracker_->RaisePriority(use_case, ToUsagePriority(priority));
   if (refresh_callback_) {
     refresh_callback_.Run(base::DoNothing());
   }

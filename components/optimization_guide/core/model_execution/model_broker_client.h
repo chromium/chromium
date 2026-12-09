@@ -176,9 +176,14 @@ class ModelBrokerClient final {
   ModelSubscriber& GetSubscriber(const std::string& use_case);
   ModelSubscriber& GetSubscriber(mojom::OnDeviceFeature feature);
 
-  // Request that the model assets for this feature be made available.
-  void RequestAssetsFor(const std::string& use_case);
-  void RequestAssetsFor(mojom::OnDeviceFeature feature);
+  // Request that the model assets for this feature be made available at
+  // `priority`. Defaults to `kUserBlocking` for immediate foreground download.
+  void RequestAssetsFor(const std::string& use_case,
+                        mojom::AssetRequestPriority priority =
+                            mojom::AssetRequestPriority::kUserBlocking);
+  void RequestAssetsFor(mojom::OnDeviceFeature feature,
+                        mojom::AssetRequestPriority priority =
+                            mojom::AssetRequestPriority::kUserBlocking);
 
   // Whether the subscriber for this key already exists.
   bool HasSubscriber(const std::string& use_case);

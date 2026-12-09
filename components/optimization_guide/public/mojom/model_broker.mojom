@@ -130,6 +130,17 @@ struct ModelSubscriptionOptions {
   string use_case;
 };
 
+// Priority for requesting on-device model assets via
+// ModelBroker::RequestAssetsFor.
+enum AssetRequestPriority {
+  // Registers required assets for passive background download during periodic
+  // component updates without triggering an immediate on-demand fetch.
+  kBestEffort,
+  // Registers required assets and immediately requests a foreground on-demand
+  // download.
+  kUserBlocking,
+};
+
 // Broker for using the on-device models. The remote end may be held by any
 // process, the receiver should be in the browser process.
 interface ModelBroker {
@@ -146,10 +157,10 @@ interface ModelBroker {
       string use_case,
       pending_remote<on_device_model.mojom.DownloadObserver> observer);
 
-  // Request model assets of the provided use case. Must be called before a
-  // model solution can be available.
+  // Request model assets of the provided use case at the given priority. Must
+  // be called before a model solution can be available.
   // A valid use case is either the string representation of an OnDeviceFeature
   // or a use case defined in the on-device model manifest. Invalid use cases
   // will be rejected via mojo::ReportBadMessage.
-  RequestAssetsFor(string use_case);
+  RequestAssetsFor(string use_case, AssetRequestPriority priority);
 };
