@@ -17,6 +17,8 @@
 #include "components/browser_apis/tab_strip/types/node_id.h"
 #include "components/tabs/public/tab_collection.h"
 #include "components/tabs/public/tab_interface.h"
+#include "components/tabs/public/tab_strip_collection.h"
+#include "components/tabs/public/unpinned_tab_collection.h"
 #include "mojo/public/cpp/bindings/receiver.h"
 #include "mojo/public/cpp/bindings/remote.h"
 #include "mojo/public/mojom/base/error.mojom.h"
@@ -58,6 +60,63 @@ TEST_F(TabStripServiceImplTest, CreateNewTab) {
   auto created = tab_strip_->GetTabs().at(0);
   ASSERT_EQ(base::NumberToString(created.raw_value()), result.value().id.Id());
   ASSERT_EQ(NodeId::Type::kContent, result.value().id.Type());
+}
+
+TEST_F(TabStripServiceImplTest, CreateNewTab_UnsupportedCollection) {
+  tabs_api::Path bad_path_with_tabstrip(
+      {NodeId::FromWindowId("1"),
+       NodeId::FromTabCollectionHandle(tab_strip_->GetRoot())});
+
+  auto result = service_->CreateTabAt(
+      tabs_api::Position(0, bad_path_with_tabstrip), std::nullopt);
+
+  ASSERT_FALSE(result.has_value());
+  EXPECT_EQ(mojo_base::mojom::Code::kInvalidArgument, result.error()->code);
+  EXPECT_EQ(0ul, tab_strip_->GetTabs().size());
+}
+
+TEST_F(TabStripServiceImplTest, CreateNewTab_InvalidParentCollectionId) {
+  tabs_api::Path bad_path(
+      {NodeId::FromWindowId("1"),
+       NodeId::FromTabCollectionHandle(tab_strip_->GetRoot()),
+       NodeId(NodeId::Type::kContent, "123")});
+
+  auto result =
+      service_->CreateTabAt(tabs_api::Position(0, bad_path), std::nullopt);
+
+  ASSERT_FALSE(result.has_value());
+  EXPECT_EQ(mojo_base::mojom::Code::kInvalidArgument, result.error()->code);
+  EXPECT_EQ(0ul, tab_strip_->GetTabs().size());
+}
+
+TEST_F(TabStripServiceImplTest, CreateNewTab_NonexistentParentCollection) {
+  tabs_api::Path bad_path(
+      {NodeId::FromWindowId("1"),
+       NodeId::FromTabCollectionHandle(tab_strip_->GetRoot()),
+       NodeId(NodeId::Type::kCollection, "999999")});
+
+  auto result =
+      service_->CreateTabAt(tabs_api::Position(0, bad_path), std::nullopt);
+
+  ASSERT_FALSE(result.has_value());
+  EXPECT_EQ(mojo_base::mojom::Code::kNotFound, result.error()->code);
+  EXPECT_EQ(0ul, tab_strip_->GetTabs().size());
+}
+
+TEST_F(TabStripServiceImplTest, CreateNewTab_CollectionNotInTabStrip) {
+  tabs::TabStripCollection other_tab_strip;
+  tabs_api::Path bad_path(
+      {NodeId::FromWindowId("1"),
+       NodeId::FromTabCollectionHandle(tab_strip_->GetRoot()),
+       NodeId::FromTabCollectionHandle(
+           other_tab_strip.unpinned_collection()->GetHandle())});
+
+  auto result =
+      service_->CreateTabAt(tabs_api::Position(0, bad_path), std::nullopt);
+
+  ASSERT_FALSE(result.has_value());
+  EXPECT_EQ(mojo_base::mojom::Code::kInvalidArgument, result.error()->code);
+  EXPECT_EQ(0ul, tab_strip_->GetTabs().size());
 }
 
 TEST_F(TabStripServiceImplTest, GetTabs) {

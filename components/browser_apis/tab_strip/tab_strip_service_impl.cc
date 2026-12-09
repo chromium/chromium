@@ -19,10 +19,65 @@
 #include "components/browser_apis/tab_strip/events/tab_strip_event_recorder.h"
 #include "components/browser_apis/tab_strip/utilities/tab_id_utils.h"
 #include "components/browser_apis/tab_strip/utilities/tab_strip_api_utilities.h"
+#include "components/tabs/public/tab_collection.h"
 #include "mojo/public/mojom/base/error.mojom.h"
 #include "url/gurl.h"
 
 namespace tabs_api {
+
+namespace {
+
+base::expected<void, mojo_base::mojom::ErrorPtr> ValidateInsertionPath(
+    const Path& path,
+    const TabStripModelAdapter& adapter) {
+  const tabs::TabCollection* root = adapter.GetRoot();
+  RETURN_IF_ERROR(
+      utils::CheckPath(path, NodeId::FromWindowId(adapter.GetWindowId()),
+                       NodeId::FromTabCollectionHandle(root->GetHandle())));
+
+  if (path.components().empty()) {
+    return base::ok();
+  }
+
+  const NodeId& parent_id = path.components().back();
+  std::optional<tabs::TabCollectionHandle> collection_handle =
+      parent_id.ToTabCollectionHandle();
+  if (!collection_handle.has_value()) {
+    return base::unexpected(
+        mojo_base::mojom::Error::New(mojo_base::mojom::Code::kInvalidArgument,
+                                     "invalid parent collection id"));
+  }
+
+  const tabs::TabCollection* collection = collection_handle->Get();
+  if (!collection) {
+    return base::unexpected(mojo_base::mojom::Error::New(
+        mojo_base::mojom::Code::kNotFound, "parent collection not found"));
+  }
+
+  const tabs::TabCollection* curr = collection;
+  while (curr && curr != root) {
+    curr = curr->GetParentCollection();
+  }
+  if (curr != root) {
+    return base::unexpected(mojo_base::mojom::Error::New(
+        mojo_base::mojom::Code::kInvalidArgument,
+        "parent collection does not belong to tab strip"));
+  }
+
+  switch (collection->type()) {
+    case tabs::TabCollection::Type::PINNED:
+    case tabs::TabCollection::Type::UNPINNED:
+    case tabs::TabCollection::Type::GROUP:
+      return base::ok();
+    case tabs::TabCollection::Type::TABSTRIP:
+    case tabs::TabCollection::Type::SPLIT:
+      return base::unexpected(mojo_base::mojom::Error::New(
+          mojo_base::mojom::Code::kInvalidArgument,
+          "unsupported collection type for insertion"));
+  }
+}
+
+}  // namespace
 
 // Starts a session that suppresses incoming messages to prevent re-entrancy and
 // replays all recorded mutations on session destruction.
@@ -158,11 +213,8 @@ mojom::TabStripService::CreateTabAtResult TabStripServiceImpl::CreateTabAt(
   auto session = session_controller_->CreateSession();
 
   if (pos.has_value()) {
-    RETURN_IF_ERROR(utils::CheckPath(
-        pos->path(),
-        NodeId::FromWindowId(tab_strip_model_adapter().GetWindowId()),
-        NodeId::FromTabCollectionHandle(
-            tab_strip_model_adapter().GetRoot()->GetHandle())));
+    RETURN_IF_ERROR(
+        ValidateInsertionPath(pos->path(), tab_strip_model_adapter()));
   }
 
   GURL target_url;

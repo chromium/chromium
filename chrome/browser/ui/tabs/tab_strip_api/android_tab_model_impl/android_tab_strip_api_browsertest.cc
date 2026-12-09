@@ -3,8 +3,6 @@
 // found in the LICENSE file.
 
 #include "base/strings/string_number_conversions.h"
-#include "base/test/gtest_util.h"
-#include "build/build_config.h"
 #include "chrome/browser/android/tab_android.h"
 #include "chrome/browser/ui/android/tab_model/tab_model.h"
 #include "chrome/browser/ui/tabs/tab_strip_api/android_tab_model_impl/android_tab_strip_api_injector.h"
@@ -18,6 +16,7 @@
 #include "components/tabs/public/tab_strip_collection.h"
 #include "components/tabs/public/unpinned_tab_collection.h"
 #include "content/public/test/browser_test.h"
+#include "mojo/public/mojom/base/error.mojom.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "url/gurl.h"
 
@@ -446,26 +445,18 @@ IN_PROC_BROWSER_TEST_F(AndroidTabStripApiBrowserTest, CreateWithoutPosition) {
   ASSERT_EQ(2ul, unpinned_collection->ChildCount());
 }
 
-// TODO(crbug.com/588223890): Flaky on Android.
-#if BUILDFLAG(IS_ANDROID)
-#define MAYBE_CreateUnsupported DISABLED_CreateUnsupported
-#else
-#define MAYBE_CreateUnsupported CreateUnsupported
-#endif
-IN_PROC_BROWSER_TEST_F(AndroidTabStripApiBrowserTest,
-                       MAYBE_CreateUnsupported) {
+IN_PROC_BROWSER_TEST_F(AndroidTabStripApiBrowserTest, CreateUnsupported) {
   auto* tab_strip_collection = model_->GetTabStripCollection(GetPassKey());
 
   tabs_api::Path bad_path_with_tabstrip(
       {NodeId::FromWindowId(base::NumberToString(model_->GetSessionId().id())),
        NodeId::FromTabCollectionHandle(tab_strip_collection->GetHandle())});
-  EXPECT_DEATH_IF_SUPPORTED(
-      {
-        std::ignore =
-            service_->CreateTabAt(tabs_api::Position(0, bad_path_with_tabstrip),
-                                  GURL("http://there.where"));
-      },
-      "Unsupported collection type for insertion");
+  auto result =
+      service_->CreateTabAt(tabs_api::Position(0, bad_path_with_tabstrip),
+                            GURL("http://there.where"));
+  ASSERT_FALSE(result.has_value());
+  EXPECT_EQ(mojo_base::mojom::Code::kInvalidArgument, result.error()->code);
+  EXPECT_EQ(1, model_->GetTabCount());
 }
 
 }  // namespace tabs_api
