@@ -305,7 +305,8 @@ TEST_F(ActorKeyedServiceAdapterTest, StartTaskPopulatesTitleAndBoundSurfaces) {
   ActorTask* task = actor_service_->GetTask(task_id);
   ASSERT_TRUE(task);
   EXPECT_EQ(task->title(), "Book flight");
-  EXPECT_TRUE(task->HasTab(mock_tab->GetHandle()));
+  EXPECT_TRUE(
+      task->HasActorSurface(ActorSurfaceHandle::From(mock_tab->GetHandle())));
 }
 
 TEST_F(ActorKeyedServiceAdapterTest,
@@ -1325,7 +1326,8 @@ TEST_F(ActorKeyedServiceAdapterTest,
   ephemeral_adapter.reset();
   EXPECT_FALSE(flow_delegate);
 
-  EXPECT_TRUE(task->HasTab(mock_tab->GetHandle()));
+  EXPECT_TRUE(
+      task->HasActorSurface(ActorSurfaceHandle::From(mock_tab->GetHandle())));
   EXPECT_TRUE(add_future.Wait());
   base::RunLoop flush_loop;
   base::SequencedTaskRunner::GetCurrentDefault()->PostTask(

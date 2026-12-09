@@ -796,7 +796,8 @@ TEST_F(GlicActuationLocalityTrackerTest,
   // (`GlicInstanceHelper`) not attached to `MockTabInterface`.
   task->AddTab(tab_a->tab_state.tab.GetHandle(), /*stop_task_on_detach=*/false,
                base::DoNothing());
-  ASSERT_TRUE(task->HasTab(tab_a->tab_state.tab.GetHandle()));
+  ASSERT_TRUE(task->HasActorSurface(
+      actor::ActorSurfaceHandle::From(tab_a->tab_state.tab.GetHandle())));
   EXPECT_TRUE(updates.empty());
 
   // `GlicInstanceImpl::RegisterConversation()` backfills `task->SetSourceId()`

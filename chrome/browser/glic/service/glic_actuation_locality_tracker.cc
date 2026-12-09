@@ -40,7 +40,8 @@ tabs::TabInterface* ResolveLiveTabForTask(
     const actor::ActorTask& task,
     const base::flat_set<tabs::TabHandle>* excluded_tabs = nullptr) {
   const auto is_live_controlled_tab = [&](tabs::TabHandle handle) {
-    if (handle == tabs::TabHandle::Null() || !task.HasTab(handle)) {
+    if (handle == tabs::TabHandle::Null() ||
+        !task.HasActorSurface(actor::ActorSurfaceHandle::From(handle))) {
       return false;
     }
     if (excluded_tabs && excluded_tabs->contains(handle)) {

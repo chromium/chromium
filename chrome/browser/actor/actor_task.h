@@ -322,9 +322,8 @@ class ActorTask : public base::SupportsUserData {
   // will always be be included in the LastActedTabs set.
   void ObserveActorSurfaceOnce(ActorSurfaceHandle actor_surface_handle);
 
-  // Returns true if the given surface or tab is part of this task's set.
+  // Returns true if the given surface is part of this task's set.
   bool HasActorSurface(ActorSurfaceHandle actor_surface_handle) const;
-  bool HasTab(tabs::TabHandle tab) const;
 
   // Returns true if the given surface or tab is part of this task's controlled
   // set and the task is under actor control.

@@ -152,7 +152,8 @@ class ActorTaskTest : public testing::Test {
     registry().OnTabCreated(tab);
     ExpectTabAddedNotification(tab.GetHandle());
     AddTabToTask(tab, *task_);
-    EXPECT_TRUE(task_->HasTab(tab.GetHandle()));
+    EXPECT_TRUE(
+        task_->HasActorSurface(ActorSurfaceHandle::From(tab.GetHandle())));
     EXPECT_TRUE(task_->GetTabs().contains(tab.GetHandle()));
   }
 
@@ -163,7 +164,8 @@ class ActorTaskTest : public testing::Test {
   void RemoveTabAndVerify(tabs::TabInterface& tab) {
     ExpectTabRemovedNotification(tab.GetHandle());
     task_->RemoveActorSurface(ActorSurfaceHandle::From(tab.GetHandle()));
-    EXPECT_FALSE(task_->HasTab(tab.GetHandle()));
+    EXPECT_FALSE(
+        task_->HasActorSurface(ActorSurfaceHandle::From(tab.GetHandle())));
     EXPECT_FALSE(task_->GetTabs().contains(tab.GetHandle()));
   }
 
@@ -701,7 +703,8 @@ TEST_F(ActorTaskTest, TabManagement) {
 
   // Initial state has no tabs.
   EXPECT_TRUE(task_->GetTabs().empty());
-  EXPECT_FALSE(task_->HasTab(mock_tab.GetHandle()));
+  EXPECT_FALSE(
+      task_->HasActorSurface(ActorSurfaceHandle::From(mock_tab.GetHandle())));
 
   // Add and verify.
   AddTabAndVerify(mock_tab);
@@ -1307,7 +1310,8 @@ TEST_F(ActorTaskTest, AddTab_RejectsNonExistentTab) {
   auto result = add_tab_future.Take();
   ASSERT_TRUE(result);
   EXPECT_EQ(result->code, mojom::ActionResultCode::kTabWentAway);
-  EXPECT_FALSE(task_->HasTab(non_existent_handle));
+  EXPECT_FALSE(
+      task_->HasActorSurface(ActorSurfaceHandle::From(non_existent_handle)));
   EXPECT_FALSE(task_->GetTabs().contains(non_existent_handle));
 }
 
@@ -1323,7 +1327,8 @@ TEST_F(ActorTaskTest, AddTab_RejectsCrossProfileTab) {
   // The tab has no surface in this task's profile, so it can't be added and is
   // reported as gone.
   EXPECT_EQ(result->code, mojom::ActionResultCode::kTabWentAway);
-  EXPECT_FALSE(task_->HasTab(cross_profile_tab->GetHandle()));
+  EXPECT_FALSE(task_->HasActorSurface(
+      ActorSurfaceHandle::From(cross_profile_tab->GetHandle())));
   EXPECT_FALSE(task_->GetTabs().contains(cross_profile_tab->GetHandle()));
 }
 
@@ -1341,7 +1346,8 @@ TEST_F(ActorTaskTest, AddTab_RejectsCrossProfileTabEvenWithNullContents) {
   // The tab has no surface in this task's profile, so it can't be added and is
   // reported as gone.
   EXPECT_EQ(result->code, mojom::ActionResultCode::kTabWentAway);
-  EXPECT_FALSE(task_->HasTab(cross_profile_tab->GetHandle()));
+  EXPECT_FALSE(task_->HasActorSurface(
+      ActorSurfaceHandle::From(cross_profile_tab->GetHandle())));
   EXPECT_FALSE(task_->GetTabs().contains(cross_profile_tab->GetHandle()));
 }
 
@@ -1390,7 +1396,7 @@ TEST_F(ActorTaskTest, AddActorSurface_RejectsCrossProfileSurface) {
   auto result = add_actor_surface_future.Take();
   ASSERT_TRUE(result);
   EXPECT_EQ(result->code, mojom::ActionResultCode::kActionTargetCrossProfile);
-  EXPECT_FALSE(task_->HasTab(cross_profile_tab->GetHandle()));
+  EXPECT_FALSE(task_->HasActorSurface(actor_surface_handle));
 }
 
 TEST_F(ActorTaskTest,
@@ -1679,7 +1685,8 @@ TEST_F(ActorTaskTest, AddTab_RejectsTabOwnedByAnotherActiveOrPausedTask) {
 
   EXPECT_EQ(AddTabAndGetCode(*second_task, tab.GetHandle()),
             mojom::ActionResultCode::kTabOwnedByAnotherTask);
-  EXPECT_FALSE(second_task->HasTab(tab.GetHandle()));
+  EXPECT_FALSE(
+      second_task->HasActorSurface(ActorSurfaceHandle::From(tab.GetHandle())));
   EXPECT_TRUE(second_task->GetTabs().empty());
   EXPECT_EQ(second_task->GetLastActuatedActorSurface().GetTabHandle(),
             tabs::TabHandle::Null());
@@ -1690,7 +1697,8 @@ TEST_F(ActorTaskTest, AddTab_RejectsTabOwnedByAnotherActiveOrPausedTask) {
 
   EXPECT_EQ(AddTabAndGetCode(*second_task, tab.GetHandle()),
             mojom::ActionResultCode::kTabOwnedByAnotherTask);
-  EXPECT_FALSE(second_task->HasTab(tab.GetHandle()));
+  EXPECT_FALSE(
+      second_task->HasActorSurface(ActorSurfaceHandle::From(tab.GetHandle())));
 }
 
 TEST_F(ActorTaskSurfaceTest,
@@ -1738,12 +1746,14 @@ TEST_F(ActorTaskTest, Act_RejectsTabOwnedByAnotherTaskOnTurn1AndTurn2) {
       mojom::ActionResultCode::kTabOwnedByAnotherTask);
   EXPECT_FALSE(turn1_invoked);
   EXPECT_EQ(second_task->GetState(), ActorTask::State::kCreated);
-  EXPECT_FALSE(second_task->HasTab(tab1.tab.GetHandle()));
+  EXPECT_FALSE(second_task->HasActorSurface(
+      ActorSurfaceHandle::From(tab1.tab.GetHandle())));
 
   EXPECT_EQ(ActOnTabAndGetCode(*second_task, tab2.tab.GetHandle()),
             mojom::ActionResultCode::kOk);
   EXPECT_EQ(second_task->GetState(), ActorTask::State::kReflecting);
-  EXPECT_TRUE(second_task->HasTab(tab2.tab.GetHandle()));
+  EXPECT_TRUE(second_task->HasActorSurface(
+      ActorSurfaceHandle::From(tab2.tab.GetHandle())));
 
   bool turn2_invoked = false;
   EXPECT_EQ(
@@ -1751,7 +1761,8 @@ TEST_F(ActorTaskTest, Act_RejectsTabOwnedByAnotherTaskOnTurn1AndTurn2) {
       mojom::ActionResultCode::kTabOwnedByAnotherTask);
   EXPECT_FALSE(turn2_invoked);
   EXPECT_EQ(second_task->GetState(), ActorTask::State::kReflecting);
-  EXPECT_FALSE(second_task->HasTab(tab1.tab.GetHandle()));
+  EXPECT_FALSE(second_task->HasActorSurface(
+      ActorSurfaceHandle::From(tab1.tab.GetHandle())));
 }
 
 TEST_F(ActorTaskTest, Pause_WhileAddingTabsInReflecting) {
@@ -1813,7 +1824,8 @@ TEST_F(ActorTaskTest, AddTab_SucceedsAfterOwningTaskRemovesTabOrStops) {
 
   EXPECT_EQ(AddTabAndGetCode(*second_task, tab.GetHandle()),
             mojom::ActionResultCode::kOk);
-  EXPECT_TRUE(second_task->HasTab(tab.GetHandle()));
+  EXPECT_TRUE(
+      second_task->HasActorSurface(ActorSurfaceHandle::From(tab.GetHandle())));
 
   ActorTask* third_task = CreateAdditionalTask();
   ASSERT_NE(third_task, nullptr);
@@ -1823,7 +1835,8 @@ TEST_F(ActorTaskTest, AddTab_SucceedsAfterOwningTaskRemovesTabOrStops) {
 
   EXPECT_EQ(AddTabAndGetCode(*third_task, tab.GetHandle()),
             mojom::ActionResultCode::kOk);
-  EXPECT_TRUE(third_task->HasTab(tab.GetHandle()));
+  EXPECT_TRUE(
+      third_task->HasActorSurface(ActorSurfaceHandle::From(tab.GetHandle())));
 }
 
 TEST_F(ActorTaskTest, Act_StaysActingWhenCallbackStartsAnotherAct) {
@@ -1887,7 +1900,8 @@ TEST_F(ActorTaskTest, Act_RemovesTabsOnCompletionWhenNotRetainingTabs) {
       base::BindLambdaForTesting(
           [&](std::vector<ToolResultWithLatencyInfo> results,
               TabObservationStrategy strategy) {
-            had_tab_in_callback = non_retaining_task->HasTab(tab_handle);
+            had_tab_in_callback = non_retaining_task->HasActorSurface(
+                ActorSurfaceHandle::From(tab_handle));
             act_future.GetCallback().Run(std::move(results),
                                          std::move(strategy));
           }));
@@ -1995,17 +2009,20 @@ TEST_F(ActorTaskTest, Pause_RemovesTabsWhenNotRetainingTabs) {
   ActResultFuture act_future;
   non_retaining_task->Act(std::move(actions), act_future.GetCallback());
   ASSERT_TRUE(on_invoke_future.Wait());
-  EXPECT_TRUE(non_retaining_task->HasTab(tab_handle));
+  EXPECT_TRUE(non_retaining_task->HasActorSurface(
+      ActorSurfaceHandle::From(tab_handle)));
 
   non_retaining_task->Pause(/*from_actor=*/true);
   ASSERT_TRUE(act_future.Wait());
   EXPECT_EQ(act_future.Get()[0].tool_result.deprecated_action_result()->code,
             mojom::ActionResultCode::kTaskPaused);
-  EXPECT_FALSE(non_retaining_task->HasTab(tab_handle));
+  EXPECT_FALSE(non_retaining_task->HasActorSurface(
+      ActorSurfaceHandle::From(tab_handle)));
   EXPECT_FALSE(web_contents->IsBeingCaptured());
 
   non_retaining_task->Resume();
-  EXPECT_FALSE(non_retaining_task->HasTab(tab_handle));
+  EXPECT_FALSE(non_retaining_task->HasActorSurface(
+      ActorSurfaceHandle::From(tab_handle)));
   EXPECT_FALSE(web_contents->IsBeingCaptured());
 }
 
@@ -2029,13 +2046,15 @@ TEST_F(ActorTaskTest, Pause_RemovesTabsBeingAddedWhenNotRetainingTabs) {
   ActResultFuture act_future;
   non_retaining_task->Act(std::move(actions), act_future.GetCallback());
   ASSERT_EQ(non_retaining_task->GetState(), ActorTask::State::kCreated);
-  ASSERT_TRUE(non_retaining_task->HasTab(tab_handle));
+  ASSERT_TRUE(non_retaining_task->HasActorSurface(
+      ActorSurfaceHandle::From(tab_handle)));
 
   non_retaining_task->Pause(/*from_actor=*/true);
   ASSERT_TRUE(act_future.Wait());
   EXPECT_EQ(act_future.Get()[0].tool_result.deprecated_action_result()->code,
             mojom::ActionResultCode::kTaskPaused);
-  EXPECT_FALSE(non_retaining_task->HasTab(tab_handle));
+  EXPECT_FALSE(non_retaining_task->HasActorSurface(
+      ActorSurfaceHandle::From(tab_handle)));
 }
 
 }  // namespace

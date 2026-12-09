@@ -17,6 +17,7 @@
 #include "chrome/common/actor.mojom.h"
 #include "chrome/common/chrome_features.h"
 #include "components/actor/core/actor_features.h"
+#include "components/actor/core/actor_surface_handle.h"
 #include "components/actor/public/mojom/actor_types.mojom.h"
 #include "components/optimization_guide/proto/features/actions_data.pb.h"
 #include "components/tabs/public/tab_interface.h"
@@ -193,7 +194,8 @@ IN_PROC_BROWSER_TEST_F(ActorNavigateToolBrowserTest,
   EXPECT_NE(new_tab, source_tab);
   EXPECT_EQ(new_tab->GetBrowserWindowInterface(),
             source_tab->GetBrowserWindowInterface());
-  EXPECT_TRUE(actor_task().HasTab(new_tab->GetHandle()));
+  EXPECT_TRUE(actor_task().HasActorSurface(
+      ActorSurfaceHandle::From(new_tab->GetHandle())));
   EXPECT_EQ(new_tab->GetContents()->GetLastCommittedURL(), url_target);
   EXPECT_EQ(source_tab->GetContents()->GetLastCommittedURL(), url_start);
 }

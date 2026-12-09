@@ -92,7 +92,8 @@ class ActorOpenUrlToolBrowserTest : public ActorToolsTest,
     EXPECT_NE(new_tab, source_tab);
     EXPECT_EQ(new_tab->GetBrowserWindowInterface(),
               source_tab->GetBrowserWindowInterface());
-    EXPECT_TRUE(actor_task().HasTab(new_tab->GetHandle()));
+    EXPECT_TRUE(actor_task().HasActorSurface(
+        ActorSurfaceHandle::From(new_tab->GetHandle())));
     EXPECT_EQ(source_tab->GetContents()->GetLastCommittedURL(), source_url);
     return new_tab;
   }
@@ -401,7 +402,8 @@ IN_PROC_BROWSER_TEST_F(ActorOpenUrlToolAndroidBackgroundBrowserTest,
 
     EXPECT_EQ(tab_list()->GetTabCount(), initial_tab_count);
     ASSERT_EQ(actor_task().GetTabs().size(), 2u);
-    EXPECT_TRUE(actor_task().HasTab(source_tab->GetHandle()));
+    EXPECT_TRUE(actor_task().HasActorSurface(
+        ActorSurfaceHandle::From(source_tab->GetHandle())));
     tabs::TabHandle first_handle;
     for (const tabs::TabHandle& handle : actor_task().GetTabs()) {
       if (handle != source_tab->GetHandle()) {

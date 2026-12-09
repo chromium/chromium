@@ -599,7 +599,9 @@ IN_PROC_BROWSER_TEST_F(ActorKeyedServiceBrowserTest,
       window->GetSessionID(), first_future.GetCallback());
   ASSERT_EQ(first_future.Take(), tab);
   ASSERT_TRUE(
-      actor_keyed_service()->GetTask(first_task_id)->HasTab(tab->GetHandle()));
+      actor_keyed_service()
+          ->GetTask(first_task_id)
+          ->HasActorSurface(ActorSurfaceHandle::From(tab->GetHandle())));
   const int tab_count_before = window->GetTabStripModel()->count();
 
   // The second task must get a distinct tab even though the initiator is still
@@ -708,7 +710,8 @@ IN_PROC_BROWSER_TEST_F(ActorKeyedServiceBrowserTest,
   auto result = future.Take();
   ASSERT_TRUE(result);
   EXPECT_EQ(result->code, mojom::ActionResultCode::kTabWentAway);
-  EXPECT_FALSE(task->HasTab(unissued_handle));
+  EXPECT_FALSE(
+      task->HasActorSurface(ActorSurfaceHandle::From(unissued_handle)));
   EXPECT_FALSE(task->GetTabs().contains(unissued_handle));
 }
 

@@ -1118,10 +1118,6 @@ void ActorTask::ResetAdditionalTabObservations() {
   additional_tab_observations_.clear();
 }
 
-bool ActorTask::HasTab(tabs::TabHandle tab) const {
-  return HasActorSurface(ActorSurfaceHandle::From(tab));
-}
-
 bool ActorTask::HasActorSurface(ActorSurfaceHandle actor_surface_handle) const {
   return controlled_tabs_.contains(actor_surface_handle);
 }
