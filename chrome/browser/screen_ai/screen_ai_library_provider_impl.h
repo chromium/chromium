@@ -30,10 +30,13 @@ class ScreenAILibraryProviderImpl : public ScreenAILibraryProvider,
   ScreenAILibraryProviderImpl& operator=(const ScreenAILibraryProviderImpl&) =
       delete;
 
-  // Returns the provider that the service handlers of `context` use. For an
-  // off-the-record context, it gives access to the same library but does not
-  // record that the library is used, so that this use is not written to the
-  // disk. `context` must not be null.
+  // Returns the provider that the service handlers of `context` use, or null
+  // if `context` has no service handlers: the System profile and the Top
+  // Chrome WebUI profile. For an off-the-record context, it gives access to the
+  // same library but does not record that the library is used, so that this
+  // use is not written to the disk. `context` must not be null.
+  //
+  // The browser registers this function with `SetLibraryProviderGetter()`.
   static ScreenAILibraryProvider* GetForBrowserContext(
       content::BrowserContext* context);
 

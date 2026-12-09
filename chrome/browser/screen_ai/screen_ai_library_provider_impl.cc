@@ -8,12 +8,15 @@
 
 #include "base/auto_reset.h"
 #include "base/check.h"
+#include "base/check_op.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback.h"
 #include "base/location.h"
 #include "base/memory/raw_ref.h"
 #include "base/no_destructor.h"
 #include "base/task/sequenced_task_runner.h"
+#include "chrome/browser/profiles/profile.h"
+#include "chrome/browser/profiles/profile_selections.h"
 #include "content/public/browser/browser_context.h"
 
 namespace screen_ai {
@@ -64,6 +67,29 @@ ScreenAILibraryProviderImpl* ScreenAILibraryProviderImpl::GetInstance() {
 ScreenAILibraryProvider* ScreenAILibraryProviderImpl::GetForBrowserContext(
     content::BrowserContext* context) {
   CHECK(context);
+
+  // The profiles that have service handlers. Each of them, also an
+  // off-the-record profile, has its own handlers.
+  static const base::NoDestructor<ProfileSelections> kProfileSelections(
+      ProfileSelections::Builder()
+          .WithRegular(ProfileSelection::kOwnInstance)
+          // TODO(crbug.com/40257657): Check if this service is needed in
+          // Guest mode.
+          .WithGuest(ProfileSelection::kOwnInstance)
+          // TODO(crbug.com/41488885): Check if this service is needed for
+          // Ash Internals.
+          .WithAshInternals(ProfileSelection::kOwnInstance)
+          .Build());
+  Profile* profile = Profile::FromBrowserContext(context);
+  Profile* selected_profile =
+      kProfileSelections->ApplyProfileSelection(profile);
+  if (!selected_profile) {
+    return nullptr;
+  }
+  // The handler factories give a context with a provider its own handlers. A
+  // rule that redirects to another profile would need a change there too.
+  CHECK_EQ(selected_profile, profile);
+
   if (context->IsOffTheRecord()) {
     static base::NoDestructor<OffTheRecordLibraryProvider> instance(
         *GetInstance());

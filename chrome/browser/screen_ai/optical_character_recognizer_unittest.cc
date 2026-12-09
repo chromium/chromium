@@ -10,6 +10,8 @@
 #include "base/test/test_future.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/screen_ai/ocr_service_handler_factory.h"
+#include "chrome/browser/screen_ai/screen_ai_library_provider.h"
+#include "chrome/browser/screen_ai/screen_ai_library_provider_impl.h"
 #include "chrome/browser/ui/webui/top_chrome/top_chrome_webui_profile.h"
 #include "chrome/test/base/testing_profile.h"
 #include "content/public/test/browser_task_environment.h"
@@ -24,6 +26,12 @@ namespace screen_ai {
 class OpticalCharacterRecognizerTest : public testing::Test {
  protected:
   content::BrowserTaskEnvironment task_environment_;
+  // The browser sets the getter of the library provider at startup. In unit
+  // tests this normally happens when a `TestingProfile` is created, but one
+  // of these tests has none. So the tests set the getter of the browser
+  // themselves, and only while they run.
+  ScopedLibraryProviderGetterForTesting library_provider_getter_{
+      &ScreenAILibraryProviderImpl::GetForBrowserContext};
 };
 
 // Some profiles have no handler. The recognizer of such a profile tells that

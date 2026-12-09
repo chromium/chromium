@@ -9,6 +9,10 @@
 #include "base/files/file_path.h"
 #include "base/functional/callback_forward.h"
 
+namespace content {
+class BrowserContext;
+}
+
 namespace screen_ai {
 
 // Gives the Screen AI service handlers access to the Screen AI library,
@@ -38,6 +42,47 @@ class ScreenAILibraryProvider {
  protected:
   // The users of a provider do not own it.
   virtual ~ScreenAILibraryProvider() = default;
+};
+
+// Returns the library provider of the service handlers of `context`, or null
+// if `context` has no service handlers, like the System profile. `context`
+// must not be null. The service handler factories use this, so that they do
+// not depend on how the library is provided.
+ScreenAILibraryProvider* GetLibraryProviderForBrowserContext(
+    content::BrowserContext* context);
+
+// Sets how `GetLibraryProviderForBrowserContext()` finds the provider.
+// `getter` must not be null. The code that provides the library sets it at
+// startup, before any service handler is created. The getter cannot be
+// changed later: another call must give the same function.
+using LibraryProviderGetter =
+    ScreenAILibraryProvider* (*)(content::BrowserContext*);
+void SetLibraryProviderGetter(LibraryProviderGetter getter);
+
+// Replaces the getter while it exists, also when none is set. Only for tests.
+// `getter` must not be null, so this cannot clear the getter. While it exists,
+// `SetLibraryProviderGetter()` accepts only `getter`.
+//
+// Creating a `TestingProfile` sets the getter of the browser. This is also
+// true for an off-the-record profile, like the one that
+// `GetPrimaryOTRProfile(true)` creates. With a fake getter in place, that
+// fails the check in `SetLibraryProviderGetter()`. So a test must create its
+// profiles before it replaces the getter with a fake one.
+//
+// Objects of this class must be destroyed in the reverse order of their
+// creation.
+class ScopedLibraryProviderGetterForTesting {
+ public:
+  explicit ScopedLibraryProviderGetterForTesting(LibraryProviderGetter getter);
+  ScopedLibraryProviderGetterForTesting(
+      const ScopedLibraryProviderGetterForTesting&) = delete;
+  ScopedLibraryProviderGetterForTesting& operator=(
+      const ScopedLibraryProviderGetterForTesting&) = delete;
+  ~ScopedLibraryProviderGetterForTesting();
+
+ private:
+  const LibraryProviderGetter getter_;
+  const LibraryProviderGetter previous_getter_;
 };
 
 }  // namespace screen_ai

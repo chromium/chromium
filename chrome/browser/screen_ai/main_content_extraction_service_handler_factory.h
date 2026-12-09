@@ -8,7 +8,7 @@
 #include <memory>
 
 #include "base/no_destructor.h"
-#include "chrome/browser/profiles/profile_keyed_service_factory.h"
+#include "components/keyed_service/content/browser_context_keyed_service_factory.h"
 
 class KeyedService;
 
@@ -23,7 +23,7 @@ class MainContentExtractionServiceHandler;
 // Factory to get or create an instance of
 // `MainContentExtractionServiceHandler` for a `BrowserContext`.
 class MainContentExtractionServiceHandlerFactory
-    : public ProfileKeyedServiceFactory {
+    : public BrowserContextKeyedServiceFactory {
  public:
   // Returns the handler of `context`, and creates it if needed. Returns null
   // if `context` is null or if its profile has no handler, like the System
@@ -41,6 +41,8 @@ class MainContentExtractionServiceHandlerFactory
   ~MainContentExtractionServiceHandlerFactory() override;
 
   // BrowserContextKeyedServiceFactory:
+  content::BrowserContext* GetBrowserContextToUse(
+      content::BrowserContext* context) const override;
   std::unique_ptr<KeyedService> BuildServiceInstanceForBrowserContext(
       content::BrowserContext* context) const override;
 };

@@ -89,12 +89,13 @@ source_set("main_content_extraction_service_handler") {
   public_deps = [
     ":screen_ai_service_handler_base",
     "//base",
-    "//chrome/browser/profiles:profile",
+    "//components/keyed_service/content",
     "//mojo/public/cpp/bindings",
     "//services/screen_ai/public/mojom",
   ]
 
   deps = [
+    ":screen_ai_library_provider",
     "//content/public/browser",
     "//ui/accessibility:ax_base",
   ]
@@ -111,12 +112,13 @@ source_set("ocr_service_handler") {
   public_deps = [
     ":screen_ai_service_handler_base",
     "//base",
-    "//chrome/browser/profiles:profile",
+    "//components/keyed_service/content",
     "//mojo/public/cpp/bindings",
     "//services/screen_ai/public/mojom",
   ]
 
   deps = [
+    ":screen_ai_library_provider",
     "//content/public/browser",
     "//ui/accessibility:ax_base",
   ]
@@ -126,15 +128,11 @@ source_set("screen_ai_service_handler_base") {
   sources = [
     "resource_monitor.cc",
     "resource_monitor.h",
-    "screen_ai_library_provider.h",
-    "screen_ai_library_provider_impl.cc",
-    "screen_ai_library_provider_impl.h",
     "screen_ai_service_handler_base.cc",
     "screen_ai_service_handler_base.h",
   ]
 
   public_deps = [
-    ":screen_ai_install_state",
     "//base",
     "//components/keyed_service/core",
     "//components/performance_manager",
@@ -143,8 +141,54 @@ source_set("screen_ai_service_handler_base") {
   ]
 
   deps = [
+    ":screen_ai_library_provider",
     "//content/public/browser",
     "//services/screen_ai/public/cpp:utilities",
+  ]
+}
+
+# The interface that gives the library to the service handlers, and the
+# function that sets who provides it. The provider decides which library the
+# service loads, so only the code below can use this target.
+source_set("screen_ai_library_provider") {
+  visibility = [
+    ":main_content_extraction_service_handler",
+    ":ocr_service_handler",
+    ":screen_ai_library_provider_impl",
+    ":screen_ai_service_handler_base",
+    ":unit_tests",
+    "//chrome/browser/profiles:profiles_extra_parts_impl",
+  ]
+
+  sources = [
+    "screen_ai_library_provider.cc",
+    "screen_ai_library_provider.h",
+  ]
+
+  public_deps = [ "//base" ]
+}
+
+# Provides the library to the service handlers, from the install state.
+source_set("screen_ai_library_provider_impl") {
+  visibility = [
+    ":unit_tests",
+    "//chrome/browser/profiles:profiles_extra_parts_impl",
+  ]
+
+  sources = [
+    "screen_ai_library_provider_impl.cc",
+    "screen_ai_library_provider_impl.h",
+  ]
+
+  public_deps = [
+    ":screen_ai_install_state",
+    ":screen_ai_library_provider",
+    "//base",
+  ]
+
+  deps = [
+    "//chrome/browser/profiles:profile",
+    "//content/public/browser",
   ]
 }
 
@@ -165,12 +209,15 @@ source_set("unit_tests") {
     "optical_character_recognizer_unittest.cc",
     "screen_ai_install_state_unittest.cc",
     "screen_ai_library_provider_impl_unittest.cc",
+    "screen_ai_library_provider_unittest.cc",
     "screen_ai_service_handler_unittest.cc",
   ]
   deps = [
     ":main_content_extraction_service_handler",
     ":ocr_service_handler",
     ":screen_ai_install_state",
+    ":screen_ai_library_provider",
+    ":screen_ai_library_provider_impl",
     ":screen_ai_service_handler_base",
     "//base",
     "//base/test:test_support",
@@ -178,6 +225,7 @@ source_set("unit_tests") {
     "//chrome/browser/screen_ai/public:optical_character_recognizer",
     "//chrome/browser/ui/webui/top_chrome",
     "//chrome/test:test_support",
+    "//chrome/test/base:testing_browser_process",
     "//content/test:test_support",
     "//mojo/public/cpp/bindings",
     "//net",

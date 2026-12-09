@@ -4,16 +4,26 @@
 
 #include "chrome/browser/screen_ai/screen_ai_library_provider_impl.h"
 
+#include <memory>
 #include <vector>
 
 #include "base/callback_list.h"
 #include "base/files/file_path.h"
 #include "base/test/bind.h"
 #include "base/test/run_until.h"
+#include "build/build_config.h"
+#include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/screen_ai/screen_ai_install_state.h"
+#include "chrome/browser/screen_ai/screen_ai_library_provider.h"
+#include "chrome/browser/ui/webui/top_chrome/top_chrome_webui_profile.h"
 #include "chrome/test/base/testing_profile.h"
 #include "content/public/test/browser_task_environment.h"
 #include "testing/gtest/include/gtest/gtest.h"
+
+#if !BUILDFLAG(IS_CHROMEOS)
+#include "chrome/test/base/testing_browser_process.h"
+#include "chrome/test/base/testing_profile_manager.h"
+#endif
 
 namespace screen_ai {
 
@@ -254,6 +264,60 @@ TEST_F(ScreenAILibraryProviderImplTest, OffTheRecordContextGetsTheLibrary) {
   FinishDownload();
   EXPECT_EQ(answers_, std::vector<bool>{true});
   EXPECT_FALSE(off_the_record_provider->GetBinaryPath().empty());
+}
+
+TEST_F(ScreenAILibraryProviderImplTest, ProfilesWithoutServiceHandlers) {
+  webui::ScopedTopChromeWebUIProfileForTesting top_chrome_webui_profile;
+  ASSERT_TRUE(webui::GetTopChromeWebUIProfile()->IsTopChromeWebUIProfile());
+  EXPECT_FALSE(ScreenAILibraryProviderImpl::GetForBrowserContext(
+      webui::GetTopChromeWebUIProfile()));
+
+#if !BUILDFLAG(IS_CHROMEOS)
+  TestingProfileManager profile_manager(TestingBrowserProcess::GetGlobal());
+  ASSERT_TRUE(profile_manager.SetUp());
+  Profile* system_profile = profile_manager.CreateSystemProfile();
+  ASSERT_TRUE(system_profile->IsSystemProfile());
+  EXPECT_FALSE(
+      ScreenAILibraryProviderImpl::GetForBrowserContext(system_profile));
+  EXPECT_FALSE(ScreenAILibraryProviderImpl::GetForBrowserContext(
+      system_profile->GetPrimaryOTRProfile(/*create_if_needed=*/true)));
+#endif  // !BUILDFLAG(IS_CHROMEOS)
+}
+
+TEST_F(ScreenAILibraryProviderImplTest, GuestProfilesHaveServiceHandlers) {
+  std::unique_ptr<TestingProfile> guest_profile =
+      TestingProfile::Builder().SetGuestSession().Build();
+  ASSERT_TRUE(guest_profile->IsGuestSession());
+  ScreenAILibraryProvider* provider =
+      ScreenAILibraryProviderImpl::GetForBrowserContext(guest_profile.get());
+  EXPECT_TRUE(provider);
+
+  // Like any other off-the-record profile, it gets the provider that does not
+  // record usage.
+  ScreenAILibraryProvider* off_the_record_provider =
+      ScreenAILibraryProviderImpl::GetForBrowserContext(
+          guest_profile->GetPrimaryOTRProfile(/*create_if_needed=*/true));
+  EXPECT_TRUE(off_the_record_provider);
+  EXPECT_NE(off_the_record_provider, provider);
+}
+
+TEST_F(ScreenAILibraryProviderImplTest, IsTheGetterOfTheBrowser) {
+  // The browser registers the provider at startup. Here a testing profile has
+  // done it.
+  TestingProfile profile;
+  ScreenAILibraryProvider* provider =
+      GetLibraryProviderForBrowserContext(&profile);
+  EXPECT_TRUE(provider);
+  EXPECT_EQ(provider,
+            ScreenAILibraryProviderImpl::GetForBrowserContext(&profile));
+
+  Profile* off_the_record_profile =
+      profile.GetPrimaryOTRProfile(/*create_if_needed=*/true);
+  EXPECT_NE(GetLibraryProviderForBrowserContext(off_the_record_profile),
+            provider);
+  EXPECT_EQ(GetLibraryProviderForBrowserContext(off_the_record_profile),
+            ScreenAILibraryProviderImpl::GetForBrowserContext(
+                off_the_record_profile));
 }
 
 }  // namespace screen_ai

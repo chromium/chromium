@@ -5,11 +5,20 @@
 #include "chrome/browser/screen_ai/ocr_service_handler_factory.h"
 
 #include "chrome/browser/screen_ai/ocr_service_handler.h"
+#include "chrome/browser/screen_ai/screen_ai_library_provider.h"
 #include "chrome/test/base/testing_profile.h"
 #include "content/public/test/browser_task_environment.h"
 #include "testing/gtest/include/gtest/gtest.h"
 
 namespace screen_ai {
+
+namespace {
+
+ScreenAILibraryProvider* GetNoLibraryProvider(content::BrowserContext*) {
+  return nullptr;
+}
+
+}  // namespace
 
 class OcrServiceHandlerFactoryTest : public testing::Test {
  protected:
@@ -26,6 +35,22 @@ TEST_F(OcrServiceHandlerFactoryTest, OneHandlerForProfile) {
 
 TEST_F(OcrServiceHandlerFactoryTest, NoHandlerWithoutBrowserContext) {
   EXPECT_FALSE(OcrServiceHandlerFactory::GetForBrowserContext(nullptr));
+}
+
+TEST_F(OcrServiceHandlerFactoryTest, OwnHandlerForOffTheRecordProfile) {
+  OcrServiceHandler* off_the_record_handler =
+      OcrServiceHandlerFactory::GetForBrowserContext(
+          profile_.GetPrimaryOTRProfile(/*create_if_needed=*/true));
+  EXPECT_TRUE(off_the_record_handler);
+  EXPECT_NE(off_the_record_handler,
+            OcrServiceHandlerFactory::GetForBrowserContext(&profile_));
+}
+
+// Some browser contexts have no library provider, like the System profile.
+// They get no handler.
+TEST_F(OcrServiceHandlerFactoryTest, NoHandlerWithoutLibraryProvider) {
+  ScopedLibraryProviderGetterForTesting getter(&GetNoLibraryProvider);
+  EXPECT_FALSE(OcrServiceHandlerFactory::GetForBrowserContext(&profile_));
 }
 
 }  // namespace screen_ai

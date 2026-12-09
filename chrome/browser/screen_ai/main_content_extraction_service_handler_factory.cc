@@ -8,9 +8,9 @@
 
 #include "base/no_destructor.h"
 #include "base/types/pass_key.h"
-#include "chrome/browser/profiles/profile_selections.h"
 #include "chrome/browser/screen_ai/main_content_extraction_service_handler.h"
-#include "chrome/browser/screen_ai/screen_ai_library_provider_impl.h"
+#include "chrome/browser/screen_ai/screen_ai_library_provider.h"
+#include "components/keyed_service/content/browser_context_dependency_manager.h"
 #include "content/public/browser/browser_context.h"
 
 namespace screen_ai {
@@ -36,27 +36,27 @@ MainContentExtractionServiceHandlerFactory::GetInstance() {
 
 MainContentExtractionServiceHandlerFactory::
     MainContentExtractionServiceHandlerFactory()
-    : ProfileKeyedServiceFactory(
+    : BrowserContextKeyedServiceFactory(
           "MainContentExtractionServiceHandler",
-          ProfileSelections::Builder()
-              .WithRegular(ProfileSelection::kOwnInstance)
-              // TODO(crbug.com/40257657): Check if this service is needed in
-              // Guest mode.
-              .WithGuest(ProfileSelection::kOwnInstance)
-              // TODO(crbug.com/41488885): Check if this service is needed for
-              // Ash Internals.
-              .WithAshInternals(ProfileSelection::kOwnInstance)
-              .Build()) {}
+          BrowserContextDependencyManager::GetInstance()) {}
 
 MainContentExtractionServiceHandlerFactory::
     ~MainContentExtractionServiceHandlerFactory() = default;
+
+content::BrowserContext*
+MainContentExtractionServiceHandlerFactory::GetBrowserContextToUse(
+    content::BrowserContext* context) const {
+  // Each browser context that has a library provider has its own handler, also
+  // an off-the-record one. Some have none, like the System profile.
+  return GetLibraryProviderForBrowserContext(context) ? context : nullptr;
+}
 
 std::unique_ptr<KeyedService> MainContentExtractionServiceHandlerFactory::
     BuildServiceInstanceForBrowserContext(
         content::BrowserContext* context) const {
   return std::make_unique<MainContentExtractionServiceHandler>(
       base::PassKey<MainContentExtractionServiceHandlerFactory>(),
-      ScreenAILibraryProviderImpl::GetForBrowserContext(context));
+      GetLibraryProviderForBrowserContext(context));
 }
 
 // static
