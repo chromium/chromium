@@ -58,6 +58,11 @@ class CORE_EXPORT FlexGapGeometry final : public GapGeometry {
   std::optional<wtf_size_t> StitchedRowGapCount(
       const PhysicalBoxFragment& box_fragment) const override;
 
+  wtf_size_t StitchedRowGapIndex(
+      const PhysicalBoxFragment& box_fragment,
+      wtf_size_t paint_order_gap_index,
+      std::optional<wtf_size_t> cross_gap_owner_index) const override;
+
   // Each cross gap belongs to the flex line that contains it.
   bool CrossGapsHaveOwners() const override { return true; }
 

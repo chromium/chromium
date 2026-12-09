@@ -46,7 +46,6 @@
 #include "third_party/blink/renderer/core/html/shadow/shadow_element_names.h"
 #include "third_party/blink/renderer/core/layout/absolute_utils.h"
 #include "third_party/blink/renderer/core/layout/forms/layout_text_control_inner_editor.h"
-#include "third_party/blink/renderer/core/layout/fragmentation_utils.h"
 #include "third_party/blink/renderer/core/layout/hit_test_location.h"
 #include "third_party/blink/renderer/core/layout/inline/inline_cursor.h"
 #include "third_party/blink/renderer/core/layout/inline/offset_mapping.h"
@@ -56,7 +55,6 @@
 #include "third_party/blink/renderer/core/layout/layout_result.h"
 #include "third_party/blink/renderer/core/layout/layout_view.h"
 #include "third_party/blink/renderer/core/layout/logical_box_fragment.h"
-#include "third_party/blink/renderer/core/layout/multicol_break_token_data.h"
 #include "third_party/blink/renderer/core/layout/physical_box_fragment.h"
 #include "third_party/blink/renderer/core/layout/shapes/shape_outside_info.h"
 #include "third_party/blink/renderer/core/layout/table/layout_table.h"
@@ -832,25 +830,6 @@ void LayoutBlockFlow::InvalidateDisplayItemClients(
       break;
     }
   }
-}
-
-wtf_size_t LayoutBlockFlow::StitchedRowGapIndex(
-    const PhysicalBoxFragment& fragment,
-    wtf_size_t gap_index,
-    std::optional<wtf_size_t>) const {
-  NOT_DESTROYED();
-  if (!IsMulticolContainer()) {
-    return gap_index;
-  }
-
-  if (const BlockBreakToken* previous_break_token =
-          FindPreviousBreakToken(fragment)) {
-    if (const auto* data = DynamicTo<MulticolBreakTokenData>(
-            previous_break_token->TokenData())) {
-      return data->GetFirstUnprocessedRowGapIndex() + gap_index;
-    }
-  }
-  return gap_index;
 }
 
 }  // namespace blink

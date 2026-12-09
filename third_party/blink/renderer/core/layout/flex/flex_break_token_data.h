@@ -18,6 +18,10 @@ struct FlexGapBreakTokenData {
   // Represents row gaps within a single fragment, used for determining the
   // unfragmented (stitched) gap decorations pattern.
   struct FlexRowGapBreakTokenData {
+    wtf_size_t NextRowGapIndex() const {
+      return first_row_gap_index + row_gap_count;
+    }
+
     wtf_size_t first_row_gap_index;
     // Number of row gaps in this fragment, including gaps suppressed due to
     // fragmentation.

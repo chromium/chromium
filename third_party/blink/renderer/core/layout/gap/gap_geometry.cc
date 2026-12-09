@@ -124,18 +124,23 @@ GapGeometry::DecorationValueCursor::AdvanceToGap(wtf_size_t gap_index) {
     gap_geometry_.AdvanceCrossGapOwnerCursor(gap_index,
                                              *cross_gap_owner_index_);
   }
-  wtf_size_t stitched_gap_index = paint_order_gap_index_++;
-  if (fragment_to_stitch_) {
-    // The owner tells column flex which line's starting row gap index to use.
-    // TODO(javiercon): Move `StitchedRowGapIndex()` from `LayoutObject` to the
-    // `GapGeometry` subclasses that implement `StitchedRowGapCount()`.
-    stitched_gap_index =
-        fragment_to_stitch_->GetLayoutObject()->StitchedRowGapIndex(
-            *fragment_to_stitch_, stitched_gap_index, cross_gap_owner_index_);
-  }
+  const wtf_size_t paint_order_gap_index = paint_order_gap_index_++;
+  // The owner tells column flex which line's starting row gap index to use.
+  const wtf_size_t stitched_gap_index =
+      fragment_to_stitch_ ? gap_geometry_.StitchedRowGapIndex(
+                                *fragment_to_stitch_, paint_order_gap_index,
+                                cross_gap_owner_index_)
+                          : paint_order_gap_index;
   return gap_geometry_.DecorationValueAssignmentForGap(
       track_direction_, gap_index, stitched_gap_index, gap_slot_count_,
       cross_gap_owner_index_);
+}
+
+wtf_size_t GapGeometry::StitchedRowGapIndex(
+    const PhysicalBoxFragment& box_fragment,
+    wtf_size_t paint_order_gap_index,
+    std::optional<wtf_size_t> cross_gap_owner_index) const {
+  NOTREACHED();
 }
 
 GapGeometry::DecorationValueAssignment

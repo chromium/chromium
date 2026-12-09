@@ -548,6 +548,11 @@ class CORE_EXPORT GapGeometry : public GarbageCollected<GapGeometry> {
       GapSegmentStateCursor& cursor,
       Vector<GapIntersection>& intersections) const;
 
+  // Returns one flex line's or grid lane's range in this geometry's flattened
+  // `CrossGap` list. `owner_index` identifies the main gap after the owner, or
+  // `main_gaps_.size()` for the trailing owner.
+  GapIndexRange CrossGapRangeForOwner(wtf_size_t owner_index) const;
+
   // Each `column-rule-*` and `row-rule-*` property can hold a list of values.
   // Layout assigns these values to the cross gaps of the whole container, one
   // value per cross gap, in placement order. We call this order the assignment
@@ -602,11 +607,22 @@ class CORE_EXPORT GapGeometry : public GarbageCollected<GapGeometry> {
   // Returns the number of row gap slots across all fragments. A gap suppressed
   // at a break still takes a slot, so later gaps keep their assigned values.
   // Returns `std::nullopt` if this container does not fragment row gaps.
-  // `box_fragment` must be part of a fragmented box.
+  // `box_fragment` must be part of a fragmented box. Subclasses that return a
+  // count must also override `StitchedRowGapIndex()`.
   virtual std::optional<wtf_size_t> StitchedRowGapCount(
       const PhysicalBoxFragment& box_fragment) const {
     return std::nullopt;
   }
+
+  // Converts a fragment-relative paint-order row-gap index (excluding
+  // non-paintable gaps) to its index across the whole container. Called only
+  // when `StitchedRowGapCount()` returns a count. `box_fragment` must be part
+  // of a fragmented box. `cross_gap_owner_index` identifies the owning flex
+  // line for column flex.
+  virtual wtf_size_t StitchedRowGapIndex(
+      const PhysicalBoxFragment& box_fragment,
+      wtf_size_t paint_order_gap_index,
+      std::optional<wtf_size_t> cross_gap_owner_index) const;
 
   // Returns whether each cross gap belongs to an owner (such as a flex line or
   // grid lane). Grid and multicol cross gaps cross the whole container, so they
@@ -706,11 +722,6 @@ class CORE_EXPORT GapGeometry : public GarbageCollected<GapGeometry> {
   wtf_size_t DecorationValueIndexForReversedMainGap(
       wtf_size_t stitched_gap_index,
       wtf_size_t gap_slot_count) const;
-
-  // Returns one flex line's or grid lane's range in this geometry's flattened
-  // `CrossGap` list. `owner_index` identifies the main gap after the owner, or
-  // `main_gaps_.size()` for the trailing owner.
-  GapIndexRange CrossGapRangeForOwner(wtf_size_t owner_index) const;
 
   // Fills `intersections` for a main gap at `gap_index`. The list includes:
   // - container content start

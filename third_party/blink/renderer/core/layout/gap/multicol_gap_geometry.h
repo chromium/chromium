@@ -26,6 +26,11 @@ class CORE_EXPORT MulticolGapGeometry final : public GapGeometry {
   std::optional<wtf_size_t> StitchedRowGapCount(
       const PhysicalBoxFragment& box_fragment) const override;
 
+  wtf_size_t StitchedRowGapIndex(
+      const PhysicalBoxFragment& box_fragment,
+      wtf_size_t paint_order_gap_index,
+      std::optional<wtf_size_t> cross_gap_owner_index) const override;
+
   // Fills `intersections` for a multicol main gap. Columns align, so every main
   // gap intersects every cross gap, and `gap_index` is not used. The base class
   // skips spanner main gaps before it calls this method.
