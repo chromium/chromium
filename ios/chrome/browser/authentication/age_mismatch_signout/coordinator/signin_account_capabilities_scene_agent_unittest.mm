@@ -4,12 +4,15 @@
 
 #import "ios/chrome/browser/authentication/age_mismatch_signout/coordinator/signin_account_capabilities_scene_agent.h"
 
+#import <UIKit/UIKit.h>
+
 #import "base/functional/callback_helpers.h"
 #import "base/memory/raw_ptr.h"
 #import "base/run_loop.h"
 #import "base/strings/sys_string_conversions.h"
 #import "base/test/ios/wait_util.h"
 #import "base/test/metrics/histogram_tester.h"
+#import "base/time/time.h"
 #import "components/prefs/pref_service.h"
 #import "components/signin/public/base/signin_metrics.h"
 #import "components/signin/public/identity_manager/account_capabilities.h"
@@ -19,12 +22,15 @@
 #import "ios/chrome/app/profile/profile_state.h"
 #import "ios/chrome/app/profile/profile_state_test_utils.h"
 #import "ios/chrome/browser/authentication/age_mismatch_signout/coordinator/age_mismatch_signout_coordinator.h"
+#import "ios/chrome/browser/authentication/age_mismatch_signout/ui/age_mismatch_signout_view_controller.h"
 #import "ios/chrome/browser/shared/coordinator/layout_guide/layout_guide_scene_agent.h"
 #import "ios/chrome/browser/shared/coordinator/scene/scene_state.h"
 #import "ios/chrome/browser/shared/coordinator/scene/scene_ui_provider.h"
 #import "ios/chrome/browser/shared/coordinator/scene/test/fake_scene_state.h"
 #import "ios/chrome/browser/shared/model/application_context/application_context.h"
 #import "ios/chrome/browser/shared/model/browser/browser.h"
+#import "ios/chrome/browser/shared/model/browser/browser_list.h"
+#import "ios/chrome/browser/shared/model/browser/browser_list_factory.h"
 #import "ios/chrome/browser/shared/model/browser/browser_provider_interface.h"
 #import "ios/chrome/browser/shared/model/prefs/pref_names.h"
 #import "ios/chrome/browser/shared/model/profile/test/test_profile_ios.h"
@@ -43,6 +49,7 @@
 #import "ios/chrome/browser/signin/model/system_identity.h"
 #import "ios/chrome/browser/sync/model/sync_service_factory.h"
 #import "ios/chrome/test/ios_chrome_scoped_testing_local_state.h"
+#import "ios/chrome/test/scoped_key_window.h"
 #import "ios/chrome/test/testing_application_context.h"
 #import "ios/web/public/test/web_task_environment.h"
 #import "testing/platform_test.h"
@@ -72,14 +79,23 @@ class SigninAccountCapabilitiesSceneAgentTest : public PlatformTest {
                            BuildIdentityManagerForTests));
     profile_ = profile_manager_.AddProfileWithBuilder(std::move(builder));
 
-    app_state_ = OCMClassMock([AppState class]);
+    app_state_ = [[AppState alloc] initWithStartupInformation:nil];
+
+    base_view_controller_ = [[UIViewController alloc] init];
+    [scoped_key_window_.Get() setRootViewController:base_view_controller_];
 
     scene_state_ = [[FakeSceneState alloc] initWithProfile:profile_.get()];
+    // `MultiProfileSignOutForProfile` looks up the trigger scene in
+    // `BrowserList` by `sceneSessionID` before invoking sign-out completion.
+    scene_state_.sceneSessionID = "test-scene-session-id";
+    BrowserListFactory::GetForProfile(profile_.get())->AddBrowser(browser());
     LayoutGuideSceneAgent* layout_guide_scene_agent =
         [[LayoutGuideSceneAgent alloc] init];
     [scene_state_ addAgent:layout_guide_scene_agent];
 
     scene_ui_provider_ = OCMProtocolMock(@protocol(SceneUIProvider));
+    OCMStub([scene_ui_provider_ activeViewController])
+        .andReturn(base_view_controller_);
 
     profile_state_ = [[ProfileState alloc] initWithAppState:app_state_];
     profile_state_.profile = profile_.get();
@@ -88,15 +104,34 @@ class SigninAccountCapabilitiesSceneAgentTest : public PlatformTest {
 
     agent_ = [[SigninAccountCapabilitiesSceneAgent alloc]
         initWithSceneUIProvider:scene_ui_provider_];
-    agent_.sceneState = scene_state_;
+    [scene_state_ addAgent:agent_];
   }
 
   ~SigninAccountCapabilitiesSceneAgentTest() override {
     @autoreleasepool {
       [agent_ sceneStateDidDisableUI:scene_state_];
+      // UIKit ignores dismiss requests while a transition is in flight, so let
+      // any prompt presentation or dismissal finish before cleaning up.
+      UIViewController* base_view_controller = base_view_controller_;
+      EXPECT_TRUE(base::test::ios::WaitUntilConditionOrTimeout(
+          base::test::ios::kWaitForUIElementTimeout, true, ^bool {
+            UIViewController* presented =
+                base_view_controller.presentedViewController;
+            return !presented ||
+                   (!presented.beingPresented && !presented.beingDismissed);
+          }));
+      if (base_view_controller.presentedViewController) {
+        [base_view_controller dismissViewControllerAnimated:NO completion:nil];
+      }
+      [scoped_key_window_.Get() setRootViewController:nil];
+      BrowserListFactory::GetForProfile(profile_.get())
+          ->RemoveBrowser(browser());
       [scene_state_ shutdown];
+      base_view_controller_ = nil;
       scene_state_ = nil;
       profile_state_ = nil;
+      app_state_ = nil;
+      agent_ = nil;
     }
   }
 
@@ -161,10 +196,24 @@ class SigninAccountCapabilitiesSceneAgentTest : public PlatformTest {
     return scene_state_.browserProviderInterface.currentBrowser;
   }
 
+  bool WaitForAgeMismatchPromptPresented() {
+    UIViewController* base_view_controller = base_view_controller_;
+    return base::test::ios::WaitUntilConditionOrTimeout(
+        base::test::ios::kWaitForUIElementTimeout, true, ^bool {
+          UIViewController* presented =
+              base_view_controller.presentedViewController;
+          return [presented
+                     isKindOfClass:[AgeMismatchSignoutViewController class]] &&
+                 !presented.beingPresented;
+        });
+  }
+
  protected:
   web::WebTaskEnvironment task_environment_{
       web::WebTaskEnvironment::MainThreadType::IO};
   IOSChromeScopedTestingLocalState scoped_testing_local_state_;
+  ScopedKeyWindow scoped_key_window_;
+  UIViewController* base_view_controller_;
   TestProfileManagerIOS profile_manager_;
   raw_ptr<TestProfileIOS> profile_;
   id<SceneUIProvider> scene_ui_provider_;
@@ -246,11 +295,7 @@ TEST_F(SigninAccountCapabilitiesSceneAgentTest,
       AuthenticationServiceFactory::GetForProfile(profile_.get());
   EXPECT_FALSE(authentication_service->HasPrimaryIdentity());
 
-  // Wait for the sign-out completion block to finish.
-  base::RunLoop run_loop;
-  task_environment_.GetMainThreadTaskRunner()->PostTask(FROM_HERE,
-                                                        run_loop.QuitClosure());
-  run_loop.Run();
+  EXPECT_TRUE(WaitForAgeMismatchPromptPresented());
 }
 
 // Tests that the agent signs out the account if the `CanSignInToChrome`
@@ -286,11 +331,7 @@ TEST_F(SigninAccountCapabilitiesSceneAgentTest,
       AuthenticationServiceFactory::GetForProfile(profile_.get());
   EXPECT_FALSE(authentication_service->HasPrimaryIdentity());
 
-  // Wait for the sign-out completion block to finish.
-  base::RunLoop run_loop;
-  task_environment_.GetMainThreadTaskRunner()->PostTask(FROM_HERE,
-                                                        run_loop.QuitClosure());
-  run_loop.Run();
+  EXPECT_TRUE(WaitForAgeMismatchPromptPresented());
 }
 
 // Tests that isSignoutInProgress returns YES during sign-out and while the
@@ -328,17 +369,12 @@ TEST_F(SigninAccountCapabilitiesSceneAgentTest,
   EXPECT_TRUE(
       localState->GetTime(prefs::kAgeMismatchSignoutTimestamp).is_null());
 
-  id coordinator_mock = OCMClassMock([AgeMismatchSignoutCoordinator class]);
-  OCMStub([(AgeMismatchSignoutCoordinator*)coordinator_mock start]);
-
   [agent_
       ageMismatchSignOutDoneFromIdentity:[FakeSystemIdentity fakeIdentity1]];
 
   base::Time signoutTime =
       localState->GetTime(prefs::kAgeMismatchSignoutTimestamp);
   EXPECT_FALSE(signoutTime.is_null());
-
-  [agent_ setValue:nil forKey:@"ageMismatchSignoutCoordinator"];
 
   base::Time pastTime = signoutTime - base::Hours(2);
   localState->SetTime(prefs::kAgeMismatchSignoutTimestamp, pastTime);
