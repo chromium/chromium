@@ -214,14 +214,35 @@ public class HomeModulesUtils {
     }
 
     /**
+     * Returns whether the NTPCardsVisible enterprise policy sets whether the cards in the magic
+     * stack are shown.
+     *
+     * @param prefService The {@link PrefService} of the profile of the magic stack.
+     */
+    public static boolean areCardsManagedByPolicy(PrefService prefService) {
+        return prefService.isManagedPreference(Pref.NTP_MODULES_VISIBLE);
+    }
+
+    /**
      * Returns whether the NTPCardsVisible enterprise policy disables all the cards in the magic
-     * stack. When the policy enables the cards, users can still turn them off.
+     * stack.
      *
      * @param prefService The {@link PrefService} of the profile of the magic stack.
      */
     public static boolean areCardsDisabledByPolicy(PrefService prefService) {
-        return prefService.isManagedPreference(Pref.NTP_MODULES_VISIBLE)
+        return areCardsManagedByPolicy(prefService)
                 && !prefService.getBoolean(Pref.NTP_MODULES_VISIBLE);
+    }
+
+    /**
+     * Returns whether the NTPCardsVisible enterprise policy enables all the cards in the magic
+     * stack, so users can't turn off the cards or any card.
+     *
+     * @param prefService The {@link PrefService} of the profile of the magic stack.
+     */
+    public static boolean areCardsEnabledByPolicy(PrefService prefService) {
+        return areCardsManagedByPolicy(prefService)
+                && prefService.getBoolean(Pref.NTP_MODULES_VISIBLE);
     }
 
     /**

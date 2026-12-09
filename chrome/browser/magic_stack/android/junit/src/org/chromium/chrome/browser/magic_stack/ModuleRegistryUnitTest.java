@@ -168,18 +168,29 @@ public class ModuleRegistryUnitTest {
     }
 
     @Test
-    public void testGetEnabledModuleSet_cardsVisibleByPolicy() {
+    public void testGetEnabledModuleSet_cardsTurnedOffByUser() {
         registerModuleWithEligibility(ModuleType.SINGLE_TAB, true);
-        when(mPrefService.isManagedPreference(Pref.NTP_MODULES_VISIBLE)).thenReturn(true);
+        // The policy is unset, and the pref has its default value.
         when(mPrefService.getBoolean(Pref.NTP_MODULES_VISIBLE)).thenReturn(true);
-        assertEquals(
-                Set.of(ModuleType.SINGLE_TAB),
-                mModuleRegistry.getEnabledModuleSet(mProfile, mHomeModulesConfigManager));
 
-        // Users can still turn off the cards when the policy enables them.
         mHomeModulesConfigManager.setPrefAllCardsEnabled(false);
         assertTrue(
                 mModuleRegistry.getEnabledModuleSet(mProfile, mHomeModulesConfigManager).isEmpty());
+    }
+
+    @Test
+    public void testGetEnabledModuleSet_cardsEnabledByPolicy() {
+        registerModuleWithEligibility(ModuleType.SINGLE_TAB, true);
+        registerModuleWithEligibility(ModuleType.PRICE_CHANGE, false);
+        when(mPrefService.isManagedPreference(Pref.NTP_MODULES_VISIBLE)).thenReturn(true);
+        when(mPrefService.getBoolean(Pref.NTP_MODULES_VISIBLE)).thenReturn(true);
+
+        // All the eligible modules are enabled, even though the user turned off the cards.
+        mHomeModulesConfigManager.setPrefAllCardsEnabled(false);
+        mHomeModulesConfigManager.setPrefModuleTypeEnabled(ModuleType.SINGLE_TAB, false);
+        assertEquals(
+                Set.of(ModuleType.SINGLE_TAB),
+                mModuleRegistry.getEnabledModuleSet(mProfile, mHomeModulesConfigManager));
     }
 
     @Test

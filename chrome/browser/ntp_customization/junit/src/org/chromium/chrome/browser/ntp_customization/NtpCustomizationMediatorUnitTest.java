@@ -330,7 +330,7 @@ public class NtpCustomizationMediatorUnitTest {
         observer.onPreferenceChange();
         verify(mBottomSheetController, never()).hideContent(any(), anyBoolean());
 
-        // The policy stops disabling the cards after the NTP cards bottom sheet is created.
+        // The policy starts enabling the cards after the NTP cards bottom sheet is created.
         mMediator.registerBottomSheetLayout(BottomSheetType.NTP_CARDS);
         when(mPrefService.getBoolean(Pref.NTP_MODULES_VISIBLE)).thenReturn(true);
         observer.onPreferenceChange();
@@ -352,6 +352,17 @@ public class NtpCustomizationMediatorUnitTest {
         when(mPrefService.isManagedPreference(Pref.NTP_MODULES_VISIBLE)).thenReturn(false);
         observer.onPreferenceChange();
         verify(mBottomSheetController).hideContent(eq(mBottomSheetContent), eq(true));
+
+        // The policy starts enabling the cards, and then stops enabling them.
+        clearInvocations(mBottomSheetController);
+        mMediator.setCurrentBottomSheetForTesting(BottomSheetType.NTP_CARDS);
+        when(mPrefService.isManagedPreference(Pref.NTP_MODULES_VISIBLE)).thenReturn(true);
+        when(mPrefService.getBoolean(Pref.NTP_MODULES_VISIBLE)).thenReturn(true);
+        observer.onPreferenceChange();
+        mMediator.setCurrentBottomSheetForTesting(BottomSheetType.NTP_CARDS);
+        when(mPrefService.isManagedPreference(Pref.NTP_MODULES_VISIBLE)).thenReturn(false);
+        observer.onPreferenceChange();
+        verify(mBottomSheetController, times(2)).hideContent(eq(mBottomSheetContent), eq(true));
 
         mMediator.destroy();
         verify(mPrefChangeRegistrar).destroy();

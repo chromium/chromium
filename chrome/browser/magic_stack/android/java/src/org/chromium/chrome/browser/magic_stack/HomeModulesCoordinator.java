@@ -98,7 +98,7 @@ public class HomeModulesCoordinator implements ModuleDelegate, OnViewCreatedCall
 
                     @Override
                     public void allCardsConfigChanged(boolean isEnabled) {
-                        mRecyclerView.setVisibility(isEnabled ? View.VISIBLE : View.GONE);
+                        HomeModulesCoordinator.this.allCardsConfigChanged(isEnabled);
                     }
                 };
         mHomeModulesConfigManager.addListener(mHomeModulesStateListener);
@@ -279,8 +279,17 @@ public class HomeModulesCoordinator implements ModuleDelegate, OnViewCreatedCall
         return callback;
     }
 
+    /** Reacts when all the home modules are turned on or off. */
+    private void allCardsConfigChanged(boolean isEnabled) {
+        if (areCardsManagedByPolicy()) return;
+
+        mRecyclerView.setVisibility(isEnabled ? View.VISIBLE : View.GONE);
+    }
+
     /** Reacts when the home modules' specific module type is disabled or enabled. */
     void onModuleConfigChanged(@ModuleType int moduleType, boolean isEnabled) {
+        if (areCardsManagedByPolicy()) return;
+
         // Updates the enabled module list.
         mMediator.onModuleConfigChanged(moduleType, isEnabled);
 
@@ -298,6 +307,17 @@ public class HomeModulesCoordinator implements ModuleDelegate, OnViewCreatedCall
                 }
             }
         }
+    }
+
+    // TODO(b/582312549): Remove this method once CrossDeviceSettingImporter supports the
+    // NTPCardsVisible policy.
+    /**
+     * Returns whether the NTPCardsVisible policy manages the cards, in which case the user's card
+     * prefs don't apply, e.g. when they're changed by Synced Set Up. When the policy is removed,
+     * the user's prefs apply once the NTP is recreated.
+     */
+    private boolean areCardsManagedByPolicy() {
+        return HomeModulesUtils.areCardsManagedByPolicy(UserPrefs.get(mProfile));
     }
 
     /** Hides the magic stack when the NTPCardsVisible policy disables the cards. */

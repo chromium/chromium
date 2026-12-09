@@ -84,24 +84,28 @@ public class NtpCardsBottomSheetViewBinderUnitTest {
     }
 
     @Test
-    public void testBindAreCardSwitchesEnabled() {
-        mPropertyModel.set(NtpCustomizationViewProperties.ARE_CARD_SWITCHES_ENABLED, true);
+    public void testBindIsAllCardsSwitchChecked() {
+        mPropertyModel.set(NtpCustomizationViewProperties.IS_ALL_CARDS_SWITCH_CHECKED, true);
         assertTrue(mAllCardsSwitch.isChecked());
         assertTrue(mMaterialSwitch.isEnabled());
 
-        mPropertyModel.set(NtpCustomizationViewProperties.ARE_CARD_SWITCHES_ENABLED, false);
+        mPropertyModel.set(NtpCustomizationViewProperties.IS_ALL_CARDS_SWITCH_CHECKED, false);
         assertFalse(mAllCardsSwitch.isChecked());
         assertFalse(mMaterialSwitch.isEnabled());
     }
 
     @Test
-    public void testBindAreCardsDisabledByPolicy() {
-        mPropertyModel.set(NtpCustomizationViewProperties.ARE_CARDS_DISABLED_BY_POLICY, true);
+    public void testBindAreCardsManagedByPolicy() {
+        mPropertyModel.set(NtpCustomizationViewProperties.IS_ALL_CARDS_SWITCH_CHECKED, true);
+        mPropertyModel.set(NtpCustomizationViewProperties.ARE_CARDS_MANAGED_BY_POLICY, true);
+        assertTrue(mAllCardsSwitch.isChecked());
         assertFalse(mAllCardsSwitch.isEnabled());
+        assertFalse(mMaterialSwitch.isEnabled());
         assertEquals(View.VISIBLE, mManagedDisclaimer.getVisibility());
 
-        mPropertyModel.set(NtpCustomizationViewProperties.ARE_CARDS_DISABLED_BY_POLICY, false);
+        mPropertyModel.set(NtpCustomizationViewProperties.ARE_CARDS_MANAGED_BY_POLICY, false);
         assertTrue(mAllCardsSwitch.isEnabled());
+        assertTrue(mMaterialSwitch.isEnabled());
         assertEquals(View.GONE, mManagedDisclaimer.getVisibility());
     }
 }

@@ -39,6 +39,10 @@ import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.base.test.util.HistogramWatcher;
 import org.chromium.chrome.browser.magic_stack.HomeModulesContextMenuManager.ContextMenuItemId;
 import org.chromium.chrome.browser.magic_stack.ModuleDelegate.ModuleType;
+import org.chromium.chrome.browser.preferences.Pref;
+import org.chromium.chrome.browser.profiles.Profile;
+import org.chromium.components.prefs.PrefService;
+import org.chromium.components.user_prefs.UserPrefs;
 import org.chromium.ui.listmenu.BasicListMenu;
 import org.chromium.ui.widget.AnchoredPopupWindow;
 import org.chromium.ui.widget.AnchoredPopupWindow.VerticalOrientation;
@@ -53,6 +57,8 @@ public class HomeModulesContextMenuManagerUnitTest {
     private static final int MODULE_TYPE = ModuleType.PRICE_CHANGE;
     @Mock private ModuleProvider mModuleProvider;
     @Mock private ModuleDelegate mModuleDelegate;
+    @Mock private PrefService mPrefService;
+    @Mock private Profile mProfile;
     @Mock private AnchoredPopupWindow mPopupWindow;
     @Mock private Runnable mDismissPopupWindowRunnable;
     @Captor private ArgumentCaptor<AnchoredPopupWindow.LayoutObserver> mLayoutObserverCaptor;
@@ -68,6 +74,8 @@ public class HomeModulesContextMenuManagerUnitTest {
                         ApplicationProvider.getApplicationContext(),
                         R.style.Theme_BrowserUI_DayNight);
         mView = new View(mContext);
+        when(mModuleDelegate.getProfile()).thenReturn(mProfile);
+        UserPrefs.setPrefServiceForTesting(mProfile, mPrefService);
         mManager = new HomeModulesContextMenuManager(mModuleDelegate);
 
         when(mModuleProvider.getModuleContextMenuHideText(any(Context.class)))
@@ -201,19 +209,42 @@ public class HomeModulesContextMenuManagerUnitTest {
 
     @Test
     public void testShouldShowItem() {
+        // The policy is unset, and the pref has its default value.
+        when(mPrefService.getBoolean(Pref.NTP_MODULES_VISIBLE)).thenReturn(true);
+
         // Verifies that the "more settings" and "hide" menu items are default shown for all
         // modules.
         assertTrue(
                 mManager.shouldShowItem(
-                        ContextMenuItemId.SHOW_CUSTOMIZE_SETTINGS, mModuleProvider));
-        assertTrue(mManager.shouldShowItem(ContextMenuItemId.HIDE_MODULE, mModuleProvider));
+                        ContextMenuItemId.SHOW_CUSTOMIZE_SETTINGS,
+                        mModuleProvider,
+                        mModuleDelegate));
+        assertTrue(
+                mManager.shouldShowItem(
+                        ContextMenuItemId.HIDE_MODULE, mModuleProvider, mModuleDelegate));
 
         // Cases for a customized menu item.
         when(mModuleProvider.isContextMenuItemSupported(2)).thenReturn(false);
-        assertFalse(mManager.shouldShowItem(2, mModuleProvider));
+        assertFalse(mManager.shouldShowItem(2, mModuleProvider, mModuleDelegate));
 
         when(mModuleProvider.isContextMenuItemSupported(2)).thenReturn(true);
-        assertTrue(mManager.shouldShowItem(2, mModuleProvider));
+        assertTrue(mManager.shouldShowItem(2, mModuleProvider, mModuleDelegate));
+    }
+
+    @Test
+    public void testShouldShowItem_cardsEnabledByPolicy() {
+        when(mPrefService.isManagedPreference(Pref.NTP_MODULES_VISIBLE)).thenReturn(true);
+        when(mPrefService.getBoolean(Pref.NTP_MODULES_VISIBLE)).thenReturn(true);
+
+        // Users can't hide any card, but can still open the settings.
+        assertFalse(
+                mManager.shouldShowItem(
+                        ContextMenuItemId.HIDE_MODULE, mModuleProvider, mModuleDelegate));
+        assertTrue(
+                mManager.shouldShowItem(
+                        ContextMenuItemId.SHOW_CUSTOMIZE_SETTINGS,
+                        mModuleProvider,
+                        mModuleDelegate));
     }
 
     @Test

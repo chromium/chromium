@@ -85,24 +85,25 @@ public class NtpCustomizationViewProperties {
                     new PropertyModel.WritableObjectPropertyKey<>();
 
     /**
-     * Whether individual cards' switches should be enabled: true iff the "all NTP cards" switch is
-     * on and the cards aren't disabled by policy.
+     * Whether the "all NTP cards" switch is checked, which also enables the individual cards'
+     * switches unless the cards are managed by policy. When they are, the switches show the policy
+     * value.
      */
-    public static final PropertyModel.WritableBooleanPropertyKey ARE_CARD_SWITCHES_ENABLED =
+    public static final PropertyModel.WritableBooleanPropertyKey IS_ALL_CARDS_SWITCH_CHECKED =
             new PropertyModel.WritableBooleanPropertyKey();
 
     /**
-     * Whether the NTP cards are disabled by enterprise policy, which greys out all switches and
+     * Whether the NTP cards are managed by enterprise policy, which greys out all switches and
      * shows the managed disclaimer.
      */
-    public static final PropertyModel.WritableBooleanPropertyKey ARE_CARDS_DISABLED_BY_POLICY =
+    public static final PropertyModel.WritableBooleanPropertyKey ARE_CARDS_MANAGED_BY_POLICY =
             new PropertyModel.WritableBooleanPropertyKey();
 
     public static final PropertyKey[] NTP_CARD_SETTINGS_KEYS =
             new PropertyKey[] {
                 ALL_NTP_CARDS_SWITCH_ON_CHECKED_CHANGE_LISTENER,
-                ARE_CARD_SWITCHES_ENABLED,
-                ARE_CARDS_DISABLED_BY_POLICY,
+                IS_ALL_CARDS_SWITCH_CHECKED,
+                ARE_CARDS_MANAGED_BY_POLICY,
             };
 
     // Properties specifically for the feed settings bottom sheet:

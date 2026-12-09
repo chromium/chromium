@@ -272,11 +272,11 @@ public class NtpCardsMediatorUnitTest {
         reset(mNtpCardsPropertyModel);
         mNtpCardsMediator.onAllCardsConfigChanged(true);
         verify(mNtpCardsPropertyModel)
-                .set(eq(NtpCustomizationViewProperties.ARE_CARD_SWITCHES_ENABLED), eq(true));
+                .set(eq(NtpCustomizationViewProperties.IS_ALL_CARDS_SWITCH_CHECKED), eq(true));
 
         mNtpCardsMediator.onAllCardsConfigChanged(false);
         verify(mNtpCardsPropertyModel)
-                .set(eq(NtpCustomizationViewProperties.ARE_CARD_SWITCHES_ENABLED), eq(false));
+                .set(eq(NtpCustomizationViewProperties.IS_ALL_CARDS_SWITCH_CHECKED), eq(false));
     }
 
     @Test
@@ -310,10 +310,23 @@ public class NtpCardsMediatorUnitTest {
 
     @Test
     public void testCardsDisabledByPolicy() {
+        testCardsManagedByPolicyImpl(/* areCardsEnabledByPolicy= */ false);
+    }
+
+    @Test
+    public void testCardsEnabledByPolicy() {
+        testCardsManagedByPolicyImpl(/* areCardsEnabledByPolicy= */ true);
+    }
+
+    private void testCardsManagedByPolicyImpl(boolean areCardsEnabledByPolicy) {
         when(mOriginalPrefService.isManagedPreference(Pref.NTP_MODULES_VISIBLE)).thenReturn(true);
-        when(mOriginalPrefService.getBoolean(Pref.NTP_MODULES_VISIBLE)).thenReturn(false);
-        when(mHomeModulesConfigManager.getPrefAllCardsEnabled()).thenReturn(true);
-        when(mHomeModulesConfigManager.getPrefModuleTypeEnabled(SINGLE_TAB)).thenReturn(true);
+        when(mOriginalPrefService.getBoolean(Pref.NTP_MODULES_VISIBLE))
+                .thenReturn(areCardsEnabledByPolicy);
+        // The user's own prefs are the opposite of the policy value.
+        when(mHomeModulesConfigManager.getPrefAllCardsEnabled())
+                .thenReturn(!areCardsEnabledByPolicy);
+        when(mHomeModulesConfigManager.getPrefModuleTypeEnabled(SINGLE_TAB))
+                .thenReturn(!areCardsEnabledByPolicy);
         PropertyModel ntpCardsPropertyModel =
                 new PropertyModel(NtpCustomizationViewProperties.NTP_CARD_SETTINGS_KEYS);
 
@@ -327,18 +340,23 @@ public class NtpCardsMediatorUnitTest {
                         mModuleRegistry,
                         mHomeModulesConfigManager);
 
-        // All switches are off and greyed out, even though the user's prefs are on.
+        // All switches show the policy value.
         assertTrue(
                 ntpCardsPropertyModel.get(
-                        NtpCustomizationViewProperties.ARE_CARDS_DISABLED_BY_POLICY));
-        assertFalse(
+                        NtpCustomizationViewProperties.ARE_CARDS_MANAGED_BY_POLICY));
+        assertEquals(
+                areCardsEnabledByPolicy,
                 ntpCardsPropertyModel.get(
-                        NtpCustomizationViewProperties.ARE_CARD_SWITCHES_ENABLED));
-        assertFalse(mediator.createListDelegate().isListItemChecked(SINGLE_TAB));
+                        NtpCustomizationViewProperties.IS_ALL_CARDS_SWITCH_CHECKED));
+        assertEquals(
+                areCardsEnabledByPolicy,
+                mediator.createListDelegate().isListItemChecked(SINGLE_TAB));
 
-        mediator.onAllCardsConfigChanged(true);
-        assertFalse(
+        // A change of the user's pref doesn't change the switches.
+        mediator.onAllCardsConfigChanged(!areCardsEnabledByPolicy);
+        assertEquals(
+                areCardsEnabledByPolicy,
                 ntpCardsPropertyModel.get(
-                        NtpCustomizationViewProperties.ARE_CARD_SWITCHES_ENABLED));
+                        NtpCustomizationViewProperties.IS_ALL_CARDS_SWITCH_CHECKED));
     }
 }

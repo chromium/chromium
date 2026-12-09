@@ -19,6 +19,7 @@ import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.components.browser_ui.widget.BrowserUiListMenuUtils;
 import org.chromium.components.browser_ui.widget.ListItemBuilder;
+import org.chromium.components.user_prefs.UserPrefs;
 import org.chromium.ui.listmenu.BasicListMenu;
 import org.chromium.ui.listmenu.ListMenu;
 import org.chromium.ui.listmenu.ListMenuItemProperties;
@@ -110,7 +111,7 @@ public class HomeModulesContextMenuManager {
         Context context = view.getContext();
 
         for (@ContextMenuItemId int itemId = 0; itemId < ContextMenuItemId.NUM_ENTRIES; itemId++) {
-            if (!shouldShowItem(itemId, moduleProvider)) continue;
+            if (!shouldShowItem(itemId, moduleProvider, moduleDelegate)) continue;
 
             if (itemId != ContextMenuItemId.HIDE_MODULE) {
                 itemList.add(
@@ -213,10 +214,16 @@ public class HomeModulesContextMenuManager {
 
     /** Returns whether to show a context menu item. */
     @VisibleForTesting
-    boolean shouldShowItem(@ContextMenuItemId int itemId, ModuleProvider moduleProvider) {
-        if (itemId == ContextMenuItemId.SHOW_CUSTOMIZE_SETTINGS
-                || itemId == ContextMenuItemId.HIDE_MODULE) {
-            return true;
+    boolean shouldShowItem(
+            @ContextMenuItemId int itemId,
+            ModuleProvider moduleProvider,
+            ModuleDelegate moduleDelegate) {
+        if (itemId == ContextMenuItemId.SHOW_CUSTOMIZE_SETTINGS) return true;
+
+        // Users can't hide any card when the cards are enabled by policy.
+        if (itemId == ContextMenuItemId.HIDE_MODULE) {
+            return !HomeModulesUtils.areCardsEnabledByPolicy(
+                    UserPrefs.get(moduleDelegate.getProfile()));
         }
 
         return moduleProvider.isContextMenuItemSupported(itemId);

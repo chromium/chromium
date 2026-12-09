@@ -92,12 +92,14 @@ public class NtpCustomizationMediator implements TemplateUrlServiceObserver {
     private final boolean mIsNtpCustomizationSyncEnabled;
     private final Runnable mShowMainBottomSheetRunnable;
     private final @Nullable Profile mProfile;
+    private final PrefService mPrefService;
     private final PrefChangeRegistrar mPrefChangeRegistrar;
 
     private @Nullable Integer mCurrentBottomSheet;
     private boolean mShouldRecreate;
     private @Nullable TemplateUrlService mTemplateUrlService;
     private boolean mIsDefaultSearchEngineGoogle;
+    private boolean mAreNtpCardsManagedByPolicy;
     private boolean mAreNtpCardsDisabledByPolicy;
     private static @Nullable PrefService sPrefServiceForTest;
     private static @Nullable PrefChangeRegistrar sPrefChangeRegistrarForTesting;
@@ -130,7 +132,9 @@ public class NtpCustomizationMediator implements TemplateUrlServiceObserver {
         mProfile = profile.getOriginalProfile();
         maybeRegisterTemplateUrlServiceObserver(mProfile);
 
-        mAreNtpCardsDisabledByPolicy = areNtpCardsDisabledByPolicy();
+        mPrefService = getPrefService();
+        mAreNtpCardsManagedByPolicy = HomeModulesUtils.areCardsManagedByPolicy(mPrefService);
+        mAreNtpCardsDisabledByPolicy = HomeModulesUtils.areCardsDisabledByPolicy(mPrefService);
         mPrefChangeRegistrar =
                 sPrefChangeRegistrarForTesting != null
                         ? sPrefChangeRegistrarForTesting
@@ -238,7 +242,7 @@ public class NtpCustomizationMediator implements TemplateUrlServiceObserver {
 
             // Updates the visibility status (on or off) of the feeds section in the main bottom
             // sheet.
-            updateFeedSectionSubtitle(getPrefService().getBoolean(Pref.ARTICLES_LIST_VISIBLE));
+            updateFeedSectionSubtitle(mPrefService.getBoolean(Pref.ARTICLES_LIST_VISIBLE));
 
             boolean isMvtVisible =
                     NtpCustomizationConfigManager.getInstance().getPrefIsMvtToggleOn();
@@ -409,7 +413,7 @@ public class NtpCustomizationMediator implements TemplateUrlServiceObserver {
 
     /** Returns the source id of the feed section subtitle. */
     private int getFeedSectionSubtitleId() {
-        return getPrefService().getBoolean(Pref.ARTICLES_LIST_VISIBLE)
+        return mPrefService.getBoolean(Pref.ARTICLES_LIST_VISIBLE)
                 ? R.string.text_on
                 : R.string.text_off;
     }
@@ -487,22 +491,25 @@ public class NtpCustomizationMediator implements TemplateUrlServiceObserver {
     }
 
     /**
-     * Closes the bottom sheet when the NTPCardsVisible policy starts or stops disabling the cards
-     * while the NTP cards bottom sheet has been created, so that it never shows a stale policy
-     * state. The NTP cards bottom sheet is created with the latest policy state otherwise.
+     * Closes the bottom sheet when the NTPCardsVisible policy starts or stops managing the cards,
+     * or changes whether it disables them, while the NTP cards bottom sheet has been created, so
+     * that it never shows a stale policy state. The NTP cards bottom sheet is created with the
+     * latest policy state otherwise.
      */
     private void onNtpCardsPolicyChanged() {
-        boolean areNtpCardsDisabledByPolicy = areNtpCardsDisabledByPolicy();
-        if (areNtpCardsDisabledByPolicy == mAreNtpCardsDisabledByPolicy) return;
+        boolean areNtpCardsManagedByPolicy = HomeModulesUtils.areCardsManagedByPolicy(mPrefService);
+        boolean areNtpCardsDisabledByPolicy =
+                HomeModulesUtils.areCardsDisabledByPolicy(mPrefService);
+        if (areNtpCardsManagedByPolicy == mAreNtpCardsManagedByPolicy
+                && areNtpCardsDisabledByPolicy == mAreNtpCardsDisabledByPolicy) {
+            return;
+        }
 
+        mAreNtpCardsManagedByPolicy = areNtpCardsManagedByPolicy;
         mAreNtpCardsDisabledByPolicy = areNtpCardsDisabledByPolicy;
         if (mCurrentBottomSheet == null || !mViewFlipperMap.containsKey(NTP_CARDS)) return;
 
         dismissBottomSheet(/* animate= */ true);
-    }
-
-    private boolean areNtpCardsDisabledByPolicy() {
-        return HomeModulesUtils.areCardsDisabledByPolicy(getPrefService());
     }
 
     private void maybeRegisterTemplateUrlServiceObserver(Profile profile) {

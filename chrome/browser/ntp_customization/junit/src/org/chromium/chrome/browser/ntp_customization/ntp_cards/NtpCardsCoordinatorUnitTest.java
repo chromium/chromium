@@ -139,9 +139,7 @@ public class NtpCardsCoordinatorUnitTest {
     }
 
     @Test
-    public void testCardsDisabledByPolicy() {
-        when(mPrefService.isManagedPreference(Pref.NTP_MODULES_VISIBLE)).thenReturn(true);
-        when(mPrefService.getBoolean(Pref.NTP_MODULES_VISIBLE)).thenReturn(false);
+    public void testSwitchesShowUserPrefs() {
         when(mHomeModulesConfigManager.getPrefAllCardsEnabled()).thenReturn(true);
         when(mHomeModulesConfigManager.getPrefModuleTypeEnabled(SINGLE_TAB)).thenReturn(true);
         when(mModuleRegistry.getModuleListShownInSettings(any())).thenReturn(List.of(SINGLE_TAB));
@@ -154,16 +152,57 @@ public class NtpCardsCoordinatorUnitTest {
 
         View view = coordinator.getViewForTesting();
         MaterialSwitchWithText allCardsSwitch = view.findViewById(R.id.cards_switch_button);
+        assertTrue(allCardsSwitch.isEnabled());
+        assertTrue(allCardsSwitch.isChecked());
+        ViewGroup ntpCardsList = view.findViewById(R.id.ntp_cards_container);
+        MaterialSwitchWithText singleTabSwitch =
+                (MaterialSwitchWithText) ntpCardsList.getChildAt(0);
+        assertTrue(singleTabSwitch.isEnabled());
+        assertTrue(singleTabSwitch.isChecked());
+        // Showing the user's prefs doesn't write them back.
+        verify(mHomeModulesConfigManager, never()).setPrefAllCardsEnabled(anyBoolean());
+    }
+
+    @Test
+    public void testCardsDisabledByPolicy() {
+        testCardsManagedByPolicyImpl(/* areCardsEnabledByPolicy= */ false);
+    }
+
+    @Test
+    public void testCardsEnabledByPolicy() {
+        testCardsManagedByPolicyImpl(/* areCardsEnabledByPolicy= */ true);
+    }
+
+    private void testCardsManagedByPolicyImpl(boolean areCardsEnabledByPolicy) {
+        when(mPrefService.isManagedPreference(Pref.NTP_MODULES_VISIBLE)).thenReturn(true);
+        when(mPrefService.getBoolean(Pref.NTP_MODULES_VISIBLE)).thenReturn(areCardsEnabledByPolicy);
+        // The user's own prefs are the opposite of the policy value.
+        when(mHomeModulesConfigManager.getPrefAllCardsEnabled())
+                .thenReturn(!areCardsEnabledByPolicy);
+        when(mHomeModulesConfigManager.getPrefModuleTypeEnabled(SINGLE_TAB))
+                .thenReturn(!areCardsEnabledByPolicy);
+        when(mModuleRegistry.getModuleListShownInSettings(any())).thenReturn(List.of(SINGLE_TAB));
+        NtpCardsCoordinator coordinator =
+                new NtpCardsCoordinator(
+                        mContext,
+                        mBottomSheetDelegate,
+                        ObservableSuppliers.createNonNull(mProfile),
+                        mModuleRegistry);
+
+        // All switches show the policy value and are greyed out.
+        View view = coordinator.getViewForTesting();
+        MaterialSwitchWithText allCardsSwitch = view.findViewById(R.id.cards_switch_button);
         assertFalse(allCardsSwitch.isEnabled());
-        assertFalse(allCardsSwitch.isChecked());
+        assertEquals(areCardsEnabledByPolicy, allCardsSwitch.isChecked());
         ViewGroup ntpCardsList = view.findViewById(R.id.ntp_cards_container);
         MaterialSwitchWithText singleTabSwitch =
                 (MaterialSwitchWithText) ntpCardsList.getChildAt(0);
         assertFalse(singleTabSwitch.isEnabled());
-        assertFalse(singleTabSwitch.isChecked());
+        assertEquals(areCardsEnabledByPolicy, singleTabSwitch.isChecked());
         assertEquals(
                 View.VISIBLE,
                 view.findViewById(R.id.cards_managed_disclaimer_text).getVisibility());
+        // The user's own prefs aren't changed.
         verify(mHomeModulesConfigManager, never()).setPrefAllCardsEnabled(anyBoolean());
         verify(mHomeModulesConfigManager, never()).setPrefModuleTypeEnabled(anyInt(), anyBoolean());
     }

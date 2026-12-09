@@ -150,4 +150,15 @@ public class MaterialSwitchWithTextListContainerViewUnitTest {
                     mContainerView.getChildAt(i).isEnabled());
         }
     }
+
+    @Test
+    public void testRenderAllListItemsKeepsDisabledState() {
+        mContainerView.setAllModuleSwitchesEnabled(false);
+        mContainerView.renderAllListItems(mDelegate);
+
+        assertEquals(mListContent.size(), mContainerView.getChildCount());
+        for (int i = 0; i < mContainerView.getChildCount(); i++) {
+            assertFalse(mContainerView.getChildAt(i).isEnabled());
+        }
+    }
 }

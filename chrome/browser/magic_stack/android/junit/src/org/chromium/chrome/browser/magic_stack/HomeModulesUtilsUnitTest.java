@@ -58,6 +58,29 @@ public class HomeModulesUtilsUnitTest {
         assertTrue(HomeModulesUtils.areCardsDisabledByPolicy(mPrefService));
     }
 
+    @Test
+    public void testAreCardsManagedByPolicy() {
+        // The policy is unset, and the pref has its default value.
+        when(mPrefService.getBoolean(Pref.NTP_MODULES_VISIBLE)).thenReturn(true);
+        assertFalse(HomeModulesUtils.areCardsManagedByPolicy(mPrefService));
+
+        when(mPrefService.isManagedPreference(Pref.NTP_MODULES_VISIBLE)).thenReturn(true);
+        assertTrue(HomeModulesUtils.areCardsManagedByPolicy(mPrefService));
+    }
+
+    @Test
+    public void testAreCardsEnabledByPolicy() {
+        // The policy is unset, and the pref has its default value.
+        when(mPrefService.getBoolean(Pref.NTP_MODULES_VISIBLE)).thenReturn(true);
+        assertFalse(HomeModulesUtils.areCardsEnabledByPolicy(mPrefService));
+
+        when(mPrefService.isManagedPreference(Pref.NTP_MODULES_VISIBLE)).thenReturn(true);
+        assertTrue(HomeModulesUtils.areCardsEnabledByPolicy(mPrefService));
+
+        when(mPrefService.getBoolean(Pref.NTP_MODULES_VISIBLE)).thenReturn(false);
+        assertFalse(HomeModulesUtils.areCardsEnabledByPolicy(mPrefService));
+    }
+
     private void verifyImpressionCountBeforeInteractionKeysDoNotExistInSharedPreference(
             @ModuleType int moduleType) {
         String moduleImpressionCountBeforeInteractionPreferenceKey =

@@ -14,6 +14,7 @@ import org.chromium.chrome.browser.lifecycle.LifecycleObserver;
 import org.chromium.chrome.browser.lifecycle.PauseResumeWithNativeObserver;
 import org.chromium.chrome.browser.magic_stack.ModuleDelegate.ModuleType;
 import org.chromium.chrome.browser.profiles.Profile;
+import org.chromium.components.prefs.PrefService;
 import org.chromium.components.user_prefs.UserPrefs;
 import org.chromium.ui.modelutil.SimpleRecyclerViewAdapter;
 
@@ -70,7 +71,8 @@ public class ModuleRegistry {
 
     /**
      * Returns the set which contains all the module types that are registered and enabled according
-     * to user preference and enterprise policy.
+     * to user preference and enterprise policy. When the policy enables the cards, all the eligible
+     * modules are enabled, whatever the user preference is.
      *
      * @param profile The profile of the magic stack, which is a regular profile.
      * @param homeModulesConfigManager The {@link HomeModulesConfigManager} of the profile.
@@ -79,15 +81,19 @@ public class ModuleRegistry {
     public Set<Integer> getEnabledModuleSet(
             Profile profile, HomeModulesConfigManager homeModulesConfigManager) {
         @ModuleType Set<Integer> enabledModuleList = new HashSet<>();
-        if (!homeModulesConfigManager.getPrefAllCardsEnabled()
-                || HomeModulesUtils.areCardsDisabledByPolicy(UserPrefs.get(profile))) {
+        PrefService prefService = UserPrefs.get(profile);
+        boolean areCardsEnabledByPolicy = HomeModulesUtils.areCardsEnabledByPolicy(prefService);
+        if (HomeModulesUtils.areCardsDisabledByPolicy(prefService)
+                || (!areCardsEnabledByPolicy
+                        && !homeModulesConfigManager.getPrefAllCardsEnabled())) {
             return enabledModuleList;
         }
 
         for (Entry<Integer, ModuleProviderBuilder> entry : mModuleBuildersMap.entrySet()) {
             ModuleProviderBuilder builder = entry.getValue();
             if (builder.isEligible(profile)
-                    && homeModulesConfigManager.getPrefModuleTypeEnabled(entry.getKey())) {
+                    && (areCardsEnabledByPolicy
+                            || homeModulesConfigManager.getPrefModuleTypeEnabled(entry.getKey()))) {
                 enabledModuleList.add(entry.getKey());
             }
         }

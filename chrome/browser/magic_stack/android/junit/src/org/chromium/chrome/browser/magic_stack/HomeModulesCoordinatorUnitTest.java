@@ -297,6 +297,36 @@ public class HomeModulesCoordinatorUnitTest {
     }
 
     @Test
+    public void testIgnoreUserPrefChangesWhenCardsEnabledByPolicy() {
+        testIgnoreUserPrefChangesWhenCardsManagedByPolicyImpl(/* areCardsEnabledByPolicy= */ true);
+    }
+
+    @Test
+    public void testIgnoreUserPrefChangesWhenCardsDisabledByPolicy() {
+        testIgnoreUserPrefChangesWhenCardsManagedByPolicyImpl(/* areCardsEnabledByPolicy= */ false);
+    }
+
+    private void testIgnoreUserPrefChangesWhenCardsManagedByPolicyImpl(
+            boolean areCardsEnabledByPolicy) {
+        when(mModuleDelegateHost.isHomeSurface()).thenReturn(true);
+        mCoordinator = createCoordinator();
+        verify(mHomeModulesConfigManager).addListener(mHomeModulesStateListener.capture());
+        Set<Integer> expectedModuleSet = Set.of(ModuleType.PRICE_CHANGE, ModuleType.SINGLE_TAB);
+        assertEquals(expectedModuleSet, mCoordinator.getFilteredEnabledModuleSetForTesting());
+
+        when(mPrefService.isManagedPreference(Pref.NTP_MODULES_VISIBLE)).thenReturn(true);
+        when(mPrefService.getBoolean(Pref.NTP_MODULES_VISIBLE)).thenReturn(areCardsEnabledByPolicy);
+        mHomeModulesStateListener.getValue().onModuleConfigChanged(ModuleType.PRICE_CHANGE, false);
+        assertEquals(expectedModuleSet, mCoordinator.getFilteredEnabledModuleSetForTesting());
+
+        // Turning all cards off or on shouldn't override the policy.
+        int policyVisibility = areCardsEnabledByPolicy ? View.VISIBLE : View.GONE;
+        mRecyclerView.setVisibility(policyVisibility);
+        mHomeModulesStateListener.getValue().allCardsConfigChanged(!areCardsEnabledByPolicy);
+        assertEquals(policyVisibility, mRecyclerView.getVisibility());
+    }
+
+    @Test
     @EnableFeatures({ChromeFeatureList.SEGMENTATION_PLATFORM_EPHEMERAL_CARD_RANKER})
     public void testOnModuleConfigChangedForEducationalTipModules() {
         assertFalse(DeviceFormFactor.isNonMultiDisplayContextOnTablet(mActivity));

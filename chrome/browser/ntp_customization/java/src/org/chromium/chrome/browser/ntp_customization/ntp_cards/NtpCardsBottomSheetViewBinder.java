@@ -5,8 +5,8 @@
 package org.chromium.chrome.browser.ntp_customization.ntp_cards;
 
 import static org.chromium.chrome.browser.ntp_customization.NtpCustomizationViewProperties.ALL_NTP_CARDS_SWITCH_ON_CHECKED_CHANGE_LISTENER;
-import static org.chromium.chrome.browser.ntp_customization.NtpCustomizationViewProperties.ARE_CARDS_DISABLED_BY_POLICY;
-import static org.chromium.chrome.browser.ntp_customization.NtpCustomizationViewProperties.ARE_CARD_SWITCHES_ENABLED;
+import static org.chromium.chrome.browser.ntp_customization.NtpCustomizationViewProperties.ARE_CARDS_MANAGED_BY_POLICY;
+import static org.chromium.chrome.browser.ntp_customization.NtpCustomizationViewProperties.IS_ALL_CARDS_SWITCH_CHECKED;
 import static org.chromium.chrome.browser.ntp_customization.NtpCustomizationViewProperties.LIST_CONTAINER_VIEW_DELEGATE;
 
 import android.view.View;
@@ -38,23 +38,21 @@ public class NtpCardsBottomSheetViewBinder {
 
             allCardsSwitch.setOnCheckedChangeListener(
                     model.get(ALL_NTP_CARDS_SWITCH_ON_CHECKED_CHANGE_LISTENER));
-        } else if (propertyKey == ARE_CARD_SWITCHES_ENABLED) {
-            boolean areCardsEnabled = model.get(ARE_CARD_SWITCHES_ENABLED);
+        } else if (propertyKey == IS_ALL_CARDS_SWITCH_CHECKED
+                || propertyKey == ARE_CARDS_MANAGED_BY_POLICY) {
+            boolean isAllCardsSwitchChecked = model.get(IS_ALL_CARDS_SWITCH_CHECKED);
+            boolean areCardsManagedByPolicy = model.get(ARE_CARDS_MANAGED_BY_POLICY);
             if (allCardsSwitch != null) {
-                allCardsSwitch.setChecked(areCardsEnabled);
+                allCardsSwitch.setChecked(isAllCardsSwitchChecked);
+                allCardsSwitch.setEnabled(!areCardsManagedByPolicy);
             }
             if (ntpCardsList != null) {
-                ntpCardsList.setAllModuleSwitchesEnabled(areCardsEnabled);
-            }
-        } else if (propertyKey == ARE_CARDS_DISABLED_BY_POLICY) {
-            boolean areCardsDisabledByPolicy = model.get(ARE_CARDS_DISABLED_BY_POLICY);
-            if (allCardsSwitch != null) {
-                allCardsSwitch.setEnabled(!areCardsDisabledByPolicy);
+                ntpCardsList.setAllModuleSwitchesEnabled(
+                        isAllCardsSwitchChecked && !areCardsManagedByPolicy);
             }
             View managedDisclaimer = view.findViewById(R.id.cards_managed_disclaimer_text);
             if (managedDisclaimer != null) {
-                managedDisclaimer.setVisibility(
-                        areCardsDisabledByPolicy ? View.VISIBLE : View.GONE);
+                managedDisclaimer.setVisibility(areCardsManagedByPolicy ? View.VISIBLE : View.GONE);
             }
         } else if (propertyKey == LIST_CONTAINER_VIEW_DELEGATE) {
             ListContainerViewDelegate delegate = model.get(LIST_CONTAINER_VIEW_DELEGATE);

@@ -24,6 +24,7 @@ import java.util.List;
 @NullMarked
 public class MaterialSwitchWithTextListContainerView extends LinearLayout
         implements ListContainerView {
+    private boolean mAreModuleSwitchesEnabled = true;
 
     public MaterialSwitchWithTextListContainerView(Context context, @Nullable AttributeSet attrs) {
         super(context, attrs);
@@ -47,6 +48,7 @@ public class MaterialSwitchWithTextListContainerView extends LinearLayout
                     AppCompatResources.getDrawable(
                             getContext(), NtpCustomizationUtils.getBackground(types.size(), i)));
             listItemView.setChecked(delegate.isListItemChecked(type));
+            listItemView.setEnabled(mAreModuleSwitchesEnabled);
             listItemView.setOnCheckedChangeListener(delegate.getOnCheckedChangeListener(type));
 
             addView(listItemView);
@@ -60,8 +62,9 @@ public class MaterialSwitchWithTextListContainerView extends LinearLayout
                 .inflate(R.layout.ntp_customization_ntp_cards_list_item_layout, this, false);
     }
 
-    /** Enables/disables interactivity of the module switches. */
+    /** Enables/disables interactivity of the module switches, including the ones rendered later. */
     public void setAllModuleSwitchesEnabled(boolean isEnabled) {
+        mAreModuleSwitchesEnabled = isEnabled;
         for (int i = 0; i < getChildCount(); i++) {
             View child = getChildAt(i);
             if (child instanceof MaterialSwitchWithText childSwitch) {
