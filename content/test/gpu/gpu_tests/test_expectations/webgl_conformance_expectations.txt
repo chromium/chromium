@@ -483,15 +483,9 @@ crbug.com/1361088 [ win amd-0x7340 angle-d3d9 passthrough ] conformance/textures
 
 ## Vulkan / Win / NVIDIA / Passthrough command decoder ##
 
-crbug.com/40786644 [ win11 nvidia angle-vulkan passthrough ] conformance/glsl/bugs/pow-with-constant-exponent-should-not-crash.html [ Failure ]
-crbug.com/572909266 [ win11 nvidia-0x2783 angle-vulkan passthrough ] conformance/ogles/GL/all/all_001_to_004.html [ RetryOnFailure ]
-crbug.com/572909266 [ win11 nvidia-0x2783 angle-vulkan passthrough ] conformance/ogles/GL/atan/atan_001_to_008.html [ RetryOnFailure ]
-crbug.com/572909266 [ win11 nvidia-0x2783 angle-vulkan passthrough ] conformance/ogles/GL/build/build_001_to_008.html [ RetryOnFailure ]
-crbug.com/572909266 [ win11 nvidia-0x2783 angle-vulkan passthrough ] conformance/ogles/GL/build/build_017_to_024.html [ RetryOnFailure ]
 
 ## Win / Qualcomm Snapdragon X Elite / D3D11
 crbug.com/41496016 [ win11 qualcomm-0x36334330 angle-d3d11 ] conformance/textures/misc/mipmap-fbo.html [ Failure ]
-crbug.com/452924810 [ win11 qualcomm-0x36334330 angle-vulkan ] conformance/extensions/webgl-blend-func-extended.html [ Failure ]
 
 ## Win11/GTX 1660 experimental failures when going to 610.74
 crbug.com/543976493 [ win11 nvidia-0x2184 nvidia_ge_32.0.16.1074 ] conformance/extensions/khr-parallel-shader-compile.html [ RetryOnFailure ]
@@ -538,8 +532,6 @@ crbug.com/498282277 [ linux angle-opengl nvidia ] conformance/extensions/oes-tex
 ####################
 
 
-# Need to investigate failure on basically all devices with passthrough on Android.
-crbug.com/angleproject/5038 [ android angle-opengles mobile passthrough ] conformance/extensions/ext-color-buffer-half-float.html [ Failure ]
 
 # Failure on validating command decoder only; won't fix.
 crbug.com/angleproject/5038 [ android no-passthrough qualcomm renderer-skia-gl ] conformance/extensions/ext-color-buffer-half-float.html [ Failure ]
@@ -632,8 +624,6 @@ crbug.com/331489774 [ android android-sm-s911u1 no-passthrough ] conformance/con
 crbug.com/1237319 [ chromeos chromeos-board-eve passthrough intel ] conformance/textures/misc/texture-size-limit.html [ Failure ]
 # finder:enable-unused
 
-# Need to investigate failure on basically all devices with passthrough on CrOS.
-crbug.com/angleproject/5038 [ chromeos passthrough ] conformance/extensions/ext-color-buffer-half-float.html [ Failure ]
 
 
 ## VM Issues ##
@@ -648,7 +638,6 @@ crbug.com/1232446 [ chromeos chromeos-board-amd64-generic ] conformance/renderin
 
 
 
-crbug.com/541251909 [ linux amd display-server-wayland ] conformance/extensions/ext-color-buffer-half-float.html [ Failure ]
 crbug.com/577119296 [ linux intel-0x4680 display-server-wayland angle-opengles ] WebglExtension_EXT_shader_texture_lod [ Failure ]
 crbug.com/577119296 [ linux intel-0x4680 display-server-wayland ] conformance/extensions/ext-sRGB.html [ Failure ]
 crbug.com/563391402 [ linux nvidia-0x2783 display-server-wayland ] WebglExtension_WEBGL_draw_buffers [ Failure ]
