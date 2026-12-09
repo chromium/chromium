@@ -19,6 +19,7 @@
 #include "base/numerics/safe_conversions.h"
 #include "base/strings/string_split.h"
 #include "base/timer/timer.h"
+#include "base/values.h"
 #include "chromeos/ash/components/dbus/dlcservice/dlcservice.pb.h"
 #include "chromeos/ash/components/dbus/dlcservice/dlcservice_client.h"
 #include "components/live_caption/pref_names.h"
@@ -121,7 +122,7 @@ bool IsConchLanguagesEnabled() {
 }
 
 const LanguageInfo* FindAvailableLanguage(std::string_view language) {
-  const std::string normalized_language = MaybeMapToChineseLocale(language);
+  const std::string normalized_language = CanonicalizeLocale(language);
   if (IsConchLanguagesEnabled() &&
       !(normalized_language == kUsEnglishLocale &&
         base::FeatureList::IsEnabled(
@@ -142,15 +143,46 @@ SodaInstallerImplChromeOS::SodaInstallerImplChromeOS() {
 
 void SodaInstallerImplChromeOS::InitLanguages(PrefService* profile_prefs,
                                               PrefService* global_prefs) {
-  if (global_prefs->GetList(prefs::kSodaRegisteredLanguagePacks).empty()) {
+  // Rewrite any bare or alias locale strings persisted by earlier versions so
+  // prefs match `GetAvailableLanguages()` and Settings/uninstall lookups agree.
+  const std::string projector_language_code =
+      profile_prefs->GetString(ash::prefs::kProjectorCreationFlowLanguage);
+  const std::string canonical_projector_language =
+      CanonicalizeLocale(projector_language_code);
+  if (canonical_projector_language != projector_language_code) {
+    profile_prefs->SetString(ash::prefs::kProjectorCreationFlowLanguage,
+                             canonical_projector_language);
+  }
+
+  const base::ListValue& registered_languages =
+      global_prefs->GetList(prefs::kSodaRegisteredLanguagePacks);
+  if (registered_languages.empty()) {
     // TODO(crbug.com/1200667): Register the default language used by
     // Dictation on ChromeOS.
-    std::string projector_language_code =
-        profile_prefs->GetString(ash::prefs::kProjectorCreationFlowLanguage);
-    RegisterLanguage(projector_language_code, global_prefs);
+    RegisterLanguage(canonical_projector_language, global_prefs);
 
-    RegisterLanguage(prefs::GetLiveCaptionLanguageCode(profile_prefs),
-                     global_prefs);
+    RegisterLanguage(
+        CanonicalizeLocale(prefs::GetLiveCaptionLanguageCode(profile_prefs)),
+        global_prefs);
+  } else {
+    base::ListValue canonical_languages;
+    bool changed = false;
+    for (const base::Value& language : registered_languages) {
+      const std::string& raw = language.GetString();
+      std::string canonical = CanonicalizeLocale(raw);
+      if (canonical != raw) {
+        changed = true;
+      }
+      if (!canonical_languages.contains(canonical)) {
+        canonical_languages.Append(std::move(canonical));
+      } else {
+        changed = true;
+      }
+    }
+    if (changed) {
+      global_prefs->SetList(prefs::kSodaRegisteredLanguagePacks,
+                            std::move(canonical_languages));
+    }
   }
 
   for (const auto& language :
@@ -228,10 +260,11 @@ void SodaInstallerImplChromeOS::InstallLanguage(std::string_view language,
   if (never_download_soda_for_testing_) {
     return;
   }
-  SodaInstaller::RegisterLanguage(language, global_prefs);
+  const std::string canonical_language = CanonicalizeLocale(language);
+  SodaInstaller::RegisterLanguage(canonical_language, global_prefs);
   // Clear cached path in case this is a reinstallation (path could
   // change).
-  InstallLanguageInternal(language);
+  InstallLanguageInternal(canonical_language);
 }
 void SodaInstallerImplChromeOS::InstallLanguageInternal(
     std::string_view language) {
@@ -260,12 +293,24 @@ void SodaInstallerImplChromeOS::InstallLanguageInternal(
 
 void SodaInstallerImplChromeOS::UninstallLanguage(std::string_view language,
                                                   PrefService* global_prefs) {
-  SodaInstaller::UnregisterLanguage(language, global_prefs);
-  const LanguageInfo* language_info = FindAvailableLanguage(language);
+  const std::string canonical_language = CanonicalizeLocale(language);
+  // Erase any persisted alias (e.g. `"es"` when uninstalling `"es-ES"`) in case
+  // `InitLanguages()` hasn't migrated `kSodaRegisteredLanguagePacks` yet.
+  std::vector<std::string> registered_aliases;
+  for (const base::Value& entry :
+       global_prefs->GetList(prefs::kSodaRegisteredLanguagePacks)) {
+    if (CanonicalizeLocale(entry.GetString()) == canonical_language) {
+      registered_aliases.push_back(entry.GetString());
+    }
+  }
+  for (const std::string& alias : registered_aliases) {
+    SodaInstaller::UnregisterLanguage(alias, global_prefs);
+  }
+  const LanguageInfo* language_info = FindAvailableLanguage(canonical_language);
   // Remove from retry list in case it's in there.
-  retry_languages_to_install_.erase(language);
+  retry_languages_to_install_.erase(canonical_language);
   if (!language_info) {
-    LOG(DFATAL) << "Unable to uninstall language " << language
+    LOG(DFATAL) << "Unable to uninstall language " << canonical_language
                 << " as it is not in the list of available languages.";
     return;
   }

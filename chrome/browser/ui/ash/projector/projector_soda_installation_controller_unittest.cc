@@ -188,14 +188,14 @@ TEST_F(ProjectorSodaInstallationControllerTest, InstallSoda) {
   speech::SodaInstaller::GetInstance()->NotifySodaInstalledForTesting(en_us());
 }
 
-// Pins which language string Projector hands to SodaInstaller: Chinese
-// locales are canonicalized, but a bare language like "es" is passed through
-// without a region.
+// Projector hands `SodaInstaller` the name of a language pack: a bare UI
+// locale like "es" resolves to its default pack, and Chinese locales to
+// their canonical locale.
 TEST_F(ProjectorSodaInstallationControllerTest, InstallSodaLanguageName) {
   PrefService& local_state =
       CHECK_DEREF(TestingBrowserProcess::GetGlobal()->local_state());
 
-  EXPECT_CALL(*soda_installer(), InstallLanguage("es", testing::_));
+  EXPECT_CALL(*soda_installer(), InstallLanguage("es-ES", testing::_));
   soda_installation_controller()->InstallSoda(local_state, "es");
 
   EXPECT_CALL(*soda_installer(), InstallLanguage("cmn-Hant-TW", testing::_));

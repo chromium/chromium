@@ -54,7 +54,7 @@ ProjectorSodaInstallationController::~ProjectorSodaInstallationController() =
 void ProjectorSodaInstallationController::InstallSoda(
     PrefService& local_state,
     const std::string& language) {
-  std::string language_name = speech::MaybeMapToChineseLocale(language);
+  std::string language_name = speech::CanonicalizeLocale(language);
   auto languageCode = speech::GetLanguageCode(language_name);
   auto* soda_installer = speech::SodaInstaller::GetInstance();
 

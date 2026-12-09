@@ -12,6 +12,7 @@
 #include "base/files/file_util.h"
 #include "base/files/scoped_temp_dir.h"
 #include "base/test/scoped_path_override.h"
+#include "build/build_config.h"
 #include "components/component_updater/component_updater_paths.h"
 #include "testing/gtest/include/gtest/gtest.h"
 
@@ -100,14 +101,25 @@ TEST_F(SodaConstantsTest, GetLatestSodaDirectoryFallsBackToHighestVersion) {
 // The tests below pin how locales resolve to language packs today, so that
 // changes to the resolution show up as test diffs.
 
-TEST(SodaLanguageResolutionTest, MaybeMapToChineseLocale) {
-  EXPECT_EQ(MaybeMapToChineseLocale("zh-TW"), "cmn-Hant-TW");
-  EXPECT_EQ(MaybeMapToChineseLocale("ZH-cn"), "cmn-Hans-CN");
-  EXPECT_EQ(MaybeMapToChineseLocale("cmn-hant-tw"), "cmn-Hant-TW");
-  // Everything else passes through unchanged, including bare languages.
-  EXPECT_EQ(MaybeMapToChineseLocale("zh"), "zh");
-  EXPECT_EQ(MaybeMapToChineseLocale("es"), "es");
-  EXPECT_EQ(MaybeMapToChineseLocale("en-GB"), "en-GB");
+TEST(SodaLanguageResolutionTest, CanonicalizeLocale) {
+  EXPECT_EQ(CanonicalizeLocale("zh-TW"), "cmn-Hant-TW");
+  EXPECT_EQ(CanonicalizeLocale("ZH-cn"), "cmn-Hans-CN");
+  EXPECT_EQ(CanonicalizeLocale("cmn-hant-tw"), "cmn-Hant-TW");
+  // Locales with a region pass through unchanged, including
+  // underscore-delimited ICU locales.
+  EXPECT_EQ(CanonicalizeLocale("en-GB"), "en-GB");
+  EXPECT_EQ(CanonicalizeLocale("es-MX"), "es-MX");
+  EXPECT_EQ(CanonicalizeLocale("en_GB"), "en_GB");
+  EXPECT_EQ(CanonicalizeLocale("zh_TW"), "zh_TW");
+  // On ChromeOS, a bare language maps to its default language pack.
+  EXPECT_EQ(CanonicalizeLocale("es"), BUILDFLAG(IS_CHROMEOS) ? "es-ES" : "es");
+  EXPECT_EQ(CanonicalizeLocale("DE"), BUILDFLAG(IS_CHROMEOS) ? "de-DE" : "DE");
+  EXPECT_EQ(CanonicalizeLocale("en"), BUILDFLAG(IS_CHROMEOS) ? "en-US" : "en");
+  EXPECT_EQ(CanonicalizeLocale("pt"), BUILDFLAG(IS_CHROMEOS) ? "pt-BR" : "pt");
+  EXPECT_EQ(CanonicalizeLocale("zh"),
+            BUILDFLAG(IS_CHROMEOS) ? "cmn-Hans-CN" : "zh");
+  // A language without a language pack passes through unchanged.
+  EXPECT_EQ(CanonicalizeLocale("xx"), "xx");
 }
 
 TEST(SodaLanguageResolutionTest, GetLanguageCode) {
@@ -116,12 +128,14 @@ TEST(SodaLanguageResolutionTest, GetLanguageCode) {
   EXPECT_EQ(GetLanguageCode("es-ES"), LanguageCode::kEsEs);
   EXPECT_EQ(GetLanguageCode("zh-TW"), LanguageCode::kZhTw);
   EXPECT_EQ(GetLanguageCode("cmn-Hans-CN"), LanguageCode::kZhCn);
-  // Only locales with their own component config resolve. Bare languages and
-  // other regional variants don't.
-  EXPECT_EQ(GetLanguageCode("es"), LanguageCode::kNone);
-  EXPECT_EQ(GetLanguageCode("de"), LanguageCode::kNone);
+  // Only locales with their own component config resolve. Other regional
+  // variants don't.
   EXPECT_EQ(GetLanguageCode("en-GB"), LanguageCode::kNone);
   EXPECT_EQ(GetLanguageCode("fr-CA"), LanguageCode::kNone);
+  EXPECT_EQ(GetLanguageCode("es"),
+            BUILDFLAG(IS_CHROMEOS) ? LanguageCode::kEsEs : LanguageCode::kNone);
+  EXPECT_EQ(GetLanguageCode("de"),
+            BUILDFLAG(IS_CHROMEOS) ? LanguageCode::kDeDe : LanguageCode::kNone);
 }
 
 TEST(SodaLanguageResolutionTest, MatchingLanguageSubtag) {

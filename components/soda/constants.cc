@@ -6,6 +6,7 @@
 
 #include <optional>
 #include <string>
+#include <string_view>
 
 #include "base/containers/fixed_flat_map.h"
 #include "base/containers/flat_map.h"
@@ -86,18 +87,45 @@ base::FilePath GetLatestVersionDirectory(
   return latest_verified_dir.empty() ? latest_dir : latest_verified_dir;
 }
 
+// Returns the first language pack with the same language subtag as
+// `language_name`, e.g. the "fr-FR" pack for "fr-CA".
+std::optional<SodaLanguagePackComponentConfig> FindConfigByLanguageSubtag(
+    std::string_view language_name) {
+  const std::string language_subtag =
+      base::i18n::GetLanguageSubtagUsingLanguageTag(
+          base::ToLowerASCII(language_name));
+  for (const SodaLanguagePackComponentConfig& config :
+       kLanguageComponentConfigs) {
+    if (base::i18n::GetLanguageSubtagUsingLanguageTag(
+            base::ToLowerASCII(config.language_name)) == language_subtag) {
+      return config;
+    }
+  }
+
+  return std::nullopt;
+}
+
 }  // namespace
 
-// If `language_name` is Chinese variant, then return the master locale.
-// Otherwise, return `language_name`.
-const std::string MaybeMapToChineseLocale(std::string_view language_name) {
-  auto chinese_locale =
-      kChineseLocaleMap.find(base::ToLowerASCII(language_name));
+std::string CanonicalizeLocale(std::string_view locale) {
+  const std::string lowercase_locale = base::ToLowerASCII(locale);
+  const auto chinese_locale = kChineseLocaleMap.find(lowercase_locale);
   if (chinese_locale != kChineseLocaleMap.end()) {
     return std::string(chinese_locale->second);
   }
 
-  return std::string(language_name);
+#if BUILDFLAG(IS_CHROMEOS)
+  // ChromeOS UI locales such as "es" have no region, but language packs are
+  // named after a full locale.
+  if (!lowercase_locale.contains('-') && !lowercase_locale.contains('_')) {
+    if (const std::optional<SodaLanguagePackComponentConfig> config =
+            FindConfigByLanguageSubtag(lowercase_locale)) {
+      return std::string(config->language_name);
+    }
+  }
+#endif  // BUILDFLAG(IS_CHROMEOS)
+
+  return std::string(locale);
 }
 
 std::optional<LanguageTag> GetLanguageTagFromSodaLanguage(
@@ -214,7 +242,7 @@ std::optional<SodaLanguagePackComponentConfig> GetLanguageComponentConfig(
 
 std::optional<SodaLanguagePackComponentConfig> GetLanguageComponentConfig(
     std::string_view language_name) {
-  auto locale = MaybeMapToChineseLocale(language_name);
+  const std::string locale = CanonicalizeLocale(language_name);
   for (const SodaLanguagePackComponentConfig& config :
        kLanguageComponentConfigs) {
     if (base::EqualsCaseInsensitiveASCII(config.language_name, locale)) {
@@ -229,22 +257,12 @@ std::optional<SodaLanguagePackComponentConfig>
 GetLanguageComponentConfigMatchingLanguageSubtag(
     std::string_view language_name) {
   // Use full locale to get Chinese variant config.
-  auto locale = MaybeMapToChineseLocale(language_name);
+  const std::string locale = CanonicalizeLocale(language_name);
   if (locale.substr(0, 3) == kChineseLocaleNoCountry) {
     return GetLanguageComponentConfig(locale);
   }
 
-  for (const SodaLanguagePackComponentConfig& config :
-       kLanguageComponentConfigs) {
-    if (base::i18n::GetLanguageSubtagUsingLanguageTag(
-            base::ToLowerASCII(config.language_name)) ==
-        base::i18n::GetLanguageSubtagUsingLanguageTag(
-            base::ToLowerASCII(language_name))) {
-      return config;
-    }
-  }
-
-  return std::nullopt;
+  return FindConfigByLanguageSubtag(language_name);
 }
 
 LanguageCode GetLanguageCodeByComponentId(std::string_view component_id) {

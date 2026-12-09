@@ -5,7 +5,10 @@
 #include "components/soda/soda_installer_impl_chromeos.h"
 
 #include <algorithm>
+#include <initializer_list>
 #include <string>
+#include <string_view>
+#include <utility>
 #include <vector>
 
 #include "ash/constants/ash_features.h"
@@ -17,6 +20,7 @@
 #include "base/test/run_until.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/task_environment.h"
+#include "base/values.h"
 #include "chromeos/ash/components/dbus/dlcservice/fake_dlcservice_client.h"
 #include "components/live_caption/pref_names.h"
 #include "components/prefs/testing_pref_service.h"
@@ -33,7 +37,16 @@ const base::TimeDelta kSodaUninstallTime = base::Days(30);
 constexpr char kSodaEnglishLanguageInstallationResult[] =
     "SodaInstaller.Language.en-US.InstallationResult";
 constexpr char kSodaChineseTraditionalLanguageInstallationResult[] =
-    "SodaInstaller.Language.zh-TW.InstallationResult";
+    "SodaInstaller.Language.cmn-Hant-TW.InstallationResult";
+
+base::ListValue MakeLanguageList(
+    std::initializer_list<std::string_view> languages) {
+  base::ListValue list;
+  for (std::string_view language : languages) {
+    list.Append(language);
+  }
+  return list;
+}
 }  // namespace
 
 namespace speech {
@@ -144,6 +157,8 @@ class SodaInstallerImplChromeOSTest : public testing::Test {
     soda_installer_impl_->soda_installer_initialized_ = initialized;
   }
 
+  TestingPrefServiceSimple& pref_service() { return *pref_service_; }
+
   std::unique_ptr<SodaInstallerImplChromeOS> soda_installer_impl_;
 
  private:
@@ -194,6 +209,74 @@ TEST_F(SodaInstallerImplChromeOSTest, IsCorrectChineseLocaleInstalled) {
   // Now chinese-traditional is installed correctly.
   histogram_tester.ExpectBucketCount(
       kSodaChineseTraditionalLanguageInstallationResult, 1, 1);
+  EXPECT_EQ(pref_service().GetList(prefs::kSodaRegisteredLanguagePacks),
+            MakeLanguageList({"en-US", "cmn-Hant-TW"}));
+}
+
+TEST_F(SodaInstallerImplChromeOSTest, CanonicalizesLanguageInInstallUninstall) {
+  base::HistogramTester histogram_tester;
+  Init();
+  ASSERT_TRUE(base::test::RunUntil([&]() { return IsSodaInstalled(); }));
+
+  InstallLanguage("es");
+  ASSERT_TRUE(base::test::RunUntil(
+      [&]() { return IsLanguageInstalled(speech::LanguageCode::kEsEs); }));
+  EXPECT_EQ(pref_service().GetList(prefs::kSodaRegisteredLanguagePacks),
+            MakeLanguageList({"en-US", "es-ES"}));
+  histogram_tester.ExpectBucketCount(
+      "SodaInstaller.Language.es-ES.InstallationResult", 1, 1);
+
+  UninstallLanguage("es");
+  ASSERT_TRUE(base::test::RunUntil(
+      [&]() { return !IsLanguageInstalled(speech::LanguageCode::kEsEs); }));
+  EXPECT_EQ(pref_service().GetList(prefs::kSodaRegisteredLanguagePacks),
+            MakeLanguageList({"en-US"}));
+
+  // Uninstalling by canonical code also removes an unmigrated alias pref entry.
+  pref_service().SetList(prefs::kSodaRegisteredLanguagePacks,
+                         MakeLanguageList({"en-US", "es"}));
+  UninstallLanguage("es-ES");
+  EXPECT_EQ(pref_service().GetList(prefs::kSodaRegisteredLanguagePacks),
+            MakeLanguageList({"en-US"}));
+}
+
+TEST_F(SodaInstallerImplChromeOSTest, InitLanguagesMigratesPersistedPrefs) {
+  pref_service().SetList(prefs::kSodaRegisteredLanguagePacks,
+                         MakeLanguageList({"en-US", "es", "es-ES", "zh-TW"}));
+  pref_service().SetString(ash::prefs::kProjectorCreationFlowLanguage, "de");
+
+  Init();
+  ASSERT_TRUE(base::test::RunUntil([&]() {
+    return IsSodaInstalled() &&
+           IsLanguageInstalled(speech::LanguageCode::kEsEs) &&
+           IsLanguageInstalled(speech::LanguageCode::kZhTw);
+  }));
+
+  EXPECT_EQ(
+      pref_service().GetString(ash::prefs::kProjectorCreationFlowLanguage),
+      "de-DE");
+  EXPECT_EQ(pref_service().GetList(prefs::kSodaRegisteredLanguagePacks),
+            MakeLanguageList({"en-US", "es-ES", "cmn-Hant-TW"}));
+}
+
+TEST_F(SodaInstallerImplChromeOSTest,
+       InitLanguagesCanonicalizesEmptyRegisteredList) {
+  pref_service().SetList(prefs::kSodaRegisteredLanguagePacks,
+                         base::ListValue());
+  pref_service().SetString(ash::prefs::kProjectorCreationFlowLanguage, "es");
+  pref_service().SetString(prefs::kLiveCaptionLanguageCode, "zh-TW");
+
+  Init();
+  ASSERT_TRUE(base::test::RunUntil([&]() {
+    return IsLanguageInstalled(speech::LanguageCode::kEsEs) &&
+           IsLanguageInstalled(speech::LanguageCode::kZhTw);
+  }));
+
+  EXPECT_EQ(
+      pref_service().GetString(ash::prefs::kProjectorCreationFlowLanguage),
+      "es-ES");
+  EXPECT_EQ(pref_service().GetList(prefs::kSodaRegisteredLanguagePacks),
+            MakeLanguageList({"es-ES", "cmn-Hant-TW"}));
 }
 
 TEST_F(SodaInstallerImplChromeOSTest, IsDownloading) {
@@ -407,6 +490,11 @@ TEST_F(SodaInstallerImplChromeOSTest, DefaultLanguageDlcNames) {
             "libsoda-model-zh-tw-df24d2");
   EXPECT_EQ(GetInstance()->GetLanguageDlcNameForLocale("zh-CN"),
             "libsoda-model-zh-cn-df24d2");
+  // A bare language installs its default language pack.
+  EXPECT_EQ(GetInstance()->GetLanguageDlcNameForLocale("de"),
+            "libsoda-model-de-de-df24d2");
+  EXPECT_EQ(GetInstance()->GetLanguageDlcNameForLocale("es"),
+            "libsoda-model-es-us-df24d2");
 }
 
 // Pins the Conch DLC names, including the fr-CH id's capital C, which doesn't

@@ -169,7 +169,7 @@ void CrosSpeechRecognitionService::BindRecognizer(
     language_name = prefs::GetLiveCaptionLanguageCode(profile_prefs);
   }
 
-  language_name = speech::MaybeMapToChineseLocale(language_name);
+  language_name = speech::CanonicalizeLocale(language_name);
 
   if (options->recognizer_client_type ==
           media::mojom::RecognizerClientType::kTtc &&
@@ -245,7 +245,7 @@ void CrosSpeechRecognitionService::BindAudioSourceFetcher(
       language_name = prefs::GetLiveCaptionLanguageCode(profile_prefs);
     }
 
-    language_name = speech::MaybeMapToChineseLocale(language_name);
+    language_name = speech::CanonicalizeLocale(language_name);
 
     // `mask_offensive_words` is always true for
     // `RecognizerClientType::kSchoolTools`.

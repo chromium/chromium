@@ -364,9 +364,11 @@ std::string_view GetDefaultLiveCaptionLanguage(
     std::string_view application_locale,
     const PrefService& profile_prefs);
 
-// If `language_name` is Chinese variant, then return the master locale.
-// Otherwise, return `language_name`.
-const std::string MaybeMapToChineseLocale(std::string_view language_name);
+// Returns the name of the language pack that serves `locale`: a Chinese
+// variant maps to its canonical locale ("zh-TW" to "cmn-Hant-TW") and, on
+// ChromeOS, a bare language maps to its default language pack ("es" to
+// "es-ES"). Returns `locale` unchanged otherwise.
+std::string CanonicalizeLocale(std::string_view locale);
 
 // Return a BCP47 language tag for the given SODA language code. If the given
 // input is not a string corresponding a SODA language, then return nullopt.

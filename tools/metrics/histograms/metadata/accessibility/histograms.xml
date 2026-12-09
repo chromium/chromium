@@ -46,6 +46,8 @@ chromium-metrics-reviews@google.com.
 </variants>
 
 <variants name="SodaLanguageCode">
+  <variant name="cmn-Hans-CN" summary="Chinese (Simplified) language code"/>
+  <variant name="cmn-Hant-TW" summary="Chinese (Traditional) language code"/>
   <variant name="de-DE" summary="German language code"/>
   <variant name="en-US" summary="English language code"/>
   <variant name="es-ES" summary="Spanish language code"/>
