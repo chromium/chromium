@@ -108,36 +108,73 @@ bool AgentService::UpdateConversation(
     const extensions::ExtensionId& extension_id,
     std::string_view conversation_id,
     ConversationUpdate update) {
-  Agent* agent = GetMutableAgent(extension_id);
-  if (!agent) {
-    return false;
-  }
-  auto it = std::ranges::find(agent->conversations, conversation_id,
-                              &Agent::Conversation::id);
-  if (it == agent->conversations.end()) {
+  Agent::Conversation* conversation =
+      GetMutableConversation(extension_id, conversation_id);
+  if (!conversation) {
     return false;
   }
   bool changed = false;
-  if (update.title && it->title != *update.title) {
-    it->title = std::move(*update.title);
+  if (update.title && conversation->title != *update.title) {
+    conversation->title = std::move(*update.title);
     changed = true;
   }
-  if (update.subtitle && it->subtitle != *update.subtitle) {
-    it->subtitle = std::move(*update.subtitle);
+  if (update.subtitle && conversation->subtitle != *update.subtitle) {
+    conversation->subtitle = std::move(*update.subtitle);
     changed = true;
   }
-  if (update.status && it->status != *update.status) {
-    it->status = *update.status;
+  if (update.status && conversation->status != *update.status) {
+    conversation->status = *update.status;
     changed = true;
   }
   if (update.last_activity_time &&
-      it->last_activity_time != *update.last_activity_time) {
-    it->last_activity_time = *update.last_activity_time;
+      conversation->last_activity_time != *update.last_activity_time) {
+    conversation->last_activity_time = *update.last_activity_time;
     changed = true;
   }
   if (changed) {
     observers_.Notify(&Observer::OnAgentsChanged);
   }
+  return true;
+}
+
+bool AgentService::StartTask(const extensions::ExtensionId& extension_id,
+                             std::string_view conversation_id,
+                             Agent::Conversation::Task task) {
+  Agent::Conversation* conversation =
+      GetMutableConversation(extension_id, conversation_id);
+  if (!conversation || conversation->active_task) {
+    return false;
+  }
+  conversation->active_task = std::move(task);
+  observers_.Notify(&Observer::OnAgentsChanged);
+  return true;
+}
+
+bool AgentService::UpdateTaskPermissions(
+    const extensions::ExtensionId& extension_id,
+    std::string_view conversation_id,
+    Agent::Conversation::Permissions permissions) {
+  Agent::Conversation* conversation =
+      GetMutableConversation(extension_id, conversation_id);
+  if (!conversation || !conversation->active_task) {
+    return false;
+  }
+  if (conversation->active_task->permissions != permissions) {
+    conversation->active_task->permissions = std::move(permissions);
+    observers_.Notify(&Observer::OnAgentsChanged);
+  }
+  return true;
+}
+
+bool AgentService::StopTask(const extensions::ExtensionId& extension_id,
+                            std::string_view conversation_id) {
+  Agent::Conversation* conversation =
+      GetMutableConversation(extension_id, conversation_id);
+  if (!conversation || !conversation->active_task) {
+    return false;
+  }
+  conversation->active_task.reset();
+  observers_.Notify(&Observer::OnAgentsChanged);
   return true;
 }
 
@@ -239,6 +276,18 @@ void AgentService::OnIconLoaded(
 Agent* AgentService::GetMutableAgent(
     const extensions::ExtensionId& extension_id) {
   return const_cast<Agent*>(GetAgent(extension_id));
+}
+
+Agent::Conversation* AgentService::GetMutableConversation(
+    const extensions::ExtensionId& extension_id,
+    std::string_view conversation_id) {
+  Agent* agent = GetMutableAgent(extension_id);
+  if (!agent) {
+    return nullptr;
+  }
+  auto it = std::ranges::find(agent->conversations, conversation_id,
+                              &Agent::Conversation::id);
+  return it == agent->conversations.end() ? nullptr : &*it;
 }
 
 void AgentService::Shutdown() {

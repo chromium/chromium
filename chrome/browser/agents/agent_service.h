@@ -113,6 +113,30 @@ class AgentService : public KeyedService,
                           std::string_view conversation_id,
                           ConversationUpdate update);
 
+  // Sets the active task on the conversation identified by `conversation_id`
+  // for the agent backed by `extension_id`, and notifies observers. Returns
+  // false without changing state if there is no such agent or conversation, or
+  // if the conversation already has an active task.
+  bool StartTask(const extensions::ExtensionId& extension_id,
+                 std::string_view conversation_id,
+                 Agent::Conversation::Task task);
+
+  // Replaces the permissions of the active task on the conversation identified
+  // by `conversation_id` for the agent backed by `extension_id`, and notifies
+  // observers if the permissions changed. The task's title and description stay
+  // unchanged. Returns false if there is no such agent or conversation, or if
+  // the conversation has no active task.
+  bool UpdateTaskPermissions(const extensions::ExtensionId& extension_id,
+                             std::string_view conversation_id,
+                             Agent::Conversation::Permissions permissions);
+
+  // Clears the active task and its permissions on the conversation identified
+  // by `conversation_id` for the agent backed by `extension_id`, and notifies
+  // observers. Returns false if there is no such agent or conversation, or if
+  // the conversation has no active task.
+  bool StopTask(const extensions::ExtensionId& extension_id,
+                std::string_view conversation_id);
+
   // Replaces the shortcuts for the agent backed by `extension_id`, and notifies
   // observers if they changed. Returns false if there is no such agent.
   bool SetShortcuts(const extensions::ExtensionId& extension_id,
@@ -143,6 +167,12 @@ class AgentService : public KeyedService,
   // Like GetAgent(), but mutable. Private so that agents can't be changed
   // without notifying observers.
   Agent* GetMutableAgent(const extensions::ExtensionId& extension_id);
+  // Returns the conversation identified by `conversation_id` for the agent
+  // backed by `extension_id`, or nullptr if there is no such agent or
+  // conversation.
+  Agent::Conversation* GetMutableConversation(
+      const extensions::ExtensionId& extension_id,
+      std::string_view conversation_id);
 
   // KeyedService:
   void Shutdown() override;

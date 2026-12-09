@@ -35,6 +35,7 @@
 #include "extensions/common/extension.h"
 #include "extensions/common/extension_builder.h"
 #include "extensions/common/extension_features.h"
+#include "extensions/common/extension_id.h"
 #include "extensions/common/extension_urls.h"
 #include "extensions/common/features/feature_channel.h"
 #include "testing/gmock/include/gmock/gmock.h"
@@ -47,6 +48,18 @@
 
 namespace agents {
 namespace {
+
+Agent::Conversation::Task MakeSampleTask() {
+  Agent::Conversation::Task task;
+  task.title = u"Book flights";
+  task.description = u"Compare flight prices";
+  task.permissions.allowed_read_tabs = {tabs::TabHandle(1)};
+  task.permissions.allowed_write_tabs = {tabs::TabHandle(2)};
+  task.permissions.allowed_origins = {
+      url::Origin::Create(GURL("https://example.com")),
+  };
+  return task;
+}
 
 class TestObserver : public AgentService::Observer {
  public:
@@ -78,6 +91,26 @@ class AgentServiceTest : public testing::Test {
     registry->RemoveEnabled(extension->id());
     registry->TriggerOnUnloaded(extension.get(),
                                 extensions::UnloadedExtensionReason::DISABLE);
+  }
+
+  extensions::ExtensionId LoadAgentWithConversations(
+      AgentService* service,
+      std::vector<std::string> conversation_ids) {
+    scoped_refptr<const extensions::Extension> extension =
+        extensions::ExtensionBuilder("Test Agent")
+            .SetManifestKey("agent", base::DictValue())
+            .Build();
+    LoadExtension(extension);
+    std::vector<Agent::Conversation> conversations;
+    conversations.reserve(conversation_ids.size());
+    for (std::string& id : conversation_ids) {
+      Agent::Conversation conversation;
+      conversation.id = std::move(id);
+      conversations.push_back(std::move(conversation));
+    }
+    EXPECT_TRUE(
+        service->SetConversations(extension->id(), std::move(conversations)));
+    return extension->id();
   }
 
   void WaitForPendingIconLoads() {
@@ -590,6 +623,125 @@ TEST_F(AgentServiceTest, SetConversationsPreservesActiveTask) {
   EXPECT_EQ(3, observer.change_count());
   ASSERT_EQ(2u, agent->conversations.size());
   EXPECT_EQ(std::nullopt, agent->conversations[0].active_task);
+}
+
+TEST_F(AgentServiceTest, StartTask) {
+  AgentService* service = AgentServiceFactory::GetForProfile(&profile_);
+  ASSERT_NE(nullptr, service);
+  const extensions::ExtensionId id =
+      LoadAgentWithConversations(service, {"first", "second"});
+  const Agent* agent = service->GetAgent(id);
+  ASSERT_NE(nullptr, agent);
+  ASSERT_EQ(2u, agent->conversations.size());
+
+  TestObserver observer;
+  base::ScopedObservation<AgentService, AgentService::Observer> observation(
+      &observer);
+  observation.Observe(service);
+
+  const Agent::Conversation::Task first_task = MakeSampleTask();
+
+  EXPECT_FALSE(service->StartTask("unknown-extension-id", "first", first_task));
+  EXPECT_FALSE(service->StartTask(id, "missing", first_task));
+  EXPECT_EQ(0, observer.change_count());
+  EXPECT_EQ(std::nullopt, agent->conversations[0].active_task);
+  EXPECT_EQ(std::nullopt, agent->conversations[1].active_task);
+
+  EXPECT_TRUE(service->StartTask(id, "first", first_task));
+  EXPECT_EQ(1, observer.change_count());
+  EXPECT_EQ(first_task, agent->conversations[0].active_task);
+  EXPECT_EQ(std::nullopt, agent->conversations[1].active_task);
+
+  // Starting a task while one is already active fails without replacing it.
+  Agent::Conversation::Task second_task;
+  second_task.title = u"Order groceries";
+  EXPECT_FALSE(service->StartTask(id, "first", second_task));
+  EXPECT_EQ(1, observer.change_count());
+  EXPECT_EQ(first_task, agent->conversations[0].active_task);
+}
+
+TEST_F(AgentServiceTest, UpdateTaskPermissions) {
+  AgentService* service = AgentServiceFactory::GetForProfile(&profile_);
+  ASSERT_NE(nullptr, service);
+  const extensions::ExtensionId id =
+      LoadAgentWithConversations(service, {"first"});
+  const Agent* agent = service->GetAgent(id);
+  ASSERT_NE(nullptr, agent);
+  ASSERT_EQ(1u, agent->conversations.size());
+
+  TestObserver observer;
+  base::ScopedObservation<AgentService, AgentService::Observer> observation(
+      &observer);
+  observation.Observe(service);
+
+  Agent::Conversation::Permissions updated_permissions;
+  updated_permissions.allowed_read_tabs = {tabs::TabHandle(3)};
+  updated_permissions.allowed_write_tabs = {tabs::TabHandle(4)};
+  updated_permissions.allowed_origins = {
+      url::Origin::Create(GURL("https://chromium.org")),
+  };
+
+  EXPECT_FALSE(service->UpdateTaskPermissions("unknown-extension-id", "first",
+                                              updated_permissions));
+  EXPECT_FALSE(
+      service->UpdateTaskPermissions(id, "missing", updated_permissions));
+  EXPECT_FALSE(
+      service->UpdateTaskPermissions(id, "first", updated_permissions));
+  EXPECT_EQ(0, observer.change_count());
+  EXPECT_EQ(std::nullopt, agent->conversations[0].active_task);
+
+  const Agent::Conversation::Task task = MakeSampleTask();
+  ASSERT_TRUE(service->StartTask(id, "first", task));
+  EXPECT_EQ(1, observer.change_count());
+
+  // Updating with equal permissions succeeds without notifying.
+  EXPECT_TRUE(service->UpdateTaskPermissions(id, "first", task.permissions));
+  EXPECT_EQ(1, observer.change_count());
+  EXPECT_EQ(task, agent->conversations[0].active_task);
+
+  // Updating with different permissions replaces them and preserves metadata.
+  EXPECT_TRUE(service->UpdateTaskPermissions(id, "first", updated_permissions));
+  EXPECT_EQ(2, observer.change_count());
+  ASSERT_TRUE(agent->conversations[0].active_task.has_value());
+  EXPECT_EQ(task.title, agent->conversations[0].active_task->title);
+  EXPECT_EQ(task.description, agent->conversations[0].active_task->description);
+  EXPECT_EQ(updated_permissions,
+            agent->conversations[0].active_task->permissions);
+}
+
+TEST_F(AgentServiceTest, StopTask) {
+  AgentService* service = AgentServiceFactory::GetForProfile(&profile_);
+  ASSERT_NE(nullptr, service);
+  const extensions::ExtensionId id =
+      LoadAgentWithConversations(service, {"first"});
+  const Agent* agent = service->GetAgent(id);
+  ASSERT_NE(nullptr, agent);
+  ASSERT_EQ(1u, agent->conversations.size());
+
+  TestObserver observer;
+  base::ScopedObservation<AgentService, AgentService::Observer> observation(
+      &observer);
+  observation.Observe(service);
+
+  EXPECT_FALSE(service->StopTask("unknown-extension-id", "first"));
+  EXPECT_FALSE(service->StopTask(id, "missing"));
+  EXPECT_FALSE(service->StopTask(id, "first"));
+  EXPECT_EQ(0, observer.change_count());
+
+  ASSERT_TRUE(service->StartTask(id, "first", MakeSampleTask()));
+  EXPECT_EQ(1, observer.change_count());
+
+  EXPECT_TRUE(service->StopTask(id, "first"));
+  EXPECT_EQ(2, observer.change_count());
+  EXPECT_EQ(std::nullopt, agent->conversations[0].active_task);
+
+  // A new task can start on the same conversation after stopping the old one.
+  Agent::Conversation::Task next_task;
+  next_task.title = u"Plan itinerary";
+  next_task.description = u"Draft a 3-day schedule";
+  EXPECT_TRUE(service->StartTask(id, "first", next_task));
+  EXPECT_EQ(3, observer.change_count());
+  EXPECT_EQ(next_task, agent->conversations[0].active_task);
 }
 
 TEST_F(AgentServiceTest, SetShortcuts) {
