@@ -284,7 +284,9 @@ void ProcessIncomingSharingInvitationTask::OnGetPasswordStoreResultsOrErrorFrom(
             kInvitationAutoApproved);
     password_store_->AddLogin(
         password_manager::FromPasswordForm(std::move(incoming_credentials_)),
-        base::BindOnce(std::move(done_processing_invitation_callback_), this));
+        base::BindOnce(&ProcessIncomingSharingInvitationTask::
+                           OnPasswordStoreWriteCompleted,
+                       weak_ptr_factory_.GetWeakPtr()));
     return;
   }
 
@@ -302,10 +304,16 @@ void ProcessIncomingSharingInvitationTask::OnGetPasswordStoreResultsOrErrorFrom(
           features::kAutoApproveSharedPasswordUpdatesFromSameSender)) {
     password_store_->UpdateLogin(
         password_manager::FromPasswordForm(std::move(incoming_credentials_)),
-        base::BindOnce(std::move(done_processing_invitation_callback_), this));
+        base::BindOnce(&ProcessIncomingSharingInvitationTask::
+                           OnPasswordStoreWriteCompleted,
+                       weak_ptr_factory_.GetWeakPtr()));
     return;
   }
   // Run the callback anyway to cleanup the processing task.
+  std::move(done_processing_invitation_callback_).Run(this);
+}
+
+void ProcessIncomingSharingInvitationTask::OnPasswordStoreWriteCompleted() {
   std::move(done_processing_invitation_callback_).Run(this);
 }
 

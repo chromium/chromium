@@ -9,6 +9,7 @@
 #include "base/feature_list.h"
 #include "base/functional/bind.h"
 #include "base/memory/ptr_util.h"
+#include "base/metrics/statistics_recorder.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/test/metrics/histogram_tester.h"
@@ -131,8 +132,12 @@ class PasswordReceiverServiceImplTest : public testing::Test {
   }
 
   ~PasswordReceiverServiceImplTest() override {
-    account_password_store_->ShutdownOnUIThread();
-    profile_password_store_->ShutdownOnUIThread();
+    if (account_password_store_) {
+      account_password_store_->ShutdownOnUIThread();
+    }
+    if (profile_password_store_) {
+      profile_password_store_->ShutdownOnUIThread();
+    }
   }
 
   void RunUntilIdle() { task_environment_.RunUntilIdle(); }
@@ -220,6 +225,23 @@ class PasswordReceiverServiceImplTest : public testing::Test {
 #endif
   }
 
+  void DestroyServicesLikeProfileShutdown() {
+    // Mirrors `DependencyManager::DestroyContextServices(profile)`:
+    // 1. `SyncService::Shutdown()` notifies `PasswordReceiverServiceImpl`.
+    password_receiver_service_->OnSyncShutdown(&sync_service_);
+    // 2. Store factories shut down `PasswordStore` on the UI thread (sets
+    //    `backend_` to `nullptr` and queues `shutdown_completed` behind any
+    //    in-flight backend tasks on its task runner).
+    account_password_store_->ShutdownOnUIThread();
+    profile_password_store_->ShutdownOnUIThread();
+    // 3. `KeyedService` destructors free `PasswordReceiverServiceImpl` (and its
+    //    `process_invitations_tasks_`) and drop the factories' refs to
+    //    `PasswordStore` (which stays alive via `scoped_refptr` in the reply).
+    password_receiver_service_.reset();
+    account_password_store_.reset();
+    profile_password_store_.reset();
+  }
+
  private:
   base::test::SingleThreadTaskEnvironment task_environment_{
       base::test::TaskEnvironment::TimeSource::MOCK_TIME};
@@ -227,12 +249,12 @@ class PasswordReceiverServiceImplTest : public testing::Test {
   std::unique_ptr<MockAffiliatedMatchHelper>
       affiliated_match_helper_profile_store_ =
           std::make_unique<MockAffiliatedMatchHelper>(&affiliation_service_);
-  const scoped_refptr<TestPasswordStore> profile_password_store_ =
+  scoped_refptr<TestPasswordStore> profile_password_store_ =
       CreateStoreAndInit(affiliated_match_helper_profile_store_.get());
   std::unique_ptr<MockAffiliatedMatchHelper>
       affiliated_match_helper_account_store_ =
           std::make_unique<MockAffiliatedMatchHelper>(&affiliation_service_);
-  const scoped_refptr<TestPasswordStore> account_password_store_ =
+  scoped_refptr<TestPasswordStore> account_password_store_ =
       CreateStoreAndInit(affiliated_match_helper_account_store_.get());
   std::unique_ptr<PasswordReceiverServiceImpl> password_receiver_service_ =
       std::make_unique<PasswordReceiverServiceImpl>(
@@ -1098,6 +1120,73 @@ TEST_F(PasswordReceiverServiceImplTest,
       metrics_util::ProcessIncomingPasswordSharingInvitationResult::
           kInvalidInvitation,
       1);
+}
+
+// Regression test for crbug.com/593455483: destroying
+// `PasswordReceiverServiceImpl` during profile shutdown while an incoming
+// sharing invitation's `PasswordStore::AddLogin()` is in flight must not crash.
+TEST_F(PasswordReceiverServiceImplTest, DestroyedWhileAddLoginInFlight) {
+  // Let `PasswordStore::Init()` settle so `AddLogin()` posts directly to the
+  // backend instead of queuing in `post_init_callback_`.
+  RunUntilIdle();
+
+  base::HistogramTester histogram_tester;
+  base::StatisticsRecorder::HistogramWaiter write_queued_waiter(
+      "PasswordManager.ProcessIncomingPasswordSharingInvitationResult");
+
+  password_receiver_service()->ProcessIncomingSharingInvitation(
+      CreateIncomingSharingInvitation());
+  // `OnGetPasswordStoreResultsOrErrorFrom()` records the histogram right before
+  // calling `AddLogin()`, so waiting for that sample stops after `AddLogin()`
+  // is queued and before its reply executes.
+  write_queued_waiter.Wait();
+
+  histogram_tester.ExpectUniqueSample(
+      "PasswordManager.ProcessIncomingPasswordSharingInvitationResult",
+      metrics_util::ProcessIncomingPasswordSharingInvitationResult::
+          kInvitationAutoApproved,
+      1);
+
+  DestroyServicesLikeProfileShutdown();
+
+  // Pump remaining tasks. The pending `AddLogin()` reply must safely cancel
+  // instead of unwrapping a dangling task pointer or invoking a callback on
+  // the destroyed service.
+  RunUntilIdle();
+}
+
+// Regression test for crbug.com/593455483 via the `UpdateLogin()` path when
+// auto-approving shared password updates from the same sender.
+TEST_F(PasswordReceiverServiceImplTest, DestroyedWhileUpdateLoginInFlight) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndEnableFeature(
+      features::kAutoApproveSharedPasswordUpdatesFromSameSender);
+
+  PasswordForm existing_password = CreatePasswordForm();
+  existing_password.type = PasswordForm::Type::kReceivedViaSharing;
+  existing_password.sender_email = kSenderEmail;
+  AddLoginAndWait(existing_password, expected_password_store_for_syncing());
+
+  sync_pb::IncomingPasswordSharingInvitationSpecifics invitation =
+      CreateIncomingSharingInvitation();
+  SetPasswordValueInInvitation(u"updated_password", invitation);
+
+  base::HistogramTester histogram_tester;
+  base::StatisticsRecorder::HistogramWaiter write_queued_waiter(
+      "PasswordManager.ProcessIncomingPasswordSharingInvitationResult");
+
+  password_receiver_service()->ProcessIncomingSharingInvitation(invitation);
+  write_queued_waiter.Wait();
+
+  histogram_tester.ExpectUniqueSample(
+      "PasswordManager.ProcessIncomingPasswordSharingInvitationResult",
+      metrics_util::ProcessIncomingPasswordSharingInvitationResult::
+          kSharedCredentialsExistWithSameSenderAndDifferentPassword,
+      1);
+
+  DestroyServicesLikeProfileShutdown();
+
+  RunUntilIdle();
 }
 
 }  // namespace password_manager

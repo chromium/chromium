@@ -57,6 +57,10 @@ class ProcessIncomingSharingInvitationTask : public PasswordStoreConsumer {
       base::expected<std::vector<StoredCredential>, PasswordStoreBackendError>
           results_or_error) override;
 
+  // Invokes `done_processing_invitation_callback_` when the store write
+  // finishes.
+  void OnPasswordStoreWriteCompleted();
+
   // The incoming credentials that are being processed by this task.
   PasswordForm incoming_credentials_;
 
