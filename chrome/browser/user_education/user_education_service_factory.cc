@@ -26,6 +26,7 @@
 #include "content/public/browser/browser_context.h"
 
 #if BUILDFLAG(IS_CHROMEOS)
+#include "chromeos/components/kiosk/kiosk_utils.h"
 #include "chromeos/components/mgs/managed_guest_session_utils.h"
 #endif
 
@@ -120,16 +121,15 @@ bool UserEducationServiceFactory::ProfileAllowsUserEducation(Profile* profile) {
 #endif
 
   // In order to do user education, the browser must have a UI and not be an
-  // "off-the-record" or in a demo or guest mode.
+  // "off-the-record" or in a demo, guest, or kiosk mode.
 
   if (profile->IsPrimaryOTRProfileWithRegularParent() ||
-      profile->IsGuestSession() || profiles::IsDemoSession() ||
-      profiles::IsChromeAppKioskSession()) {
+      profile->IsGuestSession() || profiles::IsDemoSession()) {
     return false;
   }
 
 #if BUILDFLAG(IS_CHROMEOS)
-  if (chromeos::IsManagedGuestSession()) {
+  if (chromeos::IsManagedGuestSession() || chromeos::IsKioskSession()) {
     return false;
   }
 #endif
