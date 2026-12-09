@@ -20,6 +20,18 @@ declare global {
         SEARCHIFIED = 'SEARCHIFIED',
       }
 
+      // Keep in sync with `EditPdfCujEvent` in
+      // `chrome/common/extensions/api/pdf_viewer_private.idl`.
+      export enum EditPdfCujEvent {
+        ENTERED_DRAW_MODE = 'ENTERED_DRAW_MODE',
+        ENTERED_TEXT_MODE = 'ENTERED_TEXT_MODE',
+        EXITED_ANNOTATION_MODE = 'EXITED_ANNOTATION_MODE',
+        MARKED_DIRTY = 'MARKED_DIRTY',
+        MARKED_CLEAN = 'MARKED_CLEAN',
+        EDITED_SAVE_SUCCEEDED = 'EDITED_SAVE_SUCCEEDED',
+        SAVE_ORIGINAL_CLICKED = 'SAVE_ORIGINAL_CLICKED',
+      }
+
       // <if expr="enable_pdf_save_to_drive">
       // Keep in sync with the values for enum `SaveToDriveErrorType` in
       // chrome/common/extensions/api/pdf_viewer_private.idl and
@@ -108,6 +120,7 @@ declare global {
       export function setPdfPluginAttributes(attributes: PdfPluginAttributes):
           void;
       export function glicSummarize(): void;
+      export function reportEditPdfCujEvent(event: EditPdfCujEvent): void;
       export const onSave: ChromeEvent<(url: string) => void>;
       // <if expr="enable_pdf_save_to_drive">
       export const onSaveToDriveProgress:

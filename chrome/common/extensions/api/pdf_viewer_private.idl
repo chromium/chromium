@@ -15,6 +15,18 @@ namespace pdfViewerPrivate {
     SEARCHIFIED
   };
 
+  // Must match `EditPdfCujEvent` in
+  // `tools/typescript/definitions/pdf_viewer_private.d.ts`.
+  enum EditPdfCujEvent {
+    ENTERED_DRAW_MODE,
+    ENTERED_TEXT_MODE,
+    EXITED_ANNOTATION_MODE,
+    MARKED_DIRTY,
+    MARKED_CLEAN,
+    EDITED_SAVE_SUCCEEDED,
+    SAVE_ORIGINAL_CLICKED
+  };
+
   // Enumeration of save to drive error types. Must match `SaveToDriveErrorType`
   // in tools/typescript/definitions/pdf_viewer_private.d.ts and
   // `PdfSaveToDriveErrorType` in
@@ -185,6 +197,10 @@ namespace pdfViewerPrivate {
 
     // Notifies the browser to summarize the PDF via Glic.
     static void glicSummarize();
+
+    // Reports a PDF annotation lifecycle event for Critical User Journey
+    // tracking.
+    static void reportEditPdfCujEvent(EditPdfCujEvent event);
   };
 
   interface Events {

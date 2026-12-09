@@ -129,6 +129,24 @@ class PdfViewerPrivateGlicSummarizeFunction : public ExtensionFunction {
   ResponseAction Run() override;
 };
 
+class PdfViewerPrivateReportEditPdfCujEventFunction : public ExtensionFunction {
+ public:
+  DECLARE_EXTENSION_FUNCTION("pdfViewerPrivate.reportEditPdfCujEvent",
+                             PDFVIEWERPRIVATE_REPORTEDITPDFCUJEVENT)
+
+  PdfViewerPrivateReportEditPdfCujEventFunction();
+  PdfViewerPrivateReportEditPdfCujEventFunction(
+      const PdfViewerPrivateReportEditPdfCujEventFunction&) = delete;
+  PdfViewerPrivateReportEditPdfCujEventFunction& operator=(
+      const PdfViewerPrivateReportEditPdfCujEventFunction&) = delete;
+
+ protected:
+  ~PdfViewerPrivateReportEditPdfCujEventFunction() override;
+
+  // ExtensionFunction:
+  ResponseAction Run() override;
+};
+
 }  // namespace extensions
 
 #endif  // CHROME_BROWSER_EXTENSIONS_API_PDF_VIEWER_PRIVATE_PDF_VIEWER_PRIVATE_API_H_
