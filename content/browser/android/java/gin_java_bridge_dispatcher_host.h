@@ -117,14 +117,27 @@ class CONTENT_EXPORT GinJavaBridgeDispatcherHost
     bool was_unowned_main_frame = false;
   };
 
+  struct HostReceiverContext {
+    HostReceiverContext(const blink::DocumentToken& document_token,
+                        url::Origin origin);
+    HostReceiverContext(HostReceiverContext&&);
+    HostReceiverContext& operator=(HostReceiverContext&&);
+    ~HostReceiverContext();
+
+    blink::DocumentToken document_token;
+    url::Origin origin;
+  };
+
   struct ObjectReceiverContext {
     ObjectReceiverContext(const blink::DocumentToken& document_token,
+                          url::Origin origin,
                           GinJavaBoundObject::ObjectID object_id);
     ObjectReceiverContext(ObjectReceiverContext&&);
     ObjectReceiverContext& operator=(ObjectReceiverContext&&);
     ~ObjectReceiverContext();
 
     blink::DocumentToken document_token;
+    url::Origin origin;
     GinJavaBoundObject::ObjectID object_id;
   };
   typedef std::map<GinJavaBoundObject::ObjectID,
@@ -134,8 +147,10 @@ class CONTENT_EXPORT GinJavaBridgeDispatcherHost
 
   // Run on the UI thread.
   DocumentHost& GetOrCreateDocumentHost(RenderFrameHost* frame_host);
+  bool HasAllowedNamedObjectForOrigin(const url::Origin& origin) const;
   void SendHostForDocument(RenderFrameHost* frame_host,
-                           const blink::DocumentToken& document_token);
+                           const blink::DocumentToken& document_token,
+                           url::Origin origin);
   void EnsureHostForCurrentDocument(RenderFrameHost* frame_host);
   void RemoveDocument(const blink::DocumentToken& document_token);
   void OnInitialEmptyDocumentReplaced(
@@ -151,7 +166,15 @@ class CONTENT_EXPORT GinJavaBridgeDispatcherHost
   // Run on the background thread.
   void BindNewHostOnBackgroundThread(
       const blink::DocumentToken& document_token,
+      url::Origin origin,
       mojo::PendingReceiver<mojom::GinJavaBridgeHost> host);
+  // Only called for legacy SDK <= M WebViews
+  // (`reuse_global_for_unowned_main_frame`), when an unowned initial empty main
+  // frame (unique opaque origin) reuses its DOMWindow across a cross-origin
+  // first navigation.
+  void UpdateDocumentOriginOnBackgroundThread(
+      const blink::DocumentToken& document_token,
+      url::Origin new_origin);
   void RemoveDocumentOnBackgroundThread(
       const blink::DocumentToken& document_token);
   void ClearAllReceivers();
@@ -168,7 +191,8 @@ class CONTENT_EXPORT GinJavaBridgeDispatcherHost
   // Run on any thread.
   GinJavaBoundObject::ObjectID FindOrAddNamedObject(
       const base::android::JavaRef<jobject>& object,
-      const base::android::JavaRef<jclass>& safe_annotation_clazz);
+      const base::android::JavaRef<jclass>& safe_annotation_clazz,
+      GinJavaBoundObject::OriginMatcherRef matcher);
   GinJavaBoundObject::ObjectID FindOrAddTransientObject(
       const base::android::JavaRef<jobject>& object,
       const base::android::JavaRef<jclass>& safe_annotation_clazz,
@@ -195,7 +219,7 @@ class CONTENT_EXPORT GinJavaBridgeDispatcherHost
   // The following objects are used only on the UI thread.
   struct NamedObject {
     GinJavaBoundObject::ObjectID object_id;
-    origin_matcher::OriginMatcher matcher;
+    GinJavaBoundObject::OriginMatcherRef matcher;
   };
   typedef std::map<std::string, NamedObject> NamedObjectMap;
   NamedObjectMap named_objects_;
@@ -233,7 +257,7 @@ class CONTENT_EXPORT GinJavaBridgeDispatcherHost
   // The following objects are only used on the background thread.
   bool allow_object_contents_inspection_ = true;
 
-  mojo::ReceiverSet<mojom::GinJavaBridgeHost, blink::DocumentToken> receivers_;
+  mojo::ReceiverSet<mojom::GinJavaBridgeHost, HostReceiverContext> receivers_;
   mojo::ReceiverSet<mojom::GinJavaBridgeRemoteObject, ObjectReceiverContext>
       object_receivers_;
 
