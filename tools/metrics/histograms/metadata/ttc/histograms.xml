@@ -42,6 +42,41 @@ https://chromium.googlesource.com/chromium/src.git/+/HEAD/tools/metrics/histogra
   </summary>
 </histogram>
 
+<histogram name="Ttc.GetPointer.Speech.SnapshotDisposition"
+    enum="TtcGetPointerSnapshotDisposition" expires_after="2027-03-07">
+  <owner>jamescook@chromium.org</owner>
+  <owner>src/chrome/browser/ttc/OWNERS</owner>
+  <summary>
+    What happened to a speech-triggered pointer snapshot in a TTC session once
+    its capture started: whether it was sent to a get_pointer call, or why it
+    was dropped unused. Recorded once for each capture that starts.
+  </summary>
+</histogram>
+
+<histogram name="Ttc.GetPointer.Speech.TakeWaitedForCapture" enum="Boolean"
+    expires_after="2027-03-07">
+  <owner>jamescook@chromium.org</owner>
+  <owner>src/chrome/browser/ttc/OWNERS</owner>
+  <summary>
+    Whether a get_pointer call that reached snapshot lookup with at least one
+    cached or in-flight word snapshot arrived while a capture was still in
+    flight and had to wait for it. Not recorded for calls with an empty snapshot
+    cache, calls rejected before tool invocation, or overlapping calls that
+    arrive while another call is already waiting.
+  </summary>
+</histogram>
+
+<histogram name="Ttc.GetPointer.Speech.WordToCaptureLatency" units="ms"
+    expires_after="2027-03-07">
+  <owner>jamescook@chromium.org</owner>
+  <owner>src/chrome/browser/ttc/OWNERS</owner>
+  <summary>
+    Elapsed time from a deictic word's estimated spoken time until its cropped
+    pointer snapshot is ready in the cache. Recorded for each speech-triggered
+    snapshot capture that succeeds.
+  </summary>
+</histogram>
+
 <histogram name="Ttc.GetPointer.TotalLatency" units="ms"
     expires_after="2027-02-13">
   <owner>jamescook@chromium.org</owner>

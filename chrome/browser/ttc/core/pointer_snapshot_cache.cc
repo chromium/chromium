@@ -15,6 +15,7 @@
 #include "base/functional/bind.h"
 #include "base/location.h"
 #include "base/memory/ptr_util.h"
+#include "base/metrics/histogram_functions.h"
 #include "base/time/time.h"
 #include "chrome/browser/actor/enterprise_policy_checker.h"
 #include "chrome/browser/ttc/core/page_context_util.h"
@@ -26,6 +27,16 @@
 #include "url/gurl.h"
 
 namespace ttc {
+
+namespace {
+
+void RecordSnapshotDisposition(
+    PointerSnapshotCache::SnapshotDisposition disposition) {
+  base::UmaHistogramEnumeration("Ttc.GetPointer.Speech.SnapshotDisposition",
+                                disposition);
+}
+
+}  // namespace
 
 PointerSnapshotCache::Entry::Entry(uint64_t slot_id, base::TimeTicks word_time)
     : slot_id(slot_id), word_time(word_time) {}
@@ -90,11 +101,11 @@ void PointerSnapshotCache::SetWebContents(content::WebContents* web_contents) {
   if (web_contents == this->web_contents()) {
     return;
   }
-  // Clear() runs the callbacks of waiting TakeSnapshots() callers. Observe the
-  // new tab first, so that they find the cache attached to it and nothing here
-  // runs after them.
+  // ClearWithReason() runs the callbacks of waiting TakeSnapshots() callers.
+  // Observe the new tab first, so that they find the cache attached to it and
+  // nothing here runs after them.
   Observe(web_contents);
-  Clear();
+  ClearWithReason(SnapshotDisposition::kPageOrTabChanged);
 }
 
 void PointerSnapshotCache::SetCaptureStartedCallback(
@@ -135,6 +146,9 @@ void PointerSnapshotCache::OnWordDetected(uint64_t slot_id,
     if (oldest_pending == entries_.end()) {
       break;
     }
+    if (oldest_pending->capture_started) {
+      RecordSnapshotDisposition(SnapshotDisposition::kEvicted);
+    }
     entries_.erase(oldest_pending);
   }
 
@@ -162,10 +176,19 @@ void PointerSnapshotCache::OnWordRetracted(uint64_t slot_id) {
 }
 
 void PointerSnapshotCache::OnTurnEnded() {
-  Clear();
+  ClearWithReason(SnapshotDisposition::kTurnEnded);
 }
 
 void PointerSnapshotCache::Clear() {
+  ClearWithReason(SnapshotDisposition::kSessionEnded);
+}
+
+void PointerSnapshotCache::ClearWithReason(SnapshotDisposition reason) {
+  for (const Entry& entry : entries_) {
+    if (entry.capture_started) {
+      RecordSnapshotDisposition(reason);
+    }
+  }
   entries_.clear();
   expiry_timer_.Stop();
   take_timeout_timer_.Stop();
@@ -183,6 +206,10 @@ void PointerSnapshotCache::Clear() {
 
 void PointerSnapshotCache::TakeSnapshots(TakeSnapshotsCallback callback) {
   PruneExpired(base::TimeTicks::Now());
+  if (pending_take_callbacks_.empty() && !entries_.empty()) {
+    base::UmaHistogramBoolean("Ttc.GetPointer.Speech.TakeWaitedForCapture",
+                              HasPendingEntries());
+  }
   pending_take_callbacks_.push_back(std::move(callback));
   if (!HasPendingEntries()) {
     FlushPendingTakes();
@@ -197,11 +224,11 @@ void PointerSnapshotCache::TakeSnapshots(TakeSnapshotsCallback callback) {
 }
 
 void PointerSnapshotCache::PrimaryPageChanged(content::Page& page) {
-  Clear();
+  ClearWithReason(SnapshotDisposition::kPageOrTabChanged);
 }
 
 void PointerSnapshotCache::WebContentsDestroyed() {
-  Clear();
+  ClearWithReason(SnapshotDisposition::kPageOrTabChanged);
 }
 
 void PointerSnapshotCache::SetMaxAgeForTesting(base::TimeDelta max_age) {
@@ -228,7 +255,13 @@ bool PointerSnapshotCache::HasPendingEntries() const {
 
 void PointerSnapshotCache::PruneExpired(base::TimeTicks now) {
   std::erase_if(entries_, [this, now](const Entry& entry) {
-    return now - entry.word_time >= config_.max_age;
+    if (now - entry.word_time < config_.max_age) {
+      return false;
+    }
+    if (entry.capture_started) {
+      RecordSnapshotDisposition(SnapshotDisposition::kExpired);
+    }
+    return true;
   });
   ScheduleExpiryTimer();
 }
@@ -263,8 +296,15 @@ void PointerSnapshotCache::FlushPendingTakes() {
   for (Entry& entry : entries_) {
     if (entry.snapshot.has_value()) {
       result.push_back(std::move(*entry.snapshot));
+      RecordSnapshotDisposition(SnapshotDisposition::kSent);
+    } else if (entry.capture_started) {
+      RecordSnapshotDisposition(SnapshotDisposition::kTakeTimedOut);
     }
   }
+  // `entries_` is cleared before Clear() so Clear() records no extra
+  // dispositions; `pending_take_callbacks_` is moved out so Clear() does not
+  // answer them with empty vectors before we deliver `result`.
+  entries_.clear();
   std::vector<TakeSnapshotsCallback> callbacks =
       std::move(pending_take_callbacks_);
   pending_take_callbacks_.clear();
@@ -285,7 +325,13 @@ void PointerSnapshotCache::MaybeFlushPendingTakes() {
 
 void PointerSnapshotCache::EraseSlot(uint64_t slot_id) {
   std::erase_if(entries_, [slot_id](const Entry& entry) {
-    return entry.slot_id == slot_id;
+    if (entry.slot_id != slot_id) {
+      return false;
+    }
+    if (entry.capture_started) {
+      RecordSnapshotDisposition(SnapshotDisposition::kRetracted);
+    }
+    return true;
   });
 }
 
@@ -298,10 +344,11 @@ void PointerSnapshotCache::OnPageChecked(
   if (it == entries_.end()) {
     return;
   }
-  // Every way the page or tab changes goes through Clear(), which drops this
-  // callback, so the checks on the page below are not expected to fail. They
-  // stay as a second line of defence: a page other than the one that was
-  // checked must never be captured, whatever order the notifications come in.
+  // Every way the page or tab changes goes through ClearWithReason(), which
+  // drops this callback, so the checks on the page below are not expected to
+  // fail. They stay as a second line of defence: a page other than the one
+  // that was checked must never be captured, whatever order the notifications
+  // come in.
   if (restriction.has_value() || !web_contents() || !target_page ||
       &*target_page != &web_contents()->GetPrimaryPage()) {
     entries_.erase(it);
@@ -309,6 +356,7 @@ void PointerSnapshotCache::OnPageChecked(
     MaybeFlushPendingTakes();
     return;
   }
+  it->capture_started = true;
   const gfx::PointF point = target.point;
   const base::WeakPtr<PointerSnapshotCache> weak_this =
       capture_weak_factory_.GetWeakPtr();
@@ -337,11 +385,15 @@ void PointerSnapshotCache::OnSnapshotCaptured(
     return;
   }
   if (!snapshot.has_value()) {
+    RecordSnapshotDisposition(SnapshotDisposition::kCaptureFailed);
     entries_.erase(it);
     ScheduleExpiryTimer();
     MaybeFlushPendingTakes();
     return;
   }
+  base::UmaHistogramTimes(
+      "Ttc.GetPointer.Speech.WordToCaptureLatency",
+      std::max(base::TimeDelta(), base::TimeTicks::Now() - it->word_time));
   it->snapshot = std::move(*snapshot);
 
   // Enforce the snapshot cap on completed snapshots so a failed check or
@@ -353,6 +405,9 @@ void PointerSnapshotCache::OnSnapshotCaptured(
     });
     if (oldest == entries_.end()) {
       break;
+    }
+    if (oldest->capture_started) {
+      RecordSnapshotDisposition(SnapshotDisposition::kEvicted);
     }
     entries_.erase(oldest);
     --completed;
