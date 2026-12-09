@@ -553,7 +553,7 @@ suite('NewTabPageModulesLaunchpadWidgetTest', () => {
             lastGenerationTime: createMojoTime(FIXED_NOW_MS - 5 * 60 * 1000),
           });
 
-          assertEquals('18px', getComputedStyle(module.$.greeting).fontSize);
+          assertEquals('15px', getComputedStyle(module.$.greeting).fontSize);
           assertTrue(isVisible(module.$.updatedText));
           assertEquals('Updated 5m ago', normalizeText(module.$.updatedText));
           assertTrue(isVisible(module.$.refreshButton));
@@ -584,7 +584,7 @@ suite('NewTabPageModulesLaunchpadWidgetTest', () => {
             lastGenerationTime: createMojoTime(FIXED_NOW_MS - 5 * 60 * 1000),
           });
 
-          assertEquals('15px', getComputedStyle(module.$.greeting).fontSize);
+          assertEquals('14px', getComputedStyle(module.$.greeting).fontSize);
           assertFalse(isVisible(module.$.updatedText));
           assertTrue(isVisible(module.$.refreshButton));
 
@@ -2581,6 +2581,206 @@ suite('NewTabPageModulesLaunchpadWidgetTest', () => {
           assertEquals(
               '0', getComputedStyle(initialAutoBrowseButtons[i]!).order);
         }
+      });
+
+  test(
+      'fits tasks and footer inside 2+ col x 1 row widget-platform cells',
+      async () => {
+        loadTimeData.overrideValues({
+          launchpadCanActOnWeb: true,
+          userGivenName: 'Camille',
+        });
+        const tasks: LaunchpadTask[] = [
+          createTask({
+            id: '1',
+            title: 'Book Grandview Complex apartment tour on Zillow',
+            description: '2BR/2BA matches your saved filters, Fri 2:00 PM open',
+            score: 0.9,
+            actions: [createBrowserTaskAction(
+                'https://example.com/zillow', 'Book apartment tour',
+                'Schedule tour')],
+          }),
+          createTask({
+            id: '2',
+            title: 'Check in for your flight from LAX-OGG',
+            description: 'Qatar Airways QR 572, confirmation ABJE48',
+            score: 0.8,
+            actions: [createBrowserTaskAction(
+                'https://example.com/flight', 'Check in for flight',
+                'Check-in')],
+          }),
+          createTask({
+            id: '3',
+            title: 'Reply to Sarah about Q3 design review notes',
+            description: '2 unread messages in Gmail thread',
+            score: 0.7,
+            actions:
+                [createHumanAction('https://example.com/mail', 'Open thread')],
+          }),
+        ];
+        handler.setResultFor('getTasks', Promise.resolve({
+          tasks,
+          metadata: createMetadata(),
+        }));
+
+        const host = document.createElement('div');
+        host.setAttribute('widget-platform-enabled', '');
+        host.style.boxSizing = 'border-box';
+        host.style.display = 'flex';
+        host.style.padding = '16px 16px 10px 16px';
+        host.style.setProperty('--cr-animations-disabled', '1');
+        document.body.append(host);
+
+        const module =
+            await launchpadDescriptor.initialize(0) as LaunchpadWidgetElement;
+        assertTrue(!!module);
+        host.append(module);
+        await microtasksFinished();
+
+        assertEquals('size', getComputedStyle(module).containerType);
+        const taskListContainer =
+            module.$.taskList.shadowRoot.querySelector('#container')!;
+        const taskListScroller = module.$.taskList.$.taskList;
+        const seeMore = module.$.taskList.$.seeMore;
+        const items = Array.from(module.$.taskList.shadowRoot.querySelectorAll(
+            'ntp-launchpad-task-item'));
+        assertEquals(3, items.length);
+        const containerStyle = getComputedStyle(taskListContainer);
+        const seeMoreLinkStyle =
+            getComputedStyle(module.$.taskList.$.seeMoreLink);
+        assertEquals('hidden', containerStyle.overflow);
+        assertEquals(
+            containerStyle.borderBottomLeftRadius,
+            seeMoreLinkStyle.borderBottomLeftRadius);
+        assertEquals(
+            containerStyle.borderBottomRightRadius,
+            seeMoreLinkStyle.borderBottomRightRadius);
+        assertEquals('13px', getComputedStyle(items[0]!.$.title).fontSize);
+        assertEquals(
+            '11px', getComputedStyle(items[0]!.$.description).fontSize);
+        assertEquals('13px', getComputedStyle(items[0]!.$.ctaButton).fontSize);
+
+        const setHostSize = async (width: number, height: number) => {
+          host.style.width = `${width}px`;
+          host.style.height = `${height}px`;
+          await microtasksFinished();
+        };
+
+        // 2x1 (632x276), 3x1 (952x276), and 4x1 (1272x276) with wrapper
+        // padding (inner height 250px): all 3 horizontal tasks + "See more"
+        // fit within a single row with no vertical scrollbar.
+        for (const width of [632, 952, 1272]) {
+          await setHostSize(width, 276);
+          const moduleRect = module.getBoundingClientRect();
+          assertEquals('flex', getComputedStyle(items[0]!.$.taskCard).display);
+          assertEquals('auto', getComputedStyle(taskListScroller).overflowY);
+          assertTrue(module.scrollHeight <= module.clientHeight + 1);
+          assertTrue(
+              taskListScroller.scrollHeight <=
+              taskListScroller.clientHeight + 1);
+          assertTrue(isVisible(seeMore));
+          assertTrue(
+              seeMore.getBoundingClientRect().bottom <= moduleRect.bottom + 1);
+          assertTrue(
+              items[2]!.getBoundingClientRect().bottom <=
+              taskListScroller.getBoundingClientRect().bottom + 1);
+        }
+
+        // If error status appears alongside 3 tasks in 2x1, "See more" stays
+        // pinned unclipped inside the widget while the task list scrolls.
+        await setHostSize(632, 276);
+        await pushMetadata({hasError: true});
+        const errorModuleRect = module.getBoundingClientRect();
+        assertTrue(isVisible(module.$.errorStatus));
+        assertTrue(isVisible(seeMore));
+        assertTrue(
+            seeMore.getBoundingClientRect().bottom <=
+            errorModuleRect.bottom + 1);
+
+        // With fewer than 3 tasks in 2x1, "See more" stays directly below the
+        // last task rather than stretching an empty gap.
+        await pushMetadata({hasError: false});
+        await pushTasks([tasks[0]!]);
+        const singleItem = module.$.taskList.shadowRoot.querySelector(
+            'ntp-launchpad-task-item')!;
+        const singleItemRect = singleItem.getBoundingClientRect();
+        const seeMoreRect = seeMore.getBoundingClientRect();
+        assertTrue(seeMoreRect.top >= singleItemRect.bottom - 1);
+        assertTrue(seeMoreRect.top - singleItemRect.bottom <= 4);
+      });
+
+  test(
+      'fits generating and empty states inside 2x1 widget-platform cell',
+      async () => {
+        loadTimeData.overrideValues({userGivenName: 'Camille'});
+        handler.setResultFor('getTasks', Promise.resolve({
+          tasks: [],
+          metadata: createMetadata({isGenerating: true}),
+        }));
+
+        const host = document.createElement('div');
+        host.setAttribute('widget-platform-enabled', '');
+        host.style.boxSizing = 'border-box';
+        host.style.display = 'flex';
+        host.style.padding = '16px 16px 10px 16px';
+        host.style.width = '632px';
+        host.style.height = '276px';
+        host.style.setProperty('--cr-animations-disabled', '1');
+        document.body.append(host);
+
+        const module =
+            await launchpadDescriptor.initialize(0) as LaunchpadWidgetElement;
+        assertTrue(!!module);
+        host.append(module);
+        await microtasksFinished();
+
+        const moduleRect = module.getBoundingClientRect();
+        assertTrue(isVisible(module.$.generatingCard));
+        assertTrue(
+            module.$.generatingCard.getBoundingClientRect().bottom <=
+            moduleRect.bottom + 1);
+        assertTrue(
+            module.$.generatingCard.scrollHeight <=
+            module.$.generatingCard.clientHeight + 1);
+
+        await pushMetadata({isGenerating: false});
+        assertTrue(isVisible(module.$.emptyStateCard));
+        assertTrue(
+            module.$.emptyStateCard.getBoundingClientRect().bottom <=
+            moduleRect.bottom + 1);
+        assertTrue(
+            module.$.emptyStateCard.scrollHeight <=
+            module.$.emptyStateCard.clientHeight + 1);
+      });
+
+  test(
+      'preserves natural height without block-size containment in classic NTP',
+      async () => {
+        const tasks: LaunchpadTask[] = [
+          createTask({id: '1', title: 'Task 1', score: 0.9}),
+          createTask({id: '2', title: 'Task 2', score: 0.8}),
+          createTask({id: '3', title: 'Task 3', score: 0.7}),
+        ];
+        handler.setResultFor('getTasks', Promise.resolve({
+          tasks,
+          metadata: createMetadata(),
+        }));
+
+        const host = document.createElement('div');
+        host.style.width = '728px';
+        host.style.height = 'fit-content';
+        document.body.append(host);
+
+        const module =
+            await launchpadDescriptor.initialize(0) as LaunchpadWidgetElement;
+        assertTrue(!!module);
+        host.append(module);
+        await microtasksFinished();
+
+        assertEquals('inline-size', getComputedStyle(module).containerType);
+        assertTrue(module.getBoundingClientRect().height > 276);
+        const taskListScroller = module.$.taskList.$.taskList;
+        assertEquals('visible', getComputedStyle(taskListScroller).overflowY);
       });
 
   test('clicking the disable button fires a disable module event', async () => {

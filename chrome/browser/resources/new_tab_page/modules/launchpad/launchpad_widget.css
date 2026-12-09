@@ -12,11 +12,33 @@
  * #css_wrapper_metadata_end */
 
 :host {
+  container-name: launchpad-widget;
   container-type: inline-size;
   display: flex;
   flex-direction: column;
   height: 100%;
   width: 100%;
+}
+
+:host-context([widget-platform-enabled]) {
+  container-type: size;
+}
+
+:host-context([widget-platform-enabled]) #generatingCard,
+:host-context([widget-platform-enabled]) #emptyStateCard,
+:host-context([widget-platform-enabled]) #taskList {
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+:host-context([widget-platform-enabled]) #generatingCard,
+:host-context([widget-platform-enabled]) #emptyStateCard {
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+
+:host-context([widget-platform-enabled]) #emptyStateCard {
+  justify-content: safe center;
 }
 
 ntp-module-header {
@@ -83,11 +105,11 @@ ntp-module-header {
 
 #greeting {
   color: var(--color-new-tab-page-primary-foreground);
-  font-size: 18px;
+  font-size: 15px;
   flex-shrink: 0;
   font-weight: 450;
-  line-height: 24px;
-  margin: 0 20px 12px;
+  line-height: 20px;
+  margin: 0 20px 8px;
 }
 
 #todoCount {
@@ -111,7 +133,7 @@ ntp-module-header {
 
 #generatingTitle {
   color: var(--color-new-tab-page-primary-foreground);
-  font-size: 18px;
+  font-size: 16px;
   font-weight: 500;
   line-height: 24px;
   margin: 0;
@@ -119,9 +141,9 @@ ntp-module-header {
 
 #generatingDescription {
   color: var(--color-new-tab-page-secondary-foreground);
-  font-size: 14px;
+  font-size: var(--ntp-module-text-size, 13px);
   font-weight: 400;
-  line-height: 20px;
+  line-height: var(--ntp-module-line-height, 20px);
   margin: 0;
 }
 
@@ -248,7 +270,7 @@ ntp-module-header {
   color: var(--color-new-tab-page-primary-foreground);
   font-size: 16px;
   font-weight: 500;
-  line-height: 22px;
+  line-height: 24px;
   margin: 0;
 }
 
@@ -273,13 +295,33 @@ ntp-module-header {
  * compact greeting typography and hide header status text. */
 @container (max-width: 459px) {
   #greeting {
-    font-size: 15px;
+    font-size: 14px;
     line-height: 20px;
   }
 
   #refreshingText,
   #updatedText {
     display: none;
+  }
+}
+
+/* Single-row multi-column widget-platform spans (2+ cols x 1 row: >= 460px
+ * width, 276px cell / 250px inner height): tighten vertical rhythm so all 3
+ * horizontal tasks + "See more", as well as generating and empty states, fit
+ * without clipping or scrolling. Only matches under widget-platform-enabled
+ * where :host enables block-size containment. */
+@container launchpad-widget (min-width: 460px) and (max-height: 320px) {
+  #greeting {
+    font-size: 14px;
+  }
+
+  #emptyStateCard {
+    padding: 16px 24px;
+  }
+
+  #taskList {
+    --launchpad-see-more-padding-block: 6px;
+    --launchpad-task-card-padding-block: 7px;
   }
 }
 
@@ -311,10 +353,4 @@ ntp-module-header {
 :host-context([widget-platform-enabled]) #errorStatus,
 :host-context([widget-platform-enabled]) #greeting {
   margin-inline: 0;
-}
-
-/* In a height-constrained widget, only the task list is clipped so that its
- * see more link and the bottom frame stay visible. */
-:host-context([widget-platform-enabled]) #taskList {
-  overflow: clip;
 }

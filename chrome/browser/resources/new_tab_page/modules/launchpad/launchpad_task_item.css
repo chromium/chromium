@@ -11,28 +11,15 @@
  * #css_wrapper_metadata_end */
 
 :host {
-  background-color: var(--color-new-tab-page-module-item-background);
-  border-radius: 4px;
   box-sizing: border-box;
   container-type: inline-size;
   display: block;
+  flex-shrink: 0;
   width: 100%;
 }
 
-:host(:first-of-type) {
-  border-top-left-radius: var(--launchpad-task-list-border-radius,
-      var(--ntp-module-item-border-radius, 12px));
-  border-top-right-radius: var(--launchpad-task-list-border-radius,
-      var(--ntp-module-item-border-radius, 12px));
-}
-
-:host(:last-of-type) {
-  border-bottom-left-radius: var(--launchpad-task-list-bottom-border-radius,
-      var(--launchpad-task-list-border-radius,
-          var(--ntp-module-item-border-radius, 12px)));
-  border-bottom-right-radius: var(--launchpad-task-list-bottom-border-radius,
-      var(--launchpad-task-list-border-radius,
-          var(--ntp-module-item-border-radius, 12px)));
+:host(:not(:first-of-type)) {
+  border-top: 1px solid var(--color-new-tab-page-module-background);
 }
 
 #taskCard {
@@ -40,7 +27,7 @@
   box-sizing: border-box;
   display: flex;
   gap: 8px;
-  padding: 14px 12px;
+  padding: var(--launchpad-task-card-padding-block, 10px) 12px;
   width: 100%;
 }
 
@@ -51,9 +38,8 @@ cr-icon-button {
 }
 
 #completeButton {
-  --cr-icon-button-icon-size: 24px;
-  --cr-icon-button-size: 40px;
-  border-radius: 12px;
+  --cr-icon-button-icon-size: 20px;
+  --cr-icon-button-size: 32px;
 }
 
 #taskInfo {
@@ -74,16 +60,16 @@ cr-icon-button {
 
 #title {
   color: var(--color-new-tab-page-primary-foreground);
-  font-size: 14px;
+  font-size: var(--ntp-module-text-size, 13px);
   font-weight: 400;
-  line-height: 20px;
+  line-height: var(--ntp-module-line-height, 20px);
 }
 
 #description {
   color: var(--color-new-tab-page-secondary-foreground);
-  font-size: var(--ntp-module-text-size, 13px);
+  font-size: var(--ntp-module-secondary-text-size, 11px);
   font-weight: 400;
-  line-height: var(--ntp-module-line-height, 20px);
+  line-height: var(--ntp-module-secondary-line-height, 16px);
 }
 
 #taskActions {
@@ -95,25 +81,26 @@ cr-icon-button {
 
 #autoBrowseButton {
   border-radius: 50%;
-  height: 36px;
+  height: 28px;
   line-height: 0;
-  min-width: 36px;
+  min-width: 28px;
   padding: 0;
-  width: 36px;
+  width: 28px;
 }
 
 #autoBrowseButton cr-icon {
-  --iron-icon-height: 18px;
-  --iron-icon-width: 18px;
+  --iron-icon-height: 16px;
+  --iron-icon-width: 16px;
   display: flex;
 }
 
 #ctaButton {
-  font-size: 13px;
-  height: 36px;
+  font-size: var(--ntp-module-text-size, 13px);
+  height: 28px;
+  line-height: var(--ntp-module-line-height, 20px);
   max-width: 180px;
   min-width: auto;
-  padding: 8px 12px;
+  padding: 4px 12px;
 }
 
 #ctaLabel {
@@ -156,9 +143,6 @@ cr-icon-button {
   }
 
   #completeButton {
-    --cr-icon-button-icon-size: 20px;
-    --cr-icon-button-size: 32px;
-    border-radius: 8px;
     grid-column: 1;
     grid-row: 1;
   }
@@ -186,16 +170,11 @@ cr-icon-button {
   }
 
   #autoBrowseButton {
-    height: 28px;
-    min-width: 28px;
     order: 1;
-    width: 28px;
   }
 
   #ctaButton {
-    height: 32px;
     max-width: 100%;
-    padding: 6px 12px;
   }
 
   #ctaLabel {
@@ -208,8 +187,7 @@ cr-icon-button {
 }
 
 @media (forced-colors: active) {
-  :host {
-    outline: var(--cr-border-hcm);
-    outline-offset: -2px;
+  :host(:not(:first-of-type)) {
+    border-top-color: CanvasText;
   }
 }
