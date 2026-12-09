@@ -24,11 +24,14 @@ namespace ttc {
 namespace {
 
 // Big enough to see at a glance, small enough to leave what is pointed at
-// visible inside it.
+// visible inside it. Android has the same size, in
+// chrome/browser/ttc/android/java/res/values/dimens.xml.
 constexpr int kDiameter = 40;
 constexpr int kStrokeWidth = 3;
 
-// The ring is there for long enough to be noticed, then fades.
+// The ring is there for long enough to be noticed, then fades. Android has the
+// same timing, in
+// chrome/browser/ttc/android/java/src/org/chromium/chrome/browser/ttc/TtcPointerMark.java.
 constexpr base::TimeDelta kHoldDuration = base::Milliseconds(400);
 constexpr base::TimeDelta kFadeDuration = base::Milliseconds(400);
 

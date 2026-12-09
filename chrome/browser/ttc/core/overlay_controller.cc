@@ -154,21 +154,21 @@ void OverlayController::ApplyUiState(UiState ui_state) {
   }
 }
 
-void OverlayController::ShowPointerMarks(base::span<const gfx::Point> points) {
+void OverlayController::ShowPointerMarks(content::WebContents& contents,
+                                         base::span<const gfx::Point> points) {
   // A mark hides its window once it has faded out.
   std::erase_if(pointer_marks_, [](const std::unique_ptr<views::Widget>& mark) {
     return !mark->IsVisible();
   });
-  tabs::TabInterface* tab =
-      anchored_browser_ ? anchored_browser_->GetActiveTabInterface() : nullptr;
-  if (!tab) {
+  // The overlay shows nothing while it has no window to be in, e.g. during
+  // shutdown.
+  if (!anchored_browser_) {
     return;
   }
-  content::WebContents* contents = tab->GetContents();
-  const gfx::Point origin = contents->GetContainerBounds().origin();
+  const gfx::Point origin = contents.GetContainerBounds().origin();
   for (const gfx::Point& point : points) {
     pointer_marks_.push_back(ShowPointerMark(
-        contents->GetNativeView(), origin + point.OffsetFromOrigin()));
+        contents.GetNativeView(), origin + point.OffsetFromOrigin()));
   }
 }
 

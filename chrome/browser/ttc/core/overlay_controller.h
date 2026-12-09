@@ -25,6 +25,7 @@ class Profile;
 
 namespace content {
 class NavigationHandle;
+class WebContents;
 }  // namespace content
 
 namespace gfx {
@@ -64,10 +65,10 @@ class OverlayController : public BrowserCollectionObserver,
   void ApplyUiState(UiState ui_state);
 
   // Briefly marks `points` on the page, so that the user sees where they are
-  // taken to be pointing. They are in DIPs relative to the top left of the
-  // active tab's contents in the window the views are in. The marks add to
-  // those of earlier calls that are still showing.
-  void ShowPointerMarks(base::span<const gfx::Point> points);
+  // taken to be pointing. They are in DIPs relative to the top left of
+  // `contents`. The marks add to those of earlier calls that are still showing.
+  void ShowPointerMarks(content::WebContents& contents,
+                        base::span<const gfx::Point> points);
 
   // Shows a confirmation prompt pinned to `args.tab` if that tab is active
   // in `anchored_browser_` and `args.target_bounds` is visible. Otherwise
@@ -136,8 +137,8 @@ class OverlayController : public BrowserCollectionObserver,
   base::CallbackListSubscription tab_will_detach_subscription_;
   base::CallbackListSubscription tab_will_discard_subscription_;
 
-  // The marks that ShowPointerMarks() made, in `anchored_browser_`. Its next
-  // call drops those that have faded out.
+  // The marks that ShowPointerMarks() made. Its next call drops those that
+  // have faded out, and a move of the views to another window drops them all.
   std::vector<std::unique_ptr<views::Widget>> pointer_marks_;
 
   // Fullscreen changes of `anchored_browser_`.

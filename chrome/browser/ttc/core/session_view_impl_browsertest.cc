@@ -35,6 +35,7 @@
 #include "chrome/browser/ttc/core/session_controller.h"
 #include "chrome/browser/ttc/core/session_controller_impl.h"
 #include "chrome/browser/ttc/core/states.h"
+#include "chrome/browser/ttc/core/test_utils.h"
 #include "chrome/browser/ttc/core/ttc_interactive_browser_test_base.h"
 #include "chrome/browser/ttc/core/ttc_keyed_service.h"
 #include "chrome/browser/ui/browser_commands.h"
@@ -471,6 +472,23 @@ IN_PROC_BROWSER_TEST_F(SessionViewImplPointerMarkBrowserTest,
             origin + gfx::Vector2d(60, 40));
   EXPECT_EQ(GetPointerMarks()[1]->GetWindowBoundsInScreen().CenterPoint(),
             origin + gfx::Vector2d(90, 60));
+}
+
+// The points are relative to the session's voice-focused contents. A session
+// without such contents gets no mark, even when the window that the views are
+// in has an active tab.
+IN_PROC_BROWSER_TEST_F(SessionViewImplPointerMarkBrowserTest,
+                       NoMarksWithoutVoiceFocusedContents) {
+  FakeSessionViewDelegate delegate;
+  delegate.set_profile(browser()->GetProfile());
+  SessionViewImpl view(delegate);
+  ASSERT_TRUE(browser()->tab_strip_model()->GetActiveWebContents());
+
+  const gfx::Point points[] = {gfx::Point(30, 18)};
+  view.OnPointerLocationsReported(points);
+  EXPECT_TRUE(view.overlay_controller_for_testing()
+                  .pointer_marks_for_testing()
+                  .empty());
 }
 
 IN_PROC_BROWSER_TEST_F(SessionViewImplBrowserTest, ToastShowsOnError) {

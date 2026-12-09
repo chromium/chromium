@@ -22,6 +22,7 @@
 #include "components/actor/core/actor_features.h"
 #include "components/actor/core/journal_details_builder.h"
 #include "components/ttc/app/public/session_journal.h"
+#include "content/public/browser/web_contents.h"
 
 #if BUILDFLAG(IS_CHROMEOS)
 #include "ash/constants/ash_features.h"
@@ -121,8 +122,13 @@ void SessionViewImpl::OnSpeakerVolumeWarning(SpeakerVolumeWarning warning) {
 
 void SessionViewImpl::OnPointerLocationsReported(
     base::span<const gfx::Point> points) {
-  if (actor::kActorGetPointerToolShowMark.Get()) {
-    overlay_controller_->ShowPointerMarks(points);
+  if (!actor::kActorGetPointerToolShowMark.Get()) {
+    return;
+  }
+  // `points` are relative to these contents.
+  if (content::WebContents* contents =
+          delegate().GetVoiceFocusedWebContents()) {
+    overlay_controller_->ShowPointerMarks(*contents, points);
   }
 }
 

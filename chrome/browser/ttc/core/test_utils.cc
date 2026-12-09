@@ -12,6 +12,7 @@
 #include "base/task/single_thread_task_runner.h"
 #include "base/test/test_timeouts.h"
 #include "chrome/browser/ttc/core/output_volume_monitor.h"
+#include "content/public/browser/web_contents.h"
 
 namespace ttc {
 
@@ -28,6 +29,10 @@ Profile* FakeSessionViewDelegate::GetProfile() {
 }
 
 BrowserWindowInterface* FakeSessionViewDelegate::GetBrowserWindowInterface() {
+  return nullptr;
+}
+
+content::WebContents* FakeSessionViewDelegate::GetVoiceFocusedWebContents() {
   return nullptr;
 }
 

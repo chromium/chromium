@@ -99,6 +99,7 @@ class SessionControllerImpl : public SessionController,
 
   // SessionViewDelegate implementation:
   BrowserWindowInterface* GetBrowserWindowInterface() override;
+  content::WebContents* GetVoiceFocusedWebContents() override;
   bool SetMicMuted(bool muted) override;
   bool IsMicMuted() const override;
   Speaker GetSpeaker() const override;
@@ -109,10 +110,6 @@ class SessionControllerImpl : public SessionController,
   // VoiceFocusedContentsTracker::Observer implementation:
   void OnVoiceFocusedContentsChanged(
       content::WebContents* web_contents) override;
-
-  // The contents of the tab this session acts on, or null. Same tab the page
-  // context is read from.
-  content::WebContents* GetVoiceFocusedWebContents();
 
   actor::TaskId GetActorTaskId() const;
 

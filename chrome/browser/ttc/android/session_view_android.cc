@@ -9,12 +9,10 @@
 #include "base/check_deref.h"
 #include "base/containers/span.h"
 #include "chrome/browser/profiles/profile.h"
-#include "chrome/browser/tab_list/tab_list_interface.h"
 #include "chrome/browser/ttc/android/ttc_keyed_service_android.h"
 #include "chrome/browser/ttc/core/session_view_delegate.h"
 #include "chrome/browser/ttc/core/ttc_keyed_service.h"
 #include "components/actor/core/actor_features.h"
-#include "components/tabs/public/tab_interface.h"
 #include "content/public/browser/web_contents.h"
 #include "ui/android/view_android.h"
 #include "ui/android/window_android.h"
@@ -74,12 +72,8 @@ void SessionViewAndroid::OnPointerLocationsReported(
   if (!actor::kActorGetPointerToolShowMark.Get()) {
     return;
   }
-  // TODO(crbug.com/594872350): Get the voice-focused contents, which `points`
-  // are relative to, from the delegate instead.
-  TabListInterface* tab_list =
-      TabListInterface::From(delegate().GetBrowserWindowInterface());
-  tabs::TabInterface* tab = tab_list ? tab_list->GetActiveTab() : nullptr;
-  content::WebContents* contents = tab ? tab->GetContents() : nullptr;
+  // `points` are relative to these contents.
+  content::WebContents* contents = delegate().GetVoiceFocusedWebContents();
   ui::WindowAndroid* window =
       contents ? contents->GetTopLevelNativeWindow() : nullptr;
   if (!window) {

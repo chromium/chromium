@@ -59,6 +59,7 @@ class FakeSessionViewDelegate : public SessionViewDelegate {
   // SessionViewDelegate:
   Profile* GetProfile() override;
   BrowserWindowInterface* GetBrowserWindowInterface() override;
+  content::WebContents* GetVoiceFocusedWebContents() override;
   void EndSessionAsync() override;
   SessionLifecycle GetSessionLifecycle() const override;
   bool SetMicMuted(bool muted) override;
