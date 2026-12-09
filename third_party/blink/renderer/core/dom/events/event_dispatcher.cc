@@ -402,6 +402,7 @@ inline void EventDispatcher::DispatchEventPostProcess(
 
   // 8. Set event's currentTarget attribute to null.
   event_->SetCurrentTarget(nullptr);
+  event_->ClearPseudoElementTarget();
 
   // 10. Unset event's dispatch flag, stop propagation flag, and stop immediate
   // propagation flag.
