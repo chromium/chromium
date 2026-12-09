@@ -87,7 +87,8 @@ class CryptographerImpl : public Cryptographer {
       const std::string& new_primary_key_name,
       bool enforce_key_continuity);
 
-  // Drops any pre-existing key pairs and adds all keys from `keys`.
+  // Drops any pre-existing key pairs, resets the primary key version, and adds
+  // all keys from `keys`.
   void ReplaceCrossUserSharingKeys(CrossUserSharingKeys keys);
 
   // Adds the given Public-private key-pair associated with `version`. Replaces

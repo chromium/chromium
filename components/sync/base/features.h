@@ -164,6 +164,10 @@ BASE_DECLARE_FEATURE(kSyncNigoriAuthenticateIV);
 // CUSTOM_PASSPHRASE (if encrypt_everything is true).
 BASE_DECLARE_FEATURE(kSyncMigrateFromImplicitPassphrase);
 
+// If enabled, replaces the cross-user sharing key pair when upgrading to a
+// custom passphrase or trusted vault passphrase.
+BASE_DECLARE_FEATURE(kSyncReplaceCrossUserSharingKeyOnPassphraseUpgrade);
+
 // When enabled, on-disk LoopbackServer state is migrated to use client tag
 // hash and deterministic server IDs for bookmarks.
 BASE_DECLARE_FEATURE(kSyncMigrateLoopbackServerBookmarksToClientTagHash);

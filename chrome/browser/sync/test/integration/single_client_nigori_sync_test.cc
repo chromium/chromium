@@ -1167,6 +1167,58 @@ IN_PROC_BROWSER_TEST_P(
   EXPECT_TRUE(password_forms_added_checker.Wait());
 }
 
+IN_PROC_BROWSER_TEST_P(
+    SingleClientNigoriCrossUserSharingPublicPrivateKeyPairSyncTest,
+    ShouldReplaceCrossUserSharingKeyPairWhenCustomPassphraseSet) {
+  ASSERT_TRUE(SetupSync());
+
+  const sync_pb::CrossUserSharingPublicKey initial_public_key =
+      GetPublicKeyFromServer();
+  ASSERT_FALSE(initial_public_key.x25519_public_key().empty());
+
+  // Setting a custom passphrase must replace the published cross-user sharing
+  // public key while preserving version 0.
+  GetSyncService(0)->GetUserSettings()->SetEncryptionPassphrase("hunter2");
+  ASSERT_TRUE(PassphraseTypeChecker(GetSyncService(0),
+                                    syncer::PassphraseType::kCustomPassphrase)
+                  .Wait());
+  ASSERT_TRUE(ServerPassphraseTypeChecker(
+                  GetFakeServer(), syncer::PassphraseType::kCustomPassphrase)
+                  .Wait());
+
+  const sync_pb::CrossUserSharingPublicKey replaced_public_key =
+      GetPublicKeyFromServer();
+  EXPECT_EQ(replaced_public_key.version(), initial_public_key.version());
+  EXPECT_NE(replaced_public_key.x25519_public_key(),
+            initial_public_key.x25519_public_key());
+
+  // An invitation encrypted to the previous keystore-era public key must not
+  // decrypt, whereas an invitation encrypted to the new public key must be
+  // decrypted and saved.
+  InjectInvitationToServer(CreateEncryptedIncomingInvitationSpecifics(
+      CreateDefaultIncomingInvitation("user_old_key", "password_old_key"),
+      CreateDefaultSenderDisplayInfo(),
+      /*recipient_public_key=*/initial_public_key,
+      syncer::CrossUserSharingPublicPrivateKeyPair::GenerateNewKeyPair()));
+
+  PasswordFormsAddedChecker password_forms_added_checker(
+      GetPasswordStore(),
+      /*expected_new_password_forms=*/1);
+  InjectInvitationToServer(CreateEncryptedIncomingInvitationSpecifics(
+      CreateDefaultIncomingInvitation("user_new_key", "password_new_key"),
+      CreateDefaultSenderDisplayInfo(),
+      /*recipient_public_key=*/replaced_public_key,
+      syncer::CrossUserSharingPublicPrivateKeyPair::GenerateNewKeyPair()));
+
+  EXPECT_TRUE(password_forms_added_checker.Wait());
+
+  std::vector<std::unique_ptr<password_manager::PasswordForm>> all_logins =
+      passwords_helper::GetAllLogins(GetPasswordStore());
+  ASSERT_EQ(all_logins.size(), 1u);
+  EXPECT_EQ(all_logins.front()->username_value, u"user_new_key");
+  EXPECT_EQ(all_logins.front()->password_value.value(), u"password_new_key");
+}
+
 // Performs initial sync for Nigori, but doesn't allow initialized Nigori to be
 // committed.
 IN_PROC_BROWSER_TEST_P(SingleClientNigoriSyncTestWithNotAwaitQuiescence,

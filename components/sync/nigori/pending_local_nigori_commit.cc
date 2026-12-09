@@ -12,15 +12,18 @@
 #include "base/base64.h"
 #include "base/check.h"
 #include "base/check_op.h"
+#include "base/feature_list.h"
 #include "base/functional/callback.h"
 #include "base/logging.h"
 #include "base/metrics/histogram_functions.h"
 #include "base/time/time.h"
 #include "components/sync/base/custom_passphrase_bootstrap_token.h"
+#include "components/sync/base/features.h"
 #include "components/sync/base/passphrase_enums.h"
 #include "components/sync/base/time.h"
 #include "components/sync/model/crypto/key_derivation_params.h"
 #include "components/sync/model/crypto/nigori.h"
+#include "components/sync/nigori/cross_user_sharing_keys.h"
 #include "components/sync/nigori/cross_user_sharing_public_key.h"
 #include "components/sync/nigori/cross_user_sharing_public_private_key_pair.h"
 #include "components/sync/nigori/cryptographer_impl.h"
@@ -57,12 +60,30 @@ void InitNewOrFixCorruptedKeyPair(
   state.cryptographer->SelectPrimaryCrossUserSharingKey(version);
 }
 
+// Drops all existing cross-user sharing key pairs and installs
+// `cross_user_sharing_key_pair` at the current key version (or 0 if unset),
+// keeping version compatibility with older clients that do not populate
+// `sender_key_version`.
+//
+// TODO(crbug.com/574904060): Populate `sender_key_version` explicitly when
+// encrypting outgoing password sharing invitations.
+void ReplaceCrossUserSharingKeyPair(
+    const CrossUserSharingPublicPrivateKeyPair& cross_user_sharing_key_pair,
+    NigoriState& state) {
+  state.cross_user_sharing_public_key.reset();
+  state.cryptographer->ReplaceCrossUserSharingKeys(
+      CrossUserSharingKeys::CreateEmpty());
+  InitNewOrFixCorruptedKeyPair(cross_user_sharing_key_pair, state);
+}
+
 class CustomPassphraseSetter : public PendingLocalNigoriCommit {
  public:
   explicit CustomPassphraseSetter(const std::string& passphrase)
       : passphrase_(passphrase),
-        key_derivation_params_(KeyDerivationParams::CreateForScrypt(
-            Nigori::GenerateScryptSalt())) {}
+        key_derivation_params_(
+            KeyDerivationParams::CreateForScrypt(Nigori::GenerateScryptSalt())),
+        cross_user_sharing_public_private_key_pair_(
+            CrossUserSharingPublicPrivateKeyPair::GenerateNewKeyPair()) {}
 
   CustomPassphraseSetter(const CustomPassphraseSetter&) = delete;
   CustomPassphraseSetter& operator=(const CustomPassphraseSetter&) = delete;
@@ -100,6 +121,12 @@ class CustomPassphraseSetter : public PendingLocalNigoriCommit {
     state.encrypt_everything = true;
     state.custom_passphrase_time = base::Time::Now();
 
+    if (base::FeatureList::IsEnabled(
+            kSyncReplaceCrossUserSharingKeyOnPassphraseUpgrade)) {
+      ReplaceCrossUserSharingKeyPair(
+          cross_user_sharing_public_private_key_pair_, state);
+    }
+
     return true;
   }
 
@@ -124,6 +151,8 @@ class CustomPassphraseSetter : public PendingLocalNigoriCommit {
  private:
   const std::string passphrase_;
   const KeyDerivationParams key_derivation_params_;
+  const CrossUserSharingPublicPrivateKeyPair
+      cross_user_sharing_public_private_key_pair_;
 };
 
 class TrustedVaultPassphraseSetter : public PendingLocalNigoriCommit {
@@ -131,7 +160,11 @@ class TrustedVaultPassphraseSetter : public PendingLocalNigoriCommit {
   TrustedVaultPassphraseSetter(const std::vector<uint8_t>& key,
                                int version,
                                base::OnceCallback<void(bool)> done_cb)
-      : key_(key), version_(version), done_cb_(std::move(done_cb)) {
+      : key_(key),
+        version_(version),
+        done_cb_(std::move(done_cb)),
+        cross_user_sharing_public_private_key_pair_(
+            CrossUserSharingPublicPrivateKeyPair::GenerateNewKeyPair()) {
     CHECK(!key_.empty());
     CHECK_GE(version_, 0);
     CHECK(done_cb_);
@@ -169,6 +202,12 @@ class TrustedVaultPassphraseSetter : public PendingLocalNigoriCommit {
         TimeToProtoTime(creation_time_));
     state.trusted_vault_debug_info.set_key_version(version_);
 
+    if (base::FeatureList::IsEnabled(
+            kSyncReplaceCrossUserSharingKeyOnPassphraseUpgrade)) {
+      ReplaceCrossUserSharingKeyPair(
+          cross_user_sharing_public_private_key_pair_, state);
+    }
+
     return true;
   }
 
@@ -195,6 +234,8 @@ class TrustedVaultPassphraseSetter : public PendingLocalNigoriCommit {
   const int version_;
   base::OnceCallback<void(bool)> done_cb_;
   const base::Time creation_time_ = base::Time::Now();
+  const CrossUserSharingPublicPrivateKeyPair
+      cross_user_sharing_public_private_key_pair_;
 };
 
 class KeystoreInitializer : public PendingLocalNigoriCommit {

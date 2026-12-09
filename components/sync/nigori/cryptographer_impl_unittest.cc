@@ -322,13 +322,21 @@ TEST(CryptographerImplTest, ShouldOverwritePreexistingKeys) {
       CrossUserSharingPublicPrivateKeyPair::GenerateNewKeyPair(),
       /*version=*/1);
   cryptographer->ReplaceCrossUserSharingKeys(old_keys.Clone());
+  cryptographer->SelectPrimaryCrossUserSharingKey(/*version=*/0);
   ASSERT_TRUE(
       cryptographer->HasCrossUserSharingKeyPair(/*key_pair_version=*/0));
   ASSERT_TRUE(
       cryptographer->HasCrossUserSharingKeyPair(/*key_pair_version=*/1));
+  const CrossUserSharingPublicPrivateKeyPair recipient_key_pair =
+      CrossUserSharingPublicPrivateKeyPair::GenerateNewKeyPair();
+  ASSERT_TRUE(
+      cryptographer
+          ->AuthEncryptForCrossUserSharing(base::as_byte_span("plaintext"),
+                                           recipient_key_pair.GetRawPublicKey())
+          .has_value());
 
   // Generate a new key pair and replace the pre-existing one with the same
-  // version. The version 1 should also disappear.
+  // version. Version 1 and the selected primary key version should be cleared.
   CrossUserSharingKeys new_keys = CrossUserSharingKeys::CreateEmpty();
   new_keys.SetKeyPair(
       CrossUserSharingPublicPrivateKeyPair::GenerateNewKeyPair(),
@@ -344,6 +352,18 @@ TEST(CryptographerImplTest, ShouldOverwritePreexistingKeys) {
   EXPECT_NE(cryptographer->GetCrossUserSharingKeyPair(/*version=*/0)
                 .GetRawPrivateKey(),
             old_keys.GetKeyPair(/*version=*/0).GetRawPrivateKey());
+  EXPECT_FALSE(
+      cryptographer
+          ->AuthEncryptForCrossUserSharing(base::as_byte_span("plaintext"),
+                                           recipient_key_pair.GetRawPublicKey())
+          .has_value());
+
+  cryptographer->SelectPrimaryCrossUserSharingKey(/*version=*/0);
+  EXPECT_TRUE(
+      cryptographer
+          ->AuthEncryptForCrossUserSharing(base::as_byte_span("plaintext"),
+                                           recipient_key_pair.GetRawPublicKey())
+          .has_value());
 }
 
 TEST(CryptographerImplTest, ShouldOverwriteOnlyOneKeyPair) {

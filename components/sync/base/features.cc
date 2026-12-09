@@ -124,6 +124,9 @@ BASE_FEATURE(kSyncNigoriAuthenticateIV, base::FEATURE_DISABLED_BY_DEFAULT);
 BASE_FEATURE(kSyncMigrateFromImplicitPassphrase,
              base::FEATURE_ENABLED_BY_DEFAULT);
 
+BASE_FEATURE(kSyncReplaceCrossUserSharingKeyOnPassphraseUpgrade,
+             base::FEATURE_ENABLED_BY_DEFAULT);
+
 BASE_FEATURE(kSyncMigrateLoopbackServerBookmarksToClientTagHash,
              base::FEATURE_DISABLED_BY_DEFAULT);
 

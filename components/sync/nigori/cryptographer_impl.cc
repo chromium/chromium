@@ -147,6 +147,7 @@ bool CryptographerImpl::TryFollowRemoteKeyRotation(
 
 void CryptographerImpl::ReplaceCrossUserSharingKeys(CrossUserSharingKeys keys) {
   cross_user_sharing_keys_ = std::move(keys);
+  primary_cross_user_sharing_key_version_.reset();
 }
 
 void CryptographerImpl::SelectPrimaryEncryptionKey(
