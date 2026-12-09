@@ -6,6 +6,7 @@
 #define CHROME_BROWSER_WEBAUTHN_GPM_GPM_BROWSER_AUTHENTICATOR_CONTROLLER_H_
 
 #include <cstdint>
+#include <memory>
 #include <optional>
 #include <string>
 #include <vector>
@@ -42,6 +43,9 @@ namespace trusted_vault {
 struct TrustedVaultKeyAndVersion;
 }  // namespace trusted_vault
 
+namespace webauthn {
+class LocalUserVerificationRequest;
+}  // namespace webauthn
 enum class EnclaveEnabledStatus;
 class Profile;
 
@@ -107,10 +111,12 @@ class GpmBrowserAuthenticatorController
   bool OnAuthenticatorError();
 
   // AuthenticatorRequestDialogModel::Observer:
+  void CancelAuthenticatorRequest() override;
   void OnGPMCreationSelected() override;
   void OnGPMPasskeySelected(std::vector<uint8_t> credential_id) override;
   void OnGPMTrustThisComputer() override;
   void OnGPMCreationConfirmed() override;
+  void OnGPMTouchIDComplete(bool success) override;
   void OnGPMPasskeysReset(bool success) override;
 
   // trusted_vault::TrustedVaultClient::Observer:
@@ -122,7 +128,11 @@ class GpmBrowserAuthenticatorController
  private:
   Profile* GetProfile() const;
   content::WebContents* web_contents() const;
+  bool BrowserIsApp() const;
+  EnclaveUserVerificationMethod PickUserVerificationMethod() const;
 
+  void OnLocalUvCapabilityKnown(bool can_do_system_uv);
+  void FetchKeys(CoreAccountInfo account);
   void OnKeysFetched(
       CoreAccountInfo account,
       const std::vector<trusted_vault::TrustedVaultKeyAndVersion>& keys);
@@ -138,12 +148,16 @@ class GpmBrowserAuthenticatorController
   void SetAccountState(AccountState account_state);
   void OnGpmSelectedWhileLoading();
   void OnLoadingTimeout();
+  void PerformSystemUvAndStartTransaction();
+  void OnSystemUvComplete(bool success);
   void StartTransaction();
+  void DispatchTransaction();
   void OnPasskeyCreated(sync_pb::WebauthnCredentialSpecifics passkey);
 
   const content::GlobalRenderFrameHostId render_frame_host_id_;
   const std::string rp_id_;
   const device::FidoRequestType request_type_;
+  const device::UserVerificationRequirement user_verification_requirement_;
   const raw_ref<AuthenticatorRequestDialogModel> model_;
   raw_ptr<trusted_vault::TrustedVaultClient> trusted_vault_client_;
 
@@ -161,10 +175,14 @@ class GpmBrowserAuthenticatorController
   std::optional<bool> is_active_;
   bool ready_for_ui_ = false;
   bool transaction_started_ = false;
+  bool can_do_system_uv_ = false;
+  bool recovered_in_current_request_ = false;
+  std::optional<EnclaveUserVerificationMethod> uv_method_;
   std::optional<std::vector<uint8_t>> selected_cred_id_;
 
   std::unique_ptr<trusted_vault::TrustedVaultConnection::Request>
       download_account_state_request_;
+  std::unique_ptr<webauthn::LocalUserVerificationRequest> local_uv_request_;
   RequestCallback request_callback_;
   base::OnceClosure waiting_for_account_state_;
   base::OneShotTimer loading_timeout_;

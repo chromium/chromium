@@ -16,14 +16,18 @@
 #include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
 #include "base/notimplemented.h"
+#include "base/notreached.h"
 #include "base/time/time.h"
+#include "build/build_config.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/signin/identity_manager_factory.h"
 #include "chrome/browser/trusted_vault/trusted_vault_service_factory.h"
+#include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/passwords/passwords_client_ui_delegate.h"
 #include "chrome/browser/ui/webauthn/user_actions.h"
 #include "chrome/browser/webauthn/enclave_manager_factory.h"
 #include "chrome/browser/webauthn/gpm/local_gpm_passkeys_util.h"
+#include "chrome/browser/webauthn/gpm/local_user_verification.h"
 #include "chrome/browser/webauthn/gpm_enclave_controller.h"
 #include "chrome/browser/webauthn/passkey_model_factory.h"
 #include "chrome/browser/webauthn/webauthn_metrics_util.h"
@@ -33,9 +37,11 @@
 #include "components/signin/public/base/consent_level.h"
 #include "components/signin/public/identity_manager/identity_manager.h"
 #include "components/sync/protocol/webauthn_credential_specifics.pb.h"
+#include "components/tabs/public/tab_interface.h"
 #include "components/trusted_vault/trusted_vault_key_and_version.h"
 #include "components/trusted_vault/trusted_vault_server_constants.h"
 #include "components/trusted_vault/trusted_vault_service.h"
+#include "components/webauthn/core/browser/gpm_user_verification_policy.h"
 #include "components/webauthn/core/browser/passkey_model.h"
 #include "components/webauthn/core/browser/passkey_model_utils.h"
 #include "content/public/browser/render_frame_host.h"
@@ -72,6 +78,7 @@ GpmBrowserAuthenticatorController::GpmBrowserAuthenticatorController(
     : render_frame_host_id_(render_frame_host.GetGlobalId()),
       rp_id_(rp_id),
       request_type_(request_type),
+      user_verification_requirement_(user_verification_requirement),
       model_(model),
       request_callback_(std::move(request_callback)),
       loading_timeout_(
@@ -126,9 +133,12 @@ GpmBrowserAuthenticatorController::GpmBrowserAuthenticatorController(
 
   SetActive(EnclaveEnabledStatus::kEnabled);
 
-  trusted_vault_client_->FetchKeys(
-      account, base::BindOnce(&GpmBrowserAuthenticatorController::OnKeysFetched,
-                              weak_ptr_factory_.GetWeakPtr(), account));
+  webauthn::IsLocalUserVerificationSupported(
+      base::BindOnce(
+          &GpmBrowserAuthenticatorController::OnLocalUvCapabilityKnown,
+          weak_ptr_factory_.GetWeakPtr())
+          .Then(base::BindOnce(&GpmBrowserAuthenticatorController::FetchKeys,
+                               weak_ptr_factory_.GetWeakPtr(), account)));
 }
 
 GpmBrowserAuthenticatorController::~GpmBrowserAuthenticatorController() =
@@ -139,9 +149,7 @@ GpmBrowserAuthenticatorController::GetUserVerificationMethod() const {
   if (account_state_ != AccountState::kReady) {
     return std::nullopt;
   }
-  // TODO(crbug.com/570170982): Support local OS user verification and GPM PIN
-  // verification/creation.
-  return EnclaveUserVerificationMethod::kUserPresenceOnly;
+  return PickUserVerificationMethod();
 }
 
 bool GpmBrowserAuthenticatorController::is_active() const {
@@ -188,6 +196,10 @@ bool GpmBrowserAuthenticatorController::OnAuthenticatorError() {
   return true;
 }
 
+void GpmBrowserAuthenticatorController::CancelAuthenticatorRequest() {
+  local_uv_request_.reset();
+}
+
 void GpmBrowserAuthenticatorController::OnGPMCreationSelected() {
   if (transaction_started_) {
     return;
@@ -202,7 +214,25 @@ void GpmBrowserAuthenticatorController::OnGPMCreationSelected() {
 
   switch (account_state_) {
     case AccountState::kReady:
-      model_->SetStep(Step::kGPMCreatePasskey);
+      uv_method_ = PickUserVerificationMethod();
+      switch (*uv_method_) {
+        case EnclaveUserVerificationMethod::kUVKeyWithSystemUI:
+        case EnclaveUserVerificationMethod::kUserPresenceOnly:
+        case EnclaveUserVerificationMethod::kImplicit:
+          model_->SetStep(Step::kGPMCreatePasskey);
+          break;
+        case EnclaveUserVerificationMethod::kUVKeyWithChromeUI:
+          model_->SetStep(Step::kGPMTouchID);
+          break;
+        case EnclaveUserVerificationMethod::kUnsatisfiable:
+          model_->SetStep(Step::kGPMError);
+          break;
+        case EnclaveUserVerificationMethod::kPIN:
+        case EnclaveUserVerificationMethod::kDeferredUVKeyWithSystemUI:
+        case EnclaveUserVerificationMethod::
+            kNoUserVerificationAndNoUserPresence:
+          NOTREACHED();
+      }
       break;
 
     case AccountState::kRecoverable:
@@ -244,8 +274,29 @@ void GpmBrowserAuthenticatorController::OnGPMPasskeySelected(
 
   switch (account_state_) {
     case AccountState::kReady:
-      model_->DisableUiOrShowLoadingDialog();
-      StartTransaction();
+      uv_method_ = PickUserVerificationMethod();
+      switch (*uv_method_) {
+        case EnclaveUserVerificationMethod::kUserPresenceOnly:
+        case EnclaveUserVerificationMethod::kImplicit:
+          model_->DisableUiOrShowLoadingDialog();
+          StartTransaction();
+          break;
+        case EnclaveUserVerificationMethod::kUVKeyWithSystemUI:
+          model_->DisableUiOrShowLoadingDialog();
+          PerformSystemUvAndStartTransaction();
+          break;
+        case EnclaveUserVerificationMethod::kUVKeyWithChromeUI:
+          model_->SetStep(Step::kGPMTouchID);
+          break;
+        case EnclaveUserVerificationMethod::kUnsatisfiable:
+          model_->SetStep(Step::kGPMError);
+          break;
+        case EnclaveUserVerificationMethod::kPIN:
+        case EnclaveUserVerificationMethod::kDeferredUVKeyWithSystemUI:
+        case EnclaveUserVerificationMethod::
+            kNoUserVerificationAndNoUserPresence:
+          NOTREACHED();
+      }
       break;
 
     case AccountState::kRecoverable:
@@ -282,8 +333,43 @@ void GpmBrowserAuthenticatorController::OnGPMCreationConfirmed() {
   }
   CHECK_EQ(model_->step(), Step::kGPMCreatePasskey);
   CHECK_EQ(account_state_, AccountState::kReady);
+  CHECK(uv_method_.has_value());
+
+  switch (*uv_method_) {
+    case EnclaveUserVerificationMethod::kUserPresenceOnly:
+    case EnclaveUserVerificationMethod::kImplicit:
+      model_->DisableUiOrShowLoadingDialog();
+      StartTransaction();
+      break;
+    case EnclaveUserVerificationMethod::kUVKeyWithSystemUI:
+      model_->DisableUiOrShowLoadingDialog();
+      PerformSystemUvAndStartTransaction();
+      break;
+    case EnclaveUserVerificationMethod::kUVKeyWithChromeUI:
+      model_->SetStep(Step::kGPMTouchID);
+      break;
+    case EnclaveUserVerificationMethod::kUnsatisfiable:
+    case EnclaveUserVerificationMethod::kPIN:
+    case EnclaveUserVerificationMethod::kDeferredUVKeyWithSystemUI:
+    case EnclaveUserVerificationMethod::kNoUserVerificationAndNoUserPresence:
+      NOTREACHED();
+  }
+}
+
+void GpmBrowserAuthenticatorController::OnGPMTouchIDComplete(bool success) {
+  if (transaction_started_) {
+    return;
+  }
+  CHECK_EQ(model_->step(), Step::kGPMTouchID);
   model_->DisableUiOrShowLoadingDialog();
-  StartTransaction();
+  if (success) {
+    model_->local_auth_token.reset();
+    StartTransaction();
+    return;
+  }
+  // Fall back to the macOS system password prompt when Touch ID is locked or
+  // unavailable and the user chooses to enter their password.
+  PerformSystemUvAndStartTransaction();
 }
 
 void GpmBrowserAuthenticatorController::OnGPMPasskeysReset(bool success) {
@@ -337,6 +423,59 @@ Profile* GpmBrowserAuthenticatorController::GetProfile() const {
 content::WebContents* GpmBrowserAuthenticatorController::web_contents() const {
   return content::WebContents::FromRenderFrameHost(
       content::RenderFrameHost::FromID(render_frame_host_id_));
+}
+
+bool GpmBrowserAuthenticatorController::BrowserIsApp() const {
+  content::WebContents* contents = web_contents();
+  if (!contents) {
+    return false;
+  }
+  const tabs::TabInterface* tab =
+      tabs::TabInterface::MaybeGetFromContents(contents);
+  const BrowserWindowInterface* browser =
+      tab ? tab->GetBrowserWindowInterface() : nullptr;
+  return browser &&
+         browser->GetType() == BrowserWindowInterface::Type::TYPE_APP;
+}
+
+EnclaveUserVerificationMethod
+GpmBrowserAuthenticatorController::PickUserVerificationMethod() const {
+  if (recovered_in_current_request_) {
+    // Skip prompting again because security domain recovery already verified
+    // the user during this request.
+    return EnclaveUserVerificationMethod::kImplicit;
+  }
+  const bool platform_has_biometrics =
+      can_do_system_uv_ && model_->platform_has_biometrics.value_or(false);
+  if (!webauthn::GpmWillDoUserVerification(user_verification_requirement_,
+                                           platform_has_biometrics)) {
+    return EnclaveUserVerificationMethod::kUserPresenceOnly;
+  }
+  if (!can_do_system_uv_) {
+    // TODO(crbug.com/570170982): Support GPM PIN verification/creation when
+    // local OS user verification is unavailable.
+    return EnclaveUserVerificationMethod::kUnsatisfiable;
+  }
+#if BUILDFLAG(IS_MAC)
+  // Use Chrome's embedded `LAAuthenticationView` only outside app (PWA)
+  // windows: PWA windows run out of process on macOS, so the view cannot be
+  // composited onto them and must fall back to the system Touch ID dialog.
+  if (platform_has_biometrics && !BrowserIsApp()) {
+    return EnclaveUserVerificationMethod::kUVKeyWithChromeUI;
+  }
+#endif
+  return EnclaveUserVerificationMethod::kUVKeyWithSystemUI;
+}
+
+void GpmBrowserAuthenticatorController::OnLocalUvCapabilityKnown(
+    bool can_do_system_uv) {
+  can_do_system_uv_ = can_do_system_uv;
+}
+
+void GpmBrowserAuthenticatorController::FetchKeys(CoreAccountInfo account) {
+  trusted_vault_client_->FetchKeys(
+      account, base::BindOnce(&GpmBrowserAuthenticatorController::OnKeysFetched,
+                              weak_ptr_factory_.GetWeakPtr(), account));
 }
 
 void GpmBrowserAuthenticatorController::OnKeysFetched(
@@ -426,6 +565,8 @@ void GpmBrowserAuthenticatorController::OnKeysFetchedAfterRecovery(
   // stripping them once `trusted_vault_keys_` stores key versions.
   trusted_vault_keys_ =
       base::ToVector(keys, &trusted_vault::TrustedVaultKeyAndVersion::key);
+  recovered_in_current_request_ = true;
+  uv_method_ = PickUserVerificationMethod();
   SetAccountState(AccountState::kReady);
   StartTransaction();
 }
@@ -467,13 +608,43 @@ void GpmBrowserAuthenticatorController::OnLoadingTimeout() {
   model_->SetStep(Step::kMechanismSelection);
 }
 
+void GpmBrowserAuthenticatorController::PerformSystemUvAndStartTransaction() {
+  if (transaction_started_) {
+    return;
+  }
+  transaction_started_ = true;
+#if BUILDFLAG(IS_WIN)
+  webauthn::user_actions::RecordGpmWinUvShown(request_type_);
+#endif
+  local_uv_request_ = webauthn::PerformLocalUserVerification(
+      render_frame_host_id_, rp_id_,
+      base::BindOnce(&GpmBrowserAuthenticatorController::OnSystemUvComplete,
+                     weak_ptr_factory_.GetWeakPtr()));
+  CHECK(local_uv_request_);
+}
+
+void GpmBrowserAuthenticatorController::OnSystemUvComplete(bool success) {
+  local_uv_request_.reset();
+  if (!success) {
+    model_->CancelAuthenticatorRequest();
+    return;
+  }
+  DispatchTransaction();
+}
+
 void GpmBrowserAuthenticatorController::StartTransaction() {
   if (transaction_started_) {
     return;
   }
   transaction_started_ = true;
+  DispatchTransaction();
+}
+
+void GpmBrowserAuthenticatorController::DispatchTransaction() {
+  CHECK(transaction_started_);
   CHECK(request_callback_);
   CHECK(!trusted_vault_keys_.empty());
+  CHECK(uv_method_.has_value());
   ResetDeclinedBootstrappingCount(GetProfile());
   webauthn::PasskeyModel* passkey_model =
       PasskeyModelFactory::GetForProfile(GetProfile());
@@ -524,9 +695,8 @@ void GpmBrowserAuthenticatorController::StartTransaction() {
       break;
     }
   }
-  // TODO(crbug.com/570170982): Perform user verification and set this based on
-  // the outcome.
-  request->user_verified = false;
+  request->user_verified =
+      *uv_method_ != EnclaveUserVerificationMethod::kUserPresenceOnly;
 
   std::move(request_callback_).Run(std::move(*request));
 }

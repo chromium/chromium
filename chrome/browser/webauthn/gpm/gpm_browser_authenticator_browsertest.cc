@@ -28,6 +28,7 @@
 #include "chrome/browser/webauthn/chrome_authenticator_request_delegate.h"
 #include "chrome/browser/webauthn/enclave_authenticator_browsertest_base.h"
 #include "chrome/browser/webauthn/gpm/gpm_browser_authenticator_controller.h"
+#include "chrome/browser/webauthn/gpm/local_user_verification.h"
 #include "chrome/browser/webauthn/gpm_enclave_controller.h"
 #include "chrome/browser/webauthn/test_util.h"
 #include "chrome/test/base/ui_test_utils.h"
@@ -45,6 +46,13 @@
 #include "device/fido/public/features.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
+
+#if BUILDFLAG(IS_MAC)
+#include "chrome/browser/ui/browser_window/public/create_browser_window.h"
+#include "ui/base/base_window.h"
+#include "ui/base/mojom/window_open_disposition.mojom.h"
+#include "ui/gfx/geometry/rect.h"
+#endif
 
 #if BUILDFLAG(IS_WIN)
 #include "device/fido/win/fake_webauthn_api.h"
@@ -74,6 +82,21 @@ constexpr char kMakeCredentialUvRequired[] = R"((() => {
            e => window.domAutomationController.send('error ' + e));
 })())";
 
+constexpr char kMakeCredentialUvDiscouraged[] = R"((() => {
+  return navigator.credentials.create({ publicKey: {
+    rp: { name: "www.example.com" },
+    user: { id: new Uint8Array([0]), name: "foo", displayName: "" },
+    pubKeyCredParams: [{type: "public-key", alg: -7}],
+    challenge: new Uint8Array([0]),
+    timeout: 10000,
+    authenticatorSelection: { userVerification: 'discouraged' },
+  }}).then(c => window.domAutomationController.send(
+              'webauthn: uv=' +
+              ((new Uint8Array(
+                c.response.getAuthenticatorData())[32] & 4) != 0)),
+           e => window.domAutomationController.send('error ' + e));
+})())";
+
 constexpr char kMakeCredentialWithPrf[] = R"((() => {
   return navigator.credentials.create({ publicKey: {
     rp: { name: "www.example.com" },
@@ -94,7 +117,21 @@ constexpr char kGetAssertionUvRequired[] = R"((() => {
     timeout: 10000,
     userVerification: 'required',
     allowCredentials: [],
-  }}).then(c => window.domAutomationController.send('webauthn: OK'),
+  }}).then(c => window.domAutomationController.send(
+              'webauthn: uv=' +
+              ((new Uint8Array(c.response.authenticatorData)[32] & 4) != 0)),
+           e => window.domAutomationController.send('error ' + e));
+})())";
+
+constexpr char kGetAssertionUvPreferred[] = R"((() => {
+  return navigator.credentials.get({ publicKey: {
+    challenge: new Uint8Array([0]),
+    timeout: 10000,
+    userVerification: 'preferred',
+    allowCredentials: [],
+  }}).then(c => window.domAutomationController.send(
+              'webauthn: uv=' +
+              ((new Uint8Array(c.response.authenticatorData)[32] & 4) != 0)),
            e => window.domAutomationController.send('error ' + e));
 })())";
 
@@ -196,7 +233,9 @@ constexpr char kGetAssertionWithAllowListAndInternalTransport[] = R"((() => {
       transports: ["internal"],
       id: base64ToArrayBuffer("$1"),
     }],
-  }}).then(c => window.domAutomationController.send('webauthn: OK'),
+  }}).then(c => window.domAutomationController.send(
+              'webauthn: uv=' +
+              ((new Uint8Array(c.response.authenticatorData)[32] & 4) != 0)),
            e => window.domAutomationController.send('error ' + e));
 })())";
 
@@ -246,8 +285,9 @@ class GpmBrowserAuthenticatorBrowserTest : public EnclaveAuthenticatorTestBase {
 
   class ModelObserver : public AuthenticatorRequestDialogModel::Observer {
    public:
-    explicit ModelObserver(AuthenticatorRequestDialogModel* model)
-        : model_(model) {
+    ModelObserver(AuthenticatorRequestDialogModel* model,
+                  std::vector<Step>* observed_steps)
+        : model_(model), observed_steps_(observed_steps) {
       model_->observers.AddObserver(this);
     }
 
@@ -278,6 +318,7 @@ class GpmBrowserAuthenticatorBrowserTest : public EnclaveAuthenticatorTestBase {
     }
 
     void OnStepTransition() override {
+      observed_steps_->push_back(model_->step());
       if (run_loop_ && step_ == model_->step()) {
         run_loop_->QuitWhenIdle();
       }
@@ -292,6 +333,7 @@ class GpmBrowserAuthenticatorBrowserTest : public EnclaveAuthenticatorTestBase {
 
    private:
     raw_ptr<AuthenticatorRequestDialogModel> model_;
+    raw_ptr<std::vector<Step>> observed_steps_;
     Step step_ = Step::kNotStarted;
     std::unique_ptr<base::RunLoop> run_loop_;
   };
@@ -322,7 +364,9 @@ class GpmBrowserAuthenticatorBrowserTest : public EnclaveAuthenticatorTestBase {
   void UpdateRequestDelegate(ChromeAuthenticatorRequestDelegate* delegate) {
     request_delegate_ = delegate;
     if (request_delegate_) {
-      model_observer_ = std::make_unique<ModelObserver>(dialog_model());
+      observed_steps_.clear();
+      model_observer_ =
+          std::make_unique<ModelObserver>(dialog_model(), &observed_steps_);
     } else {
       model_observer_.reset();
     }
@@ -353,11 +397,17 @@ class GpmBrowserAuthenticatorBrowserTest : public EnclaveAuthenticatorTestBase {
     return request_delegate_->dialog_model();
   }
   ModelObserver* model_observer() { return model_observer_.get(); }
+  const std::vector<Step>& observed_steps() const { return observed_steps_; }
+
+ protected:
+  webauthn::ScopedLocalUserVerificationOverride local_uv_override_{
+      /*supported=*/true};
 
  private:
   base::test::ScopedFeatureList scoped_feature_list_;
   std::unique_ptr<DelegateObserver> delegate_observer_;
   std::unique_ptr<ModelObserver> model_observer_;
+  std::vector<Step> observed_steps_;
   raw_ptr<ChromeAuthenticatorRequestDelegate> request_delegate_;
 };
 
@@ -381,10 +431,243 @@ IN_PROC_BROWSER_TEST_F(GpmBrowserAuthenticatorBrowserTest, MakeCredential) {
 
   std::string script_result;
   ASSERT_TRUE(message_queue.WaitForMessage(&script_result));
-  // Local system UV is implemented in a follow-up CL; until then UV is false.
-  EXPECT_EQ(script_result, "\"webauthn: uv=false\"");
+  EXPECT_EQ(script_result, "\"webauthn: uv=true\"");
+  EXPECT_EQ(local_uv_override_.verify_call_count(), 1);
   EXPECT_EQ(GetExamplePasskeyCount(), 1u);
 }
+
+// Creating a passkey with uv=discouraged should skip local user verification.
+IN_PROC_BROWSER_TEST_F(GpmBrowserAuthenticatorBrowserTest,
+                       MakeCredentialUvDiscouraged) {
+  SetBiometricsEnabled(true);
+  StorePasskeysVaultKeys();
+  SetTrustedVaultRecoverable();
+
+  content::WebContents* web_contents =
+      browser()->tab_strip_model()->GetActiveWebContents();
+  content::DOMMessageQueue message_queue(web_contents);
+  content::ExecuteScriptAsync(web_contents, kMakeCredentialUvDiscouraged);
+  delegate_observer()->WaitForUI();
+
+  model_observer()->SetStepToObserve(Step::kGPMCreatePasskey);
+  model_observer()->WaitForStep();
+  dialog_model()->OnGPMCreationConfirmed();
+
+  std::string script_result;
+  ASSERT_TRUE(message_queue.WaitForMessage(&script_result));
+  EXPECT_EQ(script_result, "\"webauthn: uv=false\"");
+  EXPECT_EQ(local_uv_override_.verify_call_count(), 0);
+  EXPECT_EQ(GetExamplePasskeyCount(), 1u);
+}
+
+// Failing local user verification should abort creation with NotAllowedError.
+IN_PROC_BROWSER_TEST_F(GpmBrowserAuthenticatorBrowserTest,
+                       MakeCredentialSystemUvFailed) {
+  webauthn::ScopedLocalUserVerificationOverride failed_uv(
+      /*supported=*/true, /*verify_result=*/false);
+  StorePasskeysVaultKeys();
+  SetTrustedVaultRecoverable();
+
+  content::WebContents* web_contents =
+      browser()->tab_strip_model()->GetActiveWebContents();
+  content::DOMMessageQueue message_queue(web_contents);
+  content::ExecuteScriptAsync(web_contents, kMakeCredentialUvRequired);
+  delegate_observer()->WaitForUI();
+
+  model_observer()->SetStepToObserve(Step::kGPMCreatePasskey);
+  model_observer()->WaitForStep();
+  dialog_model()->OnGPMCreationConfirmed();
+
+  std::string script_result;
+  ASSERT_TRUE(message_queue.WaitForMessage(&script_result));
+  EXPECT_TRUE(script_result.starts_with("\"error NotAllowedError:"));
+  EXPECT_EQ(failed_uv.verify_call_count(), 1);
+  EXPECT_EQ(GetExamplePasskeyCount(), 0u);
+}
+
+// Failing local user verification should abort assertion with NotAllowedError.
+IN_PROC_BROWSER_TEST_F(GpmBrowserAuthenticatorBrowserTest,
+                       GetAssertionSystemUvFailed) {
+  webauthn::ScopedLocalUserVerificationOverride failed_uv(
+      /*supported=*/true, /*verify_result=*/false);
+  AddTestPasskeyToModel();
+  StorePasskeysVaultKeys();
+
+  content::WebContents* web_contents =
+      browser()->tab_strip_model()->GetActiveWebContents();
+  content::DOMMessageQueue message_queue(web_contents);
+  content::ExecuteScriptAsync(web_contents, kGetAssertionUvRequired);
+  delegate_observer()->WaitForUI();
+
+  model_observer()->SetStepToObserve(Step::kSelectPriorityMechanism);
+  model_observer()->WaitForStep();
+  dialog_model()->OnUserConfirmedPriorityMechanism();
+
+  std::string script_result;
+  ASSERT_TRUE(message_queue.WaitForMessage(&script_result));
+  EXPECT_TRUE(script_result.starts_with("\"error NotAllowedError:"));
+  EXPECT_EQ(failed_uv.verify_call_count(), 1);
+}
+
+// Requiring local UV when unsupported should show kGPMError on creation.
+IN_PROC_BROWSER_TEST_F(GpmBrowserAuthenticatorBrowserTest,
+                       MakeCredentialUvRequiredUnsupported) {
+  webauthn::ScopedLocalUserVerificationOverride unsupported_uv(
+      /*supported=*/false);
+  StorePasskeysVaultKeys();
+  SetTrustedVaultRecoverable();
+
+  content::WebContents* web_contents =
+      browser()->tab_strip_model()->GetActiveWebContents();
+  content::DOMMessageQueue message_queue(web_contents);
+  content::ExecuteScriptAsync(web_contents, kMakeCredentialUvRequired);
+  delegate_observer()->WaitForUI();
+
+  model_observer()->SetStepToObserve(Step::kGPMError);
+  model_observer()->WaitForStep();
+  EXPECT_EQ(unsupported_uv.verify_call_count(), 0);
+
+  dialog_model()->CancelAuthenticatorRequest();
+  std::string script_result;
+  ASSERT_TRUE(message_queue.WaitForMessage(&script_result));
+  EXPECT_THAT(script_result, testing::HasSubstr("NotAllowedError"));
+  EXPECT_EQ(GetExamplePasskeyCount(), 0u);
+}
+
+// Requiring local UV when unsupported should show kGPMError on assertion.
+IN_PROC_BROWSER_TEST_F(GpmBrowserAuthenticatorBrowserTest,
+                       GetAssertionUvRequiredUnsupported) {
+  webauthn::ScopedLocalUserVerificationOverride unsupported_uv(
+      /*supported=*/false);
+  AddTestPasskeyToModel();
+  StorePasskeysVaultKeys();
+
+  content::WebContents* web_contents =
+      browser()->tab_strip_model()->GetActiveWebContents();
+  content::DOMMessageQueue message_queue(web_contents);
+  content::ExecuteScriptAsync(web_contents, kGetAssertionUvRequired);
+  delegate_observer()->WaitForUI();
+
+  model_observer()->SetStepToObserve(Step::kSelectPriorityMechanism);
+  model_observer()->WaitForStep();
+
+  model_observer()->SetStepToObserve(Step::kGPMError);
+  dialog_model()->OnUserConfirmedPriorityMechanism();
+  model_observer()->WaitForStep();
+  EXPECT_EQ(unsupported_uv.verify_call_count(), 0);
+
+  dialog_model()->CancelAuthenticatorRequest();
+  std::string script_result;
+  ASSERT_TRUE(message_queue.WaitForMessage(&script_result));
+  EXPECT_THAT(script_result, testing::HasSubstr("NotAllowedError"));
+}
+
+// Asserting with uv=preferred should do UV only when biometrics are enabled.
+IN_PROC_BROWSER_TEST_F(GpmBrowserAuthenticatorBrowserTest,
+                       GetAssertionUvPreferred) {
+  AddTestPasskeyToModel();
+  StorePasskeysVaultKeys();
+  SetBiometricsEnabled(false);
+
+  content::WebContents* web_contents =
+      browser()->tab_strip_model()->GetActiveWebContents();
+  content::DOMMessageQueue message_queue(web_contents);
+  content::ExecuteScriptAsync(web_contents, kGetAssertionUvPreferred);
+  delegate_observer()->WaitForUI();
+
+  model_observer()->SetStepToObserve(Step::kSelectPriorityMechanism);
+  model_observer()->WaitForStep();
+  dialog_model()->OnUserConfirmedPriorityMechanism();
+
+  std::string script_result;
+  ASSERT_TRUE(message_queue.WaitForMessage(&script_result));
+  EXPECT_EQ(script_result, "\"webauthn: uv=false\"");
+  EXPECT_EQ(local_uv_override_.verify_call_count(), 0);
+
+#if BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN)
+  delegate_observer()->WaitForDelegateDestruction();
+  SetBiometricsEnabled(true);
+  content::ExecuteScriptAsync(web_contents, kGetAssertionUvPreferred);
+  delegate_observer()->WaitForUI();
+#if BUILDFLAG(IS_MAC)
+  model_observer()->SetStepToObserve(Step::kGPMTouchID);
+  model_observer()->WaitForStep();
+  EXPECT_EQ(local_uv_override_.verify_call_count(), 0);
+  dialog_model()->OnGPMTouchIDComplete(true);
+#else
+  model_observer()->SetStepToObserve(Step::kSelectPriorityMechanism);
+  model_observer()->WaitForStep();
+  dialog_model()->OnUserConfirmedPriorityMechanism();
+#endif
+
+  ASSERT_TRUE(message_queue.WaitForMessage(&script_result));
+  EXPECT_EQ(script_result, "\"webauthn: uv=true\"");
+#if BUILDFLAG(IS_MAC)
+  EXPECT_EQ(local_uv_override_.verify_call_count(), 0);
+#else
+  EXPECT_EQ(local_uv_override_.verify_call_count(), 1);
+#endif
+#endif
+}
+
+#if BUILDFLAG(IS_MAC)
+// Falling back from macOS Touch ID should complete via system UV.
+IN_PROC_BROWSER_TEST_F(GpmBrowserAuthenticatorBrowserTest,
+                       MacTouchIdSheetFallbackToSystemUv) {
+  SetBiometricsEnabled(true);
+  AddTestPasskeyToModel();
+  StorePasskeysVaultKeys();
+
+  content::WebContents* web_contents =
+      browser()->tab_strip_model()->GetActiveWebContents();
+  content::DOMMessageQueue message_queue(web_contents);
+  content::ExecuteScriptAsync(web_contents, kGetAssertionUvPreferred);
+  delegate_observer()->WaitForUI();
+
+  model_observer()->SetStepToObserve(Step::kGPMTouchID);
+  model_observer()->WaitForStep();
+  EXPECT_EQ(local_uv_override_.verify_call_count(), 0);
+
+  // Trigger the password fallback from the Touch ID sheet.
+  dialog_model()->OnGPMTouchIDComplete(false);
+
+  std::string script_result;
+  ASSERT_TRUE(message_queue.WaitForMessage(&script_result));
+  EXPECT_EQ(script_result, "\"webauthn: uv=true\"");
+  EXPECT_EQ(local_uv_override_.verify_call_count(), 1);
+}
+
+// Requesting biometrics in a macOS PWA should bypass Touch ID for system UV.
+IN_PROC_BROWSER_TEST_F(GpmBrowserAuthenticatorBrowserTest,
+                       MacBiometricsInPwaUsesSystemUv) {
+  BrowserWindowInterface* app_browser =
+      CreateBrowserWindow(BrowserWindowCreateParams::CreateForApp(
+          "appname", /*trusted_source=*/true, gfx::Rect(0, 0, 500, 500),
+          browser()->GetProfile(),
+          /*user_gesture=*/true));
+  ASSERT_EQ(app_browser->GetType(), BrowserWindowInterface::Type::TYPE_APP);
+  app_browser->GetWindow()->Show();
+  ASSERT_TRUE(ui_test_utils::NavigateToURLWithDisposition(
+      app_browser, https_server_.GetURL("www.example.com", "/title1.html"),
+      ui::mojom::WindowOpenDisposition::kNewForegroundTab,
+      ui_test_utils::BROWSER_TEST_WAIT_FOR_LOAD_STOP));
+  content::WebContents* web_contents =
+      app_browser->GetTabStripModel()->GetActiveWebContents();
+
+  SetBiometricsEnabled(true);
+  AddTestPasskeyToModel();
+  StorePasskeysVaultKeys();
+
+  content::DOMMessageQueue message_queue(web_contents);
+  content::ExecuteScriptAsync(web_contents, kGetAssertionUvRequired);
+
+  std::string script_result;
+  ASSERT_TRUE(message_queue.WaitForMessage(&script_result));
+  EXPECT_EQ(script_result, "\"webauthn: uv=true\"");
+  EXPECT_EQ(local_uv_override_.verify_call_count(), 1);
+  EXPECT_FALSE(std::ranges::contains(observed_steps(), Step::kGPMTouchID));
+}
+#endif  // BUILDFLAG(IS_MAC)
 
 // Enclave-registered users should use GPMEnclaveController in kNewUsersOnly.
 IN_PROC_BROWSER_TEST_F(GpmBrowserAuthenticatorBrowserTest,
@@ -527,7 +810,8 @@ IN_PROC_BROWSER_TEST_F(GpmBrowserAuthenticatorBrowserTest,
 
   std::string script_result;
   ASSERT_TRUE(message_queue.WaitForMessage(&script_result));
-  EXPECT_EQ(script_result, "\"webauthn: OK\"");
+  EXPECT_EQ(script_result, "\"webauthn: uv=true\"");
+  EXPECT_EQ(local_uv_override_.verify_call_count(), 1);
 }
 
 // Creating a passkey without cached keys should recover the security domain.
@@ -552,8 +836,8 @@ IN_PROC_BROWSER_TEST_F(GpmBrowserAuthenticatorBrowserTest,
 
   std::string script_result;
   ASSERT_TRUE(message_queue.WaitForMessage(&script_result));
-  // Local system UV is implemented in a follow-up CL; until then UV is false.
-  EXPECT_EQ(script_result, "\"webauthn: uv=false\"");
+  EXPECT_EQ(script_result, "\"webauthn: uv=true\"");
+  EXPECT_EQ(local_uv_override_.verify_call_count(), 0);
   EXPECT_EQ(GetExamplePasskeyCount(), 1u);
 }
 
@@ -584,7 +868,8 @@ IN_PROC_BROWSER_TEST_F(GpmBrowserAuthenticatorBrowserTest,
 
   std::string script_result;
   ASSERT_TRUE(message_queue.WaitForMessage(&script_result));
-  EXPECT_EQ(script_result, "\"webauthn: OK\"");
+  EXPECT_EQ(script_result, "\"webauthn: uv=true\"");
+  EXPECT_EQ(local_uv_override_.verify_call_count(), 0);
 }
 
 // Creating a passkey excluded by the RP should fail with InvalidStateError.
@@ -605,7 +890,7 @@ IN_PROC_BROWSER_TEST_F(GpmBrowserAuthenticatorBrowserTest,
 
   std::string script_result;
   ASSERT_TRUE(message_queue.WaitForMessage(&script_result));
-  EXPECT_EQ(script_result, "\"webauthn: uv=false\"");
+  EXPECT_EQ(script_result, "\"webauthn: uv=true\"");
   delegate_observer()->WaitForDelegateDestruction();
 
   const std::vector<sync_pb::WebauthnCredentialSpecifics> passkeys =
@@ -719,9 +1004,10 @@ IN_PROC_BROWSER_TEST_F(GpmBrowserAuthenticatorBrowserTest,
   EXPECT_EQ(script_result, "\"webauthn: OK\"");
 }
 
-// Getting an assertion with uv=discouraged should still prompt the user.
+// Getting an assertion with uv=discouraged should prompt without local UV.
 IN_PROC_BROWSER_TEST_F(GpmBrowserAuthenticatorBrowserTest,
                        GetAssertionUvDiscouraged) {
+  SetBiometricsEnabled(true);
   AddTestPasskeyToModel();
   StorePasskeysVaultKeys();
 
@@ -744,7 +1030,8 @@ IN_PROC_BROWSER_TEST_F(GpmBrowserAuthenticatorBrowserTest,
 
   std::string script_result;
   ASSERT_TRUE(message_queue.WaitForMessage(&script_result));
-  EXPECT_EQ(script_result, "\"webauthn: OK\"");
+  EXPECT_EQ(script_result, "\"webauthn: uv=false\"");
+  EXPECT_EQ(local_uv_override_.verify_call_count(), 0);
 }
 
 // Failing to decrypt a passkey with stored vault keys should show kGPMError.
@@ -803,8 +1090,7 @@ IN_PROC_BROWSER_TEST_F(GpmBrowserAuthenticatorBrowserTest,
 
   std::string script_result;
   ASSERT_TRUE(message_queue.WaitForMessage(&script_result));
-  // Local system UV is implemented in a follow-up CL; until then UV is false.
-  EXPECT_EQ(script_result, "\"webauthn: uv=false\"");
+  EXPECT_EQ(script_result, "\"webauthn: uv=true\"");
   EXPECT_EQ(GetExamplePasskeyCount(), 1u);
   delegate_observer()->WaitForDelegateDestruction();
 
@@ -820,7 +1106,7 @@ IN_PROC_BROWSER_TEST_F(GpmBrowserAuthenticatorBrowserTest,
   dialog_model()->OnGPMCreationConfirmed();
 
   ASSERT_TRUE(message_queue.WaitForMessage(&script_result));
-  EXPECT_EQ(script_result, "\"webauthn: uv=false\"");
+  EXPECT_EQ(script_result, "\"webauthn: uv=true\"");
   EXPECT_EQ(
       passkey_model()
           .GetPasskeys("www.example.com",
@@ -864,7 +1150,7 @@ IN_PROC_BROWSER_TEST_F(GpmBrowserAuthenticatorBrowserTest,
 
   std::string script_result;
   ASSERT_TRUE(message_queue.WaitForMessage(&script_result));
-  EXPECT_EQ(script_result, "\"webauthn: OK\"");
+  EXPECT_EQ(script_result, "\"webauthn: uv=true\"");
 }
 
 class GpmBrowserAuthenticatorAllUsersBrowserTest
@@ -905,8 +1191,7 @@ IN_PROC_BROWSER_TEST_F(GpmBrowserAuthenticatorAllUsersBrowserTest,
 
   std::string script_result;
   ASSERT_TRUE(message_queue.WaitForMessage(&script_result));
-  // Local system UV is implemented in a follow-up CL; until then UV is false.
-  EXPECT_EQ(script_result, "\"webauthn: uv=false\"");
+  EXPECT_EQ(script_result, "\"webauthn: uv=true\"");
   EXPECT_EQ(GetExamplePasskeyCount(), 1u);
 }
 

@@ -61,6 +61,7 @@ source_set("webauthn") {
       "gpm/local_change_pin_controller_impl.h",
       "gpm/local_gpm_passkeys_util.h",
       "gpm/local_gpm_pin_crypto.h",
+      "gpm/local_user_verification.h",
       "gpm_enclave_controller.h",
       "gpm_enclave_transaction.h",
       "gpm_pin_availability.h",
@@ -169,6 +170,7 @@ source_set("impl") {
       "gpm/local_change_pin_controller_impl.cc",
       "gpm/local_gpm_passkeys_util.cc",
       "gpm/local_gpm_pin_crypto.cc",
+      "gpm/local_user_verification.cc",
       "gpm_enclave_controller.cc",
       "gpm_enclave_transaction.cc",
       "gpm_pin_crypto.cc",
@@ -209,6 +211,7 @@ source_set("impl") {
       "//components/prefs",
       "//components/signin/public/identity_manager",
       "//components/sync/service",
+      "//components/tabs:public",
       "//components/trusted_vault",
       "//components/trusted_vault/proto",
       "//components/user_prefs",
@@ -225,18 +228,32 @@ source_set("impl") {
   if (is_mac) {
     sources += [
       "chrome_authenticator_request_delegate_mac.mm",
+      "gpm/local_user_verification_mac.mm",
       "icloud_recovery.cc",
     ]
-    deps += [ "//components/os_crypt/common:switches" ]
+    deps += [
+      "//components/os_crypt/common:switches",
+      "//device/fido/strings",
+    ]
+    frameworks = [
+      "Foundation.framework",
+      "LocalAuthentication.framework",
+    ]
   }
 
   if (is_win) {
-    deps += [ ":local_credential_management" ]
+    deps += [
+      ":local_credential_management",
+      "//ui/views",
+    ]
   }
 
   if (is_chromeos) {
     deps += [
       "//ash",
+      "//ash/constants",
+      "//ash/public/cpp",
+      "//chromeos/ash/components/osauth/impl",
       "//chromeos/components/webauthn",
     ]
   }
