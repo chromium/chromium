@@ -317,7 +317,8 @@ void PaymentMethodAccessoryControllerImpl::OnFillingTriggered(
     return;
   }
 
-  NOTREACHED() << "Neither fillable value nor known ID.";
+  // The card or IBAN may have been removed since the sheet was built. There is
+  // nothing to fill then.
 }
 
 void PaymentMethodAccessoryControllerImpl::OnPasskeySelected(

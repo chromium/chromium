@@ -4,6 +4,11 @@
 
 #include "chrome/browser/keyboard_accessory/android/payment_method_accessory_controller_impl.h"
 
+#include <memory>
+#include <utility>
+
+#include "base/functional/bind.h"
+#include "base/functional/callback.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/test/mock_callback.h"
@@ -35,6 +40,7 @@
 #include "components/autofill/core/browser/foundations/test_autofill_driver.h"
 #include "components/autofill/core/browser/foundations/test_browser_autofill_manager.h"
 #include "components/autofill/core/browser/payments/constants.h"
+#include "components/autofill/core/browser/payments/credit_card_access_manager.h"
 #include "components/autofill/core/browser/payments/iban_access_manager.h"
 #include "components/autofill/core/browser/payments/payments_autofill_client.h"
 #include "components/autofill/core/browser/test_utils/autofill_form_test_util.h"
@@ -49,6 +55,7 @@
 #include "components/autofill/core/common/unique_ids.h"
 #include "components/strings/grit/components_strings.h"
 #include "components/sync/test/test_sync_service.h"
+#include "content/public/browser/render_frame_host.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "ui/base/l10n/l10n_util.h"
@@ -414,6 +421,85 @@ INSTANTIATE_TEST_SUITE_P(
     testing::Values(CreditCard::RecordType::kLocalCard,
                     CreditCard::RecordType::kMaskedServerCard,
                     CreditCard::RecordType::kVirtualCard));
+
+// The card or IBAN behind a sheet item can be removed after the sheet was
+// built. A tap on such an item must be ignored.
+TEST_F(PaymentMethodAccessoryControllerTest, IgnoresUnknownId) {
+  ASSERT_EQ(web_contents()->GetFocusedFrame(), main_rfh());
+  const FieldGlobalId field_id{
+      .frame_token = LocalFrameToken(*main_rfh()->GetFrameToken()),
+      .renderer_id = FieldRendererId(123)};
+  AccessorySheetField field =
+      AccessorySheetField::Builder()
+          .SetSuggestionType(AccessorySuggestionType::kCreditCardNumber)
+          .SetDisplayText(u"Removed card")
+          .SetId("unknown-id")
+          .SetSelectable(true)
+          .Build();
+
+  EXPECT_CALL(iban_access_manager(), FetchValue).Times(0);
+  EXPECT_CALL(autofill_driver(), ApplyFieldAction).Times(0);
+  controller()->OnFillingTriggered(field_id, field);
+}
+
+// A tap on an item whose card or IBAN is gone starts no fetch. It must not
+// cancel the fill of a card that is still fetched for the same field.
+TEST_F(PaymentMethodAccessoryControllerTest,
+       FillsPendingCardAfterTapOnUnknownId) {
+  class PendingCardAccessManager : public CreditCardAccessManager {
+   public:
+    using CreditCardAccessManager::CreditCardAccessManager;
+    void FetchCreditCard(
+        const CreditCard* card,
+        bool require_user_confirmation,
+        OnCreditCardFetchedCallback on_credit_card_fetched) override {
+      pending_fetch_ =
+          base::BindOnce(std::move(on_credit_card_fetched), CHECK_DEREF(card));
+    }
+    bool has_pending_fetch() const { return !pending_fetch_.is_null(); }
+    void FinishFetch() { std::move(pending_fetch_).Run(); }
+
+   private:
+    base::OnceClosure pending_fetch_;
+  };
+  auto access_manager =
+      std::make_unique<PendingCardAccessManager>(&autofill_manager());
+  PendingCardAccessManager* raw_access_manager = access_manager.get();
+  test_api(autofill_manager())
+      .set_credit_card_access_manager(std::move(access_manager));
+
+  EXPECT_CALL(filling_source_observer_, Run).Times(testing::AnyNumber());
+  CreditCard card = test::GetCreditCard();
+  paydm().AddCreditCard(card);
+  ASSERT_EQ(web_contents()->GetFocusedFrame(), main_rfh());
+  const FieldGlobalId field_id{
+      .frame_token = LocalFrameToken(*main_rfh()->GetFrameToken()),
+      .renderer_id = FieldRendererId(123)};
+
+  controller()->OnFillingTriggered(
+      field_id,
+      AccessorySheetField::Builder()
+          .SetSuggestionType(AccessorySuggestionType::kCreditCardNumber)
+          .SetDisplayText(card.ObfuscatedNumberWithVisibleLastFourDigits())
+          .SetId(card.guid())
+          .SetSelectable(true)
+          .Build());
+  ASSERT_TRUE(raw_access_manager->has_pending_fetch());
+  controller()->OnFillingTriggered(
+      field_id,
+      AccessorySheetField::Builder()
+          .SetSuggestionType(AccessorySuggestionType::kCreditCardNumber)
+          .SetDisplayText(u"Removed card")
+          .SetId("unknown-id")
+          .SetSelectable(true)
+          .Build());
+
+  EXPECT_CALL(autofill_driver(),
+              ApplyFieldAction(mojom::FieldActionType::kReplaceAll,
+                               mojom::ActionPersistence::kFill, field_id,
+                               card.number()));
+  raw_access_manager->FinishFetch();
+}
 
 TEST_F(PaymentMethodAccessoryControllerTest,
        RefreshSuggestionsAddsCachedVirtualCards) {
