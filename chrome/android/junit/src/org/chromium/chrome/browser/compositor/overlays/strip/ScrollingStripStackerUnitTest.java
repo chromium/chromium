@@ -15,6 +15,7 @@ import org.junit.runner.RunWith;
 import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
+import org.mockito.quality.Strictness;
 
 import org.chromium.base.Token;
 import org.chromium.base.test.BaseRobolectricTestRunner;
@@ -27,7 +28,8 @@ import java.util.List;
 /** Tests for {@link ScrollingStripStacker}. */
 @RunWith(BaseRobolectricTestRunner.class)
 public final class ScrollingStripStackerUnitTest {
-    @Rule public MockitoRule mMockitoRule = MockitoJUnit.rule();
+    @Rule
+    public final MockitoRule mMockitoRule = MockitoJUnit.rule().strictness(Strictness.STRICT_STUBS);
 
     private static final float OFFSET_Y = 2;
     private static final float WIDTH = 100;

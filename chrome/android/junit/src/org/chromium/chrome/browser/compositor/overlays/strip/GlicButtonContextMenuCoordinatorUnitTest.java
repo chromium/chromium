@@ -25,6 +25,7 @@ import org.junit.runner.RunWith;
 import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
+import org.mockito.quality.Strictness;
 import org.robolectric.Robolectric;
 
 import org.chromium.base.test.BaseRobolectricTestRunner;
@@ -64,7 +65,8 @@ public class GlicButtonContextMenuCoordinatorUnitTest {
         }
     }
 
-    @Rule public MockitoRule mMockitoRule = MockitoJUnit.rule();
+    @Rule
+    public final MockitoRule mMockitoRule = MockitoJUnit.rule().strictness(Strictness.STRICT_STUBS);
 
     private TestActivity mActivity;
     private UserActionTester mUserActionTester;
@@ -86,10 +88,6 @@ public class GlicButtonContextMenuCoordinatorUnitTest {
                 .thenReturn(new Rect(10, 10, mActivity.getWindow().getDecorView().getWidth(), 50));
         mCoordinator =
                 new GlicButtonContextMenuCoordinator(mActivity, TabStripLayoutType.HORIZONTAL);
-
-        UserPrefsJni.setInstanceForTesting(mUserPrefsJniMock);
-        when(mUserPrefsJniMock.get(mProfile)).thenReturn(mPrefService);
-        when(mPrefService.getBoolean(GlicPrefNames.GLIC_PINNED_TO_TABSTRIP)).thenReturn(true);
     }
 
     @After
@@ -123,6 +121,9 @@ public class GlicButtonContextMenuCoordinatorUnitTest {
 
     private void runClickUnpinTest(
             GlicButtonContextMenuCoordinator coordinator, String expectedUserAction) {
+        UserPrefsJni.setInstanceForTesting(mUserPrefsJniMock);
+        when(mUserPrefsJniMock.get(mProfile)).thenReturn(mPrefService);
+
         // Show the context menu.
         coordinator.showMenu(mRectProvider, mActivity, mProfile, /* menuWidth= */ 250f);
 
