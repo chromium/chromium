@@ -14,6 +14,7 @@ import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.atLeastOnce;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -42,6 +43,7 @@ import org.mockito.Captor;
 import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
+import org.mockito.quality.Strictness;
 import org.robolectric.annotation.Config;
 import org.robolectric.shadows.ShadowLooper;
 
@@ -79,7 +81,8 @@ public class StripDragShadowViewUnitTest {
     public ActivityScenarioRule<TestActivity> mActivityScenarioRule =
             new ActivityScenarioRule<>(TestActivity.class);
 
-    @Rule public MockitoRule mMockitoRule = MockitoJUnit.rule();
+    @Rule
+    public final MockitoRule mMockitoRule = MockitoJUnit.rule().strictness(Strictness.STRICT_STUBS);
 
     @Captor private ArgumentCaptor<Callback<Bitmap>> mGetThumbnailCallbackCaptor;
 
@@ -114,11 +117,8 @@ public class StripDragShadowViewUnitTest {
                             mActivity.setTheme(R.style.Theme_BrowserUI_DayNight);
                         });
 
-        when(mMockTabModelSelector.getModel(anyBoolean())).thenReturn(mMockTabModel);
-
-        when(mMockTab.getId()).thenReturn(TAB_ID);
-        when(mMockTab.getTabGroupId()).thenReturn(TabGroupId.generateNew());
-        when(mMockTab.getUrl()).thenReturn(JUnitTestGURLs.URL_1);
+        lenient().when(mMockTab.getId()).thenReturn(TAB_ID);
+        lenient().when(mMockTab.getUrl()).thenReturn(JUnitTestGURLs.URL_1);
 
         mStripDragShadowView =
                 (StripDragShadowView)
@@ -257,6 +257,8 @@ public class StripDragShadowViewUnitTest {
 
     @Test
     public void testUpdate_GroupThumbnailRequest() {
+        when(mMockTabModelSelector.getModel(anyBoolean())).thenReturn(mMockTabModel);
+        when(mMockTab.getTabGroupId()).thenReturn(TabGroupId.generateNew());
         mStripDragShadowView.prepareForGroupDrag(mMockTab, 0);
 
         // Verify we only request the group thumbnail, and not a single tab thumbnail.
@@ -368,6 +370,8 @@ public class StripDragShadowViewUnitTest {
 
     private void testUpdate_GroupTinting(boolean incognito) {
         @TabGroupColorId int colorId = TabGroupColorId.GREY;
+        when(mMockTabModelSelector.getModel(anyBoolean())).thenReturn(mMockTabModel);
+        when(mMockTab.getTabGroupId()).thenReturn(TabGroupId.generateNew());
         when(mMockTab.isIncognitoBranded()).thenReturn(incognito);
         when(mMockTabModel.getTabGroupColorWithFallback(any(TabGroupId.class))).thenReturn(colorId);
         mStripDragShadowView.prepareForGroupDrag(mMockTab, 0);
@@ -432,6 +436,7 @@ public class StripDragShadowViewUnitTest {
                 mMockShadowUpdateHost);
 
         TabGroupId tabGroupId = TabGroupId.generateNew();
+        when(mMockTabModelSelector.getModel(anyBoolean())).thenReturn(mMockTabModel);
         when(mMockTab.getTabGroupId()).thenReturn(tabGroupId);
         when(mMockTabModel.getTabGroupColorWithFallback(tabGroupId))
                 .thenReturn(TabGroupColorId.GREY);
