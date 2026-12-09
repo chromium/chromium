@@ -5853,6 +5853,33 @@ suite('OmniboxEverywhereAppTest', () => {
         assertDeepEquals(
             [FreStage.kIntroModal], testProxy.handler.getArgs('dismissFre'));
       });
+
+  test(
+      'updateAimPopupEligibility toggles FRE modal Lens row live', async () => {
+        testProxy.page.setFreState({
+          stage: FreStage.kIntroModal,
+          currentHotkeyTokens: [],
+        });
+        await testProxy.page.$.flushForTesting();
+        await microtasksFinished();
+
+        const freModal = app.shadowRoot.querySelector('fre-modal');
+        assertTrue(!!freModal);
+        assertEquals(
+            2, freModal.shadowRoot.querySelectorAll('.list-item').length);
+
+        testProxy.page.updateAimPopupEligibility(false);
+        await testProxy.page.$.flushForTesting();
+        await microtasksFinished();
+        assertEquals(
+            1, freModal.shadowRoot.querySelectorAll('.list-item').length);
+
+        testProxy.page.updateAimPopupEligibility(true);
+        await testProxy.page.$.flushForTesting();
+        await microtasksFinished();
+        assertEquals(
+            2, freModal.shadowRoot.querySelectorAll('.list-item').length);
+      });
 });
 
 suite('OmniboxEverywhereProfileIconTest', () => {

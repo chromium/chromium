@@ -383,7 +383,6 @@ OmniboxEverywhereUI::OmniboxEverywhereUI(content::WebUI* web_ui)
   const bool is_fusebox_enabled = IsFuseboxEnabled(profile_);
   source->AddBoolean("searchboxShowComposeEntrypoint", is_fusebox_enabled);
   source->AddBoolean("isFuseboxEnabled", is_fusebox_enabled);
-  source->AddBoolean("isFuseboxEligible", IsFuseboxEligible(profile_));
   source->AddBoolean(
       "ntpRealboxDynamicAiModeButton",
       is_fusebox_enabled && base::FeatureList::IsEnabled(

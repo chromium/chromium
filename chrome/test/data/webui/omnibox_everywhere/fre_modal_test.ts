@@ -22,9 +22,9 @@ suite('FreModalTest', () => {
           'Share a screenshot of content outside of Chrome, like other apps or files',
       loomniboxFreWhereToFindPrimary: 'Open from the Mac menu bar',
       loomniboxFreCloseButtonAria: 'Close',
-      isFuseboxEligible: true,
     });
     freModal = document.createElement('fre-modal');
+    freModal.isFuseboxEnabled = true;
     document.body.appendChild(freModal);
     await freModal.updateComplete;
   });
@@ -75,22 +75,11 @@ suite('FreModalTest', () => {
     await closePromise;
   });
 
-  test('omits lens value prop row when not fusebox eligible', async () => {
-    document.body.innerHTML = window.trustedTypes!.emptyHTML;
-    loadTimeData.resetForTesting({
-      loomniboxFreTitle: 'Search with Chrome from anywhere',
-      loomniboxFreLensPrimary: 'Ask about what’s on your screen with Google Lens',
-      loomniboxFreLensSecondary:
-          'Share a screenshot of content outside of Chrome, like other apps or files',
-      loomniboxFreWhereToFindPrimary: 'Open from the Mac menu bar',
-      loomniboxFreCloseButtonAria: 'Close',
-      isFuseboxEligible: false,
-    });
-    freModal = document.createElement('fre-modal');
-    document.body.appendChild(freModal);
+  test('toggles lens value prop row with isFuseboxEnabled', async () => {
+    freModal.isFuseboxEnabled = false;
     await freModal.updateComplete;
 
-    const listItems =
+    let listItems =
         freModal.shadowRoot.querySelectorAll<HTMLElement>('.list-item');
     assertEquals(1, listItems.length);
 
@@ -98,6 +87,12 @@ suite('FreModalTest', () => {
     assertTrue(!!whereToFindPrimary);
     assertEquals(
         'Open from the Mac menu bar', whereToFindPrimary.textContent.trim());
+
+    freModal.isFuseboxEnabled = true;
+    await freModal.updateComplete;
+
+    listItems = freModal.shadowRoot.querySelectorAll<HTMLElement>('.list-item');
+    assertEquals(2, listItems.length);
   });
 
   test(

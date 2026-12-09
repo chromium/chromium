@@ -19,7 +19,7 @@ export function getHtml(this: FreModalElement) {
 
       <div class="containers">
         <div class="second-container">
-          ${this.isFuseboxEligible_() ? html`
+          ${this.isFuseboxEnabled ? html`
             <div class="list-item">
               <div class="icon lens-icon"></div>
               <div class="item-text">

@@ -104,6 +104,7 @@ export class OmniboxEverywhereAppElement extends
   static override get properties() {
     return {
       isComposeboxMode_: {type: Boolean},
+      isFuseboxEnabled_: {type: Boolean},
       searchboxLayoutMode_: {type: String},
       searchEngineInfo_: {type: Object},
       isDarkMode_: {type: Boolean},
@@ -156,6 +157,8 @@ export class OmniboxEverywhereAppElement extends
   protected accessor isActive_: boolean = true;
   private accessor isExpanded_: boolean = true;
   protected accessor isComposeboxMode_: boolean = false;
+  protected accessor isFuseboxEnabled_: boolean =
+      loadTimeData.getBoolean('isFuseboxEnabled');
   protected accessor isPendingContextUpload_: boolean = false;
   protected accessor searchboxLayoutMode_: string =
       loadTimeData.getString('searchboxLayoutMode');
@@ -354,6 +357,7 @@ export class OmniboxEverywhereAppElement extends
         }),
         this.callbackRouter_.updateAimPopupEligibility.addListener(
             (aiModePrefEnabled: boolean) => {
+              this.isFuseboxEnabled_ = aiModePrefEnabled;
               if (!aiModePrefEnabled && this.isComposeboxMode_) {
                 this.onCloseComposebox_();
               }
