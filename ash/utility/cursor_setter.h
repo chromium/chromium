@@ -5,6 +5,7 @@
 #ifndef ASH_UTILITY_CURSOR_SETTER_H_
 #define ASH_UTILITY_CURSOR_SETTER_H_
 
+#include "ash/ash_export.h"
 #include "chromeos/ui/base/display_util.h"
 #include "ui/base/cursor/cursor.h"
 #include "ui/wm/core/cursor_manager.h"
@@ -12,7 +13,7 @@
 namespace ash {
 
 // A class to update or reset the cursor.
-class CursorSetter {
+class ASH_EXPORT CursorSetter {
  public:
   CursorSetter();
   CursorSetter(const CursorSetter&) = delete;

@@ -41,7 +41,8 @@ void CursorSetter::UpdateCursor(aura::Window* root_window,
                                         ->GetDisplayNearestWindow(root_window)
                                         .device_scale_factor();
   const chromeos::OrientationType orientation = GetCurrentScreenOrientation();
-  if (!DidCursorChange(new_cursor_type, device_scale_factor, orientation,
+  if (!was_cursor_reset_to_original_ &&
+      !DidCursorChange(new_cursor_type, device_scale_factor, orientation,
                        custom_type_id)) {
     return;
   }
