@@ -6,6 +6,7 @@
 #define UI_VIEWS_WINDOW_DIALOG_DELEGATE_H_
 
 #include <array>
+#include <cstddef>
 #include <memory>
 #include <optional>
 #include <string>
@@ -416,12 +417,38 @@ class VIEWS_EXPORT DialogDelegate : public WidgetDelegate {
     return view;
   }
 
-  template <typename T>
-  T* SetFootnoteView(std::unique_ptr<T> footnote_view) {
-    T* view = footnote_view.get();
-    footnote_view_ = std::move(footnote_view);
+  // Sets a custom view to use as the dialog title instead of the default title
+  // label. `title_view` must be non-null. May be called either before or after
+  // the dialog's BubbleFrameView is created; any existing title view is
+  // replaced and destroyed.
+  template <typename T = View>
+  T* SetTitleView(std::unique_ptr<T> title_view) {
+    T* view = title_view.get();
+    SetTitleViewImpl(std::move(title_view));
     return view;
   }
+
+  // Sets a custom header view rendered above the dialog title, or removes the
+  // existing header view when passed null. May be called either before or after
+  // the dialog's BubbleFrameView is created.
+  template <typename T = View>
+  T* SetHeaderView(std::unique_ptr<T> header_view) {
+    T* view = header_view.get();
+    SetHeaderViewImpl(std::move(header_view));
+    return view;
+  }
+  void SetHeaderView(std::nullptr_t) { SetHeaderViewImpl(nullptr); }
+
+  // Sets a custom footnote view rendered below the dialog contents, or removes
+  // the existing footnote view when passed null. May be called either before or
+  // after the dialog's BubbleFrameView is created.
+  template <typename T = View>
+  T* SetFootnoteView(std::unique_ptr<T> footnote_view) {
+    T* view = footnote_view.get();
+    SetFootnoteViewImpl(std::move(footnote_view));
+    return view;
+  }
+  void SetFootnoteView(std::nullptr_t) { SetFootnoteViewImpl(nullptr); }
 
   // Returns the BubbleFrameView of this dialog delegate. A bubble frame view
   // will only be created when use_custom_frame() is true.
@@ -618,11 +645,16 @@ class VIEWS_EXPORT DialogDelegate : public WidgetDelegate {
 
   const Params& GetParams() const { return params_; }
 
-  // Return ownership of the footnote view for this dialog. Only use this in
-  // subclass overrides of CreateFrameView.
-  std::unique_ptr<View> DisownFootnoteView();
+  // Applies footnote margins and transfers ownership of any pending title,
+  // header, and footnote views to `frame`. Only use this in subclass overrides
+  // of CreateFrameView().
+  void ConfigureBubbleFrameView(BubbleFrameView* frame);
 
  private:
+  void SetTitleViewImpl(std::unique_ptr<View> title_view);
+  void SetHeaderViewImpl(std::unique_ptr<View> header_view);
+  void SetFootnoteViewImpl(std::unique_ptr<View> footnote_view);
+
   // Runs a close callback, ensuring that at most one close callback is run
   // if `callback` is a OnceClosure or returns true.
   bool RunCloseCallback(
@@ -642,7 +674,9 @@ class VIEWS_EXPORT DialogDelegate : public WidgetDelegate {
   // The extra view for this dialog, if there is one.
   std::optional<std::unique_ptr<View>> extra_view_;
 
-  // The footnote view for this dialog, if there is one.
+  // Pending frame slot views populated before BubbleFrameView creation.
+  std::unique_ptr<View> title_view_;
+  std::unique_ptr<View> header_view_;
   std::unique_ptr<View> footnote_view_;
 
   // Observers for DialogModel changes.
@@ -837,6 +871,8 @@ class VIEWS_EXPORT DialogDelegateView : public DialogDelegate, public View {
 // Explicitly instantiate the following templates to ensure proper linking,
 // especially when using GCC.
 template View* DialogDelegate::SetExtraView<View>(std::unique_ptr<View>);
+template View* DialogDelegate::SetTitleView<View>(std::unique_ptr<View>);
+template View* DialogDelegate::SetHeaderView<View>(std::unique_ptr<View>);
 template View* DialogDelegate::SetFootnoteView<View>(std::unique_ptr<View>);
 
 BEGIN_VIEW_BUILDER(VIEWS_EXPORT, DialogDelegateView, View)

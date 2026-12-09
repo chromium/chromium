@@ -1305,7 +1305,8 @@ gfx::Insets BubbleFrameView::GetTitleLabelInsetsFromFrame() const {
       GetButtonAreaTopRight() - gfx::Vector2d(button_area_size.width(), 0),
       button_area_size);
   // Only reserve space if the button vertically extends over the header.
-  int insets_right = button_area_bounds.bottom() > header_height
+  int insets_right = !button_area_bounds.IsEmpty() &&
+                             button_area_bounds.bottom() > header_height
                          ? content_bounds.right() - button_area_bounds.x()
                          : 0;
 

@@ -1172,7 +1172,7 @@ void BubbleDialogModelHost::OnWidgetInitialized() {
         background_color());
     // The banner is supposed to be purely decorative.
     banner_view->GetViewAccessibility().SetIsIgnored(true);
-    GetBubbleFrameView()->SetHeaderView(std::move(banner_view));
+    SetHeaderView(std::move(banner_view));
   }
 }
 

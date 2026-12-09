@@ -105,11 +105,6 @@ class TestBubbleDialogDelegateView : public BubbleDialogDelegateView {
       const SizeBounds& /*available_size*/) const override {
     return kContentSize;
   }
-  void AddedToWidget() override {
-    if (title_view_) {
-      GetBubbleFrameView()->SetTitleView(std::move(title_view_));
-    }
-  }
 
   std::u16string GetWindowTitle() const override {
     return u"TITLE TITLE TITLE";
@@ -123,12 +118,6 @@ class TestBubbleDialogDelegateView : public BubbleDialogDelegateView {
     return should_show_close_button_;
   }
 
-  template <typename T>
-  T* set_title_view(std::unique_ptr<T> title_view) {
-    T* const ret = title_view.get();
-    title_view_ = std::move(title_view);
-    return ret;
-  }
   void show_close_button() {
     should_show_close_button_ = true;
     // It is necessary to keep visibility state synced.
@@ -156,7 +145,6 @@ class TestBubbleDialogDelegateView : public BubbleDialogDelegateView {
 
  private:
   raw_ptr<View> view_ = new View;
-  std::unique_ptr<View> title_view_;
   bool should_show_close_button_ = false;
   bool should_show_window_title_ = true;
 };
@@ -805,7 +793,7 @@ TEST_F(BubbleDialogDelegateViewTest, CustomTitle) {
   TestBubbleDialogDelegateView* bubble_delegate =
       new TestBubbleDialogDelegateView(anchor_widget->GetContentsView());
   constexpr int kTitleHeight = 20;
-  View* title_view = bubble_delegate->set_title_view(
+  View* title_view = bubble_delegate->SetTitleView(
       std::make_unique<StaticSizedView>(gfx::Size(10, kTitleHeight)));
   Widget* bubble_widget =
       BubbleDialogDelegateView::CreateBubble(bubble_delegate);
@@ -886,7 +874,7 @@ TEST_F(BubbleDialogDelegateViewTest, StyledLabelTitle) {
   TestBubbleDialogDelegateView* bubble_delegate =
       new TestBubbleDialogDelegateView(anchor_widget->GetContentsView());
   StyledLabel* title_view =
-      bubble_delegate->set_title_view(std::make_unique<StyledLabel>());
+      bubble_delegate->SetTitleView(std::make_unique<StyledLabel>());
   title_view->SetText(u"123");
 
   Widget* bubble_widget =
@@ -2669,6 +2657,34 @@ TEST_F(BubbleDialogDelegateViewTest, CreateScopedBubbleAcceptsDelegateView) {
   bubble->CloseWithReason(Widget::ClosedReason::kEscKeyPressed);
   EXPECT_FALSE(bubble);
   EXPECT_FALSE(tracker.view());
+}
+
+TEST_F(BubbleDialogDelegateViewTest, FrameSlotViewsSetBeforeAndAfterCreation) {
+  std::unique_ptr<Widget> anchor_widget = CreateTestWidget(
+      Widget::InitParams::CLIENT_OWNS_WIDGET, Widget::InitParams::TYPE_WINDOW);
+  auto delegate = std::make_unique<BubbleDialogDelegate>(
+      BubbleAnchor(anchor_widget->GetContentsView()),
+      BubbleBorder::Arrow::TOP_LEFT);
+  delegate->SetContentsView(std::make_unique<View>());
+
+  View* title = delegate->SetTitleView(std::make_unique<View>());
+  View* header = delegate->SetHeaderView(std::make_unique<View>());
+  View* footnote = delegate->SetFootnoteView(std::make_unique<View>());
+
+  std::unique_ptr<Widget> bubble_widget =
+      BubbleDialogDelegate::CreateBubble(delegate.get());
+  BubbleFrameView* frame = delegate->GetBubbleFrameView();
+  ASSERT_NE(frame, nullptr);
+  EXPECT_EQ(frame->title(), title);
+  EXPECT_EQ(frame->GetHeaderViewForTesting(), header);
+  EXPECT_EQ(frame->GetFootnoteView(), footnote);
+
+  View* updated_title = delegate->SetTitleView(std::make_unique<View>());
+  EXPECT_EQ(frame->title(), updated_title);
+  delegate->SetHeaderView(nullptr);
+  EXPECT_EQ(frame->GetHeaderViewForTesting(), nullptr);
+  delegate->SetFootnoteView(nullptr);
+  EXPECT_EQ(frame->GetFootnoteView(), nullptr);
 }
 
 }  // namespace views

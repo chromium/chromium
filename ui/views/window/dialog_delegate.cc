@@ -384,8 +384,7 @@ std::unique_ptr<FrameView> DialogDelegate::CreateDialogFrameView(
       border->set_rounded_corners(
           gfx::RoundedCornersF(delegate->GetCornerRadius()));
     }
-    frame->SetFootnoteMargins(margins.footnote);
-    frame->SetFootnoteView(delegate->DisownFootnoteView());
+    delegate->ConfigureBubbleFrameView(frame.get());
   } else {
     LayoutProvider* provider = LayoutProvider::Get();
     frame = std::make_unique<BubbleFrameView>(
@@ -640,8 +639,42 @@ int DialogDelegate::GetCornerRadius() const {
       views::ShapeContextTokens::kDialogRadius);
 }
 
-std::unique_ptr<View> DialogDelegate::DisownFootnoteView() {
-  return std::move(footnote_view_);
+void DialogDelegate::ConfigureBubbleFrameView(BubbleFrameView* frame) {
+  if (title_view_) {
+    frame->SetTitleView(std::move(title_view_));
+  }
+  if (header_view_) {
+    frame->SetHeaderView(std::move(header_view_));
+  }
+  frame->SetFootnoteMargins(margins_.footnote);
+  if (footnote_view_) {
+    frame->SetFootnoteView(std::move(footnote_view_));
+  }
+}
+
+void DialogDelegate::SetTitleViewImpl(std::unique_ptr<View> title_view) {
+  CHECK(title_view);
+  if (BubbleFrameView* frame = GetBubbleFrameView()) {
+    frame->SetTitleView(std::move(title_view));
+    return;
+  }
+  title_view_ = std::move(title_view);
+}
+
+void DialogDelegate::SetHeaderViewImpl(std::unique_ptr<View> header_view) {
+  if (BubbleFrameView* frame = GetBubbleFrameView()) {
+    frame->SetHeaderView(std::move(header_view));
+    return;
+  }
+  header_view_ = std::move(header_view);
+}
+
+void DialogDelegate::SetFootnoteViewImpl(std::unique_ptr<View> footnote_view) {
+  if (BubbleFrameView* frame = GetBubbleFrameView()) {
+    frame->SetFootnoteView(std::move(footnote_view));
+    return;
+  }
+  footnote_view_ = std::move(footnote_view);
 }
 
 void DialogDelegate::set_frame_margins(const FrameMarginsParams& margins) {

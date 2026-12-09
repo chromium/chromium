@@ -683,8 +683,7 @@ std::unique_ptr<FrameView> BubbleDialogDelegate::CreateFrameView(
   const FrameMargins& margin = frame_margins();
   auto frame = std::make_unique<BubbleDialogFrameView>(margin.title);
 
-  frame->SetFootnoteMargins(margin.footnote);
-  frame->SetFootnoteView(DisownFootnoteView());
+  ConfigureBubbleFrameView(frame.get());
   frame->set_use_anchor_window_bounds(use_anchor_window_bounds_);
   if (available_screen_bounds_callback_) {
     frame->set_available_screen_bounds_callback(
