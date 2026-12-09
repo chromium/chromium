@@ -7,8 +7,11 @@ package org.chromium.chrome.browser.autofill;
 import static com.google.common.truth.Truth.assertThat;
 
 import static org.hamcrest.MatcherAssert.assertThat;
+import static org.hamcrest.Matchers.both;
 import static org.hamcrest.Matchers.containsInAnyOrder;
+import static org.hamcrest.Matchers.greaterThanOrEqualTo;
 import static org.hamcrest.Matchers.is;
+import static org.hamcrest.Matchers.lessThanOrEqualTo;
 import static org.hamcrest.Matchers.not;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
@@ -107,6 +110,12 @@ public class PersonalDataManagerTest {
                         .appendValue(nickname);
             }
         };
+    }
+
+    private static void assertUseDateBetween(long dateBefore, long actualUseDate, long dateAfter) {
+        assertThat(
+                actualUseDate,
+                both(greaterThanOrEqualTo(dateBefore)).and(lessThanOrEqualTo(dateAfter)));
     }
 
     @Test
@@ -842,20 +851,24 @@ public class PersonalDataManagerTest {
         assertThat(mHelper.getProfileUseCountForTesting(guid), is(not(1234)));
         assertThat(mHelper.getProfileUseDateForTesting(guid), is(not(1234)));
 
-        // Set specific use stats for the profile.
+        // Set specific use stats for the profile, bracketing the timestamp in case the clock
+        // ticks across a second boundary between AutofillClock::Now() calls.
+        long dateBefore = mHelper.getDateNDaysAgoForTesting(1234);
         mHelper.setProfileUseStatsForTesting(guid, 1234, 1234);
+        long dateAfter = mHelper.getDateNDaysAgoForTesting(1234);
 
         // Make sure the specific use stats were set for the profile.
         assertEquals(1234, mHelper.getProfileUseCountForTesting(guid));
-        assertEquals(
-                mHelper.getDateNDaysAgoForTesting(1234), mHelper.getProfileUseDateForTesting(guid));
+        assertUseDateBetween(dateBefore, mHelper.getProfileUseDateForTesting(guid), dateAfter);
     }
 
     @Test
     @SmallTest
     @Feature({"Autofill"})
     public void testCreditCardWithUseStatsSettingAndGetting() throws TimeoutException {
-        // Set a credit card with specific use stats.
+        // Set a credit card with specific use stats, bracketing the timestamp in case the clock
+        // ticks across a second boundary between AutofillClock::Now() calls.
+        long dateBefore = mHelper.getDateNDaysAgoForTesting(1234);
         String guid =
                 mHelper.addCreditCardWithUseStatsForTesting(
                         new CreditCard(
@@ -873,12 +886,11 @@ public class PersonalDataManagerTest {
                                 /* serverId= */ ""),
                         1234,
                         1234);
+        long dateAfter = mHelper.getDateNDaysAgoForTesting(1234);
 
         // Make sure the specific use stats were set for the credit card.
         assertEquals(1234, mHelper.getCreditCardUseCountForTesting(guid));
-        assertEquals(
-                mHelper.getDateNDaysAgoForTesting(1234),
-                mHelper.getCreditCardUseDateForTesting(guid));
+        assertUseDateBetween(dateBefore, mHelper.getCreditCardUseDateForTesting(guid), dateAfter);
     }
 
     @Test
