@@ -186,6 +186,40 @@ chromium-metrics-reviews@google.com.
 
 <!-- LINT.ThenChange(/ios/chrome/browser/shared/coordinator/utils/credential_provider_settings_utils.mm:TurnOnCredentialProviderExtensionPromptSourceToString) -->
 
+<variants name="IOSVoiceSearchEntryPoint">
+  <variant name="" summary="Aggregated across all entry points."/>
+  <variant name=".Composebox"
+      summary="Recorded for attempts initiated from the focused Composebox
+               microphone in regular search mode with no attachments."/>
+  <variant name=".ComposeboxWithContext"
+      summary="Recorded for attempts initiated from the focused Composebox
+               microphone while an attachment or AI Mode / tool chip is
+               active."/>
+  <variant name=".External"
+      summary="Recorded for attempts initiated from an app icon long-press
+               shortcut, Siri Shortcut or Intent, Spotlight action, or App
+               Group deep link."/>
+  <variant name=".KeyboardAccessory"
+      summary="Recorded for attempts initiated from the legacy omnibox
+               keyboard accessory row microphone button."/>
+  <variant name=".NewTabPage"
+      summary="Recorded for attempts initiated from the New Tab Page fakebox
+               or NTP microphone button."/>
+  <variant name=".Omnibox"
+      summary="Recorded for attempts initiated from the steady-state Location
+               Bar trailing microphone button."/>
+  <variant name=".Other"
+      summary="Recorded for attempts initiated from the New Tab button
+               long-press menu, a hardware keyboard shortcut, or a fallback
+               entry point."/>
+  <variant name=".RetrySnackbar"
+      summary="Recorded for attempts initiated from the Voice Plate error
+               snackbar 'Try again' action button."/>
+  <variant name=".Widget"
+      summary="Recorded for attempts initiated from the iOS Home Screen Quick
+               Actions widget or Lockscreen Launcher widget."/>
+</variants>
+
 <variants name="MXVersion">
   <variant name=""
       summary="Warning: This is only recorded when the current app version
@@ -9844,6 +9878,146 @@ chromium-metrics-reviews@google.com.
     The latency of fetching an initial variations seed during iOS Chrome first
     run. Only considers cases where an HTTP 200 result was received.
   </summary>
+</histogram>
+
+<histogram name="IOS.VoiceSearch.AutoSearchToggleAction"
+    enum="IOSVoiceSearchAutoSearchToggleAction" expires_after="2027-06-01">
+  <owner>scottyoder@google.com</owner>
+  <owner>hiramahmood@google.com</owner>
+  <owner>lucasaguiar@google.com</owner>
+  <owner>chrome-mobile-search@google.com</owner>
+  <summary>
+    Records the toggle direction and UI surface each time the user toggles
+    Auto-Search on the Voice Plate, in Voice Plate Settings, or in Chrome
+    Settings. Initially emitted from the Voice Plate pill; Voice Plate Settings
+    and Chrome Settings buckets are emitted when toggled from those settings
+    screens.
+  </summary>
+</histogram>
+
+<histogram name="IOS.VoiceSearch.EntryPoint" enum="IOSVoiceSearchEntryPoint"
+    expires_after="2027-06-01">
+  <owner>scottyoder@google.com</owner>
+  <owner>hiramahmood@google.com</owner>
+  <owner>lucasaguiar@google.com</owner>
+  <owner>chrome-mobile-search@google.com</owner>
+  <summary>
+    Records the entry point surface that initiated an iOS voice search attempt
+    across both the legacy GLIF voice search UI and the Voice Plate. Recorded
+    once per valid voice search attempt, excluding duplicate taps while the
+    voice search UI is already open.
+  </summary>
+</histogram>
+
+<histogram name="IOS.VoiceSearch.ErrorCode" enum="IOSVoiceSearchErrorCode"
+    expires_after="2027-06-01">
+  <owner>scottyoder@google.com</owner>
+  <owner>hiramahmood@google.com</owner>
+  <owner>lucasaguiar@google.com</owner>
+  <owner>chrome-mobile-search@google.com</owner>
+  <summary>
+    Records the speech recognition error category reported when a Voice Plate
+    session terminates with `RecognitionError` in
+    `IOS.VoiceSearch.SessionOutcome`. Recorded once per terminal recognition
+    error (not logged for transient offline network waits that stay on the
+    plate).
+  </summary>
+</histogram>
+
+<histogram name="IOS.VoiceSearch.ManualHandoffOutcome"
+    enum="IOSVoiceSearchManualHandoffOutcome" expires_after="2027-06-01">
+  <owner>scottyoder@google.com</owner>
+  <owner>hiramahmood@google.com</owner>
+  <owner>lucasaguiar@google.com</owner>
+  <owner>chrome-mobile-search@google.com</owner>
+  <summary>
+    Records the post-handoff outcome in Composebox after a Stop-to-Edit or
+    manual idle-timeout exit from the Voice Plate. Recorded once per handoff on
+    query submission, direct URL navigation, Composebox dismissal, clearing the
+    query, or restarting voice search.
+  </summary>
+</histogram>
+
+<histogram name="IOS.VoiceSearch.SessionOutcome{EntryPoint}"
+    enum="IOSVoiceSearchSessionOutcome" expires_after="2027-06-01">
+  <owner>scottyoder@google.com</owner>
+  <owner>hiramahmood@google.com</owner>
+  <owner>lucasaguiar@google.com</owner>
+  <owner>chrome-mobile-search@google.com</owner>
+  <summary>
+    Records the terminal outcome of an iOS voice search attempt across both the
+    legacy GLIF voice search UI (logs SubmittedAuto, CancelledLegacy,
+    InterruptedBeforeSpeech, and MicPermissionDenied) and the Voice Plate (logs
+    all outcomes except CancelledLegacy). Recorded at most once per voice search
+    attempt, including microphone permission denials; opening 3-dot Voice Search
+    Settings pauses recognition without recording a terminal outcome.
+    {EntryPoint}
+  </summary>
+  <token key="EntryPoint" variants="IOSVoiceSearchEntryPoint"/>
+</histogram>
+
+<histogram name="IOS.VoiceSearch.SubmitModeAtStart"
+    enum="IOSVoiceSearchSubmitMode" expires_after="2027-06-01">
+  <owner>scottyoder@google.com</owner>
+  <owner>hiramahmood@google.com</owner>
+  <owner>lucasaguiar@google.com</owner>
+  <owner>chrome-mobile-search@google.com</owner>
+  <summary>
+    Records the persisted Auto-Search preference once when the iOS voice search
+    UI is presented (after microphone permission resolves). The legacy GLIF
+    voice search UI always logs AutoSearchOn; the Voice Plate logs the current
+    Auto-Search preference. Not re-recorded when returning from 3-dot Voice
+    Search Settings.
+  </summary>
+</histogram>
+
+<histogram name="IOS.VoiceSearch.TimeToFirstTranscript" units="ms"
+    expires_after="2027-06-01">
+  <owner>scottyoder@google.com</owner>
+  <owner>hiramahmood@google.com</owner>
+  <owner>lucasaguiar@google.com</owner>
+  <owner>chrome-mobile-search@google.com</owner>
+  <improvement direction="LOWER_IS_BETTER"/>
+  <summary>
+    Records the elapsed time (10ms to 20s, 50 buckets) from starting speech
+    recognition until the first non-empty transcript arrives on the Voice Plate.
+    Recorded at most once per Voice Plate session and omitted if the session
+    ends before producing a transcript.
+  </summary>
+</histogram>
+
+<histogram name="IOS.VoiceSearch.TimeToQueryDispatch{EntryPoint}" units="ms"
+    expires_after="2027-06-01">
+  <owner>scottyoder@google.com</owner>
+  <owner>hiramahmood@google.com</owner>
+  <owner>lucasaguiar@google.com</owner>
+  <owner>chrome-mobile-search@google.com</owner>
+  <improvement direction="LOWER_IS_BETTER"/>
+  <summary>
+    Records the elapsed time (100ms to 60s, 50 buckets) from voice search UI
+    presentation (after microphone permission resolves) until the final query is
+    received, before dismissal animation. Recorded once per directly submitted
+    query across both the legacy GLIF voice search UI and the Voice Plate;
+    resets when returning from 3-dot Voice Search Settings and is not recorded
+    on Stop-to-Edit or manual idle-timeout handoffs. {EntryPoint}
+  </summary>
+  <token key="EntryPoint" variants="IOSVoiceSearchEntryPoint"/>
+</histogram>
+
+<histogram name="IOS.VoiceSearch.WordCount{EntryPoint}" units="words"
+    expires_after="2027-06-01">
+  <owner>scottyoder@google.com</owner>
+  <owner>hiramahmood@google.com</owner>
+  <owner>lucasaguiar@google.com</owner>
+  <owner>chrome-mobile-search@google.com</owner>
+  <summary>
+    Records the number of whitespace-separated words (1 to 100) in a finalized
+    or handed-off non-empty iOS voice search transcript. Recorded once per
+    directly submitted query in the legacy GLIF voice search UI and once per
+    directly submitted, Stop-to-Edit, or manual idle-timeout non-empty
+    transcript on the Voice Plate. {EntryPoint}
+  </summary>
+  <token key="EntryPoint" variants="IOSVoiceSearchEntryPoint"/>
 </histogram>
 
 <histogram name="IOS.Web.ErrorPagePresentationFailed"

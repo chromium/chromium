@@ -2618,6 +2618,93 @@ chromium-metrics-reviews@google.com.
 
 <!-- LINT.ThenChange(/ios/chrome/browser/home_customization/utils/home_customization_constants.h:UserUploadedImageError) -->
 
+<!-- Defined in downstream //ios_internal; LINT.ThenChange is omitted because
+     the backing enums live in an internal repository. Entries are append-only
+     and must never be renumbered or reused. -->
+
+<enum name="IOSVoiceSearchAutoSearchToggleAction">
+  <summary>
+    Direction and UI surface of an Auto-Search toggle change in the Voice Plate.
+  </summary>
+  <int value="0" label="Voice Plate: Turned off"/>
+  <int value="1" label="Voice Plate: Turned on"/>
+  <int value="2" label="Voice Plate Settings: Turned off"/>
+  <int value="3" label="Voice Plate Settings: Turned on"/>
+  <int value="4" label="Chrome Settings: Turned off"/>
+  <int value="5" label="Chrome Settings: Turned on"/>
+</enum>
+
+<enum name="IOSVoiceSearchEntryPoint">
+  <summary>
+    Surface from which an iOS voice search attempt was initiated.
+  </summary>
+  <int value="0" label="New Tab Page"/>
+  <int value="1" label="Omnibox"/>
+  <int value="2" label="Keyboard accessory"/>
+  <int value="3" label="Composebox"/>
+  <int value="4" label="Composebox with context"/>
+  <int value="5" label="Widget"/>
+  <int value="6" label="External"/>
+  <int value="7" label="Retry snackbar"/>
+  <int value="8" label="Other"/>
+</enum>
+
+<enum name="IOSVoiceSearchErrorCode">
+  <summary>
+    Error category reported when a speech recognition session terminates with a
+    recognition error on the Voice Plate.
+  </summary>
+  <int value="0" label="Unknown"/>
+  <int value="1" label="No match"/>
+  <int value="2" label="Network"/>
+  <int value="3" label="Audio capture"/>
+  <int value="4" label="Server"/>
+</enum>
+
+<enum name="IOSVoiceSearchManualHandoffOutcome">
+  <summary>
+    Post-handoff outcome in Composebox after a Stop-to-Edit exit from the Voice
+    Plate.
+  </summary>
+  <int value="0" label="Submitted unmodified to SRP"/>
+  <int value="1" label="Submitted unmodified to AIM"/>
+  <int value="2" label="Edited and submitted to SRP"/>
+  <int value="3" label="Edited and submitted to AIM"/>
+  <int value="4" label="Added context and submitted"/>
+  <int value="5" label="Navigated to URL"/>
+  <int value="6" label="Abandoned"/>
+</enum>
+
+<enum name="IOSVoiceSearchSessionOutcome">
+  <summary>
+    Terminal outcome of an iOS voice search attempt across both the legacy GLIF
+    voice search UI and the Voice Plate.
+  </summary>
+  <int value="0" label="Submitted automatically"/>
+  <int value="1" label="Submitted manually"/>
+  <int value="2" label="Stopped on manual idle timeout"/>
+  <int value="3" label="Stopped to edit"/>
+  <int value="4" label="Stopped with empty transcript"/>
+  <int value="5" label="Cancelled (Legacy)"/>
+  <int value="6" label="Cancelled before speech"/>
+  <int value="7" label="Cancelled after transcript"/>
+  <int value="8" label="Interrupted before speech"/>
+  <int value="9" label="Interrupted after transcript"/>
+  <int value="10" label="Microphone permission denied"/>
+  <int value="11" label="No speech timeout"/>
+  <int value="12" label="Transcribing timeout"/>
+  <int value="13" label="Recognition error"/>
+  <int value="14" label="Dismissed while offline"/>
+</enum>
+
+<enum name="IOSVoiceSearchSubmitMode">
+  <summary>
+    Persisted Auto-Search preference when the iOS voice search UI opens.
+  </summary>
+  <int value="0" label="Auto-Search on"/>
+  <int value="1" label="Auto-Search off"/>
+</enum>
+
 <enum name="IOSWebFileInputAttributes">
   <int value="0" label="No Accept"/>
   <int value="1" label="No Accept, Multiple files"/>
