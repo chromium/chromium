@@ -1455,8 +1455,8 @@ ContextProperties GraphBuilderCoreml::GetContextProperties() {
        /*where_value=*/{kFloatsAndInt32, kMaxRank}});
 
   if (__builtin_available(macOS 15, *)) {
-    properties.data_type_limits.dequantize_linear_input.data_types =
-        DataTypeConstraint::kInts4Ints8Ints32;
+    properties.data_type_limits.dequantize_linear_input.data_types.PutAll(
+        {OperandDataType::kInt4, OperandDataType::kUint4});
   }
   return properties;
 }
