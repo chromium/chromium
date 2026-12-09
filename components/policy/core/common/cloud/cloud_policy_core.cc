@@ -8,7 +8,9 @@
 #include <utility>
 
 #include "base/check.h"
+#include "base/feature_list.h"
 #include "base/functional/bind.h"
+#include "base/functional/callback.h"
 #include "base/functional/callback_helpers.h"
 #include "base/observer_list.h"
 #include "base/task/sequenced_task_runner.h"
@@ -17,6 +19,7 @@
 #include "components/policy/core/common/cloud/cloud_policy_service.h"
 #include "components/policy/core/common/cloud/cloud_policy_store.h"
 #include "components/policy/core/common/cloud/policy_invalidation_scope.h"
+#include "components/policy/core/common/features.h"
 #include "components/policy/core/common/policy_types.h"
 #include "components/policy/core/common/remote_commands/remote_commands_factory.h"
 #include "components/policy/core/common/remote_commands/remote_commands_fetch_reason.h"
@@ -103,6 +106,23 @@ void CloudPolicyCore::StartRemoteCommandsService(
 void CloudPolicyCore::RefreshSoon(PolicyFetchReason reason) {
   if (refresh_scheduler_) {
     refresh_scheduler_->RefreshSoon(reason);
+  }
+}
+
+void CloudPolicyCore::RefreshPolicy(base::OnceCallback<void(bool)> callback,
+                                    PolicyFetchReason reason) {
+  if (refresh_scheduler_ &&
+      base::FeatureList::IsEnabled(features::kCentralizeCloudPolicyRefreshes)) {
+    refresh_scheduler_->RefreshNow(std::move(callback), reason);
+    return;
+  }
+  if (service_) {
+    service_->RefreshPolicy(callback ? std::move(callback) : base::DoNothing(),
+                            reason);
+    return;
+  }
+  if (callback) {
+    std::move(callback).Run(false);
   }
 }
 

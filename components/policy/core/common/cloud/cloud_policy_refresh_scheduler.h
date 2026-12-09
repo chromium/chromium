@@ -7,6 +7,7 @@
 
 #include <stdint.h>
 
+#include "base/functional/callback_forward.h"
 #include "base/functional/callback_helpers.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/weak_ptr.h"
@@ -105,6 +106,15 @@ class POLICY_EXPORT CloudPolicyRefreshScheduler
   // will allow for more targeted monitoring and alerting.
   void RefreshSoon(PolicyFetchReason reason);
 
+  // If `client_` is not registered or has no policy types to fetch, invokes
+  // `callback` with false without canceling any pending scheduled refresh,
+  // updating refresh timestamps, or scheduling another refresh. Otherwise,
+  // cancels any pending scheduled refresh, updates refresh timestamps, and
+  // invokes `callback` with the result once `service_->RefreshPolicy()`
+  // completes.
+  void RefreshNow(base::OnceCallback<void(bool)> callback,
+                  PolicyFetchReason reason);
+
   // The refresh scheduler starts by assuming that invalidations are not
   // available. This call can be used to signal whether the invalidations
   // service is available or not, and can be called multiple times.
@@ -173,7 +183,7 @@ class POLICY_EXPORT CloudPolicyRefreshScheduler
   // It is different than OnPolicyFetched(), which will be called every time
   // policy was fetched by the |client_|, does not matter where it was
   // requested.
-  void OnPolicyRefreshed(bool success);
+  void OnPolicyRefreshed(base::OnceCallback<void(bool)> callback, bool success);
 
   raw_ptr<CloudPolicyClient> client_;
   raw_ptr<CloudPolicyStore> store_;

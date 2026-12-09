@@ -137,7 +137,7 @@ void MachineLevelUserCloudPolicyFetcher::SetupRegistrationAndFetchPolicy(
   }
   DCHECK(policy_manager_->IsClientRegistered());
 
-  policy_manager_->core()->service()->RefreshPolicy(
+  policy_manager_->core()->RefreshPolicy(
       base::BindOnce(&OnPolicyFetchCompleted),
       PolicyFetchReason::kRegistrationChanged);
 }

@@ -143,6 +143,15 @@ POLICY_EXPORT BASE_DECLARE_FEATURE(kCbcmRequireErrorDetailForUnenrollment);
 // milestone without issues.
 POLICY_EXPORT BASE_DECLARE_FEATURE(kRemoteCommandsRetryOnPolicyKeyChange);
 
+// When enabled, `CloudPolicyCore::RefreshPolicy()` routes immediate refreshes
+// through `CloudPolicyRefreshScheduler::RefreshNow()` when a scheduler is
+// running so scheduled startup refreshes are deduplicated and refresh timers
+// are updated. Enabled by default except on ChromeOS, where device and user
+// policy refresh flows are scoped out of the initial rollout.
+// TODO(crbug.com/429640825): Roll out on ChromeOS or remove this kill switch
+// once enabled on Stable for a milestone without issues.
+POLICY_EXPORT BASE_DECLARE_FEATURE(kCentralizeCloudPolicyRefreshes);
+
 }  // namespace policy::features
 
 #endif  // COMPONENTS_POLICY_CORE_COMMON_FEATURES_H_

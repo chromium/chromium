@@ -10,9 +10,11 @@
 #include <vector>
 
 #include "base/base64.h"
+#include "base/functional/callback_helpers.h"
 #include "base/task/single_thread_task_runner.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/task_environment.h"
+#include "base/test/test_future.h"
 #include "base/time/time.h"
 #include "build/buildflag.h"
 #include "components/policy/core/common/cloud/cloud_policy_client.h"
@@ -368,6 +370,142 @@ TEST_F(CloudPolicyCoreTest, DestroyWithoutConnecting) {
   EXPECT_EQ(0, core_disconnecting_callback_count_);
   EXPECT_EQ(1, core_destruction_callback_count_);
   EXPECT_EQ(0, bad_callback_count_);
+}
+
+TEST(CloudPolicyCoreRefreshPolicyTest,
+     RefreshPolicyRoutesThroughRefreshScheduler) {
+  base::test::ScopedFeatureList feature_list(
+      features::kCentralizeCloudPolicyRefreshes);
+  base::test::SingleThreadTaskEnvironment task_environment(
+      base::test::TaskEnvironment::TimeSource::MOCK_TIME);
+  MockCloudPolicyStore store(dm_protocol::GetChromeUserPolicyType());
+  CloudPolicyCore core(dm_protocol::GetChromeUserPolicyType(), std::string(),
+                       &store,
+                       base::SingleThreadTaskRunner::GetCurrentDefault(),
+                       network::TestNetworkConnectionTracker::CreateGetter());
+
+  // Disconnected core immediately invokes callback with false.
+  base::test::TestFuture<bool> disconnected_result;
+  core.RefreshPolicy(disconnected_result.GetCallback(),
+                     PolicyFetchReason::kTest);
+  EXPECT_FALSE(disconnected_result.Get());
+
+  // Starting the refresh scheduler queues an immediate startup fetch. Calling
+  // `RefreshPolicy()` routes through the scheduler, canceling that queued task
+  // and issuing one fetch with the caller's reason.
+  MockCloudPolicyClient* client = AddMockClient(&core);
+  client->SetDMToken("new_token");
+  core.StartRefreshScheduler();
+
+  base::test::TestFuture<bool> refresh_result;
+  EXPECT_CALL(*client, FetchPolicy(PolicyFetchReason::kSignin)).Times(1);
+  core.RefreshPolicy(refresh_result.GetCallback(), PolicyFetchReason::kSignin);
+  EXPECT_FALSE(refresh_result.IsReady());
+  testing::Mock::VerifyAndClearExpectations(client);
+
+  // Pumping posted tasks must not trigger a duplicate scheduled fetch.
+  EXPECT_CALL(*client, FetchPolicy(testing::_)).Times(0);
+  task_environment.FastForwardBy(base::TimeDelta());
+  testing::Mock::VerifyAndClearExpectations(client);
+
+  enterprise_management::PolicyFetchResponse policy;
+  policy.set_policy_data("fake policy");
+  client->SetPolicy(dm_protocol::GetChromeUserPolicyType(), std::string(),
+                    policy);
+  EXPECT_CALL(store, Store(testing::_)).Times(1);
+  client->NotifyPolicyFetched();
+  store.NotifyStoreLoaded();
+  EXPECT_TRUE(refresh_result.Get());
+}
+
+TEST(CloudPolicyCoreRefreshPolicyTest,
+     RefreshPolicyFallsBackToServiceWhenCentralizationDisabled) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndDisableFeature(features::kCentralizeCloudPolicyRefreshes);
+  base::test::SingleThreadTaskEnvironment task_environment(
+      base::test::TaskEnvironment::TimeSource::MOCK_TIME);
+  MockCloudPolicyStore store(dm_protocol::GetChromeUserPolicyType());
+  CloudPolicyCore core(dm_protocol::GetChromeUserPolicyType(), std::string(),
+                       &store,
+                       base::SingleThreadTaskRunner::GetCurrentDefault(),
+                       network::TestNetworkConnectionTracker::CreateGetter());
+
+  MockCloudPolicyClient* client = AddMockClient(&core);
+  client->SetDMToken("new_token");
+  core.StartRefreshScheduler();
+
+  // With the kill switch disabled, `RefreshPolicy()` falls back directly to
+  // `CloudPolicyService::RefreshPolicy()` without canceling the scheduler's
+  // queued refresh task.
+  base::test::TestFuture<bool> refresh_result;
+  EXPECT_CALL(*client, FetchPolicy(PolicyFetchReason::kSignin)).Times(1);
+  core.RefreshPolicy(refresh_result.GetCallback(), PolicyFetchReason::kSignin);
+  testing::Mock::VerifyAndClearExpectations(client);
+
+  // Pumping posted tasks still triggers the scheduler's queued refresh.
+  EXPECT_CALL(*client, FetchPolicy(PolicyFetchReason::kScheduled)).Times(1);
+  task_environment.FastForwardBy(base::TimeDelta());
+  testing::Mock::VerifyAndClearExpectations(client);
+
+  enterprise_management::PolicyFetchResponse policy;
+  policy.set_policy_data("fake policy");
+  client->SetPolicy(dm_protocol::GetChromeUserPolicyType(), std::string(),
+                    policy);
+  EXPECT_CALL(store, Store(testing::_)).Times(1);
+  client->NotifyPolicyFetched();
+  store.NotifyStoreLoaded();
+  EXPECT_TRUE(refresh_result.Get());
+}
+
+TEST(CloudPolicyCoreRefreshPolicyTest,
+     RefreshPolicyFallsBackToServiceWithoutScheduler) {
+  base::test::ScopedFeatureList feature_list(
+      features::kCentralizeCloudPolicyRefreshes);
+  base::test::SingleThreadTaskEnvironment task_environment(
+      base::test::TaskEnvironment::TimeSource::MOCK_TIME);
+  MockCloudPolicyStore store(dm_protocol::GetChromeUserPolicyType());
+  CloudPolicyCore core(dm_protocol::GetChromeUserPolicyType(), std::string(),
+                       &store,
+                       base::SingleThreadTaskRunner::GetCurrentDefault(),
+                       network::TestNetworkConnectionTracker::CreateGetter());
+
+  // Disconnected core handles a null callback safely without crashing.
+  core.RefreshPolicy(base::NullCallback(), PolicyFetchReason::kTest);
+
+  // Connected core without a started refresh scheduler falls back to
+  // `CloudPolicyService::RefreshPolicy()` even when centralization is enabled.
+  MockCloudPolicyClient* client = AddMockClient(&core);
+  client->SetDMToken("new_token");
+  ASSERT_TRUE(core.service());
+  ASSERT_FALSE(core.refresh_scheduler());
+
+  base::test::TestFuture<bool> refresh_result;
+  EXPECT_CALL(*client, FetchPolicy(PolicyFetchReason::kSignin)).Times(1);
+  core.RefreshPolicy(refresh_result.GetCallback(), PolicyFetchReason::kSignin);
+  EXPECT_FALSE(refresh_result.IsReady());
+  testing::Mock::VerifyAndClearExpectations(client);
+
+  enterprise_management::PolicyFetchResponse policy;
+  policy.set_policy_data("fake policy");
+  client->SetPolicy(dm_protocol::GetChromeUserPolicyType(), std::string(),
+                    policy);
+  EXPECT_CALL(store, Store(testing::_)).Times(1);
+  client->NotifyPolicyFetched();
+  store.NotifyStoreLoaded();
+  EXPECT_TRUE(refresh_result.Get());
+  testing::Mock::VerifyAndClearExpectations(&store);
+
+  // A null callback on the service fallback path is converted to
+  // `base::DoNothing()` so `CloudPolicyService::RefreshPolicy()` completes
+  // safely.
+  EXPECT_CALL(*client, FetchPolicy(PolicyFetchReason::kTest)).Times(1);
+  core.RefreshPolicy(base::NullCallback(), PolicyFetchReason::kTest);
+  testing::Mock::VerifyAndClearExpectations(client);
+
+  EXPECT_CALL(store, Store(testing::_)).Times(1);
+  client->NotifyPolicyFetched();
+  store.NotifyStoreLoaded();
+  testing::Mock::VerifyAndClearExpectations(&store);
 }
 
 }  // namespace policy

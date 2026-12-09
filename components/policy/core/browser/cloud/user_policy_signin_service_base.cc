@@ -128,8 +128,8 @@ void UserPolicySigninServiceBase::FetchPolicyForSignedInUser(
   }
 
   // Now initiate a policy fetch.
-  manager->core()->service()->RefreshPolicy(std::move(callback),
-                                            PolicyFetchReason::kSignin);
+  manager->core()->RefreshPolicy(std::move(callback),
+                                 PolicyFetchReason::kSignin);
 }
 
 void UserPolicySigninServiceBase::OnClientError(CloudPolicyClient* client) {

@@ -10,8 +10,11 @@
 #include "base/compiler_specific.h"
 #include "base/files/scoped_temp_dir.h"
 #include "base/functional/callback.h"
+#include "base/location.h"
 #include "base/memory/raw_ptr.h"
+#include "base/run_loop.h"
 #include "base/task/sequenced_task_runner.h"
+#include "base/test/scoped_feature_list.h"
 #include "base/test/task_environment.h"
 #include "base/values.h"
 #include "components/policy/core/common/cloud/cloud_policy_constants.h"
@@ -21,6 +24,7 @@
 #include "components/policy/core/common/cloud/test/policy_builder.h"
 #include "components/policy/core/common/configuration_policy_provider_test.h"
 #include "components/policy/core/common/external_data_fetcher.h"
+#include "components/policy/core/common/features.h"
 #include "components/policy/core/common/mock_configuration_policy_provider.h"
 #include "components/policy/core/common/policy_types.h"
 #include "components/policy/core/common/schema_registry.h"
@@ -427,6 +431,53 @@ TEST_F(CloudPolicyManagerTest, SignalOnError) {
   Mock::VerifyAndClearExpectations(&observer_);
 
   EXPECT_TRUE(manager_->IsInitializationComplete(POLICY_DOMAIN_CHROME));
+}
+
+TEST_F(CloudPolicyManagerTest,
+       RefreshPoliciesRoutesThroughRefreshSchedulerWhenStarted) {
+  base::test::ScopedFeatureList feature_list(
+      features::kCentralizeCloudPolicyRefreshes);
+  auto client_ptr = std::make_unique<MockCloudPolicyClient>();
+  MockCloudPolicyClient* client = client_ptr.get();
+  manager_->core()->Connect(std::move(client_ptr));
+
+  store_->set_policy_data_for_testing(
+      std::make_unique<em::PolicyData>(policy_.policy_data()));
+  EXPECT_CALL(observer_, OnUpdatePolicy(manager_.get()));
+  EXPECT_CALL(*client, SetupRegistration(_, _, _));
+  store_->NotifyStoreLoaded();
+  Mock::VerifyAndClearExpectations(client);
+  Mock::VerifyAndClearExpectations(&observer_);
+
+  client->SetDMToken(policy_.policy_data().request_token());
+  manager_->core()->StartRefreshScheduler();
+  ASSERT_TRUE(manager_->core()->refresh_scheduler());
+
+  // `RefreshPolicies()` routes through `CloudPolicyRefreshScheduler`, canceling
+  // the queued immediate startup refresh so only one fetch is issued.
+  EXPECT_CALL(observer_, OnUpdatePolicy(_)).Times(0);
+  EXPECT_CALL(*client, FetchPolicy(PolicyFetchReason::kUserRequest)).Times(1);
+  manager_->RefreshPolicies(PolicyFetchReason::kUserRequest);
+  Mock::VerifyAndClearExpectations(client);
+
+  EXPECT_CALL(*client, FetchPolicy(_)).Times(0);
+  base::RunLoop flush_loop;
+  task_environment_.GetMainThreadTaskRunner()->PostTask(
+      FROM_HERE, flush_loop.QuitClosure());
+  flush_loop.Run();
+  Mock::VerifyAndClearExpectations(client);
+  Mock::VerifyAndClearExpectations(&observer_);
+
+  // Complete fetch and store write; observer receives the policy update.
+  EXPECT_CALL(*store_, Store(_));
+  client->SetPolicy(policy_type_, std::string(), policy_.policy());
+  client->NotifyPolicyFetched();
+  Mock::VerifyAndClearExpectations(store_.get());
+
+  store_->policy_map_ = policy_map_.Clone();
+  EXPECT_CALL(observer_, OnUpdatePolicy(manager_.get()));
+  store_->NotifyStoreLoaded();
+  EXPECT_TRUE(expected_bundle_.Equals(manager_->policies()));
 }
 
 }  // namespace

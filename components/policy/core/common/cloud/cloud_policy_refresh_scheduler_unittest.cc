@@ -16,6 +16,7 @@
 #include "base/run_loop.h"
 #include "base/test/simple_test_clock.h"
 #include "base/test/task_environment.h"
+#include "base/test/test_future.h"
 #include "base/test/test_simple_task_runner.h"
 #include "base/time/clock.h"
 #include "base/time/time.h"
@@ -293,6 +294,108 @@ TEST_F(CloudPolicyRefreshSchedulerTest, RefreshSoon) {
   scheduler->RefreshSoon(kTestReason);
   task_runner_->RunUntilIdle();
   Mock::VerifyAndClearExpectations(&client_);
+}
+
+TEST_F(CloudPolicyRefreshSchedulerTest,
+       RefreshNowCancelsScheduledRefreshAndInvokesCallback) {
+  auto scheduler = base::WrapUnique(CreateRefreshScheduler());
+  scheduler->RefreshSoon(PolicyFetchReason::kRegistrationChanged);
+
+  base::test::TestFuture<bool> refresh_result;
+  EXPECT_CALL(mock_observer_, OnFetchAttempt(scheduler.get())).Times(1);
+  EXPECT_CALL(*service_.get(), RefreshPolicy(_, kTestReason)).Times(1);
+  EXPECT_CALL(client_, FetchPolicy(kTestReason)).Times(1);
+  scheduler->RefreshNow(refresh_result.GetCallback(), kTestReason);
+  EXPECT_FALSE(refresh_result.IsReady());
+  Mock::VerifyAndClearExpectations(&client_);
+  Mock::VerifyAndClearExpectations(&mock_observer_);
+
+  // The previously scheduled `RefreshSoon()` task was canceled, so pumping the
+  // task runner must not issue a duplicate fetch.
+  EXPECT_CALL(client_, FetchPolicy(_)).Times(0);
+  task_runner_->RunPendingTasks();
+  Mock::VerifyAndClearExpectations(&client_);
+
+  // Completing the fetch and store write invokes the callback with true.
+  client_.SetPolicy(std::string(), std::string(), em::PolicyFetchResponse());
+  EXPECT_CALL(mock_observer_, OnFetchAttempt(scheduler.get())).Times(1);
+  EXPECT_CALL(store_, Store(_)).Times(1);
+  client_.NotifyPolicyFetched();
+  store_.NotifyStoreLoaded();
+  EXPECT_TRUE(refresh_result.Get());
+}
+
+TEST_F(CloudPolicyRefreshSchedulerTest,
+       RefreshNowUnregisteredInvokesCallbackWithFalse) {
+  client_.SetDMToken(std::string());
+  auto scheduler = base::WrapUnique(CreateRefreshScheduler());
+
+  base::test::TestFuture<bool> refresh_result;
+  EXPECT_CALL(mock_observer_, OnFetchAttempt(_)).Times(0);
+  EXPECT_CALL(client_, FetchPolicy(_)).Times(0);
+  scheduler->RefreshNow(refresh_result.GetCallback(), kTestReason);
+  EXPECT_FALSE(refresh_result.Get());
+}
+
+TEST_F(CloudPolicyRefreshSchedulerTest,
+       RefreshNowWithoutPolicyTypeToFetchInvokesCallbackWithFalse) {
+  client_.RemovePolicyTypeToFetch(std::string(), std::string());
+  ASSERT_FALSE(client_.HasPolicyTypeToFetch());
+  auto scheduler = base::WrapUnique(CreateRefreshScheduler());
+  scheduler->RefreshSoon(PolicyFetchReason::kRegistrationChanged);
+  ASSERT_TRUE(task_runner_->HasPendingTask());
+  const base::Time initial_last_refresh = scheduler->last_refresh();
+
+  base::test::TestFuture<bool> refresh_result;
+  EXPECT_CALL(mock_observer_, OnFetchAttempt(_)).Times(0);
+  EXPECT_CALL(*service_.get(), RefreshPolicy(_, _)).Times(0);
+  EXPECT_CALL(client_, FetchPolicy(_)).Times(0);
+  scheduler->RefreshNow(refresh_result.GetCallback(), kTestReason);
+  EXPECT_FALSE(refresh_result.Get());
+  EXPECT_EQ(scheduler->last_refresh(), initial_last_refresh);
+  Mock::VerifyAndClearExpectations(&mock_observer_);
+  Mock::VerifyAndClearExpectations(service_.get());
+  Mock::VerifyAndClearExpectations(&client_);
+
+  // The pending `RefreshSoon()` task was not canceled: once a policy type is
+  // added back, running pending tasks still executes it with the original
+  // reason.
+  client_.AddPolicyTypeToFetch(std::string(), std::string());
+  ASSERT_TRUE(client_.HasPolicyTypeToFetch());
+  EXPECT_CALL(mock_observer_, OnFetchAttempt(scheduler.get())).Times(1);
+  EXPECT_CALL(*service_.get(),
+              RefreshPolicy(_, PolicyFetchReason::kRegistrationChanged))
+      .Times(1);
+  EXPECT_CALL(client_, FetchPolicy(PolicyFetchReason::kRegistrationChanged))
+      .Times(1);
+  task_runner_->RunPendingTasks();
+  Mock::VerifyAndClearExpectations(&mock_observer_);
+  Mock::VerifyAndClearExpectations(service_.get());
+  Mock::VerifyAndClearExpectations(&client_);
+  EXPECT_FALSE(task_runner_->HasPendingTask());
+
+  // When a scheduled `RefreshSoon()` fires while no policy type is configured,
+  // `PerformRefresh()` must clear `is_scheduled_for_soon_` and bail out without
+  // triggering a fetch attempt or hitting DCHECKs on subsequent
+  // `ScheduleRefresh()` calls.
+  client_.RemovePolicyTypeToFetch(std::string(), std::string());
+  ASSERT_FALSE(client_.HasPolicyTypeToFetch());
+  const base::Time last_refresh_before_scheduled = scheduler->last_refresh();
+  scheduler->RefreshSoon(PolicyFetchReason::kRegistrationChanged);
+  ASSERT_TRUE(task_runner_->HasPendingTask());
+
+  EXPECT_CALL(mock_observer_, OnFetchAttempt(_)).Times(0);
+  EXPECT_CALL(*service_.get(), RefreshPolicy(_, _)).Times(0);
+  EXPECT_CALL(client_, FetchPolicy(_)).Times(0);
+  task_runner_->RunPendingTasks();
+  EXPECT_FALSE(task_runner_->HasPendingTask());
+  EXPECT_EQ(scheduler->last_refresh(), last_refresh_before_scheduled);
+
+  // Subsequent `ScheduleRefresh()` (via `OnStoreLoaded()`) must succeed without
+  // hitting `DCHECK(refresh_weak_factory_.HasWeakPtrs())` and schedule a new
+  // refresh task.
+  store_.NotifyStoreLoaded();
+  EXPECT_TRUE(task_runner_->HasPendingTask());
 }
 
 TEST_F(CloudPolicyRefreshSchedulerTest, RefreshSoonOverriding) {

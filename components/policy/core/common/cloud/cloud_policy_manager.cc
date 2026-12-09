@@ -18,7 +18,6 @@
 #include "base/task/thread_pool.h"
 #include "build/build_config.h"
 #include "components/policy/core/common/cloud/cloud_policy_client.h"
-#include "components/policy/core/common/cloud/cloud_policy_service.h"
 #include "components/policy/core/common/cloud/cloud_policy_util.h"
 #include "components/policy/core/common/policy_bundle.h"
 #include "components/policy/core/common/policy_map.h"
@@ -191,20 +190,20 @@ bool CloudPolicyManager::IsFirstPolicyLoadComplete(PolicyDomain domain) const {
 }
 
 void CloudPolicyManager::RefreshPolicies(PolicyFetchReason reason) {
-  std::array<CloudPolicyService*, 2> services = {service(),
-                                                 extension_install_service()};
-  waiting_for_policy_refresh_count_ =
-      std::ranges::count_if(services, std::identity{});
+  std::array<CloudPolicyCore*, 2> cores = {&core_,
+                                           extension_install_core_.get()};
+  waiting_for_policy_refresh_count_ = std::ranges::count_if(
+      cores,
+      [](const CloudPolicyCore* core) { return core && core->service(); });
   if (waiting_for_policy_refresh_count_ == 0) {
     OnRefreshComplete(false);
     return;
   }
-  for (CloudPolicyService* service : services) {
-    if (service) {
-      service->RefreshPolicy(
-          base::BindOnce(&CloudPolicyManager::OnRefreshComplete,
-                         base::Unretained(this)),
-          reason);
+  for (CloudPolicyCore* core : cores) {
+    if (core && core->service()) {
+      core->RefreshPolicy(base::BindOnce(&CloudPolicyManager::OnRefreshComplete,
+                                         base::Unretained(this)),
+                          reason);
     }
   }
 }

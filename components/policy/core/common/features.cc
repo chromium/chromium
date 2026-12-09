@@ -128,4 +128,11 @@ BASE_FEATURE(kCbcmRequireErrorDetailForUnenrollment,
 BASE_FEATURE(kRemoteCommandsRetryOnPolicyKeyChange,
              base::FEATURE_ENABLED_BY_DEFAULT);
 
+BASE_FEATURE(kCentralizeCloudPolicyRefreshes,
+#if BUILDFLAG(IS_CHROMEOS)
+             base::FEATURE_DISABLED_BY_DEFAULT);
+#else
+             base::FEATURE_ENABLED_BY_DEFAULT);
+#endif
+
 }  // namespace policy::features

@@ -5,9 +5,11 @@
 #include "components/policy/core/common/cloud/cloud_policy_refresh_scheduler.h"
 
 #include <algorithm>
+#include <utility>
 
 #include "base/feature_list.h"
 #include "base/functional/bind.h"
+#include "base/functional/callback.h"
 #include "base/functional/callback_helpers.h"
 #include "base/logging.h"
 #include "base/rand_util.h"
@@ -150,6 +152,30 @@ void CloudPolicyRefreshScheduler::RefreshSoon(PolicyFetchReason reason) {
 
   is_scheduled_for_soon_ = true;
   RefreshAfter(0, reason);
+}
+
+void CloudPolicyRefreshScheduler::RefreshNow(
+    base::OnceCallback<void(bool)> callback,
+    PolicyFetchReason reason) {
+  if (!client_->is_registered() || !client_->HasPolicyTypeToFetch()) {
+    if (callback) {
+      std::move(callback).Run(false);
+    }
+    return;
+  }
+
+  CancelRefresh();
+
+  // Update `last_refresh_` so another fetch isn't triggered inadvertently.
+  UpdateLastRefresh();
+
+  // The result of this operation will be reported through `OnPolicyFetched()`
+  // and `OnPolicyRefreshed()` callbacks. Next refresh will be scheduled in
+  // `OnPolicyFetched()` or `OnClientError()`.
+  service_->RefreshPolicy(
+      base::BindOnce(&CloudPolicyRefreshScheduler::OnPolicyRefreshed,
+                     weak_factory_.GetWeakPtr(), std::move(callback)),
+      reason);
 }
 
 void CloudPolicyRefreshScheduler::SetInvalidationServiceAvailability(
@@ -397,16 +423,7 @@ void CloudPolicyRefreshScheduler::PerformRefresh(PolicyFetchReason reason) {
   CancelRefresh();
 
   if (client_->is_registered()) {
-    // Update |last_refresh_| so another fetch isn't triggered inadvertently.
-    UpdateLastRefresh();
-
-    // The result of this operation will be reported through OnPolicyFetched()
-    // and OnPolicyRefreshed() callbacks. Next refresh will be scheduled in
-    // OnPolicyFetched().
-    service_->RefreshPolicy(
-        base::BindOnce(&CloudPolicyRefreshScheduler::OnPolicyRefreshed,
-                       weak_factory_.GetWeakPtr()),
-        reason);
+    RefreshNow(base::NullCallback(), reason);
     return;
   }
 
@@ -455,10 +472,15 @@ void CloudPolicyRefreshScheduler::UpdateLastRefresh() {
     observer.OnFetchAttempt(this);
 }
 
-void CloudPolicyRefreshScheduler::OnPolicyRefreshed(bool success) {
+void CloudPolicyRefreshScheduler::OnPolicyRefreshed(
+    base::OnceCallback<void(bool)> callback,
+    bool success) {
   // Next policy fetch is scheduled in OnPolicyFetched() callback.
-  VLOG_POLICY(1, POLICY_FETCHING) << "Scheduled policy refresh "
-                                  << (success ? "successful" : "unsuccessful");
+  VLOG_POLICY(1, POLICY_FETCHING)
+      << "Policy refresh " << (success ? "successful" : "unsuccessful");
+  if (callback) {
+    std::move(callback).Run(success);
+  }
 }
 
 // static

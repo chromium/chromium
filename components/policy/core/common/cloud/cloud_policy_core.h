@@ -8,6 +8,7 @@
 #include <memory>
 #include <string>
 
+#include "base/functional/callback_forward.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/scoped_refptr.h"
 #include "base/observer_list.h"
@@ -117,6 +118,13 @@ class POLICY_EXPORT CloudPolicyCore {
   // The |reason| parameter will be used to tag the request to DMServer. This
   // will allow for more targeted monitoring and alerting.
   void RefreshSoon(PolicyFetchReason reason);
+
+  // Refreshes policy immediately, routing through `refresh_scheduler_` when
+  // started and `features::kCentralizeCloudPolicyRefreshes` is enabled (or
+  // falling back to `service_` otherwise). Invokes `callback` once the refresh
+  // completes, or immediately with false if the core is disconnected.
+  void RefreshPolicy(base::OnceCallback<void(bool)> callback,
+                     PolicyFetchReason reason);
 
   // Starts a refresh scheduler in case none is running yet.
   void StartRefreshScheduler();
