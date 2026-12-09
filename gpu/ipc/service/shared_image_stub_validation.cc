@@ -11,8 +11,14 @@
 #include "gpu/command_buffer/common/shared_image_usage.h"
 #include "ui/gfx/gpu_memory_buffer_handle.h"
 
-#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS) || BUILDFLAG(IS_OZONE)
+#if BUILDFLAG(IS_OZONE)
 #include "ui/gfx/native_pixmap_handle.h"
+#endif
+
+#if BUILDFLAG(IS_APPLE)
+#include <IOSurface/IOSurfaceRef.h>
+
+#include "ui/gfx/mac/io_surface.h"
 #endif
 
 namespace gpu {
@@ -136,6 +142,19 @@ bool ValidateGpuMemoryBufferHandle(
         return false;
       }
     }
+  }
+#elif BUILDFLAG(IS_APPLE)
+  CHECK_EQ(buffer_handle.type, gfx::GpuMemoryBufferType::IO_SURFACE_BUFFER);
+
+  if (!buffer_handle.io_surface()) {
+    LOG(ERROR) << "IOSurfaceLookupFromMachPort() failed to find IOSurface";
+    return false;
+  }
+  if (!gfx::IOSurfacePixelFormatSupportsCpuAccess(
+          IOSurfaceGetPixelFormat(buffer_handle.io_surface().get()))) {
+    LOG(ERROR)
+        << "Only uncompressed IOSurfaces are allowed to be sent over IPC";
+    return false;
   }
 #endif
 

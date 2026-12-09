@@ -565,6 +565,7 @@ test("gpu_unittests") {
 
   if (is_apple) {
     sources += [
+      "command_buffer/common/iosurface_validation_unittest.cc",
       "ipc/service/image_transport_surface_overlay_mac.h",
       "ipc/service/image_transport_surface_overlay_mac.mm",
       "ipc/service/image_transport_surface_overlay_mac_unittest.mm",
@@ -713,6 +714,11 @@ test("gpu_unittests") {
 
   if (is_apple) {
     deps += [ "//ui/accelerated_widget_mac" ]
+    frameworks = [
+      "CoreFoundation.framework",
+      "CoreVideo.framework",
+      "IOSurface.framework",
+    ]
   }
 
   if (is_fuchsia) {

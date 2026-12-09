@@ -98,6 +98,18 @@ bool ValidateIOSurface(const gfx::ScopedIOSurface& io_surface,
         }
         return false;
       }
+
+      // The element size is 1x1 for all non-compressed formats that Chrome
+      // supports. This includes subsampled chroma planes (eg. NV12) where
+      // subsampling reduces the plane's width and height.
+      if (IOSurfaceGetElementWidthOfPlane(io_surface.get(), plane_index) != 1 ||
+          IOSurfaceGetElementHeightOfPlane(io_surface.get(), plane_index) !=
+              1) {
+        if (out_error_str) {
+          *out_error_str = "IOSurface plane element dimensions must be 1x1.";
+        }
+        return false;
+      }
     }
   }
 
