@@ -21,7 +21,9 @@ import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
 
 import android.app.Activity;
+import android.graphics.RectF;
 import android.view.DragEvent;
+import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
 
@@ -44,7 +46,7 @@ import org.chromium.chrome.browser.tab.TabObserver;
 import org.chromium.components.embedder_support.view.ContentView;
 import org.chromium.content_public.browser.NavigationHandle;
 import org.chromium.content_public.browser.WebContents;
-import org.chromium.ui.base.EventOffsetHandler;
+import org.chromium.ui.base.EventForwarder;
 import org.chromium.ui.mojom.VirtualKeyboardMode;
 
 /** Unit tests for {@link ForegroundTabHolder}. */
@@ -54,9 +56,10 @@ public class ForegroundTabHolderUnitTest {
     @Mock private Tab mTab;
     @Mock private Tab mOtherTab;
     @Mock private WebContents mWebContents;
+    @Mock private EventForwarder mEventForwarder;
     @Mock private ForegroundTabHolder.Listener mListener;
     @Mock private ViewGroup.OnHierarchyChangeListener mHierarchyChangeListener;
-    @Mock private EventOffsetHandler mEventOffsetHandler;
+    @Mock private ForegroundTabHolder.ViewportProvider mViewportProvider;
 
     private Activity mActivity;
     private ContentView mContentView;
@@ -67,13 +70,15 @@ public class ForegroundTabHolderUnitTest {
         mContentView = ContentView.createContentView(mActivity, /* webContents= */ null);
         when(mTab.getContentView()).thenReturn(mContentView);
         when(mTab.getView()).thenReturn(mContentView);
+        when(mTab.getWebContents()).thenReturn(mWebContents);
+        when(mWebContents.getEventForwarder()).thenReturn(mEventForwarder);
     }
 
     @Test
     public void testNoTab_hasNoTabAndNoTrackedView() {
         // Act: create a holder, then make the calls that act on the tab and its ContentView.
         ForegroundTabHolder holder =
-                new ForegroundTabHolder(mListener, mHierarchyChangeListener, mEventOffsetHandler);
+                new ForegroundTabHolder(mListener, mHierarchyChangeListener, mViewportProvider);
         holder.updateTrackedTabView();
         holder.setDeferKeepScreenOnChanges(true);
 
@@ -88,14 +93,14 @@ public class ForegroundTabHolderUnitTest {
         ForegroundTabHolder holder = createHolderWithTab();
 
         // Assert: the holder tracks the tab's view. The ContentView reports hierarchy changes to
-        // the listener and the offsets of drag events to the handler.
+        // the listener. It applies the offsets of drag events to the EventForwarder of the tab.
         assertEquals(mTab, holder.getTab());
         assertEquals(mContentView, holder.getTrackedTabView());
         View child = new View(mActivity);
         mContentView.addView(child);
         verify(mHierarchyChangeListener).onChildViewAdded(mContentView, child);
         mContentView.onDragEventWithOffset(createDragStartedEvent(), 10, 20);
-        verify(mEventOffsetHandler).onPreDispatchDragEvent(DragEvent.ACTION_DRAG_STARTED, 10f, 20f);
+        verify(mEventForwarder).setDragDispatchingOffset(10f, 20f);
     }
 
     @Test
@@ -157,16 +162,19 @@ public class ForegroundTabHolderUnitTest {
         holder.setTab(null);
 
         // Assert: the holder has no tab and tracks no view. The ContentView applies the deferred
-        // change. It no longer reports to the listener or the handler, and the holder no longer
-        // makes it defer changes.
+        // change. It no longer reports to the listener or applies drag event offsets, and the
+        // holder no longer makes it defer changes.
         assertNull(holder.getTab());
         assertNull(holder.getTrackedTabView());
         assertTrue(mContentView.getKeepScreenOn());
         mContentView.addView(new View(mActivity));
         verify(mHierarchyChangeListener, never()).onChildViewAdded(any(), any());
         mContentView.onDragEventWithOffset(createDragStartedEvent(), 10, 20);
-        verify(mEventOffsetHandler, never())
-                .onPreDispatchDragEvent(anyInt(), anyFloat(), anyFloat());
+        // The handler asks the viewport provider on every drag event, so this shows that the
+        // ContentView no longer has the handler. The EventForwarder alone does not show it,
+        // because the handler does not reach it while the holder has no tab.
+        verify(mViewportProvider, never()).getViewportPixel(any());
+        verify(mEventForwarder, never()).setDragDispatchingOffset(anyFloat(), anyFloat());
         holder.setDeferKeepScreenOnChanges(true);
         mContentView.setKeepScreenOn(false);
         assertFalse(mContentView.getKeepScreenOn());
@@ -190,12 +198,16 @@ public class ForegroundTabHolderUnitTest {
     @Test
     public void testSetTab_otherTab_movesListenersToItsContentView() {
         // Arrange: a holder whose ContentView defers a keep-screen-on change, and a second tab
-        // with its own ContentView.
+        // with its own ContentView and EventForwarder.
         ForegroundTabHolder holder = createHolderWithTab();
         holder.setDeferKeepScreenOnChanges(true);
         mContentView.setKeepScreenOn(true);
         ContentView otherContentView =
                 ContentView.createContentView(mActivity, /* webContents= */ null);
+        WebContents otherWebContents = mock(WebContents.class);
+        EventForwarder otherEventForwarder = mock(EventForwarder.class);
+        when(otherWebContents.getEventForwarder()).thenReturn(otherEventForwarder);
+        when(mOtherTab.getWebContents()).thenReturn(otherWebContents);
         when(mOtherTab.getContentView()).thenReturn(otherContentView);
         when(mOtherTab.getView()).thenReturn(otherContentView);
 
@@ -203,21 +215,23 @@ public class ForegroundTabHolderUnitTest {
         holder.setTab(mOtherTab);
 
         // Assert: the holder holds the second tab and tracks its view. The first ContentView
-        // applies the deferred change and no longer reports to the listener or the handler. The
-        // second ContentView reports to both.
+        // applies the deferred change. It no longer reports to the listener or applies drag event
+        // offsets. The second ContentView reports to the listener and applies the offsets to the
+        // EventForwarder of the second tab.
         assertEquals(mOtherTab, holder.getTab());
         assertEquals(otherContentView, holder.getTrackedTabView());
         assertTrue(mContentView.getKeepScreenOn());
         mContentView.addView(new View(mActivity));
         verify(mHierarchyChangeListener, never()).onChildViewAdded(any(), any());
         mContentView.onDragEventWithOffset(createDragStartedEvent(), 10, 20);
-        verify(mEventOffsetHandler, never())
-                .onPreDispatchDragEvent(anyInt(), anyFloat(), anyFloat());
+        verify(mEventForwarder, never()).setDragDispatchingOffset(anyFloat(), anyFloat());
+        verify(otherEventForwarder, never()).setDragDispatchingOffset(anyFloat(), anyFloat());
         View child = new View(mActivity);
         otherContentView.addView(child);
         verify(mHierarchyChangeListener).onChildViewAdded(otherContentView, child);
         otherContentView.onDragEventWithOffset(createDragStartedEvent(), 30, 40);
-        verify(mEventOffsetHandler).onPreDispatchDragEvent(DragEvent.ACTION_DRAG_STARTED, 30f, 40f);
+        verify(otherEventForwarder).setDragDispatchingOffset(30f, 40f);
+        verify(mEventForwarder, never()).setDragDispatchingOffset(anyFloat(), anyFloat());
     }
 
     @Test
@@ -261,6 +275,70 @@ public class ForegroundTabHolderUnitTest {
         // Assert: the holder reports no scrolling and no motion for the second tab.
         assertFalse(holder.isContentViewScrolling());
         assertFalse(holder.isInMotion());
+    }
+
+    @Test
+    public void testEventOffsetHandler_touchDown_offsetsTouchByViewportOrigin() {
+        // Arrange: a holder with a tab. The viewport starts at (5, 30).
+        ForegroundTabHolder holder = createHolderWithTab();
+        setViewportOrigin(5f, 30f);
+
+        // Act: pass the start of a touch to the handler.
+        holder.getEventOffsetHandler().onInterceptTouchDownEvent(createTouchDownEvent());
+
+        // Assert: touch events for the tab are offset by the viewport origin.
+        verify(mEventForwarder).setCurrentTouchOffsetX(-5f);
+        verify(mEventForwarder).setCurrentTouchOffsetY(-30f);
+    }
+
+    @Test
+    public void testEventOffsetHandler_otherTab_offsetsTouchForThatTab() {
+        // Arrange: a holder that got a second tab with its own EventForwarder. The viewport
+        // starts at (5, 30).
+        ForegroundTabHolder holder = createHolderWithTab();
+        WebContents otherWebContents = mock(WebContents.class);
+        EventForwarder otherEventForwarder = mock(EventForwarder.class);
+        when(otherWebContents.getEventForwarder()).thenReturn(otherEventForwarder);
+        when(mOtherTab.getWebContents()).thenReturn(otherWebContents);
+        holder.setTab(mOtherTab);
+        setViewportOrigin(5f, 30f);
+
+        // Act: pass the start of a touch to the handler.
+        holder.getEventOffsetHandler().onInterceptTouchDownEvent(createTouchDownEvent());
+
+        // Assert: only the second tab gets the touch offsets.
+        verify(otherEventForwarder).setCurrentTouchOffsetX(-5f);
+        verify(otherEventForwarder).setCurrentTouchOffsetY(-30f);
+        verify(mEventForwarder, never()).setCurrentTouchOffsetX(anyFloat());
+        verify(mEventForwarder, never()).setCurrentTouchOffsetY(anyFloat());
+    }
+
+    @Test
+    public void testEventOffsetHandler_noTab_doesNotSetOffsets() {
+        // Arrange: a holder that had a tab and has none now.
+        ForegroundTabHolder holder = createHolderWithTab();
+        holder.setTab(null);
+
+        // Act: pass the start of a touch to the handler.
+        holder.getEventOffsetHandler().onInterceptTouchDownEvent(createTouchDownEvent());
+
+        // Assert: the previous tab gets no touch offsets.
+        verify(mEventForwarder, never()).setCurrentTouchOffsetX(anyFloat());
+        verify(mEventForwarder, never()).setCurrentTouchOffsetY(anyFloat());
+    }
+
+    @Test
+    public void testEventOffsetHandler_tabWithoutWebContents_doesNotSetOffsets() {
+        // Arrange: a holder whose tab has no WebContents.
+        when(mTab.getWebContents()).thenReturn(null);
+        ForegroundTabHolder holder = createHolderWithTab();
+
+        // Act: pass the start of a touch to the handler.
+        holder.getEventOffsetHandler().onInterceptTouchDownEvent(createTouchDownEvent());
+
+        // Assert: the call did not fail, and no touch offsets are set.
+        verify(mEventForwarder, never()).setCurrentTouchOffsetX(anyFloat());
+        verify(mEventForwarder, never()).setCurrentTouchOffsetY(anyFloat());
     }
 
     @Test
@@ -308,7 +386,6 @@ public class ForegroundTabHolderUnitTest {
         // Arrange: a holder with a tab. The WebContents of the tab has a virtual keyboard mode.
         createHolderWithTab();
         TabObserver tabObserver = captureTabObserver(mTab);
-        when(mTab.getWebContents()).thenReturn(mWebContents);
         when(mWebContents.getVirtualKeyboardMode())
                 .thenReturn(VirtualKeyboardMode.OVERLAYS_CONTENT);
 
@@ -474,11 +551,33 @@ public class ForegroundTabHolderUnitTest {
         return navigation;
     }
 
+    /** Makes the viewport provider report a viewport that starts at ({@code left}, {@code top}). */
+    private void setViewportOrigin(float left, float top) {
+        doAnswer(
+                        invocation -> {
+                            RectF viewport = invocation.getArgument(0);
+                            viewport.set(left, top, left + 100, top + 100);
+                            return null;
+                        })
+                .when(mViewportProvider)
+                .getViewportPixel(any());
+    }
+
     private ForegroundTabHolder createHolderWithTab() {
         ForegroundTabHolder holder =
-                new ForegroundTabHolder(mListener, mHierarchyChangeListener, mEventOffsetHandler);
+                new ForegroundTabHolder(mListener, mHierarchyChangeListener, mViewportProvider);
         holder.setTab(mTab);
         return holder;
+    }
+
+    private static MotionEvent createTouchDownEvent() {
+        return MotionEvent.obtain(
+                /* downTime= */ 0,
+                /* eventTime= */ 0,
+                MotionEvent.ACTION_DOWN,
+                /* x= */ 1,
+                /* y= */ 1,
+                /* metaState= */ 0);
     }
 
     private static DragEvent createDragStartedEvent() {

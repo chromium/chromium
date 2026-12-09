@@ -4,6 +4,7 @@
 
 package org.chromium.chrome.browser.compositor;
 
+import android.graphics.RectF;
 import android.view.View;
 import android.view.ViewGroup;
 
@@ -15,6 +16,7 @@ import org.chromium.chrome.browser.tab.TabObserver;
 import org.chromium.components.embedder_support.view.ContentView;
 import org.chromium.content_public.browser.NavigationHandle;
 import org.chromium.content_public.browser.WebContents;
+import org.chromium.ui.base.EventForwarder;
 import org.chromium.ui.base.EventOffsetHandler;
 import org.chromium.ui.mojom.VirtualKeyboardMode;
 
@@ -71,9 +73,23 @@ final class ForegroundTabHolder {
         void onContentViewScrollingStopped();
     }
 
+    /**
+     * Provides the viewport that the holder offsets the touch, hover and drag events for the
+     * foreground tab by.
+     */
+    @FunctionalInterface
+    interface ViewportProvider {
+        /**
+         * Gets the viewport of the layout that {@link CompositorViewHolder} shows, in pixels.
+         *
+         * @param outRect Receives the viewport. Stays as it is if there is no viewport yet.
+         */
+        void getViewportPixel(RectF outRect);
+    }
+
     private final Listener mListener;
     private final ViewGroup.OnHierarchyChangeListener mHierarchyChangeListener;
-    private final EventOffsetHandler mEventOffsetHandler;
+    private final ViewportProvider mViewportProvider;
 
     /**
      * Observes the foreground tab. Keeps {@link #mContentViewScrolling} and {@link #mInTouch} up to
@@ -135,6 +151,51 @@ final class ForegroundTabHolder {
                 }
             };
 
+    /**
+     * Offsets the touch, hover and drag events for the foreground tab by the left and top of the
+     * viewport. It sets the offsets on the EventForwarder of the foreground tab.
+     */
+    private final EventOffsetHandler mEventOffsetHandler =
+            new EventOffsetHandler(
+                    new EventOffsetHandler.EventOffsetHandlerDelegate() {
+                        // Cache objects that should not be created frequently.
+                        private final RectF mCacheViewport = new RectF();
+
+                        @Override
+                        public float getLeft() {
+                            mViewportProvider.getViewportPixel(mCacheViewport);
+                            return mCacheViewport.left;
+                        }
+
+                        @Override
+                        public float getTop() {
+                            mViewportProvider.getViewportPixel(mCacheViewport);
+                            return mCacheViewport.top;
+                        }
+
+                        @Override
+                        public void setCurrentTouchEventOffsets(float left, float top) {
+                            EventForwarder forwarder = getEventForwarder();
+                            if (forwarder != null) {
+                                forwarder.setCurrentTouchOffsetX(left);
+                                forwarder.setCurrentTouchOffsetY(top);
+                            }
+                        }
+
+                        @Override
+                        public void setCurrentDragEventOffsets(float dx, float dy) {
+                            EventForwarder forwarder = getEventForwarder();
+                            if (forwarder != null) forwarder.setDragDispatchingOffset(dx, dy);
+                        }
+
+                        private @Nullable EventForwarder getEventForwarder() {
+                            if (mTab == null) return null;
+                            WebContents webContents = mTab.getWebContents();
+                            if (webContents == null) return null;
+                            return webContents.getEventForwarder();
+                        }
+                    });
+
     /** The foreground tab, or null while {@link CompositorViewHolder} shows no tab. */
     private @Nullable Tab mTab;
 
@@ -166,16 +227,16 @@ final class ForegroundTabHolder {
      * @param listener Notified of the events of the foreground tab.
      * @param hierarchyChangeListener Notified when a view is added to or removed from the
      *     ContentView of the foreground tab.
-     * @param eventOffsetHandler Handles the offsets of drag events for the ContentView of the
-     *     foreground tab.
+     * @param viewportProvider Provides the viewport that the events for the foreground tab are
+     *     offset by.
      */
     ForegroundTabHolder(
             Listener listener,
             ViewGroup.OnHierarchyChangeListener hierarchyChangeListener,
-            EventOffsetHandler eventOffsetHandler) {
+            ViewportProvider viewportProvider) {
         mListener = listener;
         mHierarchyChangeListener = hierarchyChangeListener;
-        mEventOffsetHandler = eventOffsetHandler;
+        mViewportProvider = viewportProvider;
     }
 
     /**
@@ -209,6 +270,15 @@ final class ForegroundTabHolder {
     /** Tracks the view that the tab has now. Call this after the tab swapped its view. */
     void updateTrackedTabView() {
         mTrackedTabView = mTab != null ? mTab.getView() : null;
+    }
+
+    /**
+     * Returns the handler that offsets events for the foreground tab. {@link CompositorViewHolder}
+     * passes the touch, hover and drag events that it gets to this handler. The handler does
+     * nothing while the holder has no tab.
+     */
+    EventOffsetHandler getEventOffsetHandler() {
+        return mEventOffsetHandler;
     }
 
     /** Returns whether the content of the foreground tab is scrolling. */

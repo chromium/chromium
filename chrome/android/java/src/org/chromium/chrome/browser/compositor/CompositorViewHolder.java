@@ -108,7 +108,6 @@ import org.chromium.content_public.browser.WebContents;
 import org.chromium.ui.KeyboardVisibilityDelegate;
 import org.chromium.ui.UiUtils;
 import org.chromium.ui.base.ApplicationViewportInsetTracker;
-import org.chromium.ui.base.EventForwarder;
 import org.chromium.ui.base.EventOffsetHandler;
 import org.chromium.ui.base.SPenSupport;
 import org.chromium.ui.base.ViewAndroidDelegate;
@@ -341,54 +340,6 @@ public class CompositorViewHolder extends FrameLayout
     // reload the dropped URIs. Android also revokes them when the activity is destroyed.
     private final List<DragAndDropPermissions> mDragAndDropPermissions = new ArrayList<>();
 
-    private final EventOffsetHandler mEventOffsetHandler =
-            new EventOffsetHandler(
-                    new EventOffsetHandler.EventOffsetHandlerDelegate() {
-                        // Cache objects that should not be created frequently.
-                        private final RectF mCacheViewport = new RectF();
-
-                        @Override
-                        public float getLeft() {
-                            updateCacheViewport();
-                            return mCacheViewport.left;
-                        }
-
-                        @Override
-                        public float getTop() {
-                            updateCacheViewport();
-                            return mCacheViewport.top;
-                        }
-
-                        @Override
-                        public void setCurrentTouchEventOffsets(float left, float top) {
-                            EventForwarder forwarder = getEventForwarder();
-                            if (forwarder != null) {
-                                forwarder.setCurrentTouchOffsetX(left);
-                                forwarder.setCurrentTouchOffsetY(top);
-                            }
-                        }
-
-                        @Override
-                        public void setCurrentDragEventOffsets(float dx, float dy) {
-                            EventForwarder forwarder = getEventForwarder();
-                            if (forwarder != null) forwarder.setDragDispatchingOffset(dx, dy);
-                        }
-
-                        private void updateCacheViewport() {
-                            if (mLayoutManager != null) {
-                                mLayoutManager.getViewportPixel(mCacheViewport);
-                            }
-                        }
-
-                        private @Nullable EventForwarder getEventForwarder() {
-                            Tab foregroundTab = getForegroundTab();
-                            if (foregroundTab == null) return null;
-                            WebContents webContents = foregroundTab.getWebContents();
-                            if (webContents == null) return null;
-                            return webContents.getEventForwarder();
-                        }
-                    });
-
     private final ForegroundTabHolder.Listener mForegroundTabListener =
             new ForegroundTabHolder.Listener() {
                 @Override
@@ -463,7 +414,7 @@ public class CompositorViewHolder extends FrameLayout
                 new ForegroundTabHolder(
                         mForegroundTabListener,
                         /* hierarchyChangeListener= */ this,
-                        mEventOffsetHandler);
+                        this::getLayoutViewportPixel);
         internalInit();
     }
 
@@ -1003,7 +954,7 @@ public class CompositorViewHolder extends FrameLayout
 
         int actionMasked = SPenSupport.convertSPenEventAction(e.getActionMasked());
         if (actionMasked == MotionEvent.ACTION_DOWN) {
-            mEventOffsetHandler.onInterceptTouchDownEvent(e);
+            mForegroundTabHolder.getEventOffsetHandler().onInterceptTouchDownEvent(e);
         }
         return mLayoutManager.onInterceptMotionEvent(e, mIsKeyboardShowing, EventType.TOUCH);
     }
@@ -1016,7 +967,7 @@ public class CompositorViewHolder extends FrameLayout
         }
 
         boolean consumed = mLayoutManager != null && mLayoutManager.onTouchEvent(e);
-        mEventOffsetHandler.onTouchEvent(e);
+        mForegroundTabHolder.getEventOffsetHandler().onTouchEvent(e);
         return consumed;
     }
 
@@ -1059,7 +1010,7 @@ public class CompositorViewHolder extends FrameLayout
 
     @Override
     public boolean onInterceptHoverEvent(MotionEvent e) {
-        mEventOffsetHandler.onInterceptHoverEvent(e);
+        mForegroundTabHolder.getEventOffsetHandler().onInterceptHoverEvent(e);
         if (mLayoutManager == null) return super.onInterceptHoverEvent(e);
         return mLayoutManager.onInterceptMotionEvent(e, mIsKeyboardShowing, EventType.HOVER);
     }
@@ -1068,7 +1019,7 @@ public class CompositorViewHolder extends FrameLayout
     public boolean onHoverEvent(MotionEvent e) {
         super.onHoverEvent(e);
         boolean consumed = mLayoutManager != null && mLayoutManager.onHoverEvent(e);
-        mEventOffsetHandler.onHoverEvent(e);
+        mForegroundTabHolder.getEventOffsetHandler().onHoverEvent(e);
         return consumed;
     }
 
@@ -1084,7 +1035,8 @@ public class CompositorViewHolder extends FrameLayout
 
     @Override
     public boolean dispatchDragEvent(DragEvent e) {
-        mEventOffsetHandler.onPreDispatchDragEvent(e.getAction(), 0.f, 0.f);
+        EventOffsetHandler eventOffsetHandler = mForegroundTabHolder.getEventOffsetHandler();
+        eventOffsetHandler.onPreDispatchDragEvent(e.getAction(), 0.f, 0.f);
         if (e.getAction() == DragEvent.ACTION_DRAG_STARTED) {
             trackDragSource();
         } else if (e.getAction() == DragEvent.ACTION_DROP) {
@@ -1101,12 +1053,14 @@ public class CompositorViewHolder extends FrameLayout
         if (e.getAction() == DragEvent.ACTION_DRAG_ENDED) {
             maybeEndDragInDetachedSource(e);
         }
-        mEventOffsetHandler.onPostDispatchDragEvent(e.getAction());
+        eventOffsetHandler.onPostDispatchDragEvent(e.getAction());
         return ret;
     }
 
     /** Remembers the current ContentView if the drag that's starting came from it. */
     private void trackDragSource() {
+        // TODO(crbug.com/590252154): Check the ContentView of every foreground tab. With Split
+        // View, the drag can start from either one.
         ContentView contentView = getContentView();
         mDragSourceContentView = isDragStartedFrom(contentView) ? contentView : null;
     }
@@ -2003,6 +1957,15 @@ public class CompositorViewHolder extends FrameLayout
         outRect.bottom -= getBottomControlsHeightPixels();
 
         adjustRectForSideUi(outRect);
+    }
+
+    /**
+     * Gets the viewport of the layout, in pixels.
+     *
+     * @param outRect Receives the viewport. Stays as it is if there is no layout manager yet.
+     */
+    private void getLayoutViewportPixel(RectF outRect) {
+        if (mLayoutManager != null) mLayoutManager.getViewportPixel(outRect);
     }
 
     private void adjustRectForSideUi(RectF outRect) {

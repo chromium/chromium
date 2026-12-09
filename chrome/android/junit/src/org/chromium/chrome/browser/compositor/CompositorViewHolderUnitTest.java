@@ -20,6 +20,7 @@ import static org.mockito.Mockito.atLeast;
 import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.Mockito.clearInvocations;
 import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.reset;
@@ -63,6 +64,7 @@ import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Captor;
+import org.mockito.InOrder;
 import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
@@ -1489,6 +1491,117 @@ public class CompositorViewHolderUnitTest {
         Assert.assertTrue(
                 "#onHoverEvent should return true if the LayoutManager consumes the event.",
                 consumed);
+    }
+
+    @Test
+    public void testInterceptTouchDown_offsetsTouchByViewportOrigin() {
+        // Arrange: show the current tab. The layout viewport starts at (5, 30).
+        when(mWebContents.getEventForwarder()).thenReturn(mEventForwarder);
+        showCurrentTab();
+        setLayoutViewportOrigin(5f, 30f);
+
+        // Act: a touch starts.
+        mCompositorViewHolder.onInterceptTouchEvent(MOTION_EVENT_DOWN);
+
+        // Assert: touch events for the tab are offset by the viewport origin.
+        verify(mEventForwarder).setCurrentTouchOffsetX(-5f);
+        verify(mEventForwarder).setCurrentTouchOffsetY(-30f);
+    }
+
+    @Test
+    public void testInterceptTouchDown_noTabShown_doesNotSetTouchOffsets() {
+        // Arrange: show the current tab, then detach it the way Actor PiP does.
+        when(mWebContents.getEventForwarder()).thenReturn(mEventForwarder);
+        showCurrentTab();
+        setLayoutViewportOrigin(5f, 30f);
+        mCompositorViewHolder.overrideTab(null);
+
+        // Act: a touch starts.
+        mCompositorViewHolder.onInterceptTouchEvent(MOTION_EVENT_DOWN);
+
+        // Assert: the detached tab gets no touch offsets.
+        verify(mEventForwarder, never()).setCurrentTouchOffsetX(anyFloat());
+        verify(mEventForwarder, never()).setCurrentTouchOffsetY(anyFloat());
+    }
+
+    @Test
+    public void testTouchUp_clearsTouchOffsets() {
+        // Arrange: show the current tab. The layout viewport starts at (5, 30).
+        when(mWebContents.getEventForwarder()).thenReturn(mEventForwarder);
+        showCurrentTab();
+        setLayoutViewportOrigin(5f, 30f);
+
+        // Act: a touch ends.
+        mCompositorViewHolder.onTouchEvent(MOTION_EVENT_UP);
+
+        // Assert: the touch offsets for the tab are cleared.
+        verify(mEventForwarder).setCurrentTouchOffsetX(0f);
+        verify(mEventForwarder).setCurrentTouchOffsetY(0f);
+    }
+
+    @Test
+    public void testInterceptHoverEnter_offsetsTouchByViewportOrigin() {
+        // Arrange: show the current tab. The layout viewport starts at (5, 30).
+        when(mWebContents.getEventForwarder()).thenReturn(mEventForwarder);
+        showCurrentTab();
+        setLayoutViewportOrigin(5f, 30f);
+
+        // Act: the pointer starts to hover.
+        mCompositorViewHolder.onInterceptHoverEvent(MOTION_ACTION_HOVER_ENTER);
+
+        // Assert: hover events for the tab are offset by the viewport origin.
+        verify(mEventForwarder).setCurrentTouchOffsetX(-5f);
+        verify(mEventForwarder).setCurrentTouchOffsetY(-30f);
+    }
+
+    @Test
+    public void testHoverEnter_offsetsTouchByViewportOrigin() {
+        // Arrange: show the current tab. The layout viewport starts at (5, 30).
+        when(mWebContents.getEventForwarder()).thenReturn(mEventForwarder);
+        showCurrentTab();
+        setLayoutViewportOrigin(5f, 30f);
+
+        // Act: the pointer starts to hover.
+        mCompositorViewHolder.onHoverEvent(MOTION_ACTION_HOVER_ENTER);
+
+        // Assert: hover events for the tab are offset by the viewport origin.
+        verify(mEventForwarder).setCurrentTouchOffsetX(-5f);
+        verify(mEventForwarder).setCurrentTouchOffsetY(-30f);
+    }
+
+    @Test
+    public void testDispatchDragStarted_offsetsDragByViewportOrigin() {
+        // Arrange: show the current tab. The layout viewport starts at (5, 30).
+        when(mWebContents.getEventForwarder()).thenReturn(mEventForwarder);
+        showCurrentTab();
+        setLayoutViewportOrigin(5f, 30f);
+
+        // Act: a drag starts.
+        mCompositorViewHolder.dispatchDragEvent(createDragEvent(DragEvent.ACTION_DRAG_STARTED));
+
+        // Assert: drag events for the tab are offset by the viewport origin, and have no drag
+        // dispatching offset.
+        verify(mEventForwarder).setCurrentTouchOffsetX(-5f);
+        verify(mEventForwarder).setCurrentTouchOffsetY(-30f);
+        verify(mEventForwarder).setDragDispatchingOffset(0f, 0f);
+    }
+
+    @Test
+    public void testDispatchDragEnded_clearsOffsetsAfterDispatch() {
+        // Arrange: show the current tab. The layout viewport starts at (5, 30).
+        when(mWebContents.getEventForwarder()).thenReturn(mEventForwarder);
+        showCurrentTab();
+        setLayoutViewportOrigin(5f, 30f);
+
+        // Act: a drag ends.
+        mCompositorViewHolder.dispatchDragEvent(createDragEvent(DragEvent.ACTION_DRAG_ENDED));
+
+        // Assert: the event is offset by the viewport origin, then the offsets are cleared.
+        InOrder inOrder = inOrder(mEventForwarder);
+        inOrder.verify(mEventForwarder).setCurrentTouchOffsetX(-5f);
+        inOrder.verify(mEventForwarder).setCurrentTouchOffsetY(-30f);
+        inOrder.verify(mEventForwarder).setCurrentTouchOffsetX(0f);
+        inOrder.verify(mEventForwarder).setCurrentTouchOffsetY(0f);
     }
 
     @Test
@@ -2932,18 +3045,35 @@ public class CompositorViewHolderUnitTest {
         assertNull(newContentView.getParent());
     }
 
+    /** Shows {@link #mTab}, the current tab. */
+    private void showCurrentTab() {
+        when(mWindowAndroid.getActivity()).thenReturn(new WeakReference<>(mActivity));
+        mCompositorViewHolder.onNativeLibraryReady(
+                mWindowAndroid, /* tabContentManager= */ null, mPrefService);
+        mCompositorViewHolder.onContentChanged();
+    }
+
     /**
      * Shows {@link #mTab}, the current tab.
      *
      * @return The observer that was added to the tab last.
      */
     private TabObserver showCurrentTabAndCaptureTabObserver() {
-        when(mWindowAndroid.getActivity()).thenReturn(new WeakReference<>(mActivity));
-        mCompositorViewHolder.onNativeLibraryReady(
-                mWindowAndroid, /* tabContentManager= */ null, mPrefService);
-        mCompositorViewHolder.onContentChanged();
+        showCurrentTab();
         verify(mTab, atLeast(1)).addObserver(mTabObserverCaptor.capture());
         return mTabObserverCaptor.getValue();
+    }
+
+    /** Makes the layout viewport start at ({@code left}, {@code top}). */
+    private void setLayoutViewportOrigin(float left, float top) {
+        doAnswer(
+                        invocation -> {
+                            RectF viewport = invocation.getArgument(0);
+                            viewport.set(left, top, VIEWPORT_WIDTH, VIEWPORT_HEIGHT);
+                            return null;
+                        })
+                .when(mLayoutManager)
+                .getViewportPixel(any());
     }
 
     /** Tells the browser controls that the top controls of {@code topHeight} are scrolled off. */
