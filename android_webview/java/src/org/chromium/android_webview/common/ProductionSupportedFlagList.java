@@ -543,7 +543,6 @@ public final class ProductionSupportedFlagList {
         Flag.baseFeature(
                 UiEventsFeatures.COMPENSATE_GESTURE_DETECTOR_TIMEOUTS,
                 "Componesate for event processing delay for calculating gesture timeouts."),
-        Flag.baseFeature("ComponentsBase32InRust", "Enables the Rust-based Base32 implementation."),
         Flag.baseFeature(
                 BlinkFeatures.COMPOSITE_CLIP_PATH_ANIMATION,
                 "When enabled, clip-path animations run on the compositor thread."),

@@ -24,20 +24,6 @@ enum class Base32EncodePolicy {
 };
 // LINT.ThenChange(//components/base32/base32.rs:Base32EncodePolicy)
 
-// Separate implementations exposed for testing.
-// TODO(crbug.com/536936880): Migrate to Rust implementation.
-namespace internal {
-// Legacy C++ implementation.
-std::string Base32EncodeCpp(base::span<const uint8_t> input,
-                            Base32EncodePolicy policy);
-std::vector<uint8_t> Base32DecodeCpp(std::string_view input);
-
-// Rust implementation.
-std::string Base32EncodeRust(base::span<const uint8_t> input,
-                             Base32EncodePolicy policy);
-std::vector<uint8_t> Base32DecodeRust(std::string_view input);
-}  // namespace internal
-
 // Encodes the |input| string in base32, defined in RFC 4648:
 // https://tools.ietf.org/html/rfc4648#section-5
 //

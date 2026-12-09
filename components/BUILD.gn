@@ -1068,8 +1068,8 @@ test("components_unittests") {
   }
   fuzztests = [
     "AndroidAppDescriptionToolsFuzzTest.MaintainsSingleActivityInvariant",
-    "Base32ParityTest.EncodeParity",
-    "Base32ParityTest.DecodeParity",
+    "Base32FuzzTest.DecodeDoesNotCrash",
+    "Base32FuzzTest.EncodeAndDecodeRoundTrip",
     "CBORReaderFuzzTest.ReadAndWriteIsIdempotentAndDoesNotCrash",
     "CBORReaderFuzzTest.ReadValidAndTruncatedCBORDoesNotCrash",
     "CBORReaderFuzzTest.ReadValidCBORWithConfigDoesNotCrash",

@@ -5,27 +5,15 @@
 import("//build/rust/rust_static_library.gni")
 import("//testing/libfuzzer/fuzzer_test.gni")
 
-component("features") {
-  sources = [
-    "features.cc",
-    "features.h",
-  ]
-  defines = [ "IS_BASE32_FEATURES_IMPL" ]
-  public_deps = [ "//base" ]
-}
-
 static_library("base32") {
   sources = [
     "base32.cc",
     "base32.h",
   ]
 
-  public_deps = [ ":features" ]
+  public_deps = [ "//base" ]
 
-  deps = [
-    ":base32_rust",
-    "//base",
-  ]
+  deps = [ ":base32_rust" ]
 }
 
 rust_static_library("base32_rust") {
@@ -42,7 +30,6 @@ source_set("unit_tests") {
   deps = [
     ":base32",
     "//base",
-    "//base/test:test_support",
     "//testing/gtest",
     "//third_party/fuzztest",
   ]

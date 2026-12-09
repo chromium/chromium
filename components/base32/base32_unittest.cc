@@ -8,43 +8,19 @@
 
 #include <algorithm>
 #include <array>
-#include <ostream>
 #include <string>
 #include <string_view>
+#include <tuple>
+#include <vector>
 
 #include "base/containers/span.h"
-#include "base/strings/string_number_conversions.h"
-#include "base/test/scoped_feature_list.h"
-#include "components/base32/features.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/fuzztest/src/fuzztest/fuzztest.h"
 
 namespace base32 {
 namespace {
 
-// The test is parameterized on whether to use the Rust implementation of the
-// component. See crbug.com/536936880.
-class Base32Test : public ::testing::TestWithParam<bool> {
- public:
-  Base32Test() {
-    features_.InitWithFeatureState(features::kComponentsBase32InRust,
-                                   GetParam());
-  }
-
-  void SetUp() override { ASSERT_TRUE(base::FeatureList::GetInstance()); }
-
- protected:
-  base::test::ScopedFeatureList features_;
-};
-
-INSTANTIATE_TEST_SUITE_P(,
-                         Base32Test,
-                         testing::Bool(),
-                         [](const testing::TestParamInfo<bool>& info) {
-                           return info.param ? "Rust" : "Cpp";
-                         });
-
-TEST_P(Base32Test, EncodesRfcTestVectorsCorrectlyWithoutPadding) {
+TEST(Base32Test, EncodesRfcTestVectorsCorrectlyWithoutPadding) {
   // Tests from http://tools.ietf.org/html/rfc4648#section-10.
   static constexpr uint8_t test_data[] = "foobar";
   constexpr base::span test_subspan(test_data);
@@ -63,7 +39,7 @@ TEST_P(Base32Test, EncodesRfcTestVectorsCorrectlyWithoutPadding) {
   }
 }
 
-TEST_P(Base32Test, EncodesRfcTestVectorsCorrectlyWithPadding) {
+TEST(Base32Test, EncodesRfcTestVectorsCorrectlyWithPadding) {
   // Tests from http://tools.ietf.org/html/rfc4648#section-10.
   static constexpr uint8_t test_data[] = "foobar";
   constexpr base::span test_subspan(test_data);
@@ -82,7 +58,7 @@ TEST_P(Base32Test, EncodesRfcTestVectorsCorrectlyWithPadding) {
   }
 }
 
-TEST_P(Base32Test, EncodesSha256HashCorrectly) {
+TEST(Base32Test, EncodesSha256HashCorrectly) {
   // Useful to test with longer input than the RFC test vectors, and encoding
   // SHA-256 hashes is one of the use cases for this component.
   static constexpr uint8_t hash[] =
@@ -97,45 +73,22 @@ TEST_P(Base32Test, EncodesSha256HashCorrectly) {
   EXPECT_TRUE(std::ranges::equal(test_span, decoded_output));
 }
 
-void EncodeParity(const std::string_view input) {
-  const base::span<const uint8_t> input_span = base::as_byte_span(input);
-
-  std::string cpp_encode_result_include_padding = internal::Base32EncodeCpp(
-      input_span, Base32EncodePolicy::INCLUDE_PADDING);
-  std::string cpp_encode_result_omit_padding =
-      internal::Base32EncodeCpp(input_span, Base32EncodePolicy::OMIT_PADDING);
-
-  std::string rs_encode_result_include_padding = internal::Base32EncodeRust(
-      input_span, Base32EncodePolicy::INCLUDE_PADDING);
-  std::string rs_encode_result_omit_padding =
-      internal::Base32EncodeRust(input_span, Base32EncodePolicy::OMIT_PADDING);
-
-  EXPECT_EQ(cpp_encode_result_include_padding, rs_encode_result_include_padding)
-      << "Base32Encode(_, INCLUDE_PADDING) mismatch for input: "
-      << base::HexEncode(input)
-      << "\nCPP: " << cpp_encode_result_include_padding
-      << "\nRust: " << rs_encode_result_include_padding;
-  EXPECT_EQ(cpp_encode_result_omit_padding, rs_encode_result_omit_padding)
-      << "Base32Encode(_, OMIT_PADDING) mismatch for input: "
-      << base::HexEncode(input) << "\nCPP: " << cpp_encode_result_omit_padding
-      << "\nRust: " << rs_encode_result_omit_padding;
+void DecodeDoesNotCrash(std::string_view input) {
+  std::ignore = Base32Decode(input);
 }
 
-void DecodeParity(const std::string_view input) {
-  std::vector<uint8_t> cpp_decode_result = internal::Base32DecodeCpp(input);
-  std::vector<uint8_t> rs_decode_result = internal::Base32DecodeRust(input);
+FUZZ_TEST(Base32FuzzTest, DecodeDoesNotCrash)
+    .WithDomains(fuzztest::Arbitrary<std::string_view>());
 
-  EXPECT_EQ(cpp_decode_result, rs_decode_result)
-      << "Base32Decode(_) mismatch for input: " << input
-      << "\nCPP: " << base::HexEncode(cpp_decode_result)
-      << "\nRust: " << base::HexEncode(rs_decode_result);
+void EncodeAndDecodeRoundTrip(const std::vector<uint8_t>& input) {
+  EXPECT_EQ(
+      Base32Decode(Base32Encode(input, Base32EncodePolicy::INCLUDE_PADDING)),
+      input);
+  EXPECT_EQ(Base32Decode(Base32Encode(input, Base32EncodePolicy::OMIT_PADDING)),
+            input);
 }
 
-FUZZ_TEST(Base32ParityTest, EncodeParity)
-    .WithDomains(fuzztest::Arbitrary<std::string_view>());
-
-FUZZ_TEST(Base32ParityTest, DecodeParity)
-    .WithDomains(fuzztest::Arbitrary<std::string_view>());
+FUZZ_TEST(Base32FuzzTest, EncodeAndDecodeRoundTrip);
 
 }  // namespace
 }  // namespace base32

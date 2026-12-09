@@ -125,10 +125,10 @@ pub fn base32_encode(input: &[u8], policy: ffi::Base32EncodePolicy, mut out: Pin
 pub fn base32_decode(input: &[u8], mut out: Pin<&mut CxxVector<u8>>) -> bool {
     // Remove padding, if present, by truncating at the first padding char.
     // Note: Since the preimage must have been a multiple of 8 bits, the only valid
-    // possibilities are 6, 4, 3, or 1 trailing padding characters. The C++
-    // implementation permits arbitrary numbers of trailing padding characters,
+    // possibilities are 6, 4, 3, or 1 trailing padding characters. The old C++
+    // implementation permitted arbitrary numbers of trailing padding characters,
     // as well as non-padding chars after the first padding char; this
-    // implementation matches that behavior.
+    // implementation preserves that behavior.
     let trimmed_input = match input.iter().position(|&ch| ch == b'=') {
         Some(pos) => &input[..pos],
         None => input,

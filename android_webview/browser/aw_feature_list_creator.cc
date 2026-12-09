@@ -82,7 +82,6 @@ const char* const kNonembeddedLowEntropySourceDenylist[] = {
     "AutofillAiCrowdsourcingPredictions",
     "AutofillAndroidUseGlobalIdForFormComparison",
     "AutofillOnlyConsiderSingleFieldFormsAsSearchForms",
-    "ComponentsBase32InRust",
     "CompressionDictionaryTTL",
     "DefaultANGLEVulkan",
     "FlushPersistentSystemProfileOnWrite",
