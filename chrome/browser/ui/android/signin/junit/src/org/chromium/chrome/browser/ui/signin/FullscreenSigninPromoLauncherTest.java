@@ -39,7 +39,9 @@ import org.chromium.chrome.browser.feature_engagement.TrackerFactory;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.preferences.Pref;
 import org.chromium.chrome.browser.prefs.LocalStatePrefs;
+import org.chromium.chrome.browser.profiles.FakeProfileAttributesStorage;
 import org.chromium.chrome.browser.profiles.Profile;
+import org.chromium.chrome.browser.profiles.ProfileAttributesStorage;
 import org.chromium.chrome.browser.signin.services.IdentityServicesProvider;
 import org.chromium.chrome.browser.signin.services.SigninManager;
 import org.chromium.chrome.browser.signin.services.SigninPreferencesManager;
@@ -60,6 +62,7 @@ import org.chromium.components.user_prefs.UserPrefsJni;
 
 import java.util.Arrays;
 import java.util.Collection;
+import java.util.List;
 import java.util.Set;
 import java.util.concurrent.TimeUnit;
 
@@ -460,6 +463,110 @@ public class FullscreenSigninPromoLauncherTest {
         verify(mContext).startActivity(mSigninIntent);
         Assert.assertEquals(2, mPrefManager.getSigninPromoLastAccountEmails().size());
         assertSigninPromoRandomTimeOffsetInRange();
+    }
+
+    @Test
+    @EnableFeatures({
+        SigninFeatures.MAKE_IDENTITY_MANAGER_SOURCE_OF_ACCOUNTS,
+        ChromeFeatureList.ANDROID_MULTIPROFILE
+    })
+    public void whenAllAccountsSignedInToOtherProfilesShouldReturnFalse() {
+        mAccountManagerTestRule.addAccount(TestAccounts.ACCOUNT1);
+        var profileAttributesStorage = new FakeProfileAttributesStorage();
+        profileAttributesStorage.setPrimaryAccountIds(List.of(TestAccounts.ACCOUNT1.getId()));
+        ProfileAttributesStorage.setInstanceForTesting(profileAttributesStorage);
+        when(mFullscreenSigninLauncherMock.createFullscreenSigninIntent(
+                        eq(mContext),
+                        eq(mProfile),
+                        any(),
+                        eq(SigninAccessPoint.FULLSCREEN_SIGNIN_PROMO)))
+                .thenReturn(mSigninIntent);
+        mPrefManager.setSigninPromoLastShownTimeWithRandomOffset(mTimeInPast);
+
+        Assert.assertFalse(
+                FullscreenSigninPromoLauncher.launchPromoIfNeeded(
+                        mContext, mProfile, mFullscreenSigninLauncherMock, CURRENT_MAJOR_VERSION));
+
+        verify(mContext, never()).startActivity(any());
+    }
+
+    @Test
+    @EnableFeatures({
+        SigninFeatures.MAKE_IDENTITY_MANAGER_SOURCE_OF_ACCOUNTS,
+        ChromeFeatureList.ANDROID_MULTIPROFILE
+    })
+    public void whenSomeAccountsSignedInToOtherProfilesShouldReturnTrue() {
+        mAccountManagerTestRule.addAccount(TestAccounts.ACCOUNT1);
+        mAccountManagerTestRule.addAccount(TestAccounts.ACCOUNT2);
+        var profileAttributesStorage = new FakeProfileAttributesStorage();
+        profileAttributesStorage.setPrimaryAccountIds(List.of(TestAccounts.ACCOUNT1.getId()));
+        ProfileAttributesStorage.setInstanceForTesting(profileAttributesStorage);
+        when(mFullscreenSigninLauncherMock.createFullscreenSigninIntent(
+                        eq(mContext),
+                        eq(mProfile),
+                        any(),
+                        eq(SigninAccessPoint.FULLSCREEN_SIGNIN_PROMO)))
+                .thenReturn(mSigninIntent);
+        mPrefManager.setSigninPromoLastShownTimeWithRandomOffset(mTimeInPast);
+
+        Assert.assertTrue(
+                FullscreenSigninPromoLauncher.launchPromoIfNeeded(
+                        mContext, mProfile, mFullscreenSigninLauncherMock, CURRENT_MAJOR_VERSION));
+
+        verify(mContext).startActivity(mSigninIntent);
+    }
+
+    @Test
+    @EnableFeatures({
+        SigninFeatures.MAKE_IDENTITY_MANAGER_SOURCE_OF_ACCOUNTS,
+        ChromeFeatureList.ANDROID_MULTIPROFILE
+    })
+    public void whenOnlyAccountIsOwnPrimaryAccountShouldReturnTrue() {
+        mAccountManagerTestRule.addAccount(TestAccounts.ACCOUNT1);
+        mFakeIdentityManager.setPrimaryAccount(TestAccounts.ACCOUNT1);
+        var profileAttributesStorage = new FakeProfileAttributesStorage();
+        profileAttributesStorage.setPrimaryAccountIds(List.of(TestAccounts.ACCOUNT1.getId()));
+        ProfileAttributesStorage.setInstanceForTesting(profileAttributesStorage);
+        when(mFullscreenSigninLauncherMock.createFullscreenSigninIntent(
+                        eq(mContext),
+                        eq(mProfile),
+                        any(),
+                        eq(SigninAccessPoint.FULLSCREEN_SIGNIN_PROMO)))
+                .thenReturn(mSigninIntent);
+        mPrefManager.setSigninPromoLastShownTimeWithRandomOffset(mTimeInPast);
+
+        Assert.assertTrue(
+                FullscreenSigninPromoLauncher.launchPromoIfNeeded(
+                        mContext, mProfile, mFullscreenSigninLauncherMock, CURRENT_MAJOR_VERSION));
+
+        verify(mContext).startActivity(mSigninIntent);
+    }
+
+    @Test
+    @EnableFeatures({
+        SigninFeatures.MAKE_IDENTITY_MANAGER_SOURCE_OF_ACCOUNTS,
+        ChromeFeatureList.ANDROID_MULTIPROFILE
+    })
+    public void whenOnlyNewAccountIsSignedInToOtherProfileShouldReturnFalse() {
+        mAccountManagerTestRule.addAccount(TestAccounts.ACCOUNT1);
+        mAccountManagerTestRule.addAccount(TestAccounts.ACCOUNT2);
+        var profileAttributesStorage = new FakeProfileAttributesStorage();
+        profileAttributesStorage.setPrimaryAccountIds(List.of(TestAccounts.ACCOUNT1.getId()));
+        ProfileAttributesStorage.setInstanceForTesting(profileAttributesStorage);
+        when(mFullscreenSigninLauncherMock.createFullscreenSigninIntent(
+                        eq(mContext),
+                        eq(mProfile),
+                        any(),
+                        eq(SigninAccessPoint.FULLSCREEN_SIGNIN_PROMO)))
+                .thenReturn(mSigninIntent);
+        mPrefManager.setSigninPromoLastShownTimeWithRandomOffset(mTimeInPast);
+        mPrefManager.setSigninPromoLastAccountEmails(Set.of(TestAccounts.ACCOUNT2.getEmail()));
+
+        Assert.assertFalse(
+                FullscreenSigninPromoLauncher.launchPromoIfNeeded(
+                        mContext, mProfile, mFullscreenSigninLauncherMock, CURRENT_MAJOR_VERSION));
+
+        verify(mContext, never()).startActivity(any());
     }
 
     @Test

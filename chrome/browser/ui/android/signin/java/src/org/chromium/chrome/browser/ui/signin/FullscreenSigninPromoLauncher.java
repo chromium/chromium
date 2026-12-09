@@ -15,8 +15,10 @@ import org.chromium.base.TimeUtils;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.feature_engagement.TrackerFactory;
+import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.preferences.Pref;
 import org.chromium.chrome.browser.profiles.Profile;
+import org.chromium.chrome.browser.profiles.ProfileAttributesStorage;
 import org.chromium.chrome.browser.signin.services.IdentityServicesProvider;
 import org.chromium.chrome.browser.signin.services.SigninManager;
 import org.chromium.chrome.browser.signin.services.SigninPreferencesManager;
@@ -33,7 +35,9 @@ import org.chromium.components.signin.identitymanager.IdentityManager;
 import org.chromium.components.signin.identitymanager.IdentityManager.RefreshTokensLoadingState;
 import org.chromium.components.signin.metrics.SigninAccessPoint;
 import org.chromium.components.user_prefs.UserPrefs;
+import org.chromium.google_apis.gaia.CoreAccountId;
 
+import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Random;
@@ -258,9 +262,10 @@ public final class FullscreenSigninPromoLauncher {
             return false;
         }
 
-        List<AccountInfo> accounts = getAccounts(profile);
+        List<AccountInfo> accounts = getAccountsForProfile(profile);
         if (accounts.isEmpty()) {
-            // Don't show if the account list isn't available yet or there are no accounts in it.
+            // Don't show if the account list isn't available yet or there are no accounts in it
+            // that this profile can use.
             return false;
         }
 
@@ -269,6 +274,33 @@ public final class FullscreenSigninPromoLauncher {
         // Don't show if no new accounts have been added after the last time promo was shown.
         return previousAccountEmails == null
                 || !previousAccountEmails.containsAll(currentAccountEmails);
+    }
+
+    /**
+     * Returns the accounts of {@link #getAccounts} that this profile can sign in with, i.e. without
+     * the primary accounts of other profiles.
+     */
+    private static List<AccountInfo> getAccountsForProfile(Profile profile) {
+        List<AccountInfo> accounts = getAccounts(profile);
+        if (accounts.isEmpty()
+                || !ChromeFeatureList.sAndroidMultiprofile.isEnabled()
+                || !SigninFeatureMap.isEnabled(
+                        SigninFeatures.MAKE_IDENTITY_MANAGER_SOURCE_OF_ACCOUNTS)) {
+            return accounts;
+        }
+        Set<CoreAccountId> hiddenAccountIds =
+                new HashSet<>(ProfileAttributesStorage.get().getPrimaryAccountIdsForAllProfiles());
+        // The storage also has this profile's own primary account, which stays usable: the promo
+        // can be shown while signed in, to offer history sync.
+        @Nullable AccountInfo primaryAccountInfo =
+                assumeNonNull(IdentityServicesProvider.get().getIdentityManager(profile))
+                        .getPrimaryAccountInfo();
+        if (primaryAccountInfo != null) hiddenAccountIds.remove(primaryAccountInfo.getId());
+        List<AccountInfo> accountsForProfile = new ArrayList<>();
+        for (AccountInfo account : accounts) {
+            if (!hiddenAccountIds.contains(account.getId())) accountsForProfile.add(account);
+        }
+        return accountsForProfile;
     }
 
     private static List<AccountInfo> getAccounts(Profile profile) {
