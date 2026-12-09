@@ -71,12 +71,16 @@
 #include "ui/display/display.h"
 #include "ui/display/screen.h"
 #include "ui/events/event.h"
+#include "ui/gfx/geometry/insets.h"
 #include "ui/gfx/geometry/rect.h"
 #include "ui/gfx/geometry/size.h"
 #include "ui/gfx/geometry/skia_conversions.h"
 #include "ui/strings/grit/ui_strings.h"
+#include "ui/views/bubble/bubble_anchor.h"
 #include "ui/views/bubble/bubble_border.h"
+#include "ui/views/bubble/bubble_dialog_delegate_view.h"
 #include "ui/views/bubble/bubble_dialog_model_host.h"
+#include "ui/views/bubble/bubble_frame_view.h"
 #include "ui/views/controls/webview/unhandled_keyboard_event_handler.h"
 #include "ui/views/controls/webview/web_contents_set_background_color.h"
 #include "ui/views/controls/webview/webview.h"
@@ -1411,6 +1415,7 @@ void OmniboxEverywhereUIManager::ShowScreenshotDisclosureDialog(
     return;
   }
 
+  EndLensPromo();
   SetModalOpen(Modal::kScreenshareDisclosure, true);
 
   auto dialog_model =
@@ -1432,17 +1437,40 @@ void OmniboxEverywhereUIManager::ShowScreenshotDisclosureDialog(
           .Build();
 
   auto bubble = std::make_unique<views::BubbleDialogModelHost>(
-      std::move(dialog_model), widget_->GetContentsView(),
-      views::BubbleBorder::FLOAT);
-  bubble->set_fixed_width(600);
+      std::move(dialog_model), views::BubbleAnchor(),
+      views::BubbleBorder::NONE);
+  // Subtract the HTML body drop-shadow padding (32px/side in dynamic sizing,
+  // 24px/side otherwise) plus the 2px transparent border on each side of the
+  // searchbox/FRE card (omnibox.css / fre_modal.css) so the dialog aligns with
+  // the visible Loomnibox card.
+  constexpr int kSearchboxHorizontalBorder = 4;
+  const int horizontal_inset =
+      (omnibox::kOmniboxEverywhereDynamicSizingParam.Get() ? 64 : 48) +
+      kSearchboxHorizontalBorder;
+  bubble->set_fixed_width(std::max(
+      1, widget_->GetWindowBoundsInScreen().width() - horizontal_inset));
   bubble->set_corner_radius(16);
   bubble->SetOwnershipOfNewWidget(
       views::Widget::InitParams::CLIENT_OWNS_WIDGET);
 
+  views::BubbleDialogDelegate* const bubble_delegate = bubble.get();
   disclosure_dialog_widget_ =
       base::WrapUnique(views::DialogDelegate::CreateDialogWidget(
           bubble.release(), /*context=*/gfx::NativeWindow(),
           /*parent=*/widget_->GetNativeView()));
+  if (views::BubbleFrameView* frame_view =
+          bubble_delegate->GetBubbleFrameView()) {
+    // Center horizontally on the Loomnibox widget and align the visible dialog
+    // card's top edge with the visible Loomnibox card top (24px HTML body
+    // vertical padding + 2px transparent searchbox border).
+    const gfx::Rect parent_bounds = widget_->GetWindowBoundsInScreen();
+    const gfx::Insets frame_insets = frame_view->GetInsets();
+    constexpr int kCardTopInset = 26;
+    bubble_delegate->SetAnchorRect(
+        gfx::Rect(parent_bounds.x(),
+                  parent_bounds.y() + kCardTopInset - frame_insets.top(),
+                  parent_bounds.width(), 0));
+  }
   disclosure_dialog_widget_->SetZOrderLevel(widget_->GetZOrderLevel());
   disclosure_dialog_widget_->MakeCloseSynchronous(
       base::BindOnce(&OmniboxEverywhereUIManager::OnScreenshotDisclosureClosed,

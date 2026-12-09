@@ -66,17 +66,21 @@
 #include "ui/display/screen.h"
 #include "ui/display/test/test_screen.h"
 #include "ui/events/test/event_generator.h"
+#include "ui/gfx/geometry/insets.h"
 #include "ui/gfx/geometry/point.h"
 #include "ui/gfx/geometry/point_f.h"
 #include "ui/gfx/geometry/rect.h"
 #include "ui/menus/simple_menu_model.h"
 #include "ui/native_theme/mock_os_settings_provider.h"
 #include "ui/native_theme/native_theme.h"
+#include "ui/views/bubble/bubble_dialog_delegate_view.h"
+#include "ui/views/bubble/bubble_frame_view.h"
 #include "ui/views/controls/button/button.h"
 #include "ui/views/controls/menu/menu_runner.h"
 #include "ui/views/controls/menu/menu_runner_handler.h"
 #include "ui/views/controls/webview/webview.h"
 #include "ui/views/interaction/element_tracker_views.h"
+#include "ui/views/layout/layout_provider.h"
 #include "ui/views/test/button_test_api.h"
 #include "ui/views/test/menu_runner_test_api.h"
 #include "ui/views/test/mock_activation_controller.h"
@@ -2695,6 +2699,20 @@ TEST_F(OmniboxEverywhereUIManagerTest, ScreenshareDisclosure_AcceptFlow) {
   views::Widget* disclosure_widget =
       ui_manager->disclosure_dialog_widget_for_testing();
   ASSERT_TRUE(disclosure_widget);
+  const int expected_visible_width =
+      views::LayoutProvider::Get()->GetSnappedDialogWidth(
+          widget->GetWindowBoundsInScreen().width() -
+          (omnibox::kOmniboxEverywhereDynamicSizingParam.Get() ? 64 : 48) - 4);
+  views::BubbleFrameView* frame_view = disclosure_widget->widget_delegate()
+                                           ->AsBubbleDialogDelegate()
+                                           ->GetBubbleFrameView();
+  ASSERT_TRUE(frame_view);
+  EXPECT_EQ(frame_view->GetContentsBounds().width(), expected_visible_width);
+  EXPECT_EQ(disclosure_widget->GetWindowBoundsInScreen().y() +
+                frame_view->GetInsets().top(),
+            widget->GetWindowBoundsInScreen().y() + 26);
+  EXPECT_EQ(disclosure_widget->GetWindowBoundsInScreen().CenterPoint().x(),
+            widget->GetWindowBoundsInScreen().CenterPoint().x());
   EXPECT_TRUE(ui_manager->web_contents()->ShouldIgnoreInputEventsForTesting());
   views::DialogDelegate* delegate =
       disclosure_widget->widget_delegate()->AsDialogDelegate();
