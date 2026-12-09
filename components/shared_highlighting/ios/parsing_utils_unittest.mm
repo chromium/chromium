@@ -5,8 +5,10 @@
 #import "components/shared_highlighting/ios/parsing_utils.h"
 
 #import <CoreGraphics/CoreGraphics.h>
+#import <Foundation/Foundation.h>
 
 #import "base/values.h"
+#import "ios/web/public/js_messaging/script_message_dict_value.h"
 #import "testing/gtest/include/gtest/gtest.h"
 #import "testing/platform_test.h"
 
@@ -47,6 +49,38 @@ TEST_F(ParsingUtilsTest, ParseRect) {
   copied_dict = rect_dict.Clone();
   copied_dict.Remove("height");
   EXPECT_FALSE(ParseRect(&copied_dict).has_value());
+}
+
+// Tests the ParseRect utility function with a ScriptMessageDictValue.
+TEST_F(ParsingUtilsTest, ParseRectFromScriptMessageDictValue) {
+  CGRect expected_rect = CGRectMake(1, 2, 3, 4);
+  NSDictionary* rect_ns_dict = @{
+    @"x" : @(expected_rect.origin.x),
+    @"y" : @(expected_rect.origin.y),
+    @"width" : @(expected_rect.size.width),
+    @"height" : @(expected_rect.size.height),
+  };
+  web::ScriptMessageDictValue rect_dict(rect_ns_dict);
+
+  std::optional<CGRect> opt_rect = ParseRect(rect_dict);
+  ASSERT_TRUE(opt_rect.has_value());
+  EXPECT_TRUE(CGRectEqualToRect(expected_rect, opt_rect.value()));
+
+  // Invalid values.
+  web::ScriptMessageDictValue empty_dict(@{});
+  EXPECT_FALSE(ParseRect(empty_dict).has_value());
+
+  for (NSString* key in @[ @"x", @"y", @"width", @"height" ]) {
+    NSMutableDictionary* missing_key_dict = [rect_ns_dict mutableCopy];
+    [missing_key_dict removeObjectForKey:key];
+    EXPECT_FALSE(
+        ParseRect(web::ScriptMessageDictValue(missing_key_dict)).has_value());
+
+    NSMutableDictionary* non_numeric_dict = [rect_ns_dict mutableCopy];
+    non_numeric_dict[key] = @"not_a_number";
+    EXPECT_FALSE(
+        ParseRect(web::ScriptMessageDictValue(non_numeric_dict)).has_value());
+  }
 }
 
 // Tests for the ParseURL utility function.

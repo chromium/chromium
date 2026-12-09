@@ -4,12 +4,31 @@
 
 #import "components/shared_highlighting/ios/parsing_utils.h"
 
+#import "ios/web/public/js_messaging/script_message_dict_value.h"
 #import "ios/web/public/ui/crw_web_view_proxy.h"
 #import "ios/web/public/ui/crw_web_view_scroll_view_proxy.h"
 #import "ios/web/public/web_state.h"
 
 namespace {
 const CGFloat kCaretWidth = 4.0;
+
+template <typename DictType>
+std::optional<CGRect> ParseRectImpl(const DictType& dict) {
+  if (dict.empty()) {
+    return std::nullopt;
+  }
+
+  std::optional<double> x_value = dict.FindDouble("x");
+  std::optional<double> y_value = dict.FindDouble("y");
+  std::optional<double> width_value = dict.FindDouble("width");
+  std::optional<double> height_value = dict.FindDouble("height");
+
+  if (!x_value || !y_value || !width_value || !height_value) {
+    return std::nullopt;
+  }
+
+  return CGRectMake(*x_value, *y_value, *width_value, *height_value);
+}
 }  // namespace
 
 namespace shared_highlighting {
@@ -19,20 +38,14 @@ BOOL IsValidDictValue(const base::Value* value) {
 }
 
 std::optional<CGRect> ParseRect(const base::DictValue* dict) {
-  if (!dict || dict->empty()) {
+  if (!dict) {
     return std::nullopt;
   }
+  return ParseRectImpl(*dict);
+}
 
-  std::optional<double> xValue = dict->FindDouble("x");
-  std::optional<double> yValue = dict->FindDouble("y");
-  std::optional<double> widthValue = dict->FindDouble("width");
-  std::optional<double> heightValue = dict->FindDouble("height");
-
-  if (!xValue || !yValue || !widthValue || !heightValue) {
-    return std::nullopt;
-  }
-
-  return CGRectMake(*xValue, *yValue, *widthValue, *heightValue);
+std::optional<CGRect> ParseRect(const web::ScriptMessageDictValue& dict) {
+  return ParseRectImpl(dict);
 }
 
 std::optional<GURL> ParseURL(const std::string* url_value) {

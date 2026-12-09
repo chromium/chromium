@@ -14,6 +14,7 @@
 #import "url/gurl.h"
 
 namespace web {
+class ScriptMessageDictValue;
 class WebState;
 }  // namespace web
 
@@ -26,6 +27,7 @@ BOOL IsValidDictValue(const base::Value* value);
 // into the expected structure, an empty std::optional instance will be
 // returned.
 std::optional<CGRect> ParseRect(const base::DictValue* dict);
+std::optional<CGRect> ParseRect(const web::ScriptMessageDictValue& dict);
 
 // Attempts to parse the given |url_value| into a GURL instance. If |url_value|
 // is empty or invalid, an empty std::optional instance will be returned.
