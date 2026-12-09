@@ -26,8 +26,9 @@ void TargetsAffinity::InferFromSimilarities(
   forward_association_.assign(old_targets.size(), {});
   backward_association_.assign(new_targets.size(), {});
 
-  if (old_targets.empty() || new_targets.empty())
+  if (old_targets.empty() || new_targets.empty()) {
     return;
+  }
 
   key_t new_key = 0;
   for (auto candidate : equivalences) {  // Sorted by |dst_offset|.
@@ -42,8 +43,9 @@ void TargetsAffinity::InferFromSimilarities(
     for (; new_key < new_targets.size() &&
            new_targets[new_key] < candidate.eq.dst_end();
          ++new_key) {
-      if (backward_association_[new_key].affinity >= candidate.similarity)
+      if (backward_association_[new_key].affinity >= candidate.similarity) {
         continue;
+      }
 
       DCHECK_GE(new_targets[new_key], candidate.eq.dst_offset);
       offset_t old_target = new_targets[new_key] - candidate.eq.dst_offset +
@@ -59,10 +61,12 @@ void TargetsAffinity::InferFromSimilarities(
         key_t old_key = static_cast<key_t>(old_it - old_targets.begin());
         if (candidate.similarity > forward_association_[old_key].affinity) {
           // Reset other associations.
-          if (forward_association_[old_key].affinity > 0.0)
+          if (forward_association_[old_key].affinity > 0.0) {
             backward_association_[forward_association_[old_key].other] = {};
-          if (backward_association_[new_key].affinity > 0.0)
+          }
+          if (backward_association_[new_key].affinity > 0.0) {
             forward_association_[backward_association_[new_key].other] = {};
+          }
           // Assign new association.
           forward_association_[old_key] = {new_key, candidate.similarity};
           backward_association_[new_key] = {old_key, candidate.similarity};

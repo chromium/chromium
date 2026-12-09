@@ -180,8 +180,9 @@ void TestSuffixSort(ustring test_str) {
   // Expect that I[] is a permutation of [0, len].
   std::vector<size_t> sorted_suffix(suffix_array.begin(), suffix_array.end());
   std::sort(sorted_suffix.begin(), sorted_suffix.end());
-  for (size_t i = 0; i < test_str.size(); ++i)
+  for (size_t i = 0; i < test_str.size(); ++i) {
     EXPECT_EQ(i, sorted_suffix[i]);
+  }
 
   // Expect that all suffixes are strictly ordered.
   auto end = test_str.end();
@@ -236,8 +237,9 @@ TEST(SuffixSortTest, AllChar) {
   {
     std::vector<size_t> suffix_array =
         MakeSuffixArray<InducedSuffixSort>(all_char, kNumChar);
-    for (size_t i = 0; i < kNumChar; ++i)
+    for (size_t i = 0; i < kNumChar; ++i) {
       EXPECT_EQ(i, suffix_array[i]);
+    }
   }
 
   std::vector<unsigned char> all_char_reverse(all_char.rbegin(),
@@ -245,8 +247,9 @@ TEST(SuffixSortTest, AllChar) {
   {
     std::vector<size_t> suffix_array =
         MakeSuffixArray<InducedSuffixSort>(all_char_reverse, kNumChar);
-    for (size_t i = 0; i < kNumChar; ++i)
+    for (size_t i = 0; i < kNumChar; ++i) {
       EXPECT_EQ(kNumChar - i - 1, suffix_array[i]);
+    }
   }
 }
 

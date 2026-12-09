@@ -42,14 +42,16 @@ DEFINE_BINARY_PROTO_FUZZER(const zucchini::fuzzers::FilePair& file_pair) {
   // Generate a patch reader.
   auto patch_reader = zucchini::EnsemblePatchReader::Create(patch_file);
   // Abort if the patch can't be read.
-  if (!patch_reader.has_value())
+  if (!patch_reader.has_value()) {
     return;
+  }
 
   // Create the underlying new file.
   size_t new_size = patch_reader->header().new_size;
   // Reject unreasonably large "new" files that fuzzed patch may specify.
-  if (new_size > 64 * 1024)
+  if (new_size > 64 * 1024) {
     return;
+  }
   std::vector<uint8_t> new_data(new_size);
   zucchini::MutableBufferView new_image(new_data.data(), new_size);
 

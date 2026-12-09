@@ -75,8 +75,9 @@ class ElementDetectionTest : public ::testing::Test {
 
               if (region[0] != 0) {
                 offset_t length = 1;
-                while (length < region.size() && region[length] == region[0])
+                while (length < region.size() && region[length] == region[0]) {
                   ++length;
+                }
                 return Element{{0, length}, exe_map[region[0]]};
               }
               return std::nullopt;

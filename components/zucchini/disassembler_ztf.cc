@@ -99,8 +99,9 @@ class ZtfParser {
   // An absolute reference takes the form:
   // <open><digits><delimiter><digits><close>
   bool MatchAtOffset(offset_t offset, ztf::LineCol* abs_lc) {
-    if (hi_ < config_.abs_width() || offset > hi_ - config_.abs_width())
+    if (hi_ < config_.abs_width() || offset > hi_ - config_.abs_width()) {
       return false;
+    }
     offset_ = offset;
     return MatchChar(config_.open_char) && MatchDigits(+1, &abs_lc->line) &&
            MatchChar(kDelimiter) && MatchDigits(+1, &abs_lc->col) &&
@@ -112,8 +113,9 @@ class ZtfParser {
   // relative reference takes the form:
   // <open><sign><digits><delimiter><sign><digits><close>
   bool MatchAtOffset(offset_t offset, ztf::DeltaLineCol* rel_dlc) {
-    if (hi_ < config_.rel_width() || offset > hi_ - config_.rel_width())
+    if (hi_ < config_.rel_width() || offset > hi_ - config_.rel_width()) {
       return false;
+    }
     offset_ = offset;
     ztf::dim_t line_sign;
     ztf::dim_t col_sign;
@@ -155,13 +157,15 @@ class ZtfParser {
     ztf::dim_t output = 0;
     for (int i = 0; i < config_.digits_per_dim; ++i) {
       auto digit = image_.read<uint8_t>(offset_++);
-      if (digit >= '0' && digit < '0' + 10)
+      if (digit >= '0' && digit < '0' + 10) {
         output = output * 10 + digit - '0';
-      else
+      } else {
         return false;
+      }
     }
-    if (!output && sign < 0)  // Disallow "-0", "-00", etc.
+    if (!output && sign < 0) {  // Disallow "-0", "-00", etc.
       return false;
+    }
     *value = sign * output;
     return true;
   }
@@ -230,11 +234,13 @@ class ZtfWriter {
   bool SafeToWriteData(offset_t lo, offset_t hi) const {
     DCHECK_LE(lo, hi);
     // Out of bounds.
-    if (hi > image_.size())
+    if (hi > image_.size()) {
       return false;
+    }
     for (offset_t i = lo; i < hi; ++i) {
-      if (image_.read<uint8_t>(i) == '\n')
+      if (image_.read<uint8_t>(i) == '\n') {
         return false;
+      }
     }
     return true;
   }
@@ -266,8 +272,9 @@ class ZtfWriter {
     int len = UNSAFE_TODO(snprintf(digits.data(), size, "%0*u",
                                    config_.digits_per_dim, std::abs(value)));
     DCHECK_EQ(len, config_.digits_per_dim);
-    for (int i = 0; i < len; ++i)
+    for (int i = 0; i < len; ++i) {
       image_.write(offset_++, digits[i]);
+    }
   }
 
   MutableBufferView image_;
@@ -301,13 +308,15 @@ class ZtfReferenceReader : public ReferenceReader {
   std::optional<Reference> GetNext() override {
     T line_col;
     for (; offset_ < hi_; ++offset_) {
-      if (!parser_.MatchAtOffset(offset_, &line_col))
+      if (!parser_.MatchAtOffset(offset_, &line_col)) {
         continue;
+      }
 
       auto target = ConvertToTargetOffset(offset_, line_col);
       // Ignore targets that point outside the file.
-      if (target == kInvalidOffset)
+      if (target == kInvalidOffset) {
         continue;
+      }
       offset_t location = offset_;
       offset_ += config_.Width(line_col);
       return Reference{location, target};
@@ -327,8 +336,9 @@ class ZtfReferenceReader : public ReferenceReader {
   offset_t ConvertToTargetOffset(offset_t location,
                                  ztf::DeltaLineCol dlc) const {
     auto lc = translator_->OffsetToLineCol(location);
-    if (!lc.has_value())
+    if (!lc.has_value()) {
       return kInvalidOffset;
+    }
     return translator_->LineColToOffset(lc.value() + dlc);
   }
 
@@ -352,8 +362,9 @@ class ZtfReferenceWriter : public ReferenceWriter {
 
   void PutNext(Reference reference) override {
     T line_col;
-    if (!ConvertToTargetLineCol(reference, &line_col))
+    if (!ConvertToTargetLineCol(reference, &line_col)) {
       return;
+    }
 
     writer_.Write(reference.location, line_col);
   }
@@ -363,8 +374,9 @@ class ZtfReferenceWriter : public ReferenceWriter {
   // Returns true on success.
   bool ConvertToTargetLineCol(Reference reference, ztf::LineCol* out_lc) {
     auto temp_lc = translator_->OffsetToLineCol(reference.target);
-    if (!temp_lc.has_value() || !translator_->IsValid(temp_lc.value()))
+    if (!temp_lc.has_value() || !translator_->IsValid(temp_lc.value())) {
       return false;
+    }
 
     *out_lc = temp_lc.value();
     return true;
@@ -374,12 +386,14 @@ class ZtfReferenceWriter : public ReferenceWriter {
   // Will return true on success.
   bool ConvertToTargetLineCol(Reference reference, ztf::DeltaLineCol* out_dlc) {
     auto location_lc = translator_->OffsetToLineCol(reference.location);
-    if (!location_lc.has_value())
+    if (!location_lc.has_value()) {
       return false;
+    }
 
     auto target_lc = translator_->OffsetToLineCol(reference.target);
-    if (!target_lc.has_value())
+    if (!target_lc.has_value()) {
       return false;
+    }
 
     *out_dlc = target_lc.value() - location_lc.value();
     return translator_->IsValid(reference.location, *out_dlc);
@@ -394,10 +408,12 @@ class ZtfReferenceWriter : public ReferenceWriter {
 bool ReadZtfHeader(ConstBufferView image) {
   BufferSource source(image);
   // Reject empty images and "ZTxtxTZ\n" (missing 't').
-  if (source.size() < kTotalMagicSize)
+  if (source.size() < kTotalMagicSize) {
     return false;
-  if (source.size() > std::numeric_limits<offset_t>::max())
+  }
+  if (source.size() > std::numeric_limits<offset_t>::max()) {
     return false;
+  }
   return source.CheckNextBytes({'Z', 'T', 'x', 't'});
 }
 
@@ -417,8 +433,9 @@ bool ZtfTranslator::Init(ConstBufferView image) {
     if (image.read<uint8_t>(i) == '\n') {
       // Maximum number of entries is |ztf::kMaxDimValue|, including the end
       // sentinel.
-      if (line_starts_.size() >= ztf::kMaxDimValue)
+      if (line_starts_.size() >= ztf::kMaxDimValue) {
         return false;
+      }
       line_starts_.push_back(base::checked_cast<offset_t>(i + 1));
       // Check that the line length is reachable from an absolute reference.
       if (line_starts_.back() - *std::next(line_starts_.rbegin()) >=
@@ -444,8 +461,9 @@ bool ZtfTranslator::IsValid(ztf::LineCol lc) const {
 bool ZtfTranslator::IsValid(offset_t offset, ztf::DeltaLineCol dlc) const {
   DCHECK(!line_starts_.empty());
   auto abs_lc = OffsetToLineCol(offset);
-  if (!abs_lc.has_value())
+  if (!abs_lc.has_value()) {
     return false;
+  }
 
   if (!base::CheckAdd(abs_lc->line, dlc.line).IsValid() ||
       !base::CheckAdd(abs_lc->col, dlc.col).IsValid()) {
@@ -458,8 +476,9 @@ offset_t ZtfTranslator::LineColToOffset(ztf::LineCol lc) const {
   // Guard against out of bounds access to |line_starts_| and ensure the
   // |lc| falls within the file.
   DCHECK(!line_starts_.empty());
-  if (!IsValid(lc))
+  if (!IsValid(lc)) {
     return kInvalidOffset;
+  }
 
   offset_t target = line_starts_[lc.line - 1] + lc.col - 1;
   DCHECK_LT(target, line_starts_.back());
@@ -470,8 +489,9 @@ std::optional<ztf::LineCol> ZtfTranslator::OffsetToLineCol(
     offset_t offset) const {
   DCHECK(!line_starts_.empty());
   // Don't place a target outside the image.
-  if (offset >= line_starts_.back())
+  if (offset >= line_starts_.back()) {
     return std::nullopt;
+  }
   auto it = SearchForRange(offset);
   ztf::LineCol lc;
   lc.line = std::distance(line_starts_.cbegin(), it) + 1;
@@ -632,8 +652,9 @@ std::unique_ptr<ReferenceWriter> DisassemblerZtf::MakeWriteRel(
 
 bool DisassemblerZtf::Parse(ConstBufferView image) {
   image_ = image;
-  if (!ReadZtfHeader(image_))
+  if (!ReadZtfHeader(image_)) {
     return false;
+  }
 
   CHECK_GE(image_.size(),
            static_cast<size_t>(kTotalMagicSize));  // Needs header and footer.
@@ -651,8 +672,9 @@ bool DisassemblerZtf::Parse(ConstBufferView image) {
   }
 
   // If no footer is found before the end of the image then the parsing failed.
-  if (offset > image_.size() - kFooterMagicSize)
+  if (offset > image_.size() - kFooterMagicSize) {
     return false;
+  }
   image_.shrink(offset + kFooterMagicSize);
 
   return translator_.Init(image_);

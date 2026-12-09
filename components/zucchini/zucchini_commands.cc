@@ -106,14 +106,16 @@ zucchini::status::Code MainInfo(MainParams params) {
 zucchini::status::Code MainRead(MainParams params) {
   CHECK_EQ(1U, params.file_paths->size());
   WrappedMappedFileReader input((*params.file_paths)[0]);
-  if (input.status != kStatusSuccess)
+  if (input.status != kStatusSuccess) {
     return input.status;
+  }
 
   bool do_dump = params.command_line->HasSwitch(kSwitchDump);
   zucchini::status::Code status =
       zucchini::ReadReferences(input.region(), do_dump, *params.out);
-  if (status != kStatusSuccess)
+  if (status != kStatusSuccess) {
     *params.err << "Fatal error found when dumping references." << std::endl;
+  }
   return status;
 }
 
@@ -121,14 +123,16 @@ zucchini::status::Code MainDetect(MainParams params) {
   zucchini::GenerateOptions options = ReadGenerateOptions(params);
   CHECK_EQ(1U, params.file_paths->size());
   WrappedMappedFileReader input((*params.file_paths)[0]);
-  if (input.status != kStatusSuccess)
+  if (input.status != kStatusSuccess) {
     return input.status;
+  }
 
   std::vector<zucchini::ConstBufferView> sub_image_list;
   zucchini::status::Code result = zucchini::DetectAll(
       input.region(), options, *params.out, &sub_image_list);
-  if (result != kStatusSuccess)
+  if (result != kStatusSuccess) {
     *params.err << "Fatal error found when detecting executables." << std::endl;
+  }
   return result;
 }
 
@@ -136,24 +140,28 @@ zucchini::status::Code MainMatch(MainParams params) {
   zucchini::GenerateOptions options = ReadGenerateOptions(params);
   CHECK_EQ(2U, params.file_paths->size());
   WrappedMappedFileReader old_image((*params.file_paths)[0]);
-  if (old_image.status != kStatusSuccess)
+  if (old_image.status != kStatusSuccess) {
     return old_image.status;
+  }
   WrappedMappedFileReader new_image((*params.file_paths)[1]);
-  if (new_image.status != kStatusSuccess)
+  if (new_image.status != kStatusSuccess) {
     return new_image.status;
+  }
 
   zucchini::status::Code status = zucchini::MatchAll(
       old_image.region(), new_image.region(), options, *params.out);
-  if (status != kStatusSuccess)
+  if (status != kStatusSuccess) {
     *params.err << "Fatal error found when matching executables." << std::endl;
+  }
   return status;
 }
 
 zucchini::status::Code MainCrc32(MainParams params) {
   CHECK_EQ(1U, params.file_paths->size());
   WrappedMappedFileReader input((*params.file_paths)[0]);
-  if (input.status != kStatusSuccess)
+  if (input.status != kStatusSuccess) {
     return input.status;
+  }
 
   uint32_t crc = zucchini::CalculateCrc32(input.region());
   *params.out << "CRC32: " << zucchini::AsHex<8>(crc) << std::endl;
@@ -163,8 +171,9 @@ zucchini::status::Code MainCrc32(MainParams params) {
 zucchini::status::Code MainSuffixArray(MainParams params) {
   CHECK_EQ(1U, params.file_paths->size());
   WrappedMappedFileReader input((*params.file_paths)[0]);
-  if (input.status != kStatusSuccess)
+  if (input.status != kStatusSuccess) {
     return input.status;
+  }
 
   zucchini::ImageIndex image_index(input.region());
   zucchini::EncodedView view_raw(image_index);

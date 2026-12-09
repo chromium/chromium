@@ -34,9 +34,10 @@ Abs32GapFinder::Abs32GapFinder(ConstBufferView image,
   // Find lower boundary, accounting for the possibility that |abs32_cur_[-1]|
   // may straddle across |region.begin()|.
   cur_lo_ = region.begin();
-  if (abs32_cur_ > abs32_locations.begin())
+  if (abs32_cur_ > abs32_locations.begin()) {
     cur_lo_ = std::max(
         cur_lo_, UNSAFE_TODO(image.begin() + abs32_cur_[-1] + abs32_width_));
+  }
 }
 
 Abs32GapFinder::~Abs32GapFinder() = default;
@@ -49,8 +50,9 @@ bool Abs32GapFinder::FindNext() {
     gap_ = ConstBufferView::FromRange(cur_lo_, hi);
     cur_lo_ = UNSAFE_TODO(hi + abs32_width_);
     ++abs32_cur_;
-    if (!gap_.empty())
+    if (!gap_.empty()) {
       return true;
+    }
   }
   // Emit final segment.
   if (cur_lo_ < region_end_) {
@@ -113,8 +115,9 @@ Rel32Finder::NextIterators Rel32FinderX86::Scan(ConstBufferView region) {
   while (cursor < region.end()) {
     // Heuristic rel32 detection by looking for opcodes that use them.
     if (UNSAFE_TODO(cursor + 5) <= region.end()) {
-      if (cursor[0] == 0xE8 || cursor[0] == 0xE9)  // JMP rel32; CALL rel32
+      if (cursor[0] == 0xE8 || cursor[0] == 0xE9) {  // JMP rel32; CALL rel32
         return SetResult(cursor, 1, false);
+      }
     }
     if (UNSAFE_TODO(cursor + 6) <= region.end()) {
       if (cursor[0] == 0x0F &&
@@ -134,8 +137,9 @@ Rel32Finder::NextIterators Rel32FinderX64::Scan(ConstBufferView region) {
   while (cursor < region.end()) {
     // Heuristic rel32 detection by looking for opcodes that use them.
     if (UNSAFE_TODO(cursor + 5) <= region.end()) {
-      if (cursor[0] == 0xE8 || cursor[0] == 0xE9)  // JMP rel32; CALL rel32
+      if (cursor[0] == 0xE8 || cursor[0] == 0xE9) {  // JMP rel32; CALL rel32
         return SetResult(cursor, 1, false);
+      }
     }
     if (UNSAFE_TODO(cursor + 6) <= region.end()) {
       if (cursor[0] == 0x0F &&
@@ -205,8 +209,9 @@ Rel32FinderAArch32::~Rel32FinderAArch32() = default;
 
 Rel32Finder::NextIterators Rel32FinderAArch32::ScanA32(ConstBufferView region) {
   // Guard against alignment potentially causing |cursor > region.end()|.
-  if (region.size() < 4)
+  if (region.size() < 4) {
     return SetEmptyResult();
+  }
   ConstBufferView::const_iterator cursor = region.begin();
   UNSAFE_TODO(cursor += IncrementForAlignCeil4(cursor - image_.begin()));
   for (; region.end() - cursor >= 4; UNSAFE_TODO(cursor += 4)) {
@@ -225,8 +230,9 @@ Rel32Finder::NextIterators Rel32FinderAArch32::ScanA32(ConstBufferView region) {
 
 Rel32Finder::NextIterators Rel32FinderAArch32::ScanT32(ConstBufferView region) {
   // Guard against alignment potentially causing |cursor > region.end()|.
-  if (region.size() < 2)
+  if (region.size() < 2) {
     return SetEmptyResult();
+  }
   ConstBufferView::const_iterator cursor = region.begin();
   UNSAFE_TODO(cursor += IncrementForAlignCeil2(cursor - image_.begin()));
   while (region.end() - cursor >= 2) {
@@ -238,21 +244,24 @@ Rel32Finder::NextIterators Rel32FinderAArch32::ScanT32(ConstBufferView region) {
     int instr_size = GetThumb2InstructionSize(code16);
     rva_t target_rva = kInvalidRva;
     if (instr_size == 2) {  // 16-bit THUMB2 instruction.
-      if (translator.ReadT8(instr_rva, code16, &target_rva))
+      if (translator.ReadT8(instr_rva, code16, &target_rva)) {
         type = AArch32Rel32Translator::ADDR_T8;
-      else if (translator.ReadT11(instr_rva, code16, &target_rva))
+      } else if (translator.ReadT11(instr_rva, code16, &target_rva)) {
         type = AArch32Rel32Translator::ADDR_T11;
+      }
     } else {  // |instr_size == 4|: 32-bit THUMB2 instruction.
       if (region.end() - cursor >= 4) {
         uint32_t code32 = translator.FetchThumb2Code32(image_, offset);
-        if (translator.ReadT20(instr_rva, code32, &target_rva))
+        if (translator.ReadT20(instr_rva, code32, &target_rva)) {
           type = AArch32Rel32Translator::ADDR_T20;
-        else if (translator.ReadT24(instr_rva, code32, &target_rva))
+        } else if (translator.ReadT24(instr_rva, code32, &target_rva)) {
           type = AArch32Rel32Translator::ADDR_T24;
+        }
       }
     }
-    if (type != AArch32Rel32Translator::ADDR_NONE)
+    if (type != AArch32Rel32Translator::ADDR_NONE) {
       return SetResult({offset, target_rva, type}, cursor, instr_size);
+    }
     UNSAFE_TODO(cursor += instr_size);
   }
   return SetEmptyResult();
@@ -272,8 +281,9 @@ Rel32FinderAArch64::~Rel32FinderAArch64() = default;
 
 Rel32Finder::NextIterators Rel32FinderAArch64::Scan(ConstBufferView region) {
   // Guard against alignment potentially causing |cursor > region.end()|.
-  if (region.size() < 4)
+  if (region.size() < 4) {
     return SetEmptyResult();
+  }
   ConstBufferView::const_iterator cursor = region.begin();
   UNSAFE_TODO(cursor += IncrementForAlignCeil4(cursor - image_.begin()));
   for (; region.end() - cursor >= 4; UNSAFE_TODO(cursor += 4)) {
@@ -291,8 +301,9 @@ Rel32Finder::NextIterators Rel32FinderAArch64::Scan(ConstBufferView region) {
     } else if (translator.ReadImmd26(instr_rva, code32, &target_rva)) {
       type = AArch64Rel32Translator::ADDR_IMMD26;
     }
-    if (type != AArch64Rel32Translator::ADDR_NONE)
+    if (type != AArch64Rel32Translator::ADDR_NONE) {
       return SetResult({offset, target_rva, type}, cursor, 4);
+    }
   }
   return SetEmptyResult();
 }

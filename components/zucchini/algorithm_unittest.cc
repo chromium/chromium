@@ -157,8 +157,9 @@ TEST(AlgorithmTest, IncrementForAlignCeil) {
   };
   for (const auto& test_case : kTestCases2) {
     EXPECT_EQ(test_case.exp, IncrementForAlignCeil2<int32_t>(test_case.pos));
-    if (test_case.pos >= 0)
+    if (test_case.pos >= 0) {
       EXPECT_EQ(test_case.exp, IncrementForAlignCeil2<uint32_t>(test_case.pos));
+    }
   }
   TestCase kTestCases4[] = {
       {0, 0},    {3, 1},    {2, 2},   {1, 3},   {0, 4},   {3, 5},
@@ -167,8 +168,9 @@ TEST(AlgorithmTest, IncrementForAlignCeil) {
   };
   for (const auto& test_case : kTestCases4) {
     EXPECT_EQ(test_case.exp, IncrementForAlignCeil4<int32_t>(test_case.pos));
-    if (test_case.pos >= 0)
+    if (test_case.pos >= 0) {
       EXPECT_EQ(test_case.exp, IncrementForAlignCeil4<uint32_t>(test_case.pos));
+    }
   }
 }
 

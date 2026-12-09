@@ -31,8 +31,9 @@ void ReadAndWriteReferences(
   }
   for (const auto& group : groups) {
     auto writer = group.GetWriter(mutable_image, disassembler.get());
-    for (const auto& ref : references_of_pool[group.pool_tag()])
+    for (const auto& ref : references_of_pool[group.pool_tag()]) {
       writer->PutNext(ref);
+    }
   }
 }
 

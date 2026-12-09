@@ -28,8 +28,9 @@ int LimitedOutputStream::StreamBuf::sync() {
   }
   *os_ << str();
   str("");
-  if (++counter_ >= limit_)
+  if (++counter_ >= limit_) {
     *os_ << "(Additional output suppressed)\n";
+  }
   os_->flush();
   return 0;
 }
@@ -42,10 +43,11 @@ LimitedOutputStream::LimitedOutputStream(std::ostream& os, int limit)
 /******** PrefixSep ********/
 
 std::ostream& operator<<(std::ostream& ostr, PrefixSep& obj) {
-  if (obj.first_)
+  if (obj.first_) {
     obj.first_ = false;
-  else
+  } else {
     ostr << obj.sep_str_;
+  }
   return ostr;
 }
 

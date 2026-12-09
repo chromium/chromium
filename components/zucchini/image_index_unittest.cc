@@ -86,8 +86,9 @@ TEST_F(ImageIndexTest, LookupType) {
       2,  2,  2,     // ref 2
   };
 
-  for (offset_t i = 0; i < image_index_.size(); ++i)
+  for (offset_t i = 0; i < image_index_.size(); ++i) {
     EXPECT_EQ(TypeTag(expected[i]), image_index_.LookupType(i));
+  }
 }
 
 TEST_F(ImageIndexTest, IsToken) {
@@ -105,8 +106,9 @@ TEST_F(ImageIndexTest, IsToken) {
       true, false, false,         // ref 2
   };
 
-  for (offset_t i = 0; i < image_index_.size(); ++i)
+  for (offset_t i = 0; i < image_index_.size(); ++i) {
     EXPECT_EQ(expected[i], image_index_.IsToken(i));
+  }
 }
 
 TEST_F(ImageIndexTest, IsReference) {
@@ -124,8 +126,9 @@ TEST_F(ImageIndexTest, IsReference) {
       true,  true,  true,        // ref 2
   };
 
-  for (offset_t i = 0; i < image_index_.size(); ++i)
+  for (offset_t i = 0; i < image_index_.size(); ++i) {
     EXPECT_EQ(expected[i], image_index_.IsReference(i));
+  }
 }
 
 }  // namespace zucchini

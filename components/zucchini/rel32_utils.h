@@ -103,8 +103,9 @@ class Rel32ReaderArm : public ReferenceReader {
       rva_t target_rva = kInvalidRva;
       if (ADDR_TRAITS::Read(instr_rva, code, &target_rva)) {
         offset_t target = rva_to_offset_.Convert(target_rva);
-        if (target != kInvalidOffset)
+        if (target != kInvalidOffset) {
           return Reference{location, target};
+        }
       }
     }
     return std::nullopt;

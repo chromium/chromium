@@ -113,8 +113,9 @@ bool ApplyReferencesCorrection(ExecutableType exe_type,
 
   ReferenceDeltaSource ref_delta_source = patch.GetReferenceDeltaSource();
   std::map<PoolTag, std::vector<ReferenceGroup>> pool_groups;
-  for (const auto& ref_group : old_disasm->MakeReferenceGroups())
+  for (const auto& ref_group : old_disasm->MakeReferenceGroups()) {
     pool_groups[ref_group.pool_tag()].push_back(ref_group);
+  }
 
   OffsetMapper offset_mapper(patch.GetEquivalenceSource(),
                              base::checked_cast<offset_t>(old_image.size()),
@@ -127,8 +128,9 @@ bool ApplyReferencesCorrection(ExecutableType exe_type,
 
     TargetPool targets;
     // Load "old" targets, then filter and map them to "new" targets.
-    for (ReferenceGroup group : sub_groups)
+    for (ReferenceGroup group : sub_groups) {
       targets.InsertTargets(*group.GetReader(old_disasm.get()));
+    }
     targets.FilterAndProject(offset_mapper);
 
     // Load extra targets from patch.
@@ -206,8 +208,9 @@ status::Code ApplyBuffer(ConstBufferView old_image,
   for (const auto& element_patch : patch_reader.elements()) {
     ElementMatch match = element_patch.element_match();
     if (!ApplyElement(match.exe_type(), old_image[match.old_element.region()],
-                      element_patch, new_image[match.new_element.region()]))
+                      element_patch, new_image[match.new_element.region()])) {
       return status::kStatusFatal;
+    }
   }
 
   if (!patch_reader.CheckNewFile(ConstBufferView(new_image))) {

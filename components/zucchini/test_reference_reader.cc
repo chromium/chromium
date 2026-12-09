@@ -12,8 +12,9 @@ TestReferenceReader::TestReferenceReader(const std::vector<Reference>& refs)
 TestReferenceReader::~TestReferenceReader() = default;
 
 std::optional<Reference> TestReferenceReader::GetNext() {
-  if (index_ == references_.size())
+  if (index_ == references_.size()) {
     return std::nullopt;
+  }
   return references_[index_++];
 }
 

@@ -73,8 +73,9 @@ key_t TargetPool::KeyForNearestOffset(offset_t offset) const {
   auto pos = std::lower_bound(targets_.begin(), targets_.end(), offset);
   if (pos != targets_.begin()) {
     // If distances are equal, prefer lower key.
-    if (pos == targets_.end() || *pos - offset >= offset - pos[-1])
+    if (pos == targets_.end() || *pos - offset >= offset - pos[-1]) {
       --pos;
+    }
   }
   return static_cast<offset_t>(pos - targets_.begin());
 }

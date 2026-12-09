@@ -81,48 +81,55 @@ std::unique_ptr<Disassembler> MakeDisassemblerWithoutFallback(
 #if BUILDFLAG(ENABLE_WIN)
   if (DisassemblerWin32X86::QuickDetect(image)) {
     auto disasm = Disassembler::Make<DisassemblerWin32X86>(image);
-    if (disasm && disasm->size() >= kMinProgramSize)
+    if (disasm && disasm->size() >= kMinProgramSize) {
       return disasm;
+    }
   }
 
   if (DisassemblerWin32X64::QuickDetect(image)) {
     auto disasm = Disassembler::Make<DisassemblerWin32X64>(image);
-    if (disasm && disasm->size() >= kMinProgramSize)
+    if (disasm && disasm->size() >= kMinProgramSize) {
       return disasm;
+    }
   }
 #endif  // BUILDFLAG(ENABLE_WIN)
 
 #if BUILDFLAG(ENABLE_ELF)
   if (DisassemblerElfX86::QuickDetect(image)) {
     auto disasm = Disassembler::Make<DisassemblerElfX86>(image);
-    if (disasm && disasm->size() >= kMinProgramSize)
+    if (disasm && disasm->size() >= kMinProgramSize) {
       return disasm;
+    }
   }
 
   if (DisassemblerElfX64::QuickDetect(image)) {
     auto disasm = Disassembler::Make<DisassemblerElfX64>(image);
-    if (disasm && disasm->size() >= kMinProgramSize)
+    if (disasm && disasm->size() >= kMinProgramSize) {
       return disasm;
+    }
   }
 
   if (DisassemblerElfAArch32::QuickDetect(image)) {
     auto disasm = Disassembler::Make<DisassemblerElfAArch32>(image);
-    if (disasm && disasm->size() >= kMinProgramSize)
+    if (disasm && disasm->size() >= kMinProgramSize) {
       return disasm;
+    }
   }
 
   if (DisassemblerElfAArch64::QuickDetect(image)) {
     auto disasm = Disassembler::Make<DisassemblerElfAArch64>(image);
-    if (disasm && disasm->size() >= kMinProgramSize)
+    if (disasm && disasm->size() >= kMinProgramSize) {
       return disasm;
+    }
   }
 #endif  // BUILDFLAG(ENABLE_ELF)
 
 #if BUILDFLAG(ENABLE_DEX)
   if (DisassemblerDex::QuickDetect(image)) {
     auto disasm = Disassembler::Make<DisassemblerDex>(image);
-    if (disasm && disasm->size() >= kMinProgramSize)
+    if (disasm && disasm->size() >= kMinProgramSize) {
       return disasm;
+    }
   }
 #endif  // BUILDFLAG(ENABLE_DEX)
 
@@ -130,8 +137,9 @@ std::unique_ptr<Disassembler> MakeDisassemblerWithoutFallback(
   if (DisassemblerZtf::QuickDetect(image)) {
     // This disallows very short examples like "ZTxtxtZ\n" in ensemble patching.
     auto disasm = Disassembler::Make<DisassemblerZtf>(image);
-    if (disasm && disasm->size() >= kMinProgramSize)
+    if (disasm && disasm->size() >= kMinProgramSize) {
       return disasm;
+    }
   }
 #endif  // BUILDFLAG(ENABLE_ZTF)
 
@@ -186,8 +194,9 @@ uint16_t DisassemblerVersionOfType(ExecutableType exe_type) {
 
 std::optional<Element> DetectElementFromDisassembler(ConstBufferView image) {
   std::unique_ptr<Disassembler> disasm = MakeDisassemblerWithoutFallback(image);
-  if (disasm)
+  if (disasm) {
     return Element({0, disasm->size()}, disasm->GetExeType());
+  }
   return std::nullopt;
 }
 

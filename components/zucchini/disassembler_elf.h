@@ -143,8 +143,9 @@ bool IsTargetOffsetInElfSectionList(
   };
   auto it = std::upper_bound(sorted_headers.begin(), sorted_headers.end(),
                              offset, comp);
-  if (it == sorted_headers.begin())
+  if (it == sorted_headers.begin()) {
     return false;
+  }
   --it;
   // Just check offset without worrying about width, since this is a target.
   // Not using RangeCovers() because |sh_offset| and |sh_size| can be 64-bit.

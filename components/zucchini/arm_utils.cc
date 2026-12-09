@@ -61,17 +61,20 @@ bool AArch32Rel32Translator::EncodeA24(arm_disp_t disp, uint32_t* code32) {
   uint8_t bits = GetUnsignedBits<24, 27>(t);
   if (bits == 0xA || bits == 0xB) {
     // B, BL, or BLX.
-    if (!SignedFit<26>(disp))  // Detect overflow.
+    if (!SignedFit<26>(disp)) {  // Detect overflow.
       return false;
+    }
     uint8_t cond = GetUnsignedBits<28, 31>(t);
     if (cond == 0xF) {
-      if (disp % 2)  // BLX (encoding A2) requires 2-byte alignment.
+      if (disp % 2) {  // BLX (encoding A2) requires 2-byte alignment.
         return false;
+      }
       uint32_t H = GetBit<1>(disp);
       t = (t & 0xFEFFFFFF) | (H << 24);
     } else {
-      if (disp % 4)  // B and BL require 4-byte alignment.
+      if (disp % 4) {  // B and BL require 4-byte alignment.
         return false;
+      }
     }
     t = (t & 0xFF000000) | ((disp >> 2) & 0x00FFFFFF);
     *code32 = t;
@@ -85,12 +88,14 @@ bool AArch32Rel32Translator::ReadA24(rva_t instr_rva,
                                      uint32_t code32,
                                      rva_t* target_rva) {
   constexpr ArmAlign kInstrAlign = kArmAlign4;
-  if (IsMisaligned(instr_rva, kInstrAlign))
+  if (IsMisaligned(instr_rva, kInstrAlign)) {
     return false;
+  }
   arm_disp_t disp;
   ArmAlign target_align = DecodeA24(code32, &disp);
-  if (target_align == kArmAlignFail)
+  if (target_align == kArmAlignFail) {
     return false;
+  }
   *target_rva = GetArmTargetRvaFromDisp(instr_rva, disp, target_align);
   return true;
 }
@@ -100,13 +105,15 @@ bool AArch32Rel32Translator::WriteA24(rva_t instr_rva,
                                       rva_t target_rva,
                                       uint32_t* code32) {
   constexpr ArmAlign kInstrAlign = kArmAlign4;
-  if (IsMisaligned(instr_rva, kInstrAlign))
+  if (IsMisaligned(instr_rva, kInstrAlign)) {
     return false;
+  }
   // Dummy decode to get |target_align|.
   arm_disp_t dummy_disp;
   ArmAlign target_align = DecodeA24(*code32, &dummy_disp);
-  if (target_align == kArmAlignFail || IsMisaligned(target_rva, target_align))
+  if (target_align == kArmAlignFail || IsMisaligned(target_rva, target_align)) {
     return false;
+  }
   arm_disp_t disp =
       GetArmDispFromTargetRva(instr_rva, target_rva, target_align);
   return EncodeA24(disp, code32);
@@ -128,10 +135,12 @@ ArmAlign AArch32Rel32Translator::DecodeT8(uint16_t code16, arm_disp_t* disp) {
 bool AArch32Rel32Translator::EncodeT8(arm_disp_t disp, uint16_t* code16) {
   uint16_t t = *code16;
   if ((t & 0xF000) == 0xD000 && (t & 0x0F00) != 0x0F00) {
-    if (disp % 2)  // Require 2-byte alignment.
+    if (disp % 2) {  // Require 2-byte alignment.
       return false;
-    if (!SignedFit<9>(disp))  // Detect overflow.
+    }
+    if (!SignedFit<9>(disp)) {  // Detect overflow.
       return false;
+    }
     t = (t & 0xFF00) | ((disp >> 1) & 0x00FF);
     *code16 = t;
     return true;
@@ -144,12 +153,14 @@ bool AArch32Rel32Translator::ReadT8(rva_t instr_rva,
                                     uint16_t code16,
                                     rva_t* target_rva) {
   constexpr ArmAlign kInstrAlign = kArmAlign2;
-  if (IsMisaligned(instr_rva, kInstrAlign))
+  if (IsMisaligned(instr_rva, kInstrAlign)) {
     return false;
+  }
   arm_disp_t disp;
   ArmAlign target_align = DecodeT8(code16, &disp);
-  if (target_align == kArmAlignFail)
+  if (target_align == kArmAlignFail) {
     return false;
+  }
   *target_rva = GetThumb2TargetRvaFromDisp(instr_rva, disp, target_align);
   return true;
 }
@@ -185,10 +196,12 @@ ArmAlign AArch32Rel32Translator::DecodeT11(uint16_t code16, arm_disp_t* disp) {
 bool AArch32Rel32Translator::EncodeT11(arm_disp_t disp, uint16_t* code16) {
   uint16_t t = *code16;
   if ((t & 0xF800) == 0xE000) {
-    if (disp % 2)  // Require 2-byte alignment.
+    if (disp % 2) {  // Require 2-byte alignment.
       return false;
-    if (!SignedFit<12>(disp))  // Detect overflow.
+    }
+    if (!SignedFit<12>(disp)) {  // Detect overflow.
       return false;
+    }
     t = (t & 0xF800) | ((disp >> 1) & 0x07FF);
     *code16 = t;
     return true;
@@ -201,12 +214,14 @@ bool AArch32Rel32Translator::ReadT11(rva_t instr_rva,
                                      uint16_t code16,
                                      rva_t* target_rva) {
   constexpr ArmAlign kInstrAlign = kArmAlign2;
-  if (IsMisaligned(instr_rva, kInstrAlign))
+  if (IsMisaligned(instr_rva, kInstrAlign)) {
     return false;
+  }
   arm_disp_t disp;
   ArmAlign target_align = DecodeT11(code16, &disp);
-  if (target_align == kArmAlignFail)
+  if (target_align == kArmAlignFail) {
     return false;
+  }
   *target_rva = GetThumb2TargetRvaFromDisp(instr_rva, disp, target_align);
   return true;
 }
@@ -250,10 +265,12 @@ ArmAlign AArch32Rel32Translator::DecodeT20(uint32_t code32, arm_disp_t* disp) {
 bool AArch32Rel32Translator::EncodeT20(arm_disp_t disp, uint32_t* code32) {
   uint32_t t = *code32;
   if ((t & 0xF800D000) == 0xF0008000 && (t & 0x03C00000) != 0x03C00000) {
-    if (disp % 2)  // Require 2-byte alignment.
+    if (disp % 2) {  // Require 2-byte alignment.
       return false;
-    if (!SignedFit<21>(disp))  // Detect overflow.
+    }
+    if (!SignedFit<21>(disp)) {  // Detect overflow.
       return false;
+    }
     uint32_t S = GetBit<20>(disp);
     uint32_t J2 = GetBit<19>(disp);
     uint32_t J1 = GetBit<18>(disp);
@@ -272,12 +289,14 @@ bool AArch32Rel32Translator::ReadT20(rva_t instr_rva,
                                      uint32_t code32,
                                      rva_t* target_rva) {
   constexpr ArmAlign kInstrAlign = kArmAlign2;
-  if (IsMisaligned(instr_rva, kInstrAlign))
+  if (IsMisaligned(instr_rva, kInstrAlign)) {
     return false;
+  }
   arm_disp_t disp;
   ArmAlign target_align = DecodeT20(code32, &disp);
-  if (target_align == kArmAlignFail)
+  if (target_align == kArmAlignFail) {
     return false;
+  }
   *target_rva = GetThumb2TargetRvaFromDisp(instr_rva, disp, target_align);
   return true;
 }
@@ -324,8 +343,9 @@ ArmAlign AArch32Rel32Translator::DecodeT24(uint32_t code32, arm_disp_t* disp) {
     ArmAlign target_align = kArmAlign2;
     if (bits == 0xF000C000) {
       uint32_t H = GetBit<0>(code32);
-      if (H)
+      if (H) {
         return kArmAlignFail;  // Illegal instruction: H must be 0.
+      }
       target_align = kArmAlign4;
     }
     *disp = static_cast<int32_t>(t);
@@ -339,17 +359,20 @@ bool AArch32Rel32Translator::EncodeT24(arm_disp_t disp, uint32_t* code32) {
   uint32_t t = *code32;
   uint32_t bits = t & 0xF800D000;
   if (bits == 0xF0009000 || bits == 0xF000D000 || bits == 0xF000C000) {
-    if (disp % 2)  // Require 2-byte alignment.
+    if (disp % 2) {  // Require 2-byte alignment.
       return false;
+    }
     // BLX encoding T2 requires H == 0, and that |disp| results in |target_rva|
     // with a 4-byte aligned address.
     if (bits == 0xF000C000) {
       uint32_t H = GetBit<1>(disp);
-      if (H)
+      if (H) {
         return false;  // Illegal |disp|: H must be 0.
+      }
     }
-    if (!SignedFit<25>(disp))  // Detect overflow.
+    if (!SignedFit<25>(disp)) {  // Detect overflow.
       return false;
+    }
     uint32_t imm11 = GetUnsignedBits<1, 11>(disp);   // jj...j.
     uint32_t imm10 = GetUnsignedBits<12, 21>(disp);  // ii...i.
     uint32_t I2 = GetBit<22>(disp);
@@ -369,12 +392,14 @@ bool AArch32Rel32Translator::ReadT24(rva_t instr_rva,
                                      uint32_t code32,
                                      rva_t* target_rva) {
   constexpr ArmAlign kInstrAlign = kArmAlign2;
-  if (IsMisaligned(instr_rva, kInstrAlign))
+  if (IsMisaligned(instr_rva, kInstrAlign)) {
     return false;
+  }
   arm_disp_t disp;
   ArmAlign target_align = DecodeT24(code32, &disp);
-  if (target_align == kArmAlignFail)
+  if (target_align == kArmAlignFail) {
     return false;
+  }
   *target_rva = GetThumb2TargetRvaFromDisp(instr_rva, disp, target_align);
   return true;
 }
@@ -384,13 +409,15 @@ bool AArch32Rel32Translator::WriteT24(rva_t instr_rva,
                                       rva_t target_rva,
                                       uint32_t* code32) {
   constexpr ArmAlign kInstrAlign = kArmAlign2;
-  if (IsMisaligned(instr_rva, kInstrAlign))
+  if (IsMisaligned(instr_rva, kInstrAlign)) {
     return false;
+  }
   // Dummy decode to get |target_align|.
   arm_disp_t dummy_disp;
   ArmAlign target_align = DecodeT24(*code32, &dummy_disp);
-  if (target_align == kArmAlignFail || IsMisaligned(target_rva, target_align))
+  if (target_align == kArmAlignFail || IsMisaligned(target_rva, target_align)) {
     return false;
+  }
   arm_disp_t disp =
       GetThumb2DispFromTargetRva(instr_rva, target_rva, target_align);
   return EncodeT24(disp, code32);
@@ -422,10 +449,12 @@ bool AArch64Rel32Translator::EncodeImmd14(arm_disp_t disp, uint32_t* code32) {
   uint32_t t = *code32;
   uint32_t bits = t & 0x7F000000;
   if (bits == 0x36000000 || bits == 0x37000000) {
-    if (disp % 4)  // Require 4-byte alignment.
+    if (disp % 4) {  // Require 4-byte alignment.
       return false;
-    if (!SignedFit<16>(disp))  // Detect overflow.
+    }
+    if (!SignedFit<16>(disp)) {  // Detect overflow.
       return false;
+    }
     uint32_t imm14 = GetUnsignedBits<2, 15>(disp);  // ii...i.
     t &= 0xFFF8001F;
     t |= imm14 << 5;
@@ -440,11 +469,13 @@ bool AArch64Rel32Translator::ReadImmd14(rva_t instr_rva,
                                         uint32_t code32,
                                         rva_t* target_rva) {
   constexpr ArmAlign kInstrAlign = kArmAlign4;
-  if (IsMisaligned(instr_rva, kInstrAlign))
+  if (IsMisaligned(instr_rva, kInstrAlign)) {
     return false;
+  }
   arm_disp_t disp;
-  if (DecodeImmd14(code32, &disp) == kArmAlignFail)
+  if (DecodeImmd14(code32, &disp) == kArmAlignFail) {
     return false;
+  }
   *target_rva = GetTargetRvaFromDisp(instr_rva, disp);
   return true;
 }
@@ -490,10 +521,12 @@ bool AArch64Rel32Translator::EncodeImmd19(arm_disp_t disp, uint32_t* code32) {
   uint32_t bits1 = t & 0xFF000010;
   uint32_t bits2 = t & 0x7F000000;
   if (bits1 == 0x54000000 || bits2 == 0x34000000 || bits2 == 0x35000000) {
-    if (disp % 4)  // Require 4-byte alignment.
+    if (disp % 4) {  // Require 4-byte alignment.
       return false;
-    if (!SignedFit<21>(disp))  // Detect overflow.
+    }
+    if (!SignedFit<21>(disp)) {  // Detect overflow.
       return false;
+    }
     uint32_t imm19 = GetUnsignedBits<2, 20>(disp);  // ii...i.
     t &= 0xFF00001F;
     t |= imm19 << 5;
@@ -508,11 +541,13 @@ bool AArch64Rel32Translator::ReadImmd19(rva_t instr_rva,
                                         uint32_t code32,
                                         rva_t* target_rva) {
   constexpr ArmAlign kInstrAlign = kArmAlign4;
-  if (IsMisaligned(instr_rva, kInstrAlign))
+  if (IsMisaligned(instr_rva, kInstrAlign)) {
     return false;
+  }
   arm_disp_t disp;
-  if (DecodeImmd19(code32, &disp) == kArmAlignFail)
+  if (DecodeImmd19(code32, &disp) == kArmAlignFail) {
     return false;
+  }
   *target_rva = GetTargetRvaFromDisp(instr_rva, disp);
   return true;
 }
@@ -553,10 +588,12 @@ bool AArch64Rel32Translator::EncodeImmd26(arm_disp_t disp, uint32_t* code32) {
   uint32_t t = *code32;
   uint32_t bits = t & 0xFC000000;
   if (bits == 0x14000000 || bits == 0x94000000) {
-    if (disp % 4)  // Require 4-byte alignment.
+    if (disp % 4) {  // Require 4-byte alignment.
       return false;
-    if (!SignedFit<28>(disp))  // Detect overflow.
+    }
+    if (!SignedFit<28>(disp)) {  // Detect overflow.
       return false;
+    }
     uint32_t imm26 = GetUnsignedBits<2, 27>(disp);  // ii...i.
     t &= 0xFC000000;
     t |= imm26;
@@ -571,11 +608,13 @@ bool AArch64Rel32Translator::ReadImmd26(rva_t instr_rva,
                                         uint32_t code32,
                                         rva_t* target_rva) {
   constexpr ArmAlign kInstrAlign = kArmAlign4;
-  if (IsMisaligned(instr_rva, kInstrAlign))
+  if (IsMisaligned(instr_rva, kInstrAlign)) {
     return false;
+  }
   arm_disp_t disp;
-  if (DecodeImmd26(code32, &disp) == kArmAlignFail)
+  if (DecodeImmd26(code32, &disp) == kArmAlignFail) {
     return false;
+  }
   *target_rva = GetTargetRvaFromDisp(instr_rva, disp);
   return true;
 }

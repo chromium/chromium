@@ -48,8 +48,9 @@ class Disassembler {
   template <class DIS>
   static std::unique_ptr<DIS> Make(ConstBufferView image) {
     auto disasm = std::make_unique<DIS>();
-    if (!disasm->Parse(image))
+    if (!disasm->Parse(image)) {
       return nullptr;
+    }
     return disasm;
   }
 

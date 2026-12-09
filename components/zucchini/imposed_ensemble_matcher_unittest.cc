@@ -39,10 +39,12 @@ class TestElementDetector {
   std::optional<Element> Run(ConstBufferView image) const {
     DCHECK_GT(image.size(), 0U);
     char first_char = *image.begin();
-    if (first_char == 'W' || first_char == 'w')
+    if (first_char == 'W' || first_char == 'w') {
       return Element(image.local_region(), kExeTypeWin32X86);
-    if (first_char == 'E' || first_char == 'e')
+    }
+    if (first_char == 'E' || first_char == 'e') {
       return Element(image.local_region(), kExeTypeElfX86);
+    }
     return std::nullopt;
   }
 };
@@ -53,8 +55,9 @@ TEST(ImposedMatchParserTest, ImposedMatchParser) {
   std::vector<uint8_t> old_data;
   std::vector<uint8_t> new_data;
   auto populate = [](const std::string& s, std::vector<uint8_t>* data) {
-    for (char ch : s)
+    for (char ch : s) {
       data->push_back(static_cast<uint8_t>(ch));
+    }
   };
   // Pos:             11111111
   //        012345678901234567

@@ -49,8 +49,9 @@ int OutlierDetector::DecideOutlier(double sample) {
   constexpr double kMinTolerance = 0.1;
   // Number of standard deviations away from mean for value to become outlier.
   constexpr double kSigmaBound = 1.9;
-  if (n_ <= 1)
+  if (n_ <= 1) {
     return 0;
+  }
   double tolerance = std::max(kMinTolerance, standard_deviation_);
   double num_sigma = (sample - mean_) / tolerance;
   return num_sigma > kSigmaBound ? 1 : num_sigma < -kSigmaBound ? -1 : 0;
@@ -65,8 +66,9 @@ BinaryDataHistogram::~BinaryDataHistogram() = default;
 bool BinaryDataHistogram::Compute(ConstBufferView region) {
   DCHECK(histogram_.empty());
   // Binary data with size < 2 are invalid.
-  if (region.size() < sizeof(uint16_t))
+  if (region.size() < sizeof(uint16_t)) {
     return false;
+  }
   DCHECK_LE(region.size(),
             static_cast<size_t>(std::numeric_limits<int32_t>::max()));
 

@@ -112,20 +112,23 @@ void GetPeakMemoryMetrics(size_t* peak_virtual_memory,
     // Tokens should generally be of the form "Metric: <val> kB"
     std::vector<std::string_view> tokens = base::SplitStringPiece(
         line, " ", base::TRIM_WHITESPACE, base::SPLIT_WANT_NONEMPTY);
-    if (tokens.size() < 2)
+    if (tokens.size() < 2) {
       continue;
+    }
 
     if (tokens[0] == "VmPeak:") {
       if (base::StringToSizeT(tokens[1], peak_virtual_memory)) {
         *peak_virtual_memory *= 1024;  // in kiB
-        if (*resident_set_size_hwm)
+        if (*resident_set_size_hwm) {
           return;
+        }
       }
     } else if (tokens[0] == "VmHWM:") {
       if (base::StringToSizeT(tokens[1], resident_set_size_hwm)) {
         *resident_set_size_hwm *= 1024;  // in kiB
-        if (*peak_virtual_memory)
+        if (*peak_virtual_memory) {
           return;
+        }
       }
     }
   }
@@ -208,13 +211,15 @@ bool CheckAndGetFilePathParams(const base::CommandLine& command_line,
                                size_t expected_count,
                                std::vector<base::FilePath>* paths) {
   const base::CommandLine::StringVector& args = command_line.GetArgs();
-  if (args.size() != expected_count)
+  if (args.size() != expected_count) {
     return false;
+  }
 
   paths->clear();
   paths->reserve(args.size());
-  for (const auto& arg : args)
+  for (const auto& arg : args) {
     paths->emplace_back(arg);
+  }
   return true;
 }
 
@@ -223,8 +228,9 @@ void PrintUsage(std::ostream& err) {
   err << "Version: " << zucchini::kMajorVersion << "."
       << zucchini::kMinorVersion << std::endl;
   err << "Usage:" << std::endl;
-  for (const Command& command : kCommands)
+  for (const Command& command : kCommands) {
     err << "  zucchini " << command.usage << std::endl;
+  }
 }
 
 }  // namespace
@@ -251,8 +257,9 @@ zucchini::status::Code RunZucchiniCommand(const base::CommandLine& command_line,
     err << "Must have exactly one of:" << std::endl;
     err << "  [";
     zucchini::PrefixSep sep(", ");
-    for (const Command& command : kCommands)
+    for (const Command& command : kCommands) {
       err << sep << "-" << command.name;
+    }
     err << "]" << std::endl;
     PrintUsage(err);
     return zucchini::status::kStatusInvalidParam;

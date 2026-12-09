@@ -22,11 +22,13 @@ rva_t AddressTranslator::OffsetToRvaCache::Convert(offset_t offset) const {
     // Rely on |translator_| to handle this special case.
     return translator_->OffsetToRva(offset);
   }
-  if (cached_unit_ && cached_unit_->CoversOffset(offset))
+  if (cached_unit_ && cached_unit_->CoversOffset(offset)) {
     return cached_unit_->OffsetToRvaUnsafe(offset);
+  }
   const AddressTranslator::Unit* unit = translator_->OffsetToUnit(offset);
-  if (!unit)
+  if (!unit) {
     return kInvalidRva;
+  }
   cached_unit_ = unit;
   return unit->OffsetToRvaUnsafe(offset);
 }
@@ -38,12 +40,14 @@ AddressTranslator::RvaToOffsetCache::RvaToOffsetCache(
     : translator_(translator) {}
 
 bool AddressTranslator::RvaToOffsetCache::IsValid(rva_t rva) const {
-  if (rva == kInvalidRva)
+  if (rva == kInvalidRva) {
     return false;
+  }
   if (!cached_unit_ || !cached_unit_->CoversRva(rva)) {
     const AddressTranslator::Unit* unit = translator_->RvaToUnit(rva);
-    if (!unit)
+    if (!unit) {
       return false;
+    }
     cached_unit_ = unit;
   }
   return true;
@@ -52,8 +56,9 @@ bool AddressTranslator::RvaToOffsetCache::IsValid(rva_t rva) const {
 offset_t AddressTranslator::RvaToOffsetCache::Convert(rva_t rva) const {
   if (!cached_unit_ || !cached_unit_->CoversRva(rva)) {
     const AddressTranslator::Unit* unit = translator_->RvaToUnit(rva);
-    if (!unit)
+    if (!unit) {
       return kInvalidOffset;
+    }
     cached_unit_ = unit;
   }
   return cached_unit_->RvaToOffsetUnsafe(rva, translator_->fake_offset_begin_);
@@ -177,8 +182,9 @@ AddressTranslator::Status AddressTranslator::Initialize(
   if (units.size() > 1) {
     auto previous = units.begin();
     for (auto current = previous + 1; current != units.end(); ++current) {
-      if (previous->offset_end() > current->offset_begin)
+      if (previous->offset_end() > current->offset_begin) {
         return kErrorBadOverlap;
+      }
       previous = current;
     }
   }
@@ -196,8 +202,9 @@ AddressTranslator::Status AddressTranslator::Initialize(
   // offsets. This limits image size to one half of |kOffsetBound|, and is a
   // main drawback for the current heuristic to convert dangling RVA to fake
   // offsets.
-  if (!RangeIsBounded(offset_bound, rva_bound, kOffsetBound))
+  if (!RangeIsBounded(offset_bound, rva_bound, kOffsetBound)) {
     return kErrorFakeOffsetBeginTooLarge;
+  }
 
   // Success. Store results. |units| is currently sorted by offset, so assign.
   units_sorted_by_offset_.assign(units.begin(), units.end());
@@ -240,8 +247,9 @@ const AddressTranslator::Unit* AddressTranslator::OffsetToUnit(
   auto it = std::upper_bound(
       units_sorted_by_offset_.begin(), units_sorted_by_offset_.end(), offset,
       [](offset_t a, const Unit& b) { return a < b.offset_begin; });
-  if (it == units_sorted_by_offset_.begin())
+  if (it == units_sorted_by_offset_.begin()) {
     return nullptr;
+  }
   --it;
   return it->CoversOffset(offset) ? &(*it) : nullptr;
 }
@@ -250,8 +258,9 @@ const AddressTranslator::Unit* AddressTranslator::RvaToUnit(rva_t rva) const {
   auto it = std::upper_bound(
       units_sorted_by_rva_.begin(), units_sorted_by_rva_.end(), rva,
       [](rva_t a, const Unit& b) { return a < b.rva_begin; });
-  if (it == units_sorted_by_rva_.begin())
+  if (it == units_sorted_by_rva_.begin()) {
     return nullptr;
+  }
   --it;
   return it->CoversRva(rva) ? &(*it) : nullptr;
 }

@@ -60,8 +60,9 @@ EncodedView::value_type EncodedView::Projection(offset_t location) const {
 
 size_t EncodedView::Cardinality() const {
   size_t max_width = 0;
-  for (const auto& pool_info : pool_infos_)
+  for (const auto& pool_info : pool_infos_) {
     max_width = std::max(max_width, pool_info.bound);
+  }
   return max_width * image_index_->TypeCount() + kBaseReferenceProjection;
 }
 

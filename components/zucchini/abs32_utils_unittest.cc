@@ -325,8 +325,9 @@ TEST(Abs32UtilsTest, Win32Read64) {
 
   std::vector<Reference> refs;
   std::optional<Reference> ref;
-  for (ref = reader.GetNext(); ref.has_value(); ref = reader.GetNext())
+  for (ref = reader.GetNext(); ref.has_value(); ref = reader.GetNext()) {
     refs.push_back(ref.value());
+  }
   EXPECT_EQ(expected_refs, refs);
 }
 

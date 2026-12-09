@@ -29,8 +29,9 @@ bool ReadWin32Header(ConstBufferView image, BufferSource* source) {
   *source = BufferSource(image);
 
   // Check "MZ" magic of DOS header.
-  if (!source->CheckNextBytes({'M', 'Z'}))
+  if (!source->CheckNextBytes({'M', 'Z'})) {
     return false;
+  }
 
   const auto* dos_header = source->GetPointer<pe::ImageDOSHeader>();
   // For |e_lfanew|, reject on misalignment or overlap with DOS header.
@@ -41,8 +42,9 @@ bool ReadWin32Header(ConstBufferView image, BufferSource* source) {
   // Offset to PE header is in DOS header.
   *source = BufferSource(image, dos_header->e_lfanew);
   // Check 'PE\0\0' magic from PE header.
-  if (!source->ConsumeBytes({'P', 'E', 0, 0}))
+  if (!source->ConsumeBytes({'P', 'E', 0, 0})) {
     return false;
+  }
 
   return true;
 }
@@ -113,8 +115,9 @@ template <class TRAITS>
 std::unique_ptr<ReferenceReader> DisassemblerWin32<TRAITS>::MakeReadRelocs(
     offset_t lo,
     offset_t hi) {
-  if (!ParseAndStoreRelocBlocks())
+  if (!ParseAndStoreRelocBlocks()) {
     return std::make_unique<EmptyReferenceReader>();
+  }
 
   RelocRvaReaderWin32 reloc_rva_reader(image_, reloc_region_,
                                        reloc_block_offsets_, lo, hi);
@@ -149,8 +152,9 @@ std::unique_ptr<ReferenceReader> DisassemblerWin32<TRAITS>::MakeReadRel32(
 template <class TRAITS>
 std::unique_ptr<ReferenceWriter> DisassemblerWin32<TRAITS>::MakeWriteRelocs(
     MutableBufferView image) {
-  if (!ParseAndStoreRelocBlocks())
+  if (!ParseAndStoreRelocBlocks()) {
     return std::make_unique<EmptyReferenceWriter>();
+  }
 
   return std::make_unique<RelocWriterWin32>(Traits::kRelocType, image,
                                             reloc_region_, reloc_block_offsets_,
@@ -180,14 +184,16 @@ template <class TRAITS>
 bool DisassemblerWin32<TRAITS>::ParseHeader() {
   BufferSource source;
 
-  if (!ReadWin32Header(image_, &source))
+  if (!ReadWin32Header(image_, &source)) {
     return false;
+  }
 
   constexpr size_t kDataDirBase =
       offsetof(typename Traits::ImageOptionalHeader, data_directory);
   auto* coff_header = source.GetPointer<pe::ImageFileHeader>();
-  if (!coff_header || coff_header->size_of_optional_header < kDataDirBase)
+  if (!coff_header || coff_header->size_of_optional_header < kDataDirBase) {
     return false;
+  }
 
   // |number_of_rva_and_sizes < kImageNumberOfDirectoryEntries| is possible. So
   // in theory, GetPointer() on ImageOptionalHeader can reach EOF for a tiny PE
@@ -195,8 +201,9 @@ bool DisassemblerWin32<TRAITS>::ParseHeader() {
   // cases; and rejection is okay for corner cases (e.g., from a fuzzer).
   auto* optional_header =
       source.GetPointer<typename Traits::ImageOptionalHeader>();
-  if (!optional_header || optional_header->magic != Traits::kMagic)
+  if (!optional_header || optional_header->magic != Traits::kMagic) {
     return false;
+  }
 
   // Check |optional_header->number_of_rva_and_sizes|.
   const size_t data_dir_size =
@@ -220,8 +227,9 @@ bool DisassemblerWin32<TRAITS>::ParseHeader() {
   // |optional_header->size_of_image| is the size of the image when loaded into
   // memory, and not the actual size on disk.
   rva_t rva_bound = optional_header->size_of_image;
-  if (rva_bound >= kRvaBound)
+  if (rva_bound >= kRvaBound) {
     return false;
+  }
 
   // An exclusive upper bound of all offsets used in the image. This gets
   // updated as sections get visited.
@@ -257,8 +265,9 @@ bool DisassemblerWin32<TRAITS>::ParseHeader() {
 
     // PE sections should be sorted by RVAs. For robustness, we don't rely on
     // this, so even if unsorted we don't care. Output warning though.
-    if (prev_virtual_address > section.virtual_address)
+    if (prev_virtual_address > section.virtual_address) {
       LOG(WARNING) << "RVA anomaly found for Section " << i;
+    }
     prev_virtual_address = section.virtual_address;
 
     // Add |section| data for offset-RVA translation.
@@ -268,19 +277,23 @@ bool DisassemblerWin32<TRAITS>::ParseHeader() {
     offset_t end_offset =
         section.file_offset_of_raw_data + section.size_of_raw_data;
     offset_bound = std::max(end_offset, offset_bound);
-    if (IsWin32CodeSection<Traits>(section))
+    if (IsWin32CodeSection<Traits>(section)) {
       has_text_section = true;
+    }
   }
 
-  if (offset_bound > image_.size())
+  if (offset_bound > image_.size()) {
     return false;
-  if (!has_text_section)
+  }
+  if (!has_text_section) {
     return false;
+  }
 
   // Initialize |translator_| for offset-RVA translations. Any inconsistency
   // (e.g., 2 offsets correspond to the same RVA) would invalidate the PE file.
-  if (translator_.Initialize(std::move(units)) != AddressTranslator::kSuccess)
+  if (translator_.Initialize(std::move(units)) != AddressTranslator::kSuccess) {
     return false;
+  }
 
   // Resize |image_| to include only contents claimed by sections. Note that
   // this may miss digital signatures at end of PE files, but for patching this
@@ -292,8 +305,9 @@ bool DisassemblerWin32<TRAITS>::ParseHeader() {
 
 template <class TRAITS>
 bool DisassemblerWin32<TRAITS>::ParseAndStoreRelocBlocks() {
-  if (has_parsed_relocs_)
+  if (has_parsed_relocs_) {
     return reloc_region_.lo() != kInvalidOffset;
+  }
 
   has_parsed_relocs_ = true;
   DCHECK(reloc_block_offsets_.empty());
@@ -304,8 +318,9 @@ bool DisassemblerWin32<TRAITS>::ParseAndStoreRelocBlocks() {
   const BufferRegion temp_reloc_region = {relocs_offset, relocs_size};
 
   // Reject bogus relocs. It's possible to have no reloc, so this is non-fatal!
-  if (relocs_offset == kInvalidOffset || !image_.covers(temp_reloc_region))
+  if (relocs_offset == kInvalidOffset || !image_.covers(temp_reloc_region)) {
     return false;
+  }
 
   // Precompute offsets of all reloc blocks.
   if (!RelocRvaReaderWin32::FindRelocBlocks(image_, temp_reloc_region,
@@ -319,14 +334,16 @@ bool DisassemblerWin32<TRAITS>::ParseAndStoreRelocBlocks() {
 
 template <class TRAITS>
 bool DisassemblerWin32<TRAITS>::ParseAndStoreAbs32() {
-  if (has_parsed_abs32_)
+  if (has_parsed_abs32_) {
     return true;
+  }
   has_parsed_abs32_ = true;
 
   // Read reloc targets as preliminary abs32 locations.
   std::unique_ptr<ReferenceReader> relocs = MakeReadRelocs(0, offset_t(size()));
-  for (auto ref = relocs->GetNext(); ref.has_value(); ref = relocs->GetNext())
+  for (auto ref = relocs->GetNext(); ref.has_value(); ref = relocs->GetNext()) {
     abs32_locations_.push_back(ref->target);
+  }
 
   std::sort(abs32_locations_.begin(), abs32_locations_.end());
 
@@ -350,8 +367,9 @@ bool DisassemblerWin32<TRAITS>::ParseAndStoreAbs32() {
 
 template <class TRAITS>
 bool DisassemblerWin32<TRAITS>::ParseAndStoreRel32() {
-  if (has_parsed_rel32_)
+  if (has_parsed_rel32_) {
     return true;
+  }
   has_parsed_rel32_ = true;
 
   ParseAndStoreAbs32();
@@ -359,8 +377,9 @@ bool DisassemblerWin32<TRAITS>::ParseAndStoreRel32() {
   AddressTranslator::RvaToOffsetCache target_rva_checker(translator_);
 
   for (const pe::ImageSectionHeader& section : sections_) {
-    if (!IsWin32CodeSection<Traits>(section))
+    if (!IsWin32CodeSection<Traits>(section)) {
       continue;
+    }
 
     rva_t start_rva = section.virtual_address;
     rva_t end_rva = start_rva + section.virtual_size;

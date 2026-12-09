@@ -66,27 +66,31 @@ int JudgeSection(size_t image_size, const typename TRAITS::Elf_Shdr* section) {
   // Examine RVA range: Reject if numerical overflow may happen.
   if (!BufferRegion{static_cast<size_t>(section->sh_addr),
                     static_cast<size_t>(section->sh_size)}
-           .FitsIn(kSizeBound))
+           .FitsIn(kSizeBound)) {
     return SECTION_IS_MALFORMED;
+  }
 
   // Examine offset range: If section takes up |image| data then be stricter.
   size_t offset_bound =
       (section->sh_type == elf::SHT_NOBITS) ? kSizeBound : image_size;
   if (!BufferRegion{static_cast<size_t>(section->sh_offset),
                     static_cast<size_t>(section->sh_size)}
-           .FitsIn(offset_bound))
+           .FitsIn(offset_bound)) {
     return SECTION_IS_MALFORMED;
+  }
 
   // Empty sections don't contribute to offset-RVA mapping. For consistency, it
   // should also not affect |offset_bounds|.
-  if (section->sh_size == 0)
+  if (section->sh_size == 0) {
     return SECTION_IS_USELESS;
+  }
 
   // Sections with |sh_addr == 0| are ignored because these tend to duplicates
   // (can cause problems for lookup) and uninteresting. For consistency, it
   // should also not affect |offset_bounds|.
-  if (section->sh_addr == 0)
+  if (section->sh_addr == 0) {
     return SECTION_IS_USELESS;
+  }
 
   if (section->sh_type == elf::SHT_NOBITS) {
     // Special case for .bss sections with |sh_offset == 0| (seen in .odex),
@@ -97,8 +101,9 @@ int JudgeSection(size_t image_size, const typename TRAITS::Elf_Shdr* section) {
 
     // Special case for .tbss sections: These should be ignored because they may
     // have offset-RVA map that don't match other sections.
-    if (section->sh_flags & elf::SHF_TLS)
+    if (section->sh_flags & elf::SHF_TLS) {
       return SECTION_IS_USELESS;
+    }
 
     // Section is useful for offset-RVA translation, but does not affect
     // |offset_bounds| since it can have large virtual size (e.g., .bss).
@@ -118,8 +123,9 @@ bool IsRelocSection(const typename TRAITS::Elf_Shdr& section) {
     // Also validate |section.sh_entsize|, which gets used later.
     return section.sh_entsize == sizeof(typename TRAITS::Elf_Rel);
   }
-  if (section.sh_type == elf::SHT_RELA)
+  if (section.sh_type == elf::SHT_RELA) {
     return section.sh_entsize == sizeof(typename TRAITS::Elf_Rela);
+  }
   return false;
 }
 
@@ -186,30 +192,38 @@ bool DisassemblerElf<TRAITS>::QuickDetect(ConstBufferView image) {
 
   // Do not consume the bytes for the magic value, as they are part of the
   // header.
-  if (!source.CheckNextBytes({0x7F, 'E', 'L', 'F'}))
+  if (!source.CheckNextBytes({0x7F, 'E', 'L', 'F'})) {
     return false;
+  }
 
   auto* header = source.GetPointer<typename Traits::Elf_Ehdr>();
-  if (!header)
+  if (!header) {
     return false;
+  }
 
-  if (header->e_ident[elf::EI_CLASS] != Traits::kIdentificationClass)
+  if (header->e_ident[elf::EI_CLASS] != Traits::kIdentificationClass) {
     return false;
+  }
 
-  if (header->e_ident[elf::EI_DATA] != 1)  // Only ELFDATA2LSB is supported.
+  if (header->e_ident[elf::EI_DATA] != 1) {  // Only ELFDATA2LSB is supported.
     return false;
+  }
 
-  if (header->e_type != elf::ET_EXEC && header->e_type != elf::ET_DYN)
+  if (header->e_type != elf::ET_EXEC && header->e_type != elf::ET_DYN) {
     return false;
+  }
 
-  if (header->e_version != 1 || header->e_ident[elf::EI_VERSION] != 1)
+  if (header->e_version != 1 || header->e_ident[elf::EI_VERSION] != 1) {
     return false;
+  }
 
-  if (header->e_machine != supported_architecture())
+  if (header->e_machine != supported_architecture()) {
     return false;
+  }
 
-  if (header->e_shentsize != sizeof(typename Traits::Elf_Shdr))
+  if (header->e_shentsize != sizeof(typename Traits::Elf_Shdr)) {
     return false;
+  }
 
   return true;
 }
@@ -245,8 +259,9 @@ std::unique_ptr<ReferenceReader> DisassemblerElf<TRAITS>::MakeReadRelocs(
   DCHECK_LE(hi, image_.size());
 
   ParseAndStoreInterestingSectionHeaders();
-  if (reloc_section_dims_.empty())
+  if (reloc_section_dims_.empty()) {
     return std::make_unique<EmptyReferenceReader>();
+  }
 
   return std::make_unique<RelocReaderElf>(
       image_, Traits::kBitness, reloc_section_dims_,
@@ -263,12 +278,14 @@ template <class TRAITS>
 bool DisassemblerElf<TRAITS>::ParseHeader() {
   BufferSource source(image_);
   // Ensure any offsets will fit within the |image_|'s bounds.
-  if (!base::IsValueInRangeForNumericType<offset_t>(image_.size()))
+  if (!base::IsValueInRangeForNumericType<offset_t>(image_.size())) {
     return false;
+  }
 
   // Ensures |header_| is valid later on.
-  if (!QuickDetect(image_))
+  if (!QuickDetect(image_)) {
     return false;
+  }
 
   header_ = source.GetPointer<typename Traits::Elf_Ehdr>();
 
@@ -330,8 +347,9 @@ bool DisassemblerElf<TRAITS>::ParseHeader() {
   for (const typename Traits::Elf_Shdr& section : sections_) {
     int judgement = JudgeSection<Traits>(image_.size(), &section);
     section_judgements_.push_back(judgement);
-    if ((judgement & SECTION_BIT_SAFE) == 0)
+    if ((judgement & SECTION_BIT_SAFE) == 0) {
       return false;
+    }
 
     uint32_t sh_size = base::checked_cast<uint32_t>(section.sh_size);
     offset_t sh_offset = base::checked_cast<offset_t>(section.sh_offset);
@@ -348,8 +366,9 @@ bool DisassemblerElf<TRAITS>::ParseHeader() {
 
   // Initialize |translator_| for offset-RVA translations. Any inconsistency
   // (e.g., 2 offsets correspond to the same RVA) would invalidate the ELF file.
-  if (translator_.Initialize(std::move(units)) != AddressTranslator::kSuccess)
+  if (translator_.Initialize(std::move(units)) != AddressTranslator::kSuccess) {
     return false;
+  }
 
   DCHECK_LE(offset_bound, image_.size());
   image_.shrink(offset_bound);
@@ -397,8 +416,9 @@ void DisassemblerElf<TRAITS>::ParseAndStoreAbs32() {
 
   // Read reloc targets to get preliminary abs32 locations.
   std::unique_ptr<ReferenceReader> relocs = MakeReadRelocs(0, offset_t(size()));
-  for (auto ref = relocs->GetNext(); ref.has_value(); ref = relocs->GetNext())
+  for (auto ref = relocs->GetNext(); ref.has_value(); ref = relocs->GetNext()) {
     abs32_locations_.push_back(ref->target);
+  }
 
   std::sort(abs32_locations_.begin(), abs32_locations_.end());
 
@@ -428,8 +448,9 @@ void DisassemblerElf<TRAITS>::ParseAndStoreRel32() {
   has_parsed_rel32_ = true;
   ParseAndStoreAbs32();
 
-  for (const typename Traits::Elf_Shdr* section : exec_headers_)
+  for (const typename Traits::Elf_Shdr* section : exec_headers_) {
     ParseExecSection(*section);
+  }
   PostProcessRel32();
 }
 
@@ -723,8 +744,9 @@ DisassemblerElfAArch32::MakeRel32Finder(
 bool DisassemblerElfAArch32::IsExecSectionThumb2(
     const typename Traits::Elf_Shdr& section) const {
   // ARM mode requires 4-byte alignment.
-  if (section.sh_addr % 4 != 0 || section.sh_size % 4 != 0)
+  if (section.sh_addr % 4 != 0 || section.sh_size % 4 != 0) {
     return true;
+  }
   const uint8_t* first = UNSAFE_TODO(image_.begin() + section.sh_offset);
   const uint8_t* end = UNSAFE_TODO(first + section.sh_size);
   // Each instruction in 32-bit ARM (little-endian) looks like
@@ -737,8 +759,9 @@ bool DisassemblerElfAArch32::IsExecSectionThumb2(
   for (const uint8_t* cur = first; cur < end; UNSAFE_TODO(cur += 4)) {
     // |cur[3]| is within bounds because |end - cur| is a multiple of 4.
     uint8_t maybe_cond = UNSAFE_TODO(cur[3]) & 0xF0;
-    if (maybe_cond == 0xE0)
+    if (maybe_cond == 0xE0) {
       ++num;
+    }
     ++den;
   }
 

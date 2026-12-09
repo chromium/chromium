@@ -74,10 +74,12 @@ void WriteReferences(MutableBufferView image,
     ReferenceKey key = {
         static_cast<DisassemblerZtf::ReferencePool>(group.pool_tag().value()),
         static_cast<DisassemblerZtf::ReferenceType>(group.type_tag().value())};
-    if (!refs_to_write.count(key))
+    if (!refs_to_write.count(key)) {
       continue;
-    for (const auto& ref : refs_to_write.at(key))
+    }
+    for (const auto& ref : refs_to_write.at(key)) {
       writer->PutNext(ref);
+    }
   }
 }
 

@@ -43,8 +43,9 @@ bool ImageIndex::IsToken(offset_t location) const {
   TypeTag type = LookupType(location);
 
   // |location| points into raw data.
-  if (type == kNoTypeTag)
+  if (type == kNoTypeTag) {
     return true;
+  }
 
   // |location| points into a Reference.
   Reference reference = refs(type).at(location);

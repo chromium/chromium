@@ -31,8 +31,9 @@ struct Environment {
 // Entry point for LibFuzzer.
 extern "C" int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size) {
   static Environment env;
-  if (!size)
+  if (!size) {
     return 0;
+  }
   // Prepare data.
   std::vector<uint8_t> mutable_data(data, UNSAFE_TODO(data + size));
   zucchini::ConstBufferView image(mutable_data.data(), mutable_data.size());
@@ -48,8 +49,9 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size) {
 
   auto disassembler_win32x64 =
       zucchini::Disassembler::Make<zucchini::DisassemblerWin32X64>(image);
-  if (disassembler_win32x64)
+  if (disassembler_win32x64) {
     zucchini::ReadAndWriteReferences(std::move(disassembler_win32x64),
                                      &mutable_data);
+  }
   return 0;
 }

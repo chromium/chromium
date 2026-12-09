@@ -17,8 +17,9 @@ namespace zucchini {
 TEST(OutlierDetectorTest, Basic) {
   auto make_detector = [](const std::vector<double>& values) {
     auto detector = std::make_unique<OutlierDetector>();
-    for (double v : values)
+    for (double v : values) {
       detector->Add(v);
+    }
     detector->Prepare();
     return detector;
   };
@@ -115,8 +116,9 @@ TEST(BinaryDataHistogramTest, Basic) {
     // Symmetry.
     EXPECT_EQ(score, prefix_histograms[n].Distance(prefix_histograms[i]));
     // Distance should decrease as prefix gets nearer to full data.
-    if (prev_prefix_score != kUninitScore)
+    if (prev_prefix_score != kUninitScore) {
       EXPECT_LT(score, prev_prefix_score);
+    }
     prev_prefix_score = score;
   }
 
@@ -129,8 +131,9 @@ TEST(BinaryDataHistogramTest, Basic) {
     // Symmetry.
     EXPECT_EQ(score, suffix_histograms[0].Distance(suffix_histograms[i]));
     // Distance should increase as suffix gets farther from full data.
-    if (prev_suffix_score != kUninitScore)
+    if (prev_suffix_score != kUninitScore) {
       EXPECT_GT(score, prev_suffix_score);
+    }
     prev_suffix_score = score;
   }
 }

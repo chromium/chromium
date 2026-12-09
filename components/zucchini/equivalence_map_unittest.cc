@@ -296,8 +296,9 @@ TEST(EquivalenceMapTest, PruneEquivalencesAndSortBySource) {
             PruneEquivalencesAndSortBySourceTest([] {
               std::deque<Equivalence> equivalenses;
               equivalenses.push_back({0, 10, +300000});
-              for (offset_t i = 0; i < 100000; ++i)
+              for (offset_t i = 0; i < 100000; ++i) {
                 equivalenses.push_back({200000 + i, 20, +200000 - 2 * i});
+              }
               equivalenses.push_back({300000, 30, +300000});
               return equivalenses;
             }()));
@@ -450,10 +451,11 @@ TEST(EquivalenceMapTest, ExtendedForwardProjectEncoding) {
     offset_t cur_new_offset = 0;
     char state = ')';  // ')' = increase offset, '(' = stay.
     for (char ch : new_spec) {
-      if (ch == '(' || ch == ')')
+      if (ch == '(' || ch == ')') {
         state = ch;
-      else
+      } else {
         expected[ch].push_back(cur_new_offset);
+      }
       cur_new_offset += (state == ')') ? 1 : 0;
     }
     const size_t new_size = cur_new_offset;
@@ -473,8 +475,9 @@ TEST(EquivalenceMapTest, ExtendedForwardProjectEncoding) {
         ASSERT_FALSE(q.empty());
         EXPECT_EQ(q.front(), new_offset) << "in case " << case_no;
         q.pop_front();
-        if (q.empty())
+        if (q.empty()) {
           expected.erase(ch);
+        }
       }
     }
     // Clear useless '.', and ensure everything is consumed.

@@ -22,8 +22,9 @@ struct Environment {
 
 extern "C" int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size) {
   static Environment env;
-  if (!size)
+  if (!size) {
     return 0;
+  }
   // Prepare data.
   std::vector<uint8_t> mutable_data(data, UNSAFE_TODO(data + size));
   zucchini::ConstBufferView image(mutable_data.data(), mutable_data.size());
@@ -31,8 +32,9 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size) {
   // Create disassembler. Early exit on failure.
   auto disassembler_dex =
       zucchini::Disassembler::Make<zucchini::DisassemblerDex>(image);
-  if (!disassembler_dex)
+  if (!disassembler_dex) {
     return 0;
+  }
   CHECK_LE(disassembler_dex->size(), image.size());
   zucchini::MutableBufferView mutable_image(mutable_data.data(),
                                             disassembler_dex->size());
@@ -48,8 +50,9 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size) {
     }
     reader.reset();
     auto writer = group.GetWriter(mutable_image, disassembler_dex.get());
-    for (const auto& ref : references)
+    for (const auto& ref : references) {
       writer->PutNext(ref);
+    }
     references.clear();
   }
   return 0;

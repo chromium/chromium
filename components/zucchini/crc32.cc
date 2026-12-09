@@ -16,8 +16,9 @@ std::array<uint32_t, 256> MakeCrc32Table() {
   std::array<uint32_t, 256> crc32Table;
   for (uint32_t i = 0; i < 256; ++i) {
     uint32_t r = i;
-    for (int j = 0; j < 8; ++j)
+    for (int j = 0; j < 8; ++j) {
       r = (r >> 1) ^ (kCrc32Poly & ~((r & 1) - 1));
+    }
     crc32Table[i] = r;
   }
   return crc32Table;

@@ -563,15 +563,17 @@ TEST(AddressTranslatorTest, RvaToOffsetCache_IsValid) {
 
   EXPECT_FALSE(rva_checker.IsValid(kInvalidRva));
 
-  for (int i = 0; i < 0x28; ++i)
+  for (int i = 0; i < 0x28; ++i) {
     EXPECT_TRUE(rva_checker.IsValid(0x1A00 + i));
+  }
   EXPECT_FALSE(rva_checker.IsValid(0x1A00 + 0x28));
   EXPECT_FALSE(rva_checker.IsValid(0x1A00 + 0x29));
   EXPECT_FALSE(rva_checker.IsValid(0x1A00 - 1));
   EXPECT_FALSE(rva_checker.IsValid(0x1A00 - 2));
 
-  for (int i = 0; i < 0x30; ++i)
+  for (int i = 0; i < 0x30; ++i) {
     EXPECT_TRUE(rva_checker.IsValid(0x3A00 + i));
+  }
   EXPECT_FALSE(rva_checker.IsValid(0x3A00 + 0x30));
   EXPECT_FALSE(rva_checker.IsValid(0x3A00 + 0x31));
   EXPECT_FALSE(rva_checker.IsValid(0x3A00 - 1));

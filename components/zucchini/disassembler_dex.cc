@@ -163,13 +163,15 @@ class CodeItemParser {
   // }
   offset_t GetNext() {
     // Read header CodeItem.
-    if (!source_.AlignOn(image_, 4U))
+    if (!source_.AlignOn(image_, 4U)) {
       return kInvalidOffset;
+    }
     const offset_t code_item_offset =
         base::checked_cast<offset_t>(source_.begin() - image_.begin());
     const auto* code_item = source_.GetPointer<const dex::CodeItem>();
-    if (!code_item)
+    if (!code_item) {
       return kInvalidOffset;
+    }
     DCHECK(Is32BitAligned(code_item_offset));
 
     // TODO(huangs): Fail if |code_item->insns_size == 0| (Constraint A1).
@@ -182,8 +184,9 @@ class CodeItemParser {
       return kInvalidOffset;
     }
     // Skip padding if present.
-    if (code_item->tries_size > 0 && !source_.AlignOn(image_, 4U))
+    if (code_item->tries_size > 0 && !source_.AlignOn(image_, 4U)) {
       return kInvalidOffset;
+    }
 
     // Skip tries[] and handlers_group to arrive at the next code item. Parsing
     // is nontrivial due to use of uleb128 / sleb128.
@@ -195,17 +198,20 @@ class CodeItemParser {
 
       // Skip handlers_group.
       uint32_t handlers_size = 0;
-      if (!source_.GetUleb128(&handlers_size))
+      if (!source_.GetUleb128(&handlers_size)) {
         return kInvalidOffset;
+      }
       // Sanity check to quickly reject excessively large |handlers_size|.
-      if (source_.Remaining() < static_cast<size_type>(handlers_size))
+      if (source_.Remaining() < static_cast<size_type>(handlers_size)) {
         return kInvalidOffset;
+      }
 
       // Skip (encoded_catch_handler) handlers_list[].
       for (uint32_t k = 0; k < handlers_size; ++k) {
         int32_t encoded_catch_handler_size = 0;
-        if (!source_.GetSleb128(&encoded_catch_handler_size))
+        if (!source_.GetSleb128(&encoded_catch_handler_size)) {
           return kInvalidOffset;
+        }
         const uint32_t abs_size =
             base::SafeUnsignedAbs(encoded_catch_handler_size);
         if (source_.Remaining() < static_cast<size_type>(abs_size)) {
@@ -213,13 +219,15 @@ class CodeItemParser {
         }
         // Skip (encoded_type_addr_pair) handlers[].
         for (uint32_t j = 0; j < abs_size; ++j) {
-          if (!source_.SkipLeb128() || !source_.SkipLeb128())
+          if (!source_.SkipLeb128() || !source_.SkipLeb128()) {
             return kInvalidOffset;
+          }
         }
         // Skip catch_all_addr.
         if (encoded_catch_handler_size <= 0) {
-          if (!source_.SkipLeb128())
+          if (!source_.SkipLeb128()) {
             return kInvalidOffset;
+          }
         }
       }
     }
@@ -293,8 +301,9 @@ class InstructionParser {
   // value() and returns true. Otherwise (done or found error) returns false.
   bool ReadNext() {
     // Do not scan past payload boundary.
-    if (insns_.begin() >= payload_boundary_)
+    if (insns_.begin() >= payload_boundary_) {
       return false;
+    }
 
     const offset_t instr_offset =
         base::checked_cast<offset_t>(insns_.begin() - image_begin_);
@@ -310,8 +319,9 @@ class InstructionParser {
 
     const int instr_length_units = instr->layout;
     const size_t instr_length_bytes = instr_length_units * kInstrUnitSize;
-    if (insns_.size() < instr_length_bytes)
+    if (insns_.size() < instr_length_bytes) {
       return false;
+    }
 
     // Handle instructions with variable-length data payload (31t).
     if (instr->opcode == 0x26 ||  // fill-array-data
@@ -388,8 +398,9 @@ class InstructionReferenceReader : public ReferenceReader {
       return test_offset < code_item_offset;
     };
     cur_it_ = std::upper_bound(begin_it, end_it_, lo_, comp);
-    if (cur_it_ != begin_it)
+    if (cur_it_ != begin_it) {
       --cur_it_;
+    }
     parser_ = InstructionParser(image_, *cur_it_);
   }
   InstructionReferenceReader(const InstructionReferenceReader&) = delete;
@@ -402,25 +413,30 @@ class InstructionReferenceReader : public ReferenceReader {
       while (parser_.ReadNext()) {
         const auto& v = parser_.value();
         DCHECK_NE(v.instr, nullptr);
-        if (v.instr_offset >= hi_)
+        if (v.instr_offset >= hi_) {
           return std::nullopt;
+        }
         const offset_t location = filter_.Run(v);
-        if (location == kInvalidOffset || location < lo_)
+        if (location == kInvalidOffset || location < lo_) {
           continue;
+        }
         // The general check is |location + reference_width > hi_|. However, by
         // assumption |hi_| and |lo_| do not straddle the body of a Reference.
         // So |reference_width| is unneeded.
-        if (location >= hi_)
+        if (location >= hi_) {
           return std::nullopt;
+        }
         offset_t target = mapper_.Run(location);
-        if (target != kInvalidOffset)
+        if (target != kInvalidOffset) {
           return Reference{location, target};
-        else
+        } else {
           LOG(WARNING) << "Invalid target at " << AsHex<8>(location) << ".";
+        }
       }
       ++cur_it_;
-      if (cur_it_ == end_it_)
+      if (cur_it_ == end_it_) {
         return std::nullopt;
+      }
       parser_ = InstructionParser(image_, *cur_it_);
     }
   }
@@ -479,8 +495,9 @@ class ItemReferenceReader : public ReferenceReader {
     } else if (lo < OffsetOfIndex(num_items_)) {
       cur_idx_ = (lo - item_base_offset_) / item_size_;
       // Fine-tune: Advance if |lo| lies beyond the MVI.
-      if (lo > OffsetOfIndex(cur_idx_) + rel_location_)
+      if (lo > OffsetOfIndex(cur_idx_) + rel_location_) {
         ++cur_idx_;
+      }
     } else {
       cur_idx_ = num_items_;
     }
@@ -496,8 +513,9 @@ class ItemReferenceReader : public ReferenceReader {
       // The general check is |location + reference_width > hi_|. However, by
       // assumption |hi_| and |lo_| do not straddle the body of a Reference. So
       // |reference_width| is unneeded.
-      if (location >= hi_)
+      if (location >= hi_) {
         break;
+      }
 
       // |location == item_offset + mapper_input_delta_| in the majority of
       // cases. The exception is when |mapper_| wants an item aligned location
@@ -556,20 +574,24 @@ bool ParseItemOffsets(ConstBufferView image,
                       size_t item_width,
                       std::vector<offset_t>* item_offsets) {
   // Sanity check: |image| should at least fit |map_item.size| copies of "N".
-  if (!image.covers_array(map_item.offset, map_item.size, sizeof(uint32_t)))
+  if (!image.covers_array(map_item.offset, map_item.size, sizeof(uint32_t))) {
     return false;
+  }
   BufferSource source(image, map_item.offset);
   item_offsets->clear();
   for (uint32_t i = 0; i < map_item.size; ++i) {
-    if (!source.AlignOn(image, 4U))
+    if (!source.AlignOn(image, 4U)) {
       return false;
+    }
     uint32_t unsafe_size;
-    if (!source.GetValue<uint32_t>(&unsafe_size))
+    if (!source.GetValue<uint32_t>(&unsafe_size)) {
       return false;
+    }
     DCHECK(Is32BitAligned(
         base::checked_cast<offset_t>(source.begin() - image.begin())));
-    if (!source.covers_array(0, unsafe_size, item_width))
+    if (!source.covers_array(0, unsafe_size, item_width)) {
       return false;
+    }
     for (uint32_t j = 0; j < unsafe_size; ++j) {
       item_offsets->push_back(
           base::checked_cast<offset_t>(source.begin() - image.begin()));
@@ -615,8 +637,9 @@ bool ParseAnnotationsDirectoryItems(
                                      std::vector<offset_t>* item_offsets) {
     DCHECK(Is32BitAligned(
         base::checked_cast<offset_t>(source.begin() - image.begin())));
-    if (!source.covers_array(0, unsafe_size, item_width))
+    if (!source.covers_array(0, unsafe_size, item_width)) {
       return false;
+    }
     item_offsets->reserve(item_offsets->size() + unsafe_size);
     for (uint32_t i = 0; i < unsafe_size; ++i) {
       item_offsets->push_back(
@@ -631,14 +654,16 @@ bool ParseAnnotationsDirectoryItems(
   annotations_directory_item_offsets->reserve(
       annotations_directory_map_item.size);
   for (uint32_t i = 0; i < annotations_directory_map_item.size; ++i) {
-    if (!source.AlignOn(image, 4U))
+    if (!source.AlignOn(image, 4U)) {
       return false;
+    }
     // Parse header.
     annotations_directory_item_offsets->push_back(
         base::checked_cast<offset_t>(source.begin() - image.begin()));
     dex::AnnotationsDirectoryItem unsafe_annotations_directory_item;
-    if (!source.GetValue(&unsafe_annotations_directory_item))
+    if (!source.GetValue(&unsafe_annotations_directory_item)) {
       return false;
+    }
     // Parse sublists.
     if (!(parse_list(unsafe_annotations_directory_item.fields_size,
                      sizeof(dex::FieldAnnotation), field_annotation_offsets) &&
@@ -679,8 +704,10 @@ class CachedItemListReferenceReader : public ReferenceReader {
     cur_it_ = std::upper_bound(item_offsets.cbegin(), item_offsets.cend(), lo);
     // Adding |rel_location_| is necessary as references can be offset from the
     // start of the item.
-    if (cur_it_ != item_offsets.begin() && *(cur_it_ - 1) + rel_location_ >= lo)
+    if (cur_it_ != item_offsets.begin() &&
+        *(cur_it_ - 1) + rel_location_ >= lo) {
       --cur_it_;
+    }
   }
   CachedItemListReferenceReader(const CachedItemListReferenceReader&) = delete;
   CachedItemListReferenceReader& operator=(
@@ -690,8 +717,9 @@ class CachedItemListReferenceReader : public ReferenceReader {
   std::optional<Reference> GetNext() override {
     while (cur_it_ < end_it_) {
       const offset_t location = *cur_it_ + rel_location_;
-      if (location >= hi_)  // Check is simplified by atomicity assumption.
+      if (location >= hi_) {  // Check is simplified by atomicity assumption.
         break;
+      }
       const offset_t target = mapper_.Run(location);
       if (target == kInvalidOffset) {
         LOG(WARNING) << "Invalid item target at " << AsHex<8>(location) << ".";
@@ -701,8 +729,9 @@ class CachedItemListReferenceReader : public ReferenceReader {
 
       // kDexSentinelOffset is a sentinel for;
       // - AnnotationsDirectoryItem: class_annotations_off
-      if (target == kDexSentinelOffset)
+      if (target == kDexSentinelOffset) {
         continue;
+      }
       return Reference{location, target};
     }
     return std::nullopt;
@@ -732,10 +761,12 @@ static offset_t ReadTargetIndex(ConstBufferView image,
   const offset_t unsafe_idx = image.read<INT>(location);
   // kDexSentinalIndexAsOffset (0xFFFFFFFF) is a sentinel for
   // - ClassDefItem: superclass_idx, source_file_idx.
-  if (unsafe_idx == kDexSentinelIndexAsOffset)
+  if (unsafe_idx == kDexSentinelIndexAsOffset) {
     return unsafe_idx;
-  if (unsafe_idx >= target_map_item.size)
+  }
+  if (unsafe_idx >= target_map_item.size) {
     return kInvalidOffset;
+  }
   return target_map_item.offset +
          base::checked_cast<offset_t>(unsafe_idx * target_item_size);
 }
@@ -797,13 +828,15 @@ static offset_t ReadTargetOffset32(ConstBufferView image, offset_t location) {
       static_cast<offset_t>(image.read<uint32_t>(location));
   // Skip and don't validate kDexSentinelOffset as it is indicative of an
   // empty reference.
-  if (unsafe_target == kDexSentinelOffset)
+  if (unsafe_target == kDexSentinelOffset) {
     return unsafe_target;
+  }
 
   // TODO(huangs): Check that |unsafe_target| is within the correct data
   // section.
-  if (unsafe_target >= image.size())
+  if (unsafe_target >= image.size()) {
     return kInvalidOffset;
+  }
   return unsafe_target;
 }
 
@@ -864,8 +897,9 @@ bool ReadDexHeader(ConstBufferView image, ReadDexHeaderResults* opt_results) {
   // This part needs to be fairly efficient since it may be called many times.
   BufferSource source(image);
   const dex::HeaderItem* header = source.GetPointer<dex::HeaderItem>();
-  if (!header)
+  if (!header) {
     return false;
+  }
   if (header->magic[0] != 'd' || header->magic[1] != 'e' ||
       header->magic[2] != 'x' || header->magic[3] != '\n' ||
       header->magic[7] != '\0') {
@@ -893,8 +927,9 @@ bool ReadDexHeader(ConstBufferView image, ReadDexHeaderResults* opt_results) {
     return false;
   }
 
-  if (opt_results)
+  if (opt_results) {
     *opt_results = {source, header, dex_version};
+  }
   return true;
 }
 
@@ -1810,8 +1845,9 @@ bool DisassemblerDex::Parse(ConstBufferView image) {
 
 bool DisassemblerDex::ParseHeader() {
   ReadDexHeaderResults results;
-  if (!ReadDexHeader(image_, &results))
+  if (!ReadDexHeader(image_, &results)) {
     return false;
+  }
 
   header_ = results.header;
   dex_version_ = results.dex_version;
@@ -1828,8 +1864,9 @@ bool DisassemblerDex::ParseHeader() {
       "MapList size error.");
   source = BufferSource(image_, header_->map_off);
   decltype(dex::MapList::size) list_size = 0;
-  if (!source.GetValue(&list_size) || list_size > dex::kMaxItemListSize)
+  if (!source.GetValue(&list_size) || list_size > dex::kMaxItemListSize) {
     return false;
+  }
   auto item_list = source.GetArray<dex::MapItem>(list_size);
   if (item_list.empty()) {
     return false;
@@ -1924,13 +1961,15 @@ bool DisassemblerDex::ParseHeader() {
     return false;
   }
   CodeItemParser code_item_parser(image_);
-  if (!code_item_parser.Init(code_map_item_))
+  if (!code_item_parser.Init(code_map_item_)) {
     return false;
+  }
   code_item_offsets_.resize(code_map_item_.size);
   for (size_t i = 0; i < code_map_item_.size; ++i) {
     const offset_t code_item_offset = code_item_parser.GetNext();
-    if (code_item_offset == kInvalidOffset)
+    if (code_item_offset == kInvalidOffset) {
       return false;
+    }
     code_item_offsets_[i] = code_item_offset;
   }
   // DEX files are required to have parsable code items.

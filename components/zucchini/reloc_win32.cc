@@ -39,8 +39,10 @@ bool RelocRvaReaderWin32::FindRelocBlocks(
         base::checked_cast<offset_t>(reloc_data.begin() - image.begin()));
     auto size = reloc_data.read<pe::RelocHeader>(0).size;
     // |size| must be aligned to 4-bytes.
-    if (size < sizeof(pe::RelocHeader) || size % 4 || size > reloc_data.size())
+    if (size < sizeof(pe::RelocHeader) || size % 4 ||
+        size > reloc_data.size()) {
       return false;
+    }
     reloc_data.remove_prefix(size);
   }
   return reloc_data.empty();  // Fail if trailing data exist.
@@ -60,8 +62,9 @@ RelocRvaReaderWin32::RelocRvaReaderWin32(
 
   // By default, get GetNext() to produce empty output.
   cur_reloc_units_ = BufferSource(end_it_, 0);
-  if (reloc_block_offsets.empty())
+  if (reloc_block_offsets.empty()) {
     return;
+  }
 
   // Find the block that contains |lo|.
   auto block_it = std::upper_bound(reloc_block_offsets.begin(),
@@ -93,11 +96,13 @@ RelocRvaReaderWin32::~RelocRvaReaderWin32() = default;
 std::optional<RelocUnitWin32> RelocRvaReaderWin32::GetNext() {
   // "Outer loop" to find non-empty reloc block.
   while (cur_reloc_units_.Remaining() < kRelocUnitSize) {
-    if (!LoadRelocBlock(cur_reloc_units_.end()))
+    if (!LoadRelocBlock(cur_reloc_units_.end())) {
       return std::nullopt;
+    }
   }
-  if (end_it_ - cur_reloc_units_.begin() < kRelocUnitSize)
+  if (end_it_ - cur_reloc_units_.begin() < kRelocUnitSize) {
     return std::nullopt;
+  }
   // "Inner loop" to extract single reloc unit.
   offset_t location =
       base::checked_cast<offset_t>(cur_reloc_units_.begin() - image_.begin());
@@ -127,10 +132,12 @@ bool RelocRvaReaderWin32::LoadRelocBlock(
   const auto& header = header_buf.read<pe::RelocHeader>(0);
   rva_hi_bits_ = header.rva_hi;
   uint32_t block_size = header.size;
-  if (block_size < sizeof(pe::RelocHeader))
+  if (block_size < sizeof(pe::RelocHeader)) {
     return false;
-  if ((block_size - sizeof(pe::RelocHeader)) % kRelocUnitSize != 0)
+  }
+  if ((block_size - sizeof(pe::RelocHeader)) % kRelocUnitSize != 0) {
     return false;
+  }
   cur_reloc_units_ = BufferSource(block_begin, block_size);
   cur_reloc_units_.Skip(sizeof(pe::RelocHeader));  // Always succeeds.
   return true;
@@ -153,14 +160,17 @@ RelocReaderWin32::~RelocReaderWin32() = default;
 std::optional<Reference> RelocReaderWin32::GetNext() {
   for (std::optional<RelocUnitWin32> unit = reloc_rva_reader_.GetNext();
        unit.has_value(); unit = reloc_rva_reader_.GetNext()) {
-    if (unit->type != reloc_type_)
+    if (unit->type != reloc_type_) {
       continue;
+    }
     offset_t target = entry_rva_to_offset_.Convert(unit->target_rva);
-    if (target == kInvalidOffset)
+    if (target == kInvalidOffset) {
       continue;
+    }
     // Ensure that |target| (abs32 reference) lies entirely within the image.
-    if (target >= offset_bound_)
+    if (target >= offset_bound_) {
       continue;
+    }
     offset_t location = unit->location;
     return Reference{location, target};
   }

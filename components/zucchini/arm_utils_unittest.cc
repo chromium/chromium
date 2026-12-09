@@ -82,10 +82,11 @@ static bool SplitBits(const std::string& pattern,
   for (size_t i = 0; i < pattern.size(); ++i) {
     char ch = pattern[i];
     if (bracket_start == std::string::npos) {
-      if (ch == '(')
+      if (ch == '(') {
         bracket_start = i + 1;
-      else if (ch != ' ')  // Ignore space.
+      } else if (ch != ' ') {  // Ignore space.
         token_list.push_back(std::string(1, ch));
+      }
     } else if (ch == ')') {
       token_list.push_back(pattern.substr(bracket_start, i - bracket_start));
       bracket_start = std::string::npos;
@@ -102,12 +103,14 @@ static bool SplitBits(const std::string& pattern,
     CHECK(!token.empty());
     uint32_t bit = (value >> (num_tokens - 1 - i)) & 1;
     if (token == "0" || token == "1") {
-      if (token[0] != static_cast<char>('0' + bit))
+      if (token[0] != static_cast<char>('0' + bit)) {
         return false;  // Fail: Mismatch.
+      }
     } else if (absl::ascii_isupper(static_cast<unsigned char>(token[0]))) {
       if (temp_components.count(token)) {
-        if (temp_components[token] != bit)
+        if (temp_components[token] != bit) {
           return false;  // Fail: Singleton bit not uniform.
+        }
       } else {
         temp_components[token] = bit;
       }

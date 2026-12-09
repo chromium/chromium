@@ -145,10 +145,11 @@ class InducedSuffixSort {
 
         if (current_key > previous_key || previous_key == key_bound) {
           // S[i] > S[i + 1] or S[i] is last character.
-          if (previous_type == SType)
+          if (previous_type == SType) {
             // suf(S,i) is L-type and suf(S,i + 1) is S-type, therefore,
             // suf(S,i+1) was a LMS suffix.
             ++lms_count;
+          }
 
           previous_type = LType;  // For next round.
         } else if (current_key < previous_key) {
@@ -173,8 +174,9 @@ class InducedSuffixSort {
       // LMS suffix at the beginning
       SLType previous_type = SType;
       for (size_type i = 0; i < sl_partition.size(); ++i) {
-        if (sl_partition[i] == SType && previous_type == LType)
+        if (sl_partition[i] == SType && previous_type == LType) {
           *lms_indices++ = i;
+        }
         previous_type = sl_partition[i];
       }
     }
@@ -368,10 +370,12 @@ class InducedSuffixSort {
                            size_type length,
                            key_type key_bound,
                            SAIt suffix_array) {
-      if (length == 1)
+      if (length == 1) {
         *suffix_array = 0;
-      if (length < 2)
+      }
+      if (length < 2) {
         return;
+      }
 
       std::vector<SLType> sl_partition(length);
       size_type lms_count =
@@ -396,8 +400,9 @@ class InducedSuffixSort {
         if (label_count < lms_str.size()) {
           // Reorder |lms_str| to have LMS suffixes in the same order they
           // appear in |str|.
-          for (size_type i = 0; i < lms_indices.size(); ++i)
+          for (size_type i = 0; i < lms_indices.size(); ++i) {
             suffix_array[lms_indices[i]] = lms_str[i];
+          }
 
           SLType previous_type = SType;
           for (size_type i = 0, j = 0; i < sl_partition.size(); ++i) {
@@ -418,8 +423,9 @@ class InducedSuffixSort {
 
           // Map LMS labels back to indices in |str| and write result to
           // |lms_indices|. We're using |suffix_array| as a temporary buffer.
-          for (size_type i = 0; i < lms_indices.size(); ++i)
+          for (size_type i = 0; i < lms_indices.size(); ++i) {
             suffix_array[i] = lms_indices[suffix_array[i]];
+          }
           std::copy_n(suffix_array, lms_indices.size(), lms_indices.begin());
 
           // At this point, |lms_indices| contains sorted LMS suffixes of |str|.

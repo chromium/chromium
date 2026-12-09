@@ -87,10 +87,11 @@ It EncodeVarInt(T value, It dst) {
   static_assert(std::is_signed<T>::value, "Value type must be signed");
 
   using unsigned_value_type = typename std::make_unsigned<T>::type;
-  if (value < 0)
+  if (value < 0) {
     return EncodeVarUInt((unsigned_value_type(~value) << 1) | 1, dst);
-  else
+  } else {
     return EncodeVarUInt(unsigned_value_type(value) << 1, dst);
+  }
 }
 
 // Tries to read a varint unsigned integer from |[first, last)|. If
@@ -111,8 +112,9 @@ typename std::iterator_traits<It>::difference_type DecodeVarUInt(It first,
       return it - first;
     }
     sh += 7;
-    if (sh >= sizeof(T) * 8)  // Overflow!
+    if (sh >= sizeof(T) * 8) {  // Overflow!
       return 0;
+    }
   }
   return 0;
 }
@@ -127,10 +129,11 @@ typename std::iterator_traits<It>::difference_type DecodeVarInt(It first,
   typename std::make_unsigned<T>::type tmp = 0;
   auto res = DecodeVarUInt(first, last, &tmp);
   if (res) {
-    if (tmp & 1)
+    if (tmp & 1) {
       *value = ~static_cast<T>(tmp >> 1);
-    else
+    } else {
       *value = static_cast<T>(tmp >> 1);
+    }
   }
   return res;
 }

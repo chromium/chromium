@@ -66,8 +66,9 @@ status::Code ReadReferences(ConstBufferView image,
   for (const auto& group : disasm->MakeReferenceGroups()) {
     targets.clear();
     auto refs = group.GetReader(disasm.get());
-    for (auto ref = refs->GetNext(); ref.has_value(); ref = refs->GetNext())
+    for (auto ref = refs->GetNext(); ref.has_value(); ref = refs->GetNext()) {
       targets.push_back(ref->target);
+    }
 
     size_t num_locations = targets.size();
     std::sort(targets.begin(), targets.end());
@@ -123,15 +124,17 @@ status::Code DetectAll(ConstBufferView image,
     sub_image_list->push_back(sub_image);
     size_t pos = sub_image.begin() - image.begin();
     size_t prog_size = sub_image.size();
-    if (last_out_pos < pos)
+    if (last_out_pos < pos) {
       print_range(last_out_pos, pos - last_out_pos, "?");
+    }
     auto disasm = MakeDisassemblerOfType(sub_image, element->exe_type);
     print_range(pos, prog_size, disasm->GetExeTypeString());
     total_bytes_found += prog_size;
     last_out_pos = pos + prog_size;
   }
-  if (last_out_pos < size)
+  if (last_out_pos < size) {
     print_range(last_out_pos, size - last_out_pos, "?");
+  }
   out << std::endl;
 
   // Print summary, using decimal instead of hexadecimal.
@@ -165,8 +168,9 @@ status::Code MatchAll(ConstBufferView old_image,
       << "To impose the same matches by command line, use: " << std::endl
       << "  -impose=";
   PrefixSep sep(",");
-  for (const ElementMatch& match : matcher->matches())
+  for (const ElementMatch& match : matcher->matches()) {
     out << sep << match.ToString();
+  }
   out << std::endl;
 
   return status::kStatusSuccess;

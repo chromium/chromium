@@ -88,15 +88,18 @@ status::Code GenerateCommon(base::File old_file,
                << mapped_patch.error();
     return status::kStatusFileWriteError;
   }
-  if (force_keep)
+  if (force_keep) {
     mapped_patch.Keep();
+  }
 
-  if (!patch_writer.SerializeInto(mapped_patch.region()))
+  if (!patch_writer.SerializeInto(mapped_patch.region())) {
     return status::kStatusPatchWriteError;
+  }
 
   // Successfully created patch. Explicitly request file to be kept.
-  if (!mapped_patch.Keep())
+  if (!mapped_patch.Keep()) {
     return status::kStatusFileWriteError;
+  }
   return status::kStatusSuccess;
 }
 

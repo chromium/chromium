@@ -117,8 +117,9 @@ class EatChar {
 
   friend inline std::istream& operator>>(std::istream& istr,
                                          const EatChar& obj) {
-    if (!istr.fail() && istr.get() != obj.ch_)
+    if (!istr.fail() && istr.get() != obj.ch_) {
       istr.setstate(std::ios_base::failbit);
+    }
     return istr;
   }
 

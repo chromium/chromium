@@ -46,8 +46,9 @@ TEST(DisassemblerElfTest, IsTargetOffsetInElfSectionList) {
     // The interface to IsTargetOffsetInElfSectionList() takes a list of
     // pointers (since data can be casted from images), so make the conversion.
     std::vector<raw_ptr<const FakeElfShdr>> ptr_list;
-    for (const FakeElfShdr& header : sorted_list)
+    for (const FakeElfShdr& header : sorted_list) {
       ptr_list.push_back(&header);
+    }
     std::string result;
     for (offset_t offset = lo; offset < hi; ++offset) {
       result += IsTargetOffsetInElfSectionList(ptr_list, offset) ? '*' : '.';

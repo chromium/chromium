@@ -51,8 +51,9 @@ size_t SerializedElementMatchSize(const ElementMatch& element_match) {
 bool SerializeBuffer(const std::vector<uint8_t>& buffer, BufferSink* sink) {
   // buffer.size() is not encoded as varint to simplify SerializedBufferSize().
   base::CheckedNumeric<uint32_t> size = buffer.size();
-  if (!size.IsValid())
+  if (!size.IsValid()) {
     return false;
+  }
   return sink->PutValue<uint32_t>(size.ValueOrDie()) &&
          sink->PutRange(buffer.begin(), buffer.end());
 }
@@ -234,8 +235,9 @@ size_t PatchElementWriter::SerializedSize() const {
       raw_delta_->SerializedSize() + reference_delta_->SerializedSize();
 
   serialized_size += sizeof(uint32_t);
-  for (const auto& extra_symbols : extra_targets_)
+  for (const auto& extra_symbols : extra_targets_) {
     serialized_size += extra_symbols.second.SerializedSize() + 1;
+  }
   return serialized_size;
 }
 
@@ -244,17 +246,21 @@ bool PatchElementWriter::SerializeInto(BufferSink* sink) const {
       patch::SerializeElementMatch(element_match_, sink) &&
       equivalences_->SerializeInto(sink) && extra_data_->SerializeInto(sink) &&
       raw_delta_->SerializeInto(sink) && reference_delta_->SerializeInto(sink);
-  if (!ok)
+  if (!ok) {
     return false;
+  }
 
   if (!sink->PutValue<uint32_t>(
-          base::checked_cast<uint32_t>(extra_targets_.size())))
+          base::checked_cast<uint32_t>(extra_targets_.size()))) {
     return false;
+  }
   for (const auto& extra_target_sink : extra_targets_) {
-    if (!sink->PutValue<uint8_t>(extra_target_sink.first.value()))
+    if (!sink->PutValue<uint8_t>(extra_target_sink.first.value())) {
       return false;
-    if (!extra_target_sink.second.SerializeInto(sink))
+    }
+    if (!extra_target_sink.second.SerializeInto(sink)) {
       return false;
+    }
   }
   return true;
 }
@@ -300,12 +306,14 @@ bool EnsemblePatchWriter::SerializeInto(BufferSink* sink) const {
   bool ok =
       sink->PutValue<PatchHeader>(header_) &&
       sink->PutValue<uint32_t>(base::checked_cast<uint32_t>(elements_.size()));
-  if (!ok)
+  if (!ok) {
     return false;
+  }
 
   for (const auto& element : elements_) {
-    if (!element.SerializeInto(sink))
+    if (!element.SerializeInto(sink)) {
       return false;
+    }
   }
   return true;
 }

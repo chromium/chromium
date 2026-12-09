@@ -78,8 +78,9 @@ void OutputArmCopyDispFailure(uint32_t addr_type) {
     LOG(WARNING) << "Reference byte mix failed with type = " << addr_type << "."
                  << std::endl;
     --output_quota;
-    if (!output_quota)
+    if (!output_quota) {
       LOG(WARNING) << "(Additional output suppressed)";
+    }
   }
 }
 
