@@ -170,6 +170,7 @@ component("policy") {
     ]
     deps += [
       ":win_hook_util",
+      "//crypto",
       "//sandbox/win:sandbox",
     ]
   }

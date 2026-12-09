@@ -7,3 +7,9 @@ include_rules = [
   "+sandbox",
   "+services/screen_ai/buildflags",
 ]
+
+specific_include_rules = {
+  "sandbox_win\\.cc": [
+    "+crypto/obsolete/sha1.h",
+  ],
+}

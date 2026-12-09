@@ -147,6 +147,11 @@ namespace safe_browsing {
 std::string Sha1ForExtensionJSCallStacks(std::string_view data);
 }  // namespace safe_browsing
 
+namespace sandbox::policy {
+std::array<uint8_t, crypto::obsolete::kSha1Size> Sha1ForAppContainerProfileName(
+    std::string_view appcontainer_id);
+}  // namespace sandbox::policy
+
 namespace signin {
 std::string Sha1AsBase64ForAccountInvestigator(std::string_view data);
 }  // namespace signin
@@ -268,6 +273,9 @@ class CRYPTO_EXPORT Sha1 {
       std::string_view data);
   friend std::string safe_browsing::Sha1ForExtensionJSCallStacks(
       std::string_view data);
+  friend std::array<uint8_t, crypto::obsolete::kSha1Size>
+  sandbox::policy::Sha1ForAppContainerProfileName(
+      std::string_view appcontainer_id);
   friend std::string signin::Sha1AsBase64ForAccountInvestigator(
       std::string_view data);
   friend std::string syncer::InferGuidForLegacyBookmark(
