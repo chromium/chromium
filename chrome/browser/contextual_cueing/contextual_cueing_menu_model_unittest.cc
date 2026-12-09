@@ -23,7 +23,8 @@ class ContextualCueingMenuModelTest : public testing::Test {
 TEST_F(ContextualCueingMenuModelTest, MenuStructureWithEditPrompt) {
   optimization_guide::proto::ContextualCue cue;
   ContextualCueingMenuModel model(
-      /*profile=*/nullptr, /*controller=*/nullptr, CueTargetType::kGlic, cue,
+      /*profile=*/nullptr, /*controller=*/nullptr, CueTargetType::kGlic,
+      UcbTargetKey::kGlicShopping, cue,
       /*tabs_to_show=*/{}, /*background_tabs=*/{}, /*cuj=*/"",
       /*data=*/GlicCueActionData(), /*cue_id=*/"test_cue",
       /*supports_edit_prompt=*/true);
@@ -60,7 +61,8 @@ TEST_F(ContextualCueingMenuModelTest, MenuStructureWithoutEditPrompt) {
   optimization_guide::proto::ContextualCue cue;
   ContextualCueingMenuModel model(
       /*profile=*/nullptr, /*controller=*/nullptr, CueTargetType::kTestSource,
-      cue, /*tabs_to_show=*/{}, /*background_tabs=*/{}, /*cuj=*/"",
+      UcbTargetKey::kTestSource, cue, /*tabs_to_show=*/{},
+      /*background_tabs=*/{}, /*cuj=*/"",
       /*data=*/GlicCueActionData(), /*cue_id=*/"test_cue",
       /*supports_edit_prompt=*/false);
 

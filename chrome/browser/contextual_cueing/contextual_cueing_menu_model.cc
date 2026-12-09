@@ -47,6 +47,7 @@ ContextualCueingMenuModel::ContextualCueingMenuModel(
     Profile* profile,
     base::WeakPtr<ContextualCueingController> controller,
     CueTargetType cue_type,
+    UcbTargetKey ucb_key,
     optimization_guide::proto::ContextualCue cue,
     std::vector<tabs::TabHandle> tabs_to_show,
     std::vector<optimization_guide::proto::Tab> background_tabs,
@@ -58,6 +59,7 @@ ContextualCueingMenuModel::ContextualCueingMenuModel(
       profile_(profile),
       controller_(controller),
       cue_type_(cue_type),
+      ucb_key_(ucb_key),
       cue_(std::move(cue)),
       tabs_to_show_(std::move(tabs_to_show)),
       background_tabs_(std::move(background_tabs)),
@@ -102,9 +104,9 @@ void ContextualCueingMenuModel::ExecuteCommand(int command_id,
     return;
   }
 
-  controller_->OnCueInteraction(*interaction, cue_type_, cue_, tabs_to_show_,
-                                background_tabs_, cuj_, std::move(data_),
-                                cue_id_);
+  controller_->OnCueInteraction(*interaction, cue_type_, ucb_key_, cue_,
+                                tabs_to_show_, background_tabs_, cuj_,
+                                std::move(data_), cue_id_);
 }
 
 }  // namespace contextual_cueing

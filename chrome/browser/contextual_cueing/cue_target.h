@@ -8,6 +8,7 @@
 #include <optional>
 #include <string>
 #include <variant>
+#include <vector>
 
 #include "base/functional/callback.h"
 #include "base/memory/weak_ptr.h"
@@ -144,6 +145,13 @@ class CueTarget {
     // If null (and `eligible` is true), the controller will centrally generate
     // content.
     ContentGenerator generator;
+
+    // Optional UCB scoring/stats keys matched during eligibility checking
+    // (e.g., kGlicShopping, kGlicEdu), ordered by descending target-local
+    // preference (such as classifier score) for tie-breaking when UCB scores
+    // are equal. When empty for an eligible target, the controller falls back
+    // to {GetDefaultUcbTargetKey(GetType())}.
+    std::vector<UcbTargetKey> ucb_keys;
   };
   using EligibilityCallback = base::OnceCallback<void(EligibilityCheckResult)>;
 

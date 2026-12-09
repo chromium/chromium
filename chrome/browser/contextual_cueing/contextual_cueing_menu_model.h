@@ -26,6 +26,7 @@ class ContextualCueingMenuModel : public ui::SimpleMenuModel,
       Profile* profile,
       base::WeakPtr<ContextualCueingController> controller,
       CueTargetType cue_type,
+      UcbTargetKey ucb_key,
       optimization_guide::proto::ContextualCue cue,
       std::vector<tabs::TabHandle> tabs_to_show,
       std::vector<optimization_guide::proto::Tab> background_tabs,
@@ -45,6 +46,7 @@ class ContextualCueingMenuModel : public ui::SimpleMenuModel,
   raw_ptr<Profile> profile_;
   base::WeakPtr<ContextualCueingController> controller_;
   CueTargetType cue_type_;
+  UcbTargetKey ucb_key_;
   optimization_guide::proto::ContextualCue cue_;
   std::vector<tabs::TabHandle> tabs_to_show_;
   std::vector<optimization_guide::proto::Tab> background_tabs_;

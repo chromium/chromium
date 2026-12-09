@@ -131,6 +131,7 @@ class ContextualCueingController : public TabListInterfaceObserver {
   void OnCueInteraction(
       ContextualCueingInteraction interaction_type,
       CueTargetType cue_type,
+      UcbTargetKey ucb_key,
       const optimization_guide::proto::ContextualCue& cue,
       const std::vector<tabs::TabHandle>& tabs_to_show,
       const std::vector<optimization_guide::proto::Tab>& background_tabs,
@@ -144,11 +145,14 @@ class ContextualCueingController : public TabListInterfaceObserver {
  private:
   // Initiates a model execution request to MES for the current window state,
   // requesting only surfaces for the winning target.
-  void InitiateModelExecutionRequest(CueTargetType winning_target_type);
+  void InitiateModelExecutionRequest(CueTargetType winning_target_type,
+                                     UcbTargetKey winning_ucb_key);
 
   // Callback for when the history query completes. Populates `historical_tabs`
   // on `request` and initiates model execution.
   void OnHistoryQueryComplete(
+      CueTargetType winning_target_type,
+      UcbTargetKey winning_ucb_key,
       optimization_guide::proto::Tab active_tab,
       optimization_guide::proto::ContextualCueingRequest request,
       history::QueryResults results);
@@ -178,6 +182,7 @@ class ContextualCueingController : public TabListInterfaceObserver {
   // records a failure.
   void OnContentGenerated(
       CueTargetType type,
+      UcbTargetKey ucb_key,
       CueIntrusiveness intrusiveness,
       std::optional<optimization_guide::proto::ContextualCue> cue);
 
@@ -191,6 +196,8 @@ class ContextualCueingController : public TabListInterfaceObserver {
 
   // Callback for when the model execution response is received.
   void OnModelExecutionResponseReceived(
+      CueTargetType winning_target_type,
+      UcbTargetKey winning_ucb_key,
       optimization_guide::proto::Tab active_tab,
       std::vector<optimization_guide::proto::Tab> background_tabs,
       optimization_guide::OptimizationGuideModelExecutionResult result,
@@ -215,6 +222,7 @@ class ContextualCueingController : public TabListInterfaceObserver {
 
   void ShowCue(
       CueTargetType cue_type,
+      UcbTargetKey ucb_key,
       CueIntrusiveness intrusiveness,
       const CueTarget& target,
       const optimization_guide::proto::ContextualCue& cue,
@@ -226,6 +234,7 @@ class ContextualCueingController : public TabListInterfaceObserver {
 #endif
   struct ActiveCueData {
     ActiveCueData(CueTargetType cue_type,
+                  UcbTargetKey ucb_key,
                   optimization_guide::proto::ContextualCue cue,
                   std::vector<tabs::TabHandle> tabs_to_show,
                   std::vector<optimization_guide::proto::Tab> background_tabs,
@@ -237,6 +246,7 @@ class ContextualCueingController : public TabListInterfaceObserver {
     ActiveCueData& operator=(const ActiveCueData&);
 
     CueTargetType cue_type;
+    UcbTargetKey ucb_key;
     optimization_guide::proto::ContextualCue cue;
     std::vector<tabs::TabHandle> tabs_to_show;
     std::vector<optimization_guide::proto::Tab> background_tabs;
@@ -246,6 +256,7 @@ class ContextualCueingController : public TabListInterfaceObserver {
   };
 
   void OnCueClicked(CueTargetType cue_type,
+                    UcbTargetKey ucb_key,
                     optimization_guide::proto::ContextualCue cue,
                     std::vector<tabs::TabHandle> tabs_to_show,
                     std::vector<optimization_guide::proto::Tab> background_tabs,

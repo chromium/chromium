@@ -100,6 +100,7 @@
 #include "testing/gmock/include/gmock/gmock.h"
 #include "ui/actions/actions.h"
 #include "ui/base/mojom/window_open_disposition.mojom.h"
+#include "ui/menus/simple_menu_model.h"
 
 namespace contextual_cueing {
 namespace {
@@ -247,6 +248,16 @@ class ContextualCueingControllerBrowserTestBase : public SigninBrowserTestBase,
 
   void set_default_target_eligible(bool eligible) {
     default_target_eligible_ = eligible;
+  }
+
+  void SeedDismissals(ContextualCueingService* service,
+                      UcbTargetKey key,
+                      int count) {
+    for (int i = 0; i < count; ++i) {
+      service->OnCueShown(GURL("https://seed.example.com"), key,
+                          /*record_ucb_stats=*/true, CueIntrusiveness::kQuiet);
+      service->OnCueDismissed(key, /*record_ucb_stats=*/true);
+    }
   }
 
   [[nodiscard]] bool NavigateToNewTabWithDefaultTargetDeferred(
@@ -2737,8 +2748,9 @@ IN_PROC_BROWSER_TEST_F(ContextualCueingControllerBrowserTest,
   auto* cue = &response.contextual_cues(0);
   ASSERT_FALSE(cue_target()->dismissed);
   contextual_cueing_controller()->OnCueInteraction(
-      ContextualCueingInteraction::kCueDismissed, CueTargetType::kGlic, *cue,
-      {}, {}, "test_cuj_string", {}, "fake_id");
+      ContextualCueingInteraction::kCueDismissed, CueTargetType::kGlic,
+      UcbTargetKey::kGlicShopping, *cue, {}, {}, "test_cuj_string", {},
+      "fake_id");
   EXPECT_TRUE(cue_target()->dismissed);
 
   histogram_tester.ExpectUniqueSample(
@@ -2772,8 +2784,8 @@ IN_PROC_BROWSER_TEST_F(ContextualCueingControllerBrowserTest,
   auto response = MakeCompleteResponse();
   contextual_cueing_controller()->OnCueInteraction(
       ContextualCueingInteraction::kCueSuggestionsSettings,
-      CueTargetType::kGlic, response.contextual_cues(0), {}, {},
-      "test_cuj_string", {}, "fake_id");
+      CueTargetType::kGlic, UcbTargetKey::kGlicShopping,
+      response.contextual_cues(0), {}, {}, "test_cuj_string", {}, "fake_id");
 
   EXPECT_TRUE(target->suggestions_settings_opened);
   EXPECT_FALSE(target->dismissed);
@@ -2804,8 +2816,9 @@ IN_PROC_BROWSER_TEST_F(ContextualCueingControllerBrowserTest,
 
   auto* cue = &response.contextual_cues(0);
   contextual_cueing_controller()->OnCueInteraction(
-      ContextualCueingInteraction::kCueEditPrompt, CueTargetType::kGlic, *cue,
-      {}, {}, "test_cuj_string", {}, "fake_id");
+      ContextualCueingInteraction::kCueEditPrompt, CueTargetType::kGlic,
+      UcbTargetKey::kGlicShopping, *cue, {}, {}, "test_cuj_string", {},
+      "fake_id");
 
   histogram_tester.ExpectUniqueSample(
       "ContextualCueing.V2.CueInteraction.EditPrompt",
@@ -3230,6 +3243,7 @@ IN_PROC_BROWSER_TEST_F(ContextualCueingControllerBrowserTest,
   auto override_target = std::make_unique<TestCueTarget>();
   override_target->eligible = true;
   override_target->overrides_ucb_scoring = true;
+  override_target->ucb_target_keys = {UcbTargetKey::kIndigo};
   override_target->generate_result = MakeCompleteResponse().contextual_cues(0);
   auto* override_target_ptr = override_target.get();
 
@@ -3246,6 +3260,10 @@ IN_PROC_BROWSER_TEST_F(ContextualCueingControllerBrowserTest,
 
   EXPECT_TRUE(override_target_ptr->chip_shown ||
               override_target_ptr->anchored_message_shown_priority.has_value());
+  auto* service =
+      ContextualCueingServiceFactory::GetForProfile(browser()->GetProfile());
+  ASSERT_TRUE(service);
+  EXPECT_EQ(service->GetStatsForTarget(UcbTargetKey::kIndigo).impressions, 0);
 }
 
 IN_PROC_BROWSER_TEST_F(ContextualCueingControllerBrowserTest,
@@ -3262,6 +3280,7 @@ IN_PROC_BROWSER_TEST_F(ContextualCueingControllerBrowserTest,
   // A target that would win any evaluation it's part of.
   auto override_target = std::make_unique<TestCueTarget>();
   override_target->overrides_ucb_scoring = true;
+  override_target->ucb_target_keys = {UcbTargetKey::kIndigo};
   override_target->generate_result = MakeCompleteResponse().contextual_cues(0);
   auto* override_target_ptr = override_target.get();
   contextual_cueing_controller()->RegisterCueTarget(CueTargetType::kIndigo,
@@ -3541,7 +3560,8 @@ IN_PROC_BROWSER_TEST_F(ContextualCueingControllerBrowserTest,
   // Now dismiss the cue.
   contextual_cueing_controller()->OnCueInteraction(
       ContextualCueingInteraction::kCueDismissed, CueTargetType::kTestSource,
-      *target_ptr->generate_result, {}, {}, "cuj", {}, "fake_id");
+      UcbTargetKey::kTestSource, *target_ptr->generate_result, {}, {}, "cuj",
+      {}, "fake_id");
 
   // The chip should still be visible, but anchored message is NOT showing.
   EXPECT_TRUE(observer.visible_);
@@ -3712,9 +3732,9 @@ IN_PROC_BROWSER_TEST_F(ContextualCueingControllerBrowserTest,
       });
 
   contextual_cueing_controller()->OnCueInteraction(
-      ContextualCueingInteraction::kCueDismissed, CueTargetType::kGlic, *cue,
-      /*tabs_to_show=*/{}, /*background_tabs=*/{}, /*cuj=*/"LEARNING",
-      /*action=*/{}, /*cue_id=*/"fake_id");
+      ContextualCueingInteraction::kCueDismissed, CueTargetType::kGlic,
+      UcbTargetKey::kGlicEdu, *cue, /*tabs_to_show=*/{}, /*background_tabs=*/{},
+      /*cuj=*/"LEARNING", /*action=*/{}, /*cue_id=*/"fake_id");
 
   // Before success callback runs, pref should still be false (Option 2A).
   EXPECT_FALSE(prefs::HasDismissSurveyBeenShown(
@@ -3733,9 +3753,9 @@ IN_PROC_BROWSER_TEST_F(ContextualCueingControllerBrowserTest,
       .Times(0);
 
   contextual_cueing_controller()->OnCueInteraction(
-      ContextualCueingInteraction::kCueDismissed, CueTargetType::kGlic, *cue,
-      /*tabs_to_show=*/{}, /*background_tabs=*/{}, /*cuj=*/"QUIZ_ME",
-      /*action=*/{}, /*cue_id=*/"fake_id_2");
+      ContextualCueingInteraction::kCueDismissed, CueTargetType::kGlic,
+      UcbTargetKey::kGlicEdu, *cue, /*tabs_to_show=*/{}, /*background_tabs=*/{},
+      /*cuj=*/"QUIZ_ME", /*action=*/{}, /*cue_id=*/"fake_id_2");
 
   // Dismissing a Shopping cue SHOULD launch the survey because Shopping is
   // tracked independently from EDU.
@@ -3761,9 +3781,10 @@ IN_PROC_BROWSER_TEST_F(ContextualCueingControllerBrowserTest,
       });
 
   contextual_cueing_controller()->OnCueInteraction(
-      ContextualCueingInteraction::kCueDismissed, CueTargetType::kGlic, *cue,
-      /*tabs_to_show=*/{}, /*background_tabs=*/{}, /*cuj=*/"SHOPPING",
-      /*action=*/{}, /*cue_id=*/"fake_id_3");
+      ContextualCueingInteraction::kCueDismissed, CueTargetType::kGlic,
+      UcbTargetKey::kGlicShopping, *cue, /*tabs_to_show=*/{},
+      /*background_tabs=*/{}, /*cuj=*/"SHOPPING", /*action=*/{},
+      /*cue_id=*/"fake_id_3");
 
   ASSERT_TRUE(shopping_success_callback);
   std::move(shopping_success_callback).Run();
@@ -3815,9 +3836,9 @@ IN_PROC_BROWSER_TEST_F(ContextualCueingControllerBrowserTest,
       });
 
   contextual_cueing_controller()->OnCueInteraction(
-      ContextualCueingInteraction::kCueDismissed, CueTargetType::kIndigo, *cue,
-      /*tabs_to_show=*/{}, /*background_tabs=*/{}, /*cuj=*/"Indigo",
-      /*action=*/{}, /*cue_id=*/"fake_id");
+      ContextualCueingInteraction::kCueDismissed, CueTargetType::kIndigo,
+      UcbTargetKey::kIndigo, *cue, /*tabs_to_show=*/{}, /*background_tabs=*/{},
+      /*cuj=*/"Indigo", /*action=*/{}, /*cue_id=*/"fake_id");
 
   ASSERT_TRUE(indigo_success_callback);
   std::move(indigo_success_callback).Run();
@@ -3863,9 +3884,9 @@ IN_PROC_BROWSER_TEST_F(ContextualCueingControllerBrowserTest,
       });
 
   contextual_cueing_controller()->OnCueInteraction(
-      ContextualCueingInteraction::kCueDismissed, CueTargetType::kGlic, *cue,
-      /*tabs_to_show=*/{}, /*background_tabs=*/{}, /*cuj=*/"LEARNING",
-      /*action=*/{}, /*cue_id=*/"fake_id");
+      ContextualCueingInteraction::kCueDismissed, CueTargetType::kGlic,
+      UcbTargetKey::kGlicEdu, *cue, /*tabs_to_show=*/{}, /*background_tabs=*/{},
+      /*cuj=*/"LEARNING", /*action=*/{}, /*cue_id=*/"fake_id");
 
   ASSERT_TRUE(failure_cb);
   std::move(failure_cb).Run();
@@ -3882,9 +3903,9 @@ IN_PROC_BROWSER_TEST_F(ContextualCueingControllerBrowserTest,
       .WillOnce(testing::Return(HatsService::LaunchError::kNone));
 
   contextual_cueing_controller()->OnCueInteraction(
-      ContextualCueingInteraction::kCueDismissed, CueTargetType::kGlic, *cue,
-      /*tabs_to_show=*/{}, /*background_tabs=*/{}, /*cuj=*/"LEARNING",
-      /*action=*/{}, /*cue_id=*/"fake_id_2");
+      ContextualCueingInteraction::kCueDismissed, CueTargetType::kGlic,
+      UcbTargetKey::kGlicEdu, *cue, /*tabs_to_show=*/{}, /*background_tabs=*/{},
+      /*cuj=*/"LEARNING", /*action=*/{}, /*cue_id=*/"fake_id_2");
 }
 
 IN_PROC_BROWSER_TEST_F(ContextualCueingControllerBrowserTest,
@@ -3912,26 +3933,28 @@ IN_PROC_BROWSER_TEST_F(ContextualCueingControllerBrowserTest,
   auto* cue = &response.contextual_cues(0);
 
   contextual_cueing_controller()->OnCueInteraction(
-      ContextualCueingInteraction::kCueClicked, CueTargetType::kGlic, *cue,
-      /*tabs_to_show=*/{}, /*background_tabs=*/{}, /*cuj=*/"LEARNING",
-      /*action=*/{}, /*cue_id=*/"fake_id_1");
+      ContextualCueingInteraction::kCueClicked, CueTargetType::kGlic,
+      UcbTargetKey::kGlicEdu, *cue, /*tabs_to_show=*/{}, /*background_tabs=*/{},
+      /*cuj=*/"LEARNING", /*action=*/{}, /*cue_id=*/"fake_id_1");
 
   contextual_cueing_controller()->OnCueInteraction(
-      ContextualCueingInteraction::kCueEditPrompt, CueTargetType::kGlic, *cue,
-      /*tabs_to_show=*/{}, /*background_tabs=*/{}, /*cuj=*/"LEARNING",
-      /*action=*/{}, /*cue_id=*/"fake_id_2");
+      ContextualCueingInteraction::kCueEditPrompt, CueTargetType::kGlic,
+      UcbTargetKey::kGlicEdu, *cue, /*tabs_to_show=*/{}, /*background_tabs=*/{},
+      /*cuj=*/"LEARNING", /*action=*/{}, /*cue_id=*/"fake_id_2");
 
   contextual_cueing_controller()->OnCueInteraction(
       ContextualCueingInteraction::kCueSuggestionsSettings,
-      CueTargetType::kGlic, *cue, /*tabs_to_show=*/{}, /*background_tabs=*/{},
-      /*cuj=*/"LEARNING", /*action=*/{}, /*cue_id=*/"fake_id_3");
+      CueTargetType::kGlic, UcbTargetKey::kGlicEdu, *cue, /*tabs_to_show=*/{},
+      /*background_tabs=*/{}, /*cuj=*/"LEARNING", /*action=*/{},
+      /*cue_id=*/"fake_id_3");
 
   // Dismissing a cue with an unknown survey category should not launch a
   // survey.
   contextual_cueing_controller()->OnCueInteraction(
-      ContextualCueingInteraction::kCueDismissed, CueTargetType::kGlic, *cue,
-      /*tabs_to_show=*/{}, /*background_tabs=*/{}, /*cuj=*/"TRAVEL",
-      /*action=*/{}, /*cue_id=*/"fake_id_4");
+      ContextualCueingInteraction::kCueDismissed, CueTargetType::kGlic,
+      UcbTargetKey::kGlicShopping, *cue, /*tabs_to_show=*/{},
+      /*background_tabs=*/{}, /*cuj=*/"TRAVEL", /*action=*/{},
+      /*cue_id=*/"fake_id_4");
 }
 
 // Satisfies Glic system requirements in tests without bypassing per-profile
@@ -4417,6 +4440,233 @@ IN_PROC_BROWSER_TEST_F(ContextualCueingControllerBrowserTest,
 
   histogram_tester.ExpectUniqueSample("ContextualCueing.V2.Decision",
                                       ContextualCueingDecision::kSuccess, 1);
+}
+
+class ContextualCueingControllerUcbBackoffDisabledBrowserTest
+    : public ContextualCueingControllerBrowserTestBase {
+ public:
+  void InitializeFeatureList() override {
+    scoped_feature_list_.InitWithFeaturesAndParameters(
+        {{kContextualCueingV2,
+          {{"ContextualCueingV2DiscardShoppingPdfs", "true"},
+           {"ContextualCueingV2DisableCueBackoff", "true"}}}},
+        /*disabled_features=*/{kContextualCueingV2EnforceAgeRestriction});
+  }
+
+  void SeedShoppingPoorAndTestSourceModerateUcbHistory(
+      ContextualCueingService* service) {
+    SeedDismissals(service, UcbTargetKey::kGlicShopping, 6);
+    service->OnCueShown(GURL("https://other.example.com"),
+                        UcbTargetKey::kTestSource, /*record_ucb_stats=*/true,
+                        CueIntrusiveness::kQuiet);
+    service->OnCueShown(GURL("https://other.example.com"),
+                        UcbTargetKey::kTestSource, /*record_ucb_stats=*/true,
+                        CueIntrusiveness::kQuiet);
+    service->OnCueClicked(UcbTargetKey::kTestSource, /*record_ucb_stats=*/true);
+  }
+
+  void EvaluateAndWaitForDecision() {
+    base::HistogramTester histogram_tester;
+    contextual_cueing_controller()->EvaluateCues();
+    optimization_guide::RetryForHistogramUntilCountReached(
+        &histogram_tester, "ContextualCueing.V2.Decision", 1);
+  }
+};
+
+IN_PROC_BROWSER_TEST_F(ContextualCueingControllerUcbBackoffDisabledBrowserTest,
+                       GlicTargetUsesMatchedVerticalUcbKey) {
+#if BUILDFLAG(IS_ANDROID)
+  GTEST_SKIP()
+      << "Contextual cueing anchored message not implemented for Android";
+#endif
+
+  auto* service =
+      ContextualCueingServiceFactory::GetForProfile(browser()->GetProfile());
+  ASSERT_TRUE(service);
+  SeedShoppingPoorAndTestSourceModerateUcbHistory(service);
+  ASSERT_GT(service->GetUcbScore(UcbTargetKey::kGlicEdu),
+            service->GetUcbScore(UcbTargetKey::kTestSource));
+  ASSERT_GT(service->GetUcbScore(UcbTargetKey::kTestSource),
+            service->GetUcbScore(UcbTargetKey::kGlicShopping));
+
+  ASSERT_TRUE(NavigateToNewTabWithDefaultTargetDeferred(
+      GURL("https://www.activetab.com/edu")));
+
+  cue_target()->eligible = true;
+  cue_target()->ucb_target_keys = {UcbTargetKey::kGlicEdu};
+
+  auto competing_target = std::make_unique<TestCueTarget>();
+  competing_target->requires_model_execution = false;
+  competing_target->generate_result = MakeCompleteResponse().contextual_cues(0);
+  TestCueTarget* competing_target_ptr = competing_target.get();
+  contextual_cueing_controller()->RegisterCueTarget(
+      CueTargetType::kTestSource, std::move(competing_target));
+
+  class MenuModelObserver : public page_actions::PageActionModelObserver {
+   public:
+    void OnPageActionModelChanged(
+        const page_actions::PageActionModelInterface& model) override {
+      menu_model_ = model.GetAnchoredMessageMenuModel();
+    }
+    raw_ptr<ui::SimpleMenuModel> menu_model_ = nullptr;
+  };
+  MenuModelObserver menu_observer;
+  base::ScopedObservation<page_actions::PageActionModelInterface,
+                          page_actions::PageActionModelObserver>
+      observation(&menu_observer);
+  GetPageActionController()->AddObserver(kActionAnchoredContextualCue,
+                                         observation);
+
+  // kGlicEdu beats kTestSource and credits impression/dismissal to kGlicEdu.
+  SeedExecutionResult(MakeCompleteResponse());
+  EvaluateAndWaitForDecision();
+  EXPECT_EQ(contextual_cueing_controller()->GetShowingCueTargetType(),
+            CueTargetType::kGlic);
+  EXPECT_EQ(service->GetStatsForTarget(UcbTargetKey::kGlicEdu).impressions, 1);
+  EXPECT_EQ(service->GetStatsForTarget(UcbTargetKey::kGlicShopping).impressions,
+            6);
+
+  ASSERT_TRUE(menu_observer.menu_model_);
+  menu_observer.menu_model_->ActivatedAt(0);
+  EXPECT_EQ(service->GetStatsForTarget(UcbTargetKey::kGlicEdu).dismissals, 1);
+  EXPECT_EQ(service->GetStatsForTarget(UcbTargetKey::kGlicShopping).dismissals,
+            6);
+
+  // Clicking the cue credits click to kGlicEdu.
+  competing_target_ptr->eligible = false;
+  SeedExecutionResult(MakeCompleteResponse());
+  EvaluateAndWaitForDecision();
+  auto* action = actions::ActionManager::Get().FindAction(
+      kActionAnchoredContextualCue,
+      BrowserActions::From(browser())->root_action_item());
+  ASSERT_TRUE(action);
+  action->InvokeAction();
+  EXPECT_EQ(service->GetStatsForTarget(UcbTargetKey::kGlicEdu).impressions, 2);
+  EXPECT_EQ(service->GetStatsForTarget(UcbTargetKey::kGlicEdu).clicks, 1);
+  EXPECT_EQ(service->GetStatsForTarget(UcbTargetKey::kGlicShopping).clicks, 0);
+
+  // When kGlic matches kGlicShopping (poor UCB history), kTestSource wins.
+  competing_target_ptr->eligible = true;
+  cue_target()->ucb_target_keys = {UcbTargetKey::kGlicShopping};
+  EvaluateAndWaitForDecision();
+  EXPECT_EQ(contextual_cueing_controller()->GetShowingCueTargetType(),
+            CueTargetType::kTestSource);
+  EXPECT_EQ(service->GetStatsForTarget(UcbTargetKey::kTestSource).impressions,
+            3);
+
+  // Empty ucb_keys falls back to GetDefaultUcbTargetKey(kGlic) (kGlicShopping).
+  contextual_cueing_controller()->HideCue();
+  competing_target_ptr->eligible = false;
+  cue_target()->ucb_target_keys.clear();
+  SeedExecutionResult(MakeCompleteResponse());
+  EvaluateAndWaitForDecision();
+  EXPECT_EQ(service->GetStatsForTarget(UcbTargetKey::kGlicShopping).impressions,
+            7);
+  EXPECT_EQ(service->GetStatsForTarget(UcbTargetKey::kGlicEdu).impressions, 2);
+}
+
+IN_PROC_BROWSER_TEST_F(ContextualCueingControllerUcbBackoffDisabledBrowserTest,
+                       MesSurfaceMismatchResolvesActualTargetUcbKey) {
+#if BUILDFLAG(IS_ANDROID)
+  GTEST_SKIP()
+      << "Contextual cueing anchored message not implemented for Android";
+#endif
+
+  auto* service =
+      ContextualCueingServiceFactory::GetForProfile(browser()->GetProfile());
+  ASSERT_TRUE(service);
+  SeedDismissals(service, UcbTargetKey::kGlicEdu, 6);
+
+  ASSERT_TRUE(NavigateToNewTabWithDefaultTargetDeferred(
+      GURL("https://www.activetab.com/mismatch")));
+
+  cue_target()->eligible = true;
+  cue_target()->ucb_target_keys = {UcbTargetKey::kGlicEdu};
+
+  auto test_target = std::make_unique<TestCueTarget>();
+  test_target->eligible = true;
+  test_target->requires_model_execution = true;
+  contextual_cueing_controller()->RegisterCueTarget(CueTargetType::kTestSource,
+                                                    std::move(test_target));
+  ASSERT_GT(service->GetUcbScore(UcbTargetKey::kTestSource),
+            service->GetUcbScore(UcbTargetKey::kGlicEdu));
+
+  // MES responds with a Glic fulfillment surface even though kTestSource won
+  // UCB selection; attribution must fall back to GetDefaultUcbTargetKey(kGlic)
+  // (kGlicShopping) rather than crediting kTestSource or kGlicEdu.
+  SeedExecutionResult(MakeCompleteResponse());
+  EvaluateAndWaitForDecision();
+  EXPECT_EQ(contextual_cueing_controller()->GetShowingCueTargetType(),
+            CueTargetType::kGlic);
+  EXPECT_EQ(service->GetStatsForTarget(UcbTargetKey::kGlicShopping).impressions,
+            1);
+  EXPECT_EQ(service->GetStatsForTarget(UcbTargetKey::kTestSource).impressions,
+            0);
+  EXPECT_EQ(service->GetStatsForTarget(UcbTargetKey::kGlicEdu).impressions, 6);
+}
+
+IN_PROC_BROWSER_TEST_F(ContextualCueingControllerUcbBackoffDisabledBrowserTest,
+                       MultiVerticalTargetSelectsHighestUcbKey) {
+#if BUILDFLAG(IS_ANDROID)
+  GTEST_SKIP()
+      << "Contextual cueing anchored message not implemented for Android";
+#endif
+
+  auto* service =
+      ContextualCueingServiceFactory::GetForProfile(browser()->GetProfile());
+  ASSERT_TRUE(service);
+  SeedShoppingPoorAndTestSourceModerateUcbHistory(service);
+
+  ASSERT_TRUE(NavigateToNewTabWithDefaultTargetDeferred(
+      GURL("https://www.activetab.com/multi-vertical")));
+
+  // Even when kGlicShopping appears first, UCB evaluates all matched keys so
+  // kGlicEdu beats both kGlicShopping and competing kTestSource.
+  cue_target()->eligible = true;
+  cue_target()->ucb_target_keys = {UcbTargetKey::kGlicShopping,
+                                   UcbTargetKey::kGlicEdu};
+
+  auto competing_target = std::make_unique<TestCueTarget>();
+  competing_target->requires_model_execution = false;
+  competing_target->generate_result = MakeCompleteResponse().contextual_cues(0);
+  TestCueTarget* competing_target_ptr = competing_target.get();
+  contextual_cueing_controller()->RegisterCueTarget(
+      CueTargetType::kTestSource, std::move(competing_target));
+
+  SeedExecutionResult(MakeCompleteResponse());
+  EvaluateAndWaitForDecision();
+  EXPECT_EQ(contextual_cueing_controller()->GetShowingCueTargetType(),
+            CueTargetType::kGlic);
+  EXPECT_EQ(service->GetStatsForTarget(UcbTargetKey::kGlicEdu).impressions, 1);
+  EXPECT_EQ(service->GetStatsForTarget(UcbTargetKey::kGlicShopping).impressions,
+            6);
+  EXPECT_EQ(service->GetStatsForTarget(UcbTargetKey::kTestSource).impressions,
+            2);
+
+  // Local ContentGenerator target reporting multiple UCB keys invokes its
+  // generator when a later key beats an earlier key.
+  contextual_cueing_controller()->HideCue();
+  cue_target()->eligible = false;
+  competing_target_ptr->ucb_target_keys = {UcbTargetKey::kGlicShopping,
+                                           UcbTargetKey::kGlicEdu};
+  EvaluateAndWaitForDecision();
+  EXPECT_EQ(contextual_cueing_controller()->GetShowingCueTargetType(),
+            CueTargetType::kTestSource);
+  EXPECT_EQ(service->GetStatsForTarget(UcbTargetKey::kGlicEdu).impressions, 2);
+  EXPECT_EQ(service->GetStatsForTarget(UcbTargetKey::kGlicShopping).impressions,
+            6);
+
+  // Equal UCB scores break ties in favor of the earlier key in ucb_keys.
+  ASSERT_DOUBLE_EQ(service->GetUcbScore(UcbTargetKey::kAbaSearchJourney),
+                   service->GetUcbScore(UcbTargetKey::kIndigo));
+  contextual_cueing_controller()->HideCue();
+  competing_target_ptr->ucb_target_keys = {UcbTargetKey::kAbaSearchJourney,
+                                           UcbTargetKey::kIndigo};
+  EvaluateAndWaitForDecision();
+  EXPECT_EQ(
+      service->GetStatsForTarget(UcbTargetKey::kAbaSearchJourney).impressions,
+      1);
+  EXPECT_EQ(service->GetStatsForTarget(UcbTargetKey::kIndigo).impressions, 0);
 }
 
 }  // namespace

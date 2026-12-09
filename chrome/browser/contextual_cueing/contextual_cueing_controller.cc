@@ -214,6 +214,7 @@ ContextualCueingController::~ContextualCueingController() = default;
 
 ContextualCueingController::ActiveCueData::ActiveCueData(
     CueTargetType cue_type,
+    UcbTargetKey ucb_key,
     optimization_guide::proto::ContextualCue cue,
     std::vector<tabs::TabHandle> tabs_to_show,
     std::vector<optimization_guide::proto::Tab> background_tabs,
@@ -221,6 +222,7 @@ ContextualCueingController::ActiveCueData::ActiveCueData(
     CueActionData action_data,
     std::string cue_id)
     : cue_type(cue_type),
+      ucb_key(ucb_key),
       cue(std::move(cue)),
       tabs_to_show(std::move(tabs_to_show)),
       background_tabs(std::move(background_tabs)),
@@ -239,8 +241,8 @@ void ContextualCueingController::OnActionInvoked() {
   if (!active_cue_data_) {
     return;
   }
-  OnCueClicked(active_cue_data_->cue_type, active_cue_data_->cue,
-               active_cue_data_->tabs_to_show,
+  OnCueClicked(active_cue_data_->cue_type, active_cue_data_->ucb_key,
+               active_cue_data_->cue, active_cue_data_->tabs_to_show,
                active_cue_data_->background_tabs, active_cue_data_->cuj,
                active_cue_data_->action_data, active_cue_data_->cue_id);
 }
@@ -462,19 +464,25 @@ void ContextualCueingController::OnAllEligibilityChecksComplete(
     intrusiveness = CueIntrusiveness::kQuiet;
   }
 
-  // Select the winner via UCB scoring.
+  // Collect eligible candidate arms and select the winner via UCB scoring.
+  // Each eligible target contributes one candidate arm per matched
+  // UcbTargetKey (falling back to GetDefaultUcbTargetKey when empty).
   auto* window = tab_->GetBrowserWindowInterface();
   auto* side_panel_ui = window ? SidePanelUI::From(window) : nullptr;
   const bool side_panel_showing =
       side_panel_ui && side_panel_ui->IsSidePanelShowing();
   bool eligible_blocked_by_side_panel = false;
 
-  CueTargetType best_type = CueTargetType::kGlic;  // default fallback
+  struct CandidateArm {
+    size_t result_index = 0;
+    CueTargetType type = CueTargetType::kGlic;
+    UcbTargetKey ucb_key = UcbTargetKey::kGlicShopping;
+  };
+  std::optional<CandidateArm> winner;
   double best_score = -std::numeric_limits<double>::infinity();
-  CueTarget::ContentGenerator winning_generator;
-  bool any_eligible = false;
 
-  for (auto& r : results) {
+  for (size_t i = 0; i < results.size(); ++i) {
+    const auto& r = results[i];
     if (!r.result.eligible) {
       CUEING_LOG(base::StringPrintf("target %s not eligible", GetName(r.type)));
       continue;
@@ -496,32 +504,51 @@ void ContextualCueingController::OnAllEligibilityChecksComplete(
       eligible_blocked_by_side_panel = true;
       continue;
     }
-    any_eligible = true;
 
+    const UcbTargetKey default_key = GetDefaultUcbTargetKey(r.type);
     if (base::FeatureList::IsEnabled(
             kContextualCueingV2AllowOverridingUcbScoring) &&
         target && target->OverridesUcbScoring()) {
+      const UcbTargetKey override_key =
+          r.result.ucb_keys.empty() ? default_key : r.result.ucb_keys.front();
       CUEING_LOG(base::StringPrintf(
-          "  Target '%s' overrides UCB scoring and automatically wins.",
-          GetName(r.type)));
+          "  Target '%s' (UCB key '%s') overrides UCB scoring and "
+          "automatically wins.",
+          GetName(r.type), GetName(override_key)));
+      winner = CandidateArm{
+          .result_index = i,
+          .type = r.type,
+          .ucb_key = override_key,
+      };
       best_score = std::numeric_limits<double>::infinity();
-      best_type = r.type;
-      winning_generator = std::move(r.result.generator);
       break;
     }
 
-    double score =
-        contextual_cueing_service_->GetUcbScore(GetDefaultUcbTargetKey(r.type));
-    CUEING_LOG(base::StringPrintf("  Target '%s' eligible, UCB score: %.4f",
-                                  GetName(r.type), score));
-    if (score > best_score) {
-      best_score = score;
-      best_type = r.type;
-      winning_generator = std::move(r.result.generator);
+    auto evaluate_arm = [&](UcbTargetKey ucb_key) {
+      const double score = contextual_cueing_service_->GetUcbScore(ucb_key);
+      CUEING_LOG(base::StringPrintf(
+          "  Target '%s' (UCB key '%s') eligible, UCB score: %.4f",
+          GetName(r.type), GetName(ucb_key), score));
+      if (!winner.has_value() || score > best_score) {
+        best_score = score;
+        winner = CandidateArm{
+            .result_index = i,
+            .type = r.type,
+            .ucb_key = ucb_key,
+        };
+      }
+    };
+
+    if (r.result.ucb_keys.empty()) {
+      evaluate_arm(default_key);
+    } else {
+      for (UcbTargetKey ucb_key : r.result.ucb_keys) {
+        evaluate_arm(ucb_key);
+      }
     }
   }
 
-  if (!any_eligible) {
+  if (!winner.has_value()) {
     if (eligible_blocked_by_side_panel) {
       CUEING_LOG(
           "Not attempting to show/generate cue because side panel is visible.");
@@ -537,25 +564,30 @@ void ContextualCueingController::OnAllEligibilityChecksComplete(
     return;
   }
 
+  CueTarget::ContentGenerator winning_generator =
+      std::move(results[winner->result_index].result.generator);
+
   CUEING_LOG(base::StringPrintf(
-      "OnAllEligibilityChecksComplete: winner is '%s' (score %.4f)",
-      GetName(best_type), best_score));
+      "OnAllEligibilityChecksComplete: winner is '%s' (UCB key '%s', score "
+      "%.4f)",
+      GetName(winner->type), GetName(winner->ucb_key), best_score));
 
   if (winning_generator) {
     // Target provides its own content — run the generator.
     std::move(winning_generator)
         .Run(base::BindOnce(&ContextualCueingController::OnContentGenerated,
-                            weak_ptr_factory_.GetWeakPtr(), best_type,
-                            intrusiveness));
+                            weak_ptr_factory_.GetWeakPtr(), winner->type,
+                            winner->ucb_key, intrusiveness));
   } else {
     // No local generator — delegate to MES.
     CHECK_EQ(intrusiveness, CueIntrusiveness::kLoud);
-    InitiateModelExecutionRequest(best_type);
+    InitiateModelExecutionRequest(winner->type, winner->ucb_key);
   }
 }
 
 void ContextualCueingController::OnContentGenerated(
     CueTargetType type,
+    UcbTargetKey ucb_key,
     CueIntrusiveness intrusiveness,
     std::optional<optimization_guide::proto::ContextualCue> cue) {
   if (!cue) {
@@ -571,11 +603,12 @@ void ContextualCueingController::OnContentGenerated(
   if (IsAllowedToShowCue() != ContextualCueingDecision::kUnspecified) {
     return;
   }
-  ShowCue(type, intrusiveness, *target, *cue, {});
+  ShowCue(type, ucb_key, intrusiveness, *target, *cue, {});
 }
 
 void ContextualCueingController::InitiateModelExecutionRequest(
-    CueTargetType winning_target_type) {
+    CueTargetType winning_target_type,
+    UcbTargetKey winning_ucb_key) {
   content::WebContents* active_web_contents = tab_->GetContents();
   CHECK(active_web_contents);
 
@@ -635,17 +668,21 @@ void ContextualCueingController::InitiateModelExecutionRequest(
     history_service_->QueryHistory(
         std::u16string(), options,
         base::BindOnce(&ContextualCueingController::OnHistoryQueryComplete,
-                       weak_ptr_factory_.GetWeakPtr(), std::move(active_tab),
+                       weak_ptr_factory_.GetWeakPtr(), winning_target_type,
+                       winning_ucb_key, std::move(active_tab),
                        std::move(request)),
         &cancelable_task_tracker_);
     return;
   }
 
-  OnHistoryQueryComplete(std::move(active_tab), std::move(request),
+  OnHistoryQueryComplete(winning_target_type, winning_ucb_key,
+                         std::move(active_tab), std::move(request),
                          history::QueryResults());
 }
 
 void ContextualCueingController::OnHistoryQueryComplete(
+    CueTargetType winning_target_type,
+    UcbTargetKey winning_ucb_key,
     optimization_guide::proto::Tab active_tab,
     optimization_guide::proto::ContextualCueingRequest request,
     history::QueryResults results) {
@@ -744,8 +781,8 @@ void ContextualCueingController::OnHistoryQueryComplete(
                : optimization_guide::ModelExecutionServiceType::kDefault},
       base::BindOnce(
           &ContextualCueingController::OnModelExecutionResponseReceived,
-          weak_ptr_factory_.GetWeakPtr(), std::move(active_tab),
-          std::move(requested_background_tabs)));
+          weak_ptr_factory_.GetWeakPtr(), winning_target_type, winning_ucb_key,
+          std::move(active_tab), std::move(requested_background_tabs)));
 }
 
 void ContextualCueingController::FetchFavicon(
@@ -763,6 +800,8 @@ void ContextualCueingController::FetchFavicon(
 }
 
 void ContextualCueingController::OnModelExecutionResponseReceived(
+    CueTargetType winning_target_type,
+    UcbTargetKey winning_ucb_key,
     optimization_guide::proto::Tab active_tab,
     std::vector<optimization_guide::proto::Tab> background_tabs,
     optimization_guide::OptimizationGuideModelExecutionResult result,
@@ -854,7 +893,11 @@ void ContextualCueingController::OnModelExecutionResponseReceived(
     CueIntrusiveness intrusiveness = tab_->IsActivated()
                                          ? CueIntrusiveness::kLoud
                                          : CueIntrusiveness::kQuiet;
-    ShowCue(*target_type, intrusiveness, *target, cue, background_tabs);
+    const UcbTargetKey ucb_key = (*target_type == winning_target_type)
+                                     ? winning_ucb_key
+                                     : GetDefaultUcbTargetKey(*target_type);
+    ShowCue(*target_type, ucb_key, intrusiveness, *target, cue,
+            background_tabs);
   }
 }
 
@@ -1054,6 +1097,7 @@ ContextualCueingController::GetTabsToShow(
 
 void ContextualCueingController::ShowCue(
     CueTargetType cue_type,
+    UcbTargetKey ucb_key,
     CueIntrusiveness intrusiveness,
     const CueTarget& target,
     const optimization_guide::proto::ContextualCue& cue,
@@ -1091,8 +1135,8 @@ void ContextualCueingController::ShowCue(
       << "Contextual cueing anchored message UI is not implemented for Android";
 #else
   const auto& strings = cue.anchored_message_cue();
-  active_cue_data_.emplace(cue_type, cue, tabs_to_show, background_tabs, cuj,
-                           action_data, cue_id);
+  active_cue_data_.emplace(cue_type, ucb_key, cue, tabs_to_show,
+                           background_tabs, cuj, action_data, cue_id);
 
   page_actions::PageActionController* page_action_controller =
       page_actions::PageActionController::From(tab_);
@@ -1136,8 +1180,8 @@ void ContextualCueingController::ShowCue(
       base::UTF8ToUTF16(strings.anchored_message_text()));
 
   auto menu_model = std::make_unique<ContextualCueingMenuModel>(
-      tab_->GetProfile(), weak_ptr_factory_.GetWeakPtr(), cue_type, cue,
-      tabs_to_show, background_tabs, cuj, std::move(action_data), cue_id,
+      tab_->GetProfile(), weak_ptr_factory_.GetWeakPtr(), cue_type, ucb_key,
+      cue, tabs_to_show, background_tabs, cuj, std::move(action_data), cue_id,
       target.SupportsEditPrompt());
   page_action_controller->SetAnchoredMessageAction(
       kActionAnchoredContextualCue,
@@ -1186,9 +1230,8 @@ void ContextualCueingController::ShowCue(
   contextual_cueing_service_->LogCueShownMetadata(std::move(cue_log));
 
   contextual_cueing_service_->OnCueShown(
-      tab_->GetContents()->GetLastCommittedURL(),
-      GetDefaultUcbTargetKey(cue_type), ShouldRecordUcbStats(cue_type),
-      intrusiveness);
+      tab_->GetContents()->GetLastCommittedURL(), ucb_key,
+      ShouldRecordUcbStats(cue_type), intrusiveness);
 #endif
 
   base::UmaHistogramSparse("ContextualCueing.ShownCueCUJ",
@@ -1362,6 +1405,7 @@ void ContextualCueingController::OnSidePanelShown() {
 
 void ContextualCueingController::OnCueClicked(
     CueTargetType cue_type,
+    UcbTargetKey ucb_key,
     optimization_guide::proto::ContextualCue cue,
     std::vector<tabs::TabHandle> tabs_to_show,
     std::vector<optimization_guide::proto::Tab> background_tabs,
@@ -1399,14 +1443,15 @@ void ContextualCueingController::OnCueClicked(
   }
 #endif
 
-  OnCueInteraction(ContextualCueingInteraction::kCueClicked, cue_type, cue,
-                   tabs_to_show, background_tabs, cuj, std::move(action),
+  OnCueInteraction(ContextualCueingInteraction::kCueClicked, cue_type, ucb_key,
+                   cue, tabs_to_show, background_tabs, cuj, std::move(action),
                    cue_id);
 }
 
 void ContextualCueingController::OnCueInteraction(
     ContextualCueingInteraction interaction_type,
     CueTargetType cue_type,
+    UcbTargetKey ucb_key,
     const optimization_guide::proto::ContextualCue& cue,
     const std::vector<tabs::TabHandle>& tabs_to_show,
     const std::vector<optimization_guide::proto::Tab>& background_tabs,
@@ -1447,7 +1492,7 @@ void ContextualCueingController::OnCueInteraction(
         target->OnDismissed();
       }
       contextual_cueing_service_->OnCueDismissed(
-          GetDefaultUcbTargetKey(cue_type), ShouldRecordUcbStats(cue_type));
+          ucb_key, ShouldRecordUcbStats(cue_type));
       MaybeLaunchDismissHatsSurvey(cue_type, cuj);
       break;
     case ContextualCueingInteraction::kCueEditPrompt:
@@ -1468,7 +1513,7 @@ void ContextualCueingController::OnCueInteraction(
       if (CueTarget* target = GetTarget(cue_type)) {
         target->OnAnchoredMessageClicked(std::move(action));
       }
-      contextual_cueing_service_->OnCueClicked(GetDefaultUcbTargetKey(cue_type),
+      contextual_cueing_service_->OnCueClicked(ucb_key,
                                                ShouldRecordUcbStats(cue_type));
       break;
   }
