@@ -183,24 +183,59 @@ void TouchEventManager::RecordShadowHosts(TouchPointAttributes* attributes) {
 // static
 Node* TouchEventManager::ResolveValidTarget(
     const TouchPointAttributes* point_attr) {
-  Node* target = point_attr->target_;
-  if (!target || !RuntimeEnabledFeatures::RetargetTouchEventListsEnabled() ||
-      point_attr->shadow_hosts_.empty()) {
-    return target;
+  return ResolveValidTarget(point_attr, point_attr->target_, 0);
+}
+
+// static
+Node* TouchEventManager::ResolveValidTarget(
+    const TouchPointAttributes* point_attr,
+    Node* start_node,
+    wtf_size_t min_host_index) {
+  if (!start_node ||
+      !RuntimeEnabledFeatures::RetargetTouchEventListsEnabled() ||
+      point_attr->shadow_hosts_.size() <= min_host_index) {
+    return start_node;
   }
 
-  // Walk from outermost recorded shadow host inward. If any node left its
-  // recorded shadow host (e.g. removed from a closed or UA shadow root and
-  // adopted into Document), fall back to that host so inner shadow nodes are
-  // never leaked to outer scopes.
-  for (wtf_size_t i = point_attr->shadow_hosts_.size(); i > 0; --i) {
+  // Walk from outermost recorded shadow host inward down to |min_host_index|.
+  // If any node left its recorded shadow host (e.g. removed from a closed or UA
+  // shadow root and adopted into Document), fall back to that host so inner
+  // shadow nodes are never leaked to outer scopes.
+  for (wtf_size_t i = point_attr->shadow_hosts_.size(); i > min_host_index;
+       --i) {
     Element* host = point_attr->shadow_hosts_[i - 1];
-    Node* inner = (i == 1) ? target : point_attr->shadow_hosts_[i - 2].Get();
+    Node* inner = (i == 1) ? point_attr->target_.Get()
+                           : point_attr->shadow_hosts_[i - 2].Get();
     if (inner->OwnerShadowHost() != host) {
       return host;
     }
   }
-  return target;
+  return start_node;
+}
+
+Node* TouchEventManager::RevalidateDispatchTarget(Node* target_node) const {
+  if (!target_node) {
+    return nullptr;
+  }
+  // Prefer an exact |target_| match first so a touch targeting a shadow host
+  // directly is not matched against another touch's |shadow_hosts_| chain.
+  for (const auto& attr : touch_attribute_map_.Values()) {
+    if (attr->target_ == target_node) {
+      return ResolveValidTarget(attr);
+    }
+  }
+  // If |target_node| was already resolved to an ancestor shadow host before
+  // this flush, only check hosts strictly outer than it so we never retarget
+  // inward to a shadow child.
+  if (auto* target_element = DynamicTo<Element>(target_node)) {
+    for (const auto& attr : touch_attribute_map_.Values()) {
+      wtf_size_t host_idx = attr->shadow_hosts_.Find(target_element);
+      if (host_idx != kNotFound) {
+        return ResolveValidTarget(attr, target_element, host_idx + 1);
+      }
+    }
+  }
+  return target_node;
 }
 
 TouchList* TouchEventManager::SanitizeTouchListForDispatch(
@@ -556,17 +591,8 @@ TouchEventManager::DispatchTouchEventFromAccumulatdTouchPoints() {
         // Re-validate the dispatch target and touch lists in case a prior
         // listener in this flush detached a shadow node or adopted a node into
         // another document.
-        Node* target_node = touch_event_target->ToNode();
-        auto* target_element = DynamicTo<Element>(target_node);
-        // TODO(https://crbug.com/594227047): fix inward-retargeting
-        for (const auto& attr : touch_attribute_map_.Values()) {
-          if (attr->target_ == target_node ||
-              (target_element &&
-               attr->shadow_hosts_.Contains(target_element))) {
-            target_node = ResolveValidTarget(attr);
-            break;
-          }
-        }
+        Node* target_node =
+            RevalidateDispatchTarget(touch_event_target->ToNode());
         if (!target_node ||
             &target_node->GetDocument() != touch_sequence_document_.Get()) {
           continue;

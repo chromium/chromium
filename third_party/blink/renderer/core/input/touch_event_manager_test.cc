@@ -10,6 +10,7 @@
 #include "third_party/blink/renderer/core/dom/document.h"
 #include "third_party/blink/renderer/core/dom/element.h"
 #include "third_party/blink/renderer/core/dom/events/native_event_listener.h"
+#include "third_party/blink/renderer/core/dom/shadow_root.h"
 #include "third_party/blink/renderer/core/events/pointer_event.h"
 #include "third_party/blink/renderer/core/events/touch_event.h"
 #include "third_party/blink/renderer/core/frame/local_dom_window.h"
@@ -287,6 +288,134 @@ TEST_F(TouchEventManagerTest, TouchForceNormalization) {
   dispatch(WebInputEvent::Type::kPointerUp, kNaN, WebInputEvent::kNoModifiers);
   EXPECT_EQ(listener->pointer_pressure, 0.0f);
   EXPECT_EQ(listener->touch_force, 0.0f);
+}
+
+namespace {
+
+class CountingTouchListener final : public NativeEventListener {
+ public:
+  void Invoke(ExecutionContext*, Event* event) override {
+    ++total_count_;
+    if (event->eventPhase() == Event::PhaseType::kAtTarget) {
+      ++at_target_count_;
+    }
+  }
+
+  int TotalCount() const { return total_count_; }
+  int AtTargetCount() const { return at_target_count_; }
+  void Reset() {
+    total_count_ = 0;
+    at_target_count_ = 0;
+  }
+
+ private:
+  int total_count_ = 0;
+  int at_target_count_ = 0;
+};
+
+}  // namespace
+
+TEST_F(TouchEventManagerTest,
+       IntraFlushRevalidationDoesNotRetargetHostInwardToShadowChild) {
+  WebView().MainFrameViewWidget()->Resize(gfx::Size(400, 400));
+  SimRequest request("https://example.com/test.html", "text/html");
+  LoadURL("https://example.com/test.html");
+  request.Complete(R"HTML(
+    <body style='margin: 0; width: 400px; height: 400px;'>
+      <div id='host1'
+           style='position: absolute; left: 0; top: 0; width: 200px; height: 100px;'></div>
+      <div id='host2'
+           style='position: absolute; left: 0; top: 150px; width: 200px; height: 100px;'></div>
+    </body>
+  )HTML");
+
+  Element* host1 = GetElementById("host1");
+  Element* host2 = GetElementById("host2");
+
+  // Left half of each host is covered by a shadow child; right half hits the
+  // host directly.
+  ShadowRoot& shadow1 =
+      host1->AttachShadowRootForTesting(ShadowRootMode::kOpen);
+  shadow1.SetInnerHTMLWithoutTrustedTypes(
+      "<div id='child1' style='width: 100px; height: 100px;'></div>");
+  Element* child1 = shadow1.getElementById(AtomicString("child1"));
+
+  ShadowRoot& shadow2 =
+      host2->AttachShadowRootForTesting(ShadowRootMode::kOpen);
+  shadow2.SetInnerHTMLWithoutTrustedTypes(
+      "<div id='child2' style='width: 100px; height: 100px;'></div>");
+  Element* child2 = shadow2.getElementById(AtomicString("child2"));
+  Compositor().BeginFrame();
+
+  auto* host1_listener = MakeGarbageCollected<CountingTouchListener>();
+  auto* host2_listener = MakeGarbageCollected<CountingTouchListener>();
+  auto* child1_listener = MakeGarbageCollected<CountingTouchListener>();
+  auto* child2_listener = MakeGarbageCollected<CountingTouchListener>();
+  host1->addEventListener(event_type_names::kTouchmove, host1_listener);
+  host2->addEventListener(event_type_names::kTouchmove, host2_listener);
+  child1->addEventListener(event_type_names::kTouchmove, child1_listener);
+  child2->addEventListener(event_type_names::kTouchmove, child2_listener);
+
+  // Start touches on child1, child2 (inside shadow trees) and directly on
+  // host1, host2.
+  GetEventHandler().HandlePointerEvent(
+      CreateTouchPointerEvent(WebInputEvent::Type::kPointerDown, 1, 50, 50), {},
+      {});
+  GetEventHandler().HandlePointerEvent(
+      CreateTouchPointerEvent(WebInputEvent::Type::kPointerDown, 2, 50, 200),
+      {}, {});
+  GetEventHandler().HandlePointerEvent(
+      CreateTouchPointerEvent(WebInputEvent::Type::kPointerDown, 3, 150, 50),
+      {}, {});
+  GetEventHandler().HandlePointerEvent(
+      CreateTouchPointerEvent(WebInputEvent::Type::kPointerDown, 4, 150, 200),
+      {}, {});
+  GetEventHandler().DispatchBufferedTouchEvents();
+
+  // Case 1: Move only host1 and host2 in one flush while shadow-child touches
+  // are stationary. Whichever host runs 2nd triggers re-validation and must
+  // still dispatch directly to that host, not inward to its shadow child.
+  GetEventHandler().HandlePointerEvent(
+      CreateTouchPointerEvent(WebInputEvent::Type::kPointerMove, 3, 160, 50),
+      {}, {});
+  GetEventHandler().HandlePointerEvent(
+      CreateTouchPointerEvent(WebInputEvent::Type::kPointerMove, 4, 160, 200),
+      {}, {});
+  GetEventHandler().DispatchBufferedTouchEvents();
+
+  EXPECT_EQ(0, child1_listener->TotalCount());
+  EXPECT_EQ(0, child2_listener->TotalCount());
+  EXPECT_EQ(1, host1_listener->AtTargetCount());
+  EXPECT_EQ(1, host2_listener->AtTargetCount());
+
+  host1_listener->Reset();
+  host2_listener->Reset();
+  child1_listener->Reset();
+  child2_listener->Reset();
+
+  // Case 2: Move all 4 touches (both shadow children and both hosts) in one
+  // flush. Neither host's direct touchmove should be dropped or redirected.
+  GetEventHandler().HandlePointerEvent(
+      CreateTouchPointerEvent(WebInputEvent::Type::kPointerMove, 1, 60, 50), {},
+      {});
+  GetEventHandler().HandlePointerEvent(
+      CreateTouchPointerEvent(WebInputEvent::Type::kPointerMove, 2, 60, 200),
+      {}, {});
+  GetEventHandler().HandlePointerEvent(
+      CreateTouchPointerEvent(WebInputEvent::Type::kPointerMove, 3, 170, 50),
+      {}, {});
+  GetEventHandler().HandlePointerEvent(
+      CreateTouchPointerEvent(WebInputEvent::Type::kPointerMove, 4, 170, 200),
+      {}, {});
+  GetEventHandler().DispatchBufferedTouchEvents();
+
+  // Each host sees 2 AT_TARGET touchmoves: 1 dispatched directly to the host
+  // and 1 retargeted from its shadow child (retargeting sets target == host).
+  // If the host's direct event were dropped, AtTargetCount() would be 1.
+  EXPECT_EQ(1, child1_listener->AtTargetCount());
+  EXPECT_EQ(1, child2_listener->AtTargetCount());
+  EXPECT_EQ(2, host1_listener->AtTargetCount());
+  EXPECT_EQ(2, host2_listener->AtTargetCount());
 }
 
 }  // namespace blink

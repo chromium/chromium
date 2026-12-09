@@ -107,6 +107,26 @@ class CORE_EXPORT TouchEventManager final
 
   static void RecordShadowHosts(TouchPointAttributes*);
   static Node* ResolveValidTarget(const TouchPointAttributes*);
+
+  // Checks recorded shadow-host boundaries in |point_attr->shadow_hosts_|
+  // (ordered innermost to outermost) from outermost down to |min_host_index|
+  // (inclusive), returning the outermost host whose recorded inner node no
+  // longer belongs to it. |point_attr| must be non-null. |start_node| is not
+  // traversed; it is returned as the fallback when no checked boundary is
+  // violated (or |min_host_index| is out of range) and may be nullptr, in which
+  // case nullptr is returned.
+  static Node* ResolveValidTarget(const TouchPointAttributes* point_attr,
+                                  Node* start_node,
+                                  wtf_size_t min_host_index);
+
+  // Re-validates a queued dispatch target against active touches in
+  // |touch_attribute_map_| after an earlier dispatch in the same flush. Prefers
+  // an exact |target_| match; otherwise, if |target_node| appears in a touch's
+  // |shadow_hosts_|, checks only strictly outer hosts to avoid retargeting
+  // inward to a shadow child. |target_node| may be nullptr (returns nullptr)
+  // and is returned unchanged if unmatched or still valid.
+  Node* RevalidateDispatchTarget(Node* target_node) const;
+
   TouchList* SanitizeTouchListForDispatch(TouchList*) const;
 
   WebCoalescedInputEvent GenerateWebCoalescedInputEvent();
