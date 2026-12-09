@@ -188,6 +188,21 @@
     -internal-forced-color: GrayText;
   }
 
+  [interestfor]::interest-button {
+    -internal-forced-background-color: ButtonFace;
+    -internal-forced-border-color: ButtonBorder;
+    -internal-forced-color: ButtonText;
+  }
+
+  [interestfor]::interest-button:hover,
+  [interestfor]::interest-button:focus {
+    -internal-forced-border-color: Highlight;
+  }
+
+  [interestfor]::interest-button:focus-visible {
+    -internal-forced-outline-color: Highlight;
+  }
+
   /* same color as hyperlinks */
   details summary {
     -internal-forced-color: LinkText;

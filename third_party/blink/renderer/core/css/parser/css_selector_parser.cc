@@ -1145,6 +1145,7 @@ bool IsUserActionPseudoClassAllowedAfterPseudoElement(
     return false;
   }
   switch (compound_pseudo_element) {
+    case CSSSelector::kPseudoInterestButton:
     case CSSSelector::kPseudoScrollButton:
     case CSSSelector::kPseudoScrollMarker:
       return true;
