@@ -4,7 +4,6 @@
 
 import("//third_party/flatbuffers/flatbuffer.gni")
 import("//third_party/litert/features.gni")
-import("//third_party/tflite/features.gni")
 
 # In google3 ml_drift maintains a build file per directory and a target per
 # file. This structure can be mirrored in chrome, but it proved tedious to
@@ -52,21 +51,14 @@ if (build_litert_with_ml_drift) {
         "//third_party/farmhash",
         "//third_party/flatbuffers",
         "//third_party/fp16",
+        "//third_party/litert:tflite_public_headers",
         "//third_party/pthreadpool",
         "//third_party/xnnpack",
       ]
-      if (use_litert_tflite) {
-        public_deps += [ "//third_party/litert:tflite_public_headers" ]
-      } else {
-        public_deps += [ "//third_party/tflite:tflite_public_headers" ]
-      }
       if (defined(invoker.public_deps)) {
         public_deps += invoker.public_deps
       }
-      public_configs = [
-        ":ml_drift_config",
-        "//third_party/tflite:tflite_config",
-      ]
+      public_configs = [ ":ml_drift_config" ]
       configs -= [ "//build/config/compiler:chromium_code" ]
       configs += [
         "//build/config/compiler:no_chromium_code",
