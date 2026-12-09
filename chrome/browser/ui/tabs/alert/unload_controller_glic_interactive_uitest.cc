@@ -3,8 +3,6 @@
 // found in the LICENSE file.
 
 #include "base/functional/callback_helpers.h"
-#include "base/memory/raw_ptr.h"
-#include "base/memory/raw_ptr_exclusion.h"
 #include "base/test/bind.h"
 #include "base/test/run_until.h"
 #include "base/test/scoped_feature_list.h"
@@ -74,7 +72,6 @@ class UnloadControllerGlicInteractiveUiTest
   }
 
  private:
-  raw_ptr<Profile, DisableDanglingPtrDetection> profile_ = nullptr;
   base::test::ScopedFeatureList scoped_feature_list_;
 };
 
