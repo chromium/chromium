@@ -55,6 +55,8 @@
 #include "net/base/network_isolation_key.h"
 #include "net/cookies/site_for_cookies.h"
 #include "services/metrics/public/cpp/ukm_source_id.h"
+#include "services/network/public/cpp/cross_origin_embedder_policy.h"
+#include "services/network/public/cpp/document_isolation_policy.h"
 #include "services/network/public/mojom/client_security_state.mojom.h"
 #include "third_party/blink/public/common/features.h"
 #include "third_party/blink/public/common/service_worker/embedded_worker_status.h"
@@ -324,26 +326,25 @@ void EmbeddedWorkerInstance::Start(
     params->cors_exempt_header_list =
         storage_partition->cors_exempt_header_list();
 
-    // Create COEP reporter if COEP value is already available (= this worker is
-    // not a worker which is going to be newly registered). The Mojo remote
-    // `coep_reporter_` has the onwership of the instance. The `coep_reporter`
-    // might be kept null when the COEP value is not known because the main
-    // script has not been loaded yet. In that case, it will be bound after the
-    // main script is loaded.
+    // Create COEP reporter if COEP is already available (= this worker is not a
+    // worker which is going to be newly registered) and active (non-kNone). The
+    // Mojo remote `coep_reporter_` has the ownership of the instance. The
+    // `coep_reporter` might be kept null when COEP is not known yet because the
+    // main script has not been loaded, or when both enforced and report-only
+    // COEP values are kNone.
     mojo::PendingRemote<network::mojom::CrossOriginEmbedderPolicyReporter>
         coep_reporter_for_devtools = GetCoepReporterInternal(storage_partition);
-    mojo::PendingRemote<network::mojom::CrossOriginEmbedderPolicyReporter>
-        coep_reporter_for_scripts = GetCoepReporterInternal(storage_partition);
     mojo::PendingRemote<network::mojom::CrossOriginEmbedderPolicyReporter>
         coep_reporter_for_subresources =
             GetCoepReporterInternal(storage_partition);
 
-    // Create the DIP reporter if the DocumentIsolationPolicy value is already
-    // available.
-    mojo::PendingRemote<network::mojom::DocumentIsolationPolicyReporter>
-        dip_reporter = GetDipReporterInternal(storage_partition);
+    // Create the DIP reporter if DocumentIsolationPolicy is already available
+    // and active (non-kNone).
     mojo::PendingRemote<network::mojom::DocumentIsolationPolicyReporter>
         dip_reporter_for_devtools = GetDipReporterInternal(storage_partition);
+    mojo::PendingRemote<network::mojom::DocumentIsolationPolicyReporter>
+        dip_reporter_for_subresources =
+            GetDipReporterInternal(storage_partition);
 
     network::mojom::ClientSecurityStatePtr client_security_state =
         owner_version_->BuildClientSecurityState();
@@ -384,7 +385,8 @@ void EmbeddedWorkerInstance::Start(
     if (!params->is_installed) {
       factory_bundle_for_new_scripts = CreateFactoryBundle(
           rph, routing_id, owner_version_->key(), client_security_state.Clone(),
-          std::move(coep_reporter_for_scripts), std::move(dip_reporter),
+          GetCoepReporterInternal(storage_partition),
+          GetDipReporterInternal(storage_partition),
           ContentBrowserClient::URLLoaderFactoryType::kServiceWorkerScript,
           params->devtools_worker_token.ToString(),
           owner_version_->network_restrictions_id());
@@ -398,7 +400,8 @@ void EmbeddedWorkerInstance::Start(
     factory_bundle_for_renderer = CreateFactoryBundle(
         rph, routing_id, owner_version_->key(),
         std::move(client_security_state),
-        std::move(coep_reporter_for_subresources), std::move(dip_reporter),
+        std::move(coep_reporter_for_subresources),
+        std::move(dip_reporter_for_subresources),
         ContentBrowserClient::URLLoaderFactoryType::kServiceWorkerSubResource,
         params->devtools_worker_token.ToString(),
         owner_version_->network_restrictions_id());
@@ -1243,14 +1246,15 @@ EmbeddedWorkerInstance::GetCoepReporterInternal(
     return new_coep_reporter;
   }
 
-  network::mojom::ClientSecurityStatePtr client_security_state =
-      owner_version_->BuildClientSecurityState();
   const network::CrossOriginEmbedderPolicy* coep =
-      client_security_state
-          ? &client_security_state->cross_origin_embedder_policy
-          : nullptr;
-
-  if (!coep) {
+      owner_version_->cross_origin_embedder_policy();
+  // Skip creating the COEP reporter and its Mojo pipes when neither enforced
+  // nor report-only COEP is active, as CrossOriginResourcePolicy never queues
+  // COEP violation reports when both values are kNone.
+  if (!coep ||
+      (coep->value == network::mojom::CrossOriginEmbedderPolicyValue::kNone &&
+       coep->report_only_value ==
+           network::mojom::CrossOriginEmbedderPolicyValue::kNone)) {
     return mojo::NullRemote();
   }
   mojo::PendingRemote<blink::mojom::ReportingObserver>
@@ -1304,13 +1308,15 @@ EmbeddedWorkerInstance::GetDipReporterInternal(
     return new_dip_reporter;
   }
 
-  network::mojom::ClientSecurityStatePtr client_security_state =
-      owner_version_->BuildClientSecurityState();
   const network::DocumentIsolationPolicy* dip =
-      client_security_state ? &client_security_state->document_isolation_policy
-                            : nullptr;
-
-  if (!dip) {
+      owner_version_->document_isolation_policy();
+  // Skip creating the DIP reporter and its Mojo pipes when neither enforced
+  // nor report-only DIP is active, as CrossOriginResourcePolicy never queues
+  // DIP violation reports when both values are kNone.
+  if (!dip ||
+      (dip->value == network::mojom::DocumentIsolationPolicyValue::kNone &&
+       dip->report_only_value ==
+           network::mojom::DocumentIsolationPolicyValue::kNone)) {
     return mojo::NullRemote();
   }
   mojo::PendingRemote<blink::mojom::ReportingObserver>

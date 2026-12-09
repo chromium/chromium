@@ -354,8 +354,14 @@ void ServiceWorkerDevToolsAgentHost::UpdateClientSecurityState(
         dip_reporter) {
   CHECK(client_security_state, base::NotFatalUntil::M159);
   client_security_state_ = std::move(client_security_state);
-  coep_reporter_.Bind(std::move(coep_reporter));
-  dip_reporter_.Bind(std::move(dip_reporter));
+  coep_reporter_.reset();
+  if (coep_reporter) {
+    coep_reporter_.Bind(std::move(coep_reporter));
+  }
+  dip_reporter_.reset();
+  if (dip_reporter) {
+    dip_reporter_.Bind(std::move(dip_reporter));
+  }
 }
 
 void ServiceWorkerDevToolsAgentHost::WorkerStarted(

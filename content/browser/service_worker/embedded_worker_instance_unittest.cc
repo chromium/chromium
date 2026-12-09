@@ -10,9 +10,14 @@
 #include <vector>
 
 #include "base/functional/callback_helpers.h"
+#include "base/memory/scoped_refptr.h"
 #include "base/run_loop.h"
+#include "base/test/run_until.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/test_future.h"
+#include "content/browser/devtools/devtools_throttle_handle.h"
+#include "content/browser/devtools/service_worker_devtools_manager.h"
+#include "content/browser/renderer_host/policy_container_host.h"
 #include "content/browser/renderer_host/render_process_host_impl.h"
 #include "content/browser/service_worker/embedded_worker_test_helper.h"
 #include "content/browser/service_worker/fake_embedded_worker_instance_client.h"
@@ -23,10 +28,19 @@
 #include "content/browser/service_worker/service_worker_version.h"
 #include "content/browser/storage_partition_impl.h"
 #include "content/public/browser/child_process_host.h"
+#include "content/public/browser/global_routing_id.h"
 #include "content/public/test/embedded_worker_instance_test_harness.h"
 #include "content/public/test/mock_render_process_host.h"
 #include "mojo/public/cpp/bindings/pending_receiver.h"
 #include "mojo/public/cpp/bindings/pending_remote.h"
+#include "mojo/public/cpp/bindings/receiver.h"
+#include "services/network/public/cpp/cross_origin_embedder_policy.h"
+#include "services/network/public/cpp/document_isolation_policy.h"
+#include "services/network/public/mojom/cross_origin_embedder_policy.mojom.h"
+#include "services/network/public/mojom/document_isolation_policy.mojom.h"
+#include "services/network/public/mojom/network_context.mojom.h"
+#include "services/network/public/mojom/url_loader_factory.mojom.h"
+#include "services/network/test/test_network_context.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/blink/public/common/features.h"
@@ -587,6 +601,183 @@ TEST_F(EmbeddedWorkerInstanceTest,
       FROM_HERE, future.GetCallback());
   EXPECT_TRUE(future.Wait());
   EXPECT_EQ(0u, rph->GetWorkerRefCount());
+}
+
+namespace {
+
+// Records whether COEP and DIP reporting observers were sent on StartWorker.
+class RecordReportingObserversInstanceClient
+    : public FakeEmbeddedWorkerInstanceClient {
+ public:
+  explicit RecordReportingObserversInstanceClient(
+      EmbeddedWorkerTestHelper* helper)
+      : FakeEmbeddedWorkerInstanceClient(helper) {}
+  ~RecordReportingObserversInstanceClient() override = default;
+
+  void StartWorker(
+      blink::mojom::EmbeddedWorkerStartParamsPtr start_params) override {
+    had_coep_reporting_observer_ =
+        start_params->coep_reporting_observer.is_valid();
+    had_dip_reporting_observer_ =
+        start_params->dip_reporting_observer.is_valid();
+    FakeEmbeddedWorkerInstanceClient::StartWorker(std::move(start_params));
+  }
+
+  bool had_coep_reporting_observer() const {
+    return had_coep_reporting_observer_;
+  }
+  bool had_dip_reporting_observer() const {
+    return had_dip_reporting_observer_;
+  }
+
+ private:
+  bool had_coep_reporting_observer_ = false;
+  bool had_dip_reporting_observer_ = false;
+};
+
+// Records URLLoaderFactoryParams passed to CreateURLLoaderFactory so tests can
+// verify whether COEP and DIP reporters were attached to each factory bundle.
+class RecordingNetworkContext : public network::TestNetworkContext {
+ public:
+  void CreateURLLoaderFactory(
+      mojo::PendingReceiver<network::mojom::URLLoaderFactory> receiver,
+      network::mojom::URLLoaderFactoryParamsPtr params) override {
+    factory_params_.push_back(std::move(params));
+  }
+
+  const std::vector<network::mojom::URLLoaderFactoryParamsPtr>& factory_params()
+      const {
+    return factory_params_;
+  }
+
+  void ClearFactoryParams() { factory_params_.clear(); }
+
+ private:
+  std::vector<network::mojom::URLLoaderFactoryParamsPtr> factory_params_;
+};
+
+void VerifyPolicyReporters(EmbeddedWorkerTestHelper* helper,
+                           const PolicyContainerPolicies& policies,
+                           bool expect_coep_reporter,
+                           bool expect_dip_reporter) {
+  const GURL scope("http://example.com/");
+  const GURL url("http://example.com/worker.js");
+
+  auto* storage_partition = static_cast<StoragePartitionImpl*>(
+      helper->browser_context()->GetDefaultStoragePartition());
+  ServiceWorkerContextWrapperTestApi(helper->context_wrapper())
+      .set_storage_partition(storage_partition);
+
+  RecordingNetworkContext network_context;
+  mojo::Receiver<network::mojom::NetworkContext> network_context_receiver(
+      &network_context);
+  storage_partition->SetNetworkContextForTesting(
+      network_context_receiver.BindNewPipeAndPassRemote());
+
+  for (bool is_installed : {false, true}) {
+    SCOPED_TRACE(testing::Message() << "is_installed=" << is_installed);
+    network_context.ClearFactoryParams();
+
+    RegistrationAndVersionPair pair =
+        helper->PrepareRegistrationAndVersion(scope, url);
+    pair.second->SetPolicyContainerHost(
+        base::MakeRefCounted<PolicyContainerHost>(policies.Clone()));
+
+    if (!is_installed) {
+      // Simulate a newly installing worker in DevTools so WorkerStarting
+      // exercises ServiceWorkerDevToolsAgentHost::UpdateClientSecurityState
+      // with null and mixed valid/null COEP/DIP reporter remotes.
+      ServiceWorkerDevToolsManager::GetInstance()
+          ->WorkerMainScriptFetchingStarting(
+              helper->context_wrapper(), pair.second->version_id(), url, scope,
+              GlobalRenderFrameHostId(),
+              base::MakeRefCounted<DevToolsThrottleHandle>(base::DoNothing()));
+    }
+
+    auto worker = std::make_unique<EmbeddedWorkerInstance>(pair.second.get());
+    auto* client = helper->AddNewPendingInstanceClient<
+        RecordReportingObserversInstanceClient>(helper);
+    auto start_params = helper->CreateStartParams(pair.second);
+    start_params->is_installed = is_installed;
+    helper->StartWorker(worker.get(), std::move(start_params));
+
+    EXPECT_EQ(expect_coep_reporter, client->had_coep_reporting_observer());
+    EXPECT_EQ(expect_coep_reporter, worker->GetCoepReporter().is_valid());
+    EXPECT_EQ(expect_dip_reporter, client->had_dip_reporting_observer());
+    EXPECT_EQ(expect_dip_reporter, worker->GetDipReporter().is_valid());
+
+    // Non-installed workers create both script and subresource factory bundles
+    // (also verifying DIP reporters are not double-moved); installed workers
+    // only create the subresource factory bundle.
+    EXPECT_EQ(is_installed ? 1u : 2u, network_context.factory_params().size());
+    for (const auto& factory_params : network_context.factory_params()) {
+      EXPECT_EQ(expect_coep_reporter, factory_params->coep_reporter.is_valid());
+      EXPECT_EQ(expect_dip_reporter, factory_params->dip_reporter.is_valid());
+    }
+
+    worker->Stop();
+    EXPECT_TRUE(base::test::RunUntil([&]() {
+      return worker->status() == blink::EmbeddedWorkerStatus::kStopped;
+    }));
+  }
+}
+
+}  // namespace
+
+TEST_F(EmbeddedWorkerInstanceTest, CoepAndDipReportersSkippedWhenPolicyIsNone) {
+  PolicyContainerPolicies policies;
+  policies.cross_origin_embedder_policy.reporting_endpoint = "coep-endpoint";
+  policies.cross_origin_embedder_policy.report_only_reporting_endpoint =
+      "coep-ro-endpoint";
+  policies.document_isolation_policy.reporting_endpoint = "dip-endpoint";
+  policies.document_isolation_policy.report_only_reporting_endpoint =
+      "dip-ro-endpoint";
+
+  VerifyPolicyReporters(helper_.get(), policies,
+                        /*expect_coep_reporter=*/false,
+                        /*expect_dip_reporter=*/false);
+}
+
+TEST_F(EmbeddedWorkerInstanceTest, CoepReporterCreatedWhenPolicyActive) {
+  {
+    SCOPED_TRACE("enforced COEP");
+    PolicyContainerPolicies policies;
+    policies.cross_origin_embedder_policy.value =
+        network::mojom::CrossOriginEmbedderPolicyValue::kRequireCorp;
+    VerifyPolicyReporters(helper_.get(), policies,
+                          /*expect_coep_reporter=*/true,
+                          /*expect_dip_reporter=*/false);
+  }
+  {
+    SCOPED_TRACE("report-only COEP");
+    PolicyContainerPolicies policies;
+    policies.cross_origin_embedder_policy.report_only_value =
+        network::mojom::CrossOriginEmbedderPolicyValue::kCredentialless;
+    VerifyPolicyReporters(helper_.get(), policies,
+                          /*expect_coep_reporter=*/true,
+                          /*expect_dip_reporter=*/false);
+  }
+}
+
+TEST_F(EmbeddedWorkerInstanceTest, DipReporterCreatedWhenPolicyActive) {
+  {
+    SCOPED_TRACE("enforced DIP");
+    PolicyContainerPolicies policies;
+    policies.document_isolation_policy.value =
+        network::mojom::DocumentIsolationPolicyValue::kIsolateAndRequireCorp;
+    VerifyPolicyReporters(helper_.get(), policies,
+                          /*expect_coep_reporter=*/false,
+                          /*expect_dip_reporter=*/true);
+  }
+  {
+    SCOPED_TRACE("report-only DIP");
+    PolicyContainerPolicies policies;
+    policies.document_isolation_policy.report_only_value =
+        network::mojom::DocumentIsolationPolicyValue::kIsolateAndCredentialless;
+    VerifyPolicyReporters(helper_.get(), policies,
+                          /*expect_coep_reporter=*/false,
+                          /*expect_dip_reporter=*/true);
+  }
 }
 
 }  // namespace content
