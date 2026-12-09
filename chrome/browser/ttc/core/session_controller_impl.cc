@@ -418,9 +418,6 @@ void SessionControllerImpl::OnModelAudioEnvelopeReady(
   for (SessionController::Observer& observer : observers_) {
     observer.OnModelAudioEnvelopeReady(envelope);
   }
-  if (speaker_volume_warning_detector_) {
-    speaker_volume_warning_detector_->OnModelAudioEnvelopeReady();
-  }
 }
 
 ToolResponse SessionControllerImpl::NotifyToolExecutionCompleted(

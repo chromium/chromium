@@ -554,6 +554,11 @@ class SessionViewImplSpeakerVolumeBrowserTest
       callback_.Run(state_);
     }
 
+    void SetLevel(float level) {
+      state_.level = level;
+      callback_.Run(state_);
+    }
+
    private:
     const raw_ref<SessionViewImplSpeakerVolumeBrowserTest> test_;
     OutputVolumeState state_{.muted = false, .level = 0.5f};
@@ -569,6 +574,13 @@ class SessionViewImplSpeakerVolumeBrowserTest
     return Do([this, muted]() {
       ASSERT_TRUE(monitor_);
       monitor_->SetMuted(muted);
+    });
+  }
+
+  StepBuilder SetSpeakerLevel(float level) {
+    return Do([this, level]() {
+      ASSERT_TRUE(monitor_);
+      monitor_->SetLevel(level);
     });
   }
 
@@ -601,6 +613,24 @@ IN_PROC_BROWSER_TEST_F(SessionViewImplSpeakerVolumeBrowserTest,
             return ToastController::From(browser())->GetCurrentToastId();
           },
           std::optional<ToastId>(ToastId::kTtcSpeakerMuted))
+  );
+  // clang-format on
+}
+
+IN_PROC_BROWSER_TEST_F(SessionViewImplSpeakerVolumeBrowserTest,
+                       ToastShowsOnSpeakerVolumeLow) {
+  // clang-format off
+  RunTestSequence(
+      StartSession(),
+      SetSessionLifecycle(SessionLifecycle::kLive),
+      EnsureNotPresent(toasts::ToastView::kToastViewId),
+      SetSpeakerLevel(0.2f),
+      WaitForShow(toasts::ToastView::kToastViewId),
+      CheckResult(
+          [this]() {
+            return ToastController::From(browser())->GetCurrentToastId();
+          },
+          std::optional<ToastId>(ToastId::kTtcSpeakerVolumeLow))
   );
   // clang-format on
 }

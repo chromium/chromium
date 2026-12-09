@@ -74,10 +74,17 @@ inline constexpr base::FeatureParam<base::TimeDelta> kHotlConfirmationTimeout{
 // macOS, Windows, and Linux (PulseAudio/PipeWire).
 BASE_DECLARE_FEATURE(kTtcSpeakerVolumeWarning);
 
-// Output volume percent [0, 100] below which the volume counts as low. The low
-// volume toast shows at most once per session, when the model speaks.
+// Output volume percent [0, 100] at or below which the volume counts as low.
+// Values <= 0 disable the low-volume warning.
 inline constexpr base::FeatureParam<int> kTtcSpeakerVolumeMinPercent{
     &kTtcSpeakerVolumeWarning, "min_volume_percent", 20};
+
+// Extra percentage points above `min_volume_percent` that volume must exceed
+// before the low-volume warning re-arms, suppressing jitter around the
+// threshold. Negative values are clamped to 0.
+inline constexpr base::FeatureParam<int>
+    kTtcSpeakerVolumeResetHysteresisPercent{&kTtcSpeakerVolumeWarning,
+                                            "reset_hysteresis_percent", 5};
 
 // Enables a hold-to-speak shortcut during TTC sessions (see
 // prefs::kTtcHoldToSpeakShortcut): holding it turns the microphone on, and

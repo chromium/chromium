@@ -15,8 +15,10 @@
 #include "base/strings/strcat.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/strings/string_util.h"
+#include "base/test/scoped_feature_list.h"
 #include "base/test/task_environment.h"
 #include "base/time/time.h"
+#include "chrome/browser/ttc/core/features.h"
 #include "components/actor/public/mojom/actor_types.mojom-shared.h"
 #include "components/page_content_annotations/content/page_context_fetcher.h"
 #include "components/ttc/app/public/debug_sink.h"
@@ -794,6 +796,10 @@ TEST_F(TtcDebugSessionTest, LowSpeakerRaisedAndResolved) {
 
   session_->OnOutputVolume(/*muted=*/false, /*level=*/0.2f);
   task_environment_.FastForwardBy(TtcDebugSession::kDetectorInterval);
+  EXPECT_TRUE(OpenIssue("speaker_low"));
+
+  session_->OnOutputVolume(/*muted=*/false, /*level=*/0.21f);
+  task_environment_.FastForwardBy(TtcDebugSession::kDetectorInterval);
   EXPECT_FALSE(OpenIssue("speaker_low"));
 
   // A device without volume control is never low.
@@ -801,6 +807,15 @@ TEST_F(TtcDebugSessionTest, LowSpeakerRaisedAndResolved) {
   task_environment_.FastForwardBy(TtcDebugSession::kDetectorInterval);
   ASSERT_TRUE(OpenIssue("speaker_low"));
   session_->OnOutputVolume(/*muted=*/false, /*level=*/std::nullopt);
+  task_environment_.FastForwardBy(TtcDebugSession::kDetectorInterval);
+  EXPECT_FALSE(OpenIssue("speaker_low"));
+}
+
+TEST_F(TtcDebugSessionTest, LowSpeakerDisabledWhenMinPercentZero) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndEnableFeatureWithParameters(
+      kTtcSpeakerVolumeWarning, {{"min_volume_percent", "0"}});
+  session_->OnOutputVolume(/*muted=*/false, /*level=*/0.0f);
   task_environment_.FastForwardBy(TtcDebugSession::kDetectorInterval);
   EXPECT_FALSE(OpenIssue("speaker_low"));
 }

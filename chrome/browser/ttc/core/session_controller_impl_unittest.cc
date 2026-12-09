@@ -1121,7 +1121,6 @@ TEST_F(TtcSessionControllerImplSpeakerVolumeTest,
 
   EXPECT_CALL(observer, OnSpeakerVolumeWarning(SpeakerVolumeWarning::kLow));
   SetVolume({.muted = false, .level = 0.05f});
-  controller.OnModelAudioEnvelopeReady({});
 
   const std::vector<actor::ActorJournalRecorder::Entry> entries =
       recorder.GetEntries("TtcSpeakerVolumeWarning");

@@ -31,7 +31,7 @@ class SessionJournal;
 enum class SpeakerVolumeWarning {
   // The system muted the output.
   kMuted,
-  // The output volume is below `kTtcSpeakerVolumeMinPercent`.
+  // The output volume is at or below `kTtcSpeakerVolumeMinPercent`.
   kLow,
 };
 

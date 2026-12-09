@@ -23,8 +23,11 @@ class SessionJournal;
 // invokes `warning_callback` when the user might not hear model replies:
 // - `kMuted`: emitted immediately if already muted when created, and on each
 //   subsequent transition to muted.
-// - `kLow`: emitted at most once per session on `OnModelAudioEnvelopeReady()`
-//   while the unmuted output volume is below `kTtcSpeakerVolumeMinPercent`.
+// - `kLow`: emitted immediately if already unmuted at or below
+//   `kTtcSpeakerVolumeMinPercent` when created, and on each subsequent drop to
+//   that threshold after rising above `kTtcSpeakerVolumeMinPercent + 5%` (or
+//   after muting/losing volume control). Disabled when
+//   `kTtcSpeakerVolumeMinPercent <= 0`.
 class SpeakerVolumeWarningDetector {
  public:
   using WarningCallback = base::RepeatingCallback<void(SpeakerVolumeWarning)>;
@@ -40,9 +43,6 @@ class SpeakerVolumeWarningDetector {
       delete;
   ~SpeakerVolumeWarningDetector();
 
-  // Called when real model playback audio arrives during the live session.
-  void OnModelAudioEnvelopeReady();
-
  private:
   SpeakerVolumeWarningDetector(SessionJournal& journal,
                                WarningCallback warning_callback,
@@ -50,7 +50,6 @@ class SpeakerVolumeWarningDetector {
 
   bool Start();
   void OnOutputVolumeChanged(const OutputVolumeState& state);
-  bool IsOutputVolumeLow() const;
 
   // Owned by `SessionControllerImpl`, which outlives this detector.
   const raw_ref<SessionJournal> journal_;
@@ -63,12 +62,14 @@ class SpeakerVolumeWarningDetector {
 
   // Last known OS output volume from `OutputVolumeMonitor`, or nullopt while
   // no active output device is reported. Detects false->true mute edges so
-  // muted slider moves do not emit duplicate kMuted warnings.
+  // muted slider moves do not emit duplicate warnings.
   std::optional<OutputVolumeState> output_volume_;
 
-  // Latches true once kLow has been emitted in this session so users who keep
-  // volume low on purpose are warned at most once. Reset on the next session.
-  bool low_volume_warned_ = false;
+  // True once `kLow` has been emitted, until volume rises above
+  // `kTtcSpeakerVolumeMinPercent + 5%`, mutes, loses volume control, or the
+  // threshold is disabled. Prevents repeated warnings from jitter around the
+  // threshold.
+  bool low_volume_active_ = false;
 
   std::unique_ptr<OutputVolumeMonitor> monitor_;
 };

@@ -803,10 +803,11 @@ void TtcDebugSession::RunDetectors() {
         .detail = "The system output that plays the replies is muted."};
   });
 
+  const int min_volume_percent = kTtcSpeakerVolumeMinPercent.Get();
   SetCondition(
       "speaker_low",
-      !output_muted_ && output_level_ &&
-          *output_level_ < kTtcSpeakerVolumeMinPercent.Get() / 100.0f,
+      min_volume_percent > 0 && !output_muted_ && output_level_ &&
+          *output_level_ <= min_volume_percent / 100.0f,
       [&] {
         return IssueSpec{
             .severity = IssueSeverity::kInfo,

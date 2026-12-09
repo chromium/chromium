@@ -193,6 +193,18 @@ TEST_F(SpeakerVolumeWarningDetectorTest, UnknownStateAtStartIsQuiet) {
   EXPECT_THAT(warnings_, ElementsAre(SpeakerVolumeWarning::kMuted));
 }
 
+TEST_F(SpeakerVolumeWarningDetectorTest,
+       UnknownInitialStateDroppingToLowWarns) {
+  initial_state_ = std::nullopt;
+  std::unique_ptr<SpeakerVolumeWarningDetector> detector =
+      SpeakerVolumeWarningDetector::MaybeCreate(journal_, RecordWarnings());
+  ASSERT_TRUE(detector);
+  EXPECT_THAT(warnings_, IsEmpty());
+
+  SetVolume({.muted = false, .level = 0.2f});
+  EXPECT_THAT(warnings_, ElementsAre(SpeakerVolumeWarning::kLow));
+}
+
 // Like the microphone, each transition to muted warns while live.
 TEST_F(SpeakerVolumeWarningDetectorTest, EachMuteWarns) {
   std::unique_ptr<SpeakerVolumeWarningDetector> detector =
@@ -209,42 +221,40 @@ TEST_F(SpeakerVolumeWarningDetectorTest, EachMuteWarns) {
                                      SpeakerVolumeWarning::kMuted));
 }
 
-// Users may keep the volume low on purpose: warn at most once per session,
-// when real model playback audio arrives.
+// Low volume warns immediately on start and on each transition into <= 20%.
 TEST_F(SpeakerVolumeWarningDetectorTest,
-       LowVolumeWarnsOnceWhenModelPlaysAudio) {
+       LowVolumeWarnsImmediatelyAndOnEachTransition) {
   initial_state_ = kQuiet;
   std::unique_ptr<SpeakerVolumeWarningDetector> detector =
       SpeakerVolumeWarningDetector::MaybeCreate(journal_, RecordWarnings());
   ASSERT_TRUE(detector);
-
-  // Silent periods and volume changes while no audio plays never warn.
-  SetVolume({.muted = false, .level = 0.02f});
-  EXPECT_THAT(warnings_, IsEmpty());
-
-  // The first playback audio chunk warns once; later chunks and lower volumes
-  // do not warn again.
-  detector->OnModelAudioEnvelopeReady();
-  detector->OnModelAudioEnvelopeReady();
-  SetVolume({.muted = false, .level = 0.01f});
-  detector->OnModelAudioEnvelopeReady();
   EXPECT_THAT(warnings_, ElementsAre(SpeakerVolumeWarning::kLow));
+
+  // Staying low or fluctuating within the 5% hysteresis band does not emit
+  // duplicate warnings.
+  SetVolume({.muted = false, .level = 0.02f});
+  SetVolume({.muted = false, .level = 0.2f});
+  SetVolume({.muted = false, .level = 0.21f});
+  SetVolume({.muted = false, .level = 0.25f});
+  SetVolume({.muted = false, .level = 0.2f});
+  EXPECT_THAT(warnings_, ElementsAre(SpeakerVolumeWarning::kLow));
+
+  // Raising above 25% (min + 5%) and dropping back to <= 20% warns again.
+  SetVolume({.muted = false, .level = 0.26f});
+  SetVolume({.muted = false, .level = 0.2f});
+  EXPECT_THAT(warnings_, ElementsAre(SpeakerVolumeWarning::kLow,
+                                     SpeakerVolumeWarning::kLow));
 }
 
-TEST_F(SpeakerVolumeWarningDetectorTest, VolumeDroppingBeforeModelAudioWarns) {
-  initial_state_ = OutputVolumeState{.muted = false, .level = 0.2f};
+TEST_F(SpeakerVolumeWarningDetectorTest, VolumeDroppingToThresholdWarns) {
+  initial_state_ = OutputVolumeState{.muted = false, .level = 0.21f};
   std::unique_ptr<SpeakerVolumeWarningDetector> detector =
       SpeakerVolumeWarningDetector::MaybeCreate(journal_, RecordWarnings());
   ASSERT_TRUE(detector);
-
-  // At the threshold (20%) it is not low.
-  detector->OnModelAudioEnvelopeReady();
   EXPECT_THAT(warnings_, IsEmpty());
 
-  SetVolume(kQuiet);
-  EXPECT_THAT(warnings_, IsEmpty());
-
-  detector->OnModelAudioEnvelopeReady();
+  // Dropping to exactly the threshold (20%) warns immediately.
+  SetVolume({.muted = false, .level = 0.2f});
   EXPECT_THAT(warnings_, ElementsAre(SpeakerVolumeWarning::kLow));
 }
 
@@ -256,38 +266,90 @@ TEST_F(SpeakerVolumeWarningDetectorTest,
   std::unique_ptr<SpeakerVolumeWarningDetector> detector =
       SpeakerVolumeWarningDetector::MaybeCreate(journal_, RecordWarnings());
   ASSERT_TRUE(detector);
-
-  detector->OnModelAudioEnvelopeReady();
   EXPECT_THAT(warnings_, IsEmpty());
 
   // Muting warns as muted, never as low, even at level 0.
   SetVolume({.muted = true, .level = 0.0f});
-  detector->OnModelAudioEnvelopeReady();
   EXPECT_THAT(warnings_, ElementsAre(SpeakerVolumeWarning::kMuted));
 
-  // Muting at 0 did not consume the low-volume warning.
+  // Unmuting while still at 0 warns as low immediately.
   SetVolume({.muted = false, .level = 0.0f});
-  detector->OnModelAudioEnvelopeReady();
   EXPECT_THAT(warnings_, ElementsAre(SpeakerVolumeWarning::kMuted,
                                      SpeakerVolumeWarning::kLow));
 }
 
-// A volume at the configured percent is not low, while a volume below it is.
+// A volume above the configured percent is not low, while at or below it is.
 TEST_F(SpeakerVolumeWarningDetectorTest, MinVolumePercentFollowsParam) {
   base::test::ScopedFeatureList feature_list;
   feature_list.InitAndEnableFeatureWithParameters(
       kTtcSpeakerVolumeWarning, {{"min_volume_percent", "70"}});
-  initial_state_ = OutputVolumeState{.muted = false, .level = 0.7f};
+  initial_state_ = OutputVolumeState{.muted = false, .level = 0.71f};
   std::unique_ptr<SpeakerVolumeWarningDetector> detector =
       SpeakerVolumeWarningDetector::MaybeCreate(journal_, RecordWarnings());
   ASSERT_TRUE(detector);
-
-  detector->OnModelAudioEnvelopeReady();
   EXPECT_THAT(warnings_, IsEmpty());
 
-  SetVolume({.muted = false, .level = 0.69f});
-  detector->OnModelAudioEnvelopeReady();
+  SetVolume({.muted = false, .level = 0.7f});
   EXPECT_THAT(warnings_, ElementsAre(SpeakerVolumeWarning::kLow));
+}
+
+TEST_F(SpeakerVolumeWarningDetectorTest, ResetHysteresisPercentFollowsParam) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndEnableFeatureWithParameters(
+      kTtcSpeakerVolumeWarning, {{"reset_hysteresis_percent", "10"}});
+  initial_state_ = kQuiet;
+  std::unique_ptr<SpeakerVolumeWarningDetector> detector =
+      SpeakerVolumeWarningDetector::MaybeCreate(journal_, RecordWarnings());
+  ASSERT_TRUE(detector);
+  EXPECT_THAT(warnings_, ElementsAre(SpeakerVolumeWarning::kLow));
+
+  // Rising to 30% (20% + 10%) stays inside the hysteresis band.
+  SetVolume({.muted = false, .level = 0.30f});
+  SetVolume({.muted = false, .level = 0.20f});
+  EXPECT_THAT(warnings_, ElementsAre(SpeakerVolumeWarning::kLow));
+
+  // Rising above 30% re-arms the warning.
+  SetVolume({.muted = false, .level = 0.31f});
+  SetVolume({.muted = false, .level = 0.20f});
+  EXPECT_THAT(warnings_, ElementsAre(SpeakerVolumeWarning::kLow,
+                                     SpeakerVolumeWarning::kLow));
+}
+
+TEST_F(SpeakerVolumeWarningDetectorTest,
+       NegativeResetHysteresisPercentClampsToZero) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndEnableFeatureWithParameters(
+      kTtcSpeakerVolumeWarning, {{"reset_hysteresis_percent", "-5"}});
+  initial_state_ = kQuiet;
+  std::unique_ptr<SpeakerVolumeWarningDetector> detector =
+      SpeakerVolumeWarningDetector::MaybeCreate(journal_, RecordWarnings());
+  ASSERT_TRUE(detector);
+  EXPECT_THAT(warnings_, ElementsAre(SpeakerVolumeWarning::kLow));
+
+  // Clamped to 0%, so rising above 20% re-arms immediately.
+  SetVolume({.muted = false, .level = 0.21f});
+  SetVolume({.muted = false, .level = 0.20f});
+  EXPECT_THAT(warnings_, ElementsAre(SpeakerVolumeWarning::kLow,
+                                     SpeakerVolumeWarning::kLow));
+}
+
+TEST_F(SpeakerVolumeWarningDetectorTest, MinVolumePercentZeroDisablesWarning) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndEnableFeatureWithParameters(
+      kTtcSpeakerVolumeWarning, {{"min_volume_percent", "0"}});
+  initial_state_ = OutputVolumeState{.muted = false, .level = 0.0f};
+  std::unique_ptr<SpeakerVolumeWarningDetector> detector =
+      SpeakerVolumeWarningDetector::MaybeCreate(journal_, RecordWarnings());
+  ASSERT_TRUE(detector);
+  EXPECT_THAT(warnings_, IsEmpty());
+
+  SetVolume(kAudible);
+  SetVolume({.muted = false, .level = 0.0f});
+  EXPECT_THAT(warnings_, IsEmpty());
+
+  // Muting still warns even when the low-volume threshold is disabled.
+  SetVolume({.muted = true, .level = 0.0f});
+  EXPECT_THAT(warnings_, ElementsAre(SpeakerVolumeWarning::kMuted));
 }
 
 TEST_F(SpeakerVolumeWarningDetectorTest, ForwardsVolumeToDebugSink) {
