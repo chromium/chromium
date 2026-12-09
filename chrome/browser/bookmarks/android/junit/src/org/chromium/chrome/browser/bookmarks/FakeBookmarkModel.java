@@ -65,7 +65,22 @@ public class FakeBookmarkModel extends BookmarkModel {
     private BookmarkId mLocalOrSyncableReadingListFolderId;
     private BookmarkId mAccountReadingListFolderId;
     private boolean mAreAccountBookmarkFoldersActive;
-    private boolean mEditBookmarksEnabled;
+    private boolean mEditBookmarksEnabled = true;
+    private ClipboardEntry mClipboardEntry;
+
+    private static class ClipboardEntry {
+        final String mTitle;
+        final GURL mUrl;
+        final boolean mIsFolder;
+        final List<ClipboardEntry> mChildren;
+
+        ClipboardEntry(String title, GURL url, boolean isFolder, List<ClipboardEntry> children) {
+            mTitle = title;
+            mUrl = url;
+            mIsFolder = isFolder;
+            mChildren = children;
+        }
+    }
 
     private static Profile createMockProfile() {
         Profile profile = Mockito.mock(Profile.class);
@@ -700,27 +715,107 @@ public class FakeBookmarkModel extends BookmarkModel {
 
         @Override
         public void copyToClipboard(
-                long nativeBookmarkBridge, BookmarkId bookmarkId, boolean isOffTheRecord) {}
+                long nativeBookmarkBridge, BookmarkId bookmarkId, boolean isOffTheRecord) {
+            if (bookmarkId == null || bookmarkId.getType() != BookmarkType.NORMAL) return;
+            BookmarkItem item = mBookmarkIdToItemMap.get(bookmarkId);
+            if (item == null || isPermanentFolder(item) || isTopLevelManagedFolder(item)) {
+                return;
+            }
+            mClipboardEntry = snapshotForClipboard(item);
+        }
 
         @Override
         public void cutToClipboard(
                 long nativeBookmarkBridge, BookmarkId bookmarkId, boolean isOffTheRecord) {
-            if (bookmarkId.getType() != BookmarkType.NORMAL) return;
+            if (bookmarkId == null || bookmarkId.getType() != BookmarkType.NORMAL) return;
             BookmarkItem item = mBookmarkIdToItemMap.get(bookmarkId);
-            if (item == null || !item.isEditable() || item.isManaged()) {
+            if (item == null
+                    || !mEditBookmarksEnabled
+                    || !item.isEditable()
+                    || isPermanentFolder(item)
+                    || isManagedOrHasManagedAncestor(bookmarkId)) {
                 return;
             }
+            mClipboardEntry = snapshotForClipboard(item);
             deleteBookmark(nativeBookmarkBridge, bookmarkId);
         }
 
         @Override
         public void canPasteFromClipboard(
                 long nativeBookmarkBridge, BookmarkId parentId, Callback<Boolean> callback) {
-            callback.onResult(false);
+            callback.onResult(canPasteIntoParent(parentId) && mClipboardEntry != null);
         }
 
         @Override
-        public void pasteFromClipboard(long nativeBookmarkBridge, BookmarkId parentId, int index) {}
+        public void pasteFromClipboard(long nativeBookmarkBridge, BookmarkId parentId, int index) {
+            if (!canPasteIntoParent(parentId) || mClipboardEntry == null) return;
+            int childCount = getMutableChildIds(parentId).size();
+            int insertIndex = index < 0 ? childCount : Math.min(index, childCount);
+            pasteClipboardEntry(mClipboardEntry, parentId, insertIndex);
+        }
+
+        private boolean isPermanentFolder(BookmarkItem item) {
+            return item.getId().equals(mPartnerFolderId)
+                    || item.getParentId() == null
+                    || item.getParentId().equals(mRootFolderId);
+        }
+
+        // Models native's permanent `managed_node()`, which cannot be copied directly.
+        private boolean isTopLevelManagedFolder(BookmarkItem item) {
+            return item.isManaged()
+                    && item.isFolder()
+                    && !isManagedOrHasManagedAncestor(item.getParentId());
+        }
+
+        private boolean isManagedOrHasManagedAncestor(BookmarkId id) {
+            BookmarkItem item = id != null ? mBookmarkIdToItemMap.get(id) : null;
+            while (item != null) {
+                if (item.isManaged()) return true;
+                item = mBookmarkIdToItemMap.get(item.getParentId());
+            }
+            return false;
+        }
+
+        private boolean canPasteIntoParent(BookmarkId parentId) {
+            if (parentId == null || parentId.getType() != BookmarkType.NORMAL) return false;
+            BookmarkItem parent = mBookmarkIdToItemMap.get(parentId);
+            return parent != null
+                    && parent.isFolder()
+                    && !parentId.equals(mRootFolderId)
+                    && !parentId.equals(mPartnerFolderId)
+                    && mEditBookmarksEnabled
+                    && !isManagedOrHasManagedAncestor(parentId);
+        }
+
+        private ClipboardEntry snapshotForClipboard(BookmarkItem item) {
+            List<ClipboardEntry> children = new ArrayList<>();
+            if (item.isFolder()) {
+                for (BookmarkId childId : getMutableChildIds(item.getId())) {
+                    BookmarkItem child = mBookmarkIdToItemMap.get(childId);
+                    if (child != null) {
+                        children.add(snapshotForClipboard(child));
+                    }
+                }
+            }
+            return new ClipboardEntry(item.getTitle(), item.getUrl(), item.isFolder(), children);
+        }
+
+        // Keeps `entry.mTitle` verbatim (unlike native `PasteBookmarkNodeData`, which calls
+        // `bookmarks::MakeTitleUnique` for single-URL pastes), so tests should not rely on
+        // disambiguated titles.
+        private void pasteClipboardEntry(ClipboardEntry entry, BookmarkId parentId, int index) {
+            if (entry.mIsFolder) {
+                BookmarkId folderId =
+                        FakeBookmarkModel.this.addFolder(
+                                parentId, index, entry.mTitle, /* isManaged= */ false);
+                for (int i = 0; i < entry.mChildren.size(); i++) {
+                    pasteClipboardEntry(entry.mChildren.get(i), folderId, i);
+                }
+            } else {
+                FakeBookmarkModel.this.addBookmark(
+                        BookmarkType.NORMAL, parentId, index, entry.mTitle, entry.mUrl);
+            }
+        }
 
         @Override
         public void removeAllUserBookmarks(long nativeBookmarkBridge) {
@@ -848,6 +943,7 @@ public class FakeBookmarkModel extends BookmarkModel {
 
         @Override
         public void destroy(long nativeBookmarkBridge) {
+            mClipboardEntry = null;
             mBookmarkIdToChildIdsMap.clear();
             mBookmarkIdToItemMap.clear();
             performExtensiveBookmarkChanges(FakeBookmarkModel.this::setupTopLevelFolders);

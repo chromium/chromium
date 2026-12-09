@@ -414,4 +414,72 @@ public class FakeBookmarkModelTest {
                         /* isDoingExtensiveChanges= */ false);
         assertEquals(List.of(managedFolderId), mBookmarkModel.getChildIds(parentId));
     }
+
+    @Test
+    public void testCopyAndPasteBookmarkAndNestedFolder() {
+        BookmarkId desktopId = mBookmarkModel.getDesktopFolderId();
+        BookmarkId otherId = mBookmarkModel.getOtherFolderId();
+        BookmarkId urlId =
+                mBookmarkModel.addBookmark(desktopId, 0, "A", new GURL("https://a.example/"));
+        assertFalse(canPaste(desktopId));
+
+        mBookmarkModel.copyToClipboard(urlId, /* isOffTheRecord= */ false);
+        assertTrue(canPaste(desktopId));
+        mBookmarkModel.pasteFromClipboard(desktopId, /* index= */ -1);
+        mBookmarkModel.pasteFromClipboard(desktopId, /* index= */ 99);
+        assertEquals(3, mBookmarkModel.getChildCount(desktopId));
+
+        BookmarkId folderId = mBookmarkModel.addFolder(desktopId, 0, "Nested");
+        mBookmarkModel.addBookmark(folderId, 0, "Child", new GURL("https://child.example/"));
+        mBookmarkModel.cutToClipboard(folderId, /* isOffTheRecord= */ false);
+        assertFalse(mBookmarkModel.getChildIds(desktopId).contains(folderId));
+
+        mBookmarkModel.pasteFromClipboard(otherId, /* index= */ 0);
+        BookmarkId pastedFolderId = mBookmarkModel.getChildIds(otherId).get(0);
+        assertEquals("Nested", mBookmarkModel.getBookmarkById(pastedFolderId).getTitle());
+        BookmarkId pastedChildId = mBookmarkModel.getChildIds(pastedFolderId).get(0);
+        assertEquals("Child", mBookmarkModel.getBookmarkById(pastedChildId).getTitle());
+    }
+
+    @Test
+    public void testClipboardGuards_PermanentManagedAndEditDisabled() {
+        BookmarkId desktopId = mBookmarkModel.getDesktopFolderId();
+        BookmarkId managedId = mBookmarkModel.addManagedFolder(desktopId, "Managed");
+        BookmarkId managedChildId =
+                mBookmarkModel.addBookmark(managedId, 0, "MC", new GURL("https://mc.example/"));
+
+        mBookmarkModel.copyToClipboard(desktopId, /* isOffTheRecord= */ false);
+        mBookmarkModel.copyToClipboard(managedId, /* isOffTheRecord= */ false);
+        assertFalse(canPaste(desktopId));
+
+        mBookmarkModel.copyToClipboard(managedChildId, /* isOffTheRecord= */ false);
+        assertTrue(canPaste(desktopId));
+        assertFalse(canPaste(managedId));
+        mBookmarkModel.cutToClipboard(managedChildId, /* isOffTheRecord= */ false);
+        assertNotNull(mBookmarkModel.getBookmarkById(managedChildId));
+
+        mBookmarkModel.setEditBookmarksEnabled(false);
+        assertFalse(canPaste(desktopId));
+        int beforeCount = mBookmarkModel.getChildCount(desktopId);
+        mBookmarkModel.pasteFromClipboard(desktopId, /* index= */ 0);
+        assertEquals(beforeCount, mBookmarkModel.getChildCount(desktopId));
+    }
+
+    @Test
+    public void testDestroyClearsClipboardState() {
+        BookmarkId desktopId = mBookmarkModel.getDesktopFolderId();
+        BookmarkId urlId =
+                mBookmarkModel.addBookmark(desktopId, 0, "A", new GURL("https://a.example/"));
+        mBookmarkModel.copyToClipboard(urlId, /* isOffTheRecord= */ false);
+        assertTrue(canPaste(desktopId));
+
+        BookmarkBridgeJni.get().destroy(/* nativeBookmarkBridge= */ 0);
+        assertFalse(canPaste(mBookmarkModel.getDesktopFolderId()));
+    }
+
+    private boolean canPaste(BookmarkId parentId) {
+        boolean[] result = new boolean[1];
+        mBookmarkModel.canPasteFromClipboard(parentId, value -> result[0] = value);
+        return result[0];
+    }
 }
