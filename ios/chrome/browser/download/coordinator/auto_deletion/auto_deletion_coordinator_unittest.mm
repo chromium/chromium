@@ -14,6 +14,7 @@
 #import "ios/chrome/browser/download/ui/auto_deletion/auto_deletion_promo_commands.h"
 #import "ios/chrome/browser/download/ui/auto_deletion/auto_deletion_promo_mutator.h"
 #import "ios/chrome/browser/download/ui/auto_deletion/auto_deletion_promo_view_controller.h"
+#import "ios/chrome/browser/download/ui/auto_deletion/constants.h"
 #import "ios/chrome/browser/shared/model/application_context/application_context.h"
 #import "ios/chrome/browser/shared/model/browser/test/test_browser.h"
 #import "ios/chrome/browser/shared/model/prefs/pref_names.h"
@@ -22,6 +23,7 @@
 #import "ios/chrome/test/scoped_key_window.h"
 #import "ios/web/public/test/fakes/fake_download_task.h"
 #import "ios/web/public/test/web_task_environment.h"
+#import "testing/gtest_mac.h"
 #import "testing/platform_test.h"
 #import "third_party/ocmock/OCMock/OCMock.h"
 #import "third_party/ocmock/gtest_support.h"
@@ -135,7 +137,10 @@ TEST_F(AutoDeletionCoordinatorTest, PresentsActionSheetWhenEnabled) {
 
   [coordinator start];
 
-  EXPECT_TRUE(WaitForPresentedViewControllerOfClass([UIAlertController class]));
+  ASSERT_TRUE(WaitForPresentedViewControllerOfClass([UIAlertController class]));
+  EXPECT_NSEQ(kAutoDeletionActionSheetAccessibilityIdentifier,
+              base_view_controller_.presentedViewController.view
+                  .accessibilityIdentifier);
 }
 
 // Tests that the coordinator notifies the delegate to stop it when the action

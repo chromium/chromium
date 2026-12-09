@@ -86,6 +86,7 @@ source_set("eg2_tests") {
     "//ios/chrome/browser/download/model:eg_test_support+eg2",
     "//ios/chrome/browser/download/model:mime_types",
     "//ios/chrome/browser/download/model:test_support",
+    "//ios/chrome/browser/download/ui/auto_deletion:constants",
     "//ios/chrome/browser/enterprise/connectors/analysis/test:eg_test_support+eg2",
     "//ios/chrome/browser/infobars/ui_bundled/banners:public",
     "//ios/chrome/browser/metrics/model:eg_test_support+eg2",

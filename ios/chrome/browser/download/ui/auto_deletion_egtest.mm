@@ -8,12 +8,14 @@
 #import "base/ios/ios_util.h"
 #import "base/test/ios/wait_util.h"
 #import "ios/chrome/browser/download/model/download_app_interface.h"
+#import "ios/chrome/browser/download/ui/auto_deletion/constants.h"
 #import "ios/chrome/browser/download/ui/download_egtest_util.h"
 #import "ios/chrome/browser/download/ui/download_manager_constants.h"
 #import "ios/chrome/browser/shared/model/prefs/pref_names.h"
 #import "ios/chrome/browser/shared/public/features/features.h"
 #import "ios/chrome/grit/ios_strings.h"
 #import "ios/chrome/test/earl_grey/chrome_earl_grey.h"
+#import "ios/chrome/test/earl_grey/chrome_earl_grey_ui.h"
 #import "ios/chrome/test/earl_grey/chrome_matchers.h"
 #import "ios/chrome/test/earl_grey/chrome_test_case.h"
 #import "ios/testing/earl_grey/app_launch_configuration.h"
@@ -56,13 +58,9 @@ void DismissActionSheet() {
   if ([ChromeEarlGrey isIPadIdiom] || base::ios::IsRunningOnIOS26OrLater()) {
     // On iPad and iOS 26+, action sheets anchored to a source view/rect are
     // presented as popovers without a Cancel button.
-    [[EarlGrey
-        selectElementWithMatcher:grey_allOf(grey_accessibilityID(
-                                                @"PopoverDismissRegion"),
-                                            grey_kindOfClassName(
-                                                @"_UIPopoverDimmingView"),
-                                            nil)]
-        performAction:grey_tapAtPoint(CGPointMake(0, 0))];
+    [ChromeEarlGreyUI tapOutsideElementWithMatcher:
+                          grey_accessibilityID(
+                              kAutoDeletionActionSheetAccessibilityIdentifier)];
   } else {
     [[EarlGrey selectElementWithMatcher:
                    chrome_test_util::ActionSheetItemWithAccessibilityLabelId(

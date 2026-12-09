@@ -17,6 +17,7 @@
 #import "ios/chrome/browser/download/model/auto_deletion/auto_deletion_service.h"
 #import "ios/chrome/browser/download/ui/auto_deletion/auto_deletion_promo_commands.h"
 #import "ios/chrome/browser/download/ui/auto_deletion/auto_deletion_promo_view_controller.h"
+#import "ios/chrome/browser/download/ui/auto_deletion/constants.h"
 #import "ios/chrome/browser/feature_engagement/model/tracker_factory.h"
 #import "ios/chrome/browser/shared/coordinator/alert/action_sheet_coordinator.h"
 #import "ios/chrome/browser/shared/model/application_context/application_context.h"
@@ -191,6 +192,8 @@ constexpr CGFloat kLargeFileSizeThreshold = 20.0;
   coordinator.noInteractionAction = ^{
     [weakSelf rejectDownloadEnrollment];
   };
+  coordinator.alertController.view.accessibilityIdentifier =
+      kAutoDeletionActionSheetAccessibilityIdentifier;
 
   return coordinator;
 }

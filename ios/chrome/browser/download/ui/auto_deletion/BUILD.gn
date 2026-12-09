@@ -1,3 +1,11 @@
+source_set("constants") {
+  sources = [
+    "constants.h",
+    "constants.mm",
+  ]
+  frameworks = [ "Foundation.framework" ]
+}
+
 source_set("auto_deletion") {
   sources = [
     "auto_deletion_promo_commands.h",
