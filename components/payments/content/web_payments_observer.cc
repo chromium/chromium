@@ -20,11 +20,16 @@
 #include "content/public/browser/navigation_controller.h"
 #include "content/public/browser/navigation_entry.h"
 #include "content/public/browser/navigation_handle.h"
+#include "content/public/browser/reload_type.h"
+#include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/browser/web_contents_observer.h"
+#include "net/http/http_response_headers.h"
 #include "services/network/public/cpp/data_element.h"
 #include "services/network/public/cpp/resource_request_body.h"
+#include "services/network/public/mojom/url_response_head.mojom.h"
 #include "url/gurl.h"
+#include "url/origin.h"
 
 namespace payments {
 
@@ -65,6 +70,21 @@ const MerchantPageClassifier& GetOrCreateMerchantPageClassifier(
   return data->classifier();
 }
 
+bool HasHttpErrorResponse(content::NavigationHandle* navigation_handle) {
+  const net::HttpResponseHeaders* response_headers =
+      navigation_handle->GetResponseHeaders();
+  if (!response_headers && navigation_handle->IsSameDocument()) {
+    // Same-document navigations have no network response, so inspect the
+    // document's original response headers to keep 4xx/5xx pages excluded.
+    const network::mojom::URLResponseHead* last_response_head =
+        navigation_handle->GetRenderFrameHost()->GetLastResponseHead();
+    response_headers =
+        last_response_head ? last_response_head->headers.get() : nullptr;
+  }
+  return response_headers && response_headers->response_code() >= 400 &&
+         response_headers->response_code() <= 599;
+}
+
 }  // namespace
 
 WebPaymentsObserver::WebPaymentsObserver(content::WebContents* web_contents)
@@ -86,7 +106,8 @@ void WebPaymentsObserver::DidStartNavigation(
 void WebPaymentsObserver::DidFinishNavigation(
     content::NavigationHandle* navigation_handle) {
   if (!navigation_handle->IsInPrimaryMainFrame() ||
-      !navigation_handle->HasCommitted()) {
+      !navigation_handle->HasCommitted() ||
+      web_contents()->GetBrowserContext()->IsOffTheRecord()) {
     return;
   }
 
@@ -100,9 +121,19 @@ void WebPaymentsObserver::DidFinishNavigation(
   classified_checkout_ = false;
   classified_order_confirmation_ = false;
 
-  // TODO(crbug.com/586559294): Also skip off-the-record profiles, error pages,
-  // history navigations, reloads, and opaque origins.
-  if (!navigation_handle->GetURL().SchemeIsHTTPOrHTTPS()) {
+  // Skip non-classifiable navigations:
+  // - Non-HTTP(S) URLs (not web pages)
+  // - History/reloads (already visited)
+  // - Error pages and HTTP 4xx/5xx (failed loads)
+  // - Opaque origins (e.g. CSP-sandboxed pages)
+  if (!navigation_handle->GetURL().SchemeIsHTTPOrHTTPS() ||
+      navigation_handle->IsHistory() ||
+      navigation_handle->GetReloadType() != content::ReloadType::NONE ||
+      navigation_handle->IsErrorPage() ||
+      HasHttpErrorResponse(navigation_handle) ||
+      navigation_handle->GetRenderFrameHost()
+          ->GetLastCommittedOrigin()
+          .opaque()) {
     return;
   }
 

@@ -17,19 +17,24 @@
 #include "base/time/time.h"
 #include "components/payments/core/features.h"
 #include "components/ukm/test_ukm_recorder.h"
+#include "content/public/browser/browser_context.h"
 #include "content/public/browser/navigation_controller.h"
 #include "content/public/browser/navigation_entry.h"
 #include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/test/mock_navigation_handle.h"
 #include "content/public/test/navigation_simulator.h"
+#include "content/public/test/test_browser_context.h"
 #include "content/public/test/test_renderer_host.h"
+#include "net/base/net_errors.h"
+#include "net/http/http_response_headers.h"
 #include "services/metrics/public/cpp/ukm_builders.h"
 #include "services/metrics/public/cpp/ukm_source_id.h"
 #include "services/network/public/cpp/resource_request_body.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "url/gurl.h"
+#include "url/origin.h"
 
 namespace payments {
 namespace {
@@ -267,6 +272,14 @@ class WebPaymentsObserverCheckoutTelemetryTest
     SetCommittedTitle(title);
   }
 
+  void NavigateWithHeaders(std::string_view url, std::string_view raw_headers) {
+    auto navigation = content::NavigationSimulator::CreateBrowserInitiated(
+        GURL(url), web_contents());
+    navigation->SetResponseHeaders(
+        net::HttpResponseHeaders::TryToCreate(raw_headers));
+    navigation->Commit();
+  }
+
   void SetCommittedTitle(std::u16string_view title) {
     web_contents()->UpdateTitleForEntry(controller().GetLastCommittedEntry(),
                                         std::u16string(title));
@@ -405,6 +418,114 @@ TEST_F(WebPaymentsObserverCheckoutTelemetryTest,
   EXPECT_FALSE(observer_->classified_checkout_for_testing());
   SetCommittedTitle(u"Checkout");
   EXPECT_TRUE(observer_->classified_checkout_for_testing());
+}
+
+TEST_F(WebPaymentsObserverCheckoutTelemetryTest, IgnoresOpaqueOrigin) {
+  NavigateAndSetTitle("https://store.example/checkout", u"Checkout");
+  ASSERT_TRUE(observer_->classified_checkout_for_testing());
+
+  NavigateWithHeaders("https://store.example/payment",
+                      "HTTP/1.1 200 OK\nContent-Security-Policy: sandbox\n\n");
+  ASSERT_TRUE(main_rfh()->GetLastCommittedOrigin().opaque());
+  SetCommittedTitle(u"Payment");
+  EXPECT_FALSE(observer_->classified_checkout_for_testing());
+}
+
+TEST_F(WebPaymentsObserverCheckoutTelemetryTest, IgnoresHistoryNavigations) {
+  NavigateAndSetTitle("https://store.example/checkout", u"Checkout");
+  ASSERT_TRUE(observer_->classified_checkout_for_testing());
+  NavigateAndSetTitle("https://store.example/order-confirmation",
+                      u"Order Confirmation");
+  ASSERT_TRUE(observer_->classified_order_confirmation_for_testing());
+
+  content::NavigationSimulator::GoBack(web_contents());
+  SetCommittedTitle(u"Checkout Back");
+  EXPECT_FALSE(observer_->classified_checkout_for_testing());
+
+  content::NavigationSimulator::GoForward(web_contents());
+  SetCommittedTitle(u"Order Confirmation Forward");
+  EXPECT_FALSE(observer_->classified_order_confirmation_for_testing());
+}
+
+TEST_F(WebPaymentsObserverCheckoutTelemetryTest, IgnoresReloadNavigations) {
+  NavigateAndSetTitle("https://store.example/checkout", u"Checkout");
+  ASSERT_TRUE(observer_->classified_checkout_for_testing());
+
+  content::NavigationSimulator::Reload(web_contents());
+  SetCommittedTitle(u"Checkout Reloaded");
+  EXPECT_FALSE(observer_->classified_checkout_for_testing());
+}
+
+TEST_F(WebPaymentsObserverCheckoutTelemetryTest, IgnoresErrorPages) {
+  NavigateAndSetTitle("https://store.example/shipping", u"Shipping");
+  ASSERT_TRUE(observer_->classified_checkout_for_testing());
+  content::NavigationSimulator::NavigateAndFailFromBrowser(
+      web_contents(), GURL("https://store.example/payment"),
+      net::ERR_TIMED_OUT);
+  SetCommittedTitle(u"Payment Error");
+  EXPECT_FALSE(observer_->classified_checkout_for_testing());
+
+  // Real error pages commit with an opaque origin, so also verify
+  // IsErrorPage() on a non-opaque frame directly.
+  NavigateAndSetTitle("https://store.example/checkout", u"Checkout");
+  ASSERT_TRUE(observer_->classified_checkout_for_testing());
+  ASSERT_FALSE(main_rfh()->GetLastCommittedOrigin().opaque());
+  testing::NiceMock<content::MockNavigationHandle> error_handle(
+      GURL("https://store.example/payment"), main_rfh());
+  error_handle.set_has_committed(true);
+  error_handle.set_is_error_page(true);
+  observer_->DidFinishNavigation(&error_handle);
+  SetCommittedTitle(u"Payment");
+  EXPECT_FALSE(observer_->classified_checkout_for_testing());
+}
+
+TEST_F(WebPaymentsObserverCheckoutTelemetryTest, IgnoresHttpErrorResponse) {
+  NavigateAndSetTitle("https://store.example/checkout", u"Checkout");
+  ASSERT_TRUE(observer_->classified_checkout_for_testing());
+
+  NavigateWithHeaders("https://store.example/payment",
+                      "HTTP/1.1 404 Not Found\n\n");
+  ASSERT_FALSE(main_rfh()->GetLastCommittedOrigin().opaque());
+  SetCommittedTitle(u"Payment");
+  EXPECT_FALSE(observer_->classified_checkout_for_testing());
+
+  auto same_doc_on_not_found =
+      content::NavigationSimulator::CreateRendererInitiated(
+          GURL("https://store.example/checkout"), main_rfh());
+  same_doc_on_not_found->CommitSameDocument();
+  SetCommittedTitle(u"Checkout");
+  EXPECT_FALSE(observer_->classified_checkout_for_testing());
+
+  NavigateAndSetTitle("https://store.example/shipping", u"Shipping");
+  ASSERT_TRUE(observer_->classified_checkout_for_testing());
+
+  NavigateWithHeaders("https://store.example/order-confirmation",
+                      "HTTP/1.1 500 Internal Server Error\n\n");
+  SetCommittedTitle(u"Order Confirmation");
+  EXPECT_FALSE(observer_->classified_order_confirmation_for_testing());
+
+  NavigateWithHeaders("https://store.example/checkout", "HTTP/1.1 200 OK\n\n");
+  SetCommittedTitle(u"Checkout");
+  EXPECT_TRUE(observer_->classified_checkout_for_testing());
+}
+
+class WebPaymentsObserverCheckoutTelemetryOffTheRecordTest
+    : public WebPaymentsObserverCheckoutTelemetryTest {
+ protected:
+  std::unique_ptr<content::BrowserContext> CreateBrowserContext() override {
+    auto context = std::make_unique<content::TestBrowserContext>();
+    context->set_is_off_the_record(true);
+    return context;
+  }
+};
+
+TEST_F(WebPaymentsObserverCheckoutTelemetryOffTheRecordTest,
+       IgnoresOffTheRecordProfile) {
+  NavigateAndSetTitle("https://store.example/checkout", u"Checkout");
+  EXPECT_FALSE(observer_->classified_checkout_for_testing());
+  NavigateAndSetTitle("https://store.example/order-confirmation",
+                      u"Order Confirmation");
+  EXPECT_FALSE(observer_->classified_order_confirmation_for_testing());
 }
 
 }  // namespace payments
