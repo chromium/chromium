@@ -410,6 +410,43 @@ async def test_acl_release_actions_allowed_when_granted(websocket, context_id):
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize("capabilities", [RESTRICTED_SESSION], indirect=True)
+@pytest.mark.parametrize("initial_acl", [GET_TREE_ACL], indirect=True)
+async def test_acl_get_accessibility_tree_allowed_when_granted(websocket, context_id):
+    get_accessibility_tree_command = {
+        "method": "goog:browsingContext.getAccessibilityTree",
+        "params": {"context": context_id},
+    }
+    with pytest.raises(Exception) as exception_info:
+        await execute_command(websocket, get_accessibility_tree_command)
+    assert exception_info.value.args[0] == {
+        "error": "unsupported operation",
+        "message": f"Command 'goog:browsingContext.getAccessibilityTree' is not allowed by the session ACL for browsing context '{context_id}'.",
+    }
+
+    await execute_command(
+        websocket,
+        {
+            "method": "goog:session.setAcl",
+            "params": {
+                "acl": {
+                    "default": {"commands": ["browsingContext.getTree"]},
+                    "perNavigable": {
+                        context_id: {
+                            "commands": ["goog:browsingContext.getAccessibilityTree"]
+                        }
+                    },
+                }
+            },
+        },
+    )
+
+    assert await execute_command(websocket, get_accessibility_tree_command) == {
+        "root": AnyExtending({"role": "RootWebArea"})
+    }
+
+
+@pytest.mark.asyncio
 async def test_no_acl_all_commands_allowed(websocket):
     result = await execute_command(
         websocket, {"method": "browser.getUserContexts", "params": {}}

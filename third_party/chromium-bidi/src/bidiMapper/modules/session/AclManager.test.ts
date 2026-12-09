@@ -627,6 +627,7 @@ describe('AclManager', () => {
       'browsingContext.navigate',
       'browsingContext.reload',
       'browsingContext.traverseHistory',
+      'goog:browsingContext.getAccessibilityTree',
       'input.performActions',
       'input.releaseActions',
     ];

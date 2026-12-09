@@ -19,7 +19,6 @@ import {
   ChromiumBidi,
   UnsupportedOperationException,
   type BrowsingContext,
-  type CommandData,
   type GoogSession,
 } from '../../../protocol/protocol.js';
 import {Mutex} from '../../../utils/Mutex.js';
@@ -142,9 +141,9 @@ const SANDBOXED_SCRIPT_TARGET_RULE: AclCommandRule = {
  * processor reads the target from `params`.
  */
 const SUPPORTED_ACL_COMMAND_RULES: ReadonlyMap<
-  CommandData['method'],
+  ChromiumBidi.Command['method'],
   AclCommandRule
-> = new Map<CommandData['method'], AclCommandRule>([
+> = new Map<ChromiumBidi.Command['method'], AclCommandRule>([
   // keep-sorted start
   ['browsingContext.captureScreenshot', CONTEXT_TARGET_RULE],
   ['browsingContext.close', CONTEXT_TARGET_RULE],
@@ -159,6 +158,7 @@ const SUPPORTED_ACL_COMMAND_RULES: ReadonlyMap<
   ['browsingContext.navigate', CONTEXT_TARGET_RULE],
   ['browsingContext.reload', CONTEXT_TARGET_RULE],
   ['browsingContext.traverseHistory', CONTEXT_TARGET_RULE],
+  ['goog:browsingContext.getAccessibilityTree', CONTEXT_TARGET_RULE],
   ['input.performActions', CONTEXT_TARGET_RULE],
   ['input.releaseActions', CONTEXT_TARGET_RULE],
   // Require a named sandbox for `script.callFunction` too, because default or
@@ -497,7 +497,7 @@ export class AclManager {
       return;
     }
     const rule = SUPPORTED_ACL_COMMAND_RULES.get(
-      command as CommandData['method'],
+      command as ChromiumBidi.Command['method'],
     );
     if (rule === undefined) {
       throw new UnsupportedOperationException(
