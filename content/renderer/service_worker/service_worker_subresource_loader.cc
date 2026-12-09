@@ -1649,9 +1649,6 @@ void ServiceWorkerSubresourceLoader::DidCacheStorageMatch(
       "ServiceWorker.StaticRouter.Subresource.CacheLookupDuration",
       cache_lookup_time);
   if (!result.has_value()) {
-    base::UmaHistogramEnumeration(
-        "ServiceWorker.StaticRouter.Subresource.CacheStorageError",
-        result.error());
     OnFallback(std::nullopt, std::move(timing), /*errors=*/nullptr);
     return;
   }

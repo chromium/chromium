@@ -1963,22 +1963,6 @@ chromium-metrics-reviews@google.com.
   </token>
 </histogram>
 
-<histogram name="ServiceWorker.StaticRouter.{Resource}.CacheStorageError"
-    enum="CacheStorageErrorType" expires_after="2025-04-06">
-  <owner>yyanagisawa@chromium.org</owner>
-  <owner>chrome-worker@google.com</owner>
-  <summary>
-    Records the cache storage error when the cache source is set by a rule for
-    the ServiceWorker static routing API and the cache storage match call
-    returns a status instead of a result. This metric is recorded for
-    {Resource}.
-  </summary>
-  <token key="Resource">
-    <variant name="MainResource" summary="main resource"/>
-    <variant name="Subresource" summary="subresource"/>
-  </token>
-</histogram>
-
 <histogram name="ServiceWorker.StaticRouter.{Resource}.CORPCheckResult"
     enum="ServiceWorkerStaticRouterCORPCheckResult" expires_after="2027-04-15">
   <owner>yyanagisawa@chromium.org</owner>

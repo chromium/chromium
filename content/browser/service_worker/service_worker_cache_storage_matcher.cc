@@ -136,9 +136,6 @@ void ServiceWorkerCacheStorageMatcher::DidMatch(
 
   auto timing = blink::mojom::ServiceWorkerFetchEventTiming::New();
   if (!result.has_value()) {
-    base::UmaHistogramEnumeration(
-        "ServiceWorker.StaticRouter.MainResource.CacheStorageError",
-        result.error());
     RunCallback(blink::ServiceWorkerStatusCode::kOk,
                 ServiceWorkerFetchDispatcher::FetchEventResult::kShouldFallback,
                 blink::mojom::FetchAPIResponse::New(), nullptr,
