@@ -201,7 +201,7 @@ void WriteAvatar(const SystemIdentityInfoData& info) {
 void RemoveUnknownAccounts(NSUserDefaults* defaults,
                            NSDictionary* accounts,
                            NSString* key) {
-  NSDictionary* value = [defaults objectForKey:key];
+  NSDictionary* value = [defaults dictionaryForKey:key];
   if (!value) {
     return;
   }

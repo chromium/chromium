@@ -193,3 +193,24 @@ TEST_F(SystemAccountUpdaterTest, TestSuggestedItemsLastModificationDate) {
         [[items allKeys] containsObject:fake_identity.gaiaId.ToNSString()]);
   }
 }
+
+// Tests that non-dictionary values in shared suggested-item defaults do not
+// crash account list updates.
+TEST_F(SystemAccountUpdaterTest,
+       MalformedSuggestedItemsDefaultsIgnoredOnIdentityListChange) {
+  NSUserDefaults* shared_defaults = app_group::GetGroupUserDefaults();
+  [shared_defaults setObject:@"invalid_string_entry"
+                      forKey:app_group::kSuggestedItemsForMultiprofile];
+  [shared_defaults
+      setObject:@"invalid_string_entry"
+         forKey:app_group::kSuggestedItemsLastModificationDateForMultiprofile];
+
+  FakeSystemIdentity* fake_identity = [FakeSystemIdentity fakeIdentity1];
+  system_identity_manager_->AddIdentity(fake_identity);
+
+  NSDictionary* accounts_on_device =
+      [shared_defaults dictionaryForKey:app_group::kAccountsOnDevice];
+  EXPECT_EQ(accounts_on_device.count, 1u);
+  EXPECT_TRUE([accounts_on_device.allKeys
+      containsObject:fake_identity.gaiaId.ToNSString()]);
+}

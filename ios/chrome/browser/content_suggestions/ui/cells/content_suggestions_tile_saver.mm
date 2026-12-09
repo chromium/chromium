@@ -4,6 +4,7 @@
 
 #import "ios/chrome/browser/content_suggestions/ui/cells/content_suggestions_tile_saver.h"
 
+#import "base/apple/foundation_util.h"
 #import "base/functional/bind.h"
 #import "base/logging.h"
 #import "base/memory/weak_ptr.h"
@@ -48,8 +49,9 @@ void WriteToDiskIfComplete(NSDictionary<NSURL*, NTPTile*>* tiles,
 // Gets a name for the favicon file.
 NSString* GetFaviconFileName(const GURL& url);
 
-// Decodes data.
-NSDictionary* DecodeData(NSData* data);
+// Decodes `data` into a dictionary mapping `NSURL*` to `NTPTile*`. Returns an
+// empty dictionary if `data` is malformed or contains unexpected types.
+NSDictionary<NSURL*, NTPTile*>* DecodeData(NSData* data);
 
 // If the sites currently saved include one with `tile`'s url, replace it by
 // `tile`.
@@ -116,21 +118,46 @@ NSString* GetFaviconFileName(const GURL& url) {
       stringByAppendingString:@".png"];
 }
 
-NSDictionary* DecodeData(NSData* data) {
+NSDictionary<NSURL*, NTPTile*>* DecodeData(NSData* data) {
   NSError* error = nil;
   NSKeyedUnarchiver* unarchiver =
       [[NSKeyedUnarchiver alloc] initForReadingFromData:data error:&error];
   if (!unarchiver || error) {
     DLOG(WARNING) << "Error creating unarchiver for most visited: "
                   << base::SysNSStringToUTF8([error description]);
-    return [[NSMutableDictionary alloc] init];
+    return @{};
   }
 
   unarchiver.requiresSecureCoding = YES;
-  NSSet* classes = [NSSet
-      setWithObjects:[NSDictionary class], [NSURL class], [NTPTile class], nil];
-  return [unarchiver decodeObjectOfClasses:classes
-                                    forKey:NSKeyedArchiveRootObjectKey];
+  // Validate both the root container and every key/value entry at runtime.
+  // `decodeDictionaryWithKeysOfClass:objectsOfClass:forKey:` has been observed
+  // to return a non-dictionary plist scalar (e.g. `NSString`) from a crafted
+  // archive without setting `unarchiver.error`; checking every entry provides
+  // defense in depth across iOS versions.
+  NSDictionary* decoded = base::apple::ObjCCast<NSDictionary>([unarchiver
+      decodeDictionaryWithKeysOfClass:[NSURL class]
+                       objectsOfClass:[NTPTile class]
+                               forKey:NSKeyedArchiveRootObjectKey]);
+  if (!decoded) {
+    NSError* decode_error = unarchiver.error;
+    DLOG(WARNING) << "Error decoding most visited: "
+                  << (decode_error
+                          ? base::SysNSStringToUTF8(decode_error.description)
+                          : "unexpected root object.");
+    return @{};
+  }
+
+  NSMutableDictionary<NSURL*, NTPTile*>* validated =
+      [NSMutableDictionary dictionaryWithCapacity:decoded.count];
+  for (id key in decoded) {
+    NSURL* url = base::apple::ObjCCast<NSURL>(key);
+    NTPTile* tile = base::apple::ObjCCast<NTPTile>(decoded[key]);
+    if (!url || !tile) {
+      return @{};
+    }
+    validated[url] = tile;
+  }
+  return validated;
 }
 
 void GetFaviconsAndSave(
@@ -157,14 +184,20 @@ void ClearOutdatedIcons(const ntp_tiles::NTPTilesVector& most_visited_data,
 
   // Add in `allowed_files_name` information about all profiles.
   NSUserDefaults* shared_defaults = app_group::GetGroupUserDefaults();
-  NSDictionary* suggested_items =
-      [shared_defaults objectForKey:app_group::kSuggestedItemsForMultiprofile];
-  NSArray<NSData*>* all_data = [suggested_items allValues];
-  for (NSData* data_for_account in all_data) {
+  NSDictionary* suggested_items = [shared_defaults
+      dictionaryForKey:app_group::kSuggestedItemsForMultiprofile];
+  for (id value in suggested_items.allValues) {
+    NSData* data_for_account = base::apple::ObjCCast<NSData>(value);
+    if (!data_for_account) {
+      continue;
+    }
     NSArray<NTPTile*>* tiles = [DecodeData(data_for_account) allValues];
     // Add urls to the set of allowed_files_name.
     for (NTPTile* tile in tiles) {
-      [allowed_files_name addObject:tile.faviconFileName];
+      NSString* favicon_file_name = tile.faviconFileName;
+      if (favicon_file_name.length > 0) {
+        [allowed_files_name addObject:favicon_file_name];
+      }
     }
   }
 
@@ -242,14 +275,14 @@ void WriteSavedMostVisited(
   NSUserDefaults* sharedDefaults = app_group::GetGroupUserDefaults();
 
   NSMutableDictionary* suggested_items = [[sharedDefaults
-      objectForKey:app_group::kSuggestedItemsForMultiprofile] mutableCopy];
+      dictionaryForKey:app_group::kSuggestedItemsForMultiprofile] mutableCopy];
   if (suggested_items == nil) {
     suggested_items = [NSMutableDictionary dictionary];
   }
 
   NSMutableDictionary* last_modification_dates = [[sharedDefaults
-      objectForKey:app_group::
-                       kSuggestedItemsLastModificationDateForMultiprofile]
+      dictionaryForKey:app_group::
+                           kSuggestedItemsLastModificationDateForMultiprofile]
       mutableCopy];
   if (last_modification_dates == nil) {
     last_modification_dates = [NSMutableDictionary dictionary];
@@ -300,20 +333,20 @@ void WriteSavedMostVisited(
 NSDictionary* ReadSavedMostVisited(
     ChromeAccountManagerService* account_manager_service) {
   NSUserDefaults* sharedDefaults = app_group::GetGroupUserDefaults();
-  NSDictionary* suggested_items =
-      [sharedDefaults objectForKey:app_group::kSuggestedItemsForMultiprofile];
+  NSDictionary* suggested_items = [sharedDefaults
+      dictionaryForKey:app_group::kSuggestedItemsForMultiprofile];
 
   NSData* data = nil;
 
   if (!account_manager_service) {
-    data = suggested_items[app_group::kDefault];
+    data = base::apple::ObjCCast<NSData>(suggested_items[app_group::kDefault]);
   } else {
     // Try to find data for any identity in this profile.
     for (id<SystemIdentity> identity in account_manager_service
              ->GetAllIdentities()) {
       NSString* gaia_id_string = identity.gaiaId.ToNSString();
-      if (suggested_items[gaia_id_string]) {
-        data = suggested_items[gaia_id_string];
+      data = base::apple::ObjCCast<NSData>(suggested_items[gaia_id_string]);
+      if (data) {
         break;
       }
     }
@@ -325,11 +358,12 @@ NSDictionary* ReadSavedMostVisited(
                                             ->GetAccountProfileMapper()
                                             ->GetPersonalProfileName();
       if (profileName == personalProfileName) {
-        data = suggested_items[app_group::kNoAccount];
+        data = base::apple::ObjCCast<NSData>(
+            suggested_items[app_group::kNoAccount]);
       }
     }
   }
-  return data ? DecodeData(data) : [[NSMutableDictionary alloc] init];
+  return data ? DecodeData(data) : @{};
 }
 
 void UpdateSingleFavicon(const GURL& site_url,

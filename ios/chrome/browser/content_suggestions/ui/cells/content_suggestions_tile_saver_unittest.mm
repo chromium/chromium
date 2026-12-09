@@ -15,6 +15,7 @@
 #import "base/test/task_environment.h"
 #import "components/ntp_tiles/ntp_tile.h"
 #import "components/prefs/pref_service.h"
+#import "google_apis/gaia/gaia_id.h"
 #import "ios/chrome/browser/favicon/ui_bundled/favicon_attributes_provider.h"
 #import "ios/chrome/browser/shared/model/application_context/application_context.h"
 #import "ios/chrome/browser/shared/model/prefs/pref_names.h"
@@ -35,6 +36,18 @@
 #import "ui/base/test/ios/ui_image_test_utils.h"
 
 namespace {
+
+// Archives `object` with secure coding into `out_data`, aborting the test on
+// failure.
+void ArchiveObject(id<NSSecureCoding> object, NSData** out_data) {
+  NSError* error = nil;
+  NSData* data = [NSKeyedArchiver archivedDataWithRootObject:object
+                                       requiringSecureCoding:YES
+                                                       error:&error];
+  ASSERT_EQ(error, nil);
+  ASSERT_NE(data, nil);
+  *out_data = data;
+}
 
 class ContentSuggestionsTileSaverControllerTest : public BlockCleanupTest {
  protected:
@@ -97,6 +110,32 @@ class ContentSuggestionsTileSaverControllerTest : public BlockCleanupTest {
         [[[[NSFileManager defaultManager] URLsForDirectory:NSDocumentDirectory
                                                  inDomains:NSUserDomainMask]
             firstObject] URLByAppendingPathComponent:@"testFaviconDirectory"];
+  }
+
+  // Plants a stale file in `TestFaviconDirectory()`, invokes
+  // `SaveMostVisitedToDisk` with an empty tile list, and asserts that
+  // `ClearOutdatedIcons` finishes and removes the stale file.
+  void SaveEmptyTilesAndWaitForOutdatedIconCleanup() {
+    NSFileManager* file_manager = NSFileManager.defaultManager;
+    NSURL* favicon_directory = TestFaviconDirectory();
+    ASSERT_TRUE([file_manager createDirectoryAtURL:favicon_directory
+                       withIntermediateDirectories:YES
+                                        attributes:nil
+                                             error:nil]);
+    NSURL* stale_file =
+        [favicon_directory URLByAppendingPathComponent:@"stale.png"];
+    ASSERT_TRUE([[@"stale" dataUsingEncoding:NSUTF8StringEncoding]
+        writeToURL:stale_file
+        atomically:YES]);
+
+    id mock_favicon_fetcher = OCMClassMock([FaviconAttributesProvider class]);
+    SetupMockCallback(mock_favicon_fetcher, {}, {});
+    content_suggestions_tile_saver::SaveMostVisitedToDisk(
+        ntp_tiles::NTPTilesVector(), mock_favicon_fetcher, favicon_directory,
+        account_manager_service_);
+    NSString* stale_file_path = stale_file.path;
+    ASSERT_TRUE(base::test::RunUntil(
+        [&] { return ![file_manager fileExistsAtPath:stale_file_path]; }));
   }
 
   void SetupMockCallback(id mock,
@@ -588,6 +627,172 @@ TEST_F(ContentSuggestionsTileSaverControllerTest,
                 account_manager_service_)
                 .count,
             0U);
+}
+
+// Tests that non-dictionary values stored in shared user defaults are ignored
+// without crashing and are safely overwritten on the next save.
+TEST_F(ContentSuggestionsTileSaverControllerTest,
+       MalformedUserDefaultsTopLevelTypeIgnoredAndOverwritten) {
+  NSUserDefaults* shared_defaults = app_group::GetGroupUserDefaults();
+  [shared_defaults setObject:@"invalid_string_entry"
+                      forKey:app_group::kSuggestedItemsForMultiprofile];
+  [shared_defaults
+      setObject:@"invalid_string_entry"
+         forKey:app_group::kSuggestedItemsLastModificationDateForMultiprofile];
+
+  EXPECT_EQ(content_suggestions_tile_saver::ReadSavedMostVisited(
+                account_manager_service_)
+                .count,
+            0U);
+  EXPECT_EQ(content_suggestions_tile_saver::ReadSavedMostVisited(nullptr).count,
+            0U);
+
+  ntp_tiles::NTPTile tile = ntp_tiles::NTPTile();
+  tile.title = u"Title";
+  tile.url = GURL("http://example.com");
+  id mock_favicon_fetcher = OCMClassMock([FaviconAttributesProvider class]);
+  SetupMockCallback(mock_favicon_fetcher, {tile.url}, {});
+
+  NSURL* favicon_directory = TestFaviconDirectory();
+  content_suggestions_tile_saver::SaveMostVisitedToDisk(
+      {tile}, mock_favicon_fetcher, favicon_directory,
+      account_manager_service_);
+
+  NSDictionary<NSURL*, NTPTile*>* saved_tiles =
+      content_suggestions_tile_saver::ReadSavedMostVisited(
+          account_manager_service_);
+  EXPECT_EQ(saved_tiles.count, 1U);
+  NSURL* expected_url = net::NSURLWithGURL(tile.url);
+  NTPTile* saved_tile = [saved_tiles objectForKey:expected_url];
+  ASSERT_NE(saved_tile, nil);
+  NSURL* expected_favicon_url = [favicon_directory
+      URLByAppendingPathComponent:saved_tile.faviconFileName];
+  NSFileManager* file_manager = NSFileManager.defaultManager;
+  NSString* expected_favicon_path = expected_favicon_url.path;
+  ASSERT_TRUE(base::test::RunUntil(
+      [&] { return [file_manager fileExistsAtPath:expected_favicon_path]; }));
+  VerifyWithImage(saved_tile, @"Title", expected_url);
+}
+
+// Tests that non-NSData account entries in shared user defaults do not crash
+// reading or cleanup, including the kNoAccount fallback, and that reading skips
+// malformed entries to find a valid identity in the same profile.
+TEST_F(ContentSuggestionsTileSaverControllerTest,
+       MalformedAccountEntryFallsBackToValidIdentity) {
+  FakeSystemIdentity* identity1 = [FakeSystemIdentity fakeIdentity1];
+  NSString* identity1_gaia_id = identity1.gaiaId.ToNSString();
+  NSUserDefaults* shared_defaults = app_group::GetGroupUserDefaults();
+
+  // When all profile identities have malformed entries, ReadSavedMostVisited
+  // falls back to kNoAccount and ignores a non-NSData entry there as well.
+  [shared_defaults setObject:@{
+    identity1_gaia_id : @"not_nsdata",
+    app_group::kNoAccount : @[],
+  }
+                      forKey:app_group::kSuggestedItemsForMultiprofile];
+  EXPECT_EQ(content_suggestions_tile_saver::ReadSavedMostVisited(
+                account_manager_service_)
+                .count,
+            0U);
+
+  FakeSystemIdentity* identity2 = [FakeSystemIdentity fakeIdentity2];
+  FakeSystemIdentityManager* system_identity_manager =
+      FakeSystemIdentityManager::FromSystemIdentityManager(
+          GetApplicationContext()->GetSystemIdentityManager());
+  system_identity_manager->AddIdentity(identity2);
+
+  NSURL* tile_url = [NSURL URLWithString:@"http://example.com/"];
+  NTPTile* tile = [[NTPTile alloc] initWithTitle:@"Example"
+                                             URL:tile_url
+                                        position:0];
+  tile.faviconFileName = @"valid.png";
+  NSData* valid_data = nil;
+  ASSERT_NO_FATAL_FAILURE(ArchiveObject(@{tile_url : tile}, &valid_data));
+
+  [shared_defaults setObject:@{
+    identity1_gaia_id : @"not_nsdata",
+    identity2.gaiaId.ToNSString() : valid_data,
+    app_group::kDefault : @123,
+    @"other_account" : @"not_nsdata",
+  }
+                      forKey:app_group::kSuggestedItemsForMultiprofile];
+
+  // Reading with nullptr checks kDefault (malformed) and returns empty.
+  EXPECT_EQ(content_suggestions_tile_saver::ReadSavedMostVisited(nullptr).count,
+            0U);
+
+  // Reading with account_manager_service_ skips identity1's malformed entry
+  // and decodes identity2's valid entry.
+  NSDictionary<NSURL*, NTPTile*>* saved_tiles =
+      content_suggestions_tile_saver::ReadSavedMostVisited(
+          account_manager_service_);
+  EXPECT_EQ(saved_tiles.count, 1U);
+  NTPTile* decoded_tile = [saved_tiles objectForKey:tile_url];
+  ASSERT_NE(decoded_tile, nil);
+  EXPECT_NSEQ(decoded_tile.title, @"Example");
+
+  // SaveMostVisitedToDisk leaves @"other_account" untouched, so
+  // ClearOutdatedIcons exercises the non-NSData entry during cleanup.
+  ASSERT_NO_FATAL_FAILURE(SaveEmptyTilesAndWaitForOutdatedIconCleanup());
+}
+
+// Tests that corrupt archives, unexpected root/entry classes, and tiles with a
+// nil faviconFileName do not crash decoding or icon cleanup.
+TEST_F(ContentSuggestionsTileSaverControllerTest,
+       MalformedArchivedDataIgnored) {
+  NSURL* url = [NSURL URLWithString:@"http://example.com/"];
+  NTPTile* tile_without_filename = [[NTPTile alloc] initWithTitle:@"NoIcon"
+                                                              URL:url
+                                                         position:0];
+
+  NSData* corrupt_data =
+      [@"not_an_archive" dataUsingEncoding:NSUTF8StringEncoding];
+  NSData* non_dict_root = nil;
+  NSData* url_root = nil;
+  NSData* tile_root = nil;
+  NSData* wrong_value_dict = nil;
+  NSData* wrong_key_dict = nil;
+  NSData* nil_filename_dict = nil;
+  ASSERT_NO_FATAL_FAILURE(ArchiveObject(@"root_string", &non_dict_root));
+  ASSERT_NO_FATAL_FAILURE(ArchiveObject(url, &url_root));
+  ASSERT_NO_FATAL_FAILURE(ArchiveObject(tile_without_filename, &tile_root));
+  ASSERT_NO_FATAL_FAILURE(ArchiveObject(@{url : url}, &wrong_value_dict));
+  ASSERT_NO_FATAL_FAILURE(
+      ArchiveObject(@{@"not_a_url" : tile_without_filename}, &wrong_key_dict));
+  ASSERT_NO_FATAL_FAILURE(
+      ArchiveObject(@{url : tile_without_filename}, &nil_filename_dict));
+
+  NSUserDefaults* shared_defaults = app_group::GetGroupUserDefaults();
+
+  NSDictionary<NSString*, NSData*>* rejected_archives = @{
+    @"corrupt" : corrupt_data,
+    @"non_dict_root" : non_dict_root,
+    @"url_root" : url_root,
+    @"tile_root" : tile_root,
+    @"wrong_value_dict" : wrong_value_dict,
+    @"wrong_key_dict" : wrong_key_dict,
+  };
+
+  // Each malformed archive returns empty from ReadSavedMostVisited.
+  for (NSString* label in rejected_archives) {
+    SCOPED_TRACE(base::SysNSStringToUTF8(label));
+    [shared_defaults setObject:@{app_group::kDefault : rejected_archives[label]}
+                        forKey:app_group::kSuggestedItemsForMultiprofile];
+    EXPECT_EQ(
+        content_suggestions_tile_saver::ReadSavedMostVisited(nullptr).count,
+        0U);
+  }
+
+  // Place all malformed archives under distinct account keys so
+  // WriteSavedMostVisited does not overwrite them before ClearOutdatedIcons
+  // iterates over every account's data.
+  NSMutableDictionary<NSString*, NSData*>* all_archives =
+      [rejected_archives mutableCopy];
+  all_archives[@"nil_filename_dict"] = nil_filename_dict;
+  [shared_defaults setObject:all_archives
+                      forKey:app_group::kSuggestedItemsForMultiprofile];
+
+  ASSERT_NO_FATAL_FAILURE(SaveEmptyTilesAndWaitForOutdatedIconCleanup());
 }
 
 }  // anonymous namespace
