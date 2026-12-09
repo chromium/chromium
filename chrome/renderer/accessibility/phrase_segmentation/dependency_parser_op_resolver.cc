@@ -5,14 +5,14 @@
 #include "chrome/renderer/accessibility/phrase_segmentation/dependency_parser_op_resolver.h"
 
 #include "components/optimization_guide/core/optimization_guide_features.h"
+#include "third_party/litert/src/tflite/c/common.h"
+#include "third_party/litert/src/tflite/kernels/builtin_op_kernels.h"
 #include "third_party/tensorflow_models/src/research/seq_flow_lite/tflite_ops/sequence_string_projection.h"
 #include "third_party/tensorflow_models/src/research/seq_flow_lite/tflite_ops/tflite_qrnn_pooling.h"
 #include "third_party/tflite/buildflags.h"
-#include "third_party/tflite/src/tensorflow/lite/c/common.h"
-#include "third_party/tflite/src/tensorflow/lite/kernels/builtin_op_kernels.h"
 
 #if BUILDFLAG(BUILD_TFLITE_WITH_XNNPACK)
-#include "third_party/tflite/src/tensorflow/lite/tflite_with_xnnpack_optional.h"
+#include "third_party/litert/src/tflite/tflite_with_xnnpack_optional.h"
 #endif
 
 DependencyParserOpResolver::DependencyParserOpResolver() {

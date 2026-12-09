@@ -21,9 +21,9 @@
 #include "chrome/renderer/accessibility/phrase_segmentation/token_boundaries.h"
 #include "chrome/renderer/accessibility/phrase_segmentation/tokenized_sentence.h"
 #include "components/optimization_guide/core/optimization_guide_features.h"
+#include "third_party/litert/src/tflite/string_util.h"
 #include "third_party/tensorflow-text/src/tensorflow_text/core/kernels/mst_solver.h"
 #include "third_party/tensorflow_models/src/research/seq_flow_lite/tflite_ops/quantization_util.h"
-#include "third_party/tflite/src/tensorflow/lite/string_util.h"
 #include "third_party/tflite_support/src/tensorflow_lite_support/cc/task/core/tflite_engine.h"
 
 namespace {

@@ -60,9 +60,6 @@ static_library("process_state") {
 }
 
 static_library("renderer") {
-  _configs = configs
-  configs = []
-  configs = [ "//third_party/tflite:tflite_shim_config" ] + _configs
   sources = [
     "benchmarking_bindings.cc",
     "benchmarking_bindings.h",
@@ -398,9 +395,12 @@ static_library("renderer") {
       "//third_party/re2",
       "//third_party/tensorflow-text",
       "//third_party/tensorflow_models:tflite_custom_ops",
-      "//third_party/tflite",
+
+      # Keep //third_party/litert:* after //third_party/tensorflow-text so
+      # tensorflow-text/shims precedes litert:tflite_config's include_dirs.
+      "//third_party/litert:tflite",
+      "//third_party/litert:tflite_public_headers",
       "//third_party/tflite:buildflags",
-      "//third_party/tflite:tflite_public_headers",
       "//third_party/tflite_support",
       "//third_party/tflite_support:tflite_support_proto",
     ]
@@ -503,9 +503,9 @@ if (!is_android) {
       "//testing/gtest",
       "//third_party/blink/public:blink",
 
-      # tflite_config provides third_party/tflite/src/ include path, needed
-      # because :renderer headers transitively include tflite internal headers.
-      "//third_party/tflite",
+      # tflite_config provides LiteRT TFLite include paths, needed because
+      # :renderer headers transitively include TFLite internal headers.
+      "//third_party/litert:tflite",
     ]
 
     if (safe_browsing_mode == 1) {
@@ -698,10 +698,10 @@ source_set("unit_tests") {
       "//services/strings",
       "//third_party/fuzztest",
 
-      # tflite provides the third_party/tflite/src/ include path, needed because
+      # tflite_config provides LiteRT TFLite include paths, needed because
       # the read_anything / phrase_segmentation test headers transitively
-      # include tflite internal headers.
-      "//third_party/tflite",
+      # include TFLite internal headers.
+      "//third_party/litert:tflite",
     ]
   }
 

@@ -5,7 +5,7 @@
 #ifndef CHROME_RENDERER_ACCESSIBILITY_PHRASE_SEGMENTATION_DEPENDENCY_PARSER_OP_RESOLVER_H_
 #define CHROME_RENDERER_ACCESSIBILITY_PHRASE_SEGMENTATION_DEPENDENCY_PARSER_OP_RESOLVER_H_
 
-#include "third_party/tflite/src/tensorflow/lite/mutable_op_resolver.h"
+#include "third_party/litert/src/tflite/mutable_op_resolver.h"
 
 class DependencyParserOpResolver : public tflite::MutableOpResolver {
  public:

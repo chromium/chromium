@@ -12,7 +12,7 @@
 
 #include "base/containers/span.h"
 #include "base/files/file.h"
-#include "third_party/tflite/src/tensorflow/lite/core/interpreter.h"
+#include "third_party/litert/src/tflite/core/interpreter.h"
 
 namespace tflite::task::core {
 class TfLiteEngine;
