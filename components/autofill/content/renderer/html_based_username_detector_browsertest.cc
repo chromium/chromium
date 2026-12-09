@@ -188,53 +188,64 @@ TEST_F(HtmlBasedUsernameDetectorTest, UserGroupAttributes) {
   // contains cases that are identified by HTML detector, and not by
   // base heuristic. Thus, username field does not necessarily have to
   // be right before password field.  These tests basically check
-  // searching in user group
+  // searching in user group. Use neutral element IDs ("x1d"/"y1d") rather than
+  // "id1"/"id2", because digits are delimiters and "id" matches `kWeakWords`.
   const auto test_cases = std::to_array<TestCase>(
       {// Label information will decide username.
-       TestCase{{"name1", "id1", "johnsmith", "Username:"},
-                {"name2", "id2", "js@google.com", "Email:"},
-                "id1"},
+       TestCase{{"name1", "x1d", "johnsmith", "Username:"},
+                {"name2", "y1d", "js@google.com", "Email:"},
+                "x1d"},
        // Placeholder information will decide username.
-       TestCase{{"name1", "id1", "js@google.com", "Email:"},
-                {"name2", "id2", "johnsmith", "Username:"},
-                "id2"},
+       TestCase{{"name1", "x1d", "js@google.com", "Email:"},
+                {"name2", "y1d", "johnsmith", "Username:"},
+                "y1d"},
        // Check removal of special characters.
-       TestCase{{"name1", "id1", "johnsmith", "U s er n a m e:"},
-                {"name2", "id2", "js@google.com", "Email:"},
-                "id1"},
+       TestCase{{"name1", "x1d", "johnsmith", "U s er n a m e:"},
+                {"name2", "y1d", "js@google.com", "Email:"},
+                "x1d"},
        // Check removal of fields with latin negative words in user group.
-       TestCase{{"name1", "id1", "johnsmith", "Username password:"},
-                {"name2", "id2", "js@google.com", "Email:"},
-                "id2"},
+       TestCase{{"name1", "x1d", "johnsmith", "Username password:"},
+                {"name2", "y1d", "js@google.com", "Email:"},
+                "y1d"},
        // Check removal of fields with non-latin negative words in user group.
-       TestCase{{"name1", "id1", "js@google.com", "Email:"},
-                {"name2", "id2", "johnsmith", "የይለፍቃልየይለፍቃል:"},
-                "id1"},
+       TestCase{{"name1", "x1d", "js@google.com", "Email:"},
+                {"name2", "y1d", "johnsmith", "የይለፍቃልየይለፍቃል:"},
+                "x1d"},
        // Identify latin translations of "username".
-       TestCase{{"name1", "id1", "johnsmith", "Username:"},
-                {"name2", "id2", "js@google.com", "Email:"},
-                "id1"},
+       TestCase{{"name1", "x1d", "johnsmith", "Username:"},
+                {"name2", "y1d", "js@google.com", "Email:"},
+                "x1d"},
        // Identify non-latin translations of "username".
-       TestCase{{"name1", "id1", "johnsmith", "用户名:"},
-                {"name2", "id2", "js@google.com", "Email:"},
-                "id1"},
+       TestCase{{"name1", "x1d", "johnsmith", "用户名:"},
+                {"name2", "y1d", "js@google.com", "Email:"},
+                "x1d"},
+       // Non-latin "username" (short token) takes priority over "user" even
+       // when it appears second.
+       TestCase{{"name1", "x1d", "js@google.com", "User:"},
+                {"name2", "y1d", "johnsmith", "用户名:"},
+                "y1d"},
+       // Non-latin "username" (long word) takes priority over "user" even when
+       // it appears second.
+       TestCase{{"name1", "x1d", "js@google.com", "User:"},
+                {"name2", "y1d", "johnsmith", "логин:"},
+                "y1d"},
        // Identify latin translations of "user".
-       TestCase{{"name1", "id1", "johnsmith", "Wosuta:"},
-                {"name2", "id2", "js@google.com", "Email:"},
-                "id1"},
+       TestCase{{"name1", "x1d", "johnsmith", "Wosuta:"},
+                {"name2", "y1d", "js@google.com", "Email:"},
+                "x1d"},
        // Identify non-latin translations of "user".
-       TestCase{{"name1", "id1", "johnsmith", "истифода:"},
-                {"name2", "id2", "js@google.com", "Email:"},
-                "id1"},
+       TestCase{{"name1", "x1d", "johnsmith", "истифода:"},
+                {"name2", "y1d", "js@google.com", "Email:"},
+                "x1d"},
        // Identify weak words.
-       TestCase{{"name1", "id1", "johnsmith", "Insert your login details:"},
-                {"name2", "id2", "js@google.com", "Insert your email:"},
-                "id1"},
+       TestCase{{"name1", "x1d", "johnsmith", "Insert your login details:"},
+                {"name2", "y1d", "js@google.com", "Insert your email:"},
+                "x1d"},
        // Check user group priority, compared to developer group.
        // User group should have higher priority than developer group.
-       TestCase{{"email", "id1", "js@google.com", "Username:"},
-                {"username", "id2", "johnsmith", "Email:"},
-                "id1"},
+       TestCase{{"email", "x1d", "js@google.com", "Username:"},
+                {"username", "y1d", "johnsmith", "Email:"},
+                "x1d"},
        // Check treatment for short dictionary words. "uid" has higher priority,
        // but its occurrence is ignored because it is a part of another word.
        TestCase{{"name1", "noword", "johnsmith", "Insert your id:"},

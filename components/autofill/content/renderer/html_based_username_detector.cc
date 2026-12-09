@@ -215,7 +215,7 @@ void FindUsernameFieldInternal(
   DCHECK(username_predictions->empty());
 
   static constexpr CategoryOfWords kUsernameCategory = {kUsernameLatin,
-                                                        kUsernameLatin};
+                                                        kUsernameNonLatin};
   static constexpr CategoryOfWords kUserCategory = {kUserLatin, kUserNonLatin};
   static constexpr CategoryOfWords kTechnicalCategory = {kTechnicalWords, {}};
   static constexpr CategoryOfWords kWeakCategory = {kWeakWords, {}};
