@@ -1374,38 +1374,36 @@ bool DisplayManager::UpdateDisplaysWith(
 
   UpdatePrimaryDisplayIdIfNecessary();
   const Display& primary = screen_->GetPrimaryDisplay();
-  bool notify_primary_change = delegate_ && old_primary.id() != primary.id();
+
+  // Metrics to notify for the primary display. When the primary has moved to
+  // another display, compare the new primary with the old one, because the
+  // new primary display itself may not have changed.
+  uint32_t primary_metrics = 0;
+  if (delegate_ && old_primary.id() != primary.id()) {
+    primary_metrics = DisplayObserver::DISPLAY_METRIC_PRIMARY;
+    if (primary.size() != old_primary.size()) {
+      primary_metrics |= (DisplayObserver::DISPLAY_METRIC_BOUNDS |
+                          DisplayObserver::DISPLAY_METRIC_WORK_AREA);
+    }
+    if (primary.device_scale_factor() != old_primary.device_scale_factor()) {
+      primary_metrics |= DisplayObserver::DISPLAY_METRIC_DEVICE_SCALE_FACTOR;
+    }
+  }
 
   for (auto& change : display_changes) {
     Display& updated_display = active_display_list_[change.first];
     uint32_t& updated_display_metrics = change.second;
 
-    if (notify_primary_change && updated_display.id() == primary.id()) {
-      updated_display_metrics |= DisplayObserver::DISPLAY_METRIC_PRIMARY;
-      notify_primary_change = false;
+    if (updated_display.id() == primary.id()) {
+      // Notify the primary change together with the other changes.
+      updated_display_metrics |= primary_metrics;
+      primary_metrics = 0;
     }
     if (!updated_display.detected()) {
       updated_display.set_detected(true);
       updated_display_metrics |= DisplayObserver::DISPLAY_METRIC_DETECTED;
     }
     NotifyMetricsChanged(updated_display, updated_display_metrics);
-  }
-
-  uint32_t primary_metrics = 0;
-
-  if (notify_primary_change) {
-    // This happens when a primary display has moved to anther display without
-    // bounds change.
-    if (primary.id() != old_primary.id()) {
-      primary_metrics = DisplayObserver::DISPLAY_METRIC_PRIMARY;
-      if (primary.size() != old_primary.size()) {
-        primary_metrics |= (DisplayObserver::DISPLAY_METRIC_BOUNDS |
-                            DisplayObserver::DISPLAY_METRIC_WORK_AREA);
-      }
-      if (primary.device_scale_factor() != old_primary.device_scale_factor()) {
-        primary_metrics |= DisplayObserver::DISPLAY_METRIC_DEVICE_SCALE_FACTOR;
-      }
-    }
   }
 
   bool mirror_mode = IsInMirrorMode();

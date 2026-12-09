@@ -5795,6 +5795,43 @@ TEST_F(DisplayManagerTest, ReplaceTwoDisplaysWithNewDisplayWhilePowerMenuOpen) {
   EXPECT_EQ("c2 a1 r2 w1 d1", GetCountSummaryAndReset());
 }
 
+// Regression test for b/584192424: when the primary display is removed while
+// another metric of the remaining display changes, the bounds change of the
+// new primary display must still be notified so that a maximized window is
+// resized to fit it.
+TEST_F(DisplayManagerTest, RemovePrimaryDisplayWithOtherMetricChange) {
+  constexpr int64_t kInternalId = 100;
+  constexpr int64_t kExternalId = 201;
+
+  auto internal_info =
+      display::ManagedDisplayInfo::CreateFromSpecWithID("800x600", kInternalId);
+  const auto external_info = display::ManagedDisplayInfo::CreateFromSpecWithID(
+      "1600x1200", kExternalId);
+  display_manager()->OnNativeDisplaysChanged({internal_info, external_info});
+  Shell::Get()->window_tree_host_manager()->SetPrimaryDisplayId(kExternalId);
+  ASSERT_EQ(kExternalId, display::Screen::Get()->GetPrimaryDisplay().id());
+
+  auto window = CreateToplevelTestWindow({100, 100, 300, 300});
+  WindowState::Get(window.get())->Maximize();
+  ASSERT_EQ(display::Screen::Get()->GetPrimaryDisplay().work_area(),
+            window->GetBoundsInScreen());
+  GetCountSummaryAndReset();
+
+  // Remove the primary display. The refresh rate of the remaining display
+  // changes in the same update.
+  internal_info.set_refresh_rate(internal_info.refresh_rate() + 60.f);
+  display_manager()->OnNativeDisplaysChanged({internal_info});
+
+  ASSERT_EQ(kInternalId, display::Screen::Get()->GetPrimaryDisplay().id());
+  EXPECT_EQ(display::DisplayObserver::DISPLAY_METRIC_BOUNDS |
+                display::DisplayObserver::DISPLAY_METRIC_WORK_AREA |
+                display::DisplayObserver::DISPLAY_METRIC_PRIMARY |
+                display::DisplayObserver::DISPLAY_METRIC_REFRESH_RATE,
+            changed_metrics(kInternalId));
+  EXPECT_EQ(display::Screen::Get()->GetPrimaryDisplay().work_area(),
+            window->GetBoundsInScreen());
+}
+
 using DisplayManagerDeathTest = DisplayManagerTest;
 
 TEST_F(DisplayManagerDeathTest, MinimumDisplaySizeEnforcement) {
