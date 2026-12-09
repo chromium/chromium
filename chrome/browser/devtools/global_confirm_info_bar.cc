@@ -51,13 +51,14 @@ class GlobalConfirmInfoBar::DelegateProxy : public ConfirmInfoBarDelegate {
   bool Cancel() override;
   bool IsCloseable() const override;
   bool ShouldAnimate() const override;
+  bool ShouldExpire(const NavigationDetails& details) const override;
 
   base::WeakPtr<GlobalConfirmInfoBar> global_info_bar_;
 };
 
 GlobalConfirmInfoBar::DelegateProxy::DelegateProxy(
     base::WeakPtr<GlobalConfirmInfoBar> global_info_bar)
-    : global_info_bar_(global_info_bar) {}
+    : global_info_bar_(std::move(global_info_bar)) {}
 
 GlobalConfirmInfoBar::DelegateProxy::~DelegateProxy() = default;
 
@@ -85,6 +86,17 @@ bool GlobalConfirmInfoBar::DelegateProxy::IsCloseable() const {
 bool GlobalConfirmInfoBar::DelegateProxy::ShouldAnimate() const {
   return global_info_bar_ ? global_info_bar_->delegate_->ShouldAnimate()
                           : ConfirmInfoBarDelegate::ShouldAnimate();
+}
+
+bool GlobalConfirmInfoBar::DelegateProxy::ShouldExpire(
+    const NavigationDetails& details) const {
+  // Check ConfirmInfoBarDelegate::ShouldExpire() on this proxy as well, since
+  // InfoBar::SetOwner() records the per-tab `nav_entry_id_` on DelegateProxy
+  // rather than on the shared `delegate_`.
+  return global_info_bar_
+             ? global_info_bar_->delegate_->ShouldExpire(details) &&
+                   ConfirmInfoBarDelegate::ShouldExpire(details)
+             : ConfirmInfoBarDelegate::ShouldExpire(details);
 }
 
 void GlobalConfirmInfoBar::DelegateProxy::InfoBarDismissed() {

@@ -4,6 +4,7 @@
 
 #include "chrome/browser/devtools/global_confirm_info_bar.h"
 
+#include <algorithm>
 #include <utility>
 
 #include "base/check_op.h"
@@ -13,9 +14,13 @@
 #include "chrome/test/base/chrome_test_utils.h"
 #include "chrome/test/base/platform_browser_test.h"
 #include "components/infobars/core/infobar.h"
+#include "components/infobars/core/infobar_delegate.h"
+#include "components/infobars/core/infobar_manager.h"
+#include "content/public/browser/web_contents.h"
 #include "content/public/test/browser_test.h"
 #include "content/public/test/browser_test_utils.h"
 #include "content/public/test/test_utils.h"
+#include "net/test/embedded_test_server/embedded_test_server.h"
 #include "ui/base/mojom/window_open_disposition.mojom.h"
 #include "ui/base/page_transition_types.h"
 
@@ -60,6 +65,30 @@ class GlobalConfirmInfoBarTest : public PlatformBrowserTest {
       int tab_index) {
     return infobars::ContentInfoBarManager::FromWebContents(
         chrome_test_utils::GetWebContentsAt(this, tab_index));
+  }
+
+  static infobars::InfoBar* FindInfoBarForDelegate(
+      infobars::ContentInfoBarManager* infobar_manager,
+      infobars::InfoBarDelegate* delegate) {
+    auto it = std::ranges::find_if(
+        infobar_manager->infobars(), [delegate](infobars::InfoBar* infobar) {
+          return infobar->delegate()->EqualsDelegate(delegate);
+        });
+    return it != infobar_manager->infobars().end() ? *it : nullptr;
+  }
+
+  static bool HasInfoBarForDelegate(
+      infobars::ContentInfoBarManager* infobar_manager,
+      infobars::InfoBarDelegate* delegate) {
+    return FindInfoBarForDelegate(infobar_manager, delegate) != nullptr;
+  }
+
+  static bool HasTestInfoBar(infobars::ContentInfoBarManager* infobar_manager) {
+    return std::ranges::any_of(infobar_manager->infobars(),
+                               [](infobars::InfoBar* infobar) {
+                                 return infobar->delegate()->GetIdentifier() ==
+                                        infobars::InfoBarDelegate::TEST_INFOBAR;
+                               });
   }
 
 #if BUILDFLAG(IS_ANDROID)
@@ -176,6 +205,9 @@ class NonDefaultTestConfirmInfoBarDelegate : public TestConfirmInfoBarDelegate {
 
   bool IsCloseable() const override { return false; }
   bool ShouldAnimate() const override { return false; }
+  bool ShouldExpire(const NavigationDetails& details) const override {
+    return false;
+  }
 };
 
 IN_PROC_BROWSER_TEST_F(GlobalConfirmInfoBarTest,
@@ -200,6 +232,13 @@ IN_PROC_BROWSER_TEST_F(GlobalConfirmInfoBarTest,
 
   EXPECT_FALSE(test_infobar->IsCloseable());
   EXPECT_FALSE(test_infobar->ShouldAnimate());
+
+  infobars::InfoBarDelegate::NavigationDetails nav_details{};
+  nav_details.entry_id = 1;
+  nav_details.is_navigation_to_different_page = true;
+  nav_details.did_replace_entry = false;
+  nav_details.is_reload = true;
+  EXPECT_FALSE(test_infobar->ShouldExpire(nav_details));
 }
 
 class TestConfirmInfoBarDelegateWithLink : public TestConfirmInfoBarDelegate {
@@ -233,4 +272,80 @@ IN_PROC_BROWSER_TEST_F(GlobalConfirmInfoBarTest, ClickLink) {
 
   // This should have opened a new tab.
   ASSERT_EQ(2, GetTabCount());
+}
+
+// Regression test for crbug.com/592776150: verifies that a GlobalConfirmInfoBar
+// whose delegate returns false from ShouldExpire() persists across navigations.
+IN_PROC_BROWSER_TEST_F(GlobalConfirmInfoBarTest,
+                       PersistsAcrossNavigationWhenShouldExpireReturnsFalse) {
+  ASSERT_TRUE(embedded_test_server()->Start());
+  ASSERT_EQ(1, GetTabCount());
+
+  content::WebContents* web_contents =
+      chrome_test_utils::GetWebContentsAt(this, 0);
+  ASSERT_TRUE(chrome_test_utils::NavigateToURL(
+      web_contents, embedded_test_server()->GetURL("/title1.html")));
+
+  infobars::ContentInfoBarManager* infobar_manager =
+      GetInfoBarManagerFromTabIndex(0);
+  ASSERT_FALSE(HasTestInfoBar(infobar_manager));
+
+  auto delegate = std::make_unique<NonDefaultTestConfirmInfoBarDelegate>();
+  NonDefaultTestConfirmInfoBarDelegate* delegate_ptr = delegate.get();
+  GlobalConfirmInfoBar* infobar =
+      GlobalConfirmInfoBar::Show(std::move(delegate));
+
+  ASSERT_TRUE(HasInfoBarForDelegate(infobar_manager, delegate_ptr));
+
+  // Navigate to a different page; the non-expiring infobar should stay visible.
+  ASSERT_TRUE(chrome_test_utils::NavigateToURL(
+      web_contents, embedded_test_server()->GetURL("/title2.html")));
+  EXPECT_TRUE(HasInfoBarForDelegate(infobar_manager, delegate_ptr));
+
+  infobar->Close();
+  EXPECT_FALSE(HasTestInfoBar(infobar_manager));
+}
+
+// Verifies that a GlobalConfirmInfoBar whose delegate uses the default
+// ShouldExpire() behavior is dismissed upon navigating to a different page.
+IN_PROC_BROWSER_TEST_F(GlobalConfirmInfoBarTest, ExpiresOnNavigationByDefault) {
+  ASSERT_TRUE(embedded_test_server()->Start());
+  ASSERT_EQ(1, GetTabCount());
+
+  content::WebContents* web_contents =
+      chrome_test_utils::GetWebContentsAt(this, 0);
+  ASSERT_TRUE(chrome_test_utils::NavigateToURL(
+      web_contents, embedded_test_server()->GetURL("/title1.html")));
+
+  infobars::ContentInfoBarManager* infobar_manager =
+      GetInfoBarManagerFromTabIndex(0);
+  ASSERT_FALSE(HasTestInfoBar(infobar_manager));
+
+  auto delegate = std::make_unique<TestConfirmInfoBarDelegate>();
+  TestConfirmInfoBarDelegate* delegate_ptr = delegate.get();
+  GlobalConfirmInfoBar* infobar =
+      GlobalConfirmInfoBar::Show(std::move(delegate));
+
+  infobars::InfoBar* shown_infobar =
+      FindInfoBarForDelegate(infobar_manager, delegate_ptr);
+  ASSERT_TRUE(shown_infobar);
+
+  // A non-reload navigation with the same entry ID as when the infobar was
+  // added must not expire it (verifies per-tab `nav_entry_id_` tracking on
+  // DelegateProxy).
+  infobars::InfoBarDelegate::NavigationDetails same_entry_details{};
+  same_entry_details.entry_id =
+      static_cast<infobars::InfoBarManager*>(infobar_manager)
+          ->GetActiveEntryID();
+  same_entry_details.is_navigation_to_different_page = true;
+  same_entry_details.did_replace_entry = false;
+  same_entry_details.is_reload = false;
+  EXPECT_FALSE(shown_infobar->delegate()->ShouldExpire(same_entry_details));
+
+  // Navigate to a different page; the default infobar should expire.
+  ASSERT_TRUE(chrome_test_utils::NavigateToURL(
+      web_contents, embedded_test_server()->GetURL("/title2.html")));
+  EXPECT_FALSE(HasInfoBarForDelegate(infobar_manager, delegate_ptr));
+
+  infobar->Close();
 }
