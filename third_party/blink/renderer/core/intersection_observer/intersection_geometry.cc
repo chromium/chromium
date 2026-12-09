@@ -339,7 +339,11 @@ const LayoutObject* IntersectionGeometry::GetTargetLayoutObject(
       [[unlikely]] {
     return nullptr;
   }
-  CHECK(!target->GetFrameView()->NeedsLayout());
+  // Layout can still be dirty even in a non-throttled frame (e.g. if layout
+  // was invalidated after the layout phase). Treat as not intersecting.
+  if (target->GetFrameView()->NeedsLayout()) [[unlikely]] {
+    return nullptr;
+  }
   return target;
 }
 

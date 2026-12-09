@@ -3773,4 +3773,59 @@ TEST_F(IntersectionObserverTest,
   EXPECT_EQ(implicit_delegate->CallCount(), 1);
 }
 
+// Regression test for https://crbug.com/595110451:
+// Post-lifecycle intersection updates must handle dirty layout gracefully
+// instead of crashing on a CHECK when layout becomes dirty after the lifecycle
+// update on a non-throttled frame.
+TEST_F(IntersectionObserverTest, DirtyLayoutDuringPostLifecycleSteps) {
+  WebView().MainFrameViewWidget()->Resize(gfx::Size(800, 600));
+  SimRequest main_resource("https://example.com/", "text/html");
+  LoadURL("https://example.com/");
+  main_resource.Complete(R"HTML(
+    <div id="target" style="width: 100px; height: 100px;"></div>
+    <iframe srcdoc="<div>child</div>" style="width: 100px; height: 100px;"></iframe>
+  )HTML");
+  Compositor().BeginFrame();
+  test::RunPendingTasks();
+
+  Element* target = GetDocument().getElementById(AtomicString("target"));
+  ASSERT_TRUE(target);
+
+  TestIntersectionObserverDelegate* observer_delegate =
+      MakeGarbageCollected<TestIntersectionObserverDelegate>(GetDocument());
+  IntersectionObserver* observer = MakeGarbageCollected<IntersectionObserver>(
+      *observer_delegate, std::nullopt,
+      IntersectionObserver::Params{.thresholds = {0}});
+  observer->observe(target);
+
+  Compositor().BeginFrame();
+  test::RunPendingTasks();
+  EXPECT_EQ(observer_delegate->CallCount(), 1);
+  EXPECT_TRUE(observer_delegate->LastEntry()->isIntersecting());
+
+  // Run the lifecycle update without post-lifecycle steps, then dirty layout on
+  // the non-throttled frame before running post-lifecycle steps.
+  LocalFrameView* frame_view = GetDocument().View();
+  ASSERT_TRUE(
+      frame_view->UpdateAllLifecyclePhases(DocumentUpdateReason::kTest));
+  ASSERT_FALSE(frame_view->WasThrottledDuringLastLifecycle());
+
+  frame_view->SetNeedsLayout();
+  frame_view->SetIntersectionObservationState(LocalFrameView::kDesired);
+  ASSERT_TRUE(frame_view->NeedsLayout());
+
+  frame_view->RunPostLifecycleSteps();
+  test::RunPendingTasks();
+  EXPECT_EQ(observer_delegate->CallCount(), 2);
+  EXPECT_FALSE(observer_delegate->LastEntry()->isIntersecting());
+
+  // Once a subsequent frame cleans layout and updates geometry, the target is
+  // intersecting again.
+  target->SetInlineStyleProperty(CSSPropertyID::kWidth, "200px");
+  Compositor().BeginFrame();
+  test::RunPendingTasks();
+  EXPECT_EQ(observer_delegate->CallCount(), 3);
+  EXPECT_TRUE(observer_delegate->LastEntry()->isIntersecting());
+}
+
 }  // namespace blink

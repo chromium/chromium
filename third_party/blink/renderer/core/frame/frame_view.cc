@@ -99,9 +99,9 @@ void FrameView::UpdateViewportIntersection(
     // viewport_intersection empty, and signal the frame as occluded if
     // necessary.
     occlusion_state = mojom::blink::FrameOcclusionState::kPossiblyOccluded;
-  } else if (!parent_was_throttled) {
-    CHECK_GE(parent_lifecycle_state, DocumentLifecycle::kLayoutClean);
-    CHECK(!owner_document.View()->NeedsLayout());
+  } else if (!parent_was_throttled &&
+             parent_lifecycle_state >= DocumentLifecycle::kLayoutClean &&
+             !owner_document.View()->NeedsLayout()) {
     IntersectionGeometry::Flags geometry_flags = {
         IntersectionGeometry::kForFrameViewportIntersection};
     if (should_compute_occlusion) {
