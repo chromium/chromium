@@ -5,8 +5,10 @@
 #include "chrome/browser/ui/webui/ash/login/online_login_utils.h"
 
 #include <memory>
+#include <string_view>
 
 #include "ash/constants/ash_features.h"
+#include "base/containers/fixed_flat_set.h"
 #include "base/time/time.h"
 #include "base/timer/timer.h"
 #include "base/types/expected.h"
@@ -124,18 +126,16 @@ void SetCookieForPartition(
 
 user_manager::UserType GetUsertypeFromServicesString(
     const ::login::StringList& services) {
-  bool is_child = false;
-  const base::flat_set<std::string> known_flags({"uca", "usm"});
+  static constexpr auto kKnownFlags =
+      base::MakeFixedFlatSet<std::string_view>({"uca", "usm"});
 
   for (const std::string& item : services) {
-    if (known_flags.find(item) != known_flags.end()) {
-      is_child = true;
-      break;
+    if (kKnownFlags.contains(item)) {
+      return user_manager::UserType::kChild;
     }
   }
 
-  return is_child ? user_manager::UserType::kChild
-                  : user_manager::UserType::kRegular;
+  return user_manager::UserType::kRegular;
 }
 
 ChallengeResponseKeyOrError ExtractClientCertificates(
