@@ -22411,12 +22411,6 @@ from previous Chrome versions.
   <int value="17" label="Failed interchange with cryptohome recovery service"/>
 </enum>
 
-<enum name="LoginFeatureFlagMappingStatus">
-  <int value="0" label="No switches present in device settings"/>
-  <int value="1" label="All switches mapped successfully"/>
-  <int value="2" label="Unknown or invalid switch found"/>
-</enum>
-
 <enum name="LoginFlowUserLoginType">
   <int value="0" label="New User Online Login"/>
   <int value="1" label="Existing User Online Login"/>
