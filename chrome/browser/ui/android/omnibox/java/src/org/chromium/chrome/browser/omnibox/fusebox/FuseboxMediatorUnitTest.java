@@ -532,6 +532,14 @@ public class FuseboxMediatorUnitTest {
         mMediator.beginInput(mSession);
     }
 
+    private void setUpSearchInput(
+            @FuseboxLayoutMode int layoutMode, @DisplayState int displayState) {
+        mModel.set(FuseboxProperties.FUSEBOX_LAYOUT_MODE, layoutMode);
+        mInput.setRequestType(AutocompleteRequestType.SEARCH);
+        mInput.setDisplayState(displayState);
+        recreateMediator();
+    }
+
     private void clickToolButton(int protoId) {
         List<PopupButtonData> toolButtons =
                 mModel.get(FuseboxProperties.POPUP_TOOL_BUTTON_DATA_LIST);
@@ -973,6 +981,62 @@ public class FuseboxMediatorUnitTest {
         mUrlTextWrappingSupplier.set(true);
 
         assertEquals(FuseboxState.COMPACT, mModel.get(FuseboxProperties.FUSEBOX_STATE));
+    }
+
+    @Test
+    @EnableFeatures({
+        OmniboxFeatureList.DYNAMIC_AIM_FULFILLMENT,
+        OmniboxFeatureList.DYNAMIC_AIM_FULFILLMENT_ANDROID_OMNIBOX
+    })
+    public void updateFuseboxState_dynamicAim_popoverSearch_followsPopoverVisibility() {
+        setUpSearchInput(FuseboxLayoutMode.SUGGESTIONS_POPOVER, DisplayState.WEBSITE);
+        assertEquals(FuseboxState.COMPACT, mModel.get(FuseboxProperties.FUSEBOX_STATE));
+        assertFalse(mModel.get(FuseboxProperties.PLUS_BUTTON_VISIBLE));
+
+        mInput.setDisplayState(DisplayState.DRAFTING);
+        assertEquals(FuseboxState.COMPACT, mModel.get(FuseboxProperties.FUSEBOX_STATE));
+        assertFalse(mModel.get(FuseboxProperties.PLUS_BUTTON_VISIBLE));
+
+        mInput.setDisplayState(DisplayState.SUGGESTIONS);
+        assertEquals(FuseboxState.COMPACT, mModel.get(FuseboxProperties.FUSEBOX_STATE));
+        assertTrue(mModel.get(FuseboxProperties.PLUS_BUTTON_VISIBLE));
+        assertFalse(mModel.get(FuseboxProperties.REQUEST_TYPE_BUTTON_VISIBLE));
+        assertEquals(AutocompleteRequestType.SEARCH, mInput.getRequestType());
+
+        mInput.setDisplayState(DisplayState.DRAFTING);
+        assertEquals(FuseboxState.COMPACT, mModel.get(FuseboxProperties.FUSEBOX_STATE));
+        assertFalse(mModel.get(FuseboxProperties.PLUS_BUTTON_VISIBLE));
+
+        mInput.setDisplayState(DisplayState.DRAFTING_NO_FOCUS);
+        assertEquals(FuseboxState.DISABLED, mModel.get(FuseboxProperties.FUSEBOX_STATE));
+        assertFalse(mModel.get(FuseboxProperties.PLUS_BUTTON_VISIBLE));
+    }
+
+    @Test
+    @DisableFeatures({
+        OmniboxFeatureList.DYNAMIC_AIM_FULFILLMENT,
+        OmniboxFeatureList.DYNAMIC_AIM_FULFILLMENT_ANDROID_OMNIBOX
+    })
+    public void updateFuseboxState_dynamicAimDisabled_popoverSuggestions_search_hidesPlusButton() {
+        setUpSearchInput(FuseboxLayoutMode.SUGGESTIONS_POPOVER, DisplayState.SUGGESTIONS);
+
+        assertEquals(FuseboxState.COMPACT, mModel.get(FuseboxProperties.FUSEBOX_STATE));
+        assertFalse(mModel.get(FuseboxProperties.PLUS_BUTTON_VISIBLE));
+    }
+
+    @Test
+    @EnableFeatures({
+        OmniboxFeatureList.DYNAMIC_AIM_FULFILLMENT,
+        OmniboxFeatureList.DYNAMIC_AIM_FULFILLMENT_ANDROID_OMNIBOX
+    })
+    public void updateFuseboxState_dynamicAim_toolbarSuggestions_search_hidesPlusButton() {
+        OmniboxCapabilities.setIsDesktopPlatformForTesting(/* isDesktopPlatform= */ false);
+        setUpSearchInput(FuseboxLayoutMode.TOOLBAR, DisplayState.SUGGESTIONS);
+
+        assertEquals(FuseboxState.COMPACT, mModel.get(FuseboxProperties.FUSEBOX_STATE));
+        assertFalse(mModel.get(FuseboxProperties.PLUS_BUTTON_VISIBLE));
+        assertEquals(
+                AnchoringMode.TOOLBAR_SINGLE_LINE, mModel.get(FuseboxProperties.ANCHORING_MODE));
     }
 
     @Test

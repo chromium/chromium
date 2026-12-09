@@ -591,6 +591,7 @@ class FuseboxMediator implements BackPressHandler {
     private void updateFuseboxState() {
         @FuseboxState int targetState;
         boolean showRequestTypeButton = shouldShowRequestTypeButton();
+        boolean showPlusButton = false;
         if (!isInInputSession()) {
             targetState = FuseboxState.DISABLED;
         } else if (mInput.getAutocompleteState() == AutocompleteState.STANDBY_NO_FOCUS
@@ -616,10 +617,18 @@ class FuseboxMediator implements BackPressHandler {
                                             && ToolModeUtils.isAimRequest(mInput.getRequestType()))
                             ? FuseboxState.EXPANDED
                             : FuseboxState.COMPACT;
+            showPlusButton =
+                    targetState == FuseboxState.EXPANDED
+                            // In the open popover with dynamic AI Mode fulfillment, show the +
+                            // button in Search without expanding the fusebox (which would also show
+                            // the send button).
+                            || (isPopover
+                                    && mInput.getDisplayState() == DisplayState.SUGGESTIONS
+                                    && OmniboxFeatures.isDynamicAimFulfillmentEnabled());
         }
         mFuseboxStateSupplier.set(targetState);
         mModel.set(FuseboxProperties.FUSEBOX_STATE, targetState);
-        mModel.set(FuseboxProperties.PLUS_BUTTON_VISIBLE, targetState == FuseboxState.EXPANDED);
+        mModel.set(FuseboxProperties.PLUS_BUTTON_VISIBLE, showPlusButton);
         mModel.set(FuseboxProperties.REQUEST_TYPE_BUTTON_VISIBLE, showRequestTypeButton);
         updateAttachmentsVisibility();
         updateAnchoringMode();
