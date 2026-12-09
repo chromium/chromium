@@ -38,7 +38,9 @@
 #include "chrome/browser/ui/safety_hub/menu_notification_service_factory.h"
 #include "chrome/browser/ui/safety_hub/safety_hub_util.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
+#include "ui/base/accelerators/menu_label_accelerator_util.h"
 #include "ui/base/class_property.h"
+#include "ui/base/l10n/localized_strings.h"
 #include "ui/base/models/menu_separator_types.h"
 #if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
 #include "chrome/browser/global_features.h"
@@ -817,8 +819,13 @@ void ActionAppMenuManager::AddYourChromeActions(actions::ActionItem* root) {
               base::BindRepeating(&BookmarksDynamicMenu::BuildBookmarksActions,
                                   bookmarks_menu_->GetWeakPtr()),
               [this](AppMenuBuilder& sub_builder) {
-                sub_builder.AddAction(kActionBookmarkThisTab)
-                    .AddAction(kActionBookmarkAllTabs)
+                sub_builder
+                    .AddAction(kActionBookmarkThisTab,
+                               {.text_override = l10n_util::GetStringUTF16(
+                                    IDS_BOOKMARK_THIS_TAB)})
+                    .AddAction(kActionBookmarkAllTabs,
+                               {.text_override = l10n_util::GetStringUTF16(
+                                    IDS_BOOKMARK_ALL_TABS)})
                     .AddDivider();
 
                 Profile* profile = browser_window_interface_->GetProfile();
@@ -950,7 +957,9 @@ void ActionAppMenuManager::AddYourChromeActions(actions::ActionItem* root) {
 
         section.AddAction(
             kActionClearBrowsingData,
-            {.element_id = AppMenuModel::kClearBrowsingDataMenuItem});
+            {.text_override =
+                 l10n_util::GetStringUTF16(IDS_CLEAR_BROWSING_DATA),
+             .element_id = AppMenuModel::kClearBrowsingDataMenuItem});
       });
 }
 
@@ -973,7 +982,8 @@ void ActionAppMenuManager::AddToolsAndActionsActions(
                 {.display_type = DisplayType::kCustom,
                  .item_height = AppMenuActionItem::ItemHeight::kExpanded})
             .AddDivider(ui::MenuSeparatorType::SPACING_SEPARATOR)
-            .AddAction(kActionPrint);
+            .AddAction(kActionPrint,
+                       {.text_override = l10n_util::GetStringUTF16(IDS_PRINT)});
 
         Profile* profile = browser_window_interface_->GetProfile();
 
@@ -1049,12 +1059,16 @@ void ActionAppMenuManager::AddToolsAndActionsActions(
               if (media_router::MediaRouterEnabled(profile)) {
                 sub.AddHeader(IDS_SAVE_AND_SHARE_MENU_CAST,
                               AppMenuModel::kCastTitleItem)
-                    .AddAction(kActionRouteMedia)
+                    .AddAction(kActionRouteMedia,
+                               {.text_override = l10n_util::GetStringUTF16(
+                                    IDS_MEDIA_ROUTER_MENU_ITEM_TITLE)})
                     .AddDivider();
               }
 
               sub.AddHeader(IDS_SAVE_AND_SHARE_MENU_SAVE)
-                  .AddAction(kActionSavePage)
+                  .AddAction(kActionSavePage,
+                             {.text_override =
+                                  l10n_util::GetStringUTF16(IDS_SAVE_PAGE)})
                   .AddDivider();
 
               if (std::u16string install_item = web_app::GetInstallPWALabel(
@@ -1079,7 +1093,9 @@ void ActionAppMenuManager::AddToolsAndActionsActions(
               }
 
               sub.AddAction(kActionCreateShortcut,
-                            {.element_id = AppMenuModel::kCreateShortcutItem});
+                            {.text_override = l10n_util::GetStringUTF16(
+                                 IDS_ADD_TO_OS_LAUNCH_SURFACE),
+                             .element_id = AppMenuModel::kCreateShortcutItem});
 
               if (!sharing_hub::SharingIsDisabledByPolicy(profile)) {
                 sub.AddDivider();
@@ -1153,7 +1169,9 @@ void ActionAppMenuManager::AddToolsAndActionsActions(
                                        : kTabSearchTabStripOldIcon)});
               }
 
-              sub.AddAction(kActionNameWindow);
+              sub.AddAction(kActionNameWindow,
+                            {.text_override =
+                                 l10n_util::GetStringUTF16(IDS_NAME_WINDOW)});
 
               if (auto* controller =
                       tabs::VerticalTabStripStateController::From(
@@ -1263,12 +1281,16 @@ void ActionAppMenuManager::AddFooterActions(actions::ActionItem* root) {
 
               Profile* profile = browser_window_interface->GetProfile();
               if (chrome::CanShowFeedback(profile)) {
-                sub.AddAction(kActionFeedback);
+                sub.AddAction(
+                    kActionFeedback,
+                    {.text_override = l10n_util::GetStringUTF16(IDS_FEEDBACK)});
 
                 if (feedback::ReportUnsafeSiteDialog::IsEnabled(*profile)) {
                   sub.AddAction(
                       kActionReportUnsafeSite,
-                      {.element_id = HelpMenuModel::kReportUnsafeSiteMenuItem});
+                      {.text_override =
+                           l10n_util::GetStringUTF16(IDS_REPORT_UNSAFE_SITE),
+                       .element_id = HelpMenuModel::kReportUnsafeSiteMenuItem});
                 }
               }
             },
@@ -1470,7 +1492,8 @@ void ActionAppMenuManager::AddWebAppActions(actions::ActionItem* root) {
                 {.display_type = DisplayType::kCustom,
                  .item_height = AppMenuActionItem::ItemHeight::kExpanded})
             .AddDivider(ui::MenuSeparatorType::SPACING_SEPARATOR)
-            .AddAction(kActionPrint)
+            .AddAction(kActionPrint,
+                       {.text_override = l10n_util::GetStringUTF16(IDS_PRINT)})
             .AddSubmenu(
                 kActionFindAndEditSubmenu,
                 [](AppMenuBuilder& sub) {
@@ -1492,8 +1515,13 @@ void ActionAppMenuManager::AddWebAppActions(actions::ActionItem* root) {
 
 #if !BUILDFLAG(IS_CHROMEOS)
   if (app_browser_controller->IsInstalled()) {
-    builder.AddSection(DisplayType::kFooter, [](AppMenuBuilder& section) {
-      section.AddAction(kActionUninstallWebApp);
+    builder.AddSection(DisplayType::kFooter, [&app_browser_controller](
+                                                 AppMenuBuilder& section) {
+      section.AddAction(kActionUninstallWebApp,
+                        {.text_override = l10n_util::GetStringFUTF16(
+                             IDS_UNINSTALL_FROM_OS_LAUNCH_SURFACE,
+                             ui::EscapeMenuLabelAmpersands(
+                                 app_browser_controller->GetAppShortName()))});
     });
   }
 #endif  // !BUILDFLAG(IS_CHROMEOS)

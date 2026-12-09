@@ -97,6 +97,7 @@
 #include "components/saved_tab_groups/public/types.h"
 #include "components/saved_tab_groups/test_support/fake_tab_group_sync_service.h"
 #include "components/search/ntp_features.h"
+#include "components/strings/grit/components_strings.h"
 #include "components/tabs/public/mock_tab_interface.h"
 #include "components/user_education/common/tutorial/tutorial_description.h"
 #include "components/vector_icons/vector_icons.h"
@@ -5210,10 +5211,11 @@ TEST_F(ActionAppMenuTest, MenuItemSecondaryTextProperty) {
 // A row shows its action's text with the mnemonic marker, and keeps it when the
 // action changes.
 TEST_F(ActionAppMenuTest, RowKeepsMnemonicTextWhenActionChanges) {
-  actions::ActionItem* print_action = actions::ActionManager::Get().FindAction(
-      kActionPrint, browser_actions_->root_action_item());
-  ASSERT_NE(print_action, nullptr);
-  print_action->SetText(u"&Print");
+  actions::ActionItem* translate_action =
+      actions::ActionManager::Get().FindAction(
+          kActionShowTranslate, browser_actions_->root_action_item());
+  ASSERT_NE(translate_action, nullptr);
+  translate_action->SetText(u"&Translate");
 
   base::MockCallback<base::RepeatingClosure> on_menu_closed;
   ActionAppMenu menu(&mock_window_interface_, on_menu_closed.Get());
@@ -5222,14 +5224,15 @@ TEST_F(ActionAppMenuTest, RowKeepsMnemonicTextWhenActionChanges) {
 
   views::MenuItemView* root = menu.root_menu_item_for_testing();
   ASSERT_TRUE(root);
-  views::MenuItemView* print_item = root->GetMenuItemByID(kActionPrint);
-  ASSERT_TRUE(print_item);
-  EXPECT_EQ(print_item->title(), u"&Print");
+  views::MenuItemView* translate_item =
+      root->GetMenuItemByID(kActionShowTranslate);
+  ASSERT_TRUE(translate_item);
+  EXPECT_EQ(translate_item->title(), u"&Translate");
 
-  print_action->SetEnabled(false);
+  translate_action->SetEnabled(false);
 
-  EXPECT_FALSE(print_item->GetEnabled());
-  EXPECT_EQ(print_item->title(), u"&Print");
+  EXPECT_FALSE(translate_item->GetEnabled());
+  EXPECT_EQ(translate_item->title(), u"&Translate");
 
   EXPECT_CALL(on_menu_closed, Run()).Times(1);
   menu.CloseMenu();
@@ -7348,10 +7351,11 @@ TEST_F(ActionAppMenuWithSearchTest,
 
 TEST_F(ActionAppMenuWithSearchTest,
        SearchResultSelectionRecordsCategoryAndPositionAcrossSections) {
-  actions::ActionItem* print_action = actions::ActionManager::Get().FindAction(
-      kActionPrint, browser_actions_->root_action_item());
-  ASSERT_NE(print_action, nullptr);
-  print_action->SetText(u"Target Action");
+  actions::ActionItem* translate_action =
+      actions::ActionManager::Get().FindAction(
+          kActionShowTranslate, browser_actions_->root_action_item());
+  ASSERT_NE(translate_action, nullptr);
+  translate_action->SetText(u"Target Action");
 
   base::MockCallback<base::RepeatingClosure> on_menu_closed;
   ActionAppMenu menu(&mock_window_interface_, on_menu_closed.Get());
@@ -7400,7 +7404,7 @@ TEST_F(ActionAppMenuWithSearchTest,
   ASSERT_EQ(clickable_results.size(), 4u);
 
   base::HistogramTester histogram_tester;
-  EXPECT_CALL(mock_action_invoked_, Call(kActionPrint, _, _));
+  EXPECT_CALL(mock_action_invoked_, Call(kActionShowTranslate, _, _));
   for (views::MenuItemView* item : clickable_results) {
     menu.ExecuteCommand(item->GetCommand(), ui::EF_NONE);
   }
@@ -7562,7 +7566,8 @@ TEST_F(ActionAppMenuWithSearchTest, SessionOutcomeClickedResultCategories) {
   RecentTabsDynamicMenu recent_tabs_menu(&mock_window_interface_,
                                          &mock_drag_and_drop_host_);
   auto run_click_outcome = [&](auto&& populate, std::u16string_view query,
-                               WrenchMenuSearchSessionOutcome expected) {
+                               WrenchMenuSearchSessionOutcome expected,
+                               std::u16string_view expected_title = {}) {
     base::MockCallback<base::RepeatingClosure> on_menu_closed;
     ActionAppMenu menu(&mock_window_interface_, on_menu_closed.Get());
     populate();
@@ -7574,10 +7579,12 @@ TEST_F(ActionAppMenuWithSearchTest, SessionOutcomeClickedResultCategories) {
     ASSERT_NE(menu.search_bar_for_testing(), nullptr);
     menu.search_bar_for_testing()->SetText(query);
 
+    const std::u16string_view target_title =
+        expected_title.empty() ? query : expected_title;
     views::MenuItemView* match = nullptr;
     for (views::MenuItemView* item :
          menu.root_menu_item_for_testing()->GetSubmenu()->GetMenuItems()) {
-      if (item->title() == query) {
+      if (item->title() == target_title) {
         match = item;
         break;
       }
@@ -7595,8 +7602,9 @@ TEST_F(ActionAppMenuWithSearchTest, SessionOutcomeClickedResultCategories) {
   {
     SCOPED_TRACE("Action");
     EXPECT_CALL(mock_action_invoked_, Call(kActionPrint, _, _));
-    run_click_outcome([] {}, u"Print",
-                      WrenchMenuSearchSessionOutcome::kClickedAction);
+    run_click_outcome(
+        [] {}, u"Print", WrenchMenuSearchSessionOutcome::kClickedAction,
+        gfx::RemoveAccelerator(l10n_util::GetStringUTF16(IDS_PRINT)));
   }
   {
     SCOPED_TRACE("Bookmark");
