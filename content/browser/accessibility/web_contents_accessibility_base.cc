@@ -2434,7 +2434,10 @@ int32_t WebContentsAccessibilityBase::GetFocus(JNIEnv* env) {
   }
 
   ui::BrowserAccessibility* current_focus = root_manager->GetFocus();
-  if (!current_focus) {
+  // Return `ui::kInvalidAXNodeID` for ignored nodes because
+  // `PopulateAccessibilityNodeInfo()` rejects them and an ancestor does not
+  // hold input focus.
+  if (!current_focus || current_focus->IsIgnored()) {
     return ui::kInvalidAXNodeID;
   }
   return static_cast<BrowserAccessibilityAndroid*>(current_focus)

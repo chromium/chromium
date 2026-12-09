@@ -3496,6 +3496,52 @@ TEST_F(AccessibilityTest, DisabledFocusedButtonRetainsFocusedObject) {
   EXPECT_EQ(btn_ax, cache.FocusedObject());
 }
 
+// Hiding a focused element that stays included in the tree while ignored (such
+// as `<video>`) must fall back `FocusedObject()` to the document root instead
+// of returning the ignored node, and must not discard `aria-hidden` on an
+// ancestor before Blink's async focus fixup runs.
+TEST_F(AccessibilityTest,
+       FocusedObjectFallsBackToRootWhenIgnoredIncludedVideoIsHidden) {
+  SetBodyInnerHTML(R"HTML(
+    <div id="wrapper">
+      <div id="player">
+        <video id="vid" tabindex="0"></video>
+      </div>
+    </div>
+  )HTML");
+
+  AXObjectCacheImpl& cache = GetAXObjectCache();
+  Element* wrapper = GetElementById("wrapper");
+  Element* player = GetElementById("player");
+  Element* vid = GetElementById("vid");
+  ASSERT_NE(nullptr, wrapper);
+  ASSERT_NE(nullptr, player);
+  ASSERT_NE(nullptr, vid);
+
+  vid->Focus();
+  UpdateAllLifecyclePhasesForTest();
+  ASSERT_EQ(vid, GetDocument().FocusedElement());
+  ASSERT_EQ(GetAXObjectByElementId("vid"), cache.FocusedObject());
+
+  player->setAttribute(html_names::kStyleAttr,
+                       AtomicString("visibility: hidden"));
+  wrapper->setAttribute(html_names::kAriaHiddenAttr, AtomicString("true"));
+  UpdateAllLifecyclePhasesForTest();
+
+  // DOM focus is still on `vid` until `ClearFocusedElementTimerFired()` runs.
+  ASSERT_EQ(vid, GetDocument().FocusedElement());
+  AXObject* vid_ax = cache.Get(vid);
+  ASSERT_NE(nullptr, vid_ax);
+  EXPECT_TRUE(vid_ax->IsIgnored());
+  EXPECT_TRUE(vid_ax->IsIncludedInTree());
+  EXPECT_EQ(GetAXRootObject(), cache.FocusedObject());
+
+  AXObject* wrapper_ax = cache.Get(wrapper);
+  ASSERT_NE(nullptr, wrapper_ax);
+  EXPECT_FALSE(cache.HasBadAriaHidden(*wrapper_ax));
+  EXPECT_TRUE(wrapper_ax->IsAriaHidden());
+}
+
 namespace {
 
 std::tuple<WebAXObject, int, WebAXObject, int> ReadWebAXSelection(

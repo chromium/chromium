@@ -61,6 +61,11 @@ class UniqueAXNodeIdDelegate : public ui::AXNodeIdDelegate {
   absl::flat_hash_map<ui::AXNodeID, ui::AXUniqueId> unique_ids_;
 };
 
+class FocusedTestDelegate : public ui::TestAXPlatformTreeManagerDelegate {
+ public:
+  bool AccessibilityViewHasFocus() override { return true; }
+};
+
 // Helper class for building test AXNodeData.
 class TestAXNodeDataBuilder {
  public:
@@ -4173,11 +4178,6 @@ TEST_F(BrowserAccessibilityAndroidTest,
 // `HandleFocusChanged()` before `HandleTextSelectionChanged()`.
 TEST_F(BrowserAccessibilityAndroidTest,
        TestFocusChangedFiresBeforeSelectionChanged) {
-  class FocusedTestDelegate : public ui::TestAXPlatformTreeManagerDelegate {
-   public:
-    bool AccessibilityViewHasFocus() override { return true; }
-  };
-
   testing::NiceMock<MockEventOrderWebContentsAccessibility> text_wcax;
   FocusedTestDelegate focused_delegate;
   focused_delegate.SetWebContentsAccessibility(&text_wcax);
@@ -4289,6 +4289,63 @@ TEST_F(BrowserAccessibilityAndroidTest,
   updates_and_events.updates[0].nodes = {updated_combobox};
   manager->OnAccessibilityEvents(updates_and_events);
   testing::Mock::VerifyAndClearExpectations(&combobox_wcax);
+}
+
+// Verifies that `FireFocusEvent()` skips `HandleFocusChanged()` when the
+// focused node is ignored, and still fires it for unignored nodes.
+TEST_F(BrowserAccessibilityAndroidTest, TestFireFocusEventSkipsIgnoredNodes) {
+  testing::NiceMock<MockEventOrderWebContentsAccessibility> mock_wcax;
+  FocusedTestDelegate focused_delegate;
+  focused_delegate.SetWebContentsAccessibility(&mock_wcax);
+
+  ui::AXNodeData ignored_video;
+  ignored_video.id = 3;
+  ignored_video.role = ax::mojom::Role::kVideo;
+  ignored_video.AddState(ax::mojom::State::kIgnored);
+
+  ui::AXNodeData container;
+  container.id = 2;
+  container.role = ax::mojom::Role::kGenericContainer;
+  container.child_ids = {ignored_video.id};
+
+  ui::AXNodeData root;
+  root.id = 1;
+  root.role = ax::mojom::Role::kRootWebArea;
+  root.child_ids = {container.id};
+
+  ui::AXTreeUpdate initial_update =
+      MakeAXTreeUpdateForTesting(root, container, ignored_video);
+  initial_update.has_tree_data = true;
+  initial_update.tree_data.focus_id = root.id;
+
+  std::unique_ptr<ui::BrowserAccessibilityManager> manager(
+      BrowserAccessibilityManagerAndroid::Create(
+          initial_update, node_id_delegate_, &focused_delegate));
+  ASSERT_NE(nullptr, manager.get());
+
+  auto* container_node = static_cast<BrowserAccessibilityAndroid*>(
+      manager->GetFromID(container.id));
+  ASSERT_NE(nullptr, container_node);
+  int32_t container_uid = container_node->GetUniqueId();
+
+  auto focus_node = [&](ui::AXNodeID id) {
+    ui::AXUpdatesAndEvents updates_and_events;
+    updates_and_events.updates.resize(1);
+    updates_and_events.updates[0].has_tree_data = true;
+    updates_and_events.updates[0].tree_data = manager->GetTreeData();
+    updates_and_events.updates[0].tree_data.focus_id = id;
+    manager->OnAccessibilityEvents(updates_and_events);
+  };
+
+  // Focusing an ignored node must not call `HandleFocusChanged()`.
+  EXPECT_CALL(mock_wcax, HandleFocusChanged(testing::_, testing::_)).Times(0);
+  focus_node(ignored_video.id);
+  testing::Mock::VerifyAndClearExpectations(&mock_wcax);
+
+  // Focusing an unignored node still calls `HandleFocusChanged()`.
+  EXPECT_CALL(mock_wcax, HandleFocusChanged(container_uid, false)).Times(1);
+  focus_node(container.id);
+  testing::Mock::VerifyAndClearExpectations(&mock_wcax);
 }
 
 }  // namespace content

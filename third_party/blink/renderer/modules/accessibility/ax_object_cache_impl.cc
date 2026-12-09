@@ -1137,20 +1137,25 @@ AXObject* AXObjectCacheImpl::FocusedObject() const {
     return Get(document_);
   }
 
-  // The HTML element, for example, is focusable but has an AX object that is
-  // not included in the tree.
-  if (!obj->IsIncludedInTree()) {
+  // Unignored objects are always included in the tree, so checking
+  // `IsIgnored()` covers both excluded objects and ignored-but-included
+  // objects (such as a hidden `<video>`).
+  if (obj->IsIgnored()) {
     if (!obj->CanSetFocusAttribute()) {
-      // If the DOM-focused element is excluded from the tree and no longer
-      // focusable (for example, `display: none` or `visibility: hidden` before
-      // Blink's async focus fixup clears DOM focus), fall back to the document
-      // root rather than an arbitrary included ancestor container.
-      DLOG(INFO)
-          << "The focus was excluded from the a11y tree and unfocusable: "
-          << FocusedNode();
+      // If the DOM-focused element is ignored and no longer focusable (for
+      // example, `display: none` or `visibility: hidden` before Blink's async
+      // focus fixup clears DOM focus), fall back to the document root rather
+      // than an arbitrary ancestor container.
+      DLOG(INFO) << "The focus was ignored and unfocusable: " << FocusedNode();
       return Get(document_);
     }
-    obj = obj->ParentObjectIncludedInTree();
+    // Otherwise the element is focusable but has an ignored AX object (for
+    // example, `<html>` or `<body>`). Walk up to the nearest unignored
+    // ancestor, or fall back to the document root if none exists.
+    obj = obj->ParentObjectUnignored();
+    if (!obj) {
+      return Get(document_);
+    }
   }
 
   return obj;
@@ -1161,18 +1166,15 @@ AXObject* AXObjectCacheImpl::EnsureFocusedObject() {
   AXObject* obj = Get(FocusedNode());
 
   if (obj) {
-    if (!obj->IsIncludedInTree() && !obj->CanSetFocusAttribute()) {
-      // The DOM-focused element is excluded from the tree and no longer
-      // focusable (for example, `display: none` before Blink's async focus
-      // fixup clears DOM focus). Avoid discarding `aria-hidden` on an ancestor
-      // for a stale focus target, and fall through to `FocusedObject()` so
-      // focus resolves to the document root rather than an unfocusable
-      // ancestor container.
-    } else if (!obj->IsAriaHidden()) {
+    if (!obj->IsIgnored() && !obj->IsAriaHidden()) {
       return obj;
-    } else {
-      // Repair illegal usage of aria-hidden: it should never contain the focus.
-      // The aria-hidden will be ignored when this occurs.
+    }
+    // Only repair `aria-hidden` when the focused target is still focusable.
+    // Avoid discarding `aria-hidden` on an ancestor for an ignored unfocusable
+    // element (for example, `display: none` before Blink's async focus fixup
+    // clears DOM focus, including ignored nodes kept in the tree such as
+    // `<video>`). Ignored nodes fall through to `FocusedObject()` below.
+    if (obj->CanSetFocusAttribute() && obj->IsAriaHidden()) {
       DiscardBadAriaHiddenBecauseOfFocus(*obj);
     }
   }

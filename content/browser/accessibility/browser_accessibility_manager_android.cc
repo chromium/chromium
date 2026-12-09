@@ -340,11 +340,18 @@ void BrowserAccessibilityManagerAndroid::FireFocusEvent(ui::AXNode* node) {
     ClearNodeInfoCacheForGivenId(android_last_focused_node->GetUniqueId());
   }
 
-  BrowserAccessibilityAndroid* android_node =
-      static_cast<BrowserAccessibilityAndroid*>(GetFromAXNode(node));
-  wcax->HandleFocusChanged(
-      android_node->GetUniqueId(),
-      android_node->manager()->GetBrowserAccessibilityRoot() == android_node);
+  // Skip `HandleFocusChanged()` when the focused node is ignored.
+  // `PopulateAccessibilityEvent()` drops events for ignored nodes, so passing
+  // an ignored ID to Java would update `mAccessibilityFocusId` without sending
+  // a focus event to TalkBack.
+  if (ui::BrowserAccessibility* focused_node = GetFromAXNode(node);
+      focused_node && !focused_node->IsIgnored()) {
+    BrowserAccessibilityAndroid* android_node =
+        static_cast<BrowserAccessibilityAndroid*>(focused_node);
+    wcax->HandleFocusChanged(
+        android_node->GetUniqueId(),
+        android_node->manager()->GetBrowserAccessibilityRoot() == android_node);
+  }
 
   // TODO(crbug.com/481134054): Fire a selection changed event on the root of
   // the main frame when the focused frame changes or is removed, since the
