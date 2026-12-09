@@ -221,6 +221,10 @@ WebViewImpl* ChromeClientImpl::GetWebView() const {
   return web_view_;
 }
 
+bool ChromeClientImpl::DoesComposite() const {
+  return web_view_ && web_view_->does_composite();
+}
+
 void ChromeClientImpl::ChromeDestroyed() {
   // Clear |web_view_| since it is refcounted and this class is a GC'd object
   // and may outlive the WebViewImpl.

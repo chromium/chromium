@@ -301,6 +301,7 @@ Page::Page(base::PassKey<Page>,
       inspector_device_scale_factor_override_(1),
       lifecycle_state_(mojom::blink::PageLifecycleState::New()),
       is_ordinary_(is_ordinary),
+      does_composite_(chrome_client_->DoesComposite()),
       is_cursor_visible_(true),
       subframe_count_(0),
       next_related_page_(this),
@@ -401,6 +402,12 @@ ViewportDescription Page::GetViewportDescription() const {
                    ->GetViewportData()
                    .GetViewportDescription()
              : ViewportDescription();
+}
+
+bool Page::DoesComposite() const {
+  // TODO(crbug.com/594434952): Remove GetAcceleratedCompositingEnabled once
+  // it is deprecated.
+  return does_composite_ || settings_->GetAcceleratedCompositingEnabled();
 }
 
 ScrollingCoordinator* Page::GetScrollingCoordinator() {

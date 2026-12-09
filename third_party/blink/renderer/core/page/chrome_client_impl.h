@@ -68,6 +68,7 @@ class CORE_EXPORT ChromeClientImpl final : public ChromeClient {
 
   // ChromeClient methods:
   WebViewImpl* GetWebView() const override;
+  bool DoesComposite() const override;
   void ChromeDestroyed() override;
   void SetWindowRect(const gfx::Rect&, LocalFrame&) override;
   void MoveWindowTo(const gfx::Point&, LocalFrame&) override;

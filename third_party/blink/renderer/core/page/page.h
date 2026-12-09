@@ -198,6 +198,14 @@ class CORE_EXPORT Page final : public GarbageCollected<Page>,
   void UAStyleChanged();
   void UpdateAcceleratedCompositingSettings();
 
+  // Returns true if this Page is backed by a compositor (e.g., a composited
+  // WebView or popup), and false for non-composited auxiliary/test pages (e.g.,
+  // SVGImage, overlays, WebViewPlugin, print frames, default DummyPageHolder).
+  bool DoesComposite() const;
+  void SetDoesCompositeForTesting(bool does_composite) {
+    does_composite_ = does_composite;
+  }
+
   ViewportDescription GetViewportDescription() const;
 
   // Returns the plugin data.
@@ -654,6 +662,7 @@ class CORE_EXPORT Page final : public GarbageCollected<Page>,
   mojom::blink::PageLifecycleStatePtr lifecycle_state_;
 
   bool is_ordinary_;
+  bool does_composite_;
 
   bool is_cursor_visible_;
 

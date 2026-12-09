@@ -136,6 +136,12 @@ class CORE_EXPORT ChromeClient : public GarbageCollected<ChromeClient> {
 
   virtual bool IsPopup() { return false; }
 
+  // Returns true if this client hosts a compositor (e.g. a composited WebView
+  // or popup). Non-composited pages (such as SVGImage, DevTools/validation
+  // overlays, WebViewPlugin, print frames, and default DummyPageHolder tests)
+  // return false.
+  virtual bool DoesComposite() const { return false; }
+
   virtual Element* GetPopupClientOwnerElement() { return nullptr; }
 
   virtual void ChromeDestroyed() = 0;

@@ -198,6 +198,7 @@ class PagePopupChromeClient final : public EmptyChromeClient {
   }
 
   bool IsPopup() override { return true; }
+  bool DoesComposite() const override { return true; }
 
   Element* GetPopupClientOwnerElement() override {
     CHECK(popup_ && popup_->popup_client_);
