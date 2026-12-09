@@ -369,6 +369,7 @@ public class StripLayoutHelperTest {
             mUserActionTester = null;
         }
         DeviceInfo.resetIsDesktopForTesting();
+        DragDropGlobalState.clearForTesting();
     }
 
     /**
