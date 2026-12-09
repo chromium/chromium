@@ -40524,8 +40524,6 @@ should be able to be added at any place in this file.
                  tab to create a group."/>
     <variant name=".OpenInNewTab"
         summary="Users long pressed a link and opened in new tab."/>
-    <variant name=".TabMultiSelect"
-        summary="Users tapped the 'Group' button in the TabSelectionEditor."/>
     <variant name=".TabSwitcher"
         summary="Users tapped the 'Create group' button in TabSwitcher."/>
   </token>
@@ -41531,9 +41529,6 @@ should be able to be added at any place in this file.
     <variant name=".DeselectAll"
         summary="Users tapped on the deselect all button in
                  TabSelectionEditorV2."/>
-    <variant name=".GroupTabs"
-        summary="Users tapped on the group tabs button in
-                 TabSelectionEditorV2."/>
     <variant name=".OpenFromDialog"
         summary="Users opened TabSelectionEditorV2 from the Tab Dialog."/>
     <variant name=".OpenFromGrid"
@@ -41559,28 +41554,6 @@ should be able to be added at any place in this file.
     <variant name=".UngroupTabs"
         summary="Users tapped on the ungroup tabs button in
                  TabSelectionEditorV2."/>
-  </token>
-</action>
-
-<action name="TabMultiSelect{ActionType}">
-  <owner>yusufo@chromium.org</owner>
-  <owner>wychen@chromium.org</owner>
-  <description>
-    User took an action on the TabSelectionEditor. {ActionType}
-  </description>
-  <token key="ActionType">
-    <variant name="" summary="aggregated"/>
-    <variant name=".Cancelled"
-        summary="Users exited the TabSelectionEditor to the tab switcher via
-                 the back arrow or through the system back."/>
-    <variant name=".Done"
-        summary="Users tapped the action button on the top right corner."/>
-    <variant name=".OpenFromDialog"
-        summary="Users tapped the ungroup button in the tab grid dialog."/>
-    <variant name=".TabSelected"
-        summary="Users selected a tab in TabSelectionEditor."/>
-    <variant name=".TabUnselected"
-        summary="Users un-selected a tab in TabSelectionEditor."/>
   </token>
 </action>
 

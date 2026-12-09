@@ -26,19 +26,14 @@ public class TabUiMetricsHelper {
      */
     private static @Nullable Long sLastShownTimestampMillis;
 
-    // These values are persisted to logs. Entries should not be renumbered and
-    // numeric values should never be reused.
     @IntDef({
         TabListEditorActionMetricGroups.BOOKMARK,
         TabListEditorActionMetricGroups.CLOSE,
-        TabListEditorActionMetricGroups.GROUP,
         TabListEditorActionMetricGroups.SELECT_ALL,
         TabListEditorActionMetricGroups.DESELECT_ALL,
         TabListEditorActionMetricGroups.SHARE_TAB,
         TabListEditorActionMetricGroups.SHARE_TABS,
         TabListEditorActionMetricGroups.UNGROUP,
-        TabListEditorActionMetricGroups.PROVIDER_GROUP,
-        TabListEditorActionMetricGroups.PROVIDER_UNGROUP,
         TabListEditorActionMetricGroups.UNSELECTED,
         TabListEditorActionMetricGroups.SELECTED,
         TabListEditorActionMetricGroups.PIN_TABS,
@@ -48,18 +43,15 @@ public class TabUiMetricsHelper {
     public @interface TabListEditorActionMetricGroups {
         int BOOKMARK = 0;
         int CLOSE = 1;
-        int GROUP = 2;
-        int SELECT_ALL = 3;
-        int DESELECT_ALL = 4;
-        int SHARE_TAB = 5;
-        int SHARE_TABS = 6;
-        int UNGROUP = 7;
-        int PROVIDER_GROUP = 8;
-        int PROVIDER_UNGROUP = 9;
-        int UNSELECTED = 10;
-        int SELECTED = 11;
-        int PIN_TABS = 12;
-        int UNPIN_TABS = 13;
+        int SELECT_ALL = 2;
+        int DESELECT_ALL = 3;
+        int SHARE_TAB = 4;
+        int SHARE_TABS = 5;
+        int UNGROUP = 6;
+        int UNSELECTED = 7;
+        int SELECTED = 8;
+        int PIN_TABS = 9;
+        int UNPIN_TABS = 10;
     }
 
     // These values are persisted to logs. Entries should not be renumbered and
@@ -197,10 +189,6 @@ public class TabUiMetricsHelper {
             case TabListEditorActionMetricGroups.CLOSE:
                 RecordUserAction.record("TabMultiSelectV2.CloseTabs");
                 break;
-            case TabListEditorActionMetricGroups.GROUP:
-                RecordUserAction.record("TabMultiSelectV2.GroupTabs");
-                RecordUserAction.record("TabGroup.Created.TabMultiSelect");
-                break;
             case TabListEditorActionMetricGroups.SELECT_ALL:
                 RecordUserAction.record("TabMultiSelectV2.SelectAll");
                 break;
@@ -215,13 +203,6 @@ public class TabUiMetricsHelper {
                 break;
             case TabListEditorActionMetricGroups.UNGROUP:
                 RecordUserAction.record("TabMultiSelectV2.UngroupTabs");
-                RecordUserAction.record("TabGridDialog.RemoveFromGroup.TabMultiSelect");
-                break;
-            case TabListEditorActionMetricGroups.PROVIDER_GROUP:
-                RecordUserAction.record("TabMultiSelect.Done");
-                RecordUserAction.record("TabGroup.Created.TabMultiSelect");
-                break;
-            case TabListEditorActionMetricGroups.PROVIDER_UNGROUP:
                 RecordUserAction.record("TabGridDialog.RemoveFromGroup.TabMultiSelect");
                 break;
             case TabListEditorActionMetricGroups.UNSELECTED:
