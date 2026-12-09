@@ -182,17 +182,19 @@ void IntersectionObserverController::ComputeIntersections(
     }
   };
 
+  // Disconnected same-document roots/targets are only pruned in the
+  // post-lifecycle pass (kUpdateTracking). Other passes compute only a subset
+  // of observers, so pruning there would drop entries that the post-lifecycle
+  // pass still needs to notify as "not intersecting".
   bool update_tracking = flags.Has(IntersectionObservation::kUpdateTracking);
-  if (update_tracking) {
-    // If the root has disappeared, then this observer is toast. If the
-    // root is in another document, that document will take over updates.
-    tracked_explicit_root_observers_.erase_if(
-        [&frame_view](const auto& observer) {
-          return !observer->HasObservations() || !observer->root() ||
-                 observer->root()->GetDocument().GetFrame() !=
-                     &frame_view.GetFrame();
-        });
-  }
+
+  // If the root has disappeared, then this observer is toast. If the
+  // root is in another document, that document will take over updates.
+  tracked_explicit_root_observers_.erase_if([&frame_view](
+                                                const auto& observer) {
+    return !observer->HasObservations() || !observer->root() ||
+           observer->root()->GetDocument().GetFrame() != &frame_view.GetFrame();
+  });
   for (auto& observer : tracked_explicit_root_observers_) {
     DCHECK(!observer->RootIsImplicit());
     compute_observer_intersections(*observer, observer->Observations());
@@ -208,15 +210,13 @@ void IntersectionObserverController::ComputeIntersections(
 
   for (auto& [observer, observations] : tracked_implicit_root_observations_) {
     DCHECK(observer->RootIsImplicit());
-    if (update_tracking) {
-      // If the target has disappeared, then this observation is toast. If the
-      // target is in another document, that document will take over updates.
-      observations.erase_if([&frame_view](const auto& observation) {
-        return !observation->Target() ||
-               observation->Target()->GetDocument().GetFrame() !=
-                   &frame_view.GetFrame();
-      });
-    }
+    // If the target has disappeared, then this observation is toast. If the
+    // target is in another document, that document will take over updates.
+    observations.erase_if([&frame_view](const auto& observation) {
+      return !observation->Target() ||
+             observation->Target()->GetDocument().GetFrame() !=
+                 &frame_view.GetFrame();
+    });
     compute_observer_intersections(*observer, observations);
     if (update_tracking) {
       // If the target is not connected, then we should have just generated a
@@ -227,10 +227,8 @@ void IntersectionObserverController::ComputeIntersections(
       });
     }
   }
-  if (update_tracking) {
-    tracked_implicit_root_observations_.erase_if(
-        [](const auto& entry) { return entry.value.empty(); });
-  }
+  tracked_implicit_root_observations_.erase_if(
+      [](const auto& entry) { return entry.value.empty(); });
 
   if (metrics_aggregator) {
     metrics_aggregator->RecordCountSample(
