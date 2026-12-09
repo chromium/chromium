@@ -7,12 +7,14 @@
 #include <algorithm>
 #include <memory>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "base/test/scoped_feature_list.h"
 #include "components/prefs/pref_registry_simple.h"
 #include "components/prefs/testing_pref_service.h"
 #include "components/segmentation_platform/embedder/home_modules/app_bundle_promo_ephemeral_module.h"
+#include "components/segmentation_platform/embedder/home_modules/card_selection_signals.h"
 #include "components/segmentation_platform/embedder/home_modules/constants.h"
 #include "components/segmentation_platform/embedder/home_modules/default_browser_promo_ephemeral_module.h"
 #include "components/segmentation_platform/embedder/home_modules/home_modules_card_registry.h"
@@ -211,6 +213,71 @@ TEST_F(HomeModulesCardRegistryIOSTest, TestClearTipsPrefs) {
                                               &local_state_pref_service_);
   EXPECT_THAT(ExtractCardNames(registry_->get_all_cards_by_priority()),
               testing::Contains(kLensEphemeralModule));
+}
+
+// Tests that the Registry excludes `GeminiEphemeralModule` when
+// `kMagicStackGeminiTipIos` is disabled, and registers it with the expected
+// signals when enabled.
+TEST_F(HomeModulesCardRegistryIOSTest, TestGeminiEphemeralModuleCard) {
+  EXPECT_TRUE(HomeModulesCardRegistryIOS::IsEphemeralTipsModuleLabel(
+      kGeminiEphemeralModule));
+
+  // Disabled by default: `GeminiEphemeralModule` must not be registered.
+  registry_ = HomeModulesCardRegistry::Create(&profile_pref_service_,
+                                              &local_state_pref_service_);
+  ExpectCardNotRegistered(
+      registry_.get(), kGeminiEphemeralModule,
+      {kGeminiLocationEligible, kGeminiAccountAndPolicyEligible,
+       kGeminiNotUsedRecently, kAIModeNotUsedRecently});
+
+  // Enabled: `GeminiEphemeralModule` is registered with all expected signals.
+  feature_list_.InitAndEnableFeature(features::kMagicStackGeminiTipIos);
+  registry_ = HomeModulesCardRegistry::Create(&profile_pref_service_,
+                                              &local_state_pref_service_);
+  ExpectCardRegistered(
+      registry_.get(), kGeminiEphemeralModule,
+      {kGeminiLocationEligible, kGeminiAccountAndPolicyEligible,
+       kGeminiNotUsedRecently, kAIModeNotUsedRecently, kIsNewUser});
+
+  // Reaching the impression cap via `NotifyCardShown` stops registration on the
+  // next `Create()`, and `ClearTipsPrefs` resets it.
+  for (int i = 0; i < kTipsEphemeralCardModuleMaxImpressionCount; ++i) {
+    registry_->NotifyCardShown(kGeminiEphemeralModule);
+  }
+  registry_ = HomeModulesCardRegistry::Create(&profile_pref_service_,
+                                              &local_state_pref_service_);
+  EXPECT_THAT(ExtractCardNames(registry_->get_all_cards_by_priority()),
+              testing::Not(testing::Contains(kGeminiEphemeralModule)));
+
+  HomeModulesCardRegistryIOS::ClearTipsPrefs(&profile_pref_service_,
+                                             &local_state_pref_service_);
+  registry_ = HomeModulesCardRegistry::Create(&profile_pref_service_,
+                                              &local_state_pref_service_);
+  EXPECT_THAT(ExtractCardNames(registry_->get_all_cards_by_priority()),
+              testing::Contains(kGeminiEphemeralModule));
+
+  // Verify `ComputeCardResult` transitions from `kTop` to `kNotShown` after
+  // `NotifyCardInteracted`.
+  const auto& cards = registry_->get_all_cards_by_priority();
+  auto it = std::find_if(cards.begin(), cards.end(), [](const auto& card) {
+    return std::string_view(card->card_name()) == kGeminiEphemeralModule;
+  });
+  ASSERT_NE(it, cards.end());
+  AllCardSignals signals = CreateAllCardSignals(
+      it->get(), {
+                     /* kAIModeNotUsedRecently */ 1.0f,
+                     /* kGeminiAccountAndPolicyEligible */ 1.0f,
+                     /* kGeminiLocationEligible */ 1.0f,
+                     /* kGeminiNotUsedRecently */ 1.0f,
+                     /* kIsNewUser */ 0.0f,
+                 });
+  CardSelectionSignals selection_signals(&signals, kGeminiEphemeralModule);
+  EXPECT_EQ(EphemeralHomeModuleRank::kTop,
+            (*it)->ComputeCardResult(selection_signals).position);
+
+  registry_->NotifyCardInteracted(kGeminiEphemeralModule);
+  EXPECT_EQ(EphemeralHomeModuleRank::kNotShown,
+            (*it)->ComputeCardResult(selection_signals).position);
 }
 
 }  // namespace segmentation_platform::home_modules

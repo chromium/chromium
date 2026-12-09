@@ -1506,6 +1506,11 @@ constexpr FeatureEntry::FeatureParam kNTPCustomizationTipShowArm[] = {
      segmentation_platform::kNTPCustomizationEphemeralModule},
 };
 
+constexpr FeatureEntry::FeatureParam kGeminiTipShowArm[] = {
+    {segmentation_platform::features::kEphemeralCardRankerForceShowCardParam,
+     segmentation_platform::kGeminiEphemeralModule},
+};
+
 constexpr FeatureEntry::FeatureVariation
     kEphemeralCardRankerCardOverrideOptions[] = {
         {"- Force Show Lens Search Tip", kLensSearchTipShowArm, nullptr},
@@ -1523,6 +1528,7 @@ constexpr FeatureEntry::FeatureVariation
          nullptr},
         {"- Force Show NTP Customization Tip", kNTPCustomizationTipShowArm,
          nullptr},
+        {"- Force Show Gemini Tip", kGeminiTipShowArm, nullptr},
 };
 
 constexpr FeatureEntry::FeatureParam kEnterpriseProxyErrorForced403[] = {

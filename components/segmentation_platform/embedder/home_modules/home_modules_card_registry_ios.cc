@@ -21,6 +21,7 @@
 #include "components/segmentation_platform/embedder/home_modules/default_browser_promo_ephemeral_module.h"
 #include "components/segmentation_platform/embedder/home_modules/enhanced_safe_browsing_ephemeral_module.h"
 #include "components/segmentation_platform/embedder/home_modules/ephemeral_module_utils.h"
+#include "components/segmentation_platform/embedder/home_modules/gemini_ephemeral_module.h"
 #include "components/segmentation_platform/embedder/home_modules/lens_ephemeral_module.h"
 #include "components/segmentation_platform/embedder/home_modules/ntp_customization_ephemeral_module.h"
 #include "components/segmentation_platform/embedder/home_modules/ntp_theme_ephemeral_module.h"
@@ -98,7 +99,9 @@ void AddCardForTip(TipIdentifier tip,
       break;
     }
     case TipIdentifier::kGemini: {
-      // TODO(crbug.com/590071937): Add `GeminiEphemeralModule` card.
+      if (GeminiEphemeralModule::IsEnabled(prefs)) {
+        cards.push_back(std::make_unique<GeminiEphemeralModule>(prefs));
+      }
       break;
     }
   }
@@ -106,8 +109,8 @@ void AddCardForTip(TipIdentifier tip,
 
 // Returns the default sequence of tips variations for iOS.
 std::string GetDefaultTipsExperimentTrain() {
-  return base::StrCat({kNTPThemeEphemeralModule, ",",
-                       kNTPCustomizationEphemeralModule, ",",
+  return base::StrCat({kGeminiEphemeralModule, ",", kNTPThemeEphemeralModule,
+                       ",", kNTPCustomizationEphemeralModule, ",",
                        kTipsNotificationsEphemeralModule, ",",
                        kLensEphemeralModuleSearchVariation, ",",
                        kEnhancedSafeBrowsingEphemeralModule});
@@ -204,6 +207,7 @@ void HomeModulesCardRegistryIOS::RegisterProfilePrefs(
   NTPThemeEphemeralModule::RegisterProfilePrefs(registry);
   TipsNotificationsEphemeralModule::RegisterProfilePrefs(registry);
   NTPCustomizationEphemeralModule::RegisterProfilePrefs(registry);
+  GeminiEphemeralModule::RegisterProfilePrefs(registry);
 }
 
 // static
@@ -218,6 +222,7 @@ void HomeModulesCardRegistryIOS::ClearTipsPrefs(
   NTPThemeEphemeralModule::ClearProfilePrefs(profile_prefs);
   TipsNotificationsEphemeralModule::ClearProfilePrefs(profile_prefs);
   NTPCustomizationEphemeralModule::ClearProfilePrefs(profile_prefs);
+  GeminiEphemeralModule::ClearProfilePrefs(profile_prefs);
   profile_prefs->ClearPref(kTipsSignalHistory);
   local_state_prefs->ClearPref(kTipsSignalHistory);
 }
@@ -232,7 +237,8 @@ bool HomeModulesCardRegistryIOS::IsEphemeralTipsModuleLabel(
          LensEphemeralModule::IsModuleLabel(label) ||
          NTPThemeEphemeralModule::IsModuleLabel(label) ||
          TipsNotificationsEphemeralModule::IsModuleLabel(label) ||
-         NTPCustomizationEphemeralModule::IsModuleLabel(label);
+         NTPCustomizationEphemeralModule::IsModuleLabel(label) ||
+         GeminiEphemeralModule::IsModuleLabel(label);
 }
 
 void HomeModulesCardRegistryIOS::NotifyCardShown(std::string_view card_name) {
