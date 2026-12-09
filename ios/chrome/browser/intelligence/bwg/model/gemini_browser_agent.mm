@@ -521,6 +521,10 @@ base::WeakPtr<GeminiBrowserAgent> GeminiBrowserAgent::AsWeakPtr() {
   return weak_factory_.GetWeakPtr();
 }
 
+id<BWGLinkOpeningDelegate> GeminiBrowserAgent::GetLinkOpeningHandler() {
+  return link_opening_handler_;
+}
+
 void GeminiBrowserAgent::AddObserver(Observer* observer) {
   observers_.AddObserver(observer);
 }

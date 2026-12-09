@@ -151,11 +151,14 @@ source_set("confirmation_card_view_provider") {
     "//base",
     "//ios/chrome/app/strings",
     "//ios/chrome/browser/intelligence/actor/ui",
+    "//ios/chrome/browser/intelligence/bwg/model",
     "//ios/chrome/browser/intelligence/bwg/utils:constants",
     "//ios/chrome/browser/shared/ui/util",
     "//ios/chrome/common/ui/colors",
     "//ios/public/provider/chrome/browser/bwg:gemini_api",
+    "//net",
     "//ui/base",
+    "//url",
   ]
   frameworks = [ "UIKit.framework" ]
 }

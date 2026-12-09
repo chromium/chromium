@@ -5,6 +5,8 @@
 #import "ios/chrome/browser/intelligence/bwg/coordinator/gemini_markdown_formatter.h"
 
 #import "base/check.h"
+#import "net/base/apple/url_conversions.h"
+#import "url/gurl.h"
 
 namespace {
 
@@ -28,29 +30,59 @@ NSAttributedString* ParseInlineMarkdown(NSString* markdown) {
                                                       error:nil];
 }
 
-// Applies the bold variant of `font` to the runs of `text` that `parsed` marks
-// as strongly emphasized (`**` or `__`), including bold italics. `text` must
-// have the same string as `parsed` for `parsed`'s ranges to be valid in it.
-void ApplyBold(NSAttributedString* parsed,
-               UIFont* font,
-               NSMutableAttributedString* text) {
+// Returns the bold variant of `font`, or `font` if it has none.
+UIFont* BoldVariant(UIFont* font) {
   UIFontDescriptor* descriptor = [font.fontDescriptor
       fontDescriptorWithSymbolicTraits:font.fontDescriptor.symbolicTraits |
                                        UIFontDescriptorTraitBold];
-  UIFont* bold_font = descriptor ? [UIFont fontWithDescriptor:descriptor
-                                                         size:font.pointSize]
-                                 : font;
+  return descriptor ? [UIFont fontWithDescriptor:descriptor size:font.pointSize]
+                    : font;
+}
+
+// Applies `bold_font` to the runs of `text` that `parsed` marks as strongly
+// emphasized (`**` or `__`), including bold italics. `text` must have the same
+// string as `parsed`.
+void ApplyBold(NSAttributedString* parsed,
+               UIFont* bold_font,
+               NSMutableAttributedString* text) {
+  CHECK([text.string isEqualToString:parsed.string]);
+  void (^apply_bold)(NSNumber*, NSRange, BOOL*) =
+      ^(NSNumber* intent, NSRange range, BOOL* stop) {
+        if (!(intent.unsignedIntegerValue &
+              NSInlinePresentationIntentStronglyEmphasized)) {
+          return;
+        }
+        [text addAttribute:NSFontAttributeName value:bold_font range:range];
+      };
   [parsed enumerateAttribute:NSInlinePresentationIntentAttributeName
                      inRange:NSMakeRange(0, parsed.length)
                      options:0
-                  usingBlock:^(NSNumber* intent, NSRange range, BOOL* stop) {
-                    if (intent.unsignedIntegerValue &
-                        NSInlinePresentationIntentStronglyEmphasized) {
-                      [text addAttribute:NSFontAttributeName
-                                   value:bold_font
-                                   range:range];
-                    }
-                  }];
+                  usingBlock:apply_bold];
+}
+
+// Applies the valid HTTP(S) links of `parsed` to `text`, in `bold_font`. Other
+// links, such as malformed or `javascript:` ones, are shown as plain text.
+// `text` must have the same string as `parsed`.
+void ApplyWebLinks(NSAttributedString* parsed,
+                   UIFont* bold_font,
+                   NSMutableAttributedString* text) {
+  CHECK([text.string isEqualToString:parsed.string]);
+  void (^apply_web_link)(NSURL*, NSRange, BOOL*) =
+      ^(NSURL* link, NSRange range, BOOL* stop) {
+        const GURL url = net::GURLWithNSURL(link);
+        if (!url.is_valid() || !url.SchemeIsHTTPOrHTTPS()) {
+          return;
+        }
+        [text addAttributes:@{
+          NSLinkAttributeName : link,
+          NSFontAttributeName : bold_font,
+        }
+                      range:range];
+      };
+  [parsed enumerateAttribute:NSLinkAttributeName
+                     inRange:NSMakeRange(0, parsed.length)
+                     options:0
+                  usingBlock:apply_web_link];
 }
 
 // Returns the paragraph style of a numbered list item whose number ends at
@@ -143,7 +175,9 @@ NSAttributedString* AttributedStringFromMarkdown(NSString* markdown,
   NSMutableAttributedString* text =
       [[NSMutableAttributedString alloc] initWithString:parsed.string
                                              attributes:attributes];
-  ApplyBold(parsed, font, text);
+  UIFont* bold_font = BoldVariant(font);
+  ApplyBold(parsed, bold_font, text);
+  ApplyWebLinks(parsed, bold_font, text);
   FormatNumberedList(text, attributes);
   return text;
 }

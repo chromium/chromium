@@ -279,6 +279,11 @@
         addViewProvider:_inlineWorklogViewProvider];
     _confirmationCardViewProvider =
         [[GeminiConfirmationCardViewProvider alloc] init];
+    if (GeminiBrowserAgent* geminiBrowserAgent =
+            GeminiBrowserAgent::FromBrowser(self.browser)) {
+      _confirmationCardViewProvider.linkOpeningHandler =
+          geminiBrowserAgent->GetLinkOpeningHandler();
+    }
     [_mediator.gatewayManager.customUIHandler
         addViewProvider:_confirmationCardViewProvider];
   }

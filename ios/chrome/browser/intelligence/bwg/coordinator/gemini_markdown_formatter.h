@@ -8,9 +8,10 @@
 #import <UIKit/UIKit.h>
 
 // Returns `markdown` as attributed text in `font` and `text_color`. Supports
-// only bold text and numbered list items, which are lines starting with `N. `.
-// Other Markdown, such as italics, headings or bullet lists, is shown without
-// formatting. If `markdown` cannot be parsed, it is returned as is.
+// only bold text, HTTP(S) links and numbered list items, which are lines
+// starting with `N. `. Other Markdown, such as italics, headings, bullet lists
+// or other links, is shown without formatting. If `markdown` cannot be parsed,
+// it is returned as is.
 NSAttributedString* AttributedStringFromMarkdown(NSString* markdown,
                                                  UIFont* font,
                                                  UIColor* text_color);

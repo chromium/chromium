@@ -53,6 +53,21 @@ class GeminiMarkdownFormatterTest : public PlatformTest {
     return substrings;
   }
 
+  // Returns the substrings of `text` with a link, in order.
+  NSArray<NSString*>* LinkSubstrings(NSAttributedString* text) {
+    NSMutableArray<NSString*>* substrings = [NSMutableArray array];
+    [text enumerateAttribute:NSLinkAttributeName
+                     inRange:NSMakeRange(0, text.length)
+                     options:0
+                  usingBlock:^(NSURL* link, NSRange range, BOOL* stop) {
+                    if (link) {
+                      [substrings
+                          addObject:[text.string substringWithRange:range]];
+                    }
+                  }];
+    return substrings;
+  }
+
   // Returns the width of `text` in the fixture's font.
   CGFloat WidthOf(NSString* text) {
     return [text sizeWithAttributes:@{NSFontAttributeName : font_}].width;
@@ -67,9 +82,9 @@ class GeminiMarkdownFormatterTest : public PlatformTest {
 };
 
 // Tests that numbered list items are laid out in two columns with space
-// between them, bold text uses the bold font, link syntax is shown as plain
-// text and all text has the given color.
-TEST_F(GeminiMarkdownFormatterTest, FormatsNumberedStepsWithBold) {
+// between them, bold text uses the bold font, HTTP(S) links keep their URLs in
+// the bold font and all text has the given color.
+TEST_F(GeminiMarkdownFormatterTest, FormatsNumberedStepsWithBoldAndLinks) {
   NSAttributedString* plan = Format(kCvsTaskPlan);
 
   EXPECT_NSEQ(@"\t1.\tGo to cvs.com, log in using browser-saved credentials "
@@ -80,7 +95,10 @@ TEST_F(GeminiMarkdownFormatterTest, FormatsNumberedStepsWithBold) {
               @"message to the user's primary care doctor/provider containing "
               @"the gathered prescription list without sending it.",
               plan.string);
-  EXPECT_NSEQ((@[ @"2 years", @"draft a message", @"without sending it" ]),
+  EXPECT_NSEQ((@[
+                @"cvs.com", @"2 years", @"onemedical.com", @"draft a message",
+                @"without sending it"
+              ]),
               BoldSubstrings(plan));
   NSArray<NSTextTab*>* tab_stops = ParagraphStyleOf(plan, @"Go to").tabStops;
   ASSERT_EQ(2u, tab_stops.count);
@@ -90,6 +108,11 @@ TEST_F(GeminiMarkdownFormatterTest, FormatsNumberedStepsWithBold) {
   EXPECT_NSEQ(tab_stops, ParagraphStyleOf(plan, @"Then").tabStops);
   EXPECT_EQ(0, ParagraphStyleOf(plan, @"Go to").paragraphSpacingBefore);
   EXPECT_GT(ParagraphStyleOf(plan, @"Gather").paragraphSpacingBefore, 0);
+  EXPECT_NSEQ((@[ @"cvs.com", @"onemedical.com" ]), LinkSubstrings(plan));
+  EXPECT_NSEQ([NSURL URLWithString:@"https://www.cvs.com"],
+              [plan attribute:NSLinkAttributeName
+                         atIndex:[plan.string rangeOfString:@"cvs.com"].location
+                  effectiveRange:nullptr]);
   NSDictionary* regular_attributes =
       [plan attributesAtIndex:[plan.string rangeOfString:@"Then"].location
                effectiveRange:nullptr];
@@ -154,6 +177,17 @@ TEST_F(GeminiMarkdownFormatterTest, ShowsOtherFormattingAsRegularText) {
 
   EXPECT_NSEQ(@"Past 2 years with code and both.", plan.string);
   EXPECT_NSEQ(@[ @"both" ], BoldSubstrings(plan));
+}
+
+// Tests that links other than valid HTTP(S) ones are shown as plain text.
+TEST_F(GeminiMarkdownFormatterTest, ShowsNonWebLinksAsPlainText) {
+  NSAttributedString* plan =
+      Format(@"[Run](javascript:alert(1)), [mail](mailto:a@example.com), "
+             @"[broken](https://) or [open](HTTP://example.com).");
+
+  EXPECT_NSEQ(@"Run, mail, broken or open.", plan.string);
+  EXPECT_NSEQ(@[ @"open" ], LinkSubstrings(plan));
+  EXPECT_NSEQ(@[ @"open" ], BoldSubstrings(plan));
 }
 
 // Tests that text the Markdown parser rejects, here because of an unpaired
