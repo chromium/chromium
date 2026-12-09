@@ -41,6 +41,7 @@
 #include "base/types/expected.h"
 #include "base/types/optional_ref.h"
 #include "components/pdf/renderer/pdf_accessibility_metrics.h"
+#include "components/pdf/renderer/pdf_accessibility_run_geometry.h"
 #include "components/pdf/renderer/pdf_accessibility_table_detector.h"
 #include "components/pdf/renderer/pdf_accessibility_text_utils.h"
 #include "components/pdf/renderer/pdf_accessibility_tree_builder.h"
@@ -189,33 +190,6 @@ constexpr float kThinStripAspectRatio = 10.0f;
 // Images whose longest side is under this many pixels are tiny icons, such as
 // bullets or checkboxes.
 constexpr float kTinyIconMaxDimension = 32.0f;
-
-// Font size ratio below which a run counts as substantially smaller than the
-// text beside it on the same line, such as a superscript.
-constexpr float kSmallTextFontSizeRatio = 0.85f;
-
-// Maximum number of characters in a text run for it to be considered a
-// superscript or subscript. Superscripts and subscripts are short markers or
-// expressions (e.g., footnote numbers, citations, or chemical indices), not
-// full phrases or sentences.
-constexpr size_t kMaxSuperOrSubScriptCharCount = 8;
-
-// Vertical tolerance (as a fraction of the host run's height) allowed when
-// checking whether a superscript or subscript run stays near the host run's
-// vertical span.
-constexpr float kSuperOrSubScriptVerticalToleranceRatio = 0.10f;
-
-// Maximum horizontal gap (as a fraction of the host run's height) between a
-// superscript or subscript run and its host run.
-//
-// Leaves room for a word space between them. A host with no capitals or
-// descenders, such as "with", has a glyph box well under its font size, while a
-// space in a monospace font such as Courier is 0.6 em wide.
-constexpr float kMaxSuperOrSubScriptHorizontalGapRatio = 1.5f;
-
-// Tolerance used for comparisons, so that values that differ only by floating
-// point imprecision compare as equal.
-constexpr float kComparisonEpsilon = 0.01f;
 
 // As defined in ISO 32000-1:2008, section 9.6.4: "Font Subsets".
 // For a font subset, the PostScript name shall begin with 6 uppercase letters
@@ -423,39 +397,6 @@ float PointsToPixels(float points) {
 bool IsValidHeadingLevel(int heading_level) {
   return heading_level >= kLargestHeadingLevel &&
          heading_level <= kSmallestHeadingLevel;
-}
-
-// Helper to determine whether two vertical spans overlap enough to be on the
-// same line.
-bool DoBoundsOverlapOnLine(float top1,
-                           float height1,
-                           float top2,
-                           float height2) {
-  if (height1 == 0.0f || height2 == 0.0f) {
-    return false;
-  }
-
-  float clamped_top = std::max(top1, top2);
-  float clamped_bottom = std::min(top1 + height1, top2 + height2);
-  if (clamped_bottom < clamped_top) {
-    return false;
-  }
-
-  // See if it falls within the line (within the threshold). Measure against
-  // the shorter box when the enhancements flag is enabled so a smaller raised
-  // or lowered run still counts as sharing the line with its taller neighbor.
-  float reference_height =
-      features::IsPdfAccessibilityHeuristicEnhancementsEnabled()
-          ? std::min(height1, height2)
-          : height2;
-  float coverage = (clamped_bottom - clamped_top) / reference_height;
-  constexpr float kLineCoverageThreshold = 0.25f;
-  if (features::IsPdfAccessibilityHeuristicEnhancementsEnabled()) {
-    // Include an exact 25% overlap, with epsilon tolerance for floating-point
-    // rounding from PDF point-to-pixel scaling.
-    return (coverage + kComparisonEpsilon) >= kLineCoverageThreshold;
-  }
-  return coverage > kLineCoverageThreshold;
 }
 
 template <typename T>
@@ -1113,110 +1054,6 @@ std::string GetTrimmedText(
         static_cast<base_icu::UChar32>(char_info.unicode_character), &result);
   }
   return std::string(base::TrimWhitespaceASCII(result, base::TRIM_ALL));
-}
-
-// Checks whether `candidate` is positioned and sized like a superscript or
-// subscript relative to `host` on the same visual line.
-ax::mojom::TextPosition ClassifySuperOrSubScriptRelativeToHost(
-    const chrome_pdf::AccessibilityTextRunInfo& candidate,
-    const chrome_pdf::AccessibilityTextRunInfo& host) {
-  if (candidate.style.font_size <= 0.0f || host.style.font_size <= 0.0f ||
-      candidate.bounds.height() <= 0.0f || host.bounds.height() <= 0.0f) {
-    return ax::mojom::TextPosition::kNone;
-  }
-
-  // Must be short and substantially smaller in font size than the host run.
-  if (candidate.len > kMaxSuperOrSubScriptCharCount ||
-      candidate.style.font_size >=
-          host.style.font_size * kSmallTextFontSizeRatio) {
-    return ax::mojom::TextPosition::kNone;
-  }
-
-  // Must be horizontally adjacent to the host run, so that smaller text in a
-  // separate column, sidebar, or table cell on the same visual line is not
-  // misclassified.
-  const float horizontal_gap =
-      std::max(candidate.bounds.x() - host.bounds.right(),
-               host.bounds.x() - candidate.bounds.right());
-  if (horizontal_gap >
-      host.bounds.height() * kMaxSuperOrSubScriptHorizontalGapRatio) {
-    return ax::mojom::TextPosition::kNone;
-  }
-
-  const float candidate_top = candidate.bounds.y();
-  const float candidate_bottom = candidate.bounds.bottom();
-  const float candidate_mid = candidate.bounds.CenterPoint().y();
-
-  const float host_top = host.bounds.y();
-  const float host_bottom = host.bounds.bottom();
-  const float host_mid = host.bounds.CenterPoint().y();
-  const float tolerance =
-      host.bounds.height() * kSuperOrSubScriptVerticalToleranceRatio;
-
-  // Must be on the same visual line as the host run. A raised run whose glyph
-  // box ends at the host's top edge, such as a footnote marker, doesn't
-  // overlap the host vertically but is still on its line.
-  const bool is_raised_to_host_top =
-      candidate_top < host_top && candidate_bottom >= host_top - tolerance;
-  if (!is_raised_to_host_top &&
-      !DoBoundsOverlapOnLine(candidate_top, candidate.bounds.height(), host_top,
-                             host.bounds.height())) {
-    return ax::mojom::TextPosition::kNone;
-  }
-
-  // Superscript: vertical center sits above the host's vertical center, and
-  // bottom does not extend significantly past the host's vertical center.
-  // Bounds come from glyph boxes, so a smaller run on the host's baseline that
-  // lacks descenders while the host has a descender (e.g. 'p' or 'g') ends at
-  // the shared baseline rather than in the upper half of the host's box, and is
-  // not a superscript.
-  if (candidate_mid < host_mid && candidate_bottom <= host_mid + tolerance) {
-    return ax::mojom::TextPosition::kSuperscript;
-  }
-
-  // Subscript: vertical center sits below the host's vertical center, the top
-  // does not rise significantly above the host's top, and the bottom drops past
-  // the host's bottom. Bounds come from glyph boxes, so a run that merely sets
-  // smaller type on the host's baseline, such as an acronym in small caps,
-  // shares the host's bottom edge and is not a subscript.
-  if (candidate_mid > host_mid && candidate_top >= host_top - tolerance &&
-      candidate_bottom > host_bottom) {
-    return ax::mojom::TextPosition::kSubscript;
-  }
-
-  return ax::mojom::TextPosition::kNone;
-}
-
-// Returns whether `candidate` is raised like a superscript on `host`'s line,
-// e.g. a footnote marker or an accent emitted as its own run.
-bool IsSmallRaisedRun(const chrome_pdf::AccessibilityTextRunInfo& candidate,
-                      const chrome_pdf::AccessibilityTextRunInfo& host) {
-  return features::IsPdfAccessibilityHeuristicEnhancementsEnabled() &&
-         ClassifySuperOrSubScriptRelativeToHost(candidate, host) ==
-             ax::mojom::TextPosition::kSuperscript;
-}
-
-bool AreRunsOnSameLine(const chrome_pdf::AccessibilityTextRunInfo& run1,
-                       const chrome_pdf::AccessibilityTextRunInfo& run2) {
-  return DoBoundsOverlapOnLine(run1.bounds.y(), run1.bounds.height(),
-                               run2.bounds.y(), run2.bounds.height()) ||
-         IsSmallRaisedRun(run1, run2) || IsSmallRaisedRun(run2, run1);
-}
-
-// Returns the right edge of the visual line that starts with the text run at
-// `run_index`.
-float GetLineRightEdge(
-    base::span<const chrome_pdf::AccessibilityTextRunInfo> text_runs,
-    size_t run_index) {
-  const chrome_pdf::AccessibilityTextRunInfo& first = text_runs[run_index];
-  float right = first.bounds.right();
-  for (const auto& run : text_runs.subspan(run_index + 1)) {
-    if (!AreRunsOnSameLine(first, run)) {
-      break;
-    }
-    right = std::max(right, run.bounds.right());
-  }
-  return right;
 }
 
 TextRunContext GetTextRunContext(const PageLayoutData& layout,
