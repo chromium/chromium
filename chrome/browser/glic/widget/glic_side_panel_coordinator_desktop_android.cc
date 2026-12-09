@@ -154,7 +154,7 @@ bool GlicSidePanelCoordinatorDesktopAndroid::SupportsPeek() const {
   return false;
 }
 
-void GlicSidePanelCoordinatorDesktopAndroid::OnEntryHiddenWithReason(
+void GlicSidePanelCoordinatorDesktopAndroid::OnEntryHidden(
     SidePanelEntry* entry,
     SidePanelEntryHideReason reason) {
   CHECK_EQ(entry->key().id(), SidePanelEntry::Id::kGlic);

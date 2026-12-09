@@ -8,6 +8,7 @@
 #include "base/strings/strcat.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/ui/side_panel/side_panel_entry.h"
+#include "chrome/browser/ui/side_panel/side_panel_enums.h"
 
 namespace {
 
@@ -36,7 +37,8 @@ void TabsFromOtherDevicesSidePanelMetrics::OnEntryShown(SidePanelEntry* entry) {
 }
 
 void TabsFromOtherDevicesSidePanelMetrics::OnEntryHidden(
-    SidePanelEntry* entry) {
+    SidePanelEntry* entry,
+    SidePanelEntryHideReason reason) {
   base::UmaHistogramEnumeration(base::StrCat({kHistogramPrefix, "Events"}),
                                 Event::kClosed);
 

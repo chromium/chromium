@@ -324,7 +324,9 @@ void ContextualTasksPanelHostDesktop::OnEntryHideCancelled(
       ContextualTasksPanelHost::StateChangeReason::kUserAction);
 }
 
-void ContextualTasksPanelHostDesktop::OnEntryHidden(SidePanelEntry* entry) {
+void ContextualTasksPanelHostDesktop::OnEntryHidden(
+    SidePanelEntry* entry,
+    SidePanelEntryHideReason reason) {
   NotifySurfaceStateChanged(
       ContextualTasksPanelHost::SurfaceState::kClosed,
       ContextualTasksPanelHost::StateChangeReason::kUserAction);

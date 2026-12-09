@@ -45,6 +45,7 @@
 #include "chrome/browser/ui/side_panel/side_panel_entry_id.h"
 #include "chrome/browser/ui/side_panel/side_panel_entry_key.h"
 #include "chrome/browser/ui/side_panel/side_panel_entry_observer.h"
+#include "chrome/browser/ui/side_panel/side_panel_enums.h"
 #include "chrome/browser/ui/side_panel/side_panel_native_view.h"
 #include "chrome/browser/ui/side_panel/side_panel_registry.h"
 #include "chrome/browser/ui/side_panel/side_panel_ui.h"
@@ -1940,7 +1941,8 @@ class TestSidePanelObserver : public SidePanelEntryObserver {
       : registry_(registry) {}
   ~TestSidePanelObserver() override = default;
 
-  void OnEntryHidden(SidePanelEntry* entry) override {
+  void OnEntryHidden(SidePanelEntry* entry,
+                     SidePanelEntryHideReason reason) override {
     registry_->Deregister(entry->key());
   }
 
@@ -3357,7 +3359,8 @@ class CallbackSidePanelEntryObserver : public SidePanelEntryObserver {
     }
   }
 
-  void OnEntryHidden(SidePanelEntry* entry) override {
+  void OnEntryHidden(SidePanelEntry* entry,
+                     SidePanelEntryHideReason reason) override {
     if (on_hidden_) {
       std::move(on_hidden_).Run();
     }

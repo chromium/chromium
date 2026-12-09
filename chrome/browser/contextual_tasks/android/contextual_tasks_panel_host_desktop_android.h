@@ -57,8 +57,8 @@ class ContextualTasksPanelHostDesktopAndroid
   void SetWebContents(content::WebContents* web_contents) override;
 
   // SidePanelEntryObserver implementation:
-  void OnEntryHiddenWithReason(SidePanelEntry* entry,
-                               SidePanelEntryHideReason reason) override;
+  void OnEntryHidden(SidePanelEntry* entry,
+                     SidePanelEntryHideReason reason) override;
   void OnEntryShown(SidePanelEntry* entry) override;
 
   // content::WebContentsDelegate implementation:

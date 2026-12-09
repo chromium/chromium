@@ -188,7 +188,7 @@ void ContextualTasksPanelHostDesktopAndroid::SetWebContents(
   }
 }
 
-void ContextualTasksPanelHostDesktopAndroid::OnEntryHiddenWithReason(
+void ContextualTasksPanelHostDesktopAndroid::OnEntryHidden(
     SidePanelEntry* entry,
     SidePanelEntryHideReason reason) {
   CHECK_EQ(entry->key().id(), SidePanelEntry::Id::kContextualTasks);

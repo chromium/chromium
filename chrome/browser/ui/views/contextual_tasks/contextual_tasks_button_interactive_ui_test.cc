@@ -35,6 +35,7 @@
 #include "chrome/browser/ui/browser_window/public/browser_window_features.h"
 #include "chrome/browser/ui/color/chrome_color_id.h"
 #include "chrome/browser/ui/side_panel/side_panel_entry_id.h"
+#include "chrome/browser/ui/side_panel/side_panel_enums.h"
 #include "chrome/browser/ui/side_panel/side_panel_ui.h"
 #include "chrome/browser/ui/tabs/features.h"
 #include "chrome/browser/ui/tabs/tab_enums.h"
@@ -3308,7 +3309,8 @@ IN_PROC_BROWSER_TEST_F(
             action_item->GetProperty(kActionItemUnderlineIndicatorKey));
         EXPECT_NE(pinned_button->GetBackground(), nullptr);
 
-        controller->OnEntryHidden(/*entry=*/nullptr);
+        controller->OnEntryHidden(/*entry=*/nullptr,
+                                  SidePanelEntryHideReason::kBackgrounded);
         EXPECT_TRUE(
             action_item->GetProperty(kActionItemUnderlineIndicatorKey));
         EXPECT_NE(pinned_button->GetBackground(), nullptr);

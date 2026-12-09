@@ -92,7 +92,8 @@ class ContextualTasksEphemeralButtonController
   void OnEntryWillHide(SidePanelEntry* entry,
                        SidePanelEntryHideReason reason) override;
   void OnEntryHideCancelled(SidePanelEntry* entry) override;
-  void OnEntryHidden(SidePanelEntry* entry) override;
+  void OnEntryHidden(SidePanelEntry* entry,
+                     SidePanelEntryHideReason reason) override;
 
   // PinnedToolbarActionsModel::Observer override:
   void OnActionsChanged() override;

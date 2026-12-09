@@ -28,7 +28,8 @@ class SidePanelEntryObserver : public base::CheckedObserver {
   virtual void OnEntryHideCancelled(SidePanelEntry* entry) {}
 
   // Called when a SidePanelEntry is hidden.
-  virtual void OnEntryHidden(SidePanelEntry* entry) {}
+  virtual void OnEntryHidden(SidePanelEntry* entry,
+                             SidePanelEntryHideReason reason) {}
 
 #if BUILDFLAG(IS_ANDROID)
   // Called when an attempt to show a SidePanelEntry is deferred due to
@@ -39,15 +40,6 @@ class SidePanelEntryObserver : public base::CheckedObserver {
   // sufficient space), the deferred entry will be shown automatically and
   // OnEntryShown() will be called.
   virtual void OnEntryShowDeferred(SidePanelEntry* entry) {}
-
-  // TODO(crbug.com/496962614): Combine with above method, update all
-  // implementations, and bring to Desktop.
-  // Note: We don't overload this method with OnEntryHidden(SidePanelEntry*)
-  // because it would cause ambiguity when using base::ObserverList::Notify
-  // with a member function pointer.
-  // Called when a SidePanelEntry is hidden.
-  virtual void OnEntryHiddenWithReason(SidePanelEntry* entry,
-                                       SidePanelEntryHideReason reason) {}
 #endif
 
  protected:

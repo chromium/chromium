@@ -58,7 +58,8 @@ void SidePanelControllerBase::OnEntryShown(SidePanelEntry* entry) {
   }
 }
 
-void SidePanelControllerBase::OnEntryHidden(SidePanelEntry* entry) {
+void SidePanelControllerBase::OnEntryHidden(SidePanelEntry* entry,
+                                            SidePanelEntryHideReason reason) {
   if (entry_state_changed_callback_) {
     entry_state_changed_callback_.Run(/*is_showing=*/false);
   }

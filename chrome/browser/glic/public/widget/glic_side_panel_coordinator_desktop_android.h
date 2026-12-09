@@ -58,8 +58,8 @@ class GlicSidePanelCoordinatorDesktopAndroid : public GlicSidePanelCoordinator,
 
  protected:
   // SidePanelEntryObserver:
-  void OnEntryHiddenWithReason(SidePanelEntry* entry,
-                               SidePanelEntryHideReason reason) override;
+  void OnEntryHidden(SidePanelEntry* entry,
+                     SidePanelEntryHideReason reason) override;
   void OnEntryShown(SidePanelEntry* entry) override;
   void OnEntryShowDeferred(SidePanelEntry* entry) override;
 

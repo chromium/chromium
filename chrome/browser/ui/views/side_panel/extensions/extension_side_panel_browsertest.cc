@@ -37,6 +37,7 @@
 #include "chrome/browser/ui/extensions/extensions_container.h"
 #include "chrome/browser/ui/side_panel/side_panel_entry.h"
 #include "chrome/browser/ui/side_panel/side_panel_entry_observer.h"
+#include "chrome/browser/ui/side_panel/side_panel_enums.h"
 #include "chrome/browser/ui/side_panel/side_panel_registry.h"
 #include "chrome/browser/ui/side_panel/side_panel_ui.h"
 #include "chrome/browser/ui/tabs/tab_enums.h"
@@ -143,7 +144,8 @@ class TestSidePanelEntryWaiter : public SidePanelEntryObserver {
     entry_shown_run_loop_.QuitWhenIdle();
   }
 
-  void OnEntryHidden(SidePanelEntry* entry) override {
+  void OnEntryHidden(SidePanelEntry* entry,
+                     SidePanelEntryHideReason reason) override {
     entry_hidden_run_loop_.QuitWhenIdle();
   }
 

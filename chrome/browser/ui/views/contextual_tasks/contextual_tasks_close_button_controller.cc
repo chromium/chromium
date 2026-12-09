@@ -96,7 +96,8 @@ void ContextualTasksCloseButtonController::OnEntryHideCancelled(
 }
 
 void ContextualTasksCloseButtonController::OnEntryHidden(
-    SidePanelEntry* entry) {
+    SidePanelEntry* entry,
+    SidePanelEntryHideReason reason) {
   is_panel_hiding_ = false;
   is_panel_visible_ = false;
   MaybeNotifyVisibilityShouldChange();

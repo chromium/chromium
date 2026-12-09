@@ -58,7 +58,8 @@ class GlicSidePanelCoordinatorImpl : public GlicSidePanelCoordinator,
   void OnEntryWillHide(SidePanelEntry* entry,
                        SidePanelEntryHideReason reason) override;
   void OnEntryHideCancelled(SidePanelEntry* entry) override;
-  void OnEntryHidden(SidePanelEntry* entry) override;
+  void OnEntryHidden(SidePanelEntry* entry,
+                     SidePanelEntryHideReason reason) override;
   void OnEntryShown(SidePanelEntry* entry) override;
 
  private:

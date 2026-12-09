@@ -12,6 +12,7 @@
 #include "chrome/browser/ui/side_panel/side_panel_entry_observer.h"
 
 class SidePanelEntry;
+enum class SidePanelEntryHideReason;
 
 // This class handles recording UMA histograms for the TabsFromOtherDevices
 // side panel feature.
@@ -41,7 +42,8 @@ class TabsFromOtherDevicesSidePanelMetrics : public SidePanelEntryObserver {
 
   // SidePanelEntryObserver:
   void OnEntryShown(SidePanelEntry* entry) override;
-  void OnEntryHidden(SidePanelEntry* entry) override;
+  void OnEntryHidden(SidePanelEntry* entry,
+                     SidePanelEntryHideReason reason) override;
 
   bool HasRecordedTabCount() const;
   void RecordTabCountOnOpen(size_t device_count,

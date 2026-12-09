@@ -109,7 +109,7 @@ IN_PROC_BROWSER_TEST_F(ReadAnythingSidePanelControllerTest,
   EXPECT_CALL(read_anything_observer_,
               Activate(false, ReadAnythingOpenTrigger::kUnknown, testing::_))
       .Times(1);
-  entry->OnEntryHidden();
+  entry->OnEntryHidden(SidePanelEntryHideReason::kSidePanelClosed);
 }
 
 class ReadAnythingSidePanelControllerInteractiveTest

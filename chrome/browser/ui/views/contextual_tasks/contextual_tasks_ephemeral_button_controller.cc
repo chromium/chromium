@@ -376,7 +376,8 @@ void ContextualTasksEphemeralButtonController::OnEntryHideCancelled(
 }
 
 void ContextualTasksEphemeralButtonController::OnEntryHidden(
-    SidePanelEntry* entry) {
+    SidePanelEntry* entry,
+    SidePanelEntryHideReason reason) {
   is_hiding_contextual_tasks_panel_ = false;
   is_contextual_tasks_panel_open_ = false;
   if (contextual_tasks::IsContextualTasksEphemeralEntryPointEnabled() ||

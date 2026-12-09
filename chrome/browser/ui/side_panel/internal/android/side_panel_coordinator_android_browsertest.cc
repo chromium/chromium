@@ -84,16 +84,11 @@ class TestSidePanelEntryObserver final : public SidePanelEntryObserver {
     num_on_entry_will_hide_received_++;
   }
 
-  void OnEntryHidden(SidePanelEntry* entry) override {
+  void OnEntryHidden(SidePanelEntry* entry,
+                     SidePanelEntryHideReason reason) override {
     id_for_last_entry_hidden_ = entry->key().id();
+    reason_for_last_entry_hidden_ = reason;
     num_on_entry_hidden_received_++;
-  }
-
-  void OnEntryHiddenWithReason(SidePanelEntry* entry,
-                               SidePanelEntryHideReason reason) override {
-    id_for_last_entry_hidden_with_reason_ = entry->key().id();
-    reason_for_last_entry_hidden_with_reason_ = reason;
-    num_on_entry_hidden_with_reason_received_++;
   }
 
   void OnEntryHideCancelled(SidePanelEntry* entry) override {
@@ -112,10 +107,7 @@ class TestSidePanelEntryObserver final : public SidePanelEntryObserver {
   std::optional<SidePanelEntryHideReason> reason_for_last_entry_will_hide_;
 
   std::optional<SidePanelEntry::Id> id_for_last_entry_hidden_;
-
-  std::optional<SidePanelEntry::Id> id_for_last_entry_hidden_with_reason_;
-  std::optional<SidePanelEntryHideReason>
-      reason_for_last_entry_hidden_with_reason_;
+  std::optional<SidePanelEntryHideReason> reason_for_last_entry_hidden_;
 
   std::optional<SidePanelEntry::Id> id_for_last_entry_hide_cancelled_;
 
@@ -124,7 +116,6 @@ class TestSidePanelEntryObserver final : public SidePanelEntryObserver {
   int num_on_entry_shown_received_ = 0;
   int num_on_entry_will_hide_received_ = 0;
   int num_on_entry_hidden_received_ = 0;
-  int num_on_entry_hidden_with_reason_received_ = 0;
   int num_on_entry_hide_cancelled_received_ = 0;
   int num_on_entry_show_deferred_received_ = 0;
 
@@ -626,9 +617,8 @@ IN_PROC_BROWSER_TEST_F(
             first_entry_observer.reason_for_last_entry_will_hide_.value());
   EXPECT_EQ(first_entry_key.id(),
             first_entry_observer.id_for_last_entry_hidden_.value());
-  EXPECT_EQ(
-      SidePanelEntryHideReason::kReplaced,
-      first_entry_observer.reason_for_last_entry_hidden_with_reason_.value());
+  EXPECT_EQ(SidePanelEntryHideReason::kReplaced,
+            first_entry_observer.reason_for_last_entry_hidden_.value());
 
   // Assert: Second entry should be notified of the "shown" event.
   EXPECT_EQ(second_entry_key.id(),
@@ -765,10 +755,8 @@ IN_PROC_BROWSER_TEST_F(SidePanelCoordinatorAndroidBrowserTest,
   EXPECT_EQ(SidePanelEntryHideReason::kSidePanelClosed,
             entry_observer.reason_for_last_entry_will_hide_.value());
   EXPECT_EQ(entry_key.id(), entry_observer.id_for_last_entry_hidden_.value());
-  EXPECT_EQ(entry_key.id(),
-            entry_observer.id_for_last_entry_hidden_with_reason_.value());
   EXPECT_EQ(SidePanelEntryHideReason::kSidePanelClosed,
-            entry_observer.reason_for_last_entry_hidden_with_reason_.value());
+            entry_observer.reason_for_last_entry_hidden_.value());
 }
 
 IN_PROC_BROWSER_TEST_F(SidePanelCoordinatorAndroidBrowserTest,
@@ -911,9 +899,8 @@ IN_PROC_BROWSER_TEST_F(
   EXPECT_EQ(SidePanelState::kClosed, coordinator_->GetStateForTesting());
   EXPECT_FALSE(coordinator_->IsSidePanelShowing());
   EXPECT_EQ(1, entry_observer.num_on_entry_hidden_received_);
-  EXPECT_EQ(1, entry_observer.num_on_entry_hidden_with_reason_received_);
   EXPECT_EQ(SidePanelEntryHideReason::kSidePanelClosed,
-            entry_observer.reason_for_last_entry_hidden_with_reason_.value());
+            entry_observer.reason_for_last_entry_hidden_.value());
   WaitUntilClosed(coordinator_);
 }
 
@@ -1022,9 +1009,8 @@ IN_PROC_BROWSER_TEST_F(SidePanelCoordinatorAndroidBrowserTest,
   // Assert: The close was finished before the coordinator was destroyed, so
   // the entry received its hide notifications.
   EXPECT_EQ(1, entry_observer.num_on_entry_hidden_received_);
-  EXPECT_EQ(1, entry_observer.num_on_entry_hidden_with_reason_received_);
   EXPECT_EQ(SidePanelEntryHideReason::kSidePanelClosed,
-            entry_observer.reason_for_last_entry_hidden_with_reason_.value());
+            entry_observer.reason_for_last_entry_hidden_.value());
 }
 
 IN_PROC_BROWSER_TEST_F(
@@ -1296,9 +1282,8 @@ IN_PROC_BROWSER_TEST_F(
             first_entry_observer.reason_for_last_entry_will_hide_.value());
   EXPECT_EQ(first_entry_key.id(),
             first_entry_observer.id_for_last_entry_hidden_.value());
-  EXPECT_EQ(
-      SidePanelEntryHideReason::kBackgrounded,
-      first_entry_observer.reason_for_last_entry_hidden_with_reason_.value());
+  EXPECT_EQ(SidePanelEntryHideReason::kBackgrounded,
+            first_entry_observer.reason_for_last_entry_hidden_.value());
 }
 
 IN_PROC_BROWSER_TEST_F(
@@ -1378,9 +1363,8 @@ IN_PROC_BROWSER_TEST_F(
             first_entry_observer.reason_for_last_entry_will_hide_.value());
   EXPECT_EQ(first_entry_key.id(),
             first_entry_observer.id_for_last_entry_hidden_.value());
-  EXPECT_EQ(
-      SidePanelEntryHideReason::kBackgrounded,
-      first_entry_observer.reason_for_last_entry_hidden_with_reason_.value());
+  EXPECT_EQ(SidePanelEntryHideReason::kBackgrounded,
+            first_entry_observer.reason_for_last_entry_hidden_.value());
 }
 
 IN_PROC_BROWSER_TEST_F(
@@ -1995,7 +1979,7 @@ IN_PROC_BROWSER_TEST_F(
   // Assert:
   EXPECT_FALSE(coordinator_->IsSidePanelShowing());
   EXPECT_EQ(SidePanelEntryHideReason::kWindowResized,
-            entry_observer.reason_for_last_entry_hidden_with_reason_.value());
+            entry_observer.reason_for_last_entry_hidden_.value());
 
   // Assert: Registry should be reset (consistent with kBackgrounded).
   EXPECT_FALSE(registry->GetActiveEntry().has_value());
@@ -2038,7 +2022,7 @@ IN_PROC_BROWSER_TEST_F(
   // Assert:
   EXPECT_FALSE(coordinator_->IsSidePanelShowing());
   EXPECT_EQ(SidePanelEntryHideReason::kBackgrounded,
-            entry_observer.reason_for_last_entry_hidden_with_reason_.value());
+            entry_observer.reason_for_last_entry_hidden_.value());
   EXPECT_FALSE(
       coordinator_->GetDeferredEntryTrackerForTesting()
           .GetTabOrWindowScopedEntry(tab_list_->GetActiveTab()->GetHandle())
@@ -3390,7 +3374,7 @@ IN_PROC_BROWSER_TEST_F(
   EXPECT_EQ(entry_1_key.id(),
             entry_1_observer.id_for_last_entry_hidden_.value());
   EXPECT_EQ(SidePanelEntryHideReason::kReplaced,
-            entry_1_observer.reason_for_last_entry_hidden_with_reason_.value());
+            entry_1_observer.reason_for_last_entry_hidden_.value());
   EXPECT_EQ(entry_2_key.id(),
             entry_2_observer.id_for_last_entry_shown_.value());
 }
@@ -3427,7 +3411,7 @@ IN_PROC_BROWSER_TEST_F(
   EXPECT_EQ(entry_1_key.id(),
             entry_1_observer.id_for_last_entry_hidden_.value());
   EXPECT_EQ(SidePanelEntryHideReason::kReplaced,
-            entry_1_observer.reason_for_last_entry_hidden_with_reason_.value());
+            entry_1_observer.reason_for_last_entry_hidden_.value());
   EXPECT_EQ(entry_2_key.id(),
             entry_2_observer.id_for_last_entry_shown_.value());
 }
@@ -3459,8 +3443,7 @@ IN_PROC_BROWSER_TEST_F(
   EXPECT_EQ(entry_key.id(), entry_observer.id_for_last_entry_shown_.value());
   EXPECT_EQ(1, entry_observer.num_on_entry_shown_received_);
   EXPECT_FALSE(entry_observer.id_for_last_entry_hidden_.has_value());
-  EXPECT_FALSE(
-      entry_observer.reason_for_last_entry_hidden_with_reason_.has_value());
+  EXPECT_FALSE(entry_observer.reason_for_last_entry_hidden_.has_value());
 }
 
 IN_PROC_BROWSER_TEST_F(
@@ -3488,8 +3471,7 @@ IN_PROC_BROWSER_TEST_F(
   EXPECT_EQ(entry_key.id(), entry_observer.id_for_last_entry_shown_.value());
   EXPECT_EQ(1, entry_observer.num_on_entry_shown_received_);
   EXPECT_FALSE(entry_observer.id_for_last_entry_hidden_.has_value());
-  EXPECT_FALSE(
-      entry_observer.reason_for_last_entry_hidden_with_reason_.has_value());
+  EXPECT_FALSE(entry_observer.reason_for_last_entry_hidden_.has_value());
 }
 
 IN_PROC_BROWSER_TEST_F(
@@ -3520,9 +3502,8 @@ IN_PROC_BROWSER_TEST_F(
   // Assert:
   EXPECT_EQ(entry_key.id(), entry_observer.id_for_last_entry_hidden_.value());
   EXPECT_EQ(SidePanelEntryHideReason::kSidePanelClosed,
-            entry_observer.reason_for_last_entry_hidden_with_reason_.value());
+            entry_observer.reason_for_last_entry_hidden_.value());
   EXPECT_EQ(1, entry_observer.num_on_entry_hidden_received_);
-  EXPECT_EQ(1, entry_observer.num_on_entry_hidden_with_reason_received_);
 }
 
 IN_PROC_BROWSER_TEST_F(
@@ -3552,9 +3533,8 @@ IN_PROC_BROWSER_TEST_F(
   // Assert:
   EXPECT_EQ(entry_key.id(), entry_observer.id_for_last_entry_hidden_.value());
   EXPECT_EQ(SidePanelEntryHideReason::kSidePanelClosed,
-            entry_observer.reason_for_last_entry_hidden_with_reason_.value());
+            entry_observer.reason_for_last_entry_hidden_.value());
   EXPECT_EQ(1, entry_observer.num_on_entry_hidden_received_);
-  EXPECT_EQ(1, entry_observer.num_on_entry_hidden_with_reason_received_);
 }
 
 IN_PROC_BROWSER_TEST_F(
@@ -3729,9 +3709,8 @@ IN_PROC_BROWSER_TEST_F(
   // Assert: The first entry should receive the "hidden" event.
   EXPECT_EQ(first_entry_key.id(),
             first_entry_observer.id_for_last_entry_hidden_.value());
-  EXPECT_EQ(
-      SidePanelEntryHideReason::kBackgrounded,
-      first_entry_observer.reason_for_last_entry_hidden_with_reason_.value());
+  EXPECT_EQ(SidePanelEntryHideReason::kBackgrounded,
+            first_entry_observer.reason_for_last_entry_hidden_.value());
 }
 
 IN_PROC_BROWSER_TEST_F(

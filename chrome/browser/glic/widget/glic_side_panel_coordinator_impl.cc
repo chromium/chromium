@@ -134,7 +134,9 @@ void GlicSidePanelCoordinatorImpl::OnEntryHideCancelled(SidePanelEntry* entry) {
   pending_hide_reason_.reset();
 }
 
-void GlicSidePanelCoordinatorImpl::OnEntryHidden(SidePanelEntry* entry) {
+void GlicSidePanelCoordinatorImpl::OnEntryHidden(
+    SidePanelEntry* entry,
+    SidePanelEntryHideReason reason) {
   CHECK_EQ(entry->key().id(), SidePanelEntry::Id::kGlic);
   CHECK(pending_hide_reason_.has_value());
   if (pending_hide_reason_ == SidePanelEntryHideReason::kBackgrounded) {

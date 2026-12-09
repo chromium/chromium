@@ -55,7 +55,8 @@ class ContextualTasksCloseButtonController
   void OnEntryWillHide(SidePanelEntry* entry,
                        SidePanelEntryHideReason reason) override;
   void OnEntryHideCancelled(SidePanelEntry* entry) override;
-  void OnEntryHidden(SidePanelEntry* entry) override;
+  void OnEntryHidden(SidePanelEntry* entry,
+                     SidePanelEntryHideReason reason) override;
 
   // contextual_tasks::ContextualTasksPanelController::Observer:
   void ExpandToFullTabStateChanged() override;

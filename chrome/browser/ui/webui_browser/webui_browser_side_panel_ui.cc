@@ -41,6 +41,7 @@ void WebUIBrowserSidePanelUI::Close(SidePanelEntryHideReason reason,
     return;
   }
 
+  pending_hide_reason_ = reason;
   if (SidePanelEntry* entry = GetEntryForUniqueKey(*current_key())) {
     entry->OnEntryWillHide(reason);
   }
@@ -121,6 +122,7 @@ void WebUIBrowserSidePanelUI::PopulateSidePanel(
     std::optional<SidePanelOpenTrigger> open_trigger,
     SidePanelEntry* entry,
     std::optional<std::unique_ptr<views::View>> content_view) {
+  pending_hide_reason_.reset();
   if (IsSidePanelShowing()) {
     SidePanelEntry* previous_entry = GetEntryForUniqueKey(*current_key());
     if (previous_entry) {
@@ -207,9 +209,12 @@ void WebUIBrowserSidePanelUI::OnSidePanelClosed() {
   }
 
   SidePanelEntry* previous_entry = GetEntryForUniqueKey(*current_key());
+  const SidePanelEntryHideReason hide_reason =
+      pending_hide_reason_.value_or(SidePanelEntryHideReason::kSidePanelClosed);
+  pending_hide_reason_.reset();
   SetCurrentKey(std::nullopt);
   if (previous_entry) {
-    previous_entry->OnEntryHidden();
+    previous_entry->OnEntryHidden(hide_reason);
   }
 
   // Reset active entry values for all observed registries and clear cache for
@@ -230,12 +235,13 @@ void WebUIBrowserSidePanelUI::OnSidePanelClosed() {
 }
 
 void WebUIBrowserSidePanelUI::TearDownPreBrowserWindowDestruction() {
+  pending_hide_reason_.reset();
   waiter()->ResetLoadingEntryIfNecessary();
   if (IsSidePanelShowing()) {
     SidePanelEntry* previous_entry = GetEntryForUniqueKey(*current_key());
     SetCurrentKey(std::nullopt);
     if (previous_entry) {
-      previous_entry->OnEntryHidden();
+      previous_entry->OnEntryHidden(SidePanelEntryHideReason::kSidePanelClosed);
     }
   }
   if (current_side_panel_view_) {

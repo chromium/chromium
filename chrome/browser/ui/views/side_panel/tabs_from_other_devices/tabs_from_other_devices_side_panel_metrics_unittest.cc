@@ -6,6 +6,7 @@
 
 #include "base/test/metrics/histogram_tester.h"
 #include "chrome/browser/profiles/profile.h"
+#include "chrome/browser/ui/side_panel/side_panel_enums.h"
 #include "chrome/test/base/testing_profile.h"
 #include "content/public/test/browser_task_environment.h"
 #include "testing/gtest/include/gtest/gtest.h"
@@ -34,7 +35,7 @@ TEST_F(TabsFromOtherDevicesSidePanelMetricsTest, RecordEvents_List) {
       "Sync.TabsFromOtherDevicesSidePanel.List.Events",
       TabsFromOtherDevicesSidePanelMetrics::Event::kTabOpened, 1);
 
-  metrics.OnEntryHidden(nullptr);
+  metrics.OnEntryHidden(nullptr, SidePanelEntryHideReason::kSidePanelClosed);
   histogram_tester.ExpectBucketCount(
       "Sync.TabsFromOtherDevicesSidePanel.List.Events",
       TabsFromOtherDevicesSidePanelMetrics::Event::kClosed, 1);
@@ -89,7 +90,7 @@ TEST_F(TabsFromOtherDevicesSidePanelMetricsTest, RecordTimeSpentOpen) {
   TabsFromOtherDevicesSidePanelMetrics metrics;
 
   metrics.OnEntryShown(nullptr);
-  metrics.OnEntryHidden(nullptr);
+  metrics.OnEntryHidden(nullptr, SidePanelEntryHideReason::kSidePanelClosed);
 
   histogram_tester.ExpectTotalCount(
       "Sync.TabsFromOtherDevicesSidePanel.List.TimeSpentOpen", 1);

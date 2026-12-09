@@ -206,7 +206,9 @@ void LensOverlaySidePanelCoordinator::OnEntryWillHide(
   GetLensSearchController()->OnSidePanelWillHide(reason);
 }
 
-void LensOverlaySidePanelCoordinator::OnEntryHidden(SidePanelEntry* entry) {
+void LensOverlaySidePanelCoordinator::OnEntryHidden(
+    SidePanelEntry* entry,
+    SidePanelEntryHideReason reason) {
   // We cannot distinguish between:
   //   (1) A teardown during the middle of the async close process from
   //   LensOverlayController.

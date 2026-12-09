@@ -101,8 +101,8 @@ IN_PROC_BROWSER_TEST_F(GlicSidePanelCoordinatorDesktopAndroidBrowserTest,
       .WillOnce(testing::Return(true));
 
   // Trigger a window resize side panel hide event.
-  observer->OnEntryHiddenWithReason(coordinator()->GetEntryForTesting(),
-                                    SidePanelEntryHideReason::kWindowResized);
+  observer->OnEntryHidden(coordinator()->GetEntryForTesting(),
+                          SidePanelEntryHideReason::kWindowResized);
 
   // Re-show the Glic entry to ensure it auto-dismisses the toast banner.
   EXPECT_CALL(mock_message_dispatcher_bridge_, DismissMessage(_, _));
@@ -137,8 +137,8 @@ IN_PROC_BROWSER_TEST_F(GlicSidePanelCoordinatorDesktopAndroidBrowserTest,
       .WillOnce(testing::Return(true));
 
   // Trigger window resize hide event.
-  observer->OnEntryHiddenWithReason(coordinator()->GetEntryForTesting(),
-                                    SidePanelEntryHideReason::kWindowResized);
+  observer->OnEntryHidden(coordinator()->GetEntryForTesting(),
+                          SidePanelEntryHideReason::kWindowResized);
 
   // Verify that the task was actually paused.
   actor::ActorKeyedService* actor_service =
@@ -168,8 +168,8 @@ IN_PROC_BROWSER_TEST_F(
       .Times(0);
 
   SidePanelEntryObserver* observer = GetCoordinatorAsObserver();
-  observer->OnEntryHiddenWithReason(coordinator()->GetEntryForTesting(),
-                                    SidePanelEntryHideReason::kWindowResized);
+  observer->OnEntryHidden(coordinator()->GetEntryForTesting(),
+                          SidePanelEntryHideReason::kWindowResized);
   EXPECT_EQ(task->GetState(), initial_state);
   EXPECT_EQ(coordinator()->state(),
             GlicSidePanelCoordinator::State::kBackgrounded);

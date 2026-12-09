@@ -170,6 +170,7 @@ void SidePanelCoordinator::Show(
     CHECK(side_panel);
     // If the side panel is in the process of closing, show it instead.
     if (side_panel->state() == SidePanel::State::kClosing) {
+      pending_hide_reason_.reset();
       side_panel->Open(/*animated=*/!suppress_animations);
       side_panel_toolbar_pinning_controller_->UpdateActiveState(
           entry->key(),
@@ -243,6 +244,7 @@ void SidePanelCoordinator::CloseInternal(SidePanelEntryHideReason reason,
     side_panel_toolbar_pinning_controller_->UpdateActiveState(closing_key.key,
                                                               false);
   }
+  pending_hide_reason_ = reason;
   if (notify_will_hide) {
     if (SidePanelEntry* entry = GetEntryForUniqueKey(closing_key)) {
       NotifyEntryWillHide(side_panel, entry, reason);
@@ -298,16 +300,18 @@ void SidePanelCoordinator::PopulateSidePanel(
   // hidden.
   side_panel->ResetSidePanelAnimationContent();
 
+  pending_hide_reason_.reset();
+  const SidePanelEntryHideReason hide_reason =
+      open_trigger == SidePanelOpenTrigger::kTabChanged
+          ? SidePanelEntryHideReason::kBackgrounded
+          : SidePanelEntryHideReason::kReplaced;
   base::WeakPtr<SidePanelEntry> previous_entry = GetCurrentEntry();
   bool notified_will_hide = false;
   bool restore_focus_to_contents = false;
   if (!content_wrapper->children().empty()) {
     if (previous_entry) {
       restore_focus_to_contents =
-          NotifyEntryWillHide(side_panel, previous_entry.get(),
-                              open_trigger == SidePanelOpenTrigger::kTabChanged
-                                  ? SidePanelEntryHideReason::kBackgrounded
-                                  : SidePanelEntryHideReason::kReplaced);
+          NotifyEntryWillHide(side_panel, previous_entry.get(), hide_reason);
       notified_will_hide = true;
       auto previous_entry_view = DetachContentView(content_wrapper);
       if (previous_entry) {
@@ -326,10 +330,11 @@ void SidePanelCoordinator::PopulateSidePanel(
   // above may have deregistered it.
   entry = GetEntryForUniqueKey(unique_key);
   if (!entry) {
-    CloseInternal(SidePanelEntryHideReason::kSidePanelClosed,
-                  /*suppress_animations=*/true,
-                  /*notify_will_hide=*/!notified_will_hide,
-                  restore_focus_to_contents);
+    CloseInternal(
+        notified_will_hide ? hide_reason
+                           : SidePanelEntryHideReason::kSidePanelClosed,
+        /*suppress_animations=*/true,
+        /*notify_will_hide=*/!notified_will_hide, restore_focus_to_contents);
     return;
   }
 
@@ -375,7 +380,7 @@ void SidePanelCoordinator::PopulateSidePanel(
   const bool had_previous_entry = previous_entry != nullptr;
   entry->OnEntryShown();
   if (previous_entry) {
-    previous_entry->OnEntryHidden();
+    previous_entry->OnEntryHidden(hide_reason);
   }
   if (!IsSidePanelShowing() || *current_key() != unique_key ||
       side_panel->IsClosing()) {
@@ -479,6 +484,9 @@ void SidePanelCoordinator::OnViewVisibilityChanged(views::View* observed_view,
   // Capture `previous_entry` and reset `current_key()` before teardown so
   // re-entrant callbacks observe a closed panel.
   base::WeakPtr<SidePanelEntry> previous_entry = GetCurrentEntry();
+  const SidePanelEntryHideReason hide_reason =
+      pending_hide_reason_.value_or(SidePanelEntryHideReason::kSidePanelClosed);
+  pending_hide_reason_.reset();
   SetCurrentKey(std::nullopt);
 
   // Reset active entry values for all observed registries and clear cache for
@@ -498,7 +506,7 @@ void SidePanelCoordinator::OnViewVisibilityChanged(views::View* observed_view,
   SidePanelMetrics::RecordSidePanelClosed(opened_timestamp());
 
   if (previous_entry) {
-    previous_entry->OnEntryHidden();
+    previous_entry->OnEntryHidden(hide_reason);
   }
 }
 

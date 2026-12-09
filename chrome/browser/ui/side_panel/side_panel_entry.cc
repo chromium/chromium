@@ -117,19 +117,14 @@ void SidePanelEntry::OnEntryHideCancelled() {
   observers_.Notify(&SidePanelEntryObserver::OnEntryHideCancelled, this);
 }
 
-void SidePanelEntry::OnEntryHidden() {
+void SidePanelEntry::OnEntryHidden(SidePanelEntryHideReason reason) {
   SidePanelMetrics::RecordEntryHiddenMetrics(key_.id(), entry_shown_timestamp_);
-  observers_.Notify(&SidePanelEntryObserver::OnEntryHidden, this);
+  observers_.Notify(&SidePanelEntryObserver::OnEntryHidden, this, reason);
 }
 
 #if BUILDFLAG(IS_ANDROID)
 void SidePanelEntry::OnEntryShowDeferred() {
   observers_.Notify(&SidePanelEntryObserver::OnEntryShowDeferred, this);
-}
-
-void SidePanelEntry::OnEntryHiddenWithReason(SidePanelEntryHideReason reason) {
-  observers_.Notify(&SidePanelEntryObserver::OnEntryHiddenWithReason, this,
-                    reason);
 }
 #endif
 

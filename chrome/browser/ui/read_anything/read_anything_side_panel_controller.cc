@@ -86,7 +86,9 @@ void ReadAnythingSidePanelController::OnEntryShown(SidePanelEntry* entry) {
   controller->OnEntryShown(read_anything_trigger);
 }
 
-void ReadAnythingSidePanelController::OnEntryHidden(SidePanelEntry* entry) {
+void ReadAnythingSidePanelController::OnEntryHidden(
+    SidePanelEntry* entry,
+    SidePanelEntryHideReason reason) {
   CHECK_EQ(entry->key().id(), SidePanelEntry::Id::kReadAnything);
 
   // Build and record UKM record for SidePanelClosed to true on the current

@@ -247,7 +247,8 @@ TEST_F(ContextualTasksPanelHostDesktopTest, NotifyObserversOnEntryHidden) {
                   ContextualTasksPanelHost::StateChangeReason::kUserAction))
       .Times(1);
 
-  panel_host_->OnEntryHidden(nullptr);
+  panel_host_->OnEntryHidden(nullptr,
+                             SidePanelEntryHideReason::kSidePanelClosed);
 }
 
 TEST_F(ContextualTasksPanelHostDesktopTest,

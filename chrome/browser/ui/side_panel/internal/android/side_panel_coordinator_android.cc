@@ -214,8 +214,7 @@ void SidePanelCoordinatorAndroid::OnPanelContentReplaced() {
   SidePanelEntryHideReason hide_reason = pending_replaced_entry_->hide_reason;
   pending_replaced_entry_ = std::nullopt;
 
-  entry->OnEntryHidden();
-  entry->OnEntryHiddenWithReason(hide_reason);
+  entry->OnEntryHidden(hide_reason);
 }
 
 void SidePanelCoordinatorAndroid::OnPanelResized(int width_dp) {
@@ -839,10 +838,8 @@ void SidePanelCoordinatorAndroid::StartClosingPanel(
   // `SidePanelEntry::OnEntryShown()` -> `SidePanelRegistry::OnEntryShown()`.
   //
   // For the "close side panel" case, `SidePanelRegistry` doesn't implement
-  // `SidePanelEntryObserver::OnEntryHidden()` or
-  // `SidePanelEntryObserver::OnEntryHiddenWithReason()`, so
-  // `SidePanelEntry::OnEntryHidden()` and
-  // `SidePanelEntry::OnEntryHiddenWithReason()` can't reset the active entry.
+  // `SidePanelEntryObserver::OnEntryHidden()`, so
+  // `SidePanelEntry::OnEntryHidden()` can't reset the active entry.
   if (auto* contextual_registry = GetActiveContextualRegistry()) {
     contextual_registry->ResetActiveEntry();
   }
@@ -868,8 +865,7 @@ void SidePanelCoordinatorAndroid::FinishClosingPanel() {
   // Now that the animation has completed, we can update our local state to be
   // closed, and trigger the entry hidden callbacks.
   if (pending_panel_close_reason_) {
-    entry->OnEntryHidden();
-    entry->OnEntryHiddenWithReason(*pending_panel_close_reason_);
+    entry->OnEntryHidden(*pending_panel_close_reason_);
     pending_panel_close_reason_ = std::nullopt;
 
     SidePanelMetrics::RecordSidePanelClosed(opened_timestamp());

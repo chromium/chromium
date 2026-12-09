@@ -38,7 +38,8 @@ class ReadAnythingSidePanelController : public SidePanelEntryObserver {
 
   // SidePanelEntryObserver:
   void OnEntryShown(SidePanelEntry* entry) override;
-  void OnEntryHidden(SidePanelEntry* entry) override;
+  void OnEntryHidden(SidePanelEntry* entry,
+                     SidePanelEntryHideReason reason) override;
   void OnEntryWillHide(SidePanelEntry* entry,
                        SidePanelEntryHideReason reason) override;
 

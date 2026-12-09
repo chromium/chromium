@@ -113,7 +113,8 @@ class LensOverlaySidePanelCoordinator
   // SidePanelEntryObserver:
   void OnEntryWillHide(SidePanelEntry* entry,
                        SidePanelEntryHideReason reason) override;
-  void OnEntryHidden(SidePanelEntry* entry) override;
+  void OnEntryHidden(SidePanelEntry* entry,
+                     SidePanelEntryHideReason reason) override;
 
   // Called by the destructor of the side panel web view.
   void WebViewClosing();
