@@ -21,9 +21,6 @@ namespace remoting {
 // the storage.
 base::FilePath GetProcessImagePath(base::ProcessId pid);
 
-// Same as above but using an existing process handle.
-base::FilePath GetProcessImagePath(const base::Process& process);
-
 #if BUILDFLAG(IS_WIN)
 // Returns the process ID of the named-pipe server connected to the specified
 // input and output pipe handles. Returns base::kNullProcessId if either handle

@@ -48,6 +48,7 @@
 #include "base/process/kill.h"
 #include "base/process/launch.h"
 #include "base/process/process.h"
+#include "base/process/process_handle.h"
 #include "base/process/process_iterator.h"
 #include "base/scoped_native_library.h"
 #include "base/strings/cstring_view.h"
@@ -1040,14 +1041,8 @@ void StopProcessesUnderPath(const base::FilePath& path,
         return false;
       }
 
-      DWORD path_len = MAX_PATH;
-      wchar_t path_string[MAX_PATH];
-      if (!::QueryFullProcessImageName(process.Handle(), 0, path_string,
-                                       &path_len)) {
-        return false;
-      }
-
-      return path_prefix_.IsParent(base::FilePath(path_string));
+      const auto path = base::GetProcessExecutablePath(process.Handle());
+      return !path.empty() && path_prefix_.IsParent(path);
     }
 
    private:

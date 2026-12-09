@@ -7,11 +7,14 @@
 #include <windows.h>
 #include <winternl.h>
 
+#include <optional>
 #include <ostream>
-#include <string>
 
 #include "base/check.h"
+#include "base/containers/heap_array.h"
 #include "base/files/file_path.h"
+#include "base/scoped_clear_last_error.h"
+#include "base/strings/string_view_util.h"
 
 namespace base {
 
@@ -60,23 +63,26 @@ ProcessId GetParentProcessId(ProcessHandle process) {
 }
 
 FilePath GetProcessExecutablePath(ProcessHandle process) {
-  std::wstring path(MAX_PATH, L'\0');
+  // On failure, restore the query error after the path buffer is destroyed.
+  std::optional<ScopedClearLastError> preserve_error;
   DWORD path_length = MAX_PATH;
+  auto path = HeapArray<wchar_t>::Uninit(path_length);
   if (!::QueryFullProcessImageNameW(process, 0, path.data(), &path_length)) {
     if (::GetLastError() != ERROR_INSUFFICIENT_BUFFER) {
+      preserve_error.emplace();
       return FilePath();
     }
     // The path is longer than MAX_PATH. Retry with the longest path Windows
     // supports.
     // https://learn.microsoft.com/en-us/windows/win32/fileio/maximum-file-path-limitation
-    path.resize(UNICODE_STRING_MAX_CHARS + 1);
     path_length = UNICODE_STRING_MAX_CHARS + 1;
+    path = HeapArray<wchar_t>::Uninit(path_length);
     if (!::QueryFullProcessImageNameW(process, 0, path.data(), &path_length)) {
+      preserve_error.emplace();
       return FilePath();
     }
   }
-  path.resize(path_length);
-  return FilePath(path);
+  return FilePath(as_string_view(path.first(path_length)));
 }
 
 }  // namespace base

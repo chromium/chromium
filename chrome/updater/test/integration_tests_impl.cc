@@ -38,6 +38,7 @@
 #include "base/path_service.h"
 #include "base/process/launch.h"
 #include "base/process/process.h"
+#include "base/process/process_handle.h"
 #include "base/process/process_iterator.h"
 #include "base/run_loop.h"
 #include "base/strings/strcat.h"
@@ -1905,14 +1906,13 @@ bool VersionProcessFilter::Includes(const base::ProcessEntry& entry) const {
     return false;
   }
 
-  wchar_t path[MAX_PATH] = {};
-  DWORD path_len = std::size(path);
-  if (!::QueryFullProcessImageName(process.Handle(), 0, path, &path_len)) {
+  const auto path = base::GetProcessExecutablePath(process.Handle());
+  if (path.empty()) {
     return false;
   }
 
   const std::unique_ptr<FileVersionInfoWin> version_info =
-      FileVersionInfoWin::CreateFileVersionInfoWin(base::FilePath(path));
+      FileVersionInfoWin::CreateFileVersionInfoWin(path);
   if (!version_info) {
     return false;
   }

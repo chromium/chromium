@@ -28,6 +28,7 @@
 #include "base/logging.h"
 #include "base/path_service.h"
 #include "base/process/process.h"
+#include "base/process/process_handle.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/strings/string_util.h"
 #include "base/strings/stringprintf.h"
@@ -227,14 +228,12 @@ std::optional<base::FilePath> GetProcessExePath(base::ProcessId pid) {
     return std::nullopt;
   }
 
-  DWORD path_len = MAX_PATH;
-  wchar_t path_string[MAX_PATH];
-  if (!::QueryFullProcessImageName(process.Handle(), 0, path_string,
-                                   &path_len)) {
+  auto path = base::GetProcessExecutablePath(process.Handle());
+  if (path.empty()) {
     return std::nullopt;
   }
 
-  return base::FilePath(path_string);
+  return path;
 }
 
 std::optional<CrowdStrikeSignals> GetCrowdStrikeSignals() {

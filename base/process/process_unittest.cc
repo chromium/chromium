@@ -329,6 +329,16 @@ TEST_F(ProcessTest, GetProcessExecutablePath) {
   EXPECT_TRUE(FilePath::CompareEqualIgnoreCase(path.BaseName().value(),
                                                exe.BaseName().value()));
 }
+
+TEST_F(ProcessTest, GetProcessExecutablePathPreservesQueryError) {
+  Process process = Process::OpenWithAccess(GetCurrentProcId(), SYNCHRONIZE);
+  ASSERT_TRUE(process.IsValid());
+  ::SetLastError(ERROR_SUCCESS);
+  const FilePath path = GetProcessExecutablePath(process.Handle());
+  const DWORD error = ::GetLastError();
+  EXPECT_TRUE(path.empty());
+  EXPECT_EQ(static_cast<DWORD>(ERROR_ACCESS_DENIED), error);
+}
 #endif  // BUILDFLAG(IS_WIN)
 
 // Ensure that the priority of a process is restored correctly after

@@ -149,7 +149,8 @@ bool IsTrustedMojoEndpoint(
                << ". Was include_peer_process_info set to true?";
     return false;
   }
-  caller_process_image_path = GetProcessImagePath(caller.process);
+  caller_process_image_path =
+      base::GetProcessExecutablePath(caller.process.Handle());
 #else
   // TODO: yuweih - see if it's possible to move away from PID-based security
   // checks for Linux, which might be susceptible to PID reuse attacks.

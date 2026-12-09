@@ -11,6 +11,7 @@
 #include "base/files/file_util.h"
 #include "base/logging.h"
 #include "base/notimplemented.h"
+#include "base/process/process_handle.h"
 #include "base/strings/string_util.h"
 #include "base/strings/stringprintf.h"
 #include "build/build_config.h"
@@ -60,26 +61,14 @@ base::FilePath GetProcessImagePath(base::ProcessId pid) {
     PLOG(ERROR) << "OpenProcess failed";
     return base::FilePath();
   }
-  return GetProcessImagePath(process);
+  auto path = base::GetProcessExecutablePath(process.Handle());
+  if (path.empty()) {
+    PLOG(ERROR) << "GetProcessExecutablePath failed";
+  }
+  return path;
 #else
   NOTIMPLEMENTED();
   return base::FilePath();
-#endif
-}
-
-base::FilePath GetProcessImagePath(const base::Process& process) {
-#if BUILDFLAG(IS_WIN)
-  std::array<wchar_t, MAX_PATH + 1> buffer;
-  DWORD size = buffer.size();
-  if (!QueryFullProcessImageName(process.Handle(), 0, buffer.data(), &size)) {
-    PLOG(ERROR) << "QueryFullProcessImageName failed";
-    return base::FilePath();
-  }
-  DCHECK_GT(size, 0u);
-  DCHECK_LT(size, buffer.size());
-  return base::FilePath(base::FilePath::StringViewType(buffer.data(), size));
-#else
-  return GetProcessImagePath(process.Pid());
 #endif
 }
 
