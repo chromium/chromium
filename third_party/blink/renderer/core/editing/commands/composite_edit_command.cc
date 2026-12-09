@@ -544,17 +544,13 @@ void CompositeEditCommand::UpdatePositionForNodeRemovalPreservingChildren(
 
 HTMLSpanElement*
 CompositeEditCommand::ReplaceElementWithSpanPreservingChildrenAndAttributes(
-    HTMLElement* node) {
+    HTMLElement* node,
+    EditingState* editing_state) {
   // It would also be possible to implement all of ReplaceNodeWithSpanCommand
   // as a series of existing smaller edit commands.  Someone who wanted to
   // reduce the number of edit commands could do so here.
   auto* command = MakeGarbageCollected<ReplaceNodeWithSpanCommand>(node);
-  // ReplaceNodeWithSpanCommand is never aborted.
-  ApplyCommandToComposite(command, ASSERT_NO_EDITING_ABORT);
-  // Returning a raw pointer here is OK because the command is retained by
-  // applyCommandToComposite (thus retaining the span), and the span is also
-  // in the DOM tree, and thus alive whie it has a parent.
-  DCHECK(command->SpanElement()->isConnected()) << command->SpanElement();
+  ApplyCommandToComposite(command, editing_state);
   return command->SpanElement();
 }
 
@@ -2474,12 +2470,16 @@ void CompositeEditCommand::Trace(Visitor* visitor) const {
 
 void CompositeEditCommand::AppliedEditing() {
   DCHECK(!IsCommandGroupWrapper());
+  LocalFrame* const frame = GetDocument().GetFrame();
+  if (!frame || !GetDocument().IsActive() ||
+      frame->GetDocument() != &GetDocument()) {
+    return;
+  }
   EventQueueScope scope;
 
   const UndoStep& undo_step = *GetUndoStep();
   DispatchEditableContentChangedEvents(undo_step.StartingRootEditableElement(),
                                        undo_step.EndingRootEditableElement());
-  LocalFrame* const frame = GetDocument().GetFrame();
   Editor& editor = frame->GetEditor();
   // TODO(editing-dev): Filter empty InputType after spec is finalized.
   DispatchInputEventEditableContentChanged(
