@@ -679,16 +679,17 @@ void ParentPermissionDialogView::ShowDialogInternal() {
 
 void ParentPermissionDialogView::LoadParentEmailAddresses() {
   supervised_user::SupervisedUserService* service =
-      supervised_user::SupervisedUserServiceFactory::GetForProfile(params_->profile);
+      supervised_user::SupervisedUserServiceFactory::GetForProfile(
+          params_->profile);
 
   if (service->GetCustodian()) {
     parent_permission_email_addresses_.push_back(
-        base::UTF8ToUTF16(service->GetCustodian()->GetEmailAddress()));
+        base::UTF8ToUTF16(service->GetCustodian()->email_address()));
   }
 
   if (service->GetSecondCustodian()) {
     parent_permission_email_addresses_.push_back(
-        base::UTF8ToUTF16(service->GetSecondCustodian()->GetEmailAddress()));
+        base::UTF8ToUTF16(service->GetSecondCustodian()->email_address()));
   }
 }
 
@@ -706,18 +707,19 @@ void ParentPermissionDialogView::CloseWithReason(
 GaiaId ParentPermissionDialogView::GetParentObfuscatedGaiaID(
     const std::u16string& parent_email) const {
   supervised_user::SupervisedUserService* service =
-      supervised_user::SupervisedUserServiceFactory::GetForProfile(params_->profile);
+      supervised_user::SupervisedUserServiceFactory::GetForProfile(
+          params_->profile);
 
-  if (service->GetCustodian() && service->GetCustodian()->GetEmailAddress() ==
+  if (service->GetCustodian() && service->GetCustodian()->email_address() ==
                                      base::UTF16ToUTF8(parent_email)) {
-    return service->GetCustodian()->GetObfuscatedGaiaId();
+    return service->GetCustodian()->obfuscated_gaia_id();
   }
 
   CHECK(service->GetSecondCustodian() &&
-        service->GetSecondCustodian()->GetEmailAddress() ==
+        service->GetSecondCustodian()->email_address() ==
             base::UTF16ToUTF8(parent_email))
       << "Tried to get obfuscated gaia id for a non-custodian email address";
-  return service->GetSecondCustodian()->GetObfuscatedGaiaId();
+  return service->GetSecondCustodian()->obfuscated_gaia_id();
 }
 
 void ParentPermissionDialogView::StartReauthAccessTokenFetch(

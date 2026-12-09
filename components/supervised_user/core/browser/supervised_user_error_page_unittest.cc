@@ -13,7 +13,7 @@
 #include "build/build_config.h"
 #include "components/grit/components_resources.h"
 #include "components/strings/grit/components_strings.h"
-#include "components/supervised_user/core/browser/supervised_user_service.h"
+#include "components/supervised_user/core/browser/custodian.h"
 #include "components/supervised_user/core/browser/supervised_user_utils.h"
 #include "components/supervised_user/core/common/features.h"
 #include "testing/gmock/include/gmock/gmock.h"
@@ -68,20 +68,20 @@ class SupervisedUserErrorPageTest_BuildHtml
     // The custodian info will also be available for the V3 interstitial
     // page but it will not be immediately visible.
     EXPECT_THAT(html_error_page_,
-                testing::HasSubstr(GetParam().custodian->GetProfileImageUrl()));
+                testing::HasSubstr(GetParam().custodian->profile_image_url()));
     EXPECT_THAT(html_error_page_,
-                testing::HasSubstr(GetParam().custodian->GetName()));
+                testing::HasSubstr(GetParam().custodian->name()));
     EXPECT_THAT(html_error_page_,
-                testing::HasSubstr(GetParam().custodian->GetEmailAddress()));
+                testing::HasSubstr(GetParam().custodian->email_address()));
     if (GetParam().second_custodian.has_value()) {
-      EXPECT_THAT(html_error_page_,
-                  testing::HasSubstr(
-                      GetParam().second_custodian->GetProfileImageUrl()));
-      EXPECT_THAT(html_error_page_,
-                  testing::HasSubstr(GetParam().second_custodian->GetName()));
       EXPECT_THAT(
           html_error_page_,
-          testing::HasSubstr(GetParam().second_custodian->GetEmailAddress()));
+          testing::HasSubstr(GetParam().second_custodian->profile_image_url()));
+      EXPECT_THAT(html_error_page_,
+                  testing::HasSubstr(GetParam().second_custodian->name()));
+      EXPECT_THAT(
+          html_error_page_,
+          testing::HasSubstr(GetParam().second_custodian->email_address()));
     }
   }
 

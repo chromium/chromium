@@ -5,24 +5,20 @@
 #ifndef COMPONENTS_SUPERVISED_USER_CORE_BROWSER_SUPERVISED_USER_SERVICE_H_
 #define COMPONENTS_SUPERVISED_USER_CORE_BROWSER_SUPERVISED_USER_SERVICE_H_
 
-#include <stddef.h>
-
 #include <memory>
 #include <optional>
-#include <string>
-#include <string_view>
 
 #include "base/memory/raw_ptr.h"
 #include "base/memory/raw_ref.h"
 #include "build/build_config.h"
 #include "components/keyed_service/core/keyed_service.h"
 #include "components/prefs/pref_change_registrar.h"
+#include "components/supervised_user/core/browser/custodian.h"
 #include "components/supervised_user/core/browser/device_parental_controls.h"
 #include "components/supervised_user/core/browser/remote_web_approvals_manager.h"
 #include "components/supervised_user/core/browser/supervised_user_preferences.h"
 #include "components/supervised_user/core/common/supervised_user_constants.h"
 #include "components/supervised_user/core/common/supervised_users.h"
-#include "google_apis/gaia/gaia_id.h"
 #include "services/network/public/cpp/shared_url_loader_factory.h"
 
 class PrefService;
@@ -32,33 +28,6 @@ class IdentityManager;
 }  // namespace signin
 
 namespace supervised_user {
-
-// Represents custodian data - who is responsible for managing the supervised
-// user's settings.
-class Custodian {
- public:
-  Custodian();
-  Custodian(std::string_view name,
-            std::string_view email_address,
-            std::string_view profile_image_url);
-  Custodian(std::string_view name,
-            std::string_view email_address,
-            GaiaId obfuscated_gaia_id,
-            std::string_view profile_image_url);
-  Custodian(const Custodian& other);
-  ~Custodian();
-
-  std::string GetName() const { return name_; }
-  std::string GetEmailAddress() const { return email_address_; }
-  GaiaId GetObfuscatedGaiaId() const { return obfuscated_gaia_id_; }
-  std::string GetProfileImageUrl() const { return profile_image_url_; }
-
- private:
-  std::string name_;
-  std::string email_address_;
-  GaiaId obfuscated_gaia_id_;
-  std::string profile_image_url_;
-};
 
 // Orchestrates cooperation between components of user supervision. Manages the
 // lifecycle of remote approval workflows, custodian data and incognito mode

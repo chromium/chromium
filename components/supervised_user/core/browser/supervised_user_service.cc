@@ -60,22 +60,6 @@ std::optional<Custodian> GetCustodianFromPrefs(
 }
 }  // namespace
 
-Custodian::Custodian(std::string_view name,
-                     std::string_view email_address,
-                     GaiaId obfuscated_gaia_id,
-                     std::string_view profile_image_url)
-    : name_(name),
-      email_address_(email_address),
-      obfuscated_gaia_id_(obfuscated_gaia_id),
-      profile_image_url_(profile_image_url) {}
-Custodian::Custodian(std::string_view name,
-                     std::string_view email_address,
-                     std::string_view profile_image_url)
-    : Custodian(name, email_address, GaiaId(), profile_image_url) {}
-
-Custodian::Custodian(const Custodian& other) = default;
-Custodian::~Custodian() = default;
-
 SupervisedUserService::~SupervisedUserService() {
   DCHECK(did_shutdown_);
 }

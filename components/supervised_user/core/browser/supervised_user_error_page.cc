@@ -10,12 +10,13 @@
 #include "base/notreached.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/strings/utf_string_conversions.h"
+#include "base/types/optional_ref.h"
 #include "base/values.h"
 #include "components/grit/components_resources.h"
 #include "components/security_interstitials/core/utils.h"
 #include "components/signin/public/base/avatar_icon_util.h"
 #include "components/strings/grit/components_strings.h"
-#include "components/supervised_user/core/browser/supervised_user_service.h"
+#include "components/supervised_user/core/browser/custodian.h"
 #include "components/supervised_user/core/common/features.h"
 #include "ui/base/l10n/l10n_util.h"
 #include "ui/base/resource/resource_bundle.h"
@@ -32,8 +33,9 @@ static const int kAvatarSize2x = 72;
 
 std::string BuildAvatarImageUrl(const std::string& url, int size) {
   GURL gurl(url);
-  if (!gurl.is_valid())
+  if (!gurl.is_valid()) {
     return url;
+  }
 
   GURL to_return =
       signin::GetAvatarImageURLWithOptions(gurl, size, /*no_silhouette=*/false);
@@ -87,8 +89,8 @@ std::string BuildErrorPageHtmlWithoutApprovals(const GURL& url,
 
 std::string BuildErrorPageHtmlWithApprovals(
     AllowAccessRequests allow_access_requests,
-    std::optional<Custodian> custodian,
-    std::optional<Custodian> second_custodian,
+    base::optional_ref<const Custodian> custodian,
+    base::optional_ref<const Custodian> second_custodian,
     const std::string& app_locale,
     const ErrorPageOptions& options) {
   base::DictValue load_time_data;
@@ -97,14 +99,14 @@ std::string BuildErrorPageHtmlWithApprovals(
   load_time_data.Set("allowAccessRequests", allow_access_requests.value());
 
   if (custodian.has_value()) {
-    load_time_data.Set("custodianName", custodian->GetName());
-    load_time_data.Set("custodianEmail", custodian->GetEmailAddress());
+    load_time_data.Set("custodianName", custodian->name());
+    load_time_data.Set("custodianEmail", custodian->email_address());
     load_time_data.Set(
         "avatarURL1x",
-        BuildAvatarImageUrl(custodian->GetProfileImageUrl(), kAvatarSize1x));
+        BuildAvatarImageUrl(custodian->profile_image_url(), kAvatarSize1x));
     load_time_data.Set(
         "avatarURL2x",
-        BuildAvatarImageUrl(custodian->GetProfileImageUrl(), kAvatarSize2x));
+        BuildAvatarImageUrl(custodian->profile_image_url(), kAvatarSize2x));
   } else {
     // empty custodianName denotes no custodian, see:
     // components/supervised_user/core/browser/resources/supervised_user_block_interstitial_v3.js
@@ -112,16 +114,16 @@ std::string BuildErrorPageHtmlWithApprovals(
   }
 
   if (second_custodian.has_value()) {
-    load_time_data.Set("secondCustodianName", second_custodian->GetName());
+    load_time_data.Set("secondCustodianName", second_custodian->name());
     load_time_data.Set("secondCustodianEmail",
-                       second_custodian->GetEmailAddress());
+                       second_custodian->email_address());
     load_time_data.Set(
         "secondAvatarURL1x",
-        BuildAvatarImageUrl(second_custodian->GetProfileImageUrl(),
+        BuildAvatarImageUrl(second_custodian->profile_image_url(),
                             kAvatarSize1x));
     load_time_data.Set(
         "secondAvatarURL2x",
-        BuildAvatarImageUrl(second_custodian->GetProfileImageUrl(),
+        BuildAvatarImageUrl(second_custodian->profile_image_url(),
                             kAvatarSize2x));
   } else {
     // empty secondCustodianName denotes no second custodian, see:

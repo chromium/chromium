@@ -88,6 +88,8 @@ static_library("browser") {
   sources = [
     "child_account_service.cc",
     "child_account_service.h",
+    "custodian.cc",
+    "custodian.h",
     "device_parental_controls_url_filter.cc",
     "device_parental_controls_url_filter.h",
     "family_link_settings_data_type_controller.cc",
