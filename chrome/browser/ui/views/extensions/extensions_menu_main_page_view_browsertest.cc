@@ -14,6 +14,7 @@
 #include "chrome/browser/extensions/chrome_test_extension_loader.h"
 #include "chrome/browser/extensions/commands/command_service.h"
 #include "chrome/browser/extensions/extension_action_runner.h"
+#include "chrome/browser/extensions/extension_management_test_util.h"
 #include "chrome/browser/extensions/extension_service.h"
 #include "chrome/browser/extensions/extension_ui_util.h"
 #include "chrome/browser/ui/color/chrome_color_id.h"
@@ -31,10 +32,12 @@
 #include "chrome/common/chrome_features.h"
 #include "chrome/grit/generated_resources.h"
 #include "chrome/test/base/ui_test_utils.h"
+#include "components/crx_file/id_util.h"
+#include "components/policy/core/browser/browser_policy_connector.h"
+#include "components/policy/core/common/mock_configuration_policy_provider.h"
 #include "components/strings/grit/components_strings.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/test/browser_test.h"
-#include "extensions/browser/extension_util.h"
 #include "extensions/browser/host_access_request_helper.h"
 #include "extensions/browser/permissions/active_tab_permission_granter.h"
 #include "extensions/browser/permissions/scripting_permissions_modifier.h"
@@ -132,8 +135,12 @@ class ExtensionsMenuMainPageViewBrowserTest
   }
 
   // ExtensionsToolbarBrowserTest:
+  void SetUpInProcessBrowserTestFixture() override;
   void SetUpCommandLine(base::CommandLine* command_line) override;
   void TearDownOnMainThread() override;
+
+ protected:
+  testing::NiceMock<policy::MockConfigurationPolicyProvider> policy_provider_;
 
  private:
   base::test::ScopedFeatureList scoped_feature_list_;
@@ -239,6 +246,16 @@ views::Button* ExtensionsMenuMainPageViewBrowserTest::GetBackButton() {
       ->GetUniqueViewAs<views::Button>(
           ExtensionsMenuMainPageView::kBackButtonElementId,
           views::ElementTrackerViews::GetContextForWidget(widget));
+}
+
+void ExtensionsMenuMainPageViewBrowserTest::SetUpInProcessBrowserTestFixture() {
+  ExtensionsToolbarBrowserTest::SetUpInProcessBrowserTestFixture();
+  policy_provider_.SetDefaultReturns(
+      /*is_initialization_complete_return=*/true,
+      /*is_first_policy_load_complete_return=*/true);
+  policy_provider_.SetAutoRefresh();
+  policy::BrowserPolicyConnector::SetPolicyProviderForTesting(
+      &policy_provider_);
 }
 
 void ExtensionsMenuMainPageViewBrowserTest::SetUpCommandLine(
@@ -652,14 +669,10 @@ IN_PROC_BROWSER_TEST_F(ExtensionsMenuMainPageViewBrowserTest,
       InstallExtensionWithHostPermissions("Extension", {"<all_urls>"});
 
   // Set up policy-blocked host pattern.
-  URLPattern default_policy_blocked_pattern =
-      URLPattern(URLPattern::SCHEME_ALL, "*://*.policy-blocked.com/*");
-  extensions::URLPatternSet default_allowed_hosts;
-  extensions::URLPatternSet default_blocked_hosts;
-  default_blocked_hosts.AddPattern(default_policy_blocked_pattern);
-  extensions::PermissionsData::SetDefaultPolicyHostRestrictions(
-      extensions::util::GetBrowserContextId(browser()->GetProfile()),
-      default_blocked_hosts, default_allowed_hosts);
+  {
+    extensions::ExtensionManagementPolicyUpdater pref(&policy_provider_);
+    pref.AddPolicyBlockedHost("*", "*://*.policy-blocked.com");
+  }
 
   const GURL policy_blocked_url("https://www.policy-blocked.com");
   NavigateAndCommit(policy_blocked_url);
@@ -1340,14 +1353,10 @@ IN_PROC_BROWSER_TEST_F(ExtensionsMenuMainPageViewBrowserTest,
   InstallExtensionWithPermissions("Extension: activeTab", {"activeTab"});
 
   // Add a policy-blocked site.
-  URLPattern default_policy_blocked_pattern =
-      URLPattern(URLPattern::SCHEME_ALL, "*://*.policy-blocked.com/*");
-  extensions::URLPatternSet default_allowed_hosts;
-  extensions::URLPatternSet default_blocked_hosts;
-  default_blocked_hosts.AddPattern(default_policy_blocked_pattern);
-  extensions::PermissionsData::SetDefaultPolicyHostRestrictions(
-      extensions::util::GetBrowserContextId(browser()->GetProfile()),
-      default_blocked_hosts, default_allowed_hosts);
+  {
+    extensions::ExtensionManagementPolicyUpdater pref(&policy_provider_);
+    pref.AddPolicyBlockedHost("*", "*://*.policy-blocked.com");
+  }
 
   // Navigate to the policy-blocked site.
   const GURL policy_blocked_url("https://www.policy-blocked.com");
@@ -1414,27 +1423,23 @@ IN_PROC_BROWSER_TEST_F(ExtensionsMenuMainPageViewBrowserTest,
 // informs the user that enterprise extensions still have access.
 IN_PROC_BROWSER_TEST_F(ExtensionsMenuMainPageViewBrowserTest,
                        PolicyBlockedSite_EnterpriseExtension) {
-  // Add a policy-blocked site.
-  URLPattern default_policy_blocked_pattern =
-      URLPattern(URLPattern::SCHEME_ALL, "*://*.policy-blocked.com/*");
-  extensions::URLPatternSet default_allowed_hosts;
-  extensions::URLPatternSet default_blocked_hosts;
-  default_blocked_hosts.AddPattern(default_policy_blocked_pattern);
-  extensions::PermissionsData::SetDefaultPolicyHostRestrictions(
-      extensions::util::GetBrowserContextId(browser()->GetProfile()),
-      default_blocked_hosts, default_allowed_hosts);
+  // Add a policy-blocked site and allow the enterprise extension access to it
+  // before installing the enterprise extension so the policy update does not
+  // trigger ExternalPolicyLoader to uninstall the synthetic kExternalPolicy
+  // extension.
+  constexpr char kEnterpriseExtensionName[] = "Extension: enterprise";
+  {
+    extensions::ExtensionManagementPolicyUpdater pref(&policy_provider_);
+    pref.AddPolicyBlockedHost("*", "*://*.policy-blocked.com");
+    pref.AddPolicyAllowedHost(
+        crx_file::id_util::GenerateId(kEnterpriseExtensionName),
+        "*://*.policy-blocked.com");
+  }
 
   // Install extensions requesting host permissions or activeTab.
   auto enterprise_extension =
-      InstallEnterpriseExtension("Extension: enterprise",
+      InstallEnterpriseExtension(kEnterpriseExtensionName,
                                  /*host_permissions=*/{"<all_urls>"});
-
-  // Allow enterprise extension access to policy-blocked site.
-  extensions::URLPatternSet allowed_hosts;
-  extensions::URLPatternSet blocked_hosts;
-  allowed_hosts.AddPattern(default_policy_blocked_pattern);
-  enterprise_extension->permissions_data()->SetPolicyHostRestrictions(
-      blocked_hosts, allowed_hosts);
 
   // Navigate to the policy-blocked site.
   const GURL policy_blocked_url("https://www.policy-blocked.com");
