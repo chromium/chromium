@@ -2579,7 +2579,6 @@ public class WebContentsAccessibilityTreeTest {
 
     @Test
     @SmallTest
-    @DisabledTest(message = "https://crbug.com/1286036")
     public void test_frameset() {
         performHtmlIframeTest("frameset.html");
     }
