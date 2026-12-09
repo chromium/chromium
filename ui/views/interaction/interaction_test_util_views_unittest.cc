@@ -406,6 +406,7 @@ TEST_P(InteractionTestUtilViewsTest,
       CreateComboboxModel(), false, true, EditableCombobox::kDefaultTextContext,
       EditableCombobox::kDefaultTextStyle, /* display_arrow =*/false));
   box->GetViewAccessibility().SetName(u"Editable Combobox");
+  widget_->LayoutRootViewIfNecessary();
   auto* const box_el =
       views::ElementTrackerViews::GetInstance()->GetElementForView(box, true);
   EXPECT_EQ(ui::test::ActionResult::kSucceeded,
