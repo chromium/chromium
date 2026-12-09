@@ -5,8 +5,10 @@
 #ifndef COMPONENTS_AUTOFILL_IOS_BROWSER_AUTOFILL_DRIVER_IOS_FACTORY_H_
 #define COMPONENTS_AUTOFILL_IOS_BROWSER_AUTOFILL_DRIVER_IOS_FACTORY_H_
 
+#import <cstdint>
 #import <map>
 #import <memory>
+#import <optional>
 #import <string>
 
 #import "base/memory/raw_ptr.h"
@@ -18,6 +20,7 @@
 #import "ios/web/public/web_state_observer.h"
 
 namespace web {
+class NavigationContext;
 class WebFrame;
 class WebState;
 }  // namespace web
@@ -83,6 +86,10 @@ class AutofillDriverIOSFactory final
   friend class AutofillDriverIOSFactoryTestApi;
 
   // web::WebStateObserver:
+  void DidStartNavigation(web::WebState* web_state,
+                          web::NavigationContext* navigation_context) override;
+  void DidFinishNavigation(web::WebState* web_state,
+                           web::NavigationContext* navigation_context) override;
   void WebStateDestroyed(web::WebState* web_state) override;
 
   // web::WebFramesManager::Observer:
@@ -94,6 +101,10 @@ class AutofillDriverIOSFactory final
   web::WebFramesManager& GetWebFramesManager();
   web::WebState* web_state();
 
+  // Returns whether the most recently started cross-document navigation of the
+  // main frame has not finished yet.
+  bool IsCrossDocumentNavigationInProgress() const;
+
   raw_ref<AutofillClientIOS> client_;
   AutofillDriverRouter router_;
   id<AutofillDriverIOSBridge> bridge_ = nil;
@@ -101,6 +112,13 @@ class AutofillDriverIOSFactory final
   // Indicates whether WebStateDestroyed() has been fired already to prevent
   // that subsequent DriverForFrame() calls create new drivers.
   bool web_state_destroyed_ = false;
+
+  // The ID of the most recent cross-document navigation that has started but
+  // not finished. Only the most recent navigation is tracked because iOS may
+  // report the end of a replaced navigation late, or not at all. If iOS drops
+  // the most recent navigation without reporting its end, this stays set until
+  // a later cross-document navigation finishes.
+  std::optional<int64_t> pending_cross_document_navigation_id_;
 
   // Owns the drivers. Drivers are created lazily in DriverForFrame() and
   // destroyed in WebFrameBecameUnavailable(). An entry with a null driver

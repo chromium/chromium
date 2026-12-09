@@ -13,6 +13,7 @@
 #import "components/autofill/ios/browser/autofill_client_ios.h"
 #import "components/autofill/ios/browser/autofill_driver_ios.h"
 #import "components/autofill/ios/browser/autofill_java_script_feature.h"
+#import "ios/web/public/navigation/navigation_context.h"
 #import "ios/web/public/web_state.h"
 
 namespace autofill {
@@ -63,6 +64,28 @@ AutofillDriverIOSFactory::~AutofillDriverIOSFactory() {
   }
 }
 
+void AutofillDriverIOSFactory::DidStartNavigation(
+    web::WebState* web_state,
+    web::NavigationContext* navigation_context) {
+  // Same-document navigations keep all frames.
+  if (navigation_context->IsSameDocument()) {
+    return;
+  }
+  pending_cross_document_navigation_id_ = navigation_context->GetNavigationId();
+}
+
+void AutofillDriverIOSFactory::DidFinishNavigation(
+    web::WebState* web_state,
+    web::NavigationContext* navigation_context) {
+  // A replaced navigation may finish after its replacement has started, which
+  // must not end the tracking of the replacement.
+  if (pending_cross_document_navigation_id_ !=
+      navigation_context->GetNavigationId()) {
+    return;
+  }
+  pending_cross_document_navigation_id_.reset();
+}
+
 // The AutofillClientIOS contract guarantees that WebStateDestroyed() is called
 // and that `client_` is still alive.
 void AutofillDriverIOSFactory::WebStateDestroyed(
@@ -92,6 +115,10 @@ web::WebFramesManager& AutofillDriverIOSFactory::GetWebFramesManager() {
   CHECK(web_frames_manager) << "Tests must set the WebFramesManager before "
                                "instantiating AutofillDriverIOSFactory";
   return *web_frames_manager;
+}
+
+bool AutofillDriverIOSFactory::IsCrossDocumentNavigationInProgress() const {
+  return pending_cross_document_navigation_id_.has_value();
 }
 
 void AutofillDriverIOSFactory::WebFrameBecameAvailable(

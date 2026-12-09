@@ -26,6 +26,10 @@ class AutofillDriverIOSFactoryTestApi : public AutofillDriverFactoryTestApi {
     return factory().DriverForFrame(web_frame);
   }
 
+  bool IsCrossDocumentNavigationInProgress() {
+    return factory().IsCrossDocumentNavigationInProgress();
+  }
+
  private:
   AutofillDriverIOSFactory& factory() {
     return static_cast<AutofillDriverIOSFactory&>(*factory_);

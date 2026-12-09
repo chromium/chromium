@@ -15,6 +15,7 @@
 #import "components/autofill/ios/browser/autofill_java_script_feature.h"
 #import "components/autofill/ios/browser/test_autofill_client_ios.h"
 #import "ios/web/public/test/fakes/fake_browser_state.h"
+#import "ios/web/public/test/fakes/fake_navigation_context.h"
 #import "ios/web/public/test/fakes/fake_web_frame.h"
 #import "ios/web/public/test/fakes/fake_web_frames_manager.h"
 #import "ios/web/public/test/fakes/fake_web_state.h"
@@ -146,6 +147,8 @@ class AutofillDriverIOSFactoryTest : public web::WebTest {
   }
 
   TestAutofillClientIOS& client() { return *client_; }
+
+  web::FakeWebState& web_state() { return web_state_; }
 
   MockWebFramesManagerObserver& pre_factory() { return pre_factory_; }
 
@@ -512,6 +515,91 @@ TEST_F(AutofillDriverIOSFactoryTest, GetAutofillManagerForPrimaryMainFrame) {
 
   RemoveFrame(raw_main_frame->GetFrameId());
   EXPECT_EQ(client().GetAutofillManagerForPrimaryMainFrame(), nullptr);
+}
+
+// Tests that a cross-document navigation is in progress from its start until it
+// finishes, regardless of whether it commits.
+TEST_F(AutofillDriverIOSFactoryTest, CrossDocumentNavigationInProgress) {
+  web::FakeNavigationContext aborted_navigation;
+  web::FakeNavigationContext committed_navigation;
+  committed_navigation.SetHasCommitted(true);
+  EXPECT_FALSE(test_api(factory()).IsCrossDocumentNavigationInProgress());
+
+  web_state().OnNavigationStarted(&aborted_navigation);
+  EXPECT_TRUE(test_api(factory()).IsCrossDocumentNavigationInProgress());
+  web_state().OnNavigationFinished(&aborted_navigation);
+  EXPECT_FALSE(test_api(factory()).IsCrossDocumentNavigationInProgress());
+
+  web_state().OnNavigationStarted(&committed_navigation);
+  EXPECT_TRUE(test_api(factory()).IsCrossDocumentNavigationInProgress());
+  web_state().OnNavigationFinished(&committed_navigation);
+  EXPECT_FALSE(test_api(factory()).IsCrossDocumentNavigationInProgress());
+}
+
+// Tests that a same-document navigation is not a cross-document navigation in
+// progress.
+TEST_F(AutofillDriverIOSFactoryTest, SameDocumentNavigationNotInProgress) {
+  web::FakeNavigationContext navigation;
+  navigation.SetIsSameDocument(true);
+
+  web_state().OnNavigationStarted(&navigation);
+  EXPECT_FALSE(test_api(factory()).IsCrossDocumentNavigationInProgress());
+}
+
+// Tests that a same-document navigation during a cross-document navigation does
+// not end the cross-document navigation.
+TEST_F(AutofillDriverIOSFactoryTest,
+       SameDocumentNavigationDuringCrossDocumentNavigation) {
+  web::FakeNavigationContext cross_document_navigation;
+  web::FakeNavigationContext same_document_navigation;
+  same_document_navigation.SetIsSameDocument(true);
+
+  web_state().OnNavigationStarted(&cross_document_navigation);
+  web_state().OnNavigationStarted(&same_document_navigation);
+  web_state().OnNavigationFinished(&same_document_navigation);
+  EXPECT_TRUE(test_api(factory()).IsCrossDocumentNavigationInProgress());
+
+  web_state().OnNavigationFinished(&cross_document_navigation);
+  EXPECT_FALSE(test_api(factory()).IsCrossDocumentNavigationInProgress());
+}
+
+// Tests that a cross-document navigation ends when it finishes, even if iOS
+// reports its start again as a same-document navigation before it finishes.
+TEST_F(AutofillDriverIOSFactoryTest, NavigationRestartedAsSameDocument) {
+  web::FakeNavigationContext navigation;
+
+  web_state().OnNavigationStarted(&navigation);
+  navigation.SetIsSameDocument(true);
+  web_state().OnNavigationStarted(&navigation);
+  web_state().OnNavigationFinished(&navigation);
+  EXPECT_FALSE(test_api(factory()).IsCrossDocumentNavigationInProgress());
+}
+
+// Tests that a replaced navigation that finishes after its replacement started
+// does not end the replacement.
+TEST_F(AutofillDriverIOSFactoryTest, ReplacedNavigationFinishesLate) {
+  web::FakeNavigationContext replaced_navigation;
+  web::FakeNavigationContext navigation;
+
+  web_state().OnNavigationStarted(&replaced_navigation);
+  web_state().OnNavigationStarted(&navigation);
+  web_state().OnNavigationFinished(&replaced_navigation);
+  EXPECT_TRUE(test_api(factory()).IsCrossDocumentNavigationInProgress());
+
+  web_state().OnNavigationFinished(&navigation);
+  EXPECT_FALSE(test_api(factory()).IsCrossDocumentNavigationInProgress());
+}
+
+// Tests that a replaced navigation that never finishes does not keep a
+// cross-document navigation in progress.
+TEST_F(AutofillDriverIOSFactoryTest, ReplacedNavigationNeverFinishes) {
+  web::FakeNavigationContext replaced_navigation;
+  web::FakeNavigationContext navigation;
+
+  web_state().OnNavigationStarted(&replaced_navigation);
+  web_state().OnNavigationStarted(&navigation);
+  web_state().OnNavigationFinished(&navigation);
+  EXPECT_FALSE(test_api(factory()).IsCrossDocumentNavigationInProgress());
 }
 
 }  // namespace
