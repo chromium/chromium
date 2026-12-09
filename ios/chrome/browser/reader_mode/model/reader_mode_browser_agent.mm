@@ -4,7 +4,10 @@
 
 #import "ios/chrome/browser/reader_mode/model/reader_mode_browser_agent.h"
 
+#import "base/check.h"
+#import "base/notreached.h"
 #import "base/task/single_thread_task_runner.h"
+#import "base/types/pass_key.h"
 #import "components/feature_engagement/public/event_constants.h"
 #import "components/feature_engagement/public/tracker.h"
 #import "components/strings/grit/components_strings.h"
@@ -130,6 +133,34 @@ void ReaderModeBrowserAgent::UpdateHandlersOnActiveWebState() {
 }
 
 #pragma mark - WebStateListObserver
+
+void ReaderModeBrowserAgent::WebStateListWillChange(
+    WebStateList* web_state_list,
+    const WebStateListChangeDetach& detach_change,
+    const WebStateListStatus& status) {
+  if (!detach_change.is_closing()) {
+    return;
+  }
+
+  if (!detach_change.is_user_action() && !detach_change.is_tabs_cleanup()) {
+    return;
+  }
+
+  web::WebState* web_state = detach_change.detached_web_state();
+  if (!web_state->IsRealized()) {
+    return;
+  }
+
+  ReaderModeTabHelper* tab_helper =
+      ReaderModeTabHelper::FromWebState(web_state);
+  CHECK(tab_helper);
+
+  if (web::WebState* reader_mode_web_state =
+          tab_helper->GetReaderModeWebStateForPurge(
+              base::PassKey<ReaderModeBrowserAgent>())) {
+    bridge_.ReaderModeWebStateDeleted(reader_mode_web_state);
+  }
+}
 
 void ReaderModeBrowserAgent::WebStateListDidChange(
     WebStateList* web_state_list,
@@ -257,6 +288,5 @@ void ReaderModeBrowserAgent::ReaderModeDistillationFailed(
 void ReaderModeBrowserAgent::ReaderModeTabHelperDestroyed(
     ReaderModeTabHelper* tab_helper,
     web::WebState* web_state) {
-  tab_helper->RemoveObserver(this);
-  bridge_.ReaderModeTabHelperDestroyed(web_state);
+  NOTREACHED();
 }

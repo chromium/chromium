@@ -138,16 +138,29 @@ TEST_F(TabsDependencyInstallerManagerTest, UninstallDependencies) {
   manager_->UninstallDependencies(&web_state);
 }
 
-// Tests that PurgeDependencies calls OnWebStateDeleted on installers.
+// Tests that `PurgeDependencies` uninstalls dependencies first and calls
+// `OnWebStateDeleted` on installers.
 TEST_F(TabsDependencyInstallerManagerTest, PurgeDependencies) {
   MockTabsDependencyInstaller installer;
   manager_->AddInstaller(&installer);
   web::FakeWebState web_state;
 
+  EXPECT_CALL(installer, OnWebStateInserted(&web_state));
   manager_->InstallDependencies(&web_state);
+  testing::Mock::VerifyAndClearExpectations(&installer);
 
-  EXPECT_CALL(installer, OnWebStateDeleted(&web_state));
+  {
+    testing::InSequence seq;
+    EXPECT_CALL(installer, OnWebStateRemoved(&web_state));
+    EXPECT_CALL(installer, OnWebStateDeleted(&web_state));
+  }
   manager_->PurgeDependencies(&web_state);
+  testing::Mock::VerifyAndClearExpectations(&installer);
+
+  // Subsequent uninstallation must be a no-op since `PurgeDependencies` already
+  // uninstalled the WebState.
+  EXPECT_CALL(installer, OnWebStateRemoved(&web_state)).Times(0);
+  manager_->UninstallDependencies(&web_state);
 }
 
 // Tests the case where an installer is added after dependencies have been
@@ -179,13 +192,107 @@ TEST_F(TabsDependencyInstallerManagerTest,
   manager_->UninstallDependencies(&web_state);
 }
 
-// Tests that PurgeDependencies is a no-op if InstallDependencies was not
-// called.
+// Tests that `PurgeDependencies` still calls `OnWebStateDeleted` even if
+// `InstallDependencies` was not called, without calling `OnWebStateRemoved`.
 TEST_F(TabsDependencyInstallerManagerTest, PurgeDependenciesNeverInstalled) {
   MockTabsDependencyInstaller installer;
   manager_->AddInstaller(&installer);
   web::FakeWebState web_state;
 
-  EXPECT_CALL(installer, OnWebStateDeleted(&web_state)).Times(0);
+  EXPECT_CALL(installer, OnWebStateRemoved(&web_state)).Times(0);
+  EXPECT_CALL(installer, OnWebStateDeleted(&web_state));
   manager_->PurgeDependencies(&web_state);
+}
+
+// Tests that `PurgeDependencies` calls `OnWebStateDeleted` after
+// `UninstallDependencies` has already removed the WebState, without calling
+// `OnWebStateRemoved` a second time.
+TEST_F(TabsDependencyInstallerManagerTest, PurgeDependenciesAfterUninstall) {
+  MockTabsDependencyInstaller installer;
+  manager_->AddInstaller(&installer);
+  web::FakeWebState web_state;
+
+  EXPECT_CALL(installer, OnWebStateInserted(&web_state));
+  manager_->InstallDependencies(&web_state);
+  testing::Mock::VerifyAndClearExpectations(&installer);
+
+  EXPECT_CALL(installer, OnWebStateRemoved(&web_state));
+  manager_->UninstallDependencies(&web_state);
+  testing::Mock::VerifyAndClearExpectations(&installer);
+
+  EXPECT_CALL(installer, OnWebStateRemoved(&web_state)).Times(0);
+  EXPECT_CALL(installer, OnWebStateDeleted(&web_state));
+  manager_->PurgeDependencies(&web_state);
+}
+
+// Tests that removing an installer from inside `OnWebStateRemoved` during
+// `UninstallDependencies` does not notify it a second time for the WebState
+// being uninstalled.
+TEST_F(TabsDependencyInstallerManagerTest,
+       UninstallDependenciesReentrantRemoveInstaller) {
+  testing::StrictMock<MockTabsDependencyInstaller> installer1;
+  testing::StrictMock<MockTabsDependencyInstaller> installer2;
+  manager_->AddInstaller(&installer1);
+  manager_->AddInstaller(&installer2);
+
+  web::FakeWebState web_state1;
+  web::FakeWebState web_state2;
+  EXPECT_CALL(installer1, OnWebStateInserted(&web_state1));
+  EXPECT_CALL(installer2, OnWebStateInserted(&web_state1));
+  manager_->InstallDependencies(&web_state1);
+  EXPECT_CALL(installer1, OnWebStateInserted(&web_state2));
+  EXPECT_CALL(installer2, OnWebStateInserted(&web_state2));
+  manager_->InstallDependencies(&web_state2);
+  testing::Mock::VerifyAndClearExpectations(&installer1);
+  testing::Mock::VerifyAndClearExpectations(&installer2);
+
+  EXPECT_CALL(installer1, OnWebStateRemoved(&web_state1))
+      .WillOnce(
+          [&](web::WebState*) { manager_->RemoveInstaller(&installer1); });
+  EXPECT_CALL(installer1, OnWebStateRemoved(&web_state2));
+  EXPECT_CALL(installer2, OnWebStateRemoved(&web_state1));
+  manager_->UninstallDependencies(&web_state1);
+  testing::Mock::VerifyAndClearExpectations(&installer1);
+  testing::Mock::VerifyAndClearExpectations(&installer2);
+
+  EXPECT_CALL(installer2, OnWebStateRemoved(&web_state2));
+  manager_->UninstallDependencies(&web_state2);
+}
+
+// Tests that removing an installer from inside `OnWebStateRemoved` during
+// `PurgeDependencies` does not notify it twice for removal or invoke
+// `OnWebStateDeleted` on it.
+TEST_F(TabsDependencyInstallerManagerTest,
+       PurgeDependenciesReentrantRemoveInstaller) {
+  testing::StrictMock<MockTabsDependencyInstaller> installer1;
+  testing::StrictMock<MockTabsDependencyInstaller> installer2;
+  manager_->AddInstaller(&installer1);
+  manager_->AddInstaller(&installer2);
+
+  web::FakeWebState web_state1;
+  web::FakeWebState web_state2;
+  EXPECT_CALL(installer1, OnWebStateInserted(&web_state1));
+  EXPECT_CALL(installer2, OnWebStateInserted(&web_state1));
+  manager_->InstallDependencies(&web_state1);
+  EXPECT_CALL(installer1, OnWebStateInserted(&web_state2));
+  EXPECT_CALL(installer2, OnWebStateInserted(&web_state2));
+  manager_->InstallDependencies(&web_state2);
+  testing::Mock::VerifyAndClearExpectations(&installer1);
+  testing::Mock::VerifyAndClearExpectations(&installer2);
+
+  EXPECT_CALL(installer1, OnWebStateRemoved(&web_state1))
+      .WillOnce(
+          [&](web::WebState*) { manager_->RemoveInstaller(&installer1); });
+  EXPECT_CALL(installer1, OnWebStateRemoved(&web_state2));
+  {
+    testing::InSequence seq;
+    EXPECT_CALL(installer2, OnWebStateRemoved(&web_state1));
+    EXPECT_CALL(installer2, OnWebStateDeleted(&web_state1));
+  }
+  manager_->PurgeDependencies(&web_state1);
+  testing::Mock::VerifyAndClearExpectations(&installer1);
+  testing::Mock::VerifyAndClearExpectations(&installer2);
+
+  EXPECT_CALL(installer2, OnWebStateRemoved(&web_state2));
+  manager_->UninstallDependencies(&web_state2);
 }

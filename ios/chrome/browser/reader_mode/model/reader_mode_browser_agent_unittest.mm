@@ -4,6 +4,8 @@
 
 #import "ios/chrome/browser/reader_mode/model/reader_mode_browser_agent.h"
 
+#import <initializer_list>
+
 #import "components/web_distiller/core/eligibility/reader_mode_eligibility.h"
 #import "ios/chrome/browser/reader_mode/model/reader_mode_browser_agent_delegate.h"
 #import "ios/chrome/browser/reader_mode/model/reader_mode_browser_agent_observer_bridge.h"
@@ -16,6 +18,7 @@
 #import "ios/chrome/browser/shared/public/commands/contextual_panel_entrypoint_commands.h"
 #import "ios/chrome/browser/shared/public/commands/page_side_swipe_commands.h"
 #import "ios/chrome/browser/shared/public/commands/reader_mode_chip_commands.h"
+#import "ios/chrome/browser/tabs/model/tabs_dependency_installer.h"
 #import "ios/chrome/browser/tabs/model/tabs_dependency_installer_manager.h"
 #import "ios/web/public/test/fakes/fake_web_state.h"
 #import "ios/web/public/test/web_task_environment.h"
@@ -26,6 +29,23 @@
 
 namespace {
 constexpr char kTestURL[] = "https://www.example.com";
+
+class MockReaderModeTabsDependencyInstaller : public TabsDependencyInstaller {
+ public:
+  MockReaderModeTabsDependencyInstaller() = default;
+  ~MockReaderModeTabsDependencyInstaller() override = default;
+
+  MOCK_METHOD(void,
+              OnWebStateInserted,
+              (web::WebState * web_state),
+              (override));
+  MOCK_METHOD(void, OnWebStateRemoved, (web::WebState * web_state), (override));
+  MOCK_METHOD(void, OnWebStateDeleted, (web::WebState * web_state), (override));
+  MOCK_METHOD(void,
+              OnActiveWebStateChanged,
+              (web::WebState * old_active, web::WebState* new_active),
+              (override));
+};
 }  // namespace
 
 // Test suite for ReaderModeBrowserAgent.
@@ -112,6 +132,42 @@ class ReaderModeBrowserAgentTest : public ReaderModeTest {
     bool success = WaitForAvailableReaderModeContentInWebState(
         GetWebStateList()->GetWebStateAt(index));
     DCHECK(success);
+  }
+
+  // Returns the Reader mode WebState for the tab at `index`.
+  web::WebState* GetReaderModeWebStateAt(int index) {
+    return ReaderModeTabHelper::FromWebState(
+               GetWebStateList()->GetWebStateAt(index))
+        ->GetReaderModeWebState();
+  }
+
+  // Registers `installer` with the browser's `TabsDependencyInstallerManager`
+  // and verifies initial installation for the fixture's active Reader mode
+  // WebStates (tabs 1 and 3).
+  void AddReaderModeDependencyInstaller(
+      MockReaderModeTabsDependencyInstaller& installer) {
+    web::WebState* reader_mode_web_state_1 = GetReaderModeWebStateAt(1);
+    web::WebState* reader_mode_web_state_3 = GetReaderModeWebStateAt(3);
+    ASSERT_TRUE(reader_mode_web_state_1);
+    ASSERT_TRUE(reader_mode_web_state_3);
+    EXPECT_CALL(installer, OnWebStateInserted(reader_mode_web_state_1));
+    EXPECT_CALL(installer, OnWebStateInserted(reader_mode_web_state_3));
+    TabsDependencyInstallerManager::FromBrowser(test_browser_.get())
+        ->AddInstaller(&installer);
+    testing::Mock::VerifyAndClearExpectations(&installer);
+  }
+
+  // Unregisters `installer` from the browser's
+  // `TabsDependencyInstallerManager`, expecting `OnWebStateRemoved` for each
+  // WebState in `remaining_web_states`.
+  void RemoveReaderModeDependencyInstaller(
+      MockReaderModeTabsDependencyInstaller& installer,
+      std::initializer_list<web::WebState*> remaining_web_states) {
+    for (web::WebState* web_state : remaining_web_states) {
+      EXPECT_CALL(installer, OnWebStateRemoved(web_state));
+    }
+    TabsDependencyInstallerManager::FromBrowser(test_browser_.get())
+        ->RemoveInstaller(&installer);
   }
 
  protected:
@@ -250,4 +306,224 @@ TEST_F(ReaderModeBrowserAgentTest, ObserverBridgeNotifications) {
                                didHideModeContent:YES]);
   DisableReaderMode(GetActiveWebState());
   EXPECT_OCMOCK_VERIFY(observer_mock);
+}
+
+// Tests that closing a tab with active Reader mode by user action uninstalls
+// and purges the Reader mode WebState dependencies.
+TEST_F(ReaderModeBrowserAgentTest, PurgesReaderModeDependenciesOnUserClose) {
+  web::WebState* reader_mode_web_state_1 = GetReaderModeWebStateAt(1);
+  web::WebState* reader_mode_web_state_3 = GetReaderModeWebStateAt(3);
+
+  testing::StrictMock<MockReaderModeTabsDependencyInstaller> installer;
+  AddReaderModeDependencyInstaller(installer);
+
+  {
+    testing::InSequence seq;
+    EXPECT_CALL(installer, OnWebStateRemoved(reader_mode_web_state_1));
+    EXPECT_CALL(installer, OnWebStateDeleted(reader_mode_web_state_1));
+  }
+  GetWebStateList()->CloseWebStateAt(1,
+                                     WebStateList::ClosingReason::kUserAction);
+  testing::Mock::VerifyAndClearExpectations(&installer);
+
+  RemoveReaderModeDependencyInstaller(installer, {reader_mode_web_state_3});
+}
+
+// Tests that closing a tab with active Reader mode via tabs cleanup uninstalls
+// and purges the Reader mode WebState dependencies.
+TEST_F(ReaderModeBrowserAgentTest, PurgesReaderModeDependenciesOnTabsCleanup) {
+  web::WebState* reader_mode_web_state_1 = GetReaderModeWebStateAt(1);
+  web::WebState* reader_mode_web_state_3 = GetReaderModeWebStateAt(3);
+
+  testing::StrictMock<MockReaderModeTabsDependencyInstaller> installer;
+  AddReaderModeDependencyInstaller(installer);
+
+  {
+    testing::InSequence seq;
+    EXPECT_CALL(installer, OnWebStateRemoved(reader_mode_web_state_1));
+    EXPECT_CALL(installer, OnWebStateDeleted(reader_mode_web_state_1));
+  }
+  GetWebStateList()->CloseWebStateAt(1,
+                                     WebStateList::ClosingReason::kTabsCleanup);
+  testing::Mock::VerifyAndClearExpectations(&installer);
+
+  RemoveReaderModeDependencyInstaller(installer, {reader_mode_web_state_3});
+}
+
+// Tests that closing the active tab with Reader mode by user action purges
+// Reader mode dependencies and hides Reader mode UI.
+TEST_F(ReaderModeBrowserAgentTest,
+       PurgesReaderModeDependenciesOnActiveTabUserClose) {
+  OCMExpect([delegate_ readerModeBrowserAgent:GetReaderModeBrowserAgent()
+                          showContentAnimated:NO]);
+  OCMExpect([fake_reader_mode_chip_handler_ showReaderModeChip]);
+  OCMExpect([contextual_panel_entrypoint_handler_
+      cancelContextualPanelEntrypointLoudMoment]);
+  ActivateWebStateWithReaderModeAt(1);
+  EXPECT_OCMOCK_VERIFY(delegate_);
+  EXPECT_OCMOCK_VERIFY(fake_reader_mode_chip_handler_);
+  EXPECT_OCMOCK_VERIFY(contextual_panel_entrypoint_handler_);
+
+  web::WebState* reader_mode_web_state_1 = GetReaderModeWebStateAt(1);
+  web::WebState* reader_mode_web_state_3 = GetReaderModeWebStateAt(3);
+
+  testing::StrictMock<MockReaderModeTabsDependencyInstaller> installer;
+  AddReaderModeDependencyInstaller(installer);
+
+  OCMExpect([delegate_ readerModeBrowserAgent:GetReaderModeBrowserAgent()
+                          hideContentAnimated:NO]);
+  OCMExpect([fake_reader_mode_chip_handler_ hideReaderModeChip]);
+  {
+    testing::InSequence seq;
+    EXPECT_CALL(installer, OnWebStateRemoved(reader_mode_web_state_1));
+    EXPECT_CALL(installer, OnWebStateDeleted(reader_mode_web_state_1));
+  }
+  GetWebStateList()->CloseWebStateAt(1,
+                                     WebStateList::ClosingReason::kUserAction);
+  testing::Mock::VerifyAndClearExpectations(&installer);
+  EXPECT_OCMOCK_VERIFY(delegate_);
+  EXPECT_OCMOCK_VERIFY(fake_reader_mode_chip_handler_);
+
+  RemoveReaderModeDependencyInstaller(installer, {reader_mode_web_state_3});
+}
+
+// Tests that closing a tab by user action still purges its Reader mode WebState
+// dependencies even after Reader mode was previously deactivated in that tab.
+TEST_F(ReaderModeBrowserAgentTest,
+       PurgesReaderModeDependenciesAfterDeactivationOnUserClose) {
+  web::WebState* host_web_state_1 = GetWebStateList()->GetWebStateAt(1);
+  web::WebState* reader_mode_web_state_1 = GetReaderModeWebStateAt(1);
+  web::WebState* reader_mode_web_state_3 = GetReaderModeWebStateAt(3);
+
+  testing::StrictMock<MockReaderModeTabsDependencyInstaller> installer;
+  AddReaderModeDependencyInstaller(installer);
+
+  EXPECT_CALL(installer, OnWebStateRemoved(reader_mode_web_state_1));
+  DisableReaderMode(host_web_state_1);
+  EXPECT_EQ(nullptr, GetReaderModeWebStateAt(1));
+  testing::Mock::VerifyAndClearExpectations(&installer);
+
+  EXPECT_CALL(installer, OnWebStateDeleted(reader_mode_web_state_1));
+  GetWebStateList()->CloseWebStateAt(1,
+                                     WebStateList::ClosingReason::kUserAction);
+  testing::Mock::VerifyAndClearExpectations(&installer);
+
+  RemoveReaderModeDependencyInstaller(installer, {reader_mode_web_state_3});
+}
+
+// Tests that detaching a tab or closing it with default reason uninstalls
+// Reader mode dependencies without purging persisted data.
+TEST_F(ReaderModeBrowserAgentTest,
+       DoesNotPurgeReaderModeDependenciesOnDefaultCloseOrDetach) {
+  web::WebState* reader_mode_web_state_1 = GetReaderModeWebStateAt(1);
+  web::WebState* reader_mode_web_state_3 = GetReaderModeWebStateAt(3);
+
+  testing::StrictMock<MockReaderModeTabsDependencyInstaller> installer;
+  AddReaderModeDependencyInstaller(installer);
+
+  EXPECT_CALL(installer, OnWebStateRemoved(reader_mode_web_state_1));
+  GetWebStateList()->CloseWebStateAt(1, WebStateList::ClosingReason::kDefault);
+  testing::Mock::VerifyAndClearExpectations(&installer);
+
+  EXPECT_CALL(installer, OnWebStateRemoved(reader_mode_web_state_3));
+  std::unique_ptr<web::WebState> detached =
+      GetWebStateList()->DetachWebStateAt(2);
+  ASSERT_TRUE(detached);
+  testing::Mock::VerifyAndClearExpectations(&installer);
+
+  RemoveReaderModeDependencyInstaller(installer, {});
+}
+
+// Tests that closing a tab that never activated Reader mode does not notify
+// dependency installers.
+TEST_F(ReaderModeBrowserAgentTest,
+       DoesNotPurgeWhenClosingTabWithoutReaderMode) {
+  web::WebState* reader_mode_web_state_1 = GetReaderModeWebStateAt(1);
+  web::WebState* reader_mode_web_state_3 = GetReaderModeWebStateAt(3);
+
+  testing::StrictMock<MockReaderModeTabsDependencyInstaller> installer;
+  AddReaderModeDependencyInstaller(installer);
+
+  GetWebStateList()->CloseWebStateAt(2,
+                                     WebStateList::ClosingReason::kUserAction);
+  testing::Mock::VerifyAndClearExpectations(&installer);
+
+  RemoveReaderModeDependencyInstaller(
+      installer, {reader_mode_web_state_1, reader_mode_web_state_3});
+}
+
+// Tests that closing an unrealized tab by user action does not crash or notify
+// dependency installers.
+TEST_F(ReaderModeBrowserAgentTest, ClosingUnrealizedTabDoesNotPurge) {
+  auto unrealized_web_state = std::make_unique<web::FakeWebState>();
+  unrealized_web_state->SetIsRealized(false);
+  const int index =
+      GetWebStateList()->InsertWebState(std::move(unrealized_web_state));
+
+  web::WebState* reader_mode_web_state_1 = GetReaderModeWebStateAt(1);
+  web::WebState* reader_mode_web_state_3 = GetReaderModeWebStateAt(3);
+
+  testing::StrictMock<MockReaderModeTabsDependencyInstaller> installer;
+  AddReaderModeDependencyInstaller(installer);
+
+  GetWebStateList()->CloseWebStateAt(index,
+                                     WebStateList::ClosingReason::kUserAction);
+  testing::Mock::VerifyAndClearExpectations(&installer);
+
+  RemoveReaderModeDependencyInstaller(
+      installer, {reader_mode_web_state_1, reader_mode_web_state_3});
+}
+
+// Tests that an installer registered via `StartObserving` (the production path
+// used by `PersistTabContextBrowserAgent` and `SnapshotBrowserAgent`) receives
+// deletion callbacks for both active and previously deactivated Reader mode
+// WebStates on permanent tab close.
+TEST_F(ReaderModeBrowserAgentTest,
+       PurgesReaderModeDependenciesViaStartObserving) {
+  web::WebState* host_web_state_0 = GetWebStateList()->GetWebStateAt(0);
+  web::WebState* host_web_state_1 = GetWebStateList()->GetWebStateAt(1);
+  web::WebState* host_web_state_2 = GetWebStateList()->GetWebStateAt(2);
+  web::WebState* host_web_state_3 = GetWebStateList()->GetWebStateAt(3);
+  web::WebState* reader_mode_web_state_1 = GetReaderModeWebStateAt(1);
+  web::WebState* reader_mode_web_state_3 = GetReaderModeWebStateAt(3);
+  ASSERT_TRUE(reader_mode_web_state_1);
+  ASSERT_TRUE(reader_mode_web_state_3);
+
+  testing::StrictMock<MockReaderModeTabsDependencyInstaller> installer;
+  EXPECT_CALL(installer, OnWebStateInserted(host_web_state_0));
+  EXPECT_CALL(installer, OnWebStateInserted(host_web_state_1));
+  EXPECT_CALL(installer, OnWebStateInserted(host_web_state_2));
+  EXPECT_CALL(installer, OnWebStateInserted(host_web_state_3));
+  EXPECT_CALL(installer, OnWebStateInserted(reader_mode_web_state_1));
+  EXPECT_CALL(installer, OnWebStateInserted(reader_mode_web_state_3));
+  installer.StartObserving(test_browser_.get());
+  testing::Mock::VerifyAndClearExpectations(&installer);
+
+  {
+    testing::Sequence reader_mode_seq;
+    EXPECT_CALL(installer, OnWebStateRemoved(reader_mode_web_state_1))
+        .InSequence(reader_mode_seq);
+    EXPECT_CALL(installer, OnWebStateDeleted(reader_mode_web_state_1))
+        .InSequence(reader_mode_seq);
+    EXPECT_CALL(installer, OnWebStateDeleted(host_web_state_1));
+    EXPECT_CALL(installer, OnWebStateRemoved(host_web_state_1));
+  }
+  GetWebStateList()->CloseWebStateAt(1,
+                                     WebStateList::ClosingReason::kUserAction);
+  testing::Mock::VerifyAndClearExpectations(&installer);
+
+  EXPECT_CALL(installer, OnWebStateRemoved(reader_mode_web_state_3));
+  DisableReaderMode(host_web_state_3);
+  testing::Mock::VerifyAndClearExpectations(&installer);
+
+  EXPECT_CALL(installer, OnWebStateDeleted(reader_mode_web_state_3));
+  EXPECT_CALL(installer, OnWebStateDeleted(host_web_state_3));
+  EXPECT_CALL(installer, OnWebStateRemoved(host_web_state_3));
+  GetWebStateList()->CloseWebStateAt(2,
+                                     WebStateList::ClosingReason::kUserAction);
+  testing::Mock::VerifyAndClearExpectations(&installer);
+
+  EXPECT_CALL(installer, OnWebStateRemoved(host_web_state_0));
+  EXPECT_CALL(installer, OnWebStateRemoved(host_web_state_2));
+  installer.StopObserving();
 }

@@ -41,6 +41,7 @@ void TabsDependencyInstallerManager::RemoveInstaller(
 
 void TabsDependencyInstallerManager::InstallDependencies(
     web::WebState* web_state) {
+  CHECK(web_state);
   if (std::ranges::contains(installed_web_states_, web_state)) {
     return;
   }
@@ -52,22 +53,20 @@ void TabsDependencyInstallerManager::InstallDependencies(
 
 void TabsDependencyInstallerManager::UninstallDependencies(
     web::WebState* web_state) {
-  if (!std::ranges::contains(installed_web_states_, web_state)) {
+  CHECK(web_state);
+  if (!std::erase(installed_web_states_, web_state)) {
     return;
   }
   for (TabsDependencyInstaller& installer : installers_) {
     installer.OnWebStateRemoved(web_state);
   }
-  std::erase(installed_web_states_, web_state);
 }
 
 void TabsDependencyInstallerManager::PurgeDependencies(
     web::WebState* web_state) {
-  if (!std::ranges::contains(installed_web_states_, web_state)) {
-    return;
-  }
+  CHECK(web_state);
+  UninstallDependencies(web_state);
   for (TabsDependencyInstaller& installer : installers_) {
     installer.OnWebStateDeleted(web_state);
   }
-  std::erase(installed_web_states_, web_state);
 }

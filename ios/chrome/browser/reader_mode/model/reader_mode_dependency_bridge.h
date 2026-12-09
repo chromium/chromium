@@ -17,10 +17,11 @@ class ReaderModeDependencyBridge {
   ReaderModeDependencyBridge(Browser* browser);
   ~ReaderModeDependencyBridge();
 
-  // ReaderModeTabHelper::Observer implementation:
+  // Forwards Reader mode WebState lifecycle events to
+  // `TabsDependencyInstallerManager`.
   void ReaderModeWebStateDidLoadContent(web::WebState* web_state);
   void ReaderModeWebStateWillBecomeUnavailable(web::WebState* web_state);
-  void ReaderModeTabHelperDestroyed(web::WebState* web_state);
+  void ReaderModeWebStateDeleted(web::WebState* web_state);
 
  private:
   raw_ptr<Browser> browser_;

@@ -205,6 +205,11 @@ web::WebState* ReaderModeTabHelper::GetReaderModeWebState() {
   return reader_mode_web_state_.get();
 }
 
+web::WebState* ReaderModeTabHelper::GetReaderModeWebStateForPurge(
+    base::PassKey<ReaderModeBrowserAgent>) {
+  return reader_mode_web_state_.get();
+}
+
 bool ReaderModeTabHelper::CurrentPageIsEligibleForReaderMode() const {
   return eligibility_decider_.CurrentPageIsEligibleForReaderMode();
 }

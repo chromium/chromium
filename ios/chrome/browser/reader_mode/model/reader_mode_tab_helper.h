@@ -11,6 +11,7 @@
 #import "base/observer_list.h"
 #import "base/scoped_observation.h"
 #import "base/timer/timer.h"
+#import "base/types/pass_key.h"
 #import "components/web_distiller/core/eligibility/reader_mode_eligibility.h"
 #import "ios/chrome/browser/reader_mode/model/constants.h"
 #import "ios/chrome/browser/reader_mode/model/reader_mode_content_delegate.h"
@@ -23,6 +24,7 @@
 #import "ios/web/public/web_state_user_data.h"
 
 @protocol ReaderModeCommands;
+class ReaderModeBrowserAgent;
 
 // Observes changes to the web state to perform reader mode operations.
 class ReaderModeTabHelper : public web::WebStateObserver,
@@ -78,6 +80,12 @@ class ReaderModeTabHelper : public web::WebStateObserver,
   // Returns the Reader mode content WebState if it is available. This can be
   // null if Reader mode is active, or non-null while Reader mode is inactive.
   web::WebState* GetReaderModeWebState();
+
+  // Returns the Reader mode content WebState if it has been created, even when
+  // Reader mode is currently inactive, so its dependencies can be purged when
+  // the host tab is permanently closed.
+  web::WebState* GetReaderModeWebStateForPurge(
+      base::PassKey<ReaderModeBrowserAgent>);
 
   // Returns whether the current page should be considered for Reader Mode.
   bool CurrentPageIsEligibleForReaderMode() const;

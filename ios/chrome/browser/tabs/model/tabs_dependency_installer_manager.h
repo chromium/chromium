@@ -43,7 +43,10 @@ class TabsDependencyInstallerManager
   // Uninstall dependencies for all observed tabs dependency installers.
   void UninstallDependencies(web::WebState* web_state);
 
-  // Remove dependencies for all observed tabs dependency installers.
+  // Uninstalls dependencies (if still installed) and notifies all observed
+  // tabs dependency installers that `web_state` is being deleted, even if
+  // `InstallDependencies` was not called or dependencies were already
+  // uninstalled.
   void PurgeDependencies(web::WebState* web_state);
 
  private:

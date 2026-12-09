@@ -75,15 +75,42 @@ TEST_F(ReaderModeDependencyBridgeTest, WebStateWillBecomeUnavailable) {
   bridge_->ReaderModeWebStateWillBecomeUnavailable(&web_state);
 }
 
-// Tests that ReaderModeTabHelperDestroyed calls PurgeDependencies.
-TEST_F(ReaderModeDependencyBridgeTest, TabHelperDestroyed) {
+// Tests that `ReaderModeWebStateDeleted` calls `PurgeDependencies`,
+// uninstalling first if dependencies are still installed.
+TEST_F(ReaderModeDependencyBridgeTest, WebStateDeleted) {
   MockTabsDependencyInstaller installer;
   manager_->AddInstaller(&installer);
   web::FakeWebState web_state;
 
   // First, install dependencies.
+  EXPECT_CALL(installer, OnWebStateInserted(&web_state));
   bridge_->ReaderModeWebStateDidLoadContent(&web_state);
+  testing::Mock::VerifyAndClearExpectations(&installer);
 
+  {
+    testing::InSequence seq;
+    EXPECT_CALL(installer, OnWebStateRemoved(&web_state));
+    EXPECT_CALL(installer, OnWebStateDeleted(&web_state));
+  }
+  bridge_->ReaderModeWebStateDeleted(&web_state);
+}
+
+// Tests that `ReaderModeWebStateDeleted` still purges dependencies after
+// `ReaderModeWebStateWillBecomeUnavailable` has already uninstalled them.
+TEST_F(ReaderModeDependencyBridgeTest, WebStateDeletedAfterUnavailable) {
+  MockTabsDependencyInstaller installer;
+  manager_->AddInstaller(&installer);
+  web::FakeWebState web_state;
+
+  EXPECT_CALL(installer, OnWebStateInserted(&web_state));
+  bridge_->ReaderModeWebStateDidLoadContent(&web_state);
+  testing::Mock::VerifyAndClearExpectations(&installer);
+
+  EXPECT_CALL(installer, OnWebStateRemoved(&web_state));
+  bridge_->ReaderModeWebStateWillBecomeUnavailable(&web_state);
+  testing::Mock::VerifyAndClearExpectations(&installer);
+
+  EXPECT_CALL(installer, OnWebStateRemoved(&web_state)).Times(0);
   EXPECT_CALL(installer, OnWebStateDeleted(&web_state));
-  bridge_->ReaderModeTabHelperDestroyed(&web_state);
+  bridge_->ReaderModeWebStateDeleted(&web_state);
 }
