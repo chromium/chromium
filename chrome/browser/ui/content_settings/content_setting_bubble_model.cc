@@ -997,11 +997,15 @@ void ContentSettingPopupBubbleModel::OnListItemClicked(int index,
   if (!helper) {
     return;
   }
-  helper->ShowBlockedPopup(item_id_from_item_index(index),
-                           ui::DispositionFromEventFlags(event.flags()));
+  const int32_t item_id = item_id_from_item_index(index);
+  const ui::mojom::WindowOpenDisposition disposition =
+      ui::DispositionFromEventFlags(event.flags());
   RemoveListItem(index);
   content_settings::RecordPopupsAction(
       content_settings::POPUPS_ACTION_CLICKED_LIST_ITEM_CLICKED);
+  helper->ShowBlockedPopup(item_id, disposition);
+  // `ShowBlockedPopup()` may synchronously close the bubble and destroy `this`.
+  // Do not add any more code here!
 }
 
 void ContentSettingPopupBubbleModel::CommitChanges() {

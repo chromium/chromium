@@ -12,6 +12,7 @@
 #include "base/command_line.h"
 #include "base/functional/callback.h"
 #include "base/strings/utf_string_conversions.h"
+#include "base/test/bind.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/metrics/user_action_tester.h"
 #include "base/test/scoped_feature_list.h"
@@ -38,6 +39,7 @@
 #include "chrome/test/base/testing_profile.h"
 #include "components/blocked_content/popup_blocker.h"
 #include "components/blocked_content/popup_blocker_tab_helper.h"
+#include "components/blocked_content/popup_navigation_delegate.h"
 #include "components/content_settings/browser/page_specific_content_settings.h"
 #include "components/content_settings/core/browser/cookie_settings.h"
 #include "components/content_settings/core/browser/host_content_settings_map.h"
@@ -72,6 +74,8 @@
 #include "ui/base/l10n/l10n_util.h"
 #include "ui/base/mojom/window_open_disposition.mojom-shared.h"
 #include "ui/base/unowned_user_data/unowned_user_data_host.h"
+#include "ui/events/event.h"
+#include "ui/events/event_utils.h"
 
 #if !BUILDFLAG(IS_ANDROID)
 #include "base/test/gmock_expected_support.h"
@@ -1520,6 +1524,95 @@ TEST_F(ContentSettingBubbleModelTest, PopupBubbleModelListItemsSpoofing) {
   // security.
   EXPECT_EQ(std::u16string::npos, title.find(u"google.com"));
   EXPECT_NE(std::u16string::npos, title.find(u"evil.com"));
+}
+
+// Regression test for https://crbug.com/593950720: clicking a blocked popup
+// item in the bubble may synchronously navigate or close the tab, destroying
+// the bubble model during `ShowBlockedPopup()`. Ensure the list item is removed
+// beforehand and `this` is not accessed afterwards.
+TEST_F(ContentSettingBubbleModelTest,
+       PopupBubbleModelOnListItemClickedDestroysModel) {
+  class CallbackPopupNavigationDelegate
+      : public blocked_content::PopupNavigationDelegate {
+   public:
+    CallbackPopupNavigationDelegate(GURL url, base::OnceClosure on_navigate)
+        : url_(std::move(url)), on_navigate_(std::move(on_navigate)) {}
+
+    content::RenderFrameHost* GetOpener() override { return nullptr; }
+    bool GetOriginalUserGesture() override { return false; }
+    GURL GetURL() override { return url_; }
+    NavigateResult NavigateWithGesture(
+        const blink::mojom::WindowFeatures& window_features,
+        std::optional<ui::mojom::WindowOpenDisposition> updated_disposition)
+        override {
+      std::move(on_navigate_).Run();
+      return NavigateResult{};
+    }
+    void OnPopupBlocked(content::WebContents* web_contents,
+                        int total_popups_blocked_on_page) override {}
+
+   private:
+    GURL url_;
+    base::OnceClosure on_navigate_;
+  };
+
+  class RecordingOwner : public ContentSettingBubbleModel::Owner {
+   public:
+    int GetSelectedRadioOption() override { return 0; }
+    void OnListItemRemovedAt(int index) override {
+      removed_indices_.push_back(index);
+    }
+    const std::vector<int>& removed_indices() const { return removed_indices_; }
+
+   private:
+    std::vector<int> removed_indices_;
+  };
+
+  const GURL url("https://www.example.test/");
+  WebContentsTester::For(web_contents())->NavigateAndCommit(url);
+
+  ui::UnownedUserDataHost user_data_host;
+  tabs::MockTabInterface tab;
+  ON_CALL(tab, GetUnownedUserDataHost())
+      .WillByDefault(::testing::ReturnRef(user_data_host));
+  tabs::TabLookupFromWebContents::CreateForWebContents(web_contents(), &tab);
+  blocked_content::PopupBlockerTabHelper popup_blocker_tab_helper(
+      tab, web_contents());
+
+  std::unique_ptr<ContentSettingBubbleModel> content_setting_bubble_model;
+  RecordingOwner owner;
+  bool navigated = false;
+  popup_blocker_tab_helper.AddBlockedPopup(
+      std::make_unique<CallbackPopupNavigationDelegate>(
+          GURL("https://popup.example.test/"), base::BindLambdaForTesting([&] {
+            navigated = true;
+            ASSERT_TRUE(content_setting_bubble_model);
+            EXPECT_TRUE(content_setting_bubble_model->bubble_content()
+                            .list_items.empty());
+            EXPECT_THAT(owner.removed_indices(), testing::ElementsAre(0));
+            // Simulate `ShowBlockedPopup()` synchronously closing the bubble
+            // and destroying the model.
+            content_setting_bubble_model.reset();
+          })),
+      blink::mojom::WindowFeatures(),
+      blocked_content::PopupBlockType::kNoGesture);
+
+  content_setting_bubble_model =
+      ContentSettingBubbleModel::CreateContentSettingBubbleModel(
+          nullptr, page(), ContentSettingsType::POPUPS);
+  content_setting_bubble_model->set_owner(&owner);
+  ASSERT_EQ(1U,
+            content_setting_bubble_model->bubble_content().list_items.size());
+
+  ui::MouseEvent click_event(ui::EventType::kMousePressed, gfx::Point(),
+                             gfx::Point(), ui::EventTimeForNow(),
+                             ui::EF_LEFT_MOUSE_BUTTON,
+                             ui::EF_LEFT_MOUSE_BUTTON);
+  content_setting_bubble_model->OnListItemClicked(0, click_event);
+
+  EXPECT_TRUE(navigated);
+  EXPECT_EQ(nullptr, content_setting_bubble_model);
+  EXPECT_THAT(owner.removed_indices(), testing::ElementsAre(0));
 }
 
 TEST_F(ContentSettingBubbleModelTest, ValidUrl) {
