@@ -1,0 +1,21 @@
+# Copyright 2026 The Chromium Authors
+# Use of this source code is governed by a BSD-style license that can be
+# found in the LICENSE file.
+
+# Users must also depend on one of the `passkey_keychain_provider_<variant>`
+# targets to link the `PasskeyKeychainProvider` implementation.
+source_set("test_support") {
+  testonly = true
+  sources = [
+    "fake_passkey_keychain_provider.h",
+    "fake_passkey_keychain_provider.mm",
+  ]
+  public_deps = [
+    "//components/trusted_vault:trusted_vault_key_and_version",
+    "//components/webauthn/ios:passkey_types",
+    "//ios/chrome/common/credential_provider:passkey_keychain_provider_header",
+  ]
+  deps = [ "//base" ]
+  assert_no_deps = [ "//ios/chrome/browser/*" ]
+  frameworks = [ "Foundation.framework" ]
+}

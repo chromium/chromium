@@ -185,7 +185,6 @@ source_set("unit_tests") {
     ":favicon_file_key",
     ":net_util",
     ":passkey_keychain_provider_bridge_chrome",
-    ":passkey_keychain_provider_header",
     ":test_support",
     "//base",
     "//base/test:test_support",
@@ -196,6 +195,7 @@ source_set("unit_tests") {
     "//components/webauthn/core/browser/device_authorization:types",
     "//components/webauthn/core/browser/device_authorization/proto",
     "//components/webauthn/ios:passkey_types",
+    "//ios/chrome/common/credential_provider/test:test_support",
     "//net/base:registry_controlled_domains",
     "//testing/gtest",
   ]

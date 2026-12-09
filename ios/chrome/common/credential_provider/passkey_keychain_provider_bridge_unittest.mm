@@ -22,7 +22,7 @@
 #import "ios/chrome/common/credential_provider/archivable_credential+passkey.h"
 #import "ios/chrome/common/credential_provider/archivable_credential.h"
 #import "ios/chrome/common/credential_provider/archivable_credential_test_util.h"
-#import "ios/chrome/common/credential_provider/passkey_keychain_provider.h"
+#import "ios/chrome/common/credential_provider/test/fake_passkey_keychain_provider.h"
 #import "testing/gtest/include/gtest/gtest.h"
 #import "testing/gtest_mac.h"
 #import "testing/platform_test.h"
@@ -100,135 +100,6 @@ ArchivableCredential* TestEncryptedPasskeyCredential(
                                                passkey:generated_passkey.first];
 }
 
-// Fake `PasskeyKeychainProvider` returning configurable keys and states for
-// testing `PasskeyKeychainProviderBridge`.
-class FakePasskeyKeychainProvider : public PasskeyKeychainProvider {
- public:
-  FakePasskeyKeychainProvider(
-      std::vector<trusted_vault::TrustedVaultKeyAndVersion> fetch_keys_result,
-      std::vector<trusted_vault::TrustedVaultKeyAndVersion>
-          reauthenticate_result)
-      : PasskeyKeychainProvider(/*metrics_reporting_enabled=*/false),
-        fetch_keys_results_({std::move(fetch_keys_result)}),
-        reauthenticate_result_(std::move(reauthenticate_result)) {}
-
-  ~FakePasskeyKeychainProvider() override = default;
-
-  void SetEnrolled(bool is_enrolled, NSError* error = nil) {
-    is_enrolled_ = is_enrolled;
-    check_enrolled_error_ = error;
-  }
-
-  void SetEnrollError(NSError* error) { enroll_error_ = error; }
-
-  void SetFetchKeysResults(
-      std::vector<std::vector<trusted_vault::TrustedVaultKeyAndVersion>>
-          results) {
-    fetch_keys_results_ = std::move(results);
-  }
-
-  void SetFetchKeysError(NSError* error) { fetch_keys_error_ = error; }
-
-  void SetReauthenticateError(NSError* error) { reauthenticate_error_ = error; }
-
-  void SetInDegradedRecoverability(bool in_degraded_recoverability,
-                                   NSError* error = nil) {
-    in_degraded_recoverability_ = in_degraded_recoverability;
-    degraded_recoverability_error_ = error;
-  }
-
-  void SetFixDegradedRecoverabilityError(NSError* error) {
-    fix_degraded_recoverability_error_ = error;
-  }
-
-  int enroll_call_count() const { return enroll_call_count_; }
-  int fetch_keys_call_count() const { return fetch_keys_call_count_; }
-  int mark_keys_as_stale_call_count() const {
-    return mark_keys_as_stale_call_count_;
-  }
-  int reauthenticate_call_count() const { return reauthenticate_call_count_; }
-  int fix_degraded_recoverability_call_count() const {
-    return fix_degraded_recoverability_call_count_;
-  }
-
-  // `PasskeyKeychainProvider`:
-  void CheckEnrolled(NSString* gaia, CheckEnrolledCallback callback) override {
-    std::move(callback).Run(is_enrolled_ ? YES : NO, check_enrolled_error_);
-  }
-
-  void Enroll(NSString* gaia,
-              UINavigationController* navigation_controller,
-              UIView* navigation_item_title_view,
-              EnrollCallback callback) override {
-    ++enroll_call_count_;
-    std::move(callback).Run(enroll_error_);
-  }
-
-  void FetchKeys(NSString* gaia,
-                 webauthn::ReauthenticatePurpose purpose,
-                 webauthn::KeysWithVersionsFetchedCallback callback) override {
-    const size_t result_index = static_cast<size_t>(fetch_keys_call_count_);
-    ++fetch_keys_call_count_;
-    std::vector<trusted_vault::TrustedVaultKeyAndVersion> keys;
-    if (result_index < fetch_keys_results_.size()) {
-      keys = fetch_keys_results_[result_index];
-    } else if (!fetch_keys_results_.empty()) {
-      keys = fetch_keys_results_.back();
-    }
-    std::move(callback).Run(std::move(keys), fetch_keys_error_);
-  }
-
-  void MarkKeysAsStale(NSString* gaia,
-                       KeysMarkedAsAsStaleCallback callback) override {
-    ++mark_keys_as_stale_call_count_;
-    std::move(callback).Run();
-  }
-
-  void Reauthenticate(
-      NSString* gaia,
-      UINavigationController* navigation_controller,
-      UIView* navigation_item_title_view,
-      webauthn::ReauthenticatePurpose purpose,
-      webauthn::KeysWithVersionsFetchedCallback callback) override {
-    ++reauthenticate_call_count_;
-    std::move(callback).Run(reauthenticate_result_, reauthenticate_error_);
-  }
-
-  void CheckDegradedRecoverability(
-      NSString* gaia,
-      CheckDegradedRecoverabilityCallback callback) override {
-    std::move(callback).Run(in_degraded_recoverability_ ? YES : NO,
-                            degraded_recoverability_error_);
-  }
-
-  void FixDegradedRecoverability(
-      NSString* gaia,
-      UINavigationController* navigation_controller,
-      UIView* navigation_item_title_view,
-      FixDegradedRecoverabilityCallback callback) override {
-    ++fix_degraded_recoverability_call_count_;
-    std::move(callback).Run(fix_degraded_recoverability_error_);
-  }
-
- private:
-  bool is_enrolled_ = true;
-  NSError* check_enrolled_error_ = nil;
-  NSError* enroll_error_ = nil;
-  std::vector<std::vector<trusted_vault::TrustedVaultKeyAndVersion>>
-      fetch_keys_results_;
-  NSError* fetch_keys_error_ = nil;
-  std::vector<trusted_vault::TrustedVaultKeyAndVersion> reauthenticate_result_;
-  NSError* reauthenticate_error_ = nil;
-  bool in_degraded_recoverability_ = false;
-  NSError* degraded_recoverability_error_ = nil;
-  NSError* fix_degraded_recoverability_error_ = nil;
-  int enroll_call_count_ = 0;
-  int fetch_keys_call_count_ = 0;
-  int mark_keys_as_stale_call_count_ = 0;
-  int reauthenticate_call_count_ = 0;
-  int fix_degraded_recoverability_call_count_ = 0;
-};
-
 // Test fixture for `PasskeyKeychainProviderBridge` keeping the bridge and fake
 // delegate alive across each test under ARC.
 class PasskeyKeychainProviderBridgeTest : public PlatformTest {
@@ -247,7 +118,8 @@ class PasskeyKeychainProviderBridgeTest : public PlatformTest {
       std::vector<trusted_vault::TrustedVaultKeyAndVersion>
           reauthenticate_result) {
     auto fake_provider = std::make_unique<FakePasskeyKeychainProvider>(
-        std::move(fetch_keys_result), std::move(reauthenticate_result));
+        std::move(fetch_keys_result));
+    fake_provider->SetReauthenticateResult(std::move(reauthenticate_result));
     FakePasskeyKeychainProvider* provider_ptr = fake_provider.get();
     delegate_ = [[FakePasskeyKeychainProviderBridgeDelegate alloc] init];
     bridge_ = [[PasskeyKeychainProviderBridge alloc]
@@ -372,7 +244,7 @@ TEST_F(PasskeyKeychainProviderBridgeTest, CheckEnrolledErrorSkipsFetchKeys) {
   NSError* expected_error = [NSError errorWithDomain:kTestErrorDomain
                                                 code:1
                                             userInfo:nil];
-  provider_ptr->SetEnrolled(false, expected_error);
+  provider_ptr->SetIsEnrolled(false, expected_error);
 
   __block bool completion_called = false;
   __block std::vector<trusted_vault::TrustedVaultKeyAndVersion> fetched_keys;
@@ -403,7 +275,7 @@ TEST_F(PasskeyKeychainProviderBridgeTest, CheckEnrolledErrorSkipsFetchKeys) {
 TEST_F(PasskeyKeychainProviderBridgeTest,
        NotEnrolledSilentSkipsEnrollAndFetchKeys) {
   FakePasskeyKeychainProvider* provider_ptr = CreateBridge();
-  provider_ptr->SetEnrolled(false);
+  provider_ptr->SetIsEnrolled(false);
 
   __block bool completion_called = false;
   __block std::vector<trusted_vault::TrustedVaultKeyAndVersion> fetched_keys;
@@ -437,7 +309,7 @@ TEST_F(PasskeyKeychainProviderBridgeTest,
 TEST_F(PasskeyKeychainProviderBridgeTest,
        NotEnrolledInteractiveEnrollsAndDoesNotReauthenticate) {
   FakePasskeyKeychainProvider* provider_ptr = CreateBridge();
-  provider_ptr->SetEnrolled(false);
+  provider_ptr->SetIsEnrolled(false);
   NSError* expected_error = [NSError errorWithDomain:kTestErrorDomain
                                                 code:2
                                             userInfo:nil];
@@ -474,7 +346,7 @@ TEST_F(PasskeyKeychainProviderBridgeTest,
 // the error when `Enroll()` fails.
 TEST_F(PasskeyKeychainProviderBridgeTest, EnrollErrorSkipsFetchKeys) {
   FakePasskeyKeychainProvider* provider_ptr = CreateBridge();
-  provider_ptr->SetEnrolled(false);
+  provider_ptr->SetIsEnrolled(false);
   NSError* expected_error = [NSError errorWithDomain:kTestErrorDomain
                                                 code:6
                                             userInfo:nil];

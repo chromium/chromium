@@ -14,7 +14,6 @@
 #import <vector>
 
 #import "base/apple/foundation_util.h"
-#import "base/functional/callback.h"
 #import "base/functional/callback_helpers.h"
 #import "base/memory/raw_ptr.h"
 #import "base/strings/sys_string_conversions.h"
@@ -37,8 +36,8 @@
 #import "ios/chrome/common/credential_provider/archivable_credential_test_util.h"
 #import "ios/chrome/common/credential_provider/constants.h"
 #import "ios/chrome/common/credential_provider/multi_store_credential_store.h"
-#import "ios/chrome/common/credential_provider/passkey_keychain_provider.h"
 #import "ios/chrome/common/credential_provider/passkey_keychain_provider_bridge.h"
+#import "ios/chrome/common/credential_provider/test/fake_passkey_keychain_provider.h"
 #import "ios/chrome/common/credential_provider/ui/passkey_welcome_screen_view_controller.h"
 #import "ios/chrome/common/credential_provider/user_defaults_credential_store.h"
 #import "ios/chrome/common/ui/colors/semantic_color_names.h"
@@ -320,48 +319,6 @@ void CleanStorage() {
       removeObjectForKey:app_group::kCredentialExtensionQuickPasskeyUseCount];
 }
 
-// Fake `PasskeyKeychainProvider` for testing trusted vault key fetches.
-class FakePasskeyKeychainProvider : public PasskeyKeychainProvider {
- public:
-  FakePasskeyKeychainProvider()
-      : PasskeyKeychainProvider(/*metrics_reporting_enabled=*/false),
-        keys_({GetTestTrustedVaultKey()}) {}
-
-  ~FakePasskeyKeychainProvider() override = default;
-
-  void SetKeys(std::vector<trusted_vault::TrustedVaultKeyAndVersion> keys) {
-    keys_ = std::move(keys);
-  }
-  void SetIsEnrolled(bool is_enrolled) { is_enrolled_ = is_enrolled; }
-  void SetHoldCheckEnrolled(bool hold) { hold_check_enrolled_ = hold; }
-
-  // `PasskeyKeychainProvider`:
-  void CheckEnrolled(NSString* gaia, CheckEnrolledCallback callback) override {
-    if (hold_check_enrolled_) {
-      return;
-    }
-    std::move(callback).Run(is_enrolled_, /*error=*/nil);
-  }
-
-  void FetchKeys(NSString* gaia,
-                 webauthn::ReauthenticatePurpose purpose,
-                 webauthn::KeysWithVersionsFetchedCallback callback) override {
-    std::move(callback).Run(keys_, /*error=*/nil);
-  }
-
-  void CheckDegradedRecoverability(
-      NSString* gaia,
-      CheckDegradedRecoverabilityCallback callback) override {
-    std::move(callback).Run(
-        /*in_degraded_recoverability=*/NO, /*error=*/nil);
-  }
-
- private:
-  std::vector<trusted_vault::TrustedVaultKeyAndVersion> keys_;
-  bool is_enrolled_ = true;
-  bool hold_check_enrolled_ = false;
-};
-
 class CredentialProviderViewControllerTest : public PlatformTest {
  protected:
   CredentialProviderViewControllerTest() {
@@ -428,7 +385,9 @@ class CredentialProviderViewControllerTest : public PlatformTest {
     fake_account_verificator_.isValid = YES;
     controller_.accountVerificator = fake_account_verificator_;
 
-    auto fake_provider = std::make_unique<FakePasskeyKeychainProvider>();
+    auto fake_provider = std::make_unique<FakePasskeyKeychainProvider>(
+        std::vector<trusted_vault::TrustedVaultKeyAndVersion>{
+            GetTestTrustedVaultKey()});
     fake_keychain_provider_ = fake_provider.get();
     PasskeyKeychainProviderBridge* bridge =
         [[PasskeyKeychainProviderBridge alloc]

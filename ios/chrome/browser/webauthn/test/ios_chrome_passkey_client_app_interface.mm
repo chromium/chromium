@@ -6,12 +6,10 @@
 
 #import <vector>
 
-#import "base/check.h"
-#import "base/functional/callback.h"
 #import "components/trusted_vault/trusted_vault_key_and_version.h"
 #import "ios/chrome/browser/webauthn/public/scoped_passkey_keychain_provider_override.h"
-#import "ios/chrome/common/credential_provider/passkey_keychain_provider.h"
 #import "ios/chrome/common/credential_provider/passkey_keychain_provider_bridge.h"
+#import "ios/chrome/common/credential_provider/test/fake_passkey_keychain_provider.h"
 
 namespace {
 
@@ -25,34 +23,6 @@ std::vector<uint8_t> GetTestKey() {
       '\e',   'N',    '\x15', '\xea', 'G',    '\x9b', '\x9b', '\xc8'};
   return std::vector<uint8_t>(key_values.begin(), key_values.end());
 }
-
-class FakePasskeyKeychainProvider : public PasskeyKeychainProvider {
- public:
-  FakePasskeyKeychainProvider()
-      : PasskeyKeychainProvider(/*metrics_reporting_enabled=*/false) {}
-  ~FakePasskeyKeychainProvider() override = default;
-
-  void FetchKeys(NSString* gaia,
-                 webauthn::ReauthenticatePurpose purpose,
-                 webauthn::KeysWithVersionsFetchedCallback callback) override {
-    CHECK(!callback.is_null());
-    std::move(callback).Run(
-        {trusted_vault::TrustedVaultKeyAndVersion(GetTestKey(), /*version=*/0)},
-        /*error=*/nil);
-  }
-
-  void CheckEnrolled(NSString* gaia, CheckEnrolledCallback callback) override {
-    CHECK(!callback.is_null());
-    std::move(callback).Run(YES, /*error=*/nil);
-  }
-
-  void CheckDegradedRecoverability(
-      NSString* gaia,
-      CheckDegradedRecoverabilityCallback callback) override {
-    CHECK(!callback.is_null());
-    std::move(callback).Run(NO, /*error=*/nil);
-  }
-};
 
 }  // namespace
 
@@ -82,8 +52,11 @@ class FakePasskeyKeychainProvider : public PasskeyKeychainProvider {
 
 + (void)setUpFakePasskeyKeychainProviderBridge {
   PasskeyKeychainProviderBridge* bridge = [[PasskeyKeychainProviderBridge alloc]
-      initWithPasskeyKeychainProvider:std::make_unique<
-                                          FakePasskeyKeychainProvider>()];
+      initWithPasskeyKeychainProvider:
+          std::make_unique<FakePasskeyKeychainProvider>(
+              std::vector<trusted_vault::TrustedVaultKeyAndVersion>{
+                  trusted_vault::TrustedVaultKeyAndVersion(GetTestKey(),
+                                                           /*version=*/0)})];
   [IOSChromePasskeyClientAppInterface
       scopedPasskeyKeychainProviderBridgeOverride] =
       ScopedPasskeyKeychainProviderBridgeOverride::MakeAndArmForTesting(bridge);

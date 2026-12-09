@@ -38,8 +38,8 @@
 #import "ios/chrome/browser/sync/model/sync_service_factory.h"
 #import "ios/chrome/browser/webauthn/model/ios_device_authorization_service_factory.h"
 #import "ios/chrome/browser/webauthn/public/scoped_passkey_keychain_provider_override.h"
-#import "ios/chrome/common/credential_provider/passkey_keychain_provider.h"
 #import "ios/chrome/common/credential_provider/passkey_keychain_provider_bridge.h"
+#import "ios/chrome/common/credential_provider/test/fake_passkey_keychain_provider.h"
 #import "ios/chrome/test/ios_chrome_scoped_testing_local_state.h"
 #import "ios/chrome/test/testing_application_context.h"
 #import "ios/web/public/test/fakes/fake_web_state.h"
@@ -106,47 +106,6 @@ using ::testing::Return;
 
 constexpr int32_t kDeviceAuthorizationKeyVersion = 1;
 constexpr std::string_view kDeviceAuthorizationKey = "device_authorization_key";
-
-// Configurable fake `PasskeyKeychainProvider` for testing
-// `FetchTrustedVaultKeys()`.
-class TestPasskeyKeychainProvider : public PasskeyKeychainProvider {
- public:
-  TestPasskeyKeychainProvider(
-      bool is_enrolled,
-      std::vector<trusted_vault::TrustedVaultKeyAndVersion> keys,
-      bool in_degraded_recoverability)
-      : PasskeyKeychainProvider(/*metrics_reporting_enabled=*/false),
-        is_enrolled_(is_enrolled),
-        keys_(std::move(keys)),
-        in_degraded_recoverability_(in_degraded_recoverability) {}
-
-  void CheckEnrolled(NSString* gaia, CheckEnrolledCallback callback) override {
-    std::move(callback).Run(is_enrolled_, /*error=*/nil);
-  }
-
-  void FetchKeys(NSString* gaia,
-                 webauthn::ReauthenticatePurpose purpose,
-                 webauthn::KeysWithVersionsFetchedCallback callback) override {
-    std::move(callback).Run(keys_, /*error=*/nil);
-  }
-
-  void CheckDegradedRecoverability(
-      NSString* gaia,
-      CheckDegradedRecoverabilityCallback callback) override {
-    check_degraded_recoverability_called_ = true;
-    std::move(callback).Run(in_degraded_recoverability_, /*error=*/nil);
-  }
-
-  bool check_degraded_recoverability_called() const {
-    return check_degraded_recoverability_called_;
-  }
-
- private:
-  bool is_enrolled_;
-  std::vector<trusted_vault::TrustedVaultKeyAndVersion> keys_;
-  bool in_degraded_recoverability_;
-  bool check_degraded_recoverability_called_ = false;
-};
 
 class IOSChromePasskeyClientTest : public PlatformTest {
  public:
@@ -243,7 +202,7 @@ class IOSChromePasskeyClientTest : public PlatformTest {
   }
 
   // Signs in a primary account, overrides `PasskeyKeychainProviderBridge` with
-  // a `TestPasskeyKeychainProvider`, configures an `OCMStrictProtocolMock`
+  // a `FakePasskeyKeychainProvider`, configures an `OCMStrictProtocolMock`
   // commands handler, and invokes `FetchTrustedVaultKeys()`.
   std::pair<std::vector<trusted_vault::TrustedVaultKeyAndVersion>, bool>
   FetchTrustedVaultKeysWithTestProvider(
@@ -257,9 +216,11 @@ class IOSChromePasskeyClientTest : public PlatformTest {
         IdentityManagerFactory::GetForProfile(profile_.get()),
         "user@example.com", signin::ConsentLevel::kSignin);
 
-    auto provider = std::make_unique<TestPasskeyKeychainProvider>(
-        is_enrolled, std::move(keys), in_degraded_recoverability);
-    TestPasskeyKeychainProvider* provider_ptr = provider.get();
+    auto provider =
+        std::make_unique<FakePasskeyKeychainProvider>(std::move(keys));
+    provider->SetIsEnrolled(is_enrolled);
+    provider->SetInDegradedRecoverability(in_degraded_recoverability);
+    FakePasskeyKeychainProvider* provider_ptr = provider.get();
     PasskeyKeychainProviderBridge* bridge =
         [[PasskeyKeychainProviderBridge alloc]
             initWithPasskeyKeychainProvider:std::move(provider)];
@@ -287,7 +248,7 @@ class IOSChromePasskeyClientTest : public PlatformTest {
         result(future.Get<0>(), future.Get<1>());
     if (out_check_degraded_recoverability_called) {
       *out_check_degraded_recoverability_called =
-          provider_ptr->check_degraded_recoverability_called();
+          provider_ptr->check_degraded_recoverability_call_count() > 0;
     }
     EXPECT_OCMOCK_VERIFY((OCMockObject*)strict_commands_handler);
     return result;
