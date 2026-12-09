@@ -121,6 +121,10 @@ struct PageTables {
 
   // Indices of the text runs in `tables`.
   base::flat_set<size_t> table_text_run_indices;
+
+  // Indices of the text runs just before a table's anchor run that sit above
+  // the table, such as the last line of a table title.
+  base::flat_set<size_t> above_table_text_run_indices;
 };
 
 // Bundles raw page layout data (text runs, characters, start indices) used by
@@ -138,6 +142,9 @@ struct PageLayoutData {
   // Indices of the text runs in detected tables. See
   // `PageTables::table_text_run_indices`.
   raw_ref<const base::flat_set<size_t>> table_text_run_indices;
+
+  // See `PageTables::above_table_text_run_indices`.
+  raw_ref<const base::flat_set<size_t>> above_table_text_run_indices;
 };
 
 // Bundles a text run with its characters and the runs just before and after

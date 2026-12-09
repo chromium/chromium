@@ -14,6 +14,7 @@
 #include <string>
 #include <string_view>
 
+#include "base/containers/extend.h"
 #include "base/containers/span.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback.h"
@@ -551,11 +552,13 @@ std::vector<chrome_pdf::AccessibilityLineSegment> CreateGridLineSegments(
 }
 
 // Checks that `table` is a grid table whose cells hold `expected_cells`, row by
-// row. Each non-empty cell holds one static text node with that text. An empty
-// string means the cell has no children.
-void CheckGridTable(
+// row, starting at child `first_row_child_index`. Each non-empty cell holds one
+// static text node with that text. An empty string means the cell has no
+// children.
+void CheckGridTableRows(
     const ui::AXNode* table,
-    const std::vector<std::vector<std::string_view>>& expected_cells) {
+    const std::vector<std::vector<std::string_view>>& expected_cells,
+    size_t first_row_child_index) {
   ASSERT_NE(nullptr, table);
   ASSERT_FALSE(expected_cells.empty());
   EXPECT_EQ(ax::mojom::Role::kTable, table->GetRole());
@@ -565,12 +568,14 @@ void CheckGridTable(
             table->GetTableDomRowCount());
   EXPECT_EQ(static_cast<int>(expected_cells[0].size()),
             table->GetTableDomColCount());
-  ASSERT_EQ(expected_cells.size(), table->GetChildCount());
+  ASSERT_EQ(first_row_child_index + expected_cells.size(),
+            table->GetChildCount());
 
   for (size_t row_index = 0; row_index < expected_cells.size(); ++row_index) {
     const std::vector<std::string_view>& expected_row =
         expected_cells[row_index];
-    const ui::AXNode* row = table->GetChildAtIndex(row_index);
+    const ui::AXNode* row =
+        table->GetChildAtIndex(first_row_child_index + row_index);
     ASSERT_NE(nullptr, row);
     EXPECT_EQ(ax::mojom::Role::kRow, row->GetRole());
     EXPECT_EQ("tr",
@@ -604,6 +609,34 @@ void CheckGridTable(
           static_text->GetStringAttribute(ax::mojom::StringAttribute::kName));
     }
   }
+}
+
+// Checks that `table` is a grid table with no caption whose cells hold
+// `expected_cells`. See `CheckGridTableRows()`.
+void CheckGridTable(
+    const ui::AXNode* table,
+    const std::vector<std::vector<std::string_view>>& expected_cells) {
+  CheckGridTableRows(table, expected_cells, /*first_row_child_index=*/0u);
+}
+
+// Checks that `table` is a grid table whose first child is a caption with
+// `expected_caption` as its text, followed by rows holding `expected_cells`.
+// See `CheckGridTableRows()`.
+void CheckGridTableWithCaption(
+    const ui::AXNode* table,
+    std::string_view expected_caption,
+    const std::vector<std::vector<std::string_view>>& expected_cells) {
+  ASSERT_NE(nullptr, table);
+  const ui::AXNode* caption = table->GetChildAtIndex(0u);
+  ASSERT_NE(nullptr, caption);
+  EXPECT_EQ(ax::mojom::Role::kCaption, caption->GetRole());
+  EXPECT_EQ("caption",
+            caption->GetStringAttribute(ax::mojom::StringAttribute::kHtmlTag));
+  EXPECT_FALSE(
+      caption->HasIntAttribute(ax::mojom::IntAttribute::kHierarchicalLevel));
+  EXPECT_EQ(caption, table->GetTableCaption());
+  EXPECT_EQ(expected_caption, caption->GetTextContentUTF8());
+  CheckGridTableRows(table, expected_cells, /*first_row_child_index=*/1u);
 }
 
 class FakeRenderAccessibilityHost final
@@ -11388,6 +11421,503 @@ TEST_F(PdfAccessibilityTreeTest, HeuristicGridTableParagraphTableParagraph) {
                  {{"A1", "B1", "C1"}, {"A2", "B2", "C2"}});
 
   CheckParagraph(page->GetChildAtIndex(2u), "Outro");
+}
+
+// A labeled paragraph just above a table becomes the table's caption.
+TEST_F(PdfAccessibilityTreeTest, HeuristicGridTableCaption) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitWithFeatures(
+      {::features::kPdfAccessibilityHeuristicEnhancements},
+      {chrome_pdf::features::kPdfTags});
+
+  page_objects_.line_segments = CreateGridLineSegments(
+      kGridTableColumnBoundaries, kGridTableRowBoundaries);
+
+  const ui::AXNode* page = SetUpUniformHeuristicPage(
+      {"Table 1: Results", "A1", "B1", "A2", "B2"},
+      {
+          gfx::RectF(50.0f, 30.0f, 160.0f, 12.0f),  // "Table 1: Results"
+          gfx::RectF(55.0f, 55.0f, 40.0f, 12.0f),   // "A1"
+          gfx::RectF(105.0f, 55.0f, 40.0f, 12.0f),  // "B1"
+          gfx::RectF(55.0f, 85.0f, 40.0f, 12.0f),   // "A2"
+          gfx::RectF(105.0f, 85.0f, 40.0f, 12.0f),  // "B2"
+      });
+  ASSERT_NE(nullptr, page);
+  ASSERT_EQ(1u, page->GetChildCount());
+
+  CheckGridTableWithCaption(page->GetChildAtIndex(0u), "Table 1: Results",
+                            {{"A1", "B1"}, {"A2", "B2"}});
+}
+
+// A caption ending in a footnote marker raised above its line is still a
+// caption. The marker is the run just before the table, but the gap to the
+// table starts below the rest of the line.
+TEST_F(PdfAccessibilityTreeTest,
+       HeuristicGridTableCaptionEndingInRaisedMarker) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitWithFeatures(
+      {::features::kPdfAccessibilityHeuristicEnhancements},
+      {chrome_pdf::features::kPdfTags});
+
+  page_objects_.line_segments = CreateGridLineSegments(
+      kGridTableColumnBoundaries, kGridTableRowBoundaries);
+
+  SetUpHeuristicAccessibilityTreeDetailed(
+      /*font_sizes=*/{12.0f, 7.0f, 12.0f, 12.0f, 12.0f, 12.0f},
+      std::vector<chrome_pdf::AccessibilityTextStyleInfo>(6,
+                                                          CreateNormalStyle()),
+      MakeCharVector({"Table 1: Results", "1", "A1", "B1", "A2", "B2"}),
+      {
+          gfx::RectF(50.0f, 30.0f, 160.0f, 12.0f),  // "Table 1: Results"
+          gfx::RectF(210.0f, 23.0f, 6.0f, 7.0f),    // "1", ending at the top
+          gfx::RectF(55.0f, 55.0f, 40.0f, 12.0f),   // "A1"
+          gfx::RectF(105.0f, 55.0f, 40.0f, 12.0f),  // "B1"
+          gfx::RectF(55.0f, 85.0f, 40.0f, 12.0f),   // "A2"
+          gfx::RectF(105.0f, 85.0f, 40.0f, 12.0f),  // "B2"
+      });
+  const ui::AXNode* pdf_root = pdf_accessibility_tree_->GetRoot();
+  ASSERT_GT(pdf_root->GetChildCount(), 1u);
+  const ui::AXNode* page = pdf_root->GetChildAtIndex(1u);
+  ASSERT_NE(nullptr, page);
+  ASSERT_EQ(1u, page->GetChildCount());
+
+  CheckGridTableWithCaption(page->GetChildAtIndex(0u), "Table 1: Results1",
+                            {{"A1", "B1"}, {"A2", "B2"}});
+}
+
+// A caption styled like a heading becomes a caption instead of a heading, and
+// isn't counted in heading metrics.
+TEST_F(PdfAccessibilityTreeTest, HeuristicGridTableCaptionFromHeading) {
+  base::HistogramTester histogram_tester;
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitWithFeatures(
+      {::features::kPdfAccessibilityHeuristicEnhancements},
+      {chrome_pdf::features::kPdfTags});
+
+  page_objects_.line_segments = CreateGridLineSegments(
+      kGridTableColumnBoundaries, kGridTableRowBoundaries);
+
+  const chrome_pdf::AccessibilityTextStyleInfo normal_style =
+      CreateNormalStyle();
+  SetUpHeuristicAccessibilityTreeDetailed(
+      /*font_sizes=*/{18.0f, 12.0f, 12.0f, 12.0f, 12.0f},
+      {normal_style, normal_style, normal_style, normal_style, normal_style},
+      MakeCharVector({"Table 2: Results", "A1", "B1", "A2", "B2"}),
+      {
+          gfx::RectF(50.0f, 20.0f, 160.0f, 20.0f),  // "Table 2: Results"
+          gfx::RectF(55.0f, 55.0f, 40.0f, 12.0f),   // "A1"
+          gfx::RectF(105.0f, 55.0f, 40.0f, 12.0f),  // "B1"
+          gfx::RectF(55.0f, 85.0f, 40.0f, 12.0f),   // "A2"
+          gfx::RectF(105.0f, 85.0f, 40.0f, 12.0f),  // "B2"
+      });
+  const ui::AXNode* pdf_root = pdf_accessibility_tree_->GetRoot();
+  ASSERT_GT(pdf_root->GetChildCount(), 1u);
+  const ui::AXNode* page = pdf_root->GetChildAtIndex(1u);
+  ASSERT_NE(nullptr, page);
+  ASSERT_EQ(1u, page->GetChildCount());
+
+  CheckGridTableWithCaption(page->GetChildAtIndex(0u), "Table 2: Results",
+                            {{"A1", "B1"}, {"A2", "B2"}});
+  histogram_tester.ExpectTotalCount(
+      "Accessibility.PdfHeuristics.HeadingClassifier", 0);
+  histogram_tester.ExpectTotalCount(
+      "Accessibility.PdfHeuristics.HeadingToBodySizeRatioMax", 0);
+  histogram_tester.ExpectTotalCount(
+      "Accessibility.PdfHeuristics.HeadingToBodySizeRatioMin", 0);
+}
+
+// A label in a script without spaces between words, like Chinese, can still
+// be a caption.
+TEST_F(PdfAccessibilityTreeTest, HeuristicGridTableCaptionNonLatinLabel) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitWithFeatures(
+      {::features::kPdfAccessibilityHeuristicEnhancements},
+      {chrome_pdf::features::kPdfTags});
+
+  page_objects_.line_segments = CreateGridLineSegments(
+      kGridTableColumnBoundaries, kGridTableRowBoundaries);
+
+  const ui::AXNode* page = SetUpUniformHeuristicPage(
+      {"表2 实验结果", "A1", "B1", "A2", "B2"},
+      {
+          gfx::RectF(50.0f, 30.0f, 160.0f, 12.0f),  // "表2 实验结果"
+          gfx::RectF(55.0f, 55.0f, 40.0f, 12.0f),   // "A1"
+          gfx::RectF(105.0f, 55.0f, 40.0f, 12.0f),  // "B1"
+          gfx::RectF(55.0f, 85.0f, 40.0f, 12.0f),   // "A2"
+          gfx::RectF(105.0f, 85.0f, 40.0f, 12.0f),  // "B2"
+      });
+  ASSERT_NE(nullptr, page);
+  ASSERT_EQ(1u, page->GetChildCount());
+
+  CheckGridTableWithCaption(page->GetChildAtIndex(0u), "表2 实验结果",
+                            {{"A1", "B1"}, {"A2", "B2"}});
+}
+
+// A label split across runs, like a bold "Table" followed by "1: Results", can
+// still be a caption.
+TEST_F(PdfAccessibilityTreeTest,
+       HeuristicGridTableCaptionLabelSplitAcrossRuns) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitWithFeatures(
+      {::features::kPdfAccessibilityHeuristicEnhancements},
+      {chrome_pdf::features::kPdfTags});
+
+  page_objects_.line_segments = CreateGridLineSegments(
+      kGridTableColumnBoundaries, kGridTableRowBoundaries);
+
+  const chrome_pdf::AccessibilityTextStyleInfo normal_style =
+      CreateNormalStyle();
+  const ui::AXNode* page = SetUpUniformHeuristicPage(
+      {"Table ", "1: Results", "A1", "B1", "A2", "B2"},
+      {
+          gfx::RectF(50.0f, 30.0f, 50.0f, 12.0f),   // "Table "
+          gfx::RectF(100.0f, 30.0f, 90.0f, 12.0f),  // "1: Results"
+          gfx::RectF(55.0f, 55.0f, 40.0f, 12.0f),   // "A1"
+          gfx::RectF(105.0f, 55.0f, 40.0f, 12.0f),  // "B1"
+          gfx::RectF(55.0f, 85.0f, 40.0f, 12.0f),   // "A2"
+          gfx::RectF(105.0f, 85.0f, 40.0f, 12.0f),  // "B2"
+      },
+      /*directions=*/{},
+      {CreateBoldStyle(), normal_style, normal_style, normal_style,
+       normal_style, normal_style});
+  ASSERT_NE(nullptr, page);
+  ASSERT_EQ(1u, page->GetChildCount());
+
+  CheckGridTableWithCaption(page->GetChildAtIndex(0u), "Table 1: Results",
+                            {{"A1", "B1"}, {"A2", "B2"}});
+}
+
+// A caption that wraps onto a second line becomes the caption as a whole, even
+// if the second line is indented.
+TEST_F(PdfAccessibilityTreeTest, HeuristicGridTableCaptionWithHangingIndent) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitWithFeatures(
+      {::features::kPdfAccessibilityHeuristicEnhancements},
+      {chrome_pdf::features::kPdfTags});
+
+  page_objects_.line_segments = CreateGridLineSegments(
+      kGridTableColumnBoundaries, kGridTableRowBoundaries);
+
+  const ui::AXNode* page = SetUpUniformHeuristicPage(
+      {"Table 1: Results of the ", "annual survey", "A1", "B1", "A2", "B2"},
+      {
+          gfx::RectF(50.0f, 16.0f, 200.0f, 12.0f),  // "Table 1: Results..."
+          gfx::RectF(70.0f, 30.0f, 110.0f, 12.0f),  // "annual survey"
+          gfx::RectF(55.0f, 55.0f, 40.0f, 12.0f),   // "A1"
+          gfx::RectF(105.0f, 55.0f, 40.0f, 12.0f),  // "B1"
+          gfx::RectF(55.0f, 85.0f, 40.0f, 12.0f),   // "A2"
+          gfx::RectF(105.0f, 85.0f, 40.0f, 12.0f),  // "B2"
+      });
+  ASSERT_NE(nullptr, page);
+  ASSERT_EQ(1u, page->GetChildCount());
+
+  CheckGridTableWithCaption(page->GetChildAtIndex(0u),
+                            "Table 1: Results of the annual survey",
+                            {{"A1", "B1"}, {"A2", "B2"}});
+}
+
+// Captions of 2 tables side by side that end up in one block aren't given to
+// either table, since the block would hold both captions.
+TEST_F(PdfAccessibilityTreeTest, HeuristicGridTableSideBySideCaptions) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitWithFeatures(
+      {::features::kPdfAccessibilityHeuristicEnhancements},
+      {chrome_pdf::features::kPdfTags});
+
+  constexpr float kSecondColumnBoundaries[] = {200.0f, 250.0f, 300.0f};
+  page_objects_.line_segments = CreateGridLineSegments(
+      kGridTableColumnBoundaries, kGridTableRowBoundaries);
+  base::Extend(
+      page_objects_.line_segments,
+      CreateGridLineSegments(kSecondColumnBoundaries, kGridTableRowBoundaries));
+
+  const ui::AXNode* page = SetUpUniformHeuristicPage(
+      {"Table 1: Left ", "Table 2: Right", "A1", "B1", "A2", "B2", "C1", "D1",
+       "C2", "D2"},
+      {
+          gfx::RectF(50.0f, 30.0f, 100.0f, 12.0f),   // "Table 1: Left "
+          gfx::RectF(200.0f, 30.0f, 100.0f, 12.0f),  // "Table 2: Right"
+          gfx::RectF(55.0f, 55.0f, 40.0f, 12.0f),    // "A1"
+          gfx::RectF(105.0f, 55.0f, 40.0f, 12.0f),   // "B1"
+          gfx::RectF(55.0f, 85.0f, 40.0f, 12.0f),    // "A2"
+          gfx::RectF(105.0f, 85.0f, 40.0f, 12.0f),   // "B2"
+          gfx::RectF(205.0f, 55.0f, 40.0f, 12.0f),   // "C1"
+          gfx::RectF(255.0f, 55.0f, 40.0f, 12.0f),   // "D1"
+          gfx::RectF(205.0f, 85.0f, 40.0f, 12.0f),   // "C2"
+          gfx::RectF(255.0f, 85.0f, 40.0f, 12.0f),   // "D2"
+      });
+  ASSERT_NE(nullptr, page);
+  ASSERT_EQ(3u, page->GetChildCount());
+
+  CheckParagraph(page->GetChildAtIndex(0u), "Table 1: Left Table 2: Right");
+  CheckGridTable(page->GetChildAtIndex(1u), {{"A1", "B1"}, {"A2", "B2"}});
+  CheckGridTable(page->GetChildAtIndex(2u), {{"C1", "D1"}, {"C2", "D2"}});
+}
+
+// Text referring to a table, rather than labeling it, isn't a caption.
+TEST_F(PdfAccessibilityTreeTest, HeuristicGridTableNoCaptionForSentence) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitWithFeatures(
+      {::features::kPdfAccessibilityHeuristicEnhancements},
+      {chrome_pdf::features::kPdfTags});
+
+  page_objects_.line_segments = CreateGridLineSegments(
+      kGridTableColumnBoundaries, kGridTableRowBoundaries);
+
+  const ui::AXNode* page = SetUpUniformHeuristicPage(
+      {"Table 1 shows the results", "A1", "B1", "A2", "B2"},
+      {
+          gfx::RectF(50.0f, 30.0f, 250.0f, 12.0f),  // "Table 1 shows..."
+          gfx::RectF(55.0f, 55.0f, 40.0f, 12.0f),   // "A1"
+          gfx::RectF(105.0f, 55.0f, 40.0f, 12.0f),  // "B1"
+          gfx::RectF(55.0f, 85.0f, 40.0f, 12.0f),   // "A2"
+          gfx::RectF(105.0f, 85.0f, 40.0f, 12.0f),  // "B2"
+      });
+  ASSERT_NE(nullptr, page);
+  ASSERT_EQ(2u, page->GetChildCount());
+
+  CheckParagraph(page->GetChildAtIndex(0u), "Table 1 shows the results");
+  CheckGridTable(page->GetChildAtIndex(1u), {{"A1", "B1"}, {"A2", "B2"}});
+}
+
+// A numbered paragraph, like "B.1.2 Results", isn't a caption.
+TEST_F(PdfAccessibilityTreeTest,
+       HeuristicGridTableNoCaptionForNumberedParagraph) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitWithFeatures(
+      {::features::kPdfAccessibilityHeuristicEnhancements},
+      {chrome_pdf::features::kPdfTags});
+
+  page_objects_.line_segments = CreateGridLineSegments(
+      kGridTableColumnBoundaries, kGridTableRowBoundaries);
+
+  const ui::AXNode* page = SetUpUniformHeuristicPage(
+      {"B.1.2 Results", "A1", "B1", "A2", "B2"},
+      {
+          gfx::RectF(50.0f, 30.0f, 130.0f, 12.0f),  // "B.1.2 Results"
+          gfx::RectF(55.0f, 55.0f, 40.0f, 12.0f),   // "A1"
+          gfx::RectF(105.0f, 55.0f, 40.0f, 12.0f),  // "B1"
+          gfx::RectF(55.0f, 85.0f, 40.0f, 12.0f),   // "A2"
+          gfx::RectF(105.0f, 85.0f, 40.0f, 12.0f),  // "B2"
+      });
+  ASSERT_NE(nullptr, page);
+  ASSERT_EQ(2u, page->GetChildCount());
+
+  CheckParagraph(page->GetChildAtIndex(0u), "B.1.2 Results");
+  CheckGridTable(page->GetChildAtIndex(1u), {{"A1", "B1"}, {"A2", "B2"}});
+}
+
+// A label beside a table, rather than above it, isn't a caption, even if it
+// comes just before the table's runs.
+TEST_F(PdfAccessibilityTreeTest, HeuristicGridTableNoCaptionBesideTable) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitWithFeatures(
+      {::features::kPdfAccessibilityHeuristicEnhancements},
+      {chrome_pdf::features::kPdfTags});
+
+  page_objects_.line_segments = CreateGridLineSegments(
+      kGridTableColumnBoundaries, kGridTableRowBoundaries);
+
+  const ui::AXNode* page = SetUpUniformHeuristicPage(
+      {"Table 1", "A1", "B1", "A2", "B2"},
+      {
+          gfx::RectF(160.0f, 55.0f, 60.0f, 12.0f),  // "Table 1"
+          gfx::RectF(55.0f, 55.0f, 40.0f, 12.0f),   // "A1"
+          gfx::RectF(105.0f, 55.0f, 40.0f, 12.0f),  // "B1"
+          gfx::RectF(55.0f, 85.0f, 40.0f, 12.0f),   // "A2"
+          gfx::RectF(105.0f, 85.0f, 40.0f, 12.0f),  // "B2"
+      });
+  ASSERT_NE(nullptr, page);
+  ASSERT_EQ(2u, page->GetChildCount());
+
+  CheckParagraph(page->GetChildAtIndex(0u), "Table 1");
+  CheckGridTable(page->GetChildAtIndex(1u), {{"A1", "B1"}, {"A2", "B2"}});
+}
+
+// A label with other text between it and the table isn't a caption, even if
+// that text comes after the table in text order.
+TEST_F(PdfAccessibilityTreeTest, HeuristicGridTableNoCaptionWithTextBetween) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitWithFeatures(
+      {::features::kPdfAccessibilityHeuristicEnhancements},
+      {chrome_pdf::features::kPdfTags});
+
+  page_objects_.line_segments = CreateGridLineSegments(
+      kGridTableColumnBoundaries, kGridTableRowBoundaries);
+
+  const ui::AXNode* page = SetUpUniformHeuristicPage(
+      {"Table 1: Results", "A1", "B1", "A2", "B2", "Region"},
+      {
+          gfx::RectF(50.0f, 10.0f, 160.0f, 12.0f),  // "Table 1: Results"
+          gfx::RectF(55.0f, 55.0f, 40.0f, 12.0f),   // "A1"
+          gfx::RectF(105.0f, 55.0f, 40.0f, 12.0f),  // "B1"
+          gfx::RectF(55.0f, 85.0f, 40.0f, 12.0f),   // "A2"
+          gfx::RectF(105.0f, 85.0f, 40.0f, 12.0f),  // "B2"
+          gfx::RectF(50.0f, 30.0f, 60.0f, 12.0f),   // "Region"
+      });
+  ASSERT_NE(nullptr, page);
+  ASSERT_EQ(3u, page->GetChildCount());
+
+  CheckParagraph(page->GetChildAtIndex(0u), "Table 1: Results");
+  CheckParagraph(page->GetChildAtIndex(1u), "Region");
+  CheckGridTable(page->GetChildAtIndex(2u), {{"A1", "B1"}, {"A2", "B2"}});
+}
+
+// Between stacked tables, a label is the caption of the table below it only if
+// the table above it also has a caption above it.
+TEST_F(PdfAccessibilityTreeTest, HeuristicGridTableStackedTableCaptions) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitWithFeatures(
+      {::features::kPdfAccessibilityHeuristicEnhancements},
+      {chrome_pdf::features::kPdfTags});
+
+  constexpr float kSecondRowBoundaries[] = {140.0f, 170.0f, 200.0f};
+  page_objects_.line_segments = CreateGridLineSegments(
+      kGridTableColumnBoundaries, kGridTableRowBoundaries);
+  base::Extend(
+      page_objects_.line_segments,
+      CreateGridLineSegments(kGridTableColumnBoundaries, kSecondRowBoundaries));
+
+  const ui::AXNode* page = SetUpUniformHeuristicPage(
+      {"Table 1: First", "A1", "B1", "A2", "B2", "Table 2: Second", "C1", "D1",
+       "C2", "D2"},
+      {
+          gfx::RectF(50.0f, 30.0f, 140.0f, 12.0f),   // "Table 1: First"
+          gfx::RectF(55.0f, 55.0f, 40.0f, 12.0f),    // "A1"
+          gfx::RectF(105.0f, 55.0f, 40.0f, 12.0f),   // "B1"
+          gfx::RectF(55.0f, 85.0f, 40.0f, 12.0f),    // "A2"
+          gfx::RectF(105.0f, 85.0f, 40.0f, 12.0f),   // "B2"
+          gfx::RectF(50.0f, 118.0f, 150.0f, 12.0f),  // "Table 2: Second"
+          gfx::RectF(55.0f, 145.0f, 40.0f, 12.0f),   // "C1"
+          gfx::RectF(105.0f, 145.0f, 40.0f, 12.0f),  // "D1"
+          gfx::RectF(55.0f, 175.0f, 40.0f, 12.0f),   // "C2"
+          gfx::RectF(105.0f, 175.0f, 40.0f, 12.0f),  // "D2"
+      });
+  ASSERT_NE(nullptr, page);
+  ASSERT_EQ(2u, page->GetChildCount());
+
+  CheckGridTableWithCaption(page->GetChildAtIndex(0u), "Table 1: First",
+                            {{"A1", "B1"}, {"A2", "B2"}});
+  CheckGridTableWithCaption(page->GetChildAtIndex(1u), "Table 2: Second",
+                            {{"C1", "D1"}, {"C2", "D2"}});
+}
+
+// Between stacked tables, a label isn't taken as the caption of the table below
+// it if the table above it has no caption above it, since captions may be
+// below the tables.
+TEST_F(PdfAccessibilityTreeTest,
+       HeuristicGridTableStackedTablesWithCaptionsBelow) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitWithFeatures(
+      {::features::kPdfAccessibilityHeuristicEnhancements},
+      {chrome_pdf::features::kPdfTags});
+
+  constexpr float kSecondRowBoundaries[] = {140.0f, 170.0f, 200.0f};
+  page_objects_.line_segments = CreateGridLineSegments(
+      kGridTableColumnBoundaries, kGridTableRowBoundaries);
+  base::Extend(
+      page_objects_.line_segments,
+      CreateGridLineSegments(kGridTableColumnBoundaries, kSecondRowBoundaries));
+
+  const ui::AXNode* page = SetUpUniformHeuristicPage(
+      {"A1", "B1", "A2", "B2", "Table 1: First", "C1", "D1", "C2", "D2",
+       "Table 2: Second"},
+      {
+          gfx::RectF(55.0f, 55.0f, 40.0f, 12.0f),    // "A1"
+          gfx::RectF(105.0f, 55.0f, 40.0f, 12.0f),   // "B1"
+          gfx::RectF(55.0f, 85.0f, 40.0f, 12.0f),    // "A2"
+          gfx::RectF(105.0f, 85.0f, 40.0f, 12.0f),   // "B2"
+          gfx::RectF(50.0f, 118.0f, 140.0f, 12.0f),  // "Table 1: First"
+          gfx::RectF(55.0f, 145.0f, 40.0f, 12.0f),   // "C1"
+          gfx::RectF(105.0f, 145.0f, 40.0f, 12.0f),  // "D1"
+          gfx::RectF(55.0f, 175.0f, 40.0f, 12.0f),   // "C2"
+          gfx::RectF(105.0f, 175.0f, 40.0f, 12.0f),  // "D2"
+          gfx::RectF(50.0f, 208.0f, 150.0f, 12.0f),  // "Table 2: Second"
+      });
+  ASSERT_NE(nullptr, page);
+  ASSERT_EQ(4u, page->GetChildCount());
+
+  CheckGridTable(page->GetChildAtIndex(0u), {{"A1", "B1"}, {"A2", "B2"}});
+  CheckParagraph(page->GetChildAtIndex(1u), "Table 1: First");
+  CheckGridTable(page->GetChildAtIndex(2u), {{"C1", "D1"}, {"C2", "D2"}});
+  CheckParagraph(page->GetChildAtIndex(3u), "Table 2: Second");
+}
+
+// A label below and to the left of a table, outside the table's columns, isn't
+// the caption of the next table below it.
+TEST_F(PdfAccessibilityTreeTest,
+       HeuristicGridTableStackedTablesWithCaptionsBelowLeft) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitWithFeatures(
+      {::features::kPdfAccessibilityHeuristicEnhancements},
+      {chrome_pdf::features::kPdfTags});
+
+  constexpr float kSecondRowBoundaries[] = {140.0f, 170.0f, 200.0f};
+  page_objects_.line_segments = CreateGridLineSegments(
+      kGridTableColumnBoundaries, kGridTableRowBoundaries);
+  base::Extend(
+      page_objects_.line_segments,
+      CreateGridLineSegments(kGridTableColumnBoundaries, kSecondRowBoundaries));
+
+  const ui::AXNode* page = SetUpUniformHeuristicPage(
+      {"A1", "B1", "A2", "B2", "Table 1", "C1", "D1", "C2", "D2", "Table 2"},
+      {
+          gfx::RectF(55.0f, 55.0f, 40.0f, 12.0f),    // "A1"
+          gfx::RectF(105.0f, 55.0f, 40.0f, 12.0f),   // "B1"
+          gfx::RectF(55.0f, 85.0f, 40.0f, 12.0f),    // "A2"
+          gfx::RectF(105.0f, 85.0f, 40.0f, 12.0f),   // "B2"
+          gfx::RectF(0.0f, 115.0f, 45.0f, 12.0f),    // "Table 1"
+          gfx::RectF(55.0f, 145.0f, 40.0f, 12.0f),   // "C1"
+          gfx::RectF(105.0f, 145.0f, 40.0f, 12.0f),  // "D1"
+          gfx::RectF(55.0f, 175.0f, 40.0f, 12.0f),   // "C2"
+          gfx::RectF(105.0f, 175.0f, 40.0f, 12.0f),  // "D2"
+          gfx::RectF(0.0f, 205.0f, 45.0f, 12.0f),    // "Table 2"
+      });
+  ASSERT_NE(nullptr, page);
+  ASSERT_EQ(4u, page->GetChildCount());
+
+  CheckGridTable(page->GetChildAtIndex(0u), {{"A1", "B1"}, {"A2", "B2"}});
+  CheckParagraph(page->GetChildAtIndex(1u), "Table 1");
+  CheckGridTable(page->GetChildAtIndex(2u), {{"C1", "D1"}, {"C2", "D2"}});
+  CheckParagraph(page->GetChildAtIndex(3u), "Table 2");
+}
+
+// Between stacked tables, a label that starts outside the columns of the table
+// above it but runs under it isn't the caption of the table below it.
+TEST_F(PdfAccessibilityTreeTest,
+       HeuristicGridTableStackedTablesWithLabelStartingOutsideTable) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitWithFeatures(
+      {::features::kPdfAccessibilityHeuristicEnhancements},
+      {chrome_pdf::features::kPdfTags});
+
+  constexpr float kSecondRowBoundaries[] = {140.0f, 170.0f, 200.0f};
+  page_objects_.line_segments = CreateGridLineSegments(
+      kGridTableColumnBoundaries, kGridTableRowBoundaries);
+  base::Extend(
+      page_objects_.line_segments,
+      CreateGridLineSegments(kGridTableColumnBoundaries, kSecondRowBoundaries));
+
+  const ui::AXNode* page = SetUpUniformHeuristicPage(
+      {"A1", "B1", "A2", "B2", "Table 1: ", "Summary", "C1", "D1", "C2", "D2"},
+      {
+          gfx::RectF(55.0f, 55.0f, 40.0f, 12.0f),    // "A1"
+          gfx::RectF(105.0f, 55.0f, 40.0f, 12.0f),   // "B1"
+          gfx::RectF(55.0f, 85.0f, 40.0f, 12.0f),    // "A2"
+          gfx::RectF(105.0f, 85.0f, 40.0f, 12.0f),   // "B2"
+          gfx::RectF(0.0f, 118.0f, 45.0f, 12.0f),    // "Table 1: "
+          gfx::RectF(45.0f, 118.0f, 80.0f, 12.0f),   // "Summary"
+          gfx::RectF(55.0f, 145.0f, 40.0f, 12.0f),   // "C1"
+          gfx::RectF(105.0f, 145.0f, 40.0f, 12.0f),  // "D1"
+          gfx::RectF(55.0f, 175.0f, 40.0f, 12.0f),   // "C2"
+          gfx::RectF(105.0f, 175.0f, 40.0f, 12.0f),  // "D2"
+      });
+  ASSERT_NE(nullptr, page);
+  ASSERT_EQ(3u, page->GetChildCount());
+
+  CheckGridTable(page->GetChildAtIndex(0u), {{"A1", "B1"}, {"A2", "B2"}});
+  CheckParagraph(page->GetChildAtIndex(1u), "Table 1: Summary");
+  CheckGridTable(page->GetChildAtIndex(2u), {{"C1", "D1"}, {"C2", "D2"}});
 }
 
 TEST_F(PdfAccessibilityTreeTest, HeuristicGridTableEmptyCellAndSameLineRuns) {

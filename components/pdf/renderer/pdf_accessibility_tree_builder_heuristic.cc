@@ -335,6 +335,12 @@ constexpr auto kContainerBlockRoles = std::to_array<ax::mojom::Role>({
     ax::mojom::Role::kTable,
 });
 
+// Roles of blocks that can become a table's caption.
+constexpr auto kTableCaptionCandidateRoles = std::to_array<ax::mojom::Role>({
+    ax::mojom::Role::kHeading,
+    ax::mojom::Role::kParagraph,
+});
+
 enum class HeaderFooterRole {
   kNone,
   kHeader,
@@ -2761,6 +2767,112 @@ ui::AXNodeData* CreateTableStructureNode(PdfAccessibilityTreeBuilder& builder,
   return node;
 }
 
+// Returns whether `bounds` is right under one of `tables` with no text in
+// between. A label right under a table is more likely that table's caption.
+// Tables in `captioned_tables` don't count.
+bool IsBelowUncaptionedTable(
+    const gfx::RectF& bounds,
+    base::span<const HeuristicTable> tables,
+    const base::flat_set<const HeuristicTable*>& captioned_tables,
+    base::span<const chrome_pdf::AccessibilityTextRunInfo> text_runs) {
+  for (const HeuristicTable& table : tables) {
+    if (!captioned_tables.contains(&table) &&
+        table.bounds.bottom() <= bounds.y() + kComparisonEpsilon &&
+        OverlapsHorizontally(table.bounds, bounds) &&
+        !HasTextInGap(text_runs,
+                      gfx::RectF(table.bounds.x(), table.bounds.bottom(),
+                                 table.bounds.width(),
+                                 bounds.y() - table.bounds.bottom()))) {
+      return true;
+    }
+  }
+  return false;
+}
+
+// Returns whether `bounds` is right above one of `tables` other than `table`
+// with no text in between, like a line holding the captions of 2 tables side by
+// side.
+bool IsAboveOtherTable(
+    const gfx::RectF& bounds,
+    const HeuristicTable& table,
+    base::span<const HeuristicTable> tables,
+    base::span<const chrome_pdf::AccessibilityTextRunInfo> text_runs) {
+  for (const HeuristicTable& other_table : tables) {
+    if (&other_table != &table &&
+        bounds.bottom() <= other_table.bounds.y() + kComparisonEpsilon &&
+        OverlapsHorizontally(other_table.bounds, bounds) &&
+        !HasTextInGap(text_runs,
+                      gfx::RectF(other_table.bounds.x(), bounds.bottom(),
+                                 other_table.bounds.width(),
+                                 other_table.bounds.y() - bounds.bottom()))) {
+      return true;
+    }
+  }
+  return false;
+}
+
+// Returns whether the block starting at `block_start_text_run_index`, which
+// ends just before `table`, reads like the table's caption: it starts with a
+// word and a number, like "Table 1:", and it is right above the table with no
+// text in between. A block that is also right above another of `tables`, or
+// right under one that has no caption, is skipped, since it may belong to that
+// table. Any word works as the label, since a list of words like "Table" would
+// miss other languages, so a heading like "Chapter 3" right above a table also
+// becomes its caption. The label is checked across the whole block, since it
+// can be split into runs, like a bold "Table" followed by " 1:".
+// TODO(crbug.com/574033561): Monitor how often headings that aren't captions
+// are picked up, and narrow the label check if needed.
+bool IsTableCaption(
+    const PageLayoutData& layout,
+    const HeuristicTable& table,
+    base::span<const HeuristicTable> tables,
+    const base::flat_set<const HeuristicTable*>& captioned_tables,
+    size_t block_start_text_run_index) {
+  const size_t anchor = table.anchor_text_run_index;
+  if (anchor == 0 ||
+      !layout.above_table_text_run_indices->contains(anchor - 1)) {
+    return false;
+  }
+  const uint32_t block_chars_start =
+      layout.text_run_start_indices[block_start_text_run_index];
+  const uint32_t block_chars_end = layout.text_run_start_indices[anchor - 1] +
+                                   layout.text_runs[anchor - 1].len;
+  if (!StartsWithLabelAndNumber(layout.chars.subspan(
+          block_chars_start, block_chars_end - block_chars_start))) {
+    return false;
+  }
+  // The block's bottom is its lowest run rather than its last one, since the
+  // last run may be a footnote marker raised above the line.
+  gfx::RectF block_bounds;
+  for (const chrome_pdf::AccessibilityTextRunInfo& run :
+       layout.text_runs.subspan(block_start_text_run_index,
+                                anchor - block_start_text_run_index)) {
+    block_bounds.Union(run.bounds);
+  }
+  // Text between the block and the table, such as a subheading that comes later
+  // in text order, means the block isn't the caption.
+  return OverlapsHorizontally(block_bounds, table.bounds) &&
+         !HasTextInGap(layout.text_runs,
+                       gfx::RectF(table.bounds.x(), block_bounds.bottom(),
+                                  table.bounds.width(),
+                                  table.bounds.y() - block_bounds.bottom())) &&
+         !IsBelowUncaptionedTable(block_bounds, tables, captioned_tables,
+                                  layout.text_runs) &&
+         !IsAboveOtherTable(block_bounds, table, tables, layout.text_runs);
+}
+
+// Turns `block_node` into the caption of `table_node`. `table_node` must have
+// been created before `block_node`, since `ui::AXTree` requires parents to come
+// before their children.
+void MakeTableCaption(ui::AXNodeData& block_node, ui::AXNodeData& table_node) {
+  block_node.role = ax::mojom::Role::kCaption;
+  block_node.RemoveIntAttribute(ax::mojom::IntAttribute::kHierarchicalLevel);
+  block_node.AddStringAttribute(ax::mojom::StringAttribute::kHtmlTag,
+                                "caption");
+  table_node.child_ids.insert(table_node.child_ids.begin(), block_node.id);
+  table_node.relative_bounds.bounds.Union(block_node.relative_bounds.bounds);
+}
+
 // Adds the indices of the text runs in `range` to `indices`. Ignores runs at or
 // past `text_run_count`.
 void AppendTextRunRange(const chrome_pdf::AccessibilityTextRunRangeInfo& range,
@@ -2832,10 +2944,10 @@ void RecordTableDetectionLimitExceeded(TableDetectionLimitExceeded limit) {
       "Accessibility.PdfHeuristics.TableDetectionLimitExceeded", limit);
 }
 
-// Detects grid tables on the page and collects the text runs in them. Skips
-// tables with a run covered by a link, highlight, or graphic. Returns no
-// tables when heuristic enhancements are disabled or the page has no text.
-// Records table metrics.
+// Detects grid tables on the page and collects the text runs in them and the
+// runs just above them. Skips tables with a run covered by a link, highlight,
+// or graphic. Returns no tables when heuristic enhancements are disabled or the
+// page has no text. Records table metrics.
 PageTables ComputePageTables(
     const PdfAccessibilityTreeBuilder& builder,
     const std::vector<chrome_pdf::AccessibilityFormGraphicInfo>& graphics) {
@@ -2895,6 +3007,8 @@ PageTables ComputePageTables(
   }
   result.table_text_run_indices =
       base::flat_set<size_t>(std::move(table_text_run_indices));
+  result.above_table_text_run_indices = GetAboveTableTextRunIndices(
+      result.tables, result.table_text_run_indices, builder.text_runs());
   return result;
 }
 
@@ -3136,6 +3250,8 @@ PdfAccessibilityTreeBuilderHeuristic::PdfAccessibilityTreeBuilderHeuristic(
           .text_run_start_indices = builder.text_run_start_indices(),
           .table_text_run_indices =
               raw_ref(page_tables_.table_text_run_indices),
+          .above_table_text_run_indices =
+              raw_ref(page_tables_.above_table_text_run_indices),
       } {}
 
 PdfAccessibilityTreeBuilderHeuristic::~PdfAccessibilityTreeBuilderHeuristic() =
@@ -3161,6 +3277,8 @@ void PdfAccessibilityTreeBuilderHeuristic::BuildPageTree() {
                                      page_bounds);
 
   ui::AXNodeData* block_node = nullptr;
+  // The index of the text run that `block_node` starts with.
+  size_t block_start_text_run_index = 0;
   // Blocks that are direct children of the page node, with each `kList` in
   // place of its `kListItem` blocks.
   std::vector<ui::AXNodeData*> block_nodes;
@@ -3178,6 +3296,8 @@ void PdfAccessibilityTreeBuilderHeuristic::BuildPageTree() {
 #endif
   // Index into `page_tables_.tables` of the next table to add.
   size_t next_table_index = 0;
+  // Tables in `page_tables_.tables` given a caption.
+  base::flat_set<const HeuristicTable*> captioned_tables;
   // Build the tables before the blocks around them, so that a block can later
   // be moved into a table. `ui::AXTree` requires parents to come before their
   // children.
@@ -3193,6 +3313,8 @@ void PdfAccessibilityTreeBuilderHeuristic::BuildPageTree() {
     // so the paragraph code below is skipped.
     if (page_layout_.table_text_run_indices->contains(text_run_index)) {
       BuildStaticNode(&static_text_state);
+      // The block that ends just before a table may be its caption.
+      ui::AXNodeData* block_before_table = block_node;
       block_node = nullptr;
       previous_on_line_node = nullptr;
       current_heading_classifier = HeadingClassifier::kNone;
@@ -3207,8 +3329,24 @@ void PdfAccessibilityTreeBuilderHeuristic::BuildPageTree() {
       if (next_table_index < page_tables_.tables.size() &&
           page_tables_.tables[next_table_index].anchor_text_run_index ==
               text_run_index) {
+        const HeuristicTable& table = page_tables_.tables[next_table_index];
         ui::AXNodeData* table_node = table_nodes[next_table_index++];
-        builder_->page_node()->child_ids.push_back(table_node->id);
+        std::vector<ui::AXNodeID>& page_child_ids =
+            builder_->page_node()->child_ids;
+        if (block_before_table &&
+            std::ranges::contains(kTableCaptionCandidateRoles,
+                                  block_before_table->role) &&
+            IsTableCaption(page_layout_, table, page_tables_.tables,
+                           captioned_tables, block_start_text_run_index)) {
+          // Paragraphs and headings are added to both lists when created.
+          CHECK_EQ(block_nodes.back(), block_before_table);
+          CHECK_EQ(page_child_ids.back(), block_before_table->id);
+          page_child_ids.pop_back();
+          block_nodes.pop_back();
+          MakeTableCaption(*block_before_table, *table_node);
+          captioned_tables.insert(&table);
+        }
+        page_child_ids.push_back(table_node->id);
         block_nodes.push_back(table_node);
       }
       continue;
@@ -3265,6 +3403,7 @@ void PdfAccessibilityTreeBuilderHeuristic::BuildPageTree() {
       BlockLevelNodeResult result = CreateBlockLevelNode(
           text_run_index, page_properties, current_graphic);
       block_node = result.node;
+      block_start_text_run_index = text_run_index;
       current_heading_classifier = result.heading_classifier;
       list_marker_kind = result.list_marker_kind;
       block_starts_with_superscript_marker =
