@@ -139,6 +139,7 @@ IN_PROC_BROWSER_TEST_F(AgentFlyoutBubbleControllerBrowserTest,
       AgentServiceFactory::GetForProfile(browser()->GetProfile());
   std::vector<Agent> agents;
   agents.emplace_back(kExtensionIdA);
+  agents.back().title = u"Test Agent";
   service->SetAgentsForTesting(std::move(agents));
   FlyoutActionRecorder recorder;
   base::ScopedObservation<AgentService, AgentService::Observer> observation(
