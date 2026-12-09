@@ -101,8 +101,9 @@ GdkEventKey* GdkEventFromImeKeyEvent(const ui::KeyEvent& key_event) {
   gdk_keymap_translate_keyboard_state(keymap, hw_code, state, group, &keyval,
                                       nullptr, nullptr, &consumed);
   gdk_keymap_add_virtual_modifiers(keymap, &state);
-  CHECK_NE(keyval, static_cast<guint>(GDK_KEY_VoidSymbol),
-           base::NotFatalUntil::M163);
+  // TODO(crbug.com/594927923): CHECK-exclusion: Convert to a CHECK once we are
+  // confident it won't be triggered.
+  DCHECK_NE(keyval, static_cast<guint>(GDK_KEY_VoidSymbol));
 
   // Build GdkEvent
   GdkEvent* gdk_event = gdk_event_new(event_type);
