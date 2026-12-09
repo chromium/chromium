@@ -157,5 +157,26 @@ TEST_F(KeyPermissionsServiceImplTest, CorporateRoundTrip) {
   EXPECT_TRUE(IsCorporateKey(kPublicKey));
 }
 
+// Tests that a key that is not on any token available to the profile is
+// reported as not found instead of as not corporate.
+TEST_F(KeyPermissionsServiceImplTest, IsCorporateKeyNotFound) {
+  const std::vector<uint8_t> kPublicKey{1, 2, 3, 4, 5};
+
+  SetKeyLocations(kPublicKey, /*key_locations=*/{});
+  // The key permissions managers must not be queried for a key that is not
+  // found.
+  EXPECT_CALL(*user_token_key_permissions_manager_, IsKeyAllowedForUsage)
+      .Times(0);
+  EXPECT_CALL(*system_token_key_permissions_manager_, IsKeyAllowedForUsage)
+      .Times(0);
+
+  IsCorporateKeyExecutionWaiter is_corporate_key_waiter;
+  key_permissions_service_->IsCorporateKey(
+      kPublicKey, is_corporate_key_waiter.GetCallback());
+  ASSERT_TRUE(is_corporate_key_waiter.Wait());
+  EXPECT_EQ(is_corporate_key_waiter.status(), Status::kErrorKeyNotFound);
+  EXPECT_EQ(is_corporate_key_waiter.Get<0>(), std::nullopt);
+}
+
 }  // namespace platform_keys
 }  // namespace ash

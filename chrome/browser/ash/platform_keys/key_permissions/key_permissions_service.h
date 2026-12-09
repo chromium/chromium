@@ -55,8 +55,10 @@ class KeyPermissionsService : public KeyedService {
       std::vector<uint8_t> public_key_spki_der,
       CanUserGrantPermissionForKeyCallback callback) = 0;
 
-  // Determines if the key identified by |public_key_spki_der|is marked for
-  // corporate usage. |callback| will be invoked with the result.
+  // Determines if the key identified by |public_key_spki_der| is marked for
+  // corporate usage. |callback| will be invoked with the result, or with
+  // std::nullopt and Status::kErrorKeyNotFound if the key is not found on any
+  // token available to the profile.
   virtual void IsCorporateKey(std::vector<uint8_t> public_key_spki_der,
                               IsCorporateKeyCallback callback) = 0;
 

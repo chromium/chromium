@@ -33,6 +33,23 @@ namespace ash::platform_keys {
 using ::chromeos::platform_keys::Status;
 using ::chromeos::platform_keys::TokenId;
 
+namespace {
+
+// Returns true if |key_locations| contains the system token.
+bool IsOnSystemToken(const std::vector<TokenId>& key_locations) {
+  for (const TokenId key_location : key_locations) {
+    switch (key_location) {
+      case TokenId::kSystem:
+        return true;
+      case TokenId::kUser:
+        break;
+    }
+  }
+  return false;
+}
+
+}  // namespace
+
 KeyPermissionsServiceImpl::KeyPermissionsServiceImpl(
     bool is_regular_user_profile,
     bool profile_is_managed,
@@ -134,38 +151,29 @@ void KeyPermissionsServiceImpl::IsCorporateKeyWithLocations(
     return;
   }
 
+  if (key_locations.empty()) {
+    std::move(callback).Run(/*corporate=*/std::nullopt,
+                            Status::kErrorKeyNotFound);
+    return;
+  }
+
   // Note: we considered an implementation that would also be correct if the key
   // is on multiple tokens in https://crrev.com/c/2784967 but decided to keep
   // the simple implementation for now, as corporate keys can only exist on one
   // token on ChromeOS at the moment, and there are no plans to change it.
-  bool key_on_user_token_only = false;
-  for (const auto key_location : key_locations) {
-    switch (key_location) {
-      case TokenId::kUser:
-        key_on_user_token_only = true;
-        break;
-      case TokenId::kSystem:
-        KeyPermissionsManagerImpl::GetSystemTokenKeyPermissionsManager()
-            ->IsKeyAllowedForUsage(
-                base::BindOnce(
-                    &KeyPermissionsServiceImpl::IsCorporateKeyWithKpmResponse,
-                    weak_factory_.GetWeakPtr(), std::move(callback)),
-                KeyUsage::kCorporate, std::move(public_key_spki_der));
-        return;
-    }
-  }
-
-  if (key_on_user_token_only) {
+  KeyPermissionsManager* key_permissions_manager = nullptr;
+  if (IsOnSystemToken(key_locations)) {
+    key_permissions_manager =
+        KeyPermissionsManagerImpl::GetSystemTokenKeyPermissionsManager();
+  } else {
+    // The key is on the user token only.
     CHECK(is_regular_user_profile_, base::NotFatalUntil::M161);
-    profile_key_permissions_manager_->IsKeyAllowedForUsage(
-        base::BindOnce(
-            &KeyPermissionsServiceImpl::IsCorporateKeyWithKpmResponse,
-            weak_factory_.GetWeakPtr(), std::move(callback)),
-        KeyUsage::kCorporate, std::move(public_key_spki_der));
-    return;
+    key_permissions_manager = profile_key_permissions_manager_;
   }
-
-  std::move(callback).Run(/*corporate=*/false, Status::kSuccess);
+  key_permissions_manager->IsKeyAllowedForUsage(
+      base::BindOnce(&KeyPermissionsServiceImpl::IsCorporateKeyWithKpmResponse,
+                     weak_factory_.GetWeakPtr(), std::move(callback)),
+      KeyUsage::kCorporate, std::move(public_key_spki_der));
 }
 
 void KeyPermissionsServiceImpl::IsCorporateKeyWithKpmResponse(
