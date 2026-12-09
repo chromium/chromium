@@ -1285,14 +1285,14 @@ IN_PROC_BROWSER_TEST_F(GlicExperimentalOptInOfflineTest,
   ASSERT_TRUE(offline_panel_visible);
 
   // Verify that the close button is visible and has positive dimensions.
-  bool close_button_visible =
-      EvalJs(dialog_contents,
-             "(() => {"
-             "  const btn = getCloseButtonError();"
-             "  const rect = btn.getBoundingClientRect();"
-             "  return isVisible(btn) && rect.width > 0 && rect.height > 0;"
-             "})()")
-          .ExtractBool();
+  bool close_button_visible = EvalJs(dialog_contents, R"js(
+    (() => {
+      const btn = getCloseButtonError();
+      const rect = btn.getBoundingClientRect();
+      return isVisible(btn) && rect.width > 0 && rect.height > 0;
+    })()
+  )js")
+                                  .ExtractBool();
   EXPECT_TRUE(close_button_visible);
 
   // Click the close button inside the WebUI.

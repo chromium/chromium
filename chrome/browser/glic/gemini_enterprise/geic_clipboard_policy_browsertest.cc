@@ -200,7 +200,7 @@ class GeicClipboardPolicyBrowserTest : public GlicBrowserTest {
                                    const std::u16string& text) {
     source_contents->Focus();
     ASSERT_TRUE(content::ExecJs(source_contents, content::JsReplace(
-                                                     R"(
+                                                     R"js(
               let p = document.getElementById('geic-page-text');
               if (!p) {
                 p = document.createElement('p');
@@ -218,7 +218,7 @@ class GeicClipboardPolicyBrowserTest : public GlicBrowserTest {
               el.value = $1;
               el.focus();
               el.select();
-            )",
+            )js",
                                                      base::UTF16ToUTF8(text))));
   }
 
@@ -256,7 +256,7 @@ class GeicClipboardPolicyBrowserTest : public GlicBrowserTest {
   // -> `RenderFrameHostImpl::IsClipboardPasteAllowedByPolicy` pipeline.
   static void PrepareDomPasteTarget(content::WebContents* target_contents) {
     target_contents->Focus();
-    ASSERT_TRUE(content::ExecJs(target_contents, R"(
+    ASSERT_TRUE(content::ExecJs(target_contents, R"js(
       let target = document.getElementById('geic-paste-target');
       if (!target) {
         target = document.createElement('textarea');
@@ -265,7 +265,7 @@ class GeicClipboardPolicyBrowserTest : public GlicBrowserTest {
       }
       target.value = '';
       target.focus();
-    )"));
+    )js"));
   }
 
   static std::string GetDomPasteTargetValue(

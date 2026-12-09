@@ -288,14 +288,14 @@ class GlicDragEligibilityBrowserTest : public GlicBrowserTest {
     content::WebContents* glic_guest =
         glic_instance->host().web_client_contents();
     EXPECT_TRUE(glic_guest);
-    EXPECT_TRUE(content::ExecJs(glic_guest, R"(
+    EXPECT_TRUE(content::ExecJs(glic_guest, R"js(
       (async () => {
         window.__capturedBlockedNotices = [];
         await window.client.getInitialized();
         window.client.browser.getDataTransferActionsBlockedNotices().subscribe(
             notice => window.__capturedBlockedNotices.push(notice));
       })()
-    )"));
+    )js"));
     return glic_guest;
   }
 

@@ -566,13 +566,13 @@ IN_PROC_BROWSER_TEST_F(GlicTabObserverBrowserTest,
 
   GURL target_url = embedded_test_server()->GetURL("/title2.html");
   std::string script = base::ReplaceStringPlaceholders(
-      R"(
+      R"js(
         var a = document.createElement('a');
         a.href = '$1';
         a.target = '_blank';
         document.body.appendChild(a);
         a.click();
-      )",
+      )js",
       {target_url.spec()}, nullptr);
   ASSERT_OK_AND_ASSIGN(auto creation, ExecJsAndWaitForTabCreation(
                                           first_tab->GetContents(), script,

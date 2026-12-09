@@ -107,8 +107,12 @@ void GlicPageFeaturesManager::RunCheck() {
   // checking for a button with label 'Ask' as a fallback for pre-stable
   // channels.
   std::u16string script =
-      u"(function() { return !!(document.querySelector('#flexible-item-buttons "
-      u"button[aria-label=\"Ask\"]')); })();";
+      uR"js(
+        (function() {
+          return !!(document.querySelector(
+              '#flexible-item-buttons button[aria-label="Ask"]'));
+        })();
+      )js";
   rfh->ExecuteJavaScriptInIsolatedWorld(
       script,
       base::BindOnce(&GlicPageFeaturesManager::OnCheckResult,

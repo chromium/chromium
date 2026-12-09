@@ -266,9 +266,9 @@ IN_PROC_BROWSER_TEST_F(ContextualCueingServiceBrowserTestZSSFlag,
 
     base::test::TestFuture<std::vector<std::string>> future;
     fetcher->set_callback(future.GetCallback());
-    std::string same_document_script = R"(
+    std::string same_document_script = R"js(
       window.history.pushState({}, "", "form.html");
-    )";
+    )js";
     ASSERT_TRUE(content::ExecJs(web_contents, same_document_script));
     ASSERT_TRUE(future.Wait());
 
