@@ -5,8 +5,10 @@
 #include "chrome/browser/agents/agent_permissions_manager.h"
 
 #include <algorithm>
+#include <memory>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <utility>
 
 #include "base/check.h"
@@ -17,7 +19,6 @@
 #include "base/location.h"
 #include "base/sequence_checker.h"
 #include "base/task/sequenced_task_runner.h"
-#include "base/types/optional_util.h"
 
 namespace agents {
 
@@ -50,66 +51,85 @@ bool Acl::IsEmpty() const {
       per_navigable, [](const auto& entry) { return entry.second.IsEmpty(); });
 }
 
-AgentPermissionsManager::AgentPermissionsManager() = default;
+AgentPermissionsManager::SessionState::SessionState() = default;
+
+AgentPermissionsManager::SessionState::~SessionState() = default;
+
+void AgentPermissionsManager::SessionState::DeliverAclResult(
+    RequestAclCallback callback,
+    std::optional<DeniedAcl> denied) const {
+  std::move(callback).Run(
+      RequestAclResult{.acl = granted_acl, .denied = std::move(denied)});
+}
+
+AgentPermissionsManager::AgentPermissionsManager(
+    ConversationLookup conversation_lookup)
+    : conversation_lookup_(std::move(conversation_lookup)) {
+  CHECK(conversation_lookup_);
+}
 
 AgentPermissionsManager::~AgentPermissionsManager() {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
 }
 
-AgentPermissionsManager::SessionId AgentPermissionsManager::RegisterSession() {
+bool AgentPermissionsManager::RegisterSession(std::string_view session_id) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-  SessionId session_id = session_id_generator_.GenerateNextId();
-  auto [it, inserted] = granted_acls_.emplace(session_id, Acl{});
-  CHECK(inserted);
-  return session_id;
+  if (session_id.empty() || sessions_.contains(session_id)) {
+    return false;
+  }
+  sessions_.emplace(std::string(session_id), std::make_unique<SessionState>());
+  return true;
 }
 
-void AgentPermissionsManager::UnregisterSession(SessionId session_id) {
+void AgentPermissionsManager::UnregisterSession(std::string_view session_id) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-  granted_acls_.erase(session_id);
+  sessions_.erase(session_id);
+}
+
+bool AgentPermissionsManager::AttachSession(std::string_view session_id,
+                                            std::string_view conversation_id) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  SessionState* session = base::FindPtrOrNull(sessions_, session_id);
+  if (!session || session->conversation_id.has_value()) {
+    return false;
+  }
+  if (!conversation_lookup_.Run(conversation_id)) {
+    return false;
+  }
+  session->conversation_id.emplace(conversation_id);
+  return true;
 }
 
 std::optional<Acl> AgentPermissionsManager::GetGrantedAclForTesting(
-    SessionId session_id) const {
+    std::string_view session_id) const {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-  return base::OptionalFromPtr(base::FindOrNull(granted_acls_, session_id));
+  const SessionState* session = base::FindPtrOrNull(sessions_, session_id);
+  return session ? std::optional<Acl>(session->granted_acl) : std::nullopt;
 }
 
-void AgentPermissionsManager::RequestAcl(SessionId session_id,
+void AgentPermissionsManager::RequestAcl(std::string_view session_id,
                                          Acl requested_acl,
                                          std::optional<std::string> reason,
                                          RequestAclCallback callback) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   CHECK(callback);
 
-  Acl* granted_acl = base::FindOrNull(granted_acls_, session_id);
-  CHECK(granted_acl);
+  SessionState* session = base::FindPtrOrNull(sessions_, session_id);
+  CHECK(session);
 
   // `reason` is untrusted agent-supplied text. It is unused, and must never be
   // echoed back in `denied->reason`.
   //
-  // TODO(b/592594343): Evaluate `requested_acl` against the host permissions of
-  // the agent's extension instead of denying everything.
-  *granted_acl = Acl{};
+  // TODO(b/592594343): Evaluate `requested_acl` against the permissions of the
+  // active task in the conversation the session is attached to instead of
+  // denying everything.
+  session->granted_acl = Acl{};
   std::optional<DeniedAcl> denied = BuildDeniedAcl(std::move(requested_acl));
 
   base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
-      FROM_HERE, base::BindOnce(&AgentPermissionsManager::DeliverAclResult,
-                                weak_factory_.GetWeakPtr(), session_id,
+      FROM_HERE, base::BindOnce(&SessionState::DeliverAclResult,
+                                session->weak_factory.GetWeakPtr(),
                                 std::move(callback), std::move(denied)));
-}
-
-void AgentPermissionsManager::DeliverAclResult(
-    SessionId session_id,
-    RequestAclCallback callback,
-    std::optional<DeniedAcl> denied) {
-  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-  const Acl* granted_acl = base::FindOrNull(granted_acls_, session_id);
-  if (!granted_acl) {
-    return;
-  }
-  std::move(callback).Run(
-      RequestAclResult{.acl = *granted_acl, .denied = std::move(denied)});
 }
 
 }  // namespace agents

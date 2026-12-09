@@ -5,11 +5,13 @@
 #ifndef CHROME_BROWSER_AGENTS_AGENT_SERVICE_H_
 #define CHROME_BROWSER_AGENTS_AGENT_SERVICE_H_
 
+#include <memory>
 #include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
 
+#include "base/containers/flat_map.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/scoped_refptr.h"
 #include "base/memory/weak_ptr.h"
@@ -32,6 +34,8 @@ class Image;
 }  // namespace gfx
 
 namespace agents {
+
+class AgentPermissionsManager;
 
 // Profile-scoped service that tracks enabled extensions declaring the `agent`
 // manifest key, exposing one `Agent` per extension and notifying observers when
@@ -94,8 +98,15 @@ class AgentService : public KeyedService,
   const std::vector<Agent>& agents() const { return agents_; }
 
   // Returns the agent backed by `extension_id`, or nullptr if there is none.
-  // The returned pointer is invalidated when an agent is added or removed.
+  // The returned pointer is invalidated when an agent is added or removed, or
+  // on `Shutdown()`.
   const Agent* GetAgent(const extensions::ExtensionId& extension_id) const;
+
+  // Returns the permissions manager of the agent backed by `extension_id`, or
+  // nullptr if there is none. The returned pointer is invalidated when the
+  // agent is removed or on `Shutdown()`.
+  AgentPermissionsManager* GetPermissionsManager(
+      const extensions::ExtensionId& extension_id);
 
   // Replaces the conversations for the agent backed by `extension_id`, and
   // notifies observers if they changed. For each incoming conversation that
@@ -164,12 +175,19 @@ class AgentService : public KeyedService,
   // `extension` is still the enabled extension for its ID.
   void OnIconLoaded(scoped_refptr<const extensions::Extension> extension,
                     const gfx::Image& image);
+  // Creates a permissions manager for the agent backed by `extension_id`.
+  std::unique_ptr<AgentPermissionsManager> CreatePermissionsManager(
+      const extensions::ExtensionId& extension_id);
   // Like GetAgent(), but mutable. Private so that agents can't be changed
   // without notifying observers.
   Agent* GetMutableAgent(const extensions::ExtensionId& extension_id);
   // Returns the conversation identified by `conversation_id` for the agent
   // backed by `extension_id`, or nullptr if there is no such agent or
   // conversation.
+  const Agent::Conversation* GetConversation(
+      const extensions::ExtensionId& extension_id,
+      std::string_view conversation_id) const;
+  // Like GetConversation(), but mutable.
   Agent::Conversation* GetMutableConversation(
       const extensions::ExtensionId& extension_id,
       std::string_view conversation_id);
@@ -187,6 +205,10 @@ class AgentService : public KeyedService,
   const raw_ptr<content::BrowserContext> context_;
   // Sorted by extension ID.
   std::vector<Agent> agents_;
+  // One permissions manager per agent in `agents_`, keyed by extension ID.
+  base::flat_map<extensions::ExtensionId,
+                 std::unique_ptr<AgentPermissionsManager>>
+      permissions_managers_;
   base::ObserverList<Observer> observers_;
   base::ScopedObservation<extensions::ExtensionRegistry,
                           extensions::ExtensionRegistryObserver>

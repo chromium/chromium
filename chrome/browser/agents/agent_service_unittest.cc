@@ -12,6 +12,8 @@
 
 #include "base/files/file_util.h"
 #include "base/files/scoped_temp_dir.h"
+#include "base/functional/bind.h"
+#include "base/functional/callback_helpers.h"
 #include "base/location.h"
 #include "base/memory/ref_counted_memory.h"
 #include "base/memory/scoped_refptr.h"
@@ -25,9 +27,11 @@
 #include "base/values.h"
 #include "base/version_info/channel.h"
 #include "chrome/browser/agents/agent.h"
+#include "chrome/browser/agents/agent_permissions_manager.h"
 #include "chrome/browser/agents/agent_service_factory.h"
 #include "chrome/common/chrome_features.h"
 #include "chrome/test/base/testing_profile.h"
+#include "components/keyed_service/core/keyed_service.h"
 #include "components/tabs/public/tab_interface.h"
 #include "content/public/test/browser_task_environment.h"
 #include "extensions/browser/extension_registry.h"
@@ -356,6 +360,147 @@ TEST_F(AgentServiceTest, GetAgent) {
   ASSERT_EQ(1u, service->agents().size());
   EXPECT_EQ(&service->agents()[0], service->GetAgent(agent_extension->id()));
   EXPECT_EQ(nullptr, service->GetAgent(non_agent->id()));
+}
+
+TEST_F(AgentServiceTest, GetPermissionsManager) {
+  scoped_refptr<const extensions::Extension> first_agent =
+      extensions::ExtensionBuilder("First Agent")
+          .SetManifestKey("agent", base::DictValue())
+          .Build();
+  extensions::ExtensionRegistry::Get(&profile_)->AddEnabled(first_agent);
+
+  AgentService* service = AgentServiceFactory::GetForProfile(&profile_);
+  ASSERT_NE(nullptr, service);
+  EXPECT_EQ(nullptr, service->GetPermissionsManager("unknown-extension-id"));
+
+  AgentPermissionsManager* first_manager =
+      service->GetPermissionsManager(first_agent->id());
+  ASSERT_NE(nullptr, first_manager);
+
+  scoped_refptr<const extensions::Extension> second_agent =
+      extensions::ExtensionBuilder("Second Agent")
+          .SetManifestKey("agent", base::DictValue())
+          .Build();
+  ASSERT_NE(first_agent->id(), second_agent->id());
+  LoadExtension(second_agent);
+
+  AgentPermissionsManager* second_manager =
+      service->GetPermissionsManager(second_agent->id());
+  ASSERT_NE(nullptr, second_manager);
+  EXPECT_NE(first_manager, second_manager);
+  EXPECT_EQ(first_manager, service->GetPermissionsManager(first_agent->id()));
+
+  UnloadExtension(first_agent);
+  EXPECT_EQ(nullptr, service->GetPermissionsManager(first_agent->id()));
+  EXPECT_EQ(second_manager, service->GetPermissionsManager(second_agent->id()));
+}
+
+TEST_F(AgentServiceTest, PermissionsManagerResolvesOwnAgentConversationsOnly) {
+  AgentService* service = AgentServiceFactory::GetForProfile(&profile_);
+  ASSERT_NE(nullptr, service);
+
+  scoped_refptr<const extensions::Extension> agent_a =
+      extensions::ExtensionBuilder("Agent A")
+          .SetManifestKey("agent", base::DictValue())
+          .Build();
+  scoped_refptr<const extensions::Extension> agent_b =
+      extensions::ExtensionBuilder("Agent B")
+          .SetManifestKey("agent", base::DictValue())
+          .Build();
+  ASSERT_NE(agent_a->id(), agent_b->id());
+  LoadExtension(agent_a);
+  LoadExtension(agent_b);
+
+  Agent::Conversation conversation;
+  conversation.id = "conv-a";
+  ASSERT_TRUE(service->SetConversations(agent_a->id(), {conversation}));
+
+  AgentPermissionsManager* manager_a =
+      service->GetPermissionsManager(agent_a->id());
+  AgentPermissionsManager* manager_b =
+      service->GetPermissionsManager(agent_b->id());
+  ASSERT_NE(nullptr, manager_a);
+  ASSERT_NE(nullptr, manager_b);
+
+  ASSERT_TRUE(manager_a->RegisterSession("session-a"));
+  ASSERT_TRUE(manager_b->RegisterSession("session-b"));
+
+  EXPECT_FALSE(manager_a->AttachSession("session-a", "unknown-conv"));
+  EXPECT_TRUE(manager_a->AttachSession("session-a", "conv-a"));
+  EXPECT_FALSE(manager_b->AttachSession("session-b", "conv-a"));
+}
+
+TEST_F(AgentServiceTest, SetAgentsForTestingUpdatesPermissionsManagers) {
+  AgentService* service = AgentServiceFactory::GetForProfile(&profile_);
+  ASSERT_NE(nullptr, service);
+
+  const extensions::ExtensionId id_a(32, 'a');
+  const extensions::ExtensionId id_b(32, 'b');
+  const extensions::ExtensionId id_c(32, 'c');
+
+  std::vector<Agent> initial;
+  initial.emplace_back(id_a);
+  initial.emplace_back(id_b);
+  service->SetAgentsForTesting(std::move(initial));
+
+  ASSERT_NE(nullptr, service->GetPermissionsManager(id_a));
+  AgentPermissionsManager* manager_b = service->GetPermissionsManager(id_b);
+  ASSERT_NE(nullptr, manager_b);
+  EXPECT_EQ(nullptr, service->GetPermissionsManager(id_c));
+
+  // The manager of an agent that stays in the list keeps its sessions.
+  ASSERT_TRUE(manager_b->RegisterSession("session-b"));
+
+  std::vector<Agent> replacement;
+  replacement.emplace_back(id_b);
+  replacement.emplace_back(id_c);
+  service->SetAgentsForTesting(std::move(replacement));
+
+  EXPECT_EQ(nullptr, service->GetPermissionsManager(id_a));
+  AgentPermissionsManager* kept_manager_b =
+      service->GetPermissionsManager(id_b);
+  ASSERT_NE(nullptr, kept_manager_b);
+  EXPECT_TRUE(kept_manager_b->GetGrantedAclForTesting("session-b").has_value());
+  EXPECT_NE(nullptr, service->GetPermissionsManager(id_c));
+}
+
+TEST_F(AgentServiceTest, ShutdownClearsManagersAndDropsPendingAclCallbacks) {
+  AgentService* service = AgentServiceFactory::GetForProfile(&profile_);
+  ASSERT_NE(nullptr, service);
+
+  scoped_refptr<const extensions::Extension> agent_extension =
+      extensions::ExtensionBuilder("Test Agent")
+          .SetManifestKey("agent", base::DictValue())
+          .Build();
+  LoadExtension(agent_extension);
+
+  AgentPermissionsManager* manager =
+      service->GetPermissionsManager(agent_extension->id());
+  ASSERT_NE(nullptr, manager);
+  ASSERT_TRUE(manager->RegisterSession("session-1"));
+
+  Acl requested;
+  requested.per_navigable["nav-1"] =
+      AclEntry{.commands = {"browsingContext.captureScreenshot"}};
+
+  bool callback_called = false;
+  bool callback_destroyed = false;
+  AgentPermissionsManager::RequestAclCallback callback = base::BindOnce(
+      [](bool* called, base::ScopedClosureRunner, RequestAclResult) {
+        *called = true;
+      },
+      &callback_called,
+      base::ScopedClosureRunner(base::BindOnce(
+          [](bool* destroyed) { *destroyed = true; }, &callback_destroyed)));
+  manager->RequestAcl("session-1", std::move(requested), std::nullopt,
+                      std::move(callback));
+
+  static_cast<KeyedService*>(service)->Shutdown();
+
+  EXPECT_EQ(nullptr, service->GetPermissionsManager(agent_extension->id()));
+  EXPECT_TRUE(service->agents().empty());
+  ASSERT_TRUE(base::test::RunUntil([&] { return callback_destroyed; }));
+  EXPECT_FALSE(callback_called);
 }
 
 TEST_F(AgentServiceTest, SetAgentsForTesting) {

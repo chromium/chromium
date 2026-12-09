@@ -8,11 +8,12 @@ Browser-side scaffolding for agents in Chrome, gated behind
   including active task and in-memory tab/origin permissions), and flyout menu
   shortcuts (`Agent::Shortcut`).
 - `AgentPermissionsManager` (`agent_permissions_manager.h`): Tracks the
-  WebDriver BiDi sessions of a single agent and evaluates their ACL requests.
+  WebDriver BiDi sessions of a single agent and the conversation each one is
+  attached to, and evaluates their ACL requests.
 - `AgentService` (`agent_service.h`): Profile-scoped `KeyedService` that tracks
-  enabled extensions declaring the `agent` manifest key, exposing one `Agent`
-  per extension and notifying observers when agents are added, removed, or
-  updated.
+  enabled extensions declaring the `agent` manifest key. It exposes one `Agent`
+  and owns one `AgentPermissionsManager` per extension, and notifies observers
+  when agents are added, removed, or updated.
 
 ## Trying it out
 

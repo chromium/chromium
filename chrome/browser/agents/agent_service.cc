@@ -5,13 +5,18 @@
 #include "chrome/browser/agents/agent_service.h"
 
 #include <algorithm>
+#include <memory>
 #include <string_view>
 #include <utility>
 #include <vector>
 
+#include "base/check.h"
+#include "base/containers/flat_map.h"
+#include "base/containers/map_util.h"
 #include "base/functional/bind.h"
 #include "base/memory/scoped_refptr.h"
 #include "base/strings/utf_string_conversions.h"
+#include "chrome/browser/agents/agent_permissions_manager.h"
 #include "chrome/common/extensions/api/agent/agent_info.h"
 #include "extensions/browser/image_loader.h"
 #include "extensions/common/constants.h"
@@ -78,6 +83,11 @@ const Agent* AgentService::GetAgent(
     const extensions::ExtensionId& extension_id) const {
   auto it = std::ranges::find(agents_, extension_id, &Agent::extension_id);
   return it == agents_.end() ? nullptr : &*it;
+}
+
+AgentPermissionsManager* AgentService::GetPermissionsManager(
+    const extensions::ExtensionId& extension_id) {
+  return base::FindPtrOrNull(permissions_managers_, extension_id);
 }
 
 bool AgentService::SetConversations(
@@ -231,6 +241,14 @@ bool AgentService::NotifyFlyoutAction(
 void AgentService::SetAgentsForTesting(std::vector<Agent> agents) {
   std::ranges::sort(agents, {}, &Agent::extension_id);
   agents_ = std::move(agents);
+  base::EraseIf(permissions_managers_,
+                [this](const auto& entry) { return !GetAgent(entry.first); });
+  for (const Agent& agent : agents_) {
+    if (!permissions_managers_.contains(agent.extension_id)) {
+      permissions_managers_.emplace(
+          agent.extension_id, CreatePermissionsManager(agent.extension_id));
+    }
+  }
   observers_.Notify(&Observer::OnAgentsChanged);
 }
 
@@ -246,6 +264,9 @@ void AgentService::AddAgent(const extensions::Extension& extension) {
   agents_.insert(std::ranges::lower_bound(agents_, extension.id(), {},
                                           &Agent::extension_id),
                  CreateAgent(extension));
+  auto [it, inserted] = permissions_managers_.emplace(
+      extension.id(), CreatePermissionsManager(extension.id()));
+  CHECK(inserted);
 
   extensions::ImageLoader::Get(context_)->LoadImageAtEveryScaleFactorAsync(
       &extension, gfx::Size(kAgentIconSizeDip, kAgentIconSizeDip),
@@ -273,15 +294,23 @@ void AgentService::OnIconLoaded(
   observers_.Notify(&Observer::OnAgentsChanged);
 }
 
+std::unique_ptr<AgentPermissionsManager> AgentService::CreatePermissionsManager(
+    const extensions::ExtensionId& extension_id) {
+  // `base::Unretained(this)` is safe because `AgentService` owns the manager,
+  // and the manager runs the lookup synchronously inside its own methods.
+  return std::make_unique<AgentPermissionsManager>(base::BindRepeating(
+      &AgentService::GetConversation, base::Unretained(this), extension_id));
+}
+
 Agent* AgentService::GetMutableAgent(
     const extensions::ExtensionId& extension_id) {
   return const_cast<Agent*>(GetAgent(extension_id));
 }
 
-Agent::Conversation* AgentService::GetMutableConversation(
+const Agent::Conversation* AgentService::GetConversation(
     const extensions::ExtensionId& extension_id,
-    std::string_view conversation_id) {
-  Agent* agent = GetMutableAgent(extension_id);
+    std::string_view conversation_id) const {
+  const Agent* agent = GetAgent(extension_id);
   if (!agent) {
     return nullptr;
   }
@@ -290,9 +319,20 @@ Agent::Conversation* AgentService::GetMutableConversation(
   return it == agent->conversations.end() ? nullptr : &*it;
 }
 
+Agent::Conversation* AgentService::GetMutableConversation(
+    const extensions::ExtensionId& extension_id,
+    std::string_view conversation_id) {
+  return const_cast<Agent::Conversation*>(
+      GetConversation(extension_id, conversation_id));
+}
+
 void AgentService::Shutdown() {
   registry_observation_.Reset();
   weak_ptr_factory_.InvalidateWeakPtrs();
+  // Destroying the managers drops their pending `RequestAcl()` replies. The
+  // managers go first because their conversation lookup reads `agents_`.
+  permissions_managers_.clear();
+  agents_.clear();
 }
 
 void AgentService::OnExtensionLoaded(content::BrowserContext* browser_context,
@@ -317,6 +357,7 @@ void AgentService::OnExtensionUnloaded(
   if (std::erase_if(agents_, [extension](const Agent& agent) {
         return agent.extension_id == extension->id();
       }) > 0) {
+    permissions_managers_.erase(extension->id());
     observers_.Notify(&Observer::OnAgentsChanged);
   }
 }

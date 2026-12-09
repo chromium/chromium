@@ -5,15 +5,17 @@
 #ifndef CHROME_BROWSER_AGENTS_AGENT_PERMISSIONS_MANAGER_H_
 #define CHROME_BROWSER_AGENTS_AGENT_PERMISSIONS_MANAGER_H_
 
+#include <memory>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "base/containers/flat_map.h"
-#include "base/functional/callback_forward.h"
+#include "base/functional/callback.h"
 #include "base/memory/weak_ptr.h"
 #include "base/sequence_checker.h"
-#include "base/types/id_type.h"
+#include "chrome/browser/agents/agent.h"
 
 namespace agents {
 
@@ -72,57 +74,85 @@ struct RequestAclResult {
 };
 
 // Tracks the WebDriver BiDi sessions of a single agent and evaluates their ACL
-// requests.
+// requests. Owned by `AgentService`, which creates one per agent.
 //
-// TODO(b/592594343): Nothing creates this in production yet. Create one per
-// agent, and register a session for each `chrome.driver` connection
-// (crrev.com/c/8886354).
+// TODO(b/592594343): Nothing registers sessions in production yet; each
+// `chrome.driver` connection should register its session.
 class AgentPermissionsManager {
  public:
-  using SessionId = base::IdTypeU64<class SessionIdTag>;
+  // Returns the conversation with the given ID of the agent this manager
+  // belongs to, or nullptr if the agent has no such conversation. Callers
+  // must not retain the returned pointer.
+  //
+  // Must not be null. The manager runs it only synchronously, inside its own
+  // methods, so the owner of the manager can bind it with `base::Unretained()`.
+  using ConversationLookup =
+      base::RepeatingCallback<const Agent::Conversation*(std::string_view)>;
   using RequestAclCallback = base::OnceCallback<void(RequestAclResult)>;
 
-  AgentPermissionsManager();
+  explicit AgentPermissionsManager(ConversationLookup conversation_lookup);
   AgentPermissionsManager(const AgentPermissionsManager&) = delete;
   AgentPermissionsManager& operator=(const AgentPermissionsManager&) = delete;
   ~AgentPermissionsManager();
 
-  // Registers a new session with an initially empty granted ACL. An agent may
-  // hold multiple concurrent sessions; each gets a distinct non-null
-  // `SessionId`.
-  SessionId RegisterSession();
+  // Registers `session_id` (a WebDriver BiDi session ID) with an initially
+  // empty granted ACL and no attached conversation. An agent may hold multiple
+  // concurrent sessions. Returns false without changing state if `session_id`
+  // is empty or already registered.
+  bool RegisterSession(std::string_view session_id);
 
-  // Unregisters `session_id` if registered and drops any pending `RequestAcl()`
-  // replies for that session. Safe to call for an unknown or
-  // already-unregistered session.
-  void UnregisterSession(SessionId session_id);
+  // Unregisters `session_id` if registered, dropping its conversation
+  // attachment and any pending `RequestAcl()` replies for that session. Safe to
+  // call for an unknown or already-unregistered session.
+  void UnregisterSession(std::string_view session_id);
+
+  // Attaches a registered `session_id` to the agent's conversation identified
+  // by `conversation_id`. A session can be attached only once. Returns false
+  // without changing state if `session_id` is not registered, is already
+  // attached, or `conversation_id` does not match a conversation of this agent.
+  bool AttachSession(std::string_view session_id,
+                     std::string_view conversation_id);
 
   // Returns the currently granted ACL for `session_id`, or `std::nullopt` if
   // `session_id` is not registered.
-  std::optional<Acl> GetGrantedAclForTesting(SessionId session_id) const;
+  std::optional<Acl> GetGrantedAclForTesting(std::string_view session_id) const;
 
   // Evaluates `requested_acl` (full desired ACL, not a diff) for a registered
   // `session_id` and replies asynchronously via `callback`. `reason` is
   // untrusted agent text. Pending callbacks are dropped on unregister or
   // destruction.
   //
-  // TODO(b/592594343): Evaluate against the extension's host permissions;
-  // until then, denies all non-empty entries with `kAccessDeniedReason`.
-  void RequestAcl(SessionId session_id,
+  // TODO(b/592594343): Evaluate against the permissions of the active task in
+  // the conversation the session is attached to; until then, denies all
+  // non-empty entries with `kAccessDeniedReason`.
+  void RequestAcl(std::string_view session_id,
                   Acl requested_acl,
                   std::optional<std::string> reason,
                   RequestAclCallback callback);
 
  private:
-  void DeliverAclResult(SessionId session_id,
-                        RequestAclCallback callback,
-                        std::optional<DeniedAcl> denied);
+  // Heap-allocated so each session's address stays stable for `weak_factory`
+  // when `sessions_` reallocates.
+  struct SessionState {
+    SessionState();
+    SessionState(const SessionState&) = delete;
+    SessionState& operator=(const SessionState&) = delete;
+    ~SessionState();
+
+    void DeliverAclResult(RequestAclCallback callback,
+                          std::optional<DeniedAcl> denied) const;
+
+    Acl granted_acl;
+    std::optional<std::string> conversation_id;
+    base::WeakPtrFactory<SessionState> weak_factory{this};
+  };
 
   SEQUENCE_CHECKER(sequence_checker_);
-  SessionId::Generator session_id_generator_;
-  // Granted ACL of each registered session.
-  base::flat_map<SessionId, Acl> granted_acls_;
-  base::WeakPtrFactory<AgentPermissionsManager> weak_factory_{this};
+  ConversationLookup conversation_lookup_;
+  // Registered sessions, keyed by WebDriver BiDi session ID. Owned via
+  // `std::unique_ptr` so pending `RequestAcl()` replies are tied to each
+  // registration's lifetime rather than to its ID.
+  base::flat_map<std::string, std::unique_ptr<SessionState>> sessions_;
 };
 
 }  // namespace agents
