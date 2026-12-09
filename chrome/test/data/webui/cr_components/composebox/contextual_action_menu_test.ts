@@ -907,7 +907,12 @@ suite('ContextualActionMenu', () => {
                   intId} and composebox:${stringName}`);
         }
 
-        const newToolIconIds = [108];
+        const newToolIconIds = [
+          108,
+          // <if expr="_google_chrome">
+          109,
+          // </if>
+        ];
         for (const intId of newToolIconIds) {
           const intIcon = searchboxConfigIconset.createIcon(`${intId}`);
           assertTrue(

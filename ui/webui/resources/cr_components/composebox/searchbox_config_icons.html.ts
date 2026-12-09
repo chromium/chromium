@@ -179,6 +179,43 @@ if (document.documentElement.hasAttribute('webui-rounded-icons') ||
 </cr-iconset>`;
 }
 
+// <if expr="_google_chrome">
+// Appended separately because getTrustedHTML forbids interpolation; the <svg>
+// wrapper is required so <g>/<image> parse in the SVG namespace.
+const ptmToolDiv = document.createElement('div');
+ptmToolDiv.innerHTML = getTrustedHTML`
+<svg>
+  <!-- IconResourceIds::PTM_TOOL (proto ID: 109) -->
+  <!-- Full-color PNGs can't be tinted, so CSS picks one per theme. -->
+  <g id="109" viewBox="0 0 32 32">
+    <style>
+      .ptm-tool-light {
+        display: var(--cr-composebox-ptm-tool-light-display, inline);
+      }
+      .ptm-tool-dark {
+        display: var(--cr-composebox-ptm-tool-dark-display, none);
+      }
+      @media (prefers-color-scheme: dark) {
+        .ptm-tool-light {
+          display: var(--cr-composebox-ptm-tool-light-display, none);
+        }
+        .ptm-tool-dark {
+          display: var(--cr-composebox-ptm-tool-dark-display, inline);
+        }
+      }
+    </style>
+    <image class="ptm-tool-light" width="32" height="32"
+        href="//resources/cr_components/searchbox/icons/ptm_tool_light_32.png">
+    </image>
+    <image class="ptm-tool-dark" width="32" height="32"
+        href="//resources/cr_components/searchbox/icons/ptm_tool_dark_32.png">
+    </image>
+  </g>
+</svg>`;
+div.querySelector('cr-iconset > svg > defs')!.appendChild(
+    ptmToolDiv.querySelector('g')!);
+// </if>
+
 const iconsets = div.querySelectorAll('cr-iconset');
 for (const iconset of iconsets) {
   document.head.appendChild(iconset);

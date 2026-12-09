@@ -20,6 +20,9 @@
   --cr-searchbox-voice-search-button-width: 0px;
   --cr-compose-button-width: 104px;
   --cr-searchbox-icon-spacing: 11px;
+  /* NTP realbox context menu stays on a light surface in dark mode. */
+  --cr-composebox-ptm-tool-light-display: inline;
+  --cr-composebox-ptm-tool-dark-display: none;
   border-radius: var(--cr-searchbox-border-radius);
   font-size: var(--cr-searchbox-font-size, 16px);
   height: var(--cr-searchbox-height);
