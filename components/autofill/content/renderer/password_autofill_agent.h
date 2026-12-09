@@ -337,10 +337,23 @@ class PasswordAutofillAgent : public content::RenderFrameObserver,
     kFillingOnUserTrigger = 1,
   };
 
+  // Fill information that the browser sent for one form
+  // (via ApplyFillDataOnParsingCompletion()).
   struct PasswordInfo {
+    // The password field that belongs to this entry. Initially it equals
+    // `fill_data.password_element_renderer_id`, received from the browser.
+    // This is null for single-username forms and for fallback data. When the
+    // user accepts a suggestion on a password field, it is replaced by that
+    // field, which may differ from the parsed one (e.g. when the entry was
+    // found through `last_supplied_password_info_id_`).
+    // `FindPasswordInfoForElement()` uses it to find the password element when
+    // the user focuses a username field. `HasAcceptedSuggestionOnOtherField()`
+    // uses it to suppress the popup on other password fields.
     FieldRendererId password_field_id;
+    // The credentials and form metadata sent by the browser.
     PasswordFormFillData fill_data;
-    // The user accepted a suggestion from a dropdown on a password field.
+    // True once the user has accepted a suggestion on a password field.
+    // `password_field_id` then refers to that field.
     bool password_field_suggestion_was_accepted = false;
   };
 
@@ -612,14 +625,23 @@ class PasswordAutofillAgent : public content::RenderFrameObserver,
     return autofill_agent_->field_data_manager();
   }
 
-  // Maps the `FieldRendererId` of each `WebInputElement` that Password Manager
-  // has fill information for (or `FieldRendererId()` for fallback data) to its
-  // `PasswordInfo`.
+  // Fill data for each form the browser sent fill data for, keyed by that
+  // form's "main" field:
+  // - the username field if one exists (username+password and single-username
+  //   forms),
+  // - otherwise the password field (password-only forms),
+  // - `FieldRendererId()` for fallback data (see MaybeStoreFallbackData()),
+  //   used when the browser's fields could not be found in the DOM.
+  // For username+password forms the password field is NOT a key. Use
+  // `password_to_username_` to get from it to the key.
   //
   // After any mutation, `last_supplied_password_info_id_` must be updated.
   std::map<FieldRendererId, PasswordInfo> field_id_to_password_info_;
 
   // A (sort-of) reverse map to `field_id_to_password_info_`.
+  // Maps the password field of a username+password form to its username
+  // field, which is that form's key in `field_id_to_password_info_`. Only
+  // populated when both fields exist.
   std::map<FieldRendererId, FieldRendererId> password_to_username_;
 
   // Key of the chronologically last insertion into
