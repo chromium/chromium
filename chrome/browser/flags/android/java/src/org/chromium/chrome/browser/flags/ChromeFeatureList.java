@@ -762,6 +762,8 @@ public abstract class ChromeFeatureList {
     public static final String NTP_AURORA = "NtpAurora";
     public static final String NTP_AURORA_V2 = "NtpAuroraV2";
     public static final String NTP_CUSTOMIZE_WEBUI_ANDROID = "NtpCustomizeWebUiAndroid";
+    public static final String OFFLOAD_STARTUP_SETTINGS_OBSERVERS =
+            "OffloadStartupSettingsObservers";
     public static final String OMAHA_MIN_SDK_VERSION_ANDROID = "OmahaMinSdkVersionAndroid";
     public static final String OMNIBOX_CACHE_SUGGESTION_RESOURCES =
             "OmniboxCacheSuggestionResources";
@@ -1403,6 +1405,8 @@ public abstract class ChromeFeatureList {
             newCachedFlag(NOTIFICATION_TRAMPOLINE, false);
     public static final CachedFlag sNotificationTrampolineNoNewTask =
             newCachedFlag(NOTIFICATION_TRAMPOLINE_NO_NEW_TASK, true);
+    public static final CachedFlag sOffloadStartupSettingsObservers =
+            newCachedFlag(OFFLOAD_STARTUP_SETTINGS_OBSERVERS, /* defaultValue= */ false);
     public static final CachedFlag sOnStartupSettingsUiDesktop =
             newCachedFlag(ON_STARTUP_SETTINGS_UI_DESKTOP, /* defaultValue= */ true);
     public static final CachedFlag sOneStepAimAccess =
@@ -1702,6 +1706,7 @@ public abstract class ChromeFeatureList {
                     sNewTabPageCustomizationThemeSync,
                     sNotificationTrampoline,
                     sNotificationTrampolineNoNewTask,
+                    sOffloadStartupSettingsObservers,
                     sOnStartupSettingsUiDesktop,
                     sOneStepAimAccess,
                     sPaintPreviewDemo,

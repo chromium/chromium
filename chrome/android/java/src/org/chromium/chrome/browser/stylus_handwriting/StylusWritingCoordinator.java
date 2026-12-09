@@ -9,7 +9,10 @@ import static org.chromium.build.NullUtil.assumeNonNull;
 import android.app.Activity;
 
 import org.chromium.base.supplier.NullableObservableSupplier;
+import org.chromium.base.task.PostTask;
+import org.chromium.base.task.TaskTraits;
 import org.chromium.build.annotations.NullMarked;
+import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.lifecycle.ActivityLifecycleDispatcher;
 import org.chromium.chrome.browser.lifecycle.WindowFocusChangedObserver;
 import org.chromium.chrome.browser.tab.CurrentTabObserver;
@@ -27,6 +30,8 @@ public class StylusWritingCoordinator implements WindowFocusChangedObserver {
     private final CurrentTabObserver mCurrentTabObserver;
     private final ActivityLifecycleDispatcher mLifecycleDispatcher;
     private final StylusWritingController mStylusWritingController;
+    private boolean mIsDestroyed;
+    private boolean mObserverRegistered;
 
     public StylusWritingCoordinator(
             Activity activity,
@@ -34,7 +39,25 @@ public class StylusWritingCoordinator implements WindowFocusChangedObserver {
             NullableObservableSupplier<Tab> activityTabProvider) {
         mActivity = activity;
         mStylusWritingController = new StylusWritingController(mActivity.getApplicationContext());
-        StylusWritingSettingsState.getInstance().registerObserver(mStylusWritingController);
+        if (ChromeFeatureList.sOffloadStartupSettingsObservers.isEnabled()) {
+            // StylusWritingSettingsState is @AnyThread; initialize its ContentObserver and initial
+            // Settings reads off the UI thread so activityStart skips synchronous Binder IPCs.
+            PostTask.postTask(
+                    TaskTraits.USER_VISIBLE_MAY_BLOCK,
+                    () -> {
+                        StylusWritingSettingsState state = StylusWritingSettingsState.getInstance();
+                        PostTask.postTask(
+                                TaskTraits.UI_USER_VISIBLE,
+                                () -> {
+                                    if (mIsDestroyed) return;
+                                    state.registerObserver(mStylusWritingController);
+                                    mObserverRegistered = true;
+                                });
+                    });
+        } else {
+            StylusWritingSettingsState.getInstance().registerObserver(mStylusWritingController);
+            mObserverRegistered = true;
+        }
 
         lifecycleDispatcher.register(this);
         mLifecycleDispatcher = lifecycleDispatcher;
@@ -62,9 +85,17 @@ public class StylusWritingCoordinator implements WindowFocusChangedObserver {
     }
 
     public void destroy() {
-        StylusWritingSettingsState.getInstance().unregisterObserver(mStylusWritingController);
+        mIsDestroyed = true;
+        if (mObserverRegistered) {
+            StylusWritingSettingsState.getInstance().unregisterObserver(mStylusWritingController);
+            mObserverRegistered = false;
+        }
         mLifecycleDispatcher.unregister(this);
         mCurrentTabObserver.destroy();
+    }
+
+    boolean isObserverRegisteredForTesting() {
+        return mObserverRegistered;
     }
 
     @Override

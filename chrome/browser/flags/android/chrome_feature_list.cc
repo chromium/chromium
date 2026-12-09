@@ -483,6 +483,7 @@ const base::Feature* const kFeaturesExposedToJava[] = {
     &kNotificationTrampolineNoNewTask,
     &kNtpAurora,
     &kNtpAuroraV2,
+    &kOffloadStartupSettingsObservers,
     &kOmahaMinSdkVersionAndroid,
     &kOnDemandBackgroundTabContextCaptureOptimization,
     &kOnStartupSettingsUiDesktop,
@@ -972,6 +973,7 @@ BASE_FEATURE(kNotificationTrampolineNoNewTask, base::FEATURE_ENABLED_BY_DEFAULT)
 BASE_FEATURE(kNtpAurora, base::FEATURE_DISABLED_BY_DEFAULT);
 BASE_FEATURE(kNtpAuroraV2, base::FEATURE_DISABLED_BY_DEFAULT);
 BASE_FEATURE(kOctoberTestUXR, base::FEATURE_DISABLED_BY_DEFAULT);
+BASE_FEATURE(kOffloadStartupSettingsObservers, base::FEATURE_DISABLED_BY_DEFAULT);
 BASE_FEATURE(kOmahaMinSdkVersionAndroid, base::FEATURE_DISABLED_BY_DEFAULT);
 BASE_FEATURE(kOnDemandBackgroundTabContextCaptureOptimization, base::FEATURE_DISABLED_BY_DEFAULT);
 BASE_FEATURE(kOnStartupSettingsUiDesktop, base::FEATURE_ENABLED_BY_DEFAULT);

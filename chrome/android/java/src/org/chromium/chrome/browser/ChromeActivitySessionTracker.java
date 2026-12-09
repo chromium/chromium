@@ -17,6 +17,8 @@ import org.chromium.base.ThreadUtils;
 import org.chromium.base.TraceEvent;
 import org.chromium.base.metrics.RecordHistogram;
 import org.chromium.base.supplier.OneshotSupplier;
+import org.chromium.base.task.PostTask;
+import org.chromium.base.task.TaskTraits;
 import org.chromium.build.annotations.MonotonicNonNull;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
@@ -25,6 +27,7 @@ import org.chromium.chrome.browser.browsing_data.BrowsingDataBridge;
 import org.chromium.chrome.browser.browsing_data.BrowsingDataType;
 import org.chromium.chrome.browser.browsing_data.TimePeriod;
 import org.chromium.chrome.browser.feature_engagement.TrackerFactory;
+import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.metrics.UmaUtils;
 import org.chromium.chrome.browser.metrics.VariationsSession;
 import org.chromium.chrome.browser.notifications.NotificationPlatformBridge;
@@ -182,7 +185,19 @@ public class ChromeActivitySessionTracker {
         try (TraceEvent te =
                 TraceEvent.scoped(
                         "ChromeActivitySessionTracker.handlePerProfileForegroundSessionStart")) {
-            PasswordEchoSettingHandlerFactory.getForProfile(profile).updatePasswordEchoState();
+            if (ChromeFeatureList.sOffloadStartupSettingsObservers.isEnabled()) {
+                // Defer initial password-echo Settings query and ContentObserver registration off
+                // the synchronous foreground startup path.
+                PostTask.postTask(
+                        TaskTraits.UI_BEST_EFFORT,
+                        () -> {
+                            if (!mIsStarted || profile.shutdownStarted()) return;
+                            PasswordEchoSettingHandlerFactory.getForProfile(profile)
+                                    .updatePasswordEchoState();
+                        });
+            } else {
+                PasswordEchoSettingHandlerFactory.getForProfile(profile).updatePasswordEchoState();
+            }
             FontSizePrefs.setFontScaleFactor(UserPrefs.get(profile));
             DeviceAccessibilitySettingsHandlerFactory.getForProfile(profile)
                     .updateFontWeightAdjustment();
