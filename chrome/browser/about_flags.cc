@@ -13471,6 +13471,11 @@ const FeatureEntry kFeatureEntries[] = {
      flag_descriptions::kTtcHoldToSpeakDescription, kOsDesktop,
      FEATURE_VALUE_TYPE(ttc::kTtcHoldToSpeak)},
 
+    {"ttc-hotl-click-confirmation",
+     flag_descriptions::kTtcHotlClickConfirmationName,
+     flag_descriptions::kTtcHotlClickConfirmationDescription, kOsDesktop,
+     FEATURE_VALUE_TYPE(ttc::kTtcHotlClickConfirmation)},
+
     {"ttc-live-recipe", flag_descriptions::kTtcLiveRecipeName,
      flag_descriptions::kTtcLiveRecipeDescription, kOsDesktop | kOsAndroid,
      FEATURE_WITH_PARAMS_VALUE_TYPE(ttc::kTtcLiveRecipe,

@@ -1897,6 +1897,12 @@ inline constexpr char kTtcHoldToSpeakName[] = "TTC Hold-to-Speak";
 inline constexpr char kTtcHoldToSpeakDescription[] =
     "Enables a hold-to-speak shortcut during TTC sessions.";
 
+inline constexpr char kTtcHotlClickConfirmationName[] =
+    "TTC HOTL Click Confirmation";
+inline constexpr char kTtcHotlClickConfirmationDescription[] =
+    "Enables Human-on-the-Loop (HOTL) user confirmation before executing "
+    "click actions in TTC.";
+
 inline constexpr char kActorObserveScreenshotDefaultName[] =
     "Actor observe screenshot default";
 inline constexpr char kActorObserveScreenshotDefaultDescription[] =

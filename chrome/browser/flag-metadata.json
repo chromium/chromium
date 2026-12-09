@@ -9621,6 +9621,11 @@
     "expiry_milestone": 166
   },
   {
+    "name": "ttc-hotl-click-confirmation",
+    "owners": [ "migueloruiz@google.com", "//chrome/browser/ttc/OWNERS" ],
+    "expiry_milestone": 166
+  },
+  {
     "name": "ttc-live-recipe",
     "owners": [ "//chrome/browser/ttc/OWNERS" ],
     "expiry_milestone": 162

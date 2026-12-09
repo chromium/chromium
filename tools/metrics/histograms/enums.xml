@@ -10544,6 +10544,7 @@ from previous Chrome versions.
   <int value="-1333946113" label="ContentIndexingDownloadHome:disabled"/>
   <int value="-1332267458" label="RemoveNavigationHistory:enabled"/>
   <int value="-1331831950" label="site-isolation-for-password-sites:enabled"/>
+  <int value="-1330878045" label="TtcHotlClickConfirmation:enabled"/>
   <int value="-1330650900"
       label="CCTResetTimeoutSkipConfigurationChanges:disabled"/>
   <int value="-1330409814" label="ContextMenuCopyImage:enabled"/>
@@ -13746,6 +13747,7 @@ from previous Chrome versions.
   <int value="-396288086" label="CCTAlwaysOpenInBrowser:disabled"/>
   <int value="-396046249" label="PhotoPickerVideoSupport:enabled"/>
   <int value="-395864120" label="HubSlideAnimation:disabled"/>
+  <int value="-395820627" label="TtcHotlClickConfirmation:disabled"/>
   <int value="-395606844" label="enable-site-settings"/>
   <int value="-395454065" label="DisablePostScriptPrinting:disabled"/>
   <int value="-395259448" label="VideoPlayerJsModules:disabled"/>
