@@ -8,6 +8,7 @@
 
 namespace sync_sessions {
 
+// LINT.IfChange
 SessionDataTypeController::SessionDataTypeController(
     syncer::SyncService* sync_service,
     PrefService* pref_service,
@@ -23,14 +24,17 @@ SessionDataTypeController::SessionDataTypeController(
               pref_service,
               history::HistoryDataTypeControllerHelper::
                   AccountManagedStatusPolicy::kAllowAll) {}
+// LINT.ThenChange(//components/sync_sessions/cross_device_tabs_service_impl.cc:SessionSyncPreconditions)
 
 SessionDataTypeController::~SessionDataTypeController() = default;
 
+// LINT.IfChange
 syncer::DataTypeController::PreconditionState
 SessionDataTypeController::GetPreconditionState(
     const PreconditionContext& context) const {
   DCHECK(CalledOnValidSequence());
   return helper_.GetPreconditionState(context);
 }
+// LINT.ThenChange(//components/sync_sessions/cross_device_tabs_service_impl.cc:SessionSyncPreconditions)
 
 }  // namespace sync_sessions

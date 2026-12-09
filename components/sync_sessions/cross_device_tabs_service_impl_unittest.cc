@@ -9,6 +9,7 @@
 
 #include "base/test/task_environment.h"
 #include "build/build_config.h"
+#include "components/history/core/common/pref_names.h"
 #include "components/prefs/pref_registry_simple.h"
 #include "components/prefs/testing_pref_service.h"
 #include "components/signin/core/browser/account_preview_data_service.h"
@@ -45,6 +46,8 @@ constexpr char kPrimaryEmail[] = "primary@example.com";
 class CrossDeviceTabsServiceImplTest : public Test {
  public:
   void SetUp() override {
+    profile_prefs_.registry()->RegisterBooleanPref(
+        prefs::kSavingBrowserHistoryDisabled, /*default_value=*/false);
 #if !BUILDFLAG(IS_CHROMEOS)
     profile_prefs_.registry()->RegisterBooleanPref(prefs::kSigninAllowed,
                                                    /*default_value=*/true);
@@ -89,44 +92,80 @@ class CrossDeviceTabsServiceImplTest : public Test {
   std::unique_ptr<CrossDeviceTabsServiceImpl> service_;
 };
 
+// Verifies that `GetSnapshot()` reports `kUnavailable` when browser history
+// saving is disabled, local sync is enabled, Sync is disabled by enterprise
+// policy, or `kTabs` (unlike `kHistory`) is managed by policy or custodian.
+TEST_F(CrossDeviceTabsServiceImplTest, GetSnapshotPolicyGates) {
+  SignInPrimaryAccount();
+
+  // `kSavingBrowserHistoryDisabled` reports `kUnavailable`.
+  profile_prefs_.SetBoolean(prefs::kSavingBrowserHistoryDisabled, true);
+  EXPECT_EQ(GetSnapshot().status, CrossDeviceTabsService::Status::kUnavailable);
+  profile_prefs_.SetBoolean(prefs::kSavingBrowserHistoryDisabled, false);
+
+  // Local sync (roaming profile mode) reports `kUnavailable`.
+  sync_service_.SetLocalSyncEnabled(true);
+  EXPECT_EQ(GetSnapshot().status, CrossDeviceTabsService::Status::kUnavailable);
+  sync_service_.SetLocalSyncEnabled(false);
+
+  // Enterprise-disabled Sync reports `kUnavailable`.
+  sync_service_.SetAllowedByEnterprisePolicy(false);
+  EXPECT_EQ(GetSnapshot().status, CrossDeviceTabsService::Status::kUnavailable);
+  sync_service_.SetAllowedByEnterprisePolicy(true);
+
+  // Managed `kTabs` (by policy or custodian) reports `kUnavailable`.
+  sync_service_.GetUserSettings()->SetTypeIsManagedByPolicy(
+      UserSelectableType::kTabs, true);
+  EXPECT_EQ(GetSnapshot().status, CrossDeviceTabsService::Status::kUnavailable);
+
+  sync_service_.GetUserSettings()->SetTypeIsManagedByPolicy(
+      UserSelectableType::kTabs, false);
+  sync_service_.GetUserSettings()->SetTypeIsManagedByCustodian(
+      UserSelectableType::kTabs, true);
+  EXPECT_EQ(GetSnapshot().status, CrossDeviceTabsService::Status::kUnavailable);
+
+  sync_service_.GetUserSettings()->SetTypeIsManagedByCustodian(
+      UserSelectableType::kTabs, false);
+  EXPECT_EQ(GetSnapshot().status,
+            CrossDeviceTabsService::Status::kNoOtherDevices);
+
+  // Managed `kHistory` alone does not disable cross-device tabs.
+  sync_service_.GetUserSettings()->SetTypeIsManagedByPolicy(
+      UserSelectableType::kHistory, true);
+  EXPECT_EQ(GetSnapshot().status,
+            CrossDeviceTabsService::Status::kNoOtherDevices);
+  sync_service_.GetUserSettings()->SetTypeIsManagedByPolicy(
+      UserSelectableType::kHistory, false);
+
+  sync_service_.GetUserSettings()->SetTypeIsManagedByCustodian(
+      UserSelectableType::kHistory, true);
+  EXPECT_EQ(GetSnapshot().status,
+            CrossDeviceTabsService::Status::kNoOtherDevices);
+  sync_service_.GetUserSettings()->SetTypeIsManagedByCustodian(
+      UserSelectableType::kHistory, false);
+}
+
 // Verifies signed-out and web-signed-in unavailability states across platforms,
 // including ChromeOS, `prefs::kSigninAllowed == false`, and local sync mode.
 TEST_F(CrossDeviceTabsServiceImplTest,
        GetSnapshotSignedOutAndSigninDisallowedStates) {
-  // Local sync (roaming profile mode) reports `kUnavailable` even when signed
-  // in.
-  SignInPrimaryAccount();
-  sync_service_.SetLocalSyncEnabled(true);
-  EXPECT_EQ(GetSnapshot().status, CrossDeviceTabsService::Status::kUnavailable);
-  sync_service_.SetLocalSyncEnabled(false);
-  EXPECT_EQ(GetSnapshot().status,
-            CrossDeviceTabsService::Status::kNoOtherDevices);
-
+  sync_service_.SetSignedOut();
 #if BUILDFLAG(IS_CHROMEOS)
   // In-browser sign-in is unsupported on ChromeOS, so signed-out and
   // web-signed-in states always report `kUnavailable` without a promo account.
-  IdentityTestEnvironment signed_out_identity(&test_url_loader_factory_);
-  CrossDeviceTabsServiceImpl chromeos_signed_out_service(
-      &profile_prefs_, &local_state_, &sync_service_,
-      signed_out_identity.identity_manager(), &account_preview_data_service_);
-  CrossDeviceTabsService::Snapshot signed_out =
-      chromeos_signed_out_service.GetSnapshot();
+  CrossDeviceTabsService::Snapshot signed_out = GetSnapshot();
   EXPECT_EQ(signed_out.status, CrossDeviceTabsService::Status::kUnavailable);
   EXPECT_FALSE(signed_out.promo_account.has_value());
 
   AccountInfo web_account =
-      signed_out_identity.MakeAccountAvailable(kPrimaryEmail);
+      identity_test_env_.MakeAccountAvailable(kPrimaryEmail);
   signin::SetCookieAccounts(
-      signed_out_identity.identity_manager(), &test_url_loader_factory_,
+      identity_test_env_.identity_manager(), &test_url_loader_factory_,
       {{std::string(web_account.GetEmail()), web_account.GetGaiaId()}});
-  CrossDeviceTabsService::Snapshot web_signed_in =
-      chromeos_signed_out_service.GetSnapshot();
+  CrossDeviceTabsService::Snapshot web_signed_in = GetSnapshot();
   EXPECT_EQ(web_signed_in.status, CrossDeviceTabsService::Status::kUnavailable);
   EXPECT_FALSE(web_signed_in.promo_account.has_value());
-  chromeos_signed_out_service.Shutdown();
 #else
-  identity_test_env_.ClearPrimaryAccount();
-  sync_service_.SetSignedOut();
   // Signed-out with no web accounts reports `kSignedOut` with no promo account,
   // or `kUnavailable` when sign-in is disallowed.
   CrossDeviceTabsService::Snapshot signed_out = GetSnapshot();
@@ -324,6 +363,8 @@ TEST_F(CrossDeviceTabsServiceImplTest,
   // Destroying upstream services after `Shutdown()` and before
   // `~CrossDeviceTabsServiceImpl()` leaves no dangling `raw_ptr`.
   auto owned_profile_prefs = std::make_unique<TestingPrefServiceSimple>();
+  owned_profile_prefs->registry()->RegisterBooleanPref(
+      prefs::kSavingBrowserHistoryDisabled, /*default_value=*/false);
 #if !BUILDFLAG(IS_CHROMEOS)
   owned_profile_prefs->registry()->RegisterBooleanPref(prefs::kSigninAllowed,
                                                        /*default_value=*/true);

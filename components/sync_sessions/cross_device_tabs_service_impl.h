@@ -58,6 +58,8 @@ class CrossDeviceTabsServiceImpl final : public CrossDeviceTabsService {
   void Shutdown() override;
 
  private:
+  bool IsDisabledByEnterprisePolicyOrCustodian() const;
+
   bool is_shutdown_ = false;
   raw_ptr<PrefService> profile_prefs_;
   raw_ptr<PrefService> local_state_;

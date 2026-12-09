@@ -11,6 +11,7 @@
 #include "base/check.h"
 #include "base/notimplemented.h"
 #include "build/build_config.h"
+#include "components/history/core/common/pref_names.h"
 #include "components/prefs/pref_service.h"
 #include "components/signin/core/browser/account_list_utils.h"
 #include "components/signin/public/base/consent_level.h"
@@ -19,6 +20,7 @@
 #include "components/signin/public/identity_manager/identity_utils.h"
 #include "components/sync/base/user_selectable_type.h"
 #include "components/sync/service/sync_service.h"
+#include "components/sync/service/sync_service_utils.h"
 #include "components/sync/service/sync_user_settings.h"
 #include "components/sync_sessions/session_sync_prefs.h"
 
@@ -134,7 +136,8 @@ CrossDeviceTabsServiceImpl::~CrossDeviceTabsServiceImpl() = default;
 CrossDeviceTabsService::Snapshot CrossDeviceTabsServiceImpl::GetSnapshot()
     const {
   CrossDeviceTabsService::Snapshot snapshot;
-  if (is_shutdown_ || sync_service_->IsLocalSyncEnabled()) {
+  if (is_shutdown_ || sync_service_->IsLocalSyncEnabled() ||
+      IsDisabledByEnterprisePolicyOrCustodian()) {
     snapshot.status = CrossDeviceTabsService::Status::kUnavailable;
     return snapshot;
   }
@@ -156,7 +159,7 @@ CrossDeviceTabsService::Snapshot CrossDeviceTabsServiceImpl::GetSnapshot()
     return snapshot;
   }
 
-  // TODO(crbug.com/570417844): Resolve policy gates and remote devices.
+  // TODO(crbug.com/570417844): Resolve foreign sessions and remote devices.
   snapshot.status = CrossDeviceTabsService::Status::kNoOtherDevices;
   return snapshot;
 }
@@ -192,6 +195,21 @@ void CrossDeviceTabsServiceImpl::Shutdown() {
   sync_service_ = nullptr;
   identity_manager_ = nullptr;
   account_preview_data_service_ = nullptr;
+}
+
+bool CrossDeviceTabsServiceImpl::IsDisabledByEnterprisePolicyOrCustodian()
+    const {
+  // TODO(crbug.com/570417844): Reconsider this `LINT.IfChange` approach and
+  // replace it with a proper shared mechanism to resolve datatype precondition
+  // state (for example, decoupling `HistoryDataTypeControllerHelper` or
+  // exposing datatype precondition state on `SyncService`).
+  // LINT.IfChange(SessionSyncPreconditions)
+  if (profile_prefs_->GetBoolean(prefs::kSavingBrowserHistoryDisabled)) {
+    return true;
+  }
+  // LINT.ThenChange()
+  return !syncer::IsSyncingUserSelectableTypesAllowedByPolicy(
+      sync_service_, {syncer::UserSelectableType::kTabs});
 }
 
 }  // namespace sync_sessions

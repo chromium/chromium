@@ -132,6 +132,7 @@ source_set("unit_tests") {
     "//base/test:test_support",
     "//components/bookmarks/browser",
     "//components/favicon/core/test:test_support",
+    "//components/history/core/common",
     "//components/prefs:test_support",
     "//components/sessions:test_support",
     "//components/signin/core/browser",

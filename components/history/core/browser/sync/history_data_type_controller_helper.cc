@@ -61,6 +61,7 @@ HistoryDataTypeControllerHelper::HistoryDataTypeControllerHelper(
 
 HistoryDataTypeControllerHelper::~HistoryDataTypeControllerHelper() = default;
 
+// LINT.IfChange
 syncer::DataTypeController::PreconditionState
 HistoryDataTypeControllerHelper::GetPreconditionState(
     const syncer::DataTypeController::PreconditionContext& context) const {
@@ -76,6 +77,7 @@ HistoryDataTypeControllerHelper::GetPreconditionState(
           context.account_managed_status);
   }
 }
+// LINT.ThenChange(//components/sync_sessions/cross_device_tabs_service_impl.cc:SessionSyncPreconditions)
 
 void HistoryDataTypeControllerHelper::OnSavingBrowserHistoryDisabledChanged() {
   sync_service_->DataTypePreconditionChanged(data_type_);
