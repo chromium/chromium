@@ -5322,7 +5322,7 @@
   {
     "name": "force-enterprise-isolated-mode",
     "owners": [ "zmin@chromium.org", "krakhotin@google.com" ],
-    "expiry_milestone": 161
+    "expiry_milestone": 169
   },
   {
     "name": "force-high-performance-gpu",
