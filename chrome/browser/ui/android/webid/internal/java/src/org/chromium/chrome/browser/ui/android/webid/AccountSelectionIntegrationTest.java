@@ -171,6 +171,23 @@ public class AccountSelectionIntegrationTest extends AccountSelectionIntegration
         verify(mMockBridge, never()).onAccountSelected(any());
     }
 
+    /**
+     * Checks that the Custom Tab in {@code activity} loaded its URL as a normal link, not as a load
+     * that another app asked for.
+     */
+    private static void assertLoadedAsLink(CustomTabActivity activity) {
+        NavigationEntry entry =
+                runOnUiThreadBlocking(
+                        () ->
+                                activity.getActivityTab()
+                                        .getWebContents()
+                                        .getNavigationController()
+                                        .getVisibleEntry());
+        assertNotNull(entry);
+        assertEquals(PageTransition.LINK, entry.getTransition() & PageTransition.CORE_MASK);
+        assertEquals(0, entry.getTransition() & PageTransition.FROM_API);
+    }
+
     private void testClickOnConsentLink(int linkIndex, String expectedUrl) {
         runOnUiThreadBlocking(
                 () -> {
@@ -228,6 +245,7 @@ public class AccountSelectionIntegrationTest extends AccountSelectionIntegration
                     return activity.getActivityTab() != null
                             && activity.getActivityTab().getUrl().getSpec().equals(expectedUrl);
                 });
+        assertLoadedAsLink(activity);
     }
 
     @Test
@@ -441,17 +459,7 @@ public class AccountSelectionIntegrationTest extends AccountSelectionIntegration
                     Criteria.checkThat(activity.getActivityTab(), Matchers.notNullValue());
                     Criteria.checkThat(activity.getActivityTab().getUrl(), is(TEST_URL));
                 });
-
-        NavigationEntry entry =
-                runOnUiThreadBlocking(
-                        () ->
-                                activity.getActivityTab()
-                                        .getWebContents()
-                                        .getNavigationController()
-                                        .getVisibleEntry());
-        assertNotNull(entry);
-        assertEquals(PageTransition.LINK, entry.getTransition() & PageTransition.CORE_MASK);
-        assertEquals(0, entry.getTransition() & PageTransition.FROM_API);
+        assertLoadedAsLink(activity);
 
         runOnUiThreadBlocking(() -> activity.finish());
         CriteriaHelper.pollUiThread(() -> activity.isDestroyed());

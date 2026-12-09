@@ -619,6 +619,27 @@ public class CustomTabActivity extends BaseCustomTabActivity {
      * @param url The url of the web page.
      */
     public static void showInfoPage(Context context, String url) {
+        context.startActivity(createInfoPageIntent(context, url));
+    }
+
+    /**
+     * Like {@link #showInfoPage(Context, String)}, but loads the page with {@code pageTransition}
+     * instead of the transition Custom Tabs use by default, which marks the load {@link
+     * PageTransition#FROM_API}, as if another app chose the URL.
+     *
+     * @param context The current activity context.
+     * @param url The url of the web page.
+     * @param pageTransition The transition to load the page with.
+     */
+    public static void showInfoPage(
+            Context context, String url, @PageTransition int pageTransition) {
+        Intent intent = createInfoPageIntent(context, url);
+        intent.putExtra(IntentHandler.EXTRA_PAGE_TRANSITION_TYPE, pageTransition);
+        context.startActivity(intent);
+    }
+
+    /** Creates the Intent that {@link #showInfoPage(Context, String)} starts. */
+    private static Intent createInfoPageIntent(Context context, String url) {
         // TODO(xingliu): The title text will be the html document title, figure out if we want to
         // use Chrome strings here as EmbedContentViewActivity does.
         CustomTabsIntent customTabIntent =
@@ -640,7 +661,7 @@ public class CustomTabActivity extends BaseCustomTabActivity {
         if (!(context instanceof Activity)) intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         IntentUtils.addTrustedIntentExtras(intent);
 
-        context.startActivity(intent);
+        return intent;
     }
 
     @Override

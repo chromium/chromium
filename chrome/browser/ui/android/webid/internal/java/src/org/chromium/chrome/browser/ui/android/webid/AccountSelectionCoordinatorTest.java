@@ -448,6 +448,25 @@ public class AccountSelectionCoordinatorTest {
                         launchedIntent, PageTransition.LINK | PageTransition.FROM_API));
     }
 
+    /**
+     * Tests that `showUrl()` loads the URL as a normal link, not as a load that another app asked
+     * for. Regression test for crbug.com/586376751.
+     */
+    @Test
+    @EnableFeatures(ChromeFeatureList.CCT_DONT_OVERRIDE_INTENT_MIME_TYPE)
+    public void testShowUrlLoadsUrlAsLink() {
+        mCoordinator.showUrl(
+                IdentityRequestDialogLinkType.TERMS_OF_SERVICE,
+                new GURL("https://rp.example/terms"));
+
+        Intent launchedIntent = shadowOf(mActivity).getNextStartedActivity();
+        // This is how `CustomTabActivityNavigationController` picks the first load's transition.
+        assertEquals(
+                PageTransition.LINK,
+                IntentHandler.getTransitionTypeFromIntent(
+                        launchedIntent, PageTransition.LINK | PageTransition.FROM_API));
+    }
+
     /** Shows the passive mode sheet for a new account and continues with it. */
     private void switchToActiveSheet() {
         assertTrue(

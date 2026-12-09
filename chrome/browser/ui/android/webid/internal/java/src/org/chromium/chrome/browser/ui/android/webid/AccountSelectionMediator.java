@@ -60,6 +60,7 @@ import org.chromium.content_public.browser.NavigationHandle;
 import org.chromium.content_public.common.ContentFeatures;
 import org.chromium.ui.KeyboardVisibilityDelegate;
 import org.chromium.ui.KeyboardVisibilityDelegate.KeyboardVisibilityListener;
+import org.chromium.ui.base.PageTransition;
 import org.chromium.ui.modaldialog.DialogDismissalCause;
 import org.chromium.ui.modaldialog.ModalDialogManager;
 import org.chromium.ui.modaldialog.ModalDialogProperties;
@@ -1046,7 +1047,9 @@ class AccountSelectionMediator {
                         "Blink.FedCm.SignUp.IdpTermsOfServiceClicked", true);
                 break;
         }
-        CustomTabActivity.showInfoPage(context, url.getSpec());
+        // The identity provider provides these URLs, so load them as normal links rather than as
+        // loads that another app asked for, like the pop-up in `AccountSelectionCoordinator`.
+        CustomTabActivity.showInfoPage(context, url.getSpec(), PageTransition.LINK);
     }
 
     @VisibleForTesting
