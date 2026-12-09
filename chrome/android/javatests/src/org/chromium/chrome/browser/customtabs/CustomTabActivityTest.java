@@ -187,6 +187,7 @@ import org.chromium.components.browser_ui.widget.gesture.BackPressHandler;
 import org.chromium.components.browser_ui.widget.gesture.OnSystemNavigationObserver;
 import org.chromium.components.content_settings.CookieControlsMode;
 import org.chromium.components.embedder_support.util.Origin;
+import org.chromium.components.externalauth.ExternalAuthUtils;
 import org.chromium.components.page_info.PageInfoController;
 import org.chromium.components.prefs.PrefService;
 import org.chromium.components.user_prefs.UserPrefs;
@@ -2202,6 +2203,12 @@ public class CustomTabActivityTest {
         "enable-features=ExternalExperimentAllowlist:101/x",
     })
     public void testExperimentIds() throws Exception {
+        ExternalAuthUtils externalAuthUtils = Mockito.spy(ExternalAuthUtils.getInstance());
+        doReturn(true)
+                .when(externalAuthUtils)
+                .isGoogleSigned("com.google.android.googlequicksearchbox");
+        ExternalAuthUtils.setInstanceForTesting(externalAuthUtils);
+
         Context context = getInstrumentation().getTargetContext().getApplicationContext();
         Intent intent = CustomTabsIntentTestUtils.createMinimalCustomTabIntent(context, mTestPage);
         intent.setData(Uri.parse(mTestPage));
@@ -2226,6 +2233,12 @@ public class CustomTabActivityTest {
         "enable-features=ExternalExperimentAllowlist:101/x",
     })
     public void testExperimentIdsFromMayLaunchUrl() throws Exception {
+        ExternalAuthUtils externalAuthUtils = Mockito.spy(ExternalAuthUtils.getInstance());
+        doReturn(true)
+                .when(externalAuthUtils)
+                .isGoogleSigned("com.google.android.googlequicksearchbox");
+        ExternalAuthUtils.setInstanceForTesting(externalAuthUtils);
+
         CallbackHelper warmupHelper = new CallbackHelper();
         CustomTabsSession session =
                 CustomTabsTestUtils.bindWithCallback(

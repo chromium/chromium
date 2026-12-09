@@ -91,6 +91,7 @@ import org.chromium.base.test.util.DisabledTest;
 import org.chromium.base.test.util.Features.DisableFeatures;
 import org.chromium.base.test.util.Features.EnableFeatures;
 import org.chromium.build.annotations.Nullable;
+import org.chromium.chrome.browser.IntentHandler;
 import org.chromium.chrome.browser.WarmupManager;
 import org.chromium.chrome.browser.browserservices.PostMessageHandler;
 import org.chromium.chrome.browser.browserservices.SessionDataHolder;
@@ -105,6 +106,8 @@ import org.chromium.chrome.browser.customtabs.apptabs.TabbedCctServiceApi;
 import org.chromium.chrome.browser.customtabs.content.EngagementSignalsHandler;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.init.ChromeBrowserInitializer;
+import org.chromium.chrome.browser.metrics.UmaSessionStats;
+import org.chromium.chrome.browser.metrics.UmaSessionStatsJni;
 import org.chromium.chrome.browser.privacy.settings.PrivacyPreferencesManagerImpl;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.profiles.ProfileManager;
@@ -113,6 +116,8 @@ import org.chromium.components.content_relationship_verification.OriginVerifier;
 import org.chromium.components.content_relationship_verification.OriginVerifierJni;
 import org.chromium.components.content_relationship_verification.OriginVerifierUnitTestSupport;
 import org.chromium.components.embedder_support.util.Origin;
+import org.chromium.components.externalauth.ExternalAuthUtils;
+import org.chromium.content.browser.BrowserStartupControllerImpl;
 
 import java.io.File;
 import java.io.FileNotFoundException;
@@ -1427,6 +1432,76 @@ public class CustomTabsConnectionUnitTest {
     @Test
     public void extraCommand_unknownCommand_returnsNull() {
         assertNull(mConnection.extraCommand("unknownCommand", Bundle.EMPTY));
+    }
+
+    private UmaSessionStats.Natives setUpExperimentIdsSession(
+            String packageName, boolean isGoogleSigned) {
+        BrowserStartupControllerImpl browserStartupController =
+                mock(BrowserStartupControllerImpl.class);
+        when(browserStartupController.isFullBrowserStarted()).thenReturn(true);
+        BrowserStartupControllerImpl.overrideInstanceForTest(browserStartupController);
+
+        UmaSessionStats.Natives umaSessionStatsJni = mock(UmaSessionStats.Natives.class);
+        UmaSessionStatsJni.setInstanceForTesting(umaSessionStatsJni);
+
+        ExternalAuthUtils externalAuthUtils = mock(ExternalAuthUtils.class);
+        when(externalAuthUtils.isGoogleSigned(packageName)).thenReturn(isGoogleSigned);
+        ExternalAuthUtils.setInstanceForTesting(externalAuthUtils);
+
+        mConnection.newSession(mSession);
+        mConnection.overridePackageNameForSessionForTesting(mSessionHolder, packageName);
+        return umaSessionStatsJni;
+    }
+
+    @Test
+    public void enableExperimentIdsIfNecessary_trustedRegularCallerRegistersIds() {
+        UmaSessionStats.Natives umaSessionStatsJni =
+                setUpExperimentIdsSession("com.google.android.googlequicksearchbox", true);
+
+        int[] ids = {101, 202};
+        Bundle extras = new Bundle();
+        extras.putIntArray(CustomTabIntentDataProvider.EXPERIMENT_IDS, ids);
+
+        mConnection.enableExperimentIdsIfNecessary(mSessionHolder, extras);
+        verify(umaSessionStatsJni).registerExternalExperiment(eq(ids), eq(false));
+    }
+
+    @Test
+    public void enableExperimentIdsIfNecessary_untrustedCallerIgnored() {
+        UmaSessionStats.Natives umaSessionStatsJni =
+                setUpExperimentIdsSession("com.example.untrusted", false);
+
+        Bundle extras = new Bundle();
+        extras.putIntArray(CustomTabIntentDataProvider.EXPERIMENT_IDS, new int[] {101});
+
+        mConnection.enableExperimentIdsIfNecessary(mSessionHolder, extras);
+        verify(umaSessionStatsJni, never()).registerExternalExperiment(any(), eq(false));
+    }
+
+    @Test
+    public void enableExperimentIdsIfNecessary_incognitoExtraIgnored() {
+        UmaSessionStats.Natives umaSessionStatsJni =
+                setUpExperimentIdsSession("com.google.android.googlequicksearchbox", true);
+
+        Bundle extras = new Bundle();
+        extras.putIntArray(CustomTabIntentDataProvider.EXPERIMENT_IDS, new int[] {101});
+        extras.putBoolean(IntentHandler.EXTRA_OPEN_NEW_INCOGNITO_TAB, true);
+
+        mConnection.enableExperimentIdsIfNecessary(mSessionHolder, extras);
+        verify(umaSessionStatsJni, never()).registerExternalExperiment(any(), eq(false));
+    }
+
+    @Test
+    public void enableExperimentIdsIfNecessary_ephemeralExtraIgnored() {
+        UmaSessionStats.Natives umaSessionStatsJni =
+                setUpExperimentIdsSession("com.google.android.googlequicksearchbox", true);
+
+        Bundle extras = new Bundle();
+        extras.putIntArray(CustomTabIntentDataProvider.EXPERIMENT_IDS, new int[] {101});
+        extras.putBoolean(CustomTabsIntent.EXTRA_ENABLE_EPHEMERAL_BROWSING, true);
+
+        mConnection.enableExperimentIdsIfNecessary(mSessionHolder, extras);
+        verify(umaSessionStatsJni, never()).registerExternalExperiment(any(), eq(false));
     }
 
     private void registerPendingSessionWithBindablePostMessage(

@@ -1622,11 +1622,14 @@ public abstract class BaseCustomTabActivity extends ChromeActivity {
     public void maybePreconnect() {
         // The ids need to be set early on, this way prewarming will pick them up.
         assumeNonNull(mIntentDataProvider);
-        int[] experimentIds = mIntentDataProvider.getGsaExperimentIds();
-        if (experimentIds != null) {
-            // When ids are set through the intent, we don't want them to override the existing ids.
-            boolean override = false;
-            UmaSessionStats.registerExternalExperiment(experimentIds, override);
+        if (!mIntentDataProvider.isOffTheRecord() && mIntentDataProvider.isTrustedIntent()) {
+            int[] experimentIds = mIntentDataProvider.getGsaExperimentIds();
+            if (experimentIds != null) {
+                // When ids are set through the intent, we don't want them to override the existing
+                // ids.
+                boolean override = false;
+                UmaSessionStats.registerExternalExperiment(experimentIds, override);
+            }
         }
         super.maybePreconnect();
     }

@@ -707,7 +707,11 @@ public class CustomTabIntentDataProvider extends BrowserServicesIntentDataProvid
                                     TrustedWebActivityIntentBuilder.EXTRA_SCREEN_ORIENTATION,
                                     ScreenOrientation.DEFAULT)));
 
-            builder.setGsaExperimentIds(IntentUtils.safeGetIntArrayExtra(intent, EXPERIMENT_IDS));
+            int @Nullable [] gsaExperimentIds =
+                    isTrustedIntent && customTabMode == CustomTabProfileType.REGULAR
+                            ? IntentUtils.safeGetIntArrayExtra(intent, EXPERIMENT_IDS)
+                            : null;
+            builder.setGsaExperimentIds(gsaExperimentIds);
 
             builder.setBreakPointDp(getActivityBreakPointFromIntent(intent));
             builder.setInitialActivityHeight(getInitialActivityHeightFromIntent(intent));

@@ -17,6 +17,7 @@ import static androidx.browser.customtabs.CustomTabsIntent.COLOR_SCHEME_LIGHT;
 import static androidx.browser.customtabs.CustomTabsIntent.EXTRA_ACTIVITY_HEIGHT_RESIZE_BEHAVIOR;
 import static androidx.browser.customtabs.CustomTabsIntent.EXTRA_TOOLBAR_CORNER_RADIUS_DP;
 
+import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
@@ -3512,5 +3513,41 @@ public class CustomTabIntentDataProviderTest {
                 restoredProvider.getFeatureIdForMetricsCollection());
         assertEquals(
                 new WindowFeatures(5, 10, 200, 300), restoredProvider.getRequestedWindowFeatures());
+    }
+
+    @Test
+    public void testGsaExperimentIds_TrustedRegularIntent() {
+        int[] experimentIds = {101, 202};
+        Intent intent = new CustomTabsIntent.Builder().build().intent;
+        intent.putExtra(CustomTabIntentDataProvider.EXPERIMENT_IDS, experimentIds);
+        setIsTrustedCustomTab(intent);
+
+        CustomTabIntentDataProvider dataProvider =
+                new CustomTabIntentDataProvider(intent, mContext, COLOR_SCHEME_LIGHT);
+        assertArrayEquals(experimentIds, dataProvider.getGsaExperimentIds());
+    }
+
+    @Test
+    public void testGsaExperimentIds_UntrustedIntentIgnored() {
+        int[] experimentIds = {101, 202};
+        Intent intent = new CustomTabsIntent.Builder().build().intent;
+        intent.putExtra(CustomTabIntentDataProvider.EXPERIMENT_IDS, experimentIds);
+
+        CustomTabIntentDataProvider dataProvider =
+                new CustomTabIntentDataProvider(intent, mContext, COLOR_SCHEME_LIGHT);
+        assertNull(dataProvider.getGsaExperimentIds());
+    }
+
+    @Test
+    public void testGsaExperimentIds_TrustedEphemeralIntentIgnored() {
+        int[] experimentIds = {101, 202};
+        Intent intent = new CustomTabsIntent.Builder().build().intent;
+        intent.putExtra(CustomTabIntentDataProvider.EXPERIMENT_IDS, experimentIds);
+        intent.putExtra(CustomTabsIntent.EXTRA_ENABLE_EPHEMERAL_BROWSING, true);
+        setIsTrustedCustomTab(intent);
+
+        CustomTabIntentDataProvider dataProvider =
+                new CustomTabIntentDataProvider(intent, mContext, COLOR_SCHEME_LIGHT);
+        assertNull(dataProvider.getGsaExperimentIds());
     }
 }
