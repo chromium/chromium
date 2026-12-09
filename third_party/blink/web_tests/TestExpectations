@@ -8782,3 +8782,9 @@ crbug.com/591307908 [ Debug Linux ] external/wpt/scroll-animations/scroll-timeli
 crbug.com/591308488 [ Debug Linux ] external/wpt/encoding/unsupported-labels.window.html [ Crash Pass ]
 
 crbug.com/591012095 external/wpt/css/css-anchor-position/container-queries/anchored-fallback-merge-anonymous-blocks.html [ Crash Failure ]
+
+# Gardener 2026-12-08
+crbug.com/594431295 [ Linux ] virtual/exotic-color-space/images/yuv-decode-eligible/color-profile-image.html [ Failure Pass ]
+crbug.com/594431295 [ Mac ] virtual/exotic-color-space/images/yuv-decode-eligible/color-profile-image.html [ Failure Pass ]
+crbug.com/594431295 [ Linux ] virtual/gpu-rasterization/images/yuv-decode-eligible/color-profile-image.html [ Failure Pass ]
+crbug.com/594431295 [ Mac ] virtual/gpu-rasterization/images/yuv-decode-eligible/color-profile-image.html [ Failure Pass ]
