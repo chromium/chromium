@@ -11,16 +11,19 @@
 #include <utility>
 #include <vector>
 
+#include "base/location.h"
 #include "base/memory/raw_ptr.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/task/single_thread_task_runner.h"
 #include "base/test/gmock_callback_support.h"
+#include "base/test/mock_callback.h"
 #include "base/test/task_environment.h"
 #include "base/types/expected.h"
 #include "build/build_config.h"
 #include "components/affiliations/core/browser/match_type.h"
 #include "components/password_manager/core/browser/affiliation/affiliated_match_helper.h"
 #include "components/password_manager/core/browser/affiliation/mock_affiliated_match_helper.h"
+#include "components/password_manager/core/browser/form_fetcher.h"
 #include "components/password_manager/core/browser/http_password_store_migrator.h"
 #include "components/password_manager/core/browser/password_form.h"
 #include "components/password_manager/core/browser/password_manager_test_utils.h"
@@ -1276,6 +1279,36 @@ TEST_P(FormFetcherImplTest, RemoveConsumer) {
                               /*account_store_results=*/{});
 }
 
+// Check that starting an async fetch while a consumer notification is queued
+// drops the stale pending notification and notifies the consumer once when the
+// fetch completes.
+TEST_P(FormFetcherImplTest, FetchWhilePendingAsyncNotification) {
+  ASSERT_EQ(FormFetcher::State::NOT_WAITING, form_fetcher_->GetState());
+  EXPECT_CALL(consumer_, OnFetchCompleted).Times(0);
+
+  form_fetcher_->AddConsumer(&consumer_);
+  Fetch();
+  ASSERT_EQ(FormFetcher::State::WAITING, form_fetcher_->GetState());
+  testing::Mock::VerifyAndClearExpectations(&consumer_);
+
+  EXPECT_CALL(consumer_, OnFetchCompleted).Times(1);
+  DeliverPasswordStoreResults(/*profile_store_results=*/{},
+                              /*account_store_results=*/{});
+  ASSERT_EQ(FormFetcher::State::NOT_WAITING, form_fetcher_->GetState());
+  testing::Mock::VerifyAndClearExpectations(&consumer_);
+
+  // Adding a second consumer verifies `consumer_`'s stale entry was popped
+  // while `WAITING` rather than remaining at the front of the queue.
+  MockConsumer second_consumer;
+  EXPECT_CALL(consumer_, OnFetchCompleted).Times(0);
+  EXPECT_CALL(second_consumer, OnFetchCompleted).Times(1);
+  form_fetcher_->AddConsumer(&second_consumer);
+  task_environment_.RunUntilIdle();
+
+  form_fetcher_->RemoveConsumer(&second_consumer);
+  form_fetcher_->RemoveConsumer(&consumer_);
+}
+
 // Check that destroying the fetcher while notifying its consumers is handled
 // gracefully.
 TEST_P(FormFetcherImplTest, DestroyFetcherFromConsumer) {
@@ -1615,6 +1648,72 @@ TEST_F(NoStoreFormFetcherTest, NoStoreTest) {
   EXPECT_FALSE(form_fetcher_->IsBlocklisted());
   EXPECT_EQ(form_fetcher_->GetProfileStoreBackendError(), std::nullopt);
   EXPECT_EQ(form_fetcher_->GetAccountStoreBackendError(), std::nullopt);
+}
+
+TEST_F(NoStoreFormFetcherTest, RemoveConsumerBeforeAsyncNotification) {
+  ASSERT_EQ(FormFetcher::State::NOT_WAITING, form_fetcher_->GetState());
+  auto consumer = std::make_unique<MockConsumer>();
+  EXPECT_CALL(*consumer, OnFetchCompleted).Times(0);
+
+  form_fetcher_->AddConsumer(consumer.get());
+  form_fetcher_->RemoveConsumer(consumer.get());
+  consumer.reset();
+
+  task_environment_.RunUntilIdle();
+}
+
+TEST_F(NoStoreFormFetcherTest,
+       RemoveFirstConsumerBeforeAsyncNotificationNotifiesRemaining) {
+  ASSERT_EQ(FormFetcher::State::NOT_WAITING, form_fetcher_->GetState());
+  auto consumer_a = std::make_unique<MockConsumer>();
+  MockConsumer consumer_b;
+  testing::InSequence sequence;
+  base::MockOnceClosure intervening_task;
+  EXPECT_CALL(*consumer_a, OnFetchCompleted).Times(0);
+  EXPECT_CALL(intervening_task, Run).Times(1);
+  EXPECT_CALL(consumer_b, OnFetchCompleted).Times(1);
+
+  form_fetcher_->AddConsumer(consumer_a.get());
+  base::SingleThreadTaskRunner::GetCurrentDefault()->PostTask(
+      FROM_HERE, intervening_task.Get());
+  form_fetcher_->AddConsumer(&consumer_b);
+  form_fetcher_->RemoveConsumer(consumer_a.get());
+  consumer_a.reset();
+
+  task_environment_.RunUntilIdle();
+  form_fetcher_->RemoveConsumer(&consumer_b);
+}
+
+TEST_F(NoStoreFormFetcherTest,
+       RemoveSelfDuringAsyncNotificationNotifiesRemaining) {
+  ASSERT_EQ(FormFetcher::State::NOT_WAITING, form_fetcher_->GetState());
+  MockConsumer consumer_a;
+  MockConsumer consumer_b;
+  EXPECT_CALL(consumer_a, OnFetchCompleted).WillOnce([&] {
+    form_fetcher_->RemoveConsumer(&consumer_a);
+  });
+  EXPECT_CALL(consumer_b, OnFetchCompleted).Times(1);
+
+  form_fetcher_->AddConsumer(&consumer_a);
+  form_fetcher_->AddConsumer(&consumer_b);
+  task_environment_.RunUntilIdle();
+
+  form_fetcher_->RemoveConsumer(&consumer_b);
+}
+
+TEST_F(NoStoreFormFetcherTest,
+       DestroyFetcherDuringAsyncNotificationSkipsRemaining) {
+  ASSERT_EQ(FormFetcher::State::NOT_WAITING, form_fetcher_->GetState());
+  MockConsumer consumer_a;
+  MockConsumer consumer_b;
+  EXPECT_CALL(consumer_a, OnFetchCompleted).WillOnce([&] {
+    form_fetcher_.reset();
+  });
+  EXPECT_CALL(consumer_b, OnFetchCompleted).Times(0);
+
+  form_fetcher_->AddConsumer(&consumer_a);
+  form_fetcher_->AddConsumer(&consumer_b);
+  task_environment_.RunUntilIdle();
 }
 
 }  // namespace password_manager

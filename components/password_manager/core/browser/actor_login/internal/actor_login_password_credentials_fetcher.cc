@@ -7,6 +7,8 @@
 #include <algorithm>
 #include <ranges>
 
+#include "base/check.h"
+#include "base/memory/weak_ptr.h"
 #include "base/strings/to_string.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/task/sequenced_task_runner.h"
@@ -17,6 +19,7 @@
 #include "components/password_manager/core/browser/actor_login/actor_login_types.h"
 #include "components/password_manager/core/browser/browser_save_password_progress_logger.h"
 #include "components/password_manager/core/browser/features/password_features.h"
+#include "components/password_manager/core/browser/form_fetcher.h"
 #include "components/password_manager/core/browser/form_fetcher_impl.h"
 #include "components/password_manager/core/browser/password_form.h"
 #include "components/password_manager/core/browser/password_form_cache.h"
@@ -153,6 +156,10 @@ ActorLoginPasswordCredentialsFetcher::ActorLoginPasswordCredentialsFetcher(
       login_form_finder_(std::make_unique<ActorLoginFormFinder>(client)) {}
 
 ActorLoginPasswordCredentialsFetcher::~ActorLoginPasswordCredentialsFetcher() {
+  if (form_fetcher_) {
+    form_fetcher_->RemoveConsumer(this);
+    form_fetcher_.reset();
+  }
   if (mqls_logger_) {
     mqls_logger_->SetGetCredentialsDetails(std::move(get_credentials_logs_));
   }
@@ -204,7 +211,7 @@ void ActorLoginPasswordCredentialsFetcher::OnEligibleLoginFormManagersRetrieved(
 
   if (signin_form_manager) {
     immediately_available_to_login_ = true;
-    form_fetcher_ = signin_form_manager->GetFormFetcher();
+    form_fetcher_ = signin_form_manager->GetFormFetcher()->AsWeakPtr();
   } else {
     immediately_available_to_login_ = false;
     password_manager::PasswordFormDigest form_digest(
@@ -214,7 +221,7 @@ void ActorLoginPasswordCredentialsFetcher::OnEligibleLoginFormManagersRetrieved(
     owned_form_fetcher_ = std::make_unique<password_manager::FormFetcherImpl>(
         std::move(form_digest), client_,
         /*should_migrate_http_passwords=*/false);
-    form_fetcher_ = owned_form_fetcher_.get();
+    form_fetcher_ = owned_form_fetcher_->AsWeakPtr();
     form_fetcher_->Fetch();
   }
 
@@ -229,6 +236,7 @@ void ActorLoginPasswordCredentialsFetcher::OnEligibleLoginFormManagersRetrieved(
 }
 
 void ActorLoginPasswordCredentialsFetcher::OnFetchCompleted() {
+  CHECK(form_fetcher_);
   std::unique_ptr<BrowserSavePasswordProgressLogger> logger =
       GetLogger(password_manager_->GetClient());
 
@@ -236,9 +244,8 @@ void ActorLoginPasswordCredentialsFetcher::OnFetchCompleted() {
       ConstructCredentialsList(form_fetcher_->GetBestMatches(), request_origin_,
                                immediately_available_to_login_);
 
-  CHECK(form_fetcher_);
-  // Removing consumer here, as here we are sure `form_fetcher_` still exists.
   form_fetcher_->RemoveConsumer(this);
+  form_fetcher_.reset();
 
   LogStatus(logger.get(),
             Logger::STRING_ACTOR_LOGIN_GET_CREDENTIALS_NUM_CREDENTIALS,

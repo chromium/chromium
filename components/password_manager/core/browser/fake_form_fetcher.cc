@@ -9,6 +9,7 @@
 
 #include "base/containers/span.h"
 #include "base/containers/to_vector.h"
+#include "base/memory/weak_ptr.h"
 #include "components/password_manager/core/browser/password_form.h"
 #include "components/password_manager/core/browser/password_manager_util.h"
 #include "components/password_manager/core/browser/password_store/password_form_converters.h"
@@ -156,6 +157,10 @@ bool FakeFormFetcher::HasConsumers() {
   return !consumers_.empty();
 }
 
+bool FakeFormFetcher::HasConsumer(const Consumer* consumer) const {
+  return consumers_.HasObserver(consumer);
+}
+
 void FakeFormFetcher::NotifyFetchCompleted() {
   state_ = State::NOT_WAITING;
   for (Consumer& consumer : consumers_) {
@@ -171,6 +176,10 @@ FakeFormFetcher::GetProfileStoreBackendError() const {
 std::optional<PasswordStoreBackendError>
 FakeFormFetcher::GetAccountStoreBackendError() const {
   return account_store_backend_error_;
+}
+
+base::WeakPtr<FormFetcher> FakeFormFetcher::AsWeakPtr() {
+  return weak_ptr_factory_.GetWeakPtr();
 }
 
 void FakeFormFetcher::SetProfileStoreBackendError(

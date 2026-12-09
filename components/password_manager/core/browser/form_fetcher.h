@@ -10,6 +10,7 @@
 #include <vector>
 
 #include "base/containers/span.h"
+#include "base/memory/weak_ptr.h"
 #include "base/observer_list_types.h"
 #include "components/password_manager/core/browser/password_form_metrics_recorder.h"
 #include "components/password_manager/core/browser/password_store/password_store_util.h"
@@ -47,9 +48,10 @@ class FormFetcher {
 
   virtual ~FormFetcher() = default;
 
-  // Adds |consumer|, which must not be null. If the current state is
-  // NOT_WAITING, calls OnFetchCompleted on the consumer immediately. Assumes
-  // that |consumer| outlives |this|.
+  // Adds `consumer`, which must not be null. If the current state is
+  // `NOT_WAITING`, notifies the consumer via `OnFetchCompleted()`
+  // asynchronously. A consumer must call `RemoveConsumer()` before it is
+  // destroyed, unless this fetcher is destroyed first.
   virtual void AddConsumer(Consumer* consumer) = 0;
 
   // Call this to stop |consumer| from receiving updates from |this|.
@@ -120,6 +122,9 @@ class FormFetcher {
   // account store.
   virtual std::optional<PasswordStoreBackendError> GetAccountStoreBackendError()
       const = 0;
+
+  // Returns a weak pointer for consumers that do not own this fetcher.
+  virtual base::WeakPtr<FormFetcher> AsWeakPtr() = 0;
 };
 
 }  // namespace password_manager

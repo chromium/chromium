@@ -8,8 +8,13 @@
 #include <optional>
 #include <string>
 #include <tuple>
+#include <utility>
 #include <vector>
 
+#include "base/containers/span.h"
+#include "base/functional/bind.h"
+#include "base/functional/callback.h"
+#include "base/functional/callback_helpers.h"
 #include "base/memory/weak_ptr.h"
 #include "base/run_loop.h"
 #include "base/test/gmock_callback_support.h"
@@ -30,9 +35,11 @@
 #include "components/password_manager/core/browser/fake_form_fetcher.h"
 #include "components/password_manager/core/browser/features/password_features.h"
 #include "components/password_manager/core/browser/form_fetcher.h"
+#include "components/password_manager/core/browser/form_fetcher_impl.h"
 #include "components/password_manager/core/browser/mock_password_form_cache.h"
 #include "components/password_manager/core/browser/mock_password_manager.h"
 #include "components/password_manager/core/browser/password_form.h"
+#include "components/password_manager/core/browser/password_form_digest.h"
 #include "components/password_manager/core/browser/password_form_manager.h"
 #include "components/password_manager/core/browser/password_save_manager_impl.h"
 #include "components/password_manager/core/browser/password_store/password_form_converters.h"
@@ -235,6 +242,26 @@ class ActorLoginPasswordCredentialsFetcherTest : public ::testing::Test {
     ON_CALL(form_cache_, GetFormManagers)
         .WillByDefault(Return(base::span(form_managers_)));
   }
+
+  void ClearFormManagers() {
+    form_managers_.clear();
+    ON_CALL(form_cache_, GetFormManagers)
+        .WillByDefault(Return(base::span(form_managers_)));
+  }
+
+  // Returns a cleanup runner that clears `form_managers_` on scope exit.
+  // `Unretained(this)` is safe because the runner lives on the test body stack
+  // and is destroyed before the test fixture. Callers using a local
+  // `FormFetcher` must declare this runner after that fetcher so
+  // `PasswordFormManager` instances are destroyed before the `FormFetcher` they
+  // observe.
+  [[nodiscard]] base::ScopedClosureRunner ClearFormManagersOnScopeExit() {
+    return base::ScopedClosureRunner(base::BindOnce(
+        &ActorLoginPasswordCredentialsFetcherTest::ClearFormManagers,
+        base::Unretained(this)));
+  }
+
+  void RunUntilIdle() { task_environment_.RunUntilIdle(); }
 
   void AdvanceClock(base::TimeDelta time) {
     task_environment_.AdvanceClock(time);
@@ -912,6 +939,151 @@ TEST_F(ActorLoginPasswordCredentialsFetcherTest, FillingNotAllowed) {
   const auto& [credentials, status] = future.Get();
   EXPECT_TRUE(credentials.empty());
   EXPECT_EQ(status, ActorLoginCredentialsFetcher::Status::kFillingNotAllowed);
+}
+
+TEST_F(ActorLoginPasswordCredentialsFetcherTest,
+       DestroyedBeforeFetchCompletesUnregistersConsumer) {
+  class CountingFakeFormFetcher : public password_manager::FakeFormFetcher {
+   public:
+    // FormFetcher:
+    void RemoveConsumer(Consumer* consumer) override {
+      FakeFormFetcher::RemoveConsumer(consumer);
+      ++remove_consumer_count_;
+    }
+
+    int remove_consumer_count() const { return remove_consumer_count_; }
+
+   private:
+    int remove_consumer_count_ = 0;
+  };
+
+  CountingFakeFormFetcher counting_form_fetcher;
+  base::ScopedClosureRunner clear_form_managers =
+      ClearFormManagersOnScopeExit();
+  AddFormManager(CreateFormManager(kOrigin, /*is_in_main_frame=*/true,
+                                   actor_login::CreateSigninFormData(kUrl),
+                                   client(), driver(), &counting_form_fetcher));
+  counting_form_fetcher.Fetch();
+  ASSERT_EQ(counting_form_fetcher.GetState(),
+            password_manager::FormFetcher::State::WAITING);
+
+  base::test::TestFuture<std::vector<Credential>,
+                         ActorLoginCredentialsFetcher::Status>
+      future;
+  auto fetcher = std::make_unique<ActorLoginPasswordCredentialsFetcher>(
+      kOrigin, client(), password_manager(), mqls_logger());
+  fetcher->Fetch(future.GetCallback());
+
+  ASSERT_TRUE(RunUntil(
+      [&]() { return counting_form_fetcher.HasConsumer(fetcher.get()); }));
+
+  // Destroying the fetcher before the fetch completes should unregister it as
+  // a consumer of the non-owned `FormFetcher`.
+  const int removes_before = counting_form_fetcher.remove_consumer_count();
+  fetcher.reset();
+  ASSERT_EQ(counting_form_fetcher.remove_consumer_count(), removes_before + 1);
+
+  counting_form_fetcher.NotifyFetchCompleted();
+  EXPECT_FALSE(future.IsReady());
+}
+
+TEST_F(ActorLoginPasswordCredentialsFetcherTest,
+       DestroyedBeforeAsyncFormFetcherNotification) {
+  class ObservingFormFetcherImpl : public password_manager::FormFetcherImpl {
+   public:
+    using password_manager::FormFetcherImpl::FormFetcherImpl;
+
+    // FormFetcher:
+    void AddConsumer(FormFetcher::Consumer* consumer) override {
+      FormFetcherImpl::AddConsumer(consumer);
+      if (on_add_consumer_) {
+        on_add_consumer_.Run();
+      }
+    }
+
+    void set_on_add_consumer(base::RepeatingClosure callback) {
+      on_add_consumer_ = std::move(callback);
+    }
+
+   private:
+    base::RepeatingClosure on_add_consumer_;
+  };
+
+  password_manager::PasswordFormDigest form_digest(
+      password_manager::PasswordForm::Scheme::kHtml, kUrl.spec(), kUrl);
+  auto real_form_fetcher = std::make_unique<ObservingFormFetcherImpl>(
+      std::move(form_digest), client(),
+      /*should_migrate_http_passwords=*/false);
+  base::ScopedClosureRunner clear_form_managers =
+      ClearFormManagersOnScopeExit();
+  real_form_fetcher->Fetch();
+  ASSERT_TRUE(RunUntil([&]() {
+    return real_form_fetcher->GetState() ==
+           password_manager::FormFetcher::State::NOT_WAITING;
+  }));
+
+  ON_CALL(driver(), GetLastCommittedOrigin).WillByDefault(ReturnRef(kOrigin));
+  ON_CALL(driver(), IsInPrimaryMainFrame).WillByDefault(Return(true));
+  ON_CALL(driver(), GetPasswordManager)
+      .WillByDefault(Return(password_manager()));
+  auto form_manager = std::make_unique<PasswordFormManager>(
+      client(), driver().AsWeakPtr(), actor_login::CreateSigninFormData(kUrl),
+      real_form_fetcher.get(),
+      std::make_unique<password_manager::PasswordSaveManagerImpl>(client()),
+      /*metrics_recorder=*/nullptr);
+  form_manager->DisableFillingServerPredictionsForTesting();
+  PasswordFormManager* form_manager_ptr = form_manager.get();
+  AddFormManager(std::move(form_manager));
+  ASSERT_TRUE(RunUntil(
+      [&]() { return form_manager_ptr->GetParsedObservedForm() != nullptr; }));
+
+  base::RunLoop consumer_added_loop;
+  real_form_fetcher->set_on_add_consumer(consumer_added_loop.QuitClosure());
+
+  base::test::TestFuture<std::vector<Credential>,
+                         ActorLoginCredentialsFetcher::Status>
+      future;
+  auto fetcher = std::make_unique<ActorLoginPasswordCredentialsFetcher>(
+      kOrigin, client(), password_manager(), mqls_logger());
+  fetcher->Fetch(future.GetCallback());
+
+  consumer_added_loop.Run();
+  EXPECT_FALSE(future.IsReady());
+
+  // Destroy the fetcher before the queued async notification task runs.
+  fetcher.reset();
+  RunUntilIdle();
+  EXPECT_FALSE(future.IsReady());
+}
+
+TEST_F(ActorLoginPasswordCredentialsFetcherTest,
+       NonOwnedFormFetcherDestroyedBeforeFetcher) {
+  auto non_owned_form_fetcher =
+      std::make_unique<password_manager::FakeFormFetcher>();
+  base::ScopedClosureRunner clear_form_managers =
+      ClearFormManagersOnScopeExit();
+  AddFormManager(CreateFormManager(kOrigin, /*is_in_main_frame=*/true,
+                                   actor_login::CreateSigninFormData(kUrl),
+                                   client(), driver(),
+                                   non_owned_form_fetcher.get()));
+
+  base::test::TestFuture<std::vector<Credential>,
+                         ActorLoginCredentialsFetcher::Status>
+      future;
+  auto fetcher = std::make_unique<ActorLoginPasswordCredentialsFetcher>(
+      kOrigin, client(), password_manager(), mqls_logger());
+  fetcher->Fetch(future.GetCallback());
+
+  ASSERT_TRUE(RunUntil(
+      [&]() { return non_owned_form_fetcher->HasConsumer(fetcher.get()); }));
+
+  // Destroy the `PasswordFormManager` and the `FormFetcher` it uses before
+  // destroying the credentials fetcher.
+  clear_form_managers.RunAndReset();
+  non_owned_form_fetcher.reset();
+
+  fetcher.reset();
+  EXPECT_FALSE(future.IsReady());
 }
 
 }  // namespace actor_login

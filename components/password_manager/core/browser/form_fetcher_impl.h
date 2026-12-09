@@ -9,6 +9,7 @@
 #include <set>
 #include <vector>
 
+#include "base/containers/circular_deque.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/raw_ptr_exclusion.h"
 #include "base/memory/weak_ptr.h"
@@ -68,15 +69,16 @@ class FormFetcherImpl : public FormFetcher,
       const override;
   std::optional<PasswordStoreBackendError> GetAccountStoreBackendError()
       const override;
+  base::WeakPtr<FormFetcher> AsWeakPtr() override;
 
   inline void set_filter_grouped_credentials(bool filter_grouped_credentials) {
     filter_grouped_credentials_ = filter_grouped_credentials;
   }
 
  private:
-  // Used by `AddConsumer`, when the fetch has already completed to notify the
-  // consumer asynchronously.
-  void NotifyConsumer(FormFetcher::Consumer* consumer);
+  // Used by `AddConsumer()`, when the fetch has already completed, to notify
+  // queued consumers asynchronously.
+  void NotifyNextPendingConsumer();
 
   // Actually finds best matches and notifies consumers.
   void FindMatchesAndNotifyConsumers(std::vector<StoredCredential> results);
@@ -164,6 +166,13 @@ class FormFetcherImpl : public FormFetcher,
   // Consumers of the fetcher, all are assumed to either outlive |this| or
   // remove themselves from the list during their destruction.
   base::ObserverList<FormFetcher::Consumer> consumers_;
+
+  // Consumers added while `state_` is `NOT_WAITING` that are awaiting an
+  // asynchronous `OnFetchCompleted()` notification. Removed consumers are
+  // nulled in place so each queued task keeps 1:1 FIFO correspondence with its
+  // `AddConsumer()` call.
+  base::circular_deque<raw_ptr<FormFetcher::Consumer>>
+      pending_consumers_to_notify_;
 
   // Holds an error if it occurred during login retrieval from the
   // PasswordStore.

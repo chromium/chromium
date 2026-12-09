@@ -87,10 +87,11 @@ class ActorLoginPasswordCredentialsFetcher
 
   std::unique_ptr<password_manager::FormFetcher> owned_form_fetcher_;
   // The form fetcher from which credentials will be retrieved. If a
-  // `PasswordFormManager` for a sign-in form already exists, this will be a
-  // non-owning pointer to its `FormFetcher`. Otherwise, this class will own
-  // the `FormFetcher` via `owned_form_fetcher_`.
-  raw_ptr<password_manager::FormFetcher> form_fetcher_ = nullptr;
+  // `PasswordFormManager` for a sign-in form already exists, this points to
+  // its `FormFetcher`. Otherwise, it points to `owned_form_fetcher_`.
+  // Held as a weak pointer because a non-owned `FormFetcher` may outlive or be
+  // destroyed before this fetcher.
+  base::WeakPtr<password_manager::FormFetcher> form_fetcher_;
 
   bool immediately_available_to_login_ = false;
 
