@@ -6,6 +6,7 @@
 
 #include <cmath>
 #include <memory>
+#include <utility>
 
 #include "base/memory/raw_ptr.h"
 #include "testing/gmock/include/gmock/gmock.h"
@@ -27,6 +28,7 @@
 #include "third_party/blink/renderer/core/testing/dummy_page_holder.h"
 #include "third_party/blink/renderer/core/timing/time_clamper.h"
 #include "third_party/blink/renderer/platform/heap/garbage_collected.h"
+#include "third_party/blink/renderer/platform/heap/process_heap.h"
 #include "third_party/blink/renderer/platform/testing/task_environment.h"
 #include "third_party/blink/renderer/platform/wtf/allocator/allocator.h"
 #include "third_party/blink/renderer/platform/wtf/functional.h"
@@ -475,6 +477,162 @@ TEST_F(ScriptedAnimationControllerTest, EnqueueEventsDuringDispatchFilter) {
   for (wtf_size_t i = 2; i < 18; ++i) {
     EXPECT_EQ(3, observer.Order()[i]);
   }
+}
+
+namespace {
+
+// Enables `HeapVectorPromptlyFree` for the current scope so reallocation UAFs
+// fail deterministically in tests.
+class ScopedHeapVectorPromptlyFreeForTesting {
+  STACK_ALLOCATED();
+
+ public:
+  ScopedHeapVectorPromptlyFreeForTesting()
+      : was_enabled_(ProcessHeap::IsHeapVectorPromptlyFreeEnabled()) {
+    ProcessHeap::SetHeapVectorPromptlyFreeEnabledForTesting(/*enabled=*/true);
+  }
+  ScopedHeapVectorPromptlyFreeForTesting(
+      const ScopedHeapVectorPromptlyFreeForTesting&) = delete;
+  ScopedHeapVectorPromptlyFreeForTesting& operator=(
+      const ScopedHeapVectorPromptlyFreeForTesting&) = delete;
+  ~ScopedHeapVectorPromptlyFreeForTesting() {
+    ProcessHeap::SetHeapVectorPromptlyFreeEnabledForTesting(was_enabled_);
+  }
+
+ private:
+  // Prior prompt-free flag state restored on destruction.
+  const bool was_enabled_;
+};
+
+// `FrameCallback` adapter that runs an arbitrary callable in tests.
+template <typename Fn>
+class LambdaFrameCallback final : public FrameCallback {
+ public:
+  explicit LambdaFrameCallback(Fn fn) : fn_(std::move(fn)) {}
+  void Invoke(double) override { fn_(); }
+
+ private:
+  // Test callable invoked when the frame callback runs.
+  Fn fn_;
+};
+
+// Creates a garbage-collected `FrameCallback` wrapping `fn`.
+template <typename Fn>
+FrameCallback* MakeLambdaFrameCallback(Fn fn) {
+  return MakeGarbageCollected<LambdaFrameCallback<Fn>>(std::move(fn));
+}
+
+// Registers a `RunTaskCallback` that records `id` in `observer`.
+ScriptedAnimationController::CallbackId RegisterOrderCallback(
+    ScriptedAnimationController* controller,
+    TaskOrderObserver* observer,
+    int id,
+    FrameCallbackType type = FrameCallbackType::kWebExposed) {
+  return controller->RegisterFrameCallback(
+      MakeGarbageCollected<RunTaskCallback>(observer->CreateTask(id)), type);
+}
+
+// Runs one animation frame on `controller`.
+void ServiceControllerAnimations(ScriptedAnimationController* controller) {
+  PageAnimator::ServiceScriptedAnimations(
+      base::TimeTicks(), {{*controller, /*can_throttle=*/false}});
+}
+
+}  // namespace
+
+// A re-entrant call from a web-exposed callback must not run callbacks or
+// reallocate the list that the outer call is iterating.
+TEST_F(ScriptedAnimationControllerTest,
+       ReentrantExecuteFrameCallbacksIsDeferred) {
+  ScopedHeapVectorPromptlyFreeForTesting scoped_promptly_free;
+  TaskOrderObserver observer;
+
+  RegisterOrderCallback(&Controller(), &observer, /*id=*/1);
+  Controller().RegisterFrameCallback(
+      MakeLambdaFrameCallback([&] {
+        observer.CreateTask(/*id=*/2).Run();
+        RegisterOrderCallback(&Controller(), &observer, /*id=*/9);
+        ServiceControllerAnimations(&Controller());
+        EXPECT_TRUE(
+            Controller().GetExecutionContext()->IsInRequestAnimationFrame());
+        // Register enough callbacks for the next frame to grow and reallocate
+        // `frame_callbacks_` while the outer iteration is still in progress.
+        for (int i = 10; i < 26; ++i) {
+          RegisterOrderCallback(&Controller(), &observer, i);
+        }
+      }),
+      FrameCallbackType::kWebExposed);
+  RegisterOrderCallback(&Controller(), &observer, /*id=*/3);
+  RegisterOrderCallback(&Controller(), &observer, /*id=*/4);
+
+  ServiceControllerAnimations(&Controller());
+  // The nested call is a no-op, so the rest of this frame's callbacks (3, 4)
+  // run before anything registered during the frame (9..25).
+  EXPECT_THAT(observer.Order(), testing::ElementsAre(1, 2, 3, 4));
+  EXPECT_TRUE(Controller().HasFrameCallback());
+
+  ServiceControllerAnimations(&Controller());
+  EXPECT_FALSE(Controller().HasFrameCallback());
+  ASSERT_EQ(21u, observer.Order().size());
+  for (int i = 9; i < 26; ++i) {
+    EXPECT_EQ(i, observer.Order()[4 + (i - 9)]);
+  }
+}
+
+// The web-exposed list is already empty again while internal callbacks run, so
+// re-entry from an internal callback has to be detected separately.
+TEST_F(ScriptedAnimationControllerTest,
+       ReentrantExecuteFrameCallbacksFromInternalCallback) {
+  TaskOrderObserver observer;
+
+  RegisterOrderCallback(&Controller(), &observer, /*id=*/1);
+  Controller().RegisterFrameCallback(
+      MakeLambdaFrameCallback([&] {
+        observer.CreateTask(/*id=*/101).Run();
+        RegisterOrderCallback(&Controller(), &observer, /*id=*/9);
+        RegisterOrderCallback(&Controller(), &observer, /*id=*/103,
+                              FrameCallbackType::kInternal);
+        ServiceControllerAnimations(&Controller());
+      }),
+      FrameCallbackType::kInternal);
+  RegisterOrderCallback(&Controller(), &observer, /*id=*/102,
+                        FrameCallbackType::kInternal);
+
+  ServiceControllerAnimations(&Controller());
+  EXPECT_THAT(observer.Order(), testing::ElementsAre(1, 101, 102));
+
+  ServiceControllerAnimations(&Controller());
+  EXPECT_THAT(observer.Order(), testing::ElementsAre(1, 101, 102, 9, 103));
+}
+
+// Cancellations made after a deferred re-entrant call still apply to both the
+// current frame's callbacks and the ones queued for the next frame.
+TEST_F(ScriptedAnimationControllerTest,
+       ReentrantExecuteFrameCallbacksPreservesCancellations) {
+  TaskOrderObserver observer;
+
+  ScriptedAnimationController::CallbackId current_frame_id = 0;
+  Controller().RegisterFrameCallback(
+      MakeLambdaFrameCallback([&] {
+        observer.CreateTask(/*id=*/1).Run();
+        const ScriptedAnimationController::CallbackId next_frame_id =
+            RegisterOrderCallback(&Controller(), &observer, /*id=*/9);
+        RegisterOrderCallback(&Controller(), &observer, /*id=*/10);
+        ServiceControllerAnimations(&Controller());
+        Controller().CancelFrameCallback(current_frame_id,
+                                         FrameCallbackType::kWebExposed);
+        Controller().CancelFrameCallback(next_frame_id,
+                                         FrameCallbackType::kWebExposed);
+      }),
+      FrameCallbackType::kWebExposed);
+  current_frame_id = RegisterOrderCallback(&Controller(), &observer, /*id=*/2);
+  RegisterOrderCallback(&Controller(), &observer, /*id=*/3);
+
+  ServiceControllerAnimations(&Controller());
+  EXPECT_THAT(observer.Order(), testing::ElementsAre(1, 3));
+
+  ServiceControllerAnimations(&Controller());
+  EXPECT_THAT(observer.Order(), testing::ElementsAre(1, 3, 10));
 }
 
 }  // namespace blink

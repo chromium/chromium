@@ -81,6 +81,9 @@ class CORE_EXPORT FrameRequestCallbackCollection final : public NameClient {
 
   CallbackId RegisterFrameCallback(FrameCallback*, FrameCallbackType type);
   void CancelFrameCallback(CallbackId, FrameCallbackType type);
+  // Runs the pending callbacks. A re-entrant call (from a nested run loop
+  // inside a callback) returns early and leaves pending callbacks queued, so
+  // the caller must make sure another frame gets requested for them.
   void ExecuteFrameCallbacks(double high_res_now_ms,
                              double high_res_now_ms_legacy);
 
@@ -101,7 +104,7 @@ class CORE_EXPORT FrameRequestCallbackCollection final : public NameClient {
                                  double high_res_now_ms_legacy);
 
   CallbackList frame_callbacks_;
-  // only non-empty while inside ExecuteCallbacks.
+  // Only non-empty while inside ExecuteFrameCallbacks.
   CallbackList callbacks_to_invoke_;
 
   CallbackId next_callback_id_ = 0;
@@ -110,6 +113,11 @@ class CORE_EXPORT FrameRequestCallbackCollection final : public NameClient {
   CallbackList internal_callbacks_to_invoke_;
 
   CallbackId next_internal_callback_id_ = 0;
+
+  // True while `ExecuteFrameCallbacks()` is on the stack. Tracked separately
+  // from `callbacks_to_invoke_`, which is already empty again by the time
+  // `internal_callbacks_to_invoke_` runs.
+  bool is_executing_frame_callbacks_ = false;
 
   Member<ExecutionContext> context_;
 };

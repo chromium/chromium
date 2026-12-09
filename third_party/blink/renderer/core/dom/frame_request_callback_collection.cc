@@ -4,6 +4,7 @@
 
 #include "third_party/blink/renderer/core/dom/frame_request_callback_collection.h"
 
+#include "base/auto_reset.h"
 #include "third_party/blink/renderer/core/frame/web_feature.h"
 #include "third_party/blink/renderer/core/inspector/inspector_trace_events.h"
 #include "third_party/blink/renderer/core/probe/core_probes.h"
@@ -48,9 +49,10 @@ void FrameRequestCallbackCollection::CancelFrameCallback(
 
   for (wtf_size_t i = 0; i < callbacks.size(); ++i) {
     if (callbacks[i]->Id() == id) {
-      callbacks[i]->async_task_context()->Cancel();
-      probe::BreakableLocation(context_, "cancelAnimationFrame");
+      FrameCallback* callback = callbacks[i].Get();
       callbacks.EraseAt(i);
+      callback->async_task_context()->Cancel();
+      probe::BreakableLocation(context_, "cancelAnimationFrame");
       DEVTOOLS_TIMELINE_TRACE_EVENT_INSTANT(
           "CancelAnimationFrame", inspector_animation_frame_event::Data,
           context_.Get(), id);
@@ -59,13 +61,13 @@ void FrameRequestCallbackCollection::CancelFrameCallback(
   }
   for (const auto& callback : callbacks_to_invoke) {
     if (callback->Id() == id) {
+      callback->SetIsCancelled(/*is_cancelled=*/true);
       callback->async_task_context()->Cancel();
       probe::BreakableLocation(context_, "cancelAnimationFrame");
       DEVTOOLS_TIMELINE_TRACE_EVENT_INSTANT(
           "CancelAnimationFrame", inspector_animation_frame_event::Data,
           context_.Get(), id);
-      callback->SetIsCancelled(true);
-      // will be removed at the end of ExecuteCallbacks()
+      // Will be removed at the end of ExecuteFrameCallbacks().
       return;
     }
   }
@@ -76,6 +78,14 @@ void FrameRequestCallbackCollection::ExecuteFrameCallbacks(
     double high_res_now_ms_legacy) {
   TRACE_EVENT0("blink",
                "FrameRequestCallbackCollection::ExecuteFrameCallbacks");
+  // A callback can spin a nested run loop that re-enters here. Running pending
+  // callbacks now would put them ahead of the rest of the current frame's
+  // callbacks, so leave them queued for the next call instead.
+  if (is_executing_frame_callbacks_) {
+    return;
+  }
+  base::AutoReset<bool> executing(&is_executing_frame_callbacks_,
+                                  /*new_value=*/true);
   ExecutionContext::ScopedRequestAnimationFrameStatus scoped_raf_status(
       context_);
 
