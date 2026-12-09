@@ -237,8 +237,8 @@
 	path = third_party/instrumented_libs
 	url = https://chromium.googlesource.com/chromium/third_party/instrumented_libraries
 	gclient-condition = checkout_instrumented_libraries
-[submodule "third_party/emoji-segmenter/src"]
-	path = third_party/emoji-segmenter/src
+[submodule "third_party/emoji-segmenter/upstream"]
+	path = third_party/emoji-segmenter/upstream
 	url = https://chromium.googlesource.com/external/github.com/google/emoji-segmenter
 [submodule "third_party/oak/src"]
 	path = third_party/oak/src

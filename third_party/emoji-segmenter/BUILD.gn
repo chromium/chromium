@@ -3,7 +3,7 @@
 # found in the LICENSE file.
 
 config("emoji_segmenter_config") {
-  include_dirs = [ "src" ]
+  include_dirs = [ "upstream" ]
 }
 
 source_set("emoji-segmenter") {

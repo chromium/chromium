@@ -2368,7 +2368,7 @@ deps = {
     'condition': 'checkout_instrumented_libraries',
   },
 
-  'src/third_party/emoji-segmenter/src':
+  'src/third_party/emoji-segmenter/upstream':
     Var('chromium_git') + '/external/github.com/google/emoji-segmenter.git' + '@' + Var('emoji_segmenter_revision'),
 
   'src/third_party/oak/src':
