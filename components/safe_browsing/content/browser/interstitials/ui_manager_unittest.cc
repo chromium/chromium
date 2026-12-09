@@ -4,6 +4,7 @@
 
 #include "components/safe_browsing/content/browser/interstitials/ui_manager.h"
 
+#include <memory>
 #include <optional>
 
 #include "base/functional/bind.h"
@@ -32,7 +33,9 @@
 #include "content/public/browser/browser_task_traits.h"
 #include "content/public/browser/browser_thread.h"
 #include "content/public/browser/global_routing_id.h"
+#include "content/public/browser/navigation_controller.h"
 #include "content/public/browser/navigation_entry.h"
+#include "content/public/browser/navigation_handle.h"
 #include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/render_process_host.h"
 #include "content/public/browser/render_view_host.h"
@@ -984,47 +987,118 @@ TEST_F(SafeBrowsingUIManagerTest,
 }
 
 TEST_F(SafeBrowsingUIManagerTest,
-       OnBlockingPageDoneClearsRedirectSourceFromPendingAllowlist) {
+       OnBlockingPageDoneDontProceed_RedirectClearsOnlyFlaggedSource) {
   // Simulate `DisplayBlockingPage()` adding the flagged redirect source
   // (`kRedirectURL`) to the pending allowlist while `main_frame_url` is the
-  // final URL in the chain (`kAnotherRedirectURL`).
+  // final URL in the chain (`kAnotherRedirectURL`). Also place an unrelated
+  // pending entry on `kAnotherRedirectURL` to ensure dismissing `kRedirectURL`
+  // does not remove it.
+  // Use `std::nullopt` for `navigation_id` so that a cross-key
+  // `RemoveAllowlistUrlSet(main_frame_url, ...)` call would fall back to
+  // URL-based removal and remove `unrelated_target_resource`.
   security_interstitials::UnsafeResource redirect_resource = MakeUnsafeResource(
       kRedirectURL, SBThreatType::SB_THREAT_TYPE_MANAGED_POLICY_BLOCK);
-  redirect_resource.navigation_id = 10;
+  redirect_resource.navigation_id = std::nullopt;
   AddToAllowlist(redirect_resource, /*pending=*/true);
 
-  SBThreatType threat_type = SBThreatType::SB_THREAT_TYPE_SAFE;
-  ASSERT_TRUE(ui_manager()->IsUrlAllowlistedOrPendingForWebContents(
-      GURL(kRedirectURL), /*entry=*/nullptr, web_contents(),
-      /*allowlist_only=*/false, &threat_type));
-  EXPECT_EQ(threat_type, SBThreatType::SB_THREAT_TYPE_MANAGED_POLICY_BLOCK);
+  security_interstitials::UnsafeResource unrelated_target_resource =
+      MakeUnsafeResource(kAnotherRedirectURL,
+                         SBThreatType::SB_THREAT_TYPE_WARNABLE_SUSPICIOUS_SITE);
+  unrelated_target_resource.navigation_id = 12;
+  AddToAllowlist(unrelated_target_resource, /*pending=*/true);
 
-  // Dismissing the interstitial (`proceed` = false) with `main_frame_url` set
-  // to `kAnotherRedirectURL` must remove `kRedirectURL` from the pending
-  // allowlist.
+  ASSERT_EQ(GetAllowlistedThreatType(GURL(kRedirectURL), /*entry=*/nullptr,
+                                     /*allowlist_only=*/false),
+            SBThreatType::SB_THREAT_TYPE_MANAGED_POLICY_BLOCK);
+  ASSERT_EQ(GetAllowlistedThreatType(GURL(kAnotherRedirectURL),
+                                     /*entry=*/nullptr,
+                                     /*allowlist_only=*/false),
+            SBThreatType::SB_THREAT_TYPE_WARNABLE_SUSPICIOUS_SITE);
+
   ui_manager()->OnBlockingPageDone({redirect_resource}, /*proceed=*/false,
                                    web_contents(), GURL(kAnotherRedirectURL),
                                    /*showed_interstitial=*/true);
-  EXPECT_FALSE(ui_manager()->IsUrlAllowlistedOrPendingForWebContents(
-      GURL(kRedirectURL), /*entry=*/nullptr, web_contents(),
-      /*allowlist_only=*/false, &threat_type));
 
-  // Also verify that proceeding (`proceed` = true) removes `kRedirectURL` from
-  // the pending allowlist when `main_frame_url` differs.
-  security_interstitials::UnsafeResource warn_redirect_resource =
-      MakeUnsafeResource(kRedirectURL,
-                         SBThreatType::SB_THREAT_TYPE_MANAGED_POLICY_WARN);
-  warn_redirect_resource.navigation_id = 11;
-  AddToAllowlist(warn_redirect_resource, /*pending=*/true);
-  ui_manager()->OnBlockingPageDone({warn_redirect_resource}, /*proceed=*/true,
-                                   web_contents(), GURL(kAnotherRedirectURL),
-                                   /*showed_interstitial=*/true);
-  EXPECT_FALSE(ui_manager()->IsUrlAllowlistedOrPendingForWebContents(
-      GURL(kRedirectURL), /*entry=*/nullptr, web_contents(),
-      /*allowlist_only=*/false, &threat_type));
-  EXPECT_TRUE(ui_manager()->IsUrlAllowlistedOrPendingForWebContents(
-      GURL(kAnotherRedirectURL), /*entry=*/nullptr, web_contents(),
-      /*allowlist_only=*/true, &threat_type));
+  EXPECT_EQ(GetAllowlistedThreatType(GURL(kRedirectURL), /*entry=*/nullptr,
+                                     /*allowlist_only=*/false),
+            std::nullopt);
+  EXPECT_EQ(GetAllowlistedThreatType(GURL(kAnotherRedirectURL),
+                                     /*entry=*/nullptr,
+                                     /*allowlist_only=*/false),
+            SBThreatType::SB_THREAT_TYPE_WARNABLE_SUSPICIOUS_SITE);
+}
+
+TEST_F(SafeBrowsingUIManagerTest,
+       OnBlockingPageDoneProceed_RedirectAllowlistsFlaggedSource) {
+  // Simulate a pre-commit redirect where `DisplayBlockingPage()` inserted the
+  // flagged source (`kBadURL`) as pending, and the throttle passed the redirect
+  // target (`kGoodURL`) as `main_frame_url`.
+  {
+    std::unique_ptr<content::NavigationSimulator> navigation =
+        content::NavigationSimulator::CreateBrowserInitiated(GURL(kBadURL),
+                                                             web_contents());
+    navigation->Start();
+    security_interstitials::UnsafeResource resource = MakeUnsafeResource(
+        kBadURL, SBThreatType::SB_THREAT_TYPE_MANAGED_POLICY_WARN);
+    resource.navigation_id =
+        navigation->GetNavigationHandle()->GetNavigationId();
+    AddToAllowlist(resource, /*pending=*/true);
+    ASSERT_EQ(GetAllowlistedThreatType(GURL(kBadURL), /*entry=*/nullptr,
+                                       /*allowlist_only=*/false),
+              SBThreatType::SB_THREAT_TYPE_MANAGED_POLICY_WARN);
+
+    navigation->Redirect(GURL(kGoodURL));
+    const GURL main_frame_url = navigation->GetNavigationHandle()->GetURL();
+    ASSERT_EQ(main_frame_url, GURL(kGoodURL));
+
+    ui_manager()->OnBlockingPageDone({resource}, /*proceed=*/true,
+                                     web_contents(), main_frame_url,
+                                     /*showed_interstitial=*/true);
+  }
+
+  // Only `kBadURL` is permanently allowlisted; `kGoodURL` is neither
+  // allowlisted nor pending.
+  EXPECT_EQ(GetAllowlistedThreatType(GURL(kBadURL), /*entry=*/nullptr,
+                                     /*allowlist_only=*/true),
+            SBThreatType::SB_THREAT_TYPE_MANAGED_POLICY_WARN);
+  EXPECT_EQ(GetAllowlistedThreatType(GURL(kGoodURL), /*entry=*/nullptr,
+                                     /*allowlist_only=*/false),
+            std::nullopt);
+
+  // Direct visits to `kGoodURL` (both pending and committed) are not treated
+  // as allowlisted.
+  {
+    std::unique_ptr<content::NavigationSimulator> direct_navigation =
+        content::NavigationSimulator::CreateBrowserInitiated(GURL(kGoodURL),
+                                                             web_contents());
+    direct_navigation->Start();
+    EXPECT_FALSE(IsAllowlisted(MakeUnsafeResource(
+        kGoodURL, SBThreatType::SB_THREAT_TYPE_MANAGED_POLICY_WARN)));
+    direct_navigation->Commit();
+  }
+  content::NavigationEntry* direct_entry =
+      web_contents()->GetController().GetVisibleEntry();
+  ASSERT_TRUE(direct_entry);
+  EXPECT_EQ(GetAllowlistedThreatType(GURL(kGoodURL), direct_entry,
+                                     /*allowlist_only=*/false),
+            std::nullopt);
+
+  // Revisiting the bypassed redirect chain still matches `kBadURL` via the
+  // committed entry's redirect chain.
+  {
+    std::unique_ptr<content::NavigationSimulator> revisit_navigation =
+        content::NavigationSimulator::CreateBrowserInitiated(GURL(kBadURL),
+                                                             web_contents());
+    revisit_navigation->Start();
+    revisit_navigation->Redirect(GURL(kGoodURL));
+    revisit_navigation->Commit();
+  }
+  content::NavigationEntry* revisit_entry =
+      web_contents()->GetController().GetVisibleEntry();
+  ASSERT_TRUE(revisit_entry);
+  EXPECT_EQ(GetAllowlistedThreatType(GURL(kGoodURL), revisit_entry,
+                                     /*allowlist_only=*/true),
+            SBThreatType::SB_THREAT_TYPE_MANAGED_POLICY_WARN);
 }
 
 TEST_F(SafeBrowsingUIManagerTest,
@@ -1057,7 +1131,8 @@ TEST_F(SafeBrowsingUIManagerTest,
 TEST_F(SafeBrowsingUIManagerTest, OnBlockingPageDoneHandlesEmptyMainFrameUrl) {
   // Embedders such as Android WebView pass an empty `GURL()` as
   // `main_frame_url` when `GetNavigationEntryForResource()` returns null prior
-  // to commit. Verify neither `proceed` branch crashes or leaks pending state.
+  // to commit. Verify neither `proceed` branch crashes, non-proceed clears
+  // pending state, and proceed permanently allowlists `resource.url`.
   security_interstitials::UnsafeResource block_resource =
       MakeUnsafeResource(kBadURL, SBThreatType::SB_THREAT_TYPE_URL_MALWARE);
   block_resource.navigation_id = 30;
@@ -1075,12 +1150,14 @@ TEST_F(SafeBrowsingUIManagerTest, OnBlockingPageDoneHandlesEmptyMainFrameUrl) {
       MakeUnsafeResource(kBadURL, SBThreatType::SB_THREAT_TYPE_URL_PHISHING);
   proceed_resource.navigation_id = 31;
   AddToAllowlist(proceed_resource, /*pending=*/true);
+
   ui_manager()->OnBlockingPageDone({proceed_resource}, /*proceed=*/true,
                                    web_contents(), GURL(),
                                    /*showed_interstitial=*/false);
-  EXPECT_FALSE(ui_manager()->IsUrlAllowlistedOrPendingForWebContents(
+  EXPECT_TRUE(ui_manager()->IsUrlAllowlistedOrPendingForWebContents(
       GURL(kBadURL), /*entry=*/nullptr, web_contents(),
-      /*allowlist_only=*/false, &threat_type));
+      /*allowlist_only=*/true, &threat_type));
+  EXPECT_EQ(threat_type, SBThreatType::SB_THREAT_TYPE_URL_PHISHING);
 }
 
 TEST_F(SafeBrowsingUIManagerTest,
@@ -1141,11 +1218,12 @@ TEST_F(SafeBrowsingUIManagerTest,
                                      /*allowlist_only=*/false),
             SBThreatType::SB_THREAT_TYPE_WARNABLE_SUSPICIOUS_SITE);
 
-  // Removing the pending entry for navigation 50 via `kRedirectURL` clears
-  // the entry inserted on `kAnotherRedirectURL` without removing navigation
-  // 51's entry on `kRedirectURL`.
-  RemoveAllowlistUrlSet(GURL(kRedirectURL), /*navigation_id=*/50,
-                        /*from_pending_only=*/true);
+  // Non-proceed clears the pending entry inserted for navigation 50
+  // (`kAnotherRedirectURL`) without removing navigation 51's entry on
+  // `kRedirectURL`.
+  ui_manager()->OnBlockingPageDone({source_resource}, /*proceed=*/false,
+                                   web_contents(), GURL(kAnotherRedirectURL),
+                                   /*showed_interstitial=*/true);
   EXPECT_EQ(GetAllowlistedThreatType(GURL(kAnotherRedirectURL),
                                      /*entry=*/nullptr,
                                      /*allowlist_only=*/false),
@@ -1172,10 +1250,11 @@ TEST_F(SafeBrowsingUIManagerTest,
                                      /*allowlist_only=*/false),
             SBThreatType::SB_THREAT_TYPE_URL_UNWANTED);
 
-  // Promoting `kRedirectURL` to permanent allowlists `kRedirectURL` and
-  // removes the pending entry on `kAnotherRedirectURL` inserted for navigation
-  // 52.
-  AddToAllowlist(source_resource, /*pending=*/false);
+  // Proceeding permanently allowlists `kRedirectURL` and removes the pending
+  // entry on `kAnotherRedirectURL` inserted for navigation 52.
+  ui_manager()->OnBlockingPageDone({source_resource}, /*proceed=*/true,
+                                   web_contents(), GURL(kAnotherRedirectURL),
+                                   /*showed_interstitial=*/true);
   EXPECT_EQ(GetAllowlistedThreatType(GURL(kRedirectURL), /*entry=*/nullptr,
                                      /*allowlist_only=*/true),
             SBThreatType::SB_THREAT_TYPE_URL_MALWARE);

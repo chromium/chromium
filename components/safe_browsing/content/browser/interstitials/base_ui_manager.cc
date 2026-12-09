@@ -45,11 +45,11 @@ namespace {
 
 using safe_browsing::ThreatSeverity;
 
-// Returns the key that should be used in a AllowlistUrlSet.
+// Returns the key that should be used in an `AllowlistUrlSet`, or an empty
+// string if `url` is invalid.
 std::string GetAllowlistEntryKey(const GURL& url) {
-  // Embedders (such as Android WebView) can pass empty or uninitialized
-  // GURLs before a navigation commits. Guard against them here to prevent
-  // crashes during allowlist key generation.
+  // `SBProtocolManagerUtil::CanonicalizeUrl()` requires a valid URL, so guard
+  // against invalid URLs here before generating the key.
   if (!url.is_valid()) {
     return std::string();
   }
@@ -435,26 +435,14 @@ void BaseUIManager::OnBlockingPageDone(
   DCHECK_CURRENTLY_ON(BrowserThread::UI);
   for (const auto& resource : resources) {
     resource.DispatchCallback(FROM_HERE, proceed, showed_interstitial,
-                              false /* has_post_commit_interstitial_skipped */);
+                              /*has_post_commit_interstitial_skipped=*/false);
 
     if (proceed) {
-      AddToAllowlistUrlSet(main_frame_url, resource.navigation_id, web_contents,
-                           false /* Pending -> permanent */,
-                           resource.threat_type);
-      if (web_contents && GetAllowlistEntryKey(resource.url) !=
-                              GetAllowlistEntryKey(main_frame_url)) {
-        RemoveAllowlistUrlSet(resource.url, resource.navigation_id,
-                              web_contents, /*from_pending_only=*/true);
-      }
-    } else if (web_contents) {
-      // |web_contents| doesn't exist if the tab has been closed.
+      AddToAllowlistUrlSet(resource.url, resource.navigation_id, web_contents,
+                           /*is_pending=*/false, resource.threat_type);
+    } else {
       RemoveAllowlistUrlSet(resource.url, resource.navigation_id, web_contents,
                             /*from_pending_only=*/true);
-      if (GetAllowlistEntryKey(resource.url) !=
-          GetAllowlistEntryKey(main_frame_url)) {
-        RemoveAllowlistUrlSet(main_frame_url, resource.navigation_id,
-                              web_contents, /*from_pending_only=*/true);
-      }
     }
   }
 }
@@ -797,19 +785,13 @@ void BaseUIManager::RemoveAllowlistUrlSetInternal(
   // |web_contents_getter| may no longer be valid.
   AllowlistUrlSet* site_list = AllowlistUrlSet::FromWebContents(web_contents);
 
-  // Note that this function does not DCHECK that |allowlist_url|
-  // appears in the pending allowlist. In the common case, it's expected
-  // that a URL is in the pending allowlist when it is removed, but it's
-  // not always the case. For example, if there are several blocking
-  // pages queued up for different resources on the same page, and the
-  // user goes back to dimiss the first one, the subsequent blocking
-  // pages get dismissed as well (as if the user had clicked "Back to
-  // safety" on each of them). In this case, the first dismissal will
-  // remove the main-frame URL from the pending allowlist, so the
-  // main-frame URL will have already been removed when the subsequent
-  // blocking pages are dismissed.
-  // Only remove the entry if |threat_type| is not specified or if the stored
-  // threat type matches |threat_type|. This prevents accidentally removing an
+  // Note that this function does not DCHECK that `allowlist_url` appears in
+  // the pending allowlist. In the common case, it's expected that a URL is in
+  // the pending allowlist when it is removed, but it's not always the case
+  // (for example, if a pending entry for the same URL or navigation was
+  // already removed by an earlier dismissal or proceed).
+  // Only remove the entry if `threat_type` is not specified or if the stored
+  // threat type matches `threat_type`. This prevents accidentally removing an
   // entry belonging to a different threat type (e.g., a severe interstitial).
   if (site_list) {
     site_list->RemovePending(allowlist_url, navigation_id, threat_type);

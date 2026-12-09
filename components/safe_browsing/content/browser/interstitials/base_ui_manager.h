@@ -135,16 +135,16 @@ class BaseUIManager : public base::RefCountedThreadSafe<BaseUIManager> {
       bool allowlist_only,
       SBThreatType* threat_type);
 
-  // The blocking page for |web_contents| on the UI thread has
-  // completed, with |proceed| set to true if the user has chosen to
-  // proceed through the blocking page and false
-  // otherwise. |web_contents| is the WebContents that was displaying
-  // the blocking page. |main_frame_url| is the top-level URL on which
-  // the blocking page was displayed. If |proceed| is true,
-  // |main_frame_url| is allowlisted so that the user will not see
-  // another warning for that URL in this WebContents. |showed_interstitial|
-  // should be set to true if an interstitial was shown, or false if the action
-  // was decided without showing an interstitial.
+  // The blocking page for `web_contents` on the UI thread has completed, with
+  // `proceed` set to true if the user has chosen to proceed through the
+  // blocking page and false otherwise. `web_contents` is the `WebContents` that
+  // was displaying the blocking page (may be `nullptr` if the tab has been
+  // closed). `main_frame_url` is the top-level URL on which the blocking page
+  // was displayed. If `proceed` is true, each `resource.url` in `resources` is
+  // allowlisted so that the user will not see another warning for that URL in
+  // this `WebContents`; otherwise, its pending allowlist entry is removed.
+  // `showed_interstitial` should be set to true if an interstitial was shown,
+  // or false if the action was decided without showing an interstitial.
   virtual void OnBlockingPageDone(const std::vector<UnsafeResource>& resources,
                                   bool proceed,
                                   content::WebContents* web_contents,
