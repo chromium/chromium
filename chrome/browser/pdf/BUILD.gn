@@ -259,7 +259,7 @@ if (!is_android) {
         deps += [ "//content/test:browsertest_support" ]
       }
 
-      if (enable_printing) {
+      if (enable_print_preview) {
         sources += [ "pdf_extension_printing_test.cc" ]
         deps += [
           "//chrome/browser/printing",

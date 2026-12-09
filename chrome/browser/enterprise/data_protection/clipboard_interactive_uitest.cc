@@ -32,8 +32,8 @@
 #include "ui/views/test/widget_activation_waiter.h"
 
 #if BUILDFLAG(ENABLE_PRINT_PREVIEW)
-#include "chrome/browser/printing/print_test_utils.h"
-#include "chrome/browser/printing/test_print_preview_observer.h"
+#include "chrome/browser/printing/print_test_utils.h"             // nogncheck
+#include "chrome/browser/printing/test_print_preview_observer.h"  // nogncheck
 #endif  // BUILDFLAG(ENABLE_PRINT_PREVIEW)
 
 namespace enterprise_data_protection {

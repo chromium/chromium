@@ -5,6 +5,7 @@
 import("//components/captive_portal/core/features.gni")
 import("//components/guest_view/buildflags/buildflags.gni")
 import("//extensions/buildflags/buildflags.gni")
+import("//printing/buildflags/buildflags.gni")
 
 assert(enable_guest_view)
 
@@ -118,9 +119,7 @@ if (!is_android && enable_extensions) {
       "//base",
       "//chrome/browser/content_settings:content_settings_factory",
       "//chrome/browser/extensions:test_support",
-      "//chrome/browser/printing:test_support",
       "//chrome/browser/profiles:profile",
-      "//chrome/browser/ui/webui/print_preview",
       "//chrome/test:test_support",
       "//components/content_settings/core/browser",
       "//components/content_settings/core/common",
@@ -138,6 +137,13 @@ if (!is_android && enable_extensions) {
       "//net:test_support",
       "//testing/gtest",
     ]
+
+    if (enable_print_preview) {
+      deps += [
+        "//chrome/browser/printing:test_support",
+        "//chrome/browser/ui/webui/print_preview",
+      ]
+    }
   }
 
   source_set("interactive_ui_tests") {

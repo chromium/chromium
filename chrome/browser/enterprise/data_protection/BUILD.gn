@@ -59,7 +59,8 @@ source_set("unit_tests") {
     }
   }
 
-  if (enable_extensions && enterprise_local_content_analysis) {
+  if (enable_extensions && enterprise_local_content_analysis &&
+      enable_print_preview) {
     sources += [ "print_utils_unittest.cc" ]
     deps += [ "//chrome/browser/printing:test_support" ]
   }
@@ -169,6 +170,7 @@ if (enterprise_data_controls && !is_android) {
       "//chrome/test/interaction",
       "//components/enterprise/data_controls/core/browser:features",
       "//components/enterprise/data_controls/core/browser:test_support",
+      "//net:test_support",
       "//ui/base/clipboard",
       "//ui/base/clipboard:clipboard_test_support",
     ]
