@@ -3270,15 +3270,6 @@ Ist diese Richtlinie aktiviert oder nicht konfiguriert, können SharedWorker ein
 Ist diese Richtlinie deaktiviert, können SharedWorker keine verlängerte Lebensdauer haben, selbst wenn die Option auf „true“ gesetzt ist.
 
 Diese Richtlinie ist vorübergehend und wird zukünftig entfernt.</translation>
-<translation id="2974937054630672445">Mit dieser Richtlinie wird gesteuert, wie sich Nutzer im Browser anmelden. Du kannst damit festlegen, ob sich Nutzer mit ihrem Konto in <ph name="PRODUCT_NAME" /> anmelden und Kontodienste wie die <ph name="PRODUCT_NAME" />-Synchronisierung verwenden können.
-
-      Wenn die Richtlinie auf „Browseranmeldung deaktivieren“ gesetzt ist, können sich Nutzer nicht im Browser anmelden und keine Kontodienste nutzen. Funktionen auf Browserebene wie die <ph name="PRODUCT_NAME" />-Synchronisierung können dann nicht verwendet werden und sind auch nicht verfügbar. Unter <ph name="IOS_NAME" /> gilt: Falls Nutzer bereits angemeldet sind und die Richtlinie auf „Deaktiviert“ gesetzt wird, werden sie sofort abgemeldet. Bei anderen Plattformen werden Nutzer automatisch abgemeldet, wenn sie <ph name="PRODUCT_NAME" /> das nächste Mal verwendet. Bei allen Plattformen bleiben lokale Profildaten wie z. B. Lesezeichen und Passwörter jedoch erhalten. Nutzer können sich auch weiterhin in Google-Webdiensten wie Gmail anmelden und diese verwenden.
-
-      Wenn die Richtlinie auf „Browseranmeldung aktivieren“ gesetzt ist, können sich Nutzer im Browser anmelden. Bei allen Plattformen außer <ph name="IOS_NAME" /> werden Nutzer automatisch im Browser angemeldet, wenn sie in Google-Webdiensten wie Gmail angemeldet sind. Solange sie im Browser angemeldet sind, werden ihre Kontoinformationen dort gespeichert. Das bedeutet aber nicht, dass die <ph name="PRODUCT_NAME" />-Synchronisierung standardmäßig aktiviert wird. Nutzer müssen diese Funktion separat aktivieren. Wird diese Richtlinie aktiviert, können Nutzer die Einstellung für die Browseranmeldung nicht mehr deaktivieren. Die Verfügbarkeit der <ph name="PRODUCT_NAME" />-Synchronisierung lässt sich mithilfe der Richtlinie „<ph name="SYNC_POLICY_NAME" />“ steuern.
-
-      Wenn die Richtlinie auf „Erzwingen, dass Nutzer sich im Browser anmelden müssen“ gesetzt ist, wird Nutzern ein Dialogfeld zur Kontoauswahl angezeigt. Sie müssen dann ein Konto auswählen und sich anmelden, um den Browser verwenden zu können. Dadurch wird bei verwalteten Konten sichergestellt, dass die entsprechenden Richtlinien erzwungen und angewendet werden. Unter <ph name="MS_WIN_NAME" />, <ph name="MAC_OS_NAME" /> und <ph name="LINUX_OS_NAME" /> wird der Standardwert für „<ph name="GUEST_MODE_POLICY_NAME" />“ auf „deaktiviert“ gesetzt. Nach dem Aktivieren dieser Richtlinie sind Profile ohne angemeldeten Nutzer gesperrt und nicht mehr zugänglich. Weitere Informationen findest du im Hilfeartikel unter https://support.google.com/chrome/?p=force_browser_signin. Unter <ph name="ANDROID_NAME" /> wird diese Option ab Version 153 unterstützt. Bei früheren Versionen wird „Browseranmeldung aktivieren“ verwendet.
-
-      Wenn diese Richtlinie nicht konfiguriert ist, können Nutzer selbst entscheiden, ob sie die Option zur Browseranmeldung in den <ph name="PRODUCT_NAME" />-Einstellungen aktivieren und verwenden möchten.</translation>
 <translation id="2976033779241323433">Touch-Bildschirmtastatur basierend auf der standardmäßigen Systemheuristik aktivieren</translation>
 <translation id="2976429807269247880">Einstellungen für das Verhalten des alten „<ph name="ATTRIBUTE_SAMESITE_NAME" />“-Cookies</translation>
 <translation id="2979696534869541158">Alte Implementierung erzwingen</translation>
@@ -11326,6 +11317,25 @@ Wenn man <ph name="LACROS_SELECTION_USER_CHOICE_VALUE" /> oder <ph name="LACROS_
 <translation id="8028814157747157754">Den Standardsuchanbieter aktivieren und zulassen, dass Nutzer die Liste der Suchanbieter ändern</translation>
 <translation id="8029201909194194377">Maximal zulässige Sitzungsdauer für Verbindungen per Remote-Zugriff</translation>
 <translation id="8030228699677851043">Verhalten der SharedWorker-Blob-URL an die Vorgaben anpassen</translation>
+<translation id="8031430905328161822">Mit dieser Richtlinie wird die Verwendung der Funktion „Intelligente Tabfreigabe“ des <ph name="GOOGLE_AI_MODE_PRODUCT_NAME" /> über die Seitenleiste oder die Tabs in <ph name="PRODUCT_NAME" /> gesteuert.
+
+Diese Richtlinie wirkt sich nicht auf die Webversion von <ph name="GOOGLE_AI_MODE_PRODUCT_NAME" /> aus. Sie legt nur fest, wie Nutzer Informationen teilen können, wenn sie <ph name="PRODUCT_NAME" /> verwenden.
+
+0 = Nutzer können Seiten- oder Dateiinhalte mit <ph name="GOOGLE_AI_MODE_PRODUCT_NAME" /> teilen.
+
+1 = Nutzer können keine Seiten- oder Dateiinhalte mit <ph name="GOOGLE_AI_MODE_PRODUCT_NAME" /> teilen. Die Zugangspunkte zum Teilen von Kontext und die Seitenleiste werden deaktiviert oder ausgeblendet.
+
+Diese Richtlinie wird ignoriert, wenn <ph name="GOOGLE_SEARCH_PRODUCT_NAME" /> nicht die Standardsuchmaschine der Nutzer ist, da die Funktion deaktiviert ist.
+
+Diese Richtlinie ist unabhängig von der Richtlinie „<ph name="AI_MODE_SETTINGS_POLICY_NAME" />“. Die Richtlinie „<ph name="AI_MODE_SETTINGS_POLICY_NAME" />“ steuert nur Zugangspunkte in der Omnibox oder im Suchfeld auf der Seite „Neuer Tab“, während diese Richtlinie das Teilen von Kontext über die Seitenleiste oder Tabs steuert.
+
+Diese Richtlinie steuert auch nicht die <ph name="GOOGLE_GEMINI_PRODUCT_NAME" />-Integration, die von <ph name="GEMINI_SETTINGS_POLICY_NAME" /> deaktiviert werden kann.
+
+Wenn „<ph name="SEARCH_CONTENT_SHARING_SETTINGS_POLICY_NAME" />“ deaktiviert ist, wird diese Richtlinie ignoriert.
+
+Wenn diese Richtlinie nicht konfiguriert ist, ist die Funktion aktiviert (vorbehaltlich <ph name="SEARCH_CONTENT_SHARING_SETTINGS_POLICY_NAME" />).
+
+Weitere Informationen zur Datenverarbeitung bei auf generativer KI basierenden Funktionen findest du unter https://support.google.com/chrome/a?p=generative_ai_settings.</translation>
 <translation id="8031651557770840616">Hintergrund basierend auf generativer KI nicht zulassen</translation>
 <translation id="8035570672225663428">Adaptives Lademodell aktivieren, um den Ladevorgang anzuhalten und die Akkulaufzeit zu verlängern</translation>
 <translation id="8038007682032315784"><ph name="SEARCH_SIDE_PANEL_FEATURE_NAME" /> auf allen Webseiten deaktivieren</translation>

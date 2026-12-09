@@ -551,6 +551,7 @@ Jelszavait bármikor ellenőrizheti itt: <ph name="GOOGLE_PASSWORD_MANAGER" />.<
 <translation id="1601560923496285236">Alkalmaz</translation>
 <translation id="1603116295689434284">Chrome-rendszeradatok</translation>
 <translation id="1603914832182249871">(Inkognitó mód)</translation>
+<translation id="1604656450599422676">Nem hasznos hanganyag</translation>
 <translation id="1605744057217831567">Az összes webhelyadat és engedély megtekintése</translation>
 <translation id="1606379448341930963">Ha ott szeretné folytatni, ahol abbahagyta, jelentkezzen be ugyanabba a fiókba mindkét eszközön.</translation>
 <translation id="1606566847233779212">Eltávolítja a hozzáadott konkrét webhelyeket?</translation>
@@ -5393,6 +5394,7 @@ Győződjön meg arról, hogy nem ad ki bizalmas adatokat.</translation>
 <translation id="6874986444867497677">A telepítést nem sikerült befejezni. Próbálja újra, vagy zárja be ezt az ablakot.</translation>
 <translation id="6876155724392614295">Kerékpár</translation>
 <translation id="6876469544038980967">Nem hasznos</translation>
+<translation id="6877400790008150835">Hasznos hanganyag</translation>
 <translation id="6878422606530379992">Érzékelők engedélyezve</translation>
 <translation id="6878862640969460273">Fekvő</translation>
 <translation id="6880587130513028875">A képek le vannak tiltva ezen az oldalon.</translation>

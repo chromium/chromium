@@ -1431,6 +1431,7 @@ Piemēram, dažas vietnes, reaģējot uz šo pieprasījumu, var rādīt jums rek
 <translation id="6481963882741794338">Saistiet pārlūku Chrome un citus Google pakalpojumus personalizēšanai un citiem mērķiem</translation>
 <translation id="6482749332252372425">Neizdevās lejupielādēt failu <ph name="FILE_NAME" />, jo krātuvē nav pietiekami daudz vietas.</translation>
 <translation id="6486420406192123355">Šis PDF fails ir no vietnes, kurā tiek izmantots nedrošs savienojums.</translation>
+<translation id="6492860247065516547">Izmantojiet kameru, lai uzņemtu fotoattēlus un kopīgotu tos ar Gemini. Kad uzņemat fotoattēlus ar Gemini, fotoattēli tiek saglabāti Gemini vēsturē (ja tā ir ieslēgta). Jūsu dati netiek izmantoti ģeneratīvā MI modeļu uzlabošanai.</translation>
 <translation id="650224091954855786">{FILE_COUNT,plural, =1{Fails ir lejupielādēts.}zero{# lejupielādes ir pabeigtas.}one{# lejupielāde ir pabeigta.}other{# lejupielādes ir pabeigtas.}}</translation>
 <translation id="6502991525169604759">Bez jūsu veiktajām izmaiņām</translation>
 <translation id="6508722015517270189">Restartējiet pārlūku Chrome</translation>

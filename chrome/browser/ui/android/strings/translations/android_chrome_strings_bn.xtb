@@ -176,6 +176,7 @@
 <translation id="164269334534774161">আপনি <ph name="CREATION_TIME" /> তারিখের এই পৃষ্ঠার একটি অফলাইন কপি দেখছেন</translation>
 <translation id="1644574205037202324">ইতিহাস</translation>
 <translation id="1645262572857218659"><ph name="IDENTITY_PROVIDER_ETLD_PLUS_ONE" /> দিয়ে সাইন-ইন করুন</translation>
+<translation id="1649481188309591322">ফটো তুলতে এবং সেগুলি Gemini-এর সাথে শেয়ার করতে, Chrome-কে আপনার ক্যামেরা ব্যবহার করার অনুমতি দিতে হবে। এছাড়াও, আপনি <ph name="BEGIN_LINK" />সেটিংস<ph name="END_LINK" /> থেকে এটি ম্যানেজ করতে পারবেন।</translation>
 <translation id="1650979352027263879">কেমন দেখাবে সেই বিষয়ে আপনার পছন্দ সরানো হয়েছে</translation>
 <translation id="1671236975893690980">ডাউনলোড মুলতবি হয়ে আছে...</translation>
 <translation id="1672586136351118594">আর দেখতে চাই না</translation>
@@ -1131,6 +1132,7 @@
 <translation id="5342314432463739672">অনুমতি দেওয়ার অনুরোধ</translation>
 <translation id="534580735623577507"><ph name="TIME_PERIOD" />-এর মধ্যে কোনও সাইট নেই</translation>
 <translation id="5355191726083956201">"উন্নত সুরক্ষা" ফিচার চালু করা আছে</translation>
+<translation id="536615642738399091">Gemini আপনার ক্যামেরা ব্যবহার করতে চায়</translation>
 <translation id="5370504953185181057"><ph name="TAB_TITLE" />, পিন করা শেয়ারিং ছদ্মবেশী ট্যাব</translation>
 <translation id="5375374982898812658">আপনি অবিলম্বে “<ph name="GROUP_NAME" />” ট্যাব গ্রুপের অ্যাক্সেস হারাবেন এবং আপনার সব ডিভাইস থেকে এটি মুছে দেওয়া হবে</translation>
 <translation id="537865165090710757">সেভ করে শেয়ার করুন</translation>

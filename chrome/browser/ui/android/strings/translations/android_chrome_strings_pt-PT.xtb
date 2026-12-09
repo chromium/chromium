@@ -176,6 +176,7 @@ Só alguém com a sua frase de acesso pode ler os dados encriptados. A Google n�
 <translation id="164269334534774161">Está a visualizar uma cópia offline desta página de <ph name="CREATION_TIME" /></translation>
 <translation id="1644574205037202324">Histórico</translation>
 <translation id="1645262572857218659">Inicie sessão com <ph name="IDENTITY_PROVIDER_ETLD_PLUS_ONE" /></translation>
+<translation id="1649481188309591322">O Chrome precisa de autorização para usar a sua câmara para que possa tirar fotos e partilhá-las com o Gemini. Também pode gerir esta opção nas <ph name="BEGIN_LINK" />definições<ph name="END_LINK" />.</translation>
 <translation id="1650979352027263879">Preferências de aspeto removidas</translation>
 <translation id="1671236975893690980">Transferência pendente…</translation>
 <translation id="1672586136351118594">Não mostrar de novo</translation>
@@ -1131,6 +1132,7 @@ A sua Conta Google pode ter outras formas do histórico de navegação, como pes
 <translation id="5342314432463739672">Pedidos de autorização</translation>
 <translation id="534580735623577507">Nenhum site de <ph name="TIME_PERIOD" /></translation>
 <translation id="5355191726083956201">A Proteção melhorada está ativada.</translation>
+<translation id="536615642738399091">O Gemini quer usar a sua câmara</translation>
 <translation id="5370504953185181057"><ph name="TAB_TITLE" />, separador de navegação anónima a partilhar fixado</translation>
 <translation id="5375374982898812658">Vai perder imediatamente o acesso ao grupo de separadores "<ph name="GROUP_NAME" />", e este vai ser eliminado de todos os seus dispositivos</translation>
 <translation id="537865165090710757">Guardar e partilhar</translation>

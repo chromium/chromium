@@ -1431,6 +1431,7 @@ Par exemple, certains sites Web peuvent répondre à cette demande en diffusant 
 <translation id="6481963882741794338">Associez Chrome et d'autres services Google à des fins de personnalisation et à d'autres fins</translation>
 <translation id="6482749332252372425">Échec du téléchargement de <ph name="FILE_NAME" /> en raison d'un manque d'espace de stockage.</translation>
 <translation id="6486420406192123355">Ce fichier PDF provient d'un site utilisant une connexion non sécurisée</translation>
+<translation id="6492860247065516547">Utilisez votre appareil photo pour prendre des photos et les partager avec Gemini. Lorsque vous prenez des photos avec Gemini, elles sont stockées dans l'historique Gemini (s'il est activé). Vos données ne sont pas utilisées à des fins d'amélioration des modèles d'IA générative.</translation>
 <translation id="650224091954855786">{FILE_COUNT,plural, =1{Fichier téléchargé}one{# téléchargement terminé}other{# téléchargements terminés}}</translation>
 <translation id="6502991525169604759">Sans vos modifications</translation>
 <translation id="6508722015517270189">Redémarrer Google Chrome</translation>

@@ -553,6 +553,7 @@ Vous pouvez vérifier vos mots de passe en tout temps dans le menu <ph name="GOO
 <translation id="1601560923496285236">Appliquer</translation>
 <translation id="1603116295689434284">Informations du système Chrome</translation>
 <translation id="1603914832182249871">(Mode privé)</translation>
+<translation id="1604656450599422676">Lecture inutile</translation>
 <translation id="1605744057217831567">Afficher toutes les autorisations et les données relatives aux sites</translation>
 <translation id="1606379448341930963">Pour reprendre là où vous vous êtes arrêté, connectez-vous au même compte sur les deux appareils</translation>
 <translation id="1606566847233779212">Voulez-vous retirer les sites que vous avez ajoutés?</translation>
@@ -5393,6 +5394,7 @@ Vous pouvez gérer les paramètres à partir du menu de la carte ou afficher plu
 <translation id="6874986444867497677">L'installation n'a pas pu être effectuée. Veuillez réessayer ou fermez cette fenêtre.</translation>
 <translation id="6876155724392614295">Vélo</translation>
 <translation id="6876469544038980967">Pas utile</translation>
+<translation id="6877400790008150835">Lecture utile</translation>
 <translation id="6878422606530379992">Capteurs autorisés</translation>
 <translation id="6878862640969460273">Paysage</translation>
 <translation id="6880587130513028875">Les images sont bloquées sur cette page.</translation>

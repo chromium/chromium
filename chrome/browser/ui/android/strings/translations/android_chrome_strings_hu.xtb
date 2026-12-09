@@ -1431,6 +1431,7 @@ Egyes webhelyek például válaszolhatnak rá úgy, hogy olyan hirdetéseket jel
 <translation id="6481963882741794338">A Chrome és más Google-szolgáltatások összekapcsolása személyre szabási és egyéb célokból</translation>
 <translation id="6482749332252372425">A következő fájl letöltése tárhelyhiány miatt nem sikerült: <ph name="FILE_NAME" />.</translation>
 <translation id="6486420406192123355">Ez a PDF-fájl egy nem biztonságos kapcsolatot használó webhelyről származik</translation>
+<translation id="6492860247065516547">A kamerával fotókat készíthet, és megoszthatja őket a Geminivel. Amikor fotókat készít a Geminivel, a fotókat a rendszer a Gemini-előzmények közé menti (ha be vannak kapcsolva). Az Ön adatait nem használjuk fel a generatív AI-modellek továbbfejlesztéséhez.</translation>
 <translation id="650224091954855786">{FILE_COUNT,plural, =1{Fájl letöltve}other{# letöltés befejeződött}}</translation>
 <translation id="6502991525169604759">Az Ön módosításai nélkül</translation>
 <translation id="6508722015517270189">Indítsa újra a Chrome-ot</translation>
