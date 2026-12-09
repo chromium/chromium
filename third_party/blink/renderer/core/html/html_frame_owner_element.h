@@ -155,6 +155,28 @@ class CORE_EXPORT HTMLFrameOwnerElement : public HTMLElement,
   // a load was initiated.
   bool LoadImmediatelyIfLazy();
 
+  // By default, inserting an HTMLFrameOwnerElement (such as <iframe>) into a
+  // user-agent shadow tree triggers a CHECK failure. Bugs that expose a
+  // user-agent ShadowRoot to JavaScript can otherwise be escalated into
+  // security vulnerabilities by inserting frame owners into the shadow tree.
+  // Internal code paths that legitimately need to insert a frame owner into a
+  // user-agent shadow tree must instantiate this scope around the insertion.
+  class CORE_EXPORT [[nodiscard]] AllowInUserAgentShadowTreeScope {
+    STACK_ALLOCATED();
+
+   public:
+    explicit AllowInUserAgentShadowTreeScope(Document& document);
+    ~AllowInUserAgentShadowTreeScope();
+    AllowInUserAgentShadowTreeScope(const AllowInUserAgentShadowTreeScope&) =
+        delete;
+    AllowInUserAgentShadowTreeScope& operator=(
+        const AllowInUserAgentShadowTreeScope&) = delete;
+
+   private:
+    Document* document_;
+    bool previous_value_;
+  };
+
   bool IsSwappingFrames() const { return is_swapping_frames_; }
 
   void Trace(Visitor*) const override;

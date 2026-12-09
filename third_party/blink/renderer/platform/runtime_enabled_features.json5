@@ -3685,6 +3685,13 @@
       status: "stable",
     },
     {
+      // Kill switch for https://crbug.com/594466352. Forbids inserting
+      // HTMLFrameOwnerElement into user-agent shadow trees via a CHECK unless
+      // explicitly opted in with AllowInUserAgentShadowTreeScope.
+      name: "ForbidFrameOwnerInUserAgentShadowTree",
+      status: "stable",
+    },
+    {
       name: "ForceDarkRespectsColorSchemeOnly",
       status: "stable",
     },

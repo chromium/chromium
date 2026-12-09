@@ -269,6 +269,8 @@ void ImageReplacement::CreateImageReplacementShadowTree(
   // otherwise it won't get painted.
   iframe->SetInlineStyleProperty(CSSPropertyID::kIsolation, "isolate");
 
+  HTMLFrameOwnerElement::AllowInUserAgentShadowTreeScope allow_frame_owner(
+      image_element.GetDocument());
   shadow_root->AppendChild(iframe);
 }
 
