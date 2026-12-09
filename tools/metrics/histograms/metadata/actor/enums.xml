@@ -72,6 +72,7 @@ chromium-metrics-reviews@google.com.
   <int value="51" label="ActionBlockedByEnterpriseContentScan"/>
   <int value="52" label="ActionTargetCrossProfile"/>
   <int value="55" label="TabOwnedByAnotherTask"/>
+  <int value="56" label="FilePickerBlocked"/>
   <int value="100" label="NavigateInvalidUrl"/>
   <int value="101" label="NavigateFailedToStart"/>
   <int value="102" label="NavigateCommittedErrorPage"/>

@@ -173,6 +173,12 @@ enum ActionResultCode {
   // The tab is already controlled by another task (active or paused).
   kTabOwnedByAnotherTask = 55,
 
+  // The action made the page open a file chooser, e.g. by clicking an
+  // `<input type=file>`. The native file picker was suppressed, since it cannot
+  // be operated by the actor; files should be uploaded with the file upload
+  // tool instead.
+  kFilePickerBlocked = 56,
+
   // Please see the comment above about adding new values.
 
   ///////////////////////////////////////////////////////////////////////

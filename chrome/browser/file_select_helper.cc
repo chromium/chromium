@@ -701,9 +701,9 @@ void FileSelectHelper::RunFileChooser(
     content::RenderFrameHost* render_frame_host,
     scoped_refptr<content::FileSelectListener> listener,
     const FileChooserParams& params) {
-  // An actor task acting on this tab may have staged files for upload, in
-  // which case the request is answered with those files and no file picker is
-  // shown.
+  // An actor task acting on this tab may handle the chooser request (either
+  // answering it with staged files or suppressing it while controlling the
+  // tab), in which case no file picker is shown.
   if (actor::MaybeInterceptFileChooser(*render_frame_host, listener, params)) {
     return;
   }

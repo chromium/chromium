@@ -14,6 +14,7 @@
 #include "base/strings/string_number_conversions.h"
 #include "base/test/run_until.h"
 #include "base/test/scoped_feature_list.h"
+#include "base/test/test_future.h"
 #include "chrome/browser/actor/actor_task.h"
 #include "chrome/browser/actor/actor_test_util.h"
 #include "chrome/browser/actor/tools/file_picker_interceptor.h"
@@ -66,6 +67,26 @@ class NoopFileSelectListener : public content::FileSelectListener {
 
  private:
   ~NoopFileSelectListener() override = default;
+};
+
+// Records how a file chooser request was settled.
+class RecordingFileSelectListener : public content::FileSelectListener {
+ public:
+  void FileSelected(std::vector<blink::mojom::FileChooserFileInfoPtr> files,
+                    const base::FilePath& base_dir,
+                    blink::mojom::FileChooserParams::Mode mode) override {
+    selected_ = true;
+  }
+  void FileSelectionCanceled() override { canceled_ = true; }
+
+  bool selected() const { return selected_; }
+  bool canceled() const { return canceled_; }
+
+ private:
+  ~RecordingFileSelectListener() override = default;
+
+  bool selected_ = false;
+  bool canceled_ = false;
 };
 
 class ActorFileUploadToolBrowserTest : public ActorToolsTest {
@@ -350,8 +371,9 @@ IN_PROC_BROWSER_TEST_F(ActorFileUploadToolBrowserTest,
                    .ExtractInt());
 }
 
-// Choosers opened after the staged files have been consumed are not
-// intercepted a second time.
+// Choosers opened after the staged files have been consumed are not answered
+// with them a second time. Since the task still controls the tab, the chooser
+// is suppressed instead (see `kGlicActorBlockFilePicker`).
 IN_PROC_BROWSER_TEST_F(ActorFileUploadToolBrowserTest,
                        StagingIsConsumedOnlyOnce) {
   const GURL payload_url =
@@ -365,16 +387,19 @@ IN_PROC_BROWSER_TEST_F(ActorFileUploadToolBrowserTest,
   ExpectOkResult(result);
   ASSERT_FALSE(
       EvalJs(web_contents(), "files_selected").ExtractString().empty());
+  EXPECT_FALSE(FilePickerInterceptor::FromWebContents(web_contents()));
 
-  scoped_refptr<content::FileSelectListener> listener =
-      base::MakeRefCounted<NoopFileSelectListener>();
+  auto recording_listener = base::MakeRefCounted<RecordingFileSelectListener>();
+  scoped_refptr<content::FileSelectListener> listener = recording_listener;
   blink::mojom::FileChooserParams params;
   params.mode = blink::mojom::FileChooserParams::Mode::kOpen;
   // Defaults to true, which the interceptor always declines; clear it so that
   // only the consumed staging can cause the request to be declined.
   params.need_local_path = false;
-  EXPECT_FALSE(MaybeInterceptFileChooser(*main_frame(), listener, params));
-  EXPECT_TRUE(listener);
+  EXPECT_TRUE(MaybeInterceptFileChooser(*main_frame(), listener, params));
+  EXPECT_FALSE(listener);
+  EXPECT_FALSE(recording_listener->selected());
+  EXPECT_TRUE(recording_listener->canceled());
 }
 
 // Limits each downloaded file to the size of the payload.
@@ -608,6 +633,184 @@ IN_PROC_BROWSER_TEST_F(ActorFileUploadToolAnyHostBrowserTest,
   ExpectOkResult(result);
 
   EXPECT_EQ("None", EvalJs(web_contents(), kFirstFileContents));
+}
+
+// Suppresses file choosers opened while the actor controls the tab
+// (`kGlicActorBlockFilePicker` is enabled by default).
+using ActorBlockFilePickerBrowserTest = ActorFileUploadToolBrowserTest;
+
+// Clicking a file input fails the click instead of showing the native file
+// picker, and the page sees the chooser as canceled.
+IN_PROC_BROWSER_TEST_F(ActorBlockFilePickerBrowserTest,
+                       ClickOnFileInputFailsAndSuppressesPicker) {
+  ASSERT_TRUE(content::NavigateToURL(
+      web_contents(),
+      embedded_https_test_server().GetURL("example.com", kPageWithFileInput)));
+  std::optional<int> input_id =
+      content::GetDOMNodeId(*main_frame(), "input#fileinput");
+  ASSERT_TRUE(input_id);
+
+  std::unique_ptr<ToolRequest> click =
+      MakeClickRequest(*main_frame(), input_id.value());
+  ActResultFuture result;
+  actor_task().Act(ToRequestList(click), result.GetCallback());
+  ExpectErrorResult(result, mojom::ActionResultCode::kFilePickerBlocked);
+
+  EXPECT_TRUE(base::test::RunUntil([&]() {
+    return EvalJs(web_contents(), "window.cancel_fired").ExtractBool();
+  }));
+  EXPECT_EQ(0, EvalJs(web_contents(),
+                      "document.getElementById('fileinput').files.length")
+                   .ExtractInt());
+}
+
+// The chooser opened by the file upload tool is still answered with the staged
+// files rather than being suppressed.
+IN_PROC_BROWSER_TEST_F(ActorBlockFilePickerBrowserTest,
+                       FileUploadToolIsNotBlocked) {
+  const GURL payload_url =
+      embedded_https_test_server().GetURL(kCredentialedHost, kPayloadPath);
+  std::unique_ptr<ToolRequest> action =
+      NavigateAndMakeUploadRequest({payload_url});
+  ASSERT_TRUE(action);
+
+  ActResultFuture result;
+  actor_task().Act(ToRequestList(action), result.GetCallback());
+  ExpectOkResult(result);
+
+  EXPECT_EQ(kPayloadContents, EvalJs(web_contents(), kFirstFileContents));
+}
+
+// A chooser opened once the actor no longer controls the tab is left to the
+// regular file picker path.
+IN_PROC_BROWSER_TEST_F(ActorBlockFilePickerBrowserTest,
+                       DoesNotBlockWhenTaskIsNotActing) {
+  ASSERT_TRUE(content::NavigateToURL(
+      web_contents(),
+      embedded_https_test_server().GetURL("example.com", kPageWithFileInput)));
+
+  base::test::TestFuture<mojom::ActionResultPtr> add_tab_result;
+  actor_task().AddTab(active_tab()->GetHandle(), /*stop_task_on_detach=*/true,
+                      add_tab_result.GetCallback());
+  ASSERT_TRUE(IsOk(*add_tab_result.Get()));
+
+  blink::mojom::FileChooserParams params;
+  params.mode = blink::mojom::FileChooserParams::Mode::kOpen;
+
+  // Blocked while the task controls the tab.
+  auto acting_listener = base::MakeRefCounted<RecordingFileSelectListener>();
+  scoped_refptr<content::FileSelectListener> listener = acting_listener;
+  EXPECT_TRUE(MaybeInterceptFileChooser(*main_frame(), listener, params));
+  EXPECT_FALSE(listener);
+  EXPECT_TRUE(acting_listener->canceled());
+
+  // Unblocked once the user takes over (task paused).
+  actor_task().Pause(/*from_actor=*/false);
+  listener = base::MakeRefCounted<NoopFileSelectListener>();
+  EXPECT_FALSE(MaybeInterceptFileChooser(*main_frame(), listener, params));
+  EXPECT_TRUE(listener);
+}
+
+// When `FilePickerInterceptor::HandleFileChooser()` declines a chooser (e.g. a
+// `webkitdirectory` upload requiring a local path / unsupported mode),
+// `MaybeInterceptFileChooser()` falls through to `MaybeBlockFileChooser()`: the
+// chooser is canceled, the action fails with `kFilePickerBlocked`, and the
+// staged files are cleaned up.
+IN_PROC_BROWSER_TEST_F(ActorBlockFilePickerBrowserTest,
+                       DeclinedStagingFallsThroughToBlock) {
+  const GURL payload_url =
+      embedded_https_test_server().GetURL(kCredentialedHost, kPayloadPath);
+  std::unique_ptr<ToolRequest> action =
+      NavigateAndMakeUploadRequest({payload_url});
+  ASSERT_TRUE(action);
+  ASSERT_TRUE(content::ExecJs(
+      web_contents(),
+      "document.getElementById('fileinput').webkitdirectory = true;"));
+
+  ActResultFuture result;
+  actor_task().Act(ToRequestList(action), result.GetCallback());
+  ExpectErrorResult(result, mojom::ActionResultCode::kFilePickerBlocked);
+
+  EXPECT_TRUE(base::test::RunUntil([&]() {
+    return EvalJs(web_contents(), "window.cancel_fired").ExtractBool();
+  }));
+  EXPECT_FALSE(FilePickerInterceptor::FromWebContents(web_contents()));
+}
+
+// Verifies file picker blocking under the default feature configuration, where
+// `kGlicActorFileUploadTool` is disabled and `kGlicActorBlockFilePicker` is
+// enabled by default.
+class ActorBlockFilePickerWithoutUploadToolBrowserTest : public ActorToolsTest {
+ public:
+  ActorBlockFilePickerWithoutUploadToolBrowserTest() {
+    feature_list_.InitAndDisableFeature(kGlicActorFileUploadTool);
+  }
+  ~ActorBlockFilePickerWithoutUploadToolBrowserTest() override = default;
+
+  void SetUpOnMainThread() override {
+    ActorToolsTest::SetUpOnMainThread();
+    ASSERT_TRUE(embedded_https_test_server().Start());
+  }
+
+ private:
+  base::test::ScopedFeatureList feature_list_;
+};
+
+IN_PROC_BROWSER_TEST_F(ActorBlockFilePickerWithoutUploadToolBrowserTest,
+                       ClickOnFileInputFailsAndSuppressesPicker) {
+  ASSERT_TRUE(content::NavigateToURL(
+      web_contents(),
+      embedded_https_test_server().GetURL("example.com", kPageWithFileInput)));
+  std::optional<int> input_id =
+      content::GetDOMNodeId(*main_frame(), "input#fileinput");
+  ASSERT_TRUE(input_id);
+
+  std::unique_ptr<ToolRequest> click =
+      MakeClickRequest(*main_frame(), input_id.value());
+  ActResultFuture result;
+  actor_task().Act(ToRequestList(click), result.GetCallback());
+  ExpectErrorResult(result, mojom::ActionResultCode::kFilePickerBlocked);
+
+  EXPECT_TRUE(base::test::RunUntil([&]() {
+    return EvalJs(web_contents(), "window.cancel_fired").ExtractBool();
+  }));
+}
+
+// Verifies the kill switch: when `kGlicActorBlockFilePicker` is disabled,
+// choosers are not suppressed even while an actor task controls the tab.
+class ActorBlockFilePickerDisabledBrowserTest : public ActorToolsTest {
+ public:
+  ActorBlockFilePickerDisabledBrowserTest() {
+    feature_list_.InitAndDisableFeature(kGlicActorBlockFilePicker);
+  }
+  ~ActorBlockFilePickerDisabledBrowserTest() override = default;
+
+  void SetUpOnMainThread() override {
+    ActorToolsTest::SetUpOnMainThread();
+    ASSERT_TRUE(embedded_https_test_server().Start());
+  }
+
+ private:
+  base::test::ScopedFeatureList feature_list_;
+};
+
+IN_PROC_BROWSER_TEST_F(ActorBlockFilePickerDisabledBrowserTest,
+                       DoesNotBlockWhenFeatureDisabled) {
+  ASSERT_TRUE(content::NavigateToURL(
+      web_contents(),
+      embedded_https_test_server().GetURL("example.com", kPageWithFileInput)));
+
+  base::test::TestFuture<mojom::ActionResultPtr> add_tab_result;
+  actor_task().AddTab(active_tab()->GetHandle(), /*stop_task_on_detach=*/true,
+                      add_tab_result.GetCallback());
+  ASSERT_TRUE(IsOk(*add_tab_result.Get()));
+
+  scoped_refptr<content::FileSelectListener> listener =
+      base::MakeRefCounted<NoopFileSelectListener>();
+  blink::mojom::FileChooserParams params;
+  params.mode = blink::mojom::FileChooserParams::Mode::kOpen;
+  EXPECT_FALSE(MaybeInterceptFileChooser(*main_frame(), listener, params));
+  EXPECT_TRUE(listener);
 }
 
 }  // namespace

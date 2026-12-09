@@ -191,6 +191,13 @@ extern const base::FeatureParam<std::string>
 // also lets files on any other host be uploaded.
 BASE_DECLARE_FEATURE(kGlicActorFileUploadToolCredentialedHostsOnly);
 
+// Suppresses file choosers opened by a page while an actor task controls its
+// tab, e.g. because the actor clicked an `<input type=file>`, instead of
+// showing the native file picker. The action that opened the chooser fails
+// with `kFilePickerBlocked`. Choosers answered by the file upload tool are not
+// affected.
+BASE_DECLARE_FEATURE(kGlicActorBlockFilePicker);
+
 BASE_DECLARE_FEATURE(kGlicActorTransientTasks);
 extern const base::FeatureParam<bool> kGlicActorTransientTasksForceTransient;
 extern const base::FeatureParam<base::TimeDelta> kGlicActorTransientTasksDelay;

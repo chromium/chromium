@@ -12,9 +12,13 @@
 #include "base/functional/bind.h"
 #include "base/memory/ptr_util.h"
 #include "base/strings/escape.h"
+#include "chrome/browser/actor/actor_keyed_service.h"
+#include "chrome/browser/actor/actor_task.h"
+#include "chrome/browser/actor/execution_engine.h"
 #include "components/actor/core/actor_features.h"
 #include "components/actor/core/aggregated_journal.h"
 #include "components/actor/core/journal_details_builder.h"
+#include "components/actor/public/mojom/actor_types.mojom.h"
 #include "components/password_manager/core/browser/actor_login/actor_login_types.h"
 #include "content/public/browser/document_user_data.h"
 #include "content/public/browser/file_select_listener.h"
@@ -89,6 +93,66 @@ class HandedOutFiles : public content::DocumentUserData<HandedOutFiles> {
 };
 
 DOCUMENT_USER_DATA_KEY_IMPL(HandedOutFiles);
+
+// If `kGlicActorBlockFilePicker` is enabled and an actor task controls
+// `web_contents`, cancels the file chooser request instead of letting the
+// native file picker be shown, fails the action being invoked with
+// `kFilePickerBlocked`, and returns true. The native picker cannot be operated
+// by the actor, and would otherwise block the task until the user dismisses it.
+// `listener` is only consumed when this returns true.
+bool MaybeBlockFileChooser(content::WebContents& web_contents,
+                           scoped_refptr<content::FileSelectListener>& listener,
+                           const FileChooserParams& params) {
+  if (!base::FeatureList::IsEnabled(kGlicActorBlockFilePicker)) {
+    return false;
+  }
+
+  // Resolve to the outermost WebContents so non-MPArch embedded guest views
+  // inside an actor-controlled tab are also matched against the acting task.
+  content::WebContents* outermost_web_contents =
+      web_contents.GetOutermostWebContents();
+  if (!outermost_web_contents) {
+    return false;
+  }
+
+  ActorKeyedService* actor_service =
+      ActorKeyedService::Get(outermost_web_contents->GetBrowserContext());
+  if (!actor_service) {
+    return false;
+  }
+
+  // Only choosers opened while the actor controls the tab are suppressed. Once
+  // the user has taken over, e.g. the task is paused, the page's file chooser
+  // works as usual.
+  const ActorTask* task =
+      actor_service->GetActingActorTaskForWebContents(outermost_web_contents);
+  if (!task) {
+    return false;
+  }
+
+  actor_service->GetJournal().Log(
+      outermost_web_contents->GetLastCommittedURL(), task->id(),
+      "FilePickerBlocked",
+      JournalDetailsBuilder().Add("mode", params.mode).Build());
+
+  // Settle the request as if the user dismissed the picker, so the page sees a
+  // `cancel` event rather than a chooser that never resolves.
+  listener->FileSelectionCanceled();
+  listener.reset();
+
+  // Fail the action that opened the chooser, e.g. a click on an
+  // `<input type=file>`, so the model learns that it needs the file upload tool
+  // instead. This is a no-op if no tool is being invoked, e.g. the chooser was
+  // opened by a script between actions; the chooser is suppressed regardless.
+  // Note: `FileChooser::OpenFileChooser` arrives on an unassociated Mojo pipe
+  // while tool completion uses `chrome_render_frame_`. Under deferred
+  // observation in a multi-action bundle (`kActorStabilizeOncePerBundle`), the
+  // engine may already have left `State::kToolInvoke` for the triggering click
+  // when this arrives; the chooser is still suppressed in all cases.
+  task->GetExecutionEngine().FailCurrentTool(
+      mojom::ActionResultCode::kFilePickerBlocked);
+  return true;
+}
 
 }  // namespace
 
@@ -183,8 +247,8 @@ bool FilePickerInterceptor::HandleFileChooser(
     return false;
   }
 
-  // Only plain file open requests are answered. Save dialogs and directory
-  // uploads are left to the regular path.
+  // Only plain file open requests are answered with staged files; save dialogs
+  // and directory uploads are declined here.
   if (params.mode != FileChooserParams::Mode::kOpen &&
       params.mode != FileChooserParams::Mode::kOpenMultiple) {
     log_result(false, "unsupported_mode",
@@ -192,9 +256,9 @@ bool FilePickerInterceptor::HandleFileChooser(
     return false;
   }
 
-  // Staged files exist only in memory and therefore have no native path. A
-  // caller that needs one (e.g. `<input type=file webkitdirectory>`) has to go
-  // through the regular file picker.
+  // Staged files exist only in memory and therefore have no native path, so
+  // requests that need one (e.g. `<input type=file webkitdirectory>`) cannot
+  // be answered here.
   if (params.need_local_path) {
     log_result(false, "need_local_path");
     return false;
@@ -324,23 +388,22 @@ bool MaybeInterceptFileChooser(
     content::RenderFrameHost& render_frame_host,
     scoped_refptr<content::FileSelectListener>& listener,
     const FileChooserParams& params) {
-  if (!base::FeatureList::IsEnabled(kGlicActorFileUploadTool)) {
-    return false;
-  }
-
   content::WebContents* web_contents =
       content::WebContents::FromRenderFrameHost(&render_frame_host);
   if (!web_contents) {
     return false;
   }
 
-  FilePickerInterceptor* interceptor =
-      FilePickerInterceptor::FromWebContents(web_contents);
-  if (!interceptor) {
-    return false;
+  if (base::FeatureList::IsEnabled(kGlicActorFileUploadTool)) {
+    if (FilePickerInterceptor* interceptor =
+            FilePickerInterceptor::FromWebContents(web_contents);
+        interceptor &&
+        interceptor->HandleFileChooser(render_frame_host, listener, params)) {
+      return true;
+    }
   }
 
-  return interceptor->HandleFileChooser(render_frame_host, listener, params);
+  return MaybeBlockFileChooser(*web_contents, listener, params);
 }
 
 }  // namespace actor
