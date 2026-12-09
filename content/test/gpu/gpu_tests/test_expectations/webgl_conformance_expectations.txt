@@ -547,7 +547,7 @@ crbug.com/40236526 [ android android-pixel-2 no-passthrough ] conformance/render
 ## Pixel 4 ##
 
 crbug.com/1175226 [ android android-pixel-4 no-passthrough ] conformance/rendering/blending.html [ Failure ]
-
+crbug.com/594831810 [ android android-pixel-4 no-passthrough ] conformance/glsl/bugs/sampler-struct-function-arg.html [ Failure ]
 
 ## Pixel 6 ##
 

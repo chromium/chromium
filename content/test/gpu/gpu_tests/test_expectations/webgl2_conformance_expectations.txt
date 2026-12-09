@@ -794,6 +794,10 @@ crbug.com/592258106 [ android android-pixel-2 passthrough ] conformance2/glsl3/c
 ## Pixel 4 ##
 
 crbug.com/40167875 [ android android-pixel-4 angle-opengles passthrough ] conformance2/reading/read-pixels-from-fbo-test.html [ Failure ]
+crbug.com/594831810 [ android android-pixel-4 no-passthrough ] conformance/glsl/bugs/sampler-struct-function-arg.html [ Failure ]
+crbug.com/594831810 [ android android-pixel-4 no-passthrough ] deqp/functional/gles3/uniformapi/info_query.html [ Failure ]
+crbug.com/594831810 [ android android-pixel-4 no-passthrough ] deqp/functional/gles3/uniformapi/value_assigned.html [ Failure ]
+crbug.com/594831810 [ android android-pixel-4 no-passthrough ] deqp/functional/gles3/uniformapi/value_initial.html [ Failure ]
 
 crbug.com/angleproject/3684 [ android angle-opengles renderer-skia-gl qualcomm target-cpu-32 ] conformance2/renderbuffers/multisample-with-full-sample-counts.html [ Failure ]
 
