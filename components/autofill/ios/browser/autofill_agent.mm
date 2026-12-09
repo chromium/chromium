@@ -147,6 +147,47 @@ const FormFieldData* FindFocusableField(const FormData& form,
   return it != form.fields().end() && it->is_focusable() ? &*it : nullptr;
 }
 
+// Returns whether 'input' events in a field of `field_type` are reported to
+// Autofill through `AutofillDriverIOS::TextFieldValueChanged()`.
+bool ShouldReportInputEvents(
+    autofill::FormActivityParams::FieldType field_type) {
+  using enum autofill::FormActivityParams::FieldType;
+  switch (field_type) {
+    case kText:
+    case kObfuscated:
+      return true;
+    // The other text field types. Sites often use them to show a specific
+    // keyboard, e.g. "tel" for a card number.
+    case kEmail:
+    case kNumber:
+    case kSearch:
+    case kTel:
+    case kUrl:
+      return base::FeatureList::IsEnabled(
+          kAutofillSubmissionDetectionIframesIos);
+    case kUnknown:
+    case kButton:
+    case kCheckbox:
+    case kColor:
+    case kContentEditable:
+    case kDate:
+    case kDateTimeLocal:
+    case kFile:
+    case kHidden:
+    case kImage:
+    case kMonth:
+    case kRadio:
+    case kRange:
+    case kReset:
+    case kSelectOne:
+    case kSubmit:
+    case kTime:
+    case kWeek:
+      return false;
+  }
+  NOTREACHED();
+}
+
 autofill::AutofillSuggestionTriggerSource GetSuggestionTriggerSource(
     ActivityType type,
     const FormFieldData& field) {
@@ -833,12 +874,11 @@ bool HasGuid(const Suggestion::Payload& payload) {
     return;
   }
 
-  // We are only interested in 'input' events in order to notify the autofill
-  // manager for metrics purposes.
+  // Only 'input' events in some field types are reported, for metrics and to
+  // track the last form that the user edited, which form submission detection
+  // relies on.
   if (params.type != ActivityType::kInput ||
-      (params.field_type != autofill::FormActivityParams::FieldType::kText &&
-       params.field_type !=
-           autofill::FormActivityParams::FieldType::kObfuscated)) {
+      !ShouldReportInputEvents(params.field_type)) {
     return;
   }
 

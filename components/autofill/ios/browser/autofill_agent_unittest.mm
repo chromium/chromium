@@ -4,12 +4,14 @@
 
 #import "components/autofill/ios/browser/autofill_agent.h"
 
+#import <cstdint>
 #import <optional>
 #import <string>
 #import <string_view>
 #import <variant>
 
 #import "base/apple/bundle_locations.h"
+#import "base/check_deref.h"
 #import "base/functional/callback_helpers.h"
 #import "base/json/json_writer.h"
 #import "base/memory/raw_ptr.h"
@@ -19,12 +21,14 @@
 #import "base/strings/string_number_conversions.h"
 #import "base/strings/sys_string_conversions.h"
 #import "base/strings/utf_string_conversions.h"
+#import "base/test/gmock_callback_support.h"
 #import "base/test/gtest_util.h"
 #import "base/test/ios/wait_util.h"
 #import "base/test/metrics/histogram_tester.h"
 #import "base/test/scoped_feature_list.h"
 #import "base/test/test_future.h"
 #import "base/test/test_timeouts.h"
+#import "base/time/time.h"
 #import "base/values.h"
 #import "components/autofill/core/browser/autofill_field.h"
 #import "components/autofill/core/browser/data_model/payments/credit_card.h"
@@ -54,7 +58,9 @@
 #import "components/autofill/ios/browser/test_autofill_manager_injector.h"
 #import "components/autofill/ios/common/features.h"
 #import "components/autofill/ios/common/field_data_manager_factory_ios.h"
+#import "components/autofill/ios/form_util/form_activity_params.h"
 #import "components/autofill/ios/form_util/form_handlers_java_script_feature.h"
+#import "components/autofill/ios/form_util/test_form_activity_tab_helper.h"
 #import "components/feature_engagement/public/feature_constants.h"
 #import "components/prefs/pref_service.h"
 #import "ios/web/public/test/fakes/fake_browser_state.h"
@@ -84,6 +90,7 @@ using autofill::FormRendererId;
 using autofill::Section;
 using autofill::SuggestionType;
 using ActivityType = autofill::FormActivityParams::ActivityType;
+using FieldType = autofill::FormActivityParams::FieldType;
 using base::test::ios::WaitUntilConditionOrTimeout;
 
 namespace {
@@ -106,6 +113,13 @@ class MockAutofillManager : public autofill::BrowserAutofillManager {
        std::optional<autofill::PasswordSuggestionRequest> password_request,
        autofill::AutofillManager::RendererEventPassKey pass_key),
       (override));
+  MOCK_METHOD(void,
+              OnTextFieldValueChanged,
+              (const autofill::FormData& form,
+               const autofill::FieldGlobalId& field_id,
+               base::TimeTicks timestamp,
+               autofill::AutofillManager::RendererEventPassKey pass_key),
+              (override));
 };
 
 constexpr char kTestFrameId[] = "11111111111111111111111111111111";
@@ -119,6 +133,9 @@ constexpr char kExtractFormsFunction[] = "autofill.extractForms";
 // Payload returned by `kExtractFormsFunction` that isn't valid JSON, which
 // makes form extraction yield `std::nullopt`.
 constexpr char kInvalidExtractedFormsJson[] = "not json";
+// Renderer ID of the field of the form described by
+// `ExtractedFormWithFieldJson()`.
+constexpr uint32_t kTestFieldRendererId = 2;
 
 // Returns the JSON payload `kExtractFormsFunction` returns when the main frame
 // contains `form_count` field-less forms, all named `kTestFormName`.
@@ -134,6 +151,38 @@ std::string ExtractedFormsJson(size_t form_count) {
     forms.Append(std::move(form));
   }
   return base::WriteJson(forms).value_or("");
+}
+
+// Returns the JSON payload `kExtractFormsFunction` returns when the main frame
+// contains a single form named `kTestFormName`, with a single focusable field
+// of `form_control_type` whose renderer ID is `kTestFieldRendererId`.
+std::string ExtractedFormWithFieldJson(std::string_view form_control_type) {
+  base::DictValue field;
+  field.Set("name", "field");
+  field.Set("renderer_id", base::NumberToString(kTestFieldRendererId));
+  field.Set("form_control_type", form_control_type);
+  field.Set("is_focusable", true);
+  base::DictValue form;
+  form.Set("name", kTestFormName);
+  form.Set("origin", kTestFrameOrigin);
+  form.Set("host_frame", kTestFrameId);
+  form.Set("renderer_id", "1");
+  form.Set("fields", base::ListValue().Append(std::move(field)));
+  return base::WriteJson(base::ListValue().Append(std::move(form)))
+      .value_or("");
+}
+
+// The type of a field in a form activity, and the control type that form
+// extraction reports for this field.
+struct FieldTypeTestParam {
+  FieldType field_type;
+  std::string_view form_control_type;
+};
+
+// Names each test after the control type of its field, e.g. "tel".
+std::string FieldTypeTestParamName(
+    const testing::TestParamInfo<FieldTypeTestParam>& info) {
+  return std::string(info.param.form_control_type);
 }
 
 // Returns the minimal FormData content for testing filling.
@@ -2757,3 +2806,166 @@ TEST_F(AutofillAgentTest,
   EXPECT_TRUE([autofill_agent_ isLastQueriedField:queried_field]);
   EXPECT_FALSE(completion_called);
 }
+
+// Test fixture for the form activity that `AutofillAgent` reports to
+// `BrowserAutofillManager`.
+class AutofillAgentFormActivityTest : public AutofillAgentTest {
+ public:
+  void SetUp() override {
+    AutofillAgentTest::SetUp();
+    // The injector needs the `AutofillClientIOS` and the main frame, which
+    // `AutofillAgentTest::SetUp()` creates.
+    injector_.emplace(&fake_web_state_);
+    // `AutofillAgent` ignores form activity in frames that it hasn't processed.
+    main_frame_driver().set_processed(true);
+  }
+
+  AutofillDriverIOS& main_frame_driver() {
+    return CHECK_DEREF(AutofillDriverIOS::FromWebStateAndWebFrame(
+        &fake_web_state_, fake_main_frame_));
+  }
+
+  MockAutofillManager& main_frame_manager() {
+    return CHECK_DEREF(injector_->GetForMainFrame());
+  }
+
+  // Returns the global ID of the field described by
+  // `ExtractedFormWithFieldJson()`.
+  autofill::FieldGlobalId field_id() {
+    return {main_frame_driver().GetFrameToken(),
+            FieldRendererId(kTestFieldRendererId)};
+  }
+
+  // Registers a form activity of `type` in the main frame, in the field of
+  // `field_type` described by `ExtractedFormWithFieldJson(form_control_type)`,
+  // which form extraction in the main frame then returns.
+  void RegisterFormActivity(ActivityType type,
+                            FieldType field_type,
+                            std::string_view form_control_type) {
+    extracted_forms_ =
+        base::Value(ExtractedFormWithFieldJson(form_control_type));
+    fake_main_frame_->AddJsResultForFunctionCall(&extracted_forms_,
+                                                 kExtractFormsFunction);
+
+    autofill::FormActivityParams params;
+    params.frame_id = kTestFrameId;
+    params.form_name = kTestFormName;
+    params.form_renderer_id = FormRendererId(1);
+    params.field_identifier = "field";
+    params.field_renderer_id = FieldRendererId(kTestFieldRendererId);
+    params.field_type = field_type;
+    params.type = type;
+    params.has_user_gesture = true;
+    autofill::TestFormActivityTabHelper(&fake_web_state_)
+        .FormActivityRegistered(fake_main_frame_, params);
+  }
+
+ private:
+  // Result of form extraction in the main frame, which `FakeWebFrame` points
+  // to.
+  base::Value extracted_forms_;
+  std::optional<autofill::TestAutofillManagerInjectorIOS<
+      testing::NiceMock<MockAutofillManager>>>
+      injector_;
+};
+
+// Tests that 'change' events in text fields are not reported to
+// `BrowserAutofillManager`, which already got the 'input' events before them.
+TEST_F(AutofillAgentFormActivityTest, ChangeInTextFieldNotReported) {
+  base::test::ScopedFeatureList feature_list(
+      kAutofillSubmissionDetectionIframesIos);
+  EXPECT_CALL(main_frame_manager(), OnTextFieldValueChanged).Times(0);
+
+  RegisterFormActivity(ActivityType::kChange, FieldType::kText, "text");
+  web::test::WaitForBackgroundTasks();
+}
+
+// Tests that 'input' events in fields that aren't text fields, such as date
+// fields, are not reported to `BrowserAutofillManager`.
+TEST_F(AutofillAgentFormActivityTest, InputInDateFieldNotReported) {
+  base::test::ScopedFeatureList feature_list(
+      kAutofillSubmissionDetectionIframesIos);
+  EXPECT_CALL(main_frame_manager(), OnTextFieldValueChanged).Times(0);
+
+  RegisterFormActivity(ActivityType::kInput, FieldType::kDate, "date");
+  web::test::WaitForBackgroundTasks();
+}
+
+// Test fixture for 'input' events in "text" and "password" fields.
+class AutofillAgentTextFieldInputTest
+    : public AutofillAgentFormActivityTest,
+      public testing::WithParamInterface<FieldTypeTestParam> {};
+
+// Tests that 'input' events in "text" and "password" fields are reported to
+// `BrowserAutofillManager`, even if `kAutofillSubmissionDetectionIframesIos` is
+// disabled.
+TEST_P(AutofillAgentTextFieldInputTest, ReportedWithFeatureDisabled) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndDisableFeature(kAutofillSubmissionDetectionIframesIos);
+  base::test::TestFuture<void> text_field_value_changed;
+  EXPECT_CALL(
+      main_frame_manager(),
+      OnTextFieldValueChanged(testing::_, field_id(), testing::_, testing::_))
+      .WillOnce(
+          base::test::RunOnceClosure(text_field_value_changed.GetCallback()));
+
+  RegisterFormActivity(ActivityType::kInput, GetParam().field_type,
+                       GetParam().form_control_type);
+
+  EXPECT_TRUE(text_field_value_changed.Wait());
+}
+
+INSTANTIATE_TEST_SUITE_P(
+    All,
+    AutofillAgentTextFieldInputTest,
+    testing::Values(FieldTypeTestParam{FieldType::kText, "text"},
+                    FieldTypeTestParam{FieldType::kObfuscated, "password"}),
+    FieldTypeTestParamName);
+
+// Test fixture for 'input' events in text fields other than "text" and
+// "password" fields.
+class AutofillAgentOtherTextFieldInputTest
+    : public AutofillAgentFormActivityTest,
+      public testing::WithParamInterface<FieldTypeTestParam> {};
+
+// Tests that 'input' events in tel, number, email, search and url fields are
+// reported to `BrowserAutofillManager` if
+// `kAutofillSubmissionDetectionIframesIos` is enabled.
+TEST_P(AutofillAgentOtherTextFieldInputTest, ReportedWithFeatureEnabled) {
+  base::test::ScopedFeatureList feature_list(
+      kAutofillSubmissionDetectionIframesIos);
+  base::test::TestFuture<void> text_field_value_changed;
+  EXPECT_CALL(
+      main_frame_manager(),
+      OnTextFieldValueChanged(testing::_, field_id(), testing::_, testing::_))
+      .WillOnce(
+          base::test::RunOnceClosure(text_field_value_changed.GetCallback()));
+
+  RegisterFormActivity(ActivityType::kInput, GetParam().field_type,
+                       GetParam().form_control_type);
+
+  EXPECT_TRUE(text_field_value_changed.Wait());
+}
+
+// Tests that 'input' events in tel, number, email, search and url fields are
+// not reported to `BrowserAutofillManager` if
+// `kAutofillSubmissionDetectionIframesIos` is disabled.
+TEST_P(AutofillAgentOtherTextFieldInputTest, NotReportedWithFeatureDisabled) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndDisableFeature(kAutofillSubmissionDetectionIframesIos);
+  EXPECT_CALL(main_frame_manager(), OnTextFieldValueChanged).Times(0);
+
+  RegisterFormActivity(ActivityType::kInput, GetParam().field_type,
+                       GetParam().form_control_type);
+  web::test::WaitForBackgroundTasks();
+}
+
+INSTANTIATE_TEST_SUITE_P(
+    All,
+    AutofillAgentOtherTextFieldInputTest,
+    testing::Values(FieldTypeTestParam{FieldType::kEmail, "email"},
+                    FieldTypeTestParam{FieldType::kNumber, "number"},
+                    FieldTypeTestParam{FieldType::kSearch, "search"},
+                    FieldTypeTestParam{FieldType::kTel, "tel"},
+                    FieldTypeTestParam{FieldType::kUrl, "url"}),
+    FieldTypeTestParamName);
