@@ -445,9 +445,6 @@ if (enable_dice_support || is_chromeos) {
       "//chrome/browser/profiles:profile",
       "//chrome/browser/profiles/batch_upload",
       "//chrome/browser/resources/signin/batch_upload:resources",
-      "//chrome/browser/ui/browser_window",
-      "//chrome/browser/ui/tabs:tab_model",
-      "//chrome/browser/ui/tabs:tab_strip",
       "//chrome/browser/ui/webui:favicon_source",
       "//chrome/browser/ui/webui:plural_string_handler",
       "//chrome/common",
@@ -600,8 +597,19 @@ if (!is_chromeos) {
     ]
 
     if (enable_dice_support) {
+      sources += [ "batch_upload_ui_browsertest.cc" ]
       deps += [
+        ":batch_upload",
+        "//chrome/browser/ui/browser_window",
+        "//chrome/browser/ui/tabs:tab_model",
+        "//chrome/browser/ui/tabs:tab_strip",
         "//chrome/browser/ui/webui/signin/signout_confirmation:browser_tests",
+        "//chrome/common",
+        "//chrome/test/base:in_process_browser_test",
+        "//chrome/test/base:ui_test_utils",
+        "//content/public/browser",
+        "//ui/base",
+        "//url",
       ]
     }
   }

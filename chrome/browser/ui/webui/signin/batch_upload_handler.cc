@@ -8,8 +8,9 @@
 #include <iterator>
 #include <variant>
 
+#include "base/check_deref.h"
 #include "base/strings/to_string.h"
-#include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
+#include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/ui/webui/signin/batch_upload/batch_upload.mojom.h"
 #include "chrome/browser/ui/webui/signin/signin_utils.h"
 #include "chrome/grit/generated_resources.h"
@@ -25,7 +26,6 @@
 #if BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN)
 #include "chrome/browser/device_reauth/chrome_device_authenticator_factory.h"
 #include "components/device_reauth/device_authenticator.h"
-#include "components/tabs/public/tab_interface.h"
 #endif
 
 namespace {
@@ -126,12 +126,12 @@ BatchUploadHandler::BatchUploadHandler(
     mojo::PendingReceiver<batch_upload::mojom::PageHandler> receiver,
     mojo::PendingRemote<batch_upload::mojom::Page> page,
     const AccountInfo& account_info,
-    BrowserWindowInterface* browser,
+    Profile* profile,
     std::vector<syncer::LocalDataDescription> local_data_description_list,
     base::RepeatingCallback<void(int)> update_view_height_callback,
     base::RepeatingCallback<void(bool)> allow_web_view_input_callback,
     BatchUploadSelectedDataTypeItemsCallback completion_callback)
-    : browser_(*browser),
+    : profile_(CHECK_DEREF(profile)),
       local_data_description_list_(std::move(local_data_description_list)),
       update_view_height_callback_(update_view_height_callback),
       allow_web_view_input_callback_(allow_web_view_input_callback),
@@ -202,11 +202,7 @@ void BatchUploadHandler::SaveToAccount(
         device_reauth::DeviceAuthSource::kSettingsBatchUpload);
 
     device_authenticator_ = ChromeDeviceAuthenticatorFactory::GetForProfile(
-        browser_->GetProfile(),
-        browser_->GetActiveTabInterface()
-            ->GetContents()
-            ->GetTopLevelNativeWindow(),
-        params);
+        &profile_.get(), params);
 
     // Show authentication before proceeding with the save to account.
     device_authenticator_->AuthenticateWithMessage(

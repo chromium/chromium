@@ -8,6 +8,7 @@
 #include <string>
 
 #include "base/functional/callback.h"
+#include "base/memory/raw_ref.h"
 #include "base/types/id_type.h"
 #include "chrome/browser/profiles/batch_upload/batch_upload_delegate.h"
 #include "chrome/browser/ui/webui/signin/batch_upload/batch_upload.mojom.h"
@@ -16,8 +17,7 @@
 #include "mojo/public/cpp/bindings/remote.h"
 
 class AccountInfo;
-
-class BrowserWindowInterface;
+class Profile;
 
 #if BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN)
 namespace device_reauth {
@@ -29,12 +29,13 @@ class DeviceAuthenticator;
 class BatchUploadHandler : public batch_upload::mojom::PageHandler {
  public:
   // Initializes the handler with the mojo handlers and the needed information
-  // to be displayed as well as callbacks to the main native view.
+  // to be displayed as well as callbacks to the main native view. `profile`
+  // must be non-null and outlive this handler.
   BatchUploadHandler(
       mojo::PendingReceiver<batch_upload::mojom::PageHandler> receiver,
       mojo::PendingRemote<batch_upload::mojom::Page> page,
       const AccountInfo& account_info,
-      BrowserWindowInterface* browser,
+      Profile* profile,
       std::vector<syncer::LocalDataDescription> local_data_description_list,
       base::RepeatingCallback<void(int)> update_view_height_callback,
       base::RepeatingCallback<void(bool)> allow_web_view_input_callback,
@@ -75,7 +76,8 @@ class BatchUploadHandler : public batch_upload::mojom::PageHandler {
                std::vector<syncer::LocalDataItemModel::DataId>> ids_to_move,
       bool allowed);
 
-  raw_ref<BrowserWindowInterface> browser_;
+  // Guaranteed to outlive this handler via WebContents/WebUI ownership.
+  const raw_ref<Profile> profile_;
   std::vector<syncer::LocalDataDescription> local_data_description_list_;
   base::RepeatingCallback<void(int)> update_view_height_callback_;
   base::RepeatingCallback<void(bool)> allow_web_view_input_callback_;

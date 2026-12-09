@@ -175,7 +175,7 @@ BatchUploadDialogView::BatchUploadDialogView(
   CHECK(web_ui);
   // Initializes the UI that will initialize the handler when ready.
   web_ui->Initialize(
-      primary_account_info_, &browser, std::move(local_data_description_list),
+      primary_account_info_, std::move(local_data_description_list),
       base::BindRepeating(&BatchUploadDialogView::SetHeightAndShowWidget,
                           base::Unretained(this)),
       base::BindRepeating(&BatchUploadDialogView::AllowWebViewInput,
