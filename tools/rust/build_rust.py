@@ -128,7 +128,16 @@ EXCLUDED_TESTS_WINDOWS = [
     # Temporarily disabled due to https://crbug.com/400524229
     os.path.join('tests', 'ui', 'process', 'win-command-child-path.rs'),
 ]
-EXCLUDED_TESTS_MAC = []
+EXCLUDED_TESTS_MAC = [
+    # Not maintained upstream: see crbug.com/594751054
+    os.path.join(
+        'tests',
+        'ui',
+        'abi',
+        'numbers-arithmetic',
+        'x86-64-sysv64-arg-ext.rs',
+    ),
+]
 EXCLUDED_TESTS_MAC_ARM64 = [
     # Temporarily disabled due to https://crbug.com/507812580
     os.path.join(
