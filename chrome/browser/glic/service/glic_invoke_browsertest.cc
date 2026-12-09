@@ -3604,10 +3604,10 @@ IN_PROC_BROWSER_TEST_F(GlicInvokeNativeFreAndroidBrowserTest,
   coordinator().Invoke(std::move(options));
 
   EXPECT_TRUE(success_future.Wait());
-  histogram_tester.ExpectUniqueSample("Glic.Fre.Android.SelectionOutcome",
+  histogram_tester.ExpectUniqueSample("Glic.Fre.Android.SelectionOutcome2",
                                       NativeFreSelectionOutcome::kNative, 1);
   histogram_tester.ExpectUniqueSample(
-      "Glic.Consumer.Fre.Android.SelectionOutcome",
+      "Glic.Consumer.Fre.Android.SelectionOutcome2",
       NativeFreSelectionOutcome::kNative, 1);
   GlicInstanceImpl* instance = GetInstanceForTab(tab);
   ASSERT_TRUE(instance);
@@ -3634,7 +3634,7 @@ IN_PROC_BROWSER_TEST_F(GlicInvokeNativeFreAndroidBrowserTest,
   coordinator().Invoke(std::move(options));
 
   EXPECT_TRUE(success_future.Wait());
-  histogram_tester.ExpectTotalCount("Glic.Fre.Android.SelectionOutcome", 0);
+  histogram_tester.ExpectTotalCount("Glic.Fre.Android.SelectionOutcome2", 0);
 }
 
 IN_PROC_BROWSER_TEST_F(GlicInvokeNativeFreAndroidBrowserTest,
@@ -3654,7 +3654,7 @@ IN_PROC_BROWSER_TEST_F(GlicInvokeNativeFreAndroidBrowserTest,
 
   EXPECT_TRUE(success_future.Wait());
   histogram_tester.ExpectUniqueSample(
-      "Glic.Fre.Android.SelectionOutcome",
+      "Glic.Fre.Android.SelectionOutcome2",
       NativeFreSelectionOutcome::kWebFreOverride, 1);
   GlicInstanceImpl* instance = GetInstanceForTab(tab);
   ASSERT_TRUE(instance);
@@ -3684,7 +3684,7 @@ IN_PROC_BROWSER_TEST_F(GlicInvokeNativeFreAndroidBrowserTest,
 
   EXPECT_TRUE(success_future.Wait());
   histogram_tester.ExpectUniqueSample(
-      "Glic.Fre.Android.SelectionOutcome",
+      "Glic.Fre.Android.SelectionOutcome2",
       NativeFreSelectionOutcome::kWebSpecialCase, 1);
   GlicInstanceImpl* instance = GetInstanceForTab(tab);
   ASSERT_TRUE(instance);
@@ -3717,7 +3717,7 @@ IN_PROC_BROWSER_TEST_F(
   coordinator().Invoke(std::move(options1));
 
   histogram_tester.ExpectUniqueSample(
-      "Glic.Fre.Android.SelectionOutcome",
+      "Glic.Fre.Android.SelectionOutcome2",
       NativeFreSelectionOutcome::kWebSpecialCase, 1);
   EXPECT_FALSE(base::FieldTrialList::IsTrialActive(trial->trial_name()));
 
@@ -3729,7 +3729,7 @@ IN_PROC_BROWSER_TEST_F(
 
   EXPECT_EQ(error_future2.Get(), GlicInvokeError::kInvokeInProgress);
   histogram_tester.ExpectUniqueSample(
-      "Glic.Fre.Android.SelectionOutcome",
+      "Glic.Fre.Android.SelectionOutcome2",
       NativeFreSelectionOutcome::kWebSpecialCase, 1);
   EXPECT_FALSE(base::FieldTrialList::IsTrialActive(trial->trial_name()));
 

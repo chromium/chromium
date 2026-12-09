@@ -174,10 +174,18 @@ NativeFreSelectionOutcome GetNativeFreSelectionOutcome(
   if (HasSpecialCaseWebFre(options)) {
     return NativeFreSelectionOutcome::kWebSpecialCase;
   }
-  if (!GlicEnabling::IsProfileEligibleForNativeFre(profile)) {
-    return NativeFreSelectionOutcome::kWebIneligibleOrDisabled;
+  switch (GlicEnabling::GetNativeFreProfileEligibility(profile)) {
+    case GlicEnabling::NativeFreProfileEligibility::kEligible:
+      return NativeFreSelectionOutcome::kNative;
+    case GlicEnabling::NativeFreProfileEligibility::kSignedOut:
+      return NativeFreSelectionOutcome::kWebSignedOut;
+    case GlicEnabling::NativeFreProfileEligibility::kSignInError:
+      return NativeFreSelectionOutcome::kWebSignInError;
+    case GlicEnabling::NativeFreProfileEligibility::kNotReadyOther:
+      return NativeFreSelectionOutcome::kWebNotReadyOther;
+    case GlicEnabling::NativeFreProfileEligibility::kIneligibleOrDisabled:
+      return NativeFreSelectionOutcome::kWebIneligibleOrDisabled;
   }
-  return NativeFreSelectionOutcome::kNative;
 }
 
 void MaybePopulateSelectedTabsToPin(

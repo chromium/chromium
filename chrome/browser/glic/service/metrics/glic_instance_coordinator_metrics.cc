@@ -125,7 +125,7 @@ void GlicInstanceCoordinatorMetrics::RecordNativeFreSelectionOutcome(
   if (outcome == NativeFreSelectionOutcome::kAlreadyConsented) {
     return;
   }
-  GetMetricReporter().RecordEnumeration("Fre.Android.SelectionOutcome",
+  GetMetricReporter().RecordEnumeration("Fre.Android.SelectionOutcome2",
                                         outcome);
 #endif  // BUILDFLAG(IS_ANDROID)
 }

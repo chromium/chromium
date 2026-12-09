@@ -307,6 +307,20 @@ class GlicEnabling final : public signin::IdentityManager::Observer,
   // available only to adult users.
   static bool CanUseAdultFeatures(const AccountCapabilities& capabilities);
 
+  // Profile-level eligibility outcome for the Android native FRE.
+  enum class NativeFreProfileEligibility {
+    kEligible,
+    kSignedOut,
+    kSignInError,
+    kNotReadyOther,
+    kIneligibleOrDisabled,
+  };
+
+  // Returns whether `profile` is eligible for the Android native FRE, or the
+  // reason it is not eligible.
+  static NativeFreProfileEligibility GetNativeFreProfileEligibility(
+      Profile* profile);
+
   // Returns whether `profile` is eligible for the Android native FRE.
   static bool IsProfileEligibleForNativeFre(Profile* profile);
 

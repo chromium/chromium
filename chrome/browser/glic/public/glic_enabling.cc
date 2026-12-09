@@ -1224,16 +1224,12 @@ bool GlicEnabling::IsReadyForProfile(Profile* profile) {
          GetProfileReadyState(profile) == mojom::ProfileReadyState::kReady;
 }
 
-// static
-mojom::ProfileReadyState GlicEnabling::GetProfileReadyState(Profile* profile) {
+namespace {
+
+mojom::ProfileReadyState GetProfileReadyStateFromEnablement(
+    const GlicEnabling::ProfileEnablement& enablement) {
   // The order of these checks is important. Higher priority states (like admin
   // disablement or sign-in requirements) should be returned first.
-  auto* command_line = base::CommandLine::ForCurrentProcess();
-  if (command_line->HasSwitch(::switches::kGlicAutomation)) {
-    return mojom::ProfileReadyState::kReady;
-  }
-
-  const ProfileEnablement enablement = EnablementForProfile(profile);
   if (enablement.DisallowedByAdmin()) {
     return mojom::ProfileReadyState::kDisabledByAdmin;
   }
@@ -1279,6 +1275,18 @@ mojom::ProfileReadyState GlicEnabling::GetProfileReadyState(Profile* profile) {
   }
 
   return mojom::ProfileReadyState::kReady;
+}
+
+}  // namespace
+
+// static
+mojom::ProfileReadyState GlicEnabling::GetProfileReadyState(Profile* profile) {
+  auto* command_line = base::CommandLine::ForCurrentProcess();
+  if (command_line->HasSwitch(::switches::kGlicAutomation)) {
+    return mojom::ProfileReadyState::kReady;
+  }
+
+  return GetProfileReadyStateFromEnablement(EnablementForProfile(profile));
 }
 
 // static
@@ -1796,17 +1804,33 @@ bool GlicEnabling::CanUseAdultFeatures(
 }
 
 // static
-bool GlicEnabling::IsProfileEligibleForNativeFre(Profile* profile) {
+GlicEnabling::NativeFreProfileEligibility
+GlicEnabling::GetNativeFreProfileEligibility(Profile* profile) {
 #if !BUILDFLAG(IS_ANDROID)
-  return false;
+  return NativeFreProfileEligibility::kIneligibleOrDisabled;
 #else
-  if (!profile || !profile->IsRegularProfile() || !IsReadyForProfile(profile)) {
-    return false;
+  if (!profile || !profile->IsRegularProfile()) {
+    return NativeFreProfileEligibility::kIneligibleOrDisabled;
+  }
+
+  if (!base::CommandLine::ForCurrentProcess()->HasSwitch(
+          ::switches::kGlicAutomation)) {
+    const ProfileEnablement enablement = EnablementForProfile(profile);
+    const mojom::ProfileReadyState ready_state =
+        GetProfileReadyStateFromEnablement(enablement);
+    if (ready_state == mojom::ProfileReadyState::kSignInRequired) {
+      return enablement.primary_account_needs_signed_in
+                 ? NativeFreProfileEligibility::kSignedOut
+                 : NativeFreProfileEligibility::kSignInError;
+    }
+    if (ready_state != mojom::ProfileReadyState::kReady) {
+      return NativeFreProfileEligibility::kNotReadyOther;
+    }
   }
 
   // Exclude Gemini Enterprise (GEiC); Workspace accounts on Glic stay eligible.
   if (!GetGlicProviderSpec(profile).RequiresGeminiAccountEligibility()) {
-    return false;
+    return NativeFreProfileEligibility::kIneligibleOrDisabled;
   }
 
   if (!base::CommandLine::ForCurrentProcess()->HasSwitch(
@@ -1814,7 +1838,7 @@ bool GlicEnabling::IsProfileEligibleForNativeFre(Profile* profile) {
     signin::IdentityManager* identity_manager =
         IdentityManagerFactory::GetForProfile(profile);
     if (!identity_manager) {
-      return false;
+      return NativeFreProfileEligibility::kIneligibleOrDisabled;
     }
     AccountInfo primary_account =
         identity_manager->FindExtendedAccountInfoByAccountId(
@@ -1823,13 +1847,20 @@ bool GlicEnabling::IsProfileEligibleForNativeFre(Profile* profile) {
     // 18+ only. kReady is not enough: in minor-enabled countries, minors are
     // Glic-capable via can_use_gemini_in_chrome.
     if (!CanUseAdultFeatures(primary_account.GetAccountCapabilities())) {
-      return false;
+      return NativeFreProfileEligibility::kIneligibleOrDisabled;
     }
   }
 
   // Query last: this activates the Finch study.
-  return base::FeatureList::IsEnabled(features::kGlicNativeFreAndroid);
+  return base::FeatureList::IsEnabled(features::kGlicNativeFreAndroid)
+             ? NativeFreProfileEligibility::kEligible
+             : NativeFreProfileEligibility::kIneligibleOrDisabled;
 #endif  // !BUILDFLAG(IS_ANDROID)
+}
+
+bool GlicEnabling::IsProfileEligibleForNativeFre(Profile* profile) {
+  return GetNativeFreProfileEligibility(profile) ==
+         NativeFreProfileEligibility::kEligible;
 }
 
 syncer::DeviceInfo::GlicExperimentalTriggeringState

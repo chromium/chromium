@@ -1007,11 +1007,27 @@ chromium-metrics-reviews@google.com.
   <int value="1" label="Web (explicit FRE override)"/>
   <int value="2" label="Web (special-case web FRE)"/>
   <int value="3" label="Web (profile ineligible, or feature off)">
-    The profile is not eligible for the native FRE, or GlicNativeFreAndroid is
-    off. In the control group, this bucket has the invocations that the enabled
-    group records as Native. Ineligible profiles do not query the feature.
+    The profile is not eligible for the native FRE (non-regular profile, Gemini
+    Enterprise / minor exclusions), or GlicNativeFreAndroid is off. Starting in
+    M161 (SelectionOutcome2), not-ready regular profiles report to buckets 5-7
+    instead. In the control group, this bucket has the invocations that the
+    enabled group records as Native. Ineligible profiles do not query the
+    feature.
   </int>
   <int value="4" label="Already consented (not recorded)"/>
+  <int value="5" label="Web (signed out)">
+    Regular profile is not ready because the user is signed out (and not
+    disallowed by admin policy).
+  </int>
+  <int value="6" label="Web (sign-in error)">
+    Regular profile is not ready because of a persistent sign-in / refresh-token
+    error (and not disallowed by admin policy).
+  </int>
+  <int value="7" label="Web (profile not ready, other)">
+    Regular profile is not ready for another reason, including admin-disabled
+    policy (which takes precedence over signed-out and sign-in error states) or
+    unverified/ineligible account capabilities.
+  </int>
 </enum>
 
 <!-- LINT.ThenChange(//chrome/browser/glic/service/glic_invoke_preparation.h:GlicNativeFreSelection) -->

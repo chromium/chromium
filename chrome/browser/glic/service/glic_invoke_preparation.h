@@ -50,7 +50,10 @@ enum class NativeFreSelectionOutcome {
   kWebSpecialCase = 2,
   kWebIneligibleOrDisabled = 3,
   kAlreadyConsented = 4,
-  kMaxValue = kAlreadyConsented,
+  kWebSignedOut = 5,
+  kWebSignInError = 6,
+  kWebNotReadyOther = 7,
+  kMaxValue = kWebNotReadyOther,
 };
 // LINT.ThenChange(//tools/metrics/histograms/metadata/glic/enums.xml:GlicNativeFreSelection)
 

@@ -5,16 +5,21 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <utility>
 
 #include "base/android/android_info.h"
 #include "base/command_line.h"
+#include "base/feature_list.h"
 #include "base/memory/raw_ptr.h"
 #include "base/metrics/field_trial.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/test/scoped_command_line.h"
 #include "base/test/scoped_feature_list.h"
+#include "chrome/browser/glic/host/glic.mojom.h"
 #include "chrome/browser/glic/public/features.h"
 #include "chrome/browser/glic/public/glic_enabling.h"
+#include "chrome/browser/glic/public/glic_invoke_options.h"
+#include "chrome/browser/glic/service/glic_invoke_preparation.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/profiles/profile_attributes_entry.h"
 #include "chrome/browser/profiles/profile_attributes_storage.h"
@@ -26,11 +31,14 @@
 #include "chrome/test/base/testing_browser_process.h"
 #include "chrome/test/base/testing_profile.h"
 #include "chrome/test/base/testing_profile_manager.h"
+#include "components/optimization_guide/core/feature_registry/feature_registration.h"
+#include "components/prefs/pref_service.h"
 #include "components/signin/public/identity_manager/account_capabilities_test_mutator.h"
 #include "components/signin/public/identity_manager/identity_test_environment.h"
 #include "components/signin/public/identity_manager/identity_test_utils.h"
 #include "content/public/common/content_switches.h"
 #include "content/public/test/browser_task_environment.h"
+#include "google_apis/gaia/google_service_auth_error.h"
 #include "testing/gtest/include/gtest/gtest.h"
 
 namespace glic {
@@ -206,6 +214,91 @@ TEST_F(GlicEnablingNativeFreTest, GlicDevBypassesAdultCheck) {
   scoped_command_line.GetProcessCommandLine()->AppendSwitch(
       ::switches::kGlicDev);
   EXPECT_TRUE(GlicEnabling::IsProfileEligibleForNativeFre(profile()));
+}
+
+TEST_F(GlicEnablingNativeFreTest, SelectionOutcomeSplitsNotReadyReasons) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitWithFeaturesAndParameters(
+      {{features::kGlicNativeFreAndroid, {}}},
+      {features::kGlicMessageFirstFre, features::kGlicActionFirstFRE});
+  base::FieldTrial* trial =
+      base::FeatureList::GetFieldTrial(features::kGlicNativeFreAndroid);
+  ASSERT_TRUE(trial);
+  ASSERT_FALSE(base::FieldTrialList::IsTrialActive(trial->trial_name()));
+
+  GlicInvokeOptions options(mojom::InvocationSource::kOsButton);
+
+  // Null and OTR profiles stay in kWebIneligibleOrDisabled without activating
+  // the trial.
+  EXPECT_EQ(GetNativeFreSelectionOutcome(options, nullptr),
+            NativeFreSelectionOutcome::kWebIneligibleOrDisabled);
+  EXPECT_FALSE(base::FieldTrialList::IsTrialActive(trial->trial_name()));
+
+  Profile* otr_profile =
+      profile()->GetPrimaryOTRProfile(/*create_if_needed=*/true);
+  EXPECT_EQ(GetNativeFreSelectionOutcome(options, otr_profile),
+            NativeFreSelectionOutcome::kWebIneligibleOrDisabled);
+  EXPECT_FALSE(base::FieldTrialList::IsTrialActive(trial->trial_name()));
+
+  // Signed-out profile with kGlicShowForSignedOut enabled by default on
+  // Android.
+  EXPECT_EQ(GetNativeFreSelectionOutcome(options, profile()),
+            NativeFreSelectionOutcome::kWebSignedOut);
+  EXPECT_FALSE(base::FieldTrialList::IsTrialActive(trial->trial_name()));
+
+  // Admin-disabled takes precedence over signed-out and maps to
+  // kWebNotReadyOther.
+  profile()->GetPrefs()->SetInteger(
+      optimization_guide::prefs::kGeminiSettings,
+      std::to_underlying(
+          optimization_guide::prefs::GeminiSettingsPolicyState::kDisabled));
+  EXPECT_EQ(GetNativeFreSelectionOutcome(options, profile()),
+            NativeFreSelectionOutcome::kWebNotReadyOther);
+  EXPECT_FALSE(base::FieldTrialList::IsTrialActive(trial->trial_name()));
+  profile()->GetPrefs()->SetInteger(
+      optimization_guide::prefs::kGeminiSettings,
+      std::to_underlying(
+          optimization_guide::prefs::GeminiSettingsPolicyState::kEnabled));
+
+  // Signed-in profile with a persistent refresh token error.
+  SignInAsAdult();
+  identity_test_env()->UpdatePersistentErrorOfRefreshTokenForAccount(
+      identity_test_env()->identity_manager()->GetPrimaryAccountId(
+          signin::ConsentLevel::kSignin),
+      GoogleServiceAuthError::FromInvalidGaiaCredentialsReason(
+          GoogleServiceAuthError::InvalidGaiaCredentialsReason::
+              CREDENTIALS_REJECTED_BY_SERVER));
+  EXPECT_EQ(GetNativeFreSelectionOutcome(options, profile()),
+            NativeFreSelectionOutcome::kWebSignInError);
+  EXPECT_FALSE(base::FieldTrialList::IsTrialActive(trial->trial_name()));
+
+  // Admin-disabled also takes precedence over refresh-token errors.
+  profile()->GetPrefs()->SetInteger(
+      optimization_guide::prefs::kGeminiSettings,
+      std::to_underlying(
+          optimization_guide::prefs::GeminiSettingsPolicyState::kDisabled));
+  EXPECT_EQ(GetNativeFreSelectionOutcome(options, profile()),
+            NativeFreSelectionOutcome::kWebNotReadyOther);
+  EXPECT_FALSE(base::FieldTrialList::IsTrialActive(trial->trial_name()));
+  profile()->GetPrefs()->SetInteger(
+      optimization_guide::prefs::kGeminiSettings,
+      std::to_underlying(
+          optimization_guide::prefs::GeminiSettingsPolicyState::kEnabled));
+
+  // Signed-in profile that is not ready for another reason (ineligible minor
+  // account).
+  identity_test_env()->ClearPrimaryAccount();
+  SignInAsMinor();
+  EXPECT_EQ(GetNativeFreSelectionOutcome(options, profile()),
+            NativeFreSelectionOutcome::kWebNotReadyOther);
+  EXPECT_FALSE(base::FieldTrialList::IsTrialActive(trial->trial_name()));
+
+  // Ready adult profile selects native FRE and activates the trial.
+  identity_test_env()->ClearPrimaryAccount();
+  SignInAsAdult();
+  EXPECT_EQ(GetNativeFreSelectionOutcome(options, profile()),
+            NativeFreSelectionOutcome::kNative);
+  EXPECT_TRUE(base::FieldTrialList::IsTrialActive(trial->trial_name()));
 }
 
 class GlicEnablingNativeFreGeicTest : public GlicEnablingNativeFreTest {

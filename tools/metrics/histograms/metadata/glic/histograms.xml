@@ -2452,7 +2452,7 @@ ApiRequestType variants; see go/geic-metrics-split. -->
   <token key="GlicProvider" variants="GlicProvider"/>
 </histogram>
 
-<histogram name="Glic{GlicProvider}.Fre.Android.SelectionOutcome"
+<histogram name="Glic{GlicProvider}.Fre.Android.SelectionOutcome2"
     enum="GlicNativeFreSelection" expires_after="2027-05-01">
   <owner>alexiswu@google.com</owner>
   <owner>ritikagup@google.com</owner>
@@ -2465,7 +2465,10 @@ ApiRequestType variants; see go/geic-metrics-split. -->
     new invocation (for example, on a tab switch). An invocation on a panel that
     is already open is recorded. Records if Chrome selected the native FRE, or
     the reason why it selected the web FRE. Recorded for all clients, in or out
-    of the GlicNativeFreAndroid experiment. Scope: {GlicProvider}.
+    of the GlicNativeFreAndroid experiment. Replaces
+    Glic{GlicProvider}.Fre.Android.SelectionOutcome in M161 to split not-ready
+    regular profiles (signed out, sign-in error, other) out of bucket 3. Scope:
+    {GlicProvider}.
   </summary>
   <token key="GlicProvider" variants="GlicProvider"/>
 </histogram>
