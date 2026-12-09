@@ -26,7 +26,7 @@ public final class BottomSheetFeatureMap extends FeatureMap {
     public static final MutableFlagWithSafeDefault sBottomSheetDeferContentSwapOnHidden =
             newMutableFlagWithSafeDefault(BOTTOM_SHEET_DEFER_CONTENT_SWAP_ON_HIDDEN, true);
     public static final MutableFlagWithSafeDefault sBottomSheetSmoothKeyboardTransition =
-            newMutableFlagWithSafeDefault(BOTTOM_SHEET_SMOOTH_KEYBOARD_TRANSITION, true);
+            newMutableFlagWithSafeDefault(BOTTOM_SHEET_SMOOTH_KEYBOARD_TRANSITION, false);
     public static final MutableFlagWithSafeDefault sBottomSheetTypes =
             newMutableFlagWithSafeDefault(BOTTOM_SHEET_TYPES, true);
 

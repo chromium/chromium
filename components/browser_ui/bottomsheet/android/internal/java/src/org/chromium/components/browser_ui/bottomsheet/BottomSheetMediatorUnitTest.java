@@ -22,6 +22,7 @@ import android.view.View;
 import android.view.ViewGroup;
 
 import androidx.core.graphics.Insets;
+import androidx.core.view.WindowInsetsAnimationCompat;
 import androidx.core.view.WindowInsetsCompat;
 
 import org.junit.Before;
@@ -36,6 +37,7 @@ import org.robolectric.annotation.Config;
 import org.chromium.base.ContextUtils;
 import org.chromium.base.MathUtils;
 import org.chromium.base.test.BaseRobolectricTestRunner;
+import org.chromium.base.test.util.Features.EnableFeatures;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetContent.GlowSpec;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetContent.HeightMode;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetController.SheetState;
@@ -44,6 +46,7 @@ import org.chromium.ui.base.LocalizationUtils;
 import org.chromium.ui.base.ViewUtils;
 import org.chromium.ui.modelutil.PropertyModel;
 
+import java.util.List;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 /** Unit tests for {@link BottomSheetMediator}. */
@@ -1602,12 +1605,85 @@ public class BottomSheetMediatorUnitTest {
                 new Rect(0, 50, 1080, 1920 - 200), mMediator.getVisibleViewportRectForTesting());
     }
 
+    @Test
+    @EnableFeatures(BottomSheetFeatureMap.BOTTOM_SHEET_SMOOTH_KEYBOARD_TRANSITION)
+    public void testImeTransitionActive_UnclipsAncestorsAndResetsTranslation() {
+        mMediator.setSheetContent(mContent);
+        WindowInsetsAnimationCompat.BoundsCompat bounds =
+                new WindowInsetsAnimationCompat.BoundsCompat(Insets.NONE, Insets.of(0, 0, 0, 800));
+        WindowInsetsCompat openTarget = buildImeInsets(800);
+        WindowInsetsCompat midIme = buildImeInsets(400);
+
+        // Standard open -> progress -> end unclips ancestors and resets translation on end.
+        WindowInsetsAnimationCompat openAnim = startImeOpenForTest(bounds, openTarget);
+        assertTrue(mContainerDelegate.mAncestorsUnclipped);
+        assertEquals(600f, mContainerDelegate.mTranslationY, MathUtils.EPSILON);
+        assertTrue(mMediator.onProgressImeAnimation(midIme, List.of(openAnim), openTarget));
+        assertEquals(300f, mContainerDelegate.mTranslationY, MathUtils.EPSILON);
+        mMediator.onEndImeAnimation(openAnim);
+        assertFalse(mContainerDelegate.mAncestorsUnclipped);
+        assertEquals(0f, mContainerDelegate.mTranslationY, MathUtils.EPSILON);
+
+        // Stale onEnd arriving between close.onPrepare and close.onStart preserves the reversal.
+        WindowInsetsAnimationCompat reversedOpen = startImeOpenForTest(bounds, openTarget);
+        assertTrue(mMediator.onProgressImeAnimation(midIme, List.of(reversedOpen), openTarget));
+        WindowInsetsAnimationCompat closeAnim =
+                new WindowInsetsAnimationCompat(WindowInsetsCompat.Type.ime(), null, 200);
+        mMediator.onPrepareImeAnimation(closeAnim.getTypeMask());
+        mMediator.onEndImeAnimation(reversedOpen);
+        mMediator.setSheetContainerDimensions(500, 2000);
+        mMediator.setInternalCurrentState(SheetState.HALF);
+        mMediator.setSheetTranslationY(600f);
+        mMediator.onStartImeAnimation(closeAnim, bounds, buildImeInsets(0), false);
+        assertTrue(mContainerDelegate.mAncestorsUnclipped);
+        assertEquals(-300f, mContainerDelegate.mTranslationY, MathUtils.EPSILON);
+        mMediator.onEndImeAnimation(closeAnim);
+        assertFalse(mContainerDelegate.mAncestorsUnclipped);
+        assertEquals(0f, mContainerDelegate.mTranslationY, MathUtils.EPSILON);
+
+        // DESKTOP_POPUP keeps ancestors unclipped after IME end; destroy() resets both.
+        mMediator.setSheetLayoutMode(BottomSheetView.SheetLayoutMode.DESKTOP_POPUP);
+        WindowInsetsAnimationCompat popupAnim = startImeOpenForTest(bounds, openTarget);
+        assertEquals(600f, mContainerDelegate.mTranslationY, MathUtils.EPSILON);
+        mMediator.onEndImeAnimation(popupAnim);
+        assertTrue(mContainerDelegate.mAncestorsUnclipped);
+        assertEquals(0f, mContainerDelegate.mTranslationY, MathUtils.EPSILON);
+
+        startImeOpenForTest(bounds, openTarget);
+        assertEquals(600f, mContainerDelegate.mTranslationY, MathUtils.EPSILON);
+        mMediator.destroy();
+        assertFalse(mContainerDelegate.mAncestorsUnclipped);
+        assertEquals(0f, mContainerDelegate.mTranslationY, MathUtils.EPSILON);
+    }
+
+    private WindowInsetsAnimationCompat startImeOpenForTest(
+            WindowInsetsAnimationCompat.BoundsCompat bounds, WindowInsetsCompat openTarget) {
+        mMediator.setSheetContainerDimensions(500, 2000);
+        mMediator.setInternalCurrentState(SheetState.HALF);
+        mMediator.setSheetTranslationY(600f);
+        WindowInsetsAnimationCompat anim =
+                new WindowInsetsAnimationCompat(WindowInsetsCompat.Type.ime(), null, 200);
+        mMediator.onPrepareImeAnimation(anim.getTypeMask());
+        mMediator.setSheetContainerDimensions(500, 1200);
+        mMediator.setInternalCurrentState(SheetState.FULL);
+        mMediator.setSheetTranslationY(0f);
+        mMediator.onStartImeAnimation(anim, bounds, openTarget, false);
+        return anim;
+    }
+
+    private static WindowInsetsCompat buildImeInsets(int imeBottomPx) {
+        return new WindowInsetsCompat.Builder()
+                .setInsets(WindowInsetsCompat.Type.ime(), Insets.of(0, 0, 0, imeBottomPx))
+                .build();
+    }
+
     private static class TestSheetContainerDelegate
             implements BottomSheetMediator.SheetContainerDelegate {
         int mBottomMargin = -1;
         int mBottomMarginCallCount;
         boolean mClipToPadding = true;
         boolean mAncestorsUnclipped;
+        float mTranslationY;
 
         @Override
         public void setContainerBottomMargin(int bottomMargin) {
@@ -1623,6 +1699,11 @@ public class BottomSheetMediatorUnitTest {
         @Override
         public void setAncestorsUnclipped(boolean unclipped) {
             mAncestorsUnclipped = unclipped;
+        }
+
+        @Override
+        public void setContainerTranslationY(float translationY) {
+            mTranslationY = translationY;
         }
     }
 }

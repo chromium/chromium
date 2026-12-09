@@ -84,8 +84,14 @@ class BottomSheetContainerDelegate implements BottomSheetMediator.SheetContainer
         }
     }
 
+    @Override
+    public void setContainerTranslationY(float translationY) {
+        mSheetContainer.setTranslationY(translationY);
+    }
+
     void setSheetContainerForTesting(ViewGroup sheetContainer) {
         if (mSheetContainer == sheetContainer) return;
+        mSheetContainer.setTranslationY(0f);
         setAncestorsUnclipped(false);
         mSheetContainer = sheetContainer;
     }

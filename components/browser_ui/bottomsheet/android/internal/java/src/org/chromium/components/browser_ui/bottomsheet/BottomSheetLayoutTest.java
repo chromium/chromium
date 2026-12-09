@@ -11,6 +11,7 @@ import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.Mockito.lenient;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.robolectric.Robolectric.buildActivity;
@@ -49,6 +50,8 @@ import org.chromium.base.supplier.ObservableSuppliers;
 import org.chromium.base.supplier.OneshotSupplierImpl;
 import org.chromium.base.supplier.SettableNonNullObservableSupplier;
 import org.chromium.base.test.BaseRobolectricTestRunner;
+import org.chromium.base.test.util.Features.DisableFeatures;
+import org.chromium.base.test.util.Features.EnableFeatures;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetContent.ContentPriority;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetContent.HeightMode;
@@ -65,6 +68,7 @@ import org.chromium.ui.modelutil.PropertyModel;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicInteger;
 
 /**
  * End-to-end integration tests for {@link BottomSheetControllerImpl} and {@link
@@ -2152,6 +2156,793 @@ public class BottomSheetLayoutTest {
         sheet.showContent(content);
         sheet.setSheetState(state, /* animate= */ false);
         layoutOuterRoot(width, height);
+    }
+
+    @Test
+    @Config(qualifiers = "xxhdpi")
+    @EnableFeatures(BottomSheetFeatureMap.BOTTOM_SHEET_SMOOTH_KEYBOARD_TRANSITION)
+    public void testImeTransition_SmoothOpenCloseLayout() {
+        BottomSheetCoordinator sheet =
+                buildCoordinator(false, false, CONTAINER_WIDTH, CONTAINER_HEIGHT);
+        InsetObserver.WindowInsetsAnimationListener listener = captureInsetsAnimationListener();
+        ViewGroup contentRoot = mActivity.findViewById(android.R.id.content);
+        assertTrue(mOuterRoot.getClipChildren());
+        assertTrue(mOuterRoot.getClipToPadding());
+        assertTrue(contentRoot.getClipChildren());
+        assertTrue(contentRoot.getClipToPadding());
+
+        AtomicInteger measureCount = new AtomicInteger();
+        AtomicInteger layoutCount = new AtomicInteger();
+        TestSheetContent content = buildResizeImeContent();
+        content.setContentView(
+                new View(mActivity) {
+                    @Override
+                    protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
+                        measureCount.incrementAndGet();
+                        super.onMeasure(widthMeasureSpec, heightMeasureSpec);
+                    }
+
+                    @Override
+                    protected void onLayout(
+                            boolean changed, int left, int top, int right, int bottom) {
+                        layoutCount.incrementAndGet();
+                        super.onLayout(changed, left, top, right, bottom);
+                    }
+                });
+        when(mInsetObserver.getLastRawWindowInsets()).thenReturn(createImeInsets(0, 0));
+        sheet.showContent(content);
+        assertClipState(true, true, true);
+        sheet.setSheetState(SheetState.HALF, /* animate= */ false);
+        layoutContainerOnly(CONTAINER_WIDTH, CONTAINER_HEIGHT);
+        assertEquals(600f, sheet.getView().getTranslationY(), MathUtils.EPSILON);
+
+        // Open 0 -> 800 (2000 -> 1200): promotes HALF -> FULL with zero per-frame relayouts.
+        WindowInsetsAnimationCompat.BoundsCompat bounds = imeBounds(800);
+        WindowInsetsAnimationCompat openAnim = startImeTransition(listener, 800, 0, 1200, bounds);
+        assertEquals(SheetState.FULL, sheet.getSheetState());
+        assertEquals(0f, sheet.getView().getTranslationY(), MathUtils.EPSILON);
+        assertContainerTranslationY(600f);
+        assertEquals(1200, sheet.getVisibleViewportRectForTesting().bottom);
+        assertClipState(true, false, false);
+        assertFalse(contentRoot.getClipChildren());
+        assertFalse(contentRoot.getClipToPadding());
+
+        int baselineMeasures = measureCount.get();
+        int baselineLayouts = layoutCount.get();
+        assertImeProgress(listener, openAnim, 0, 0, 600f);
+        assertImeProgress(listener, openAnim, 400, 0, 300f);
+        assertEquals(1200, sheet.getVisibleViewportRectForTesting().bottom);
+        assertEquals(baselineMeasures, measureCount.get());
+        assertEquals(baselineLayouts, layoutCount.get());
+        assertFalse(sheet.getView().isLayoutRequested());
+
+        listener.onEnd(openAnim);
+        assertResetContainerState();
+        assertTrue(contentRoot.getClipChildren());
+        assertTrue(contentRoot.getClipToPadding());
+
+        // Close 800 -> 0 (1200 -> 2000): reverts FULL -> HALF and translates smoothly 0 -> 600f.
+        WindowInsetsAnimationCompat closeAnim =
+                startImeTransition(listener, 0, 0, CONTAINER_HEIGHT, bounds);
+        assertEquals(SheetState.HALF, sheet.getSheetState());
+        assertEquals(600f, sheet.getView().getTranslationY(), MathUtils.EPSILON);
+        assertContainerTranslationY(-600f);
+        assertFalse(mOuterRoot.getClipChildren());
+        assertImeProgress(listener, closeAnim, 800, 0, -600f);
+        assertImeProgress(listener, closeAnim, 400, 0, -300f);
+        listener.onEnd(closeAnim);
+        assertResetContainerState();
+    }
+
+    @Test
+    @Config(qualifiers = "xxhdpi")
+    @EnableFeatures(BottomSheetFeatureMap.BOTTOM_SHEET_SMOOTH_KEYBOARD_TRANSITION)
+    public void testImeTransition_SmoothThreeButtonNavAndNonImeInsets() {
+        BottomSheetCoordinator sheet =
+                buildCoordinator(false, false, CONTAINER_WIDTH, CONTAINER_HEIGHT);
+        InsetObserver.WindowInsetsAnimationListener listener = captureInsetsAnimationListener();
+
+        when(mInsetObserver.getLastRawWindowInsets()).thenReturn(createImeInsets(0, 100));
+        layoutContainerOnly(CONTAINER_WIDTH, 1900);
+        sheet.showContent(buildResizeImeContent());
+        sheet.setSheetState(SheetState.HALF, /* animate= */ false);
+        assertEquals(570f, sheet.getView().getTranslationY(), MathUtils.EPSILON);
+
+        WindowInsetsAnimationCompat.BoundsCompat bounds = imeBounds(800);
+        WindowInsetsAnimationCompat openAnim = startImeTransition(listener, 800, 100, 1200, bounds);
+        assertEquals(SheetState.FULL, sheet.getSheetState());
+        assertContainerTranslationY(570f);
+        assertImeProgress(listener, openAnim, 0, 100, 570f);
+        assertImeProgress(listener, openAnim, 100, 100, 570f);
+        assertImeProgress(listener, openAnim, 450, 100, 285f);
+        listener.onEnd(openAnim);
+        assertResetContainerState();
+
+        // Close 1200 -> 1900, supersede with overlapping reopen, and verify non-IME inset updates.
+        WindowInsetsAnimationCompat closeAnim = startImeTransition(listener, 0, 100, 1900, bounds);
+        assertEquals(SheetState.HALF, sheet.getSheetState());
+        assertContainerTranslationY(-570f);
+        assertImeProgress(listener, closeAnim, 800, 100, -570f);
+        float expectedCloseMid = -570f * (300f / 700f);
+        assertImeProgress(listener, closeAnim, 400, 100, expectedCloseMid);
+        float expectedVisualTopAtReversal = 570f + expectedCloseMid;
+
+        WindowInsetsAnimationCompat reopenAnim =
+                startImeTransition(listener, 800, 100, 1200, bounds);
+        assertContainerTranslationY(expectedVisualTopAtReversal);
+        listener.onEnd(closeAnim);
+        assertFalse(mOuterRoot.getClipChildren());
+
+        WindowInsetsAnimationCompat statusAnim =
+                new WindowInsetsAnimationCompat(WindowInsetsCompat.Type.statusBars(), null, 200);
+        when(mInsetObserver.getLastRawWindowInsets()).thenReturn(createImeInsets(800, 100, 100));
+        listener.onProgress(createImeInsets(600, 100, 100), List.of(reopenAnim, statusAnim));
+        assertEquals(100, sheet.getVisibleViewportRectForTesting().top);
+        assertEquals(1200, sheet.getVisibleViewportRectForTesting().bottom);
+        assertContainerTranslationY(expectedVisualTopAtReversal * 0.5f);
+
+        when(mInsetObserver.getLastRawWindowInsets()).thenReturn(createImeInsets(800, 100, 150));
+        listener.onEnd(statusAnim);
+        assertEquals(150, sheet.getVisibleViewportRectForTesting().top);
+        assertEquals(1200, sheet.getVisibleViewportRectForTesting().bottom);
+        assertContainerTranslationY(expectedVisualTopAtReversal * 0.5f);
+        assertFalse(mOuterRoot.getClipChildren());
+        listener.onEnd(reopenAnim);
+        assertResetContainerState();
+    }
+
+    @Test
+    @Config(qualifiers = "xxhdpi")
+    @EnableFeatures(BottomSheetFeatureMap.BOTTOM_SHEET_SMOOTH_KEYBOARD_TRANSITION)
+    public void testImeTransition_SmoothFullSheetShortImeAndEdgeToEdge() {
+        BottomSheetCoordinator sheet =
+                buildCoordinator(false, false, CONTAINER_WIDTH, CONTAINER_HEIGHT);
+        InsetObserver.WindowInsetsAnimationListener listener = captureInsetsAnimationListener();
+
+        when(mInsetObserver.getLastRawWindowInsets()).thenReturn(createImeInsets(0, 0));
+        sheet.showContent(buildResizeImeContent());
+        sheet.setSheetState(SheetState.FULL, /* animate= */ false);
+        layoutContainerOnly(CONTAINER_WIDTH, CONTAINER_HEIGHT);
+
+        // FULL -> FULL sheet has identical top (0f == 0f): skipped at onStart with zero teleport.
+        WindowInsetsAnimationCompat.BoundsCompat bounds = imeBounds(800);
+        assertIgnoredIme(listener, 800, 400, 0, 1200, bounds);
+        assertIgnoredIme(listener, 0, 400, 0, CONTAINER_HEIGHT, bounds);
+
+        // Short edge-to-edge IME (50px <= 102px nav bar) is rejected at onStart.
+        mE2eBottomInsetDp = 34;
+        setRawImeInsets(0, 102);
+        layoutContainerOnly(CONTAINER_WIDTH, CONTAINER_HEIGHT);
+        sheet.setSheetState(SheetState.HALF, /* animate= */ false);
+        assertEquals(498f, sheet.getView().getTranslationY(), MathUtils.EPSILON);
+        assertIgnoredIme(listener, 50, 25, 102, /* layoutHeightPx= */ 0, imeBounds(50));
+        assertEquals(52, sheet.getEdgeToEdgeBottomInset());
+
+        // Full edge-to-edge IME aligns to the 102px resting lift when !coversBottomControls().
+        setRawImeInsets(0, 102);
+        layoutContainerOnly(CONTAINER_WIDTH, CONTAINER_HEIGHT);
+        WindowInsetsAnimationCompat e2eOpenAnim =
+                startImeTransition(listener, 800, 102, 1200, bounds);
+        assertContainerTranslationY(498f);
+        assertImeProgress(listener, e2eOpenAnim, 0, 102, 498f);
+        assertVisualSheetTop(sheet, 498f);
+        assertImeProgress(listener, e2eOpenAnim, 50, 102, 498f);
+        assertImeProgress(listener, e2eOpenAnim, 451, 102, 249f);
+        assertImeProgress(listener, e2eOpenAnim, 800, 102, 0f);
+        listener.onEnd(e2eOpenAnim);
+        assertResetContainerState();
+
+        WindowInsetsAnimationCompat e2eCloseAnim =
+                startImeTransition(listener, 0, 102, CONTAINER_HEIGHT, bounds);
+        assertContainerTranslationY(-498f);
+        assertImeProgress(listener, e2eCloseAnim, 800, 102, -498f);
+        assertVisualSheetTop(sheet, 0f);
+        assertImeProgress(listener, e2eCloseAnim, 451, 102, -249f);
+        assertVisualSheetTop(sheet, 249f);
+        assertImeProgress(listener, e2eCloseAnim, 50, 102, 0f);
+        assertImeProgress(listener, e2eCloseAnim, 0, 102, 0f);
+        listener.onEnd(e2eCloseAnim);
+        assertResetContainerState();
+    }
+
+    @Test
+    @Config(qualifiers = "xxhdpi")
+    @EnableFeatures(BottomSheetFeatureMap.BOTTOM_SHEET_SMOOTH_KEYBOARD_TRANSITION)
+    public void testImeTransition_EdgeToEdgePeekAndCoversBottomControls() {
+        mE2eBottomInsetDp = 34;
+        BottomSheetCoordinator sheet =
+                buildCoordinator(false, false, CONTAINER_WIDTH, CONTAINER_HEIGHT);
+        InsetObserver.WindowInsetsAnimationListener listener = captureInsetsAnimationListener();
+        WindowInsetsAnimationCompat.BoundsCompat bounds = imeBounds(800);
+
+        // 1. PEEK with !coversBottomControls() uses resting E2E lift (102px), with no 102px jump.
+        TestSheetContent peekContent = buildResizeImeContent();
+        peekContent.mPeekHeight = 200;
+        when(mInsetObserver.getLastRawWindowInsets()).thenReturn(createImeInsets(0, 102));
+        sheet.showContent(peekContent);
+        sheet.setSheetState(SheetState.PEEK, /* animate= */ false);
+        layoutContainerOnly(CONTAINER_WIDTH, CONTAINER_HEIGHT);
+        assertEquals(1698f, sheet.getView().getTranslationY(), MathUtils.EPSILON);
+
+        WindowInsetsAnimationCompat openAnim = startImeTransition(listener, 800, 102, 1200, bounds);
+        assertContainerTranslationY(698f);
+        assertImeProgress(listener, openAnim, 0, 102, 698f);
+        assertVisualSheetTop(sheet, 1698f);
+        assertImeProgress(listener, openAnim, 400, 102, 400f);
+        listener.onEnd(openAnim);
+        assertEquals(1000f, sheet.getView().getTranslationY(), MathUtils.EPSILON);
+
+        WindowInsetsAnimationCompat closeAnim =
+                startImeTransition(listener, 0, 102, CONTAINER_HEIGHT, bounds);
+        assertContainerTranslationY(-698f);
+        assertImeProgress(listener, closeAnim, 800, 102, -698f);
+        assertVisualSheetTop(sheet, 1000f);
+        assertImeProgress(listener, closeAnim, 400, 102, -298f);
+        listener.onEnd(closeAnim);
+
+        // 2. coversBottomControls() == true: HALF uses R=0 (600 * 750/800 / -600 * 50/800).
+        TestSheetContent coversContent = buildResizeImeContent();
+        coversContent.mPeekHeight = 200;
+        coversContent.mCoversBottomControls = true;
+        sheet.showContent(coversContent);
+        sheet.setSheetState(SheetState.HALF, /* animate= */ false);
+        layoutContainerOnly(CONTAINER_WIDTH, CONTAINER_HEIGHT);
+
+        WindowInsetsAnimationCompat coversOpenAnim =
+                startImeTransition(listener, 800, 102, 1200, bounds);
+        assertContainerTranslationY(600f);
+        assertImeProgress(listener, coversOpenAnim, 50, 102, 562.5f);
+        listener.onEnd(coversOpenAnim);
+
+        WindowInsetsAnimationCompat coversCloseAnim =
+                startImeTransition(listener, 0, 102, CONTAINER_HEIGHT, bounds);
+        assertContainerTranslationY(-600f);
+        assertImeProgress(listener, coversCloseAnim, 50, 102, -37.5f);
+        listener.onEnd(coversCloseAnim);
+
+        sheet.setSheetState(SheetState.PEEK, /* animate= */ false);
+        WindowInsetsAnimationCompat coversPeekOpen =
+                startImeTransition(listener, 800, 102, 1200, bounds);
+        assertImeProgress(listener, coversPeekOpen, 0, 102, 698f);
+        assertVisualSheetTop(sheet, 1698f);
+        listener.onEnd(coversPeekOpen);
+    }
+
+    @Test
+    @Config(qualifiers = "xxhdpi")
+    @EnableFeatures(BottomSheetFeatureMap.BOTTOM_SHEET_SMOOTH_KEYBOARD_TRANSITION)
+    public void testImeTransition_OverlayModeAndUnresizedDismiss_AreIgnored() {
+        BottomSheetCoordinator sheet =
+                buildCoordinator(false, false, CONTAINER_WIDTH, CONTAINER_HEIGHT);
+        InsetObserver.WindowInsetsAnimationListener listener = captureInsetsAnimationListener();
+        when(mInsetObserver.getLastRawWindowInsets()).thenReturn(createImeInsets(0, 0));
+        sheet.showContent(buildResizeImeContent());
+        sheet.setSheetState(SheetState.HALF, /* animate= */ false);
+        layoutContainerOnly(CONTAINER_WIDTH, CONTAINER_HEIGHT);
+        WindowInsetsAnimationCompat.BoundsCompat bounds = imeBounds(800);
+
+        // 1. Overlay-mode open (container stays 2000), then overlay flag clears before close
+        // onStart without a container resize (2000 -> 2000): must not translate container.
+        when(mInsetObserver.isKeyboardInOverlayMode()).thenReturn(true);
+        assertIgnoredIme(listener, 800, 400, 0, /* layoutHeightPx= */ 0, bounds);
+        WindowInsetsAnimationCompat overlayCloseAnim = createImeAnimation();
+        listener.onPrepare(overlayCloseAnim);
+        when(mInsetObserver.isKeyboardInOverlayMode()).thenReturn(false);
+        setRawImeInsets(0, 0);
+        listener.onStart(overlayCloseAnim, bounds);
+        listener.onProgress(createImeInsets(800, 0), List.of(overlayCloseAnim));
+        assertResetContainerState();
+        listener.onEnd(overlayCloseAnim);
+
+        // 2. Omnibox detach + unsuppressSheet: container height stays 2000 -> 2000 across dismiss.
+        setRawImeInsets(800, 0);
+        assertIgnoredIme(listener, 0, 800, 0, /* layoutHeightPx= */ 0, bounds);
+
+        // 3. 3-button-nav Omnibox exit: container shrinks (2000 -> 1900) as navBar inset restores
+        // while targetIme == 0 (wrong direction for IME close): must not translate container.
+        setRawImeInsets(800, 100);
+        assertIgnoredIme(listener, 0, 400, 100, /* layoutHeightPx= */ 1900, bounds);
+    }
+
+    @Test
+    @Config(qualifiers = "xxhdpi")
+    @EnableFeatures(BottomSheetFeatureMap.BOTTOM_SHEET_SMOOTH_KEYBOARD_TRANSITION)
+    public void testImeTransition_ResizeAndDestroyResetContainer() {
+        BottomSheetCoordinator sheet =
+                buildCoordinator(false, false, CONTAINER_WIDTH, CONTAINER_HEIGHT);
+        InsetObserver.WindowInsetsAnimationListener listener = captureInsetsAnimationListener();
+        WindowInsetsAnimationCompat.BoundsCompat bounds = imeBounds(800);
+        sheet.showContent(buildResizeImeContent());
+
+        // Width, top-position (no margin change), and screen-height changes reset active IME.
+        assertResetsActiveIme(sheet, listener, () -> layoutContainerOnly(900, 1200));
+        assertResetsActiveIme(
+                sheet, listener, () -> mSheetContainer.layout(0, 50, CONTAINER_WIDTH, 1250));
+        layoutOuterRoot(CONTAINER_WIDTH, CONTAINER_HEIGHT);
+        assertResetsActiveIme(sheet, listener, () -> layoutOuterRoot(CONTAINER_WIDTH, 1800));
+        layoutOuterRoot(CONTAINER_WIDTH, CONTAINER_HEIGHT);
+
+        // Swapping content (non-null or null) resets transition and restores ancestor clipping.
+        assertResetsActiveIme(sheet, listener, () -> sheet.showContent(buildResizeImeContent()));
+        assertResetsActiveIme(sheet, listener, () -> sheet.showContent(null));
+        assertNull(sheet.getView().getParent());
+
+        // Non-animated state change (FULL -> PEEK) mid-IME resets active transition.
+        sheet.showContent(buildResizeImeContent());
+        layoutOuterRoot(CONTAINER_WIDTH, CONTAINER_HEIGHT);
+        assertResetsActiveIme(
+                sheet, listener, () -> sheet.setSheetState(SheetState.PEEK, /* animate= */ false));
+        assertEquals(SheetState.PEEK, sheet.getSheetState());
+
+        // SheetState.HIDDEN resets active IME transitions and rejects new starts while hidden.
+        assertResetsActiveIme(
+                sheet,
+                listener,
+                () -> sheet.setSheetState(SheetState.HIDDEN, /* animate= */ false));
+        layoutContainerOnly(CONTAINER_WIDTH, CONTAINER_HEIGHT);
+        assertIgnoredIme(listener, 800, 400, 0, 1200, bounds);
+
+        // SheetState.SCROLLING (animated hide / drag) resets active IME and rejects new starts.
+        assertResetsActiveIme(
+                sheet, listener, () -> sheet.setSheetState(SheetState.HIDDEN, /* animate= */ true));
+        assertEquals(SheetState.SCROLLING, sheet.getSheetState());
+        sheet.endAnimationsForTesting();
+
+        setRawImeInsets(0, 0);
+        layoutContainerOnly(CONTAINER_WIDTH, CONTAINER_HEIGHT);
+        sheet.setSheetState(SheetState.HALF, /* animate= */ false);
+        sheet.setSheetState(SheetState.HIDDEN, /* animate= */ true);
+        assertEquals(SheetState.SCROLLING, sheet.getSheetState());
+        assertIgnoredIme(listener, 800, 400, 0, 1200, bounds);
+        sheet.endAnimationsForTesting();
+        sheet.showContent(buildResizeImeContent());
+
+        // Bottom-margin change mid-IME open, or margin shrink mid-IME close, resets active state.
+        assertResetsActiveIme(sheet, listener, () -> sheet.setBottomMargin(40));
+        layoutContainerOnly(CONTAINER_WIDTH, 1200);
+        WindowInsetsAnimationCompat shrinkMarginCloseAnim =
+                startImeTransition(listener, 0, 0, CONTAINER_HEIGHT, bounds);
+        assertImeProgress(listener, shrinkMarginCloseAnim, 400, 0, -294f);
+        sheet.setBottomMargin(0);
+        assertResetContainerState();
+
+        // Top-margin change resets active and staged transitions.
+        assertResetsActiveIme(sheet, listener, () -> sheet.onTopInsetChanged(50));
+        layoutContainerOnly(CONTAINER_WIDTH, CONTAINER_HEIGHT);
+        sheet.setSheetState(SheetState.HALF, /* animate= */ false);
+        WindowInsetsAnimationCompat topMarginAnim = createImeAnimation();
+        listener.onPrepare(topMarginAnim);
+        sheet.onAppHeaderHeightChanged(100);
+        layoutContainerOnly(CONTAINER_WIDTH, CONTAINER_HEIGHT - 50);
+        when(mInsetObserver.getLastRawWindowInsets()).thenReturn(createImeInsets(0, 0));
+        listener.onStart(topMarginAnim, bounds);
+        listener.onProgress(createImeInsets(400, 0), List.of(topMarginAnim));
+        assertResetContainerState();
+        sheet.onTopInsetChanged(0);
+        sheet.onAppHeaderHeightChanged(0);
+
+        // Overlapping rejected IME onStart clears the previously active IME animation.
+        assertResetsActiveIme(
+                sheet,
+                listener,
+                () -> {
+                    WindowInsetsAnimationCompat rejectedAnim = createImeAnimation();
+                    listener.onPrepare(rejectedAnim);
+                    listener.onStart(rejectedAnim, imeBounds(0));
+                });
+
+        // destroy() resets active translation and ancestor clipping.
+        assertResetsActiveIme(sheet, listener, sheet::destroy);
+    }
+
+    @Test
+    @Config(qualifiers = "xxhdpi")
+    @EnableFeatures(BottomSheetFeatureMap.BOTTOM_SHEET_SMOOTH_KEYBOARD_TRANSITION)
+    public void testImeTransition_DesktopPopupPreservesUnclipping() {
+        BottomSheetCoordinator sheet =
+                buildCoordinator(true, false, CONTAINER_WIDTH, CONTAINER_HEIGHT);
+        InsetObserver.WindowInsetsAnimationListener listener = captureInsetsAnimationListener();
+        ViewGroup contentRoot = mActivity.findViewById(android.R.id.content);
+        contentRoot.setClipToPadding(false);
+
+        when(mInsetObserver.getLastRawWindowInsets()).thenReturn(createImeInsets(0, 0));
+        sheet.showContent(buildResizeImeContent());
+        sheet.setSheetState(SheetState.HALF, /* animate= */ false);
+        layoutContainerOnly(CONTAINER_WIDTH, CONTAINER_HEIGHT);
+        assertClipState(false, false, false);
+
+        WindowInsetsAnimationCompat openAnim =
+                startImeTransition(listener, 800, 0, 1200, imeBounds(800));
+        assertContainerTranslationY(556.8f);
+        assertImeProgress(listener, openAnim, 400, 0, 278.4f);
+        assertClipState(false, false, false);
+
+        listener.onEnd(openAnim);
+        assertContainerTranslationY(0f);
+        assertClipState(false, false, false);
+
+        sheet.showContent(null);
+        assertClipState(true, true, true);
+        assertFalse(contentRoot.getClipToPadding());
+        assertResetContainerState();
+    }
+
+    @Test
+    @Config(qualifiers = "xxhdpi")
+    @EnableFeatures(BottomSheetFeatureMap.BOTTOM_SHEET_SMOOTH_KEYBOARD_TRANSITION)
+    public void testImeTransition_EdgeToEdgeWithBottomChinMargin() {
+        mE2eBottomInsetDp = 24;
+        BottomSheetCoordinator sheet = buildCoordinator(false, false, CONTAINER_WIDTH, 1848);
+        InsetObserver.WindowInsetsAnimationListener listener = captureInsetsAnimationListener();
+        assertImeMarginTransitionCycle(
+                sheet,
+                listener,
+                /* closedMarginPx= */ 72,
+                /* closedLayoutHeightPx= */ 1848,
+                /* restingBottomPx= */ 72,
+                /* closedHalfTranslationY= */ 532.8f,
+                /* delayedInitialTranslationY= */ 482.4f);
+
+        // Constant-height PEEK tracks keyboard 1:1 (+918 -> +490 -> 0 / -918 -> -428 -> 0).
+        WindowInsetsAnimationCompat.BoundsCompat bounds = imeBounds(990);
+        sheet.setSheetState(SheetState.PEEK, /* animate= */ false);
+        WindowInsetsAnimationCompat peekOpenAnim =
+                startImeTransitionWithMargin(sheet, listener, 0, 990, 72, 858, bounds);
+        assertContainerTranslationY(918f);
+        assertImeProgress(listener, peekOpenAnim, 500, 72, 490f);
+        assertImeProgress(listener, peekOpenAnim, 990, 72, 0f);
+        listener.onEnd(peekOpenAnim);
+
+        WindowInsetsAnimationCompat peekCloseAnim =
+                startImeTransitionWithMargin(sheet, listener, 72, 0, 72, 1848, bounds);
+        assertContainerTranslationY(-918f);
+        assertImeProgress(listener, peekCloseAnim, 500, 72, -428f);
+        assertImeProgress(listener, peekCloseAnim, 72, 72, 0f);
+        listener.onEnd(peekCloseAnim);
+        assertResetContainerState();
+    }
+
+    @Test
+    @Config(qualifiers = "xxhdpi")
+    @EnableFeatures(BottomSheetFeatureMap.BOTTOM_SHEET_SMOOTH_KEYBOARD_TRANSITION)
+    public void testImeTransition_EdgeToEdgeWithBottomToolbarAndChin() {
+        mE2eBottomInsetDp = 24;
+        BottomSheetCoordinator sheet = buildCoordinator(false, false, CONTAINER_WIDTH, 1848);
+        assertImeMarginTransitionCycle(
+                sheet,
+                captureInsetsAnimationListener(),
+                /* closedMarginPx= */ 240,
+                /* closedLayoutHeightPx= */ 1848,
+                /* restingBottomPx= */ 240,
+                /* closedHalfTranslationY= */ 482.4f,
+                /* delayedInitialTranslationY= */ 482.4f);
+    }
+
+    @Test
+    @Config(qualifiers = "xxhdpi")
+    @EnableFeatures(BottomSheetFeatureMap.BOTTOM_SHEET_SMOOTH_KEYBOARD_TRANSITION)
+    public void testImeTransition_NonEdgeToEdgeWithBottomToolbar() {
+        mE2eBottomInsetDp = 0;
+        BottomSheetCoordinator sheet = buildCoordinator(false, false, CONTAINER_WIDTH, 1848);
+        assertImeMarginTransitionCycle(
+                sheet,
+                captureInsetsAnimationListener(),
+                /* closedMarginPx= */ 168,
+                /* closedLayoutHeightPx= */ 1776,
+                /* restingBottomPx= */ 240,
+                /* closedHalfTranslationY= */ 482.4f,
+                /* delayedInitialTranslationY= */ 532.8f);
+    }
+
+    @Test
+    @Config(qualifiers = "xxhdpi")
+    @EnableFeatures(BottomSheetFeatureMap.BOTTOM_SHEET_SMOOTH_KEYBOARD_TRANSITION)
+    public void testImeTransition_NonZeroResizeAndInterruptedReversal() {
+        mE2eBottomInsetDp = 24;
+        BottomSheetCoordinator sheet = buildCoordinator(false, false, CONTAINER_WIDTH, 1920);
+        InsetObserver.WindowInsetsAnimationListener listener = captureInsetsAnimationListener();
+
+        TestSheetContent content = buildResizeImeContent();
+        content.mPeekHeight = 200;
+        setRawImeInsets(600, 72);
+        sheet.showContent(content);
+        sheet.onTopInsetChanged(72);
+        layoutContainerOnly(CONTAINER_WIDTH, 1320);
+        assertEquals(72, mSheetContainer.getTop());
+        assertEquals(1248, mSheetContainer.getHeight());
+        sheet.setSheetState(SheetState.PEEK, /* animate= */ false);
+
+        // 1. Non-zero IME resize (600 <-> 900) tracks 1:1 for constant-height PEEK sheet.
+        WindowInsetsAnimationCompat.BoundsCompat resizeBounds = imeBounds(600, 900);
+        WindowInsetsAnimationCompat growAnim =
+                startImeTransition(listener, 900, 72, 1020, resizeBounds);
+        assertEquals(948, mSheetContainer.getHeight());
+        assertContainerTranslationY(300f);
+        assertImeProgress(listener, growAnim, 750, 72, 150f);
+        assertImeProgress(listener, growAnim, 900, 72, 0f);
+        listener.onEnd(growAnim);
+        assertResetContainerState();
+
+        WindowInsetsAnimationCompat shrinkAnim =
+                startImeTransition(listener, 600, 72, 1320, resizeBounds);
+        assertEquals(1248, mSheetContainer.getHeight());
+        assertContainerTranslationY(-300f);
+        assertImeProgress(listener, shrinkAnim, 750, 72, -150f);
+        assertImeProgress(listener, shrinkAnim, 600, 72, 0f);
+        listener.onEnd(shrinkAnim);
+        assertResetContainerState();
+
+        // 2. Interrupted open -> close reversal mid-animation keeps exact top continuity (no snap).
+        setRawImeInsets(0, 72);
+        sheet.setBottomMargin(72);
+        layoutContainerOnly(CONTAINER_WIDTH, 1920);
+        assertEquals(72, mSheetContainer.getTop());
+        assertEquals(1776, mSheetContainer.getHeight());
+        sheet.setSheetState(SheetState.HALF, /* animate= */ false);
+
+        WindowInsetsAnimationCompat.BoundsCompat openCloseBounds = imeBounds(990);
+        WindowInsetsAnimationCompat openAnim =
+                startImeTransitionWithMargin(sheet, listener, 0, 990, 72, 930, openCloseBounds);
+        assertEquals(858, mSheetContainer.getHeight());
+        assertContainerTranslationY(532.8f);
+        assertImeProgress(listener, openAnim, 531, 72, 266.4f);
+        float topBeforeReversal = 338.4f;
+        assertVisualSheetTop(sheet, topBeforeReversal);
+
+        // Close interrupts open mid-flight at currentIme = 531 before openAnim.onEnd() fires.
+        WindowInsetsAnimationCompat closeAnim =
+                startImeTransitionWithMargin(sheet, listener, 72, 0, 72, 1920, openCloseBounds);
+        assertEquals(1776, mSheetContainer.getHeight());
+        assertContainerTranslationY(-266.4f);
+        assertVisualSheetTop(sheet, topBeforeReversal);
+
+        // Stale onEnd for the superseded openAnim must not clear closeAnim.
+        listener.onEnd(openAnim);
+        assertFalse(mOuterRoot.getClipChildren());
+        assertImeProgress(listener, closeAnim, 531, 72, -266.4f);
+        assertImeProgress(listener, closeAnim, 301, 72, -266.4f * ((301f - 72f) / (531f - 72f)));
+        assertImeProgress(listener, closeAnim, 72, 72, 0f);
+        listener.onEnd(closeAnim);
+        assertResetContainerState();
+    }
+
+    @Test
+    @Config(qualifiers = "mdpi")
+    @DisableFeatures(BottomSheetFeatureMap.BOTTOM_SHEET_SMOOTH_KEYBOARD_TRANSITION)
+    public void testImeTransition_FlagDisabled_PreservesBaseline() {
+        BottomSheetCoordinator sheet =
+                buildCoordinator(false, false, CONTAINER_WIDTH, CONTAINER_HEIGHT);
+        InsetObserver.WindowInsetsAnimationListener listener = captureInsetsAnimationListener();
+        sheet.showContent(buildResizeImeContent());
+        sheet.setSheetState(SheetState.HALF, /* animate= */ false);
+        View contentContainer = sheet.getView().findViewById(R.id.bottom_sheet_content);
+
+        mOuterRoot.setClipChildren(true);
+        mSheetContainer.setTranslationY(12f);
+        WindowInsetsAnimationCompat openAnim =
+                startImeTransition(listener, 800, 0, 1200, imeBounds(800));
+        assertEquals(1200, sheet.getVisibleViewportRectForTesting().bottom);
+        assertEquals(840, contentContainer.getLayoutParams().height);
+
+        // Progress falls back directly to onInsetChanged() when the feature is disabled.
+        when(mInsetObserver.getLastRawWindowInsets()).thenReturn(createImeInsets(1400, 0));
+        listener.onProgress(createImeInsets(1400, 0), List.of(openAnim));
+        assertEquals(600, sheet.getVisibleViewportRectForTesting().bottom);
+        assertEquals(600, contentContainer.getLayoutParams().height);
+        assertEquals(360f, sheet.getView().getTranslationY(), MathUtils.EPSILON);
+        listener.onEnd(openAnim);
+
+        assertContainerTranslationY(12f);
+        assertTrue(mOuterRoot.getClipChildren());
+        verify(mInsetObserver, never()).isKeyboardInOverlayMode();
+    }
+
+    private static WindowInsetsAnimationCompat createImeAnimation() {
+        return new WindowInsetsAnimationCompat(WindowInsetsCompat.Type.ime(), null, 200);
+    }
+
+    private static WindowInsetsAnimationCompat.BoundsCompat imeBounds(int upperBottomPx) {
+        return imeBounds(0, upperBottomPx);
+    }
+
+    private static WindowInsetsAnimationCompat.BoundsCompat imeBounds(
+            int lowerBottomPx, int upperBottomPx) {
+        return new WindowInsetsAnimationCompat.BoundsCompat(
+                Insets.of(0, 0, 0, lowerBottomPx), Insets.of(0, 0, 0, upperBottomPx));
+    }
+
+    private void setRawImeInsets(int imeBottomPx, int navBarBottomPx) {
+        when(mInsetObserver.getLastRawWindowInsets())
+                .thenReturn(createImeInsets(imeBottomPx, navBarBottomPx));
+        mKeyboardInsetSupplier.set(imeBottomPx);
+    }
+
+    private WindowInsetsAnimationCompat startImeTransition(
+            InsetObserver.WindowInsetsAnimationListener listener,
+            int targetImePx,
+            int navBarBottomPx,
+            int layoutHeightPx,
+            WindowInsetsAnimationCompat.BoundsCompat bounds) {
+        WindowInsetsAnimationCompat anim = createImeAnimation();
+        listener.onPrepare(anim);
+        setRawImeInsets(targetImePx, navBarBottomPx);
+        if (layoutHeightPx > 0) {
+            layoutContainerOnly(CONTAINER_WIDTH, layoutHeightPx);
+        }
+        listener.onStart(anim, bounds);
+        return anim;
+    }
+
+    private WindowInsetsAnimationCompat startImeTransitionWithMargin(
+            BottomSheetCoordinator sheet,
+            InsetObserver.WindowInsetsAnimationListener listener,
+            int bottomMarginPx,
+            int targetImePx,
+            int navBarBottomPx,
+            int layoutHeightPx,
+            WindowInsetsAnimationCompat.BoundsCompat bounds) {
+        WindowInsetsAnimationCompat anim = createImeAnimation();
+        listener.onPrepare(anim);
+        sheet.setBottomMargin(bottomMarginPx);
+        setRawImeInsets(targetImePx, navBarBottomPx);
+        layoutContainerOnly(CONTAINER_WIDTH, layoutHeightPx);
+        listener.onStart(anim, bounds);
+        return anim;
+    }
+
+    private void assertContainerTranslationY(float expectedPx) {
+        assertEquals(expectedPx, mSheetContainer.getTranslationY(), MathUtils.EPSILON);
+    }
+
+    private void assertVisualSheetTop(BottomSheetCoordinator sheet, float expectedTopPx) {
+        assertEquals(
+                expectedTopPx,
+                mSheetContainer.getTop()
+                        + mSheetContainer.getTranslationY()
+                        + sheet.getView().getTranslationY(),
+                MathUtils.EPSILON);
+    }
+
+    private void assertImeProgress(
+            InsetObserver.WindowInsetsAnimationListener listener,
+            WindowInsetsAnimationCompat anim,
+            int imeBottomPx,
+            int navBarBottomPx,
+            float expectedTranslationY) {
+        listener.onProgress(createImeInsets(imeBottomPx, navBarBottomPx), List.of(anim));
+        assertContainerTranslationY(expectedTranslationY);
+    }
+
+    private void assertIgnoredIme(
+            InsetObserver.WindowInsetsAnimationListener listener,
+            int targetImePx,
+            int progressImePx,
+            int navBarPx,
+            int layoutHeightPx,
+            WindowInsetsAnimationCompat.BoundsCompat bounds) {
+        WindowInsetsAnimationCompat anim =
+                startImeTransition(listener, targetImePx, navBarPx, layoutHeightPx, bounds);
+        listener.onProgress(createImeInsets(progressImePx, navBarPx), List.of(anim));
+        assertResetContainerState();
+        listener.onEnd(anim);
+    }
+
+    private void assertClipState(
+            boolean containerClipToPadding, boolean outerClipChildren, boolean outerClipToPadding) {
+        assertFalse(mSheetContainer.getClipChildren());
+        assertEquals(containerClipToPadding, mSheetContainer.getClipToPadding());
+        assertEquals(outerClipChildren, mOuterRoot.getClipChildren());
+        assertEquals(outerClipToPadding, mOuterRoot.getClipToPadding());
+    }
+
+    private void assertImeMarginTransitionCycle(
+            BottomSheetCoordinator sheet,
+            InsetObserver.WindowInsetsAnimationListener listener,
+            int closedMarginPx,
+            int closedLayoutHeightPx,
+            int restingBottomPx,
+            float closedHalfTranslationY,
+            float delayedInitialTranslationY) {
+        int nav = 72;
+        int mid = (990 + restingBottomPx) / 2;
+        float step900 =
+                -closedHalfTranslationY * ((900f - restingBottomPx) / (990 - restingBottomPx));
+        WindowInsetsAnimationCompat.BoundsCompat bounds = imeBounds(990);
+
+        TestSheetContent content = buildResizeImeContent();
+        content.mPeekHeight = 200;
+        setRawImeInsets(0, nav);
+        sheet.showContent(content);
+        sheet.setBottomMargin(closedMarginPx);
+        layoutContainerOnly(CONTAINER_WIDTH, closedLayoutHeightPx);
+        sheet.setSheetState(SheetState.HALF, /* animate= */ false);
+        assertEquals(closedLayoutHeightPx - closedMarginPx, mSheetContainer.getHeight());
+        assertEquals(closedHalfTranslationY, sheet.getView().getTranslationY(), MathUtils.EPSILON);
+
+        // Open HALF -> FULL: bottom margin clears before onStart.
+        WindowInsetsAnimationCompat open =
+                startImeTransitionWithMargin(sheet, listener, 0, 990, nav, 858, bounds);
+        assertEquals(858, mSheetContainer.getHeight());
+        assertContainerTranslationY(closedHalfTranslationY);
+        assertImeProgress(listener, open, 0, nav, closedHalfTranslationY);
+        assertImeProgress(listener, open, restingBottomPx, nav, closedHalfTranslationY);
+        assertImeProgress(listener, open, mid, nav, closedHalfTranslationY * 0.5f);
+        assertImeProgress(listener, open, 990, nav, 0f);
+        listener.onEnd(open);
+        assertResetContainerState();
+
+        // Sync close FULL -> HALF: margin restores before onStart.
+        WindowInsetsAnimationCompat close =
+                startImeTransitionWithMargin(
+                        sheet, listener, closedMarginPx, 0, nav, closedLayoutHeightPx, bounds);
+        assertEquals(closedLayoutHeightPx - closedMarginPx, mSheetContainer.getHeight());
+        assertEquals(SheetState.HALF, sheet.getSheetState());
+        assertContainerTranslationY(-closedHalfTranslationY);
+        assertVisualSheetTop(sheet, 0f);
+        assertImeProgress(listener, close, 900, nav, step900);
+        assertCloseTailAndEnd(listener, close, restingBottomPx, mid, nav, closedHalfTranslationY);
+
+        // Delayed close: margin restores after onStart (renderer offset lag).
+        listener.onEnd(startImeTransitionWithMargin(sheet, listener, 0, 990, nav, 858, bounds));
+        WindowInsetsAnimationCompat delayed =
+                startImeTransition(listener, 0, nav, closedLayoutHeightPx, bounds);
+        assertEquals(closedLayoutHeightPx, mSheetContainer.getHeight());
+        assertContainerTranslationY(-delayedInitialTranslationY);
+        assertImeProgress(
+                listener, delayed, 900, nav, -delayedInitialTranslationY * ((900f - nav) / 918f));
+        assertFalse(mOuterRoot.getClipChildren());
+
+        sheet.setBottomMargin(closedMarginPx);
+        layoutContainerOnly(CONTAINER_WIDTH, closedLayoutHeightPx);
+        assertEquals(closedLayoutHeightPx - closedMarginPx, mSheetContainer.getHeight());
+        assertFalse(mOuterRoot.getClipChildren());
+        assertContainerTranslationY(step900);
+        assertCloseTailAndEnd(listener, delayed, restingBottomPx, mid, nav, closedHalfTranslationY);
+    }
+
+    private void assertCloseTailAndEnd(
+            InsetObserver.WindowInsetsAnimationListener listener,
+            WindowInsetsAnimationCompat anim,
+            int restingBottomPx,
+            int midImePx,
+            int navBarPx,
+            float closedHalfY) {
+        assertImeProgress(listener, anim, midImePx, navBarPx, -closedHalfY * 0.5f);
+        assertImeProgress(listener, anim, restingBottomPx, navBarPx, 0f);
+        assertImeProgress(listener, anim, restingBottomPx / 2, navBarPx, 0f);
+        assertImeProgress(listener, anim, 0, navBarPx, 0f);
+        listener.onEnd(anim);
+        assertResetContainerState();
+    }
+
+    private void assertResetsActiveIme(
+            BottomSheetCoordinator sheet,
+            InsetObserver.WindowInsetsAnimationListener listener,
+            Runnable trigger) {
+        startActiveImeOpen(sheet, listener);
+        trigger.run();
+        assertResetContainerState();
+    }
+
+    private void startActiveImeOpen(
+            BottomSheetCoordinator sheet, InsetObserver.WindowInsetsAnimationListener listener) {
+        setRawImeInsets(0, 0);
+        layoutContainerOnly(CONTAINER_WIDTH, CONTAINER_HEIGHT);
+        mOuterRoot.setClipChildren(true);
+        mOuterRoot.setClipToPadding(true);
+        sheet.setSheetState(SheetState.HALF, /* animate= */ false);
+
+        WindowInsetsAnimationCompat openAnim =
+                startImeTransition(listener, 800, 0, 1200, imeBounds(800));
+        assertContainerTranslationY(600f);
+        assertImeProgress(listener, openAnim, 400, 0, 300f);
+        assertFalse(mOuterRoot.getClipChildren());
+    }
+
+    private void assertResetContainerState() {
+        assertContainerTranslationY(0f);
+        assertTrue(mOuterRoot.getClipChildren());
+        assertTrue(mOuterRoot.getClipToPadding());
     }
 
     private TestSheetContent buildResizeImeContent() {

@@ -18,6 +18,7 @@ import androidx.annotation.ColorInt;
 import androidx.annotation.Px;
 import androidx.annotation.StringRes;
 import androidx.core.graphics.Insets;
+import androidx.core.view.WindowInsetsAnimationCompat;
 import androidx.core.view.WindowInsetsCompat;
 
 import org.chromium.base.CallbackUtils;
@@ -40,6 +41,7 @@ import org.chromium.ui.modelutil.PropertyModel;
 import org.chromium.ui.util.ColorUtils;
 import org.chromium.ui.util.TokenHolder;
 
+import java.util.List;
 import java.util.function.Supplier;
 
 /** Coordinates the bottom sheet UI lifecycle, state transitions, and event notifications. */
@@ -94,6 +96,32 @@ class BottomSheetMediator implements TouchHandler {
          * @param unclipped Whether container ancestors should be unclipped.
          */
         void setAncestorsUnclipped(boolean unclipped);
+
+        /**
+         * Sets the vertical translation on the sheet container during IME transitions.
+         *
+         * @param translationY The vertical translation in pixels.
+         */
+        void setContainerTranslationY(float translationY);
+    }
+
+    /** Tracks a staged or active IME animation driving sheet container translation. */
+    private static final class ImeTransition {
+        final @Px int mPreparedContainerHeight;
+        final float mStartSheetTranslationY;
+        @Nullable WindowInsetsAnimationCompat mAnimation;
+        @Px int mStartInset;
+        @Px int mRestingBottom;
+        int mLastProgressInset;
+
+        ImeTransition(
+                @Px int preparedContainerHeight,
+                float startSheetTranslationY,
+                int seedProgressInset) {
+            mPreparedContainerHeight = preparedContainerHeight;
+            mStartSheetTranslationY = startSheetTranslationY;
+            mLastProgressInset = seedProgressInset;
+        }
     }
 
     private final PropertyModel mModel;
@@ -128,6 +156,7 @@ class BottomSheetMediator implements TouchHandler {
     private @Px int mRequestedBottomMargin;
     private @Px int mBottomMargin;
     private @Nullable SheetContainerDelegate mSheetContainerDelegate;
+    private @Nullable ImeTransition mImeTransition;
     private Supplier<Integer> mEdgeToEdgeBottomInsetSupplier = () -> 0;
     private Supplier<Integer> mKeyboardInsetSupplier = () -> 0;
 
@@ -189,9 +218,13 @@ class BottomSheetMediator implements TouchHandler {
                     == SheetLayoutMode.DESKTOP_POPUP) {
                 mSheetContainerDelegate.setContainerClipToPadding(true);
             }
+            if (isImeTransitionActive()) {
+                mSheetContainerDelegate.setContainerTranslationY(0f);
+            }
             mSheetContainerDelegate.setAncestorsUnclipped(false);
             mSheetContainerDelegate = null;
         }
+        mImeTransition = null;
         mObservers.clear();
         mIsTouchEnabled = false;
         mEdgeToEdgeBottomInsetSupplier = () -> 0;
@@ -403,6 +436,11 @@ class BottomSheetMediator implements TouchHandler {
      * @param state The new {@link SheetState}.
      */
     void setInternalCurrentState(@SheetState int state) {
+        if (state == SheetState.HIDDEN
+                || state == SheetState.SCROLLING
+                || (isImeTransitionActive() && state != mCurrentState)) {
+            resetImeTransition();
+        }
         mScrollingStartState =
                 state == SheetState.SCROLLING
                         ? (mCurrentState != SheetState.SCROLLING ? mCurrentState : SheetState.NONE)
@@ -444,6 +482,7 @@ class BottomSheetMediator implements TouchHandler {
      * @param content The new {@link BottomSheetContent}, or null.
      */
     void setSheetContent(@Nullable BottomSheetContent content) {
+        resetImeTransition();
         mSheetContent = content;
         mModel.set(
                 BottomSheetProperties.CONTENT_VIEW,
@@ -579,13 +618,25 @@ class BottomSheetMediator implements TouchHandler {
 
         // TODO(crbug.com/521433079): Should early return if this doesn't change. Leaving for now to
         // ensure we don't introduce subtle client regressions.
-        boolean bottomMarginChanged = mBottomMargin != effectiveBottomMargin;
+        @Px int previousBottomMargin = mBottomMargin;
+        boolean bottomMarginChanged = previousBottomMargin != effectiveBottomMargin;
         mBottomMargin = effectiveBottomMargin;
         if (mSheetContainerDelegate != null) {
             mSheetContainerDelegate.setContainerBottomMargin(mBottomMargin);
         }
 
         if (!bottomMarginChanged) return;
+        if (mImeTransition != null && mImeTransition.mAnimation != null) {
+            // During a closing IME animation on a web page with BottomSheetAsBrowserControls,
+            // BottomControlsStacker may defer restoring the bottom chin/toolbar margin until the
+            // renderer commits bottomControlsMinHeightOffset after onStart(). Preserve an active
+            // closing transition when the margin grows so syncImeTranslationAfterLayout() can
+            // refresh restingBottom after relayout; reset on open or margin shrink.
+            boolean isClosing = mContainerHeight > mImeTransition.mPreparedContainerHeight;
+            if (!isClosing || effectiveBottomMargin <= previousBottomMargin) {
+                resetImeTransition();
+            }
+        }
         notifyContainerBottomMarginChanged(mBottomMargin);
     }
 
@@ -1099,7 +1150,11 @@ class BottomSheetMediator implements TouchHandler {
      * @param mode The sheet layout mode.
      */
     void setSheetLayoutMode(@SheetLayoutMode int mode) {
+        @SheetLayoutMode int previousMode = mModel.get(BottomSheetProperties.SHEET_LAYOUT_MODE);
         mModel.set(BottomSheetProperties.SHEET_LAYOUT_MODE, mode);
+        if (previousMode != mode) {
+            resetImeTransition();
+        }
         if (mSheetContainerDelegate != null) {
             mSheetContainerDelegate.setContainerClipToPadding(
                     mode != SheetLayoutMode.DESKTOP_POPUP);
@@ -1107,11 +1162,16 @@ class BottomSheetMediator implements TouchHandler {
         updateAncestorsUnclipped();
     }
 
+    /** Returns whether an IME container translation transition is currently active. */
+    boolean isImeTransitionActive() {
+        return mImeTransition != null && mImeTransition.mAnimation != null;
+    }
+
     private void updateAncestorsUnclipped() {
         if (mSheetContainerDelegate == null) return;
         mSheetContainerDelegate.setAncestorsUnclipped(
-                mModel.get(BottomSheetProperties.SHEET_LAYOUT_MODE)
-                        == SheetLayoutMode.DESKTOP_POPUP);
+                mModel.get(BottomSheetProperties.SHEET_LAYOUT_MODE) == SheetLayoutMode.DESKTOP_POPUP
+                        || isImeTransitionActive());
     }
 
     /** Sets whether the device is on a platform that supports a large form factor. */
@@ -1154,6 +1214,9 @@ class BottomSheetMediator implements TouchHandler {
 
     /** Updates the measured width and height of the outer sheet container. */
     void setSheetContainerDimensions(@Px int width, @Px int height) {
+        if (mContainerWidth > 0 && mContainerWidth != width) {
+            resetImeTransition();
+        }
         mContainerWidth = width;
         mContainerHeight = height;
     }
@@ -1570,6 +1633,9 @@ class BottomSheetMediator implements TouchHandler {
         // If the screen height has changed, reset the cached state since it may no longer be valid.
         if (previousScreenHeight != currentDecorHeight) {
             resetCachedKeyboardState();
+            if (previousScreenHeight > 0) {
+                resetImeTransition();
+            }
         }
 
         @SheetState int stateToRestore = SheetState.NONE;
@@ -1591,6 +1657,193 @@ class BottomSheetMediator implements TouchHandler {
             mKeyboardTokenHolder.releaseToken(mKeyboardToken);
             mKeyboardToken = TokenHolder.INVALID_TOKEN;
         }
+    }
+
+    /** Captures the pre-IME container height and sheet translation before inset layout. */
+    void onPrepareImeAnimation(int typeMask) {
+        if (!BottomSheetFeatureMap.sBottomSheetSmoothKeyboardTransition.isEnabled()
+                || (typeMask & WindowInsetsCompat.Type.ime()) == 0) {
+            return;
+        }
+        int seedInset = -1;
+        if (mImeTransition != null && mImeTransition.mAnimation != null) {
+            seedInset = mImeTransition.mLastProgressInset;
+            resetImeTransition();
+        }
+        // Snapshot the un-translated sheet translation before layout. On interrupted open<->close
+        // reversals this cancels algebraically with seedInset at onStart(), preserving exact
+        // 0px top continuity without stalling on overshoot past the reversal inset.
+        mImeTransition = new ImeTransition(mContainerHeight, getSheetTranslationY(), seedInset);
+    }
+
+    /** Starts tracking an IME animation and seeds Frame 0 container translation. */
+    void onStartImeAnimation(
+            WindowInsetsAnimationCompat animation,
+            WindowInsetsAnimationCompat.BoundsCompat bounds,
+            @Nullable WindowInsetsCompat targetInsets,
+            boolean isKeyboardInOverlayMode) {
+        if (!BottomSheetFeatureMap.sBottomSheetSmoothKeyboardTransition.isEnabled()) {
+            resetImeTransition();
+            return;
+        }
+        if ((animation.getTypeMask() & WindowInsetsCompat.Type.ime()) == 0) {
+            return;
+        }
+        ImeTransition staged = mImeTransition;
+        resetImeTransition();
+        if (staged == null || staged.mAnimation != null || targetInsets == null) {
+            return;
+        }
+        @Px int lowerBottom = bounds.getLowerBound().bottom;
+        @Px int upperBottom = bounds.getUpperBound().bottom;
+        @Px int targetIme = targetInsets.getInsets(WindowInsetsCompat.Type.ime()).bottom;
+        @Px
+        int navBarBottom = targetInsets.getInsets(WindowInsetsCompat.Type.navigationBars()).bottom;
+        boolean isOpening = targetIme > lowerBottom;
+        boolean isHiding = mIsHidingSupplier != null && mIsHidingSupplier.get();
+        boolean resizedInImeDirection =
+                isOpening
+                        ? mContainerHeight < staged.mPreparedContainerHeight
+                        : mContainerHeight > staged.mPreparedContainerHeight;
+        if (staged.mPreparedContainerHeight <= 0
+                || mContainerHeight <= 0
+                || !resizedInImeDirection
+                || isKeyboardInOverlayMode
+                || mSheetContent == null
+                || isHiding
+                || mCurrentState == SheetState.HIDDEN
+                || mCurrentState == SheetState.SCROLLING
+                || upperBottom <= lowerBottom) {
+            return;
+        }
+        @Px int heightDelta = Math.abs(mContainerHeight - staged.mPreparedContainerHeight);
+        @Px int restingBottom = computeImeRestingBottom(upperBottom, heightDelta, navBarBottom);
+        @Px int startInset = isOpening ? lowerBottom : upperBottom;
+        @Px int startBottom = Math.max(startInset, restingBottom);
+        @Px int targetBottom = Math.max(targetIme, restingBottom);
+        boolean hasValidTravel =
+                isOpening ? targetBottom > startBottom : startBottom > targetBottom;
+        if (upperBottom <= Math.max(navBarBottom, restingBottom)
+                || !hasValidTravel
+                || MathUtils.areFloatsEqual(
+                        staged.mStartSheetTranslationY, getSheetTranslationY())) {
+            return;
+        }
+        int seedInset = staged.mLastProgressInset >= 0 ? staged.mLastProgressInset : startInset;
+        staged.mAnimation = animation;
+        staged.mStartInset = startInset;
+        staged.mRestingBottom = restingBottom;
+        staged.mLastProgressInset = seedInset;
+        mImeTransition = staged;
+        updateAncestorsUnclipped();
+        // Seed Frame 0 immediately so the sheet starts from its pre-IME top before draw.
+        applyImeContainerTranslation(targetInsets, seedInset);
+    }
+
+    /** Updates container translation for the active IME animation; returns true if handled. */
+    boolean onProgressImeAnimation(
+            WindowInsetsCompat insets,
+            List<WindowInsetsAnimationCompat> animations,
+            @Nullable WindowInsetsCompat targetInsets) {
+        ImeTransition transition = mImeTransition;
+        if (transition == null
+                || transition.mAnimation == null
+                || !animations.contains(transition.mAnimation)) {
+            return false;
+        }
+        @Px int currentIme = insets.getInsets(WindowInsetsCompat.Type.ime()).bottom;
+        transition.mLastProgressInset = currentIme;
+        applyImeContainerTranslation(targetInsets, currentIme);
+        return true;
+    }
+
+    /** Completes the active IME animation when its corresponding animation ends. */
+    void onEndImeAnimation(WindowInsetsAnimationCompat animation) {
+        if (mImeTransition != null && animation == mImeTransition.mAnimation) {
+            resetImeTransition();
+        }
+    }
+
+    /** Re-syncs active IME translation after a container layout change (e.g. delayed margin). */
+    void syncImeTranslationAfterLayout(@Nullable WindowInsetsCompat targetInsets) {
+        ImeTransition transition = mImeTransition;
+        if (transition == null || transition.mAnimation == null) return;
+        if (targetInsets == null) {
+            resetImeTransition();
+            return;
+        }
+        @Px int targetIme = targetInsets.getInsets(WindowInsetsCompat.Type.ime()).bottom;
+        if (targetIme < transition.mStartInset) {
+            if (mContainerHeight <= transition.mPreparedContainerHeight) {
+                resetImeTransition();
+                return;
+            }
+            @Px
+            int navBarBottom =
+                    targetInsets.getInsets(WindowInsetsCompat.Type.navigationBars()).bottom;
+            @Px
+            int newRestingBottom =
+                    computeImeRestingBottom(
+                            transition.mStartInset,
+                            mContainerHeight - transition.mPreparedContainerHeight,
+                            navBarBottom);
+            if (transition.mStartInset <= Math.max(navBarBottom, newRestingBottom)) {
+                resetImeTransition();
+                return;
+            }
+            transition.mRestingBottom = newRestingBottom;
+        } else if (mContainerHeight >= transition.mPreparedContainerHeight) {
+            resetImeTransition();
+            return;
+        }
+        applyImeContainerTranslation(targetInsets, transition.mLastProgressInset);
+    }
+
+    /** Cancels any staged or active IME container-translation transition. */
+    void resetImeTransition() {
+        ImeTransition transition = mImeTransition;
+        if (transition == null) return;
+        boolean wasActive = transition.mAnimation != null;
+        mImeTransition = null;
+        if (wasActive) {
+            if (mSheetContainerDelegate != null) {
+                mSheetContainerDelegate.setContainerTranslationY(0f);
+            }
+            updateAncestorsUnclipped();
+        }
+    }
+
+    private @Px int computeImeRestingBottom(
+            @Px int upperBottom, @Px int containerHeightDelta, @Px int navBarBottom) {
+        @Px int marginFloor = Math.max(0, upperBottom - containerHeightDelta);
+        if (mBottomMargin != 0
+                || (contentCoversBottomControls()
+                        && getTargetOrCurrentState() != SheetState.PEEK)) {
+            return marginFloor;
+        }
+        return Math.max(marginFloor, navBarBottom);
+    }
+
+    private void applyImeContainerTranslation(
+            @Nullable WindowInsetsCompat targetInsets, @Px int currentIme) {
+        ImeTransition transition = mImeTransition;
+        if (transition == null || mSheetContainerDelegate == null || targetInsets == null) {
+            return;
+        }
+        @Px int targetIme = targetInsets.getInsets(WindowInsetsCompat.Type.ime()).bottom;
+        @Px int startBottom = Math.max(transition.mStartInset, transition.mRestingBottom);
+        @Px int targetBottom = Math.max(targetIme, transition.mRestingBottom);
+        int totalTravel = targetBottom - startBottom;
+        if (totalTravel == 0) {
+            mSheetContainerDelegate.setContainerTranslationY(0f);
+            return;
+        }
+        @Px int currentBottom = Math.max(currentIme, transition.mRestingBottom);
+        float remaining =
+                MathUtils.clamp((float) (targetBottom - currentBottom) / totalTravel, 0f, 1f);
+        float translationY =
+                (transition.mStartSheetTranslationY - getSheetTranslationY()) * remaining;
+        mSheetContainerDelegate.setContainerTranslationY(translationY == 0f ? 0f : translationY);
     }
 
     @ColorInt

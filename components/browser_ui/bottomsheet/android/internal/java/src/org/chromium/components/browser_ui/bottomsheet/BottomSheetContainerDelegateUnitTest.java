@@ -18,6 +18,7 @@ import org.junit.Test;
 import org.junit.runner.RunWith;
 
 import org.chromium.base.ContextUtils;
+import org.chromium.base.MathUtils;
 import org.chromium.base.test.BaseRobolectricTestRunner;
 
 /** Unit tests for {@link BottomSheetContainerDelegate}. */
@@ -156,5 +157,18 @@ public class BottomSheetContainerDelegateUnitTest {
         assertFalse(newParent.getClipChildren());
         assertFalse(newParent.getClipToPadding());
         assertTrue(mOuterRoot.getClipChildren());
+    }
+
+    @Test
+    public void testContainerTranslationY() {
+        mDelegate.setContainerTranslationY(42f);
+        assertEquals(42f, mSheetContainer.getTranslationY(), MathUtils.EPSILON);
+
+        mDelegate.setContainerTranslationY(0f);
+        assertEquals(0f, mSheetContainer.getTranslationY(), MathUtils.EPSILON);
+
+        mDelegate.setContainerTranslationY(80f);
+        mDelegate.setSheetContainerForTesting(new FrameLayout(mContext));
+        assertEquals(0f, mSheetContainer.getTranslationY(), MathUtils.EPSILON);
     }
 }
