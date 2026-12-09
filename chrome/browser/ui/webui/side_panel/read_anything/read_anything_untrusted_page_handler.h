@@ -138,7 +138,6 @@ class ReadAnythingWebContentsObserver : public content::WebContentsObserver {
   void AccessibilityEventReceived(
       const ui::AXUpdatesAndEvents& details) override;
   void PrimaryPageChanged(content::Page& page) override;
-  void WebContentsDestroyed() override;
   void DidStopLoading() override;
   void DidUpdateAudioMutingState(bool muted) override;
   void DidFinishNavigation(
@@ -225,7 +224,6 @@ class ReadAnythingUntrustedPageHandler :
   void PrimaryPageChanged();
   void DidStopLoading();
   void DidUpdateAudioMutingState(bool muted);
-  void WebContentsDestroyed();
   void DidFinishNavigation(content::NavigationHandle* navigation_handle);
   void RenderFrameDeleted(content::RenderFrameHost* render_frame_host);
   void OnActiveAXTreeIDChanged();

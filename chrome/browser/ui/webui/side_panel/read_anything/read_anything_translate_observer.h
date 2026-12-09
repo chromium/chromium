@@ -70,7 +70,7 @@ class ReadAnythingTranslateObserver
                content::WebContents& web_contents);
 
   // Stops observing. Must be called before the tab's contents is destroyed or
-  // replaced (e.g. from WebContentsObserver::WebContentsDestroyed()):
+  // replaced (e.g. when the tab will be deleted or its contents discarded):
   // ContentTranslateDriver doesn't notify its TranslationObservers when it's
   // destroyed, so the translation observation can't clean itself up.
   void Reset();

@@ -455,10 +455,6 @@ void ReadAnythingWebContentsObserver::DidUpdateAudioMutingState(bool muted) {
   page_handler_->DidUpdateAudioMutingState(muted);
 }
 
-void ReadAnythingWebContentsObserver::WebContentsDestroyed() {
-  page_handler_->WebContentsDestroyed();
-}
-
 void ReadAnythingWebContentsObserver::DidFinishNavigation(
     content::NavigationHandle* navigation_handle) {
   page_handler_->DidFinishNavigation(navigation_handle);
@@ -658,11 +654,6 @@ bool ReadAnythingUntrustedPageHandler::IsGoogleDocs(const GURL& url) const {
          (url.DomainIs("docs.google.com") ||
           url.DomainIs("docs.sandbox.google.com")) &&
          url.GetPath().starts_with("/document");
-}
-
-void ReadAnythingUntrustedPageHandler::WebContentsDestroyed() {
-  translate_observer_.Reset();
-  audible_closure_.RunAndReset();
 }
 
 void ReadAnythingUntrustedPageHandler::AccessibilityEventReceived(
@@ -1832,10 +1823,11 @@ void ReadAnythingUntrustedPageHandler::OnTabDiscarded(
     tabs::TabInterface* tab,
     content::WebContents* old_contents,
     content::WebContents* new_contents) {
-  // The old contents, and its translate driver, will be destroyed, so stop
-  // observing it now. The new contents is observed in
-  // OnActiveAXTreeIDChanged().
+  // The old contents, with its translate driver and audio monitor, will be
+  // destroyed, so stop observing it and release the audible handle now. The
+  // new contents is observed in OnActiveAXTreeIDChanged().
   translate_observer_.Reset();
+  audible_closure_.RunAndReset();
   main_observer_ = std::make_unique<ReadAnythingWebContentsObserver>(
       weak_factory_.GetSafeRef(), new_contents, kReadAnythingAXMode);
   OnActiveAXTreeIDChanged();
@@ -1849,6 +1841,10 @@ void ReadAnythingUntrustedPageHandler::OnTabWillDetach(
     tabs::TabInterface* tab,
     tabs::TabInterface::DetachReason reason) {
   OnReadAloudAudioStateChange(false);
+  // The tab's contents, and its translate driver, will be destroyed.
+  if (reason == tabs::TabInterface::DetachReason::kDelete) {
+    translate_observer_.Reset();
+  }
 
   // When multiple tabs are open, we receive this call multiple times, so only
   // inform once.
