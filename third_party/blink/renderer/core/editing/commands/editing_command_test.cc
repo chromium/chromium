@@ -3,19 +3,36 @@
 // found in the LICENSE file.
 
 #include <array>
+#include <memory>
 
+#include "base/functional/callback.h"
+#include "base/test/bind.h"
+#include "base/test/gtest_util.h"
 #include "third_party/blink/public/mojom/input/focus_type.mojom-blink.h"
+#include "third_party/blink/public/platform/web_policy_container.h"
+#include "third_party/blink/public/web/web_navigation_params.h"
+#include "third_party/blink/renderer/core/clipboard/system_clipboard.h"
+#include "third_party/blink/renderer/core/dom/document_fragment.h"
+#include "third_party/blink/renderer/core/dom/events/native_event_listener.h"
 #include "third_party/blink/renderer/core/dom/focus_params.h"
 #include "third_party/blink/renderer/core/dom/static_range.h"
 #include "third_party/blink/renderer/core/editing/commands/editing_command_type.h"
 #include "third_party/blink/renderer/core/editing/commands/editor_command.h"
 #include "third_party/blink/renderer/core/editing/commands/editor_command_names.h"
+#include "third_party/blink/renderer/core/editing/commands/replace_selection_command.h"
 #include "third_party/blink/renderer/core/editing/editor.h"
 #include "third_party/blink/renderer/core/editing/frame_selection.h"
 #include "third_party/blink/renderer/core/editing/selection_template.h"
 #include "third_party/blink/renderer/core/editing/testing/editing_test_base.h"
+#include "third_party/blink/renderer/core/event_type_names.h"
 #include "third_party/blink/renderer/core/frame/local_frame.h"
 #include "third_party/blink/renderer/core/frame/settings.h"
+#include "third_party/blink/renderer/core/html/html_html_element.h"
+#include "third_party/blink/renderer/core/testing/mock_policy_container_host.h"
+#include "third_party/blink/renderer/platform/bindings/exception_state.h"
+#include "third_party/blink/renderer/platform/heap/garbage_collected.h"
+#include "third_party/blink/renderer/platform/loader/static_data_navigation_body_loader.h"
+#include "third_party/blink/renderer/platform/testing/unit_test_helpers.h"
 #include "third_party/blink/renderer/platform/wtf/text/wtf_string.h"
 
 namespace blink {
@@ -288,6 +305,136 @@ TEST_F(EditingCommandTest, RemoveFormatInPlaintextOnly) {
                   mojom::blink::FocusType::kNone, nullptr));
   EXPECT_TRUE(command.IsEnabled())
       << "removeFormat should be enabled in richly editable";
+}
+
+namespace {
+
+void CommitHtmlNavigation(LocalFrame& frame,
+                          const KURL& url,
+                          const char* html) {
+  auto params = WebNavigationParams::CreateWithEmptyHTMLForTesting(url);
+  params->body_loader = std::make_unique<StaticDataNavigationBodyLoader>();
+  MockPolicyContainerHost mock_policy_container_host;
+  params->policy_container = std::make_unique<WebPolicyContainer>(
+      WebPolicyContainerPolicies(),
+      mock_policy_container_host.BindNewEndpointAndPassDedicatedRemote());
+  frame.Loader().CommitNavigation(std::move(params), /*extra_data=*/nullptr);
+  Document* doc = frame.GetDocument();
+  if (!doc->documentElement()) {
+    doc->AppendChild(MakeGarbageCollected<HTMLHtmlElement>(*doc));
+  }
+  doc->documentElement()->SetInnerHTMLWithoutTrustedTypes(
+      String::FromUtf8(html));
+}
+
+class CallbackEventListener final : public NativeEventListener {
+ public:
+  explicit CallbackEventListener(base::RepeatingClosure callback)
+      : callback_(std::move(callback)) {}
+
+  void Invoke(ExecutionContext*, Event*) override { callback_.Run(); }
+
+ private:
+  base::RepeatingClosure callback_;
+};
+
+}  // namespace
+
+TEST_F(EditingCommandTest,
+       ReplaceSelectionCommandCrashesOnCrossDocumentFragment) {
+  NavigateTo(KURL("https://example.com/"));
+  Document* other_doc =
+      Document::CreateForTest(*GetDocument().GetExecutionContext());
+  DocumentFragment* foreign_fragment = DocumentFragment::Create(*other_doc);
+  EXPECT_CHECK_DEATH(MakeGarbageCollected<ReplaceSelectionCommand>(
+      GetDocument(), foreign_fragment, ReplaceSelectionCommand::kPreventNesting,
+      EditCommand::PasswordEchoBehavior::kDoNotEcho));
+}
+
+TEST_F(EditingCommandTest,
+       EditCommandCrashesOnExecutingCommandDocumentMismatch) {
+  NavigateTo(KURL("https://example.com/"));
+  Document* initial_doc = &GetDocument();
+  Editor::ScopedExecutingCommandDocument executing_document(
+      GetFrame().GetEditor(), initial_doc);
+  CommitHtmlNavigation(GetFrame(),
+                       KURL("https://other.example.com/victim.html"),
+                       "<body contenteditable>victim</body>");
+  ASSERT_NE(initial_doc, &GetDocument());
+  EXPECT_CHECK_DEATH(MakeGarbageCollected<ReplaceSelectionCommand>(
+      GetDocument(), DocumentFragment::Create(GetDocument()),
+      ReplaceSelectionCommand::kPreventNesting,
+      EditCommand::PasswordEchoBehavior::kDoNotEcho));
+}
+
+TEST_F(EditingCommandTest,
+       InsertHtmlNoOpWhenFrameNavigatesDuringFragmentParsing) {
+  NavigateTo(KURL("https://example.com/"));
+  GetDocument().GetSettings()->SetScriptEnabled(true);
+  GetDocument().setDesignMode("on");
+  Selection().SetSelection(SetSelectionTextToBody("<div>^initial|</div>"),
+                           SetSelectionOptions());
+  Document& initial_doc = GetDocument();
+  GetDocument().addEventListener(
+      AtomicString("trigger-nav"),
+      MakeGarbageCollected<CallbackEventListener>(
+          base::BindLambdaForTesting([&]() {
+            CommitHtmlNavigation(GetFrame(),
+                                 KURL("https://other.example.com/victim.html"),
+                                 "<body contenteditable>victim</body>");
+            Document* next_doc = GetFrame().GetDocument();
+            next_doc->body()->Focus();
+            GetFrame().Selection().SetSelection(
+                SelectionInDomTree::Builder()
+                    .SelectAllChildren(*next_doc->body())
+                    .Build(),
+                SetSelectionOptions());
+          })));
+
+  EXPECT_FALSE(GetDocument().execCommand(
+      "insertHTML", false,
+      "<b id='injected'>injected</b><svg><svg onload=\"document.dispatchEvent("
+      "new Event('trigger-nav'))\"></svg></svg>",
+      ASSERT_NO_EXCEPTION));
+  ASSERT_NE(&initial_doc, &GetDocument());
+  EXPECT_EQ(KURL("https://other.example.com/victim.html"), GetDocument().Url());
+  EXPECT_EQ(nullptr, GetDocument().getElementById(AtomicString("injected")));
+  EXPECT_EQ("victim", GetDocument().body()->GetInnerHTMLString());
+}
+
+TEST_F(EditingCommandTest, CopyNoOpWhenFrameNavigatesDuringCopyEvent) {
+  NavigateTo(KURL("https://example.com/"));
+  GetFrame().GetSystemClipboard()->WritePlainText("sentinel");
+  GetFrame().GetSystemClipboard()->CommitWrite();
+  test::RunPendingTasks();
+  Selection().SetSelection(
+      SetSelectionTextToBody("<div id='ed' contenteditable>^initial|</div>"),
+      SetSelectionOptions());
+  Element* div = GetElementById("ed");
+  div->Focus();
+  Document& initial_doc = GetDocument();
+  div->addEventListener(event_type_names::kCopy,
+                        MakeGarbageCollected<CallbackEventListener>(
+                            base::BindLambdaForTesting([&]() {
+                              CommitHtmlNavigation(
+                                  GetFrame(),
+                                  KURL("https://other.example.com/victim.html"),
+                                  "<body>secret</body>");
+                              Document* next_doc = GetFrame().GetDocument();
+                              GetFrame().Selection().SetSelection(
+                                  SelectionInDomTree::Builder()
+                                      .SelectAllChildren(*next_doc->body())
+                                      .Build(),
+                                  SetSelectionOptions());
+                            })));
+
+  EXPECT_TRUE(GetFrame().GetEditor().ExecuteCommand("Copy"));
+  test::RunPendingTasks();
+  ASSERT_NE(&initial_doc, &GetDocument());
+  EXPECT_EQ("sentinel", GetFrame().GetSystemClipboard()->ReadPlainText());
+  GetFrame().GetSystemClipboard()->WritePlainText(String(""));
+  GetFrame().GetSystemClipboard()->CommitWrite();
+  test::RunPendingTasks();
 }
 
 }  // namespace blink

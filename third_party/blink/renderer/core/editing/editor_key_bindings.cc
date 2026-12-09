@@ -45,8 +45,9 @@ namespace blink {
 
 bool Editor::HandleEditingKeyboardEvent(KeyboardEvent* evt) {
   const WebKeyboardEvent* key_event = evt->KeyEvent();
-  if (!key_event)
+  if (!key_event || !frame_->Selection().IsAvailable()) {
     return false;
+  }
 
   WritingMode writing_mode = WritingMode::kHorizontalTb;
   const Node* node =
