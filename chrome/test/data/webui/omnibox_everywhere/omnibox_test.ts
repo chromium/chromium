@@ -1171,6 +1171,69 @@ suite('OmniboxEverywhereOmniboxTest', () => {
       });
 
   test(
+      'lens help bubble unregisters when lens button hides and re-registers ' +
+          'when restored',
+      async () => {
+        const bubbleParams = {
+          id: {
+            nativeIdentifier: 'kOmniboxEverywhereLensButtonElementId',
+            secondaryIdentifier: '0',
+          },
+          closeButtonAltText: 'Close',
+          position: HelpBubbleArrowPosition.BOTTOM_CENTER,
+          bodyText: 'Lens Help',
+          bodyIconName: null,
+          bodyIconAltText: '',
+          buttons: [],
+          focusOnShowHint: null,
+          titleText: null,
+          progress: null,
+          timeout: null,
+        };
+
+        assertTrue(
+            omnibox.canShowHelpBubble('kOmniboxEverywhereLensButtonElementId'));
+        omnibox.showHelpBubble(bubbleParams);
+        await microtasksFinished();
+        assertTrue(omnibox.isLensHelpBubbleShowing);
+
+        // Switching to a non-Google DSE / disabling fusebox removes
+        // `#lensSearchButton`. Hide any active bubble and unregister the
+        // detached anchor so subsequent promo triggers don't attach into
+        // detached DOM.
+        testProxy.page.updateAimPopupEligibility(false);
+        await microtasksFinished();
+
+        assertEquals(
+            null, omnibox.shadowRoot.querySelector('#lensSearchButton'));
+        assertFalse(omnibox.isLensHelpBubbleShowing);
+        assertFalse(
+            omnibox.canShowHelpBubble('kOmniboxEverywhereLensButtonElementId'));
+
+        // Restoring eligibility re-inserts `#lensSearchButton` and re-registers
+        // the live button so showing the help bubble succeeds.
+        testProxy.page.updateAimPopupEligibility(true);
+        await microtasksFinished();
+
+        const restoredLensButton =
+            omnibox.shadowRoot.querySelector<HTMLElement>('#lensSearchButton');
+        assertTrue(!!restoredLensButton);
+        assertTrue(
+            omnibox.canShowHelpBubble('kOmniboxEverywhereLensButtonElementId'));
+        omnibox.showHelpBubble(bubbleParams);
+        await microtasksFinished();
+        assertTrue(omnibox.isLensHelpBubbleShowing);
+        assertEquals(
+            restoredLensButton,
+            omnibox
+                .getHelpBubbleForTesting(
+                    'kOmniboxEverywhereLensButtonElementId')
+                ?.getAnchorElement());
+
+        omnibox.hideHelpBubble('kOmniboxEverywhereLensButtonElementId');
+      });
+
+  test(
       'clicking lens button again toggles it off without calling ' +
           'showScreenshotMenu again',
       async () => {

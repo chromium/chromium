@@ -286,6 +286,7 @@ export class OmniboxEverywhereOmniboxElement extends
       null;
   private isPlaceholderCycling_: boolean = false;
   private eventTracker_: EventTracker = new EventTracker();
+  private registeredLensButton_: HTMLElement|null = null;
 
   constructor() {
     super();
@@ -358,6 +359,7 @@ export class OmniboxEverywhereOmniboxElement extends
           this.inputState_ = response.state;
         })
         .catch(() => {});
+    this.updateLensHelpBubbleRegistration_();
   }
 
   override disconnectedCallback() {
@@ -396,6 +398,7 @@ export class OmniboxEverywhereOmniboxElement extends
     }
     this.placeholderCycler_?.stop();
     this.isPlaceholderCycling_ = false;
+    this.registeredLensButton_ = null;
   }
 
   override willUpdate(changedProperties: PropertyValues<this>) {
@@ -420,19 +423,6 @@ export class OmniboxEverywhereOmniboxElement extends
     super.firstUpdated(changedProperties);
     this.$.lensPlaceholder.innerHTML = this.i18nAdvanced(
         'searchBoxHintLens', {substitutions: ['<span></span>']});
-    const lensButton =
-        this.shadowRoot?.querySelector<HTMLElement>('#lensSearchButton');
-    if (lensButton) {
-      this.registerHelpBubble(
-          'kOmniboxEverywhereLensButtonElementId', lensButton, {
-            onHelpBubbleShown: () => {
-              this.isLensHelpBubbleShowing = true;
-            },
-            onHelpBubbleHidden: () => {
-              this.isLensHelpBubbleShowing = false;
-            },
-          });
-    }
     installContextMenuToggleCloseListeners(
         this.shadowRoot, () => this.omniboxEverywhereUnboundedEnabled,
         () => this.getContextEntrypoint_(), () => this.isContextMenuOpen,
@@ -441,6 +431,7 @@ export class OmniboxEverywhereOmniboxElement extends
 
   override updated(changedProperties: PropertyValues<this>) {
     super.updated(changedProperties);
+    this.updateLensHelpBubbleRegistration_();
     if (changedProperties.has('multiLineEnabled') ||
         this.$.input?.isUpdatePending) {
       this.$.input.updateComplete.then(() => {
@@ -451,6 +442,36 @@ export class OmniboxEverywhereOmniboxElement extends
       return;
     }
     this.updatePlaceholderCycler_();
+  }
+
+  // Keep the Lens help-bubble anchor synced with the conditionally rendered
+  // `#lensSearchButton`. Leaving a detached button registered causes
+  // `HelpBubbleController.show()` to insert `<help-bubble>` into detached DOM
+  // and throw when `focus()` accesses `this.$.buttons`.
+  private updateLensHelpBubbleRegistration_() {
+    const lensButton =
+        this.shadowRoot?.querySelector<HTMLElement>('#lensSearchButton') ??
+        null;
+    if (lensButton === this.registeredLensButton_) {
+      return;
+    }
+    if (this.registeredLensButton_) {
+      this.hideHelpBubble('kOmniboxEverywhereLensButtonElementId');
+      this.unregisterHelpBubble('kOmniboxEverywhereLensButtonElementId');
+      this.registeredLensButton_ = null;
+    }
+    if (lensButton) {
+      this.registerHelpBubble(
+          'kOmniboxEverywhereLensButtonElementId', lensButton, {
+            onHelpBubbleShown: () => {
+              this.isLensHelpBubbleShowing = true;
+            },
+            onHelpBubbleHidden: () => {
+              this.isLensHelpBubbleShowing = false;
+            },
+          });
+      this.registeredLensButton_ = lensButton;
+    }
   }
 
   focusInput() {
