@@ -96,6 +96,8 @@ source_set("test_support") {
     "content_autofill_driver_test_api.h",
     "integrators/custom_form_controls/mock_custom_form_control_agent.cc",
     "integrators/custom_form_controls/mock_custom_form_control_agent.h",
+    "mock_autofill_agent.cc",
+    "mock_autofill_agent.h",
     "test_autofill_client_injector.cc",
     "test_autofill_client_injector.h",
     "test_autofill_driver_injector.cc",
@@ -124,6 +126,7 @@ source_set("test_support") {
 
   deps = [
     "//base",
+    "//base/test:test_support",
     "//components/keyed_service/content",
   ]
 }
