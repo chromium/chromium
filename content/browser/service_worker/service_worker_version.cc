@@ -1312,11 +1312,19 @@ void ServiceWorkerVersion::Doom() {
   // - If this is a client in the back/forward cache, the service worker may
   // still be normally unregistered, because back/forward cached clients do not
   // count as true controllees for service worker lifecycle purposes.
-  auto bf_iter = bfcached_controllee_map_.begin();
-  while (bf_iter != bfcached_controllee_map_.end()) {
-    ServiceWorkerClient* bf_service_worker_client = bf_iter->second.get();
-    ++bf_iter;
-    bf_service_worker_client->NotifyControllerLost();
+  // Notifying a controllee can synchronously remove other controllees from
+  // the map (see https://crbug.com/590106543), so iterate over a copy of the
+  // keys and look each one up again.
+  std::vector<std::string> bfcached_client_uuids;
+  bfcached_client_uuids.reserve(bfcached_controllee_map_.size());
+  for (const auto& [client_uuid, client] : bfcached_controllee_map_) {
+    bfcached_client_uuids.push_back(client_uuid);
+  }
+  for (const std::string& client_uuid : bfcached_client_uuids) {
+    auto it = bfcached_controllee_map_.find(client_uuid);
+    if (it != bfcached_controllee_map_.end() && it->second) {
+      it->second->NotifyControllerLost();
+    }
   }
 
   // Any controllee this version had should have removed itself.
