@@ -490,6 +490,10 @@ void SpellChecker::RespondToChangedSelection() {
   idle_spell_check_controller_->RespondToChangedSelection();
 }
 
+void SpellChecker::RespondToChangedFocus() {
+  idle_spell_check_controller_->RespondToChangedFocus();
+}
+
 void SpellChecker::RespondToChangedContents() {
   idle_spell_check_controller_->RespondToChangedContents();
 }

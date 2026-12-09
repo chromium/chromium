@@ -68,6 +68,7 @@ class CORE_EXPORT SpellChecker final : public GarbageCollected<SpellChecker> {
   void ShowSpellingGuessPanel();
   void RespondToChangedContents();
   void RespondToChangedSelection();
+  void RespondToChangedFocus();
   void RespondToChangedEnablement(const HTMLElement&, bool enabled);
   DocumentMarkerGroup* GetSpellCheckMarkerGroupUnderSelection() const;
   // The first String returned in the pair is the selected text.

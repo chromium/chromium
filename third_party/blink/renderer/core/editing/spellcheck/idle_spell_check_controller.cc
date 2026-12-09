@@ -158,6 +158,44 @@ void IdleSpellCheckController::RespondToChangedSelection() {
   SetNeedsInvocation();
 }
 
+void IdleSpellCheckController::RespondToChangedFocus() {
+  if (!IsSpellCheckingEnabled()) {
+    Deactivate();
+    return;
+  }
+  // Idle spell checking only checks the focused editable, and is otherwise
+  // started by selection and content changes. Focusing an editable doesn't
+  // always change the selection, e.g. when a click puts the caret back where it
+  // was before the editable lost focus. Without this, a check skipped while the
+  // editable wasn't focused, such as the one requested when a word is removed
+  // from the document's custom dictionary, would wait for the next selection
+  // change. A check runs only if the editable hasn't been fully checked since,
+  // so this costs little when nothing is pending.
+
+  // A check is already pending, e.g. because focusing moved the selection.
+  if (state_ == State::kHotModeRequested) {
+    return;
+  }
+  // Only user focus counts. Focus from script authorizes no checking, and
+  // must not cancel a check that is already pending either, which
+  // RespondToChangedSelection() would do.
+  const Element* focused_element = GetDocument().FocusedElement();
+  if (!focused_element || !focused_element->WasLastFocusFromUserGesture()) {
+    return;
+  }
+  // Respond only if the selection is in the editable that gained focus. This
+  // leaves out non-editable controls, focusable elements inside an editable
+  // and read-only text controls. When focus moves to another editable, the
+  // selection follows later and responds itself.
+  const Position& position =
+      GetWindow().GetFrame()->Selection().GetSelectionInDomTree().Focus();
+  const Element* root_editable = RootEditableElementOf(position);
+  if (!root_editable || !IsFocusedEditingRoot(*root_editable)) {
+    return;
+  }
+  RespondToChangedSelection();
+}
+
 void IdleSpellCheckController::RespondToChangedContents() {
   if (!IsSpellCheckingEnabled()) {
     Deactivate();

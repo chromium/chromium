@@ -64,6 +64,7 @@
 #include "third_party/blink/renderer/core/editing/selection_modifier.h"
 #include "third_party/blink/renderer/core/editing/selection_template.h"
 #include "third_party/blink/renderer/core/editing/serializers/serialization.h"
+#include "third_party/blink/renderer/core/editing/spellcheck/spell_checker.h"
 #include "third_party/blink/renderer/core/editing/text_affinity.h"
 #include "third_party/blink/renderer/core/editing/visible_position.h"
 #include "third_party/blink/renderer/core/editing/visible_selection.h"
@@ -550,6 +551,11 @@ void FrameSelection::NodeWillBeRemoved(Node& node) {
 
 void FrameSelection::DidChangeFocus() {
   UpdateAppearance();
+  // Lets idle spell checking run a check it skipped while the editable wasn't
+  // focused. Page focus changes and focus returning from another frame don't
+  // come through here, but they don't need to: they leave
+  // Document::FocusedElement() unchanged, so no check was skipped for focus.
+  frame_->GetSpellChecker().RespondToChangedFocus();
 }
 
 void FrameSelection::UpdateTextOverflowOfSelectionFocus(const Element& element,

@@ -51,6 +51,10 @@ class CORE_EXPORT IdleSpellCheckController final
   void RespondToChangedSelection();
   void RespondToChangedContents();
   void RespondToChangedEnablement();
+  // Called when the focused element changes. Treated like a selection change
+  // when an editable gains focus, since focusing one doesn't always change the
+  // selection.
+  void RespondToChangedFocus();
 
   // Cleans everything up and makes the callback inactive. Should be called when
   // document is detached or spellchecking is globally disabled.

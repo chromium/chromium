@@ -10,6 +10,7 @@
 #include <memory>
 #include <vector>
 
+#include "base/test/metrics/histogram_tester.h"
 #include "third_party/blink/public/common/features.h"
 #include "third_party/blink/public/platform/web_string.h"
 #include "third_party/blink/public/web/web_spelling_marker.h"
@@ -25,6 +26,7 @@
 #include "third_party/blink/renderer/core/editing/frame_selection.h"
 #include "third_party/blink/renderer/core/editing/ime/input_method_controller.h"
 #include "third_party/blink/renderer/core/editing/selection_template.h"
+#include "third_party/blink/renderer/core/editing/spellcheck/cold_mode_spell_check_requester.h"
 #include "third_party/blink/renderer/core/editing/spellcheck/spell_check_requester.h"
 #include "third_party/blink/renderer/core/editing/spellcheck/spell_check_test_base.h"
 #include "third_party/blink/renderer/core/editing/spellcheck/spell_checker.h"
@@ -870,6 +872,149 @@ TEST_P(IdleSpellCheckControllerRequestTextTest,
   }
   EXPECT_TRUE(checked_allowed);
   EXPECT_FALSE(checked_probe);
+}
+
+// A check requested while an editable isn't focused is skipped, and must run
+// once the editable gains focus again, even if the selection doesn't change,
+// e.g. when a click puts the caret back where it was. A page that removes a
+// word from its custom dictionary from a button's click handler relies on
+// this to get the word's markers back.
+TEST_P(IdleSpellCheckControllerRequestTextTest,
+       RefocusWithoutSelectionChangeRunsSkippedCheck) {
+  for (const char* html :
+       {"<div id='editor' contenteditable spellcheck='true'>zzxq notaword</div>"
+        "<button id='button'>Remove</button>"
+        "<input id='input_button' type='button' value='Remove'>",
+        "<input id='editor' spellcheck='true' value='zzxq notaword'>"
+        "<button id='button'>Remove</button>"
+        "<input id='input_button' type='button' value='Remove'>",
+        "<textarea id='editor' spellcheck='true'>zzxq notaword</textarea>"
+        "<button id='button'>Remove</button>"
+        "<input id='input_button' type='button' value='Remove'>"}) {
+    SCOPED_TRACE(html);
+    IdleChecker().Deactivate();
+    SetBodyContent(html);
+    LocalFrame::NotifyUserActivation(
+        &GetFrame(), mojom::UserActivationNotificationType::kTest);
+    Element* editor = QuerySelector("#editor");
+    Element* button = QuerySelector("#button");
+    Element* input_button = QuerySelector("#input_button");
+    ASSERT_NO_FATAL_FAILURE(
+        FocusEditableAtEnd(*editor, mojom::blink::FocusType::kMouse));
+    ASSERT_NO_FATAL_FAILURE(RunHotAndColdModeChecking(true));
+    ASSERT_EQ(State::kInactive, IdleChecker().GetState());
+    const SelectionInDomTree selection =
+        GetFrame().Selection().GetSelectionInDomTree();
+
+    // Focusing an element that isn't editable, including an <input> that
+    // isn't a text field, requests no check.
+    for (Element* non_editable : {button, input_button}) {
+      non_editable->Focus(FocusParams(SelectionBehaviorOnFocus::kNone,
+                                      mojom::blink::FocusType::kMouse,
+                                      /*capabilities=*/nullptr));
+      UpdateAllLifecyclePhasesForTest();
+      ASSERT_EQ(non_editable, GetDocument().FocusedElement());
+      ASSERT_EQ(selection, GetFrame().Selection().GetSelectionInDomTree());
+      EXPECT_EQ(State::kInactive, IdleChecker().GetState());
+    }
+
+    // What SpellCheckCustomDictionary::removeWords() does. The editable isn't
+    // focused, so neither mode checks it unless checking is unrestricted.
+    IdleChecker().GetColdModeRequester().InvalidateFullyCheckedRoots();
+    IdleChecker().RespondToChangedContents();
+    client_.Clear();
+    // SpellChecker::IsSpellCheckingEnabledAt() requires an <input> to have
+    // focus, even when checking is unrestricted.
+    const bool checked_while_unfocused =
+        IsUnrestricted() && !editor->HasTagName(html_names::kInputTag);
+    ASSERT_NO_FATAL_FAILURE(RunHotModeChecking(checked_while_unfocused));
+    ASSERT_NO_FATAL_FAILURE(RunColdModeChecking(checked_while_unfocused));
+    ASSERT_EQ(State::kInactive, IdleChecker().GetState());
+
+    // Focus the editable again without changing the selection. Unless the
+    // editable was already checked above, it is checked now.
+    editor->Focus(FocusParams(SelectionBehaviorOnFocus::kNone,
+                              mojom::blink::FocusType::kMouse,
+                              /*capabilities=*/nullptr));
+    UpdateAllLifecyclePhasesForTest();
+    ASSERT_EQ(editor, GetDocument().FocusedElement());
+    ASSERT_EQ(selection, GetFrame().Selection().GetSelectionInDomTree());
+    client_.Clear();
+    ASSERT_NO_FATAL_FAILURE(RunHotModeChecking(!checked_while_unfocused));
+    ASSERT_NO_FATAL_FAILURE(RunColdModeChecking(!checked_while_unfocused));
+    if (!checked_while_unfocused) {
+      ASSERT_FALSE(client_.Texts().empty());
+      EXPECT_TRUE(client_.Texts().front().contains("zzxq notaword"));
+    }
+  }
+}
+
+// Focus from script authorizes no checking, and doesn't cancel a check that
+// is already pending.
+TEST_P(IdleSpellCheckControllerRequestTextTest,
+       ScriptFocusDoesNotAuthorizeOrCancelPendingCheck) {
+  SetBodyContent(
+      "<div id='editor' contenteditable spellcheck='true'>zzxq notaword</div>"
+      "<button id='button'>Remove</button>");
+  LocalFrame::NotifyUserActivation(
+      &GetFrame(), mojom::UserActivationNotificationType::kTest);
+  Element* editor = QuerySelector("#editor");
+  Element* button = QuerySelector("#button");
+  ASSERT_NO_FATAL_FAILURE(
+      FocusEditableAtEnd(*editor, mojom::blink::FocusType::kMouse));
+  ASSERT_NO_FATAL_FAILURE(RunHotAndColdModeChecking(true));
+
+  // Focus from script on another element doesn't cancel a pending check.
+  IdleChecker().RespondToChangedContents();
+  ASSERT_EQ(State::kHotModeRequested, IdleChecker().GetState());
+  const int handle = IdleChecker().IdleCallbackHandle();
+  button->Focus(FocusParams(SelectionBehaviorOnFocus::kNone,
+                            mojom::blink::FocusType::kScript,
+                            /*capabilities=*/nullptr));
+  UpdateAllLifecyclePhasesForTest();
+  EXPECT_EQ(State::kHotModeRequested, IdleChecker().GetState());
+  EXPECT_EQ(handle, IdleChecker().IdleCallbackHandle());
+
+  // Focus from script back on the editable requests no check.
+  IdleChecker().Deactivate();
+  IdleChecker().GetColdModeRequester().InvalidateFullyCheckedRoots();
+  editor->Focus(FocusParams(SelectionBehaviorOnFocus::kNone,
+                            mojom::blink::FocusType::kScript,
+                            /*capabilities=*/nullptr));
+  UpdateAllLifecyclePhasesForTest();
+  EXPECT_EQ(State::kInactive, IdleChecker().GetState());
+}
+
+// Focusing an editable that moves the selection into it, e.g. with the
+// keyboard, responds to the selection change once, not again for the focus.
+TEST_P(IdleSpellCheckControllerRequestTextTest,
+       FocusThatMovesSelectionRespondsOnce) {
+  SetBodyContent(
+      "<button id='button'>Remove</button>"
+      "<div id='editor' contenteditable spellcheck='true'>zzxq notaword</div>");
+  LocalFrame::NotifyUserActivation(
+      &GetFrame(), mojom::UserActivationNotificationType::kTest);
+  QuerySelector("#button")->Focus(FocusParams(SelectionBehaviorOnFocus::kNone,
+                                              mojom::blink::FocusType::kForward,
+                                              /*capabilities=*/nullptr));
+  UpdateAllLifecyclePhasesForTest();
+  IdleChecker().Deactivate();
+
+  base::HistogramTester histogram_tester;
+  Element* editor = QuerySelector("#editor");
+  editor->Focus(FocusParams(SelectionBehaviorOnFocus::kRestore,
+                            mojom::blink::FocusType::kForward,
+                            /*capabilities=*/nullptr));
+  UpdateAllLifecyclePhasesForTest();
+  ASSERT_EQ(editor, GetDocument().FocusedElement());
+  ASSERT_TRUE(editor->contains(GetFrame()
+                                   .Selection()
+                                   .GetSelectionInDomTree()
+                                   .Focus()
+                                   .ComputeContainerNode()));
+  EXPECT_EQ(State::kHotModeRequested, IdleChecker().GetState());
+  histogram_tester.ExpectUniqueSample(
+      "WebCore.Editing.SpellCheckUserActionLimitation.Hot.Selection", false, 1);
 }
 
 }  // namespace blink
