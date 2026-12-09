@@ -58,7 +58,9 @@ class ProtocolHandlerNavigationThrottle : public content::NavigationThrottle {
  private:
   content::NavigationThrottle::ThrottleCheckResult ThrottleNavigation();
   void RequestPermissionForHandler();
-  void OnProtocolHandlerPermissionGranted(const GURL& target_url, bool save);
+  void LaunchPermissionPrompt();
+  void OnProtocolHandlerPermissionGranted(const ProtocolHandler& handler,
+                                          bool save);
   void OnProtocolHandlerPermissionDenied();
 
   // The ProtocolHandlerRegistry instance is a KeyedService which ownership is

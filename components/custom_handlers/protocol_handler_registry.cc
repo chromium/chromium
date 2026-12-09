@@ -480,22 +480,37 @@ bool ProtocolHandlerRegistry::IsHandledProtocol(std::string_view scheme) const {
   return !handler.IsEmpty() && handler.is_confirmed();
 }
 
-void ProtocolHandlerRegistry::ConfirmProtocolHandler(std::string_view scheme,
-                                                     bool save) {
+bool ProtocolHandlerRegistry::ConfirmProtocolHandler(
+    const ProtocolHandler& handler,
+    bool save) {
   DCHECK_CURRENTLY_ON(BrowserThread::UI);
-  ProtocolHandler handler = GetHandlerForInternal(scheme);
-  CHECK(handler.IsValid());
-  if (handler.is_confirmed()) {
-    return;
+  // The user's decision is about `handler`, so it must not be applied to
+  // whatever handler happens to be the default now. Handlers are compared by
+  // protocol and url only, hence the owner is checked as well.
+  ProtocolHandler default_handler = GetHandlerFor(handler.protocol());
+  if (default_handler.IsEmpty() || default_handler != handler ||
+      default_handler.extension_id() != handler.extension_id() ||
+      default_handler.web_app_id() != handler.web_app_id()) {
+    return false;
   }
-  RemoveHandler(handler);
-  handler.Confirm();
-  RegisterProtocolHandler(handler, USER);
-  SetDefault(handler);
+  // The user may have been asked about the same handler more than once, e.g.
+  // in two tabs.
+  if (default_handler.is_confirmed()) {
+    return true;
+  }
+  // TODO(crbug.com/40482153): Mark the stored handler as confirmed instead of
+  // removing it and registering it again, which makes another handler the
+  // default for a moment, notifies the observers of that, registers the
+  // protocol with the OS again and saves even if `save` is false.
+  RemoveHandler(default_handler);
+  default_handler.Confirm();
+  RegisterProtocolHandler(default_handler, USER);
+  SetDefault(default_handler);
   if (save) {
     Save();
   }
   NotifyChanged();
+  return true;
 }
 
 bool ProtocolHandlerRegistry::IsProtocolHandlerConfirmed(

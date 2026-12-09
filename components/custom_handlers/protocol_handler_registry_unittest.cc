@@ -1055,7 +1055,8 @@ TEST_F(ProtocolHandlerRegistryTest,
   ProtocolHandler manifest_handler = CreateExtensionProtocolHandler(
       "mailto", GURL("https://test.com/seed/%s"), kExtensionId);
   registry()->OnAcceptRegisterProtocolHandler(manifest_handler);
-  registry()->ConfirmProtocolHandler("mailto", /*save=*/true);
+  ASSERT_TRUE(
+      registry()->ConfirmProtocolHandler(manifest_handler, /*save=*/true));
   ASSERT_FALSE(registry()->ProtocolHandlerNeedsConfirmation("mailto"));
 
   ProtocolHandler web_handler =
@@ -1076,7 +1077,7 @@ TEST_F(ProtocolHandlerRegistryTest,
   ProtocolHandler foo_handler = CreateExtensionProtocolHandler(
       "mailto", GURL("https://test.com/foo/%s"), kIdFoo);
   registry()->OnAcceptRegisterProtocolHandler(foo_handler);
-  registry()->ConfirmProtocolHandler("mailto", /*save=*/true);
+  ASSERT_TRUE(registry()->ConfirmProtocolHandler(foo_handler, /*save=*/true));
 
   ProtocolHandler bar_handler = CreateExtensionProtocolHandler(
       "mailto", GURL("https://test.com/bar/%s"), kIdBar);
@@ -1554,12 +1555,93 @@ TEST_F(ProtocolHandlerRegistryTest, OnlyExtensionHandlersUnconfirmed) {
 
 TEST_F(ProtocolHandlerRegistryTest, ConfirmHandler) {
   const std::string kIdBar("barabbbbccccddddeeeeffffgggghhhh");
-  registry()->OnAcceptRegisterProtocolHandler(CreateExtensionProtocolHandler(
-      "web+news", GURL("https://test/%s"), kIdBar));
+  ProtocolHandler handler = CreateExtensionProtocolHandler(
+      "web+news", GURL("https://test/%s"), kIdBar);
+  registry()->OnAcceptRegisterProtocolHandler(handler);
   EXPECT_FALSE(registry()->IsProtocolHandlerConfirmed("web+news"));
 
-  registry()->ConfirmProtocolHandler("web+news", false /*save*/);
+  EXPECT_TRUE(registry()->ConfirmProtocolHandler(handler, false /*save*/));
   EXPECT_TRUE(registry()->IsProtocolHandlerConfirmed("web+news"));
+
+  // Confirming it again, e.g. from a second prompt, changes nothing.
+  EXPECT_TRUE(registry()->ConfirmProtocolHandler(handler, /*save=*/false));
+  EXPECT_TRUE(registry()->IsProtocolHandlerConfirmed("web+news"));
+}
+
+// The user confirms the handler they were asked about. If another one became
+// the default for the protocol in the meantime, nothing is confirmed.
+TEST_F(ProtocolHandlerRegistryTest, ConfirmHandlerThatIsNoLongerDefault) {
+  const std::string kIdFoo("fooabbbbccccddddeeeeffffgggghhhh");
+  const std::string kIdBar("barabbbbccccddddeeeeffffgggghhhh");
+  ProtocolHandler foo_handler = CreateExtensionProtocolHandler(
+      "web+news", GURL("https://foo.test/%s"), kIdFoo);
+  ProtocolHandler bar_handler = CreateExtensionProtocolHandler(
+      "web+news", GURL("https://bar.test/%s"), kIdBar);
+  registry()->OnAcceptRegisterProtocolHandler(foo_handler);
+  registry()->OnAcceptRegisterProtocolHandler(bar_handler);
+  ASSERT_TRUE(registry()->IsDefault(bar_handler));
+
+  EXPECT_FALSE(registry()->ConfirmProtocolHandler(foo_handler, /*save=*/true));
+  EXPECT_TRUE(registry()->IsDefault(bar_handler));
+  EXPECT_FALSE(registry()->IsProtocolHandlerConfirmed("web+news"));
+  for (const auto& handler : registry()->GetHandlersFor("web+news")) {
+    EXPECT_FALSE(handler.is_confirmed());
+  }
+
+  EXPECT_TRUE(registry()->ConfirmProtocolHandler(bar_handler, /*save=*/true));
+  EXPECT_TRUE(registry()->IsDefault(bar_handler));
+  EXPECT_TRUE(registry()->IsProtocolHandlerConfirmed("web+news"));
+}
+
+// The handler the user was asked about is gone: there is nothing to confirm,
+// and it must not come back.
+TEST_F(ProtocolHandlerRegistryTest, ConfirmRemovedHandler) {
+  const std::string kIdBar("barabbbbccccddddeeeeffffgggghhhh");
+  ProtocolHandler handler = CreateExtensionProtocolHandler(
+      "web+news", GURL("https://test/%s"), kIdBar);
+  registry()->OnAcceptRegisterProtocolHandler(handler);
+  registry()->RemoveHandler(handler);
+  ASSERT_FALSE(registry()->HasDefaultHandler("web+news"));
+
+  EXPECT_FALSE(registry()->ConfirmProtocolHandler(handler, /*save=*/true));
+  EXPECT_FALSE(registry()->HasDefaultHandler("web+news"));
+  EXPECT_FALSE(registry()->IsRegistered(handler));
+}
+
+// Nothing is confirmed while the handlers are disabled: the handler wouldn't
+// be used, and it's still waiting for the user's decision once they are
+// enabled again.
+TEST_F(ProtocolHandlerRegistryTest, ConfirmHandlerWhileDisabled) {
+  const std::string kIdBar("barabbbbccccddddeeeeffffgggghhhh");
+  ProtocolHandler handler = CreateExtensionProtocolHandler(
+      "web+news", GURL("https://test/%s"), kIdBar);
+  registry()->OnAcceptRegisterProtocolHandler(handler);
+  registry()->Disable();
+
+  EXPECT_FALSE(registry()->ConfirmProtocolHandler(handler, /*save=*/true));
+
+  registry()->Enable();
+  EXPECT_TRUE(registry()->IsDefault(handler));
+  EXPECT_TRUE(registry()->ProtocolHandlerNeedsConfirmation("web+news"));
+  EXPECT_TRUE(registry()->ConfirmProtocolHandler(handler, /*save=*/true));
+  EXPECT_TRUE(registry()->IsProtocolHandlerConfirmed("web+news"));
+}
+
+// Handlers are compared by protocol and url only, but the user is asked about
+// an extension's handler: the same handler from another extension is not the
+// one they were asked about.
+TEST_F(ProtocolHandlerRegistryTest, ConfirmHandlerWithDifferentOwner) {
+  const std::string kIdFoo("fooabbbbccccddddeeeeffffgggghhhh");
+  const std::string kIdBar("barabbbbccccddddeeeeffffgggghhhh");
+  ProtocolHandler foo_handler = CreateExtensionProtocolHandler(
+      "web+news", GURL("https://test/%s"), kIdFoo);
+  ProtocolHandler bar_handler = CreateExtensionProtocolHandler(
+      "web+news", GURL("https://test/%s"), kIdBar);
+  ASSERT_EQ(foo_handler, bar_handler);
+  registry()->OnAcceptRegisterProtocolHandler(bar_handler);
+
+  EXPECT_FALSE(registry()->ConfirmProtocolHandler(foo_handler, /*save=*/true));
+  EXPECT_FALSE(registry()->IsProtocolHandlerConfirmed("web+news"));
 }
 
 TEST_F(ProtocolHandlerRegistryTest, RestoreUnconfirmedHandlerFromPref) {
@@ -1579,11 +1661,12 @@ TEST_F(ProtocolHandlerRegistryTest, RestoreUnconfirmedHandlerFromPref) {
 
 TEST_F(ProtocolHandlerRegistryTest, ConfirmHandlerAndSave) {
   const std::string kIdBar("barabbbbccccddddeeeeffffgggghhhh");
-  registry()->OnAcceptRegisterProtocolHandler(CreateExtensionProtocolHandler(
-      "web+news", GURL("https://test/%s"), kIdBar));
+  ProtocolHandler handler = CreateExtensionProtocolHandler(
+      "web+news", GURL("https://test/%s"), kIdBar);
+  registry()->OnAcceptRegisterProtocolHandler(handler);
   EXPECT_FALSE(registry()->IsProtocolHandlerConfirmed("web+news"));
 
-  registry()->ConfirmProtocolHandler("web+news", true /*save*/);
+  EXPECT_TRUE(registry()->ConfirmProtocolHandler(handler, true /*save*/));
   EXPECT_TRUE(registry()->IsProtocolHandlerConfirmed("web+news"));
 
   // Restore the registry from prefs.
@@ -2207,7 +2290,7 @@ TEST_F(ProtocolHandlerRegistryTest,
   ASSERT_TRUE(registry()->HasDefaultHandler("news"));
   EXPECT_FALSE(registry()->IsProtocolHandlerConfirmed("news"));
 
-  registry()->ConfirmProtocolHandler("news", /*save=*/false);
+  EXPECT_TRUE(registry()->ConfirmProtocolHandler(ext_handler, /*save=*/false));
   EXPECT_TRUE(registry()->IsProtocolHandlerConfirmed("news"));
 }
 

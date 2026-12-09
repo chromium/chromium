@@ -4,8 +4,12 @@
 
 #include "extensions/browser/api/protocol_handlers/protocol_handlers_manager.h"
 
+#include <tuple>
+
+#include "base/auto_reset.h"
 #include "base/run_loop.h"
 #include "base/strings/stringprintf.h"
+#include "base/test/bind.h"
 #include "chrome/browser/custom_handlers/protocol_handler_registry_factory.h"
 #include "chrome/browser/extensions/extension_browsertest.h"
 #include "chrome/browser/extensions/extension_util.h"
@@ -799,5 +803,78 @@ IN_PROC_BROWSER_TEST_F(ProtocolHandlersManagerBrowserTest,
           incognito_browser2->GetProfile());
   ASSERT_TRUE(incognito_registry2->GetHandlerFor(scheme).IsEmpty());
 }
+
+#if !BUILDFLAG(IS_ANDROID)
+// The user is asked about one extension's handler; if another extension's
+// handler takes over the protocol while the prompt is open, allowing must not
+// grant permission to the one the user never saw.
+IN_PROC_BROWSER_TEST_F(ProtocolHandlersManagerBrowserTest,
+                       HandlerReplacedWhileAskingForPermission) {
+  constexpr char kManifestTemplate[] =
+      R"({
+        "name": "%s",
+        "version": "1",
+        "manifest_version": 3,
+        "protocol_handlers": [
+          {
+            "name": "News Handler",
+            "protocol": "news",
+            "uriTemplate": "%s"
+          }
+        ]
+      })";
+  TestExtensionDir shown_extension_dir;
+  shown_extension_dir.WriteManifest(base::StringPrintf(
+      kManifestTemplate, "Shown", "https://www.example.com/?handler=A&u=%s"));
+  TestExtensionDir other_extension_dir;
+  other_extension_dir.WriteManifest(base::StringPrintf(
+      kManifestTemplate, "Other", "https://example.org/?handler=B&u=%s"));
+
+  const Extension* shown_extension =
+      LoadExtension(shown_extension_dir.UnpackedPath());
+  ASSERT_TRUE(shown_extension);
+  custom_handlers::ProtocolHandlerRegistry* registry =
+      GetProtocolHandlersRegistry();
+  ASSERT_EQ(shown_extension->id(),
+            registry->GetHandlerFor("news").extension_id());
+
+  // The second extension is loaded while the user is being asked about the
+  // first one's handler; then the user allows.
+  ExtensionId other_extension_id;
+  bool asked = false;
+  // The callback refers to this test's variables, so the fixture's one is
+  // restored when leaving the test.
+  base::AutoReset<custom_handlers::ProtocolHandlerNavigationThrottle::
+                      LaunchCallbackForTesting>
+      launch_callback_reset(
+          &custom_handlers::ProtocolHandlerNavigationThrottle::
+              GetDialogLaunchCallbackForTesting(),
+          base::BindLambdaForTesting(
+              [&](HandlerPermissionGrantedCallback granted_callback,
+                  HandlerPermissionDeniedCallback denied_callback) {
+                asked = true;
+                const Extension* other_extension =
+                    LoadExtension(other_extension_dir.UnpackedPath());
+                if (other_extension) {
+                  other_extension_id = other_extension->id();
+                }
+                std::move(granted_callback).Run(/*remember=*/true);
+              }));
+  // The return value says nothing here: it is the current frame whether the
+  // navigation was cancelled or not.
+  std::ignore = ui_test_utils::NavigateToURL(browser(), GURL("news:test"));
+
+  // The navigation is cancelled, and the handler that took over still needs
+  // the user's permission.
+  ASSERT_TRUE(asked);
+  ASSERT_FALSE(other_extension_id.empty());
+  EXPECT_EQ("about:blank", GetWebContents()->GetLastCommittedURL());
+  EXPECT_EQ(other_extension_id, registry->GetHandlerFor("news").extension_id());
+  EXPECT_TRUE(registry->ProtocolHandlerNeedsConfirmation("news"));
+  for (const auto& handler : registry->GetHandlersFor("news")) {
+    EXPECT_FALSE(handler.is_confirmed());
+  }
+}
+#endif  // !BUILDFLAG(IS_ANDROID)
 
 }  // namespace extensions

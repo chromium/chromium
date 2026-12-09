@@ -231,8 +231,14 @@ class ProtocolHandlerRegistry : public KeyedService {
   // Returns true if the protocol has a confirmed default protocol handler.
   bool IsHandledProtocol(std::string_view scheme) const;
 
-  // Mark the scheme's default handler as confirmed by the user.
-  void ConfirmProtocolHandler(std::string_view scheme, bool save);
+  // Marks `handler` as confirmed by the user, who was asked about that
+  // handler in particular. Returns true if `handler` is the default handler
+  // for its protocol and is confirmed now. Returns false, without changing
+  // anything, if the default handler is another one, belongs to a different
+  // extension or web app, or is gone: it may have changed while the user was
+  // being asked.
+  [[nodiscard]] bool ConfirmProtocolHandler(const ProtocolHandler& handler,
+                                            bool save);
 
   // Assumes the scheme has a default handler; it returns true if the user has
   // granted permission to use it.

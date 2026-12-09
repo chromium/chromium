@@ -74,54 +74,64 @@ ProtocolHandlerNavigationThrottle::ThrottleNavigation() {
 }
 
 void ProtocolHandlerNavigationThrottle::RequestPermissionForHandler() {
-  const GURL& url = navigation_handle()->GetURL();
-  content::WebContents* web_contents = navigation_handle()->GetWebContents();
-  ProtocolHandler handler =
-      protocol_handler_registry_->GetHandlerFor(url.scheme());
-
-  HandlerPermissionGrantedCallback permission_granted_callback = base::BindOnce(
-      &ProtocolHandlerNavigationThrottle::OnProtocolHandlerPermissionGranted,
-      weak_factory_.GetWeakPtr(), url);
-  HandlerPermissionDeniedCallback permission_denied_callback = base::BindOnce(
-      &ProtocolHandlerNavigationThrottle::OnProtocolHandlerPermissionDenied,
-      weak_factory_.GetWeakPtr());
-
-  base::OnceClosure launch_callback = base::BindOnce(
-      [](base::WeakPtr<ProtocolHandlerNavigationThrottle> throttle,
-         content::WebContents* web_contents, const ProtocolHandler& handler,
-         const GURL& url, HandlerPermissionGrantedCallback granted_callback,
-         HandlerPermissionDeniedCallback denied_callback) {
-        if (!throttle) {
-          return;
-        }
-        auto& callback_for_test =
-            GetDialogLaunchCallbackForTesting();              // IN-TEST
-        if (callback_for_test) {                              // IN-TEST
-          CHECK_IS_TEST();                                    // IN-TEST
-          callback_for_test.Run(std::move(granted_callback),  // IN-TEST
-                                std::move(denied_callback));  // IN-TEST
-        } else {
-          CHECK_IS_NOT_TEST();
-          throttle->RunConfirmProtocolHandlerDialog(
-              web_contents, handler, url::Origin::Create(url),
-              std::move(granted_callback), std::move(denied_callback));
-        }
-      },
-      weak_factory_.GetWeakPtr(), web_contents, handler, url,
-      std::move(permission_granted_callback),
-      std::move(permission_denied_callback));
-
   // We want a modal prompt dialog to be launched here, hence a SingleThread
   // runner is more convenient.
   base::SingleThreadTaskRunner::GetCurrentDefault()->PostTask(
-      FROM_HERE, base::BindOnce(std::move(launch_callback)));
+      FROM_HERE,
+      base::BindOnce(&ProtocolHandlerNavigationThrottle::LaunchPermissionPrompt,
+                     weak_factory_.GetWeakPtr()));
+}
+
+void ProtocolHandlerNavigationThrottle::LaunchPermissionPrompt() {
+  if (!protocol_handler_registry_) {
+    CancelDeferredNavigation(CANCEL);
+    return;
+  }
+
+  // The registry is read here, and not when the navigation was deferred, so
+  // that the handler the user is asked about is the default one right now: it
+  // may have been replaced, removed, disabled or confirmed in the meantime.
+  const GURL& url = navigation_handle()->GetURL();
+  if (!protocol_handler_registry_->ProtocolHandlerNeedsConfirmation(
+          url.scheme())) {
+    Resume();
+    return;
+  }
+  ProtocolHandler handler =
+      protocol_handler_registry_->GetHandlerFor(url.scheme());
+
+  HandlerPermissionGrantedCallback granted_callback = base::BindOnce(
+      &ProtocolHandlerNavigationThrottle::OnProtocolHandlerPermissionGranted,
+      weak_factory_.GetWeakPtr(), handler);
+  HandlerPermissionDeniedCallback denied_callback = base::BindOnce(
+      &ProtocolHandlerNavigationThrottle::OnProtocolHandlerPermissionDenied,
+      weak_factory_.GetWeakPtr());
+
+  auto& callback_for_test = GetDialogLaunchCallbackForTesting();  // IN-TEST
+  if (callback_for_test) {                                        // IN-TEST
+    CHECK_IS_TEST();                                              // IN-TEST
+    callback_for_test.Run(std::move(granted_callback),            // IN-TEST
+                          std::move(denied_callback));            // IN-TEST
+  } else {
+    CHECK_IS_NOT_TEST();
+    RunConfirmProtocolHandlerDialog(navigation_handle()->GetWebContents(),
+                                    handler, url::Origin::Create(url),
+                                    std::move(granted_callback),
+                                    std::move(denied_callback));
+  }
 }
 
 void ProtocolHandlerNavigationThrottle::OnProtocolHandlerPermissionGranted(
-    const GURL& target_url,
+    const ProtocolHandler& handler,
     bool remember) {
-  protocol_handler_registry_->ConfirmProtocolHandler(target_url.scheme(),
-                                                     remember);
+  // The user granted permission to use `handler`, the one they were asked
+  // about. If it's no longer the default handler for the scheme, the
+  // navigation must not go on with a handler the user hasn't seen.
+  if (!protocol_handler_registry_ ||
+      !protocol_handler_registry_->ConfirmProtocolHandler(handler, remember)) {
+    CancelDeferredNavigation(CANCEL);
+    return;
+  }
   Resume();
 }
 

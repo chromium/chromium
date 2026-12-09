@@ -4,10 +4,14 @@
 
 #include "components/custom_handlers/protocol_handler_navigation_throttle.h"
 
+#include "base/functional/callback.h"
+#include "base/task/single_thread_task_runner.h"
+#include "base/test/bind.h"
 #include "components/custom_handlers/protocol_handler.h"
 #include "components/custom_handlers/protocol_handler_registry.h"
 #include "components/custom_handlers/simple_protocol_handler_registry_factory.h"
 #include "content/public/browser/browser_context.h"
+#include "content/public/browser/web_contents_observer.h"
 #include "content/public/test/browser_test.h"
 #include "content/public/test/browser_test_utils.h"
 #include "content/public/test/content_browser_test.h"
@@ -21,11 +25,35 @@ using content::WebContents;
 namespace custom_handlers {
 
 constexpr char kTestExtensionId[] = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+constexpr char kOtherTestExtensionId[] = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb";
 
 using HandlerPermissionGrantedCallback =
     ProtocolHandlerNavigationThrottle::HandlerPermissionGrantedCallback;
 using HandlerPermissionDeniedCallback =
     ProtocolHandlerNavigationThrottle::HandlerPermissionDeniedCallback;
+
+// Runs a closure once the next navigation was deferred by the throttle, but
+// before the user is asked: the throttle asks from a posted task, and the task
+// posted here, when the navigation starts, runs before that one.
+class RunBeforeAskingObserver : public content::WebContentsObserver {
+ public:
+  RunBeforeAskingObserver(content::WebContents* web_contents,
+                          base::OnceClosure closure)
+      : content::WebContentsObserver(web_contents),
+        closure_(std::move(closure)) {}
+
+  // content::WebContentsObserver:
+  void DidStartNavigation(
+      content::NavigationHandle* navigation_handle) override {
+    if (closure_) {
+      base::SingleThreadTaskRunner::GetCurrentDefault()->PostTask(
+          FROM_HERE, std::move(closure_));
+    }
+  }
+
+ private:
+  base::OnceClosure closure_;
+};
 
 class ProtocolHandlerNavigationThrottleBrowserTest
     : public content::ContentBrowserTest {
@@ -77,6 +105,17 @@ class ProtocolHandlerNavigationThrottleBrowserTest
               }
             },
             permission_granted, remember);
+  }
+
+  // Store whether the user has been asked already to grant permissions.
+  void GrantPermissionAndRecord(bool* asked) {
+    ProtocolHandlerNavigationThrottle::GetDialogLaunchCallbackForTesting() =
+        base::BindLambdaForTesting(
+            [asked](HandlerPermissionGrantedCallback granted_callback,
+                    HandlerPermissionDeniedCallback denied_callback) {
+              *asked = true;
+              std::move(granted_callback).Run(/*save=*/false);
+            });
   }
 
   void RegisterProtocolHandler(const std::string& scheme,
@@ -178,6 +217,97 @@ IN_PROC_BROWSER_TEST_F(ProtocolHandlerNavigationThrottleBrowserTest,
   SetConfirmTestingCallback(/*permission_granted=*/true, /*remember=*/false);
   ASSERT_FALSE(NavigateToURL(shell(), url));
   ASSERT_EQ(handler_url, web_contents()->GetLastCommittedURL());
+}
+
+// The permission the user grants is for the handler the prompt was about. If
+// another handler became the default for the scheme while the prompt was open,
+// granting must not confirm that one: the user never saw it.
+IN_PROC_BROWSER_TEST_F(ProtocolHandlerNavigationThrottleBrowserTest,
+                       DefaultChangedWhileConfirming) {
+  GURL url("news:test");
+  GURL handler_url =
+      embedded_test_server()->GetURL("/custom_handlers/custom_handler.html");
+  GURL other_handler_url = embedded_test_server()->GetURL(
+      "/custom_handlers/custom_handler.html?other");
+  RegisterProtocolHandler(url.GetScheme(), handler_url);
+
+  GURL initial_url =
+      embedded_test_server()->GetURL("/custom_handlers/title1.html");
+  ASSERT_TRUE(NavigateToURL(shell(), initial_url));
+
+  // Another extension registers its handler, which becomes the default one,
+  // while the user is being asked; then the user grants permission.
+  ProtocolHandler other_handler =
+      ProtocolHandler::CreateExtensionProtocolHandler(
+          url.GetScheme(), other_handler_url, kOtherTestExtensionId);
+  ProtocolHandlerNavigationThrottle::GetDialogLaunchCallbackForTesting() =
+      base::BindLambdaForTesting(
+          [&](HandlerPermissionGrantedCallback granted_callback,
+              HandlerPermissionDeniedCallback denied_callback) {
+            registry()->OnAcceptRegisterProtocolHandler(other_handler);
+            EXPECT_TRUE(registry()->IsDefault(other_handler));
+            std::move(granted_callback).Run(/*save=*/false);
+          });
+  ASSERT_FALSE(NavigateToURL(shell(), url));
+
+  // The navigation is cancelled and the new default is still waiting for the
+  // user's decision.
+  EXPECT_EQ(initial_url, web_contents()->GetLastCommittedURL());
+  EXPECT_TRUE(registry()->IsDefault(other_handler));
+  EXPECT_TRUE(registry()->ProtocolHandlerNeedsConfirmation(url.GetScheme()));
+}
+
+// The handler was replaced after the navigation was deferred, but before the
+// user was asked. The user is asked about the handler that is the default
+// then, and that's the one confirmed and used.
+IN_PROC_BROWSER_TEST_F(ProtocolHandlerNavigationThrottleBrowserTest,
+                       DefaultChangedBeforeAsking) {
+  GURL url("news:test");
+  GURL handler_url =
+      embedded_test_server()->GetURL("/custom_handlers/custom_handler.html");
+  GURL other_handler_url = embedded_test_server()->GetURL(
+      "/custom_handlers/custom_handler.html?other");
+  RegisterProtocolHandler(url.GetScheme(), handler_url);
+  ProtocolHandler other_handler =
+      ProtocolHandler::CreateExtensionProtocolHandler(
+          url.GetScheme(), other_handler_url, kOtherTestExtensionId);
+
+  bool asked = false;
+  GrantPermissionAndRecord(&asked);
+  RunBeforeAskingObserver observer(
+      web_contents(), base::BindLambdaForTesting([&]() {
+        EXPECT_FALSE(asked);
+        registry()->OnAcceptRegisterProtocolHandler(other_handler);
+      }));
+  ASSERT_FALSE(NavigateToURL(shell(), url));
+
+  EXPECT_TRUE(asked);
+  EXPECT_EQ(other_handler_url, web_contents()->GetLastCommittedURL());
+  EXPECT_TRUE(registry()->IsDefault(other_handler));
+  EXPECT_TRUE(registry()->IsProtocolHandlerConfirmed(url.GetScheme()));
+}
+
+// The handler was confirmed, e.g. in another tab, after the navigation was
+// deferred but before the user was asked: there is nothing to ask.
+IN_PROC_BROWSER_TEST_F(ProtocolHandlerNavigationThrottleBrowserTest,
+                       HandlerConfirmedBeforeAsking) {
+  GURL url("news:test");
+  GURL handler_url =
+      embedded_test_server()->GetURL("/custom_handlers/custom_handler.html");
+  RegisterProtocolHandler(url.GetScheme(), handler_url);
+  ProtocolHandler handler = registry()->GetHandlerFor(url.GetScheme());
+
+  bool asked = false;
+  GrantPermissionAndRecord(&asked);
+  RunBeforeAskingObserver observer(
+      web_contents(), base::BindLambdaForTesting([&]() {
+        EXPECT_TRUE(
+            registry()->ConfirmProtocolHandler(handler, /*save=*/false));
+      }));
+  ASSERT_FALSE(NavigateToURL(shell(), url));
+
+  EXPECT_FALSE(asked);
+  EXPECT_EQ(handler_url, web_contents()->GetLastCommittedURL());
 }
 
 }  // namespace custom_handlers
