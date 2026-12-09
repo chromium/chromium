@@ -42,7 +42,7 @@ enum class TrustedVaultUserActionTriggerForUMA {
   // when there is an error preventing passwords from being fetched from
   // an account (e.g. need to retrieve trusted vault key for passwords).
   kPasswordManagerErrorMessage = 4,
-  // Used on iOS only, from the account menu.
+  // Used on iOS and Android, from the account menu.
   kAccountMenu = 5,
   // From the Password Manager Settings (used on iOS and Desktop).
   kPasswordManagerSettings = 6,

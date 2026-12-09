@@ -15,14 +15,19 @@ import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.atLeastOnce;
+import static org.mockito.Mockito.doNothing;
 import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.spy;
 import static org.mockito.Mockito.verify;
 
 import static org.chromium.ui.test.util.MockitoHelper.doCallback;
 
 import android.app.Activity;
+import android.app.PendingIntent;
 import android.content.Context;
+import android.content.Intent;
+import android.net.Uri;
 import android.view.View.OnClickListener;
 
 import androidx.annotation.StringRes;
@@ -41,7 +46,9 @@ import org.mockito.junit.MockitoRule;
 import org.robolectric.Robolectric;
 
 import org.chromium.base.Callback;
+import org.chromium.base.Promise;
 import org.chromium.base.test.BaseRobolectricTestRunner;
+import org.chromium.base.test.RobolectricUtil;
 import org.chromium.base.test.util.Features.DisableFeatures;
 import org.chromium.base.test.util.Features.EnableFeatures;
 import org.chromium.base.test.util.HistogramWatcher;
@@ -95,10 +102,15 @@ import org.chromium.components.signin.SigninFeatures;
 import org.chromium.components.signin.base.AccountInfo;
 import org.chromium.components.signin.metrics.SigninAccessPoint;
 import org.chromium.components.signin.metrics.SigninPromoAction;
+import org.chromium.components.signin.test.util.FakeAccountManagerFacade;
 import org.chromium.components.signin.test.util.TestAccounts;
 import org.chromium.components.sync.SyncService;
 import org.chromium.components.sync.SyncService.SyncStateChangedListener;
 import org.chromium.components.sync.UserActionableError;
+import org.chromium.components.trusted_vault.SecurityDomainId;
+import org.chromium.components.trusted_vault.TrustedVaultClient;
+import org.chromium.google_apis.gaia.DeviceManagementErrorDetails;
+import org.chromium.google_apis.gaia.GoogleServiceAuthError;
 import org.chromium.ui.base.WindowAndroid;
 import org.chromium.ui.modelutil.MVCListAdapter.ListItem;
 import org.chromium.ui.modelutil.MVCListAdapter.ModelList;
@@ -125,10 +137,14 @@ public class AccountMenuMediatorTest {
     private static final int AI_SUBSCRIPTION_TIER = 1;
     private static final String FIRST_PROFILE_NAME = "Person 1";
 
+    private final FakeAccountManagerFacade mFakeAccountManagerFacade =
+            spy(new FakeAccountManagerFacade());
+
     @Rule public final MockitoRule mMockitoRule = MockitoJUnit.rule();
 
     @Rule
-    public final AccountManagerTestRule mAccountManagerTestRule = new AccountManagerTestRule();
+    public final AccountManagerTestRule mAccountManagerTestRule =
+            new AccountManagerTestRule(mFakeAccountManagerFacade);
 
     @Mock private WindowAndroid mWindowAndroid;
     @Mock private @Nullable Profile mProfile;
@@ -144,6 +160,7 @@ public class AccountMenuMediatorTest {
     @Mock private IdentityServicesProvider mIdentityServicesProvider;
     @Mock private SigninManager mSigninManager;
     @Mock private SyncService mSyncService;
+    @Mock private TrustedVaultClient.Backend mTrustedVaultBackend;
     @Mock private BottomSheetSigninAndHistorySyncCoordinator mSigninCoordinator;
     @Mock private SigninAndHistorySyncActivityLauncher mSigninLauncher;
     @Mock private SigninMetricsUtils.Natives mSigninMetricsUtilsNativeMock;
@@ -156,6 +173,7 @@ public class AccountMenuMediatorTest {
     @Captor private ArgumentCaptor<Callback<Boolean>> mCallbackCaptor;
     @Captor private ArgumentCaptor<Callback<@Nullable Profile>> mProfileCallbackCaptor;
     @Captor private ArgumentCaptor<SyncStateChangedListener> mSyncStateChangedListenerCaptor;
+    @Captor private ArgumentCaptor<Intent> mIntentCaptor;
 
     private final FakeProfileAttributesStorage mProfileAttributesStorage =
             new FakeProfileAttributesStorage();
@@ -169,10 +187,12 @@ public class AccountMenuMediatorTest {
     public void setUp() {
         mActivity = Robolectric.buildActivity(Activity.class).get();
         ManagedBrowserUtilsJni.setInstanceForTesting(mManagedBrowserUtilsNatives);
-        mContext = ApplicationProvider.getApplicationContext();
+        mContext = spy(ApplicationProvider.getApplicationContext());
         SettingsNavigationFactory.setInstanceForTesting(mSettingsNavigation);
         IdentityServicesProvider.setInstanceForTests(mIdentityServicesProvider);
         SyncServiceFactory.setInstanceForTesting(mSyncService);
+        TrustedVaultClient.get(SecurityDomainId.CHROME_SYNC)
+                .setBackendForTesting(mTrustedVaultBackend);
         doReturn(mProfile).when(mProfile).getOriginalProfile();
         doReturn(mSigninManager).when(mIdentityServicesProvider).getSigninManager(mProfile);
         doReturn(mAccountManagerTestRule.getIdentityManager())
@@ -769,72 +789,6 @@ public class AccountMenuMediatorTest {
         assertEquals("", profileData.getAiTierPillName());
     }
 
-    private PropertyModel getIdentityCardModel() {
-        ListItem item = mModelList.get(0);
-        assertEquals(ItemType.IDENTITY_CARD, item.type);
-        return item.model;
-    }
-
-    private void signInAndUpdateMenu() {
-        signInAndUpdateMenu(TestAccounts.ACCOUNT1);
-    }
-
-    private void signInAndUpdateMenu(AccountInfo account) {
-        mAccountManagerTestRule.addAccount(account);
-        mAccountManagerTestRule.getIdentityManager().setPrimaryAccount(account);
-        mMediator.updateMenuItems(/* recordShownMetrics= */ false);
-    }
-
-    private void clickPromoSigninButton() {
-        ListItem item = mModelList.get(0);
-        assertEquals(ItemType.PROMO_CARD, item.type);
-        OnClickListener onSigninClick =
-                item.model.get(PromoCardProperties.ON_SIGNIN_CLICK_LISTENER);
-        assertNotNull(onSigninClick);
-        onSigninClick.onClick(null);
-    }
-
-    private void clickManagedHeaderButton() {
-        ListItem item = mModelList.get(0);
-        assertEquals(ItemType.IDENTITY_CARD, item.type);
-        assertTrue(item.model.get(IdentityCardProperties.SHOULD_DISPLAY_MANAGED_HEADER));
-        OnClickListener clickListener =
-                item.model.get(IdentityCardProperties.MANAGED_HEADER_CLICK_LISTENER);
-        assertNotNull(clickListener);
-        clickListener.onClick(null);
-    }
-
-    private void clickMenuItem(int index) {
-        ListItem item = mModelList.get(index);
-        assertEquals(ItemType.MENU_ITEM, item.type);
-        OnClickListener clickListener = item.model.get(MenuItemProperties.CLICK_LISTENER);
-        assertNotNull(clickListener);
-        clickListener.onClick(null);
-    }
-
-    /** Returns the index of the menu item with the given title, failing if there isn't one. */
-    private int findMenuItemIndex(@StringRes int titleId) {
-        for (int i = 0; i < mModelList.size(); i++) {
-            ListItem item = mModelList.get(i);
-            if (item.type == ItemType.MENU_ITEM
-                    && item.model.get(MenuItemProperties.TITLE_ID) == titleId) {
-                return i;
-            }
-        }
-        throw new AssertionError("No menu item with title " + titleId);
-    }
-
-    private void setAccountManaged(AccountInfo account, boolean isManaged) {
-        doCallback(1, (Callback<Boolean> callback) -> callback.onResult(isManaged))
-                .when(mSigninManager)
-                .isAccountManaged(eq(account), any());
-    }
-
-    /** Expects the given event to be recorded once. */
-    private static HistogramWatcher expectEvent(@Event int event) {
-        return HistogramWatcher.newSingleRecordWatcher("Signin.AccountMenu.Event", event);
-    }
-
     @Test
     public void testSyncError_flagDisabled_showsIconBadgeWithoutErrorCard() {
         mAccountManagerTestRule.addAccount(TestAccounts.ACCOUNT1);
@@ -1115,5 +1069,247 @@ public class AccountMenuMediatorTest {
         mMediator.destroy();
         mProfileCallbackCaptor.getValue().onResult(mProfile2);
         verify(mOrchestrator, never()).createNewWindow(any(), any(), any(), any(), anyInt());
+    }
+
+    @Test
+    @EnableFeatures(SigninFeatures.SIGNIN_BUTTON_PROFILE_MENU_ERROR_CARD)
+    public void testErrorCardClick_signInNeedsUpdate() {
+        signInWithSyncError(UserActionableError.SIGN_IN_NEEDS_UPDATE);
+
+        clickErrorCardButton();
+
+        verify(mDismissCallback).run();
+        verify(mFakeAccountManagerFacade)
+                .updateCredentials(TestAccounts.ACCOUNT1.getId(), mActivity, null);
+    }
+
+    @Test
+    @EnableFeatures(SigninFeatures.SIGNIN_BUTTON_PROFILE_MENU_ERROR_CARD)
+    public void testErrorCardClick_needsClientUpgrade() {
+        signInWithSyncError(UserActionableError.NEEDS_CLIENT_UPGRADE);
+
+        clickErrorCardButton();
+
+        verify(mDismissCallback).run();
+        verify(mContext).startActivity(mIntentCaptor.capture(), any());
+        Intent startedIntent = mIntentCaptor.getValue();
+        assertEquals(Intent.ACTION_VIEW, startedIntent.getAction());
+        assertEquals(
+                Uri.parse("market://details?id=" + mContext.getPackageName()),
+                startedIntent.getData());
+        assertEquals(Intent.FLAG_ACTIVITY_NEW_TASK, startedIntent.getFlags());
+    }
+
+    @Test
+    @EnableFeatures(SigninFeatures.SIGNIN_BUTTON_PROFILE_MENU_ERROR_CARD)
+    public void testErrorCardClick_needsTrustedVaultKeyForEverything() {
+        verifyTrustedVaultKeyRetrievalErrorCardClick(
+                UserActionableError.NEEDS_TRUSTED_VAULT_KEY_FOR_EVERYTHING);
+    }
+
+    @Test
+    @EnableFeatures(SigninFeatures.SIGNIN_BUTTON_PROFILE_MENU_ERROR_CARD)
+    public void testErrorCardClick_needsTrustedVaultKeyForPasswords() {
+        verifyTrustedVaultKeyRetrievalErrorCardClick(
+                UserActionableError.NEEDS_TRUSTED_VAULT_KEY_FOR_PASSWORDS);
+    }
+
+    @Test
+    @EnableFeatures(SigninFeatures.SIGNIN_BUTTON_PROFILE_MENU_ERROR_CARD)
+    public void testErrorCardClick_trustedVaultRecoverabilityDegradedForEverything() {
+        verifyTrustedVaultRecoverabilityDegradedErrorCardClick(
+                UserActionableError.TRUSTED_VAULT_RECOVERABILITY_DEGRADED_FOR_EVERYTHING);
+    }
+
+    @Test
+    @EnableFeatures(SigninFeatures.SIGNIN_BUTTON_PROFILE_MENU_ERROR_CARD)
+    public void testErrorCardClick_trustedVaultRecoverabilityDegradedForPasswords() {
+        verifyTrustedVaultRecoverabilityDegradedErrorCardClick(
+                UserActionableError.TRUSTED_VAULT_RECOVERABILITY_DEGRADED_FOR_PASSWORDS);
+    }
+
+    @Test
+    @EnableFeatures(SigninFeatures.SIGNIN_BUTTON_PROFILE_MENU_ERROR_CARD)
+    public void testErrorCardClick_needsUpmBackendUpgrade() {
+        signInWithSyncError(UserActionableError.NEEDS_UPM_BACKEND_UPGRADE);
+
+        clickErrorCardButton();
+
+        verify(mDismissCallback).run();
+        verify(mContext).startActivity(mIntentCaptor.capture());
+        Intent startedIntent = mIntentCaptor.getValue();
+        assertEquals(Intent.ACTION_VIEW, startedIntent.getAction());
+        assertEquals("com.android.vending", startedIntent.getPackage());
+        assertEquals(
+                Uri.parse("market://details?id=com.google.android.gms&referrer=chrome_upm"),
+                startedIntent.getData());
+        assertEquals(mContext.getPackageName(), startedIntent.getStringExtra("callerId"));
+        assertEquals(Intent.FLAG_ACTIVITY_NEW_TASK, startedIntent.getFlags());
+    }
+
+    @Test
+    @EnableFeatures(SigninFeatures.SIGNIN_BUTTON_PROFILE_MENU_ERROR_CARD)
+    public void testErrorCardClick_deviceManagementError() throws Exception {
+        PendingIntent pendingIntent =
+                PendingIntent.getActivity(
+                        ApplicationProvider.getApplicationContext(),
+                        0,
+                        new Intent(),
+                        PendingIntent.FLAG_IMMUTABLE);
+        doReturn(
+                        GoogleServiceAuthError.fromDeviceManagementError(
+                                new DeviceManagementErrorDetails(pendingIntent)))
+                .when(mSyncService)
+                .getAuthError();
+        doNothing()
+                .when(mContext)
+                .startIntentSender(any(), any(), anyInt(), anyInt(), anyInt(), any());
+        signInWithSyncError(UserActionableError.DEVICE_MANAGEMENT_ERROR);
+
+        clickErrorCardButton();
+
+        verify(mDismissCallback).run();
+        verify(mContext)
+                .startIntentSender(
+                        eq(pendingIntent.getIntentSender()),
+                        isNull(),
+                        eq(Intent.FLAG_ACTIVITY_NEW_TASK),
+                        eq(Intent.FLAG_ACTIVITY_NEW_TASK),
+                        eq(0),
+                        any());
+    }
+
+    @Test
+    @EnableFeatures(SigninFeatures.SIGNIN_BUTTON_PROFILE_MENU_ERROR_CARD)
+    public void testErrorCardClick_nullActivity_dismissesWithoutHandlingError() {
+        signInWithSyncError(UserActionableError.SIGN_IN_NEEDS_UPDATE, /* activity= */ null);
+
+        clickErrorCardButton();
+
+        verify(mDismissCallback).run();
+        verify(mFakeAccountManagerFacade, never()).updateCredentials(any(), any(), any());
+    }
+
+    private PropertyModel getIdentityCardModel() {
+        ListItem item = mModelList.get(0);
+        assertEquals(ItemType.IDENTITY_CARD, item.type);
+        return item.model;
+    }
+
+    private void signInAndUpdateMenu() {
+        signInAndUpdateMenu(TestAccounts.ACCOUNT1);
+    }
+
+    private void signInAndUpdateMenu(AccountInfo account) {
+        mAccountManagerTestRule.addAccount(account);
+        mAccountManagerTestRule.getIdentityManager().setPrimaryAccount(account);
+        mMediator.updateMenuItems(/* recordShownMetrics= */ false);
+    }
+
+    private void clickPromoSigninButton() {
+        ListItem item = mModelList.get(0);
+        assertEquals(ItemType.PROMO_CARD, item.type);
+        OnClickListener onSigninClick =
+                item.model.get(PromoCardProperties.ON_SIGNIN_CLICK_LISTENER);
+        assertNotNull(onSigninClick);
+        onSigninClick.onClick(null);
+    }
+
+    private void clickManagedHeaderButton() {
+        ListItem item = mModelList.get(0);
+        assertEquals(ItemType.IDENTITY_CARD, item.type);
+        assertTrue(item.model.get(IdentityCardProperties.SHOULD_DISPLAY_MANAGED_HEADER));
+        OnClickListener clickListener =
+                item.model.get(IdentityCardProperties.MANAGED_HEADER_CLICK_LISTENER);
+        assertNotNull(clickListener);
+        clickListener.onClick(null);
+    }
+
+    private void clickMenuItem(int index) {
+        ListItem item = mModelList.get(index);
+        assertEquals(ItemType.MENU_ITEM, item.type);
+        OnClickListener clickListener = item.model.get(MenuItemProperties.CLICK_LISTENER);
+        assertNotNull(clickListener);
+        clickListener.onClick(null);
+    }
+
+    /** Returns the index of the menu item with the given title, failing if there isn't one. */
+    private int findMenuItemIndex(@StringRes int titleId) {
+        for (int i = 0; i < mModelList.size(); i++) {
+            ListItem item = mModelList.get(i);
+            if (item.type == ItemType.MENU_ITEM
+                    && item.model.get(MenuItemProperties.TITLE_ID) == titleId) {
+                return i;
+            }
+        }
+        throw new AssertionError("No menu item with title " + titleId);
+    }
+
+    private void signInWithSyncError(@UserActionableError int error) {
+        signInWithSyncError(error, mActivity);
+    }
+
+    private void signInWithSyncError(@UserActionableError int error, @Nullable Activity activity) {
+        doReturn(new WeakReference<>(activity)).when(mWindowAndroid).getActivity();
+        doReturn(error).when(mSyncService).getUserActionableError();
+        signInAndUpdateMenu();
+    }
+
+    private void clickErrorCardButton() {
+        ListItem item = mModelList.get(1);
+        assertEquals(ItemType.ERROR_CARD, item.type);
+        Runnable clickAction = item.model.get(ErrorCardProperties.BUTTON_CLICK_ACTION);
+        assertNotNull(clickAction);
+        clickAction.run();
+    }
+
+    private void verifyTrustedVaultKeyRetrievalErrorCardClick(@UserActionableError int error) {
+        PendingIntent pendingIntent =
+                PendingIntent.getActivity(
+                        ApplicationProvider.getApplicationContext(),
+                        0,
+                        new Intent(),
+                        PendingIntent.FLAG_IMMUTABLE);
+        doReturn(Promise.fulfilled(pendingIntent))
+                .when(mTrustedVaultBackend)
+                .createKeyRetrievalIntent(TestAccounts.ACCOUNT1);
+        signInWithSyncError(error);
+
+        clickErrorCardButton();
+        RobolectricUtil.runAllBackgroundAndUi();
+
+        verify(mDismissCallback).run();
+        verify(mTrustedVaultBackend).createKeyRetrievalIntent(TestAccounts.ACCOUNT1);
+    }
+
+    private void verifyTrustedVaultRecoverabilityDegradedErrorCardClick(
+            @UserActionableError int error) {
+        PendingIntent pendingIntent =
+                PendingIntent.getActivity(
+                        ApplicationProvider.getApplicationContext(),
+                        0,
+                        new Intent(),
+                        PendingIntent.FLAG_IMMUTABLE);
+        doReturn(Promise.fulfilled(pendingIntent))
+                .when(mTrustedVaultBackend)
+                .createRecoverabilityDegradedIntent(TestAccounts.ACCOUNT1);
+        signInWithSyncError(error);
+
+        clickErrorCardButton();
+        RobolectricUtil.runAllBackgroundAndUi();
+
+        verify(mDismissCallback).run();
+        verify(mTrustedVaultBackend).createRecoverabilityDegradedIntent(TestAccounts.ACCOUNT1);
+    }
+
+    private void setAccountManaged(AccountInfo account, boolean isManaged) {
+        doCallback(1, (Callback<Boolean> callback) -> callback.onResult(isManaged))
+                .when(mSigninManager)
+                .isAccountManaged(eq(account), any());
+    }
+
+    /** Expects the given event to be recorded once. */
+    private static HistogramWatcher expectEvent(@Event int event) {
+        return HistogramWatcher.newSingleRecordWatcher("Signin.AccountMenu.Event", event);
     }
 }

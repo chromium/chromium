@@ -11,12 +11,14 @@ import android.app.Activity;
 import android.content.Context;
 import android.content.Intent;
 import android.content.res.Resources;
+import android.net.Uri;
 import android.view.View.OnClickListener;
 
 import androidx.annotation.IntDef;
 import androidx.annotation.Px;
 
 import org.chromium.base.CallbackController;
+import org.chromium.base.IntentUtils;
 import org.chromium.base.metrics.RecordHistogram;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
@@ -25,6 +27,7 @@ import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.incognito.IncognitoUtils;
 import org.chromium.chrome.browser.multiwindow.MultiInstanceManager.NewWindowAppSource;
 import org.chromium.chrome.browser.multiwindow.MultiInstanceOrchestratorFactory;
+import org.chromium.chrome.browser.password_manager.GmsUpdateLauncher;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.profiles.ProfileAttributesStorage;
 import org.chromium.chrome.browser.profiles.ProfileAttributesStorage.ProfileSummary;
@@ -39,6 +42,7 @@ import org.chromium.chrome.browser.signin.services.SigninManager.SignInStateObse
 import org.chromium.chrome.browser.signin.services.SigninMetricsUtils;
 import org.chromium.chrome.browser.subscription_eligibility.SubscriptionEligibilityServiceFactory;
 import org.chromium.chrome.browser.sync.SyncServiceFactory;
+import org.chromium.chrome.browser.sync.SyncSettingsUtils;
 import org.chromium.chrome.browser.tab.TabLaunchType;
 import org.chromium.chrome.browser.tabmodel.TabCreator;
 import org.chromium.chrome.browser.tabmodel.TabCreatorUtil;
@@ -63,6 +67,7 @@ import org.chromium.chrome.browser.ui.signin.history_sync.HistorySyncConfig;
 import org.chromium.components.browser_ui.settings.SettingsNavigation;
 import org.chromium.components.browser_ui.settings.SettingsNavigation.SettingsFragment;
 import org.chromium.components.embedder_support.util.UrlConstants;
+import org.chromium.components.signin.AccountManagerFacadeProvider;
 import org.chromium.components.signin.SigninFeatureMap;
 import org.chromium.components.signin.SigninFeatures;
 import org.chromium.components.signin.base.AccountInfo;
@@ -72,6 +77,7 @@ import org.chromium.components.signin.metrics.SigninPromoAction;
 import org.chromium.components.sync.SyncService;
 import org.chromium.components.sync.SyncService.SyncStateChangedListener;
 import org.chromium.components.sync.UserActionableError;
+import org.chromium.components.trusted_vault.TrustedVaultUserActionTriggerForUMA;
 import org.chromium.google_apis.gaia.CoreAccountId;
 import org.chromium.ui.base.WindowAndroid;
 import org.chromium.ui.modelutil.MVCListAdapter.ListItem;
@@ -420,7 +426,64 @@ public class AccountMenuMediator
             mModelList.add(
                     new ListItem(
                             ItemType.ERROR_CARD,
-                            ErrorCardProperties.createModel(error, accountInfo, () -> {})));
+                            ErrorCardProperties.createModel(
+                                    error,
+                                    accountInfo,
+                                    () -> {
+                                        mDismissCallback.run();
+                                        onErrorCardClicked(error);
+                                    })));
+        }
+    }
+
+    private void onErrorCardClicked(@UserActionableError int error) {
+        @Nullable AccountInfo primaryAccountInfo = mIdentityManager.getPrimaryAccountInfo();
+        var activity = mWindowAndroid.getActivity().get();
+        if (primaryAccountInfo == null || activity == null) {
+            return;
+        }
+
+        // TODO(crbug.com/555648510): Move the switch block inside SyncSettingUtils.
+        switch (error) {
+            case UserActionableError.SIGN_IN_NEEDS_UPDATE:
+                AccountManagerFacadeProvider.getInstance()
+                        .updateCredentials(primaryAccountInfo.getId(), activity, null);
+                return;
+            case UserActionableError.NEEDS_PASSPHRASE:
+                // TODO(crbug.com/555648510): Create passphrase modal dialog and use here.
+                return;
+            case UserActionableError.NEEDS_CLIENT_UPGRADE:
+                // Opens the client in play store for update.
+                Intent intent = new Intent(Intent.ACTION_VIEW);
+                intent.setData(Uri.parse("market://details?id=" + mContext.getPackageName()));
+                intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                IntentUtils.safeStartActivity(mContext, intent);
+                return;
+            case UserActionableError.NEEDS_TRUSTED_VAULT_KEY_FOR_EVERYTHING:
+            case UserActionableError.NEEDS_TRUSTED_VAULT_KEY_FOR_PASSWORDS:
+                SyncSettingsUtils.openTrustedVaultKeyRetrievalDialog(
+                        mContext,
+                        primaryAccountInfo,
+                        TrustedVaultUserActionTriggerForUMA.ACCOUNT_MENU);
+                return;
+            case UserActionableError.TRUSTED_VAULT_RECOVERABILITY_DEGRADED_FOR_EVERYTHING:
+            case UserActionableError.TRUSTED_VAULT_RECOVERABILITY_DEGRADED_FOR_PASSWORDS:
+                SyncSettingsUtils.openTrustedVaultRecoverabilityDegradedDialog(
+                        mContext,
+                        primaryAccountInfo,
+                        TrustedVaultUserActionTriggerForUMA.ACCOUNT_MENU);
+                return;
+            case UserActionableError.NEEDS_UPM_BACKEND_UPGRADE:
+                GmsUpdateLauncher.launch(mContext);
+                return;
+            case UserActionableError.BOOKMARKS_LIMIT_EXCEEDED:
+                // TODO(crbug.com/555648510): Need access to SettingsCustomTabLauncher.
+                return;
+            case UserActionableError.DEVICE_MANAGEMENT_ERROR:
+                SyncSettingsUtils.openDeviceManagementResolution(mContext, mSyncService);
+                return;
+            case UserActionableError.NONE:
+                assert false;
         }
     }
 
