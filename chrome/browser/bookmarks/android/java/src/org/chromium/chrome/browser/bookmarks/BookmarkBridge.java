@@ -4,7 +4,6 @@
 
 package org.chromium.chrome.browser.bookmarks;
 
-import android.content.SharedPreferences.Editor;
 import android.text.TextUtils;
 
 import androidx.annotation.VisibleForTesting;
@@ -24,8 +23,6 @@ import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.partnerbookmarks.PartnerBookmark.BookmarkIterator;
 import org.chromium.chrome.browser.partnerbookmarks.PartnerBookmarksShim;
-import org.chromium.chrome.browser.preferences.ChromePreferenceKeys;
-import org.chromium.chrome.browser.preferences.ChromeSharedPreferences;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.components.bookmarks.BookmarkId;
 import org.chromium.components.bookmarks.BookmarkItem;
@@ -1090,13 +1087,9 @@ class BookmarkBridge {
         depthList.add(depth);
     }
 
-    @CalledByNative
-    @VisibleForTesting
-    public static void clearLastUsedParent() {
-        Editor editor = ChromeSharedPreferences.getInstance().getEditor();
-        editor.remove(ChromePreferenceKeys.BOOKMARKS_LAST_USED_PARENT);
-        editor.remove(ChromePreferenceKeys.BOOKMARKS_LAST_USED_URL);
-        editor.apply();
+    /** Returns the profile this bookmark model was created for. */
+    Profile getProfile() {
+        return mProfile;
     }
 
     @VisibleForTesting(otherwise = VisibleForTesting.PACKAGE_PRIVATE)

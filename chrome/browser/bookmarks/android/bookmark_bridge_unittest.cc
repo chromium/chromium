@@ -729,6 +729,20 @@ TEST_F(BookmarkBridgeTest, TestMoveReadingListToBookmark) {
   ASSERT_EQ(0u, children.size());
 }
 
+TEST_F(BookmarkBridgeTest, OnPrimaryAccountChangedClearsLastUsedPrefs) {
+  PrefService* prefs = profile_->GetPrefs();
+  prefs->SetString(bookmarks::prefs::kBookmarksLastUsedParentFolder, "1");
+  prefs->SetString(bookmarks::prefs::kBookmarksLastUsedUrl,
+                   "chrome-native://bookmarks/folder/1");
+
+  identity_test_environment()->MakePrimaryAccountAvailable(
+      "test@gmail.com", signin::ConsentLevel::kSignin);
+
+  EXPECT_FALSE(
+      prefs->HasPrefPath(bookmarks::prefs::kBookmarksLastUsedParentFolder));
+  EXPECT_FALSE(prefs->HasPrefPath(bookmarks::prefs::kBookmarksLastUsedUrl));
+}
+
 class BookmarkBridgeClipboardTest : public BookmarkBridgeTest {
  public:
   void SetUp() override {

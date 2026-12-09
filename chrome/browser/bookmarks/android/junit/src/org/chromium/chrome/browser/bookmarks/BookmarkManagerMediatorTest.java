@@ -133,6 +133,7 @@ import org.chromium.components.payments.ui.CurrencyFormatterJni;
 import org.chromium.components.power_bookmarks.PowerBookmarkMeta;
 import org.chromium.components.power_bookmarks.ProductPrice;
 import org.chromium.components.power_bookmarks.ShoppingSpecifics;
+import org.chromium.components.prefs.PrefService;
 import org.chromium.components.signin.SigninFeatures;
 import org.chromium.components.signin.identitymanager.IdentityManager;
 import org.chromium.components.sync.DataType;
@@ -141,6 +142,7 @@ import org.chromium.components.sync.SyncService;
 import org.chromium.components.sync.SyncService.SyncStateChangedListener;
 import org.chromium.components.url_formatter.SchemeDisplay;
 import org.chromium.components.url_formatter.UrlFormatter;
+import org.chromium.components.user_prefs.UserPrefs;
 import org.chromium.ui.base.Clipboard;
 import org.chromium.ui.base.DeviceInput;
 import org.chromium.ui.base.TestActivity;
@@ -333,6 +335,7 @@ public class BookmarkManagerMediatorTest {
                         mExampleUrl, SchemeDisplay.OMIT_HTTP_AND_HTTPS);
 
         mBitmap = Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888);
+        UserPrefs.setPrefServiceForTesting(mOriginalProfile, PrefService.createForTesting());
         mBookmarkUiPrefs = new BookmarkUiPrefs(ChromeSharedPreferences.getInstance());
         mDesktopFolderItem =
                 new BookmarkItem(

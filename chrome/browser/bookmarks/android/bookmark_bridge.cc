@@ -1876,8 +1876,12 @@ void BookmarkBridge::ReadingListModelCompletedBatchUpdates(
 
 void BookmarkBridge::OnPrimaryAccountChanged(
     const signin::PrimaryAccountChangeEvent& event_details) {
-  JNIEnv* env = base::android::AttachCurrentThread();
-  Java_BookmarkBridge_clearLastUsedParent(env);
+  // The last used folder and URL may belong to the previous account,
+  // so forget them.
+  // These prefs are stored on the original profile, which incognito shares.
+  PrefService* pref_service = profile_->GetOriginalProfile()->GetPrefs();
+  pref_service->ClearPref(bookmarks::prefs::kBookmarksLastUsedParentFolder);
+  pref_service->ClearPref(bookmarks::prefs::kBookmarksLastUsedUrl);
 }
 
 void BookmarkBridge::CreateOrDestroyAccountReadingListManagerIfNeeded() {

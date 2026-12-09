@@ -12,6 +12,8 @@ import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.components.bookmarks.BookmarkId;
 import org.chromium.components.bookmarks.BookmarkItem;
 import org.chromium.components.bookmarks.BookmarkType;
+import org.chromium.components.prefs.PrefService;
+import org.chromium.components.user_prefs.UserPrefs;
 import org.chromium.url.GURL;
 
 import java.util.ArrayList;
@@ -64,10 +66,17 @@ public class FakeBookmarkModel extends BookmarkModel {
     private boolean mAreAccountBookmarkFoldersActive;
     private boolean mEditBookmarksEnabled;
 
+    private static Profile createMockProfile() {
+        Profile profile = Mockito.mock(Profile.class);
+        Mockito.when(profile.getOriginalProfile()).thenReturn(profile);
+        UserPrefs.setPrefServiceForTesting(profile, PrefService.createForTesting());
+        return profile;
+    }
+
     private FakeBookmarkModel() {
         // The native bookmark bridge pointer will be ignored because the JNI is mocked by
         // BookmarkBridgeNatives.
-        super(/* nativeBookmarkBridge= */ 1, Mockito.mock(Profile.class));
+        super(/* nativeBookmarkBridge= */ 1, createMockProfile());
         BookmarkBridgeJni.setInstanceForTesting(new BookmarkBridgeNatives());
         setupTopLevelFolders();
         bookmarkModelLoaded();

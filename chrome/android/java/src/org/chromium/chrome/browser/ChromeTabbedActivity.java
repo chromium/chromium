@@ -2015,6 +2015,7 @@ public class ChromeTabbedActivity extends ChromeActivity implements PreAttachInt
         resetSavedInstanceState();
         resetPersistentInstanceState();
         BookmarkUtils.maybeExpireLastBookmarkLocationForReadLater(
+                assertNonNull(getProfileProviderSupplier().get()).getOriginalProfile(),
                 assumeNonNull(mInactivityTrackerSupplier.get()).getTimeSinceLastBackgroundedMs());
     }
 

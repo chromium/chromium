@@ -37,6 +37,8 @@ import org.chromium.chrome.browser.tabmodel.TabModelSelector;
 import org.chromium.chrome.browser.ui.messages.snackbar.SnackbarManager;
 import org.chromium.components.bookmarks.BookmarkId;
 import org.chromium.components.bookmarks.BookmarkType;
+import org.chromium.components.prefs.PrefService;
+import org.chromium.components.user_prefs.UserPrefs;
 import org.chromium.ui.base.WindowAndroid;
 import org.chromium.url.GURL;
 import org.chromium.url.JUnitTestGURLs;
@@ -62,10 +64,12 @@ public class BookmarkAllTabsHandlerUnitTest {
 
     @Before
     public void setUp() {
+        UserPrefs.setPrefServiceForTesting(mProfile, PrefService.createForTesting());
         mActivity = Robolectric.buildActivity(Activity.class).get();
         when(mWindowAndroid.getActivity()).thenReturn(new WeakReference<>(mActivity));
         when(mTabModelSelector.getCurrentModel()).thenReturn(mTabModel);
         when(mTabModel.getProfile()).thenReturn(mProfile);
+        when(mProfile.getOriginalProfile()).thenReturn(mProfile);
 
         when(mBookmarkModel.getDefaultBookmarkFolder())
                 .thenReturn(new BookmarkId(1, BookmarkType.NORMAL));
@@ -125,6 +129,7 @@ public class BookmarkAllTabsHandlerUnitTest {
         Tab mockTab = mock(Tab.class);
         doReturn(url).when(mockTab).getOriginalUrl();
         doReturn(url).when(mockTab).getUrl();
+        doReturn(mProfile).when(mockTab).getProfile();
 
         when(mTabModel.getCount()).thenReturn(1);
         when(mTabModel.getTabAt(0)).thenReturn(mockTab);

@@ -45,6 +45,8 @@ import org.chromium.chrome.browser.profiles.ProfileTokenUtils;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.components.bookmarks.BookmarkId;
 import org.chromium.components.bookmarks.BookmarkType;
+import org.chromium.components.prefs.PrefService;
+import org.chromium.components.user_prefs.UserPrefs;
 import org.chromium.ui.base.TestActivity;
 
 /** Unit tests for {@link BookmarkManagerOpener}. */
@@ -60,6 +62,7 @@ public class BookmarkManagerOpenerTest {
 
     @Mock private Tab mCurrentTab;
     @Mock private Profile mProfile;
+    @Mock private Profile mOriginalProfile;
     @Mock private ProfileResolver.Natives mProfileResolverNatives;
 
     private Activity mActivity;
@@ -67,8 +70,10 @@ public class BookmarkManagerOpenerTest {
 
     @Before
     public void setUp() {
+        UserPrefs.setPrefServiceForTesting(mOriginalProfile, PrefService.createForTesting());
         ProfileResolverJni.setInstanceForTesting(mProfileResolverNatives);
         when(mProfileResolverNatives.tokenizeProfileToBytes(mProfile)).thenReturn(PROFILE_TOKEN);
+        doReturn(mOriginalProfile).when(mProfile).getOriginalProfile();
         mActivityScenarioRule.getScenario().onActivity(this::onActivity);
     }
 
@@ -91,7 +96,7 @@ public class BookmarkManagerOpenerTest {
 
     @Test
     public void testReopeningBookmarkManagerRecordsMetric() {
-        BookmarkUtils.setLastUsedUrl("https://test.com");
+        BookmarkUtils.setLastUsedUrl(mProfile, "https://test.com");
         UserActionTester userActionTester = new UserActionTester();
 
         mBookmarkManagerOpener.showBookmarkManager(
@@ -106,7 +111,7 @@ public class BookmarkManagerOpenerTest {
     public void testShowBookmarkManagerInTabPreservesParentTabAndFolder() {
         int parentTabId = 42;
         doReturn(parentTabId).when(mCurrentTab).getId();
-        BookmarkUtils.setLastUsedUrl("chrome-native://bookmarks/folder/3");
+        BookmarkUtils.setLastUsedUrl(mProfile, "chrome-native://bookmarks/folder/3");
         BookmarkManagerOpenerImpl opener = new BookmarkManagerOpenerImpl();
 
         opener.showBookmarkManager(mActivity, mCurrentTab, mProfile, /* folderId= */ null);

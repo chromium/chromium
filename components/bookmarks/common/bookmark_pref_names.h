@@ -7,6 +7,8 @@
 #ifndef COMPONENTS_BOOKMARKS_COMMON_BOOKMARK_PREF_NAMES_H_
 #define COMPONENTS_BOOKMARKS_COMMON_BOOKMARK_PREF_NAMES_H_
 
+#include "build/build_config.h"
+
 namespace bookmarks::prefs {
 
 // Modifying bookmarks is completely disabled when this is set to false.
@@ -44,6 +46,20 @@ inline constexpr char kShowBookmarkBar[] = "bookmark_bar.show_on_all_tabs";
 // Maps to bookmarks::BookmarkBarVisibilityState.
 inline constexpr char kBookmarkBarVisibilityState[] =
     "bookmark_bar.visibility_state";
+
+#if BUILDFLAG(IS_ANDROID)
+// String containing the serialized BookmarkId of the folder that new bookmarks
+// were last saved to. Empty if no folder has been used yet. Migrated from the
+// Android SharedPreferences key "enhanced_bookmark_last_used_parent_folder".
+inline constexpr char kBookmarksLastUsedParentFolder[] =
+    "bookmarks.last_used_parent_folder";
+
+// String containing the URL of the bookmark manager folder that was last
+// shown, used to reopen the bookmark manager in the same folder. Empty if
+// unset. Migrated from the Android SharedPreferences key
+// "enhanced_bookmark_last_used_url".
+inline constexpr char kBookmarksLastUsedUrl[] = "bookmarks.last_used_url";
+#endif  // BUILDFLAG(IS_ANDROID)
 
 }  // namespace bookmarks::prefs
 

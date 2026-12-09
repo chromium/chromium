@@ -73,6 +73,7 @@ import org.chromium.chrome.R;
 import org.chromium.chrome.browser.ChromeTabbedActivity;
 import org.chromium.chrome.browser.app.bookmarks.BookmarkEditActivity;
 import org.chromium.chrome.browser.bookmarks.BookmarkModel;
+import org.chromium.chrome.browser.bookmarks.BookmarkUtils;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.tab.TabLaunchType;
 import org.chromium.chrome.browser.tab_ui.RecyclerViewPosition;
@@ -255,10 +256,11 @@ public class SelectableTabListEditorTest {
                 () -> {
                     // After the editor, which may already be destroyed by the test.
                     if (mDataProvider != null) mDataProvider.destroy();
+                    BookmarkUtils.clearLastUsedPrefs(
+                            mActivityTestRule.getProfile(/* incognito= */ false));
                     if (mSnackbarManager == null) return;
                     mSnackbarManager.destroy();
                 });
-        BookmarkModel.clearLastUsedParent();
     }
 
     private void prepareBlankTab(int num) {

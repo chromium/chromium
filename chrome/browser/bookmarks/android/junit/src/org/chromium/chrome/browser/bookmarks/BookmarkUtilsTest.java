@@ -85,9 +85,11 @@ import org.chromium.components.commerce.core.CommerceFeatureUtilsJni;
 import org.chromium.components.commerce.core.ShoppingService;
 import org.chromium.components.feature_engagement.EventConstants;
 import org.chromium.components.feature_engagement.Tracker;
+import org.chromium.components.prefs.PrefService;
 import org.chromium.components.profile_metrics.BrowserProfileType;
 import org.chromium.components.signin.identitymanager.IdentityManager;
 import org.chromium.components.signin.test.util.TestAccounts;
+import org.chromium.components.user_prefs.UserPrefs;
 import org.chromium.ui.base.DeviceFormFactor;
 import org.chromium.ui.base.TestActivity;
 import org.chromium.ui.display.DisplayUtil;
@@ -116,6 +118,7 @@ public class BookmarkUtilsTest {
     @Mock private FaviconHelperJni mFaviconHelperJni;
     @Mock private ImageServiceBridge.Natives mImageServiceBridgeJni;
     @Mock private Profile mProfile;
+    @Mock private Profile mOriginalProfile;
     @Mock private Tab mTab;
     @Mock private BottomSheetController mBottomSheetController;
     @Mock private Callback<List<@Nullable BookmarkId>> mBookmarkIdListCallback;
@@ -135,6 +138,7 @@ public class BookmarkUtilsTest {
 
     @Before
     public void setup() {
+        UserPrefs.setPrefServiceForTesting(mOriginalProfile, PrefService.createForTesting());
         mBookmarkModel = FakeBookmarkModel.createModel();
 
         TrackerFactory.setTrackerForTests(mTracker);
@@ -152,6 +156,7 @@ public class BookmarkUtilsTest {
         doReturn(TestAccounts.ACCOUNT1).when(mIdentityManager).getPrimaryAccountInfo();
         doReturn(mProfile).when(mTab).getProfile();
         doReturn(false).when(mProfile).isOffTheRecord();
+        doReturn(mOriginalProfile).when(mProfile).getOriginalProfile();
 
         mActivityScenarioRule.getScenario().onActivity(this::onActivity);
     }
@@ -337,7 +342,7 @@ public class BookmarkUtilsTest {
     @Test
     public void testAddOrEditBookmark_readingList_ignoresNormalLastUsedParent() {
         BookmarkId normalFolder = mBookmarkModel.getDesktopFolderId();
-        BookmarkUtils.setLastUsedParent(normalFolder);
+        BookmarkUtils.setLastUsedParent(mProfile, normalFolder);
 
         BookmarkId id = addOrEditSingleTabForReadingList();
         assertNotNull(id);
@@ -347,7 +352,8 @@ public class BookmarkUtilsTest {
                 mBookmarkModel.getBookmarkById(id).getParentId());
         assertTrue(mBookmarkModel.getChildIds(normalFolder).isEmpty());
         assertEquals(
-                mBookmarkModel.getDefaultReadingListFolder(), BookmarkUtils.getLastUsedParent());
+                mBookmarkModel.getDefaultReadingListFolder(),
+                BookmarkUtils.getLastUsedParent(mProfile));
     }
 
     @Test
@@ -355,7 +361,7 @@ public class BookmarkUtilsTest {
             testAddOrEditBookmark_readingList_accountFoldersActive_ignoresLocalLastUsedParent() {
         mBookmarkModel.setAreAccountBookmarkFoldersActive(/* active= */ true);
         BookmarkId localReadingList = mBookmarkModel.getLocalOrSyncableReadingListFolder();
-        BookmarkUtils.setLastUsedParent(localReadingList);
+        BookmarkUtils.setLastUsedParent(mProfile, localReadingList);
 
         BookmarkId id = addOrEditSingleTabForReadingList();
         assertNotNull(id);
@@ -389,7 +395,7 @@ public class BookmarkUtilsTest {
     @Test
     public void testAddBookmarkInternal_normal_usesReadingListLastUsedParent() {
         BookmarkId readingListFolder = mBookmarkModel.getDefaultReadingListFolder();
-        BookmarkUtils.setLastUsedParent(readingListFolder);
+        BookmarkUtils.setLastUsedParent(mProfile, readingListFolder);
 
         BookmarkId id =
                 BookmarkUtils.addBookmarkInternal(
@@ -829,8 +835,8 @@ public class BookmarkUtilsTest {
         UserActionTester userActionTester = new UserActionTester();
         BookmarkModel mockBookmarkModel = mock(BookmarkModel.class);
         BookmarkId root = new BookmarkId(0, BookmarkType.NORMAL);
-        BookmarkUtils.setLastUsedParent(root);
-        assertTrue(BookmarkUtils.getLastUsedParent().equals(root));
+        BookmarkUtils.setLastUsedParent(mProfile, root);
+        assertTrue(BookmarkUtils.getLastUsedParent(mProfile).equals(root));
 
         BookmarkId parent = new BookmarkId(1, BookmarkType.NORMAL);
         BookmarkItem parentBookmarkItem =
@@ -858,7 +864,7 @@ public class BookmarkUtilsTest {
                 .addBookmark(parent, 0, "Test title", new GURL("https://test.com"));
         assertTrue(bookmark.equals(addedBookmark));
         // Ensure that cached bookmark parent is not set to parent bookmark folder
-        assertFalse(BookmarkUtils.getLastUsedParent().equals(parent));
+        assertFalse(BookmarkUtils.getLastUsedParent(mProfile).equals(parent));
         histograms.assertExpected();
         assertFalse(userActionTester.getActions().contains("BookmarkAdded.Failure"));
         userActionTester.tearDown();
@@ -881,8 +887,8 @@ public class BookmarkUtilsTest {
                         parent, "parent", null, false, null, false, false, 0, false, 0, false);
         when(mockBookmarkModel.getBookmarkById(parent)).thenReturn(parentBookmarkItem);
         when(mockBookmarkModel.getDefaultBookmarkFolder()).thenReturn(parent);
-        BookmarkUtils.setLastUsedParent(parent);
-        assertTrue(BookmarkUtils.getLastUsedParent() != null);
+        BookmarkUtils.setLastUsedParent(mProfile, parent);
+        assertTrue(BookmarkUtils.getLastUsedParent(mProfile) != null);
         // Simulate failing to add bookmark by returning null in addBookmark
         when(mockBookmarkModel.addBookmark(
                         any(BookmarkId.class), anyInt(), anyString(), any(GURL.class)))
@@ -903,7 +909,7 @@ public class BookmarkUtilsTest {
                 .addBookmark(parent, 0, "Test title", new GURL("https://test.com"));
         assertTrue(bookmark == null);
         // Ensure that cached bookmark parent is reset to default after failing to add bookmark
-        assertTrue(BookmarkUtils.getLastUsedParent() == null);
+        assertTrue(BookmarkUtils.getLastUsedParent(mProfile) == null);
         histograms.assertExpected();
         assertTrue(userActionTester.getActions().contains("BookmarkAdded.Failure"));
         userActionTester.tearDown();
@@ -919,7 +925,7 @@ public class BookmarkUtilsTest {
                         .build();
         UserActionTester userActionTester = new UserActionTester();
         BookmarkModel mockBookmarkModel = mock(BookmarkModel.class);
-        assertNull(BookmarkUtils.getLastUsedParent());
+        assertNull(BookmarkUtils.getLastUsedParent(mProfile));
 
         // Create a default folder ("Mobile bookmarks").
         BookmarkId mobileBookmarkFolder = new BookmarkId(1, BookmarkType.NORMAL);
@@ -985,7 +991,7 @@ public class BookmarkUtilsTest {
                 .addBookmark(bookmarkBarFolder, 0, "Test title", new GURL("https://test.com"));
         assertTrue(bookmark.equals(newBookmark));
         // Ensure that cached bookmark parent is not set to parent bookmark folder
-        assertNull(BookmarkUtils.getLastUsedParent());
+        assertNull(BookmarkUtils.getLastUsedParent(mProfile));
         histograms.assertExpected();
         assertFalse(userActionTester.getActions().contains("BookmarkAdded.Failure"));
         userActionTester.tearDown();

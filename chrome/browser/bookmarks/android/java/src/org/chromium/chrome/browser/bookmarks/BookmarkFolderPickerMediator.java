@@ -374,7 +374,7 @@ class BookmarkFolderPickerMediator {
     private void onMoveClicked() {
         assumeNonNull(mCurrentParentItem);
         mBookmarkModel.moveBookmarks(mBookmarkIds, mCurrentParentItem.getId());
-        BookmarkUtils.setLastUsedParent(mCurrentParentItem.getId());
+        BookmarkUtils.setLastUsedParent(mBookmarkModel.getProfile(), mCurrentParentItem.getId());
         mFinishRunnable.run();
     }
 

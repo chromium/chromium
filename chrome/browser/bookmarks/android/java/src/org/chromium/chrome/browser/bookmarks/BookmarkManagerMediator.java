@@ -1111,7 +1111,7 @@ class BookmarkManagerMediator
         if (state.mUiMode == BookmarkUiMode.FOLDER) {
             // Loading and searching states may be pushed to the stack but should never be stored in
             // preferences.
-            BookmarkUtils.setLastUsedUrl(state.mUrl);
+            BookmarkUtils.setLastUsedUrl(mProfile, state.mUrl);
             if (mNativePage != null) {
                 boolean replaceLastUrl = isOriginalBookmarksUrl(mNativePage.getUrl());
                 if (replaceLastUrl) {

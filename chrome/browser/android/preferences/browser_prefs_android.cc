@@ -15,6 +15,7 @@
 #include "chrome/browser/notifications/notification_platform_bridge_android.h"
 #include "chrome/browser/readaloud/android/prefs.h"
 #include "chrome/browser/webauthn/android/cable_module_android.h"
+#include "components/bookmarks/common/bookmark_pref_names.h"
 #include "components/commerce/core/pref_names.h"
 #include "components/content_settings/core/common/pref_names.h"
 #include "components/pref_registry/pref_registry_syncable.h"
@@ -32,6 +33,10 @@ void RegisterPrefs(PrefRegistrySimple* registry) {
 void RegisterUserProfilePrefs(user_prefs::PrefRegistrySyncable* registry) {
   NotificationPlatformBridgeAndroid::RegisterProfilePrefs(registry);
   // Keep sorted by pref name, so that CLs adding prefs rarely conflict.
+  registry->RegisterStringPref(bookmarks::prefs::kBookmarksLastUsedParentFolder,
+                               std::string());
+  registry->RegisterStringPref(bookmarks::prefs::kBookmarksLastUsedUrl,
+                               std::string());
   registry->RegisterBooleanPref(glic::prefs::kBottomBarGlicButtonEnabled, true);
   registry->RegisterBooleanPref(
       prefs::kClearBrowsingDataOtherFormsOfHistoryDialogShown, false);
@@ -145,6 +150,12 @@ base::span<const MigratedPref> GetMigratedPrefs() {
       // Added 12/2026.
       {"content_suggestions_shown", ntp_prefs::kContentSuggestionsShown,
        kBoolean},
+      // Added 12/2026.
+      {"enhanced_bookmark_last_used_parent_folder",
+       bookmarks::prefs::kBookmarksLastUsedParentFolder, kString},
+      // Added 12/2026.
+      {"enhanced_bookmark_last_used_url",
+       bookmarks::prefs::kBookmarksLastUsedUrl, kString},
       // Added 12/2026.
       {"history_home_show_info", prefs::kHistoryHomeShowInfo, kBoolean},
       // Added 12/2026.

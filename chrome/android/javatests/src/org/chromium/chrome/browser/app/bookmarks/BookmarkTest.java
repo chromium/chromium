@@ -31,7 +31,6 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.atLeast;
 import static org.mockito.Mockito.doReturn;
-import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 
 import static org.chromium.base.ThreadUtils.runOnUiThreadBlocking;
@@ -113,8 +112,6 @@ import org.chromium.chrome.browser.bookmarks.bar.BookmarkBarUtils;
 import org.chromium.chrome.browser.commerce.ShoppingServiceFactory;
 import org.chromium.chrome.browser.commerce.ShoppingServiceFactoryJni;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
-import org.chromium.chrome.browser.preferences.ChromePreferenceKeys;
-import org.chromium.chrome.browser.preferences.ChromeSharedPreferences;
 import org.chromium.chrome.browser.sync.SyncServiceFactory;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.ui.edge_to_edge.EdgeToEdgeController;
@@ -214,7 +211,6 @@ public class BookmarkTest {
 
     @Before
     public void setUp() {
-        BookmarkModel.clearLastUsedParent();
         // Setup the shopping service.
         ShoppingServiceFactoryJni.setInstanceForTesting(mShoppingServiceFactoryJniMock);
         doReturn(mShoppingService).when(mShoppingServiceFactoryJniMock).getForProfile(any());
@@ -223,6 +219,7 @@ public class BookmarkTest {
         doReturn(false).when(mCommerceFeatureUtilsJniMock).isShoppingListEligible(anyLong());
 
         mActivityTestRule.startOnBlankPage();
+        clearLastUsedPrefs();
         runOnUiThreadBlocking(
                 () -> {
                     mBookmarkModel = mActivityTestRule.getActivity().getBookmarkModelForTesting();
@@ -258,7 +255,14 @@ public class BookmarkTest {
                     }
                     AccessibilityStateTestHelper.uninitializeForTesting();
                 });
-        BookmarkModel.clearLastUsedParent();
+        clearLastUsedPrefs();
+    }
+
+    private void clearLastUsedPrefs() {
+        runOnUiThreadBlocking(
+                () ->
+                        BookmarkUtils.clearLastUsedPrefs(
+                                mActivityTestRule.getProfile(/* incognito= */ false)));
     }
 
     @Test
@@ -309,10 +313,9 @@ public class BookmarkTest {
         // Set default folder as "Other Folder".
         runOnUiThreadBlocking(
                 () -> {
-                    ChromeSharedPreferences.getInstance()
-                            .writeString(
-                                    ChromePreferenceKeys.BOOKMARKS_LAST_USED_PARENT,
-                                    mBookmarkModel.getOtherFolderId().toString());
+                    BookmarkUtils.setLastUsedParent(
+                            mActivityTestRule.getProfile(/* incognito= */ false),
+                            mBookmarkModel.getOtherFolderId());
                 });
         // Click star button to bookmark the current tab.
         MenuUtils.invokeCustomMenuActionSync(
@@ -570,7 +573,10 @@ public class BookmarkTest {
         assertEquals(BookmarkUiMode.FOLDER, mDelegate.getCurrentUiMode());
         assertEquals(
                 "chrome-native://bookmarks/folder/3",
-                mBookmarkManagerOpener.getLastUsedUrl(mock()));
+                runOnUiThreadBlocking(
+                        () ->
+                                mBookmarkManagerOpener.getLastUsedUrl(
+                                        mActivityTestRule.getProfile(/* incognito= */ false))));
     }
 
     @Test
@@ -1082,7 +1088,8 @@ public class BookmarkTest {
                 () -> {
                     BookmarkId folderId = mBookmarkModel.getMobileFolderId();
                     String prefUrl = BookmarkUiState.createFolderUrl(folderId).toString();
-                    BookmarkUtils.setLastUsedUrl(prefUrl);
+                    BookmarkUtils.setLastUsedUrl(
+                            mActivityTestRule.getProfile(/* incognito= */ false), prefUrl);
                 });
 
         // Prevent loading so we can verify we see the spinner initially.
@@ -1611,7 +1618,7 @@ public class BookmarkTest {
     @Test
     @MediumTest
     public void testTopLevelFolders() throws Exception {
-        BookmarkModel.clearLastUsedParent();
+        clearLastUsedPrefs();
         // NOTE: Hide promos to ensure top level-folders will fit the viewport.
         SigninPromoCoordinator.disablePromoForTesting();
         openBookmarkManager();
@@ -1639,7 +1646,7 @@ public class BookmarkTest {
     @Test
     @MediumTest
     public void testTopLevelFolderUpdateAfterSync() throws Exception {
-        BookmarkModel.clearLastUsedParent();
+        clearLastUsedPrefs();
         BookmarkTestUtil.readPartnerBookmarks(mActivityTestRule.getActivityTestRule());
         openBookmarkManager();
 

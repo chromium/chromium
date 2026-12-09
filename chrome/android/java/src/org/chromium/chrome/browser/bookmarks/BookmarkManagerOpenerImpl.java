@@ -22,8 +22,7 @@ import org.chromium.chrome.browser.IntentHandler;
 import org.chromium.chrome.browser.app.bookmarks.BookmarkActivity;
 import org.chromium.chrome.browser.app.bookmarks.BookmarkEditActivity;
 import org.chromium.chrome.browser.app.bookmarks.BookmarkFolderPickerActivity;
-import org.chromium.chrome.browser.preferences.ChromePreferenceKeys;
-import org.chromium.chrome.browser.preferences.ChromeSharedPreferences;
+import org.chromium.chrome.browser.preferences.Pref;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.profiles.ProfileTokenUtils;
 import org.chromium.chrome.browser.tab.Tab;
@@ -34,6 +33,7 @@ import org.chromium.chrome.browser.tabmodel.document.ChromeAsyncTabLauncher;
 import org.chromium.chrome.browser.url_constants.UrlConstantResolver;
 import org.chromium.chrome.browser.url_constants.UrlConstantResolverFactory;
 import org.chromium.components.bookmarks.BookmarkId;
+import org.chromium.components.user_prefs.UserPrefs;
 import org.chromium.content_public.browser.LoadUrlParams;
 import org.chromium.ui.base.DeviceFormFactor;
 
@@ -49,8 +49,9 @@ public class BookmarkManagerOpenerImpl implements BookmarkManagerOpener {
         ThreadUtils.assertOnUiThread();
         String url = getFirstUrlToLoad(folderId, profile);
 
-        if (ChromeSharedPreferences.getInstance()
-                .contains(ChromePreferenceKeys.BOOKMARKS_LAST_USED_URL)) {
+        if (!TextUtils.isEmpty(
+                UserPrefs.get(profile.getOriginalProfile())
+                        .getString(Pref.BOOKMARKS_LAST_USED_URL))) {
             RecordUserAction.record("MobileBookmarkManagerReopenBookmarksInSameSession");
         }
 
@@ -131,10 +132,9 @@ public class BookmarkManagerOpenerImpl implements BookmarkManagerOpener {
     @Override
     public String getLastUsedUrl(Profile profile) {
         UrlConstantResolver resolver = UrlConstantResolverFactory.getForProfile(profile);
-        return ChromeSharedPreferences.getInstance()
-                .readString(
-                        ChromePreferenceKeys.BOOKMARKS_LAST_USED_URL,
-                        resolver.getBookmarksPageUrl());
+        String url =
+                UserPrefs.get(profile.getOriginalProfile()).getString(Pref.BOOKMARKS_LAST_USED_URL);
+        return TextUtils.isEmpty(url) ? resolver.getBookmarksPageUrl() : url;
     }
 
     private void showBookmarkManagerOnPhone(

@@ -104,9 +104,6 @@ public final class ChromePreferenceKeys {
     public static final String BACKUP_RESTORE_STATUS = "android_restore_status";
     public static final String BACKUP_RESTORE_STATUS_RECORDED = "android_restore_status_recorded";
 
-    public static final String BOOKMARKS_LAST_USED_URL = "enhanced_bookmark_last_used_url";
-    public static final String BOOKMARKS_LAST_USED_PARENT =
-            "enhanced_bookmark_last_used_parent_folder";
     public static final String BOOKMARKS_SORT_ORDER = "Chrome.Bookmarks.BookmarkRowSortOrder";
     public static final String BOOKMARKS_VISUALS_PREF = "Chrome.Bookmarks.BookmarkRowDisplay";
 
@@ -1154,8 +1151,10 @@ public final class ChromePreferenceKeys {
                 BACKUP_FIRST_BACKUP_DONE,
                 BACKUP_RESTORE_STATUS,
                 BACKUP_RESTORE_STATUS_RECORDED,
-                BOOKMARKS_LAST_USED_URL,
-                BOOKMARKS_LAST_USED_PARENT,
+                // Migrated 12/2026 to bookmarks::prefs::kBookmarksLastUsedUrl.
+                "enhanced_bookmark_last_used_url",
+                // Migrated 12/2026 to bookmarks::prefs::kBookmarksLastUsedParentFolder.
+                "enhanced_bookmark_last_used_parent_folder",
                 CHROME_DEFAULT_BROWSER,
                 // Migrated 12/2026 to ntp_prefs::kContentSuggestionsShown.
                 "content_suggestions_shown",

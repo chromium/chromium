@@ -52,6 +52,7 @@ import org.chromium.chrome.browser.bookmarks.BookmarkUiPrefs.BookmarkRowDisplayP
 import org.chromium.chrome.browser.bookmarks.BookmarkUiPrefs.BookmarkRowSortOrder;
 import org.chromium.chrome.browser.feature_engagement.TrackerFactory;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
+import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.components.bookmarks.BookmarkId;
 import org.chromium.components.bookmarks.BookmarkItem;
 import org.chromium.components.bookmarks.BookmarkType;
@@ -60,6 +61,8 @@ import org.chromium.components.commerce.core.CommerceFeatureUtils;
 import org.chromium.components.commerce.core.CommerceFeatureUtilsJni;
 import org.chromium.components.commerce.core.ShoppingService;
 import org.chromium.components.feature_engagement.Tracker;
+import org.chromium.components.prefs.PrefService;
+import org.chromium.components.user_prefs.UserPrefs;
 import org.chromium.ui.base.TestActivity;
 import org.chromium.ui.modelutil.MVCListAdapter.ListItem;
 import org.chromium.ui.modelutil.MVCListAdapter.ModelList;
@@ -240,6 +243,7 @@ public class BookmarkFolderPickerMediatorUnitTest {
 
     @Mock private BookmarkImageFetcher mBookmarkImageFetcher;
     @Mock private BookmarkModel mBookmarkModel;
+    @Mock private Profile mProfile;
     @Mock private BookmarkModelObserver mBookmarkModelObserver;
     @Mock private Runnable mFinishRunnable;
     @Mock private BookmarkUiPrefs mBookmarkUiPrefs;
@@ -258,6 +262,7 @@ public class BookmarkFolderPickerMediatorUnitTest {
 
     @Before
     public void setUp() throws Exception {
+        UserPrefs.setPrefServiceForTesting(mProfile, PrefService.createForTesting());
         mActivityScenarioRule.getScenario().onActivity((activity) -> mActivity = activity);
 
         CommerceFeatureUtilsJni.setInstanceForTesting(mCommerceFeatureUtilsJniMock);
@@ -266,6 +271,8 @@ public class BookmarkFolderPickerMediatorUnitTest {
         TrackerFactory.setTrackerForTests(mTracker);
 
         // Setup BookmarkModel.
+        doReturn(mProfile).when(mBookmarkModel).getProfile();
+        doReturn(mProfile).when(mProfile).getOriginalProfile();
         doReturn(false).when(mBookmarkModel).areAccountBookmarkFoldersActive();
         doReturn(true).when(mBookmarkModel).isFolderVisible(any());
         doReturn(mRootFolderId).when(mBookmarkModel).getRootFolderId();
@@ -433,7 +440,7 @@ public class BookmarkFolderPickerMediatorUnitTest {
         mModel.get(BookmarkFolderPickerProperties.MOVE_CLICK_LISTENER).run();
         verify(mFinishRunnable).run();
         verify(mBookmarkModel).moveBookmarks(Arrays.asList(mUserBookmarkId), mUserFolderId);
-        assertEquals(mUserFolderId, BookmarkUtils.getLastUsedParent());
+        assertEquals(mUserFolderId, BookmarkUtils.getLastUsedParent(mProfile));
     }
 
     @Test
