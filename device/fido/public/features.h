@@ -44,6 +44,10 @@ BASE_DECLARE_FEATURE(kPasskeyUnlockICloudRecovery);
 // Controls whether on Windows, U2F/CTAP2 requests are forwarded to the
 // native WebAuthentication API, where available.
 COMPONENT_EXPORT(FIDO_PUBLIC) BASE_DECLARE_FEATURE(kWebAuthUseNativeWinApi);
+
+// Cache failures to load or bind the Windows WebAuthn API instead of retrying.
+COMPONENT_EXPORT(FIDO_PUBLIC)
+BASE_DECLARE_FEATURE(kWebAuthnWinApiCacheBindingFailures);
 #endif  // BUILDFLAG(IS_WIN)
 
 COMPONENT_EXPORT(FIDO_PUBLIC)

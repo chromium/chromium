@@ -5,21 +5,28 @@
 #include "device/fido/win/webauthn_api.h"
 
 #include <algorithm>
+#include <atomic>
+#include <memory>
 #include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
 
+#include "base/check_op.h"
 #include "base/compiler_specific.h"
 #include "base/feature_list.h"
 #include "base/functional/bind.h"
+#include "base/functional/callback.h"
 #include "base/logging.h"
 #include "base/metrics/histogram_functions.h"
 #include "base/no_destructor.h"
 #include "base/numerics/safe_conversions.h"
+#include "base/scoped_native_library.h"
 #include "base/strings/string_util_win.h"
 #include "base/strings/stringprintf.h"
 #include "base/strings/utf_string_conversions.h"
+#include "base/synchronization/lock.h"
+#include "base/thread_annotations.h"
 #include "base/threading/scoped_blocking_call.h"
 #include "base/threading/scoped_thread_priority.h"
 #include "components/device_event_log/device_event_log.h"
@@ -110,6 +117,14 @@ class WinWebAuthnApiImpl : public WinWebAuthnApi {
  public:
   WinWebAuthnApiImpl() = default;
 
+  WinWebAuthnApiImpl(
+      base::RepeatingClosure before_bind_lock,
+      base::RepeatingClosure before_version_lookup,
+      base::RepeatingCallback<FARPROC(HMODULE, const char*)> get_proc_address)
+      : before_bind_lock_(std::move(before_bind_lock)),
+        before_version_lookup_(std::move(before_version_lookup)),
+        get_proc_address_(std::move(get_proc_address)) {}
+
   ~WinWebAuthnApiImpl() override = default;
 
   // WinWebAuthnApi:
@@ -119,7 +134,8 @@ class WinWebAuthnApiImpl : public WinWebAuthnApi {
     }
 
     EnsureBound();
-    return is_bound_ && (api_version_ >= WEBAUTHN_API_VERSION_1);
+    return bind_state_.load(std::memory_order_acquire) == BindState::kBound &&
+           api_version_ >= WEBAUTHN_API_VERSION_1;
   }
 
   bool SupportsSilentDiscovery() const override {
@@ -129,7 +145,7 @@ class WinWebAuthnApiImpl : public WinWebAuthnApi {
   HRESULT IsUserVerifyingPlatformAuthenticatorAvailable(
       BOOL* available) override {
     EnsureBound();
-    DCHECK(is_bound_);
+    CHECK_EQ(bind_state_.load(std::memory_order_acquire), BindState::kBound);
     // TODO(https://crbug.com/478100526): Make this load on a background thread
     SCOPED_MAY_LOAD_LIBRARY_AT_BACKGROUND_PRIORITY();
     base::ScopedBlockingCall scoped_blocking_call(
@@ -146,7 +162,7 @@ class WinWebAuthnApiImpl : public WinWebAuthnApi {
       PCWEBAUTHN_AUTHENTICATOR_MAKE_CREDENTIAL_OPTIONS options,
       PWEBAUTHN_CREDENTIAL_ATTESTATION* credential_attestation_ptr) override {
     EnsureBound();
-    DCHECK(is_bound_);
+    CHECK_EQ(bind_state_.load(std::memory_order_acquire), BindState::kBound);
     base::ScopedBlockingCall scoped_blocking_call(
         FROM_HERE, base::BlockingType::MAY_BLOCK);
     return authenticator_make_credential_(
@@ -161,7 +177,7 @@ class WinWebAuthnApiImpl : public WinWebAuthnApi {
       PCWEBAUTHN_AUTHENTICATOR_GET_ASSERTION_OPTIONS options,
       PWEBAUTHN_ASSERTION* assertion_ptr) override {
     EnsureBound();
-    DCHECK(is_bound_);
+    CHECK_EQ(bind_state_.load(std::memory_order_acquire), BindState::kBound);
     base::ScopedBlockingCall scoped_blocking_call(
         FROM_HERE, base::BlockingType::MAY_BLOCK);
     return authenticator_get_assertion_(h_wnd, rp_id, client_data, options,
@@ -170,7 +186,7 @@ class WinWebAuthnApiImpl : public WinWebAuthnApi {
 
   HRESULT CancelCurrentOperation(GUID* cancellation_id) override {
     EnsureBound();
-    DCHECK(is_bound_);
+    CHECK_EQ(bind_state_.load(std::memory_order_acquire), BindState::kBound);
     return cancel_current_operation_(cancellation_id);
   }
 
@@ -178,49 +194,59 @@ class WinWebAuthnApiImpl : public WinWebAuthnApi {
       PCWEBAUTHN_GET_CREDENTIALS_OPTIONS options,
       PWEBAUTHN_CREDENTIAL_DETAILS_LIST* credentials) override {
     EnsureBound();
-    DCHECK(is_bound_ && get_platform_credential_list_);
+    CHECK_EQ(bind_state_.load(std::memory_order_acquire), BindState::kBound);
+    CHECK(get_platform_credential_list_);
     return get_platform_credential_list_(options, credentials);
   }
 
   HRESULT DeletePlatformCredential(
       base::span<const uint8_t> credential_id) override {
     EnsureBound();
-    DCHECK(is_bound_);
+    CHECK_EQ(bind_state_.load(std::memory_order_acquire), BindState::kBound);
     return delete_platform_credential_(credential_id.size(),
                                        credential_id.data());
   }
 
   PCWSTR GetErrorName(HRESULT hr) override {
     EnsureBound();
-    DCHECK(is_bound_);
+    CHECK_EQ(bind_state_.load(std::memory_order_acquire), BindState::kBound);
     return get_error_name_(hr);
   }
 
   void FreeCredentialAttestation(
       PWEBAUTHN_CREDENTIAL_ATTESTATION attestation_ptr) override {
     EnsureBound();
-    DCHECK(is_bound_);
+    CHECK_EQ(bind_state_.load(std::memory_order_acquire), BindState::kBound);
     return free_credential_attestation_(attestation_ptr);
   }
 
   void FreeAssertion(PWEBAUTHN_ASSERTION assertion_ptr) override {
     EnsureBound();
-    DCHECK(is_bound_);
+    CHECK_EQ(bind_state_.load(std::memory_order_acquire), BindState::kBound);
     return free_assertion_(assertion_ptr);
   }
 
   void FreePlatformCredentialList(
       PWEBAUTHN_CREDENTIAL_DETAILS_LIST credentials) override {
     EnsureBound();
-    DCHECK(is_bound_ && free_platform_credential_list_);
+    CHECK_EQ(bind_state_.load(std::memory_order_acquire), BindState::kBound);
+    CHECK(free_platform_credential_list_);
     free_platform_credential_list_(credentials);
   }
 
   int Version() override { return api_version_; }
 
  private:
+  enum class BindState { kUnbound, kBound, kUnavailable };
+
+  // EnsureBound may be called concurrently from multiple threads, e.g. by
+  // `IsUserVerifyingPlatformAuthenticatorAvailable()` on a thread pool thread
+  // and by `IsAvailable()` while creating the discovery for a request. The
+  // lock ensures that no thread observes a partially initialized API.
   void EnsureBound() {
-    if (is_bound_) {
+    // Avoid locking once binding succeeds or a failure is cached. Acquire
+    // pairs with the release store below to publish the initialized API state.
+    if (bind_state_.load(std::memory_order_acquire) != BindState::kUnbound) {
       return;
     }
 
@@ -228,72 +254,125 @@ class WinWebAuthnApiImpl : public WinWebAuthnApi {
       FIDO_LOG(DEBUG) << "Windows WebAuthn API deactivated via feature flag";
       return;
     }
+
+    if (before_bind_lock_) {
+      before_bind_lock_.Run();
+    }
+    base::AutoLock lock(bind_lock_);
+    // Another thread may have finished attempting to bind while we waited.
+    // The lock already provides acquire ordering.
+    if (bind_state_.load(std::memory_order_relaxed) != BindState::kUnbound) {
+      return;
+    }
+
+    BindState state = BindState::kBound;
+    if (!Bind()) {
+      // Discard pointers into the DLL before allowing another binding attempt.
+      ResetBindings();
+      state = base::FeatureList::IsEnabled(kWebAuthnWinApiCacheBindingFailures)
+                  ? BindState::kUnavailable
+                  : BindState::kUnbound;
+    }
+
+    // Publish only after binding and any library cleanup have finished.
+    bind_state_.store(state, std::memory_order_release);
+  }
+
+  bool Bind() EXCLUSIVE_LOCKS_REQUIRED(bind_lock_) {
+    base::ScopedNativeLibrary webauthn_dll;
     {
       // TODO(https://crbug.com/478100526): Make this load on a background
       // thread
       SCOPED_MAY_LOAD_LIBRARY_AT_BACKGROUND_PRIORITY();
-      webauthn_dll_ =
-          LoadLibraryExA("webauthn.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
+      webauthn_dll.reset(LoadLibraryExA("webauthn.dll", nullptr,
+                                        LOAD_LIBRARY_SEARCH_SYSTEM32));
     }
-    if (!webauthn_dll_) {
+    if (!webauthn_dll.is_valid()) {
       FIDO_LOG(ERROR) << "Windows WebAuthn API failed to load";
-      return;
+      return false;
     }
 
-#define BIND_FN(fn_pointer, lib_handle, fn_name)       \
-  DCHECK(!fn_pointer);                                 \
-  fn_pointer = reinterpret_cast<decltype(fn_pointer)>( \
-      GetProcAddress(lib_handle, fn_name));
+#define BIND_FN(fn_pointer, lib_handle, fn_name)                     \
+  DCHECK(!fn_pointer);                                               \
+  fn_pointer = reinterpret_cast<decltype(fn_pointer)>(               \
+      get_proc_address_ ? get_proc_address_.Run(lib_handle, fn_name) \
+                        : GetProcAddress(lib_handle, fn_name));
 
 #define BIND_FN_OR_RETURN(fn_pointer, lib_handle, fn_name) \
   BIND_FN(fn_pointer, lib_handle, fn_name);                \
   if (!fn_pointer) {                                       \
     DLOG(ERROR) << "failed to bind " << fn_name;           \
-    return;                                                \
+    return false;                                          \
   }
 
     BIND_FN_OR_RETURN(is_user_verifying_platform_authenticator_available_,
-                      webauthn_dll_,
+                      webauthn_dll.get(),
                       "WebAuthNIsUserVerifyingPlatformAuthenticatorAvailable");
-    BIND_FN_OR_RETURN(authenticator_make_credential_, webauthn_dll_,
+    BIND_FN_OR_RETURN(authenticator_make_credential_, webauthn_dll.get(),
                       "WebAuthNAuthenticatorMakeCredential");
-    BIND_FN_OR_RETURN(authenticator_get_assertion_, webauthn_dll_,
+    BIND_FN_OR_RETURN(authenticator_get_assertion_, webauthn_dll.get(),
                       "WebAuthNAuthenticatorGetAssertion");
-    BIND_FN_OR_RETURN(cancel_current_operation_, webauthn_dll_,
+    BIND_FN_OR_RETURN(cancel_current_operation_, webauthn_dll.get(),
                       "WebAuthNCancelCurrentOperation");
-    BIND_FN_OR_RETURN(get_error_name_, webauthn_dll_, "WebAuthNGetErrorName");
-    BIND_FN_OR_RETURN(free_credential_attestation_, webauthn_dll_,
+    BIND_FN_OR_RETURN(get_error_name_, webauthn_dll.get(),
+                      "WebAuthNGetErrorName");
+    BIND_FN_OR_RETURN(free_credential_attestation_, webauthn_dll.get(),
                       "WebAuthNFreeCredentialAttestation");
-    BIND_FN_OR_RETURN(free_assertion_, webauthn_dll_, "WebAuthNFreeAssertion");
+    BIND_FN_OR_RETURN(free_assertion_, webauthn_dll.get(),
+                      "WebAuthNFreeAssertion");
 
     // The platform credential list set of functions was added in version 4.
-    BIND_FN(get_platform_credential_list_, webauthn_dll_,
+    BIND_FN(get_platform_credential_list_, webauthn_dll.get(),
             "WebAuthNGetPlatformCredentialList");
     if (get_platform_credential_list_) {
-      BIND_FN_OR_RETURN(free_platform_credential_list_, webauthn_dll_,
+      BIND_FN_OR_RETURN(free_platform_credential_list_, webauthn_dll.get(),
                         "WebAuthNFreePlatformCredentialList");
-      BIND_FN_OR_RETURN(delete_platform_credential_, webauthn_dll_,
+      BIND_FN_OR_RETURN(delete_platform_credential_, webauthn_dll.get(),
                         "WebAuthNDeletePlatformCredential");
     }
-
-    is_bound_ = true;
 
     // Determine the API version of webauthn.dll. There is a version currently
     // shipping with Windows RS5 from before WebAuthNGetApiVersionNumber was
     // added (i.e., before WEBAUTHN_API_VERSION_1). Therefore we allow this
     // function to be missing.
-    BIND_FN(get_api_version_number_, webauthn_dll_,
+    if (before_version_lookup_) {
+      before_version_lookup_.Run();
+    }
+    BIND_FN(get_api_version_number_, webauthn_dll.get(),
             "WebAuthNGetApiVersionNumber");
     api_version_ = get_api_version_number_ ? get_api_version_number_() : 0;
 
     FIDO_LOG(DEBUG) << "webauthn.dll version " << api_version_;
     base::UmaHistogramSparse("WebAuthentication.Windows.ApiVersion",
                              base::saturated_cast<int>(api_version_));
+
+    webauthn_dll_ = std::move(webauthn_dll);
+    return true;
   }
 
-  bool is_bound_ = false;
+  void ResetBindings() EXCLUSIVE_LOCKS_REQUIRED(bind_lock_) {
+    api_version_ = 0;
+    is_user_verifying_platform_authenticator_available_ = nullptr;
+    authenticator_make_credential_ = nullptr;
+    authenticator_get_assertion_ = nullptr;
+    cancel_current_operation_ = nullptr;
+    get_platform_credential_list_ = nullptr;
+    delete_platform_credential_ = nullptr;
+    get_error_name_ = nullptr;
+    free_credential_attestation_ = nullptr;
+    free_assertion_ = nullptr;
+    free_platform_credential_list_ = nullptr;
+    get_api_version_number_ = nullptr;
+  }
+
+  const base::RepeatingClosure before_bind_lock_;
+  const base::RepeatingClosure before_version_lookup_;
+  const base::RepeatingCallback<FARPROC(HMODULE, const char*)>
+      get_proc_address_;
+  base::Lock bind_lock_;
+  std::atomic<BindState> bind_state_ = BindState::kUnbound;
   uint32_t api_version_ = 0;
-  HMODULE webauthn_dll_;
+  base::ScopedNativeLibrary webauthn_dll_ GUARDED_BY(bind_lock_);
 
   decltype(&WebAuthNIsUserVerifyingPlatformAuthenticatorAvailable)
       is_user_verifying_platform_authenticator_available_ = nullptr;
@@ -335,6 +414,16 @@ WinWebAuthnApi* WinWebAuthnApi::GetDefault() {
   }
   static base::NoDestructor<WinWebAuthnApiImpl> api;
   return api.get();
+}
+
+// static
+std::unique_ptr<WinWebAuthnApi> WinWebAuthnApi::CreateForTesting(
+    base::RepeatingClosure before_bind_lock,
+    base::RepeatingClosure before_version_lookup,
+    base::RepeatingCallback<FARPROC(HMODULE, const char*)> get_proc_address) {
+  return std::make_unique<WinWebAuthnApiImpl>(std::move(before_bind_lock),
+                                              std::move(before_version_lookup),
+                                              std::move(get_proc_address));
 }
 
 WinWebAuthnApi::WinWebAuthnApi() = default;

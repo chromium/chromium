@@ -58,6 +58,10 @@ BASE_FEATURE(kPasskeyUnlockICloudRecovery, base::FEATURE_DISABLED_BY_DEFAULT);
 BASE_FEATURE(kWebAuthUseNativeWinApi,
              "WebAuthenticationUseNativeWinApi",
              base::FEATURE_ENABLED_BY_DEFAULT);
+
+// Enabled in M161. Remove in or after M164.
+BASE_FEATURE(kWebAuthnWinApiCacheBindingFailures,
+             base::FEATURE_ENABLED_BY_DEFAULT);
 #endif  // BUILDFLAG(IS_WIN)
 
 // This is used to enable an experiment to reject WebAuthn requests
