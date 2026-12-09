@@ -1823,6 +1823,11 @@ void PopupViewViews::SetRowWithOpenSubPopup(
     }
   }
 
+  // Closing the previous sub-popup may have hidden this popup as well.
+  if (!controller_) {
+    return;
+  }
+
   // Open a sub-popup on the new cell if provided.
   if (row_index) {
     // Any open sub-popup change invalidates a pending close timer for an
