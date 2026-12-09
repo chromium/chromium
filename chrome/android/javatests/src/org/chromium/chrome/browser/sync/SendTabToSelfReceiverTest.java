@@ -20,6 +20,7 @@ import static org.chromium.chrome.browser.layouts.LayoutTestUtils.waitForBrowsin
 import android.content.pm.ActivityInfo;
 import android.content.pm.ResolveInfo;
 
+import androidx.recyclerview.widget.RecyclerView;
 import androidx.test.filters.LargeTest;
 
 import org.junit.Assert;
@@ -63,6 +64,7 @@ import org.chromium.chrome.browser.tasks.tab_management.TabUiTestHelper;
 import org.chromium.chrome.test.ChromeJUnit4ClassRunner;
 import org.chromium.chrome.test.transit.ChromeTransitTestRules;
 import org.chromium.chrome.test.transit.FreshCtaTransitTestRule;
+import org.chromium.chrome.test.transit.hub.TabSwitcherStation;
 import org.chromium.chrome.test.util.ChromeRenderTestRule;
 import org.chromium.chrome.test.util.browser.sync.SyncTestUtil;
 import org.chromium.components.browser_ui.notifications.BaseNotificationManagerProxyFactory;
@@ -354,13 +356,14 @@ public class SendTabToSelfReceiverTest {
                 ThreadUtils.runOnUiThreadBlocking(() -> bgTab.getUrl().getSpec()));
 
         // Open the Tab Switcher
-        TabUiTestHelper.enterTabSwitcher(mCtaTestRule.getActivity());
+        TabSwitcherStation tabSwitcher =
+                TabUiTestHelper.enterTabSwitcher(mCtaTestRule.getActivity());
 
         // Verify the tab card label is displayed and compare golden screenshot
         onView(withText("From Example Phone")).check(matches(isDisplayed()));
-        mRenderTestRule.render(
-                mCtaTestRule.getActivity().findViewById(R.id.tab_list_recycler_view),
-                "stts_tab_card_label");
+        RecyclerView recyclerView = tabSwitcher.recyclerViewElement.value();
+        TabUiTestHelper.waitForThumbnailToFetch(recyclerView, 0);
+        mRenderTestRule.render(recyclerView, "stts_tab_card_label");
     }
 
     @Test

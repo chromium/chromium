@@ -681,10 +681,7 @@ public class TabUiTestHelper {
         assertTrue(recyclerView instanceof TabListRecyclerView);
         CriteriaHelper.pollUiThread(
                 () -> {
-                    LinearLayoutManager layoutManager =
-                            (LinearLayoutManager) recyclerView.getLayoutManager();
-                    Criteria.checkThat("LayoutManager is null.", layoutManager, notNullValue());
-                    assumeNonNull(layoutManager);
+                    LinearLayoutManager layoutManager = getLinearLayoutManager(recyclerView);
                     int firstVisible = layoutManager.findFirstVisibleItemPosition();
                     int lastVisible = layoutManager.findLastVisibleItemPosition();
                     Criteria.checkThat(
@@ -694,26 +691,54 @@ public class TabUiTestHelper {
                             lastVisible,
                             not(RecyclerView.NO_POSITION));
                     for (int i = firstVisible; i <= lastVisible; i++) {
-                        View v = layoutManager.findViewByPosition(i);
-                        Criteria.checkThat(
-                                "View at position " + i + " is null.", v, notNullValue());
-                        assumeNonNull(v);
-                        TabThumbnailView thumbnail = v.findViewById(R.id.tab_thumbnail);
-
-                        // Some items may not be cards or may not have thumbnails.
-                        if (thumbnail == null) continue;
-
-                        boolean hasValidBitmap =
-                                !thumbnail.isPlaceholder()
-                                        && (thumbnail.getDrawable()
-                                                instanceof BitmapDrawable bitmapDrawable)
-                                        && bitmapDrawable.getBitmap() != null;
-                        Criteria.checkThat(
-                                "The thumbnail for card at position " + i + " is missing.",
-                                hasValidBitmap,
-                                is(true));
+                        checkThumbnailFetchedAtPosition(
+                                layoutManager, i, /* requireThumbnailView= */ false);
                     }
                 });
+    }
+
+    /**
+     * Waits for the tab card at {@code position} in {@code recyclerView} to fetch and bind a valid
+     * non-placeholder thumbnail bitmap.
+     */
+    public static void waitForThumbnailToFetch(RecyclerView recyclerView, int position) {
+        assertTrue(recyclerView instanceof TabListRecyclerView);
+        CriteriaHelper.pollUiThread(
+                () -> {
+                    LinearLayoutManager layoutManager = getLinearLayoutManager(recyclerView);
+                    checkThumbnailFetchedAtPosition(
+                            layoutManager, position, /* requireThumbnailView= */ true);
+                });
+    }
+
+    private static LinearLayoutManager getLinearLayoutManager(RecyclerView recyclerView) {
+        LinearLayoutManager layoutManager = (LinearLayoutManager) recyclerView.getLayoutManager();
+        Criteria.checkThat("LayoutManager is null.", layoutManager, notNullValue());
+        assumeNonNull(layoutManager);
+        return layoutManager;
+    }
+
+    private static void checkThumbnailFetchedAtPosition(
+            LinearLayoutManager layoutManager, int position, boolean requireThumbnailView) {
+        View v = layoutManager.findViewByPosition(position);
+        Criteria.checkThat("View at position " + position + " is null.", v, notNullValue());
+        assumeNonNull(v);
+        TabThumbnailView thumbnail = v.findViewById(R.id.tab_thumbnail);
+
+        // Some items may not be cards or may not have thumbnails.
+        if (!requireThumbnailView && thumbnail == null) return;
+        Criteria.checkThat(
+                "Thumbnail view at position " + position + " is null.", thumbnail, notNullValue());
+        assumeNonNull(thumbnail);
+
+        boolean hasValidBitmap =
+                !thumbnail.isPlaceholder()
+                        && (thumbnail.getDrawable() instanceof BitmapDrawable bitmapDrawable)
+                        && bitmapDrawable.getBitmap() != null;
+        Criteria.checkThat(
+                "The thumbnail for card at position " + position + " is missing.",
+                hasValidBitmap,
+                is(true));
     }
 
     private static void checkThumbnailsExist(Tab tab) {
