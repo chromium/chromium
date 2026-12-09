@@ -163,7 +163,7 @@ TEST(FieldTypesTest, IsValidFieldType) {
       ORDER_MERCHANT_NAME,
       SHIPMENT_TRACKING_NUMBER,
   };
-  static_assert(FieldType::MAX_VALID_FIELD_TYPE == 221,
+  static_assert(FieldType::MAX_VALID_FIELD_TYPE == 222,
                 "New field type needs to be added to kValidFieldTypes.");
   FieldType kInvalidValue = static_cast<FieldType>(123456);
   ASSERT_FALSE(kValidFieldTypes.count(kInvalidValue));
