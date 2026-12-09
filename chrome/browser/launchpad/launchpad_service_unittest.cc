@@ -4314,5 +4314,134 @@ TEST_F(LaunchpadServiceTest, UpdateTaskStatus_ShutdownDropsInFlightMutation) {
   EXPECT_FALSE(update_invoked);
 }
 
+TEST_F(LaunchpadServiceTest, TaskFeedback_SetGetUpdateDeleteAndClear) {
+  EXPECT_THAT(service_.GetTaskFeedbacks(), IsEmpty());
+
+  // Empty task IDs are ignored.
+  service_.SetTaskFeedback("", true);
+  EXPECT_THAT(service_.GetTaskFeedbacks(), IsEmpty());
+
+  service_.SetTaskFeedback("task_1", true);
+  service_.SetTaskFeedback("task_2", false);
+  EXPECT_THAT(
+      service_.GetTaskFeedbacks(),
+      ElementsAre(FieldsAre("task_2", false), FieldsAre("task_1", true)));
+
+  // Updating an existing task ID overwrites its feedback and moves it to MRU.
+  service_.SetTaskFeedback("task_1", false);
+  EXPECT_THAT(
+      service_.GetTaskFeedbacks(),
+      ElementsAre(FieldsAre("task_1", false), FieldsAre("task_2", false)));
+
+  // Deleting a missing or empty ID is a no-op; deleting an existing ID removes
+  // it.
+  service_.DeleteTaskFeedback("missing");
+  service_.DeleteTaskFeedback("");
+  service_.DeleteTaskFeedback("task_1");
+  EXPECT_THAT(service_.GetTaskFeedbacks(),
+              ElementsAre(FieldsAre("task_2", false)));
+
+  service_.ClearTaskFeedbacks();
+  EXPECT_THAT(service_.GetTaskFeedbacks(), IsEmpty());
+}
+
+TEST_F(LaunchpadServiceTest, TaskFeedback_EvictsLeastRecentlyUsed) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndEnableFeatureWithParameters(
+      features::kLaunchpad, {{features::kMaxTaskFeedbackCacheSize.name, "2"}});
+  LaunchpadService bounded_service(&profile_, &mock_personal_context_service_);
+
+  bounded_service.SetTaskFeedback("task_1", true);
+  bounded_service.SetTaskFeedback("task_2", false);
+  // Refresh `task_1` so it becomes MRU and `task_2` is evicted next.
+  bounded_service.SetTaskFeedback("task_1", false);
+  bounded_service.SetTaskFeedback("task_3", true);
+
+  EXPECT_THAT(
+      bounded_service.GetTaskFeedbacks(),
+      ElementsAre(FieldsAre("task_3", true), FieldsAre("task_1", false)));
+}
+
+TEST_F(LaunchpadServiceTest, GenerateTasks_ClearsFeedbackCacheOnSuccess) {
+  service_.SetTaskFeedback("task_1", true);
+  service_.SetTaskFeedback("task_2", false);
+  ASSERT_THAT(service_.GetTaskFeedbacks(), SizeIs(2));
+
+  personal_context::proto::AutoTodosResponse response;
+  response.add_todos()->set_id("task_3");
+  personal_context::proto::Any any_response;
+  response.SerializeToString(any_response.mutable_value());
+
+  EXPECT_CALL(
+      mock_personal_context_service_,
+      FetchContext(personal_context::proto::CONTEXT_MEMORY_FEATURE_AUTO_TODOS,
+                   _, _, _))
+      .WillOnce(RunOnceCallback<3>(personal_context::FetchContextResult(
+          base::ok(std::move(any_response)))));
+
+  base::test::TestFuture<const std::optional<std::vector<LaunchpadTask>>&>
+      future;
+  service_.GenerateTasks(future.GetCallback());
+  ASSERT_TRUE(future.Get().has_value());
+  EXPECT_THAT(service_.GetTaskFeedbacks(), IsEmpty());
+}
+
+TEST_F(LaunchpadServiceTest, GenerateTasks_PreservesFeedbackCacheOnError) {
+  service_.SetTaskFeedback("task_1", true);
+  ASSERT_THAT(service_.GetTaskFeedbacks(), SizeIs(1));
+
+  personal_context::ContextMemoryError expected_error =
+      personal_context::ContextMemoryError::FromExecutionError(
+          personal_context::ContextMemoryError::ExecutionError::
+              kGenericFailure);
+  EXPECT_CALL(
+      mock_personal_context_service_,
+      FetchContext(personal_context::proto::CONTEXT_MEMORY_FEATURE_AUTO_TODOS,
+                   _, _, _))
+      .WillOnce(RunOnceCallback<3>(personal_context::FetchContextResult(
+          base::unexpected(expected_error))));
+
+  base::test::TestFuture<const std::optional<std::vector<LaunchpadTask>>&>
+      future;
+  service_.GenerateTasks(future.GetCallback());
+  EXPECT_FALSE(future.Get().has_value());
+  EXPECT_THAT(service_.GetTaskFeedbacks(),
+              ElementsAre(FieldsAre("task_1", true)));
+}
+
+TEST_F(LaunchpadServiceCooldownEnabledTest,
+       GetAllTasks_CooldownFetchPreservesFeedbackCache) {
+  ExpectFetch(
+      personal_context::proto::AutoTodosRequest::FETCH_MODE_CACHE_OR_GENERATE)
+      .WillOnce(RunOnceCallback<3>(MakeTasksResult("task_1")))
+      .WillOnce(RunOnceCallback<3>(MakeTasksResult("task_1")));
+
+  EXPECT_THAT(GetAllTasksSync(),
+              ElementsAre(Field(&LaunchpadTask::id, "task_1")));
+
+  service_.SetTaskFeedback("task_1", true);
+  ASSERT_THAT(service_.GetTaskFeedbacks(),
+              ElementsAre(FieldsAre("task_1", true)));
+
+  task_environment_.FastForwardBy(base::Minutes(3));
+  EXPECT_THAT(GetAllTasksSync(),
+              ElementsAre(Field(&LaunchpadTask::id, "task_1")));
+  EXPECT_THAT(service_.GetTaskFeedbacks(),
+              ElementsAre(FieldsAre("task_1", true)));
+}
+
+TEST_F(LaunchpadServiceTest,
+       TaskFeedback_ShutdownClearsCacheAndIgnoresPostShutdownWrites) {
+  service_.SetTaskFeedback("task_1", true);
+  service_.SetTaskFeedback("task_2", false);
+  ASSERT_THAT(service_.GetTaskFeedbacks(), SizeIs(2));
+
+  service_.Shutdown();
+  EXPECT_THAT(service_.GetTaskFeedbacks(), IsEmpty());
+
+  service_.SetTaskFeedback("task_3", true);
+  service_.DeleteTaskFeedback("task_1");
+  EXPECT_THAT(service_.GetTaskFeedbacks(), IsEmpty());
+}
 }  // namespace
 }  // namespace launchpad

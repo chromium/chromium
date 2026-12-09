@@ -17,6 +17,7 @@ using launchpad::mojom::features::kLaunchpad;
 BASE_DECLARE_FEATURE_PARAM(size_t, kMaxTasksCacheSize);
 BASE_DECLARE_FEATURE_PARAM(bool, kEnableFetchTasksCooldown);
 BASE_DECLARE_FEATURE_PARAM(base::TimeDelta, kFetchTasksCooldown);
+BASE_DECLARE_FEATURE_PARAM(size_t, kMaxTaskFeedbackCacheSize);
 
 }  // namespace launchpad::features
 

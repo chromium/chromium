@@ -6,11 +6,13 @@
 #define CHROME_BROWSER_LAUNCHPAD_LAUNCHPAD_SERVICE_H_
 
 #include <cstdint>
+#include <functional>
 #include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
 
+#include "base/containers/lru_cache.h"
 #include "base/containers/span.h"
 #include "base/functional/callback_forward.h"
 #include "base/functional/callback_helpers.h"
@@ -110,6 +112,21 @@ class LaunchpadService : public KeyedService {
   void UpdateTaskStatus(std::string_view task_id,
                         LaunchpadTask::Status status,
                         TasksStore::OperationCallback callback);
+
+  // Stores or updates feedback for `task_id` in the in-memory cache. Ignores
+  // empty `task_id` or calls after `Shutdown()`.
+  void SetTaskFeedback(std::string_view task_id, bool liked);
+
+  // Deletes feedback for `task_id` from the in-memory cache, if present.
+  // Ignores empty `task_id` or calls after `Shutdown()`.
+  void DeleteTaskFeedback(std::string_view task_id);
+
+  // Clears all cached task feedback items.
+  void ClearTaskFeedbacks();
+
+  // Returns all cached task feedback items from most-recently-used to
+  // least-recently-used.
+  std::vector<TaskFeedback> GetTaskFeedbacks() const;
 
   // Invokes Glic with auto-submit in actuation (AutoBrowse) mode to execute
   // `prompt` in `browser_window`. Returns true if the invocation was
@@ -227,6 +244,11 @@ class LaunchpadService : public KeyedService {
       personal_context_service_;
 
   TasksStore tasks_store_;
+
+  // In-memory storage for feedback on Launchpad tasks. The key is the task ID
+  // and the value is whether the task was liked (`true`) or disliked (`false`).
+  // Cleared on task regeneration.
+  base::LRUCache<std::string, bool, std::less<>> task_feedback_cache_;
 
   // Tracks whether a generation request is in flight, the last server
   // generation timestamp, and whether the last attempt failed.

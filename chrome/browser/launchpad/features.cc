@@ -23,4 +23,7 @@ BASE_FEATURE_PARAM(base::TimeDelta,
                    &kLaunchpad,
                    base::Minutes(3));
 
+// The maximum number of task feedback items stored in the in-memory cache.
+BASE_FEATURE_PARAM(size_t, kMaxTaskFeedbackCacheSize, &kLaunchpad, 30);
+
 }  // namespace launchpad::features

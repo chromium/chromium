@@ -312,7 +312,8 @@ LaunchpadService::LaunchpadService(
     Profile* profile,
     personal_context::PersonalContextService* personal_context_service)
     : profile_(CHECK_DEREF(profile)),
-      personal_context_service_(CHECK_DEREF(personal_context_service)) {}
+      personal_context_service_(CHECK_DEREF(personal_context_service)),
+      task_feedback_cache_(features::kMaxTaskFeedbackCacheSize.Get()) {}
 
 LaunchpadService::~LaunchpadService() = default;
 
@@ -325,6 +326,7 @@ void LaunchpadService::Shutdown() {
   next_deadline_expiration_ = base::Time();
   fetch_weak_factory_.InvalidateWeakPtrs();
   weak_factory_.InvalidateWeakPtrs();
+  ClearTaskFeedbacks();
   std::vector<GenerateTasksCallback> generate_callbacks =
       std::exchange(pending_generate_callbacks_, {});
   std::vector<TasksStore::GetAllTasksCallback> fetch_callbacks =
@@ -460,6 +462,36 @@ void LaunchpadService::UpdateTaskStatus(
                      std::move(callback)));
 }
 
+void LaunchpadService::SetTaskFeedback(std::string_view task_id, bool liked) {
+  if (request_state_ == RequestState::kShutDown || task_id.empty()) {
+    return;
+  }
+  task_feedback_cache_.Put(std::string(task_id), liked);
+}
+
+void LaunchpadService::DeleteTaskFeedback(std::string_view task_id) {
+  if (request_state_ == RequestState::kShutDown || task_id.empty()) {
+    return;
+  }
+  auto it = task_feedback_cache_.Peek(task_id);
+  if (it != task_feedback_cache_.end()) {
+    task_feedback_cache_.Erase(it);
+  }
+}
+
+void LaunchpadService::ClearTaskFeedbacks() {
+  task_feedback_cache_.Clear();
+}
+
+std::vector<TaskFeedback> LaunchpadService::GetTaskFeedbacks() const {
+  std::vector<TaskFeedback> feedbacks;
+  feedbacks.reserve(task_feedback_cache_.size());
+  for (const auto& [task_id, liked] : task_feedback_cache_) {
+    feedbacks.push_back(TaskFeedback{.task_id = task_id, .liked = liked});
+  }
+  return feedbacks;
+}
+
 bool LaunchpadService::RunTask(const std::string& prompt,
                                BrowserWindowInterface* browser_window) {
   if (request_state_ == RequestState::kShutDown || prompt.empty() ||
@@ -523,6 +555,7 @@ void LaunchpadService::OnTasksGenerated(
     CompleteTaskGeneration(std::nullopt, std::nullopt);
     return;
   }
+  ClearTaskFeedbacks();
 
   tasks_store_.GetAllTasks(
       base::BindOnce(&LaunchpadService::OnGeneratedTasksStored,

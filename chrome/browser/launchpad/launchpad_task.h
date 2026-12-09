@@ -142,6 +142,12 @@ std::optional<base::Time> GetEarliestActiveDeadlineTime(
                                                 base::Time)> get_time,
     base::Time now = base::Time::Now());
 
+// User feedback on a `LaunchpadTask`.
+struct TaskFeedback {
+  std::string task_id;
+  bool liked = false;
+};
+
 }  // namespace launchpad
 
 #endif  // CHROME_BROWSER_LAUNCHPAD_LAUNCHPAD_TASK_H_
