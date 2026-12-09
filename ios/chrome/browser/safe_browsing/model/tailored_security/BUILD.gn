@@ -55,11 +55,14 @@ source_set("unit_tests") {
   ]
 
   deps = [
+    ":infobar_delegates",
     ":tailored_security",
     "//base/test:test_support",
+    "//components/infobars/core",
     "//components/safe_browsing/core/browser/tailored_security_service",
     "//components/safe_browsing/core/common:safe_browsing_prefs",
     "//ios/chrome/browser/infobars/model",
+    "//ios/chrome/browser/infobars/model:public",
     "//ios/chrome/browser/safe_browsing/model/tailored_security/test",
     "//ios/chrome/browser/shared/model/profile/test",
     "//ios/chrome/browser/signin/model",

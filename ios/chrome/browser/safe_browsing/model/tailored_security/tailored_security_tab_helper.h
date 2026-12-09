@@ -47,6 +47,9 @@ class TailoredSecurityTabHelper
 
   // infobars::InfoBarManager::Observer implementation.
   void OnInfoBarRemoved(infobars::InfoBar* infobar, bool animate) override;
+  void OnInfoBarReplaced(infobars::InfoBar* old_infobar,
+                         infobars::InfoBar* new_infobar) override;
+  void OnManagerWillBeDestroyed(infobars::InfoBarManager* manager) override;
 
  private:
   friend class web::WebStateUserData<TailoredSecurityTabHelper>;

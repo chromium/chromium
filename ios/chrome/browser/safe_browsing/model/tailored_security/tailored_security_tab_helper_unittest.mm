@@ -5,12 +5,16 @@
 #import "ios/chrome/browser/safe_browsing/model/tailored_security/tailored_security_tab_helper.h"
 
 #import "base/memory/raw_ptr.h"
+#import "components/infobars/core/infobar.h"
 #import "components/safe_browsing/core/browser/tailored_security_service/tailored_security_service.h"
 #import "components/safe_browsing/core/browser/tailored_security_service/tailored_security_service_observer_util.h"
 #import "components/safe_browsing/core/common/safe_browsing_prefs.h"
+#import "ios/chrome/browser/infobars/model/infobar_ios.h"
 #import "ios/chrome/browser/infobars/model/infobar_manager_impl.h"
+#import "ios/chrome/browser/infobars/model/infobar_type.h"
 #import "ios/chrome/browser/safe_browsing/model/tailored_security/chrome_tailored_security_service.h"
 #import "ios/chrome/browser/safe_browsing/model/tailored_security/tailored_security_service_factory.h"
+#import "ios/chrome/browser/safe_browsing/model/tailored_security/tailored_security_service_infobar_delegate.h"
 #import "ios/chrome/browser/shared/model/profile/test/test_profile_ios.h"
 #import "ios/chrome/browser/signin/model/identity_manager_factory.h"
 #import "ios/chrome/browser/sync/model/sync_service_factory.h"
@@ -103,6 +107,35 @@ class TailoredSecurityTabHelperTest : public PlatformTest {
 
   bool IsSavedCallbackNull() {
     return mock_service()->saved_callback_.is_null();
+  }
+
+  // Configures `web_state` with `profile_`, a `FakeNavigationManager`,
+  // `InfoBarManagerImpl`, and `TailoredSecurityTabHelper`. When
+  // `create_infobar_manager_first` is true, `InfoBarManagerImpl` is attached
+  // before `TailoredSecurityTabHelper` (matching `AttachTabHelpers()`).
+  void ConfigureWebState(web::FakeWebState* web_state,
+                         bool create_infobar_manager_first) {
+    web_state->SetBrowserState(profile_.get());
+    web_state->SetNavigationManager(
+        std::make_unique<web::FakeNavigationManager>());
+    if (create_infobar_manager_first) {
+      InfoBarManagerImpl::CreateForWebState(web_state);
+      TailoredSecurityTabHelper::CreateForWebState(web_state, mock_service());
+    } else {
+      TailoredSecurityTabHelper::CreateForWebState(web_state, mock_service());
+      InfoBarManagerImpl::CreateForWebState(web_state);
+    }
+  }
+
+  // Creates an `InfoBarIOS` backed by `TailoredSecurityServiceInfobarDelegate`
+  // for `web_state`.
+  std::unique_ptr<InfoBarIOS> CreateTailoredSecurityInfoBar(
+      web::WebState* web_state,
+      TailoredSecurityServiceMessageState message_state) {
+    return std::make_unique<InfoBarIOS>(
+        InfobarType::kInfobarTypeTailoredSecurityService,
+        std::make_unique<TailoredSecurityServiceInfobarDelegate>(message_state,
+                                                                 web_state));
   }
 
   web::WebTaskEnvironment task_environment_;
@@ -267,6 +300,109 @@ TEST_F(TailoredSecurityTabHelperTest,
   // Represents app foregrounded and using stored callback.
   mock_service()->SetCanQuery(true);
   EXPECT_TRUE(IsSavedCallbackNull());
+}
+
+// Tests that replacing the active infobar clears the tab helper's tracked
+// pointer and observation so subsequent infobar updates and `WebState`
+// teardown do not use freed memory.
+TEST_F(TailoredSecurityTabHelperTest, InfoBarReplacedThenWebStateDestroyed) {
+  web::FakeWebState web_state;
+  ConfigureWebState(&web_state, /*create_infobar_manager_first=*/true);
+  InfoBarManagerImpl* infobar_manager =
+      InfoBarManagerImpl::FromWebState(&web_state);
+  TailoredSecurityTabHelper* helper =
+      TailoredSecurityTabHelper::FromWebState(&web_state);
+
+  web_state.WasShown();
+  helper->OnSyncNotificationMessageRequest(/*is_enabled=*/true);
+  ASSERT_EQ(infobar_manager->infobars().size(), 1u);
+  infobars::InfoBar* original_infobar = infobar_manager->infobars()[0];
+
+  // Replaces the active infobar via `AddInfoBar(..., replace_existing=true)`,
+  // which fires `OnInfoBarReplaced()` and synchronously deletes
+  // `original_infobar`.
+  infobars::InfoBar* replaced_infobar = infobar_manager->AddInfoBar(
+      CreateTailoredSecurityInfoBar(
+          &web_state,
+          TailoredSecurityServiceMessageState::kConsentedAndFlowDisabled),
+      /*replace_existing=*/true);
+  ASSERT_NE(replaced_infobar, nullptr);
+  EXPECT_NE(replaced_infobar, original_infobar);
+  ASSERT_EQ(infobar_manager->infobars().size(), 1u);
+
+  // Showing another infobar must not reference the freed `original_infobar`.
+  helper->OnSyncNotificationMessageRequest(/*is_enabled=*/false);
+  ASSERT_EQ(infobar_manager->infobars().size(), 1u);
+
+  // Replaces again so `web_state` teardown exercises `InfoBarManagerImpl`
+  // destruction before `TailoredSecurityTabHelper` destruction.
+  ASSERT_NE(
+      infobar_manager->AddInfoBar(
+          CreateTailoredSecurityInfoBar(
+              &web_state,
+              TailoredSecurityServiceMessageState::kConsentedAndFlowEnabled),
+          /*replace_existing=*/true),
+      nullptr);
+}
+
+// Tests that destroying `InfoBarManagerImpl` before `WebState` resets the
+// observation and that subsequent `ShowInfoBar()` calls safely no-op.
+TEST_F(TailoredSecurityTabHelperTest, InfoBarManagerDestroyedBeforeWebState) {
+  web::FakeWebState web_state;
+  ConfigureWebState(&web_state, /*create_infobar_manager_first=*/true);
+  InfoBarManagerImpl* infobar_manager =
+      InfoBarManagerImpl::FromWebState(&web_state);
+  TailoredSecurityTabHelper* helper =
+      TailoredSecurityTabHelper::FromWebState(&web_state);
+
+  web_state.WasShown();
+  helper->OnSyncNotificationMessageRequest(/*is_enabled=*/true);
+  ASSERT_EQ(infobar_manager->infobars().size(), 1u);
+
+  // Triggers `InfoBarManagerImpl::WebStateDestroyed()`, which detaches from
+  // `WebState` observers and deletes itself via `RemoveUserData()`.
+  static_cast<web::WebStateObserver*>(infobar_manager)
+      ->WebStateDestroyed(&web_state);
+  EXPECT_EQ(InfoBarManagerImpl::FromWebState(&web_state), nullptr);
+
+  // Subsequent notification when no `InfoBarManager` exists should not crash.
+  helper->OnSyncNotificationMessageRequest(/*is_enabled=*/false);
+}
+
+// Tests that `OnManagerWillBeDestroyed()` resets the `InfoBarManager`
+// observation and clears the tracked infobar pointer.
+TEST_F(TailoredSecurityTabHelperTest, OnManagerWillBeDestroyedResetsState) {
+  InfoBarManagerImpl::CreateForWebState(&web_state_);
+  InfoBarManagerImpl* infobar_manager =
+      InfoBarManagerImpl::FromWebState(&web_state_);
+
+  web_state_.WasShown();
+  tab_helper()->OnSyncNotificationMessageRequest(/*is_enabled=*/true);
+  ASSERT_EQ(infobar_manager->infobars().size(), 1u);
+
+  tab_helper()->OnManagerWillBeDestroyed(infobar_manager);
+
+  // Showing a new infobar afterwards should re-observe cleanly without hitting
+  // a duplicate-observation `CHECK`.
+  tab_helper()->OnSyncNotificationMessageRequest(/*is_enabled=*/false);
+  EXPECT_EQ(infobar_manager->infobars().size(), 1u);
+}
+
+// Tests that `WebStateDestroyed()` resets the `InfoBarManager` observation
+// even when `TailoredSecurityTabHelper` is attached before
+// `InfoBarManagerImpl`.
+TEST_F(TailoredSecurityTabHelperTest,
+       WebStateDestroyedBeforeInfoBarManagerResetsObservation) {
+  web::FakeWebState web_state;
+  ConfigureWebState(&web_state, /*create_infobar_manager_first=*/false);
+  InfoBarManagerImpl* infobar_manager =
+      InfoBarManagerImpl::FromWebState(&web_state);
+  TailoredSecurityTabHelper* helper =
+      TailoredSecurityTabHelper::FromWebState(&web_state);
+
+  web_state.WasShown();
+  helper->OnSyncNotificationMessageRequest(/*is_enabled=*/true);
+  ASSERT_EQ(infobar_manager->infobars().size(), 1u);
 }
 
 }  // namespace safe_browsing

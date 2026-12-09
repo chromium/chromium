@@ -127,6 +127,8 @@ void TailoredSecurityTabHelper::WasHidden(web::WebState* web_state) {
 }
 
 void TailoredSecurityTabHelper::WebStateDestroyed(web::WebState* web_state) {
+  infobar_manager_scoped_observation_.Reset();
+  infobar_ = nullptr;
   web_state_observation_.Reset();
   web_state_ = nullptr;
 }
@@ -139,6 +141,22 @@ void TailoredSecurityTabHelper::OnInfoBarRemoved(infobars::InfoBar* infobar,
     infobar_manager_scoped_observation_.Reset();
     infobar_ = nullptr;
   }
+}
+
+void TailoredSecurityTabHelper::OnInfoBarReplaced(
+    infobars::InfoBar* old_infobar,
+    infobars::InfoBar* new_infobar) {
+  if (old_infobar == infobar_) {
+    infobar_manager_scoped_observation_.Reset();
+    infobar_ = nullptr;
+  }
+}
+
+void TailoredSecurityTabHelper::OnManagerWillBeDestroyed(
+    infobars::InfoBarManager* manager) {
+  CHECK(infobar_manager_scoped_observation_.IsObservingSource(manager));
+  infobar_manager_scoped_observation_.Reset();
+  infobar_ = nullptr;
 }
 
 #pragma mark - Private methods
@@ -177,6 +195,9 @@ void TailoredSecurityTabHelper::ShowInfoBar(
     safe_browsing::TailoredSecurityServiceMessageState message_state) {
   infobars::InfoBarManager* infobar_manager =
       InfoBarManagerImpl::FromWebState(web_state_);
+  if (!infobar_manager) {
+    return;
+  }
   if (infobar_) {
     // Previous infobars can continue to exist if the infobar was dismissed
     // without any user action. For example, this happens when an infobar has an
@@ -185,7 +206,6 @@ void TailoredSecurityTabHelper::ShowInfoBar(
     infobar_manager->RemoveInfoBar(infobar_);
     DCHECK(!infobar_);
   }
-  infobar_manager_scoped_observation_.Observe(infobar_manager);
 
   std::unique_ptr<safe_browsing::TailoredSecurityServiceInfobarDelegate>
       delegate = std::make_unique<
@@ -196,4 +216,7 @@ void TailoredSecurityTabHelper::ShowInfoBar(
       InfobarType::kInfobarTypeTailoredSecurityService, std::move(delegate));
   infobar_ = infobar_manager->AddInfoBar(std::move(infobar),
                                          /*replace_existing=*/true);
+  if (infobar_) {
+    infobar_manager_scoped_observation_.Observe(infobar_manager);
+  }
 }
