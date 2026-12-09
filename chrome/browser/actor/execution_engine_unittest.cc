@@ -15,6 +15,7 @@
 
 #include "base/auto_reset.h"
 #include "base/files/scoped_temp_dir.h"
+#include "base/functional/callback_helpers.h"
 #include "base/no_destructor.h"
 #include "base/run_loop.h"
 #include "base/strings/strcat.h"
@@ -49,6 +50,7 @@
 #include "chrome/browser/actor/tools/tool_request.h"
 #include "chrome/browser/actor/tools/tool_result.h"
 #include "chrome/browser/actor/tools/tools_test_util.h"
+#include "chrome/browser/actor/tools/type_tool_request.h"
 #include "chrome/browser/actor/tools/wait_tool.h"
 #include "chrome/browser/actor/ui/event_dispatcher.h"
 #include "chrome/browser/actor/ui/test_support/mock_event_dispatcher.h"
@@ -74,6 +76,7 @@
 #include "components/critical_actions/core/browser/critical_action_service.h"
 #include "components/critical_actions/core/browser/critical_action_types.h"
 #include "components/critical_actions/core/browser/features.h"
+#include "components/enterprise/connectors/core/features.h"
 #include "components/history/core/browser/history_types.h"
 #include "components/optimization_guide/content/browser/page_content_proto_provider.h"
 #include "components/optimization_guide/core/filters/optimization_hints_component_update_listener.h"
@@ -83,11 +86,14 @@
 #include "components/page_content_annotations/content/mojom/page_stability.mojom.h"
 #include "components/tabs/public/mock_tab_interface.h"
 #include "content/public/browser/javascript_dialog_manager.h"
+#include "content/public/common/content_features.h"
+#include "content/public/common/content_switches.h"
 #include "content/public/test/mock_navigation_handle.h"
 #include "content/public/test/mock_render_process_host.h"
 #include "content/public/test/navigation_simulator.h"
 #include "mojo/public/cpp/bindings/associated_receiver_set.h"
 #include "mojo/public/cpp/bindings/receiver_set.h"
+#include "mojo/public/cpp/test_support/test_utils.h"
 #include "net/http/http_response_headers.h"
 #include "pdf/buildflags.h"
 #include "testing/gmock/include/gmock/gmock.h"
@@ -245,6 +251,19 @@ class FakeChromeRenderFrame : public chrome::mojom::ChromeRenderFrame {
 
   void InitializeTool(actor::mojom::ToolInvocationPtr request,
                       InitializeToolCallback callback) override {
+    ++initialize_tool_calls_;
+    if (hold_initialize_tool_) {
+      hold_initialize_tool_ = false;
+      held_initialize_callback_ = std::move(callback);
+      if (on_initialize_tool_held_) {
+        std::move(on_initialize_tool_held_).Run();
+      }
+      return;
+    }
+    if (next_initialize_tool_result_) {
+      std::move(callback).Run(std::move(next_initialize_tool_result_));
+      return;
+    }
     std::move(callback).Run(
         mojom::InitializeToolResult::NewSuccessPoint(gfx::Point(100, 100)));
   }
@@ -285,7 +304,7 @@ class FakeChromeRenderFrame : public chrome::mojom::ChromeRenderFrame {
                                             std::move(monitor));
     }
   }
-  void CancelTool(const TaskId& task_id) override {}
+  void CancelTool(const TaskId& task_id) override { ++cancel_tool_calls_; }
   void GetCrossDocumentScriptToolResult(
       const blink::ToolInvocationToken& execution_id,
       GetCrossDocumentScriptToolResultCallback callback) override {
@@ -299,6 +318,18 @@ class FakeChromeRenderFrame : public chrome::mojom::ChromeRenderFrame {
                        const std::string& pdf_lang,
                        const GURL& page_url) override {}
 #endif
+
+  void HoldNextInitializeTool(base::OnceClosure on_held) {
+    hold_initialize_tool_ = true;
+    on_initialize_tool_held_ = std::move(on_held);
+  }
+
+  void SetNextInitializeToolResult(mojom::InitializeToolResultPtr result) {
+    next_initialize_tool_result_ = std::move(result);
+  }
+
+  int initialize_tool_calls() const { return initialize_tool_calls_; }
+  int cancel_tool_calls() const { return cancel_tool_calls_; }
 
   // Makes the next tool executed in the renderer fail with `code`.
   void FailNextTool(mojom::ActionResultCode code) {
@@ -359,6 +390,14 @@ class FakeChromeRenderFrame : public chrome::mojom::ChromeRenderFrame {
     return MakeOkResult();
   }
 
+  // Declare `held_initialize_callback_` before `receivers_` so the mojo
+  // receiver set closes before the un-invoked callback is destroyed.
+  InitializeToolCallback held_initialize_callback_;
+  bool hold_initialize_tool_ = false;
+  base::OnceClosure on_initialize_tool_held_;
+  mojom::InitializeToolResultPtr next_initialize_tool_result_;
+  int initialize_tool_calls_ = 0;
+  int cancel_tool_calls_ = 0;
   mojo::AssociatedReceiverSet<chrome::mojom::ChromeRenderFrame> receivers_;
   base::RepeatingCallback<void(actor::mojom::ToolInvocationPtr,
                                InvokeToolCallback)>
@@ -477,6 +516,33 @@ class ExecutionEngineTest : public ChromeRenderViewHostTestHarness {
       }
     }
     return true;
+  }
+
+  std::unique_ptr<ActorTask> CreateTaskWithPolicyChecker(
+      TaskId task_id,
+      const EnterprisePolicyChecker* checker) {
+    std::unique_ptr<ui::UiEventDispatcher> ui_event_dispatcher =
+        ui::NewMockUiEventDispatcher();
+    auto* dispatcher =
+        static_cast<ui::MockUiEventDispatcher*>(ui_event_dispatcher.get());
+    ON_CALL(*dispatcher, OnPreTool)
+        .WillByDefault(
+            UiEventDispatcherCallback<ToolRequest>(base::BindRepeating(
+                MakeOkResult, /*requires_page_stabilization=*/true)));
+    ON_CALL(*dispatcher, OnPostTool)
+        .WillByDefault(
+            UiEventDispatcherCallback<ToolRequest>(base::BindRepeating(
+                MakeOkResult, /*requires_page_stabilization=*/true)));
+    ON_CALL(*dispatcher, OnActorTaskAsyncChange)
+        .WillByDefault(UiEventDispatcherCallback<
+                       ui::UiEventDispatcher::ActorTaskAsyncChange>(
+            base::BindRepeating(MakeOkResult,
+                                /*requires_page_stabilization=*/true)));
+    ActorTaskOptions options;
+    options.delegate = mock_actor_task_delegate_.GetWeakPtr();
+    return ActorTask::CreateForTesting(*ActorKeyedService::Get(profile()),
+                                       task_id, std::move(ui_event_dispatcher),
+                                       TestTaskSourceInfo(), checker, options);
   }
 
   tabs::MockTabInterface* GetTab() {
@@ -4270,6 +4336,272 @@ TEST_F(ExecutionEngineTest, ScriptToolHostStripsForgedExecuteJsResponse) {
   optimization_guide::proto::ActionsResult actions_result;
   CopyExecuteJsResults(actions_result, action_results);
   EXPECT_EQ(actions_result.execute_js_results_size(), 0);
+}
+
+class HoldingPolicyChecker : public EnterprisePolicyChecker {
+ public:
+  EnterprisePolicyChecker::UrlBlockReason Evaluate(
+      const GURL& url) const override {
+    return EnterprisePolicyChecker::UrlBlockReason::kNotBlocked;
+  }
+
+  void ValidateContentSentToRenderer(
+      content::RenderFrameHost* frame,
+      const std::string& content,
+      ContentValidationCallback callback) const override {
+    held_callback_ = std::move(callback);
+    if (on_held_) {
+      std::move(on_held_).Run();
+    }
+  }
+
+  void WaitForValidationCall(base::OnceClosure on_held) {
+    on_held_ = std::move(on_held);
+  }
+
+  void CompleteValidation(ContentValidationReason reason) {
+    ASSERT_TRUE(held_callback_);
+    std::move(held_callback_).Run(reason);
+  }
+
+ private:
+  mutable ContentValidationCallback held_callback_;
+  mutable base::OnceClosure on_held_;
+};
+
+TEST_F(ExecutionEngineTest, PageToolSplitModeValidateFrameSwapped) {
+  base::test::ScopedFeatureList split_features;
+  split_features.InitWithFeaturesAndParameters(
+      /*enabled_features=*/
+      {{features::kGlicActorSplitValidateAndExecute, {}},
+       {features::kGlicActorUiMagicCursor, {}},
+       {::features::kRenderDocument, {{"level", "all-frames"}}}},
+      /*disabled_features=*/{});
+
+  content::NavigationSimulator::NavigateAndCommitFromBrowser(
+      web_contents(), GURL("http://localhost/"));
+  content::RenderFrameHost* old_rfh = main_rfh();
+
+  FakeChromeRenderFrame fake_render_frame;
+  base::RunLoop init_loop;
+  fake_render_frame.HoldNextInitializeTool(init_loop.QuitClosure());
+  fake_render_frame.OverrideBinder(old_rfh);
+
+  ActResultFuture result;
+  task_->Act(ToRequestList(MakeClickCallback(kFakeContentNodeId).Run()),
+             result.GetCallback());
+  init_loop.Run();
+  EXPECT_FALSE(result.IsReady());
+
+  content::NavigationSimulator::NavigateAndCommitFromBrowser(
+      web_contents(), GURL("http://localhost/page2"));
+  ASSERT_NE(main_rfh(), old_rfh);
+
+  task_environment()->RunUntilIdle();
+  ASSERT_TRUE(result.IsReady());
+  ExpectErrorResult(result, mojom::ActionResultCode::kFrameWentAway);
+  EXPECT_EQ(fake_render_frame.cancel_tool_calls(), 1);
+
+  fake_render_frame.OverrideBinder(main_rfh());
+  ActResultFuture followup_result;
+  task_->Act(ToRequestList(MakeClickCallback(kFakeContentNodeId).Run()),
+             followup_result.GetCallback());
+  ExpectOkResult(followup_result);
+}
+
+TEST_F(ExecutionEngineTest, PageToolSplitModeValidateTimeout) {
+  base::test::ScopedFeatureList split_features;
+  split_features.InitWithFeatures(
+      /*enabled_features=*/{features::kGlicActorSplitValidateAndExecute,
+                            features::kGlicActorUiMagicCursor},
+      /*disabled_features=*/{});
+
+  content::NavigationSimulator::NavigateAndCommitFromBrowser(
+      web_contents(), GURL("http://localhost/"));
+
+  FakeChromeRenderFrame fake_render_frame;
+  base::RunLoop init_loop;
+  fake_render_frame.HoldNextInitializeTool(init_loop.QuitClosure());
+  fake_render_frame.OverrideBinder(main_rfh());
+
+  ActResultFuture result;
+  task_->Act(ToRequestList(MakeClickCallback(kFakeContentNodeId).Run()),
+             result.GetCallback());
+  init_loop.Run();
+  EXPECT_FALSE(result.IsReady());
+
+  task_environment()->FastForwardBy(kActorPageToolTimeoutParam.Get());
+  task_environment()->RunUntilIdle();
+  ASSERT_TRUE(result.IsReady());
+  ExpectErrorResult(result, mojom::ActionResultCode::kToolTimeout);
+  EXPECT_EQ(fake_render_frame.cancel_tool_calls(), 1);
+}
+
+TEST_F(ExecutionEngineTest, PageToolSplitModeValidateFrameCrashed) {
+  base::test::ScopedFeatureList split_features;
+  split_features.InitWithFeatures(
+      /*enabled_features=*/{features::kGlicActorSplitValidateAndExecute,
+                            features::kGlicActorUiMagicCursor},
+      /*disabled_features=*/{});
+
+  content::NavigationSimulator::NavigateAndCommitFromBrowser(
+      web_contents(), GURL("http://localhost/"));
+
+  FakeChromeRenderFrame fake_render_frame;
+  base::RunLoop init_loop;
+  fake_render_frame.HoldNextInitializeTool(init_loop.QuitClosure());
+  fake_render_frame.OverrideBinder(main_rfh());
+
+  ActResultFuture result;
+  task_->Act(ToRequestList(MakeClickCallback(kFakeContentNodeId).Run()),
+             result.GetCallback());
+  init_loop.Run();
+  EXPECT_FALSE(result.IsReady());
+
+  process()->SimulateCrash();
+  ASSERT_TRUE(web_contents()->IsCrashed());
+
+  task_environment()->RunUntilIdle();
+  ASSERT_TRUE(result.IsReady());
+  ExpectErrorResult(result, mojom::ActionResultCode::kRendererCrashed);
+}
+
+TEST_F(ExecutionEngineTest, PageToolSplitModeValidateSubframeStateChanged) {
+  base::test::ScopedCommandLine scoped_command_line;
+  scoped_command_line.GetProcessCommandLine()->AppendSwitch(
+      ::switches::kSitePerProcess);
+
+  base::test::ScopedFeatureList split_features;
+  split_features.InitWithFeaturesAndParameters(
+      /*enabled_features=*/
+      {{features::kGlicActorSplitValidateAndExecute, {}},
+       {features::kGlicActorUiMagicCursor, {}},
+       {::features::kRenderDocument, {{"level", "all-frames"}}}},
+      /*disabled_features=*/{});
+
+  content::NavigationSimulator::NavigateAndCommitFromBrowser(
+      web_contents(), GURL("http://localhost/"));
+  content::RenderFrameHost* subframe =
+      content::RenderFrameHostTester::For(main_rfh())->AppendChild("subframe");
+  subframe = content::NavigationSimulator::NavigateAndCommitFromDocument(
+      GURL("http://127.0.0.1/"), subframe);
+  ASSERT_TRUE(subframe);
+  ASSERT_NE(subframe->GetRenderWidgetHost(), main_rfh()->GetRenderWidgetHost());
+
+  content::WeakDocumentPtr subframe_doc = subframe->GetWeakDocumentPtr();
+  FakeChromeRenderFrame fake_render_frame;
+  base::RunLoop init_loop;
+  fake_render_frame.HoldNextInitializeTool(init_loop.QuitClosure());
+  fake_render_frame.OverrideBinder(subframe);
+
+  std::string document_identifier =
+      *optimization_guide::DocumentIdentifierUserData::GetDocumentIdentifier(
+          subframe->GetGlobalFrameToken());
+  std::unique_ptr<ToolRequest> action = std::make_unique<ClickToolRequest>(
+      ActorSurfaceHandle::From(GetTab()->GetHandle()),
+      actor::DomNode{.node_id = kFakeContentNodeId,
+                     .document_identifier = document_identifier},
+      mojom::ClickType::kLeft, mojom::ClickCount::kSingle);
+
+  ActResultFuture result;
+  task_->Act(ToRequestList(std::move(action)), result.GetCallback());
+  init_loop.Run();
+  EXPECT_FALSE(result.IsReady());
+
+  // Navigating the main frame swaps the main RFH while keeping the old tree
+  // alive in an inactive state, so only RenderFrameHostStateChanged notifies
+  // the subframe observer.
+  content::NavigationSimulator::NavigateAndCommitFromBrowser(
+      web_contents(), GURL("http://localhost/page2"));
+  ASSERT_TRUE(subframe_doc.AsRenderFrameHostIfValid());
+  ASSERT_FALSE(subframe_doc.AsRenderFrameHostIfValid()->IsActive());
+
+  task_environment()->RunUntilIdle();
+  ASSERT_TRUE(result.IsReady());
+  ExpectErrorResult(result, mojom::ActionResultCode::kFrameWentAway);
+  EXPECT_EQ(fake_render_frame.cancel_tool_calls(), 1);
+}
+
+TEST_F(ExecutionEngineTest, PageToolSplitModeValidateContentScanFrameInactive) {
+  base::test::ScopedFeatureList split_features;
+  split_features.InitWithFeaturesAndParameters(
+      /*enabled_features=*/
+      {{enterprise_connectors::kGlicBulkDataEntrySupport, {}},
+       {features::kGlicActorSplitValidateAndExecute, {}},
+       {features::kGlicActorUiMagicCursor, {}},
+       {::features::kRenderDocument, {{"level", "all-frames"}}}},
+      /*disabled_features=*/{});
+
+  content::NavigationSimulator::NavigateAndCommitFromBrowser(
+      web_contents(), GURL("http://localhost/"));
+  content::RenderFrameHost* old_rfh = main_rfh();
+  content::WeakDocumentPtr old_doc = old_rfh->GetWeakDocumentPtr();
+
+  FakeChromeRenderFrame fake_render_frame;
+  fake_render_frame.OverrideBinder(old_rfh);
+
+  HoldingPolicyChecker holding_checker;
+  base::RunLoop scan_loop;
+  holding_checker.WaitForValidationCall(scan_loop.QuitClosure());
+  std::unique_ptr<ActorTask> scan_task =
+      CreateTaskWithPolicyChecker(TaskId(2), &holding_checker);
+  base::ScopedClosureRunner stop_scan_task(
+      base::BindLambdaForTesting([&] { scan_task->Stop(kTabDetached); }));
+
+  std::string document_identifier =
+      *optimization_guide::DocumentIdentifierUserData::GetDocumentIdentifier(
+          old_rfh->GetGlobalFrameToken());
+  std::unique_ptr<ToolRequest> action = std::make_unique<TypeToolRequest>(
+      ActorSurfaceHandle::From(GetTab()->GetHandle()),
+      actor::DomNode{.node_id = kFakeContentNodeId,
+                     .document_identifier = document_identifier},
+      "hello", /*follow_by_enter=*/false, TypeToolRequest::Mode::kReplace);
+
+  ActResultFuture result;
+  scan_task->Act(ToRequestList(std::move(action)), result.GetCallback());
+  scan_loop.Run();
+  EXPECT_FALSE(result.IsReady());
+
+  content::NavigationSimulator::NavigateAndCommitFromBrowser(
+      web_contents(), GURL("http://localhost/page2"));
+  ASSERT_NE(main_rfh(), old_rfh);
+  ASSERT_TRUE(old_doc.AsRenderFrameHostIfValid());
+  ASSERT_FALSE(old_doc.AsRenderFrameHostIfValid()->IsActive() &&
+               old_doc.AsRenderFrameHostIfValid()->IsRenderFrameLive());
+
+  holding_checker.CompleteValidation(
+      EnterprisePolicyChecker::ContentValidationReason::kAllowed);
+  task_environment()->RunUntilIdle();
+  ASSERT_TRUE(result.IsReady());
+  ExpectErrorResult(result, mojom::ActionResultCode::kFrameWentAway);
+  EXPECT_EQ(fake_render_frame.initialize_tool_calls(), 0);
+}
+
+TEST_F(ExecutionEngineTest, PageToolSplitModeValidateOkErrorResult) {
+  base::test::ScopedFeatureList split_features;
+  split_features.InitWithFeatures(
+      /*enabled_features=*/{features::kGlicActorSplitValidateAndExecute,
+                            features::kGlicActorUiMagicCursor},
+      /*disabled_features=*/{});
+
+  content::NavigationSimulator::NavigateAndCommitFromBrowser(
+      web_contents(), GURL("http://localhost/"));
+
+  FakeChromeRenderFrame fake_render_frame;
+  fake_render_frame.SetNextInitializeToolResult(
+      mojom::InitializeToolResult::NewErrorResult(MakeOkResult()));
+  fake_render_frame.OverrideBinder(main_rfh());
+
+  mojo::test::BadMessageObserver bad_message_observer;
+  ActResultFuture result;
+  task_->Act(ToRequestList(MakeClickCallback(kFakeContentNodeId).Run()),
+             result.GetCallback());
+
+  task_environment()->RunUntilIdle();
+  ASSERT_TRUE(result.IsReady());
+  ExpectErrorResult(result, mojom::ActionResultCode::kFrameWentAway);
+  EXPECT_TRUE(bad_message_observer.got_bad_message());
+  EXPECT_EQ(fake_render_frame.executed_tool_count(), 0);
 }
 #endif  // !BUILDFLAG(SKIP_ANDROID_UNMIGRATED_ACTOR_FILES)
 

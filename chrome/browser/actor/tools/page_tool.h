@@ -66,12 +66,13 @@ class PageTool : public Tool {
 
   void OnTimeout();
 
-  void FinishInvoke(mojom::ActionResultPtr result);
+  void Finish(mojom::ActionResultPtr result);
 
   content::RenderFrameHost* GetFrame() const;
 
-  void OnInitializeToolComplete(DeprecatedToolCallback callback,
-                                mojom::InitializeToolResultPtr result);
+  void InitializeToolInRenderer(content::RenderFrameHost& frame,
+                                mojom::ToolInvocationPtr invocation);
+  void OnInitializeToolComplete(mojom::InitializeToolResultPtr result);
 
   mojom::ToolInvocationPtr CreateToolInvocation(
       content::RenderFrameHost& frame);
@@ -84,7 +85,7 @@ class PageTool : public Tool {
       const optimization_guide::proto::AnnotatedPageContent* last_observation,
       content::RenderFrameHost* frame);
 
-  DeprecatedToolCallback invoke_callback_;
+  DeprecatedToolCallback pending_callback_;
   std::unique_ptr<PageToolRequest> request_;
   ActorSurfaceHandle actor_surface_handle_;
 
