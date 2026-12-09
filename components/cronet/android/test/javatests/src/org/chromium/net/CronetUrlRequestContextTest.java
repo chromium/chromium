@@ -2712,8 +2712,22 @@ public class CronetUrlRequestContextTest {
 
     @Test
     @SmallTest
+    @IgnoreFor(
+            implementations = {CronetImplementation.FALLBACK, CronetImplementation.AOSP_PLATFORM},
+            reason = "CronetLibraryLoader.preload() only applies to the native implementation")
     public void testExecutingBoringSSLSelfTestShouldNotCrash() {
-        CronetLibraryLoader.preload(/* executeSelfTests= */ true);
+        CronetLibraryLoader.preload(
+                /* executeSelfTests= */ true, /* prewarmMldsaAndDeterministicMlkem= */ false);
+    }
+
+    @Test
+    @SmallTest
+    @IgnoreFor(
+            implementations = {CronetImplementation.FALLBACK, CronetImplementation.AOSP_PLATFORM},
+            reason = "CronetLibraryLoader.preload() only applies to the native implementation")
+    public void testExecutingBoringSSLSelfTestWithPrewarmMldsaAndDeterministicMlkem() {
+        CronetLibraryLoader.preload(
+                /* executeSelfTests= */ true, /* prewarmMldsaAndDeterministicMlkem= */ true);
     }
 
     @Test

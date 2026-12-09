@@ -88,9 +88,20 @@ public class CronetLibraryLoader {
      * that this will be dead code in Chromium but it will be used in AOSP.
      */
     public static void preload(boolean executeSelfTests) {
+        preload(executeSelfTests, /* prewarmMldsaAndDeterministicMlkem= */ false);
+    }
+
+    // TODO(b/594683579): Remove the prewarmMldsaAndDeterministicMlkem parameter once the Aconfig
+    // flag in AOSP has been fully rolled out and cleaned up.
+    /**
+     * This method will be called by the Zygote pre-fork to preload the native code. Which means
+     * that this will be dead code in Chromium but it will be used in AOSP.
+     */
+    public static void preload(
+            boolean executeSelfTests, boolean prewarmMldsaAndDeterministicMlkem) {
         loadLibrary();
         if (executeSelfTests) {
-            CronetLibraryLoaderJni.get().executeSelfTests();
+            CronetLibraryLoaderJni.get().executeSelfTests(prewarmMldsaAndDeterministicMlkem);
         }
     }
 
@@ -384,6 +395,6 @@ public class CronetLibraryLoader {
 
         void setMinLogLevel(int loggingLevel);
 
-        void executeSelfTests();
+        void executeSelfTests(boolean prewarmMldsaAndDeterministicMlkem);
     }
 }
