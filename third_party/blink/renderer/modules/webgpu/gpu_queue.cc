@@ -50,6 +50,27 @@ namespace blink {
 
 namespace {
 
+// Returns the pixel format that an element should be rasterized with, in order
+// to be copied to a texture with `dawn_texture_format` without unnecessary loss
+// of precision. `dawn_texture_format` must be valid according to
+// IsValidExternalImageDestinationFormat(). No valid format has fewer than 8
+// bits per channel. All valid formats that do not have exactly 8 bits per
+// channel have more bits per channel or are floating-point.
+CanvasPixelFormat GetElementImagePixelFormat(
+    wgpu::TextureFormat dawn_texture_format) {
+  switch (dawn_texture_format) {
+    case wgpu::TextureFormat::R8Unorm:
+    case wgpu::TextureFormat::RG8Unorm:
+    case wgpu::TextureFormat::RGBA8Unorm:
+    case wgpu::TextureFormat::RGBA8UnormSrgb:
+    case wgpu::TextureFormat::BGRA8Unorm:
+    case wgpu::TextureFormat::BGRA8UnormSrgb:
+      return CanvasPixelFormat::kUint8;
+    default:
+      return CanvasPixelFormat::kF16;
+  }
+}
+
 bool IsValidExternalImageDestinationFormat(
     wgpu::TextureFormat dawn_texture_format) {
   switch (dawn_texture_format) {
@@ -578,11 +599,13 @@ void GPUQueue::DrawElementImageToTextureInternal(
     return;
   }
 
-  // CopyStaticImageBitmapToWGPUTexture() calls PaintImageForCurrentFrame() on
-  // the returned image (which accesses its SharedImage via the raster
-  // interface) in addition to reading it via WebGPU.
+  // Rasterize the element directly into the destination color space, at the
+  // precision of the destination. CopyStaticImageBitmapToWGPUTexture() calls
+  // PaintImageForCurrentFrame() on the returned image (which accesses its
+  // SharedImage via the raster interface) in addition to reading it via WebGPU.
   scoped_refptr<StaticBitmapImage> image = context->GetElementImage(
-      source, sx, sy, swidth, sheight, width, height,
+      source, sx, sy, swidth, sheight, width, height, color_space,
+      GetElementImagePixelFormat(dawn_destination.texture.GetFormat()),
       gpu::SHARED_IMAGE_USAGE_WEBGPU_READ | gpu::SHARED_IMAGE_USAGE_RASTER_READ,
       "drawElementImageToTexture()", exception_state);
   if (!image) {

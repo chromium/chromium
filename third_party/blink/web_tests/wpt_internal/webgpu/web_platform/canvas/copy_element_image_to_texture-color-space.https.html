@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>WebGPU drawElementImageToTexture color space and pixel format</title>
+<link rel="help" href="https://github.com/WICG/html-in-canvas">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="/html/canvas/resources/wait-for-canvas-paint.js"></script>
+<script src="/wpt_internal/resources/canvas-draw-element/color-space-expectations.js"></script>
+<body>
+<script>
+// Draws an element containing display-p3 and sRGB colors (as CSS colors and as
+// an image) to rgba8unorm and rgba16float textures, for every destination
+// color space, and reads the texture back. The element's colors should be
+// converted to the destination color space, and should only be clamped to the
+// sRGB gamut if the texture is 8-bit and the destination color space has sRGB
+// primaries.
+
+function drawAndCopyToBuffer(device, element, isFloat, colorSpace) {
+  const width = kSwatchCanvasWidth;
+  const height = kSwatchCanvasHeight;
+  const texture = device.createTexture({
+    size: [width, height, 1],
+    format: isFloat ? 'rgba16float' : 'rgba8unorm',
+    usage: GPUTextureUsage.COPY_DST | GPUTextureUsage.COPY_SRC |
+           GPUTextureUsage.RENDER_ATTACHMENT,
+  });
+  device.queue.drawElementImageToTexture({source: element},
+                                         {texture, colorSpace});
+
+  // `width` is a multiple of 64, so rows need no padding to reach the required
+  // 256 byte alignment.
+  const bytesPerRow = width * (isFloat ? 8 : 4);
+  assert_equals(bytesPerRow % 256, 0, 'bytesPerRow alignment');
+  const buffer = device.createBuffer({
+    size: bytesPerRow * height,
+    usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.MAP_READ,
+  });
+  const encoder = device.createCommandEncoder();
+  encoder.copyTextureToBuffer({texture}, {buffer, bytesPerRow},
+                              [width, height, 1]);
+  device.queue.submit([encoder.finish()]);
+  return buffer;
+}
+
+promise_test(async t => {
+  const adapter = await navigator.gpu.requestAdapter();
+  assert_true(!!adapter, 'WebGPU adapter is available');
+  const device = await adapter.requestDevice();
+
+  const [canvas, element] = await createSwatchCanvas();
+  const ctx = canvas.getContext('webgpu');
+  ctx.configure({
+    device: device,
+    format: navigator.gpu.getPreferredCanvasFormat(),
+    usage: GPUTextureUsage.COPY_DST | GPUTextureUsage.RENDER_ATTACHMENT,
+  });
+
+  // The element's paint record is only guaranteed to be available during the
+  // paint event, so issue all of the draws synchronously here, and read back
+  // and check their results in subtests afterwards.
+  await waitForCanvasPaint(canvas);
+  const results = [];
+  for (const isFloat of [false, true]) {
+    for (const colorSpace of kColorSpaces) {
+      device.pushErrorScope('validation');
+      const buffer = drawAndCopyToBuffer(device, element, isFloat, colorSpace);
+      const error = device.popErrorScope();
+      results.push({isFloat, colorSpace, buffer, error});
+    }
+  }
+
+  for (const {isFloat, colorSpace, buffer, error} of results) {
+    assert_equals(await error, null, 'validation error');
+    await buffer.mapAsync(GPUMapMode.READ);
+    const mapped = buffer.getMappedRange();
+    const data = isFloat ? new Float16Array(mapped) : new Uint8Array(mapped);
+    kSwatches.forEach((swatch, swatchIndex) => {
+      test(() => {
+        assertSwatchPixel(
+            getSwatchPixel(data, kSwatchCanvasWidth, kSwatchCanvasHeight,
+                           swatchIndex),
+            swatch, colorSpace, isFloat);
+      }, `${swatch.name} to ${isFloat ? 'rgba16float' : 'rgba8unorm'} ` +
+         `with destination colorSpace ${colorSpace}`);
+    });
+    buffer.unmap();
+  }
+}, 'drawElementImageToTexture color space and pixel format');
+</script>
+</body>

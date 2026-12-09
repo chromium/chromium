@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>drawElementImage color space and pixel format</title>
+<link rel="help" href="https://github.com/WICG/html-in-canvas">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="/html/canvas/resources/wait-for-canvas-paint.js"></script>
+<script src="/wpt_internal/resources/canvas-draw-element/color-space-expectations.js"></script>
+<body>
+<script>
+// Draws an element containing display-p3 and sRGB colors (as CSS colors and as
+// an image) to unorm8 and float16 2D canvases, for every canvas color space,
+// and reads the canvas back in its own color space and pixel format. The
+// element's colors should be converted to the canvas color space, and should
+// only be clamped to the sRGB gamut if the canvas is 8-bit and its color space
+// has sRGB primaries.
+
+for (const colorType of ['unorm8', 'float16']) {
+  for (const colorSpace of kColorSpaces) {
+    const isFloat = colorType == 'float16';
+    const imageData = createSwatchCanvas().then(async ([canvas, element]) => {
+      await waitForCanvasPaint(canvas);
+      const ctx = canvas.getContext('2d', {colorSpace, colorType});
+      ctx.drawElementImage(element, 0, 0);
+      return ctx.getImageData(0, 0, canvas.width, canvas.height, {
+        colorSpace,
+        pixelFormat: isFloat ? 'rgba-float16' : 'rgba-unorm8',
+      });
+    });
+
+    kSwatches.forEach((swatch, swatchIndex) => {
+      promise_test(async t => {
+        const {data, width, height} = await imageData;
+        assertSwatchPixel(getSwatchPixel(data, width, height, swatchIndex),
+                          swatch, colorSpace, isFloat);
+      }, `${swatch.name} to ${colorType} ${colorSpace} 2D canvas`);
+    });
+  }
+}
+</script>
+</body>

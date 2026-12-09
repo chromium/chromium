@@ -27,8 +27,13 @@ class PLATFORM_EXPORT UnacceleratedStaticBitmapImage final
   static scoped_refptr<UnacceleratedStaticBitmapImage> Create(
       PaintImage,
       ImageOrientation orientation = ImageOrientationEnum::kDefault);
+  // Creates an image initialized by rasterizing the commands recorded by
+  // `draw_callback` into a premultiplied bitmap with the specified
+  // `color_type` and `color_space`.
   static scoped_refptr<StaticBitmapImage> CreateFromRaster(
       const gfx::Size& size,
+      SkColorType color_type,
+      sk_sp<SkColorSpace> color_space,
       base::FunctionRef<void(cc::PaintCanvas&)> draw_callback,
       scoped_refptr<const cc::AnimatedImageFrameIndexMap>
           animated_image_frame_index_map);

@@ -567,9 +567,10 @@ bool CopyStaticImageBitmapToWGPUTexture(
   // For noop copy, read source image content to mappable webgpu buffer and
   // using B2T copy to copy source content to intermediate texture.
   if (!noop) {
-    // Source type is SkColorType::kRGBA_8888_SkColorType or
-    // SkColorType::kBGRA_8888_SkColorType.
-    uint64_t bytes_per_pixel = 4;
+    // Source type is SkColorType::kRGBA_8888_SkColorType,
+    // SkColorType::kBGRA_8888_SkColorType, or
+    // SkColorType::kRGBA_F16_SkColorType.
+    uint64_t bytes_per_pixel = source_image_info.bytesPerPixel();
 
     base::CheckedNumeric<uint32_t> bytes_per_row =
         AlignBytesPerRow(image_source_copy_rect.width() * bytes_per_pixel);

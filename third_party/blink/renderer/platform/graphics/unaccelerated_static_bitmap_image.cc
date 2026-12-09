@@ -62,11 +62,14 @@ UnacceleratedStaticBitmapImage::Create(PaintImage image,
 scoped_refptr<StaticBitmapImage>
 UnacceleratedStaticBitmapImage::CreateFromRaster(
     const gfx::Size& size,
+    SkColorType color_type,
+    sk_sp<SkColorSpace> color_space,
     base::FunctionRef<void(cc::PaintCanvas&)> draw_callback,
     scoped_refptr<const cc::AnimatedImageFrameIndexMap>
         animated_image_frame_index_map) {
-  SkImageInfo info = SkImageInfo::MakeN32Premul(size.width(), size.height(),
-                                                SkColorSpace::MakeSRGB());
+  SkImageInfo info =
+      SkImageInfo::Make(size.width(), size.height(), color_type,
+                        kPremul_SkAlphaType, std::move(color_space));
   SkSurfaceProps props = skia::LegacyDisplayGlobals::ComputeSurfaceProps(
       /*can_use_lcd_text=*/false);
   sk_sp<SkSurface> surface = SkSurfaces::Raster(info, &props);
@@ -74,8 +77,13 @@ UnacceleratedStaticBitmapImage::CreateFromRaster(
     return nullptr;
   }
 
+  // Decode images into the color space of the surface. If the surface is
+  // floating-point, then do not reduce the precision of high bit depth images.
   cc::TargetColorParams target_color_params;
-  target_color_params.color_space = gfx::ColorSpace::CreateSRGB();
+  target_color_params.color_space =
+      SkColorSpaceToGfxColorSpace(info.refColorSpace());
+  target_color_params.preserve_image_precision =
+      color_type == kRGBA_F16_SkColorType;
   cc::PlaybackImageProvider::Settings settings;
   settings.raster_mode = cc::PlaybackImageProvider::RasterMode::kSoftware;
 

@@ -383,6 +383,8 @@ scoped_refptr<StaticBitmapImage> CanvasRenderingContext::GetElementImage(
     std::optional<float> sheight,
     std::optional<uint32_t> width,
     std::optional<uint32_t> height,
+    PredefinedColorSpace color_space,
+    CanvasPixelFormat pixel_format,
     gpu::SharedImageUsageSet usage,
     const String& func_name,
     ExceptionState& exception_state) {
@@ -458,15 +460,16 @@ scoped_refptr<StaticBitmapImage> CanvasRenderingContext::GetElementImage(
       SharedGpuContext::IsGpuCompositingEnabled()) {
     if (auto wrapper = SharedGpuContext::ContextProviderWrapper()) {
       return AcceleratedStaticBitmapImage::CreateFromRaster(
-          dest_size, GetN32FormatForCanvas(), kPremul_SkAlphaType,
-          gfx::ColorSpace::CreateSRGB(), gfx::HDRMetadata(), wrapper, usage,
-          draw_to_canvas,
+          dest_size, CanvasPixelFormatToSharedImageFormat(pixel_format),
+          kPremul_SkAlphaType, PredefinedColorSpaceToGfxColorSpace(color_space),
+          gfx::HDRMetadata(), wrapper, usage, draw_to_canvas,
           drawable_paint_record->paint_state.animated_image_frame_index_map);
     }
   }
 
   return UnacceleratedStaticBitmapImage::CreateFromRaster(
-      dest_size, draw_to_canvas,
+      dest_size, CanvasPixelFormatToSkColorType(pixel_format),
+      PredefinedColorSpaceToSkColorSpace(color_space), draw_to_canvas,
       drawable_paint_record->paint_state.animated_image_frame_index_map);
 }
 

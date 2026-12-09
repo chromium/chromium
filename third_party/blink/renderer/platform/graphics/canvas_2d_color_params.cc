@@ -9,6 +9,27 @@
 
 namespace blink {
 
+viz::SharedImageFormat CanvasPixelFormatToSharedImageFormat(
+    CanvasPixelFormat pixel_format) {
+  switch (pixel_format) {
+    case CanvasPixelFormat::kF16:
+      return viz::SinglePlaneFormat::kRGBA_F16;
+    case CanvasPixelFormat::kUint8:
+      return GetN32FormatForCanvas();
+  }
+  NOTREACHED();
+}
+
+SkColorType CanvasPixelFormatToSkColorType(CanvasPixelFormat pixel_format) {
+  switch (pixel_format) {
+    case CanvasPixelFormat::kF16:
+      return kRGBA_F16_SkColorType;
+    case CanvasPixelFormat::kUint8:
+      return kN32_SkColorType;
+  }
+  NOTREACHED();
+}
+
 Canvas2DColorParams::Canvas2DColorParams() = default;
 
 Canvas2DColorParams::Canvas2DColorParams(PredefinedColorSpace color_space,
@@ -21,13 +42,7 @@ Canvas2DColorParams::Canvas2DColorParams(PredefinedColorSpace color_space,
       has_alpha_(has_alpha) {}
 
 viz::SharedImageFormat Canvas2DColorParams::GetSharedImageFormat() const {
-  switch (pixel_format_) {
-    case CanvasPixelFormat::kF16:
-      return viz::SinglePlaneFormat::kRGBA_F16;
-    case CanvasPixelFormat::kUint8:
-      return GetN32FormatForCanvas();
-  }
-  NOTREACHED();
+  return CanvasPixelFormatToSharedImageFormat(pixel_format_);
 }
 
 gfx::ColorSpace Canvas2DColorParams::GetGfxColorSpace() const {

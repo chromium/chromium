@@ -7224,8 +7224,15 @@ void WebGLRenderingContextBase::TexElementSubImage2DInternal(
   // TexImageStaticBitmapImage() may read the returned image via the raster
   // interface (for GPU color-space conversion or CPU readback fallback) in
   // addition to reading via the GL interface.
+  // Rasterize the element directly into the unpack color space.
+  // TODO(ccameron): The pixel format should match the precision of the
+  // destination texture, but the format of the destination texture is only
+  // known in the GPU process. Always use 8-bit for now. This limits the
+  // precision of the result, and clamps colors that are outside of the gamut of
+  // the unpack color space.
   scoped_refptr<StaticBitmapImage> image = GetElementImage(
-      element, sx, sy, swidth, sheight, width, height,
+      element, sx, sy, swidth, sheight, width, height, unpack_color_space_,
+      CanvasPixelFormat::kUint8,
       gpu::SHARED_IMAGE_USAGE_GLES2_READ | gpu::SHARED_IMAGE_USAGE_RASTER_READ,
       "texElementSubImage2D()", exception_state);
   if (!image) {

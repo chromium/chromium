@@ -20,6 +20,12 @@ enum class CanvasPixelFormat {
   kF16,
 };
 
+// Return the viz::SharedImageFormat or SkColorType for a CanvasPixelFormat.
+PLATFORM_EXPORT viz::SharedImageFormat CanvasPixelFormatToSharedImageFormat(
+    CanvasPixelFormat pixel_format);
+PLATFORM_EXPORT SkColorType
+CanvasPixelFormatToSkColorType(CanvasPixelFormat pixel_format);
+
 // Parameters used by CanvasRenderingContext2D and
 // OffscreenCanvasRenderingContext2D.
 class PLATFORM_EXPORT Canvas2DColorParams {

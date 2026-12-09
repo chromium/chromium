@@ -39,8 +39,10 @@
 #include "third_party/blink/renderer/core/html/canvas/canvas_context_creation_attributes_core.h"
 #include "third_party/blink/renderer/core/html/canvas/canvas_performance_monitor.h"
 #include "third_party/blink/renderer/core/html/canvas/canvas_rendering_context_host.h"
+#include "third_party/blink/renderer/platform/graphics/canvas_2d_color_params.h"
 #include "third_party/blink/renderer/platform/graphics/exported_canvas_resource.h"
 #include "third_party/blink/renderer/platform/graphics/graphics_types_3d.h"
+#include "third_party/blink/renderer/platform/graphics/predefined_color_space.h"
 #include "third_party/blink/renderer/platform/heap/member.h"
 #include "third_party/blink/renderer/platform/heap/prefinalizer.h"
 #include "third_party/blink/renderer/platform/heap/visitor.h"
@@ -282,6 +284,11 @@ class CORE_EXPORT CanvasRenderingContext
     RecordUKMCanvasAccessibility();
   }
 
+  // Rasterizes `element` into a new image. The element is rasterized directly
+  // into an image with the specified `color_space` and `pixel_format`. These
+  // should match the destination that the result will be copied to, so that
+  // the element's colors are not limited by the gamut and precision of an
+  // intermediate image.
   scoped_refptr<StaticBitmapImage> GetElementImage(
       const V8UnionElementOrElementImage* element,
       std::optional<float> sx,
@@ -290,6 +297,8 @@ class CORE_EXPORT CanvasRenderingContext
       std::optional<float> sheight,
       std::optional<uint32_t> width,
       std::optional<uint32_t> height,
+      PredefinedColorSpace color_space,
+      CanvasPixelFormat pixel_format,
       gpu::SharedImageUsageSet usage,
       const String& func_name,
       ExceptionState& exception_state);
