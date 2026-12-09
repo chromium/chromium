@@ -4601,6 +4601,8 @@ void QuitLoop(base::OnceClosure quit_closure, DemuxerStream* stream) {
 
 void DisableAndEnableDemuxerTracks(
     ChunkDemuxer* demuxer,
+    ChunkDemuxerStream* audio_stream,
+    ChunkDemuxerStream* video_stream,
     base::test::TaskEnvironment* task_environment) {
   base::WaitableEvent event(base::WaitableEvent::ResetPolicy::AUTOMATIC,
                             base::WaitableEvent::InitialState::NOT_SIGNALED);
@@ -4619,13 +4621,13 @@ void DisableAndEnableDemuxerTracks(
 
   base::RunLoop enable_video;
   demuxer->OnTracksChanged(
-      DemuxerStream::VIDEO, MediaTrack::Id("1"), base::TimeDelta(),
+      DemuxerStream::VIDEO, video_stream->media_track_id(), base::TimeDelta(),
       base::BindOnce(QuitLoop, enable_video.QuitClosure()));
   enable_video.Run();
 
   base::RunLoop enable_audio;
   demuxer->OnTracksChanged(
-      DemuxerStream::AUDIO, MediaTrack::Id("2"), base::TimeDelta(),
+      DemuxerStream::AUDIO, audio_stream->media_track_id(), base::TimeDelta(),
       base::BindOnce(QuitLoop, enable_audio.QuitClosure()));
   enable_audio.Run();
 
@@ -4643,18 +4645,21 @@ TEST_F(ChunkDemuxerTest, StreamStatusNotifications) {
   EXPECT_NE(nullptr, video_stream);
 
   // Verify stream status changes without pending read.
-  DisableAndEnableDemuxerTracks(demuxer_.get(), &task_environment_);
+  DisableAndEnableDemuxerTracks(demuxer_.get(), audio_stream, video_stream,
+                                &task_environment_);
 
   // Verify stream status changes with pending read.
   bool read_done = false;
   audio_stream->Read(
       1, base::BindOnce(&OnReadDone_LastBufferEOSExpected, &read_done));
-  DisableAndEnableDemuxerTracks(demuxer_.get(), &task_environment_);
+  DisableAndEnableDemuxerTracks(demuxer_.get(), audio_stream, video_stream,
+                                &task_environment_);
   EXPECT_TRUE(read_done);
   read_done = false;
   video_stream->Read(
       1, base::BindOnce(&OnReadDone_LastBufferEOSExpected, &read_done));
-  DisableAndEnableDemuxerTracks(demuxer_.get(), &task_environment_);
+  DisableAndEnableDemuxerTracks(demuxer_.get(), audio_stream, video_stream,
+                                &task_environment_);
   EXPECT_TRUE(read_done);
 }
 
