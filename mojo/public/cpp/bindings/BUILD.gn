@@ -42,6 +42,7 @@ component("bindings_base") {
   sources = [
     "array_data_view.h",
     "array_traits.h",
+    "array_traits_enum_set.h",
     "array_traits_span.h",
     "array_traits_stl.h",
     "associated_group.h",

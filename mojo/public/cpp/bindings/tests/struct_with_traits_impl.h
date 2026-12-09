@@ -13,6 +13,7 @@
 #include <string_view>
 #include <vector>
 
+#include "base/containers/enum_set.h"
 #include "mojo/public/cpp/system/handle.h"
 
 namespace mojo {
@@ -30,7 +31,14 @@ struct NestedStructWithTraitsImpl {
   int32_t value = 0;
 };
 
-enum class EnumWithTraitsImpl { CUSTOM_VALUE_0 = 10, CUSTOM_VALUE_1 = 11 };
+enum class EnumWithTraitsImpl {
+  CUSTOM_VALUE_0 = 10,
+  kMinValue = CUSTOM_VALUE_0,
+  CUSTOM_VALUE_1 = 11,
+  kMaxValue = CUSTOM_VALUE_1,
+};
+
+using EnumWithTraitsSet = base::EnumSet<EnumWithTraitsImpl>;
 
 // A type which knows how to look like a mojo::test::StructWithTraits mojom type
 // by way of mojo::StructTraits.
@@ -65,6 +73,9 @@ class StructWithTraitsImpl {
   const std::set<std::string>& get_string_set() const { return string_set_; }
   std::set<std::string>& get_mutable_string_set() { return string_set_; }
 
+  EnumWithTraitsSet get_enum_set() const { return enum_set_; }
+  EnumWithTraitsSet& get_mutable_enum_set() { return enum_set_; }
+
   const NestedStructWithTraitsImpl& get_struct() const { return struct_; }
   NestedStructWithTraitsImpl& get_mutable_struct() { return struct_; }
 
@@ -91,6 +102,7 @@ class StructWithTraitsImpl {
   std::string string_;
   std::vector<std::string> string_array_;
   std::set<std::string> string_set_;
+  EnumWithTraitsSet enum_set_;
   NestedStructWithTraitsImpl struct_;
   std::vector<NestedStructWithTraitsImpl> struct_array_;
   std::map<std::string, NestedStructWithTraitsImpl> struct_map_;

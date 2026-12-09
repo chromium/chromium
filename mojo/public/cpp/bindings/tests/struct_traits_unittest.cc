@@ -308,6 +308,7 @@ void ExpectStructWithTraits(const StructWithTraitsImpl& expected,
   EXPECT_EQ(expected.get_uint64(), passed.get_uint64());
   EXPECT_EQ(expected.get_string(), passed.get_string());
   EXPECT_EQ(expected.get_string_array(), passed.get_string_array());
+  EXPECT_EQ(expected.get_enum_set(), passed.get_enum_set());
   EXPECT_EQ(expected.get_struct(), passed.get_struct());
   EXPECT_EQ(expected.get_struct_array(), passed.get_struct_array());
   EXPECT_EQ(expected.get_struct_map(), passed.get_struct_map());
@@ -324,6 +325,8 @@ TEST_F(StructTraitsTest, EchoStructWithTraits) {
   input.get_mutable_string_array().assign({"hello", "world!"});
   input.get_mutable_string_set().insert("hello");
   input.get_mutable_string_set().insert("world!");
+  input.get_mutable_enum_set().Put(EnumWithTraitsImpl::CUSTOM_VALUE_0);
+  input.get_mutable_enum_set().Put(EnumWithTraitsImpl::CUSTOM_VALUE_1);
   input.get_mutable_struct().value = 42;
   input.get_mutable_struct_array().resize(2);
   input.get_mutable_struct_array()[0].value = 1;
@@ -458,6 +461,8 @@ TEST_F(StructTraitsTest, SerializeStructWithTraits) {
   input.get_mutable_string_array().assign({"hello", "world!"});
   input.get_mutable_string_set().insert("hello");
   input.get_mutable_string_set().insert("world!");
+  input.get_mutable_enum_set().Put(EnumWithTraitsImpl::CUSTOM_VALUE_0);
+  input.get_mutable_enum_set().Put(EnumWithTraitsImpl::CUSTOM_VALUE_1);
   input.get_mutable_struct().value = 42;
   input.get_mutable_struct_array().resize(2);
   input.get_mutable_struct_array()[0].value = 1;
@@ -476,9 +481,27 @@ TEST_F(StructTraitsTest, SerializeStructWithTraits) {
   EXPECT_EQ(input.get_string(), output.get_string());
   EXPECT_EQ(input.get_string_array(), output.get_string_array());
   EXPECT_EQ(input.get_string_set(), output.get_string_set());
+  EXPECT_EQ(input.get_enum_set(), output.get_enum_set());
   EXPECT_EQ(input.get_struct(), output.get_struct());
   EXPECT_EQ(input.get_struct_array(), output.get_struct_array());
   EXPECT_EQ(input.get_struct_map(), output.get_struct_map());
+}
+
+TEST_F(StructTraitsTest, SerializeEnumSet) {
+  for (const EnumWithTraitsSet expected : {
+           EnumWithTraitsSet(),
+           EnumWithTraitsSet({EnumWithTraitsImpl::CUSTOM_VALUE_0}),
+           EnumWithTraitsSet({EnumWithTraitsImpl::CUSTOM_VALUE_1}),
+           EnumWithTraitsSet::All(),
+       }) {
+    StructWithTraitsImpl input;
+    input.get_mutable_enum_set() = expected;
+
+    std::vector<uint8_t> data = StructWithTraits::Serialize(&input);
+    StructWithTraitsImpl output;
+    ASSERT_TRUE(StructWithTraits::Deserialize(std::move(data), &output));
+    EXPECT_EQ(output.get_enum_set(), expected);
+  }
 }
 
 void ExpectUniquePtr(std::unique_ptr<int> expected,

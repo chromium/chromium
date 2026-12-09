@@ -86,6 +86,18 @@ bool StructTraits<test::StructWithTraitsDataView, test::StructWithTraitsImpl>::
     out->get_mutable_string_set().insert(value);
   }
 
+  // We can't deserialize directly into a base::EnumSet, so iterate the data
+  // view.
+  ArrayDataView<test::EnumWithTraits> enum_set_data_view;
+  data.GetFEnumSetDataView(&enum_set_data_view);
+  for (size_t i = 0; i < enum_set_data_view.size(); ++i) {
+    test::EnumWithTraitsImpl value;
+    if (!enum_set_data_view.Read(i, &value)) {
+      return false;
+    }
+    out->get_mutable_enum_set().Put(value);
+  }
+
   if (!data.ReadFStruct(&out->get_mutable_struct())) {
     return false;
   }

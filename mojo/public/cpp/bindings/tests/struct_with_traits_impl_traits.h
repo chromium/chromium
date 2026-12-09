@@ -11,6 +11,7 @@
 #include <string_view>
 #include <vector>
 
+#include "mojo/public/cpp/bindings/array_traits_enum_set.h"
 #include "mojo/public/cpp/bindings/struct_traits.h"
 #include "mojo/public/cpp/bindings/tests/struct_with_traits_impl.h"
 #include "mojo/public/interfaces/bindings/tests/struct_with_traits.test-mojom.h"
@@ -74,6 +75,11 @@ struct StructTraits<test::StructWithTraitsDataView,
   static const std::set<std::string>& f_string_set(
       const test::StructWithTraitsImpl& value) {
     return value.get_string_set();
+  }
+
+  static test::EnumWithTraitsSet f_enum_set(
+      const test::StructWithTraitsImpl& value) {
+    return value.get_enum_set();
   }
 
   static const test::NestedStructWithTraitsImpl& f_struct(
