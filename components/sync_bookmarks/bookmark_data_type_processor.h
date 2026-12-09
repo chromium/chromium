@@ -54,6 +54,7 @@ class BookmarkDataTypeProcessor : public syncer::DataTypeProcessor,
       const sync_pb::DataTypeState& type_state,
       const syncer::CommitResponseDataList& committed_response_list,
       const syncer::FailedCommitResponseDataList& error_response_list) override;
+  void OnCommitFailed(syncer::SyncCommitError commit_error) override;
   void OnUpdateReceived(
       const sync_pb::DataTypeState& type_state,
       syncer::UpdateResponseDataList updates,

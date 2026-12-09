@@ -42,6 +42,7 @@ class NigoriDataTypeProcessor : public DataTypeProcessor,
       const sync_pb::DataTypeState& type_state,
       const CommitResponseDataList& committed_response_list,
       const FailedCommitResponseDataList& error_response_list) override;
+  void OnCommitFailed(SyncCommitError commit_error) override;
   void OnUpdateReceived(
       const sync_pb::DataTypeState& type_state,
       UpdateResponseDataList updates,

@@ -226,6 +226,13 @@ void BookmarkDataTypeProcessor::OnCommitCompleted(
   schedule_save_closure_.Run();
 }
 
+void BookmarkDataTypeProcessor::OnCommitFailed(
+    syncer::SyncCommitError commit_error) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  // Bookmark entities do not track transient in-flight commit sequence numbers;
+  // unsynced entities are automatically reconsidered on the next sync cycle.
+}
+
 void BookmarkDataTypeProcessor::OnUpdateReceived(
     const sync_pb::DataTypeState& data_type_state,
     syncer::UpdateResponseDataList updates,

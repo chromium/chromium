@@ -31,6 +31,8 @@ void FakeDataTypeProcessor::OnCommitCompleted(
     const CommitResponseDataList& committed_response_list,
     const FailedCommitResponseDataList& error_response_list) {}
 
+void FakeDataTypeProcessor::OnCommitFailed(SyncCommitError commit_error) {}
+
 void FakeDataTypeProcessor::OnUpdateReceived(
     const sync_pb::DataTypeState& type_state,
     UpdateResponseDataList updates,

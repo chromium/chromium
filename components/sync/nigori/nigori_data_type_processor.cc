@@ -108,20 +108,26 @@ void NigoriDataTypeProcessor::OnCommitCompleted(
     const CommitResponseDataList& committed_response_list,
     const FailedCommitResponseDataList& error_response_list) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-  DCHECK(entity_);
+  CHECK(entity_);
 
   data_type_state_ = type_state;
   if (!committed_response_list.empty()) {
     entity_->ReceiveCommitResponse(committed_response_list[0],
                                    /*commit_only=*/false);
-  } else {
-    // If the entity hasn't been mentioned in response_list, then it's not
-    // committed and we should reset its commit_requested_sequence_number so
-    // they are committed again on next sync cycle.
-    entity_->ClearTransientSyncState();
   }
+  // Clear transient sync state unconditionally so that if the entity was not
+  // acknowledged (omitted or ignored), it is retried on the next sync cycle.
+  entity_->ClearTransientSyncState();
   // Ask the bridge to persist the new metadata.
   bridge_->ApplyIncrementalSyncChanges(/*data=*/std::nullopt);
+}
+
+void NigoriDataTypeProcessor::OnCommitFailed(SyncCommitError commit_error) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  CHECK(entity_);
+  // Always reset transient sync state on commit failure so pending NIGORI
+  // changes are retried before any other data types are committed.
+  entity_->ClearTransientSyncState();
 }
 
 void NigoriDataTypeProcessor::OnUpdateReceived(
@@ -276,8 +282,9 @@ void NigoriDataTypeProcessor::OnSyncStopping(
 
 void NigoriDataTypeProcessor::GetUnsyncedDataCount(
     base::OnceCallback<void(size_t)> callback) {
-  std::move(callback).Run(/*count=*/static_cast<size_t>(
-      entity_ && entity_->RequiresCommitRequest()));
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  std::move(callback).Run(
+      /*count=*/static_cast<size_t>(entity_ && entity_->IsUnsynced()));
 }
 
 void NigoriDataTypeProcessor::GetAllNodesForDebugging(

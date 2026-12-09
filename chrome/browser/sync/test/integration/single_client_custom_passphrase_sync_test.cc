@@ -2,6 +2,7 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
+#include <ostream>
 #include <string_view>
 
 #include "base/base64.h"
@@ -9,6 +10,7 @@
 #include "build/build_config.h"
 #include "chrome/browser/sync/test/integration/bookmarks_helper.h"
 #include "chrome/browser/sync/test/integration/encryption_helper.h"
+#include "chrome/browser/sync/test/integration/fake_server_match_status_checker.h"
 #include "chrome/browser/sync/test/integration/passwords_helper.h"
 #include "chrome/browser/sync/test/integration/sync_engine_stopped_checker.h"
 #include "chrome/browser/sync/test/integration/sync_service_impl_harness.h"
@@ -17,15 +19,20 @@
 #include "components/browser_sync/browser_sync_switches.h"
 #include "components/password_manager/core/browser/password_form.h"
 #include "components/signin/public/base/signin_switches.h"
+#include "components/sync/base/data_type.h"
 #include "components/sync/base/passphrase_enums.h"
 #include "components/sync/model/crypto/key_derivation_params.h"
 #include "components/sync/model/crypto/nigori.h"
 #include "components/sync/nigori/cryptographer_impl.h"
+#include "components/sync/protocol/nigori_specifics.pb.h"
+#include "components/sync/protocol/sync.pb.h"
+#include "components/sync/protocol/sync_entity.pb.h"
 #include "components/sync/service/sync_service_impl.h"
 #include "components/sync/test/fake_server_nigori_helper.h"
 #include "components/sync/test/nigori_test_utils.h"
 #include "content/public/test/browser_test.h"
 #include "content/public/test/test_launcher.h"
+#include "net/http/http_status_code.h"
 #include "testing/gmock/include/gmock/gmock.h"
 
 namespace {
@@ -448,6 +455,87 @@ IN_PROC_BROWSER_TEST_P(
   InjectEncryptedServerBookmark(kEncryptedBookmarkTitle,
                                 GURL("https://www.google.com"), key_params);
   EXPECT_TRUE(WaitForClientBookmarkWithTitle(kEncryptedBookmarkTitle));
+}
+
+// Intercepts the first commit request carrying a `CUSTOM_PASSPHRASE` NIGORI
+// entity and injects an HTTP 500 error. Leaves the error active until the
+// caller explicitly clears it on `FakeServer`.
+class NigoriCommitFailureInjectorChecker
+    : public fake_server::FakeServerMatchStatusChecker {
+ public:
+  explicit NigoriCommitFailureInjectorChecker(FakeServer* fake_server)
+      : fake_server::FakeServerMatchStatusChecker(fake_server) {}
+
+  ~NigoriCommitFailureInjectorChecker() override = default;
+
+  void OnWillCommit() override {
+    sync_pb::ClientToServerMessage message;
+    fake_server()->GetLastCommitMessage(&message);
+    for (const sync_pb::SyncEntity& entity : message.commit().entries()) {
+      if (syncer::GetDataTypeFromSpecifics(entity.specifics()) ==
+              syncer::NIGORI &&
+          entity.specifics().nigori().passphrase_type() ==
+              NigoriSpecifics::CUSTOM_PASSPHRASE) {
+        ++custom_passphrase_nigori_commit_attempts_;
+        if (!failure_injected_) {
+          failure_injected_ = true;
+          fake_server()->SetHttpError(net::HTTP_INTERNAL_SERVER_ERROR);
+          CheckExitCondition();
+        }
+        return;
+      }
+    }
+  }
+
+  bool IsExitConditionSatisfied(std::ostream* os) override {
+    *os << "Waiting for first CUSTOM_PASSPHRASE NIGORI commit failure.";
+    return failure_injected_;
+  }
+
+  int custom_passphrase_nigori_commit_attempts() const {
+    return custom_passphrase_nigori_commit_attempts_;
+  }
+
+ private:
+  bool failure_injected_ = false;
+  int custom_passphrase_nigori_commit_attempts_ = 0;
+};
+
+IN_PROC_BROWSER_TEST_P(
+    SingleClientCustomPassphraseSyncTest,
+    ShouldNotCommitUnencryptedDataAfterTransientNigoriCommitFailure) {
+  const std::u16string kTitle = u"Sample Bookmark";
+  const GURL kUrl("https://example.com/page");
+
+  ASSERT_TRUE(SetupSync());
+  ASSERT_TRUE(WaitForNigori(PassphraseType::kKeystorePassphrase));
+
+  // Observe all bookmark commits sent to the server to catch any unencrypted
+  // upload before the custom passphrase takes effect.
+  CommittedBookmarkEntityNameObserver bookmark_observer(GetFakeServer());
+  NigoriCommitFailureInjectorChecker failure_injector(GetFakeServer());
+
+  // Set a custom passphrase and wait for its first NIGORI commit to hit HTTP
+  // 500.
+  GetSyncService()->GetUserSettings()->SetEncryptionPassphrase("hunter2");
+  ASSERT_TRUE(failure_injector.Wait());
+
+  // Add a bookmark while HTTP 500 is still active so NIGORI cannot recover
+  // before the bookmark exists locally.
+  ASSERT_TRUE(AddURL(/*profile=*/0, kTitle, kUrl, GetBookmarksStoreType()));
+
+  // Clear the transient HTTP error and verify NIGORI retries first and the
+  // bookmark is only ever committed encrypted.
+  GetFakeServer()->ClearHttpError();
+  ASSERT_TRUE(WaitForNigori(PassphraseType::kCustomPassphrase));
+  // Expect at least 2 attempts (the failed attempt plus the successful retry);
+  // additional retries can occur while HTTP 500 is still active before
+  // `ClearHttpError()` runs.
+  EXPECT_GE(failure_injector.custom_passphrase_nigori_commit_attempts(), 2);
+  EXPECT_TRUE(WaitForEncryptedServerBookmarks({{kTitle, kUrl}},
+                                              /*passphrase=*/"hunter2"));
+  EXPECT_THAT(bookmark_observer.GetCommittedEntityNames(),
+              ElementsAre("encrypted"));
 }
 
 }  // namespace

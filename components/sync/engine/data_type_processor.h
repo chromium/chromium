@@ -66,7 +66,9 @@ class DataTypeProcessor {
 
   // Informs this object that a commit attempt failed, e.g. due to network or
   // server issues. The commit may not include all pending entities.
-  virtual void OnCommitFailed(SyncCommitError commit_error) {}
+  // Implementations that track transient in-flight commit state must decide
+  // whether to clear it so pending entities are retried on the next cycle.
+  virtual void OnCommitFailed(SyncCommitError commit_error) = 0;
 
   // Informs this object that there are some incoming updates it should handle.
   virtual void OnUpdateReceived(

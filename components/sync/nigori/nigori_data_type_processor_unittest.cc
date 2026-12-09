@@ -15,6 +15,7 @@
 #include "base/test/mock_callback.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/task_environment.h"
+#include "base/test/test_future.h"
 #include "base/time/time.h"
 #include "components/sync/base/client_tag_hash.h"
 #include "components/sync/base/time.h"
@@ -41,6 +42,14 @@ const char kRawNigoriClientTagHash[] = "NigoriClientTagHash";
 const char kNigoriNonUniqueName[] = "nigori";
 const char kNigoriServerId[] = "nigori_server_id";
 const char kCacheGuid[] = "generated_id";
+constexpr int kInitialServerVersionForInvalidResponseTest = 5;
+
+std::unique_ptr<EntityData> CreateNigoriEntityData() {
+  auto entity_data = std::make_unique<EntityData>();
+  entity_data->specifics.mutable_nigori();
+  entity_data->name = kNigoriNonUniqueName;
+  return entity_data;
+}
 
 // `*arg` must be of type std::optional<EntityData>.
 MATCHER_P(OptionalEntityDataHasDecryptorTokenKeyName, expected_key_name, "") {
@@ -173,6 +182,31 @@ class NigoriDataTypeProcessorTest : public testing::Test {
     return inv;
   }
 
+  size_t GetUnsyncedDataCount() {
+    base::test::TestFuture<size_t> future;
+    processor()->GetUnsyncedDataCount(future.GetCallback());
+    return future.Get();
+  }
+
+  CommitRequestDataList GetLocalChanges() {
+    CommitRequestDataList commit_request_list;
+    processor()->GetLocalChanges(
+        /*max_entries=*/10,
+        /*max_target_specifics_bytes=*/std::numeric_limits<size_t>::max(),
+        base::BindOnce(&CaptureCommitRequest, &commit_request_list));
+    return commit_request_list;
+  }
+
+  void CompleteCommit(const CommitRequestData& commit_request,
+                      int response_version) {
+    CommitResponseDataList commit_response_list;
+    commit_response_list.push_back(
+        CreateNigoriCommitResponseData(commit_request, response_version));
+    processor()->OnCommitCompleted(
+        CreateDataTypeState(), std::move(commit_response_list),
+        /*error_response_list=*/FailedCommitResponseDataList());
+  }
+
  private:
   base::test::SingleThreadTaskEnvironment task_environment_{
       base::test::TaskEnvironment::TimeSource::MOCK_TIME};
@@ -183,6 +217,14 @@ class NigoriDataTypeProcessorTest : public testing::Test {
       mock_commit_queue_.get();
   NigoriDataTypeProcessor processor_;
 };
+
+class NigoriDataTypeProcessorCommitFailedParamTest
+    : public NigoriDataTypeProcessorTest,
+      public testing::WithParamInterface<SyncCommitError> {};
+
+class NigoriDataTypeProcessorNonIncreasingVersionParamTest
+    : public NigoriDataTypeProcessorTest,
+      public testing::WithParamInterface<int> {};
 
 TEST_F(NigoriDataTypeProcessorTest, ShouldTrackTheMetadataWhenInitialSyncDone) {
   // Build a data type state with a specific cache guid.
@@ -746,6 +788,101 @@ TEST_F(NigoriDataTypeProcessorTest, ShouldIgnoreMetadataIfNotValid) {
 
   // The processor should not track metadata because it's invalid.
   EXPECT_FALSE(processor()->IsTrackingMetadata());
+}
+
+TEST_P(NigoriDataTypeProcessorCommitFailedParamTest,
+       ShouldKeepCommitRequestUponCommitFailed) {
+  const SyncCommitError commit_error = GetParam();
+
+  SimulateModelReadyToSync(/*initial_sync_done=*/true, /*server_version=*/1);
+  processor()->Put(CreateNigoriEntityData());
+  ON_CALL(*mock_nigori_sync_bridge(), GetDataForCommit())
+      .WillByDefault(&CreateNigoriEntityData);
+
+  CommitRequestDataList commit_request_list = GetLocalChanges();
+  ASSERT_EQ(1U, commit_request_list.size());
+
+  processor()->OnCommitFailed(commit_error);
+
+  EXPECT_TRUE(processor()->IsEntityUnsynced());
+  EXPECT_EQ(1U, GetUnsyncedDataCount());
+
+  // The entity should be retried and cleared once an advancing commit response
+  // arrives.
+  CommitRequestDataList retry_commit_request_list = GetLocalChanges();
+  ASSERT_EQ(1U, retry_commit_request_list.size());
+
+  EXPECT_CALL(*mock_nigori_sync_bridge(),
+              ApplyIncrementalSyncChanges(Eq(std::nullopt)));
+  CompleteCommit(*retry_commit_request_list[0], /*response_version=*/2);
+  EXPECT_FALSE(processor()->IsEntityUnsynced());
+}
+
+INSTANTIATE_TEST_SUITE_P(AllCommitErrors,
+                         NigoriDataTypeProcessorCommitFailedParamTest,
+                         testing::Values(SyncCommitError::kNetworkError,
+                                         SyncCommitError::kAuthError,
+                                         SyncCommitError::kServerError,
+                                         SyncCommitError::kBadServerResponse));
+
+TEST_P(NigoriDataTypeProcessorNonIncreasingVersionParamTest,
+       ShouldKeepCommitRequestUponNonIncreasingVersionCommitResponse) {
+  const int invalid_response_version = GetParam();
+
+  SimulateModelReadyToSync(/*initial_sync_done=*/true,
+                           kInitialServerVersionForInvalidResponseTest);
+  processor()->Put(CreateNigoriEntityData());
+  ON_CALL(*mock_nigori_sync_bridge(), GetDataForCommit())
+      .WillByDefault(&CreateNigoriEntityData);
+
+  CommitRequestDataList commit_request_list = GetLocalChanges();
+  ASSERT_EQ(1U, commit_request_list.size());
+
+  // Non-advancing commit response versions must not acknowledge or wedge the
+  // entity.
+  EXPECT_CALL(*mock_nigori_sync_bridge(),
+              ApplyIncrementalSyncChanges(Eq(std::nullopt)));
+  CompleteCommit(*commit_request_list[0], invalid_response_version);
+
+  EXPECT_TRUE(processor()->IsEntityUnsynced());
+  EXPECT_EQ(1U, GetUnsyncedDataCount());
+
+  // The entity remains committable and clears once an advancing version
+  // arrives.
+  CommitRequestDataList retry_commit_request_list = GetLocalChanges();
+  ASSERT_EQ(1U, retry_commit_request_list.size());
+
+  EXPECT_CALL(*mock_nigori_sync_bridge(),
+              ApplyIncrementalSyncChanges(Eq(std::nullopt)));
+  CompleteCommit(*retry_commit_request_list[0],
+                 kInitialServerVersionForInvalidResponseTest + 1);
+  EXPECT_FALSE(processor()->IsEntityUnsynced());
+}
+
+INSTANTIATE_TEST_SUITE_P(
+    NonIncreasingVersions,
+    NigoriDataTypeProcessorNonIncreasingVersionParamTest,
+    testing::Values(kInitialServerVersionForInvalidResponseTest,
+                    kInitialServerVersionForInvalidResponseTest - 1,
+                    0));
+
+TEST_F(NigoriDataTypeProcessorTest,
+       ShouldReportUnsyncedDataCountWhileCommitInFlight) {
+  SimulateModelReadyToSync(/*initial_sync_done=*/true);
+  processor()->Put(CreateNigoriEntityData());
+
+  CommitRequestDataList commit_request_list = GetLocalChanges();
+  ASSERT_EQ(1U, commit_request_list.size());
+
+  // While the commit is in flight, the entity is still unsynced.
+  EXPECT_EQ(1U, GetUnsyncedDataCount());
+
+  CompleteCommit(*commit_request_list[0],
+                 /*response_version=*/processor()
+                         ->GetMetadata()
+                         .entity_metadata->server_version() +
+                     1);
+  EXPECT_EQ(0U, GetUnsyncedDataCount());
 }
 
 }  // namespace
