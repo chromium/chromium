@@ -624,5 +624,84 @@ TEST_F(TrustedVaultDegradedRecoverabilityHandlerTest,
       1);
 }
 
+TEST_F(TrustedVaultDegradedRecoverabilityHandlerTest,
+       ShouldResetCachedStateStopRefreshAndNotifyObserver) {
+  testing::NiceMock<MockTrustedVaultThrottlingConnection> connection;
+  testing::NiceMock<MockObserver> observer;
+  const CoreAccountInfo account_info = MakeAccountInfoWithGaiaId("user");
+
+  trusted_vault_pb::LocalTrustedVaultDegradedRecoverabilityState degraded_state;
+  degraded_state.set_degraded_recoverability_value(
+      trusted_vault_pb::DegradedRecoverabilityValue::kDegraded);
+  degraded_state.set_last_refresh_time_millis_since_unix_epoch(
+      TimeToProtoTime(base::Time::Now()));
+  storage()->SetDegradedRecoverabilityState(
+      account_info.gaia, SecurityDomainId::kChromeSync, degraded_state);
+
+  TrustedVaultDegradedRecoverabilityHandler handler(
+      &connection, &observer, storage(), account_info,
+      SecurityDomainId::kChromeSync);
+
+  // Start the handler so its periodic refresh timer is running.
+  base::MockCallback<base::OnceCallback<void(bool)>> initial_cb;
+  EXPECT_CALL(initial_cb, Run(true));
+  handler.GetIsRecoverabilityDegraded(initial_cb.Get());
+
+  // Resetting clears cached state, notifies the observer, and stops scheduled
+  // refreshes without triggering a network request on its own.
+  EXPECT_CALL(observer,
+              OnDegradedRecoverabilityChanged(SecurityDomainId::kChromeSync));
+  EXPECT_CALL(connection, DownloadIsRecoverabilityDegraded).Times(0);
+  handler.Reset();
+  task_environment().FastForwardBy(long_refresh_period() +
+                                   base::Milliseconds(1));
+  testing::Mock::VerifyAndClearExpectations(&connection);
+  testing::Mock::VerifyAndClearExpectations(&observer);
+
+  // A subsequent query fetches fresh state instead of returning cached `true`.
+  EXPECT_CALL(connection,
+              DownloadIsRecoverabilityDegraded(
+                  Eq(account_info), Eq(SecurityDomainId::kChromeSync), _))
+      .WillOnce([](const CoreAccountInfo&, SecurityDomainId,
+                   MockTrustedVaultThrottlingConnection::
+                       IsRecoverabilityDegradedCallback callback) {
+        std::move(callback).Run(TrustedVaultRecoverabilityStatus::kNotDegraded);
+        return std::make_unique<TrustedVaultConnection::Request>();
+      });
+  base::MockCallback<base::OnceCallback<void(bool)>> refreshed_cb;
+  EXPECT_CALL(refreshed_cb, Run(false));
+  handler.GetIsRecoverabilityDegraded(refreshed_cb.Get());
+  task_environment().FastForwardBy(base::Milliseconds(1));
+}
+
+TEST_F(TrustedVaultDegradedRecoverabilityHandlerTest,
+       ShouldResolvePendingCallbackOnReset) {
+  testing::NiceMock<MockTrustedVaultThrottlingConnection> connection;
+  testing::NiceMock<MockObserver> observer;
+  const CoreAccountInfo account_info = MakeAccountInfoWithGaiaId("user");
+
+  TrustedVaultDegradedRecoverabilityHandler handler(
+      &connection, &observer, storage(), account_info,
+      SecurityDomainId::kChromeSync);
+
+  EXPECT_CALL(connection,
+              DownloadIsRecoverabilityDegraded(
+                  Eq(account_info), Eq(SecurityDomainId::kChromeSync), _))
+      .WillOnce([](const CoreAccountInfo&, SecurityDomainId,
+                   MockTrustedVaultThrottlingConnection::
+                       IsRecoverabilityDegradedCallback) {
+        return std::make_unique<TrustedVaultConnection::Request>();
+      });
+  base::MockCallback<base::OnceCallback<void(bool)>> pending_cb;
+  handler.GetIsRecoverabilityDegraded(pending_cb.Get());
+  task_environment().FastForwardBy(base::Milliseconds(1));
+
+  // Cached state was still unknown, so Reset() resolves the pending callback
+  // with `false` without notifying the observer.
+  EXPECT_CALL(pending_cb, Run(false));
+  EXPECT_CALL(observer, OnDegradedRecoverabilityChanged).Times(0);
+  handler.Reset();
+}
+
 }  // namespace
 }  // namespace trusted_vault

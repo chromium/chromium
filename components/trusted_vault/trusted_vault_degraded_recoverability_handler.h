@@ -59,10 +59,20 @@ class TrustedVaultDegradedRecoverabilityHandler {
       const TrustedVaultDegradedRecoverabilityHandler&) = delete;
   ~TrustedVaultDegradedRecoverabilityHandler();
 
+  // Triggers an immediate refresh of the degraded recoverability state if
+  // periodic refreshing is active.
   void HintDegradedRecoverabilityChanged(
       TrustedVaultHintDegradedRecoverabilityChangedReasonForUMA reason);
-  // The scheduler actually starts with the first call to
-  // GetIsRecoverabilityDegraded().
+
+  // Resets the cached degraded recoverability state (without modifying
+  // persisted storage), stops periodic refreshes, cancels any in-flight
+  // request, resolves any pending `GetIsRecoverabilityDegraded()` callback with
+  // `false`, and notifies the observer if the state was previously known.
+  void Reset();
+
+  // Returns whether recoverability is currently degraded via `cb`, and starts
+  // periodic refreshing if not already running. If the state is not yet known,
+  // `cb` is invoked once the first server refresh completes.
   void GetIsRecoverabilityDegraded(base::OnceCallback<void(bool)> cb);
 
  private:

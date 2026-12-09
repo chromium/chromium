@@ -102,6 +102,26 @@ void TrustedVaultDegradedRecoverabilityHandler::
   }
 }
 
+void TrustedVaultDegradedRecoverabilityHandler::Reset() {
+  next_refresh_timer_.Stop();
+  ongoing_get_recoverability_request_.reset();
+  const trusted_vault_pb::DegradedRecoverabilityValue
+      old_degraded_recoverability_value = degraded_recoverability_value_;
+  degraded_recoverability_value_ =
+      trusted_vault_pb::DegradedRecoverabilityValue::kUnknown;
+  last_refresh_time_ = base::TimeTicks();
+  UpdateCurrentRefreshPeriod();
+  base::OnceCallback<void(bool)> pending_callback =
+      std::move(pending_get_is_recoverability_degraded_callback_);
+  if (!pending_callback.is_null()) {
+    std::move(pending_callback).Run(false);
+  }
+  if (old_degraded_recoverability_value !=
+      trusted_vault_pb::DegradedRecoverabilityValue::kUnknown) {
+    observer_->OnDegradedRecoverabilityChanged(security_domain_);
+  }
+}
+
 void TrustedVaultDegradedRecoverabilityHandler::GetIsRecoverabilityDegraded(
     base::OnceCallback<void(bool)> cb) {
   if (last_refresh_time_.is_null()) {
@@ -151,6 +171,7 @@ void TrustedVaultDegradedRecoverabilityHandler::Refresh() {
 void TrustedVaultDegradedRecoverabilityHandler::
     OnRecoverabilityIsDegradedDownloaded(
         TrustedVaultRecoverabilityStatus status) {
+  ongoing_get_recoverability_request_.reset();
   base::UmaHistogramEnumeration(
       base::StrCat({"TrustedVault.RecoverabilityStatusOnRequestCompletion.",
                     GetSecurityDomainNameForUma(security_domain_)}),
