@@ -6,6 +6,7 @@
 
 #include <memory>
 
+#include "base/check_deref.h"
 #include "third_party/blink/renderer/core/css/style_engine.h"
 #include "third_party/blink/renderer/core/dom/column_pseudo_element.h"
 #include "third_party/blink/renderer/core/dom/scroll_button_pseudo_element.h"
@@ -565,7 +566,8 @@ const LayoutResult* BlockNode::Layout(
   // block-start edge or the inline-start edge, it produces a negative
   // MaximumScrollOffset(), and can cause a wrong clamping. So we delay
   // clamping the offset.
-  PaintLayerScrollableArea::DelayScrollOffsetClampScope delay_clamp_scope;
+  PaintLayerScrollableArea::DelayScrollOffsetClampScope delay_clamp_scope(
+      CHECK_DEREF(box_->GetFrameView()));
 
   std::optional<PhysicalSize> optional_old_box_size;
   if (layout_result->Status() == LayoutResult::kSuccess &&
