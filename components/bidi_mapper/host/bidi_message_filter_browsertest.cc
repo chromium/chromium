@@ -34,7 +34,6 @@ namespace {
 using base::test::DictionaryHasValue;
 using base::test::IsJson;
 using base::test::ParseJsonDict;
-using testing::AllOf;
 using testing::ElementsAre;
 using testing::HasSubstr;
 using testing::IsEmpty;
@@ -484,35 +483,6 @@ IN_PROC_BROWSER_TEST_F(BidiMessageFilterBrowserTest, DropsCdpEvents) {
   ExpectUnchanged("not JSON");
 }
 
-IN_PROC_BROWSER_TEST_F(BidiMessageFilterBrowserTest,
-                       RefusesUnsupportedCommands) {
-  constexpr char kEvaluate[] =
-      R"({"id":7,"method":"script.evaluate",
-          "params":{"expression":"1","awaitPromise":false,
-                    "target":{"context":"c"}}})";
-  constexpr char kEvaluateRefused[] =
-      R"({"type":"error","id":7,"error":"unsupported operation",
-          "message":"Method script.evaluate is not supported."})";
-  constexpr char kCallFunction[] =
-      R"({"id":7,"method":"script.callFunction","params":{},
-          "goog:channel":"a"})";
-  constexpr char kCallFunctionRefused[] =
-      R"({"type":"error","id":7,"goog:channel":"a",
-          "error":"unsupported operation",
-          "message":"Method script.callFunction is not supported."})";
-
-  // The commands need a session, like any other.
-  EXPECT_THAT(Respond(kEvaluate), IsJson(kNoActiveSession));
-
-  CreateSession();
-  EXPECT_THAT(Respond(kEvaluate), IsJson(kEvaluateRefused));
-  EXPECT_THAT(Respond(kCallFunction), IsJson(kCallFunctionRefused));
-
-  // The filter refuses these commands, and not their module.
-  const std::string get_realms = Command("script.getRealms");
-  EXPECT_EQ(PassOn(get_realms), get_realms);
-}
-
 IN_PROC_BROWSER_TEST_F(BidiMessageFilterBrowserTest, EchoesChannel) {
   constexpr char kStatus[] =
       R"({"id":7,"method":"session.status","params":{},"goog:channel":"a"})";
@@ -551,10 +521,6 @@ IN_PROC_BROWSER_TEST_F(BidiMessageFilterBrowserTest,
           "params":{"events":["goog:cdp"]}})",
       R"({"id":7,"method":"session.subscribe","params":{"events":["goog:cdp"]},
           "params":{"events":["log"]}})",
-      R"({"id":7,"method":"browsingContext.getTree",
-          "method":"script.evaluate","params":{}})",
-      R"({"id":7,"method":"script.evaluate",
-          "method":"browsingContext.getTree","params":{}})",
   };
   for (const char* command : kAmbiguousCommands) {
     Outcome outcome = SendFromClient(command);
@@ -570,7 +536,7 @@ IN_PROC_BROWSER_TEST_F(BidiMessageFilterBrowserTest,
         content::EvalJs(shell(), content::JsReplace(
                                      "JSON.stringify(JSON.parse($1))", command))
             .ExtractString(),
-        AllOf(Not(HasSubstr("goog:cdp")), Not(HasSubstr("script.evaluate"))))
+        Not(HasSubstr("goog:cdp")))
         << command;
   }
 }

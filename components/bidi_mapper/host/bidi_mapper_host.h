@@ -35,8 +35,6 @@ namespace bidi_mapper {
 //    a session is created.
 //  - The `goog:cdp` module, which gives raw access to the DevTools protocol,
 //    is refused.
-//  - `script.evaluate` and `script.callFunction`, which run script of the
-//    client in the pages that a session automates, are refused.
 //
 // Must be used on the UI thread.
 class BidiMapperHost {

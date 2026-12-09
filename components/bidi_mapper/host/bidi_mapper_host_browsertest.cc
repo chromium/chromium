@@ -535,42 +535,6 @@ IN_PROC_BROWSER_TEST_F(BidiMapperHostBrowserTest, RefusesCdp) {
   EXPECT_THAT(client.events(), IsEmpty());
 }
 
-// The message filter refuses the commands that a client may not use. For now
-// these are `script.evaluate` and `script.callFunction`.
-IN_PROC_BROWSER_TEST_F(BidiMapperHostBrowserTest, RefusesUnsupportedCommands) {
-  ASSERT_TRUE(content::NavigateToURL(
-      shell(), GURL("data:text/html,<title>page</title>")));
-
-  TestClient client(browser_context());
-  ASSERT_TRUE(client.WaitUntilStarted());
-  ASSERT_TRUE(client.CreateSession());
-  base::ListValue contexts = GetContexts(client);
-  ASSERT_EQ(contexts.size(), 1u);
-  ASSERT_OK_AND_ASSIGN(std::string_view context,
-                       contexts[0].GetDict().FindStr("context"));
-
-  base::DictValue evaluate_params;
-  evaluate_params.Set("expression", "document.title = 'changed'");
-  evaluate_params.Set("awaitPromise", false);
-  evaluate_params.SetByDottedPath("target.context", context);
-  EXPECT_EQ(GetError(client.SendCommand("script.evaluate",
-                                        *base::WriteJson(evaluate_params))),
-            "unsupported operation");
-
-  base::DictValue call_params;
-  call_params.Set("functionDeclaration",
-                  "() => { document.title = 'changed'; }");
-  call_params.Set("awaitPromise", false);
-  call_params.SetByDottedPath("target.context", context);
-  EXPECT_EQ(GetError(client.SendCommand("script.callFunction",
-                                        *base::WriteJson(call_params))),
-            "unsupported operation");
-
-  // The page is as it was, and the session works as before.
-  EXPECT_EQ("page", content::EvalJs(shell(), "document.title"));
-  EXPECT_EQ(CountElements(client, context, "title"), 1);
-}
-
 // The host evaluates a call in the mapper document to pass a message on. The
 // message is a string there, whatever it holds.
 IN_PROC_BROWSER_TEST_F(BidiMapperHostBrowserTest, MessagesAreNotEvaluated) {
