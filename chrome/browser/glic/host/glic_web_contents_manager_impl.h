@@ -179,7 +179,6 @@ class GlicWebContentsManagerImpl : public GlicWebContentsManager,
   bool IsCrashed() const override;
   void Zoom(mojom::ZoomAction zoom_action, ZoomSource source) override;
   void SetErrorCallback(base::RepeatingClosure callback) override;
-  void WaitForLoad(base::OnceCallback<void(bool failed)> callback) override;
 
   // GlicWebClientManager::Delegate implementation:
   void OnGuestNavigationStarted() override;
@@ -298,11 +297,6 @@ class GlicWebContentsManagerImpl : public GlicWebContentsManager,
   // the desired display state.
   DisplayState CalculateDesiredState() const;
 
-  // Whether the client is stuck in a state it cannot leave without being
-  // reloaded. Readiness is not computed here; the Host derives that from the
-  // web client connection.
-  bool HasClientLoadFailed() const;
-
   // Returns the active `ClientLoadErrorReason` when the client is stuck in a
   // load failure state (`GuestState::kGuestError` maps to
   // `ClientLoadErrorReason::kGuestErrorPage`), or `std::nullopt` otherwise.
@@ -375,7 +369,6 @@ class GlicWebContentsManagerImpl : public GlicWebContentsManager,
   // provider change panel) is showing. Transient errors don't block the guest.
   bool HasNonTransientError() const;
   void OnHibernationTimerExpired();
-  void ResolvePendingWaitForLoadCallbacks();
 
   raw_ptr<Profile> profile_;
   raw_ptr<GlicEnabling> enabling_ = nullptr;
@@ -429,7 +422,6 @@ class GlicWebContentsManagerImpl : public GlicWebContentsManager,
   base::OneShotTimer loading_timer_;
   base::OneShotTimer unconnected_hibernation_timer_;
   base::RepeatingClosure error_callback_;
-  std::vector<base::OnceCallback<void(bool)>> pending_wait_for_load_callbacks_;
 
   base::WeakPtrFactory<GlicWebContentsManagerImpl> weak_ptr_factory_{this};
 };

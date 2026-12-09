@@ -280,7 +280,6 @@ class WaitForClientReadyTask : public GlicInvokeTask, public Host::Observer {
   void ClientLoadStateChanged(ClientLoadState state) override;
 
  private:
-  void OnWaitForLoadComplete(bool failed);
   void CheckState(ClientLoadState state);
   // Whether a ready client is one that loaded behind a visible provider switch
   // notice, which `ClientReadyRequirement::kClientRequired` waits through: it
@@ -292,8 +291,6 @@ class WaitForClientReadyTask : public GlicInvokeTask, public Host::Observer {
   base::OnceCallback<void(GlicInvokeError)> error_callback_;
   base::ScopedObservation<Host, Host::Observer> observation_{this};
   base::OnceClosure done_callback_;
-  bool wait_for_load_complete_ = false;
-  base::WeakPtrFactory<WaitForClientReadyTask> weak_ptr_factory_{this};
 };
 
 // Task that posts a callback asynchronously.

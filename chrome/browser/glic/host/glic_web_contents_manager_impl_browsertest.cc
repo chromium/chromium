@@ -2020,11 +2020,9 @@ IN_PROC_BROWSER_TEST_F(GlicWebContentsManagerImplBrowserTest,
   ASSERT_TRUE(manager);
 
   // Verify that while disconnect is deferred before process-gone arrives, the
-  // host leaves `kReady`, `WaitForLoad()` parks instead of resolving
-  // `failed=false`, and `Invoke()` / `StopMicrophone()` do not strand
+  // host leaves `kReady`, and `Invoke()` / `StopMicrophone()` do not strand
   // callbacks on the dead pipe.
   bool saw_uninitialized_on_crash = false;
-  std::optional<bool> wait_for_load_failed;
   bool invoke_ran = false;
   bool stop_mic_ran = false;
   observer.SetOnWebClientStateChanged(
@@ -2038,9 +2036,6 @@ IN_PROC_BROWSER_TEST_F(GlicWebContentsManagerImplBrowserTest,
         EXPECT_FALSE(instance->host().IsPrimaryClientOpen());
         EXPECT_EQ(instance->host().client_load_state(),
                   ClientLoadState::kLoading);
-        manager->WaitForLoad(base::BindLambdaForTesting(
-            [&](bool failed) { wait_for_load_failed = failed; }));
-        EXPECT_FALSE(wait_for_load_failed.has_value());
         instance->host().Invoke(
             mojom::InvokeOptions::New(),
             base::BindLambdaForTesting([&]() { invoke_ran = true; }));
@@ -2064,7 +2059,6 @@ IN_PROC_BROWSER_TEST_F(GlicWebContentsManagerImplBrowserTest,
   }));
   observer.SetOnWebClientStateChanged({});
   EXPECT_TRUE(saw_uninitialized_on_crash);
-  EXPECT_EQ(wait_for_load_failed, true);
   EXPECT_FALSE(std::ranges::contains(observer.reasons(),
                                      ClientLoadErrorReason::kClientError));
   EXPECT_EQ(instance->host().client_load_state(), ClientLoadState::kError);

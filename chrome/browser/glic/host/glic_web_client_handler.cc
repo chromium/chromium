@@ -667,7 +667,6 @@ class GlicWebClientHandler
   mojom::WebClientState web_client_state() const override { return state_; }
 
   void WebClientInitializeFailed() override {
-    host().WebClientInitializeFailed();
     SetState(mojom::WebClientState::kError);
   }
 

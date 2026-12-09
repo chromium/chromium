@@ -184,8 +184,6 @@ class Host : public GlicSharingManagerProvider {
     // TODO(b/409332639): These signals are dubious, is this what window
     // controller really wants to know?
 
-    // Called when the web client initialize has failed.
-    virtual void WebClientInitializeFailed() {}
     // Called when the active WebContents in the host changes (e.g. in
     // NoWebview mode when swapping between the overlay WebUI and guest).
     virtual void ActiveWebContentsChanged(content::WebContents* new_contents) {}
@@ -317,10 +315,6 @@ class Host : public GlicSharingManagerProvider {
   // before showing the panel or returning to Chrome after a background renderer
   // kill).
   void ReloadIfNeeded();
-
-  // Waits for the client load to finish, or runs `callback` immediately if
-  // loading has already succeeded or failed.
-  void WaitForLoad(base::OnceCallback<void(bool failed)> callback);
 
   // Signals the glic WebUI to adjust the zoom level of its hosted webview.
   void Zoom(mojom::ZoomAction zoom_action, ZoomSource source);
@@ -480,7 +474,6 @@ class Host : public GlicSharingManagerProvider {
   //////////////////////////////////////////////////////////////////////////
 
   void WebClientInitialized();
-  void WebClientInitializeFailed();
 
   void SetContextAccessIndicator(bool enabled);
 

@@ -857,38 +857,6 @@ void GlicWebContentsManagerImpl::SetErrorCallback(
   }
 }
 
-void GlicWebContentsManagerImpl::WaitForLoad(
-    base::OnceCallback<void(bool failed)> callback) {
-  const mojom::WebClientState state = web_client_manager_.web_client_state();
-  if (state == mojom::WebClientState::kResponsive ||
-      state == mojom::WebClientState::kUnresponsive) {
-    std::move(callback).Run(/*failed=*/false);
-    return;
-  }
-  if (HasClientLoadFailed()) {
-    std::move(callback).Run(/*failed=*/true);
-    return;
-  }
-  pending_wait_for_load_callbacks_.push_back(std::move(callback));
-}
-
-void GlicWebContentsManagerImpl::ResolvePendingWaitForLoadCallbacks() {
-  if (pending_wait_for_load_callbacks_.empty()) {
-    return;
-  }
-  const mojom::WebClientState state = web_client_manager_.web_client_state();
-  const bool is_ready = state == mojom::WebClientState::kResponsive ||
-                        state == mojom::WebClientState::kUnresponsive;
-  const bool is_failed = HasClientLoadFailed();
-  if (!is_ready && !is_failed) {
-    return;
-  }
-  auto callbacks = std::exchange(pending_wait_for_load_callbacks_, {});
-  for (auto& cb : callbacks) {
-    std::move(cb).Run(is_failed);
-  }
-}
-
 void GlicWebContentsManagerImpl::OnZoomLevelChange() {
   if (host_) {
     host_->instance_metrics().OnZoomLevelChange();
@@ -989,10 +957,6 @@ GlicWebContentsManagerImpl::CalculateDesiredState() const {
   return DisplayState::kShowingOverlay;
 }
 
-bool GlicWebContentsManagerImpl::HasClientLoadFailed() const {
-  return CurrentClientLoadErrorReason().has_value();
-}
-
 std::optional<ClientLoadErrorReason>
 GlicWebContentsManagerImpl::CurrentClientLoadErrorReason() const {
   // Unresponsiveness is deliberately not included: the client is still
@@ -1010,15 +974,15 @@ GlicWebContentsManagerImpl::CurrentClientLoadErrorReason() const {
 }
 
 void GlicWebContentsManagerImpl::UpdateClientLoadFailed() {
-  if (host_) {
-    if (std::optional<ClientLoadErrorReason> reason =
-            CurrentClientLoadErrorReason()) {
-      host_->SetClientLoadFailed(*reason);
-    } else {
-      host_->ClearClientLoadFailed();
-    }
+  if (!host_) {
+    return;
   }
-  ResolvePendingWaitForLoadCallbacks();
+  if (std::optional<ClientLoadErrorReason> reason =
+          CurrentClientLoadErrorReason()) {
+    host_->SetClientLoadFailed(*reason);
+  } else {
+    host_->ClearClientLoadFailed();
+  }
 }
 
 void GlicWebContentsManagerImpl::UpdateDisplayState() {

@@ -4469,6 +4469,10 @@ IN_PROC_BROWSER_TEST_F(GlicInvokeInitFailureBrowserTest,
   tabs::TabInterface* tab = GetTabListInterface()->GetActiveTab();
 
   GlicHistogramTester histogram_tester;
+#if BUILDFLAG(STRUCTURED_METRICS_ENABLED)
+  metrics::structured::TestStructuredMetricsRecorder recorder;
+  recorder.Initialize();
+#endif
   base::test::TestFuture<GlicInvokeError> error_future;
   base::test::TestFuture<GlicInvokeError, std::string> diagnostics_future;
 
@@ -4485,6 +4489,24 @@ IN_PROC_BROWSER_TEST_F(GlicInvokeInitFailureBrowserTest,
                 GlicInvokeError::kClientLoadError,
                 std::string("stage=WAIT_FOR_CLIENT_READY;load_state_at_start="
                             "LOADING;load_error=CLIENT_ERROR")));
+#if BUILDFLAG(STRUCTURED_METRICS_ENABLED)
+  EXPECT_EQ(GetInvokeTerminatedMetric(recorder, "WebClientState"),
+            static_cast<int>(metrics::structured::events::v2::glic::
+                                 GlicWebClientState::CLIENT_ERROR));
+  EXPECT_EQ(
+      GetInvokeTerminatedMetric(recorder, "GuestState"),
+      static_cast<int>(
+          metrics::structured::events::v2::glic::GlicGuestState::LOADING));
+  std::optional<int64_t> invocation_id =
+      GetInvokeStartedMetric(recorder, "InvocationId");
+  ASSERT_TRUE(invocation_id.has_value());
+  EXPECT_EQ(
+      GetSingleEventIntMetric(
+          recorder.GetEvents(),
+          metrics::structured::events::v2::glic::ClientLoadError().event_name(),
+          "InvocationId"),
+      invocation_id);
+#endif
   histogram_tester.ExpectUniqueSample("Glic.InvokeResult2",
                                       GlicInvokeError::kClientLoadError, 1);
   histogram_tester.ExpectUniqueSample("Glic.InvokeResult2.OsButton",

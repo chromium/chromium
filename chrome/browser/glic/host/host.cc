@@ -28,7 +28,6 @@
 #include "chrome/browser/glic/host/glic_web_client_manager.h"
 #include "chrome/browser/glic/host/glic_web_contents_manager.h"
 #include "chrome/browser/glic/host/glic_web_contents_warming_pool.h"
-#include "chrome/browser/glic/public/features.h"
 #include "chrome/browser/glic/public/glic_enabling.h"
 #include "chrome/browser/glic/public/glic_instance_metrics_backwards_compatibility.h"
 #include "chrome/browser/glic/public/glic_provider_switch_notice.h"
@@ -49,15 +48,15 @@
 
 #if BUILDFLAG(ENABLE_PRINTING)
 #include "chrome/browser/printing/print_view_manager_common.h"
-
-#if !BUILDFLAG(IS_ANDROID)
-#include "components/web_modal/web_contents_modal_dialog_manager.h"
-#endif  // !BUILDFLAG(IS_ANDROID)
-
-#if BUILDFLAG(IS_CHROMEOS)
-#include "mojo/public/cpp/bindings/associated_remote.h"
-#endif  // BUILDFLAG(IS_CHROMEOS)
 #endif  // BUILDFLAG(ENABLE_PRINTING)
+
+#if BUILDFLAG(ENABLE_PRINTING) && !BUILDFLAG(IS_ANDROID)
+#include "components/web_modal/web_contents_modal_dialog_manager.h"
+#endif  // BUILDFLAG(ENABLE_PRINTING) && !BUILDFLAG(IS_ANDROID)
+
+#if BUILDFLAG(ENABLE_PRINTING) && BUILDFLAG(IS_CHROMEOS)
+#include "mojo/public/cpp/bindings/associated_remote.h"
+#endif  // BUILDFLAG(ENABLE_PRINTING) && BUILDFLAG(IS_CHROMEOS)
 
 namespace glic {
 
@@ -375,14 +374,6 @@ void Host::ReloadIfNeeded() {
   }
 }
 
-void Host::WaitForLoad(base::OnceCallback<void(bool failed)> callback) {
-  if (!contents_) {
-    std::move(callback).Run(/*failed=*/true);
-    return;
-  }
-  contents_->WaitForLoad(std::move(callback));
-}
-
 void Host::Zoom(mojom::ZoomAction zoom_action, ZoomSource source) {
   if (contents_) {
     contents_->Zoom(zoom_action, source);
@@ -487,12 +478,6 @@ void Host::WebClientInitialized() {
   instance_delegate().skills_manager().UpdateSkillPreviews(std::nullopt);
 
   observers_.Notify(&Observer::WebClientConnected);
-}
-
-void Host::WebClientInitializeFailed() {
-  SetClientLoadFailed(
-      client_load_error_reason_.value_or(ClientLoadErrorReason::kClientError));
-  observers_.Notify(&Observer::WebClientInitializeFailed);
 }
 
 void Host::SetContextAccessIndicator(bool enabled) {
@@ -724,10 +709,7 @@ void Host::UpdateNativeLoadingState() {
 }
 
 bool Host::ComputeIsShowingNativeLoading() const {
-  if (!features::IsGlicNativeLoadingPlaceholderEnabled() || !contents_) {
-    return false;
-  }
-  return contents_->IsShowingNativeLoading();
+  return contents_ && contents_->IsShowingNativeLoading();
 }
 
 void Host::NotifyInstanceActivationChanged(bool is_active) {
