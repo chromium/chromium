@@ -5,7 +5,8 @@
 #ifndef CHROME_SERVICES_SHARING_NEARBY_PLATFORM_WIFI_DIRECT_SERVER_SOCKET_H_
 #define CHROME_SERVICES_SHARING_NEARBY_PLATFORM_WIFI_DIRECT_SERVER_SOCKET_H_
 
-#include "base/synchronization/waitable_event.h"
+#include "base/functional/callback_helpers.h"
+#include "base/memory/weak_ptr.h"
 #include "chromeos/ash/services/nearby/public/mojom/firewall_hole.mojom.h"
 #include "mojo/public/cpp/bindings/shared_remote.h"
 #include "net/socket/tcp_server_socket.h"
@@ -48,16 +49,21 @@ class WifiDirectServerSocket : public api::WifiDirectServerSocket {
  private:
   void DoAccept(net::IPEndPoint* accepted_address,
                 std::unique_ptr<net::StreamSocket>* accepted_socket,
-                bool* did_succeed);
-  void OnAccept(bool* did_succeed, int result);
-  void CloseSocket(base::WaitableEvent* close_waitable_event);
+                bool* did_succeed,
+                base::ScopedClosureRunner on_complete);
+  void OnAccept(bool* did_succeed,
+                base::ScopedClosureRunner on_complete,
+                int result);
+  void CloseSocket(bool* was_open, base::ScopedClosureRunner on_complete);
   void OnFirewallHoleDisconnect();
 
   scoped_refptr<base::SequencedTaskRunner> task_runner_;
   mojo::PlatformHandle handle_;
   mojo::SharedRemote<::sharing::mojom::FirewallHole> firewall_hole_;
-  base::WaitableEvent pending_accept_event_;
   std::unique_ptr<net::TCPServerSocket> tcp_server_socket_;
+  // Only accessed on `task_runner_`.
+  bool is_firewall_hole_disconnected_ = false;
+  base::WeakPtrFactory<WifiDirectServerSocket> weak_ptr_factory_{this};
 };
 
 }  // namespace nearby::chrome
