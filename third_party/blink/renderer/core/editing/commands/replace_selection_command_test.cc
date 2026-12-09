@@ -849,4 +849,405 @@ TEST_F(ReplaceSelectionCommandTest,
   EXPECT_FALSE(target_text->isConnected());
 }
 
+namespace {
+
+class MoveQueriedElementToContainerOnBlurListener final
+    : public NativeEventListener {
+ public:
+  MoveQueriedElementToContainerOnBlurListener(ContainerNode* search_root,
+                                              const AtomicString& selector,
+                                              ContainerNode* destination)
+      : search_root_(search_root),
+        selector_(selector),
+        destination_(destination) {}
+
+  void Invoke(ExecutionContext*, Event*) override {
+    if (invoked_ || !search_root_ || !destination_) {
+      return;
+    }
+    invoked_ = true;
+    if (Element* element = search_root_->QuerySelector(selector_)) {
+      destination_->AppendChild(element);
+    }
+  }
+
+  bool invoked() const { return invoked_; }
+
+  void Trace(Visitor* visitor) const override {
+    visitor->Trace(search_root_);
+    visitor->Trace(destination_);
+    NativeEventListener::Trace(visitor);
+  }
+
+ private:
+  Member<ContainerNode> search_root_;
+  AtomicString selector_;
+  Member<ContainerNode> destination_;
+  bool invoked_ = false;
+};
+
+class RemoveQueriedElementOnBlurListener final : public NativeEventListener {
+ public:
+  RemoveQueriedElementOnBlurListener(ContainerNode* search_root,
+                                     const AtomicString& selector)
+      : search_root_(search_root), selector_(selector) {}
+
+  void Invoke(ExecutionContext*, Event*) override {
+    if (invoked_ || !search_root_) {
+      return;
+    }
+    invoked_ = true;
+    if (Element* element = search_root_->QuerySelector(selector_)) {
+      element->remove();
+    }
+  }
+
+  bool invoked() const { return invoked_; }
+
+  void Trace(Visitor* visitor) const override {
+    visitor->Trace(search_root_);
+    NativeEventListener::Trace(visitor);
+  }
+
+ private:
+  Member<ContainerNode> search_root_;
+  AtomicString selector_;
+  bool invoked_ = false;
+};
+
+class ShutdownDocumentOnBlurListener final : public NativeEventListener {
+ public:
+  explicit ShutdownDocumentOnBlurListener(Document* document)
+      : document_(document) {}
+
+  void Invoke(ExecutionContext*, Event*) override {
+    if (invoked_ || !document_) {
+      return;
+    }
+    invoked_ = true;
+    document_->Shutdown();
+  }
+
+  bool invoked() const { return invoked_; }
+
+  void Trace(Visitor* visitor) const override {
+    visitor->Trace(document_);
+    NativeEventListener::Trace(visitor);
+  }
+
+ private:
+  Member<Document> document_;
+  bool invoked_ = false;
+};
+
+class FocusInsertedAndAttachBlurListener final : public NativeEventListener {
+ public:
+  FocusInsertedAndAttachBlurListener(ContainerNode* editor,
+                                     EventListener* inner_blur_listener)
+      : editor_(editor), inner_blur_listener_(inner_blur_listener) {}
+
+  void Invoke(ExecutionContext*, Event*) override {
+    if (invoked_ || !editor_ || !inner_blur_listener_) {
+      return;
+    }
+    invoked_ = true;
+    if (Element* b = editor_->QuerySelector(AtomicString("b"))) {
+      b->Focus();
+      b->addEventListener(event_type_names::kBlur, inner_blur_listener_, false);
+    }
+  }
+
+  bool invoked() const { return invoked_; }
+
+  void Trace(Visitor* visitor) const override {
+    visitor->Trace(editor_);
+    visitor->Trace(inner_blur_listener_);
+    NativeEventListener::Trace(visitor);
+  }
+
+ private:
+  Member<ContainerNode> editor_;
+  Member<EventListener> inner_blur_listener_;
+  bool invoked_ = false;
+};
+
+}  // namespace
+
+TEST_F(ReplaceSelectionCommandTest,
+       InsertedStyledElementMovedToAnotherDocumentDuringEndBrBlur) {
+  ScopedOmitBlurEventOnElementRemovalForTest omit_blur_on_removal(false);
+  GetPage().GetFocusController().SetActive(true);
+  GetPage().GetFocusController().SetFocused(true);
+  auto other_page = std::make_unique<DummyPageHolder>(gfx::Size(800, 600));
+
+  SetBodyContent(
+      "<div id='editor' contenteditable style='display: inline-block'>"
+      "<br id='br' tabindex='0'></div>");
+  Element* editor = GetElementById("editor");
+  Element* br = GetElementById("br");
+  ASSERT_TRUE(editor);
+  ASSERT_TRUE(br);
+
+  Selection().SetSelection(
+      SelectionInDomTree::Builder().Collapse(Position(editor, 0)).Build(),
+      SetSelectionOptions());
+  br->Focus();
+  ASSERT_EQ(br, GetDocument().FocusedElement());
+
+  DocumentFragment* fragment = GetDocument().createDocumentFragment();
+  fragment->ParseHTML("<abbr id='inserted' style='color: red;'>text</abbr>",
+                      editor, /*registry=*/nullptr);
+
+  auto* listener =
+      MakeGarbageCollected<MoveQueriedElementToContainerOnBlurListener>(
+          editor, AtomicString("abbr"), other_page->GetDocument().body());
+  br->addEventListener(event_type_names::kBlur, listener, false);
+
+  const ReplaceSelectionCommand::CommandOptions options =
+      ReplaceSelectionCommand::kPreventNesting |
+      ReplaceSelectionCommand::kSanitizeFragment;
+  auto& command = *MakeGarbageCollected<ReplaceSelectionCommand>(
+      GetDocument(), fragment, options,
+      EditCommand::PasswordEchoBehavior::kDoNotEcho);
+
+  EXPECT_FALSE(command.Apply());
+  EXPECT_TRUE(listener->invoked());
+  Element* moved =
+      other_page->GetDocument().getElementById(AtomicString("inserted"));
+  ASSERT_TRUE(moved);
+  EXPECT_EQ(&other_page->GetDocument(), &moved->GetDocument());
+}
+
+TEST_F(ReplaceSelectionCommandTest,
+       ReplacementSpanMovedToAnotherDocumentDuringStyleRemovalBlur) {
+  ScopedOmitBlurEventOnElementRemovalForTest omit_blur_on_removal(false);
+  GetPage().GetFocusController().SetActive(true);
+  GetPage().GetFocusController().SetFocused(true);
+  auto other_page = std::make_unique<DummyPageHolder>(gfx::Size(800, 600));
+
+  SetBodyContent(
+      "<div id='editor' contenteditable style='display: inline-block'>"
+      "<br id='br' tabindex='0'></div>");
+  Element* editor = GetElementById("editor");
+  Element* br = GetElementById("br");
+  ASSERT_TRUE(editor);
+  ASSERT_TRUE(br);
+
+  Selection().SetSelection(
+      SelectionInDomTree::Builder().Collapse(Position(editor, 0)).Build(),
+      SetSelectionOptions());
+  br->Focus();
+  ASSERT_EQ(br, GetDocument().FocusedElement());
+
+  DocumentFragment* fragment = GetDocument().createDocumentFragment();
+  fragment->ParseHTML(
+      "<b id='inserted' tabindex='0' style='font-weight: normal; color: red;'>"
+      "text</b>",
+      editor, /*registry=*/nullptr);
+
+  auto* span_blur_listener =
+      MakeGarbageCollected<MoveQueriedElementToContainerOnBlurListener>(
+          editor, AtomicString("span"), other_page->GetDocument().body());
+  auto* br_blur_listener =
+      MakeGarbageCollected<FocusInsertedAndAttachBlurListener>(
+          editor, span_blur_listener);
+  br->addEventListener(event_type_names::kBlur, br_blur_listener, false);
+
+  const ReplaceSelectionCommand::CommandOptions options =
+      ReplaceSelectionCommand::kPreventNesting |
+      ReplaceSelectionCommand::kSanitizeFragment;
+  auto& command = *MakeGarbageCollected<ReplaceSelectionCommand>(
+      GetDocument(), fragment, options,
+      EditCommand::PasswordEchoBehavior::kDoNotEcho);
+
+  EXPECT_FALSE(command.Apply());
+  EXPECT_TRUE(br_blur_listener->invoked());
+  EXPECT_TRUE(span_blur_listener->invoked());
+  Element* moved =
+      other_page->GetDocument().getElementById(AtomicString("inserted"));
+  ASSERT_TRUE(moved);
+  EXPECT_EQ(&other_page->GetDocument(), &moved->GetDocument());
+}
+
+TEST_F(ReplaceSelectionCommandTest,
+       ReplacementSpanRemovedDuringStyleRemovalBlur) {
+  ScopedOmitBlurEventOnElementRemovalForTest omit_blur_on_removal(false);
+  GetPage().GetFocusController().SetActive(true);
+  GetPage().GetFocusController().SetFocused(true);
+
+  SetBodyContent(
+      "<div id='editor' contenteditable style='display: inline-block'>"
+      "<br id='br' tabindex='0'></div>");
+  Element* editor = GetElementById("editor");
+  Element* br = GetElementById("br");
+  ASSERT_TRUE(editor);
+  ASSERT_TRUE(br);
+
+  Selection().SetSelection(
+      SelectionInDomTree::Builder().Collapse(Position(editor, 0)).Build(),
+      SetSelectionOptions());
+  br->Focus();
+  ASSERT_EQ(br, GetDocument().FocusedElement());
+
+  DocumentFragment* fragment = GetDocument().createDocumentFragment();
+  fragment->ParseHTML(
+      "<b id='inserted' tabindex='0' style='font-weight: normal; color: red;'>"
+      "text</b>",
+      editor, /*registry=*/nullptr);
+
+  auto* span_blur_listener =
+      MakeGarbageCollected<RemoveQueriedElementOnBlurListener>(
+          editor, AtomicString("span"));
+  auto* br_blur_listener =
+      MakeGarbageCollected<FocusInsertedAndAttachBlurListener>(
+          editor, span_blur_listener);
+  br->addEventListener(event_type_names::kBlur, br_blur_listener, false);
+
+  const ReplaceSelectionCommand::CommandOptions options =
+      ReplaceSelectionCommand::kPreventNesting |
+      ReplaceSelectionCommand::kSanitizeFragment;
+  auto& command = *MakeGarbageCollected<ReplaceSelectionCommand>(
+      GetDocument(), fragment, options,
+      EditCommand::PasswordEchoBehavior::kDoNotEcho);
+
+  EXPECT_FALSE(command.Apply());
+  EXPECT_TRUE(br_blur_listener->invoked());
+  EXPECT_TRUE(span_blur_listener->invoked());
+  EXPECT_FALSE(editor->QuerySelector(AtomicString("span")));
+}
+
+TEST_F(ReplaceSelectionCommandTest, CommandDocumentShutdownDuringEndBrBlur) {
+  ScopedOmitBlurEventOnElementRemovalForTest omit_blur_on_removal(false);
+  auto target_page = std::make_unique<DummyPageHolder>(gfx::Size(800, 600));
+  Document& target_document = target_page->GetDocument();
+  target_page->GetPage().GetFocusController().SetActive(true);
+  target_page->GetPage().GetFocusController().SetFocused(true);
+
+  target_document.body()->SetInnerHTMLWithoutTrustedTypes(
+      "<div id='editor' contenteditable style='display: inline-block'>"
+      "<br id='br' tabindex='0'></div>");
+  target_document.UpdateStyleAndLayout(DocumentUpdateReason::kTest);
+  Element* editor = target_document.getElementById(AtomicString("editor"));
+  Element* br = target_document.getElementById(AtomicString("br"));
+  ASSERT_TRUE(editor);
+  ASSERT_TRUE(br);
+
+  target_page->GetFrame().Selection().SetSelection(
+      SelectionInDomTree::Builder().Collapse(Position(editor, 0)).Build(),
+      SetSelectionOptions());
+  br->Focus();
+  ASSERT_EQ(br, target_document.FocusedElement());
+
+  DocumentFragment* fragment = target_document.createDocumentFragment();
+  fragment->ParseHTML("<abbr id='inserted' style='color: red;'>text</abbr>",
+                      editor, /*registry=*/nullptr);
+
+  auto* listener =
+      MakeGarbageCollected<ShutdownDocumentOnBlurListener>(&target_document);
+  br->addEventListener(event_type_names::kBlur, listener, false);
+
+  const ReplaceSelectionCommand::CommandOptions options =
+      ReplaceSelectionCommand::kPreventNesting |
+      ReplaceSelectionCommand::kSanitizeFragment;
+  auto& command = *MakeGarbageCollected<ReplaceSelectionCommand>(
+      target_document, fragment, options,
+      EditCommand::PasswordEchoBehavior::kDoNotEcho);
+
+  EXPECT_FALSE(command.Apply());
+  EXPECT_TRUE(listener->invoked());
+  EXPECT_FALSE(target_document.IsActive());
+}
+
+TEST_F(ReplaceSelectionCommandTest,
+       InsertedBlockMovedIntoOtherDocumentParagraphDuringEndBrBlur) {
+  ScopedOmitBlurEventOnElementRemovalForTest omit_blur_on_removal(false);
+  GetPage().GetFocusController().SetActive(true);
+  GetPage().GetFocusController().SetFocused(true);
+  auto other_page = std::make_unique<DummyPageHolder>(gfx::Size(800, 600));
+  Document& other_document = other_page->GetDocument();
+  other_document.body()->SetInnerHTMLWithoutTrustedTypes(
+      "<div contenteditable><p id='dest_p'>before</p></div>");
+  Element* dest_p = other_document.getElementById(AtomicString("dest_p"));
+  ASSERT_TRUE(dest_p);
+
+  SetBodyContent(
+      "<div id='editor' contenteditable style='display: inline-block'>"
+      "<br id='br' tabindex='0'></div>");
+  Element* editor = GetElementById("editor");
+  Element* br = GetElementById("br");
+  ASSERT_TRUE(editor);
+  ASSERT_TRUE(br);
+
+  Selection().SetSelection(
+      SelectionInDomTree::Builder().Collapse(Position(editor, 0)).Build(),
+      SetSelectionOptions());
+  br->Focus();
+  ASSERT_EQ(br, GetDocument().FocusedElement());
+
+  DocumentFragment* fragment = GetDocument().createDocumentFragment();
+  fragment->ParseHTML("<div id='inserted'>text</div>", editor,
+                      /*registry=*/nullptr);
+
+  auto* listener =
+      MakeGarbageCollected<MoveQueriedElementToContainerOnBlurListener>(
+          editor, AtomicString("#inserted"), dest_p);
+  br->addEventListener(event_type_names::kBlur, listener, false);
+
+  const ReplaceSelectionCommand::CommandOptions options =
+      ReplaceSelectionCommand::kPreventNesting |
+      ReplaceSelectionCommand::kSanitizeFragment;
+  auto& command = *MakeGarbageCollected<ReplaceSelectionCommand>(
+      GetDocument(), fragment, options,
+      EditCommand::PasswordEchoBehavior::kDoNotEcho);
+
+  EXPECT_FALSE(command.Apply());
+  EXPECT_TRUE(listener->invoked());
+  Element* moved = other_document.getElementById(AtomicString("inserted"));
+  ASSERT_TRUE(moved);
+  EXPECT_EQ(&other_document, &moved->GetDocument());
+  EXPECT_EQ(dest_p, moved->parentNode());
+}
+
+TEST_F(ReplaceSelectionCommandTest,
+       FirstInsertedNodeRemovedInMultiNodeFragmentDuringEndBrBlur) {
+  ScopedOmitBlurEventOnElementRemovalForTest omit_blur_on_removal(false);
+  GetPage().GetFocusController().SetActive(true);
+  GetPage().GetFocusController().SetFocused(true);
+
+  SetBodyContent(
+      "<div id='editor' contenteditable style='display: inline-block'>"
+      "<br id='br' tabindex='0'></div>");
+  Element* editor = GetElementById("editor");
+  Element* br = GetElementById("br");
+  ASSERT_TRUE(editor);
+  ASSERT_TRUE(br);
+
+  Selection().SetSelection(
+      SelectionInDomTree::Builder().Collapse(Position(editor, 0)).Build(),
+      SetSelectionOptions());
+  br->Focus();
+  ASSERT_EQ(br, GetDocument().FocusedElement());
+
+  DocumentFragment* fragment = GetDocument().createDocumentFragment();
+  fragment->ParseHTML(
+      "<span id='first'>first</span>"
+      "<span id='second' style='color: red;'>second</span>",
+      editor, /*registry=*/nullptr);
+
+  auto* listener = MakeGarbageCollected<RemoveQueriedElementOnBlurListener>(
+      editor, AtomicString("#first"));
+  br->addEventListener(event_type_names::kBlur, listener, false);
+
+  const ReplaceSelectionCommand::CommandOptions options =
+      ReplaceSelectionCommand::kPreventNesting |
+      ReplaceSelectionCommand::kSanitizeFragment;
+  auto& command = *MakeGarbageCollected<ReplaceSelectionCommand>(
+      GetDocument(), fragment, options,
+      EditCommand::PasswordEchoBehavior::kDoNotEcho);
+
+  EXPECT_FALSE(command.Apply());
+  EXPECT_TRUE(listener->invoked());
+  EXPECT_FALSE(GetElementById("first"));
+}
+
 }  // namespace blink
