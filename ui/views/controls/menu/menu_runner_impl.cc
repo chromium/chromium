@@ -7,7 +7,10 @@
 #include <memory>
 #include <utility>
 
+#include "base/check.h"
+#include "base/check_op.h"
 #include "base/memory/ptr_util.h"
+#include "base/memory/raw_ptr.h"
 #include "build/build_config.h"
 #include "ui/accessibility/platform/ax_platform_node_base.h"
 #include "ui/native_theme/native_theme.h"
@@ -72,6 +75,28 @@ MenuRunnerImplInterface* MenuRunnerImplInterface::Create(
 }
 #endif
 
+class MenuRunnerImpl::ScopedDeletionGuard {
+ public:
+  explicit ScopedDeletionGuard(MenuRunnerImpl* runner) : runner_(runner) {
+    CHECK(runner_);
+    ++runner_->stack_depth_;
+  }
+  ScopedDeletionGuard(const ScopedDeletionGuard&) = delete;
+  ScopedDeletionGuard& operator=(const ScopedDeletionGuard&) = delete;
+  ~ScopedDeletionGuard() {
+    MenuRunnerImpl* runner = runner_;
+    runner_ = nullptr;
+    CHECK_GT(runner->stack_depth_, 0);
+    --runner->stack_depth_;
+    if (runner->stack_depth_ == 0) {
+      runner->MaybeDeleteSelf();
+    }
+  }
+
+ private:
+  raw_ptr<MenuRunnerImpl> runner_;
+};
+
 MenuRunnerImpl::MenuRunnerImpl(std::unique_ptr<MenuItemView> menu)
     : menu_(std::move(menu)) {}
 
@@ -80,46 +105,35 @@ bool MenuRunnerImpl::IsRunning() const {
 }
 
 void MenuRunnerImpl::Release() {
+  if (lifetime_state_ != LifetimeState::kActive) {
+    return;
+  }
+  ScopedDeletionGuard guard(this);
+  lifetime_state_ = LifetimeState::kReleased;
+
   // Swap in a different delegate. That way we know the original MenuDelegate
   // won't be notified later on (when it's likely already been deleted).
-  if (!empty_delegate_) {
-    empty_delegate_ = std::make_unique<MenuDelegate>();
-    menu_->set_delegate(empty_delegate_.get());
-    for (MenuItemView* sibling_menu : sibling_menus_) {
-      sibling_menu->set_delegate(empty_delegate_.get());
-    }
+  CHECK(!empty_delegate_);
+  empty_delegate_ = std::make_unique<MenuDelegate>();
+  menu_->set_delegate(empty_delegate_.get());
+  for (MenuItemView* sibling_menu : sibling_menus_) {
+    sibling_menu->set_delegate(empty_delegate_.get());
   }
 
   if (running_) {
-    if (delete_after_run_) {
-      return;  // We already canceled.
-    }
-
     // The menu is currently running, we can't delete it immediately.
-    // Instead cancel the menu, and delete ourselves once the menu is closed.
-    delete_after_run_ = true;
-
-    // Verify that the MenuController is still active. It may have been
-    // destroyed out of order.
+    // Instead cancel the menu, and delete ourselves once the menu is closed
+    // and all active stack frames have unwound.
     if (controller_) {
       // Release is invoked when MenuRunner is destroyed. Assume this is
       // happening because the object referencing the menu has been destroyed
       // and the menu button is no longer valid.
       controller_->Cancel(MenuController::ExitType::kDestroyed);
-      return;
+    } else {
+      // The `MenuController` may have been destroyed out of order.
+      running_ = false;
     }
   }
-
-  if (controller_ && controller_->IsStackActive()) {
-    // Invalidate the menu runner's weakptrs now because the menu runner is
-    // considered deleted at this point.
-    weak_factory_.InvalidateWeakPtrs();
-    // Transfer ownership to controller.
-    controller_->DeferMenuRunnerDestruction(base::WrapUnique(this));
-    return;
-  }
-
-  delete this;
 }
 
 void MenuRunnerImpl::RunMenuAt(
@@ -132,10 +146,15 @@ void MenuRunnerImpl::RunMenuAt(
     gfx::NativeView native_view_for_gestures,
     std::optional<gfx::RoundedCornersF> corners,
     std::optional<std::string> show_menu_host_duration_histogram) {
+  CHECK_EQ(lifetime_state_, LifetimeState::kActive);
+  ScopedDeletionGuard guard(this);
   closing_event_time_ = base::TimeTicks();
   if (running_) {
     if (controller_ && controller_->IsDismissAnimationRunning()) {
       controller_->Cancel(MenuController::ExitType::kAll);
+      if (lifetime_state_ != LifetimeState::kActive || running_) {
+        return;
+      }
     } else {
       // Ignore requests to show the menu while it's already showing.
       // MenuItemView doesn't handle this very well (meaning it crashes).
@@ -170,6 +189,10 @@ void MenuRunnerImpl::RunMenuAt(
     // Drop menus (or menus replacing a fading-out menu) are allowed to create a
     // new MenuController immediately.
     controller = nullptr;
+  }
+
+  if (lifetime_state_ != LifetimeState::kActive || running_) {
+    return;
   }
 
   running_ = true;
@@ -225,6 +248,7 @@ void MenuRunnerImpl::RunMenuAt(
 }
 
 void MenuRunnerImpl::Cancel() {
+  ScopedDeletionGuard guard(this);
   if (running_) {
     controller_->Cancel(MenuController::ExitType::kAll);
   }
@@ -243,6 +267,7 @@ void MenuRunnerImpl::TakeOwnershipOfDelegate(
 void MenuRunnerImpl::OnMenuClosed(NotifyType type,
                                   MenuItemView* menu,
                                   int mouse_event_flags) {
+  ScopedDeletionGuard guard(this);
   base::WeakPtr<Widget> parent_widget;
   if (controller_) {
     closing_event_time_ = controller_->closing_event_time();
@@ -266,23 +291,20 @@ void MenuRunnerImpl::OnMenuClosed(NotifyType type,
   // destroyed.
   menu_->DestroyAllMenuHosts();
 
-  if (delete_after_run_) {
+  if (lifetime_state_ != LifetimeState::kActive) {
     FireFocusAfterMenuClose(parent_widget);
     running_ = false;
-    Release();
     return;
   }
   running_ = false;
   if (menu_->GetDelegate()) {
-    // Executing the command may also delete this.
-    base::WeakPtr<MenuRunnerImpl> ref(weak_factory_.GetWeakPtr());
     if (menu && !for_drop_) {
       // Do not execute the menu that was dragged/dropped.
       menu_->GetDelegate()->ExecuteCommand(menu->GetCommand(),
                                            mouse_event_flags);
     }
-    // Only notify the delegate if it did not delete this.
-    if (ref && type == NOTIFY_DELEGATE) {
+    // Only notify the delegate if it did not release `this`.
+    if (lifetime_state_ == LifetimeState::kActive && type == NOTIFY_DELEGATE) {
       menu_->GetDelegate()->OnMenuClosed(menu);
     }
   }
@@ -296,9 +318,26 @@ void MenuRunnerImpl::SiblingMenuCreated(MenuItemView* menu) {
 }
 
 MenuRunnerImpl::~MenuRunnerImpl() {
+  CHECK_EQ(stack_depth_, 0);
   for (MenuItemView* sibling_menu : sibling_menus_) {
     delete sibling_menu;
   }
+}
+
+void MenuRunnerImpl::MaybeDeleteSelf() {
+  if (lifetime_state_ != LifetimeState::kReleased || running_ ||
+      stack_depth_ > 0) {
+    return;
+  }
+
+  if (controller_ && controller_->IsStackActive()) {
+    lifetime_state_ = LifetimeState::kDeferredToController;
+    // Transfer ownership to controller.
+    controller_->DeferMenuRunnerDestruction(base::WrapUnique(this));
+    return;
+  }
+
+  delete this;
 }
 
 bool MenuRunnerImpl::ShouldShowMnemonics(

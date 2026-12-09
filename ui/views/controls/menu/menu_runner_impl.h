@@ -29,12 +29,6 @@ class MenuController;
 class MenuDelegate;
 class MenuItemView;
 
-namespace test {
-
-class MenuRunnerDestructionTest;
-
-}  // namespace test
-
 namespace internal {
 
 // A menu runner implementation that uses views::MenuItemView to show a menu.
@@ -76,10 +70,29 @@ class VIEWS_EXPORT MenuRunnerImpl : public MenuRunnerImplInterface,
   void SiblingMenuCreated(MenuItemView* menu) override;
 
  private:
-  friend class ::views::test::MenuRunnerDestructionTest;
   friend std::default_delete<MenuRunnerImpl>;
 
+  // RAII helper that tracks active call stack frames on `MenuRunnerImpl` to
+  // defer deletion until all active frames unwind.
+  class ScopedDeletionGuard;
+
+  enum class LifetimeState {
+    // Active and owned by the caller (typically `MenuRunner`).
+    kActive,
+    // `Release()` has been invoked; pending destruction once the menu is no
+    // longer running and all active `MenuRunnerImpl` stack frames unwind.
+    kReleased,
+    // Ownership has been transferred to `MenuController` via
+    // `DeferMenuRunnerDestruction()`.
+    kDeferredToController,
+  };
+
   ~MenuRunnerImpl() override;
+
+  // Destroys `this` (or transfers ownership to `controller_` if its stack is
+  // active) once released, not running, and no `MenuRunnerImpl` stack frames
+  // are active.
+  void MaybeDeleteSelf();
 
   // Returns true if mnemonics should be shown in the menu.
   bool ShouldShowMnemonics(int32_t run_types,
@@ -104,10 +117,11 @@ class VIEWS_EXPORT MenuRunnerImpl : public MenuRunnerImplInterface,
   // Are we in run waiting for it to return?
   bool running_ = false;
 
-  // Set if |running_| and Release() has been invoked.
-  // TODO(crbug.com/516996291): Investigate if this can be removed or simplified
-  // since the nested loop has already been removed.
-  bool delete_after_run_ = false;
+  // Tracks `Release()` / deferred destruction state of `this`.
+  LifetimeState lifetime_state_ = LifetimeState::kActive;
+
+  // Depth of active re-entrant stack frames managed by `ScopedDeletionGuard`.
+  int stack_depth_ = 0;
 
   // Are we running for a drop?
   bool for_drop_ = false;
@@ -120,9 +134,6 @@ class VIEWS_EXPORT MenuRunnerImpl : public MenuRunnerImplInterface,
 
   // The timestamp of the event which closed the menu - or 0.
   base::TimeTicks closing_event_time_;
-
-  // Used to detect deletion of |this| when notifying delegate of success.
-  base::WeakPtrFactory<MenuRunnerImpl> weak_factory_{this};
 };
 
 }  // namespace internal
