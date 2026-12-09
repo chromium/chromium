@@ -167,9 +167,6 @@ class MODULES_EXPORT ServiceWorkerGlobalScope final
   // `popup_capability_grants_` uses pooled FIFO consumption with per-`event_id`
   // revocation on event completion or abort (so finishing one click does not
   // revoke an overlapping click's grant). See crbug.com/542314185.
-  static constexpr base::TimeDelta kPopupCapabilityDelegationLifespan =
-      base::Seconds(5);
-
   void AllowPopupCapabilityDelegation(int event_id);
   void RevokePopupCapabilityDelegation(int event_id);
   bool ConsumePopupCapabilityDelegation();

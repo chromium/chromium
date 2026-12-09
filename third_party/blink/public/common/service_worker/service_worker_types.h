@@ -5,10 +5,18 @@
 #ifndef THIRD_PARTY_BLINK_PUBLIC_COMMON_SERVICE_WORKER_SERVICE_WORKER_TYPES_H_
 #define THIRD_PARTY_BLINK_PUBLIC_COMMON_SERVICE_WORKER_SERVICE_WORKER_TYPES_H_
 
+#include "base/time/time.h"
+
 namespace blink {
 
 // Constants for invalid identifiers.
 static const int kInvalidServiceWorkerProviderId = -1;
+
+// Lifespan of a Service Worker sender-side `notificationclick` grant for
+// `Client#postMessage(..., {delegate: 'popup'})`. Shared between Blink and
+// `ServiceWorkerVersion` so FIFO expiry stays aligned. See crbug.com/542314185.
+inline constexpr base::TimeDelta kPopupCapabilityDelegationLifespan =
+    base::Seconds(5);
 
 }  // namespace blink
 

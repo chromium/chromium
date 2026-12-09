@@ -38,20 +38,26 @@
 #include "content/common/features.h"
 #include "content/common/url_schemes.h"
 #include "content/public/browser/child_process_host.h"
+#include "content/public/browser/render_frame_host.h"
+#include "content/public/browser/web_contents.h"
 #include "content/public/common/content_switches.h"
 #include "content/public/common/origin_util.h"
 #include "content/public/test/back_forward_cache_util.h"
 #include "content/public/test/browser_task_environment.h"
 #include "content/public/test/test_content_browser_client.h"
 #include "content/public/test/test_content_client.h"
+#include "content/public/test/test_renderer_host.h"
 #include "content/public/test/test_utils.h"
+#include "content/public/test/web_contents_tester.h"
 #include "mojo/public/cpp/system/functions.h"
 #include "net/cookies/site_for_cookies.h"
 #include "services/network/public/cpp/is_potentially_trustworthy.h"
 #include "services/network/public/mojom/web_sandbox_flags.mojom-shared.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "third_party/blink/public/common/features_generated.h"
 #include "third_party/blink/public/common/storage_key/storage_key.h"
 #include "third_party/blink/public/common/tokens/tokens.h"
+#include "third_party/blink/public/mojom/messaging/delegated_capability.mojom.h"
 #include "third_party/blink/public/mojom/service_worker/service_worker_ancestor_frame_type.mojom.h"
 #include "third_party/blink/public/mojom/service_worker/service_worker_object.mojom.h"
 #include "third_party/blink/public/mojom/service_worker/service_worker_registration.mojom.h"
@@ -303,9 +309,15 @@ class ServiceWorkerContainerHostTest : public testing::Test {
   }
 
   // Runs Client#postMessage() of the service worker `version`.
-  void PostMessageFromServiceWorker(ServiceWorkerVersion& version,
-                                    const std::string& client_uuid) {
-    version.PostMessageToClient(client_uuid, blink::TransferableMessage());
+  void PostMessageFromServiceWorker(
+      ServiceWorkerVersion& version,
+      const std::string& client_uuid,
+      blink::mojom::DelegatedCapability delegated_capability =
+          blink::mojom::DelegatedCapability::kNone) {
+    blink::TransferableMessage message;
+    message.sender_agent_cluster_id = base::UnguessableToken::Create();
+    message.delegated_capability = delegated_capability;
+    version.PostMessageToClient(client_uuid, std::move(message));
   }
 
   // Whether `version` expects to Uncontrol() the client `client_uuid` after
@@ -651,13 +663,21 @@ class MockServiceWorkerContainer : public blink::mojom::ServiceWorkerContainer {
     was_set_controller_called_ = true;
   }
   void PostMessageToClient(blink::mojom::ServiceWorkerObjectInfoPtr controller,
-                           blink::TransferableMessage message) override {}
+                           blink::TransferableMessage message) override {
+    received_delegated_capabilities_.push_back(message.delegated_capability);
+  }
   void CountFeature(blink::mojom::WebFeature feature) override {}
 
   bool was_set_controller_called() const { return was_set_controller_called_; }
+  const std::vector<blink::mojom::DelegatedCapability>&
+  received_delegated_capabilities() const {
+    return received_delegated_capabilities_;
+  }
 
  private:
   bool was_set_controller_called_ = false;
+  std::vector<blink::mojom::DelegatedCapability>
+      received_delegated_capabilities_;
   mojo::AssociatedReceiver<blink::mojom::ServiceWorkerContainer> receiver_;
 };
 
@@ -2196,6 +2216,321 @@ TEST_F(ServiceWorkerContainerHostTest, HintToUpdateServiceWorkerMultiple) {
   // Pretend the other page also finished for version3.
   version3->DecrementPendingUpdateHintCount();
   ExpectUpdateIsScheduled(version3.get());
+}
+
+class ServiceWorkerContainerHostPopupDelegationTest
+    : public ServiceWorkerContainerHostTest {
+ protected:
+  void TearDown() override {
+    web_contents_.clear();
+    ServiceWorkerContainerHostTest::TearDown();
+  }
+
+  scoped_refptr<ServiceWorkerVersion> StartActivatedVersion(
+      scoped_refptr<ServiceWorkerRegistration> registration,
+      const GURL& script_url,
+      int64_t resource_id) {
+    scoped_refptr<ServiceWorkerVersion> version = CreateNewServiceWorkerVersion(
+        helper_->context()->registry(), registration.get(), script_url,
+        blink::mojom::ScriptType::kClassic);
+    std::vector<storage::mojom::ServiceWorkerResourceRecordPtr> records;
+    records.push_back(WriteToDiskCacheWithIdSync(
+        helper_->context()->GetStorageControl(), version->script_url(),
+        resource_id, /*headers=*/{}, "I'm a body", "I'm a meta data"));
+    version->script_cache_map()->SetResources(records);
+    version->SetMainScriptResponse(
+        EmbeddedWorkerTestHelper::CreateMainScriptResponse());
+    version->set_fetch_handler_type(
+        ServiceWorkerVersion::FetchHandlerType::kNotSkippable);
+
+    std::optional<blink::ServiceWorkerStatusCode> status;
+    base::RunLoop run_loop;
+    helper_->context()->registry().StoreRegistration(
+        registration.get(), version.get(),
+        ReceiveServiceWorkerStatus(&status, run_loop.QuitClosure()));
+    run_loop.Run();
+    EXPECT_EQ(blink::ServiceWorkerStatusCode::kOk, status.value());
+
+    EXPECT_EQ(blink::ServiceWorkerStatusCode::kOk,
+              StartServiceWorker(version.get()));
+    version->SetStatus(ServiceWorkerVersion::ACTIVATED);
+    registration->SetActiveVersion(version);
+    return version;
+  }
+
+  std::pair<CommittedServiceWorkerClient,
+            std::unique_ptr<MockServiceWorkerContainer>>
+  CreateReadyWindowClient(const GURL& document_url) {
+    std::unique_ptr<WebContents> web_contents(
+        WebContentsTester::CreateTestWebContents(helper_->browser_context(),
+                                                 nullptr));
+    CommittedServiceWorkerClient client(
+        CreateServiceWorkerClient(helper_->context(), document_url),
+        web_contents->GetPrimaryMainFrame()->GetGlobalId());
+    web_contents_.push_back(std::move(web_contents));
+    auto container = std::make_unique<MockServiceWorkerContainer>(
+        client.TakeClientReceiver());
+    client.host_remote()->OnExecutionReady();
+    base::RunLoop().RunUntilIdle();
+    return {std::move(client), std::move(container)};
+  }
+
+  std::pair<CommittedServiceWorkerClient,
+            std::unique_ptr<MockServiceWorkerContainer>>
+  CreateReadyDedicatedWorkerClient(const GURL& worker_url) {
+    ScopedServiceWorkerClient worker_client(
+        helper_->context()
+            ->service_worker_client_owner()
+            .CreateServiceWorkerClientForWorker(
+                helper_->mock_render_process_id(),
+                ServiceWorkerClientInfo(blink::DedicatedWorkerToken())));
+    const url::Origin origin = url::Origin::Create(worker_url);
+    worker_client->UpdateUrls(worker_url, origin,
+                              blink::StorageKey::CreateFirstParty(origin));
+    CommittedServiceWorkerClient committed_worker(std::move(worker_client));
+    auto worker_receiver = committed_worker.TakeClientReceiver();
+    worker_receiver.EnableUnassociatedUsage();
+    auto worker_container = std::make_unique<MockServiceWorkerContainer>(
+        std::move(worker_receiver));
+    committed_worker->SetExecutionReady();
+    return {std::move(committed_worker), std::move(worker_container)};
+  }
+
+ private:
+  RenderViewHostTestEnabler rvh_test_enabler_;
+  std::vector<std::unique_ptr<WebContents>> web_contents_;
+};
+
+TEST_F(ServiceWorkerContainerHostPopupDelegationTest,
+       PostMessageToClient_PopupDelegationSingleGrantPerNotificationClick) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndEnableFeature(
+      blink::features::kCapabilityDelegationPopup);
+
+  auto [client, container] =
+      CreateReadyWindowClient(GURL("https://www.example.com/page.html"));
+  scoped_refptr<ServiceWorkerVersion> version =
+      StartActivatedVersion(registration1_, script_url_, /*resource_id=*/10);
+
+  ServiceWorkerRequestId click_request_id = version->StartRequest(
+      ServiceWorkerMetrics::EventType::NOTIFICATION_CLICK, base::DoNothing());
+
+  PostMessageFromServiceWorker(*version, client->client_uuid(),
+                               blink::mojom::DelegatedCapability::kPopup);
+  base::RunLoop().RunUntilIdle();
+  PostMessageFromServiceWorker(*version, client->client_uuid(),
+                               blink::mojom::DelegatedCapability::kPopup);
+  base::RunLoop().RunUntilIdle();
+
+  EXPECT_EQ(container->received_delegated_capabilities(),
+            (std::vector<blink::mojom::DelegatedCapability>{
+                blink::mojom::DelegatedCapability::kPopup,
+                blink::mojom::DelegatedCapability::kNone}));
+
+  version->FinishRequest(click_request_id, /*was_handled=*/true);
+}
+
+TEST_F(
+    ServiceWorkerContainerHostPopupDelegationTest,
+    PostMessageToClient_PopupDelegationStrippedForOtherWindowInteractionEvents) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndEnableFeature(
+      blink::features::kCapabilityDelegationPopup);
+
+  auto [client, container] =
+      CreateReadyWindowClient(GURL("https://www.example.com/page.html"));
+  scoped_refptr<ServiceWorkerVersion> version =
+      StartActivatedVersion(registration1_, script_url_, /*resource_id=*/10);
+
+  ServiceWorkerRequestId payment_request_id = version->StartRequest(
+      ServiceWorkerMetrics::EventType::PAYMENT_REQUEST, base::DoNothing());
+  PostMessageFromServiceWorker(*version, client->client_uuid(),
+                               blink::mojom::DelegatedCapability::kPopup);
+  base::RunLoop().RunUntilIdle();
+  version->FinishRequest(payment_request_id, /*was_handled=*/true);
+
+  ServiceWorkerRequestId bg_fetch_request_id = version->StartRequest(
+      ServiceWorkerMetrics::EventType::BACKGROUND_FETCH_CLICK,
+      base::DoNothing());
+  PostMessageFromServiceWorker(*version, client->client_uuid(),
+                               blink::mojom::DelegatedCapability::kPopup);
+  base::RunLoop().RunUntilIdle();
+  version->FinishRequest(bg_fetch_request_id, /*was_handled=*/true);
+
+  EXPECT_EQ(container->received_delegated_capabilities(),
+            (std::vector<blink::mojom::DelegatedCapability>{
+                blink::mojom::DelegatedCapability::kNone,
+                blink::mojom::DelegatedCapability::kNone}));
+}
+
+TEST_F(ServiceWorkerContainerHostPopupDelegationTest,
+       PostMessageToClient_PopupDelegationNonWindowClientDoesNotConsumeGrant) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndEnableFeature(
+      blink::features::kCapabilityDelegationPopup);
+
+  auto [window_client, window_container] =
+      CreateReadyWindowClient(GURL("https://www.example.com/page.html"));
+  auto [worker_client, worker_container] = CreateReadyDedicatedWorkerClient(
+      GURL("https://www.example.com/worker.js"));
+  scoped_refptr<ServiceWorkerVersion> version =
+      StartActivatedVersion(registration1_, script_url_, /*resource_id=*/10);
+
+  ServiceWorkerRequestId click_request_id = version->StartRequest(
+      ServiceWorkerMetrics::EventType::NOTIFICATION_CLICK, base::DoNothing());
+
+  // Sending kPopup to a non-window client must strip the capability without
+  // consuming the notificationclick's popup delegation allowance.
+  PostMessageFromServiceWorker(*version, worker_client->client_uuid(),
+                               blink::mojom::DelegatedCapability::kPopup);
+  base::RunLoop().RunUntilIdle();
+  PostMessageFromServiceWorker(*version, window_client->client_uuid(),
+                               blink::mojom::DelegatedCapability::kPopup);
+  base::RunLoop().RunUntilIdle();
+
+  EXPECT_EQ(worker_container->received_delegated_capabilities(),
+            (std::vector<blink::mojom::DelegatedCapability>{
+                blink::mojom::DelegatedCapability::kNone}));
+  EXPECT_EQ(window_container->received_delegated_capabilities(),
+            (std::vector<blink::mojom::DelegatedCapability>{
+                blink::mojom::DelegatedCapability::kPopup}));
+
+  version->FinishRequest(click_request_id, /*was_handled=*/true);
+}
+
+TEST_F(ServiceWorkerContainerHostPopupDelegationTest,
+       PostMessageToClient_PopupDelegationMissingRfhDoesNotConsumeGrant) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndEnableFeature(
+      blink::features::kCapabilityDelegationPopup);
+
+  CommittedServiceWorkerClient detached_client =
+      PrepareServiceWorkerContainerHost(
+          GURL("https://www.example.com/detached.html"));
+  auto detached_container = std::make_unique<MockServiceWorkerContainer>(
+      detached_client.TakeClientReceiver());
+  detached_client.host_remote()->OnExecutionReady();
+  base::RunLoop().RunUntilIdle();
+
+  auto [active_client, active_container] =
+      CreateReadyWindowClient(GURL("https://www.example.com/page.html"));
+  scoped_refptr<ServiceWorkerVersion> version =
+      StartActivatedVersion(registration1_, script_url_, /*resource_id=*/10);
+
+  ServiceWorkerRequestId click_request_id = version->StartRequest(
+      ServiceWorkerMetrics::EventType::NOTIFICATION_CLICK, base::DoNothing());
+
+  PostMessageFromServiceWorker(*version, detached_client->client_uuid(),
+                               blink::mojom::DelegatedCapability::kPopup);
+  base::RunLoop().RunUntilIdle();
+  PostMessageFromServiceWorker(*version, active_client->client_uuid(),
+                               blink::mojom::DelegatedCapability::kPopup);
+  base::RunLoop().RunUntilIdle();
+
+  EXPECT_EQ(detached_container->received_delegated_capabilities(),
+            (std::vector<blink::mojom::DelegatedCapability>{
+                blink::mojom::DelegatedCapability::kNone}));
+  EXPECT_EQ(active_container->received_delegated_capabilities(),
+            (std::vector<blink::mojom::DelegatedCapability>{
+                blink::mojom::DelegatedCapability::kPopup}));
+
+  version->FinishRequest(click_request_id, /*was_handled=*/true);
+}
+
+TEST_F(ServiceWorkerContainerHostPopupDelegationTest,
+       PostMessageToClient_PopupDelegationConcurrentNotificationClicks) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndEnableFeature(
+      blink::features::kCapabilityDelegationPopup);
+
+  auto [client, container] =
+      CreateReadyWindowClient(GURL("https://www.example.com/page.html"));
+  scoped_refptr<ServiceWorkerVersion> version =
+      StartActivatedVersion(registration1_, script_url_, /*resource_id=*/10);
+
+  ServiceWorkerRequestId click1_id = version->StartRequest(
+      ServiceWorkerMetrics::EventType::NOTIFICATION_CLICK, base::DoNothing());
+  ServiceWorkerRequestId click2_id = version->StartRequest(
+      ServiceWorkerMetrics::EventType::NOTIFICATION_CLICK, base::DoNothing());
+
+  PostMessageFromServiceWorker(*version, client->client_uuid(),
+                               blink::mojom::DelegatedCapability::kPopup);
+  base::RunLoop().RunUntilIdle();
+  // Completing the earlier click leaves the later click's grant intact (FIFO).
+  version->FinishRequest(click1_id, /*was_handled=*/true);
+  PostMessageFromServiceWorker(*version, client->client_uuid(),
+                               blink::mojom::DelegatedCapability::kPopup);
+  base::RunLoop().RunUntilIdle();
+  PostMessageFromServiceWorker(*version, client->client_uuid(),
+                               blink::mojom::DelegatedCapability::kPopup);
+  base::RunLoop().RunUntilIdle();
+
+  EXPECT_EQ(container->received_delegated_capabilities(),
+            (std::vector<blink::mojom::DelegatedCapability>{
+                blink::mojom::DelegatedCapability::kPopup,
+                blink::mojom::DelegatedCapability::kPopup,
+                blink::mojom::DelegatedCapability::kNone}));
+
+  version->FinishRequest(click2_id, /*was_handled=*/true);
+}
+
+TEST_F(ServiceWorkerContainerHostPopupDelegationTest,
+       PostMessageToClient_PopupDelegationFencedFrameStripped) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndEnableFeature(
+      blink::features::kCapabilityDelegationPopup);
+
+  blink::mojom::ServiceWorkerRegistrationOptions options;
+  options.scope = GURL("https://www.example.com/fenced/");
+  const blink::StorageKey key =
+      blink::StorageKey::CreateFirstParty(url::Origin::Create(options.scope));
+  scoped_refptr<ServiceWorkerRegistration> fenced_registration =
+      CreateNewServiceWorkerRegistration(
+          helper_->context()->registry(), options, key,
+          blink::mojom::AncestorFrameType::kFencedFrame);
+  scoped_refptr<ServiceWorkerVersion> version = StartActivatedVersion(
+      fenced_registration, GURL("https://www.example.com/fenced/sw.js"),
+      /*resource_id=*/20);
+
+  auto [client, container] =
+      CreateReadyWindowClient(GURL("https://www.example.com/page.html"));
+  ServiceWorkerRequestId click_request_id = version->StartRequest(
+      ServiceWorkerMetrics::EventType::NOTIFICATION_CLICK, base::DoNothing());
+
+  PostMessageFromServiceWorker(*version, client->client_uuid(),
+                               blink::mojom::DelegatedCapability::kPopup);
+  base::RunLoop().RunUntilIdle();
+
+  EXPECT_EQ(container->received_delegated_capabilities(),
+            (std::vector<blink::mojom::DelegatedCapability>{
+                blink::mojom::DelegatedCapability::kNone}));
+
+  version->FinishRequest(click_request_id, /*was_handled=*/true);
+}
+
+TEST_F(ServiceWorkerContainerHostPopupDelegationTest,
+       PostMessageToClient_PopupDelegationStrippedWhenFeatureDisabled) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndDisableFeature(
+      blink::features::kCapabilityDelegationPopup);
+
+  auto [client, container] =
+      CreateReadyWindowClient(GURL("https://www.example.com/page.html"));
+  scoped_refptr<ServiceWorkerVersion> version =
+      StartActivatedVersion(registration1_, script_url_, /*resource_id=*/10);
+
+  ServiceWorkerRequestId click_request_id = version->StartRequest(
+      ServiceWorkerMetrics::EventType::NOTIFICATION_CLICK, base::DoNothing());
+
+  PostMessageFromServiceWorker(*version, client->client_uuid(),
+                               blink::mojom::DelegatedCapability::kPopup);
+  base::RunLoop().RunUntilIdle();
+
+  EXPECT_EQ(container->received_delegated_capabilities(),
+            (std::vector<blink::mojom::DelegatedCapability>{
+                blink::mojom::DelegatedCapability::kNone}));
+
+  version->FinishRequest(click_request_id, /*was_handled=*/true);
 }
 
 }  // namespace content

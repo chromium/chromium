@@ -78,6 +78,7 @@
 #include "third_party/blink/public/common/features_generated.h"
 #include "third_party/blink/public/common/origin_trials/trial_token_validator.h"
 #include "third_party/blink/public/common/service_worker/service_worker_type_converters.h"
+#include "third_party/blink/public/common/service_worker/service_worker_types.h"
 #include "third_party/blink/public/common/storage_key/storage_key.h"
 #include "third_party/blink/public/mojom/service_worker/service_worker.mojom.h"
 #include "third_party/blink/public/mojom/service_worker/service_worker_ancestor_frame_type.mojom.h"
@@ -2134,6 +2135,40 @@ bool ServiceWorkerVersion::HasPendingWindowInteractionEvent() {
     iter.Advance();
   }
   return false;
+}
+
+bool ServiceWorkerVersion::ConsumePendingNotificationClickForPopupDelegation() {
+  if (ancestor_frame_type_ == blink::mojom::AncestorFrameType::kFencedFrame) {
+    return false;
+  }
+  // Stamped at StartRequest() (before dispatch IPC), so matching Blink's exact
+  // 5s lifespan fails closed if a grant crosses 5s in transit while avoiding
+  // browser consumption of a click Blink already skipped as expired.
+  const base::TimeTicks now = tick_clock_->NowTicks();
+  InflightRequest* earliest_request = nullptr;
+  ServiceWorkerRequestId earliest_key;
+  InflightRequestMap::iterator iter(&inflight_requests_);
+  while (!iter.IsAtEnd()) {
+    InflightRequest* request = iter.GetCurrentValue();
+    ServiceWorkerRequestId key = iter.GetCurrentKey();
+    if (request->event_type ==
+            ServiceWorkerMetrics::EventType::NOTIFICATION_CLICK &&
+        !request->popup_delegated &&
+        now - request->start_time_ticks <=
+            blink::kPopupCapabilityDelegationLifespan &&
+        (!earliest_request ||
+         std::tie(request->start_time_ticks, key) <
+             std::tie(earliest_request->start_time_ticks, earliest_key))) {
+      earliest_request = request;
+      earliest_key = key;
+    }
+    iter.Advance();
+  }
+  if (!earliest_request) {
+    return false;
+  }
+  earliest_request->popup_delegated = true;
+  return true;
 }
 
 void ServiceWorkerVersion::DidShowPaymentHandlerWindow(

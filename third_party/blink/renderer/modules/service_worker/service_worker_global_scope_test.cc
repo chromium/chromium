@@ -21,6 +21,7 @@
 #include "net/base/net_errors.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/blink/public/common/features.h"
+#include "third_party/blink/public/common/service_worker/service_worker_types.h"
 #include "third_party/blink/public/common/tokens/tokens.h"
 #include "third_party/blink/public/mojom/fetch/fetch_api_response.mojom-blink.h"
 #include "third_party/blink/public/mojom/service_worker/dispatch_fetch_event_params.mojom-blink.h"
@@ -767,8 +768,7 @@ TEST_F(ServiceWorkerGlobalScopeGCTest,
 
 TEST_F(ServiceWorkerGlobalScopeTest,
        PopupCapabilityDelegationLifespanAndRevocation) {
-  static_assert(ServiceWorkerGlobalScope::kPopupCapabilityDelegationLifespan ==
-                base::Seconds(5));
+  static_assert(kPopupCapabilityDelegationLifespan == base::Seconds(5));
 
   const KURL script_url("http://fake.url/");
   worker_thread_->Start(GlobalScopeCreationParams::CreateForWorkerForTesting(

@@ -833,9 +833,10 @@ class CONTENT_EXPORT ServiceWorkerVersion
   // Timeout for a request to be handled.
   static constexpr base::TimeDelta kRequestTimeout = base::Minutes(5);
 
-  // Checks if there is an active and pending event that allows the worker to
-  // open a new window or focus an existing one.
-  bool HasPendingWindowInteractionEvent();
+  // Consumes the earliest pending `NOTIFICATION_CLICK` in-flight request within
+  // `blink::kPopupCapabilityDelegationLifespan` to allow a single `kPopup`
+  // capability delegation, if available and not from a fenced frame.
+  bool ConsumePendingNotificationClickForPopupDelegation();
 
   base::WeakPtr<ServiceWorkerVersion> GetWeakPtr();
 
@@ -1005,6 +1006,9 @@ class CONTENT_EXPORT ServiceWorkerVersion
     // When true, FinishRequestWithFetchCount() will check for a stale
     // registration and schedule a soft update (spec step 8).
     bool soft_update_on_completion = false;
+    // True if this NOTIFICATION_CLICK request has already delegated the
+    // `kPopup` capability via `Client#postMessage({delegate: 'popup'})`.
+    bool popup_delegated = false;
     // Points to this request's entry in `request_timeouts_` when
     // `features::kServiceWorkerInlineRequestTimeouts` is disabled.
     // TODO(crbug.com/499449324): Remove once the kill switch is removed.
@@ -1211,6 +1215,10 @@ class CONTENT_EXPORT ServiceWorkerVersion
   void GetClientOnExecutionReady(const std::string& client_uuid,
                                  GetClientCallback callback,
                                  bool success);
+
+  // Checks if there is an active and pending event that allows the worker to
+  // open a new window or focus an existing one.
+  bool HasPendingWindowInteractionEvent();
 
   // Checks if there is an active and pending PAYMENT_REQUEST event
   // for the current service worker version.

@@ -487,16 +487,24 @@ void ServiceWorkerContainerHostForClient::PostMessageToClient(
 
   if (message.delegated_capability ==
       blink::mojom::DelegatedCapability::kPopup) {
+    bool delegated = false;
     if (base::FeatureList::IsEnabled(
             blink::features::kCapabilityDelegationPopup) &&
-        version.HasPendingWindowInteractionEvent() &&
         service_worker_client().IsContainerForWindowClient()) {
-      GlobalRenderFrameHostId rfh_id =
-          service_worker_client().GetRenderFrameHostId();
-      if (auto* rfh = RenderFrameHostImpl::FromID(rfh_id)) {
+      // Require an active `RenderFrameHost` before consuming the grant so we do
+      // not burn a grant or forward `kPopup` when the target frame is gone (due
+      // to Mojo ordering) or inactive (prerendering, pending deletion, or
+      // BFCached), where `AllowPopupThroughCapabilityDelegation()` cannot grant
+      // activation.
+      auto* rfh = RenderFrameHostImpl::FromID(
+          service_worker_client().GetRenderFrameHostId());
+      if (rfh && rfh->IsActive() && !rfh->IsNestedWithinFencedFrame() &&
+          version.ConsumePendingNotificationClickForPopupDelegation()) {
         rfh->AllowPopupThroughCapabilityDelegation();
+        delegated = true;
       }
-    } else {
+    }
+    if (!delegated) {
       message.delegated_capability = blink::mojom::DelegatedCapability::kNone;
     }
   } else if (message.delegated_capability !=

@@ -72,6 +72,7 @@
 #include "third_party/blink/public/common/features_generated.h"
 #include "third_party/blink/public/common/service_worker/embedded_worker_status.h"
 #include "third_party/blink/public/common/service_worker/service_worker_router_rule.h"
+#include "third_party/blink/public/common/service_worker/service_worker_types.h"
 #include "third_party/blink/public/common/storage_key/storage_key.h"
 #include "third_party/blink/public/common/tokens/tokens.h"
 #include "third_party/blink/public/mojom/service_worker/service_worker.mojom.h"
@@ -3157,6 +3158,22 @@ TEST_P(ServiceWorkerVersionFencedFrameTest, OpenNewTab_Rejected) {
             bad_message_observer.WaitForBadMessage());
 }
 
+// Verifies that ConsumePendingNotificationClickForPopupDelegation() returns
+// false for a service worker registered in a fenced frame even with a pending
+// NOTIFICATION_CLICK event.
+TEST_P(ServiceWorkerVersionFencedFrameTest,
+       ConsumePendingNotificationClickForPopupDelegation_Rejected) {
+  ASSERT_EQ(blink::ServiceWorkerStatusCode::kOk,
+            StartServiceWorker(version_.get()));
+  version_->SetStatus(ServiceWorkerVersion::ACTIVATED);
+
+  ServiceWorkerRequestId request_id = version_->StartRequest(
+      ServiceWorkerMetrics::EventType::NOTIFICATION_CLICK, base::DoNothing());
+  EXPECT_FALSE(version_->ConsumePendingNotificationClickForPopupDelegation());
+
+  version_->FinishRequest(request_id, /*was_handled=*/true);
+}
+
 // Verifies that OpenPaymentHandlerWindow() rejects calls for a service worker
 // registered in a fenced frame and reports a bad message.
 TEST_P(ServiceWorkerVersionFencedFrameTest, OpenPaymentHandlerWindow_Rejected) {
@@ -3236,6 +3253,38 @@ TEST_P(ServiceWorkerVersionTest, OpenNewTab_WithPendingNotificationClickEvent) {
 
   // Clean up the pending request.
   version_->FinishRequest(request_id, /*was_handled=*/true);
+}
+
+TEST_P(ServiceWorkerVersionTest,
+       ConsumePendingNotificationClickForPopupDelegation_EnforcesLifespan) {
+  SetupTestTickClock();
+  tick_clock_.SetNowTicks(base::TimeTicks::Now());
+  ASSERT_EQ(blink::ServiceWorkerStatusCode::kOk,
+            StartServiceWorker(version_.get()));
+  version_->SetStatus(ServiceWorkerVersion::ACTIVATED);
+
+  // Exactly at the lifespan boundary, consumption succeeds once.
+  ServiceWorkerRequestId boundary_id = version_->StartRequest(
+      ServiceWorkerMetrics::EventType::NOTIFICATION_CLICK, base::DoNothing());
+  tick_clock_.Advance(blink::kPopupCapabilityDelegationLifespan);
+  EXPECT_TRUE(version_->ConsumePendingNotificationClickForPopupDelegation());
+  EXPECT_FALSE(version_->ConsumePendingNotificationClickForPopupDelegation());
+  version_->FinishRequest(boundary_id, /*was_handled=*/true);
+
+  // Past the lifespan boundary, FIFO skips the expired click and consumes the
+  // fresher concurrent click; once the fresh click finishes, the expired click
+  // remains ineligible.
+  ServiceWorkerRequestId expired_id = version_->StartRequest(
+      ServiceWorkerMetrics::EventType::NOTIFICATION_CLICK, base::DoNothing());
+  tick_clock_.Advance(blink::kPopupCapabilityDelegationLifespan);
+  ServiceWorkerRequestId fresh_id = version_->StartRequest(
+      ServiceWorkerMetrics::EventType::NOTIFICATION_CLICK, base::DoNothing());
+  tick_clock_.Advance(base::Milliseconds(1));
+  EXPECT_TRUE(version_->ConsumePendingNotificationClickForPopupDelegation());
+  EXPECT_FALSE(version_->ConsumePendingNotificationClickForPopupDelegation());
+  version_->FinishRequest(fresh_id, /*was_handled=*/true);
+  EXPECT_FALSE(version_->ConsumePendingNotificationClickForPopupDelegation());
+  version_->FinishRequest(expired_id, /*was_handled=*/true);
 }
 
 // Verifies that OpenNewTab() accepts calls for a service worker that has a
