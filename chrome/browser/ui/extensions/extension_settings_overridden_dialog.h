@@ -28,21 +28,12 @@ namespace image_fetcher {
 class ImageFetcher;
 }  // namespace image_fetcher
 
-namespace user_prefs {
-class PrefRegistrySyncable;
-}  // namespace user_prefs
-
 // The controller for a settings overridden dialog that manages settings
 // overridden by an extension. The user has the option to acknowledge or
 // disable the extension.
 class ExtensionSettingsOverriddenDialog
     : public SettingsOverriddenDialogController {
  public:
-  // Preference key to store the timestamp when the simple override enforcement
-  // began. Used to grandfather in existing installations.
-  static constexpr char kSimpleOverrideBeginConfirmationTimestamp[] =
-      "extensions.simple_override_begin_confirmation_timestamp";
-
   struct Params {
     // Chromium style requires an explicit ctor - which means we need more than
     // one : (
@@ -84,12 +75,6 @@ class ExtensionSettingsOverriddenDialog
   ExtensionSettingsOverriddenDialog& operator=(
       const ExtensionSettingsOverriddenDialog&) = delete;
   ~ExtensionSettingsOverriddenDialog() override;
-
-  static void RegisterProfilePrefs(user_prefs::PrefRegistrySyncable* registry);
-
-  // Records the enforcement start timestamp on profile startup when the
-  // unconditional dialog feature is enabled, or clears it when disabled.
-  static void InitializeSimpleOverrideConfirmationTimestamp(Profile& profile);
 
   // Returns true if the extension with the given `id` has already been
   // acknowledged.

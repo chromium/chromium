@@ -261,7 +261,7 @@
 #include "chrome/browser/extensions/extension_util.h"
 #include "chrome/browser/extensions/low_trust_policy_install_block_manager.h"
 #include "chrome/browser/extensions/preinstalled_extensions.h"
-#include "chrome/browser/ui/extensions/extension_settings_overridden_dialog.h"
+#include "chrome/browser/extensions/simple_override_confirmation.h"
 #include "chrome/browser/ui/extensions/settings_api_bubble_helpers.h"
 #include "chrome/browser/ui/webui/extensions/extensions_ui_prefs.h"
 #include "extensions/browser/api/runtime/runtime_api.h"
@@ -1281,6 +1281,12 @@ constexpr char kPrintingOAuth2AuthorizationServers[] =
     "printing.oauth2_authorization_servers";
 #endif  // BUILDFLAG(IS_CHROMEOS)
 
+#if BUILDFLAG(ENABLE_EXTENSIONS_CORE)
+// Deprecated 12/2026.
+constexpr char kSimpleOverrideBeginConfirmationTimestampV1[] =
+    "extensions.simple_override_begin_confirmation_timestamp";
+#endif  // BUILDFLAG(ENABLE_EXTENSIONS_CORE)
+
 // Deprecated 12/2026.
 constexpr char kPersonalContextAtMemoryNoticeShouldBeShown[] =
     "autofill.personal_context.at_memory_notice_should_be_shown";
@@ -1878,6 +1884,12 @@ void RegisterProfilePrefsForMigration(
   registry->RegisterIntegerPref(kContextualCueingUcbContextualSearchDismissals,
                                 0);
 
+#if BUILDFLAG(ENABLE_EXTENSIONS_CORE)
+  // Deprecated 12/2026.
+  registry->RegisterTimePref(kSimpleOverrideBeginConfirmationTimestampV1,
+                             base::Time());
+#endif  // BUILDFLAG(ENABLE_EXTENSIONS_CORE)
+
   // Deprecated 12/2026.
   registry->RegisterBooleanPref(kPersonalContextAtMemoryNoticeShouldBeShown,
                                 true);
@@ -2403,6 +2415,7 @@ void RegisterProfilePrefs(user_prefs::PrefRegistrySyncable* registry,
   extensions::RuntimeAPI::RegisterPrefs(registry);
   extensions::CommandService::RegisterProfilePrefs(registry);
   extensions::util::RegisterProfilePrefs(registry);
+  extensions::simple_override_confirmation::RegisterProfilePrefs(registry);
   extensions_ui_prefs::RegisterProfilePrefs(registry);
   ExtensionUrlOverrides::RegisterProfilePrefs(registry);
   update_client::RegisterProfilePrefs(registry);
@@ -2414,7 +2427,6 @@ void RegisterProfilePrefs(user_prefs::PrefRegistrySyncable* registry,
   // were nested in either a class or separate namespace with a simple
   // Register[Profile]Prefs() name.
   extensions::RegisterSettingsOverriddenUiPrefs(registry);
-  ExtensionSettingsOverriddenDialog::RegisterProfilePrefs(registry);
 
 #endif  // BUILDFLAG(ENABLE_EXTENSIONS_CORE)
 
@@ -3457,6 +3469,11 @@ void MigrateObsoleteProfilePrefs(PrefService* profile_prefs,
 
   // Added 12/2026.
   contextual_cueing::prefs::MigrateObsoleteProfilePrefs(profile_prefs);
+
+#if BUILDFLAG(ENABLE_EXTENSIONS_CORE)
+  // Added 12/2026.
+  profile_prefs->ClearPref(kSimpleOverrideBeginConfirmationTimestampV1);
+#endif  // BUILDFLAG(ENABLE_EXTENSIONS_CORE)
 
   // Added 12/2026.
   profile_prefs->ClearPref(kPersonalContextAtMemoryNoticeShouldBeShown);

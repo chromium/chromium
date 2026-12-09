@@ -12,6 +12,7 @@
 #include "base/time/time.h"
 #include "chrome/browser/extensions/extension_service.h"
 #include "chrome/browser/extensions/extension_service_test_base.h"
+#include "chrome/browser/extensions/simple_override_confirmation.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/ui/extensions/search_override_stack.h"
 #include "components/prefs/pref_service.h"
@@ -33,8 +34,8 @@ namespace {
 using DialogResult = SettingsOverriddenDialogController::DialogResult;
 using extensions_features::kSearchEngineUnconditionalDialog;
 
-constexpr auto& kConfirmationTimestampPref = ExtensionSettingsOverriddenDialog::
-    kSimpleOverrideBeginConfirmationTimestamp;
+constexpr auto& kConfirmationTimestampPref =
+    extensions::simple_override_confirmation::kBeginConfirmationTimestampPref;
 
 constexpr char kTestAcknowledgedPreference[] = "TestPreference";
 constexpr char kTestDialogResultHistogramName[] = "TestHistogramName";

@@ -15,6 +15,7 @@
 #include "base/supports_user_data.h"
 #include "base/time/time.h"
 #include "base/types/to_address.h"
+#include "chrome/browser/extensions/simple_override_confirmation.h"
 #include "chrome/browser/image_fetcher/image_fetcher_service_factory.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/profiles/profile_key.h"  // IWYU pragma: keep
@@ -26,7 +27,6 @@
 #include "chrome/common/channel_info.h"
 #include "chrome/common/chrome_features.h"
 #include "components/image_fetcher/core/image_fetcher_service.h"
-#include "components/pref_registry/pref_registry_syncable.h"
 #include "components/prefs/pref_service.h"
 #include "components/version_info/channel.h"
 #include "components/version_info/version_info.h"
@@ -98,8 +98,8 @@ bool ShouldShowForSimpleOverrideExtension(
   // sessions evaluate grandfathering against the same persisted timestamps.
   Profile* original_profile = profile.GetOriginalProfile();
   const base::Time enforcement_time = original_profile->GetPrefs()->GetTime(
-      ExtensionSettingsOverriddenDialog::
-          kSimpleOverrideBeginConfirmationTimestamp);
+      extensions::simple_override_confirmation::
+          kBeginConfirmationTimestampPref);
   if (enforcement_time.is_null()) {
     return false;
   }
@@ -138,32 +138,6 @@ ExtensionSettingsOverriddenDialog::ExtensionSettingsOverriddenDialog(
 
 ExtensionSettingsOverriddenDialog::~ExtensionSettingsOverriddenDialog() =
     default;
-
-// static
-void ExtensionSettingsOverriddenDialog::RegisterProfilePrefs(
-    user_prefs::PrefRegistrySyncable* registry) {
-  registry->RegisterTimePref(kSimpleOverrideBeginConfirmationTimestamp,
-                             base::Time());
-}
-
-// static
-void ExtensionSettingsOverriddenDialog::
-    InitializeSimpleOverrideConfirmationTimestamp(Profile& profile) {
-  CHECK(!profile.IsOffTheRecord());
-  PrefService* prefs = profile.GetPrefs();
-  if (!base::FeatureList::IsEnabled(
-          extensions_features::kSearchEngineUnconditionalDialog)) {
-    // Clear the timestamp while disabled so a future re-enable starts a fresh
-    // enforcement window and grandfathers extensions installed in the interim.
-    prefs->ClearPref(kSimpleOverrideBeginConfirmationTimestamp);
-    return;
-  }
-
-  if (prefs->GetTime(kSimpleOverrideBeginConfirmationTimestamp).is_null()) {
-    prefs->SetTime(kSimpleOverrideBeginConfirmationTimestamp,
-                   base::Time::Now());
-  }
-}
 
 // static
 bool ExtensionSettingsOverriddenDialog::HasAcknowledgedExtension(

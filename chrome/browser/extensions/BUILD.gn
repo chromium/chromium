@@ -458,6 +458,8 @@ source_set("extensions") {
     "shared_module_service_factory.h",
     "side_panel_helper.cc",
     "side_panel_helper.h",
+    "simple_override_confirmation.cc",
+    "simple_override_confirmation.h",
     "standard_management_policy_provider.cc",
     "standard_management_policy_provider.h",
     "startup_helper.cc",

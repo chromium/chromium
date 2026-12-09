@@ -56,6 +56,7 @@
 #include "chrome/browser/extensions/installed_loader.h"
 #include "chrome/browser/extensions/omaha_attributes_handler.h"
 #include "chrome/browser/extensions/profile_util.h"
+#include "chrome/browser/extensions/simple_override_confirmation.h"
 #include "chrome/browser/extensions/sync/extension_sync_service.h"
 #include "chrome/browser/extensions/updater/chrome_extension_downloader_factory.h"
 #include "chrome/browser/extensions/updater/extension_updater.h"
@@ -64,7 +65,6 @@
 #include "chrome/browser/policy/cloud/extension_install_policy_service_factory.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/profiles/profile_manager.h"
-#include "chrome/browser/ui/extensions/extension_settings_overridden_dialog.h"
 #include "chrome/browser/ui/webui/extensions/extension_icon_source.h"
 #include "chrome/common/buildflags.h"
 #include "chrome/common/chrome_switches.h"
@@ -365,8 +365,7 @@ void ExtensionService::Init() {
 
   // Initialize or clear the confirmation enforcement timestamp before any
   // startup extension installations run.
-  ExtensionSettingsOverriddenDialog::
-      InitializeSimpleOverrideConfirmationTimestamp(*profile_);
+  simple_override_confirmation::InitializeTimestamp(*profile_);
 
   component_loader_->LoadAll();
   bool load_saved_extensions = true;
