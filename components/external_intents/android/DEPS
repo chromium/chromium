@@ -4,6 +4,7 @@ include_rules = [
   "+components/navigation_interception",
   "+components/url_formatter",
   "+components/webapk/android/libs/client",
+  "+components/webapk/android/libs/common",
   "+content/public/browser",
 
   "-content/public/android/java",

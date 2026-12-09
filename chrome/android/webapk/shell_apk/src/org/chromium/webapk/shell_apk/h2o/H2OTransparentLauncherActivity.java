@@ -66,9 +66,11 @@ public class H2OTransparentLauncherActivity extends TransparentLauncherActivity 
         // if the wrong component is enabled) to handle the case where both components are enabled.
         ComponentName relaunchComponent = null;
         if (shouldLaunchSplash) {
-            // Relaunch if H2OOpaqueMainActivity is disabled.
-            if (!H2OOpaqueMainActivity.checkComponentEnabled(
-                    appContext, params.isNewStyleWebApk())) {
+            // Relaunch if H2OOpaqueMainActivity is disabled, except for share intents which go
+            // directly to SplashActivity to preserve share metadata and URI read grants.
+            if (params.getSelectedShareTargetActivityClassName() == null
+                    && !H2OOpaqueMainActivity.checkComponentEnabled(
+                            appContext, params.isNewStyleWebApk())) {
                 relaunchComponent = new ComponentName(appContext, H2OMainActivity.class);
             }
         } else {

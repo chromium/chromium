@@ -87,7 +87,8 @@ found in the LICENSE file.
         <activity android:name="org.chromium.webapk.shell_apk.h2o.SplashActivity"
                   android:theme="@style/SplashTheme"
                   android:screenOrientation="{{{android_orientation}}}"
-                  android:launchMode="singleTask">
+                  android:launchMode="singleTask"
+                  android:exported="false">
         </activity>
         <provider android:name="org.chromium.webapk.shell_apk.h2o.SplashContentProvider"
                   android:authorities="{{manifest_package}}.SplashContentProvider"

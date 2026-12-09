@@ -272,8 +272,13 @@ public class ChromeLauncherActivity extends Activity {
         return true;
     }
 
+    // Browser links (CATEGORY_BROWSABLE) do not carry EXTRA_WEBAPK_PACKAGE_NAME and continue
+    // through normal dispatch. Bound WebAPKs target WebappLauncherActivity directly; unbound
+    // WebAPKs set CATEGORY_BROWSABLE only on getSelector(), which hasCategory() does not inspect.
     private static boolean isWebApkIntent(Intent intent) {
-        return intent != null && intent.hasExtra(WebApkConstants.EXTRA_WEBAPK_PACKAGE_NAME);
+        return intent != null
+                && !intent.hasCategory(Intent.CATEGORY_BROWSABLE)
+                && intent.hasExtra(WebApkConstants.EXTRA_WEBAPK_PACKAGE_NAME);
     }
 
     private boolean launchWebApk(Intent intent) {

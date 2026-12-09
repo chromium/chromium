@@ -276,6 +276,123 @@ public final class LaunchTest {
                 shareActivityClassName,
                 browserLaunchIntent.getStringExtra(
                         WebApkConstants.EXTRA_WEBAPK_SELECTED_SHARE_TARGET_ACTIVITY_CLASS_NAME));
+
+        launchedIntents =
+                launchAndCheckBrowserLaunched(
+                        /* opaqueMainActivityInitiallyEnabled= */ false,
+                        launchIntent,
+                        H2OTransparentLauncherActivity.class);
+        Assert.assertEquals(2, launchedIntents.size());
+        assertIntentComponentClassNameEquals(SplashActivity.class, launchedIntents.get(0));
+        browserLaunchIntent = launchedIntents.get(1);
+        Assert.assertEquals(
+                shareActivityClassName,
+                browserLaunchIntent.getStringExtra(
+                        WebApkConstants.EXTRA_WEBAPK_SELECTED_SHARE_TARGET_ACTIVITY_CLASS_NAME));
+        assertOnlyEnabledMainIntentHandler(H2OMainActivity.class);
+    }
+
+    /**
+     * Tests that an ACTION_VIEW intent carrying
+     * EXTRA_WEBAPK_SELECTED_SHARE_TARGET_ACTIVITY_CLASS_NAME is treated as a standard deep link and
+     * clears the extra before forwarding to SplashActivity and the host browser.
+     */
+    @Test
+    public void testViewIntentIgnoresShareTargetExtra() {
+        final String shareActivityClassName = registerWebApkWithShareTarget();
+        final String deepLinkUrl = "https://pwa.rocks/deep.html";
+        final Uri sharedUri = Uri.parse("content://com.example.provider/shared.jpg");
+
+        Intent launchIntent = new Intent(Intent.ACTION_VIEW, Uri.parse(deepLinkUrl));
+        launchIntent.setPackage(sWebApkPackageName);
+        launchIntent.putExtra(
+                WebApkConstants.EXTRA_WEBAPK_SELECTED_SHARE_TARGET_ACTIVITY_CLASS_NAME,
+                shareActivityClassName);
+        launchIntent.putExtra(Intent.EXTRA_SUBJECT, "sample_title");
+        launchIntent.putExtra(Intent.EXTRA_TEXT, "sample_text");
+        launchIntent.putExtra(Intent.EXTRA_STREAM, sharedUri);
+
+        for (boolean opaqueMainActivityInitiallyEnabled : new boolean[] {false, true}) {
+            ArrayList<Intent> launchedIntents =
+                    launchAndCheckBrowserLaunched(
+                            opaqueMainActivityInitiallyEnabled,
+                            launchIntent,
+                            H2OTransparentLauncherActivity.class);
+            Assert.assertTrue(launchedIntents.size() > 1);
+            for (Intent launched : launchedIntents) {
+                assertFalse(
+                        launched.hasExtra(
+                                WebApkConstants
+                                        .EXTRA_WEBAPK_SELECTED_SHARE_TARGET_ACTIVITY_CLASS_NAME));
+            }
+
+            Intent splashIntent = launchedIntents.get(launchedIntents.size() - 2);
+            assertIntentComponentClassNameEquals(SplashActivity.class, splashIntent);
+            Assert.assertNull(splashIntent.getClipData());
+            assertFalse((splashIntent.getFlags() & Intent.FLAG_GRANT_READ_URI_PERMISSION) != 0);
+
+            Intent browserLaunchIntent = launchedIntents.get(launchedIntents.size() - 1);
+            assertIntentIsForBrowserLaunchWithViewAction(browserLaunchIntent, deepLinkUrl);
+            Assert.assertEquals(
+                    WebApkConstants.ShortcutSource.EXTERNAL_INTENT,
+                    browserLaunchIntent.getIntExtra(
+                            WebApkConstants.EXTRA_SOURCE, WebApkConstants.ShortcutSource.UNKNOWN));
+        }
+    }
+
+    /**
+     * Tests that an ACTION_MAIN intent carrying
+     * EXTRA_WEBAPK_SELECTED_SHARE_TARGET_ACTIVITY_CLASS_NAME is treated as a standard main launch
+     * and clears the extra before forwarding to SplashActivity and the host browser.
+     */
+    @Test
+    public void testMainIntentIgnoresShareTargetExtra() {
+        final String shareActivityClassName = registerWebApkWithShareTarget();
+
+        Intent launchIntent = new Intent(Intent.ACTION_MAIN);
+        launchIntent.setPackage(sWebApkPackageName);
+        launchIntent.putExtra(
+                WebApkConstants.EXTRA_WEBAPK_SELECTED_SHARE_TARGET_ACTIVITY_CLASS_NAME,
+                shareActivityClassName);
+        launchIntent.putExtra(Intent.EXTRA_TEXT, "sample_text");
+
+        ArrayList<Intent> launchedIntents =
+                launchAndCheckBrowserLaunched(
+                        /* opaqueMainActivityInitiallyEnabled= */ false,
+                        launchIntent,
+                        H2OMainActivity.class);
+        Assert.assertTrue(launchedIntents.size() > 1);
+        for (Intent launched : launchedIntents) {
+            assertFalse(
+                    launched.hasExtra(
+                            WebApkConstants
+                                    .EXTRA_WEBAPK_SELECTED_SHARE_TARGET_ACTIVITY_CLASS_NAME));
+        }
+        Intent browserLaunchIntent = launchedIntents.get(launchedIntents.size() - 1);
+        assertIntentIsForBrowserLaunchWithViewAction(browserLaunchIntent, DEFAULT_START_URL);
+        Assert.assertEquals(
+                WebApkConstants.ShortcutSource.UNKNOWN,
+                browserLaunchIntent.getIntExtra(WebApkConstants.EXTRA_SOURCE, -1));
+
+        launchedIntents =
+                launchAndCheckBrowserLaunched(
+                        /* opaqueMainActivityInitiallyEnabled= */ true,
+                        launchIntent,
+                        H2OOpaqueMainActivity.class);
+        Assert.assertTrue(launchedIntents.size() > 1);
+        for (Intent launched : launchedIntents) {
+            assertFalse(
+                    launched.hasExtra(
+                            WebApkConstants
+                                    .EXTRA_WEBAPK_SELECTED_SHARE_TARGET_ACTIVITY_CLASS_NAME));
+        }
+        Intent splashIntent = launchedIntents.get(0);
+        assertIntentComponentClassNameEquals(SplashActivity.class, splashIntent);
+        browserLaunchIntent = launchedIntents.get(launchedIntents.size() - 1);
+        assertIntentIsForBrowserLaunchWithViewAction(browserLaunchIntent, DEFAULT_START_URL);
+        Assert.assertEquals(
+                WebApkConstants.ShortcutSource.UNKNOWN,
+                browserLaunchIntent.getIntExtra(WebApkConstants.EXTRA_SOURCE, -1));
     }
 
     /**

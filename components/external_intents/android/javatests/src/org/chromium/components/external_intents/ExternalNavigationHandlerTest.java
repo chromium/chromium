@@ -55,6 +55,7 @@ import org.chromium.components.external_intents.ExternalNavigationHandler.Overri
 import org.chromium.components.external_intents.ExternalNavigationHandler.OverrideUrlLoadingResultType;
 import org.chromium.components.external_intents.ExternalNavigationParams.AsyncActionTakenParams;
 import org.chromium.components.external_intents.ExternalNavigationParams.AsyncActionTakenParams.AsyncActionTakenType;
+import org.chromium.components.webapk.lib.common.WebApkConstants;
 import org.chromium.content_public.browser.WebContents;
 import org.chromium.content_public.browser.test.NativeLibraryTestUtils;
 import org.chromium.content_public.common.Referrer;
@@ -3220,6 +3221,31 @@ public class ExternalNavigationHandlerTest {
                 .expecting(
                         OverrideUrlLoadingResultType.OVERRIDE_WITH_EXTERNAL_INTENT, START_WEBAPK);
         Assert.assertEquals(APP_PACKAGE, mUrlHandler.mStartActivityIntent.getPackage());
+    }
+
+    @Test
+    @SmallTest
+    @Features.EnableFeatures(ExternalIntentsFeatures.WEBAPK_SELF_OWNED_RENDERER_NAV_LAUNCH_NAME)
+    public void testLaunchWebApk_SelectedShareTargetExtraRemoved() {
+        mDelegate.setShouldLaunchWebApksOnInitialIntent(true);
+        mDelegate.addNonDefault(new IntentActivity(APP_SCOPE, APP_PACKAGE));
+        mDelegate.setHasWebApkForUrlPredicate(
+                url -> url != null && url.getSpec().startsWith(APP_SCOPE));
+
+        String intentUrl =
+                "intent://www.example.com/app/#Intent;scheme=https;"
+                        + "action=android.intent.action.VIEW;"
+                        + "S."
+                        + WebApkConstants.EXTRA_WEBAPK_SELECTED_SHARE_TARGET_ACTIVITY_CLASS_NAME
+                        + "=org.chromium.webapk.shell_apk.ShareActivity0;end";
+        checkUrl(intentUrl, redirectHandlerForLinkClick())
+                .withReferrer(OTHER_HOST_URL)
+                .expecting(
+                        OverrideUrlLoadingResultType.OVERRIDE_WITH_EXTERNAL_INTENT, START_WEBAPK);
+        Assert.assertEquals(APP_PACKAGE, mUrlHandler.mStartActivityIntent.getPackage());
+        Assert.assertFalse(
+                mUrlHandler.mStartActivityIntent.hasExtra(
+                        WebApkConstants.EXTRA_WEBAPK_SELECTED_SHARE_TARGET_ACTIVITY_CLASS_NAME));
     }
 
     /**

@@ -4,8 +4,6 @@
 
 package org.chromium.webapk.shell_apk;
 
-import static org.chromium.build.NullUtil.assumeNonNull;
-
 import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
@@ -21,6 +19,7 @@ import org.chromium.build.annotations.Nullable;
 import org.chromium.components.webapk.lib.common.WebApkMetaDataKeys;
 import org.chromium.webapk.lib.common.WebApkConstants;
 import org.chromium.webapk.shell_apk.HostBrowserUtils.PackageNameAndComponentName;
+import org.chromium.webapk.shell_apk.h2o.SplashActivity;
 
 import java.util.ArrayList;
 import java.util.Locale;
@@ -62,17 +61,19 @@ public class HostBrowserLauncherParams {
         int source = WebApkConstants.ShortcutSource.UNKNOWN;
         boolean forceNavigation = false;
 
-        // If the intent was from the WebAPK relaunching itself or from the host browser relaunching
-        // the WebAPK via {@link H2OLauncher#requestRelaunchFromHostBrowser()}, we cannot determine
-        // whether the intent is a share intent from the intent's action.
-        String selectedShareTargetActivityClassName =
-                intent.getStringExtra(
-                        WebApkConstants.EXTRA_WEBAPK_SELECTED_SHARE_TARGET_ACTIVITY_CLASS_NAME);
-
+        // Share intents arrive at a share activity alias with ACTION_SEND or ACTION_SEND_MULTIPLE
+        // and are forwarded internally to the non-exported SplashActivity via
+        // {@link H2OLauncher#copyIntentExtrasAndLaunch()}.
+        String selectedShareTargetActivityClassName = null;
         if (Intent.ACTION_SEND.equals(intent.getAction())
                 || Intent.ACTION_SEND_MULTIPLE.equals(intent.getAction())) {
-            assumeNonNull(intent.getComponent());
-            selectedShareTargetActivityClassName = intent.getComponent().getClassName();
+            ComponentName component = intent.getComponent();
+            if (component == null) return null;
+            selectedShareTargetActivityClassName = component.getClassName();
+        } else if (context instanceof SplashActivity) {
+            selectedShareTargetActivityClassName =
+                    intent.getStringExtra(
+                            WebApkConstants.EXTRA_WEBAPK_SELECTED_SHARE_TARGET_ACTIVITY_CLASS_NAME);
         }
 
         if (selectedShareTargetActivityClassName != null) {

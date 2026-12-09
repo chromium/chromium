@@ -4,22 +4,35 @@
 
 package org.chromium.webapk.shell_apk;
 
+import android.content.ComponentName;
+import android.content.Context;
 import android.content.Intent;
+import android.net.Uri;
 import android.os.Bundle;
 import android.util.Pair;
 
 import org.junit.Assert;
 import org.junit.Test;
 import org.junit.runner.RunWith;
+import org.robolectric.Robolectric;
 import org.robolectric.RobolectricTestRunner;
+import org.robolectric.RuntimeEnvironment;
 
 import org.chromium.components.webapk.lib.common.WebApkMetaDataKeys;
+import org.chromium.webapk.lib.common.WebApkConstants;
+import org.chromium.webapk.shell_apk.HostBrowserUtils.PackageNameAndComponentName;
+import org.chromium.webapk.shell_apk.h2o.H2OTransparentLauncherActivity;
+import org.chromium.webapk.shell_apk.h2o.SplashActivity;
+import org.chromium.webapk.test.WebApkTestHelper;
 
 import java.util.ArrayList;
 
 /** Tests for HostBrowserLauncherParams's WebShareTarget parsing. */
 @RunWith(RobolectricTestRunner.class)
 public class HostBrowserLauncherParamsTest {
+    private static final String SHARE_ACTION = "https://www.chromium.org/wst";
+    private static final String DEEP_LINK_URL = "https://www.chromium.org/page";
+
     /**
      * Test that {@link HostBrowserLauncherParams#createGETWebShareTargetUriString()} handles adding
      * query parameters to an action url with different path formats.
@@ -156,5 +169,175 @@ public class HostBrowserLauncherParamsTest {
 
         Assert.assertEquals("https://www.chromium.org/wst?hello=world", getUri);
         Assert.assertEquals(shareAction, postUri);
+    }
+
+    /**
+     * Test that {@link HostBrowserLauncherParams#createForIntent} ignores {@link
+     * WebApkConstants#EXTRA_WEBAPK_SELECTED_SHARE_TARGET_ACTIVITY_CLASS_NAME} on ACTION_VIEW
+     * intents.
+     */
+    @Test
+    public void testCreateForIntentActionViewIgnoresShareTargetExtra() {
+        registerWebApkWithPostShareTarget();
+        String shareActivityClassName =
+                WebApkTestHelper.getGeneratedShareTargetActivityClassName(0);
+
+        Intent viewIntent = new Intent(Intent.ACTION_VIEW, Uri.parse(DEEP_LINK_URL));
+        viewIntent.putExtra(
+                WebApkConstants.EXTRA_WEBAPK_SELECTED_SHARE_TARGET_ACTIVITY_CLASS_NAME,
+                shareActivityClassName);
+        H2OTransparentLauncherActivity launcherActivity =
+                Robolectric.buildActivity(H2OTransparentLauncherActivity.class, viewIntent).get();
+        HostBrowserLauncherParams viewParams = createForIntent(launcherActivity, viewIntent);
+
+        Assert.assertNotNull(viewParams);
+        Assert.assertNull(viewParams.getSelectedShareTargetActivityClassName());
+        Assert.assertEquals(DEEP_LINK_URL, viewParams.getStartUrl());
+        Assert.assertEquals(WebApkConstants.ShortcutSource.EXTERNAL_INTENT, viewParams.getSource());
+    }
+
+    /**
+     * Test that {@link HostBrowserLauncherParams#createForIntent} uses the resolved component name
+     * on ACTION_SEND intents and ignores a mismatched share-target extra.
+     */
+    @Test
+    public void testCreateForIntentActionSendUsesResolvedComponent() {
+        String packageName = registerWebApkWithPostShareTarget();
+        String shareActivityClassName =
+                WebApkTestHelper.getGeneratedShareTargetActivityClassName(0);
+
+        Intent sendIntent = new Intent(Intent.ACTION_SEND);
+        sendIntent.setComponent(new ComponentName(packageName, shareActivityClassName));
+        sendIntent.putExtra(
+                WebApkConstants.EXTRA_WEBAPK_SELECTED_SHARE_TARGET_ACTIVITY_CLASS_NAME,
+                WebApkTestHelper.getGeneratedShareTargetActivityClassName(1));
+        H2OTransparentLauncherActivity launcherActivity =
+                Robolectric.buildActivity(H2OTransparentLauncherActivity.class, sendIntent).get();
+        HostBrowserLauncherParams sendParams = createForIntent(launcherActivity, sendIntent);
+
+        Assert.assertNotNull(sendParams);
+        Assert.assertEquals(
+                shareActivityClassName, sendParams.getSelectedShareTargetActivityClassName());
+        Assert.assertEquals(SHARE_ACTION, sendParams.getStartUrl());
+        Assert.assertEquals(
+                WebApkConstants.ShortcutSource.WEBAPK_SHARE_TARGET, sendParams.getSource());
+    }
+
+    /**
+     * Test that {@link HostBrowserLauncherParams#createForIntent} returns null on ACTION_SEND
+     * intents without a component.
+     */
+    @Test
+    public void testCreateForIntentActionSendWithoutComponentReturnsNull() {
+        registerWebApkWithPostShareTarget();
+        String shareActivityClassName =
+                WebApkTestHelper.getGeneratedShareTargetActivityClassName(0);
+
+        Intent sendWithoutComponent = new Intent(Intent.ACTION_SEND);
+        sendWithoutComponent.putExtra(
+                WebApkConstants.EXTRA_WEBAPK_SELECTED_SHARE_TARGET_ACTIVITY_CLASS_NAME,
+                shareActivityClassName);
+        H2OTransparentLauncherActivity launcherActivity =
+                Robolectric.buildActivity(
+                                H2OTransparentLauncherActivity.class, sendWithoutComponent)
+                        .get();
+
+        Assert.assertNull(createForIntent(launcherActivity, sendWithoutComponent));
+    }
+
+    /**
+     * Test that {@link HostBrowserLauncherParams#createForIntent} returns null on
+     * ACTION_SEND_MULTIPLE intents without a component.
+     */
+    @Test
+    public void testCreateForIntentActionSendMultipleWithoutComponentReturnsNull() {
+        registerWebApkWithPostShareTarget();
+        String shareActivityClassName =
+                WebApkTestHelper.getGeneratedShareTargetActivityClassName(0);
+
+        Intent sendMultipleWithoutComponent = new Intent(Intent.ACTION_SEND_MULTIPLE);
+        sendMultipleWithoutComponent.putExtra(
+                WebApkConstants.EXTRA_WEBAPK_SELECTED_SHARE_TARGET_ACTIVITY_CLASS_NAME,
+                shareActivityClassName);
+        H2OTransparentLauncherActivity launcherActivity =
+                Robolectric.buildActivity(
+                                H2OTransparentLauncherActivity.class, sendMultipleWithoutComponent)
+                        .get();
+
+        Assert.assertNull(createForIntent(launcherActivity, sendMultipleWithoutComponent));
+    }
+
+    /**
+     * Test that {@link HostBrowserLauncherParams#createForIntent} returns null on ACTION_SEND
+     * intents targeting a component without share metadata.
+     */
+    @Test
+    public void testCreateForIntentActionSendToNonShareComponentReturnsNull() {
+        String packageName = registerWebApkWithPostShareTarget();
+        String shareActivityClassName =
+                WebApkTestHelper.getGeneratedShareTargetActivityClassName(0);
+
+        Intent sendToNonShareComponent = new Intent(Intent.ACTION_SEND);
+        sendToNonShareComponent.setComponent(
+                new ComponentName(packageName, H2OTransparentLauncherActivity.class.getName()));
+        sendToNonShareComponent.putExtra(
+                WebApkConstants.EXTRA_WEBAPK_SELECTED_SHARE_TARGET_ACTIVITY_CLASS_NAME,
+                shareActivityClassName);
+        H2OTransparentLauncherActivity launcherActivity =
+                Robolectric.buildActivity(
+                                H2OTransparentLauncherActivity.class, sendToNonShareComponent)
+                        .get();
+
+        Assert.assertNull(createForIntent(launcherActivity, sendToNonShareComponent));
+    }
+
+    /**
+     * Test that {@link HostBrowserLauncherParams#createForIntent} accepts {@link
+     * WebApkConstants#EXTRA_WEBAPK_SELECTED_SHARE_TARGET_ACTIVITY_CLASS_NAME} on internal {@link
+     * SplashActivity} forwards.
+     */
+    @Test
+    public void testCreateForIntentSplashActivityAcceptsShareTargetExtra() {
+        registerWebApkWithPostShareTarget();
+        String shareActivityClassName =
+                WebApkTestHelper.getGeneratedShareTargetActivityClassName(0);
+
+        Intent viewIntent = new Intent(Intent.ACTION_VIEW, Uri.parse(DEEP_LINK_URL));
+        viewIntent.putExtra(
+                WebApkConstants.EXTRA_WEBAPK_SELECTED_SHARE_TARGET_ACTIVITY_CLASS_NAME,
+                shareActivityClassName);
+        SplashActivity splashActivity =
+                Robolectric.buildActivity(SplashActivity.class, viewIntent).get();
+        HostBrowserLauncherParams splashShareParams = createForIntent(splashActivity, viewIntent);
+
+        Assert.assertNotNull(splashShareParams);
+        Assert.assertEquals(
+                shareActivityClassName,
+                splashShareParams.getSelectedShareTargetActivityClassName());
+        Assert.assertEquals(SHARE_ACTION, splashShareParams.getStartUrl());
+        Assert.assertEquals(
+                WebApkConstants.ShortcutSource.WEBAPK_SHARE_TARGET, splashShareParams.getSource());
+    }
+
+    private static String registerWebApkWithPostShareTarget() {
+        String packageName = RuntimeEnvironment.getApplication().getPackageName();
+        Bundle metadata = new Bundle();
+        metadata.putString(WebApkMetaDataKeys.START_URL, "https://www.chromium.org/");
+        Bundle shareMetadata = new Bundle();
+        shareMetadata.putString(WebApkMetaDataKeys.SHARE_ACTION, SHARE_ACTION);
+        shareMetadata.putString(WebApkMetaDataKeys.SHARE_METHOD, "POST");
+        WebApkTestHelper.registerWebApkWithMetaData(
+                packageName, metadata, new Bundle[] {shareMetadata});
+        return packageName;
+    }
+
+    private static HostBrowserLauncherParams createForIntent(Context context, Intent intent) {
+        return HostBrowserLauncherParams.createForIntent(
+                context,
+                intent,
+                new PackageNameAndComponentName("com.android.chrome"),
+                /* dialogShown= */ false,
+                /* launchTimeMs= */ -1,
+                /* splashShownTimeMs= */ -1);
     }
 }

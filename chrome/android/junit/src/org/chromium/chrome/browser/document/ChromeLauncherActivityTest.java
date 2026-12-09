@@ -49,6 +49,7 @@ import org.chromium.chrome.browser.actor.ActorTaskState;
 import org.chromium.chrome.browser.actor.foreground_service.ActorForegroundServiceController;
 import org.chromium.chrome.browser.actor.notifications.ActorNotificationFactory;
 import org.chromium.chrome.browser.app.tabwindow.TabWindowManagerSingleton;
+import org.chromium.chrome.browser.firstrun.FirstRunStatus;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.glic.GlicIntentConstants;
 import org.chromium.chrome.browser.multiwindow.MultiWindowTestUtils;
@@ -62,6 +63,8 @@ import org.chromium.chrome.browser.tabmodel.TabModelSelector;
 import org.chromium.chrome.browser.tabwindow.TabWindowInfo;
 import org.chromium.chrome.browser.tabwindow.TabWindowManager;
 import org.chromium.chrome.browser.util.AndroidTaskUtils;
+import org.chromium.chrome.browser.webapps.WebappLauncherActivity;
+import org.chromium.webapk.lib.common.WebApkConstants;
 
 import java.util.Collections;
 import java.util.List;
@@ -631,6 +634,53 @@ public class ChromeLauncherActivityTest {
 
         Assert.assertTrue(mTabbedActivity.mOnNewIntentCalled);
         histogramWatcher.assertExpected();
+    }
+
+    @Test
+    public void testWebApkIntent_IgnoresBrowsableCategory() {
+        FirstRunStatus.setFirstRunFlowComplete(true);
+        try {
+            Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse("https://www.example.com/"));
+            intent.addCategory(Intent.CATEGORY_BROWSABLE);
+            intent.putExtra(WebApkConstants.EXTRA_WEBAPK_PACKAGE_NAME, "org.chromium.webapk.test");
+            intent.putExtra(WebApkConstants.EXTRA_URL, "https://www.example.com/");
+
+            ChromeLauncherActivity launcherActivity =
+                    Robolectric.buildActivity(TestChromeLauncherActivity.class, intent)
+                            .create()
+                            .get();
+
+            Intent launchedIntent = Shadows.shadowOf(launcherActivity).getNextStartedActivity();
+            Assert.assertNotNull(launchedIntent);
+            Assert.assertEquals(Intent.ACTION_VIEW, launchedIntent.getAction());
+        } finally {
+            FirstRunStatus.setFirstRunFlowComplete(false);
+        }
+    }
+
+    @Test
+    public void testWebApkIntent_ForwardsNonBrowsableIntent() {
+        FirstRunStatus.setFirstRunFlowComplete(true);
+        try {
+            Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse("https://www.example.com/"));
+            intent.putExtra(WebApkConstants.EXTRA_WEBAPK_PACKAGE_NAME, "org.chromium.webapk.test");
+            intent.putExtra(WebApkConstants.EXTRA_URL, "https://www.example.com/");
+
+            ChromeLauncherActivity launcherActivity =
+                    Robolectric.buildActivity(TestChromeLauncherActivity.class, intent)
+                            .create()
+                            .get();
+
+            Intent launchedIntent = Shadows.shadowOf(launcherActivity).getNextStartedActivity();
+            Assert.assertNotNull(launchedIntent);
+            Assert.assertEquals(
+                    WebappLauncherActivity.ACTION_START_WEBAPP, launchedIntent.getAction());
+            Assert.assertEquals(
+                    "org.chromium.webapk.test",
+                    launchedIntent.getStringExtra(WebApkConstants.EXTRA_WEBAPK_PACKAGE_NAME));
+        } finally {
+            FirstRunStatus.setFirstRunFlowComplete(false);
+        }
     }
 
     private void setUpActorServices() {

@@ -107,10 +107,14 @@ public class H2OLauncher {
         }
 
         // If the intent is a share, propagate which share target activity the user selected.
+        // Otherwise clear any pre-existing extra copied from intentToCopy.
         if (selectedShareTargetActivity != null) {
             intent.putExtra(
                     WebApkConstants.EXTRA_WEBAPK_SELECTED_SHARE_TARGET_ACTIVITY_CLASS_NAME,
                     selectedShareTargetActivity);
+        } else {
+            intent.removeExtra(
+                    WebApkConstants.EXTRA_WEBAPK_SELECTED_SHARE_TARGET_ACTIVITY_CLASS_NAME);
         }
 
         if (launchTimeMs != -1) {
