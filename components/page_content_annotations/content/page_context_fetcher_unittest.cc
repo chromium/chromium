@@ -1039,6 +1039,44 @@ class PageContextFetcherPdfCallbackTest
                                  /*size_limit=*/4096u);
   }
 
+  void CommitSameDocument(std::string_view url,
+                          content::RenderFrameHost* rfh = nullptr) {
+    content::NavigationSimulator::CreateRendererInitiated(
+        GURL(url), rfh ? rfh : main_rfh())
+        ->CommitSameDocument();
+  }
+
+  FetchPageContextResultCallbackArg RunSameDocumentUrlChangeCase(
+      std::optional<bool> fail_on_change,
+      base::OnceCallback<void(
+          const base::test::TestFuture<FetchPageContextResultCallbackArg>&)>
+          nav_actions,
+      bool expect_ready_before_callback) {
+    EXPECT_FALSE(options_.fail_on_same_document_url_change);
+    if (fail_on_change.has_value()) {
+      options_.fail_on_same_document_url_change = *fail_on_change;
+    }
+    FetchPdfContentResultCallback pdf_callback;
+    PageContextFetcher fetcher(
+        base::NullCallback(), /*progress_listener=*/nullptr,
+        base::BindLambdaForTesting([&](content::WebContents& web_contents,
+                                       const PdfOptions& options,
+                                       FetchPdfContentResultCallback callback) {
+          pdf_callback = std::move(callback);
+        }));
+    base::test::TestFuture<FetchPageContextResultCallbackArg> future;
+    fetcher.FetchStart(*web_contents(), options_, future.GetCallback());
+    EXPECT_FALSE(future.IsReady());
+
+    std::move(nav_actions).Run(future);
+    EXPECT_EQ(future.IsReady(), expect_ready_before_callback);
+
+    std::move(pdf_callback)
+        .Run(PdfResult(url::Origin::Create(GURL("https://example.com"))));
+    options_.fail_on_same_document_url_change = false;
+    return future.Take();
+  }
+
   FetchPageContextOptions options_;
 };
 
@@ -1145,89 +1183,57 @@ TEST_F(PageContextFetcherPdfCallbackTest, FetchPdfContentCallbackTimeout) {
       .Run(PdfResult(url::Origin::Create(GURL("https://example.com"))));
 }
 
-TEST_F(PageContextFetcherPdfCallbackTest, FailOnSameDocumentUrlChange) {
-  auto commit_same_document = [&](std::string_view url) {
-    content::NavigationSimulator::CreateRendererInitiated(GURL(url), main_rfh())
-        ->CommitSameDocument();
-  };
-  auto run_case =
-      [&](std::optional<bool> fail_on_change,
-          base::OnceCallback<void(
-              const base::test::TestFuture<FetchPageContextResultCallbackArg>&)>
-              nav_actions,
-          bool expect_ready_before_callback) {
-        EXPECT_FALSE(options_.fail_on_same_document_url_change);
-        if (fail_on_change.has_value()) {
-          options_.fail_on_same_document_url_change = *fail_on_change;
-        }
-        FetchPdfContentResultCallback pdf_callback;
-        PageContextFetcher fetcher(
-            base::NullCallback(), /*progress_listener=*/nullptr,
-            base::BindLambdaForTesting(
-                [&](content::WebContents& web_contents,
-                    const PdfOptions& options,
-                    FetchPdfContentResultCallback callback) {
-                  pdf_callback = std::move(callback);
-                }));
-        base::test::TestFuture<FetchPageContextResultCallbackArg> future;
-        fetcher.FetchStart(*web_contents(), options_, future.GetCallback());
-        EXPECT_FALSE(future.IsReady());
-
-        std::move(nav_actions).Run(future);
-        EXPECT_EQ(future.IsReady(), expect_ready_before_callback);
-
-        std::move(pdf_callback)
-            .Run(PdfResult(url::Origin::Create(GURL("https://example.com"))));
-        options_.fail_on_same_document_url_change = false;
-        return future.Take();
-      };
-
-  // Disabled by default: mid-fetch same-document URL change succeeds.
+TEST_F(PageContextFetcherPdfCallbackTest,
+       FailOnSameDocumentUrlChange_DisabledByDefault) {
   EXPECT_TRUE(
-      run_case(
+      RunSameDocumentUrlChangeCase(
           /*fail_on_change=*/std::nullopt,
           base::BindLambdaForTesting([&](const base::test::TestFuture<
                                          FetchPageContextResultCallbackArg>&) {
-            commit_same_document("https://example.com/other.pdf");
+            CommitSameDocument("https://example.com/other.pdf");
           }),
           /*expect_ready_before_callback=*/false)
           .has_value());
+}
 
-  // Reset URL back to initial and enable: fragment-only change succeeds.
-  commit_same_document("https://example.com/doc.pdf");
+TEST_F(PageContextFetcherPdfCallbackTest,
+       FailOnSameDocumentUrlChange_AllowsFragmentOnlyChange) {
   EXPECT_TRUE(
-      run_case(
+      RunSameDocumentUrlChangeCase(
           /*fail_on_change=*/true,
           base::BindLambdaForTesting([&](const base::test::TestFuture<
                                          FetchPageContextResultCallbackArg>&) {
-            commit_same_document("https://example.com/doc.pdf#page=2");
+            CommitSameDocument("https://example.com/doc.pdf#page=2");
           }),
           /*expect_ready_before_callback=*/false)
           .has_value());
+}
 
-  // Initial URL with fragment: changing fragment (#page=1 -> #page=2) and
-  // removing the fragment both succeed.
-  commit_same_document("https://example.com/doc.pdf#page=1");
+TEST_F(PageContextFetcherPdfCallbackTest,
+       FailOnSameDocumentUrlChange_AllowsFragmentChangeAndRemoval) {
+  CommitSameDocument("https://example.com/doc.pdf#page=1");
   EXPECT_TRUE(
-      run_case(
+      RunSameDocumentUrlChangeCase(
           /*fail_on_change=*/true,
           base::BindLambdaForTesting([&](const base::test::TestFuture<
                                          FetchPageContextResultCallbackArg>&) {
-            commit_same_document("https://example.com/doc.pdf#page=2");
+            CommitSameDocument("https://example.com/doc.pdf#page=2");
           }),
           /*expect_ready_before_callback=*/false)
           .has_value());
   EXPECT_TRUE(
-      run_case(
+      RunSameDocumentUrlChangeCase(
           /*fail_on_change=*/true,
           base::BindLambdaForTesting([&](const base::test::TestFuture<
                                          FetchPageContextResultCallbackArg>&) {
-            commit_same_document("https://example.com/doc.pdf");
+            CommitSameDocument("https://example.com/doc.pdf");
           }),
           /*expect_ready_before_callback=*/false)
           .has_value());
+}
 
-  // Same-document navigation in a subframe does not abort the fetch.
+TEST_F(PageContextFetcherPdfCallbackTest,
+       FailOnSameDocumentUrlChange_IgnoresSubframeNavigation) {
   content::RenderFrameHost* subframe =
       content::NavigationSimulator::NavigateAndCommitFromDocument(
           GURL("https://example.com/subframe"),
@@ -1235,41 +1241,42 @@ TEST_F(PageContextFetcherPdfCallbackTest, FailOnSameDocumentUrlChange) {
               ->AppendChild("subframe"));
   ASSERT_TRUE(subframe);
   EXPECT_TRUE(
-      run_case(
+      RunSameDocumentUrlChangeCase(
           /*fail_on_change=*/true,
           base::BindLambdaForTesting([&](const base::test::TestFuture<
                                          FetchPageContextResultCallbackArg>&) {
-            content::NavigationSimulator::CreateRendererInitiated(
-                GURL("https://example.com/subframe?changed=1"), subframe)
-                ->CommitSameDocument();
+            CommitSameDocument("https://example.com/subframe?changed=1",
+                               subframe);
           }),
           /*expect_ready_before_callback=*/false)
           .has_value());
+}
 
-  // Query-only change aborts fast with `kWebContentsChanged`.
-  commit_same_document("https://example.com/doc.pdf");
-  FetchPageContextResultCallbackArg query_result = run_case(
+TEST_F(PageContextFetcherPdfCallbackTest,
+       FailOnSameDocumentUrlChange_FailsOnQueryChange) {
+  FetchPageContextResultCallbackArg query_result = RunSameDocumentUrlChangeCase(
       /*fail_on_change=*/true,
       base::BindLambdaForTesting([&](const base::test::TestFuture<
                                      FetchPageContextResultCallbackArg>&) {
-        commit_same_document("https://example.com/doc.pdf?view=blocked");
+        CommitSameDocument("https://example.com/doc.pdf?view=blocked");
       }),
       /*expect_ready_before_callback=*/true);
   ASSERT_FALSE(query_result.has_value());
   EXPECT_EQ(query_result.error().error_code,
             FetchPageContextError::kWebContentsChanged);
   EXPECT_EQ(query_result.error().message, "same-document URL changed");
+}
 
-  // Enabled + path change (including A -> B -> A return): fails fast on B.
-  commit_same_document("https://example.com/doc.pdf");
-  FetchPageContextResultCallbackArg aba_result = run_case(
+TEST_F(PageContextFetcherPdfCallbackTest,
+       FailOnSameDocumentUrlChange_FailsOnPathChangeWithABAReturn) {
+  FetchPageContextResultCallbackArg aba_result = RunSameDocumentUrlChangeCase(
       /*fail_on_change=*/true,
       base::BindLambdaForTesting(
           [&](const base::test::TestFuture<FetchPageContextResultCallbackArg>&
                   future) {
-            commit_same_document("https://example.com/blocked.pdf");
+            CommitSameDocument("https://example.com/blocked.pdf");
             EXPECT_TRUE(future.IsReady());
-            commit_same_document("https://example.com/doc.pdf");
+            CommitSameDocument("https://example.com/doc.pdf");
           }),
       /*expect_ready_before_callback=*/true);
   ASSERT_FALSE(aba_result.has_value());
@@ -1280,55 +1287,40 @@ TEST_F(PageContextFetcherPdfCallbackTest, FailOnSameDocumentUrlChange) {
 
 TEST_F(PageContextFetcherPdfCallbackTest,
        FailOnSameDocumentUrlChangeComparesNonVirtualUrls) {
-  auto run_fetch = [&](content::NavigationEntry& entry,
-                       std::string_view nav_url,
-                       bool expect_ready_before_callback) {
-    entry.SetVirtualURL(GURL("view-source:https://example.com/doc.pdf"));
-    EXPECT_NE(web_contents()->GetLastCommittedURL(),
-              main_rfh()->GetLastCommittedURL());
-
-    options_.fail_on_same_document_url_change = true;
-    FetchPdfContentResultCallback pdf_callback;
-    PageContextFetcher fetcher(
-        base::NullCallback(), /*progress_listener=*/nullptr,
-        base::BindLambdaForTesting([&](content::WebContents& web_contents,
-                                       const PdfOptions& options,
-                                       FetchPdfContentResultCallback callback) {
-          pdf_callback = std::move(callback);
-        }));
-    base::test::TestFuture<FetchPageContextResultCallbackArg> future;
-    fetcher.FetchStart(*web_contents(), options_, future.GetCallback());
-    EXPECT_FALSE(future.IsReady());
-
-    content::NavigationSimulator::CreateRendererInitiated(GURL(nav_url),
-                                                          main_rfh())
-        ->CommitSameDocument();
-    EXPECT_EQ(future.IsReady(), expect_ready_before_callback);
-
-    std::move(pdf_callback)
-        .Run(PdfResult(url::Origin::Create(GURL("https://example.com"))));
-    return future.Take();
-  };
-
   // Fragment-only navigation on a page whose virtual URL differs from its
   // committed URL must compare non-virtual URLs and succeed.
   content::NavigationEntry* entry =
       web_contents()->GetController().GetLastCommittedEntry();
   ASSERT_TRUE(entry);
-  EXPECT_TRUE(run_fetch(*entry, "https://example.com/doc.pdf#page=2",
-                        /*expect_ready_before_callback=*/false)
-                  .has_value());
+  entry->SetVirtualURL(GURL("view-source:https://example.com/doc.pdf"));
+  EXPECT_NE(web_contents()->GetLastCommittedURL(),
+            main_rfh()->GetLastCommittedURL());
+  EXPECT_TRUE(
+      RunSameDocumentUrlChangeCase(
+          /*fail_on_change=*/true,
+          base::BindLambdaForTesting([&](const base::test::TestFuture<
+                                         FetchPageContextResultCallbackArg>&) {
+            CommitSameDocument("https://example.com/doc.pdf#page=2");
+          }),
+          /*expect_ready_before_callback=*/false)
+          .has_value());
 
   // Reset to base URL with a differing virtual URL: a non-fragment change
   // must still fail fast with `kWebContentsChanged`.
-  content::NavigationSimulator::CreateRendererInitiated(
-      GURL("https://example.com/doc.pdf"), main_rfh())
-      ->CommitSameDocument();
+  CommitSameDocument("https://example.com/doc.pdf");
   entry = web_contents()->GetController().GetLastCommittedEntry();
   ASSERT_TRUE(entry);
+  entry->SetVirtualURL(GURL("view-source:https://example.com/doc.pdf"));
+  EXPECT_NE(web_contents()->GetLastCommittedURL(),
+            main_rfh()->GetLastCommittedURL());
   FetchPageContextResultCallbackArg changed_result =
-      run_fetch(*entry, "https://example.com/other.pdf",
-                /*expect_ready_before_callback=*/true);
+      RunSameDocumentUrlChangeCase(
+          /*fail_on_change=*/true,
+          base::BindLambdaForTesting([&](const base::test::TestFuture<
+                                         FetchPageContextResultCallbackArg>&) {
+            CommitSameDocument("https://example.com/other.pdf");
+          }),
+          /*expect_ready_before_callback=*/true);
   ASSERT_FALSE(changed_result.has_value());
   EXPECT_EQ(changed_result.error().error_code,
             FetchPageContextError::kWebContentsChanged);

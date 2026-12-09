@@ -295,9 +295,6 @@ std::optional<std::vector<uint8_t>> GetScreenshotWithIframeBoundingBoxes(
 
 namespace {
 
-constexpr char kAndroidPdfHost[] = "pdf";
-constexpr char kAndroidPdfUrlQueryParam[] = "url";
-
 bool IsUrlWithOriginBlockedByEnterprisePolicy(
     const EnterprisePolicyChecker& policy_checker,
     const GURL& raw_url,
@@ -332,6 +329,8 @@ bool IsAndroidPdfBlockedByEnterprisePolicy(
     const GURL& web_contents_url,
     const url::Origin& main_frame_origin,
     std::string_view canonical_filepath) {
+  static constexpr char kAndroidPdfHost[] = "pdf";
+  static constexpr char kAndroidPdfUrlQueryParam[] = "url";
   GURL pdf_url = web_contents_url;
   if (pdf_url.SchemeIs(content::kChromeNativeScheme) &&
       pdf_url.host() == kAndroidPdfHost) {

@@ -29,6 +29,31 @@ namespace {
 
 using ActorUtilTest = ChromeRenderViewHostTestHarness;
 
+void SetEnterpriseUrlPolicyLists(TestingProfile& profile,
+                                 ActorEnterprisePolicyChecker& policy_checker,
+                                 std::vector<const char*> block_patterns,
+                                 std::vector<const char*> allow_patterns) {
+  base::test::TestFuture<void> on_url_lists_updated;
+  base::CallbackListSubscription subscription =
+      policy_checker.AddUrlListsUpdateObserver(
+          on_url_lists_updated.GetRepeatingCallback());
+
+  base::ListValue blocklist;
+  for (const char* p : block_patterns) {
+    blocklist.Append(p);
+  }
+  profile.GetPrefs()->SetList(glic::prefs::kGlicActuationOnWebBlockedForURLs,
+                              std::move(blocklist));
+
+  base::ListValue allowlist;
+  for (const char* p : allow_patterns) {
+    allowlist.Append(p);
+  }
+  profile.GetPrefs()->SetList(glic::prefs::kGlicActuationOnWebAllowedForURLs,
+                              std::move(allowlist));
+  ASSERT_TRUE(on_url_lists_updated.Wait());
+}
+
 TEST_F(ActorUtilTest, GetEffectiveUrlForGating_PreservesHttpPathAndQuery) {
   const GURL url("https://bar.com/path/to/page?foo=1");
   const url::Origin origin = url::Origin::Create(url);
@@ -127,33 +152,12 @@ TEST_F(ActorUtilTest,
 TEST_F(ActorUtilTest,
        IsWebContentsBlockedByEnterprisePolicy_CoversHostlessSchemeFilters) {
   ActorEnterprisePolicyChecker policy_checker(profile());
-  auto set_lists = [&](std::vector<const char*> block_patterns,
-                       std::vector<const char*> allow_patterns) {
-    base::test::TestFuture<void> on_url_lists_updated;
-    base::CallbackListSubscription subscription =
-        policy_checker.AddUrlListsUpdateObserver(
-            on_url_lists_updated.GetRepeatingCallback());
-
-    base::ListValue blocklist;
-    for (const char* p : block_patterns) {
-      blocklist.Append(p);
-    }
-    profile()->GetPrefs()->SetList(
-        glic::prefs::kGlicActuationOnWebBlockedForURLs, std::move(blocklist));
-
-    base::ListValue allowlist;
-    for (const char* p : allow_patterns) {
-      allowlist.Append(p);
-    }
-    profile()->GetPrefs()->SetList(
-        glic::prefs::kGlicActuationOnWebAllowedForURLs, std::move(allowlist));
-    ASSERT_TRUE(on_url_lists_updated.Wait());
-  };
 
   // Hostless scheme wildcards (`blob:*`, `filesystem:*`, `about:*`, `data:*`)
   // and `data:` prefix filters still block documents inheriting an allowed
   // origin.
-  ASSERT_NO_FATAL_FAILURE(set_lists(
+  ASSERT_NO_FATAL_FAILURE(SetEnterpriseUrlPolicyLists(
+      *profile(), policy_checker,
       {"blob:*", "filesystem:*", "about:*", "data:text/html,secret"}, {}));
 
   content::NavigationSimulator::NavigateAndCommitFromBrowser(
@@ -200,7 +204,8 @@ TEST_F(ActorUtilTest,
   // `about:blank`, `blob:`, and `filesystem:` from `example.com` allowed, while
   // an explicit `about:*` rule still blocks `about:blank` unless `about:*` is
   // allowlisted.
-  ASSERT_NO_FATAL_FAILURE(set_lists({"*"}, {"example.com"}));
+  ASSERT_NO_FATAL_FAILURE(SetEnterpriseUrlPolicyLists(
+      *profile(), policy_checker, {"*"}, {"example.com"}));
 
   content::NavigationSimulator::NavigateAndCommitFromBrowser(
       web_contents(), GURL("https://example.com/allowed"));
@@ -227,7 +232,8 @@ TEST_F(ActorUtilTest,
   EXPECT_FALSE(
       IsWebContentsBlockedByEnterprisePolicy(policy_checker, *web_contents()));
 
-  ASSERT_NO_FATAL_FAILURE(set_lists({"*", "about:*"}, {"example.com"}));
+  ASSERT_NO_FATAL_FAILURE(SetEnterpriseUrlPolicyLists(
+      *profile(), policy_checker, {"*", "about:*"}, {"example.com"}));
   content::NavigationSimulator::NavigateAndCommitFromBrowser(
       web_contents(), GURL("https://example.com/allowed"));
   content::NavigationSimulator::NavigateAndCommitFromDocument(
@@ -236,7 +242,8 @@ TEST_F(ActorUtilTest,
       IsWebContentsBlockedByEnterprisePolicy(policy_checker, *web_contents()));
 
   ASSERT_NO_FATAL_FAILURE(
-      set_lists({"*", "about:*"}, {"example.com", "about:*"}));
+      SetEnterpriseUrlPolicyLists(*profile(), policy_checker, {"*", "about:*"},
+                                  {"example.com", "about:*"}));
   EXPECT_FALSE(
       IsWebContentsBlockedByEnterprisePolicy(policy_checker, *web_contents()));
 }
@@ -244,28 +251,6 @@ TEST_F(ActorUtilTest,
 TEST_F(ActorUtilTest,
        IsWebContentsBlockedByEnterprisePolicy_InheritsFileOrigin) {
   ActorEnterprisePolicyChecker policy_checker(profile());
-  auto set_lists = [&](std::vector<const char*> block_patterns,
-                       std::vector<const char*> allow_patterns) {
-    base::test::TestFuture<void> on_url_lists_updated;
-    base::CallbackListSubscription subscription =
-        policy_checker.AddUrlListsUpdateObserver(
-            on_url_lists_updated.GetRepeatingCallback());
-
-    base::ListValue blocklist;
-    for (const char* p : block_patterns) {
-      blocklist.Append(p);
-    }
-    profile()->GetPrefs()->SetList(
-        glic::prefs::kGlicActuationOnWebBlockedForURLs, std::move(blocklist));
-
-    base::ListValue allowlist;
-    for (const char* p : allow_patterns) {
-      allowlist.Append(p);
-    }
-    profile()->GetPrefs()->SetList(
-        glic::prefs::kGlicActuationOnWebAllowedForURLs, std::move(allowlist));
-    ASSERT_TRUE(on_url_lists_updated.Wait());
-  };
 
   content::NavigationSimulator::NavigateAndCommitFromBrowser(
       web_contents(), GURL("file:///tmp/page.html"));
@@ -275,15 +260,18 @@ TEST_F(ActorUtilTest,
   ASSERT_EQ(OriginOrPrecursorIfOpaque(main_rfh()->GetLastCommittedOrigin()),
             url::Origin::Create(GURL("file:///tmp/page.html")));
 
-  ASSERT_NO_FATAL_FAILURE(set_lists({"file://*"}, {}));
+  ASSERT_NO_FATAL_FAILURE(SetEnterpriseUrlPolicyLists(
+      *profile(), policy_checker, {"file://*"}, {}));
   EXPECT_TRUE(
       IsWebContentsBlockedByEnterprisePolicy(policy_checker, *web_contents()));
 
-  ASSERT_NO_FATAL_FAILURE(set_lists({"*"}, {"file://*"}));
+  ASSERT_NO_FATAL_FAILURE(SetEnterpriseUrlPolicyLists(
+      *profile(), policy_checker, {"*"}, {"file://*"}));
   EXPECT_FALSE(
       IsWebContentsBlockedByEnterprisePolicy(policy_checker, *web_contents()));
 
-  ASSERT_NO_FATAL_FAILURE(set_lists({"*", "about:*"}, {"file://*"}));
+  ASSERT_NO_FATAL_FAILURE(SetEnterpriseUrlPolicyLists(
+      *profile(), policy_checker, {"*", "about:*"}, {"file://*"}));
   EXPECT_TRUE(
       IsWebContentsBlockedByEnterprisePolicy(policy_checker, *web_contents()));
 
@@ -292,15 +280,18 @@ TEST_F(ActorUtilTest,
   const url::Origin opaque_file_origin =
       url::Origin::Create(GURL("file:///tmp/page.html"))
           .DeriveNewOpaqueOrigin();
-  ASSERT_NO_FATAL_FAILURE(set_lists({"file://*"}, {}));
+  ASSERT_NO_FATAL_FAILURE(SetEnterpriseUrlPolicyLists(
+      *profile(), policy_checker, {"file://*"}, {}));
   EXPECT_TRUE(IsAndroidPdfBlockedByEnterprisePolicyForTesting(
       policy_checker, GURL("data:text/html,secret"), opaque_file_origin, ""));
 
-  ASSERT_NO_FATAL_FAILURE(set_lists({"*"}, {"file://*"}));
+  ASSERT_NO_FATAL_FAILURE(SetEnterpriseUrlPolicyLists(
+      *profile(), policy_checker, {"*"}, {"file://*"}));
   EXPECT_FALSE(IsAndroidPdfBlockedByEnterprisePolicyForTesting(
       policy_checker, GURL("data:text/html,secret"), opaque_file_origin, ""));
 
-  ASSERT_NO_FATAL_FAILURE(set_lists({"file:///blocked/doc.pdf"}, {}));
+  ASSERT_NO_FATAL_FAILURE(SetEnterpriseUrlPolicyLists(
+      *profile(), policy_checker, {"file:///blocked/doc.pdf"}, {}));
   EXPECT_TRUE(IsAndroidPdfBlockedByEnterprisePolicyForTesting(
       policy_checker, GURL("file:///blocked/doc.pdf"), opaque_file_origin, ""));
   EXPECT_FALSE(IsAndroidPdfBlockedByEnterprisePolicyForTesting(
@@ -310,28 +301,6 @@ TEST_F(ActorUtilTest,
 TEST_F(ActorUtilTest,
        IsAndroidPdfBlockedByEnterprisePolicy_ResolvesVirtualAndNativeUrls) {
   ActorEnterprisePolicyChecker policy_checker(profile());
-  auto set_lists = [&](std::vector<const char*> block_patterns,
-                       std::vector<const char*> allow_patterns) {
-    base::test::TestFuture<void> on_url_lists_updated;
-    base::CallbackListSubscription subscription =
-        policy_checker.AddUrlListsUpdateObserver(
-            on_url_lists_updated.GetRepeatingCallback());
-
-    base::ListValue blocklist;
-    for (const char* p : block_patterns) {
-      blocklist.Append(p);
-    }
-    profile()->GetPrefs()->SetList(
-        glic::prefs::kGlicActuationOnWebBlockedForURLs, std::move(blocklist));
-
-    base::ListValue allowlist;
-    for (const char* p : allow_patterns) {
-      allowlist.Append(p);
-    }
-    profile()->GetPrefs()->SetList(
-        glic::prefs::kGlicActuationOnWebAllowedForURLs, std::move(allowlist));
-    ASSERT_TRUE(on_url_lists_updated.Wait());
-  };
 
   const url::Origin opaque_origin;
 
@@ -341,7 +310,8 @@ TEST_F(ActorUtilTest,
 
   // `blob:` / `filesystem:` virtual PDF URLs unwrap to their inner origin
   // instead of being overwritten by the backing cache file path.
-  ASSERT_NO_FATAL_FAILURE(set_lists({"blocked.example.com"}, {}));
+  ASSERT_NO_FATAL_FAILURE(SetEnterpriseUrlPolicyLists(
+      *profile(), policy_checker, {"blocked.example.com"}, {}));
   EXPECT_TRUE(IsAndroidPdfBlockedByEnterprisePolicyForTesting(
       policy_checker, GURL("blob:https://blocked.example.com/1234-5678"),
       opaque_origin, "/data/user/0/cache/download.pdf"));
@@ -373,7 +343,8 @@ TEST_F(ActorUtilTest,
   // Unresolved `chrome-native://pdf/link` with empty `canonical_filepath` fails
   // closed when any URL policy is configured (including bare `*`, where
   // `chrome-native` is on `kBypassBlocklistWildcardForSchemes`).
-  ASSERT_NO_FATAL_FAILURE(set_lists({"*"}, {}));
+  ASSERT_NO_FATAL_FAILURE(
+      SetEnterpriseUrlPolicyLists(*profile(), policy_checker, {"*"}, {}));
   EXPECT_TRUE(IsAndroidPdfBlockedByEnterprisePolicyForTesting(
       policy_checker, GURL("chrome-native://pdf/link"), opaque_origin, ""));
   EXPECT_TRUE(IsAndroidPdfBlockedByEnterprisePolicyForTesting(
@@ -382,7 +353,8 @@ TEST_F(ActorUtilTest,
       opaque_origin, ""));
 
   // Local PDFs without an embedded `url` param resolve `canonical_filepath`.
-  ASSERT_NO_FATAL_FAILURE(set_lists({"file://*"}, {}));
+  ASSERT_NO_FATAL_FAILURE(SetEnterpriseUrlPolicyLists(
+      *profile(), policy_checker, {"file://*"}, {}));
   EXPECT_TRUE(IsAndroidPdfBlockedByEnterprisePolicyForTesting(
       policy_checker, GURL("chrome-native://pdf/link"), opaque_origin,
       "/sdcard/Download/local.pdf"));
@@ -392,7 +364,8 @@ TEST_F(ActorUtilTest,
 
   // `data:` inline PDFs preserve `data:` rather than losing it to the local
   // cache path, and `blob:*` blocks `blob:` virtual PDFs.
-  ASSERT_NO_FATAL_FAILURE(set_lists({"data:*", "blob:*"}, {}));
+  ASSERT_NO_FATAL_FAILURE(SetEnterpriseUrlPolicyLists(
+      *profile(), policy_checker, {"data:*", "blob:*"}, {}));
   EXPECT_TRUE(IsAndroidPdfBlockedByEnterprisePolicyForTesting(
       policy_checker, GURL("data:application/pdf;base64,JVBERi0="),
       opaque_origin, "/data/user/0/cache/download.pdf"));
