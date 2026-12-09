@@ -395,11 +395,7 @@ void ModelContext::ForEachScriptTool(
 ScriptPromise<IDLUndefined> ModelContext::RegisterTool(
     ScriptState* script_state,
     const String& name,
-    const String& title,
-    const String& description,
-    ScriptObject input_schema_object,
-    ScriptObject output_schema_object,
-    const ToolAnnotations* annotations,
+    const NaturalLanguageProperties* natural_language_properties,
     V8ToolExecuteCallback* execute,
     const Vector<String>& exposed_to,
     AbortSignal* signal) {
@@ -432,8 +428,10 @@ ScriptPromise<IDLUndefined> ModelContext::RegisterTool(
                                            "Invalid tool name"));
   }
 
-  if (!description.IsNull() &&
-      StripLeadingAndTrailingHtmlSpaces(description).empty()) {
+  if (natural_language_properties &&
+      StripLeadingAndTrailingHtmlSpaces(
+          natural_language_properties->description)
+          .empty()) {
     return ScriptPromise<IDLUndefined>::RejectWithDOMException(
         script_state,
         MakeGarbageCollected<DOMException>(DOMExceptionCode::kInvalidStateError,
@@ -441,10 +439,11 @@ ScriptPromise<IDLUndefined> ModelContext::RegisterTool(
   }
 
   String input_schema;
-  if (!input_schema_object.IsEmpty()) {
+  if (natural_language_properties &&
+      !natural_language_properties->input_schema.IsEmpty()) {
     input_schema = ValidateAndStringifyValue(
         script_state, PassThroughException(script_state->GetIsolate()),
-        input_schema_object, "input schema");
+        natural_language_properties->input_schema, "input schema");
     if (!input_schema) {
       // Exception already thrown by ValidateAndStringifyValue.
       return EmptyPromise();
@@ -452,10 +451,11 @@ ScriptPromise<IDLUndefined> ModelContext::RegisterTool(
   }
 
   String output_schema;
-  if (!output_schema_object.IsEmpty()) {
+  if (natural_language_properties &&
+      !natural_language_properties->output_schema.IsEmpty()) {
     output_schema = ValidateAndStringifyValue(
         script_state, PassThroughException(script_state->GetIsolate()),
-        output_schema_object, "output schema");
+        natural_language_properties->output_schema, "output schema");
     if (!output_schema) {
       // Exception already thrown by ValidateAndStringifyValue.
       return EmptyPromise();
@@ -521,17 +521,20 @@ ScriptPromise<IDLUndefined> ModelContext::RegisterTool(
   script_tool->name = name;
   script_tool->exposed_origins = std::move(*exposed_origins);
 
-  if (!description.IsNull()) {
-    auto natural_language_properties =
+  if (natural_language_properties) {
+    auto mojo_natural_language_properties =
         mojom::blink::NaturalLanguageProperties::New();
     // If `title` is not provided, the null string is treated as a nullable
     // member by mojo.
-    natural_language_properties->title = title;
-    natural_language_properties->description = description;
-    natural_language_properties->input_schema = input_schema;
-    natural_language_properties->output_schema = output_schema;
+    mojo_natural_language_properties->title =
+        natural_language_properties->title;
+    mojo_natural_language_properties->description =
+        natural_language_properties->description;
+    mojo_natural_language_properties->input_schema = input_schema;
+    mojo_natural_language_properties->output_schema = output_schema;
 
-    if (annotations) {
+    if (const ToolAnnotations* annotations =
+            natural_language_properties->annotations) {
       auto script_tool_annotations = mojom::blink::ScriptToolAnnotations::New();
       CHECK(annotations->hasReadOnlyHint());
       script_tool_annotations->read_only = annotations->readOnlyHint();
@@ -542,11 +545,11 @@ ScriptPromise<IDLUndefined> ModelContext::RegisterTool(
       script_tool_annotations->consequential = annotations->consequentialHint();
       CHECK(annotations->hasDebugging());
       script_tool_annotations->debugging = annotations->debugging();
-      natural_language_properties->annotations =
+      mojo_natural_language_properties->annotations =
           std::move(script_tool_annotations);
     }
     script_tool->natural_language_properties =
-        std::move(natural_language_properties);
+        std::move(mojo_natural_language_properties);
   }
 
   auto* tool_data = MakeGarbageCollected<ToolData>(
@@ -593,7 +596,7 @@ void ModelContext::UnregisterTool(const ScriptToolToken& tool_id) {
   }
 }
 
-void ModelContext::waitForToolsUntil(ScriptState* script_state,
+void ModelContext::WaitForToolsUntil(ScriptState* script_state,
                                      ScriptPromise<IDLAny> promise,
                                      ExceptionState& exception_state) {
   if (!document_->IsActive()) {
@@ -635,30 +638,6 @@ bool ModelContext::StopWaitingOnPromise(PendingWaitForToolsPromise* pending) {
     model_context_host_remote_->SetScriptToolsReady(/*ready=*/true);
   }
   return true;
-}
-
-std::optional<ScriptToolDeclaration> ModelContext::GetScriptToolDeclaration(
-    const String& name) const {
-  ToolData* tool_data = FindToolDataByName(name);
-  if (!tool_data) {
-    return std::nullopt;
-  }
-  ScriptToolDeclaration declaration;
-  const mojom::blink::NaturalLanguageProperties* natural_language_properties =
-      tool_data->ScriptTool().natural_language_properties.get();
-  if (!natural_language_properties) {
-    return declaration;
-  }
-  declaration.description = natural_language_properties->description;
-  declaration.input_schema = natural_language_properties->input_schema;
-  declaration.output_schema = natural_language_properties->output_schema;
-  if (const auto& annotations = natural_language_properties->annotations) {
-    declaration.read_only = annotations->read_only;
-    declaration.untrusted_content = annotations->untrusted_content;
-    declaration.consequential = annotations->consequential;
-    declaration.debugging = annotations->debugging;
-  }
-  return declaration;
 }
 
 void ModelContext::OnToolFailed(ScriptToolExecutedCallback callback,
@@ -1240,7 +1219,7 @@ ExecutionContext* ModelContext::GetExecutionContext() const {
   return document_ ? document_->GetExecutionContext() : nullptr;
 }
 
-ScriptPromise<IDLSequence<Tool>> ModelContext::getTools(
+ScriptPromise<IDLSequence<Tool>> ModelContext::LegacyGetTools(
     ScriptState* script_state,
     const ModelContextGetToolOptions* options) {
   if (!document_->IsActive()) {
@@ -1305,7 +1284,7 @@ void ModelContext::OnGetScriptToolsCompleted(
   resolver->Resolve(result_tools);
 }
 
-ScriptPromise<IDLNullable<IDLString>> ModelContext::executeTool(
+ScriptPromise<IDLNullable<IDLString>> ModelContext::LegacyExecuteTool(
     ScriptState* script_state,
     Tool* tool,
     ScriptObject input_object,
@@ -1514,7 +1493,7 @@ void ModelContext::OnRequestContinuationTokenCompleted(
   resolver->Resolve(ContinuationTokenKey(*token));
 }
 
-ScriptPromise<IDLUndefined> ModelContext::resumeTool(
+ScriptPromise<IDLUndefined> ModelContext::ResumeTool(
     ScriptState* script_state,
     const String& token_str,
     V8ToolExecuteCallback* callback) {

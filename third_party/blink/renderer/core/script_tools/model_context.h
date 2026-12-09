@@ -148,38 +148,42 @@ class CORE_EXPORT ModelContext : public GarbageCollected<ModelContext>,
   void ForEachScriptTool(
       base::FunctionRef<void(const mojom::blink::ScriptTool&)>) const;
 
-  // If an optional string argument is not provided by script, it's null.
-  // Note: `ModelContext` requires all tools to provide a description, but
-  // `ToolManager` allows registering tools with no `NaturalLanguageProperties`.
-  // `description` is null for such tools.
+  struct NaturalLanguageProperties {
+    STACK_ALLOCATED();
+
+   public:
+    String title;
+    String description;
+    // These are only optional for tools registered through the legacy
+    // `document.modelContext.registerTool()`. `ToolManager` requires them.
+    ScriptObject input_schema;
+    ScriptObject output_schema;
+    const ToolAnnotations* annotations = nullptr;
+  };
+
   // See DomModelContext/DomToolManager for the web APIs managing tool
   // registration.
-  ScriptPromise<IDLUndefined> RegisterTool(ScriptState* script_state,
-                                           const String& name,
-                                           const String& title,
-                                           const String& description,
-                                           ScriptObject input_schema,
-                                           ScriptObject output_schema,
-                                           const ToolAnnotations* annotations,
-                                           V8ToolExecuteCallback* execute,
-                                           const Vector<String>& exposed_to,
-                                           AbortSignal* signal);
-  ScriptPromise<IDLSequence<Tool>> getTools(
+  ScriptPromise<IDLUndefined> RegisterTool(
+      ScriptState* script_state,
+      const String& name,
+      const NaturalLanguageProperties* natural_language_properties,
+      V8ToolExecuteCallback* execute,
+      const Vector<String>& exposed_to,
+      AbortSignal* signal);
+  // Used by the `document.modelContext` web API.
+  ScriptPromise<IDLSequence<Tool>> LegacyGetTools(
       ScriptState* script_state,
       const ModelContextGetToolOptions* options = nullptr);
-  ScriptPromise<IDLNullable<IDLString>> executeTool(ScriptState* script_state,
-                                                    Tool* tool) {
-    return executeTool(script_state, tool, ScriptObject());
-  }
-  // `input_object` is empty when the argument was omitted or explicitly
-  // `undefined`, in which case we manually treat it as an empty object, by
-  // constructing a new one in its place.
-  ScriptPromise<IDLNullable<IDLString>> executeTool(
+  // Used by the `document.modelContext` web API. `input_object` is empty when
+  // the argument was omitted or explicitly `undefined`, in which case we
+  // manually treat it as an empty object, by constructing a new one in its
+  // place.
+  ScriptPromise<IDLNullable<IDLString>> LegacyExecuteTool(
       ScriptState* script_state,
       Tool* tool,
       ScriptObject input_object,
       const ExecuteToolOptions* options = nullptr);
-  ScriptPromise<IDLUndefined> resumeTool(ScriptState* script_state,
+  ScriptPromise<IDLUndefined> ResumeTool(ScriptState* script_state,
                                          const String& token,
                                          V8ToolExecuteCallback* callback);
   ScriptPromise<IDLString> RequestContinuationToken(
@@ -189,12 +193,9 @@ class CORE_EXPORT ModelContext : public GarbageCollected<ModelContext>,
       bool& did_request_token);
 
   // Marks this document's tools as not ready until `promise` settles.
-  void waitForToolsUntil(ScriptState* script_state,
+  void WaitForToolsUntil(ScriptState* script_state,
                          ScriptPromise<IDLAny> promise,
                          ExceptionState& exception_state);
-
-  std::optional<ScriptToolDeclaration> GetScriptToolDeclaration(
-      const String& name) const;
 
   bool ExecuteTool(ToolInvocationToken invocation_id,
                    const ScriptToolToken& tool_id,
@@ -234,19 +235,6 @@ class CORE_EXPORT ModelContext : public GarbageCollected<ModelContext>,
   void UnregisterTool(const ScriptToolToken& tool_id);
   void PauseExecution();
 
-  // mojom::blink::ModelContext implementation:
-  void NotifyToolChange() override;
-  void ExecuteScriptTool(const ToolInvocationToken& invocation_id,
-                         const ScriptToolToken& tool_id,
-                         const String& input_arguments,
-                         ExecuteScriptToolCallback callback) override;
-  void ResumeScriptTool(const ToolInvocationToken& invocation_id,
-                        const ContinuationToken& token,
-                        const String& tool_name,
-                        const String& input_arguments,
-                        ResumeScriptToolCallback callback) override;
-  void CancelScriptTool(const ToolInvocationToken& invocation_id) override;
-
   void DidFinishParsing();
 
   // Returns registered tools, sorted by CodeUnitCompareLessThan().
@@ -263,6 +251,28 @@ class CORE_EXPORT ModelContext : public GarbageCollected<ModelContext>,
   // Returns the tool registered with `tool_id`, or null if there is none.
   ToolData* FindToolDataById(const ScriptToolToken& tool_id) const;
 
+  void Trace(Visitor*) const;
+
+ private:
+  class ToolFunctionFinishedCallback;
+  class ToolUnregisterAbortAlgorithm;
+  class PendingWaitForToolsPromise;
+
+  ExecutionContext* GetExecutionContext() const;
+
+  // mojom::blink::ModelContext implementation:
+  void NotifyToolChange() override;
+  void ExecuteScriptTool(const ToolInvocationToken& invocation_id,
+                         const ScriptToolToken& tool_id,
+                         const String& input_arguments,
+                         ExecuteScriptToolCallback callback) override;
+  void ResumeScriptTool(const ToolInvocationToken& invocation_id,
+                        const ContinuationToken& token,
+                        const String& tool_name,
+                        const String& input_arguments,
+                        ResumeScriptToolCallback callback) override;
+  void CancelScriptTool(const ToolInvocationToken& invocation_id) override;
+
   void OnGetScriptToolsCompleted(
       ScriptPromiseResolver<IDLSequence<Tool>>* resolver,
       Vector<mojom::blink::ExposedScriptToolPtr> tools);
@@ -272,15 +282,6 @@ class CORE_EXPORT ModelContext : public GarbageCollected<ModelContext>,
       std::unique_ptr<ScopedAbortState> abort_state,
       const String& result,
       std::optional<mojom::blink::ExecuteRemoteScriptToolError> error);
-
-  void Trace(Visitor*) const;
-
- private:
-  class ToolFunctionFinishedCallback;
-  class ToolUnregisterAbortAlgorithm;
-  class PendingWaitForToolsPromise;
-
-  ExecutionContext* GetExecutionContext() const;
 
   void ExecuteDeclarativeTool(DeclarativeWebMCPTool* tool,
                               ToolInvocationToken invocation_id,

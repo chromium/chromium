@@ -19,25 +19,30 @@ ScriptPromise<IDLUndefined> DOMModelContext::registerTool(
     ScriptState* state,
     ModelContextTool* tool,
     ModelContextRegisterToolOptions* options) {
+  const ModelContext::NaturalLanguageProperties natural_language_properties{
+      .title = tool->hasTitle() ? tool->title() : String(),
+      .description = tool->description(),
+      .input_schema =
+          tool->hasInputSchema() ? tool->inputSchema() : ScriptObject(),
+      .output_schema =
+          tool->hasOutputSchema() ? tool->outputSchema() : ScriptObject(),
+      .annotations = tool->hasAnnotations() ? tool->annotations() : nullptr,
+  };
   return model_context_->RegisterTool(
-      state, tool->name(), tool->hasTitle() ? tool->title() : String(),
-      tool->description(),
-      tool->hasInputSchema() ? tool->inputSchema() : ScriptObject(),
-      tool->hasOutputSchema() ? tool->outputSchema() : ScriptObject(),
-      tool->hasAnnotations() ? tool->annotations() : nullptr, tool->execute(),
+      state, tool->name(), &natural_language_properties, tool->execute(),
       options->exposedTo(), options->hasSignal() ? options->signal() : nullptr);
 }
 
 ScriptPromise<IDLSequence<Tool>> DOMModelContext::getTools(
     ScriptState* script_state,
     const ModelContextGetToolOptions* options) {
-  return model_context_->getTools(script_state, options);
+  return model_context_->LegacyGetTools(script_state, options);
 }
 
 ScriptPromise<IDLNullable<IDLString>> DOMModelContext::executeTool(
     ScriptState* script_state,
     Tool* tool) {
-  return model_context_->executeTool(script_state, tool);
+  return model_context_->LegacyExecuteTool(script_state, tool, ScriptObject());
 }
 
 ScriptPromise<IDLNullable<IDLString>> DOMModelContext::executeTool(
@@ -45,20 +50,21 @@ ScriptPromise<IDLNullable<IDLString>> DOMModelContext::executeTool(
     Tool* tool,
     ScriptObject input_object,
     const ExecuteToolOptions* options) {
-  return model_context_->executeTool(script_state, tool, input_object, options);
+  return model_context_->LegacyExecuteTool(script_state, tool, input_object,
+                                           options);
 }
 
 ScriptPromise<IDLUndefined> DOMModelContext::resumeTool(
     ScriptState* script_state,
     const String& token,
     V8ToolExecuteCallback* callback) {
-  return model_context_->resumeTool(script_state, token, callback);
+  return model_context_->ResumeTool(script_state, token, callback);
 }
 
 void DOMModelContext::waitForToolsUntil(ScriptState* script_state,
                                         ScriptPromise<IDLAny> promise,
                                         ExceptionState& exception_state) {
-  model_context_->waitForToolsUntil(script_state, promise, exception_state);
+  model_context_->WaitForToolsUntil(script_state, promise, exception_state);
 }
 
 const AtomicString& DOMModelContext::InterfaceName() const {

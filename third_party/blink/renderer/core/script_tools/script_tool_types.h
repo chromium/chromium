@@ -5,8 +5,6 @@
 #ifndef THIRD_PARTY_BLINK_RENDERER_CORE_SCRIPT_TOOLS_SCRIPT_TOOL_TYPES_H_
 #define THIRD_PARTY_BLINK_RENDERER_CORE_SCRIPT_TOOLS_SCRIPT_TOOL_TYPES_H_
 
-#include <optional>
-
 #include "base/functional/callback_forward.h"
 #include "base/types/expected.h"
 #include "third_party/blink/public/mojom/content_extraction/script_tools.mojom-blink-forward.h"
@@ -32,16 +30,6 @@ struct ScriptToolError {
   }
 };
 
-
-struct ScriptToolDeclaration {
-  String description;
-  String input_schema;
-  String output_schema;
-  std::optional<bool> read_only;
-  std::optional<bool> untrusted_content;
-  std::optional<bool> consequential;
-  std::optional<bool> debugging;
-};
 
 using ScriptToolExecutedCallback =
     base::OnceCallback<void(base::expected<String, ScriptToolError>)>;

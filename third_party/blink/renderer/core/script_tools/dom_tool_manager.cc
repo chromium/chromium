@@ -23,35 +23,37 @@ ScriptPromise<IDLUndefined> DOMToolManager::registerTool(
   AbortSignal* signal = options->hasSignal() ? options->signal() : nullptr;
 
   if (!tool->hasNaturalLanguageProperties()) {
-    return model_context_->RegisterTool(
-        script_state, tool->name(), /*title=*/String(),
-        /*description=*/String(), /*input_schema=*/ScriptObject(),
-        /*output_schema=*/ScriptObject(), /*annotations=*/nullptr,
-        tool->execute(), exposed_to, signal);
+    return model_context_->RegisterTool(script_state, tool->name(),
+                                        /*natural_language_properties=*/nullptr,
+                                        tool->execute(), exposed_to, signal);
   }
 
   const NaturalLanguageProperties* properties =
       tool->naturalLanguageProperties();
-  return model_context_->RegisterTool(
-      script_state, tool->name(),
-      properties->hasTitle() ? properties->title() : String(),
-      properties->description(), properties->inputSchema(),
-      properties->outputSchema(),
-      properties->hasAnnotations() ? properties->annotations() : nullptr,
-      tool->execute(), exposed_to, signal);
+  const ModelContext::NaturalLanguageProperties natural_language_properties{
+      .title = properties->hasTitle() ? properties->title() : String(),
+      .description = properties->description(),
+      .input_schema = properties->inputSchema(),
+      .output_schema = properties->outputSchema(),
+      .annotations =
+          properties->hasAnnotations() ? properties->annotations() : nullptr,
+  };
+  return model_context_->RegisterTool(script_state, tool->name(),
+                                      &natural_language_properties,
+                                      tool->execute(), exposed_to, signal);
 }
 
 ScriptPromise<IDLUndefined> DOMToolManager::resumeTool(
     ScriptState* script_state,
     const String& token,
     V8ToolExecuteCallback* callback) {
-  return model_context_->resumeTool(script_state, token, callback);
+  return model_context_->ResumeTool(script_state, token, callback);
 }
 
 void DOMToolManager::waitForToolsUntil(ScriptState* script_state,
                                        ScriptPromise<IDLAny> promise,
                                        ExceptionState& exception_state) {
-  model_context_->waitForToolsUntil(script_state, promise, exception_state);
+  model_context_->WaitForToolsUntil(script_state, promise, exception_state);
 }
 
 const AtomicString& DOMToolManager::InterfaceName() const {
