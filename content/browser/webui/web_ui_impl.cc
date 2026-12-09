@@ -384,6 +384,11 @@ void WebUIImpl::TearDownMojoConnection() {
   receiver_.reset();
 }
 
+WebUIConfig* WebUIImpl::GetWebUIConfig() {
+  return WebUIConfigMap::GetInstance().GetConfig(
+      web_contents_->GetBrowserContext(), web_contents_->GetLastCommittedURL());
+}
+
 WebContents* WebUIImpl::GetWebContents() {
   return web_contents_;
 }

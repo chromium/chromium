@@ -417,6 +417,10 @@ bool WebUIToolbarConfig::IsWebUIEnabled(
   return features::IsWebUIToolbarEnabled();
 }
 
+bool WebUIToolbarConfig::ShouldKeepVisibleUntilFirstVisuallyNonEmptyPaint() {
+  return features::kWebUIReloadButtonKeepVisibleUntilPaint.Get();
+}
+
 bool WebUIToolbarConfig::ShouldCrashOnJavascriptErrorInDevelopmentBuild()
     const {
   return true;

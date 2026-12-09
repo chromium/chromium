@@ -489,7 +489,6 @@ class CONTENT_EXPORT WebContentsImpl
       bool is_activity) override;
   bool IsBeingCaptured() override;
   bool IsBeingVisiblyCaptured() override;
-  [[nodiscard]] base::ScopedClosureRunner KeepPageVisible() override;
 #if BUILDFLAG(IS_MAC) && BUILDFLAG(USE_EXTERNAL_POPUP_MENU)
   [[nodiscard]] base::ScopedClosureRunner ForbidExternalPopupMenus() override;
 #endif  // BUILDFLAG(IS_MAC) && BUILDFLAG(USE_EXTERNAL_POPUP_MENU)
@@ -1766,7 +1765,6 @@ class CONTENT_EXPORT WebContentsImpl
   FRIEND_TEST_ALL_PREFIXES(WebContentsImplTest, FrameTreeShape);
   FRIEND_TEST_ALL_PREFIXES(WebContentsImplTest,
                            NonActivityCaptureDoesNotCountAsActivity);
-  FRIEND_TEST_ALL_PREFIXES(WebContentsImplTest, KeepPageVisible);
   FRIEND_TEST_ALL_PREFIXES(WebContentsImplTest, GetLastActiveTimeTicks);
   FRIEND_TEST_ALL_PREFIXES(WebContentsImplTest,
                            LoadResourceFromMemoryCacheWithBadSecurityInfo);
@@ -2342,8 +2340,6 @@ class CONTENT_EXPORT WebContentsImpl
                               bool stay_awake,
                               bool is_activity = true);
 
-  void ReleaseKeepPageVisible();
-
 #if BUILDFLAG(IS_MAC) && BUILDFLAG(USE_EXTERNAL_POPUP_MENU)
   // Helper for ForbidExternalPopupMenus() -- called by the ScopedClosureRunner
   // it returns to re-enable external popups (by decrementing
@@ -2571,7 +2567,6 @@ class CONTENT_EXPORT WebContentsImpl
   // to be hidden but still paint.
   int visible_capturer_count_ = 0;
   int hidden_capturer_count_ = 0;
-  int keep_page_visible_count_ = 0;
 
   // The last notified Capture Handle configuration.
   blink::mojom::CaptureHandleConfig last_notified_capture_handle_config_;

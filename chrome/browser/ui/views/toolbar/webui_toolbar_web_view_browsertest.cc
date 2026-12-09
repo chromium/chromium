@@ -163,7 +163,6 @@
 #include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/render_process_host.h"
 #include "content/public/browser/render_widget_host.h"
-#include "content/public/browser/render_widget_host_observer.h"
 #include "content/public/browser/render_widget_host_view.h"
 #include "content/public/browser/scoped_accessibility_mode.h"
 #include "content/public/browser/site_instance.h"
@@ -6829,107 +6828,6 @@ IN_PROC_BROWSER_TEST_F(WebUIToolbarSurfaceSyncBrowserTest, SetsDeadlineOnInit) {
   EXPECT_EQ(toolbar_rwhv->GetForceSpecifiedDeadlineForTesting(), std::nullopt);
   EXPECT_EQ(main_rwhv->GetForceSpecifiedDeadlineForTesting(), std::nullopt);
 }
-
-class WebUIToolbarKeepPageVisibleBrowserTest
-    : public WebUIToolbarWebViewBrowserTest,
-      public testing::WithParamInterface<bool> {
- protected:
-  WebUIToolbarKeepPageVisibleBrowserTest()
-      : WebUIToolbarWebViewBrowserTest(
-            {features::kInitialWebUI, features::kWebUISplitTabsButton,
-             features::kWebUIHomeButton,
-             features::kSkipIPCChannelPausingForNonGuests,
-             features::kWebUIInProcessResourceLoadingV2,
-             blink::features::kInitialWebUISurfaceSync},
-            {}) {
-    keep_visible_feature_list_.InitAndEnableFeatureWithParameters(
-        features::kWebUIReloadButton,
-        {{"WebUIReloadButtonKeepVisibleUntilPaint",
-          GetParam() ? "true" : "false"}});
-  }
-
- private:
-  base::test::ScopedFeatureList keep_visible_feature_list_;
-};
-
-IN_PROC_BROWSER_TEST_P(WebUIToolbarKeepPageVisibleBrowserTest,
-                       PreCommitOcclusion) {
-  const bool keep_visible = GetParam();
-  ASSERT_EQ(keep_visible,
-            features::kWebUIReloadButtonKeepVisibleUntilPaint.Get());
-  base::CommandLine::ForCurrentProcess()->RemoveSwitch(
-      switches::kDisableBackgroundingOccludedWindowsForTesting);
-
-  auto webui_toolbar_view = std::make_unique<WebUIToolbarWebView>(
-      browser(), chrome::BrowserCommandController::From(browser()),
-      /*location_bar=*/nullptr, /*pane=*/nullptr);
-  content::WebContents* web_contents =
-      webui_toolbar_view->GetWebViewForTesting()->GetWebContents();
-  ASSERT_TRUE(web_contents);
-
-  auto widget = std::make_unique<views::Widget>();
-  views::Widget::InitParams params(
-      views::Widget::InitParams::CLIENT_OWNS_WIDGET,
-      views::Widget::InitParams::TYPE_WINDOW);
-  params.context = browser()->GetWindow()->GetNativeWindow();
-  params.bounds = gfx::Rect(0, 0, 400, 50);
-  widget->Init(std::move(params));
-
-  WebUIToolbarWebView* view_ptr =
-      widget->GetContentsView()->AddChildView(std::move(webui_toolbar_view));
-  view_ptr->SetBounds(0, 0, 400, 50);
-  widget->Show();
-  ASSERT_TRUE(web_contents->GetLastCommittedURL().is_empty());
-  ASSERT_FALSE(web_contents->CompletedFirstVisuallyNonEmptyPaint());
-
-  web_contents->UpdateWebContentsVisibility(content::Visibility::VISIBLE);
-  ASSERT_TRUE(web_contents->GetRenderWidgetHostView()->IsShowing());
-
-  class VisibilityObserver : public content::RenderWidgetHostObserver {
-   public:
-    explicit VisibilityObserver(content::RenderWidgetHost* rwh) {
-      observation_.Observe(rwh);
-    }
-    void RenderWidgetHostVisibilityChanged(
-        content::RenderWidgetHost* widget_host,
-        bool became_visible) override {
-      events_.push_back(became_visible);
-    }
-    void RenderWidgetHostDestroyed(
-        content::RenderWidgetHost* widget_host) override {
-      observation_.Reset();
-    }
-    const std::vector<bool>& events() const { return events_; }
-
-   private:
-    std::vector<bool> events_;
-    base::ScopedObservation<content::RenderWidgetHost,
-                            content::RenderWidgetHostObserver>
-        observation_{this};
-  };
-
-  VisibilityObserver rwh_observer(
-      web_contents->GetPrimaryMainFrame()->GetRenderWidgetHost());
-
-  web_contents->UpdateWebContentsVisibility(content::Visibility::OCCLUDED);
-  EXPECT_EQ(content::Visibility::OCCLUDED, web_contents->GetVisibility());
-
-  if (keep_visible) {
-    EXPECT_TRUE(rwh_observer.events().empty());
-    view_ptr->DidFirstVisuallyNonEmptyPaint();
-    EXPECT_EQ(content::Visibility::OCCLUDED, web_contents->GetVisibility());
-    EXPECT_THAT(rwh_observer.events(), testing::ElementsAre(false));
-  } else {
-    EXPECT_THAT(rwh_observer.events(), testing::ElementsAre(false));
-  }
-
-  view_ptr->DestroyWebContents();
-  widget->CloseNow();
-}
-
-INSTANTIATE_TEST_SUITE_P(All,
-                         WebUIToolbarKeepPageVisibleBrowserTest,
-                         testing::Bool());
 
 class WebUIToolbarWebViewPermissionBrowserTest
     : public WebUIToolbarWebViewBrowserTest,

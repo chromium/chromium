@@ -649,16 +649,10 @@ void WebUIToolbarWebView::AddedToWidget() {
     SetInitializationState(InitializationState::kPending);
     web_view_->LoadInitialURL(GURL(chrome::kChromeUIWebUIToolbarURL));
     ApplyInitialSurfaceSyncDeadline();
-    // Acquire after attaching to a widget (so unbound prewarmed spares stay
-    // unaffected) and before BrowserView::Show() can deliver pre-commit native
-    // occlusion.
-    MaybeKeepPageVisibleUntilFirstPaint();
   } else if (is_preloaded_ &&
              initialization_state_ == InitializationState::kPending) {
-    // For preloaded path, apply sync deadline and keep-visible when added to
-    // the widget, before BrowserView::Show() can deliver native occlusion.
+    // For preloaded path, apply sync deadline when added to the widget.
     ApplyInitialSurfaceSyncDeadline();
-    MaybeKeepPageVisibleUntilFirstPaint();
   }
 
   // Initialize sub-controls exactly once when the view is first added to a
@@ -1368,10 +1362,6 @@ void WebUIToolbarWebView::DidFirstVisuallyNonEmptyPaint() {
   if (base::FeatureList::IsEnabled(blink::features::kInitialWebUISurfaceSync)) {
     SetSurfaceSyncDeadline(std::nullopt);
   }
-  // Blink fires this callback after the first non-empty frame is presented, so
-  // releasing `keep_page_visible_` here lets an occluded window hide the
-  // toolbar renderer immediately without racing presentation.
-  keep_page_visible_.RunAndReset();
 }
 
 void WebUIToolbarWebView::PrimaryMainFrameRenderProcessGone(
@@ -1655,14 +1645,6 @@ void WebUIToolbarWebView::ApplyInitialSurfaceSyncDeadline() {
                           ? std::numeric_limits<uint32_t>::max()
                           : base::checked_cast<uint32_t>(frames_param);
     SetSurfaceSyncDeadline(frames);
-  }
-}
-
-void WebUIToolbarWebView::MaybeKeepPageVisibleUntilFirstPaint() {
-  if (features::kWebUIReloadButtonKeepVisibleUntilPaint.Get() &&
-      !has_finished_first_non_empty_paint_ && !keep_page_visible_ &&
-      web_view_ && web_view_->web_contents()) {
-    keep_page_visible_ = web_view_->web_contents()->KeepPageVisible();
   }
 }
 
