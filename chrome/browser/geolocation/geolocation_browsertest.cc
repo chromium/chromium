@@ -251,6 +251,10 @@ class GeolocationBrowserTest : public base::test::WithFeatureOverride,
   // successfully in JavaScript.
   bool SetPositionAndWaitUntilUpdated(double latitude, double longitude);
 
+  // Waits until an active geolocation watch receives an error callback in
+  // JavaScript. Returns |true| if the error callback ran.
+  bool WaitForErrorCallback();
+
  protected:
   // The values used for the position override.
   double fake_latitude_ = 1.23;
@@ -428,6 +432,11 @@ bool GeolocationBrowserTest::SetPositionAndWaitUntilUpdated(double latitude,
 
   return content::EvalJs(render_frame_host_, "geopositionUpdates.pop();")
              .ExtractString() == "geoposition-updated";
+}
+
+bool GeolocationBrowserTest::WaitForErrorCallback() {
+  return content::EvalJs(render_frame_host_, "callbackStatuses.pop();")
+             .ExtractString() == "request-callback-error";
 }
 
 PermissionSetting GeolocationBrowserTest::GetGeolocationContentSetting(
@@ -725,8 +734,9 @@ IN_PROC_BROWSER_TEST_P(GeolocationBrowserTest,
   SetGeolocationContentSetting(
       GetTestURL(), ExpectedPermissionSetting(CONTENT_SETTING_BLOCK));
 
-  EXPECT_TRUE(SetPositionAndWaitUntilUpdated(1, 2));
+  EXPECT_TRUE(WaitForErrorCallback());
   ExpectValueFromScript(GetErrorCodePermissionDenied(), "geoGetLastError()");
+  EXPECT_EQ(0u, geolocation_overrider_->GetGeolocationInstanceCount());
 }
 
 IN_PROC_BROWSER_TEST_P(GeolocationBrowserTest,
@@ -738,8 +748,9 @@ IN_PROC_BROWSER_TEST_P(GeolocationBrowserTest,
   SetGeolocationContentSetting(GetTestURL(),
                                ExpectedPermissionSetting(CONTENT_SETTING_ASK));
 
-  EXPECT_TRUE(SetPositionAndWaitUntilUpdated(1, 2));
+  EXPECT_TRUE(WaitForErrorCallback());
   ExpectValueFromScript(GetErrorCodePermissionDenied(), "geoGetLastError()");
+  EXPECT_EQ(0u, geolocation_overrider_->GetGeolocationInstanceCount());
 }
 
 IN_PROC_BROWSER_TEST_P(GeolocationBrowserTest,
@@ -752,8 +763,15 @@ IN_PROC_BROWSER_TEST_P(GeolocationBrowserTest,
   SetGeolocationContentSetting(
       GetTestURL(), ExpectedPermissionSetting(CONTENT_SETTING_BLOCK));
 
-  EXPECT_TRUE(SetPositionAndWaitUntilUpdated(1, 2));
+  EXPECT_TRUE(WaitForErrorCallback());
   ExpectValueFromScript(GetErrorCodePermissionDenied(), "geoGetLastError()");
+  EXPECT_EQ(0u, geolocation_overrider_->GetGeolocationInstanceCount());
+
+  // Update the overrider to a new position so re-granting proves a fresh
+  // position is received rather than a stale one.
+  fake_latitude_ = 1;
+  fake_longitude_ = 2;
+  geolocation_overrider_->UpdateLocation(fake_latitude_, fake_longitude_);
 
   SetGeolocationContentSetting(
       GetTestURL(), ExpectedPermissionSetting(CONTENT_SETTING_ALLOW));
@@ -774,8 +792,9 @@ IN_PROC_BROWSER_TEST_P(GeolocationBrowserTest,
   // Toggle to deny on a.test
   SetGeolocationContentSetting(
       a_test_gurl, ExpectedPermissionSetting(CONTENT_SETTING_BLOCK));
-  EXPECT_TRUE(SetPositionAndWaitUntilUpdated(1, 2));
+  EXPECT_TRUE(WaitForErrorCallback());
   ExpectValueFromScript(GetErrorCodePermissionDenied(), "geoGetLastError()");
+  EXPECT_EQ(0u, geolocation_overrider_->GetGeolocationInstanceCount());
 
   // Navigate to b.test, allow geolocation and verify we can access it.
   ASSERT_NO_FATAL_FAILURE(Initialize(INITIALIZATION_DEFAULT, b_test_gurl));
@@ -801,8 +820,9 @@ IN_PROC_BROWSER_TEST_P(GeolocationBrowserTest,
   SetGeolocationContentSetting(
       a_test_gurl, ExpectedPermissionSetting(CONTENT_SETTING_BLOCK));
 
-  EXPECT_TRUE(SetPositionAndWaitUntilUpdated(1, 2));
+  EXPECT_TRUE(WaitForErrorCallback());
   ExpectValueFromScript(GetErrorCodePermissionDenied(), "geoGetLastError()");
+  EXPECT_EQ(0u, geolocation_overrider_->GetGeolocationInstanceCount());
 
   // Navigate to b.test which has geolocation enabled
   ASSERT_NO_FATAL_FAILURE(Initialize(INITIALIZATION_DEFAULT, b_test_gurl));
