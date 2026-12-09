@@ -1,0 +1,8 @@
+This is a testharness.js-based test.
+Found 2 FAIL, 0 TIMEOUT, 0 NOTRUN.
+[FAIL] e.style['timeline-trigger'] = "--my-trigger view() normal normal / cover auto" should set the property value
+  assert_equals: serialization should be canonical expected "--my-trigger view() / cover auto" but got "--my-trigger view() / cover"
+[FAIL] e.style['timeline-trigger'] = "--my-trigger view() normal normal / cover 10% auto" should set the property value
+  assert_equals: serialization should be canonical expected "--my-trigger view() / cover 10% auto" but got "--my-trigger view() / cover 10%"
+Harness: the test ran to completion.
+

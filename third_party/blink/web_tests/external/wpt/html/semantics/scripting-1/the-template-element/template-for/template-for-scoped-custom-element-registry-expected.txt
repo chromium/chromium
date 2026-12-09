@@ -1,5 +1,0 @@
-This is a testharness.js-based test.
-[FAIL] Patched element inside a declarative shadow root with a null registry is not upgraded by the global registry
-  assert_false: patched element is not upgraded by the document's registry expected false got true
-Harness: the test ran to completion.
-
