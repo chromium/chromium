@@ -1093,7 +1093,6 @@ chrome_java_sources = [
   "java/src/org/chromium/chrome/browser/shortcuts/BrowserCommandDelegate.java",
   "java/src/org/chromium/chrome/browser/shortcuts/BrowserShortcutManager.java",
   "java/src/org/chromium/chrome/browser/signin/AppRestrictionSupplier.java",
-  "java/src/org/chromium/chrome/browser/signin/ChildAccountStatusSupplier.java",
   "java/src/org/chromium/chrome/browser/signin/FullscreenSigninAndHistorySyncActivityBase.java",
   "java/src/org/chromium/chrome/browser/signin/LegacySyncPromoView.java",
   "java/src/org/chromium/chrome/browser/signin/PolicyLoadListener.java",
