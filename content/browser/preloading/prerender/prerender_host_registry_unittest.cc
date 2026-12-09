@@ -6,7 +6,9 @@
 
 #include <cstdint>
 
+#include "base/run_loop.h"
 #include "base/strings/string_number_conversions.h"
+#include "base/task/sequenced_task_runner.h"
 #include "base/test/bind.h"
 #include "base/test/scoped_feature_list.h"
 #include "components/variations/scoped_variations_ids_provider.h"
@@ -351,6 +353,151 @@ TEST_F(PrerenderHostRegistryTest, CreateAndStartHost_SpeculationRule) {
   // recorded on every prerender activation.
   histogram_tester().ExpectTotalCount(
       "Navigation.TimeToActivatePrerender.SpeculationRule", 1u);
+}
+
+// Regression tests for crbug.com/590484053.
+//
+// Tests that a pending prerender is started in a separate task, not
+// synchronously in `OnVisibilityChanged()`, when the initiator becomes visible.
+class PrerenderHostRegistryStartOnVisibleTest
+    : public PrerenderHostRegistryTest {
+ protected:
+  PrerenderHostId CreateAndStartHostForUrl(const GURL& url) {
+    return registry().CreateAndStartHost(GeneratePrerenderAttributes(
+        url, PreloadingTriggerType::kSpeculationRule, "",
+        blink::mojom::SpeculationEagerness::kImmediate,
+        contents()->GetPrimaryMainFrame()));
+  }
+
+  bool HasStarted(PrerenderHostId host_id) {
+    PrerenderHost* host = registry().FindNonReservedHostById(host_id);
+    return host && host->GetInitialNavigationId().has_value();
+  }
+
+  // Leaves `pending_host_id_` in `pending_prerenders_` while the initiator is
+  // hidden. `ready_host_id_` finishes its prerender initial navigation in the
+  // background, so `pending_host_id_` can't start until the initiator becomes
+  // visible.
+  void QueuePendingPrerenderInBackground() {
+    ready_host_id_ =
+        CreateAndStartHostForUrl(GURL("https://example.com/ready"));
+    ASSERT_TRUE(ready_host_id_);
+    pending_host_id_ =
+        CreateAndStartHostForUrl(GURL("https://example.com/pending"));
+    ASSERT_TRUE(pending_host_id_);
+
+    contents()->WasHidden();
+    CommitPrerenderNavigation(
+        *registry().FindNonReservedHostById(ready_host_id_));
+    ASSERT_FALSE(HasStarted(pending_host_id_));
+    ASSERT_EQ(registry().GetPendingPrerenderFrontForTesting(),
+              pending_host_id_);
+  }
+
+  PrerenderHostId ready_host_id_;
+  PrerenderHostId pending_host_id_;
+};
+
+// The pending prerender should start in a task posted when the initiator
+// becomes visible: not synchronously in `WasShown()`, and not in a nested run
+// loop that the caller of `WasShown()` may run.
+//
+// To check the latter, `WasShown()` is called from a posted task (the outer
+// task), and the outer task then runs a nested run loop. This needs the outer
+// task because a run loop started directly by the test body is not nested and
+// would run the start task. The task posted to the nested loop makes sure that
+// the loop actually runs tasks, while the pending prerender still doesn't
+// start in it. The pending prerender should start after the outer task
+// returns.
+TEST_F(PrerenderHostRegistryStartOnVisibleTest,
+       StartPendingPrerenderAsynchronously) {
+  ASSERT_NO_FATAL_FAILURE(QueuePendingPrerenderInBackground());
+
+  // The outer task.
+  base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+      FROM_HERE, base::BindLambdaForTesting([&]() {
+        // The pending prerender should not start synchronously.
+        contents()->WasShown();
+        EXPECT_FALSE(HasStarted(pending_host_id_));
+        EXPECT_EQ(registry().GetPendingPrerendersCountForTesting(), 1u);
+
+        // Nor in the nested run loop, even though it runs other tasks.
+        bool nested_task_ran = false;
+        base::RunLoop nested_loop(base::RunLoop::Type::kNestableTasksAllowed);
+        base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+            FROM_HERE, base::BindLambdaForTesting([&]() {
+              nested_task_ran = true;
+              nested_loop.Quit();
+            }));
+        nested_loop.Run();
+        EXPECT_TRUE(nested_task_ran);
+        EXPECT_FALSE(HasStarted(pending_host_id_));
+      }));
+
+  // The pending prerender should start in the posted task after the outer task
+  // returns.
+  base::RunLoop().RunUntilIdle();
+  EXPECT_TRUE(HasStarted(pending_host_id_));
+  EXPECT_EQ(registry().GetPendingPrerendersCountForTesting(), 0u);
+}
+
+// The posted task should check the visibility of the initiator again when it
+// runs. If the initiator is hidden before the task runs, the pending prerender
+// should not start until the initiator becomes visible again.
+TEST_F(PrerenderHostRegistryStartOnVisibleTest,
+       DontStartPendingPrerenderIfHiddenBeforeTaskRuns) {
+  ASSERT_NO_FATAL_FAILURE(QueuePendingPrerenderInBackground());
+
+  // The initiator gets hidden again before the posted task runs. The pending
+  // prerender should not start.
+  contents()->WasShown();
+  contents()->WasHidden();
+  base::RunLoop().RunUntilIdle();
+  EXPECT_FALSE(HasStarted(pending_host_id_));
+  EXPECT_EQ(registry().GetPendingPrerendersCountForTesting(), 1u);
+
+  // The pending prerender should start when the initiator becomes visible
+  // again.
+  contents()->WasShown();
+  base::RunLoop().RunUntilIdle();
+  EXPECT_TRUE(HasStarted(pending_host_id_));
+}
+
+// `CreateAndStartHost()` can be called while the posted task is pending. It
+// should start the pending prerender at the head of the queue, keep the new one
+// pending, and return the id of the new one. The posted task should then do
+// nothing.
+TEST_F(PrerenderHostRegistryStartOnVisibleTest,
+       CreateAndStartHostBeforeTaskRuns) {
+  ASSERT_NO_FATAL_FAILURE(QueuePendingPrerenderInBackground());
+
+  // A new prerender is triggered before the posted task runs.
+  contents()->WasShown();
+  ASSERT_FALSE(HasStarted(pending_host_id_));
+  const PrerenderHostId new_host_id =
+      CreateAndStartHostForUrl(GURL("https://example.com/new"));
+  ASSERT_TRUE(new_host_id);
+  EXPECT_TRUE(HasStarted(pending_host_id_));
+  EXPECT_FALSE(HasStarted(new_host_id));
+  EXPECT_EQ(registry().GetPendingPrerenderFrontForTesting(), new_host_id);
+
+  // The posted task should do nothing because a prerender is running.
+  base::RunLoop().RunUntilIdle();
+  EXPECT_TRUE(HasStarted(pending_host_id_));
+  ASSERT_TRUE(registry().FindNonReservedHostById(new_host_id));
+  EXPECT_FALSE(HasStarted(new_host_id));
+  EXPECT_EQ(registry().GetPendingPrerenderFrontForTesting(), new_host_id);
+}
+
+// Destroying `WebContents`, and thus the registry, while the posted task is
+// pending should be safe.
+TEST_F(PrerenderHostRegistryStartOnVisibleTest, DestroyRegistryBeforeTaskRuns) {
+  ASSERT_NO_FATAL_FAILURE(QueuePendingPrerenderInBackground());
+
+  contents()->WasShown();
+  ASSERT_FALSE(HasStarted(pending_host_id_));
+  DeleteContents();
+  base::RunLoop().RunUntilIdle();
 }
 
 TEST_F(PrerenderHostRegistryTest, CreateAndStartHost_Embedder_DirectURLInput) {

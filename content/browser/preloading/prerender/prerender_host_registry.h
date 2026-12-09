@@ -277,6 +277,13 @@ class CONTENT_EXPORT PrerenderHostRegistry
   bool HasOngoingHttpCacheQueryForTesting() const {
     return !!http_cache_query_loader_;
   }
+  size_t GetPendingPrerendersCountForTesting() const {
+    return pending_prerenders_.size();
+  }
+  PrerenderHostId GetPendingPrerenderFrontForTesting() const {
+    return pending_prerenders_.empty() ? PrerenderHostId()
+                                       : pending_prerenders_.front();
+  }
 
   bool PrerenderCanBeStartedWhenInitiatorIsInBackground();
 
@@ -330,6 +337,17 @@ class CONTENT_EXPORT PrerenderHostRegistry
   // function starts prerendering for the id. Returns starting PrerenderHostId
   // when it succeeds, and returns an invalid PrerenderHostId if it's cancelled.
   PrerenderHostId StartPrerendering(PrerenderHostId prerender_host_id);
+
+  // Posts a task to start the pending prerender at the head of
+  // `pending_prerenders_`, unless such a task is already scheduled. Called from
+  // `OnVisibilityChanged()`, where starting a navigation synchronously can run
+  // arbitrary code under the caller that changed the visibility.
+  void StartPendingPrerenderingAsync();
+
+  // Called by the task posted by `StartPendingPrerenderingAsync()`. Starts the
+  // pending prerender at the head of `pending_prerenders_` if there is no
+  // running prerender.
+  void StartPendingPrerendering();
 
   // Cancels the existing hosts that were triggered by `trigger_types`.
   void CancelHostsForTriggers(std::vector<PreloadingTriggerType> trigger_types,
@@ -441,6 +459,9 @@ class CONTENT_EXPORT PrerenderHostRegistry
 
   base::MemoryPressureListenerRegistration
       memory_pressure_listener_registration_;
+
+  // True while a task posted by `StartPendingPrerenderingAsync()` is pending.
+  bool is_start_pending_prerendering_scheduled_ = false;
 
   base::ObserverList<Observer> observers_;
 
